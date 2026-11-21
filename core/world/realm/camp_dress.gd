@@ -9,10 +9,11 @@ extends RefCounted
 ##   den       the beasts' (mites, crawlers, burrowers, leapers, gaunts, spitters): a den of branches and ribs, a second for a big pack
 ##   vigil     the pilgrims' and the ossuants': a ring of headstones turned to a cairn
 ## Every spot is tested (ground, water, a way, a site, a slope, a collider, the foes' own places and patrol lines, the camp's own props) and a prop with none is dropped,
-## so a camp is never made of what the land would not take. All of it is static: one WonderKit per 96 m cell (MultiMeshes, no collision, flames and halos with no
-## light), faded at 150 m and the flames at 380 m. Nothing runs per frame. Load by path (no class_name).
+## so a camp is never made of what the land would not take. All of it is static: one WonderKit per 96 m cell (no collision, flames and halos with no light, its
+## props baked into one mesh a material: _merge_props), faded at 150 m and the flames at 380 m. Nothing runs per frame. Load by path (no class_name).
 
 const WK := preload("res://core/world/realm/wonders/r39/wonder_kit.gd")
+const MeshMerge := preload("res://core/util/mesh_merge.gd")
 const GroundSeat := preload("res://core/world/realm/ground_seat.gd")
 const Props := preload("res://core/world/realm/site_props.gd")
 const SpawnRules := preload("res://core/life/encounters/spawn_rules.gd")
@@ -48,6 +49,7 @@ var _fires := 0
 var _skipped := 0
 var _dropped := 0
 var _bare := 0
+var _prop_draws := 0                    ## the props' draws over every kit (after _merge_props)
 
 
 ## camps: [{center: Vector3, ats: Array[Vector3], kinds: PackedStringArray, seal: String, route: Array[Vector3]}] (EnemySpawner._camp_view)
@@ -85,9 +87,12 @@ func _run(host: Node3D, camps: Array) -> void:
 		return
 	for key: Vector2i in _kits:
 		var k: WK = _kits[key]
+		var props: Array = k._prec                 # (the kit would draw them as one MultiMesh per model part: _merge_props bakes them by material)
+		k._prec = []
 		k.commit(0.0)
 		if not is_instance_valid(k.host):
 			continue
+		_merge_props(k.host, props)
 		for ch in k.host.get_children():
 			var gi := ch as GeometryInstance3D
 			if gi == null:
@@ -97,8 +102,76 @@ func _run(host: Node3D, camps: Array) -> void:
 			gi.visibility_range_end_margin = 20.0 if far else 12.0
 			gi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 		await tree.process_frame
-	last = "%d camps dressed (%d skipped, %d of them with no ground for a fire), %d props (%d dropped for want of ground), %d fires in %d kits, %d ms" % [done, _skipped, _bare, _props, _dropped, _fires, _kits.size(), Time.get_ticks_msec() - t0]
+	MeshMerge.forget()                            # (the bake's copies of the props' arrays: nothing reads them again)
+	last = "%d camps dressed (%d skipped, %d of them with no ground for a fire), %d props (%d dropped for want of ground), %d fires in %d kits, %d prop draws, %d ms" % [done, _skipped, _bare, _props, _dropped, _fires, _kits.size(), _prop_draws, Time.get_ticks_msec() - t0]
 	print("CAMP_DRESS ", last)
+
+
+## A kit's props (its camps' crates, barrels, sacks, tents, logs, racks, stakes, dens, headstones: [glb file, Transform3D]) as one mesh a
+## material and vertex format, the faces baked where the instances stood (perf regression, 21 Nov: one MultiMesh per model part was up
+## to 31 draws a 96 m cell, 66-150 draws in view at the four heaviest views; now at most six a cell, the same faces in the same places).
+## Each mesh stands at its pieces' centre, so its range is measured from where they are. A part whose format a merged copy could not
+## keep stays a MultiMesh as before. Camp dress runs after FinalSeat: nothing moves these again.
+func _merge_props(host: Node3D, props: Array) -> void:
+	var by_mat := {}                              # material id | format -> [material, [[Mesh, Transform3D], ...]]
+	var by_mesh := {}                             # the rest: Mesh -> [material, [Transform3D, ...]]
+	for pr: Array in props:
+		for pd: Dictionary in Props.parts(String(pr[0])):
+			var mesh := pd.mesh as Mesh
+			var mat: Material = pd.mat if pd.mat != null else mesh.surface_get_material(0)
+			var fmt := MeshMerge.part_format(mesh)
+			if fmt < 0 or mat == null:
+				if not by_mesh.has(mesh):
+					by_mesh[mesh] = [pd.mat, []]
+				(by_mesh[mesh][1] as Array).append(pr[1])
+				continue
+			var key := "%d|%d" % [mat.get_instance_id(), fmt]
+			if not by_mat.has(key):
+				by_mat[key] = [mat, []]
+			(by_mat[key][1] as Array).append([mesh, pr[1]])
+	for key: String in by_mat:
+		var mat: Material = by_mat[key][0]
+		var list: Array = by_mat[key][1]
+		var ctr := Vector3.ZERO
+		for e: Array in list:
+			ctr += (e[1] as Transform3D).origin
+		ctr /= float(list.size())
+		var shifted: Array = []
+		for e: Array in list:
+			shifted.append([e[0], Transform3D(Basis.IDENTITY, -ctr) * (e[1] as Transform3D)])
+		var m := MeshMerge.bake_parts(shifted)
+		if m == null:
+			for e: Array in list:
+				if not by_mesh.has(e[0]):
+					by_mesh[e[0]] = [mat, []]
+				(by_mesh[e[0]][1] as Array).append(e[1])
+			continue
+		var mi := MeshInstance3D.new()
+		mi.name = "Props_%s" % (mat.resource_name if mat.resource_name != "" else str(mat.get_instance_id()))
+		mi.mesh = m
+		mi.material_override = mat
+		mi.set_meta(&"site_owned", true)
+		mi.set_meta(&"chunked", true)             # (whole: the post-build pass does not cut it into cells again)
+		host.add_child(mi)
+		mi.position = ctr
+		_prop_draws += 1
+	for mesh: Mesh in by_mesh:
+		var xfs: Array = by_mesh[mesh][1]
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = mesh
+		mm.instance_count = xfs.size()
+		for i in xfs.size():
+			mm.set_instance_transform(i, xfs[i] as Transform3D)
+		var mmi := MultiMeshInstance3D.new()
+		mmi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF   # static: interpolating a MultiMesh makes its add wait on the GPU (zz/stream_probe.gd)
+		mmi.name = "Prop_" + String(mesh.resource_name)
+		mmi.multimesh = mm
+		if by_mesh[mesh][0] != null:
+			mmi.material_override = by_mesh[mesh][0]
+		mmi.set_meta(&"site_owned", true)
+		host.add_child(mmi)
+		_prop_draws += 1
 
 
 # --- one camp ---------------------------------------------------------------------------------------------
