@@ -18,6 +18,8 @@ extends RefCounted
 const Data := preload("res://core/world/realm/oss_abbey_data.gd")
 const Kit := preload("res://core/world/realm/south_marches_kit.gd")
 const MeshMerge := preload("res://core/util/mesh_merge.gd")
+const GenCache := preload("res://core/world/realm/gen_cache.gd")
+const SELF := "res://world/areas/ossuary/oss_abbey.gd"
 const GLB := "res://art/models/oss_abbey.glb"
 
 const FRONT_X := 46.5                         ## the north wall's front face (local x)
@@ -255,7 +257,18 @@ static func _merged(host: Node3D, lists: Dictionary, parts: Dictionary) -> int:
 				(groups[key][1] as Array).append([pc[2], xf])
 	for key: String in groups:
 		var mat: Material = groups[key][0]
-		var m := MeshMerge.bake_parts(groups[key][1])
+		# with a LOD chain (the modules' own were lost in the bake), kept in GenCache under what went into it
+		var sig := PackedStringArray([mat.resource_name])
+		for e: Array in groups[key][1]:
+			var pm := e[0] as ArrayMesh
+			sig.append("%s|%d|%d|%s" % [pm.resource_path, pm.surface_get_array_len(0), pm.surface_get_array_index_len(0), e[1]])
+		var ck := "oss_abbey_%s" % "".join(sig).md5_text()
+		var m := GenCache.load_mesh(ck, SELF)
+		if m == null:
+			m = MeshMerge.bake_parts(groups[key][1])
+			if m != null:
+				m = MeshMerge.with_lods(m)
+				GenCache.save_mesh(ck, SELF, m)
 		if m == null:
 			push_warning("OssAbbey: the %s pieces did not bake" % mat.resource_name)      # (one format a group by construction)
 			continue

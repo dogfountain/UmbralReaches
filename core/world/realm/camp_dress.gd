@@ -14,6 +14,8 @@ extends RefCounted
 
 const WK := preload("res://core/world/realm/wonders/r39/wonder_kit.gd")
 const MeshMerge := preload("res://core/util/mesh_merge.gd")
+const GenCache := preload("res://core/world/realm/gen_cache.gd")
+const SELF := "res://core/world/realm/camp_dress.gd"
 const GroundSeat := preload("res://core/world/realm/ground_seat.gd")
 const Props := preload("res://core/world/realm/site_props.gd")
 const SpawnRules := preload("res://core/life/encounters/spawn_rules.gd")
@@ -139,7 +141,18 @@ func _merge_props(host: Node3D, props: Array) -> void:
 		var shifted: Array = []
 		for e: Array in list:
 			shifted.append([e[0], Transform3D(Basis.IDENTITY, -ctr) * (e[1] as Transform3D)])
-		var m := MeshMerge.bake_parts(shifted)
+		# with a LOD chain (the parts' own were lost in the bake), kept in GenCache under what went into it
+		var sig := PackedStringArray([key])
+		for e: Array in shifted:
+			var pm := e[0] as Mesh
+			sig.append("%s|%d|%s" % [pm.resource_path, (pm as ArrayMesh).surface_get_array_len(0) if pm is ArrayMesh else 0, e[1]])
+		var ck := "camp_props_%s" % "".join(sig).md5_text()
+		var m := GenCache.load_mesh(ck, SELF)
+		if m == null:
+			m = MeshMerge.bake_parts(shifted)
+			if m != null:
+				m = MeshMerge.with_lods(m)
+				GenCache.save_mesh(ck, SELF, m)
 		if m == null:
 			for e: Array in list:
 				if not by_mesh.has(e[0]):

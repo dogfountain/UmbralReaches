@@ -55,7 +55,7 @@ static func merge_seated(root: Node) -> int:
 		var shifted: Array = []
 		for e: Array in list:
 			shifted.append([e[0], Transform3D(Basis.IDENTITY, -ctr) * (e[1] as Transform3D)])
-		var m := MeshMerge.bake_parts(shifted)
+		var m := MeshMerge.with_lods(MeshMerge.bake_parts(shifted))     # (the parts' own LODs were lost in the bake)
 		if m == null:
 			continue
 		var host := tpl.get_parent() as Node3D
