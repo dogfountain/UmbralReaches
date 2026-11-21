@@ -175,6 +175,13 @@ brief's regression was, at r_spawn_west against today's reference: draws +147, r
 them the harness's PsoWatch ~0.05), fps 106.5 -> 99.7; over the 46 views both runs share: draws 1308 -> 1425, render CPU
 1.88 -> 2.05, scripts 1.79 -> 1.86, fps 117.4 -> 116.8; the path 117.6 -> 115.1 fps (1% low 91.4 -> 85.8).
 
+A bug the final set found: the camp props' GenCache key carried the material's instance id (a run's own), so every load
+missed, rebuilt the 133 LOD chains (camp dress 5.2 s against ~4 s) and wrote 133 new cache files; the `--stress=2` tour's
+first four views, run seconds after those writes, read 9-10 fps under the earlier sets on the same triangles and draws, and
+the rest ran 1-3 fps under. Fixed (the key is the pieces, the format and their places), checked by two short loads (the
+second writes nothing), and the branch's plain and `--stress=2` tours run again after a pause (`final/tour_plain.log`,
+`final/stress2_b.log`).
+
 ## Not done, and why
 
 - **The henge's briar wall** (+0.45-0.62 ms of GPU at 2x2 pixels from the spawn and the orchard): its near modules are
@@ -194,4 +201,3 @@ them the harness's PsoWatch ~0.05), fps 106.5 -> 99.7; over the 46 views both ru
 - **The tour's path** sticks on the glade leg at (-35.6, 2.5, 11.9) in every run today, the fps pass's own build too (the
   same-day reference), so it is the save copy's world (Luke's save has moved on since 20 Nov), not this code: the
   thornwood and henge-foot legs are skipped and the path is shorter than the fps pass's. Not changed here (the same tour).
-
