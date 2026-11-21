@@ -99,15 +99,16 @@ in the settle before a window, one in it (the Briar Hart: a 23 ms frame 0.25 s i
       (`camp_dress.gd _merge_props`; the bake is `MeshMerge.bake_parts`, which `bake` now goes through), at the pieces'
       centre, its range as before (150 m, FadeGuard's 225), whole for the post-build pass; a part a merged copy could not
       keep (another vertex format) stays a MultiMesh. A kit was one MultiMesh per model part (up to 31); now at most six
-      prop draws (cloth, iron, stone, timber, daub, ashlar), the glow, the flames and the halos. Camp dress runs after
-      FinalSeat: nothing moves these again
-- [x] P2 the henge raid room (9a768345): the briar wall's near arcs with LODs (`OssKit.with_lods` on each merged arc, in
-      the GenCache entry; same vertices, coarser index lists with distance; the vertex format is the arc's own, so no new
-      pipelines); the floor litter one batch a shape (meta `chunked`: the post-build pass had cut each of the three into
-      24 m cells, 35 batches of a stone or two)
+      prop draws (cloth, iron, stone, timber, daub, ashlar), the glow, the flames and the halos (133 prop draws over the
+      32 kits, from ~800). Camp dress runs after FinalSeat: nothing moves these again. Round two: each baked mesh gets a
+      LOD chain (`MeshMerge.with_lods`, its compression kept) and is kept in GenCache under what went into it
+- [x] P2 the henge raid room (9a768345): the floor litter one batch a shape (meta `chunked`: the post-build pass had cut
+      each of the three into 24 m cells, 35 batches of a stone or two). The near arcs' generated LODs did nothing (see the
+      first after set) and are taken out again in round two: the wall's own LOD is its far modules
 - [x] P3 the Charnel Abbey (167bb15c): one mesh a material for the whole church (`oss_abbey.gd _merged`: each module's
       surfaces split out by `MeshMerge.surface_mesh` and baked by material; the lit panes keep the kit's glow shader),
-      ~45k triangles, no shadow as before, whole for the post-build pass: 35 draws -> ~9
+      ~45k triangles, no shadow as before, whole for the post-build pass: 35 draws -> 12. Round two: with a LOD chain,
+      kept in GenCache
 - [x] P4 Hearthward's far plume (f1e757f8): hidden while the camera is inside 34 m of it (its shader fades it in from
       35 m: it added nothing there, but at the spawn its 26 x 90 m card ran two noise stacks over a third of the screen);
       the card's pixels past |x| 2.01 across the column skip the noise (their density is 0 whatever the noise: the same
@@ -123,9 +124,36 @@ in the settle before a window, one in it (the Briar Hart: a 23 ms frame 0.25 s i
       (`Prop_*` in `final_seat`: the region signatures, the wonders' pieces) baked by material, format, shadow and range per
       kit with the batches' metas and groups; the landmarks' unranged Flames and FireHalos batches gathered into one
       MultiMesh a kind, card and 256 m cell under `FarFires` (two batches a landmark to the horizon before); both whole
-      for the post-build pass
+      for the post-build pass. Small: 2 prop draws and 6 fire batches fewer over the Realm (few kits hold two batches of
+      one material). Round two: the baked props with a LOD chain
 - [x] P8 harness (397b6553): PsoWatch runs after the tour's last stamp, so the scripts the tour reports are the game's
       again (the watch's 0.03-0.13 ms was in them since the shader-warm lane; the fps pass's numbers never had it)
 - [x] harness (af87c431, d4535de0): `--census-split` with paths, `--attrib` switches for the new pieces; the village walk
       warm-up prints its cost
 - [x] the bark's dither: left as it is (no measurable GPU cost, above)
+
+## The measurement
+
+### First after set (`<S>/after/`: P1-P8 as first built)
+
+`--stress=2`: r_spawn_west 74.5 -> 75.1, r_orchard_save 63.7 -> 63.9, r_downs_w_n 76.4 -> 76.5; the near-wall LODs did
+nothing (the same triangles at every view: a module is ~3,800 separate cards of one or two triangles, 0.2-0.5 m each, and
+the importer's simplifier keeps every card's border, so it found nothing to take). From r_crag to fr_lanternwood every view
+ran 3-11 fps slower with twice the frame-time spread (sd 1.35 -> 2.5 ms), then the last six views were as before (and the
+path after them: 69.1 -> 68.8): t_lastlight drew the same 954 draws and 1.17M triangles at 79.0 -> 72.9 fps. That stretch
+is the machine's (the first run after the changes rewrote the Realm's caches during its load), not the build's. One real
+cost it showed: the baked meshes had none of their pieces' LODs (+10-70k triangles a view, each a pixel or less far off),
+fixed in round two below.
+
+### Round two (built after the first set, no runs between)
+
+- the baked meshes (camp props, the abbey, the kits' props) with a LOD chain from the importer's simplifier, their
+  compression kept (`MeshMerge.with_lods`), the camp props' and the abbey's kept in GenCache under what went into them
+- the henge's near arcs without the generated LODs (they did nothing)
+
+### Final set (`<S>/final/`: back to back, the same machine state)
+
+The fps pass's own build (ffa91adf, a worktree beside the clone, the same HOME, save copy and harness of its day) for a
+same-day reference, then this branch's `--stress=2` tour and plain tour. Each build had a short load first (its caches
+written, nothing measured), so neither measured run rewrote the Realm's caches.
+
