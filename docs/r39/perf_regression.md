@@ -175,8 +175,9 @@ written, nothing measured), so neither measured run rewrote the Realm's caches.
 - **The rift's dressing** (`RiftDress_*`, the rift redesign's basalt): the post-build pass cuts each variant into 24 m cells
   (RealmRift 63 draws from the east Marches); one batch a variant or 48 m cells would take ~40 draws there, at a coarser LOD
   in the pit. Not one of the four views; left for the rift's own lane.
-- **The camp fires' far batches**: each camp kit keeps its flames and halos as two batches seen to ~400 m; gathering them
-  into larger cells would move where a far fire fades (their range is the batch's), so they stay.
+- **The camp dress itself**: after the bake a kit in view is still ~9 draws (up to six prop materials, the glow, the flames,
+  the halos), ~60 from the orchard: it is new content (no cut). Its flames and halos are seen to ~400 m; gathering them
+  into larger cells would move where a far fire fades (the range is the batch's), so they stay.
 - **The elites' builds** (14-18 ms each, cold, after the load): the pace keeps a standing view from building them; a ride
   still builds each in one frame ahead of its rise, as before. The build cost itself is the hitch-warm lane's.
 - **The bark's dither**: no measurable cost (above); left.
