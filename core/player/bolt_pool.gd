@@ -34,7 +34,7 @@ func _ready() -> void:
 		shock.visible = false
 		add_child(shock)
 		_shocks.append(shock)
-	call_deferred("_prewarm")
+	Phys.deferred(_prewarm)                      # (its blast's shape query runs in the physics window)
 
 
 ## The night is torn down (quit, or the Deeper Night rebuilding in-process): the combat VFX

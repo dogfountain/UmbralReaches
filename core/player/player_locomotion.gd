@@ -253,7 +253,9 @@ func _ease_tick(delta: float) -> void:
 
 
 func _ray(a: Vector3, b: Vector3, mask := Layers.WORLD) -> Dictionary:
-	var space := player.get_world_3d().direct_space_state
+	var space := Phys.space(player)              # (a physics-tick helper: outside the window it sees nothing in the way)
+	if space == null:
+		return {}
 	return space.intersect_ray(PhysicsRayQueryParameters3D.create(a, b, mask, [player.get_rid()]))
 
 
@@ -268,7 +270,8 @@ func _fits(pos: Vector3) -> bool:
 	q.collision_mask = player.collision_mask
 	q.exclude = [player.get_rid()]
 	q.margin = 0.0
-	return player.get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty()
+	var space := Phys.space(player)
+	return space == null or space.intersect_shape(q, 1).is_empty()
 
 
 ## Room to stand at the body's spot: the full capsule, a little thinner and lifted off the floor so
@@ -277,7 +280,7 @@ func _fits(pos: Vector3) -> bool:
 func _headroom(at := Vector3.INF) -> bool:
 	if player._col == null or not (player._col.shape is CapsuleShape3D):
 		return true
-	var space := player.get_world_3d().direct_space_state
+	var space := Phys.space(player)
 	if space == null:
 		return true
 	if _tall_q == null:
@@ -386,7 +389,9 @@ func _step_down() -> void:
 	if player._mantle_t >= 0.0 or player._hollowing:
 		return
 	# real floor under the middle of the body, not just a corner beside it
-	var space := player.get_world_3d().direct_space_state
+	var space := Phys.space(player)
+	if space == null:
+		return
 	var c := player.global_position + Vector3.UP * 0.3
 	var ray := PhysicsRayQueryParameters3D.create(c, c + Vector3.DOWN * (Player.STEP_DOWN + 0.32), player.collision_mask, [player.get_rid()])
 	var hit := space.intersect_ray(ray)

@@ -17,6 +17,10 @@ var _charge_c := 0.0                    ## the SkillBook's charge (physics tick)
 
 func _init(p: Player) -> void:
 	player = p
+	_late = PhysLate.new(p)
+
+
+var _late: PhysLate                      ## the Lance's landing ring is placed every rendered frame: its ray from the latest tick
 
 
 # --- Animation ---------------------------------------------------------------
@@ -112,7 +116,7 @@ func fire_bolt(cfg: Dictionary) -> MagicBolt:
 func _assist(muzzle: Vector3, aim: Vector3) -> Vector3:
 	var best := aim
 	var best_dot := -1.0
-	var space := player.get_world_3d().direct_space_state
+	var space := Phys.space(player)
 	for node in player.get_tree().get_nodes_in_group(Groups.ENEMY):
 		var e := node as Enemy
 		if e == null or not e.is_alive():
@@ -280,12 +284,11 @@ func _update_aim_ring(c: float, muzzle: Vector3) -> void:
 	if c <= 0.0:
 		player._aim_ring.visible = false
 		return
-	var space := player.get_world_3d().direct_space_state
-	if space == null:
+	if not player.is_inside_tree():
 		return
 	var aim := _aim_from(muzzle)
 	var q := PhysicsRayQueryParameters3D.create(muzzle, muzzle + aim * (lerpf(18.0, 30.0, c) * MagicBolt.LIFE), Layers.WORLD | Layers.PROPS, [player.get_rid()])
-	var hit := space.intersect_ray(q)
+	var hit := _late.ray(1, q)
 	if hit.is_empty():
 		player._aim_ring.visible = false
 		return

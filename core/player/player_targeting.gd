@@ -16,6 +16,10 @@ var _twist := 0.0
 
 func _init(p: Player) -> void:
 	player = p
+	_late = PhysLate.new(p)
+
+
+var _late: PhysLate                      ## the crosshair ray: at once on a tick, from the latest tick on a rendered frame (the aim ring)
 
 
 ## The closest living enemy within 14 m that isn't behind the wanderer (for the head's look-at).
@@ -51,13 +55,12 @@ func _look_target() -> Vector3:
 	var from := player._cam.project_ray_origin(center)
 	var dir := player._cam.project_ray_normal(center)
 	var far := from + dir * 96.0
-	var space := player.get_world_3d().direct_space_state
-	if space == null:
+	if not player.is_inside_tree():
 		return far
 	var q := PhysicsRayQueryParameters3D.create(from, far)
 	q.collision_mask = Layers.WORLD | Layers.PROPS | Layers.HURTBOX
 	q.exclude = [player.get_rid()]
-	var hit := space.intersect_ray(q)
+	var hit := _late.ray(1, q)
 	if hit.is_empty():
 		return far
 	return hit.position
@@ -237,11 +240,10 @@ func _lock_view(delta: float, body: Vector3) -> void:
 	player._lock_flick_t = maxf(0.0, player._lock_flick_t - delta)
 	player._lock_flick = move_toward(player._lock_flick, 0.0, delta * 360.0)     # only a quick flick adds up
 	if absf(player._lock_flick) > 90.0:
-		var nxt := _pick_target(int(signf(player._lock_flick)))
+		_flick_side = int(signf(player._lock_flick))
 		player._lock_flick = 0.0
 		player._lock_flick_t = 0.0
-		if nxt:
-			_set_lock(nxt)
+		Phys.at_tick(_flick_pick)              # the next target's line of sight is a ray: on the physics tick
 	var tp := player._lock.get_global_transform_interpolated().origin + Vector3.UP * (player._lock.hp_bar_y * 0.55)
 	# aim from the camera's own pivot (over the right shoulder), not the body: the target then sits
 	# on the crosshair, clear of the wanderer, instead of hiding behind the robe up close (r29)
@@ -264,6 +266,15 @@ func _lock_view(delta: float, body: Vector3) -> void:
 	player._pitch = lerpf(player._pitch, want_pitch, 1.0 - exp(-4.0 * delta))
 	if _lock_mark:
 		_lock_mark.global_position = tp + Vector3.UP * 0.15
+
+
+var _flick_side := 0
+
+
+func _flick_pick() -> void:
+	var nxt := _pick_target(_flick_side)
+	if nxt:
+		_set_lock(nxt)
 
 
 func _make_lock_mark() -> MeshInstance3D:

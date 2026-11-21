@@ -1303,10 +1303,9 @@ func _look_tick(speed: float, dt: float) -> void:
 ## for flat); on stairs and slopes the lower foot drops the pelvis, the higher one bends its knee,
 ## and both feet tilt to the ground's slope.
 func _foot_ik(delta: float) -> void:
-	var world := get_world_3d()
-	if world == null:
+	var space := Phys.space(self)               # (a tick's work; a rig in a viewport of its own has an empty world: no hits)
+	if space == null:
 		return
-	var space := world.direct_space_state
 	var root_y := global_position.y
 	var exclude: Array[RID] = []
 	var body := get_parent() as CollisionObject3D
@@ -1481,7 +1480,7 @@ func _surface() -> StringName:
 		return _surf
 	_surf_t = _t
 	var from := global_position + Vector3.UP * 0.4
-	var space := get_world_3d().direct_space_state
+	var space := Phys.space(self)
 	var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + Vector3.DOWN * 1.2, Layers.WORLD | Layers.PROPS)) if space else {}
 	var gp := global_position
 	var on_terrain := hit.is_empty() or (hit.collider is Node and String((hit.collider as Node).name).begins_with("Terrain"))
@@ -1736,15 +1735,15 @@ func _foot_w() -> float:
 ## Ground under a world point near the rig's height: [position, normal]. Misses and wall faces
 ## give a level spot at the rig's own height.
 func _ground(w: Vector3, ref_y: float) -> Array:
-	var world := get_world_3d()
-	if world == null:
+	var space := Phys.space(self)
+	if space == null:
 		return [Vector3(w.x, ref_y, w.z), Vector3.UP]
 	if _g_ex.is_empty():
 		var body := get_parent() as CollisionObject3D
 		if body:
 			_g_ex.append(body.get_rid())
 	var q := PhysicsRayQueryParameters3D.create(Vector3(w.x, ref_y + 0.75, w.z), Vector3(w.x, ref_y - 0.9, w.z), 1 | 16, _g_ex)
-	var hit := world.direct_space_state.intersect_ray(q)
+	var hit := space.intersect_ray(q)
 	if hit.is_empty() or (hit.normal as Vector3).y < 0.5:
 		return [Vector3(w.x, ref_y, w.z), Vector3.UP]
 	return [hit.position, hit.normal]

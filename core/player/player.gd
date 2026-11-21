@@ -316,14 +316,23 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("release_mouse"):
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	elif event.is_action_pressed("interact"):
-		if riding != null and (_interact_target == null or _interact_target == riding):
-			mount.get_down(true)                           # on horseback [interact] gets down, whatever the sensor found
-		elif not (_interact_target == null and _grapple != null and _grapple.try_fire()):
-			interaction._try_interact()                    # r31: nothing to use here: the Tether line bites a marked anchor
+		Phys.at_tick(_interact_pressed)                    # its rays (sight, the Tether's anchor, the ground to get down on) on the physics tick
 	elif event.is_action_pressed("lock_on"):
-		targeting._toggle_lock()
+		Phys.at_tick(targeting._toggle_lock)
 	elif event.is_action_pressed("target_next"):
-		targeting.cycle_target()
+		Phys.at_tick(_target_next_pressed)
+
+
+## [interact], on the physics tick after the press (physics runs on its own thread; single-threaded, at once).
+func _interact_pressed() -> void:
+	if riding != null and (_interact_target == null or _interact_target == riding):
+		mount.get_down(true)                               # on horseback [interact] gets down, whatever the sensor found
+	elif not (_interact_target == null and _grapple != null and _grapple.try_fire()):
+		interaction._try_interact()                        # nothing to use here: the Tether line bites a marked anchor
+
+
+func _target_next_pressed() -> void:
+	targeting.cycle_target()
 
 
 func _process(delta: float) -> void:

@@ -517,7 +517,9 @@ func _try_mantle(wish: Vector3) -> bool:
 	var wall_n := player.get_wall_normal()
 	if wall_n.dot(-dir) < 0.5:
 		return false
-	var space := player.get_world_3d().direct_space_state
+	var space := Phys.space(player)
+	if space == null:
+		return false
 	var probe_top := player.global_position + dir * 0.6 + Vector3.UP * (Player.MANTLE_MAX + 0.4)
 	var q := PhysicsRayQueryParameters3D.create(probe_top, probe_top + Vector3.DOWN * (Player.MANTLE_MAX + 0.1), player.collision_mask, [player.get_rid()])
 	var hit := space.intersect_ray(q)
