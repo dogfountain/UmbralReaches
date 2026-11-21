@@ -45,7 +45,8 @@ func _ready() -> void:
 	Events.quest_changed.connect(func(_id: String, _s: int, _d: bool) -> void: _poll = minf(_poll, 0.05))
 
 
-func _process(delta: float) -> void:
+## (on the physics tick: a new pin is set on the ground by ray, and physics runs on its own thread)
+func _physics_process(delta: float) -> void:
 	_scan -= delta
 	_poll -= delta
 	if _scan <= 0.0:
@@ -253,7 +254,7 @@ func _refresh_targets() -> void:
 			var xz: Vector2 = at
 			# pin on the land, not at y=0 (bells in the Marches sat 10 m under the Spire's bluff)
 			var y := RealmLayout.macro_height(xz.x, xz.y)
-			var space := get_world_3d().direct_space_state if is_inside_tree() and get_world_3d() else null
+			var space := Phys.space(self)
 			if space != null:
 				var g := RealmLayout.ground(space, xz.x, xz.y)
 				if not is_nan(g):

@@ -37,7 +37,7 @@ var _layer: CanvasLayer
 var _top: ColorRect
 var _bot: ColorRect
 var _hint: Label
-var _space: PhysicsDirectSpaceState3D
+var _late: PhysLate
 
 
 ## Begin the shot over `player`. False when there is nothing to shoot (no player or no camera): the story goes on.
@@ -53,7 +53,7 @@ func begin(player: Node3D, again := false) -> bool:
 	_home = _pcam.global_transform
 	_origin = _player.global_position
 	add_to_group(&"opening_shot")                 # the HUD's lessons wait while it plays (polish, 20 Nov: the WASD card drew over the sky)
-	_space = _player.get_world_3d().direct_space_state
+	_late = PhysLate.new(_player)                # the lens's wall ray: per frame, from the latest physics tick (its own thread)
 	_cam = Camera3D.new()
 	_cam.name = "OpeningCam"
 	_cam.fov = Settings.fov
@@ -202,7 +202,7 @@ func _apply(pos: Vector3, look: Vector3) -> void:
 ## The lens never ends up inside a wall or a roof: if the world is between the wanderer's head and the lens, it stops short.
 func _clear(from_head: Vector3, want: Vector3) -> Vector3:
 	var q := PhysicsRayQueryParameters3D.create(from_head, want, Layers.WORLD)
-	var hit := _space.intersect_ray(q)
+	var hit := _late.ray(1, q)
 	if hit.is_empty():
 		return want
 	var p: Vector3 = hit.position

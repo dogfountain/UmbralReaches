@@ -144,7 +144,7 @@ func _unstandable(at: Vector3) -> String:
 
 func _process(delta: float) -> void:
 	if not _spawn_checked and has_meta("realm_done"):
-		_check_saved_spawn()
+		Phys.at_tick(_check_saved_spawn)         # its rays run in the physics window (physics on its own thread)
 	RenderingServer.global_shader_parameter_set("sky_time", Time.get_ticks_msec() * 0.001)
 	if _hurt > 0.0:
 		_hurt = maxf(0.0, _hurt - delta * 2.2)

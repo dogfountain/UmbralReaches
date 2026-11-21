@@ -21,8 +21,10 @@ static func foes_near(tree: SceneTree, at: Vector3, r: float) -> Array[Enemy]:
 
 ## The floor under x, z (the terrain; the macro shape before it exists).
 static func ground_y(node: Node3D, x: float, z: float) -> float:
-	var w := node.get_world_3d()
-	return RealmLayout.ground(w.direct_space_state if w else null, x, z)
+	var sp := Phys.try_space(node)
+	if sp == null and node.is_inside_tree() and Phys.threaded():
+		return RealmLand.height_at(x, z)         # off the physics tick (its own thread): the terrain's own heights
+	return RealmLayout.ground(sp, x, z)
 
 
 ## Where feet go: the floor, or a hand's breadth under the surface in shallows (never the river bed).

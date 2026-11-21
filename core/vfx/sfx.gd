@@ -71,7 +71,8 @@ static func _fire(s: AudioStream, at: Vector3, volume_db: float, pitch: float, j
 	_recent[key] = [now, reps, at]
 	if _recent.size() > 256:
 		_recent.clear()
-	var occ := Occlusion.db(cam, at)             # a hill or a wall between: quieter and duller
+	var late := not Phys.open()                  # physics on its own thread, off its tick: the ray waits for the next one
+	var occ := 0.0 if late else Occlusion.db(cam, at)    # a hill or a wall between: quieter and duller
 	var db := volume_db - STACK_DB * float(mini(reps, 4)) - occ
 	var p := _voice(tree.current_scene, now)
 	if p == null:
@@ -84,6 +85,8 @@ static func _fire(s: AudioStream, at: Vector3, volume_db: float, pitch: float, j
 	p.global_position = at
 	_rise(p, db)
 	p.play()
+	if late and cam != null:
+		_occlude_late(p, cam, at, db)
 	if _trace < 0:
 		_trace = 1 if "--sfx-trace" in OS.get_cmdline_user_args() else 0
 	if _trace == 1:
@@ -134,6 +137,35 @@ static func loop_off(p: AudioStreamPlayer3D, fall := 0.2) -> void:
 
 
 ## A few milliseconds of rise, so a stolen voice and a hard attack do not click.
+## The occlusion of a one-shot started off the physics tick, on the next one (within the 14 ms rise): a hill or a wall
+## between turns it down and darkens it from there, as if it had been known at the start.
+static var _late_n := 0
+
+
+static func _occlude_late(p: AudioStreamPlayer3D, cam: Camera3D, at: Vector3, db: float) -> void:
+	_late_n += 1
+	var n := _late_n
+	p.set_meta(&"sfx_late", n)
+	var pid := p.get_instance_id()
+	var cid := cam.get_instance_id()
+	p.get_tree().physics_frame.connect(func() -> void:
+		var pp := instance_from_id(pid) as AudioStreamPlayer3D
+		var cc := instance_from_id(cid) as Camera3D
+		if pp == null or cc == null or not pp.playing or int(pp.get_meta(&"sfx_late", 0)) != n:
+			return                               # gone, or the voice already plays another sound
+		var occ := Occlusion.db(cc, at)
+		if occ <= 0.0:
+			return
+		pp.attenuation_filter_cutoff_hz = 1600.0
+		var old: Variant = pp.get_meta(&"rise") if pp.has_meta(&"rise") else null
+		if old is Tween and (old as Tween).is_valid():
+			(old as Tween).kill()
+		pp.set_meta(&"rise_db", db - occ)
+		var tw := pp.create_tween()
+		tw.tween_property(pp, "volume_db", db - occ, 0.014).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		pp.set_meta(&"rise", tw), CONNECT_ONE_SHOT)
+
+
 static func _rise(p: AudioStreamPlayer3D, db: float) -> void:
 	var old: Variant = p.get_meta(&"rise") if p.has_meta(&"rise") else null
 	if old is Tween and (old as Tween).is_valid():

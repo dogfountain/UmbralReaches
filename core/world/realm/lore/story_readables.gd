@@ -23,7 +23,8 @@ var _lm_t := 3.0
 var _dead := {}                 ## place index -> true: no ground there (water, a cliff face); not tried again
 
 
-func _process(dt: float) -> void:
+## (on the physics tick: each carrier is set on the ground by a ray, and physics runs on its own thread)
+func _physics_process(dt: float) -> void:
 	_t -= dt
 	if _t > 0.0:
 		return

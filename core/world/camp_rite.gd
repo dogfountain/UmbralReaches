@@ -87,6 +87,7 @@ func start(b: Brazier, p: Player) -> void:
 	_player = p
 	_on = true
 	_t = 0.0
+	_clip = INF
 	_beat = 0
 	_was_night = Days.current()
 	_new_night = false
@@ -200,18 +201,41 @@ func _lines() -> void:
 func _pose() -> void:
 	var c := _fire.global_position
 	var k := _t / LEN
+	var from := _lens(c, k)
+	var start := c + Vector3.UP * 1.2
+	var space := Phys.try_space(self)
+	if space != null:
+		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(start, from, Layers.WORLD))
+		if not hit.is_empty():
+			var hp: Vector3 = hit.position
+			from = hp + (start - hp).normalized() * 0.4
+	elif _clip < start.distance_to(from):
+		# physics on its own thread: the wall the ray met on the last physics tick, on today's line (it turns 1.25 rad in LEN s)
+		from = start + (from - start).normalized() * maxf(_clip - 0.4, 0.0)
+	_cam.global_position = from
+	_cam.look_at(c + Vector3.UP * lerpf(1.1, 1.6, k), Vector3.UP)
+
+
+## Where the lens wants to be at `k` of the rite, before anything solid is in the way.
+func _lens(c: Vector3, k: float) -> Vector3:
 	var a0 := atan2(_pcam.global_position.x - c.x, _pcam.global_position.z - c.z)
 	var ang := a0 + lerpf(0.0, 1.25, smoothstep(0.0, 1.0, k))
 	var r := lerpf(4.4, 3.3, k)
 	var h := lerpf(1.7, 1.15, k)
-	var from := c + Vector3(sin(ang) * r, h, cos(ang) * r)
-	var q := PhysicsRayQueryParameters3D.create(c + Vector3.UP * 1.2, from, Layers.WORLD)
-	var hit := get_viewport().get_world_3d().direct_space_state.intersect_ray(q)
-	if not hit.is_empty():
-		var hp: Vector3 = hit.position
-		from = hp + (c + Vector3.UP * 1.2 - hp).normalized() * 0.4
-	_cam.global_position = from
-	_cam.look_at(c + Vector3.UP * lerpf(1.1, 1.6, k), Vector3.UP)
+	return c + Vector3(sin(ang) * r, h, cos(ang) * r)
+
+
+var _clip := INF                         ## physics on its own thread: how far the lens's line ran clear on the last tick
+
+
+func _physics_process(_delta: float) -> void:
+	if not _on or not Phys.threaded() or not is_instance_valid(_fire) or not is_instance_valid(_pcam):
+		return
+	var c := _fire.global_position
+	var start := c + Vector3.UP * 1.2
+	var from := _lens(c, _t / LEN)
+	var hit := Phys.space(self).intersect_ray(PhysicsRayQueryParameters3D.create(start, from, Layers.WORLD))
+	_clip = start.distance_to(hit.position as Vector3) if not hit.is_empty() else INF
 
 
 func _end(rested: bool, why: String) -> void:
