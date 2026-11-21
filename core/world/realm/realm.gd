@@ -187,6 +187,8 @@ static func build(root: Node) -> void:
 	t = Time.get_ticks_usec()
 	await TerrainStamp.settle(root)              # the ground yields to the floors as built (after every building and its dress, before the nav)
 	FinalSeat.settle(root)                       # props that stood on the ground before the settle moved it
+	var wk: Variant = load("res://core/world/realm/wonders/r39/kit_batches.gd")        # (by path: no preload cycle through the kits)
+	print("WONDER_KIT seated props baked by material: %d draws fewer; far fires gathered by cell: %d batches fewer" % [wk.merge_seated(root), wk.merge_far_fires(root)])
 	GroundFollow.settle(root)                    # chests stand on the floors as built and the ground as settled
 	TerrainStamp.release()                       # the build's copy of the terrain (ground_at() stops answering)
 	prof_add("stage: terrain settle", t)
