@@ -110,17 +110,17 @@ func _job_step() -> void:
 	var n_s := _shells.size()
 	while _job >= 0 and _job < n_m + n_f + n_s:
 		if _job < n_m:
-			Emit.detail_one(_mmis[_job] as MultiMeshInstance3D, _job_d, _job_args.x, _job_args.y)
+			Emit.detail_one(_mmis[_job], _job_d, _job_args.x, _job_args.y)
 		elif _job < n_m + n_f:
 			var e: Array = _far[_job - n_m]
 			if is_instance_valid(e[0]):
-				var g := e[0] as GeometryInstance3D
+				var g: Object = e[0]                 # (a GeometryInstance3D, or the StaticDraws.Draw drawing it)
 				g.visibility_range_end = float(e[1]) * (FAR_K if _job_on else 1.0)
 				_applied(g)
 		else:
 			var e: Array = _shells[_job - n_m - n_f]
 			if is_instance_valid(e[0]):
-				var g := e[0] as GeometryInstance3D
+				var g: Object = e[0]
 				g.visibility_range_begin = float(e[1]) * (SHELL_K if _job_on else 1.0)
 				_applied(g)
 		_job += 1
@@ -130,12 +130,13 @@ func _job_step() -> void:
 
 
 ## fade_guard.gd scales any range it did not set itself: these are already on its scale, so mark them as applied.
-static func _applied(g: GeometryInstance3D) -> void:
+static func _applied(g: Object) -> void:
 	if g.has_meta(&"range_k"):
 		g.set_meta(&"range_k", Vector2(g.visibility_range_begin, g.visibility_range_end))
 
 
 func _collect(host: Node) -> void:
+	_collect_draws(host)
 	for n in host.find_children("Flora_*", "MultiMeshInstance3D", true, false):
 		if _seen.has(n.get_instance_id()):
 			continue
@@ -152,8 +153,30 @@ func _collect(host: Node) -> void:
 			_shells.append([n, (n as GeometryInstance3D).visibility_range_begin])
 
 
+## The woods' batches and shells drawn without their nodes once the night is built (core/world/static_draws.gd): the
+## Draw proxies take the same range changes.
+func _collect_draws(host: Node) -> void:
+	for dw: Object in StaticDraws.draws_in(host):
+		if _seen.has(dw.get_instance_id()):
+			continue
+		var nm := String(dw.name)
+		if nm.begins_with("Flora_") and dw.multimesh != null:
+			_seen[dw.get_instance_id()] = true
+			_mmis.append(dw)
+			var f: Array = dw.get_meta(&"flora", [])
+			if f.size() > 1 and (f[1] == "fs" or f[1] == "fc") and float(dw.visibility_range_end) > 0.0:
+				_far.append([dw, dw.visibility_range_end])
+		elif nm.begins_with("Canopy_") and dw.multimesh == null:
+			_seen[dw.get_instance_id()] = true
+			if float(dw.visibility_range_begin) > 0.0:
+				_shells.append([dw, dw.visibility_range_begin])
+
+
 ## One child of the woods, and everything under it (the sliced form of `_collect`).
 func _collect_in(n0: Node) -> void:
+	if n0 is StaticDraws:
+		_collect_draws(n0)
+		return
 	var all: Array[Node] = n0.find_children("*", "", true, false)
 	all.append(n0)
 	for n in all:

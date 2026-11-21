@@ -41,7 +41,8 @@ static func _mark(n: Node) -> int:
 
 ## The node count of the branch if all of it is scenery, else 0.
 static func _scenery_size(n: Node) -> int:
-	if n.get_script() != null or not SCENERY.has(StringName(n.get_class())) or n.process_mode != Node.PROCESS_MODE_INHERIT:
+	# (a StaticDraws holder is scenery: its script only draws the meshes it took, nothing processes or sounds)
+	if (n.get_script() != null and not n is StaticDraws) or not SCENERY.has(StringName(n.get_class())) or n.process_mode != Node.PROCESS_MODE_INHERIT:
 		return 0
 	var size := 1
 	for c in n.get_children():

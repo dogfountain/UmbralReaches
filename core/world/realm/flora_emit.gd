@@ -329,7 +329,7 @@ static func _batch(ch: Node3D, buf: PackedFloat32Array, n: int, nm: String, mesh
 ## Ground cards (realm_foliage_ground.tres) also thin per plant from thin_from (16 m) to fade_end
 ## down to thin_keep (60 %) with the survivors widened to keep the cover: a density LOD in the
 ## same hash order, so the fade band continues it without anything popping back.
-static func _set_range(mmi: MultiMeshInstance3D, tag: String, re: float) -> void:
+static func _set_range(mmi: Object, tag: String, re: float) -> void:
 	if tag == "c":
 		mmi.set_instance_shader_parameter(&"fade_end", re)
 		mmi.set_meta(&"fade_end", true)          # (read by the fade guard: asking the renderer for the parameter syncs it)
@@ -354,7 +354,9 @@ static func apply_detail(host: Node, d: int) -> void:
 	host.set_meta(&"detail", key)
 	var dr := detail_args(d, fight)
 	for n in host.find_children("Flora_*", "MultiMeshInstance3D", true, false):
-		detail_one(n as MultiMeshInstance3D, d, dr.x, dr.y)
+		detail_one(n, d, dr.x, dr.y)
+	for dw in StaticDraws.draws_in(host, "Flora_*"):           # (drawn without their nodes once the night is built)
+		detail_one(dw, d, dr.x, dr.y)
 
 
 ## [density, range scale] for detail `d`, in a boss fight or not.
@@ -363,8 +365,9 @@ static func detail_args(d: int, fight: bool) -> Vector2:
 
 
 ## One flora MultiMesh set to a detail level (apply_detail's body; flora_fight.gd runs it over a cached list, a slice
-## a frame).
-static func detail_one(mmi: MultiMeshInstance3D, d: int, dens: float, rng: float) -> void:
+## a frame). `mmi`: its MultiMeshInstance3D, or the StaticDraws.Draw that draws it once its node is gone (the same
+## properties).
+static func detail_one(mmi: Object, d: int, dens: float, rng: float) -> void:
 	if mmi == null or not is_instance_valid(mmi):
 		return
 	var f: Array = mmi.get_meta(&"flora", [])

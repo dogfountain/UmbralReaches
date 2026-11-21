@@ -1,0 +1,220 @@
+extends RefCounted
+## MultiMeshes merged like the meshes (core/util/mesh_merge.gd), after them, in the same post-build pass
+## (Atmosphere.post_build). Load by path (no class_name): const MultiMeshMerge := preload("res://core/util/multimesh_merge.gd")
+
+const MeshMerge := preload("res://core/util/mesh_merge.gd")
+
+## Metas a batch may carry and still merge (the render passes' and the build's own notes, done with by now).
+const MM_METAS := {&"site_owned": true, &"range_k": true, &"fade_orig": true, &"chunked": true}
+
+
+## MultiMeshes merged like the meshes (the CPU pass of 21 Nov: the places' batches of one prop, a stone or two each, a draw
+## apiece): under `roots`, batches of one mesh that share the material, shadow, layers, range and fade, flags and instance
+## format, whose boxes' centres fall in one cell (the meshes' rule: a fading batch's cell grows with its range, so it
+## fades within about one band of where it did; one with no range CELL_FAR) and whose spread is within two cells, become
+## one batch under their anchor: the same instances in the same places, one draw. Left alone as the meshes are: a script,
+## children, a group the game looks up, a live pool, held by a script, animated, hidden; and instance uniforms, a custom
+## box, a visible count of its own, a meta the game reads. Spread over frames. Returns [batches before, after].
+static func merge(root: Node, roots: Array) -> Vector2i:
+	var tree := root.get_tree()
+	var slice := Time.get_ticks_usec()
+	var cands := {}
+	var root_ids := {}
+	for rn: String in roots:
+		var r := root.get_node_or_null(rn)
+		if r == null:
+			continue
+		root_ids[r.get_instance_id()] = true
+		for n in r.find_children("*", "MultiMeshInstance3D", true, false):
+			if _mm_fit(n as MultiMeshInstance3D):
+				cands[n.get_instance_id()] = n
+	if cands.size() < 2:
+		return Vector2i(cands.size(), cands.size())
+	var held := {}
+	await tree.process_frame
+	await MeshMerge._drop_held(tree.root, cands, held)
+	MeshMerge._drop_animated(root, roots, cands, held)
+	await tree.process_frame
+	slice = Time.get_ticks_usec()
+	var anchors := {}
+	var groups := {}
+	for id: int in cands.keys():
+		var c: Variant = cands[id]
+		if not is_instance_valid(c) or not (c as Node).is_inside_tree():
+			continue
+		var mmi := c as MultiMeshInstance3D
+		var par := mmi.get_parent() as Node3D
+		if par == null:
+			continue
+		var pid := par.get_instance_id()
+		if not anchors.has(pid):
+			anchors[pid] = MeshMerge._anchor(par, root_ids, held)
+		var anchor: Node3D = anchors[pid]
+		var box := mmi.global_transform * mmi.multimesh.get_aabb()
+		var cs := _mm_cell(mmi)
+		if maxf(box.size.x, box.size.z) > cs * 2.0:
+			continue                                  # (a batch spread wider than two cells keeps its own box)
+		var gc := box.get_center()
+		var key := "%d|%s|%s|%.1f" % [anchor.get_instance_id(), _mm_key(mmi), Vector3i(floori(gc.x / cs), floori(gc.y / cs), floori(gc.z / cs)), cs]
+		if not groups.has(key):
+			groups[key] = [anchor]
+		groups[key].append(mmi)
+	var before := 0
+	var after := 0
+	for key: String in groups:
+		if Time.get_ticks_usec() - slice > MeshMerge._slice(tree):
+			await tree.process_frame
+			slice = Time.get_ticks_usec()
+		var list: Array = (groups[key] as Array).slice(1)
+		var parent := (groups[key] as Array)[0] as Node3D
+		before += list.size()
+		if list.size() < 2 or not is_instance_valid(parent) or list.any(func(m: Variant) -> bool: return not is_instance_valid(m) or not (m as Node).is_inside_tree()):
+			after += list.size()
+			continue
+		var first := list[0] as MultiMeshInstance3D
+		var src := first.multimesh
+		var ctr := Vector3.ZERO
+		var inv_p := parent.global_transform.affine_inverse()
+		for m: MultiMeshInstance3D in list:
+			ctr += inv_p * (m.global_transform * m.multimesh.get_aabb().get_center())
+		ctr /= float(list.size())
+		var origin := Transform3D(Basis.IDENTITY, ctr)
+		var to_out := (parent.global_transform * origin).affine_inverse()
+		var stride := 12 + (4 if src.use_colors else 0) + (4 if src.use_custom_data else 0)
+		var buf := PackedFloat32Array()
+		var count := 0
+		for m: MultiMeshInstance3D in list:
+			var mm := m.multimesh
+			var b: PackedFloat32Array = mm.get_meta("cpu_buffer") if mm.has_meta("cpu_buffer") else mm.buffer
+			var rel := to_out * m.global_transform
+			var n := mini(mm.instance_count, b.size() / stride)
+			for i in n:
+				var o := i * stride
+				var xf := rel * Transform3D(Basis(Vector3(b[o], b[o + 4], b[o + 8]), Vector3(b[o + 1], b[o + 5], b[o + 9]),
+					Vector3(b[o + 2], b[o + 6], b[o + 10])), Vector3(b[o + 3], b[o + 7], b[o + 11]))
+				buf.append_array(PackedFloat32Array([xf.basis.x.x, xf.basis.y.x, xf.basis.z.x, xf.origin.x,
+					xf.basis.x.y, xf.basis.y.y, xf.basis.z.y, xf.origin.y, xf.basis.x.z, xf.basis.y.z, xf.basis.z.z, xf.origin.z]))
+				if stride > 12:
+					buf.append_array(b.slice(o + 12, o + stride))
+			count += n
+		var out_mm := MultiMesh.new()
+		out_mm.transform_format = MultiMesh.TRANSFORM_3D
+		out_mm.use_colors = src.use_colors
+		out_mm.use_custom_data = src.use_custom_data
+		out_mm.mesh = src.mesh
+		out_mm.instance_count = count
+		out_mm.buffer = buf
+		var out := MultiMeshInstance3D.new()
+		out.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF   # static: interpolating a MultiMesh makes its add wait on the GPU (umbral-donts)
+		out.name = MeshMerge._plural(String(first.name))
+		out.multimesh = out_mm
+		out.transform = origin
+		out.material_override = first.material_override
+		out.material_overlay = first.material_overlay
+		out.cast_shadow = first.cast_shadow
+		out.layers = first.layers
+		out.gi_mode = first.gi_mode
+		out.lod_bias = first.lod_bias
+		out.visibility_range_begin = first.visibility_range_begin
+		out.visibility_range_begin_margin = first.visibility_range_begin_margin
+		out.visibility_range_end = first.visibility_range_end
+		out.visibility_range_end_margin = first.visibility_range_end_margin
+		out.visibility_range_fade_mode = first.visibility_range_fade_mode
+		out.extra_cull_margin = first.extra_cull_margin
+		out.ignore_occlusion_culling = first.ignore_occlusion_culling
+		out.transparency = first.transparency
+		for m in first.get_meta_list():
+			out.set_meta(m, first.get_meta(m))       # the fade guard's range_k / fade_orig: already applied
+		out.set_meta(&"merged", list.size())
+		for g in first.get_groups():
+			out.add_to_group(g)
+		for m: MultiMeshInstance3D in list:
+			m.get_parent().remove_child(m)
+			m.queue_free()
+		parent.add_child(out)
+		after += 1
+	return Vector2i(before, after)
+
+
+static func _mm_fit(mmi: MultiMeshInstance3D) -> bool:
+	if mmi == null or mmi.get_class() != "MultiMeshInstance3D" or mmi.get_script() != null or mmi.get_child_count() > 0:
+		return false
+	if String(mmi.name).contains("_cell_"):
+		return false                                  # (a cell the render pass cut on purpose: its culling, an area's occlusion)
+	if not mmi.is_visible_in_tree() or not _plain_groups_build(mmi) or mmi.get_parent() is not Node3D or mmi.transparency > 0.0:
+		return false                                  # (an instance transparency draws blended: sorted as one, it would change)
+	for m in mmi.get_meta_list():
+		if not MM_METAS.has(m):
+			return false
+	var mm := mmi.multimesh
+	if mm == null or mm.mesh == null or mm.instance_count < 1 or mm.visible_instance_count != -1 \
+			or mm.transform_format != MultiMesh.TRANSFORM_3D or mm.custom_aabb.size != Vector3.ZERO or mmi.custom_aabb.size != Vector3.ZERO:
+		return false
+	if mmi.material_overlay != null:
+		return false
+	if mmi.material_override != null:
+		return _mm_material_ok(mmi.material_override)
+	for s in mm.mesh.get_surface_count():
+		if not _mm_material_ok(mm.mesh.surface_get_material(s)):
+			return false
+	return true
+
+
+const MM_BAD_WORDS := ["NODE_POSITION", "INSTANCE_ID", "instance uniform", "ALPHA", "OBJECT", "#include"]
+
+
+## A material a merged batch draws the same: every instance's MODEL_MATRIX is the product it was (the batch's place times
+## the instance's), but the node's own position moves (NODE_POSITION, an object-dither fade), the instance index changes
+## (INSTANCE_ID hashes) and a blended material would sort against its neighbours as one.
+static func _mm_material_ok(m: Material) -> bool:
+	var cur := m
+	var depth := 0
+	while cur != null and depth < 4:
+		if cur is BaseMaterial3D:
+			var b := cur as BaseMaterial3D
+			if b.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED and b.transparency != BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR \
+					and b.transparency != BaseMaterial3D.TRANSPARENCY_ALPHA_HASH:
+				return false
+			if b.distance_fade_mode != BaseMaterial3D.DISTANCE_FADE_DISABLED:
+				return false
+		elif cur is ShaderMaterial:
+			var sh := (cur as ShaderMaterial).shader
+			if sh == null:
+				return false
+			var code := sh.code
+			for w: String in MM_BAD_WORDS:
+				if code.contains(w):
+					return false
+		else:
+			return false
+		cur = cur.next_pass
+		depth += 1
+	return true                                   # (no material: the mesh's default draws the same)
+
+
+## Only the render passes' groups and the build's (final_seat: FinalSeat and KitBatches, in the Realm build).
+static func _plain_groups_build(n: Node) -> bool:
+	for g in n.get_groups():
+		if not String(g).begins_with("cull_") and g != &"final_seat":
+			return false
+	return true
+
+
+static func _mm_key(mmi: MultiMeshInstance3D) -> String:
+	var mm := mmi.multimesh
+	return "%.3f|%d|%d|%d|%d|%d|%d|%.3f|%.3f|%.3f|%.3f|%d|%.3f|%.3f|%d|%d%d|%s" % [mmi.transparency, mm.mesh.get_instance_id(),
+		mmi.material_override.get_instance_id() if mmi.material_override else 0, mmi.material_overlay.get_instance_id() if mmi.material_overlay else 0,
+		mmi.cast_shadow, mmi.layers, mmi.gi_mode, mmi.visibility_range_begin, mmi.visibility_range_begin_margin, mmi.visibility_range_end,
+		mmi.visibility_range_end_margin, mmi.visibility_range_fade_mode, mmi.extra_cull_margin, mmi.lod_bias, int(mmi.ignore_occlusion_culling),
+		int(mm.use_colors), int(mm.use_custom_data), str(mmi.get_groups())]
+
+
+## The meshes' cell rule (_cell) for a batch.
+static func _mm_cell(g: GeometryInstance3D) -> float:
+	if g.visibility_range_end <= 0.0 and g.visibility_range_begin <= 0.0:
+		return MeshMerge.CELL_FAR
+	var par := g.get_parent()
+	if g.visibility_range_begin > 0.0 or g.visibility_range_fade_mode == GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED \
+			or (par != null and bool(par.get_meta(&"fade_standin", false))):
+		return MeshMerge.CELL
+	return clampf(g.visibility_range_end * MeshMerge.CELL_K, MeshMerge.CELL, MeshMerge.CELL_MAX)

@@ -10,6 +10,7 @@ const HEIGHT := 1.05            ## above the brazier's origin (the bowl's rim)
 
 var _t := 0.0
 var _poll := 0.0
+var _far := false
 var _mi: MeshInstance3D
 var _mat: StandardMaterial3D
 static var _mesh: QuadMesh
@@ -47,8 +48,10 @@ func _process(delta: float) -> void:
 	if _poll <= 0.0:
 		_poll = 0.5
 		_sync()
-	if not visible:
-		# hidden (its fire burns): no script call a frame until the next look, an engine timer wakes it
+		_far = _beyond()
+	if not visible or _far:
+		# hidden (its fire burns), or past the glint's own draw range (its flicker is not drawn there): no script call a
+		# frame until the next look, an engine timer wakes it
 		set_process(false)
 		get_tree().create_timer(_poll, false).timeout.connect(_wake)
 		return
@@ -61,6 +64,18 @@ func _process(delta: float) -> void:
 func _wake() -> void:
 	_poll = 0.0
 	set_process(true)
+
+
+## The camera past the glint's draw range (the build's far-detail pass gives it one, the fade guard pushes it out) with
+## a few metres to spare: nothing of it is drawn there.
+func _beyond() -> bool:
+	if _mi == null or _mi.visibility_range_end <= 0.0:
+		return false
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return false
+	var far := _mi.visibility_range_end + _mi.visibility_range_end_margin + 4.0
+	return cam.global_position.distance_squared_to(_mi.global_position) > far * far
 
 
 func _sync() -> void:
