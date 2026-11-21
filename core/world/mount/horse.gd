@@ -697,7 +697,7 @@ func _process(dt: float) -> void:
 		_place_rider(dt, ph)
 		return
 	if _air or _land > 0.0:
-		_vertical(dt, _ground(global_position).y)       # left in the air (got down mid-leap): it comes down
+		_vertical(dt, ground_late(global_position).y)   # left in the air (got down mid-leap): it comes down
 	# standing: graze now and then, flick the head up
 	_graze_t -= dt
 	if _graze_t <= 0.0:
@@ -780,7 +780,7 @@ func _hooves(dt: float) -> void:
 	if not steps.is_empty():
 		if _surf_age <= 0.0:
 			_surf_age = 0.25
-			_surf = Foley.surface_at(_space, global_position)
+			Phys.at_tick(_read_surface)               # (its ray on the physics tick; single-threaded, at once)
 	var fwd := -global_basis.z
 	var side := global_basis.x
 	var sc := _scale()
@@ -828,7 +828,9 @@ func _takeoff_sfx(k: float) -> void:
 func _landing_sfx(impact: float) -> void:
 	var heft := float(_d.get("heft", 1.0))
 	var sc := _scale()
-	_surf = Foley.surface_at(_space, global_position)
+	var sp := Phys.try_space(self)
+	if sp != null:
+		_surf = Foley.surface_at(sp, global_position)  # (from a rendered frame: the surface last read on a tick)
 	var g := 0.45 + 0.55 * impact
 	var base := global_position
 	var fwd := -global_basis.z
@@ -837,7 +839,7 @@ func _landing_sfx(impact: float) -> void:
 		Foley.hoof(base + fwd * 0.85 * sc + side * (0.16 if n == 1 else -0.16) * sc, _surf, heft, g, false)
 	Foley.horse_sfx("thump", base, -12.0 + 7.0 * impact + 4.0 * log(maxf(heft, 0.3)), pow(heft, -0.4))
 	Foley.horse_sfx("jingle", base + Vector3.UP * 1.3 * sc, -14.0 + 3.0 * impact, 1.0)
-	var hind := get_tree().create_timer(0.07)
+	var hind := get_tree().create_timer(0.07, true, true)
 	hind.timeout.connect(func() -> void:
 		if is_inside_tree():
 			for n in 2:
@@ -861,9 +863,62 @@ func _trample(fwd: Vector3) -> void:
 
 
 func _ground(at: Vector3) -> Vector3:
-	var sp := _space if _space else get_world_3d().direct_space_state
+	var sp := Phys.space(self)
+	if sp == null:
+		return at
 	var hit := sp.intersect_ray(PhysicsRayQueryParameters3D.create(at + Vector3.UP * 3.0, at + Vector3.DOWN * 8.0, Layers.WORLD))
 	return (hit.position as Vector3) if not hit.is_empty() else at
+
+
+## The ground under `at` for a rendered frame (the paddock stroll, a fall without a rider). Single-threaded, or on a
+## tick: the ray, as _ground. With physics on its own thread: the plane of the ground found on the latest tick, carried
+## to `at` (a horse walks a few cm between ticks; the height is eased after), and the ray is asked again on the next tick.
+func ground_late(at: Vector3) -> Vector3:
+	if Phys.open():
+		return _ground(at)
+	_gl_want = at
+	Phys.at_tick(_ground_sample)
+	if _gl_at == Vector3.INF:
+		return at
+	var dy := (_gl_n.x * (at.x - _gl_at.x) + _gl_n.z * (at.z - _gl_at.z)) / maxf(_gl_n.y, 0.3)
+	return Vector3(at.x, _gl_at.y - dy, at.z)
+
+
+var _gl_want := Vector3.INF
+var _gl_at := Vector3.INF                ## the ground found on the latest tick, and its normal
+var _gl_n := Vector3.UP
+
+
+func _ground_sample() -> void:
+	var sp := Phys.space(self)
+	if sp == null or _gl_want == Vector3.INF:
+		return
+	var hit := sp.intersect_ray(PhysicsRayQueryParameters3D.create(_gl_want + Vector3.UP * 3.0, _gl_want + Vector3.DOWN * 8.0, Layers.WORLD))
+	_gl_at = (hit.position as Vector3) if not hit.is_empty() else _gl_want
+	_gl_n = (hit.normal as Vector3) if not hit.is_empty() else Vector3.UP
+
+
+func _read_surface() -> void:
+	_surf = Foley.surface_at(Phys.space(self), global_position)
+
+
+## The paddock's next point, picked on the physics tick (its six rays): Paddock.step stands the horse meanwhile.
+func paddock_pick() -> void:
+	if _wd.has("home"):
+		_wd["goal"] = Paddock._pick(self, _wd.home as Vector3)
+	_wd["picking"] = false
+
+
+## The paddock's fence ray, on the physics tick: something solid ahead and it picks another point.
+func paddock_fence() -> void:
+	var sp := Phys.space(self)
+	if sp == null or not _wd.has("home"):
+		return
+	var pos := global_position
+	var fwd := Vector3(-sin(global_rotation.y), 0.0, -cos(global_rotation.y))
+	var q := PhysicsRayQueryParameters3D.create(pos + Vector3.UP * 0.9, pos + Vector3.UP * 0.9 + fwd * 1.8, Layers.WORLD | Layers.PROPS)
+	if not sp.intersect_ray(q).is_empty():
+		paddock_pick()
 
 # --- the whistle: the horse runs to its rider -------------------------------------------------------
 

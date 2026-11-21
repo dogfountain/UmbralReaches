@@ -99,10 +99,25 @@ func _unhandled_input(ev: InputEvent) -> void:
 		return
 	if h.calling():
 		return
+	get_viewport().set_input_as_handled()
+	_far_call = b
+	Phys.at_tick(_bring_behind)                  # its ray for the ground behind the wanderer runs on the physics tick
+
+
+var _far_call := ""                      ## the breed whistled for from too far to run: brought behind the wanderer on the tick
+
+
+func _bring_behind() -> void:
+	var b := _far_call
+	_far_call = ""
+	var p := get_tree().get_first_node_in_group(Groups.PLAYER) as Player if is_inside_tree() else null
+	var h: Horse = horses.get(b) as Horse
+	var space := Phys.space(self)
+	if p == null or h == null or space == null:
+		return
 	var back := -p.global_basis.z
 	back.y = 0.0
 	var to := p.global_position - back.normalized() * 3.0
-	var space := p.get_world_3d().direct_space_state
 	var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(to + Vector3.UP * 4.0, to + Vector3.DOWN * 8.0, Layers.WORLD))
 	if hit.is_empty() or absf((hit.position as Vector3).y - p.global_position.y) > 2.5:
 		Events.toast.emit("You whistle. Nothing can reach you here.")
@@ -111,7 +126,6 @@ func _unhandled_input(ev: InputEvent) -> void:
 	h.rotation.y = p.rotation.y
 	h.set("at_post", false)
 	Events.toast.emit("Hooves in the dark. %s comes." % HorseBond.name_of(b))
-	get_viewport().set_input_as_handled()
 
 
 ## A horse ridden before is where its rider got down (the save keeps it): back at that spot on the ground, not at its post.

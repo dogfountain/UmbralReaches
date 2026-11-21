@@ -112,7 +112,6 @@ func _process(delta: float) -> void:
 		for f: Variant in _folk:
 			f.set_awake(false)
 		return
-	_build_step(delta)
 	_tick -= delta
 	if _tick <= 0.0:
 		_tick = TickPhase.next(_tick, TICK)
@@ -129,6 +128,12 @@ func _process(delta: float) -> void:
 
 ## The world is up when the places and fires have registered: then one person a frame (a mesh from GenCache, or built once
 ## behind the loading cover on a first run).
+## The folk are stood up one a physics tick: each is set on the ground by ray (physics runs on its own thread).
+func _physics_process(delta: float) -> void:
+	if Reg.enabled:
+		_build_step(delta)
+
+
 func _build_step(delta: float) -> void:
 	if _built >= _defs.size():
 		ctx["ready"] = true

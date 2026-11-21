@@ -683,7 +683,11 @@ func _place_bats() -> void:
 		i += 1
 
 
-## Rats live in the Ossuary only while the crypt is streamed in.
+## Rats live in the Ossuary only while the crypt is streamed in. Looked at on the physics tick (their floors are found by ray).
+func _physics_process(dt: float) -> void:
+	_rats_step(dt)
+
+
 func _rats_step(dt: float) -> void:
 	_oss_t -= dt
 	if _oss_t > 0.0:
@@ -858,7 +862,6 @@ func _process(dt: float) -> void:
 			kind_us[kn] = float(kind_us.get(kn, 0.0)) + _kacc[i]
 			if _kgl[i] > 0.0:
 				kind_glide_us[kn] = float(kind_glide_us.get(kn, 0.0)) + _kgl[i]
-	_rats_step(dt)
 	_weather_uniforms()
 	_rescan(dt)
 	if tracks != null:

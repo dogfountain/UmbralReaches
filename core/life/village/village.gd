@@ -120,7 +120,7 @@ func _build() -> void:
 	var chop: Vector2 = Cast.nodes().chop
 	anchors["@block_col"] = Props.block(self, space, chop + Vector2(0, 0.85))
 	_well = Props.well(self, space, WELL)
-	await get_tree().process_frame
+	await Phys.frame(get_tree())                    # (the build carries on in the physics window: its rays)
 	# camps: the hermit's in the Thornwood, the sexton's grave by the Kindlers' Yard
 	# the camp's own walks (fire to grave, fire to seat) must be clear too, not just its ring
 	# ... and his walk round the fire (h_w1, h_w2, h_w3 below): with bigger trees a stop was walled off wherever the wood shifted
@@ -188,7 +188,7 @@ func _build() -> void:
 	# --- the east marches ---
 	var east_pois: Variant = load("res://core/world/realm/realm_pois_east_marches.gd")    # no preload: a cycle
 	east_pois.hamlet(self, space, node_xz, edges)
-	await get_tree().process_frame
+	await Phys.frame(get_tree())
 	# --- the walking network ------------------------------------------------------------------
 	nav.call("build", space, node_xz, edges)
 	report.append("nav: %d nodes, %d edges kept of %d" % [(nav.get("nodes") as Dictionary).size(), _edge_count(), edges.size()])
@@ -206,6 +206,7 @@ func _build() -> void:
 	# --- the people ---------------------------------------------------------------------------
 	phase = _phase_name()
 	await _prewarm_rigs()
+	await Phys.window(get_tree())
 	_spawn_present()
 	talker = Talk.new()
 	talker.name = "VillageTalk"
@@ -218,8 +219,8 @@ func _build() -> void:
 	Events.gloom_tide.connect(func(on: bool) -> void:
 		_tide = on
 		_mode_t = 0.0)
-	Events.boss_slain.connect(func(_id: String) -> void: refresh(true))
-	Events.seal_broken.connect(func(_id: String) -> void: refresh(true))
+	Events.boss_slain.connect(func(_id: String) -> void: Phys.at_tick(refresh.bind(true)))      # (a restoration's rays: on the tick)
+	Events.seal_broken.connect(func(_id: String) -> void: Phys.at_tick(refresh.bind(true)))
 	Events.brazier_kindled.connect(func(_b: Node3D) -> void: _later_refresh())
 	VAudio.prewarm()
 	(load("res://core/npc/npc_voice.gd") as GDScript).call("prewarm")   # every voice family, behind the loading screen
@@ -456,11 +457,16 @@ func _phase_name() -> String:
 	return name_now
 
 
+## Every walk's floor heights read ahead (village_nav.gd), a sliver a tick (4 ms a frame under the cover lengthened the load):
+## on the physics tick, where its rays may run with physics on its own thread.
+func _physics_process(_delta: float) -> void:
+	if _ready_done:
+		(nav as VNav).warm(300)
+
+
 func _process(delta: float) -> void:
 	if not _ready_done:
 		return
-	# every walk's floor heights read ahead (village_nav.gd), a sliver a frame (4 ms a frame under the cover lengthened the load)
-	(nav as VNav).warm(300)
 	_park_step(delta)
 	var dt := delta * time_scale
 	if clock + dt >= CYCLE:
@@ -680,8 +686,8 @@ func talk(v: Node3D, by: Node) -> void:
 # --- restoration ------------------------------------------------------------------------------------
 
 func _later_refresh() -> void:
-	# the story director counts the brazier on the same signal: look once it has
-	await get_tree().process_frame
+	# the story director counts the brazier on the same signal: look once it has (in the physics window: its rays)
+	await Phys.frame(get_tree())
 	refresh(true)
 
 

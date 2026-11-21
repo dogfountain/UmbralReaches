@@ -190,7 +190,9 @@ func _line_for(p: Player, rail: Node3D) -> Vector3:
 
 
 func _ground(at: Vector3) -> Variant:
-	var sp := get_tree().root.get_world_3d().direct_space_state
+	var sp := Phys.space(self)
+	if sp == null:
+		return null
 	var hit := sp.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(at.x, at.y + 60.0, at.z), Vector3(at.x, at.y - 80.0, at.z), Layers.WORLD))
 	return hit.position if not hit.is_empty() else null
 
@@ -295,7 +297,7 @@ func _process(delta: float) -> void:
 	_steer -= delta
 	if _steer <= 0.0:
 		_steer = Rival.STEER_DT
-		_steer_rivals()
+		Phys.at_tick(_steer_rivals)                  # the rivals' rays on the physics tick (single-threaded, at once)
 	match _phase:
 		"line":
 			_count += delta
@@ -332,7 +334,7 @@ func _countdown(p: Player) -> void:
 			RaceVoice.go(self)
 			_phase = "run"
 			_stop_rivals(false)
-			get_tree().create_timer(1.2).timeout.connect(func() -> void:
+			get_tree().create_timer(1.2, true, true).timeout.connect(func() -> void:
 				if is_instance_valid(_big):
 					_big.visible = false)
 		_beat += 1
