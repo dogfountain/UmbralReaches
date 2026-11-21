@@ -135,6 +135,23 @@ in the settle before a window, one in it (the Briar Hart: a 23 ms frame 0.25 s i
 - [x] harness (af87c431, d4535de0): `--census-split` with paths, `--attrib` switches for the new pieces; the village walk
       warm-up prints its cost
 - [x] the bark's dither: left as it is (no measurable GPU cost, above)
+- [x] P9 the camps' fires across the kits (5932eea1, 82bf4fcb, 2f080594; built after the final set at the lead's word, not
+      measured here: the lead runs the suite and the tour). Each camp kit drew its flames and its halos as two batches of
+      its own, ranged 380 m (400 after FadeGuard, a 20 m fade) from the centre of each batch's box, so every kit within
+      ~400 m was two draws (most of the CampDress rows left in the census, and of its moon-free draws from a rise). Now
+      camp dress takes each kit's fire cards before its commit and `KitBatches.batch_ranged_fires` gathers them into one
+      MultiMesh a kind, card and 384 m cell under `CampDress/Fires`. Each card keeps its own kit's range: the candle flame
+      and halo shaders have instance uniforms `far_end` / `far_band` (0: off, every other batch and candle as before; the
+      flora's `fade_end` is the precedent) and the custom data holds the point that kit's batch measured from (its box's
+      centre, computed the way the engine makes a MultiMesh's box), so a card draws whole to 400 m from it, fades over
+      400-420 m and draws nothing past (a quad of no area), the same distances the batch's range had. The batch is culled
+      whole (no engine fade, FadeGuard told by meta `fade_end`) only once every card in it is past its reach. One note: if
+      the engine's self fade measured its alpha from the node's origin (the kit hosts stand at the world origin), the old
+      cards drew whole to their 420 m cut; now they dim over that last 20 m to the same 420 m (the camera's far plane
+      is 420 m too). The flicker phases follow the instance order, so a fire's flicker phase changes, not its rate.
+      The landmarks' unranged `FarFires` cells grow from 256 m to 384 m to match (no range: only the frustum culling is
+      coarser). Expected: the camps' fires from ~2 draws a kit in reach to at most 2 a cell in view (about 10-30 draws fewer
+      from a rise, a few from the `FarFires`); `tools/parse_all.gd` 1024 scripts, 0 bad; `tools/lint.sh` clean
 
 ## The measurement
 
@@ -224,9 +241,10 @@ them is content added since the fps pass, now at its fewest draws without a visi
 - **The rift's dressing** (`RiftDress_*`, the rift redesign's basalt): the post-build pass cuts each variant into 24 m cells
   (RealmRift 63 draws from the east Marches); one batch a variant or 48 m cells would take ~40 draws there, at a coarser LOD
   in the pit. Not one of the four views; left for the rift's own lane.
-- **The camp dress itself**: after the bake a kit in view is still ~9 draws (up to six prop materials, the glow, the flames,
-  the halos), ~60 from the orchard: it is new content (no cut). Its flames and halos are seen to ~400 m; gathering them
-  into larger cells would move where a far fire fades (the range is the batch's), so they stay.
+- **The camp dress itself**: after the bake a kit in view is still ~7 draws near (up to six prop materials and the glow,
+  150 m, 225 after FadeGuard): it is new content (no cut). Its flames and halos are batched across the kits since P9 (each
+  card keeps its kit's range in its shader); the props would need the same in their materials (they are the kits'
+  StandardMaterial3D) to go further, which is a visible-risk change left alone.
 - **The elites' builds** (14-18 ms each, cold, after the load): the pace keeps a standing view from building them; a ride
   still builds each in one frame ahead of its rise, as before. The build cost itself is the hitch-warm lane's.
 - **The bark's dither**: no measurable cost (above); left.
