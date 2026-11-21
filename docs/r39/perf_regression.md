@@ -172,7 +172,8 @@ r_spawn_west 110.6 -> 106.5 fps, scripts 2.47 -> 2.58, render CPU 2.51 -> 2.52, 
 r_downs_w_s 157.4 -> 120.0 (the cap). The draws and the render CPU hold from night to day; the scripts read 0.03-0.16 ms
 more and the fps 4-13 % less on the same code (the 120 Hz pacing and the clocks it leaves the CPU and GPU at). So the
 brief's regression was, at r_spawn_west against today's reference: draws +147, render CPU +0.18 ms, scripts +0.31 ms (of
-them the harness's PsoWatch ~0.05), fps 106.5 -> 99.7.
+them the harness's PsoWatch ~0.05), fps 106.5 -> 99.7; over the 46 views both runs share: draws 1308 -> 1425, render CPU
+1.88 -> 2.05, scripts 1.79 -> 1.86, fps 117.4 -> 116.8; the path 117.6 -> 115.1 fps (1% low 91.4 -> 85.8).
 
 ## Not done, and why
 
