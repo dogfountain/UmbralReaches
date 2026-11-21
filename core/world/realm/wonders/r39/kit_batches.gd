@@ -89,7 +89,9 @@ static func merge_seated(root: Node) -> int:
 ## Every kit's far-seen fires (its Flames and FireHalos batches with no range: "a fire is still a fire from afar") gathered into one
 ## MultiMesh a kind, halo size and FAR_CELL cell under FarFires (perf regression, 21 Nov: two batches a landmark, drawn to the horizon,
 ## 20-30 draws from any rise once cull_scatter stopped deleting them). The same cards in the same places; only the culling is coarser.
-const FAR_CELL := 256.0
+## The cell (the Realm in about four, the camps' fires too: batch_ranged_fires) only sets what the frustum culls whole: a fire with no
+## range is drawn to the far plane whatever its batch, so a larger cell costs only the cards behind the camera (a few hundred quads).
+const FAR_CELL := 384.0
 
 
 static func merge_far_fires(root: Node) -> int:
@@ -152,3 +154,69 @@ static func merge_far_fires(root: Node) -> int:
 		(b as Node).get_parent().remove_child(b as Node)
 		(b as Node).queue_free()
 	return gone.size() - groups.size()
+
+
+## The camps' fires (camp_dress.gd) gathered across their kits into one MultiMesh a kind, card and FAR_CELL cell under `parent`/Fires
+## (perf regression, 21 Nov: each camp kit drew its flames and its halos as two batches of its own, ranged from the kit's fires, so
+## every kit within ~400 m was two draws: 10-30 from a rise). Each entry: [kind ("Flames" | "FireHalos"), card (QuadMesh), material,
+## Transform3D (world), Vector3: where that kit's own batch measured its range from (the centre of its box, world)]. Every card keeps
+## its kit's range: the shader (candle_flame / candle_halo, instance uniforms far_end and far_band, the centre in the custom data)
+## draws it whole to far_end from that centre, fades it out over the band past it and draws nothing beyond, as the engine's self fade
+## did for the kit's batch. The batch is culled whole only once every card in it is past its range. Returns the batches made.
+static func batch_ranged_fires(parent: Node3D, fires: Array, far_end: float, band: float) -> int:
+	var groups := {}                              # kind | card size and offset | cell -> [entries]
+	for f: Array in fires:
+		var card := f[1] as QuadMesh
+		var o := (f[3] as Transform3D).origin
+		var key := "%s|%s|%s|%d|%d" % [f[0], card.size, card.center_offset, floori(o.x / FAR_CELL), floori(o.z / FAR_CELL)]
+		if not groups.has(key):
+			groups[key] = []
+		(groups[key] as Array).append(f)
+	if groups.is_empty() or not is_instance_valid(parent):
+		return 0
+	var holder := Node3D.new()
+	holder.name = "Fires"
+	parent.add_child(holder)
+	var hx := holder.global_transform
+	var hinv := hx.affine_inverse()
+	for key: String in groups:
+		var list: Array = groups[key]
+		var card := list[0][1] as QuadMesh
+		var ctr := Vector3.ZERO
+		for f: Array in list:
+			ctr += hinv * (f[3] as Transform3D).origin
+		ctr /= float(list.size())
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_custom_data = true                 # (set before the count: the kit's centre, read by the shader)
+		mm.mesh = card
+		mm.instance_count = list.size()
+		var cb := card.get_aabb()
+		var box := AABB()
+		for i in list.size():
+			var lx := Transform3D(Basis.IDENTITY, -ctr) * hinv * (list[i][3] as Transform3D)
+			mm.set_instance_transform(i, lx)
+			var kc := list[i][4] as Vector3
+			mm.set_instance_custom_data(i, Color(kc.x, kc.y, kc.z, 0.0))
+			box = lx * cb if i == 0 else box.merge(lx * cb)
+		var mmi := MultiMeshInstance3D.new()
+		mmi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF   # static: interpolating a MultiMesh makes its add wait on the GPU (zz/stream_probe.gd)
+		mmi.name = String(list[0][0])
+		mmi.multimesh = mm
+		mmi.material_override = list[0][2] as Material
+		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mmi.set_meta(&"fade_end", true)           # (the fade guard leaves it: each card's range is its shader's)
+		mmi.set_meta(&"site_owned", true)
+		mmi.set_meta(&"chunked", true)            # (whole: the post-build pass would cut it back into small cells)
+		holder.add_child(mmi)
+		mmi.position = ctr
+		mmi.set_instance_shader_parameter(&"far_end", far_end)
+		mmi.set_instance_shader_parameter(&"far_band", band)
+		# culled whole (no engine fade) once the camera is past every card's reach: the batch's box centre is what the engine
+		# measures from, so its range is the reach plus the farthest kit centre from it
+		var bc := hx * (ctr + box.get_center())
+		var far := 0.0
+		for f: Array in list:
+			far = maxf(far, bc.distance_to(f[4] as Vector3))
+		mmi.visibility_range_end = far_end + band + far
+	return groups.size()
