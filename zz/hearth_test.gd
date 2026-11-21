@@ -54,10 +54,10 @@ func _ready() -> void:
 func _load_world() -> void:
 	main = (load("res://world/main.tscn") as PackedScene).instantiate()
 	get_tree().root.add_child.call_deferred(main)
-	await get_tree().process_frame
+	await Phys.frame(get_tree())
 	var t0 := Time.get_ticks_msec()
 	while Time.get_ticks_msec() - t0 < 300000:
-		await get_tree().process_frame
+		await Phys.frame(get_tree())
 		if main.has_meta("realm_done"):
 			break
 	for i in 30:
@@ -68,7 +68,7 @@ func _load_world() -> void:
 	g = get_tree().get_first_node_in_group("growth")
 	for e in get_tree().get_nodes_in_group(Groups.ENEMY):
 		(e as Node).queue_free()
-	await get_tree().create_timer(0.7).timeout
+	await get_tree().create_timer(0.7, true, true).timeout
 	print("  world up in %d ms" % (Time.get_ticks_msec() - t0))
 
 
@@ -227,11 +227,11 @@ func _run() -> void:
 	print("-- the Kindling's tabs")
 	if g:
 		g.call("open_menu", true, "paths")
-		await get_tree().process_frame
+		await Phys.frame(get_tree())
 		var cards: Array = g.get("_cards")
 		ok(cards.size() == PathsDB.NODES.size() + 1, "PATHS: %d steps and Unremember (%d cards)" % [PathsDB.NODES.size(), cards.size()])
 		g.call("show_tab", 8)
-		await get_tree().process_frame
+		await Phys.frame(get_tree())
 		cards = g.get("_cards")
 		ok(cards.size() >= 5, "HEARTH: raise, four trades (and the bells) (%d cards)" % cards.size())
 		g.call("close_menu")

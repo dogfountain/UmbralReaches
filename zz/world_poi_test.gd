@@ -81,12 +81,12 @@ func _physics_process(_d: float) -> void:
 			for h in hosts:
 				var c: Vector3 = h.get_meta("centre")
 				_tp(c + Vector3(0, 30.0, 0))           # in the air over it: the watch is distance-only
-				await get_tree().create_timer(0.7).timeout
+				await get_tree().create_timer(0.7, true, true).timeout
 			var want := hosts.size()
 			check("each place named on the first visit (%d banners for %d places)" % [banners.size(), want], banners.size() >= want)
 			var before := banners.size()
 			_tp((hosts[0].get_meta("centre") as Vector3) + Vector3(0, 30.0, 0))
-			await get_tree().create_timer(0.7).timeout
+			await get_tree().create_timer(0.7, true, true).timeout
 			check("a place is named once", banners.size() == before)
 			for h in hosts:
 				if h.has_meta("route"):

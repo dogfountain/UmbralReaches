@@ -44,7 +44,7 @@ func _ready() -> void:
 	get_tree().root.add_child.call_deferred(main)
 
 
-func _process(d: float) -> void:
+func _physics_process(d: float) -> void:
 	t += d
 	if started:
 		return
@@ -62,9 +62,9 @@ func _run() -> void:
 	var root := get_tree().root.find_child("ReachTowns", true, false)
 	var w := 0.0
 	while w < 60.0 and root and not root.get_parent().get_parent().has_meta("towns_props_done"):
-		await get_tree().process_frame
+		await Phys.frame(get_tree())
 		w += get_process_delta_time()
-	await get_tree().create_timer(1.0).timeout
+	await get_tree().create_timer(1.0, true, true).timeout
 	_pieces()
 	_network()
 	await _walk()
@@ -149,7 +149,7 @@ func _walk() -> void:
 	for vid: String in People.cast():
 		if vs.has(vid):
 			start[vid] = (vs[vid] as Node3D).global_position
-	await get_tree().create_timer(8.0).timeout
+	await get_tree().create_timer(8.0, true, true).timeout
 	village.set("time_scale", 1.0)
 	var nav: RefCounted = village.get("nav")
 	var moved := 0

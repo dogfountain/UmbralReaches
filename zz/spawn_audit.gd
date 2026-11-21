@@ -58,7 +58,7 @@ func _ready() -> void:
 func _run() -> void:
 	var t0 := Time.get_ticks_msec()
 	while Time.get_ticks_msec() - t0 < 300000:
-		await get_tree().process_frame
+		await Phys.frame(get_tree())
 		var s := main.get_node_or_null("EnemySpawner") as EnemySpawner
 		var e := main.get_node_or_null("Encounters")
 		if main.has_meta("realm_done") and s != null and s.settled and e != null and bool(e.get("ready_done")) and main.get_node_or_null("Rares") != null:
@@ -327,7 +327,7 @@ func _watch() -> void:
 func _nav() -> void:
 	var t0 := Time.get_ticks_msec()
 	while not NavAssist.ready() and Time.get_ticks_msec() - t0 < 90000:
-		await get_tree().process_frame
+		await Phys.frame(get_tree())
 	# NavAssist.ready() waits for a point in every tile; these spots on each of the middle bands and both Reaches
 	# check it from outside
 	var probes: Array[Vector3] = []
@@ -340,7 +340,7 @@ func _nav() -> void:
 			var c := NavigationServer3D.map_get_closest_point(NavAssist.map, pr)
 			joined = joined and Vector2(c.x - pr.x, c.z - pr.z).length() < 6.0
 		if not joined:
-			await get_tree().process_frame
+			await Phys.frame(get_tree())
 	if not joined:
 		problems.append("nav       the navigation mesh never joined all its tiles (150 s)")
 		return

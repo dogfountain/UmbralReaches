@@ -111,12 +111,12 @@ func _physics_process(_d: float) -> void:
 			for h in _hosts():
 				want += 1
 				_tp((h.get_meta("centre") as Vector3) + Vector3(0, 30.0, 0))
-				await get_tree().create_timer(0.7).timeout
+				await get_tree().create_timer(0.7, true, true).timeout
 			for id: String in R34.EXTRA:
 				check("named spot %s is a subzone" % id, id in ids)
 				var q: Vector2 = R34.EXTRA[id][0]
 				_tp(Vector3(q.x, 40.0, q.y))
-				await get_tree().create_timer(0.7).timeout
+				await get_tree().create_timer(0.7, true, true).timeout
 				want += 1
 			var mine := banners.filter(func(b: String) -> bool: return b.begins_with("sub_poi_") or String(b.trim_prefix("sub_")) in R34.EXTRA)
 			check("each new place named on the first visit (%d of %d)" % [mine.size(), want], mine.size() >= want)

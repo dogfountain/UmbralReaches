@@ -24,11 +24,11 @@ func _ready() -> void:
 	get_tree().root.add_child.call_deferred(main)
 
 
-func _process(_d: float) -> void:
+func _physics_process(_d: float) -> void:
 	if main == null or not main.has_meta("realm_done"):
 		return
-	set_process(false)
-	await get_tree().create_timer(3.0).timeout
+	set_physics_process(false)
+	await get_tree().create_timer(3.0, true, true).timeout
 	_run()
 
 

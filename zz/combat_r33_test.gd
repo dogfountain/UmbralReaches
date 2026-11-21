@@ -43,10 +43,10 @@ func _ready() -> void:
 	Travel._busy = true
 	main = (load("res://world/main.tscn") as PackedScene).instantiate()
 	get_tree().root.add_child.call_deferred(main)
-	await get_tree().process_frame
+	await Phys.frame(get_tree())
 	var t0 := Time.get_ticks_msec()
 	while Time.get_ticks_msec() - t0 < 300000:
-		await get_tree().process_frame
+		await Phys.frame(get_tree())
 		if main.has_meta("realm_done"):
 			break
 	for i in 30:
@@ -176,7 +176,7 @@ func _ticks(n: int) -> void:
 
 
 func _wait(sec: float) -> void:
-	await get_tree().create_timer(sec, false).timeout
+	await get_tree().create_timer(sec, false, true).timeout
 
 
 func _fresh() -> void:
@@ -372,7 +372,7 @@ func _aim(e: Node3D) -> void:
 	var to: Vector3 = e.global_position + Vector3.UP * 0.9 - eye
 	p.set_view(atan2(-to.x, -to.z), clampf(atan2(to.y, Vector2(to.x, to.z).length()), -0.9, 0.5))
 	for i in 3:
-		await get_tree().process_frame
+		await Phys.frame(get_tree())
 	await get_tree().physics_frame
 
 

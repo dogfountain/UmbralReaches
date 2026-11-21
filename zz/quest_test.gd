@@ -64,7 +64,7 @@ func _ready() -> void:
 	get_tree().root.add_child.call_deferred(main)
 
 
-func _process(d: float) -> void:
+func _physics_process(d: float) -> void:
 	t += d
 	if started:
 		return
@@ -119,7 +119,7 @@ func _run() -> void:
 
 func _frames(n: int) -> void:
 	for i in n:
-		await get_tree().process_frame
+		await Phys.frame(get_tree())
 
 
 # --- helpers ------------------------------------------------------------------------------------------
@@ -385,7 +385,7 @@ func _slow_way() -> void:
 	var home := player.global_position
 	player.process_mode = Node.PROCESS_MODE_DISABLED
 	player.global_position = at + Vector3(6.0, 1.0, 0.0)
-	await get_tree().create_timer(0.6).timeout
+	await get_tree().create_timer(0.6, true, true).timeout
 	var h: Node3D = quests.get("hollow")
 	ok(Book.step("slow_way") == 1 and h != null and is_instance_valid(h), "Father Harrow wakes over the lantern")
 	if h:
@@ -427,7 +427,7 @@ func _forty_first() -> void:
 	for wp: Vector2 in route:
 		lead.global_position = Vector3(wp.x, RealmLayout.ground(space, wp.x, wp.y), wp.y)
 		for i in 400:
-			await get_tree().process_frame
+			await Phys.frame(get_tree())
 			var dd := Vector2(oswin.global_position.x - wp.x, oswin.global_position.z - wp.y).length()
 			if dd < 3.4 or not Book.active("forty_first") or Book.step("forty_first") > 0:
 				break
@@ -438,7 +438,7 @@ func _forty_first() -> void:
 	print("    oswin at %s, walked %.1f m" % [oswin.global_position, float(oswin.get("walked"))])
 	ok(Book.step("forty_first") == 1, "Joram reaches the forty-first stone")
 	for i in 300:
-		await get_tree().process_frame
+		await Phys.frame(get_tree())
 		if String(oswin.get("act")) == "kneel" and oswin.get("follow") == null:
 			break
 	ok(bool(oswin.get("pinned")) and String(oswin.get("act")) == "kneel", "he kneels at it")
@@ -456,7 +456,7 @@ func _forty_first() -> void:
 	oswin.set("follow", lead)
 	var t1 := Time.get_ticks_msec()
 	while Book.step("forty_first") < 1 and Time.get_ticks_msec() - t1 < 4000:
-		await get_tree().process_frame
+		await Phys.frame(get_tree())
 	ok(Book.step("forty_first") == 1, "(again) at the stone")
 	await converse(oswin, ["The Stair is broken"])
 	ok(Book.pick("forty_first") == "truth", "truth: he goes home")
@@ -465,7 +465,7 @@ func _forty_first() -> void:
 	village.set("time_scale", 1.0)
 	var t0 := Time.get_ticks_msec()
 	while Time.get_ticks_msec() - t0 < 32000:
-		await get_tree().process_frame
+		await Phys.frame(get_tree())
 		if _v("oswin") == null:
 			gone = true
 			break
@@ -558,18 +558,18 @@ func _shops() -> void:
 func _keg() -> void:
 	print("keg scenes")
 	var ks := get_tree().get_first_node_in_group("keg_scenes")
-	await get_tree().create_timer(3.0).timeout
+	await get_tree().create_timer(3.0, true, true).timeout
 	ks.call("_finish")
 	for id: String in ["dice", "argue", "song"]:
 		var played := bool(ks.call("play", id))
 		ok(played, "%s plays" % id)
-		await get_tree().create_timer(1.2).timeout
+		await get_tree().create_timer(1.2, true, true).timeout
 		var cast: Array = ks.get("_cast")
 		var acts: Array = cast.map(func(d: Node) -> String: return String(d.get("_act")))
 		var want := {"dice": ["dice", "listen"], "argue": ["argue", "listen"], "song": ["sing"]}[id] as Array
 		ok(acts.any(func(a: String) -> bool: return a in want), "%s: the cast acts it (%s)" % [id, acts])
 		if id == "dice":
-			await get_tree().create_timer(1.6).timeout
+			await get_tree().create_timer(1.6, true, true).timeout
 			var dice: Array = ks.get("_dice")
 			var on_board := dice.size() == 2
 			for dm: Node3D in dice:
@@ -601,7 +601,7 @@ func _life() -> void:
 	village.set("time_scale", 1.0)
 	village.set("_tide", true)
 	village.set("_mode_t", 0.0)
-	await get_tree().create_timer(1.3).timeout
+	await get_tree().create_timer(1.3, true, true).timeout
 	ok(String(village.get("mode")) == "danger", "the Gloom tide: danger")
 	await _frames(5)
 	var fled := 0
@@ -612,7 +612,7 @@ func _life() -> void:
 			fled += 1
 		else:
 			stayed.append(id)
-	await get_tree().create_timer(4.0).timeout
+	await get_tree().create_timer(4.0, true, true).timeout
 	fled = 0
 	stayed.clear()
 	for id2: String in village.get("villagers"):
@@ -624,7 +624,7 @@ func _life() -> void:
 	ok("wyck" in stayed and "abel" in stayed, "the hermit and the sexton keep to their camps")
 	village.set("_tide", false)
 	village.set("_mode_t", 0.0)
-	await get_tree().create_timer(1.3).timeout
+	await get_tree().create_timer(1.3, true, true).timeout
 	ok(String(village.get("mode")) != "danger", "the tide breaks")
 	# rain
 	var gs := GDScript.new()
@@ -635,7 +635,7 @@ func _life() -> void:
 	village.set("_weather", wet)
 	village.set("_mode_t", 0.0)
 	village.set("phase", "work")
-	await get_tree().create_timer(1.3).timeout
+	await get_tree().create_timer(1.3, true, true).timeout
 	ok(String(village.get("mode")) == "rain", "rain")
 	await _frames(5)
 	ok(String(village.call("routine_for", "nan")) == "home", "rain sends Nan home")
@@ -643,7 +643,7 @@ func _life() -> void:
 	wet.queue_free()
 	village.set("_weather", null)
 	village.set("_mode_t", 0.0)
-	await get_tree().create_timer(1.3).timeout
+	await get_tree().create_timer(1.3, true, true).timeout
 	# a visit: Hild at the ash-wife's cart
 	var hild := _v("hild")
 	hild.call("release")
@@ -657,7 +657,7 @@ func _life() -> void:
 	village.set("time_scale", 4.0)
 	var visited := false
 	for i in 2400:
-		await get_tree().process_frame
+		await Phys.frame(get_tree())
 		if String(hild.get("act")) == "chat" and hild.get("visiting") == _v("grisel"):
 			visited = true
 			break

@@ -26,7 +26,7 @@ func _ready() -> void:
 	Travel.relics.erase("bone")
 	main = load("res://world/main.tscn").instantiate()
 	get_tree().root.add_child.call_deferred(main)
-	get_tree().create_timer(400.0, true, false, true).timeout.connect(func() -> void:
+	get_tree().create_timer(400.0, true, true, true).timeout.connect(func() -> void:
 		print("CRYPT34 FAIL timeout")
 		get_tree().quit(1))
 	_run()
@@ -44,7 +44,7 @@ func _frames(n: int) -> void:
 
 
 func _secs(s: float) -> void:
-	await get_tree().create_timer(s, false).timeout
+	await get_tree().create_timer(s, false, true).timeout
 
 
 func _arena() -> BossArena:
@@ -78,7 +78,7 @@ func _tp(at: Vector3) -> void:
 
 func _run() -> void:
 	while main == null or not main.has_meta("realm_done"):
-		await get_tree().process_frame
+		await Phys.frame(get_tree())
 	p = get_tree().get_first_node_in_group(Groups.PLAYER) as Player
 	hall = main.find_child("Crypt", true, false) as Node3D
 	for e in get_tree().get_nodes_in_group(Groups.ENEMY):

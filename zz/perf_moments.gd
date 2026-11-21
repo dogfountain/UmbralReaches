@@ -62,7 +62,7 @@ func _end() -> void:
 
 
 func _wait(s: float) -> void:
-	await get_tree().create_timer(s, true, false, true).timeout
+	await get_tree().create_timer(s, true, true, true).timeout     # (a physics timer: what follows rays the ground in the physics window)
 
 
 func _stand(at: Vector3, yaw: float) -> void:
@@ -75,6 +75,7 @@ func _stand(at: Vector3, yaw: float) -> void:
 
 
 func run() -> void:
+	await Phys.window(get_tree())
 	await _map()
 	await _mount()
 	await _fight()
@@ -90,7 +91,7 @@ func _map() -> void:
 	if wm != null:
 		var until := Time.get_ticks_msec() + 8000
 		while not wm.is_baked() and Time.get_ticks_msec() < until:
-			await get_tree().process_frame
+			await Phys.frame(get_tree())
 		map_open = true
 		wm.open()
 		await _wait(1.5)
@@ -203,6 +204,6 @@ func _travel() -> void:
 	else:
 		var until := Time.get_ticks_msec() + 20000
 		while is_instance_valid(f) and Time.get_ticks_msec() < until:
-			await get_tree().process_frame
+			await Phys.frame(get_tree())
 	await _wait(4.0)
 	_end()

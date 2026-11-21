@@ -80,7 +80,7 @@ func _stray_add_actions(dir: String) -> PackedStringArray:
 	return out
 
 
-func _process(d: float) -> void:
+func _physics_process(d: float) -> void:
 	Travel._busy = true
 	t += d
 	if t > 300.0:
@@ -90,7 +90,7 @@ func _process(d: float) -> void:
 	if _phase == 0 and main.has_meta("realm_done"):
 		_phase = 1
 		t = minf(t, 80.0)
-		await get_tree().create_timer(0.5).timeout
+		await get_tree().create_timer(0.5, true, true).timeout
 		_ok(main.get_script() != null and main.has_method("_unstandable"), "world/main.gd and zone.gd compiled")
 		var p := get_tree().get_first_node_in_group(Groups.PLAYER) as Node3D
 		var sanct := main.get_node_or_null("Zone/Braziers/Sanctuary")
@@ -147,7 +147,7 @@ func _process(d: float) -> void:
 
 
 func _finish() -> void:
-	set_process(false)
+	set_physics_process(false)
 	for f: String in [Travel.SAVE_PATH, Travel.SAVE_PATH + ".bak", Travel.SAVE_PATH + ".tmp", Settings.PATH, Settings.PATH + ".tmp"]:
 		_rm(f)
 	for f: String in [Travel.SAVE_PATH, Travel.SAVE_PATH + ".bak", Settings.PATH]:

@@ -95,10 +95,10 @@ func _ready() -> void:
 func _load_world() -> void:
 	main = (load("res://world/main.tscn") as PackedScene).instantiate()
 	get_tree().root.add_child.call_deferred(main)
-	await get_tree().process_frame
+	await Phys.frame(get_tree())
 	var t0 := Time.get_ticks_msec()
 	while Time.get_ticks_msec() - t0 < 300000:
-		await get_tree().process_frame
+		await Phys.frame(get_tree())
 		if main.has_meta("realm_done"):
 			break
 	for i in 30:
@@ -108,7 +108,7 @@ func _load_world() -> void:
 	g = get_tree().get_first_node_in_group("growth")
 	book = p.skills() if p else null
 	_clear_foes(true)
-	await get_tree().create_timer(0.7).timeout
+	await get_tree().create_timer(0.7, true, true).timeout
 	print("  world up in %d ms" % (Time.get_ticks_msec() - t0))
 
 
@@ -202,7 +202,7 @@ func _aim_at(e: Node3D, off_deg := 0.0) -> void:
 	var pitch := atan2(to.y, Vector2(to.x, to.z).length())
 	p.set_view(yaw, clampf(pitch, -0.9, 0.5))
 	for i in 3:
-		await get_tree().process_frame
+		await Phys.frame(get_tree())
 	await get_tree().physics_frame
 
 
@@ -233,7 +233,7 @@ func _setp(ranks: Dictionary, extra := {}) -> void:
 
 
 func _wait(sec: float) -> void:
-	await get_tree().create_timer(sec, false).timeout
+	await get_tree().create_timer(sec, false, true).timeout
 
 
 func _run() -> void:
@@ -296,7 +296,7 @@ func _s_stock() -> void:
 			hurt += 1
 	ok(hurt == 3 and int(Combo.count.get("DETONATION", 0)) == 1, "Nova: 1 + 1 per Mark on three foes, DETONATION (%d hurt)" % hurt)
 	_clear_foes()
-	await get_tree().process_frame
+	await Phys.frame(get_tree())
 
 
 func _s_loadout() -> void:
@@ -337,7 +337,7 @@ func _s_loadout() -> void:
 	k.call("refresh")
 
 	await _place()
-	await get_tree().process_frame
+	await Phys.frame(get_tree())
 
 
 func _s_bolt() -> void:
@@ -372,7 +372,7 @@ func _s_bolt() -> void:
 	await _wait(0.6)
 	ok(a.hp < 60.0 and b2.hp < 60.0, "Bolt III Through: one bolt passes through two foes (%.1f, %.1f)" % [a.hp, b2.hp])
 	_clear_foes()
-	await get_tree().process_frame
+	await Phys.frame(get_tree())
 
 
 func _s_lance() -> void:
@@ -406,7 +406,7 @@ func _s_lance() -> void:
 	await _wait(0.9)
 	ok(get_tree().current_scene.find_child("CinderScar", true, false) != null, "Lance III: a full charge leaves a Cinder Scar")
 	_clear_foes()
-	await get_tree().process_frame
+	await Phys.frame(get_tree())
 
 
 func _s_nova() -> void:
@@ -427,7 +427,7 @@ func _s_nova() -> void:
 	ok(p.wounds <= 30.0 - 6.0 + 1.6, "Nova II: three detonated Marks stream home, 6 Wounds mended (%.1f)" % p.wounds)
 	ok(absf(book.slots[2].cooldown - 5.5) < 0.01, "Nova II: 5.5 s recovery")
 	_clear_foes()
-	await get_tree().process_frame
+	await Phys.frame(get_tree())
 
 
 func _s_ward() -> void:
@@ -451,7 +451,7 @@ func _s_ward() -> void:
 	if ward:
 		ward.queue_free()
 	_clear_foes()
-	await get_tree().process_frame
+	await Phys.frame(get_tree())
 
 
 func _s_step() -> void:
@@ -479,7 +479,7 @@ func _s_step() -> void:
 	await _wait(0.4)
 	ok(int(Combo.count.get("SLIP LASH", 0)) == 1 and w.marks >= 2, "Step II: SLIP LASH (marks %d)" % w.marks)
 	_clear_foes()
-	await get_tree().process_frame
+	await Phys.frame(get_tree())
 
 
 func _s_tether() -> void:
@@ -498,8 +498,8 @@ func _s_tether() -> void:
 	p.set_view(0.94 + PI, 0.4)
 	await get_tree().physics_frame
 	_cast(&"tether")
-	await get_tree().process_frame
-	await get_tree().process_frame
+	await Phys.frame(get_tree())
+	await Phys.frame(get_tree())
 	ok(book.cooldown_left(1) <= 1.05, "a miss costs only a second (%.2f)" % book.cooldown_left(1))
 	await _place()
 	_setp({"tether": 3})
@@ -514,7 +514,7 @@ func _s_tether() -> void:
 	d = Vector2(w2.global_position.x - p.global_position.x, w2.global_position.z - p.global_position.z).length()
 	ok(d < 5.0, "the forked foe was dragged too (%.1f m)" % d)
 	_clear_foes()
-	await get_tree().process_frame
+	await Phys.frame(get_tree())
 
 
 func _s_well() -> void:
@@ -528,7 +528,7 @@ func _s_well() -> void:
 	var feet := in1.global_position - cam.global_position
 	p.set_view(p.get("_yaw"), atan2(feet.y, Vector2(feet.x, feet.z).length()))
 	for i in 3:
-		await get_tree().process_frame
+		await Phys.frame(get_tree())
 	await get_tree().physics_frame
 	var r0 := in1.global_position
 	ok(_cast(&"well"), "Umbral Well casts")
@@ -552,7 +552,7 @@ func _s_well() -> void:
 	ok(well == null or not is_instance_valid(well) or bool(well.get("_done")), "the well collapses")
 	ok(in1.hp < 57.0, "what it held was burned and hurt by the collapse (hp %.1f)" % in1.hp)
 	_clear_foes()
-	await get_tree().process_frame
+	await Phys.frame(get_tree())
 
 
 func _s_shade() -> void:
@@ -579,7 +579,7 @@ func _s_shade() -> void:
 	await _wait(0.9)
 	ok(w.hp < before - 2.0 and w.marks <= 1, "Shade III: Last Breath dives and detonates (hp %.1f -> %.1f)" % [before, w.hp])
 	_clear_foes()
-	await get_tree().process_frame
+	await Phys.frame(get_tree())
 
 
 func _s_cores() -> void:
@@ -650,26 +650,26 @@ func _s_cores() -> void:
 	ok(int(Combo.count.get("SHATTER", 0)) == 1 and w.hp <= frozen_hp - 4.0 + 0.01 and not Afflict.is_frozen(w), "the Lance SHATTERs it: double damage (%.1f -> %.1f)" % [frozen_hp, w.hp])
 	ok(String(k.call("set_core", "", true)) == "" and DB.core_of(Travel.system_state("progression")) == "", "the Hollow Core goes back in")
 	_clear_foes()
-	await get_tree().process_frame
+	await Phys.frame(get_tree())
 
 
 func _s_ui() -> void:
 	print("-- the Kindling's pages")
 	g.call("open_menu", true)
-	await get_tree().process_frame
+	await Phys.frame(get_tree())
 	for t in 7:
 		g.call("show_tab", t)
 		var cards: Array = g.get("_cards")
 		for i in cards.size():
 			g.set("_sel", i)
 			g.call("_show")
-		await get_tree().process_frame
+		await Phys.frame(get_tree())
 	ok(int(g.get("_tab")) == 6 and (g.get("_cards") as Array).size() >= 7 + 4, "every page builds and every card shows its detail")
 	g.call("close_menu")
-	await get_tree().process_frame
+	await Phys.frame(get_tree())
 	ok(not get_tree().paused, "the Kindling closes")
 	ok(Combo.count.size() >= 6, "combos seen this run: %s" % str(Combo.count.keys()))
-	await get_tree().process_frame
+	await Phys.frame(get_tree())
 
 
 func _fire() -> Brazier:
@@ -780,7 +780,7 @@ func _s_variants() -> void:
 	# the bound shades above would otherwise dart at the Peal's foe and add their own damage
 	for s in get_tree().get_nodes_in_group(&"bound_shade"):
 		s.queue_free()
-	await get_tree().process_frame
+	await Phys.frame(get_tree())
 	# --- the Founder's Peal: plain, Toll, Carillon
 	_setp({"peal": 0}, {"loadout": ["peal", "nova", "ward", "step"]})
 	await _place()

@@ -40,7 +40,7 @@ func _ready() -> void:
 	verbs = VerbWorld.new()
 	add_child(verbs)
 	_floor()
-	await get_tree().process_frame
+	await Phys.frame(get_tree())
 	_data()
 	await _clues()
 	await _tracks()
@@ -89,8 +89,8 @@ func _data() -> void:
 
 func _clues() -> void:
 	Book.start("keg_thief")
-	await get_tree().process_frame
-	await get_tree().process_frame
+	await Phys.frame(get_tree())
+	await Phys.frame(get_tree())
 	ok(int((verbs.call("info") as Dictionary).nodes.size()) == 4, "four signs stand behind the Keg")
 	ok(not QuestDB.test("qc:keg_thief:gnaw", {}), "nothing is known before it is read")
 	ok(bool(verbs.call("examine", "keg_thief", "gnaw")) and Book.step("keg_thief") == 0, "one sign read: the step stays")
@@ -106,15 +106,15 @@ func _clues() -> void:
 	var copy: Dictionary = JSON.parse_string(JSON.stringify(Travel.story))
 	ok(((copy.quests as Dictionary).keg_thief.f as Dictionary).has("c:latch"), "the clue is in the saved task")
 	Book.drop("keg_thief")
-	await get_tree().process_frame
-	await get_tree().process_frame
+	await Phys.frame(get_tree())
+	await Phys.frame(get_tree())
 	ok((verbs.call("info") as Dictionary).nodes.is_empty(), "set aside: nothing stands")
 
 
 func _tracks() -> void:
 	Book.start("slow_way")
-	await get_tree().process_frame
-	await get_tree().process_frame
+	await Phys.frame(get_tree())
+	await Phys.frame(get_tree())
 	var info: Dictionary = verbs.call("info")
 	ok(info.nodes.size() == 1 and info.track == 1, "only the next mark stands")
 	var a0 := VerbKit.area("slow_way", Chains.step("slow_way", 0), Book.q("slow_way"))
@@ -134,8 +134,8 @@ func _tracks() -> void:
 func _order() -> void:
 	Book.start("drowned_bell")
 	Book.advance("drowned_bell", 2)             # past the lamp and its walk to the belfry
-	await get_tree().process_frame
-	await get_tree().process_frame
+	await Phys.frame(get_tree())
+	await Phys.frame(get_tree())
 	ok(Chains.step("drowned_bell", Book.step("drowned_bell")).kind == "order", "on the order step")
 	ok(not bool(verbs.call("touch", "drowned_bell", "choir")), "the second slate first is wrong")
 	ok(int((verbs.call("info") as Dictionary).foes) == 1, "a wrong touch woke a foe")
@@ -145,8 +145,8 @@ func _order() -> void:
 	for k: String in ["ferryman", "choir", "child"]:
 		verbs.call("touch", "drowned_bell", k)
 	ok(Book.step("drowned_bell") == 3, "all three in order: on to the tongue")
-	await get_tree().process_frame
-	await get_tree().process_frame
+	await Phys.frame(get_tree())
+	await Phys.frame(get_tree())
 	ok(int((verbs.call("info") as Dictionary).foes) == 0, "the foes it woke are cleared when the step is over")
 	Book.drop("drowned_bell")
 
@@ -154,7 +154,7 @@ func _order() -> void:
 ## Writer A's deepened tasks and the two new ones (docs/QUEST_DEPTH.md): each verb beat, the choice, what it leaves.
 func _deepen_a() -> void:
 	Book.start("three_knocks")
-	await get_tree().process_frame
+	await Phys.frame(get_tree())
 	for k: String in ["sill", "gate", "block"]:
 		verbs.call("examine", "three_knocks", k)
 	ok(Book.step("three_knocks") == 1 and String(Chains.step("three_knocks", 1).kind) == "vigil", "Three Knocks: the three letters read, then the vigil at the door")
@@ -164,7 +164,7 @@ func _deepen_a() -> void:
 	ok(Chains.step_text("three_knocks", 3, Book.q("three_knocks")).contains("answered"), "Three Knocks: the hand-in says what was done")
 	Book.drop("three_knocks")
 	Book.start("forty_days")
-	await get_tree().process_frame
+	await Phys.frame(get_tree())
 	for i in 4:
 		verbs.call("_reveal", "forty_days", i)
 	ok(Book.step("forty_days") == 1, "Forty Days Late: four notched stakes lead to the camp")
@@ -175,7 +175,7 @@ func _deepen_a() -> void:
 	ok(Book.step("forty_days") == 3 and QuestDB.test("qp:forty_days:carried", {}), "Forty Days Late: carried, not buried")
 	Book.drop("forty_days")
 	Book.start("ring_heart")
-	await get_tree().process_frame
+	await Phys.frame(get_tree())
 	for k: String in ["i", "ii", "iii", "iv"]:
 		verbs.call("examine", "ring_heart", k)
 	ok(Book.step("ring_heart") == 1 and String(Chains.step("ring_heart", 1).kind) == "order", "What the Oaks Keep: the four verses read, then touched in order")
@@ -186,18 +186,18 @@ func _deepen_a() -> void:
 	Book.drop("ring_heart")
 	Book.start("bead_count")
 	Book.advance("bead_count")
-	await get_tree().process_frame
+	await Phys.frame(get_tree())
 	verbs.call("examine", "bead_count", "p4")
 	verbs.call("examine", "bead_count", "board")
 	ok(Book.step("bead_count") == 2 and QuestDB.test("qc:bead_count:p4,qc:bead_count:board", {}), "The Lay Brothers' Beads: the posts read against the beads")
 	Book.drop("bead_count")
 	Book.start("unpaid_toll")
-	await get_tree().process_frame
+	await Phys.frame(get_tree())
 	for i in 4:
 		verbs.call("_reveal", "unpaid_toll", i)
 	ok(Book.step("unpaid_toll") == 1 and String(Chains.step("unpaid_toll", 1).kind) == "clues", "The Toll Unpaid: the drag leads to the bell-post's signs")
 	Book.drop("unpaid_toll")
-	await get_tree().process_frame
+	await Phys.frame(get_tree())
 
 
 func _lantern() -> void:

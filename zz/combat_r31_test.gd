@@ -35,10 +35,10 @@ func _ready() -> void:
 	Travel._busy = true
 	main = (load("res://world/main.tscn") as PackedScene).instantiate()
 	get_tree().root.add_child.call_deferred(main)
-	await get_tree().process_frame
+	await Phys.frame(get_tree())
 	var t0 := Time.get_ticks_msec()
 	while Time.get_ticks_msec() - t0 < 300000:
-		await get_tree().process_frame
+		await Phys.frame(get_tree())
 		if main.has_meta("realm_done"):
 			break
 	for i in 30:
@@ -149,7 +149,7 @@ func _frames(n: int) -> void:
 
 
 func _secs(s: float) -> void:
-	await get_tree().create_timer(s, true, false, true).timeout
+	await get_tree().create_timer(s, true, true, true).timeout
 
 
 # --- sections ----------------------------------------------------------------------------------
@@ -427,7 +427,7 @@ func _s_grapple() -> void:
 	var to := at - (cam.global_position if cam else p.global_position + Vector3.UP * 1.6)
 	p.set_view(atan2(-to.x, -to.z), clampf(atan2(to.y, Vector2(to.x, to.z).length()), -0.9, 0.55))
 	for i in 4:
-		await get_tree().process_frame
+		await Phys.frame(get_tree())
 	await _secs(0.25)
 	ok(g.get("target") == a, "the anchor under the crosshair is marked")
 	var b0: float = st.get("breath")

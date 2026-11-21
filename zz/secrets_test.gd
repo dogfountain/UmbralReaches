@@ -63,7 +63,7 @@ func _frames(n: int) -> void:
 func _run() -> void:
 	var t0 := Time.get_ticks_msec()
 	while not (main.is_inside_tree() and main.has_meta("realm_done")) and Time.get_ticks_msec() - t0 < 300000:
-		await get_tree().process_frame
+		await Phys.frame(get_tree())
 	p = get_tree().get_first_node_in_group(Groups.PLAYER) as Player
 	check("realm built with secrets", main.has_meta("realm_done") and main.get_node_or_null("Secrets") != null and p != null)
 	if p == null:
@@ -313,7 +313,7 @@ func _run() -> void:
 			for vp: Node in get_tree().root.find_children("*", "CanvasLayer", true, false):
 				if vp is VowPanel:                 # r39: the rewards above reach a vow tier; its offer pauses the night until chosen
 					(vp as VowPanel).close()
-			await get_tree().create_timer(0.5).timeout
+			await get_tree().create_timer(0.5, true, true).timeout
 			marks = 0
 			for n in get_tree().get_nodes_in_group(&"ward_seal"):
 				if (n as Node).has_meta("secrets_marked"):

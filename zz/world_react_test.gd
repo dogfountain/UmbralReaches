@@ -37,7 +37,7 @@ func check(ok: bool, msg: String) -> void:
 		print("WORLD ok  ", msg)
 
 
-func _process(d: float) -> void:
+func _physics_process(d: float) -> void:
 	t += d
 	if Time.get_ticks_msec() > 560000:             # WATCHDOG (real time): never outlive a stuck step
 		print("WORLD TIMEOUT after %.0f s" % (Time.get_ticks_msec() / 1000.0))
@@ -69,11 +69,11 @@ func _process(d: float) -> void:
 
 func _frames(n: int) -> void:
 	for i in n:
-		await get_tree().process_frame
+		await Phys.frame(get_tree())
 
 
 func _secs(s: float) -> void:
-	await get_tree().create_timer(s, true, false, true).timeout
+	await get_tree().create_timer(s, true, true, true).timeout
 
 
 func _put(p: Vector3) -> void:

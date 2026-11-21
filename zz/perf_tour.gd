@@ -438,6 +438,7 @@ func _process(d: float) -> void:
 		load_ms = Time.get_ticks_msec() - t0_ms
 		t = 0.0
 		print("PERF load %d ms to realm_done (incl. scene instance)" % load_ms)
+		Phys.at_tick(_ground_route)
 		Engine.max_fps = 0
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 		if "--luke" in OS.get_cmdline_user_args():
@@ -893,7 +894,11 @@ func _hold() -> void:
 		return
 	var at: Vector3 = points[i][1]
 	if is_nan(at.y):
-		at.y = RealmLayout.ground(p.get_world_3d().direct_space_state, at.x, at.z) + 0.15
+		var sp := Phys.try_space(p)
+		if sp == null:
+			Phys.at_tick(_hold)                  # (physics on its own thread: the point's ground is found on the tick)
+			return
+		at.y = RealmLayout.ground(sp, at.x, at.z) + 0.15
 		points[i][1] = at
 	# let the wanderer stand once he is there: re-placing him every frame dropped him 0.15 m and put
 	# him back, a bobbing camera that kept motion blur (and anything else that reacts) running
@@ -995,6 +1000,26 @@ func _start_path() -> void:
 	_begin_leg()
 
 
+## The route's teleport grounds, found in the physics window once the Realm is done (physics on its own thread).
+var _route_y := {}
+
+
+func _ground_route() -> void:
+	var sp := Phys.try_space(p)
+	if sp == null:
+		return
+	for e: Array in route:
+		var at: Vector3 = e[0]
+		_route_y[Vector2(at.x, at.z)] = RealmLayout.ground(sp, at.x, at.z)
+
+
+func _ground_late(x: float, z: float) -> float:
+	var sp := Phys.try_space(p)
+	if sp != null:
+		return RealmLayout.ground(sp, x, z)
+	return float(_route_y.get(Vector2(x, z), RealmLand.height_at(x, z)))
+
+
 func _begin_leg() -> void:
 	leg_t = 0.0
 	if leg >= route.size():
@@ -1011,7 +1036,7 @@ func _begin_leg() -> void:
 	if lbl.begins_with("@"):
 		_end_section()
 		var at: Vector3 = route[leg][0]
-		at.y = RealmLayout.ground(p.get_world_3d().direct_space_state, at.x, at.z) + 0.4
+		at.y = _ground_late(at.x, at.z) + 0.4
 		p.global_position = at
 		p.velocity = Vector3.ZERO
 		p.reset_physics_interpolation()
@@ -1644,7 +1669,10 @@ func _bosses_next() -> void:
 
 func _bosses_stand(a: BossArena, off: Vector3) -> void:
 	var at := a.global_position + off
-	var hit := p.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(at + Vector3.UP * 30.0, at + Vector3.DOWN * 40.0, Layers.WORLD))
+	var sp := Phys.try_space(p)
+	if sp == null:
+		return                                   # (on the next physics tick: the boss steps run there too)
+	var hit := sp.intersect_ray(PhysicsRayQueryParameters3D.create(at + Vector3.UP * 30.0, at + Vector3.DOWN * 40.0, Layers.WORLD))
 	at.y = (hit.position as Vector3).y + 0.2 if not hit.is_empty() else a.global_position.y + 0.2
 	if p.global_position.distance_to(at) > 0.3:
 		p.global_position = at

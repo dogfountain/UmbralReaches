@@ -29,7 +29,7 @@ func check(ok: bool, msg: String) -> void:
 		print("CRITD FAIL ", msg)
 
 
-func _process(d: float) -> void:
+func _physics_process(d: float) -> void:
 	t += d
 	if Time.get_ticks_msec() > 240000:
 		print("CRITD TIMEOUT")
@@ -48,7 +48,7 @@ func _process(d: float) -> void:
 
 func _frames(n: int) -> void:
 	for i in n:
-		await get_tree().process_frame
+		await Phys.frame(get_tree())
 
 
 func _run() -> void:
@@ -117,10 +117,10 @@ func _run() -> void:
 	var y := RealmLayout.ground(player.get_world_3d().direct_space_state, 8.0, 42.0)
 	player.global_position = Vector3(8, y + 0.2, 42)
 	wx.force("clear", true)
-	await get_tree().create_timer(4.0).timeout
+	await get_tree().create_timer(4.0, true, true).timeout
 	var dry := float((amb.get("bed_want") as Dictionary).get("crickets", 0.0))
 	wx.force("drizzle", true)
-	await get_tree().create_timer(1.0).timeout
+	await get_tree().create_timer(1.0, true, true).timeout
 	var wet := float((amb.get("bed_want") as Dictionary).get("crickets", 0.0))
 	check(dry > 0.3 and wet < dry * 0.3, "rain hushes the crickets (%.2f -> %.2f)" % [dry, wet])
 	var twin := amb.get_node_or_null("Bed_night_twin") as AudioStreamPlayer
@@ -156,7 +156,7 @@ func _run() -> void:
 		# r30: the drawn rows are the interpolated copy (LifeGroup._ld); _buf is the newest tick only
 		var last := PackedFloat32Array(flock.get("_ld"))
 		for i in 30:
-			await get_tree().process_frame
+			await Phys.frame(get_tree())
 			var now := PackedFloat32Array(flock.get("_ld"))
 			if now != last:
 				changed += 1

@@ -55,7 +55,7 @@ func _ground(x: float, z: float) -> Vector3:
 func _run() -> void:
 	var t0 := Time.get_ticks_msec()
 	while Time.get_ticks_msec() - t0 < 300000:
-		await get_tree().process_frame
+		await Phys.frame(get_tree())
 		p = get_tree().get_first_node_in_group(Groups.PLAYER) as Player
 		if p and main.has_meta("realm_done"):
 			d = main.get_node_or_null("Encounters")
@@ -292,7 +292,7 @@ func _ambush() -> void:
 					fair = false
 			check("ambush: they rise first (a breath before acting)", asleep)
 			check("ambush: spots fair", fair)
-			await get_tree().create_timer(1.1).timeout
+			await get_tree().create_timer(1.1, true, true).timeout
 			var awake := true
 			for e in made:
 				if is_instance_valid(e) and (e as Node).process_mode == Node.PROCESS_MODE_DISABLED:

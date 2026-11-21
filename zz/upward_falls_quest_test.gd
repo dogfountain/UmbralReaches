@@ -25,11 +25,11 @@ func _ready() -> void:
 	get_tree().root.add_child.call_deferred(main)
 
 
-func _process(_d: float) -> void:
+func _physics_process(_d: float) -> void:
 	if main == null or not main.has_meta("realm_done"):
 		return
-	set_process(false)
-	await get_tree().create_timer(2.0).timeout
+	set_physics_process(false)
+	await get_tree().create_timer(2.0, true, true).timeout
 	var space: PhysicsDirectSpaceState3D = main.get_world_3d().direct_space_state
 	var zones := PackedStringArray()
 	for r: Dictionary in RealmLayout.REGIONS:

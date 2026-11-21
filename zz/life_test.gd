@@ -34,7 +34,7 @@ func check(ok: bool, msg: String) -> void:
 		print("LIFE ok  ", msg)
 
 
-func _process(d: float) -> void:
+func _physics_process(d: float) -> void:
 	t += d
 	if started:
 		# the camps keep spawning hollowed things; this test brings its own when it wants one
@@ -53,11 +53,11 @@ func _process(d: float) -> void:
 
 func _frames(n: int) -> void:
 	for i in n:
-		await get_tree().process_frame
+		await Phys.frame(get_tree())
 
 
 func _secs(s: float) -> void:
-	await get_tree().create_timer(s, true, false, true).timeout
+	await get_tree().create_timer(s, true, true, true).timeout
 
 
 func _run() -> void:
@@ -258,7 +258,7 @@ func _run() -> void:
 	wx.speed = 400.0
 	for i in 240:
 		seen[wx.front] = true
-		await get_tree().process_frame
+		await Phys.frame(get_tree())
 	wx.speed = 1.0
 	print("LIFE fronts seen ", seen.keys())
 	check(seen.size() >= 4, "weather cycles through its fronts (%d)" % seen.size())
