@@ -142,7 +142,7 @@ func _merge_props(host: Node3D, props: Array) -> void:
 		for e: Array in list:
 			shifted.append([e[0], Transform3D(Basis.IDENTITY, -ctr) * (e[1] as Transform3D)])
 		# with a LOD chain (the parts' own were lost in the bake), kept in GenCache under what went into it
-		var sig := PackedStringArray([key])
+		var sig := PackedStringArray([mat.resource_name, key.get_slice("|", 1)])   # name and format (the material's id is this run's own)
 		for e: Array in shifted:
 			var pm := e[0] as Mesh
 			sig.append("%s|%d|%s" % [pm.resource_path, (pm as ArrayMesh).surface_get_array_len(0) if pm is ArrayMesh else 0, e[1]])
