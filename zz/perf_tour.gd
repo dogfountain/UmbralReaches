@@ -23,6 +23,8 @@ extends Node
 ##   --shader=res://a.gdshader=/abs/b.gdshader   run with b's code in a (memory only, for A/B)
 ##   --census                        per view, what each top-level node / flora species adds (exact counts)
 ##                                   --census-split=A,B: these top-level nodes counted child by child
+##   --nodes                         once, at the start of play: the night's nodes by class and part, what processes
+##                                   (zz/node_census.gd)
 ##   --casters                       per view, the shadow casters within 40 m by size, and the heaviest
 ##   --pan=40                        points (and attrib) swing the view +-10 deg at up to 40 deg/s, like a
 ##                                   player looking about: motion blur and streaming work as in play
@@ -489,6 +491,8 @@ func _process(d: float) -> void:
 		return
 	if phase == "":
 		print("PSO at start of play: %s" % _pso_totals())
+		if "--nodes" in OS.get_cmdline_user_args():
+			preload("res://zz/node_census.gd").run(main)
 		_psow.go_live()
 		if "--moments" in OS.get_cmdline_user_args():
 			phase = "moments"
@@ -1164,22 +1168,24 @@ func _features() -> Array:
 		var bl := moon.directional_shadow_blend_splits
 		if bl:
 			out.append(["moon blend splits", func(on: bool) -> void: moon.directional_shadow_blend_splits = on])
-		var casters: Array = main.find_children("*", "GeometryInstance3D", true, false).filter(func(g: Node) -> bool:
-			return (g as GeometryInstance3D).cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF and (g as Node3D).is_visible_in_tree())
-		var flora_c: Array = casters.filter(func(g: Node) -> bool: return String(g.name).begins_with("Flora_") and (String(g.name).ends_with("_c") or String(g.name).ends_with("_fc")))
+		# (the geometry nodes and the StaticDraws.Draw proxies drawing the nodes the night freed: the same properties)
+		var casters: Array = _both(main.find_children("*", "GeometryInstance3D", true, false), StaticDraws.draws_in(main)).filter(func(g: Object) -> bool:
+			return int(g.cast_shadow) != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF and g.is_visible_in_tree())
+		var flora_c: Array = casters.filter(func(g: Object) -> bool: return String(g.name).begins_with("Flora_") and (String(g.name).ends_with("_c") or String(g.name).ends_with("_fc")))
 		out.append(["shadow: flora cards (%d)" % flora_c.size(), func(on: bool) -> void:
-			for g in flora_c:
-				(g as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if on else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF])
-		var flora_s: Array = casters.filter(func(g: Node) -> bool: return String(g.name).begins_with("Flora_") and not g in flora_c)
+			for g: Object in flora_c:
+				g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if on else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF])
+		var flora_s: Array = casters.filter(func(g: Object) -> bool: return String(g.name).begins_with("Flora_") and not g in flora_c)
 		out.append(["shadow: flora solids (%d)" % flora_s.size(), func(on: bool) -> void:
-			for g in flora_s:
-				(g as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if on else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF])
-		var other: Array = casters.filter(func(g: Node) -> bool: return not String(g.name).begins_with("Flora_") and not String(g.name).begins_with("Terrain") and not main.get_node("Player").is_ancestor_of(g))
-		var keep_cs := other.map(func(g: Node) -> int: return int((g as GeometryInstance3D).cast_shadow))
+			for g: Object in flora_s:
+				g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if on else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF])
+		var other: Array = casters.filter(func(g: Object) -> bool: return not String(g.name).begins_with("Flora_") and not String(g.name).begins_with("Terrain") \
+			and not (g is Node and main.get_node("Player").is_ancestor_of(g as Node)))
+		var keep_cs := other.map(func(g: Object) -> int: return int(g.cast_shadow))
 		out.append(["shadow: other casters (%d)" % other.size(), func(on: bool) -> void:
 			for k in other.size():
 				if is_instance_valid(other[k]):
-					(other[k] as GeometryInstance3D).cast_shadow = keep_cs[k] if on else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF])
+					other[k].cast_shadow = keep_cs[k] if on else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF])
 	var shown := func(n: Node) -> bool: return (n as Node3D).is_visible_in_tree()
 	var omnis := (main.find_children("*", "OmniLight3D", true, false) + main.find_children("*", "SpotLight3D", true, false)).filter(shown)
 	out.append(["point/spot lights (%d)" % omnis.size(), func(on: bool) -> void:
@@ -1205,11 +1211,12 @@ func _features() -> Array:
 		out.append(["motion blur", func(on: bool) -> void: blur[0].set("strength", mb_s if on else 0.0)])
 	var flora := main.get_node_or_null("RealmFlora") as Node3D
 	if flora:
-		var cards: Array = flora.find_children("Flora_*_c", "", true, false) + flora.find_children("Flora_*_fc", "", true, false)
+		var cards: Array = _both(flora.find_children("Flora_*_c", "", true, false) + flora.find_children("Flora_*_fc", "", true, false),
+			_both(StaticDraws.draws_in(flora, "Flora_*_c"), StaticDraws.draws_in(flora, "Flora_*_fc")))
 		out.append(["flora (all)", func(on: bool) -> void: flora.visible = on])
 		out.append(["flora leaf cards", func(on: bool) -> void:
-			for c in cards:
-				(c as Node3D).visible = on])
+			for c: Object in cards:
+				c.visible = on])
 	# the bark's dither near the lens (a discard in every trunk draw, colour and shadow): the four bark materials' fade off
 	var barks: Array = []
 	for bf: String in ["birch", "dead", "oak", "pine"]:
@@ -1260,18 +1267,21 @@ func _features() -> Array:
 				(r as Node3D).visible = on])
 	var under: Array = []
 	if flora:
-		under = flora.find_children("Flora_*", "MultiMeshInstance3D", true, false).filter(func(n: Node) -> bool: return String(n.get_parent().name).begins_with("Chunk_"))
+		# the undergrowth: the batches not tall (meta flora [kind, tag, tall, ...]), as nodes or as Draw proxies
+		under = _both(flora.find_children("Flora_*", "MultiMeshInstance3D", true, false), StaticDraws.draws_in(flora, "Flora_*")).filter(func(n: Object) -> bool:
+			var f: Array = n.get_meta(&"flora", [])
+			return f.size() > 2 and not bool(f[2]))
 		out.append(["flora undergrowth", func(on: bool) -> void:
-			for u in under:
-				(u as Node3D).visible = on])
+			for u: Object in under:
+				u.visible = on])
 		# what the undergrowth's cost scales with: its far end or its density
-		var ends := under.map(func(u: Node) -> float: return (u as GeometryInstance3D).visibility_range_end)
+		var ends := under.map(func(u: Object) -> float: return float(u.visibility_range_end))
 		out.append(["undergrowth range x0.65", func(on: bool) -> void:
 			for k in under.size():
-				(under[k] as GeometryInstance3D).visibility_range_end = ends[k] if on else ends[k] * 0.65])
+				under[k].visibility_range_end = ends[k] if on else ends[k] * 0.65])
 		out.append(["undergrowth density 60%", func(on: bool) -> void:
-			for u in under:
-				var mm := (u as MultiMeshInstance3D).multimesh
+			for u: Object in under:
+				var mm: MultiMesh = u.multimesh
 				mm.visible_instance_count = -1 if on else int(mm.instance_count * 0.6)])
 	var vp := get_viewport()
 	var lt := vp.mesh_lod_threshold
@@ -1451,6 +1461,14 @@ func _canvas_draws() -> int:
 	return RenderingServer.viewport_get_render_info(vp_rid, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_CANVAS, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME)
 
 
+## Two lists as one untyped list (nodes and StaticDraws.Draw proxies: typed arrays of two types do not concatenate).
+static func _both(a: Array, b: Array) -> Array:
+	var out: Array = []
+	out.append_array(a)
+	out.append_array(b)
+	return out
+
+
 ## A census group's nodes shown or hidden (3D nodes, and the HUD's canvas items).
 static func _c_show(n: Variant, on: bool) -> void:
 	if not is_instance_valid(n):
@@ -1459,6 +1477,8 @@ static func _c_show(n: Variant, on: bool) -> void:
 		(n as Node3D).visible = on
 	elif n is CanvasItem:
 		(n as CanvasItem).visible = on
+	elif n is StaticDraws.Draw:
+		(n as StaticDraws.Draw).visible = on          # (a mesh drawn without its node: core/world/static_draws.gd)
 
 
 func _counts() -> Vector4i:
@@ -1513,7 +1533,7 @@ func _census_begin() -> void:
 			_c_ui(cl, "ui " + String(cl.name))
 	if flora:
 		var by := {}
-		for mmi in flora.find_children("Flora_*", "MultiMeshInstance3D", true, false):
+		for mmi: Object in _both(flora.find_children("Flora_*", "MultiMeshInstance3D", true, false), StaticDraws.draws_in(flora, "Flora_*")):
 			var nm := String(mmi.name).trim_prefix("Flora_")
 			var tag := nm.get_slice("_", nm.get_slice_count("_") - 1)
 			var sp := nm.get_slice("_", 0)
