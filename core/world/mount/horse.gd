@@ -20,6 +20,8 @@ const Kit := preload("res://core/life/secrets/kit.gd")
 const Move := preload("res://core/world/mount/horse_move.gd")
 const HorseBond := preload("res://core/world/mount/horse_bond.gd")
 const Paddock := preload("res://core/world/mount/horse_paddock.gd")   ## a horse at its post strolls the paddock
+const HorseLate := preload("res://core/world/mount/horse_late.gd")
+@onready var late := HorseLate.new(self)    ## its rays for rendered frames (physics runs on its own thread)
 var _wd := {}
 
 const GRAVITY := 24.0                ## m/s^2 on the leap (a horse's jump is snappy, not floaty)
@@ -697,7 +699,7 @@ func _process(dt: float) -> void:
 		_place_rider(dt, ph)
 		return
 	if _air or _land > 0.0:
-		_vertical(dt, _ground(global_position).y)       # left in the air (got down mid-leap): it comes down
+		_vertical(dt, late.ground(global_position).y)   # left in the air (got down mid-leap): it comes down
 	# standing: graze now and then, flick the head up
 	_graze_t -= dt
 	if _graze_t <= 0.0:
@@ -780,7 +782,7 @@ func _hooves(dt: float) -> void:
 	if not steps.is_empty():
 		if _surf_age <= 0.0:
 			_surf_age = 0.25
-			_surf = Foley.surface_at(_space, global_position)
+			Phys.at_tick(late.read_surface)           # (its ray on the physics tick; single-threaded, at once)
 	var fwd := -global_basis.z
 	var side := global_basis.x
 	var sc := _scale()
@@ -828,7 +830,9 @@ func _takeoff_sfx(k: float) -> void:
 func _landing_sfx(impact: float) -> void:
 	var heft := float(_d.get("heft", 1.0))
 	var sc := _scale()
-	_surf = Foley.surface_at(_space, global_position)
+	var sp := Phys.try_space(self)
+	if sp != null:
+		_surf = Foley.surface_at(sp, global_position)  # (from a rendered frame: the surface last read on a tick)
 	var g := 0.45 + 0.55 * impact
 	var base := global_position
 	var fwd := -global_basis.z
@@ -837,7 +841,7 @@ func _landing_sfx(impact: float) -> void:
 		Foley.hoof(base + fwd * 0.85 * sc + side * (0.16 if n == 1 else -0.16) * sc, _surf, heft, g, false)
 	Foley.horse_sfx("thump", base, -12.0 + 7.0 * impact + 4.0 * log(maxf(heft, 0.3)), pow(heft, -0.4))
 	Foley.horse_sfx("jingle", base + Vector3.UP * 1.3 * sc, -14.0 + 3.0 * impact, 1.0)
-	var hind := get_tree().create_timer(0.07)
+	var hind := get_tree().create_timer(0.07, true, true)
 	hind.timeout.connect(func() -> void:
 		if is_inside_tree():
 			for n in 2:
@@ -861,9 +865,12 @@ func _trample(fwd: Vector3) -> void:
 
 
 func _ground(at: Vector3) -> Vector3:
-	var sp := _space if _space else get_world_3d().direct_space_state
+	var sp := Phys.space(self)
+	if sp == null:
+		return at
 	var hit := sp.intersect_ray(PhysicsRayQueryParameters3D.create(at + Vector3.UP * 3.0, at + Vector3.DOWN * 8.0, Layers.WORLD))
 	return (hit.position as Vector3) if not hit.is_empty() else at
+
 
 # --- the whistle: the horse runs to its rider -------------------------------------------------------
 

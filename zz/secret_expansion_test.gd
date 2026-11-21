@@ -78,7 +78,7 @@ func _wait_world() -> bool:
 			var d := _deep()
 			if d and bool(d.get("built")) and not State.site("hoard").is_empty():
 				break
-		await get_tree().process_frame
+		await Phys.frame(get_tree())
 	p = get_tree().get_first_node_in_group(Groups.PLAYER) as Player
 	return p != null and _deep() != null and not State.site("hoard").is_empty()
 

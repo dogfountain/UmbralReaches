@@ -39,7 +39,7 @@ func _ready() -> void:
 	await _defend()
 	await _escort()
 	runner.queue_free()
-	await get_tree().process_frame
+	await Phys.frame(get_tree())
 	ok(get_tree().get_nodes_in_group("escort").is_empty() and get_tree().get_nodes_in_group("defend").is_empty(), "no live step node outlives the runner")
 	Travel.story = story0
 	print("ESCORT %s (%d failed)" % ["PASS" if bad == 0 else "FAIL", bad])
@@ -179,7 +179,7 @@ func _defend() -> void:
 	ok(runner.get("_enc").is_empty(), "the node is released when the step moves on")
 	ground.queue_free()
 	far.queue_free()
-	await get_tree().process_frame
+	await Phys.frame(get_tree())
 
 
 func _escort() -> void:
@@ -246,4 +246,4 @@ func _escort() -> void:
 	ok(runner.get("_enc").is_empty(), "the passenger is released when the step moves on")
 	ground.queue_free()
 	pl.queue_free()
-	await get_tree().process_frame
+	await Phys.frame(get_tree())

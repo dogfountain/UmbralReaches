@@ -26,7 +26,7 @@ func _make_current() -> void:
 	get_tree().current_scene = main
 
 
-func _process(d: float) -> void:
+func _physics_process(d: float) -> void:
 	t += d
 	if t > 150.0:
 		_ok(false, "timed out in phase %d" % phase)
@@ -37,7 +37,7 @@ func _process(d: float) -> void:
 			Travel._busy = true
 			if main and main.has_meta("realm_done") and t > 3.0:
 				phase = -1
-				await get_tree().create_timer(1.0).timeout      # as the second census: what waits on realm_done (the Ossuary's Counting Door cut) is built a frame later
+				await get_tree().create_timer(1.0, true, true).timeout      # as the second census: what waits on realm_done (the Ossuary's Counting Door cut) is built a frame later
 				first = _census(main)
 				print("REBUILD first ", first)
 				phase = 1
@@ -51,7 +51,7 @@ func _process(d: float) -> void:
 				main = cur
 				phase = 2
 				t = minf(t, 140.0)
-				await get_tree().create_timer(1.0).timeout
+				await get_tree().create_timer(1.0, true, true).timeout
 				var second := _census(main)
 				print("REBUILD second ", second)
 				for k: String in first:
@@ -118,7 +118,7 @@ func _ok(cond: bool, what: String) -> void:
 
 
 func _finish() -> void:
-	set_process(false)
+	set_physics_process(false)
 	Travel._busy = true
 	print("REBUILD done bad=%d" % bad)
 	get_tree().quit()

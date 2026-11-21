@@ -39,7 +39,7 @@ func check(ok: bool, msg: String) -> void:
 		print("WORLD ok  ", msg)
 
 
-func _process(d: float) -> void:
+func _physics_process(d: float) -> void:
 	t += d
 	if Time.get_ticks_msec() > 300000:             # WATCHDOG (real time): never outlive a stuck step
 		print("WORLD TIMEOUT after %.0f s" % (Time.get_ticks_msec() / 1000.0))
@@ -62,11 +62,11 @@ func _process(d: float) -> void:
 
 func _frames(n: int) -> void:
 	for i in n:
-		await get_tree().process_frame
+		await Phys.frame(get_tree())
 
 
 func _secs(s: float) -> void:
-	await get_tree().create_timer(s, true, false, true).timeout
+	await get_tree().create_timer(s, true, true, true).timeout
 
 
 func _put(p: Vector3) -> void:
@@ -103,7 +103,7 @@ func _run() -> void:
 		var amb_up := env.ambient_light_energy - float(base.ambient_light_energy)
 		var heard := -1
 		for i in 600:
-			await get_tree().process_frame
+			await Phys.frame(get_tree())
 			if int(wx.last_strike.get("t_sound", -1)) > 0:
 				heard = int(wx.last_strike.t_sound) - t0
 				break

@@ -37,7 +37,7 @@ func _ready() -> void:
 		brazier.lit_changed.connect(_on_lit)
 
 
-## Its fire lit or put out (Brazier.lit_changed): once seated it stops processing and follows this alone.
+## Its fire lit or put out (Brazier.lit_changed).
 func _on_lit(on: bool) -> void:
 	if on != _was_lit:
 		_apply(on)
@@ -64,13 +64,12 @@ func interact(_by: Node) -> void:
 		FireRoad.open(brazier)
 
 
-func _process(delta: float) -> void:
+## The seat's ray, in the physics window (physics runs on its own thread). Its fire's light is followed by lit_changed
+## alone (_on_lit): no script runs a rendered frame (it was a look a frame for its first minute, 36 posts).
+func _physics_process(delta: float) -> void:
 	if _seats >= 30:
-		set_process(false)                   # seated for good; the fire's lit_changed carries the rest
+		set_physics_process(false)           # seated for good
 		return
-	var on := brazier != null and is_instance_valid(brazier) and brazier.lit
-	if on != _was_lit:
-		_apply(on)
 	# seat on the ground: the Realm moves its fires after the terrain stamp (RealmBosses), so look
 	# again every 2 s for the first minute. While the Realm is still building it keeps its first seat:
 	# a re-seat every 2 s of wall clock made the build depend on how fast it ran (the flora's cached

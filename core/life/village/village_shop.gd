@@ -163,7 +163,7 @@ static func buy(who: String, id: String, tree: SceneTree) -> Dictionary:
 				say = String(w.get("say", say))
 				var v := tree.root.find_child("Village", true, false) if tree else null
 				if v and v.has_method("refresh"):
-					v.call("refresh", true)
+					Phys.at_tick(Callable(v, &"refresh").bind(true))     # (a restoration's rays run on the physics tick)
 		if row.has("item"):
 			Travel.give(String(row.item), 1)
 			say = _goods_say(who, id, "Here. Don't waste it.")

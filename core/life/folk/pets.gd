@@ -68,8 +68,7 @@ func _process(delta: float) -> void:
 	if not Reg.enabled:
 		return
 	if not _built:
-		_build_step(delta)
-		return
+		return                                  # (built on the physics tick: the cats' roofs are found by ray)
 	var cam := get_viewport().get_camera_3d()
 	if cam == null:
 		return
@@ -87,11 +86,31 @@ func _process(delta: float) -> void:
 	var ray := _gy_t <= 0.0
 	if ray:
 		_gy_t = TickPhase.next(_gy_t, 0.3)
+		if not Phys.open():
+			ray = false
+			Phys.at_tick(_ground_rays)          # the dogs' ground on the physics tick (physics on its own thread)
 	for i in _n:
 		_step(i, dt, ray)
 		_draw(i)
 	_mm.multimesh.buffer = _buf
 	_mmc.multimesh.buffer = _bufc
+
+
+func _physics_process(delta: float) -> void:
+	if not _built and Reg.enabled:
+		_build_step(delta)
+
+
+## The dogs' ground, every 0.3 s: as _step's ray, for all of them on one physics tick.
+func _ground_rays() -> void:
+	var sp := Phys.space(self)
+	if sp == null:
+		return
+	for i in _n:
+		if _kind[i] == 0:
+			var hit := sp.intersect_ray(PhysicsRayQueryParameters3D.create(_pos[i] + Vector3(0, 3, 0), _pos[i] + Vector3(0, -6, 0), Layers.WORLD))
+			if not hit.is_empty():
+				_ground[i] = (hit.position as Vector3).y
 
 
 ## Once the folk are standing and the houses are known: the pets are made in one go (the fox body is a cache hit).

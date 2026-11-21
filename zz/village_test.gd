@@ -61,7 +61,7 @@ func _ready() -> void:
 	get_tree().root.add_child.call_deferred(main)
 
 
-func _process(d: float) -> void:
+func _physics_process(d: float) -> void:
 	t += d
 	if started:
 		return
@@ -216,7 +216,7 @@ func _routines() -> void:
 	var steps := 0
 	var frames := 0
 	while frames < 900:
-		await get_tree().process_frame
+		await Phys.frame(get_tree())
 		frames += 1
 		phases[String(village.get("phase"))] = true
 		if float(village.get("_flare")) > 0.95:
@@ -320,7 +320,7 @@ func _restore() -> void:
 	Travel.seals_broken = {"henge": true, "oss_gallery": true, "summit": true}
 	Travel.bosses_slain = {"thornwarden": true, "bone_abbot": true, "ascended_warden": true}
 	village.call("refresh", true)
-	await get_tree().process_frame
+	await Phys.frame(get_tree())
 	var d := VState.data()
 	for r: Dictionary in Cast.RESTORE:
 		var id := String(r.id)
@@ -369,18 +369,18 @@ func _talk() -> void:
 	var player := get_tree().get_first_node_in_group(Groups.PLAYER) as Node3D
 	# Hild: a few lines, then leave
 	(vs.hild as Node).call("interact", player)
-	await get_tree().process_frame
+	await Phys.frame(get_tree())
 	ok(bool(ui.call("is_open")) and bool(talker.call("active")), "talking to Hild opens the box")
 	for i in 6:
 		ui.call("finish_line")
 		if int(ui.call("choice_count")) > 0:
 			break
 		ui.call("press")
-		await get_tree().process_frame
+		await Phys.frame(get_tree())
 	ok(int(ui.call("choice_count")) >= 3, "Hild offers choices (%d)" % int(ui.call("choice_count")))
 	ui.call("finish_line")
 	ui.emit_signal("chosen", int(ui.call("choice_count")) - 1)
-	await get_tree().process_frame
+	await Phys.frame(get_tree())
 	ok(not bool(ui.call("is_open")) and not bool(talker.call("active")), "goodbye closes the box")
 	ok(VState.met("hild"), "Hild remembers meeting you")
 	# Grisel sells lamp oil (her conversation opens the shop, ui/shop.gd)
@@ -392,7 +392,7 @@ func _talk() -> void:
 	(VState.data().restored as Dictionary).erase("lamps_all")
 	Travel.items = {"grave_ash": 20}
 	(vs.grisel as Node).call("interact", player)
-	await get_tree().process_frame
+	await Phys.frame(get_tree())
 	var offered := false
 	for j in 8:
 		ui.call("finish_line")
@@ -402,20 +402,20 @@ func _talk() -> void:
 			offered = true
 			break
 		ui.call("press")
-		await get_tree().process_frame
-	await get_tree().process_frame
-	await get_tree().process_frame
+		await Phys.frame(get_tree())
+	await Phys.frame(get_tree())
+	await Phys.frame(get_tree())
 	var shop: Variant = story.get("shop")
 	ok(offered and shop != null and bool((shop as Object).call("is_open")), "the ash-wife's wares are offered")
 	ok(shop != null and bool((shop as Object).call("buy", "oil")), "lamp oil bought")
 	ok(Travel.count("grave_ash") == 12 and VState.flag("oil"), "lamp oil bought for 8 ash (%d left)" % Travel.count("grave_ash"))
 	if shop != null:
 		(shop as Object).call("close")
-	await get_tree().process_frame
+	await Phys.frame(get_tree())
 	# talk again and leave with Esc mid-way
 	(vs.grisel as Node).call("interact", player)
-	await get_tree().process_frame
+	await Phys.frame(get_tree())
 	ui.call("close")
-	await get_tree().process_frame
+	await Phys.frame(get_tree())
 	ok(not bool(talker.call("active")), "closing the box ends the conversation")
 	ok(not get_tree().paused, "the world runs again")

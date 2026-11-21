@@ -29,7 +29,7 @@ func _ready() -> void:
 	get_tree().root.add_child.call_deferred(main)
 
 
-func _process(delta: float) -> void:
+func _physics_process(delta: float) -> void:
 	if main == null or not main.has_meta("realm_done"):
 		return
 	t += delta

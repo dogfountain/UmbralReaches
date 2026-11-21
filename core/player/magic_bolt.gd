@@ -339,7 +339,7 @@ func explode(at: Vector3) -> void:
 		flash.omni_range = 7.0
 		var tw := create_tween()
 		tw.tween_property(flash, "light_energy", 0.0, 0.28)
-	await get_tree().create_timer(0.55).timeout
+	await get_tree().create_timer(0.55, true, true).timeout
 	if not is_inside_tree():
 		return
 	var pool := get_tree().get_first_node_in_group("bolt_pool") as BoltPool
@@ -352,7 +352,7 @@ func explode(at: Vector3) -> void:
 ## Blast damage as a direct shape query: resizing the Area3D and reading its overlaps in the same
 ## frame (the old way) only sees bodies on the next physics step, so blasts mostly missed.
 func _blast(at: Vector3, radius: float) -> void:
-	var space := get_world_3d().direct_space_state
+	var space := Phys.space(self)
 	if space == null:
 		return
 	var sph := SphereShape3D.new()
@@ -392,7 +392,8 @@ func _impact_fx(at: Vector3) -> void:
 		if n.y < 0.6:
 			gn = Vector3.UP
 			var down := PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.2, at + Vector3.DOWN * 4.0, Layers.WORLD)
-			var floor_hit := get_world_3d().direct_space_state.intersect_ray(down)
+			var fs := Phys.space(self)
+			var floor_hit := fs.intersect_ray(down) if fs else {}
 			if not floor_hit.is_empty():
 				gat = floor_hit.position
 		SpellFx.disc(gat, blast, 0, SpellFx.VIOLET, SpellFx.VIOLET_HOT, 0.7, gn)

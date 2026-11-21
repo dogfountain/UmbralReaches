@@ -24,12 +24,12 @@ var glow_h := 0.0                       ## the glow's height relative to `anchor
 var ember := false                      ## taller than wide, with a slow breath
 
 var _mi: MeshInstance3D
-var _mat: StandardMaterial3D
-var _t := 0.0
 var _col := Color.WHITE
 var _warm := false
 static var _tex: ImageTexture
 static var _mesh: QuadMesh
+static var _mat: ShaderMaterial          ## one for every beacon (landmark_glow.gdshader): the fade, size and flicker run on the GPU
+const GLOW := preload("res://core/world/realm/landmark_glow.gdshader")
 
 
 func _ready() -> void:
@@ -40,55 +40,38 @@ func _ready() -> void:
 	if _mesh == null:
 		_mesh = QuadMesh.new()
 		_mesh.size = Vector2.ONE
-	_mat = StandardMaterial3D.new()
-	_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	_mat.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y if ember else BaseMaterial3D.BILLBOARD_ENABLED
-	_mat.billboard_keep_scale = true
-	_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	_mat.disable_fog = true
-	_mat.albedo_texture = _spark()
+	if _mat == null:
+		_mat = ShaderMaterial.new()
+		_mat.shader = GLOW
+		_mat.set_shader_parameter("spark", _spark())
 	var hsv := Vector3(tint.h, minf(1.0, tint.s * 1.35 + 0.12), tint.v)
 	_col = Color.from_hsv(hsv.x, hsv.y, hsv.z)
 	_warm = tint.r > tint.b * 1.15
-	_mat.albedo_color = Color(_col.r, _col.g, _col.b, 0.0)
 	_mi = MeshInstance3D.new()
 	_mi.name = "FarGlow"
 	_mi.mesh = _mesh
 	_mi.material_override = _mat
+	_mi.set_instance_shader_parameter("tint", Color(_col.r, _col.g, _col.b, 1.0))
+	_mi.set_instance_shader_parameter("strength", strength)
+	_mi.set_instance_shader_parameter("reach", reach)
+	_mi.set_instance_shader_parameter("ember", 1.0 if ember else 0.0)
+	_mi.set_instance_shader_parameter("warm", 1.0 if _warm else 0.0)
+	_mi.set_instance_shader_parameter("phase", randf() * 6.0)
 	_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_mi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 	_mi.position = Vector3(0.0, glow_h, 0.0)
 	_mi.extra_cull_margin = 40.0
 	_mi.ignore_occlusion_culling = true
 	_mi.add_to_group(Groups.CULL_SKIP)       # the Realm's size ranges (FarDetail.generic_range) would end a 1 m quad at 130 m
-	_mi.visible = false
-	add_child(_mi)
-	_t = randf() * 6.0
-
-
-func _process(delta: float) -> void:
-	var cam := get_viewport().get_camera_3d()
-	if cam == null:
-		return
-	var p := _mi.global_position
-	var d := cam.global_position.distance_to(p)
-	var a := smoothstep(NEAR_OFF, NEAR_ON, d)
+	# the shader fades it in past NEAR_OFF and out by its far end; the renderer skips it outside them (it was hidden from
+	# script, a check a frame). Its own range, not FadeGuard's scaled one (the meta).
+	_mi.set_meta(&"fade_end", true)
+	_mi.visibility_range_begin = NEAR_OFF
+	var end := 0.0 if ember else FAR_OFF.y
 	if reach > 0.0:
-		a *= 1.0 - smoothstep(reach * 2.2, reach * 3.4, d)
-	if not ember:
-		a *= 1.0 - smoothstep(FAR_OFF.x, FAR_OFF.y, d)
-	_mi.visible = a > 0.01
-	if not _mi.visible:
-		return
-	_t += delta
-	var breath := 0.88 + 0.12 * sin(_t * 0.9) + 0.05 * sin(_t * 2.7)
-	if _warm:
-		breath = 0.8 + 0.1 * sin(_t * 7.3) + 0.07 * sin(_t * 13.1 + 1.7) + 0.05 * sin(_t * 3.1)   # a flame, far off
-	var s := d * ANGLE
-	_mi.scale = Vector3(s, s * (1.7 if ember else 1.0), 1.0)
-	_mat.albedo_color.a = minf(a * strength * breath, 1.0)
+		end = reach * 3.4 if end <= 0.0 else minf(end, reach * 3.4)
+	_mi.visibility_range_end = end
+	add_child(_mi)
 
 
 ## A soft point: a hot centre, a long gentle skirt (made once).

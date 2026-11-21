@@ -76,9 +76,10 @@ var _lit := {}                   ## bell quest id -> the standing bell node
 
 func _ready() -> void:
 	add_to_group(&"reach_state")
-	Events.quest_changed.connect(func(_id: String, _s: int, _d: bool) -> void: refresh.call_deferred())
-	Events.boss_slain.connect(func(_id: String) -> void: refresh.call_deferred())
-	refresh.call_deferred()
+	# (refresh rings the bells' ground with a ray: it runs on the physics tick, the deferred call's place when physics has its own thread)
+	Events.quest_changed.connect(func(_id: String, _s: int, _d: bool) -> void: Phys.deferred(refresh))
+	Events.boss_slain.connect(func(_id: String) -> void: Phys.deferred(refresh))
+	Phys.deferred(refresh)
 
 
 static func act() -> int:

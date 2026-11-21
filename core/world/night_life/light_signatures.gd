@@ -200,6 +200,9 @@ static func _classify(s: String) -> int:
 
 ## Six ground raycasts a frame at most: a source's pool lies on the real ground under it.
 func _ground_step() -> void:
+	if not Phys.open():
+		Phys.at_tick(_ground_step)               # its rays on the physics tick (physics on its own thread)
+		return
 	if _ground_q.is_empty():
 		return
 	var world := get_world_3d()

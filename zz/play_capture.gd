@@ -1571,7 +1571,7 @@ func _view_still(file: String, desc: String, cam_pos: Vector3, target: Vector3) 
 	for b in get_tree().get_nodes_in_group(&"landmark_beacon"):
 		var gl := b.get_node_or_null("FarGlow") as MeshInstance3D
 		if gl != null and gl.is_visible_in_tree():
-			beams += " %s@%.0f(a%.2f s%.1f vr%.0f lay%d at %s)" % [b.name, cam_pos.distance_to(b.get("anchor")), (gl.material_override as StandardMaterial3D).albedo_color.a, gl.scale.x, gl.visibility_range_end, gl.layers, gl.global_position]
+			beams += " %s@%.0f(a%.2f s%.1f vr%.0f lay%d at %s)" % [b.name, cam_pos.distance_to(b.get("anchor")), (gl.material_override as StandardMaterial3D).albedo_color.a if gl.material_override is StandardMaterial3D else -1.0, gl.scale.x, gl.visibility_range_end, gl.layers, gl.global_position]
 	print("PLAYCAP far glows in %s:%s" % [file, beams if beams != "" else " none"])
 	if "--probe" in OS.get_cmdline_user_args():
 		_probe_view(file)

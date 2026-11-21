@@ -938,6 +938,16 @@ func warm(on: bool, at := Vector3.ZERO) -> void:
 
 # --- following the camera ---------------------------------------------------------------------------
 
+## A roof over the camera (the rain stops under it), looked for by a ray straight up.
+func _cover_look() -> void:
+	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
+	var sp := Phys.space(self)
+	if cam == null or sp == null:
+		return
+	var cp := cam.global_position
+	outdoor = 0.0 if not sp.intersect_ray(PhysicsRayQueryParameters3D.create(cp, cp + Vector3(0, 30, 0), 1)).is_empty() else 1.0
+
+
 func _follow(cam: Camera3D, dt: float) -> void:
 	var cp := cam.global_position
 	var fwd := -cam.global_basis.z
@@ -946,12 +956,7 @@ func _follow(cam: Camera3D, dt: float) -> void:
 	_cover_t -= dt
 	if _cover_t <= 0.0:
 		_cover_t = 0.4
-		var covered := false
-		var sp := get_world_3d().direct_space_state
-		if sp != null:
-			var hit := sp.intersect_ray(PhysicsRayQueryParameters3D.create(cp, cp + Vector3(0, 30, 0), 1))
-			covered = not hit.is_empty()
-		outdoor = 0.0 if covered else 1.0
+		Phys.at_tick(_cover_look)                # its ray on the physics tick (single-threaded, at once)
 	_veil_step(cp, dt)
 	_rain.global_position = cp + fwd * 7.0 + Vector3(0, 10, 0)
 	var rr := float(state.rain) * outdoor

@@ -62,6 +62,8 @@ func _ready() -> void:
 	add_to_group("defend")
 	var at := _at()
 	global_position = Vector3(at.x, Kit.ground_y(self, at.x, at.y), at.y)
+	if not Phys.open():
+		Phys.at_tick(_reseat)                     # (the terrain's heights now: the floor by ray on the physics tick)
 	if not _vigil or step.has("prop"):
 		QProps.make(self, "Ward", String(step.get("prop", "lantern_lit")), Transform3D(Basis.IDENTITY, global_position))
 	if not _vigil:
@@ -93,7 +95,8 @@ func ratio() -> float:
 	return clampf(hp / max_hp, 0.0, 1.0)
 
 
-func _process(delta: float) -> void:
+## (on the physics tick: its waves rise on ground found by ray, and physics runs on its own thread)
+func _physics_process(delta: float) -> void:
 	tick(delta)
 
 
@@ -130,6 +133,11 @@ func tick(delta: float) -> void:
 		Kit.clear_foes(foes)
 		Events.toast.emit(String(step.get("held", "It has held.")))
 		held.emit()
+
+
+func _reseat() -> void:
+	var at := _at()
+	global_position = Vector3(at.x, Kit.ground_y(self, at.x, at.y), at.y)
 
 
 func _wanderer() -> Node3D:

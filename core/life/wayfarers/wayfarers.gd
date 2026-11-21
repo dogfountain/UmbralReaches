@@ -399,7 +399,9 @@ func _ring(p: Dictionary, hi: int) -> Array:
 var perf_us := 0.0                  ## this node's script time a frame (µs, eased; the people's own villager.gd is apart)
 
 
-func _process(dt: float) -> void:
+## On the physics tick: the parties are logic (their people walk themselves), and coming near they are set on the floor by
+## ray (physics runs on its own thread).
+func _physics_process(dt: float) -> void:
 	var t0 := Time.get_ticks_usec()
 	_frame(dt)
 	perf_us = lerpf(perf_us, float(Time.get_ticks_usec() - t0), 0.02)

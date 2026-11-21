@@ -283,6 +283,7 @@ static func ab_shots(tree: SceneTree, label: String, f: Callable, dir: String) -
 	for pi in places.size():
 		if places[pi] is Vector2 and pl:
 			var q: Vector2 = places[pi]
+			await Phys.window(tree)
 			pl.teleport(Vector3(q.x, RealmLayout.ground(pl.get_world_3d().direct_space_state, q.x, q.y) + 0.2, q.y))
 			for i in 120:
 				await tree.process_frame

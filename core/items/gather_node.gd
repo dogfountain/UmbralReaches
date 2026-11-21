@@ -138,7 +138,7 @@ func gather() -> Dictionary:
 		var col: Color = (KINDS.get(kind, KINDS.ash_bloom) as Dictionary).color
 		Vfx.burst(global_position + Vector3(0, 0.3, 0), Color(col.r * 2.0, col.g * 2.0, col.b * 2.0), {"count": 18, "life": 0.7, "speed": Vector2(0.5, 1.5), "size": 0.03, "gravity": -0.8})
 		_set_ready(false)
-		get_tree().create_timer(RESPAWN, false).timeout.connect(func() -> void:
+		get_tree().create_timer(RESPAWN, false, true).timeout.connect(func() -> void:
 			if is_instance_valid(self):
 				_set_ready(true))
 	else:

@@ -97,6 +97,8 @@ func _exit_tree() -> void:
 func _stand_at(i: int) -> void:
 	var p := path[clampi(i, 0, path.size() - 1)]
 	global_position = Vector3(p.x, Kit.ground_y(self, p.x, p.y), p.y)
+	if not Phys.open():
+		Phys.at_tick(_stand_at.bind(i))          # stood on the terrain's heights now, on the floor by ray at the tick
 	if i + 1 < path.size():
 		var d := path[i + 1] - p
 		rotation.y = atan2(-d.x, -d.y)
@@ -151,14 +153,21 @@ func _advance(delta: float) -> void:
 	var here := Vector2(global_position.x, global_position.z)
 	var d := to - here
 	if d.length() <= WP_R:
-		_reached(next_wp)
+		Phys.at_tick(_reached.bind(next_wp))     # a waypoint's ambush rises on ground found by ray: on the physics tick
 		return
 	var sv := d.normalized() * minf(SPEED * delta, d.length())
 	var nx := here + sv
-	global_position = Vector3(nx.x, Kit.walk_y(self, nx.x, nx.y), nx.y)
+	global_position = Vector3(nx.x, _late.ground(1, _walk_y, nx.x, nx.y, global_position.y), nx.y)
 	rotation.y = lerp_angle(rotation.y, atan2(-d.x, -d.y), minf(1.0, delta * 6.0))
 	walked += sv.length()
 	_gait = fposmod(_gait + sv.length() / 1.35, 1.0)
+
+
+@onready var _late := PhysLate.new(self)    ## the walker's ground each rendered frame: from the latest tick off it
+
+
+func _walk_y(x: float, z: float) -> float:
+	return Kit.walk_y(self, x, z)
 
 
 func _reached(i: int) -> void:

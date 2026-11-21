@@ -173,7 +173,7 @@ func _loose(t: Node3D) -> void:
 	_vis.scale = Vector3.ONE * 1.25
 	create_tween().tween_property(_vis, "scale", Vector3.ONE, 0.2)
 	var tid := t.get_instance_id()
-	get_tree().create_timer(0.12, false).timeout.connect(func() -> void: _strike(instance_from_id(tid) as Node3D, to))
+	get_tree().create_timer(0.12, false, true).timeout.connect(func() -> void: _strike(instance_from_id(tid) as Node3D, to))
 
 
 func _strike(t: Node3D, at: Vector3) -> void:
@@ -231,7 +231,7 @@ func _burst_at(at: Vector3) -> void:
 		Combo.note("DETONATION", at + Vector3.UP, Color(0.85, 0.55, 1.0), "%d Marks" % total)
 	_vis.visible = false
 	_trail.emitting = false
-	get_tree().create_timer(0.8, false).timeout.connect(queue_free)
+	get_tree().create_timer(0.8, false, true).timeout.connect(queue_free)
 
 
 func _fade() -> void:

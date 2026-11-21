@@ -5,15 +5,13 @@ extends Interactable
 ##   {"act": a, "at": node, "face": xz|"@anchor", "t": [min, max], "seat"?: h, "if"?: cond}
 ##   {"hide": node|"@home", "t": [min, max]}  walk there and go indoors for a while
 ##   {"lamps": true}                       the lamplighter's round (each lamp: walk, raise the pole)
-## Walking: the rig's legs stride with the distance covered, the arms swing or carry the tool, the
-## body turns into the path. The wanderer in the way stops a villager, who looks at you and then
-## steps aside if the side is clear; other villagers are waited for. A capsule on Layers.PROPS
-## (the player bumps into it, the camera spring arm ignores it) moves with the body.
-## Acts are procedural poses on the rig (IK on the hands): hammer at the anvil (sparks, ring, a
-## flare on the forge light), heat in the hearth, quench (steam, hiss), grind, chop, dig, kneel,
-## pray, sit (on a seat or the ground), doze, warm hands at the fire, chalk circles, garden, mourn,
-## knock (three slow knocks), tend a fire, lean on a spade, sell, sift ash, read a notice.
-## Animation runs within ACTIVE_R of the camera; past it only the walking logic runs.
+## Walking: the rig's legs stride with the distance covered, the arms swing or carry the tool, the body turns into the path. The
+## wanderer in the way stops a villager, who looks at you and then steps aside if the side is clear; other villagers are waited
+## for. A capsule on Layers.PROPS (the player bumps into it, the camera spring arm ignores it) moves with the body.
+## Acts are procedural poses on the rig (IK on the hands): hammer at the anvil (sparks, ring, a flare on the forge light), heat in the
+## hearth, quench (steam, hiss), grind, chop, dig, kneel, pray, sit (on a seat or the ground), doze, warm hands at the fire, chalk
+## circles, garden, mourn, knock (three knocks), tend a fire, lean on a spade, sell, sift ash, read a notice. Animation runs within
+## ACTIVE_R of the camera; past it only the walking logic runs.
 
 const Rig := preload("res://core/life/village/villager_rig.gd")
 const VState := preload("res://core/life/village/village_state.gd")
@@ -314,6 +312,10 @@ func _next_lamp() -> void:
 
 
 func _walk_to(node: String) -> void:
+	if not Phys.open():                          # (its path reads the floor by ray: physics on its own thread, it sets off on the tick)
+		state = "wait"
+		Phys.at_tick(_walk_to.bind(node))
+		return
 	goal = node
 	if at_node == node or not village.nav.has(node):
 		_arrived()
@@ -378,7 +380,7 @@ func _arrived() -> void:
 
 
 func laugh_soon() -> void:
-	get_tree().create_timer(randf_range(0.25, 0.6), false).timeout.connect(func() -> void:
+	get_tree().create_timer(randf_range(0.25, 0.6), false, true).timeout.connect(func() -> void:
 		if is_inside_tree() and not hidden:
 			Voice.laugh_at(self, voice, -14.0, 16.0))
 
@@ -390,9 +392,7 @@ func _visit_end() -> void:
 
 
 func _len(r: Variant) -> float:
-	if r is Array and (r as Array).size() >= 2:
-		return _rng.randf_range(float(r[0]), float(r[1]))
-	return 6.0
+	return _rng.randf_range(float(r[0]), float(r[1])) if r is Array and (r as Array).size() >= 2 else 6.0
 
 
 func _yaw_to(p: Vector3) -> float:
@@ -438,6 +438,7 @@ func release() -> void:
 # --- per frame ----------------------------------------------------------------------------------
 
 var _far_acc := 0.0                ## frame time saved up while stepping every fourth frame (far from the camera)
+@onready var _late := PhysLate.new(self)     ## the per-frame floor and clearance probes: from the latest tick when physics has its own thread
 
 
 func _process(delta: float) -> void:
@@ -544,7 +545,7 @@ func _walk(dt: float) -> void:
 			var side := dir.cross(Vector3.UP).normalized()
 			var rel := block - here
 			var s := -signf(side.dot(rel)) if absf(side.dot(rel)) > 0.05 else 1.0
-			if village.nav.clear(here + side * s * 0.75):
+			if bool(_late.fn(1, Callable(village.nav, &"clear"), [here + side * s * 0.75], false)):
 				_side_to = s * 0.75
 		if _side_to == 0.0 or _blocked < 0.9:
 			yaw = lerp_angle(yaw, _yaw_to(block), minf(1.0, dt * 3.0))
@@ -573,7 +574,7 @@ func _walk(dt: float) -> void:
 		base += dir * step_len
 		base.y = lerpf(base.y, target.y, clampf(step_len / maxf(left, 0.001), 0.0, 1.0))
 	var np := base + dir.cross(Vector3.UP).normalized() * _side
-	if absf(_side) > 0.05 and (not village.nav.clear_ex(np, [body.get_rid()] as Array[RID]) or absf(float(village.nav.floor_at(np.x, np.z)) - base.y) > 0.3):
+	if absf(_side) > 0.05 and (not bool(_late.fn(2, Callable(village.nav, &"clear_ex"), [np, [body.get_rid()] as Array[RID]], true)) or absf(float(_late.fn(3, Callable(village.nav, &"floor_at"), [np.x, np.z], base.y)) - base.y) > 0.3):
 		# the sidestep would carry it into something (the ash-wife's cart): back onto the path
 		_side_to = 0.0
 		_side = move_toward(_side, 0.0, dt * 3.0)
@@ -589,10 +590,9 @@ func _walk(dt: float) -> void:
 		_arrived()
 
 
-## Escort / leave-taking: walk after `follow` (a Node3D, kept `follow_gap` behind; or a Vector3)
-## over open ground, off the walking network: ground from the floor probe, solid things steered
-## round (straight, then 35 and 70 degrees either side). Waits when the followed one runs off; if it
-## is stuck out of sight for long, it catches up unseen (never in view of the camera).
+## Escort / leave-taking: walk after `follow` (a Node3D, kept `follow_gap` behind; or a Vector3) over open ground, off the walking
+## network: ground from the floor probe, solid things steered round (straight, then 35 and 70 degrees either side). Waits when the
+## followed one runs off; if it is stuck out of sight for long, it catches up unseen. Its probes are _late's (one or two frames old).
 func _follow(dt: float) -> void:
 	var tgt: Vector3
 	var person := follow is Node3D
@@ -617,8 +617,8 @@ func _follow(dt: float) -> void:
 		for ang: float in [0.0, 0.6, -0.6, 1.2, -1.2]:
 			var d2 := dir.rotated(Vector3.UP, ang)
 			var nx := here + d2 * v * dt
-			var y: float = village.nav.floor_at(nx.x, nx.z)
-			if absf(y - here.y) > 0.6 or not village.nav.clear_ex(Vector3(nx.x, y, nx.z), [body.get_rid()] as Array[RID]):
+			var y: float = _late.fn(20 + roundi(ang * 10.0), Callable(village.nav, &"floor_at"), [nx.x, nx.z], INF)
+			if absf(y - here.y) > 0.6 or not bool(_late.fn(40 + roundi(ang * 10.0), Callable(village.nav, &"clear_ex"), [Vector3(nx.x, y, nx.z), [body.get_rid()] as Array[RID]], false)):
 				continue
 			global_position = Vector3(nx.x, y, nx.z)
 			yaw = lerp_angle(yaw, atan2(-d2.x, -d2.z), minf(1.0, dt * 5.0))
@@ -639,9 +639,11 @@ func _follow(dt: float) -> void:
 			var cam := get_viewport().get_camera_3d()
 			var behind := tgt - dir * gap
 			if cam == null or not cam.is_position_in_frustum(here + Vector3.UP) and not cam.is_position_in_frustum(behind + Vector3.UP):
-				global_position = Vector3(behind.x, village.nav.floor_at(behind.x, behind.z), behind.z)
-				_fol_stuck = 0.0
-				_fol_best = INF
+				var by: float = _late.fn(60, Callable(village.nav, &"floor_at"), [behind.x, behind.z], NAN)
+				if not is_nan(by):
+					global_position = Vector3(behind.x, by, behind.z)
+					_fol_stuck = 0.0
+					_fol_best = INF
 	else:
 		walk_amt = move_toward(walk_amt, 0.0, dt * 3.0)
 		state = "idle"
@@ -652,9 +654,8 @@ func _follow(dt: float) -> void:
 	looked_at = tgt + Vector3.UP * 1.5 if person else Vector3.INF
 
 
-## Separation: a walker eases away from any other villager closer than SEP_R so two people never
-## stand inside one another. The push is recomputed at SEP_HZ (a scan of the group, nothing more) and
-## applied each frame; a step into something solid is dropped.
+## Separation: a walker eases away from any other villager closer than SEP_R so two people never stand inside one another. The push
+## is recomputed at SEP_HZ (a scan of the group, nothing more) and applied each frame; a step into something solid is dropped.
 const SEP_R := 0.7
 const SEP_HZ := 10.0
 const SEP_SPEED := 0.9
@@ -678,8 +679,8 @@ func _separated(np: Vector3, dt: float) -> Vector3:
 	if _sep == Vector3.ZERO:
 		return np
 	var moved := np + _sep.limit_length(1.0) * SEP_SPEED * dt
-	var y: float = village.nav.floor_at(moved.x, moved.z)
-	if absf(y - np.y) > 0.3 or not village.nav.clear_ex(Vector3(moved.x, y, moved.z), [body.get_rid()] as Array[RID]):
+	var y: float = _late.fn(70, Callable(village.nav, &"floor_at"), [moved.x, moved.z], INF)
+	if absf(y - np.y) > 0.3 or not bool(_late.fn(71, Callable(village.nav, &"clear_ex"), [Vector3(moved.x, y, moved.z), [body.get_rid()] as Array[RID]], false)):
 		return np
 	moved.y = np.y
 	return moved
@@ -1064,8 +1065,7 @@ func _legs_walk(k: float, amt: float) -> float:
 		r.q(B_SPINE, (r.get_q(B_SPINE) as Quaternion) * Quaternion(Vector3.FORWARD, -sw * 0.025))
 		r.q(B_CHEST, (r.get_q(B_CHEST) as Quaternion) * Quaternion(Vector3.FORWARD, sw * 0.02))
 		return -0.006 * absf(sw) * k
-	# the shared heel-toe gait (npc_life.gd) at this villager's age: the old shuffle with short
-	# low steps, children trot with a bounce
+	# the shared heel-toe gait (npc_life.gd) at this villager's age: the old shuffle with short low steps, children trot with a bounce
 	var drop := Life.walk_legs(r, gait, amt, float(_gait[0]), float(_gait[1]), float(_gait[2]) * k)
 	var c := cos(TAU * gait)
 	r.q(B_SPINE, (r.get_q(B_SPINE) as Quaternion) * Quaternion(Vector3.UP, -0.06 * c * amt) * Quaternion(Vector3.FORWARD, 0.035 * c * amt))

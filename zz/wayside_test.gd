@@ -43,7 +43,7 @@ func check(what: String, ok: bool) -> void:
 		fails += 1
 
 
-func _process(d: float) -> void:
+func _physics_process(d: float) -> void:
 	t += d
 	if done:
 		return

@@ -760,7 +760,7 @@ func grow_stage(k: int, boss: Node = null) -> void:
 		var yaw := atan2(-d.x, -d.z)
 		BossKit.zone(self, w.a + Vector3.UP * 0.02, ERUPT, ERUPT_GLOOM, {"rect": Vector2(0.9, d.length() * 0.5 + 0.2), "yaw": yaw, "spikes": "thorn", "color": BossKit.THORN})
 		var wid := w.get_instance_id()
-		get_tree().create_timer(ERUPT, false).timeout.connect(func() -> void:
+		get_tree().create_timer(ERUPT, false, true).timeout.connect(func() -> void:
 			var ww := instance_from_id(wid) as Bramble
 			if ww != null and is_instance_valid(_boss) and (_boss as Enemy).is_alive():
 				ww.grow())

@@ -136,11 +136,11 @@ func _ready() -> void:
 func _after_cover(fn: Callable) -> void:
 	var t := 0.0
 	while is_inside_tree() and get_tree().root.get_node_or_null("Main/LoadingScreen") != null and t < 60.0:
-		await get_tree().create_timer(0.1).timeout
+		await get_tree().create_timer(0.1, true, true).timeout
 		t += 0.1
 	if not is_inside_tree():
 		return
-	await get_tree().create_timer(opening_delay if _staged_hud() == null else 1.2).timeout
+	await get_tree().create_timer(opening_delay if _staged_hud() == null else 1.2, true, true).timeout
 	if is_inside_tree():
 		fn.call()
 
@@ -366,7 +366,7 @@ func _end() -> void:
 		Events.zone_entered.emit("THE DOOR IS SHUT", "Hearthward keeps its fire")
 		if not flag("credits_seen"):
 			set_flag("credits_seen")
-			get_tree().create_timer(9.0).timeout.connect(func() -> void:
+			get_tree().create_timer(9.0, true, true).timeout.connect(func() -> void:
 				var np := NightPanel.panel(get_tree())
 				if np != null:
 					np.show_credits())
@@ -480,10 +480,10 @@ func _stage_opening(hud_node: Node) -> void:
 	hud.fade_in_opening(3.0)
 	var p := get_tree().get_first_node_in_group(Groups.PLAYER) as Node3D
 	var start := p.global_position if p else Vector3.ZERO
-	await get_tree().create_timer(0.6).timeout
+	await get_tree().create_timer(0.6, true, true).timeout
 	var c := 0.0
 	while is_inside_tree() and is_instance_valid(hud) and hud.title_busy() and c < 12.0:
-		await get_tree().create_timer(0.2).timeout
+		await get_tree().create_timer(0.2, true, true).timeout
 		c += 0.2
 	if not is_inside_tree() or not is_instance_valid(hud) or not is_instance_valid(ui):
 		return
@@ -501,28 +501,28 @@ func _stage_opening(hud_node: Node) -> void:
 		while is_inside_tree() and w < 60.0:
 			if (not is_instance_valid(p) or p.global_position.distance_to(start) >= 2.5) and Hints.seen(&"tip_move"):
 				break
-			await get_tree().create_timer(0.25).timeout
+			await get_tree().create_timer(0.25, true, true).timeout
 			w += 0.25
 		w = 0.0
 		while is_inside_tree() and is_instance_valid(hud) and hud.lesson_busy() and w < 7.0:
-			await get_tree().create_timer(0.25).timeout       # the move prompt's turn (not every lesson queued behind it)
+			await get_tree().create_timer(0.25, true, true).timeout       # the move prompt's turn (not every lesson queued behind it)
 			w += 0.25
-		await get_tree().create_timer(1.2).timeout
+		await get_tree().create_timer(1.2, true, true).timeout
 		if is_instance_valid(ui):
 			ui.narrate([DialogueDB.OPENING[1]])
 			DrainBeat.play(self, ui.narrate)             # the cold arrives: the green's people go in, the Keg looks at its door
 		# the last line is the first objective in words: said only while it still is (a quick wanderer has met the keep)
 		w = 0.0
 		while is_inside_tree() and is_instance_valid(ui) and ui.narrating() and w < 60.0:
-			await get_tree().create_timer(0.25).timeout
+			await get_tree().create_timer(0.25, true, true).timeout
 			w += 0.25
 		if is_instance_valid(ui) and not flag("met_keep"):
 			ui.narrate([DialogueDB.OPENING[2]])
 		return
-	await get_tree().create_timer(1.0).timeout
+	await get_tree().create_timer(1.0, true, true).timeout
 	var t := 0.0
 	while is_inside_tree() and is_instance_valid(p) and p.global_position.distance_to(start) < 2.5 and t < 150.0:
-		await get_tree().create_timer(0.2).timeout
+		await get_tree().create_timer(0.2, true, true).timeout
 		t += 0.2
 	if not is_inside_tree() or not is_instance_valid(hud):
 		return
@@ -573,7 +573,7 @@ func _play_opening(hud: HudUI, p: Node3D) -> bool:
 func _on_boss(id: String) -> void:
 	objectives_changed.emit()
 	if id == "ascended_warden" and not flag("ending_seen"):
-		get_tree().create_timer(9.5).timeout.connect(_ending)      # after the 9 s spin tween, the bar dropped; a breath of silence
+		get_tree().create_timer(9.5, true, true).timeout.connect(_ending)      # after the 9 s spin tween, the bar dropped; a breath of silence
 
 
 ## The ending, staged as one beat (r30): no toasts (boss_arena, summit_dress and reactivity keep

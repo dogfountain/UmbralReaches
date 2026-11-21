@@ -461,7 +461,9 @@ func _process(delta: float) -> void:
 					if pl and v.size() >= 2:
 						var x := float(v[0])
 						var z := float(v[1])
-						pl.teleport(Vector3(x, RealmLayout.ground(pl.get_world_3d().direct_space_state, x, z) + 0.2, z))
+						var sp := Phys.try_space(pl)              # (off the physics tick: the terrain's own heights)
+						var land: Variant = load("res://core/world/realm/realm_land.gd")
+						pl.teleport(Vector3(x, (RealmLayout.ground(sp, x, z) if sp != null else float(land.height_at(x, z))) + 0.2, z))
 						if v.size() >= 3:
 							pl.set_view(float(v[2]), -0.08)
 	if _drawlist_t > 0.0:

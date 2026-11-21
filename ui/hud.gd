@@ -312,7 +312,6 @@ func _process(delta: float) -> void:
 	_life += delta
 	if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		_seen_capture = true
-	_tips_tick(delta)
 	if _aim:
 		_aim.visible = not _menu_open() and not _td.is_up(&"lesson")          # no crosshair over a menu, a conversation or a lesson
 	if not _debug.visible:
@@ -509,6 +508,11 @@ func _key(action: String, fallback: String) -> String:
 
 ## Just-in-time prompts: one line, the first time an action matters, once per save. They go to the
 ## text director's lesson lane (queued behind narration, shown during a fight).
+## The lessons' look, on the physics tick: whether a foe is in sight is a ray (physics runs on its own thread).
+func _physics_process(delta: float) -> void:
+	_tips_tick(delta)
+
+
 func _tips_tick(delta: float) -> void:
 	_tip_check -= delta
 	if _tip_check > 0.0:
@@ -657,8 +661,8 @@ func _foe_near(p: Node3D, r: float) -> bool:
 
 ## Nothing of the world's between the eye and that point (the Keg's wall hid three foes the lesson still named).
 func _in_sight(from: Vector3, to: Vector3) -> bool:
-	var w := get_viewport().find_world_3d()
-	if w == null:
+	var sp := Phys.space(self)
+	if sp == null:
 		return true
 	var q := PhysicsRayQueryParameters3D.create(from, to, Layers.WORLD)
-	return w.direct_space_state.intersect_ray(q).is_empty()
+	return sp.intersect_ray(q).is_empty()

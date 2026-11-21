@@ -307,6 +307,7 @@ func _process(delta: float) -> void:
 
 
 func _run() -> void:
+	await Phys.window(get_tree())
 	var space := (main as Node3D).get_world_3d().direct_space_state
 	var gy := RealmLayout.ground(space, SPOT.x, SPOT.y)
 	var base := Vector3(SPOT.x, gy, SPOT.y)

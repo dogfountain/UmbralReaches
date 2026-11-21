@@ -186,7 +186,7 @@ func _view_flat() -> Vector3:
 
 
 func _clear(a: Vector3, b: Vector3) -> bool:
-	var space := player.get_world_3d().direct_space_state
+	var space := Phys.space(player)
 	if space == null:
 		return true
 	var q := PhysicsRayQueryParameters3D.create(a, b, Layers.WORLD, [player.get_rid()])
@@ -464,7 +464,7 @@ func _land_blow() -> void:
 
 func _foes_in(centre: Vector3, radius: float) -> Array[Enemy]:
 	var out: Array[Enemy] = []
-	var space := player.get_world_3d().direct_space_state
+	var space := Phys.space(player)
 	if space:
 		var sph := SphereShape3D.new()
 		sph.radius = radius

@@ -170,7 +170,7 @@ func shadowstep() -> bool:
 
 func _rift_target(dir: Vector3) -> Vector3:
 	var from := player.global_position
-	var space := player.get_world_3d().direct_space_state
+	var space := Phys.space(player)
 	if space == null or player._col == null:
 		return from + dir * player.step_range
 	var lift := Vector3.UP * 0.5              # clear stair risers and small lips

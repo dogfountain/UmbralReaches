@@ -3,64 +3,43 @@ extends Node3D
 ## ember light is invisible past ~10 m at night, so a new player could not find the Shrine, the
 ## Landing, Threshold or the meadow fire (StairFoot) by eye. A small pale, unshaded flame tongue over the bowl,
 ## readable at 40 m+ by contrast (dim: under the glow threshold, no bloom), and no light of its own.
-## Hidden once the fire is kindled (the parent Brazier's `lit`), polled twice a second.
+## Hidden once the fire is kindled (the parent Brazier's `lit`, followed by its lit_changed). Its flicker runs in its shader
+## (unkindled_glow.gdshader): no script runs a frame.
 
-const TickPhase := preload("res://core/util/tick_phase.gd")
 const HEIGHT := 1.05            ## above the brazier's origin (the bowl's rim)
+const SHADER := preload("res://core/world/realm/unkindled_glow.gdshader")
 
-var _t := 0.0
-var _poll := 0.0
 var _mi: MeshInstance3D
-var _mat: StandardMaterial3D
 static var _mesh: QuadMesh
+static var _mat: ShaderMaterial         ## one for every glint (a pale ash-silver ghost, not an electric blue: map audit, 18 Nov)
 
 
 func _ready() -> void:
-	_poll = TickPhase.first(self, 0.5)
-	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF   # its glow is scaled every rendered frame
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	name = "UnkindledGlow"
 	if _mesh == null:
 		_mesh = QuadMesh.new()
 		_mesh.size = Vector2(0.34, 0.62)
 		_mesh.center_offset = Vector3(0, 0.31, 0)
-	_mat = StandardMaterial3D.new()
-	_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	_mat.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y
-	_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	_mat.albedo_texture = _tongue()
-	_mat.albedo_color = Color(0.74, 0.76, 0.84, 0.7)        # a pale ash-silver ghost, not an electric blue (map audit, 18 Nov)
-	_mat.disable_fog = true
+	if _mat == null:
+		_mat = ShaderMaterial.new()
+		_mat.shader = SHADER
+		_mat.set_shader_parameter("tongue", _tongue())
+		_mat.set_shader_parameter("albedo", Color(0.74, 0.76, 0.84, 1.0))
 	_mi = MeshInstance3D.new()
 	_mi.mesh = _mesh
 	_mi.material_override = _mat
 	_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_mi.position = Vector3(0, HEIGHT, 0)
+	_mi.set_instance_shader_parameter("phase", randf() * 6.0)
 	add_child(_mi)
-	_t = randf() * 6.0
+	if get_parent() is Brazier:
+		(get_parent() as Brazier).lit_changed.connect(_on_lit)
 	_sync()
 
 
-func _process(delta: float) -> void:
-	_poll -= delta
-	if _poll <= 0.0:
-		_poll = 0.5
-		_sync()
-	if not visible:
-		# hidden (its fire burns): no script call a frame until the next look, an engine timer wakes it
-		set_process(false)
-		get_tree().create_timer(_poll, false).timeout.connect(_wake)
-		return
-	_t += delta
-	var k := 0.8 + 0.2 * sin(_t * 1.7) + 0.08 * sin(_t * 5.3)
-	_mi.scale = Vector3(1.0, 0.85 + 0.25 * k, 1.0)
-	_mat.albedo_color.a = 0.6 + 0.3 * k
-
-
-func _wake() -> void:
-	_poll = 0.0
-	set_process(true)
+func _on_lit(_on: bool) -> void:
+	_sync()
 
 
 func _sync() -> void:

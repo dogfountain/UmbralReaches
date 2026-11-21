@@ -126,7 +126,7 @@ func setup(k: String, spots: Array[Vector3], seed_v: int) -> void:
 		var kk: String = kinds[i]
 		var slot := int(idx.get(kk, 0))
 		idx[kk] = slot + 1
-		animals.append({"mesh": kk, "slot": slot, "pos": spots[i], "home": spots[i], "yaw": rng.randf_range(-PI, PI),
+		animals.append({"mesh": kk, "slot": slot, "i": i, "pos": spots[i], "home": spots[i], "yaw": rng.randf_range(-PI, PI),
 			"state": GRAZE, "t": rng.randf_range(0.5, 4.0), "head": 0.0, "head_to": 0.0, "pitch": graze_pitch, "pitch_to": graze_pitch,
 			"gait": 0.0, "mv": 0.0, "target": spots[i], "speed": 0.0, "ray_t": 0.0, "gy": spots[i].y, "hide_t": 0.0,
 			"look_t": 0.0, "roar_t": rng.randf_range(30.0, 110.0), "k": 0.0, "from": spots[i], "step_d": 0.0, "foot": 0, "hunt_t": rng.randf_range(8.0, 25.0)})
@@ -305,7 +305,7 @@ func _keep_apart(dt: float) -> void:
 				var np: Vector3 = (an.pos as Vector3) + (e[1] as Vector3) * step
 				if _ok(np.x, np.z):
 					moved = true
-					an.pos = Vector3(np.x, _ground(np.x, np.z, np.y), np.z)
+					an.pos = Vector3(np.x, _ground(np.x, np.z, np.y, 6.0, 10 + int(an.i)), np.z)
 					if int(an.state) == WALK:
 						an.target = Vector3((an.target as Vector3).x, np.y, (an.target as Vector3).z)
 			_dirty = true
@@ -460,7 +460,9 @@ func _ok(x: float, z: float) -> bool:
 	if kind == "rat" and not is_nan(floor_y):
 		if space == null:
 			return true
-		var y := LifePlace.floor_below(space, x, floor_y + 1.2, z, 3.0)
+		# (a rat's floor is the crypt's, which never moves: off the physics tick it is read from the cells found on ticks
+		# before, a cell not yet read is not walked onto this time)
+		var y := _floor((1 << 40) + roundi(x * 4.0) * 8192 + roundi(z * 4.0), x, floor_y + 1.2, z, 3.0)
 		return not is_nan(y) and absf(y - floor_y) < 0.35
 	if kind == "elk":
 		return RealmLayout.OUTER.has_point(Vector2(x, z))
@@ -469,14 +471,36 @@ func _ok(x: float, z: float) -> bool:
 
 ## The floor under (x, z): probed from `reach` above `fallback`. Running, that is a body's step-up:
 ## probed from 6 m, a deer passing a boulder or a wall took its top for the ground and leapt 5 m.
-func _ground(x: float, z: float, fallback: float, reach := 6.0) -> float:
+func _ground(x: float, z: float, fallback: float, reach := 6.0, key := -1) -> float:
 	if kind == "rat" and not is_nan(floor_y):
 		return floor_y
 	if space != null:
-		var y := LifePlace.floor_below(space, x, fallback + reach, z, reach + 8.0)
+		var y := _floor(key, x, fallback + reach, z, reach + 8.0)
 		if not is_nan(y):
 			return y
 	return RL.height_at(x, z)
+
+
+## LifePlace.floor_below in the physics window (or single-threaded). Off it (the director ticks groups on rendered frames,
+## physics on its own thread): a probe asked under `key` gets what that key's probe found on the latest tick (one or two
+## frames old: an animal's own ground, asked every 0.15 s); one without a key, or not answered yet, gets NAN (the terrain).
+func _floor(key: int, x: float, y_from: float, z: float, depth: float) -> float:
+	if Phys.open():
+		var sp := Phys.space(self)
+		return LifePlace.floor_below(sp, x, y_from, z, depth) if sp != null else NAN
+	if key < 0:
+		return NAN
+	if _late == null:
+		_late = PhysLate.new(self)
+	return float(_late.fn(key, _floor_now, [x, y_from, z, depth], NAN))
+
+
+var _late: PhysLate
+
+
+func _floor_now(x: float, y_from: float, z: float, depth: float) -> float:
+	var sp := Phys.space(self)
+	return LifePlace.floor_below(sp, x, y_from, z, depth) if sp != null else NAN
 
 
 func _step(a: Dictionary, dt: float, _ctx: Dictionary) -> void:
@@ -659,7 +683,7 @@ func _move(a: Dictionary, dt: float, sp: float) -> bool:
 	a.ray_t = float(a.ray_t) - dt
 	if float(a.ray_t) <= 0.0:
 		a.ray_t = 0.15
-		a.gy = _ground(p.x, p.z, p.y, STEP_UP)
+		a.gy = _ground(p.x, p.z, p.y, STEP_UP, 50000 + int(a.i))
 	# height eases to the ground at a rate a body can manage (not a fraction per tick: at 7.5 Hz far
 	# off that was the whole way in one tick, so a deer jumped onto whatever the probe found)
 	var dy := float(a.gy) - p.y

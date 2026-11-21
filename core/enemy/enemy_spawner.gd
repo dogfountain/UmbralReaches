@@ -669,7 +669,7 @@ func _schedule(slot: Dictionary, delay: float) -> void:
 	if slot.pending:
 		return
 	slot.pending = true
-	get_tree().create_timer(delay, false).timeout.connect(_respawn.bind(slot))
+	get_tree().create_timer(delay, false, true).timeout.connect(_respawn.bind(slot))
 
 
 func _respawn(slot: Dictionary) -> void:

@@ -114,7 +114,7 @@ func _on_kill(enemy: Node) -> void:
 func _on_boss(id: String) -> void:
 	var root := get_parent().get_parent()
 	# the boss arena's own beat first; the world answers a moment later
-	await get_tree().create_timer(3.0, false).timeout
+	await get_tree().create_timer(3.0, false, true).timeout
 	if not is_inside_tree():
 		return
 	Reactivity.apply(root, get_parent(), id, true)

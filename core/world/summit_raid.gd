@@ -369,7 +369,7 @@ func star(at: Vector3, boss: Node, fall := STAR_FALL) -> void:
 	# the star itself: a streak from the sky that lands as the disc fills
 	var top := at + Vector3(randf_range(-6.0, 6.0), 26.0, randf_range(-6.0, 6.0))
 	var aid := get_instance_id()
-	get_tree().create_timer(maxf(fall - 0.25, 0.05), false).timeout.connect(func() -> void:
+	get_tree().create_timer(maxf(fall - 0.25, 0.05), false, true).timeout.connect(func() -> void:
 		var me := instance_from_id(aid) as Node3D
 		if me == null:
 			return

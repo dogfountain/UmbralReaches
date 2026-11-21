@@ -46,10 +46,12 @@ static func step(h: Variant, wd: Dictionary, dt: float) -> void:
 		yaw_goal = atan2(-to.x, -to.z)
 		wd["wait"] = maxf(float(wd.get("wait", 0.0)), 2.0)
 		node.global_rotation.y = lerp_angle(node.global_rotation.y, yaw_goal, 1.0 - exp(-2.0 * dt))
+	elif bool(wd.get("picking", false)):
+		pass                                    # (physics on its own thread: the next point is picked on the tick; it stands)
 	elif float(wd.get("wait", 0.0)) > 0.0:
 		wd["wait"] = float(wd.wait) - dt
 		if float(wd.wait) <= 0.0:
-			wd["goal"] = _pick(h, home)
+			_repick(h, wd, home)
 	else:
 		var goal: Vector3 = wd.goal
 		var to2 := Vector2(goal.x - pos.x, goal.z - pos.z)
@@ -66,12 +68,15 @@ static func step(h: Variant, wd: Dictionary, dt: float) -> void:
 			wd["ray"] = float(wd.get("ray", 0.0)) - dt
 			if float(wd.ray) <= 0.0:
 				wd["ray"] = 0.35
-				var fwd := Vector3(-sin(node.global_rotation.y), 0.0, -cos(node.global_rotation.y))
-				var sp: PhysicsDirectSpaceState3D = node.get_world_3d().direct_space_state
-				var q := PhysicsRayQueryParameters3D.create(pos + Vector3.UP * 0.9, pos + Vector3.UP * 0.9 + fwd * 1.8, Layers.WORLD | Layers.PROPS)
-				if not sp.intersect_ray(q).is_empty():
-					wd["goal"] = _pick(h, home)
-					want = 0.0
+				if Phys.open():
+					var fwd := Vector3(-sin(node.global_rotation.y), 0.0, -cos(node.global_rotation.y))
+					var sp := Phys.space(node)
+					var q := PhysicsRayQueryParameters3D.create(pos + Vector3.UP * 0.9, pos + Vector3.UP * 0.9 + fwd * 1.8, Layers.WORLD | Layers.PROPS)
+					if not sp.intersect_ray(q).is_empty():
+						wd["goal"] = _pick(h, home)
+						want = 0.0
+				else:
+					Phys.at_tick(Callable(h.late, &"paddock_fence"))
 	h.speed = lerpf(float(h.speed), want, 1.0 - exp(-3.0 * dt))
 	if float(h.speed) < 0.02 and want == 0.0:
 		h.speed = 0.0
@@ -79,9 +84,18 @@ static func step(h: Variant, wd: Dictionary, dt: float) -> void:
 	if float(h.speed) > 0.0:
 		var fwd2 := Vector3(-sin(node.global_rotation.y), 0.0, -cos(node.global_rotation.y))
 		var np := pos + fwd2 * float(h.speed) * dt
-		np.y = lerpf(pos.y, h._ground(np).y, 1.0 - exp(-8.0 * dt))
+		np.y = lerpf(pos.y, h.late.ground(np).y, 1.0 - exp(-8.0 * dt))
 		node.global_position = np
 		h._phase += TAU * h._rig.freq(float(h.speed)) * dt
+
+
+## The next point now (single-threaded, or on a tick), else on the next physics tick with the horse standing meanwhile.
+static func _repick(h: Variant, wd: Dictionary, home: Vector3) -> void:
+	if Phys.open():
+		wd["goal"] = _pick(h, home)
+		return
+	wd["picking"] = true
+	Phys.at_tick(Callable(h.late, &"paddock_pick"))
 
 
 ## A point within the paddock that is not a cliff: the ground there no more than half a metre from the post's.

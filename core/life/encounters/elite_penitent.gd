@@ -46,7 +46,7 @@ func _begin_step() -> void:
 	_state_t = -STEP_TELL
 	SpellFx.tear(spot, 2.2, STEP_TELL + 0.3)
 	SpellFx.danger(spot, STEP_TELL, {"radius": 1.2, "color": Color(1.0, 1.0, 1.6)})
-	get_tree().create_timer(STEP_TELL, false).timeout.connect(func() -> void:
+	get_tree().create_timer(STEP_TELL, false, true).timeout.connect(func() -> void:
 		_stepping = false
 		if not is_instance_valid(self) or _state == DEAD or not is_inside_tree():
 			return

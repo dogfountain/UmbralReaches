@@ -228,7 +228,7 @@ func _collapse() -> void:
 		by.call("kick", 0.6)
 	var tw := create_tween()
 	tw.tween_property(_light, "light_energy", 0.0, 0.4)
-	get_tree().create_timer(1.3, false).timeout.connect(queue_free)
+	get_tree().create_timer(1.3, false, true).timeout.connect(queue_free)
 
 
 func _nearest(at: Vector3, r: float, skip: Dictionary) -> Node3D:

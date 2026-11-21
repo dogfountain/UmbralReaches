@@ -270,7 +270,9 @@ static func surface_at(node: Node3D) -> StringName:
 		return (c as Array)[1]
 	var gp := node.global_position
 	var surf: StringName = &"grass"
-	var space := node.get_world_3d().direct_space_state if node.is_inside_tree() else null
+	var space := Phys.try_space(node) if node.is_inside_tree() else null
+	if space == null and c != null and node.is_inside_tree():
+		return (c as Array)[1]                   # off the physics tick (its own thread): the surface last read on one
 	var hit := {}
 	if space != null:
 		var from := gp + Vector3.UP * 0.4
@@ -285,6 +287,8 @@ static func surface_at(node: Node3D) -> StringName:
 	else:
 		var nm := String((hit.collider as Node).name).to_lower() if hit.collider is Node else ""
 		surf = &"wood" if (nm.contains("board") or nm.contains("deck") or nm.contains("floor") or nm.contains("dock") or nm.contains("bridge")) else &"stone"
+	if space == null and node.is_inside_tree():
+		return surf                              # (read without the ray: not kept)
 	if _surf_cache.size() > 256:
 		_surf_cache.clear()
 	_surf_cache[id] = [now, surf]

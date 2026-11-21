@@ -17,14 +17,14 @@ static func play(host: Node, say: Callable) -> void:
 	if host == null or not host.is_inside_tree():
 		return
 	var tree := host.get_tree()
-	await tree.create_timer(START_AFTER).timeout
+	await tree.create_timer(START_AFTER, true, true).timeout
 	if not host.is_inside_tree():
 		return
 	Events.gloom_tide.emit(true)
 	BellVoice.ring(host, -24.0, -7.0)                  # the sky's one beat, two octaves down
 	BellVoice.ring(host, -19.0, -13.0, 1.4)            # and its flat answer
 	say.call(["Every door on the green closes at once, as if one hand had done it. The cold is not weather. It is attention."])
-	await tree.create_timer(LENGTH).timeout
+	await tree.create_timer(LENGTH, true, true).timeout
 	if not host.is_inside_tree():
 		return
 	Events.gloom_tide.emit(false)

@@ -35,6 +35,7 @@ var _pitch := 0.0
 var _fov := 75.0
 var _busy := false
 var _was_captured := false
+@onready var _late := PhysLate.new(self)   ## the lens's wall ray, each rendered frame: from the latest physics tick (its own thread)
 
 
 func _ready() -> void:
@@ -172,7 +173,7 @@ func _process(delta: float) -> void:
 	if to.distance_to(home) > RADIUS:
 		to = home + (to - home).normalized() * RADIUS
 	var q := PhysicsRayQueryParameters3D.create(from, to + step.normalized() * 0.5, Layers.WORLD)
-	var hit := get_viewport().get_world_3d().direct_space_state.intersect_ray(q)
+	var hit := _late.ray(1, q)
 	if not hit.is_empty():
 		return                                              # a wall or the ground: the lens stops
 	_cam.global_position = to

@@ -41,7 +41,7 @@ func check(what: String, ok: bool) -> void:
 		fails += 1
 
 
-func _process(d: float) -> void:
+func _physics_process(d: float) -> void:
 	t += d
 	if done:
 		return
@@ -525,7 +525,7 @@ func _minimap() -> void:
 		add_child(mm)
 	var t0 := Time.get_ticks_msec()
 	while mm.get("_tex") == null and Time.get_ticks_msec() - t0 < 30000:
-		await get_tree().process_frame
+		await Phys.frame(get_tree())
 	var tex: Texture2D = mm.get("_tex")
 	var o: Vector2 = mm.get("_origin")
 	var s: Vector2 = mm.get("_size_m")

@@ -92,7 +92,7 @@ func _process(delta: float) -> void:
 		_wait += delta
 	if _poll <= 0.0:
 		_poll = 0.2
-		_tick()
+		Phys.at_tick(_tick)                      # its guide point is seated by ray: on the physics tick (physics on its own thread)
 
 
 # --- the poll ---------------------------------------------------------------------------------------------------
@@ -389,7 +389,7 @@ func _seat(i: int, here: Vector3) -> float:
 	var ref := _ry[i]
 	if is_nan(ref):
 		ref = here.y if absf(k - here.y) < 40.0 else k
-	var space := get_viewport().world_3d.direct_space_state if is_inside_tree() else null
+	var space := Phys.space(self)
 	if space == null:
 		return ref
 	var best := NAN

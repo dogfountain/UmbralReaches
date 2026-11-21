@@ -55,7 +55,7 @@ func _ready() -> void:
 	get_tree().root.add_child.call_deferred(main)
 	var t0 := Time.get_ticks_msec()
 	while Time.get_ticks_msec() - t0 < 300000:
-		await get_tree().process_frame
+		await Phys.frame(get_tree())
 		if main.has_meta("realm_done") and main.get_node_or_null("Watches") != null:
 			break
 	for i in 30:
@@ -77,7 +77,7 @@ func _ready() -> void:
 
 
 func _wait(s: float) -> void:
-	await get_tree().create_timer(s, false).timeout
+	await get_tree().create_timer(s, false, true).timeout
 
 
 func _watch() -> void:

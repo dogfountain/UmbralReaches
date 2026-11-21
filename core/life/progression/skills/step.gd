@@ -124,7 +124,7 @@ func _briar_path(p: Player, from: Vector3, to: Vector3) -> void:
 		e.set_meta(&"briar_until", Time.get_ticks_msec() + 2000)
 		Vfx.ring(e.global_position + Vector3.UP * 0.06, 0.9, Color(2.0, 0.3, 0.25), 0.5, 0.06, Vector3.UP, 1.0)
 		var eid := e.get_instance_id()
-		e.get_tree().create_timer(2.05, false).timeout.connect(func() -> void:
+		e.get_tree().create_timer(2.05, false, true).timeout.connect(func() -> void:
 			var e2 := instance_from_id(eid) as Enemy
 			if e2 != null and int(e2.get_meta(&"briar_until", 0)) <= Time.get_ticks_msec():
 				e2.walk_speed = float(e2.get_meta(&"briar_base", e2.walk_speed)))

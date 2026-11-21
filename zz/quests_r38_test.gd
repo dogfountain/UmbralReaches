@@ -81,7 +81,7 @@ func _ready() -> void:
 	get_tree().root.add_child.call_deferred(_main)
 
 
-func _process(d: float) -> void:
+func _physics_process(d: float) -> void:
 	t += d
 	if started:
 		return
@@ -110,7 +110,7 @@ func _end() -> void:
 
 func _frames(n: int) -> void:
 	for i in n:
-		await get_tree().process_frame
+		await Phys.frame(get_tree())
 
 
 func _v(id: String) -> Node3D:

@@ -252,6 +252,7 @@ func _ready() -> void:
 	_rng.seed = 5309
 	if "--no-ambience" in OS.get_cmdline_user_args():      # debugging: no soundscape at all
 		set_process(false)
+		set_physics_process(false)
 		return
 	off = "--scape-off" in OS.get_cmdline_user_args()
 	_make_buses()
@@ -487,6 +488,10 @@ func _process(delta: float) -> void:
 			tw.stop()
 	_rooms(delta)
 	_gloom_drone()
+
+
+## The spot calls' clock, on the physics tick: each is set on the ground by a ray (physics runs on its own thread).
+func _physics_process(delta: float) -> void:
 	if not off:
 		_spots(delta)
 
@@ -750,7 +755,9 @@ func play_spot(snd: String, height: Variant, dmin: float, dmax: float) -> AudioS
 	elif scape == "ossuary":
 		at.y = p.y + float(height)
 	else:
-		at.y = RealmLayout.ground(get_viewport().world_3d.direct_space_state, at.x, at.z) + float(height) if get_viewport().world_3d != null else p.y
+		var sp := Phys.try_space(self)            # (asked off the tick, a test: the terrain's own heights)
+		var land: Variant = load("res://core/world/realm/realm_land.gd")
+		at.y = (RealmLayout.ground(sp, at.x, at.z) if sp != null else float(land.height_at(at.x, at.z))) + float(height) if get_viewport().world_3d != null else p.y
 	var a := _spot_voices[_spot_i]
 	_spot_i = (_spot_i + 1) % _spot_voices.size()
 	a.stream = stream

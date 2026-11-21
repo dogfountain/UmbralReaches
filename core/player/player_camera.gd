@@ -42,6 +42,13 @@ var _pass_t := 0.0
 
 func _init(p: Player) -> void:
 	player = p
+	_late = PhysLate.new(p)
+
+
+## Every query of the boom runs on a rendered frame. With physics on its own thread it cannot run there: each is asked
+## under its own key (an int: 1-15 the boom, 20+ and 40+ the thin checks, 60+ and 100+ the look-ahead) and answered from
+## the latest physics tick (core/util/phys_late.gd), one or two frames old.
+var _late: PhysLate
 
 
 func set_view(yaw: float, pitch: float) -> void:
@@ -139,8 +146,7 @@ func _cam_feel_tick(delta: float) -> void:
 ## stone off to one side passed as a pole: the camera stayed behind it and the stone hid the wanderer
 ## (shots/critB_first_review_seg_strafe.png) or filled half the screen in the henge raid.
 
-func _thin_occluder(from: Vector3, dir: Vector3, want: float) -> bool:
-	var space := player.get_world_3d().direct_space_state
+func _thin_occluder(from: Vector3, dir: Vector3, want: float, key := 20) -> bool:
 	var cam_at := from + dir * want
 	if _thin_q == null:
 		var sph := SphereShape3D.new()
@@ -151,7 +157,7 @@ func _thin_occluder(from: Vector3, dir: Vector3, want: float) -> bool:
 		_thin_q.exclude = _excl
 	var q := _thin_q
 	q.transform = Transform3D(Basis.IDENTITY, cam_at)
-	if not space.intersect_shape(q, 1).is_empty():
+	if not _late.shape(key, q, 1).is_empty():
 		return false
 	if _thin_ray == null:
 		_thin_ray = PhysicsRayQueryParameters3D.create(Vector3.ZERO, Vector3.ONE, Layers.WORLD, _excl)
@@ -161,7 +167,7 @@ func _thin_occluder(from: Vector3, dir: Vector3, want: float) -> bool:
 		var a := from + side * lerpf(-Player.THIN_HALF_W, Player.THIN_HALF_W, float(i) / float(Player.THIN_RAYS - 1))
 		_thin_ray.from = a
 		_thin_ray.to = a + dir * want
-		if not space.intersect_ray(_thin_ray).is_empty():
+		if not _late.ray(key + 1 + i, _thin_ray).is_empty():
 			blocked += 1
 			if blocked * 2 >= Player.THIN_RAYS:
 				return false
@@ -203,12 +209,12 @@ func _update_arm(delta: float) -> void:
 	var want := Player.ARM_LEN * lerpf(1.0, 0.62, clampf(player._pitch / player.pitch_max, 0.0, 1.0))
 	want *= lerpf(1.0, 0.62, clampf((-player._pitch - 0.18) / maxf(-player.pitch_min - 0.18, 0.1), 0.0, 1.0))   # looking down shortens it too: no ground clip
 	want += 0.35 * player._run_blend - 0.25 * player._slide_blend + 0.45 * fk
-	var space := player.get_world_3d().direct_space_state if player.is_inside_tree() else null
+	var live := player.is_inside_tree()        # (the queries go through _late: at once, or from the latest physics tick)
 	var reach := want
 	var hard_reach := want                      # what is in the way of the boom NOW: the only reach the length is clamped to
-	if space:
+	if live:
 		_pass_tick(delta)
-		_shoulder_tick(space, want, delta)
+		_shoulder_tick(want, delta)
 		if _arm_q == null:                       # one query object, not two allocations per rendered frame
 			var sph := SphereShape3D.new()
 			sph.radius = Player.ARM_PROBE
@@ -219,7 +225,7 @@ func _update_arm(delta: float) -> void:
 		var q := _arm_q
 		q.transform = Transform3D(Basis.IDENTITY, player._arm.global_position)
 		q.motion = player._arm.global_basis.z.normalized() * want
-		var frac: PackedFloat32Array = space.cast_motion(q)
+		var frac: PackedFloat32Array = _late.cast(1, q)
 		if frac.size() > 0:
 			reach = want * frac[0]
 		# on foot a post or pole is let pass for a beat (the hold); on horseback a thin trunk never counts at all (no hold to
@@ -233,7 +239,7 @@ func _update_arm(delta: float) -> void:
 		# a swinging view meets a trunk before the boom touches it: look where the boom will be a moment from now (by the
 		# turn's own rate) and start easing in for what is coming, so the length is never cut at the wall in one frame
 		hard_reach = reach
-		var lead := _lead_reach(space, q, want, delta, pass_thin) if riding else want       # on foot the boom is as it was
+		var lead := _lead_reach(q, want, delta, pass_thin) if riding else want       # on foot the boom is as it was
 		_lead_keep = minf(move_toward(_lead_keep, want, delta * 3.0), lead)         # held, and let go of slowly: a look that finds the trunk and loses it again does not let the length out and cut it back
 		lead = _lead_keep
 		dbg.x = reach
@@ -243,7 +249,7 @@ func _update_arm(delta: float) -> void:
 		_thin_hold = maxf(0.0, _thin_hold - delta)
 		if _thin_hold > 0.0:
 			_thin_q.transform = Transform3D(Basis.IDENTITY, player._arm.global_position + player._arm.global_basis.z.normalized() * want)
-			if not space.intersect_shape(_thin_q, 1).is_empty():
+			if not _late.shape(2, _thin_q, 1).is_empty():
 				_thin_hold = 0.0                 # strafed from the pole onto a wall: the camera spot is no longer clear
 			else:
 				reach = want
@@ -273,13 +279,13 @@ func _update_arm(delta: float) -> void:
 	# the view: it lifts over the shoulder as the arm shortens, as far as the space above it allows
 	var squeeze := clampf((want - _cam_len) / maxf(want * 0.6, 0.1), 0.0, 1.0)
 	var lift := 0.85 * squeeze
-	if lift > 0.02 and space:
+	if lift > 0.02 and live:
 		if _rise_ray == null:
 			_rise_ray = PhysicsRayQueryParameters3D.create(Vector3.ZERO, Vector3.ONE, Layers.WORLD, _excl)
 		var from := player._arm.global_position + player._arm.global_basis.z.normalized() * _cam_len
 		_rise_ray.from = from
 		_rise_ray.to = from + Vector3.UP * (lift + 0.35)
-		var up_hit := space.intersect_ray(_rise_ray)
+		var up_hit := _late.ray(3, _rise_ray)
 		if not up_hit.is_empty():
 			lift = maxf(0.0, from.distance_to(up_hit.position) - 0.35)
 	_rise = lerpf(_rise, lift, 1.0 - exp(-6.0 * delta))
@@ -290,30 +296,45 @@ func _update_arm(delta: float) -> void:
 ## flora's trunks) and nothing else. A wall, a building, the ground or a great trunk anywhere in the fan makes it false. The
 ## camera may then sit in a thin trunk for a moment: its bark fades out within ~2 m of the lens
 ## (art/materials/realm_foliage_bark_*), so nothing fills the view and the boom is not cut to it.
-func _thin_trunk(from: Vector3, dir: Vector3, want: float) -> bool:
+func _thin_trunk(from: Vector3, dir: Vector3, want: float, key := 40) -> bool:
 	if _thin_ray == null:
 		_thin_ray = PhysicsRayQueryParameters3D.create(Vector3.ZERO, Vector3.ONE, Layers.WORLD, _excl)
-	var space := player.get_world_3d().direct_space_state
 	var side := player._arm.global_basis.x.normalized()
 	for i in 7:
 		var a := from + side * lerpf(-0.5, 0.5, float(i) / 6.0)
 		_thin_ray.from = a
 		_thin_ray.to = a + dir * want
-		var hit := space.intersect_ray(_thin_ray)
+		var hit := _late.ray(key + 1 + i, _thin_ray)
 		if hit.is_empty():
 			continue
-		var srid := PhysicsServer3D.body_get_shape(hit.rid as RID, int(hit.shape))
-		if PhysicsServer3D.shape_get_type(srid) != PhysicsServer3D.SHAPE_CYLINDER:
-			return false
-		var d: Variant = PhysicsServer3D.shape_get_data(srid)
-		var r := float((d as Dictionary).get("radius", 9.0)) if d is Dictionary else (float((d as Vector2).x) if d is Vector2 else 9.0)
-		if r >= THIN_TRUNK_R:
+		if _trunk_r(hit.rid as RID, int(hit.shape)) >= THIN_TRUNK_R:
 			return false
 	return true
 
 
+var _trunk_radius := {}                  ## [body RID, shape index] -> its radius if a cylinder (else 9): asked of the server once
+
+
+## A collider's radius if it is a cylinder, else 9 m. The server is asked once per collider (the flora's trunks never
+## change): from a rendered frame each ask waits on the physics thread.
+func _trunk_r(rid: RID, shape: int) -> float:
+	var k := [rid, shape]
+	var r: Variant = _trunk_radius.get(k)
+	if r != null:
+		return float(r)
+	if _trunk_radius.size() > 1024:
+		_trunk_radius.clear()
+	var srid := PhysicsServer3D.body_get_shape(rid, shape)
+	var out := 9.0
+	if PhysicsServer3D.shape_get_type(srid) == PhysicsServer3D.SHAPE_CYLINDER:
+		var d: Variant = PhysicsServer3D.shape_get_data(srid)
+		out = float((d as Dictionary).get("radius", 9.0)) if d is Dictionary else (float((d as Vector2).x) if d is Vector2 else 9.0)
+	_trunk_radius[k] = out
+	return out
+
+
 ## The shortest reach of the boom swung on by the view's own turn rate (five looks out to 0.45 s: a trunk is thinner than the gap between two). The sphere cast `q` is reused.
-func _lead_reach(space: PhysicsDirectSpaceState3D, q: PhysicsShapeQueryParameters3D, want: float, delta: float, pass_thin: bool) -> float:
+func _lead_reach(q: PhysicsShapeQueryParameters3D, want: float, delta: float, pass_thin: bool) -> float:
 	var rate := angle_difference(_prev_yaw, player._yaw) / maxf(delta, 0.0001)
 	_prev_yaw = player._yaw
 	_yaw_rate = lerpf(_yaw_rate, rate, 1.0 - exp(-30.0 * delta))
@@ -335,17 +356,19 @@ func _lead_reach(space: PhysicsDirectSpaceState3D, q: PhysicsShapeQueryParameter
 	if _piv_v.length_squared() > 9.0:                      # the pivot itself is carried toward a trunk at a ride's pace
 		for t: float in [0.1, 0.2, 0.3, 0.45]:
 			looks.append([_piv_v * t, dir, t])
-	for lk: Array in looks:
+	for li in looks.size():
+		var lk: Array = looks[li]
 		var d: Vector3 = lk[1]
 		var at := piv + (lk[0] as Vector3)
 		q.transform = Transform3D(Basis.IDENTITY, at)
 		q.motion = d * want
-		var f: PackedFloat32Array = space.cast_motion(q)
+		var f: PackedFloat32Array = _late.cast(60 + li, q)
 		if f.size() > 0 and f[0] < 1.0:
 			# what is found t ahead counts for less the farther off it is: the target length slides in as the trunk comes
 			# on (a step the spring could only chase), the full amount when it is here
 			var r := want - (want - want * f[0]) * (1.0 - smoothstep(0.0, LEAD_T, float(lk[2])))
-			if r < best and not ((pass_thin and _thin_occluder(at, d, want)) or (not pass_thin and _thin_trunk(at, d, want))):
+			var lkey := 100 + li * 20
+			if r < best and not ((pass_thin and _thin_occluder(at, d, want, lkey)) or (not pass_thin and _thin_trunk(at, d, want, lkey))):
 				best = r
 	q.transform = Transform3D(Basis.IDENTITY, piv)
 	return best
@@ -382,7 +405,7 @@ func _pass_tick(delta: float) -> void:
 ## back out once the shoulder view is clear again. Judged from the full-shoulder spot, which does not
 ## move with the swing, so the swing cannot feed back on itself.
 
-func _shoulder_tick(space: PhysicsDirectSpaceState3D, want: float, delta: float) -> void:
+func _shoulder_tick(want: float, delta: float) -> void:
 	var dir := player._arm.global_basis.z.normalized()
 	var piv := player._pitch_node.global_transform * Vector3(Player.SHOULDER, player._arm.position.y, player._arm.position.z)
 	if _sight_ray == null:
@@ -394,23 +417,23 @@ func _shoulder_tick(space: PhysicsDirectSpaceState3D, want: float, delta: float)
 	# in behind the wanderer, where the spring cast below handles the rest.
 	r.from = player._pitch_node.global_transform * Vector3(0.0, player._arm.position.y, player._arm.position.z)
 	r.to = piv + (piv - r.from).normalized() * Player.ARM_PROBE
-	if not space.intersect_ray(r).is_empty():
+	if not _late.ray(4, r).is_empty():
 		_sight_hold = 0.5
 	elif _piv_v.length_squared() > 4.0:
 		# carried along at a ride's pace the shoulder will stand in a trunk the horse brushes past: swing in behind the
 		# wanderer before it does, not once the boom's start is inside it (a cut of the whole length)
 		var shoulder_dir := (piv - r.from).normalized()
 		var centre := r.from
-		for t: float in [0.12, 0.25, 0.4]:
-			var off := _piv_v * t
+		for ti in 3:
+			var off := _piv_v * ([0.12, 0.25, 0.4][ti] as float)
 			r.from = centre + off
 			r.to = piv + off + shoulder_dir * Player.ARM_PROBE
-			if not space.intersect_ray(r).is_empty():
+			if not _late.ray(5 + ti, r).is_empty():
 				_sight_hold = maxf(_sight_hold, 0.4)
 				break
 	r.from = piv
 	r.to = piv + dir * want
-	var hit := space.intersect_ray(r)
+	var hit := _late.ray(8, r)
 	var reach := want if hit.is_empty() else maxf(0.0, piv.distance_to(hit.position) - Player.ARM_PROBE)
 	var cam_at := piv + dir * reach
 	var body := player.global_position
@@ -420,13 +443,15 @@ func _shoulder_tick(space: PhysicsDirectSpaceState3D, want: float, delta: float)
 	# (a clear view is settled by the third clear ray, a hidden one by the fourth blocked): the same answer for half the rays
 	var hidden := 0
 	var clear := 0
+	var sk := 10                             # (the six rays' keys for _late)
 	for y: float in [1.1, 1.6]:
 		for s: float in [-0.3, 0.0, 0.3]:
+			sk += 1
 			if hidden >= Player.SIGHT_HIDDEN or clear > 6 - Player.SIGHT_HIDDEN:
 				break
 			r.from = cam_at
 			r.to = body + Vector3.UP * y + across * s
-			if space.intersect_ray(r).is_empty():
+			if _late.ray(sk, r).is_empty():
 				clear += 1
 			else:
 				hidden += 1

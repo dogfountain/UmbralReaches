@@ -61,7 +61,7 @@ func _implode(p: Player) -> void:
 	SpellFx.implosion(feet, PULL_R)
 	p.kick(0.4)
 	var pid := p.get_instance_id()
-	p.get_tree().create_timer(0.35, false).timeout.connect(func() -> void:
+	p.get_tree().create_timer(0.35, false, true).timeout.connect(func() -> void:
 		var p2 := instance_from_id(pid) as Player
 		if p2 != null and p2.is_inside_tree():
 			_detonate(p2))

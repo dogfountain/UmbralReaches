@@ -222,7 +222,8 @@ func setup(scripts: Dictionary) -> void:
 
 
 ## Twice a second: walk the beat near you, rest in the dark far off, come back after RESPAWN.
-func _process(delta: float) -> void:
+## The haunts' clock, on the physics tick: a rare's route and beat are laid on ground found by ray (physics on its own thread).
+func _physics_process(delta: float) -> void:
 	_acc += delta
 	if _acc < TICK:
 		return

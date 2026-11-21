@@ -28,7 +28,7 @@ func check(ok: bool, msg: String) -> void:
 		print("LIVING FAIL ", msg)
 
 
-func _process(d: float) -> void:
+func _physics_process(d: float) -> void:
 	t += d
 	if started:
 		for e in get_tree().get_nodes_in_group(Groups.ENEMY):
@@ -46,11 +46,11 @@ func _process(d: float) -> void:
 
 func _frames(n: int) -> void:
 	for i in n:
-		await get_tree().process_frame
+		await Phys.frame(get_tree())
 
 
 func _secs(s: float) -> void:
-	await get_tree().create_timer(s, true, false, true).timeout
+	await get_tree().create_timer(s, true, true, true).timeout
 
 
 func _put(p: Vector3) -> void:

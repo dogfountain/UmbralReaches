@@ -89,7 +89,7 @@ func _pick() -> Node3D:
 		var s := dt * 6.0 - d / reach
 		if s <= best_s:
 			continue
-		var space := player.get_world_3d().direct_space_state
+		var space := Phys.space(player)
 		if space:
 			var q := PhysicsRayQueryParameters3D.create(body, a.global_position, Layers.WORLD | Layers.PROPS, [player.get_rid()])
 			var hit := space.intersect_ray(q)

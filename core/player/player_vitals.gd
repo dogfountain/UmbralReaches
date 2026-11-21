@@ -302,11 +302,11 @@ func hollow() -> void:
 	Travel.save_soon()
 	_shade_warned = false
 	Events.hollowed.emit()
-	await player.get_tree().create_timer(0.9).timeout
+	await player.get_tree().create_timer(0.9, true, true).timeout
 	if not player.is_inside_tree():
 		return
 	_respawn_now()
-	await player.get_tree().create_timer(0.4).timeout
+	await player.get_tree().create_timer(0.4, true, true).timeout
 	if not player.is_inside_tree():
 		return
 	player._hollowing = false

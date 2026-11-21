@@ -129,7 +129,7 @@ func on_engaged(arena: Node) -> void:
 			line = "\"One thousand and ninety. Brother Lisle is among them, and glad.\" Osric turns from his dead to count you."
 		"strike":
 			line = "\"One thousand and eighty-nine.\" His hand goes to a place in the count where one was struck. He turns to count you."
-	get_tree().create_timer(0.25, false).timeout.connect(func() -> void:
+	get_tree().create_timer(0.25, false, true).timeout.connect(func() -> void:
 		if is_instance_valid(self) and is_alive():
 			BossKit.emote(self, line))
 	if arena and arena.get_parent():
@@ -383,7 +383,7 @@ func _begin_intermission() -> void:
 	BossKit.cast(self, "The Count Is Taken", it + 1.6)
 	BossKit.emote(self, "The Abbot sinks into the mound.")
 	var eid := get_instance_id()
-	get_tree().create_timer(1.4, false).timeout.connect(func() -> void:
+	get_tree().create_timer(1.4, false, true).timeout.connect(func() -> void:
 		var me := instance_from_id(eid) as BoneAbbot
 		if me != null and me.is_alive() and me._inter == 1:
 			me._sink())
@@ -630,7 +630,7 @@ func _tolling() -> void:
 		_state_t = -(TOLL_TIME - recover_time)
 	if _hall_ok():
 		var hall_id := _hall.get_instance_id()
-		get_tree().create_timer(TOLL_TIME, false).timeout.connect(func() -> void:
+		get_tree().create_timer(TOLL_TIME, false, true).timeout.connect(func() -> void:
 			var h := instance_from_id(hall_id) as Node3D
 			if h and is_instance_valid(self) and is_alive():
 				Kit.play("bell_great", h.call("bell_at", bi), 8.0, 0.66))
@@ -668,7 +668,7 @@ func _bone_rain() -> void:
 		for k in 3:                                      # the bones themselves, each carrying a pale light down
 			var off := Vector3(randf_range(-RAIN_R, RAIN_R) * 0.6, 0.0, randf_range(-RAIN_R, RAIN_R) * 0.6)
 			AttackKit.lob(land + off + Vector3.UP * 14.0, land + off + Vector3.UP * 0.3, RAIN_TIME, BossKit.BONE)
-		get_tree().create_timer(RAIN_TIME, false).timeout.connect(func() -> void:
+		get_tree().create_timer(RAIN_TIME, false, true).timeout.connect(func() -> void:
 			if not is_instance_valid(self) or not is_alive():
 				return
 			Vfx.burst(land + Vector3.UP * 0.4, Color(0.85, 0.8, 0.7), {"count": 50, "life": 0.9, "speed": Vector2(2.0, 6.5), "size": 0.08, "gravity": -9.0, "radius": RAIN_R * 0.7, "additive": false})
@@ -838,7 +838,7 @@ func _sweep() -> void:
 	say("windup", global_position + Vector3.UP * 2.0, 3.0, 0.6)
 	BossKit.cast(self, "Crozier Sweep", 1.05)
 	BossKit.zone(get_parent(), global_position, 1.05, 30.0, {"by": self, "radius": 7.5, "half_angle": deg_to_rad(75.0), "yaw": yaw, "color": BossKit.BONE})
-	get_tree().create_timer(1.05, false).timeout.connect(func() -> void:
+	get_tree().create_timer(1.05, false, true).timeout.connect(func() -> void:
 		if not own and is_instance_valid(self) and is_alive() and _rig and _rig.has_method("strike"):
 			_rig.call("strike"))
 
@@ -872,7 +872,7 @@ func _requiem() -> void:
 		if spot == Vector3.INF:
 			continue
 		var land := spot
-		get_tree().create_timer(2.5 + 0.3 * float(i), false).timeout.connect(func() -> void:
+		get_tree().create_timer(2.5 + 0.3 * float(i), false, true).timeout.connect(func() -> void:
 			if not is_instance_valid(self) or not is_alive():
 				return
 			Vfx.burst(land + Vector3.UP * 0.3, GRAVE_FIRE, {"count": 24, "life": 0.6, "speed": Vector2(1.0, 3.0), "size": 0.06, "gravity": 2.0})
@@ -895,7 +895,7 @@ func _tithe() -> void:
 		if at == Vector3.INF:
 			continue
 		BossKit.zone(get_parent(), at, 0.75 + 0.16 * float(i), 22.0, {"by": self, "radius": 1.5, "color": BossKit.BONE, "spikes": "bone"})
-		get_tree().create_timer(0.75 + 0.16 * float(i), false).timeout.connect(func() -> void:
+		get_tree().create_timer(0.75 + 0.16 * float(i), false, true).timeout.connect(func() -> void:
 			if not (is_instance_valid(self) and is_alive()):
 				return
 			var r: Variant = _rig                                              # the shared rigs strike at each spike

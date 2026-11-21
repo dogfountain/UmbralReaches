@@ -116,6 +116,7 @@ func active() -> bool:
 func reset() -> void:
 	pts = PackedVector3Array()
 	idx = 0
+	_task_goal = Vector3.INF                    # a search still out is of the errand before: dropped when it lands
 	_clear = 0
 	_prog_pos = Vector3.INF
 	_prog_t = 0.0
@@ -175,6 +176,7 @@ func next_point(pos: Vector3, goal: Vector3, blocked: bool, dt: float) -> Vector
 		_balk_pos = pos
 		_balk = 0.0
 		_balk_walled = false
+	_collect()
 	if not ready():
 		if not pts.is_empty():
 			reset()
@@ -207,17 +209,61 @@ func next_point(pos: Vector3, goal: Vector3, blocked: bool, dt: float) -> Vector
 	return Vector3.INF
 
 
+## The path is searched on a worker thread (a search was 0.2-25 ms of the physics tick on the main thread): asked at
+## one think, taken up at the next (waited for there if it is still running, so the agent's walk does not depend on
+## how fast the worker was).
+var _task := -1
+var _task_from := Vector3.ZERO
+var _task_goal := Vector3.ZERO
+var _task_r: NavigationPathQueryResult3D
+var _task_us: Array                      ## [usec the search took] (an Array: the worker's lambda writes into it)
+
+
 func _query(pos: Vector3, goal: Vector3) -> void:
 	_since = 0.0
 	if _goal == Vector3.INF or Vector2(goal.x - _goal.x, goal.z - _goal.z).length() > 6.0:
 		_wait = REQUERY                           # a new errand: ask freely again
 	_goal = goal
 	_clear = 0
-	var t := Time.get_ticks_usec()
-	var p := NavAssist.path(pos, goal, maxi(4096, int(Vector2(goal.x - pos.x, goal.z - pos.z).length() * float(POLYS_PER_M))))
-	query_usec += Time.get_ticks_usec() - t
+	if _task >= 0:
+		return                                    # one search at a time
+	var q := NavigationPathQueryParameters3D.new()
+	q.map = map
+	q.start_position = pos
+	q.target_position = goal
+	q.path_search_max_polygons = maxi(4096, int(Vector2(goal.x - pos.x, goal.z - pos.z).length() * float(POLYS_PER_M)))
+	var r := NavigationPathQueryResult3D.new()
+	var us := [0]
+	_task_r = r
+	_task_us = us
+	_task_from = pos
+	_task_goal = goal
+	_task = WorkerThreadPool.add_task(func() -> void:
+		var t := Time.get_ticks_usec()
+		NavigationServer3D.query_path(q, r)
+		us[0] = Time.get_ticks_usec() - t, false, "NavAssist path")
 	queries += 1
 	_wait = minf(_wait * 2.0, WAIT_MAX)       # until a query earns its corners, each waits twice as long
+
+
+## The search asked at the last think: its corners taken up now (dropped if the errand changed meanwhile).
+func _collect() -> void:
+	if _task < 0:
+		return
+	WorkerThreadPool.wait_for_task_completion(_task)
+	_task = -1
+	query_usec += int(_task_us[0])
+	if Vector2(_goal.x - _task_goal.x, _goal.z - _task_goal.z).length() > 6.0:
+		return                                    # a different errand since it was asked
+	_take(_task_from, _task_goal, _task_r.path)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE and _task >= 0:
+		WorkerThreadPool.wait_for_task_completion(_task)      # (a freed agent's search is let finish, not leaked)
+
+
+func _take(pos: Vector3, goal: Vector3, p: PackedVector3Array) -> void:
 	if p.size() < 2:
 		pts = PackedVector3Array()                # unreachable on the mesh: flat steering
 		return

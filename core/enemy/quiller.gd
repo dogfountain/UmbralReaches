@@ -110,7 +110,7 @@ func _spring_back() -> void:
 	to_land.y = 0.0
 	if to_land.length() > 0.5:      # a short thread along the jump, painted before the body leaves
 		SpellFx.danger(global_position, 0.3, {"rect": Vector2(0.42, to_land.length() * 0.5), "yaw": atan2(-to_land.x, -to_land.z), "color": QUILL})
-	get_tree().create_timer(0.25, false).timeout.connect(func() -> void:
+	get_tree().create_timer(0.25, false, true).timeout.connect(func() -> void:
 		if is_inside_tree() and _state != DEAD:
 			launch_at(land, 1.0))
 	say("flee", global_position + Vector3.UP, -6.0, _voice_pitch())

@@ -132,7 +132,7 @@ func _return() -> void:
 	var ui: Variant = story.get("ui") if story != null else null
 	if ui is CanvasLayer and is_instance_valid(ui):
 		(ui as CanvasLayer).narrate([line])
-	await get_tree().create_timer(3.2).timeout
+	await get_tree().create_timer(3.2, true, true).timeout
 	if not is_inside_tree():
 		return
 	_toll(falls)

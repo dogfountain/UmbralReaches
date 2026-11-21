@@ -175,7 +175,7 @@ func open() -> Array[String]:
 		tw.tween_property(_lid, "rotation:x", -1.95, 0.55).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		_motes.amount_ratio = 1.0
 		Vfx.burst(global_position + _motes.position, Color(1.8, 1.1, 0.5), {"count": 28, "life": 1.2, "speed": Vector2(0.4, 1.4), "size": 0.03, "gravity": -0.6, "radius": 0.3})
-		get_tree().create_timer(2.5).timeout.connect(func() -> void:
+		get_tree().create_timer(2.5, true, true).timeout.connect(func() -> void:
 			if is_instance_valid(_motes):
 				_motes.emitting = false)
 	return got

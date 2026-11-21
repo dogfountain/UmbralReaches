@@ -188,13 +188,18 @@ func _ground(dt: float) -> void:
 	var py := global_position.y
 	if _gy_t <= 0.0:
 		_gy_t = 0.25
-		var world := get_world_3d()
-		if world != null:
-			var q := PhysicsRayQueryParameters3D.create(Vector3(global_position.x, py + 3.0, global_position.z), Vector3(global_position.x, py - 6.0, global_position.z), Layers.WORLD)
-			var hit := world.direct_space_state.intersect_ray(q)
-			if not hit.is_empty():
-				gy = (hit.position as Vector3).y
+		Phys.at_tick(_ground_ray)              # on the physics tick (physics on its own thread); single-threaded, at once
 	global_position.y = lerpf(py, gy, 1.0 - exp(-10.0 * dt))
+
+
+func _ground_ray() -> void:
+	var sp := Phys.space(self)
+	if sp == null:
+		return
+	var p := global_position
+	var hit := sp.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(p.x, p.y + 3.0, p.z), Vector3(p.x, p.y - 6.0, p.z), Layers.WORLD))
+	if not hit.is_empty():
+		gy = (hit.position as Vector3).y
 
 
 ## A wave at the wanderer and a nod to a passer-by count down here; the stage decides when they begin.

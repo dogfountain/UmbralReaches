@@ -83,10 +83,10 @@ func _restore_file() -> void:
 func _load_world() -> void:
 	main = (load("res://world/main.tscn") as PackedScene).instantiate()
 	get_tree().root.add_child.call_deferred(main)
-	await get_tree().process_frame
+	await Phys.frame(get_tree())
 	var t0 := Time.get_ticks_msec()
 	while Time.get_ticks_msec() - t0 < 300000:
-		await get_tree().process_frame
+		await Phys.frame(get_tree())
 		if main.has_meta("realm_done"):
 			break
 	for i in 30:
@@ -96,7 +96,7 @@ func _load_world() -> void:
 	g = get_tree().get_first_node_in_group("growth")
 	for e in get_tree().get_nodes_in_group(Groups.ENEMY):
 		(e as Node).queue_free()
-	await get_tree().create_timer(0.7).timeout       # the runtime finds the player on its 0.5 s scan
+	await get_tree().create_timer(0.7, true, true).timeout       # the runtime finds the player on its 0.5 s scan
 	print("  world up in %d ms" % (Time.get_ticks_msec() - t0))
 
 
@@ -143,7 +143,7 @@ func _run() -> void:
 
 	print("-- earn ash")
 	_kill(p.global_position + Vector3(0, 0, 60), 30)
-	await get_tree().process_frame
+	await Phys.frame(get_tree())
 	ok(Travel.count("grave_ash") == 30, "30 kills -> 30 grave ash (%d)" % Travel.count("grave_ash"))
 
 	print("-- at the fire")
@@ -160,7 +160,7 @@ func _run() -> void:
 			spot = n
 	ok(spot != null and spot.call("can_interact"), "the fire offers 'Tend the fire' (no relics yet)")
 	spot.call("interact", p)
-	await get_tree().process_frame
+	await Phys.frame(get_tree())
 	ok(g.call("is_open") and get_tree().paused, "Tend the fire opens the Kindling and pauses")
 	ok(g.call("at_fire"), "the menu knows it is at a fire")
 
@@ -194,7 +194,7 @@ func _run() -> void:
 	ok(String(k.call("swear", 1, "a", true)) == "Sworn.", "the other vow of the tier is closed")
 	p.wounds = 50.0
 	_kill(p.global_position + Vector3(2, 0, 0), 1)
-	await get_tree().process_frame
+	await Phys.frame(get_tree())
 	ok(p.wounds <= 50.0 - 6.0 - 4.0 + 0.01, "a kill under the Hollow oath mends 10 Wounds, not 6 (%.1f)" % p.wounds)
 	ok(String(k.call("buy", "will", true)).contains("grave ash"), "too poor for Kindled Will (10)")
 
@@ -240,7 +240,7 @@ func _run() -> void:
 	RiftRend.open(p, w.global_position, 1.0)
 	var rend := get_tree().current_scene.get_node_or_null("RiftRend")
 	print("  (rend %s, wretch %.1f m off)" % [rend != null, w.global_position.distance_to(p.global_position)])
-	await get_tree().create_timer(0.6).timeout
+	await get_tree().create_timer(0.6, true, true).timeout
 	ok(is_instance_valid(w) and w.hp < 20.0 and w.marks >= 1, "Step III Rend bursts: wretch hp %.1f, marks %d" % [w.hp if is_instance_valid(w) else -1.0, w.marks if is_instance_valid(w) else -1])
 	# Cinder Scar burns what stands in it
 	if is_instance_valid(w):
@@ -248,7 +248,7 @@ func _run() -> void:
 		w.hp = 20.0
 		w.marks = 0
 		var scar := CinderScar.light_at(main, w.global_position)
-		await get_tree().create_timer(1.2).timeout
+		await get_tree().create_timer(1.2, true, true).timeout
 		ok(w.hp < 20.0 and w.marks >= 1, "Lance III Cinder Scar scorches and marks (hp %.1f, marks %d)" % [w.hp, w.marks])
 		if is_instance_valid(scar):
 			scar.queue_free()
@@ -269,12 +269,12 @@ func _run() -> void:
 
 	print("-- charms")
 	Travel.give("charm_thread", 1)
-	await get_tree().process_frame
+	await Phys.frame(get_tree())
 	ok(DB.worn(st).has("charm_thread"), "a found charm goes on at once")
 	ok(is_equal_approx(p.step_range, base_range + 2.0 + 1.5), "Pell's Red Thread: step %.1f m" % p.step_range)
 	Travel.give("charm_candle", 1)
 	Travel.give("charm_bead", 1)
-	await get_tree().process_frame
+	await Phys.frame(get_tree())
 	ok(DB.worn(st).size() == 2 and not DB.worn(st).has("charm_bead"), "two cords: the third charm waits in the satchel")
 	ok(String(k.call("toggle_charm", "charm_bead")).contains("full"), "wearing a third is refused while the cords are full")
 	ok(String(k.call("toggle_charm", "charm_candle")) == "" and String(k.call("toggle_charm", "charm_bead")) == "", "swap the candle for the bead")
@@ -284,7 +284,7 @@ func _run() -> void:
 	k.call("toggle_charm", "charm_bead")
 	var max_before := p.gloom_max
 	Travel.give("heart_stone", 1, false)
-	await get_tree().process_frame
+	await Phys.frame(get_tree())
 	ok(DB.worn(st).has("heart_stone") and is_equal_approx(p.gloom_max, max_before + 10.0), "the Heart-Stone goes on: Gloom %.0f -> %.0f" % [max_before, p.gloom_max])
 	Travel.give("hobbs_knuckles", 1, false)
 	ok(not DB.worn(st).has("hobbs_knuckles"), "a bounty won with the cords full waits in the satchel")
@@ -303,10 +303,10 @@ func _run() -> void:
 	var sat := main.get_node_or_null("Satchel")
 	if sat:
 		sat.call("open_menu", true)
-		await get_tree().process_frame
+		await Phys.frame(get_tree())
 		ok(g.call("is_open") and int(g.get("_tab")) == 3, "the brazier's attune opens the Kindling on Relics")
 		sat.call("close_menu")
-		await get_tree().process_frame
+		await Phys.frame(get_tree())
 		ok(not g.call("is_open") and not get_tree().paused, "closing it unpauses")
 		sat.call("open_menu")
 		var groups := []
@@ -338,8 +338,8 @@ func _run() -> void:
 	Travel.bosses_slain = {"thornwarden": true, "bone_abbot": true}
 	ok((Travel.system_state("progression").ranks as Dictionary) == want_ranks and Travel.count("grave_ash") == want_ash, "the save reads back")
 	main.queue_free()
-	await get_tree().process_frame
-	await get_tree().process_frame
+	await Phys.frame(get_tree())
+	await Phys.frame(get_tree())
 	await _load_world()
 	if p == null or k == null:
 		ok(false, "the Realm came back")

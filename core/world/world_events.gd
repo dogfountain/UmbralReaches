@@ -73,7 +73,7 @@ func _ready() -> void:
 ## Every place a surge can rise: [{id, name, at (Vector3 on the ground)}].
 func sites() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
-	var space := get_world_3d().direct_space_state if is_inside_tree() else null
+	var space := Phys.try_space(self)                  # null outside the physics window: the heights found in it are kept
 	for n in get_tree().get_nodes_in_group("world_poi"):
 		if n.has_meta("centre") and not n.has_meta("no_surge"):        # (a landmark of the world pass is a discovery, not a ground for the Gloom: its ring is stone)
 			var c: Vector3 = n.get_meta("centre")
@@ -82,20 +82,40 @@ func sites() -> Array[Dictionary]:
 			out.append({"id": String(n.get_meta("poi")), "name": String(n.get_meta("title")), "at": c})
 	for id: String in EXTRA_SITES:
 		var xz: Vector2 = EXTRA_SITES[id][0]
-		out.append({"id": id, "name": String(EXTRA_SITES[id][1]), "at": Vector3(xz.x, RealmLayout.ground(space, xz.x, xz.y), xz.y)})
+		out.append({"id": id, "name": String(EXTRA_SITES[id][1]), "at": Vector3(xz.x, _ground_y(space, id, xz), xz.y)})
 	# r34 places: open grounds in the new regions (realm_pois_doubled_realm.gd EXTRA), the black rows, the cairns...
 	if get_parent() and get_parent().get_node_or_null("RealmPois") != null:
 		var extra: Dictionary = (load("res://core/world/realm/realm_pois_doubled_realm.gd") as GDScript).get("EXTRA")
 		for id: String in extra:
 			var e: Array = extra[id]
 			var q: Vector2 = e[0]
-			out.append({"id": id, "name": ("the " + String(e[1]).substr(4)) if String(e[1]).begins_with("The ") else String(e[1]), "at": Vector3(q.x, RealmLayout.ground(space, q.x, q.y), q.y)})
+			out.append({"id": id, "name": ("the " + String(e[1]).substr(4)) if String(e[1]).begins_with("The ") else String(e[1]), "at": Vector3(q.x, _ground_y(space, id, q), q.y)})
 	return out
 
 
-func _process(delta: float) -> void:
+var _site_y := {}                        ## site id -> ground height found in the physics window (the ground is final once built)
+var _sites_kept := false
+
+
+func _ground_y(space: PhysicsDirectSpaceState3D, id: String, xz: Vector2) -> float:
+	if space == null and _site_y.has(id):
+		return float(_site_y[id])
+	var y := RealmLayout.ground(space, xz.x, xz.y)
+	if space != null and get_parent() != null and get_parent().has_meta("realm_done"):
+		_site_y[id] = y
+	return y
+
+
+func _process(_delta: float) -> void:
 	if not _held.is_empty():
 		_pump_held()
+
+
+## The surge's clock, in the physics window (physics runs on its own thread: its sites and waves ray the ground).
+func _physics_process(delta: float) -> void:
+	if not _sites_kept and get_parent() != null and get_parent().has_meta("realm_done"):
+		_sites_kept = true
+		sites()                              # keep the sites' ground for a call from outside the window (a test, the map)
 	_t -= delta
 	if _t > 0.0:
 		return
@@ -217,6 +237,9 @@ func win_now() -> void:
 
 
 func _spawn_wave() -> void:
+	if not Phys.open():
+		Phys.at_tick(_spawn_wave)            # arrive() called from outside the physics window: the wave rises on the next tick
+		return
 	wave += 1
 	_wave_t = WAVE_GAP
 	var tier := clampi(Tiers.tier_at(at) + 1, 0, Tiers.TIERS.size() - 1)

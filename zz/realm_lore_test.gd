@@ -24,7 +24,7 @@ func fail(msg: String) -> void:
 	print("LORE FAIL ", msg)
 
 
-func _process(d: float) -> void:
+func _physics_process(d: float) -> void:
 	t += d
 	if done:
 		return
@@ -35,7 +35,7 @@ func _process(d: float) -> void:
 			_end()
 		return
 	done = true
-	await get_tree().create_timer(1.0).timeout
+	await get_tree().create_timer(1.0, true, true).timeout
 	var space := (rl as Node3D).get_world_3d().direct_space_state
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--probe="):        # ground map: '~' water, digits = height

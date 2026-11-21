@@ -125,7 +125,6 @@ var _root: Control
 var _fill: ColorRect
 var _stage: Label
 var _hint: Label
-var _space: PhysicsDirectSpaceState3D
 
 
 static func open(z: Node3D) -> CanvasLayer:
@@ -231,6 +230,8 @@ func _process(delta: float) -> void:
 				(load("res://core/vfx/synth.gd") as GDScript).call("prewarm")
 			_stage.text = "Settling the night"
 			_target = BUILD_SHARE + 0.04
+			if _grounds.is_empty():
+				Phys.at_tick(_ground_views)        # the tour's views stood on the ground by ray, on a physics tick (its own thread)
 			if not _foley_done:
 				_foley_done = Foley.prewarm(FOLEY_PER_FRAME)       # spread over frames: the screen keeps animating
 			# (the render pass and the merge go on beside the tour: "post_done" is waited for in "steady")
@@ -302,7 +303,6 @@ func _hold_player() -> void:
 # --- the warm-up tour ------------------------------------------------------------------------------
 
 func _start_tour() -> void:
-	_space = zone.get_world_3d().direct_space_state
 	_cam = Camera3D.new()
 	_cam.name = "WarmCam"
 	_cam.fov = Settings.fov
@@ -341,9 +341,25 @@ func _place() -> void:
 
 
 func _ground(at: Vector3) -> float:
+	var k := Vector2(at.x, at.z)
+	var sp := Phys.try_space(zone)
+	if sp == null:
+		var land: Variant = load("res://core/world/realm/realm_land.gd")
+		return float(_grounds.get(k, land.height_at(at.x, at.z)))     # (found on a tick in the settle phase)
 	var q := PhysicsRayQueryParameters3D.create(Vector3(at.x, 80.0, at.z), Vector3(at.x, -40.0, at.z), Layers.WORLD)
-	var hit := _space.intersect_ray(q)
-	return float((hit.position as Vector3).y) if not hit.is_empty() else 0.0
+	var hit := sp.intersect_ray(q)
+	_grounds[k] = float((hit.position as Vector3).y) if not hit.is_empty() else 0.0
+	return float(_grounds[k])
+
+
+var _grounds := {}                       ## Vector2 xz -> the ground there, found in the physics window
+
+
+func _ground_views() -> void:
+	for v: Array in VIEWS:
+		var at: Vector3 = v[0]
+		if is_nan(at.y):
+			_ground(at)
 
 
 func _warm_step() -> void:
@@ -359,7 +375,8 @@ func _warm_step() -> void:
 		return
 	if not _combat_shown and _view == 0 and _dir * FRAMES_PER_DIR + _frame == 1:     # the tour's second frame
 		_combat_shown = true
-		_show_combat()
+		_fx_frames = 0                        # the heading is held from now; the set rises on the physics tick (its rays, its casts)
+		Phys.at_tick(_show_combat)
 		return
 	_frame += 1
 	if _frame < FRAMES_PER_DIR:

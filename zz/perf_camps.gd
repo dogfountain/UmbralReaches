@@ -76,7 +76,7 @@ func _process(d: float) -> void:
 
 
 func _wait(s: float) -> void:
-	await get_tree().create_timer(s, true, false, true).timeout
+	await get_tree().create_timer(s, true, true, true).timeout     # (a physics timer: what follows rays the ground in the physics window)
 
 
 static func _want(arg: String) -> PackedStringArray:
@@ -87,6 +87,7 @@ static func _want(arg: String) -> PackedStringArray:
 
 
 func run() -> void:
+	await Phys.window(get_tree())
 	var args := OS.get_cmdline_user_args()
 	var camps_on := "--camps" in args or not _want("--camps").is_empty()
 	var towns_on := "--towns" in args or not _want("--towns").is_empty()
@@ -209,7 +210,7 @@ func _town(n: String, c: Vector2, side: Vector2) -> void:
 	var t := 0.0
 	var yaw0 := atan2(side.x, side.y)
 	while t < 4.0:
-		await get_tree().process_frame
+		await Phys.frame(get_tree())
 		t += get_process_delta_time()
 		p.set_view(yaw0 + TAU * clampf(t / 4.0, 0.0, 1.0), -0.08)
 	_rec = false

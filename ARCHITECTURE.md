@@ -132,6 +132,16 @@ No depth pre-pass on macOS (`project.godot`, `enable.macos=false`; other platfor
 
 Layers (`core/util/layers.gd`): WORLD 1, PLAYER 2, HURTBOX 4, INTERACT 8, PROPS 16.
 
+Jolt steps on its own thread (`physics/3d/run_on_separate_thread`, r39 cpu-threads): the world's space state can be
+read only in the physics window (`_physics_process`, the `physics_frame` signal, physics-mode timers, deferred calls
+queued from them). Outside it (`_process`, `_ready`, input, idle timers) a query is refused and a kept space state
+races the step. So: tick code takes `Phys.space(node)` (`core/util/phys.gd`); a coroutine that rays after a frame
+wait awaits `Phys.frame(tree)` (or `Phys.window(tree)`); work started from a frame or input runs through
+`Phys.at_tick(method)` / `Phys.deferred(method)`; gameplay timers are `create_timer(t, always, true)`; code that draws
+every frame (camera boom, aim ring, lenses, villagers' step probes) asks through `PhysLate` (`core/util/phys_late.gd`)
+and reads the latest tick's answers. Never keep a `direct_space_state` in a member for later. `-- --phys-trace`
+prints each place that asked outside the window (PHYS_LATE).
+
 ## Tests
 
 `tools/run_tests.sh [name …]` runs every `zz/*_test.tscn` headless, each in its own scratch HOME with a
