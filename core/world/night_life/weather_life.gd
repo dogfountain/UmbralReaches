@@ -221,6 +221,10 @@ func _glints() -> void:
 				if rays <= 0:
 					continue
 				rays -= 1
+				if not Phys.open():                  # (physics on its own thread: the cell's ground is found on the next tick)
+					_ys_want[cell] = Vector3(px, pz, cp.y)
+					Phys.at_tick(_ys_fill)
+					continue
 				_ys[cell] = _ground(px, pz, cp.y)
 				if _ys.size() > 400:
 					_ys.clear()
@@ -252,6 +256,18 @@ func _glints() -> void:
 			mm.set_instance_color(n, Color(col.r, col.g, col.b, a))
 			n += 1
 	mm.visible_instance_count = n
+
+
+var _ys_want := {}                       ## cell -> (x, z, ref y): puddles waiting for their ground, found on the physics tick
+
+
+func _ys_fill() -> void:
+	for cell: Vector2i in _ys_want:
+		var w: Vector3 = _ys_want[cell]
+		_ys[cell] = _ground(w.x, w.y, w.z)
+	_ys_want.clear()
+	if _ys.size() > 400:
+		_ys.clear()
 
 
 func _ground(x: float, z: float, ref_y: float) -> float:
