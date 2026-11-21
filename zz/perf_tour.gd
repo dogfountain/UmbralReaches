@@ -52,6 +52,7 @@ extends Node
 ## frame - scripts - render-cpu: on Metal (no GPU timings) that is the GPU wait plus engine overhead.
 const SECONDS := 4.0
 const RiftCrossing := preload("res://core/world/realm/rift/crossing.gd")
+const RealmLand := preload("res://core/world/realm/realm_land.gd")
 var _stand := SECONDS                 ## --seconds=N: stand this long at each view (a native profiler's sample)
 const SETTLE := 1.2
 var points := []

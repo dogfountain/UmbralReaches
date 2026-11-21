@@ -344,7 +344,8 @@ func _ground(at: Vector3) -> float:
 	var k := Vector2(at.x, at.z)
 	var sp := Phys.try_space(zone)
 	if sp == null:
-		return float(_grounds.get(k, RealmLand.height_at(at.x, at.z)))     # (found on a tick in the settle phase)
+		var land: Variant = load("res://core/world/realm/realm_land.gd")
+		return float(_grounds.get(k, land.height_at(at.x, at.z)))     # (found on a tick in the settle phase)
 	var q := PhysicsRayQueryParameters3D.create(Vector3(at.x, 80.0, at.z), Vector3(at.x, -40.0, at.z), Layers.WORLD)
 	var hit := sp.intersect_ray(q)
 	_grounds[k] = float((hit.position as Vector3).y) if not hit.is_empty() else 0.0

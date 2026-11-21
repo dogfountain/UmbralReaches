@@ -756,7 +756,8 @@ func play_spot(snd: String, height: Variant, dmin: float, dmax: float) -> AudioS
 		at.y = p.y + float(height)
 	else:
 		var sp := Phys.try_space(self)            # (asked off the tick, a test: the terrain's own heights)
-		at.y = (RealmLayout.ground(sp, at.x, at.z) if sp != null else RealmLand.height_at(at.x, at.z)) + float(height) if get_viewport().world_3d != null else p.y
+		var land: Variant = load("res://core/world/realm/realm_land.gd")
+		at.y = (RealmLayout.ground(sp, at.x, at.z) if sp != null else float(land.height_at(at.x, at.z))) + float(height) if get_viewport().world_3d != null else p.y
 	var a := _spot_voices[_spot_i]
 	_spot_i = (_spot_i + 1) % _spot_voices.size()
 	a.stream = stream

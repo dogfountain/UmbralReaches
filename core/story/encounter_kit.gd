@@ -23,7 +23,8 @@ static func foes_near(tree: SceneTree, at: Vector3, r: float) -> Array[Enemy]:
 static func ground_y(node: Node3D, x: float, z: float) -> float:
 	var sp := Phys.try_space(node)
 	if sp == null and node.is_inside_tree() and Phys.threaded():
-		return RealmLand.height_at(x, z)         # off the physics tick (its own thread): the terrain's own heights
+		var land: Variant = load("res://core/world/realm/realm_land.gd")
+		return float(land.height_at(x, z))         # off the physics tick (its own thread): the terrain's own heights
 	return RealmLayout.ground(sp, x, z)
 
 
