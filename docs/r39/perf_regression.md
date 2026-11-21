@@ -145,6 +145,13 @@ is the machine's (the first run after the changes rewrote the Realm's caches dur
 cost it showed: the baked meshes had none of their pieces' LODs (+10-70k triangles a view, each a pixel or less far off),
 fixed in round two below.
 
+Plain tour (deployed -> first after set; fps, 1% low, scripts, render CPU, draws): r_spawn_west 99.7 / 64.2 / 2.89 / 2.70 /
+2263 -> 101.0 / 80.5 / 2.80 / 2.65 / 2192; r_orchard_save 102.8 / 73.8 / 2.42 / 2.49 / 2097 -> 105.3 / 72.3 / 2.33 / 2.40 /
+1970; r_downs_w_n 109.6 / 85.9 / 2.17 / 2.37 / 1981 -> 108.5 / 86.1 / 2.18 / 2.40 / 1927; t_reedholm 112.8 / 89.7 / 1.93 /
+2.52 / 2126 -> 114.5 / 98.3 / 1.88 / 2.44 / 2038. All 48 views: fps 116.6 -> 116.8, 1% low 96.9 -> 97.5, scripts 1.86 ->
+1.84, render CPU 2.07 -> 2.03, draws 1448 -> 1385 (-63 a view, up to -152). The path: 115.1 -> 117.7 fps, 1% low 85.8 ->
+96.5, scripts 1.97 -> 1.81, render CPU 2.07 -> 1.95, draws 1102 -> 1049.
+
 ### Round two (built after the first set, no runs between)
 
 - the baked meshes (camp props, the abbey, the kits' props) with a LOD chain from the importer's simplifier, their
