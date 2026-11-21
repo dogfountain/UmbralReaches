@@ -164,3 +164,21 @@ The fps pass's own build (ffa91adf, a worktree beside the clone, the same HOME, 
 same-day reference, then this branch's `--stress=2` tour and plain tour. Each build had a short load first (its caches
 written, nothing measured), so neither measured run rewrote the Realm's caches.
 
+## Not done, and why
+
+- **The henge's briar wall** (+0.45-0.62 ms of GPU at 2x2 pixels from the spawn and the orchard): its near modules are
+  ~3,800 separate cards of one or two triangles each, so no simplifier makes a LOD of them that looks the same; the wall's
+  LOD is its far modules (550 triangles), swapped at 78 m (117 m after FadeGuard). What would cut it is a visible change, so
+  it is Luke's call: the near arcs' moon shadow from the far modules (as the fps pass's F13 cast people's shadows from a
+  lower LOD; 162k of the spawn's 718k shadow triangles), or an earlier swap.
+- **The rift's dressing** (`RiftDress_*`, the rift redesign's basalt): the post-build pass cuts each variant into 24 m cells
+  (RealmRift 63 draws from the east Marches); one batch a variant or 48 m cells would take ~40 draws there, at a coarser LOD
+  in the pit. Not one of the four views; left for the rift's own lane.
+- **The camp fires' far batches**: each camp kit keeps its flames and halos as two batches seen to ~400 m; gathering them
+  into larger cells would move where a far fire fades (their range is the batch's), so they stay.
+- **The elites' builds** (14-18 ms each, cold, after the load): the pace keeps a standing view from building them; a ride
+  still builds each in one frame ahead of its rise, as before. The build cost itself is the hitch-warm lane's.
+- **The bark's dither**: no measurable cost (above); left.
+- **The tour's path** sticks on the glade leg at (-35.6, 2.5, 11.9) in every run today, so the thornwood and henge-foot legs
+  are skipped: the path is not the fps pass's path any more. Not changed here (the brief asks for the same tour).
+
