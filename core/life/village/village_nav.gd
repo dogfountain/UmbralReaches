@@ -241,6 +241,9 @@ func nearest(p: Vector3) -> String:
 	return best
 
 
+const CLEAR_SPAN := 6.0                ## m of each line nearest_clear reads
+
+
 ## nearest(), but the nearest of the closest few whose straight line from `p` is clear (a walk taken up between nodes, after a
 ## phase's turn: the nearest was the ash-wife's own spot, and the line to it ran through her cart; village_test, 21 Nov).
 ## `ex`: the walker's own body. The nearest whatever if none is.
@@ -250,13 +253,14 @@ func nearest_clear(p: Vector3, ex: Array[RID]) -> String:
 	var ids: Array = nodes.keys().filter(func(id: String) -> bool: return edges.has(id))
 	ids.sort_custom(func(a: String, b: String) -> bool:
 		return Vector2(nodes[a].x - p.x, nodes[a].z - p.z).length_squared() < Vector2(nodes[b].x - p.x, nodes[b].z - p.z).length_squared())
-	for id: String in ids.slice(0, 5):
+	# (bounded: the 3 nearest, the first CLEAR_SPAN m of each line at 0.5 m, one shape query a sample: <= 36 queries; a prop in
+	# the way stands within a few metres, and road legs of 50 m read whole were hundreds of queries on one frame)
+	for id: String in ids.slice(0, 3):
 		var q: Vector3 = nodes[id]
-		var n := ceili(Vector2(q.x - p.x, q.z - p.z).length() / STEP)
+		var d := Vector2(q.x - p.x, q.z - p.z).length()
 		var ok := true
-		for j in range(1, n + 1):
-			var at := p.lerp(q, float(j) / float(n))
-			if not clear_ex(Vector3(at.x, floor_at(at.x, at.z), at.z), ex):
+		for j in range(1, ceili(minf(d, CLEAR_SPAN) / 0.5) + 1):
+			if not clear_ex(p.lerp(q, minf(1.0, 0.5 * float(j) / maxf(d, 0.001))), ex):
 				ok = false
 				break
 		if ok:
