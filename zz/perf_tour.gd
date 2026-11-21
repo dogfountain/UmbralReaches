@@ -27,6 +27,7 @@ extends Node
 ##   --pan=40                        points (and attrib) swing the view +-10 deg at up to 40 deg/s, like a
 ##                                   player looking about: motion blur and streaming work as in play
 ##   --luke                          Luke's pacing and window: vsync on, 144 fps cap, 1920x1080
+##   --night-off                     the Living Night setting off (Settings.night_life, in memory only)
 ##   --moon=k:v,...  --rs=atlas:N,filter:N   moon / shadow-atlas overrides once the Realm is built (A/B)
 ##   --hitches[=ms]                  points: print every frame over 20 ms (or ms): time into the window, draws
 ##                                   (path: frames over ms, default 33); and from the load on, "HITCH" records of the
@@ -223,6 +224,9 @@ func _ready() -> void:
 	Settings.fps_limit = 0
 	Settings.render_scale = stress if stress > 0.0 else 0.0
 	Settings.fov = fov
+	if "--night-off" in args:
+		Settings.night_life = false                     # the Living Night off (A/B its cost; in memory only)
+		print("PERF config: Living Night off")
 	print("PERF config preset %s fov %.0f window 1600x1000 vsync off uncapped%s" % [Settings.PRESET_NAMES[clampi(preset, 0, 2)], fov,
 		" STRESS render scale %.2f (GPU-bound: fps compares GPU cost)" % stress if stress > 0.0 else ""])
 	Travel._busy = true                                 # no save writes from this tool
