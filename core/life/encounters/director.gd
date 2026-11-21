@@ -239,8 +239,7 @@ func _after_planted() -> void:
 
 # --- the tick -----------------------------------------------------------------------------------
 
-## The director's clock runs on the physics tick: its steps raise ambushes and tides on ground found by ray (physics on its own thread).
-func _physics_process(delta: float) -> void:
+func _physics_process(delta: float) -> void:     # (the clock on the physics tick: its steps raise foes on ground found by ray)
 	if not ready_done:
 		return
 	_acc += delta

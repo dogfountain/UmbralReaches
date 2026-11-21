@@ -76,7 +76,7 @@ static func step(h: Variant, wd: Dictionary, dt: float) -> void:
 						wd["goal"] = _pick(h, home)
 						want = 0.0
 				else:
-					Phys.at_tick(Callable(h, &"paddock_fence"))
+					Phys.at_tick(Callable(h.late, &"paddock_fence"))
 	h.speed = lerpf(float(h.speed), want, 1.0 - exp(-3.0 * dt))
 	if float(h.speed) < 0.02 and want == 0.0:
 		h.speed = 0.0
@@ -84,7 +84,7 @@ static func step(h: Variant, wd: Dictionary, dt: float) -> void:
 	if float(h.speed) > 0.0:
 		var fwd2 := Vector3(-sin(node.global_rotation.y), 0.0, -cos(node.global_rotation.y))
 		var np := pos + fwd2 * float(h.speed) * dt
-		np.y = lerpf(pos.y, h.ground_late(np).y, 1.0 - exp(-8.0 * dt))
+		np.y = lerpf(pos.y, h.late.ground(np).y, 1.0 - exp(-8.0 * dt))
 		node.global_position = np
 		h._phase += TAU * h._rig.freq(float(h.speed)) * dt
 
@@ -95,7 +95,7 @@ static func _repick(h: Variant, wd: Dictionary, home: Vector3) -> void:
 		wd["goal"] = _pick(h, home)
 		return
 	wd["picking"] = true
-	Phys.at_tick(Callable(h, &"paddock_pick"))
+	Phys.at_tick(Callable(h.late, &"paddock_pick"))
 
 
 ## A point within the paddock that is not a cliff: the ground there no more than half a metre from the post's.
