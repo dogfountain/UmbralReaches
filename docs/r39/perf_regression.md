@@ -190,6 +190,7 @@ them the harness's PsoWatch ~0.05), fps 106.5 -> 99.7.
 - **The elites' builds** (14-18 ms each, cold, after the load): the pace keeps a standing view from building them; a ride
   still builds each in one frame ahead of its rise, as before. The build cost itself is the hitch-warm lane's.
 - **The bark's dither**: no measurable cost (above); left.
-- **The tour's path** sticks on the glade leg at (-35.6, 2.5, 11.9) in every run today, so the thornwood and henge-foot legs
-  are skipped: the path is not the fps pass's path any more. Not changed here (the brief asks for the same tour).
+- **The tour's path** sticks on the glade leg at (-35.6, 2.5, 11.9) in every run today, the fps pass's own build too (the
+  same-day reference), so it is the save copy's world (Luke's save has moved on since 20 Nov), not this code: the
+  thornwood and henge-foot legs are skipped and the path is shorter than the fps pass's. Not changed here (the same tour).
 
