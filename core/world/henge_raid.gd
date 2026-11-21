@@ -402,11 +402,9 @@ func _wall_chunks(segs: int) -> void:
 			var m := _cached(key, func() -> ArrayMesh:
 				if (memo[lo] as Array).is_empty():
 					memo[lo] = _wall_parts(lo, segs)
-				var raw := _Stamp.merge((memo[lo] as Array)[c])
-				# the near arc with LODs (perf regression, 21 Nov): the stamp keeps only each module's full mesh (5.5k triangles), so
-				# every near arc in range drew all of its ~90k to the last metre of its range (FadeGuard's x1.5: ~117 m): 350-500k of
-				# the frame's triangles from the spawn and the orchard. Same vertices, coarser index lists past the first metres.
-				return OssKit.with_lods(raw) if raw != null and not lo else raw)
+				# (no generated LODs: a module is ~3,800 separate cards of one or two triangles each, 0.2-0.5 m, and the importer's
+				# simplifier keeps every card's border, so it finds nothing to take; the far modules are the wall's LOD)
+				return _Stamp.merge((memo[lo] as Array)[c]))
 			if m == null:
 				continue
 			var mi := MeshInstance3D.new()
