@@ -244,6 +244,60 @@ static func _plural(n: String) -> String:
 
 ## One ArrayMesh from single-surface meshes in `parent`'s space.
 static func bake(list: Array, parent: Node3D, origin := Transform3D.IDENTITY) -> ArrayMesh:
+	var parts: Array = []
+	var inv := origin.affine_inverse()
+	for mi: MeshInstance3D in list:
+		parts.append([mi.mesh, inv * (mi.transform if mi.get_parent() == parent else parent.global_transform.affine_inverse() * mi.global_transform)])
+	return bake_parts(parts)
+
+
+## A mesh's vertex format as the merge keys it (normals, tangents, colours, UV, UV2, compressed), or -1 when a merged copy
+## could not keep it (not triangles, bones or custom channels, or compressed normals without tangents: the copy would be a
+## new vertex format, its pipelines compiled at first sight, P7). Pieces of one format and material bake into one draw.
+static func part_format(m: Mesh) -> int:
+	if m == null or m.get_surface_count() < 1:
+		return -1
+	if not (m is PrimitiveMesh):
+		for si in m.get_surface_count():
+			if m.surface_get_primitive_type(si) != Mesh.PRIMITIVE_TRIANGLES or m.surface_get_format(si) & _OTHER:
+				return -1
+	var a: Array = _arrays(m)
+	if a.size() < Mesh.ARRAY_MAX or a[Mesh.ARRAY_VERTEX] == null:
+		return -1                                 # (no arrays to read: a mesh the renderer holds no data for)
+	var fmt := 0
+	for k in [Mesh.ARRAY_NORMAL, Mesh.ARRAY_TANGENT, Mesh.ARRAY_COLOR, Mesh.ARRAY_TEX_UV, Mesh.ARRAY_TEX_UV2]:
+		fmt = fmt * 2 + (1 if a[k] != null else 0)
+	if _compressed(m) and (a[Mesh.ARRAY_NORMAL] != null) != (a[Mesh.ARRAY_TANGENT] != null):
+		return -1
+	return fmt * 2 + (1 if _compressed(m) else 0)
+
+
+## Surface `si` of `am` alone, in its own vertex format (cached: every copy of a module shares it), for a bake by material.
+static func surface_mesh(am: ArrayMesh, si: int) -> ArrayMesh:
+	if am.get_surface_count() == 1:
+		return am
+	var key := "%d|%d" % [am.get_instance_id(), si]
+	var sm: ArrayMesh = _split_cache.get(key)
+	if sm == null:
+		var arrays := am.surface_get_arrays(si)
+		var keep := (am.surface_get_format(si) & Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES) != 0 and (arrays[Mesh.ARRAY_NORMAL] != null) == (arrays[Mesh.ARRAY_TANGENT] != null)
+		sm = ArrayMesh.new()
+		sm.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES if keep else 0)
+		_split_cache[key] = sm
+	return sm
+
+
+## Drop the bake's copies of meshes' arrays and the split surfaces (a bake outside the world pass calls this when it is done:
+## they were kept for the whole night otherwise). Safe at any time: a later bake reads them again.
+static func forget() -> void:
+	_arr_cache.clear()
+	_split_cache.clear()
+
+
+## One ArrayMesh from [[Mesh, Transform3D], ...]: each mesh's surface (or its surfaces joined: one material) placed by its
+## transform, in the vertex format of the first (null when the pieces' formats differ). Positions go through the transform,
+## normals through its inverse transpose, tangents through its basis: the pixels are the instances' own.
+static func bake_parts(parts: Array) -> ArrayMesh:
 	var pos := PackedVector3Array()
 	var nrm := PackedVector3Array()
 	var tan := PackedFloat32Array()
@@ -251,15 +305,19 @@ static func bake(list: Array, parent: Node3D, origin := Transform3D.IDENTITY) ->
 	var uv := PackedVector2Array()
 	var uv2 := PackedVector2Array()
 	var idx := PackedInt32Array()
-	var first: Array = _arrays((list[0] as MeshInstance3D).mesh)
+	var first: Array = _arrays((parts[0] as Array)[0] as Mesh)
+	if first.size() < Mesh.ARRAY_MAX:
+		return null
 	var has_n: bool = first[Mesh.ARRAY_NORMAL] != null
 	var has_t: bool = first[Mesh.ARRAY_TANGENT] != null
 	var has_c: bool = first[Mesh.ARRAY_COLOR] != null
 	var has_uv: bool = first[Mesh.ARRAY_TEX_UV] != null
 	var has_uv2: bool = first[Mesh.ARRAY_TEX_UV2] != null
-	for mi: MeshInstance3D in list:
-		var a: Array = _arrays(mi.mesh)
-		var xf: Transform3D = origin.affine_inverse() * (mi.transform if mi.get_parent() == parent else parent.global_transform.affine_inverse() * mi.global_transform)
+	for pt: Array in parts:
+		var a: Array = _arrays(pt[0] as Mesh)
+		if a.size() < Mesh.ARRAY_MAX or a[Mesh.ARRAY_VERTEX] == null:
+			return null
+		var xf: Transform3D = pt[1]
 		var nb := xf.basis.inverse().transposed()
 		var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
 		if (a[Mesh.ARRAY_NORMAL] != null) != has_n or (a[Mesh.ARRAY_TANGENT] != null) != has_t or (a[Mesh.ARRAY_COLOR] != null) != has_c \
@@ -312,7 +370,7 @@ static func bake(list: Array, parent: Node3D, origin := Transform3D.IDENTITY) ->
 		arr[Mesh.ARRAY_TEX_UV2] = uv2
 	arr[Mesh.ARRAY_INDEX] = idx
 	var m := ArrayMesh.new()
-	var flags := Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES if _compressed((list[0] as MeshInstance3D).mesh) and has_n == has_t else 0
+	var flags := Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES if _compressed((parts[0] as Array)[0] as Mesh) and has_n == has_t else 0
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, flags)
 	return m
 
