@@ -4,7 +4,8 @@ Brief: `docs/r39/briefs/perf_regression.md`. Branch `perf-regression` in `/Users
 Scratch `<S>` = the session scratchpad `perf_regression/`: `run.sh` runs one windowed tour in the clone through
 `camps_perf/gd.sh` (the machine lock, a watchdog, a 20 MB log cap, the copy of Luke's save), HOME `keep:preg` (a copy of
 the deployed run's HOME, so the same warm shader and pipeline caches); `table.py` compares PERF lines with the fps pass's
-round-two table; `census.py` sorts a census; `base/` the diagnosis logs, `after/` the final ones.
+round-two table; `census.py` sorts a census; `final_table.py` the final set against both; `base/` the diagnosis logs,
+`after/` the first after set, `final/` the final set (with the fps pass's build as a same-day reference).
 
 Order (brief): name the cost (census, census-split, blame at the four views, one `--stress=2` tour), then build every fix
 with no runs in between, then measure once (the same plain tour and `--stress=2`). No tests here (the lead runs the suite).
