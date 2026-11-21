@@ -10,12 +10,15 @@ extends RefCounted
 ##   vigil     the pilgrims' and the ossuants': a ring of headstones turned to a cairn
 ## Every spot is tested (ground, water, a way, a site, a slope, a collider, the foes' own places and patrol lines, the camp's own props) and a prop with none is dropped,
 ## so a camp is never made of what the land would not take. All of it is static: one WonderKit per 96 m cell (no collision, flames and halos with no light, its
-## props baked into one mesh a material: _merge_props), faded at 150 m and the flames at 380 m. Nothing runs per frame. Load by path (no class_name).
+## props baked into one mesh a material: _merge_props), faded at 150 m and the flames at 380 m from their kit (every kit's fires in one batch a kind and large
+## cell, each card faded by its shader: KitBatches.batch_ranged_fires). Nothing runs per frame. Load by path (no class_name).
 
 const WK := preload("res://core/world/realm/wonders/r39/wonder_kit.gd")
 const MeshMerge := preload("res://core/util/mesh_merge.gd")
 const GenCache := preload("res://core/world/realm/gen_cache.gd")
 const SELF := "res://core/world/realm/camp_dress.gd"
+const KitBatches := preload("res://core/world/realm/wonders/r39/kit_batches.gd")
+const FadeGuard := preload("res://core/world/fade_guard.gd")
 const GroundSeat := preload("res://core/world/realm/ground_seat.gd")
 const Props := preload("res://core/world/realm/site_props.gd")
 const SpawnRules := preload("res://core/life/encounters/spawn_rules.gd")
@@ -24,6 +27,7 @@ const WEST := "res://core/world/realm/realm_pois_west_marches.gd"
 const CELL := 96.0
 const NEAR_END := 150.0
 const FLAME_END := 380.0
+const FLAME_BAND := 20.0                ## the flames' fade band past FLAME_END (FadeGuard scales the end, keeps a band this wide)
 const OSSUARY := Rect2(-150.0, 60.0, 260.0, 210.0)
 const BEASTS := ["mite", "crawler", "burrower", "leaper", "gaunt", "spitter"]
 const VIGILS := ["pilgrim", "ossuant"]
@@ -52,6 +56,7 @@ var _skipped := 0
 var _dropped := 0
 var _bare := 0
 var _prop_draws := 0                    ## the props' draws over every kit (after _merge_props)
+var _fire_batches := 0                  ## the fires' batches over every kit (KitBatches.batch_ranged_fires)
 
 
 ## camps: [{center: Vector3, ats: Array[Vector3], kinds: PackedStringArray, seal: String, route: Array[Vector3]}] (EnemySpawner._camp_view)
@@ -87,26 +92,61 @@ func _run(host: Node3D, camps: Array) -> void:
 				return                              # the night was freed (a rebuild, a test's teardown) while this waited
 	if not is_instance_valid(root):
 		return
+	var fires: Array = []                         # every kit's fire cards, batched across the kits below
 	for key: Vector2i in _kits:
 		var k: WK = _kits[key]
 		var props: Array = k._prec                 # (the kit would draw them as one MultiMesh per model part: _merge_props bakes them by material)
 		k._prec = []
+		var fl: Array = k._fl.duplicate()          # (and its flames and halos as two batches of its own: batched with every kit's below)
+		k._fl.clear()
+		var hl: Dictionary = k._hl
+		k._hl = {}
 		k.commit(0.0)
 		if not is_instance_valid(k.host):
 			continue
 		_merge_props(k.host, props)
+		_kit_fires(k, fl, hl, fires)
 		for ch in k.host.get_children():
 			var gi := ch as GeometryInstance3D
 			if gi == null:
 				continue
-			var far := String(ch.name) in ["Flames", "FireHalos"]
-			gi.visibility_range_end = FLAME_END if far else NEAR_END
-			gi.visibility_range_end_margin = 20.0 if far else 12.0
+			gi.visibility_range_end = NEAR_END
+			gi.visibility_range_end_margin = 12.0
 			gi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 		await tree.process_frame
 	MeshMerge.forget()                            # (the bake's copies of the props' arrays: nothing reads them again)
-	last = "%d camps dressed (%d skipped, %d of them with no ground for a fire), %d props (%d dropped for want of ground), %d fires in %d kits, %d prop draws, %d ms" % [done, _skipped, _bare, _props, _dropped, _fires, _kits.size(), _prop_draws, Time.get_ticks_msec() - t0]
+	if not is_instance_valid(root):
+		return
+	# each kit's batch was ranged FLAME_END (FadeGuard: x RANGE_K, at most FAR_CAP) with a FLAME_BAND fade from its own box's centre;
+	# each card keeps exactly that range in its shader
+	_fire_batches = KitBatches.batch_ranged_fires(root, fires, minf(FLAME_END * FadeGuard._range_k(), FadeGuard.FAR_CAP), FLAME_BAND)
+	last = "%d camps dressed (%d skipped, %d of them with no ground for a fire), %d props (%d dropped for want of ground), %d fires in %d kits, %d prop draws, %d fire batches, %d ms" % [done, _skipped, _bare, _props, _dropped, _fires, _kits.size(), _prop_draws, _fire_batches, Time.get_ticks_msec() - t0]
 	print("CAMP_DRESS ", last)
+
+
+## A kit's fire cards for KitBatches.batch_ranged_fires: [kind, card, material, Transform3D (world), the centre its own batch measured
+## its range from (world)]. The kit drew its flames as one MultiMesh at its host and its halos as one a size (WonderKit.commit), each
+## ranged from the centre of its box: the box of those cards as the engine makes it (every card's quad by its transform).
+func _kit_fires(k: WK, fl: Array, hl: Dictionary, out: Array) -> void:
+	var gx := k.host.global_transform
+	if not fl.is_empty() and k._fire_mesh != null:
+		_add_fires(out, "Flames", k._fire_mesh, OssKit.mat("flame"), fl, gx)
+	for key: int in hl:
+		var hq := QuadMesh.new()
+		hq.size = Vector2(5.0, 5.0) * (float(key) / 10.0)
+		_add_fires(out, "FireHalos", hq, OssKit.mat("halo"), hl[key] as Array, gx)
+
+
+static func _add_fires(out: Array, kind: String, card: QuadMesh, mat: Material, xfs: Array, gx: Transform3D) -> void:
+	if xfs.is_empty():
+		return
+	var cb := card.get_aabb()
+	var box := (xfs[0] as Transform3D) * cb
+	for xf: Transform3D in xfs:
+		box = box.merge(xf * cb)
+	var c := gx * box.get_center()
+	for xf: Transform3D in xfs:
+		out.append([kind, card, mat, gx * xf, c])
 
 
 ## A kit's props (its camps' crates, barrels, sacks, tents, logs, racks, stakes, dens, headstones: [glb file, Transform3D]) as one mesh a
