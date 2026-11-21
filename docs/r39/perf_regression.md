@@ -165,6 +165,14 @@ The fps pass's own build (ffa91adf, a worktree beside the clone, the same HOME, 
 same-day reference, then this branch's `--stress=2` tour and plain tour. Each build had a short load first (its caches
 written, nothing measured), so neither measured run rewrote the Realm's caches.
 
+The reference says what today's machine does with the fps pass's own code, against its own night (fps pass -> today):
+r_spawn_west 110.6 -> 106.5 fps, scripts 2.47 -> 2.58, render CPU 2.51 -> 2.52, draws 2170 -> 2116; r_orchard_save 119.0
+-> 109.9, 2.06 -> 2.19, 2.24 -> 2.23, 1884 -> 1876; r_downs_w_n 126.5 -> 113.4, 1.90 -> 2.06, 2.18 -> 2.21, 1859 -> 1828;
+r_downs_w_s 157.4 -> 120.0 (the cap). The draws and the render CPU hold from night to day; the scripts read 0.03-0.16 ms
+more and the fps 4-13 % less on the same code (the 120 Hz pacing and the clocks it leaves the CPU and GPU at). So the
+brief's regression was, at r_spawn_west against today's reference: draws +147, render CPU +0.18 ms, scripts +0.31 ms (of
+them the harness's PsoWatch ~0.05), fps 106.5 -> 99.7.
+
 ## Not done, and why
 
 - **The henge's briar wall** (+0.45-0.62 ms of GPU at 2x2 pixels from the spawn and the orchard): its near modules are
