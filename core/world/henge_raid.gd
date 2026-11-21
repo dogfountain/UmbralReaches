@@ -402,7 +402,11 @@ func _wall_chunks(segs: int) -> void:
 			var m := _cached(key, func() -> ArrayMesh:
 				if (memo[lo] as Array).is_empty():
 					memo[lo] = _wall_parts(lo, segs)
-				return _Stamp.merge((memo[lo] as Array)[c]))
+				var raw := _Stamp.merge((memo[lo] as Array)[c])
+				# the near arc with LODs (perf regression, 21 Nov): the stamp keeps only each module's full mesh (5.5k triangles), so
+				# every near arc in range drew all of its ~90k to the last metre of its range (FadeGuard's x1.5: ~117 m): 350-500k of
+				# the frame's triangles from the spawn and the orchard. Same vertices, coarser index lists past the first metres.
+				return OssKit.with_lods(raw) if raw != null and not lo else raw)
 			if m == null:
 				continue
 			var mi := MeshInstance3D.new()
@@ -555,6 +559,8 @@ func _litter() -> void:
 		mi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF     # static litter: an interpolated add copies the buffer
 		mi.name = "RaidLitter%d" % v
 		mi.set_meta(&"site_owned", true)         # the arena's own litter: the scatter cull inside its site must leave it
+		mi.set_meta(&"chunked", true)            # one batch a shape (perf regression, 21 Nov: the post-build pass cut each into 24 m cells,
+		                                         # ~1.5 stones a cell: 25-40 draws of the room from the spawn and the orchard; its LOD is the batch's)
 		mi.multimesh = mm
 		mi.material_override = mats[1] if v == 2 else mats[0]
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
