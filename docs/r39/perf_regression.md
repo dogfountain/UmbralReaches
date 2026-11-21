@@ -1,0 +1,131 @@
+# r39 perf regression since the fps pass (live checklist)
+
+Brief: `docs/r39/briefs/perf_regression.md`. Branch `perf-regression` in `/Users/luke/UmbralReaches_preg` (from master 00f82b68).
+Scratch `<S>` = the session scratchpad `perf_regression/`: `run.sh` runs one windowed tour in the clone through
+`camps_perf/gd.sh` (the machine lock, a watchdog, a 20 MB log cap, the copy of Luke's save), HOME `keep:preg` (a copy of
+the deployed run's HOME, so the same warm shader and pipeline caches); `table.py` compares PERF lines with the fps pass's
+round-two table; `census.py` sorts a census; `base/` the diagnosis logs, `after/` the final ones.
+
+Order (brief): name the cost (census, census-split, blame at the four views, one `--stress=2` tour), then build every fix
+with no runs in between, then measure once (the same plain tour and `--stress=2`). No tests here (the lead runs the suite).
+
+## State
+
+- [x] diagnosis: `--census` and `--census-split` (with paths below the top level: `ThornHenge/HengeRaid`) at r_spawn_west,
+      r_orchard_save, t_reedholm, r_downs_w_n; `--blame` at the four; one `--stress=2` tour; an `--attrib --stress=2` of the
+      new pieces at the two worst views; `--hitches` at the four in the tour's order
+- [x] fixes built (no runs between; a headless import for the new script's uid and a headless parse of every changed
+      script, `tools/lint.sh` clean)
+- [ ] measured once: the `--stress=2` tour, then the plain tour (`<S>/after/`)
+- [ ] tests: not run here (the lead runs the one suite)
+
+## The deployed run against the fps pass (the brief's table, `tour_final/tour_plain.log`)
+
+The deployed run was paced at 120 fps by the display (23 of 48 views at 118-120), so only the CPU columns and the views
+under the cap compare. Per view (fps pass -> deployed): scripts +0.08 to +0.42 ms everywhere, most where camps stand near
+(r_spawn_west +0.42, r_orchard_save +0.36, r_downs_w_n +0.27), +0.15-0.24 in the towns and the Far Reaches; render CPU
++0.10-0.27 ms; draws +27 (t_lastlight) to +248 (r37_far_east). Tour means: scripts 1.65 -> 1.86, render CPU 1.88 -> 2.07,
+draws 1310 -> 1448.
+
+## Diagnosis (base runs, deployed code: `<S>/base/`)
+
+### Draws (`census.log`, `census_split.log`, `census_deep.log`; visible draws + shadow draws of each part)
+
+| part | r_spawn_west | r_orchard_save | r_downs_w_n | t_reedholm |
+|---|---|---|---|---|
+| CampDress (new: 77 camps, 733 props, 32 kits) | 66 + 18 sh | 150 + 2 sh | 105 | 66 + 38 sh |
+| ThornHenge/HengeRaid (the briar wall, new since the polish) | 49, 495k tris + 162k sh | 69, 348k tris | 18, 75k | 10, 62k |
+| Area_ossuary (the abbey) | - | - | 5 + 10 sh | 46 |
+
+- **CampDress**: each 96 m kit drew its props as one MultiMesh per model part (crate, barrel, tent, rack... each part a draw):
+  16-27 draws a kit in view, up to 25 more in the moon's shadow near the spawn. FadeGuard pushes their 150 m range to 225 m.
+- **The henge's briar wall**: MeshStamp keeps only each module's full mesh (5.5k triangles), so every near arc in range
+  (78 m, 117 m after FadeGuard's x1.5) drew its whole ~90k triangles: at the spawn the room was 28 % of the frame's
+  visible triangles (495k of 1.79M) and 162k of the moon's 718k. Its floor litter (three batches of fallen stones, ~24 a
+  shape) was cut by the post-build pass into 24 m cells: 35 batches of one or two stones (`census_deep.log`), the rest of
+  the room's 49-69 draws with its 16 great stones.
+- **The abbey**: one MultiMesh per module, each module five to seven materials: 35 draws wherever it is in sight
+  (`Area_ossuary/Abbey` 33 at t_reedholm in `census_deep.log`).
+- The east Marches (r37_far_east, +248 draws since the fps pass) see four camp kits at 30-37 draws each (133 in all).
+
+### GPU (`stress2.log`: 2x2 the pixels, so the GPU sets the frame at every view)
+
+Against the fps pass's `--stress=2` column (13 views): r_spawn_west 81.1 -> 74.5, r_orchard_save 69.4 -> 63.7, r_barrows
+65.1 -> 58.6, r37_far_east 81.2 -> 76.1, t_fallowmere 79.0 -> 74.9, t_ll_road 66.2 -> 63.1, t_reedholm 77.4 -> 75.2,
+r_downs_w_n 78.2 -> 76.4; r37_river (56.6 -> 61.6), r37_marches (72.8 -> 75.5) and fr_kings_barrows (58.7 -> 60.0) went the
+other way, so about +-3 fps is a run's spread. The GPU's share of the regression is at the spawn, the orchard, the barrows
+and the east Marches (5-7 fps at 4x the pixels, ~1-1.5 ms). All 48 views: mean 71.8 fps (the fps pass: 73.6 over 47).
+
+The tour's path: in the deployed run and in this lane's runs alike the wanderer sticks at (-35.6, 2.5, 11.9) on the glade
+leg and the thornwood and henge-foot legs are skipped (`PATH stuck`), so the path is shorter than the fps pass's and its
+mean is not comparable with the fps pass's 154.6 fps; it compares with the deployed run's (same route, same stops).
+
+### GPU attribution (`attrib_stress.log`: `--attrib --stress=2`, each piece switched off and on in three paired 2 s windows)
+
+| piece | r_spawn_west | r_orchard_save |
+|---|---|---|
+| the bark's dither near the lens (four materials) | -0.02 ms | +0.04 ms |
+| ThornHenge/HengeRaid (the room) | +0.62 ms | +0.45 ms |
+| CampDress | -0.00 ms | +0.02 ms |
+| Hearthward's far plume | +0.14 ms (3 m from it: nothing drawn, every pixel shaded) | +0.10 ms (144 m: full strength) |
+
+At 2x2 the pixels (frames of 14-16 ms; the noise is ~0.05 ms). The bark's dither costs nothing measurable: left as it is.
+The camp dress costs no GPU: its cost is draws (render CPU).
+
+### Scripts (`blame_*.log`: each script's process + physics switched off and on in paired 1.5 s windows; noise ~0.05 ms a row)
+
+Steady state, nothing new stands out: the top rows are the fps pass's own (villagers 0.21-0.28, the player 0.15-0.21, the
+folk 0.13-0.20, the village 0.07-0.19, life director 0.09-0.13, unit frames ~0.11). New since the fps pass: the tour's own
+PsoWatch (zz/pso_watch.gd, added by the shader-warm lane) 0.03-0.13 ms (mean 0.066) inside the stamped scripts of every view, staging
+0.01-0.09, FadeGuard ~0.045 (as before). The blame's base (its first 1.5 s after the settle) reads 0.4-0.5 ms over the
+same views' PERF lines.
+
+The tour's order is what costs: the census runs stand ~30 s at each view before the next, and there the same code reads
+r_orchard_save 1.95-2.10 ms of scripts (deployed tour 2.42), r_downs_w_n 1.81-1.87 (2.17), t_reedholm 1.90-1.95 (1.93), at
+110-112 / 117 / 116-117 fps against the tour's 102.8 / 109.6 / 112.8. What runs in the seconds after an arrival lands in
+the next windows: the build-ahead (staging.gd: every guardian, escort, elite and rare within 170 m of where the wanderer
+stands, an ambush's risers within 110 m; 1.4-7 ms a build, only on frames under 10 ms, so at the heavy views it falls
+behind and spills into the next view). `hitches4.log` (`--hitches=13` at the four in the tour's order) names them: in the
+second after the first arrival the builder made the elites Old Sunk, the Brood Mother, Hobb, Lisle and the Briar Hart
+(14.7-17.7 ms of scripts in each one's frame) and a dozen guardians' escorts (3-6 ms each), all within 170 m of the spawn
+and none within its rise radius; the siege captain before the orchard; spitters and a wretch before Reedholm. Most landed
+in the settle before a window, one in it (the Briar Hart: a 23 ms frame 0.25 s into the spawn's). The same four views read
+2.83 / 2.35 / 2.12 / 2.36 ms of scripts there: run to run the same code moves 0.3 ms. The village's walk warm-up is not one of them: it is done during the load (289 legs,
+28 ms of work over 4.7 s; it now says so, d4535de0).
+
+## Fixes (each: what, why, commit)
+
+- [x] P1 camp dress (b85f90d7, on 7f0b3e3d): each kit's props baked into one mesh a material and vertex format
+      (`camp_dress.gd _merge_props`; the bake is `MeshMerge.bake_parts`, which `bake` now goes through), at the pieces'
+      centre, its range as before (150 m, FadeGuard's 225), whole for the post-build pass; a part a merged copy could not
+      keep (another vertex format) stays a MultiMesh. A kit was one MultiMesh per model part (up to 31); now at most six
+      prop draws (cloth, iron, stone, timber, daub, ashlar), the glow, the flames and the halos. Camp dress runs after
+      FinalSeat: nothing moves these again
+- [x] P2 the henge raid room (9a768345): the briar wall's near arcs with LODs (`OssKit.with_lods` on each merged arc, in
+      the GenCache entry; same vertices, coarser index lists with distance; the vertex format is the arc's own, so no new
+      pipelines); the floor litter one batch a shape (meta `chunked`: the post-build pass had cut each of the three into
+      24 m cells, 35 batches of a stone or two)
+- [x] P3 the Charnel Abbey (167bb15c): one mesh a material for the whole church (`oss_abbey.gd _merged`: each module's
+      surfaces split out by `MeshMerge.surface_mesh` and baked by material; the lit panes keep the kit's glow shader),
+      ~45k triangles, no shadow as before, whole for the post-build pass: 35 draws -> ~9
+- [x] P4 Hearthward's far plume (f1e757f8): hidden while the camera is inside 34 m of it (its shader fades it in from
+      35 m: it added nothing there, but at the spawn its 26 x 90 m card ran two noise stacks over a third of the screen);
+      the card's pixels past |x| 2.01 across the column skip the noise (their density is 0 whatever the noise: the same
+      picture, about a third of the card's pixels)
+- [x] P5 the heat haze (d502330f): ended at 197 m (the shader's 150 m reach plus the sheet's half diagonal: past it no
+      pixel adds anything), FadeGuard told it is already scaled; the screen copy without a mip chain (it reads level 0)
+- [x] P6 the build-ahead by pace (d652e0dc): a guardian, elite or rare is built ahead within its rise radius plus what the
+      wanderer covers in 6 s at the pace of the last looks (30 m at least; a jump of 30 m in a look is a teleport, not a
+      pace; at most BUILD_R as before), an ambush's risers within its ring plus the same lead; a guardian built ahead
+      still gets its whole escort. A ride builds ~90-115 m ahead as before; standing or walking ~30 m. A staged foe woken
+      by a call (sleep() shows a body) is hidden again
+- [x] P7 the kits' batches after FinalSeat (e8d83293, `kit_batches.gd` from `realm.gd`): every WonderKit's modelled props
+      (`Prop_*` in `final_seat`: the region signatures, the wonders' pieces) baked by material, format, shadow and range per
+      kit with the batches' metas and groups; the landmarks' unranged Flames and FireHalos batches gathered into one
+      MultiMesh a kind, card and 256 m cell under `FarFires` (two batches a landmark to the horizon before); both whole
+      for the post-build pass
+- [x] P8 harness (397b6553): PsoWatch runs after the tour's last stamp, so the scripts the tour reports are the game's
+      again (the watch's 0.03-0.13 ms was in them since the shader-warm lane; the fps pass's numbers never had it)
+- [x] harness (af87c431, d4535de0): `--census-split` with paths, `--attrib` switches for the new pieces; the village walk
+      warm-up prints its cost
+- [x] the bark's dither: left as it is (no measurable GPU cost, above)
