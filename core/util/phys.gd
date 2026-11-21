@@ -1,0 +1,150 @@
+class_name Phys
+extends RefCounted
+## Physics runs on its own thread (project setting physics/3d/run_on_separate_thread, Jolt): the server steps the
+## world while the main thread runs _process and draws. The world's space state can then be read only inside the
+## physics window: _physics_process, the SceneTree's physics_frame signal, physics-mode timers and tweens, and
+## deferred calls queued from those. Everywhere else (_ready, _process, idle timers, process_frame, input, deferred
+## calls queued from _process) the engine refuses the space state ("Space state is inaccessible right now"), a
+## space state kept from the window races the step, and move_and_slide does not move.
+## Single-threaded (the setting off) every helper here answers at once, exactly as a direct query did.
+##
+##   Phys.space(node)              the space state in the window; null outside it (no error; --phys-trace names the place)
+##   Phys.try_space(node)          the same, quiet: for code that keeps an answer for outside the window
+##   await Phys.window(tree)       a coroutine resumes inside the window (at once when already there)
+##   await Phys.frame(tree)        the next frame, then inside the window (a build step that lets the screen draw)
+##   Phys.at_tick(method)          in place of a direct call: now when a query may run, else on the next physics frame
+##   Phys.deferred(method)         in place of call_deferred: deferred, into the physics window
+##   Phys.timer(tree, s)           a SceneTree timer that fires inside the window
+
+static var _mt := -1
+
+
+## Physics on its own thread (read once: the setting applies at start-up only).
+static func threaded() -> bool:
+	if _mt < 0:
+		_mt = 1 if bool(ProjectSettings.get_setting("physics/3d/run_on_separate_thread", false)) else 0
+	return _mt == 1
+
+
+## A query may run now.
+static func open() -> bool:
+	return not threaded() or Engine.is_in_physics_frame()
+
+
+## The world `n` stands in (a Node3D's own, else its viewport's).
+static func world_of(n: Node) -> World3D:
+	if n == null or not n.is_inside_tree():
+		return null
+	if n is Node3D:
+		return (n as Node3D).get_world_3d()
+	var vp := n.get_viewport()
+	return vp.find_world_3d() if vp != null else null
+
+
+## The space state of `n`'s world, for code that runs in the physics window (a tick, a build step). Outside it: null,
+## no engine error (callers treat null as "no answer", as for a node out of the tree); with `-- --phys-trace` each place
+## that asks there is printed once with its stack (PHYS_LATE), so a missed site shows.
+static func space(n: Node) -> PhysicsDirectSpaceState3D:
+	if not open():
+		_trace()
+		return null
+	var w := world_of(n)
+	return w.direct_space_state if w != null else null
+
+
+## The same, for code that expects to be asked outside the window and keeps an answer for then: null, no trace.
+static func try_space(n: Node) -> PhysicsDirectSpaceState3D:
+	if not open():
+		return null
+	var w := world_of(n)
+	return w.direct_space_state if w != null else null
+
+
+## The same for a World3D in hand.
+static func space_of(w: World3D) -> PhysicsDirectSpaceState3D:
+	if w == null:
+		return null
+	if not open():
+		_trace()
+		return null
+	return w.direct_space_state
+
+
+static var _traced := {}
+static var _trace_on := -1
+
+
+static func _trace() -> void:
+	if _trace_on < 0:
+		_trace_on = 1 if "--phys-trace" in OS.get_cmdline_user_args() else 0
+	if _trace_on == 0:
+		return
+	var st := get_stack()
+	var key := str(st.slice(1, 4))
+	if _traced.has(key):
+		return
+	_traced[key] = true
+	var where := PackedStringArray()
+	for f: Dictionary in st.slice(1, 6):
+		where.append("%s:%d %s" % [String(f.get("source", "?")).get_file(), int(f.get("line", 0)), String(f.get("function", "?"))])
+	print("PHYS_LATE ", " <- ".join(where))
+
+
+## Coroutine: returns inside the physics window (at once when already inside it, or single-threaded).
+static func window(tree: SceneTree) -> void:
+	if threaded() and not Engine.is_in_physics_frame():
+		await tree.physics_frame
+
+
+## Coroutine: the next frame (as `await tree.process_frame`), then inside the physics window. A build step that let
+## the loading screen draw before it carries on with its queries.
+static func frame(tree: SceneTree) -> void:
+	await tree.process_frame
+	if threaded():
+		await tree.physics_frame
+
+
+## Calls `f` (an object's method) now when a query may run, else at the start of the next physics frame. Asked again
+## before then, it still runs once; a method with bound arguments runs once with the arguments it was last asked with
+## (a signal tells two binds of one method apart only by their count). A freed object's call is dropped with it.
+static func at_tick(f: Callable) -> void:
+	if open():
+		f.call()
+		return
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree == null:
+		return
+	if f.get_bound_arguments_count() == 0:
+		if not tree.physics_frame.is_connected(f):
+			tree.physics_frame.connect(f, CONNECT_ONE_SHOT)
+		return
+	var k := [f.get_object_id(), f.get_method()]
+	var fresh := not _bound.has(k)
+	_bound[k] = f
+	if fresh:
+		tree.physics_frame.connect(func() -> void:
+			var c: Variant = _bound.get(k)
+			_bound.erase(k)
+			if c is Callable and (c as Callable).is_valid():
+				(c as Callable).call(), CONNECT_ONE_SHOT)
+
+
+static var _bound := {}                  ## [object id, method] -> the bound call asked last, waiting for the physics frame
+
+
+## In place of `f.call_deferred()` for work that queries: a deferred call as before when single-threaded or asked inside
+## the physics window (deferred calls queued there are flushed inside it); asked outside it, at the start of the next
+## physics frame (once, however often it is asked before then).
+static func deferred(f: Callable) -> void:
+	if not threaded() or Engine.is_in_physics_frame():
+		f.call_deferred()
+		return
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree != null and not tree.physics_frame.is_connected(f):
+		tree.physics_frame.connect(f, CONNECT_ONE_SHOT)
+
+
+## A one-shot SceneTree timer whose timeout fires inside the physics window (counted on physics frames, which is how
+## a node's _physics_process counts time).
+static func timer(tree: SceneTree, sec: float, always := true) -> SceneTreeTimer:
+	return tree.create_timer(sec, always, true)
