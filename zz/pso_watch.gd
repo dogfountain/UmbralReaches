@@ -42,7 +42,7 @@ var _dir_t := 0.0
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	process_priority = (1 << 30) - 1
+	process_priority = (1 << 30) + 1               # after the tour's last stamp: the watch's own frame (0.04 ms) is not in the scripts the tour reports
 	suspects = "--psolog" in OS.get_cmdline_user_args()
 	_prev = _counts()
 
