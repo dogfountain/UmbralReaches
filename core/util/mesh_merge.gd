@@ -287,6 +287,21 @@ static func surface_mesh(am: ArrayMesh, si: int) -> ArrayMesh:
 	return sm
 
 
+## `m` (one surface) with a LOD chain from the importer's simplifier, in its own vertex format (its compression kept: no new
+## pipelines). A baked mesh has none of its pieces' LODs: far off, every piece drew all its triangles, each a pixel or less.
+static func with_lods(m: ArrayMesh) -> ArrayMesh:
+	if m == null or m.get_surface_count() != 1:
+		return m
+	var arrays := m.surface_get_arrays(0)
+	if arrays.size() < Mesh.ARRAY_MAX or arrays[Mesh.ARRAY_INDEX] == null:
+		return m
+	var im := ImporterMesh.new()
+	im.add_surface(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, null, "", Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES if _compressed(m) else 0)
+	im.generate_lods(25.0, 60.0, [])
+	var out := im.get_mesh()
+	return out if out != null and out.get_surface_count() == 1 else m
+
+
 ## Drop the bake's copies of meshes' arrays and the split surfaces (a bake outside the world pass calls this when it is done:
 ## they were kept for the whole night otherwise). Safe at any time: a later bake reads them again.
 static func forget() -> void:
