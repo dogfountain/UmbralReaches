@@ -54,10 +54,6 @@ done ahead.
   - Use the save copy in `scratchpad/camps_perf/saves_src`.
   - Pass `--always-on-top` on windowed runs. Never `pkill`; kill only your own PIDs.
   - Never wait on a `tail -F` or any never-ending process.
-- **Measuring:**
-  - Throughput: the plain perf tour (scripts, physics, render CPU, draws).
-  - Smoothness: `--luke --loading` (vsync on, 144 cap, real loading screen).
-  - The plain tour's vsync-off stalls are the machine, not the game.
-  - Report against a run of master taken the same evening.
+- **Measuring:** every perf run is vsync OFF, uncapped (the plain perf tour), with `--loading` so the real warm-up runs first. Never `--luke` (Luke, 21 Nov). Report against a run of master taken the same evening.
 - **Never:** dynamic resolution, rebaking `main.tscn`, cut content, new shadowed lights.
 - **Live checklist:** `docs/r39/cpu_threads.md` (diagnosis, every site changed, measurements, what's left).

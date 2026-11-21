@@ -174,7 +174,7 @@ func _publish(rain: float, mist: float, gust: float, flash: float) -> void:
 	for fxn: String in FRONT_FX:
 		Reg.fx[fxn] = 0.0
 	if _sky != null:
-		_sky.set_shader_parameter("dawn", 0.0)
+		RenderingServer.global_shader_parameter_set("sky_dawn", 0.0)
 
 
 ## The end of the night: a pale grey band low in the east and the Weather asked for mist, once.
@@ -183,7 +183,7 @@ func _dawn() -> void:
 	var dawn := maxf(smoothstep(0.88, 1.0, c), smoothstep(0.08, 0.0, c))
 	if _sky != null and absf(dawn - _dawn_sent) > 0.002:
 		_dawn_sent = dawn
-		_sky.set_shader_parameter("dawn", dawn)
+		RenderingServer.global_shader_parameter_set("sky_dawn", dawn)          # (a global: a sky uniform written re-baked the radiance)
 	if c > 0.9 and not _dawn_told:
 		_dawn_told = true
 		if _weather != null:

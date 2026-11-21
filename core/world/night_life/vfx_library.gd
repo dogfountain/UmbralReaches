@@ -138,7 +138,7 @@ func _process(delta: float) -> void:
 		_hearth_t -= delta
 		if _hearth_t <= 0.0:
 			_hearth_tries += 1
-			_hearth_t = 2.0 if _hearth_tries < 8 else 40.0     # a search of the whole tree is not for every two seconds for ever
+			_hearth_t = 2.0 if _hearth_tries < 8 else 40.0     # (a group lookup now; still not forever at two seconds)
 			_look_for_hearth()
 	if _col_t >= 0.0:
 		_col_t += delta
@@ -241,13 +241,11 @@ func _build_column() -> void:
 	add_child(_column)
 
 
-## The Hearth (progression) is built after this node: looked for by name every two seconds until it exists (then its
-## level-up is listened to, and the looking stops).
+## The Hearth (progression) is built after this node: looked for every two seconds until it exists (then its level-up is
+## listened to, and the looking stops). By its group: a find_child by name searched the whole tree (56,000 nodes) and could
+## stop at the tavern's fire light, also "Hearth", and so search again every forty seconds for ever (Living Night costs, 21 Nov).
 func _look_for_hearth() -> void:
-	var scene := get_tree().current_scene
-	if scene == null:
-		return
-	var h := scene.find_child("Hearth", true, false)
+	var h := get_tree().get_first_node_in_group(&"hearth")
 	if h != null and h.has_signal("leveled_up"):
 		_hearth = h
 		h.connect("leveled_up", _on_level)

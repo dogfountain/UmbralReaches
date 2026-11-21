@@ -27,7 +27,8 @@ static var eclipse_done := false
 var moon: DirectionalLight3D
 var env: Environment
 var fill: DirectionalLight3D
-var _base_sky := 0.79
+var _sky_dir := Vector3.ZERO            ## the moon direction last given the sky (its radiance reads it: re-baked on a write)
+var _sky_dim := -1.0
 var _t := 0.0
 var _tick := 0.0
 var _boss := false
@@ -42,10 +43,6 @@ func _ready() -> void:
 	Events.boss_engaged.connect(func(_b: Node, _t2: String) -> void: _boss = true)
 	Events.boss_slain.connect(func(_id: String) -> void: _boss = false)
 	Events.respawned.connect(func(_at: Vector3) -> void: _boss = false)
-	if env != null and env.sky != null and env.sky.sky_material is ShaderMaterial:
-		var v: Variant = (env.sky.sky_material as ShaderMaterial).get_shader_parameter("intensity")
-		if v is float:
-			_base_sky = v
 
 
 func _process(delta: float) -> void:
@@ -125,8 +122,17 @@ func _apply() -> void:
 		fill.light_energy = Atmosphere.FILL_ENERGY * lerpf(1.0, 0.45, e)
 	if env != null and env.sky != null and env.sky.sky_material is ShaderMaterial:
 		var mat := env.sky.sky_material as ShaderMaterial
-		mat.set_shader_parameter("moon_dir", moon.global_basis.z)
-		mat.set_shader_parameter("intensity", _base_sky * lerpf(1.0, 0.62, e))
+		# the radiance cubemap reads moon_dir, and QUALITY re-bakes it in one frame on any uniform write: given only once the moon
+		# has moved half a degree (every ten seconds or so of its course), not ten times a second (Living Night costs, 21 Nov)
+		var md := moon.global_basis.z
+		if _sky_dir == Vector3.ZERO or md.dot(_sky_dir) < 0.99996:
+			_sky_dir = md
+			mat.set_shader_parameter("moon_dir", md)
+		# the eclipse dims the vortex: a global (sky_dim) times the material's own intensity, so nothing re-bakes for it
+		var dim := lerpf(1.0, 0.62, e)
+		if absf(dim - _sky_dim) > 0.0005:
+			_sky_dim = dim
+			RenderingServer.global_shader_parameter_set("sky_dim", dim)
 	Reg.gain_mul = 1.0 + 0.55 * e
 
 
@@ -157,4 +163,7 @@ func _restore() -> void:
 	moon.light_volumetric_fog_energy = Atmosphere.MOON_FOG
 	if fill != null and is_instance_valid(fill):
 		fill.light_energy = Atmosphere.FILL_ENERGY
+	if _sky_dim != 1.0:
+		_sky_dim = 1.0
+		RenderingServer.global_shader_parameter_set("sky_dim", 1.0)
 	Reg.gain_mul = 1.0

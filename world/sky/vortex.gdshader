@@ -23,16 +23,38 @@ uniform float intensity = 1.1;      // halved (Luke, 7 Nov: the vortex washed th
 uniform float vortex_size = 0.6;    // the vortex's extent on the sky, against its first size (1.0)
 // The living sky (core/world/night_life/sky_life.gd): the moon's phase and its eclipse, constellations, aurora
 // nights, a cloud deck lit from below by the fires on the ground. All default to the old sky.
-uniform float moon_phase = 0.5;     // 0 new .. 0.5 full .. 1 new (waxing = lit on the right); tied to the night count
-uniform float moon_glow = 1.0;      // the disc, corona and streaks: an eclipse takes them to a tenth
-uniform vec3 moon_tint = vec3(1.0); // and turns what is left of it copper
+global uniform float sky_moon_phase;   // (globals, not uniforms: a uniform written re-bakes the radiance in QUALITY mode; the cubemap pass reads none of these)
+#define moon_phase sky_moon_phase
+//     // 0 new .. 0.5 full .. 1 new (waxing = lit on the right); tied to the night count
+global uniform float sky_moon_glow;
+#define moon_glow sky_moon_glow
+//      // the disc, corona and streaks: an eclipse takes them to a tenth
+global uniform vec3 sky_moon_tint;
+#define moon_tint sky_moon_tint
+// // and turns what is left of it copper
 uniform sampler2D constellations : source_color, hint_default_black, filter_linear, repeat_disable;
-uniform float const_vis = 1.0;
-uniform float aurora = 1.0;         // the veils' strength tonight (0.3 faint .. 1.0 a great night; a surge lifts it)
-uniform float dawn = 0.0;           // the grey before the morning, low in the east (the last tenth of the night)
-uniform float cloud_speed = 1.0;      // a gale scuds the cloud
-uniform float cloud_cover = 0.0;    // 0 clear .. 1 a deck of cloud (the weather's fronts raise it)
-uniform vec4 fire_glow[6];          // xyz: the direction to a fire on the ground, w: how strongly it lights the cloud above it
+global uniform float sky_const_vis;
+#define const_vis sky_const_vis
+global uniform float sky_aurora;
+#define aurora sky_aurora
+//         // the veils' strength tonight (0.3 faint .. 1.0 a great night; a surge lifts it)
+global uniform float sky_dawn;
+#define dawn sky_dawn
+//           // the grey before the morning, low in the east (the last tenth of the night)
+global uniform float sky_cloud_speed;
+#define cloud_speed sky_cloud_speed
+//      // a gale scuds the cloud
+global uniform float sky_cloud_cover;
+#define cloud_cover sky_cloud_cover
+//    // 0 clear .. 1 a deck of cloud (the weather's fronts raise it)
+global uniform vec4 sky_fire0;
+global uniform vec4 sky_fire1;
+global uniform vec4 sky_fire2;
+global uniform vec4 sky_fire3;
+global uniform vec4 sky_fire4;
+global uniform vec4 sky_fire5;
+global uniform float sky_dim;            // the eclipse's dimming of the vortex (moon_course.gd), times `intensity`
+//          // xyz: the direction to a fire on the ground, w: how strongly it lights the cloud above it
 uniform float vistas = 1.0;         // the far ranges and the drain veils (sky_vistas.gdshaderinc); 0 with -- --no-vista-sky (A/B)
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -67,7 +89,7 @@ vec3 vortex(vec3 d) {
     vec3 col = mix(col_deep, col_rift, m);
     col = mix(col, col_lilac, m * m);
     col += col_hex * rim * 0.8 * smoothstep(0.0, 0.15, facing);
-    return col * core * intensity;
+    return col * core * intensity * sky_dim;
 }
 
 // A deck of cloud on a plane overhead: dark, edged with moonlight, lit warm from below over the fires on the ground.
@@ -80,6 +102,7 @@ vec4 cloud_layer(vec3 d, vec3 col) {
     float edge = 1.0 - cloud_cover * 0.85;
     float m = smoothstep(edge, edge + 0.22, c) * smoothstep(0.02, 0.22, d.y);
     vec3 lit = vec3(0.0);
+    vec4 fire_glow[6] = vec4[](sky_fire0, sky_fire1, sky_fire2, sky_fire3, sky_fire4, sky_fire5);
     for (int i = 0; i < 6; i++) {
         float s = fire_glow[i].w;
         lit += vec3(1.0, 0.52, 0.22) * s * pow(max(dot(d, fire_glow[i].xyz), 0.0), 5.0);

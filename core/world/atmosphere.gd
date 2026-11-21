@@ -701,8 +701,10 @@ static func _swirl_vortex(env: Environment) -> void:
 	if not String(mat.shader.resource_path).ends_with("vortex.gdshader"):
 		return
 	# Radiance cubemap is TIME-less (vortex.gdshader AT_CUBEMAP_PASS). REALTIME re-rendered
-	# six identical faces every frame; QUALITY bakes once and on property change.
-	env.sky.process_mode = Sky.PROCESS_MODE_QUALITY
+	# six identical faces every frame; QUALITY bakes once and on property change, all in one frame.
+	# INCREMENTAL (21 Nov): the same quality, a re-bake spread over several frames. The Living Night's moon_dir still
+	# changes every ten seconds or so, and a one-frame bake there was a missed frame.
+	env.sky.process_mode = Sky.PROCESS_MODE_INCREMENTAL
 	env.sky.radiance_size = Sky.RADIANCE_SIZE_256
 
 

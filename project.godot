@@ -94,6 +94,66 @@ sky_time={
 "type": "float",
 "value": 0.0
 }
+sky_dim={
+"type": "float",
+"value": 1.0
+}
+sky_moon_phase={
+"type": "float",
+"value": 0.5
+}
+sky_moon_glow={
+"type": "float",
+"value": 1.0
+}
+sky_moon_tint={
+"type": "vec3",
+"value": Vector3(1, 1, 1)
+}
+sky_const_vis={
+"type": "float",
+"value": 1.0
+}
+sky_aurora={
+"type": "float",
+"value": 1.0
+}
+sky_dawn={
+"type": "float",
+"value": 0.0
+}
+sky_cloud_speed={
+"type": "float",
+"value": 1.0
+}
+sky_cloud_cover={
+"type": "float",
+"value": 0.0
+}
+sky_fire0={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+sky_fire1={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+sky_fire2={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+sky_fire3={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+sky_fire4={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+sky_fire5={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
 wetness={
 "type": "float",
 "value": 0.0

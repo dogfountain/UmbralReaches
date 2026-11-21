@@ -11,7 +11,8 @@ extends Node
 ##   --points-only / --path-only     one phase
 ##   --only=a,b                      only these points; --seconds=N: stand N s at each (default 4)
 ##   --preset=0|1|2                  quality preset (default 1 Balanced); --fov=90 (default 90, Luke's)
-##   --attrib[=point]                at the point (default the worst two), switch each render feature off
+##   --attrib[=point]                at the point (default the worst two), switch each render feature off (--feat=nl_: each
+##                                   Living Night system instead)
 ##                                   and on in paired windows and print what it costs (Metal reports no
 ##                                   GPU time, so this is how GPU cost is attributed)
 ##                                   --feat=a,b: only the features whose name contains a or b
@@ -1287,6 +1288,38 @@ func _features() -> Array:
 		out.append(["upscale fsr (vs bilinear)", func(on: bool) -> void:
 			vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if on else Viewport.SCALING_3D_MODE_BILINEAR])
 		out.append(["native rows (vs %.3f)" % sc, func(on: bool) -> void: vp.scaling_3d_scale = 1.0 if on else sc])
+	# the Living Night's systems, one at a time (--feat=nl_): processing off and hidden, then back (21 Nov: what the setting costs)
+	var nl := main.get_node_or_null("NightLife")
+	if nl != null:
+		for ch: Node in nl.get_children():
+			out.append(["nl_" + String(ch.name), func(on: bool) -> void:
+				ch.process_mode = Node.PROCESS_MODE_INHERIT if on else Node.PROCESS_MODE_DISABLED
+				if ch is Node3D:
+					(ch as Node3D).visible = on])
+		# the folk stage in three: the people (their rigs and routines), the pets, the stage's own props
+		var folk := nl.get_node_or_null("Folk")
+		if folk != null:
+			var folk_parts := {"actors": [], "pets": [], "props": []}
+			for c: Node in folk.get_children():
+				var k := "pets" if String(c.name) == "Pets" else ("actors" if String(c.name).begins_with("Folk_") else "props")
+				(folk_parts[k] as Array).append(c)
+			var acts: Array = folk_parts["actors"]
+			out.append(["nl_FolkPart_actors_hidden_only", func(on: bool) -> void:
+				for c: Node in acts:
+					if is_instance_valid(c) and c is Node3D:
+						(c as Node3D).visible = on and bool(c.get("awake")) and not bool(c.get("held"))])
+			for k: String in folk_parts:
+				var list: Array = folk_parts[k]
+				out.append(["nl_FolkPart_%s_x%d" % [k, list.size()], func(on: bool) -> void:
+					for c: Node in list:
+						if not is_instance_valid(c):
+							continue
+						if k != "actors":
+							c.process_mode = Node.PROCESS_MODE_INHERIT if on else Node.PROCESS_MODE_DISABLED
+						if c is Node3D:
+							(c as Node3D).visible = on if k != "actors" else (on and bool(c.get("awake")) and not bool(c.get("held")))
+						if k == "actors":
+							c.set_process(on and bool(c.get("awake")) and not bool(c.get("held")))])
 	return out
 
 

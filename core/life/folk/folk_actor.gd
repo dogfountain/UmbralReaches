@@ -84,6 +84,13 @@ func setup(p_id: String, p_role: String, p_look: Dictionary, p_ctx: Dictionary) 
 	set_awake(false)
 
 
+## Godot turns processing on at READY for a script with _process, whatever set_awake(false) set before add_child: every
+## person the stage built kept stepping (every fourth frame, unseen) until the stage first woke and slept it (34 at the
+## spawn; Living Night costs, 21 Nov). Asleep until woken.
+func _ready() -> void:
+	set_process(awake and not held)
+
+
 func _t_init() -> void:
 	_t = _rng.randf() * 10.0
 

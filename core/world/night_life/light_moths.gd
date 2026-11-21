@@ -110,8 +110,7 @@ func _process(delta: float) -> void:
 			var q := p + Vector3(cos(a) * rad, h, sin(a) * rad)
 			var size := (0.09 if cold else 0.07) * (0.7 + 0.5 * absf(sin(_t * 17.0 + ph * 5.0)))   # the wings flapping, edge-on and flat
 			var glow := (0.45 + 0.55 * absf(sin(_t * 11.0 + ph * 4.0))) * vis * (1.0 - 0.5 * _scatter[s]) * (1.0 - Reg.indoor)
-			mm.set_instance_transform(n, Transform3D(Basis.IDENTITY.scaled(Vector3(size, size, size)), q))
-			mm.set_instance_color(n, Color(col.r, col.g, col.b, glow))
+			_put(n, size, q, Color(col.r, col.g, col.b, glow))
 			n += 1
 	# the wanderer's own lantern calls a few -- out of doors: not in a room, nor under the land (map audit, 18 Nov: they
 	# hung round him in the inn, the crypts and the Abbot's pit hall as pale orbs)
@@ -126,10 +125,37 @@ func _process(delta: float) -> void:
 			var rad2 := 0.5 + 0.18 * float(m % 3) + 0.15 * sin(_t * 2.0 + ph2)
 			var q2 := lantern + Vector3(cos(a2) * rad2, 0.25 * sin(_t * 1.4 + ph2 * 2.0), sin(a2) * rad2)
 			var s2 := 0.065 * (0.7 + 0.5 * absf(sin(_t * 16.0 + ph2 * 5.0)))
-			mm.set_instance_transform(n, Transform3D(Basis.IDENTITY.scaled(Vector3(s2, s2, s2)), q2))
-			mm.set_instance_color(n, Color(1.0, 0.85, 0.6, k * (0.4 + 0.6 * absf(sin(_t * 12.0 + ph2 * 3.0)))))
+			_put(n, s2, q2, Color(1.0, 0.85, 0.6, k * (0.4 + 0.6 * absf(sin(_t * 12.0 + ph2 * 3.0)))))
 			n += 1
+	if n > 0:
+		mm.buffer = _buf                 # one write a frame (82 instance calls before: Living Night costs, 21 Nov)
 	mm.visible_instance_count = n
+
+
+var _buf := PackedFloat32Array()
+
+
+## Instance `i` into the frame's buffer: a uniform scale `sz` at `q`, colour `c` (TRANSFORM_3D rows, then the colour).
+func _put(i: int, sz: float, q: Vector3, c: Color) -> void:
+	if _buf.size() != MAX * 16:
+		_buf.resize(MAX * 16)
+	var o := i * 16
+	_buf[o] = sz
+	_buf[o + 1] = 0.0
+	_buf[o + 2] = 0.0
+	_buf[o + 3] = q.x
+	_buf[o + 4] = 0.0
+	_buf[o + 5] = sz
+	_buf[o + 6] = 0.0
+	_buf[o + 7] = q.y
+	_buf[o + 8] = 0.0
+	_buf[o + 9] = 0.0
+	_buf[o + 10] = sz
+	_buf[o + 11] = q.z
+	_buf[o + 12] = c.r
+	_buf[o + 13] = c.g
+	_buf[o + 14] = c.b
+	_buf[o + 15] = c.a
 
 
 ## The nearest fires, windows and mysteries within range get the moths.

@@ -76,10 +76,10 @@ func _process(delta: float) -> void:
 	var phase := fposmod(float(n) / float(CYCLE_NIGHTS) + 0.5, 1.0)
 	var bright := 0.5 - 0.5 * cos(phase * TAU)
 	Reg.moon_gain = lerpf(0.6, 1.0, bright)
-	_mat.set_shader_parameter("moon_phase", phase)
-	_mat.set_shader_parameter("moon_glow", lerpf(1.0, 0.08, e))
-	_mat.set_shader_parameter("moon_tint", Vector3(1, 1, 1).lerp(COPPER, e))
-	_mat.set_shader_parameter("const_vis", (1.0 + 0.6 * e + 0.4 * float(Reg.fx.frost)) * (1.0 - 0.9 * float(Reg.fx.fogbound)))
+	_g("moon_phase", phase)
+	_g("moon_glow", lerpf(1.0, 0.08, e))
+	_g("moon_tint", Vector3(1, 1, 1).lerp(COPPER, e))
+	_g("const_vis", (1.0 + 0.6 * e + 0.4 * float(Reg.fx.frost)) * (1.0 - 0.9 * float(Reg.fx.fogbound)))
 	if n != _night:
 		_night = n
 	# the aurora of the night and the cloud of the night
@@ -95,7 +95,7 @@ func _process(delta: float) -> void:
 	elif _clock > _surge_next and e < 0.1:
 		_surge_t = 0.0
 		Events.toast.emit("The sky ripples with light")
-	_mat.set_shader_parameter("aurora", aur * (1.0 + 0.6 * e + 1.4 * surge + 0.5 * float(Reg.fx.frost)))
+	_g("aurora", aur * (1.0 + 0.6 * e + 1.4 * surge + 0.5 * float(Reg.fx.frost)))
 	var base := 0.45 * fposmod(sin(float(n) * 78.233) * 43758.5453, 1.0)
 	var wet := 0.0
 	_weather = Reg.weather(get_tree())
@@ -103,8 +103,8 @@ func _process(delta: float) -> void:
 		var st: Dictionary = _weather.get("state")
 		wet = float(st.get("mist", 0.0)) * 0.45 + float(st.get("rain", 0.0)) * 0.6
 	_cloud_goal = clampf(base + wet + 0.8 * float(Reg.fx.fogbound) + 0.5 * float(Reg.fx.sleet) + 0.3 * float(Reg.fx.windstorm), 0.0, 1.0)
-	_mat.set_shader_parameter("cloud_speed", 1.0 + 4.0 * float(Reg.fx.windstorm))
-	_mat.set_shader_parameter("cloud_cover", _cloud)
+	_g("cloud_speed", 1.0 + 4.0 * float(Reg.fx.windstorm))
+	_g("cloud_cover", _cloud)
 	_fires()
 
 
@@ -137,16 +137,29 @@ func _fires() -> void:
 				var dn := d / dist
 				_fire[j] = Vector4(dn.x, dn.y, dn.z, s)
 				break
-	_mat.set_shader_parameter("fire_glow", _fire)
+	for j in 6:
+		_g("fire%d" % j, _fire[j])
+
+
+## A living term of the sky, as its global (sky_<name>, project.godot): a material uniform written made QUALITY re-bake the
+## radiance cubemap in one frame, and the cubemap pass reads none of these (Living Night costs, 21 Nov). Only on change.
+var _gv := {}
+
+
+func _g(nm: String, v: Variant) -> void:
+	if _gv.has(nm) and _gv[nm] == v:
+		return
+	_gv[nm] = v
+	RenderingServer.global_shader_parameter_set(StringName("sky_" + nm), v)
 
 
 func _reset() -> void:
-	_mat.set_shader_parameter("moon_phase", 0.5)
-	_mat.set_shader_parameter("moon_glow", 1.0)
-	_mat.set_shader_parameter("moon_tint", Vector3(1, 1, 1))
-	_mat.set_shader_parameter("aurora", 1.0)
-	_mat.set_shader_parameter("cloud_cover", 0.0)
-	_mat.set_shader_parameter("const_vis", 0.0)
+	_g("moon_phase", 0.5)
+	_g("moon_glow", 1.0)
+	_g("moon_tint", Vector3(1, 1, 1))
+	_g("aurora", 1.0)
+	_g("cloud_cover", 0.0)
+	_g("const_vis", 0.0)
 	Reg.moon_gain = 1.0
 
 

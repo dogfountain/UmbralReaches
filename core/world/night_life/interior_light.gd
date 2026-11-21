@@ -8,12 +8,25 @@ extends Node
 ##                areas that stream in) for a light inside its box; a room that has none is given a warm hearth glow (a flickering omni,
 ##                through Interiors.light, so the director budgets and fades it like the others): no enterable room is left dark.
 ## Cost: one Interiors.at test a frame (a loop over the registered rooms, a handful of transforms); the audit is two passes over the
-## scene's lights, at 4 s and 34 s after start.
+## scene's lights (kept as they are added), at 4 s and 34 s after start.
 const Reg := preload("res://core/world/night_life/night_registry.gd")
 
 var _t := 0.0
 var _audits := 0
 var _filled := {}                              ## room id -> true: a fill was made
+var _lights: Array = []                         ## every omni and spot in the scene: one search at the start, then each as it is added
+
+
+## The scene's lights, kept as they come (the audits read this list): two searches of the whole tree (56,000 nodes) at 4 s and
+## 34 s were a hitch in play (Living Night costs, 21 Nov).
+func _ready() -> void:
+	var root := get_tree().current_scene
+	if root != null:
+		_lights.append_array(root.find_children("*", "OmniLight3D", true, false))
+		_lights.append_array(root.find_children("*", "SpotLight3D", true, false))
+	get_tree().node_added.connect(func(n: Node) -> void:
+		if n is OmniLight3D or n is SpotLight3D:
+			_lights.append(n))
 
 
 func _process(delta: float) -> void:
@@ -33,8 +46,8 @@ func _audit() -> void:
 	var root := get_tree().current_scene
 	if root == null:
 		return
-	var lights: Array[Node] = root.find_children("*", "OmniLight3D", true, false)
-	lights.append_array(root.find_children("*", "SpotLight3D", true, false))
+	_lights = _lights.filter(func(n: Variant) -> bool: return is_instance_valid(n))
+	var lights := _lights
 	var rooms: Dictionary = Interiors.rooms()
 	for id: String in rooms:
 		if _filled.has(id):
@@ -43,7 +56,7 @@ func _audit() -> void:
 		var inv: Transform3D = r.inv
 		var half: Vector3 = r.half
 		var found := false
-		for n: Node in lights:
+		for n: Variant in lights:
 			var l := n as Light3D
 			if l == null or not l.is_inside_tree() or (l.get_parent() != null and String(l.get_parent().name) == "Player"):
 				continue

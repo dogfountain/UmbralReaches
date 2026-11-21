@@ -57,10 +57,7 @@ renderer bookkeeping, even when it never moves. Every draw costs render CPU.
   - Use the save copy in `scratchpad/camps_perf/saves_src`.
   - Pass `--always-on-top` on windowed runs. Never `pkill`; kill only your own PIDs.
   - Never wait on a `tail -F` or any never-ending process.
-- **Measuring:**
-  - Throughput: the plain perf tour plus `--census` (render CPU, draws, node count).
-  - Smoothness: `--luke --loading`.
-  - Report against a run of master taken the same evening.
+- **Measuring:** every perf run is vsync OFF, uncapped (the plain perf tour), with `--loading` so the real warm-up runs first. Never `--luke` (Luke, 21 Nov). Report against a run of master taken the same evening.
 - **Never:** dynamic resolution, rebaking `main.tscn`, cut content or change the look, new shadowed lights.
 - **Assets:** in-house only.
 - **Live checklist:** `docs/r39/cpu_nodes.md`.

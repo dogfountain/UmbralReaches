@@ -5,7 +5,7 @@ extends Node
 ## a minute-long drift, never a change): the old forest a deeper green-teal shade, the fen a teal-blue and a little paler, ruins cooler and
 ## stonier, the ash and the foundry warmer and greyer, the crags colder, the glade a touch more alive. The last tenth of the night warms
 ## the mid tint a little toward the grey before morning. Never brighter: the shadow tint's value is not raised, only its hue.
-## Cost: three uniform writes a frame while it is easing, none when it has arrived. Settings.night_life off eases back to the base.
+## Cost: three uniform writes ten times a second while it is easing, none when it has arrived. Settings.night_life off eases back to the base.
 const TickPhase := preload("res://core/util/tick_phase.gd")
 const Reg := preload("res://core/world/night_life/night_registry.gd")
 
@@ -31,6 +31,7 @@ var _goal_mid := Vector3.ZERO
 var _goal_sat := 0.0
 var _tick := 0.0
 var _ready_ok := false
+var _ease_dt := 0.0
 
 
 func _ready() -> void:
@@ -60,11 +61,22 @@ func _process(delta: float) -> void:
 	if _tick <= 0.0:
 		_tick = TickPhase.next(_tick, 0.5)
 		_choose()
-	var k := 1.0 - exp(-0.5 * delta)
+	# a minute-long drift: eased ten times a second (a tenth of a second's step is far under what the eye reads), and arrived
+	# once within a thousandth, so the grade's material is written a few times a second while it drifts and not at all once
+	# there (it was every frame: the exponential never quite arrives; Living Night costs, 21 Nov)
+	_ease_dt += delta
+	if _ease_dt < 0.1:
+		return
+	var k := 1.0 - exp(-0.5 * _ease_dt)
+	_ease_dt = 0.0
 	var ns := _shadow.lerp(_goal_shadow, k)
 	var nm := _mid.lerp(_goal_mid, k)
 	var nsat := lerpf(_sat, _goal_sat, k)
-	if ns.is_equal_approx(_shadow) and nm.is_equal_approx(_mid) and is_equal_approx(nsat, _sat):
+	if ns.distance_to(_goal_shadow) < 0.001 and nm.distance_to(_goal_mid) < 0.001 and absf(nsat - _goal_sat) < 0.001:
+		ns = _goal_shadow
+		nm = _goal_mid
+		nsat = _goal_sat
+	if ns == _shadow and nm == _mid and nsat == _sat:
 		return
 	_shadow = ns
 	_mid = nm

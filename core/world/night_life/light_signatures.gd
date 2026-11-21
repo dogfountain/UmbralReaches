@@ -9,13 +9,17 @@ extends Node3D
 ##   POOLS      a flat additive disc of coloured light on the ground under a fire or a window, 0 .. 70 m out: the warm
 ##              pool you see approaching, before the lent real light (FixturePool) reaches it.
 ## Sources come from the groups the world already keeps (braziers, world_poi hosts, stables, watch posts) and from the
-## village's window trails (LivingWindows registers those). Rows live in night_registry.gd. Cost: two draw calls,
-## a loop over the rows four times a second, a handful of ground raycasts at start.
+## village's window trails (LivingWindows registers those). Rows live in night_registry.gd. Cost: two draw calls; the
+## fade, size, shimmer and drift are worked out in the shaders (signature_card / signature_pool.gdshader), so the script
+## only rebuilds the two instance buffers when a row changes (a native hash of the rows four times a second), writes the
+## surging rows' boost, and a few uniforms a frame. It wrote every card from GDScript 16 times a second (Living Night
+## costs, 21 Nov). A handful of ground raycasts at start.
 
 const Reg := preload("res://core/world/night_life/night_registry.gd")
 
-const MAX_CARDS := 320
-const MAX_POOLS := 96
+const CARD_SHADER := preload("res://core/world/night_life/signature_card.gdshader")
+const POOL_SHADER := preload("res://core/world/night_life/signature_pool.gdshader")
+const FLOATS := 20                        ## a MultiMesh instance: 12 transform, 4 colour, 4 custom
 const NEAR_OFF := 24.0                    ## closer than this the card is gone (the real light and the asset take over)
 const NEAR_ON := 90.0
 const FAR_FADE_A := 330.0
@@ -23,7 +27,7 @@ const FAR_FADE_B := 410.0
 const ANGLE := 0.019                      ## on-screen size of a card, radians: a point, not a beacon
 const POOL_FADE_A := 34.0
 const POOL_FADE_B := 72.0
-const TICK := 0.06
+const TICK := 0.25                        ## the rows' hash read this often; a change rebuilds the buffers
 
 const MYSTERY_WORDS := ["barrow", "crypt", "henge", "stones", "circle", "grave", "cairn", "well", "spring", "altar", "falls", "fall", "crater",
 	"chain", "oak", "hollow", "rune", "sigil", "cist", "tomb", "sunk", "mere", "ring", "wisp", "star", "ossuary", "vault", "pit_gate"]
@@ -34,8 +38,13 @@ const WINDOW_WORDS := ["chapel", "nave", "shrine", "almonry", "hall", "inn", "ta
 
 var _cards: MultiMeshInstance3D
 var _pools: MultiMeshInstance3D
-var _card_mat: StandardMaterial3D
-var _pool_mat: StandardMaterial3D
+var _card_mat: ShaderMaterial
+var _pool_mat: ShaderMaterial
+var _sig := 0                             ## the rows' hash at the last rebuild
+var _card_of := PackedInt32Array()        ## row -> its card instance (-1 none)
+var _pool_of := PackedInt32Array()        ## row -> its pool instance (-1 none)
+var _surging: Array[int] = []             ## rows whose boost was above 0 at the last write
+var _u := {}                              ## uniform name -> the value last written
 var _t := 0.0
 var _tick := 0.0
 var _scan := 0.0
@@ -52,58 +61,40 @@ func _ready() -> void:
 	var quad := QuadMesh.new()
 	quad.size = Vector2.ONE
 	_card_mat = card_material()
-	_cards = _multimesh("FarCards", quad, _card_mat, MAX_CARDS)
+	_cards = _multimesh("FarCards", quad, _card_mat)
 	var flat := QuadMesh.new()
 	flat.size = Vector2.ONE
 	flat.orientation = PlaneMesh.FACE_Y
 	_pool_mat = pool_material()
-	_pools = _multimesh("Pools", flat, _pool_mat, MAX_POOLS)
+	_pools = _multimesh("Pools", flat, _pool_mat)
 	Events.brazier_kindled.connect(_on_kindled)
 	_scan = 0.0
 
 
 ## The far card's material: unshaded, additive, billboard, fog-free, vertex colour as albedo (NightWarm draws one behind the loading cover).
-static func card_material() -> StandardMaterial3D:
-	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-	m.billboard_keep_scale = true
-	m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	m.disable_fog = true
-	m.vertex_color_use_as_albedo = true
-	m.albedo_texture = _spark()
-	m.albedo_color = Color(1.5, 1.5, 1.5, 1.0)            # over 1: the glow pass (threshold 1.15) blooms the point
-	m.no_depth_test = false
+static func card_material() -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = CARD_SHADER
+	m.set_shader_parameter("spark", _spark())
 	return m
 
 
-## The ground pool's material: a flat additive disc, proximity-faded where it meets the ground.
-static func pool_material() -> StandardMaterial3D:
-	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	m.vertex_color_use_as_albedo = true
-	m.albedo_texture = _pool()
-	m.albedo_color = Color(1.2, 1.2, 1.2, 1.0)
-	m.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
-	m.proximity_fade_enabled = true
-	m.proximity_fade_distance = 0.6
+static func pool_material() -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = POOL_SHADER
+	m.set_shader_parameter("pool_tex", _pool())
 	return m
 
 
-func _multimesh(n: String, mesh: Mesh, mat: Material, count: int) -> MultiMeshInstance3D:
+func _multimesh(n: String, mesh: Mesh, mat: Material) -> MultiMeshInstance3D:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = true
+	mm.use_custom_data = true
 	mm.mesh = mesh
-	mm.instance_count = count
-	mm.visible_instance_count = 0
+	mm.instance_count = 0
 	var mi := MultiMeshInstance3D.new()
-	mi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF   # rewritten from _process (its parent is off too)
+	mi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF   # its buffer is rewritten when the rows change (its parent is off too)
 	mi.set_meta(&"live_pool", true)             # (WorldLanes.cull_scatter leaves a runtime pool alone)
 	mi.name = n
 	mi.multimesh = mm
@@ -134,11 +125,16 @@ func _process(delta: float) -> void:
 		_scan = 6.0 if Reg.size() > 0 else 1.0
 		_discover()
 	_ground_step()
+	_uniforms()
 	_tick -= delta
 	if _tick > 0.0:
 		return
 	_tick = TICK
-	_draw()
+	var sig := hash([Reg.on, Reg.kind, Reg.gain, Reg.pos, Reg.ground, Reg.real])
+	if sig != _sig:
+		_sig = sig
+		_rebuild()
+	_boosts()
 
 
 ## Rows from the groups the world already keeps. A cheap pass (a few hundred nodes), every six seconds.
@@ -224,47 +220,94 @@ func _ground_step() -> void:
 		n += 1
 
 
-func _draw() -> void:
-	var cam := get_viewport().get_camera_3d()
-	if cam == null:
-		return
-	var cp := cam.global_position
-	var cmm := _cards.multimesh
-	var pmm := _pools.multimesh
+## The two instance buffers from the rows, in one write each: a card for every row that is on, a pool for every row on
+## without a real light of its own (and not an unkindled glint). Only when a row has changed.
+func _rebuild() -> void:
+	var n := Reg.size()
+	_card_of.resize(n)
+	_pool_of.resize(n)
+	var cb := PackedFloat32Array()
+	var pb := PackedFloat32Array()
 	var nc := 0
 	var np := 0
-	var t := _t
-	var gm := Reg.gain_mul
-	var vis := Reg.vis
-	for i in Reg.size():
+	for i in n:
+		_card_of[i] = -1
+		_pool_of[i] = -1
 		if Reg.on[i] == 0:
 			continue
 		var p: Vector3 = Reg.pos[i]
-		var d := cp.distance_to(p)
 		var k := int(Reg.kind[i])
 		var col := Reg.colour(k)
-		var sh := Reg.shimmer(i, t)
-		var g: float = Reg.gain[i] * gm * (1.0 + Reg.boost[i] + 0.9 * Reg.flash + 1.2 * Reg.pulse)
-		if d > NEAR_OFF and d < FAR_FADE_B and nc < MAX_CARDS:
-			var a := smoothstep(NEAR_OFF, NEAR_ON, d) * (1.0 - smoothstep(FAR_FADE_A * vis, FAR_FADE_B * vis, d)) * g * sh
-			if a > 0.01:
-				var s := d * ANGLE * (1.0 + 0.7 * Reg.haze) * (1.25 if k == Reg.Kind.FIRE or k == Reg.Kind.TOWER else (0.8 if k == Reg.Kind.WINDOW else 1.0))
-				var bob := Vector3.ZERO
-				if k == Reg.Kind.MYSTERY:
-					bob = Vector3(sin(t * 0.37 + Reg.phase[i]) * 0.6, sin(t * 0.61 + Reg.phase[i] * 2.0) * 0.7, cos(t * 0.29 + Reg.phase[i]) * 0.6)
-				cmm.set_instance_transform(nc, Transform3D(Basis.IDENTITY.scaled(Vector3(s, s, s)), p + bob))
-				cmm.set_instance_color(nc, Color(col.r, col.g, col.b, minf(a, 1.0)))
-				nc += 1
-		if d < POOL_FADE_B and Reg.real[i] == 0 and k != Reg.Kind.COLD and np < MAX_POOLS:
-			var pa := (1.0 - smoothstep(POOL_FADE_A, POOL_FADE_B, d)) * g * sh * 0.26 * (1.0 - Reg.indoor)
-			if pa > 0.01:
-				var r := 4.6 if k == Reg.Kind.FIRE else (2.4 if k == Reg.Kind.WINDOW else 3.4)
-				var gy: float = Reg.ground[i]
-				pmm.set_instance_transform(np, Transform3D(Basis.IDENTITY.scaled(Vector3(r * 2.0, 1.0, r * 2.0)), Vector3(p.x, gy + 0.07, p.z)))
-				pmm.set_instance_color(np, Color(col.r, col.g, col.b, minf(pa, 1.0)))
-				np += 1
-	cmm.visible_instance_count = nc
-	pmm.visible_instance_count = np
+		var ks := 1.25 if k == Reg.Kind.FIRE or k == Reg.Kind.TOWER else (0.8 if k == Reg.Kind.WINDOW else 1.0)
+		cb.append_array([1.0, 0.0, 0.0, p.x, 0.0, 1.0, 0.0, p.y, 0.0, 0.0, 1.0, p.z,
+			col.r, col.g, col.b, Reg.gain[i], Reg.phase[i], float(k), Reg.boost[i], ks])
+		_card_of[i] = nc
+		nc += 1
+		if Reg.real[i] == 0 and k != Reg.Kind.COLD:
+			var r := (4.6 if k == Reg.Kind.FIRE else (2.4 if k == Reg.Kind.WINDOW else 3.4)) * 2.0
+			var gy: float = float(Reg.ground[i]) + 0.07
+			pb.append_array([r, 0.0, 0.0, p.x, 0.0, 1.0, 0.0, gy, 0.0, 0.0, r, p.z,
+				col.r, col.g, col.b, Reg.gain[i], Reg.phase[i], float(k), Reg.boost[i], p.y - gy])
+			_pool_of[i] = np
+			np += 1
+	_cards.multimesh.instance_count = nc
+	_cards.multimesh.buffer = cb
+	_pools.multimesh.instance_count = np
+	_pools.multimesh.buffer = pb
+	_surging.clear()
+
+
+## A kindling's surge (KindlingSurge eases the rows' boost back down): only those rows' custom data is written.
+func _boosts() -> void:
+	var now: Array[int] = []
+	for i in Reg.size():
+		if Reg.boost[i] > 0.0:
+			now.append(i)
+	for i: int in _surging:
+		if not now.has(i):
+			now.append(i)                     # once more at its rest (0)
+	for i: int in now:
+		if i >= _card_of.size():
+			continue
+		var b: float = Reg.boost[i]
+		if _card_of[i] >= 0:
+			_cards.multimesh.set_instance_custom_data(_card_of[i], Color(Reg.phase[i], float(Reg.kind[i]), b, _card_ks(i)))
+		if _pool_of[i] >= 0:
+			var gy: float = float(Reg.ground[i]) + 0.07
+			_pools.multimesh.set_instance_custom_data(_pool_of[i], Color(Reg.phase[i], float(Reg.kind[i]), b, float(Reg.pos[i].y) - gy))
+	_surging.clear()
+	for i: int in now:
+		if Reg.boost[i] > 0.0:
+			_surging.append(i)
+
+
+func _card_ks(i: int) -> float:
+	var k := int(Reg.kind[i])
+	return 1.25 if k == Reg.Kind.FIRE or k == Reg.Kind.TOWER else (0.8 if k == Reg.Kind.WINDOW else 1.0)
+
+
+## What the whole set shares, written to the two materials only when it changes (the shaders read TIME themselves).
+## to: 0 both materials, 1 the cards only, 2 the pools only.
+func _uniforms() -> void:
+	_set_u("gm", Reg.gain_mul, 0)
+	_set_u("flash", Reg.flash, 0)
+	_set_u("pulse", Reg.pulse, 0)
+	_set_u("rain", Reg.rain, 0)
+	_set_u("gust", Reg.gust, 0)
+	_set_u("haze", Reg.haze, 1)
+	_set_u("vis", Reg.vis, 1)
+	_set_u("indoor", Reg.indoor, 2)
+
+
+func _set_u(nm: String, v: float, to: int) -> void:
+	var was := float(_u.get(nm, INF))
+	if absf(was - v) < 0.002 and not (v == 0.0 and was != 0.0):
+		return                                  # (a material written re-uploads its uniforms: only a change the eye could see)
+	_u[nm] = v
+	if to != 2:
+		_card_mat.set_shader_parameter(nm, v)
+	if to != 1:
+		_pool_mat.set_shader_parameter(nm, v)
 
 
 ## A soft point: a hot centre, a long gentle skirt.

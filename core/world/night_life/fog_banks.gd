@@ -17,6 +17,8 @@ var _mm: MultiMesh
 var _mi: MultiMeshInstance3D
 var _off: Array[Vector2] = []
 var _size: PackedFloat32Array = PackedFloat32Array()
+var _near: PackedInt32Array = PackedInt32Array()   ## the rows on within a bank's reach of the wanderer (twice a second)
+var _near_t := 0.0
 var _lift: PackedFloat32Array = PackedFloat32Array()
 var _wind := Vector2(0.45, 0.15)
 var _wind_goal := Vector2(0.45, 0.15)
@@ -98,6 +100,22 @@ func _process(delta: float) -> void:
 	if _tick > 0.0:
 		return
 	_tick = 0.05
+	# every bank lies within HALF of the wanderer and reaches half its size (at most 27.5 m): only rows that near can stain
+	# one. Gathered twice a second; the stain loop then reads a few rows, not the whole registry 160 times a second
+	# (Living Night costs, 21 Nov)
+	_near_t -= 0.05
+	if _near_t <= 0.0:
+		_near_t = 0.5
+		_near.clear()
+		var lim := (HALF * 1.42 + 30.0) * (HALF * 1.42 + 30.0)
+		for r in Reg.size():
+			if Reg.on[r] == 0:
+				continue
+			var q0: Vector3 = Reg.pos[r]
+			var ddx := q0.x - pp.x
+			var ddz := q0.z - pp.z
+			if ddx * ddx + ddz * ddz < lim:
+				_near.append(r)
 	var n := 0
 	for i in N:
 		# wrap round the wanderer
@@ -117,8 +135,8 @@ func _process(delta: float) -> void:
 		# a fire or window within the bank's reach stains it; the nearest decides
 		var reach := _size[i] * 0.55
 		var best := reach * reach
-		for r in Reg.size():
-			if Reg.on[r] == 0:
+		for r: int in _near:
+			if r >= Reg.size() or Reg.on[r] == 0:
 				continue
 			var q: Vector3 = Reg.pos[r]
 			var dx := q.x - w.x

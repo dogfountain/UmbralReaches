@@ -120,6 +120,7 @@ static func _quad(host: Node3D, out: Array[Node], mat: Material, flat: bool, at:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = true
+	mm.use_custom_data = true                  # (the signatures' format: light_signatures.gd)
 	mm.mesh = quad
 	mm.instance_count = 1
 	mm.set_instance_transform(0, Transform3D(Basis.IDENTITY.scaled(Vector3(size, size, size)), at))
