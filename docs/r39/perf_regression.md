@@ -101,10 +101,11 @@ in the settle before a window, one in it (the Briar Hart: a 23 ms frame 0.25 s i
       keep (another vertex format) stays a MultiMesh. A kit was one MultiMesh per model part (up to 31); now at most six
       prop draws (cloth, iron, stone, timber, daub, ashlar), the glow, the flames and the halos (133 prop draws over the
       32 kits, from ~800). Camp dress runs after FinalSeat: nothing moves these again. Round two: each baked mesh gets a
-      LOD chain (`MeshMerge.with_lods`, its compression kept) and is kept in GenCache under what went into it
+      LOD chain (`MeshMerge.with_lods`, its compression kept) and is kept in GenCache under what went into it (0a80e514,
+      bd708082)
 - [x] P2 the henge raid room (9a768345): the floor litter one batch a shape (meta `chunked`: the post-build pass had cut
       each of the three into 24 m cells, 35 batches of a stone or two). The near arcs' generated LODs did nothing (see the
-      first after set) and are taken out again in round two: the wall's own LOD is its far modules
+      first after set) and are taken out again in round two (9ec55351): the wall's own LOD is its far modules
 - [x] P3 the Charnel Abbey (167bb15c): one mesh a material for the whole church (`oss_abbey.gd _merged`: each module's
       surfaces split out by `MeshMerge.surface_mesh` and baked by material; the lit panes keep the kit's glow shader),
       ~45k triangles, no shadow as before, whole for the post-build pass: 35 draws -> 12. Round two: with a LOD chain,
