@@ -1206,6 +1206,32 @@ func _features() -> Array:
 		out.append(["flora leaf cards", func(on: bool) -> void:
 			for c in cards:
 				(c as Node3D).visible = on])
+	# the bark's dither near the lens (a discard in every trunk draw, colour and shadow): the four bark materials' fade off
+	var barks: Array = []
+	for bf: String in ["birch", "dead", "oak", "pine"]:
+		var bm := load("res://art/materials/realm_foliage_bark_%s.tres" % bf) as BaseMaterial3D
+		if bm != null and bm.distance_fade_mode != BaseMaterial3D.DISTANCE_FADE_DISABLED:
+			barks.append([bm, bm.distance_fade_mode])
+	if not barks.is_empty():
+		out.append(["bark dither (%d)" % barks.size(), func(on: bool) -> void:
+			for b: Array in barks:
+				(b[0] as BaseMaterial3D).distance_fade_mode = b[1] if on else BaseMaterial3D.DISTANCE_FADE_DISABLED])
+	for gpath: String in ["ThornHenge/HengeRaid", "CampDress"]:
+		var gn := main.get_node_or_null(gpath) as Node3D
+		if gn and gn.visible:
+			out.append([gpath, func(on: bool) -> void: gn.visible = on])
+	var plumes: Array = main.find_children("*", "MeshInstance3D", true, false).filter(func(n: Node) -> bool:
+		return n.get_script() != null and String((n.get_script() as Script).resource_path).ends_with("fire_plume.gd") and (n as Node3D).visible)
+	if not plumes.is_empty():
+		out.append(["fire plume (%d)" % plumes.size(), func(on: bool) -> void:
+			for q in plumes:
+				if is_instance_valid(q):
+					if not on:                       # (its own _process shows it while its brazier is lit: unhook it)
+						q.set_meta(&"_pb", q.get("brazier"))
+						q.set("brazier", null)
+					elif q.has_meta(&"_pb"):
+						q.set("brazier", q.get_meta(&"_pb"))
+					(q as Node3D).visible = on])
 	var parts := main.find_children("*", "GPUParticles3D", true, false).filter(shown)
 	out.append(["particles (%d)" % parts.size(), func(on: bool) -> void:
 		for q in parts:
@@ -1459,14 +1485,22 @@ func _census_begin() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--census-split="):
 			split = a.trim_prefix("--census-split=").split(",")
+	var deep := {}                                    # a split entry with a "/" (ThornHenge/HengeRaid): that node's children, one row each
+	for s in split:
+		if s.contains("/") and main.get_node_or_null(NodePath(s)) != null:
+			deep[main.get_node(NodePath(s))] = s
 	for c in main.get_children():
 		if c is Node3D and (c as Node3D).visible and c != flora and not c is Player:
 			if String(c.name) in split:
 				for cc in c.get_children():
-					if cc is Node3D and (cc as Node3D).visible:
+					if cc is Node3D and (cc as Node3D).visible and not deep.has(cc):
 						c_groups.append([String(c.name) + "/" + String(cc.name), [cc]])
 			else:
 				c_groups.append([String(c.name), [c]])
+	for dn: Node in deep:
+		for cc in dn.get_children():
+			if cc is Node3D and (cc as Node3D).visible:
+				c_groups.append([String(deep[dn]) + "/" + String(cc.name), [cc]])
 	var player := main.get_node_or_null("Player")
 	if player:
 		c_groups.append(["Player", [player]])
