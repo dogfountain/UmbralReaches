@@ -1303,7 +1303,7 @@ func _look_tick(speed: float, dt: float) -> void:
 ## for flat); on stairs and slopes the lower foot drops the pelvis, the higher one bends its knee,
 ## and both feet tilt to the ground's slope.
 func _foot_ik(delta: float) -> void:
-	var space := Phys.space(self)               # (a tick's work; a rig in a viewport of its own has an empty world: no hits)
+	var space := Phys.try_space(self)           # (a tick's work; the paper doll's rig, in a world of its own, animates on frames: no hits either way)
 	if space == null:
 		return
 	var root_y := global_position.y
@@ -1480,7 +1480,7 @@ func _surface() -> StringName:
 		return _surf
 	_surf_t = _t
 	var from := global_position + Vector3.UP * 0.4
-	var space := Phys.space(self)
+	var space := Phys.try_space(self)
 	var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + Vector3.DOWN * 1.2, Layers.WORLD | Layers.PROPS)) if space else {}
 	var gp := global_position
 	var on_terrain := hit.is_empty() or (hit.collider is Node and String((hit.collider as Node).name).begins_with("Terrain"))
@@ -1735,7 +1735,7 @@ func _foot_w() -> float:
 ## Ground under a world point near the rig's height: [position, normal]. Misses and wall faces
 ## give a level spot at the rig's own height.
 func _ground(w: Vector3, ref_y: float) -> Array:
-	var space := Phys.space(self)
+	var space := Phys.try_space(self)
 	if space == null:
 		return [Vector3(w.x, ref_y, w.z), Vector3.UP]
 	if _g_ex.is_empty():
