@@ -192,7 +192,7 @@ func _incursion() -> void:
 ## The next frame, and whether the event that began at `at0` is still on: its five foes rise one a frame (five built in
 ## one frame were 10-35 ms of scripts, beside a town or a fire).
 func _next_frame(at0: Vector3) -> bool:
-	await get_tree().process_frame
+	await Phys.frame(get_tree())             # (in the physics window: each rises on fair ground found by ray)
 	return is_inside_tree() and kind != "" and _at == at0
 
 

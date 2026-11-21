@@ -52,7 +52,7 @@ func _think() -> void:
 			Vfx.ring(global_position + Vector3.UP * 0.15, 5.0, Color(2.4, 1.8, 0.7), 1.0, 0.08, Vector3.UP, 1.2)
 			Sfx.play_stream(Kit.Synth.get_stream("roar"), global_position + Vector3.UP * 1.5, -2.0, 0.8)
 			var eid := get_instance_id()
-			get_tree().create_timer(1.4, false).timeout.connect(func() -> void:
+			get_tree().create_timer(1.4, false, true).timeout.connect(func() -> void:
 				var me := instance_from_id(eid) as Enemy
 				if me == null or not me.is_alive():
 					return

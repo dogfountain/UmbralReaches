@@ -188,7 +188,7 @@ func _assault() -> void:
 	Events.toast.emit("%s: the dark comes at the watch." % title)
 	for i in n:
 		if i > 0:                            # one a frame: three to seven built in one frame were 10-35 ms of scripts
-			await get_tree().process_frame
+			await Phys.frame(get_tree())     # (each rises on ground found by ray: in the physics window)
 			if not is_inside_tree() or not _in_assault:
 				return
 		var a := randf_range(-1.2, 1.2)
@@ -348,7 +348,7 @@ func _rise() -> void:
 	# one after another, a short rise rather than a pop from kneel to idle at full health
 	for m in men.size():
 		hp[m] = HP * 0.3
-		await get_tree().create_timer(0.7 * float(m + 1)).timeout
+		await get_tree().create_timer(0.7 * float(m + 1), true, true).timeout
 		if not is_instance_valid(self) or m >= men.size() or hp.size() <= m:
 			return
 		hp[m] = HP

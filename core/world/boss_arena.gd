@@ -246,7 +246,7 @@ func _warm_step(i: int) -> void:
 	if ms > 4.0:
 		print("BOSSWARM %s step %d %.1f ms" % [boss_id, i, ms])
 	if i < WARM_STAGES + 3:
-		get_tree().create_timer(WARM_GAP, false).timeout.connect(_warm_step.bind(i + 1))
+		get_tree().create_timer(WARM_GAP, false, true).timeout.connect(_warm_step.bind(i + 1))
 
 
 ## The boss built ahead of the pull (the pull used to be `new` + `add_child` + the rig, 10-17 ms, and 223 ms for the
@@ -284,7 +284,7 @@ func _stage_draw() -> void:
 	e.scale = Vector3.ONE * 0.01
 	e.global_position = (cam.global_position - cam.global_basis.z * 3.0) if cam != null else boss_at + Vector3.UP * 8.0
 	e.visible = true
-	get_tree().create_timer(WARM_GAP, false).timeout.connect(func() -> void:
+	get_tree().create_timer(WARM_GAP, false, true).timeout.connect(func() -> void:
 		if is_instance_valid(e) and e == _staged:
 			_stage_home(e))
 
@@ -466,7 +466,7 @@ func _reset() -> void:
 	_open_gates()
 	if room != null and is_instance_valid(room) and room.has_method("room_reset"):
 		room.call("room_reset")
-	get_tree().create_timer(2.0, false).timeout.connect(_stage_boss)       # the next pull is cheap too
+	get_tree().create_timer(2.0, false, true).timeout.connect(_stage_boss)       # the next pull is cheap too
 
 
 # --- r35: a fight is never reset mid-way ---------------------------------------------------------

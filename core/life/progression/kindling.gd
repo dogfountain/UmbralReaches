@@ -89,7 +89,7 @@ func _process(delta: float) -> void:
 	_place_spots()
 	if not _charms_laid and _realm_ready():
 		_charms_laid = true
-		_lay_charms()
+		Phys.at_tick(_lay_charms)                # each on ground found by ray: in the physics window (its own thread)
 
 
 # --- state ------------------------------------------------------------------------------------
@@ -571,7 +571,7 @@ func _realm_ready() -> bool:
 
 
 func _lay_charms() -> void:
-	var space := get_viewport().world_3d.direct_space_state if get_viewport() else null
+	var space := Phys.space(self)
 	if space == null:
 		return
 	for id: String in DB.CHARM_SPOTS:

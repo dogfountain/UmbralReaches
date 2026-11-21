@@ -62,7 +62,7 @@ func cast(book: SkillBook, _charge: float) -> bool:
 	if bool(DB.get_mod("peal_echo", false)):
 		var pid := p.get_instance_id()
 		var from := p.global_position
-		p.get_tree().create_timer(0.5, false).timeout.connect(func() -> void:
+		p.get_tree().create_timer(0.5, false, true).timeout.connect(func() -> void:
 			var p2 := instance_from_id(pid) as Player
 			if p2 != null and p2.is_inside_tree():
 				struck += _stroke(p2, from, fwd, reach, half, DMG * mult * power * 0.5, r, 0)
@@ -135,7 +135,7 @@ func _carillon(p: Player, r: int, power: float) -> void:
 	var pid := p.get_instance_id()
 	for k in 3:
 		var ring := k                       # this ring's own index, kept for its timer
-		p.get_tree().create_timer(CAR_GAP * float(ring), false).timeout.connect(func() -> void:
+		p.get_tree().create_timer(CAR_GAP * float(ring), false, true).timeout.connect(func() -> void:
 			var p2 := instance_from_id(pid) as Player
 			if p2 == null or not p2.is_inside_tree():
 				return

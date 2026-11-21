@@ -291,7 +291,7 @@ func _snare() -> void:
 		BossKit.zone(get_parent(), at, 1.3, 22.0, {"by": self, "radius": 1.05, "spikes": "thorn"})
 	Vfx.arc(global_position + Vector3.UP * hp_bar_y * 0.5, c + Vector3.UP * 0.4, BossKit.THORN, 0.35, 0.4)
 	var eid := get_instance_id()
-	get_tree().create_timer(0.8, false).timeout.connect(func() -> void:
+	get_tree().create_timer(0.8, false, true).timeout.connect(func() -> void:
 		var me := instance_from_id(eid) as Thornwarden
 		if me != null and me.is_alive() and me._ward_t <= 0.0 and not me.rooted and me.is_on_floor() and (me._state == CHASE or me._state == RECOVER or me._state == IDLE):
 			me._leap_cd = 0.0

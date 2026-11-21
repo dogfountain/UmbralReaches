@@ -121,7 +121,7 @@ func _hook(p: Player, e: Node3D, k: int, r: int, power: float, from: Vector3) ->
 			if k == 0:
 				_drag_self(p, e)
 				var pid := p.get_instance_id()
-				p.get_tree().create_timer(0.45, false).timeout.connect(func() -> void:
+				p.get_tree().create_timer(0.45, false, true).timeout.connect(func() -> void:
 					var p2 := instance_from_id(pid) as Player
 					if p2 != null and p2.is_inside_tree():
 						_haul_shock(p2, power))
@@ -178,7 +178,7 @@ func _drag_self(p: Player, e: Node3D) -> void:
 	Chain.throw(p, e, 0.22)
 	var pid := p.get_instance_id()
 	var eid := e.get_instance_id()
-	p.get_tree().create_timer(0.16, false).timeout.connect(func() -> void:
+	p.get_tree().create_timer(0.16, false, true).timeout.connect(func() -> void:
 		_haul_self(instance_from_id(pid) as Player, instance_from_id(eid) as Node3D))
 
 

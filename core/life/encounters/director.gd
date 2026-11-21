@@ -239,7 +239,8 @@ func _after_planted() -> void:
 
 # --- the tick -----------------------------------------------------------------------------------
 
-func _process(delta: float) -> void:
+## The director's clock runs on the physics tick: its steps raise ambushes and tides on ground found by ray (physics on its own thread).
+func _physics_process(delta: float) -> void:
 	if not ready_done:
 		return
 	_acc += delta
@@ -396,7 +397,7 @@ func _wave(pos: Vector3) -> void:
 	var wave := _waves                      # one hunter a frame, as the ambushes rise (2-5 in one frame was an 8-15 ms hitch)
 	for k in spots.size():
 		if k > 0:
-			await get_tree().process_frame
+			await Phys.frame(get_tree())
 			if not is_inside_tree() or not tide_on:
 				return
 		var e := _make(String(pool[(k + wave) % pool.size()]), spots[k], tier, "deeper" if ng() > 0 else "tideborn")
@@ -522,7 +523,7 @@ func _rise(kind: String, spot: Vector3, tier: int, look: String) -> Enemy:
 	e.set_meta(&"enc_ambush", true)
 	e.sleep()                            # they rise first: a breath to see them
 	var eid := e.get_instance_id()
-	get_tree().create_timer(0.9, false).timeout.connect(func() -> void:
+	get_tree().create_timer(0.9, false, true).timeout.connect(func() -> void:
 		var e2 := instance_from_id(eid) as Enemy
 		if e2 != null:
 			e2.wake())
@@ -533,7 +534,7 @@ func _rise(kind: String, spot: Vector3, tier: int, look: String) -> Enemy:
 
 func _rise_later(plan: Array, tier: int) -> void:
 	for r: Array in plan:
-		await get_tree().process_frame
+		await Phys.frame(get_tree())
 		if not is_inside_tree():
 			return
 		_rise(String(r[0]), r[1] as Vector3, tier, String(r[2]))
@@ -818,7 +819,7 @@ func begin_deeper_night(reload: bool) -> void:
 	if reload and _player and is_inside_tree():
 		var path := get_tree().current_scene.scene_file_path if get_tree().current_scene else ""
 		if path != "":
-			await get_tree().create_timer(2.5).timeout
+			await get_tree().create_timer(2.5, true, true).timeout
 			if is_inside_tree() and get_tree().get_first_node_in_group(Groups.PLAYER) != null:   # re-found after the wait
 				Travel.go(path, RealmLayout.PLAYER_START, RealmLayout.start_yaw(), get_tree().get_first_node_in_group(Groups.PLAYER))
 

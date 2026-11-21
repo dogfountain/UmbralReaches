@@ -25,7 +25,7 @@ func _yield_if_spent() -> bool:
 	var covered := get_tree().get_first_node_in_group(&"loading_screen") != null
 	if Time.get_ticks_usec() - _slice < (SLICE_US * 6 if covered else SLICE_US):
 		return false
-	await get_tree().process_frame
+	await Phys.frame(get_tree())             # (the rays carry on in the physics window: physics runs on its own thread)
 	_slice = Time.get_ticks_usec()
 	return true
 
@@ -62,9 +62,9 @@ func _ready() -> void:
 		_realm_setup()
 		return
 	# streamed areas (the Ossuary's piers) build over the first seconds: map the banks twice
-	get_tree().create_timer(2.5, false).timeout.connect(_map_banks)
-	get_tree().create_timer(9.0, false).timeout.connect(_map_banks)
-	get_tree().create_timer(3.0, false).timeout.connect(_falls)
+	get_tree().create_timer(2.5, false, true).timeout.connect(_map_banks)
+	get_tree().create_timer(9.0, false, true).timeout.connect(_map_banks)
+	get_tree().create_timer(3.0, false, true).timeout.connect(_falls)
 
 
 const RIFT := "res://core/world/realm/realm_rift.gd"
@@ -81,10 +81,10 @@ func _realm_setup() -> void:
 		await get_tree().process_frame
 		t += get_process_delta_time()
 	var spec: Dictionary = root.get_meta("rift_lava", {})
-	await get_tree().create_timer(1.0, false).timeout
+	await get_tree().create_timer(1.0, false, true).timeout
 	_map_banks()
-	get_tree().create_timer(8.0, false).timeout.connect(_map_banks)
-	await get_tree().create_timer(0.5, false).timeout
+	get_tree().create_timer(8.0, false, true).timeout.connect(_map_banks)
+	await get_tree().create_timer(0.5, false, true).timeout
 	if spec.has("cool"):
 		_cooling(spec.cool, spec.get("glows", []))
 	if spec.has("falls"):
@@ -253,14 +253,29 @@ func _map_banks_run() -> void:
 		print("LAVA banks unchanged %dx%d (%d ms of rays)" % [w, h, (Time.get_ticks_usec() - t0) / 1000])
 		return
 	_last_solid = solid
-	# two-pass chamfer distance transform (cells), then normalised to REACH
+	# the distance field is plain data: it is worked out on a worker thread while the frames go on (it was sliced over
+	# ~20 frames of the main thread)
+	var out: Array = [null]
+	var task := WorkerThreadPool.add_task(func() -> void: out[0] = _bank_field(solid, w, h), false, "lava banks")
+	while not WorkerThreadPool.is_task_completed(task):
+		await get_tree().process_frame
+	WorkerThreadPool.wait_for_task_completion(task)
+	if not is_inside_tree():
+		return
+	var img := Image.create_from_data(w, h, false, Image.FORMAT_L8, out[0] as PackedByteArray)
+	_mat.set_shader_parameter("bank_tex", ImageTexture.create_from_image(img))
+	print("LAVA banks mapped %dx%d in %d ms" % [w, h, (Time.get_ticks_usec() - t0) / 1000])
+
+
+## The banks' distance field: a two-pass chamfer distance transform over the solid cells, normalised to REACH, as bytes
+## (truncated, as set_pixel did). Pure data: runs on a worker thread.
+static func _bank_field(solid: PackedByteArray, w: int, h: int) -> PackedByteArray:
 	var big := 1.0e6
 	var d := PackedFloat32Array()
 	d.resize(w * h)
 	for k in w * h:
 		d[k] = 0.0 if solid[k] == 1 else big
 	for j in h:
-		await _yield_if_spent()
 		for i in w:
 			var k := j * w + i
 			if i > 0: d[k] = minf(d[k], d[k - 1] + 1.0)
@@ -268,7 +283,6 @@ func _map_banks_run() -> void:
 			if i > 0 and j > 0: d[k] = minf(d[k], d[k - w - 1] + 1.414)
 			if i < w - 1 and j > 0: d[k] = minf(d[k], d[k - w + 1] + 1.414)
 	for j in range(h - 1, -1, -1):
-		await _yield_if_spent()
 		for i in range(w - 1, -1, -1):
 			var k := j * w + i
 			if i < w - 1: d[k] = minf(d[k], d[k + 1] + 1.0)
@@ -279,10 +293,8 @@ func _map_banks_run() -> void:
 	px.resize(w * h)
 	var to_byte := 255.0 * CELL / REACH
 	for k in w * h:
-		px[k] = int(clampf(d[k] * to_byte, 0.0, 255.0))         # truncates, as set_pixel did
-	var img := Image.create_from_data(w, h, false, Image.FORMAT_L8, px)
-	_mat.set_shader_parameter("bank_tex", ImageTexture.create_from_image(img))
-	print("LAVA banks mapped %dx%d in %d ms" % [w, h, (Time.get_ticks_usec() - t0) / 1000])
+		px[k] = int(clampf(d[k] * to_byte, 0.0, 255.0))
+	return px
 
 
 func _embers() -> void:

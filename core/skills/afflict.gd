@@ -158,7 +158,7 @@ static func hold(e: Node, kind: StringName, ms: int) -> void:
 	e.set_meta(StringName("%s_until" % kind), Time.get_ticks_msec() + ms)
 	_settle(e)
 	var eid := e.get_instance_id()
-	e.get_tree().create_timer(float(ms) / 1000.0 + 0.05, false).timeout.connect(func() -> void:
+	e.get_tree().create_timer(float(ms) / 1000.0 + 0.05, false, true).timeout.connect(func() -> void:
 		var e2 := instance_from_id(eid) as Node
 		if e2 != null and is_instance_valid(e2):
 			_settle(e2))
@@ -349,7 +349,7 @@ func _stop_fx(r: Dictionary, key: String) -> void:
 	var fx: Variant = r.get(key)
 	if fx != null and is_instance_valid(fx):
 		(fx as GPUParticles3D).emitting = false
-		get_tree().create_timer(1.0, false).timeout.connect((fx as Node).queue_free)
+		get_tree().create_timer(1.0, false, true).timeout.connect((fx as Node).queue_free)
 	r[key] = null
 
 

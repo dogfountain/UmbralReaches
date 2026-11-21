@@ -375,6 +375,7 @@ func _escort_later(key: String, at: Vector3, tier: int, kinds: Array, esc: Array
 	for i in range(from, kinds.size()):
 		for _f in 3:
 			await get_tree().process_frame
+		await Phys.window(get_tree())            # (its ring is found by ray)
 		if not is_inside_tree() or not is_same(escorts.get(key), esc) or not is_instance_valid(nodes.get(key)):
 			if is_same(_filling.get(key), esc):
 				_filling.erase(key)

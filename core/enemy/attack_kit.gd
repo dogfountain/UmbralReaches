@@ -47,13 +47,13 @@ static func zone(e: Enemy, at: Vector3, delay: float, gloom: float, opts := {}) 
 	if release > 0.0:
 		e.track_move(mi)
 		if release < delay:
-			tree.create_timer(release, false).timeout.connect(func() -> void:
+			tree.create_timer(release, false, true).timeout.connect(func() -> void:
 				var en := instance_from_id(eid) as Enemy
 				var m := instance_from_id(mid) as MeshInstance3D
 				if en != null and m != null:
 					en.untrack_move(m))
 	var on_land: Callable = opts.get("on_land", Callable())
-	tree.create_timer(delay, false).timeout.connect(func() -> void:
+	tree.create_timer(delay, false, true).timeout.connect(func() -> void:
 		if instance_from_id(mid) == null:
 			return
 		var e2 := instance_from_id(eid) as Enemy

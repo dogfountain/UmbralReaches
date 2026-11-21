@@ -148,7 +148,8 @@ static func _extras(e: Enemy, on: bool) -> void:
 
 # --- the builder: one a claimed frame, the nearest first -------------------------------------------------------------
 
-func _process(dt: float) -> void:
+## (on the physics tick: what it builds is set on ground found by ray, and physics runs on its own thread)
+func _physics_process(dt: float) -> void:
 	if OFF or director == null or not bool(director.ready_done):
 		return
 	if get_tree().get_first_node_in_group(&"loading_screen") != null:

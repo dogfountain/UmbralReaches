@@ -40,7 +40,7 @@ func _implode(p: Player) -> void:
 	SpellFx.implosion(feet, pull_r)
 	p.kick(0.4)
 	var pid := p.get_instance_id()
-	p.get_tree().create_timer(0.35, false).timeout.connect(func() -> void:
+	p.get_tree().create_timer(0.35, false, true).timeout.connect(func() -> void:
 		var p2 := instance_from_id(pid) as Player
 		if p2 != null and p2.is_inside_tree():
 			_detonate(p2))
@@ -109,7 +109,7 @@ func _detonate(p: Player) -> void:
 		Combo.note("DETONATION", p.global_position + Vector3.UP * 2.6, Color(0.85, 0.55, 1.0), "%d Marks" % marks_total)
 	if int(DB.get_mod("nova", 0)) >= 1:
 		var pid := p.get_instance_id()
-		p.get_tree().create_timer(ECHO_DELAY, false).timeout.connect(func() -> void:
+		p.get_tree().create_timer(ECHO_DELAY, false, true).timeout.connect(func() -> void:
 			var p2 := instance_from_id(pid) as Player
 			if p2 != null and p2.is_inside_tree():
 				_echo(p2, r, undertow, power))
@@ -146,7 +146,7 @@ func _motes(p: Player, e: Enemy, marks: int) -> void:
 	for k in marks:
 		var delay := 0.12 + 0.08 * float(k)
 		var pid := p.get_instance_id()
-		p.get_tree().create_timer(delay, false).timeout.connect(func() -> void:
+		p.get_tree().create_timer(delay, false, true).timeout.connect(func() -> void:
 			var p2 := instance_from_id(pid) as Player
 			if p2 == null:
 				return

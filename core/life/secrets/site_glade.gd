@@ -197,7 +197,7 @@ static func listen(c: Vector3) -> void:
 	var tree := Engine.get_main_loop() as SceneTree
 	for i in PHRASE.size():
 		var idx: int = PHRASE[i]
-		tree.create_timer(0.3 + 0.75 * float(i), false).timeout.connect(func() -> void:
+		tree.create_timer(0.3 + 0.75 * float(i), false, true).timeout.connect(func() -> void:
 			_flash(idx)
 			if idx < _mouths.size() and is_instance_valid(_mouths[idx]):
 				Kit.play(TONES[idx], _mouths[idx].global_position, -2.0))
@@ -259,7 +259,7 @@ static func sing(idx: int, at: Vector3) -> void:
 	State.mark("solved", "singing")
 	var tree := Engine.get_main_loop() as SceneTree
 	for i in 4:
-		tree.create_timer(0.7 + 0.08 * float(i), false).timeout.connect(func() -> void:
+		tree.create_timer(0.7 + 0.08 * float(i), false, true).timeout.connect(func() -> void:
 			if i < _mouths.size() and is_instance_valid(_mouths[i]):
 				Kit.play(TONES[i], _mouths[i].global_position, 0.0))
 	State.toast("The stones sing it back, all together. Lights wake in the grass, and a root-lid slides aside.")

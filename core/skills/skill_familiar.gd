@@ -91,7 +91,7 @@ func cast(book: SkillBook, _charge: float) -> bool:
 		bound.append(s)
 	if anchor != null:
 		var life_max := LIFE + VIGIL_LIFE + (6.0 if jar else 0.0) + 2.0
-		anchor.get_tree().create_timer(life_max, false).timeout.connect(func() -> void:
+		anchor.get_tree().create_timer(life_max, false, true).timeout.connect(func() -> void:
 			if is_instance_valid(anchor):
 				anchor.queue_free())
 	var at := p.global_position + Vector3.UP * 1.6

@@ -50,7 +50,7 @@ static func _word(words: Array, n: int) -> String:
 
 
 static func _later(boss: Node, t: float, line: String, step: int, strike: bool) -> void:
-	boss.get_tree().create_timer(t, true).timeout.connect(func() -> void:
+	boss.get_tree().create_timer(t, true, true).timeout.connect(func() -> void:
 		if not is_instance_valid(boss) or not boss.is_inside_tree():
 			return
 		BossKit.emote(boss, line, BossKit.EMOTE_COL)

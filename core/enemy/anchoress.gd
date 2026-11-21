@@ -133,7 +133,7 @@ func on_engaged(arena: Node) -> void:
 		"break":
 			line = "\"The wall.\" She turns, and there is no wall to turn to. The sky is over her head for the first time in nine winters, and she is afraid of it."
 	hp = float(max_hp)
-	get_tree().create_timer(0.3, false).timeout.connect(func() -> void:
+	get_tree().create_timer(0.3, false, true).timeout.connect(func() -> void:
 		if is_instance_valid(self) and is_alive():
 			BossKit.emote(self, line))
 
@@ -271,7 +271,7 @@ func _swing(turn: float) -> void:
 
 
 func _double_swing() -> void:
-	get_tree().create_timer(1.35, false).timeout.connect(_second_swing)
+	get_tree().create_timer(1.35, false, true).timeout.connect(_second_swing)
 
 
 func _second_swing() -> void:
@@ -301,7 +301,7 @@ func _howl(dur: float) -> void:
 
 ## The blow lands `after` seconds from now (the anchor at the end of its swing, the stamp of the rockfall).
 func _strike_after(after: float) -> void:
-	get_tree().create_timer(after, false).timeout.connect(_rig_strike)
+	get_tree().create_timer(after, false, true).timeout.connect(_rig_strike)
 
 
 func _rig_strike() -> void:

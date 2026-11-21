@@ -150,7 +150,7 @@ func _tell(t: float) -> void:
 
 
 func _strike_after(after: float) -> void:
-	get_tree().create_timer(after, false).timeout.connect(_rig_strike)
+	get_tree().create_timer(after, false, true).timeout.connect(_rig_strike)
 
 
 func _rig_strike() -> void:

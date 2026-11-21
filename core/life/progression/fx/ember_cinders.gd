@@ -26,7 +26,7 @@ static func throw(at: Vector3, spell_power: float, dir: Vector3) -> void:
 	c.name = "EmberCinders"
 	c.power = spell_power
 	c._from = at + Vector3.UP * 0.4
-	var space := (host as Node).get_viewport().world_3d.direct_space_state if host is Node and (host as Node).get_viewport() else null
+	var space := Phys.space(host as Node) if host is Node else null
 	var fwd := Vector3(dir.x, 0.0, dir.z)
 	var base_a := atan2(fwd.x, fwd.z) if fwd.length() > 0.1 else randf() * TAU
 	for k in COUNT:
@@ -80,7 +80,7 @@ func _physics_process(delta: float) -> void:
 			for ch in o.get_children():
 				if ch is GPUParticles3D:
 					(ch as GPUParticles3D).emitting = false
-		get_tree().create_timer(0.8, false).timeout.connect(queue_free)
+		get_tree().create_timer(0.8, false, true).timeout.connect(queue_free)
 
 
 func _land(at: Vector3) -> void:

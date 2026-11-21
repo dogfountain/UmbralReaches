@@ -89,7 +89,7 @@ static func warm(host: Node, stage := -1, boss := &"") -> void:
 		host.add_child(sp)
 		sp.global_position = at
 		sp.scale = Vector3.ONE * 0.01
-		host.get_tree().create_timer(0.3, false).timeout.connect(sp.queue_free)
+		host.get_tree().create_timer(0.3, false, true).timeout.connect(sp.queue_free)
 	if stage >= 0 and stage != 4:
 		return
 	Vfx.burst(at, BONE, {"count": 4, "life": 0.3, "speed": Vector2(0.1, 0.2), "size": 0.01, "gravity": -6.0, "ring": 0.02})
@@ -122,11 +122,11 @@ static func warm_rig(host: Node, script: GDScript) -> void:
 	var cam := host.get_viewport().get_camera_3d()
 	e.global_position = (cam.global_position - cam.global_basis.z * 3.0) if cam != null else Vector3(0.0, 1.0, 0.0)
 	var eid := e.get_instance_id()
-	host.get_tree().create_timer(0.25, false).timeout.connect(func() -> void:
+	host.get_tree().create_timer(0.25, false, true).timeout.connect(func() -> void:
 		var e2 := instance_from_id(eid) as Enemy
 		if e2 != null:
 			e2.visible = true)               # the first draw (pipelines for the boss shader) is its own frame
-	host.get_tree().create_timer(0.65, false).timeout.connect(e.queue_free)
+	host.get_tree().create_timer(0.65, false, true).timeout.connect(e.queue_free)
 
 
 ## One dominant telegraph at a time: the zone landing soonest draws at full strength, ones landing
@@ -172,7 +172,7 @@ static func zone(host: Node, at: Vector3, delay: float, gloom: float, opts := {}
 		by.track_move(mi)
 	# timers hold ids, never nodes: a freed capture prints "Lambda capture was freed" at call time
 	var hid := host.get_instance_id()
-	host.get_tree().create_timer(delay, false).timeout.connect(func() -> void:
+	host.get_tree().create_timer(delay, false, true).timeout.connect(func() -> void:
 		var h := instance_from_id(hid) as Node
 		if h == null or not h.is_inside_tree():
 			return
@@ -386,7 +386,7 @@ static func summon_spread(host: Node, script: GDScript, at: Vector3, n: int, rin
 	var tree := host.get_tree()
 	for i in n:
 		if i > 0:
-			await tree.process_frame
+			await Phys.frame(tree)               # (each rises on ground found by ray)
 			if not is_instance_valid(host) or not host.is_inside_tree():
 				return
 		var e := _summon_one(host, script, at, TAU * float(i) / float(n) + randf() * 0.4, ring, owner_id)
@@ -490,7 +490,7 @@ static func intro(e: Enemy, col: Color, dur := INTRO) -> void:
 		e._set_state(Enemy.RECOVER)
 		e._state_t = -(dur - e.recover_time)
 	var eid := e.get_instance_id()
-	e.get_tree().create_timer(dur * 0.67, false).timeout.connect(func() -> void:
+	e.get_tree().create_timer(dur * 0.67, false, true).timeout.connect(func() -> void:
 		var e2 := instance_from_id(eid) as Enemy
 		if e2 != null and e2.is_alive():
 			roar(e2, "", col))
@@ -611,7 +611,7 @@ static func transition(e: Enemy, line: String, col: Color, dur := 1.4) -> void:
 	Sfx.play_stream(Synth.get_stream("stagger"), at, 2.0, 0.55)
 	e.say("stagger", at, 1.0, 1.0)
 	var eid := e.get_instance_id()
-	e.get_tree().create_timer(dur * 0.55, false).timeout.connect(func() -> void:
+	e.get_tree().create_timer(dur * 0.55, false, true).timeout.connect(func() -> void:
 		var e2 := instance_from_id(eid) as Enemy
 		if e2 != null and e2.is_alive():
 			roar(e2, line, col))
@@ -675,7 +675,7 @@ static func fall(e: Enemy) -> void:
 	Vfx.burst(mid, Color(1.8, 1.4, 0.8), {"count": 70, "life": 1.4, "speed": Vector2(2.0, 8.0), "size": 0.07, "gravity": 1.2, "trail": 0.1})
 	Vfx.light(mid, Color(1.0, 0.8, 0.5), 6.0, 16.0, 1.2)
 	Sfx.play_stream(Synth.get_stream("stagger"), mid, 4.0, 0.5)
-	tree.create_timer(0.9, false).timeout.connect(func() -> void:
+	tree.create_timer(0.9, false, true).timeout.connect(func() -> void:
 		Sfx.play("res://art/audio/ward_chime.wav", at, 5.0)
 		Vfx.ring(at + Vector3.UP * 0.1, 18.0, Color(1.4, 1.2, 0.8), 1.6, 0.05, Vector3.UP, 1.2)
 		var pl := tree.get_first_node_in_group(Groups.PLAYER) as Player
@@ -700,7 +700,7 @@ static func cast(e: Enemy, cast_name: String, time: float, interruptible := fals
 		# another timed cast holds the bar (a lash during a mending): this one goes unshown, never lost
 		if done.is_valid():
 			var eid := e.get_instance_id()
-			e.get_tree().create_timer(time, false).timeout.connect(func() -> void:
+			e.get_tree().create_timer(time, false, true).timeout.connect(func() -> void:
 				var who := instance_from_id(eid) as Enemy
 				if who != null and is_instance_valid(who) and who.is_alive():
 					done.call())
