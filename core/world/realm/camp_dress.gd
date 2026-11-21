@@ -87,7 +87,7 @@ func _run(host: Node3D, camps: Array) -> void:
 		if _dress(c):
 			done += 1
 		if (done + _skipped) % 5 == 4:
-			await tree.process_frame
+			await Phys.frame(tree)                   # (the dress carries on in the physics window: its rays)
 			if not is_instance_valid(root):
 				return                              # the night was freed (a rebuild, a test's teardown) while this waited
 	if not is_instance_valid(root):
@@ -113,7 +113,7 @@ func _run(host: Node3D, camps: Array) -> void:
 			gi.visibility_range_end = NEAR_END
 			gi.visibility_range_end_margin = 12.0
 			gi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
-		await tree.process_frame
+		await Phys.frame(tree)
 	MeshMerge.forget()                            # (the bake's copies of the props' arrays: nothing reads them again)
 	if not is_instance_valid(root):
 		return

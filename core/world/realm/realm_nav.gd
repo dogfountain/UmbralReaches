@@ -121,7 +121,7 @@ static func build(root: Node) -> void:
 	root.tree_exiting.connect(_finish_task, CONNECT_ONE_SHOT)
 	var tree := root.get_tree()
 	while not done[0] and Time.get_ticks_msec() - t0 < WAIT_MS:
-		await tree.process_frame
+		await Phys.frame(tree)                       # (the install's stitch rays run in the physics window)
 	if done[0]:
 		_finish_task()
 		_install(root, nms, t0, key, true)
@@ -144,7 +144,7 @@ static func _finish_task() -> void:
 static func _land_late(root: Node, nms: Array[NavigationMesh], done: Array, t0: int, key: String) -> void:
 	var tree := root.get_tree()
 	while not done[0]:
-		await tree.create_timer(0.5, false).timeout
+		await tree.create_timer(0.5, false, true).timeout
 		if not is_instance_valid(root) or not root.is_inside_tree():
 			return
 	_finish_task()

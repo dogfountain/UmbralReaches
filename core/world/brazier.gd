@@ -208,7 +208,23 @@ func spawn_point() -> Vector3:
 	var front := global_position + global_basis * Vector3(0.0, 0.3, 1.8)
 	if not is_inside_tree():
 		return front
-	var space := get_world_3d().direct_space_state
+	var space := Phys.try_space(self)
+	if space == null:
+		# outside the physics window (physics on its own thread): the point last found in it for this placement
+		if _sp_at != Vector3.INF and _sp_xf.is_equal_approx(global_transform):
+			return _sp_at
+		Phys.at_tick(spawn_point)
+		return _sp_at if _sp_at != Vector3.INF else front
+	_sp_xf = global_transform
+	_sp_at = _find_spawn_point(space, front)
+	return _sp_at
+
+
+var _sp_at := Vector3.INF                ## spawn_point() as last found in the physics window, for _sp_xf
+var _sp_xf := Transform3D()
+
+
+func _find_spawn_point(space: PhysicsDirectSpaceState3D, front: Vector3) -> Vector3:
 	var excl: Array[RID] = []
 	for c in find_children("*", "CollisionObject3D", true, false):
 		excl.append((c as CollisionObject3D).get_rid())

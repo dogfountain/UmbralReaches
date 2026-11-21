@@ -159,15 +159,16 @@ static func build(root: Node) -> void:
 	await _run("bosses", root)
 	t = Time.get_ticks_usec()
 	_mark("tavern")
-	await root.get_tree().process_frame     # let the loading screen draw this step
+	await Phys.frame(root.get_tree())       # let the loading screen draw this step
 	await Tavern.prewarm_rigs(root)
+	await Phys.window(root.get_tree())      # (the rigs' wait ends on a drawn frame: the Keg's rays run in the physics window)
 	Tavern.build(root)
 	prof_add("stage: tavern", t)
 	await _run("lore", root)
 	await _run("wonders", root)
 	t = Time.get_ticks_usec()
 	_mark("stamp")
-	await root.get_tree().process_frame     # let the loading screen draw this step
+	await Phys.frame(root.get_tree())       # let the loading screen draw this step
 	await TerrainStamp.apply(root)
 	prof_add("stage: terrain stamp", t)
 	# the village's people are done before the wood grows (their threads would slow it past its budget)
@@ -175,7 +176,7 @@ static func build(root: Node) -> void:
 	await _run("flora", root)
 	t = Time.get_ticks_usec()
 	_mark("summit")
-	await root.get_tree().process_frame     # let the loading screen draw this step
+	await Phys.frame(root.get_tree())       # let the loading screen draw this step
 	SummitDress.dress(root)
 	prof_add("stage: summit dress", t)
 	await _run("assets", root)
@@ -186,6 +187,7 @@ static func build(root: Node) -> void:
 	await _run("lamps", root)
 	t = Time.get_ticks_usec()
 	await TerrainStamp.settle(root)              # the ground yields to the floors as built (after every building and its dress, before the nav)
+	await Phys.window(root.get_tree())
 	FinalSeat.settle(root)                       # props that stood on the ground before the settle moved it
 	var wk: Variant = load("res://core/world/realm/wonders/r39/kit_batches.gd")        # (by path: no preload cycle through the kits)
 	print("WONDER_KIT seated props baked by material: %d draws fewer; far fires gathered by cell: %d batches fewer" % [wk.merge_seated(root), wk.merge_far_fires(root)])
@@ -193,6 +195,7 @@ static func build(root: Node) -> void:
 	TerrainStamp.release()                       # the build's copy of the terrain (ground_at() stops answering)
 	prof_add("stage: terrain settle", t)
 	await _run("nav", root)                      # after every collider is in; waits a bounded time for the bake
+	await Phys.window(root.get_tree())
 	t = Time.get_ticks_usec()
 	var pois := root.get_node_or_null("RealmPois")
 	if pois != null:
@@ -207,6 +210,8 @@ static func build(root: Node) -> void:
 	print("FADE_GUARD %d ranged meshes pushed out and faded after the build" % FadeGuard.sweep(root))
 	preload("res://core/world/realm/terrain_tiles.gd").attach(root)   # the terrain drawn and moon-shadowed in culled tiles
 	print("PLACEMENT %d skipped" % PlacementLog.entries.size())
+	for b: Node in root.get_tree().get_nodes_in_group(Groups.BRAZIER):
+		(b as Brazier).spawn_point()               # found on the ground as built, in the physics window: kept for a call outside it
 	root.set_meta("realm_done", true)              # waiters (camps, tests) can key on this
 	print(PlacementCache.summary())
 	print("REALM built in %d ms" % (Time.get_ticks_msec() - t0))
@@ -219,7 +224,7 @@ static func build(root: Node) -> void:
 static func _run(id: String, root: Node) -> void:
 	_mark(id)
 	if id != "land":                            # land first, before main.gd's _ready carries on
-		await root.get_tree().process_frame     # let the loading screen draw this step
+		await Phys.frame(root.get_tree())       # let the loading screen draw this step; the module runs in the physics window
 	if not module_on(id):
 		print("REALM skip ", id, " (--realm-modules)")
 		return
@@ -236,4 +241,5 @@ static func _run(id: String, root: Node) -> void:
 	await s.call("build", root)
 	prof_add("module: " + id, tu)
 	print("REALM %s in %d ms" % [id, Time.get_ticks_msec() - t])
+	await Phys.window(root.get_tree())          # a module may end on a drawn frame: what follows it rays the world in the physics window
 

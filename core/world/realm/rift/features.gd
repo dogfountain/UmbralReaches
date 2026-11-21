@@ -62,7 +62,7 @@ func build(root: Node, host: Node3D) -> void:
 		_lava_rock()
 		_commit(host)
 		_dress(host)
-	await root.get_tree().process_frame
+	await Phys.frame(root.get_tree())         # (the ash, fissures and vents are set on the ground by ray: in the physics window)
 	_ash_fields(host)
 	_fissures(host)
 	_vents(host)

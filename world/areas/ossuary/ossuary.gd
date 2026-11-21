@@ -888,6 +888,7 @@ func _count_cut() -> void:
 	k.commit(host, "CountCutBody")
 	while is_inside_tree() and root and not root.has_meta("realm_done") and Time.get_ticks_msec() - t0 < 180000:
 		await get_tree().process_frame
+	await Phys.window(get_tree())                # (the skirt below is set by ray)
 	var hole: Array = []
 	var n := punch_terrain(root, OssFrame.wrect(Rect2(COUNT_DOOR_X - 0.6, z0 + 0.2, 4.6, z1 - z0 - 0.4)), hole)
 	var skirt := 0.0
