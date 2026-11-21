@@ -17,8 +17,10 @@ with no runs in between, then measure once (the same plain tour and `--stress=2`
       new pieces at the two worst views; `--hitches` at the four in the tour's order
 - [x] fixes built (no runs between; a headless import for the new script's uid and a headless parse of every changed
       script, `tools/lint.sh` clean)
-- [ ] measured once: the `--stress=2` tour, then the plain tour (`<S>/after/`)
-- [ ] tests: not run here (the lead runs the one suite)
+- [x] measured: the `--stress=2` tour and the plain tour (`<S>/after/`), round two, then the final set beside the fps
+      pass's own build run the same evening (`<S>/final/`), and a census of both builds at the four views
+- [ ] tests: not run here (the lead runs the one suite; the 86 tests `tools/code_graph.py impact` names for the changed
+      files are listed in the report)
 
 ## The deployed run against the fps pass (the brief's table, `tour_final/tour_plain.log`)
 
@@ -179,8 +181,38 @@ A bug the final set found: the camp props' GenCache key carried the material's i
 missed, rebuilt the 133 LOD chains (camp dress 5.2 s against ~4 s) and wrote 133 new cache files; the `--stress=2` tour's
 first four views, run seconds after those writes, read 9-10 fps under the earlier sets on the same triangles and draws, and
 the rest ran 1-3 fps under. Fixed (the key is the pieces, the format and their places), checked by two short loads (the
-second writes nothing), and the branch's plain and `--stress=2` tours run again after a pause (`final/tour_plain.log`,
-`final/stress2_b.log`).
+second writes nothing: 141 files, then 0; camp dress 5.1 s -> 3.6 s), and the branch's plain and `--stress=2` tours run
+again after a pause (`final/tour_plain.log`, `final/stress2_b.log`), the reference's `--stress=2` just before them.
+
+| view | fps: fps pass / deployed / ref today / final | 1% low | scripts ms | render-cpu ms | draws | --stress=2 fps: fps pass / deployed / ref today / final |
+|---|---|---|---|---|---|---|
+| r_spawn_west | 110.6 / 99.7 / 106.5 / 103.4 | 81.2 / 64.2 / 80.9 / 80.5 | 2.47 / 2.89 / 2.58 / 2.69 | 2.51 / 2.70 / 2.52 / 2.59 | 2170 / 2263 / 2116 / 2193 | 81.1 / 74.5 / 68.1 / 69.9 |
+| r_orchard_save | 119.0 / 102.8 / 109.9 / 107.3 | 85.3 / 73.8 / 83.4 / 77.1 | 2.06 / 2.42 / 2.19 / 2.30 | 2.24 / 2.49 / 2.23 / 2.37 | 1884 / 2097 / 1876 / 1968 | 69.4 / 63.7 / 58.1 / 60.1 |
+| t_reedholm | 129.3 / 112.8 / 116.3 / 115.1 | 106.1 / 89.7 / 97.2 / 100.3 | 1.78 / 1.93 / 1.85 / 1.89 | 2.33 / 2.52 / 2.29 / 2.41 | 1963 / 2126 / 1937 / 2039 | 77.4 / 75.2 / 70.8 / 74.4 |
+| r_downs_w_n | 126.5 / 109.6 / 113.4 / 111.2 | 93.2 / 85.9 / 92.0 / 90.4 | 1.90 / 2.17 / 2.06 / 2.14 | 2.18 / 2.37 / 2.21 / 2.32 | 1859 / 1981 / 1828 / 1927 | 78.2 / 76.4 / 67.0 / 72.2 |
+
+Means over the 46 views all runs share (fps, 1% low, scripts, render CPU, draws): deployed 116.8 / 96.9 / 1.86 / 2.05 /
+1425; reference today 117.4 / 97.7 / 1.79 / 1.88 / 1308; final 116.7 / 96.1 / 1.83 / 1.99 / 1365 (the final run had five
+dips the first after set did not, r_summit_back 109.9, r_henge 112.2, fr_kings_barrows 112.8, fr_cairns 113.7,
+fr_drowned_nave 115.1, all with 1% lows of 65-84 on unchanged draws: the machine's; over the other 41 views deployed 116.5, reference 117.6, final
+117.2).
+The path: deployed 115.1 / 85.8 / 1.97 / 2.07 / 1102; reference 117.6 / 91.4 / 1.82 / 1.86 / 989; first after set 117.7 /
+96.5 / 1.81 / 1.95 / 1049; final 114.5 / 81.4 / 1.98 / 2.03 / 1047 (the same draws as the first after set; the path is the
+noisiest number today). `--stress=2` over 46 views: deployed 71.7, reference today 69.6, final 71.6 (path 69.1 / 70.5 /
+68.5); the stress runs move 3-9 fps a view run to run today (the reference's own spawn read 68.1 against the fps pass's 81.1).
+
+So against the deployed run: draws -60 a view (-54 to -129 at the four), render CPU -0.06 (-0.05 to -0.12 at the four),
+scripts -0.03 (-0.03 to -0.20), fps +1.6 to +4.5 at the four. Against the fps pass's build on the same machine the same
+evening, what is still over at the four views: draws +77 / +92 / +102 / +99, render CPU +0.07 / +0.14 / +0.12 / +0.11,
+scripts +0.11 / +0.11 / +0.04 / +0.08, fps -1.2 to -3.1. The targets (draws, render CPU and scripts at or under the fps
+pass's) are not met at the four views.
+
+What the rest is (`final/census_ref.log` against `final/census_fin.log`, visible draws, the fps pass's build -> final):
+CampDress 0 -> 22 / 53 / 35 / 46 (spawn, orchard, Reedholm, downs; +3 / +2 / +10 / 0 shadow draws), the gathered far fires
+(FarFires, P7) 0 -> 4 / 16 / 10 at the orchard, the downs and Reedholm (they were in other rows before), ThornHenge +14 at
+the orchard and +6 at Reedholm (the raid room's great stones and walls), the abbey +10 at Reedholm, the moon's shadow +13
+to +17 (the merged camp props and the new content casting), WorldEvents +13 at the downs (an event in view). Every one of
+them is content added since the fps pass, now at its fewest draws without a visible change by what this lane built.
 
 ## Not done, and why
 
