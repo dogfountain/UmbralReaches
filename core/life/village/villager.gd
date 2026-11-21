@@ -28,6 +28,7 @@ const Voice := preload("res://core/npc/npc_voice.gd")
 ## (the seller calls her wares, people at a fire murmur, the mourner mutters, idlers talk to themselves)
 const CHATTY := {"sell": [7.0, 2.4, -9.0], "warm": [11.0, 2.6, -14.0], "mourn": [13.0, 2.0, -17.0], "idle": [19.0, 1.3, -16.0], "chat": [4.2, 2.6, -13.0]}
 const B_LID := 15
+const GIVE_WAY := 4.0                   ## s blocked by a standing villager with no clear side to step to before it squeezes past (_walk; 21 Nov: Fennick stood for ever at the cart)
 ## gait by age: [thigh swing (rad), swing-phase knee fold (rad), pelvis bob (m), arm swing (rad)]
 const GAITS := {"old": [0.26, 0.6, 0.011, 0.16], "child": [0.44, 1.05, 0.024, 0.42], "teen": [0.4, 0.95, 0.02, 0.34], "adult": [0.36, 0.88, 0.02, 0.3]}
 ## acts that take the body low: eased in and out slowly (sitting down, kneeling, crouching)
@@ -317,14 +318,14 @@ func _walk_to(node: String) -> void:
 	if at_node == node or not village.nav.has(node):
 		_arrived()
 		return
-	var from := at_node if at_node != "" and village.nav.has(at_node) else String(village.nav.nearest(global_position))
+	var from := at_node if at_node != "" and village.nav.has(at_node) else String(village.nav.nearest_clear(global_position, [body.get_rid() if body else RID()] as Array[RID]))
 	path = village.nav.path(from, node)
 	if path.size() < 2:
 		# unreachable: jump there unseen rather than walk through a wall
 		_place(node)
 		_arrived()
 		return
-	path_i = 1
+	path_i = 1 if from == at_node else 0          # (taken up between nodes: to the first node first, not across to the leg beyond it)
 	state = "walk"
 	at_node = ""
 	_blocked = 0.0
@@ -535,7 +536,7 @@ func _walk(dt: float) -> void:
 	var dir := Vector3(to.x, 0, to.z).normalized() if flat.length() > 0.001 else Vector3.FORWARD
 	# the wanderer (or another villager) in the way: stop, look, then step aside if it is clear
 	var block := _blocker(dir)
-	if block != Vector3.INF:
+	if block != Vector3.INF and (_blocked < GIVE_WAY or _side_to != 0.0 or block == _player_pos()):
 		_blocked += dt
 		looked_at = block
 		walk_amt = move_toward(walk_amt, 0.0, dt * 4.0)
@@ -548,7 +549,7 @@ func _walk(dt: float) -> void:
 		if _side_to == 0.0 or _blocked < 0.9:
 			yaw = lerp_angle(yaw, _yaw_to(block), minf(1.0, dt * 3.0))
 			return
-	else:
+	elif block == Vector3.INF:                # (blocked past GIVE_WAY by a standing villager with no clear side: on, past it)
 		_blocked = 0.0
 		looked_at = Vector3.INF
 	var v := speed * hurry * (0.55 if walk_amt < 0.5 else 1.0)

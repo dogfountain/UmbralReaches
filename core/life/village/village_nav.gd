@@ -241,6 +241,29 @@ func nearest(p: Vector3) -> String:
 	return best
 
 
+## nearest(), but the nearest of the closest few whose straight line from `p` is clear (a walk taken up between nodes, after a
+## phase's turn: the nearest was the ash-wife's own spot, and the line to it ran through her cart; village_test, 21 Nov).
+## `ex`: the walker's own body. The nearest whatever if none is.
+func nearest_clear(p: Vector3, ex: Array[RID]) -> String:
+	if _space == null:
+		return nearest(p)
+	var ids: Array = nodes.keys().filter(func(id: String) -> bool: return edges.has(id))
+	ids.sort_custom(func(a: String, b: String) -> bool:
+		return Vector2(nodes[a].x - p.x, nodes[a].z - p.z).length_squared() < Vector2(nodes[b].x - p.x, nodes[b].z - p.z).length_squared())
+	for id: String in ids.slice(0, 5):
+		var q: Vector3 = nodes[id]
+		var n := ceili(Vector2(q.x - p.x, q.z - p.z).length() / STEP)
+		var ok := true
+		for j in range(1, n + 1):
+			var at := p.lerp(q, float(j) / float(n))
+			if not clear_ex(Vector3(at.x, floor_at(at.x, at.z), at.z), ex):
+				ok = false
+				break
+		if ok:
+			return id
+	return nearest(p)
+
+
 ## Node ids from a to b (inclusive), [] if unreachable.
 func route(a: String, b: String) -> Array[String]:
 	var out: Array[String] = []

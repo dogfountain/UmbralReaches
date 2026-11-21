@@ -388,7 +388,11 @@ func _briar_run(parts: Array, rng: RandomNumberGenerator, xf: Transform3D, lengt
 
 
 const WALL_CHUNKS := 8
-const WALL_NEAR_END := 78.0             ## the full thicket (5.5k tris a module) is drawn within this; beyond it the far modules (550 tris)
+## m: the full thicket (5.5k tris a module) within this, the far modules (550 tris) beyond, crossfaded over +-WALL_FADE. Was 78 (21 Nov,
+## Luke: swap sooner): from the spawn (nearest arc 56 m) and the orchard (84 m) the near arcs cost 0.45-0.6 ms of GPU; from the floor's
+## middle every arc is ~46 m, so the arcs in a fight keep the full thicket.
+const WALL_NEAR_END := 50.0
+const WALL_FADE := 4.0
 
 
 ## The wall as WALL_CHUNKS arcs, each in a near mesh (the full modules) and a far mesh (the 550-tri modules), each its own
@@ -414,11 +418,11 @@ func _wall_chunks(segs: int) -> void:
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if lo else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 			mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 			if lo:
-				mi.visibility_range_begin = WALL_NEAR_END - 12.0
-				mi.visibility_range_begin_margin = 12.0
+				mi.visibility_range_begin = WALL_NEAR_END - WALL_FADE
+				mi.visibility_range_begin_margin = WALL_FADE
 			else:
 				mi.visibility_range_end = WALL_NEAR_END
-				mi.visibility_range_end_margin = 12.0
+				mi.visibility_range_end_margin = WALL_FADE
 			mi.add_to_group(Groups.CULL_SKIP)
 			add_child(mi)
 

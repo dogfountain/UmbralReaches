@@ -173,6 +173,7 @@ func _check(label: String, log: Array) -> void:
 	sorted_dt.sort()
 	var dt_med: float = sorted_dt[sorted_dt.size() / 2] if not sorted_dt.is_empty() else 0.0
 	var starved := 0
+	var jerks: Array[float] = []
 	for i in range(1, n):
 		var a: Dictionary = log[i - 1]
 		var b: Dictionary = log[i]
@@ -184,7 +185,9 @@ func _check(label: String, log: Array) -> void:
 		if long_frame:
 			starved += 1
 		if i > 1 and not long_frame:
-			max_jerk = maxf(max_jerk, (v - prev_v).length() / maxf(float(b.dt), 1e-4))
+			var j := (v - prev_v).length() / maxf(float(b.dt), 1e-4)
+			max_jerk = maxf(max_jerk, j)
+			jerks.append(j)
 		prev_v = v
 		if (b.root as Vector3).distance_to(a.root as Vector3) < 1e-5:
 			dup_root += 1
@@ -195,13 +198,17 @@ func _check(label: String, log: Array) -> void:
 		for i in mini(n, 60):
 			var e: Dictionary = log[i]
 			print("  f%d dt %.4f rel_y %.4f dy %.4f rsx %.4f" % [i, e.dt, (e.rel as Vector3).y, e.dy, e.rsx])
+	# a tick-rate stutter repeats every tick (30+ times a gallop); one frame the suite's other games jostled is the machine
+	# (21 Nov: 873 then 201 with no ride code changed, 40 starved frames): the stutter measure is the 98th percentile
+	jerks.sort()
+	var p98: float = jerks[int(0.98 * float(jerks.size() - 1))] if not jerks.is_empty() else 0.0
 	var seat_pel := -float(HorseScript.SINK) + 0.02
-	print("RIDE %-12s frames %d  max rel speed %.2f m/s  max accel %.0f m/s2  min pelvis-saddle %.1f cm  dup root %d rider %d  starved frames %d" % [
-		label, n, max_step, max_jerk, min_y * 100.0, dup_root, dup_rider, starved])
+	print("RIDE %-12s frames %d  max rel speed %.2f m/s  max accel %.0f m/s2 (p98 %.0f)  min pelvis-saddle %.1f cm  dup root %d rider %d  starved frames %d" % [
+		label, n, max_step, max_jerk, p98, min_y * 100.0, dup_root, dup_rider, starved])
 	_ok(starved <= n / 4, "%s: %d of %d frames were starved (the run measured the machine)" % [label, starved, n])
 	_ok(n >= int(SPAN * 40.0), "%s: only %d rendered frames" % [label, n])
 	_ok(max_step <= MAX_REL_SPEED, "%s: the rider slides on the saddle at %.2f m/s" % [label, max_step])
-	_ok(max_jerk <= MAX_ACCEL, "%s: the rider stutters against the horse (%.0f m/s2 against the saddle)" % [label, max_jerk])
+	_ok(p98 <= MAX_ACCEL, "%s: the rider stutters against the horse (%.0f m/s2 against the saddle, 98th percentile)" % [label, p98])
 	_ok(min_y >= seat_pel - 0.06, "%s: the pelvis sank %.1f cm below the saddle" % [label, min_y * 100.0])
 	var min_face := 1.0
 	for e: Dictionary in log:
