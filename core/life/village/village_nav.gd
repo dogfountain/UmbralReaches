@@ -307,6 +307,9 @@ func forget() -> void:
 
 var _warm_keys := PackedStringArray()   ## the legs still to read ahead ("a>b"), filled on the first warm() after a forget
 var _warm_done := false
+var _warm_us := 0                       ## work spent on the warm-up so far (and when it began, how many legs): printed when done
+var _warm_t0 := 0
+var _warm_n := 0
 
 
 ## Reads the legs ahead, for at most `budget_us` a call (the loading cover gives it most); nothing once every leg is kept.
@@ -319,6 +322,9 @@ func warm(budget_us: int) -> void:
 				if a < b and not _legs.has(a + ">" + b):
 					_warm_keys.append(a + ">" + b)
 		_warm_done = _warm_keys.is_empty()
+		_warm_t0 = Time.get_ticks_msec()
+		_warm_n = _warm_keys.size()
+		_warm_us = 0
 	var t0 := Time.get_ticks_usec()
 	while not _warm_keys.is_empty() and Time.get_ticks_usec() - t0 < budget_us:
 		var k := _warm_keys[_warm_keys.size() - 1]
@@ -326,6 +332,10 @@ func warm(budget_us: int) -> void:
 		var ab := k.split(">")
 		if nodes.has(ab[0]) and nodes.has(ab[1]):
 			_leg(ab[0], ab[1])
+	_warm_us += Time.get_ticks_usec() - t0
+	if _warm_keys.is_empty() and _warm_n > 0:
+		print("VILLAGE_NAV warm-up: %d legs read ahead, %.0f ms of work over %.1f s" % [_warm_n, _warm_us / 1000.0, (Time.get_ticks_msec() - _warm_t0) / 1000.0])
+		_warm_n = 0
 
 
 ## Every node reachable from `from` (for the test's connectivity check).

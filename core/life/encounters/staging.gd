@@ -3,9 +3,9 @@ extends Node
 ## elites and the rares were each built the moment the wanderer came near them (55, 72 and 95 m): a whole creature in one
 ## frame (1.4-7 ms warm) on top of the frame's own work. Now each is built a little ahead, in play, one at a time and only
 ## on a frame with room to spare (`claim`), and waits unseen until the moment the old rule built it:
-##   builder   the nearest missing guardian, escort, elite or rare within BUILD_R, outside its owner's rise radius, one a
-##             claimed frame. The camps' next pawns (EnemySpawner) and an ambush's risers (ambush_prep.gd) claim the same
-##             frames, so two builds never share one.
+##   builder   the nearest missing guardian, escort, elite or rare within its rise radius plus the pace's lead (_lead), at most
+##             BUILD_R, outside its owner's rise radius, one a claimed frame. The camps' next pawns (EnemySpawner) and an
+##             ambush's risers (ambush_prep.gd) claim the same frames, so two builds never share one.
 ##   waiting   meta `staged`: built, asleep, hidden, no collision, out of Groups.ENEMY: nothing draws, casts, scans or hits
 ##             it. It rises (shown) where the old rule built it, as the old rule showed it.
 ##   out of reach   an untouched group (full health, at rest, no Marks, not enraged) goes back to waiting where it stands
@@ -94,8 +94,9 @@ static func waits(e: Enemy, rise_now: bool) -> bool:
 	if rise_now:
 		rise(e)
 		return false
-	if e.process_mode != Node.PROCESS_MODE_DISABLED:
-		e.sleep()                            # woken by a neighbour's call: back to rest, unseen
+	if e.process_mode != Node.PROCESS_MODE_DISABLED or e.visible:
+		e.sleep()                            # woken by a neighbour's call: back to rest, unseen (sleep() shows a body: hidden again)
+		e.visible = false
 	return true
 
 
@@ -183,16 +184,43 @@ func _rise_r(owner: Variant, name_c: String) -> float:
 	return float(_near[k])
 
 
-## What is missing within BUILD_R, outside each owner's rise radius, nearest first.
+## How far past its rise radius a foe is built ahead: as far as the wanderer covers in LEAD_S at the pace of the last looks, at least
+## LEAD_MIN (perf regression, 21 Nov: everything within BUILD_R was built wherever the wanderer stood, 1.4-7 ms a build, on the frames
+## after every arrival: a standing view 100-170 m from a camp's guardian paid for builds it would never see rise). A ride still builds
+## a guardian ~115 m before it rises; a walk ~30 m (7 s at a walk); a jump (a fast travel, a teleport) is not a pace.
+const LEAD_S := 6.0
+const LEAD_MIN := 30.0
+const JUMP := 30.0                     ## m in one look (0.5 s): a teleport or a fast travel, not a pace
+var _pace := 0.0                       ## m/s over the last looks (held, let go slowly: a stop at a gate keeps the lead a moment)
+var _last_pos := Vector3.INF
+
+
+static var lead_now := LEAD_MIN        ## the last look's lead (ambush_prep.gd builds an ambush's risers by it too)
+
+
+func _lead(pos: Vector3) -> float:
+	if _last_pos != Vector3.INF:
+		var step := Vector2(pos.x - _last_pos.x, pos.z - _last_pos.z).length()
+		var v := step / 0.5 if step < JUMP else 0.0
+		_pace = maxf(v, _pace * 0.7)
+	_last_pos = pos
+	lead_now = maxf(LEAD_MIN, _pace * LEAD_S)
+	return lead_now
+
+
+## What is missing within its rise radius plus the lead (and BUILD_R), outside each owner's rise radius, nearest first.
 func _look(pos: Vector3) -> void:
 	_todo.clear()
+	var lead := _lead(pos)
+	var r_elite := _rise_r(director, "ELITE_NEAR")
 	for id: String in director.haunts:
 		var at: Vector3 = director.haunts[id]
 		var d := pos.distance_to(at)
-		if d < BUILD_R and d > _rise_r(director, "ELITE_NEAR") and not is_instance_valid((director.elite_nodes as Dictionary).get(id)) \
+		if d < minf(BUILD_R, r_elite + lead) and d > r_elite and not is_instance_valid((director.elite_nodes as Dictionary).get(id)) \
 				and not bool(director.slain(id)) and not LightGrid.is_lit(at):
 			_todo.append([d, "elite", id])
 	guardians.refresh_sites()
+	var r_guard := _rise_r(guardians, "NEAR")
 	for s: Dictionary in guardians.sites:
 		var key := String(s.key)
 		var d2 := pos.distance_to(s.at as Vector3)
@@ -201,8 +229,8 @@ func _look(pos: Vector3) -> void:
 		var g: Variant = (guardians.nodes as Dictionary).get(key)
 		if is_instance_valid(g):
 			if waiting(g as Enemy) and bool(guardians.escort_missing(key)):
-				_todo.append([d2, "escort", key])
-		elif d2 > _rise_r(guardians, "NEAR") and not LightGrid.is_lit(s.at as Vector3):
+				_todo.append([d2, "escort", key])         # (a guardian built ahead gets its whole escort, whatever the pace now)
+		elif d2 > r_guard and d2 < r_guard + lead and not LightGrid.is_lit(s.at as Vector3):
 			_todo.append([d2, "guardian", key, s])
 	var sp: EnemySpawner = director.spawner
 	if sp != null and is_instance_valid(sp) and sp.rares != null and is_instance_valid(sp.rares):
@@ -210,7 +238,7 @@ func _look(pos: Vector3) -> void:
 		for id2: String in rares.haunts:
 			var at2: Vector3 = rares.haunts[id2]
 			var d3 := pos.distance_to(at2)
-			if d3 < BUILD_R and d3 > _rise_r(rares, "NEAR") and not is_instance_valid((rares.nodes as Dictionary).get(id2)) \
+			if d3 < minf(BUILD_R, _rise_r(rares, "NEAR") + lead) and d3 > _rise_r(rares, "NEAR") and not is_instance_valid((rares.nodes as Dictionary).get(id2)) \
 					and bool(rares.due(id2)) and not LightGrid.is_lit(at2):
 				_todo.append([d3, "rare", id2])
 	_todo.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) < float(b[0]))

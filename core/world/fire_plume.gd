@@ -2,10 +2,14 @@ extends MeshInstance3D
 ## A fire's far read (polish, 21 Nov: Hearthward's fire at 230 m was a tiny warm dot): a soft column of lit smoke standing over a
 ## lit brazier, warm from below, thin and tall, fading out towards the top. Unshaded additive card turning about the vertical
 ## (no light, no shadow, no fog), clear within 35 m (the fire's own flames and light take over) and full from 90 m. Hidden while the
-## brazier is unlit. Load by path (no class_name).
+## brazier is unlit, and while the camera is within NEAR_CUT of it. Load by path (no class_name).
 
 const H := 90.0
 const W := 26.0
+## m: inside this the column adds nothing (the shader's fade begins at 35 m), but the card was drawn all the same: at the spawn (3 m
+## from it) the 26 x 90 m additive card stood across a third of the screen running two noise stacks a pixel for nothing (perf
+## regression, 21 Nov). Hidden there (no fade: there is nothing to fade).
+const NEAR_CUT := 34.0
 const SHADER := """shader_type spatial;
 render_mode unshaded, blend_add, depth_draw_never, cull_disabled, fog_disabled;
 uniform vec3 warm : source_color = vec3(1.0, 0.52, 0.10);
@@ -33,6 +37,11 @@ void fragment() {
 	float wid = mix(0.10, 0.34, pow(h, 0.65));
 	float lean = (0.10 * h + 0.07 * sin(h * 4.2 + TIME * 0.11)) * 1.0;
 	float x = (UV.x - 0.5 - lean) / wid;                    // -1 .. 1 across the column
+	// past |x| 2.006 the density is 0 whatever the noise does (the core <= -0.705 and the noise adds at most 0.825): the card's
+	// pixels out there add nothing and skip both noise stacks (perf regression, 21 Nov: the same picture, ~a third of the card free)
+	if (abs(x) > 2.01) {
+		ALBEDO = vec3(0.0);
+	} else {
 	// billows: noise that climbs with time, stretched along the column, drifting sideways as it rises
 	vec2 np = vec2(x * 1.7 + sin(h * 3.0 - TIME * 0.2) * 0.5, h * 2.4 - TIME * 0.16);
 	float n = fbm(np);
@@ -48,6 +57,7 @@ void fragment() {
 	float dist = length(CAMERA_POSITION_WORLD - NODE_POSITION_WORLD);
 	float near = smoothstep(35.0, 90.0, dist) * (1.0 - smoothstep(420.0, 560.0, dist));
 	ALBEDO = col * d * glow * strength * near * (0.92 + 0.08 * sin(TIME * 2.1 + n * 6.0));
+	}
 }"""
 
 var brazier: Node
@@ -74,7 +84,10 @@ func _ready() -> void:
 
 func _process(_delta: float) -> void:
 	if brazier != null and is_instance_valid(brazier):
-		visible = bool(brazier.get("lit"))
+		var cam := get_viewport().get_camera_3d()
+		var shown := bool(brazier.get("lit")) and (cam == null or cam.global_position.distance_squared_to(global_position) > NEAR_CUT * NEAR_CUT)
+		if visible != shown:
+			visible = shown
 		if not _said:
 			_said = true
-			print("FAR_PLUME %s lit %s at %s" % [brazier.name, visible, global_position])
+			print("FAR_PLUME %s lit %s at %s" % [brazier.name, bool(brazier.get("lit")), global_position])

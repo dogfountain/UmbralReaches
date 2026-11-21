@@ -6,8 +6,14 @@ render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabl
 
 uniform vec3 core = vec3(2.4, 1.5, 0.7);
 uniform vec3 outer = vec3(1.0, 0.32, 0.06);
+// Many kits' fires in one batch (kit_batches.gd batch_ranged_fires, the camps'): each card keeps its kit's own range, measured
+// from where that kit's batch measured it (INSTANCE_CUSTOM.xyz, world): full to far_end, faded out over far_band past it, then
+// nothing drawn, as the engine's self fade did for the kit's batch. 0 (every other batch, every candle): no fade here.
+instance uniform float far_end = 0.0;
+instance uniform float far_band = 20.0;
 
 varying float seed;
+varying float far_fade;
 
 void vertex() {
 	seed = fract(float(INSTANCE_ID) * 0.6180339);
@@ -20,6 +26,13 @@ void vertex() {
 	vec2 v = VERTEX.xy;
 	float h = v.y / 0.2 + 0.5;
 	VERTEX = right * (v.x + sway * h * 0.08) + vec3(0.0, 1.0, 0.0) * (v.y * stretch) + fwd * 0.0;
+	far_fade = 1.0;
+	if (far_end > 0.0) {
+		far_fade = 1.0 - smoothstep(far_end, far_end + far_band, distance(INSTANCE_CUSTOM.xyz, CAMERA_POSITION_WORLD));
+		if (far_fade <= 0.0) {
+			VERTEX = vec3(0.0);            // past its range: a card of no area (no pixel shaded)
+		}
+	}
 }
 
 void fragment() {
@@ -30,6 +43,6 @@ void fragment() {
 	float body = 1.0 - smoothstep(0.55, 1.0, d);
 	float hot = (1.0 - smoothstep(0.0, 0.6, d)) * (1.0 - smoothstep(-0.2, 0.5, y));
 	float flick = 0.85 + 0.15 * sin(TIME * 23.0 + seed * 91.0);
-	ALBEDO = (outer * body + core * hot) * flick;
+	ALBEDO = (outer * body + core * hot) * flick * far_fade;
 	ALPHA = body;
 }

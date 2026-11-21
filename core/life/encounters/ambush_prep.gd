@@ -10,10 +10,11 @@ extends RefCounted
 const Staging := preload("res://core/life/encounters/staging.gd")
 const Tiers := preload("res://core/life/encounters/tiers.gd")
 const AmbushSites := preload("res://core/life/encounters/ambush_sites.gd")
-const PREP_R := 110.0                  ## a site this near gets its risers built
+const PREP_R := 110.0                  ## a site this near gets its risers built (nearer at a walk or standing: Staging.lead_now)
 const DROP_R := 170.0                  ## a site this far lets its unsprung risers go (one a claimed frame): the roads hold
                                        ## many sites, and a ride past them all should not leave each one's risers standing
 const KEEP := &"prep"
+static var _trigger := -1.0
 
 
 ## How many an ambush at `at` raises at most (trigger_ambush's want before the room cap).
@@ -28,7 +29,11 @@ static func step(sites: Array, pos: Vector3, owner: Node, made_ambushes: int, ma
 	if Staging.OFF:
 		return
 	var best: Dictionary = {}
-	var bd := PREP_R
+	# as near as the wanderer's pace makes it (Staging's lead: perf regression, 21 Nov): a standing wanderer 60-110 m from a site
+	# no longer has its risers built for an ambush he is not walking into; a ride still gets them ~90 m out
+	if _trigger < 0.0:
+		_trigger = float((owner.get_script() as Script).get_script_constant_map().get("AMBUSH_R", 6.0))      # (director.gd's ring)
+	var bd := minf(PREP_R, _trigger + Staging.lead_now)
 	var drop: Dictionary = {}
 	for s: Dictionary in sites:
 		var at: Vector3 = s.at

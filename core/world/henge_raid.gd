@@ -402,6 +402,8 @@ func _wall_chunks(segs: int) -> void:
 			var m := _cached(key, func() -> ArrayMesh:
 				if (memo[lo] as Array).is_empty():
 					memo[lo] = _wall_parts(lo, segs)
+				# (no generated LODs: a module is ~3,800 separate cards of one or two triangles each, 0.2-0.5 m, and the importer's
+				# simplifier keeps every card's border, so it finds nothing to take; the far modules are the wall's LOD)
 				return _Stamp.merge((memo[lo] as Array)[c]))
 			if m == null:
 				continue
@@ -555,6 +557,8 @@ func _litter() -> void:
 		mi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF     # static litter: an interpolated add copies the buffer
 		mi.name = "RaidLitter%d" % v
 		mi.set_meta(&"site_owned", true)         # the arena's own litter: the scatter cull inside its site must leave it
+		mi.set_meta(&"chunked", true)            # one batch a shape (perf regression, 21 Nov: the post-build pass cut each into 24 m cells,
+		                                         # ~1.5 stones a cell: 25-40 draws of the room from the spawn and the orchard; its LOD is the batch's)
 		mi.multimesh = mm
 		mi.material_override = mats[1] if v == 2 else mats[0]
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

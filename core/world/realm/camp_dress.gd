@@ -9,10 +9,16 @@ extends RefCounted
 ##   den       the beasts' (mites, crawlers, burrowers, leapers, gaunts, spitters): a den of branches and ribs, a second for a big pack
 ##   vigil     the pilgrims' and the ossuants': a ring of headstones turned to a cairn
 ## Every spot is tested (ground, water, a way, a site, a slope, a collider, the foes' own places and patrol lines, the camp's own props) and a prop with none is dropped,
-## so a camp is never made of what the land would not take. All of it is static: one WonderKit per 96 m cell (MultiMeshes, no collision, flames and halos with no
-## light), faded at 150 m and the flames at 380 m. Nothing runs per frame. Load by path (no class_name).
+## so a camp is never made of what the land would not take. All of it is static: one WonderKit per 96 m cell (no collision, flames and halos with no light, its
+## props baked into one mesh a material: _merge_props), faded at 150 m and the flames at 380 m from their kit (every kit's fires in one batch a kind and large
+## cell, each card faded by its shader: KitBatches.batch_ranged_fires). Nothing runs per frame. Load by path (no class_name).
 
 const WK := preload("res://core/world/realm/wonders/r39/wonder_kit.gd")
+const MeshMerge := preload("res://core/util/mesh_merge.gd")
+const GenCache := preload("res://core/world/realm/gen_cache.gd")
+const SELF := "res://core/world/realm/camp_dress.gd"
+const KitBatches := preload("res://core/world/realm/wonders/r39/kit_batches.gd")
+const FadeGuard := preload("res://core/world/fade_guard.gd")
 const GroundSeat := preload("res://core/world/realm/ground_seat.gd")
 const Props := preload("res://core/world/realm/site_props.gd")
 const SpawnRules := preload("res://core/life/encounters/spawn_rules.gd")
@@ -21,6 +27,7 @@ const WEST := "res://core/world/realm/realm_pois_west_marches.gd"
 const CELL := 96.0
 const NEAR_END := 150.0
 const FLAME_END := 380.0
+const FLAME_BAND := 20.0                ## the flames' fade band past FLAME_END (FadeGuard scales the end, keeps a band this wide)
 const OSSUARY := Rect2(-150.0, 60.0, 260.0, 210.0)
 const BEASTS := ["mite", "crawler", "burrower", "leaper", "gaunt", "spitter"]
 const VIGILS := ["pilgrim", "ossuant"]
@@ -48,6 +55,8 @@ var _fires := 0
 var _skipped := 0
 var _dropped := 0
 var _bare := 0
+var _prop_draws := 0                    ## the props' draws over every kit (after _merge_props)
+var _fire_batches := 0                  ## the fires' batches over every kit (KitBatches.batch_ranged_fires)
 
 
 ## camps: [{center: Vector3, ats: Array[Vector3], kinds: PackedStringArray, seal: String, route: Array[Vector3]}] (EnemySpawner._camp_view)
@@ -83,22 +92,139 @@ func _run(host: Node3D, camps: Array) -> void:
 				return                              # the night was freed (a rebuild, a test's teardown) while this waited
 	if not is_instance_valid(root):
 		return
+	var fires: Array = []                         # every kit's fire cards, batched across the kits below
 	for key: Vector2i in _kits:
 		var k: WK = _kits[key]
+		var props: Array = k._prec                 # (the kit would draw them as one MultiMesh per model part: _merge_props bakes them by material)
+		k._prec = []
+		var fl: Array = k._fl.duplicate()          # (and its flames and halos as two batches of its own: batched with every kit's below)
+		k._fl.clear()
+		var hl: Dictionary = k._hl
+		k._hl = {}
 		k.commit(0.0)
 		if not is_instance_valid(k.host):
 			continue
+		_merge_props(k.host, props)
+		_kit_fires(k, fl, hl, fires)
 		for ch in k.host.get_children():
 			var gi := ch as GeometryInstance3D
 			if gi == null:
 				continue
-			var far := String(ch.name) in ["Flames", "FireHalos"]
-			gi.visibility_range_end = FLAME_END if far else NEAR_END
-			gi.visibility_range_end_margin = 20.0 if far else 12.0
+			gi.visibility_range_end = NEAR_END
+			gi.visibility_range_end_margin = 12.0
 			gi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 		await tree.process_frame
-	last = "%d camps dressed (%d skipped, %d of them with no ground for a fire), %d props (%d dropped for want of ground), %d fires in %d kits, %d ms" % [done, _skipped, _bare, _props, _dropped, _fires, _kits.size(), Time.get_ticks_msec() - t0]
+	MeshMerge.forget()                            # (the bake's copies of the props' arrays: nothing reads them again)
+	if not is_instance_valid(root):
+		return
+	# each kit's batch was ranged FLAME_END (FadeGuard: x RANGE_K, at most FAR_CAP) with a FLAME_BAND fade from its own box's centre;
+	# each card keeps exactly that range in its shader
+	_fire_batches = KitBatches.batch_ranged_fires(root, fires, minf(FLAME_END * FadeGuard._range_k(), FadeGuard.FAR_CAP), FLAME_BAND)
+	last = "%d camps dressed (%d skipped, %d of them with no ground for a fire), %d props (%d dropped for want of ground), %d fires in %d kits, %d prop draws, %d fire batches, %d ms" % [done, _skipped, _bare, _props, _dropped, _fires, _kits.size(), _prop_draws, _fire_batches, Time.get_ticks_msec() - t0]
 	print("CAMP_DRESS ", last)
+
+
+## A kit's fire cards for KitBatches.batch_ranged_fires: [kind, card, material, Transform3D (world), the centre its own batch measured
+## its range from (world)]. The kit drew its flames as one MultiMesh at its host and its halos as one a size (WonderKit.commit), each
+## ranged from the centre of its box: the box of those cards as the engine makes it (every card's quad by its transform).
+func _kit_fires(k: WK, fl: Array, hl: Dictionary, out: Array) -> void:
+	var gx := k.host.global_transform
+	if not fl.is_empty() and k._fire_mesh != null:
+		_add_fires(out, "Flames", k._fire_mesh, OssKit.mat("flame"), fl, gx)
+	for key: int in hl:
+		var hq := QuadMesh.new()
+		hq.size = Vector2(5.0, 5.0) * (float(key) / 10.0)
+		_add_fires(out, "FireHalos", hq, OssKit.mat("halo"), hl[key] as Array, gx)
+
+
+static func _add_fires(out: Array, kind: String, card: QuadMesh, mat: Material, xfs: Array, gx: Transform3D) -> void:
+	if xfs.is_empty():
+		return
+	var cb := card.get_aabb()
+	var box := (xfs[0] as Transform3D) * cb
+	for xf: Transform3D in xfs:
+		box = box.merge(xf * cb)
+	var c := gx * box.get_center()
+	for xf: Transform3D in xfs:
+		out.append([kind, card, mat, gx * xf, c])
+
+
+## A kit's props (its camps' crates, barrels, sacks, tents, logs, racks, stakes, dens, headstones: [glb file, Transform3D]) as one mesh a
+## material and vertex format, the faces baked where the instances stood (perf regression, 21 Nov: one MultiMesh per model part was up
+## to 31 draws a 96 m cell, 66-150 draws in view at the four heaviest views; now at most six a cell, the same faces in the same places).
+## Each mesh stands at its pieces' centre, so its range is measured from where they are. A part whose format a merged copy could not
+## keep stays a MultiMesh as before. Camp dress runs after FinalSeat: nothing moves these again.
+func _merge_props(host: Node3D, props: Array) -> void:
+	var by_mat := {}                              # material id | format -> [material, [[Mesh, Transform3D], ...]]
+	var by_mesh := {}                             # the rest: Mesh -> [material, [Transform3D, ...]]
+	for pr: Array in props:
+		for pd: Dictionary in Props.parts(String(pr[0])):
+			var mesh := pd.mesh as Mesh
+			var mat: Material = pd.mat if pd.mat != null else mesh.surface_get_material(0)
+			var fmt := MeshMerge.part_format(mesh)
+			if fmt < 0 or mat == null:
+				if not by_mesh.has(mesh):
+					by_mesh[mesh] = [pd.mat, []]
+				(by_mesh[mesh][1] as Array).append(pr[1])
+				continue
+			var key := "%d|%d" % [mat.get_instance_id(), fmt]
+			if not by_mat.has(key):
+				by_mat[key] = [mat, []]
+			(by_mat[key][1] as Array).append([mesh, pr[1]])
+	for key: String in by_mat:
+		var mat: Material = by_mat[key][0]
+		var list: Array = by_mat[key][1]
+		var ctr := Vector3.ZERO
+		for e: Array in list:
+			ctr += (e[1] as Transform3D).origin
+		ctr /= float(list.size())
+		var shifted: Array = []
+		for e: Array in list:
+			shifted.append([e[0], Transform3D(Basis.IDENTITY, -ctr) * (e[1] as Transform3D)])
+		# with a LOD chain (the parts' own were lost in the bake), kept in GenCache under what went into it
+		var sig := PackedStringArray([mat.resource_name, key.get_slice("|", 1)])   # name and format (the material's id is this run's own)
+		for e: Array in shifted:
+			var pm := e[0] as Mesh
+			sig.append("%s|%d|%s" % [pm.resource_path, (pm as ArrayMesh).surface_get_array_len(0) if pm is ArrayMesh else 0, e[1]])
+		var ck := "camp_props_%s" % "".join(sig).md5_text()
+		var m := GenCache.load_mesh(ck, SELF)
+		if m == null:
+			m = MeshMerge.bake_parts(shifted)
+			if m != null:
+				m = MeshMerge.with_lods(m)
+				GenCache.save_mesh(ck, SELF, m)
+		if m == null:
+			for e: Array in list:
+				if not by_mesh.has(e[0]):
+					by_mesh[e[0]] = [mat, []]
+				(by_mesh[e[0]][1] as Array).append(e[1])
+			continue
+		var mi := MeshInstance3D.new()
+		mi.name = "Props_%s" % (mat.resource_name if mat.resource_name != "" else str(mat.get_instance_id()))
+		mi.mesh = m
+		mi.material_override = mat
+		mi.set_meta(&"site_owned", true)
+		mi.set_meta(&"chunked", true)             # (whole: the post-build pass does not cut it into cells again)
+		host.add_child(mi)
+		mi.position = ctr
+		_prop_draws += 1
+	for mesh: Mesh in by_mesh:
+		var xfs: Array = by_mesh[mesh][1]
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = mesh
+		mm.instance_count = xfs.size()
+		for i in xfs.size():
+			mm.set_instance_transform(i, xfs[i] as Transform3D)
+		var mmi := MultiMeshInstance3D.new()
+		mmi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF   # static: interpolating a MultiMesh makes its add wait on the GPU (zz/stream_probe.gd)
+		mmi.name = "Prop_" + String(mesh.resource_name)
+		mmi.multimesh = mm
+		if by_mesh[mesh][0] != null:
+			mmi.material_override = by_mesh[mesh][0]
+		mmi.set_meta(&"site_owned", true)
+		host.add_child(mmi)
+		_prop_draws += 1
 
 
 # --- one camp ---------------------------------------------------------------------------------------------

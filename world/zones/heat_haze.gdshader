@@ -3,7 +3,7 @@ render_mode unshaded, cull_disabled, depth_draw_never, blend_mix, fog_disabled;
 // Heat shimmer over the lava pit: one flat sheet above the hottest reaches that bends what is seen through it (the screen under it, rippled
 // by two slow noises). The strength fades to nothing at the sheet's edge and with the camera's distance, so the bowl wavers and the rim does
 // not. A screen-space effect: no CPU work, one extra backbuffer read while the sheet is on screen.
-uniform sampler2D screen_tex : hint_screen_texture, filter_linear_mipmap;
+uniform sampler2D screen_tex : hint_screen_texture, filter_linear;          // (level 0 only: no mip chain of the screen copy)
 uniform float strength = 0.0065;
 uniform vec2 half_size = vec2(34.0, 42.0);
 varying vec3 wp;

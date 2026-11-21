@@ -17,6 +17,9 @@ extends RefCounted
 
 const Data := preload("res://core/world/realm/oss_abbey_data.gd")
 const Kit := preload("res://core/world/realm/south_marches_kit.gd")
+const MeshMerge := preload("res://core/util/mesh_merge.gd")
+const GenCache := preload("res://core/world/realm/gen_cache.gd")
+const SELF := "res://world/areas/ossuary/oss_abbey.gd"
 const GLB := "res://art/models/oss_abbey.glb"
 
 const FRONT_X := 46.5                         ## the north wall's front face (local x)
@@ -153,13 +156,7 @@ static func build(area: Node3D) -> void:
 		(lists["AbbeyTurret"] as Array).append(Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(cx, last, z_end + 1.2)))
 	(lists["AbbeyTower"] as Array).append(Transform3D(Basis.IDENTITY, Vector3(FRONT_X + depth * 0.5, tower_base, TOWER_Z)))
 	tower_top = tower_base + float(Data.TOWER.top)
-	var draws := 0
-	for nm: String in lists:
-		var xfs: Array = lists[nm]
-		var mesh: Mesh = parts.get(nm)
-		if mesh == null or xfs.is_empty():
-			continue
-		draws += _multimesh(host, nm, mesh, xfs)
+	var draws := _merged(host, lists, parts)
 	# stone foundations under the modules (the terrain hides all but where the slope falls away), and the collision
 	var shapes: Array = []
 	var fk := OssKit.new()
@@ -224,6 +221,67 @@ static func build(area: Node3D) -> void:
 		print("OSSUARY abbey: 0 overlaps (its ground is its own)")
 	print("OSSUARY abbey built in %d ms: %d bays on %s, tower %.1f..%.1f (local y), %d draws, %d boxes" % [
 		Time.get_ticks_msec() - t0, BAY_N, str(base_y), tower_base, tower_top, draws, shapes.size()])
+
+
+## The modules (`lists`: module -> its transforms in the host's space) as one mesh a material for the whole church (perf regression,
+## 21 Nov): a MultiMesh a module drew each of its five to seven materials as a draw, 35 in all wherever the abbey is in sight (it is the
+## south's skyline: Reedholm, the downs, the field); now one draw a material, ~9. The same faces in the same places (the glb's lit panes
+## draw with the kit's glow shader, as before), ~45k triangles in all, no shadow. A module a merged copy could not keep (a surface
+## of another vertex format) stays its own MultiMesh.
+static func _merged(host: Node3D, lists: Dictionary, parts: Dictionary) -> int:
+	var groups := {}                              # material id | format -> [material, [[Mesh, Transform3D], ...]]
+	var draws := 0
+	for nm: String in lists:
+		var xfs: Array = lists[nm]
+		var am := parts.get(nm) as ArrayMesh
+		if am == null or xfs.is_empty():
+			continue
+		var pieces: Array = []                    # [material, format, the surface alone]
+		for s in am.get_surface_count():
+			var sm := am.surface_get_material(s)
+			var mat: Material = OssKit.mat("glow") if sm != null and String(sm.resource_name).to_lower().contains("glow") else sm
+			var piece := MeshMerge.surface_mesh(am, s)
+			var fmt := MeshMerge.part_format(piece)
+			if mat == null or fmt < 0:
+				pieces.clear()
+				break
+			pieces.append([mat, fmt, piece])
+		if pieces.is_empty():
+			draws += _multimesh(host, nm, am, xfs)
+			continue
+		for pc: Array in pieces:
+			var key := "%d|%d" % [(pc[0] as Material).get_instance_id(), int(pc[1])]
+			if not groups.has(key):
+				groups[key] = [pc[0], []]
+			for xf: Transform3D in xfs:
+				(groups[key][1] as Array).append([pc[2], xf])
+	for key: String in groups:
+		var mat: Material = groups[key][0]
+		# with a LOD chain (the modules' own were lost in the bake), kept in GenCache under what went into it
+		var sig := PackedStringArray([mat.resource_name])
+		for e: Array in groups[key][1]:
+			var pm := e[0] as ArrayMesh
+			sig.append("%s|%d|%d|%s" % [pm.resource_path, pm.surface_get_array_len(0), pm.surface_get_array_index_len(0), e[1]])
+		var ck := "oss_abbey_%s" % "".join(sig).md5_text()
+		var m := GenCache.load_mesh(ck, SELF)
+		if m == null:
+			m = MeshMerge.bake_parts(groups[key][1])
+			if m != null:
+				m = MeshMerge.with_lods(m)
+				GenCache.save_mesh(ck, SELF, m)
+		if m == null:
+			push_warning("OssAbbey: the %s pieces did not bake" % mat.resource_name)      # (one format a group by construction)
+			continue
+		var mi := MeshInstance3D.new()
+		mi.name = "Abbey_" + (mat.resource_name if mat.resource_name != "" else "glow")
+		mi.mesh = m
+		mi.material_override = mat
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF          # (the moon's cascades never see the abbey: it is lit by its windows)
+		mi.set_meta(&"chunked", true)             # (whole: the post-build pass does not cut it into cells again)
+		host.add_child(mi)
+		draws += 1
+	MeshMerge.forget()                            # (the bake's copies of the modules' arrays: nothing reads them again)
+	return draws
 
 
 ## One MultiMesh for every instance of a module (the glb's lit panes get the kit's glow shader), off physics interpolation.
