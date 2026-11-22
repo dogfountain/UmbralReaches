@@ -163,8 +163,12 @@ func stair(width := 3.2) -> void:
 			var c := mid + side * (s * (width * 0.5 + 0.5))
 			k.kit.box(wall, Vector3(c.x, (ytop + ybot) * 0.5, c.z), Vector3(0.9, ytop - ybot, (v1 - v0) + 0.05), basis(), true, 0.9)
 		if j % 3 == 1:
-			var lp := mid + side * (width * 0.5 - 0.1) + Vector3.UP * (lerpf(top.y, yf, (t0 + t1) * 0.5) + 2.4)
-			k.kit.box("iron", lp, Vector3(0.1, 0.1, 0.1), basis(), false, 0.6)
+			# the lamp's iron sits on the trench wall, on a bracket sunk into it (grounding check: it hung 2.4 m over the stair, 16 m over the
+			# flank at cave 3: the height was added to the mouth's own height)
+			var sy := lerpf(top.y, yf, (t0 + t1) * 0.5)
+			var lp := mid + side * (width * 0.5 - 0.1)
+			lp.y = minf(sy + 2.4, ytop - 0.3)
+			k.kit.box("iron", lp + side * 0.1, Vector3(0.4, 0.12, 0.12), basis(), false, 0.6)
 			k.lamp(lp, light, 0.8, 6.5)
 
 
@@ -182,6 +186,9 @@ func kerb() -> void:
 			var b := Basis(Vector3.UP, jit) * basis()
 			var mid := o + fwd * (v + 0.95) + side * (s * (kerb_l + rng.randf_range(-0.12, 0.12)))
 			var gy := WK.h(mid.x, mid.z)
+			for qo: float in [-0.95, -0.5, 0.5, 0.95]:      # the kerb length rests on the lowest ground along it (grounding check: it hung on steep flanks)
+				var qm := mid + fwd * qo
+				gy = minf(gy, WK.h(qm.x, qm.z))
 			var lens: Array[float] = [0.95, 0.9]
 			var at := -0.95
 			for i in 2:
@@ -232,7 +239,7 @@ func gate() -> void:
 	var g := WK.h(o.x, o.z)
 	for s: float in [-1.0, 1.0]:
 		var c := o + side * (s * 3.0) + fwd * 0.6
-		var gg := WK.h(c.x, c.z) - 0.6
+		var gg := WK.h(c.x, c.z) - 1.4
 		k.kit.box(wall, Vector3(c.x, (gg + g + 4.5) * 0.5, c.z), Vector3(1.6, g + 4.5 - gg, 1.6), basis(), true, 0.96)
 		k.kit.box(trim, Vector3(c.x, g + 4.7, c.z), Vector3(2.1, 0.4, 2.1), basis(), true, 0.86)
 		k.kit.box("iron", Vector3(c.x, g + 5.05, c.z), Vector3(0.9, 0.3, 0.9), basis(), false, 0.7)

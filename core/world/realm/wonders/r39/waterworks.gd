@@ -110,9 +110,9 @@ func _dock(root: Node, i: int, p: Vector2, d: Vector2, rng: RandomNumberGenerato
 		Dress.crate(k, Vector3(o.x, deck + 0.07, o.z) + d3 * 2.4 - s3 * 0.7, k.rng.randf() * TAU, 0.8)
 		Dress.barrel(k, Vector3(o.x, deck + 0.07, o.z) + d3 * 3.4 - s3 * 0.8, 0.0, 0.9)
 		var nf := o + d3 * 1.2 + s3 * 2.4
-		k.tube("wood_big", Vector3(nf.x, WK.h(nf.x, nf.z), nf.z), Vector3(nf.x, WK.h(nf.x, nf.z) + 2.2, nf.z), 0.07, 0.07, 4, false, 0.65)
+		k.tube("wood_big", Vector3(nf.x, WK.h(nf.x, nf.z) - 0.4, nf.z), Vector3(nf.x, WK.h(nf.x, nf.z) + 2.2, nf.z), 0.07, 0.07, 4, false, 0.65)
 		var nf2 := nf + d3 * 3.0
-		k.tube("wood_big", Vector3(nf2.x, WK.h(nf2.x, nf2.z), nf2.z), Vector3(nf2.x, WK.h(nf2.x, nf2.z) + 2.2, nf2.z), 0.07, 0.07, 4, false, 0.65)
+		k.tube("wood_big", Vector3(nf2.x, WK.h(nf2.x, nf2.z) - 0.4, nf2.z), Vector3(nf2.x, WK.h(nf2.x, nf2.z) + 2.2, nf2.z), 0.07, 0.07, 4, false, 0.65)
 		Dress.rope(k, Vector3(nf.x, WK.h(nf.x, nf.z) + 2.1, nf.z), Vector3(nf2.x, WK.h(nf2.x, nf2.z) + 2.1, nf2.z), 0.4, 0.03)
 		Dress.strands(k, Vector3(nf.x, WK.h(nf.x, nf.z) + 2.05, nf.z), Vector3(nf2.x, WK.h(nf2.x, nf2.z) + 2.05, nf2.z), 9, 1.5, "wood_big")
 		# the boat alongside: a shallow hull of planks on the water, an oar, a lantern

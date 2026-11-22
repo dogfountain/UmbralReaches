@@ -110,8 +110,10 @@ func _roots() -> void:
 	for i in 8:
 		var a := float(i) * PI * 0.25 + PI * 0.125
 		var rr := 1.0 + 0.12 * sin(float(i) * 2.3)
-		var pts := [_p(a, 6.4, 9.0), _p(a, 8.6 * rr, 3.2), _p(a, 11.0 * rr, 1.0), _p(a, 16.5 * rr, -0.5)]
-		var rad := [2.6, 1.9, 1.3, 0.6]
+		# (connection check: the buttress crowned at 9 m and 2.6 thick stood right across the stair's lane (r 8-9) at the flights 9-10,
+		# so every flight above was an island; it springs from the trunk lower and keeps under the treads)
+		var pts := [_p(a, 6.4, 6.4), _p(a, 8.6 * rr, 2.6), _p(a, 11.0 * rr, 0.9), _p(a, 16.5 * rr, -0.5)]
+		var rad := [2.3, 1.8, 1.3, 0.6]
 		for j in 3:
 			k.tube("bark", pts[j] as Vector3, pts[j + 1] as Vector3, float(rad[j]), float(rad[j + 1]), 6, j == 0, 0.8 + 0.1 * float(j))
 		# a thinner root creeping on along the ground
@@ -132,11 +134,11 @@ func _houses() -> void:
 		var hd := 2.1
 		var wh := 2.7
 		# floor, back wall (toward the trunk), side walls, the front wall with a door gap
-		k.kit.box("wood_big", cen + Vector3.UP * 0.1, Vector3(hw * 2.0 + 0.6, 0.5, hd * 2.0 + 0.6), b, true, 0.85)
-		k.kit.box("wood_big", cen - out * hd + Vector3.UP * (wh * 0.5 + 0.3), Vector3(hw * 2.0, wh, 0.3), b, true, 0.95)
+		k.kit.box("wood_big", cen + Vector3.UP * -0.05, Vector3(hw * 2.0 + 0.6, 0.4, hd * 2.0 + 0.6), b, true, 0.85)      # (connection check: its top stood 0.54 m over the terrace, more than a step; now 0.15)
+		k.kit.box("wood_big", cen - out * hd + Vector3.UP * (wh * 0.5 + 0.15), Vector3(hw * 2.0, wh, 0.3), b, true, 0.95)
 		for s: float in [-1.0, 1.0]:
-			k.kit.box("wood_big", cen + side * (s * hw) + Vector3.UP * (wh * 0.5 + 0.3), Vector3(0.3, wh, hd * 2.0), b, true, 0.95)
-			k.kit.box("wood_big", cen + out * hd + side * (s * (hw * 0.5 + 0.45)) + Vector3.UP * (wh * 0.5 + 0.3), Vector3(hw - 0.9, wh, 0.3), b, true, 0.95)
+			k.kit.box("wood_big", cen + side * (s * hw) + Vector3.UP * (wh * 0.5 + 0.15), Vector3(0.3, wh, hd * 2.0), b, true, 0.95)
+			k.kit.box("wood_big", cen + out * hd + side * (s * (hw * 0.5 + 0.45)) + Vector3.UP * (wh * 0.5 + 0.15), Vector3(hw - 0.9, wh, 0.3), b, true, 0.95)
 			k.window(cen + side * (s * (hw + 0.17)) + Vector3.UP * 1.1, out, side * s, 1.0, 1.0)
 		k.kit.box("wood_big", cen + out * hd + Vector3.UP * (wh + 0.05), Vector3(1.8, 0.6, 0.35), b, true, 0.9)
 		# the roof: two planes meeting over the ridge, and gable plates
@@ -171,6 +173,9 @@ func _stair() -> void:
 		var p0 := _p(a0, ra, y)
 		var p1 := _p(a1, rb, y1)
 		k.kit.stairs("wood_big", p0, p1, 2.4, 3, p0.y - 0.9)
+		# a square landing where each flight turns into the next: two flights 30 degrees apart touch only at a point, and the
+		# navigation mesh (the walker) found every flight an island (connection check)
+		k.kit.box("wood_big", p1 + Vector3.DOWN * 0.16, Vector3(2.6, 0.32, 2.6), Basis(Vector3.UP, -(a0 + a1) * 0.5), true, 0.9)
 		# rail on the outer edge, with a post at the joint
 		var dir := Vector3(p1.x - p0.x, 0.0, p1.z - p0.z).normalized()
 		var side := dir.cross(Vector3.UP)
@@ -250,8 +255,13 @@ func _dress() -> void:
 			continue
 		Dress.strands(k, _p(a - 0.15, 7.6, 30.2), _p(a + 0.15, 7.6, 30.2), 3, 3.2)
 	for i in 9:
+		# root strands hang from the limbs themselves (grounding check: they hung from points of empty air 36 m up beside the limbs)
 		var a := TAU * float(i) / 9.0 + 0.3
-		Dress.strands(k, _p(a, 15.0, 36.0), _p(a + 0.15, 20.0, 40.0), 6, 4.5)
+		var h0 := 30.0 + 5.0 * float(i % 3)
+		var r0 := _r(h0)
+		var m1 := _p(a, r0 + 7.0, h0 + 7.0 + 2.0 * float(i % 2))
+		var m2 := _p(a + 0.15, r0 + 15.0 + 3.0 * float(i % 3), h0 + 12.0 + 3.0 * float(i % 2))
+		Dress.strands(k, m1.lerp(m2, 0.1), m1.lerp(m2, 0.9), 6, 4.5)
 	for i in 6:
 		var a := float(i) * 1.05
 		Dress.crack(k, _p(a, 7.1, 6.0 + 3.0 * float(i)), _p(a + 0.12, 7.2, 12.0 + 3.0 * float(i)), 0.13)

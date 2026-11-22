@@ -126,6 +126,9 @@ func _build(root: Node, i: int, c: Array[Vector2], rng: RandomNumberGenerator) -
 	k.poi("hidden_find_%d" % i, "A Hidden Cache", "the trail ended here", reg if reg != "" else "road")
 	k.host.add_to_group("hidden_find")
 	var o := _g(c[3])
+	# the find sits on the lowest ground under its 2.4 m footprint (grounding check: on a slope its downhill edge hung 0.2-0.7 m over it)
+	for q: Vector2 in [Vector2(1.3, 0.0), Vector2(-1.3, 0.0), Vector2(0.0, 1.3), Vector2(0.0, -1.3), Vector2(0.9, 0.9), Vector2(-0.9, -0.9), Vector2(0.9, -0.9), Vector2(-0.9, 0.9)]:
+		o.y = minf(o.y, WK.h(c[3].x + q.x, c[3].y + q.y) + 0.06)
 	var back := (c[2] - c[3]).normalized()
 	var yaw := atan2(back.x, back.y)
 	var b := Basis(Vector3.UP, yaw)
@@ -181,6 +184,7 @@ func _build(root: Node, i: int, c: Array[Vector2], rng: RandomNumberGenerator) -
 func _clue(k, kind: int, o: Vector3, to: Vector3, rng: RandomNumberGenerator) -> void:
 	var side := to.cross(Vector3.UP)
 	var b := Basis(side, Vector3.UP, to)
+	o.y = minf(o.y, WK.h(o.x + to.x * 0.5, o.z + to.z * 0.5)) - 0.12      # set into the ground, down to its downhill side (grounding check)
 	match kind:
 		0:                                                                   # three stones laid as an arrow
 			for s: float in [-1.0, 1.0]:

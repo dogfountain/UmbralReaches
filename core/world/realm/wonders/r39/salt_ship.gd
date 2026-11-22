@@ -73,7 +73,7 @@ func _run(root: Node) -> void:
 			var sec := _sec(s, 0.0)
 			low = minf(low, (rot * Vector3(sx * sec.x, sec.y, s * HALF_LEN)).y)
 	lvl = (float(f.lo) + float(f.hi)) * 0.5
-	base = Vector3(mid.x, lvl + 0.15 - low, mid.y)
+	base = Vector3(mid.x, lvl - 0.08 - low, mid.y)      # (grounding check: the keel rode 0.15 m over the levelled flats and the hull hung 0.2-0.5 m; it settles 8 cm in)
 	WorldLanes.register_terrace("wonder_salt_ship", mid, 25.0, lvl)          # the flats are levelled under the hull (the stamp), so the ship never floats or sinks
 	WK.reserve("wonder_salt_ship_site", mid, HALF, yaw, lvl - 1.0, lvl + 18.0)
 	k = WK.new()

@@ -195,7 +195,12 @@ func _boulders(d, i: int) -> void:
 	for s: float in [-1.0, 1.0]:
 		var p: Vector3 = d.o + d.side * (s * 4.2) + d.fwd * 1.5
 		var mesh := RockKit.boulder(i * 2 + int(s > 0.0), Vector3(4.6, 3.4, 3.8), "mossy")
-		RockKit.spawn(d.k.host, mesh, Transform3D(Basis(Vector3.UP, float(i) + s), Vector3(p.x, WK.h(p.x, p.z) - 0.3, p.z)))
+		# the boulder rests on the lowest ground under its 4.6 m footprint (grounding check: on the hillside of a cave's mouth its
+		# downhill side hung 0.9-1.5 m)
+		var gl := WK.h(p.x, p.z)
+		for q: Vector2 in [Vector2(2.3, 0.0), Vector2(-2.3, 0.0), Vector2(0.0, 1.9), Vector2(0.0, -1.9), Vector2(1.6, 1.3), Vector2(-1.6, -1.3), Vector2(1.6, -1.3), Vector2(-1.6, 1.3)]:
+			gl = minf(gl, WK.h(p.x + q.x, p.z + q.y))
+		RockKit.spawn(d.k.host, mesh, Transform3D(Basis(Vector3.UP, float(i) + s), Vector3(p.x, gl - 0.8, p.z)))
 
 
 ## The mouth's rubble and hanging moss (kit geometry: cached with the rest).

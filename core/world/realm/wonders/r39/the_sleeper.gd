@@ -54,6 +54,13 @@ func _seg(key: String, x0: float, x1: float, z0: float, z1: float, top: float, s
 	var ytop := y0 + top
 	var c := _p((x0 + x1) * 0.5, 0.0, (z0 + z1) * 0.5)
 	k.kit.box(key, Vector3(c.x, (bot + ytop) * 0.5, c.z), Vector3(x1 - x0, ytop - bot, z1 - z0), Basis(Vector3.UP, yaw), true, shade)
+	if not k.kit.visual and is_nan(bottom) and bot < y0 - 0.05:
+		# the model's body stands on the datum, above every bit of ground: where the heather falls away under it the stone showed a gap
+		# (grounding check: boots, shins and the hips hung up to 2 m). The colossus's footing is a plain stone skirt from the lowest ground
+		# under the block up into the model's base.
+		k.kit.visual = true
+		k.kit.box(key, Vector3(c.x, (bot + y0 + 0.2) * 0.5, c.z), Vector3(x1 - x0 + 0.9, y0 + 0.2 - bot, z1 - z0 + 0.1), Basis(Vector3.UP, yaw), false, shade * 0.85)
+		k.kit.visual = false
 
 
 ## A block floating at a height (a slab, a lintel): from y_lo to y_hi over the datum.
@@ -159,7 +166,7 @@ func _torso() -> void:
 	# ribs under the roof, and a cross-beam with the hung lamps
 	for zi in 4:
 		var bz := 4.0 + 6.0 * float(zi)
-		_slab("wood_big", -9.0, 9.0, bz, bz + 0.7, 9.3, 10.0, 0.9)
+		_slab("wood_big", -9.6, 9.6, bz, bz + 0.7, 9.3, 10.0, 0.9)      # (into the flanks: the check found them standing 0.3 m short of the walls)
 	# the two flights: A runs up the west side to a landing, B comes back through the roof's well
 	var a0 := _p(-6.5, fl, 2.5)
 	var a1 := _p(-6.5, 5.6, 17.0)

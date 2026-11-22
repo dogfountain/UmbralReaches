@@ -18,7 +18,13 @@ static func rubble(k, c: Vector3, r: float, n: int, key := "stone_big") -> void:
 		var p := c + Vector3(cos(a) * d, sz.y * 0.35, sin(a) * d)
 		# on the ground under the piece, never above it: the heap's centre was the tower's footing, so on a slope the stones
 		# downhill hung 1-3 m in the air (map audit, 18 Nov). Underground (the halls' floors are under the land) it stays put.
-		p.y = minf(p.y, Land.height_at(p.x, p.z) + sz.y * 0.3)
+		# (grounding check, 22 Nov: the middle's height left a stone's downhill corner 0.1-1 m over the slope: the lowest ground under
+		# the piece's footprint is the one it sits in)
+		var reach := maxf(sz.x, sz.z) * 0.62
+		var low := Land.height_at(p.x, p.z)
+		for q: Vector2 in [Vector2(reach, 0.0), Vector2(-reach, 0.0), Vector2(0.0, reach), Vector2(0.0, -reach), Vector2(reach, reach) * 0.7, Vector2(-reach, -reach) * 0.7, Vector2(reach, -reach) * 0.7, Vector2(-reach, reach) * 0.7]:
+			low = minf(low, Land.height_at(p.x + q.x, p.z + q.y))
+		p.y = minf(p.y, low + sz.y * 0.3)
 		k.kit.box(key, p, sz, Basis(Vector3.UP, rng.randf() * TAU) * Basis(Vector3.RIGHT, rng.randf_range(-0.35, 0.35)) * Basis(Vector3.FORWARD, rng.randf_range(-0.3, 0.3)), false, rng.randf_range(0.7, 1.0))
 
 

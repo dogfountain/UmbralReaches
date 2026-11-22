@@ -329,6 +329,13 @@ static func _extended_dais(holder: Node3D, platform: Node) -> void:
 			var out2 := Vector3(foot.x - DAIS_C.x, 0, foot.z - DAIS_C.y).normalized()
 			var bas2 := Basis(out2.cross(Vector3.UP).normalized(), Vector3.UP, out2)
 			var thick := 2.0 if ring > 20.0 else 2.6
+			# the pier stands on the lowest ground under its footprint (grounding check: on the cirque's slope its downhill side hung up to 6 m)
+			for corner: Vector2 in [Vector2(1.0, 1.0), Vector2(-1.0, 1.0), Vector2(1.0, -1.0), Vector2(-1.0, -1.0)]:
+				var cp := foot + bas2 * Vector3(corner.x * thick * 0.5, 0.0, corner.y * (thick + 0.6) * 0.5)
+				var cw := holder.global_transform * cp
+				var ch := space.intersect_ray(PhysicsRayQueryParameters3D.create(cw + Vector3.DOWN * 0.2, cw + Vector3.DOWN * 120.0, Layers.WORLD))
+				if not ch.is_empty() and String((ch.collider as Node).name).contains("Terrain"):
+					gy = minf(gy, (inv * (ch.position as Vector3)).y - 1.0)
 			k.box("stone", Vector3(foot.x, (bot + gy) * 0.5, foot.z), Vector3(thick, bot - gy, thick + 0.6), bas2, true, 0.8)
 			k.box("stone", foot + Vector3.UP * -0.35, Vector3(thick + 0.5, 0.7, thick + 1.2), bas2, true, 0.9)    # corbel under the deck
 			piers += 1

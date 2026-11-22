@@ -90,6 +90,7 @@ func _avenue(k, base: Vector2, dir: Vector2, side: Vector2, id: String, cached :
 			_models.append(["titan_obelisk_%d.glb" % int(h), Transform3D(b, Vector3(p.x, g, p.y))])
 			if cached:
 				continue
+			_skirt(k, Vector3(p.x, g, p.y), 2.4, b)
 			k.kit.visual = false
 			k.kit.box("stone_big", Vector3(p.x, (g - 1.0 + g + 0.9) * 0.5, p.y), Vector3(2.4, 1.9, 2.4), b, true, 0.86)
 			k.tube("stone_big", Vector3(p.x, g + 0.9, p.y), Vector3(p.x, g + h, p.y), 0.85, 0.5, 4, true, 0.96, Vector2(1.0, -1.0), true, PI * 0.25)
@@ -111,6 +112,21 @@ func _avenue(k, base: Vector2, dir: Vector2, side: Vector2, id: String, cached :
 					k.kit.visual = true
 
 
+## A plain stone footing under a modelled piece's base (a square `w` wide at `c`, whose model stands at c.y): from the lowest ground
+## under it up into the model (grounding check: on a slope the model's downhill edge hung 1-4 m over the ground).
+func _skirt(k, c: Vector3, w: float, b: Basis) -> void:
+	var lo := c.y
+	var h := w * 0.5
+	for q: Vector2 in [Vector2(h, h), Vector2(-h, h), Vector2(h, -h), Vector2(-h, -h), Vector2(h, 0.0), Vector2(-h, 0.0), Vector2(0.0, h), Vector2(0.0, -h)]:
+		var o := b * Vector3(q.x, 0.0, q.y)
+		lo = minf(lo, WK.h(c.x + o.x, c.z + o.z))
+	if c.y - lo < 0.05:
+		return
+	k.kit.visual = true
+	k.kit.box("stone_big", Vector3(c.x, (lo - 0.5 + c.y + 0.2) * 0.5, c.z), Vector3(w - 0.1, c.y + 0.2 - (lo - 0.5), w - 0.1), b, false, 0.8)
+	k.kit.visual = true
+
+
 func _titan(k, p: Vector2, dir: Vector2, side: Vector2, s: float, cached := false) -> void:
 	var g := WK.h(p.x, p.y)
 	var f3 := Vector3(dir.x, 0.0, dir.y)
@@ -123,6 +139,7 @@ func _titan(k, p: Vector2, dir: Vector2, side: Vector2, s: float, cached := fals
 	_models.append(["titan_warden_l.glb" if s > 0.0 else "titan_warden_r.glb", Transform3D(b, c)])
 	if cached:
 		return
+	_skirt(k, c, 6.4, b)
 	k.kit.visual = false
 	k.kit.box("stone_big", Vector3(c.x, (low + g + 1.7) * 0.5, c.z), Vector3(6.4, g + 1.7 - low, 6.4), b, true, 0.86)           # the plinth
 	k.kit.box("ruin_big", c + Vector3.UP * 1.85, Vector3(5.4, 0.4, 5.4), b, true, 0.8)

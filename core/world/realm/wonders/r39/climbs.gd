@@ -136,8 +136,13 @@ func _tower(root: Node, i: int, c: Vector2, lo: float, hi: float, rng: RandomNum
 	if not k.cached(WK.fp(SELF, ["tower", i, o, WK.tsig(c, 10.0)])):
 		# the shaft, its merlons, the landing and its posts, the second flight, the deck and its hearth stones are a modelled glb
 		# (wonder_climb_tower.glb, tools/blender/wonder_towers.py, placed below); the kit lays the same blocks with its visual off
+		# the footing: a plain stone plinth from the lowest ground under the tower up to its floor (grounding check: the model's base stands
+		# at the highest ground and its core hung 2-6 m over the hillside's low side, its collision block had no look)
+		var flo := low
+		for q: Vector2 in [Vector2(3.7, 3.7), Vector2(-3.7, 3.7), Vector2(3.7, -3.7), Vector2(-3.7, -3.7), Vector2(3.7, 0.0), Vector2(-3.7, 0.0), Vector2(0.0, 3.7), Vector2(0.0, -3.7)]:
+			flo = minf(flo, WK.h(c.x + q.x, c.y + q.y) - 0.9)
+		k.kit.box("stone_big", Vector3(o.x, (flo + y0) * 0.5, o.z), Vector3(7.4, y0 - flo, 7.4), b, true, 0.86)
 		k.kit.visual = false
-		k.kit.box("stone_big", Vector3(o.x, (low + y0) * 0.5, o.z), Vector3(7.4, y0 - low, 7.4), b, true, 0.86)
 		# the shaft: four walls 0.9 thick, breached (one low section, a window slit each side), 13 m
 		var h := 13.0
 		k.kit.box("stone_big", o + Vector3(0.0, h * 0.5, -3.0), Vector3(6.0, h, 0.9), b, true, 0.98)
@@ -215,7 +220,12 @@ func _stair(root: Node, i: int, p: Vector2, top: Vector2, rng: RandomNumberGener
 		k.kit.lantern(Vector3(mid.x, mid.y + 2.5, mid.z) + s3 * 1.5, Vector3(0.26, 0.36, 0.26), b)
 		k.lamp(Vector3(mid.x, mid.y + 2.5, mid.z) + s3 * 1.5, Color(1.0, 0.7, 0.4), 0.8, 8.0)
 		# the viewpoint: a platform, a rail on the drop side, a stone seat, a lantern post, a chest
-		k.kit.box("stone_big", Vector3(t3.x + d3.x * 3.0, yt - 0.5, t3.z + d3.z * 3.0), Vector3(7.0, 1.0, 7.0), b, true, 0.9)
+		var pc := t3 + d3 * 3.0
+		var plo := yt - 1.0
+		for q: Vector2 in [Vector2(3.5, 3.5), Vector2(-3.5, 3.5), Vector2(3.5, -3.5), Vector2(-3.5, -3.5), Vector2(3.5, 0.0), Vector2(-3.5, 0.0), Vector2(0.0, 3.5), Vector2(0.0, -3.5)]:
+			var qq := Vector3(pc.x, 0.0, pc.z) + s3 * q.x + d3 * q.y
+			plo = minf(plo, WK.h(qq.x, qq.z) - 0.4)      # the platform's footing reaches the lowest ground under it (grounding check: it hung 5 m over a drop)
+		k.kit.box("stone_big", Vector3(pc.x, (plo + yt) * 0.5, pc.z), Vector3(7.0, yt - plo, 7.0), b, true, 0.9)
 		for sgn: float in [-1.0, 1.0]:
 			k.kit.box("stone_big", t3 + d3 * 6.0 + s3 * (sgn * 2.2) + Vector3.UP * 0.3, Vector3(2.4, 0.8, 0.3), b, true, 0.85)
 		k.kit.box("stone_big", t3 + d3 * 5.2 + Vector3.UP * 0.1, Vector3(2.2, 0.5, 0.8), b, true, 0.9)

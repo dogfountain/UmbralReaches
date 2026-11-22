@@ -119,7 +119,7 @@ func _deck() -> void:
 		var t := (float(i) + 0.5) / 6.0
 		for s: float in [-1.0, 1.0]:
 			var p := _pt(t, s * 2.1, 1.0)
-			k.kit.box("iron", p + Vector3.UP * 0.2, Vector3(0.05, 0.4, 0.05), Basis.IDENTITY, false, 0.6)
+			k.kit.box("iron", p - Vector3.UP * 0.4, Vector3(0.05, 1.3, 0.05), Basis.IDENTITY, false, 0.6)      # a post from the deck's rail up to the lantern
 			k.kit.lantern(p - Vector3.UP * 0.1, Vector3(0.3, 0.42, 0.3), Basis.IDENTITY)
 			if (i + (0 if s < 0.0 else 1)) % 2 == 0:
 				k.lamp(p, Color(1.0, 0.68, 0.38), 0.9, 7.5)
@@ -138,7 +138,7 @@ func _cables() -> void:
 			var cur := a + d * (t * LEN) + sd * (s * 3.8) + Vector3.UP * (y - yd)
 			k.tube("iron", prev, cur, 0.17, 0.17, 5, false, 0.62)
 			if i % 3 == 0 and i < n:
-				k.beam("iron", cur, _pt(t, s * 2.1, 1.0), 0.07, 0.07, false, 0.6)
+				k.beam("iron", cur, _pt(t, s * 2.05, 0.0), 0.07, 0.07, false, 0.6)      # the hanger comes down to the rail on the deck's edge (grounding check: it ended 1 m over it)
 			prev = cur
 
 
@@ -163,7 +163,12 @@ func _toll_hut() -> void:
 	var base := a - d * 7.5 + sd * 6.5
 	var g := WK.h(base.x, base.z)
 	var b := Basis(sd.normalized(), Vector3.UP, d.normalized())
-	k.kit.box("wood_big", Vector3(base.x, g + 0.1, base.z), Vector3(4.2, 0.4, 3.6), b, true, 0.82)
+	var gl := g
+	for q: Vector2 in [Vector2(2.1, 1.8), Vector2(-2.1, 1.8), Vector2(2.1, -1.8), Vector2(-2.1, -1.8)]:
+		var o2 := b * Vector3(q.x, 0.0, q.y)
+		gl = minf(gl, WK.h(base.x + o2.x, base.z + o2.z))
+	# the hut's floor is a plinth down to the lowest ground under it (grounding check: it hung 0.5 m on the slope)
+	k.kit.box("wood_big", Vector3(base.x, (gl - 0.4 + g + 0.3) * 0.5, base.z), Vector3(4.2, g + 0.3 - (gl - 0.4), 3.6), b, true, 0.82)
 	for s: float in [-1.0, 1.0]:
 		k.kit.box("wood_big", Vector3(base.x, g + 1.6, base.z) + sd * (s * 2.0), Vector3(0.25, 2.8, 3.6), b, true, 0.92)
 	k.kit.box("wood_big", Vector3(base.x, g + 1.6, base.z) + d * 1.7, Vector3(4.2, 2.8, 0.25), b, true, 0.92)
