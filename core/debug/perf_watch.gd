@@ -30,6 +30,7 @@ var _post_done := false
 
 
 var _fps_log := "--fps-log" in OS.get_cmdline_user_args()
+var _fl_rs: RenderRead.Stats
 var _no_particles_t := 20.0 if "--no-particles" in OS.get_cmdline_user_args() else -1.0   ## A/B (measurement only)
 var _census_t := 25.0 if "--census" in OS.get_cmdline_user_args() and _fps_log else -1.0   ## (with --fps-log: perf_tour's own --census must not be disturbed)
 var _pcensus_t := 30.0 if "--pcensus" in OS.get_cmdline_user_args() else -1.0
@@ -484,6 +485,8 @@ func _process(delta: float) -> void:
 			_census()
 	if _fps_log:
 		# `--fps-log`: once a second, the frames drawn, the worst frame, draws and where the player is (release builds too)
+		if _fl_rs != null:
+			_fl_rs.pull()                        # (the render times read on the render thread: core/util/render_read.gd)
 		_fl_t += delta
 		_fl_n += 1
 		_fl_worst = maxf(_fl_worst, delta)
@@ -493,14 +496,15 @@ func _process(delta: float) -> void:
 			if not _fl_measuring:
 				RenderingServer.viewport_set_measure_render_time(vp, true)
 				_fl_measuring = true
+			if _fl_rs == null:
+				_fl_rs = RenderRead.Stats.new(vp)
 			print("FPS %.1f worst %.1f ms draws %d objs %d prims %dk | process %.2f physics %.2f render-cpu %.2f gpu %.2f ms at %s" % [
 				_fl_n / _fl_t, _fl_worst * 1000.0,
 				RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
 				RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_OBJECTS_IN_FRAME),
 				RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1000,
 				Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0,
-				RenderingServer.viewport_get_measured_render_time_cpu(vp) + RenderingServer.get_frame_setup_time_cpu(),
-				RenderingServer.viewport_get_measured_render_time_gpu(vp),
+				float(_fl_rs.value("cpu", 0.0)), float(_fl_rs.value("gpu", 0.0)),
 				pl.global_position.snapped(Vector3.ONE * 0.1) if pl else Vector3.ZERO])
 			_meter()
 			var sm := _script_ms() if not _pcensus_running else Vector2(-1, -1)
@@ -561,10 +565,17 @@ func _log(dt: float, median: float) -> void:
 	if root == null:
 		return
 	var rid := get_viewport().get_viewport_rid()
+	# the render times read on the render thread a frame later, not waited for (with the renderer on its own thread the
+	# ask from here waited for the frame in flight: core/util/render_read.gd)
+	var rt: Variant = await RenderRead.run(get_tree(), func() -> Vector2:
+		return Vector2(RenderingServer.viewport_get_measured_render_time_gpu(rid), RenderingServer.viewport_get_measured_render_time_cpu(rid)))
+	if not is_inside_tree() or not is_instance_valid(root):
+		return
+	var times: Vector2 = rt if rt is Vector2 else Vector2.ZERO
 	var p := get_tree().get_first_node_in_group(Groups.PLAYER) as Node3D
 	var line := "%s frame %.1f ms (median %.1f) gpu %.1f cpu %.1f draws %d prims %dk | particles %d omni %d spot %d enemies %d shades %d nodes %d | at %s" % [
 		Time.get_time_string_from_system(), dt * 1000.0, median * 1000.0,
-		RenderingServer.viewport_get_measured_render_time_gpu(rid), RenderingServer.viewport_get_measured_render_time_cpu(rid),
+		times.x, times.y,
 		int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)), int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)) / 1000,
 		_count(root, "GPUParticles3D"), _count(root, "OmniLight3D"),
 		_count(root, "SpotLight3D"), get_tree().get_nodes_in_group(Groups.ENEMY).size(),
