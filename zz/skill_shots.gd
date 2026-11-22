@@ -62,6 +62,11 @@ func _process(delta: float) -> void:
 
 func _frame_step(d: float) -> void:
 	t += d
+	if phase == "load" and t > 180.0:
+		# no player or no Realm after three minutes (a script that failed to load): stop, never hang a movie run
+		print("SKILL_SHOTS FAIL: the night did not load in 180 s (player %s)" % ("found" if p else "missing"))
+		get_tree().quit(1)
+		return
 	if p == null:
 		p = get_tree().get_first_node_in_group(Groups.PLAYER) as Player
 		return

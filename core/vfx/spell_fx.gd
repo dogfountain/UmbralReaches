@@ -6,6 +6,7 @@ extends RefCounted
 ##   Rift Step     tears at both ends of a teleport, implosion in, burst out, a seam between
 ## Every AoE is drawn on a round, clipped disc whose radius IS the gameplay radius.
 
+const CastFx := preload("res://core/vfx/cast_fx.gd")
 const DISC := preload("res://world/vfx/aoe_disc.gdshader")
 const SHELL := preload("res://world/vfx/shell.gdshader")
 const COLUMN := preload("res://world/vfx/flame_column.gdshader")
@@ -235,6 +236,8 @@ static func rift_out(at: Vector3) -> void:
 
 static func rift_in(at: Vector3) -> void:
 	tear(at, 2.6, 0.55)
+	Vfx.impact(at + Vector3.UP, VIOLET_HOT, Vector3.ZERO, true)
+	CastFx.kick_near(at, 0.35, 6.0)
 	shell(at + Vector3.UP, 0.2, 1.6, Color(1.2, 0.5, 2.8), 0.3)
 	disc(at, 1.2, 0, VIOLET, VIOLET_HOT, 0.6)
 	Vfx.burst(at + Vector3.UP, VIOLET_HOT, {"count": 46, "life": 0.45, "speed": Vector2(3.0, 7.0), "size": 0.045, "gravity": -3.0, "trail": 0.08})

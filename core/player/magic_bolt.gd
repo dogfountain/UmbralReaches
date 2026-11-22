@@ -2,6 +2,7 @@ class_name MagicBolt
 extends CharacterBody3D
 ## Violet bolt from the staff. Flies until it hits the world or a shade, then bursts.
 
+const CastFx := preload("res://core/vfx/cast_fx.gd")
 const SPEED := 28.0
 const LIFE := 2.6
 const BLAST := 1.2
@@ -379,6 +380,9 @@ func _impact_fx(at: Vector3) -> void:
 	var near := clampf(cam.global_position.distance_to(at) / 5.0, 0.2, 1.0) if cam != null else 1.0
 	if heavy:
 		SpellFx.lance_impact(at, n, blast, pierce)   # round fire field at exactly the blast radius
+		CastFx.hit(at, n, SpellFx.EMBER_HOT, 1.5)
+		if n.y > 0.6:
+			CastFx.slam(at, blast, SpellFx.EMBER, 1.0)
 		StaffSfx.play("lance_hit", at, 0.0)
 		var p := get_tree().get_first_node_in_group(Groups.PLAYER) as Player
 		if p and p.global_position.distance_to(at) < 9.0:
@@ -399,6 +403,9 @@ func _impact_fx(at: Vector3) -> void:
 			if not floor_hit.is_empty():
 				gat = floor_hit.position
 		SpellFx.disc(gat, blast, 0, SpellFx.VIOLET, SpellFx.VIOLET_HOT, 0.7, gn)
+		CastFx.hit(at, n, SpellFx.VIOLET_HOT, 1.2 * near)
+		if gn == Vector3.UP or gn.y > 0.6:
+			CastFx.slam(gat, blast * 0.8, SpellFx.VIOLET, 0.55)
 		SpellFx.shell(at, 0.3 * near, blast * near, Color(0.7, 0.3, 1.6), 0.2)
 		Vfx.burst(at, Color(1.8, 0.9, 3.4), {"count": 36, "life": 0.45, "speed": Vector2(3.0, 8.0), "size": 0.045, "gravity": -6.0, "trail": 0.08, "dir": n, "spread": 80.0})
 		Vfx.light(at, SpellFx.VIOLET, 3.0, blast * 2.4, 0.3, 3)
@@ -409,6 +416,7 @@ func _impact_fx(at: Vector3) -> void:
 			Vfx.burst(at, bc, {"count": 12, "life": 0.3, "speed": Vector2(2.0, 5.0), "size": 0.035, "gravity": -6.0, "trail": 0.06, "dir": n, "spread": 75.0})
 			return
 		_burst(at, 3.2 * near, 0.2)                    # a plain bolt's pop stays small: the target must read through a held trigger
+		CastFx.hit(at, n, bc, 0.45 * near)
 		if core != "":
 			Vfx.burst(at, bc, {"count": 30, "life": 0.45, "speed": Vector2(2.0, 5.5), "size": 0.06, "gravity": -3.0, "trail": 0.05})
 		Vfx.ring(at, 0.8 * near, Color(1.6, 0.8, 3.4) if core == "" else bc, 0.22, 0.14, n)

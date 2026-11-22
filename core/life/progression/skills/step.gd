@@ -8,6 +8,7 @@ extends SkillStep
 ## Oath of the Open Door: every step takes 3 Gloom off you (the runtime halves the cooldown).
 ## Briar Antler (an elite's bounty, worn): the step roots what it passes.
 
+const CastFx := preload("res://core/vfx/cast_fx.gd")
 const DB := preload("res://core/life/progression/upgrade_db.gd")
 const RiftRend := preload("res://core/life/progression/fx/rift_rend.gd")
 const StepMist := preload("res://core/life/progression/fx/step_mist.gd")
@@ -101,6 +102,7 @@ func _shock(p: Player, power: float) -> void:
 		e.shove((d / dist if dist > 0.1 else -p.global_basis.z) * 9.0 * (0.35 if e.boss else 1.0))
 		n += 1
 	Vfx.ring(at + Vector3.UP * 0.08, SHOCK_R, Color(1.4, 1.6, 3.4), 0.3, 0.12, Vector3.UP, 1.3)
+	CastFx.slam(at, SHOCK_R, Color(1.4, 1.6, 3.4), 0.6)
 	SpellFx.shell(at + Vector3.UP * 0.7, 0.3, SHOCK_R, Color(0.8, 0.9, 2.6), 0.25)
 	Vfx.burst(at + Vector3.UP * 0.15, Color(0.1, 0.09, 0.12, 0.8), {"count": 14, "life": 0.6, "speed": Vector2(2.0, 4.5), "size": 0.3, "gravity": 0.3, "damping": 4.0, "additive": false, "dir": Vector3.UP, "spread": 85.0})
 	StaffSfx.play("step_shock", at, -2.0 if n > 0 else -7.0)

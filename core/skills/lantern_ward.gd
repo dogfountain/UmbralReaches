@@ -7,6 +7,7 @@ extends Node3D
 ## does not break), it drains Gloom at DRAIN/s up to DRAIN_CAP a cast (not the fire's 12/s), and
 ## bosses and elites walk through it (Enemy._light_barrier skips them). A breather, not a fortress.
 
+const CastFx := preload("res://core/vfx/cast_fx.gd")
 const LIFE := 7.0
 const RADIUS := 7.0
 const DRAIN := 4.0              ## Gloom/s inside it (a fire is 12)
@@ -115,6 +116,8 @@ func _ready() -> void:
 	_totem.add_child(swirl)
 	swirl.emitting = true
 	Vfx.ring(global_position, RADIUS, Color(2.4, 1.3, 0.45), 0.5, 0.05, Vector3.UP, 1.4)
+	CastFx.pillar(global_position, Color(2.6, 1.5, 0.55), 5.0)
+	CastFx.slam(global_position, RADIUS * 0.6, Color(2.4, 1.3, 0.45), 0.4)
 	Vfx.burst(global_position + Vector3.UP * 0.3, Color(2.6, 1.4, 0.5), {"count": 50, "life": 0.9, "speed": Vector2(2.0, 6.0), "size": 0.05, "gravity": -3.0, "trail": 0.1, "dir": Vector3.UP, "spread": 50.0})
 	Sfx.play(SFX_CHIME, global_position + Vector3.UP, 1.0)
 	LightGrid.register(self, RADIUS, LightGrid.WARD, DRAIN)

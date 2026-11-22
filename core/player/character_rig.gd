@@ -48,6 +48,8 @@ var _ik_pitch := [0.0, 0.0]      ## ground slope under each foot along the body 
 var _lean := 0.0                 ## roll into turns
 var _pitch_lean := 0.0           ## lean into acceleration / back when braking
 var _pitch_lean_v := 0.0
+const TIP_HIST := 9               ## physics ticks of staff-head path kept (0.15 s: a whole strike's cut)
+var _tip_hist := PackedVector3Array()
 var _ff := 0.0                   ## footfall weight: each touchdown kicks a spring the spine, head and staff ride
 var _ff_v := 0.0
 var _spd_hi := 0.0               ## recent top ground speed, decaying: what a stop has to shed
@@ -544,6 +546,9 @@ func animate(vel: Vector3, on_floor: bool, delta: float) -> void:
 				_grip_r.global_basis = Basis(gx, gy, gx.cross(gy))
 		_orb.position.y = 0.17 + sin(_t * 2.2) * 0.015
 		_orb.rotation.y += delta * 1.5
+		if _tip_hist.size() >= TIP_HIST:
+			_tip_hist.remove_at(0)
+		_tip_hist.append(_orb.global_position)
 		_orb_light.light_energy = 1.3 + sin(_t * 3.1) * 0.15 + (_gesture + _cast_glow) * 3.5 + charge * (4.0 + sin(_t * 31.0) * 0.6)
 		_orb.scale = Vector3.ONE * (1.0 + charge * 0.7)
 		if _trail:
@@ -1478,6 +1483,11 @@ func _push_cloth(f: float) -> void:
 
 ## Where the staff orb is DRAWN this rendered frame (its driver moves on physics ticks; the body
 ## and the merged skin are interpolated between them). For things placed every frame on the orb.
+## The staff head's last few physics positions, oldest first: the path of a swing (CastFx.swipe).
+func staff_arc() -> PackedVector3Array:
+	return _tip_hist.duplicate()
+
+
 func muzzle_drawn() -> Vector3:
 	if _orb and _orb.is_inside_tree() and not Engine.is_in_physics_frame():
 		return _orb.get_global_transform_interpolated().origin

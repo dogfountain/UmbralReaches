@@ -6,6 +6,7 @@ extends Node
 
 var player: Player
 
+const CastFx := preload("res://core/vfx/cast_fx.gd")
 const BOLT := preload("res://core/player/magic_bolt.tscn")
 const StaffSfx := preload("res://core/vfx/staff_sfx.gd")
 
@@ -99,11 +100,10 @@ func fire_bolt(cfg: Dictionary) -> MagicBolt:
 	else:
 		bolt.resonant = 2 if bool(cfg.get("empower", false)) else 1
 	var col := Player.EMBER if heavy else Player.VIOLET
-	Vfx.burst(muzzle + aim * 0.2, col, {"count": 16 if heavy else 8, "life": 0.22, "speed": Vector2(1.5, 4.0), "size": 0.05, "dir": aim, "spread": 35.0, "gravity": 0.0, "trail": 0.05})
-	Vfx.light(muzzle, Color(col.r, col.g, col.b) * 0.5, 2.5 if heavy else 1.6, 4.5, 0.12)
-	# the orb flashes as the shot leaves it: a quick bright pulse and a ring along the aim
+	# the orb flashes as the shot leaves it: the muzzle flash (star, rings along the aim, a spark
+	# cone, a light) and a quick bright pulse of the orb itself
+	CastFx.muzzle(muzzle, aim, col, heavy)
 	SpellFx.shell(muzzle, 0.05, 0.4, Color(col.r, col.g, col.b) * (0.45 if heavy else 0.8), 0.1)
-	Vfx.ring(muzzle + aim * 0.25, 0.55 if heavy else 0.32, col, 0.16, 0.08, aim)
 	if heavy:
 		StaffSfx.play("lance_fire", muzzle, -1.0)
 		StaffSfx.play("swish", muzzle, -6.0)
@@ -306,6 +306,7 @@ func nova_fx(radius: float, detonated: Array) -> void:
 	StaffSfx.play("nova", player.global_position, 0.0)
 	var at := player.global_position + Vector3.UP * 0.9
 	SpellFx.nova(player.global_position, radius)     # round disc drawn at exactly the damage radius
+	CastFx.slam(player.global_position, radius, SpellFx.VIOLET, 1.0)
 	for e in detonated:
 		var en := e as Node3D
 		if en == null or not is_instance_valid(en):

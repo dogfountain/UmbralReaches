@@ -19,6 +19,7 @@ extends Node
 ##              rest is paid in Breath; run dry and the guard breaks.
 ## A strike that lands holds the whole world still for a few frames (Player.hitstop).
 
+const CastFx := preload("res://core/vfx/cast_fx.gd")
 const Combo := preload("res://core/skills/combo.gd")
 const StaffSfx := preload("res://core/vfx/staff_sfx.gd")
 const Stamina := preload("res://core/player/stamina.gd")
@@ -43,6 +44,7 @@ const RIPOSTE_MULT := 2.5
 const CUDGEL_PER_MARK := 0.7
 
 ## [pose, damage, length (s), hit time (s), reach (m), radius (m), arc cos, marks, Breath]
+const STRIKE_COL := Color(1.5, 0.75, 2.8)     ## the staff's violet on a blow (smear, sparks, slam)
 const CHAIN := [
 	[&"strike_a", 1.2, 0.36, 0.13, 1.25, 1.35, 0.26, 1, Stamina.STRIKE],
 	[&"strike_b", 1.2, 0.36, 0.13, 1.25, 1.35, 0.26, 1, Stamina.STRIKE],
@@ -407,13 +409,16 @@ func _land_blow() -> void:
 		marks = 2 if _heavy_c >= 0.99 else 1
 	if _riposte:
 		dmg *= RIPOSTE_MULT
-	var fwd := -(player.get("_visual") as Node3D).global_basis.z
+	var vis := player.get("_visual") as CharacterRig
+	var fwd := -vis.global_basis.z
 	fwd.y = 0.0
 	fwd = fwd.normalized() if fwd.length_squared() > 0.0001 else _view_flat()
 	var body := player.global_position
 	var centre := body + fwd * reach + Vector3.UP * 0.9
 	var hit_any := false
 	var finisher := _phase == 2 or heavy_hit
+	if vis != null:
+		CastFx.swipe(vis.staff_arc(), STRIKE_COL, finisher)
 	for e in _foes_in(centre, radius):
 		var to := e.global_position - body
 		to.y = 0.0
@@ -441,7 +446,8 @@ func _land_blow() -> void:
 		if (_riposte or (heavy_hit and _heavy_c >= 0.99)) and not e.boss:
 			e.stagger()
 		var at := e.global_position + Vector3.UP * minf(e.hp_bar_y * 0.6, 1.4)
-		Vfx.burst(at, Color(1.5, 0.75, 2.8), {"count": 18 if finisher else 10, "life": 0.3, "speed": Vector2(3.0, 7.0), "size": 0.04, "dir": fwd, "spread": 55.0, "gravity": -6.0, "trail": 0.07})
+		Vfx.burst(at, STRIKE_COL, {"count": 18 if finisher else 10, "life": 0.3, "speed": Vector2(3.0, 7.0), "size": 0.04, "dir": fwd, "spread": 55.0, "gravity": -6.0, "trail": 0.07})
+		CastFx.hit(at, -fwd, STRIKE_COL, 1.3 if finisher else 0.7)
 		StaffSfx.play("bolt_hit", at, -2.0 if finisher else -5.0, 0.7 if finisher else 0.9)
 		EnemyAudio.player("thwack", at, -1.0 if finisher else -4.0, 0.85 if heavy_hit else 1.0)      # wood on the body: its material answers from take_hit
 	if hit_any and player.has_method("combat") and player.call("combat") != null:
@@ -453,6 +459,7 @@ func _land_blow() -> void:
 	if finisher:
 		var g := body + fwd * reach
 		_front_ring(body, g, fwd, radius, arc)
+		CastFx.slam(g, radius, STRIKE_COL, 1.0 if heavy_hit else 0.6)
 		Vfx.burst(g + Vector3.UP * 0.1, Color(0.18, 0.15, 0.2, 0.55), {"count": 14, "life": 0.6, "speed": Vector2(0.8, 2.4), "size": 0.25, "gravity": -0.4, "dir": Vector3.UP, "spread": 85.0, "additive": false, "radius": radius * 0.5})
 		StaffSfx.play("tap", g, -2.0 if heavy_hit else -6.0, 0.7)
 	if hit_any:

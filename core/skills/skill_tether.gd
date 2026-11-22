@@ -8,6 +8,7 @@ extends Skill
 ## is Marked too (and the runtime takes 2 s off the recovery).
 ## Preload by path (no class_name).
 
+const CastFx := preload("res://core/vfx/cast_fx.gd")
 const DB := preload("res://core/life/progression/upgrade_db.gd")
 const Aim := preload("res://core/skills/aim.gd")
 const Chain := preload("res://core/skills/tether_chain.gd")
@@ -91,6 +92,7 @@ func cast(book: SkillBook, _charge: float) -> bool:
 		if second:
 			targets.append(second)
 	StaffSfx.play("tether", from, -1.0)
+	CastFx.muzzle(from, Aim.chest(first) - from, Chain.TEAL_HOT)
 	p.kick(0.3)
 	for k in targets.size():
 		_hook(p, targets[k], k, r, power, from)
@@ -107,6 +109,7 @@ func _hook(p: Player, e: Node3D, k: int, r: int, power: float, from: Vector3) ->
 	e.call("take_hit", HOOK_DMG * power, null)
 	StaffSfx.play("tether_hit", at, -2.0)
 	Vfx.burst(at, Chain.TEAL_HOT, {"count": 22, "life": 0.35, "speed": Vector2(2.0, 5.0), "size": 0.045, "gravity": -3.0, "trail": 0.06})
+	CastFx.hit(at, from - at, Chain.TEAL_HOT, 1.0)
 	if bool(e.get("boss")):
 		if k == 0:
 			_drag_self(p, e)

@@ -6,6 +6,7 @@ extends Node3D
 ## `ignite()` (an Ember Lance bursting over it) lights a MAELSTROM: it burns all it holds and
 ## holds a second longer. In group "umbral_well" so the Lance can find it.
 
+const CastFx := preload("res://core/vfx/cast_fx.gd")
 const Afflict := preload("res://core/skills/afflict.gd")
 const CombatState := preload("res://core/skills/combat_state.gd")
 const Combo := preload("res://core/skills/combo.gd")
@@ -75,7 +76,8 @@ func _ready() -> void:
 	_smoke.position = Vector3.UP * 0.4
 	add_child(_smoke)
 	_smoke.emitting = true
-	SpellFx.disc(global_position, radius, 0, SpellFx.VIOLET * 0.32, SpellFx.VIOLET_HOT * 0.42, life + OPEN + 0.3)   # a held field: quieter than a Nova
+	SpellFx.disc(global_position, radius, 0, SpellFx.VIOLET * 0.45, SpellFx.VIOLET_HOT * 0.55, life + OPEN + 0.3)   # a held field: quieter than a Nova
+	CastFx.slam(global_position, radius * 0.7, SpellFx.VIOLET, 0.5)
 	SpellFx.implosion(global_position, radius)
 	StaffSfx.play("well_open", global_position + Vector3.UP, -2.0)
 
@@ -171,6 +173,8 @@ func ignite() -> void:
 	add_child(_fire)
 	_fire.emitting = true
 	SpellFx.column(global_position, radius * 0.35, 4.5, 1.2)
+	CastFx.pillar(global_position, SpellFx.EMBER_HOT, 5.0)
+	CastFx.slam(global_position, radius, SpellFx.EMBER, 0.8)
 	SpellFx.disc(global_position, radius, 1, SpellFx.EMBER * 0.4, SpellFx.EMBER_HOT * 0.55, life - (_t - OPEN) + 0.3)
 	StaffSfx.play("maelstrom", global_position + Vector3.UP, 0.0)
 	Combo.note("MAELSTROM", global_position + Vector3.UP * 2.6, Color(1.0, 0.6, 0.35), "the well burns")
