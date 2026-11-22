@@ -742,6 +742,8 @@ def tris(ob):
 
 
 def export(path, objs, extra=None):
+    import flicker_lib
+    flicker_lib.fix_objects(objs, label=os.path.basename(path))
     bpy.ops.object.select_all(action='DESELECT')
     for o in objs:
         o.select_set(True)

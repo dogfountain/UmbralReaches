@@ -1081,6 +1081,9 @@ def stall():
 
 # ================================================================== export
 def export(objs, path):
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import flicker_lib
+    flicker_lib.fix_objects(objs, label=os.path.basename(path))
     bpy.ops.object.select_all(action='DESELECT')
     for o in objs:
         o.select_set(True)

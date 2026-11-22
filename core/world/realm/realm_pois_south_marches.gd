@@ -592,7 +592,7 @@ static func _ruin(wh: Node3D, space: PhysicsDirectSpaceState3D, shapes: Array, l
 			var by := _base_y(space, pa, pb)
 			var yaw := _yaw_of(side, pa, pb) + rng.randf_range(-0.35, 0.35)
 			var flip := -0.8 if k % 2 == 0 else 0.8
-			var xf := Transform3D(Basis(Vector3.UP, yaw) * Basis.from_scale(Vector3(flip, 0.32, 0.9)), Vector3(c.x, by - 0.2, c.y))
+			var xf := Transform3D(Basis(Vector3.UP, yaw) * Basis.from_scale(Vector3(flip, 0.32, 0.9)), Vector3(c.x, by - 0.7, c.y))
 			Kit.put(wh, Kit.WALL, "BreachStub", xf, WALL_VIS, false, "Fallen_%d_%d" % [side, k])
 		u += rng.randf_range(6.5, 9.5)
 		k += 1
