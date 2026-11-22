@@ -30,9 +30,8 @@ var _ringed: Array[Vector3] = []        ## the islands, plates and stacks out in
 
 const FISSURE_SHADER := """shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, blend_mix;
-// UV.x across the crack (0..1), UV.y metres along it. A molten seam that breathes.
-uniform vec3 hot : source_color = vec3(1.0, 0.34, 0.06);
-uniform vec3 core : source_color = vec3(1.0, 0.7, 0.3);
+// UV.x across the crack (0..1), UV.y metres along it. A molten seam that breathes: the lake's own lava (lava_look.gdshaderinc, 22 Nov)
+#include "res://world/zones/lava_look.gdshaderinc"
 float h(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); }
 float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
 	return mix(mix(h(i), h(i+vec2(1,0)), f.x), mix(h(i+vec2(0,1)), h(i+vec2(1,1)), f.x), f.y); }
@@ -42,8 +41,8 @@ void fragment(){
 	float seam = 1.0 - smoothstep(w * 0.25, w, a);
 	float pulse = 0.65 + 0.35 * sin(TIME * 0.9 + UV.y * 0.7 + n(vec2(UV.y * 0.4, TIME * 0.2)) * 4.0);
 	float glow = 1.0 - smoothstep(0.0, w * 0.45, a);
-	vec3 col = mix(hot * 0.55, mix(hot, core, glow), seam);
-	ALBEDO = col * (0.75 + 0.6 * pulse);
+	vec3 col = mix(lava_glow(0.2), lava_glow(mix(0.45, 0.9, glow)), seam);
+	ALBEDO = col * (0.75 + 0.35 * pulse);
 	ALPHA = clamp(seam * (0.55 + 0.45 * pulse) + (1.0 - smoothstep(0.0, 1.0, a)) * 0.18, 0.0, 1.0) * smoothstep(0.0, 1.0, UV.y) * TAIL;
 }"""
 

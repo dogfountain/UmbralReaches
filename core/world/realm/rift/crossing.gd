@@ -183,7 +183,7 @@ static func coal_mat() -> StandardMaterial3D:
 		_coal = StandardMaterial3D.new()
 		_coal.albedo_color = Color(0.2, 0.06, 0.03)
 		_coal.emission_enabled = true
-		_coal.emission = Color(1.0, 0.36, 0.08)
+		_coal.emission = Color(1.0, 0.24, 0.035)        # the one lava look's LAVA_HOT (world/zones/lava_look.gdshaderinc), 22 Nov
 		_coal.emission_energy_multiplier = 2.2
 	return _coal
 

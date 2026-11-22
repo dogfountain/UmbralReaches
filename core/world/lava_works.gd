@@ -355,9 +355,8 @@ const FALL_W := 3.2
 const FALL_SHADER := """shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never;
 // UV.x across the stream, UV.y metres along it from the source; FALL_AT = metres to the lip.
-uniform vec3 hot : source_color = vec3(1.0, 0.36, 0.05);
-uniform vec3 core : source_color = vec3(1.0, 0.72, 0.28);
-uniform vec3 crust : source_color = vec3(0.16, 0.04, 0.02);
+// 22 Nov: the lake's own lava (lava_look.gdshaderinc), not a browner orange at a third of its glow
+#include "res://world/zones/lava_look.gdshaderinc"
 uniform float lip = 5.0;
 uniform float total = 20.0;
 float h(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); }
@@ -383,14 +382,14 @@ void fragment(){
 	// pouring, it still carries rafts of dark crust between the hot threads (a sheet of even orange on the slope read as a
 	// flat card; map audit, 18 Nov)
 	float raft = smoothstep(0.42, 0.62, n(vec2(UV.x * 4.0, run * 0.7 - TIME * sp * 0.8)));
-	vec3 pour = mix(crust * 1.6, mix(hot, core, smoothstep(0.55, 0.95, s) * edge), raft);
-	vec3 col = falling ? pour : mix(crust, mix(hot, core, smoothstep(0.6, 0.95, s)), clamp(heat * 0.6 + vein * 0.8 + smoothstep(lip - 1.5, lip, m), 0.0, 1.0));
-	ALBEDO = col * 1.35;
+	vec3 pour = mix(LAVA_CRUST * 1.6, lava_glow(mix(0.5, 1.0, smoothstep(0.55, 0.95, s) * edge)), raft);
+	vec3 col = falling ? pour : mix(LAVA_CRUST, lava_glow(mix(0.45, 0.95, smoothstep(0.6, 0.95, s))), clamp(heat * 0.6 + vein * 0.8 + smoothstep(lip - 1.5, lip, m), 0.0, 1.0));
+	ALBEDO = col;
 	ALPHA = clamp(falling ? v * 1.2 : edge * src, 0.0, 1.0);
 }"""
 const POOL_SHADER := """shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never;
-uniform vec3 hot : source_color = vec3(1.0, 0.5, 0.12);
+#include "res://world/zones/lava_look.gdshaderinc"
 float h(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); }
 float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
 	return mix(mix(h(i), h(i+vec2(1,0)), f.x), mix(h(i+vec2(0,1)), h(i+vec2(1,1)), f.x), f.y); }
@@ -402,7 +401,7 @@ void fragment(){
 	float rings = 0.5 + 0.5 * sin(r * 14.0 - TIME * 4.0 + n(vec2(a * 3.0, r * 4.0)) * 4.0);
 	float froth = n(vec2(a * 4.0 + TIME * 0.5, r * 6.0 - TIME * 2.0));
 	float v = (1.0 - smoothstep(0.15, 1.0, r)) * mix(0.35, 1.0, rings * froth);
-	ALBEDO = hot * (1.2 + 0.8 * (1.0 - r));
+	ALBEDO = lava_glow(mix(0.55, 1.0, (1.0 - r) * (0.6 + 0.4 * rings)));     // the lake's lava, hottest where the fall plunges in
 	ALPHA = clamp(v, 0.0, 1.0);
 }"""
 

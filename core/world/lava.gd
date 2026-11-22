@@ -38,9 +38,7 @@ func _reveal() -> void:
 			mat = mat.duplicate() as ShaderMaterial
 			# a river of crust rafts with fire between them, not an orange honeycomb: darker plates, thinner seams, a
 			# deeper red, the white-hot kept for the open channel (the scorched rim round it carries the volcano now)
-			mat.set_shader_parameter("emission_energy", 5.8)
-			mat.set_shader_parameter("hot_color", Color(1.0, 0.24, 0.035))
-			mat.set_shader_parameter("core_color", Color(1.0, 0.6, 0.18))
+			# (its colours and glow: the one lava look, world/zones/lava_look.gdshaderinc: 5.8, (1, 0.24, 0.035), (1, 0.6, 0.18) were set here)
 			mat.set_shader_parameter("plate_dark", 0.16)
 			mat.set_shader_parameter("crack_width", 0.34)
 			mat.set_shader_parameter("plate_stretch", 0.55)

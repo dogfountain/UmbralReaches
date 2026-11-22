@@ -19,11 +19,14 @@ render_mode cull_disabled, specular_disabled, diffuse_burley;
 //     About half the ALU of the old sheet; peak emission is the old peak (bloom unchanged).
 //     The banks keep their dark crust shelf and the bright contact rim (LavaWorks' bank mask).
 
-uniform vec3 crust_color : source_color = vec3(0.07, 0.025, 0.03);
-uniform vec3 hot_color : source_color = vec3(1.0, 0.22, 0.03);
-uniform vec3 core_color : source_color = vec3(1.0, 0.62, 0.16);
-uniform vec3 white_hot : source_color = vec3(1.0, 0.84, 0.55);
-uniform float emission_energy = 2.2;
+// 22 Nov: the colours and the glow are the one lava look every molten surface shares (lava_look.gdshaderinc), not this
+// material's own (the falls, pools and seams had drifted to other oranges at a third of the glow)
+#include "res://world/zones/lava_look.gdshaderinc"
+#define crust_color LAVA_CRUST
+#define hot_color LAVA_HOT
+#define core_color LAVA_CORE
+#define white_hot LAVA_WHITE
+#define emission_energy LAVA_ENERGY
 uniform float crack_width = 0.42;     // lower = thinner, meaner cracks (plate-cell units x 0.5)
 uniform float flow_speed = 0.035;
 uniform float noise_scale = 0.055;    // world units -> noise units
