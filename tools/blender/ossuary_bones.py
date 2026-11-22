@@ -214,7 +214,7 @@ def sdf_piece(name, F, voxel, near_tris, far_tris, kind, weight=None):
 # the orbits, the nasal opening and the temples are real pits in the cage. The teeth are their own small pieces; the jaw is a
 # lofted U. The mid and far levels shrink onto the solid and press their sockets into their few vertices.
 
-THETA_NEAR = [0, 7, 14, 21, 29, 38, 50, 66, 90, 125, 180]
+THETA_NEAR = [0, 8, 16, 25, 35, 47, 62, 80, 102, 126, 150, 180]
 THETA_MID = [0, 16, 34, 60, 95, 135, 180]
 THETA_FAR = [0, 22, 60, 110, 180]
 CENTRE = np.array([0.0, 0.062, -0.005])
@@ -318,7 +318,7 @@ def teeth(y_root, upper, z0, arc):
 
 def jaw_cage(sections=4, step=1):
     """The mandible: a lofted U (the ramus, the angle, the body, the chin), left to right."""
-    dy = -0.016
+    dy = -0.008
     half = [(0.057, 0.036 + dy, 0.004, 0.0075, 0.024), (0.055, 0.004 + dy, -0.018, 0.0085, 0.017), (0.047, -0.028 + dy, -0.054, 0.0095, 0.013),
             (0.03, -0.04 + dy, -0.084, 0.0095, 0.012), (0.0, -0.044 + dy, -0.1, 0.0095, 0.0125)]
     left = [(-x, y, z, w, h) for (x, y, z, w, h) in half]
@@ -341,7 +341,7 @@ def jaw_cage(sections=4, step=1):
         p = np.array([x, y, z])
         ring = ((1, 0), (0, 1), (-1, 0), (0, -1)) if sections == 4 else ((1, -0.5), (0, 1), (-1, -0.5))
         for (u, v) in ring:
-            verts.append(p + side * u * w + up * v * h * (0.6 if v < 0 else 1.0))
+            verts.append(p + side * u * w * 1.5 + up * v * h * (0.6 if v < 0 else 1.0))
     m = sections
     for i in range(n - 1):
         for k in range(m):
@@ -417,8 +417,8 @@ def skull_piece(name, jaw, broken):
         if level == 0:
             parts.append(teeth(-0.0055, True, -0.0905, 0.6))
             if jaw:
-                parts.append(zj(jaw_cage()))
-                parts.append(teeth(-0.0415, False, -0.085, 0.5))
+                parts.append(zj(jaw_cage(3)))
+                parts.append(teeth(-0.0335, False, -0.085, 0.5))
         elif level == 1:
             P, fc = socketize(P, cage_faces(thetas, lons), [(c[0], c[1], 0.03, 0.028, 0.03) for c in ORBIT])
             if broken:
@@ -551,8 +551,8 @@ def render(near, far):
         for o in near + far:
             o.hide_render = True
         names[nm].hide_render = False
-        for tag, loc in (("front", (x, 0.55, 0.12)), ("three", (x + 0.35, 0.4, 0.2)), ("side", (x + 0.55, 0.0, 0.1)), ("back", (x - 0.2, -0.5, 0.2)), ("far2m", (x + 0.9, 1.5, 0.5))):
-            shoot("%s_%s" % (nm, tag), loc, (x, 0, 0.065), 70 if tag != "far2m" else 70, (800, 800))
+        for tag, loc in (("front", (x, 0.7, 0.06)), ("three", (x + 0.45, 0.5, 0.1)), ("side", (x + 0.7, 0.0, 0.06)), ("back", (x - 0.3, -0.6, 0.12)), ("far2m", (x + 0.9, 1.5, 0.5))):
+            shoot("%s_%s" % (nm, tag), loc, (x, 0, 0.05), 70, (800, 800))
     for nm, x in (("Skull0Mid", -0.25), ("Skull0Far", -0.25), ("Skull1Mid", 0.0), ("Skull1Far", 0.0)):
         for o in near + far:
             o.hide_render = True
