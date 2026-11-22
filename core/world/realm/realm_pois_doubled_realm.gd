@@ -1514,7 +1514,8 @@ static func _causeway(host: Node3D, space: PhysicsDirectSpaceState3D, rng: Rando
 			var g := RealmLayout.ground(space, p.x, p.y)
 			var deck := maxf(g + 0.1, WATER + 0.32)           # planks lie a hand over the bank, a step over the water
 			var bb := Basis(Vector3.UP, yaw + rng.randf_range(-0.03, 0.03))
-			k.box("wood", Vector3(p.x, deck - 0.05, p.y), Vector3(1.5, 0.1, a.distance_to(c) / float(n) - 0.06), bb, true, rng.randf_range(0.75, 0.95))
+			var under := clampf(deck - 0.1 - g, 0.0, 0.4) if g > WATER else 0.0     # on the bank a plank is bedded down to the ground
+			k.box("wood", Vector3(p.x, deck - 0.05 - under * 0.5, p.y), Vector3(1.5, 0.1 + under, a.distance_to(c) / float(n) - 0.06), bb, true, rng.randf_range(0.75, 0.95))
 			if j % 2 == 0:
 				for side: float in [-0.62, 0.62]:
 					var q := p + Vector2(dir.y, -dir.x) * side

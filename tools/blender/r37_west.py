@@ -1141,7 +1141,7 @@ def build_ramp(P, S, rnd):
         s = 0.01 if j < 0 else (j + 0.5) / 6.4                             # one at the foot, where the stringers end
         for x in (-3.6, 3.6):
             top = pt(s, x, -0.4)
-            beam(P, "timber", (x, top[1], -2.5), (x, top[1], top[2]), 0.45, 0.45)
+            beam(P, "timber", (x, top[1], -6.0), (x, top[1], top[2]), 0.45, 0.45)       # trestle posts go down into the valley floor
         beam(P, "timber", pt(s, -3.6, -1.0), pt(s, 3.6, -1.0), 0.3, 0.4)
     # side rails: a post every 4 m and a rail, snapped halfway down on one side
     for x in (-4.05, 4.05):

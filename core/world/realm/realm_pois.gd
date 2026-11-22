@@ -670,7 +670,8 @@ static func _causeway(host: Node3D, space: PhysicsDirectSpaceState3D, rng: Rando
 			if rng.randf() < 0.1 and j > 0 and j < n - 1:
 				deck -= 0.07                               # a sodden board, sagged into the water
 				bb = bb * Basis(Vector3.FORWARD, rng.randf_range(-0.06, 0.06))
-			k.box("wood", Vector3(p.x, deck - 0.05, p.y), Vector3(1.5, 0.1, a.distance_to(c) / float(n) - 0.06), bb, true, rng.randf_range(0.75, 0.95))
+			var under := clampf(deck - 0.1 - g, 0.0, 0.4) if g > -0.9 else 0.0       # on the bank a plank is bedded down to the ground
+			k.box("wood", Vector3(p.x, deck - 0.05 - under * 0.5, p.y), Vector3(1.5, 0.1 + under, a.distance_to(c) / float(n) - 0.06), bb, true, rng.randf_range(0.75, 0.95))
 			if j % 2 == 0:
 				for side: float in [-0.62, 0.62]:
 					var q := p + Vector2(dir.y, -dir.x) * side
