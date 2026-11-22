@@ -23,6 +23,8 @@ extends Node3D
 
 const OssHallSafety := preload("res://world/areas/ossuary/oss_hall_safety.gd")
 const Kit := preload("res://core/life/secrets/kit.gd")
+const WestKit := preload("res://core/world/realm/west_marches_kit.gd")
+const SHELL := "ossuary_pit_hall.glb"
 
 ## (18 Nov, Luke: the arenas 1.6x, the world reshaped round them) every radius x1.6, the centre moved 16 m south and 19 m
 ## west (world) so the bigger rotunda keeps the Counting Stair's shaft outside its wall and its chapels off the Well's
@@ -175,15 +177,20 @@ func build(a: Node3D) -> void:
 	draws += k.commit(hall, "HallBody")
 	await area.call("slice")
 	k = _kit()
+	k.visual = false                             # the wall is the modelled shell (ossuary_pit_hall.glb): the kit lays only its solids, skulls and candles
 	_walls(k)
+	k.visual = true
 	_door_way(k)
 	draws += k.commit(hall, "WallBody")
 	await area.call("slice")
 	k = _kit()
+	k.visual = false                             # (the vault's ribs, webs, oculus ring and corona wheel are the shell's)
 	_vault(k)
+	k.visual = true
 	_chapels(k)
 	draws += k.commit(hall, "VaultBody")
 	OssHallSafety.apse_solids(hall, _apse)
+	WestKit.place(hall, SHELL, Transform3D(Basis.IDENTITY, C), {})      # tools/blender/ossuary_pit_hall.py: coursed wall, niches, lancets, ribbed vault (local = the hall's frame)
 	await area.call("slice")
 	k = _kit()
 	_mound(k)
