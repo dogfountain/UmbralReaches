@@ -441,6 +441,7 @@ static func _lore(host: Node3D, id: String, at: Vector3, mark := Vector3.INF) ->
 static func _gk(space: PhysicsDirectSpaceState3D) -> OssKit:
 	var k: OssKit = GroundedKit.make()
 	k.set("ground", func(x: float, z: float) -> float: return RealmLayout.ground(space, x, z) - 0.25)
+	k.set("blocks", true)                     # stone and wood boxes are drawn as worn block / plank models over their colliders (grounded_kit.gd)
 	return k
 
 

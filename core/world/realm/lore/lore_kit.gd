@@ -70,6 +70,7 @@ static func begin(parent: Node, node_name: String, seed_n: int) -> RefCounted:
 	for kk: String in ["k", "p"]:
 		(lk.get(kk) as OssKit).keep_lanes = false
 		(lk.get(kk) as GroundedKit).ground = GroundSeat.fast_fn()
+		(lk.get(kk) as GroundedKit).blocks = true          # stone and wood boxes are drawn as worn block / plank models over their colliders
 	return lk
 
 

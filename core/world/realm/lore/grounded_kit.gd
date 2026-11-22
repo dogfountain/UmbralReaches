@@ -62,8 +62,9 @@ func box(key: String, c: Vector3, size: Vector3, b := Basis.IDENTITY, solid := t
 			size.y += drop
 	elif ground.is_valid() and size.y > 0.05 and size.x < MAX_SPAN and size.z < MAX_SPAN and b.y.y <= 0.95 and b.y.y > 0.3 and not _slender(key):
 		_skirt_tilted(key, c, size, b, shade)
-	if blocks and visual and (key == "stone" or key == "wood") and minf(size.x, minf(size.y, size.z)) > (0.14 if key == "stone" else 0.07):
-		_bx.append([c, size, b, key])
+	var fam := _family(key) if blocks and visual else ""
+	if fam != "" and minf(size.x, minf(size.y, size.z)) > (0.14 if fam == "stone" else 0.07):
+		_bx.append([c, size + Vector3.ONE * grow, b, key, fam])         # (drawn the grown size: two blocks that meet flush never share a face plane)
 		visual = false
 		super.box(key, c, size, b, solid, shade)
 		visual = true
@@ -75,6 +76,25 @@ func box(key: String, c: Vector3, size: Vector3, b := Basis.IDENTITY, solid := t
 		super.box(key, c, size + Vector3.ONE * grow, b, false, shade)    # the drawn block, grown
 	else:
 		super.box(key, c, size + Vector3.ONE * grow, b, solid, shade)
+
+
+## Which model family draws a box of this material: dressed / rough stone, or timber (the lore kit's own keys included); "" stays a box.
+static func _family(key: String) -> String:
+	if key == "stone" or key == "lore_tstone" or key == "lore_moss" or key == "lore_ashlar" or key == "lore_rock" or key == "lore_rubble" or key == "ruin_big":
+		return "stone"
+	if key == "wood" or key == "lore_beam" or key == "lamp_wood" or key == "wood_big":
+		return "wood"
+	return ""
+
+
+## The tint a key's old material carried (the models are drawn in the family's one triplanar material, tinted).
+static func _tint(key: String) -> Color:
+	match key:
+		"lore_moss": return Color(0.82, 1.0, 0.8)
+		"lore_ashlar": return Color(1.1, 1.08, 1.05)
+		"lamp_wood": return Color(1.25, 1.1, 1.0)
+		"lore_beam": return Color(1.05, 1.0, 0.95)
+	return Color.WHITE
 
 
 ## Materials of pieces that lean on purpose (beams, planks, cloth, paper): not given a footing.
@@ -116,27 +136,32 @@ func commit(parent: Node3D, body_name := "Body") -> int:
 	var n := super.commit(parent, body_name)
 	if _bx.is_empty():
 		return n
-	var groups := {"stone": [[], [], []], "wood": [[], [], []]}
+	var groups := {}                  # "family|tint" -> [[xf], [xf], [xf]] by model variant
 	for it: Array in _bx:
 		var bs: Basis = (it[2] as Basis).orthonormalized() * Basis.from_scale(it[1] as Vector3)
-		((groups[it[3]] as Array)[absi(hash(Vector3i(((it[0] as Vector3) * 10.0).round()))) % 3] as Array).append(Transform3D(bs, it[0] as Vector3))
+		var gk := "%s|%s" % [it[4], (_tint(String(it[3]))).to_html(false)]
+		if not groups.has(gk):
+			groups[gk] = [[], [], []]
+		((groups[gk] as Array)[absi(hash(Vector3i(((it[0] as Vector3) * 10.0).round()))) % 3] as Array).append(Transform3D(bs, it[0] as Vector3))
 	_bx.clear()
-	for key: String in groups:
-		if not _block_mats.has(key):
-			var m := StoneProps.mat("hewn" if key == "stone" else "timber").duplicate() as StandardMaterial3D
+	for gk: String in groups:
+		var fam := gk.get_slice("|", 0)
+		if not _block_mats.has(gk):
+			var m := StoneProps.mat("hewn" if fam == "stone" else "timber").duplicate() as StandardMaterial3D
 			m.uv1_triplanar = true
 			m.uv1_world_triplanar = true
-			m.uv1_scale = Vector3.ONE * (0.45 if key == "stone" else 0.9)
+			m.uv1_scale = Vector3.ONE * (0.45 if fam == "stone" else 0.9)
 			m.uv1_triplanar_sharpness = 4.0
-			_block_mats[key] = m
+			m.albedo_color = Color.html(gk.get_slice("|", 1))
+			_block_mats[gk] = m
 		for v in 3:
-			var list: Array = (groups[key] as Array)[v]
+			var list: Array = (groups[gk] as Array)[v]
 			if list.is_empty():
 				continue
-			var d := StoneProps.info("ss_%s_%s.glb" % ["block" if key == "stone" else "plank", "abc"[v]])
+			var d := StoneProps.info("ss_%s_%s.glb" % ["block" if fam == "stone" else "plank", "abc"[v]])
 			for part: Dictionary in (d.parts as Array):
-				var mmi := OssKit.multimesh(part.mesh as Mesh, list, _block_mats[key] as Material, false)
-				mmi.name = "%s_%s" % ["Blocks" if key == "stone" else "Planks", "abc"[v]]
+				var mmi := OssKit.multimesh(part.mesh as Mesh, list, _block_mats[gk] as Material, false)
+				mmi.name = "%s_%s" % ["Blocks" if fam == "stone" else "Planks", "abc"[v]]
 				mmi.visibility_range_end = 120.0
 				mmi.visibility_range_end_margin = 10.0
 				mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
