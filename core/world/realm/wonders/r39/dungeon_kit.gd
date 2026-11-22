@@ -62,7 +62,7 @@ static var _mods := {}
 const MASONRY := ["stone_big", "brick_big", "chalk"]      ## the keys that are dressed masonry (the undercroft, the cisterns, the nave crypt)
 
 
-static func _module(n: String) -> ArrayMesh:
+static func module(n: String) -> ArrayMesh:
 	if _mods.is_empty():
 		var ps := load(MODULES) as PackedScene
 		if ps != null:
@@ -76,8 +76,8 @@ static func _module(n: String) -> ArrayMesh:
 
 ## A wall run u0..u1 x v0..v1 x y0..y1 as coursed bays along its long axis (`along_u`: the run goes along u).
 func bays(key: String, u0: float, u1: float, v0: float, v1: float, y0: float, y1: float, shade: float, along_u: bool) -> void:
-	var ma := _module("WallBayA")
-	var mb := _module("WallBayB")
+	var ma := module("WallBayA")
+	var mb := module("WallBayB")
 	if ma == null or mb == null or not key in MASONRY:           # (the caves and the root cellar share this kit: their rock and root walls stay as they were)
 		blk(key, u0, u1, v0, v1, y0, y1, shade)
 		return
@@ -100,7 +100,7 @@ func bays(key: String, u0: float, u1: float, v0: float, v1: float, y0: float, y1
 
 ## A floor slab's visible face as worn flags (the slab is the kit's, collision only).
 func flags(key: String, u0: float, u1: float, v0: float, v1: float, y_top: float) -> void:
-	var m := _module("FloorFlag")
+	var m := module("FloorFlag")
 	var nu := maxi(1, roundi((u1 - u0) / 2.0))
 	var nv := maxi(1, roundi((v1 - v0) / 2.0))
 	var su := (u1 - u0) / float(nu) / 2.0
@@ -153,7 +153,7 @@ func wall_v(u: float, v0: float, v1: float, gaps: Array, h: float, key := "") ->
 func room(u0: float, u1: float, v0: float, v1: float, h: float, r := {}) -> void:
 	count.rooms += 1
 	# (flicker scan: the floors of two rooms overlap in the doorway between them and lay their tops in one plane: each room's sits a mm lower)
-	if _module("FloorFlag") != null and wall in MASONRY:
+	if module("FloorFlag") != null and wall in MASONRY:
 		k.kit.visual = false
 		blk(floor_key, u0 - T, u1 + T, v0 - T, v1 + T, -0.6, -0.0013 * float(count.rooms), 0.9)
 		k.kit.visual = true

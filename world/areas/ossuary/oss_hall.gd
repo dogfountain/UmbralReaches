@@ -25,6 +25,7 @@ const OssHallSafety := preload("res://world/areas/ossuary/oss_hall_safety.gd")
 const Kit := preload("res://core/life/secrets/kit.gd")
 const WestKit := preload("res://core/world/realm/west_marches_kit.gd")
 const SHELL := "ossuary_pit_hall.glb"
+const Bays := preload("res://core/world/realm/wonders/r39/dungeon_kit.gd")      ## (its module(): the modular masonry, tools/blender/ossuary_kit.py)
 
 ## (18 Nov, Luke: the arenas 1.6x, the world reshaped round them) every radius x1.6, the centre moved 16 m south and 19 m
 ## west (world) so the bigger rotunda keeps the Counting Stair's shaft outside its wall and its chapels off the Well's
@@ -602,6 +603,29 @@ func _wall_run(k: OssKit, a: Vector3, b: Vector3, h: float, t: float, openings: 
 	k.box("stone", a + along * (length * 0.5) + Vector3.UP * 0.25, Vector3(length + 0.02, 0.5, t + 0.1), bas, false, 0.85)
 
 
+## A solid wall (centre, size (thickness, height, length along the basis' z), basis) as coursed bays: the box lays its solid only.
+func _bay_wall(k: OssKit, key: String, c: Vector3, size: Vector3, bas: Basis, shade := 0.84) -> void:
+	var ma := Bays.module("WallBayA")
+	var mb := Bays.module("WallBayB")
+	k.visual = false
+	k.box(key, c, size, bas, true, shade)
+	k.visual = true
+	if ma == null or mb == null:
+		k.box(key, c, size, bas, false, shade)
+		return
+	var nb := maxi(1, roundi(size.z / 2.0))
+	var rows := maxi(1, roundi(size.y))
+	var sx := size.z / float(nb) / 2.0
+	var sy := size.y / float(rows)
+	var bb := Basis(bas.z * sx, Vector3.UP * sy, bas.x.normalized() * (size.x / 0.8))
+	if bb.determinant() < 0.0:
+		bb = Basis(bas.z * sx, Vector3.UP * sy, -bas.x.normalized() * (size.x / 0.8))
+	for i in nb:
+		for j in rows:
+			var at := c + bas.z * ((float(i) + 0.5) * size.z / float(nb) - size.z * 0.5) + Vector3.UP * ((float(j) + 0.5) * sy - size.y * 0.5)
+			k.append_mesh(key, ma if (i + j) % 2 == 0 else mb, Transform3D(bb, at))
+
+
 ## The raid door: a corridor from the stair's foot (its east door) through the wall and the
 ## galleries to the floor's edge, a lintel over each mouth, candles on its sills.
 func _door_way(k: OssKit) -> void:
@@ -620,7 +644,7 @@ func _door_way(k: OssKit) -> void:
 	# side walls, the corridor's roof outside the hall (it runs under the bank)
 	for s: float in [-1.0, 1.0]:
 		var wc := mid + side * (s * (w * 0.5 + 0.35)) + Vector3.UP * (2.4 - SINK * 0.5)
-		k.box("stone", wc, Vector3(0.7, 4.8 + SINK, length), bas, true, 0.84)
+		_bay_wall(k, "stone", wc, Vector3(0.7, 4.8 + SINK, length), bas)
 	var outer_len := r_out - WALL_R
 	var oc := at(da, (r_out + WALL_R) * 0.5, FLOOR_Y + 4.5)
 	k.box("stone", oc, Vector3(w + 1.4, 0.6, outer_len + 0.2), bas, true, 0.8)
@@ -711,7 +735,7 @@ func _chapels(k: OssKit) -> void:
 		# slab (SINK: no underside in the floor's face) and they are convex solids too (OssHallSafety.apse_solids)
 		var vh := 9.0
 		for s: float in [-1.0, 1.0]:
-			k.box("stone", mid + side * (s * (w * 0.5 + 0.35)) + Vector3.UP * ((vh - SINK) * 0.5), Vector3(0.7, vh + SINK, r1 - r0), bas, true, 0.84)
+			_bay_wall(k, "stone", mid + side * (s * (w * 0.5 + 0.35)) + Vector3.UP * ((vh - SINK) * 0.5), Vector3(0.7, vh + SINK, r1 - r0), bas)
 		var back := C + radial * (r1 + 0.35)
 		k.box("plaster", back + Vector3.UP * ((vh - SINK) * 0.5), Vector3(w + 1.4, vh + SINK, 0.7), bas, true)
 		for s: float in [-1.0, 1.0]:
