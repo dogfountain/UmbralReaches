@@ -200,7 +200,7 @@ func _boulders(d, i: int) -> void:
 		var gl := WK.h(p.x, p.z)
 		for q: Vector2 in [Vector2(2.3, 0.0), Vector2(-2.3, 0.0), Vector2(0.0, 1.9), Vector2(0.0, -1.9), Vector2(1.6, 1.3), Vector2(-1.6, -1.3), Vector2(1.6, -1.3), Vector2(-1.6, 1.3)]:
 			gl = minf(gl, WK.h(p.x + q.x, p.z + q.y))
-		RockKit.spawn(d.k.host, mesh, Transform3D(Basis(Vector3.UP, float(i) + s), Vector3(p.x, gl - 0.8, p.z)))
+		RockKit.spawn(d.k.host, mesh, Transform3D(Basis(Vector3.UP, float(i) + s), Vector3(p.x, gl - 1.2, p.z)))
 
 
 ## The mouth's rubble and hanging moss (kit geometry: cached with the rest).

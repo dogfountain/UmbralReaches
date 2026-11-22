@@ -247,7 +247,17 @@ func _map_banks_run() -> void:
 			q.from = Vector3(x, _y + 6.0, z)
 			q.to = Vector3(x, _y - 0.02, z)      # rock at or above the surface: the real shoreline (from 6 m up: a ray that
 			                                     # starts inside a thick rock's trimesh crosses no face and found no bank)
-			solid[j * w + i] = 1 if not space.intersect_ray(q).is_empty() else 0
+			var hit := space.intersect_ray(q)
+			var bank := not hit.is_empty()
+			if bank and (hit.position as Vector3).y > _y + 0.8:
+				# something above the surface: a bank when it comes down to the lava, but a bridge, a stair or a landing standing over
+				# it has open lava under it (Luke: the lava under the stairs and platforms was black: they were mapped as bank). A ray
+				# up from just over the surface meets the underside of such a deck; inside a rock mass it meets nothing.
+				var up := PhysicsRayQueryParameters3D.create(Vector3(x, _y + 0.05, z), (hit.position as Vector3) + Vector3.UP * 0.02, Layers.WORLD)
+				var under := space.intersect_ray(up)
+				if not under.is_empty() and (under.position as Vector3).y > _y + 0.8:
+					bank = false
+			solid[j * w + i] = 1 if bank else 0
 	if solid == _last_solid:
 		# the re-map for streamed pieces (the Ossuary's piers) usually finds the same shore
 		print("LAVA banks unchanged %dx%d (%d ms of rays)" % [w, h, (Time.get_ticks_usec() - t0) / 1000])
