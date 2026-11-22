@@ -345,6 +345,7 @@ func _floor_and_deep(k: OssKit) -> void:
 		var d1 := p1 + Vector3.UP * (DEEP_Y - FLOOR_Y)
 		k.quad("dark", d0, q0, q1, d1, Vector3.UP, true, 0.9)
 		k.quad("stone", q0, q1, q1 + Vector3.UP * (FLOOR_Y - DEEP_Y), q0 + Vector3.UP * (FLOOR_Y - DEEP_Y), -out, true, 0.7)
+	_flags(k, 0.0, INNER_R - 1.0)
 	# the band course on the drum: where the floor broke away
 	for i in 24:
 		var a := TAU * float(i) / 24.0
@@ -356,6 +357,25 @@ func _floor_and_deep(k: OssKit) -> void:
 		var r := _rng.randf_range(INNER_R + 1.2, FLOOR_R - 1.0)
 		var p := C + Vector3(cos(a) * r, DEEP_Y - FLOOR_Y, sin(a) * r)
 		_heap(k, p, _rng.randf_range(0.6, 1.3), 36)
+
+
+## Worn flags (ossuary_kit.glb's FloorFlag, 2 x 2 m, laid on a 2 m grid) over the floor where a tile's centre lies in the annulus r0..r1 and the
+## sector a0..a1 (rad): appended to the "floor" surface of the kit that draws that floor (a sector's own, so a sector that falls takes its flags).
+func _flags(k: OssKit, r0: float, r1: float, a0 := 0.0, a1 := TAU) -> void:
+	var m := Bays.module("FloorFlag")
+	if m == null:
+		return
+	var x := -r1
+	while x < r1:
+		var z := -r1
+		while z < r1:
+			var cx := x + 1.0
+			var cz := z + 1.0
+			var r := Vector2(cx, cz).length()
+			if r >= r0 and r <= r1 and (a1 - a0 >= TAU - 0.01 or fposmod(atan2(cz, cx) - a0, TAU) < a1 - a0):
+				k.append_mesh("floor", m, Transform3D(Basis.IDENTITY, C + Vector3(cx, -0.058, cz)))
+			z += 2.0
+		x += 2.0
 
 
 func _heap(k: OssKit, at: Vector3, r: float, per_m := 60) -> void:
@@ -864,6 +884,7 @@ func _sector(k: OssKit, i: int) -> void:
 		k.quad("stone", C + d * INNER_R, C + d * FLOOR_R, C + d * FLOOR_R + Vector3.DOWN * th, C + d * INNER_R + Vector3.DOWN * th, nrm, false, 0.7)
 		# the seam between sectors: a dark joint the eye can follow (where it will break)
 		k.box("dark", C + d * ((INNER_R + FLOOR_R) * 0.5) + Vector3.UP * 0.006, Vector3(FLOOR_R - INNER_R, 0.012, 0.09), Basis(Vector3.UP, -e), false, 0.6)
+	_flags(k, INNER_R + 1.0, FLOOR_R - 1.0, a0, a1)
 	# grave slabs set in the floor, numbered with tally strokes (the Abbot's count)
 	var am := (a0 + a1) * 0.5
 	for g in 3:
