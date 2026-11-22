@@ -61,7 +61,10 @@ func _init(tree: SceneTree) -> void:
 func flush() -> void:
 	for o: Variant in _capture:
 		if is_instance_valid(o) and (o as Node).is_inside_tree():
-			_consider(o as GeometryInstance3D, _in_creature(o as Node))
+			if o is StaticDraws:
+				_consider_draws(o as StaticDraws)
+			else:
+				_consider(o as GeometryInstance3D, _in_creature(o as Node))
 	_capture.clear()
 
 
@@ -82,7 +85,7 @@ static func _in_creature(n: Node) -> bool:
 
 
 func _on_added(n: Node) -> void:
-	if n is GeometryInstance3D:
+	if n is GeometryInstance3D or n is StaticDraws:
 		_capture.append(n)
 
 
@@ -101,6 +104,8 @@ func collect() -> bool:
 		k += 1
 		if n is GeometryInstance3D:
 			_consider(n as GeometryInstance3D, under)
+		elif n is StaticDraws:
+			_consider_draws(n as StaticDraws)
 		for c in n.get_children():
 			if c is SubViewport or c is CanvasLayer:
 				continue
@@ -176,6 +181,28 @@ func _consider(g: GeometryInstance3D, creature := false) -> void:
 			mats.append((g as MeshInstance3D).get_surface_override_material(s))
 		extra["mats"] = mats
 	_recs.append(_rec(g, fades, mirror, extra))
+
+
+## The bare instances a StaticDraws holder draws for nodes it took (core/world/static_draws.gd): the same keys as their
+## nodes made, from the records it keeps.
+func _consider_draws(h: StaticDraws) -> void:
+	for rec: Dictionary in h.sweep_records():
+		var flags := "%d%d%d%d%d" % [int(rec.cast), int(rec.fades), int(float(rec.alpha) > 0.0), int(rec.mirror), 0]
+		var keys: PackedStringArray = []
+		var mesh := rec.mesh as Mesh
+		if int(rec.kind) == 1:
+			rec.kind = Kind.MULTIMESH
+			_mm_keys(keys, mesh, rec.over as Material, "mm%d%d%d" % [int(rec.tf), int(rec.col), int(rec.cust)], flags)
+		else:
+			rec.kind = Kind.MESH
+			var mats: Array[Material] = rec.mats
+			for s in mesh.get_surface_count():
+				var m: Material = mats[s] if s < mats.size() else null
+				keys.append("m|%s|%s" % [_surface_key(mesh, s, rec.over if rec.over else (m if m else mesh.surface_get_material(s))), flags])
+		if rec.overlay != null:
+			keys.append("ov|%s|%s" % [_mat_key(rec.overlay as Material), flags])
+		if _fresh(keys):
+			_recs.append(rec)
 
 
 func _rec(g: GeometryInstance3D, fades: bool, mirror: bool, extra: Dictionary) -> Dictionary:

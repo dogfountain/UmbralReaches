@@ -4,7 +4,8 @@ extends Interactable
 ## coal and lets off a thin thread of sparks (the road is awake); cold, it is dark iron. Use it at a
 ## lit fire to fly to another lit fire (WoW's flight master, as a thing of the fire). Made by
 ## Brazier._ready as its child "EmberPost"; it seats itself on the ground beside the fire a few times
-## while the Realm settles the land, then stops processing. Load by path (no class_name).
+## while the Realm settles the land (an engine timer every 2 s: it has nothing to do in the frames between), then follows
+## its fire's lit_changed alone. Load by path (no class_name).
 
 const FireRoad := preload("res://core/world/fire_road.gd")
 const TickPhase := preload("res://core/util/tick_phase.gd")
@@ -35,6 +36,7 @@ func _ready() -> void:
 	_apply(brazier != null and brazier.lit)
 	if brazier != null:
 		brazier.lit_changed.connect(_on_lit)
+	Phys.at_tick(_seat_tick)                 # the first seat on its first tick (no _process: physics timers and a signal)
 
 
 ## Its fire lit or put out (Brazier.lit_changed).
@@ -64,23 +66,29 @@ func interact(_by: Node) -> void:
 		FireRoad.open(brazier)
 
 
-## The seat's ray, in the physics window (physics runs on its own thread). Its fire's light is followed by lit_changed
-## alone (_on_lit): no script runs a rendered frame (it was a look a frame for its first minute, 36 posts).
-func _physics_process(delta: float) -> void:
-	if _seats >= 30:
-		set_physics_process(false)           # seated for good
+## Seat on the ground: the Realm moves its fires after the terrain stamp (RealmBosses), so look again every 2 s for the
+## first minute. While the Realm is still building it keeps its first seat: a re-seat every 2 s of wall clock made the
+## build depend on how fast it ran (the flora's cached ground saw the post 3 cm higher after a slow build than a fast
+## one, and was rebuilt). Each look is a one-shot physics timer (it was a _process every frame for that minute, 36 posts;
+## physics runs on its own thread, so the ray is asked on the tick).
+func _seat_tick() -> void:
+	if not is_inside_tree() or _seats >= 30:
+		return                               # seated for good; the fire's lit_changed carries the rest
+	var on := brazier != null and is_instance_valid(brazier) and brazier.lit
+	if on != _was_lit:
+		_apply(on)
+	if _seats > 0 and _realm_building():
+		_arm(2.0)
 		return
-	# seat on the ground: the Realm moves its fires after the terrain stamp (RealmBosses), so look
-	# again every 2 s for the first minute. While the Realm is still building it keeps its first seat:
-	# a re-seat every 2 s of wall clock made the build depend on how fast it ran (the flora's cached
-	# ground saw the post 3 cm higher after a slow build than a fast one, and was rebuilt)
-	_seat_t -= delta
-	if _seat_t <= 0.0 and _seats < 30:
-		if _seats > 0 and _realm_building():
-			return
-		_seat_t = 2.0 + (TickPhase.first(self, 2.0) if _seats == 0 else 0.0)   # (the 36 posts' re-seats on frames of their own)
-		_seats += 1
-		_seat()
+	_seat_t = 2.0 + (TickPhase.first(self, 2.0) if _seats == 0 else 0.0)   # (the 36 posts' re-seats on frames of their own)
+	_seats += 1
+	_seat()
+	if _seats < 30:
+		_arm(_seat_t)
+
+
+func _arm(t: float) -> void:
+	get_tree().create_timer(t, false, true).timeout.connect(_seat_tick, CONNECT_ONE_SHOT)   # a physics timer: the seat's ray is in the physics window
 
 
 ## True while the night this post stands in is building its Realm (Realm.build marks its root "realm_built",

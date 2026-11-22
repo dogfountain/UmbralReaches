@@ -63,13 +63,16 @@ static func apply(root: Node, host: Node3D, id: String, animate: bool) -> void:
 static func _wither(root: Node, animate: bool) -> void:
 	var flora := root.get_node_or_null("RealmFlora")
 	if flora:
-		for n in flora.find_children("Flora_bramble*", "MultiMeshInstance3D", true, false):
-			var mmi := n as MultiMeshInstance3D
-			var mm := mmi.multimesh
+		# the batches as nodes (a build still under way, the tests) and as the Draws that draw them once the night is
+		# built (core/world/static_draws.gd); each sits at its chunk's origin
+		var batches: Array = []                   # (untyped: nodes and Draws)
+		batches.append_array(flora.find_children("Flora_bramble*", "MultiMeshInstance3D", true, false))
+		batches.append_array(StaticDraws.draws_in(flora, "Flora_bramble*"))
+		for mmi: Object in batches:
+			var mm: MultiMesh = mmi.multimesh
 			if mm == null or not mm.has_meta("cpu_buffer") or mm.has_meta("secrets_withered"):
 				continue
-			var ch := mmi.get_parent() as Node3D
-			var c3 := ch.position if ch else Vector3.ZERO
+			var c3: Vector3 = mmi.global_transform.origin - (flora as Node3D).global_position
 			if not THORNWOOD.grow(8.0).has_point(Vector2(c3.x, c3.z)):
 				continue
 			var buf: PackedFloat32Array = mm.get_meta("cpu_buffer")
@@ -108,8 +111,11 @@ static func _wither(root: Node, animate: bool) -> void:
 			hedge.material_override = dead
 
 
-static func _tween_buffer(mmi: MultiMeshInstance3D, a: PackedFloat32Array, b: PackedFloat32Array, time: float) -> void:
-	var tw := mmi.create_tween()
+static func _tween_buffer(mmi: Object, a: PackedFloat32Array, b: PackedFloat32Array, time: float) -> void:
+	var owner: Node = mmi as Node if mmi is Node else (mmi.holder() as Node)     # (a StaticDraws.Draw: its holder runs the tween)
+	if owner == null:
+		return
+	var tw := owner.create_tween()
 	tw.tween_method(func(t: float) -> void:
 		if not is_instance_valid(mmi) or mmi.multimesh == null:
 			return

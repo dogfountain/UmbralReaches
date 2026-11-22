@@ -477,16 +477,50 @@ static func post_build(root: Node) -> void:
 	# the main thread's culling and draw encoding, ~1 us a draw in each pass
 	if not ("--no-merge" in OS.get_cmdline_user_args()):
 		var tm := Time.get_ticks_usec()
-		var mg: Vector2i = await MeshMerge.merge_world(root, MERGE_ROOTS)
+		var roots := merge_roots(root)
+		var mg: Vector2i = await MeshMerge.merge_world(root, roots)
 		if not is_instance_valid(root):
 			return
 		print("ATMOS merged %d static meshes into %d (%.1f ms)" % [mg.x, mg.y, (Time.get_ticks_usec() - tm) / 1000.0])
+		tm = Time.get_ticks_usec()
+		# the batches of one prop, cell by cell, the same way (not the secrets' sites: they move their pieces from lambdas)
+		var mb: Vector2i = await MultiMeshMerge.merge(root, roots.filter(func(r: String) -> bool: return r != "Secrets"))
+		if not is_instance_valid(root):
+			return
+		print("ATMOS merged %d static MultiMeshes into %d (%.1f ms)" % [mb.x, mb.y, (Time.get_ticks_usec() - tm) / 1000.0])
+	# what nothing moves, hides or finds again drawn without its node (core/world/static_draws.gd): the merged meshes too
+	if not ("--no-static-draws" in OS.get_cmdline_user_args()):
+		var ts := Time.get_ticks_usec()
+		var sd: Vector3i = await StaticDraws.convert_world(root)
+		if not is_instance_valid(root):
+			return
+		print("ATMOS static draws: %d meshes drawn without their nodes under %d holders, %d emptied containers freed (%.1f ms)" % [
+			sd.x, sd.y, sd.z, (Time.get_ticks_usec() - ts) / 1000.0])
+	# the scenery's still looping particles stop their per-frame notifications: nothing of them moves (particle_still.gd)
+	print("ATMOS particle still: %d looping systems without per-frame notifications" % ParticleStill.apply(root))
 	root.set_meta("post_done", true)                # the loading screen waits for this
 
 
 const MeshMerge := preload("res://core/util/mesh_merge.gd")
+const ParticleStill := preload("res://core/world/particle_still.gd")
+const MultiMeshMerge := preload("res://core/util/multimesh_merge.gd")
 const MERGE_ROOTS := ["RealmPois", "RealmRift", "RealmLore", "ThornHenge", "SummitAltar", "Area_ossuary", "Secrets",
 	"RealmWayfinding", "SiteDress", "Zone", "Lamps", "Gathering", "Progression", "LavaWorks", "HollowLantern"]
+## Top-level parts the merge leaves alone: the flora (its own batches), the living (they walk), the player, the UI.
+const MERGE_SKIP := {&"RealmFlora": true, &"Wildlife": true, &"Village": true, &"Wayfarers": true, &"NightLife": true,
+	&"Watches": true, &"Encounters": true, &"BoltPool": true, &"Player": true, &"Stables": true, &"Folk": true, &"CampDress": true}
+
+
+## MERGE_ROOTS and every other scenery part of the night (the wonders' kits, the halls, the towers, the caves and docks
+## the later rounds added beside the roots: the CPU pass of 21 Nov found them one draw a piece): a part with no script
+## that is exactly a Node3D (a host a builder made; not a creature, a mount or a pickup). The merge's own rules (held,
+## animated, grouped, scripted, hidden: left as they are) keep anything that moves.
+static func merge_roots(root: Node) -> Array:
+	var out: Array = MERGE_ROOTS.duplicate()
+	for c in root.get_children():
+		if c.get_class() == "Node3D" and c.get_script() == null and not MERGE_SKIP.has(c.name) and not String(c.name) in out:
+			out.append(String(c.name))
+	return out
 static var _pass_frames := 0
 const PASS_BUDGET_US := 2000        ## per frame in play
 const PASS_COVER_US := 24000        ## ... under the loading screen (it runs beside the warm-up tour there)
