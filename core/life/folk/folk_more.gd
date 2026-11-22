@@ -5,6 +5,7 @@ extends RefCounted
 ## (returns the root height offset, or -1e9 if the act is not one of these). The same rules as the rest of the folk: every gesture an envelope
 ## of the act's clock, arm IK targets blended from rest, the actor's own easing and crossfade doing the rest. Static.
 const Life := preload("res://core/npc/npc_life.gd")
+const NightFx := preload("res://core/world/night_life/night_fx.gd")
 
 const B_SPINE := 1
 const B_CHEST := 2
@@ -111,6 +112,17 @@ static func _shepherd(a: Variant, dt: float, d: Dictionary) -> void:
 	a.act = "walk"
 
 
+## The chips and sparks the woodcutter's and the smith's poses struck (queued in `a._fx` by _chop and _hammer, which may run on
+## the worker pool): thrown from the pose's write on the main thread (folk_poses.gd pose_put).
+static func strike_fx(fx: Array) -> void:
+	for f: Array in fx:
+		if String(f[1]) == "chips":
+			NightFx.burst(f[0], Color(0.55, 0.4, 0.26, 0.9), "chips", Vector3.UP)
+		else:
+			NightFx.burst(f[0], Color(2.4, 1.4, 0.5), "spark")
+	fx.clear()
+
+
 # --- poses -----------------------------------------------------------------------------------------
 
 static func pose(a: Variant, act: String, r: Variant, k: float, dt: float) -> float:
@@ -195,7 +207,7 @@ static func _chop(a: Variant, r: Variant, k: float, dt: float) -> float:
 	var struck := cyc >= 0.58 and cyc < 0.7
 	if struck and not bool(a.data.get("hit", false)):
 		a.data["hit"] = true                       # (the chips fly from the pose's write: folk_poses.gd pose_put)
-		(a._fx as Array).append([(a._gx as Transform3D) * (block * 1.1 + Vector3(0.0, 0.1, 0.0)), Color(0.55, 0.4, 0.26, 0.9), "chips", Vector3.UP])
+		(a._fx as Array).append([(a._gx as Transform3D) * (block * 1.1 + Vector3(0.0, 0.1, 0.0)), "chips"])
 	elif cyc < 0.5:
 		a.data["hit"] = false
 	return off - 0.03 * k * smoothstep(0.55, 0.62, cyc) * (1.0 - smoothstep(0.7, 0.9, cyc))
@@ -237,7 +249,7 @@ static func _hammer(a: Variant, r: Variant, k: float, dt: float) -> float:
 	var struck := cyc >= 0.64 and cyc < 0.78
 	if struck and not bool(a.data.get("hit", false)):
 		a.data["hit"] = true
-		(a._fx as Array).append([(a._gx as Transform3D) * (anvil + Vector3(0.0, 0.08, 0.0)), Color(2.4, 1.4, 0.5), "spark", Vector3.ZERO])
+		(a._fx as Array).append([(a._gx as Transform3D) * (anvil + Vector3(0.0, 0.08, 0.0)), "spark"])
 	elif cyc < 0.5:
 		a.data["hit"] = false
 	return off

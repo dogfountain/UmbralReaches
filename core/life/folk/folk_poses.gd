@@ -8,7 +8,6 @@ extends RefCounted
 const Life := preload("res://core/npc/npc_life.gd")
 const Idle := preload("res://core/life/village/villager_idle.gd")
 const More := preload("res://core/life/folk/folk_more.gd")
-const NightFx := preload("res://core/world/night_life/night_fx.gd")
 
 const SCALE := 1.1                         ## VillagerRig.SCALE
 const B_SPINE := 1
@@ -127,9 +126,7 @@ static func pose_put(a: Variant) -> void:
 	r.update_glow()
 	var fx: Array = a._fx
 	if not fx.is_empty():
-		for f: Array in fx:
-			NightFx.burst(f[0], f[1], f[2], f[3])
-		fx.clear()
+		More.strike_fx(fx)
 
 
 # --- the body under every act ---------------------------------------------------------------------
