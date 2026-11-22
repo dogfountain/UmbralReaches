@@ -11,7 +11,7 @@ extends Node
 ## One per night, under the current scene, made on first use (`of`): until it has run once, `of` answers null and the
 ## caller does its step inline as before (so a bare test scene, or the frame it is made in, is unchanged). `add` answers
 ## false when it did not run the frame before (switched off: the perf tour's --blame does that), and the caller does its
-## step inline then too. `-- --jobs-stats` prints what it ran every 10 s (JOBS lines).
+## step inline then too. `-- --jobs-stats` prints what it ran every 10 s (JOBS lines); `-- --no-frame-jobs`: none (A/B).
 ## Load by path (no class_name): const FrameJobs := preload("res://core/util/frame_jobs.gd")
 
 const PRIORITY := 900                   ## after everything at the default priority; before the motion blur (1000)
@@ -27,6 +27,7 @@ var _weight := 0
 var _ran := -1                          ## the last frame it ran
 var _stats := false
 var _st := {"t": 0.0, "frames": 0, "busy": 0, "par": 0, "jobs": 0, "w": 0, "us": 0}
+static var _off := -1                   ## --no-frame-jobs, read once (an immutable cache)
 
 
 ## The night's FrameJobs, or null while there is none running yet (the caller does its step inline then).
@@ -38,6 +39,10 @@ static func of(n: Node) -> Node:
 		return null
 	var fj: Variant = sc.get_meta(META, null)
 	if fj == null or not is_instance_valid(fj):
+		if _off < 0:
+			_off = 1 if "--no-frame-jobs" in OS.get_cmdline_user_args() else 0
+		if _off == 1:
+			return null                              # A/B: every step inline, as before
 		var made: Node = (load("res://core/util/frame_jobs.gd") as GDScript).new()
 		sc.set_meta(META, made)
 		sc.add_child.call_deferred(made)
