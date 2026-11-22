@@ -14,12 +14,13 @@ off, `--loading`), build everything, then measure once. No tests here (the lead 
 - [x] diagnosis: r_spawn_west `--blame` on master's code (`base/blame_r_spawn_west.log`)
 - [x] diagnosis: r_orchard_save, t_reedholm, r_downs_w_n `--blame` from the master worktree (the first two had run in
       the clone while it was being edited: `base/mixed/`, not used)
-- [ ] the plain tour on master (`base/tour.log`: the reference for the measurement)
+- [x] the plain tour on master (`base/tour.log`, 08:47)
 - [x] built: FrameJobs (`core/util/frame_jobs.gd`) and its jobs (below)
 - [x] built: the plain fixes (below)
 - [x] parse check (`tools/parse_all.gd`: 1034 scripts, 0 bad, after the last edit), `tools/lint.sh` clean, a headless
       import for the new script's uid
-- [ ] measured once: master and this branch, the plain tour + `--loading`, vsync off; `--blame` at the four views
+- [x] measured: master and this branch back to back, the plain tour + `--loading`, vsync off; `--blame` at r_spawn_west
+      only (stopped by the lead)
 - [ ] tests: not run here (the lead runs the one suite)
 
 ## FrameJobs (`core/util/frame_jobs.gd`)
@@ -93,9 +94,37 @@ The brief's list (the 21 Nov run at r_spawn_north, without `--loading`: 24 pipel
 scape_music.gd ~0 at all four, ossuary.gd -0.035 / 0.066 / 0.011 / 0.001, oss_lift.gd -0.055 / -0.155 / -0.096 / 0.039,
 gloom_world.gd 0.034 / -0.002 / 0.004 / -0.014; landmark_beacon.gd and unkindled_glow.gd do not process at all (0).
 
-## Measured
+## Measured (stopped by the lead after the branch tour and one branch blame; no jobs-off tour, three blames not run)
 
-(to fill)
+Plain tour, vsync off, `--loading`, back to back: master worktree 09:05 (`<S>/final/v2/master_tour.log`), the branch at
+58ca15b7 09:13 (`final/v2/branch_tour.log`, `--jobs-stats`). The last commit (1b478d8c, villager drawn-range gate) is in
+neither and was not parse-checked in a run.
+
+| view | fps | 1% low | worst ms | scripts ms | physics ms | render-cpu ms |
+|---|---|---|---|---|---|---|
+| r_spawn_west | 111.0 -> 114.9 | 83.6 -> 65.1 | 12.3 -> 31.8 | 2.40 -> 2.24 | 2.61 -> 2.34 | 2.56 -> 2.48 |
+| r_orchard_save | 114.6 -> 116.8 | 82.1 -> 85.2 | 15.9 -> 12.9 | 2.12 -> 1.94 | 2.39 -> 2.53 | 2.35 -> 2.36 |
+| t_reedholm | 102.4 -> 97.2 | 80.7 -> 30.6 | 12.7 -> 81.4 | 2.33 -> 2.35 | 3.64 -> 3.12 | 2.90 -> 3.08 |
+| r_downs_w_n | 124.6 -> 127.2 | 92.8 -> 94.0 | 13.0 -> 12.5 | 1.83 -> 1.69 | 2.62 -> 2.30 | 2.28 -> 2.25 |
+| all 48 views (mean) | 140.2 -> 139.2 | 103.2 -> 98.9 | 15.7 -> 20.5 | 1.75 -> 1.70 | 2.22 -> 2.51 | 2.02 -> 2.07 |
+| path (TOTAL) | 141.3 -> 143.2 | 82.6 -> 94.4 | 68.3 -> 34.9 | 1.78 -> 1.70 | 2.26 -> 2.23 | 1.94 -> 1.98 |
+
+Spread between the two master tours of the morning (08:47 `base/tour.log` vs 09:05): all-view mean 141.3 vs 140.2 fps,
+scripts 1.69 vs 1.75 ms; Reedholm alone 109.6 vs 102.4 fps. The branch's one 81.4 ms frame at Reedholm is not named
+(no `--hitches` in the plain tour); the first branch build's tour (`final/v1/branch_tour.log`, 08:55, every frame
+weighing 8 sent whole to the pool) had Reedholm 107.5 fps, worst 12.0 ms, and all-view scripts 1.62 ms.
+
+FrameJobs (`--jobs-stats`, the whole tour): 85 % of frames had jobs, 53 % of those went to the pool, 6.1 jobs and
+weight 7.8 a frame with jobs, 39.5 us a frame in FrameJobs including the puts (v1: 43.0 us).
+
+`--blame` at r_spawn_west on the branch (58ca15b7, `final/v2/blame_r_spawn_west.log`): frame_jobs.gd **-0.165 ms**
+(switching it off, every step inline, costs 0.165 ms more there); character_rig.gd 0.136 -> 0.017 (the paper doll);
+village.gd 0.113 -> 0.072; unit_frames.gd 0.123 -> 0.094; villager.gd 0.250 -> 0.378 (the per-frame drawn-range ask:
+fixed in 1b478d8c, not measured); folk_actor.gd 0.298 -> 0.295; life_director.gd 0.149 -> 0.261; pets.gd 0.113 -> 0.150.
+That run is noisy (light_moths.gd 0.487, hit_reads.gd 0.366, fog_banks.gd 0.200, none touched here) and its load hit
+static_draws.gd:373's SCRIPT ERROR (a freed part read after the pass's awaits; 0 meshes converted, ~15k more nodes):
+the same error is in other lanes' logs today (render_thread/diag1.log, physics_thread/tour_branch.log), not this
+branch's. The Reedholm branch blame was stopped at 09:33 to make that fix and not run again.
 
 ## Left
 
