@@ -19,6 +19,7 @@ const Plan := preload("res://core/world/realm/wonders/r39/wonder_plan.gd")
 const STATIONS := [-338.0, -232.0, -128.0, 124.0, 226.0, 330.0]
 const ALLOW := ["lanternwood", "kingsbarrows", "greyfell", "lastlight", "nave", "bellfall", "weirford", "sorrow", "downs"]
 const SELF := "res://core/world/realm/wonders/r39/wardens_line.gd"
+const KEEPS := ["wonder_wardens_tower.glb", "wonder_wardens_tower_b.glb", "wonder_wardens_tower_c.glb"]    ## tools/blender/wonder_towers.py: the same keep, other courses and weathering
 const HI := 4.3                      ## the hall's half width
 const WALL := 0.9
 
@@ -193,7 +194,7 @@ func _tower(no: int, c: Vector2, glo: float, ghi: float) -> void:
 		k.kit.box("iron", cc0 + Vector3.UP * 0.5, Vector3(1.6, 1.0, 1.6), rot, true, 0.7)
 		k.kit.visual = true
 		_dress(no)
-	k.model("wonder_wardens_tower.glb", Transform3D(rot, mid + Vector3(0.0, y0, 0.0)))
+	k.model(KEEPS[(no - 1) % KEEPS.size()], Transform3D(rot, mid + Vector3(0.0, y0, 0.0)))     # (three weatherings of the one keep: kept, sooted from the beacon, mossed)
 	# the cresset's own nodes (never cached: they are toggled and saved by the player's lighting)
 	var cc := _w(0.0, dk, 0.0)
 	var flames: Array[Node3D] = k.fire(cc + Vector3.UP * 1.1, 2.8, 4.6, true, true)
