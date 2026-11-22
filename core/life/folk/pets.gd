@@ -212,9 +212,24 @@ func _watch(cp: Vector3) -> void:
 	_hidden_all = float(ctx.get("eclipse", 0.0)) > 0.5
 
 
+## The folk by id, from the stage's list (rebuilt when it grows): a dog's owner was found by reading the id of every
+## person, three or four times a dog a frame.
+var _folk_by_id := {}
+var _folk_n := -1
+
+
 func _folk_pos(id: String) -> Vector3:
-	for f: Variant in ctx.get("folk", []):
-		if String(f.id) == id and not bool(f.held):
+	var folk: Array = ctx.get("folk", [])
+	if folk.size() != _folk_n:
+		_folk_n = folk.size()
+		_folk_by_id.clear()
+		for f: Variant in folk:
+			var k := String(f.id)
+			if not _folk_by_id.has(k):
+				_folk_by_id[k] = []
+			(_folk_by_id[k] as Array).append(f)
+	for f: Variant in _folk_by_id.get(id, []):
+		if not bool(f.held):
 			return (f as Node3D).global_position
 	return Vector3.INF
 
