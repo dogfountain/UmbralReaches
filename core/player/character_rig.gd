@@ -365,12 +365,54 @@ func has_merged_body() -> bool:
 
 
 func _apply_bones(f: float) -> void:
+	_bone_f = -1.0                      # a blend queued earlier this frame (_blend_job) is overtaken: this write stands
 	if f >= 0.999:
 		for i in _drivers.size():
 			_skel.set_bone_pose(i, _bone_cur[i])
 	else:
 		for i in _drivers.size():
 			_skel.set_bone_pose(i, _bone_prev[i].interpolate_with(_bone_cur[i], f))
+
+
+## A frame between ticks: the two captured poses are blended on the worker pool with the frame's other jobs
+## (core/util/frame_jobs.gd: the rig's own arrays only) and written to the skeleton later in the frame, before it is
+## drawn. False while the night's FrameJobs does not run yet (the caller blends at once, as before).
+const FrameJobs := preload("res://core/util/frame_jobs.gd")
+var _fj: FrameJobs
+var _bone_f := 1.0
+var _bone_out: Array[Transform3D] = []
+var _bcalc := Callable()
+var _bput := Callable()
+
+
+func _blend_job(f: float) -> bool:
+	if _fj == null or not is_instance_valid(_fj):
+		_fj = FrameJobs.of(self) as FrameJobs
+	if _fj == null:
+		return false
+	_bone_f = f
+	if not _bcalc.is_valid():
+		_bcalc = _bones_calc
+		_bput = _bones_put
+	_fj.add(_bcalc, _bput)
+	return true
+
+
+func _bones_calc() -> void:
+	if _bone_f < 0.0:
+		return
+	var n := mini(_bone_prev.size(), _bone_cur.size())
+	if _bone_out.size() != n:
+		_bone_out.resize(n)
+	for i in n:
+		_bone_out[i] = _bone_prev[i].interpolate_with(_bone_cur[i], _bone_f)
+
+
+func _bones_put() -> void:
+	if _bone_f < 0.0 or _skel == null or not is_instance_valid(_skel):
+		return
+	for i in mini(_bone_out.size(), _drivers.size()):
+		_skel.set_bone_pose(i, _bone_out[i])
 
 
 ## Attaches `piece` to the named socket, freeing whatever previously held `key` (default: the
@@ -1578,7 +1620,8 @@ func _process(delta: float) -> void:
 		# a tick without animate() (a held pose): show the last capture, don't blend
 		var live := (render_placed or is_physics_interpolated_and_enabled()) and Engine.get_physics_frames() - _cap_frame < 2
 		var f := Engine.get_physics_interpolation_fraction() if live else 1.0
-		_apply_bones(f)
+		if f >= 0.999 or not _blend_job(f):
+			_apply_bones(f)
 		_push_cloth(f)
 	if Engine.is_editor_hint() or driven:
 		return
