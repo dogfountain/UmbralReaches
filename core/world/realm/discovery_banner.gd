@@ -3,10 +3,11 @@ extends CanvasLayer
 ## textures but for a painted coin at each rule's middle: a dark slate band that fades out at both ends, two bronze rules with a lozenge at their
 ## middles, and the name cut into it (a dark lip above each letter, a pale one below, so it reads as
 ## carved rather than printed). Three sizes:
-##   region   first entry: "discovered", the big carved name, the place's line under it (~5 s)
-##            later entries: the name alone, smaller, no line (~2.5 s)
+##   region   first entry ever: "discovered", the big carved name, the place's line under it (~5 s)
+##            later entries: a small plate high up with the name alone, no danger line (~2 s; Luke, 22 Nov:
+##            the card "should only pop up once when first discovered, then a smaller banner for entering the area")
 ##   subzone  a named spot inside a region (the Crossing, the Belfry): a smaller name under where the
-##            region name sits, "discovered" + its line the first time
+##            region name sits, "discovered" + its line the first time; later the same small plate
 ##   event    a world event's call ("A gloom surge gathers"): ember-violet, the same plate
 ## Built by realm_discovery.gd (one per night, under the zone root). Load by path (no class_name).
 ## Held (and hidden) while a menu pauses the world; waits for a zone title card to clear first.
@@ -233,22 +234,29 @@ func _show(b: Dictionary) -> void:
 	p.accent = EMBER
 	p.small = false
 	match kind:
+		"region", "subzone" when not fresh:
+			# a place already found: the small plate, the name alone (no "discovered", no danger, no line)
+			p.top = ""
+			p.line = ""
+			p.size_px = 26 if kind == "region" else 22
+			p.width = 520.0 if kind == "region" else 440.0
+			p.y0 = 150.0
+			p.small = true
 		"region":
 			# the night's danger here (encounters' tier: the region's base and how deep the night has gone), so the
 			# far country reads as harder before the first pack does it
 			var dz := _danger()
-			p.top = ("— discovered · %s —" % dz if fresh else "— %s —" % dz) if dz != "" else ("— discovered —" if fresh else "")
-			p.line = String(b.line) if fresh else ""
-			p.size_px = 58 if fresh else 40
-			p.width = 1100.0 if fresh else 760.0
+			p.top = "— discovered · %s —" % dz if dz != "" else "— discovered —"
+			p.line = String(b.line)
+			p.size_px = 58
+			p.width = 1100.0
 			p.y0 = 236.0
 		"subzone":
-			p.top = "— discovered —" if fresh else ""
-			p.line = String(b.line) if fresh else ""
-			p.size_px = 40 if fresh else 30
-			p.width = 820.0 if fresh else 560.0
+			p.top = "— discovered —"
+			p.line = String(b.line)
+			p.size_px = 40
+			p.width = 820.0
 			p.y0 = 250.0
-			p.small = not fresh
 		_:
 			p.top = "— the night stirs —"
 			p.line = String(b.line)
@@ -257,19 +265,20 @@ func _show(b: Dictionary) -> void:
 			p.y0 = 236.0
 			p.tint = Color(0.9, 0.84, 1.0)
 			p.accent = SURGE
-	var hold := 4.2 if fresh else 1.9
+	var hold := 4.2 if fresh else 1.3
 	if kind == "event":
 		hold = 4.4
-	_busy_until = _clock + 0.9 + hold + 1.2
+	var fade_out := 1.2 if fresh else 0.5
+	_busy_until = _clock + (0.9 if fresh else 0.3) + hold + fade_out
 	if _tw:
 		_tw.kill()
 	p.k = 0.0
 	p.queue_redraw()
 	_tw = create_tween()
 	_tw.set_pause_mode(Tween.TWEEN_PAUSE_STOP)
-	_tw.tween_property(p, "modulate:a", 1.0, 0.7 if fresh else 0.45)
+	_tw.tween_property(p, "modulate:a", 1.0, 0.7 if fresh else 0.3)
 	_tw.parallel().tween_method(func(v: float) -> void:
 		p.k = v
-		p.queue_redraw(), 0.0, 1.0, 1.1).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		p.queue_redraw(), 0.0, 1.0, 1.1 if fresh else 0.45).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	_tw.tween_interval(hold)
-	_tw.tween_property(p, "modulate:a", 0.0, 1.2)
+	_tw.tween_property(p, "modulate:a", 0.0, fade_out)

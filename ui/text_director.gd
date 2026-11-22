@@ -8,7 +8,8 @@ extends Node
 ##   toast      bottom left corner, two at most: toasts, and the quiet line a rate-limited discovery leaves
 ##   objective  top right (objective_line.gd): not a queue; it stands aside while the banner lane is up
 ## Priority (higher wins a lane; a lower post queues while a higher one is up, in any lane):
-##   boss title 7 > narration 6 > boss emote 5 > title card 4 > lesson 3 > discovery / quest 2 > toast 1 > quiet line 0
+##   boss title 7 > narration 6 > boss emote 5 > title card 4 > lesson 3 > discovery / area / quest 2 > toast 1 > quiet line 0
+## (`area`: the small plate naming a place already found, on entering it again; it never spends the discovery budget)
 ## Busy rule: while narration or a dialogue box is up, banners and toasts (and lessons) queue.
 ##   While locked on to a foe, only boss emotes and lessons (and narration) draw.
 ## Discovery banners are limited to one per DISCOVERY_GAP seconds; a discovery past the limit leaves a
@@ -35,6 +36,7 @@ const KINDS := {
 	&"lesson": {"lane": &"sub", "pri": 3},
 	&"quest": {"lane": &"banner", "pri": 2},
 	&"discovery": {"lane": &"banner", "pri": 2},
+	&"area": {"lane": &"banner", "pri": 2},              # a known place entered again: the small name plate (no 90 s budget)
 	&"toast": {"lane": &"toast", "pri": 1},
 	&"quiet": {"lane": &"toast", "pri": 0},
 }
@@ -228,14 +230,14 @@ func can_begin(kind: StringName) -> bool:
 	var lane := _lane(kind)
 	if narration_or_dialogue() and kind != &"narration":
 		return false
-	if opening and kind in [&"discovery", &"quest"]:
+	if opening and kind in [&"discovery", &"quest", &"area"]:
 		return false                                     # the title card and the opening's words go first
 	if kind == &"lesson" and is_inside_tree() and (get_tree().get_first_node_in_group(&"opening_shot") != null or get_tree().get_first_node_in_group(&"fire_flight") != null):
 		return false                                     # the authored shot is on: no control card over the sky (it queues, and draws after)
 	if in_fight() and not kind in [&"boss_emote", &"lesson", &"narration"]:
 		return false
-	if kind == &"discovery" and in_combat():
-		return false                                     # the carved banner waits for the fight to end
+	if (kind == &"discovery" or kind == &"area") and in_combat():
+		return false                                     # the carved banner waits for the fight to end (a known name is dropped)
 	if lane == &"sub" and _tip_cool > 0.0 and kind != &"lesson":
 		return false                                     # the last lesson is still fading out
 	for k: StringName in _occ:

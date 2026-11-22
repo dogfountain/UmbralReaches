@@ -20,6 +20,7 @@ func slice() -> void:
 	if not instant:
 		await get_tree().process_frame
 var _announced := false
+const RealmDiscovery := preload("res://core/world/realm/realm_discovery.gd")
 
 
 func _ready() -> void:
@@ -51,7 +52,9 @@ func _on_kindled(b: Node3D) -> void:
 		Travel.area_lit[key_of(b as Brazier)] = true
 
 
-## Title card the first time the player steps inside `bounds` (local AABB). Call from _physics.
+## Title card the first time ever (per save: Travel.system_state("area_cards")) the player steps inside `bounds` (local
+## AABB); every later night the small plate with the name (realm_discovery.gd name_area: Luke, 22 Nov, the big card
+## "should only pop up once when first discovered"). Call from _physics.
 func announce_if_inside(p: Node3D, bounds: AABB) -> void:
 	if _announced or p == null or title == "":
 		return
@@ -59,6 +62,14 @@ func announce_if_inside(p: Node3D, bounds: AABB) -> void:
 		return                                   # the Ember Road's flight parks the wanderer at the far fire at once: the card plays on landing
 	if bounds.has_point(to_local(p.global_position)):
 		_announced = true
+		var seen := Travel.system_state("area_cards")
+		if seen.has(title):
+			var disc := get_tree().get_first_node_in_group(&"realm_discovery") as RealmDiscovery
+			if disc != null:
+				disc.name_area(title)
+			return
+		seen[title] = true
+		Travel.save_soon()
 		Events.zone_entered.emit(title, subtitle)
 
 

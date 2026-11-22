@@ -5,7 +5,9 @@ extends Node
 ##            be clearly entered and the current one clearly left before the name changes). The first
 ##            entry ever is a discovery: the big carved banner with the place's line, the Journal's
 ##            Places page (CodexStore), and Events.region_discovered(id, "region"). Later entries
-##            show the name alone, smaller, at most once a minute per place.
+##            show a small plate with the name alone for about two seconds (the text director's
+##            `area` kind: it never spends the discovery budget), at most once per REVISIT_GAP a place
+##            (Luke, 22 Nov: "it should only pop up once when first discovered, then a smaller banner").
 ##   subzone  named spots inside the regions (SUBZONES below, plus every r31 point of interest in
 ##            the "world_poi" group and the Watchtower): the Kindled Keg, the Crossing, the Fen Door,
 ##            the Drowned Belfry, the Almonry... A smaller name under the region's; the first visit
@@ -28,7 +30,8 @@ const TextDirector := preload("res://ui/text_director.gd")
 const GROUP := "realm_discovery"
 const SID := "world_discovery"
 const TICK := 0.5
-const REVISIT_GAP := 60.0
+const REVISIT_GAP := 120.0
+const AREA_WAIT := 4.0                   ## a known place's name that cannot draw within this many seconds is dropped
 const ARM_AT := 6.5                      ## the night's own title card first
 ## Named spots that are not their own region: id -> {name, line, and a shape: "rect" Rect2 (xz),
 ## "c"+"r" circle, or "seg" [a, b] + "r" capsule}. Found inside 0.8 of the shape, left past it.
@@ -49,6 +52,7 @@ var _clock := 0.0
 var _last_named := {}                    ## id -> _clock when its name was last shown
 var _spots: Array[Dictionary] = []       ## runtime subzones: {id, name, line, c (Vector2), r} or seg/rect
 var _spots_t := 0.0
+var _last_any := -1000.0                 ## _clock when any place was last named
 var _hold: Array[Dictionary] = []        ## banners waiting for the text director's lane: {method, name, line, fresh}
 
 
@@ -199,15 +203,29 @@ func _enter_subzone(id: String) -> void:
 ## box or a lock-on fight, and one per 90 s. A discovery past that limit leaves a quiet line in the
 ## corner instead (the Journal and Events.region_discovered have it regardless).
 func _announce(method: String, title: String, line: String, fresh: bool) -> void:
+	_last_any = _clock
 	var td := TextDirector.of(self)
 	if td == null:
-		banner.call(method, title, line, fresh)
+		banner.call(method, title, line if fresh else "", fresh)
 		return
-	_hold.append({"method": method, "kind": method.trim_prefix("show_"), "name": title, "line": line, "fresh": fresh})
+	if not fresh:
+		for i in range(_hold.size() - 1, -1, -1):    # one known name waits at a time: the newest place wins
+			if not bool(_hold[i].fresh):
+				_hold.remove_at(i)
+	_hold.append({"method": method, "kind": method.trim_prefix("show_"), "name": title, "line": line, "fresh": fresh, "t": _clock})
 	while _hold.size() > 3:
 		var gone: Dictionary = _hold.pop_front()
-		td.quiet(("Discovered: " if gone.fresh else "") + String(gone.name))
+		if bool(gone.fresh):
+			td.quiet("Discovered: " + String(gone.name))
 	_pump_holds()
+
+
+## A known place's name (an Area's title card after its first time, core/world/area.gd): the small plate.
+func name_area(title: String) -> void:
+	if _clock - float(_last_named.get("area_" + title, -1000.0)) < REVISIT_GAP or _clock - _last_any < 6.0:
+		return                                  # (a region or spot was just named: the Ossuary's region names it already)
+	_last_named["area_" + title] = _clock
+	_announce("show_region", title.capitalize() if title == title.to_upper() else title, "", false)
 
 
 func _pump_holds() -> void:
@@ -216,13 +234,27 @@ func _pump_holds() -> void:
 	var td := TextDirector.of(self)
 	if td == null:
 		return
-	while not _hold.is_empty() and td.can_begin(&"discovery"):
-		var h: Dictionary = _hold.pop_front()
+	while not _hold.is_empty():
+		var h: Dictionary = _hold[0]
+		if not bool(h.fresh):
+			# a place already found: the small plate if the lane is free soon, else nothing (no corner line)
+			if _clock - float(h.get("t", _clock)) > AREA_WAIT:
+				_hold.pop_front()
+				continue
+			if not td.can_begin(&"area"):
+				return
+			_hold.pop_front()
+			td.begin(&"area", 2.6)
+			banner.call(String(h.method), String(h.name), "", false)
+			return
+		if not td.can_begin(&"discovery"):
+			return
+		_hold.pop_front()
 		if not td.discovery_ok():
-			td.quiet(("Discovered: " if h.fresh else "") + String(h.name))
+			td.quiet("Discovered: " + String(h.name))
 			continue
-		td.begin(&"discovery", 7.4 if h.fresh else 4.8)
-		banner.call(String(h.method), String(h.name), String(h.line), bool(h.fresh))
+		td.begin(&"discovery", 7.4)
+		banner.call(String(h.method), String(h.name), String(h.line), true)
 		return
 
 
