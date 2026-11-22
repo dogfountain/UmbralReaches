@@ -439,6 +439,9 @@ static func convert_world(root: Node) -> Vector3i:
 		if up.get_instance_id() != root_id and not holders.has(up.get_instance_id()):
 			queue.append(up)
 	why["(hidden originals cut into cells, freed)"] = n_spent
+	var fg := root.get_node_or_null("FadeGuard") as FadeGuard
+	if fg != null:
+		why["(freed meshes the fade guard no longer tracks)"] = fg.purge()
 	var parts_txt := PackedStringArray()
 	for k: String in why:
 		parts_txt.append("%s %d" % [k, why[k]])

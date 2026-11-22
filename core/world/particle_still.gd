@@ -7,8 +7,9 @@ extends RefCounted
 ## draws a system as before (it only ever simulates one in view), its speed, emission and draw range are untouched, a
 ## script can still start, stop or restart it (the engine's own set_emitting(false) on a looping system switches the same
 ## notifications off), and the engine switches them back on if the system leaves the tree and comes back. Left alone: a
-## one-shot (its clock ends it), one with a script, one under anything that moves (a character, a body, a bone, a path)
-## or in a part whose things walk (LIVING). `--no-particle-still`: off (A/B).
+## one-shot (its clock ends it), one with a script, one under anything that moves (a character, a body, a bone, a path),
+## one in a part whose things walk (LIVING) or a part that is not a plain host, and an effect straight under the night.
+## `--no-particle-still`: off (A/B).
 ## Load by path (no class_name): const ParticleStill := preload("res://core/world/particle_still.gd")
 
 const MOVERS := {&"CharacterBody3D": true, &"RigidBody3D": true, &"AnimatableBody3D": true, &"VehicleBody3D": true,
@@ -44,4 +45,6 @@ static func fit(gp: GPUParticles3D, root: Node) -> bool:
 			return false
 		part = p
 		p = p.get_parent()
-	return p == root and not LIVING.has(part.name)
+	# a system straight under the night is an effect something spawned (it may be moved and reused), not scenery; a part
+	# that is not a plain host (a creature, a mount, a pickup that bobs) carries its own
+	return p == root and part != gp and part.get_class() == "Node3D" and not LIVING.has(part.name)

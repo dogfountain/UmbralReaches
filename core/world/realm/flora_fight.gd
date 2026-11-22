@@ -18,6 +18,7 @@ var _far: Array = []                ## [GeometryInstance3D, end as found] the @f
 var _shells: Array = []             ## [MeshInstance3D, begin as found]
 var _mmis: Array = []               ## every Flora_* MultiMesh (collected once with the lists above)
 var _prep: Array = []               ## the woods' children not yet walked by the warm collection
+var _prep_draws: Array = []         ## ... and the Draws of a StaticDraws holder among them, looked at a few a slice
 var _collected := false             ## the lists are whole
 var _seen := {}                     ## instance ids collected
 var _job := -1                      ## next item of the change under way (-1: none): _mmis, then _far, then _shells
@@ -45,7 +46,7 @@ func _on_engaged(b: Node, _title: String) -> void:
 ## the pull's frame (find_children over the whole woods was 19 ms there).
 func _on_warming(_id: StringName) -> void:
 	var host := get_parent()
-	if host == null or not _prep.is_empty() or _collected:
+	if host == null or not _prep.is_empty() or not _prep_draws.is_empty() or _collected:
 		return
 	_prep = host.get_children()
 	set_process(true)
@@ -53,21 +54,26 @@ func _on_warming(_id: StringName) -> void:
 
 func _prep_step() -> void:
 	var t0 := Time.get_ticks_usec()
-	while not _prep.is_empty() and Time.get_ticks_usec() - t0 < 1500:
+	while (not _prep.is_empty() or not _prep_draws.is_empty()) and Time.get_ticks_usec() - t0 < 1500:
+		if not _prep_draws.is_empty():
+			# (the woods' one holder draws ~10k batches: all of them in one step would be one long frame at the warming)
+			for _k in mini(64, _prep_draws.size()):
+				_collect_draw(_prep_draws.pop_back())
+			continue
 		var n0 := _prep.pop_back() as Node
 		if is_instance_valid(n0):
 			_collect_in(n0)
-	if _prep.is_empty():
+	if _prep.is_empty() and _prep_draws.is_empty():
 		_collected = true
 
 
 func _process(_dt: float) -> void:
-	if not _prep.is_empty():
+	if not _prep.is_empty() or not _prep_draws.is_empty():
 		_prep_step()
 	if _job >= 0:
 		_job_step()
 	if _boss == null:
-		if _job < 0 and _prep.is_empty():
+		if _job < 0 and _prep.is_empty() and _prep_draws.is_empty():
 			set_process(false)
 		return
 	var p := get_tree().get_first_node_in_group(Groups.PLAYER) as Node3D
@@ -88,8 +94,9 @@ func thin(on: bool) -> void:
 	host.set_meta(&"fight", on)
 	var d := clampi(Settings.detail, 0, 2)
 	host.set_meta(&"detail", d + (10 if on else 0))   # what Emit.apply_detail would note (a settings change re-applies all)
-	if not _collected or not _prep.is_empty():
+	if not _collected or not _prep.is_empty() or not _prep_draws.is_empty():
 		_prep.clear()
+		_prep_draws.clear()
 		_collect(host)           # not warmed ahead: now
 		_collected = true
 	_job_on = on
@@ -157,25 +164,29 @@ func _collect(host: Node) -> void:
 ## Draw proxies take the same range changes.
 func _collect_draws(host: Node) -> void:
 	for dw: Object in StaticDraws.draws_in(host):
-		if _seen.has(dw.get_instance_id()):
-			continue
-		var nm := String(dw.name)
-		if nm.begins_with("Flora_") and dw.multimesh != null:
-			_seen[dw.get_instance_id()] = true
-			_mmis.append(dw)
-			var f: Array = dw.get_meta(&"flora", [])
-			if f.size() > 1 and (f[1] == "fs" or f[1] == "fc") and float(dw.visibility_range_end) > 0.0:
-				_far.append([dw, dw.visibility_range_end])
-		elif nm.begins_with("Canopy_") and dw.multimesh == null:
-			_seen[dw.get_instance_id()] = true
-			if float(dw.visibility_range_begin) > 0.0:
-				_shells.append([dw, dw.visibility_range_begin])
+		_collect_draw(dw)
+
+
+func _collect_draw(dw: Object) -> void:
+	if dw == null or _seen.has(dw.get_instance_id()):
+		return
+	var nm := String(dw.name)
+	if nm.begins_with("Flora_") and dw.multimesh != null:
+		_seen[dw.get_instance_id()] = true
+		_mmis.append(dw)
+		var f: Array = dw.get_meta(&"flora", [])
+		if f.size() > 1 and (f[1] == "fs" or f[1] == "fc") and float(dw.visibility_range_end) > 0.0:
+			_far.append([dw, dw.visibility_range_end])
+	elif nm.begins_with("Canopy_") and dw.multimesh == null:
+		_seen[dw.get_instance_id()] = true
+		if float(dw.visibility_range_begin) > 0.0:
+			_shells.append([dw, dw.visibility_range_begin])
 
 
 ## One child of the woods, and everything under it (the sliced form of `_collect`).
 func _collect_in(n0: Node) -> void:
 	if n0 is StaticDraws:
-		_collect_draws(n0)
+		_prep_draws.append_array((n0 as StaticDraws).draws)
 		return
 	var all: Array[Node] = n0.find_children("*", "", true, false)
 	all.append(n0)

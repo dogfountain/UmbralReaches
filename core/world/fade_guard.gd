@@ -62,12 +62,23 @@ func _process(_dt: float) -> void:
 			_i = 0
 		var g := _tracked[_i]
 		if not is_instance_valid(g):
-			_tracked.remove_at(_i)
+			# swap the last one in (the round's order does not matter): remove_at shifted the whole list (~25k) for each
+			# freed mesh, and the post-build pass frees thousands (the merges, StaticDraws)
+			_tracked[_i] = _tracked[_tracked.size() - 1]
+			_tracked.pop_back()
 		else:
 			if g.is_inside_tree():
 				_fix(g)
 			_i += 1
 		j += 1
+
+
+## Drop every freed mesh at once (StaticDraws calls it when it has freed the nodes it now draws itself).
+func purge() -> int:
+	var n := _tracked.size()
+	_tracked = _tracked.filter(func(g: Variant) -> bool: return is_instance_valid(g))   # (Variant: a freed one fails a typed parameter)
+	_i = 0
+	return n - _tracked.size()
 
 
 func _fix_later(w: WeakRef) -> void:

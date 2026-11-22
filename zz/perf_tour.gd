@@ -25,6 +25,7 @@ extends Node
 ##                                   --census-split=A,B: these top-level nodes counted child by child
 ##   --nodes                         once, at the start of play: the night's nodes by class and part, what processes
 ##                                   (zz/node_census.gd)
+##   --shots=/abs/dir                points: the frame at each window's end saved as <view>.png (A/B two builds' looks)
 ##   --casters                       per view, the shadow casters within 40 m by size, and the heaviest
 ##   --pan=40                        points (and attrib) swing the view +-10 deg at up to 40 deg/s, like a
 ##                                   player looking about: motion blur and streaming work as in play
@@ -860,6 +861,9 @@ func _point_step(d: float) -> void:
 		for a in OS.get_cmdline_user_args():
 			if a.begins_with("--why-under="):
 				_why_under(a.trim_prefix("--why-under=").split(","))
+			elif a.begins_with("--shots="):
+				# the frame as drawn at the window's end (A/B of two builds' looks: the same view, the same moment)
+				get_viewport().get_texture().get_image().save_png(a.trim_prefix("--shots=").path_join("%s.png" % points[i][0]))
 		if census:
 			phase = "census"
 			_census_begin()
