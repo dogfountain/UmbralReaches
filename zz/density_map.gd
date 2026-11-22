@@ -29,7 +29,11 @@ func _ready() -> void:
 	get_tree().root.add_child.call_deferred(main)
 
 
-func _process(_d: float) -> void:
+func _process(delta: float) -> void:
+	Phys.drive(_frame_step, delta)        # (the step rays the world: with physics on its own thread, in the physics window)
+
+
+func _frame_step(_d: float) -> void:
 	t += 1
 	if main == null or not main.has_meta("realm_done") or t < 30:
 		return

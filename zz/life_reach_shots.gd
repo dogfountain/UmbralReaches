@@ -72,7 +72,11 @@ func _ground(x: float, z: float) -> float:
 	return Footing.terrain_y((main as Node3D).get_world_3d().direct_space_state, x, z, 0.0)
 
 
-func _process(d: float) -> void:
+func _process(delta: float) -> void:
+	Phys.drive(_frame_step, delta)        # (the step rays the world: with physics on its own thread, in the physics window)
+
+
+func _frame_step(d: float) -> void:
 	t += 1
 	_clock += d
 	if p == null:

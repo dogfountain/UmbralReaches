@@ -60,7 +60,7 @@ func _wait_world() -> bool:
 			var d := main.find_child("LowerCount", true, false)
 			if d and bool(d.get("built")) and main.find_child("CountCut", true, false) != null and main.find_child("Abbey", true, false) != null:
 				break
-		await get_tree().process_frame
+		await Phys.frame(get_tree())
 	p = get_tree().get_first_node_in_group(Groups.PLAYER) as Player
 	return p != null
 

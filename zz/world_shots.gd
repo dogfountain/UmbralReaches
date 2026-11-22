@@ -35,7 +35,11 @@ func _ready() -> void:
 	get_tree().root.add_child.call_deferred(main)
 
 
-func _process(d: float) -> void:
+func _process(delta: float) -> void:
+	Phys.drive(_frame_step, delta)        # (the step rays the world: with physics on its own thread, in the physics window)
+
+
+func _frame_step(d: float) -> void:
 	t += d
 	if Time.get_ticks_msec() > 480000:             # WATCHDOG (real time): never outlive a stuck step
 		print("WORLD TIMEOUT after %.0f s" % (Time.get_ticks_msec() / 1000.0))
@@ -60,11 +64,12 @@ func _process(d: float) -> void:
 
 func _frames(n: int) -> void:
 	for i in n:
-		await get_tree().process_frame
+		await Phys.frame(get_tree())
 
 
 func _secs(s: float) -> void:
 	await get_tree().create_timer(s, true, false, true).timeout
+	await Phys.window(get_tree())
 
 
 func _put(p: Vector3) -> void:

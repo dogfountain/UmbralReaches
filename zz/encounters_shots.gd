@@ -37,7 +37,7 @@ func _ready() -> void:
 
 func _frames(n: int) -> void:
 	for i in n:
-		await get_tree().process_frame
+		await Phys.frame(get_tree())
 
 
 func _ground(x: float, z: float) -> Vector3:
@@ -55,7 +55,7 @@ func _shot(n: String) -> void:
 
 func _run() -> void:
 	while true:
-		await get_tree().process_frame
+		await Phys.frame(get_tree())
 		p = get_tree().get_first_node_in_group(Groups.PLAYER) as Player
 		if p and main.has_meta("realm_done") and main.get_node_or_null("Encounters") and bool(main.get_node("Encounters").get("ready_done")):
 			break
@@ -168,7 +168,7 @@ func _run() -> void:
 			for i in 6:
 				p.gloom = 0.0; p.wounds = 0.0
 				for k in 50:
-					await get_tree().process_frame
+					await Phys.frame(get_tree())
 					p.global_position = g + Vector3.UP * 0.3      # hold still: the pack comes to us
 					p.velocity = Vector3.ZERO
 					d.call("step", 0.02)

@@ -240,6 +240,7 @@ func _quit(code: int) -> void:
 # the runner
 
 func _run() -> void:
+	await Phys.window(get_tree())              # (started deferred from a frame: its rays in the physics window)
 	_stage_world()
 	_rigs()
 	_find_studio()
@@ -671,11 +672,12 @@ func _unblocked(from: Vector3, to: Vector3) -> Vector3:
 ## Both views at once. Returns [side, 3q] images (null images headless).
 func _grab() -> Array:
 	if headless:
-		await get_tree().process_frame
+		await Phys.frame(get_tree())
 		return [null, null]
 	vp2.render_target_update_mode = SubViewport.UPDATE_ONCE
 	perf_skip = 3
 	await RenderingServer.frame_post_draw
+	await Phys.window(get_tree())
 	var a: Image = get_viewport().get_texture().get_image()
 	var b: Image = vp2.get_texture().get_image()
 	return [a, b]
@@ -751,7 +753,7 @@ func _strip(stem: String, n: int, dt: float, desc: String, acts: Array = []) -> 
 	for k in n:
 		var due := start + int(float(k) * dt * 1000.0)
 		while Time.get_ticks_msec() < due:
-			await get_tree().process_frame
+			await Phys.frame(get_tree())
 		for a: Array in acts:
 			if int(a[0]) == k:
 				(a[1] as Callable).call()
@@ -788,12 +790,13 @@ func _strip(stem: String, n: int, dt: float, desc: String, acts: Array = []) -> 
 ## One still of the main view (HUD and all if the UI is showing).
 func _still(file: String, desc: String, settle := 8) -> void:
 	for i in settle:
-		await get_tree().process_frame
+		await Phys.frame(get_tree())
 		_mark = file
 	if headless:
 		return
 	perf_skip = 3
 	await RenderingServer.frame_post_draw
+	await Phys.window(get_tree())
 	var img := get_viewport().get_texture().get_image()
 	if _blank(img):
 		blank_run += 1
@@ -812,12 +815,12 @@ func _still(file: String, desc: String, settle := 8) -> void:
 func _secs(s: float) -> void:
 	var end := Time.get_ticks_msec() + int(s * 1000.0)
 	while Time.get_ticks_msec() < end:
-		await get_tree().process_frame
+		await Phys.frame(get_tree())
 
 
 func _frames(n: int) -> void:
 	for i in n:
-		await get_tree().process_frame
+		await Phys.frame(get_tree())
 
 
 ## True when `pred` came true within `timeout` seconds.
@@ -826,7 +829,7 @@ func _wait_until(pred: Callable, timeout: float) -> bool:
 	while Time.get_ticks_msec() < end:
 		if pred.call():
 			return true
-		await get_tree().process_frame
+		await Phys.frame(get_tree())
 	return false
 
 

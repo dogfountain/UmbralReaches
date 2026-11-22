@@ -80,7 +80,7 @@ func _cname(hit: Dictionary) -> String:
 
 func _run() -> void:
 	for i in 120:
-		await get_tree().process_frame
+		await Phys.frame(get_tree())
 	for n: String in ["Encounters", "RoamEvents", "WorldEvents", "Rares"]:
 		var x := main.find_child(n, true, false)
 		if x:
@@ -100,11 +100,11 @@ func _run() -> void:
 			return
 	if _want("holes"):
 		_holes()
-	await get_tree().process_frame
+	await Phys.frame(get_tree())
 	_index_visuals()
 	if _want("float"):
 		_props()
-	await get_tree().process_frame
+	await Phys.frame(get_tree())
 	if _want("lights"):
 		_lights()
 	if _want("ways"):

@@ -57,7 +57,7 @@ func _process(d: float) -> void:
 			if t < 6.0:
 				return
 			# open ground on the road south of Hearthward, walking north (the old start, (-20, 46), is inside Maud's cottage now)
-			p.teleport(Vector3(0.0, RealmLayout.ground(p.get_world_3d().direct_space_state, 0.0, 92.0) + 0.3, 92.0))
+			Phys.at_tick(_place)                 # (its ground ray in the physics window; the samples stay the drawn frames')
 			p.set_view(0.0, -0.25)
 			p.debug_drive(Vector3(0, 0, -1), sprint)
 			for s in p.find_children("*", "Skeleton3D", true, false):
@@ -87,27 +87,7 @@ func _process(d: float) -> void:
 			if cam.position.z < 2.0 and not _found:
 				_found = true
 				var arm_n := p.get_node("CameraRig/Pitch/SpringArm") as Node3D
-				var q := PhysicsShapeQueryParameters3D.new()
-				var sph := SphereShape3D.new()
-				sph.radius = 0.24
-				q.shape = sph
-				q.transform = Transform3D(Basis.IDENTITY, arm_n.global_position)
-				q.motion = arm_n.global_basis.z.normalized() * 3.7
-				q.collision_mask = Layers.WORLD
-				q.exclude = [p.get_rid()]
-				var sp := p.get_world_3d().direct_space_state
-				var fr := sp.cast_motion(q)
-				q.transform.origin += q.motion * fr[1]
-				q.motion = Vector3.ZERO
-				for h in sp.intersect_shape(q, 4):
-					var c: Object = h.collider
-					print("SMOOTH camera blocked by %s (%s) at %s, frac %.2f" % [c.get("name"), c.get_class(), (c as Node3D).global_position if c is Node3D else Vector3.ZERO, fr[0]])
-					var n: Node = c as Node
-					var path := ""
-					while n != null and path.count("/") < 5:
-						path = String(n.name) + "/" + path
-						n = n.get_parent()
-					print("SMOOTH   path ", path)
+				Phys.at_tick(_why_blocked.bind(arm_n.global_position, arm_n.global_basis.z.normalized() * 3.7))   # (in the physics window)
 			var lp := skel.get_bone_pose(bone).origin if skel and bone >= 0 else Vector3.ZERO
 			samples.append([Time.get_ticks_usec(), cam.global_position, body, b, rig, Vector3(arm.get_hit_length(), cam.position.z, float(Engine.get_physics_frames())), lp])
 			if t > WALK_S:
@@ -159,3 +139,31 @@ func _report() -> void:
 		jit.sort()
 		print("SMOOTH %-9s jitter median %.3f  p90 %.3f  p99 %.3f" % [col[1], jit[jit.size() / 2], jit[int(jit.size() * 0.9)], jit[int(jit.size() * 0.99)]])
 		print("SMOOTH %-9s step median %.4f m  repeats %d (%.0f%%)  jumps %d (%.0f%%)  big swings %.0f%%" % [col[1], med, low, 100.0 * low / steps.size(), high, 100.0 * high / steps.size(), 100.0 * alt / steps.size()])
+
+
+func _place() -> void:
+	p.teleport(Vector3(0.0, RealmLayout.ground(p.get_world_3d().direct_space_state, 0.0, 92.0) + 0.3, 92.0))
+
+
+func _why_blocked(from: Vector3, motion: Vector3) -> void:
+	var q := PhysicsShapeQueryParameters3D.new()
+	var sph := SphereShape3D.new()
+	sph.radius = 0.24
+	q.shape = sph
+	q.transform = Transform3D(Basis.IDENTITY, from)
+	q.motion = motion
+	q.collision_mask = Layers.WORLD
+	q.exclude = [p.get_rid()]
+	var sp := p.get_world_3d().direct_space_state
+	var fr := sp.cast_motion(q)
+	q.transform.origin += q.motion * fr[1]
+	q.motion = Vector3.ZERO
+	for h in sp.intersect_shape(q, 4):
+		var c: Object = h.collider
+		print("SMOOTH camera blocked by %s (%s) at %s, frac %.2f" % [c.get("name"), c.get_class(), (c as Node3D).global_position if c is Node3D else Vector3.ZERO, fr[0]])
+		var n: Node = c as Node
+		var path := ""
+		while n != null and path.count("/") < 5:
+			path = String(n.name) + "/" + path
+			n = n.get_parent()
+		print("SMOOTH   path ", path)

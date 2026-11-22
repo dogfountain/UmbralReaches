@@ -44,10 +44,12 @@ func _ready() -> void:
 
 func _wait(s: float) -> void:
 	await get_tree().create_timer(s, true, false, true).timeout
+	await Phys.window(get_tree())
 
 
 func _shot(what: String) -> void:
 	await RenderingServer.frame_post_draw
+	await Phys.window(get_tree())
 	var path := ProjectSettings.globalize_path("res://shots/agentE_%s_%s.png" % [what, phase])
 	get_viewport().get_texture().get_image().save_png(path)
 	print("QUEST_SHOT ", path)
@@ -79,7 +81,7 @@ func _g(x: float, z: float) -> float:
 func _run() -> void:
 	var t0 := Time.get_ticks_msec()
 	while true:
-		await get_tree().process_frame
+		await Phys.frame(get_tree())
 		village = get_tree().root.find_child("Village", true, false) as Node3D
 		if village and village.has_meta("village_done"):
 			break

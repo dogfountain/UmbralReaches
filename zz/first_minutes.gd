@@ -92,9 +92,13 @@ func _shot(name: String) -> void:
 	var cam := get_viewport().get_camera_3d()
 	if cam and is_instance_valid(p):
 		var chest := p.global_position + Vector3.UP * 1.1
-		var hit := get_world_3d_hit(cam.global_position, chest)
-		print("FIRST cam %.2f m from the wanderer, chest in frame %s, sight line %s, shoulder %.2f" % [cam.global_position.distance_to(chest),
-				cam.is_position_in_frustum(chest), "clear" if hit == "" else "blocked by " + hit, float(p.get("_shoulder_k"))])
+		Phys.at_tick(_sight.bind(cam.global_position, chest, cam.is_position_in_frustum(chest), float(p.get("_shoulder_k"))))   # (the ray in the physics window)
+
+
+func _sight(from: Vector3, chest: Vector3, in_frame: bool, shoulder: float) -> void:
+	var hit := get_world_3d_hit(from, chest)
+	print("FIRST cam %.2f m from the wanderer, chest in frame %s, sight line %s, shoulder %.2f" % [from.distance_to(chest),
+			in_frame, "clear" if hit == "" else "blocked by " + hit, shoulder])
 
 
 ## The first WORLD body between two points ("" when clear).

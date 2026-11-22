@@ -96,7 +96,7 @@ func _process(d: float) -> void:
 	for c in get_tree().root.find_children("*", "CanvasLayer", true, false):
 		if String(c.name) != "Grade":
 			(c as CanvasLayer).visible = false
-	_hold()
+	Phys.at_tick(_hold)                     # (its ground ray: in the physics window with physics on its own thread)
 	if parts.is_empty():
 		_parts()
 	if wait > 0.0:

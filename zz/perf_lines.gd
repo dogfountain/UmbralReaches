@@ -190,7 +190,7 @@ func _process(_d: float) -> void:
 	var v: Array = VIEWS[i]
 	base_pos = v[1]
 	if is_nan(base_pos.y):
-		base_pos.y = _ground(base_pos) + 0.05
+		Phys.at_tick(_ground_base)              # (its ray in the physics window: the view holds from the tick that grounds it)
 	_hold()
 	p.set_view(float(v[2]), float(v[3]))
 	wait = SETTLE
@@ -243,7 +243,14 @@ func _ground(at: Vector3) -> float:
 	return float(hit.position.y) if hit else 0.0
 
 
+func _ground_base() -> void:
+	if is_nan(base_pos.y):
+		base_pos.y = _ground(base_pos) + 0.05
+
+
 func _hold() -> void:
+	if is_nan(base_pos.y):
+		return
 	var pos := base_pos
 	if strip_at >= 0:
 		var fwd := Vector3(-sin(float(VIEWS[i][2])), 0.0, -cos(float(VIEWS[i][2])))

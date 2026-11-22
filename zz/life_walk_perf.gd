@@ -71,7 +71,7 @@ func _process(d: float) -> void:
 
 
 func _place(q: Vector2, toward: Vector2) -> void:
-	var y := RealmLayout.ground(p.get_world_3d().direct_space_state, q.x, q.y)
+	var y := _late.ground(1, _gy, q.x, q.y, p.global_position.y - 0.1, 2.0)   # (each frame: the latest tick's ground, physics on its own thread)
 	p.global_position = Vector3(q.x, y + 0.1, q.y)
 	p.velocity = Vector3.ZERO
 	var dir := (toward - q).normalized()
@@ -90,3 +90,10 @@ func _report() -> void:
 	print("WALKPERF frames %d mean %.2f ms p50 %.2f p95 %.2f p99 %.2f worst %.1f | life %.0f us, wayfarers %.0f us, people near %.1f (args %s)" % [k, mean, s[k / 2], s[int(k * 0.95)], s[int(k * 0.99)], s[k - 1], life_us / maxf(n, 1), way_us / maxf(n, 1), float(near_people) / maxf(n, 1), " ".join(OS.get_cmdline_user_args())])
 	print("WALKPERF done")
 	get_tree().quit()
+
+
+@onready var _late := PhysLate.new(self)
+
+
+func _gy(x: float, z: float) -> float:
+	return RealmLayout.ground(p.get_world_3d().direct_space_state, x, z)

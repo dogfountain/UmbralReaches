@@ -112,7 +112,7 @@ func _process(_d: float) -> void:
 		if String(c.name) != "Grade":
 			(c as CanvasLayer).visible = false
 	if i >= 0 and i < views.size():
-		_hold()
+		Phys.at_tick(_hold)                 # (its ground ray: in the physics window)
 	if wait > 0:
 		wait -= 1
 		return
@@ -129,7 +129,7 @@ func _process(_d: float) -> void:
 		print("PERF_LOOK done")
 		OS.kill(OS.get_process_id())
 		return
-	_hold(true)
+	Phys.at_tick(_hold.bind(true))
 	p.set_view(float(views[i][2]), float(views[i][3]))
 	wait = SETTLE
 

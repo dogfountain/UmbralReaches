@@ -71,7 +71,11 @@ func _ready() -> void:
 	get_tree().root.add_child.call_deferred(main)
 
 
-func _process(d: float) -> void:
+func _process(delta: float) -> void:
+	Phys.drive(_frame_step, delta)        # (the step rays the world: with physics on its own thread, in the physics window)
+
+
+func _frame_step(d: float) -> void:
 	t += d
 	if ready_at < 0.0:
 		var rl := get_tree().root.find_child("RealmLore", true, false)
@@ -107,6 +111,7 @@ func _process(d: float) -> void:
 func _run() -> void:
 	while not queue.is_empty():
 		cur = queue.pop_front()
+		await Phys.window(get_tree())          # (each view after the first comes after drawn frames: its rays in the physics window)
 		var space := cam.get_world_3d().direct_space_state
 		var at: Vector3 = cur[1]
 		var look: Vector3 = cur[2]

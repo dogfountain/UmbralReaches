@@ -65,7 +65,11 @@ func _restore_and_quit() -> void:
 	OS.kill(OS.get_process_id())
 
 
-func _process(d: float) -> void:
+func _process(delta: float) -> void:
+	Phys.drive(_frame_step, delta)        # (the step rays the world: with physics on its own thread, in the physics window)
+
+
+func _frame_step(d: float) -> void:
 	t += d
 	if t > 150.0:
 		print("SECRETS_SHOT timeout")

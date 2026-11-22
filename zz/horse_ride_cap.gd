@@ -134,7 +134,7 @@ func _hold(a: String, s := 1.0) -> void:
 
 func _frames(n: int) -> void:
 	for i in int(float(n) * fps_k):
-		await get_tree().process_frame
+		await Phys.frame(get_tree())
 
 
 ## Put the horse and the wanderer back at the run's start, the horse standing, the wanderer on it, the camera behind.
@@ -158,6 +158,7 @@ func _reset_ride() -> void:
 
 
 func _run() -> void:
+	await Phys.window(get_tree())              # (started deferred from a frame: the runway's rays in the physics window)
 	for n: String in ["Encounters", "RoamEvents", "WorldEvents", "Rares"]:
 		var x := main.find_child(n, true, false)
 		if x:
@@ -334,6 +335,9 @@ func _sample() -> void:
 
 
 ## True when the lens sits in a solid that is not a thin trunk (cylinder under 1.2 m radius: it dithers away near the lens).
+@onready var _late := PhysLate.new(self)
+
+
 func _lens_inside() -> bool:
 	var q := PhysicsShapeQueryParameters3D.new()
 	var sph := SphereShape3D.new()
@@ -341,7 +345,7 @@ func _lens_inside() -> bool:
 	q.shape = sph
 	q.transform = Transform3D(Basis.IDENTITY, get_viewport().get_camera_3d().global_position)
 	q.collision_mask = Layers.WORLD
-	for hit: Dictionary in p.get_world_3d().direct_space_state.intersect_shape(q, 8):
+	for hit: Dictionary in _late.shape(1, q, 8):          # (sampled each drawn frame: the latest tick's answer, physics on its own thread)
 		var srid := PhysicsServer3D.body_get_shape(hit.rid as RID, int(hit.shape))
 		if PhysicsServer3D.shape_get_type(srid) == PhysicsServer3D.SHAPE_CYLINDER:
 			var d: Variant = PhysicsServer3D.shape_get_data(srid)
