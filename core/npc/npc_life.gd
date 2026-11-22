@@ -496,8 +496,9 @@ func blend_step(rig: DwarfRig, acc: float) -> void:
 			_put_cb = blend_put
 		_bal = al
 		_brig = rig
-		_fj.add(_calc_cb, _put_cb)
-		return
+		if _fj.add(_calc_cb, _put_cb):
+			return
+		_brig = null
 	for i in _bmask:
 		sk.set_bone_pose_rotation(i, _bf[i].slerp(_bt[i], al))
 

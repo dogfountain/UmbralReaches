@@ -60,7 +60,9 @@ func glide(ahead: float, span: float) -> void:
 	if not _gcalc.is_valid():
 		_gcalc = glide_calc
 		_gput = glide_put
-	_gfj.add(_gcalc, _gput)
+	if not _gfj.add(_gcalc, _gput):
+		glide_calc()
+		glide_put()
 
 
 func glide_prep() -> bool:

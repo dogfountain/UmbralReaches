@@ -394,8 +394,7 @@ func _blend_job(f: float) -> bool:
 	if not _bcalc.is_valid():
 		_bcalc = _bones_calc
 		_bput = _bones_put
-	_fj.add(_bcalc, _bput, 3)
-	return true
+	return _fj.add(_bcalc, _bput, 3)
 
 
 func _bones_calc() -> void:

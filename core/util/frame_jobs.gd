@@ -4,12 +4,14 @@ extends Node
 ## callables: `calc` (maths on its own arrays: no node, no server, no shared state) and `put` (writes the results into
 ## the scene: bones, buffers, transforms). Late in the frame (priority PRIORITY, after the people, the beasts and the
 ## player have run) every calc of the frame runs as one WorkerThreadPool group task, joined here, then every put runs in
-## the order the jobs came, on the main thread, before the frame is drawn. A frame with few jobs runs them here (a group
-## task's wake-up costs more than a couple of small ones). Each calc touches only its owner's arrays, so the results are
-## the same on any number of threads.
+## the order the jobs came, on the main thread, before the frame is drawn. A frame whose jobs weigh little runs them here
+## (a group task's wake-up and join cost more than a few small ones). Each calc touches only its owner's arrays, so the
+## results are the same on any number of threads.
 ##
 ## One per night, under the current scene, made on first use (`of`): until it has run once, `of` answers null and the
-## caller does its step inline as before (so a bare test scene, or the frame it is made in, is unchanged).
+## caller does its step inline as before (so a bare test scene, or the frame it is made in, is unchanged). `add` answers
+## false when it did not run the frame before (switched off: the perf tour's --blame does that), and the caller does its
+## step inline then too. `-- --jobs-stats` prints what it ran every 10 s (JOBS lines).
 ## Load by path (no class_name): const FrameJobs := preload("res://core/util/frame_jobs.gd")
 
 const PRIORITY := 900                   ## after everything at the default priority; before the motion blur (1000)
@@ -22,6 +24,9 @@ var par_frames := 0                     ## frames whose jobs went to the pool
 var _calc: Array[Callable] = []
 var _put: Array[Callable] = []
 var _weight := 0
+var _ran := -1                          ## the last frame it ran
+var _stats := false
+var _st := {"t": 0.0, "frames": 0, "busy": 0, "par": 0, "jobs": 0, "w": 0, "us": 0}
 
 
 ## The night's FrameJobs, or null while there is none running yet (the caller does its step inline then).
@@ -44,6 +49,7 @@ func _ready() -> void:
 	name = "FrameJobs"
 	process_mode = Node.PROCESS_MODE_ALWAYS          # a job queued under a pause is still written the same frame
 	process_priority = PRIORITY
+	_stats = "--jobs-stats" in OS.get_cmdline_user_args()
 
 
 func _exit_tree() -> void:
@@ -54,34 +60,57 @@ func _exit_tree() -> void:
 
 ## Queue a step for this frame: `calc` on the pool, then `put` here. Both are called with no arguments. `weight`: its
 ## maths in ~4 us units (a rig's easing 1, a person's whole pose 10): a group task's wake-up and join cost more than a
-## light frame's jobs, so those run here.
-func add(calc: Callable, put: Callable, weight := 1) -> void:
+## light frame's jobs, so those run here. False (nothing queued: do it now) when this did not run the frame before.
+func add(calc: Callable, put: Callable, weight := 1) -> bool:
+	if _ran < Engine.get_process_frames() - 1:
+		return false
 	_calc.append(calc)
 	_put.append(put)
 	_weight += weight
+	return true
 
 
-func _process(_d: float) -> void:
+func _process(d: float) -> void:
+	var f := Engine.get_process_frames()
+	if _ran < f - 1:
+		_calc.clear()                    # it was stopped: what was queued before the stop is stale (its callers went on inline)
+		_put.clear()
+		_weight = 0
+	_ran = f
 	live = true
 	var n := _calc.size()
-	if n == 0:
-		return
-	var w := _weight
-	_weight = 0
-	if w >= MIN_PAR:
-		var task := WorkerThreadPool.add_group_task(_run, n, -1, true, "frame jobs")
-		WorkerThreadPool.wait_for_group_task_completion(task)
-		par_frames += 1
-	else:
+	var t0 := Time.get_ticks_usec() if _stats else 0
+	if n > 0:
+		var w := _weight
+		_weight = 0
+		var par := w >= MIN_PAR
+		if par:
+			var task := WorkerThreadPool.add_group_task(_run, n, -1, true, "frame jobs")
+			WorkerThreadPool.wait_for_group_task_completion(task)
+			par_frames += 1
+		else:
+			for i in n:
+				_run(i)
 		for i in n:
-			_run(i)
-	for i in n:
-		var p := _put[i]
-		if p.is_valid():
-			p.call()
-	jobs_run += n
-	_calc.clear()
-	_put.clear()
+			var p := _put[i]
+			if p.is_valid():
+				p.call()
+		jobs_run += n
+		_calc.clear()
+		_put.clear()
+		if _stats:
+			_st.busy += 1
+			_st.par += 1 if par else 0
+			_st.jobs += n
+			_st.w += w
+	if _stats:
+		_st.us += Time.get_ticks_usec() - t0
+		_st.frames += 1
+		_st.t += d
+		if _st.t >= 10.0:
+			print("JOBS %d frames: %d with jobs (%d on the pool), %.1f jobs and weight %.1f a frame with jobs, %.1f us a frame here" % [
+				_st.frames, _st.busy, _st.par, float(_st.jobs) / maxf(_st.busy, 1.0), float(_st.w) / maxf(_st.busy, 1.0), float(_st.us) / float(_st.frames)])
+			_st = {"t": 0.0, "frames": 0, "busy": 0, "par": 0, "jobs": 0, "w": 0, "us": 0}
 
 
 func _run(i: int) -> void:
