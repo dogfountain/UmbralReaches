@@ -1,7 +1,11 @@
 extends RefCounted
-## The wanderer's generated gear (meshes only; materials come from wanderer_piece.gd). Everything is
-## built here from code, deterministic, and cached through GenCache, so a warm load just reads the
-## meshes. Each part is authored in its socket's local space (CharacterRig: limbs hang along -Y from
+## The wanderer's gear meshes (materials come from wanderer_piece.gd / wanderer_body.gd).
+## SOURCE: art/blender/wanderer.blend. mesh() reads each part from PARTS_GLB, which
+## tools/blender/wanderer_to_game.py exports from that file (one mesh per part, in its own space, its
+## materials named for the surfaces below). The .blend was built from this file's generator
+## (tools/wanderer_export.tscn -> tools/blender/wanderer_from_game.py), so it started as an exact copy;
+## model the wanderer in Blender from here on. build() below is that original generator, kept only as
+## the fallback when the glb is missing and for the export tool. Each part is in its socket's local space (CharacterRig: limbs hang along -Y from
 ## their joint, the body faces -Z, +X is the wanderer's right). Surfaces are named for their material:
 ## cloth, lining, trim, tunic, tunic_trim, leather, sole, iron, wood, grip, pants, wrap.
 ##
@@ -28,6 +32,7 @@ extends RefCounted
 
 const GenCache := preload("res://core/world/realm/gen_cache.gd")
 const SELF := "res://core/player/wanderer_gen.gd"
+const PARTS_GLB := "res://art/models/wanderer_parts.glb"
 
 # coat landmarks (chest space; the chest joint is 1.28 m above the feet at rest)
 const Y_TOP := 0.30
@@ -53,11 +58,17 @@ const HOOD_KEYS := [
 ]
 
 static var _mem := {}
+static var _glb: Variant = null      ## part -> ArrayMesh from PARTS_GLB ({} when it is missing)
 
 
 static func mesh(part: String) -> ArrayMesh:
 	if _mem.has(part):
 		return _mem[part]
+	var g := _glb_parts()
+	if g.has(part):
+		_mem[part] = g[part]
+		return g[part]
+	push_warning("WandererGen: %s has no part %s; generating it" % [PARTS_GLB, part])
 	var key := "wanderer|" + part
 	var m := GenCache.load_mesh(key, SELF)
 	if m == null:
@@ -65,6 +76,30 @@ static func mesh(part: String) -> ArrayMesh:
 		GenCache.save_mesh(key, SELF, m)
 	_mem[part] = m
 	return m
+
+
+## The Blender export's parts, by object name. Surface names come from the glTF material names
+## (the game's surface names: cloth, trim, leather ...).
+static func _glb_parts() -> Dictionary:
+	if _glb != null:
+		return _glb
+	_glb = {}
+	var ps := load(PARTS_GLB) as PackedScene if ResourceLoader.exists(PARTS_GLB) else null
+	if ps == null:
+		push_warning("WandererGen: %s missing; generating the wanderer from code" % PARTS_GLB)
+		return _glb
+	var root := ps.instantiate()
+	for n in root.find_children("*", "MeshInstance3D", true, false):
+		var m := (n as MeshInstance3D).mesh as ArrayMesh
+		if m == null:
+			continue
+		for s in m.get_surface_count():
+			var mat := m.surface_get_material(s)
+			if mat != null and mat.resource_name != "":
+				m.surface_set_name(s, mat.resource_name)
+		_glb[String(n.name)] = m
+	root.free()
+	return _glb
 
 
 static func build(part: String) -> ArrayMesh:

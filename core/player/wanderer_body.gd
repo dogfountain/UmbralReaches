@@ -6,7 +6,8 @@ extends RefCounted
 ## the per-part hem parameters ride in CUSTOM0/1), gear (leather, iron, wood, stitched straps, carved
 ## staff, lantern glass: one shader over a Texture2DArray) and orb (the swirl). Plus a low shadow
 ## proxy (outer cloth, staff, lantern) so the body itself casts no shadow. LODs on the body.
-## Cached through GenCache; the key holds the part list, the bone rests and the generator's salt.
+## Cached through GenCache; the key holds the part list, the bone rests, the generator's salt and the
+## Blender export's (art/models/wanderer_parts.glb: edit the .blend, the body rebuilds).
 ## Load by path (no class_name): const WBody := preload("res://core/player/wanderer_body.gd")
 
 const GenCache := preload("res://core/world/realm/gen_cache.gd")
@@ -51,7 +52,7 @@ static var _mats := {}
 ## parts: [[part, bone, wave Vector4], ...]; rests: rig-space rest Transform3D per bone.
 ## Returns [body ArrayMesh (surfaces named cloth / gear / orb), shadow ArrayMesh].
 static func build(parts: Array, rests: Array) -> Array:
-	var key := "wanderer_body|%d|%d" % [hash(var_to_str([parts, rests])), GenCache.salt(GEN_SRC)]
+	var key := "wanderer_body|%d|%d|%d" % [hash(var_to_str([parts, rests])), GenCache.salt(GEN_SRC), GenCache.salt(WGen.PARTS_GLB)]
 	var body := GenCache.load_mesh(key, SELF)
 	var shadow := GenCache.load_mesh(key + "|shadow", SELF)
 	if body != null and shadow != null:

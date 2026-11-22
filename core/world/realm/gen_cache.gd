@@ -82,7 +82,8 @@ static func salt(script_path: String) -> int:
 	if not _salts.has(script_path):
 		var s := 0
 		if dev():
-			s = FileAccess.get_file_as_string(script_path).hash()
+			# a source script hashes its text; any other source (a glb exported from Blender) its bytes
+			s = (FileAccess.get_file_as_string(script_path) if script_path.ends_with(".gd") else FileAccess.get_md5(script_path)).hash()
 			_note_salt(script_path, s)
 		else:
 			s = int(_read_manifest().get(script_path, 0))   # 0 = unknown: trust what was baked
