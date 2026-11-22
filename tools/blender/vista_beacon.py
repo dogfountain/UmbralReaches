@@ -621,6 +621,9 @@ def tris(o):
 
 
 def export_glb(objs, path):
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import flicker_lib      # doubled coplanar faces removed, partly covered ones 10 mm proud (Luke, 22 Nov: fix all flickering)
+    flicker_lib.fix_objects([o for o in objs if "colonly" not in o.name], label=os.path.basename(path))
     bpy.ops.object.select_all(action='DESELECT')
     for o in objs:
         o.select_set(True)

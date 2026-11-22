@@ -553,7 +553,9 @@ static func _stub(wh: Node3D, space: PhysicsDirectSpaceState3D, shapes: Array, l
 	var yaw := _yaw_of(side, pa, pb)
 	# the stub's gap end is local +X; local +X runs with +u on the west wall and against it on the east one
 	var mirror: bool = (toward > 0) != (side < 0)
-	var sc := Vector3(-1.0 if mirror else 1.0, 1.0, 1.0)
+	# (22 Nov, flicker) a stub is as thick as the segment beside it, so their faces shared the wall's planes where they overlap at
+	# the joint and fought (zz/flicker_scan.tscn: Seg_* <> Stub_* all along the March Wall): the stub stands ~1 cm proud of each face
+	var sc := Vector3(-1.0 if mirror else 1.0, 1.004, 1.012)
 	var xf := Transform3D(Basis(Vector3.UP, yaw) * Basis.from_scale(sc), Vector3(c.x, by, c.y))
 	Kit.put(wh, Kit.WALL, "BreachStub", xf, WALL_VIS, true, "Stub_%d_%d" % [int(c.x), int(c.y)])
 	shapes.append_array(Parts.stub_shapes(xf, by, Basis(Vector3.UP, yaw)))
