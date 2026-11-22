@@ -12,11 +12,13 @@ off, `--loading`), build everything, then measure once. No tests here (the lead 
 ## State
 
 - [x] diagnosis: r_spawn_west `--blame` on master's code (`base/blame_r_spawn_west.log`)
-- [ ] diagnosis: r_orchard_save, t_reedholm, r_downs_w_n `--blame` and the plain tour from the master worktree (the
-      first two had run in the clone while it was being edited: `base/mixed/`, not used)
+- [x] diagnosis: r_orchard_save, t_reedholm, r_downs_w_n `--blame` from the master worktree (the first two had run in
+      the clone while it was being edited: `base/mixed/`, not used)
+- [ ] the plain tour on master (`base/tour.log`: the reference for the measurement)
 - [x] built: FrameJobs (`core/util/frame_jobs.gd`) and its jobs (below)
 - [x] built: the plain fixes (below)
-- [ ] parse check (`tools/parse_all.gd`), `tools/lint.sh`, a headless import for the new script's uid
+- [x] parse check (`tools/parse_all.gd`: 1034 scripts, 0 bad, after the last edit), `tools/lint.sh` clean, a headless
+      import for the new script's uid
 - [ ] measured once: master and this branch, the plain tour + `--loading`, vsync off; `--blame` at the four views
 - [ ] tests: not run here (the lead runs the one suite)
 
@@ -62,9 +64,30 @@ Jobs:
 - `pets.gd`: the dogs' owners found by id from the stage's list, not by reading every person's id 3-4 times a dog a frame.
 - `fire_road.gd blocked_reason`: FoeIndex.around instead of every foe in the Realm (hud_rest every 0.6 s, first_hour 3 s).
 
-## Diagnosis
+## Diagnosis (master 57c30a77, `--blame --loading`, vsync off; ms of script a frame; the tool's noise is ~0.05-0.15 a row)
 
-(the four views' `--blame`, master: to fill)
+`base/blame_*.log` (r_spawn_west from the clone before any edit, the other three from the master worktree).
+
+| script | r_spawn_west | r_orchard_save | t_reedholm | r_downs_w_n | mean |
+|---|---|---|---|---|---|
+| (all scripts) | 2.336 | 2.041 | 2.026 | 1.833 | 2.059 |
+| villager.gd | 0.250 | 0.178 | 0.209 | 0.162 | 0.200 |
+| character_rig.gd (x2: the wanderer, the paper doll) | 0.136 | 0.161 | 0.206 | 0.155 | 0.165 |
+| player.gd | 0.127 | 0.153 | 0.186 | 0.149 | 0.154 |
+| folk_actor.gd | 0.298 | 0.016 | 0.126 | (asleep) | 0.110 |
+| unit_frames.gd | 0.123 | 0.080 | 0.124 | 0.108 | 0.109 |
+| village.gd | 0.113 | 0.108 | 0.135 | 0.063 | 0.105 |
+| life_director.gd | 0.149 | 0.087 | 0.074 | 0.084 | 0.099 |
+| weather.gd | 0.065 | 0.116 | 0.033 | 0.065 | 0.070 |
+| light_director.gd | 0.033 | 0.059 | 0.091 | 0.081 | 0.066 |
+| fade_guard.gd | 0.047 | 0.039 | 0.060 | 0.056 | 0.051 |
+| pets.gd | 0.113 | 0.063 | -0.042 | 0.009 | 0.036 |
+
+The brief's list (the 21 Nov run at r_spawn_north, without `--loading`: 24 pipeline compiles landed in its blame windows,
+1 and 5 in these runs) measured with the cover: motion_blur.gd 0.008 / 0.040 / -0.006 / 0.009, waypoint.gd -0.025 /
+0.055 / 0.026 / 0.032, mix_director.gd -0.030 / 0.022 / -0.004 / 0.003, cue_router.gd 0.014 / 0.032 / -0.035 / 0.015,
+scape_music.gd ~0 at all four, ossuary.gd -0.035 / 0.066 / 0.011 / 0.001, oss_lift.gd -0.055 / -0.155 / -0.096 / 0.039,
+gloom_world.gd 0.034 / -0.002 / 0.004 / -0.014; landmark_beacon.gd and unkindled_glow.gd do not process at all (0).
 
 ## Measured
 
