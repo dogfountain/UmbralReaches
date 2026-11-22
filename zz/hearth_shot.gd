@@ -47,7 +47,7 @@ func _ready() -> void:
 func _shot(n: String) -> void:
 	for i in 6:
 		await get_tree().process_frame
-	await RenderingServer.frame_post_draw
+	await RenderRead.drawn()
 	var path := out.path_join("hearth_%s.png" % n)
 	get_viewport().get_texture().get_image().save_png(path if path.begins_with("/") else ProjectSettings.globalize_path(path))
 	print("shot ", path)

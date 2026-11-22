@@ -43,7 +43,7 @@ func _secs(s: float) -> void:
 
 
 func _shot(name: String) -> void:
-	await RenderingServer.frame_post_draw
+	await RenderRead.drawn()
 	get_viewport().get_texture().get_image().save_png(out.path_join(name + ".png"))
 	n += 1
 

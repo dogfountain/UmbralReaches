@@ -115,7 +115,7 @@ func _run() -> void:
 		var img: Image = null
 		for attempt in 8:
 			for f in 14:
-				await RenderingServer.frame_post_draw
+				await RenderRead.drawn()
 				p.global_position = Vector3(a.x, eye.y + 0.5, a.z)
 				p.velocity = Vector3.ZERO
 			img = get_viewport().get_texture().get_image()
@@ -140,13 +140,13 @@ var _dr: Array[int] = []
 
 func _measure(nm: String, a: Vector3, eye: Vector3) -> void:
 	for f in 30:
-		await RenderingServer.frame_post_draw
+		await RenderRead.drawn()
 		p.global_position = Vector3(a.x, eye.y + 0.5, a.z)
 		p.velocity = Vector3.ZERO
 	var ft: Array[float] = []
 	var t0 := Time.get_ticks_usec()
 	for f in 90:
-		await RenderingServer.frame_post_draw
+		await RenderRead.drawn()
 		var t1 := Time.get_ticks_usec()
 		ft.append((t1 - t0) / 1000.0)
 		t0 = t1

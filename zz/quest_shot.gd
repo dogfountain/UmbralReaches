@@ -47,7 +47,7 @@ func _wait(s: float) -> void:
 
 
 func _shot(what: String) -> void:
-	await RenderingServer.frame_post_draw
+	await RenderRead.drawn()
 	var path := ProjectSettings.globalize_path("res://shots/agentE_%s_%s.png" % [what, phase])
 	get_viewport().get_texture().get_image().save_png(path)
 	print("QUEST_SHOT ", path)

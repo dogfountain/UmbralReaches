@@ -79,7 +79,7 @@ func shot(name: String) -> void:
 		return
 	_shooting = true
 	_cap_ms = Time.get_ticks_msec()
-	await RenderingServer.frame_post_draw
+	await RenderRead.drawn()
 	var img := host.get_viewport().get_texture().get_image()
 	_cap_ms = Time.get_ticks_msec()
 	var path := out.path_join("%s.png" % name)
@@ -95,7 +95,7 @@ func grab() -> Image:
 		return null
 	_shooting = true
 	_cap_ms = Time.get_ticks_msec()
-	await RenderingServer.frame_post_draw
+	await RenderRead.drawn()
 	var img := host.get_viewport().get_texture().get_image()
 	_cap_ms = Time.get_ticks_msec()
 	_shooting = false

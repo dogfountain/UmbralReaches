@@ -882,7 +882,7 @@ func _arena_boss(key: String) -> Enemy:
 # capture
 
 func _cap(label: String) -> void:
-	await RenderingServer.frame_post_draw
+	await RenderRead.drawn()
 	var img := get_viewport().get_texture().get_image()
 	if img == null:
 		return
