@@ -92,6 +92,23 @@ const CANDIDATES := [
 	{"id": "llwalls_orbit", "kind": "orbit", "c": Vector2(266.0, 72.0), "r": 50.0, "h": 30.0, "a0": 60.0, "a1": 105.0, "look_h": 5.0},
 	{"id": "kingsbarrows_orbit", "kind": "orbit", "c": Vector2(-279.0, 135.0), "r": 60.0, "h": 38.0, "a0": 60.0, "a1": 105.0, "look_h": 4.0},
 	{"id": "thornwood_fly", "kind": "fly", "p": Vector2(-90.0, 12.0), "yaw": 0.0, "h": 30.0, "pitch": -20.0, "dist": 40.0, "drift": 5.0, "climb": 2.0},
+	# --- the third set (22 Nov, v5: a cut on every beat and word needs 74 views): new landmarks, and the tree-hidden ones from above ---
+	{"id": "keep_orbit", "kind": "orbit", "c": Vector2(-318.0, -108.0), "r": 60.0, "h": 46.0, "a0": 120.0, "a1": 165.0, "look_h": 12.0},
+	{"id": "bellfall_orbit", "kind": "orbit", "c": Vector2(350.0, 102.0), "r": 55.0, "h": 44.0, "a0": 220.0, "a1": 265.0, "look_h": 0.0},
+	{"id": "westtower_orbit", "kind": "orbit", "c": Vector2(-172.0, 128.0), "r": 50.0, "h": 42.0, "a0": 30.0, "a1": 75.0, "look_h": 12.0},
+	{"id": "plinth_orbit", "kind": "orbit", "c": Vector2(-214.0, -104.0), "r": 55.0, "h": 44.0, "a0": 60.0, "a1": 105.0, "look_h": 8.0},
+	{"id": "kingsbarrow_high", "kind": "orbit", "c": Vector2(-345.0, 152.0), "r": 65.0, "h": 52.0, "a0": 120.0, "a1": 165.0, "look_h": 4.0},
+	{"id": "milestone_orbit", "kind": "orbit", "c": Vector2(-350.0, 44.0), "r": 55.0, "h": 44.0, "a0": 60.0, "a1": 105.0, "look_h": 4.0},
+	{"id": "heron_orbit", "kind": "orbit", "c": Vector2(-340.0, 360.0), "r": 55.0, "h": 40.0, "a0": 0.0, "a1": 45.0, "look_h": 2.0},
+	{"id": "easttower_orbit", "kind": "orbit", "c": Vector2(327.0, 324.0), "r": 60.0, "h": 50.0, "a0": 260.0, "a1": 305.0, "look_h": 14.0},
+	{"id": "quarry_high", "kind": "orbit", "c": Vector2(-127.0, -104.0), "r": 70.0, "h": 58.0, "a0": 100.0, "a1": 145.0, "look_h": -4.0},
+	{"id": "holds_high", "kind": "orbit", "c": Vector2(-151.0, 18.0), "r": 65.0, "h": 55.0, "a0": 200.0, "a1": 245.0, "look_h": 4.0},
+	{"id": "hollow_high", "kind": "orbit", "c": Vector2(226.0, 362.0), "r": 65.0, "h": 55.0, "a0": 290.0, "a1": 335.0, "look_h": 4.0},
+	{"id": "anchorhold_high", "kind": "orbit", "c": Vector2(214.0, -132.0), "r": 70.0, "h": 58.0, "a0": 200.0, "a1": 245.0, "look_h": 6.0},
+	{"id": "grotto_high", "kind": "orbit", "c": Vector2(-278.8, 365.0), "r": 65.0, "h": 52.0, "a0": 60.0, "a1": 105.0, "look_h": 3.0},
+	{"id": "barrowfield_high", "kind": "orbit", "c": Vector2(78.0, -42.0), "r": 65.0, "h": 55.0, "a0": 200.0, "a1": 245.0, "look_h": 2.0},
+	{"id": "lake_rise", "kind": "rise", "p": Vector2(200.0, 60.0), "yaw": -20.0, "h0": 6.0, "h1": 44.0, "pitch0": 2.0, "pitch1": -18.0, "push": 12.0},
+	{"id": "realm_high", "kind": "orbit", "c": Vector2(20.0, 60.0), "r": 160.0, "h": 120.0, "a0": 150.0, "a1": 180.0, "look_h": 0.0},
 ]
 const SETTLE_FRAMES := 50                ## a still waits this long after the lens lands (TAA converges, fades finish)
 const WARM_FRAMES := 12                  ## the record's warm-up shows each shot this long before the reel
