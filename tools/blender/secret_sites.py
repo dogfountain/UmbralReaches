@@ -154,34 +154,17 @@ def crypt():
     return mk, 1.0
 
 
-TOWER_WALLS = [[(-1, 0), 5.6, True, [4.0, 5.4, None, None, 5.0, 3.6]], [(0, -1), 6.4, False, [4.4, 6.0, 6.2, 5.6, 6.1, 3.9]],
-               [(0, 1), 4.6, False, [3.2, 4.3, 4.0, 4.5, 3.4, 2.6]], [(1, 0), 1.3, False, [0.9, 1.2, 0.6, 1.1, 0.8, 1.3]]]
+TOWER_H = [[4.0, 5.4, 0.0, 0.0, 5.0, 3.6], [4.4, 6.0, 6.2, 5.6, 6.1, 3.9], [3.2, 4.3, 4.0, 4.5, 3.4, 2.6], [0.9, 1.2, 0.6, 1.1, 0.8, 1.3]]   # = site_rim.gd TOWER_H
+TOWER_N = [(-1, 0), (0, -1), (0, 1), (1, 0)]
 
 
-def tower():
+def tower_base():
+    """The floor, the cracked lintel and the standing corners' quoins (the walls are coursed masonry: tower_walls)."""
     mk = Mk(1300, "stone")
-    r = random.Random(1301)
     h = 2.3
     slab(mk, (0, -0.44, 0), (2 * h, 1.12, 2 * h), 0.0, 1302, "hewn", 0.05)
-    for n, tall, door, hs in TOWER_WALLS:
-        nx, nz = n
-        ax, az = -nz, nx                                                   # Vector3.cross(UP): n x up = (-n.z, 0, n.x)... in the game's x/z
-        ax, az = nz * -1.0, nx * 1.0
-        cx, cz = nx * (h - 0.35), nz * (h - 0.35)
-        for i in range(6):
-            hh = hs[i]
-            if hh is None:
-                continue
-            t = (i + 0.5) / 6 - 0.5
-            px, pz = cx + ax * t * h * 2, cz + az * t * h * 2
-            yaw = math.atan2(-az, ax) if True else 0.0
-            for c in range(max(1, int(hh / 0.7))):
-                ch = hh / max(1, int(hh / 0.7))
-                pillow(mk, G(px + r.uniform(-0.02, 0.02), ch * c + ch / 2, pz + r.uniform(-0.02, 0.02)), (h * 2 / 6 + 0.02 - 0.02, 0.7 + r.uniform(-0.04, 0.04), ch * 0.98),
-                       math.atan2(-az, ax) + r.uniform(-0.05, 0.05), r.randrange(99999), 0.04, 0.012, "stone", chip=0.02, tilt=(r.uniform(-0.03, 0.03), r.uniform(-0.04, 0.04)), lite=True)
-        if door:
-            slab(mk, (cx, 2.55, cz), (0.8, 0.4, 1.9), 0.06, 1310, "hewn", 0.04)
-    for sx, sz in ((-1, -1), (-1, 1)):                                    # the quoins on the standing corners
+    slab(mk, (-(h - 0.35), 2.55, 0), (0.8, 0.4, 1.9), 0.06, 1310, "hewn", 0.04)
+    for sx, sz in ((-1, -1), (-1, 1)):
         for j in range(6):
             w = 0.62 if j % 2 == 0 else 0.48
             d = 0.62 if j % 2 == 1 else 0.48
@@ -189,7 +172,33 @@ def tower():
     return mk, 1.3
 
 
-for _n, _f in (("ss_barrow", barrow), ("ss_crypt", crypt), ("ss_tower", tower)):
+def tower_walls():
+    """The four ruined walls as coursed masonry (masonry_lib: a rubble core and facing stones in staggered courses with varied lengths, recessed
+    joints, the broken top following the pier heights, the doorway cut through the west wall)."""
+    import masonry_lib as ML
+    M = ML.Mason(seed=77)
+    h = 2.3
+    rnd = random.Random(78)
+    for wi, (nx, nz) in enumerate(TOWER_N):
+        c = (nx * (h - 0.35), nz * (h - 0.35))
+        al = (-nz, nx)
+        a_g = (c[0] - al[0] * h, c[1] - al[1] * h)
+        b_g = (c[0] + al[0] * h, c[1] + al[1] * h)
+        A, B = G(a_g[0], 0, a_g[1]), G(b_g[0], 0, b_g[1])
+        F = ML.Flat((A.x, A.y), (B.x, B.y), 0.0)
+        hs = TOWER_H[wi]
+        pw = 2 * h / 6
+
+        def solid(u, v, hs=hs, wi=wi, pw=pw):
+            i = min(5, max(0, int(u / pw)))
+            if wi == 0 and 2 <= i <= 3:
+                return False                                         # the doorway
+            return v < hs[i] + 0.12 * math.sin(u * 7.0)
+        M.wall(F, 0.35, 6.6, solid, rnd, ch=0.5, blk=(0.55, 1.3), skip_below=0.0)
+    return M.objects("SsTower")
+
+
+for _n, _f in (("ss_barrow", barrow), ("ss_crypt", crypt), ("ss_tower_base", tower_base)):
     LP.reg(_n, _f, ("stone",), 55.0)
 
 if __name__ == "__main__":
@@ -197,9 +206,11 @@ if __name__ == "__main__":
         ps.reset()
         b = LP.build(nm)
         meshes = b["objs"]
+        if nm == "ss_tower_base":
+            meshes = meshes + tower_walls()
         print("TRIS %-12s %5d  parts %s" % (nm, ps.tri_total(meshes), [o.name for o in meshes]))
         if LP.DO_EXPORT:
-            ps.export(meshes + b["empties"], os.path.join(ps.PROPS, nm + ".glb"))
+            ps.export(meshes + b["empties"], os.path.join(ps.PROPS, nm.replace("_base", "") + ".glb"))
         if LP.PREVIEW:
             pts = [o.matrix_world @ Vector(c) for o in meshes for c in o.bound_box]
-            LP.preview(nm, meshes, sum(pts, Vector()) / len(pts))
+            LP.preview(nm.replace('_base', ''), meshes, sum(pts, Vector()) / len(pts))
