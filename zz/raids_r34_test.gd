@@ -196,8 +196,13 @@ func _henge() -> void:
 	gout.y = 0.0
 	gout = gout.normalized()
 	_tp(C + gout * 14.0)
-	await _frames(20)
-	var b := _boss() as Thornwarden
+	# until he rises, by rendered frames (the summit's pull below says why), at most 5 s
+	var b: Thornwarden = null
+	var t0 := Time.get_ticks_msec()
+	while b == null and Time.get_ticks_msec() - t0 < 5000:
+		await get_tree().process_frame
+		await _frames(1)
+		b = _boss() as Thornwarden
 	check("henge: the Thornwarden rises on the pull", b != null)
 	if b == null:
 		return
@@ -360,8 +365,14 @@ func _summit() -> void:
 	check("summit: the ward opens (guards dead, both bosses down)", _seal("summit") != null and _seal("summit").is_open())
 	# the pull
 	_tp(C + Vector3(0, 0.3, 8.0))
-	await _frames(20)
-	var b := _boss() as AscendedWarden
+	# until he rises, by rendered frames (a slow frame under the suite's load runs up to 8 physics ticks before one _process:
+	# 20 physics frames could be 3 rendered ones), at most 5 s
+	var b: AscendedWarden = null
+	var t0 := Time.get_ticks_msec()
+	while b == null and Time.get_ticks_msec() - t0 < 5000:
+		await get_tree().process_frame
+		await _frames(1)
+		b = _boss() as AscendedWarden
 	check("summit: the Warden rises on the pull", b != null)
 	if b == null:
 		return
