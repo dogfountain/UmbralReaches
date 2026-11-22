@@ -89,6 +89,29 @@ def root_bay(variant):
     return PL.finish(P, name, uv_tile={"hewn": 1.9})
 
 
+def pier_shaft():
+    """A column's shaft, 1 m of it: two octagonal drums with a sunk joint between (radius 0.5, the game scales it to the column's radius and height)."""
+    P = PL.CP()
+    bm = P.of("hewn")
+    lay = bm.verts.layers.float_color.get("vc") or bm.verts.layers.float_color.new("vc")
+    for (zc, hgt, rad, tone) in ((-0.25, 0.48, 0.5, 0.9), (0.25, 0.48, 0.5, 0.84), (0.0, 0.06, 0.45, 0.4)):
+        r = bmesh.ops.create_cone(bm, cap_ends=True, cap_tris=False, segments=8, radius1=rad, radius2=rad, depth=hgt, matrix=Matrix.Translation((0, 0, zc)) @ Matrix.Rotation(math.pi / 8, 4, 'Z'))
+        for v in r["verts"]:
+            v[lay] = (tone, tone * 0.98, tone * 0.94, 1.0)
+    return PL.finish(P, "PierShaft", uv_tile={"hewn": 1.9})
+
+
+def ceil_bay():
+    """A ceiling bay, 2 x 2 m, its underside at the origin facing down: a thin slab, two ribs across it and a boss where they cross."""
+    P = PL.CP()
+    rnd = random.Random(55)
+    box(P, "hewn", (0, 0.05, 0), (2.0, 0.1, 2.0), 0.55, rnd)
+    box(P, "hewn", (0, -0.07, 0), (2.0, 0.14, 0.22), 0.8, rnd)
+    box(P, "hewn", (0, -0.07, 0), (0.22, 0.14, 2.0), 0.8, rnd)
+    box(P, "hewn", (0, -0.12, 0), (0.42, 0.1, 0.42), 0.9, rnd)
+    return PL.finish(P, "CeilBay", uv_tile={"hewn": 1.9})
+
+
 def floor_flag():
     P = PL.CP()
     rnd = random.Random(77)
@@ -102,7 +125,7 @@ def floor_flag():
 
 def build():
     W.reset()
-    objs = wall_bay(0) + wall_bay(1) + root_bay(0) + root_bay(1) + floor_flag()
+    objs = wall_bay(0) + wall_bay(1) + root_bay(0) + root_bay(1) + floor_flag() + pier_shaft() + ceil_bay()
     for o in objs:
         o.name = o.name.split("__")[0]
         o.data.name = o.name

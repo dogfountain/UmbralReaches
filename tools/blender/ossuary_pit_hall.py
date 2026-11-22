@@ -370,6 +370,33 @@ def tiers():
                 obox("hewn", bc + UP * 0.15, ex, UP, ez, (0.45, RAIL_H + 0.3, 0.45), 0.02)
 
 
+# ------------------------------------------------------------------------------------------ the mound (oss_hall.gd _mound)
+
+def mound():
+    """The great ossuary mound's four stepped drums as dressed courses with flat tops (the skull faces, femur courses and candles are the kit's)."""
+    tiers = [(3.6, 0.0, 2.6), (2.6, 2.6, 3.9), (1.7, 3.9, 4.9), (0.9, 4.9, -26.4 - FLOOR_Y)]
+    n = 24
+    bm = P.of("hewn")
+    lay = bm.verts.layers.float_color.get("vc") or bm.verts.layers.float_color.new("vc")
+    for (r, y0, y1) in tiers:
+        courses = 2 if (y1 - y0) > 2.0 else 1
+        chord = 2.0 * (r - 0.15) * math.tan(math.pi / n)
+        for i in range(n):
+            a = math.tau * (i + 0.5) / n
+            ex, ez = Vector((-math.sin(a), 0, math.cos(a))), Vector((math.cos(a), 0, math.sin(a)))
+            for c in range(courses):
+                ch = (y1 - y0) / courses
+                obox("hewn", ez * (r - 0.3) + UP * (y0 + ch * (c + 0.5)), ex, UP, ez, (chord * 1.04, ch * 0.98, 0.6))
+        vs = [bm.verts.new(B(Vector((math.cos(math.tau * i / n) * r, y1 + 0.02, math.sin(math.tau * i / n) * r)))) for i in range(n)]
+        for v in vs:
+            v[lay] = col_hewn(v.co)
+        try:
+            bm.faces.new(vs[::-1])
+        except ValueError:
+            pass
+    obox("iron", UP * (-26.4 - FLOOR_Y + 0.1), Vector((1, 0, 0)), UP, Vector((0, 0, 1)), (0.9, 0.2, 0.9))
+
+
 # ------------------------------------------------------------------------------------------ build
 
 def build():
@@ -378,6 +405,7 @@ def build():
         lay_wall(*wall_side(i))
     shafts()
     tiers()
+    mound()
     vault()
     objs = PL.finish(P, "PitHall", uv_tile={"hewn": 1.9, "daub": 2.0, "iron": 2.0})
     objs += MAS.objects("PitHallMasonry")

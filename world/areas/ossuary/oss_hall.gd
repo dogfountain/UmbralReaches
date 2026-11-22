@@ -196,7 +196,9 @@ func build(a: Node3D) -> void:
 	WestKit.place(hall, SHELL, Transform3D(Basis.IDENTITY, C), {})      # tools/blender/ossuary_pit_hall.py: coursed wall, niches, lancets, ribbed vault (local = the hall's frame)
 	await area.call("slice")
 	k = _kit()
+	k.visual = false                             # the mound's drums and their tops are the shell's (skulls, femurs and candles stay the kit's)
 	_mound(k)
+	k.visual = true
 	draws += k.commit(hall, "MoundBody")
 	await area.call("slice")
 	for i in SECTORS:

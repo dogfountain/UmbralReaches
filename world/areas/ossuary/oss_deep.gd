@@ -206,11 +206,11 @@ func _cells(k: OssKit) -> void:
 	var shelf_ops: Array = []
 	for sh: Array in SHELVES:
 		shelf_ops.append({"at": z1 - float(sh[0]), "w": 1.2, "spring": 1.75, "sill": 1.0, "k": 0.7})
-	area.call("_wall", k, "plaster", Vector3(x0, y, z1), Vector3(x0, y, z0), h, t, shelf_ops, Vector3.LEFT, "stone", true)
-	area.call("_wall", k, "plaster", Vector3(x0, y, z0), Vector3(x1, y, z0), h, t, [], Vector3.BACK, "stone", true)
-	area.call("_wall", k, "plaster", Vector3(x1, y, z0), Vector3(x1, y, z1), h, t, [], Vector3.LEFT, "stone", true)
+	area.call("_wall", k, "stone", Vector3(x0, y, z1), Vector3(x0, y, z0), h, t, shelf_ops, Vector3.LEFT, "stone", true)
+	area.call("_wall", k, "stone", Vector3(x0, y, z0), Vector3(x1, y, z0), h, t, [], Vector3.BACK, "stone", true)
+	area.call("_wall", k, "stone", Vector3(x1, y, z0), Vector3(x1, y, z1), h, t, [], Vector3.LEFT, "stone", true)
 	# south wall, with the door out to the walk
-	area.call("_wall", k, "plaster", Vector3(x0, y, z1), Vector3(x1, y, z1), h, t, [{"at": 16.2 - x0, "w": 1.5, "spring": 2.1}], Vector3.FORWARD, "stone", true)
+	area.call("_wall", k, "stone", Vector3(x0, y, z1), Vector3(x1, y, z1), h, t, [{"at": 16.2 - x0, "w": 1.5, "spring": 2.1}], Vector3.FORWARD, "stone", true)
 	# the three counting shelves: openings through the west wall, closed behind by dark slabs;
 	# each holds exactly its count of skulls (the answer: nothing else stands on them)
 	for i in SHELVES.size():

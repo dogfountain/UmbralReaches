@@ -183,7 +183,7 @@ func room(u0: float, u1: float, v0: float, v1: float, h: float, r := {}) -> void
 		flags(floor_key, u0 - T, u1 + T, v0 - T, v1 + T, -0.0013 * float(count.rooms))
 	else:
 		blk(floor_key, u0 - T, u1 + T, v0 - T, v1 + T, -0.6, -0.0013 * float(count.rooms), 0.9)
-	blk(ceil_key, u0 - T, u1 + T, v0 - T, v1 + T, h, h + 0.9, 0.8)
+	_ceiling(u0 - T, u1 + T, v0 - T, v1 + T, h)
 	if bool(r.get("front", false)):
 		wall_u(v0 - T, u0 - T, u1 + T, r.get("gaps_front", []), h)
 	wall_u(v1, u0 - T, u1 + T, r.get("gaps_back", []), h)
@@ -191,6 +191,24 @@ func room(u0: float, u1: float, v0: float, v1: float, h: float, r := {}) -> void
 		wall_v(u0 - T, v0, v1, r.get("gaps_left", []), h)
 	if not bool(r.get("no_right", false)):
 		wall_v(u1, v0, v1, r.get("gaps_right", []), h)
+
+
+## A room's ceiling slab: the kit's solid (visual off) and, in the masonry halls, ribbed vault bays (ossuary_kit.glb CeilBay) under it.
+func _ceiling(u0: float, u1: float, v0: float, v1: float, h: float) -> void:
+	var m := module("CeilBay")
+	if m == null or not ceil_key in MASONRY:
+		blk(ceil_key, u0, u1, v0, v1, h, h + 0.9, 0.8)
+		return
+	k.kit.visual = false
+	blk(ceil_key, u0, u1, v0, v1, h, h + 0.9, 0.8)
+	k.kit.visual = true
+	var nu := maxi(1, roundi((u1 - u0) / 2.0))
+	var nv := maxi(1, roundi((v1 - v0) / 2.0))
+	var su := (u1 - u0) / float(nu) / 2.0
+	var sv := (v1 - v0) / float(nv) / 2.0
+	for i in nu:
+		for j in nv:
+			k.kit.append_mesh(ceil_key, m, Transform3D(Basis(side * su, Vector3.UP, fwd * sv), p(u0 + (float(i) + 0.5) * (u1 - u0) / float(nu), h, v0 + (float(j) + 0.5) * (v1 - v0) / float(nv))))
 
 
 func lamp(u: float, y: float, v: float, e := 1.0, rng_m := 8.0) -> void:
@@ -206,7 +224,16 @@ func sconce(u: float, y: float, v: float, face: float, e := 0.9) -> void:
 
 
 func column(u: float, v: float, h: float, r := 0.5) -> void:
+	var m := module("PierShaft")
+	var modelled := m != null and wall in MASONRY
+	if modelled:
+		k.kit.visual = false                       # (the shaft's solid stays the kit's; its drums are the kit's modular PierShaft)
 	k.tube(wall, p(u, 0.0, v), p(u, h, v), r, r * 0.9, 8, true, 0.95, Vector2(1.0, -1.0), false)
+	if modelled:
+		k.kit.visual = true
+		var n := maxi(1, roundi(h))
+		for j in n:
+			k.kit.append_mesh(wall, m, Transform3D(Basis(side * (r * 2.0 * 0.95), Vector3.UP * (h / float(n)), fwd * (r * 2.0 * 0.95)), p(u, (float(j) + 0.5) * h / float(n), v)))
 	k.kit.box(trim, p(u, 0.2, v), Vector3(r * 2.6, 0.4, r * 2.6), basis(), true, 0.85)
 	k.kit.box(trim, p(u, h - 0.25, v), Vector3(r * 2.6, 0.5, r * 2.6), basis(), true, 0.85)
 
