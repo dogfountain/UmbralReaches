@@ -14,6 +14,7 @@ extends RefCounted
 ## Load by path: const DialogueDB := preload("res://core/story/dialogue_db.gd")
 
 const QuestDB := preload("res://core/story/quest_db.gd")
+const Giver := preload("res://core/story/quest_giver.gd")
 const R38E := preload("res://core/story/quest_chains_r38_east.gd")   ## the hauler's tally is a choice (its pickup opens this)
 const FRW := preload("res://core/story/quest_chains_far_reaches_west.gd")   ## the Reaches' pickups that open a conversation (a choice, a small puzzle)
 const FRS := preload("res://core/story/quest_chains_far_reaches_south.gd")
@@ -729,8 +730,8 @@ static func choices_of(conv_id: String, node_id: String, n: Dictionary, ws: Dict
 	for ch: Dictionary in n.get("choices", []):
 		var key := "%s/%s/%d" % [conv_id, node_id, i]
 		i += 1
-		if ch.has("if") and not QuestDB.test(String(ch["if"]), ws):
-			continue
+		if ch.has("if") and (not QuestDB.test(String(ch["if"]), ws) or Giver.line_held(String(ch["if"]), null, ws)):
+			continue                             # (line_held: a task's offer waits for its act, core/story/acts.gd)
 		if ch.get("once", false) and picked.has(key):
 			continue
 		out.append({"text": ch.text, "to": ch.get("to", ""), "do": ch.get("do", ""), "key": key})

@@ -117,8 +117,8 @@ func _show(id: String) -> void:
 	var ws := VState.world(get_tree())
 	if true:
 		for ch: Dictionary in n.get("choices", []):
-			if ch.has("if") and not VState.test(String(ch["if"]), ws, get_tree()):
-				continue
+			if ch.has("if") and (not VState.test(String(ch["if"]), ws, get_tree()) or QuestGiver.line_held(String(ch["if"]), get_tree(), ws)):
+				continue                         # (line_held: a task's offer waits for its act, core/story/acts.gd)
 			if bool(ch.get("once", false)) and _picked(ch):
 				continue
 			_choices.append(ch)

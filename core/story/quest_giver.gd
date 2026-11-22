@@ -92,6 +92,26 @@ static func _in_window(id: String, tree: SceneTree, state: Dictionary) -> bool:
 	return (_win[zone] as Dictionary).has(id)
 
 
+## A conversation's own offer line (a choice whose `if` holds `!q:<task>`: the old tasks are offered in their giver's words,
+## not through the accept screen) is held back, as the giver's mark is, while that task's act is not open or its
+## country already shows Acts.WINDOW tasks. dialogue_db.gd choices_of and village_talk.gd ask it.
+static func line_held(cond: String, tree: SceneTree = null, ws := {}) -> bool:
+	if not Acts.gates or not cond.contains("!q:"):
+		return false
+	var state: Dictionary = ws if not ws.is_empty() else (VState.world(tree) if tree else _ws())
+	for alt in cond.split("|"):
+		for term in alt.split(","):
+			var t := term.strip_edges()
+			if not t.begins_with("!q:"):
+				continue
+			var id := t.substr(3)
+			if id.contains(":") or not Chains.QUESTS.has(id) or Book.started(id):
+				continue
+			if not Acts.quest_open(id, state) or (Acts.windowed(id) and not _in_window(id, tree, state)):
+				return true
+	return false
+
+
 static func _ws() -> Dictionary:
 	return {"flags": Travel.story.get("flags", {}), "kindled": 0, "seals": Travel.seals_broken,
 		"bosses": Travel.bosses_slain, "items": Travel.items}
