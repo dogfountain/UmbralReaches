@@ -95,7 +95,10 @@ run_one() {
 	# Only there: Mac/Linux tests read user://savegame.cfg directly (slots_test), so the seam stays off.
 	local save_env=()
 	case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) mkdir -p "$home/saves"; save_env=(UMBRAL_SAVE_DIR="$home/saves") ;; esac
-	env HOME="$home" ${save_env[@]+"${save_env[@]}"} "$GODOT" --headless --path "$ROOT" "res://$scene" > "$log" 2>&1 &
+	# --render-thread safe: the game draws on its own render thread (project.godot), but headless that thread drives the dummy
+	# renderer, which crashed in the engine under the suite's load (1 run in 16, 22 Nov: a notification sent to /root from
+	# off the main thread mid-build; five windowed loads on Metal never did). The tests check the game, not that path.
+	env HOME="$home" ${save_env[@]+"${save_env[@]}"} "$GODOT" --headless --render-thread safe --path "$ROOT" "res://$scene" > "$log" 2>&1 &
 	pid=$!
 	while kill -0 "$pid" 2>/dev/null; do
 		if [ "$waited" -ge "$TEST_TIMEOUT" ]; then

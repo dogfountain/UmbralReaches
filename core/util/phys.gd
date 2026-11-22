@@ -108,7 +108,8 @@ static func frame(tree: SceneTree) -> void:
 
 ## Calls `f` (an object's method) now when a query may run, else at the start of the next physics frame. Asked again
 ## before then, it still runs once; a method with bound arguments runs once with the arguments it was last asked with
-## (a signal tells two binds of one method apart only by their count). A freed object's call is dropped with it.
+## (a signal tells two binds of one method apart only by their count). A freed object's call is dropped with it, and so is a
+## node's that left the tree before the tick came (a night freed or rebuilt meanwhile: rebuild_test, 22 Nov).
 static func at_tick(f: Callable) -> void:
 	if open():
 		f.call()
@@ -116,22 +117,24 @@ static func at_tick(f: Callable) -> void:
 	var tree := Engine.get_main_loop() as SceneTree
 	if tree == null:
 		return
-	if f.get_bound_arguments_count() == 0:
-		if not tree.physics_frame.is_connected(f):
-			tree.physics_frame.connect(f, CONNECT_ONE_SHOT)
-		return
-	var k := [f.get_object_id(), f.get_method()]
+	# a method is asked once a tick whatever it is bound with (the last binds win); a lambda is its own key (every lambda of one
+	# object has the same method name, so it must not stand for another)
+	var k: Variant = f if f.is_custom() and f.get_bound_arguments_count() == 0 else [f.get_object_id(), f.get_method()]
 	var fresh := not _bound.has(k)
 	_bound[k] = f
 	if fresh:
 		tree.physics_frame.connect(func() -> void:
 			var c: Variant = _bound.get(k)
 			_bound.erase(k)
-			if c is Callable and (c as Callable).is_valid():
-				(c as Callable).call(), CONNECT_ONE_SHOT)
+			if not (c is Callable) or not (c as Callable).is_valid():
+				return
+			var o := (c as Callable).get_object()
+			if o is Node and not (o as Node).is_inside_tree():
+				return
+			(c as Callable).call(), CONNECT_ONE_SHOT)
 
 
-static var _bound := {}                  ## [object id, method] -> the bound call asked last, waiting for the physics frame
+static var _bound := {}                  ## [object id, method] -> the call asked last, waiting for the physics frame
 
 
 ## In place of `f.call_deferred()` for work that queries: a deferred call as before when single-threaded or asked inside

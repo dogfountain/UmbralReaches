@@ -383,12 +383,15 @@ func _s_glide() -> void:
 	up.queue_free()
 	st.call("refill")
 	var t := 0
-	while not p.is_grounded() and t < 60 * 20:
+	# down out of the glide: onto the ground, or onto a ledge's edge (this line of flight crosses the henge's briar wall at 49 m:
+	# single-threaded the wanderer came down on its top, with physics on its own thread a tick later he caught its edge and
+	# hung there, both a glide's own ends in play; 22 Nov)
+	while not (p.is_grounded() or p.is_hanging()) and t < 60 * 20:
 		st.set("breath", 100.0)
 		await get_tree().physics_frame
 		t += 1
 	await _frames(3)
-	ok(p.is_grounded() and not p.is_gliding(), "glided to the ground (%.1f s)" % (t / 60.0))
+	ok((p.is_grounded() or p.is_hanging()) and not p.is_gliding(), "glided down to the ground or a ledge (%.1f s)" % (t / 60.0))
 	ok(float(p.get("falls_hurt")) == 0.0, "a glide lands without a jar")
 
 
