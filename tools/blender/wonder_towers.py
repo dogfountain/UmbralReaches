@@ -210,23 +210,75 @@ def ward_far():
     return objs
 
 
-def asset_wardens():
+WARD_VARIANTS = [("wonder_wardens_tower.glb", 61, "keep"), ("wonder_wardens_tower_b.glb", 62, "sooted"), ("wonder_wardens_tower_c.glb", 63, "mossed")]
+
+
+def ward_door(P):
+    """The plank door, standing open flat against the hall's west wall beside the doorway (hinged on the north jamb): oak planks on three
+    iron-strapped rails, a ring pull; and a worn stone threshold in the doorway. (No collision: the kit's door gap is as it was.)"""
+    xw = -HI + 0.1
+    for i in range(6):                                                  # six planks
+        y = 0.12 + i * 0.25
+        box(P, "timber", (xw, y + 0.125, FL + 1.15), (0.09, 0.24, 2.3))
+    for z in (0.45, 1.15, 1.85):
+        box(P, "iron", (xw + 0.06, 0.8, FL + z), (0.03, 1.5, 0.12))
+    cyl(P, "iron", (xw + 0.09, 1.2, FL + 1.2), (xw + 0.12, 1.2, FL + 1.2), 0.07, 0.07, seg=8)
+    for z in (0.35, 1.95):                                              # hinge pins on the jamb
+        cyl(P, "iron", (xw - 0.02, 0.0, FL + z - 0.1), (xw - 0.02, 0.0, FL + z + 0.1), 0.06, 0.06, seg=8)
+    L.dbox(P, "ashlar", (-(HI + WT * 0.5), -0.8, FL - 0.02), (WT + 0.2, 1.7, 0.1), bevel=0.03)      # the threshold
+
+
+def grade(objs, variant, rnd):
+    """Weathering per tower: the stone's vertex colour regraded (the layout of the blocks differs by seed already): `sooted` blackens the
+    upper stage where the beacon's smoke has run down the faces; `mossed` pales the stone and greens its foot."""
+    if variant == "keep":
+        return
+    for o in objs:
+        if not (o.name.startswith("Wardens") and ("__hewn" in o.name or "Core__stone" in o.name)):
+            continue
+        ca = o.data.color_attributes["Col"]
+        loops = o.data.loops
+        verts = o.data.vertices
+        for i, lp in enumerate(loops):
+            c = ca.data[i].color
+            z = verts[lp.vertex_index].co.z
+            n = fbm(verts[lp.vertex_index].co * 0.35 + Vector((4, 2, 1)))
+            if variant == "sooted":
+                soot = smoothstep(5.0, 11.5, z) * (0.35 + 0.5 * smoothstep(0.2, 0.7, n))
+                k = 1.0 - 0.55 * soot
+                ca.data[i].color = (c[0] * k * 0.96, c[1] * k * 0.94, c[2] * k * 0.92, 1.0)
+            else:
+                moss = (1.0 - smoothstep(0.0, 5.5, z)) * smoothstep(0.15, 0.6, n) * 0.55
+                r_, g_, b_ = c[0] * 1.07, c[1] * 1.07, c[2] * 1.05
+                ca.data[i].color = (r_ + (0.34 - r_) * moss, g_ + (0.5 - g_) * moss, b_ + (0.22 - b_) * moss, 1.0)
+
+
+def asset_wardens(variant_i=0):
+    fname, seed, variant = WARD_VARIANTS[variant_i]
     reset()
     P = Parts()
-    rnd = L.rnd_for(61)
-    L.mason_begin(61)
+    rnd = L.rnd_for(seed)
+    L.mason_begin(seed)
     ward_plinth(P, rnd)
     ward_walls(P, rnd)
     ward_head(P, rnd)
     ward_stair(P, rnd)
+    ward_door(P)
     objs = finish(P, "Wardens", smooth_keys=()) + L.mason_end("Wardens")
+    grade(objs, variant, rnd)
     far = ward_far()
     import flicker_lib      # doubled coplanar faces removed, partly covered ones 10 mm proud (Luke, 22 Nov: fix all flickering)
-    flicker_lib.fix_objects([o for o in (objs + far) if not o.name.endswith('-colonly')], label=os.path.basename("wonder_wardens_tower.glb"))
-    export(objs + far, os.path.join(MODELS, "wonder_wardens_tower.glb"), "wardens")
-    preview(objs, "wardens", [((-26, -30, 14), (0, 0, 6), 32), ((24, 22, 30), (0, 0, 8), 34), ((-14, -2, 2.2), (-5, -1, 2.5), 30),
-                              ((0, 0, 40), (0, 0, 0), 30), ((1.6, -1.2, 1.7), (-4, 3, 4.5), 16)])
-    L.bake_blend("wonder_wardens_tower")
+    flicker_lib.fix_objects([o for o in (objs + far) if not o.name.endswith('-colonly')], label=fname)
+    export(objs + far, os.path.join(MODELS, fname), "wardens")
+    if variant_i == 0:
+        preview(objs, "wardens", [((-26, -30, 14), (0, 0, 6), 32), ((24, 22, 30), (0, 0, 8), 34), ((-14, -2, 2.2), (-5, -1, 2.5), 30),
+                                  ((0, 0, 40), (0, 0, 0), 30), ((1.6, -1.2, 1.7), (-4, 3, 4.5), 16)])
+        L.bake_blend("wonder_wardens_tower")
+
+
+def asset_wardens_all():
+    for i in range(len(WARD_VARIANTS)):
+        asset_wardens(i)
 
 
 # ============================================================================================
@@ -340,7 +392,7 @@ def asset_climb():
     L.bake_blend("wonder_climb_tower")
 
 
-ASSETS = {"wardens": asset_wardens, "climb": asset_climb}
+ASSETS = {"wardens": asset_wardens_all, "climb": asset_climb}
 
 for k, fn in ASSETS.items():
     if not ONLY or k in ONLY:

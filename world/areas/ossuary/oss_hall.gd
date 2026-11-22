@@ -23,6 +23,7 @@ extends Node3D
 
 const OssHallSafety := preload("res://world/areas/ossuary/oss_hall_safety.gd")
 const Kit := preload("res://core/life/secrets/kit.gd")
+const Bays := preload("res://core/world/realm/wonders/r39/dungeon_kit.gd")      ## (its module(): the modular masonry, tools/blender/ossuary_kit.py)
 
 ## (18 Nov, Luke: the arenas 1.6x, the world reshaped round them) every radius x1.6, the centre moved 16 m south and 19 m
 ## west (world) so the bigger rotunda keeps the Counting Stair's shaft outside its wall and its chapels off the Well's
@@ -171,22 +172,23 @@ func build(a: Node3D) -> void:
 	await area.call("slice")
 	k = _kit()
 	_floor_and_deep(k)
-	_tiers(k)
+	Bays.quiet(k, _tiers)                         # the galleries are the shell's (ossuary_pit_hall.glb): solids and skull/femur dressing stay
 	draws += k.commit(hall, "HallBody")
 	await area.call("slice")
 	k = _kit()
-	_walls(k)
+	Bays.quiet(k, _walls)                         # the wall is the shell's: the kit lays only its solids, skulls and candles
 	_door_way(k)
 	draws += k.commit(hall, "WallBody")
 	await area.call("slice")
 	k = _kit()
-	_vault(k)
+	Bays.quiet(k, _vault)                         # modelled in the shell (ossuary_pit_hall.glb): the kit lays only its solids, skulls and candles
 	_chapels(k)
 	draws += k.commit(hall, "VaultBody")
 	OssHallSafety.apse_solids(hall, _apse)
+	Bays.place(hall, "ossuary_pit_hall.glb", C)      # tools/blender/ossuary_pit_hall.py: coursed wall, niches, lancets, ribbed vault, galleries, mound
 	await area.call("slice")
 	k = _kit()
-	_mound(k)
+	Bays.quiet(k, _mound)                         # modelled in the shell (ossuary_pit_hall.glb): the kit lays only its solids, skulls and candles
 	draws += k.commit(hall, "MoundBody")
 	await area.call("slice")
 	for i in SECTORS:
@@ -335,13 +337,12 @@ func _floor_and_deep(k: OssKit) -> void:
 		var d1 := p1 + Vector3.UP * (DEEP_Y - FLOOR_Y)
 		k.quad("dark", d0, q0, q1, d1, Vector3.UP, true, 0.9)
 		k.quad("stone", q0, q1, q1 + Vector3.UP * (FLOOR_Y - DEEP_Y), q0 + Vector3.UP * (FLOOR_Y - DEEP_Y), -out, true, 0.7)
-	# the band course on the drum: where the floor broke away
-	for i in 24:
+	Bays.flag_annulus(k, C, 0.0, INNER_R - 1.0)
+	for i in 24:                                 # the band course on the drum: where the floor broke away
 		var a := TAU * float(i) / 24.0
 		var p := C + Vector3(cos(a), 0, sin(a)) * (INNER_R + 0.12) + Vector3.DOWN * 1.15
 		k.box("stone", p, Vector3(0.3, 0.3, INNER_R * TAU / 24.0 + 0.05), Basis(Vector3.UP, -a), false, 0.9)
-	# the deep: bone drifts and grave-ash where the Uncounted were tipped
-	for i in 26:
+	for i in 26:                                 # the deep: bone drifts and grave-ash where the Uncounted were tipped
 		var a := _rng.randf() * TAU
 		var r := _rng.randf_range(INNER_R + 1.2, FLOOR_R - 1.0)
 		var p := C + Vector3(cos(a) * r, DEEP_Y - FLOOR_Y, sin(a) * r)
@@ -611,7 +612,7 @@ func _door_way(k: OssKit) -> void:
 	# side walls, the corridor's roof outside the hall (it runs under the bank)
 	for s: float in [-1.0, 1.0]:
 		var wc := mid + side * (s * (w * 0.5 + 0.35)) + Vector3.UP * (2.4 - SINK * 0.5)
-		k.box("stone", wc, Vector3(0.7, 4.8 + SINK, length), bas, true, 0.84)
+		Bays.bay_box(k, "stone", wc, Vector3(length, 4.8 + SINK, 0.7), Basis(bas.z, Vector3.UP, bas.x), 0.84)
 	var outer_len := r_out - WALL_R
 	var oc := at(da, (r_out + WALL_R) * 0.5, FLOOR_Y + 4.5)
 	k.box("stone", oc, Vector3(w + 1.4, 0.6, outer_len + 0.2), bas, true, 0.8)
@@ -702,7 +703,7 @@ func _chapels(k: OssKit) -> void:
 		# slab (SINK: no underside in the floor's face) and they are convex solids too (OssHallSafety.apse_solids)
 		var vh := 9.0
 		for s: float in [-1.0, 1.0]:
-			k.box("stone", mid + side * (s * (w * 0.5 + 0.35)) + Vector3.UP * ((vh - SINK) * 0.5), Vector3(0.7, vh + SINK, r1 - r0), bas, true, 0.84)
+			Bays.bay_box(k, "stone", mid + side * (s * (w * 0.5 + 0.35)) + Vector3.UP * ((vh - SINK) * 0.5), Vector3(r1 - r0, vh + SINK, 0.7), Basis(bas.z, Vector3.UP, bas.x), 0.84)
 		var back := C + radial * (r1 + 0.35)
 		k.box("plaster", back + Vector3.UP * ((vh - SINK) * 0.5), Vector3(w + 1.4, vh + SINK, 0.7), bas, true)
 		for s: float in [-1.0, 1.0]:
@@ -831,6 +832,7 @@ func _sector(k: OssKit, i: int) -> void:
 		k.quad("stone", C + d * INNER_R, C + d * FLOOR_R, C + d * FLOOR_R + Vector3.DOWN * th, C + d * INNER_R + Vector3.DOWN * th, nrm, false, 0.7)
 		# the seam between sectors: a dark joint the eye can follow (where it will break)
 		k.box("dark", C + d * ((INNER_R + FLOOR_R) * 0.5) + Vector3.UP * 0.006, Vector3(FLOOR_R - INNER_R, 0.012, 0.09), Basis(Vector3.UP, -e), false, 0.6)
+	Bays.flag_annulus(k, C, INNER_R + 1.0, FLOOR_R - 1.0, a0, a1)
 	# grave slabs set in the floor, numbered with tally strokes (the Abbot's count)
 	var am := (a0 + a1) * 0.5
 	for g in 3:

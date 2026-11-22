@@ -672,8 +672,8 @@ func beacon(at: Vector3, col: Color, radius := 1.0, ceiling := 9.0, reach := 0.0
 ## under the kit's host, its sets dressed as the West Marches' models are (their tiling PBR sets). The kit's own boxes for it are
 ## laid with `kit.visual` off, so the collision, stair ramps and solids are the kit's as before. With `far_end` > 0 the
 ## model (and the kit's own meshes) hand over to a matte hull of the model's box from that distance.
-func model(file: String, xf: Transform3D, far_end := 0.0, taper := 0.0, col := Color(0.2, 0.2, 0.22)) -> Node3D:
-	var root := WestKit.place(host, file, xf)
+func model(file: String, xf: Transform3D, far_end := 0.0, taper := 0.0, col := Color(0.2, 0.2, 0.22), pick := "") -> Node3D:
+	var root := WestKit.place(host, file, xf, {"pick": pick} if pick != "" else {})
 	if root == null:
 		return null
 	root.name = "Model_" + file.get_file().get_basename()

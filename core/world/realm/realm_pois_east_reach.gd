@@ -11,7 +11,7 @@ extends RefCounted
 ##              its flooded basin at NAVE_C, west front to nave_track; far mesh from 160 m.
 ##   cairns     the Cairn Tower (tools/blender/vista_cairn_tower.py) on the heath's crown at the slot (327, 324): a stepped
 ##              cone of dry-laid stone you climb by its ramps to the first cairn and the rag pole; far mesh from 150 m;
-##              and the Thousand Cairns themselves, heaped across the heath (RockKit cairns, instanced per 64 m cell).
+##              and the Thousand Cairns themselves, heaped across the heath (ten modelled heaps, tools/blender/cairn_field.py, a MultiMesh per 40 m cell and heap with a far LOD).
 ##   `-- --no-east-reach` turns it off.
 
 const Kit37 := preload("res://core/world/realm/west_marches_kit.gd")
@@ -332,14 +332,56 @@ static func _cairn_tower(holder: Node3D, space: PhysicsDirectSpaceState3D) -> bo
 	return true
 
 
-## The Thousand Cairns: heaps of fieldstones across the heath, a few big ones, off the ways, the sites and the water;
-## instanced per 64 m cell and per shape (a handful of draws near, nothing past 170 m).
+## The Thousand Cairns: ten modelled heaps of fieldstone (tools/blender/cairn_field.py: stones dropped onto one another, a
+## far LOD each, a collision proxy for the bigger ones), 170 of them across the heath, off the ways, the sites and the water.
+## One MultiMesh per 40 m cell and variant: the near mesh to 64 m, the far one from 56 m to 175 m.
+const CAIRN_FILE := "cairn_field.glb"
+const CAIRN_RADIUS := [0.6, 0.75, 0.6, 0.65, 0.6, 1.35, 1.3, 1.05, 0.65, 1.05]     ## each model's footprint (m): the ground it sits on is sampled out to it
+const CAIRN_WEIGHT := [3.0, 3.0, 3.0, 2.0, 1.2, 1.5, 1.5, 1.0, 1.0, 1.5]
+const CAIRN_TALL := [3, 4, 6, 7, 8, 9]                                               ## the great ones (index into the ten) are drawn from these
+const CAIRN_BODY := [3, 4, 6, 7, 8, 9]                                               ## the variants with a -colonly proxy
+const CAIRN_CELL := 40.0
+const CAIRN_NEAR := 64.0
+const CAIRN_FAR := 175.0
+
+
 static func _cairn_field(holder: Node3D, space: PhysicsDirectSpaceState3D) -> int:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 1000
-	var shapes: Array[Mesh] = []
-	for v in 4:
-		shapes.append(RockKit.cairn(300 + v, Vector3(1.1, 1.5 + 0.3 * v, 1.1), "granite"))
+	var vr := RandomNumberGenerator.new()                   # (the choice of heap draws apart: the layout below is the one it always was)
+	vr.seed = 1001
+	var near: Array[Mesh] = []
+	var far: Array[Mesh] = []
+	var proxy := {}                                         # variant -> the proxy's triangles (model space)
+	near.resize(CAIRN_RADIUS.size())
+	far.resize(CAIRN_RADIUS.size())
+	var ps := Kit37.scene(CAIRN_FILE)
+	if ps == null:
+		return 0
+	var inst := ps.instantiate()
+	for n in inst.find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		var nm := String(mi.name)
+		if not nm.begins_with("Cairn"):
+			continue
+		var vi := nm.substr(5, 2).to_int() - 1
+		if vi < 0 or vi >= near.size():
+			continue
+		if nm.contains("Far"):
+			far[vi] = mi.mesh
+		else:
+			near[vi] = mi.mesh
+	for n in inst.find_children("*", "CollisionShape3D", true, false):
+		var cs := n as CollisionShape3D
+		var body := cs.get_parent()
+		var bi := String(body.name).substr(5, 2).to_int() - 1
+		if bi >= 0 and bi < near.size() and cs.shape is ConcavePolygonShape3D:
+			var gx: Transform3D = (body as Node3D).transform * cs.transform
+			var faces := PackedVector3Array()
+			for f in (cs.shape as ConcavePolygonShape3D).get_faces():
+				faces.append(gx * f)
+			proxy[bi] = faces
+	inst.free()
 	var cells := {}
 	var placed := 0
 	var tries := 0
@@ -350,43 +392,105 @@ static func _cairn_field(holder: Node3D, space: PhysicsDirectSpaceState3D) -> in
 			continue
 		if q.distance_to(TOWER_AT) < 14.0:
 			continue
-		var s := rng.randf_range(0.7, 1.35) * (1.6 if rng.randf() < 0.08 else 1.0)
+		var s := rng.randf_range(0.7, 1.35)
+		var great := rng.randf() < 0.08
+		if great:
+			s *= 1.3
+		rng.randi_range(0, 3)                               # (the old draw per heap: kept so every heap stays where it was)
+		var vi := _cairn_pick(vr, great)
+		if near[vi] == null:
+			continue
+		var rad: float = CAIRN_RADIUS[vi] * s
 		var y := RealmLayout.ground(space, q.x, q.y)
-		for a in 4:                                         # a heap rests on the lowest ground under it (a slope showed a gap under it)
-			y = minf(y, RealmLayout.ground(space, q.x + cos(TAU * float(a) / 4.0) * 0.9 * s, q.y + sin(TAU * float(a) / 4.0) * 0.9 * s))
-		var key := Vector3i(floori(q.x / 64.0), floori(q.y / 64.0), rng.randi_range(0, shapes.size() - 1))
+		for a in 8:                                         # a heap rests on the lowest ground under it (a slope showed a gap under it)
+			y = minf(y, RealmLayout.ground(space, q.x + cos(TAU * float(a) / 8.0) * 0.9 * rad, q.y + sin(TAU * float(a) / 8.0) * 0.9 * rad))
+		var key := Vector3i(floori(q.x / CAIRN_CELL), floori(q.y / CAIRN_CELL), vi)
 		if not cells.has(key):
 			cells[key] = []
-		(cells[key] as Array).append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s, s * rng.randf_range(0.85, 1.15), s)), Vector3(q.x, y - 0.12 * s, q.y)))
+		(cells[key] as Array).append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s, s * rng.randf_range(0.85, 1.15), s)), Vector3(q.x, y - 0.06 * s, q.y)))
 		placed += 1
 	var node := Node3D.new()
 	node.name = "TheThousandCairns"
 	holder.add_child(node)
+	var stone := Kit37.mat("stone")
+	var bodies := {}                                        # cell -> its proxy faces (world)
 	for key: Vector3i in cells:
 		var list: Array = cells[key]
-		var mm := MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.mesh = shapes[key.z]
-		mm.instance_count = list.size()
 		var c := Vector3.ZERO
 		for xf: Transform3D in list:
 			c += xf.origin
 		c /= float(list.size())
-		for i in list.size():
-			var xf: Transform3D = list[i]
-			mm.set_instance_transform(i, Transform3D(xf.basis, xf.origin - c))
-		var mmi := MultiMeshInstance3D.new()
-		mmi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF   # static: interpolating a MultiMesh makes its add wait on the GPU (zz/stream_probe.gd)
-		mmi.multimesh = mm
-		mmi.name = "Cairns_%d_%d_%d" % [key.x, key.y, key.z]
-		mmi.set_meta(&"chunked", true)
-		mmi.visibility_range_end = 170.0
-		mmi.visibility_range_end_margin = 20.0
-		mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
-		mmi.add_to_group(Groups.CULL_SKIP)
-		node.add_child(mmi)
-		mmi.global_position = c
+		for far_lod in [false, true]:
+			var mesh: Mesh = far[key.z] if far_lod and far[key.z] != null else near[key.z]
+			var mm := MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.mesh = mesh
+			mm.instance_count = list.size()
+			for i in list.size():
+				var xf: Transform3D = list[i]
+				mm.set_instance_transform(i, Transform3D(xf.basis, xf.origin - c))
+			var mmi := MultiMeshInstance3D.new()
+			mmi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF   # static: interpolating a MultiMesh makes its add wait on the GPU (zz/stream_probe.gd)
+			mmi.multimesh = mm
+			mmi.material_override = stone
+			mmi.name = ("CairnsFar_%d_%d_%d" if far_lod else "Cairns_%d_%d_%d") % [key.x, key.y, key.z]
+			mmi.set_meta(&"chunked", true)
+			if far_lod:
+				mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				mmi.visibility_range_begin = CAIRN_NEAR - 8.0
+				mmi.visibility_range_begin_margin = 8.0
+				mmi.visibility_range_end = CAIRN_FAR
+				mmi.visibility_range_end_margin = 20.0
+			else:
+				mmi.visibility_range_end = CAIRN_NEAR
+				mmi.visibility_range_end_margin = 8.0
+			mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+			mmi.add_to_group(Groups.CULL_SKIP)
+			node.add_child(mmi)
+			mmi.global_position = c
+		if key.z in CAIRN_BODY and proxy.has(key.z):          # the great heaps are solid; the small ones are stepped over, as ever
+			var cell := Vector2i(key.x, key.y)
+			if not bodies.has(cell):
+				bodies[cell] = PackedVector3Array()
+			var faces: PackedVector3Array = bodies[cell]
+			for xf: Transform3D in list:
+				var flip := xf.basis.determinant() < 0.0
+				var pf: PackedVector3Array = proxy[key.z]
+				for i in range(0, pf.size() - 2, 3):
+					var a := xf * pf[i]
+					var b := xf * pf[i + 1]
+					var d := xf * pf[i + 2]
+					faces.append(a)
+					faces.append(d if flip else b)
+					faces.append(b if flip else d)
+			bodies[cell] = faces
+	for cell: Vector2i in bodies:
+		var body := StaticBody3D.new()
+		body.name = "CairnBody_%d_%d" % [cell.x, cell.y]
+		body.collision_layer = Layers.WORLD
+		body.collision_mask = 0
+		var cs := CollisionShape3D.new()
+		var sh := ConcavePolygonShape3D.new()
+		sh.set_faces(bodies[cell])
+		cs.shape = sh
+		body.add_child(cs)
+		node.add_child(body)
+		body.global_transform = Transform3D.IDENTITY
 	return placed
+
+
+static func _cairn_pick(vr: RandomNumberGenerator, great: bool) -> int:
+	if great:
+		return CAIRN_TALL[vr.randi_range(0, CAIRN_TALL.size() - 1)]
+	var tot := 0.0
+	for w: float in CAIRN_WEIGHT:
+		tot += w
+	var r := vr.randf() * tot
+	for i in CAIRN_WEIGHT.size():
+		r -= CAIRN_WEIGHT[i]
+		if r <= 0.0:
+			return i
+	return 0
 
 
 ## One crack of the impact draped on the crater floor through q (a molten seam, RiftFeatures' look): ~7-11 m of

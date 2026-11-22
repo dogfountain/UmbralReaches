@@ -34,6 +34,7 @@ ONLY = args[args.index("--only") + 1].split(",") if "--only" in args else ["shar
 RENDERS = args[args.index("--renders") + 1] if "--renders" in args else ""
 EXPORT = "--no-export" not in args
 TAU = math.tau
+SPINE_MAX = 3          # cells up a long face's spine (was 12: a 30 m prism face was 48 triangles; the core runs the same along three)
 
 
 def lerp(a, b, t):
@@ -112,7 +113,7 @@ class Piece:
                         a, b, c, d = b, c, d, a
                     long_len = 0.5 * ((b.co - c.co).length + (d.co - a.co).length)
                     short_len = max(0.5 * ((a.co - b.co).length + (c.co - d.co).length), 1e-4)
-                    n = min(12, int(round(long_len / short_len)))
+                    n = min(SPINE_MAX, int(round(long_len / short_len)))
                     if n >= 2:
                         # a long face: a spine up its middle, so the core runs its whole length and only the edges
                         # (the long ones and the two short ends) fall to zero
@@ -285,7 +286,7 @@ def cluster(name, seed, mains, n_sat, n_chip, R_mound, throw=0.35):
         crystal(pc, Vector((0, 0, 0.0)), a, L, R, rng, broken=broken, sink=R * 0.5 + 0.4)
         if L > 7.0:
             e1m, e2m = basis_for(a)
-            for _ in range(rng.randint(2, 4)):
+            for _ in range(rng.randint(1, 3)):
                 t = rng.uniform(0.06, 0.32)
                 ph = rng.uniform(0, TAU)
                 out_d = e1m * math.cos(ph) + e2m * math.sin(ph)
@@ -352,11 +353,11 @@ def build_shards():
     out = []
     # three great druses, each a family of quartz points thrown up and out from one root (leaning towards +X, outward)
     great = (("shard_great_a", 11, [(30.0, 3.3, 14, 0, False), (19.0, 2.3, 34, 150, False), (13.0, 1.8, 40, 245, True),
-                                    (9.0, 1.3, 46, 70, False), (7.0, 1.0, 30, 300, False)], 9, 12, 3.6),
+                                    (9.0, 1.3, 46, 70, False), (7.0, 1.0, 30, 300, False)], 6, 5, 3.6),
              ("shard_great_b", 23, [(22.0, 2.8, 22, 20, False), (15.0, 2.0, 10, 200, True), (11.0, 1.6, 40, 300, False),
-                                    (7.5, 1.1, 48, 110, False)], 8, 10, 3.2),
+                                    (7.5, 1.1, 48, 110, False)], 5, 4, 3.2),
              ("shard_great_c", 37, [(17.0, 2.6, 28, 0, True), (13.0, 1.9, 44, 160, False), (9.0, 1.4, 38, 275, False),
-                                    (6.0, 1.0, 50, 60, False)], 8, 10, 3.2))
+                                    (6.0, 1.0, 50, 60, False)], 5, 4, 3.2))
     for nm, seed, mains, n_sat, n_chip, r_mound in great:
         out.append(cluster(nm, seed, mains, n_sat, n_chip, r_mound))
         L, R, lean, az, _b = mains[0]
@@ -364,11 +365,11 @@ def build_shards():
         out.append(column_colonly(nm + "-colonly", L + sink, R, lean, az, sink))
     # rays: one long point thrown low across the pans, a few small ones at its root
     for nm, seed, L, R, lean in (("shard_ray_a", 51, 11.0, 1.6, 68), ("shard_ray_b", 64, 7.5, 1.1, 74)):
-        out.append(cluster(nm, seed, [(L, R, lean, 0, False)], 4, 5, 2.2))
+        out.append(cluster(nm, seed, [(L, R, lean, 0, False)], 3, 2, 2.2))
         sink = R * 0.5 + 0.4
         out.append(column_colonly(nm + "-colonly", L + sink, R, lean, 0.0, sink))
-    out.append(cluster("shard_crown_a", 71, [(4.6, 0.8, 12, 0, False), (3.3, 0.6, 30, 140, False), (2.6, 0.5, 26, 250, True)], 4, 4, 1.2))
-    out.append(cluster("shard_crown_b", 83, [(3.4, 0.65, 18, 30, True), (2.3, 0.5, 36, 210, False)], 3, 5, 1.0))
+    out.append(cluster("shard_crown_a", 71, [(4.6, 0.8, 12, 0, False), (3.3, 0.6, 30, 140, False), (2.6, 0.5, 26, 250, True)], 3, 2, 1.2))
+    out.append(cluster("shard_crown_b", 83, [(3.4, 0.65, 18, 30, True), (2.3, 0.5, 36, 210, False)], 2, 2, 1.0))
     return out
 
 
@@ -484,7 +485,7 @@ def build_heart():
         for q in range(5):
             k = (q + 1) % 5
             pd.f([prev[k], prev[q], tip])
-    out.append(pd.finish())
+    out.append(pd.finish(poke=False))             # (the thread shader reads UV.x only: no edge field, so no fans)
     return out
 
 

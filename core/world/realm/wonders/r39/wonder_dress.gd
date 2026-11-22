@@ -10,14 +10,20 @@ const Land := preload("res://core/world/realm/realm_land.gd")
 
 
 static func rubble(k, c: Vector3, r: float, n: int, key := "stone_big") -> void:
-	var rng: RandomNumberGenerator = k.rng
+	for pc: Array in rubble_pieces(k.rng, c, r, n):
+		k.kit.box(key, pc[0], pc[1], pc[2], false, pc[3])
+
+
+## A heap's pieces as [position, size, basis, shade]: scattered over radius r about c, big stones near the middle, each set on the lowest
+## ground under its footprint (never over it: the heap's centre was the tower's footing, so on a slope the downhill stones hung 1-3 m in
+## the air, map audit 18 Nov; underground, in the halls, they stay put). Drawn as kit boxes (rubble) or as modelled stones (wardens_line.gd).
+static func rubble_pieces(rng: RandomNumberGenerator, c: Vector3, r: float, n: int) -> Array:
+	var out: Array = []
 	for i in n:
 		var a := rng.randf() * TAU
 		var d := sqrt(rng.randf()) * r
 		var sz := Vector3(rng.randf_range(0.35, 1.5), rng.randf_range(0.25, 0.9), rng.randf_range(0.35, 1.3)) * (1.0 - 0.5 * d / maxf(r, 0.1))
 		var p := c + Vector3(cos(a) * d, sz.y * 0.35, sin(a) * d)
-		# on the ground under the piece, never above it: the heap's centre was the tower's footing, so on a slope the stones
-		# downhill hung 1-3 m in the air (map audit, 18 Nov). Underground (the halls' floors are under the land) it stays put.
 		# (grounding check, 22 Nov: the middle's height left a stone's downhill corner 0.1-1 m over the slope: the lowest ground under
 		# the piece's footprint is the one it sits in)
 		var reach := maxf(sz.x, sz.z) * 0.62
@@ -25,7 +31,8 @@ static func rubble(k, c: Vector3, r: float, n: int, key := "stone_big") -> void:
 		for q: Vector2 in [Vector2(reach, 0.0), Vector2(-reach, 0.0), Vector2(0.0, reach), Vector2(0.0, -reach), Vector2(reach, reach) * 0.7, Vector2(-reach, -reach) * 0.7, Vector2(reach, -reach) * 0.7, Vector2(-reach, reach) * 0.7]:
 			low = minf(low, Land.height_at(p.x + q.x, p.z + q.y))
 		p.y = minf(p.y, low + sz.y * 0.3)
-		k.kit.box(key, p, sz, Basis(Vector3.UP, rng.randf() * TAU) * Basis(Vector3.RIGHT, rng.randf_range(-0.35, 0.35)) * Basis(Vector3.FORWARD, rng.randf_range(-0.3, 0.3)), false, rng.randf_range(0.7, 1.0))
+		out.append([p, sz, Basis(Vector3.UP, rng.randf() * TAU) * Basis(Vector3.RIGHT, rng.randf_range(-0.35, 0.35)) * Basis(Vector3.FORWARD, rng.randf_range(-0.3, 0.3)), rng.randf_range(0.7, 1.0)])
+	return out
 
 
 ## A hanging line a -> b sagging `sag` in the middle, in `segs` prisms.

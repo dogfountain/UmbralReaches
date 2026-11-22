@@ -19,6 +19,8 @@ const Plan := preload("res://core/world/realm/wonders/r39/wonder_plan.gd")
 const STATIONS := [-338.0, -232.0, -128.0, 124.0, 226.0, 330.0]
 const ALLOW := ["lanternwood", "kingsbarrows", "greyfell", "lastlight", "nave", "bellfall", "weirford", "sorrow", "downs"]
 const SELF := "res://core/world/realm/wonders/r39/wardens_line.gd"
+const KEEPS := ["wonder_wardens_tower.glb", "wonder_wardens_tower_b.glb", "wonder_wardens_tower_c.glb"]    ## tools/blender/wonder_towers.py: the same keep, other courses and weathering
+const STONE := "wardens_stone.glb"      ## tools/blender/wardens_stone.py: the door stair's step module and the rubble stones
 const HI := 4.3                      ## the hall's half width
 const WALL := 0.9
 
@@ -174,15 +176,24 @@ func _tower(no: int, c: Vector2, glo: float, ghi: float) -> void:
 		k.kit.box("iron", _w(-HI - WALL - 1.3, 0.3, 2.6), Vector3(0.7, 0.6, 0.7), rot, true, 0.7)
 		k.kit.box("iron", _w(-HI - WALL - 1.3, 0.3, -1.0), Vector3(0.7, 0.6, 0.7), rot, true, 0.7)
 		k.fire(_w(-HI - WALL - 1.3, 0.7, -1.0), 0.55, 1.5, false)
-		# the stair outside the door, from the ground up to the sill
-		var door_out := rot * Vector3(-1.0, 0.0, 0.0)
-		var g0 := WK.h(mid.x + door_out.x * 8.0, mid.z + door_out.z * 8.0)
-		var steps := maxi(2, int(ceilf((y0 + fl - g0 + 0.2) / 0.34)))
-		var run := maxf(2.4, float(steps) * 0.9)
-		var sill := _w(-HI - WALL, fl, 0.8)
-		var far := Vector3(sill.x + door_out.x * run, 0.0, sill.z + door_out.z * run)
-		var gf := WK.h(far.x, far.z) - 0.8                  # the site's cut and falloff lowers the ground by up to 0.95 here: the foot is set under it
-		k.kit.stairs("stone_big", Vector3(far.x, gf - 0.15, far.z), sill, 2.4, maxi(2, int(ceilf((y0 + fl - gf + 0.15) / 0.34))), gf - 1.6)
+		# the stair outside the door, from the ground up to the sill: the kit lays its ramp and the parapet cheeks' solids (visual off); the
+		# steps, skirts and cheeks drawn are wardens_stone.glb's, one per step, placed below (_ground_work)
+		var st := _door_stair()
+		var slo: Vector3 = st.lo
+		var shi: Vector3 = st.hi
+		var sn := int(st.n)
+		var sbase: float = st.base
+		k.kit.visual = false
+		k.kit.stairs("stone_big", slo, shi, 2.4, sn, sbase)
+		var sdir := ((shi - slo) * Vector3(1.0, 0.0, 1.0)).normalized()
+		var sbas := Basis(sdir.cross(Vector3.UP).normalized(), Vector3.UP, sdir)
+		var stread := Vector2(shi.x - slo.x, shi.z - slo.z).length() / float(sn)
+		for i in sn:
+			var top := slo.y + (shi.y - slo.y) / float(sn) * float(i + 1)
+			var ctr := slo + sdir * (stread * (float(i) + 0.5))
+			for sd: float in [-1.0, 1.0]:
+				k.kit.box("stone_big", Vector3(ctr.x, (sbase + top + 0.9) * 0.5, ctr.z) + sbas.x * (sd * 1.45), Vector3(0.5, top + 0.9 - sbase, stread * 1.02), sbas, true, 0.9)
+		k.kit.visual = true
 		# a chest in the hall (the sixth tower's is the reliquary)
 		var tier := "reliquary" if no == 6 else "wood"
 		var loot := {"grave_ash": 22, "grave_iron": 3, "relic_fragment": 2} if no == 6 else {"grave_ash": 7 + no, "grave_iron": 1}
@@ -193,7 +204,8 @@ func _tower(no: int, c: Vector2, glo: float, ghi: float) -> void:
 		k.kit.box("iron", cc0 + Vector3.UP * 0.5, Vector3(1.6, 1.0, 1.6), rot, true, 0.7)
 		k.kit.visual = true
 		_dress(no)
-	k.model("wonder_wardens_tower.glb", Transform3D(rot, mid + Vector3(0.0, y0, 0.0)))
+	k.model(KEEPS[(no - 1) % KEEPS.size()], Transform3D(rot, mid + Vector3(0.0, y0, 0.0)))
+	_ground_work(no)     # (three weatherings of the one keep: kept, sooted from the beacon, mossed)
 	# the cresset's own nodes (never cached: they are toggled and saved by the player's lighting)
 	var cc := _w(0.0, dk, 0.0)
 	var flames: Array[Node3D] = k.fire(cc + Vector3.UP * 1.1, 2.8, 4.6, true, true)
@@ -229,6 +241,43 @@ func _tower(no: int, c: Vector2, glo: float, ghi: float) -> void:
 	cr.position = cc + Vector3.UP * 1.0
 
 
+## The door stair's numbers (the same on a cached boot: it reads the ground, nothing else): lo (the foot, set under the cut ground), hi (the
+## sill), n steps, base (where the kit's solid starts).
+func _door_stair() -> Dictionary:
+	var fl := 0.3
+	var door_out := rot * Vector3(-1.0, 0.0, 0.0)
+	var g0 := WK.h(mid.x + door_out.x * 8.0, mid.z + door_out.z * 8.0)
+	var steps := maxi(2, int(ceilf((y0 + fl - g0 + 0.2) / 0.34)))
+	var run := maxf(2.4, float(steps) * 0.9)
+	var sill := _w(-HI - WALL, fl, 0.8)
+	var far := Vector3(sill.x + door_out.x * run, 0.0, sill.z + door_out.z * run)
+	var gf := WK.h(far.x, far.z) - 0.8                  # the site's cut and falloff lowers the ground by up to 0.95 here: the foot is set under it
+	return {"lo": Vector3(far.x, gf - 0.15, far.z), "hi": sill, "n": maxi(2, int(ceilf((y0 + fl - gf + 0.15) / 0.34))), "base": gf - 1.6}
+
+
+## The modelled ground work (never cached, like the keep): a step module per step of the door stair, and the rubble heaps as fallen ashlars.
+func _ground_work(no: int) -> void:
+	var st := _door_stair()
+	var n := int(st.n)
+	var lo: Vector3 = st.lo
+	var hi: Vector3 = st.hi
+	var sdir := (hi - lo) * Vector3(1.0, 0.0, 1.0)
+	var tread := sdir.length() / float(n)
+	sdir = sdir.normalized()
+	var side := sdir.cross(Vector3.UP).normalized()
+	for i in n:
+		var top := lo.y + (hi.y - lo.y) / float(n) * float(i + 1)
+		var c := lo + sdir * (tread * (float(i) + 0.5))
+		k.model(STONE, Transform3D(Basis(side, Vector3.UP, sdir * tread), Vector3(c.x, top, c.z)), 0.0, 0.0, Color(0.2, 0.2, 0.22), "Step")
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 6200 + no
+	for heap: Array in [[_w(-8.0, 0.4, -6.0), 3.4, 12], [_w(7.5, 0.4, 7.0), 3.0, 10]]:
+		for pc: Array in Dress.rubble_pieces(rng, heap[0], float(heap[1]), int(heap[2])):
+			var sz: Vector3 = pc[1]
+			var b: Basis = (pc[2] as Basis) * Basis.from_scale(sz)
+			k.model(STONE, Transform3D(b, pc[0]), 0.0, 0.0, Color(0.2, 0.2, 0.22), "Rubble%d" % (1 + rng.randi() % 5))
+
+
 func _flight(lo: Vector3, hi: Vector3, width: float, base_rel := 0.3) -> void:
 	var a := _w(lo.x, lo.y, lo.z)
 	var b := _w(hi.x, hi.y, hi.z)
@@ -246,8 +295,7 @@ func _dress(no: int) -> void:
 	Dress.banner(k, _w(-3.5, 10.0, e), ex, 2.0, 4.5, ez)
 	Dress.banner(k, _w(e, 10.2, -1.0), ez, 2.0, 4.8, ex)
 	Dress.chain(k, _w(-HI - WALL - 0.2, 4.5, -1.2), _w(-HI - WALL - 0.2, 4.5, 2.4), 0.5)
-	Dress.rubble(k, _w(-8.0, 0.4, -6.0), 3.4, 12, "ruin_big")
-	Dress.rubble(k, _w(7.5, 0.4, 7.0), 3.0, 10, "ruin_big")
+	# (the two rubble heaps are modelled stones now: _ground_work)
 	Dress.barrel(k, _w(-HI - WALL - 2.4, 0.3, -3.0), 0.0, 1.0)
 	Dress.crate(k, _w(-HI - WALL - 2.6, 0.3, 4.6), 0.3, 0.9)
 	Dress.strands(k, _w(-5.0, 12.4, e), _w(5.0, 12.4, e), 6, 4.0)

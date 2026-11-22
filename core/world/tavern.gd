@@ -20,6 +20,9 @@ const H2 := 2.6
 const GLOW_ONE := preload("res://world/areas/ossuary/oss_glow_one.gdshader")      ## the kit's lit glass, drawn from outside only
 const DOOR_X := 17.6                  ## south door centre (east of the giant trunk's roots at x <= 14.7)
 const CHIM := Rect2(26.0, 29.4, 1.1, 1.6)
+const WestKit := preload("res://core/world/realm/west_marches_kit.gd")
+const SHELL := "tavern_shell.glb"
+const SHELL_AT := Vector2(18.0, 30.2)    ## the model's origin (the footprint's centre, at the floor's top)
 
 var _rng := RandomNumberGenerator.new()
 const Props := preload("res://core/world/realm/site_props.gd")
@@ -104,93 +107,16 @@ func _build() -> void:
 	# --- foundation and floor --------------------------------------------------------------
 	k.foundation("stone", Vector2(X0 - 0.05, Z0 - 0.05), Vector2(X1 + 0.05, Z1 + 0.05), FY, g.x)
 	k.block("floor", Vector3(X0 + T, FY - 0.2, Z0 + T), Vector3(X1 - T, FY + 0.001, Z1 - T))
-	# --- ground storey: dressed stone, rectangular openings ---------------------------------
-	var win := {"w": 1.0, "sill": 1.0, "top": 2.2, "glow": true}
-	_wall(k, "stone", Vector3(X0, FY, Z0), Vector3(X1, FY, Z0), T, H1, [
-		_o(win, 1.8), _o(win, 4.8), _o(win, 10.6), _o(win, 13.6), {"at": DOOR_X - X0, "w": Metrics.DOOR.x, "sill": 0.0, "top": Metrics.DOOR.y, "door": true}])
-	_wall(k, "stone", Vector3(X1, FY, Z1), Vector3(X0, FY, Z1), T, H1, [_o(win, 2.2), _o(win, 5.6), _o(win, 10.4), _o(win, 13.8)])
-	_wall(k, "stone", Vector3(X0, FY, Z1), Vector3(X0, FY, Z0), T, H1, [_o(win, 2.2), _o(win, 6.8)])
-	_wall(k, "stone", Vector3(X1, FY, Z0), Vector3(X1, FY, Z1), T, H1, [])
-	# quoins: larger corner stones, alternating, catching light on the arris
-	for c: Vector2 in [Vector2(X0, Z0), Vector2(X1, Z0), Vector2(X0, Z1), Vector2(X1, Z1)]:
-		var y := FY - 0.2                           # the first quoin starts below the floor's top: it stood 0.15 m over the foundation, out past its edge
-		var i := 0
-		while y < FY + H1 - 0.2:
-			var lx := 0.5 if i % 2 == 0 else 0.3
-			var lz := 0.3 if i % 2 == 0 else 0.5
-			k.box("stone", Vector3(c.x, y + 0.17, c.y), Vector3(T + lx, 0.34, T + lz), Basis.IDENTITY, false, 0.86)
-			y += 0.38
-			i += 1
-	# --- jettied timber upper storey ------------------------------------------------------
-	var uy := FY + H1
-	var ux0 := X0 - JET
-	var ux1 := X1 + JET
-	var uz0 := Z0 - JET
-	var uz1 := Z1 + JET
-	k.block("wood", Vector3(X0 + 0.1, uy, Z0 + 0.1), Vector3(X1 - 0.1, uy + 0.28, Z1 - 0.1))       # floor/ceiling slab
-	for i in 15:                                                    # joist ends carrying the jetty
-		var x := lerpf(X0 + 0.4, X1 - 0.4, float(i) / 14.0)
-		for zz: float in [Z0, Z1]:
-			k.box("wood", Vector3(x, uy + 0.12, zz), Vector3(0.18, 0.2, JET * 2.0 + 0.3), Basis.IDENTITY, false, 0.8)
-	k.block("wood", Vector3(ux0, uy + 0.22, uz0), Vector3(ux1, uy + 0.42, uz1), true, 0.75)       # sole plate
-	var up := {"w": 0.9, "sill": 0.7, "top": 1.8, "glow": true}
-	var tim := 0.22
-	_wall(k, "plaster", Vector3(ux0, uy + 0.42, uz0), Vector3(ux1, uy + 0.42, uz0), tim, H2 - 0.42, [_o(up, 2.4), _o(up, 5.6), _o(up, 8.8), _o(up, 12.0), _o(up, 14.8)], 0.0)
-	_wall(k, "plaster", Vector3(ux1, uy + 0.42, uz1), Vector3(ux0, uy + 0.42, uz1), tim, H2 - 0.42, [_o(up, 3.0), _o(up, 6.5), _o(up, 10.2), _o(up, 13.7)], 0.0)
-	_wall(k, "plaster", Vector3(ux0, uy + 0.42, uz1), Vector3(ux0, uy + 0.42, uz0), tim, H2 - 0.42, [_o(up, 2.8), _o(up, 7.0)], 0.0)
-	_wall(k, "plaster", Vector3(ux1, uy + 0.42, uz0), Vector3(ux1, uy + 0.42, uz1), tim, H2 - 0.42, [], 0.0)
-	_timber_frame(k, Vector3(ux0, uy + 0.42, uz0), Vector3(ux1, uy + 0.42, uz0), H2 - 0.42, Vector3.BACK * -1.0)
-	_timber_frame(k, Vector3(ux1, uy + 0.42, uz1), Vector3(ux0, uy + 0.42, uz1), H2 - 0.42, Vector3.BACK)
-	_timber_frame(k, Vector3(ux0, uy + 0.42, uz1), Vector3(ux0, uy + 0.42, uz0), H2 - 0.42, Vector3.LEFT)
-	_timber_frame(k, Vector3(ux1, uy + 0.42, uz0), Vector3(ux1, uy + 0.42, uz1), H2 - 0.42, Vector3.RIGHT)
-	# --- slate gable roof (ridge along X) -----------------------------------------------
-	var ey := uy + H2
-	var ry := ey + 3.6
-	var ov := 0.55
-	var rx0 := ux0 - 0.45
-	var rx1 := ux1 + 0.45
-	var zm := (Z0 + Z1) * 0.5
-	for s: float in [-1.0, 1.0]:
-		var ze := (uz0 - ov) if s < 0.0 else (uz1 + ov)
-		var drop := ov * (ry - ey) / (zm - uz0)        # keep the pitch past the wall line
-		var slope := Vector3(0.0, ry - (ey - drop), zm - ze)
-		var out := Vector3.RIGHT.cross(slope).normalized()
-		if out.y < 0.0:
-			out = -out
-		var sb := Basis(Vector3.RIGHT, out, Vector3.RIGHT.cross(out).normalized())
-		var a := Vector3(rx0, ey - drop, ze)
-		var b := Vector3(rx1, ey - drop, ze)
-		var c := Vector3(rx1, ry, zm)
-		var d := Vector3(rx0, ry, zm)
-		k.quad("slate", a, b, c, d, out)
-		var th := 0.16
-		k.quad("wood", a + Vector3.DOWN * th, b + Vector3.DOWN * th, c + Vector3.DOWN * th, d + Vector3.DOWN * th, -out, false)
-		k.quad("slate", a, b, b + Vector3.DOWN * th, a + Vector3.DOWN * th, Vector3(0, 0, s), false)       # eave edge
-		# slate courses: thin proud strips every 0.45 m up the slope
-		for i in 7:
-			var t := (float(i) + 0.5) / 7.5
-			var p0 := a.lerp(d, t)
-			var p1 := b.lerp(c, t)
-			k.box("slate", (p0 + p1) * 0.5 + out * 0.02, Vector3(p1.x - p0.x, 0.035, 0.42), sb, false, 0.85)
-	k.box("wood", Vector3((rx0 + rx1) * 0.5, ry + 0.06, zm), Vector3(rx1 - rx0 + 0.1, 0.22, 0.3), Basis.IDENTITY, false, 0.7)   # ridge
-	# gable ends: plaster triangles with a timber king post and bargeboards
-	for gx: float in [ux0, ux1]:
-		var s := -1.0 if gx == ux0 else 1.0
-		k.quad("plaster", Vector3(gx, ey, uz0), Vector3(gx, ey, uz1), Vector3(gx, ry - 0.05, zm), Vector3(gx, ry - 0.05, zm), Vector3(s, 0, 0))
-		k.quad("plaster", Vector3(gx - s * tim, ey, uz0), Vector3(gx - s * tim, ey, uz1), Vector3(gx - s * tim, ry - 0.05, zm), Vector3(gx - s * tim, ry - 0.05, zm), Vector3(-s, 0, 0), false)
-		k.box("wood", Vector3(gx + s * 0.03, (ey + ry) * 0.5, zm), Vector3(0.06, ry - ey, 0.2), Basis.IDENTITY, false, 0.75)
-		k.box("wood", Vector3(gx + s * 0.03, ey + 0.1, zm), Vector3(0.06, 0.2, uz1 - uz0), Basis.IDENTITY, false, 0.75)
-		for zs: float in [-1.0, 1.0]:
-			var e := Vector3(gx + s * 0.5, ey - 0.35, zm + zs * (zm - uz0 + ov))
-			var r := Vector3(gx + s * 0.5, ry + 0.05, zm)
-			var bz := (r - e).normalized()
-			k.box("wood", (e + r) * 0.5, Vector3(0.08, 0.26, e.distance_to(r)), Basis(Vector3.RIGHT, bz.cross(Vector3.RIGHT).normalized(), bz), false, 0.7)
+	# --- the shell: the modelled building (tools/blender/tavern_shell.py: the stone ground storey with its quoins, lintels, leaded lights and
+	# door, the jettied timber upper storey, the slate roof, the chimney stack, the ceiling slab; its own -colonly solids). The kit keeps the
+	# ground-dependent parts (foundation, floor, porch, chimney foot, yard wall), the interior, and each window's lit pane.
+	var shell := WestKit.place(self, SHELL, Transform3D(Basis.IDENTITY, Vector3(SHELL_AT.x, FY, SHELL_AT.y)), {})
+	if shell != null:
+		shell.name = "TavernShell"
+	_panes(k)
 	# --- chimney on the east gable ----------------------------------------------------------
 	var cb := minf(g.x, FY) - Metrics.FOUNDATION_BURY
-	k.block("stone", Vector3(CHIM.position.x, cb, CHIM.position.y), Vector3(CHIM.end.x, ry + 1.3, CHIM.end.y), true, 0.9)
-	k.block("stone", Vector3(CHIM.position.x - 0.1, ry + 1.1, CHIM.position.y - 0.1), Vector3(CHIM.end.x + 0.1, ry + 1.35, CHIM.end.y + 0.1), true, 0.8)
-	for o: float in [-0.35, 0.35]:
-		k.box("iron", Vector3(CHIM.get_center().x, ry + 1.6, CHIM.get_center().y + o), Vector3(0.28, 0.5, 0.28), Basis.IDENTITY, false, 0.6)
+	k.block("stone", Vector3(CHIM.position.x, cb, CHIM.position.y), Vector3(CHIM.end.x, FY + 0.4, CHIM.end.y), true, 0.9)        # (the stack above it is the model's)
 	# --- porch: landing + steps down to the path ---------------------------------------------
 	var gy := _ground_range(space, Rect2(DOOR_X - 1.0, Z0 - 3.6, 2.0, 2.2))
 	k.foundation("stone", Vector2(DOOR_X - 1.1, Z0 - 1.4), Vector2(DOOR_X + 1.1, Z0), FY, gy.x)
@@ -251,92 +177,33 @@ func _yard_wall(k: OssKit, space: PhysicsDirectSpaceState3D) -> void:
 		k.block("stone", Vector3(YARD_X - 0.6, FY - 0.8, float(sg[0]) + 0.1), Vector3(YARD_X, maxf(float(sg[1]) - 0.2, FY + 0.6), float(sg[0]) + 0.7), true, 0.8)
 
 
-static func _o(base: Dictionary, at: float) -> Dictionary:
-	var d := base.duplicate()
-	d["at"] = at
-	return d
-
-
-## Straight wall a->b (floor level, outer face on the a-b line, thickness inward), `h` tall,
-## with rectangular openings {at (centre, m from a), w, sill, top, glow?, door?}.
-func _wall(k: OssKit, key: String, a: Vector3, b: Vector3, t: float, h: float, openings: Array, lintel := 0.18) -> void:
-	var along := (b - a).normalized()
-	var inward := along.cross(Vector3.UP).normalized()
-	var length := a.distance_to(b)
-	var bas := Basis(along, Vector3.UP, inward)
-	var seg := func(x0: float, x1: float, y0: float, y1: float) -> void:
-		if x1 - x0 < 0.01 or y1 - y0 < 0.01:
-			return
-		var c := a + along * ((x0 + x1) * 0.5) + Vector3.UP * ((y0 + y1) * 0.5) + inward * (t * 0.5)
-		k.box(key, c, Vector3(x1 - x0, y1 - y0, t), bas, true)
-	var cursor := 0.0
-	var ops := openings.duplicate()
-	ops.sort_custom(func(p, q): return float(p.at) < float(q.at))
-	for o: Dictionary in ops:
-		var x0: float = float(o.at) - float(o.w) * 0.5
-		var x1: float = float(o.at) + float(o.w) * 0.5
-		seg.call(cursor, x0, 0.0, h)
-		seg.call(x0, x1, 0.0, float(o.sill))
-		seg.call(x0, x1, float(o.top), h)
-		var mid := a + along * float(o.at)
-		if lintel > 0.0:
-			k.box(key, mid + Vector3.UP * (float(o.top) + 0.12) + inward * (t * 0.5), Vector3(float(o.w) + 0.4, 0.24, t + 0.06), bas, false, 0.78)
-			if float(o.sill) > 0.0:
-				k.box(key, mid + Vector3.UP * (float(o.sill) - 0.04) + inward * (t * 0.5 - 0.05), Vector3(float(o.w) + 0.2, 0.08, t + 0.1), bas, false, 0.82)
-		else:
-			for s: float in [-1.0, 1.0]:                # timber window frame
-				k.box("wood", mid + along * (s * (float(o.w) * 0.5 + 0.04)) + Vector3.UP * ((float(o.sill) + float(o.top)) * 0.5) - inward * 0.02, Vector3(0.1, float(o.top) - float(o.sill) + 0.16, t + 0.06), bas, false, 0.7)
-			k.box("wood", mid + Vector3.UP * (float(o.sill) - 0.04) - inward * 0.02, Vector3(float(o.w) + 0.2, 0.09, t + 0.12), bas, false, 0.7)
-		if o.get("glow", false):
-			var pc := mid + inward * (t * 0.6) + Vector3.UP * ((float(o.sill) + float(o.top)) * 0.5)
-			var hw := along * (float(o.w) * 0.5)
-			var hh := Vector3.UP * ((float(o.top) - float(o.sill)) * 0.5)
-			# its own surface (glow#pane): lit from the street, seen through from inside (_panes_one_sided)
+## Each window's lit pane (its own surface, glow#pane: lit from the street, seen through from inside by _panes_one_sided); the walls,
+## frames and leaded lights round it are the shell model's, at the same openings as tavern_shell.py's.
+func _panes(k: OssKit) -> void:
+	var win := Vector3(1.0, 1.0, 2.2)               # w, sill, top
+	var up := Vector3(0.9, 0.7, 1.8)
+	var uy := FY + H1 + 0.42
+	var ux0 := X0 - JET
+	var ux1 := X1 + JET
+	var uz0 := Z0 - JET
+	var uz1 := Z1 + JET
+	var runs := [
+		[Vector3(X0, FY, Z0), Vector3(X1, FY, Z0), T, win, [1.8, 4.8, 10.6, 13.6]],
+		[Vector3(X1, FY, Z1), Vector3(X0, FY, Z1), T, win, [2.2, 5.6, 10.4, 13.8]],
+		[Vector3(X0, FY, Z1), Vector3(X0, FY, Z0), T, win, [2.2, 6.8]],
+		[Vector3(ux0, uy, uz0), Vector3(ux1, uy, uz0), 0.22, up, [2.4, 5.6, 8.8, 12.0, 14.8]],
+		[Vector3(ux1, uy, uz1), Vector3(ux0, uy, uz1), 0.22, up, [3.0, 6.5, 10.2, 13.7]],
+		[Vector3(ux0, uy, uz1), Vector3(ux0, uy, uz0), 0.22, up, [2.8, 7.0]]]
+	for r: Array in runs:
+		var a: Vector3 = r[0]
+		var along := ((r[1] as Vector3) - a).normalized()
+		var inward := along.cross(Vector3.UP).normalized()
+		var sp: Vector3 = r[3]
+		for at: float in r[4]:
+			var pc := a + along * at + inward * (float(r[2]) * 0.6) + Vector3.UP * ((sp.y + sp.z) * 0.5)
+			var hw := along * (sp.x * 0.5)
+			var hh := Vector3.UP * ((sp.z - sp.y) * 0.5)
 			k.quad("glow#pane", pc - hw - hh, pc + hw - hh, pc + hw + hh, pc - hw + hh, -inward, false, 0.42)
-			# leaded lights: a mullion, a transom, and a lattice of thin cames
-			var hgt := float(o.top) - float(o.sill)
-			k.box("iron", pc - inward * 0.02, Vector3(0.06, hgt, 0.06), bas, false, 0.5)
-			k.box("iron", pc - inward * 0.02 + Vector3.UP * (hgt * 0.12), Vector3(float(o.w), 0.06, 0.06), bas, false, 0.5)
-			for q in 5:
-				var f := (float(q) + 0.5) / 5.0 - 0.5
-				k.box("iron", pc - inward * 0.025 + Vector3.UP * (f * hgt), Vector3(float(o.w), 0.02, 0.02), bas, false, 0.4)
-			for q: float in [-0.25, 0.25]:
-				k.box("iron", pc - inward * 0.025 + along * (q * float(o.w)), Vector3(0.02, hgt, 0.02), bas, false, 0.4)
-		if o.get("door", false):
-			# heavy plank door standing open inward, hinged on the left jamb
-			var hinge := a + along * x0 + inward * (t + 0.03)
-			var leaf := Basis(Vector3.UP, deg_to_rad(-100.0)) * bas
-			k.box("wood", hinge + leaf.x * (float(o.w) * 0.5) + Vector3.UP * (float(o.top) * 0.5), Vector3(float(o.w) - 0.05, float(o.top) - 0.05, 0.09), leaf, true, 0.8)
-			for yy: float in [0.5, 2.0]:
-				k.box("iron", hinge + leaf.x * (float(o.w) * 0.45) + Vector3.UP * yy - leaf.z * 0.05, Vector3(float(o.w) * 0.85, 0.06, 0.02), leaf, false)
-			k.box("stone", mid + Vector3.UP * 0.03 + inward * (t * 0.5), Vector3(float(o.w), 0.06, t + 0.2), bas, false, 0.75)   # threshold
-		cursor = x1
-	seg.call(cursor, length, 0.0, h)
-
-
-## Close-studded frame proud of a plaster wall: posts every ~1.1 m, rails, and K-braces.
-func _timber_frame(k: OssKit, a: Vector3, b: Vector3, h: float, out: Vector3) -> void:
-	var along := (b - a).normalized()
-	var length := a.distance_to(b)
-	var bas := Basis(along, Vector3.UP, out.normalized())
-	var face := out.normalized() * 0.03
-	var n := maxi(2, roundi(length / 1.1))
-	for i in n + 1:
-		var x := length * float(i) / float(n)
-		k.box("wood", a + along * x + Vector3.UP * (h * 0.5) + face, Vector3(0.16, h, 0.06), bas, false, 0.72)
-	k.box("wood", a + along * (length * 0.5) + Vector3.UP * (h - 0.08) + face, Vector3(length, 0.16, 0.07), bas, false, 0.7)
-	k.box("wood", a + along * (length * 0.5) + Vector3.UP * 0.55 + face, Vector3(length, 0.1, 0.06), bas, false, 0.74)
-	for i in [0, n - 1]:
-		var x0 := length * float(i) / float(n)
-		var x1 := length * float(i + 1) / float(n)
-		var p0 := a + along * x0 + Vector3.UP * 0.6
-		var p1 := a + along * x1 + Vector3.UP * (h - 0.15)
-		if i != 0:
-			p0 = a + along * x1 + Vector3.UP * 0.6
-			p1 = a + along * x0 + Vector3.UP * (h - 0.15)
-		var d := p1 - p0
-		var ang := atan2(d.y, d.dot(along))
-		k.box("wood", (p0 + p1) * 0.5 + face, Vector3(d.length(), 0.14, 0.06), bas * Basis(Vector3.BACK, ang), false, 0.7)
 
 
 func _interior(k: OssKit) -> void:

@@ -26,6 +26,7 @@ const MESH_R := 24.0
 const WALL_KEEP := 4.5                 ## metres a crystal keeps from the March Wall's line (the wall is 3 m through)
 const RAYS := 4                        ## long crystals lying out across the pans
 const HEART_H := 16.5                  ## the heart over the floor (8.7 m over the shelf: looked up at, not into)
+const CRUST_TEX := "res://art/textures/r37_stone_albedo.png"   ## the grain of the fused glass, the frost and the crust (tiling stone)
 const PROBE_LAYER := 1 << 30           ## stand-in bodies (nothing else uses it; freed after)
 
 var space: PhysicsDirectSpaceState3D
@@ -194,6 +195,7 @@ func _glass() -> int:
 	sh.code = Shaders.GLASS
 	sm.shader = sh
 	sm.set_shader_parameter("centre", Vector3(C.x, g0, C.y))
+	sm.set_shader_parameter("crust_tex", load(CRUST_TEX))
 	sm.set_shader_parameter("heart", heart)
 	var mi := MeshInstance3D.new()
 	mi.name = "Glass"
@@ -304,6 +306,8 @@ func _glass_mat(shader_code: String, strength := 1.0) -> ShaderMaterial:
 	sm.set_shader_parameter("heart", heart)
 	sm.set_shader_parameter("strength", strength)
 	sm.set_shader_parameter("moon", moon)
+	if shader_code == Shaders.CRYSTAL:
+		sm.set_shader_parameter("crust_tex", load(CRUST_TEX))
 	return sm
 
 
