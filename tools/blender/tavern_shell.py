@@ -23,6 +23,7 @@ import bmesh
 from mathutils import Vector, Matrix
 import polish_lib as PL
 import r37_west as W
+import masonry_lib as ML
 
 args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 PREVIEW = args[args.index("--preview") + 1] if "--preview" in args else ""
@@ -79,7 +80,7 @@ def col_slate(co):
     return (v * 0.92, v * 0.96, v, 1.0)
 
 
-COL = {"stone": col_stone, "daub": col_daub, "timber": col_timber, "iron": col_iron, "slate": col_slate}
+COL = {"hewn": col_stone, "daub": col_daub, "timber": col_timber, "iron": col_iron, "slate": col_slate}
 
 
 # ------------------------------------------------------------------------------------------ boxes
@@ -133,6 +134,30 @@ def solid_o(c, ex, ey, ez, size):
     COLSOL.append((Vector(c), (ex, ey, ez, size), "o"))
 
 
+MAS = ML.Mason(34011)
+
+
+def mason_wall(a, b, t, h, openings):
+    """The ground storey's wall as coursed masonry: a recessed mortared core and dressed, chamfered, slightly warped facing stones
+    in courses of varied length (a rough third of them closers), cut to the window and door openings, whose reveals are stones too."""
+    a, b = Vector(a), Vector(b)
+    along = (b - a).normalized()
+    inward = along.cross(Vector((0, 1, 0))).normalized()
+    ca, cb = a + inward * (t * 0.5), b + inward * (t * 0.5)
+
+    def bl(v):
+        return (v.x - OX, -(v.z - OZ))
+    F = ML.Flat(bl(ca), bl(cb), 0.0)
+    ops = [(o["at"] - o["w"] * 0.5, o["at"] + o["w"] * 0.5, o["sill"], o["top"]) for o in openings]
+
+    def solid(u, v):
+        for (u0, u1, v0, v1) in ops:
+            if u0 < u < u1 and v0 < v < v1:
+                return False
+        return True
+    MAS.wall(F, t * 0.5 - 0.045, h, solid, random.Random(int(a.x * 7 + a.z * 13)), ch=0.4, blk=(0.6, 1.25), dress_ends=False)
+
+
 # ------------------------------------------------------------------------------------------ a wall with openings (tavern.gd _wall)
 
 def wall(key, a, b, t, h, openings, lintel=0.18, quoin_ends=False):
@@ -151,21 +176,17 @@ def wall(key, a, b, t, h, openings, lintel=0.18, quoin_ends=False):
             solid_o(c, along, Vector((0, 1, 0)), inward, (u1 - u0, v1 - v0, d1 - d0))
 
     def piece(u0, u1, v0, v1):
-        """A run of wall: the core, and on a stone wall a skin of proud dressed stones (courses) on its outer face."""
-        seg(u0, u1, v0, v1, 0.0, t, 0.0, 0.0, True)
-        if key == "stone":
-            y = v0
-            ci = 0
-            while y < v1 - 0.05:
-                ch = min(RND.uniform(0.26, 0.42), v1 - y)
-                x = u0 + (0.0 if ci % 2 == 0 else RND.uniform(0.2, 0.5))
-                while x < u1 - 0.05:
-                    sw = min(RND.uniform(0.5, 1.15), u1 - x)
-                    if RND.random() < 0.33 and sw > 0.25 and ch > 0.12:       # a third of the stones stand proud: the wall's relief
-                        seg(x + 0.015, x + sw - 0.015, y + 0.015, y + ch - 0.015, -RND.uniform(0.02, 0.05), 0.1, 0.0, 0.012, False)
-                    x += sw
-                y += ch
-                ci += 1
+        """A run of wall. The solids are the old kit's boxes (the collision proxy is unchanged); a dressed-stone wall is laid by masonry_lib
+        (mason_wall, below); a plaster panel is set back 0.07 m behind the timber frame's face."""
+        if u1 - u0 < 0.01 or v1 - v0 < 0.01:
+            return
+        c = a + along * ((u0 + u1) * 0.5) + Vector((0, 1, 0)) * ((v0 + v1) * 0.5) + inward * (t * 0.5)
+        solid_o(c, along, Vector((0, 1, 0)), inward, (u1 - u0, v1 - v0, t))
+        if key != "hewn":
+            seg(u0, u1, v0, v1, 0.07 if key == "daub" else 0.0, t)
+
+    if key == "hewn":
+        mason_wall(a, b, t, h, openings)
 
     cursor = 0.0
     for o in sorted(openings, key=lambda q: q["at"]):
@@ -215,7 +236,7 @@ def wall(key, a, b, t, h, openings, lintel=0.18, quoin_ends=False):
                 obox("timber", lc + lx * u - lz * 0.055, lx, Vector((0, 1, 0)), lz, (0.09, o["top"] - 0.2, 0.025), 0.006)
             for yy in (0.5, 2.0):
                 obox("iron", hinge + lx * (o["w"] * 0.45) + Vector((0, 1, 0)) * yy - lz * 0.05, lx, Vector((0, 1, 0)), lz, (o["w"] * 0.85, 0.06, 0.025), 0.006)
-            seg(x0, x1, 0.0, 0.06, -0.1, t + 0.2, 0.01, 0.004, False, "stone")       # the threshold
+            seg(x0, x1, 0.0, 0.06, -0.1, t + 0.2, 0.01, 0.004, False, "hewn")       # the threshold
             # door frame: jambs and a timber head
             seg(x0 - 0.12, x0, 0.0, o["top"] + 0.1, -0.02, t + 0.04, 0.01, 0.004, False, "timber")
             seg(x1, x1 + 0.12, 0.0, o["top"] + 0.1, -0.02, t + 0.04, 0.01, 0.004, False, "timber")
@@ -235,20 +256,20 @@ def ground_storey():
         d["at"] = at
         return d
     door = {"at": DOOR_X - X0, "w": DOOR[0], "sill": 0.0, "top": DOOR[1], "door": True}
-    wall("stone", (X0, y0, Z0), (X1, y0, Z0), T, H1, [o(win, 1.8), o(win, 4.8), o(win, 10.6), o(win, 13.6), door])
-    wall("stone", (X1, y0, Z1), (X0, y0, Z1), T, H1, [o(win, 2.2), o(win, 5.6), o(win, 10.4), o(win, 13.8)])
-    wall("stone", (X0, y0, Z1), (X0, y0, Z0), T, H1, [o(win, 2.2), o(win, 6.8)])
-    wall("stone", (X1, y0, Z0), (X1, y0, Z1), T, H1, [])
+    wall("hewn", (X0, y0, Z0), (X1, y0, Z0), T, H1, [o(win, 1.8), o(win, 4.8), o(win, 10.6), o(win, 13.6), door])
+    wall("hewn", (X1, y0, Z1), (X0, y0, Z1), T, H1, [o(win, 2.2), o(win, 5.6), o(win, 10.4), o(win, 13.8)])
+    wall("hewn", (X0, y0, Z1), (X0, y0, Z0), T, H1, [o(win, 2.2), o(win, 6.8)])
+    wall("hewn", (X1, y0, Z0), (X1, y0, Z1), T, H1, [])
     # the plinth: a splayed course at the foot (below it the kit's foundation), and a string course at the storey's top
     for (a, b, out) in (((X0, Z0), (X1, Z0), Vector((0, 0, -1))), ((X0, Z1), (X1, Z1), Vector((0, 0, 1)))):
         pass
     for (lo, hi) in (((X0 - 0.07, y0 - 0.1, Z0 - 0.07), (X1 + 0.07, y0 + 0.32, Z0 + 0.04)), ((X0 - 0.07, y0 - 0.1, Z1 - 0.04), (X1 + 0.07, y0 + 0.32, Z1 + 0.07)),
                      ((X0 - 0.07, y0 - 0.1, Z0), (X0 + 0.04, y0 + 0.32, Z1)), ((X1 - 0.04, y0 - 0.1, Z0), (X1 + 0.07, y0 + 0.32, Z1))):
-        abox("stone", lo, hi, 0.04, 0.008)
+        abox("hewn", lo, hi, 0.04, 0.008)
     sy = y0 + H1 - 0.28
     for (lo, hi) in (((X0 - 0.06, sy, Z0 - 0.06), (X1 + 0.06, sy + 0.22, Z0 + 0.02)), ((X0 - 0.06, sy, Z1 - 0.02), (X1 + 0.06, sy + 0.22, Z1 + 0.06)),
                      ((X0 - 0.06, sy, Z0), (X0 + 0.02, sy + 0.22, Z1)), ((X1 - 0.02, sy, Z0), (X1 + 0.06, sy + 0.22, Z1))):
-        abox("stone", lo, hi, 0.03, 0.008)
+        abox("hewn", lo, hi, 0.03, 0.008)
     # quoins: larger corner stones, alternating (tavern.gd's)
     for c in ((X0, Z0), (X1, Z0), (X0, Z1), (X1, Z1)):
         y = y0 - 0.2
@@ -256,7 +277,7 @@ def ground_storey():
         while y < y0 + H1 - 0.2:
             lx = 0.5 if i % 2 == 0 else 0.3
             lz = 0.3 if i % 2 == 0 else 0.5
-            abox("stone", (c[0] - (T + lx) * 0.5, y, c[1] - (T + lz) * 0.5), (c[0] + (T + lx) * 0.5, y + 0.34, c[1] + (T + lz) * 0.5), 0.045, 0.012)
+            abox("hewn", (c[0] - (T + lx) * 0.5, y, c[1] - (T + lz) * 0.5), (c[0] + (T + lx) * 0.5, y + 0.34, c[1] + (T + lz) * 0.5), 0.045, 0.012)
             y += 0.38
             i += 1
 
@@ -390,11 +411,11 @@ def roof():
 def chimney():
     cb = FY + 0.3
     ry = FY + H1 + H2 + 3.6
-    abox("stone", (CHIM[0], cb, CHIM[1]), (CHIM[2], ry + 1.3, CHIM[3]), 0.05, 0.01)
+    abox("hewn", (CHIM[0], cb, CHIM[1]), (CHIM[2], ry + 1.3, CHIM[3]), 0.05, 0.01)
     solid((CHIM[0], cb, CHIM[1]), (CHIM[2], ry + 1.3, CHIM[3]))
     for yy in (FY + 2.1, FY + 4.4, ry - 0.2):                                         # weathering offsets up the stack
-        abox("stone", (CHIM[0] - 0.06, yy, CHIM[1] - 0.06), (CHIM[2] + 0.06, yy + 0.18, CHIM[3] + 0.06), 0.03, 0.008)
-    abox("stone", (CHIM[0] - 0.1, ry + 1.1, CHIM[1] - 0.1), (CHIM[2] + 0.1, ry + 1.35, CHIM[3] + 0.1), 0.04, 0.008)
+        abox("hewn", (CHIM[0] - 0.06, yy, CHIM[1] - 0.06), (CHIM[2] + 0.06, yy + 0.18, CHIM[3] + 0.06), 0.03, 0.008)
+    abox("hewn", (CHIM[0] - 0.1, ry + 1.1, CHIM[1] - 0.1), (CHIM[2] + 0.1, ry + 1.35, CHIM[3] + 0.1), 0.04, 0.008)
     cx, cz = (CHIM[0] + CHIM[2]) * 0.5, (CHIM[1] + CHIM[3]) * 0.5
     for o in (-0.35, 0.35):                                                          # the iron pots
         abox("iron", (cx - 0.14, ry + 1.35, cz + o - 0.14), (cx + 0.14, ry + 1.9, cz + o + 0.14), 0.03, 0.005)
@@ -423,13 +444,91 @@ def collision():
     return ob
 
 
+def textured_preview(objs):
+    """Cycles stills as the game will draw them: each object's set image (art/textures/r37_<set>_albedo.png, the WestKit set) tiled by the
+    model's own UVs, multiplied by the vertex colour, with the set's normal map (hewn at the game's 0.45)."""
+    sc = bpy.context.scene
+    sc.render.engine = 'CYCLES'
+    sc.cycles.device = 'CPU'
+    sc.cycles.samples = 28
+    sc.cycles.use_denoising = True
+    sc.world = bpy.data.worlds.new("w")
+    sc.world.use_nodes = True
+    sc.world.node_tree.nodes["Background"].inputs[0].default_value = (0.1, 0.12, 0.18, 1)
+    tex = os.path.join(W.ROOT, "art", "textures") if hasattr(W, "ROOT") else os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "art", "textures")
+    mats = {}
+    for o in objs:
+        setn = o.name.split("__")[-1]
+        if setn not in mats:
+            m = bpy.data.materials.new("pv_" + setn)
+            m.use_nodes = True
+            nt = m.node_tree
+            bsdf = nt.nodes["Principled BSDF"]
+            vc = nt.nodes.new("ShaderNodeVertexColor")
+            vc.layer_name = "Col"
+            alb = os.path.join(tex, "r37_%s_albedo.png" % setn)
+            if os.path.exists(alb):
+                img = nt.nodes.new("ShaderNodeTexImage")
+                img.image = bpy.data.images.load(alb)
+                mul = nt.nodes.new("ShaderNodeMixRGB")
+                mul.blend_type = 'MULTIPLY'
+                mul.inputs[0].default_value = 1.0
+                nt.links.new(img.outputs[0], mul.inputs[1])
+                nt.links.new(vc.outputs[0], mul.inputs[2])
+                nt.links.new(mul.outputs[0], bsdf.inputs["Base Color"])
+                nrm = os.path.join(tex, "r37_%s_normal.png" % setn)
+                if os.path.exists(nrm):
+                    ni = nt.nodes.new("ShaderNodeTexImage")
+                    ni.image = bpy.data.images.load(nrm)
+                    ni.image.colorspace_settings.name = 'Non-Color'
+                    nm = nt.nodes.new("ShaderNodeNormalMap")
+                    nm.inputs[0].default_value = 0.45 if setn == "hewn" else 1.0
+                    nt.links.new(ni.outputs[0], nm.inputs[1])
+                    nt.links.new(nm.outputs[0], bsdf.inputs["Normal"])
+            else:
+                nt.links.new(vc.outputs[0], bsdf.inputs["Base Color"])
+            bsdf.inputs["Roughness"].default_value = 0.85
+            mats[setn] = m
+        o.data.materials.clear()
+        o.data.materials.append(mats[setn])
+    bpy.ops.mesh.primitive_plane_add(size=120, location=(0, 0, -0.3))
+    g = bpy.context.active_object
+    gm = bpy.data.materials.new("g")
+    gm.use_nodes = True
+    gm.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (0.1, 0.11, 0.07, 1)
+    g.data.materials.append(gm)
+    for n, rot, e, c in (("moon", (math.radians(50), 0, math.radians(215)), 4.0, (0.7, 0.78, 1.0)), ("lamp", (math.radians(75), 0, math.radians(140)), 1.4, (1.0, 0.8, 0.55))):
+        ld = bpy.data.lights.new(n, 'SUN')
+        ld.energy = e
+        ld.color = c
+        lo = bpy.data.objects.new(n, ld)
+        lo.rotation_euler = rot
+        sc.collection.objects.link(lo)
+    cd = bpy.data.cameras.new("cam")
+    cam = bpy.data.objects.new("cam", cd)
+    sc.collection.objects.link(cam)
+    sc.camera = cam
+    cd.clip_end = 400
+    views = [("door_3m", (-1.6, 7.7, 1.7), (0.0, 4.6, 1.5), 32), ("wall_3m", (-5.0, 7.6, 1.8), (-5.0, 4.6, 1.6), 30), ("corner_3m", (-10.4, 8.6, 1.9), (-7.6, 4.8, 1.7), 30),
+             ("jetty_3m", (-3.0, 7.9, 1.2), (-3.0, 4.6, 3.4), 30), ("gable_3m", (-11.8, 0.0, 2.0), (-8.0, 0.0, 2.2), 30),
+             ("front_30m", (6.0, 34.0, 6.0), (0.0, 0.0, 3.5), 40), ("back_30m", (-8.0, -33.0, 6.0), (0.0, 0.0, 3.5), 40)]
+    for name, loc, tgt, lens in views:
+        cam.location = Vector(loc)
+        cam.rotation_euler = (Vector(tgt) - Vector(loc)).to_track_quat('-Z', 'Y').to_euler()
+        cd.lens = lens
+        sc.render.resolution_x, sc.render.resolution_y = 1100, 700
+        sc.render.filepath = os.path.join(PREVIEW, name + ".png")
+        bpy.ops.render.render(write_still=True)
+
+
 def build():
     W.reset()
     ground_storey()
     upper_storey()
     roof()
     chimney()
-    objs = PL.finish(P, "Tavern", uv_tile={"stone": 3.0, "daub": 2.5, "timber": 2.0, "iron": 2.0, "slate": 1.5})
+    objs = PL.finish(P, "Tavern", uv_tile={"hewn": 1.9, "daub": 2.5, "timber": 2.0, "iron": 2.0, "slate": 1.5})
+    objs = objs + MAS.objects("TavernMasonry")
     col = collision()
     allobj = objs + [col]
     tot = sum(len(p.vertices) - 2 for o in objs for p in o.data.polygons)
@@ -440,9 +539,7 @@ def build():
     if PREVIEW:
         os.makedirs(PREVIEW, exist_ok=True)
         col.hide_render = True
-        vis = objs
-        W.preview(vis, "tavern", [((-1.0, 9.5, 1.6), (0.0, 4.6, 1.6), 38), ((-3.2, 8.0, 3.2), (-2, 4.6, 3.0), 40), ((15.0, 24.0, 4.0), (0, 0, 3.5), 35),
-                                  ((-10, 24, 5.0), (0, 0, 4.0), 35), ((34, 24, 9), (0, 0, 4.5), 40), ((0, -30, 7), (0, 0, 4.5), 36), ((-26, 9, 8), (0, 0, 4.5), 40)])
+        textured_preview(objs)
 
 
 build()
