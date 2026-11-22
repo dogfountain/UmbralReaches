@@ -18,7 +18,7 @@ lead runs the one suite).
 - [x] built: the remaining per-piece draws merged where nothing seen changes (F2, F3; the flora's are not: below)
 - [x] built: nothing processes for nothing (F4-F6), and two costs the conversion brought (F7, F8)
 - [x] parse check (1030 scripts, 0 bad), `tools/lint.sh` clean, a headless import for the new class and uids
-- [x] the look: A/B frames at eight views, master and branch (`shots/`)
+- [x] the look: A/B frames at eight views, master and branch (`--shots=`)
 - [x] measured once: master and this branch back to back, the plain tour + `--loading`, vsync off (`final/`)
 - [x] the repeat of the four views on the final code (F7, F8 built after the measured run), both builds alternating
 - [ ] tests: not run here (the lead runs the one suite); new `zz/static_draws_test` in the fast tier
@@ -118,7 +118,7 @@ Village 63-67, the camp kits ~20-27 each, the wonders' kits (WardensTower, Titan
 - Draws (census totals): 1631 -> 1616, 1602 -> 1597, 1667 -> 1660, 1706 -> 1699: the merges' new roots and the
   MultiMesh merge take 5-15 draws a view; the rest is the flora (242-745 rows a view) and the places' own (below).
 
-## The look (`shots/`: `--shots=` at eight views, master's build and this branch, the frame at each window's end)
+## The look (`--shots=` at eight views, master's build and this branch, the frame at each window's end; looked at, then deleted)
 
 r_spawn_west, r_orchard_save, t_reedholm, r_downs_w_n, r_thorn_deep, t_lastlight, r37_marches, fr_kings_barrows: the
 same frames but for what moves (villagers, birds, moths, fireflies, the narration line). The flora's thinning and far
