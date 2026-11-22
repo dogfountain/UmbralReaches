@@ -193,6 +193,7 @@ func _pump(boot: bool) -> void:
 	for j: Array in drawn:
 		if j.size() < 5:
 			j.append(_glyph_list(j[0]))     # (the render thread gets its own list: nothing here is shared with it)
+			j.append(0)                      # how far the fill got (a slice stops between glyphs)
 	var ci := _ci
 	var box := _box
 	var ts := _ts
@@ -201,43 +202,57 @@ func _pump(boot: bool) -> void:
 	_sent = Engine.get_process_frames()
 	RenderingServer.call_on_render_thread(func() -> void:
 		var s0 := Time.get_ticks_usec()
+		var end := s0 + limit
 		var rest: Array = []
+		var done := 0
 		for j: Array in drawn:
-			if Time.get_ticks_usec() - s0 > limit:
+			if Time.get_ticks_usec() > end:
 				rest.append(j)
-			elif int(j[3]) == 0:
-				GlyphWarm.raster_job(ts, j)
+				continue
+			var at := GlyphWarm.raster_job(ts, j, end) if int(j[3]) == 0 else GlyphWarm.draw_job(ts, ci, j, end)
+			if at < 0:
+				done += 1
 			else:
-				GlyphWarm.draw_job(ts, ci, j)
+				j[5] = at
+				rest.append(j)
 		RenderingServer.canvas_item_clear(ci)
-		box[0] = [rest, Time.get_ticks_usec() - s0, drawn.size() - rest.size()])
+		box[0] = [rest, Time.get_ticks_usec() - s0, done])
 
 
 ## On the render thread: every glyph of the job's cache drawn once at each quarter-pixel offset (the subpixel copies small
-## sizes keep), so each is rasterized and its atlas uploaded here.
-static func draw_job(ts: TextServer, ci: RID, j: Array) -> void:
+## sizes keep), so each is rasterized and its atlas uploaded here; from glyph j[5] until `end` (µs). The glyph to go on
+## from, or -1 when the cache is full (each new glyph uploads its whole atlas, a large size's up to 2 MB: a whole cache in
+## one go held a frame in play).
+static func draw_job(ts: TextServer, ci: RID, j: Array, end: int) -> int:
 	var glyphs: PackedInt32Array = j[4]
 	var rid: RID = j[0]
 	var size: int = j[1]
 	var outline: int = j[2]
 	var os := float(j[3]) / 64.0
-	for g in glyphs:
+	for k in range(int(j[5]), glyphs.size()):
+		if Time.get_ticks_usec() > end:
+			return k
+		var g := glyphs[k]
 		for q in 4:
 			var at := Vector2(0.25 * q, float(size))
 			if outline > 0:
 				ts.font_draw_glyph_outline(rid, ci, size, outline, at, g, Color.WHITE, os)
 			else:
 				ts.font_draw_glyph(rid, ci, size, at, g, Color.WHITE, os)
+	return -1
 
 
 ## On the render thread: a 1x size's glyphs rasterized into its cache (each subpixel copy), not uploaded: its first draw
 ## uploads the atlas once.
-static func raster_job(ts: TextServer, j: Array) -> void:
+static func raster_job(ts: TextServer, j: Array, end: int) -> int:
 	var rid: RID = j[0]
 	var sz := Vector2i(int(j[1]), int(j[2]))
-	for i in CHARS.length():
+	for i in range(int(j[5]), CHARS.length()):
+		if Time.get_ticks_usec() > end:
+			return i
 		var c := CHARS.unicode_at(i)
 		ts.font_render_range(rid, sz, c, c)
+	return -1
 
 
 func _glyph_list(rid: RID) -> PackedInt32Array:
