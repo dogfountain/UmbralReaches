@@ -275,8 +275,8 @@ func _dress(d, i: int) -> void:
 			d.water(-8.0, 8.0, 9.8, 25.0, 0.5)
 			d.water(-5.5, 5.5, 25.8, 36.0, 0.5)
 			for j in 14:
-				d.k.kit.box("cave", d.p(0.5 * sin(float(j)), 0.3, 2.0 + 2.4 * float(j)), Vector3(1.3, 0.8, 1.2), Basis(Vector3.UP, float(j)), true, 0.85)
-			d.k.kit.box("cave", find_pos + Vector3.UP * 0.4, Vector3(3.0, 0.9, 2.6), d.basis(), true, 0.9)
+				d.k.kit.box("cave", d.p(0.5 * sin(float(j)), 0.0, 2.0 + 2.4 * float(j)), Vector3(1.3, 0.8, 1.2), Basis(Vector3.UP, float(j)), true, 0.85)      # (stepping stones 0.4 m high: 0.7 was more than a step)
+			d.k.kit.box("cave", find_pos, Vector3(3.0, 0.8, 2.6), d.basis(), true, 0.9)
 		4:
 			for j in 16:
 				var q: Vector3 = d.p(-7.8 if j % 2 == 0 else 7.8, 0.6 + 3.5 * rng.randf(), 10.5 + 14.0 * rng.randf())
@@ -286,7 +286,7 @@ func _dress(d, i: int) -> void:
 			for j in 5:
 				var cp: Vector3 = d.p(-3.0 + 1.5 * float(j), 0.0, 27.0 + rng.randf() * 7.0)
 				d.k.tube("dark", cp, cp + Vector3.UP * rng.randf_range(2.0, 4.5), 0.5, 0.45, 6, true, 0.6)
-			d.k.kit.box("cave", find_pos + Vector3.UP * 0.5, Vector3(2.6, 1.0, 2.2), d.basis(), true, 0.9)
+			d.k.kit.box("cave", find_pos, Vector3(2.6, 0.8, 2.2), d.basis(), true, 0.9)
 		5:
 			for j in 60:
 				var q: Vector3 = d.p(rng.randf_range(-7.0, 7.0), 0.15 + 0.4 * rng.randf(), rng.randf_range(10.5, 24.5))
@@ -306,5 +306,5 @@ func _dress(d, i: int) -> void:
 			for j in 8:
 				var a := TAU * float(j) / 8.0
 				d.k.kit.box("chalk", find_pos + Vector3(cos(a) * 2.4, 0.3, sin(a) * 2.4), Vector3(0.8, 0.14, 0.6), Basis(Vector3.UP, a), false, 0.9)
-	d.k.chest("cave_%d_find" % i, "iron", find_pos + Vector3(0.0, 1.0 if i in [0, 3, 4] else 0.1, 0.0), atan2(-d.fwd.x, -d.fwd.z), loot)
+	d.k.chest("cave_%d_find" % i, "iron", find_pos + Vector3(0.0, 0.5 if i in [0, 3, 4] else 0.1, 0.0), atan2(-d.fwd.x, -d.fwd.z), loot)
 	d.lamp(0.0, 3.8, 32.0, 1.0, 9.0)

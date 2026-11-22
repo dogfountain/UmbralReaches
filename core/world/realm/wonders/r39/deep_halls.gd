@@ -154,9 +154,9 @@ func _rooms(d, hall_h: float, hidden := true) -> void:
 
 
 func _end_chest(d, tier: String, id: String, loot: Dictionary) -> void:
-	d.blk(d.trim, -3.0, 3.0, 38.0, 42.0, 0.0, 0.6, 0.9)
-	d.blk(d.wall, -2.3, 2.3, 38.6, 41.4, 0.6, 1.0, 0.95)
-	d.k.chest(id, tier, d.p(0.0, 1.0, 40.2), atan2(-d.fwd.x, -d.fwd.z), loot)
+	d.blk(d.trim, -3.0, 3.0, 38.0, 42.0, 0.0, 0.4, 0.9)      # (connection check: the dais steps are 0.4 m: 0.6 was more than the wanderer's step)
+	d.blk(d.wall, -2.3, 2.3, 38.6, 41.4, 0.4, 0.8, 0.95)
+	d.k.chest(id, tier, d.p(0.0, 0.8, 40.2), atan2(-d.fwd.x, -d.fwd.z), loot)
 
 
 ## The hidden room: reached through a doorway half-hidden behind a leaning slab and rubble in the end room's east wall.
@@ -212,8 +212,8 @@ func _crypt(d, spec: Dictionary) -> void:
 	d.k.kit.box("wood_big", d.p(11.0, 0.5, 16.5), Vector3(3.0, 0.9, 1.2), d.basis(), true, 0.8)
 	d.lamp(11.0, 2.8, 16.5, 0.9, 8.0)
 	# the crypt: a dais with the king's tomb, braziers, the reliquary chest, the hidden room's door
-	d.blk(d.trim, -4.0, 4.0, 33.0, 37.5, 0.0, 0.5, 0.9)
-	d.blk(d.trim, -1.6, 1.6, 33.8, 36.7, 0.5, 1.4, 0.92)
+	d.blk(d.trim, -4.0, 4.0, 33.0, 37.5, 0.0, 0.4, 0.9)
+	d.blk(d.trim, -1.6, 1.6, 33.8, 36.7, 0.4, 1.4, 0.92)
 	d.k.kit.box(d.wall, d.p(0.0, 1.7, 35.2), Vector3(1.2, 0.6, 2.4), d.basis(), true, 0.98)
 	for s: float in [-1.0, 1.0]:
 		d.column(s * 5.6, 33.0, 6.4, 0.5)
@@ -240,7 +240,9 @@ func _cistern(d, spec: Dictionary) -> void:
 	# the plank walk down the middle: boards on piles above the water
 	for i in 11:
 		var v := 9.2 + 2.0 * float(i)
-		d.blk("wood_big", -1.1, 1.1, v, v + 1.9, 0.78, 0.95, 0.8)
+		# the walk steps up from the floor and down again (connection check: its first board stood 0.95 m over the floor, more than a step)
+		var top := 0.95 if i >= 2 and i <= 8 else (0.4 if i == 0 or i == 10 else 0.68)
+		d.blk("wood_big", -1.1, 1.1, v, v + 1.9, 0.0 if top < 0.9 else 0.78, top, 0.8)
 		if i % 3 == 0:
 			for s: float in [-1.0, 1.0]:
 				d.k.tube("wood_big", d.p(s * 1.0, -0.5, v + 0.5), d.p(s * 1.0, 0.9, v + 0.5), 0.12, 0.12, 5, true, 0.7)
@@ -274,7 +276,7 @@ func _cistern(d, spec: Dictionary) -> void:
 	for i in 4:
 		var a := PI * float(i) / 4.0
 		d.k.beam("iron", wc2 + (d.side * cos(a) + Vector3.UP * sin(a)) * 2.2, wc2 - (d.side * cos(a) + Vector3.UP * sin(a)) * 2.2, 0.18, 0.18, false, 0.55)
-	d.blk(d.trim, -4.0, 4.0, 33.0, 38.0, 0.0, 0.5, 0.9)
+	d.blk(d.trim, -4.0, 4.0, 33.0, 38.0, 0.0, 0.4, 0.9)
 	d.k.fire(d.p(-3.0, 1.1, 33.6), 0.8, 1.6)
 	d.k.fire(d.p(3.0, 1.1, 33.6), 0.8, 1.6)
 	_end_chest(d, "reliquary", "cc_main", {"grave_ash": 28, "grave_iron": 4, "relic_fragment": 3})
@@ -347,7 +349,7 @@ func _flooded(d, spec: Dictionary) -> void:
 		for s: float in [-1.0, 1.0]:
 			d.column(s * 3.4, 12.0 + 5.0 * float(i), 6.4, 0.6)
 	# the sunken altar mid-hall, half-sunk tombs in the bays, drowned banners, a pale light well of glass
-	d.blk(d.trim, -2.5, 2.5, 19.0, 23.0, 0.0, 0.9, 0.9)
+	d.blk(d.trim, -2.5, 2.5, 19.0, 23.0, 0.0, 0.4, 0.9)
 	d.blk(d.wall, -1.2, 1.2, 20.0, 22.0, 0.9, 1.6, 0.95)
 	d.k.kit.candle_cluster(d.p(0.0, 1.6, 21.0), 5, 0.25, rng)
 	for i in 4:
@@ -382,7 +384,7 @@ func _flooded(d, spec: Dictionary) -> void:
 	d.lamp(11.0, 2.8, 16.5, 0.9, 7.0)
 	d.k.chest("nc_vestry", "wood", d.p(13.8, 0.1, 19.0), PI, {"grave_ash": 9, "grave_iron": 1})
 	# the crypt of the unfinished: a dais, the reliquary chest, braziers, columns
-	d.blk(d.trim, -4.0, 4.0, 33.0, 38.0, 0.0, 0.5, 0.9)
+	d.blk(d.trim, -4.0, 4.0, 33.0, 38.0, 0.0, 0.4, 0.9)
 	for s: float in [-1.0, 1.0]:
 		d.k.fire(d.p(s * 3.0, 1.1, 33.6), 0.8, 1.6)
 		d.column(s * 5.6, 33.0, 6.4, 0.5)
