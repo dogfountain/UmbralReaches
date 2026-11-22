@@ -763,6 +763,9 @@ func headstone(at: Vector3, yaw: float, style: int, h := 1.0, tilt := Vector2.ZE
 		var yb := Basis(Vector3.UP, yaw)
 		var pc := at + yb * Vector3(0, 0, -1.1)
 		pc.y = g(pc.x, pc.z)
+		for gp: Vector3 in [Vector3(-0.45, 0, 0.9), Vector3(0.45, 0, 0.9), Vector3(-0.45, 0, -0.9), Vector3(0.45, 0, -0.9), Vector3(0, 0, -1.0)]:
+			var gq := pc + yb * gp
+			pc.y = minf(pc.y, g(gq.x, gq.z))                       # the plot on the lowest ground under it (a grave on a slope hung 0.2 m up on its downhill side)
 		for sx: float in [-1.0, 1.0]:
 			if rng.randf() < 0.12:
 				continue
@@ -1178,11 +1181,16 @@ func garden(r: Rect2, gate := 2, scare := false) -> void:
 		var z := r.position.y + 0.8 + float(j) * 0.9
 		var x0 := r.position.x + 0.6
 		var x1 := r.end.x - 0.6
-		var mid := Vector3((x0 + x1) * 0.5, 0.0, z)
-		mid.y = g(mid.x, mid.z)
-		var cm := CreatureMesh.new(rng.randi())
-		cm.tube(PackedVector3Array([Vector3(x0 - mid.x, 0, 0), Vector3(x1 - mid.x, 0, 0)]), PackedFloat32Array([0.24, 0.24]), 6, Color(1, 1, 1), 0.0, 0.25, 0.0, Vector2(1.0, 0.45))
-		organic(p, "lore_soil", cm.commit(), Transform3D(Basis.IDENTITY, mid))
+		# the bed in metre lengths, each set on the lowest ground under it (one long tube hung over a dip at its ends on a slope)
+		var nseg := maxi(1, ceili((x1 - x0) / 1.0))
+		for si in nseg:
+			var sa := lerpf(x0, x1, float(si) / float(nseg))
+			var sb := lerpf(x0, x1, float(si + 1) / float(nseg))
+			var smid := Vector3((sa + sb) * 0.5, 0.0, z)
+			smid.y = minf(g(sa, z), minf(g(sb, z), g(smid.x, z)))
+			var cm := CreatureMesh.new(rng.randi())
+			cm.tube(PackedVector3Array([Vector3(sa - smid.x - 0.05, 0, 0), Vector3(sb - smid.x + 0.05, 0, 0)]), PackedFloat32Array([0.24, 0.24]), 6, Color(1, 1, 1), 0.0, 0.25, 0.0, Vector2(1.0, 0.45))
+			organic(p, "lore_soil", cm.commit(), Transform3D(Basis.IDENTITY, smid))
 		var x := x0 + 0.3
 		while x < x1 - 0.2:
 			if rng.randf() < 0.7:

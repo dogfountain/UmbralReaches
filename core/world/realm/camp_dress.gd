@@ -502,7 +502,7 @@ func _place(file_glb: String, at: Vector2, yaw: float, rad: float, spot: Diction
 		for pd: Dictionary in Props.parts(file):
 			meshes.append(pd.mesh)
 		_pts[file] = GroundSeat.parts_points("camp:" + file, meshes)
-	xf = GroundSeat.seat_pts(_gfn, _pts[file] as PackedVector3Array, xf, 0.6)
+	xf = GroundSeat.seat_pts(_gfn, _pts[file] as PackedVector3Array, xf, 1.0)
 	var k := _kit(at)
 	k._prec.append([file, xf])
 	_taken.append([at, rad])

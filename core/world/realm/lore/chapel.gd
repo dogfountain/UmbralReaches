@@ -174,6 +174,10 @@ static func build(parent: Node) -> void:
 	var rise := fy - gd
 	if rise > 0.15:
 		var ns := Metrics.steps_for(rise)
+		for _i in 3:                               # the ground at the flight's foot, which lies further out than the sample above (the foot hung 1 m up)
+			gd = L.g(X1 + 0.2 + Metrics.TREAD * float(ns), zc)
+			ns = Metrics.steps_for(fy - gd)
+		gd = L.g(X1 + 0.2 + Metrics.TREAD * float(ns), zc)
 		k.stairs(KEY, Vector3(X1 + 0.2 + Metrics.TREAD * float(ns), gd, zc), Vector3(X1 + 0.2, fy, zc), door_w + 0.4, ns, gd - 0.6)
 	var ded := Vector3(X1 + 0.05, fy + 1.4, zc + 2.2)
 	k.box("lore_tstone", ded, Vector3(0.12, 0.6, 0.9), Basis.IDENTITY, false, 1.05)

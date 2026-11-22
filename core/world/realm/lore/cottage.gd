@@ -182,7 +182,7 @@ static func _build_modelled(L: RefCounted, site_name: String, key: String, w: fl
 	var ruined := state == "ruin" or state == "burned"
 	# the footing below grade (its top sits just under the model's floor)
 	var fh := fy - gr.x + 0.5
-	k.box(stone, xu * Vector3(0, -0.12 - fh * 0.5, 0), Vector3(w * sc + 0.24, fh, d * sc + 0.24), bas, false, 0.8 * (0.55 if state == "burned" else 1.0))
+	k.box(stone, xu * Vector3(0, -0.12 - fh * 0.5, 0), Vector3(w * sc + 0.7, fh, d * sc + 0.7), bas, false, 0.8 * (0.55 if state == "burned" else 1.0))
 	var root := WestKit.place(L.holder, "cottages/cottage_%s.glb" % key, xu, {"scale": Vector3.ONE * sc})
 	if root == null:
 		_door_stair(L, xf, bas, w, hw, hd, fy, stone)

@@ -26,6 +26,10 @@ static func make() -> OssKit:
 
 
 func box(key: String, c: Vector3, size: Vector3, b := Basis.IDENTITY, solid := true, shade := 1.0) -> void:
+	if size.x > 0.12 and size.y > 0.12 and size.z > 0.12 and key != "glow":
+		# every block a few millimetres larger by its own hash: two blocks that met flush (a wall and its quoin, a course on a course)
+		# no longer lay faces in one plane for the depth buffer to shimmer between
+		size += Vector3.ONE * (0.003 + 0.006 * float(absi(hash(Vector3i((c * 50.0).round()))) % 1000) / 1000.0)
 	if ground.is_valid() and size.y > 0.05 and size.x < MAX_SPAN and size.z < MAX_SPAN and b.y.y > 0.95 and key != "glow" and not key.begins_with("flame"):
 		var ex := b.x.normalized()
 		var ey := b.y.normalized()
@@ -53,7 +57,7 @@ func box(key: String, c: Vector3, size: Vector3, b := Basis.IDENTITY, solid := t
 
 ## Materials of pieces that lean on purpose (beams, planks, cloth, paper): not given a footing.
 static func _slender(key: String) -> bool:
-	for w: String in ["beam", "wood", "paper", "rune", "cloth", "thatch", "char", "slate", "plaster", "iron", "glow", "flame", "leaf", "soil", "bone"]:
+	for w: String in ["beam", "wood", "paper", "rune", "cloth", "thatch", "char", "slate", "plaster", "iron", "glow", "flame", "leaf", "bone"]:
 		if key.contains(w):
 			return true
 	return false

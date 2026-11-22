@@ -1342,6 +1342,9 @@ def tri_count(objs):
 
 
 def export(objs, path):
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import flicker_lib            # doubled coplanar faces (stone over daub, flush courses) removed before export: they shimmered
+    flicker_lib.fix_objects([o for o in objs if not o.name.endswith('-colonly')], label=os.path.basename(path))
     bpy.ops.object.select_all(action='DESELECT')
     for o in objs:
         o.select_set(True)
