@@ -367,6 +367,7 @@ def inn():
     for x in (-6.0, 0.0, 6.0):
         b.window(x, 2.25, -hd, w=1.2, h=1.4, face=-1, lit=x == 0.0, frame="stone", shutters=False)
     b.box((5.8, 0.55, hd + 0.6), (1.6, 0.18, 1.1), "plank", pitch=0.3, cuts=0, jit=0.0)
+    b.rect_solid(5.0, 6.6, hd + 0.05, hd + 1.15, -1.5, 0.45, mat="stone", tint=TINT["damp"], jit=0.02, seed=33)      # the cellar flap lies on a stone curb carried down to the ground
     # the upper floor's windows (lit rooms, some dark)
     for x in (-8.0, -4.8, -1.6, 1.6, 4.8, 8.0):
         b.window(x, 6.2, hd + J, w=1.0, h=1.2, face=1, lit=x in (-4.8, 1.6, 8.0), frame="beam", sill="beam", mull=True)
@@ -396,7 +397,7 @@ def inn():
     # the porch: timber posts on stone pads, a slate gable, the sign hung from a bracket
     def porch():
         for sx in (-1, 1):
-            b.box((sx * 1.6, 0.25, 2.4), (0.5, 0.5, 0.5), "stone", cuts=0, jit=0.01)
+            b.box((sx * 1.6, -0.35, 2.4), (0.5, 1.7, 0.5), "stone", cuts=0, jit=0.01)      # the pad runs down into the ground (the inn is set on the low side of a slope)
             b.log((sx * 1.6, 0.5, 2.4), (sx * 1.6, 3.3, 2.4), 0.15, 0.13, "beam", seed=20 + sx, crook=0.02)
             b.beam((sx * 1.6, 2.6, 2.4), (sx * 0.7, 3.35, 2.4), 0.14, 0.14, "beam")
         b.beam((-1.9, 3.35, 2.4), (1.9, 3.35, 2.4), 0.22, 0.26, "beam")
@@ -405,7 +406,7 @@ def inn():
         grouped(b, pr, -math.pi / 2, (0.0, 0.0, 0.0))
         for sx in (-1, 1):
             b.box((sx * 1.2, 0.5, 1.2), (1.6, 0.12, 0.45), "plank", yaw=math.pi / 2, cuts=0, jit=0.0)
-            b.box((sx * 1.2, 0.25, 1.2), (0.12, 0.5, 0.4), "plank", yaw=math.pi / 2, cuts=0, jit=0.0)
+            b.box((sx * 1.2, -0.3, 1.2), (0.12, 1.7, 0.4), "plank", yaw=math.pi / 2, cuts=0, jit=0.0)
     grouped(b, porch, 0.0, (-2.0, 0.0, hd))
     SX, SZ = 1.9, hd + 1.4
     b.beam((SX, 3.6, hd + 0.05), (SX, 3.6, SZ + 0.6), 0.12, 0.12, "beam")
@@ -427,7 +428,10 @@ def inn():
     b.door(4.0, OZ, w=1.3, h=2.4, face=-1, step=0.45, frame="stone", studs=False)
     b.window(6.6, 1.9, OZ, w=1.0, h=1.0, face=-1, lit=True, frame="stone", shutters=False, mull=False)
     # collision
-    b.colbox((0.0, (U - 1.0) / 2, 0.0), (Ln + 0.4, U + 1.0, D + 2 * J + 0.3))
+    # the stone storey's wall is the collision at the wall (the jetty's reach is the upper box: wall lamps are set on the first
+    # box's face, and they hung 0.6 m out from the wall when one box held both)
+    b.colbox((0.0, (G - 0.5) / 2, 0.0), (Ln + 0.2, G + 0.5, D + 0.2))
+    b.colbox((0.0, (G + U) / 2, 0.0), (Ln + 0.4, U - G, D + 2 * J + 0.3))
     b.colbox((0.0, (U + R) / 2, 0.0), (Ln, R - U, D * 0.6))
     b.colbox((5.5, 1.7, OZ + 2.0), (7.2, 3.4, 4.2))
     for sx in (-1, 1):
@@ -450,7 +454,7 @@ def stable():
     nb = 6
     for k in range(nb + 1):
         x = -hl + 0.8 + (Ln - 1.6) * k / nb
-        b.box((x, 0.3, hd - 0.2), (0.45, 0.4, 0.45), "stone", cuts=0, jit=0.01)
+        b.box((x, -0.35, hd - 0.2), (0.45, 1.7, 0.45), "stone", cuts=0, jit=0.01)      # the pad runs down into the ground
         b.log((x, 0.4, hd - 0.2), (x, E, hd - 0.2), 0.16, 0.14, "beam", seed=10 + k, crook=0.02)
         if 0 < k < nb:
             for sg in (-1, 1):
@@ -481,9 +485,9 @@ def stable():
     grouped(b, loft, math.pi / 2, (hl, 0.0, 0.0))
     b.gable(-hl - 0.1, hl + 0.1, hd, E, R, mat="slate", over=0.8, thick=0.3, sag=0.12, seed=20, barge=False)
     # a trough before it, a mounting block
-    b.box((4.0, 0.4, hd + 1.4), (2.6, 0.7, 0.7), "plank", cuts=1, jit=0.0)
+    b.box((4.0, -0.1, hd + 1.4), (2.6, 1.7, 0.7), "plank", cuts=1, jit=0.0)
     b.box((4.0, 0.72, hd + 1.4), (2.4, 0.04, 0.5), "dark", cuts=0, jit=0.0)
-    b.box((-6.5, 0.35, hd + 1.2), (1.0, 0.7, 0.9), "stone", cuts=0, jit=0.02)
+    b.box((-6.5, -0.4, hd + 1.2), (1.0, 1.7, 0.9), "stone", cuts=0, jit=0.02)
     RL.DATA["stable"] = {"front": hd + 1.0, "stalls": [-hl + 0.8 + (Ln - 1.6) * (k + 0.5) / nb for k in range(nb)]}
     b.colbox((0.0, E / 2, -hd + 0.4), (Ln, E, 0.8))
     for sx in (-1, 1):
@@ -529,7 +533,7 @@ def watch():
     b.frustum(PX - 1.0, PZ + 1.0, 0.45, 0.32, PH + 1.3, PH + 1.9, "iron", round_n=8, levels=2, jit=0.0)
     lathe_at(b, PX - 1.0, PZ + 1.0, PH + 1.35, [(0.3, 0.0), (0.25, 0.35)], "dark", sides=8)
     for sx in (-1, 1):
-        b.log((PX + sx * 0.3, 0.0, PZ - 2.5), (PX + sx * 0.3, PH, PZ - 1.95), 0.06, 0.06, "beam", sides=5, crook=0.0)
+        b.log((PX + sx * 0.3, -0.8, PZ - 2.5), (PX + sx * 0.3, PH, PZ - 1.95), 0.06, 0.06, "beam", sides=5, crook=0.0)
     for k in range(14):
         y = 0.45 + k * 0.55
         b.beam((PX - 0.3, y, PZ - 2.5 + 0.55 * y / PH), (PX + 0.3, y, PZ - 2.5 + 0.55 * y / PH), 0.06, 0.06, "beam", jit=0.0)

@@ -254,7 +254,7 @@ def smokehouse():
     b.gable(-w * 0.38, w * 0.38, 0.4, 0.5 + H + 3.8, 0.5 + H + 4.3, mat="thatch", over=0.25, thick=0.18, sag=0.0, seed=3, ridge=False, barge=False)
     # eel racks against the side: poles with strings of eels
     for z in (-1.4, 0.0, 1.4):
-        b.log((w / 2 + 0.6, 0.0, z), (w / 2 + 0.6, 2.3, z), 0.06, 0.05, "beam", sides=5, crook=0.02, seed=int(z * 10))
+        b.log((w / 2 + 0.6, -0.8, z), (w / 2 + 0.6, 2.3, z), 0.06, 0.05, "beam", sides=5, crook=0.02, seed=int(z * 10))      # driven 0.8 m into the bank
     b.log((w / 2 + 0.6, 2.25, -1.6), (w / 2 + 0.6, 2.25, 1.6), 0.05, 0.05, "beam", sides=5, crook=0.02)
     for k in range(9):
         z = -1.4 + k * 0.35

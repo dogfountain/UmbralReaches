@@ -1081,7 +1081,7 @@ def build_bar_shelf(seed=54, name="bar_shelf"):
 
 
 def build_chandelier():
-    """An iron ring chandelier, r 0.55 at y 0 (the candles stand on its eight cups), four rods up to a hook at 0.75."""
+    """An iron ring chandelier, r 0.55 at y 0 (the candles stand on its eight cups), four rods up to a chain and a ceiling rose at 0.9."""
     p = P(55)
     seg, R, tr = 32, 0.55, 0.018
     rings = []
@@ -1110,8 +1110,14 @@ def build_chandelier():
         pitch = math.acos(max(-1.0, min(1.0, d.y)))
         yaw = math.atan2(d.x, d.z)
         box(p, mid, (0.012, L, 0.012), rotm(yaw, pitch), kind=IRON)
-    box(p, V(0, 0.75, 0), (0.015, 0.08, 0.015), kind=IRON)                                       # the hook stem
-    return finish(p, "chandelier", (V(0, 0.3, 0), (1.15, 0.9, 1.15)))
+    # a chain of iron links from where the four rods meet up to a rose plate on the ceiling (it hung from a bare hook stem:
+    # the ring read as floating in the room): the plate's top is the model's top, 0.9 m over the ring
+    for i in range(5):
+        y = 0.74 + 0.036 * i
+        box(p, V(0, y, 0), (0.03, 0.05, 0.011) if i % 2 == 0 else (0.011, 0.05, 0.03), kind=IRON)
+    loft(p, [[V(math.cos(b) * rr, y, math.sin(b) * rr) for b in [math.tau * j / 10 for j in range(10)]]
+             for y, rr in ((0.875, 0.05), (0.885, 0.13), (0.903, 0.13), (0.903, 0.06))], p.iron(), IRON)      # the ceiling rose
+    return finish(p, "chandelier", (V(0, 0.4, 0), (1.15, 1.1, 1.15)))
 
 
 def build_inn_sign():

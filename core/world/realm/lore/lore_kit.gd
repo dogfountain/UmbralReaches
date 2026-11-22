@@ -11,6 +11,7 @@ const LoreIndex := preload("res://core/world/realm/lore/lore_index.gd")
 const LA := preload("res://core/world/realm/lore/lore_assets.gd")
 const StoneProps := preload("res://core/world/realm/lore/stone_props.gd")
 const GroundSeat := preload("res://core/world/realm/ground_seat.gd")
+const GroundedKit := preload("res://core/world/realm/lore/grounded_kit.gd")
 const Barrels := preload("res://core/world/realm/lore/lore_barrels.gd")
 const PlacementLog := preload("res://core/world/realm/placement_log.gd")
 const T := "res://art/textures/"
@@ -43,8 +44,8 @@ static func release() -> void:
 	StoneProps.release()
 
 var holder: Node3D
-var k := OssKit.new()
-var p := OssKit.new()
+var k: OssKit = GroundedKit.new()          ## standing boxes reach the ground on the low side of a slope (grounded_kit.gd)
+var p: OssKit = GroundedKit.new()
 var space: PhysicsDirectSpaceState3D
 var rng := RandomNumberGenerator.new()
 var my_sites: Array[String] = []
@@ -69,6 +70,9 @@ static func begin(parent: Node, node_name: String, seed_n: int) -> RefCounted:
 	(lk.get("rng") as RandomNumberGenerator).seed = seed_n
 	(lk.get("k") as OssKit).keep_lanes = false
 	(lk.get("p") as OssKit).keep_lanes = false
+	var gfn: Callable = GroundSeat.fast_fn()
+	(lk.get("k") as GroundedKit).ground = gfn
+	(lk.get("p") as GroundedKit).ground = gfn
 	return lk
 
 
@@ -459,7 +463,7 @@ func finish() -> int:
 ## TextPoint in world space (the inscription's floor), or `xf.origin` for a model without one.
 func prop(file: String, xf: Transform3D, collide := true) -> Vector3:
 	var d := StoneProps.info(file)
-	xf = GroundSeat.seat_file(GroundSeat.fast_fn(), file, xf, 0.7)      # the model's footing on the ground, not one sample of it
+	xf = GroundSeat.seat_file(GroundSeat.fast_fn(), file, xf, 1.0)      # the model's footing on the ground, not one sample of it
 	_props.append([file, xf])
 	if collide and not (d.points as PackedVector3Array).is_empty():
 		var pts := PackedVector3Array()

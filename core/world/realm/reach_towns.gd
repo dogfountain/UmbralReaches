@@ -471,8 +471,10 @@ static func _walks(host: Node3D, shapes: Array, space: PhysicsDirectSpaceState3D
 				var top := last.origin.y + 1.0
 				var bank := RealmLayout.ground(space, b.x + dn.x * WALK_STEP_RUN, b.y + dn.y * WALK_STEP_RUN)
 				# RH_WalkStep falls 1.0 over its run; set so its top meets the walk and its foot the bank (sunk, if the bank is high)
-				var ys := top - 1.0
-				var xs := Transform3D(Basis(Vector3.UP, yaw), Vector3(b.x, ys, b.y))
+				# (a bank lower than the walk's fall of 1.0 left the stair standing 0.5 m over it: the stair is drawn as tall as the drop)
+				var sy := clampf((top - bank + 0.06) / 1.0, 0.7, 2.2)
+				var ys := top - sy
+				var xs := Transform3D(Basis(Vector3.UP, yaw) * Basis.from_scale(Vector3(1.0, sy, 1.0)), Vector3(b.x, ys, b.y))
 				_add_near(merge, Kit.mesh(Plan.GLB, "RH_WalkStep"), xs)
 				_cols(shapes, "RH_WalkStep", xs)
 				placed.append({"kind": "RH_WalkStep", "town": "reedholm", "xf": xs, "bank": bank})

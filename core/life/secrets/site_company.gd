@@ -4,6 +4,7 @@ extends RefCounted
 ## someone who has read the company's three letters (the camp, Aldo's grave, the ring): a
 ## collectible story that unlocks something. Until then the stone is only a stone.
 
+const GroundedKit := preload("res://core/world/realm/lore/grounded_kit.gd")
 const Kit := preload("res://core/life/secrets/kit.gd")
 const State := preload("res://core/life/secrets/state.gd")
 const CodexStore := preload("res://core/world/realm/lore/codex_store.gd")
@@ -33,7 +34,7 @@ static func build(_root: Node, host: Node3D) -> void:
 	var c: Vector3 = placed.ring
 	var at := stone + inner * (size.z * 0.5 + 0.08) + Vector3.UP * 0.55
 	# the niche at the stone's foot: a dark hollow and the offering in it, hidden by a stone plug
-	var k := OssKit.new()
+	var k := GroundedKit.make()
 	k.keep_lanes = false
 	var b := Basis(Vector3.UP, atan2(inner.x, inner.z))
 	k.box("dark", at + Vector3.DOWN * 0.1, Vector3(0.42, 0.36, 0.06), b, false, 0.3)

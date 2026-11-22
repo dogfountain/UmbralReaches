@@ -9,6 +9,7 @@ extends RefCounted
 ##                  to hear the Well answer. You have to walk through the fall to reach it.
 ## State: the secrets' own (State: looted.*, found.*, pages.*). Texts: pages.gd.
 
+const GroundedKit := preload("res://core/world/realm/lore/grounded_kit.gd")
 const Kit := preload("res://core/life/secrets/kit.gd")
 const State := preload("res://core/life/secrets/state.gd")
 const LK := preload("res://core/world/realm/lore/lore_kit.gd")
@@ -49,7 +50,7 @@ static func _crown(root: Node, host: Node3D, oak: Node3D) -> void:
 	node.set_meta("site", "secrets_oak_crown")
 	host.add_child(node)
 	LK.ensure_mats()
-	var k := OssKit.new()
+	var k := GroundedKit.make()
 	k.keep_lanes = false
 	var b := xf.basis
 	# a knot of oak-heart as big as a bread-oven, hollowed, set into the deck against the rim, with a
@@ -92,7 +93,7 @@ static func _listener(root: Node, host: Node3D, well: Node3D) -> void:
 	node.set_meta("site", "secrets_well_listener")
 	host.add_child(node)
 	LK.ensure_mats()
-	var k := OssKit.new()
+	var k := GroundedKit.make()
 	k.keep_lanes = false
 	var wall := -bs.x                                 # the wall side of the landing
 	var c := pos + wall * 1.35 + Vector3.UP * 0.02

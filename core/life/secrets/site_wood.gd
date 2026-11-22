@@ -10,6 +10,7 @@ extends RefCounted
 ##   cairn  HOBB'S CAIRN (the Crowns): a cut stair up the mountain's foot to a pilgrim's cairn
 ##          looking back over the valley.
 
+const GroundedKit := preload("res://core/world/realm/lore/grounded_kit.gd")
 const Kit := preload("res://core/life/secrets/kit.gd")
 const State := preload("res://core/life/secrets/state.gd")
 const RockKit := preload("res://core/world/realm/rock_kit.gd")
@@ -207,7 +208,7 @@ static func _cist(root: Node, parent: Node3D, sp: PhysicsDirectSpaceState3D) -> 
 	Kit.clear_flora(root, discs)
 	var g := Kit.low(sp, cp, 1.3)
 	Kit.site(root, "secrets_cist", Rect2(cp.x - 2.0, cp.y - 2.0, 4.0, 4.0), g)
-	var k := OssKit.new()
+	var k := GroundedKit.make()
 	k.keep_lanes = false
 	var c := Vector3(cp.x, g, cp.y)
 	# the cist: a stone box sunk in the ground, a rough cairn behind it, a marker slab
@@ -353,7 +354,7 @@ static func _cairn(root: Node, parent: Node3D, sp: PhysicsDirectSpaceState3D) ->
 	parent.add_child(node)
 	var top2 := CAIRN
 	Kit.clear_flora(root, [Vector3(top2.x, top2.y + 4.0, 6.0)])
-	var k := OssKit.new()
+	var k := GroundedKit.make()
 	k.keep_lanes = false
 	var ty := Kit.gy(sp, top2.x, top2.y) + 0.1
 	# a cut stair down the mountain's foot (south), seated on the slope

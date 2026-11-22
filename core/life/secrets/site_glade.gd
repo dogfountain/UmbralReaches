@@ -7,6 +7,7 @@ extends RefCounted
 ## beside it slides back off a hollow with the Rooted's offering in it.
 ## Sound and light both carry the phrase (the glow is there for anyone who cannot hear it).
 
+const GroundedKit := preload("res://core/world/realm/lore/grounded_kit.gd")
 const Kit := preload("res://core/life/secrets/kit.gd")
 const State := preload("res://core/life/secrets/state.gd")
 const LK := preload("res://core/world/realm/lore/lore_kit.gd")
@@ -49,7 +50,7 @@ static func build(root: Node, host: Node3D) -> void:
 	var c := Vector3(c2.x, gy, c2.y)
 	Kit.clear_flora(root, [Vector3(c2.x, c2.y, 6.5)])
 	Kit.site(root, "secrets_singing", Rect2(c2.x - 5.0, c2.y - 5.0, 10.0, 10.0), gy)
-	var k := OssKit.new()
+	var k := GroundedKit.make()
 	k.keep_lanes = false
 	LK.ensure_mats()
 	var rng := RandomNumberGenerator.new()

@@ -8,6 +8,7 @@ extends RefCounted
 ##                 gets you there. The three votive boats of Ennis's task are set on the same altar.
 ## State: secrets' own (State: open.aldith, looted.aldith_walk, pages). Texts: pages.gd (sc_aldith, sc_aldith_ring).
 
+const GroundedKit := preload("res://core/world/realm/lore/grounded_kit.gd")
 const Kit := preload("res://core/life/secrets/kit.gd")
 const State := preload("res://core/life/secrets/state.gd")
 const LK := preload("res://core/world/realm/lore/lore_kit.gd")
@@ -74,7 +75,7 @@ static func _walk(root: Node, host: Node3D, shrine: Node3D) -> void:
 		for rr: float in [2.4, 3.4]:
 			high = maxf(high, Kit.gy(sp, isle.x + cos(a2) * rr, isle.y + sin(a2) * rr))
 	var top := maxf(bottom + 2.8, high + 2.6)
-	var k := OssKit.new()
+	var k := GroundedKit.make()
 	k.keep_lanes = false
 	LK.ensure_mats()
 	var ic := Vector3(isle.x, top, isle.y)

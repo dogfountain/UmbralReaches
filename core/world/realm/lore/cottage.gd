@@ -166,6 +166,7 @@ static func build(L: RefCounted, site_name: String, c: Vector2, w: float, d: flo
 				LK.organic(L.p, "lore_beam", cm.commit(), Transform3D(bas * Basis(Vector3.UP, PI * 0.5) * Basis(Vector3.RIGHT, rng.randf() * TAU), lq))
 		LK.col_box(L.p, xf * Vector3(-hw - 0.35, 0.25, -hd + 1.4), Vector3(0.5, 0.5, 1.2), bas)
 	var door_out := xf * Vector3(-hw + w * 0.36, 0.0, -hd - 0.9)
+	_door_stair(L, xf, bas, w, hw, hd, fy, stone)
 	return {"floor": fy, "door": door_out, "xf": xf, "site": site_name, "rect": rect, "ground": gr}
 
 
@@ -184,8 +185,15 @@ static func _build_modelled(L: RefCounted, site_name: String, key: String, w: fl
 	k.box(stone, xu * Vector3(0, -0.12 - fh * 0.5, 0), Vector3(w * sc + 0.24, fh, d * sc + 0.24), bas, false, 0.8 * (0.55 if state == "burned" else 1.0))
 	var root := WestKit.place(L.holder, "cottages/cottage_%s.glb" % key, xu, {"scale": Vector3.ONE * sc})
 	if root == null:
-		return {"floor": fy, "door": xf * Vector3(-hw + w * 0.36, 0.0, -hd - 0.9), "xf": xf, "site": site_name, "rect": rect, "ground": gr}
+		_door_stair(L, xf, bas, w, hw, hd, fy, stone)
+	return {"floor": fy, "door": xf * Vector3(-hw + w * 0.36, 0.0, -hd - 0.9), "xf": xf, "site": site_name, "rect": rect, "ground": gr}
 	root.name = "Cottage_%s" % key
+	if ruined:
+		# the collapsed gable's spill and the tumble round the walls, on the ground as it falls away (they were modelled on the floor's
+		# plane in cottage_kit.py and hung up to 0.8 m over the yard on the downhill side)
+		L.rubble(L.p, xf * Vector3(hw + 0.9, 0, 0.2), 1.7, 11, stone)
+		for sp: Array in [[-hw - 0.5, -hd * 0.3, 0.9, 4], [hw + 0.6, hd * 0.4, 1.0, 5], [0.0, -hd - 0.6, 1.4, 6], [-hw * 0.2, hd + 0.5, 0.8, 4], [hw + 1.2, -0.8, 1.0, 6]]:
+			L.rubble(L.p, xf * Vector3(float(sp[0]), 0, float(sp[1])), float(sp[2]), int(sp[3]), stone)
 	for b in root.find_children("*", "StaticBody3D", true, false):
 		(b as StaticBody3D).collision_layer = Layers.WORLD
 		(b as StaticBody3D).collision_mask = 0
@@ -236,6 +244,7 @@ static func _build_modelled(L: RefCounted, site_name: String, key: String, w: fl
 				cm.tube(PackedVector3Array([Vector3(-0.5, 0, 0), Vector3(0.5, 0, 0)]), PackedFloat32Array([0.1, 0.1]), 7, Color(0.75, 0.65, 0.55), 0.0, 0.12)
 				LK.organic(L.p, "lore_beam", cm.commit(), Transform3D(bas * Basis(Vector3.UP, PI * 0.5) * Basis(Vector3.RIGHT, rng.randf() * TAU), lq))
 		LK.col_box(L.p, xf * Vector3(-hw - 0.35, 0.25, -hd + 1.4), Vector3(0.5, 0.5, 1.2), bas)
+	_door_stair(L, xf, bas, w, hw, hd, fy, stone)
 	return {"floor": fy, "door": xf * Vector3(-hw + w * 0.36, 0.0, -hd - 0.9), "xf": xf, "site": site_name, "rect": rect, "ground": gr}
 
 
@@ -444,3 +453,25 @@ static func _framing(L: RefCounted, xf: Transform3D, a: Vector3, b: Vector3, out
 		var dd := p1 - p0
 		var bb := xf.basis * Basis(dd.normalized(), out.cross(dd.normalized()).normalized(), out).orthonormalized()
 		k.box(beam, xf * ((p0 + p1) * 0.5 + off * 0.9), Vector3(dd.length(), 0.13, 0.06), bb, false, 0.56)
+
+
+## The way up to the door: the floor stands at the highest ground under the cottage, so on a slope the door is a metre or more
+## over the ground outside (an unreachable floor to the connection check). A flight of stone steps runs out from the threshold
+## down to the ground, sized to the drop; none where the door is within a step of the ground.
+static func _door_stair(L: RefCounted, xf: Transform3D, bas: Basis, w: float, hw: float, hd: float, fy: float, stone: String) -> void:
+	var out := (bas * Vector3(0, 0, -1)).normalized()
+	var top := xf * Vector3(-hw + w * 0.36, 0.0, -hd)
+	var rise := fy - L.g(top.x + out.x * 0.9, top.z + out.z * 0.9)
+	if rise < 0.3:
+		return
+	var n := Metrics.steps_for(rise)
+	for _i in 2:                                   # the ground at the flight's foot, not at its head
+		var foot := top + out * (0.45 * float(n) + 0.1)
+		rise = fy - L.g(foot.x, foot.z)
+		n = Metrics.steps_for(maxf(rise, 0.3))
+	var lo := top + out * (0.45 * float(n) + 0.1)
+	var gl := L.g(lo.x, lo.z)
+	lo.y = gl
+	var hi := Vector3(top.x + out.x * 0.1, fy, top.z + out.z * 0.1)
+	var low := minf(gl, L.g(top.x, top.z)) - 0.4
+	L.k.stairs(stone, lo, hi, 1.7, n, low)

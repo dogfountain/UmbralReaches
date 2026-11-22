@@ -227,8 +227,8 @@ static func _piece(L: RefCounted, e: Dictionary, xf: Transform3D, rng: RandomNum
 			var b3: Vector3 = e.b
 			var wa := xf * Vector3(a3.x, 0.0, a3.z)
 			var wb := xf * Vector3(b3.x, 0.0, b3.z)
-			wa.y = L.g(wa.x, wa.z) + a3.y
-			wb.y = L.g(wb.x, wb.z) + b3.y
+			wa.y = L.g(wa.x, wa.z) + a3.y - (0.28 if a3.y < 0.5 else 0.0)        # a foot driven into the ground (on a slope a beam's low foot hung 0.5 m up)
+			wb.y = L.g(wb.x, wb.z) + b3.y - (0.28 if b3.y < 0.5 else 0.0)
 			var dd := wb - wa
 			k.box("lore_beam", (wa + wb) * 0.5, Vector3(0.18, 0.2, dd.length()), Basis.looking_at(dd.normalized(), Vector3.UP), false, 0.65)
 		"saint":
@@ -422,8 +422,11 @@ static func _piece(L: RefCounted, e: Dictionary, xf: Transform3D, rng: RandomNum
 			LK.col_box(k, rbat + Vector3.UP * 0.6, Vector3(0.18, 1.2, 0.18), rxb.orthonormalized())
 		"bigskull":
 			var skat := _g(L, xf, e.p)
-			k.skull(skat + Vector3.UP * 0.25, yaw0 + float(e.yaw), 3.2, 0, 0.35)
-			LK.col_box(k, skat + Vector3.UP * 0.45, Vector3(0.9, 0.8, 1.0), Basis(Vector3.UP, yaw0 + float(e.yaw)))
+			# set on the ground by its own footing (3.2 x, tipped 0.35 forward: its lowest vertices, not a fixed lift that left it 0.14 m up)
+			var syaw := yaw0 + float(e.yaw)
+			var sxf := GroundSeat.seat_pts(GroundSeat.fast_fn(), GroundSeat.mesh_points(OssKit.skull_mesh(0)), Transform3D(Basis(Vector3.UP, syaw) * Basis(Vector3.RIGHT, 0.35).scaled(Vector3.ONE * 3.2), skat + Vector3.UP * 0.1), 0.6)
+			k.skull(sxf.origin, syaw, 3.2, 0, 0.35)
+			LK.col_box(k, sxf.origin + Vector3.UP * 0.2, Vector3(0.9, 0.8, 1.0), Basis(Vector3.UP, syaw))
 		"spot":
 			spots.append(_g(L, xf, e.p))
 		"spot_top":
@@ -562,6 +565,7 @@ static func _shard(L: RefCounted, at: Vector3, yaw: float, s: float) -> void:
 	var k: OssKit = L.k
 	var rng: RandomNumberGenerator = L.rng
 	var b := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, rng.randf_range(0.35, 1.05))
+	at += Vector3.DOWN * 0.2                       # half buried: the tilted skirt's lower edge reaches into the ground
 	var r := 0.95 * s
 	var n := 7
 	var span := rng.randf_range(1.2, 1.9)

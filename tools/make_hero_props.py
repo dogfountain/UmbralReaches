@@ -199,7 +199,7 @@ def build_brazier(stone, iron, coals_mat) -> bpy.types.Object:
 	root = empty("SM_Brazier")
 	plinth = bmesh.new()
 	lathe(plinth, [
-		(0.52, 0.00), (0.52, 0.08), (0.46, 0.10),
+		(0.50, -0.80), (0.52, 0.00), (0.52, 0.08), (0.46, 0.10),
 		(0.38, 0.12), (0.36, 0.22),
 		(0.22, 0.24), (0.16, 0.78),
 		(0.18, 0.86), (0.28, 0.92), (0.34, 0.96),
@@ -689,10 +689,14 @@ def main() -> None:
 		root.location.x = (i % 6) * 3.4
 		root.location.y = (i // 6) * 4.2
 
-	os.makedirs(os.path.dirname(BLEND), exist_ok=True)
-	bpy.ops.wm.save_as_mainfile(filepath=BLEND)
-	print("SAVED", BLEND)
+	if not os.environ.get("HERO_ONLY"):
+		os.makedirs(os.path.dirname(BLEND), exist_ok=True)
+		bpy.ops.wm.save_as_mainfile(filepath=BLEND)
+		print("SAVED", BLEND)
+	only = os.environ.get("HERO_ONLY", "")      # HERO_ONLY=brazier.glb: export just that model (the others are left as they are)
 	for root, name in jobs:
+		if only and name != only:
+			continue
 		kept = root.location.copy()
 		root.location = (0.0, 0.0, 0.0)
 		export_glb(root, name)

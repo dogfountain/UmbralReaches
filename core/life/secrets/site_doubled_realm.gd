@@ -12,6 +12,7 @@ extends RefCounted
 ##                  from the jetty's end up onto a high islet where Corvin kept his last lamp.
 ## State: secrets' own (State: open.sluice, solved.ninth, looted.*, found.*). Texts: pages.gd.
 
+const GroundedKit := preload("res://core/world/realm/lore/grounded_kit.gd")
 const Kit := preload("res://core/life/secrets/kit.gd")
 const State := preload("res://core/life/secrets/state.gd")
 const LK := preload("res://core/world/realm/lore/lore_kit.gd")
@@ -123,7 +124,7 @@ static func _nook(root: Node, host: Node3D, crane: Node3D) -> void:
 	host.add_child(node)
 	var to_deck := Vector3(-out_dir.x, 0, -out_dir.y)
 	var b := Basis(Vector3.UP, atan2(to_deck.x, to_deck.z))     # local +z faces the crane
-	var k := OssKit.new()
+	var k := GroundedKit.make()
 	k.keep_lanes = false
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 34101
@@ -144,6 +145,8 @@ static func _nook(root: Node, host: Node3D, crane: Node3D) -> void:
 		k.box("iron", c + b * Vector3(0.5 + 0.12 * float(i), 0.04, 0.2), Vector3(0.05, 0.05, 0.6), b * Basis(Vector3.UP, 0.2 * float(i)), false, 0.8)
 	# a hoist rope hangs from the lean-to down the stack's face, cut short of the ground
 	k.box("iron", best + b * Vector3(1.0, top_h - 1.6, 1.72), Vector3(0.04, 3.2, 0.04), b, false, 0.7)
+	# the tether ring is set in an iron stanchion bolted into the stack's top (it floated 0.6 m over the stone)
+	k.box("iron", top + b * Vector3(0, 0.3, 1.55), Vector3(0.1, 0.9, 0.1), b, false, 0.7)
 	k.commit(node, "NookBody")
 	best = top
 	var lip := best + b * Vector3(0, 0.9, 1.55)
@@ -193,7 +196,7 @@ static func _ninth(root: Node, host: Node3D, ranks: Node3D) -> void:
 	var c := Vector3(q.x, gy, q.y)
 	Kit.site(root, "secrets_ninth", Rect2(q.x - 4.5, q.y - 3.0, 9.0, 6.0), gy)
 	LK.ensure_mats()
-	var k := OssKit.new()
+	var k := GroundedKit.make()
 	k.keep_lanes = false
 	var lamps: Array[MeshInstance3D] = []
 	var flame_m := Kit.shader_mat("glint")
@@ -227,7 +230,7 @@ static func _ninth(root: Node, host: Node3D, ranks: Node3D) -> void:
 	var lid_body := Kit.box_body(node, tc + Vector3.UP * 0.9, Vector3(1.15, 0.18, 2.05), b)
 	State.cache(node, "ninth_rank", tc + Vector3.UP * 1.1, "what the ninth rank kept", Callable(), func() -> bool: return State.has("solved", "ninth"))
 	State.reading(node, "sc_rank_slate", c + b * Vector3(-4.2, 0.9, 0.8))
-	k = OssKit.new()
+	k = GroundedKit.make()
 	k.keep_lanes = false
 	var sl := c + b * Vector3(-4.2, 0, 0.2)
 	sl.y = Kit.gy(sp, sl.x, sl.z)
@@ -319,7 +322,7 @@ static func _sluice(root: Node, host: Node3D, landing: Node3D) -> void:
 		for rr: float in [2.4, 3.4]:
 			high = maxf(high, Kit.gy(sp, isle.x + cos(a2) * rr, isle.y + sin(a2) * rr))
 	var top := maxf(bottom + 2.8, high + 2.6)        # out of reach from the water round it (a grab is 2.25)
-	var k := OssKit.new()
+	var k := GroundedKit.make()
 	k.keep_lanes = false
 	LK.ensure_mats()
 	var ic := Vector3(isle.x, top, isle.y)

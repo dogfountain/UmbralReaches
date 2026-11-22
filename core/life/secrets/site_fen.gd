@@ -12,6 +12,7 @@ extends RefCounted
 ##            side by a postern gate. Lift the bar from below and the ridge walk (crest -> the south
 ##            nose -> Hearthward) becomes a shortcut between the Ossuary's threshold and the village.
 
+const GroundedKit := preload("res://core/world/realm/lore/grounded_kit.gd")
 const Kit := preload("res://core/life/secrets/kit.gd")
 const State := preload("res://core/life/secrets/state.gd")
 const RockKit := preload("res://core/world/realm/rock_kit.gd")
@@ -55,7 +56,7 @@ static func _barrow(root: Node, parent: Node3D, sp: PhysicsDirectSpaceState3D) -
 	var z := BARROW.y
 	# +-4.6 m covers the kerb stones (4.2); +-5 swallowed the Barrow Field camp at (101, -50) (skipped)
 	Kit.site(root, "secrets_barrow", Rect2(x0 - 3.0, z - 4.6, x2 - x0 + 4.0, 9.2), g)
-	var k := OssKit.new()
+	var k := GroundedKit.make()
 	k.keep_lanes = false
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 77
@@ -168,7 +169,7 @@ static func _crypt(root: Node, parent: Node3D, sp: PhysicsDirectSpaceState3D) ->
 	var fy := -0.5                       # floor: a hand above the black water (WATER_Y -0.9)
 	var c := Vector3(CRYPT.x, fy, CRYPT.y)
 	Kit.site(root, "secrets_crypt", Rect2(CRYPT.x - 7.5, CRYPT.y - 7.5, 15.0, 15.0), fy)
-	var k := OssKit.new()
+	var k := GroundedKit.make()
 	k.keep_lanes = false
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 313
@@ -372,7 +373,7 @@ static func _postern(root: Node, parent: Node3D, sp: PhysicsDirectSpaceState3D) 
 		var m: Vector2 = (CREST[i] + CREST[i + 1]) * 0.5
 		discs.append(Vector3(m.x, m.y, 2.2))
 	Kit.clear_flora(root, discs)
-	var k := OssKit.new()
+	var k := GroundedKit.make()
 	k.keep_lanes = false
 	var top := Vector3(POSTERN_TOP.x, Kit.gy(sp, POSTERN_TOP.x, POSTERN_TOP.y) + 0.06, POSTERN_TOP.y)
 	var y := top.y

@@ -11,6 +11,7 @@ extends RefCounted
 ##                sluice: they all shut again (as the Ninth Rank's lamps go out).
 ## State: secrets' own (State: open.boathouse? no: found.*, looted.*, solved.salt_vault). Texts: pages.gd.
 
+const GroundedKit := preload("res://core/world/realm/lore/grounded_kit.gd")
 const Kit := preload("res://core/life/secrets/kit.gd")
 const State := preload("res://core/life/secrets/state.gd")
 const LK := preload("res://core/world/realm/lore/lore_kit.gd")
@@ -80,7 +81,7 @@ static func _boathouse(root: Node, host: Node3D) -> void:
 	node.set_meta("site", "secrets_boathouse")
 	host.add_child(node)
 	LK.ensure_mats()
-	var k := OssKit.new()
+	var k := GroundedKit.make()
 	k.keep_lanes = false
 	var h := top - bottom
 	var W := 4.6
@@ -132,7 +133,7 @@ static func _vault(root: Node, host: Node3D, works: Node3D, crust: Node3D) -> vo
 	node.set_meta("site", "secrets_vault")
 	host.add_child(node)
 	LK.ensure_mats()
-	var k := OssKit.new()
+	var k := GroundedKit.make()
 	k.keep_lanes = false
 	# the three valves, left to right (west, middle, east), each an iron wheel on a post beside the pans
 	var vp: Array[Vector3] = []

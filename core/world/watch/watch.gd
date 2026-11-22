@@ -9,6 +9,7 @@ extends Node3D
 ## wanderer is further than WAKE.
 ##   state: Travel.system_state("watch") = {held: {id: n}, fallen: {id: unix time}}
 
+const Footing := preload("res://core/world/footing.gd")
 const VillagerScript := preload("res://core/life/village/villager.gd")
 const GearDB := preload("res://core/items/gear_db.gd")
 const GearRuntime := preload("res://core/items/gear_runtime.gd")
@@ -76,8 +77,10 @@ func _build_post() -> void:
 		var dir := face.rotated(Vector3.UP, a)
 		var at := dir * 4.2
 		var lean := Basis(dir.cross(Vector3.UP).normalized(), -0.35)
-		k.box("wood", at + Vector3.UP * 0.55, Vector3(0.14, 1.2, 0.14), lean, false, 0.7)
-	k.box("wood", -face * 1.5 + Vector3.UP * 1.6, Vector3(0.1, 3.2, 0.1), Basis.IDENTITY, false, 0.7)
+		# each stake is driven into the ground under it (the ring stands on a slope: the downhill ones hung 0.4 m up)
+		k.box("wood", at + Vector3.UP * (0.55 + _drop(at)), Vector3(0.14, 1.3, 0.14), lean, false, 0.7)
+	var pole := -face * 1.5
+	k.box("wood", pole + Vector3.UP * (1.6 + _drop(pole) - 0.1), Vector3(0.1, 3.4, 0.1), Basis.IDENTITY, false, 0.7)
 	k.commit(self, "Post")
 	# r36: the watch's banner is cloth, and the wind works along it from the pole
 	Sway.flag(self, global_position - face * 1.5 + Vector3.UP * 2.75, atan2(-right.z, right.x), "plaster", Vector2(0.7, 0.85))
@@ -378,6 +381,12 @@ func _come_from(at: Vector3) -> Vector3:
 			if g != Vector3.INF:
 				break
 	return g if g != Vector3.INF else _ground(at)
+
+
+## The ground under a local point, as its height over this post's own (the terrain's: no prop's top).
+func _drop(local: Vector3) -> float:
+	var w := global_position + local
+	return Footing.terrain_y(get_world_3d().direct_space_state, w.x, w.z, global_position.y) - global_position.y
 
 
 func _ground(at: Vector3) -> Vector3:

@@ -270,7 +270,7 @@ def farmhouse():
         def pr():
             b.gable(-0.1, 2.5, 1.55, 3.0, 4.15, mat="slate", over=0.3, thick=0.2, sag=0.03, seed=41, barge=True)
         grouped(b, pr, -math.pi / 2, (0.0, 0.0, 0.0))
-        b.box((-1.3, 0.25, 1.6), (0.4, 0.5, 1.6), "plank", cuts=0, jit=0.0)            # a bench under it
+        b.box((-1.3, -0.3, 1.6), (0.4, 1.6, 1.6), "plank", cuts=0, jit=0.0)            # a bench under it, its feet carried down into the ground
     grouped(b, porch, 0.0, (-2.2, 0.0, hd))
     # the thatch: deep, swept over the gables' coping, two dormers on the front and one behind
     b.thatch_gable(-hl - 0.1, hl + 0.1, hd, G, G + RISE, over=0.6, thick=0.62, sag=0.16, seed=42, end_over=0.55)
@@ -339,6 +339,9 @@ def cottage():
             if z > hd - 0.4:
                 continue
             b.tube((hl + 0.25, y, z), (hl + 1.65, y, z), 0.13, 0.13, "beam", sides=6, bark=0.6)
+    # the log stack stands on a rubble bed carried down into the ground (the cottage is set on its lowest ground: on a slope the
+    # stack's rows hung 0.5 m over the land on the downhill side)
+    b.rect_solid(hl + 0.1, hl + 1.8, -hd + 0.4, hd - 0.4, -1.5, 0.13, bat=(0.1,) * 4, mat="rubble", tint=TINT["damp"], jit=0.03, seed=9)
     b.colbox((0.0, (U - 1.0) / 2, 0.0), (Ln + 0.4, U + 1.0, D + 0.4))
     b.colbox((0.0, U + 1.5, 0.0), (Ln, 3.0, D * 0.6))
     b.colbox((hl + 1.0, 0.8, 0.0), (1.9, 1.6, D - 0.6))

@@ -1053,21 +1053,16 @@ def ruin_extras(M, spec, walls_by_name, st):
         for _ in range(6):
             p = Vector((rng.uniform(-hw + 0.5, hw - 0.5), rng.uniform(-hd + 0.5, hd - 0.5), 0.12))
             M.box("body", "stone", p, (rng.uniform(0.4, 0.7), rng.uniform(0.25, 0.4), 0.28), rotz=rng.random() * 6.28, jit=0.02)
-        # the collapsed gable's spill, out across the yard
-        rubble(M, (hw + 0.9, 0.2, 0.0), 1.7, 11, spread=1.0)
+        # the collapsed gable's spill out across the yard is laid by cottage.gd on the ground as it falls away (stones modelled on the
+        # floor's plane hung up to 0.8 m over the yard on the downhill side); only what lies inside the walls is here
         rubble(M, (hw - 1.2, -hd * 0.3, 0.0), 1.1, 7)
-        for _ in range(6):
-            p = Vector((hw + rng.uniform(0.2, 2.2), rng.uniform(-1.8, 1.8), 0.14))
-            M.box("body", "stone", p, (rng.uniform(0.4, 0.7), rng.uniform(0.25, 0.4), 0.28), rotz=rng.random() * 6.28, jit=0.02)
     if st == "burned":
         for _ in range(6):
             p = Vector((rng.uniform(-hw + 0.7, hw - 0.7), rng.uniform(-hd + 0.7, hd - 0.7), 0.06))
             M.box("body", "char", p, (rng.uniform(0.6, 1.6), 0.12, 0.1), rotz=rng.random() * 6.28, skip=("-z",), jit=0.01)
     rubble(M, (hw * 0.3, -hd * 0.1, 0.0), 1.5, 9)
     rubble(M, (-hw * 0.4, hd * 0.25, 0.0), 1.0, 5)
-    # tumble outside the walls
-    for (x, y, rr, n) in ((-hw - 0.5, -hd * 0.3, 0.9, 4), (hw + 0.6, hd * 0.4, 1.0, 5), (0.0, -hd - 0.6, 1.4, 6), (-hw * 0.2, hd + 0.5, 0.8, 4)):
-        rubble(M, (x, y, 0.0), rr, n)
+    # (the tumble outside the walls is laid by cottage.gd, on the ground)
 
 
 # =====================================================================================================================

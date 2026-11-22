@@ -6,6 +6,7 @@ extends RefCounted
 ## brazier is the small red light you see from the Crossing. Timing (the rift's breath) and
 ## traversal (a jump, then steering in the air) in one.
 
+const GroundedKit := preload("res://core/world/realm/lore/grounded_kit.gd")
 const Kit := preload("res://core/life/secrets/kit.gd")
 const State := preload("res://core/life/secrets/state.gd")
 const LK := preload("res://core/world/realm/lore/lore_kit.gd")
@@ -43,7 +44,7 @@ static func build(root: Node, host: Node3D) -> void:
 	var top := fy + TH
 	Kit.clear_flora(root, [Vector3(t2.x + 0.6, t2.y, 5.0)])
 	Kit.site(root, "secrets_breath", Rect2(t2.x - 2.6, t2.y - 2.6, 6.8, 5.2), fy)
-	var k := OssKit.new()
+	var k := GroundedKit.make()
 	k.keep_lanes = false
 	LK.ensure_mats()
 	var rng := RandomNumberGenerator.new()

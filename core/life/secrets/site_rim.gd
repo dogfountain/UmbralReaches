@@ -11,6 +11,7 @@ extends RefCounted
 ##           then it stays: a shortcut from the rift rim to the ledge and the berm.
 ## Stays off the Crossing (>= 9 m west of its nearest site) and off RealmLayout.PATHS.
 
+const GroundedKit := preload("res://core/world/realm/lore/grounded_kit.gd")
 const Kit := preload("res://core/life/secrets/kit.gd")
 const State := preload("res://core/life/secrets/state.gd")
 
@@ -60,7 +61,7 @@ static func build(root: Node, host: Node3D) -> void:
 # --- the fallen bells -------------------------------------------------------------------------------
 
 static func _bells(node: Node3D, sp: PhysicsDirectSpaceState3D) -> void:
-	var k := OssKit.new()
+	var k := GroundedKit.make()
 	k.keep_lanes = false
 	var fy := Kit.low(sp, TOWER, 2.4) + 0.05
 	var rng := RandomNumberGenerator.new()
@@ -185,7 +186,7 @@ static func strike(id: String, tone: String, bell: Node3D) -> void:
 # --- the ledge walk, the spout, the stair, the niche -----------------------------------------------
 
 static func _ledge(node: Node3D, sp: PhysicsDirectSpaceState3D) -> void:
-	var k := OssKit.new()
+	var k := GroundedKit.make()
 	k.keep_lanes = false
 	var xin := WALK_X - WALK_W * 0.5
 	var xout := WALK_X + WALK_W * 0.5
@@ -392,7 +393,7 @@ static func _bridge(node: Node3D, sp: PhysicsDirectSpaceState3D) -> void:
 	var ly := Kit.low(sp, LANDING, 1.6) + 0.12
 	var south := Vector3(LANDING.x, maxf(ly, Kit.gy(sp, LANDING.x, LANDING.y) + 0.1), LANDING.y - 1.4)
 	# fixed parts: the landing (south) and the windlass posts (north)
-	var k := OssKit.new()
+	var k := GroundedKit.make()
 	k.keep_lanes = false
 	var lgy := Kit.low(sp, LANDING, 2.0)
 	k.block("stone", Vector3(LANDING.x - 1.5, lgy - 0.6, LANDING.y - 1.6), Vector3(LANDING.x + 1.5, south.y, LANDING.y + 1.4), true, 0.85)

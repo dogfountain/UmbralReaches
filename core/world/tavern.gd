@@ -23,6 +23,8 @@ const CHIM := Rect2(26.0, 29.4, 1.1, 1.6)
 
 var _rng := RandomNumberGenerator.new()
 const Props := preload("res://core/world/realm/site_props.gd")
+const GroundedKit := preload("res://core/world/realm/lore/grounded_kit.gd")
+const Footing := preload("res://core/world/footing.gd")
 ## Modelled furniture (tools/blender/props_square.py, art/models/props/): glb file -> [Transform3D], drawn as one
 ## MultiMesh per (file, material set) when the build is done (_place_props). Colliders stay in the kit.
 var _props := {}
@@ -94,7 +96,8 @@ func _build() -> void:
 	WorldLanes.register_site("tavern_porch", porch, FY, FY - 0.3)
 	WorldLanes.register_portal("tavern_door", Vector3(DOOR_X, FY, Z0 - 1.4), Vector3.FORWARD)
 	WorldLanes.register_lane("tavern_path", [Vector2(3.0, 18.0), Vector2(12.0, 18.0), Vector2(DOOR_X, 21.0), Vector2(DOOR_X, 22.6)], 1.0)
-	var k := OssKit.new()
+	var k: OssKit = GroundedKit.new()        # its standing blocks (quoins, the yard wall) reach the ground on the low side of the slope
+	(k as GroundedKit).ground = Footing.terrain_fn(space)
 	k.candle_lights = false                  # the room has its own lit pools (_lights)
 	k.under_shade = 0.88                     # rafters and the ceiling take the hearth instead of a black grid
 	_yard_wall(k, space)
@@ -110,7 +113,7 @@ func _build() -> void:
 	_wall(k, "stone", Vector3(X1, FY, Z0), Vector3(X1, FY, Z1), T, H1, [])
 	# quoins: larger corner stones, alternating, catching light on the arris
 	for c: Vector2 in [Vector2(X0, Z0), Vector2(X1, Z0), Vector2(X0, Z1), Vector2(X1, Z1)]:
-		var y := FY + 0.15
+		var y := FY - 0.2                           # the first quoin starts below the floor's top: it stood 0.15 m over the foundation, out past its edge
 		var i := 0
 		while y < FY + H1 - 0.2:
 			var lx := 0.5 if i % 2 == 0 else 0.3
@@ -202,7 +205,8 @@ func _build() -> void:
 	_barrel(k, Vector3(X0 - 0.45, g.x, 27.8), 0.9)
 	_sign(k)
 	var post := Vector3(DOOR_X + 1.6, gy.x, Z0 - 2.4)
-	k.box("iron", post + Vector3.UP * 1.3, Vector3(0.1, 2.6, 0.1), Basis.IDENTITY, true)
+	post.y = Footing.terrain_y(space, post.x, post.z, gy.x)          # the ground under the post itself (the porch's lowest ray hit stood 1 m off it: the lamp hung)
+	k.box("iron", post + Vector3.UP * 1.25, Vector3(0.1, 2.7, 0.1), Basis.IDENTITY, true)
 	k.box("iron", post + Vector3(0, 2.5, -0.25), Vector3(0.06, 0.06, 0.5), Basis.IDENTITY, false)
 	k.box("glow", post + Vector3(0, 2.25, -0.5), Vector3(0.22, 0.3, 0.22), Basis.IDENTITY, false)
 	k.box("iron", post + Vector3(0, 2.43, -0.5), Vector3(0.3, 0.05, 0.3), Basis.IDENTITY, false)
@@ -384,7 +388,7 @@ func _interior(k: OssKit) -> void:
 		_chair(k, Vector3(ch[0], y, ch[1]), float(ch[2]))
 	# iron ring chandelier over the room
 	for cx: float in [14.2, 20.6]:
-		var cc := Vector3(cx, y + H1 - 0.75, 30.2)
+		var cc := Vector3(cx, y + H1 - 0.9, 30.2)          # the model's rose plate (0.9 over its ring) meets the ceiling slab
 		_prop("chandelier", Transform3D(Basis.IDENTITY, cc))
 		for i in 8:                                  # a candle in each of its eight cups
 			var a := TAU * float(i) / 8.0
@@ -628,7 +632,7 @@ func _lights(lamp: Vector3) -> void:
 	Interiors.light(self, "HearthRug", Vector3(X1 - T - 2.2, FY + 0.5, hz), Color(1.0, 0.5, 0.18), 1.0, 5.5, false, 0.12)
 	# two iron-ring chandeliers (a ring of wax: 2300 K) with shadows; the rest of the room is candle pools without
 	for cx: float in [14.2, 20.6]:
-		Interiors.light(self, "Chandelier", Vector3(cx, FY + H1 - 0.55, 30.2), Color(1.0, 0.7, 0.36), 1.55, 7.0, true, 0.06)
+		Interiors.light(self, "Chandelier", Vector3(cx, FY + H1 - 0.7, 30.2), Color(1.0, 0.7, 0.36), 1.55, 7.0, true, 0.06)
 	# a table's candles light the faces round it
 	for tc: Vector2 in [Vector2(12.6, 28.9), Vector2(15.2, 29.6), Vector2(20.4, 28.9), Vector2(21.8, 31.8)]:
 		Interiors.light(self, "Candles", Vector3(tc.x, FY + 1.05, tc.y), Color(1.0, 0.72, 0.38), 0.9, 3.8, false, 0.1)
