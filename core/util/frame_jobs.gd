@@ -37,7 +37,7 @@ static func of(n: Node) -> Node:
 	var sc := n.get_tree().current_scene
 	if sc == null:
 		return null
-	var fj: Variant = sc.get_meta(META, null)
+	var fj: Variant = sc.get_meta(META) if sc.has_meta(META) else null      # (get_meta with a null default errors when absent)
 	if fj == null or not is_instance_valid(fj):
 		if _off < 0:
 			_off = 1 if "--no-frame-jobs" in OS.get_cmdline_user_args() else 0
@@ -59,7 +59,7 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	var sc := get_parent()
-	if sc != null and sc.get_meta(META, null) == self:
+	if sc != null and sc.has_meta(META) and sc.get_meta(META) == self:
 		sc.remove_meta(META)
 
 
