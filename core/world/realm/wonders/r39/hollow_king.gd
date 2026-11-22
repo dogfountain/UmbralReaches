@@ -228,8 +228,7 @@ func _crown() -> void:
 		var hang := m2 + (m3 - m2) * 0.4
 		k.kit.box("iron", hang + Vector3.DOWN * 1.1, Vector3(0.03, 2.2, 0.03), Basis.IDENTITY, false, 0.6)
 		k.kit.lantern(hang + Vector3.DOWN * 2.35, Vector3(0.34, 0.46, 0.34), Basis(Vector3.UP, a))
-		if i % 3 == 0:
-			k.lamp(hang + Vector3.DOWN * 2.3, Color(1.0, 0.66, 0.36), 1.2, 9.0)
+		# (light scan: the three crown lamps at 41-43 m lit only air, nothing within 9 m: the lantern's own glass is the source)
 	k.tube("bark", _p(0.0, 0.0, 40.0), top + Vector3.UP * 5.0, 2.6, 0.3, 8, false, 0.85)
 
 

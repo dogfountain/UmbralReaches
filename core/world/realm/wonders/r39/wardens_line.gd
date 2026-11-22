@@ -165,8 +165,11 @@ func _tower(no: int, c: Vector2, glo: float, ghi: float) -> void:
 			k.window(_w(-o, y, e), ex, ez, 0.8, 1.7)
 			k.window(_w(e, y, o), ez, ex, 0.8, 1.7)
 			k.window(_w(-e, y, -2.6 if y < 6.0 else 3.0), ez, -ex, 0.8, 1.7)
-		k.lamp(_w(0.0, 3.0, 0.0), Color(1.0, 0.66, 0.36), 1.1, 9.0)
-		k.lamp(_w(-HI - WALL - 1.6, 2.4, 0.8), Color(1.0, 0.66, 0.36), 1.2, 8.0)
+		# (light scan: both lamps had no lantern or flame within 1.2 m) the hall's lamp is a lantern standing on the floor by the chest; the lamp
+		# over the door is dropped: the two braziers beside it light that ground
+		var hl := _w(-0.7, fl + 0.2, -2.2)
+		k.kit.lantern(hl, Vector3(0.26, 0.36, 0.26), rot)
+		k.lamp(hl + Vector3.UP * 0.25, Color(1.0, 0.66, 0.36), 1.1, 9.0)
 		k.fire(_w(-HI - WALL - 1.3, 0.7, 2.6), 0.55, 1.5, false)
 		k.kit.box("iron", _w(-HI - WALL - 1.3, 0.3, 2.6), Vector3(0.7, 0.6, 0.7), rot, true, 0.7)
 		k.kit.box("iron", _w(-HI - WALL - 1.3, 0.3, -1.0), Vector3(0.7, 0.6, 0.7), rot, true, 0.7)
