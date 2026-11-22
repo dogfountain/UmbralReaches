@@ -160,7 +160,7 @@ func _process(dt: float) -> void:
 			if not _pcalc.is_valid():
 				_pcalc = _pose_calc
 				_pput = _pose_put
-			_pfj.add(_pcalc, _pput)
+			_pfj.add(_pcalc, _pput, 10)          # (a whole pose: ten rigs' easing)
 	else:
 		life.blend_step(rig, _acc)
 

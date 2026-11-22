@@ -13,7 +13,7 @@ extends Node
 ## Load by path (no class_name): const FrameJobs := preload("res://core/util/frame_jobs.gd")
 
 const PRIORITY := 900                   ## after everything at the default priority; before the motion blur (1000)
-const MIN_PAR := 4                      ## fewer jobs than this run on the main thread
+const MIN_PAR := 8                      ## a frame's jobs weigh less than this (~30 us of maths): they run on the main thread
 const META := &"frame_jobs"
 
 var live := false                       ## has run a frame (the callers queue from then on)
@@ -21,6 +21,7 @@ var jobs_run := 0                       ## jobs run, all frames (tests, the repo
 var par_frames := 0                     ## frames whose jobs went to the pool
 var _calc: Array[Callable] = []
 var _put: Array[Callable] = []
+var _weight := 0
 
 
 ## The night's FrameJobs, or null while there is none running yet (the caller does its step inline then).
@@ -51,10 +52,13 @@ func _exit_tree() -> void:
 		sc.remove_meta(META)
 
 
-## Queue a step for this frame: `calc` on the pool, then `put` here. Both are called with no arguments.
-func add(calc: Callable, put: Callable) -> void:
+## Queue a step for this frame: `calc` on the pool, then `put` here. Both are called with no arguments. `weight`: its
+## maths in ~4 us units (a rig's easing 1, a person's whole pose 10): a group task's wake-up and join cost more than a
+## light frame's jobs, so those run here.
+func add(calc: Callable, put: Callable, weight := 1) -> void:
 	_calc.append(calc)
 	_put.append(put)
+	_weight += weight
 
 
 func _process(_d: float) -> void:
@@ -62,7 +66,9 @@ func _process(_d: float) -> void:
 	var n := _calc.size()
 	if n == 0:
 		return
-	if n >= MIN_PAR:
+	var w := _weight
+	_weight = 0
+	if w >= MIN_PAR:
 		var task := WorkerThreadPool.add_group_task(_run, n, -1, true, "frame jobs")
 		WorkerThreadPool.wait_for_group_task_completion(task)
 		par_frames += 1
