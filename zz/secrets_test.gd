@@ -382,6 +382,19 @@ func _walk_pts(label: String, from: Vector3, pts: Array[Vector3], teleport := tr
 			t += get_physics_process_delta_time()
 			if t > limit:
 				print("STUCK %s leg %d goal %s at %s" % [label, i, Vector2(goal.x, goal.z), p.global_position.snapped(Vector3.ONE * 0.01)])
+				var fwd := Vector3(goal.x - p.global_position.x, 0.0, goal.z - p.global_position.z).normalized()
+				var sp := p.get_world_3d().direct_space_state
+				for hy: float in [0.15, 0.5, 1.0, 1.6, 2.0]:
+					var q := PhysicsRayQueryParameters3D.create(p.global_position + Vector3.UP * hy, p.global_position + Vector3.UP * hy + fwd * 1.5)
+					q.exclude = [p.get_rid()]
+					q.hit_from_inside = true
+					var hit := sp.intersect_ray(q)
+					if not hit.is_empty():
+						print("STUCK   at %.2f m up: %s %s" % [hy, p.get_path_to(hit.collider as Node) if hit.collider is Node else hit.collider, (hit.position as Vector3).snapped(Vector3.ONE * 0.01)])
+				for ci in p.get_slide_collision_count():
+					var col := p.get_slide_collision(ci)
+					var cn: Variant = col.get_collider()
+					print("STUCK   touching %s at %s normal %s" % [p.get_path_to(cn as Node) if cn is Node else cn, col.get_position().snapped(Vector3.ONE * 0.01), col.get_normal().snapped(Vector3.ONE * 0.01)])
 				p.debug_drive(Vector3.ZERO)
 				return false
 			p.debug_drive(Vector3(d.x, 0, d.y).normalized(), false)

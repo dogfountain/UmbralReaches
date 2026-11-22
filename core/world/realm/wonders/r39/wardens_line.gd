@@ -189,10 +189,10 @@ func _tower(no: int, c: Vector2, glo: float, ghi: float) -> void:
 		var sbas := Basis(sdir.cross(Vector3.UP).normalized(), Vector3.UP, sdir)
 		var stread := Vector2(shi.x - slo.x, shi.z - slo.z).length() / float(sn)
 		for i in sn:
-			var top := slo.y + (shi.y - slo.y) / float(sn) * float(i + 1)
+			var stop := slo.y + (shi.y - slo.y) / float(sn) * float(i + 1)        # (not `top`: the roof's top is in this scope)
 			var ctr := slo + sdir * (stread * (float(i) + 0.5))
 			for sd: float in [-1.0, 1.0]:
-				k.kit.box("stone_big", Vector3(ctr.x, (sbase + top + 0.9) * 0.5, ctr.z) + sbas.x * (sd * 1.45), Vector3(0.5, top + 0.9 - sbase, stread * 1.02), sbas, true, 0.9)
+				k.kit.box("stone_big", Vector3(ctr.x, (sbase + stop + 0.9) * 0.5, ctr.z) + sbas.x * (sd * 1.45), Vector3(0.5, stop + 0.9 - sbase, stread * 1.02), sbas, true, 0.9)
 		k.kit.visual = true
 		# a chest in the hall (the sixth tower's is the reliquary)
 		var tier := "reliquary" if no == 6 else "wood"

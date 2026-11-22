@@ -105,6 +105,14 @@ static func _barrow(root: Node, parent: Node3D, sp: PhysicsDirectSpaceState3D) -
 			var hh := 1.9 - 0.32 * float(j)
 			k.box("stone", Vector3(x0 + 0.1 + 0.3 * float(j), g + hh * 0.5, zz), Vector3(0.6, hh, 0.85), Basis(Vector3.UP, s * 0.25 * float(j)), true, rng.randf_range(0.72, 0.9))
 	k.box("stone", Vector3(x0 - 0.1, g + 2.45, z), Vector3(0.7, 0.45, 3.0), Basis.IDENTITY, true, 0.9)
+	# a threshold ramp from the forecourt up onto the passage floor: its front edge stood a lip of ~0.12 m the walker caught on
+	# where it came at it slant (secrets_test: STUCK at the mouth, touching the floor's edge, 22 Nov)
+	var gm := Kit.gy(sp, x0 - 1.4, z)
+	var r_a := Vector3(x0 - 1.4, gm, z)
+	var r_b := Vector3(x0 - 0.1, g + 0.06, z)
+	var r_d := r_b - r_a
+	var r_bas := Basis(Vector3.FORWARD, -atan2(r_d.y, r_d.x))      # tilt the slab's x along the climb
+	k.box("floor", (r_a + r_b) * 0.5 - r_bas.y * 0.06, Vector3(r_d.length() + 0.1, 0.12, 1.6), r_bas, true, 0.85)
 	k.visual = true
 	k.commit(node, "BarrowBody")
 	var bm := WestKit.place(node, "props/ss_barrow.glb", Transform3D(Basis.IDENTITY, Vector3(BARROW.x, g, BARROW.y)))

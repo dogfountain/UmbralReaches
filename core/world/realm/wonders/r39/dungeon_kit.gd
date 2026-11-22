@@ -141,7 +141,10 @@ static func ceil_rect(k: OssKit, key: String, x0: float, x1: float, z0: float, z
 
 ## A modelled shell glb stood under `parent` at `at` (WestKit's set materials).
 static func place(parent: Node3D, file: String, at: Vector3) -> Node3D:
-	return WestKit.place(parent, file, Transform3D(Basis.IDENTITY, at), {})
+	var root := WestKit.place(parent, file, Transform3D(Basis.IDENTITY, at), {})
+	if root != null:
+		root.transform = Transform3D(Basis.IDENTITY, at)    # `at` is in the parent's frame (the hall's local C), not the world's: WestKit.place sets a global transform (crypt_r34_test: the pit hall's shell stood 340 m off)
+	return root
 
 
 ## Run `f(k)` (a builder that lays kit boxes) with the kit's visual off: its solids, skulls and candles stay, its drawn faces are a model's.

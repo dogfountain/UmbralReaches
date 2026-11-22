@@ -70,7 +70,7 @@ static func drystone(lk: Object, a: Vector3, b: Vector3, h := 1.0, ruin := 0.3, 
 			file = "lore_wall_stump_%s.glb" % tone
 			sy = top / 0.5
 		lk.scatter(file, Transform3D(wb * Basis.from_scale(Vector3(1.0, sy, 1.0)), Vector3(q.x, gy, q.z)))
-		lk.col_box(lk.kk, Vector3(q.x, gy + top * 0.5 - 0.1, q.z), Vector3(sw, top + 0.2, 0.55), Basis(along, Vector3.UP, side))
+		lk.col_box(kk, Vector3(q.x, gy + top * 0.5 - 0.1, q.z), Vector3(sw, top + 0.2, 0.55), Basis(along, Vector3.UP, side))
 		if top > 0.6:                     # cope stones on edge
 			lk.scatter("lore_wall_cope.glb", Transform3D(Basis(along * sw * 0.92, Vector3.UP, side), Vector3(q.x, gy + top + 0.02, q.z)))
 		if rng.randf() < ruin * 0.5:      # tumbled stones at the foot

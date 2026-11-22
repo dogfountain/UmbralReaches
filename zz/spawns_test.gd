@@ -73,7 +73,19 @@ func _reaches() -> void:
 				shared += 1
 		check("%s holds 2+ camps" % rid, int(camps.get(rid, 0)) >= 2, "%d" % int(camps.get(rid, 0)))
 		check("%s's camps field its own roster" % rid, shared >= 2, str((kinds.get(rid, {}) as Dictionary).keys()))
-		check("%s has a rare of its own" % rid, rare_in.has(rid))
+		var rares_here := PackedStringArray()
+		if not rare_in.has(rid):                    # which rares were meant for it and where their haunts went
+			for row: Dictionary in rows:
+				if String(row.kind) == "rare":
+					var at: Vector3 = row.at
+					var reg: Dictionary = RealmLayout.region_at(at.x, at.z)
+					var rect := Rect2()
+					for rg: Dictionary in RealmLayout.REGIONS:
+						if String(rg.id) == rid and rg.has("rect"):
+							rect = rg.rect
+					if rect.grow(30.0).has_point(Vector2(at.x, at.z)):
+						rares_here.append("%s at %s in %s" % [row.id, Vector2(at.x, at.z).snapped(Vector2.ONE), String(reg.get("id", "?"))])
+		check("%s has a rare of its own" % rid, rare_in.has(rid), ", ".join(rares_here))
 		check("%s has a guardian of its own" % rid, own.has(rid))
 	check("no guardian in Lastlight's country", not guard_in.has("lastlight"))
 
