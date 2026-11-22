@@ -15,6 +15,7 @@ const OssKit := preload("res://world/areas/ossuary/oss_kit.gd")
 const RockKit := preload("res://core/world/realm/rock_kit.gd")
 const TreeGen := preload("res://core/world/realm/tree_gen.gd")
 const WonderKit := preload("res://core/world/realm/wonders/r39/wonder_kit.gd")
+const Sleeper := preload("res://core/world/realm/wonders/r39/the_sleeper.gd")
 
 const OSS_KEYS := ["hub", "stone", "plaster", "brick", "ruin", "floor", "dark", "iron", "wood", "slate", "stone_big", "ruin_big", "brick_big", "wood_big", "bark", "chalk",
 	"cave", "cave_moss", "crystal", "bone", "bone_cm", "wax", "halo", "glow", "flame"]
@@ -23,6 +24,7 @@ const OSS_KEYS := ["hub", "stone", "plaster", "brick", "ruin", "floor", "dark", 
 const COVERED := {
 	"wonder_kit.gd": "the water plane (WonderKit._water_mat) on a plane (show)",
 	"shorelines.gd": "the wet band: the same flags as its StandardMaterial3D, on a quad (show)",
+	"the_sleeper.gd": "the sculpt's stone-and-lava body and its all-molten twin (TheSleeper._mat: sleeper_body.gdshader), on a box each (show)",
 }
 
 
@@ -56,6 +58,9 @@ static func show(host: Node3D, out: Array[Node], c: Vector3, right: Vector3, fwd
 	wet.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
 	wet.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_mesh(host, out, plane, wet, base + right * 6.5 + Vector3.UP * 0.05)
+	# the Sleeper's body (hewn stone, its seams of lava) and the furnace's all-molten parts
+	_mesh(host, out, BoxMesh.new(), Sleeper._mat(false), base + right * 8.0 + Vector3.UP * 0.4)
+	_mesh(host, out, BoxMesh.new(), Sleeper._mat(true), base + right * 8.8 + Vector3.UP * 0.4)
 	# the bark and foliage materials, each on a one-instance MultiMesh of a quad (the cards' instanced path)
 	var paths: Array[String] = []
 	for k: String in TreeGen.BARK:
