@@ -27,9 +27,12 @@ off, `--loading`), build everything, then measure once. No tests here (the lead 
 A system with a pure-data step this frame adds two callables: `calc` (maths on its own arrays: no node, no server, no
 shared state) and `put` (its writes into the scene). Late in the frame (`process_priority` 900, after everything at the
 default priority, before the motion blur's 1000) every calc of the frame runs as one `WorkerThreadPool.add_group_task`,
-joined there, then every put runs in the order the jobs came, on the main thread, before the frame is drawn. A frame whose
-jobs weigh under 8 (~30 us of maths: a rig's easing 1, the wanderer's bones 3, a person's pose 10) runs them on the main
-thread (a group task's wake-up and join cost more). One per night, under the current scene (its meta), made on first use; until it has
+joined there, then every put runs in the order the jobs came, on the main thread, before the frame is drawn. Each job has
+a weight (~5 us units: a rig's easing 1, a person's whole pose 10); on the pool the main thread waits for the slowest job
+and pays the wake-up and the join (~30 us), so a frame goes there only when the work besides its heaviest job weighs 8 or
+more, on at most as many threads as jobs and as performance cores beside the main one (7 of 12 here). The first build
+sent every frame weighing 8 to the pool: its JOBS lines showed one pose and a few easings slower there than inline
+(`final/v1/branch_tour.log`). One per night, under the current scene (its meta), made on first use; until it has
 run once `of()` answers null and the caller does its step inline as before. Process mode ALWAYS (a job queued under a
 pause is written the same frame).
 

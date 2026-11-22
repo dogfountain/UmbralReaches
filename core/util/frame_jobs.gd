@@ -15,7 +15,7 @@ extends Node
 ## Load by path (no class_name): const FrameJobs := preload("res://core/util/frame_jobs.gd")
 
 const PRIORITY := 900                   ## after everything at the default priority; before the motion blur (1000)
-const MIN_PAR := 8                      ## a frame's jobs weigh less than this (~30 us of maths): they run on the main thread
+const MIN_PAR := 8                      ## the pool only when the work besides the heaviest job weighs this much (~40 us)
 const META := &"frame_jobs"
 
 var live := false                       ## has run a frame (the callers queue from then on)
@@ -24,10 +24,12 @@ var par_frames := 0                     ## frames whose jobs went to the pool
 var _calc: Array[Callable] = []
 var _put: Array[Callable] = []
 var _weight := 0
+var _wmax := 0                          ## the heaviest single job this frame
 var _ran := -1                          ## the last frame it ran
 var _stats := false
 var _st := {"t": 0.0, "frames": 0, "busy": 0, "par": 0, "jobs": 0, "w": 0, "us": 0}
 static var _off := -1                   ## --no-frame-jobs, read once (an immutable cache)
+var _threads := maxi(1, int(OS.get_processor_count() * 2.0 / 3.0) - 1)     ## 7 of 12 here
 
 
 ## The night's FrameJobs, or null while there is none running yet (the caller does its step inline then).
@@ -64,14 +66,17 @@ func _exit_tree() -> void:
 
 
 ## Queue a step for this frame: `calc` on the pool, then `put` here. Both are called with no arguments. `weight`: its
-## maths in ~4 us units (a rig's easing 1, a person's whole pose 10): a group task's wake-up and join cost more than a
-## light frame's jobs, so those run here. False (nothing queued: do it now) when this did not run the frame before.
+## maths in ~5 us units (a rig's easing 1, a person's whole pose 10). On the pool the main thread waits for the slowest
+## job and pays the wake-up and the join (~30 us), so a frame goes there only when the work besides its heaviest job
+## weighs MIN_PAR (the perf tour's JOBS lines, 22 Nov: one pose and a few easings took longer on the pool than here).
+## False (nothing queued: do it now) when this did not run the frame before.
 func add(calc: Callable, put: Callable, weight := 1) -> bool:
 	if _ran < Engine.get_process_frames() - 1:
 		return false
 	_calc.append(calc)
 	_put.append(put)
 	_weight += weight
+	_wmax = maxi(_wmax, weight)
 	return true
 
 
@@ -81,16 +86,20 @@ func _process(d: float) -> void:
 		_calc.clear()                    # it was stopped: what was queued before the stop is stale (its callers went on inline)
 		_put.clear()
 		_weight = 0
+		_wmax = 0
 	_ran = f
 	live = true
 	var n := _calc.size()
 	var t0 := Time.get_ticks_usec() if _stats else 0
 	if n > 0:
 		var w := _weight
+		var par := w - _wmax >= MIN_PAR
 		_weight = 0
-		var par := w >= MIN_PAR
+		_wmax = 0
 		if par:
-			var task := WorkerThreadPool.add_group_task(_run, n, -1, true, "frame jobs")
+			# as many threads as there are jobs, up to the performance cores beside this one (12 here: 8 performance, 4
+			# efficiency; GDScript on an efficiency core runs slower than here, and every idle thread woken costs its wake-up)
+			var task := WorkerThreadPool.add_group_task(_run, n, mini(n, _threads), true, "frame jobs")
 			WorkerThreadPool.wait_for_group_task_completion(task)
 			par_frames += 1
 		else:
