@@ -96,3 +96,19 @@ gloom_world.gd 0.034 / -0.002 / 0.004 / -0.014; landmark_beacon.gd and unkindled
 ## Measured
 
 (to fill)
+
+## Left
+
+- **The villagers' own pose** (villager.gd `_pose`, the largest of villager.gd's cost near Hearthward) stays on the main
+  thread: it reads nodes all through (the wanderer's, the visitor's and the visited's positions, the body's and the rig's
+  global transforms, the guide's pointing in villager_point.gd with its metas, `_head`'s scan of the people passing
+  through villager_near.gd), plays the babble (Voice.chatter) and asks villager_fidgets.gd's wave, which draws from the
+  global RNG. A job would need all of it snapshot on the main thread first, and villager.gd is at its 1414-line cap.
+  The folk's poses (no such reads but the gaze and the feet's turn) are the ones moved.
+- **The foes' rigs** (clip_rig.gd, beast_rig.gd, villager_boss_rig.gd, grunt_skin.gd: each interpolates its bones every
+  frame between two ticks) are the next FrameJobs candidates for fights; not in the blame at these four calm views.
+- **The wanderer's rig** (character_rig.gd `_apply_bones`): built as a job, put back (ride_sync_test reads the rider's
+  pelvis bone at priority 100, against the horse of the same frame).
+- **weather.gd** (0.07 mean), **light_director.gd** (0.066: a sliced sweep of every light, dictionary lookups a light),
+  **fade_guard.gd** (0.051: 40 meshes re-checked a frame by design), **player.gd** (0.154: the controller) are over 0.05 and
+  untouched here.
