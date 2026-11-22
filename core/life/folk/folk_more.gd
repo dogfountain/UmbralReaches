@@ -5,7 +5,6 @@ extends RefCounted
 ## (returns the root height offset, or -1e9 if the act is not one of these). The same rules as the rest of the folk: every gesture an envelope
 ## of the act's clock, arm IK targets blended from rest, the actor's own easing and crossfade doing the rest. Static.
 const Life := preload("res://core/npc/npc_life.gd")
-const NightFx := preload("res://core/world/night_life/night_fx.gd")
 
 const B_SPINE := 1
 const B_CHEST := 2
@@ -135,10 +134,10 @@ static func _legs(a: Variant, r: Variant, k: float, dt: float) -> float:
 	var life: Variant = a.life
 	var amt: float = a.walk_amt
 	if amt > 0.001:
-		life.turn_reset((a as Node3D).global_rotation.y)
+		life.turn_reset(float(a._gry))            # (the body's yaw as the actor took it for this pose: folk_poses.gd)
 		var g: Array = a.gait_g
 		return Life.walk_legs(r, float(a.gait), amt, float(g[0]), float(g[1]), float(g[2]) * k)
-	var td: float = life.turn_legs(r, (a as Node3D).global_rotation.y, dt)
+	var td: float = life.turn_legs(r, float(a._gry), dt)
 	return td if td != INF else 0.0
 
 
@@ -195,9 +194,8 @@ static func _chop(a: Variant, r: Variant, k: float, dt: float) -> float:
 	r.hold(1, g - d * 0.1 * k, d, Vector3(0, 0, -1).slide(d).normalized() if cyc < 0.55 or absf(d.y) > 0.95 else Vector3.DOWN.slide(d).normalized(), Vector3(-0.9, -0.3, 0.4))
 	var struck := cyc >= 0.58 and cyc < 0.7
 	if struck and not bool(a.data.get("hit", false)):
-		a.data["hit"] = true
-		var node := a as Node3D
-		NightFx.burst(node.to_global(block * 1.1 + Vector3(0.0, 0.1, 0.0)), Color(0.55, 0.4, 0.26, 0.9), "chips", Vector3.UP)
+		a.data["hit"] = true                       # (the chips fly from the pose's write: folk_poses.gd pose_put)
+		(a._fx as Array).append([(a._gx as Transform3D) * (block * 1.1 + Vector3(0.0, 0.1, 0.0)), Color(0.55, 0.4, 0.26, 0.9), "chips", Vector3.UP])
 	elif cyc < 0.5:
 		a.data["hit"] = false
 	return off - 0.03 * k * smoothstep(0.55, 0.62, cyc) * (1.0 - smoothstep(0.7, 0.9, cyc))
@@ -239,7 +237,7 @@ static func _hammer(a: Variant, r: Variant, k: float, dt: float) -> float:
 	var struck := cyc >= 0.64 and cyc < 0.78
 	if struck and not bool(a.data.get("hit", false)):
 		a.data["hit"] = true
-		NightFx.burst((a as Node3D).to_global(anvil + Vector3(0.0, 0.08, 0.0)), Color(2.4, 1.4, 0.5), "spark")
+		(a._fx as Array).append([(a._gx as Transform3D) * (anvil + Vector3(0.0, 0.08, 0.0)), Color(2.4, 1.4, 0.5), "spark", Vector3.ZERO])
 	elif cyc < 0.5:
 		a.data["hit"] = false
 	return off
