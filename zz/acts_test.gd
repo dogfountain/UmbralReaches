@@ -1,0 +1,173 @@
+extends Node
+## The night's acts as gates (core/story/acts.gd; docs/progression_critique.md), headless, no world:
+##   godot --headless --path . res://zz/acts_test.tscn
+##   stage      read from facts: arrival, Hearthward, the thorn door (three tasks + a fire, or level 4), the crypt
+##              door, the peal, the far road, the door shut
+##   tasks      a country opens with its act; two of its tasks at a time; finishing one reveals the next; a
+##              conversation's own offer line is held back the same way
+##   great ones in order, each a level and an item-level check; the first one tuned as a first fight
+##   curve      100 + 40 L, the XP table's new rates
+## The gates are switched on (Acts.force = 1: under a zz/ harness they are open by default). Never writes the save.
+## Ends: ACTS TEST PASS  /  ACTS TEST FAIL n
+
+const Acts := preload("res://core/story/acts.gd")
+const Giver := preload("res://core/story/quest_giver.gd")
+const Book := preload("res://core/story/quest_book.gd")
+const Chains := preload("res://core/story/quest_chains.gd")
+const QuestDB := preload("res://core/story/quest_db.gd")
+const PathsDB := preload("res://core/life/progression/paths_db.gd")
+const LevelDB := preload("res://core/life/progression/level.gd")
+const Danger := preload("res://core/life/encounters/danger.gd")
+
+var fails := 0
+var _travel := {}
+
+
+func ok(cond: bool, what: String) -> void:
+	if cond:
+		print("  ok   ", what)
+	else:
+		fails += 1
+		print("  FAIL ", what)
+
+
+func _ready() -> void:
+	Travel._busy = true
+	for k: String in ["seals_broken", "bosses_slain", "items", "story", "lit_by_path", "systems"]:
+		_travel[k] = (Travel.get(k) as Dictionary).duplicate(true)
+		Travel.set(k, {})
+	Book.quiet = true
+	await get_tree().process_frame
+	Acts.force = 1
+	_stage()
+	_tasks()
+	_great_ones()
+	_curve()
+	Acts.force = 0
+	ok(Acts.stage({}) == Acts.NAMES.size() - 1 and Acts.why_not("thornwarden") == "", "gates off: every act open, no great one held")
+	Acts.force = -1
+	ok(not Acts.gates_on(), "under a zz/ harness the gates are open by default")
+	for k: String in _travel:
+		Travel.set(k, _travel[k])
+	Book.quiet = false
+	print("ACTS TEST %s" % ("PASS" if fails == 0 else "FAIL %d" % fails))
+	get_tree().quit(0 if fails == 0 else 1)
+
+
+func _ws(flags := {"met_keep": true}, kindled := 0) -> Dictionary:
+	return {"flags": flags, "kindled": kindled, "seals": Travel.seals_broken, "bosses": Travel.bosses_slain, "items": Travel.items}
+
+
+func _mem(n: int) -> void:
+	Travel.system_state("progression")["memory"] = n
+
+
+func _stage() -> void:
+	print("stage")
+	ok(Acts.stage(_ws({})) == 0, "fresh: arrival")
+	ok(Acts.stage(_ws()) == 1, "the keep spoken to: Hearthward")
+	for id: String in ["edda_tongs", "hearth_ash", "coal_shrine"]:
+		Book.start(id)
+		Book.complete(id)
+	ok(Acts.errands() == 3, "three tasks handed in (%d)" % Acts.errands())
+	ok(Acts.stage(_ws()) == 1, "three tasks but no fire: still Hearthward")
+	ok(Acts.stage(_ws({"met_keep": true}, 1)) == 2, "three tasks and a fire: the thorn door")
+	Travel.story = {}
+	_mem(640)
+	ok(Acts.level() == 4 and Acts.stage(_ws()) == 2, "or the fourth level alone (level %d)" % Acts.level())
+	_mem(0)
+	Travel.seals_broken["oss_gallery"] = true
+	ok(Acts.stage(_ws()) == 2, "an old save with a seal broken lands at the doors")
+	Travel.seals_broken.clear()
+	Travel.bosses_slain["thornwarden"] = true
+	ok(Acts.stage(_ws()) == 3, "the Thornwarden down: the crypt door")
+	Travel.bosses_slain["bone_abbot"] = true
+	ok(Acts.stage(_ws()) == 4, "both keepers down: the peal")
+	Book.start(String(Chains.BELLS[0]))
+	Book.choose(String(Chains.BELLS[0]), "rung")
+	ok(Acts.stage(_ws()) == 5, "a bell answered: the far road")
+	Travel.bosses_slain["ascended_warden"] = true
+	ok(Acts.stage(_ws()) == 6, "the Warden down: the door shut")
+	Travel.bosses_slain.clear()
+	Travel.story = {}
+	ok(QuestDB.test("stage:1", _ws()) and not QuestDB.test("stage:2", _ws()) and QuestDB.audit_cond("stage:2,level:4") == "", "stage:n and level:n terms")
+
+
+func _offered(zone: String, ws: Dictionary) -> Array[String]:
+	var out: Array[String] = []
+	for id: String in Chains.ORDER:
+		if String((Chains.QUESTS.get(id, {}) as Dictionary).get("zone", "")) == zone and Acts.windowed(id) and Giver.available(id, null, ws):
+			out.append(id)
+	return out
+
+
+func _tasks() -> void:
+	print("tasks")
+	var ws := _ws()
+	ok(not Giver.available("edda_tongs", null, _ws({})), "nothing before the keep")
+	ok(Acts.quest_stage("thorn_door") == 2 and not Giver.available("thorn_door", null, ws), "the Thornwood's tasks wait for the thorn door")
+	var hearth := _offered("hearth", ws)
+	ok(hearth.size() >= 1 and hearth.size() <= Acts.WINDOW, "Hearthward shows at most %d tasks at once %s" % [Acts.WINDOW, hearth])
+	var far := 0
+	for id: String in Chains.ORDER:
+		if Acts.quest_stage(id) >= 3 and Giver.available(id, null, ws):
+			far += 1
+	ok(far == 0, "no task past the thorn door is offered in Hearthward's act (%d)" % far)
+	for id: String in hearth:
+		Book.start(id)
+	ok(_offered("hearth", ws).is_empty(), "two under way: Hearthward offers no third")
+	Book.complete(hearth[0])
+	var next := _offered("hearth", ws)
+	ok(next.size() == 1 and not next[0] in hearth, "one handed in: the next is revealed %s" % [next])
+	ok(Giver.line_held("!q:thorn_door,flag:met_keep", null, ws), "a conversation's offer of a Thornwood task is held back")
+	ok(not Giver.line_held("!q:keg_thief,flag:met_keep", null, ws), "...the keep's own errand is not")
+	_mem(640)
+	ok(Giver.available("thorn_door", null, _ws()) and not Giver.line_held("!q:thorn_door", null, _ws()), "the thorn door open: the Thornwood offers")
+	_mem(0)
+	Travel.story = {}
+
+
+func _great_ones() -> void:
+	print("great ones")
+	ok(Acts.why_not("thornwarden").contains("level 5"), "the Thornwarden waits for level 5: %s" % Acts.why_not("thornwarden"))
+	_mem(900)
+	ok(Acts.level() == 5 and Acts.why_not("thornwarden").contains("item level 6"), "level 5, no gear: the gear check (%s)" % Acts.why_not("thornwarden"))
+	var st := Travel.system_state("gear")
+	st["bag"] = [{"uid": 1, "slot": "focus", "rarity": 1, "level": 0, "aff": [], "set": "", "legend": ""},
+		{"uid": 2, "slot": "girdle", "rarity": 1, "level": 0, "aff": [], "set": "", "legend": ""}]
+	st["worn"] = {"focus": 1, "girdle": 2}
+	ok(Acts.gear() == 8 and Acts.why_not("thornwarden") == "", "two Kindled pieces (item level %d): he wakes" % Acts.gear())
+	ok(Acts.why_not("bone_abbot").contains("Thornwarden falls first"), "the Bone Abbot waits for the Thornwarden: %s" % Acts.why_not("bone_abbot"))
+	Travel.bosses_slain["thornwarden"] = true
+	ok(Acts.why_not("bone_abbot").contains("level 9"), "...then for level 9")
+	ok(Acts.why_not("r37_anchoress").contains("Bone Abbot falls first") and Acts.why_not("ascended_warden").contains("Bone Abbot"), "the Anchoress and the Warden wait for the Abbot")
+	Travel.bosses_slain["bone_abbot"] = true
+	ok(Acts.why_not("ascended_warden").contains("level 18"), "the Warden wants level 18: %s" % Acts.why_not("ascended_warden"))
+	ok(Danger.boss_level(get_tree(), "bone_abbot") == 9 and Acts.note("thornwarden").contains("level 5 and item level 6"), "the map and the danger plate read the checks")
+	var levels: Array = []
+	for id: String in ["thornwarden", "bone_abbot", "r37_anchoress", "r37_hierarch", "ascended_warden"]:
+		levels.append(int(Acts.BOSSES[id].level))
+	var rising := true
+	for i in range(1, levels.size()):
+		rising = rising and int(levels[i]) > int(levels[i - 1])
+	ok(rising, "each great one asks more than the last %s" % [levels])
+	var e := Enemy.new()
+	e.max_hp = 600
+	e.hp = 600.0
+	e.poise = 132.0
+	Acts.tune(e, "thornwarden")
+	ok(e.max_hp == 300 and is_equal_approx(e.hp, 300.0) and is_equal_approx(e.poise, 66.0) and is_equal_approx(e.dmg_mult, 0.7), "the first great one is a first fight: 300 hp, x0.7 damage (%d, %.2f)" % [e.max_hp, e.dmg_mult])
+	e.free()
+	Travel.bosses_slain.clear()
+	Travel.systems.erase("gear")
+	_mem(0)
+
+
+func _curve() -> void:
+	print("curve")
+	ok(PathsDB.need(0) == 100 and PathsDB.need(10) == 500, "need(L) = 100 + 40 L")
+	var at := {5: 900, 9: 2340, 13: 4420, 18: 7650, 30: 20400}
+	for lv: int in at:
+		ok(int(PathsDB.level_of(int(at[lv])).level) == lv and int(PathsDB.level_of(int(at[lv]) - 1).level) == lv - 1, "level %d at %d" % [lv, at[lv]])
+	ok(LevelDB.xp_for("kill") == 2 and LevelDB.xp_for("discover") == 15 and LevelDB.xp_for("discover_spot") == 5 and LevelDB.xp_for("boss") == 250, "the XP table's new rates")
+	ok(LevelDB.quest_xp(20) == 54, "a task still pays 24 + 1.5 x its ash (%d)" % LevelDB.quest_xp(20))

@@ -111,12 +111,12 @@ func _ready() -> void:
 	ok((bq.size() == q0 + 1 and String((bq.back() as Array)[0]) == "NEXT") or (shown.begins_with("Next") and shown.contains("meadow fire")), "...announced in the banner lane, by its short name: %s" % shown)
 	var objs: Array = story.call("objectives")
 	ok(not objs.is_empty() and String((objs[0] as Dictionary).id) == "first_fire", "...and it heads the tracker (%s)" % [objs.map(func(o: Dictionary) -> String: return String(o.id))])
-	# 4. the fire lit: pick a door, the nearer seal
+	# 4. the fire lit: the thorn door first (core/story/acts.gd orders the doors; Hearthward's trust is acts_test's)
 	(fires["StairFoot"] as Node3D).set("lit", true)
 	Events.brazier_kindled.emit(fires["StairFoot"])
 	await _wait(0.6)
 	st = guide.step()
-	ok(String(st.get("id", "")) == "doors" and String(st.kind) == "seal" and (st.target as Vector3).x < -60.0 and (st.target as Vector3).z < 0.0, "a fire lit: pick a door, the mark on the nearer seal (%s)" % st.get("target", ""))
+	ok(String(st.get("id", "")) == "thorn_seal" and String(st.kind) == "seal" and (st.target as Vector3).x < -60.0 and (st.target as Vector3).z < 0.0, "a fire lit (the acts' gates open under a zz harness): the thorn door, the mark on its seal (%s %s)" % [st.get("id", ""), st.get("target", "")])
 	# 5. a villager passed close calls out, once, and points
 	var vs := _script(VILLAGER_SRC)
 	var v := Node3D.new()

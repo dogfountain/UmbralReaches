@@ -18,6 +18,7 @@ const DialogueDB := preload("res://core/story/dialogue_db.gd")
 const StoryScript := preload("res://core/story/story.gd")
 const Book := preload("res://core/story/quest_book.gd")
 const Chains := preload("res://core/story/quest_chains.gd")
+const Acts := preload("res://core/story/acts.gd")
 
 var fails := 0
 var _bak := {}
@@ -85,15 +86,19 @@ func _ids(ws: Dictionary) -> Array:
 
 func _quests() -> void:
 	print("quests")
+	Acts.force = 1                            # the acts' gates as in the game (core/story/acts.gd)
 	var ws := {"flags": {}, "kindled": 0, "seals": {}, "bosses": {}, "items": {}}
 	ok(_ids(ws) == ["arrive"], "fresh: find the keep  %s" % [_ids(ws)])
 	ws.flags["met_keep"] = true
-	ok(_ids(ws) == ["doors", "kindle"], "met the keep: the two doors + kindling (sheet 237)  %s" % [_ids(ws)])
-	ok(String(QuestDB.active(ws)[1].text).ends_with("(0/4)"), "kindling shows its count")
+	ok(_ids(ws) == ["first_fire", "errands", "kindle"], "met the keep: the meadow fire, Hearthward's trust + kindling, no door yet  %s" % [_ids(ws)])
+	ok(String(QuestDB.active(ws, 9)[2].text).ends_with("(0/4)"), "kindling shows its count")
 	ws.kindled = 2
-	ok(String(QuestDB.active(ws)[1].text).ends_with("(2/4)"), "kindling 2/4")
+	ok(String(QuestDB.active(ws, 9)[1].text).ends_with("(2/4)"), "kindling 2/4")
+	ok(_ids(ws) == ["errands", "kindle"], "a fire lit: still Hearthward's trust  %s" % [_ids(ws)])
+	Travel.system_state("progression")["memory"] = 640            # the fourth level (100 + 140 + 180 + 220)
+	ok(_ids(ws) == ["thorn_seal", "kindle"], "the fourth level: the thorn door  %s" % [_ids(ws)])
 	ws.seals["henge"] = true
-	ok(_ids(ws) == ["thornwarden", "oss_seal", "kindle"], "thorn seal broken -> the Thornwarden  %s" % [_ids(ws)])
+	ok(_ids(ws) == ["thornwarden", "kindle"], "thorn seal broken -> the Thornwarden (the crypt waits for him)  %s" % [_ids(ws)])
 	ws.bosses["thornwarden"] = true
 	ok(_ids(ws) == ["oss_seal", "kindle"], "Thornwarden slain  %s" % [_ids(ws)])
 	ws.seals["oss_gallery"] = true
@@ -121,6 +126,8 @@ func _quests() -> void:
 	ok(_ids(ws2) == ["thorn_seal", "kindle"], "Abbot already down: only the thorn side left  %s" % [_ids(ws2)])
 	ok(QuestDB.test("seal:henge|boss:bone_abbot", ws2) and not QuestDB.test("seal:henge,boss:bone_abbot", ws2), "| and , semantics")
 	ok(QuestDB.test("!flag:x", ws2) and QuestDB.test("bosses:1", ws2) and not QuestDB.test("bosses:2", ws2), "! and bosses:n")
+	Travel.system_state("progression").erase("memory")
+	Acts.force = -1
 
 
 # --- dialogue data ----------------------------------------------------------------------------
@@ -204,7 +211,7 @@ func _flow() -> void:
 	ui.press()
 	ok(not ui.is_open() and not get_tree().paused, "conversation ends, world unpaused")
 	var ids: Array = story.objectives().map(func(o: Dictionary) -> String: return String(o.id))
-	ok(ids == ["doors", "kindle"], "objectives after meeting the keep %s" % [ids])
+	ok(ids == ["first_fire", "thorn_seal", "kindle"], "objectives after meeting the keep (the acts' gates open under a zz harness) %s" % [ids])
 	# Esc closes mid-conversation
 	story.talk("hesk")
 	ok(ui.is_open(), "Hesk talks")

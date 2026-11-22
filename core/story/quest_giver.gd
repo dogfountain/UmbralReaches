@@ -96,7 +96,7 @@ static func _in_window(id: String, tree: SceneTree, state: Dictionary) -> bool:
 ## not through the accept screen) is held back, as the giver's mark is, while that task's act is not open or its
 ## country already shows Acts.WINDOW tasks. dialogue_db.gd choices_of and village_talk.gd ask it.
 static func line_held(cond: String, tree: SceneTree = null, ws := {}) -> bool:
-	if not Acts.gates or not cond.contains("!q:"):
+	if not Acts.gates_on() or not cond.contains("!q:"):
 		return false
 	var state: Dictionary = ws if not ws.is_empty() else (VState.world(tree) if tree else _ws())
 	for alt in cond.split("|"):

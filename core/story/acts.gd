@@ -53,10 +53,19 @@ const BOSSES := {
 	"ascended_warden": {"n": 5, "name": "The Ascended Warden", "after": ["thornwarden", "bone_abbot"], "level": 18, "ilvl": 23, "hp": 1.0, "dmg": 1.0},
 }
 
-## Tests that pull a great one straight into a fight, or offer any task, switch the gates off (as QuestBook.quiet).
-static var gates := true
+## The gates hold in the game; under a zz/ harness they are open (the older tests pull great ones and take up tasks
+## straight away, as CodexStore._writable keeps them out of the journal), unless a test sets `force` (1 on, 0 off).
+static var force := -1
 
-static var _key := ""
+
+static func gates_on() -> bool:
+	if force >= 0:
+		return force == 1
+	var tree := Engine.get_main_loop() as SceneTree
+	var cs: Node = tree.current_scene if tree else null
+	return cs == null or not cs.scene_file_path.begins_with("res://zz/")
+
+static var _key := 0
 static var _stage := 0
 
 
@@ -84,12 +93,14 @@ static func errands() -> int:
 
 
 static func stage(ws := {}) -> int:
+	if not gates_on():
+		return NAMES.size() - 1
 	var flags: Variant = ws.get("flags", Travel.story.get("flags", {}))
 	var bosses: Variant = ws.get("bosses", Travel.bosses_slain)
 	var seals: Variant = ws.get("seals", Travel.seals_broken)
 	var mem := int(Travel.system_state("progression").get("memory", 0))
-	var key := "%d|%d|%d|%d|%d|%d|%d" % [Engine.get_process_frames(), int(Travel.story.get("tick", 0)), bosses.size(),
-		seals.size(), (flags as Dictionary).size() if flags is Dictionary else 0, mem, int(ws.get("kindled", -1))]
+	var key := hash([Engine.get_process_frames(), int(Travel.story.get("tick", 0)), bosses, seals,
+		(flags as Dictionary).size() if flags is Dictionary else 0, mem, int(ws.get("kindled", -1))])
 	if key == _key:
 		return _stage
 	_key = key
@@ -134,12 +145,12 @@ static func quest_stage(id: String) -> int:
 
 ## True when `id`'s country is open now.
 static func quest_open(id: String, ws := {}) -> bool:
-	return not gates or stage(ws) >= quest_stage(id)
+	return not gates_on() or stage(ws) >= quest_stage(id)
 
 
 ## Whether a country's window (WINDOW at a time) holds `id` back: dailies, the main line's tasks and the bells never wait.
 static func windowed(id: String) -> bool:
-	if not gates or id in UNWINDOWED or id in Chains.BELLS:
+	if not gates_on() or id in UNWINDOWED or id in Chains.BELLS:
 		return false
 	var qd: Dictionary = Chains.QUESTS.get(id, {})
 	return String(qd.get("repeat", "")) != "daily" and not qd.has("found_at") and String(qd.get("zone", "")) != ""
@@ -150,7 +161,7 @@ static func windowed(id: String) -> bool:
 ## "" when great one `id` may wake now, else the line the arena says.
 static func why_not(id: String) -> String:
 	var b: Dictionary = BOSSES.get(id, {})
-	if b.is_empty() or not gates:
+	if b.is_empty() or not gates_on():
 		return ""
 	for pre: String in b.after:
 		if not Travel.bosses_slain.has(pre):
