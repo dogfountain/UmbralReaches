@@ -806,7 +806,7 @@ static func _well(host: Node3D, space: PhysicsDirectSpaceState3D) -> void:
 	while th < th_cave - 0.001 and k < 80:
 		var y := lerpf(rim_y - 0.15, land_y, (th - th0) / sweep)
 		var rw := _wall_r(space, wc, th, y, r_max)
-		var rc := rw - 1.25                          # the ledge's back edge is let 0.1 m into the pit wall (it hung 0.1 off it)
+		var rc := rw - 1.45
 		var dth := 2.7 / maxf(rc, 4.0)
 		var y_mid := lerpf(rim_y - 0.15, land_y, (th + dth * 0.5 - th0) / sweep)
 		var radial := Vector3(sin(th + dth * 0.5), 0.0, cos(th + dth * 0.5))
@@ -833,7 +833,7 @@ static func _well(host: Node3D, space: PhysicsDirectSpaceState3D) -> void:
 		if k % 2 == 1:
 			var gnd := RealmLayout.ground(space, pos.x, pos.z)
 			if pos.y - gnd > 1.0:
-				Kit.put(h, Kit.WELL, "Corbel", Transform3D(Basis(bs.x, Vector3.UP, bs.z).orthonormalized(), pos + Vector3(0, -0.2, 0) + bs.x * -0.75), Vector2(0.0, 90.0), false, "Corbel_%d" % k)
+				Kit.put(h, Kit.WELL, "Corbel", Transform3D(Basis(bs.x, Vector3.UP, bs.z).orthonormalized(), pos + Vector3(0, -0.2, 0) + bs.x * -0.5), Vector2(0.0, 90.0), false, "Corbel_%d" % k)
 		n_slab += 1
 		th += dth * 0.96
 		k += 1
