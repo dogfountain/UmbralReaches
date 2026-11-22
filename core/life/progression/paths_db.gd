@@ -135,7 +135,7 @@ static func on_path(path_id: String) -> Array[Dictionary]:
 
 
 ## Memory needed to go from Remembrance `lv` to `lv + 1`. 100 + 40 L (22 Nov, docs/progression_critique.md; was 60 + 20 L,
-## which gave level 10 before either keeper): level 5 at 900, 9 at 2,340, 13 at 4,420, 18 at 7,650, 30 at 20,400. The acts'
+## which gave level 10 before either keeper): level 5 at 900, 9 at 2,340, 13 at 4,420, 18 at 7,920, 30 at 20,400. The acts'
 ## great ones wake at 5, 9, 13, 15 and 18 (core/story/acts.gd); a whole night pays about level 25, the cap is the Deeper Night's.
 static func need(lv: int) -> int:
 	return 100 + 40 * lv

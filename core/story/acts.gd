@@ -111,10 +111,10 @@ static func stage(ws := {}) -> int:
 static func _compute(flags: Variant, bosses: Variant, seals: Variant, ws: Dictionary) -> int:
 	if bosses.has("ascended_warden"):
 		return 6
-	var s := 0
-	if flags is Dictionary and bool((flags as Dictionary).get("met_keep", false)):
-		s = 1
-	if s >= 1 and (level() >= ERRAND_LEVEL or (errands() >= ERRANDS and _kindled(ws) >= 1)):
+	if not (flags is Dictionary and bool((flags as Dictionary).get("met_keep", false))):
+		return 0                                 # nothing opens before the keep has spoken, whatever else is done
+	var s := 1
+	if (level() >= ERRAND_LEVEL or (errands() >= ERRANDS and _kindled(ws) >= 1)):
 		s = 2
 	if seals.has("henge") or seals.has("oss_gallery"):
 		s = maxi(s, 2)

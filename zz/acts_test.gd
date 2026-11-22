@@ -66,7 +66,8 @@ func _stage() -> void:
 	print("stage")
 	ok(Acts.stage(_ws({})) == 0, "fresh: arrival")
 	ok(Acts.stage(_ws()) == 1, "the keep spoken to: Hearthward")
-	for id: String in ["edda_tongs", "hearth_ash", "coal_shrine"]:
+	var one_time := Chains.ORDER.filter(func(id: String) -> bool: return String((Chains.QUESTS.get(id, {}) as Dictionary).get("repeat", "")) != "daily")
+	for id: String in one_time.slice(0, 3):
 		Book.start(id)
 		Book.complete(id)
 	ok(Acts.errands() == 3, "three tasks handed in (%d)" % Acts.errands())
@@ -166,7 +167,7 @@ func _great_ones() -> void:
 func _curve() -> void:
 	print("curve")
 	ok(PathsDB.need(0) == 100 and PathsDB.need(10) == 500, "need(L) = 100 + 40 L")
-	var at := {5: 900, 9: 2340, 13: 4420, 18: 7650, 30: 20400}
+	var at := {5: 900, 9: 2340, 13: 4420, 15: 5700, 18: 7920, 30: 20400}
 	for lv: int in at:
 		ok(int(PathsDB.level_of(int(at[lv])).level) == lv and int(PathsDB.level_of(int(at[lv]) - 1).level) == lv - 1, "level %d at %d" % [lv, at[lv]])
 	ok(LevelDB.xp_for("kill") == 2 and LevelDB.xp_for("discover") == 15 and LevelDB.xp_for("discover_spot") == 5 and LevelDB.xp_for("boss") == 250, "the XP table's new rates")

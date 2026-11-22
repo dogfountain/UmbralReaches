@@ -79,7 +79,7 @@ two quest pieces pass the first check, the Thornwarden's two boss pieces pass th
 and raises at a fire the rest. The world map and compass name the check.
 
 **A slower curve, fitted to the content.** `need(L) = 100 + 40 L` (was 60 + 20 L): level 5 at 900 XP, 9 at 2,340,
-13 at 4,420, 18 at 7,650, 30 at 20,400. XP rates: kill 2 / tough 4 / elite 12 / Deeper elite 20 / rare 30, task
+13 at 4,420, 18 at 7,920, 30 at 20,400. XP rates: kill 2 / tough 4 / elite 12 / Deeper elite 20 / rare 30, task
 24 + 1.5 x ash (unchanged: tasks are the spine), region found 15, named spot 5, fire 30, seal 50, great one 250,
 keepsake 15, homecoming 15, gathering 3. Rested XP is kept (decision of 5 Nov). Estimated XP by stage, doing most of
 each: ~1,400 (level 6), ~2,700 (level 9), ~5,100 (level 13-14), ~7,500 (level 17), ~10,700 (level 21); everything,

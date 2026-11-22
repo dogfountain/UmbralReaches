@@ -148,7 +148,7 @@ static func audit_cond(cond: String) -> String:
 			if t == "":
 				continue
 			var key := t.split(":")[0]
-			if not key in ["flag", "seal", "boss", "item", "kindled", "bosses", "v", "met", "ash", "hollows"] and not key in QuestDB.QuestBook.TERMS:
+			if not key in ["flag", "seal", "boss", "item", "kindled", "bosses", "stage", "level", "v", "met", "ash", "hollows"] and not key in QuestDB.QuestBook.TERMS:
 				return "bad term '%s' in '%s'" % [term, cond]
 	return ""
 
