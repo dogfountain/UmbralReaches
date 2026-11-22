@@ -128,6 +128,28 @@ and 1 only. Internal height cap 960 (810 on the lowest detail). Stretch `canvas_
 Off, FXAA, SMAA, TAA, MSAA 2x/4x), default Off. Far DoF off. Player lantern shadows off.
 No depth pre-pass on macOS (`project.godot`, `enable.macos=false`; other platforms keep it): the Apple GPU removes hidden opaque pixels itself (docs/DECISIONS.md, 16 Nov).
 
+The renderer runs on its own thread (`rendering/driver/threads/thread_model=2`, 22 Nov; `--render-thread safe` runs it on the
+main thread for an A/B). The main thread sends; it never asks. Every RenderingServer getter called from the main thread
+(a mesh's arrays: `surface_get_arrays`, `get_faces`, `create_trimesh_shape`, a `ResourceSaver.save` or `duplicate` of an
+ArrayMesh; a MultiMesh's `get_aabb`, `buffer`, `get_instance_transform`; `viewport_get_render_info` and the measured render
+times; a ShaderMaterial's `duplicate`; a `Texture2D.get_image`; a GPUParticles3D made visible, which asks whether it is
+inactive) waits for the render thread to finish all it was sent, the frame in flight included. So:
+- reads go through `RenderRead` (`core/util/render_read.gd`): `await RenderRead.run(tree, fn)` runs `fn` on the render
+  thread behind what was sent and answers a frame later (the frame's own sync ran it); one call for a whole pass (the
+  post-build pass in `atmosphere.gd`, the merges, `StaticDraws`' instance uniforms, the Ossuary's cell split).
+  `RenderRead.Stats` reads a viewport's counters once a frame that way (the perf tour, `--fps-log`).
+- builders keep what they made: a MultiMesh built from a buffer carries it as meta `cpu_buffer`; `MeshChunks.split`
+  takes arrays already read.
+- a pooled GPUParticles3D is shown through its render instance (`Vfx._shown`), not `visible`.
+- a screenshot awaits `RenderRead.drawn()` (with the thread the first `frame_post_draw` after a change is the frame before).
+- build-time reads of a few meshes (a prop's footing, a kit's merge) still wait once each: under the loading cover only.
+Godot names a wait only when five frames running waited ("causing RenderingServer synchronizations on every frame");
+`zz/perf_tour.gd --sync-census --cap=30` makes every frame wait on purpose, so every other wait prints with its backtrace.
+Font atlases: the text server hands an atlas's Image to the render thread's upload queue and keeps writing glyphs into it,
+and a glyph written during that upload drops it (Godot #122206: `p_image.is_null() || p_image->is_empty()` in
+`_texture_2d_update`). `GlyphWarm` (`ui/glyph_warm.gd`, a child of the Zone) fills each size cache with the game's
+character set ahead of the text: 1x sizes rasterized in `_process`, the window's oversampled sizes drawn on the render thread.
+
 ## Physics
 
 Layers (`core/util/layers.gd`): WORLD 1, PLAYER 2, HURTBOX 4, INTERACT 8, PROPS 16.
