@@ -17,6 +17,7 @@ const ROBE_NORMAL := "res://art/textures/robe_normal.png"
 const WBody := preload("res://core/player/wanderer_body.gd")
 const WPiece := preload("res://core/player/wanderer_piece.gd")
 const Idles := preload("res://core/player/wanderer_idles.gd")
+const Casts := preload("res://core/player/wanderer_casts.gd")
 var idle_ctx := {}                  ## what the night round him says (WandererLife): fire, cold, rain, dark (0..1), look (a world point or INF), injured, tired
 static var _cloth_shared := {}
 
@@ -137,9 +138,14 @@ var _run := 0.0                    ## 0 walk .. 1 sprint, smoothed (carry pose)
 var _staff_off := Vector3.ZERO     ## pose offsets for the staff (pitch, yaw, roll)
 var _rune := 0.0                   ## the staff's runes waking after a cast
 const HARD_LAND := 11.0           ## m/s down: a landing this hard folds the knees (hero)
+## How long each cast pose plays (s). The staff is home again by then: the next spell leaves from the
+## staff head wherever it is (a bolt straight after a heavy), so the poses end on these gameplay
+## lengths and the follow-through springs carry the settle past them. CAST_PEAK: where a repeat picks
+## up while the staff is still out.
 const CAST_LEN := {&"bolt": 0.42, &"lance": 0.62, &"nova": 0.9, &"ward": 1.0, &"step": 0.55, &"greet": 0.9, &"reach": 0.7,
 	&"tether": 0.75, &"well": 0.95, &"familiar": 0.85,
 	&"strike_a": 0.38, &"strike_b": 0.38, &"strike_c": 0.56, &"heavy": 0.66, &"parry": 0.42}   # r31 staff arts
+const CAST_PEAK := {&"bolt": 0.06, &"lance": 0.1, &"strike_a": 0.05, &"strike_b": 0.05, &"parry": 0.06}
 # r31 staff arts and the cloak-glide (Player / StaffArts feed these; 0..1 blends)
 var guard := 0.0                    ## the staff held crosswise before the body
 var wind := 0.0                     ## a heavy strike drawn back overhead
@@ -493,6 +499,13 @@ func animate(vel: Vector3, on_floor: bool, delta: float) -> void:
 			(_hip[i] as Node3D).rotation = Vector3.ZERO
 			(_knee[i] as Node3D).rotation = Vector3.ZERO
 			(_foot[i] as Node3D).rotation = Vector3.ZERO
+	if hero:
+		# every layer below adds to these, and the follow-through springs write their own result back:
+		# start each frame from rest so nothing carries over (the gait resets them too; this covers
+		# the frames it does not run)
+		_chest.rotation = Vector3.ZERO
+		_pelvis.rotation.x = 0.0
+		_pelvis.position.z = 0.0
 	_legacy_pose(s, c, st, breathe, idle)
 	if gait:
 		_gait_body(speed, on_floor, idle, breathe, delta)
@@ -511,6 +524,7 @@ func animate(vel: Vector3, on_floor: bool, delta: float) -> void:
 		else:
 			_ik_off[0] = lerpf(_ik_off[0], 0.0, 1.0 - exp(-10.0 * delta))
 			_ik_off[1] = lerpf(_ik_off[1], 0.0, 1.0 - exp(-10.0 * delta))
+		_follow_tick(delta)
 
 	if ride > 0.001:
 		_ride_legs(ride)                               # r36: in the stirrups, after everything else
@@ -964,14 +978,25 @@ func _stop_tick(speed: float, on_floor: bool, dt: float) -> void:
 func _idle_life(idle: float, breathe: float) -> void:
 	if idle <= 0.001:
 		return
-	var shift := sin(_t * 1.1)
+	# the weight rolls from foot to foot every ~15 s (in step with _hero_pose's slow shift): the carrying
+	# hip rises, the other knee softens, the spine curves back over it and the head rights itself
+	var shift := sin(_t * 0.43)
 	for i in 2:
 		var carry := -shift if i == 0 else shift         # > 0: this leg carries the weight
-		_knee[i].rotation.x -= maxf(0.0, -carry) * 0.12 * idle
+		_knee[i].rotation.x -= maxf(0.0, -carry) * 0.14 * idle
 		_hip[i].rotation.x += maxf(0.0, -carry) * 0.05 * idle
-	_pelvis.position.y -= absf(shift) * 0.008 * idle
-	_sh[0].rotation.z -= breathe * 0.015 * idle
-	_sh[1].rotation.z += breathe * 0.012 * idle
+	_pelvis.position.y -= absf(shift) * 0.01 * idle
+	_pelvis.rotation.z += shift * 0.035 * idle
+	_torso.rotation.z -= shift * 0.045 * idle
+	_head.rotation.z += shift * 0.02 * idle
+	# the breath: the chest lifts and opens, the shoulders rise and fall with it, the head floats
+	_chest.rotation.x += breathe * 0.012 * idle
+	_torso.rotation.x += breathe * 0.006 * idle
+	_sh[0].rotation.z -= breathe * 0.022 * idle
+	_sh[1].rotation.z += breathe * 0.018 * idle
+	_head.rotation.x -= breathe * 0.01 * idle
+	# small glances: the eyes go first, the head follows
+	_head.rotation.y += (sin(_t * 0.31 + 0.4) * 0.07 + sin(_t * 0.77 + 2.0) * 0.025) * idle
 	var fidget := smoothstep(0.9, 0.99, sin(_t * 0.23 + 0.7))         # a rare regrip, eased in and out
 	_el[0].rotation.x += fidget * 0.25 * idle
 	_staff_off.x += sin(_t * 0.37 + 1.0) * 0.03 * idle - fidget * 0.06 * idle
@@ -1005,9 +1030,9 @@ func cast_pose(kind: StringName) -> void:
 	if not hero:
 		return
 	if kind == _cast_kind and _cast_t >= 0.0 and _cast_k > 0.05:
-		# a repeat while the last one is still out (held Rift Bolt fires every 0.28 s, the flick
-		# lasts 0.42): carry on from where the staff is instead of snapping it back to rest
-		_cast_t = float(CAST_LEN.get(kind, 0.45)) * 0.35 * clampf(_cast_k, 0.0, 1.0)
+		# a repeat while the last one is still out (held Rift Bolt fires every 0.28 s): pick the flick
+		# up from the staff's held beat instead of snapping it back to rest
+		_cast_t = minf(_cast_t, float(CAST_PEAK.get(kind, 0.08)))
 	else:
 		_cast_t = 0.0
 		_cast_k = 0.0
@@ -1026,219 +1051,7 @@ var _bolt_side := 1.0
 
 
 func _cast_tick(dt: float) -> void:
-	_cast_glow = 0.0
-	_strike_k = 0.0
-	# Ember Lance held: drawn back to throw, the free hand pointing the line, weight on the back leg
-	if charge > 0.0:
-		var c := smoothstep(0.0, 0.3, charge)
-		_sh[1].rotation.x -= 0.4 * c
-		_sh[1].rotation.z += 0.3 * c
-		_el[1].rotation.x += 0.3 * c
-		_staff_off.x += 0.6 * c + sin(_t * 31.0) * 0.012 * charge
-		_torso.rotation.y += 0.34 * c
-		_head.rotation.y -= 0.28 * c
-		_sh[0].rotation.x += 1.05 * c
-		_el[0].rotation.x -= 0.25 * c
-		_pelvis.position.y -= 0.035 * c
-		_knee[0].rotation.x -= 0.2 * c
-		_knee[1].rotation.x -= 0.2 * c
-	if _cast_t < 0.0:
-		return
-	_cast_t += dt
-	var u := _cast_t / _cast_len
-	if u >= 1.0:
-		_cast_t = -1.0
-		_cast_k = 0.0
-		return
-	match _cast_kind:
-		&"bolt":
-			# a flick: the staff snaps forward at the target and swings back, the shoulders turning
-			# into it (alternating a little through a chain), then a small recoil as the bolt leaves
-			var k := smoothstep(0.0, 0.16, u) * (1.0 - smoothstep(0.32, 1.0, u))
-			var kick := smoothstep(0.14, 0.24, u) * (1.0 - smoothstep(0.24, 0.6, u))
-			_cast_k = k
-			_cast_glow = k
-			_sh[1].rotation.x += 0.78 * k
-			_el[1].rotation.x -= 0.5 * k
-			_staff_off.x -= 0.95 * k - 0.18 * kick
-			_torso.rotation.y -= (0.18 + 0.06 * _bolt_side) * k
-			_torso.rotation.x -= 0.06 * k - 0.05 * kick
-			_head.rotation.y += 0.06 * _bolt_side * k
-			_sh[0].rotation.x += 0.25 * k       # the lantern hand comes up for balance
-		&"lance":
-			# the throw: the body drives the staff forward nearly level, a lunge onto the front foot
-			var k := smoothstep(0.0, 0.1, u) * (1.0 - smoothstep(0.38, 1.0, u))
-			_cast_glow = k
-			_sh[1].rotation.x += 1.1 * k
-			_el[1].rotation.x -= 0.6 * k
-			_staff_off.x -= 1.15 * k
-			_torso.rotation.y -= 0.38 * k
-			_torso.rotation.x -= 0.16 * k
-			_sh[0].rotation.x -= 0.55 * k
-			_sh[0].rotation.z -= 0.25 * k
-			_pelvis.position.y -= 0.05 * k
-			_hip[1].rotation.x += 0.3 * k
-			_knee[1].rotation.x -= 0.35 * k
-			_hip[0].rotation.x -= 0.2 * k
-		&"nova":
-			# the staff swept up overhead, then the butt slammed down; the knees take the blow
-			var raise := smoothstep(0.0, 0.3, u) * (1.0 - smoothstep(0.32, 0.42, u))
-			var slam := smoothstep(0.32, 0.42, u) * (1.0 - smoothstep(0.62, 1.0, u))
-			_cast_glow = raise * 0.6 + slam
-			_sh[1].rotation.x += 2.2 * raise + 0.65 * slam
-			_el[1].rotation.x -= 0.55 * raise
-			_staff_off.x += 0.25 * raise + 0.1 * slam
-			_sh[0].rotation.x += 1.3 * raise - 0.2 * slam
-			_sh[0].rotation.z -= 0.3 * raise + 0.5 * slam
-			_torso.rotation.x += 0.12 * raise - 0.36 * slam
-			_head.rotation.x += 0.2 * raise - 0.15 * slam
-			_pelvis.position.y += 0.025 * raise - 0.15 * slam
-			for i in 2:
-				_hip[i].rotation.x += 0.45 * slam
-				_knee[i].rotation.x -= 0.8 * slam
-		&"greet":
-			# a nod and the lantern hand lifted a little: hello, not a spell
-			var k := smoothstep(0.0, 0.25, u) * (1.0 - smoothstep(0.55, 1.0, u))
-			_head.rotation.x -= 0.22 * k
-			_sh[0].rotation.x += 0.5 * k
-			_el[0].rotation.x -= 0.3 * k
-			_torso.rotation.x -= 0.04 * k
-		&"reach":
-			# the free hand reaches out to the thing and back
-			var k := smoothstep(0.0, 0.3, u) * (1.0 - smoothstep(0.55, 1.0, u))
-			_sh[0].rotation.x += 0.95 * k
-			_el[0].rotation.x -= 0.15 * k
-			_torso.rotation.x -= 0.1 * k
-			_head.rotation.x -= 0.12 * k
-		&"ward":
-			# the lantern lifted high, the head following it, the staff planted out to the side
-			var k := smoothstep(0.0, 0.22, u) * (1.0 - smoothstep(0.7, 1.0, u))
-			_cast_glow = k * 0.4
-			_sh[0].rotation.x += 2.5 * k
-			_sh[0].rotation.z -= 0.2 * k
-			_el[0].rotation.x -= 0.25 * k
-			_head.rotation.x += 0.3 * k
-			_head.rotation.y += 0.15 * k
-			_torso.rotation.x += 0.07 * k
-			_sh[1].rotation.z += 0.18 * k
-			_staff_off.z += 0.18 * k
-		&"tether":
-			# Rift Tether: the staff drawn back over the shoulder, cast out like a line, then hauled
-			# back hand over hand, the body leaning against the pull
-			var wind := smoothstep(0.0, 0.18, u) * (1.0 - smoothstep(0.18, 0.3, u))
-			var throw := smoothstep(0.2, 0.32, u) * (1.0 - smoothstep(0.42, 0.55, u))
-			var haul := smoothstep(0.45, 0.6, u) * (1.0 - smoothstep(0.82, 1.0, u))
-			_cast_glow = throw + haul * 0.5
-			_sh[1].rotation.x += 2.0 * wind + 1.25 * throw + 0.55 * haul
-			_el[1].rotation.x += 0.6 * wind - 0.55 * throw + 0.9 * haul
-			_staff_off.x += 0.9 * wind - 1.05 * throw + 0.35 * haul
-			_torso.rotation.y += 0.3 * wind - 0.35 * throw + 0.15 * haul
-			_torso.rotation.x += 0.08 * wind - 0.18 * throw + 0.2 * haul
-			_sh[0].rotation.x += 0.9 * haul + 0.3 * throw
-			_el[0].rotation.x += 0.9 * haul
-			_head.rotation.x += 0.1 * haul
-			_pelvis.position.y -= 0.04 * haul
-			_hip[0].rotation.x += 0.2 * haul
-			_knee[1].rotation.x -= 0.25 * haul
-		&"well":
-			# Umbral Well: the staff lifted and planted upright before the body, the knees taking
-			# it; the free hand reaches out over the ground and drags down
-			var lift := smoothstep(0.0, 0.22, u) * (1.0 - smoothstep(0.24, 0.36, u))
-			var plant := smoothstep(0.24, 0.36, u) * (1.0 - smoothstep(0.75, 1.0, u))
-			var pull := smoothstep(0.3, 0.55, u) * (1.0 - smoothstep(0.8, 1.0, u))
-			var drag := smoothstep(0.45, 0.8, u)
-			_cast_glow = lift * 0.4 + plant * 0.8
-			_sh[1].rotation.x += 0.9 * lift + 0.55 * plant
-			_el[1].rotation.x -= 0.3 * lift + 0.2 * plant
-			_staff_off.x += -0.15 * lift + 0.12 * plant
-			_sh[0].rotation.x += (1.3 - 0.8 * drag) * pull
-			_sh[0].rotation.z -= 0.25 * pull
-			_el[0].rotation.x -= 0.25 * pull
-			_torso.rotation.x -= 0.12 * lift + 0.32 * plant
-			_head.rotation.x -= 0.3 * plant
-			_pelvis.position.y -= 0.12 * plant
-		&"familiar":
-			# Bound Shade: the lantern drawn to the chest, then held out and up as the wisp leaves it,
-			# the head following it away
-			var gather := smoothstep(0.0, 0.25, u) * (1.0 - smoothstep(0.28, 0.42, u))
-			var release := smoothstep(0.28, 0.45, u) * (1.0 - smoothstep(0.7, 1.0, u))
-			_cast_glow = release * 0.5
-			_sh[0].rotation.x += 0.7 * gather + 1.75 * release
-			_sh[0].rotation.z += 0.35 * gather - 0.15 * release
-			_el[0].rotation.x += 1.2 * gather - 0.1 * release
-			_head.rotation.x -= 0.15 * gather - 0.35 * release
-			_head.rotation.y += 0.2 * release
-			_torso.rotation.x -= 0.08 * gather - 0.06 * release
-			_torso.rotation.y += 0.15 * release
-			_staff_off.z += 0.1 * release
-		&"strike_a", &"strike_b":
-			# r31 staff sweep: wound across the body, then whipped through the front arc, the hips
-			# leading; strike_b is the backhand the other way
-			var side := 1.0 if _cast_kind == &"strike_a" else -1.0
-			var wind_k := smoothstep(0.0, 0.18, u) * (1.0 - smoothstep(0.18, 0.34, u))
-			var cut := smoothstep(0.14, 0.36, u)
-			var k := smoothstep(0.0, 0.12, u) * (1.0 - smoothstep(0.6, 1.0, u))
-			_cast_glow = k * 0.6
-			var sweep := lerpf(0.75, -0.8, cut) * side
-			_torso.rotation.y += sweep * k
-			_chest.rotation.y += sweep * 0.4 * k
-			_head.rotation.y -= sweep * 0.35 * k
-			_sh[1].rotation.x += (0.9 + 0.35 * wind_k) * k
-			_sh[1].rotation.z += 0.35 * side * (1.0 - cut) * k
-			_el[1].rotation.x -= 0.45 * k
-			_sh[0].rotation.x += 0.35 * k
-			_sh[0].rotation.z -= 0.3 * k
-			_pelvis.position.y -= 0.04 * k
-			_hip[1 if side > 0.0 else 0].rotation.x += 0.25 * k
-			_knee[1 if side > 0.0 else 0].rotation.x -= 0.3 * k
-			_strike_frame = Basis(Vector3.UP, sweep * 0.6) * Basis(Vector3.BACK, -PI * 0.42 * side)
-			_strike_k = k
-		&"strike_c", &"heavy":
-			# r31 finisher / heavy: the staff swept up overhead and brought down two-handed in front,
-			# the knees taking the blow (a heavier, longer cousin of the Nova slam)
-			var heavy := _cast_kind == &"heavy"
-			var hit_u := 0.42 if heavy else 0.36
-			var raise := smoothstep(0.0, hit_u * 0.8, u) * (1.0 - smoothstep(hit_u * 0.8, hit_u, u))
-			var slam := smoothstep(hit_u * 0.8, hit_u, u) * (1.0 - smoothstep(0.62, 1.0, u))
-			var big := 1.25 if heavy else 1.0
-			_cast_glow = raise * 0.5 + slam
-			_sh[1].rotation.x += (2.3 * raise + 1.2 * slam) * big
-			_sh[0].rotation.x += (2.0 * raise + 1.1 * slam) * big
-			_el[1].rotation.x -= 0.4 * raise
-			_el[0].rotation.x -= 0.6 * raise + 0.3 * slam
-			_torso.rotation.x += (0.14 * raise - 0.42 * slam) * big
-			_head.rotation.x += 0.18 * raise - 0.2 * slam
-			_pelvis.position.y += 0.03 * raise - 0.16 * slam * big
-			for i in 2:
-				_hip[i].rotation.x += 0.4 * slam * big
-				_knee[i].rotation.x -= 0.75 * slam * big
-			_strike_frame = Basis(Vector3.RIGHT, -1.35 * slam + 0.5 * raise)
-			_strike_k = maxf(raise, slam)
-		&"parry":
-			# r31 parry: the staff snapped up across the blow and turned aside
-			var k := smoothstep(0.0, 0.1, u) * (1.0 - smoothstep(0.35, 1.0, u))
-			_cast_glow = k
-			_sh[1].rotation.x += 1.3 * k
-			_sh[0].rotation.x += 1.2 * k
-			_el[1].rotation.x -= 0.6 * k
-			_el[0].rotation.x -= 0.7 * k
-			_torso.rotation.y -= 0.35 * k
-			_torso.rotation.x -= 0.1 * k
-			_strike_frame = Basis(Vector3.BACK, -PI * 0.5) * Basis(Vector3.UP, 0.4)
-			_strike_k = k
-		&"step":
-			# the rift step: thrown forward low, arms and staff trailing, then up again
-			var k := smoothstep(0.0, 0.12, u) * (1.0 - smoothstep(0.3, 1.0, u))
-			_cast_glow = k * 0.5
-			_torso.rotation.x -= 0.45 * k
-			_head.rotation.x += 0.3 * k
-			_sh[0].rotation.x -= 0.75 * k
-			_sh[1].rotation.x -= 0.6 * k
-			_staff_off.x += 0.85 * k
-			_pelvis.position.y -= 0.08 * k
-			for i in 2:
-				_hip[i].rotation.x += 0.2 * k
-				_knee[i].rotation.x -= 0.4 * k
+	Casts.tick(self, dt)
 
 
 ## Player calls this when the wanderer is hit: a snap away from the blow on a spring (torso, head,
@@ -1269,15 +1082,89 @@ func _hit_tick(dt: float) -> void:
 	_hit = move_toward(_hit, _hit_t, dt * 16.0)
 	if _hit_s.length_squared() < 1e-6 and _hit <= 0.0:
 		return
-	_torso.rotation.x += _hit_s.x * 0.8
-	_torso.rotation.z += _hit_s.y * 0.6
-	_head.rotation.x += _hit_s.x * 0.7
-	_head.rotation.z += _hit_s.y * 0.4
+	# the blow lands in the chest first and runs out through the body: the hips shoved back, the
+	# spine and head snapped away (the follow-through springs whip the head and arms after it), the
+	# knees giving, the staff arm flung
+	_pelvis.position.z += _hit_s.x * 0.06
+	_pelvis.position.x -= _hit_s.y * 0.04
+	_pelvis.rotation.x += _hit_s.x * 0.12
+	_torso.rotation.x += _hit_s.x * 0.85
+	_torso.rotation.z += _hit_s.y * 0.65
+	_torso.rotation.y += _hit_s.y * 0.25
+	_chest.rotation.x += _hit_s.x * 0.35
+	_head.rotation.x += _hit_s.x * 0.75
+	_head.rotation.z += _hit_s.y * 0.45
 	_staff_off.x += _hit_s.x * 0.9
 	_staff_off.z -= _hit_s.y * 0.5
-	_sh[0].rotation.z -= absf(_hit_s.x) * 0.5 + _hit * 0.15
-	_sh[1].rotation.z += absf(_hit_s.y) * 0.3
-	_pelvis.position.y -= _hit * 0.03
+	_sh[1].rotation.x -= _hit_s.x * 0.3
+	_sh[0].rotation.z -= absf(_hit_s.x) * 0.55 + _hit * 0.18
+	_sh[0].rotation.x += absf(_hit_s.y) * 0.25
+	_sh[1].rotation.z += absf(_hit_s.y) * 0.35
+	_pelvis.position.y -= _hit * 0.05
+
+
+# --- secondary motion: overlap and follow-through ------------------------------------------------
+
+## Each upper-body joint chases the pose every layer above asked for on its own damped spring
+## [omega rad/s, damping ratio]: the spine settles a beat after the hips, the chest after the spine,
+## the head after the chest; the forearms trail the upper arms and the staff whips through, so every
+## start, stop, cast and blow overlaps and overshoots instead of snapping. Steady poses come out
+## exactly as asked (a spring at rest sits on its target). The pelvis and legs stay exact: the feet
+## are planted by IK. Traversal poses (hang, climb, ride, slide, moves) stiffen the springs.
+const FOLLOW := [[20.0, 0.72], [16.0, 0.6], [13.0, 0.58], [18.0, 0.55], [14.0, 0.5], [18.0, 0.6], [15.0, 0.55]]
+const FOLLOW_STAFF := [15.0, 0.5]
+var _fw_x: Array[Vector3] = []
+var _fw_v: Array[Vector3] = []
+var _fw_sx := Vector3.ZERO
+var _fw_sv := Vector3.ZERO
+
+
+func _follow_tick(dt: float) -> void:
+	if _torso == null or _chest == null or _head == null or _sh[0] == null or _sh[1] == null or _el[0] == null or _el[1] == null:
+		return
+	var joints: Array[Node3D] = [_torso, _chest, _head, _sh[0], _el[0], _sh[1], _el[1]]
+	if _fw_x.size() != joints.size():
+		_fw_x.clear()
+		_fw_v.clear()
+		for j in joints:
+			_fw_x.append(j.rotation)
+			_fw_v.append(Vector3.ZERO)
+		_fw_sx = _staff_off
+		_fw_sv = Vector3.ZERO
+		return
+	var stiff := 1.0
+	if hang > 0.05 or ride > 0.05 or mount >= 0.0 or slide > 0.2 or glide > 0.05 or _mv_t >= 0.0 or steep > 0.3:
+		stiff = 2.2
+	var n := clampi(int(ceil(dt / (1.0 / 120.0))), 1, 4)
+	var h := dt / float(n)
+	for j in joints.size():
+		var tgt := joints[j].rotation
+		# overlap: a child trails how fast its parent is moving
+		match j:
+			1:
+				tgt.y -= _fw_v[0].y * 0.025                 # the chest trails the spine's twist
+			2:
+				tgt -= Vector3(_fw_v[1].x * 0.03, _fw_v[1].y * 0.03, _fw_v[1].z * 0.025)   # the head trails the chest
+			4:
+				tgt.x -= _fw_v[3].x * 0.035                 # the lantern forearm trails its upper arm
+			6:
+				tgt.x -= _fw_v[5].x * 0.025                 # the staff forearm, a little less
+		var w: float = float(FOLLOW[j][0]) * stiff
+		var z: float = FOLLOW[j][1]
+		var x := _fw_x[j]
+		var v := _fw_v[j]
+		for _k in n:
+			v += ((tgt - x) * w * w - v * (2.0 * z * w)) * h
+			x += v * h
+		_fw_x[j] = x
+		_fw_v[j] = v
+		joints[j].rotation = x
+	var sw: float = float(FOLLOW_STAFF[0]) * stiff
+	var sz: float = FOLLOW_STAFF[1]
+	for _k in n:
+		_fw_sv += ((_staff_off - _fw_sx) * sw * sw - _fw_sv * (2.0 * sz * sw)) * h
+		_fw_sx += _fw_sv * h
+	_staff_off = _fw_sx
 
 
 ## The head (and a little the chest) turns toward look_at_point: enemies, or where the camera looks.
@@ -1295,6 +1182,10 @@ func _look_tick(speed: float, dt: float) -> void:
 	if _cast_t >= 0.0 or charge > 0.0:
 		want *= 0.4                                  # the cast's own aim wins
 	_look = _look.lerp(want, 1.0 - exp(-4.5 * dt))
+	# into a turn the head goes first, the chest after it (the hips are turned by the body itself)
+	var lead := clampf(_turn * 0.09, -0.38, 0.38) * (1.0 - clampf(speed / maxf(sprint_speed, 0.1), 0.0, 1.0) * 0.5)
+	_head.rotation.y += lead
+	_chest.rotation.y += lead * 0.3
 	_head.rotation.y += _look.x * 0.68
 	_torso.rotation.y += _look.x * 0.22
 	_head.rotation.x += _look.y * 0.75
@@ -2018,6 +1909,22 @@ func _gait_body(_speed: float, on_floor: bool, idle: float, breathe: float, dt: 
 	_hip_yaw = lerp_angle(_hip_yaw, hy, 1.0 - exp(-8.0 * dt))
 	_pelvis.rotation.y += _hip_yaw
 	_torso.rotation.y -= _hip_yaw * 0.85
+	# weight over the stance foot: in single support the pelvis carries over the planted foot and the
+	# swing side's hip drops (the leg IK bends that knee), the shoulders roll back against it and the
+	# head stays level; the twist runs hips -> spine -> chest against the stride, so the whole body
+	# walks, not just the legs
+	var gst := _plant_k * (1.0 if _g_mode == 1 and on_floor else 0.0) * clampf(_stride * 1.4, 0.0, 1.0)
+	var w0 := sin(PI * clampf(_f_su[0] as float, 0.0, 1.0)) if (_f_su[0] as float) >= 0.0 else 0.0
+	var w1 := sin(PI * clampf(_f_su[1] as float, 0.0, 1.0)) if (_f_su[1] as float) >= 0.0 else 0.0
+	var drop := -(w0 - w1) * lerpf(0.06, 0.032, _g_run) * gst
+	_pelvis.position.x = (w1 - w0) * lerpf(0.026, 0.014, _g_run) * gst
+	_pelvis.rotation.z += drop
+	_torso.rotation.z -= drop * 0.8
+	_head.rotation.z -= drop * 0.35
+	var sw := sin(_phase) * _stride
+	_pelvis.rotation.y += sw * lerpf(0.05, 0.08, _g_run) * _plant_k
+	_chest.rotation.y -= sw * lerpf(0.07, 0.1, _g_run) * _plant_k
+	_head.rotation.y += sw * 0.06 * _plant_k                # the gaze holds while the shoulders swing
 	# sprint: pitched from the hips, head up to see where it's going
 	_pelvis.rotation.x -= 0.07 * _g_spr * _stride
 	_torso.rotation.x -= 0.04 * _g_spr

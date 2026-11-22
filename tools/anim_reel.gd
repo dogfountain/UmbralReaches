@@ -50,6 +50,7 @@ var t := 0.0
 var fired := false
 var vy := 0.0
 var air := false
+var clock := 0.0                 ## seconds since the reel began (the log names each clip's start)
 
 
 func _ready() -> void:
@@ -120,6 +121,7 @@ func _next() -> void:
 		print("ANIM REEL done")
 		get_tree().quit()
 		return
+	print("ANIM REEL clip %.2f %s" % [clock, CLIPS[i][0]])
 	t = 0.0
 	fired = false
 	air = false
@@ -135,6 +137,7 @@ func _physics_process(delta: float) -> void:
 	var kind: String = c[2]
 	var arg: float = c[3]
 	t += delta
+	clock += delta
 	var speed := 0.0
 	var on_floor := true
 	match kind:
