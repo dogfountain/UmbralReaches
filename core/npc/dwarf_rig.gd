@@ -60,6 +60,7 @@ var mug_rim := Vector3.ZERO             ## the tankard's rim nearest the face, a
 var mug_base := Vector3.ZERO            ## bottom centre of the tankard, at rest
 var has_mug := true
 var hips := H                          ## compatibility (old callers)
+var applied := 0                        ## counts apply() / pose() writes to the skeleton (npc_life.gd's blend reads it)
 var _q: Array[Quaternion] = []
 var _gq: Array[Quaternion] = []
 var _gp: Array[Vector3] = []
@@ -785,6 +786,7 @@ func pose(n: String, rot: Quaternion) -> void:
 	if i >= 0:
 		_q[i] = rot
 		skeleton.set_bone_pose_rotation(i, rot)
+		applied += 1
 
 
 func reset() -> void:
@@ -893,6 +895,7 @@ func rest_of(n: String) -> Vector3:
 func apply() -> void:
 	for i in BONES.size():
 		skeleton.set_bone_pose_rotation(i, _q[i])
+	applied += 1
 
 
 ## The shared dwarf material (served tankards on the counter use it too).
