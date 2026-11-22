@@ -15,13 +15,13 @@ const GroundedKit := preload("res://core/world/realm/lore/grounded_kit.gd")
 const Barrels := preload("res://core/world/realm/lore/lore_barrels.gd")
 const PlacementLog := preload("res://core/world/realm/placement_log.gd")
 const T := "res://art/textures/"
-const KIT_PATH := "res://core/world/realm/lore/lore_kit.gd"
 const UNIT_BOULDER := Vector3(1.0, 0.8, 0.9)     ## shared RockKit boulders, scaled per stone
 const UNIT_SLAB := Vector3(0.6, 1.2, 0.25)
 const MAX_LIGHTS := 12
 const PROP_RANGE := 70.0           ## small props fade out past this
 const PROP_CELL := 64.0            ## stone models are batched into one MultiMesh per (model, set) per cell this wide
-const TALL_RANGE := 120.0          ## waystones and steles read from far
+const TALL_RANGE := 120.0          ## waystones, steles, saints and walls read from far
+const FAR_MODELS := ["waystone", "stele", "saint", "plinth", "wall"]
 
 static var lights_used := 0
 static var draws_total := 0                     ## mesh + multimesh instances added (all landmarks)
@@ -30,7 +30,6 @@ static var cold_lamps: Array[Vector3] = []      ## the glass points of the road'
 static var cold_yaws: Array[float] = []
 static var site_names: Array[String] = []       ## sites this module registered
 static var landmarks: Array[Dictionary] = []    ## {name, at, sites} for the report/test
-static var _statues: Dictionary = {}
 static var _rockkit: GDScript = null
 static var _rk_checked := false
 static var _pool: Dictionary = {}                ## small organic meshes shared by every landmark
@@ -39,7 +38,6 @@ static var _pool: Dictionary = {}                ## small organic meshes shared 
 ## Drop the engine resources held in static vars (called when the night is torn down): statics
 ## outlive the renderer at quit ("RID allocations leaked at exit"). Rebuilt on next use.
 static func release() -> void:
-	_statues.clear()
 	_pool.clear()
 	StoneProps.release()
 
@@ -456,13 +454,19 @@ func finish() -> int:
 
 # --- stone models (art/models/props/lore_*.glb) ----------------------------------------------
 
+## A model placed where it stands, with no footing search and no collider (a tuft, a rubble chunk, a wall segment on its own
+## ground, a plinth): drawn with the stone models. `xf` is world, scale included.
+func scatter(file: String, xf: Transform3D) -> void:
+	_props.append([file, xf])
+
+
 ## Place a stone model at `xf` (world; scale included). Drawn as MultiMeshes at finish() (one per model and
 ## set per PROP_CELL cell); solid models get a convex collider from the glb's hull. Returns the model's
 ## TextPoint in world space (the inscription's floor), or `xf.origin` for a model without one.
-func prop(file: String, xf: Transform3D, collide := true) -> Vector3:
+func prop(file: String, xf: Transform3D, collide := true, sink := 0.0) -> Vector3:
 	var d := StoneProps.info(file)
 	xf = GroundSeat.seat_file(GroundSeat.fast_fn(), file, xf, 1.0)      # the model's footing on the ground, not one sample of it
-	xf.origin.y -= 0.05
+	xf.origin.y -= 0.05 + sink
 	_props.append([file, xf])
 	if collide and not (d.points as PackedVector3Array).is_empty():
 		var pts := PackedVector3Array()
@@ -504,7 +508,7 @@ func _commit_props() -> int:
 		for part: Dictionary in (StoneProps.info(file).parts as Array):
 			var key := "%s|%s|%d|%d" % [file, part.set, cell.x, cell.y]
 			if not groups.has(key):
-				groups[key] = [part.mesh, part.set, file.contains("waystone") or file.contains("stele"), []]
+				groups[key] = [part.mesh, part.set, FAR_MODELS.any(func(f: String) -> bool: return file.contains(f)), []]
 			(groups[key][3] as Array).append(xf)
 	var n := 0
 	for key: String in groups:
@@ -673,8 +677,9 @@ static func col_box(kit: OssKit, c: Vector3, size: Vector3, b: Basis) -> void:
 	kit._box_col(c, b.x.normalized() * size.x * 0.5, b.y.normalized() * size.y * 0.5, b.z.normalized() * size.z * 0.5)
 
 
-## A tumble of rough stones (rubble) around `at` over radius r.
+## A tumble of rough stones (rubble) around `at` over radius r (lore_rubble_*.glb: angular chunks, mossy for key lore_moss).
 func rubble(kit: OssKit, at: Vector3, r: float, n: int, key := "lore_tstone", solid := false) -> void:
+	var tone := "m" if key == "lore_moss" else "p"
 	for i in n:
 		var a := rng.randf() * TAU
 		var d := sqrt(rng.randf()) * r
@@ -682,24 +687,29 @@ func rubble(kit: OssKit, at: Vector3, r: float, n: int, key := "lore_tstone", so
 		var q := Vector3(at.x + cos(a) * d, 0.0, at.z + sin(a) * d)
 		q.y = g(q.x, q.z) + s * 0.25 + (r - d) * 0.12 * rng.randf()
 		var bas := Basis.from_euler(Vector3(rng.randf_range(-0.5, 0.5), rng.randf() * TAU, rng.randf_range(-0.5, 0.5)))
-		kit.box(key, q, Vector3(s * 1.4, s * 0.8, s), bas, solid and s > 0.3, rng.randf_range(0.75, 1.0))
+		rng.randf_range(0.75, 1.0)
+		if solid and s > 0.3:
+			col_box(kit, q, Vector3(s * 1.4, s * 0.8, s), bas)
+		scatter("lore_rubble_%s_%s.glb" % ["abcd"[i % 4], tone], Transform3D(bas * Basis.from_scale(Vector3(s * 1.4, s * 0.8, s)), q - bas * Vector3(0, s * 0.4, 0)))
 
 
-## A lumpy field stone (CreatureMesh blob) on the ground.
+## A lumpy field stone on the ground (lore_field_*.glb: a rounded stone, four shapes, mossy for key lore_moss).
 func stone(kit: OssKit, at: Vector3, size: Vector3, key := "lore_moss", solid := false, sink := 0.35) -> void:
-	if rk() and maxf(size.x, maxf(size.y, size.z)) >= 0.3:
-		# six shared boulders per style, scaled per stone: one MultiMesh draw for many stones
-		var m: Mesh = rk().call("boulder", rng.randi() % 6, UNIT_BOULDER, style_of(key))
+	var tone := "m" if key == "lore_moss" else "p"
+	if maxf(size.x, maxf(size.y, size.z)) >= 0.3:
+		var pick := rng.randi() % 6
 		var yb := Basis(Vector3.UP, rng.randf() * TAU)
 		var o := at + Vector3.DOWN * (size.y * sink * 0.6)
-		rock(m, Transform3D(yb * Basis.from_scale(size / UNIT_BOULDER), o), false)
+		prop("lore_field_%s_%s.glb" % ["abcd"[pick % 4], tone], Transform3D(yb * Basis.from_scale(size / UNIT_BOULDER), o), false)
 		if solid:
 			col_box(k, o + Vector3.UP * (size.y * 0.3), size * 0.8, yb)
 		return
-	var cm := CreatureMesh.new(rng.randi())
-	cm.blob(Vector3.ZERO, size * 0.5, Basis.IDENTITY, Color(1, 1, 1), 0.0, 0.22, 0.0, 6, 9)
-	var xf := Transform3D(Basis.from_euler(Vector3(rng.randf_range(-0.2, 0.2), rng.randf() * TAU, rng.randf_range(-0.2, 0.2))), at + Vector3.UP * (size.y * (0.5 - sink)))
-	organic(kit, key, cm.commit(), xf, solid)
+	rng.randi()                           # (a small stone's old blob seed)
+	var eb := Basis.from_euler(Vector3(rng.randf_range(-0.2, 0.2), rng.randf() * TAU, rng.randf_range(-0.2, 0.2)))
+	var base := at + Vector3.DOWN * (size.y * sink)
+	scatter("lore_field_%s_%s.glb" % ["abcd"[int(absf(at.x * 7.1 + at.z * 3.7)) % 4], tone], Transform3D(eb * Basis.from_scale(size / UNIT_BOULDER), base))
+	if solid:
+		col_box(kit, at + Vector3.UP * (size.y * (0.5 - sink)), size * 0.8, eb)
 
 
 ## Pebble cairn (pilgrims' stones) at the foot of something.
@@ -725,7 +735,7 @@ func cairn(_kit: OssKit, at: Vector3, h := 0.6, _key := "lore_rock") -> void:
 ## Headstone at ground point `at`, facing `yaw` (its inscribed face looks along local -z rotated).
 ## style: 0 round-top, 1 cross, 2 gabled, 3 broken slab, 4 rough fen marker. Returns the face
 ## centre (for an inscription). `tilt` leans it (x forward/back, z sideways, radians).
-func headstone(at: Vector3, yaw: float, style: int, h := 1.0, tilt := Vector2.ZERO, key := "lore_tstone", mound := false) -> Vector3:
+func headstone(at: Vector3, yaw: float, style: int, h := 1.0, tilt := Vector2.ZERO, _key := "lore_tstone", mound := false) -> Vector3:
 	var lean := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, tilt.x) * Basis(Vector3.BACK, tilt.y)
 	var bury := 0.3
 	var base := at + Vector3.DOWN * bury
@@ -741,15 +751,10 @@ func headstone(at: Vector3, yaw: float, style: int, h := 1.0, tilt := Vector2.ZE
 			if style == 3:
 				rng.randf_range(-0.4, 0.4)         # the old fallen head's yaw: keeps this landmark's random stream unchanged
 		_:
-			if rk():
-				var m: Mesh = rk().call("slab", rng.randi() % 6, UNIT_SLAB, style_of(key), 0.35, true)
-				var ssz := Vector3(w * 0.85, h + bury, t * 1.4)
-				rock(m, Transform3D(lean * Basis(Vector3.UP, PI) * Basis.from_scale(ssz / UNIT_SLAB), base), false)
-				col_box(k, base + lean * Vector3(0, ssz.y * 0.5, 0), ssz * Vector3(0.85, 1.0, 0.85), lean)
-			else:
-				var cm := CreatureMesh.new(rng.randi())
-				cm.tube(PackedVector3Array([Vector3(0, 0, 0), Vector3(0, (h + bury) * 0.55, 0), Vector3(0.02, h + bury, 0)]), PackedFloat32Array([w * 0.42, w * 0.38, w * 0.22]), 7, Color(1, 1, 1), 0.0, 0.25, 0.0, Vector2(1.0, 0.45))
-				organic(k, "lore_moss", cm.commit(), xf, true)
+			rng.randi()                                  # (the old rock's pick: the landmark's random stream stays as it was)
+			var ssz := Vector3(w * 0.85, h + bury, t * 1.4)
+			prop("lore_headstone_rough.glb", Transform3D(lean.scaled(Vector3.ONE * h), at), false)
+			col_box(k, base + lean * Vector3(0, ssz.y * 0.5, 0), ssz * Vector3(0.85, 1.0, 0.85), lean)
 	if style <= 3:
 		# the lettered panel lies on the recess floor at the model's TextPoint
 		var pw: float = [0.36, 0.28, 0.36, 0.34][style] * h
@@ -763,26 +768,20 @@ func headstone(at: Vector3, yaw: float, style: int, h := 1.0, tilt := Vector2.ZE
 		pc.y = g(pc.x, pc.z)
 		for gp: Vector3 in [Vector3(-0.45, 0, 0.9), Vector3(0.45, 0, 0.9), Vector3(-0.45, 0, -0.9), Vector3(0.45, 0, -0.9), Vector3(0, 0, -1.0)]:
 			pc.y = minf(pc.y, g((pc + yb * gp).x, (pc + yb * gp).z))                       # the plot on the lowest ground under it (a grave on a slope hung 0.2 m up on its downhill side)
-		for sx: float in [-1.0, 1.0]:
+		var kerbs := 0                                                                      # bit 0 the left kerb stone-run, bit 1 the right (lore_grave_<bits>.glb: the kerb, the foot, the earth swell)
+		for si in 2:
 			if rng.randf() < 0.12:
 				continue
-			p.box(key, pc + yb * Vector3(sx * 0.42, 0.05, 0), Vector3(0.1, 0.26, 1.75), yb * Basis(Vector3.BACK, rng.randf_range(-0.06, 0.06)), false, rng.randf_range(0.8, 0.95))
-		p.box(key, pc + yb * Vector3(0, 0.05, -0.85), Vector3(0.94, 0.26, 0.1), yb, false, 0.88)
-		var cm2 := CreatureMesh.new(rng.randi())
-		cm2.blob(Vector3.ZERO, Vector3(0.36, 0.08, 0.8), Basis.IDENTITY, Color(1, 1, 1), 0.0, 0.25, 0.0, 5, 9)
-		organic(p, "lore_earth", cm2.commit(), Transform3D(yb, pc + Vector3.DOWN * 0.02))
+			rng.randf_range(-0.06, 0.06)
+			rng.randf_range(0.8, 0.95)
+			kerbs |= 1 << si
+		rng.randi()
+		prop("lore_grave_%d.glb" % kerbs, Transform3D(yb, pc), false)
 	# moss and grass tufts at the foot
 	for i in 3:
 		var a := rng.randf() * TAU
 		var tv := rng.randi() % 6
-		var tuft := pooled("tuft%d" % tv, func() -> ArrayMesh:
-			var cm3 := CreatureMesh.new(900 + tv)
-			cm3.blob(Vector3.ZERO, Vector3(0.14, 0.06, 0.12), Basis.IDENTITY, Color(0.7, 0.85, 0.6).darkened(0.08 * float(tv % 3)), 0.0, 0.3, 0.0, 4, 6)
-			for bl in 5:
-				var ba := TAU * float(bl) / 5.0 + float(tv)
-				cm3.tube(PackedVector3Array([Vector3(cos(ba) * 0.04, 0.0, sin(ba) * 0.04), Vector3(cos(ba) * 0.09, 0.12 + 0.03 * float(bl % 2), sin(ba) * 0.09)]), PackedFloat32Array([0.012, 0.002]), 3, Color(0.75, 0.88, 0.55), 0.0, 0.0)
-			return cm3.commit())
-		organic(p, "lore_leaf", tuft, Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(0.8, 1.4)), at + Vector3(cos(a) * w * 0.5, 0.0, sin(a) * 0.14)))
+		scatter("lore_tuft_%s.glb" % "abc"[tv % 3], Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(0.8, 1.4)), at + Vector3(cos(a) * w * 0.5, 0.0, sin(a) * 0.14)))
 	if style <= 3:
 		return face_pt + out_n * 0.05
 	return xf * Vector3(0, bury + h * 0.55, -t * 0.5 - 0.05)
@@ -825,11 +824,8 @@ func waystone(at: Vector3, face_yaw: float, h := 1.55, _key := "lore_tstone") ->
 func lectern(at: Vector3, yaw: float, _key := "lore_tstone", page := true) -> Vector3:
 	var b := Basis(Vector3.UP, yaw)
 	prop("lore_lectern.glb", Transform3D(b, at))
-	var top := b * Basis(Vector3.RIGHT, -0.45)
 	if page:
-		p.box("lore_paper", at + b * Vector3(-0.13, 1.13, 0.0), Vector3(0.24, 0.012, 0.32), top * Basis(Vector3.BACK, -0.06), false)
-		p.box("lore_paper", at + b * Vector3(0.13, 1.13, 0.0), Vector3(0.24, 0.012, 0.32), top * Basis(Vector3.BACK, 0.06), false, 0.92)
-		p.box("lore_rune", at + b * Vector3(-0.13, 1.14, 0.0), Vector3(0.16, 0.004, 0.012), top, false)
+		prop("lore_lectern_book.glb", Transform3D(b, at), false)        # the open book on the board: two curled leaves, ink lines
 	return at + Vector3.UP * 1.0
 
 
@@ -846,18 +842,11 @@ func page(at: Vector3, n: Vector3, yaw_jit := 0.2) -> void:
 ## A pagan rune slab (old tongue), mossy, leaning; returns the face point.
 func rune_stone(at: Vector3, yaw: float, h := 1.4) -> Vector3:
 	var b := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, rng.randf_range(-0.12, 0.05)) * Basis(Vector3.BACK, rng.randf_range(-0.08, 0.08))
-	if rk():
-		var m: Mesh = rk().call("slab", rng.randi() % 6, UNIT_SLAB, "mossy", 0.3, true)
-		var rsz := Vector3(0.85, h, 0.32)
-		rock(m, Transform3D(b * Basis(Vector3.UP, PI) * Basis.from_scale(rsz / UNIT_SLAB), at + Vector3.DOWN * 0.08), false)
-		col_box(k, at + b * Vector3(0, h * 0.5 - 0.08, 0), rsz * Vector3(0.9, 1.0, 0.9), b)
-	else:
-		var cm := CreatureMesh.new(rng.randi())
-		var pts := PackedVector3Array([Vector3(0, -0.4, 0), Vector3(0, h * 0.35, 0), Vector3(0.03, h * 0.75, 0), Vector3(0.0, h, 0)])
-		cm.tube(pts, PackedFloat32Array([0.42, 0.4, 0.34, 0.12]), 8, Color(1, 1, 1), 0.0, 0.12, 0.0, Vector2(1.0, 0.36))
-		organic(k, "lore_moss", cm.commit(), Transform3D(b, at), true)
+	rng.randi()                       # (the old slab's pick: the landmark's random stream stays as it was)
+	prop("lore_rune_stone.glb", Transform3D(b * Basis.from_scale(Vector3(1.0, h / 1.4, 1.0)), at), false)
+	col_box(k, at + b * Vector3(0, h * 0.5 - 0.08, 0), Vector3(0.85, h, 0.32) * Vector3(0.9, 1.0, 0.9), b)
 	# runes cut into the face, cold-glinting (a panel standing just proud of the slab's face)
-	var face := at + b * Vector3(0, h * 0.5, -0.19)
+	var face := at + b * Vector3(0, h * 0.5, -0.165)
 	panel(face, -b.z, 0.5, minf(h * 0.55, 0.85), LA.C_RUNES if rng.randf() < 0.6 else LA.C_SPIRAL, true)
 	return face - b.z * 0.6 + Vector3.DOWN * 0.3
 
@@ -870,38 +859,20 @@ func barrel(kit: OssKit, at: Vector3, s := 1.0, lying := false, yaw := 0.0) -> v
 		_barrels.append(Barrels.seat(Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * s), at)))
 		return
 	var h := 0.85 * s
-	var body := pooled("barrel", func() -> ArrayMesh:
-		var cm := CreatureMesh.new(5)
-		cm.tube(PackedVector3Array([Vector3(0, 0, 0), Vector3(0, 0.425, 0), Vector3(0, 0.85, 0)]), PackedFloat32Array([0.27, 0.32, 0.27]), 14, Color(0.85, 0.72, 0.6), 0.0, 0.0)
-		cm.blob(Vector3(0, 0.85, 0), Vector3(0.26, 0.015, 0.26), Basis.IDENTITY, Color(0.7, 0.58, 0.48), 0.0, 0.0, 0.0, 2, 12)
-		for i in 12:
-			var a := TAU * float(i) / 12.0
-			cm.tube(PackedVector3Array([Vector3(cos(a) * 0.272, 0.02, sin(a) * 0.272), Vector3(cos(a) * 0.322, 0.425, sin(a) * 0.322), Vector3(cos(a) * 0.272, 0.83, sin(a) * 0.272)]), PackedFloat32Array([0.006, 0.006, 0.006]), 3, Color(0.4, 0.33, 0.27), 0.0, 0.0)
-		return cm.commit())
-	var xf := Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * s), at)
-	if lying:
-		xf = Transform3D(Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, PI * 0.5), at + Basis(Vector3.UP, yaw) * Vector3(0, 0.3 * s, h * 0.5))
-	organic(kit, "wood", body, xf)
+	var yb := Basis(Vector3.UP, yaw)
+	# on its side: the modelled tipped barrel (art/models/props/barrel_tipped.glb, 1 m long, axle along x), turned to lie along z
+	prop("barrel_tipped.glb", Transform3D(yb * Basis(Vector3.UP, PI * 0.5).scaled(Vector3.ONE * (0.85 * s)), at + yb * Vector3(0, 0, h * 0.5)), false)
+	var xf := Transform3D(yb * Basis(Vector3.RIGHT, PI * 0.5), at + yb * Vector3(0, 0.3 * s, h * 0.5))
 	col_box(kit, xf * Vector3(0, 0.425, 0), Vector3(0.5, h, 0.5), xf.basis.orthonormalized())
-	var hoops := pooled("hoops", func() -> ArrayMesh:
-		var hoop := CreatureMesh.new(3)
-		for hy: float in [0.15, 0.5, 0.85]:
-			var r := lerpf(0.275, 0.325, 1.0 - absf(hy - 0.5) * 2.0) + 0.008
-			hoop.tube(PackedVector3Array([Vector3(0, 0.85 * hy - 0.025, 0), Vector3(0, 0.85 * hy + 0.025, 0)]), PackedFloat32Array([r, r]), 14, Color(0.5, 0.5, 0.52), 0.0, 0.0)
-		return hoop.commit())
-	organic(kit, "iron", hoops, xf)
 
 
 func crate(kit: OssKit, at: Vector3, s := 0.6, yaw := 0.0) -> void:
 	var b := Basis(Vector3.UP, yaw)
-	kit.box("wood", at + Vector3.UP * (s * 0.5), Vector3(s, s, s), b, true, 0.8)
-	for e: Vector3 in [Vector3(1, 0, 0), Vector3(0, 0, 1)]:
-		for sg: float in [-1.0, 1.0]:
-			var f := b * (e * (s * 0.5 + 0.012) * sg)
-			kit.box("wood", at + Vector3.UP * (s * 0.5) + f, Vector3(s * 1.02 if e.z != 0.0 else 0.04, s * 0.12, s * 1.02 if e.x != 0.0 else 0.04), b, false, 0.65)
+	prop("crate.glb", Transform3D(b.scaled(Vector3.ONE * (s / 0.66)), at), false)        # the modelled crate (props_square.py), 0.66 m
+	col_box(kit, at + Vector3.UP * (s * 0.5), Vector3(s, s, s), b)
 
 
-## Post-and-rail fence a -> b (ground points); `gaps` leaves missing/fallen rails.
+## Post-and-rail fence a -> b (ground points); `gaps` leaves missing/fallen rails (lore_fence_post*.glb, lore_fence_rail.glb).
 func fence(a: Vector3, b: Vector3, gaps := 0.15) -> void:
 	var d := Vector3(b.x - a.x, 0.0, b.z - a.z)
 	var n := maxi(1, int(d.length() / 1.9))
@@ -913,7 +884,9 @@ func fence(a: Vector3, b: Vector3, gaps := 0.15) -> void:
 		q.y = g(q.x, q.z)
 		posts.append(q)
 		var lean := Basis(Vector3.RIGHT, rng.randf_range(-0.08, 0.08)) * Basis(Vector3.BACK, rng.randf_range(-0.08, 0.08))
-		p.box("lore_beam", q + Vector3.UP * 0.45, Vector3(0.11, 1.2, 0.11), bas * lean, true, rng.randf_range(0.7, 0.9))
+		rng.randf_range(0.7, 0.9)
+		scatter("lore_fence_post_b.glb" if i % 3 == 1 else "lore_fence_post.glb", Transform3D(bas * lean, q))
+		col_box(p, q + Vector3.UP * 0.45, Vector3(0.11, 1.2, 0.11), bas * lean)
 	for i in n:
 		for ry: float in [0.42, 0.82]:
 			var q0 := posts[i] + Vector3.UP * ry
@@ -922,20 +895,24 @@ func fence(a: Vector3, b: Vector3, gaps := 0.15) -> void:
 				if rng.randf() < 0.5:     # fallen rail on the ground
 					var mid := (q0 + q1) * 0.5
 					mid.y = g(mid.x, mid.z) + 0.04
-					p.box("lore_beam", mid, Vector3(q0.distance_to(q1) * 0.9, 0.07, 0.09), Basis(Vector3.UP, rng.randf_range(-0.3, 0.3)) * bas, false, 0.7)
+					scatter("lore_fence_rail.glb", Transform3D(Basis(Vector3.UP, rng.randf_range(-0.3, 0.3)) * bas * Basis.from_scale(Vector3(q0.distance_to(q1) * 0.9, 0.9, 1.5)), mid))
 				continue
 			var dd := q1 - q0
 			var ang := atan2(dd.y, Vector2(dd.x, dd.z).length())
-			p.box("lore_beam", (q0 + q1) * 0.5, Vector3(dd.length() + 0.2, 0.08, 0.06), bas * Basis(Vector3.BACK, ang), false, rng.randf_range(0.72, 0.9))
+			rng.randf_range(0.72, 0.9)
+			scatter("lore_fence_rail.glb", Transform3D(bas * Basis(Vector3.BACK, ang) * Basis.from_scale(Vector3(dd.length() + 0.2, 1.0, 1.0)), (q0 + q1) * 0.5))
 
 
-## Dry-stone wall a -> b (ground points), `h` tall, broken in places (`ruin` 0..1).
+## Dry-stone wall a -> b (ground points), `h` tall, broken in places (`ruin` 0..1): a segment per half-metre-ish stretch, a
+## modelled body (lore_wall_*: courses of worn stones, mossy for key lore_moss, dressed for lore_ashlar, a stump where it is
+## down to the footing) with a cope stone along the top, tumbled stones at the foot.
 func drystone(a: Vector3, b: Vector3, h := 1.0, ruin := 0.3, key := "lore_moss", kit: OssKit = null) -> void:
 	var kk := kit if kit else k
 	var d := Vector3(b.x - a.x, 0.0, b.z - a.z)
 	var length := d.length()
 	var along := d.normalized()
 	var side := along.cross(Vector3.UP).normalized()
+	var tone := "m" if key == "lore_moss" else "p"
 	var x := 0.0
 	while x < length:
 		var sw := rng.randf_range(0.5, 0.9)
@@ -944,135 +921,67 @@ func drystone(a: Vector3, b: Vector3, h := 1.0, ruin := 0.3, key := "lore_moss",
 		var top := h * (1.0 - ruin * clampf(0.5 + 0.8 * sin(x * 0.7 + float(rng.randi() % 7)), 0.0, 1.0))
 		if rng.randf() < ruin * 0.25:
 			top = 0.25
-		var y := gy - 0.2
-		var course := 0
+		var y := gy - 0.2                 # (the courses' random draws, as the stone-by-stone wall drew them: the landmark's stream stays as it was)
 		while y < gy + top:
-			var ch := rng.randf_range(0.22, 0.34)
-			var wv := 0.62 - 0.08 * float(course)
-			var c := q + along * rng.randf_range(-0.05, 0.05) + side * rng.randf_range(-0.04, 0.04)
-			c.y = y + ch * 0.5
-			kk.box(key, c, Vector3(sw - 0.04, ch, maxf(wv, 0.36)), Basis(Vector3.UP, atan2(-along.z, along.x) + rng.randf_range(-0.08, 0.08)) * Basis(Vector3.BACK, rng.randf_range(-0.05, 0.05)), true, rng.randf_range(0.72, 1.0))
-			y += ch
-			course += 1
-		if top > 0.6:     # cope stones on edge
-			var cq := q
-			cq.y = y + 0.12
-			kk.box(key, cq, Vector3(sw * 0.9, 0.26, 0.2), Basis(Vector3.UP, atan2(-along.z, along.x)), false, 0.85)
-		if rng.randf() < ruin * 0.5:   # tumbled stones at the foot
+			y += rng.randf_range(0.22, 0.34)
+			for _i in 5:
+				rng.randf()
+		var wb := Basis(along * sw, Vector3.UP, side)
+		var vi := int(absf(q.x * 3.1 + q.z * 5.3)) % 3
+		var file := "lore_wall_%s_%s.glb" % ["abc"[vi], tone]
+		var sy := top
+		if key == "lore_ashlar":
+			file = "lore_wall_ashlar.glb"
+		if top < 0.6:
+			file = "lore_wall_stump_%s.glb" % tone
+			sy = top / 0.5
+		scatter(file, Transform3D(wb * Basis.from_scale(Vector3(1.0, sy, 1.0)), Vector3(q.x, gy, q.z)))
+		col_box(kk, Vector3(q.x, gy + top * 0.5 - 0.1, q.z), Vector3(sw, top + 0.2, 0.55), Basis(along, Vector3.UP, side))
+		if top > 0.6:                     # cope stones on edge
+			scatter("lore_wall_cope.glb", Transform3D(Basis(along * sw * 0.92, Vector3.UP, side), Vector3(q.x, gy + top + 0.02, q.z)))
+		if rng.randf() < ruin * 0.5:      # tumbled stones at the foot
 			var fq := q + side * (rng.randf_range(0.6, 1.3) * (1.0 if rng.randf() < 0.5 else -1.0))
 			fq.y = g(fq.x, fq.z) + 0.1
-			kk.box(key, fq, Vector3(0.45, 0.24, 0.32), Basis.from_euler(Vector3(rng.randf() * 0.4, rng.randf() * TAU, rng.randf() * 0.4)), false, 0.8)
+			var fb := Basis.from_euler(Vector3(rng.randf() * 0.4, rng.randf() * TAU, rng.randf() * 0.4))
+			rng.randf()
+			scatter("lore_rubble_%s_%s.glb" % ["abcd"[vi], tone], Transform3D(fb * Basis.from_scale(Vector3(0.45, 0.24, 0.32)), fq - fb * Vector3(0, 0.12, 0)))
 		x += sw
 
 
+## A stone-legged plank bench (lore_bench.glb).
 func bench(at: Vector3, yaw: float) -> void:
 	var b := Basis(Vector3.UP, yaw)
-	p.box("lore_beam", at + b * Vector3(0, 0.44, 0), Vector3(1.6, 0.08, 0.38), b, true, 0.85)
+	prop("lore_bench.glb", Transform3D(b, at), false)
+	col_box(p, at + b * Vector3(0, 0.44, 0), Vector3(1.6, 0.08, 0.38), b)
 	for sx: float in [-0.6, 0.6]:
-		p.box("lore_tstone", at + b * Vector3(sx, 0.2, 0), Vector3(0.22, 0.42, 0.34), b, true, 0.8)
+		col_box(p, at + b * Vector3(sx, 0.2, 0), Vector3(0.22, 0.42, 0.34), b)
 
 
-## A lantern on a post (unlit iron cage, cold glass) or lit (`lit` adds an ember glass pane).
+## A lantern on a post (iron cage, glass: lore_lamp_post_dark.glb, or lore_lamp_post_lit.glb whose lamp glass takes the kit's lit glass).
+## Returns the glass point. The plinth and the post stay solid.
 func lamp_post(at: Vector3, yaw: float, lit := false) -> Vector3:
 	var b := Basis(Vector3.UP, yaw)
-	var b45 := Basis(Vector3.UP, PI * 0.25) * b
-	p.box("lore_tstone", at + Vector3.UP * 0.06, Vector3(0.46, 0.12, 0.46), b, true, 0.8)          # a stepped plinth
-	p.box("lore_tstone", at + Vector3.UP * 0.2, Vector3(0.32, 0.18, 0.32), b, true, 0.9)
-	p.box("lamp_wood", at + Vector3.UP * 1.3, Vector3(0.13, 2.3, 0.13), b, true, 0.75)             # an octagonal post with iron bands
-	p.box("lamp_wood", at + Vector3.UP * 1.3, Vector3(0.13, 2.3, 0.13), b45, false, 0.68)
-	for by: float in [0.7, 1.5]:
-		p.box("lamp_iron", at + Vector3.UP * by, Vector3(0.18, 0.045, 0.18), b, false)
-		p.box("lamp_iron", at + Vector3.UP * by, Vector3(0.18, 0.045, 0.18), b45, false)
-	p.box("lamp_wood", at + Vector3.UP * 2.45, Vector3(0.19, 0.07, 0.19), b, false, 0.7)
-	p.box("lamp_wood", at + b * Vector3(0, 2.3, -0.25), Vector3(0.08, 0.08, 0.6), b, false, 0.75)
-	var br0 := at + Vector3.UP * 1.95                                                                # the brace under the arm
-	var br1 := at + b * Vector3(0, 2.28, -0.4)
-	p.box("lamp_iron", (br0 + br1) * 0.5, Vector3(0.03, 0.03, br0.distance_to(br1)), Basis.looking_at((br1 - br0).normalized(), Vector3.UP), false)
-	var lc := at + b * Vector3(0, 1.95, -0.48)
-	p.box("lamp_iron", lc + Vector3.UP * 0.2, Vector3(0.26, 0.04, 0.26), b, false)
-	p.box("lamp_iron", lc + Vector3.UP * 0.245, Vector3(0.17, 0.03, 0.17), b45, false)                   # a stepped hat
-	p.box("lamp_iron", lc + Vector3.UP * 0.28, Vector3(0.08, 0.03, 0.08), b, false)
-	p.box("lamp_iron", lc - Vector3.UP * 0.16, Vector3(0.22, 0.04, 0.22), b, false)
-	for sx: float in [-0.1, 0.1]:
-		for sz: float in [-0.1, 0.1]:
-			p.box("lamp_iron", lc + b * Vector3(sx, 0.02, sz), Vector3(0.025, 0.36, 0.025), b, false)
-	for sg: float in [-1.0, 1.0]:
-		p.box("lamp_iron", lc + b * Vector3(sg * 0.1, 0.02, 0), Vector3(0.02, 0.02, 0.2), b, false)
-		p.box("lamp_iron", lc + b * Vector3(0, 0.02, sg * 0.1), Vector3(0.2, 0.02, 0.02), b, false)
-	# six-sided glass belly: two rotated boxes read as a lathe without a new mesh path
-	var glass := "glow" if lit else "dark"
-	var ge := 0.45 if lit else 0.35
-	p.box(glass, lc, Vector3(0.11, 0.24, 0.11), b, false, ge)
-	p.box(glass, lc, Vector3(0.11, 0.24, 0.11), b45, false, ge * 0.9)
-	p.box(glass, lc + Vector3.UP * 0.02, Vector3(0.13, 0.1, 0.13), b, false, ge * 0.75)
-	return lc
+	prop("lore_lamp_post_lit.glb" if lit else "lore_lamp_post_dark.glb", Transform3D(b, at), false)
+	col_box(p, at + Vector3.UP * 0.06, Vector3(0.46, 0.12, 0.46), b)
+	col_box(p, at + Vector3.UP * 0.2, Vector3(0.32, 0.18, 0.32), b)
+	col_box(p, at + Vector3.UP * 1.3, Vector3(0.13, 2.3, 0.13), b)
+	return at + b * Vector3(0, 1.95, -0.48)
 
 
 # --- statues --------------------------------------------------------------------------------
 
-## A robed saint carved in stone, ~2.1 m tall (feet at origin, facing -z), cached per variant.
-## variant: 0 whole (the bowl of coals), 1 face cut away, 2 face and hands taken, 3 headless.
-static func saint_mesh(variant: int) -> ArrayMesh:
-	if _statues.has(variant):
-		return _statues[variant]
-	var hit := LA.GenCache.load_mesh("lore_saint|%d" % variant, KIT_PATH)
-	if hit:
-		_statues[variant] = hit
-		return hit
-	var cm := CreatureMesh.new(41 + variant)
-	var stone := Color(1, 1, 1)
-	var scar := Color(1.25, 1.2, 1.12)            # fresh-cut stone is paler
-	# robe: a long bell that narrows to the shoulders, a little flattened front-back
-	cm.tube(PackedVector3Array([Vector3(0, 0.0, 0), Vector3(0, 0.12, 0), Vector3(0, 0.6, 0.0), Vector3(0, 1.1, 0.01), Vector3(0, 1.45, 0.0), Vector3(0, 1.62, 0.0)]),
-		PackedFloat32Array([0.4, 0.4, 0.33, 0.27, 0.25, 0.17]), 16, stone, 0.0, 0.06, 0.0, Vector2(1.0, 0.72))
-	# drapery folds down the front and sides
-	for i in 7:
-		var a := lerpf(-1.3, 1.3, float(i) / 6.0) + PI * 1.5
-		var top := Vector3(cos(a) * 0.2, 1.3, sin(a) * 0.15)
-		var bot := Vector3(cos(a) * 0.38, 0.05, sin(a) * 0.3)
-		cm.tube(PackedVector3Array([top, top.lerp(bot, 0.5) + Vector3(0, 0, 0), bot]), PackedFloat32Array([0.015, 0.035, 0.045]), 5, stone, 0.0, 0.1)
-	# mantle over the shoulders
-	cm.blob(Vector3(0, 1.5, 0.02), Vector3(0.3, 0.16, 0.22), Basis.IDENTITY, stone, 0.0, 0.08, 0.0, 6, 14)
-	# hood
-	cm.blob(Vector3(0, 1.74, 0.05), Vector3(0.16, 0.2, 0.17), Basis.IDENTITY, stone, 0.0, 0.08, 0.0, 7, 12)
-	if variant <= 2:
-		# head inside the hood; face forward (-z)
-		cm.blob(Vector3(0, 1.73, -0.04), Vector3(0.11, 0.14, 0.11), Basis.IDENTITY, stone if variant == 0 else scar, 0.0, 0.05 if variant == 0 else 0.35, 0.0, 6, 10)
-		if variant == 0:
-			cm.blob(Vector3(0, 1.72, -0.14), Vector3(0.025, 0.04, 0.03), Basis.IDENTITY, stone, 0.0, 0.0, 0.0, 3, 5)   # nose
-		else:
-			# the cut face: flat gouged plane, chisel scars
-			for j in 3:
-				cm.blob(Vector3(lerpf(-0.05, 0.05, float(j) / 2.0), 1.73 - 0.03 * float(j), -0.13), Vector3(0.035, 0.05, 0.015), Basis(Vector3.BACK, 0.4), scar, 0.0, 0.4, 0.0, 3, 5)
-	else:
-		cm.blob(Vector3(0, 1.66, 0.02), Vector3(0.1, 0.05, 0.1), Basis.IDENTITY, scar, 0.0, 0.5, 0.0, 4, 8)   # neck stump
-	# arms: upper arms down the sides, forearms forward to the bowl (or to stumps)
-	for s: float in [-1.0, 1.0]:
-		var sh := Vector3(0.24 * s, 1.47, 0.0)
-		var el := Vector3(0.25 * s, 1.12, -0.06)
-		cm.limb(sh, el, 0.09, 0.1, stone, Vector3(0.03 * s, 0, 0), 0.06)
-		if variant == 2 and s > 0.0:
-			cm.blob(el + Vector3(-0.02 * s, 0.0, -0.06), Vector3(0.09, 0.09, 0.08), Basis.IDENTITY, scar, 0.0, 0.4, 0.0, 4, 7)
-			continue
-		var hand := Vector3(0.07 * s, 1.08, -0.27)
-		cm.limb(el, hand, 0.1, 0.11, stone, Vector3(0, -0.02, 0), 0.06)    # wide sleeve
-		if variant < 2:
-			cm.blob(hand + Vector3(0, 0.0, -0.04), Vector3(0.05, 0.045, 0.06), Basis.IDENTITY, stone, 0.0, 0.1, 0.0, 4, 6)
-	if variant < 2:
-		# the bowl of coals held before the breast
-		cm.tube(PackedVector3Array([Vector3(0, 1.08, -0.33), Vector3(0, 1.16, -0.33), Vector3(0, 1.19, -0.33)]), PackedFloat32Array([0.07, 0.14, 0.15]), 12, stone, 0.0, 0.03)
-	_statues[variant] = OssKit.with_lods(cm.commit())
-	LA.GenCache.save_mesh("lore_saint|%d" % variant, KIT_PATH, _statues[variant])
-	return _statues[variant]
-
-
-## A saint on a plinth at ground point `at` facing `yaw`. Returns the plinth's front face point.
-func saint(at: Vector3, yaw: float, variant: int, plinth := 0.7, s := 1.0, key := "lore_tstone") -> Vector3:
+## A saint on a plinth at ground point `at` facing `yaw`. Returns the plinth's front face point. The carved saint (lore_saint_0..3.glb:
+## 0 whole with the bowl of coals, 1 face cut away, 2 face and hands taken, 3 headless) stands on a worn block and cap
+## (lore_plinth_*.glb); the block reaches well below the ground, so a slope never leaves it hanging.
+func saint(at: Vector3, yaw: float, variant: int, plinth := 0.7, s := 1.0, _key := "lore_tstone") -> Vector3:
 	var b := Basis(Vector3.UP, yaw)
 	var bot := at.y - 0.4
-	k.box(key, Vector3(at.x, (bot + at.y + plinth) * 0.5, at.z), Vector3(0.95, at.y + plinth - bot, 0.85) * Vector3(s, 1, s), b, true, 0.85)
-	k.box(key, at + Vector3.UP * (plinth - 0.04), Vector3(1.08 * s, 0.1, 0.98 * s), b, true, 0.78)
-	organic(k, "lore_statue", saint_mesh(variant), Transform3D(b.scaled(Vector3.ONE * s), at + Vector3.UP * plinth))
+	var deep := bot - 0.35
+	scatter("lore_plinth_block.glb", Transform3D(b * Basis.from_scale(Vector3(0.95 * s, at.y + plinth - deep, 0.85 * s)), Vector3(at.x, deep, at.z)))
+	scatter("lore_plinth_cap.glb", Transform3D(b.scaled(Vector3(s, 1.0, s)), at + Vector3.UP * (plinth - 0.04)))
+	scatter("lore_saint_%d.glb" % variant, Transform3D(b.scaled(Vector3.ONE * s), at + Vector3.UP * plinth))
+	col_box(k, Vector3(at.x, (bot + at.y + plinth) * 0.5, at.z), Vector3(0.95, at.y + plinth - bot, 0.85) * Vector3(s, 1, s), b)
+	col_box(k, at + Vector3.UP * (plinth - 0.04), Vector3(1.08 * s, 0.1, 0.98 * s), b)
 	col_box(k, at + Vector3.UP * (plinth + 1.0 * s), Vector3(0.6, 2.0, 0.55) * s, b)
 	return at + b * Vector3(0, plinth * 0.5, -0.44 * s)
 
@@ -1081,82 +990,44 @@ func saint(at: Vector3, yaw: float, variant: int, plinth := 0.7, s := 1.0, key :
 func fallen_saint(at: Vector3, yaw: float, variant: int, face_down := true) -> void:
 	var lie := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, (PI * 0.5 if face_down else -PI * 0.5)) * Basis(Vector3.UP, rng.randf_range(-0.3, 0.3))
 	var xf := Transform3D(lie, at + Vector3.UP * 0.22)
-	organic(k, "lore_statue", saint_mesh(variant), xf)
+	scatter("lore_saint_%d.glb" % variant, xf)
 	col_box(k, xf * Vector3(0, 0.9, 0), Vector3(0.5, 1.8, 0.4), lie)
 
 
-## A cart (two spoked wheels, plank bed, shafts). broken: a wheel off and lying, the bed down on
-## that corner. Returns the tailboard point.
+## A cart (two spoked wheels, plank bed, shafts; art/models/props/lore_cart_*.glb). broken: a wheel off and lying, the bed
+## down on that corner. Returns the tailboard point.
 func cart(at: Vector3, yaw: float, broken := false, load_kind := "") -> Vector3:
 	var b := Basis(Vector3.UP, yaw)
 	var tilt := Basis.IDENTITY
 	if broken:
 		tilt = Basis(Vector3.BACK, -0.22) * Basis(Vector3.RIGHT, 0.06)
 	var bb := b * tilt
-	var wr := 0.55
-	var bed := at + Vector3.UP * (wr + 0.12 - (0.3 if broken else 0.0))
-	p.box("lore_beam", bed, Vector3(1.3, 0.08, 2.2), bb, true, 0.8)
-	for sx: float in [-1.0, 1.0]:
-		p.box("lore_beam", bed + bb * Vector3(sx * 0.63, 0.22, 0), Vector3(0.06, 0.36, 2.2), bb, false, 0.72)
-	p.box("lore_beam", bed + bb * Vector3(0, 0.22, 1.08), Vector3(1.3, 0.36, 0.06), bb, false, 0.7)
-	for sx2: float in [-1.0, 1.0]:      # shafts down to the ground in front
-		var s0 := bed + bb * Vector3(sx2 * 0.45, -0.05, -1.0)
-		var s1 := at + b * Vector3(sx2 * 0.4, 0.06, -2.6)
-		s1.y = g(s1.x, s1.z) + 0.06
-		var dd := s1 - s0
-		p.box("lore_beam", (s0 + s1) * 0.5, Vector3(0.08, 0.08, dd.length()), Basis.looking_at(dd.normalized(), Vector3.UP), false, 0.7)
-	for sx3: float in [-1.0, 1.0]:
-		var hub := at + b * Vector3(sx3 * 0.78, wr, 0.1)
-		var wb := b * Basis(Vector3.BACK, 0.0)
-		if broken and sx3 > 0.0:
-			hub = at + b * Vector3(1.6, 0.07, 0.8)
-			wb = b * Basis(Vector3.BACK, PI * 0.5) * Basis(Vector3.RIGHT, 0.3)
-		else:
-			p.box("iron", at + b * Vector3(sx3 * 0.6, wr, 0.1), Vector3(0.36, 0.07, 0.07), b, false)
-		_wheel(hub, wb, wr)
-	if load_kind == "hay":
-		var cm := CreatureMesh.new(rng.randi())
-		cm.blob(Vector3.ZERO, Vector3(0.6, 0.35, 1.0), Basis.IDENTITY, Color(1, 1, 1), 0.0, 0.3, 0.0, 6, 10)
-		organic(p, "lore_thatch", cm.commit(), Transform3D(bb, bed + bb * Vector3(0, 0.3, 0)))
-	elif load_kind == "sacks":
-		for i in 4:
-			var cm2 := CreatureMesh.new(rng.randi())
-			cm2.blob(Vector3.ZERO, Vector3(0.25, 0.18, 0.36), Basis.IDENTITY, Color(0.75, 0.66, 0.52), 0.0, 0.2, 0.0, 5, 8)
-			organic(p, "lore_cloth", cm2.commit(), Transform3D(bb * Basis(Vector3.UP, rng.randf_range(-0.6, 0.6)), bed + bb * Vector3(rng.randf_range(-0.3, 0.3), 0.2, -0.6 + 0.4 * float(i))))
+	var bed := at + Vector3.UP * (0.55 + 0.12 - (0.3 if broken else 0.0))
+	var load := load_kind if load_kind == "hay" or load_kind == "sacks" else "none"
+	prop("lore_cart_%s_%s.glb" % ["broken" if broken else "whole", load], Transform3D(b, at), false)
+	col_box(p, bed, Vector3(1.3, 0.08, 2.2), bb)
+	if load == "hay":
+		rng.randi()
+	elif load == "sacks":
+		for i in 4:                   # (the old sacks' seeds, turns and spreads)
+			rng.randi()
+			rng.randf_range(-0.6, 0.6)
+			rng.randf_range(-0.3, 0.3)
 	return bed + bb * Vector3(0, 0.25, 1.2)
 
 
+## A spoked wheel at `hub` (wheel plane local y/z of `b`, axle along local x), radius `r` (lore_wheel.glb: 0.55).
 func _wheel(hub: Vector3, b: Basis, r: float) -> void:
-	# wheel plane: local y/z of `b`, axle along local x
-	var n := 12
-	for i in n:
-		var a0 := TAU * float(i) / float(n)
-		var a1 := TAU * float(i + 1) / float(n)
-		var q0 := Vector3(0, sin(a0), cos(a0)) * r
-		var q1 := Vector3(0, sin(a1), cos(a1)) * r
-		var mid := (q0 + q1) * 0.5
-		var tang := (q1 - q0).normalized()
-		p.box("lore_beam", hub + b * mid, Vector3(0.08, 0.1, q0.distance_to(q1) + 0.03), b * Basis(Vector3.RIGHT, -atan2(tang.y, tang.z)), false, 0.7)
-	for i in 6:
-		var a := TAU * float(i) / 6.0
-		p.box("lore_beam", hub + b * (Vector3(0, sin(a), cos(a)) * r * 0.5), Vector3(0.05, 0.05, r), b * Basis(Vector3.RIGHT, -a), false, 0.75)
-	p.box("iron", hub, Vector3(0.22, 0.16, 0.16), b, false, 0.7)
+	scatter("lore_wheel.glb", Transform3D(b.scaled(Vector3.ONE * (r / 0.55)), hub))
 
 
-## Scarecrow: a cross of poles, a sack head, a rag coat.
+## Scarecrow: a cross of poles, a sack head, a rag coat (art/models/props/lore_scarecrow.glb).
 func scarecrow(at: Vector3, yaw: float) -> void:
 	var b := Basis(Vector3.UP, yaw) * Basis(Vector3.BACK, rng.randf_range(-0.12, 0.12))
-	p.box("lore_beam", at + b * Vector3(0, 1.0, 0), Vector3(0.08, 2.4, 0.08), b, true, 0.7)
-	p.box("lore_beam", at + b * Vector3(0, 1.55, 0), Vector3(1.5, 0.07, 0.07), b, false, 0.7)
-	var cm := CreatureMesh.new(rng.randi())
-	cm.blob(Vector3(0, 2.0, 0), Vector3(0.17, 0.2, 0.16), Basis.IDENTITY, Color(0.8, 0.7, 0.52), 0.0, 0.25, 0.0, 6, 8)
-	cm.tube(PackedVector3Array([Vector3(0, 1.62, 0), Vector3(0, 1.2, 0), Vector3(0, 0.75, 0.04)]), PackedFloat32Array([0.26, 0.3, 0.33]), 9, Color(0.45, 0.4, 0.38), 0.0, 0.3, 0.0, Vector2(1.0, 0.55), 1.0)
-	for s: float in [-1.0, 1.0]:
-		cm.tube(PackedVector3Array([Vector3(0.1 * s, 1.56, 0), Vector3(0.45 * s, 1.52, 0), Vector3(0.72 * s, 1.36, 0.02)]), PackedFloat32Array([0.1, 0.09, 0.07]), 6, Color(0.42, 0.38, 0.36), 0.0, 0.3)
-	organic(p, "lore_cloth", cm.commit(), Transform3D(b, at))
-	var hat := CreatureMesh.new(rng.randi())
-	hat.tube(PackedVector3Array([Vector3(0, 2.14, 0), Vector3(0, 2.18, 0), Vector3(0, 2.36, 0)]), PackedFloat32Array([0.32, 0.14, 0.04]), 10, Color(0.3, 0.27, 0.25), 0.0, 0.2)
-	organic(p, "lore_cloth", hat.commit(), Transform3D(b * Basis(Vector3.RIGHT, 0.2), at))
+	rng.randi()                       # (the old coat's and hat's seeds: the landmark's random stream stays as it was)
+	rng.randi()
+	prop("lore_scarecrow.glb", Transform3D(b, at), false)
+	col_box(p, at + b * Vector3(0, 1.0, 0), Vector3(0.08, 2.4, 0.08), b)
 
 
 ## Fenced garden plot: soil rows, dead greens, stakes, a gate gap on side `gate` (0 n,1 e,2 s,3 w).

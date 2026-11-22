@@ -1,11 +1,14 @@
 extends RefCounted
 ## The lore stones as in-house models (tools/blender/props_stones.py -> art/models/props/lore_*.glb): waystone, stele,
-## headstones, cairn, lectern, tablet. Each glb is a set of mesh nodes named `<Part>__<set>` (stone / ashlar / timber /
+## headstones, cairn, lectern, tablet, and the lore kit's other built pieces (tools/blender/lore_props.py -> lore_*.glb: the rough
+## headstone, grave kerbs, tufts, rune stone, lectern book, saints and plinths, carts and wheel, scarecrow, lamp posts, bench, fence,
+## dry-stone wall pieces, field stones, rubble). Each glb is a set of mesh nodes named `<Part>__<set>` (stone / ashlar / timber /
 ## iron), a convex hull (`-convcolonly`, imported as a StaticBody3D) and empties `TextPoint` (where the inscription
 ## sits; local -Z is outward) and `DoorPoint`. Models are small and numerous, so LoreKit batches them: one
 ## MultiMesh per (model, set) per area cell, never a node per stone. No class_name: preload by path.
 
 const WestKit := preload("res://core/world/realm/west_marches_kit.gd")
+const LitGlass := preload("res://core/world/lit_glass.gd")
 const DIR := "res://art/models/props/"
 
 static var _info := {}
@@ -15,8 +18,13 @@ static func release() -> void:
 	_info.clear()
 
 
-## The finer PBR material of a set for small props (west_marches_kit.prop_mat).
-static func mat(set_name: String) -> StandardMaterial3D:
+## The finer PBR material of a set for small props (west_marches_kit.prop_mat). The lantern's glass sets (lore_lamp_post_*.glb, whose
+## Blender material is `lamp_glass`): `lampglass` is the kit's own lit glass (LitGlass), `darkglass` the unlit kit glass.
+static func mat(set_name: String) -> Material:
+	if set_name == "lampglass":
+		return LitGlass.mat("lamp")
+	if set_name == "darkglass":
+		return OssKit.mat("dark")
 	return WestKit.prop_mat(set_name)
 
 
