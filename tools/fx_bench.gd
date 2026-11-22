@@ -6,6 +6,7 @@ extends Node3D
 ## -> shots/fx_<fx>_<tag>_sheet.png (the frames in a row). Quits when done.
 const CastFx := preload("res://core/vfx/cast_fx.gd")
 const TIMES := [0.03, 0.08, 0.15, 0.25, 0.4, 0.65]
+const TIMES_LONG := [0.1, 0.5, 1.0, 1.6, 2.4, 3.3]      ## held effects (the Well)
 const FX := ["storm", "knives", "nova", "lance", "slash", "slash_v", "orb", "shards", "ward", "well", "bolt_hit", "muzzle"]
 
 var fx := "storm"
@@ -78,10 +79,11 @@ func _process(delta: float) -> void:
 		return
 	if not fired:
 		return
-	if shot < TIMES.size() and t >= float(TIMES[shot]):
+	var times: Array = TIMES_LONG if fx == "well" else TIMES
+	if shot < times.size() and t >= float(times[shot]):
 		frames.append(get_viewport().get_texture().get_image())
 		shot += 1
-	if shot >= TIMES.size():
+	if shot >= times.size():
 		_sheet()
 		get_tree().quit()
 
@@ -123,10 +125,19 @@ func _fire() -> void:
 			CastFx.slam(Vector3(0, 0, -5), 2.4, Color(2.4, 1.3, 0.45), 0.4)
 			CastFx.beam(Vector3(0, 0, -5), Vector3(0, 6, -5), 0.16, Color(2.6, 1.6, 0.6), 0.8, 1.9)
 		"well":
-			CastFx.slam(Vector3(0, 0, -6), 3.0, SpellFx.VIOLET, 0.5)
-			CastFx.orb(Vector3(0, 0.9, -6), 1.4, 0.35, SpellFx.VIOLET, 0.6, 3.4, Vector3(1.5, 0.4, -1.5))
+			var w: Node3D = (load("res://core/skills/umbral_well.gd") as GDScript).new()
+			w.position = Vector3(0, 0, -6)
+			add_child(w)
 		"bolt_hit":
 			CastFx.hit(b, a - b, Color(1.9, 1.0, 3.6), 0.45)
+		"bolt":
+			var bolt := (load("res://core/player/magic_bolt.tscn") as PackedScene).instantiate() as MagicBolt
+			add_child(bolt)
+			bolt.arm_with({})
+			var d := (b - a).normalized()
+			bolt.global_transform = Transform3D(Basis.looking_at(d, Vector3.UP), a)
+			bolt.direction = d
+			CastFx.muzzle(a, d, Color(1.3, 0.55, 3.0))
 		"muzzle":
 			CastFx.muzzle(a, (b - a).normalized(), violet, true)
 

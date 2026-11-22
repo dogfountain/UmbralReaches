@@ -35,6 +35,8 @@ var _tick := 0.0
 var _mark_tick := 0.6
 var _burn_tick := 0.0
 var _heart: MeshInstance3D
+var _vortex: MeshInstance3D          ## the void turning on the ground for the well's life (CastFx energy)
+var _column: MeshInstance3D          ## a thin violet column rising from its heart
 var _light: OmniLight3D
 var _swirl: GPUParticles3D
 var _smoke: GPUParticles3D
@@ -76,6 +78,27 @@ func _ready() -> void:
 	_smoke.position = Vector3.UP * 0.4
 	add_child(_smoke)
 	_smoke.emitting = true
+	# the well's own presence for its whole life: a flattened dome of void turning on the ground and a thin column
+	# rising out of it, readable from across a fight (they dissolve at the collapse)
+	_vortex = MeshInstance3D.new()
+	_vortex.mesh = _heart_mesh
+	_vortex.material_override = CastFx._emat(0, SpellFx.VIOLET, 1.4, Vector3(2.2, 0.3, -2.2), 2.0, 0.0)
+	_vortex.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_vortex.scale = Vector3(radius * 0.6, radius * 0.18, radius * 0.6)
+	add_child(_vortex)
+	_column = MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = 0.35
+	cm.bottom_radius = 1.0
+	cm.height = 1.0
+	cm.cap_top = false
+	cm.cap_bottom = false
+	_column.mesh = cm
+	_column.material_override = CastFx._emat(3, SpellFx.VIOLET, 0.9, Vector3(0.0, -4.0, 0.0), 2.0)
+	_column.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_column.scale = Vector3(0.2, 4.0, 0.2)
+	_column.position = Vector3.UP * 2.0
+	add_child(_column)
 	SpellFx.disc(global_position, radius, 0, SpellFx.VIOLET * 0.45, SpellFx.VIOLET_HOT * 0.55, life + OPEN + 0.3)   # a held field: quieter than a Nova
 	CastFx.slam(global_position, radius * 0.7, SpellFx.VIOLET, 0.5)
 	CastFx.orb(global_position + Vector3.UP * 0.9, 1.4, 0.35, SpellFx.VIOLET, 0.6, 3.4, Vector3(1.5, 0.4, -1.5))   # pulled into the well
@@ -185,6 +208,10 @@ func ignite() -> void:
 
 func _collapse() -> void:
 	_done = true
+	for mi: MeshInstance3D in [_vortex, _column]:
+		if mi != null and is_instance_valid(mi):
+			var tw := mi.create_tween()
+			tw.tween_method(func(v: float) -> void: mi.set_instance_shader_parameter(&"progress", v), 0.0, 1.0, 0.35)
 	var at := global_position + Vector3.UP * 1.1
 	var total := 0
 	for e in _held():

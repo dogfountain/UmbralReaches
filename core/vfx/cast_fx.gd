@@ -20,10 +20,11 @@ const DUST := Color(0.2, 0.18, 0.2, 0.45)
 ## shot, a cone of sparks thrown after it, a light. `big` for the Lance and other heavy casts.
 static func muzzle(at: Vector3, dir: Vector3, col: Color, big := false) -> void:
 	var d := dir.normalized() if dir.length_squared() > 0.0001 else Vector3.FORWARD
-	Vfx.impact(at, col, d, big)
-	orb(at + d * 0.1, 0.05, 0.42 if big else 0.24, col, 0.16 if big else 0.11, 4.0)
-	pop(at + d * 0.12, 0.3 if big else 0.18, WHITE_HOT, 0.08)
-	pop(at + d * 0.3, 0.8 if big else 0.45, col, 0.18)
+	orb(at + d * 0.1, 0.05, 0.42 if big else 0.22, col, 0.16 if big else 0.1, 4.0)
+	if big:
+		# a heavy cast flashes a star; a held trigger's shots (every 0.28 s) keep to the flare, or the staff strobes
+		Vfx.impact(at, col, d, true)
+		pop(at + d * 0.3, 0.8, col, 0.18)
 	Vfx.burst(at, col, {"count": 22, "life": 0.28, "speed": Vector2(5.0, 11.0), "size": 0.035, "dir": d, "spread": 16.0,
 		"gravity": 0.0, "damping": 3.0, "trail": 0.06, "ratio": 1.0 if big else 0.55})
 	Vfx.light(at, col, 3.6 if big else 2.2, 5.5 if big else 4.0, 0.12, 3)
@@ -378,8 +379,8 @@ static func dress_heart(mi: MeshInstance3D, col: Color, size: float) -> void:
 	if mi == null:
 		return
 	mi.material_override = _emat(0, col, 3.2, Vector3(0.0, 0.0, 6.0), 3.0)
-	mi.scale = Vector3(size, size, size * 2.6)
-	mi.position = Vector3(0.0, 0.0, size * 0.8)
+	mi.scale = Vector3(size * 0.8, size * 0.8, size * 5.0)          # a tracer: long, slim, streaming back
+	mi.position = Vector3(0.0, 0.0, size * 2.2)
 
 
 ## A line of energy from `from` to `to` (a tether, a lightning lance, a pillar), `width` across.
