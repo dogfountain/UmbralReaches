@@ -406,6 +406,11 @@ func _ash_fields(host: Node3D) -> void:
 
 # --- fissures and vents ------------------------------------------------------------------------------
 
+## A seam's corner laid on the ground under it, 4 cm up (where there is ground).
+func _drape(q: Vector3) -> Vector3:
+	var y := _ground(q.x, q.z)
+	return q if is_nan(y) else Vector3(q.x, y + 0.04, q.z)
+
 ## Molten seams draped on the ground (one mesh): wandering cracks on the rim shelves. Their mouths become smoke and ember vents. None
 ## by the Lip (the south rim stays cold: the lava has crusted there).
 func _fissures(host: Node3D) -> void:
@@ -427,6 +432,8 @@ func _fissures(host: Node3D) -> void:
 			var y := _ground(p.x, p.y)
 			if is_nan(y) or _blocked(p, y, 0.6):
 				break
+			if not pts.is_empty() and absf(y + 0.04 - pts[pts.size() - 1].y) > 0.35:
+				break                                   # a crack stops at a ledge: walked over a drop it hung down it as a glowing card (map audit, 22 Nov)
 			pts.append(Vector3(p.x, y + 0.04, p.y))
 			head += rng.randf_range(-0.45, 0.45)
 			p += Vector2(cos(head), sin(head)) * 0.5
@@ -445,7 +452,7 @@ func _fissures(host: Node3D) -> void:
 			var wa := w * sin(PI * clampf(t0, 0.05, 0.95))       # tapers at both ends
 			var wb := w * sin(PI * clampf(t1, 0.05, 0.95))
 			var m1 := m + a.distance_to(b)
-			var q := [a - side * wa, a + side * wa, b + side * wb, b - side * wb]
+			var q := [_drape(a - side * wa), _drape(a + side * wa), _drape(b + side * wb), _drape(b - side * wb)]     # each edge on the ground under it (a flat ribbon's edges floated on a crest)
 			var uv := [Vector2(0, m), Vector2(1, m), Vector2(1, m1), Vector2(0, m1)]
 			for k: int in [0, 1, 2, 0, 2, 3]:
 				st.set_normal(Vector3.UP)
