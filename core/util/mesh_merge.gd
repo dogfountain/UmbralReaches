@@ -121,12 +121,13 @@ static func _split_surfaces(mi: MeshInstance3D) -> Array[MeshInstance3D]:
 		var key := "%d|%d" % [am.get_instance_id(), si]
 		var sm: ArrayMesh = _split_cache.get(key)
 		if sm == null:
-			var arrays := am.surface_get_arrays(si)
+			var arrays := _surf(am, si)
 			var fmt := am.surface_get_format(si)
 			var keep := (fmt & Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES) != 0 and (arrays[Mesh.ARRAY_NORMAL] != null) == (arrays[Mesh.ARRAY_TANGENT] != null)
 			sm = ArrayMesh.new()
 			sm.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES if keep else 0)
 			_split_cache[key] = sm
+			_surf_cache[sm] = {0: arrays}                 # (its arrays are these: not read back from the renderer)
 		var p := MeshInstance3D.new()
 		p.name = "%s_s%d" % [mi.name, si]
 		p.mesh = sm
@@ -187,23 +188,62 @@ static func _key(mi: MeshInstance3D) -> String:
 
 
 static var _arr_cache := {}
+static var _surf_cache := {}            ## ArrayMesh -> {surface: its arrays} as prefetch() read them on the render thread
 
 
 static func _arrays(m: Mesh) -> Array:
 	if _arr_cache.has(m):
 		return _arr_cache[m]
-	var a: Array = (m as PrimitiveMesh).get_mesh_arrays() if m is PrimitiveMesh else (m.surface_get_arrays(0) if m.get_surface_count() == 1 else _joined(m as ArrayMesh))
+	var a: Array = _surf(m, 0) if m is PrimitiveMesh or m.get_surface_count() == 1 else _joined(m as ArrayMesh)
 	_arr_cache[m] = a
 	return a
 
 
+## Surface `si` of `m`: as prefetched, else read now (with the renderer on its own thread a read from here waits for it).
+static func _surf(m: Mesh, si: int) -> Array:
+	var per: Dictionary = _surf_cache.get(m, {})
+	if per.has(si):
+		return per[si]
+	return (m as PrimitiveMesh).get_mesh_arrays() if m is PrimitiveMesh else m.surface_get_arrays(si)
+
+
+## Every surface's arrays of `meshes` (ArrayMeshes and PrimitiveMeshes), read on the render thread in one call and kept for _surf: the merge
+## reads each prop mesh's arrays, and asked one by one from the main thread each waited for the renderer when it runs on
+## its own thread (core/util/render_read.gd).
+static func prefetch(tree: SceneTree, meshes: Array) -> void:
+	var asks: Array = []
+	var list: Array = []
+	for m: Variant in meshes:
+		if (m is ArrayMesh or m is PrimitiveMesh) and not _surf_cache.has(m) and not _arr_cache.has(m):
+			list.append(m)
+			asks.append([(m as Mesh).get_rid(), (m as Mesh).get_surface_count()])
+	if asks.is_empty():
+		return
+	var got: Variant = await RenderRead.run(tree, func() -> Array:
+		var out: Array = []
+		for q: Array in asks:
+			var per: Array = []
+			for si in int(q[1]):
+				per.append(RenderingServer.mesh_surface_get_arrays(q[0], si))
+			out.append(per)
+		return out)
+	if not (got is Array) or (got as Array).size() != list.size():
+		return
+	for k in list.size():
+		var per := {}
+		var arrs: Array = (got as Array)[k]
+		for si in arrs.size():
+			per[si] = arrs[si]
+		_surf_cache[list[k]] = per
+
+
 ## A mesh's surfaces as one surface's arrays (one override material draws them all: _one_material).
 static func _joined(m: ArrayMesh) -> Array:
-	var out: Array = m.surface_get_arrays(0).duplicate()
+	var out: Array = _surf(m, 0).duplicate()
 	if out[Mesh.ARRAY_INDEX] == null:
 		out[Mesh.ARRAY_INDEX] = _seq(0, (out[Mesh.ARRAY_VERTEX] as PackedVector3Array).size())
 	for si in range(1, m.get_surface_count()):
-		var a := m.surface_get_arrays(si)
+		var a := _surf(m, si)
 		var base := (out[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
 		for k in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_TANGENT, Mesh.ARRAY_COLOR, Mesh.ARRAY_TEX_UV, Mesh.ARRAY_TEX_UV2]:
 			if out[k] != null and a[k] != null:
@@ -279,7 +319,7 @@ static func surface_mesh(am: ArrayMesh, si: int) -> ArrayMesh:
 	var key := "%d|%d" % [am.get_instance_id(), si]
 	var sm: ArrayMesh = _split_cache.get(key)
 	if sm == null:
-		var arrays := am.surface_get_arrays(si)
+		var arrays := _surf(am, si)
 		var keep := (am.surface_get_format(si) & Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES) != 0 and (arrays[Mesh.ARRAY_NORMAL] != null) == (arrays[Mesh.ARRAY_TANGENT] != null)
 		sm = ArrayMesh.new()
 		sm.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES if keep else 0)
@@ -307,6 +347,7 @@ static func with_lods(m: ArrayMesh) -> ArrayMesh:
 static func forget() -> void:
 	_arr_cache.clear()
 	_split_cache.clear()
+	_surf_cache.clear()
 
 
 ## One ArrayMesh from [[Mesh, Transform3D], ...]: each mesh's surface (or its surfaces joined: one material) placed by its
@@ -553,6 +594,14 @@ static func merge_world(root: Node, roots: Array) -> Vector2i:
 		if not is_instance_valid(c) or not (c as Node).is_inside_tree() or (c as Node).get_parent() == null:
 			cands.erase(id)                           # (freed or taken out while the pass waited a frame)
 	_drop_animated(root, roots, cands, held)
+	var meshes := {}
+	for id: int in cands:
+		meshes[(cands[id] as MeshInstance3D).mesh] = true
+	await prefetch(tree, meshes.keys())
+	for id: int in cands.keys():
+		var c: Variant = cands[id]
+		if not is_instance_valid(c) or not (c as Node).is_inside_tree() or (c as Node).get_parent() == null:
+			cands.erase(id)                           # (freed or taken out while the renderer answered)
 	if "--merge-why" in OS.get_cmdline_user_args():
 		print("MERGE held by scripts: %d of %d" % [n0 - cands.size(), n0])
 	var n_split := 0
@@ -667,6 +716,7 @@ static func merge_world(root: Node, roots: Array) -> Vector2i:
 	_arr_cache.clear()
 	_shader_ok.clear()
 	_split_cache.clear()
+	_surf_cache.clear()                               # (and the read-ahead: prefetch)
 	return Vector2i(before, after)
 
 
@@ -778,7 +828,10 @@ static func _drop_held(top: Node, cands: Dictionary, held := {}) -> void:
 ## 16 Nov); ints, floats, strings, vectors and packed arrays can hold no mesh.
 static func _object_vars(n: Node) -> Array[StringName]:
 	var out: Array[StringName] = []
-	for p in n.get_property_list():
+	# the script's own list (its variables and its bases'): the node's whole list also asked the renderer for a mesh's or a
+	# canvas item's instance uniforms, a wait for the render thread on its own thread (22 Nov)
+	var sc := n.get_script() as Script
+	for p in (sc.get_script_property_list() if sc != null else n.get_property_list()):
 		if not (int(p.usage) & PROPERTY_USAGE_SCRIPT_VARIABLE):
 			continue
 		var t := int(p.type)

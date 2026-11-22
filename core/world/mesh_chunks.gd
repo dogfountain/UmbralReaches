@@ -46,15 +46,21 @@ static func with_lods(m: Mesh) -> Mesh:
 
 ## `lods`: false for card meshes (leaf canopies): LOD simplification collapses flat alpha cards,
 ## so a chunk's leaves vanished as soon as it dropped a level. They still get frustum culling.
-static func split(mi: MeshInstance3D, lods := true) -> int:
+## `src_arrays`: every surface's arrays as already read (atmosphere.gd reads them on the render thread with core/util/render_read.gd:
+## each surface_get_arrays here waits for the renderer when it runs on its own thread); empty: read here.
+static func split(mi: MeshInstance3D, lods := true, src_arrays: Array = []) -> int:
 	if mi == null or mi.mesh == null or mi.has_meta("chunked"):
 		return 0
 	mi.set_meta("chunked", true)
 	var tp := Time.get_ticks_usec()
 	var xf := mi.global_transform
+	if src_arrays.size() != mi.mesh.get_surface_count():
+		src_arrays = []
+		for sidx in mi.mesh.get_surface_count():
+			src_arrays.append(mi.mesh.surface_get_arrays(sidx))
 	# deterministic builders (the Crossing, the rift) give the same mesh every load: reuse the
 	# chunks cut (and LOD'd) last time, keyed by the source's content and placement
-	var ck := _content_key(mi, lods)
+	var ck := _content_key(mi, lods, src_arrays)
 	var cached: Variant = GenCache.load_var(ck, SELF)
 	if cached is Array:
 		var ok := true
@@ -81,7 +87,7 @@ static func split(mi: MeshInstance3D, lods := true) -> int:
 	var centres: Array[PackedVector2Array] = []   # each triangle's centre (world xz), by surface
 	var ntri := 0
 	for s in mi.mesh.get_surface_count():
-		var a := mi.mesh.surface_get_arrays(s)
+		var a: Array = src_arrays[s]
 		surf_arrays.append(a)
 		var verts: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
 		var idx: PackedInt32Array = a[Mesh.ARRAY_INDEX] if a[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
@@ -193,10 +199,10 @@ static func _add_chunk(mi: MeshInstance3D, xf: Transform3D, key: Vector2i, mesh:
 
 
 ## Content key: every surface's vertices and indices hashed (in C++, fast), plus where it stands.
-static func _content_key(mi: MeshInstance3D, lods: bool) -> String:
+static func _content_key(mi: MeshInstance3D, lods: bool, arrays: Array) -> String:
 	var h := str(mi.global_transform).hash()
 	for sidx in mi.mesh.get_surface_count():
-		var a := mi.mesh.surface_get_arrays(sidx)
+		var a: Array = arrays[sidx]
 		h = hash([h, hash(a[Mesh.ARRAY_VERTEX]), hash(a[Mesh.ARRAY_INDEX]) if a[Mesh.ARRAY_INDEX] != null else 0])
 	return "chunks|%s|%d|%s|%d" % [mi.name, h, lods, int(mi.get_meta(&"keep_format", 0))]
 
@@ -252,7 +258,9 @@ static func _mm_cells(buf: PackedFloat32Array, stride: int, count: int, cell: fl
 	return cells
 
 
-static func split_multimesh(mmi: MultiMeshInstance3D, cell := CELL, cell_y := 0.0) -> int:
+## `given`: the buffer as already read (atmosphere.gd and area_streamer.gd read it on the render thread: core/util/render_read.gd);
+## empty: the builder's cpu_buffer, else the renderer's (a wait for it when it runs on its own thread).
+static func split_multimesh(mmi: MultiMeshInstance3D, cell := CELL, cell_y := 0.0, given := PackedFloat32Array()) -> int:
 	if mmi == null or mmi.multimesh == null or mmi.has_meta("chunked") or DisplayServer.get_name() == "headless":
 		return 0
 	if mmi.has_meta(&"live_pool"):          # a runtime pool (the far light cards, the mist banks, the wildlife): its script writes the
@@ -260,7 +268,7 @@ static func split_multimesh(mmi: MultiMeshInstance3D, cell := CELL, cell_y := 0.
 	var mm := mmi.multimesh
 	if mm.transform_format != MultiMesh.TRANSFORM_3D or mm.instance_count < 2 or mm.mesh == null:
 		return 0
-	var buf: PackedFloat32Array = mm.get_meta("cpu_buffer") if mm.has_meta("cpu_buffer") else mm.buffer
+	var buf: PackedFloat32Array = given if not given.is_empty() else (mm.get_meta("cpu_buffer") if mm.has_meta("cpu_buffer") else mm.buffer)
 	var stride := 12 + (4 if mm.use_colors else 0) + (4 if mm.use_custom_data else 0)
 	var count := mm.instance_count if mm.visible_instance_count < 0 else mini(mm.visible_instance_count, mm.instance_count)
 	if buf.size() < count * stride:

@@ -539,7 +539,7 @@ const TINY_SHADOW_M := 0.45
 const PARTICLE_END := 48.0
 
 
-## A heavy mesh spanning more than SPREAD_M with no LODs and no chunking yet.
+## A heavy mesh spanning more than SPREAD_M with no chunking yet (whether it has LODs the renderer answers: _realm_render_pass).
 static func _span_heavy(mi: MeshInstance3D) -> bool:
 	if mi.mesh == null or not mi.visible or mi.has_meta("chunked") or mi.mesh.get_surface_count() == 0:
 		return false
@@ -547,8 +547,6 @@ static func _span_heavy(mi: MeshInstance3D) -> bool:
 		return false
 	var box := mi.global_transform * mi.mesh.get_aabb()
 	if maxf(box.size.x, box.size.z) < SPREAD_M:
-		return false
-	if (RenderingServer.mesh_get_surface(mi.mesh.get_rid(), 0).get("lods", []) as Array).size() > 0:
 		return false
 	var am := mi.mesh as ArrayMesh
 	if am == null:
@@ -560,6 +558,37 @@ static func _span_heavy(mi: MeshInstance3D) -> bool:
 	return tris >= 4000
 
 
+## What the pass asks the renderer, in one call on the render thread (core/util/render_read.gd): each MultiMesh's box and
+## its buffer (whole when it spreads, else its first transform; none when the builder kept a cpu_buffer), and each heavy
+## mesh's LODs and, without them, its surfaces' arrays. Asked one by one from the main thread these waited for the
+## renderer every time it ran on its own thread (1149 box reads, 243 transforms, 30 buffers, 234 surfaces in one tour).
+static func _pass_reads(mm_asks: Array, mesh_asks: Array) -> Array:
+	var mm_out: Array = []
+	for a: Array in mm_asks:
+		var r: RID = a[0]
+		var box := RenderingServer.multimesh_get_aabb(r)
+		var buf := PackedFloat32Array()
+		if not bool(a[2]) and int(a[1]) > 0:
+			buf = RenderingServer.multimesh_get_buffer(r)
+			if not (maxf(box.size.x, box.size.z) > SPREAD_M and int(a[1]) >= 8):
+				buf = buf.slice(0, 12)
+		mm_out.append([box, buf])
+	var mesh_out: Array = []
+	for a: Array in mesh_asks:
+		var r: RID = a[0]
+		var lods := (RenderingServer.mesh_get_surface(r, 0).get("lods", []) as Array).size() > 0
+		var arrays: Array = []
+		if not lods:
+			for si in int(a[1]):
+				arrays.append(RenderingServer.mesh_surface_get_arrays(r, si))
+		mesh_out.append([lods, arrays])
+	return [mm_out, mesh_out]
+
+
+static func _pass_budget(tree: SceneTree) -> int:
+	return PASS_COVER_US if tree.get_first_node_in_group(&"loading_screen") != null else PASS_BUDGET_US
+
+
 static func _realm_render_pass(root: Node) -> Vector4i:
 	var split := 0
 	var cells := 0
@@ -569,8 +598,10 @@ static func _realm_render_pass(root: Node) -> Vector4i:
 	var tree := root.get_tree()
 	var slice := Time.get_ticks_usec()
 	_pass_frames = 1
+	var mms: Array = []                  # [MultiMeshInstance3D, its cpu_buffer or null]: box and transforms from the renderer
+	var heavy: Array = []                # MeshInstance3D spread and heavy: LODs and arrays from the renderer
 	for n in root.find_children("*", "GeometryInstance3D", true, false):
-		if Time.get_ticks_usec() - slice > (PASS_COVER_US if tree.get_first_node_in_group(&"loading_screen") != null else PASS_BUDGET_US):
+		if Time.get_ticks_usec() - slice > _pass_budget(tree):
 			await tree.process_frame
 			slice = Time.get_ticks_usec()
 			_pass_frames += 1
@@ -587,48 +618,105 @@ static func _realm_render_pass(root: Node) -> Vector4i:
 				gp.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
 				parts += 1
 			continue
-		var mesh: Mesh = null
 		var mmi := gi as MultiMeshInstance3D
-		if mmi != null and mmi.multimesh != null and mmi.visible and not mmi.has_meta("chunked"):
-			mesh = mmi.multimesh.mesh
-			var box := mmi.multimesh.get_aabb()
-			if maxf(box.size.x, box.size.z) > SPREAD_M and mmi.multimesh.instance_count >= 8:
-				var made := MeshChunks.split_multimesh(mmi)
-				if made > 0:
-					split += 1
-					cells += made
-					continue
+		if mmi != null:
+			if mmi.multimesh != null and mmi.visible and not mmi.has_meta("chunked"):
+				mms.append([mmi, mmi.multimesh.get_meta("cpu_buffer") if mmi.multimesh.has_meta("cpu_buffer") else null])
 		elif gi is MeshInstance3D:
 			var mi := gi as MeshInstance3D
-			mesh = mi.mesh
 			if _span_heavy(mi):
-				# one mesh over a whole village or road: never culled, never LOD'd, in every shadow
-				# split. 24 m chunks with LODs (cached on disk by content), like the Crossing's.
-				var leafy := String(mi.name).to_lower().contains("leaf") or String(mi.name).to_lower().contains("card")
-				var made := MeshChunks.split(mi, not leafy)
-				if made > 0:
-					split += 1
-					cells += made
-					continue
-			# far detail: what the Realm built ends by its size with a dither fade (landmarks never end);
-			# the camera sees FarDetail.VIEW_FAR now. Only meshes whose node origin is near the mesh (the
-			# range is measured to the origin, and a baked-in-world-coordinates mesh sits far from it).
-			if mi.mesh != null and mi.visible:
-				var ab := mi.mesh.get_aabb()
-				var gs := mi.global_basis.get_scale()
-				var ext := maxf(ab.size.x * gs.x, maxf(ab.size.y * gs.y, ab.size.z * gs.z))
-				if ab.get_center().length() <= maxf(ext, 3.0) + 1.0:
-					FarDetail.generic_range(mi, ext)
-		if mesh != null and gi.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
-			var sz := mesh.get_aabb().size
-			var sc := gi.global_basis.get_scale()
-			if mmi != null and mmi.multimesh.instance_count > 0 and DisplayServer.get_name() != "headless":
-				sc *= mmi.multimesh.get_instance_transform(0).basis.get_scale()
+				heavy.append(mi)
+			else:
+				shadows += _mesh_pass(mi)
+	# the renderer's part, one call (a frame later with the render thread, at once without it)
+	mms = mms.filter(func(e: Array) -> bool: return is_instance_valid(e[0]) and (e[0] as MultiMeshInstance3D).multimesh != null)
+	heavy = heavy.filter(func(mi: Variant) -> bool: return is_instance_valid(mi) and (mi as MeshInstance3D).mesh != null)
+	var mm_asks: Array = []
+	for e: Array in mms:
+		var mm := (e[0] as MultiMeshInstance3D).multimesh
+		mm_asks.append([mm.get_rid(), mm.instance_count, e[1] != null])
+	var mesh_asks: Array = []
+	for mi: MeshInstance3D in heavy:
+		mesh_asks.append([mi.mesh.get_rid(), mi.mesh.get_surface_count()])
+	var got: Variant = await RenderRead.run(tree, func() -> Array: return _pass_reads(mm_asks, mesh_asks))
+	if not (got is Array) or not is_instance_valid(root):
+		return Vector4i(split, cells, shadows, parts)
+	var mm_got: Array = (got as Array)[0]
+	var mesh_got: Array = (got as Array)[1]
+	slice = Time.get_ticks_usec()
+	for k in mms.size():
+		if Time.get_ticks_usec() - slice > _pass_budget(tree):
+			await tree.process_frame
+			slice = Time.get_ticks_usec()
+			_pass_frames += 1
+		var held: Variant = mms[k][0]
+		if not is_instance_valid(held):
+			continue                                 # (freed while the renderer answered)
+		var mmi := held as MultiMeshInstance3D
+		if mmi.multimesh == null or mmi.has_meta("chunked"):
+			continue
+		var mm := mmi.multimesh
+		var box: AABB = mm_got[k][0]
+		var buf: PackedFloat32Array = mms[k][1] if mms[k][1] != null else mm_got[k][1]
+		if maxf(box.size.x, box.size.z) > SPREAD_M and mm.instance_count >= 8:
+			var made := MeshChunks.split_multimesh(mmi, MeshChunks.CELL, 0.0, buf)
+			if made > 0:
+				split += 1
+				cells += made
+				continue
+		if mm.mesh != null and mmi.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+			var sz := mm.mesh.get_aabb().size
+			var sc := mmi.global_basis.get_scale()
+			if mm.instance_count > 0 and DisplayServer.get_name() != "headless" and mm.transform_format == MultiMesh.TRANSFORM_3D and buf.size() >= 12:
+				sc *= Basis(Vector3(buf[0], buf[4], buf[8]), Vector3(buf[1], buf[5], buf[9]), Vector3(buf[2], buf[6], buf[10])).get_scale()
 			if maxf(sz.x * sc.x, maxf(sz.y * sc.y, sz.z * sc.z)) < TINY_SHADOW_M:
-				gi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				shadows += 1
+	for k in heavy.size():
+		if Time.get_ticks_usec() - slice > _pass_budget(tree):
+			await tree.process_frame
+			slice = Time.get_ticks_usec()
+			_pass_frames += 1
+		var held: Variant = heavy[k]
+		if not is_instance_valid(held):
+			continue
+		var mi := held as MeshInstance3D
+		if mi.mesh == null or mi.has_meta("chunked"):
+			continue
+		if not bool(mesh_got[k][0]) and (mesh_got[k][1] as Array).size() == mi.mesh.get_surface_count():
+			# one mesh over a whole village or road: never culled, never LOD'd, in every shadow
+			# split. 24 m chunks with LODs (cached on disk by content), like the Crossing's.
+			var leafy := String(mi.name).to_lower().contains("leaf") or String(mi.name).to_lower().contains("card")
+			var made := MeshChunks.split(mi, not leafy, mesh_got[k][1])
+			if made > 0:
+				split += 1
+				cells += made
+				continue
+		shadows += _mesh_pass(mi)
 	# the chunks split_multimesh added are new nodes: they inherit the original's settings
 	return Vector4i(split, cells, shadows, parts)
+
+
+## A plain mesh's part of the pass: its far-detail range and the tiny-shadow rule. 1 when its shadow went off.
+static func _mesh_pass(mi: MeshInstance3D) -> int:
+	if mi.mesh == null:
+		return 0
+	# far detail: what the Realm built ends by its size with a dither fade (landmarks never end);
+	# the camera sees FarDetail.VIEW_FAR now. Only meshes whose node origin is near the mesh (the
+	# range is measured to the origin, and a baked-in-world-coordinates mesh sits far from it).
+	if mi.visible:
+		var ab := mi.mesh.get_aabb()
+		var gs := mi.global_basis.get_scale()
+		var ext := maxf(ab.size.x * gs.x, maxf(ab.size.y * gs.y, ab.size.z * gs.z))
+		if ab.get_center().length() <= maxf(ext, 3.0) + 1.0:
+			FarDetail.generic_range(mi, ext)
+	if mi.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+		var sz := mi.mesh.get_aabb().size
+		var sc := mi.global_basis.get_scale()
+		if maxf(sz.x * sc.x, maxf(sz.y * sc.y, sz.z * sc.z)) < TINY_SHADOW_M:
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			return 1
+	return 0
 
 
 static func _terrain_occluder(root: Node) -> int:
