@@ -206,7 +206,7 @@ func _build() -> void:
 	_sign(k)
 	var post := Vector3(DOOR_X + 1.6, gy.x, Z0 - 2.4)
 	post.y = Footing.terrain_y(space, post.x, post.z, gy.x)          # the ground under the post itself (the porch's lowest ray hit stood 1 m off it: the lamp hung)
-	k.box("iron", post + Vector3.UP * 1.25, Vector3(0.1, 2.7, 0.1), Basis.IDENTITY, true)
+	k.box("iron", post + Vector3.UP * 0.45, Vector3(0.1, 4.3, 0.1), Basis.IDENTITY, true)      # driven 1.7 m down: the terrain settle lowers the porch ground by up to 0.8 m after this is built
 	k.box("iron", post + Vector3(0, 2.5, -0.25), Vector3(0.06, 0.06, 0.5), Basis.IDENTITY, false)
 	k.box("glow", post + Vector3(0, 2.25, -0.5), Vector3(0.22, 0.3, 0.22), Basis.IDENTITY, false)
 	k.box("iron", post + Vector3(0, 2.43, -0.5), Vector3(0.3, 0.05, 0.3), Basis.IDENTITY, false)

@@ -46,4 +46,40 @@ func box(key: String, c: Vector3, size: Vector3, b := Basis.IDENTITY, solid := t
 			var drop := ybot - gmin + 0.04
 			c -= ey * (drop * 0.5)
 			size.y += drop
+	elif ground.is_valid() and size.y > 0.05 and size.x < MAX_SPAN and size.z < MAX_SPAN and b.y.y <= 0.95 and b.y.y > 0.3 and not _slender(key):
+		_skirt_tilted(key, c, size, b, shade)
 	super.box(key, c, size, b, solid, shade)
+
+
+## Materials of pieces that lean on purpose (beams, planks, cloth, paper): not given a footing.
+static func _slender(key: String) -> bool:
+	for w: String in ["beam", "wood", "paper", "rune", "cloth", "thatch", "char", "slate", "plaster", "iron", "glow", "flame", "leaf", "soil", "bone"]:
+		if key.contains(w):
+			return true
+	return false
+
+
+## A tilted block (a rubble stone, a leaning headstone, a fallen block) rests on its lowest corner; on a slope the uphill side stands
+## clear of the ground. An upright block of its own footprint, carried down from just under the lowest corner to the lowest ground
+## under the box, is the stone's buried foot.
+func _skirt_tilted(key: String, c: Vector3, size: Vector3, b: Basis, shade: float) -> void:
+	var h := size.abs() * 0.5
+	var lowest := INF
+	var gmin := INF
+	var gmax := -INF
+	for sx: float in [-1.0, 1.0]:
+		for sy: float in [-1.0, 1.0]:
+			for sz: float in [-1.0, 1.0]:
+				var q := c + b.x * (h.x * sx) + b.y * (h.y * sy) + b.z * (h.z * sz)
+				lowest = minf(lowest, q.y)
+				if sy < 0.0:
+					var y: float = ground.call(q.x, q.z)
+					gmin = minf(gmin, y)
+					gmax = maxf(gmax, y)
+	if lowest - gmax > SEAT or lowest - gmin <= MIN_GAP or lowest - gmin > MAX_DROP:
+		return
+	var top := lowest + 0.12
+	var bot := gmin - 0.04
+	var yaw := atan2(b.x.z, b.x.x)
+	var foot := Vector3(minf(size.x, size.z) * 0.6, top - bot, minf(size.x, size.z) * 0.6)
+	super.box(key, Vector3(c.x, (top + bot) * 0.5, c.z), foot, Basis(Vector3.UP, -yaw), false, shade * 0.9)

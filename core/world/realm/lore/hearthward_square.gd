@@ -23,6 +23,7 @@ const CROSS := Vector2(-3.2, 37.2)                 ## the market cross
 const STALLS_X := -12.3                            ## the stalls' line
 const STALLS := [[30.6, "market_stall_a.glb"], [35.2, "market_stall_c.glb"]]       # the way to Maud's door runs on south of them
 const RANGE := 130.0
+const TAVERN_YARD := Rect2(6.0, 22.0, 24.0, 17.0)   ## the Hollow Lantern and the ground its cut shapes round it
 
 var _small: PropModels = PropModels.new()          ## goods and furniture (the props' finer texel density)
 var _big: PropModels = PropModels.new()            ## the gate, the cross, the walls, the stalls (building density)
@@ -59,6 +60,10 @@ func _put(pm: PropModels, file: String, at: Vector2, yaw: float, s := 1.0, cols:
 	var b := Basis(Vector3.UP, yaw)
 	var xf := Transform3D(b.scaled(Vector3.ONE * s), Vector3(at.x, y, at.y))
 	pm.add(file, xf, part)
+	# goods set down beside the Hollow Lantern stand on ground its yard cut lowers after this is built (they hung 0.7 m up): a low
+	# pallet carried down under each, so they rest on something whatever the ground ends up at
+	if TAVERN_YARD.has_point(at) and (file.begins_with("barrel") or file.begins_with("crate") or file.begins_with("firewood") or file.begins_with("sack")):
+		_l.p.box("lore_beam", Vector3(at.x, y - 0.5, at.y), Vector3(0.95, 1.05, 0.95) * s, b, false, 0.7)
 	for c: Array in cols:
 		LK.col_box(_l.p, xf * (c[0] as Vector3), (c[1] as Vector3) * s, b)
 	return Vector3(at.x, y, at.y)
