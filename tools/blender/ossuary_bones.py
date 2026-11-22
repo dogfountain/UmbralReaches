@@ -316,11 +316,12 @@ def teeth(y_root, upper, z0, arc):
     return np.array(verts, dtype=np.float32), faces
 
 
-def jaw_cage(sections=4, step=1):
-    """The mandible: a lofted U (the ramus, the angle, the body, the chin), left to right."""
+def jaw_cage(sections=6, step=1):
+    """The mandible: a lofted U (the rami, the angles, the body, the chin), left to right. The bone is about 1.1 cm thick
+    (w is half the thickness), the rami plates 3 cm front to back, the chin heavier."""
     dy = -0.008
-    half = [(0.057, 0.036 + dy, 0.004, 0.0075, 0.024), (0.055, 0.004 + dy, -0.018, 0.0085, 0.017), (0.047, -0.028 + dy, -0.054, 0.0095, 0.013),
-            (0.03, -0.04 + dy, -0.084, 0.0095, 0.012), (0.0, -0.044 + dy, -0.1, 0.0095, 0.0125)]
+    half = [(0.057, 0.034 + dy, 0.004, 0.0056, 0.016), (0.055, 0.004 + dy, -0.018, 0.0062, 0.015), (0.047, -0.034 + dy, -0.054, 0.0058, 0.0125),
+            (0.03, -0.047 + dy, -0.084, 0.0058, 0.0125), (0.0, -0.051 + dy, -0.1, 0.0068, 0.0158)]
     left = [(-x, y, z, w, h) for (x, y, z, w, h) in half]
     right = [(x, y, z, w, h) for (x, y, z, w, h) in half[::-1][1:]]
     path = (left + right)
@@ -328,20 +329,22 @@ def jaw_cage(sections=4, step=1):
         path = [path[i] for i in (0, 2, 4, 6, 8)]
     verts, faces = [], []
     n = len(path)
+    up = np.array([0.0, 1.0, 0.0])
     for i, (x, y, z, w, h) in enumerate(path):
         pa = np.array(path[max(i - 1, 0)][:3])
         pb = np.array(path[min(i + 1, n - 1)][:3])
         t = pb - pa
         t /= np.linalg.norm(t)
-        side = np.cross(t, np.array([0.0, 1.0, 0.0]))
-        if np.linalg.norm(side) < 1e-6:
+        side = np.cross(t, up)
+        if np.linalg.norm(side) < 0.3:
             side = np.array([1.0, 0.0, 0.0])
         side /= np.linalg.norm(side)
-        up = np.array([0.0, 1.0, 0.0])
+        fwd = np.cross(side, t)
+        fwd /= np.linalg.norm(fwd)
         p = np.array([x, y, z])
-        ring = ((1, 0), (0, 1), (-1, 0), (0, -1)) if sections == 4 else ((1, -0.5), (0, 1), (-1, -0.5))
-        for (u, v) in ring:
-            verts.append(p + side * u * w * 1.5 + up * v * h * (0.6 if v < 0 else 1.0))
+        for k in range(sections):
+            a_ = math.tau * k / sections
+            verts.append(p + side * math.cos(a_) * w + fwd * math.sin(a_) * h)
     m = sections
     for i in range(n - 1):
         for k in range(m):
@@ -417,7 +420,7 @@ def skull_piece(name, jaw, broken):
         if level == 0:
             parts.append(teeth(-0.0055, True, -0.0905, 0.6))
             if jaw:
-                parts.append(zj(jaw_cage(3)))
+                parts.append(zj(jaw_cage(6)))
                 parts.append(teeth(-0.0335, False, -0.085, 0.5))
         elif level == 1:
             P, fc = socketize(P, cage_faces(thetas, lons), [(c[0], c[1], 0.03, 0.028, 0.03) for c in ORBIT])
