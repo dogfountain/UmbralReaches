@@ -18,7 +18,9 @@ static func build(parent: Node3D) -> Node3D:
 	var wood := _wood_mat()
 	var iron := _iron_mat()
 	# body: planked box, a darker inner floor, a stone-dark rim line
-	_box(root, Vector3(0, 0.13, 0), Vector3(0.6, 0.26, 0.38), wood)
+	# (flicker scan: the body's underside lay in the plinth's underside plane and its ends in the lid's end plane: it stands 2 mm up from the plinth's
+	# bottom and 2 mm in from the lid's ends)
+	_box(root, Vector3(0, 0.132, 0), Vector3(0.596, 0.256, 0.38), wood)
 	_box(root, Vector3(0, 0.265, 0), Vector3(0.52, 0.012, 0.3), _dark_mat())      # the hollow
 	# base plinth and iron straps round the body
 	_box(root, Vector3(0, 0.015, 0), Vector3(0.64, 0.03, 0.42), iron)
@@ -65,7 +67,7 @@ static func _lid() -> ArrayMesh:
 		return _lid_mesh
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var hx := 0.3
+	var hx := 0.302
 	var hz := 0.19
 	var rise := 0.13
 	var n := 8
