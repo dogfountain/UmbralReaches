@@ -219,11 +219,11 @@ func set_charge_glow(c: float) -> void:
 		player._charge_sfx.pitch_scale = 0.8 + 0.5 * c
 		if c >= 1.0 and not _charge_was_full:
 			_charge_was_full = true      # full charge: a ring snap tells you it will pierce
-			Vfx.ring(player._visual.muzzle(), 0.7, Color(2.6, 1.8, 1.0), 0.25, 0.14, -player._cam.global_basis.z)
+			CastFx.pop(player._visual.muzzle(), 0.7, Color(2.6, 1.8, 1.0), 0.25)
 			Vfx.burst(player._visual.muzzle(), Color(2.8, 1.6, 0.8), {"count": 18, "life": 0.3, "speed": Vector2(2.0, 4.0), "size": 0.04, "trail": 0.06, "gravity": 0.0})
 		elif c >= 1.0 and not _over_pulsed and player._book != null and player._book.overcharge() >= OVER_PEAK:
 			_over_pulsed = true          # a held lance is about to throw itself: one more ring, the peak
-			Vfx.ring(player._visual.muzzle(), 0.9, Color(3.4, 2.6, 1.6), 0.22, 0.12, -player._cam.global_basis.z)
+			CastFx.pop(player._visual.muzzle(), 0.9, Color(3.4, 2.6, 1.6), 0.22)
 
 
 ## Rendered frame: everything that rides the staff head while charging.
@@ -298,7 +298,19 @@ func _update_aim_ring(c: float, muzzle: Vector3) -> void:
 	var si := player._book.charging_slot() if player._book else -1
 	if si >= 0 and si < player._book.slots.size() and player._book.slots[si] != null and player._book.slots[si].has_method("blast_at"):
 		blast = float(player._book.slots[si].call("blast_at", c))
-	SpellFx.place_ring(player._aim_ring, hit.position, hit.normal, blast, c)
+	# the circle lies on the ground: aimed at a body or a wall (a normal that does not face up) it is
+	# laid on the floor under the hit instead of standing up against it like a hoop
+	var at: Vector3 = hit.position
+	var up: Vector3 = hit.normal
+	if up.y < 0.6:
+		var dq := PhysicsRayQueryParameters3D.create(at + up * 0.3, at + up * 0.3 + Vector3.DOWN * 6.0, Layers.WORLD | Layers.PROPS, [player.get_rid()])
+		var g := _late.ray(2, dq)
+		if g.is_empty() or (g.normal as Vector3).y < 0.6:
+			player._aim_ring.visible = false
+			return
+		at = g.position
+		up = g.normal
+	SpellFx.place_ring(player._aim_ring, at, up, blast, c)
 
 
 func nova_fx(radius: float, detonated: Array) -> void:
@@ -307,6 +319,11 @@ func nova_fx(radius: float, detonated: Array) -> void:
 	var at := player.global_position + Vector3.UP * 0.9
 	SpellFx.nova(player.global_position, radius)     # round disc drawn at exactly the damage radius
 	CastFx.slam(player.global_position, radius, SpellFx.VIOLET, 1.0)
+	# the void detonation: a white core, a sphere of void boiling out to the radius, the ground
+	# breaking into a ring of crystals
+	CastFx.orb(at, 0.1, 1.2, SpellFx.VIOLET_HOT, 0.14, 3.6)
+	CastFx.orb(at, 0.4, radius * 0.85, SpellFx.VIOLET, 0.55, 1.7, Vector3(0.0, 1.4, 0.0))
+	CastFx.shards(player.global_position, radius * 0.8, 12, SpellFx.VIOLET, 1.2, 1.5)
 	for e in detonated:
 		var en := e as Node3D
 		if en == null or not is_instance_valid(en):

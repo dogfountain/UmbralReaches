@@ -78,6 +78,7 @@ func _ready() -> void:
 	_smoke.emitting = true
 	SpellFx.disc(global_position, radius, 0, SpellFx.VIOLET * 0.45, SpellFx.VIOLET_HOT * 0.55, life + OPEN + 0.3)   # a held field: quieter than a Nova
 	CastFx.slam(global_position, radius * 0.7, SpellFx.VIOLET, 0.5)
+	CastFx.orb(global_position + Vector3.UP * 0.9, 1.4, 0.35, SpellFx.VIOLET, 0.6, 3.4, Vector3(1.5, 0.4, -1.5))   # pulled into the well
 	SpellFx.implosion(global_position, radius)
 	StaffSfx.play("well_open", global_position + Vector3.UP, -2.0)
 
@@ -174,6 +175,7 @@ func ignite() -> void:
 	_fire.emitting = true
 	SpellFx.column(global_position, radius * 0.35, 4.5, 1.2)
 	CastFx.pillar(global_position, SpellFx.EMBER_HOT, 5.0)
+	CastFx.beam(global_position, global_position + Vector3.UP * 7.0, radius * 0.22, SpellFx.EMBER, 0.9, 2.4)
 	CastFx.slam(global_position, radius, SpellFx.EMBER, 0.8)
 	SpellFx.disc(global_position, radius, 1, SpellFx.EMBER * 0.4, SpellFx.EMBER_HOT * 0.55, life - (_t - OPEN) + 0.3)
 	StaffSfx.play("maelstrom", global_position + Vector3.UP, 0.0)

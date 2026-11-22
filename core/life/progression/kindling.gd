@@ -37,6 +37,8 @@ const LEARNED := {
 	&"well": preload("res://core/skills/skill_well.gd"),
 	&"familiar": preload("res://core/skills/skill_familiar.gd"),
 	&"peal": preload("res://core/skills/skill_peal.gd"),        # r36 Act II: Brannoc's gift
+	&"storm": preload("res://core/skills/skill_storm.gd"),      # chain lightning that leaps foe to foe
+	&"knives": preload("res://core/skills/skill_knives.gd"),    # a fan of seeking void blades
 }
 const OrbCore := preload("res://core/skills/orb_core.gd")
 const CorePickup := preload("res://core/life/progression/core_pickup.gd")

@@ -79,6 +79,7 @@ var _excepted: Array[PhysicsBody3D] = []
 var _streak: BoltStreak
 var _hist := PackedVector3Array()
 var _heat: MeshInstance3D
+var _energy: MeshInstance3D          ## the shot's burning heart: shaped energy (CastFx, energy_fx.gdshader) round the core
 var _hit_normal := Vector3.UP
 
 static var _streak_mat: StandardMaterial3D
@@ -192,6 +193,7 @@ func arm(is_heavy: bool) -> void:
 		_light.omni_range = 6.0 if heavy else 4.6
 	visible = true
 	process_mode = Node.PROCESS_MODE_INHERIT
+	CastFx.dress_heart(_energy, Color(2.8, 1.0, 0.35) if heavy else _look[5], 0.34 if heavy else 0.2)   # the shot's burning heart
 
 
 ## Skill-facing arm: heavy look + explicit numbers. Missing keys keep arm()'s defaults.
@@ -237,6 +239,7 @@ func arm_with(cfg: Dictionary) -> void:
 		if _light:
 			_light.light_energy = 2.0 * Access.flash()
 			_light.omni_range = 5.0
+	CastFx.dress_heart(_energy, Color(2.8, 1.0, 0.35) if heavy else _look[5], (0.34 if heavy else 0.2) * (1.5 if empowered else (0.6 if shard else 1.0)))
 	if pierce and _aura:
 		_aura.scale = Vector3(1.6, 1.6, 3.2)
 	if pierce and _core:
@@ -380,9 +383,6 @@ func _impact_fx(at: Vector3) -> void:
 	var near := clampf(cam.global_position.distance_to(at) / 5.0, 0.2, 1.0) if cam != null else 1.0
 	if heavy:
 		SpellFx.lance_impact(at, n, blast, pierce)   # round fire field at exactly the blast radius
-		CastFx.hit(at, n, SpellFx.EMBER_HOT, 1.5)
-		if n.y > 0.6:
-			CastFx.slam(at, blast, SpellFx.EMBER, 1.0)
 		StaffSfx.play("lance_hit", at, 0.0)
 		var p := get_tree().get_first_node_in_group(Groups.PLAYER) as Player
 		if p and p.global_position.distance_to(at) < 9.0:
@@ -404,22 +404,21 @@ func _impact_fx(at: Vector3) -> void:
 				gat = floor_hit.position
 		SpellFx.disc(gat, blast, 0, SpellFx.VIOLET, SpellFx.VIOLET_HOT, 0.7, gn)
 		CastFx.hit(at, n, SpellFx.VIOLET_HOT, 1.2 * near)
-		if gn == Vector3.UP or gn.y > 0.6:
-			CastFx.slam(gat, blast * 0.8, SpellFx.VIOLET, 0.55)
+		CastFx.slam(gat, blast * 0.8, SpellFx.VIOLET, 0.55)           # gn faces up: the disc lies on the ground
 		SpellFx.shell(at, 0.3 * near, blast * near, Color(0.7, 0.3, 1.6), 0.2)
 		Vfx.burst(at, Color(1.8, 0.9, 3.4), {"count": 36, "life": 0.45, "speed": Vector2(3.0, 8.0), "size": 0.045, "gravity": -6.0, "trail": 0.08, "dir": n, "spread": 80.0})
 		Vfx.light(at, SpellFx.VIOLET, 3.0, blast * 2.4, 0.3, 3)
 	else:
 		var bc: Color = _look[5]
 		if shard:
-			Vfx.ring(at, 0.7, bc, 0.2, 0.12, n)
+			CastFx.surface_ring(at, n, 0.7, bc, 0.2, 0.12)
 			Vfx.burst(at, bc, {"count": 12, "life": 0.3, "speed": Vector2(2.0, 5.0), "size": 0.035, "gravity": -6.0, "trail": 0.06, "dir": n, "spread": 75.0})
 			return
 		_burst(at, 3.2 * near, 0.2)                    # a plain bolt's pop stays small: the target must read through a held trigger
 		CastFx.hit(at, n, bc, 0.45 * near)
 		if core != "":
 			Vfx.burst(at, bc, {"count": 30, "life": 0.45, "speed": Vector2(2.0, 5.5), "size": 0.06, "gravity": -3.0, "trail": 0.05})
-		Vfx.ring(at, 0.8 * near, Color(1.6, 0.8, 3.4) if core == "" else bc, 0.22, 0.14, n)
+		CastFx.surface_ring(at, n, 0.8 * near, Color(1.6, 0.8, 3.4) if core == "" else bc, 0.22, 0.14)
 		SpellFx.shell(at, 0.12 * near, 0.5 * near, Color(1.2, 0.55, 2.8) if core == "" else Color(bc.r, bc.g, bc.b) * 0.7, 0.14)
 		Vfx.burst(at, bc, {"count": 26, "life": 0.4, "speed": Vector2(2.5, 6.5), "size": 0.04, "gravity": -6.0, "trail": 0.08, "dir": n, "spread": 75.0})
 		match core:
@@ -428,7 +427,7 @@ func _impact_fx(at: Vector3) -> void:
 			"core_rime":
 				Vfx.burst(at, Color(0.75, 0.9, 1.0, 0.85), {"count": 14, "life": 0.7, "speed": Vector2(1.0, 3.0), "size": 0.07, "gravity": -7.0, "additive": false, "dir": n, "spread": 70.0})
 			"core_lodestar":
-				Vfx.ring(at, 1.8, Color(3.0, 2.2, 0.7), 0.35, 0.1, n)
+				CastFx.surface_ring(at, n, 1.8, Color(3.0, 2.2, 0.7), 0.35, 0.1)
 
 
 ## Physics tick: remember where the bolt was (the tail). The ribbon itself is drawn every rendered
@@ -551,6 +550,7 @@ func _build_visual() -> void:
 	_heat.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_heat.visible = false
 	add_child(_heat)
+	_energy = CastFx.heart(self)
 	var flare := MeshInstance3D.new()
 	flare.name = "Flare"
 	flare.mesh = _flare_mesh
@@ -842,7 +842,7 @@ func _do_split() -> void:
 		for id in _hit_ids:
 			b._hit_ids[id] = true
 	Vfx.burst(global_position, Color(2.6, 3.0, 3.8), {"count": 16, "life": 0.25, "speed": Vector2(2.0, 5.0), "size": 0.035, "gravity": 0.0, "trail": 0.05})
-	Vfx.ring(global_position, 0.45, Color(2.2, 2.8, 3.8), 0.16, 0.08, direction)
+	CastFx.pop(global_position, 0.45, Color(2.2, 2.8, 3.8), 0.16)
 	StaffSfx.play("split", global_position, -3.0)
 
 
@@ -871,7 +871,7 @@ func _leap(at: Vector3) -> bool:
 	global_position = at + direction * 0.3
 	look_at(global_position + direction, Vector3.UP if absf(direction.y) < 0.95 else Vector3.RIGHT)
 	_age = minf(_age, LIFE - 1.0)
-	Vfx.ring(at, 0.9, Color(3.2, 2.4, 0.8), 0.22, 0.1, direction)
+	CastFx.pop(at, 0.9, Color(3.2, 2.4, 0.8), 0.22)
 	Vfx.burst(at, Color(3.0, 2.2, 0.8), {"count": 14, "life": 0.3, "speed": Vector2(2.0, 5.0), "size": 0.04, "gravity": -4.0, "trail": 0.06})
 	Vfx.arc(at, to, Color(2.4, 1.8, 0.6), 0.2, 0.15)
 	StaffSfx.play("ricochet", at, -2.0, 1.0 + 0.12 * float(_leaps))

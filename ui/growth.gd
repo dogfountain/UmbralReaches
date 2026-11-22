@@ -1426,6 +1426,10 @@ func _stats(id: String, r: int) -> String:
 			return "%.1f m for %.0f s, %.0f s recovery%s%s" % [5.5 if r >= 1 else 4.5, 4.0 if r >= 1 else 3.0, 11.0 * cd, "; eats spit" if r >= 2 else "", "; Event Horizon" if r >= 3 else ""]
 		"familiar":
 			return "%d shade%s for %.0f s, a dart every %.2f s (%.1f + a Mark), %.0f s recovery%s" % [2 if r >= 2 else 1, "s" if r >= 2 else "", 14.0 + (6.0 if bool(m.get("jar", false)) else 0.0) + float(m.get("shade_life", 0.0)), 0.75 if r >= 1 else 1.1, 0.5 * pw, 22.0 * cd, "; Last Breath" if r >= 3 else ""]
+		"storm":
+			return "%d links, %.1f damage falling 15%% a leap, %d m between links, %.0f s recovery%s%s" % [4 if r >= 1 else 3, 0.8 * pw, 9 if r >= 1 else 7, 7.0 * cd, "; two Marks a strike" if r >= 2 else "", "; Thunderhead" if r >= 3 else ""]
+		"knives":
+			return "%d knives, %.1f damage and a Mark each, %.0f s recovery%s%s" % [7 if r >= 1 else 5, 0.6 * pw, 8.0 * cd, "; hunting" if r >= 2 else "", "; Barrage" if r >= 3 else ""]
 		"peal":
 			return "%d m, a %d-degree cone, %.1f damage and a Mark, staggers ordinary foes; %.0f s recovery%s%s" % [11 if r >= 1 else 9, 110 if r >= 1 else 75, pw, 9.0 * cd, "; Resonance" if r >= 2 else "", "; Great Bell" if r >= 3 else ""]
 	return ""

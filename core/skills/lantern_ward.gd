@@ -117,6 +117,8 @@ func _ready() -> void:
 	swirl.emitting = true
 	Vfx.ring(global_position, RADIUS, Color(2.4, 1.3, 0.45), 0.5, 0.05, Vector3.UP, 1.4)
 	CastFx.pillar(global_position, Color(2.6, 1.5, 0.55), 5.0)
+	# a column of light where the lantern stands (no dome: the camera is always inside the ward's reach)
+	CastFx.beam(global_position, global_position + Vector3.UP * 6.0, 0.16, Color(2.6, 1.6, 0.6), 0.8, 1.9)
 	CastFx.slam(global_position, RADIUS * 0.6, Color(2.4, 1.3, 0.45), 0.4)
 	Vfx.burst(global_position + Vector3.UP * 0.3, Color(2.6, 1.4, 0.5), {"count": 50, "life": 0.9, "speed": Vector2(2.0, 6.0), "size": 0.05, "gravity": -3.0, "trail": 0.1, "dir": Vector3.UP, "spread": 50.0})
 	Sfx.play(SFX_CHIME, global_position + Vector3.UP, 1.0)

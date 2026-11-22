@@ -419,6 +419,14 @@ func _land_blow() -> void:
 	var finisher := _phase == 2 or heavy_hit
 	if vis != null:
 		CastFx.swipe(vis.staff_arc(), STRIKE_COL, finisher)
+		# the blow as a crescent of energy: light strikes cut flat and a little diagonal (the backhand the
+		# other way), the finisher and the heavy come down overhead
+		var mid := body + Vector3.UP * 1.1 + fwd * 0.9
+		if finisher:
+			CastFx.slash(mid, fwd, 0.0, 2.1 if heavy_hit else 1.8, 0.6, 2.6, STRIKE_COL, 0.3 if heavy_hit else 0.24, -1.0, 0.6)
+		else:
+			var side := 1.0 if _phase == 0 else -1.0
+			CastFx.slash(mid, fwd, -1.05 * side, 1.6, 0.48, 2.4, STRIKE_COL, 0.2, side, 0.6)
 	for e in _foes_in(centre, radius):
 		var to := e.global_position - body
 		to.y = 0.0

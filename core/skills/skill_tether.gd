@@ -110,6 +110,7 @@ func _hook(p: Player, e: Node3D, k: int, r: int, power: float, from: Vector3) ->
 	StaffSfx.play("tether_hit", at, -2.0)
 	Vfx.burst(at, Chain.TEAL_HOT, {"count": 22, "life": 0.35, "speed": Vector2(2.0, 5.0), "size": 0.045, "gravity": -3.0, "trail": 0.06})
 	CastFx.hit(at, from - at, Chain.TEAL_HOT, 1.0)
+	CastFx.beam(from, at, 0.07, Chain.TEAL_HOT, 0.3, 4.0)
 	if bool(e.get("boss")):
 		if k == 0:
 			_drag_self(p, e)

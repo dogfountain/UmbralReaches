@@ -23,5 +23,8 @@ void fragment() {
 	float fade = 1.0 - smoothstep(0.55, 1.0, progress);
 	vec3 c = color * (ring * 2.2 + disc) * fade * energy;
 	ALBEDO = c;
-	ALPHA = clamp((ring + disc) * fade, 0.0, 1.0);
+	// a ring rolling under the lens filled the view with one white band: it fades out over the last
+	// three metres before the camera
+	float lens = smoothstep(2.0, 6.0, -VERTEX.z);
+	ALPHA = clamp((ring + disc) * fade * lens, 0.0, 1.0);
 }

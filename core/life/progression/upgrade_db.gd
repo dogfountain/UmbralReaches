@@ -94,6 +94,20 @@ const SPELLS: Array[Dictionary] = [
 		["Wide Stroke", "The cone opens to 110 degrees and reaches 11 m."],
 		["Resonance", "A foe already Marked takes a second Mark, and 0.5 more damage for each Mark it carried."],
 		["Great Bell", "The stroke rings twice as hard on the great ones, and every foe it strikes is slowed by half for 2 s."]]},
+	{"id": "storm", "name": "Rift Storm", "glyph": "storm", "color": Color("#9FB4FF"), "learn": {"cost": 18, "gate": 1},
+		"text": "Hurl lightning from the staff into the foe nearest your aim (16 m). It leaps to the nearest foe it has not struck, and the next: three in all, each a little softer, each a blow and a Mark.",
+		"lore": "The tower at Lastlight was struck so often the Wardens stopped mending it, and began to listen to it instead.",
+		"ranks": [
+		["Forked Sky", "Four links, and it leaps 9 m between them (was 7)."],
+		["Overcharge", "Every foe it strikes takes two Marks."],
+		["Thunderhead", "The last foe struck bursts: a blow to every foe within 3 m."]]},
+	{"id": "knives", "name": "Shade Knives", "glyph": "knives", "color": Color("#B48CFF"), "learn": {"cost": 18, "gate": 1},
+		"text": "Sweep the staff and fling five void blades across your aim. Each bends toward a foe ahead of it and strikes the first it meets: a blow and a Mark.",
+		"lore": "Shades do not carry blades. They become them, for as long as it takes to be thrown.",
+		"ranks": [
+		["Seven Blades", "Seven knives, flung wider."],
+		["Hunting Blades", "The knives seek hard: a foe that steps aside is still found."],
+		["Barrage", "Every knife bursts where it lands, half its blow to every foe within 2 m."]]},
 ]
 ## Hotbar: slot 0 is always Rift Bolt; the other four take any known spell (swapped at a fire).
 const SLOT_ACTIONS: Array[StringName] = [&"skill_bolt", &"skill_lance", &"skill_nova", &"skill_ward", &"skill_step"]

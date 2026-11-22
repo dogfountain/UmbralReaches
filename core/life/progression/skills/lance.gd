@@ -8,6 +8,7 @@ extends SkillLance
 ## On a Marked foe the burst kindles the Marks (KINDLED RIFT, MagicBolt); over an Umbral Well it
 ## lights a MAELSTROM; on a frozen foe it SHATTERs.
 
+const CastFx := preload("res://core/vfx/cast_fx.gd")
 const DB := preload("res://core/life/progression/upgrade_db.gd")
 const CinderScar := preload("res://core/life/progression/fx/cinder_scar.gd")
 const Cinders := preload("res://core/life/progression/fx/ember_cinders.gd")
@@ -72,8 +73,8 @@ func cast(book: SkillBook, charge: float) -> bool:
 func _perfect_fx(p: Player, b: Node3D) -> void:
 	var at := b.global_position
 	var dir := (b as MagicBolt).direction
-	Vfx.ring(at, 0.9, Color(3.4, 3.0, 2.4), 0.22, 0.1, dir)
-	Vfx.ring(at, 1.5, Color(3.0, 1.6, 0.7), 0.3, 0.06, dir)
+	CastFx.pop(at, 0.9, Color(3.4, 3.0, 2.4), 0.22)
+	CastFx.pop(at, 1.5, Color(3.0, 1.6, 0.7), 0.3)
 	Vfx.burst(at, Color(3.6, 3.2, 2.6), {"count": 24, "life": 0.3, "speed": Vector2(3.0, 7.0), "size": 0.04, "gravity": 0.0, "trail": 0.07, "dir": dir, "spread": 30.0})
 	StaffSfx.play("perfect", at, -1.0)
 	HitText.pop(p.global_position + Vector3.UP * 2.3, "PERFECT", Color(1.0, 0.92, 0.7), true)

@@ -1533,7 +1533,10 @@ const STOP_Z := 3.2                 ## how fast it dies away
 const LAND_LEAD := 0.9              ## how much of the body's travel to touchdown the swinging sole leads (1: lands at rest)
 const BALL := 0.1                   ## sole point -> ball of the foot: the heel rises about it
 const TOE_OUT := 0.07
-const STEP_KEYS := [[0.0, 0.3], [1.5, 0.52], [3.0, 0.78], [4.5, 1.0], [7.5, 1.32], [11.0, 1.6]]   # a sprint stride the legs reach without sinking the hips
+## Step length (m) by speed (m/s). Cadence = speed / step: 4.5 m/s on 1.3 m steps is ~3.5 steps a second, a
+## 7.5 m/s sprint on 1.85 m ~4 (Luke, 23 Nov: the old 1.0 / 1.32 m made 4.5 and 5.7 a second, the legs running faster
+## than the body travelled); the longer stride is carried by more flight at a run, not by deeper hips.
+const STEP_KEYS := [[0.0, 0.3], [1.5, 0.62], [3.0, 0.98], [4.5, 1.3], [7.5, 1.85], [11.0, 2.3]]
 
 ## Traversal state the Player feeds in (all 0..1 blends unless noted).
 var ride := 0.0                     ## r36: astride a horse (core/world/mount): 0..1
@@ -1645,7 +1648,7 @@ func _step_len(v: float) -> float:
 		var b: Array = STEP_KEYS[k]
 		if v <= float(b[0]):
 			return lerpf(float(a[1]), float(b[1]), (v - float(a[0])) / (float(b[0]) - float(a[0])))
-	return 1.8
+	return 2.3
 
 
 ## How far along the travel a sole may sit from under the hip before it leaves the robe: the hem

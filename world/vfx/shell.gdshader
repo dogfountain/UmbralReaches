@@ -12,12 +12,18 @@ uniform sampler2D depth_tex : hint_depth_texture, filter_nearest;
 uniform float soft = 0.45;
 uniform float contact = 0.9;
 instance uniform float progress = 0.0;
+varying float cam_in;               // 1 when the camera is inside the dome: only a thin far wall then
 
 float h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float n2(vec2 p) {
 	vec2 i = floor(p), f = fract(p);
 	f = f * f * (3.0 - 2.0 * f);
 	return mix(mix(h2(i), h2(i + vec2(1.0, 0.0)), f.x), mix(h2(i + vec2(0.0, 1.0)), h2(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+
+void vertex() {
+	vec3 cam = (inverse(MODEL_MATRIX) * vec4(CAMERA_POSITION_WORLD, 1.0)).xyz;
+	cam_in = 1.0 - smoothstep(0.8, 1.1, length(cam));
 }
 
 void fragment() {
@@ -31,5 +37,5 @@ void fragment() {
 	float ring = (1.0 - smoothstep(0.0, 0.12, gap)) * contact;
 	float m = ((fres * 1.6 + rip * 0.25 * fres) * s + ring * (0.6 + 0.4 * rip)) * fade;
 	ALBEDO = color * m;
-	ALPHA = clamp(m, 0.0, 1.0);
+	ALPHA = clamp(m * smoothstep(0.8, 3.0, -VERTEX.z) * (1.0 - 0.8 * cam_in), 0.0, 1.0);     // a dome swelling past the lens fades, not a white sheet
 }

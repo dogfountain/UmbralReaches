@@ -598,7 +598,8 @@ static func scorch(at: Vector3, radius: float, glow: Color, time := 2.5) -> void
 # --- ribbons and arcs -----------------------------------------------------------------------
 
 ## A crossed ribbon through `pts`, tapering width0 → width1, fading out over `time`.
-static func ribbon(pts: PackedVector3Array, width0: float, width1: float, color: Color, time := 0.25, additive := true) -> void:
+## `energy` lifts it above white (vertex colours stop at 1): lightning and smears that should bloom.
+static func ribbon(pts: PackedVector3Array, width0: float, width1: float, color: Color, time := 0.25, additive := true, energy := 1.0) -> void:
 	var h := host()
 	if h == null or pts.size() < 2:
 		return
@@ -610,7 +611,7 @@ static func ribbon(pts: PackedVector3Array, width0: float, width1: float, color:
 	mat.vertex_color_use_as_albedo = true
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
-	mat.albedo_color = Color(1, 1, 1, 1)
+	mat.albedo_color = Color(energy, energy, energy, 1)
 	mat.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA      # a ribbon passing the lens is a fat white bar
 	mat.distance_fade_min_distance = 0.5
 	mat.distance_fade_max_distance = 3.0

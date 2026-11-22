@@ -19,6 +19,8 @@ const MORE := [
 	["tether", 1, 0.0, [0.04, 0.1, 0.2, 0.35, 0.55, 0.9], {"ranks": {"tether": 3}, "loadout": ["tether", "well", "familiar", "step"]}],
 	["well", 2, 0.0, [0.15, 0.5, 1.2, 2.2, 3.3, 3.6], {"ranks": {"well": 3}, "loadout": ["tether", "well", "familiar", "step"]}],
 	["familiar", 3, 0.0, [0.25, 0.7, 1.3, 1.9, 2.5, 3.1], {"ranks": {"familiar": 2}, "loadout": ["tether", "well", "familiar", "step"]}],
+	["storm", 1, 0.0, [0.03, 0.08, 0.14, 0.22, 0.35, 0.6], {"ranks": {"storm": 3}, "loadout": ["storm", "knives", "familiar", "step"]}],
+	["knives", 2, 0.0, [0.04, 0.1, 0.18, 0.28, 0.42, 0.7], {"ranks": {"knives": 3}, "loadout": ["storm", "knives", "familiar", "step"]}],
 	["prism", 0, 0.95, [0.05, 0.12, 0.22, 0.4, 0.7, 1.05], {"core": "core_prism", "loadout": ["lance", "nova", "ward", "step"]}],
 	["lodestar", 0, 0.95, [0.05, 0.12, 0.22, 0.4, 0.7, 1.05], {"core": "core_lodestar"}],
 	["cinder", 0, 0.95, [0.05, 0.12, 0.22, 0.4, 0.7, 1.05], {"core": "core_cinder"}],
@@ -26,7 +28,7 @@ const MORE := [
 ]
 var rows: Array = ROWS.duplicate()
 const SPOT := Vector3(8.0, NAN, 48.0)
-const YAW := 0.94
+const YAW := 1.55            ## toward the open green west of the spot (0.94 put a gazebo in the line of fire)
 var p: Player
 var book: Node
 var t := 0.0
@@ -37,6 +39,7 @@ var row_t := 0.0
 var tag := "now"
 var frames: Array = []          # [row][col] Image
 var target: Node3D
+var _home := Vector3.ZERO           ## every row casts from here (a Rift Step row used to leave the rest past the target)
 var main: Node
 
 
@@ -84,6 +87,7 @@ func _frame_step(d: float) -> void:
 			var at := SPOT
 			at.y = RealmLayout.ground(p.get_world_3d().direct_space_state, at.x, at.z) + 0.3
 			p.teleport(at)
+			_home = at
 			p.set_view(YAW, -0.12)
 			for c in get_tree().root.find_children("*", "CanvasLayer", true, false):
 				if String(c.name) != "Grade":
@@ -143,6 +147,8 @@ func _start_row() -> void:
 	shot = 0
 	row_t = 0.0
 	phase = "row"
+	if _home != Vector3.ZERO:
+		p.teleport(_home)
 	p.set_view(YAW, -0.12)
 	if float(r[2]) > 0.0:
 		Input.action_press(_action(r[1]))
@@ -157,7 +163,7 @@ func _prep(want: Dictionary) -> void:
 	if k == null:
 		return
 	var st := Travel.system_state("progression")
-	st["known"] = ["tether", "well", "familiar"]
+	st["known"] = ["tether", "well", "familiar", "storm", "knives"]
 	for id: String in (want.get("ranks", {}) as Dictionary):
 		(st.ranks as Dictionary)[id] = int(want.ranks[id])
 	if want.has("loadout"):
