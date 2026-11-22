@@ -47,6 +47,9 @@ var findings: Array = []      ## {kind, at, dy, gap, a, b, line}
 var islands: Array = []       ## {at, area, col, found (its finding's index or -1)}
 var _island := -1             ## the island whose edge is being walked
 var n_spans := 0
+var _map := RID()
+var _goal := Vector3.ZERO
+var dropped := {}             ## why unreachable built floors were set aside
 var span_why := {}            ## why a reachable built floor was not taken as a span
 
 
@@ -100,6 +103,20 @@ func run() -> int:
 	_island = -1
 	for pt: Dictionary in WorldLanes.portals:
 		_door(pt)
+	# set aside: islands joined by a narrow walk, and closed rooms (walled round most of their edge: an interior not built to enter)
+	var keep: Array = []
+	for fd: Dictionary in findings:
+		var ii := int(fd.get("isl", -1))
+		if ii >= 0:
+			var il: Dictionary = islands[ii]
+			if bool(il.joined):
+				dropped["joined by a narrow walk"] = int(dropped.get("joined by a narrow walk", 0)) + 1
+				continue
+			if int(il.samples) > 0 and float(il.walls) / float(il.samples) >= 0.85:
+				dropped["a closed room"] = int(dropped.get("a closed room", 0)) + 1
+				continue
+		keep.append(fd)
+	findings = keep
 	findings.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return absf(float(a.dy)) + float(a.gap) > absf(float(b.dy)) + float(b.gap))
 	var counts := {}
 	var f := FileAccess.open(out_path, FileAccess.WRITE)
@@ -120,7 +137,7 @@ func run() -> int:
 				f.store_line("ISLAND\t%.2f\t%.2f\t%.2f\t0\t%.1f\t%s\t-" % [ia.x, ia.y, ia.z, float(isl.area), isl.col])
 	if f != null:
 		f.close()
-	print("STRUCTURE CONNECT spans judged %d (not spans: %s)" % [n_spans, span_why])
+	print("STRUCTURE CONNECT spans judged %d (not spans: %s); unreachable floors set aside: %s" % [n_spans, span_why, dropped])
 	print("STRUCTURE CONNECT %d unreachable built floors (%d meet no walkable floor within %.1f m: tsv only), %d edges walked, %d doorways: %s (%d rays, %d ms) -> %s" % [
 		islands.size(), lone, REACH, n_edges, WorldLanes.portals.size(), counts, n_rays, Time.get_ticks_msec() - t0, out_path])
 	if findings.is_empty():
@@ -137,6 +154,8 @@ func _region(reg: NavigationRegion3D) -> int:
 		return 0
 	var map := reg.get_navigation_map()
 	var goal := NavigationServer3D.map_get_closest_point(map, RealmLayout.PLAYER_START)
+	_map = map
+	_goal = goal
 	var xf := reg.global_transform
 	var v := nm.vertices
 	var np := nm.get_polygon_count()
@@ -173,9 +192,9 @@ func _region(reg: NavigationRegion3D) -> int:
 			ar += 0.5 * absf((p1.x - p0.x) * (p2.z - p0.z) - (p2.x - p0.x) * (p1.z - p0.z))
 		area[c] = float(area.get(c, 0.0)) + ar
 		if not cpts.has(c):
-			cpts[c] = PackedVector3Array()
+			cpts[c] = []                 # (an Array: a packed array taken out of a Dictionary is a copy)
 		for idx in poly:
-			(cpts[c] as PackedVector3Array).append(xf * v[idx])
+			(cpts[c] as Array).append(xf * v[idx])
 		if not pt.has(c) or ar > float((pt[c] as Array)[1]):
 			var cen := Vector3.ZERO
 			for idx in poly:
@@ -194,8 +213,17 @@ func _region(reg: NavigationRegion3D) -> int:
 		var path := NavigationServer3D.map_get_path(map, at, goal, true)
 		if not path.is_empty() and path[path.size() - 1].distance_to(goal) < 2.0 and path[0].distance_to(at) < 2.0:
 			continue
+		# not a floor: no headroom over it (a room's ceiling under a hill), or a strip a wanderer cannot stand across (a wall's top)
+		var up := PhysicsRayQueryParameters3D.create(Vector3(at.x, float(fl.y) + 0.1, at.z), Vector3(at.x, float(fl.y) + 1.8, at.z), Layers.WORLD)
+		n_rays += 1
+		if not space.intersect_ray(up).is_empty():
+			dropped["no headroom"] = int(dropped.get("no headroom", 0)) + 1
+			continue
+		if _width(PackedVector3Array(cpts[c] as Array)) < 1.4:
+			dropped["a strip under 1.4 m"] = int(dropped.get("a strip under 1.4 m", 0)) + 1
+			continue
 		cut[c] = islands.size()
-		islands.append({"at": at, "area": area[c], "col": fl.col, "found": -1})
+		islands.append({"at": at, "area": area[c], "col": fl.col, "found": -1, "samples": 0, "walls": 0, "joined": false, "tries": 0})
 	_spans(nm, xf, map, goal)
 	var n_edges := 0
 	for key: Vector2i in count:
@@ -369,6 +397,32 @@ func _spans(nm: NavigationMesh, xf: Transform3D, map: RID, goal: Vector3) -> voi
 			findings.append({"kind": "END", "at": e3, "dy": dy, "gap": 1.8, "a": fl.col, "b": beyond.col, "line": line})
 
 
+## The narrower extent of a set of points (across their main axis).
+func _width(pts: PackedVector3Array) -> float:
+	if pts.size() < 3:
+		return 0.0
+	var m := Vector2.ZERO
+	for q in pts:
+		m += Vector2(q.x, q.z)
+	m /= float(pts.size())
+	var sxx := 0.0
+	var szz := 0.0
+	var sxz := 0.0
+	for q in pts:
+		sxx += (q.x - m.x) * (q.x - m.x)
+		szz += (q.z - m.y) * (q.z - m.y)
+		sxz += (q.x - m.x) * (q.z - m.y)
+	var ang := 0.5 * atan2(2.0 * sxz, sxx - szz)
+	var across := Vector2(-sin(ang), cos(ang))
+	var lo := INF
+	var hi := -INF
+	for q in pts:
+		var w := (Vector2(q.x, q.z) - m).dot(across)
+		lo = minf(lo, w)
+		hi = maxf(hi, w)
+	return hi - lo
+
+
 func _find(root: PackedInt32Array, a: int) -> int:
 	while root[a] != a:
 		a = root[a]
@@ -401,6 +455,8 @@ func _profile(p: Vector3, outw: Vector2) -> void:
 	if here.is_empty():
 		return
 	var y0: float = here.y
+	var isl: Dictionary = islands[_island]
+	isl.samples = int(isl.samples) + 1
 	var prof: Array = []           # [dist, floor dict or {}]
 	var d := DS
 	while d <= REACH + 0.001:
@@ -415,6 +471,7 @@ func _profile(p: Vector3, outw: Vector2) -> void:
 		var fl: Dictionary = prof[i][1]
 		if fl.is_empty() or fl.has("wall") or float(fl.y) < cur - DROP:
 			if fl.has("wall") and float(fl.y) > cur + STEP:
+				isl.walls = int(isl.walls) + 1
 				return                     # a wall or a steep bank: the walk ends against it
 			for j in range(i + 1, prof.size()):
 				var dj: float = prof[j][0]
@@ -428,6 +485,16 @@ func _profile(p: Vector3, outw: Vector2) -> void:
 		var dy := float(fl.y) - cur
 		if absf(dy) <= STEP:
 			cur = float(fl.y)
+			if i == prof.size() - 1 and not bool(isl.joined) and int(isl.tries) < 4:
+				# the floor carries on unbroken past the mesh's edge (a stair or a walk too narrow for the mesh's 0.5 m agent):
+				# joined if where it leads is on the walk the start reaches
+				isl.tries = int(isl.tries) + 1
+				var e := Vector3(p.x + outw.x * dd, cur, p.z + outw.y * dd)
+				var on := NavigationServer3D.map_get_closest_point(_map, e)
+				if on.distance_to(e) < 0.8:
+					var path := NavigationServer3D.map_get_path(_map, on, _goal, true)
+					if not path.is_empty() and path[path.size() - 1].distance_to(_goal) < 2.0:
+						isl.joined = true
 			continue
 		if dy < -DROP or dy > DROP:
 			return
@@ -474,7 +541,7 @@ func _finding(kind: String, at: Vector3, dy: float, gap: float, here: Dictionary
 		what = "%.2f m across, floor %+.2f m beyond" % [gap, dy]
 	var line := "%-5s (%.1f, %.1f, %.1f) %-36s  %s  ->  %s   [an unreachable floor of %.0f m2]" % [kind, at.x, at.y, at.z, what,
 		_short(String(here.col)), _short(String(there.col)), float(isl.area)]
-	return {"kind": kind, "at": at, "dy": dy, "gap": gap, "a": here.col, "b": there.col, "line": line}
+	return {"kind": kind, "at": at, "dy": dy, "gap": gap, "a": here.col, "b": there.col, "line": line, "isl": _island}
 
 
 func _short(path: String) -> String:

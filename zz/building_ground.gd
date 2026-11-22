@@ -348,13 +348,14 @@ func _skip_node(n: Node) -> bool:
 	for k: String in SKIP_NAMES:
 		if nm.contains(k):
 			return true
-	for k: String in FLORA_NAMES:
-		if nm.begins_with(k):
-			return true
+	if n is MultiMeshInstance3D or top == "RealmFlora":
+		for k: String in FLORA_NAMES:
+			if nm.begins_with(k):
+				return true                  # (plants are drawn as batches: a built piece named for its material, reed__stone, is not a reed)
 	var p := n.get_parent()
 	while p != null and p != main:
-		if p is CharacterBody3D or p is RigidBody3D or p.is_in_group(Groups.ENEMY) or p.is_in_group(&"villager"):
-			return true
+		if p is CharacterBody3D or p is RigidBody3D or p is Skeleton3D or p.is_in_group(Groups.ENEMY) or p.is_in_group(&"villager"):
+			return true                      # (a body: an enemy, a villager, a tavern patron's rig)
 		var pn := String(p.name).to_lower()
 		if pn.begins_with("terrain") or pn.contains("ossuary"):
 			return true
@@ -668,8 +669,8 @@ func _judge(parts: Array, env: Array) -> void:
 	# HANG: a standing part's footing over a gap that can be seen from outside
 	for pi in n_own:
 		var p: Dictionary = parts[pi]
-		if not p.stands:
-			continue
+		if not p.stands or not (p.on as PackedByteArray).has(1):
+			continue                         # (a part carried by others, not standing on the ground: a bed on its wheels, a leaf on its hinges, a deck on its piles)
 		var feet: PackedVector3Array = p.feet
 		for k in feet.size():
 			if p.on[k] != 0 or is_inf(p.gaps[k]):
