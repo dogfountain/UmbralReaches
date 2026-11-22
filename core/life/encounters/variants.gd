@@ -99,7 +99,11 @@ static func dress(e: Node, variant: String) -> void:
 	if have is Array:
 		for mi in have:
 			if is_instance_valid(mi):
-				if keep:
+				# a modelled body (its own shader, not the procedural body's) keeps its material and takes only the variant's rim:
+				# flesh.gdshader lights its ember eyes by UV2.x, which on a modelled body is its second UV set over the whole
+				# skin, so a Scarred, Ironclad, Tide-born or Deeper foe burned as one orange shape (Luke, 22 Nov: "fix glowing enemies")
+				var own := (mi as MeshInstance3D).material_override as ShaderMaterial
+				if keep or (own != null and own.shader != mat.shader):
 					_tint_rim(mi as MeshInstance3D, variant)
 				else:
 					(mi as MeshInstance3D).material_override = mat
@@ -134,8 +138,13 @@ static func _tint_rim(mi: MeshInstance3D, variant: String) -> void:
 	var key := "%s/%d" % [variant, src.get_instance_id()]
 	if not _rims.has(key):
 		var m := src.duplicate() as ShaderMaterial
-		m.set_shader_parameter("rim_col", VARIANTS[variant].rim)
-		m.set_shader_parameter("rim_amount", float(VARIANTS[variant].rim_amount))
+		var v: Dictionary = VARIANTS[variant]
+		var g: Color = v.glow
+		var top := maxf(g.r, maxf(g.g, g.b))
+		# a variant with no rim of its own (one that dresses a procedural body whole) tints by its glow, brought under 1
+		var rim: Color = v.get("rim", Color(g.r / top, g.g / top, g.b / top) * 0.75 if top > 0.0 else Color(0.6, 0.5, 0.4))
+		m.set_shader_parameter("rim_col", rim)
+		m.set_shader_parameter("rim_amount", float(v.get("rim_amount", 0.3)))
 		_rims[key] = m
 	mi.material_override = _rims[key]
 

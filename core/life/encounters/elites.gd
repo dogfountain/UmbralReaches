@@ -171,7 +171,10 @@ static func dress(e: Enemy, id: String) -> void:
 	var flesh: Array[MeshInstance3D] = []
 	for mi in e._flesh:
 		if is_instance_valid(mi):
-			mi.material_override = mat
+			# a modelled body keeps its own material and takes the elite's rim (flesh.gdshader's ember eyes by UV2.x lit a
+			# modelled body whole: Variants.dress has the same note)
+			var own := mi.material_override as ShaderMaterial
+			mi.material_override = _rimmed(own, umbral) if own != null and own.shader != mat.shader else mat
 			flesh.append(mi)
 	var parts := parts_for(id, e._rig)
 	for sock: String in parts:
@@ -210,6 +213,20 @@ static func dress(e: Enemy, id: String) -> void:
 	lbl.visibility_range_end = 26.0
 	lbl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	e.add_child(lbl)
+
+
+static var _rims := {}
+
+
+## A modelled body's own material with the elite's rim (one copy per source material and umbral).
+static func _rimmed(src: ShaderMaterial, umbral: bool) -> ShaderMaterial:
+	var key := "%d/%s" % [src.get_instance_id(), umbral]
+	if not _rims.has(key):
+		var m := src.duplicate() as ShaderMaterial
+		m.set_shader_parameter("rim_col", Color(0.35, 0.6, 1.1) if umbral else Color(0.7, 0.35, 0.6))
+		m.set_shader_parameter("rim_amount", 0.4)
+		_rims[key] = m
+	return _rims[key]
 
 
 static func material(id: String, kind: String, umbral: bool) -> ShaderMaterial:
