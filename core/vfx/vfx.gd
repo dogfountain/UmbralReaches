@@ -117,7 +117,7 @@ static func burst(at: Vector3, color: Color, opts := {}) -> GPUParticles3D:
 	if p == null:
 		p = _make(color, opts, true)
 		h.add_child(p)
-	p.visible = true
+	_shown(p, true)
 	p.global_transform = Transform3D(_turn(dir), at)
 	p.amount_ratio = ratio
 	p.process_material.set_meta(&"vfx_used", Time.get_ticks_msec())     # the preset's last use (_evict_stale)
@@ -146,7 +146,7 @@ static func _reclaim(p: GPUParticles3D, key: String, token: int) -> void:
 	if not is_instance_valid(p) or int(p.get_meta(&"burst_token", -1)) != token:
 		return                                  # freed with its scene, or already reused
 	p.emitting = false
-	p.visible = false
+	_shown(p, false)
 	var idle: Array = _pool.get(key, [])
 	if idle.size() >= POOL_CAP:
 		p.queue_free()
@@ -205,6 +205,15 @@ static func _round_opts(o: Dictionary) -> Dictionary:
 		else:
 			q[k] = v
 	return q
+
+
+## A pooled burst shown or put away through its render instance, not the node's `visible`: a GPUParticles3D made visible asks the
+## renderer whether its particles are inactive, and with the renderer on its own thread that ask waits for the whole frame to
+## finish drawing (343 waits in a tour; render thread A/B, 22 Nov). The node stays visible in the tree; only the instance hides.
+static func _shown(p: GPUParticles3D, on: bool) -> void:
+	if not p.visible:
+		p.visible = true                        # (a fresh one: the node is visible once, after that only its instance toggles)
+	RenderingServer.instance_set_visible(p.get_instance(), on)
 
 
 ## Same presets, but looping and owned by the caller (charge swirl, slide dust, ward embers).
