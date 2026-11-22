@@ -326,6 +326,50 @@ def vault():
         obox("iron", sp * (cr * 0.5) + UP * cy, Vector((-math.sin(a), 0, math.cos(a))), UP, sp, (0.08, 0.08, cr))
 
 
+# ------------------------------------------------------------------------------------------ the tiers (oss_hall.gd _tiers)
+
+TIER_A = (29.6, 32.8, -30.4)      # inner r, outer r, top y (local)
+TIER_B = (32.8, 36.0, -27.6)
+RAIL_H = 1.1
+
+
+def open_at(deg, r, pad):
+    return any(ang_diff(deg, o[0]) < math.degrees((o[1] * 0.5 + pad) / r) for o in openings())
+
+
+def tiers():
+    """The two bone galleries' faces and treads as dressed courses (the kit's solids stay; the skull and femur rows are the kit's dressing)."""
+    segs = 64
+    step = 360.0 / segs
+    for i in range(segs):
+        am = step * (i + 0.5)
+        a = math.radians(am)
+        ex, ez = Vector((-math.sin(a), 0, math.cos(a))), Vector((math.cos(a), 0, math.sin(a)))
+        for tier in (TIER_A, TIER_B):
+            if open_at(am, tier[0], 0.2):
+                continue
+            top = tier[2] - FLOOR_Y
+            r_out = tier[1] / math.cos(math.radians(step * 0.5))
+            chord = 2.0 * tier[0] * math.tan(math.radians(step * 0.5))
+            n = 2 if tier is TIER_A else 3
+            ch = top / n
+            for c in range(n):                                              # the riser: a course of dressed blocks a segment long (courses alternate their bond by a quarter)
+                sh = 0.125 * chord
+                obox("hewn", ez * (tier[0] + 0.28) + ex * (sh - 0.125 * chord) + UP * (ch * (c + 0.5)), ex, UP, ez, (chord * 1.03, ch * 0.98, 0.56), 0.0)
+            # the tread: slabs over the riser's top
+            rm = (tier[0] + r_out) * 0.5
+            obox("hewn", ez * rm + UP * (top - 0.09), ex, UP, ez, (2.0 * r_out * math.tan(math.radians(step * 0.5)) + 0.04, 0.18, r_out - tier[0]), 0.0)
+            # the coping on the lip
+            obox("hewn", ez * (tier[0] + 0.2) + UP * (top + 0.08), ex, UP, ez, (chord + 0.02, 0.16, 0.5), 0.0)
+        # tier A's balustrade (the bone rail's stone) and its posts
+        if not open_at(am, TIER_A[0], 0.2):
+            bc = ez * (TIER_A[0] + 0.25) + UP * (TIER_A[2] - FLOOR_Y + RAIL_H * 0.5)
+            chord = 2.0 * TIER_A[0] * math.tan(math.radians(step * 0.5)) + 0.05
+            obox("hewn", bc, ex, UP, ez, (chord, RAIL_H, 0.3), 0.0)
+            if i % 2 == 0:
+                obox("hewn", bc + UP * 0.15, ex, UP, ez, (0.45, RAIL_H + 0.3, 0.45), 0.02)
+
+
 # ------------------------------------------------------------------------------------------ build
 
 def build():
@@ -333,6 +377,7 @@ def build():
     for i in range(SIDES):
         lay_wall(*wall_side(i))
     shafts()
+    tiers()
     vault()
     objs = PL.finish(P, "PitHall", uv_tile={"hewn": 1.9, "daub": 2.0, "iron": 2.0})
     objs += MAS.objects("PitHallMasonry")
@@ -419,7 +464,7 @@ def textured_preview(objs):
     cd.clip_end = 300
     for name, loc, tgt, lens in (("wall_3m", (-28.5, 6.0, 5.2), (-35.8, 8.0, 7.5), 28), ("arch_3m", (24.0, 28.0, 3.0), (31.5, 20.0, 3.4), 26),
                                  ("hall_wide", (30.0, -14.0, 1.8), (-8.0, 6.0, 12.0), 22), ("vault_up", (0.0, 0.0, 2.0), (3.0, 4.0, 22.0), 22),
-                                 ("far_30m", (-30.0, -4.0, 2.0), (30.0, 6.0, 9.0), 24)):
+                                 ("far_30m", (-30.0, -4.0, 2.0), (30.0, 6.0, 9.0), 24), ("tier_3m", (22.0, -6.0, 3.0), (30.0, -2.0, 1.6), 28)):
         cam.location = Vector(loc)
         cam.rotation_euler = (Vector(tgt) - Vector(loc)).to_track_quat('-Z', 'Y').to_euler()
         cd.lens = lens

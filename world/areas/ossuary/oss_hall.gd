@@ -173,7 +173,9 @@ func build(a: Node3D) -> void:
 	await area.call("slice")
 	k = _kit()
 	_floor_and_deep(k)
+	k.visual = false                             # the galleries' faces, treads, copings and balustrade are the shell's (their solids and the skull/femur dressing stay)
 	_tiers(k)
+	k.visual = true
 	draws += k.commit(hall, "HallBody")
 	await area.call("slice")
 	k = _kit()
