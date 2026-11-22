@@ -14,6 +14,7 @@ render_mode cull_back, specular_disabled;
 uniform vec3 centre = vec3(0.0);
 uniform vec3 heart = vec3(0.0);
 uniform float glow_h = 12.0;
+uniform sampler2D crust_tex : source_color, repeat_enable, filter_linear_mipmap;
 varying vec3 wp;
 float h21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 vec2 h22(vec2 p) { return fract(sin(vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)))) * 43758.5453); }
@@ -51,6 +52,7 @@ void fragment() {
 	vec3 deep = mix(vec3(0.015, 0.05, 0.075), vec3(0.04, 0.11, 0.15), plate);
 	deep = mix(deep, vec3(0.05, 0.08, 0.17), h21(mid.zw) * 0.5);
 	vec3 skin = mix(vec3(0.36, 0.42, 0.48), vec3(0.58, 0.64, 0.7), fbm(q * 0.8));
+	skin *= 0.55 + 0.9 * dot(texture(crust_tex, q * 0.3).rgb, vec3(0.333));         // the crust is salt-grained stone, not a flat paint
 	ALBEDO = mix(deep, skin, crust);
 	ROUGHNESS = mix(0.08, 0.62, crust) + 0.04 * vnoise(q * 3.0);
 	METALLIC = 0.0;
@@ -92,6 +94,7 @@ uniform vec3 moon = vec3(0.3, 0.75, 0.4);
 uniform float strength = 1.0;
 uniform float ripple = 0.0;
 uniform float edge_field = 1.0;           // 0 on the far meshes (their LODs fold the fan points away)
+uniform sampler2D crust_tex : source_color, repeat_enable, filter_linear_mipmap;    // the fused skirts, the fractures and the walking tops are stone-grained
 varying vec3 wp;
 varying float cr;
 float h31(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
@@ -189,6 +192,16 @@ void fragment() {
 	if (kind > 0.75 && ripple > 0.5) {
 		ALBEDO = deep * 0.12;
 		ROUGHNESS = 0.14;
+	}
+	if (kind > 0.25) {
+		// not the clear body: fused glass, frost and walking tops take the stone's grain (triplanar), in albedo and in how much of the light shows
+		vec3 aw = abs(wn);
+		aw /= (aw.x + aw.y + aw.z);
+		vec3 tx = texture(crust_tex, wp.zy * 0.35).rgb * aw.x + texture(crust_tex, wp.xz * 0.35).rgb * aw.y + texture(crust_tex, wp.xy * 0.35).rgb * aw.z;
+		float lum = dot(tx, vec3(0.333));
+		ALBEDO = mix(ALBEDO, tx * vec3(0.42, 0.5, 0.58) * (kind > 0.75 ? 0.5 : 0.35), 0.75);
+		ROUGHNESS = mix(ROUGHNESS, 0.7, 0.5);
+		em *= 0.7 + 0.7 * lum;
 	}
 	EMISSION = em * pulse * strength;
 }"""
