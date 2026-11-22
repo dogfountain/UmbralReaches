@@ -15,6 +15,7 @@ const Book := preload("res://core/story/quest_book.gd")
 const Chains := preload("res://core/story/quest_chains.gd")
 const StoryDB := preload("res://core/story/quest_db.gd")
 const VState := preload("res://core/life/village/village_state.gd")
+const Acts := preload("res://core/story/acts.gd")
 
 
 ## The id a node answers to as a giver ("" = not a person).
@@ -30,10 +31,20 @@ static func npc_id(n: Node) -> String:
 
 
 ## Would `id` be offered now (giver's mark): not under way, not done (unless a daily from an
-## earlier day), and its `avail` condition holds.
+## earlier day), its `avail` condition holds, its country's act is open (acts.gd: Hearthward and the road first,
+## the Thornwood after Hearthward's errands, the Ossuary's side after the Thornwarden ...), and its country is
+## not already showing Acts.WINDOW tasks (offered or under way, in ORDER): finishing one reveals the next.
 ## Until the keep has spoken (`flag:met_keep`), nothing is offered: the first night opens on one
 ## tutorial errand (find the Kindled Keg), not a forest of gold marks.
 static func available(id: String, tree: SceneTree = null, ws := {}) -> bool:
+	var state: Dictionary = ws if not ws.is_empty() else (VState.world(tree) if tree else _ws())
+	if not _base(id, tree, state) or not Acts.quest_open(id, state):
+		return false
+	return not Acts.windowed(id) or _in_window(id, tree, state)
+
+
+## The old offer test (task, giver, `avail`), without the acts.
+static func _base(id: String, tree: SceneTree, state: Dictionary) -> bool:
 	var qd: Dictionary = Chains.QUESTS.get(id, {})
 	if qd.is_empty() or Book.active(id):
 		return false
@@ -43,13 +54,42 @@ static func available(id: String, tree: SceneTree = null, ws := {}) -> bool:
 		return false
 	if Book.started(id) and not Book.repeatable(id):
 		return false
-	var state: Dictionary = ws if not ws.is_empty() else (VState.world(tree) if tree else _ws())
 	if not StoryDB.test("flag:met_keep", state):
 		return false
 	var cond := Chains.avail_cond(id)
 	if cond == "":
 		return true
 	return VState.test(cond, state, tree)
+
+
+## A country shows Acts.WINDOW of its tasks at once: those under way count, then the ones on offer, in ORDER.
+## Worked out once per country per frame (the givers' marks ask for every task twice a second).
+static var _win_key := 0
+static var _win := {}                          ## zone -> {quest id: true} offered inside the window
+
+
+static func _in_window(id: String, tree: SceneTree, state: Dictionary) -> bool:
+	var zone := String((Chains.QUESTS.get(id, {}) as Dictionary).get("zone", ""))
+	var key := hash([Engine.get_process_frames(), int(Travel.story.get("tick", 0)), (state.get("flags", {}) as Dictionary).size(),
+		state.get("bosses", {}).size(), state.get("seals", {}).size(), int(state.get("kindled", 0)), Travel.count("grave_ash")])
+	if key != _win_key:
+		_win_key = key
+		_win.clear()
+	if not _win.has(zone):
+		var open := {}
+		var n := 0
+		for qid: String in Chains.ORDER:
+			if n >= Acts.WINDOW:
+				break
+			if String((Chains.QUESTS.get(qid, {}) as Dictionary).get("zone", "")) != zone or not Acts.windowed(qid):
+				continue
+			if Book.active(qid):
+				n += 1
+			elif _base(qid, tree, state):
+				open[qid] = true
+				n += 1
+		_win[zone] = open
+	return (_win[zone] as Dictionary).has(id)
 
 
 static func _ws() -> Dictionary:

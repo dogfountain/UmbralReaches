@@ -13,6 +13,7 @@ const Access := preload("res://ui/access.gd")
 const Tiers := preload("res://core/life/encounters/tiers.gd")
 const LevelDB := preload("res://core/life/progression/level.gd")
 const GearGap := preload("res://core/life/encounters/gear_gap.gd")
+const Acts := preload("res://core/story/acts.gd")
 
 const HAVENS := ["hearth", "weirford", "saltmarket", "lastlight", "fallow"]      ## the towns' own ground: the dark does not come in
 const NAMES := ["Haven", "Gentle", "Even", "Perilous", "Deadly"]
@@ -85,6 +86,9 @@ static func color(b: int) -> Color:
 
 ## The great one of arena `boss_id`: its level, or 0 when no such arena stands.
 static func boss_level(tree: SceneTree, boss_id: String) -> int:
+	var gate := Acts.boss_level(boss_id)            # the five great ones wake at their act's level (core/story/acts.gd)
+	if gate > 0:
+		return gate
 	for a in tree.get_nodes_in_group(&"boss_arena"):
 		var n := a as Node3D
 		if n != null and "boss_id" in n and String(n.get("boss_id")) == boss_id:

@@ -45,12 +45,12 @@ const _CONV := {
 			"three_1": {"say": "Three. Something in the Ring on the western hill that keeps the oaks; the Rooted call it the Thornwarden. The Abbot under the abbey, still counting his dead.", "next": "three_2"},
 			"three_2": {"say": "And whatever stands at the top of the Stair with the door open. The ward on the Crossing won't let you near it till the other two are down: a heart out of the Ring, a crown out of the crypt.", "next": "meet_hub"},
 			"start_1": {"say": "First: the braziers. Four of them — the north meadow, glade shrine, Barrow Field, the fen below it. Kindle them. Light is somewhere to stand when the dark leans on you.", "next": "start_2"},
-			"start_2": {"say": "Then pick a door. Thorn seal on the Thornwood edge, west. Or the gallery seal in the crypt, south down the Waiting Field's road. Both, then the door's own price, which Brannoc knows, before the Crossing will take you up to shut the sky's door.", "do": "flag:met_keep,teach:ward", "choices": [
+			"start_2": {"say": "Not the doors. Not yet. Nobody here walks a stranger to the Ring: do the yard a turn or three first, anyone with a mark over them, and come back with a fire lit. Then the thorn seal, west on the Thornwood edge. Then the gallery seal in the crypt, south down the Waiting Field's road. Then the door's own price, which Brannoc knows, before the Crossing will take you up to shut the sky's door.", "do": "flag:met_keep,teach:ward", "choices": [
 				{"text": "Another question.", "to": "meet_hub"},
 				{"text": "I'll go.", "to": "meet_end"},
 			]},
-			"meet_brief": {"say": "Then hear it once. Kindle the four braziers. Break the thorn seal west, or the gallery seal south, past the Waiting Field — both, then Brannoc's bells, then the Crossing, then the door at the top. The rest of Hearthward can wait until you've heard that.", "do": "flag:met_keep,teach:ward", "next": "meet_end"},
-			"meet_end": {"say": "Fire stays. Hollows do not. Come back with news; we pay in ale. The village will have work for you once you've stepped out.", "do": "flag:met_keep,teach:ward", "next": ""},
+			"meet_brief": {"say": "Then hear it once. Kindle the braziers. Earn the yard's trust: three of its tasks. Then the thorn seal west, then the gallery seal south, past the Waiting Field, then Brannoc's bells, then the Crossing, then the door at the top. The great ones don't wake for the green: grow, and dress for them.", "do": "flag:met_keep,teach:ward", "next": "meet_end"},
+			"meet_end": {"say": "Fire stays. Hollows do not. Come back with news; we pay in ale. The village has work for you now: start there.", "do": "flag:met_keep,teach:ward", "next": ""},
 			# --- the hub, every visit after ---------------------------------------------------
 			"hub": {"say_if": [
 				["flag:ending_told", "The kindled one. Your stool, your mug. The fire draws by itself now; I've nothing to do but pour."],
@@ -96,9 +96,10 @@ const _CONV := {
 				["boss:thornwarden,boss:bone_abbot", "Up. Whatever's at the top is halfway into the sky and stuck there. Make it let go of the door."],
 				["boss:thornwarden", "The crown, then. South on the Waiting Field's road, past the tomb, to the bridge, and over it into the gallery. Mind the bones that stand up."],
 				["boss:bone_abbot", "The heart, then. West road, past the glade, up the hill to the Ring. The thorn seal first."],
+				["stage:2,!seal:henge", "The yard trusts you. The thorn seal, then: west, the Thornwood edge. The Ring after it, when you're grown enough that he'll wake for you."],
 				["seal:henge", "Into the Ring. Cut out the heart. Don't let it sing to you."],
 				["seal:oss_gallery", "Down to the charnel floor. The Abbot's on his mound. When he falls, something rises; bring it out."],
-				["", "The thorn seal on the Thornwood edge, or the gallery under the abbey. The braziers first, if you've sense."],
+				["", "Not the doors yet. The yard first: anyone with a mark over them. Three tasks and a fire lit, and I'll stop calling you a stranger."],
 			], "next": "hub"},
 			"news": {"say_if": [
 				["kindled:4", "All four braziers burning. First time since the Door. I can see the meadow fire from my door."],

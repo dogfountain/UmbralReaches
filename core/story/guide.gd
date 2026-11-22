@@ -211,6 +211,19 @@ func _place(id: String) -> Dictionary:
 					best = d
 					at = b.global_position
 					label = String(Brazier.FIRE_NAMES.get(n, "A brazier"))
+		"errands":
+			# Act I's trust (core/story/acts.gd): the nearest person with a task to give, or one to hand in
+			kind = "person"
+			var near := INF
+			for m in get_tree().get_nodes_in_group(&"map_marker"):
+				var m3 := m as Node3D
+				if m3 == null or not m3.is_inside_tree() or not String(m3.get_meta(&"map_kind", "")) in ["quest_available", "quest_turnin"]:
+					continue
+				var dm := m3.global_position.distance_to(p.global_position) if p else 0.0
+				if dm < near:
+					near = dm
+					at = m3.global_position + Vector3.DOWN * 2.4
+					label = String(m3.get_meta(&"map_label", "A task"))
 		"doors", "thorn_seal", "oss_seal":
 			kind = "seal"
 			var ids: Array = ["henge", "oss_gallery"] if id == "doors" else (["henge"] if id == "thorn_seal" else ["oss_gallery"])

@@ -24,6 +24,7 @@ const MapUtil := preload("res://ui/world_map_util.gd")
 const MapCluster := preload("res://ui/world_map_cluster.gd")
 const Danger := preload("res://core/life/encounters/danger.gd")
 const Landmarks := preload("res://ui/world_map_landmarks.gd")
+const Acts := preload("res://core/story/acts.gd")
 
 const ACTION := "world_map"
 const SHEET := Rect2(-420.0, -214.0, 840.0, 682.0)   ## world xz the parchment covers: the Realm and its margins
@@ -443,7 +444,9 @@ func _collect() -> void:
 		var down := ba.slain()
 		if fog_at(bat.x, bat.y) < 0.5 and not down:
 			continue
-		_marks.append({"at": bat, "kind": "boss_down" if down else "boss", "name": ba.title, "note": "Slain" if down else "Its seal holds. Suggested level %d" % Danger.boss_level(tree, ba.boss_id)})
+		var gate := Acts.note(ba.boss_id)              # the great ones' order and checks (core/story/acts.gd)
+		_marks.append({"at": bat, "kind": "boss_down" if down else "boss", "name": ba.title,
+			"note": "Slain" if down else (gate if gate != "" else "Its seal holds. Suggested level %d" % Danger.boss_level(tree, ba.boss_id))})
 	for w in tree.get_nodes_in_group(&"watch_post"):
 		var w3 := w as Node3D
 		if w3 and fog_at(w3.global_position.x, w3.global_position.z) >= 0.5:
@@ -472,7 +475,11 @@ func _collect() -> void:
 			"quest_target": "Where your task leads", "rare": "Something rare keeps here"}[kind] as String
 		_marks.append({"at": mat, "kind": kind, "name": label if label != "" else note.capitalize(), "note": note if label != "" else "",
 			"radius": float(m3.get_meta(&"map_radius", 0.0))})
-	_marks.append_array(MapTravel.posts(tree))
+	for pm: Dictionary in MapTravel.posts(tree):
+		var pat: Vector2 = pm.at
+		if String(pm.kind) == "horse" and fog_at(pat.x, pat.y) < 0.5:
+			continue                                      # a hitching post shows once its country is found
+		_marks.append(pm)
 	_marks.append_array(Wayfarer.pin_marks())
 	if _you != Vector2.INF:
 		_here = LoreDB.place_name(String(RealmLayout.region_at(_you.x, _you.y).get("id", "")))

@@ -10,6 +10,7 @@ extends RefCounted
 const SHORT := {
 	"arrive": "Find the keep",
 	"first_fire": "Kindle the meadow fire",
+	"errands": "Earn Hearthward's trust",
 	"doors": "Pick a door",
 	"thorn_seal": "Break the thorn seal",
 	"thornwarden": "Cut the Thorn Heart",
@@ -22,6 +23,7 @@ const SHORT := {
 const WHERE := {
 	"arrive": "The Kindled Keg, east of the fire. The keep is behind the bar.",
 	"first_fire": "North, up the lane past the last house. Light is somewhere to stand.",
+	"errands": "Hearthward's people, where the gold marks are. Three tasks handed in, a fire lit, and the doors are yours.",
 	"doors": "The thorn seal west, up the Thornwood's hill, or the gallery seal south, down the Waiting Field's road.",
 	"thorn_seal": "West, past the glade, up the hill in the Thornwood.",
 	"thornwarden": "The Ring, on the Thornwood's hill.",
@@ -42,6 +44,11 @@ const BARKS := {
 		"Meadow fire's gone cold. North up the lane, where the oaks start.",
 		"North, out in the meadow. That brazier's not been fed since the sky went.",
 		"You've a lantern. The meadow brazier needs it more than we do.",
+	],
+	"errands": [
+		"Nobody walks to the Ring on the keep's say-so. Do a turn for us first. Anyone with a mark over them.",
+		"You want the doors? Prove you'll come back from them. Start with the yard. Somebody's always lost something.",
+		"The keep trusts lanterns that have done some carrying. Ask round the yard.",
 	],
 	"doors": [
 		"Thorns west, bones south. I'd take neither. You'll take one.",
@@ -74,6 +81,7 @@ const BARKS := {
 const ANSWER := {
 	"arrive": "The keep. The Kindled Keg, east of the fire: the lit door. He'll tell you what the night wants.",
 	"first_fire": "Kindle the brazier in the north meadow, up the lane past the last house. A lit fire is somewhere to stand.",
+	"errands": "Not to the doors, not yet. Help the yard first: anyone with a gold mark over them has work. Three done and a fire lit, and the thorn seal's yours.",
 	"doors": "Two doors. The thorn seal west, up the Thornwood's hill, or the gallery seal south, down the Waiting Field's road. Either. Both, in the end.",
 	"thorn_seal": "West, past the Glimmer Glade, up the hill in the Thornwood. The seal is in the hedge's mouth.",
 	"thornwarden": "The Ring on the western hill. The Thornwarden's in it, and the heart's in him.",

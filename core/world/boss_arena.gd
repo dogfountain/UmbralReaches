@@ -102,6 +102,8 @@ class BossBar extends Control:
 var _warned := false
 var _warned_bells := -1
 const QuestBookScript := preload("res://core/story/quest_book.gd")
+const Acts := preload("res://core/story/acts.gd")
+var _gate_said := ""                    ## the last gate line said (a new reason speaks again)
 var _cast_bar: CastBar
 var _cast_lbl: Label
 
@@ -213,6 +215,12 @@ func _physics_process(_d: float) -> void:
 		return
 	if not _past_gate(p.global_position):
 		return                                  # still on the stair outside: the gate must not shut in your face
+	var gate_why := "" if _held else Acts.why_not(boss_id)    # the great ones in order, each a level and a gear check (core/story/acts.gd)
+	if gate_why != "":
+		if gate_why != _gate_said:
+			_gate_said = gate_why
+			Events.toast.emit(gate_why)
+		return
 	for b in requires_bosses:
 		if not Travel.bosses_slain.has(b):
 			if not _warned:
@@ -409,6 +417,7 @@ func _begin() -> void:
 	_boss.global_position = boss_at
 	_boss.set_meta(&"boss_id", boss_id)
 	_boss.set_meta(&"display_name", title)      # r33: Enemy.display_name() for the HUD
+	Acts.tune(_boss, boss_id)                   # its place in the order: the first great one is a first fight
 	for g in _all_gates():
 		if g.has_method("close"):
 			g.call("close")

@@ -4,7 +4,7 @@ extends RefCounted
 ##
 ## The level is the Remembrance (paths_db.gd): the memory is the XP, and `XP` below is the only table of what each deed pays. Every level-up is one point to
 ## spend on a Path (the Kindling's PATHS tab, [K]); each of the great ones put down is one more.
-## Max level PathsDB.MAX_LEVEL (30). XP to go from level L to L+1: PathsDB.need(L) = 60 + 20 L.
+## Max level PathsDB.MAX_LEVEL (30). XP to go from level L to L+1: PathsDB.need(L) = 100 + 40 L.
 ##
 ## --- FOR THE UI (the XP bar) ------------------------------------------------------------------
 ## The runtime is the Hearth node (core/life/progression/hearth.gd), group "hearth":
@@ -27,11 +27,11 @@ extends RefCounted
 ## }
 ##
 ## --- XP sources (XP below; hearth.gd listens to Events) -----------------------------------------
-##   kill: by the foe (GearRuntime.source_of): common 3, tough 5, elite 15, Deeper Night elite 25,
-##         rare (meta &"rare_id") 40; a great one's own kill gives nothing extra (boss_slain does)
-##   boss_slain 150, quest done 24 + 1.5 x its ash (quest_xp; a repeat pays half), seal broken 50, fire kindled 40, homecoming 30, keepsake 25,
-##   discovery 20: the first time a place's banner shows (Events.zone_entered, by title)
-##   gathering 5: an ash-bloom or grave-iron node (core/items/gather_node.gd)
+##   kill: by the foe (GearRuntime.source_of): common 2, tough 4, elite 12, Deeper Night elite 20,
+##         rare (meta &"rare_id") 30; a great one's own kill gives nothing extra (boss_slain does)
+##   boss_slain 250, quest done 24 + 1.5 x its ash (quest_xp; a repeat pays half), seal broken 50, fire kindled 30, homecoming 15, keepsake 15,
+##   discovery 15 a country, 5 a named spot: the first time a place's banner shows (Events.zone_entered / region_discovered)
+##   gathering 3: an ash-bloom or grave-iron node (core/items/gather_node.gd)
 ## Rested: standing at Hearthward's fire or in the Keg (hearth.gd rest_here) grants the Rested buff
 ## AND fills the rested pool by half a level (REST_FILL), up to REST_CAP levels. While the pool
 ## lasts, every kill gives double XP (the bonus is taken from the pool). The pool survives a save.
@@ -41,8 +41,11 @@ extends RefCounted
 
 const PathsDB := preload("res://core/life/progression/paths_db.gd")
 
-const XP := {"kill": 3, "tough": 5, "elite": 15, "umbral": 25, "rare": 40, "boss": 150,
-	"quest_base": 24, "quest_per_ash": 1.5, "seal": 50, "kindle": 40, "home": 30, "keepsake": 25, "discover": 20, "gather": 5}
+## 22 Nov (docs/progression_critique.md: "why do i level up so fast"): kills, places, fires and keepsakes pay less, a great
+## one more; tasks are the spine and keep their pay. Was kill 3 / tough 5 / elite 15 / umbral 25 / rare 40, boss 150, kindle 40,
+## home 30, keepsake 25, discover 20 (every named spot too), gather 5.
+const XP := {"kill": 2, "tough": 4, "elite": 12, "umbral": 20, "rare": 30, "boss": 250,
+	"quest_base": 24, "quest_per_ash": 1.5, "seal": 50, "kindle": 30, "home": 15, "keepsake": 15, "discover": 15, "discover_spot": 5, "gather": 3}
 const REST_FILL := 0.5          ## levels of rested XP a rest adds
 const REST_CAP := 1.5           ## most rested XP held, in levels (of the current level's need)
 ## Sources the rested pool doubles (kills only, as in WoW).

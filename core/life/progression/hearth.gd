@@ -65,7 +65,7 @@ func _ready() -> void:
 	# r33 merge: the Realm's discovery (realm_discovery.gd) fires region_discovered once per place
 	# per save; zone titles alone no longer name every place. Same "seen" ledger, keyed by id.
 	if Events.has_signal("region_discovered"):
-		Events.region_discovered.connect(func(id: String, _kind: String) -> void: _on_zone("place:" + id, ""))
+		Events.region_discovered.connect(func(id: String, kind: String) -> void: _on_zone("place:" + id, "", kind == "region"))
 	if Events.has_signal("world_event"):
 		Events.world_event.connect(func(_id: String, phase: String, _at: Vector3) -> void:
 			if phase == "won":
@@ -713,8 +713,9 @@ func _on_item(id: String, amount: int, _total: int) -> void:
 		give_memory(LevelDB.xp_for("keepsake"), "keepsake")
 
 
-## r33: discovery XP, the first time a place's banner shows (by its title).
-func _on_zone(title: String, _sub: String) -> void:
+## r33: discovery XP, the first time a place's banner shows (by its title). A country (a region, a zone's card) pays
+## "discover", a named spot inside one "discover_spot" (22 Nov: the ~80 spots at 20 each were levels by walking).
+func _on_zone(title: String, _sub: String, country := true) -> void:
 	if title == "":
 		return
 	var p := ps()
@@ -724,7 +725,7 @@ func _on_zone(title: String, _sub: String) -> void:
 	if seen.has(title):
 		return
 	seen[title] = true
-	give_memory(LevelDB.xp_for("discover"), "discover")
+	give_memory(LevelDB.xp_for("discover" if country else "discover_spot"), "discover")
 
 
 func _spend(n: int) -> void:
