@@ -28,10 +28,11 @@ A system with a pure-data step this frame adds two callables: `calc` (maths on i
 shared state) and `put` (its writes into the scene). Late in the frame (`process_priority` 900, after everything at the
 default priority, before the motion blur's 1000) every calc of the frame runs as one `WorkerThreadPool.add_group_task`,
 joined there, then every put runs in the order the jobs came, on the main thread, before the frame is drawn. Each job has
-a weight (~5 us units: a rig's easing 1, a person's whole pose 10); on the pool the main thread waits for the slowest job
-and pays the wake-up and the join (~30 us), so a frame goes there only when the work besides its heaviest job weighs 8 or
-more, on at most as many threads as jobs and as performance cores beside the main one (7 of 12 here). The first build
-sent every frame weighing 8 to the pool: its JOBS lines showed one pose and a few easings slower there than inline
+a weight (~5 us units: a rig's easing 1, a person's whole pose 10). A frame goes to the pool when it has two jobs or more
+and the work besides its heaviest job weighs 4 or more: the pool takes every job but the heaviest, which the main
+thread runs meanwhile instead of idling in the join, on at most as many threads as those jobs and as performance cores
+beside the main one (7 of 12 here). The first build sent every frame weighing 8 whole to the pool and waited: its JOBS
+lines showed one pose and a few easings slower there (~100 us a frame) than inline (~5 us a weight unit)
 (`final/v1/branch_tour.log`). One per night, under the current scene (its meta), made on first use; until it has
 run once `of()` answers null and the caller does its step inline as before. Process mode ALWAYS (a job queued under a
 pause is written the same frame).

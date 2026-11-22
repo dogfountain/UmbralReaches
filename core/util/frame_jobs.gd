@@ -15,7 +15,7 @@ extends Node
 ## Load by path (no class_name): const FrameJobs := preload("res://core/util/frame_jobs.gd")
 
 const PRIORITY := 900                   ## after everything at the default priority; before the motion blur (1000)
-const MIN_PAR := 8                      ## the pool only when the work besides the heaviest job weighs this much (~40 us)
+const MIN_PAR := 4                      ## the pool only when the work besides the heaviest job weighs this much (~20 us)
 const META := &"frame_jobs"
 
 var live := false                       ## has run a frame (the callers queue from then on)
@@ -25,6 +25,7 @@ var _calc: Array[Callable] = []
 var _put: Array[Callable] = []
 var _weight := 0
 var _wmax := 0                          ## the heaviest single job this frame
+var _imax := 0                          ## ...and its index: the main thread runs it while the pool runs the others
 var _ran := -1                          ## the last frame it ran
 var _stats := false
 var _st := {"t": 0.0, "frames": 0, "busy": 0, "par": 0, "jobs": 0, "w": 0, "us": 0}
@@ -76,7 +77,9 @@ func add(calc: Callable, put: Callable, weight := 1) -> bool:
 	_calc.append(calc)
 	_put.append(put)
 	_weight += weight
-	_wmax = maxi(_wmax, weight)
+	if weight > _wmax:
+		_wmax = weight
+		_imax = _calc.size() - 1
 	return true
 
 
@@ -87,19 +90,22 @@ func _process(d: float) -> void:
 		_put.clear()
 		_weight = 0
 		_wmax = 0
+		_imax = 0
 	_ran = f
 	live = true
 	var n := _calc.size()
 	var t0 := Time.get_ticks_usec() if _stats else 0
 	if n > 0:
 		var w := _weight
-		var par := w - _wmax >= MIN_PAR
+		var par := n >= 2 and w - _wmax >= MIN_PAR
 		_weight = 0
 		_wmax = 0
 		if par:
-			# as many threads as there are jobs, up to the performance cores beside this one (12 here: 8 performance, 4
+			# the pool takes every job but the heaviest, which this thread runs meanwhile (instead of idling in the join);
+			# as many threads as those jobs, up to the performance cores beside this one (12 here: 8 performance, 4
 			# efficiency; GDScript on an efficiency core runs slower than here, and every idle thread woken costs its wake-up)
-			var task := WorkerThreadPool.add_group_task(_run, n, mini(n, _threads), true, "frame jobs")
+			var task := WorkerThreadPool.add_group_task(_run_rest, n - 1, mini(n - 1, _threads), true, "frame jobs")
+			_run(_imax)
 			WorkerThreadPool.wait_for_group_task_completion(task)
 			par_frames += 1
 		else:
@@ -112,6 +118,7 @@ func _process(d: float) -> void:
 		jobs_run += n
 		_calc.clear()
 		_put.clear()
+		_imax = 0                         # (after the join: the pool's threads read it)
 		if _stats:
 			_st.busy += 1
 			_st.par += 1 if par else 0
@@ -131,3 +138,7 @@ func _run(i: int) -> void:
 	var c := _calc[i]
 	if c.is_valid():
 		c.call()
+
+
+func _run_rest(i: int) -> void:
+	_run(i if i < _imax else i + 1)
