@@ -3,10 +3,10 @@ extends Node
 ## A system with a pure-data step this frame (blending bones, interpolating rows of an instance buffer) adds it as two
 ## callables: `calc` (maths on its own arrays: no node, no server, no shared state) and `put` (writes the results into
 ## the scene: bones, buffers, transforms). Late in the frame (priority PRIORITY, after the people, the beasts and the
-## player have run) every calc of the frame runs as one WorkerThreadPool group task, joined here, then every put runs in
-## the order the jobs came, on the main thread, before the frame is drawn. A frame whose jobs weigh little runs them here
-## (a group task's wake-up and join cost more than a few small ones). Each calc touches only its owner's arrays, so the
-## results are the same on any number of threads.
+## player have run) the frame's calcs run as one WorkerThreadPool group task while this thread runs the heaviest of them,
+## joined here, then every put runs in the order the jobs came, on the main thread, before the frame is drawn. A frame
+## whose jobs weigh little runs them here (a group task's wake-up and join cost more than a few small ones). Each calc
+## touches only its owner's arrays, so the results are the same on any number of threads.
 ##
 ## One per night, under the current scene, made on first use (`of`): until it has run once, `of` answers null and the
 ## caller does its step inline as before (so a bare test scene, or the frame it is made in, is unchanged). `add` answers
