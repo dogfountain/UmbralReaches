@@ -76,6 +76,7 @@ static func _walk(root: Node, host: Node3D, shrine: Node3D) -> void:
 			high = maxf(high, Kit.gy(sp, isle.x + cos(a2) * rr, isle.y + sin(a2) * rr))
 	var top := maxf(bottom + 2.8, high + 2.6)
 	var k := GroundedKit.make()
+	k.set("blocks", true)             # stone and wood boxes are drawn as worn block / plank models (grounded_kit.gd)
 	k.keep_lanes = false
 	LK.ensure_mats()
 	var ic := Vector3(isle.x, top, isle.y)

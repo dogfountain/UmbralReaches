@@ -51,6 +51,7 @@ static func _crown(root: Node, host: Node3D, oak: Node3D) -> void:
 	host.add_child(node)
 	LK.ensure_mats()
 	var k := GroundedKit.make()
+	k.set("blocks", true)             # stone and wood boxes are drawn as worn block / plank models (grounded_kit.gd)
 	k.keep_lanes = false
 	var b := xf.basis
 	# a knot of oak-heart as big as a bread-oven, hollowed, set into the deck against the rim, with a
@@ -94,6 +95,7 @@ static func _listener(root: Node, host: Node3D, well: Node3D) -> void:
 	host.add_child(node)
 	LK.ensure_mats()
 	var k := GroundedKit.make()
+	k.set("blocks", true)             # stone and wood boxes are drawn as worn block / plank models (grounded_kit.gd)
 	k.keep_lanes = false
 	var wall := -bs.x                                 # the wall side of the landing
 	var c := pos + wall * 1.35 + Vector3.UP * 0.02

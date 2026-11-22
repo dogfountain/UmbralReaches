@@ -209,6 +209,19 @@ def block(i):
     return mk, 1.0
 
 
+def plank(i):
+    """A worn timber beam/plank, unit 1 x 1 x 1 centred: eased edges, a little bow, split ends (drawn with world-triplanar timber)."""
+    mk = Mk(1500 + i, "timber")
+    r = mk.r
+    rings = [LP.oct_ring(r, 0, 0, z, w, w, 0.07 + 0.02 * i, 0.01, 0.0, None, 0.015 if z > 0 else 0.0) for z, w in ((-0.5, 0.88), (-0.46, 0.98), (-0.1, 1.0), (0.1, 1.0), (0.46, 0.98), (0.5, 0.9))]
+    mk.loft(rings, bot=True, hull=False)
+    LP.jitter(mk, list(mk.bm.verts), 0.01, 3.0, 10 + i)
+    return mk, 1.0
+
+
+for _i in range(3):
+    LP.reg("ss_plank_%s" % "abc"[_i], (lambda i=_i: plank(i)), (), 60.0)
+
 for _i in range(3):
     LP.reg("ss_block_%s" % "abc"[_i], (lambda i=_i: block(i)), ("hewn",), 60.0)
 

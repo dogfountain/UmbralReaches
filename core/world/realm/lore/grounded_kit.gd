@@ -16,11 +16,11 @@ const STEP := 0.6             ## ground samples this far apart over a box's base
 const GroundSeat := preload("res://core/world/realm/ground_seat.gd")
 const StoneProps := preload("res://core/world/realm/lore/stone_props.gd")
 
-static var _block_mat: StandardMaterial3D
+static var _block_mats := {}
 
 var ground := Callable()      ## x, z -> y (GroundSeat.fast_fn()); empty: boxes are drawn as asked
-var blocks := false           ## stone boxes are drawn as the worn block models (ss_block_*.glb, scaled to the box, world-triplanar stone) over their kept colliders
-var _bx: Array = []           ## [centre, size, basis] of the boxes drawn as blocks, placed at commit
+var blocks := false           ## stone and wood boxes are drawn as the worn block / plank models (ss_block_*.glb, ss_plank_*.glb, scaled to the box, world-triplanar) over their kept colliders
+var _bx: Array = []           ## [centre, size, basis, key] of the boxes drawn as blocks, placed at commit
 
 
 ## A kit for a builder that sets its boxes in WORLD coordinates (the kit's node sits at the origin): on the build's ground.
@@ -62,8 +62,8 @@ func box(key: String, c: Vector3, size: Vector3, b := Basis.IDENTITY, solid := t
 			size.y += drop
 	elif ground.is_valid() and size.y > 0.05 and size.x < MAX_SPAN and size.z < MAX_SPAN and b.y.y <= 0.95 and b.y.y > 0.3 and not _slender(key):
 		_skirt_tilted(key, c, size, b, shade)
-	if blocks and visual and key == "stone" and minf(size.x, minf(size.y, size.z)) > 0.14:
-		_bx.append([c, size, b])
+	if blocks and visual and (key == "stone" or key == "wood") and minf(size.x, minf(size.y, size.z)) > (0.14 if key == "stone" else 0.07):
+		_bx.append([c, size, b, key])
 		visual = false
 		super.box(key, c, size, b, solid, shade)
 		visual = true
@@ -116,28 +116,31 @@ func commit(parent: Node3D, body_name := "Body") -> int:
 	var n := super.commit(parent, body_name)
 	if _bx.is_empty():
 		return n
-	if _block_mat == null:
-		_block_mat = StoneProps.mat("hewn").duplicate() as StandardMaterial3D
-		_block_mat.uv1_triplanar = true
-		_block_mat.uv1_world_triplanar = true
-		_block_mat.uv1_scale = Vector3.ONE * 0.45
-		_block_mat.uv1_triplanar_sharpness = 4.0
-	var groups := [[], [], []]
+	var groups := {"stone": [[], [], []], "wood": [[], [], []]}
 	for it: Array in _bx:
 		var bs: Basis = (it[2] as Basis).orthonormalized() * Basis.from_scale(it[1] as Vector3)
-		(groups[absi(hash(Vector3i(((it[0] as Vector3) * 10.0).round()))) % 3] as Array).append(Transform3D(bs, it[0] as Vector3))
+		((groups[it[3]] as Array)[absi(hash(Vector3i(((it[0] as Vector3) * 10.0).round()))) % 3] as Array).append(Transform3D(bs, it[0] as Vector3))
 	_bx.clear()
-	for v in 3:
-		if (groups[v] as Array).is_empty():
-			continue
-		var d := StoneProps.info("ss_block_%s.glb" % "abc"[v])
-		for part: Dictionary in (d.parts as Array):
-			var mmi := OssKit.multimesh(part.mesh as Mesh, groups[v] as Array, _block_mat, false)
-			mmi.name = "Blocks_" + "abc"[v]
-			mmi.visibility_range_end = 120.0
-			mmi.visibility_range_end_margin = 10.0
-			mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
-			mmi.set_meta("site_owned", true)
-			parent.add_child(mmi)
-			n += 1
+	for key: String in groups:
+		if not _block_mats.has(key):
+			var m := StoneProps.mat("hewn" if key == "stone" else "timber").duplicate() as StandardMaterial3D
+			m.uv1_triplanar = true
+			m.uv1_world_triplanar = true
+			m.uv1_scale = Vector3.ONE * (0.45 if key == "stone" else 0.9)
+			m.uv1_triplanar_sharpness = 4.0
+			_block_mats[key] = m
+		for v in 3:
+			var list: Array = (groups[key] as Array)[v]
+			if list.is_empty():
+				continue
+			var d := StoneProps.info("ss_%s_%s.glb" % ["block" if key == "stone" else "plank", "abc"[v]])
+			for part: Dictionary in (d.parts as Array):
+				var mmi := OssKit.multimesh(part.mesh as Mesh, list, _block_mats[key] as Material, false)
+				mmi.name = "%s_%s" % ["Blocks" if key == "stone" else "Planks", "abc"[v]]
+				mmi.visibility_range_end = 120.0
+				mmi.visibility_range_end_margin = 10.0
+				mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+				mmi.set_meta("site_owned", true)
+				parent.add_child(mmi)
+				n += 1
 	return n

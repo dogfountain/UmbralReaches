@@ -35,6 +35,7 @@ static func build(_root: Node, host: Node3D) -> void:
 	var at := stone + inner * (size.z * 0.5 + 0.08) + Vector3.UP * 0.55
 	# the niche at the stone's foot: a dark hollow and the offering in it, hidden by a stone plug
 	var k := GroundedKit.make()
+	k.set("blocks", true)             # stone and wood boxes are drawn as worn block / plank models (grounded_kit.gd)
 	k.keep_lanes = false
 	var b := Basis(Vector3.UP, atan2(inner.x, inner.z))
 	k.box("dark", at + Vector3.DOWN * 0.1, Vector3(0.42, 0.36, 0.06), b, false, 0.3)

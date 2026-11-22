@@ -65,6 +65,7 @@ static func build(root: Node, host: Node3D) -> void:
 
 static func _bells(node: Node3D, sp: PhysicsDirectSpaceState3D) -> void:
 	var k := GroundedKit.make()
+	k.set("blocks", true)             # stone and wood boxes are drawn as worn block / plank models (grounded_kit.gd)
 	k.keep_lanes = false
 	var fy := Kit.low(sp, TOWER, 2.4) + 0.05
 	var rng := RandomNumberGenerator.new()
@@ -407,6 +408,7 @@ static func _bridge(node: Node3D, sp: PhysicsDirectSpaceState3D) -> void:
 	var south := Vector3(LANDING.x, maxf(ly, Kit.gy(sp, LANDING.x, LANDING.y) + 0.1), LANDING.y - 1.4)
 	# fixed parts: the landing (south) and the windlass posts (north)
 	var k := GroundedKit.make()
+	k.set("blocks", true)             # stone and wood boxes are drawn as worn block / plank models (grounded_kit.gd)
 	k.keep_lanes = false
 	var lgy := Kit.low(sp, LANDING, 2.0)
 	k.block("stone", Vector3(LANDING.x - 1.5, lgy - 0.6, LANDING.y - 1.6), Vector3(LANDING.x + 1.5, south.y, LANDING.y + 1.4), true, 0.85)

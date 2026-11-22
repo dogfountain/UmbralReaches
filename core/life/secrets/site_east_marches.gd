@@ -82,6 +82,7 @@ static func _boathouse(root: Node, host: Node3D) -> void:
 	host.add_child(node)
 	LK.ensure_mats()
 	var k := GroundedKit.make()
+	k.set("blocks", true)             # stone and wood boxes are drawn as worn block / plank models (grounded_kit.gd)
 	k.keep_lanes = false
 	var h := top - bottom
 	var W := 4.6
@@ -134,6 +135,7 @@ static func _vault(root: Node, host: Node3D, works: Node3D, crust: Node3D) -> vo
 	host.add_child(node)
 	LK.ensure_mats()
 	var k := GroundedKit.make()
+	k.set("blocks", true)             # stone and wood boxes are drawn as worn block / plank models (grounded_kit.gd)
 	k.keep_lanes = false
 	# the three valves, left to right (west, middle, east), each an iron wheel on a post beside the pans
 	var vp: Array[Vector3] = []
