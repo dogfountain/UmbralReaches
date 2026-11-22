@@ -7,6 +7,7 @@ extends RefCounted
 ## from the outward normal so callers never think about winding.
 
 const BoneMeshes := preload("res://world/areas/ossuary/oss_bone_meshes.gd")
+const BONE_PIECES := ["Femur", "Rib", "Vertebra"]                ## (kind 0, 1, 2)
 const T := "res://art/textures/"
 const FLAME := preload("res://world/areas/ossuary/candle_flame.gdshader")
 
@@ -740,15 +741,16 @@ static func with_lods(m: ArrayMesh) -> ArrayMesh:
 static func skull_mesh(variant := 0) -> ArrayMesh:
 	if _skulls.is_empty():
 		for v in 2:
-			_skulls.append(with_lods(BoneMeshes.build_skull(v == 0)))
+			_skulls.append(BoneMeshes.modelled("Skull%d" % v) if BoneMeshes.has_models() else with_lods(BoneMeshes.build_skull(v == 0)))
 	return _skulls[variant]
 
 
 static func bone_mesh(kind := 0) -> ArrayMesh:
 	if _bones.is_empty():
-		_bones.append(with_lods(BoneMeshes.build_femur()))
-		_bones.append(BoneMeshes.build_rib())
-		_bones.append(with_lods(BoneMeshes.build_vertebra()))
+		var m := BoneMeshes.has_models()      # (tools/blender/ossuary_bones.py: modelled, a far LOD each; the built ones remain as the fallback)
+		_bones.append(BoneMeshes.modelled("Femur") if m else with_lods(BoneMeshes.build_femur()))
+		_bones.append(BoneMeshes.modelled("Rib") if m else BoneMeshes.build_rib())
+		_bones.append(BoneMeshes.modelled("Vertebra") if m else with_lods(BoneMeshes.build_vertebra()))
 	return _bones[kind]
 
 
@@ -844,7 +846,7 @@ func commit(parent: Node3D, body_name := "Body") -> int:
 	var counter := [0]                      # lambdas capture locals by value: count through an array
 	# Props are bucketed into CHUNK-metre cells, one MultiMesh per (prop mesh, cell), so frustum
 	# culling and mesh LODs work per cell instead of drawing the whole area's bones every frame.
-	var add := func(n: String, mesh: Mesh, xf: Array, m: Material, far: float) -> void:
+	var add := func(n: String, mesh: Mesh, xf: Array, m: Material, far: float, lod: Mesh) -> void:
 		if xf.is_empty():
 			return
 		var cells := {}
@@ -864,25 +866,29 @@ func commit(parent: Node3D, body_name := "Body") -> int:
 			var shifted: Array = []
 			for t: Transform3D in cells[key]:
 				shifted.append(Transform3D(t.basis, t.origin - cen))
-			var mm := multimesh(mesh, shifted, m, false, n.begins_with("Skulls") or n.begins_with("Bones"))
-			mm.position = cen
-			WorldLanes.own(mm)                     # placed on purpose: cull_scatter (end of the Realm's build) emptied every batch standing in the pit's or the landing's site: no skull, candle or bone ever drew there
-			mm.name = "%s_%d_%d" % [n, key.x, key.y]
-			mm.visibility_range_end = far
-			mm.visibility_range_end_margin = far * 0.12
-			mm.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
-			parent.add_child(mm)
-			counter[0] += 1
+			for pass_i in (2 if lod != null else 1):      # a modelled far LOD: the near mesh to 45 % of the range, the far one from just inside it
+				var mm := multimesh(mesh if pass_i == 0 else lod, shifted, m, false, n.begins_with("Skulls") or n.begins_with("Bones"))
+				mm.position = cen
+				WorldLanes.own(mm)                     # placed on purpose: cull_scatter (end of the Realm's build) emptied every batch standing in the pit's or the landing's site: no skull, candle or bone ever drew there
+				mm.name = "%s%s_%d_%d" % [n, "Far" if pass_i == 1 else "", key.x, key.y]
+				mm.visibility_range_end = far * 0.45 if (lod != null and pass_i == 0) else far
+				if pass_i == 1:
+					mm.visibility_range_begin = far * 0.36
+					mm.visibility_range_begin_margin = far * 0.09
+				mm.visibility_range_end_margin = mm.visibility_range_end * 0.12
+				mm.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+				parent.add_child(mm)
+				counter[0] += 1
 	# a skull is a few pixels past ~30 m: these ranges keep the crypt's thousands of them (and
 	# the summit view down into it) off the GPU when they cannot be read anyway
 	for v in 2:
-		add.call("Skulls%d" % v, skull_mesh(v), skulls[v], mat("bone"), 34.0)
+		add.call("Skulls%d" % v, skull_mesh(v), skulls[v], mat("bone"), 34.0, BoneMeshes.modelled("Skull%d" % v, true))
 	for kind in 3:
-		add.call("Bones%d" % kind, bone_mesh(kind), bones[kind], mat("bone"), 30.0 if kind == 0 else 22.0)
-	add.call("WaxPuddles", puddle_mesh(), puddles, mat("wax"), 30.0)
+		add.call("Bones%d" % kind, bone_mesh(kind), bones[kind], mat("bone"), 30.0 if kind == 0 else 22.0, BoneMeshes.modelled(BONE_PIECES[kind], true))
+	add.call("WaxPuddles", puddle_mesh(), puddles, mat("wax"), 30.0, null)
 	var tips: Array[Transform3D] = []
 	for v in 3:
-		add.call("Candles%d" % v, candle_mesh(v), candles[v], mat("wax"), 55.0)
+		add.call("Candles%d" % v, candle_mesh(v), candles[v], mat("wax"), 55.0, null)
 		for t: Transform3D in candles[v]:
 			tips.append(Transform3D(Basis.IDENTITY, t.origin + Vector3.UP * (CANDLE_H[v] * t.basis.y.length() + 0.075)))
 	if not tips.is_empty():
@@ -891,8 +897,8 @@ func commit(parent: Node3D, body_name := "Body") -> int:
 			_flame_mesh.size = Vector2(0.075, 0.17)
 			_halo_mesh = QuadMesh.new()
 			_halo_mesh.size = Vector2(0.55, 0.55)
-		add.call("Flames", _flame_mesh, tips, mat("flame"), 55.0)    # the wax range: no flame floats over a candle that has faded
-		add.call("Halos", _halo_mesh, tips, mat("halo"), 55.0)
+		add.call("Flames", _flame_mesh, tips, mat("flame"), 55.0, null)    # the wax range: no flame floats over a candle that has faded
+		add.call("Halos", _halo_mesh, tips, mat("halo"), 55.0, null)
 	if candle_lights:
 		_light_clusters(parent)
 	return draws + int(counter[0])

@@ -2,6 +2,30 @@ extends RefCounted
 ## The Ossuary kit's bone and candle meshes (moved out of oss_kit.gd to keep it under the lint ceiling; OssKit caches them).
 ## Load by path (no class_name): const BoneMeshes := preload("res://world/areas/ossuary/oss_bone_meshes.gd")
 
+const GLB := "res://art/models/ossuary_bones.glb"
+static var _models := {}
+
+
+## The modelled pieces (tools/blender/ossuary_bones.py: Skull0, Skull1, Femur, Rib, Vertebra, each with a `...Far__bone` LOD).
+static func has_models() -> bool:
+	if _models.is_empty():
+		var ps := load(GLB) as PackedScene
+		if ps == null:
+			return false
+		var inst := ps.instantiate()
+		for n in inst.find_children("*", "MeshInstance3D", true, false):
+			var nm := String((n as MeshInstance3D).name).get_slice("__", 0)
+			_models[nm] = (n as MeshInstance3D).mesh
+		inst.free()
+	return not _models.is_empty()
+
+
+## `piece` ("Skull0", "Femur" ...): its near mesh, or (far) its far LOD, null when there is none.
+static func modelled(piece: String, far := false) -> ArrayMesh:
+	if not has_models():
+		return null
+	return _models.get(piece + ("Far" if far else "")) as ArrayMesh
+
 
 static func build_skull(with_jaw: bool) -> ArrayMesh:
 	var cm := CreatureMesh.new(77 if with_jaw else 79)
