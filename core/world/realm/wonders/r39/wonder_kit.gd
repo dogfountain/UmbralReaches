@@ -550,7 +550,8 @@ func footing(key: String, x: float, z: float, top: float, w: Vector2, yaw := 0.0
 func window(base: Vector3, along: Vector3, out: Vector3, w: float, ht: float) -> void:
 	var a := along.normalized() * (w * 0.5)
 	var up := Vector3.UP * ht
-	kit.quad("glow", base - a, base + a, base + a + up, base - a + up, out, false, 1.0)
+	var lift := out.normalized() * 0.012      # (flicker scan: the pane stands off the wall face it is laid on)
+	kit.quad("glow", base - a + lift, base + a + lift, base + a + up + lift, base - a + up + lift, out, false, 1.0)
 	kit.box("iron", base + up * 0.5 + out.normalized() * 0.03, Vector3(0.07, ht, 0.07), Basis.IDENTITY, false)
 
 

@@ -30,6 +30,7 @@ var o := Vector2.ZERO                           ## the body frame's origin (worl
 var yaw := 0.0
 var y0 := 0.0                                   ## the floor datum: above every bit of ground under the body
 var rot := Basis.IDENTITY
+var _skirts := 0
 
 
 static func build(root: Node) -> void:
@@ -59,7 +60,9 @@ func _seg(key: String, x0: float, x1: float, z0: float, z1: float, top: float, s
 		# (grounding check: boots, shins and the hips hung up to 2 m). The colossus's footing is a plain stone skirt from the lowest ground
 		# under the block up into the model's base.
 		k.kit.visual = true
-		k.kit.box(key, Vector3(c.x, (bot + y0 + 0.2) * 0.5, c.z), Vector3(x1 - x0 + 0.9, y0 + 0.2 - bot, z1 - z0 + 0.1), Basis(Vector3.UP, yaw), false, shade * 0.85)
+		_skirts += 1
+		var jit := 0.007 * float(_skirts % 11)      # each skirt a few mm different from the next: coplanar faces z-fight
+		k.kit.box(key, Vector3(c.x, (bot + y0 + 0.2 - jit) * 0.5, c.z), Vector3(x1 - x0 + 0.9 + jit, y0 + 0.2 - jit - bot, z1 - z0 + 0.1 + jit), Basis(Vector3.UP, yaw), false, shade * 0.85)
 		k.kit.visual = false
 
 
@@ -67,6 +70,23 @@ func _seg(key: String, x0: float, x1: float, z0: float, z1: float, top: float, s
 func _slab(key: String, x0: float, x1: float, z0: float, z1: float, y_lo: float, y_hi: float, shade := 1.0) -> void:
 	var c := _p((x0 + x1) * 0.5, (y_lo + y_hi) * 0.5, (z0 + z1) * 0.5)
 	k.kit.box(key, c, Vector3(x1 - x0, y_hi - y_lo, z1 - z0), Basis(Vector3.UP, yaw), true, shade)
+
+
+## A stone footing with no collision: from the lowest ground under it up into the model's base (the toe, past a block's end).
+func _footing(key: String, x0: float, x1: float, z0: float, z1: float, shade := 0.8) -> void:
+	var lo := INF
+	for i in 3:
+		for j in 3:
+			var pw := _p(lerpf(x0, x1, float(i) / 2.0), 0.0, lerpf(z0, z1, float(j) / 2.0))
+			lo = minf(lo, WK.h(pw.x, pw.z))
+	var c := _p((x0 + x1) * 0.5, 0.0, (z0 + z1) * 0.5)
+	var bot := lo - 0.9
+	var vis: bool = k.kit.visual
+	k.kit.visual = true
+	_skirts += 1
+	var jit := 0.007 * float(_skirts % 11)
+	k.kit.box(key, Vector3(c.x, (bot + y0 + 0.2 - jit) * 0.5, c.z), Vector3(x1 - x0 + jit, y0 + 0.2 - jit - bot, z1 - z0 + jit), Basis(Vector3.UP, yaw), false, shade)
+	k.kit.visual = vis
 
 
 func _flight(key: String, a: Vector3, b: Vector3, width: float, base: float) -> void:
@@ -113,6 +133,7 @@ func _legs() -> void:
 		var x0 := minf(xa, xb)
 		var x1 := maxf(xa, xb)
 		_seg("stone_big", x0, x1, -42.0, -35.0, 6.4, 0.9)             # the boot, toe up
+		_footing("stone_big", x0 - 0.4, x1 + 0.4, -48.5, -41.0)     # the model's toe reaches 6 m past the block (grounding check: it hung 2 m)
 		_seg("ruin_big", x0 + 0.5 * absf(s), x1 - 0.5 * absf(s), -41.0, -36.0, 7.6, 0.8)
 		_seg("stone_big", x0, x1, -35.0, -22.0, 4.6, 1.0)             # the shin
 		_seg("ruin_big", x0 - 0.3, x1 + 0.3, -29.0, -27.0, 5.0, 0.84)  # a greave band

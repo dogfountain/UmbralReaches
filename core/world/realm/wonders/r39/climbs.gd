@@ -141,7 +141,7 @@ func _tower(root: Node, i: int, c: Vector2, lo: float, hi: float, rng: RandomNum
 		var flo := low
 		for q: Vector2 in [Vector2(3.7, 3.7), Vector2(-3.7, 3.7), Vector2(3.7, -3.7), Vector2(-3.7, -3.7), Vector2(3.7, 0.0), Vector2(-3.7, 0.0), Vector2(0.0, 3.7), Vector2(0.0, -3.7)]:
 			flo = minf(flo, WK.h(c.x + q.x, c.y + q.y) - 0.9)
-		k.kit.box("stone_big", Vector3(o.x, (flo + y0) * 0.5, o.z), Vector3(7.4, y0 - flo, 7.4), b, true, 0.86)
+		k.kit.box("stone_big", Vector3(o.x, (flo + y0 - 0.02) * 0.5, o.z), Vector3(7.2, y0 - flo - 0.02, 7.2), b, true, 0.86)      # (7.2 wide and 2 cm under the model's base: its sides were flush with the core's and z-fought)
 		k.kit.visual = false
 		# the shaft: four walls 0.9 thick, breached (one low section, a window slit each side), 13 m
 		var h := 13.0

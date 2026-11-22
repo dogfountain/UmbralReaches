@@ -59,8 +59,11 @@ static func banner(k, top: Vector3, along: Vector3, w: float, h: float, out: Vec
 	k.beam("wood_big", top - al * 0.05, top + al * 1.05, 0.08, 0.08, false, 0.7)
 	k.kit.quad(key, top, top + al, top + al + dn * 0.92, top + dn, out, false, 0.62)
 	k.kit.quad(key, top, top + al, top + al + dn * 0.92, top + dn, -out, false, 0.5)
-	k.kit.quad("iron", top + dn * 0.2, top + al + dn * 0.2, top + al + dn * 0.26, top + dn * 0.26, out, false, 0.6)      # a dark band
-	k.kit.quad("wood_big", top + dn * 0.92, top + al + dn * 0.92, top + al * 0.8 + dn * 1.02, top + al * 0.15 + dn * 0.99, out, false, 0.5)   # the torn hem
+	# (flicker scan: the band and the hem lay in the cloth's own plane and z-fought it: each stands a few mm off the face, toward the viewer)
+	var on := out.normalized() * 0.008
+	var hn := out.normalized() * 0.016
+	k.kit.quad("iron", top + dn * 0.2 + on, top + al + dn * 0.2 + on, top + al + dn * 0.26 + on, top + dn * 0.26 + on, out, false, 0.6)      # a dark band
+	k.kit.quad("wood_big", top + dn * 0.92 + hn, top + al + dn * 0.92 + hn, top + al * 0.8 + dn * 1.02 + hn, top + al * 0.15 + dn * 0.99 + hn, out, false, 0.5)   # the torn hem
 
 
 ## Hanging root and ivy strands under an edge: `n` strands of `len` metres spread along `a`..`b`.

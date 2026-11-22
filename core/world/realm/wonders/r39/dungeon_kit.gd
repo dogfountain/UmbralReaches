@@ -95,7 +95,8 @@ func wall_v(u: float, v0: float, v1: float, gaps: Array, h: float, key := "") ->
 ## A room u0..u1 x v0..v1 (interior), h high. `r` = {front, gaps_front, gaps_back, gaps_left, gaps_right, no_left, no_right, key}.
 func room(u0: float, u1: float, v0: float, v1: float, h: float, r := {}) -> void:
 	count.rooms += 1
-	blk(floor_key, u0 - T, u1 + T, v0 - T, v1 + T, -0.6, 0.0, 0.9)
+	# (flicker scan: the floors of two rooms overlap in the doorway between them and lay their tops in one plane: each room's sits a mm lower)
+	blk(floor_key, u0 - T, u1 + T, v0 - T, v1 + T, -0.6, -0.0013 * float(count.rooms), 0.9)
 	blk(ceil_key, u0 - T, u1 + T, v0 - T, v1 + T, h, h + 0.9, 0.8)
 	if bool(r.get("front", false)):
 		wall_u(v0 - T, u0 - T, u1 + T, r.get("gaps_front", []), h)
@@ -189,6 +190,7 @@ func kerb() -> void:
 			for qo: float in [-0.95, -0.5, 0.5, 0.95]:      # the kerb length rests on the lowest ground along it (grounding check: it hung on steep flanks)
 				var qm := mid + fwd * qo
 				gy = minf(gy, WK.h(qm.x, qm.z))
+			gy -= 0.4      # (steep flanks: the kerb length sinks deeper into the lowest ground along it)
 			var lens: Array[float] = [0.95, 0.9]
 			var at := -0.95
 			for i in 2:

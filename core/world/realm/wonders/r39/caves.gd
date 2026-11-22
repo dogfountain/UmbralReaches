@@ -206,7 +206,7 @@ func _boulders(d, i: int) -> void:
 ## The mouth's rubble and hanging moss (kit geometry: cached with the rest).
 func _mouth(d, _i: int) -> void:
 	Dress.rubble(d.k, d.o + d.fwd * -2.0, 3.0, 10, "cave")
-	Dress.strands(d.k, d.o + d.side * -3.0 + Vector3.UP * 0.2, d.o + d.side * 3.0 + Vector3.UP * 0.2, 8, 0.8, "cave_moss")
+	# (grounding check: the moss strands hung from empty air over the mouth, up to 1.75 m over the ground at cave 3: nothing spans the mouth to hang them from)
 
 
 func _stalks(d, rooms: Array, n: int) -> void:
