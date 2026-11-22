@@ -9,6 +9,7 @@ const RockKit := preload("res://core/world/realm/rock_kit.gd")
 const Touch := preload("res://core/life/secrets/touch.gd")
 const SELF := "res://core/life/secrets/kit.gd"
 const RATE := 22050
+const BellMesh := preload("res://core/life/secrets/bell_mesh.gd")
 
 static var _mats := {}
 static var _texs := {}
@@ -511,31 +512,9 @@ static func cached_mesh(key: String, make: Callable, lods := false, gen := SELF)
 	return m
 
 
-## A bell as a surface of revolution (outer wall, lip, inner wall), axis +Y from the crown.
+## A bell (bell_mesh.gd: one lathed profile, the mouth open), cached.
 static func bell_mesh(size: float, seed_v: int) -> ArrayMesh:
-	return cached_mesh("bell_%d_%d" % [int(size * 100.0), seed_v], func() -> ArrayMesh:
-		var cm := CreatureMesh.new(seed_v)
-		var prof := [[0.0, 0.0], [0.04, 0.2], [0.1, 0.3], [0.3, 0.33], [0.55, 0.38], [0.75, 0.47], [0.88, 0.6], [0.97, 0.7], [1.0, 0.72]]
-		var pts := PackedVector3Array()
-		var rad := PackedFloat32Array()
-		# outer, crown -> lip; inner, lip -> crown (the bell is open)
-		for p: Array in prof:
-			pts.append(Vector3(0, -float(p[0]) * size, 0))
-			rad.append(maxf(float(p[1]) * size, 0.001))
-		for i in range(prof.size() - 1, 0, -1):
-			var p2: Array = prof[i]
-			pts.append(Vector3(0, -float(p2[0]) * size + 0.06 * size, 0))
-			rad.append(maxf(float(p2[1]) * size - 0.05 * size, 0.001))
-		cm.tube(pts, rad, 22, Color.WHITE, 0.0, 0.015)
-		# the crown's canons (hanging loop) and a sound bow ring
-		var loop := PackedVector3Array()
-		var lr := PackedFloat32Array()
-		for k in 9:
-			var a := PI * float(k) / 8.0
-			loop.append(Vector3(cos(a) * 0.12 * size, sin(a) * 0.14 * size + 0.02 * size, 0))
-			lr.append(0.03 * size)
-		cm.tube(loop, lr, 6, Color(0.85, 0.85, 0.85), 0.0, 0.05)
-		return cm.commit())
+	return cached_mesh("bell2_%d_%d" % [int(size * 100.0), seed_v], func() -> ArrayMesh: return BellMesh.build(size))
 
 
 static func mi(parent: Node, mesh: Mesh, m: Material, xf: Transform3D, vis_end := 0.0, shadows := true) -> MeshInstance3D:
