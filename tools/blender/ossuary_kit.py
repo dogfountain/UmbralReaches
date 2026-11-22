@@ -112,6 +112,34 @@ def ceil_bay():
     return PL.finish(P, "CeilBay", uv_tile={"hewn": 1.9})
 
 
+def drum_bay():
+    """One of the Count drum's 36 wall segments (oss_deep.gd _drum: radius 3.4 outside, 2.95 in, 3.4 m high): 0.6 wide, 0.45 thick, four courses of
+    dressed stones proud on both faces. +x along the wall, +y up, +z outward; the game bends it round the drum by placing 36 of them."""
+    P = PL.CP()
+    rnd = random.Random(31)
+    box(P, "hewn", (0, 0, 0), (0.6, 3.4, 0.39), 0.45, rnd)
+    for face in (-1.0, 1.0):
+        for c in range(4):
+            ch = 3.4 / 4.0
+            pr = rnd.uniform(0.03, 0.06)
+            off = rnd.uniform(-0.02, 0.02) if c % 2 else 0.0
+            box(P, "hewn", (off, -1.7 + ch * (c + 0.5), face * (0.195 + pr * 0.5)), (0.58, ch - 0.04, pr), rnd.uniform(0.8, 1.0), rnd)
+    return PL.finish(P, "DrumBay", uv_tile={"hewn": 1.9})
+
+
+def parapet_bay():
+    """A parapet bay, 1 m long, 1 m high, 0.3 thick: a core, two courses of stones on each face, a coping slab. The game scales it to the run."""
+    P = PL.CP()
+    rnd = random.Random(61)
+    box(P, "hewn", (0, -0.05, 0), (1.0, 0.9, 0.24), 0.45, rnd)
+    for face in (-1.0, 1.0):
+        for c in range(2):
+            pr = rnd.uniform(0.02, 0.04)
+            box(P, "hewn", (0, -0.45 + 0.45 * (c + 0.5), face * (0.12 + pr * 0.5)), (0.98, 0.43, pr), rnd.uniform(0.82, 1.0), rnd)
+    box(P, "hewn", (0, 0.45, 0), (1.0, 0.1, 0.32), 0.92, rnd)
+    return PL.finish(P, "ParapetBay", uv_tile={"hewn": 1.9})
+
+
 def floor_flag():
     P = PL.CP()
     rnd = random.Random(77)
@@ -125,7 +153,7 @@ def floor_flag():
 
 def build():
     W.reset()
-    objs = wall_bay(0) + wall_bay(1) + root_bay(0) + root_bay(1) + floor_flag() + pier_shaft() + ceil_bay()
+    objs = wall_bay(0) + wall_bay(1) + root_bay(0) + root_bay(1) + floor_flag() + pier_shaft() + ceil_bay() + drum_bay() + parapet_bay()
     for o in objs:
         o.name = o.name.split("__")[0]
         o.data.name = o.name

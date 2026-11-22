@@ -27,6 +27,7 @@ const State := preload("res://core/life/secrets/state.gd")
 const Kit := preload("res://core/life/secrets/kit.gd")
 const Beam := preload("res://core/life/secrets/beam.gd")
 const Lift := preload("res://world/areas/ossuary/oss_lift.gd")
+const Bays := preload("res://core/world/realm/wonders/r39/dungeon_kit.gd")     ## (the modular masonry: tools/blender/ossuary_kit.py)
 
 const D := -2.0                                  ## the deep floor
 const CELL_Y := 0.0                              ## the cells under the chapel
@@ -279,9 +280,10 @@ func _walks(k: OssKit) -> void:
 		k.skull(Vector3(HOLE.position.x - 0.12, CHAPEL_Y + 0.4, HOLE.position.y + 0.15 + 0.31 * float(i)), -PI * 0.5, 0.9, 1)
 	# the walk at y 0 (x 15.4..19.6, z -99..-96) and the stair down to the deep floor
 	k.block("floor", Vector3(WALK.position.x, CELL_Y - 0.6, WALK.position.y), Vector3(WALK.end.x, CELL_Y, WALK.end.y))
-	k.parapet("stone", Vector3(WALK.position.x, CELL_Y, WALK.end.y - 0.2), Vector3(16.7, CELL_Y, WALK.end.y - 0.2), 0.9, 0.3)
-	k.parapet("stone", Vector3(WALK.end.x - 0.15, CELL_Y, WALK.position.y + 0.4), Vector3(WALK.end.x - 0.15, CELL_Y, WALK.end.y), 0.9, 0.3)
-	k.parapet("stone", Vector3(WALK.position.x + 0.15, CELL_Y, WALK.position.y + 0.4), Vector3(WALK.position.x + 0.15, CELL_Y, WALK.end.y), 0.9, 0.3)
+	Bays.flag_rect(k, "floor", WALK.position.x, WALK.end.x, WALK.position.y, WALK.end.y, CELL_Y)
+	Bays.parapet_run(k, "stone", Vector3(WALK.position.x, CELL_Y, WALK.end.y - 0.2), Vector3(16.7, CELL_Y, WALK.end.y - 0.2), 0.9, 0.3)
+	Bays.parapet_run(k, "stone", Vector3(WALK.end.x - 0.15, CELL_Y, WALK.position.y + 0.4), Vector3(WALK.end.x - 0.15, CELL_Y, WALK.end.y), 0.9, 0.3)
+	Bays.parapet_run(k, "stone", Vector3(WALK.position.x + 0.15, CELL_Y, WALK.position.y + 0.4), Vector3(WALK.position.x + 0.15, CELL_Y, WALK.end.y), 0.9, 0.3)
 	var m := Metrics.steps_for(CELL_Y - D)
 	k.stairs("floor", Vector3(18.0, D, DSTAIR_FOOT_Z), Vector3(18.0, CELL_Y, DSTAIR_HEAD_Z), 2.2, m, D - 0.6)
 	for s: float in [-1.0, 1.0]:
@@ -294,9 +296,10 @@ func _walks(k: OssKit) -> void:
 		k.box("stone", (a + b) * 0.5 + uu * 0.45, Vector3(0.3, 0.9, (b - a).length() + 0.3), _rb(Vector3.RIGHT, uu, ff))
 	# the north arm, flagged, with a skull-railed parapet each side, to the drum's rim
 	k.block("floor", Vector3(16.8, D - 0.5, DSTAIR_FOOT_Z), Vector3(19.2, D, DRUM.z - DRUM_R + 0.2))
+	Bays.flag_rect(k, "floor", 16.8, 19.2, DSTAIR_FOOT_Z, DRUM.z - DRUM_R + 0.2, D)
 	for s: float in [-1.0, 1.0]:
 		var px := 18.0 + s * 1.05
-		k.parapet("stone", Vector3(px, D, DSTAIR_FOOT_Z), Vector3(px, D, DRUM.z - DRUM_R - 0.2), 0.8, 0.25)
+		Bays.parapet_run(k, "stone", Vector3(px, D, DSTAIR_FOOT_Z), Vector3(px, D, DRUM.z - DRUM_R - 0.2), 0.8, 0.25)
 		for i in 4:
 			k.skull(Vector3(px, D + 0.82, DSTAIR_FOOT_Z + 0.6 + 1.0 * float(i)), -s * PI * 0.5, 0.95, 1)
 	area.call("_pier", k, 18.0, -94.0, D - 0.5, 2.0)
@@ -327,6 +330,7 @@ func _drum_static(k: OssKit) -> void:
 		var r1 := c + Vector3(cos(a1), 0, sin(a1)) * 0.9 + Vector3.UP * (top + 0.75)
 		k.quad("slate", q0, q1, r1, r0, (out + Vector3.UP * 1.6).normalized(), false)
 		k.quad("stone", q0 + Vector3.DOWN * 0.05, q1 + Vector3.DOWN * 0.05, r1 + Vector3.DOWN * 0.3, r0 + Vector3.DOWN * 0.3, Vector3.DOWN, false, 0.6)
+	Bays.flag_disc(k, "floor", c, DRUM_R)
 	area.call("_pier", k, c.x, c.z, c.y - 0.6, 2.4)
 	# the spindle: from the floor through the lid into the pit's underside, bound in bone
 	k.block("stone", Vector3(c.x - 0.42, c.y, c.z - 0.42), Vector3(c.x + 0.42, 3.05, c.z + 0.42))
@@ -391,7 +395,11 @@ func _drum() -> void:
 			drum_body.add_child(scs)
 			scs.transform = Transform3D(b, dir * rm + Vector3.UP * DRUM_H * 0.5)
 			continue
-		k.box("plaster", dir * rm + Vector3.UP * DRUM_H * 0.5, Vector3(seg, DRUM_H, th), b, false)
+		var dbay := Bays.module("DrumBay")
+		if dbay != null:
+			k.append_mesh("stone", dbay, Transform3D(Basis(b.x * (seg / 0.6), b.y, b.z * (th / 0.45)), dir * rm + Vector3.UP * DRUM_H * 0.5))      # the modelled segment (DrumBay)
+		else:
+			k.box("plaster", dir * rm + Vector3.UP * DRUM_H * 0.5, Vector3(seg, DRUM_H, th), b, false)
 		var cs := CollisionShape3D.new()
 		var bs := BoxShape3D.new()
 		bs.size = Vector3(seg, DRUM_H, th + 0.1)
@@ -477,6 +485,7 @@ func _east(k: OssKit) -> void:
 	var y := D
 	# arm from the drum's rim to the platform
 	k.block("floor", Vector3(DRUM.x + DRUM_R - 0.2, y - 0.5, -85.2), Vector3(E_PLAT.position.x, y, -82.8))
+	Bays.flag_rect(k, "floor", DRUM.x + DRUM_R - 0.2, E_PLAT.position.x, -85.2, -82.8, y)
 	# platform round a grated hole under the mirror (the fire's light comes up through it)
 	var hx0 := E_MIRROR.x - 0.45
 	var hx1 := E_MIRROR.x + 0.45
@@ -490,13 +499,14 @@ func _east(k: OssKit) -> void:
 	k.block("floor", Vector3(px0, y - 0.5, hz1), Vector3(px1, y, pz1))
 	k.block("floor", Vector3(px0, y - 0.5, hz0), Vector3(hx0, y, hz1))
 	k.block("floor", Vector3(hx1, y - 0.5, hz0), Vector3(px1, y, hz1))
+	Bays.flag_rect(k, "floor", px0, px1, pz0, pz1, y, Rect2(hx0, hz0, hx1 - hx0, hz1 - hz0))
 	for i in 5:
 		var gx := hx0 + 0.09 + 0.18 * float(i)
 		k.box("iron", Vector3(gx, y - 0.04, E_MIRROR.y), Vector3(0.05, 0.08, 0.9), Basis.IDENTITY, false)
 	k.box("iron", Vector3(E_MIRROR.x, y - 0.05, E_MIRROR.y), Vector3(0.9, 0.04, 0.9), Basis.IDENTITY, true, 0.4)   # the grating (walkable)
-	k.parapet("stone", Vector3(px1 - 0.15, y, pz0), Vector3(px1 - 0.15, y, pz1), 0.9, 0.3)
-	k.parapet("stone", Vector3(px0, y, pz0 + 0.15), Vector3(px1, y, pz0 + 0.15), 0.9, 0.3)
-	k.parapet("stone", Vector3(px0, y, pz1 - 0.15), Vector3(px1, y, pz1 - 0.15), 0.9, 0.3)
+	Bays.parapet_run(k, "stone", Vector3(px1 - 0.15, y, pz0), Vector3(px1 - 0.15, y, pz1), 0.9, 0.3)
+	Bays.parapet_run(k, "stone", Vector3(px0, y, pz0 + 0.15), Vector3(px1, y, pz0 + 0.15), 0.9, 0.3)
+	Bays.parapet_run(k, "stone", Vector3(px0, y, pz1 - 0.15), Vector3(px1, y, pz1 - 0.15), 0.9, 0.3)
 	area.call("_pier", k, E_PLAT.get_center().x + 0.4, pz1 - 0.8, y - 0.5, 1.6)
 	k.candle_cluster(Vector3(px1 - 0.45, y, pz0 + 0.5), 4, 0.15, _rng)
 	k.candle_cluster(Vector3(px1 - 0.45, y, pz1 - 0.5), 3, 0.15, _rng)
@@ -512,13 +522,15 @@ func _east(k: OssKit) -> void:
 func _west(k: OssKit) -> void:
 	var y := D
 	k.block("floor", Vector3(W_PLAT.end.x, y - 0.5, -85.2), Vector3(DRUM.x - DRUM_R + 0.2, y, -82.8))
+	Bays.flag_rect(k, "floor", W_PLAT.end.x, DRUM.x - DRUM_R + 0.2, -85.2, -82.8, y)
 	for s: float in [-1.0, 1.0]:
-		k.parapet("stone", Vector3(W_PLAT.end.x, y, -84.0 + s * 1.05), Vector3(DRUM.x - DRUM_R - 0.2, y, -84.0 + s * 1.05), 0.8, 0.25)
+		Bays.parapet_run(k, "stone", Vector3(W_PLAT.end.x, y, -84.0 + s * 1.05), Vector3(DRUM.x - DRUM_R - 0.2, y, -84.0 + s * 1.05), 0.8, 0.25)
 	k.block("floor", Vector3(W_PLAT.position.x, y - 0.5, W_PLAT.position.y), Vector3(W_PLAT.end.x, y, W_PLAT.end.y))
-	k.parapet("stone", Vector3(W_PLAT.position.x + 0.15, y, W_PLAT.position.y + 0.2), Vector3(W_PLAT.position.x + 0.15, y, W_PLAT.end.y), 0.9, 0.3)
-	k.parapet("stone", Vector3(W_PLAT.position.x, y, W_PLAT.end.y - 0.15), Vector3(W_PLAT.end.x, y, W_PLAT.end.y - 0.15), 0.9, 0.3)
-	k.parapet("stone", Vector3(W_PLAT.end.x - 0.15, y, -82.6), Vector3(W_PLAT.end.x - 0.15, y, W_PLAT.end.y), 0.9, 0.3)
-	k.parapet("stone", Vector3(W_PLAT.end.x - 0.15, y, W_PLAT.position.y + 0.4), Vector3(W_PLAT.end.x - 0.15, y, -85.4), 0.9, 0.3)
+	Bays.flag_rect(k, "floor", W_PLAT.position.x, W_PLAT.end.x, W_PLAT.position.y, W_PLAT.end.y, y)
+	Bays.parapet_run(k, "stone", Vector3(W_PLAT.position.x + 0.15, y, W_PLAT.position.y + 0.2), Vector3(W_PLAT.position.x + 0.15, y, W_PLAT.end.y), 0.9, 0.3)
+	Bays.parapet_run(k, "stone", Vector3(W_PLAT.position.x, y, W_PLAT.end.y - 0.15), Vector3(W_PLAT.end.x, y, W_PLAT.end.y - 0.15), 0.9, 0.3)
+	Bays.parapet_run(k, "stone", Vector3(W_PLAT.end.x - 0.15, y, -82.6), Vector3(W_PLAT.end.x - 0.15, y, W_PLAT.end.y), 0.9, 0.3)
+	Bays.parapet_run(k, "stone", Vector3(W_PLAT.end.x - 0.15, y, W_PLAT.position.y + 0.4), Vector3(W_PLAT.end.x - 0.15, y, -85.4), 0.9, 0.3)
 	area.call("_pier", k, 7.4, -82.6, y - 0.5, 1.8)
 	area.call("_pier", k, 12.6, -84.0, y - 0.5, 1.6)
 	# the hoard: a squat vault of dressed stone with a bone-tiled roof
@@ -529,6 +541,8 @@ func _west(k: OssKit) -> void:
 	var h := 3.4
 	var t := 0.7
 	k.block("floor", Vector3(x0, y - 0.6, z0), Vector3(x1, y, z1))
+	Bays.flag_rect(k, "floor", x0, x1, z0, z1, y)
+	Bays.ceil_rect(k, "stone", x0, x1, z0, z1, y + h)
 	area.call("_wall", k, "stone", Vector3(x0, y, z1), Vector3(x1, y, z1), h, t, [{"at": HOARD_DOOR_X - x0, "w": 1.6, "spring": 2.1, "k": 0.8}], Vector3.FORWARD, "stone", true)
 	area.call("_wall", k, "stone", Vector3(x1, y, z1), Vector3(x1, y, z0), h, t, [], Vector3.LEFT, "stone", true)
 	area.call("_wall", k, "stone", Vector3(x1, y, z0), Vector3(x0, y, z0), h, t, [
@@ -572,6 +586,7 @@ func _arena(k: OssKit) -> void:
 		k.quad("stone", c + dn, p1 + dn, p0 + dn, c + dn, Vector3.DOWN)
 		var out := (Vector3(cos(a0), 0, sin(a0)) + Vector3(cos(a1), 0, sin(a1))).normalized()
 		k.quad("stone", p0, p1, p1 + dn, p0 + dn, out)
+	Bays.flag_disc(k, "floor", c, ARENA_R)
 	# parapet with two gaps: north (the bone bridge) and south (the cage walk)
 	var gaps := [atan2(-1.0, 0.45), atan2(1.0, -0.06)]
 	for i in n:
@@ -585,7 +600,7 @@ func _arena(k: OssKit) -> void:
 		var pm := c + Vector3(cos(am), 0, sin(am)) * (ARENA_R - 0.25)
 		if skip or not _arena_rim_free(Vector2(pm.x, pm.z)):
 			continue
-		k.parapet("stone", c + Vector3(cos(a0), 0, sin(a0)) * (ARENA_R - 0.25), c + Vector3(cos(a1), 0, sin(a1)) * (ARENA_R - 0.25), 0.85, 0.35)
+		Bays.parapet_run(k, "stone", c + Vector3(cos(a0), 0, sin(a0)) * (ARENA_R - 0.25), c + Vector3(cos(a1), 0, sin(a1)) * (ARENA_R - 0.25), 0.85, 0.35)
 	area.call("_pier", k, c.x, c.z, c.y - 0.8, 2.6)
 	for a: float in [0.6, 2.2, 3.7]:
 		area.call("_pier", k, c.x + cos(a) * 3.8, c.z + sin(a) * 3.8, c.y - 0.8, 1.4)
@@ -622,7 +637,8 @@ func _arena(k: OssKit) -> void:
 			k.box("dark", c + Vector3(cos(a) * r, 0.006, sin(a) * r), Vector3(0.05, 0.01, 0.6), Basis(Vector3.UP, -a), false, 0.3)
 	# the walk south to the cage
 	k.block("floor", Vector3(14.0, D - 0.5, c.z + ARENA_R - 0.4), Vector3(16.4, D, LIFT_AT.z - 1.2))
-	k.parapet("stone", Vector3(14.15, D, c.z + ARENA_R - 0.2), Vector3(14.15, D, LIFT_AT.z - 1.2), 0.85, 0.3)
+	Bays.flag_rect(k, "floor", 14.0, 16.4, c.z + ARENA_R - 0.4, LIFT_AT.z - 1.2, D)
+	Bays.parapet_run(k, "stone", Vector3(14.15, D, c.z + ARENA_R - 0.2), Vector3(14.15, D, LIFT_AT.z - 1.2), 0.85, 0.3)
 
 
 func _arena_rim_free(p: Vector2) -> bool:

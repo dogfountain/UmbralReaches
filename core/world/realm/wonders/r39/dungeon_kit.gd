@@ -8,6 +8,7 @@ extends RefCounted
 ## No class_name: preload by path.
 
 const WK := preload("res://core/world/realm/wonders/r39/wonder_kit.gd")
+const WestKit := preload("res://core/world/realm/west_marches_kit.gd")
 const Dress := preload("res://core/world/realm/wonders/r39/wonder_dress.gd")
 
 const T := 0.8                          ## wall thickness
@@ -73,6 +74,97 @@ static func module(n: String) -> ArrayMesh:
 			inst.free()
 		_mods["_loaded"] = true
 	return _mods.get(n) as ArrayMesh
+
+
+## A parapet run a -> b (the kit's parapet: wall and posts) as coursed ParapetBay pieces: the kit lays its solids with the visual off.
+static func parapet_run(k: OssKit, key: String, a: Vector3, b: Vector3, h := 1.0, t := 0.35) -> void:
+	var m := module("ParapetBay")
+	k.visual = false
+	k.parapet(key, a, b, h, t)
+	k.visual = true
+	if m == null:
+		k.parapet(key, a, b, h, t)
+		return
+	var d := b - a
+	var along := Vector3(d.x, 0.0, d.z).normalized()
+	var n := maxi(1, roundi(d.length()))
+	var bas := Basis(along * (d.length() / float(n)), Vector3.UP * (h / 1.0), along.cross(Vector3.UP).normalized() * (t / 0.3))
+	for i in n:
+		k.append_mesh(key, m, Transform3D(bas, a.lerp(b, (float(i) + 0.5) / float(n)) + Vector3.UP * (h * 0.5)))
+
+
+## Worn flags over a floor rectangle (x0..x1, z0..z1, top at y): 2 m tiles stretched to fit, skipping any that overlap `hole` (xz).
+static func flag_rect(k: OssKit, key: String, x0: float, x1: float, z0: float, z1: float, y: float, hole := Rect2()) -> void:
+	var m := module("FloorFlag")
+	if m == null:
+		return
+	var nx := maxi(1, roundi((x1 - x0) / 2.0))
+	var nz := maxi(1, roundi((z1 - z0) / 2.0))
+	var sx := (x1 - x0) / float(nx)
+	var sz := (z1 - z0) / float(nz)
+	for i in nx:
+		for j in nz:
+			var c := Vector2(x0 + (float(i) + 0.5) * sx, z0 + (float(j) + 0.5) * sz)
+			if hole.size != Vector2.ZERO and Rect2(c - Vector2(sx, sz) * 0.5, Vector2(sx, sz)).intersects(hole):
+				continue
+			k.append_mesh(key, m, Transform3D(Basis(Vector3.RIGHT * (sx * 0.5), Vector3.UP, Vector3.BACK * (sz * 0.5)), Vector3(c.x, y - 0.058, c.y)))
+
+
+## Worn flags over a round floor (centre c, radius r): tiles whose centres lie within r - 1.
+static func flag_disc(k: OssKit, key: String, c: Vector3, r: float) -> void:
+	var m := module("FloorFlag")
+	if m == null:
+		return
+	var x := -r
+	while x < r:
+		var z := -r
+		while z < r:
+			if Vector2(x + 1.0, z + 1.0).length() <= r - 1.0:
+				k.append_mesh(key, m, Transform3D(Basis.IDENTITY, Vector3(c.x + x + 1.0, c.y - 0.058, c.z + z + 1.0)))
+			z += 2.0
+		x += 2.0
+
+
+## Ribbed vault bays (CeilBay) under a roof slab over the rectangle x0..x1, z0..z1, underside at y (the slab is the caller's).
+static func ceil_rect(k: OssKit, key: String, x0: float, x1: float, z0: float, z1: float, y: float) -> void:
+	var m := module("CeilBay")
+	if m == null:
+		return
+	var nx := maxi(1, roundi((x1 - x0) / 2.0))
+	var nz := maxi(1, roundi((z1 - z0) / 2.0))
+	var sx := (x1 - x0) / float(nx)
+	var sz := (z1 - z0) / float(nz)
+	for i in nx:
+		for j in nz:
+			k.append_mesh(key, m, Transform3D(Basis(Vector3.RIGHT * (sx * 0.5), Vector3.UP, Vector3.BACK * (sz * 0.5)), Vector3(x0 + (float(i) + 0.5) * sx, y, z0 + (float(j) + 0.5) * sz)))
+
+
+## A modelled shell glb stood under `parent` at `at` (WestKit's set materials).
+static func place(parent: Node3D, file: String, at: Vector3) -> Node3D:
+	return WestKit.place(parent, file, Transform3D(Basis.IDENTITY, at), {})
+
+
+## Run `f(k)` (a builder that lays kit boxes) with the kit's visual off: its solids, skulls and candles stay, its drawn faces are a model's.
+static func quiet(k: OssKit, f: Callable) -> void:
+	k.visual = false
+	f.call(k)
+	k.visual = true
+
+
+## Worn flags over a floor annulus r0..r1 about c (tiles on a 2 m grid whose centres lie in it) within the sector a0..a1 (rad, a1 - a0 <= TAU).
+static func flag_annulus(k: OssKit, c: Vector3, r0: float, r1: float, a0 := 0.0, a1 := TAU) -> void:
+	var m := module("FloorFlag")
+	if m == null:
+		return
+	var x := -r1
+	while x < r1:
+		var z := -r1
+		while z < r1:
+			var r := Vector2(x + 1.0, z + 1.0).length()
+			if r >= r0 and r <= r1 and (a1 - a0 >= TAU - 0.01 or fposmod(atan2(z + 1.0, x + 1.0) - a0, TAU) < a1 - a0):
+				k.append_mesh("floor", m, Transform3D(Basis.IDENTITY, c + Vector3(x + 1.0, -0.058, z + 1.0)))
+			z += 2.0
+		x += 2.0
 
 
 ## Any plain wall box (centre, size (along, height, thickness), basis (along, up, across)) as coursed bays: the kit lays its solid with the visual off.
