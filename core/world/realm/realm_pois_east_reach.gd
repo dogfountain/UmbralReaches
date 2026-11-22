@@ -352,6 +352,8 @@ static func _cairn_field(holder: Node3D, space: PhysicsDirectSpaceState3D) -> in
 			continue
 		var s := rng.randf_range(0.7, 1.35) * (1.6 if rng.randf() < 0.08 else 1.0)
 		var y := RealmLayout.ground(space, q.x, q.y)
+		for a in 4:                                         # a heap rests on the lowest ground under it (a slope showed a gap under it)
+			y = minf(y, RealmLayout.ground(space, q.x + cos(TAU * float(a) / 4.0) * 0.9 * s, q.y + sin(TAU * float(a) / 4.0) * 0.9 * s))
 		var key := Vector3i(floori(q.x / 64.0), floori(q.y / 64.0), rng.randi_range(0, shapes.size() - 1))
 		if not cells.has(key):
 			cells[key] = []

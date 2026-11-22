@@ -413,9 +413,9 @@ def salt_mound():
     """A heaped mound as big as a cart house: 8 x 6 m, 3.6 m high, with two smaller heaps against it and a shovel left in."""
     CURRENT[0] = "salt_mound"
     mb = MB("Salt_Mound")
-    mb.blob((0, -0.8, 0), (4.0, 4.4, 3.2), "salt", seed=11)               # sunk 0.8 m: a heap sits in the ground, not on a slope's high side
-    mb.blob((2.6, -0.8, 1.4), (2.2, 2.5, 1.9), "salt", seed=14)
-    mb.blob((-2.4, -0.8, -1.4), (2.0, 2.3, 1.7), "salt", seed=17)
+    mb.blob((0, -1.4, 0), (4.0, 5.0, 3.2), "salt", seed=11)               # sunk 0.8 m: a heap sits in the ground, not on a slope's high side
+    mb.blob((2.6, -1.4, 1.4), (2.2, 3.1, 1.9), "salt", seed=14)
+    mb.blob((-2.4, -1.4, -1.4), (2.0, 2.9, 1.7), "salt", seed=17)
     beam(mb, (1.0, 2.6, 1.5), (1.7, 4.3, 2.8), 0.07, 0.07, "timber")
     mb.box((1.0, 2.5, 1.45), (0.5, 0.05, 0.4), "iron", rot=(0.5, 0, 0))
     COL["salt_mound"] = [[0, 1.5, 0, 6.6, 3.0, 5.4, 0, 0, 0]]
