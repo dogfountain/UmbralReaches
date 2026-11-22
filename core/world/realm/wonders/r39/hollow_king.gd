@@ -11,11 +11,19 @@ extends RefCounted
 ##   - the stair: 30 short flights wind round the trunk from the door to a deck in the fork (railed, 30 m up);
 ##     the deck is ringed with a rail, carries a cresset fire and a chest, and looks over the whole Southwood
 ##   - the crown: nine limbs, forked and drooping, hung with lanterns (lit glass on iron wire)
-## One site (WK.find_any in the Southwood), levelled by a terrace so the houses stand flat; every piece is the kit's
-## (one mesh per material, collision from the faces); about 1.4k boxes' worth of triangles, built once.
+## One site (WK.find_any in the Southwood), levelled by a terrace so the houses stand flat.
+## Modelled (22 Nov): the trunk, roots and crown are ONE sculpt (art/models/wonder_hollow_king.glb, tools/blender/wonder_hollow_king.py:
+## fissured bark, buttress roots gripping the terrace, the hollow and its door, the forked crown, its own HollowKing-colonly); the root
+## houses, stair flights with their rails, landings, the deck's boards, the cresset and the lanterns are props (tools/blender/
+## hollow_king_props.py -> art/models/props/hk_*.glb). The kit keeps what is walked on (its colliders for the hall's wall and floor, the roots, the
+## flights, landings, deck and the houses are unchanged, their visuals off where a model stands: kit.visual), the hall's floor, the lit windows,
+## the fires, lamps, chests and the dressing.
 
 const WK := preload("res://core/world/realm/wonders/r39/wonder_kit.gd")
 const Dress := preload("res://core/world/realm/wonders/r39/wonder_dress.gd")
+const LitGlass := preload("res://core/world/lit_glass.gd")
+const BODY := "wonder_hollow_king.glb"
+const RUN := 4.6                        ## the stair flight model's run (hk_flight_*.glb)
 
 const CANDS := [Vector2(170.0, 340.0), Vector2(130.0, 352.0), Vector2(214.0, 350.0), Vector2(150.0, 298.0), Vector2(236.0, 316.0)]
 const RAD := 26.0
@@ -61,8 +69,9 @@ func _run(root: Node) -> void:
 		_roots()
 		_houses()
 		_stair()
-		_crown()
 		_dress()
+	_skin(k.model(BODY, Transform3D(Basis.IDENTITY, Vector3(c.x, gy, c.y))))
+	_models()                                                                # (outside the cached part: the models are placed on every build)
 	var n: int = k.commit()
 	var hp: Array[Vector3] = [_p(0.0, 0.0, 0.0) + Vector3(-5.5, 0.2, -5.5), _p(0.0, 0.0, 0.0) + Vector3(5.5, 8.0, 5.5)]
 	WK.acoustic(hp, "cave", "hollow")
@@ -75,6 +84,7 @@ func _run(root: Node) -> void:
 func _trunk() -> void:
 	var door := atan2(-cos(DOOR), -sin(DOOR))
 	var gap := Vector2(door - 0.2, door + 0.2)
+	k.kit.visual = false                                      # the sculpt is the bark (its own colliders serve the shaft); the kit keeps the hall's wall, ceiling and frame as colliders
 	var ys := [-3.0, 0.0, 3.0, 5.4, 10.0, 20.0, 30.0, 38.0, 44.0]
 	for i in ys.size() - 1:
 		var y0: float = ys[i]
@@ -82,22 +92,23 @@ func _trunk() -> void:
 		var r0 := _r(maxf(y0, 0.0))
 		var r1 := _r(y1)
 		var low := y1 <= 5.4
-		k.tube("bark", _p(0.0, 0.0, y0), _p(0.0, 0.0, y1), r0, r1, 12, not low, 0.85 + 0.1 * float(i % 3), gap if low and y0 >= 0.0 else Vector2(1.0, -1.0), i == ys.size() - 2, -PI / 12.0)
+		k.tube("bark", _p(0.0, 0.0, y0), _p(0.0, 0.0, y1), r0, r1, 12, false, 0.85 + 0.1 * float(i % 3), gap if low and y0 >= 0.0 else Vector2(1.0, -1.0), i == ys.size() - 2, -PI / 12.0)
 	# the hollow: an inner shell, a floor, a ceiling; the doorway's frame
 	k.tube("bark", _p(0.0, 0.0, 0.0), _p(0.0, 0.0, 5.4), 6.1, 5.6, 12, true, 0.55, gap, false, -PI / 12.0, true)
-	k.disc("wood_big", _p(0.0, 0.0, 0.3), 6.2, 12, true, true, 0.8)
 	k.disc("bark", _p(0.0, 0.0, 5.4), 5.6, 12, false, true, 0.5)
 	for s: float in [-1.0, 1.0]:
 		var ja := DOOR + s * 0.27
 		k.beam("wood_big", _p(ja, 7.3, 0.2), _p(ja, 7.3, 5.4), 0.9, 0.9, true, 0.9)
 	k.beam("wood_big", _p(DOOR - 0.27, 7.3, 5.4), _p(DOOR + 0.27, 7.3, 5.4), 1.0, 1.0, true, 0.9)
-	# inside: seats of root, a fire, the chest, lamps
+	# inside: seats of root (the sculpt's), a fire, the chest, lamps
 	for i in 5:
 		var a := 1.1 + 0.85 * float(i)
 		if absf(wrapf(a - DOOR, -PI, PI)) < 0.8:
 			continue
 		var sp := _p(a, 4.6, 0.3)
 		k.kit.box("bark", sp + Vector3.UP * 0.4, Vector3(1.6, 0.8, 1.1), Basis(Vector3.UP, -a), true, 0.9)
+	k.kit.visual = true
+	k.disc("wood_big", _p(0.0, 0.0, 0.3), 6.2, 12, true, true, 0.8)      # the hall's floor stays the kit's
 	k.fire(_p(0.0, 0.0, 0.5), 1.0, 2.2)
 	k.kit.box("dark", _p(0.0, 0.0, 0.5) + Vector3.DOWN * 0.1, Vector3(1.8, 0.4, 1.8), Basis.IDENTITY, false, 0.5)
 	k.lamp(_p(0.0, 0.0, 3.8), Color(1.0, 0.66, 0.36), 1.6, 9.0)
@@ -107,6 +118,7 @@ func _trunk() -> void:
 # --- roots and houses -----------------------------------------------------------------------------------
 
 func _roots() -> void:
+	k.kit.visual = false                                      # the roots are the sculpt's; the kit's buttresses stay as the colliders the stair was connection-checked against
 	for i in 8:
 		var a := float(i) * PI * 0.25 + PI * 0.125
 		var rr := 1.0 + 0.12 * sin(float(i) * 2.3)
@@ -118,6 +130,7 @@ func _roots() -> void:
 			k.tube("bark", pts[j] as Vector3, pts[j + 1] as Vector3, float(rad[j]), float(rad[j + 1]), 6, j == 0, 0.8 + 0.1 * float(j))
 		# a thinner root creeping on along the ground
 		k.tube("bark", pts[3] as Vector3, _p(a + 0.25, 22.0, -0.8), 0.6, 0.15, 5, false, 0.75)
+	k.kit.visual = true
 
 
 ## Four walk-in houses between the roots: a planked box 5 x 4.2 and 2.6 high, a pitched roof, a doorway on the
@@ -133,23 +146,24 @@ func _houses() -> void:
 		var hw := 2.5
 		var hd := 2.1
 		var wh := 2.7
-		# floor, back wall (toward the trunk), side walls, the front wall with a door gap
+		# the house is a model (hk_house.glb); the kit keeps its colliders: floor, back wall, side walls, the front wall with a door gap, the lintel, the roof
+		k.kit.visual = false
 		k.kit.box("wood_big", cen + Vector3.UP * -0.05, Vector3(hw * 2.0 + 0.6, 0.4, hd * 2.0 + 0.6), b, true, 0.85)      # (connection check: its top stood 0.54 m over the terrace, more than a step; now 0.15)
 		k.kit.box("wood_big", cen - out * hd + Vector3.UP * (wh * 0.5 + 0.15), Vector3(hw * 2.0, wh, 0.3), b, true, 0.95)
 		for s: float in [-1.0, 1.0]:
 			k.kit.box("wood_big", cen + side * (s * hw) + Vector3.UP * (wh * 0.5 + 0.15), Vector3(0.3, wh, hd * 2.0), b, true, 0.95)
 			k.kit.box("wood_big", cen + out * hd + side * (s * (hw * 0.5 + 0.45)) + Vector3.UP * (wh * 0.5 + 0.15), Vector3(hw - 0.9, wh, 0.3), b, true, 0.95)
+			k.kit.visual = true
 			k.window(cen + side * (s * (hw + 0.17)) + Vector3.UP * 1.1, out, side * s, 1.0, 1.0)
+			k.kit.visual = false
 		k.kit.box("wood_big", cen + out * hd + Vector3.UP * (wh + 0.05), Vector3(1.8, 0.6, 0.35), b, true, 0.9)
-		# the roof: two planes meeting over the ridge, and gable plates
+		# the roof's colliders: two planes meeting over the ridge (the model's pitched slate)
 		for s: float in [-1.0, 1.0]:
-			var tilt := Basis(out, s * 0.62) * b
+			var tilt := Basis(out, -s * 0.62) * b
 			k.kit.box("slate", cen + side * (s * hw * 0.5) + Vector3.UP * (wh + 0.9), Vector3(hw * 1.25, 0.22, hd * 2.0 + 0.8), tilt, true, 0.85)
-		k.kit.box("wood_big", cen + Vector3.UP * (wh + 1.4), Vector3(0.3, 0.3, hd * 2.0 + 0.9), b, false, 0.8)
+		k.kit.visual = true
 		var lit := cen + Vector3.UP * 1.7
 		k.lamp(lit, Color(1.0, 0.68, 0.38), 1.3, 8.0)
-		k.kit.lantern(cen + out * (hd + 0.45) + Vector3.UP * (wh + 0.1) + side * 1.1, Vector3(0.22, 0.34, 0.22), b)
-		k.kit.box("iron", cen + out * (hd + 0.45) + Vector3.UP * (wh + 0.3) + side * 1.1, Vector3(0.04, 0.4, 0.04), b, false, 0.7)
 		if i == 1:
 			k.chest("hollow_king_house", "wood", cen + Vector3.UP * 0.4 - out * (hd - 0.9) + side * 1.2, a, {"grave_ash": 9, "grave_iron": 1})
 		# a path of flat stones from the door to the trunk's door side
@@ -159,35 +173,45 @@ func _houses() -> void:
 
 # --- the stair ------------------------------------------------------------------------------------------
 
-func _stair() -> void:
+## The flights' geometry: [{p0, p1, a0, a1, out}] (out = the rail's side) and the height the stair ends at (the deck's).
+func _flights() -> Array:
+	var out_l: Array = []
 	var th0 := PI * 0.25
 	var y := 0.3
-	var flights := 28
 	var dth := PI / 6.0
-	for i in flights:
+	for i in 28:
 		var a0 := th0 + dth * float(i)
 		var a1 := a0 + dth
 		var y1 := y + 1.08
-		var ra := _r(y) + 2.3
-		var rb := _r(y1) + 2.3
-		var p0 := _p(a0, ra, y)
-		var p1 := _p(a1, rb, y1)
-		k.kit.stairs("wood_big", p0, p1, 2.4, 3, p0.y - 0.9)
-		# a square landing where each flight turns into the next: two flights 30 degrees apart touch only at a point, and the
-		# navigation mesh (the walker) found every flight an island (connection check)
-		k.kit.box("wood_big", p1 + Vector3.DOWN * 0.16, Vector3(2.6, 0.32, 2.6), Basis(Vector3.UP, -(a0 + a1) * 0.5), true, 0.9)
-		# rail on the outer edge, with a post at the joint
+		var p0 := _p(a0, _r(y) + 2.3, y)
+		var p1 := _p(a1, _r(y1) + 2.3, y1)
 		var dir := Vector3(p1.x - p0.x, 0.0, p1.z - p0.z).normalized()
 		var side := dir.cross(Vector3.UP)
 		var oo := Vector3(cos(a0), 0.0, sin(a0))
-		var out_s := side if side.dot(oo) > 0.0 else -side
-		k.beam("wood_big", p0 + out_s * 1.25 + Vector3.UP * 1.0, p1 + out_s * 1.25 + Vector3.UP * 1.0, 0.12, 0.12, true, 0.85)
-		k.kit.box("wood_big", p1 + out_s * 1.25 + Vector3.UP * 0.55, Vector3(0.16, 1.1, 0.16), Basis.IDENTITY, false, 0.8)
-		if i % 4 == 3:
-			k.lamp(p1 + out_s * 1.4 + Vector3.UP * 1.4, Color(1.0, 0.66, 0.34), 0.9, 6.5)
-			k.kit.lantern(p1 + out_s * 1.4 + Vector3.UP * 1.25, Vector3(0.24, 0.32, 0.24), Basis.IDENTITY)
+		out_l.append({"p0": p0, "p1": p1, "a0": a0, "a1": a1, "out": side if side.dot(oo) > 0.0 else -side, "i": i})
 		y = y1
-	# the deck in the fork: a 12-gon ring of boards round the trunk at the stair's last height, railed
+	return out_l
+
+
+func _stair() -> void:
+	var y := 0.3 + 28.0 * 1.08
+	# the flights, landings and rails are models (_models); the kit keeps their colliders (the smooth ramp under each flight, the landing, the rail beams)
+	k.kit.visual = false
+	for f: Dictionary in _flights():
+		var p0: Vector3 = f.p0
+		var p1: Vector3 = f.p1
+		var out_s: Vector3 = f.out
+		k.kit.stairs("wood_big", p0, p1, 2.4, 3, p0.y - 0.9)
+		# a square landing where each flight turns into the next: two flights 30 degrees apart touch only at a point, and the
+		# navigation mesh (the walker) found every flight an island (connection check)
+		k.kit.box("wood_big", p1 + Vector3.DOWN * 0.16, Vector3(2.6, 0.32, 2.6), Basis(Vector3.UP, -(float(f.a0) + float(f.a1)) * 0.5), true, 0.9)
+		# rail on the outer edge, with a post at the joint
+		k.beam("wood_big", p0 + out_s * 1.25 + Vector3.UP * 1.0, p1 + out_s * 1.25 + Vector3.UP * 1.0, 0.12, 0.12, true, 0.85)
+		if int(f.i) % 4 == 3:
+			k.kit.visual = true
+			k.lamp(p1 + out_s * 1.4 + Vector3.UP * 1.4, Color(1.0, 0.66, 0.34), 0.9, 6.5)
+			k.kit.visual = false
+	# the deck in the fork: a 12-gon ring of boards round the trunk at the stair's last height, railed (models: _models)
 	var dy := y
 	var rd := _r(dy)
 	for i in 12:
@@ -195,41 +219,81 @@ func _stair() -> void:
 		var deg := fposmod(rad_to_deg(a), 360.0)
 		if deg > 100.0 and deg < 160.0:
 			continue                              # the stair arrives here: the boards start where it ends
-		var mid := _p(a, rd + 1.5, dy - 0.15)
-		var bs := Basis(Vector3.UP, -a - PI * 0.5)
-		k.kit.box("wood_big", mid, Vector3(5.6, 0.3, 3.4), bs, true, 0.92)
-		var rim := _p(a, rd + 3.3, dy + 0.5)
-		k.kit.box("wood_big", rim, Vector3(3.0, 0.14, 0.14), bs, false, 0.8)
-		k.kit.box("wood_big", rim + Vector3.DOWN * 0.25, Vector3(0.16, 1.0, 0.16), Basis.IDENTITY, false, 0.8)
+		k.kit.box("wood_big", _p(a, rd + 1.5, dy - 0.15), Vector3(5.6, 0.3, 3.4), Basis(Vector3.UP, -a - PI * 0.5), true, 0.92)
 	var cx := _p(PI * 0.5, rd + 1.5, dy)
 	k.kit.box("iron", cx + Vector3.UP * 0.35, Vector3(1.8, 0.7, 1.8), Basis.IDENTITY, true, 0.7)
+	k.kit.visual = true
 	k.fire(cx + Vector3.UP * 0.8, 2.4, 3.6)
 	k.chest("hollow_king_crown", "reliquary", _p(PI * 1.5, rd + 1.5, dy + 0.15), -PI * 0.5, {"grave_ash": 26, "grave_iron": 4, "relic_fragment": 3})
 
 
-# --- the crown ------------------------------------------------------------------------------------------
-
-func _crown() -> void:
-	var top := _p(0.0, 0.0, 44.0)
+## The model placements, the kit's own (the stair's flights, landings, the deck's boards, the houses, the lanterns).
+func _models() -> void:
+	var angs := [PI * 0.5, PI, PI * 1.25, PI * 1.75]
+	for i in 4:
+		var a: float = float(angs[i])
+		var cen := _p(a, 15.0 + float(i % 2) * 2.0, 0.0)
+		var out := Vector3(cos(a), 0.0, sin(a))
+		var side := out.cross(Vector3.UP)
+		var b := Basis(side, Vector3.UP, out)
+		_prop("hk_house.glb", Transform3D(b, cen))
+		_prop("hk_lantern.glb", Transform3D(b.scaled(Vector3(0.733, 0.85, 0.733)), cen + out * 2.55 + Vector3.UP * 2.8 + side * 1.1))
+	for f: Dictionary in _flights():
+		var p0: Vector3 = f.p0
+		var p1: Vector3 = f.p1
+		var out_s: Vector3 = f.out
+		var run := Vector3(p1.x - p0.x, 0.0, p1.z - p0.z)
+		var dir := run.normalized()
+		var side := dir.cross(Vector3.UP)
+		var file := "hk_flight_r.glb" if out_s.dot(side) > 0.0 else "hk_flight_l.glb"
+		_prop(file, Transform3D(Basis(side, Vector3.UP, dir * (run.length() / RUN)), p0))
+		_prop("hk_landing.glb", Transform3D(Basis(Vector3.UP, -(float(f.a0) + float(f.a1)) * 0.5), p1))
+		if int(f.i) % 4 == 3:
+			_prop("hk_lantern.glb", Transform3D(Basis.IDENTITY.scaled(Vector3(0.8, 0.8, 0.8)), p1 + out_s * 1.4 + Vector3.UP * 1.25))
+	var dy := 0.3 + 28.0 * 1.08
+	var rd := _r(dy)
+	for i in 12:
+		var a := TAU * float(i) / 12.0
+		var deg := fposmod(rad_to_deg(a), 360.0)
+		if deg > 100.0 and deg < 160.0:
+			continue
+		_prop("hk_deck.glb", Transform3D(Basis(Vector3.UP, -a - PI * 0.5), _p(a, rd + 1.5, dy - 0.15)))
+	_prop("hk_cresset.glb", Transform3D(Basis.IDENTITY, _p(PI * 0.5, rd + 1.5, dy)))
 	for i in 9:
 		var a := TAU * float(i) / 9.0 + 0.3
 		var h0 := 30.0 + 5.0 * float(i % 3)
 		var r0 := _r(h0)
-		var s0 := _p(a, r0 * 0.7, h0)
-		var m1 := _p(a, r0 + 7.0, h0 + 7.0 + 2.0 * float(i % 2))
 		var m2 := _p(a + 0.15, r0 + 15.0 + 3.0 * float(i % 3), h0 + 12.0 + 3.0 * float(i % 2))
 		var m3 := _p(a + 0.3, r0 + 21.0, h0 + 8.0 + 4.0 * float(i % 3))
-		k.tube("bark", s0, m1, 1.5, 1.0, 6, false, 0.8)
-		k.tube("bark", m1, m2, 1.0, 0.55, 6, false, 0.85)
-		k.tube("bark", m2, m3, 0.55, 0.12, 5, false, 0.9)
-		var fk := m1 + (m2 - m1) * 0.5
-		k.tube("bark", fk, fk + Vector3(cos(a - 0.7), 0.5, sin(a - 0.7)) * 6.0, 0.5, 0.1, 5, false, 0.85)
-		# lanterns hung from the limbs on wire: lit glass, a light each third
 		var hang := m2 + (m3 - m2) * 0.4
-		k.kit.box("iron", hang + Vector3.DOWN * 1.1, Vector3(0.03, 2.2, 0.03), Basis.IDENTITY, false, 0.6)
-		k.kit.lantern(hang + Vector3.DOWN * 2.35, Vector3(0.34, 0.46, 0.34), Basis(Vector3.UP, a))
-		# (light scan: the three crown lamps at 41-43 m lit only air, nothing within 9 m: the lantern's own glass is the source)
-	k.tube("bark", _p(0.0, 0.0, 40.0), top + Vector3.UP * 5.0, 2.6, 0.3, 8, false, 0.85)
+		# lanterns hung from the limbs on wire: lit glass (light scan: the lantern's own glass is the source)
+		_prop("hk_wire.glb", Transform3D(Basis.IDENTITY, hang))
+		_prop("hk_lantern.glb", Transform3D(Basis(Vector3.UP, a).scaled(Vector3(1.133, 1.15, 1.133)), hang + Vector3.DOWN * 2.35))
+
+
+func _prop(file: String, xf: Transform3D) -> void:
+	var root := k.model("props/" + file, xf)
+	_glass(root)
+
+
+## The sculpt's bark takes the kit's bark material; a lantern's `lampglass` the realm's lit glass.
+func _skin(root: Node3D) -> void:
+	if root == null:
+		return
+	for n in root.find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		if String(mi.name).contains("__bark"):
+			mi.material_override = OssKit.mat("bark")
+
+
+func _glass(root: Node3D) -> void:
+	if root == null:
+		return
+	for n in root.find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		if String(mi.name).contains("__lampglass"):
+			mi.material_override = LitGlass.mat("lamp")
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 # --- secondary forms -----------------------------------------------------------------------------------

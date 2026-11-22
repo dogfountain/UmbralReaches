@@ -14,7 +14,10 @@ extends RefCounted
 ## Each has a mouth marked by two flanking boulders (RockKit) and rubble, is a discovery (world_poi) and sets group `cave`
 ## with `find_at`. Positions: found by sampling the Far Reaches and the old valley's wild ground 60+ m off every way and
 ## 90 m apart (WK.find_any); each cave fades at 110 m, its meshes carry LODs when large. Build-time only.
-## No class_name.
+## Modelled (22 Nov): each cave's interior is one sculpt (art/models/wonder_cave_<i>.glb, tools/blender/wonder_caves.py: the three chambers and
+## their doorways as an irregular cavity, stalactites, stalagmites and rubble heaps, with its own collision) and the mouth an outcrop with a rock arch
+## over the stair's head (wonder_cave_mouth.glb) in place of the two boulders; the kit keeps the stair and its trench, the floor slabs (the walked
+## ground and its colliders), the pool, the dressing, fires, chests and lights. No class_name.
 
 const SELF := "res://core/world/realm/wonders/r39/caves.gd"
 const WK := preload("res://core/world/realm/wonders/r39/wonder_kit.gd")
@@ -22,6 +25,7 @@ const DK := preload("res://core/world/realm/wonders/r39/dungeon_kit.gd")
 const Dress := preload("res://core/world/realm/wonders/r39/wonder_dress.gd")
 const RockKit := preload("res://core/world/realm/rock_kit.gd")
 const Plan := preload("res://core/world/realm/wonders/r39/wonder_plan.gd")
+const ROOMS := [[-4.5, 4.5, 0.0, 9.0, 4.4], [-8.0, 8.0, 9.8, 25.0, 5.6], [-5.5, 5.5, 25.8, 36.0, 5.2]]      ## u0, u1, v0, v1, height: the chambers the sculpt follows
 
 const NAMES := ["The Crystal Grotto", "The Root Cave", "The Bat Cave", "The Drowned Cave", "The Ember Cave", "The Bone Den", "The Fungus Grotto"]
 const LINES := ["a cold light under the heather", "the roots go all the way down", "something lives in the dark and leaves it", "the water came in and stayed",
@@ -175,14 +179,12 @@ func _make(root: Node, i: int, c: Vector2, yaw: float) -> bool:
 	d.k.host.set_meta("threshold_at", d.o)
 	WorldLanes.register_flight("cave_%d" % i, d.o, Vector3(d.o.x + d.fwd.x * d.run, d.yf, d.o.z + d.fwd.z * d.run), 3.2)
 	WK.reserve("cave_mouth_%d" % i, Vector2(d.o.x, d.o.z), Vector2(8.0, 6.0), yaw, d.o.y - 2.0, d.o.y + 6.0)
-	_boulders(d, i)
 	if not d.k.cached(WK.fp(SELF, [i, d.o, d.yf, d.fwd, WK.tsig(c, 30.0)])):
 		_mouth(d, i)
 		d.stair(3.0)
-		d.room(-4.5, 4.5, 0.0, 9.0, 4.4, {"front": true, "gaps_front": [0.0], "gaps_back": [0.0]})
-		d.room(-8.0, 8.0, 9.8, 25.0, 5.6, {"gaps_back": [0.0]})
-		d.room(-5.5, 5.5, 25.8, 36.0, 5.2, {})
+		_floors(d)
 		_dress(d, i)
+	_models(d, i)                                                          # (outside the cached part: the models are placed on every build)
 	d.k.host.set_meta("find_at", d.p(0.0, 0.3, 33.0))
 	var n: int = d.k.commit(110.0)
 	d.zone(-8.0, 8.0, 0.0, 36.0, 5.8, "cave", "hollow" if i == 1 else "cave")
@@ -190,17 +192,25 @@ func _make(root: Node, i: int, c: Vector2, yaw: float) -> bool:
 	return true
 
 
-## The mouth's two flanking boulders (real rocks, with collision: never cached, built each time).
-func _boulders(d, i: int) -> void:
-	for s: float in [-1.0, 1.0]:
-		var p: Vector3 = d.o + d.side * (s * 4.2) + d.fwd * 1.5
-		var mesh := RockKit.boulder(i * 2 + int(s > 0.0), Vector3(4.6, 3.4, 3.8), "mossy")
-		# the boulder rests on the lowest ground under its 4.6 m footprint (grounding check: on the hillside of a cave's mouth its
-		# downhill side hung 0.9-1.5 m)
-		var gl := WK.h(p.x, p.z)
-		for q: Vector2 in [Vector2(2.3, 0.0), Vector2(-2.3, 0.0), Vector2(0.0, 1.9), Vector2(0.0, -1.9), Vector2(1.6, 1.3), Vector2(-1.6, -1.3), Vector2(1.6, -1.3), Vector2(-1.6, 1.3)]:
-			gl = minf(gl, WK.h(p.x + q.x, p.z + q.y))
-		RockKit.spawn(d.k.host, mesh, Transform3D(Basis(Vector3.UP, float(i) + s), Vector3(p.x, gl - 1.2, p.z)))
+## The walked ground: each chamber's floor slab as the kit lays it (its top is the floor, the doorways between the chambers lie on the slabs'
+## overlap); the walls and ceilings are the sculpt's, with its own collision.
+func _floors(d) -> void:
+	for r: Array in ROOMS:
+		d.count.rooms += 1
+		d.blk(d.floor_key, float(r[0]) - d.T, float(r[1]) + d.T, float(r[2]) - d.T, float(r[3]) + d.T, -0.6, -0.0013 * float(d.count.rooms), 0.9)
+
+
+## The cave's sculpt and the mouth's outcrop (frames: DungeonKit's u / y / v; the model's x is turned to -side so the transform stays a rotation).
+func _models(d, i: int) -> void:
+	var tint := "cave_moss" if i in [1, 6] else "cave"
+	var inner: Node3D = d.k.model("wonder_cave_%d.glb" % i, Transform3D(Basis(-d.side, Vector3.UP, d.fwd), d.p(0.0, 0.0, 0.0)))
+	var outer: Node3D = d.k.model("wonder_cave_mouth.glb", Transform3D(Basis(-d.side, Vector3.UP, d.fwd), d.o))
+	for root: Node3D in [inner, outer]:
+		if root == null:
+			continue
+		for n in root.find_children("*", "MeshInstance3D", true, false):
+			if String(n.name).contains("__rock"):
+				(n as MeshInstance3D).material_override = OssKit.mat(tint if root == inner else "cave")
 
 
 ## The mouth's rubble and hanging moss (kit geometry: cached with the rest).
@@ -211,6 +221,7 @@ func _mouth(d, _i: int) -> void:
 
 func _stalks(d, rooms: Array, n: int) -> void:
 	var rng: RandomNumberGenerator = d.k.rng
+	d.k.kit.visual = false                  # (the sculpt carries the stalactites; the draws stay so the dressing after them stands where it did)
 	for r: Array in rooms:
 		var u0: float = r[0]
 		var u1: float = r[1]
@@ -225,6 +236,7 @@ func _stalks(d, rooms: Array, n: int) -> void:
 			if rng.randf() < 0.6:
 				var l2 := rng.randf_range(0.4, 1.4)
 				d.k.tube("cave", d.p(u + 0.8, 0.0, v + 0.5), d.p(u + 0.8, l2, v + 0.5), 0.3, 0.03, 5, false, rng.randf_range(0.7, 1.0))
+	d.k.kit.visual = true
 
 
 func _crystals(d, cols: Array, n: int, lamps: int) -> void:

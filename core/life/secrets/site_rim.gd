@@ -14,6 +14,9 @@ extends RefCounted
 const GroundedKit := preload("res://core/world/realm/lore/grounded_kit.gd")
 const Kit := preload("res://core/life/secrets/kit.gd")
 const State := preload("res://core/life/secrets/state.gd")
+const WestKit := preload("res://core/world/realm/west_marches_kit.gd")
+## The tower's pier heights (site_rim.gd _bells and ss_tower.glb share them): west, north, south, east; 0 = the doorway.
+const TOWER_H := [[4.0, 5.4, 0.0, 0.0, 5.0, 3.6], [4.4, 6.0, 6.2, 5.6, 6.1, 3.9], [3.2, 4.3, 4.0, 4.5, 3.4, 2.6], [0.9, 1.2, 0.6, 1.1, 0.8, 1.3]]
 
 const TOWER := Vector2(-34.6, -27.0)
 const BELLS := [
@@ -62,10 +65,12 @@ static func build(root: Node, host: Node3D) -> void:
 
 static func _bells(node: Node3D, sp: PhysicsDirectSpaceState3D) -> void:
 	var k := GroundedKit.make()
+	k.set("blocks", true)             # stone and wood boxes are drawn as worn block / plank models (grounded_kit.gd)
 	k.keep_lanes = false
 	var fy := Kit.low(sp, TOWER, 2.4) + 0.05
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 4401
+	k.visual = false                  # ss_tower.glb is the floor, the four ruined walls, the lintel and the quoins; the boxes stay as colliders
 	var h := 2.3
 	k.block("stone", Vector3(TOWER.x - h, fy - 1.0, TOWER.y - h), Vector3(TOWER.x + h, fy + 0.12, TOWER.y + h), true, 0.8)
 	# walls as piers of broken height: west (door), north, south tall; east thrown down
@@ -84,6 +89,7 @@ static func _bells(node: Node3D, sp: PhysicsDirectSpaceState3D) -> void:
 			var hh := tall * rng.randf_range(0.55, 1.0) * (1.0 - absf(t) * 0.35 if not door else 1.0)
 			if n.x > 0.5:
 				hh = rng.randf_range(0.5, tall)
+			hh = float((TOWER_H[walls.find(wd)] as Array)[i])      # (the draws above stay: the rubble after them lies where it did)
 			var pc := c + along * (t * h * 2.0) + Vector3.UP * (hh * 0.5)
 			k.box("stone", pc, Vector3(h * 2.0 / float(pieces) + 0.02, hh, 0.7), Basis(along, Vector3.UP, n), true, rng.randf_range(0.82, 1.0))
 		if door:
@@ -101,7 +107,10 @@ static func _bells(node: Node3D, sp: PhysicsDirectSpaceState3D) -> void:
 		var p2 := TOWER + Vector2(cos(a), sin(a)) * d
 		var g := Kit.gy(sp, p2.x, p2.y)
 		var sz := Vector3(rng.randf_range(0.4, 0.9), rng.randf_range(0.25, 0.5), rng.randf_range(0.3, 0.6))
-		k.box("stone", Vector3(p2.x, g + sz.y * 0.3, p2.y), sz, Basis.from_euler(Vector3(rng.randf_range(-0.5, 0.5), rng.randf() * TAU, rng.randf_range(-0.4, 0.4))), i % 3 == 0, rng.randf_range(0.7, 0.95))
+		var rb2 := Basis.from_euler(Vector3(rng.randf_range(-0.5, 0.5), rng.randf() * TAU, rng.randf_range(-0.4, 0.4)))
+		k.box("stone", Vector3(p2.x, g + sz.y * 0.3, p2.y), sz, rb2, i % 3 == 0, rng.randf_range(0.7, 0.95))
+		WestKit.place(node, "props/lore_rubble_%s_p.glb" % "abcd"[i % 4], Transform3D(rb2 * Basis.from_scale(sz), Vector3(p2.x, g + sz.y * 0.3, p2.y) - rb2 * Vector3(0.0, sz.y * 0.5, 0.0)))
+	k.visual = true
 	# the broken bell-frame: a fallen headstock beam and two snapped uprights
 	var fb := Vector2(-36.9, -26.2)
 	var gb := Kit.gy(sp, fb.x, fb.y)
@@ -114,6 +123,10 @@ static func _bells(node: Node3D, sp: PhysicsDirectSpaceState3D) -> void:
 	k.box("wood", cof + Vector3.UP * 0.28, Vector3(1.0, 0.56, 0.62), Basis.IDENTITY, true, 0.75)
 	k.box("iron", cof + Vector3.UP * 0.3, Vector3(1.04, 0.07, 0.66), Basis.IDENTITY, false, 0.8)
 	k.commit(node, "BellsBody")
+	var tm := WestKit.place(node, "props/ss_tower.glb", Transform3D(Basis.IDENTITY, Vector3(TOWER.x, fy, TOWER.y)))
+	if tm != null:
+		for mi4 in tm.find_children("*", "MeshInstance3D", true, false):
+			(mi4 as GeometryInstance3D).visibility_range_end = 110.0
 	_fade(node, 110.0)
 	var lid := Kit.mi(node, _box_mesh(Vector3(1.04, 0.12, 0.66)), OssKit.mat("wood"), Transform3D(Basis.IDENTITY, cof + Vector3.UP * 0.62), 70.0)
 	var sync_lid := func(animate: bool) -> void:
@@ -188,6 +201,7 @@ static func strike(id: String, tone: String, bell: Node3D) -> void:
 static func _ledge(node: Node3D, sp: PhysicsDirectSpaceState3D) -> void:
 	var k := GroundedKit.make()
 	k.keep_lanes = false
+	k.set("blocks", true)             # stone boxes are drawn as the worn block models (grounded_kit.gd)
 	var xin := WALK_X - WALK_W * 0.5
 	var xout := WALK_X + WALK_W * 0.5
 	# the walk is level, just above the highest ground under its inner edge
@@ -394,6 +408,7 @@ static func _bridge(node: Node3D, sp: PhysicsDirectSpaceState3D) -> void:
 	var south := Vector3(LANDING.x, maxf(ly, Kit.gy(sp, LANDING.x, LANDING.y) + 0.1), LANDING.y - 1.4)
 	# fixed parts: the landing (south) and the windlass posts (north)
 	var k := GroundedKit.make()
+	k.set("blocks", true)             # stone and wood boxes are drawn as worn block / plank models (grounded_kit.gd)
 	k.keep_lanes = false
 	var lgy := Kit.low(sp, LANDING, 2.0)
 	k.block("stone", Vector3(LANDING.x - 1.5, lgy - 0.6, LANDING.y - 1.6), Vector3(LANDING.x + 1.5, south.y, LANDING.y + 1.4), true, 0.85)

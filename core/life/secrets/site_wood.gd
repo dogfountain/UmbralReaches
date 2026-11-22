@@ -14,6 +14,7 @@ const GroundedKit := preload("res://core/world/realm/lore/grounded_kit.gd")
 const Kit := preload("res://core/life/secrets/kit.gd")
 const State := preload("res://core/life/secrets/state.gd")
 const RockKit := preload("res://core/world/realm/rock_kit.gd")
+const WestKit := preload("res://core/world/realm/west_marches_kit.gd")
 
 const OAK := Vector2(-140.0, -80.0)   # past the henge hill's skirt (18 Nov: (-124, -62) was on the 1.6x raid floor; r34: (-100, -42))
 const CIST := Vector2(-103.0, 59.5)          # (18 Nov: the cist and its stones moved (-6, +14) off the henge hill's 1.6x skirt)
@@ -51,68 +52,12 @@ static func _oak(root: Node, parent: Node3D, sp: PhysicsDirectSpaceState3D) -> v
 	Kit.site(root, "secrets_oak", Rect2(OAK.x - 4.5, OAK.y - 4.5, 9.0, 9.0), g)
 	const N := 14
 	const MOUTH := 0.0               # the opening faces +x (east, toward the henge)
-	var mesh := Kit.cached_mesh("hollow_oak_4", func() -> ArrayMesh:
-		var cm := CreatureMesh.new(41)
-		var rng := RandomNumberGenerator.new()
-		rng.seed = 4242
-		for i in N:
-			var a := TAU * float(i) / float(N)
-			if absf(wrapf(a - MOUTH, -PI, PI)) < 0.55:
-				continue
-			var h := rng.randf_range(6.5, 10.5) * (0.75 if absf(wrapf(a - MOUTH, -PI, PI)) < 0.9 else 1.0)
-			var pts := PackedVector3Array()
-			var rad := PackedFloat32Array()
-			for q in 7:
-				var t := float(q) / 6.0
-				var r := lerpf(2.35, 1.75, sqrt(t)) + sin(t * 5.0 + float(i)) * 0.12
-				var aa := a + sin(t * 3.0 + float(i) * 1.7) * 0.05
-				pts.append(Vector3(cos(aa) * r, -0.5 + t * h, sin(aa) * r))
-				rad.append(lerpf(0.72, 0.36, t) * (0.6 if q == 6 else 1.0))
-			cm.tube(pts, rad, 7, Color(0.85, 0.82, 0.8), 0.0, 0.2)
-		# the lips of the mouth: thicker, rounded ridges
-		for s: float in [-1.0, 1.0]:
-			var a2 := MOUTH + s * 0.58
-			var pts2 := PackedVector3Array()
-			var rad2 := PackedFloat32Array()
-			for q in 6:
-				var t2 := float(q) / 5.0
-				pts2.append(Vector3(cos(a2) * lerpf(2.4, 1.9, t2), -0.4 + t2 * 4.8, sin(a2) * lerpf(2.4, 1.9, t2)))
-				rad2.append(lerpf(0.5, 0.36, t2))
-			cm.tube(pts2, rad2, 7, Color(0.8, 0.78, 0.76), 0.0, 0.18)
-		# lintel over the mouth (the trunk closes above it)
-		var arc := PackedVector3Array()
-		var arr := PackedFloat32Array()
-		for q in 7:
-			var t3 := float(q) / 6.0
-			var a3 := MOUTH - 0.62 + t3 * 1.24
-			arc.append(Vector3(cos(a3) * 2.1, 2.7 + sin(t3 * PI) * 0.5, sin(a3) * 2.1))
-			arr.append(0.55)
-		cm.tube(arc, arr, 7, Color(0.8, 0.78, 0.76), 0.0, 0.2)
-		# roots
-		for i in 11:
-			var a4 := TAU * (float(i) + 0.3) / 11.0
-			if absf(wrapf(a4 - MOUTH, -PI, PI)) < 0.45:
-				continue
-			var len := rng.randf_range(2.5, 4.5)
-			var pts3 := PackedVector3Array()
-			var rad3 := PackedFloat32Array()
-			for q in 6:
-				var t4 := float(q) / 5.0
-				var r4 := 2.0 + t4 * len
-				pts3.append(Vector3(cos(a4 + t4 * 0.2) * r4, 0.7 * (1.0 - t4) - t4 * 0.45, sin(a4 + t4 * 0.2) * r4))
-				rad3.append(lerpf(0.6, 0.1, t4))
-			cm.tube(pts3, rad3, 6, Color(0.8, 0.78, 0.76), 0.0, 0.25)
-		# two dead limbs from the broken crown
-		for s2: float in [1.0, -1.0]:
-			var a5 := PI + s2 * 1.2
-			var base := Vector3(cos(a5) * 1.8, 8.0, sin(a5) * 1.8)
-			var pts4 := PackedVector3Array([base, base + Vector3(cos(a5) * 1.6, 1.4, sin(a5) * 1.6), base + Vector3(cos(a5) * 3.4, 1.9, sin(a5) * 3.0 + 0.6), base + Vector3(cos(a5) * 4.6, 1.6, sin(a5) * 4.2 + 1.0)])
-			cm.tube(pts4, PackedFloat32Array([0.45, 0.32, 0.18, 0.05]), 6, Color(0.75, 0.73, 0.72), 0.0, 0.15)
-		# leaf litter floor inside
-		cm.blob(Vector3(0, -0.15, 0), Vector3(1.8, 0.22, 1.8), Basis.IDENTITY, Color(0.32, 0.24, 0.16), 0.0, 0.2, 0.0, 4, 12)
-		return cm.commit(), true)
-	var tree := Kit.mi(node, mesh, Kit.mat("bark"), Transform3D(Basis.IDENTITY, o), 0.0)
-	tree.name = "Oak"
+	# the oak is a sculpt (ss_oak.glb, tools/blender/secret_oak.py: the staves, the mouth's lips and lintel, the roots, two dead limbs); its colliders below stay
+	var tree := WestKit.place(node, "props/ss_oak.glb", Transform3D(Basis.IDENTITY, o))
+	if tree != null:
+		tree.name = "Oak"
+		for mi in tree.find_children("*", "MeshInstance3D", true, false):
+			(mi as MeshInstance3D).material_override = OssKit.mat("bark")
 	var body := StaticBody3D.new()
 	body.collision_layer = Layers.WORLD
 	node.add_child(body)
@@ -210,6 +155,7 @@ static func _cist(root: Node, parent: Node3D, sp: PhysicsDirectSpaceState3D) -> 
 	Kit.site(root, "secrets_cist", Rect2(cp.x - 2.0, cp.y - 2.0, 4.0, 4.0), g)
 	var k := GroundedKit.make()
 	k.keep_lanes = false
+	k.set("blocks", true)             # stone boxes are drawn as the worn block models (grounded_kit.gd)
 	var c := Vector3(cp.x, g, cp.y)
 	# the cist: a stone box sunk in the ground, a rough cairn behind it, a marker slab
 	for s: float in [-1.0, 1.0]:
@@ -356,6 +302,7 @@ static func _cairn(root: Node, parent: Node3D, sp: PhysicsDirectSpaceState3D) ->
 	Kit.clear_flora(root, [Vector3(top2.x, top2.y + 4.0, 6.0)])
 	var k := GroundedKit.make()
 	k.keep_lanes = false
+	k.set("blocks", true)             # stone boxes are drawn as the worn block models (grounded_kit.gd)
 	var ty := Kit.gy(sp, top2.x, top2.y) + 0.1
 	# a cut stair down the mountain's foot (south), seated on the slope
 	var dir := Vector2(0, 1)

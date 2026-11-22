@@ -125,6 +125,7 @@ static func _nook(root: Node, host: Node3D, crane: Node3D) -> void:
 	var to_deck := Vector3(-out_dir.x, 0, -out_dir.y)
 	var b := Basis(Vector3.UP, atan2(to_deck.x, to_deck.z))     # local +z faces the crane
 	var k := GroundedKit.make()
+	k.set("blocks", true)             # stone and wood boxes are drawn as worn block / plank models (grounded_kit.gd)
 	k.keep_lanes = false
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 34101
@@ -197,6 +198,7 @@ static func _ninth(root: Node, host: Node3D, ranks: Node3D) -> void:
 	Kit.site(root, "secrets_ninth", Rect2(q.x - 4.5, q.y - 3.0, 9.0, 6.0), gy)
 	LK.ensure_mats()
 	var k := GroundedKit.make()
+	k.set("blocks", true)             # stone and wood boxes are drawn as worn block / plank models (grounded_kit.gd)
 	k.keep_lanes = false
 	var lamps: Array[MeshInstance3D] = []
 	var flame_m := Kit.shader_mat("glint")
@@ -231,6 +233,7 @@ static func _ninth(root: Node, host: Node3D, ranks: Node3D) -> void:
 	State.cache(node, "ninth_rank", tc + Vector3.UP * 1.1, "what the ninth rank kept", Callable(), func() -> bool: return State.has("solved", "ninth"))
 	State.reading(node, "sc_rank_slate", c + b * Vector3(-4.2, 0.9, 0.8))
 	k = GroundedKit.make()
+	k.set("blocks", true)             # stone and wood boxes are drawn as worn block / plank models (grounded_kit.gd)
 	k.keep_lanes = false
 	var sl := c + b * Vector3(-4.2, 0, 0.2)
 	sl.y = Kit.gy(sp, sl.x, sl.z)
@@ -323,6 +326,7 @@ static func _sluice(root: Node, host: Node3D, landing: Node3D) -> void:
 			high = maxf(high, Kit.gy(sp, isle.x + cos(a2) * rr, isle.y + sin(a2) * rr))
 	var top := maxf(bottom + 2.8, high + 2.6)        # out of reach from the water round it (a grab is 2.25)
 	var k := GroundedKit.make()
+	k.set("blocks", true)             # stone and wood boxes are drawn as worn block / plank models (grounded_kit.gd)
 	k.keep_lanes = false
 	LK.ensure_mats()
 	var ic := Vector3(isle.x, top, isle.y)

@@ -12,12 +12,13 @@ const Market := preload("res://core/world/realm/market_props.gd")
 const Kit := preload("res://core/world/realm/west_marches_kit.gd")
 const More := preload("res://core/world/realm/site_props_more.gd")
 
-## Props modelled in Blender (tools/blender/props_square.py, art/models/props/): key -> glb variants. Each glb is
+## Props modelled in Blender (tools/blender/props_square.py, and lore_props.py for the flagstones and rubble, art/models/props/): key -> glb variants. Each glb is
 ## `<part>__<set>` meshes dressed with the prop-size PBR sets; site_dress draws one MultiMesh per (variant, set).
 ## The market's stalls and cross are the square's own models too (props_market.py: the yards' were still kit boxes, the map
 ## audit's F28; 19 Nov), and the salt heap is modelled (signature_props.py).
 const GLB := {"crate": ["crate", "crate_broken"], "barrel": ["barrel"], "firewood": ["firewood"], "bench": ["bench"],
-	"trough": ["trough"], "cart": ["handcart"], "sack": ["sack", "sack_open"], "stall": ["market_stall_a"],
+	"flag": ["lore_flag_a", "lore_flag_b"], "flag2": ["lore_flag2_a", "lore_flag2_b"], "rubble": ["lore_site_rubble_a", "lore_site_rubble_b"],
+	"rubble2": ["lore_site_rubble2_a", "lore_site_rubble2_b"], "trough": ["trough"], "cart": ["handcart"], "sack": ["sack", "sack_open"], "stall": ["market_stall_a"],
 	"stall2": ["market_stall_b"], "stall3": ["market_stall_c"], "cross": ["market_cross"], "saltheap": ["sig_saltheap"]}
 
 static var _meshes: Dictionary = {}
@@ -70,10 +71,6 @@ static func get_prop(key: String) -> Dictionary:
 		"hay": d = {"mesh": _hay(), "mat": cloth(), "shadow": true}
 		"straw": d = {"mesh": _straw(), "mat": cloth(), "shadow": false}
 		"leaf": d = {"mesh": _leaves(), "mat": cloth(), "shadow": false}
-		"flag": d = {"mesh": RockKit.slab(3, Vector3(1.05, 0.14, 0.8), "granite", 0.0, false), "mat": null, "shadow": false}
-		"flag2": d = {"mesh": RockKit.slab(5, Vector3(0.8, 0.12, 0.62), "mossy", 0.0, false), "mat": null, "shadow": false}
-		"rubble": d = {"mesh": RockKit.boulder(6, Vector3(0.42, 0.26, 0.36), "granite"), "mat": null, "shadow": false}
-		"rubble2": d = {"mesh": RockKit.boulder(7, Vector3(0.42, 0.26, 0.36), "mossy"), "mat": null, "shadow": false}
 		"stone": d = {"mesh": RockKit.boulder(1, Vector3(0.55, 0.34, 0.48), "granite"), "mat": null, "shadow": false}
 		"stone2": d = {"mesh": RockKit.boulder(2, Vector3(0.55, 0.34, 0.48), "mossy"), "mat": null, "shadow": false}
 		"bone": d = {"mesh": OssKit.bone_mesh(0), "mat": OssKit.mat("bone"), "shadow": false}

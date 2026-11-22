@@ -16,6 +16,7 @@ const GroundedKit := preload("res://core/world/realm/lore/grounded_kit.gd")
 const Kit := preload("res://core/life/secrets/kit.gd")
 const State := preload("res://core/life/secrets/state.gd")
 const RockKit := preload("res://core/world/realm/rock_kit.gd")
+const WestKit := preload("res://core/world/realm/west_marches_kit.gd")
 
 const BARROW := Vector2(101.6, -45.0)       ## passage mouth is at BARROW.x - 3.8, facing -x
 const CRYPT := Vector2(100.0, 12.0)
@@ -57,9 +58,11 @@ static func _barrow(root: Node, parent: Node3D, sp: PhysicsDirectSpaceState3D) -
 	# +-4.6 m covers the kerb stones (4.2); +-5 swallowed the Barrow Field camp at (101, -50) (skipped)
 	Kit.site(root, "secrets_barrow", Rect2(x0 - 3.0, z - 4.6, x2 - x0 + 4.0, 9.2), g)
 	var k := GroundedKit.make()
+	k.set("blocks", true)             # stone and wood boxes are drawn as worn block / plank models (grounded_kit.gd)
 	k.keep_lanes = false
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 77
+	k.visual = false                  # ss_barrow.glb (tools/blender/secret_sites.py) is the passage, chamber, bier, facade and mound; the boxes stay as colliders
 	# passage: drystone walls and capstones
 	k.block("floor", Vector3(x0 - 0.2, g - 0.4, z - 0.85), Vector3(x2, g + 0.06, z + 0.85), true, 0.85)
 	for s: float in [-1.0, 1.0]:
@@ -85,6 +88,7 @@ static func _barrow(root: Node, parent: Node3D, sp: PhysicsDirectSpaceState3D) -
 	# the bier and the face-up dead
 	var bier := Vector3((x1 + x2) * 0.5 + 0.2, g, z)
 	k.box("stone", bier + Vector3(0, 0.35, 0), Vector3(2.1, 0.7, 0.9), Basis.IDENTITY, true, 0.9)
+	k.visual = true                   # the dead, their bones and the candles stay the kit's
 	k.skull(bier + Vector3(-0.85, 0.78, 0), PI * 0.5, 1.0, 0, -PI * 0.5)
 	for i in 6:
 		k.bone(bier + Vector3(-0.5 + 0.18 * float(i), 0.74, (0.12 if i % 2 == 0 else -0.12)), Basis(Vector3.UP, PI * 0.5).rotated(Vector3.RIGHT, PI * 0.5), 1, false)
@@ -92,6 +96,7 @@ static func _barrow(root: Node, parent: Node3D, sp: PhysicsDirectSpaceState3D) -
 	k.bone(bier + Vector3(0.45, 0.74, -0.12), Basis(Vector3.FORWARD, PI * 0.5), 0, false)
 	k.candle_cluster(Vector3(x2 - 0.25, g + 0.06, z + 1.25), 4, 0.2, rng)
 	k.candle_cluster(Vector3(x2 - 0.25, g + 0.06, z - 1.25), 3, 0.2, rng)
+	k.visual = false
 	# facade: a drystone revetment across the mound's face, the trilithon, the forecourt kerb
 	for s: float in [-1.0, 1.0]:
 		k.box("stone", Vector3(x0 - 0.1, g + 1.15, z + s * 1.0), Vector3(0.6, 2.3, 0.55), Basis.IDENTITY, true, 0.95)
@@ -100,7 +105,12 @@ static func _barrow(root: Node, parent: Node3D, sp: PhysicsDirectSpaceState3D) -
 			var hh := 1.9 - 0.32 * float(j)
 			k.box("stone", Vector3(x0 + 0.1 + 0.3 * float(j), g + hh * 0.5, zz), Vector3(0.6, hh, 0.85), Basis(Vector3.UP, s * 0.25 * float(j)), true, rng.randf_range(0.72, 0.9))
 	k.box("stone", Vector3(x0 - 0.1, g + 2.45, z), Vector3(0.7, 0.45, 3.0), Basis.IDENTITY, true, 0.9)
+	k.visual = true
 	k.commit(node, "BarrowBody")
+	var bm := WestKit.place(node, "props/ss_barrow.glb", Transform3D(Basis.IDENTITY, Vector3(BARROW.x, g, BARROW.y)))
+	if bm != null:
+		for mi2 in bm.find_children("*", "MeshInstance3D", true, false):
+			(mi2 as GeometryInstance3D).visibility_range_end = 140.0
 	print("SITES Barrow owns %d scatter nodes" % WorldLanes.own(node))    # the bier's bones and candles stand inside the site
 	for c in node.get_children():
 		if c is GeometryInstance3D and (c as GeometryInstance3D).visibility_range_end == 0.0:
@@ -117,12 +127,7 @@ static func _barrow(root: Node, parent: Node3D, sp: PhysicsDirectSpaceState3D) -
 		RockKit.spawn(node, slab, Transform3D(Basis(Vector3.UP, a + PI * 0.5), Vector3(p.x, gy - 0.1, p.y)), false, 90.0)
 		Kit.box_body(node, Vector3(p.x, gy + sh * 0.5, p.y), Vector3(0.85, sh, 0.32), Basis(Vector3.UP, a + PI * 0.5))
 	# the mound itself (earth, turfed), and its collision (outside the stone)
-	var mound := Kit.cached_mesh("barrow_mound_3", func() -> ArrayMesh:
-		var cm := CreatureMesh.new(5)
-		cm.blob(Vector3.ZERO, Vector3(5.8, 3.7, 4.4), Basis.IDENTITY, Color(1, 1, 1), 0.0, 0.07, 0.0, 14, 24)
-		return cm.commit())
-	var mmi := Kit.mi(node, mound, Kit.mat("earth"), Transform3D(Basis.IDENTITY, Vector3(BARROW.x + 1.1, g - 0.65, z)), 140.0)
-	mmi.name = "Mound"
+	# (the mound is the model's now; its collision, outside the stone:)
 	for s: float in [-1.0, 1.0]:
 		Kit.box_body(node, Vector3((x0 + x2) * 0.5 + 0.9, g + 1.3, z + s * 3.25), Vector3(x2 - x0 + 2.0, 2.6, 2.6))
 	Kit.box_body(node, Vector3(x2 + 1.6, g + 1.3, z), Vector3(2.4, 2.6, 4.0))
@@ -170,9 +175,11 @@ static func _crypt(root: Node, parent: Node3D, sp: PhysicsDirectSpaceState3D) ->
 	var c := Vector3(CRYPT.x, fy, CRYPT.y)
 	Kit.site(root, "secrets_crypt", Rect2(CRYPT.x - 7.5, CRYPT.y - 7.5, 15.0, 15.0), fy)
 	var k := GroundedKit.make()
+	k.set("blocks", true)             # stone and wood boxes are drawn as worn block / plank models (grounded_kit.gd)
 	k.keep_lanes = false
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 313
+	k.visual = false                  # ss_crypt.glb is the plinth, steps, walls, door arch, roof and shelf; the boxes stay as colliders
 	# plinth and its steps up out of the water (west)
 	k.block("stone", Vector3(c.x - 2.8, gb - 0.6, c.z - 3.2), Vector3(c.x + 2.8, fy, c.z + 3.2), true, 0.78)
 	for i in 3:
@@ -203,7 +210,12 @@ static func _crypt(root: Node, parent: Node3D, sp: PhysicsDirectSpaceState3D) ->
 	k.box("stone", Vector3(c.x - hx - 0.05, fy + wh + rise + 0.35, c.z), Vector3(0.2, 0.7, 0.14), Basis.IDENTITY, false, 0.9)     # finial: the open door
 	# inside: a shelf, Corvin's niche
 	k.box("stone", Vector3(c.x + hx - 0.45, fy + 0.5, c.z), Vector3(0.6, 1.0, 2.6), Basis.IDENTITY, true, 0.8)
+	k.visual = true
 	k.commit(node, "CryptBody")
+	var cm2 := WestKit.place(node, "props/ss_crypt.glb", Transform3D(Basis.IDENTITY, c))
+	if cm2 != null:
+		for mi3 in cm2.find_children("*", "MeshInstance3D", true, false):
+			(mi3 as GeometryInstance3D).visibility_range_end = 130.0
 	for ch in node.get_children():
 		if ch is GeometryInstance3D and (ch as GeometryInstance3D).visibility_range_end == 0.0:
 			(ch as GeometryInstance3D).visibility_range_end = 130.0
@@ -375,6 +387,7 @@ static func _postern(root: Node, parent: Node3D, sp: PhysicsDirectSpaceState3D) 
 	Kit.clear_flora(root, discs)
 	var k := GroundedKit.make()
 	k.keep_lanes = false
+	k.set("blocks", true)             # stone boxes are drawn as the worn block models (grounded_kit.gd)
 	var top := Vector3(POSTERN_TOP.x, Kit.gy(sp, POSTERN_TOP.x, POSTERN_TOP.y) + 0.06, POSTERN_TOP.y)
 	var y := top.y
 	var p := Vector2(top.x, top.z)

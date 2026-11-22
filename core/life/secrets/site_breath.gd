@@ -45,6 +45,7 @@ static func build(root: Node, host: Node3D) -> void:
 	Kit.clear_flora(root, [Vector3(t2.x + 0.6, t2.y, 5.0)])
 	Kit.site(root, "secrets_breath", Rect2(t2.x - 2.6, t2.y - 2.6, 6.8, 5.2), fy)
 	var k := GroundedKit.make()
+	k.set("blocks", true)             # stone and wood boxes are drawn as worn block / plank models (grounded_kit.gd)
 	k.keep_lanes = false
 	LK.ensure_mats()
 	var rng := RandomNumberGenerator.new()

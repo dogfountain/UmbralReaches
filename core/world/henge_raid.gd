@@ -388,10 +388,10 @@ func _briar_run(parts: Array, rng: RandomNumberGenerator, xf: Transform3D, lengt
 
 
 const WALL_CHUNKS := 8
-## m: the full thicket (5.5k tris a module) within this, the far modules (550 tris) beyond, crossfaded over +-WALL_FADE. Was 78 (21 Nov,
+## m: the full thicket (1.6k tris a module; was 5.5k, the audit counted ~930k in the near arcs) within this, the far modules (250 tris, was 550) beyond, crossfaded over +-WALL_FADE. Was 78 (21 Nov,
 ## Luke: swap sooner): from the spawn (nearest arc 56 m) and the orchard (84 m) the near arcs cost 0.45-0.6 ms of GPU; from the floor's
 ## middle every arc is ~46 m, so the arcs in a fight keep the full thicket.
-const WALL_NEAR_END := 50.0
+const WALL_NEAR_END := 42.0
 const WALL_FADE := 4.0
 
 
