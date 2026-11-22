@@ -27,7 +27,7 @@ const REACH := 2.2            ## how far out the profile goes
 const CARRY := 0.6            ## a floor met over a step must carry on this far at its height (a wall's or a rail's top does not)
 const WALKABLE := 0.74        ## a floor's normal.y (about 42 degrees: the player's floor_max_angle is 46)
 const MIN_AREA := 2.0         ## an island smaller than this is a crate's or a stone's top, not a floor
-const NOT_BUILT := ["Terrain", "FloraBody", "RockBody", "Rock", "Flora", "Trees", "Canopy"]
+const NOT_BUILT := ["Terrain", "FloraBody", "RockBody", "Rock", "Flora", "Trees", "Canopy", "RealmBounds"]      ## (RealmBounds: the world's invisible edge)
 
 var main: Node
 var t := 0
