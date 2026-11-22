@@ -221,6 +221,8 @@ def asset_wardens():
     ward_stair(P, rnd)
     objs = finish(P, "Wardens", smooth_keys=()) + L.mason_end("Wardens")
     far = ward_far()
+    import flicker_lib      # doubled coplanar faces removed, partly covered ones 10 mm proud (Luke, 22 Nov: fix all flickering)
+    flicker_lib.fix_objects([o for o in (objs + far) if not o.name.endswith('-colonly')], label=os.path.basename("wonder_wardens_tower.glb"))
     export(objs + far, os.path.join(MODELS, "wonder_wardens_tower.glb"), "wardens")
     preview(objs, "wardens", [((-26, -30, 14), (0, 0, 6), 32), ((24, 22, 30), (0, 0, 8), 34), ((-14, -2, 2.2), (-5, -1, 2.5), 30),
                               ((0, 0, 40), (0, 0, 0), 30), ((1.6, -1.2, 1.7), (-4, 3, 4.5), 16)])
@@ -329,7 +331,10 @@ def asset_climb():
     climb_walls(P, rnd)
     climb_stair(P, rnd)
     objs = finish(P, "Climb") + L.mason_end("Climb")
-    export(objs + climb_far(), os.path.join(MODELS, "wonder_climb_tower.glb"), "climb")
+    import flicker_lib      # doubled coplanar faces removed, partly covered ones 10 mm proud (Luke, 22 Nov: fix all flickering)
+    far = climb_far()
+    flicker_lib.fix_objects([o for o in (objs + far) if not o.name.endswith('-colonly')], label=os.path.basename("wonder_climb_tower.glb"))
+    export(objs + far, os.path.join(MODELS, "wonder_climb_tower.glb"), "climb")
     preview(objs, "climb", [((-20, -22, 12), (0, 0, 6), 32), ((18, 20, 22), (0, 0, 8), 34), ((14, -14, 9), (2, -1, 8), 30),
                             ((0, 0, 30), (0, 0, 6), 30)])
     L.bake_blend("wonder_climb_tower")

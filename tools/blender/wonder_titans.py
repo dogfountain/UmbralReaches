@@ -149,6 +149,8 @@ def titan(mirror):
     box(P, "iron", (sc.x, sc.y - 0.42, sc.z + 1.8), (3.2, 0.08, 0.18))
     objs = finish(P, "Titan", smooth_keys=()) + L.mason_end("Titan")
     nm = "titan_warden_r" if mirror else "titan_warden_l"
+    import flicker_lib      # doubled coplanar faces removed, partly covered ones 10 mm proud (Luke, 22 Nov: fix all flickering)
+    flicker_lib.fix_objects([o for o in (objs) if not o.name.endswith('-colonly')], label=os.path.basename(nm + ".glb"))
     export(objs, os.path.join(MODELS, nm + ".glb"), nm)
     preview(objs, nm, [((-16, -26, 12), (0, 0, 9), 30), ((18, -18, 6), (0, 0, 10), 32), ((0, -9, 15), (0, 0, 15), 28), ((14, 18, 14), (0, 0, 10), 34)])
 
@@ -183,6 +185,8 @@ def asset_obelisk():
         # the pyramidion
         ring_loft(P, "ashlar", [section(0, 0, h, 0.37, 0.37, 4, 50.0), section(0, 0, h + 0.88, 0.02, 0.02, 4, 50.0)])
         objs = finish(P, "Obelisk") + L.mason_end("Obelisk")
+        import flicker_lib      # doubled coplanar faces removed, partly covered ones 10 mm proud (Luke, 22 Nov: fix all flickering)
+        flicker_lib.fix_objects([o for o in (objs) if not o.name.endswith('-colonly')], label=os.path.basename("titan_obelisk_%d.glb" % h))
         export(objs, os.path.join(MODELS, "titan_obelisk_%d.glb" % h), "obelisk%d" % h)
         if h == 9:
             preview(objs, "obelisk", [((-6, -8, 4), (0, 0, 4.5), 30)])
@@ -196,6 +200,8 @@ def asset_obelisk():
         L.dbox(P, "ashlar", (0.0, y + ln * 0.5, 0.0), (0.7, ln * 0.97, 0.7), bevel=0.06, warp=0.02)
         y += ln
     objs = finish(P, "Kerb") + L.mason_end("Kerb")
+    import flicker_lib      # doubled coplanar faces removed, partly covered ones 10 mm proud (Luke, 22 Nov: fix all flickering)
+    flicker_lib.fix_objects([o for o in (objs) if not o.name.endswith('-colonly')], label=os.path.basename("titan_kerb.glb"))
     export(objs, os.path.join(MODELS, "titan_kerb.glb"), "kerb")
 
 

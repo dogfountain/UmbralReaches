@@ -392,6 +392,8 @@ def asset():
     embers(P, rnd)
     objs = finish(P, "Sleeper", smooth_keys=("hewn",)) + L.mason_end("SleeperMasonry")
     print("SLEEPER %d tris" % sum(tris(o) for o in objs))
+    import flicker_lib      # doubled coplanar faces removed, partly covered ones 10 mm proud (Luke, 22 Nov: fix all flickering)
+    flicker_lib.fix_objects([o for o in (objs) if not o.name.endswith('-colonly')], label=os.path.basename("wonder_sleeper.glb"))
     export(objs, os.path.join(MODELS, "wonder_sleeper.glb"), "sleeper")
     preview(objs, "sleeper", [((70, 40, 45), (12, -5, 6), 28), ((-60, -70, 40), (10, -5, 6), 28), ((40, -95, 30), (10, -20, 8), 30),
                               ((14, -62, 22), (0, -44, 12), 30), ((-30, 30, 30), (0, -15, 8), 30), ((30, -10, 26), (0, -14, 10), 26)])
