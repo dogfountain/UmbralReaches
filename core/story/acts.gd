@@ -193,8 +193,8 @@ static func boss_level(id: String) -> int:
 ## attunements multiply what is set here).
 static func tune(e: Enemy, id: String) -> void:
 	var b: Dictionary = BOSSES.get(id, {})
-	if b.is_empty() or e == null:
-		return
+	if b.is_empty() or e == null or not gates_on():
+		return                                   # (a zz/ harness fights the great ones' own numbers: acts_test checks this)
 	var k := float(b.hp)
 	if not is_equal_approx(k, 1.0):
 		e.max_hp = maxi(1, roundi(float(e.max_hp) * k))
