@@ -728,7 +728,7 @@ static func _siege_line(host: Node3D, space: PhysicsDirectSpaceState3D) -> void:
 	for j in 14:
 		var p := Vector2(gate_at.x + rng.randf_range(-14.0, 14.0), gate_at.y - rng.randf_range(3.0, 11.0))
 		var pg := _g(space, p.x, p.y)
-		k.box("wood", Vector3(p.x, pg + 0.6, p.y), Vector3(0.14, 1.4, 0.14), Basis(Vector3(rng.randf_range(-1, 1), 0, rng.randf_range(-1, 1)).normalized(), rng.randf_range(0.3, 0.6)), false, 0.7)
+		k.box("wood", Vector3(p.x, pg + 0.42, p.y), Vector3(0.14, 1.4, 0.14), Basis(Vector3(rng.randf_range(-1, 1), 0, rng.randf_range(-1, 1)).normalized(), rng.randf_range(0.3, 0.6)), false, 0.7)
 	k.commit(host, "Stakes")
 	_lore(host, "r37w_siege_line", Vector3(gate_at.x + 5.0, gy + 1.1, gate_at.y - 3.0), Vector3(gate_at.x + 5.0, gy + 1.1, gate_at.y - 3.0))
 
@@ -799,14 +799,21 @@ static func _camps(holder: Node3D, space: PhysicsDirectSpaceState3D) -> void:
 		var yaw := rng.randf() * TAU
 		var b := Basis(Vector3.UP, yaw)
 		var base := Vector3(c.x, gy, c.y)
-		# a lean-to: two poles and a slanted hide, a cold ring of stones, a bedroll, a pack
-		k.box("wood", base + b * Vector3(-1.4, 0.9, 2.6), Vector3(0.1, 1.8, 0.1), b, false, 0.7)
-		k.box("wood", base + b * Vector3(1.4, 0.9, 2.6), Vector3(0.1, 1.8, 0.1), b, false, 0.7)
-		k.box("plaster", base + b * Vector3(0, 0.95, 3.1), Vector3(3.2, 0.06, 1.7), b * Basis(Vector3.RIGHT, 0.6), false, 0.55)
+		# a lean-to: two poles and a slanted hide that runs from their tops down to the ground, a cold ring of stones, a bedroll, a pack
+		# (each piece on the ground at its own spot: a slope showed a gap under the poles, the ring and the hide)
+		var top_y := gy + 1.8
+		for sx: float in [-1.4, 1.4]:
+			var pp := base + b * Vector3(sx, 0.0, 2.6)
+			var pg := _g(space, pp.x, pp.z)
+			k.box("wood", Vector3(pp.x, (pg - 0.3 + top_y) * 0.5, pp.z), Vector3(0.1, top_y - pg + 0.3, 0.1), b, false, 0.7)
+		k.box("plaster", base + b * Vector3(0, 0.8, 3.35), Vector3(3.2, 0.06, 2.3), b * Basis(Vector3.RIGHT, 0.85), false, 0.55)
 		for i in 8:
 			var a := TAU * float(i) / 8.0
-			k.box("ruin", base + Vector3(cos(a) * 0.6, 0.1, sin(a) * 0.6), Vector3(0.3, 0.22, 0.3), Basis(Vector3.UP, a), false, 0.7)
-		k.box("wax", base + b * Vector3(0.6, 0.08, 1.9), Vector3(0.7, 0.14, 1.9), b * Basis(Vector3.UP, 0.1), false, 0.7)
-		k.box("wood", base + b * Vector3(-0.9, 0.2, 1.7), Vector3(0.5, 0.4, 0.4), b, false, 0.7)
+			var sp := base + Vector3(cos(a) * 0.6, 0.0, sin(a) * 0.6)
+			k.box("ruin", Vector3(sp.x, _g(space, sp.x, sp.z) + 0.07, sp.z), Vector3(0.3, 0.3, 0.3), Basis(Vector3.UP, a), false, 0.7)
+		var bp := base + b * Vector3(0.6, 0.0, 1.9)
+		k.box("wax", Vector3(bp.x, _g(space, bp.x, bp.z) + 0.05, bp.z), Vector3(0.7, 0.14, 1.9), b * Basis(Vector3.UP, 0.1), false, 0.7)
+		var kp := base + b * Vector3(-0.9, 0.0, 1.7)
+		k.box("wood", Vector3(kp.x, _g(space, kp.x, kp.z) + 0.15, kp.z), Vector3(0.5, 0.4, 0.4), b, false, 0.7)
 	k.commit(host, "CampDressing")
 	_chest(host, "siege_camp", Vector3(CAMPS[3].x + 2.0, _g(space, CAMPS[3].x + 2.0, CAMPS[3].y + 1.0), CAMPS[3].y + 1.0), 0.3)

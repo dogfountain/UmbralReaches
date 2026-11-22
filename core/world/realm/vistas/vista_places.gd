@@ -125,7 +125,7 @@ static func _seat(at: Vector2) -> float:
 		var h := Land.height_at(q.x, q.y)
 		lo = minf(lo, h)
 		hi = maxf(hi, h)
-	return lerpf(lo, hi, 0.3)
+	return lerpf(lo, hi, 0.1)       # near the low side: the tower's skirt buries the rest (a scarp showed a gap under it)
 
 
 # --- build (after the flora) -----------------------------------------------------------------------------------------

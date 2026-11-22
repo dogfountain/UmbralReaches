@@ -797,12 +797,12 @@ def chapel_front():
     mb = MB("Chapel_Front")
     W = 7.4
     # the plinth and the front steps
-    mb.box((0, 0.2, 0.8), (W + 1.0, 0.4, 2.2), "stone_dark", col=True)
+    mb.box((0, -0.4, 0.8), (W + 1.0, 1.6, 2.2), "stone_dark", col=True)             # carried 1.2 m down
     mb.box((0, 0.5, 0.4), (W + 0.2, 0.2, 1.4), "stone_dark", col=True)
     # the facade walls, a pointed doorway cut in them (pieces), buttresses
     wall(mb, 'x', (0, 0), W, 1.0, 0.6, 7.6, "stone", holes=[(0.0, 2.2, 0.6, 4.4)])
     for sx in (-1, 1):
-        mb.box((sx * 3.95, 3.6, 0.35), (0.9, 6.4, 1.7), "stone", col=True)
+        mb.box((sx * 3.95, 3.1, 0.35), (0.9, 7.4, 1.7), "stone", col=True)
         mb.box((sx * 3.95, 7.0, 0.1), (0.9, 0.6, 1.2), "stone")
     # pointed arch: two leaning voussoir courses meeting at the apex
     for sx in (-1, 1):
@@ -834,7 +834,7 @@ def works_hall():
     CURRENT[0] = "works_hall"
     mb = MB("Works_Hall")
     L, Wd = 14.0, 8.0
-    mb.box((0, 0.3, 0), (L + 0.6, 0.6, Wd + 0.6), "stone", col=False)
+    mb.box((0, -0.2, 0), (L + 0.6, 1.6, Wd + 0.6), "stone", col=False)                       # footing carried 1 m down: no slope shows a gap
     # stone footings walls to 1.6, timber-framed plaster above with doors
     wall(mb, 'x', (0, Wd / 2), L, 0.6, 0.6, 4.6, "plaster", holes=[(-3.0, 3.2, 0.6, 3.6), (4.0, 1.4, 1.6, 3.0)])
     wall(mb, 'x', (0, -Wd / 2), L, 0.6, 0.6, 4.6, "plaster", holes=[(-4.0, 1.4, 1.6, 3.0), (3.0, 1.4, 1.6, 3.0)])
@@ -852,7 +852,7 @@ def works_hall():
     # the roof: a big slate gable, a louvred cupola on the ridge
     mb.wedge((0, 4.7, 0), Wd + 1.8, L + 1.2, 3.4, "slate", ry=math.pi / 2)
     mb.box((0, 8.4, 0), (1.4, 0.9, 3.0), "timber_old")
-    mb.wedge((0, 9.25, 0), 1.9, 3.4, 0.8, "slate", ry=math.pi / 2)
+    mb.wedge((0, 8.8, 0), 1.9, 3.4, 0.8, "slate", ry=math.pi / 2)                              # the cupola's cap sits on it
     for i in range(5):
         mb.box((0, 8.2 + i * 0.1, 1.55), (1.2, 0.05, 0.05), "timber")
     # the boiling-house chimney
@@ -1024,8 +1024,8 @@ def house(name, w, d, wall_h, roof_h, door_x=0.0, lit=True):
 def pan_unit():
     CURRENT[0] = "pan"
     mb = MB("Pan_Unit")
-    for (c, s) in (((0, 0.2, 2.4), (7.0, 0.4, 0.3)), ((0, 0.2, -2.4), (7.0, 0.4, 0.3)), ((3.35, 0.2, 0), (0.3, 0.4, 4.5)), ((-3.35, 0.2, 0), (0.3, 0.4, 4.5))):
-        mb.box(c, s, "timber_old")
+    for (c, s) in (((0, 0.0, 2.4), (7.0, 0.8, 0.3)), ((0, 0.0, -2.4), (7.0, 0.8, 0.3)), ((3.35, 0.0, 0), (0.3, 0.8, 4.5)), ((-3.35, 0.0, 0), (0.3, 0.8, 4.5))):
+        mb.box(c, s, "timber_old")                                                          # the frame sits 0.4 m into the ground
     mb.box((0, 0.12, 0), (6.4, 0.06, 4.5), "brine")
     mb.box((0, 0.1, 0), (6.4, 0.04, 4.5), "salt")
     COL["pan"] = [[0, 0.2, 2.4, 7.0, 0.4, 0.3, 0, 0, 0], [0, 0.2, -2.4, 7.0, 0.4, 0.3, 0, 0, 0], [3.35, 0.2, 0, 0.3, 0.4, 4.5, 0, 0, 0], [-3.35, 0.2, 0, 0.3, 0.4, 4.5, 0, 0, 0]]

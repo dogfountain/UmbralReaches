@@ -479,7 +479,7 @@ const PLINTH_BURY := 1.6
 ## under their edges: a column of dressed stone is built under each cell of the footprint down to its lowest
 ## ground (and well below, into it), so the base meets the land on every side, however it falls.
 static func _plinth(host: Node3D, space: PhysicsDirectSpaceState3D, xf: Transform3D) -> void:
-	var k := OssKit.new()
+	var k := P._gk(space)
 	k.keep_lanes = false
 	var cells: Array = []             # [centre x, centre z, size x, size z] in the tower's frame
 	var half := 5.2
@@ -704,7 +704,7 @@ static func _pan_fields(host: Node3D, space: PhysicsDirectSpaceState3D) -> void:
 
 ## A rake leant on the pan's near rim: a pole and a toothed head.
 static func _rake(host: Node3D, space: PhysicsDirectSpaceState3D, pan: Vector3, yaw: float, rng: RandomNumberGenerator) -> void:
-	var k := OssKit.new()
+	var k := P._gk(space)
 	k.keep_lanes = false
 	var b := Basis(Vector3.UP, yaw + rng.randf_range(-0.5, 0.5))
 	var base := pan + Basis(Vector3.UP, yaw) * Vector3(rng.randf_range(-2.0, 2.0), 0.0, 2.75)
@@ -765,7 +765,7 @@ static func _crust(host: Node3D, space: PhysicsDirectSpaceState3D, s: Dictionary
 		var xf := Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * (2.6 if big else rng.randf_range(0.7, 1.5))), q if not big else Vector3(c.x, _gy(space, c.x, c.z) - 0.05, c.z))
 		piece(host, WORKS, "Crystal_A" if i % 2 == 0 else "Crystal_B", xf, Vector2(0, 190))
 		if big or r < 3.0:
-			var k := OssKit.new()
+			var k := P._gk(space)
 			k.keep_lanes = false
 			LK.col_box(k, xf.origin + Vector3.UP * 0.9, Vector3(0.9, 1.8, 0.9) * (2.0 if big else 1.0), xf.basis.orthonormalized())
 			k.commit(host, "CrystalBody")
@@ -803,7 +803,7 @@ static func _anchorholds(holder: Node3D, space: PhysicsDirectSpaceState3D) -> vo
 	room.name = "AnchorholdRoom"
 	host.add_child(room)
 	cairns.clear()
-	var k := OssKit.new()
+	var k := P._gk(space)
 	k.keep_lanes = false
 	k.visual = false                      # the cairns' look is a modelled glb (anchor_cairn.glb, tools/blender/wonder_hermit.py); the kit's blocks keep the lee
 	for i in 4:
@@ -941,7 +941,7 @@ static func _cells(host: Node3D, space: PhysicsDirectSpaceState3D, C: Vector3, r
 		piece(host, CELLS, "Walk_Span", xf, Vector2(0, 150))
 		cols(host, "WalkBody", _tbl("WALK_SPAN_BOXES"), xf)
 		spans += 1
-		var k := OssKit.new()
+		var k := P._gk(space)
 		k.keep_lanes = false
 		var ground_y := _gy(space, pos.x, pos.z)
 		for sx: float in [-0.7, 0.7]:

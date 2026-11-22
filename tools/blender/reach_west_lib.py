@@ -95,30 +95,56 @@ def wall_run(P, Pc, key, a, b, z0, h, thick, solid, rnd, ch=0.5, ext=None, col=T
     # normalise so the courses fill h
     sc = h / sum(cheights[:ncourse])
     v = 0.0
+    below = []                                                  # the stones kept in the course under: (u0, u1)
     for j in range(ncourse):
         chj = cheights[j] * sc
         vm = v + chj * 0.5
         e0, e1 = ext(j) if ext else (0.0, 0.0)
         u = -e0 + rnd.uniform(0.0, 0.6) * (1 if j % 2 else 0)
+        cand = []                                               # this course's stones: (u0, ln)
         while u < L + e1 - 0.05:
             ln = rnd.uniform(*blk)
             if u + ln > L + e1:
                 ln = L + e1 - u
             if ln < 0.3:
                 break
-            uc = u + ln * 0.5
-            ok = True
-            for t in (-0.42, 0.0, 0.42):
-                if not solid(min(max(uc + t * ln, 0.0), L), vm):
-                    ok = False
-                    break
-            if ok and solid(min(max(uc, 0.0), L), v + chj * 0.92):
-                depth = thick * rnd.uniform(0.995, 1.02)
-                off = rnd.uniform(-0.012, 0.012)
-                c = a + d * uc + n * off
-                size = (max(ln - gap - 0.03, 0.2), depth, chj * 0.94)
-                box(P, key, (c.x, c.y, z0 + vm), size, yaw=yaw + rnd.uniform(-0.004, 0.004), pitch=rnd.uniform(-0.002, 0.002))
+            # the stone is cut to the solid runs of its span: a pier narrower than a stone still gets its stones
+            m = max(2, int(ln / 0.08))
+            st = None
+            for i in range(m + 1):
+                uu = u + ln * i / m
+                good = solid(min(max(uu, 0.0), L), vm) and solid(min(max(uu, 0.0), L), v + chj * 0.92)
+                if good and st is None:
+                    st = uu
+                if (not good or i == m) and st is not None:
+                    en = uu if good else u + ln * (i - 0.5) / m
+                    if en - st >= 0.3:
+                        cand.append((st, en - st))
+                    st = None
             u += ln
+        # a stone rests on the ground, on one under it, or touches one that does: no course hangs over a break
+        held = [j == 0 or any(min(u0 + ln0, b1) - max(u0, b0) > 0.1 for (b0, b1) in below) for (u0, ln0) in cand]
+        grew = True
+        while grew:
+            grew = False
+            for i, (u0, ln0) in enumerate(cand):
+                if held[i]:
+                    continue
+                for k, (q0, qln) in enumerate(cand):
+                    if held[k] and (abs(q0 + qln - u0) < 0.05 or abs(u0 + ln0 - q0) < 0.05):
+                        held[i] = grew = True
+                        break
+        below = []
+        for i, (u0, ln) in enumerate(cand):
+            if not held[i]:
+                continue
+            uc = u0 + ln * 0.5
+            depth = thick * rnd.uniform(0.995, 1.02)
+            off = rnd.uniform(-0.012, 0.012)
+            c = a + d * uc + n * off
+            size = (max(ln - gap - 0.03, 0.2), depth, chj * 0.94)
+            box(P, key, (c.x, c.y, z0 + vm), size, yaw=yaw + rnd.uniform(-0.004, 0.004), pitch=rnd.uniform(-0.002, 0.002))
+            below.append((u0, u0 + ln))
         v += chj
     if col:
         wall_collision(Pc, a, d, L, z0, h, thick, solid)

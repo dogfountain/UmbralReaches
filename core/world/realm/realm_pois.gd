@@ -36,6 +36,8 @@ extends RefCounted
 ## watchtower), so the stamp levels it and nothing else is placed there; build() runs after the
 ## flora (RealmWayfinding.build) and dresses each place with its own overgrowth.
 
+const GroundedKit := preload("res://core/world/realm/lore/grounded_kit.gd")
+const GroundSeat := preload("res://core/world/realm/ground_seat.gd")
 const RockKit := preload("res://core/world/realm/rock_kit.gd")
 const TreeGen := preload("res://core/world/realm/tree_gen.gd")
 const LK := preload("res://core/world/realm/lore/lore_kit.gd")
@@ -433,9 +435,24 @@ static func _lore(host: Node3D, id: String, at: Vector3, mark := Vector3.INF) ->
 	s.set("mark", mark if mark != Vector3.INF else at)
 
 
+## A kit whose standing boxes reach the ground on their low side (grounded_kit.gd), asked the same ground the builder sets the
+## place on (the terrain's collision: the stamp's heightfield read a hand different there).
+static func _gk(space: PhysicsDirectSpaceState3D) -> OssKit:
+	var k: OssKit = GroundedKit.make()
+	k.set("ground", func(x: float, z: float) -> float: return RealmLayout.ground(space, x, z) - 0.25)
+	return k
+
+
 ## A boulder from the rock kit (shared meshes), with collision when `collide`.
 static func _rock(host: Node3D, at: Vector3, size: Vector3, style: String, seed_n: int, yaw: float, collide := true, vis := 90.0) -> void:
 	var m := RockKit.boulder(seed_n % 4, size, style)
+	# a boulder rests on the lowest ground under it (a crown's slope showed a gap under its low side)
+	var gf: Callable = GroundSeat.fast_fn()
+	var rr := maxf(size.x, size.z) * 0.45
+	var lo: float = gf.call(at.x, at.z)
+	for i in 8:
+		lo = minf(lo, gf.call(at.x + cos(TAU * float(i) / 8.0) * rr, at.z + sin(TAU * float(i) / 8.0) * rr))
+	at.y = minf(at.y, lo - 0.2)
 	var wf := load("res://core/world/realm/realm_wayfinding.gd") as GDScript
 	wf.call("_spawn", host, m, Transform3D(Basis(Vector3.UP, yaw), at), collide, vis)
 
@@ -553,7 +570,7 @@ static func _belfry(host: Node3D, space: PhysicsDirectSpaceState3D, s: Dictionar
 	var b := xf.basis
 	var o: Vector3 = s.at
 	var at := func(v: Vector3) -> Vector3: return xf * v
-	var k := OssKit.new()
+	var k := _gk(space)
 	k.keep_lanes = false
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 31001
@@ -701,7 +718,7 @@ static func _charcoal(host: Node3D, space: PhysicsDirectSpaceState3D, s: Diction
 		return p
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 31002
-	var k := OssKit.new()
+	var k := _gk(space)
 	k.keep_lanes = false
 	# three clamps: low smouldering earth domes on the clearing's far side
 	var clamps: Array[Vector3] = []
@@ -774,7 +791,7 @@ static func _almonry(host: Node3D, space: PhysicsDirectSpaceState3D, s: Dictiona
 	var at := func(v: Vector3) -> Vector3: return xf * v
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 31003
-	var k := OssKit.new()
+	var k := _gk(space)
 	k.keep_lanes = false
 	# the hall sits on the north half of the site, its door (+z wall) on the yard
 	var hc := Vector3(0, 0, -3.4)
@@ -880,7 +897,7 @@ static func _spire(host: Node3D, space: PhysicsDirectSpaceState3D, s: Dictionary
 	var at := func(v: Vector3) -> Vector3: return xf * v
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 31004
-	var k := OssKit.new()
+	var k := _gk(space)
 	k.keep_lanes = false
 	var h := SPIRE_W * 0.5
 	var foot := -1.2

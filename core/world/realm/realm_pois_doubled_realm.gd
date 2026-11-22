@@ -576,7 +576,7 @@ static func _quarry_crane(host: Node3D, space: PhysicsDirectSpaceState3D, s: Dic
 	var o: Vector3 = s.at
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 34001
-	var k := OssKit.new()
+	var k := P._gk(space)
 	k.keep_lanes = false
 	# the giant stair: squared blocks the cutters set as steps up to the crane's pier (each 1.6 m)
 	# the timber stair the cutters' scaffolders left, up the pier's east side to the deck (the squared blocks they never
@@ -668,7 +668,7 @@ static func _quarry_winch(host: Node3D, space: PhysicsDirectSpaceState3D, s: Dic
 	var o: Vector3 = s.at
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 34002
-	var k := OssKit.new()
+	var k := P._gk(space)
 	k.keep_lanes = false
 	var hx := 3.0
 	var hz := 2.3
@@ -736,7 +736,7 @@ static func _holds_hall(host: Node3D, space: PhysicsDirectSpaceState3D, s: Dicti
 	var o: Vector3 = s.at
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 34003
-	var k := OssKit.new()
+	var k := P._gk(space)
 	k.keep_lanes = false
 	LK.ensure_mats()
 	var hx := 3.0                      # outer half width (walls' outer face)
@@ -819,7 +819,7 @@ static func _holds_houses(host: Node3D, space: PhysicsDirectSpaceState3D, s: Dic
 	var o: Vector3 = s.at
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 34004
-	var k := OssKit.new()
+	var k := P._gk(space)
 	k.keep_lanes = false
 	LK.ensure_mats()
 	var ring := Vector3(0, 0, 3.0)
@@ -892,7 +892,7 @@ static func _foundry_furnace(host: Node3D, space: PhysicsDirectSpaceState3D, s: 
 	var o: Vector3 = s.at
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 34005
-	var k := OssKit.new()
+	var k := P._gk(space)
 	k.keep_lanes = false
 	var h := FURN_W * 0.5
 	var zc := -1.0                        # the tower stands back on the site; the casting floor before it
@@ -972,7 +972,7 @@ static func _foundry_pits(host: Node3D, space: PhysicsDirectSpaceState3D, s: Dic
 	var o: Vector3 = s.at
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 34006
-	var k := OssKit.new()
+	var k := P._gk(space)
 	k.keep_lanes = false
 	var pits := [Vector3(-4.2, 0, -1.5), Vector3(0.6, 0, -3.2), Vector3(4.6, 0, 0.2)]
 	var mould_c := Vector3.ZERO
@@ -1005,7 +1005,7 @@ static func _foundry_pits(host: Node3D, space: PhysicsDirectSpaceState3D, s: Dic
 	_cyl(k, "wood", _gl(space, xf, Vector3(-7.8, 5.5, -1.4)), _gl(space, xf, Vector3(7.8, 5.5, -1.4)), 0.18, 0.18)
 	# r36: the chain and its hook sway over the pits
 	var hk := Sway.hang(host, _gl(space, xf, Vector3(0.6, 5.4, -1.4)), b.get_euler().y, 0.03, 3.4, 0.8)
-	var kk := OssKit.new()
+	var kk := P._gk(space)
 	kk.keep_lanes = false
 	_cyl(kk, "iron", Vector3.ZERO, Vector3(0, -2.8, 0), 0.04, 0.04)
 	kk.box("iron", Vector3(0, -2.95, 0), Vector3(0.3, 0.3, 0.06), Basis.IDENTITY, false, 0.8)
@@ -1033,7 +1033,7 @@ static func _moor_tor(host: Node3D, space: PhysicsDirectSpaceState3D, s: Diction
 	var o: Vector3 = s.at
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 34007
-	var k := OssKit.new()
+	var k := P._gk(space)
 	k.keep_lanes = false
 	LK.ensure_mats()
 	# the tor's own rocks: weathered granite stacks round the crown (the ground is not cut here)
@@ -1082,7 +1082,7 @@ static func _moor_shrine(host: Node3D, space: PhysicsDirectSpaceState3D, s: Dict
 	var o: Vector3 = s.at
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 34008
-	var k := OssKit.new()
+	var k := P._gk(space)
 	k.keep_lanes = false
 	LK.ensure_mats()
 	# a stepped base of nine stones, a tall jointed pillar with four iron arms -- each lantern hook struck off at the
@@ -1131,7 +1131,7 @@ static func _orchard_press(host: Node3D, space: PhysicsDirectSpaceState3D, s: Di
 	var o: Vector3 = s.at
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 34009
-	var k := OssKit.new()
+	var k := P._gk(space)
 	k.keep_lanes = false
 	LK.ensure_mats()
 	var hx := 5.0
@@ -1205,7 +1205,7 @@ static func _orchard_heart(host: Node3D, space: PhysicsDirectSpaceState3D, s: Di
 	var o: Vector3 = s.at
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 34010
-	var k := OssKit.new()
+	var k := P._gk(space)
 	k.keep_lanes = false
 	LK.ensure_mats()
 	# the Mother herself: a burned giant, hollow, split open from the ground to the broken crown toward +z; flared
@@ -1257,7 +1257,7 @@ static func _necro_mausoleum(host: Node3D, space: PhysicsDirectSpaceState3D, s: 
 	var o: Vector3 = s.at
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 34011
-	var k := OssKit.new()
+	var k := P._gk(space)
 	k.keep_lanes = false
 	LK.ensure_mats()
 	var px := 5.2                        # podium half extents (x) and z range
@@ -1352,7 +1352,7 @@ static func _necro_ranks(host: Node3D, space: PhysicsDirectSpaceState3D, s: Dict
 	var o: Vector3 = s.at
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 34012
-	var k := OssKit.new()
+	var k := P._gk(space)
 	k.keep_lanes = false
 	LK.ensure_mats()
 	# three ranks of tall stelae, every one turned to the mountain (the place faces north: local +z)
@@ -1398,7 +1398,7 @@ static func _mere_chapel(host: Node3D, space: PhysicsDirectSpaceState3D, s: Dict
 	var o: Vector3 = s.at
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 34013
-	var k := OssKit.new()
+	var k := P._gk(space)
 	k.keep_lanes = false
 	LK.ensure_mats()
 	var base := minf(o.y, WATER - 0.35)          # the nave floor lies under the mere
@@ -1426,8 +1426,11 @@ static func _mere_chapel(host: Node3D, space: PhysicsDirectSpaceState3D, s: Dict
 		for sz: float in [-1.0, 1.0]:
 			var ph := 2.4 if not (sx > 0.0 and sz < 0.0) else 1.0
 			k.box("stone", Vector3(o.x, loft_y + ph * 0.5, o.z) + b * (tc + Vector3(sx * (tw - 0.8) * 0.5, 0, sz * (tw - 0.8) * 0.5)), Vector3(0.8, ph, 0.8), b, true, 0.88)
-	k.box("wood", Vector3(o.x, loft_y + 2.0, o.z) + b * tc, Vector3(tw - 0.4, 0.26, 0.3), b, false, 0.8)
-	k.append_mesh("iron", P._bell_mesh(), Transform3D(b * Basis(Vector3.FORWARD, 0.12) * Basis().scaled(Vector3(0.7, 0.7, 0.7)), Vector3(o.x, loft_y + 1.0, o.z) + b * tc))
+	# the bell frame: a beam along each row of piers, resting on them, and a cross beam between the two the bell hangs from
+	for sz: float in [-1.0, 1.0]:
+		k.box("wood", Vector3(o.x, loft_y + 2.0, o.z) + b * (tc + Vector3(0, 0, sz * (tw - 0.8) * 0.5)), Vector3(tw - 0.4, 0.26, 0.3), b, false, 0.8)
+	k.box("wood", Vector3(o.x, loft_y + 2.0, o.z) + b * tc, Vector3(0.3, 0.24, tw - 0.6), b, false, 0.8)
+	k.append_mesh("iron", P._bell_mesh(), Transform3D(b * Basis(Vector3.FORWARD, 0.12) * Basis().scaled(Vector3(0.7, 0.7, 0.7)), Vector3(o.x, loft_y + 1.1, o.z) + b * tc))
 	# the climb: two heaps of fallen tracery against the west wall, the wall top (walk it back to the
 	# tower), two corbels on the tower's west face, the loft
 	var route: Array[Vector3] = []
@@ -1509,7 +1512,7 @@ static func _causeway(host: Node3D, space: PhysicsDirectSpaceState3D, rng: Rando
 			var tt := (float(j) + 0.5) / float(n)
 			var p := a.lerp(c, tt)
 			var g := RealmLayout.ground(space, p.x, p.y)
-			var deck := maxf(g, WATER) + 0.32
+			var deck := maxf(g + 0.1, WATER + 0.32)           # planks lie a hand over the bank, a step over the water
 			var bb := Basis(Vector3.UP, yaw + rng.randf_range(-0.03, 0.03))
 			k.box("wood", Vector3(p.x, deck - 0.05, p.y), Vector3(1.5, 0.1, a.distance_to(c) / float(n) - 0.06), bb, true, rng.randf_range(0.75, 0.95))
 			if j % 2 == 0:
@@ -1533,7 +1536,7 @@ static func _mere_landing(host: Node3D, space: PhysicsDirectSpaceState3D, s: Dic
 	var o: Vector3 = s.at
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 34014
-	var k := OssKit.new()
+	var k := P._gk(space)
 	k.keep_lanes = false
 	LK.ensure_mats()
 	var gy := RealmLayout.ground(space, o.x, o.z)
@@ -1557,12 +1560,13 @@ static func _mere_landing(host: Node3D, space: PhysicsDirectSpaceState3D, s: Dic
 	var stand: Array[Vector3] = [Vector3(o.x, y0 + BH_LOFT + 0.07, o.z) + b * Vector3(0.6, 0, -0.4)]
 	# the lamp racks: iron frames of hooks, a crate of lamp-glass
 	for i in 2:
-		var rp := Vector3(o.x, y0, o.z) + b * Vector3(-hx - 1.4, 0, -1.6 + 3.0 * float(i))
+		var rp := _gl(space, xf, Vector3(-hx - 1.4, 0, -1.6 + 3.0 * float(i)))        # on the bank under it, not at the floor's height
 		for sz: float in [-0.8, 0.8]:
-			k.box("iron", rp + b * Vector3(0, 1.0, sz), Vector3(0.08, 2.0, 0.08), b, true, 0.8)
+			var rg := _gl(space, xf, Vector3(-hx - 1.4, 0, -1.6 + 3.0 * float(i) + sz)).y
+			k.box("iron", Vector3(rp.x, (rg - 0.2 + rp.y + 2.0) * 0.5, rp.z) + b * Vector3(0, 0, sz), Vector3(0.08, rp.y + 2.2 - rg, 0.08), b, true, 0.8)
 		k.box("iron", rp + b * Vector3(0, 1.9, 0), Vector3(0.08, 0.08, 1.7), b, false, 0.8)
 		for j in 4:
-			k.box("iron", rp + b * Vector3(0, 1.6, -0.6 + 0.4 * float(j)), Vector3(0.14, 0.24, 0.14), b, false, 0.7)
+			k.box("iron", rp + b * Vector3(0, 1.74, -0.6 + 0.4 * float(j)), Vector3(0.14, 0.24, 0.14), b, false, 0.7)       # hung from the rail
 	# two upturned boats on the bank, a third rotted at the jetty's foot
 	for i in 2:
 		var bp := _gl(space, xf, Vector3(hx + 2.4, 0, -1.8 + 3.4 * float(i)))

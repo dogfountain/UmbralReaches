@@ -202,7 +202,7 @@ def street_lantern():
     L.tube(mk, scroll, 0.014, n=4)
     top = lantern_head(mk, G(0, 2.8, 0.6))
     L.tube(mk, [G(0, top + 0.045 + math.sin(t) * 0.035, 0.6 + math.cos(t) * 0.035) for t in [math.tau * q / 6 for q in range(6)]], 0.008, n=4, closed=True)
-    bar(mk, G(0, top + 0.08, 0.6), G(0, 3.24, 0.6), 0.012)
+    bar(mk, G(0, top - 0.04, 0.6), G(0, 3.24, 0.6), 0.012)          # the hanger starts inside the hood's finial: the cage is joined to the bracket
     return mk
 
 

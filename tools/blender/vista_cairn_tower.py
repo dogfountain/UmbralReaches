@@ -29,7 +29,7 @@ PREVIEW = args[args.index("--preview") + 1] if "--preview" in args else ""
 rnd = random.Random(31)
 
 # tiers: (z0, z1, radius at foot, radius at top) - each battered inward; a ledge at z1 out to the next tier's foot
-TIERS = [(-1.2, 7.0, 11.0, 9.6), (7.0, 13.2, 7.9, 6.9), (13.2, 18.8, 5.4, 4.6)]
+TIERS = [(-3.4, 7.0, 11.0, 9.6), (7.0, 13.2, 7.9, 6.9), (13.2, 18.8, 5.4, 4.6)]
 LEDGE = 1.6                      # the walk's width on each ledge (from the tier above's foot)
 RAMP_W = 1.5
 RISE = 0.32

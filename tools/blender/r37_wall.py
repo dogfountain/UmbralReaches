@@ -127,7 +127,7 @@ def loop(b, x, y, T, seed, h=1.35):
 
 
 def buttress(b, x, wdt, T, seed, top=6.2):
-    prof = [(1.3, 0.0), (3.1, 0.0), (2.92, 1.6), (2.5, 3.4), (2.2, 5.0), (2.12, top - 0.35), (1.58, top + 0.15), (1.3, top + 0.15)]
+    prof = [(1.3, -1.6), (3.1, -1.6), (3.1, 0.0), (2.92, 1.6), (2.5, 3.4), (2.2, 5.0), (2.12, top - 0.35), (1.58, top + 0.15), (1.3, top + 0.15)]   # footed 1.6 m down: no slope shows a gap
     b.prism_x(prof, x - wdt / 2, x + wdt / 2, "stone", uv=1.0, tint=T["plain"], jit=0.035, seed=seed, xstep=1.3)
     # the weathering cap: a sloped coping stone
     b.box((x, top - 0.12, 2.0), (wdt + 0.14, 0.2, 0.9), "stone", uv=1.5, tint=T["pale"], jit=0.01, cuts=0, pitch=0.45)

@@ -189,7 +189,7 @@ static func room_lights(host: Node3D, id: String, centre: Vector3, yaw: float, h
 	var lan := Hearth.lantern()                              # a hung lantern: the visible source of the room's light
 	lan.name = id + "Lantern"
 	host.add_child(lan)
-	lan.global_position = centre + Vector3(0, half.y * 0.55, 0) - b * Vector3(half.x * 0.25, 0.0, 0.0)
+	lan.global_position = centre + Vector3(0, half.y - 0.45, 0) - b * Vector3(half.x * 0.25, 0.0, 0.0)      # its chain's top reaches the ceiling (it hung in the air, 0.7 m short)
 	light(host, id + "Glow", lan.global_position - Vector3(0, 0.2, 0), FIRE.lerp(CANDLE, 0.4), 1.6 if lit else 0.55, r, false, 0.07)
 	if lit and half.x > 3.0:
 		light(host, id + "GlowB", centre + b * Vector3(half.x * 0.5, 0.0, 0.0) + up, CANDLE, 0.9, r * 0.8, false, 0.06)

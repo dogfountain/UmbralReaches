@@ -377,15 +377,15 @@ def build_bailey_bits(P, Pc, rnd):
         L.dbox(P, "ashlar", (5.0 + math.cos(a) * 1.0, -4.0 + math.sin(a) * 1.0, 0.45), (0.8, 0.5, 0.9), yaw=a + 1.57)
     cyl(Pc, "stone", (5.0, -4.0, 0.0), (5.0, -4.0, 0.95), 1.2, seg=10)
     for sx in (-1.3, 1.3):
-        beam(P, "timber", (5.0 + sx, -4.0, 0.0), (5.0 + sx, -4.0, 2.5), 0.16)
+        beam(P, "timber", (5.0 + sx, -4.0, -1.5), (5.0 + sx, -4.0, 2.5), 0.16)      # posts set into the ground
     beam(P, "timber", (3.7, -4.0, 2.4), (6.3, -4.0, 2.4), 0.16)
     cyl(P, "timber", (3.8, -4.0, 1.6), (6.2, -4.0, 1.6), 0.17, seg=8)
     # lean-to
     for k in range(5):
         x = 14.0
         y = -9.0 + k * 3.0
-        beam(P, "timber", (x, y, 0.0), (x, y, 3.0), 0.24)
-        beam(P, "timber", (x + 2.2, y, 0.0), (x + 2.2, y, 2.2), 0.24)
+        beam(P, "timber", (x, y, -1.5), (x, y, 3.0), 0.24)
+        beam(P, "timber", (x + 2.2, y, -1.5), (x + 2.2, y, 2.2), 0.24)
         beam(P, "timber", (x - 0.2, y, 3.0), (x + 2.4, y, 2.3), 0.2, 0.2)
     for k in range(3):
         box(P, "timber", (15.0 + 0.1, -7.5 + k * 3.2, 2.9 - k * 0.25), (2.6, 2.6, 0.12), pitch=0.12, yaw=0.0)

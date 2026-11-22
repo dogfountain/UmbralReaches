@@ -47,7 +47,7 @@ def pump_tower():
     CURRENT[0] = "pump_tower"
     mb = MB("Pump_Tower")
     B, BH = 9.0, 4.8
-    mb.box((0, 0.3, 0), (B + 1.0, 0.6, B + 1.0), "stone_dark")
+    mb.box((0, -0.3, 0), (B + 1.0, 1.8, B + 1.0), "stone_dark")                     # footing carried 1.2 m down
     wall(mb, 'x', (0, B / 2), B, 0.9, 0.6, BH, "stone", holes=[(0, 2.9, 0.6, 3.7)], col=False)
     wall(mb, 'x', (0, -B / 2), B, 0.9, 0.6, BH, "stone", col=False)
     wall(mb, 'z', (B / 2, 0), B, 0.9, 0.6, BH, "stone", col=False)
@@ -61,12 +61,12 @@ def pump_tower():
     mb.box((-1.0, 2.1, B / 2 + 0.7), (1.3, 3.0, 0.1), "timber_old", rot=(0, 0.8, 0))
     for yy in (1.1, 2.9):
         mb.box((-1.0, yy, B / 2 + 0.78), (1.3, 0.14, 0.05), "iron", rot=(0, 0.8, 0))
-    mb.box((0, 0.3, B / 2 + 1.4), (4.2, 0.4, 1.8), "stone")                             # worn step
+    mb.box((0, -0.2, B / 2 + 1.4), (4.2, 1.4, 1.8), "stone")                             # worn step
     for x in (-3.0, 3.0):                                                                # slit windows
         mb.box((x, 2.9, B / 2 + 0.46), (0.3, 1.2, 0.1), "void")
     for sx in (-1, 1):                                                                   # buttress piers at the corners
         for sz in (-1, 1):
-            mb.box((sx * (B / 2 + 0.3), 1.9, sz * (B / 2 + 0.3)), (0.9, 3.8, 0.9), "stone")
+            mb.box((sx * (B / 2 + 0.3), 1.2, sz * (B / 2 + 0.3)), (0.9, 5.2, 0.9), "stone")
     base_y = BH + 0.65
     top_y = 27.0
     w0, w1 = 3.7, 1.3
@@ -193,7 +193,7 @@ def salt_shed():
     mb.wedge((0, 5.2, D / 2 + 3.3), W - 2.0, 5.4, 2.0, "slate", ry=0.0)
     for sgn in (-1, 1):
         mb.box((sgn * 3.4, 2.5, D / 2 + 4.9), (0.4, 5.0, 0.4), "timber")
-        mb.box((sgn * 3.4, 0.2, D / 2 + 4.9), (0.9, 0.4, 0.9), "stone", col=False)
+        mb.box((sgn * 3.4, -0.3, D / 2 + 4.9), (0.9, 1.4, 0.9), "stone", col=False)
     mb.box((0, 4.9, D / 2 + 4.9), (7.4, 0.4, 0.4), "timber")
     beam(mb, (0, EH + 4.3, D / 2 + 0.3), (0, EH + 4.0, D / 2 + 2.5), 0.2, 0.2, "timber")
     mb.box((0, EH + 2.6, D / 2 + 2.5), (0.04, 2.8, 0.04), "iron")
@@ -270,7 +270,7 @@ def flume_bent():
     mb = MB("Flume_Bent")
     for sz in (-1, 1):
         beam(mb, (0, 0.0, sz * 1.6), (0, FL_H, sz * 0.95), 0.34, 0.34, "timber")
-        mb.box((0, 0.22, sz * 1.62), (0.9, 0.44, 0.9), "stone")
+        mb.box((0, -0.4, sz * 1.62), (0.9, 1.64, 0.9), "stone")                  # the foot goes down into the ground
         beam(mb, (0, 1.0, sz * 1.45), (0, FL_H - 0.2, sz * 0.2), 0.14, 0.16, "timber")
     mb.box((0, FL_H - 0.1, 0), (0.4, 0.3, 2.6), "timber")
     mb.box((0, 1.4, 0), (0.2, 0.2, 2.9), "timber")
@@ -284,7 +284,7 @@ def flume_end():
     """The flume's mouth: a stone cistern 3.6 x 3.6 x 1.5 with a lip, brine in it, steps up the side. The spill is +x."""
     CURRENT[0] = "flume_end"
     mb = MB("Flume_End")
-    mb.box((0, 0.7, 0), (3.8, 1.4, 3.8), "stone", col=True)
+    mb.box((0, 0.2, 0), (3.8, 2.4, 3.8), "stone", col=True)
     mb.box((0, 1.45, 0), (4.1, 0.2, 4.1), "stone_dark")
     mb.box((0, 1.5, 0), (3.2, 0.06, 3.2), "brine")
     return mb.build()
@@ -293,7 +293,7 @@ def flume_end():
 def channel(L, name):
     CURRENT[0] = name.lower()
     mb = MB(name)
-    mb.box((0, 0.22, 0), (L, 0.44, 1.8), "stone_dark")
+    mb.box((0, -0.4, 0), (L, 1.64, 1.8), "stone_dark")                                 # sunk: no slope shows a gap under it
     for sz in (-1, 1):
         mb.box((0, 0.33, sz * 0.82), (L, 0.44, 0.34), "stone")
     mb.box((0, 0.3, 0), (L, 0.04, 1.2), "brine")
@@ -305,10 +305,10 @@ def sluice():
     CURRENT[0] = "sluice"
     mb = MB("Sluice_Gate")
     L = 3.0
-    mb.box((0, 0.22, 0), (L, 0.44, 1.8), "stone_dark")
+    mb.box((0, -0.4, 0), (L, 1.64, 1.8), "stone_dark")
     for sz in (-1, 1):
         mb.box((0, 0.33, sz * 0.82), (L, 0.44, 0.34), "stone")
-        mb.box((0, 1.1, sz * 0.9), (0.4, 2.2, 0.36), "timber")
+        mb.box((0, 0.5, sz * 0.9), (0.4, 3.0, 0.36), "timber")             # the posts go down into the sill
     mb.box((0, 2.3, 0), (0.44, 0.3, 2.3), "timber")
     mb.box((0, 1.25, 0), (0.1, 1.4, 1.2), "timber_old")
     mb.box((0, 1.9, 0.0), (0.06, 0.8, 0.14), "iron")
@@ -322,7 +322,7 @@ def kerb():
     """A causeway kerb: 3 m of cut stone, a chamfered cap, set in the ground; the road is on its +x side."""
     CURRENT[0] = "kerb"
     mb = MB("Kerb_3")
-    mb.box((0, 0.2, 0), (3.0, 0.5, 0.5), "stone")
+    mb.box((0, -0.2, 0), (3.0, 1.3, 0.5), "stone")
     mb.box((0, 0.46, 0), (3.04, 0.08, 0.58), "stone_dark")
     for i in (-1, 1):
         mb.box((i * 1.5, 0.35, 0), (0.08, 0.7, 0.62), "stone_dark")
@@ -377,6 +377,7 @@ def block_stack():
     """A stack of cut salt blocks, laid in courses and stepped back, a plank on top: 3.2 x 1.6, 2.0 m high."""
     CURRENT[0] = "block_stack"
     mb = MB("Block_Stack")
+    mb.box((0, -0.25, 0), (3.0, 0.7, 1.7), "stone_dark")                                # a footing: the courses stand on it
     for r in range(5):
         nx = 6 - r
         for i in range(nx):
@@ -392,7 +393,7 @@ def salt_bin():
     Open to +z."""
     CURRENT[0] = "salt_bin"
     mb = MB("Salt_Bin")
-    mb.box((0, 0.15, 0), (7.4, 0.3, 5.9), "stone_dark")
+    mb.box((0, -0.35, 0), (7.4, 1.3, 5.9), "stone_dark")
     for (c, s) in (((0, 1.2, -2.7), (7.0, 2.2, 0.22)), ((-3.4, 1.2, 0), (0.22, 2.2, 5.4)), ((3.4, 1.2, 0), (0.22, 2.2, 5.4))):
         mb.box(c, s, "timber_old")
     for x in (-3.4, 0, 3.4):
@@ -412,9 +413,9 @@ def salt_mound():
     """A heaped mound as big as a cart house: 8 x 6 m, 3.6 m high, with two smaller heaps against it and a shovel left in."""
     CURRENT[0] = "salt_mound"
     mb = MB("Salt_Mound")
-    mb.blob((0, 0, 0), (4.0, 3.6, 3.2), "salt", seed=11)
-    mb.blob((2.6, 0, 1.4), (2.2, 1.7, 1.9), "salt", seed=14)
-    mb.blob((-2.4, 0, -1.4), (2.0, 1.5, 1.7), "salt", seed=17)
+    mb.blob((0, -0.8, 0), (4.0, 4.4, 3.2), "salt", seed=11)               # sunk 0.8 m: a heap sits in the ground, not on a slope's high side
+    mb.blob((2.6, -0.8, 1.4), (2.2, 2.5, 1.9), "salt", seed=14)
+    mb.blob((-2.4, -0.8, -1.4), (2.0, 2.3, 1.7), "salt", seed=17)
     beam(mb, (1.0, 2.6, 1.5), (1.7, 4.3, 2.8), 0.07, 0.07, "timber")
     mb.box((1.0, 2.5, 1.45), (0.5, 0.05, 0.4), "iron", rot=(0.5, 0, 0))
     COL["salt_mound"] = [[0, 1.5, 0, 6.6, 3.0, 5.4, 0, 0, 0]]

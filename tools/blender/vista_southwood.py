@@ -149,11 +149,11 @@ def hut():
     for sx in (-1, 1):
         for sy in (-1, 1):
             h = rnd.uniform(1.4, 2.6)
-            box(wood, (sx * w / 2, sy * d / 2, h / 2), (0.24, 0.24, h), tilt=(rnd.uniform(-0.08, 0.08), rnd.uniform(-0.08, 0.08), 0), colour=(0.16, 0.12, 0.1, 1), warp=0.03, seed=sx + sy * 3, char=0.6)
+            box(wood, (sx * w / 2, sy * d / 2, h / 2 - 0.35), (0.24, 0.24, h + 0.7), tilt=(rnd.uniform(-0.08, 0.08), rnd.uniform(-0.08, 0.08), 0), colour=(0.16, 0.12, 0.1, 1), warp=0.03, seed=sx + sy * 3, char=0.6)
     # the sill beams, burned through in places
     for sy in (-1, 1):
-        box(wood, (0, sy * d / 2, 0.12), (w * 0.85, 0.2, 0.18), colour=(0.14, 0.1, 0.08, 1), warp=0.02, char=0.6)
-    box(wood, (-w / 2, 0, 0.12), (0.2, d * 0.6, 0.18), colour=(0.14, 0.1, 0.08, 1), char=0.6)
+        box(wood, (0, sy * d / 2, -0.04), (w * 0.85, 0.2, 0.5), colour=(0.14, 0.1, 0.08, 1), warp=0.02, char=0.6)
+    box(wood, (-w / 2, 0, -0.04), (0.2, d * 0.6, 0.5), colour=(0.14, 0.1, 0.08, 1), char=0.6)
     # the hearth and chimney at the back, still standing
     z = 0.0
     k = 0
@@ -187,10 +187,10 @@ def cart():
         tube(wood, [a, b], 0.06, (0.36, 0.28, 0.2, 1), seg=4)
     for sy in (-1, 1):
         tube(wood, [T((-1.3, sy * 1.0, 1.2)), T((1.3, sy * 1.0, 1.2))], 0.07, (0.32, 0.25, 0.18, 1), seg=5)
-        tube(wood, [T((1.3, sy * 0.6, 0.95)), T((3.4, sy * 0.4, 0.95)), Vector((3.6, sy * 0.4, 0.1))], 0.06, (0.32, 0.25, 0.18, 1), seg=5)
+        tube(wood, [T((1.3, sy * 0.6, 0.95)), T((3.4, sy * 0.4, 0.95)), Vector((3.6, sy * 0.4, -0.3))], 0.06, (0.32, 0.25, 0.18, 1), seg=5)
     # wheels: rim, hub, spokes
     for sy in (-1, 1):
-        c = T((0.0, sy * 1.15, 0.0)) + Vector((0, 0, 0.78))
+        c = T((0.0, sy * 1.15, 0.0)) + Vector((0, 0, 0.7))
         rim = [c + Vector((math.cos(2 * math.pi * k / 18) * 0.78, 0.0, math.sin(2 * math.pi * k / 18) * 0.78)) for k in range(19)]
         tube(wood, rim, 0.05, (0.3, 0.23, 0.17, 1), seg=5)
         for k in range(8):
@@ -199,7 +199,7 @@ def cart():
         tube(wood, [c - Vector((0, 0.12, 0)), c + Vector((0, 0.12, 0))], 0.1, (0.26, 0.2, 0.15, 1), seg=6)
     # a spill of charcoal off the bed
     for i in range(14):
-        box(wood, (rnd.uniform(-2.2, -1.2), rnd.uniform(-0.8, 0.8), 0.06), (0.25, 0.12, 0.1), yaw=rnd.uniform(0, 3), colour=(0.06, 0.06, 0.06, 1))
+        box(wood, (rnd.uniform(-2.2, -1.2), rnd.uniform(-0.8, 0.8), 0.0), (0.25, 0.2, 0.1), yaw=rnd.uniform(0, 3), colour=(0.06, 0.06, 0.06, 1))
     return [("Cart", "timber", wood)]
 
 

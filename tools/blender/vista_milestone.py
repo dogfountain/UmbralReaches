@@ -136,7 +136,7 @@ def house():
     def wall(x0, y0, x1, y1, h_fn, holes):
         ln = math.hypot(x1 - x0, y1 - y0)
         yaw = math.atan2(y1 - y0, x1 - x0)
-        z = 0.0
+        z = -1.0                                         # the courses start a metre under the floor: no slope shows a gap
         ci = 0
         while z < 3.8:
             ch = rnd.uniform(0.18, 0.3) if rnd.random() < 0.5 else rnd.uniform(0.32, 0.5)

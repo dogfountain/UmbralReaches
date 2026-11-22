@@ -30,7 +30,13 @@ def asset_shrine():
     tops = {"S": L.ragged_top(1, 5.5, 3.0, 0.22), "N": L.ragged_top(2, 8.5, 3.5, 0.2), "E": L.ragged_top(3, 6.0, 4.0, 0.2), "W": L.ragged_top(4, 6.5, 3.2, 0.2)}
 
     def wall(a, b, name, door=None, wins=(), h=8.5):
-        top = tops[name]
+        top0 = tops[name]
+
+        def top(u):                   # the wall never breaks down below its door's arch: the voussoirs sit on it
+            t = top0(u)
+            if door and abs(u - door[0]) < door[1] * 0.5 + 0.9:
+                t = max(t, door[2] + 0.9 + door[1] * 0.5 + 0.5)
+            return t
 
         def solid(u, v):
             if v < 0.0 or v > top(u):
@@ -42,9 +48,9 @@ def asset_shrine():
                     return False
             return True
         ln = (Vector(b) - Vector(a)).length
-        L.wall_run(P, Pc, "ashlar", a, b, -0.8, h + 0.8, t, lambda u, v: solid(u, v - 0.8) if v >= 0.8 else True, rnd, ch=0.5,
+        L.wall_run(P, Pc, "ashlar", a, b, -1.8, h + 1.8, t, lambda u, v: solid(u, v - 1.8) if v >= 1.8 else True, rnd, ch=0.5,
                    ext=lambda j: (t, t) if j % 2 else (0.0, 0.0))
-    wall((-w / 2, -d / 2), (w / 2, -d / 2), "S", door=(w * 0.5, 2.0, 2.7), wins=(1.4, w - 1.4))
+    wall((-w / 2, -d / 2), (w / 2, -d / 2), "S", door=(w * 0.5, 2.0, 2.7), wins=(1.0, w - 1.0))
     wall((w / 2, -d / 2), (w / 2, d / 2), "E", wins=(2.2, 5.2, 8.5))
     wall((w / 2, d / 2), (-w / 2, d / 2), "N", wins=(w * 0.5,))
     wall((-w / 2, d / 2), (-w / 2, -d / 2), "W", wins=(2.2, 5.5, 8.8))

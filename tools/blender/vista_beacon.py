@@ -41,7 +41,7 @@ PREVIEW = arg("--preview")
 SEED = int(arg("--seed", "3"))
 rnd = random.Random(SEED)
 
-FOOT = -1.4             # the buried skirt (the tower stands on sloped ground)
+FOOT = -2.2             # the buried skirt (the tower stands on sloped ground)
 TOP = 20.2              # the shaft's top: the corbels start here (it stands over the downs' woods)
 FLOOR = 20.9            # the platform
 PAR_H = 1.05            # the parapet over the floor

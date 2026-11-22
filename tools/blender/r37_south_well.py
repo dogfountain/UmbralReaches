@@ -88,7 +88,7 @@ def build_well(DATA, objs):
     for k, rad in enumerate((0.34, 0.22, 0.1)):
         b.box((0.25, 4.7, 0.57), (rad * 2, rad * 2, 0.04), "dark", roll=0.0, scale_uv=cu)
         b.box((0.25, 4.7, 0.585), (rad * 2 - 0.06, rad * 2 - 0.06, 0.03), "ash", scale_uv=cu)
-    b.box((-1.2, 3.8, -0.65), (0.07, 0.07, 0.8), "iron")
+    b.box((-1.5, 3.8, -0.65), (0.07, 0.07, 0.8), "iron")                  # the lantern hook, driven into the pillar
     objs.append(b.finish())
 
     # ---- the cave mouth in the pool wall: an arch, a dark throat, the fallen keystone
@@ -113,7 +113,7 @@ def build_well(DATA, objs):
     # ---- the spillway: the stone sluice the stream leaves by, a plank stop-gate raised on its winch
     b = B("Spillway", mats)
     W = 3.2
-    b.box((0, -0.5, 0), (W + 2.0, 1.0, 9.0), "chalk", cuts=3, jit=0.05, seed=100, scale_uv=cu)
+    b.box((0, -1.5, 0), (W + 2.0, 3.0, 9.0), "chalk", cuts=3, jit=0.05, seed=100, scale_uv=cu)           # footed 3 m down: a slope shows no gap
     for sx in (-1.0, 1.0):
         b.box((sx * (W / 2 + 0.4), 0.5, 0), (0.8, 1.2, 9.0), "ash", cuts=3, jit=0.04, seed=101 + int(sx), scale_uv=cu)
     b.box((0, 0.04, 0), (W - 0.1, 0.1, 9.0), "ash", cuts=3, jit=0.02, seed=103, scale_uv=cu)
@@ -129,7 +129,7 @@ def build_well(DATA, objs):
 
     # ---- the echo stone: the carved slab at the rim you drop a pebble beside, a bronze listening ring
     b = B("EchoStone", mats)
-    b.box((0, 0.2, 0), (1.5, 0.4, 1.2), "ash", cuts=1, jit=0.03, seed=110, scale_uv=cu)
+    b.box((0, -0.3, 0), (1.5, 1.4, 1.2), "ash", cuts=1, jit=0.03, seed=110, scale_uv=cu)           # its plinth is sunk 0.8 m
     b.box((0, 1.6, 0), (0.9, 2.5, 0.55), "chalk", cuts=4, jit=0.04, seed=111, scale_uv=cu, taper=0.9)
     for k, rad in enumerate((0.32, 0.22, 0.12)):
         b.box((0, 1.95, 0.282), (rad * 2, rad * 2, 0.03), "dark")

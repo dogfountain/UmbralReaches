@@ -440,21 +440,29 @@ static func _far(host: Node3D, path: String, part: String, xf: Transform3D, end 
 		FarDetail.register(host, m, host.global_transform.affine_inverse() * xf, end, null, fade_host)
 
 
-## The wall's footing along the chord a -> b: the mean ground, held within reach of the lowest point.
+## The wall's footing along the chord a -> b: the lowest ground under its length and thickness (a wall's foot is carried down to
+## the low side, never hung over it: the grounding check's HANG on the slopes).
 static func _base_y(space: PhysicsDirectSpaceState3D, a: Vector2, b: Vector2) -> float:
 	var t := (b - a).normalized()
 	var perp := Vector2(t.y, -t.x)
-	var s := 0.0
-	var n := 0
 	var lo := INF
-	for iz in 5:
-		var q := a.lerp(b, float(iz) / 4.0)
-		for ox: float in [-1.6, 0.0, 1.6]:
-			var g := RealmLayout.ground(space, q.x + perp.x * ox, q.y + perp.y * ox)
-			s += g
-			n += 1
-			lo = minf(lo, g)
-	return clampf(s / float(n) - 0.2, lo - 0.1, lo + 1.6)
+	for iz in 9:
+		var q := a.lerp(b, float(iz) / 8.0)
+		for ox: float in [-2.4, -1.6, 0.0, 1.6, 2.4]:
+			lo = minf(lo, RealmLayout.ground(space, q.x + perp.x * ox, q.y + perp.y * ox))
+	return lo - 0.12
+
+
+## The lowest and highest ground within r of p (a heap's or a fallen length's footing).
+static func _span(space: PhysicsDirectSpaceState3D, p: Vector2, r: float) -> Vector2:
+	var lo := RealmLayout.ground(space, p.x, p.y)
+	var hi := lo
+	for i in 8:
+		var a := TAU * float(i) / 8.0
+		var g := RealmLayout.ground(space, p.x + cos(a) * r, p.y + sin(a) * r)
+		lo = minf(lo, g)
+		hi = maxf(hi, g)
+	return Vector2(lo, hi)
 
 
 ## One plain segment a -> b (yaw puts local +Z on the outer face), scaled to fit.
@@ -555,7 +563,7 @@ static func _breach(wh: Node3D, space: PhysicsDirectSpaceState3D, shapes: Array,
 	_stub(wh, space, shapes, line, side, u + 10.2, -1)
 	# the rubble the wall left in the gap: low enough to walk over, never a wall
 	var c := _at(line, u)
-	var gy := RealmLayout.ground(space, c.x, c.y)
+	var gy := _span(space, c, 2.0).x
 	Kit.put(wh, Kit.WALL, "Rubble", Transform3D(Basis(Vector3.UP, rng.randf() * TAU), Vector3(c.x, gy - 0.1, c.y)), WALL_VIS, false, "Rubble_%d_%d" % [side, int(c.y)])
 
 
@@ -570,9 +578,12 @@ static func _ruin(wh: Node3D, space: PhysicsDirectSpaceState3D, shapes: Array, l
 		var n := (_at(line, u + 2.0) - _at(line, u - 2.0)).normalized()
 		var perp := Vector2(n.y, -n.x)
 		var q := c + perp * rng.randf_range(-1.8, 1.8)
-		var gy := RealmLayout.ground(space, q.x, q.y)
 		var sc := rng.randf_range(0.9, 1.5)
-		Kit.put(wh, Kit.WALL, "Rubble", Transform3D(Basis(Vector3.UP, rng.randf() * TAU) * Basis.from_scale(Vector3(sc, sc * rng.randf_range(0.7, 1.1), sc)), Vector3(q.x, gy - 0.12, q.y)), WALL_VIS, false, "Fall_%d_%d" % [side, k])
+		var yaw_r := rng.randf() * TAU
+		var sy := rng.randf_range(0.7, 1.1)
+		var gs := _span(space, q, 2.0 * sc)                     # a heap sits on its low side; on a drop it is not laid at all
+		if gs.y - gs.x < 1.6:
+			Kit.put(wh, Kit.WALL, "Rubble", Transform3D(Basis(Vector3.UP, yaw_r) * Basis.from_scale(Vector3(sc, sc * sy, sc)), Vector3(q.x, gs.x - 0.12, q.y)), WALL_VIS, false, "Fall_%d_%d" % [side, k])
 		# every third heap has a length of the wall lying in it, low, walk-through
 		if k % 3 == 1:
 			var pa := _at(line, u - 4.0)
@@ -794,7 +805,7 @@ static func _well(host: Node3D, space: PhysicsDirectSpaceState3D) -> void:
 	while th < th_cave - 0.001 and k < 80:
 		var y := lerpf(rim_y - 0.15, land_y, (th - th0) / sweep)
 		var rw := _wall_r(space, wc, th, y, r_max)
-		var rc := rw - 1.45
+		var rc := rw - 1.25                          # the ledge's back edge is let 0.1 m into the pit wall (it hung 0.1 off it)
 		var dth := 2.7 / maxf(rc, 4.0)
 		var y_mid := lerpf(rim_y - 0.15, land_y, (th + dth * 0.5 - th0) / sweep)
 		var radial := Vector3(sin(th + dth * 0.5), 0.0, cos(th + dth * 0.5))
@@ -821,7 +832,7 @@ static func _well(host: Node3D, space: PhysicsDirectSpaceState3D) -> void:
 		if k % 2 == 1:
 			var gnd := RealmLayout.ground(space, pos.x, pos.z)
 			if pos.y - gnd > 1.0:
-				Kit.put(h, Kit.WELL, "Corbel", Transform3D(Basis(bs.x, Vector3.UP, bs.z).orthonormalized(), pos + Vector3(0, -0.2, 0) + bs.x * -0.5), Vector2(0.0, 90.0), false, "Corbel_%d" % k)
+				Kit.put(h, Kit.WELL, "Corbel", Transform3D(Basis(bs.x, Vector3.UP, bs.z).orthonormalized(), pos + Vector3(0, -0.2, 0) + bs.x * -0.75), Vector2(0.0, 90.0), false, "Corbel_%d" % k)
 		n_slab += 1
 		th += dth * 0.96
 		k += 1

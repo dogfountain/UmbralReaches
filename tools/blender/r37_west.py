@@ -553,7 +553,7 @@ def build_debris(P, seed=8):
         s = rnd.uniform(1.8, 5.0)
         for part in range(rnd.randint(1, 3)):
             ox, oy = rnd.uniform(-2, 2), rnd.uniform(-2, 2)
-            box(P, "stone", (x + ox, y + oy, s * 0.3), (s * rnd.uniform(0.8, 1.6), s * rnd.uniform(0.7, 1.4), s * rnd.uniform(0.5, 1.0)),
+            box(P, "stone", (x + ox, y + oy, -s * 0.12), (s * rnd.uniform(0.8, 1.6), s * rnd.uniform(0.7, 1.4), s * rnd.uniform(0.5, 1.0)),
                 yaw=rnd.random() * 6.28, pitch=rnd.uniform(-0.3, 0.3), roll=rnd.uniform(-0.3, 0.3))
 
 
@@ -609,9 +609,12 @@ def asset_mill():
     # model frame: z 0 = the bank, the mill's footprint x -19..-10, y -3.6..3.6; the weir runs along X
     # (the river across it, flow towards -Y), its crest at z 0.2, the wheel at x -8.2 on the mill's east wall
     # --- the mill: a dressed stone ground floor, a timbered upper floor, a steep plank roof
-    box(P, "ashlar", (-14.5, 0, 1.7), (9.0, 7.2, 3.4))
-    for k in range(8):                                                   # quoins
-        box(P, "ashlar", (-19.0 + (k % 2) * 9.0, -3.6 + (k // 2 % 2) * 7.2, 0.5 + 0.7 * (k // 4) * 2.0), (0.7, 0.7, 0.45))
+    box(P, "ashlar", (-14.5, 0, 1.2), (9.0, 7.2, 4.4))                  # the footing runs 1 m below the bank, so no slope shows a gap
+    for k in range(8):                                                   # quoins: the lower ones are footed too
+        if k < 4:
+            box(P, "ashlar", (-19.0 + (k % 2) * 9.0, -3.6 + (k // 2 % 2) * 7.2, -0.1), (0.7, 0.7, 1.6))
+        else:
+            box(P, "ashlar", (-19.0 + (k % 2) * 9.0, -3.6 + (k // 2 % 2) * 7.2, 1.9), (0.7, 0.7, 0.45))
     box(P, "timber", (-14.5, 0, 4.9), (9.6, 7.8, 3.0))
     for x in (-18.4, -14.5, -10.6):
         box(P, "timber", (x, 0, 4.9), (0.28, 8.0, 3.1))                  # the frame's studs
@@ -621,17 +624,17 @@ def asset_mill():
     # roof (ridge along X): two slabs, a ridge beam, gable boards
     pitch = math.radians(40)
     for s in (-1, 1):
-        box(P, "timber", (-14.5, s * 2.75, 8.1), (10.8, 5.6, 0.25), pitch=-s * pitch)
-    box(P, "timber", (-14.5, 0, 9.85), (11.0, 0.45, 0.45))
-    for x in (-19.9, -9.1):
-        box(P, "timber", (x, 0, 7.6), (0.3, 7.5, 2.6))
-    # chimney of stone
-    box(P, "ashlar", (-17.5, -1.8, 8.5), (1.3, 1.3, 4.0))
+        box(P, "timber", (-14.5, s * 2.75, 7.4), (10.8, 5.6, 0.25), pitch=-s * pitch)      # the eaves cross the wall head
+    box(P, "timber", (-14.5, 0, 9.1), (11.0, 1.5, 0.45))                                    # the ridge board, across both slabs
+    for x in (-19.15, -9.85):                                            # the gable boards stand on the wall's head
+        box(P, "timber", (x, 0, 7.3), (0.3, 7.5, 2.6))
+    # chimney of stone, from the wall head up through the roof
+    box(P, "ashlar", (-17.5, -1.8, 8.2), (1.3, 1.3, 4.6))
     # doors and a hoist: a beam out of the north gable with a pulley
     box(P, "timber", (-14.5, -3.85, 1.2), (1.7, 0.2, 2.3))
-    beam(P, "timber", (-14.5, -3.0, 7.6), (-14.5, -6.4, 7.6), 0.35)
-    beam(P, "timber", (-14.5, -5.4, 7.6), (-14.5, -3.2, 6.0), 0.2)
-    cyl(P, "iron", (-14.7, -6.2, 7.0), (-14.3, -6.2, 7.0), 0.25, seg=8)
+    beam(P, "timber", (-14.5, -3.0, 7.0), (-14.5, -6.4, 7.0), 0.35)
+    beam(P, "timber", (-14.5, -5.4, 7.0), (-14.5, -3.2, 5.6), 0.2)
+    cyl(P, "iron", (-14.7, -6.2, 6.7), (-14.3, -6.2, 6.7), 0.25, seg=8)
     # shutters
     for (x, y) in ((-17.0, 3.9), (-12.0, 3.9), (-17.0, -3.9), (-12.0, -3.9)):
         box(P, "timber", (x, y, 5.0), (1.1, 0.12, 1.3))
@@ -761,7 +764,7 @@ def palisade_run(P, x0, broken=0, lean=0.0, rnd=None):
         if h <= 0.01:
             continue
         top = Vector((x + lean * h, 0.0, h))
-        cyl(P, "timber", (x, 0.0, -0.4), top - Vector((lean * 0.2, 0, 0.9)), r, r * 0.95, seg=8)
+        cyl(P, "timber", (x, 0.0, -1.5), top - Vector((lean * 0.2, 0, 0.9)), r, r * 0.95, seg=8)        # set 1.5 m into the bank
         if h > 1.5:
             cyl(P, "timber", top - Vector((lean * 0.2, 0, 0.9)), top + Vector((0, 0, 0.3)), r * 0.95, r * 0.12, seg=8)
     for z in (1.0, 2.4):
@@ -787,17 +790,17 @@ def asset_palisade():
     for k in range(9):
         x = -2.0 + 0.47 * k
         if k in (1, 2, 6):
-            cyl(P, "timber", (x, 0, -0.4), (x + 0.1, 0, 3.2), 0.2, 0.18, seg=8)
+            cyl(P, "timber", (x, 0, -1.5), (x + 0.1, 0, 3.2), 0.2, 0.18, seg=8)
         else:
-            cyl(P, "timber", (x - 0.6, 0.4 + rnd.uniform(-0.3, 1.4), 0.2), (x + 1.2, 1.4 + rnd.uniform(-0.2, 1.0), 0.28), 0.2, 0.19, seg=8)
-    beam(P, "timber", (-2.1, 0.28, 1.0), (0.4, 0.28, 0.1), 0.14, 0.2)
+            cyl(P, "timber", (x - 0.6, 0.4 + rnd.uniform(-0.3, 1.4), -0.3), (x + 1.2, 1.4 + rnd.uniform(-0.2, 1.0), -0.2), 0.2, 0.19, seg=8)
+    beam(P, "timber", (-2.1, 0.28, 1.0), (0.4, 0.28, 0.0), 0.14, 0.2)
     v = finish(P, "PalC")
     outs += v + [make_collision(v, "PalC")]
     P = Parts()
     # the gate: two tower posts, a walk across at 3.6 m, a hanging door leaf, the stair up
     for sx in (-3.2, 3.2):
         for sy in (-0.9, 0.9):
-            cyl(P, "timber", (sx, sy, -0.5), (sx, sy, 5.4), 0.28, 0.24, seg=8)
+            cyl(P, "timber", (sx, sy, -1.5), (sx, sy, 5.4), 0.28, 0.24, seg=8)
         beam(P, "timber", (sx, -0.9, 3.6), (sx, 0.9, 3.6), 0.25)
         beam(P, "timber", (sx, -0.9, 5.2), (sx, 0.9, 5.2), 0.25)
     box(P, "timber", (0.0, 0.0, 3.75), (7.4, 2.2, 0.22))
@@ -808,7 +811,7 @@ def asset_palisade():
     box(P, "timber", (2.2, -0.1, 1.6), (0.18, 1.8, 3.0), yaw=0.0, roll=0.22)        # a door leaf, hanging by one hinge
     for k in range(10):                                                              # the stair up the east post
         box(P, "timber", (3.9 + 0.0, -1.7 + 0.0, 0.18 * k + 0.1), (1.0, 0.4, 0.14)) if False else None
-        box(P, "timber", (3.2 + 0.65, 1.55 - 0.0 * k, 0.37 * k + 0.2), (0.6, 0.9, 0.12))
+        box(P, "timber", (3.2 + 0.45, 1.55 - 0.0 * k, (0.37 * k + 0.12 - 0.4) * 0.5), (0.6, 0.9, 0.37 * k + 0.52))       # each tread laps the post and is a block down to the ground
     for z in (3.4, 5.1):
         beam(P, "timber", (-3.4, 0.0, z), (3.4, 0.0, z + 0.1), 0.16, 0.2)
     v = finish(P, "PalGate")
@@ -829,9 +832,9 @@ def trebuchet(P, fallen):
     """A counterweight trebuchet, about 13 m to the axle's top. Rotted: gaps, a snapped arm, a loose counterweight."""
     # base frame: two long sills with cross-members
     for s in (-1, 1):
-        beam(P, "timber", (-5.5, s * 2.2, 0.35), (5.5, s * 2.2, 0.35), 0.5, 0.6)
+        beam(P, "timber", (-5.5, s * 2.2, 0.05), (5.5, s * 2.2, 0.05), 0.5, 1.2)        # sills bedded 0.55 m into the ground
     for x in (-5.0, -1.6, 1.6, 5.0):
-        beam(P, "timber", (x, -2.2, 0.35), (x, 2.2, 0.35), 0.4, 0.5)
+        beam(P, "timber", (x, -2.2, 0.2), (x, 2.2, 0.2), 0.4, 0.9)
     # A-frame towers (leaning): two uprights each side meeting at the axle block (z ~ 9.5)
     for s in (-1, 1):
         for sx in (-2.4, 2.4):
@@ -865,8 +868,8 @@ def trebuchet(P, fallen):
             box(P, "ashlar", (5.0 + 1.1 * k % 4, -2.5 - 0.9 * k, 0.4), (0.9, 0.8, 0.7), yaw=k * 1.1)
     # wheels (treadwheel remains) at the foot, iron tires
     for s in (-1, 1):
-        cyl(P, "timber", (-6.5, s * 2.9, 1.0), (-6.5, s * 3.3, 1.0), 0.95, seg=12)
-        cyl(P, "iron", (-6.5, s * 2.8, 1.0), (-6.5, s * 3.0, 1.0), 1.02, 0.98, seg=12)
+        cyl(P, "timber", (-6.5, s * 2.9, 0.85), (-6.5, s * 3.3, 0.85), 0.95, seg=12)
+        cyl(P, "iron", (-6.5, s * 2.8, 0.85), (-6.5, s * 3.0, 0.85), 1.02, 0.98, seg=12)
 
 
 def asset_trebuchet():
@@ -1106,8 +1109,8 @@ def build_chains(P, rnd, rope_to):
         for k in range(14):                                                 # down the cornice and the die, to the step
             zq = PL_TOP - 0.5 * k
             box(P, "iron", (cx * 0.8 + 0.03 * k * side, -12.2 - 0.12 * (k % 2), zq), (0.34, 0.14, 0.58), roll=(0.9 if k % 2 else 0.0))
-        for k in range(8):                                                  # along the step's tread, slack, to a ringbolt
-            box(P, "iron", (cx * 0.8 + 0.4 * side * math.sin(k * 0.5), -12.6 - 0.62 * k - 1.2, 2.95), (0.34, 0.62, 0.14), yaw=0.08 * math.sin(k * 0.5),
+        for k in range(6):                                                  # along the step's tread (it ends at y -14.5), slack, to a ringbolt
+            box(P, "iron", (cx * 0.8 + 0.25 * side * math.sin(k * 0.5), -12.9 - 0.22 * k, 2.86), (0.34, 0.62, 0.14), yaw=0.08 * math.sin(k * 0.5),
                 roll=(0.9 if k % 2 else 0.0))
 
 
@@ -1124,6 +1127,7 @@ def build_ramp(P, S, rnd):
         return (x, y, z + lift)
     for x in (-3.4, 0.0, 3.4):
         beam(P, "timber", pt(0.0, x, -0.2), pt(1.0, x, -0.2), 0.5, 0.7)
+    box(P, "ashlar", (0.0, y_bot + 0.2, 0.8), (8.6, 1.6, 3.6))                  # the foot's bedding block: from under the ground to the stringers
     n = int(L / 0.62)
     for i in range(n):
         s = (i + 0.5) / n
@@ -1133,8 +1137,8 @@ def build_ramp(P, S, rnd):
         c = pt(s, rnd.uniform(-0.1, 0.1), 0.22)
         box(P, "timber", c, (wl, 0.58, 0.16), yaw=rnd.uniform(-0.01, 0.01), pitch=pitch)
     # trestles every 5 m
-    for j in range(6):
-        s = (j + 0.5) / 6.4
+    for j in range(-1, 6):
+        s = 0.01 if j < 0 else (j + 0.5) / 6.4                             # one at the foot, where the stringers end
         for x in (-3.6, 3.6):
             top = pt(s, x, -0.4)
             beam(P, "timber", (x, top[1], -2.5), (x, top[1], top[2]), 0.45, 0.45)
@@ -1162,9 +1166,9 @@ def asset_plinth():
     Pa, Pf, Pt = Parts(), Parts(), Parts()
     # the base: a foundation tier (mostly sunk), a step, the die in three courses, the cornice
     course_ring(Pa, "ashlar", 19.0, 17.0, -1.5, 2.9, rnd, depth=2.4, miss=0.0)
-    course_ring(Pa, "ashlar", 16.5, 14.5, 1.4, 1.4, rnd, depth=2.2, miss=0.03)
+    course_ring(Pa, "ashlar", 16.5, 14.5, 1.4, 1.4, rnd, depth=2.2, miss=0.0)       # no block missing under the chains and the letters
     for z0 in (2.8, 4.0, 5.2):
-        course_ring(Pa, "ashlar", 13.0, 11.3, z0, 1.2, rnd, depth=2.0, miss=0.02)
+        course_ring(Pa, "ashlar", 13.0, 11.3, z0, 1.2, rnd, depth=2.0, miss=0.0)
     box(Pa, "ashlar", (0, 0, PL_TOP - 0.4), (28.0, 24.4, 0.8))
     box(Pa, "ashlar", (0, -12.4, PL_TOP - 0.25), (28.2, 0.45, 0.5))
     # quoins: tall blocks at the die's corners, long and short by turns, standing a hand proud of the courses
@@ -1196,7 +1200,7 @@ def asset_plinth():
                 x += 0.8
                 continue
             hgt = rnd.uniform(0.3, 0.55)
-            box(Pa, "ashlar", (x, -11.4, zc), (ln, 0.1, hgt))
+            box(Pa, "ashlar", (x, -11.33, zc), (ln, 0.1, hgt))              # cut into the die's face (y -11.3), not a hand off it
             x += ln + rnd.uniform(0.22, 0.45)
     # the feet and the robe
     build_foot(Pf, -1, rnd, 10.5)
