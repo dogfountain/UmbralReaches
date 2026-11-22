@@ -59,6 +59,36 @@ def wall_bay(variant):
     return PL.finish(P, name, uv_tile={"hewn": 1.9})
 
 
+def root_bay(variant):
+    """A root-walled bay (the witch's cellar): an earth core with gnarled roots running across both faces, thick roots crossing thin ones."""
+    P = PL.CP()
+    rnd = random.Random(90 + variant)
+    name = "RootBay%s" % "AB"[variant]
+    bm = P.of("hewn")
+    lay = bm.verts.layers.float_color.get("vc") or bm.verts.layers.float_color.new("vc")
+    box(P, "hewn", (0, 0, 0), (2.0, 1.0, 0.74), 0.28, rnd)                    # the packed earth, dark
+    for face in (-1.0, 1.0):
+        for q in range(4):
+            y0 = -0.38 + q * 0.26 + rnd.uniform(-0.05, 0.05)
+            z0 = face * (0.37 + rnd.uniform(0.0, 0.05))
+            amp = rnd.uniform(0.05, 0.14)
+            ph = rnd.uniform(0, 6.28)
+            r0 = rnd.uniform(0.05, 0.1)
+            ring = []
+            for st in range(5):
+                x = -1.0 + 2.0 * st / 4.0
+                cy = y0 + amp * math.sin(ph + st * 1.3)
+                cz = z0 + face * rnd.uniform(0.0, 0.025)
+                r = r0 * (1.0 - 0.25 * abs(st - 2) / 2.0)
+                ring.append([bm.verts.new(g(x, cy + math.cos(a) * r, cz + math.sin(a) * r * 1.2)) for a in (0.0, math.pi * 0.5, math.pi, math.pi * 1.5)])
+            for st in range(4):
+                for k in range(4):
+                    f = bm.faces.new([ring[st][k], ring[st][(k + 1) % 4], ring[st + 1][(k + 1) % 4], ring[st + 1][k]])
+                    for v in f.verts:
+                        v[lay] = (0.5, 0.37, 0.25, 1.0)
+    return PL.finish(P, name, uv_tile={"hewn": 1.9})
+
+
 def floor_flag():
     P = PL.CP()
     rnd = random.Random(77)
@@ -72,7 +102,7 @@ def floor_flag():
 
 def build():
     W.reset()
-    objs = wall_bay(0) + wall_bay(1) + floor_flag()
+    objs = wall_bay(0) + wall_bay(1) + root_bay(0) + root_bay(1) + floor_flag()
     for o in objs:
         o.name = o.name.split("__")[0]
         o.data.name = o.name

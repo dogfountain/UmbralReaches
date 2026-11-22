@@ -59,7 +59,8 @@ func blk(key: String, u0: float, u1: float, v0: float, v1: float, y0: float, y1:
 ## surface key, so they cache and draw with the rest of the complex. Without the file the plain boxes draw.
 const MODULES := "res://art/models/ossuary_kit.glb"
 static var _mods := {}
-const MASONRY := ["stone_big", "brick_big", "chalk"]      ## the keys that are dressed masonry (the undercroft, the cisterns, the nave crypt)
+const MASONRY := ["stone_big", "brick_big", "chalk"]
+const ROOTS := ["bark"]                                                     ## the witch's cellar: root walls (RootBayA/B)      ## the keys that are dressed masonry (the undercroft, the cisterns, the nave crypt)
 
 
 static func module(n: String) -> ArrayMesh:
@@ -76,9 +77,10 @@ static func module(n: String) -> ArrayMesh:
 
 ## A wall run u0..u1 x v0..v1 x y0..y1 as coursed bays along its long axis (`along_u`: the run goes along u).
 func bays(key: String, u0: float, u1: float, v0: float, v1: float, y0: float, y1: float, shade: float, along_u: bool) -> void:
-	var ma := module("WallBayA")
-	var mb := module("WallBayB")
-	if ma == null or mb == null or not key in MASONRY:           # (the caves and the root cellar share this kit: their rock and root walls stay as they were)
+	var pre := "RootBay" if key in ROOTS else "WallBay"
+	var ma := module(pre + "A")
+	var mb := module(pre + "B")
+	if ma == null or mb == null or not (key in MASONRY or key in ROOTS):           # (the caves and the root cellar share this kit: their rock and root walls stay as they were)
 		blk(key, u0, u1, v0, v1, y0, y1, shade)
 		return
 	k.kit.visual = false
