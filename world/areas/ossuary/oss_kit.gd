@@ -290,7 +290,8 @@ static func _inset(c: Vector3, h: Vector3) -> float:
 
 var candle_lights := true   ## commit() puts a small warm light at each cluster of candles (a few metres apart, at most 28), so a crypt's candles light the stone round them
 var _cluster_pts: Array[Vector3] = []
-const FLOOR_LIFT := 0.015         ## floor slabs stand this much proud of the masonry they sit on (no coplanar tops)
+const FLOOR_LIFT := 0.022         ## floor slabs stand this much proud of the masonry they sit on (no coplanar tops). 22 Nov: was 0.015;
+                                  ## box()'s face inset (to 4 mm) and GroundedKit's grow (to 9 mm) could bring the two within 12 mm again
 var under_shade := 0.6      ## vertex shade of a downward face (a room whose ceiling should take its hearth lifts it)
 const AO_FLOOR := 0.56      ## vertex shade at a face's foot
 const AO_RISE := 0.75       ## metres over which contact AO fades out

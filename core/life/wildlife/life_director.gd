@@ -142,32 +142,19 @@ func near_enemies() -> Array[Vector3]:
 	return _enemies
 
 
-## Luke, 22 Nov: "Reduce the life in the world by 20%". Each kind keeps about KEEP of its animals: down the build order a
-## group is dropped when keeping it would put the kind's kept share further from KEEP than dropping it (a kind's first group
-## always stands, so nothing one of a kind goes). A dropped group is still made a child (a caller may hold it, a sign may
-## follow it) but never joins `groups`: it is never shown or ticked.
-const KEEP := 0.8
-var _seen_k := {}
-var _kept_k := {}
+const LifeThin := preload("res://core/life/wildlife/life_thin.gd")       ## 22 Nov: 20 % less life (KEEP, the thinning rule)
+var _thin := LifeThin.new()
 func _add_group(g: Node3D) -> void:
 	var n: int = g.positions().size()
-	var k := String(g.kind)
-	var seen := int(_seen_k.get(k, 0)) + n
-	_seen_k[k] = seen
-	var kept := int(_kept_k.get(k, 0))
-	var want := KEEP * float(seen)
-	if kept > 0 and absf(float(kept + n) - want) > absf(float(kept) - want):
-		add_child(g)
-		g.visible = false
+	add_child(g)
+	g.visible = false
+	if not _thin.keep(String(g.kind), n):           # dropped: a child (a caller may hold it) never shown or ticked
 		g.process_mode = Node.PROCESS_MODE_DISABLED
 		g.set_meta(&"life_dropped", true)
 		counts["(dropped)"] = int(counts.get("(dropped)", 0)) + n
 		return
-	_kept_k[k] = kept + n
-	add_child(g)
 	groups.append(g)
 	_gc.resize(0)
-	g.visible = false
 	g.space = get_world_3d().direct_space_state
 	g.tracks = tracks
 	counts[g.kind] = int(counts.get(g.kind, 0)) + g.positions().size()
@@ -651,7 +638,7 @@ func _place_fireflies() -> void:
 		spots.append(Vector3(q.x, 0.0, q.y))
 	var i := 0
 	for s in spots:
-		var n := maxi(1, roundi(float(12 + (i % 3) * 3) * KEEP))        # 22 Nov: KEEP of the life (see _add_group)
+		var n := maxi(1, roundi(float(12 + (i % 3) * 3) * LifeThin.KEEP))        # 22 Nov: 20 % less life
 		var mmi := LifeKit.group("firefly", n)
 		mmi.name = "Fireflies"
 		for k in n:
@@ -686,7 +673,7 @@ func _place_bats() -> void:
 	]
 	var i := 0
 	for s: Array in swarms:
-		var n: int = maxi(1, roundi(float(s[2]) * KEEP))        # 22 Nov: KEEP of the life (see _add_group)
+		var n: int = maxi(1, roundi(float(s[2]) * LifeThin.KEEP))        # 22 Nov: 20 % less life
 		var r: float = s[1]
 		var mmi := LifeKit.group("bat", n)
 		mmi.name = "Bats"

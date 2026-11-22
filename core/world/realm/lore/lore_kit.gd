@@ -68,11 +68,9 @@ static func begin(parent: Node, node_name: String, seed_n: int) -> RefCounted:
 	lk.set("holder", h)
 	lk.set("space", h.get_world_3d().direct_space_state)
 	(lk.get("rng") as RandomNumberGenerator).seed = seed_n
-	(lk.get("k") as OssKit).keep_lanes = false
-	(lk.get("p") as OssKit).keep_lanes = false
-	var gfn: Callable = GroundSeat.fast_fn()
-	(lk.get("k") as GroundedKit).ground = gfn
-	(lk.get("p") as GroundedKit).ground = gfn
+	for kk: String in ["k", "p"]:
+		(lk.get(kk) as OssKit).keep_lanes = false
+		(lk.get(kk) as GroundedKit).ground = GroundSeat.fast_fn()
 	return lk
 
 
@@ -764,8 +762,7 @@ func headstone(at: Vector3, yaw: float, style: int, h := 1.0, tilt := Vector2.ZE
 		var pc := at + yb * Vector3(0, 0, -1.1)
 		pc.y = g(pc.x, pc.z)
 		for gp: Vector3 in [Vector3(-0.45, 0, 0.9), Vector3(0.45, 0, 0.9), Vector3(-0.45, 0, -0.9), Vector3(0.45, 0, -0.9), Vector3(0, 0, -1.0)]:
-			var gq := pc + yb * gp
-			pc.y = minf(pc.y, g(gq.x, gq.z))                       # the plot on the lowest ground under it (a grave on a slope hung 0.2 m up on its downhill side)
+			pc.y = minf(pc.y, g((pc + yb * gp).x, (pc + yb * gp).z))                       # the plot on the lowest ground under it (a grave on a slope hung 0.2 m up on its downhill side)
 		for sx: float in [-1.0, 1.0]:
 			if rng.randf() < 0.12:
 				continue
@@ -1181,13 +1178,11 @@ func garden(r: Rect2, gate := 2, scare := false) -> void:
 		var z := r.position.y + 0.8 + float(j) * 0.9
 		var x0 := r.position.x + 0.6
 		var x1 := r.end.x - 0.6
-		# the bed in metre lengths, each set on the lowest ground under it (one long tube hung over a dip at its ends on a slope)
-		var nseg := maxi(1, ceili((x1 - x0) / 1.0))
+		var nseg := maxi(1, ceili(x1 - x0))       # the bed in metre lengths, each on the lowest ground under it (one tube hung over a dip)
 		for si in nseg:
 			var sa := lerpf(x0, x1, float(si) / float(nseg))
 			var sb := lerpf(x0, x1, float(si + 1) / float(nseg))
-			var smid := Vector3((sa + sb) * 0.5, 0.0, z)
-			smid.y = minf(g(sa, z), minf(g(sb, z), g(smid.x, z)))
+			var smid := Vector3((sa + sb) * 0.5, minf(g(sa, z), minf(g(sb, z), g((sa + sb) * 0.5, z))), z)
 			var cm := CreatureMesh.new(rng.randi())
 			cm.tube(PackedVector3Array([Vector3(sa - smid.x - 0.05, 0, 0), Vector3(sb - smid.x + 0.05, 0, 0)]), PackedFloat32Array([0.24, 0.24]), 6, Color(1, 1, 1), 0.0, 0.25, 0.0, Vector2(1.0, 0.45))
 			organic(p, "lore_soil", cm.commit(), Transform3D(Basis.IDENTITY, smid))

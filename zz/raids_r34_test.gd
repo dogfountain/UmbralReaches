@@ -373,6 +373,13 @@ func _summit() -> void:
 		await get_tree().process_frame
 		await _frames(1)
 		b = _boss() as AscendedWarden
+	if b == null:
+		# why not (22 Nov: failed in two suites with nothing in the log): each of BossArena's pull conditions as they stand
+		var pp := p.global_position
+		var dd := pp - arena.global_position
+		print("RAIDS34 summit pull: player %s, arena %s, d %s (r %.1f, pull r %.1f, ceiling %.1f), past gate %s, slain %s, needs %s, bosses slain %s, bells %d" % [
+			pp, arena.global_position, dd, arena.radius, float(arena.get("pull_radius")), float(arena.get("ceiling")),
+			arena.call("_past_gate", pp), arena.slain(), arena.get("requires_bosses"), Travel.bosses_slain, int(arena.get("requires_bells"))])
 	check("summit: the Warden rises on the pull", b != null)
 	if b == null:
 		return

@@ -46,7 +46,10 @@ func box(key: String, c: Vector3, size: Vector3, b := Basis.IDENTITY, solid := t
 				var y: float = ground.call(q.x, q.z)
 				gmin = minf(gmin, y)
 				gmax = maxf(gmax, y)
-		if ybot - gmax <= SEAT and ybot - gmin > MIN_GAP and ybot - gmin <= MAX_DROP:
+		# and it must stand OUT of the land: a capstone or a roof slab in a mound (its top under the land's surface) is not a block on
+		# the ground; carried down it filled the barrow's passage and the hidden stair behind the spill (secrets_test, 22 Nov)
+		var ytop := c.y + absf(ex.y) * h.x + absf(ey.y) * h.y + absf(ez.y) * h.z
+		if ybot - gmax <= SEAT and ytop > gmax + 0.1 and ybot - gmin > MIN_GAP and ybot - gmin <= MAX_DROP:
 			var drop := ybot - gmin + 0.04
 			c -= ey * (drop * 0.5)
 			size.y += drop

@@ -25,6 +25,10 @@ const GRID := 40.0
 const EYE := 1.7
 const AIR_UP := 25.0
 const FOV := 90.0
+const PART_SPLIT := 120.0               ## a built part wider than this is shot by its children
+## Not built scenery: the living, the vegetation (the grid shoots it), the systems.
+const PART_SKIP := {"Player": true, "Wildlife": true, "NightLife": true, "Wayfarers": true, "Progression": true, "Folk": true, "RealmFlora": true,
+	"Encounters": true, "Rares": true, "EnemySpawner": true, "BoltPool": true, "FadeGuard": true, "Atmosphere": true, "RoamEvents": true, "WorldEvents": true}
 const AcousticZones := preload("res://core/audio/acoustic_zones.gd")
 const OssHall := preload("res://world/areas/ossuary/oss_hall.gd")
 const RealmLand := preload("res://core/world/realm/realm_land.gd")
@@ -364,6 +368,31 @@ func _place_spots() -> Array:
 	for n in get_tree().get_nodes_in_group(&"lamp"):
 		var lp := n as Node3D
 		_add(out, "lamp_" + String(lp.name), "lamp", Vector2(lp.global_position.x, lp.global_position.z), 6.0, lp.global_position.y)
+	# (22 Nov, Luke: "a full zone wide audit ... every single prop, build, thing in the zone") the groups above missed most of what
+	# the r39 wonders, the rebuilt rift, the towns and the lore places built: every registered site (each building, terrace and
+	# flight), then every built part of the night, split into its children while it spans more than PART_SPLIT m
+	for st: Dictionary in WorldLanes.sites:
+		var rr: Rect2 = st.rect
+		_add(out, "site_" + String(st.name), "site", rr.get_center(), clampf(maxf(rr.size.x, rr.size.y) * 0.5, 8.0, 50.0), float(st.get("floor_y", NAN)), 6.0)
+	var stack: Array = []
+	for c in main.get_children():
+		stack.append([c, 0])
+	while not stack.is_empty():
+		var e: Array = stack.pop_back()
+		var n: Node = e[0]
+		var depth: int = e[1]
+		if not (n is Node3D) or PART_SKIP.has(String(n.name)) or n is Camera3D or n is Light3D or n is GPUParticles3D:
+			continue
+		var bb := WorldLanes.bounds(n)
+		if bb.size.length() < 0.5:
+			continue
+		if maxf(bb.size.x, bb.size.z) > PART_SPLIT:
+			if depth < 4 and n.get_child_count() > 1:
+				for c in n.get_children():
+					stack.append([c, depth + 1])
+			continue                                 # (a single huge piece: the terrain, a sky dome, the lava sheet: the grid has it)
+		var c3 := bb.get_center()
+		_add(out, "part_" + String(n.name), "part", Vector2(c3.x, c3.z), clampf(maxf(bb.size.x, bb.size.z) * 0.5, 8.0, 50.0), bb.position.y, 8.0)
 	# the ways' junctions: a way's vertex within 4 m of another way's line
 	for w: Dictionary in RealmLayout.PATHS:
 		for q: Vector2 in w.pts:

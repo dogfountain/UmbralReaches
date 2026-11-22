@@ -284,7 +284,12 @@ func _s_status() -> void:
 			found = r
 	ok(not found.is_empty() and found.stacks == 5 and found.max_stacks == 5 and found.icon == &"resonance" and found.kind == &"buff" and found.name == "Resonance", "statuses_of lists it for the HUD: %s" % str(found))
 	ok(_count("status_changed", p) == 7, "status_changed per apply (%d)" % _count("status_changed", p))
-	await _ticks(30)
+	# (30 frames were 0.5 s of play when the frames came at 60; under the suite's load the game clock runs behind the frame count:
+	# 22 Nov a run read 7.61 after 30. Wait for the clock, up to 2 s of frames)
+	for i in 120:
+		if cs.time_left(p, &"resonance") < 7.6:
+			break
+		await _ticks(1)
 	ok(cs.time_left(p, &"resonance") < 7.6, "the timer runs down (%.2f)" % cs.time_left(p, &"resonance"))
 	cs.apply(p, &"resonance", 1, 0.3)
 	await _wait(0.45)
