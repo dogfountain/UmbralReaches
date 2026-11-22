@@ -31,6 +31,7 @@ const PIT_WALL := 1.3           ## parapet height round the pit (was 0.8, vaulta
 const PLINTH_A := 2.05          ## spitter plinths, off the entry (1.0 rad), lift (π) and chapel (-π/2) lanes
 const PLINTH_B := 5.55
 const OssDeep := preload("res://world/areas/ossuary/oss_deep.gd")
+const Bays := preload("res://core/world/realm/wonders/r39/dungeon_kit.gd")      ## (bay_box(): the modular coursed masonry, tools/blender/ossuary_kit.py)
 const OssHall := preload("res://world/areas/ossuary/oss_hall.gd")   ## r34 crypt
 const OssAbbey := preload("res://world/areas/ossuary/oss_abbey.gd")   ## the church on the south bank (the skyline)
 const COUNT_DOOR_X := 29.2                      ## r34 crypt: the Counting Door's face (the stair shaft's west wall)
@@ -160,7 +161,7 @@ func _wall(k: OssKit, key: String, a: Vector3, b: Vector3, h: float, t: float, o
 		var x0: float = float(o.at) - w * 0.5
 		if x0 > cursor + 0.01:
 			var mid := a + along * ((cursor + x0) * 0.5) + Vector3.UP * (h * 0.5)
-			k.box(key, mid, Vector3(x0 - cursor, h, t), bas)
+			_run(k, key, mid, Vector3(x0 - cursor, h, t), bas)
 			if plinth:
 				k.box("stone", a + along * ((cursor + x0) * 0.5) + Vector3.UP * 0.2, Vector3(x0 - cursor, 0.4, t + 0.24), bas, false, 0.85)
 		var base := a + along * float(o.at)
@@ -188,13 +189,21 @@ func _wall(k: OssKit, key: String, a: Vector3, b: Vector3, h: float, t: float, o
 		cursor = float(o.at) + w * 0.5
 	if cursor < length - 0.01:
 		var mid := a + along * ((cursor + length) * 0.5) + Vector3.UP * (h * 0.5)
-		k.box(key, mid, Vector3(length - cursor, h, t), bas)
+		_run(k, key, mid, Vector3(length - cursor, h, t), bas)
 		if plinth:
 			k.box("stone", a + along * ((cursor + length) * 0.5) + Vector3.UP * 0.2, Vector3(length - cursor, 0.4, t + 0.24), bas, false, 0.85)
 	# cornice band along the whole top, a string course at two-thirds
 	k.box("stone", a + along * (length * 0.5) + Vector3.UP * (h - 0.15), Vector3(length + 0.3, 0.3, t + 0.36), bas, false, 0.9)
 	if h > 4.5:
 		k.box("stone", a + along * (length * 0.5) + Vector3.UP * (h * 0.66), Vector3(length, 0.14, t + 0.14), bas, false, 0.88)
+
+
+## A plain run of `_wall`: the Order's stone as the modular coursed bays (ossuary_kit.glb, via DK.bay_box), anything else (the plaster) as the kit box.
+func _run(k: OssKit, key: String, c: Vector3, size: Vector3, bas: Basis) -> void:
+	if key == "stone":
+		Bays.bay_box(k, key, c, size, bas)
+	else:
+		k.box(key, c, size, bas)
 
 
 func _gable_roof(k: OssKit, lo: Vector3, hi: Vector3, eave: float, ridge: float, along_x: bool) -> void:

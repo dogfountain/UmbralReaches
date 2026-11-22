@@ -75,6 +75,27 @@ static func module(n: String) -> ArrayMesh:
 	return _mods.get(n) as ArrayMesh
 
 
+## Any plain wall box (centre, size (along, height, thickness), basis (along, up, across)) as coursed bays: the kit lays its solid with the visual off.
+## For the Ossuary's own wall runs (ossuary.gd _wall); without ossuary_kit.glb the plain box draws.
+static func bay_box(k: OssKit, key: String, c: Vector3, size: Vector3, bas: Basis, shade := 1.0) -> void:
+	var ma := module("WallBayA")
+	var mb := module("WallBayB")
+	k.visual = false
+	k.box(key, c, size, bas, true, shade)
+	k.visual = true
+	if ma == null or mb == null:
+		k.box(key, c, size, bas, false, shade)
+		return
+	var ex := bas.x.normalized()
+	var nb := maxi(1, roundi(size.x / 2.0))
+	var rows := maxi(1, roundi(size.y))
+	var sy := size.y / float(rows)
+	var bb := Basis(ex * (size.x / float(nb) / 2.0), Vector3.UP * sy, bas.z.normalized() * (size.z / 0.8))
+	for i in nb:
+		for j in rows:
+			k.append_mesh(key, ma if (i + j) % 2 == 0 else mb, Transform3D(bb, c + ex * ((float(i) + 0.5) * size.x / float(nb) - size.x * 0.5) + Vector3.UP * ((float(j) + 0.5) * sy - size.y * 0.5)))
+
+
 ## A wall run u0..u1 x v0..v1 x y0..y1 as coursed bays along its long axis (`along_u`: the run goes along u).
 func bays(key: String, u0: float, u1: float, v0: float, v1: float, y0: float, y1: float, shade: float, along_u: bool) -> void:
 	var pre := "RootBay" if key in ROOTS else "WallBay"
