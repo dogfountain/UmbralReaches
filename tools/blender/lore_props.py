@@ -423,7 +423,16 @@ def plinth_cap():
     """The moulded cap: 1.08 x 0.98 x 0.1, centred."""
     mk = Mk(302, "hewn")
     r = mk.r
-    rings = [oct_ring(r, 0, 0, z, w * 1.08, w * 0.98, 0.03, 0.004) for z, w in ((-0.05, 0.9), (-0.03, 1.0), (0.02, 1.0), (0.04, 0.93), (0.05, 0.9))]
+    rings = [oct_ring(r, 0, 0, z, w * 1.08, w * 0.98, 0.03, 0.004) for z, w in ((-0.05, 0.9), (-0.035, 0.9), (-0.02, 0.97), (0.0, 0.96), (0.015, 1.03), (0.04, 1.04), (0.05, 0.93))]
+    mk.loft(rings, bot=True, hull=False)
+    return mk, 1.0
+
+
+def plinth_base():
+    """The plinth's moulded foot: two steps and a torus roll, 1.12 x 1.0, 0.13 high, base at z 0."""
+    mk = Mk(303, "hewn")
+    r = mk.r
+    rings = [oct_ring(r, 0, 0, z, w * 1.12, w * 1.0, 0.03, 0.004) for z, w in ((0.0, 0.97), (0.04, 1.0), (0.06, 1.0), (0.075, 0.93), (0.095, 0.95), (0.115, 0.93), (0.13, 0.86))]
     mk.loft(rings, bot=True, hull=False)
     return mk, 1.0
 
@@ -439,76 +448,113 @@ def _keys_at(keys, z):
 
 
 def saint_field(variant):
+    """A hooded saint, ~2.0 m, feet at z 0, facing +y. Crisp carved folds: two tiers of pleat cones (smooth-united with a tight blend, so the
+    creases stay sharp) offset at the knee, a rope belt, a pooled hem; a cowl with the face in its shadow; sleeves; hands on one object per
+    variant: 0 a bowl of coals (whole), 1 a lantern (face struck away), 2 a book (face and right hand taken), 3 a sword (headless)."""
     import quad_sdf as Q
     F = Q.Field()
-    keys = [(0.0, 0, 0, 0.40, 0.30, 0.29), (0.14, 0, 0, 0.40, 0.30, 0.29), (0.6, 0, 0.0, 0.33, 0.25, 0.23), (1.1, 0, 0.01, 0.275, 0.205, 0.185),
-            (1.45, 0, 0.0, 0.26, 0.19, 0.17), (1.6, 0, 0.0, 0.17, 0.14, 0.13), (1.68, 0, 0.0, 0.08, 0.07, 0.07)]
+    rr = random.Random(11 + variant)
+    keys = [(0.0, 0, 0, 0.36, 0.27, 0.26), (0.14, 0, 0, 0.36, 0.27, 0.26), (0.6, 0, 0.0, 0.29, 0.215, 0.2), (1.1, 0, 0.01, 0.24, 0.18, 0.16),
+            (1.45, 0, 0.0, 0.23, 0.17, 0.15), (1.6, 0, 0.0, 0.15, 0.12, 0.11), (1.68, 0, 0.0, 0.07, 0.06, 0.06)]
     F.add(Q.Loft(keys), 0.02, "robe")
-    # drapery: broad grooves cut down the front, sides and back (angle t round the robe), swaying, some stopping short
-    zs = [1.32, 1.1, 0.88, 0.66, 0.44, 0.24, 0.07]
-    arcs = [(a, 0.034) for a in range(30, 156, 21)] + [(a, 0.038) for a in (176, 204, 236, 270, 304, 336, 6)]
-    rr = random.Random(5 + variant)
-    for deg, rad in arcs:
-        th = math.radians(deg + rr.uniform(-5, 5))
-        ph = rr.uniform(0, 6.0)
-        z_start = rr.choice((0, 0, 1, 2))
-        z_end = len(zs) - rr.choice((0, 0, 1))
-        pts = []
-        for z in zs[z_start:z_end]:
-            k = _keys_at(keys, z)
-            a, up, dn = k[3], k[4], k[5]
-            tt = th + 0.09 * math.sin(z * 4.0 + ph) * (1.0 - z * 0.3)
-            c, s = math.cos(tt), math.sin(tt)
-            pts.append(Vector((a * c * 0.95, (up if s > 0 else dn) * s * 0.95, z)))
-        for i in range(len(pts) - 1):
-            ra = rad * (0.45 + 0.55 * (pts[i].z < 0.6)) * 0.85 + 0.006
-            F.sub(Q.RoundCone(pts[i], pts[i + 1], ra, ra * 1.2), 0.016)
-    # the sleeves' drape falls to the hem in two heavy swags, and a cord ties the waist
+
+    def surf(z, th, grow=1.0):
+        k = _keys_at(keys, z)
+        c, s = math.cos(th), math.sin(th)
+        return Vector((k[3] * c * grow, (k[4] if s > 0 else k[5]) * s * grow, z))
+
+    for tier, (z0, z1, n, ra0, ra1, g0) in enumerate(((0.05, 0.64, 17, 0.062, 0.04, 1.16), (0.5, 1.32, 12, 0.07, 0.045, 1.07))):
+        for i in range(n):
+            th = math.tau * (i + (0.5 if tier else 0.0)) / n + rr.uniform(-0.05, 0.05)
+            if tier and 0.35 < th < 2.8 and False:
+                continue
+            a = surf(z0, th, g0 * rr.uniform(0.98, 1.05))
+            b = surf(z1, th + 0.06 * (1 if i % 2 else -1), 1.0 + (0.03 if tier == 0 else 0.0))
+            F.add(Q.RoundCone(a, b, ra0 * rr.uniform(0.9, 1.12), ra1), 0.01, "pleat")
+    # the pooled hem and a few heavy drops of cloth over it
+    F.add(Q.Ell((0, 0, 0.05), (0.45, 0.36, 0.07)), 0.05, "hem")
+    for i in range(7):
+        th = math.tau * i / 7 + 0.3
+        F.add(Q.Ell((math.cos(th) * 0.4, math.sin(th) * 0.32, 0.055), (0.1, 0.08, 0.05), (0, 0, th)), 0.04, "hem")
+    # the scapular hanging down the front, the rope belt with its knot and tails
+    F.add(Q.Box((0, 0.2, 0.86), (0.07, 0.026, 0.5), 0.01), 0.012, "stole")
+    for i in range(16):
+        t0, t1 = math.tau * i / 16, math.tau * (i + 1) / 16
+        k = _keys_at(keys, 0.98)
+        F.add(Q.RoundCone(Vector((math.cos(t0) * (k[3] + 0.012), math.sin(t0) * (k[4] + 0.012), 0.98)), Vector((math.cos(t1) * (k[3] + 0.012), math.sin(t1) * (k[4] + 0.012), 0.98)), 0.019, 0.019), 0.01, "cord")
+    F.add(Q.Ell((0.07, 0.205, 0.98), (0.04, 0.03, 0.04)), 0.015, "cord")
+    F.add(Q.RoundCone((0.06, 0.215, 0.95), (0.075, 0.235, 0.52), 0.017, 0.02), 0.01, "cord")
+    F.add(Q.RoundCone((0.09, 0.21, 0.95), (0.11, 0.23, 0.6), 0.015, 0.017), 0.01, "cord")
+    # the mantle over the shoulders
+    F.add(Q.Ell((0, 0.0, 1.47), (0.31, 0.225, 0.14)), 0.05, "mantle")
+    F.add(Q.Ell((0, -0.1, 1.58), (0.2, 0.13, 0.2)), 0.07, "mantle")
+    # arms: upper arms, wide sleeves forward, a hanging sleeve panel below the elbow
     for s in (-1.0, 1.0):
-        F.add(Q.RoundCone((0.26 * s, 0.1, 1.05), (0.36 * s, 0.19, 0.3), 0.06, 0.05), 0.05, "drape")
-    for i in range(14):
-        t0, t1 = math.tau * i / 14, math.tau * (i + 1) / 14
-        k = _keys_at(keys, 1.0)
-        F.add(Q.RoundCone(Vector((math.cos(t0) * (k[3] + 0.005), math.sin(t0) * (k[4] + 0.005), 0.98)), Vector((math.cos(t1) * (k[3] + 0.005), math.sin(t1) * (k[4] + 0.005), 0.98)), 0.017, 0.017), 0.012, "cord")
-    # the mantle over the shoulders and the hood's back drape
-    F.add(Q.Ell((0, 0.0, 1.5), (0.3, 0.215, 0.15)), 0.07, "mantle")
-    F.add(Q.Ell((0, -0.1, 1.6), (0.19, 0.12, 0.2)), 0.08, "mantle")
-    # arms: upper arms down the sides, wide sleeves forward to the bowl
-    for s in (-1.0, 1.0):
-        sh, el, hand = Vector((0.245 * s, 0.0, 1.47)), Vector((0.255 * s, 0.07, 1.12)), Vector((0.075 * s, 0.27, 1.08))
-        F.add(Q.RoundCone(sh, el, 0.092, 0.105), 0.05, "arm")
+        sh, el = Vector((0.235 * s, 0.0, 1.47)), Vector((0.27 * s, 0.05, 1.12))
+        wr = Vector((0.085 * s, 0.27, 1.1))
+        F.add(Q.RoundCone(sh, el, 0.085, 0.098), 0.03, "arm")
+        F.add(Q.RoundCone(el + Vector((0.01 * s, -0.02, -0.06)), Vector((0.31 * s, 0.07, 0.62)), 0.07, 0.045), 0.045, "sleeve")
         if variant == 2 and s > 0:
-            F.add(Q.RoundCone(el, el + Vector((-0.05, 0.1, -0.03)), 0.1, 0.085), 0.04, "arm")        # the sleeve ends in a broken stump
-            F.sub(Q.Box(el + Vector((-0.05, 0.17, -0.02)), (0.12, 0.05, 0.12), 0.01, (0.4, 0.2, 0.3)), 0.01)
+            F.add(Q.RoundCone(el, el + Vector((-0.06, 0.1, -0.02)), 0.1, 0.085), 0.03, "arm")
+            F.sub(Q.Box(el + Vector((-0.06, 0.17, -0.02)), (0.12, 0.05, 0.12), 0.01, (0.4, 0.2, 0.3)), 0.01)
             continue
-        F.add(Q.RoundCone(el, hand, 0.105, 0.115), 0.05, "arm")
-        F.add(Q.Ell(hand + Vector((0.0, 0.03, -0.045)), (0.1, 0.07, 0.06)), 0.05, "arm")            # the cuff hanging under the wrist
-        F.add(Q.Ell(hand + Vector((0.0, 0.05, 0.0)), (0.048, 0.062, 0.042)), 0.03, "hand")
-    if variant < 2:
+        F.add(Q.RoundCone(el, wr, 0.098, 0.118), 0.025, "arm")
+        F.add(Q.Ell(wr + Vector((0.0, 0.0, -0.01)), (0.125, 0.09, 0.07)), 0.03, "cuff")
+        F.add(Q.Ell(wr + Vector((-0.01 * s, 0.07, 0.0)), (0.042, 0.06, 0.038)), 0.015, "hand")
+        for j in range(3):
+            F.add(Q.RoundCone(wr + Vector((-0.02 * s + 0.017 * j * s, 0.1, 0.005)), wr + Vector((-0.02 * s + 0.017 * j * s, 0.15, -0.02)), 0.011, 0.009), 0.008, "hand")
+    # the object
+    ox, oy, oz = 0.0, 0.31, 1.12
+    if variant == 0:
         F.add(Q.Ell((0, 0.33, 1.1), (0.12, 0.12, 0.045)), 0.03, "bowl")
         F.add(Q.RoundCone((0, 0.33, 1.11), (0, 0.33, 1.185), 0.095, 0.17), 0.02, "bowl")
         F.sub(Q.Ell((0, 0.33, 1.235), (0.15, 0.15, 0.07)), 0.015)
         for q in range(7):
             ca = q * 0.9
             F.add(Q.Ell((math.cos(ca) * 0.06 * (q > 0), 0.33 + math.sin(ca) * 0.06 * (q > 0), 1.16), (0.04, 0.04, 0.025)), 0.02, "coals")
-    # the head: a hood and the face in it, or a broken neck
+    elif variant == 1:                                              # a lantern: a frame with its windows cut, a pyramid hat, a ring
+        F.add(Q.Box((ox, oy, oz + 0.03), (0.065, 0.065, 0.1), 0.008), 0.01, "lantern")
+        F.sub(Q.Box((ox, oy, oz + 0.03), (0.047, 0.1, 0.075), 0.004), 0.004)
+        F.sub(Q.Box((ox, oy, oz + 0.03), (0.1, 0.047, 0.075), 0.004), 0.004)
+        F.add(Q.Box((ox, oy, oz + 0.14), (0.085, 0.085, 0.015), 0.006), 0.01, "lantern")
+        F.add(Q.RoundCone((ox, oy, oz + 0.155), (ox, oy, oz + 0.215), 0.07, 0.012), 0.008, "lantern")
+        F.add(Q.Box((ox, oy, oz - 0.085), (0.075, 0.075, 0.012), 0.005), 0.008, "lantern")
+        for i in range(8):
+            a0, a1 = math.pi * i / 8, math.pi * (i + 1) / 8
+            F.add(Q.RoundCone((ox + math.cos(a0) * 0.05, oy, oz + 0.2 + math.sin(a0) * 0.05), (ox + math.cos(a1) * 0.05, oy, oz + 0.2 + math.sin(a1) * 0.05), 0.008, 0.008), 0.005, "lantern")
+    elif variant == 2:                                              # a book held to the chest in the left hand
+        F.add(Q.Box((-0.05, 0.285, 1.2), (0.09, 0.024, 0.115), 0.006, (-0.2, 0.0, 0.0)), 0.008, "book")
+        F.sub(Q.Box((-0.05, 0.31, 1.2), (0.078, 0.004, 0.103), 0.002, (-0.2, 0.0, 0.0)), 0.003)
+        F.add(Q.Box((-0.05, 0.285, 1.2), (0.094, 0.009, 0.119), 0.004, (-0.2, 0.0, 0.0)), 0.004, "book")
+    else:                                                           # a sword, point down, both hands on the pommel
+        F.add(Q.Box((0, 0.31, 0.52), (0.032, 0.012, 0.44), 0.004), 0.004, "sword")
+        F.add(Q.RoundCone((0, 0.31, 0.08), (0, 0.31, 0.04), 0.014, 0.003), 0.003, "sword")
+        F.add(Q.Box((0, 0.31, 0.97), (0.14, 0.022, 0.022), 0.008), 0.006, "sword")
+        F.add(Q.RoundCone((0, 0.31, 0.98), (0, 0.31, 1.12), 0.015, 0.015), 0.006, "sword")
+        F.add(Q.Ell((0, 0.31, 1.15), (0.028, 0.028, 0.028)), 0.006, "sword")
+    # the head: a pointed cowl, the face deep in its shadow, or a broken neck
     if variant == 3:
         F.add(Q.RoundCone((0, 0, 1.55), (0, 0, 1.69), 0.13, 0.095), 0.04, "neck")
         F.sub(Q.Box((0.0, 0.0, 1.8), (0.2, 0.2, 0.1), 0.01, (0.3, 0.2, 0.0)), 0.01)
     else:
-        F.add(Q.Ell((0, -0.04, 1.79), (0.185, 0.19, 0.22)), 0.05, "hood")
-        F.sub(Q.Ell((0, 0.225, 1.775), (0.135, 0.13, 0.17)), 0.03)
-        F.add(Q.Ell((0, 0.07, 1.755), (0.092, 0.098, 0.125)), 0.025, "face")
-        F.add(Q.Ell((0, 0.14, 1.8), (0.088, 0.04, 0.022)), 0.03, "face")         # the brow
-        if variant == 0:
-            F.add(Q.Ell((0, 0.172, 1.748), (0.022, 0.036, 0.046)), 0.02, "face")    # the nose
-            F.add(Q.Ell((0, 0.152, 1.7), (0.04, 0.03, 0.014)), 0.02, "face")      # the lips
+        F.add(Q.Ell((0, -0.04, 1.78), (0.185, 0.19, 0.22)), 0.05, "hood")
+        F.add(Q.RoundCone((0, -0.06, 1.86), (0, -0.13, 2.02), 0.11, 0.03), 0.06, "hood")
+        F.add(Q.RoundCone((-0.17, 0.02, 1.66), (-0.14, 0.12, 1.84), 0.04, 0.035), 0.02, "hood")    # the cowl's rolled edge
+        F.add(Q.RoundCone((0.17, 0.02, 1.66), (0.14, 0.12, 1.84), 0.04, 0.035), 0.02, "hood")
+        F.sub(Q.Ell((0, 0.235, 1.775), (0.15, 0.13, 0.19)), 0.025)
+        F.add(Q.Ell((0, 0.04, 1.76), (0.095, 0.1, 0.135)), 0.02, "face")
+        F.add(Q.Ell((0, 0.115, 1.805), (0.08, 0.035, 0.02)), 0.025, "face")
+        if variant != 1:
+            F.add(Q.Ell((0, 0.138, 1.757), (0.02, 0.035, 0.046)), 0.015, "face")
+            F.add(Q.Ell((0, 0.12, 1.69), (0.045, 0.035, 0.03)), 0.015, "face")
+            F.add(Q.Ell((0, 0.123, 1.718), (0.032, 0.012, 0.009)), 0.008, "face")
             for s in (-1.0, 1.0):
-                F.sub(Q.Ell((0.038 * s, 0.158, 1.778), (0.016, 0.014, 0.01)), 0.008)
+                F.add(Q.Ell((0.05 * s, 0.1, 1.735), (0.032, 0.028, 0.035)), 0.02, "face")
+                F.sub(Q.Ell((0.036 * s, 0.128, 1.782), (0.019, 0.016, 0.011)), 0.008)
         else:
-            F.sub(Q.Box((0.0, 0.255, 1.74), (0.14, 0.09, 0.17), 0.01, (0.0, 0.0, 0.0)), 0.012)       # the face struck away: a flat gouge
+            F.sub(Q.Box((0.0, 0.215, 1.74), (0.14, 0.09, 0.17), 0.01, (0.0, 0.0, 0.0)), 0.012)
             for q in range(5):
-                F.sub(Q.Box((rr.uniform(-0.05, 0.05), 0.125, 1.67 + 0.045 * q), (0.03, 0.015, 0.008), 0.003, (0.3, rr.uniform(-0.5, 0.5), rr.uniform(-0.6, 0.6))), 0.004)
+                F.sub(Q.Box((rr.uniform(-0.05, 0.05), 0.126, 1.67 + 0.045 * q), (0.03, 0.015, 0.008), 0.003, (0.3, rr.uniform(-0.5, 0.5), rr.uniform(-0.6, 0.6))), 0.004)
     return F
 
 
@@ -563,7 +609,7 @@ def sdf_into(mk, F, voxel, target, st, ao_samples=(0.03, 0.08, 0.16), wear=0.002
 
 def saint(variant):
     mk = Mk(400 + variant, "hewn")
-    sdf_into(mk, saint_field(variant), 0.016, 6500, "hewn")
+    sdf_into(mk, saint_field(variant), 0.013, 9000, "hewn")
     return mk, 1.1
 
 
@@ -869,6 +915,7 @@ reg("rune_stone", rune_stone)
 reg("lectern_book", lectern_book)
 reg("plinth_block", plinth_block)
 reg("plinth_cap", plinth_cap)
+reg("plinth_base", plinth_base)
 for _v in range(4):
     reg("saint_%d" % _v, (lambda v=_v: saint(v)), ("hewn",), 80.0)
 for _b in (False, True):

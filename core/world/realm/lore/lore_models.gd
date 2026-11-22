@@ -103,13 +103,14 @@ static func lamp_post(lk: Object, at: Vector3, yaw: float, lit := false) -> Vect
 
 
 ## A saint on a plinth at ground point `at` facing `yaw`. Returns the plinth's front face point. The carved saint (lore_saint_0..3.glb:
-## 0 whole with the bowl of coals, 1 face cut away, 2 face and hands taken, 3 headless) stands on a worn block and cap
+## 0 whole with a bowl of coals, 1 face cut away with a lantern, 2 face and a hand taken with a book, 3 headless with a sword) stands on a worn block and cap
 ## (lore_plinth_*.glb); the block reaches well below the ground, so a slope never leaves it hanging.
 static func saint(lk: Object, at: Vector3, yaw: float, variant: int, plinth := 0.7, s := 1.0, _key := "lore_tstone") -> Vector3:
 	var b := Basis(Vector3.UP, yaw)
 	var bot := at.y - 0.4
 	var deep := bot - 0.35
 	lk.scatter("lore_plinth_block.glb", Transform3D(b * Basis.from_scale(Vector3(0.95 * s, at.y + plinth - deep, 0.85 * s)), Vector3(at.x, deep, at.z)))
+	lk.scatter("lore_plinth_base.glb", Transform3D(b.scaled(Vector3(s, 1.0, s)), Vector3(at.x, at.y - 0.02, at.z)))        # the moulded foot
 	lk.scatter("lore_plinth_cap.glb", Transform3D(b.scaled(Vector3(s, 1.0, s)), at + Vector3.UP * (plinth - 0.04)))
 	lk.scatter("lore_saint_%d.glb" % variant, Transform3D(b.scaled(Vector3.ONE * s), at + Vector3.UP * plinth))
 	lk.col_box(lk.k, Vector3(at.x, (bot + at.y + plinth) * 0.5, at.z), Vector3(0.95, at.y + plinth - bot, 0.85) * Vector3(s, 1, s), b)
