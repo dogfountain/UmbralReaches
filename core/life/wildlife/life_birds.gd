@@ -694,17 +694,28 @@ var _mbuf := PackedFloat32Array()
 ## Between ticks only what moves is touched in the buffer the tick wrote: a moving bird's origin
 ## (along its velocity), its head and pitch while they are still turning, a mouse's origin and
 ## stride. Read from packed copies the tick made (dictionary reads were most of the cost).
-func glide(ahead: float, span: float) -> void:
-	if _wheel:
-		# a whole roost wheeling: they all circle the roost at the same rate, so the glide turns the
-		# drawn roost about its centre instead of redrawing every bird (one transform, not 6 rows)
-		mmi.rotation.y = -0.55 * ahead
-	elif not _lrows.is_empty():
-		# r30: drawn between the last two ticks (life_group.lerp_draw), not guessed ahead along the
-		# velocity: the guess kept turn and climb for the next tick, so every course change kinked
-		send(mmi.multimesh, lerp_draw(ahead / maxf(span, 1.0 / 480.0)))
-	if not _mice_still and mice_mmi != null and _mice_live:
-		var ma := ahead + _mice_lag
+## (life_group.gd glide: the prep here on the main thread, the rows on the worker pool, the buffers sent after.)
+var _g_wheel := false
+var _g_birds := false
+var _g_mice := false
+
+
+func glide_prep() -> bool:
+	# a whole roost wheeling: they all circle the roost at the same rate, so the glide turns the
+	# drawn roost about its centre instead of redrawing every bird (one transform, not 6 rows)
+	_g_wheel = _wheel
+	# r30: drawn between the last two ticks (life_group.lerp_draw), not guessed ahead along the
+	# velocity: the guess kept turn and climb for the next tick, so every course change kinked
+	_g_birds = not _wheel and not _lrows.is_empty()
+	_g_mice = not _mice_still and mice_mmi != null and _mice_live
+	return _g_wheel or _g_birds or _g_mice
+
+
+func glide_calc() -> void:
+	if _g_birds:
+		lerp_draw(_g_ahead / maxf(_g_span, 1.0 / 480.0))
+	if _g_mice:
+		var ma := _g_ahead + _mice_lag
 		for i in mini(mice.size(), _mp.size()):
 			var o := _mp[i]
 			var v := _mv[i]
@@ -717,6 +728,14 @@ func glide(ahead: float, span: float) -> void:
 				_mbuf[j + 7] = o.y
 				_mbuf[j + 11] = o.z
 				_mbuf[j + 14] = _mg[i] + vl * tm * 60.0
+
+
+func glide_put() -> void:
+	if _g_wheel:
+		mmi.rotation.y = -0.55 * _g_ahead
+	elif _g_birds:
+		send(mmi.multimesh, _ld)
+	if _g_mice:
 		send(mice_mmi.multimesh, _mbuf)
 
 

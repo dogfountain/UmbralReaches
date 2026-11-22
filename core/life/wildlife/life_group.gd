@@ -42,8 +42,45 @@ func busy() -> bool:
 ## Redraw `ahead` seconds into the span until the next tick, which the director will run `span`
 ## seconds after the last one (the interval it uses NOW, so a change of rate never stalls or skips:
 ## r30). Moving groups between ticks; nothing by default.
-func glide(_ahead: float, _span: float) -> void:
+## In three parts, which subclasses fill: glide_prep (main thread: what the maths needs from the node; false = nothing to
+## draw), glide_calc (the rows, from the group's own packed arrays: no node, no server) and glide_put (the buffers to the
+## server). With the night's FrameJobs running (core/util/frame_jobs.gd) the calc runs on the worker pool with the frame's
+## other jobs and the put after it, the same frame; without it (the first frame, a bare test scene) all three at once.
+func glide(ahead: float, span: float) -> void:
+	_g_ahead = ahead
+	_g_span = span
+	if not glide_prep():
+		return
+	if _gfj == null or not is_instance_valid(_gfj):
+		_gfj = FrameJobs.of(self) as FrameJobs
+	if _gfj == null:
+		glide_calc()
+		glide_put()
+		return
+	if not _gcalc.is_valid():
+		_gcalc = glide_calc
+		_gput = glide_put
+	_gfj.add(_gcalc, _gput)
+
+
+func glide_prep() -> bool:
+	return false
+
+
+func glide_calc() -> void:
 	pass
+
+
+func glide_put() -> void:
+	pass
+
+
+const FrameJobs := preload("res://core/util/frame_jobs.gd")
+var _g_ahead := 0.0
+var _g_span := 0.0
+var _gfj: FrameJobs
+var _gcalc := Callable()
+var _gput := Callable()
 
 
 # --- two-tick interpolation for one instance buffer (birds, flocks; herds keep their own, r30) ----

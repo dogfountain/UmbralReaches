@@ -248,16 +248,36 @@ func near_interval(_busy: bool) -> float:
 
 
 ## Between ticks: throats pulse on with the clock, a leaping frog flies on (see life_birds.gd).
-func glide(ahead: float, _span: float) -> void:
+## (life_group.gd glide: the rows on the worker pool, the splash and the buffer sent after.)
+var _g_rows := false
+
+
+func glide_prep() -> bool:
+	_g_rows = not _still and mmi != null
+	return _g_rows or splash_age >= 0.0
+
+
+func glide_calc() -> void:
+	if _g_rows:
+		_rows(_g_ahead)
+
+
+func glide_put() -> void:
 	if splash_age >= 0.0:
-		splash.set_instance_shader_parameter("splash_age", splash_age + ahead)
-	if not _still:
-		_write(ahead)
+		splash.set_instance_shader_parameter("splash_age", splash_age + _g_ahead)
+	if _g_rows:
+		commit(mmi.multimesh, _buf, _box)
 
 
 func _write(ahead := 0.0) -> void:
 	if mmi == null:
 		return
+	_rows(ahead)
+	commit(mmi.multimesh, _buf, _box)
+
+
+## Every frog's row `ahead` seconds on (pure maths on the pool's own arrays).
+func _rows(ahead: float) -> void:
 	var n := frogs.size()
 	if _buf.size() != n * 16:
 		_buf.resize(n * 16)
@@ -284,7 +304,6 @@ func _write(ahead := 0.0) -> void:
 			put(_buf, i, Basis(Vector3.UP, float(f.yaw)) * Basis(Vector3.RIGHT, 0.5), fpos - center, cd)
 		else:
 			put_yaw(_buf, i, float(f.yaw), 0.001 if st == UNDER else 1.0, fpos - center, cd)
-	commit(mmi.multimesh, _buf, _box)
 
 
 const LifePlace := preload("res://core/life/wildlife/life_place.gd")
