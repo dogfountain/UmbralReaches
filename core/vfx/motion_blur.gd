@@ -73,7 +73,7 @@ var strength := 0.25:
 		strength = clampf(v, 0.0, 1.0)
 		visible = strength > 0.001 and _moving
 		if _mat:
-			_mat.set_shader_parameter("strength", strength)
+			_mat.set_shader_parameter(&"strength", strength)
 
 ## Below this the longest smear on screen (pixels, with a 2x margin for the wide-angle edges) shows
 ## nothing: the quad is left out of the frame (no screen copy, no taps). The shader drops pixels under
@@ -133,12 +133,15 @@ func _process(delta: float) -> void:
 	var turn := maxf((now.basis.z - _prev.basis.z).length(), (now.basis.x - _prev.basis.x).length())
 	var ang := turn + _prev.origin.distance_to(now.origin) / 4.5
 	var screen := ang / deg_to_rad(maxf(_cam.fov, 1.0))
-	var rows := float(get_viewport().get_visible_rect().size.y) * get_viewport().scaling_3d_scale
+	var vp := get_viewport()
+	var rows := float(vp.get_visible_rect().size.y) * vp.scaling_3d_scale
 	var moving := screen * strength * frame_scale * rows * 2.0 > STILL_PX
 	if moving != _moving:
 		_moving = moving
 		visible = moving
-	_mat.set_shader_parameter("prev_view", Projection(_prev.affine_inverse()))
-	_mat.set_shader_parameter("owner_pos", now.origin)
-	_mat.set_shader_parameter("frame_scale", frame_scale)
+	# hidden, the quad is not drawn: its uniforms wait for the frame it shows again (set then, from this frame's history)
+	if moving:
+		_mat.set_shader_parameter(&"prev_view", Projection(_prev.affine_inverse()))
+		_mat.set_shader_parameter(&"owner_pos", now.origin)
+		_mat.set_shader_parameter(&"frame_scale", frame_scale)
 	_prev = now
