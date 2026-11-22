@@ -149,6 +149,9 @@ func _camps() -> void:
 			by[ck] = []
 		(by[ck] as Array).append(slot)
 	var n := 0
+	var meant := {}                     # the camps the spawner keeps (EnemySpawner.thinned: 40% fewer foes, Luke 22 Nov)
+	for cp: Dictionary in EnemySpawner.thinned(EnemySpawner.REALM_CAMPS.duplicate(true)):
+		meant[str(cp.at)] = true
 	for cp: Dictionary in EnemySpawner.REALM_CAMPS:
 		n += 1
 		var ck := str(cp.at)
@@ -156,6 +159,8 @@ func _camps() -> void:
 		var id := ("camp%02d %s" % [n, String(cp.get("name", ""))]).strip_edges()
 		var seal := String(cp.get("seal", ""))
 		var opts := {"ways": seal == ""}
+		if not meant.has(ck):
+			continue                    # an empty camp on purpose: its ground is dressed, no one is at it
 		if not by.has(ck):
 			problems.append("camp      %-28s %-12s %s: NOT PLANTED" % [id, Tiers.region_id(Vector3(q.x, 0, q.y)), q])
 			rows.append({"kind": "skipped", "id": id, "region": Tiers.region_id(Vector3(q.x, 0, q.y)), "at": Vector3(q.x, 0, q.y), "a": {"ok": false, "why": "not planted"},

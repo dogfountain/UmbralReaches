@@ -136,11 +136,14 @@ func _camps(sp: Node) -> void:
 	var fires := _fires()
 	var inner := RealmLayout.BOUNDS.grow(-10.0)
 	var bad: Array[String] = []
+	var meant := {}                     # the camps the spawner keeps (EnemySpawner.thinned: 40% fewer foes, Luke 22 Nov)
+	for cp: Dictionary in EnemySpawner.thinned(EnemySpawner.REALM_CAMPS.duplicate(true)):
+		meant[str(cp.at)] = true
 	for cp: Dictionary in EnemySpawner.REALM_CAMPS:
 		var at: Vector3 = cp.at
 		var q := Vector2(at.x, at.z)
 		var tag := "%s %s" % [q, RealmLayout.region_at(q.x, q.y).get("id", "-")]
-		if not planted.has(str(at)):
+		if meant.has(str(at)) and not planted.has(str(at)):
 			bad.append("%s not planted (skipped: see the EnemySpawner warning)" % tag)
 		if not inner.has_point(q):
 			bad.append("%s within 10 m of the edge" % tag)
@@ -202,7 +205,8 @@ func _density(sp: Node) -> void:
 			check("the Rooted Holds keep few foes (safe-ish)", c == 0 and f <= 2, "%d camps, %d foes" % [c, f])
 			continue
 		check("%s at the r33 camp density" % rid, c >= maxi(1, floori(want_c * 0.7)) and float(c) <= ceilf(want_c * 1.7) + 1.0, "%d camps for %.1f" % [c, want_c])
-		check("%s at the r33 foe density" % rid, float(f) >= want_f * 0.7 and float(f) <= want_f * 3.2, "%d foes for %.1f" % [f, want_f])
+		# 22 Nov: the world keeps EnemySpawner.KEEP of its foes (Luke: "Remove 40% of the enemies"): the floor scales, the ceiling not
+		check("%s at the r33 foe density" % rid, float(f) >= want_f * 0.7 * EnemySpawner.KEEP and float(f) <= want_f * 3.2, "%d foes for %.1f" % [f, want_f])
 		var miss: Array[String] = []
 		for k: String in ROSTER.get(rid, []):
 			if not (has.get(rid, {}) as Dictionary).has(k):

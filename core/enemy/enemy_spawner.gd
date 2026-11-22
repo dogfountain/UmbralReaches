@@ -145,10 +145,17 @@ const REALM_CAMPS: Array[Dictionary] = [
 ## now (a WardSeal built in the same frame already knows its guards); they are planted once the
 ## Realm has finished building its ground (`_plant` waits for it).
 static func seed_realm(root: Node) -> void:
-	_seed(root, REALM_CAMPS.duplicate(true))
+	_seed(root, thinned(REALM_CAMPS.duplicate(true)))
 	var n := root.get_node_or_null("EnemySpawner")
 	if n:
 		n.set("_realm", true)
+
+
+## Luke, 22 Nov: 40% fewer foes: the camps the spawner plants (core/enemy/camp_thin.gd).
+const CampThin := preload("res://core/enemy/camp_thin.gd")
+const KEEP := CampThin.KEEP
+static func thinned(camps: Array) -> Array:
+	return CampThin.thinned(camps)
 
 
 ## Seal bookkeeping (static, filled synchronously when camps are seeded so a WardSeal built in the
