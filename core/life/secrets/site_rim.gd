@@ -200,6 +200,7 @@ static func strike(id: String, tone: String, bell: Node3D) -> void:
 static func _ledge(node: Node3D, sp: PhysicsDirectSpaceState3D) -> void:
 	var k := GroundedKit.make()
 	k.keep_lanes = false
+	k.set("blocks", true)             # stone boxes are drawn as the worn block models (grounded_kit.gd)
 	var xin := WALK_X - WALK_W * 0.5
 	var xout := WALK_X + WALK_W * 0.5
 	# the walk is level, just above the highest ground under its inner edge

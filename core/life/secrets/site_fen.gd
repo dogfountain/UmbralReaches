@@ -385,6 +385,7 @@ static func _postern(root: Node, parent: Node3D, sp: PhysicsDirectSpaceState3D) 
 	Kit.clear_flora(root, discs)
 	var k := GroundedKit.make()
 	k.keep_lanes = false
+	k.set("blocks", true)             # stone boxes are drawn as the worn block models (grounded_kit.gd)
 	var top := Vector3(POSTERN_TOP.x, Kit.gy(sp, POSTERN_TOP.x, POSTERN_TOP.y) + 0.06, POSTERN_TOP.y)
 	var y := top.y
 	var p := Vector2(top.x, top.z)

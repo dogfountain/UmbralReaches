@@ -155,6 +155,7 @@ static func _cist(root: Node, parent: Node3D, sp: PhysicsDirectSpaceState3D) -> 
 	Kit.site(root, "secrets_cist", Rect2(cp.x - 2.0, cp.y - 2.0, 4.0, 4.0), g)
 	var k := GroundedKit.make()
 	k.keep_lanes = false
+	k.set("blocks", true)             # stone boxes are drawn as the worn block models (grounded_kit.gd)
 	var c := Vector3(cp.x, g, cp.y)
 	# the cist: a stone box sunk in the ground, a rough cairn behind it, a marker slab
 	for s: float in [-1.0, 1.0]:
@@ -301,6 +302,7 @@ static func _cairn(root: Node, parent: Node3D, sp: PhysicsDirectSpaceState3D) ->
 	Kit.clear_flora(root, [Vector3(top2.x, top2.y + 4.0, 6.0)])
 	var k := GroundedKit.make()
 	k.keep_lanes = false
+	k.set("blocks", true)             # stone boxes are drawn as the worn block models (grounded_kit.gd)
 	var ty := Kit.gy(sp, top2.x, top2.y) + 0.1
 	# a cut stair down the mountain's foot (south), seated on the slope
 	var dir := Vector2(0, 1)

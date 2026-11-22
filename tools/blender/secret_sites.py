@@ -198,11 +198,25 @@ def tower_walls():
     return M.objects("SsTower")
 
 
+def block(i):
+    """A worn dressed block, unit 1 x 1 x 1 centred: eased edges, a hair of bulge, chipped corners. The game scales it to a box's size and draws it
+    with a world-triplanar stone (GroundedKit.blocks), so the grain never stretches."""
+    mk = Mk(1400 + i, "hewn")
+    r = mk.r
+    rings = [LP.oct_ring(r, 0, 0, z, w, w, 0.09 + 0.02 * i, 0.012, 0.0, None, 0.02 if z > 0 else 0.0) for z, w in ((-0.5, 0.86), (-0.44, 0.97), (-0.1, 1.0), (0.1, 1.0), (0.44, 0.97), (0.5, 0.88))]
+    mk.loft(rings, bot=True, hull=False)
+    LP.jitter(mk, list(mk.bm.verts), 0.012, 3.0, i)
+    return mk, 1.0
+
+
+for _i in range(3):
+    LP.reg("ss_block_%s" % "abc"[_i], (lambda i=_i: block(i)), ("hewn",), 60.0)
+
 for _n, _f in (("ss_barrow", barrow), ("ss_crypt", crypt), ("ss_tower_base", tower_base)):
     LP.reg(_n, _f, ("stone",), 55.0)
 
 if __name__ == "__main__":
-    for nm in (LP.ONLY or [n for n in LP.REG if n.startswith("ss_")]):
+    for nm in (LP.ONLY or [n for n in LP.REG if n.startswith("ss_") and n != "ss_oak"]):
         ps.reset()
         b = LP.build(nm)
         meshes = b["objs"]
