@@ -27,6 +27,16 @@ static func modelled(piece: String, far := false) -> ArrayMesh:
 	return _models.get(piece + ("Far" if far else "")) as ArrayMesh
 
 
+## The lower levels of a piece, nearest first (Skull: mid, far; Femur and Vertebra: far; Rib: none).
+static func lods(piece: String) -> Array:
+	var out := []
+	for suffix: String in ["Mid", "Far"]:
+		var m := modelled(piece + suffix)
+		if m != null:
+			out.append(m)
+	return out
+
+
 static func build_skull(with_jaw: bool) -> ArrayMesh:
 	var cm := CreatureMesh.new(77 if with_jaw else 79)
 	var w := Color(1, 1, 1)

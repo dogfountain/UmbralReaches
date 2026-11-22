@@ -846,7 +846,7 @@ func commit(parent: Node3D, body_name := "Body") -> int:
 	var counter := [0]                      # lambdas capture locals by value: count through an array
 	# Props are bucketed into CHUNK-metre cells, one MultiMesh per (prop mesh, cell), so frustum
 	# culling and mesh LODs work per cell instead of drawing the whole area's bones every frame.
-	var add := func(n: String, mesh: Mesh, xf: Array, m: Material, far: float, lod: Mesh) -> void:
+	var add := func(n: String, mesh: Mesh, xf: Array, m: Material, far: float, lods: Array) -> void:
 		if xf.is_empty():
 			return
 		var cells := {}
@@ -866,15 +866,16 @@ func commit(parent: Node3D, body_name := "Body") -> int:
 			var shifted: Array = []
 			for t: Transform3D in cells[key]:
 				shifted.append(Transform3D(t.basis, t.origin - cen))
-			for pass_i in (2 if lod != null else 1):      # a modelled far LOD: the near mesh to 45 % of the range, the far one from just inside it
-				var mm := multimesh(mesh if pass_i == 0 else lod, shifted, m, false, n.begins_with("Skulls") or n.begins_with("Bones"))
+			var ends: Array = [0.24, 0.55, 1.0] if lods.size() == 2 else [0.45, 1.0]      # (the bands, of the range: near | mid | far; or near | far)
+			for pass_i in lods.size() + 1:
+				var mm := multimesh(mesh if pass_i == 0 else lods[pass_i - 1], shifted, m, false, n.begins_with("Skulls") or n.begins_with("Bones"))
 				mm.position = cen
 				WorldLanes.own(mm)                     # placed on purpose: cull_scatter (end of the Realm's build) emptied every batch standing in the pit's or the landing's site: no skull, candle or bone ever drew there
-				mm.name = "%s%s_%d_%d" % [n, "Far" if pass_i == 1 else "", key.x, key.y]
-				mm.visibility_range_end = far * 0.45 if (lod != null and pass_i == 0) else far
-				if pass_i == 1:
-					mm.visibility_range_begin = far * 0.36
-					mm.visibility_range_begin_margin = far * 0.09
+				mm.name = "%s%s_%d_%d" % [n, "" if pass_i == 0 else ("Far" if pass_i == lods.size() else "Mid"), key.x, key.y]
+				mm.visibility_range_end = far if lods.is_empty() else far * float(ends[pass_i])
+				if pass_i > 0:
+					mm.visibility_range_begin = far * float(ends[pass_i - 1]) * 0.8
+					mm.visibility_range_begin_margin = far * float(ends[pass_i - 1]) * 0.2
 				mm.visibility_range_end_margin = mm.visibility_range_end * 0.12
 				mm.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 				parent.add_child(mm)
@@ -882,13 +883,13 @@ func commit(parent: Node3D, body_name := "Body") -> int:
 	# a skull is a few pixels past ~30 m: these ranges keep the crypt's thousands of them (and
 	# the summit view down into it) off the GPU when they cannot be read anyway
 	for v in 2:
-		add.call("Skulls%d" % v, skull_mesh(v), skulls[v], mat("bone"), 34.0, BoneMeshes.modelled("Skull%d" % v, true))
+		add.call("Skulls%d" % v, skull_mesh(v), skulls[v], mat("bone"), 34.0, BoneMeshes.lods("Skull%d" % v))
 	for kind in 3:
-		add.call("Bones%d" % kind, bone_mesh(kind), bones[kind], mat("bone"), 30.0 if kind == 0 else 22.0, BoneMeshes.modelled(BONE_PIECES[kind], true))
-	add.call("WaxPuddles", puddle_mesh(), puddles, mat("wax"), 30.0, null)
+		add.call("Bones%d" % kind, bone_mesh(kind), bones[kind], mat("bone"), 30.0 if kind == 0 else 22.0, BoneMeshes.lods(BONE_PIECES[kind]))
+	add.call("WaxPuddles", puddle_mesh(), puddles, mat("wax"), 30.0, [])
 	var tips: Array[Transform3D] = []
 	for v in 3:
-		add.call("Candles%d" % v, candle_mesh(v), candles[v], mat("wax"), 55.0, null)
+		add.call("Candles%d" % v, candle_mesh(v), candles[v], mat("wax"), 55.0, [])
 		for t: Transform3D in candles[v]:
 			tips.append(Transform3D(Basis.IDENTITY, t.origin + Vector3.UP * (CANDLE_H[v] * t.basis.y.length() + 0.075)))
 	if not tips.is_empty():
@@ -897,8 +898,8 @@ func commit(parent: Node3D, body_name := "Body") -> int:
 			_flame_mesh.size = Vector2(0.075, 0.17)
 			_halo_mesh = QuadMesh.new()
 			_halo_mesh.size = Vector2(0.55, 0.55)
-		add.call("Flames", _flame_mesh, tips, mat("flame"), 55.0, null)    # the wax range: no flame floats over a candle that has faded
-		add.call("Halos", _halo_mesh, tips, mat("halo"), 55.0, null)
+		add.call("Flames", _flame_mesh, tips, mat("flame"), 55.0, [])    # the wax range: no flame floats over a candle that has faded
+		add.call("Halos", _halo_mesh, tips, mat("halo"), 55.0, [])
 	if candle_lights:
 		_light_clusters(parent)
 	return draws + int(counter[0])
