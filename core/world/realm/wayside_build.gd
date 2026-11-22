@@ -44,7 +44,7 @@ static func build(parent: Node3D, name: String, vs: Array, space: PhysicsDirectS
 	# the stone and prop models: one mesh per material set for the chunk, with LODs
 	var pm := PropModels.new()
 	for it: Array in L._props:
-		pm.add(String(it[0]), it[1] as Transform3D)
+		pm.add(String(it[0]), it[1] as Transform3D, String(it[2]) if it.size() > 2 else "")      # (a kit's part: placed by "kit" below)
 	L._props.clear()
 	var merged: Array[MeshInstance3D] = pm.commit(h, "Models", true, true)
 	# the RockKit stones and the site props' clutter: merged by material
@@ -190,6 +190,21 @@ static func _piece(L: RefCounted, e: Dictionary, xf: Transform3D, rng: RandomNum
 			if bool(e.col):
 				var sz := PropModels.size_of(String(e.f)) * float(e.s)
 				LK.col_box(k, at + Vector3.UP * sz.y * 0.5, sz * Vector3(0.85, 1.0, 0.85), pxf.basis.orthonormalized())
+		"kit":
+			# a model made as a kit of parts (each at its origin): every part at its place on one base, the base on the
+			# highest ground under the kit's square so its paving is not buried and its sides go down into the land
+			var kc := xf * Vector3((e.p as Vector2).x, 0.0, (e.p as Vector2).y)
+			var ks := float(e.s)
+			var kbas := Basis(Vector3.UP, yaw0 + float(e.yaw)).scaled(Vector3.ONE * ks)
+			var ky := -INF
+			for q: Vector2 in [Vector2(0, 0), Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]:
+				var w := kc + kbas * Vector3(q.x * float(e.half), 0.0, q.y * float(e.half))
+				ky = maxf(ky, L.g(w.x, w.z))
+			var kxf := Transform3D(kbas, Vector3(kc.x, ky, kc.z))
+			for pt: Array in e.parts:
+				L._props.append([String(e.f), kxf * (pt[1] as Transform3D), String(pt[0])])
+			for cl: Array in e.get("cols", []):
+				LK.col_box(k, kxf * (cl[0] as Vector3), (cl[1] as Vector3) * ks, kbas.orthonormalized())
 		"clutter":
 			var cat := _g(L, xf, e.p)
 			var key := String(e.k)

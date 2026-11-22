@@ -42,7 +42,7 @@ static func layout(kind: String, rng: RandomNumberGenerator) -> Array:
 		"stele": return _l_stele(rng)
 		"pier": return _l_pier(rng)
 		"ruinshrine": return _l_ruinshrine(rng)
-		"drowned": return [{"t": "glb", "f": "ruin_drowned.glb", "p": _v(0.0, 0.0), "yaw": rng.randf() * TAU, "s": rng.randf_range(0.85, 1.05), "col": true, "tilt": rng.randf_range(-0.08, 0.08)}]
+		"drowned": return [_drowned(rng)]
 	return []
 
 
@@ -501,6 +501,31 @@ static func _l_pier(rng: RandomNumberGenerator) -> Array:
 	return out
 
 
+## The Drowned Shrine's kit (ruin_drowned.glb, the Sorrow's Banks' shrine): its parts stand at the origin, each placed by
+## its builder as realm_pois_west_marches.gd sets them on the plinth: four piers on the paving's corners, the back arch
+## springing from two of them, the front arch's stub, the altar, the saint fallen forward and its head beside it. Placed
+## whole, its piers stood in one spot at the middle and the arch hung 2.6 m out over the water from them.
+## [part, local transform on the plinth's top (z 0)] and colliders [centre, size] in the same frame.
+static func _drowned(rng: RandomNumberGenerator) -> Dictionary:
+	var parts: Array = [["Plinth", Transform3D.IDENTITY]]
+	var cols: Array = [[Vector3(0, -0.6, 0), Vector3(6.6, 1.2, 6.6)]]
+	var pi := 0
+	for sx: float in [-1.0, 1.0]:
+		for sz: float in [-1.0, 1.0]:
+			parts.append(["PierB" if pi == 3 else "PierA", Transform3D(Basis(Vector3.UP, rng.randf_range(-0.05, 0.05) + PI * 0.5 * float(pi)), Vector3(sx * 2.6, 0.0, sz * 2.6))])
+			cols.append([Vector3(sx * 2.6, 1.9, sz * 2.6), Vector3(0.8, 3.4, 0.8)])
+			pi += 1
+	parts.append(["Arch", Transform3D(Basis.IDENTITY, Vector3(0, 0, -2.6))])
+	cols.append([Vector3(0, 3.6, -2.6), Vector3(5.4, 0.7, 0.8)])
+	parts.append(["ArchStub", Transform3D(Basis.IDENTITY, Vector3(0, 0, 2.6))])
+	parts.append(["Altar", Transform3D(Basis.IDENTITY, Vector3(0, 0, -1.4))])
+	cols.append([Vector3(0, 0.9, -1.4), Vector3(2.0, 0.9, 1.0)])
+	parts.append(["Saint", Transform3D(Basis(Vector3.RIGHT, 0.2), Vector3(0.0, 1.33, -1.5))])
+	parts.append(["SaintHead", Transform3D(Basis(Vector3.UP, 0.9), Vector3(0.7, 0.0, 0.5))])
+	return {"t": "kit", "f": "ruin_drowned.glb", "p": _v(0.0, 0.0), "yaw": rng.randf() * TAU, "s": rng.randf_range(0.85, 1.0), "half": 3.4,
+		"parts": parts, "cols": cols}
+
+
 ## A roofless wayside shrine of the Order (ruin_shrine.glb), rubble round its feet and a carving by its door.
 static func _l_ruinshrine(rng: RandomNumberGenerator) -> Array:
 	var out: Array = []
@@ -532,6 +557,10 @@ static func footprints(geo: Array, xf: Transform3D) -> Array[Rect2]:
 				var c2 := _w(xf, e.p)
 				var r := _foot_r(e)
 				out.append(Rect2(c2 - Vector2(r, r), Vector2(r, r) * 2.0))
+			"kit":
+				var ck := _w(xf, e.p)
+				var rk := float(e.half) * float(e.s)
+				out.append(Rect2(ck - Vector2(rk, rk), Vector2(rk, rk) * 2.0))
 			"steps":
 				for st: Array in e.list:
 					var c3 := _w(xf, st[0])

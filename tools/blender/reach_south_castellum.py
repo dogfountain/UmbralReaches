@@ -135,8 +135,9 @@ def door(P, r):
 
 
 def roof(P, r):
-    """A hipped slate roof on rafters, half fallen in: the south-east slope is open to the rafters."""
-    zb = Z_WALL + 1.6
+    """A hipped slate roof on rafters, half fallen in: the south-east slope is open to the rafters. Its wall plate sits on the
+    cornice's top (Z_WALL + 0.7, as the far hull's does); at Z_WALL + 1.6 it hung 0.9 m over the walls on nothing."""
+    zb = Z_WALL + 0.7
     ov = 1.0
     half = HW + ov
     apex = Vector((0.0, 0.0, zb + 4.6))

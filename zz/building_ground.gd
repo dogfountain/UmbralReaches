@@ -58,7 +58,7 @@ var space: PhysicsDirectSpaceState3D
 var buildings: Array[Dictionary] = []      ## {name, rect (grown by PAD), near (grown by AROUND), parts, env}
 var loose: Array = []                      ## every piece in no building (the pillar sweep's pillars and their surroundings)
 var pillar_rows: PackedStringArray = []
-var probe := Vector2(INF, INF)             ## --probe=x:z lists every piece over that point (debugging the rules)
+var probes: Array[Vector2] = []           ## --probe=x:z[,x:z...] lists every piece over those points (debugging the rules)
 var _terrain_cache := {}
 var n_rays := 0
 var skipped := {}
@@ -78,8 +78,9 @@ func _ready() -> void:
 		elif a == "--dump":
 			dump = true
 		elif a.begins_with("--probe="):
-			var xz := a.trim_prefix("--probe=").split(":")
-			probe = Vector2(float(xz[0]), float(xz[1]))
+			for pt: String in a.trim_prefix("--probe=").split(","):
+				var xz := pt.split(":")
+				probes.append(Vector2(float(xz[0]), float(xz[1])))
 		elif a.begins_with("--out="):
 			out_path = a.trim_prefix("--out=")
 	main = load("res://world/main.tscn").instantiate()
@@ -138,8 +139,8 @@ func run() -> int:
 				cl.gap, above]])
 			bad_sites[b.name] = true
 	var n_pillars := _pillar_sweep(hangs, floats, bad_sites)
-	if probe.x != INF:
-		_probe_dump()
+	for pr in probes:
+		_probe_dump(pr)
 	hangs.sort_custom(func(a: Array, b2: Array) -> bool: return float(a[0]) > float(b2[0]))
 	floats.sort_custom(func(a: Array, b2: Array) -> bool: return float(a[0]) > float(b2[0]))
 	for h: Array in floats:
@@ -166,23 +167,19 @@ func run() -> int:
 	return 0
 
 
-func _probe_dump() -> void:
+func _probe_dump(probe: Vector2) -> void:
+	print("PROBE ---- (%.1f, %.1f)" % [probe.x, probe.y])
+	var sets: Array = []
 	for b: Dictionary in buildings:
-		for kind: String in ["parts", "env"]:
-			for q: Dictionary in b[kind]:
-				var wb: AABB = (q.wb as AABB).grow(0.3)
-				if probe.x >= wb.position.x and probe.x <= wb.end.x and probe.y >= wb.position.z and probe.y <= wb.end.z:
-					var f: PackedVector3Array = q.feet
-					print("PROBE %s %s %s y %.2f..%.2f feet %d gaps %s on %s connected %s" % [b.name, kind, q.name, (q.wb as AABB).position.y,
-						(q.wb as AABB).end.y, f.size(), q.get("gaps", []), q.get("on", []), q.get("connected", "-")])
-					for v in f:
-						var under := v - Vector3(0, 0.05, 0)
-						var hits: Array = []
-						for o: Dictionary in b.parts:
-							if o != q and _inside(o, under):
-								hits.append(o.name)
-						var l: Vector3 = (q.inv as Transform3D) * v
-						print("      foot %s local %s bb %s under-in %s" % [v, l, q.bb, hits])
+		sets.append([b.name + " parts", b.parts])
+	sets.append(["loose", loose])
+	for st: Array in sets:
+		for q: Dictionary in st[1]:
+			var wb: AABB = (q.wb as AABB).grow(0.3)
+			if probe.x >= wb.position.x and probe.x <= wb.end.x and probe.y >= wb.position.z and probe.y <= wb.end.z:
+				print("PROBE %s %s y %.2f..%.2f size %s feet %d gaps %s on %s connected %s" % [st[0], q.name, (q.wb as AABB).position.y,
+					(q.wb as AABB).end.y, (q.wb as AABB).size, (q.feet as PackedVector3Array).size(), q.get("gaps", []), q.get("on", []),
+					q.get("connected", "-")])
 
 
 ## The parts left unconnected, gathered into clusters of touching parts (a floating roof is one finding, not its 500 tiles). Each:

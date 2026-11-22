@@ -937,7 +937,7 @@ def chimney(M, w, d, roof, st, ruin_top=None):
     rng = M.rng
     top = ridge + (1.55 if roof == "thatch" else 1.05) if ruin_top is None else ruin_top
     x_out = hw + 0.2
-    secs = [(0.4, 2.35, 0.7, 0.9), (2.35, 3.55, 0.62, 0.8), (3.55, top - 0.12, 0.54, 0.7)]
+    secs = [(0.4, 2.35, 0.7, 0.9), (2.35, 3.55, 0.62, 0.8), (3.55, top, 0.54, 0.7)]     # (the stack up to the cap: to top - 0.12 the cap hung 0.11 m over it)
     for (z0, z1, wx, wy) in secs:
         z1 = min(z1, top)
         if z1 - z0 < 0.2:
