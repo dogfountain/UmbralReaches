@@ -36,7 +36,7 @@ func _frames(n: int) -> void:
 
 
 func _shot(n: String) -> void:
-	await RenderingServer.frame_post_draw
+	await RenderRead.drawn()
 	get_viewport().get_texture().get_image().save_png(ProjectSettings.globalize_path("res://shots/%s_%s.png" % [tag, n]))
 	print("PORTRAIT_SHOT ", n)
 

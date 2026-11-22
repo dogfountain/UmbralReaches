@@ -138,6 +138,11 @@ var settle := 0.0
 var acc := {}
 var ft := PackedFloat32Array()        # frame times (s) of the current window
 var vp_rid: RID
+## The viewport's draw counts and measured render times, read on the render thread once a frame and taken a frame later
+## (core/util/render_read.gd): asked from here every frame they synchronised with the renderer on its own thread, the
+## log grew to 20 MB and the numbers were the cost of the syncs (render thread, 22 Nov).
+var _rs: RenderRead.Stats
+var _sync_census := "--sync-census" in OS.get_cmdline_user_args()
 var phase := ""                      # "points" | "path" | "attrib" | "blame"
 var do_points := true
 var do_path := true
@@ -418,6 +423,12 @@ func _spindle_route() -> void:
 
 func _process(d: float) -> void:
 	t += d
+	if _rs != null:
+		_rs.pull()
+	if _sync_census:
+		# a deliberate read that waits for the renderer every frame: Godot then names every other wait from the main thread
+		# with its script backtrace (it prints only once five frames running waited). Diagnosis only, with --cap=30.
+		RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid())
 	var script_us := Time.get_ticks_usec() - _proc_begin if _proc_begin > 0 else 0
 	_proc_us = script_us + _phys_us
 	_phys_us_shown = _phys_us
@@ -478,6 +489,7 @@ func _process(d: float) -> void:
 			print("PERF window screen %d size %s hz %.0f vsync %d max_fps %d" % [DisplayServer.window_get_current_screen(), DisplayServer.window_get_size(), DisplayServer.screen_get_refresh_rate(DisplayServer.window_get_current_screen()), DisplayServer.window_get_vsync_mode(), Engine.max_fps])
 		vp_rid = get_viewport().get_viewport_rid()
 		RenderingServer.viewport_set_measure_render_time(vp_rid, true)
+		_rs = RenderRead.Stats.new(vp_rid)
 		for w in main.find_children("*", "", true, false):
 			if w is WardSeal:
 				(w as WardSeal).release()
@@ -495,6 +507,7 @@ func _process(d: float) -> void:
 		return
 	if phase == "":
 		print("PSO at start of play: %s" % _pso_totals())
+		_glyph_census("start of play")
 		if "--nodes" in OS.get_cmdline_user_args():
 			preload("res://zz/node_census.gd").run(main)
 		_psow.go_live()
@@ -660,7 +673,7 @@ func _hitch_log(d: float) -> void:
 		if _ev_pso.size() == _PSO.size() and int(pso[k]) != int(_ev_pso[k]):
 			pso_txt += " %s+%d" % [["canvas", "mesh", "surface", "draw", "spec"][k], int(pso[k]) - int(_ev_pso[k])]
 	_ev_pso = pso
-	var rcpu := (RenderingServer.viewport_get_measured_render_time_cpu(vp_rid) + RenderingServer.get_frame_setup_time_cpu()) if vp_rid.is_valid() else 0.0
+	var rcpu := float(_rs.value("cpu", 0.0)) if _rs != null else 0.0
 	var info := "draws %d rcpu %.1f%s%s" % [Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), rcpu, (" PSO" + pso_txt) if pso_txt != "" else "", segs]
 	_ev_ring.append([Engine.get_process_frames(), _ev_add, _ev_rem, info + " " + ",".join(_ev_names), res - _ev_res, obj - _ev_obj, mem - _ev_mem, _proc_us / 1000.0, d * 1000.0])
 	_ev_add = 0
@@ -853,7 +866,7 @@ func _point_step(d: float) -> void:
 	if hitches and d * 1000.0 > hitch_ms:
 		print("PERF hitch %-14s %.1f ms at %.2f s draws %d prims %d | scripts %.2f ms (prev frame %.2f) render-cpu %.2f physics %.2f" % [points[i][0], d * 1000.0, float(acc.time),
 			Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME),
-			_proc_us / 1000.0, _prev_proc_us / 1000.0, RenderingServer.viewport_get_measured_render_time_cpu(vp_rid) + RenderingServer.get_frame_setup_time_cpu(),
+			_proc_us / 1000.0, _prev_proc_us / 1000.0, float(_rs.value("cpu", 0.0)) if _rs != null else 0.0,
 			Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0])
 	_prev_proc_us = _proc_us
 	if float(acc.time) >= _stand:
@@ -925,16 +938,16 @@ func _sample(d: float) -> void:
 	acc.frames = int(acc.get("frames", 0)) + 1
 	acc.time = float(acc.get("time", 0.0)) + d
 	ft.append(d)
-	acc.cpu = float(acc.get("cpu", 0.0)) + RenderingServer.viewport_get_measured_render_time_cpu(vp_rid) \
-		+ RenderingServer.get_frame_setup_time_cpu()
+	var rs := _rs.got if _rs != null else {}
+	acc.cpu = float(acc.get("cpu", 0.0)) + float(rs.get("cpu", 0.0))
 	acc.draws = int(acc.get("draws", 0)) + int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
 	acc.prims = int(acc.get("prims", 0)) + int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))
 	acc.max_draws = maxi(int(acc.get("max_draws", 0)), int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)))
 	acc.max_prims = maxi(int(acc.get("max_prims", 0)), int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)))
 	acc.objs = int(acc.get("objs", 0)) + int(Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME))
-	acc.sh_draws = int(acc.get("sh_draws", 0)) + RenderingServer.viewport_get_render_info(vp_rid, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_SHADOW, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME)
-	acc.sh_prims = int(acc.get("sh_prims", 0)) + RenderingServer.viewport_get_render_info(vp_rid, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_SHADOW, RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME)
-	acc.cv_draws = int(acc.get("cv_draws", 0)) + RenderingServer.viewport_get_render_info(vp_rid, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_CANVAS, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME)
+	acc.sh_draws = int(acc.get("sh_draws", 0)) + int(rs.get("sh_draws", 0))
+	acc.sh_prims = int(acc.get("sh_prims", 0)) + int(rs.get("sh_prims", 0))
+	acc.cv_draws = int(acc.get("cv_draws", 0)) + int(rs.get("cv_draws", 0))
 	acc.proc = float(acc.get("proc", 0.0)) + float(_proc_us) / 1e6
 	acc.phys = float(acc.get("phys", 0.0)) + Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS)
 	if _blur == null:
@@ -1521,7 +1534,7 @@ var c_base_cv := 0                   # canvas draws in the census's base frame
 
 
 func _canvas_draws() -> int:
-	return RenderingServer.viewport_get_render_info(vp_rid, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_CANVAS, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME)
+	return int(_rs.value("cv_draws")) if _rs != null else 0       # (a frame late with the render thread: the census waits 4)
 
 
 ## Two lists as one untyped list (nodes and StaticDraws.Draw proxies: typed arrays of two types do not concatenate).
@@ -1545,12 +1558,9 @@ static func _c_show(n: Variant, on: bool) -> void:
 
 
 func _counts() -> Vector4i:
-	var vis := RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE
-	var sh := RenderingServer.VIEWPORT_RENDER_INFO_TYPE_SHADOW
-	return Vector4i(RenderingServer.viewport_get_render_info(vp_rid, vis, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME),
-		RenderingServer.viewport_get_render_info(vp_rid, vis, RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME),
-		RenderingServer.viewport_get_render_info(vp_rid, sh, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME),
-		RenderingServer.viewport_get_render_info(vp_rid, sh, RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME))
+	if _rs == null:
+		return Vector4i.ZERO
+	return Vector4i(int(_rs.value("draws")), int(_rs.value("prims")), int(_rs.value("sh_draws")), int(_rs.value("sh_prims")))
 
 
 ## A canvas layer's parts as census groups: plain containers (no script, with children) are opened, anything else is a row.
@@ -1682,6 +1692,7 @@ func _finish() -> void:
 			worst_fps, at, worst_low, worst_frame, over33, max_draws, max_prims, load_ms])
 	_psow.report()
 	print("PSO at end: %s" % _pso_totals())
+	_glyph_census("end")
 	print("PERF done (nodes %d, static mem %.0f MB, video mem %.0f MB)" % [
 		Performance.get_monitor(Performance.OBJECT_NODE_COUNT),
 		Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0,
@@ -1690,6 +1701,19 @@ func _finish() -> void:
 		get_tree().quit()                    # a player's quit: the engine writes its pipeline cache on the way out
 		return
 	OS.kill(OS.get_process_id())
+
+
+## --glyphs: every font size cache (ui/glyph_warm.gd census) and what the warm filled, for GlyphWarm.SEEDS.
+func _glyph_census(tag: String) -> void:
+	var gw := main.get_node_or_null("GlyphWarm") as GlyphWarm
+	if gw == null:
+		return
+	print("GLYPHWARM %s: filled %d caches, %.1f ms on the render thread, root oversampling %.4f" % [tag, int(gw.stats.filled),
+		int(gw.stats.us) / 1000.0, get_tree().root.get_oversampling()])
+	if not "--glyphs" in OS.get_cmdline_user_args():
+		return
+	for r: Array in gw.census():
+		print("GLYPHS %s %s size %d outline %d os %.4f glyphs %d textures %d" % [tag, r[0], r[1], r[2], r[3], r[4], r[5]])
 
 
 ## --bosses: for each boss arena in turn, the wanderer stands APPROACH_R m past its edge (the warm and staging zone) for

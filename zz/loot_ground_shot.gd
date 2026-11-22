@@ -123,7 +123,7 @@ func _shot(n: String) -> void:
 		await get_tree().process_frame
 	if DisplayServer.get_name() == "headless":
 		return
-	await RenderingServer.frame_post_draw
+	await RenderRead.drawn()
 	var path := out.path_join("lootground_%s.png" % n)
 	get_viewport().get_texture().get_image().save_png(path if path.begins_with("/") else ProjectSettings.globalize_path(path))
 	print("shot ", path)

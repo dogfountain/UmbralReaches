@@ -305,7 +305,7 @@ func _segment(label: String, frames: int, cap_from: int, every: int, drive: Call
 	var k := fps_k
 	for f in int(float(frames) * k):
 		drive.call(int(float(f) / k))
-		await RenderingServer.frame_post_draw
+		await RenderRead.drawn()
 		if not headless and f >= int(float(cap_from) * k) and (f - int(float(cap_from) * k)) % maxi(int(float(every) * k), 1) == 0:
 			var im := get_viewport().get_texture().get_image()
 			im.convert(Image.FORMAT_RGB8)

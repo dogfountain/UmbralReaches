@@ -676,7 +676,7 @@ func _grab() -> Array:
 		return [null, null]
 	vp2.render_target_update_mode = SubViewport.UPDATE_ONCE
 	perf_skip = 3
-	await RenderingServer.frame_post_draw
+	await RenderRead.drawn()
 	await Phys.window(get_tree())
 	var a: Image = get_viewport().get_texture().get_image()
 	var b: Image = vp2.get_texture().get_image()
@@ -795,7 +795,7 @@ func _still(file: String, desc: String, settle := 8) -> void:
 	if headless:
 		return
 	perf_skip = 3
-	await RenderingServer.frame_post_draw
+	await RenderRead.drawn()
 	await Phys.window(get_tree())
 	var img := get_viewport().get_texture().get_image()
 	if _blank(img):

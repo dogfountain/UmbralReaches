@@ -23,6 +23,9 @@ func _ready() -> void:
 	_boot_t0 = Time.get_ticks_usec()
 	# cover the build and the shader warm-up (ui/loading_screen.gd; skipped under zz/ harnesses)
 	(load("res://ui/loading_screen.gd") as GDScript).call("open", self)
+	var gw := GlyphWarm.new()        # every glyph in its font cache before text draws it (ui/glyph_warm.gd: the render thread)
+	gw.name = "GlyphWarm"
+	add_child(gw)
 	Events.gloom_changed.connect(func(v: float, m: float) -> void: _gloom_target = v / m)
 	Events.player_hurt.connect(_on_player_hurt)
 	get_window().size_changed.connect(_on_window_resized)

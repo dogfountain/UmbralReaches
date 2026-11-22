@@ -35,6 +35,35 @@ static func merge(root: Node, roots: Array) -> Vector2i:
 	await MeshMerge._drop_held(tree.root, cands, held)
 	MeshMerge._drop_animated(root, roots, cands, held)
 	await tree.process_frame
+	# every batch's box, and the instances of each that could merge (when the build kept no cpu_buffer), read on the render
+	# thread in one call: asked from here each waited for the renderer when it runs on its own thread (core/util/render_read.gd)
+	var asks: Array = []
+	var ask_ids: Array = []
+	for id: int in cands.keys():
+		var c: Variant = cands[id]
+		if not is_instance_valid(c) or not (c as Node).is_inside_tree():
+			continue
+		var cm := c as MultiMeshInstance3D
+		ask_ids.append(id)
+		asks.append([cm.multimesh.get_rid(), cm.global_transform, _mm_cell(cm) * 2.0, cm.multimesh.has_meta("cpu_buffer")])
+	var got: Variant = await RenderRead.run(tree, func() -> Array:
+		var out: Array = []
+		for q: Array in asks:
+			var bx := RenderingServer.multimesh_get_aabb(q[0])
+			var wb: AABB = (q[1] as Transform3D) * bx
+			var fits := maxf(wb.size.x, wb.size.z) <= float(q[2])
+			out.append([bx, RenderingServer.multimesh_get_buffer(q[0]) if fits and not bool(q[3]) else PackedFloat32Array()])
+		return out)
+	if not is_instance_valid(root):
+		return Vector2i.ZERO
+	var boxes := {}                                   # instance id -> the batch's own box
+	var bufs := {}                                    # instance id -> its buffer as read
+	if got is Array and (got as Array).size() == ask_ids.size():
+		for k in ask_ids.size():
+			var ans: Array = (got as Array)[k]
+			boxes[ask_ids[k]] = ans[0]
+			if not (ans[1] as PackedFloat32Array).is_empty():
+				bufs[ask_ids[k]] = ans[1]
 	slice = Time.get_ticks_usec()
 	var anchors := {}
 	var groups := {}
@@ -50,7 +79,8 @@ static func merge(root: Node, roots: Array) -> Vector2i:
 		if not anchors.has(pid):
 			anchors[pid] = MeshMerge._anchor(par, root_ids, held)
 		var anchor: Node3D = anchors[pid]
-		var box := mmi.global_transform * mmi.multimesh.get_aabb()
+		var own: AABB = boxes[id] if boxes.has(id) else mmi.multimesh.get_aabb()
+		var box := mmi.global_transform * own
 		var cs := _mm_cell(mmi)
 		if maxf(box.size.x, box.size.z) > cs * 2.0:
 			continue                                  # (a batch spread wider than two cells keeps its own box)
@@ -76,7 +106,9 @@ static func merge(root: Node, roots: Array) -> Vector2i:
 		var ctr := Vector3.ZERO
 		var inv_p := parent.global_transform.affine_inverse()
 		for m: MultiMeshInstance3D in list:
-			ctr += inv_p * (m.global_transform * m.multimesh.get_aabb().get_center())
+			var mid := m.get_instance_id()
+			var mbox: AABB = boxes[mid] if boxes.has(mid) else m.multimesh.get_aabb()
+			ctr += inv_p * (m.global_transform * mbox.get_center())
 		ctr /= float(list.size())
 		var origin := Transform3D(Basis.IDENTITY, ctr)
 		var to_out := (parent.global_transform * origin).affine_inverse()
@@ -85,7 +117,8 @@ static func merge(root: Node, roots: Array) -> Vector2i:
 		var count := 0
 		for m: MultiMeshInstance3D in list:
 			var mm := m.multimesh
-			var b: PackedFloat32Array = mm.get_meta("cpu_buffer") if mm.has_meta("cpu_buffer") else mm.buffer
+			var b: PackedFloat32Array = mm.get_meta("cpu_buffer") if mm.has_meta("cpu_buffer") \
+				else (bufs[m.get_instance_id()] if bufs.has(m.get_instance_id()) else mm.buffer)
 			var rel := to_out * m.global_transform
 			var n := mini(mm.instance_count, b.size() / stride)
 			for i in n:
@@ -104,6 +137,7 @@ static func merge(root: Node, roots: Array) -> Vector2i:
 		out_mm.mesh = src.mesh
 		out_mm.instance_count = count
 		out_mm.buffer = buf
+		out_mm.set_meta("cpu_buffer", buf)              # (what reads it later reads this, not the renderer)
 		var out := MultiMeshInstance3D.new()
 		out.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF   # static: interpolating a MultiMesh makes its add wait on the GPU (umbral-donts)
 		out.name = MeshMerge._plural(String(first.name))

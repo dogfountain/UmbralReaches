@@ -185,7 +185,7 @@ func _shoot() -> void:
 		return
 	_busy = true
 	_layer.visible = false
-	await RenderingServer.frame_post_draw
+	await RenderRead.drawn()
 	var img := get_viewport().get_texture().get_image()
 	_layer.visible = true
 	var region := String(RealmLayout.region_at(_cam.global_position.x, _cam.global_position.z).get("id", "realm"))

@@ -134,11 +134,11 @@ func _run(list: PackedStringArray) -> void:
 			cam.global_position = v[0]
 			cam.look_at(v[1])
 			for _f in (24 if vi == 0 else 8):
-				await RenderingServer.frame_post_draw
+				await RenderRead.drawn()
 			var path := "%s/south_%s_%d.png" % [out_dir, nm, vi]
 			get_viewport().get_texture().get_image().save_png(ProjectSettings.globalize_path(path) if path.begins_with("res://") else path)
 			print("SOUTH_SHOT saved ", path)
 		subject.queue_free()
-		await RenderingServer.frame_post_draw
+		await RenderRead.drawn()
 	print("SOUTH_SHOT done")
 	get_tree().quit()

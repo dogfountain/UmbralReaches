@@ -518,7 +518,7 @@ func _grab(settle := 3) -> Image:
 		await Phys.frame(get_tree())
 	if headless:
 		return null
-	await RenderingServer.frame_post_draw
+	await RenderRead.drawn()
 	await Phys.window(get_tree())
 	n_shot += 1
 	return get_viewport().get_texture().get_image()

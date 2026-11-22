@@ -124,7 +124,7 @@ func _run() -> void:
 		cam.look_at(t, Vector3.UP)
 		get_viewport().use_occlusion_culling = not bool(v.get("no_occ", false))        # A/B: "no_occ": true draws the view without occlusion culling
 		await _secs(float(v.get("wait", 2.5)))
-		await RenderingServer.frame_post_draw
+		await RenderRead.drawn()
 		await Phys.window(get_tree())
 		if bool(v.get("dump", false)):
 			_dump(f, float(v.get("dump_r", 25.0)))
@@ -171,7 +171,7 @@ func _real_shot(v: Dictionary, f: Vector3, t: Vector3, nm: String) -> void:
 		p.velocity = Vector3.ZERO
 		p.reset_physics_interpolation()
 		await Phys.frame(get_tree())
-	await RenderingServer.frame_post_draw
+	await RenderRead.drawn()
 	await Phys.window(get_tree())
 	var img := get_viewport().get_texture().get_image()
 	var path := out.path_join("%s_%s.png" % [tag, nm])

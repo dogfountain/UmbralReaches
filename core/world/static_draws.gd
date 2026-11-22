@@ -369,12 +369,15 @@ static func convert_world(root: Node) -> Vector3i:
 			cands.erase((o as Object).get_instance_id())
 	await _drop_statics(tree, cands, held)
 	var names: Array = []
-	for part in parts:
-		if is_instance_valid(part):                # (a part freed during the slices above ended the whole pass: 15k nodes left)
-			names.append(String(part.name))
+	for part: Variant in parts:
+		if is_instance_valid(part):                    # (a part freed while the pass waited: the cover's combat set, 22 Nov)
+			names.append(String((part as Node).name))
 	MeshMerge._drop_animated(root, names, cands, held)
 	why["held by a script"] = n0 - cands.size()
 	await tree.process_frame
+	var pre: Dictionary = await _prefetch_params(tree, cands)
+	if not is_instance_valid(root):
+		return Vector3i.ZERO
 	slice = Time.get_ticks_usec()
 	var holders := {}                              # anchor id -> StaticDraws
 	var emptied := {}                              # container id -> container (lost a child here)
@@ -406,7 +409,7 @@ static func convert_world(root: Node) -> Vector3i:
 			why["under a held node"] = int(why.get("under a held node", 0)) + 1
 			continue
 		FadeGuard._fix(g)                               # its range as the guard would leave it (a pass may have set it since)
-		var params: Variant = _params(g)
+		var params: Variant = pre[id] if pre.has(id) else _params(g)
 		if params == null:
 			why["instance uniforms unread"] = int(why.get("instance uniforms unread", 0)) + 1
 			continue
@@ -615,6 +618,44 @@ static func _params(g: GeometryInstance3D) -> Variant:
 		if nm != &"":
 			out[nm] = RenderingServer.instance_geometry_get_shader_parameter(rid, nm)
 	return out
+
+
+## _params for every candidate whose materials have instance uniforms, read on the render thread in one call (asked from
+## here, each list and value waited for the renderer when it runs on its own thread: core/util/render_read.gd).
+## id -> {} / null as _params gives it.
+static func _prefetch_params(tree: SceneTree, cands: Dictionary) -> Dictionary:
+	var ids: Array = []
+	var rids: Array = []
+	for id: int in cands.keys():
+		var c: Variant = cands[id]
+		if not is_instance_valid(c) or not (c is GeometryInstance3D):
+			continue
+		for m in _materials(c as GeometryInstance3D):
+			if _has_inst(m):
+				ids.append(id)
+				rids.append((c as GeometryInstance3D).get_instance())
+				break
+	if ids.is_empty():
+		return {}
+	var got: Variant = await RenderRead.run(tree, func() -> Array:
+		var out: Array = []
+		for r: RID in rids:
+			var lst: Array = RenderingServer.instance_geometry_get_shader_parameter_list(r)
+			if lst.is_empty():
+				out.append(null)
+				continue
+			var d := {}
+			for p: Dictionary in lst:
+				var nm := StringName(p.get("name", ""))
+				if nm != &"":
+					d[nm] = RenderingServer.instance_geometry_get_shader_parameter(r, nm)
+			out.append(d)
+		return out)
+	var res := {}
+	if got is Array and (got as Array).size() == ids.size():
+		for k in ids.size():
+			res[ids[k]] = (got as Array)[k]
+	return res
 
 
 static func _materials(g: GeometryInstance3D) -> Array[Material]:

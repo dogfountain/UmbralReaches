@@ -76,6 +76,7 @@ var _staff: Node3D
 var _orb: Node3D
 var _orb_light: OmniLight3D
 var _burst: GPUParticles3D
+var _burst_on := false                   ## the cast's burst is shown (through its render instance)
 var _trail: GPUParticles3D
 var _lantern: Node3D
 var _lantern_light: OmniLight3D
@@ -629,8 +630,9 @@ func animate(vel: Vector3, on_floor: bool, delta: float) -> void:
 	_hood_peak.rotation.z = clampf(_lag.x * 1.5, -0.3, 0.3) - _look.x * 0.12 + _hood_s.y
 	if _burst_t >= 0.0:
 		_burst_t += delta
-		if _burst_t > 1.1 and _burst:
-			_burst.visible = false
+		if _burst_t > 1.1 and _burst and _burst_on:
+			_burst_on = false
+			RenderRead.particles_shown(_burst, false)       # (its render instance: core/util/render_read.gd)
 			_burst_t = -1.0
 	if _body_mi:
 		if _lantern_light:
@@ -1385,7 +1387,8 @@ func _swing(key: String, n: Node3D, length: float, rest: Vector3, body: Basis, d
 func cast(sound := "bolt") -> void:
 	_gesture_t = 0.0
 	if _burst:
-		_burst.visible = true
+		RenderRead.particles_shown(_burst, true)           # (made visible, it asked the render thread for its state)
+		_burst_on = true
 		_burst_t = 0.0
 		_burst.restart()
 		_burst.emitting = true

@@ -85,7 +85,7 @@ func _shot(name: String, from: Vector3, at: Vector3) -> void:
 	cam.look_at(at, Vector3.UP)
 	cam.current = true
 	await _frames(8)
-	await RenderingServer.frame_post_draw
+	await RenderRead.drawn()
 	await Phys.window(get_tree())
 	var path := out.path_join("raid_%s.png" % name)
 	get_viewport().get_texture().get_image().save_png(path)

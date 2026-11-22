@@ -127,13 +127,13 @@ func _run() -> void:
 			cam.global_position = v[0]
 			cam.look_at(v[1])
 			for _f in (24 if vi_ == 0 else 6):
-				await RenderingServer.frame_post_draw
+				await RenderRead.drawn()
 			var path := "res://shots/asset_%s_%d.png" % [nm, vi_]
 			get_viewport().get_texture().get_image().save_png(ProjectSettings.globalize_path(path))
 		print("ASSET_SHOT saved ", nm)
 		subject.queue_free()
 		subject = null
-		await RenderingServer.frame_post_draw
+		await RenderRead.drawn()
 	print("ASSET_SHOT done")
 	get_tree().quit()
 
