@@ -54,6 +54,63 @@ func blk(key: String, u0: float, u1: float, v0: float, v1: float, y0: float, y1:
 	k.kit.box(key, p((u0 + u1) * 0.5, (y0 + y1) * 0.5, (v0 + v1) * 0.5), Vector3(u1 - u0, y1 - y0, v1 - v0), basis(), solid, shade)
 
 
+## The modular masonry (tools/blender/ossuary_kit.py: WallBayA/B 2 x 1 x 0.8 coursed on both faces, FloorFlag 2 x 2 worn flags): each wall run and
+## each room's floor lays these along its own layout. The kit still lays the run's solid (collision only); the bays are appended to the same
+## surface key, so they cache and draw with the rest of the complex. Without the file the plain boxes draw.
+const MODULES := "res://art/models/ossuary_kit.glb"
+static var _mods := {}
+const MASONRY := ["stone_big", "brick_big", "chalk"]      ## the keys that are dressed masonry (the undercroft, the cisterns, the nave crypt)
+
+
+static func _module(n: String) -> ArrayMesh:
+	if _mods.is_empty():
+		var ps := load(MODULES) as PackedScene
+		if ps != null:
+			var inst := ps.instantiate()
+			for c in inst.find_children("*", "MeshInstance3D", true, false):
+				_mods[String(c.name).get_slice("__", 0)] = (c as MeshInstance3D).mesh as ArrayMesh
+			inst.free()
+		_mods["_loaded"] = true
+	return _mods.get(n) as ArrayMesh
+
+
+## A wall run u0..u1 x v0..v1 x y0..y1 as coursed bays along its long axis (`along_u`: the run goes along u).
+func bays(key: String, u0: float, u1: float, v0: float, v1: float, y0: float, y1: float, shade: float, along_u: bool) -> void:
+	var ma := _module("WallBayA")
+	var mb := _module("WallBayB")
+	if ma == null or mb == null or not key in MASONRY:           # (the caves and the root cellar share this kit: their rock and root walls stay as they were)
+		blk(key, u0, u1, v0, v1, y0, y1, shade)
+		return
+	k.kit.visual = false
+	blk(key, u0, u1, v0, v1, y0, y1, shade)
+	k.kit.visual = true
+	var len := (u1 - u0) if along_u else (v1 - v0)
+	var nb := maxi(1, roundi(len / 2.0))
+	var rows := maxi(1, roundi((y1 - y0) / 1.0))
+	var sx := len / float(nb) / 2.0
+	var sy := (y1 - y0) / float(rows)
+	for i in nb:
+		for j in rows:
+			var a := (u0 if along_u else v0) + (float(i) + 0.5) * len / float(nb)
+			var y := y0 + (float(j) + 0.5) * sy
+			var bas := Basis(side * sx, Vector3.UP * sy, fwd) if along_u else Basis(fwd * sx, Vector3.UP * sy, side)
+			var at := p(a, y, (v0 + v1) * 0.5) if along_u else p((u0 + u1) * 0.5, y, a)
+			k.kit.append_mesh(key, ma if (i + j) % 2 == 0 else mb, Transform3D(bas, at))
+
+
+## A floor slab's visible face as worn flags (the slab is the kit's, collision only).
+func flags(key: String, u0: float, u1: float, v0: float, v1: float, y_top: float) -> void:
+	var m := _module("FloorFlag")
+	var nu := maxi(1, roundi((u1 - u0) / 2.0))
+	var nv := maxi(1, roundi((v1 - v0) / 2.0))
+	var su := (u1 - u0) / float(nu) / 2.0
+	var sv := (v1 - v0) / float(nv) / 2.0
+	for i in nu:
+		for j in nv:
+			k.kit.append_mesh(key, m, Transform3D(Basis(side * su, Vector3.UP, fwd * sv), p(u0 + (float(i) + 0.5) * (u1 - u0) / float(nu), y_top - 0.06, v0 + (float(j) + 0.5) * (v1 - v0) / float(nv))))
+
+
+
 ## A wall running along u at depth v..v+T, with doorways centred on `gaps` (u values); lintels over them.
 func wall_u(v: float, u0: float, u1: float, gaps: Array, h: float, key := "") -> void:
 	var key2 := wall if key == "" else key
@@ -64,13 +121,13 @@ func wall_u(v: float, u0: float, u1: float, gaps: Array, h: float, key := "") ->
 	cuts.append(u1)
 	for i in range(0, cuts.size(), 2):
 		if float(cuts[i + 1]) - float(cuts[i]) > 0.05:
-			blk(key2, float(cuts[i]), float(cuts[i + 1]), v, v + T, 0.0, h, 0.96)
+			bays(key2, float(cuts[i]), float(cuts[i + 1]), v, v + T, 0.0, h, 0.96, true)
 	for g: Variant in gaps:
 		blk(trim, float(g) - DOOR_W * 0.5 - 0.15, float(g) + DOOR_W * 0.5 + 0.15, v - 0.05, v + T + 0.05, DOOR_H, DOOR_H + 0.35, 0.86)
 		blk(trim, float(g) - DOOR_W * 0.5 - 0.3, float(g) - DOOR_W * 0.5, v - 0.08, v + T + 0.08, 0.0, DOOR_H, 0.88)
 		blk(trim, float(g) + DOOR_W * 0.5, float(g) + DOOR_W * 0.5 + 0.3, v - 0.08, v + T + 0.08, 0.0, DOOR_H, 0.88)
 		if DOOR_H + 0.35 < h:
-			blk(key2, float(g) - DOOR_W * 0.5 - 0.15, float(g) + DOOR_W * 0.5 + 0.15, v, v + T, DOOR_H + 0.35, h, 0.96)
+			bays(key2, float(g) - DOOR_W * 0.5 - 0.15, float(g) + DOOR_W * 0.5 + 0.15, v, v + T, DOOR_H + 0.35, h, 0.96, true)
 
 
 ## A wall running along v at u..u+T, doorways centred on `gaps` (v values).
@@ -83,20 +140,26 @@ func wall_v(u: float, v0: float, v1: float, gaps: Array, h: float, key := "") ->
 	cuts.append(v1)
 	for i in range(0, cuts.size(), 2):
 		if float(cuts[i + 1]) - float(cuts[i]) > 0.05:
-			blk(key2, u, u + T, float(cuts[i]), float(cuts[i + 1]), 0.0, h, 0.96)
+			bays(key2, u, u + T, float(cuts[i]), float(cuts[i + 1]), 0.0, h, 0.96, false)
 	for g: Variant in gaps:
 		blk(trim, u - 0.05, u + T + 0.05, float(g) - DOOR_W * 0.5 - 0.15, float(g) + DOOR_W * 0.5 + 0.15, DOOR_H, DOOR_H + 0.35, 0.86)
 		blk(trim, u - 0.08, u + T + 0.08, float(g) - DOOR_W * 0.5 - 0.3, float(g) - DOOR_W * 0.5, 0.0, DOOR_H, 0.88)
 		blk(trim, u - 0.08, u + T + 0.08, float(g) + DOOR_W * 0.5, float(g) + DOOR_W * 0.5 + 0.3, 0.0, DOOR_H, 0.88)
 		if DOOR_H + 0.35 < h:
-			blk(key2, u, u + T, float(g) - DOOR_W * 0.5 - 0.15, float(g) + DOOR_W * 0.5 + 0.15, DOOR_H + 0.35, h, 0.96)
+			bays(key2, u, u + T, float(g) - DOOR_W * 0.5 - 0.15, float(g) + DOOR_W * 0.5 + 0.15, DOOR_H + 0.35, h, 0.96, false)
 
 
 ## A room u0..u1 x v0..v1 (interior), h high. `r` = {front, gaps_front, gaps_back, gaps_left, gaps_right, no_left, no_right, key}.
 func room(u0: float, u1: float, v0: float, v1: float, h: float, r := {}) -> void:
 	count.rooms += 1
 	# (flicker scan: the floors of two rooms overlap in the doorway between them and lay their tops in one plane: each room's sits a mm lower)
-	blk(floor_key, u0 - T, u1 + T, v0 - T, v1 + T, -0.6, -0.0013 * float(count.rooms), 0.9)
+	if _module("FloorFlag") != null and wall in MASONRY:
+		k.kit.visual = false
+		blk(floor_key, u0 - T, u1 + T, v0 - T, v1 + T, -0.6, -0.0013 * float(count.rooms), 0.9)
+		k.kit.visual = true
+		flags(floor_key, u0 - T, u1 + T, v0 - T, v1 + T, -0.0013 * float(count.rooms))
+	else:
+		blk(floor_key, u0 - T, u1 + T, v0 - T, v1 + T, -0.6, -0.0013 * float(count.rooms), 0.9)
 	blk(ceil_key, u0 - T, u1 + T, v0 - T, v1 + T, h, h + 0.9, 0.8)
 	if bool(r.get("front", false)):
 		wall_u(v0 - T, u0 - T, u1 + T, r.get("gaps_front", []), h)

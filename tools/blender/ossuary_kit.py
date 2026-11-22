@@ -1,0 +1,151 @@
+"""THE OSSUARY'S MODULAR MASONRY KIT: small modelled pieces the deep halls (core/world/realm/wonders/r39/dungeon_kit.gd) lay along their own
+layout instead of plain kit boxes, so one kit serves every hall. The pieces carry vertex colour only (the game draws them with the kit's own
+Order's ashlar material, OssKit.mat("stone_big"), so they keep the oss_ashlar look); the joints are modelled (a recessed core, dressed stones
+proud of it, each its own depth), so the courses read at 3 m.
+
+  tools/blender/run.sh ossuary_kit.py -- [--preview DIR]
+
+  art/models/ossuary_kit.glb
+      WallBayA, WallBayB   2.0 (along the wall) x 1.0 (up) x 0.8 (thick), both faces coursed (two 0.5 m courses, stones 0.5-1.1 m, bond differs)
+      FloorFlag            2.0 x 0.12 x 2.0, four worn flags with their joints sunk; its top at +0.06 (the game sets it flush with the floor)
+Frame of every piece: centred on its own origin; +x along the wall / the flag's east edge, +y up, +z across the thickness. Godot's own axes
+(the file is exported y-up, so x, y, z map straight across).
+"""
+import math
+import os
+import random
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import bpy
+import bmesh
+from mathutils import Vector, Matrix
+import polish_lib as PL
+import r37_west as W
+
+args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+PREVIEW = args[args.index("--preview") + 1] if "--preview" in args else ""
+
+
+def g(x, y, z):
+    """Godot (x, y, z) -> Blender (x, -z, y)."""
+    return Vector((x, -z, y))
+
+
+def box(P, name, c, size, tone, rnd):
+    bm = P.of(name)
+    lay = bm.verts.layers.float_color.get("vc") or bm.verts.layers.float_color.new("vc")
+    M = Matrix.Translation(g(*c)) @ Matrix.Diagonal((size[0], size[2], size[1], 1.0))
+    r = bmesh.ops.create_cube(bm, size=1.0, matrix=M)
+    for v in r["verts"]:
+        v[lay] = (tone, tone * 0.98, tone * 0.94, 1.0)
+
+
+def wall_bay(variant):
+    P = PL.CP()
+    rnd = random.Random(40 + variant)
+    name = "WallBay%s" % "AB"[variant]
+    bm = P.of("hewn")
+    box(P, "hewn", (0, 0, 0), (2.0, 1.0, 0.72), 0.5, rnd)                  # the mortared core (dark)
+    courses = ([0.9, 1.1], [1.0, 0.5, 0.5]) if variant == 0 else ([1.2, 0.8], [0.6, 1.4])
+    for face in (-1.0, 1.0):
+        for ci, lens in enumerate(courses if face > 0 else courses[::-1]):
+            x = -1.0
+            y = -0.25 if ci == 0 else 0.25
+            for ln in lens:
+                pr = rnd.uniform(0.03, 0.09)
+                box(P, "hewn", (x + ln * 0.5, y, face * (0.36 + pr * 0.5)), (ln - 0.035, 0.47, pr), rnd.uniform(0.82, 1.0), rnd)
+                x += ln
+    return PL.finish(P, name, uv_tile={"hewn": 1.9})
+
+
+def floor_flag():
+    P = PL.CP()
+    rnd = random.Random(77)
+    box(P, "hewn", (0, -0.03, 0), (2.0, 0.06, 2.0), 0.35, rnd)               # the bed, dark
+    for ix in (-1, 1):
+        for iz in (-1, 1):
+            wear = rnd.uniform(-0.012, 0.0)
+            box(P, "hewn", (ix * 0.5, 0.03 + wear * 0.5, iz * 0.5), (0.97, 0.06 + wear, 0.97), rnd.uniform(0.74, 0.98), rnd)
+    return PL.finish(P, "FloorFlag", uv_tile={"hewn": 1.9})
+
+
+def build():
+    W.reset()
+    objs = wall_bay(0) + wall_bay(1) + floor_flag()
+    for o in objs:
+        o.name = o.name.split("__")[0]
+        o.data.name = o.name
+    print("OSSKIT", {o.name: sum(len(p.vertices) - 2 for p in o.data.polygons) for o in objs})
+    W.export(objs, os.path.join(W.MODELS, "ossuary_kit.glb"), "ossuary_kit")
+    if PREVIEW:
+        os.makedirs(PREVIEW, exist_ok=True)
+        preview(objs)
+
+
+def preview(objs):
+    sc = bpy.context.scene
+    sc.render.engine = 'CYCLES'
+    sc.cycles.device = 'CPU'
+    sc.cycles.samples = 24
+    sc.cycles.use_denoising = True
+    sc.world = bpy.data.worlds.new("w")
+    sc.world.use_nodes = True
+    sc.world.node_tree.nodes["Background"].inputs[0].default_value = (0.01, 0.01, 0.015, 1)
+    tex = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "art", "models")
+    m = bpy.data.materials.new("pv")
+    m.use_nodes = True
+    nt = m.node_tree
+    vc = nt.nodes.new("ShaderNodeVertexColor")
+    vc.layer_name = "Col"
+    img = nt.nodes.new("ShaderNodeTexImage")
+    img.image = bpy.data.images.load(os.path.join(tex, "oss_abbey_Oss_Ashlar_albedo.png"))
+    mul = nt.nodes.new("ShaderNodeMixRGB")
+    mul.blend_type = 'MULTIPLY'
+    mul.inputs[0].default_value = 1.0
+    nt.links.new(img.outputs[0], mul.inputs[1])
+    nt.links.new(vc.outputs[0], mul.inputs[2])
+    nt.links.new(mul.outputs[0], nt.nodes["Principled BSDF"].inputs["Base Color"])
+    for o in objs:
+        o.data.materials.clear()
+        o.data.materials.append(m)
+    # a wall 8 m x 4 m of bays, a floor 8 x 6
+    import copy
+    wall = []
+    for i in range(4):
+        for j in range(4):
+            src = objs[(i + j) % 2]
+            c = src.copy()
+            c.data = src.data
+            c.location = Vector((-4.0 + 1.0 + i * 2.0, 0.0, 0.5 + j * 1.0))
+            bpy.context.scene.collection.objects.link(c)
+    fl = [o for o in objs if o.name == "FloorFlag"][0]
+    for i in range(4):
+        for j in range(3):
+            c = fl.copy()
+            c.data = fl.data
+            c.location = Vector((-3.0 + i * 2.0, -1.0 - 1.0 - j * 2.0, -0.06))
+            bpy.context.scene.collection.objects.link(c)
+    for o in objs:
+        o.hide_render = True
+    for n, rot, e, col in (("a", (math.radians(60), 0, math.radians(20)), 3.0, (1.0, 0.75, 0.5)),):
+        ld = bpy.data.lights.new(n, 'SUN')
+        ld.energy = e
+        ld.color = col
+        lo = bpy.data.objects.new(n, ld)
+        lo.rotation_euler = rot
+        sc.collection.objects.link(lo)
+    cd = bpy.data.cameras.new("cam")
+    cam = bpy.data.objects.new("cam", cd)
+    sc.collection.objects.link(cam)
+    sc.camera = cam
+    for name, loc, tgt, lens in (("kit_3m", (1.0, -4.0, 1.8), (0.0, 0.0, 1.8), 28), ("kit_floor", (0.0, -9.0, 2.5), (0.0, -3.5, 0.0), 30)):
+        cam.location = Vector(loc)
+        cam.rotation_euler = (Vector(tgt) - Vector(loc)).to_track_quat('-Z', 'Y').to_euler()
+        cd.lens = lens
+        sc.render.resolution_x, sc.render.resolution_y = 1100, 700
+        sc.render.filepath = os.path.join(PREVIEW, name + ".png")
+        bpy.ops.render.render(write_still=True)
+
+
+build()
