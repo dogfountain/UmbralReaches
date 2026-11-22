@@ -53,7 +53,11 @@ func _ground(x: float, z: float) -> float:
 	return Footing.terrain_y((main as Node3D).get_world_3d().direct_space_state, x, z, 0.0)
 
 
-func _process(_d: float) -> void:
+func _process(delta: float) -> void:
+	Phys.drive(_frame_step, delta)        # (the step rays the world: with physics on its own thread, in the physics window)
+
+
+func _frame_step(_d: float) -> void:
 	t += 1
 	if p == null:
 		p = get_tree().get_first_node_in_group(Groups.PLAYER) as Player
@@ -103,6 +107,7 @@ func _run() -> void:
 			(n as Node).queue_free()
 		var a: Vector3 = v[1]
 		var b: Vector3 = v[2]
+		await Phys.window(get_tree())          # (each view after the first comes after drawn frames: its rays in the physics window)
 		var eye := Vector3(a.x, _ground(a.x, a.z) + a.y, a.z)
 		var tgt := Vector3(b.x, _ground(b.x, b.z) + b.y, b.z)
 		p.global_position = Vector3(a.x, eye.y + 0.5, a.z)

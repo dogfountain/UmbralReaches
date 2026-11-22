@@ -12,6 +12,7 @@ extends RefCounted
 ##   var hits := _late.shape(2, q, 1)                # intersect_shape
 ##   var frac := _late.cast(3, q)                    # cast_motion
 ##   var y: float = _late.fn(4, nav.floor_at, [x, z], INF)   # any query function, `miss` until it has an answer
+##   var ok: bool = _late.probe(5, nav.clear, [p], false, p, 0.1)   # fn for a place: `miss` unless its answer is of a place near p
 
 var _host: Node
 var _rays := {}          ## key -> PhysicsRayQueryParameters3D (a copy, as last asked)
@@ -22,6 +23,8 @@ var _ans := {}           ## key -> the answer it got on the latest tick
 var _fans := {}          ## key -> what fn's function gave on the latest tick
 var _fargs := {}         ## key -> the args it gave that for
 var _fprev := {}         ## key -> [args, answer] of the tick before (ground: the slope between the two)
+var _pat := {}           ## probe key -> the place it was asked about since the last tick
+var _fat := {}           ## probe key -> the place its latest answer is of
 var _hooked := false
 
 
@@ -82,10 +85,27 @@ func fn(key: int, f: Callable, args: Array, miss: Variant) -> Variant:
 	return _fans.get(key, miss)
 
 
+## fn for a question about a place `at` (a walker's next step: is it clear, where is its floor). Outside the window the
+## latest answer is used only when the place it was asked about lies within `near` of `at`, else `miss`: a walker's
+## answers are of where it stood a tick or two ago, and a key's answer from an earlier walk is of somewhere else (taken
+## as this place's, a follower stepped where its probe would have refused it, or teleported to another place's floor).
+func probe(key: int, f: Callable, args: Array, miss: Variant, at: Vector3, near: float) -> Variant:
+	if Phys.open():
+		return f.callv(args)
+	_fns[key] = [f, args]
+	_pat[key] = at
+	_hook()
+	var w: Variant = _fat.get(key)
+	if not _fans.has(key) or not (w is Vector3) or (w as Vector3).distance_to(at) > near:
+		return miss
+	return _fans[key]
+
+
 ## A walker's ground for a rendered frame: `f.call(x, z)` (a height that rays the floor) at once in the window or single-
 ## threaded; outside it the latest tick's height for this key carried along the slope between its last two answers to
-## (x, z) (a walker moves centimetres between ticks; a step's edge is held, not extrapolated), `miss` before any.
-func ground(key: int, f: Callable, x: float, z: float, miss: float) -> float:
+## (x, z) (a walker moves centimetres between ticks; a step's edge is held, not extrapolated), `miss` before any, and
+## `miss` while the latest answer is of a point further than `near` from (x, z) (a walker stood somewhere else since).
+func ground(key: int, f: Callable, x: float, z: float, miss: float, near := INF) -> float:
 	if Phys.open():
 		return float(f.call(x, z))
 	_fns[key] = [f, [x, z]]
@@ -93,6 +113,8 @@ func ground(key: int, f: Callable, x: float, z: float, miss: float) -> float:
 	if not _fans.has(key):
 		return miss
 	var a1: Array = _fargs[key]
+	if near < INF and Vector2(x - float(a1[0]), z - float(a1[1])).length() > near:
+		return miss
 	var y1 := float(_fans[key])
 	var pv: Variant = _fprev.get(key)
 	if pv is Array:
@@ -112,6 +134,7 @@ func clear() -> void:
 	_fans.clear()
 	_fargs.clear()
 	_fprev.clear()
+	_fat.clear()
 
 
 func _space_now() -> PhysicsDirectSpaceState3D:
@@ -149,10 +172,12 @@ func _tick() -> void:
 				_fprev[k] = [_fargs[k], _fans[k]]
 			_fans[k] = (c[0] as Callable).callv(c[1] as Array)
 			_fargs[k] = c[1]
+			_fat[k] = _pat.get(k, Vector3.INF)
 	_rays.clear()
 	_shapes.clear()
 	_casts.clear()
 	_fns.clear()
+	_pat.clear()
 
 
 static func _copy(q: PhysicsShapeQueryParameters3D) -> PhysicsShapeQueryParameters3D:

@@ -17,15 +17,17 @@ func _ready() -> void:
 
 func _run() -> void:
 	while not main.has_meta("realm_done"):
-		await get_tree().process_frame
+		await Phys.frame(get_tree())
 	p = get_tree().get_first_node_in_group(Groups.PLAYER) as Player
 	await get_tree().create_timer(4.0, true, false, true).timeout
+	await Phys.window(get_tree())
 	for pt: Array in [["spawn", Vector3(0.0, NAN, 30.0)], ["fen", Vector3(70.0, NAN, -20.0)]]:
 		var at: Vector3 = pt[1]
 		at.y = RealmLayout.ground(p.get_world_3d().direct_space_state, at.x, at.z) + 0.15
 		p.global_position = at
 		p.velocity = Vector3.ZERO
 		await get_tree().create_timer(2.5, true, false, true).timeout
+		await Phys.window(get_tree())
 		_time(String(pt[0]), "_process (whole)", func() -> void: p._process(1.0 / 60.0))
 		_time(String(pt[0]), "_physics_process (whole)", func() -> void: p._physics_process(1.0 / 60.0))
 		_time(String(pt[0]), "camera _update_arm", func() -> void: p.camera_ctl._update_arm(1.0 / 60.0))

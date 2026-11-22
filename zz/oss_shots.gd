@@ -69,7 +69,7 @@ func _gy(x: float, z: float) -> float:
 func _secs(s: float) -> void:
 	var end := Time.get_ticks_msec() + int(s * 1000.0)
 	while Time.get_ticks_msec() < end:
-		await get_tree().process_frame
+		await Phys.frame(get_tree())
 
 
 func _run() -> void:
@@ -125,6 +125,7 @@ func _run() -> void:
 		get_viewport().use_occlusion_culling = not bool(v.get("no_occ", false))        # A/B: "no_occ": true draws the view without occlusion culling
 		await _secs(float(v.get("wait", 2.5)))
 		await RenderingServer.frame_post_draw
+		await Phys.window(get_tree())
 		if bool(v.get("dump", false)):
 			_dump(f, float(v.get("dump_r", 25.0)))
 		var img := get_viewport().get_texture().get_image()
@@ -169,8 +170,9 @@ func _real_shot(v: Dictionary, f: Vector3, t: Vector3, nm: String) -> void:
 		p.global_position = Vector3(f.x, f.y - 1.7, f.z)
 		p.velocity = Vector3.ZERO
 		p.reset_physics_interpolation()
-		await get_tree().process_frame
+		await Phys.frame(get_tree())
 	await RenderingServer.frame_post_draw
+	await Phys.window(get_tree())
 	var img := get_viewport().get_texture().get_image()
 	var path := out.path_join("%s_%s.png" % [tag, nm])
 	img.save_png(path)

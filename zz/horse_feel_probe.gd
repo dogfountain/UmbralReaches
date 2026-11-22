@@ -158,6 +158,15 @@ func _ground_y(at: Vector3) -> float:
 	return (hit.position as Vector3).y if not hit.is_empty() else at.y
 
 
+## The course's top under a hoof (its boxes stand under 4 m): asked each drawn frame, so through PhysLate.ground with physics
+## on its own thread (the latest tick's answer carried along the slope to where the hoof is now).
+func _top_y(x: float, z: float) -> float:
+	return _ground_y(Vector3(x, 3.0, z))
+
+
+@onready var _late := PhysLate.new(self)
+
+
 func _process(dt: float) -> void:
 	if p == null or not started or not mounted or dt <= 0.0:
 		return
@@ -174,7 +183,7 @@ func _process(dt: float) -> void:
 	for l: String in ["fl", "fr", "hl", "hr"]:
 		var bp := skel.get_bone_global_pose(skel.find_bone(l + "_fet")).origin
 		var wp := skel.global_transform * bp
-		hoof.append([wp, wp.y - _ground_y(wp)])
+		hoof.append([wp, wp.y - (_ground_y(wp) if not _late.late() else _late.ground(hoof.size(), _top_y, wp.x, wp.z, wp.y, 0.5))])
 	s["hoof"] = hoof
 	var vis: Node3D = horse.get("_vis")
 	if vis != null:

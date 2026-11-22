@@ -61,6 +61,7 @@ func _run() -> void:
 	for pt: Array in points:
 		var at: Vector3 = pt[1]
 		if is_nan(at.y):
+			await Phys.window(get_tree())       # (the ray in the physics window; the costs are measured outside it, as a frame runs)
 			at.y = RealmLayout.ground(p.get_world_3d().direct_space_state, at.x, at.z) + 0.15
 		p.global_position = at
 		p.velocity = Vector3.ZERO

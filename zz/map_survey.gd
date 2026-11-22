@@ -121,7 +121,11 @@ func _gy(v: Vector3) -> Vector3:
 	return Vector3(v.x, _terrain(v.x, v.z) + v.y - 10000.0, v.z) if v.y > 5000.0 else v
 
 
-func _process(d: float) -> void:
+func _process(delta: float) -> void:
+	Phys.drive(_frame_step, delta)        # (the step rays the world: with physics on its own thread, in the physics window)
+
+
+func _frame_step(d: float) -> void:
 	t += d
 	if t > 600.0:
 		print("SURVEY FAIL timed out")

@@ -95,7 +95,7 @@ func _process(d: float) -> void:
 			var f: String = n.get_script().resource_path.get_file()
 			per[f] = float(per.get(f, 0.0)) + float(Time.get_ticks_usec() - a)
 	var us := float(Time.get_ticks_usec() - t0)
-	_hold()
+	Phys.at_tick(_hold)                     # (its ground ray: in the physics window)
 	settle -= d
 	if settle > 0.0:
 		return
@@ -142,7 +142,7 @@ func _next() -> void:
 		OS.kill(OS.get_process_id())
 		return
 	settle = 2.0
-	_hold()
+	Phys.at_tick(_hold)                     # (its ground ray: in the physics window)
 	if p.has_method("set_view"):
 		p.call("set_view", float(points[i][2]), -0.08)
 

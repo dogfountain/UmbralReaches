@@ -39,7 +39,11 @@ func _shot(n: String) -> void:
 	print("PROG shot ", n)
 
 
-func _process(d: float) -> void:
+func _process(delta: float) -> void:
+	Phys.drive(_frame_step, delta)        # (the step rays the world: with physics on its own thread, in the physics window)
+
+
+func _frame_step(d: float) -> void:
 	t += d
 	if p == null:
 		if main and main.has_meta("realm_done"):

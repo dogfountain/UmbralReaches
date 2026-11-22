@@ -34,7 +34,11 @@ func _ready() -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://shots"))
 	var main: Node = load("res://world/main.tscn").instantiate()
 	get_tree().root.add_child.call_deferred(main)
-func _process(d: float) -> void:
+func _process(delta: float) -> void:
+	Phys.drive(_frame_step, delta)        # (the step rays the world: with physics on its own thread, in the physics window)
+
+
+func _frame_step(d: float) -> void:
 	t += d
 	var main := get_tree().root.get_node_or_null("Main")
 	if cam == null:

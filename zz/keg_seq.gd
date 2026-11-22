@@ -102,7 +102,11 @@ func _clear_spot(chest: Vector3) -> Vector3:
 	return best
 
 
-func _process(d: float) -> void:
+func _process(delta: float) -> void:
+	Phys.drive(_frame_step, delta)        # (the step rays the world: with physics on its own thread, in the physics window)
+
+
+func _frame_step(d: float) -> void:
 	if not started:
 		if Engine.get_process_frames() < 1500 or not main.has_meta("realm_done"):
 			return

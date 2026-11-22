@@ -84,7 +84,7 @@ func _terrain(x: float, z: float) -> float:
 
 func _run() -> void:
 	for i in 150:
-		await get_tree().process_frame
+		await Phys.frame(get_tree())
 	for n: String in ["Encounters", "RoamEvents", "WorldEvents", "Rares"]:
 		var x := main.find_child(n, true, false)
 		if x:
@@ -373,7 +373,7 @@ func _serve() -> void:
 	_clean_ui()
 	var fr := 0
 	while Time.get_ticks_msec() - idle < 14 * 60 * 1000:
-		await get_tree().process_frame
+		await Phys.frame(get_tree())
 		fr += 1
 		if fr % 10 == 0:
 			_clean_ui()
@@ -530,7 +530,7 @@ func _cmd(a: PackedStringArray) -> void:
 		"wait":                                    # wait <seconds>: a windowed boot holds the player a while
 			var tw := Time.get_ticks_msec()
 			while Time.get_ticks_msec() - tw < int(_fl(a, 1, 10.0) * 1000.0):
-				await get_tree().process_frame
+				await Phys.frame(get_tree())
 		"oakscan":                                 # oakscan k0 k1: the nearest floor to each tread's expected height, at any radius
 			var smc := load("res://core/world/realm/realm_pois_south_marches.gd") as GDScript
 			var ok: Dictionary = smc.get("oak")
@@ -708,7 +708,7 @@ func _shot(a: PackedStringArray) -> void:
 	cam.look_at(Vector3(_fl(a, 5), ty, _fl(a, 7)))
 	cam.current = true
 	for i in 12:
-		await get_tree().process_frame
+		await Phys.frame(get_tree())
 	var img := get_viewport().get_texture().get_image()
 	DirAccess.make_dir_recursive_absolute(cmd_dir.path_join("shots"))
 	var path := cmd_dir.path_join("shots/%s.png" % a[1])

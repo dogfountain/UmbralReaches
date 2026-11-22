@@ -28,6 +28,7 @@ func _process(_d: float) -> void:
 		return
 	set_process(false)
 	await get_tree().create_timer(14.0).timeout            # the lava's falls and the streamed areas come in after
+	await Phys.window(get_tree())
 	_census()
 	print("SMOKE_CENSUS done")
 	get_tree().quit()

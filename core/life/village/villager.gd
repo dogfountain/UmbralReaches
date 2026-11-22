@@ -5,13 +5,12 @@ extends Interactable
 ##   {"act": a, "at": node, "face": xz|"@anchor", "t": [min, max], "seat"?: h, "if"?: cond}
 ##   {"hide": node|"@home", "t": [min, max]}  walk there and go indoors for a while
 ##   {"lamps": true}                       the lamplighter's round (each lamp: walk, raise the pole)
-## Walking: the rig's legs stride with the distance covered, the arms swing or carry the tool, the body turns into the path. The
-## wanderer in the way stops a villager, who looks at you and then steps aside if the side is clear; other villagers are waited
-## for. A capsule on Layers.PROPS (the player bumps into it, the camera spring arm ignores it) moves with the body.
-## Acts are procedural poses on the rig (IK on the hands): hammer at the anvil (sparks, ring, a flare on the forge light), heat in the
-## hearth, quench (steam, hiss), grind, chop, dig, kneel, pray, sit (on a seat or the ground), doze, warm hands at the fire, chalk
-## circles, garden, mourn, knock (three knocks), tend a fire, lean on a spade, sell, sift ash, read a notice. Animation runs within
-## ACTIVE_R of the camera; past it only the walking logic runs.
+## Walking: the rig's legs stride with the distance covered, the arms swing or carry the tool, the body turns into the path. The wanderer in
+## the way stops a villager, who looks at you and then steps aside if the side is clear; other villagers are waited for. A capsule on
+## Layers.PROPS (the player bumps into it, the camera spring arm ignores it) moves with the body. Acts are procedural poses on the rig (IK
+## on the hands): hammer at the anvil (sparks, ring, a flare on the forge light), heat in the hearth, quench (steam, hiss), grind, chop, dig,
+## kneel, pray, sit (on a seat or the ground), doze, warm hands at the fire, chalk circles, garden, mourn, knock (three knocks), tend a fire,
+## lean on a spade, sell, sift ash, read a notice. Animation runs within ACTIVE_R of the camera; past it only the walking logic runs.
 
 const Rig := preload("res://core/life/village/villager_rig.gd")
 const VState := preload("res://core/life/village/village_state.gd")
@@ -22,8 +21,7 @@ const Forge := preload("res://core/life/village/villager_forge.gd")
 const Point := preload("res://core/life/village/villager_point.gd")
 const Idle := preload("res://core/life/village/villager_idle.gd")
 const Voice := preload("res://core/npc/npc_voice.gd")
-## Acts that carry speech outside a conversation: [cycle s, talking s per cycle, volume dB]
-## (the seller calls her wares, people at a fire murmur, the mourner mutters, idlers talk to themselves)
+## Acts that carry speech outside a conversation: [cycle s, talking s per cycle, volume dB] (the seller calls her wares, people at a fire murmur, the mourner mutters, idlers talk to themselves)
 const CHATTY := {"sell": [7.0, 2.4, -9.0], "warm": [11.0, 2.6, -14.0], "mourn": [13.0, 2.0, -17.0], "idle": [19.0, 1.3, -16.0], "chat": [4.2, 2.6, -13.0]}
 const B_LID := 15
 const GIVE_WAY := 4.0                   ## s blocked by a standing villager with no clear side to step to before it squeezes past (_walk; 21 Nov: Fennick stood for ever at the cart)
@@ -592,7 +590,7 @@ func _walk(dt: float) -> void:
 
 ## Escort / leave-taking: walk after `follow` (a Node3D, kept `follow_gap` behind; or a Vector3) over open ground, off the walking
 ## network: ground from the floor probe, solid things steered round (straight, then 35 and 70 degrees either side). Waits when the
-## followed one runs off; if it is stuck out of sight for long, it catches up unseen. Its probes are _late's (one or two frames old).
+## followed one runs off; if it is stuck out of sight for long, it catches up unseen. Its probes are _late's (threaded: of where he stood 1-3 frames ago, so a step's probe reaches 4 steps ahead: PhysLate.probe).
 func _follow(dt: float) -> void:
 	var tgt: Vector3
 	var person := follow is Node3D
@@ -614,13 +612,15 @@ func _follow(dt: float) -> void:
 	if v > 0.0:
 		var dir := to / dist
 		var moved := false
+		var look := 4.0 if _late.late() else 1.0       # steps ahead the probe reaches (threaded: as far as he walks before its answer is back)
 		for ang: float in [0.0, 0.6, -0.6, 1.2, -1.2]:
 			var d2 := dir.rotated(Vector3.UP, ang)
 			var nx := here + d2 * v * dt
-			var y: float = _late.fn(20 + roundi(ang * 10.0), Callable(village.nav, &"floor_at"), [nx.x, nx.z], INF)
-			if absf(y - here.y) > 0.6 or not bool(_late.fn(40 + roundi(ang * 10.0), Callable(village.nav, &"clear_ex"), [Vector3(nx.x, y, nx.z), [body.get_rid()] as Array[RID]], false)):
+			var q := here + d2 * v * dt * look
+			var y: float = _late.probe(20 + roundi(ang * 10.0), Callable(village.nav, &"floor_at"), [q.x, q.z], INF, q, v * dt * (look - 1.0) + 0.02)
+			if absf(y - here.y) > 0.6 or not bool(_late.probe(40 + roundi(ang * 10.0), Callable(village.nav, &"clear_ex"), [Vector3(q.x, y, q.z), [body.get_rid()] as Array[RID]], false, q, v * dt * (look - 1.0) + 0.02)):
 				continue
-			global_position = Vector3(nx.x, y, nx.z)
+			global_position = Vector3(nx.x, y if look == 1.0 else lerpf(here.y, y, 1.0 / look), nx.z)
 			yaw = lerp_angle(yaw, atan2(-d2.x, -d2.z), minf(1.0, dt * 5.0))
 			walked += v * dt
 			var stride := Life.calib_stride(rig, float(_gait[0]), float(_gait[1]), float(_gait[2]) * rig.k)
@@ -639,7 +639,7 @@ func _follow(dt: float) -> void:
 			var cam := get_viewport().get_camera_3d()
 			var behind := tgt - dir * gap
 			if cam == null or not cam.is_position_in_frustum(here + Vector3.UP) and not cam.is_position_in_frustum(behind + Vector3.UP):
-				var by: float = _late.fn(60, Callable(village.nav, &"floor_at"), [behind.x, behind.z], NAN)
+				var by: float = _late.probe(60, Callable(village.nav, &"floor_at"), [behind.x, behind.z], NAN, behind, 0.3)
 				if not is_nan(by):
 					global_position = Vector3(behind.x, by, behind.z)
 					_fol_stuck = 0.0

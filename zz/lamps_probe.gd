@@ -27,7 +27,11 @@ func _stack(sp: PhysicsDirectSpaceState3D, x: float, z: float) -> String:
 	return out
 
 
-func _process(d: float) -> void:
+func _process(delta: float) -> void:
+	Phys.drive(_frame_step, delta)        # (the step rays the world: with physics on its own thread, in the physics window)
+
+
+func _frame_step(d: float) -> void:
 	t += d
 	if t > 110.0:
 		OS.kill(OS.get_process_id())

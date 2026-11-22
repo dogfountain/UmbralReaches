@@ -56,11 +56,7 @@ func _process(delta: float) -> void:
 		for e in get_tree().get_nodes_in_group(Groups.ENEMY):
 			(e as Node).queue_free()
 		if at != Vector2.INF:
-			var q := PhysicsRayQueryParameters3D.create(Vector3(at.x, 120.0, at.y), Vector3(at.x, -50.0, at.y), Layers.WORLD)
-			var h := p.get_world_3d().direct_space_state.intersect_ray(q)
-			p.global_position = (h.position if h else Vector3(at.x, 2.0, at.y)) + Vector3.UP * 0.3
-			p.velocity = Vector3.ZERO
-			p.reset_physics_interpolation()
+			Phys.at_tick(_place)                # (its ground ray in the physics window; the frame times stay the frames')
 		if yaw != INF:
 			p.set_view(yaw, pitch)
 		gw = main.get_node_or_null("GloomWorld")
@@ -86,3 +82,11 @@ func _process(delta: float) -> void:
 		if li >= levels.size():
 			print("GLOOMSHOT done")
 			get_tree().quit()
+
+
+func _place() -> void:
+	var q := PhysicsRayQueryParameters3D.create(Vector3(at.x, 120.0, at.y), Vector3(at.x, -50.0, at.y), Layers.WORLD)
+	var h := p.get_world_3d().direct_space_state.intersect_ray(q)
+	p.global_position = (h.position if h else Vector3(at.x, 2.0, at.y)) + Vector3.UP * 0.3
+	p.velocity = Vector3.ZERO
+	p.reset_physics_interpolation()

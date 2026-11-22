@@ -22,6 +22,7 @@ func _process(_d: float) -> void:
 		return
 	set_process(false)
 	await get_tree().create_timer(1.0).timeout
+	await Phys.window(get_tree())
 	var space := (main as Node3D).get_world_3d().direct_space_state
 	var q := PhysicsShapeQueryParameters3D.new()
 	var s := SphereShape3D.new()

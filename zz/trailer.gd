@@ -170,7 +170,11 @@ func _clear_card() -> void:
 
 # --- the run --------------------------------------------------------------------------------------
 
-func _process(d: float) -> void:
+func _process(delta: float) -> void:
+	Phys.drive(_frame_step, delta)        # (the step rays the world: with physics on its own thread, in the physics window)
+
+
+func _frame_step(d: float) -> void:
 	frame += 1
 	# the shoot's cool fill must not light a warm room blue: indoors the room's own fire and candles carry it
 	if key != null and cam != null:

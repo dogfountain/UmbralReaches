@@ -370,7 +370,8 @@ static func convert_world(root: Node) -> Vector3i:
 	await _drop_statics(tree, cands, held)
 	var names: Array = []
 	for part in parts:
-		names.append(String(part.name))
+		if is_instance_valid(part):                # (a part freed during the slices above ended the whole pass: 15k nodes left)
+			names.append(String(part.name))
 	MeshMerge._drop_animated(root, names, cands, held)
 	why["held by a script"] = n0 - cands.size()
 	await tree.process_frame

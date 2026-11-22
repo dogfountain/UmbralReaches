@@ -22,9 +22,10 @@ func _ready() -> void:
 
 func _run() -> void:
 	while not main.has_meta("realm_done"):
-		await get_tree().process_frame
+		await Phys.frame(get_tree())
 	p = get_tree().get_first_node_in_group(Groups.PLAYER) as Player
 	await get_tree().create_timer(3.0, true, false, true).timeout
+	await Phys.window(get_tree())
 	DirAccess.make_dir_recursive_absolute(out)
 	var x := -134.0
 	var i := 0
@@ -36,7 +37,7 @@ func _run() -> void:
 		p._yaw = PI * 0.5
 		for k in 40:
 			await get_tree().physics_frame
-		await get_tree().process_frame
+		await Phys.frame(get_tree())
 		print("GATE x=%.1f z=%.1f boom=%.2f" % [x, zr, p.camera_ctl._cam_len])
 		var sp := p.get_world_3d().direct_space_state
 		var o: Vector3 = p._arm.global_position

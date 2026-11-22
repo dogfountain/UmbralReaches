@@ -153,11 +153,11 @@ func _advance(delta: float) -> void:
 	var here := Vector2(global_position.x, global_position.z)
 	var d := to - here
 	if d.length() <= WP_R:
-		Phys.at_tick(_reached.bind(next_wp))     # a waypoint's ambush rises on ground found by ray: on the physics tick
+		_reached(next_wp)                        # (at once: only its ambush waits for the physics window, _ambush_due)
 		return
 	var sv := d.normalized() * minf(SPEED * delta, d.length())
 	var nx := here + sv
-	global_position = Vector3(nx.x, _late.ground(1, _walk_y, nx.x, nx.y, global_position.y), nx.y)
+	global_position = Vector3(nx.x, _late.ground(1, _walk_y, nx.x, nx.y, global_position.y, 1.0), nx.y)   # (not the floor of where it fell)
 	rotation.y = lerp_angle(rotation.y, atan2(-d.x, -d.y), minf(1.0, delta * 6.0))
 	walked += sv.length()
 	_gait = fposmod(_gait + sv.length() / 1.35, 1.0)
@@ -182,8 +182,24 @@ func _reached(i: int) -> void:
 	var amb: Dictionary = step.get("ambush", {})
 	if amb.has(i) and not _ambushed.has(i):
 		_ambushed[i] = true
-		var a: Dictionary = amb[i]
-		var ahead := path[next_wp] - path[i]
+		_ambush_q.append(i)
+		Phys.at_tick(_ambush_due)
+
+
+## Waypoints reached whose ambush has not risen yet. It rises on ground found by ray, so in the physics window: at once
+## single-threaded; with physics on its own thread on the next physics tick (the walk itself moved on at the waypoint:
+## a walker ticked with no frame between, the quest test's, came to the end of its road).
+var _ambush_q: Array[int] = []
+
+
+func _ambush_due() -> void:
+	var due := _ambush_q.duplicate()
+	_ambush_q.clear()
+	if done or down > 0.0 or not is_inside_tree():
+		return
+	for i: int in due:
+		var a: Dictionary = (step.get("ambush", {}) as Dictionary)[i]
+		var ahead := path[mini(i + 1, path.size() - 1)] - path[i]
 		var a0 := atan2(ahead.y, ahead.x) - 0.9
 		foes.append_array(Kit.spawn_ring(self, a.get("kinds", ["wretch"]), int(a.get("n", 2)), global_position, 8.0, a0, quest, 1.8, self))
 		Events.toast.emit("Something is in the road ahead.")

@@ -200,6 +200,7 @@ static func _yaw_of(v: Vector3) -> float:
 
 
 func _run() -> void:
+	await Phys.window(get_tree())              # (started deferred from a frame: its rays in the physics window)
 	for n: String in ["Encounters", "RoamEvents", "WorldEvents", "Rares"]:
 		var x := main.find_child(n, true, false)
 		if x:
@@ -338,6 +339,7 @@ func _fight(nm: String, spec: String, ground: Vector3) -> void:
 			# a later phase: the life set below its mark, the floor's signature count met, and the change let play out
 			var ratio := float(spec.get_slice("@", 1))
 			await get_tree().create_timer(2.6).timeout
+			await Phys.window(get_tree())
 			boss.set("_sig", 2)
 			boss._ward_t = 0.0
 			boss.hp = float(boss.max_hp) * ratio
@@ -854,6 +856,7 @@ func _arena_boss(key: String) -> Enemy:
 		out_m -= 2.0
 	_stand(far, _yaw_of(c - far))
 	await get_tree().create_timer(2.0).timeout
+	await Phys.window(get_tree())
 	# walk in, as a wanderer would (a teleport to the pull streamed the place in on the pull's own frames)
 	var walk_end := Time.get_ticks_msec() + 9000
 	while Time.get_ticks_msec() < walk_end:

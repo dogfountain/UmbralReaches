@@ -125,6 +125,7 @@ func _quit(code: int) -> void:
 # the runner
 
 func _run() -> void:
+	await Phys.window(get_tree())              # (started deferred from a frame: its rays in the physics window)
 	for n: String in ["Encounters", "RoamEvents", "WorldEvents", "Rares"]:
 		var x := main.find_child(n, true, false)
 		if x:
@@ -509,15 +510,16 @@ func _near_debug() -> void:
 func _secs(s: float) -> void:
 	var end := Time.get_ticks_msec() + int(s * 1000.0)
 	while Time.get_ticks_msec() < end:
-		await get_tree().process_frame
+		await Phys.frame(get_tree())
 
 
 func _grab(settle := 3) -> Image:
 	for i in settle:
-		await get_tree().process_frame
+		await Phys.frame(get_tree())
 	if headless:
 		return null
 	await RenderingServer.frame_post_draw
+	await Phys.window(get_tree())
 	n_shot += 1
 	return get_viewport().get_texture().get_image()
 

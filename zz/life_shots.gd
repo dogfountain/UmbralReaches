@@ -37,7 +37,11 @@ func _ready() -> void:
 	get_tree().root.add_child.call_deferred(main)
 
 
-func _process(d: float) -> void:
+func _process(delta: float) -> void:
+	Phys.drive(_frame_step, delta)        # (the step rays the world: with physics on its own thread, in the physics window)
+
+
+func _frame_step(d: float) -> void:
 	t += d
 	if ready_t >= 0.0:
 		for n in get_tree().get_nodes_in_group(Groups.ENEMY):      # camps respawn: keep the views calm
