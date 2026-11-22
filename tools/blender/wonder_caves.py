@@ -89,45 +89,67 @@ def cavity(i):
 
 
 def mouth():
+    """A rock face: a slab of layered stone (rounded boxes stepped back, a sloping top) with the opening cut into it, a buried base."""
     F = Q.Field()
     for s in (-1.0, 1.0):
-        F.add(Q.Ell((s * 5.4, 1.6, 1.0), (3.4, 4.0, 3.6)), 1.0, "rock")
-        F.add(Q.Ell((s * 3.6, 3.0, -0.6), (2.2, 3.2, 2.4)), 0.9, "rock")
-        F.add(Q.Ell((s * 4.4, -1.0, 2.6), (3.0, 2.6, 2.6)), 1.0, "rock")
-        F.add(Q.RoundCone(P3(s * 2.6, 0.0, 0.3), P3(s * 3.0, 4.6, 0.4), 1.5, 1.2), 0.8, "rock")
-    F.add(Q.RoundCone(P3(-3.4, 4.8, 0.3), P3(3.4, 4.8, 0.3), 1.45, 1.45), 0.9, "rock")                # the lintel
-    F.add(Q.Ell((0.0, 5.6, 0.6), (3.8, 1.5, 2.4)), 0.9, "rock")
-    F.add(Q.Ell((0.0, -2.0, 0.5), (7.0, 2.0, 4.0)), 1.2, "rock")                                     # buried base
-    F.sub(Q.Box((0.0, 1.9, 0.3), (2.3, 2.0, 4.0), 0.9), 0.5)
-    F.sub(Q.Ell((0.0, 3.5, 0.3), (2.3, 1.3, 4.0)), 0.5)
-    F.sub(Q.Box((0.0, -3.05, 0.0), (20.0, 3.0, 20.0), 0.0), 0.0)                                       # nothing under the surface it stands on
+        F.add(Q.Box((s * 5.6, 2.6, 0.6), (3.0, 3.8, 3.4), 1.2), 1.0, "rock")
+        F.add(Q.Box((s * 6.6, 1.2, 1.6), (2.6, 2.6, 2.8), 1.0), 1.0, "rock")
+        F.add(Q.Box((s * 3.2, 3.0, -0.2), (1.9, 3.6, 2.3), 0.9), 0.8, "rock")
+        F.add(Q.RoundCone(P3(s * 4.4, 4.8, -0.6), P3(s * 7.4, 3.6, 2.2), 1.5, 1.2), 0.9, "rock")        # a shoulder falling away
+    F.add(Q.Box((0.0, 5.7, 0.2), (4.6, 1.3, 3.0), 0.9), 0.8, "rock")                                    # the brow over the opening
+    F.add(Q.Box((0.0, 0.0, 0.8), (9.0, 1.5, 4.2), 1.0), 1.0, "rock")                                    # the buried base
+    F.sub(Q.Box((0.0, 1.9, 0.4), (2.3, 2.0, 4.5), 0.7), 0.5)
+    F.sub(Q.Ell((0.0, 3.5, 0.4), (2.3, 1.2, 4.5)), 0.5)
+    F.sub(Q.Box((0.0, -3.05, 0.0), (20.0, 3.0, 20.0), 0.0), 0.0)
     return F
 
 
+def strata(P, period=1.1):
+    """Layered rock: a warped height coordinate, a terrace profile per layer (a ledge, then a recess under the next layer), bands of different thickness."""
+    warp = 1.4 * (Q.fbm(P, 0.07, 3, 51) - 0.5) + 0.35 * (Q.fbm(P, 0.3, 2, 53) - 0.5)
+    th = 1.0 + 0.45 * (Q.fbm(np.stack([P[:, 0] * 0.0, P[:, 1] * 0.1, P[:, 2] * 0.0], 1), 1.0, 2, 55) - 0.5) * 2.0
+    s = (P[:, 1] + warp * 2.0) / (period * th)
+    f = s - np.floor(s)
+    ledge = smooth(0.0, 0.12, f) - smooth(0.72, 0.92, f)               # the shelf of a layer, the undercut beneath the next
+    return ledge, np.floor(s), f
+
+
 def displace(P, N, amp, floor_y):
-    big = (Q.fbm(P, 0.12, 3, 11) - 0.5) * 2.0
-    mid = (Q.fbm(P, 0.45, 3, 13) - 0.5) * 2.0
-    fine = (Q.fbm(P, 1.6, 2, 17) - 0.5) * 2.0
-    near_floor = smooth(floor_y + 0.1, floor_y + 0.6, P[:, 1])
-    g1, g2 = Q.voronoi(P * np.array([1.0, 1.6, 1.0], dtype=np.float32), 0.55, 31)         # blocky strata: cracks between slabs of rock
-    crack = smooth(0.03, 0.22, g2 - g1)
-    dn = amp * (0.55 * big + 0.3 * mid + 0.12 * fine) * np.where(P[:, 1] > floor_y + 0.1, near_floor, 0.0)
-    dn = dn - 0.38 * (1.0 - crack) * np.where(P[:, 1] > floor_y + 0.1, near_floor, 0.0) + 0.1 * crack
-    return P + N * dn[:, None]
+    """Big smooth masses (low-frequency noise), strata that step the walls into ledges and undercuts, vertical erosion runnels, a few sharp
+    breaks; cellular noise only low on the walls, where breakdown blocks lie."""
+    big = (Q.fbm(P, 0.06, 4, 11) - 0.5) * 2.0
+    mid = (Q.fbm(P, 0.2, 3, 13) - 0.5) * 2.0
+    led, _, _ = strata(P)
+    runnel = 1.0 - np.abs(2.0 * Q.fbm(P * np.array([1.0, 0.12, 1.0], dtype=np.float32), 1.6, 3, 57) - 1.0)
+    runnel = runnel ** 3
+    g1, g2 = Q.voronoi(P * np.array([1.0, 1.3, 1.0], dtype=np.float32), 0.45, 31)
+    low = 1.0 - smooth(0.4, 2.6, P[:, 1])
+    block = (smooth(0.04, 0.2, g2 - g1) - 1.0) * low                     # breakdown joints, only near the floor
+    brk = np.clip((Q.fbm(P, 0.09, 2, 59) - 0.62) * 8.0, 0.0, 1.0)         # a few clean breaks: a plane shaved off the mass
+    wallish = np.where(P[:, 1] > floor_y + 0.1, smooth(floor_y + 0.1, floor_y + 0.7, P[:, 1]), 0.0)
+    dn = amp * (0.9 * big + 0.25 * mid) + 0.34 * (led - 0.35) - 0.22 * runnel + 0.3 * block - 0.35 * brk
+    return P + N * (dn * wallish)[:, None]
 
 
 def tones(P, N, ao, moss_k, wet_k):
     y = P[:, 1]
-    v = 0.86 + 0.2 * Q.fbm(P, 0.2, 3, 21) + 0.07 * Q.fbm(P, 1.3, 2, 23)
-    col = np.stack([v * 0.96, v * 1.0, v * 1.08], 1)
-    low = 1.0 - smooth(0.0, 2.2, y)
+    led, lay, f = strata(P)
+    band = 0.9 + 0.2 * np.sin(lay * 2.1 + 0.7 * np.sin(lay * 0.9))             # layers of different tone
+    v = band * (0.92 + 0.14 * Q.fbm(P, 0.2, 3, 21)) * (0.9 + 0.2 * smooth(0.0, 0.2, f) * smooth(0.0, 0.3, 1.0 - f))
+    col = np.stack([v * 0.97, v * 1.0, v * 1.06], 1)
+    # rust and iron staining running down in streaks, flowstone sheets pale and wet
+    rust = smooth(0.58, 0.74, Q.fbm(P * np.array([1.0, 0.14, 1.0], dtype=np.float32), 1.5, 3, 61))
+    col = col * (1.0 - 0.35 * rust[:, None]) + np.array([0.55, 0.38, 0.26], dtype=np.float32) * (0.3 * rust)[:, None]
+    flow = smooth(0.6, 0.72, Q.fbm(P * np.array([1.0, 0.1, 1.0], dtype=np.float32), 1.1, 3, 63)) * np.clip(1.0 - np.abs(N[:, 1]), 0.0, 1.0)
+    col = col * (1.0 - flow[:, None] * 0.7) + np.array([1.05, 1.03, 0.96], dtype=np.float32) * (flow * 0.7)[:, None]
+    low = 1.0 - smooth(0.0, 2.4, y)
     wet = np.clip(low * (0.5 + 0.5 * Q.fbm(P, 0.3, 2, 27)) * wet_k, 0.0, 1.0)
-    col *= (1.0 - 0.45 * wet)[:, None]
-    up = np.clip(-N[:, 1] * 1.3, 0.0, 1.0)                                  # (the faces look into the cavity: the floor's normal points down into the rock)
-    moss = np.clip(Q.fbm(P, 0.25, 3, 29) - 0.45, 0.0, 1.0) * 2.4 * (0.35 + 0.65 * up) * moss_k
-    moss = np.clip(moss, 0.0, 0.75)
-    col = col * (1.0 - moss[:, None]) + np.array([0.3, 0.45, 0.24], dtype=np.float32) * moss[:, None]
-    col *= (0.5 + 0.5 * ao)[:, None]
+    col *= (1.0 - 0.5 * wet)[:, None]
+    up = np.clip(-N[:, 1] * 1.3, 0.0, 1.0)
+    moss = np.clip(Q.fbm(P, 0.25, 3, 29) - 0.4, 0.0, 1.0) * 2.8 * (0.3 + 0.7 * up) * moss_k * (0.4 + 0.6 * low)
+    moss = np.clip(moss, 0.0, 0.8)
+    col = col * (1.0 - moss[:, None]) + np.array([0.28, 0.46, 0.22], dtype=np.float32) * moss[:, None]
+    col *= (0.45 + 0.55 * ao)[:, None]
     return np.clip(col, 0.0, 1.4).astype(np.float32)
 
 
@@ -206,12 +228,12 @@ def one(name, F, amp, floor_cut, flip, target, col_target, moss_k=0.5, wet_k=1.0
 def asset(key):
     W.reset()
     if key == "mouth":
-        objs = one("CaveMouth", mouth(), 0.9, -0.2, False, 5000, 1500, 0.4, 0.0)
+        objs = one("CaveMouth", mouth(), 1.1, -0.2, False, 5000, 1500, 0.4, 0.0)
         path = "wonder_cave_mouth.glb"
         views = [((9, 20, 6), (0, 0, 2.5), 36), ((0, 14, 2.5), (0, 0, 2.5), 40), ((40, 40, 16), (0, 0, 3), 40), ((-14, -12, 7), (0, 0, 2.5), 36)]
     else:
         i = int(key)
-        objs = one("Cave%d" % i, cavity(i), 0.7, 0.03, True, 14000, 5000, 1.0 if i in (1, 6) else 0.35, 1.0 if i in (3,) else 0.6)
+        objs = one("Cave%d" % i, cavity(i), 0.9, 0.03, True, 14000, 5000, 1.0 if i in (1, 6) else 0.35, 1.0 if i in (3,) else 0.6)
         path = "wonder_cave_%d.glb" % i
         views = [((0, -3, 1.7), (0, -17, 2.4), 34), ((0, -11, 1.7), (0, -30, 2.2), 34), ((0, -34, 1.7), (0, -14, 2.4), 34), ((2, -17, 2.0), (-8, -20, 3.0), 34)]
     W.export(objs, os.path.join(W.MODELS, path), key)
