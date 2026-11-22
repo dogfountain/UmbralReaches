@@ -48,21 +48,24 @@ def from_blender(P):
 # ------------------------------------------------------------------------------------------ the fields
 
 def skull_field(broken=False, carve=True):
-    """The skull's sculpt. carve=False: the solid only (the far levels shrink onto it and press their own sockets)."""
+    """The skull's sculpt, a human's: length : width : height about 1 : 0.78 : 0.85 (0.20 x 0.156 x 0.17 m with the teeth), the vault round and
+    high, the occiput bulging at the back, the face a third of the length and set under the forehead. carve=False: the solid only
+    (every level shrinks onto it and makes its own sockets)."""
     F = Field()
-    F.add(Ell((0, 0.094, 0.024), (0.094, 0.078, 0.1)), 0.03)                   # the vault, widest at the back
-    F.add(Ell((0, 0.075, 0.07), (0.07, 0.065, 0.055)), 0.03)                   # the occiput, a rounded bulge below and behind
-    F.add(RoundCone((-0.056, 0.05, 0.088), (0.056, 0.05, 0.088), 0.014, 0.014), 0.014)             # the nuchal ridge, the occiput's step
-    F.add(Ell((0, 0.11, -0.034), (0.068, 0.045, 0.06)), 0.03)                  # the forehead: narrower than the vault (the temples pinch in)
-    F.add(Ell((0, 0.05, -0.07), (0.062, 0.05, 0.044)), 0.025)                  # the face block
-    F.add(RoundCone((-0.05, 0.09, -0.098), (0.05, 0.09, -0.098), 0.0155, 0.0155), 0.012)    # the brow ridge, over both orbits
-    F.add(Ell((0, 0.024, -0.088), (0.046, 0.034, 0.034)), 0.02)                # the maxilla
-    F.add(Ell((0, 0.046, -0.108), (0.012, 0.022, 0.014)), 0.012)               # the bridge of the nose, standing between the orbits
-    F.add(Ell((0, 0.002, -0.096), (0.04, 0.0135, 0.026)), 0.01)                # the alveolar shelf the teeth stand in: steps forward
+    F.add(Ell((0, 0.088, 0.012), (0.078, 0.072, 0.088)), 0.03)                 # the vault, round and high
+    F.add(Ell((0, 0.066, 0.058), (0.064, 0.06, 0.044)), 0.03)                  # the occiput: bulges out and down at the back
+    F.add(RoundCone((-0.05, 0.05, 0.084), (0.05, 0.05, 0.084), 0.013, 0.013), 0.014)    # the nuchal ridge
+    F.add(Ell((0, 0.112, -0.046), (0.064, 0.046, 0.05)), 0.03)                 # the forehead: narrower than the vault (the temples pinch in)
+    F.add(Ell((0, 0.05, -0.064), (0.056, 0.05, 0.038)), 0.025)                 # the face block, under the forehead
+    F.add(RoundCone((-0.04, 0.09, -0.094), (0.04, 0.09, -0.094), 0.0135, 0.0135), 0.012)   # the brow ridge, over both orbits
+    F.add(Ell((0, 0.046, -0.104), (0.012, 0.022, 0.012)), 0.012)               # the bridge of the nose
+    F.add(Ell((0, 0.024, -0.082), (0.044, 0.034, 0.03)), 0.02)                 # the maxilla
+    F.add(Ell((0, 0.002, -0.09), (0.038, 0.0135, 0.024)), 0.01)                # the alveolar shelf the teeth stand in
     for s_ in (-1.0, 1.0):
-        F.add(RoundCone((s_ * 0.048, 0.046, -0.094), (s_ * 0.078, 0.044, -0.046), 0.0145, 0.0105), 0.01)   # the zygomatic arch, standing out at the side
-        F.add(RoundCone((s_ * 0.078, 0.044, -0.046), (s_ * 0.086, 0.052, 0.002), 0.0075, 0.0065), 0.008)
-        F.add(Ell((s_ * 0.05, 0.012, 0.012), (0.014, 0.02, 0.03)), 0.02)       # the mastoid
+        F.add(RoundCone((s_ * 0.046, 0.046, -0.09), (s_ * 0.07, 0.044, -0.05), 0.0155, 0.0115), 0.012)    # the zygomatic arch, carrying out to the side
+        F.add(RoundCone((s_ * 0.07, 0.044, -0.05), (s_ * 0.078, 0.052, -0.004), 0.0075, 0.0065), 0.008)
+        F.add(Ell((s_ * 0.05, 0.036, -0.078), (0.02, 0.017, 0.02)), 0.014)     # the malar: fills the hollow under the eye in three-quarter view
+        F.add(Ell((s_ * 0.046, 0.01, 0.03), (0.014, 0.02, 0.03)), 0.02)        # the mastoid
     if not carve:
         return F
     for s_ in (-1.0, 1.0):
@@ -112,9 +115,9 @@ def colour(P, kind):
     if kind.startswith("Skull"):
         dark = np.zeros(n, dtype=np.float32)
         for s in (-1.0, 1.0):
-            q = (P - np.array([s * 0.0375, 0.062, -0.1])) / np.array([0.0275, 0.0255, 0.05])
+            q = (P - np.array([s * 0.0375, 0.062, -0.09])) / np.array([0.0275, 0.0255, 0.05])
             dark = np.maximum(dark, 1.0 - smooth(0.85, 1.25, np.sqrt((q * q).sum(1))))
-        q = (P - np.array([0, 0.026, -0.1])) / np.array([0.0175, 0.026, 0.05])
+        q = (P - np.array([0, 0.026, -0.09])) / np.array([0.0175, 0.026, 0.05])
         dark = np.maximum(dark, 1.0 - smooth(0.85, 1.25, np.sqrt((q * q).sum(1))))
         c *= (1.0 - 0.9 * dark)[:, None]
         # teeth: a touch yellower; the gaps between darkest; the underside and the creases of the face grimier
@@ -215,7 +218,8 @@ THETA_NEAR = [0, 7, 14, 21, 29, 38, 50, 66, 90, 125, 180]
 THETA_MID = [0, 16, 34, 60, 95, 135, 180]
 THETA_FAR = [0, 22, 60, 110, 180]
 CENTRE = np.array([0.0, 0.062, -0.005])
-ORBIT = [(s_ * 0.0375, 0.062, -0.1) for s_ in (-1.0, 1.0)]
+ZK = 0.9
+ORBIT = [(s_ * 0.0375, 0.062, -0.09) for s_ in (-1.0, 1.0)]
 TOOTH_XS = [(k - 2.5) * 0.0098 for k in range(6)]
 
 
@@ -277,7 +281,7 @@ def press(P, broken, sockets=True):
         m = (d < 1.0) & (P[:, 2] < -0.05)
         P[m, 2] += 0.034 * (1.0 - d[m] ** 2) ** 0.6
     if broken:
-        for ctr, r, dep, dirv in (((0.076, 0.13, -0.004), 0.05, 0.026, np.array([-1.0, -0.4, 0.0])), ((0.088, 0.05, -0.078), 0.036, 0.03, np.array([-1.0, 0.0, 0.3]))):
+        for ctr, r, dep, dirv in (((0.076, 0.11, -0.004), 0.045, 0.017, np.array([-1.0, -0.4, 0.0])), ((0.088, 0.05, -0.078), 0.036, 0.03, np.array([-1.0, 0.0, 0.3]))):
             dd = np.sqrt(((P - np.array(ctr)) ** 2).sum(1))
             m = dd < r
             dirv = dirv / np.linalg.norm(dirv)
@@ -387,11 +391,19 @@ def socketize(P, faces, regions):
     return out, fl
 
 
+def zj(jf):
+    J, f = jf
+    J = J.copy()
+    J[:, 2] = (J[:, 2] + 0.005) * ZK - 0.005
+    return J, f
+
+
 def skull_piece(name, jaw, broken):
     solid = skull_field(False, carve=False)
     out = []
     for suffix, thetas, lons, level in (("__bone", THETA_NEAR, 14, 0), ("Mid__bone", THETA_MID, 10, 1), ("Far__bone", THETA_FAR, 6, 2)):
         P = cage_points(solid, thetas, lons)
+        P[:, 2] = (P[:, 2] + 0.005) * ZK - 0.005          # (the sculpt is 0.223 long: pressed to 0.2, a human's 1 : 0.78 against the width)
         parts = [(P, cage_faces(thetas, lons))]
         if level == 0:
             sockets = [(c[0], c[1], 0.0235, 0.0225, 0.034) for c in ORBIT] + [(0.0, 0.034, 0.0095, 0.012, 0.03), (0.0, 0.019, 0.0165, 0.007, 0.03)]
@@ -403,19 +415,23 @@ def skull_piece(name, jaw, broken):
             P = press(P, broken)
             parts = [(P, cage_faces(thetas, lons))]
         if level == 0:
-            parts.append(teeth(-0.0055, True, -0.1, 0.62))
+            parts.append(teeth(-0.0055, True, -0.0905, 0.6))
             if jaw:
-                parts.append(jaw_cage())
-                parts.append(teeth(-0.0415, False, -0.094, 0.55))
+                parts.append(zj(jaw_cage()))
+                parts.append(teeth(-0.0415, False, -0.085, 0.5))
         elif level == 1:
             P, fc = socketize(P, cage_faces(thetas, lons), [(c[0], c[1], 0.03, 0.028, 0.03) for c in ORBIT])
             if broken:
                 P = press(P, True, False)
             parts = [(P, fc)]
             if jaw:
-                parts.append(jaw_cage(3, 2))
-        ob = make_obj(name + suffix, *join(parts), name, sharp=50.0 if level == 0 else 0.0)
+                parts.append(zj(jaw_cage(3, 2)))
+        ob = make_obj(name + suffix, *join(parts), name, sharp=65.0 if level == 0 else 0.0)
         out.append(ob)
+    bb = np.array([v.co[:] for v in out[0].data.vertices])
+    bb = from_blender(bb)
+    sk = bb[bb[:, 1] > 0.0]            # (the vault and the face, no jaw)
+    print("SKULL %s  L %.3f  W %.3f  H %.3f" % (name, np.ptp(sk[:, 2]), np.ptp(sk[:, 0]), np.ptp(bb[:, 1])))
     print("BONE", name, "near", tris(out[0]), "mid", tris(out[1]), "far", tris(out[2]))
     return out
 
