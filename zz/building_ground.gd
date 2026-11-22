@@ -38,11 +38,12 @@ const AROUND := 1.5          ## meshes this near a site's rect (and not its part
 const PEEK := 0.5            ## how far out from a footing point the seen-from-outside test looks
 const HASH := 2.0            ## the lookup grid (m)
 const MAX_VERTS := 400000    ## a mesh bigger than this is one part, not split into islands
+const SPAN_GAP := 1.8        ## a foot over an opening this deep, with the part standing on both sides of it, is a lintel's or an arch's span
 const WET := 0.5             ## a footing point this near over the water (or under it) is carried by it: rafts, floating lamps, piers
 const PILLAR_H := 0.8        ## an upright piece this tall or more is a pillar ...
 const PILLAR_RATIO := 1.5    ## ... when it is this many times taller than its widest side
 const SKIP_ROOTS := ["Wildlife", "NightLife", "Progression", "Wayfarers"]
-const SKIP_NAMES := ["terrain", "water", "river", "lava", "sky", "mist", "fog", "cloud", "star", "moon", "plume", "beacon", "shaft", "decal", "glow", "glint", "halo", "ripple", "foam", "smoke", "flame", "spark", "ember", "godray", "carve", "rune_glow"]
+const SKIP_NAMES := ["terrain", "water", "river", "lava", "sky", "mist", "fog", "cloud", "star", "moon", "plume", "beacon", "shaft", "decal", "glow", "glint", "halo", "ripple", "foam", "smoke", "flame", "spark", "ember", "godray", "carve", "rune_glow", "spray", "grapple", "crownsfall", "load_"]      ## (grapple: the Tether's ring floats by design; load_: a crane's block on its rope)
 const FLORA_NAMES := ["grass", "fern", "blade", "pebble", "moss", "leaf", "flower", "reed", "weed", "bloom", "bud", "clover", "litter", "flora_", "canopy"]
 const DIRS := [Vector3(1, 0, 0), Vector3(-1, 0, 0), Vector3(0, 0, 1), Vector3(0, 0, -1), Vector3(0.7071, 0, 0.7071), Vector3(-0.7071, 0, 0.7071), Vector3(0.7071, 0, -0.7071), Vector3(-0.7071, 0, -0.7071)]
 
@@ -674,6 +675,8 @@ func _judge(parts: Array, env: Array) -> void:
 			if p.on[k] != 0 or is_inf(p.gaps[k]):
 				continue
 			var v := feet[k]
+			if p.gaps[k] >= SPAN_GAP and _spans_over(p, k):
+				continue                         # a lintel over a door, an arch stone, a deck between banks
 			if not _seen(items, n_own, pi, v, near):
 				continue
 			(p.hang_pts as Array).append([v, p.gaps[k]])
@@ -718,6 +721,23 @@ func _judge(parts: Array, env: Array) -> void:
 			if _touch(pa, pb, samples[a], samples[j]):
 				pb.connected = true
 				queue.append(j)
+
+
+## Does part p stand (on the ground, its surroundings or another part) on both sides of its foot k?
+func _spans_over(p: Dictionary, k: int) -> bool:
+	var feet: PackedVector3Array = p.feet
+	var v := feet[k]
+	var held: Array[Vector3] = []
+	for j in feet.size():
+		if j != k and (p.on[j] != 0 or p.gaps[j] <= TOL):
+			held.append(feet[j])
+	for a in held:
+		for b in held:
+			var da := Vector2(a.x - v.x, a.z - v.z)
+			var db := Vector2(b.x - v.x, b.z - v.z)
+			if da.length() > 0.2 and db.length() > 0.2 and da.normalized().dot(db.normalized()) < -0.7:
+				return true
+	return false
 
 
 func _touch(a: Dictionary, b: Dictionary, sa: PackedVector3Array, sb: PackedVector3Array) -> bool:

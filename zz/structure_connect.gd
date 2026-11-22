@@ -30,6 +30,7 @@ const DS := 0.15              ## the profile's step outward
 const REACH := 2.2            ## how far out the profile goes
 const CARRY := 0.6            ## a floor met over a step must carry on this far at its height (a wall's or a rail's top does not)
 const WALKABLE := 0.74        ## a floor's normal.y (about 42 degrees: the player's floor_max_angle is 46)
+const BIG_FLOOR := 20.0       ## a step over a mantle counts on a floor this big or more (a platform, a wall-walk), not on a prop's top
 const MIN_AREA := 2.0         ## an island smaller than this is a crate's or a stone's top, not a floor
 const SPAN_L := 5.0
 const SPAN_W := 4.5
@@ -432,6 +433,8 @@ func _profile(p: Vector3, outw: Vector2) -> void:
 			return
 		if not _carries(prof, i, float(fl.y)):
 			return                         # a wall's or a rail's top
+		if absf(dy) > MANTLE and float((islands[_island] as Dictionary).area) < BIG_FLOOR:
+			return                         # a cart's bed, a stall's board, a mound's top: a small thing's top over a tall step is not a floor to join
 		_add("STEP", p, outw, dd, dy, 0.0, here, fl)
 		return
 

@@ -914,9 +914,19 @@ static func ground(space: PhysicsDirectSpaceState3D, x: float, z: float) -> floa
 		# nudged a few mm: a ray exactly on a terrain grid edge can slip through the trimesh (Jolt)
 		x += 0.0037
 		z += 0.0029
-		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(x, 120, z), Vector3(x, -60, z), 1))
-		if hit and String((hit.collider as Node).name).begins_with("Terrain"):
-			return (hit.position as Vector3).y
+		# through whatever stands there already (a wall, a prop, a rock) to the land itself: on the first hit alone, anything
+		# built before the caller answered with macro_height, up to 0.25 m off the land (zz/building_ground: the pieces seated on
+		# it hung that much over the ground beside a wall or a rock)
+		var q := PhysicsRayQueryParameters3D.create(Vector3(x, 120, z), Vector3(x, -60, z), 1)
+		var ex: Array[RID] = []
+		for i in 8:
+			q.exclude = ex
+			var hit := space.intersect_ray(q)
+			if hit.is_empty():
+				break
+			if String((hit.collider as Node).name).begins_with("Terrain"):
+				return (hit.position as Vector3).y
+			ex.append(hit.rid)
 	return macro_height(x, z)
 
 
