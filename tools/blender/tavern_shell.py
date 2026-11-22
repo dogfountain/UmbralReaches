@@ -341,6 +341,25 @@ def timber_frame(a, b, h, out):
         obox("timber", (p0 + p1) * 0.5 + face, ex, ey, out, (d.length, 0.14, 0.07), 0.015, 0.005)
 
 
+def gable_prism(key, x0, x1, pts):
+    """A slab of the given (z, y) outline (world), x0..x1 thick, with a raking top: no steps under the verge."""
+    bm = P.of(key)
+    lay = bm.verts.layers.float_color.get("vc") or bm.verts.layers.float_color.new("vc")
+    f = COL[key]
+    vs = []
+    for x in (x0, x1):
+        for (z, y) in pts:
+            v = bm.verts.new(B((x, y, z)))
+            v[lay] = f(v.co)
+            vs.append(v)
+    n = len(pts)
+    bm.faces.new(vs[:n][::-1])
+    bm.faces.new(vs[n:])
+    for i in range(n):
+        j = (i + 1) % n
+        bm.faces.new([vs[i], vs[j], vs[n + j], vs[n + i]])
+
+
 def roof():
     uy = FY + H1
     ux0, ux1, uz0, uz1 = X0 - JET, X1 + JET, Z0 - JET, Z1 + JET
@@ -383,16 +402,7 @@ def roof():
     # gable ends: daub triangles, a king post, verge boards, a collar, brackets
     for gx in (ux0, ux1):
         s = -1.0 if gx == ux0 else 1.0
-        tri = Vector((0, 1, 0))
-        # (a triangle as two thin plaster slabs a rail's width apart)
-        for k in range(6):
-            f0, f1 = k / 6.0, (k + 1) / 6.0
-            zl0, zl1 = uz0 + (zm - uz0) * f0, uz0 + (zm - uz0) * f1
-            top0, top1 = ey + (ry - 0.05 - ey) * f0, ey + (ry - 0.05 - ey) * f1
-            for side in (0, 1):
-                za, zb = (zl0, zl1) if side == 0 else (uz1 - (uz1 - zm) * f1, uz1 - (uz1 - zm) * f0)
-                top = min(top0, top1) if side == 0 else min(top0, top1)
-                abox("daub", (gx - 0.11, ey, za), (gx + 0.11, top, zb))
+        gable_prism("daub", gx - 0.11, gx + 0.11, [(uz0, ey), (uz1, ey), (zm, ry - 0.05)])        # one raking slab: its top edge is the roof's underside line
         solid((gx - 0.11, ey, uz0), (gx + 0.11, ey + 0.4, uz1))
         abox("timber", (gx + s * 0.03 - 0.04, ey, zm - 0.1), (gx + s * 0.03 + 0.04, ry - 0.05, zm + 0.1), 0.02, 0.005)
         abox("timber", (gx + s * 0.03 - 0.04, ey, uz0), (gx + s * 0.03 + 0.04, ey + 0.2, uz1), 0.02, 0.005)
@@ -510,7 +520,7 @@ def textured_preview(objs):
     sc.camera = cam
     cd.clip_end = 400
     views = [("door_3m", (-1.6, 7.7, 1.7), (0.0, 4.6, 1.5), 32), ("wall_3m", (-5.0, 7.6, 1.8), (-5.0, 4.6, 1.6), 30), ("corner_3m", (-10.4, 8.6, 1.9), (-7.6, 4.8, 1.7), 30),
-             ("jetty_3m", (-3.0, 7.9, 1.2), (-3.0, 4.6, 3.4), 30), ("gable_3m", (-11.8, 0.0, 2.0), (-8.0, 0.0, 2.2), 30),
+             ("jetty_3m", (-3.0, 7.9, 1.2), (-3.0, 4.6, 3.4), 30), ("gable_3m", (-11.8, 0.0, 2.0), (-8.0, 0.0, 2.2), 30), ("gable_top", (-13.5, 1.5, 3.5), (-9.5, 0.0, 6.5), 34),
              ("front_30m", (6.0, 34.0, 6.0), (0.0, 0.0, 3.5), 40), ("back_30m", (-8.0, -33.0, 6.0), (0.0, 0.0, 3.5), 40)]
     for name, loc, tgt, lens in views:
         cam.location = Vector(loc)
