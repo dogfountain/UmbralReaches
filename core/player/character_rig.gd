@@ -48,6 +48,8 @@ var _ik_pitch := [0.0, 0.0]      ## ground slope under each foot along the body 
 var _lean := 0.0                 ## roll into turns
 var _pitch_lean := 0.0           ## lean into acceleration / back when braking
 var _pitch_lean_v := 0.0
+var _ff := 0.0                   ## footfall weight: each touchdown kicks a spring the spine, head and staff ride
+var _ff_v := 0.0
 var _spd_hi := 0.0               ## recent top ground speed, decaying: what a stop has to shed
 var _stop_t := -1.0              ## s since a run ended (< 0: none); the braking lean, the sink and the settle ride on it
 var _stop_amp := 0.0
@@ -883,12 +885,27 @@ func _hero_pose(speed: float, on_floor: bool, idle: float, breathe: float, delta
 	_torso.rotation.z += _lean * 0.35
 	_head.rotation.z = -_lean * 0.6                    # the head stays level-ish
 	# pitch: forward when speeding up, back when braking -- a spring, so stops rock a little
-	var pitch_target := clampf(_local_acc.z * 0.012, -0.18, 0.2) if on_floor else 0.0
+	var pitch_target := clampf(_local_acc.z * 0.015, -0.26, 0.22) if on_floor else 0.0
 	_pitch_lean_v += (pitch_target - _pitch_lean) * 70.0 * dt
 	_pitch_lean_v *= exp(-9.5 * dt)
 	_pitch_lean += _pitch_lean_v * dt
 	_torso.rotation.x += _pitch_lean
 	_head.rotation.x -= _pitch_lean * 0.5
+	# footfall weight: every touchdown drops the spine into the step and lets it rebound (the head
+	# nods against it, the shoulders settle, the staff rocks), harder at a run; a walk leans a
+	# little into its travel
+	_ff_v += (-_ff * 196.0 - _ff_v * 12.6) * dt
+	_ff += _ff_v * dt
+	var ffk := clampf(_ff, -0.4, 1.2) * _plant_k
+	_torso.rotation.x -= ffk * 0.06
+	_chest.rotation.x -= ffk * 0.035
+	_head.rotation.x += ffk * 0.045
+	_sh[0].rotation.z -= ffk * 0.04
+	_sh[1].rotation.z += ffk * 0.03
+	_pelvis.position.y -= ffk * 0.012
+	var walk_k := clampf(_stride * 1.4, 0.0, 1.0) * (1.0 - _run) * (1.0 if on_floor else 0.0)
+	_torso.rotation.x -= 0.05 * walk_k
+	_head.rotation.x += 0.03 * walk_k
 	_stop_tick(speed, on_floor, dt)
 	# nod: head and hood dip on landings and hard stops, then settle
 	var nod_force := -_local_acc.y * 0.0017 + _local_acc.z * 0.0012
@@ -1014,13 +1031,20 @@ func _carry_pose(speed: float, _idle: float, dt: float) -> void:
 	var mid := sin(_run * PI) * st
 	var spr := smoothstep(0.55, 1.0, _run) * st
 	var walk := (1.0 - _run) * st
-	_staff_off.x += sin(_phase) * 0.07 * walk - 0.32 * mid + 0.7 * spr
-	_staff_off.z += -0.25 * spr
-	_sh[1].rotation.x += 0.12 * mid - 0.5 * spr
+	# at a walk the staff is a walking stick: swung forward with the left foot and planted, the body
+	# passing it, the arm and wrist going with it (the springs add the drag on the swing)
+	var stick := sin(_phase)
+	_staff_off.x += stick * 0.15 * walk - 0.32 * mid + 0.7 * spr
+	_staff_off.z += -0.25 * spr + stick * 0.03 * walk
+	_sh[1].rotation.x += 0.12 * mid - 0.5 * spr + stick * 0.12 * walk
+	_el[1].rotation.x -= stick * 0.08 * walk
 	_sh[1].rotation.z += 0.1 * spr
 	_el[1].rotation.x += 0.28 * mid + 0.15 * spr
 	_el[0].rotation.x += 0.5 * spr + 0.15 * mid
-	_sh[0].rotation.x += -sin(_phase) * 0.25 * spr
+	# a sprint pumps the free arm hard, the shoulders driving it round the spine
+	_sh[0].rotation.x += -sin(_phase) * 0.32 * spr
+	_sh[0].rotation.z -= absf(sin(_phase)) * 0.06 * spr
+	_chest.rotation.y -= sin(_phase) * 0.06 * spr
 	# (no lean here: the coat hangs from the chest; three leans stacked at a sprint read as a run on the knees)
 	_head.rotation.x += 0.07 * spr
 
@@ -1798,6 +1822,7 @@ func _cycle(speed: float, xf: Transform3D, by: float, dt: float) -> void:
 				var tdc := td - flat * (c * 2.0 * _g_L / maxf(speed, 0.5)) * LAND_LEAD
 				_plant(i, _ground(tdc, xf.origin.y), by)        # touchdown
 				_footstep(speed)
+				_ff_v += 14.0 * (0.7 + 0.5 * _g_run + 0.35 * _g_spr)     # the body takes the step
 			else:
 				var u := clampf((c - (_f_u0[i] as float)) / maxf(1.0 - (_f_u0[i] as float), 0.02), 0.0, 1.0)
 				# the sole lands where the body WILL be then: a foot chasing a moving mark skids on every step
