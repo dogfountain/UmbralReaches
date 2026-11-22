@@ -183,6 +183,7 @@ func arm(is_heavy: bool) -> void:
 		_aura.material_override = _shell_h if heavy else _shell
 	if _trail:
 		_trail.emitting = true
+		RenderingServer.instance_set_visible(_trail.get_instance(), true)
 	if _light:
 		_light.visible = heavy or _light_slot()
 		_light.light_color = Color("#FF7A4A") if heavy else Color("#A98BFF")
@@ -265,6 +266,7 @@ func reset_idle() -> void:
 	process_mode = Node.PROCESS_MODE_DISABLED
 	if _trail:
 		_trail.emitting = false
+		RenderingServer.instance_set_visible(_trail.get_instance(), false)
 	if _core:
 		_core.visible = true
 	if _light:
@@ -525,6 +527,10 @@ func _build_visual() -> void:
 	_light.set_meta("light_class", "player_orb")
 	add_child(_light)
 	_trail = make_particles(false)
+	# hidden as a node and shown through its render instance (arm / reset_idle): the bolt itself is shown and hidden at
+	# every shot, and a GPUParticles3D shown with it asked the render thread whether it was inactive, a wait for the frame
+	# in flight at every bolt fired (render thread, 22 Nov)
+	_trail.visible = false
 	add_child(_trail)
 	_streak = BoltStreak.new()
 	_streak.material_override = _streak_mat
