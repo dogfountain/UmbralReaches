@@ -472,6 +472,23 @@ func _fissures(host: Node3D) -> void:
 
 
 ## Smoke columns and ember spits at fissure mouths (every other one) and over the hot lava (the pool and the east channel).
+## Is a vent's smoke column clear: nothing with a collider over it within 2.5 m of its axis up to 20 m, no island, plate or stack of
+## ours within its own radius + 2.5 m (_placed holds x, z, radius: their colliders join the world only at _commit), no way or rift
+## site through it.
+func _vent_clear(p: Vector3) -> bool:
+	if _blocked(Vector2(p.x, p.z), p.y, 2.5):
+		return false
+	for q: Vector3 in _placed:
+		if Vector2(p.x, p.z).distance_to(Vector2(q.x, q.y)) < q.z + 2.5:
+			return false
+	for k in 5:
+		var o := Vector2.ZERO if k == 0 else Vector2(cos(TAU * float(k) / 4.0), sin(TAU * float(k) / 4.0)) * 2.5
+		var q := PhysicsRayQueryParameters3D.create(Vector3(p.x + o.x, p.y + 20.0, p.z + o.y), Vector3(p.x + o.x, p.y + 0.6, p.z + o.y), Layers.WORLD)
+		if not space.intersect_ray(q).is_empty():
+			return false
+	return true
+
+
 func _vents(host: Node3D) -> void:
 	var spots: Array[Vector3] = []
 	for i in vents.size():
@@ -479,6 +496,20 @@ func _vents(host: Node3D) -> void:
 			spots.append(vents[i])
 	for p: Vector2 in [Vector2(26.0, -40.0), Vector2(27.0, -66.0), Vector2(16.0, -82.0), Vector2(-12.0, -44.0)]:
 		spots.append(Vector3(p.x, LAVA + 0.1, p.y))
+	# (22 Nov, Luke: "fix the smoke going through the platform in the lava ... is the smoke even suppose to be there") a vent is a
+	# seam the lava breathes through in the open: the fixed spots predate the islands, plates, stair landings and the Cinder Way, so
+	# a column rose through whatever was later built over them. A vent with anything over its column, a placed rock on it or a way
+	# through it does not smoke (nor spit)
+	var open: Array[Vector3] = []
+	var dropped := 0
+	for p in spots:
+		if _vent_clear(p):
+			open.append(p)
+		else:
+			dropped += 1
+	spots = open
+	if dropped > 0:
+		report.append("vents under something built: %d left out" % dropped)
 	for p in spots:
 		var smoke := Vfx.emitter(Color(0.16, 0.13, 0.13, 0.35), {"count": 14, "life": 7.0, "speed": Vector2(0.6, 1.3), "size": 2.4, "gravity": 0.25, "radius": 0.5, "spread": 12.0, "additive": false, "turbulence": true, "damping": 0.2, "grow": 0.5})
 		if smoke:
