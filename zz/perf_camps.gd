@@ -76,7 +76,7 @@ func _process(d: float) -> void:
 
 
 func _wait(s: float) -> void:
-	await get_tree().create_timer(s, true, true, true).timeout     # (a physics timer: what follows rays the ground in the physics window)
+	await Phys.secs(get_tree(), s)      # (real seconds, then in the physics window: what follows rays the ground)
 
 
 static func _want(arg: String) -> PackedStringArray:

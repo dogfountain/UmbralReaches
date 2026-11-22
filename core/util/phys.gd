@@ -15,6 +15,8 @@ extends RefCounted
 ##   Phys.at_tick(method)          in place of a direct call: now when a query may run, else on the next physics frame
 ##   Phys.deferred(method)         in place of call_deferred: deferred, into the physics window
 ##   Phys.timer(tree, s)           a SceneTree timer that fires inside the window
+##   await Phys.secs(tree, s)      s seconds of real time (the time scale aside), then inside the window
+##   Phys.drive(step, delta)       a dev tool's per-frame step (zz shots, probes) run in the window with the frame time
 
 static var _mt := -1
 
@@ -148,3 +150,40 @@ static func deferred(f: Callable) -> void:
 ## a node's _physics_process counts time).
 static func timer(tree: SceneTree, sec: float, always := true) -> SceneTreeTimer:
 	return tree.create_timer(sec, always, true)
+
+
+## Coroutine: `sec` seconds of real time whatever the time scale (an idle timer that ignores it), then inside the physics
+## window. Not a physics timer that ignores the time scale (create_timer(s, always, true, true)): the engine takes the
+## whole frame's time off one of those on every physics tick, so under slow frames (up to 8 ticks a frame) it ran out up
+## to 8 times early: crypt_r34_test's 400 s guard fired 53 s into a loaded suite, mid-build, and read as a hung build.
+static func secs(tree: SceneTree, sec: float) -> void:
+	await tree.create_timer(sec, true, false, true).timeout
+	await window(tree)
+
+
+## For the zz dev tools (shots, probes, the trailer) whose per-frame step rays the world (a camera's arm, a probe's
+## ground): their `_process(delta)` calls `Phys.drive(_frame_step, delta)`. Single-threaded, or in the window, the step runs
+## at once (as the _process it was). Outside the window it runs at the start of the next physics frame, once however
+## many frames passed before it, with their time added up: a frame slower than a tick steps once, as _process did. Game
+## code that rays every frame takes PhysLate instead (it must not wait a tick for its own frame).
+static func drive(step: Callable, delta: float) -> void:
+	if open():
+		step.call(delta)
+		return
+	var k := [step.get_object_id(), step.get_method()]
+	var e: Variant = _drives.get(k)
+	if e is Array:
+		(e as Array)[1] = float((e as Array)[1]) + delta
+		return
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree == null:
+		return
+	_drives[k] = [step, delta]
+	tree.physics_frame.connect(func() -> void:
+		var d: Variant = _drives.get(k)
+		_drives.erase(k)
+		if d is Array and ((d as Array)[0] as Callable).is_valid():
+			((d as Array)[0] as Callable).call(float((d as Array)[1])), CONNECT_ONE_SHOT)
+
+
+static var _drives := {}                 ## [object id, method] -> [the step, frame time saved up], waiting for the physics frame

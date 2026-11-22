@@ -26,8 +26,9 @@ func _ready() -> void:
 	Travel.relics.erase("bone")
 	main = load("res://world/main.tscn").instantiate()
 	get_tree().root.add_child.call_deferred(main)
-	get_tree().create_timer(400.0, true, true, true).timeout.connect(func() -> void:
-		print("CRYPT34 FAIL timeout")
+	var t0 := Time.get_ticks_msec()
+	get_tree().create_timer(400.0, true, false, true).timeout.connect(func() -> void:      # (real seconds: Phys.secs)
+		print("CRYPT34 FAIL timeout (%.0f s; the build at '%s')" % [(Time.get_ticks_msec() - t0) / 1000.0, Realm.stage])
 		get_tree().quit(1))
 	_run()
 

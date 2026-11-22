@@ -50,7 +50,7 @@ func _frames(n: int) -> void:
 
 
 func _secs(s: float) -> void:
-	await get_tree().create_timer(s, true, true, true).timeout
+	await Phys.secs(get_tree(), s)
 
 
 func _put(p: Vector3) -> void:

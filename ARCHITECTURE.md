@@ -132,18 +132,35 @@ No depth pre-pass on macOS (`project.godot`, `enable.macos=false`; other platfor
 
 Layers (`core/util/layers.gd`): WORLD 1, PLAYER 2, HURTBOX 4, INTERACT 8, PROPS 16.
 
-Physics is single-threaded for now (`physics/3d/run_on_separate_thread=false`, 22 Nov): on its own thread (r39 cpu-threads,
-+2% fps) the villagers' follow and escort walks stalled (quest_test, quests_r34_test) and one suite build hung waiting for a
-physics frame. The code below stays written for the thread (single-threaded, Phys and PhysLate answer at once, as before),
-so switching it back on is the setting plus those fixes. With it on, Jolt steps on its own thread: the world's space state can be
-read only in the physics window (`_physics_process`, the `physics_frame` signal, physics-mode timers, deferred calls
-queued from them). Outside it (`_process`, `_ready`, input, idle timers) a query is refused and a kept space state
-races the step. So: tick code takes `Phys.space(node)` (`core/util/phys.gd`); a coroutine that rays after a frame
-wait awaits `Phys.frame(tree)` (or `Phys.window(tree)`); work started from a frame or input runs through
-`Phys.at_tick(method)` / `Phys.deferred(method)`; gameplay timers are `create_timer(t, always, true)`; code that draws
-every frame (camera boom, aim ring, lenses, villagers' step probes) asks through `PhysLate` (`core/util/phys_late.gd`)
-and reads the latest tick's answers. Never keep a `direct_space_state` in a member for later. `-- --phys-trace`
-prints each place that asked outside the window (PHYS_LATE).
+Physics runs on its own thread (`physics/3d/run_on_separate_thread=true`, r39 physics-thread, 22 Nov): Jolt steps the
+world while the main thread runs `_process` and draws. The world's space state can be read only in the physics window
+(`_physics_process`, the `physics_frame` signal, physics-mode timers, deferred calls queued from them). Outside it
+(`_process`, `_ready`, input, idle timers) a query is refused and a kept space state races the step. So: tick code takes
+`Phys.space(node)` (`core/util/phys.gd`); a coroutine that rays after a frame wait awaits `Phys.frame(tree)` (or
+`Phys.window(tree)`); work started from a frame or input runs through `Phys.at_tick(method)` / `Phys.deferred(method)`;
+gameplay timers are `create_timer(t, always, true)`; code that draws every frame (camera boom, aim ring, lenses, villagers'
+step probes) asks through `PhysLate` (`core/util/phys_late.gd`) and reads the latest tick's answers. Single-threaded every
+helper answers at once, exactly as a direct query did. Never keep a `direct_space_state` in a member for later.
+`-- --phys-trace` prints each place that asked outside the window (PHYS_LATE).
+
+Three traps the thread showed (r39 physics-thread):
+- A late answer is of where the asker stood a tick or two ago. A walker that probes its next step and gets last tick's
+  answer has already stepped where the probe would have refused it, and from inside an obstacle every way on is refused
+  for good (Joram's walk, quest_test). A walker's probe asks `PhysLate.probe(key, f, args, miss, at, near)`: the answer
+  counts only while it is of a place within `near` of `at`, and the follower's probe reaches as far ahead as he walks
+  before the answer is back (villager.gd `_follow`). `PhysLate.ground(..., near)` likewise ignores another place's floor.
+- A step that waits for the tick is not done until the tick. A caller that ticks it with no frame between (a test's
+  loop) never sees it: an escort's waypoint is reached at once and only its ambush, which rays, waits (escort.gd).
+- A SceneTreeTimer in physics mode that ignores the time scale (`create_timer(t, always, true, true)`) loses the whole
+  frame's time on every physics tick: under slow frames (8 ticks a frame) it runs out up to 8 times early. Real seconds,
+  then the window: `await Phys.secs(tree, s)`. `tools/lint.sh` fails on the pattern. (crypt_r34_test's 400 s guard
+  fired 53 s into a loaded suite, mid-build: the "hung build" was that guard, not a lost physics frame.)
+
+The zz dev tools that ray from a rendered frame (shots, probes, zz/trailer.gd) run their step through
+`Phys.drive(_frame_step, delta)` from `_process` (at once single-threaded; in the window on the next tick, with the frame
+time added up, threaded), wait with `Phys.frame` / `Phys.window` after idle timers and drawn frames, or put their one-off
+rays on `Phys.at_tick`; per-frame samplers (frame times, hoof heights, the lens) keep their frame and read PhysLate.
+None needs an override.cfg.
 
 ## Tests
 
@@ -152,7 +169,8 @@ timeout, and fails on a nonzero exit (a PASS line then a deliberate self-kill is
 `Parse Error` / `Failed to load script` in the log (a parse error elsewhere cascades silently
 otherwise). It also runs the static lint and `tools/lint.sh`, a ratchet: per file, string `.call("…")`, `has_method`,
 `.get("_private")` and round-tag comments may not rise above `tools/lint_baseline.txt`, and a file over
-1,000 lines may not grow by more than 50. Run `tools/lint.sh --update` only after counts went down.
+1,000 lines may not grow by more than 50. Run `tools/lint.sh --update` only after counts went down. One hard rule,
+zz/ included: no physics-mode timer that ignores the time scale (Physics above).
 Run it before every pack.
 
 Quest data is checked by the `audit()` function in `core/story/quest_chains.gd`.

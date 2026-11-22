@@ -40,6 +40,16 @@ if [ "${1:-}" = "--update" ]; then
 fi
 [ -f "$BASE" ] || { echo "lint: no baseline (run tools/lint.sh --update)"; exit 1; }
 
+# Hard rule (no baseline), shipping code and zz/ alike: no SceneTreeTimer both in physics mode and ignoring the time scale,
+# create_timer(t, always, true, true). The engine takes the whole frame's time off one of those on every physics tick,
+# so under slow frames (up to 8 ticks a frame) it ran out up to 8 times early: crypt_r34_test's 400 s guard fired 53 s
+# into a loaded suite, mid-build. Real seconds then the physics window: await Phys.secs(tree, s) (core/util/phys.gd).
+fast="$(cd "$ROOT" && grep -rnE 'create_timer\(([^,()]|\([^()]*\))*,[^,()]*,[[:space:]]*true[[:space:]]*,[[:space:]]*true[[:space:]]*\)' core ui world autoload zz --include='*.gd' 2>/dev/null | grep -vE '^[^:]+:[0-9]+:[[:space:]]*#')"
+if [ -n "$fast" ]; then
+	echo "$fast" | sed 's/^/LINT physics timer ignoring the time scale (runs fast under slow frames; Phys.secs): /'
+	hard_bad=1
+fi
+
 current | awk -v base="$BASE" -v grow="$GROW" '
 	BEGIN {
 		split("calls has_method private_get round_comments", M, " ")
@@ -68,3 +78,6 @@ current | awk -v base="$BASE" -v grow="$GROW" '
 		if (lower > 0) print "lint: counts are below baseline in " lower " place(s); run tools/lint.sh --update to tighten"
 		exit bad
 	}'
+rc=$?
+[ "${hard_bad:-0}" = 1 ] && rc=1
+exit $rc
