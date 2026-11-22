@@ -197,11 +197,11 @@ void fragment() {
 					a = textureLod(alb, vec3(uv, float(i)), hl);
 					n = textureLod(nrm, vec3(uv, float(i)), hl + 0.6);
 				} else if (i == 6) {
-					// the flagstones were one cartoon grid at 2 m with drawn cracks (EN6, the Ossuary's landing): a second, larger,
-					// turned course laid half under the first breaks the grid, and a slow stain varies each paved stretch
-					vec2 uv2 = rot(uv, 0.62) * 0.58 + vec2(3.1, 1.7);
-					a = mix(texture(alb, vec3(uv, float(i))), texture(alb, vec3(uv2, float(i))), 0.38);
-					n = mix(texture(nrm, vec3(uv, float(i))), texture(nrm, vec3(uv2, float(i))), 0.38);
+					// the flagstones: one course, and a slow stain varies each paved stretch (EN6's cartoon grid). The second, turned
+					// course laid under it (21 Nov) drew two sets of joints across every square, a grid and a diagonal (Luke, 22 Nov:
+					// "the village floor has 2 textures overlapped"), and cost two more fetches a paved pixel
+					a = texture(alb, vec3(uv, float(i)));
+					n = texture(nrm, vec3(uv, float(i)));
 					a.rgb *= mix(0.72, 1.18, vnoise(p * 0.55 + vec2(7.0)));
 				} else {
 					a = texture(alb, vec3(uv, float(i)));
@@ -209,7 +209,9 @@ void fragment() {
 				}
 			} else {
 				vec2 fuv = vec2(0.62 * uv.x - 0.78 * uv.y, 0.78 * uv.x + 0.62 * uv.y) * far_scale;
-				a = texture(alb, vec3(fuv, float(i)));
+				// the flagstones keep their own grid far off too: a paving's repeat is its courses, and a turned, larger far grid
+				// cross-faded over the near one drew a second set of joints in the 20-32 m band
+				a = texture(alb, vec3(i == 6 ? uv : fuv, float(i)));
 				n = NRM_MEAN[i];
 				if (i == 1) {
 					a = textureLod(alb, vec3(fuv, float(i)), 1.6);
