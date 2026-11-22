@@ -18,7 +18,7 @@ from mathutils import Vector
 LEN = 3.3
 HEIGHT = 7.0
 DEPTH = 1.1
-LO = False                    # the far version of each module (under ~1k tris): fewer canes, 3 sides, no thorns, no leaves
+LO = False                    # the far version of each module (~300 tris; the near ones ~1.4k since 22 Nov, was 5.5k / 550): fewer canes, 3 sides, no thorns, no leaves
 
 BARK = [(0.15, 0.085, 0.06, 1), (0.11, 0.065, 0.05, 1), (0.19, 0.1, 0.07, 1), (0.09, 0.07, 0.06, 1)]
 BARK_RED = (0.26, 0.09, 0.06, 1)
@@ -29,7 +29,7 @@ LEAF = [(0.16, 0.12, 0.05, 1), (0.22, 0.13, 0.05, 1), (0.12, 0.1, 0.06, 1)]
 
 def cane(P, rnd, x, y, tall, lean, r0, sides=5, wob=0.35, arch=0.0, thorn_every=0.34):
     """One cane: from the ground at (x, y), climbing `tall`, leaning along (lean) and wobbling; the tip arches over."""
-    n = 7 if LO else 11
+    n = 5 if LO else 7
     pts, rad = [], []
     ph = rnd.uniform(0, 6.28)
     ph2 = rnd.uniform(0, 6.28)
@@ -43,7 +43,7 @@ def cane(P, rnd, x, y, tall, lean, r0, sides=5, wob=0.35, arch=0.0, thorn_every=
         rad.append(max(r0 * (1.0 - t * 0.82), 0.014))
     c0 = BARK[rnd.randrange(len(BARK))]
     cols = BARK_RED if rnd.random() < 0.18 else c0
-    tube(P, "bramble", pts, rad, sides=3 if LO else sides, col=c0, col_tip=cols)
+    tube(P, "bramble", pts, rad, sides=3 if LO else min(sides, 4), col=c0, col_tip=cols)
     if LO:
         return pts
     # thorns: pairs along the cane, angled outward and back toward the root
@@ -94,19 +94,19 @@ def leaves(P, rnd, c, n=4):
 def module(seed, trunk=False):
     rnd = rnd_for(seed)
     P = CP()
-    nc = 9 if LO else 16
+    nc = 6 if LO else 9
     for i in range(nc):
         x = -LEN * 0.5 + LEN * (i + rnd.uniform(0.1, 0.9)) / nc
         y = rnd.uniform(-DEPTH * 0.5, DEPTH * 0.5)
         tall = HEIGHT * rnd.uniform(0.8, 1.22)
         lean = (rnd.uniform(-0.3, 0.3), rnd.uniform(-0.35, 0.35))
-        cane(P, rnd, x, y, tall, lean, rnd.uniform(0.11, 0.2), sides=5, wob=0.6, arch=rnd.uniform(0.3, 0.9), thorn_every=0.5)
+        cane(P, rnd, x, y, tall, lean, rnd.uniform(0.11, 0.2), sides=5, wob=0.6, arch=rnd.uniform(0.3, 0.9), thorn_every=1.5)
     # the crossing canes: long ones that lace the wall along its length (two planes)
-    for i in range(0 if LO else 8):
+    for i in range(0 if LO else 5):
         x = -LEN * 0.5 + rnd.uniform(0, LEN * 0.3)
         y = (-0.3 if i % 2 else 0.3) + rnd.uniform(-0.1, 0.1)
         z0 = rnd.uniform(0.5, HEIGHT * 0.7)
-        n = 7
+        n = 5
         pts, rad = [], []
         ph = rnd.uniform(0, 6.28)
         for q in range(n):
@@ -114,20 +114,20 @@ def module(seed, trunk=False):
             pts.append(Vector((x + t * LEN * rnd.uniform(0.75, 1.05), y + math.sin(t * 5 + ph) * 0.3, z0 + math.sin(t * 4 + ph) * 0.55 + t * rnd.uniform(-0.6, 0.9))))
             rad.append(max(0.05 * (1 - t * 0.6), 0.016))
         c0 = BARK[rnd.randrange(len(BARK))]
-        tube(P, "bramble", pts, rad, sides=4, col=c0, col_tip=BARK_RED)
-        for q in range(1, n - 1, 2):
+        tube(P, "bramble", pts, rad, sides=3, col=c0, col_tip=BARK_RED)
+        for q in range(1, n - 1, 3):
             ang = rnd.uniform(0, 6.28)
             out = Vector((rnd.uniform(-0.4, 0.4), math.cos(ang), math.sin(ang)))
             thorn(P, "bramble", pts[q], out, rnd.uniform(0.16, 0.26), 0.022, THORN, THORN_TIP)
     # the body of the thicket: loops and snarls of thin cane laid through the depth, so the wall closes the sight
-    for i in range(7 if LO else 34):
+    for i in range(4 if LO else 14):
         cx = rnd.uniform(-LEN * 0.5, LEN * 0.5)
         cy = rnd.uniform(-0.35, 0.35)
         cz = rnd.uniform(0.5, HEIGHT * 0.85)
         rr = rnd.uniform(0.3, 0.7)
         a0 = rnd.uniform(0, 6.28)
         tilt = rnd.uniform(-1.0, 1.0)
-        n = 6
+        n = 5
         pp = []
         for q in range(n):
             t = q / (n - 1)
@@ -140,10 +140,10 @@ def module(seed, trunk=False):
                 out = Vector((rnd.uniform(-1, 1), rnd.uniform(-1, 1), rnd.uniform(-0.3, 0.6)))
                 thorn(P, "bramble", pp[q], out, rnd.uniform(0.12, 0.2), 0.016, THORN, THORN_TIP)
     # a low mat at the foot and leaf clusters
-    for i in range(0 if LO else 4):
-        x = -LEN * 0.5 + LEN * (i + 0.5) / 4
-        cane(P, rnd, x, rnd.uniform(-0.5, 0.5), rnd.uniform(1.4, 2.3), (rnd.uniform(-0.5, 0.5), rnd.uniform(-0.6, 0.6)), 0.08, sides=4, wob=0.5, arch=0.9, thorn_every=0.55)
-    for i in range(0 if LO else 4):
+    for i in range(0 if LO else 3):
+        x = -LEN * 0.5 + LEN * (i + 0.5) / 3
+        cane(P, rnd, x, rnd.uniform(-0.5, 0.5), rnd.uniform(1.4, 2.3), (rnd.uniform(-0.5, 0.5), rnd.uniform(-0.6, 0.6)), 0.08, sides=4, wob=0.5, arch=0.9, thorn_every=1.5)
+    for i in range(0 if LO else 3):
         leaves(P, rnd, (rnd.uniform(-LEN * 0.5, LEN * 0.5), rnd.uniform(-0.4, 0.4), rnd.uniform(0.5, HEIGHT * 0.9)), 3)
     if trunk:
         tall = 11.5

@@ -894,6 +894,33 @@ def fence_rail():
     return mk, 1.0
 
 
+# --- the site dressing's flagstones and rubble (core/world/realm/site_props.gd: Dress_flag, Dress_flag2, Dress_rubble, Dress_rubble2) ----------
+def flagstone(i, moss, w, d):
+    """A laid flagstone, w x d x ~0.13, foot at z 0: dressed edges chipped and worn; variant 1 is cracked across into two leaning halves."""
+    mk = Mk(800 + i * 3 + (1 if moss else 0), "stone")
+    r = mk.r
+    h = 0.13 if w > 0.9 else 0.115
+    if i % 2:
+        gap = 0.03
+        a = w * r.uniform(0.42, 0.58)
+        pillow(mk, Vector((-(w - a) / 2 - gap / 2 + 0.0, 0.0, h / 2)), (a - gap / 2, d, h), r.uniform(-0.03, 0.03), r.randrange(99), 0.03, 0.01, chip=0.02, tilt=(0.0, 0.05))
+        pillow(mk, Vector((a / 2 + gap / 2 + (w - a) / 2 - a / 2 + 0.0, 0.0, h / 2 - 0.01)), ((w - a) - gap / 2, d, h), r.uniform(-0.03, 0.03), r.randrange(99), 0.03, 0.01, chip=0.02, tilt=(0.0, -0.06))
+    else:
+        pillow(mk, Vector((0, 0, h / 2)), (w, d, h), r.uniform(-0.02, 0.02), r.randrange(99), 0.035, 0.012, chip=0.025)
+    return mk, 1.7 if moss else 0.5
+
+
+def site_rubble(i, moss):
+    """A tumbled block ~0.42 x 0.36 x 0.26 with one or two broken chips beside it. Foot at z 0."""
+    mk = Mk(820 + i * 3 + (1 if moss else 0), "stone")
+    r = mk.r
+    chunk(mk, Vector((0, 0, 0.13)), (0.21, 0.18, 0.15), rot=i * 1.3, seed=830 + i, subd=2, cuts=5, rough=0.12, tilt=(r.uniform(-0.15, 0.15), r.uniform(-0.15, 0.15)))
+    for q in range(1 + i % 2):
+        a = r.uniform(0, math.tau)
+        chunk(mk, Vector((math.cos(a) * 0.27, math.sin(a) * 0.24, 0.05)), (0.08, 0.07, 0.06), rot=a, seed=850 + i * 3 + q, subd=1, cuts=3, rough=0.1)
+    return mk, 1.5 if moss else 0.4
+
+
 # MODELS-INSERT-MARKER (more builders go above)
 # --- registry, export, preview -----------------------------------------------------------------------------------
 REG = {}
@@ -913,6 +940,12 @@ for _m in (True, False):
     reg("wall_stump_" + _t, (lambda m=_m: wall_body(790, m, stump=True)))
 reg("wall_ashlar", lambda: wall_body(801, False, 1.0, False, True))
 reg("wall_cope", wall_cope)
+for _i, _l in enumerate("ab"):
+    reg("flag_" + _l, (lambda i=_i: flagstone(i, False, 1.05, 0.8)), (), 40.0)
+    reg("flag2_" + _l, (lambda i=_i: flagstone(i, True, 0.8, 0.62)), (), 40.0)
+for _i, _l in enumerate("ab"):
+    reg("site_rubble_" + _l, (lambda i=_i: site_rubble(i, False)), (), 40.0)
+    reg("site_rubble2_" + _l, (lambda i=_i: site_rubble(i + 2, True)), (), 40.0)
 reg("headstone_rough", headstone_rough)
 for _k in range(4):
     reg("grave_%d" % _k, (lambda k=_k: grave(k)), ("stone",), 70.0)
