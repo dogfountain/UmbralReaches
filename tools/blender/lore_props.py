@@ -463,19 +463,26 @@ def saint_field(variant):
         c, s = math.cos(th), math.sin(th)
         return Vector((k[3] * c * grow, (k[4] if s > 0 else k[5]) * s * grow, z))
 
-    for tier, (z0, z1, n, ra0, ra1, g0) in enumerate(((0.05, 0.64, 17, 0.062, 0.04, 1.16), (0.5, 1.32, 12, 0.07, 0.045, 1.07))):
-        for i in range(n):
-            th = math.tau * (i + (0.5 if tier else 0.0)) / n + rr.uniform(-0.05, 0.05)
-            if tier and 0.35 < th < 2.8 and False:
-                continue
-            a = surf(z0, th, g0 * rr.uniform(0.98, 1.05))
-            b = surf(z1, th + 0.06 * (1 if i % 2 else -1), 1.0 + (0.03 if tier == 0 else 0.0))
-            F.add(Q.RoundCone(a, b, ra0 * rr.uniform(0.9, 1.12), ra1), 0.01, "pleat")
+    # broad folds of different widths: each starts at the belt or the knee, tapers and merges into the flat cloth between
+    folds = [(30, 0.6, 0.085, 1.08), (58, 0.95, 0.06, 1.1), (80, 0.56, 0.115, 1.14), (108, 0.95, 0.07, 1.1), (131, 0.6, 0.13, 1.16),
+             (158, 0.92, 0.075, 1.1), (190, 0.9, 0.11, 1.12), (232, 0.6, 0.15, 1.16), (274, 0.95, 0.12, 1.12), (318, 0.6, 0.1, 1.14), (352, 0.9, 0.075, 1.1)]
+    for deg, ztop, rad, gr in folds:
+        th = math.radians(deg + rr.uniform(-3, 3))
+        zb = rr.choice((0.02, 0.05, 0.1, 0.14))                      # the hem breaks unevenly
+        a_ = surf(zb, th, gr)
+        m_ = surf((zb + ztop) * 0.5, th + 0.05 * rr.uniform(-1, 1), 1.04)
+        b_ = surf(ztop, th, 1.0)
+        F.add(Q.RoundCone(a_, m_, rad, rad * 0.62), 0.02, "fold")
+        F.add(Q.RoundCone(m_, b_, rad * 0.62, 0.02), 0.02, "fold")
+    # one knee pushes the cloth forward, the folds draping from it
+    F.add(Q.Ell((-0.085, 0.215, 0.62), (0.115, 0.1, 0.17), (0.35, 0.0, 0.0)), 0.07, "knee")
+    F.add(Q.RoundCone((-0.085, 0.24, 0.5), (-0.1, 0.27, 0.2), 0.085, 0.07), 0.05, "knee")
     # the pooled hem and a few heavy drops of cloth over it
     F.add(Q.Ell((0, 0, 0.05), (0.45, 0.36, 0.07)), 0.05, "hem")
-    for i in range(7):
-        th = math.tau * i / 7 + 0.3
-        F.add(Q.Ell((math.cos(th) * 0.4, math.sin(th) * 0.32, 0.055), (0.1, 0.08, 0.05), (0, 0, th)), 0.04, "hem")
+    for i in range(6):
+        th = math.tau * i / 6 + 0.5 + rr.uniform(-0.3, 0.3)
+        sz = rr.uniform(0.07, 0.15)
+        F.add(Q.Ell((math.cos(th) * 0.42, math.sin(th) * 0.34, 0.05), (sz, sz * 0.8, 0.05), (0, 0, th)), 0.05, "hem")
     # the scapular hanging down the front, the rope belt with its knot and tails
     F.add(Q.Box((0, 0.2, 0.86), (0.07, 0.026, 0.5), 0.01), 0.012, "stole")
     for i in range(16):
