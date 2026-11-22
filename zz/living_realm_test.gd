@@ -106,7 +106,8 @@ func _run() -> void:
 	# ---- wayfarers
 	var wf: Node = main.get_node("Wayfarers")
 	var parties: Array = wf.get("parties")
-	check(parties.size() >= 15, "parties on the roads (%d)" % parties.size())
+	# 15 of the table's 21 parties walked; 22 Nov the roads keep 80% of their people (Wayfarers.KEEP, 17 parties): 12
+	check(parties.size() >= 12, "parties on the roads (%d)" % parties.size())
 	check((wf.get("havens") as Array).size() >= 30, "havens: towns, fires, posts (%d)" % (wf.get("havens") as Array).size())
 	var camps := Reaches.keep_camps()
 	var near_camp := 0

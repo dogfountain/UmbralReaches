@@ -99,12 +99,31 @@ func _build(root: Node, v: Node) -> void:
 		stops.append(int(h.node))
 	graph.compress(stops)
 	_lamps()
-	for spec: Dictionary in DB.PARTIES:
+	for spec: Dictionary in kept_parties():
 		_party(spec)
 	if Events.has_signal("gloom_tide"):
 		Events.gloom_tide.connect(func(on: bool) -> void: _tide = on)
 	report.append("%d nodes (%d kept), %d havens, %d parties" % [graph.pts.size(), graph.cnode.size(), havens.size(), parties.size()])
 	print("LIFE wayfarers: ", " | ".join(report))
+
+
+## Luke, 22 Nov: "Reduce the life in the world by 20%": the parties walked, KEEP of the people on the roads. Down the table a
+## party is left out when walking it would put the kept share further from KEEP; each kind's first party always walks.
+const KEEP := 0.8
+static func kept_parties() -> Array:
+	var out: Array = []
+	var seen := 0
+	var kept := 0
+	var kinds := {}
+	for spec: Dictionary in DB.PARTIES:
+		var n: int = (spec.people as Array).size()
+		seen += n
+		var want := KEEP * float(seen)
+		if not kinds.has(spec.kind) or absf(float(kept + n) - want) <= absf(float(kept) - want):
+			kinds[spec.kind] = true
+			out.append(spec)
+			kept += n
+	return out
 
 
 # --- havens -----------------------------------------------------------------------------------------
