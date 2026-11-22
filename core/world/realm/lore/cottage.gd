@@ -461,17 +461,17 @@ static func _framing(L: RefCounted, xf: Transform3D, a: Vector3, b: Vector3, out
 static func _door_stair(L: RefCounted, xf: Transform3D, bas: Basis, w: float, hw: float, hd: float, fy: float, stone: String) -> void:
 	var out := (bas * Vector3(0, 0, -1)).normalized()
 	var top := xf * Vector3(-hw + w * 0.36, 0.0, -hd)
-	var rise := fy - L.g(top.x + out.x * 0.9, top.z + out.z * 0.9)
+	var rise: float = fy - float(L.g(top.x + out.x * 0.9, top.z + out.z * 0.9))
 	if rise < 0.3:
 		return
 	var n := Metrics.steps_for(rise)
 	for _i in 2:                                   # the ground at the flight's foot, not at its head
 		var foot := top + out * (0.45 * float(n) + 0.1)
-		rise = fy - L.g(foot.x, foot.z)
+		rise = fy - float(L.g(foot.x, foot.z))
 		n = Metrics.steps_for(maxf(rise, 0.3))
 	var lo := top + out * (0.45 * float(n) + 0.1)
-	var gl := L.g(lo.x, lo.z)
+	var gl: float = L.g(lo.x, lo.z)
 	lo.y = gl
 	var hi := Vector3(top.x + out.x * 0.1, fy, top.z + out.z * 0.1)
-	var low := minf(gl, L.g(top.x, top.z)) - 0.4
+	var low: float = minf(gl, float(L.g(top.x, top.z))) - 0.4
 	L.k.stairs(stone, lo, hi, 1.7, n, low)
