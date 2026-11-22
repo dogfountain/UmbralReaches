@@ -729,21 +729,35 @@ func near_interval(_moving: bool) -> float:
 ## the older to the newer (position, heading, gallop tilt, head, stride, pitch), so motion is
 ## continuous at any frame rate and a tick never shows as a step. `span` is the interval the director
 ## uses until the NEXT tick (not the last one's), so crossing a rate band neither stalls nor pops.
-func glide(ahead: float, span: float) -> void:
+## (life_group.gd glide: the prep here on the main thread, the rows on the worker pool, the buffers sent after.)
+var _g_al := 0.0
+var _g_o := Vector3.ZERO
+var _g_touched := 0
+
+
+func glide_prep() -> bool:
 	if _bm.is_empty() or _bl.is_empty():
-		return
-	_tick_dt = maxf(span, 1.0 / 480.0)
-	var al := clampf(ahead / _tick_dt, 0.0, 1.0)
-	var o := position
+		return false
+	_tick_dt = maxf(_g_span, 1.0 / 480.0)
+	_g_al = clampf(_g_ahead / _tick_dt, 0.0, 1.0)
+	_g_o = position
+	return true
+
+
+func glide_calc() -> void:
 	var touched := 0
 	for i in _bm:
 		var mk := _amk[i]
-		_draw_row(_bl[mk], int(animals[i].slot), i, al, o)
+		_draw_row(_bl[mk], int(animals[i].slot), i, _g_al, _g_o)
 		touched |= 1 << mk
+	_g_touched = touched
+
+
+func glide_put() -> void:
 	for mk in _bmm.size():
-		if touched & (1 << mk):
+		if _g_touched & (1 << mk):
 			send(_bmm[mk], _bl[mk])
-	if al >= 1.0 and _still:
+	if _g_al >= 1.0 and _still:
 		_bm.clear()                     # settled at the newer tick: nothing more to draw till the next
 
 

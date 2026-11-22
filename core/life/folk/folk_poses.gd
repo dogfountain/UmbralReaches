@@ -28,6 +28,14 @@ const POLE_L := Vector3(-0.9, -0.5, 0.3)
 
 
 static func pose(a: Variant, dt: float) -> void:
+	pose_calc(a, dt)
+	pose_put(a)
+
+
+## The pose's maths: the rig's bone rotations (its own arrays), the actor's shifts and head, the root offset kept in
+## `a._rig_pos`, a strike's sparks kept in `a._fx`. It reads only the actor's and the rig's script state and the body's
+## transform as the actor took it (`a._gx`, `a._gry`), so the actor can run it on the worker pool (core/util/frame_jobs.gd).
+static func pose_calc(a: Variant, dt: float) -> void:
 	var r: Variant = a.rig
 	var k: float = r.k
 	var life: Variant = a.life
@@ -107,9 +115,18 @@ static func pose(a: Variant, dt: float) -> void:
 	if talking:
 		r.q(B_JAW, Quaternion(Vector3.RIGHT, -0.15 * life.jaw()))
 	r.q(B_LID, Quaternion(Vector3.RIGHT, life.blink()))
-	(a.rig as Node3D).position = Vector3(float(a.shift.x) + float(a._shift_x), off, float(a.shift.y))
+	a._rig_pos = Vector3(float(a.shift.x) + float(a._shift_x), off, float(a.shift.y))
+
+
+## ...and its writes, on the main thread: the root offset, the bones, a carried light, the sparks.
+static func pose_put(a: Variant) -> void:
+	var r: Variant = a.rig
+	(r as Node3D).position = a._rig_pos
 	r.apply()
 	r.update_glow()
+	var fx: Array = a._fx
+	if not fx.is_empty():
+		More.strike_fx(fx)
 
 
 # --- the body under every act ---------------------------------------------------------------------
@@ -120,9 +137,9 @@ static func _legs(a: Variant, r: Variant, k: float, dt: float) -> float:
 	var amt: float = a.walk_amt
 	var sw: float = life.sway()
 	if amt > 0.001:
-		life.turn_reset((a as Node3D).global_rotation.y)
+		life.turn_reset(float(a._gry))
 	if amt <= 0.001:
-		var td: float = life.turn_legs(r, (a as Node3D).global_rotation.y, dt)
+		var td: float = life.turn_legs(r, float(a._gry), dt)
 		if td != INF:
 			return td
 		r.q(B_THIGH_R, Quaternion(Vector3.BACK, sw * 0.012) * Quaternion(Vector3.RIGHT, 0.04 * maxf(sw, 0.0)))

@@ -84,6 +84,10 @@ func set_active(on: bool) -> void:
 		_tint_lantern()
 	_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS if on else SubViewport.UPDATE_DISABLED
 	set_process(on)
+	if _rig != null:
+		# her rig idles (bones, cloth, the idle pose) only while she is drawn: the panels' warm-up builds her at the load,
+		# and closed she ran every frame of the night unseen (a second character_rig.gd in --blame)
+		_rig.process_mode = Node.PROCESS_MODE_INHERIT if on else Node.PROCESS_MODE_DISABLED
 	if on:
 		_yaw = REST_YAW
 		_vel = 0.0

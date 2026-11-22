@@ -143,13 +143,48 @@ func _process(dt: float) -> void:
 	_acc += dt
 	if _acc >= iv:
 		life.blend_from(rig)
-		Poses.pose(self, _acc)
-		life.xfade_check(rig, act + ("+w" if wave_t > 0.0 else ""), 0.28)
-		life.xfade_apply(rig, _acc)
+		# the pose's maths reads the body's transform from here (folk_poses.gd pose_calc), so it can run on the worker
+		# pool with the frame's other jobs (core/util/frame_jobs.gd); its writes, the crossfade and the easing follow it
+		_gx = global_transform
+		_gry = global_rotation.y
+		_pose_dt = _acc
+		_pose_iv = iv
+		_pose_key = act + ("+w" if wave_t > 0.0 else "")
 		_acc = 0.0
-		life.blend_to(rig, iv * 1.08)
+		if _pfj == null or not is_instance_valid(_pfj):
+			_pfj = FrameJobs.of(self) as FrameJobs
+		if _pfj != null and _pcalc.is_null():
+			_pcalc = _pose_calc
+			_pput = _pose_put
+		if _pfj == null or not _pfj.add(_pcalc, _pput, 10):      # (a whole pose: ten rigs' easing)
+			_pose_calc()
+			_pose_put()
 	else:
 		life.blend_step(rig, _acc)
+
+
+const FrameJobs := preload("res://core/util/frame_jobs.gd")
+var _gx := Transform3D.IDENTITY            ## the body's global transform for this pose (gaze, the sparks)
+var _gry := 0.0                            ## and its global yaw (the feet's turn on the spot)
+var _rig_pos := Vector3.ZERO               ## the pose's root offset (folk_poses.gd writes it in pose_put)
+var _fx: Array = []                        ## chips and sparks the pose struck: [world point, id] (folk_more.gd strike_fx)
+var _pose_dt := 0.0
+var _pose_iv := 0.0
+var _pose_key := ""
+var _pfj: FrameJobs
+var _pcalc := Callable()
+var _pput := Callable()
+
+
+func _pose_calc() -> void:
+	Poses.pose_calc(self, _pose_dt)
+
+
+func _pose_put() -> void:
+	Poses.pose_put(self)
+	life.xfade_check(rig, _pose_key, 0.28)
+	life.xfade_apply(rig, _pose_dt)
+	life.blend_to(rig, _pose_iv * 1.08)
 
 
 ## Walk toward the goal: speed, yaw and the gait all ease with dt.
@@ -166,30 +201,48 @@ func _move(dt: float) -> void:
 	spd = lerpf(spd, want, 1.0 - exp(-6.0 * dt))
 	if spd < 0.02 and want == 0.0:
 		spd = 0.0
+	_step_xz = Vector2.INF
 	if spd > 0.0 and dir != Vector2.ZERO:
 		here += dir * minf(spd * dt, (goal - here).length())
-		global_position.x = here.x
-		global_position.z = here.y
+		_step_xz = here                        # written with the ground's height in _ground: one transform write a frame
 	var yaw_goal := rotation.y
 	if spd > 0.25 and dir != Vector2.ZERO:
 		yaw_goal = atan2(-dir.x, -dir.y)
 	elif face != INF:
 		yaw_goal = face
-	rotation.y = lerp_angle(rotation.y, yaw_goal, 1.0 - exp(-(7.0 if spd > 0.25 else 4.0) * dt))
+	var rot := rotation
+	var nr := Vector3(rot.x, lerp_angle(rot.y, yaw_goal, 1.0 - exp(-(7.0 if spd > 0.25 else 4.0) * dt)), rot.z)
+	if nr != rot:                              # (as stored, float32) a body standing still is not re-sent down its tree
+		rotation = nr
 	walk_amt = move_toward(walk_amt, 1.0 if spd > 0.2 else 0.0, dt * 2.5)
 	if walk_amt > 0.05:
-		var stride := Life.calib_stride(rig, float(gait_g[0]), float(gait_g[1]), float(gait_g[2]) * rig.k)
-		gait = fposmod(gait + spd * dt / (stride * maxf(walk_amt, 0.35)), 1.0)
+		if rig.scale.x != _stride_sx:          # the stride is the rig's own constant (its bones and scale)
+			_stride_sx = rig.scale.x
+			_stride = Life.calib_stride(rig, float(gait_g[0]), float(gait_g[1]), float(gait_g[2]) * rig.k)
+		gait = fposmod(gait + spd * dt / (_stride * maxf(walk_amt, 0.35)), 1.0)
+
+
+var _step_xz := Vector2.INF                ## this frame's walked position (INF: it did not move)
+var _stride := 1.0
+var _stride_sx := NAN
 
 
 ## The ground under the person, four times a second, eased (no step at a slope's break).
 func _ground(dt: float) -> void:
 	_gy_t -= dt
-	var py := global_position.y
+	var gp := global_position
 	if _gy_t <= 0.0:
 		_gy_t = 0.25
+		if _step_xz != Vector2.INF:            # the ray reads where the walk took him
+			gp = Vector3(_step_xz.x, gp.y, _step_xz.y)
+			global_position = gp
+			_step_xz = Vector2.INF
 		Phys.at_tick(_ground_ray)              # on the physics tick (physics on its own thread); single-threaded, at once
-	global_position.y = lerpf(py, gy, 1.0 - exp(-10.0 * dt))
+	var ny := lerpf(gp.y, gy, 1.0 - exp(-10.0 * dt))
+	if _step_xz != Vector2.INF:
+		global_position = Vector3(_step_xz.x, ny, _step_xz.y)
+	elif Vector3(gp.x, ny, gp.z) != gp:        # (as stored, float32) settled on the ground: nothing sent
+		global_position.y = ny
 
 
 func _ground_ray() -> void:
@@ -221,14 +274,16 @@ func start_nod() -> void:
 
 
 ## The head's target (yaw, pitch in head space), eased, with the wanderer drawing the eye when near and in front.
+## Part of the pose (folk_poses.gd): it reads the body's transform as taken for the pose (_gx), not the node.
 func gaze(dt: float) -> Vector2:
 	var tgt := look_pt
+	var me := _gx.origin
 	if tgt == Vector3.INF:
 		var pp: Vector3 = ctx.get("player", Vector3.INF)
-		if pp != Vector3.INF and pp.distance_to(global_position) < 6.0 and (pp - global_position).normalized().dot(-global_basis.z) > -0.2:
+		if pp != Vector3.INF and pp.distance_to(me) < 6.0 and (pp - me).normalized().dot(-_gx.basis.z) > -0.2:
 			tgt = pp + Vector3.UP * 1.5
 	if tgt != Vector3.INF:
-		var m := global_transform.affine_inverse() * tgt
+		var m := _gx.affine_inverse() * tgt
 		var hc: Vector3 = rig.hc
 		var d := m / Rig.SCALE - hc
 		var yw := clampf(atan2(-d.x, -d.z), -1.1, 1.1)

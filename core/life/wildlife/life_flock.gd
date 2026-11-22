@@ -269,10 +269,17 @@ var _still := false
 ## Between logic ticks the flock is drawn part way from its older tick to its newer (r30:
 ## life_group.lerp_draw), never guessed ahead along a velocity: a wheeling ball turns every tick, and
 ## the guess kinked at each one.
-func glide(ahead: float, span: float) -> void:
-	if _lrows.is_empty():
-		return
-	send(mmi.multimesh, lerp_draw(ahead / maxf(span, 1.0 / 480.0)))
+## (life_group.gd glide: the rows on the worker pool, the buffer sent after.)
+func glide_prep() -> bool:
+	return not _lrows.is_empty()
+
+
+func glide_calc() -> void:
+	lerp_draw(_g_ahead / maxf(_g_span, 1.0 / 480.0))
+
+
+func glide_put() -> void:
+	send(mmi.multimesh, _ld)
 
 
 ## `snap` (setup, rest): both ticks at this pose; a tick passes false.

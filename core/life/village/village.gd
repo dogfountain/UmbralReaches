@@ -521,39 +521,69 @@ func _process(delta: float) -> void:
 		forge_flare.visible = true
 
 
-## A villager past PARK_R from the camera (nothing of him is drawn) does not process: he is stepped from here every
-## sixteenth frame with the time saved up, exactly as his own _process stepped him that far out (villager.gd), without the
-## fifty-odd calls a frame that only counted the time (the whole Realm's people, most of them hundreds of metres off).
-const PARK_R := 152.0                 ## (his own far stepping begins at 150 m)
-var _parked := {}                     ## villager -> time saved up since its last step
+## A villager past PARK_R from the camera does not process: he is stepped from here on his own far schedule (villager.gd:
+## every fourth frame past 55 m, every sixteenth past 150 m, by his instance id) with the time saved up, exactly as his own
+## _process stepped him that far out, without the calls a frame that only counted the time (the whole Realm's people,
+## most of them far off). Back inside 55 m his own frames go on: the step that frame is that frame's (his own code drops
+## the saved far time there too).
+const PARK_R := 55.0                  ## (his own far stepping begins here: villager.gd _process)
+const FAR16_R := 150.0                ## (and every sixteenth frame from here)
+## The villagers in the dict's order and each one's time saved up while parked (-1: not parked): packed, since this walk
+## runs over every villager of the Realm every frame (a dict walk and two dict lookups a villager were most of its cost).
+var _pv: Array[Object] = []
+var _pacc := PackedFloat64Array()
 
 
 func _park_step(delta: float) -> void:
 	var cam := get_viewport().get_camera_3d()
 	if cam == null:
 		return
+	if _pv.size() != villagers.size():
+		_park_list()
 	var cp := cam.global_position
 	var f := Engine.get_process_frames()
-	for id: String in villagers:
-		var v: Node3D = villagers[id]
-		if v == null or not is_instance_valid(v):
+	for i in _pv.size():
+		var o: Object = _pv[i]
+		if o == null or not is_instance_valid(o):
 			continue
-		var far := cp.distance_squared_to(v.global_position) > PARK_R * PARK_R      # (talking, attend, is never this far)
-		if not _parked.has(v):
-			if far and v.is_processing():
-				v.set_process(false)
-				_parked[v] = 0.0
+		var v := o as Node3D
+		var d2 := cp.distance_squared_to(v.global_position)
+		var far := d2 > PARK_R * PARK_R
+		var acc := _pacc[i]
+		if acc < 0.0:
+			if not (far and v.is_processing() and v.get(&"attend") == null):     # (talking, attend, is never this far)
+				continue
+			v.set_process(false)              # (he comes after the village in the frame: this frame is stepped from here)
+			acc = 0.0
+		elif v.is_processing():
+			_pacc[i] = -1.0                   # woken by another hand: his own frames from here, time kept
+			v._process(acc + delta)
 			continue
-		var acc := float(_parked[v]) + delta
-		if not far or v.is_processing():
-			_parked.erase(v)                  # near again (or woken by another hand): his own frames from here, time kept
+		acc += delta
+		if not far:
+			_pacc[i] = -1.0                   # near again: his own frames from here, this one's step his own (his code's way)
 			v.set_process(true)
-			v._process(acc)
+			v._process(delta)
 			continue
-		if (f + v.get_instance_id()) % 16 == 0:
+		if (f + v.get_instance_id()) % (16 if d2 > FAR16_R * FAR16_R else 4) == 0:
 			v._process(acc)
 			acc = 0.0
-		_parked[v] = acc
+		_pacc[i] = acc
+
+
+## (Re)list the villagers for _park_step; one already parked keeps his saved time.
+func _park_list() -> void:
+	var kept := {}
+	for i in _pv.size():
+		if _pacc[i] >= 0.0 and is_instance_valid(_pv[i]):
+			kept[_pv[i]] = _pacc[i]
+	_pv.clear()
+	_pacc.clear()
+	for id: String in villagers:
+		var v: Variant = villagers[id]
+		var ok := is_instance_valid(v)
+		_pv.append(v if ok else null)
+		_pacc.append(float(kept.get(v, -1.0)) if ok else -1.0)
 
 
 ## The routine a villager follows now: the phase's, unless it rains (a "rain" routine) or the

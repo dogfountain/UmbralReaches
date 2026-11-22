@@ -7,7 +7,7 @@ extends Control
 ## goes in the last few metres (the place's own mark or prompt takes over). Behind the camera or off the screen it is
 ## not drawn (the compass strip carries the bearing); on the screen it is kept inside the HUD's frame. It steps aside
 ## for a menu, a conversation, the loading screen and a locked-on fight, never for a banner (it draws over one). Added by ui/hud.gd (one line); polls the
-## tracker and the trail every frame (two group lookups).
+## tracker and the trail every frame (found once and kept).
 
 const QuestTrack := preload("res://core/story/quest_track.gd")
 const QuestTrail := preload("res://core/story/quest_trail.gd")
@@ -47,16 +47,28 @@ func _ready() -> void:
 	_font = load("res://ui/fonts/Cinzel.ttf")
 
 
+## The tracker, the trail and the wanderer, found once and kept while they live (three group lookups a frame before).
+var _tr: QuestTrack
+var _trail: QuestTrail
+var _pl: Player
+
+
 func _process(delta: float) -> void:
 	_t += delta
 	var want := 0.0
 	var tree := get_tree()
-	var tr := tree.get_first_node_in_group("quest_track") as QuestTrack
-	var trail := tree.get_first_node_in_group("quest_trail") as QuestTrail
+	if not is_instance_valid(_tr):
+		_tr = tree.get_first_node_in_group(&"quest_track") as QuestTrack
+	if not is_instance_valid(_trail):
+		_trail = tree.get_first_node_in_group(&"quest_trail") as QuestTrail
+	if not is_instance_valid(_pl):
+		_pl = tree.get_first_node_in_group(Groups.PLAYER) as Player
+	var tr := _tr
+	var trail := _trail
 	var cam := get_viewport().get_camera_3d()
-	var p := tree.get_first_node_in_group(Groups.PLAYER) as Player
+	var p := _pl
 	var zone := tree.current_scene
-	var hidden := tree.paused or (zone != null and zone.get_node_or_null("LoadingScreen") != null) or (trail != null and trail.quiet)
+	var hidden := tree.paused or (zone != null and zone.get_node_or_null(^"LoadingScreen") != null) or (trail != null and trail.quiet)
 	if tr != null and cam != null and p != null and not hidden and p.lock_target() == null:
 		var st := tr.current()
 		var t: Vector3 = st.get("target", Vector3.INF)

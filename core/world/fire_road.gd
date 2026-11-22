@@ -11,6 +11,7 @@ extends CanvasLayer
 const Flight := preload("res://core/world/fire_flight.gd")
 const Danger := preload("res://core/life/encounters/danger.gd")
 const UIType := preload("res://ui/type.gd")
+const FoeIndex := preload("res://core/enemy/foe_index.gd")
 const FIGHT_R := 18.0                    ## Stamina.FIGHT_R: an awake foe this close and the road is shut
 const INK := Color(0.93, 0.88, 0.8)
 const QUIET := Color(0.6, 0.55, 0.62)
@@ -69,7 +70,9 @@ static func blocked_reason(tree: SceneTree) -> String:
 	if p == null:
 		return "No one to carry."
 	var at := p.global_position
-	for node in tree.get_nodes_in_group(Groups.ENEMY):
+	# the awake foes and the resting ones near (FoeIndex: the same foes in the same order as the whole group, which was a
+	# walk of every foe in the Realm each time the HUD or the vows asked, a few times a second)
+	for node in FoeIndex.around(tree, at, FIGHT_R):
 		var e := node as Enemy
 		if e == null or not e.is_inside_tree() or e.is_queued_for_deletion() or not e.is_alive() or e._state == Enemy.IDLE:
 			continue

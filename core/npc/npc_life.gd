@@ -14,6 +14,7 @@ extends RefCounted
 ## Load by path: const Life := preload("res://core/npc/npc_life.gd")
 
 const FREEZE_R := 35.0
+const FrameJobs := preload("res://core/util/frame_jobs.gd")
 
 var rng := RandomNumberGenerator.new()
 var t := 0.0
@@ -137,6 +138,24 @@ const KEG := Rect2(10.0, 25.6, 16.0, 9.2)
 
 static func inside_keg(p: Vector3) -> bool:
 	return KEG.grow(0.3).has_point(Vector2(p.x, p.z))
+
+
+## The squared distance past which nothing of this rig is drawn: its body's range and a carried glow's (a lantern, the
+## smith's iron), fade margins and FadeGuard's push included (read from the meshes as they stand). Beyond it a pose is
+## not seen. INF for a rig drawn at any distance. Capped at 150 m (the villagers stepped every 16th frame beyond).
+static func drawn_r2(rig: DwarfRig) -> float:
+	var r := _drawn_r(rig.mesh_instance)
+	var g: Variant = rig.get(&"glow")
+	if g is GeometryInstance3D:
+		r = maxf(r, _drawn_r(g as GeometryInstance3D))
+	r = minf(r, 150.0)
+	return r * r
+
+
+static func _drawn_r(g: GeometryInstance3D) -> float:
+	if g == null or g.visibility_range_end <= 0.0:
+		return INF
+	return g.visibility_range_end + g.visibility_range_end_margin + 2.0      # (the range is the box centre's: 2 m to spare)
 
 
 ## Like interval(), plus the Keg's walls: `in_keg` = the NPC is inside the tavern.
@@ -423,12 +442,31 @@ func blend_to(rig: DwarfRig, span: float) -> void:
 	if span <= 0.02 or span >= 0.3 or _bf.size() != DwarfRig.BONES.size():
 		return
 	var sk := rig.skeleton
+	_bmask.clear()
 	for i in _bf.size():
-		_bt[i] = sk.get_bone_pose_rotation(i)
+		var q := sk.get_bone_pose_rotation(i)
+		_bt[i] = q
 		sk.set_bone_pose_rotation(i, _bf[i])
+		if q != _bf[i]:
+			_bmask.append(i)
+	_bapplied = rig.applied
 	_bo.y = (rig as Node3D).position.y
 	(rig as Node3D).position.y = _bo.x
 	_bspan = span
+
+
+## Between updates. Only the bones whose two poses differ are eased (the rest already show their pose: blend_to set them),
+## unless something posed the rig since (rig.applied moved: then every bone, as before). The easing itself is pure maths
+## on this object's arrays: with the night's FrameJobs running (core/util/frame_jobs.gd) it is left there, done on the
+## worker pool with every other rig's of the frame, and the bones are written on the main thread before the frame draws.
+var _bmask := PackedInt32Array()     ## bones whose from and to differ
+var _bapplied := -1                  ## rig.applied when blend_to ran
+var _bal := 0.0                      ## this step's weight
+var _bn: Array[Quaternion] = []      ## this step's bones, by _bmask index
+var _brig: DwarfRig                  ## the rig a queued step writes
+var _fj: FrameJobs                   ## the night's FrameJobs (null: inline)
+var _calc_cb := Callable()
+var _put_cb := Callable()
 
 
 func blend_step(rig: DwarfRig, acc: float) -> void:
@@ -442,9 +480,48 @@ func blend_step(rig: DwarfRig, acc: float) -> void:
 	# does not pulse at the update rate (a full smoothstep stops and starts the limbs 12 to 30 times a second)
 	al = lerpf(al, al * al * (3.0 - 2.0 * al), 0.3)
 	var sk := rig.skeleton
-	for i in _bf.size():
-		sk.set_bone_pose_rotation(i, _bf[i].slerp(_bt[i], al))
 	(rig as Node3D).position.y = lerpf(_bo.x, _bo.y, al)
+	if rig.applied != _bapplied:
+		_bapplied = rig.applied
+		for i in _bf.size():
+			sk.set_bone_pose_rotation(i, _bf[i].slerp(_bt[i], al))
+		return
+	if _bmask.is_empty():
+		return
+	if _fj == null or not is_instance_valid(_fj):
+		_fj = FrameJobs.of(rig) as FrameJobs
+	if _fj != null:
+		if _calc_cb.is_null():
+			_calc_cb = blend_calc
+			_put_cb = blend_put
+		_bal = al
+		_brig = rig
+		if _fj.add(_calc_cb, _put_cb):
+			return
+		_brig = null
+	for i in _bmask:
+		sk.set_bone_pose_rotation(i, _bf[i].slerp(_bt[i], al))
+
+
+## The step's bones at _bal (FrameJobs runs this on the worker pool: this object's arrays only).
+func blend_calc() -> void:
+	var n := _bmask.size()
+	if _bn.size() != n:
+		_bn.resize(n)
+	for j in n:
+		var i := _bmask[j]
+		_bn[j] = _bf[i].slerp(_bt[i], _bal)
+
+
+## ...written to the skeleton (main thread), unless the rig was posed since it was queued (that write stands).
+func blend_put() -> void:
+	var rig := _brig
+	_brig = null
+	if rig == null or not is_instance_valid(rig) or rig.applied != _bapplied:
+		return
+	var sk := rig.skeleton
+	for j in mini(_bn.size(), _bmask.size()):
+		sk.set_bone_pose_rotation(_bmask[j], _bn[j])
 
 
 ## ACT CROSSFADE. A pose is a pure function of the act (sitting, kneeling, hammering, a gesture), so the frame an act

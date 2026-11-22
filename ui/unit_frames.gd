@@ -207,19 +207,34 @@ var _ci: CanvasItem = self       ## the canvas the drawing helpers draw on (the 
 var _lsig := {}                  ## name -> what it last drew
 
 
+## A layer's signature is worked out only on a frame it is due (all seven were built whenever any one was).
 func _redraw_layers() -> void:
 	var gr := float(_p("gloom", 0.0)) / maxf(float(_p("gloom_max", 100.0)), 0.001)
-	var psig: Array = [snappedf(_alpha, 0.001), _p("wounds", 0.0), _p("wounds_max", 0.0), _p("gloom", 0.0),
+	var bars := _due("bars")
+	var auras := _due("auras")
+	var psig: Array = [] if not (bars or auras) else [snappedf(_alpha, 0.001), _p("wounds", 0.0), _p("wounds_max", 0.0), _p("gloom", 0.0),
 		_p("gloom_max", 100.0), _player_level(), _vs(), fposmod(_t, 5.3) > 0.12, HudPrefs.gloom_known(), _breath().snapped(Vector2(0.002, 1.0)),
 		_buffs.map(func(b: Dictionary) -> Array: return [b.get("name", ""), b.get("glyph", ""), b.get("color", INK), b.get("stacks", 0), b.get("debuff", false)])]
-	_mark("player", [snappedf(_alpha, 0.001), _player_level(), _vs(), fposmod(_t, 5.3) > 0.12, snappedf(smoothstep(0.55, 1.0, clampf(gr, 0.0, 1.0)), 0.02), _fight > 0.0], _alpha < 1.0)
-	_mark("bars", psig, gr > 0.75 or not _portrait_pops.is_empty() or _alpha < 1.0 or (_p_trail > _health().x / maxf(_health().y, 0.001) + 0.0005))
+	if _due("player"):
+		_mark("player", [snappedf(_alpha, 0.001), _player_level(), _vs(), fposmod(_t, 5.3) > 0.12, snappedf(smoothstep(0.55, 1.0, clampf(gr, 0.0, 1.0)), 0.02), _fight > 0.0], _alpha < 1.0)
+	if bars:
+		_mark("bars", psig, gr > 0.75 or not _portrait_pops.is_empty() or _alpha < 1.0 or (_p_trail > _health().x / maxf(_health().y, 0.001) + 0.0005))
 	# only a timed buff moves (its sweep, its seconds); an untimed one is a still picture in the signature
-	_mark("auras", [psig[psig.size() - 1], _vs()], _buff_note_t > 0.0 or _buffs.any(func(b: Dictionary) -> bool: return float(b.get("left", -1.0)) > 0.0))
-	_mark("combat", [_fight > 0.0, _vs()], _fight > 0.0)
-	_mark("boss", _unit_sig(_boss, _b_alpha, _b_trail, true), _casting(_boss, _b_alpha))
-	_mark("target", _unit_sig(_target, _t_alpha, _t_trail, false) + [_boss != null], _casting(_target, _t_alpha))
-	_mark("cast", [_cast_state().hash(), _vs()], not _cast_state().is_empty())
+	if auras:
+		_mark("auras", [psig[psig.size() - 1], _vs()], _buff_note_t > 0.0 or _buffs.any(func(b: Dictionary) -> bool: return float(b.get("left", -1.0)) > 0.0))
+	if _due("combat"):
+		_mark("combat", [_fight > 0.0, _vs()], _fight > 0.0)
+	if _due("boss"):
+		_mark("boss", _unit_sig(_boss, _b_alpha, _b_trail, true), _casting(_boss, _b_alpha))
+	if _due("target"):
+		_mark("target", _unit_sig(_target, _t_alpha, _t_trail, false) + [_boss != null], _casting(_target, _t_alpha))
+	if _due("cast"):
+		var cs := _cast_state()
+		_mark("cast", [cs.hash(), _vs()], not cs.is_empty())
+
+
+func _due(nm: String) -> bool:
+	return FramePace.due(int(_ldraw.get(nm, -1000)), int(SLOT[nm]))
 
 
 ## A layer that moves (a sweep, a pulse, a bar easing, the Gloom's number climbing) redraws 30 to 40 times a second,
