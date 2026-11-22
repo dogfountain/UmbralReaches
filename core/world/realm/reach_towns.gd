@@ -12,6 +12,7 @@ extends RefCounted
 ## `-- --no-towns` builds the Realm without them (perf A/B). No class_name: preload by path.
 
 const Plan := preload("res://core/world/realm/reach_towns_plan.gd")
+const LitGlass := preload("res://core/world/lit_glass.gd")
 const Boxes := preload("res://core/world/realm/reach_towns_boxes.gd")
 const Kit := preload("res://core/world/realm/south_marches_kit.gd")
 const Flora := preload("res://core/world/realm/realm_flora.gd")
@@ -31,7 +32,6 @@ static var placed: Array[Dictionary] = []      ## last build: {kind, town, xf} (
 static var walk_decks: Array[Dictionary] = []  ## {rect: Rect2, y} for village_nav (boardwalks and house decks)
 static var ground_y := {}                      ## "kind@x,z" -> the ground the piece was set on (reserve -> build)
 static var _box_map := {}
-static var _glass := {}
 
 
 static func release() -> void:
@@ -39,7 +39,6 @@ static func release() -> void:
 	walk_decks.clear()
 	ground_y.clear()
 	_box_map.clear()
-	_glass.clear()
 
 
 static func off() -> bool:
@@ -425,18 +424,9 @@ static func _cols(shapes: Array, kind: String, xf: Transform3D) -> void:
 		shapes.append([Kit.box(size), Transform3D(rot * Basis(Vector3.UP, float(r[6])), xf.origin + rot * lc)])
 
 
-## Lit glass: the windows' warm glow kept under the bloom, the lamp glass brighter (the lamp tower's lantern blooms).
-static func _glass_mat(nm: String) -> StandardMaterial3D:
-	if _glass.has(nm):
-		return _glass[nm]
-	var m := StandardMaterial3D.new()
-	m.albedo_color = Color(0.9, 0.6, 0.3)
-	m.emission_enabled = true
-	m.emission = Color(1.0, 0.62, 0.28) if nm == "window_glass" else Color(1.0, 0.74, 0.42)
-	m.emission_energy_multiplier = 1.05 if nm == "window_glass" else 1.6      # windows read across a town, still under the bloom (map audit: 0.7 left Fallowmere and Lastlight black from every side)
-	m.roughness = 0.4
-	_glass[nm] = m
-	return m
+## Lit glass: the Realm's one lit glass (lit_glass.gd): leaded windows, the lamp glass clear and brighter.
+static func _glass_mat(nm: String) -> ShaderMaterial:
+	return LitGlass.mat("window" if nm == "window_glass" else "lamp")
 
 
 ## Reedholm's boardwalks: 6 m pieces stretched to fit each run, steps down to the bank at a land end.

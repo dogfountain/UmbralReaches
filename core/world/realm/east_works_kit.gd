@@ -5,26 +5,18 @@ extends RefCounted
 ## Used by realm_pois_east_works.gd and realm_pois_east_saltmarket.gd. Load by path (no class_name).
 
 const SiteProps := preload("res://core/world/realm/site_props.gd")
+const LitGlass := preload("res://core/world/lit_glass.gd")
 static var _meshes := {}
-static var _win_mat: StandardMaterial3D = null
 
 
 static func release() -> void:
 	_meshes.clear()
-	_win_mat = null
 	_stack_parts.clear()
 
 
-## A lit window: warm and low (under the bloom threshold; the hearth is behind it).
-static func _window_mat() -> StandardMaterial3D:
-	if _win_mat == null:
-		_win_mat = StandardMaterial3D.new()
-		_win_mat.albedo_color = Color(0.9, 0.6, 0.3)
-		_win_mat.emission_enabled = true
-		_win_mat.emission = Color(1.0, 0.62, 0.28)
-		_win_mat.emission_energy_multiplier = 0.4
-		_win_mat.roughness = 0.4
-	return _win_mat
+## A lit window: the Realm's one lit glass (lit_glass.gd).
+static func _window_mat() -> ShaderMaterial:
+	return LitGlass.mat("window")
 
 
 ## One mesh of a kit GLB. The art wave's textures are night values (the lore kit lifts them): lifted here too.

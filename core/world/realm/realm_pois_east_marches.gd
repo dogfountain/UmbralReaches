@@ -19,6 +19,7 @@ extends RefCounted
 ## Built by RealmPois (reserve: before the stamp and the flora; build: after the flora). No class_name.
 
 const P := preload("res://core/world/realm/realm_pois.gd")
+const LitGlass := preload("res://core/world/lit_glass.gd")
 const LK := preload("res://core/world/realm/lore/lore_kit.gd")
 const Boxes := preload("res://core/world/realm/east_marches_boxes.gd")
 const SiteProps := preload("res://core/world/realm/site_props.gd")
@@ -63,7 +64,6 @@ static var lamp_node: Node3D = null
 
 
 static func release() -> void:
-	_win_mat = null
 	EastKit.release()
 	Works.release()
 	Saltmarket.release()
@@ -252,19 +252,9 @@ static func piece(host: Node3D, path: String, nm: String, xf: Transform3D, lod :
 	return mi
 
 
-static var _win_mat: StandardMaterial3D = null
-
-
-## A lit window: warm and low (under the bloom threshold; the hearth is behind it).
-static func _window_mat() -> StandardMaterial3D:
-	if _win_mat == null:
-		_win_mat = StandardMaterial3D.new()
-		_win_mat.albedo_color = Color(0.9, 0.6, 0.3)
-		_win_mat.emission_enabled = true
-		_win_mat.emission = Color(1.0, 0.62, 0.28)
-		_win_mat.emission_energy_multiplier = 0.4
-		_win_mat.roughness = 0.4
-	return _win_mat
+## A lit window: the Realm's one lit glass (lit_glass.gd; it was a flat emissive of its own).
+static func _window_mat() -> ShaderMaterial:
+	return LitGlass.mat("window")
 
 
 ## Collision from a generated box table (rows [c, size, quaternion]) placed by `xf`.
