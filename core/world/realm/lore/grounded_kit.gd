@@ -26,10 +26,12 @@ static func make() -> OssKit:
 
 
 func box(key: String, c: Vector3, size: Vector3, b := Basis.IDENTITY, solid := true, shade := 1.0) -> void:
+	var grow := 0.0
 	if size.x > 0.12 and size.y > 0.12 and size.z > 0.12 and key != "glow":
-		# every block a few millimetres larger by its own hash: two blocks that met flush (a wall and its quoin, a course on a course)
-		# no longer lay faces in one plane for the depth buffer to shimmer between
-		size += Vector3.ONE * (0.003 + 0.006 * float(absi(hash(Vector3i((c * 50.0).round()))) % 1000) / 1000.0)
+		# every block DRAWN a few millimetres larger by its own hash: two blocks that met flush (a wall and its quoin, a course on a
+		# course) no longer lay faces in one plane for the depth buffer to shimmer between. The collision keeps the size asked: grown
+		# too, a Singing Stone took the ground under Perrin's kneeling spot (village_test, 22 Nov)
+		grow = 0.003 + 0.006 * float(absi(hash(Vector3i((c * 50.0).round()))) % 1000) / 1000.0
 	if ground.is_valid() and size.y > 0.05 and size.x < MAX_SPAN and size.z < MAX_SPAN and b.y.y > 0.95 and key != "glow" and not key.begins_with("flame"):
 		var ex := b.x.normalized()
 		var ey := b.y.normalized()
@@ -55,7 +57,13 @@ func box(key: String, c: Vector3, size: Vector3, b := Basis.IDENTITY, solid := t
 			size.y += drop
 	elif ground.is_valid() and size.y > 0.05 and size.x < MAX_SPAN and size.z < MAX_SPAN and b.y.y <= 0.95 and b.y.y > 0.3 and not _slender(key):
 		_skirt_tilted(key, c, size, b, shade)
-	super.box(key, c, size, b, solid, shade)
+	if grow > 0.0 and solid and visual:
+		visual = false
+		super.box(key, c, size, b, true, shade)                          # the collision (and the solids list) at the size asked
+		visual = true
+		super.box(key, c, size + Vector3.ONE * grow, b, false, shade)    # the drawn block, grown
+	else:
+		super.box(key, c, size + Vector3.ONE * grow, b, solid, shade)
 
 
 ## Materials of pieces that lean on purpose (beams, planks, cloth, paper): not given a footing.
