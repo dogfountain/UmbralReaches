@@ -1,4 +1,5 @@
 extends Node
+const Footing := preload("res://core/world/footing.gd")
 ## Every built walk fully joined (Luke: "if a bridge doesnt have two fully connecting ends, and if a stairway doesnt have fully
 ## conected platform"). Boots the night, waits for the Realm and its navigation mesh (RealmNav: baked from the WORLD collision,
 ## agent radius 0.5), and finds the walkable floors of built things that cannot be reached: the mesh's islands (polygons joined by
@@ -12,6 +13,9 @@ extends Node
 ##   GAP   the floor stops (nothing walkable under, or a fall of more than DROP) and comes back at about its height within
 ##         GAP_MAX: a deck short of its bank, a missing tread.
 ##   DOOR  each registered doorway (WorldLanes.portals): the floor's profile straight through it, its worst break over the step.
+##   END   a reachable deck or span (a built floor at least SPAN_L long, under SPAN_W wide, its middle SPAN_H or more over the
+##         land: a bridge, a causeway, a walk) whose end looks out on a walkable floor (a bank, a landing) that no short path
+##         reaches from that end: a bridge joined at one bank only.
 ## Unreachable floors that meet nothing walkable within REACH (a roof's top, a closed room) go to the tsv only, as ISLAND rows.
 ## Run: godot --headless --path . res://zz/building_ground.tscn's sibling res://zz/structure_connect.tscn [-- --out=<tsv> --near=x:z:r]
 ##   --near  only the islands within r m of x, z
@@ -27,6 +31,9 @@ const REACH := 2.2            ## how far out the profile goes
 const CARRY := 0.6            ## a floor met over a step must carry on this far at its height (a wall's or a rail's top does not)
 const WALKABLE := 0.74        ## a floor's normal.y (about 42 degrees: the player's floor_max_angle is 46)
 const MIN_AREA := 2.0         ## an island smaller than this is a crate's or a stone's top, not a floor
+const SPAN_L := 5.0
+const SPAN_W := 4.5
+const SPAN_H := 0.8
 const NOT_BUILT := ["Terrain", "FloraBody", "RockBody", "Rock", "Flora", "Trees", "Canopy", "RealmBounds"]      ## (RealmBounds: the world's invisible edge)
 
 var main: Node
@@ -38,6 +45,8 @@ var n_rays := 0
 var findings: Array = []      ## {kind, at, dy, gap, a, b, line}
 var islands: Array = []       ## {at, area, col, found (its finding's index or -1)}
 var _island := -1             ## the island whose edge is being walked
+var n_spans := 0
+var span_why := {}            ## why a reachable built floor was not taken as a span
 
 
 func _ready() -> void:
@@ -64,8 +73,21 @@ func _frame_step(_d: float) -> void:
 		return
 	if not main.has_meta("realm_done") or t < 240 or not bool(RealmNav.info.get("ready", false)):
 		return
+	# the server answers path queries only once it has synced the map with the regions (a query before that gives empty paths)
+	var map := (main as Node3D).get_world_3d().navigation_map
+	if NavigationServer3D.map_get_iteration_id(map) == 0 or NavigationServer3D.map_get_closest_point(map, RealmLayout.PLAYER_START) == Vector3.ZERO:
+		return
+	if not _probe_path(map):
+		return
 	set_process(false)
 	get_tree().quit(run())
+
+
+## One path across the start's own ground answers: the map is in use.
+func _probe_path(map: RID) -> bool:
+	var a := NavigationServer3D.map_get_closest_point(map, RealmLayout.PLAYER_START)
+	var b := NavigationServer3D.map_get_closest_point(map, RealmLayout.PLAYER_START + Vector3(6.0, 0.0, 6.0))
+	return NavigationServer3D.map_get_path(map, a, b, true).size() >= 2
 
 
 func run() -> int:
@@ -97,6 +119,7 @@ func run() -> int:
 				f.store_line("ISLAND\t%.2f\t%.2f\t%.2f\t0\t%.1f\t%s\t-" % [ia.x, ia.y, ia.z, float(isl.area), isl.col])
 	if f != null:
 		f.close()
+	print("STRUCTURE CONNECT spans judged %d (not spans: %s)" % [n_spans, span_why])
 	print("STRUCTURE CONNECT %d unreachable built floors (%d meet no walkable floor within %.1f m: tsv only), %d edges walked, %d doorways: %s (%d rays, %d ms) -> %s" % [
 		islands.size(), lone, REACH, n_edges, WorldLanes.portals.size(), counts, n_rays, Time.get_ticks_msec() - t0, out_path])
 	if findings.is_empty():
@@ -137,6 +160,7 @@ func _region(reg: NavigationRegion3D) -> int:
 			owner[key] = i
 	var area := {}
 	var pt := {}
+	var cpts := {}                    # component -> the vertices of its polygons (a span's axis and ends)
 	for i in np:
 		var poly := nm.get_polygon(i)
 		var c := _find(root, i)
@@ -147,6 +171,10 @@ func _region(reg: NavigationRegion3D) -> int:
 			var p2 := xf * v[poly[k + 1]]
 			ar += 0.5 * absf((p1.x - p0.x) * (p2.z - p0.z) - (p2.x - p0.x) * (p1.z - p0.z))
 		area[c] = float(area.get(c, 0.0)) + ar
+		if not cpts.has(c):
+			cpts[c] = PackedVector3Array()
+		for idx in poly:
+			(cpts[c] as PackedVector3Array).append(xf * v[idx])
 		if not pt.has(c) or ar > float((pt[c] as Array)[1]):
 			var cen := Vector3.ZERO
 			for idx in poly:
@@ -167,6 +195,7 @@ func _region(reg: NavigationRegion3D) -> int:
 			continue
 		cut[c] = islands.size()
 		islands.append({"at": at, "area": area[c], "col": fl.col, "found": -1})
+	_spans(nm, xf, map, goal)
 	var n_edges := 0
 	for key: Vector2i in count:
 		if int(count[key]) != 1:
@@ -195,6 +224,148 @@ func _region(reg: NavigationRegion3D) -> int:
 		for s in n:
 			_profile(pa.lerp(pb, (float(s) + 0.5) / float(n)), outw)
 	return n_edges
+
+
+## The spans: the mesh's polygons that stand on a built floor, joined by shared edges into groups; a group long and narrow with its
+## middle SPAN_H or more over the land is a deck (a bridge, a causeway, a walk). Each of its ends must share an edge with a
+## polygon outside the group (the bank, a landing) when it looks out on a walkable floor; one that does not is a span joined at
+## one end only (or at none).
+func _spans(nm: NavigationMesh, xf: Transform3D, map: RID, goal: Vector3) -> void:
+	var v := nm.vertices
+	var np := nm.get_polygon_count()
+	var built := PackedByteArray()
+	built.resize(np)
+	var cols := {}
+	for i in np:
+		var poly := nm.get_polygon(i)
+		var cen := Vector3.ZERO
+		for idx in poly:
+			cen += xf * v[idx]
+		cen /= float(poly.size())
+		if near.z > 0.0 and Vector2(cen.x, cen.z).distance_to(Vector2(near.x, near.y)) > near.z + 20.0:
+			continue
+		var fl := _floor(cen.x, cen.z, cen.y + 0.6, cen.y - 0.8)
+		if not fl.is_empty() and _built(String(fl.col)):
+			built[i] = 1
+			cols[i] = fl
+	# edges -> the polygons on them
+	var on_edge := {}
+	for i in np:
+		var poly := nm.get_polygon(i)
+		for k in poly.size():
+			var a := poly[k]
+			var b := poly[(k + 1) % poly.size()]
+			var key := Vector2i(mini(a, b), maxi(a, b))
+			if not on_edge.has(key):
+				on_edge[key] = []
+			(on_edge[key] as Array).append(i)
+	var root := PackedInt32Array()
+	root.resize(np)
+	for i in np:
+		root[i] = i
+	for key: Vector2i in on_edge:
+		var ps: Array = on_edge[key]
+		if ps.size() == 2 and built[ps[0]] == 1 and built[ps[1]] == 1:
+			var ra := _find(root, int(ps[0]))
+			var rb := _find(root, int(ps[1]))
+			if ra != rb:
+				root[ra] = rb
+	var groups := {}
+	for i in np:
+		if built[i] == 1:
+			var r := _find(root, i)
+			if not groups.has(r):
+				groups[r] = []
+			(groups[r] as Array).append(i)
+	for r: int in groups:
+		var members: Array = groups[r]
+		var pts := PackedVector3Array()
+		for i: int in members:
+			for idx in nm.get_polygon(i):
+				pts.append(xf * v[idx])
+		var m := Vector2.ZERO
+		for q in pts:
+			m += Vector2(q.x, q.z)
+		m /= float(pts.size())
+		var sxx := 0.0
+		var szz := 0.0
+		var sxz := 0.0
+		for q in pts:
+			sxx += (q.x - m.x) * (q.x - m.x)
+			szz += (q.z - m.y) * (q.z - m.y)
+			sxz += (q.x - m.x) * (q.z - m.y)
+		var ang := 0.5 * atan2(2.0 * sxz, sxx - szz)
+		var ax := Vector2(cos(ang), sin(ang))
+		var across := Vector2(-ax.y, ax.x)
+		var lo := INF
+		var hi := -INF
+		var wlo := INF
+		var whi := -INF
+		for q in pts:
+			var u := (Vector2(q.x, q.z) - m).dot(ax)
+			var w := (Vector2(q.x, q.z) - m).dot(across)
+			lo = minf(lo, u)
+			hi = maxf(hi, u)
+			wlo = minf(wlo, w)
+			whi = maxf(whi, w)
+		if hi - lo < SPAN_L or whi - wlo > SPAN_W:
+			span_why["shape"] = int(span_why.get("shape", 0)) + 1
+			continue
+		var deck := 0.0
+		for q in pts:
+			deck += q.y
+		deck /= float(pts.size())
+		var land := Footing.terrain_y(space, m.x, m.y, NAN)
+		if is_nan(land) or deck - land < SPAN_H:
+			span_why["low"] = int(span_why.get("low", 0)) + 1
+			continue
+		# only a walk the wanderer can get onto (a gate's arch, a statue's back, a cave's roof are tops, not walks)
+		var c0 := NavigationServer3D.map_get_closest_point(map, Vector3(m.x, deck, m.y))
+		var path := NavigationServer3D.map_get_path(map, c0, goal, true)
+		if path.is_empty() or path[path.size() - 1].distance_to(goal) > 2.0:
+			span_why["unreachable"] = int(span_why.get("unreachable", 0)) + 1
+			continue
+		n_spans += 1
+		var inside := {}
+		for i: int in members:
+			inside[i] = true
+		for end: Array in [[lo, -1.0], [hi, 1.0]]:
+			var eu: float = end[0]
+			var sgn: float = end[1]
+			# joined: a polygon of the group within 1.2 m of this end shares an edge with one outside the group
+			var joined := false
+			var ey := deck
+			for i: int in members:
+				var poly := nm.get_polygon(i)
+				var near_end := false
+				for idx in poly:
+					var q := xf * v[idx]
+					if absf((Vector2(q.x, q.z) - m).dot(ax) - eu) < 1.2:
+						near_end = true
+						ey = q.y
+				if not near_end:
+					continue
+				for k in poly.size():
+					var a := poly[k]
+					var b := poly[(k + 1) % poly.size()]
+					for o: int in on_edge[Vector2i(mini(a, b), maxi(a, b))]:
+						if not inside.has(o):
+							joined = true
+				if joined:
+					break
+			if joined:
+				continue
+			var e2 := m + ax * eu
+			var b2 := m + ax * (eu + sgn * 1.8)
+			var beyond := _floor(b2.x, b2.y, ey + 1.6, ey - DROP - 0.4)
+			if beyond.is_empty() or (beyond.n as Vector3).y < WALKABLE or absf(float(beyond.y) - ey) > MANTLE + 0.4:
+				continue                 # the end looks out over water or a drop: a jetty's end, a wall-walk's broken end
+			var e3 := Vector3(e2.x, ey, e2.y)
+			var dy := float(beyond.y) - ey
+			var fl: Dictionary = cols[members[0]]
+			var line := "END   (%.1f, %.1f, %.1f) a %.0f m span's end does not join the floor beyond it (%+.2f m, 1.8 m out)  %s  ->  %s" % [
+				e3.x, e3.y, e3.z, hi - lo, dy, _short(String(fl.col)), _short(String(beyond.col))]
+			findings.append({"kind": "END", "at": e3, "dy": dy, "gap": 1.8, "a": fl.col, "b": beyond.col, "line": line})
 
 
 func _find(root: PackedInt32Array, a: int) -> int:
