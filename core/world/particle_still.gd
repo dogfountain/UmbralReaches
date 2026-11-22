@@ -8,7 +8,8 @@ extends RefCounted
 ## script can still start, stop or restart it (the engine's own set_emitting(false) on a looping system switches the same
 ## notifications off), and the engine switches them back on if the system leaves the tree and comes back. Left alone: a
 ## one-shot (its clock ends it), one with a script, one under anything that moves (a character, a body, a bone, a path),
-## one in a part whose things walk (LIVING) or a part that is not a plain host, and an effect straight under the night.
+## one in a part whose things walk (LIVING) or a part that is not a host (a Node3D or Node), and an effect straight under
+## the night.
 ## `--no-particle-still`: off (A/B).
 ## Load by path (no class_name): const ParticleStill := preload("res://core/world/particle_still.gd")
 
@@ -46,5 +47,6 @@ static func fit(gp: GPUParticles3D, root: Node) -> bool:
 		part = p
 		p = p.get_parent()
 	# a system straight under the night is an effect something spawned (it may be moved and reused), not scenery; a part
-	# that is not a plain host (a creature, a mount, a pickup that bobs) carries its own
-	return p == root and part != gp and part.get_class() == "Node3D" and not LIVING.has(part.name)
+	# that is not a host (a body: a creature, a mount) carries its own
+	var host := part.get_class() == "Node3D" or part.get_class() == "Node"
+	return p == root and part != gp and host and not LIVING.has(part.name)
