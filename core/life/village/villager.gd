@@ -492,14 +492,14 @@ func _step_state(dt: float) -> void:
 
 
 func _after_step(dt: float) -> void:
-	if rotation != Vector3(rotation.x, yaw, rotation.z): rotation.y = yaw     # (compared as stored, float32) still: not re-sent down his tree
+	if rotation.y != Vector2(yaw, 0.0).x: rotation.y = yaw     # (compared as stored, float32) still: not re-sent down his tree
 	if lamp_light and rig.glow != null:
 		lamp_light.global_position = (rig.glow as Node3D).global_position + Vector3.UP * 0.05
 		lamp_light.light_energy = 0.8 + 0.08 * sin(_t * 9.0) + 0.05 * sin(_t * 23.0)
 	# pose at a rate for the distance (npc_life.gd): every frame close by, 30/20/12 Hz further, 2 Hz off screen, frozen far off
 	var cam := get_viewport().get_camera_3d()
 	# past the range his body (and a carried glow) is drawn to (~103 m, ~138 m with FadeGuard) a pose is not seen: none
-	if hidden or (cam != null and cam.global_position.distance_squared_to(global_position) > Life.drawn_r2(rig)):
+	if hidden or (cam != null and cam.global_position.distance_squared_to(global_position) > 3600.0 and cam.global_position.distance_squared_to(global_position) > Life.drawn_r2(rig)):
 		return
 	var iv := Life.interval_keg(cam, global_position, false, state == "walk")
 	_pose_acc += dt

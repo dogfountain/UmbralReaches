@@ -153,7 +153,7 @@ func _process(dt: float) -> void:
 		_acc = 0.0
 		if _pfj == null or not is_instance_valid(_pfj):
 			_pfj = FrameJobs.of(self) as FrameJobs
-		if _pfj != null and not _pcalc.is_valid():
+		if _pfj != null and _pcalc.is_null():
 			_pcalc = _pose_calc
 			_pput = _pose_put
 		if _pfj == null or not _pfj.add(_pcalc, _pput, 10):      # (a whole pose: ten rigs' easing)

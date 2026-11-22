@@ -491,7 +491,7 @@ func blend_step(rig: DwarfRig, acc: float) -> void:
 	if _fj == null or not is_instance_valid(_fj):
 		_fj = FrameJobs.of(rig) as FrameJobs
 	if _fj != null:
-		if not _calc_cb.is_valid():
+		if _calc_cb.is_null():
 			_calc_cb = blend_calc
 			_put_cb = blend_put
 		_bal = al
