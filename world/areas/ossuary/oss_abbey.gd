@@ -253,8 +253,14 @@ static func _merged(host: Node3D, lists: Dictionary, parts: Dictionary) -> int:
 			var key := "%d|%d" % [(pc[0] as Material).get_instance_id(), int(pc[1])]
 			if not groups.has(key):
 				groups[key] = [pc[0], []]
+			var cen := am.get_aabb().get_center()
 			for xf: Transform3D in xfs:
-				(groups[key][1] as Array).append([pc[2], xf])
+				# (22 Nov, flicker) modules laid flush and overlapping drew coplanar faces the depth buffer cannot order (the rubble and
+				# ashlar walls shimmered: zz/flicker_scan.tscn); each module is drawn shrunk about its own middle by 0.04-0.12 % (a few
+				# mm on a wall module) by a hash of where it stands, so of two flush faces one is always in front
+				var r := float(absi(hash(Vector3i((xf.origin * 53.0).round()))) % 997) / 997.0
+				var s := 1.0 - (0.0004 + 0.0008 * r)
+				(groups[key][1] as Array).append([pc[2], xf * Transform3D(Basis.from_scale(Vector3.ONE * s), cen * (1.0 - s))])
 	for key: String in groups:
 		var mat: Material = groups[key][0]
 		# with a LOD chain (the modules' own were lost in the bake), kept in GenCache under what went into it

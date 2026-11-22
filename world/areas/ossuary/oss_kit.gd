@@ -246,6 +246,11 @@ func box(key: String, c: Vector3, size: Vector3, b := Basis.IDENTITY, solid := t
 	var upright := ey.y > 0.95
 	var st := _tool(key)
 	var sh := shade * jit
+	# (22 Nov, Luke: "Fix all flickering") two boxes laid flush and overlapping drew coplanar faces the depth buffer cannot
+	# order, so they shimmered (zz/flicker_scan.tscn: most of the Ossuary's, the halls' and the kits' flicker). Each box's
+	# drawn faces stand in by a hair, more for a bigger box and by a per-box hash, so of two flush faces one is always in
+	# front and the smaller piece (a pier on a wall, a block on a lintel) stands proud. Collision keeps the exact box.
+	h -= Vector3.ONE * minf(_inset(c, h), minf(h.x, minf(h.y, h.z)) * 0.25)
 	var hc := h - Vector3.ONE * ch
 	for s: float in [-1.0, 1.0]:
 		_face(st, c + ex * (s * h.x), ez * hc.z, ey * hc.y, ex * s, sh, ybot, upright)
@@ -275,6 +280,14 @@ func box(key: String, c: Vector3, size: Vector3, b := Basis.IDENTITY, solid := t
 
 
 const BEVEL := 0.04
+
+
+## How far a box's drawn faces stand in (m): 0.6-1.8 mm by a hash of its centre, plus up to ~2.5 mm with its size.
+static func _inset(c: Vector3, h: Vector3) -> float:
+	var r := float(absi(hash(Vector3i((c * 53.0).round()))) % 997) / 997.0
+	return 0.0006 + 0.0012 * r + 0.0008 * log(1.0 + maxf(h.x, maxf(h.y, h.z)) * 4.0)
+
+
 var candle_lights := true   ## commit() puts a small warm light at each cluster of candles (a few metres apart, at most 28), so a crypt's candles light the stone round them
 var _cluster_pts: Array[Vector3] = []
 const FLOOR_LIFT := 0.015         ## floor slabs stand this much proud of the masonry they sit on (no coplanar tops)
@@ -498,7 +511,11 @@ func stairs(key: String, lo: Vector3, hi: Vector3, width: float, steps: int, bas
 		var top := lo.y + rise * float(i + 1)
 		var bottom := (lo.y - 0.5) if is_nan(base_y) else base_y
 		var c := lo + dir * (tread * (float(i) + 0.5))
-		box(key, Vector3(c.x, (top + bottom) * 0.5, c.z), Vector3(width, top - bottom, tread + 0.02), bas, false, 0.9 if i % 2 == 0 else 1.0)
+		# (22 Nov, flicker) every tread runs from the same base at the same width: their sides and undersides lay in shared planes
+		# and fought (zz/flicker_scan.tscn: HollowKing's flights). Every other tread is 3 mm narrower and reaches 3 mm lower, so
+		# neighbours never share a face plane; box()'s inset alone left them within a millimetre of each other
+		var alt := 0.003 * float(i % 2)
+		box(key, Vector3(c.x, (top + bottom - alt) * 0.5, c.z), Vector3(width - alt, top - bottom + alt, tread + 0.02), bas, false, 0.9 if i % 2 == 0 else 1.0)
 	# Collision ramp through the middle of every tread top (shifted half a tread back), so the feet
 	# ride within +-rise/2 of the visible step instead of sinking up to a whole riser into it. The
 	# last half tread, past the ramp's end, gets a flat slab at head height.
