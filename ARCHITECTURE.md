@@ -132,7 +132,10 @@ No depth pre-pass on macOS (`project.godot`, `enable.macos=false`; other platfor
 
 Layers (`core/util/layers.gd`): WORLD 1, PLAYER 2, HURTBOX 4, INTERACT 8, PROPS 16.
 
-Jolt steps on its own thread (`physics/3d/run_on_separate_thread`, r39 cpu-threads): the world's space state can be
+Physics is single-threaded for now (`physics/3d/run_on_separate_thread=false`, 22 Nov): on its own thread (r39 cpu-threads,
++2% fps) the villagers' follow and escort walks stalled (quest_test, quests_r34_test) and one suite build hung waiting for a
+physics frame. The code below stays written for the thread (single-threaded, Phys and PhysLate answer at once, as before),
+so switching it back on is the setting plus those fixes. With it on, Jolt steps on its own thread: the world's space state can be
 read only in the physics window (`_physics_process`, the `physics_frame` signal, physics-mode timers, deferred calls
 queued from them). Outside it (`_process`, `_ready`, input, idle timers) a query is refused and a kept space state
 races the step. So: tick code takes `Phys.space(node)` (`core/util/phys.gd`); a coroutine that rays after a frame

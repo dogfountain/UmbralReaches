@@ -120,7 +120,7 @@ func _process(delta: float) -> void:
 	if _alarm_end > 0.0:
 		_alarm_end -= delta
 		if _alarm_end <= 0.0:
-			_end_alarm()
+			Phys.at_tick(_end_alarm)              # (it rays everyone's ground: on the tick, physics on its own thread)
 	# the children's game is one script over the three of them
 	if _kids.size() == 3 and bool(_kids[0].awake) and not bool(ctx.alarm):
 		Roles.game(_kids, _game, minf(delta, 0.1))

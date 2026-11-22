@@ -756,8 +756,8 @@ func _process(dt: float) -> void:
 	_frame += 1
 	_time += dt
 	var cam := get_viewport().get_camera_3d()
-	if cam == null:
-		return
+	if cam == null or not is_instance_valid(weather):
+		return                                   # (the weather freed before this: a night's teardown)
 	var cp := cam.global_position
 	var cf := -cam.global_basis.z
 	var player := get_tree().get_first_node_in_group(Groups.PLAYER) as Node3D

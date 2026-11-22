@@ -64,8 +64,11 @@ func _process(_dt: float) -> void:
 		if not is_instance_valid(g):
 			# swap the last one in (the round's order does not matter): remove_at shifted the whole list (~25k) for each
 			# freed mesh, and the post-build pass frees thousands (the merges, StaticDraws)
-			_tracked[_i] = _tracked[_tracked.size() - 1]
+			# (the last one may be freed too: never written into the typed list; the next turn pops again)
+			var last: Variant = _tracked[_tracked.size() - 1]
 			_tracked.pop_back()
+			if _i < _tracked.size() and is_instance_valid(last):
+				_tracked[_i] = last
 		else:
 			if g.is_inside_tree():
 				_fix(g)
