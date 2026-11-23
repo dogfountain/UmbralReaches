@@ -9,6 +9,7 @@ extends Node3D
 ## Read-only for other systems: this node is "Wildlife" under the zone root, meta "weather" holds the
 ## Weather node (state {mist, rain, wind, thunder}, front, `thundered` signal).
 
+const TickCtx := preload("res://core/life/wildlife/tick_ctx.gd")
 const TickPhase := preload("res://core/util/tick_phase.gd")
 const LifeKit := preload("res://core/life/wildlife/life_kit.gd")
 const LifePlace := preload("res://core/life/wildlife/life_place.gd")
@@ -784,16 +785,7 @@ func _process(dt: float) -> void:
 			if n3 != null and n3.is_inside_tree() and n3.global_position.distance_to(cp) < 130.0:
 				_enemies.append(n3.global_position)
 		_fireflies_danger()
-	var ctx := _ctx            # one dictionary for the groups' tick, refilled each frame (nine keys were built per frame)
-	ctx["cam"] = cp
-	ctx["player"] = pp
-	ctx["player_speed"] = _player_speed
-	ctx["enemies"] = _enemies
-	ctx["time"] = _time
-	ctx["dt"] = dt
-	ctx["weather"] = weather.state
-	ctx["quiet"] = quiet or tide
-	ctx["tide"] = tide
+	var ctx := TickCtx.fill(_ctx, cp, pp, _player_speed, _enemies, _time, dt, weather.state, quiet or tide, tide)
 	# which groups are within their reach: a full pass 5 times a second (or at once after a jump of
 	# the camera); every frame only those are visited
 	_scan_t -= dt

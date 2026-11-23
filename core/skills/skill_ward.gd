@@ -15,6 +15,7 @@ func _init() -> void:
 	color = Color("#FFB347")
 	glyph = &"ward"
 	school = &"light"
+	LanternWard.prefetch()
 
 
 func cast(book: SkillBook, _charge: float) -> bool:
