@@ -120,12 +120,16 @@ static func build(root: Node) -> void:
 	# or scene change mid-bake can wait for it: the engine crashed tearing down under a live bake.
 	_task = WorkerThreadPool.add_task(func() -> void:
 		for one: NavigationMesh in nms:
+			if _stop:
+				return                              # asked to end: after the tile it was on, never marked done
 			NavigationServer3D.bake_from_source_geometry_data(one, source)
 		done[0] = true, false, "RealmNav bake")
 	root.tree_exiting.connect(_finish_task, CONNECT_ONE_SHOT)
 	var tree := root.get_tree()
 	while not done[0] and Time.get_ticks_msec() - t0 < WAIT_MS:
 		await Phys.frame(tree)                       # (the install's stitch rays run in the physics window)
+		if not is_instance_valid(root) or not root.is_inside_tree():
+			return                                   # the night was freed meanwhile (_finish_task has ended the bake)
 	if done[0]:
 		_finish_task()
 		_install(root, nms, t0, key, true)
@@ -135,12 +139,15 @@ static func build(root: Node) -> void:
 
 
 static var _task := -1
+static var _stop := false                    ## set by _finish_task before it waits: the bake ends after its current tile
 
 
 ## Block until a running bake is done (the night is being freed, or the game is quitting).
 static func _finish_task() -> void:
 	if _task >= 0:
+		_stop = true
 		WorkerThreadPool.wait_for_task_completion(_task)
+		_stop = false
 		_task = -1
 
 
@@ -148,7 +155,7 @@ static func _finish_task() -> void:
 static func _land_late(root: Node, nms: Array[NavigationMesh], done: Array, t0: int, key: String) -> void:
 	var tree := root.get_tree()
 	while not done[0]:
-		await tree.create_timer(0.5, false, true).timeout
+		await tree.create_timer(0.5, true, false, true).timeout       # (runs while paused too, so the loop can end)
 		if not is_instance_valid(root) or not root.is_inside_tree():
 			return
 	_finish_task()

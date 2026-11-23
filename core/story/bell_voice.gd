@@ -13,18 +13,22 @@ const STRIKE := 196.0              ## G3
 
 static var _bytes := PackedByteArray()
 static var _task := -1
+static var _stop := false               ## set before release() waits: the render ends and leaves _bytes empty
 static var _stream: AudioStreamWAV = null
 
 
 static func warm() -> void:
 	if _task >= 0 or not _bytes.is_empty():
 		return
+	_stop = false
 	_task = WorkerThreadPool.add_task(_render)
 
 
 static func release() -> void:
 	if _task >= 0:
+		_stop = true
 		WorkerThreadPool.wait_for_task_completion(_task)
+	_stop = false
 	_task = -1
 	_bytes = PackedByteArray()
 	_stream = null
@@ -41,6 +45,8 @@ static func _render() -> void:
 	# a tower bell: hum an octave down, prime, minor-third tierce, quint, nominal; each pair a hair apart so it beats
 	var parts := [[0.5, 0.55, 3.2], [1.0, 1.0, 2.4], [1.2, 0.5, 1.6], [1.5, 0.38, 1.2], [2.0, 0.42, 0.9], [2.012, 0.2, 0.8], [2.76, 0.12, 0.5], [4.0, 0.08, 0.35]]
 	for p: Array in parts:
+		if _stop:
+			return                                  # _bytes stays empty: a later warm() renders again
 		var f: float = STRIKE * float(p[0])
 		var amp: float = float(p[1])
 		var life: float = float(p[2])

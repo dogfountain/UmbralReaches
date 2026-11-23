@@ -24,6 +24,7 @@ static var _bytes := {}
 static var _streams := {}
 static var _mutex := Mutex.new()
 static var _task := -1
+static var _stop := false               ## set before _exit_tree waits: the worker ends after the bed it is on
 
 var ambience: Ambience                 ## set by the Soundstage (unused here; every child takes the same two)
 var stage: Node
@@ -36,12 +37,15 @@ var _live := {}                     ## host instance id -> AudioStreamPlayer3D
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	if _task < 0:
+		_stop = false
 		_task = WorkerThreadPool.add_task(_work, false, "landmark_beds")
 
 
 func _exit_tree() -> void:
 	if _task >= 0:
+		_stop = true
 		WorkerThreadPool.wait_for_task_completion(_task)
+	_stop = false
 	_task = -1
 	_mutex.lock()
 	_bytes.clear()
@@ -52,6 +56,8 @@ func _exit_tree() -> void:
 
 static func _work() -> void:
 	for id: String in BEDS:
+		if _stop:
+			return
 		var key := "landmark_%s_v%d" % [id, VERSION]
 		var data: Variant = GenCache.load_var(key, SELF)
 		var bytes: PackedByteArray
@@ -61,6 +67,8 @@ static func _work() -> void:
 			var pcm := build(id)
 			Kit.finish(pcm, 0.8, 0.0)
 			bytes = Kit.encode(pcm)
+			if _stop:
+				return                              # a bed cut short by the stop is not saved
 			GenCache.save_var(key, SELF, bytes)
 		_mutex.lock()
 		_bytes[id] = bytes

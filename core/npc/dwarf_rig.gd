@@ -141,6 +141,8 @@ static func warm_begin(list: Array, maker: Callable, script_path: String, thread
 	if not miss.is_empty():
 		var made: Array = h.made
 		h.group = WorkerThreadPool.add_group_task(func(i: int) -> void:
+			if _abandon:
+				return                       # the night is being torn down: this rig is skipped (and freed unused)
 			made[i] = (miss[i][0] as DwarfRig)._generate(), miss.size(), threads, false, "rig meshes")
 	return h
 
@@ -165,10 +167,12 @@ static func warm_finish(h: Dictionary, tree: SceneTree) -> void:
 
 ## Batches started early (the Realm's), by name, until their stage collects them.
 static var warm_batches := {}
+static var _abandon := false             ## set by warm_abandon_all() while it waits: rigs not yet begun are skipped
 
 
 ## The night is torn down mid-build: let every batch's workers finish, then free its rigs.
 static func warm_abandon_all() -> void:
+	_abandon = true
 	for h: Dictionary in warm_batches.values():
 		var group := int(h.get("group", -1))
 		if group >= 0:
@@ -177,6 +181,7 @@ static func warm_abandon_all() -> void:
 			for m: Array in h.miss:
 				(m[0] as DwarfRig).free()
 	warm_batches.clear()
+	_abandon = false
 
 
 func _rest_layout() -> void:

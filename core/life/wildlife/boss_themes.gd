@@ -36,6 +36,7 @@ var _boss_id := ""
 var _want := 0.0
 var _high_k := 0.0
 var _pending: Dictionary = {}       ## id -> WorkerThreadPool task id
+static var _stop := false           ## set by _exit_tree before it waits: workers skip stems not yet begun and save none
 static var _cache := {}             ## "id:layer" -> AudioStreamWAV
 
 
@@ -162,9 +163,11 @@ func _collect_built() -> void:
 
 
 func _exit_tree() -> void:
+	_stop = not _pending.is_empty()
 	for id: String in _pending.keys():
 		WorkerThreadPool.wait_for_task_completion(int((_pending[id] as Array)[0]))
 	_pending.clear()
+	_stop = false
 
 
 static func _key(id: String, layer: String) -> String:
@@ -176,8 +179,10 @@ static func _fetch(id: String, layer: String) -> PackedByteArray:
 	var data: Variant = GenCache.load_var(_key(id, layer), SELF)
 	if data is PackedByteArray and (data as PackedByteArray).size() > 64:
 		return data
+	if _stop:
+		return PackedByteArray()
 	var bytes := _encode(build(id, layer))
-	if not bytes.is_empty():
+	if not bytes.is_empty() and not _stop:
 		GenCache.save_var(_key(id, layer), SELF, bytes)
 	return bytes
 

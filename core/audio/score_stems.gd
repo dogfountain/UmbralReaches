@@ -25,17 +25,21 @@ static var _bytes := {}
 static var _streams := {}
 static var _mutex := Mutex.new()
 static var _task := -1
+static var _stop := false               ## set before release() waits: the worker ends after the stem it is on
 
 
 static func warm() -> void:
 	if _task >= 0:
 		return
+	_stop = false
 	_task = WorkerThreadPool.add_task(_work, false, "score_stems")
 
 
 static func release() -> void:
 	if _task >= 0:
+		_stop = true
 		WorkerThreadPool.wait_for_task_completion(_task)
+	_stop = false
 	_task = -1
 	_mutex.lock()
 	_bytes.clear()
@@ -45,6 +49,8 @@ static func release() -> void:
 
 static func _work() -> void:
 	for id: String in LOOPS + MOTIFS:
+		if _stop:
+			return
 		var key := "score_%s_v%d" % [id, VERSION]
 		var data: Variant = GenCache.load_var(key, SELF)
 		var bytes: PackedByteArray
@@ -52,6 +58,8 @@ static func _work() -> void:
 			bytes = data
 		else:
 			bytes = Kit.encode(build(id))
+			if _stop:
+				return                              # a stem cut short by the stop is not saved
 			GenCache.save_var(key, SELF, bytes)
 		_mutex.lock()
 		_bytes[id] = bytes
