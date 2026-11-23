@@ -77,14 +77,23 @@ const RIFT := "res://core/world/realm/realm_rift.gd"
 func _realm_setup() -> void:
 	var root := get_parent()
 	var t := 0.0
-	while not root.has_meta("rift_lava") and t < 60.0:
+	# every resume below checks the node and the zone are still in the tree (a night freed mid-wait ends this coroutine)
+	while is_instance_valid(root) and not root.has_meta("rift_lava") and t < 60.0:
 		await get_tree().process_frame
+		if not is_instance_valid(self) or not is_inside_tree():
+			return
 		t += get_process_delta_time()
+	if not is_instance_valid(root):
+		return
 	var spec: Dictionary = root.get_meta("rift_lava", {})
 	await get_tree().create_timer(1.0, false, true).timeout
+	if not is_instance_valid(self) or not is_inside_tree():
+		return
 	_map_banks()
 	get_tree().create_timer(8.0, false, true).timeout.connect(_map_banks)
 	await get_tree().create_timer(0.5, false, true).timeout
+	if not is_instance_valid(self) or not is_inside_tree():
+		return
 	if spec.has("cool"):
 		_cooling(spec.cool, spec.get("glows", []))
 	if spec.has("falls"):
