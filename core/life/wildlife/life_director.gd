@@ -61,6 +61,7 @@ var _rng3 := RandomNumberGenerator.new()   ## the Marches' and the downs' placem
 var _frame := 0
 var _enemy_t := 0.0
 var _enemies: Array[Vector3] = []
+var _ctx := {}
 var _last_player := Vector3.INF
 var _player_speed := 0.0
 var _acc := PackedFloat32Array()         ## per group (index in `groups`): accumulated dt (far groups)
@@ -783,8 +784,16 @@ func _process(dt: float) -> void:
 			if n3 != null and n3.is_inside_tree() and n3.global_position.distance_to(cp) < 130.0:
 				_enemies.append(n3.global_position)
 		_fireflies_danger()
-	var ctx := {"cam": cp, "player": pp, "player_speed": _player_speed, "enemies": _enemies, "time": _time,
-		"dt": dt, "weather": weather.state, "quiet": quiet or tide, "tide": tide}
+	var ctx := _ctx            # one dictionary for the groups' tick, refilled each frame (nine keys were built per frame)
+	ctx["cam"] = cp
+	ctx["player"] = pp
+	ctx["player_speed"] = _player_speed
+	ctx["enemies"] = _enemies
+	ctx["time"] = _time
+	ctx["dt"] = dt
+	ctx["weather"] = weather.state
+	ctx["quiet"] = quiet or tide
+	ctx["tide"] = tide
 	# which groups are within their reach: a full pass 5 times a second (or at once after a jump of
 	# the camera); every frame only those are visited
 	_scan_t -= dt
