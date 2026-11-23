@@ -518,7 +518,7 @@ func _on_killed(e: Node) -> void:
 		var tag := String((m as Node).get_meta(&"summoned_by", ""))
 		if tag == "guardian_" + key:
 			_unmake(m as Enemy)
-	Travel.save_game()
+	Travel.save_next()
 
 
 ## Out of reach: the guardian and its escort go back into the dark (healed when it rises again).

@@ -287,7 +287,7 @@ func take_path(id: String) -> String:
 		return why
 	(ps().paths as Dictionary)[id] = 1
 	_refresh()
-	Travel.save_game()
+	Travel.save_next()
 	return ""
 
 
@@ -313,7 +313,7 @@ func unremember(at_home_fire: bool) -> String:
 	_spend(unremember_cost())
 	ps()["paths"] = {}
 	_refresh()
-	Travel.save_game()
+	Travel.save_next()
 	return ""
 
 
@@ -358,7 +358,7 @@ func raise(at_home_fire: bool) -> String:
 	_sync_flags()
 	_refresh()
 	apply_reach()
-	Travel.save_game()
+	Travel.save_next()
 	var svc: Dictionary = HearthDB.SERVICES.get(String(nx.get("opens", "")), {})
 	Events.toast.emit("The Hearthfire: %s. %s" % [String(nx.name).to_upper(), String(nx.text)])
 	if not svc.is_empty():
@@ -435,7 +435,7 @@ func tithe(id: String, at_home_fire: bool) -> String:
 		h["ward_night"] = _night()
 		Events.toast.emit("The night-ward takes: +15 Gloom held, Gloom gathers 8% slower, the Lantern Ward burns 2 s longer, until the night ends.")
 	_refresh()
-	Travel.save_game()
+	Travel.save_next()
 	return ""
 
 
@@ -473,7 +473,7 @@ func buy_work(id: String) -> String:
 	(hs().works as Dictionary)[id] = true
 	_refresh()
 	apply_reach()
-	Travel.save_game()
+	Travel.save_next()
 	return ""
 
 
@@ -665,7 +665,7 @@ func hang_bells() -> String:
 		return why
 	_spend(BELLS_PRICE)
 	(hs().works as Dictionary)["bells"] = true
-	Travel.save_game()
+	Travel.save_next()
 	Events.toast.emit("Brannoc's hand-bells hang at every kindled fire. Ring one to walk to another.")
 	return ""
 

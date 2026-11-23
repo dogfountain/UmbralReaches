@@ -811,7 +811,7 @@ func begin_deeper_night(reload: bool) -> void:
 			fl["%s_ng%d" % [k, ng()]] = true
 			fl.erase(k)
 	fl["deeper"] = true
-	Travel.save_game()
+	Travel.save_next()
 	hud.set_deeper(ng())
 	hud.close_note()
 	hud.banner("THE DEEPER NIGHT", "The cracked bell rings top first. Something holds the door again.", Hud.COLD)
