@@ -59,10 +59,10 @@ static func img(name: String) -> Image:
 	var key := "wanderer_tex|" + name
 	var out: Image = null
 	var d: Variant = GenCache.load_var(key, SELF)
-	if d is Dictionary:
+	if d is Dictionary and (d as Dictionary).has_all(["d", "n", "w", "h", "f"]) and (d as Dictionary)["d"] is PackedByteArray:
 		var dd := d as Dictionary
 		var raw := (dd["d"] as PackedByteArray).decompress(int(dd["n"]), FileAccess.COMPRESSION_ZSTD)
-		if raw.size() == int(dd["n"]):
+		if not raw.is_empty() and raw.size() == int(dd["n"]):
 			out = Image.create_from_data(int(dd["w"]), int(dd["h"]), true, int(dd["f"]) as Image.Format, raw)
 	if out == null:
 		var base := name.trim_suffix("_n")
