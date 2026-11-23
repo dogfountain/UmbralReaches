@@ -41,6 +41,7 @@ enum { IDLE, CHASE, WINDUP, STRIKE, RECOVER, DEAD, LEAP_PREP, AIRBORNE, FEINT, S
 ## and drops its Marks and tells; its packmates reset with it. It keeps its damage (no heal at
 ## home) and a blow on the way turns it back into the fight. A Tollman's bell (Enemy.toll) and a tide's hunters are exempt while they hunt.
 
+const StepUp := preload("res://core/enemy/step_up.gd")
 const Hints := preload("res://ui/hints.gd")
 const FoeIndex := preload("res://core/enemy/foe_index.gd")
 const EnemyRest := preload("res://core/enemy/enemy_rest.gd")
@@ -1299,7 +1300,9 @@ func _move(delta: float) -> void:
 	# (it was ~40% of an awake enemy's cost; most awake ones idle at their posts). Still run every
 	# REST_CHECK frames so ground that goes away is noticed.
 	if _rest_frames < 2 or _rest_frames % REST_CHECK == 0:
+		var want := velocity
 		move_and_slide()
+		StepUp.try(self, want)                  # a stair's riser (move_and_slide climbs none): step_up.gd
 		_rest_pos = global_position
 	_turn_toward(_face_dir if _waiting or _wish.length_squared() <= 0.0025 else _wish, delta)
 	if _rig:

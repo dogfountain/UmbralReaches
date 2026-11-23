@@ -281,7 +281,11 @@ static func causeway(sp: PhysicsDirectSpaceState3D, k: OssKit, parent: Node, pts
 		for s: float in [-1.0, 1.0]:
 			var kc := mid + s3 * (s * (width * 0.5 + 0.1)) + up * 0.12
 			k.box("stone", kc, Vector3(0.24, 0.3, a3.distance_to(b3) - 0.06), tb, false, 0.75)
-			if i < cells.size() - open_end:
+			# the open end (where a stair joins) leaves its sides open only where the deck is a step off the ground beside
+			# it: a side standing higher than a body can step (0.35 m) keeps its wall, or the nav mesh (which climbs 0.625 m
+			# for the stairs) sent foes up a 0.6 m ledge they pinned against (nav_test at the Fen postern, 23 Nov)
+			var beside := gy(sp, kc.x + s3.x * 0.4 * s, kc.z + s3.z * 0.4 * s)
+			if i < cells.size() - open_end or mid.y - beside > 0.35:
 				box_body(parent, kc + Vector3.UP * 0.55, Vector3(0.2, 1.4, a3.distance_to(b3) + 0.1), tb)
 		out.append([p2, (hb[i] + hb[i + 1]) * 0.5])
 	return out
