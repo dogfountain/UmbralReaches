@@ -136,11 +136,15 @@ static func _bell(host: Node3D, space: PhysicsDirectSpaceState3D) -> void:
 		var kind := nm.get_slice("__", 1).get_slice(".", 0) if nm.contains("__") else "bronze"
 		mi.material_override = _mat(kind)
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if kind == "glow" else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	var fs := (load(BELL_FAR) as PackedScene).instantiate()
-	var fm := fs.find_children("*", "MeshInstance3D", true, false)
-	if not fm.is_empty():
-		FarDetail.register(root, (fm[0] as MeshInstance3D).mesh, Transform3D.IDENTITY, NEAR_END, _mat("bronze"))
-	fs.free()
+	var far_scene := load(BELL_FAR) as PackedScene
+	if far_scene == null:
+		push_warning("RealmPoisEastReach: %s did not load; the bell has no far mesh" % BELL_FAR)
+	else:
+		var fs := far_scene.instantiate()
+		var fm := fs.find_children("*", "MeshInstance3D", true, false)
+		if not fm.is_empty():
+			FarDetail.register(root, (fm[0] as MeshInstance3D).mesh, Transform3D.IDENTITY, NEAR_END, _mat("bronze"))
+		fs.free()
 	# fallen rock heaped round it: the floor thrown up where it struck (more on the low, north side)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 808
@@ -315,11 +319,15 @@ static func _cairn_tower(holder: Node3D, space: PhysicsDirectSpaceState3D) -> bo
 		var mi := n as MeshInstance3D
 		if String(mi.name).contains("__hewn"):
 			mi.material_override = _mat("hewn")
-	var fs := (load(TOWER_FAR) as PackedScene).instantiate()
-	var fm := fs.find_children("*", "MeshInstance3D", true, false)
-	if not fm.is_empty():
-		FarDetail.register(root, (fm[0] as MeshInstance3D).mesh, Transform3D.IDENTITY, 150.0, _mat("hewn"))
-	fs.free()
+	var far_scene := load(TOWER_FAR) as PackedScene
+	if far_scene == null:
+		push_warning("RealmPoisEastReach: %s did not load; the tower has no far mesh" % TOWER_FAR)
+	else:
+		var fs := far_scene.instantiate()
+		var fm := fs.find_children("*", "MeshInstance3D", true, false)
+		if not fm.is_empty():
+			FarDetail.register(root, (fm[0] as MeshInstance3D).mesh, Transform3D.IDENTITY, 150.0, _mat("hewn"))
+		fs.free()
 	var top := root.global_transform * Vector3(2.6, TOP_Y + 0.15, 0.0)
 	P._perch(host, top, (top - root.global_position) * Vector3(1, 0, 1), 18.0)
 	var ch: Node3D = Chest.new()
