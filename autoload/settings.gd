@@ -214,13 +214,7 @@ func save_settings() -> void:
 	cfg.set_value("audio", "stingers", stingers_volume)
 	cfg.set_value("input", "bindings", bindings)
 	# write a temp file and rename it over the old one: quitting mid-write never leaves half a file
-	var tmp := PATH + ".tmp"
-	if cfg.save(tmp) != OK:
-		push_warning("Settings: could not write %s" % tmp)
-		return
-	var err := DirAccess.rename_absolute(ProjectSettings.globalize_path(tmp), ProjectSettings.globalize_path(PATH))
-	if err != OK:
-		push_warning("Settings: could not replace %s (%s)" % [PATH, err])
+	preload("res://core/util/save_dir.gd").save_atomic(cfg, PATH)           # (it logs a failed write or rename with the path and code)
 
 
 ## The buses are laid out in default_bus_layout.tres (Master with a gentle compressor and a hard limiter; SFX, Ambience, Music; Score, World, Combat,
