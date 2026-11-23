@@ -4,6 +4,7 @@ extends Node3D
 ## Mark, and at rank III a small blast. Drawn as a long crystal of shaped energy with a smoky trail.
 ## Preload by path (no class_name).
 const CastFx := preload("res://core/vfx/cast_fx.gd")
+const FoeIndex := preload("res://core/enemy/foe_index.gd")
 const Aim := preload("res://core/skills/aim.gd")
 const StaffSfx := preload("res://core/vfx/staff_sfx.gd")
 
@@ -65,7 +66,7 @@ func _physics_process(delta: float) -> void:
 			return
 	global_position += step
 	look_at(global_position + dir, Vector3.UP if absf(dir.y) < 0.95 else Vector3.RIGHT)
-	for node in get_tree().get_nodes_in_group(Groups.ENEMY):
+	for node in FoeIndex.around(get_tree(), global_position, HIT_R + 2.5):
 		var e := node as Enemy
 		if e == null or not e.is_alive():
 			continue
@@ -83,7 +84,7 @@ func _burst(at: Vector3, e: Enemy) -> void:
 		e.add_mark(marks)
 	if blast > 0.0:
 		CastFx.orb(at, 0.15, blast, VOID, 0.3, 2.6)
-		for node in get_tree().get_nodes_in_group(Groups.ENEMY):
+		for node in FoeIndex.around(get_tree(), at, blast + 2.5):
 			var o := node as Enemy
 			if o != null and o != e and o.is_alive() and o.global_position.distance_to(at) <= blast:
 				o.take_hit(dmg * 0.5, by)
