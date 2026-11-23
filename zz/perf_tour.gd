@@ -17,6 +17,9 @@ extends Node
 ##                                   GPU time, so this is how GPU cost is attributed)
 ##                                   --feat=a,b: only the features whose name contains a or b
 ##                                   --reps=N: on/off pairs per feature (default 2; prints the median pair)
+##                                   --win=S: seconds per window (default 2); --spike=N: also each window's frames over N ms
+##                                   a second (a periodic hitch's source); --feat=proc_: each of the night's parts with its
+##                                   processing off (shown as it is), one at a time and all at once
 ##   --blame                         per-script process+physics cost at the first point
 ##   --stress=2                      render 2x2 the pixels: the GPU becomes the bottleneck at every view, so
 ##                                   fps compares GPU cost (a Mac at 120 Hz otherwise paces frames at the
@@ -52,9 +55,14 @@ extends Node
 ##                                   each skeleton's update (zz/defer_probe.gd)
 ##   --early                         start measuring the moment the Realm is built (no 6 s settle):
 ##                                   shows what a player meets right after the load
-## Frame time is the real frame delta (vsync off). "scripts" = every _process and _physics_process
-## per frame (stamped first/last in line), "render-cpu" = the renderer's CPU side, "rest(gpu)" =
-## frame - scripts - render-cpu: on Metal (no GPU timings) that is the GPU wait plus engine overhead.
+## Exact pacing setups (applied when the cover lifts): --fullscreen, --vsync=1 (0 off, 1 on, 2 mailbox), --cap=N (-1 the
+## display's rate: Settings' own), --uncap (no fps cap: with --vsync=1 the swap chain alone paces), --screen=N.
+## Slow frames (over 11 ms) are split "os-tick" / "other": windowed on macOS the compositor holds the game's frame for 10-20 ms
+## at the start of each wall-clock second (something on the desktop redrawing on the second: an empty Godot project shows it
+## too, vsync on or off; full screen it is gone), so a windowed 1% low is mostly that. "other" frames are the game's own.
+## Frame time is the real frame delta (vsync off; with vsync on the real time between frames, not the engine's smoothed
+## delta). "scripts" = every _process and _physics_process per frame (stamped first/last in line), "render-cpu" = the
+## renderer's CPU side, "rest(gpu)" = frame - scripts - render-cpu: on Metal (no GPU timings) that is the GPU wait plus engine overhead.
 const SECONDS := 4.0
 const RiftCrossing := preload("res://core/world/realm/rift/crossing.gd")
 const RealmLand := preload("res://core/world/realm/realm_land.gd")
@@ -123,8 +131,13 @@ var realm_points := [
 ## The path: legs of [goal xz (y ignored), label]; a leg starting with "@" teleports there instead.
 var route := [
 	[Vector3(0, 0, 26.5), "@spawn"],
-	[Vector3(-4, 0, 30), "west_way"], [Vector3(-20, 0, 24), "west_way"], [Vector3(-38, 0, 10), "glade"],
-	[Vector3(-46, 0, -5), "thornwood"], [Vector3(-50, 0, -10), "henge foot"],     # to the henge stair's foot (RealmLayout.HENGE_STAIR_FOOT): straight at -52/-58 it stuck on the plateau's bank
+	# west_way as RealmLayout.PATHS lays it, past the Glimmer Glade's fire to the henge stair's foot (RealmLayout.HENGE_STAIR_FOOT),
+	# then up the stair into the henge (_henge_legs: ThornHenge.stair_pts, known once it is built). The old legs cut across to
+	# (-38, 10), (-46, -5), (-50, -10): since the henge's 1.6x raid floor (18 Nov) that is its bank, and the run stuck on legs 3-5.
+	# The way's turn at (-31, 4) is the Shrine brazier's own spot (RealmBosses.BRAZIERS): the run passes it on the east
+	[Vector3(-4, 0, 30), "west_way"], [Vector3(-20, 0, 24), "west_way"], [Vector3(-30, 0, 16), "glade"],
+	[Vector3(-28.4, 0, 6.5), "glade"], [Vector3(-29.0, 0, 1.6), "glade"], [Vector3(-32.3, 0, -0.3), "henge foot"],
+	[Vector3(-34.7, 0, 0.5), "henge foot"],
 	[Vector3(26, 0, 22), "@east"],
 	[Vector3(42, 0, 10), "east_way"], [Vector3(58, 0, -12), "east_way"], [Vector3(72, 0, -34), "fen"],
 	[Vector3(78, 0, -42), "barrows"], [Vector3(62, 0, -56), "fen_descent"], [Vector3(44, 0, -62), "fen_descent"],
@@ -228,6 +241,10 @@ func _ready() -> void:
 			do_path = false
 		elif a.begins_with("--reps="):
 			a_reps = maxi(1, int(a.trim_prefix("--reps=")))
+		elif a.begins_with("--win="):
+			_a_win = maxf(0.5, float(a.trim_prefix("--win=")))
+		elif a.begins_with("--spike="):
+			_a_spike_ms = float(a.trim_prefix("--spike="))
 		elif a.begins_with("--attrib"):
 			attrib = true
 			do_path = false
@@ -427,7 +444,16 @@ func _spindle_route() -> void:
 		route.append([(e[0] as Vector3) + Endgame.O, e[1]])
 
 
+var _prev_us := 0
+
+
 func _process(d: float) -> void:
+	var now_us := Time.get_ticks_usec()
+	if _prev_us > 0 and DisplayServer.window_get_vsync_mode() != DisplayServer.VSYNC_DISABLED:
+		# vsync on: the engine smooths the frame delta toward the refresh (delta smoothing, uncapped): every frame read
+		# 8.47 ms, a missed refresh too. The real time between this node's calls instead
+		d = float(now_us - _prev_us) / 1e6
+	_prev_us = now_us
 	t += d
 	if _rs != null:
 		_rs.pull()
@@ -492,6 +518,8 @@ func _process(d: float) -> void:
 			elif a.begins_with("--cap="):
 				Settings.fps_limit = int(a.trim_prefix("--cap="))   # -1 = match display
 				Engine.max_fps = Settings.effective_max_fps()
+			elif a == "--uncap":
+				Engine.max_fps = 0                       # with --vsync=1: the swap chain alone paces (the game caps at the display's rate)
 			elif a == "--native":
 				Settings.native_output = true
 		if "--fullscreen" in OS.get_cmdline_user_args():
@@ -698,7 +726,8 @@ func _hitch_log(d: float) -> void:
 		_ev_ring.pop_front()
 	if d * 1000.0 > hitch_ms and _hitch_n < (2000 if _camps_run else 400):     # (a camps run teleports two dozen times)
 		_hitch_n += 1
-		print("HITCH t %.2f s %s %.1f ms:" % [t, phase if phase != "" else "settle", d * 1000.0])
+		print("HITCH t %.2f s %s %.1f ms (wall-clock second +%.3f s):" % [t, phase if phase != "" else "settle", d * 1000.0,
+			fmod(Time.get_unix_time_from_system(), 1.0)])
 		for e: Array in _ev_ring:
 			print("HITCH   f%d +%d -%d res %+d obj %+d mem %+d KB scripts %.1f delta %.1f %s" % [e[0], e[1], e[2], e[4], e[5], e[6], e[7], e[8], e[3]])
 
@@ -950,6 +979,13 @@ func _sample(d: float) -> void:
 	acc.frames = int(acc.get("frames", 0)) + 1
 	acc.time = float(acc.get("time", 0.0)) + d
 	ft.append(d)
+	if d > SLOW_S:
+		# a slow frame ending in the first 0.12 s of a wall-clock second: windowed, macOS's compositor holds the game's frame
+		# there, vsync on or off (an empty Godot project shows it too); full screen it is gone. "other" are the game's own.
+		if fmod(Time.get_unix_time_from_system(), 1.0) < 0.12:
+			acc.slow_tick = int(acc.get("slow_tick", 0)) + 1
+		else:
+			acc.slow_other = int(acc.get("slow_other", 0)) + 1
 	var rs := _rs.got if _rs != null else {}
 	acc.cpu = float(acc.get("cpu", 0.0)) + float(rs.get("cpu", 0.0))
 	acc.draws = int(acc.get("draws", 0)) + int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
@@ -967,6 +1003,9 @@ func _sample(d: float) -> void:
 		_blur = cam.get_node_or_null("MotionBlur") as Node3D if cam else null
 	if _blur and _blur.visible:
 		acc.blur = int(acc.get("blur", 0)) + 1
+
+
+const SLOW_S := 0.011                  ## a frame this long is counted slow (wall-tick or the game's own: _sample)
 
 
 ## Frame-time stats of `ft`: [fps, 1% low fps, p99 ms, worst ms, stddev ms, n>20ms, n>33ms]
@@ -1009,11 +1048,11 @@ func _report(label: String) -> Array:
 	var proc := float(acc.proc) / n * 1000.0
 	var phys := float(acc.phys) / n * 1000.0
 	var cpu := float(acc.cpu) / n
-	print("%s fps %6.1f  1%%low %6.1f  p99 %5.1f  worst %5.1f ms  sd %4.2f  >33ms %d  | scripts %5.2f physics(max/s) %5.2f render-cpu %5.2f rest(gpu) %5.2f ms | draws %4d (max %4d, shadow %d) objs %5d prims %7d (max %7d, shadow %d) | blur %d%% | canvas draws %d" % [
+	print("%s fps %6.1f  1%%low %6.1f  p99 %5.1f  worst %5.1f ms  sd %4.2f  >33ms %d  | scripts %5.2f physics(max/s) %5.2f render-cpu %5.2f rest(gpu) %5.2f ms | draws %4d (max %4d, shadow %d) objs %5d prims %7d (max %7d, shadow %d) | blur %d%% | canvas draws %d | slow>11ms: os-tick %d other %d" % [
 		label, st[0], st[1], st[2], st[3], st[4], st[6], proc, phys, cpu, maxf(0.0, frame_ms - proc - cpu),
 		int(float(acc.draws) / n), int(acc.max_draws), int(float(acc.get("sh_draws", 0)) / n), int(float(acc.objs) / n),
 		int(float(acc.prims) / n), int(acc.max_prims), int(float(acc.get("sh_prims", 0)) / n), roundi(100.0 * float(acc.get("blur", 0)) / n),
-		int(float(acc.get("cv_draws", 0)) / n)])
+		int(float(acc.get("cv_draws", 0)) / n), int(acc.get("slow_tick", 0)), int(acc.get("slow_other", 0))])
 	return [st[0], st[1], st[3], int(float(acc.draws) / n), int(float(acc.prims) / n), int(acc.max_draws), int(acc.max_prims), st[6]]
 
 
@@ -1029,10 +1068,45 @@ var yaw := 0.0
 
 func _start_path() -> void:
 	phase = "path"
+	_henge_legs()
 	leg = 0
 	acc = {}
 	ft = PackedFloat32Array()
 	_begin_leg()
+
+
+## The henge stair (landing, head, inside the gate) after the stair's foot: its points exist once the henge is built.
+func _henge_legs() -> void:
+	if ThornHenge.stair_pts.size() < 5 or route.any(func(e: Array) -> bool: return e[1] == "henge stair"):
+		return
+	for k in route.size():
+		if route[k][1] == "henge foot" and (k + 1 >= route.size() or route[k + 1][1] != "henge foot"):
+			var up: Array = []
+			for j in range(1, 5):
+				up.append([ThornHenge.stair_pts[j], "henge stair" if j < 4 else "henge"])
+			for j in up.size():
+				route.insert(k + 1 + j, up[j])
+			return
+
+
+## A stuck leg names what the wanderer is pressed against: every body within a metre of her, a metre ahead (physics window).
+func _stuck_report(at: Vector3, dir: Vector3) -> void:
+	var sp := Phys.try_space(p)
+	if sp == null:
+		return
+	var q := PhysicsShapeQueryParameters3D.new()
+	var ball := SphereShape3D.new()
+	ball.radius = 1.0
+	q.shape = ball
+	q.transform = Transform3D(Basis(), at + dir * 1.0 + Vector3(0, 0.9, 0))
+	q.exclude = [p.get_rid()]
+	var names := PackedStringArray()
+	for hit: Dictionary in sp.intersect_shape(q, 12):
+		var c: Object = hit.get("collider")
+		var nm := str(c.get_path()) if c is Node else str(c)
+		if not nm in names:
+			names.append(nm)
+	print("PATH stuck touches: %s" % (", ".join(names) if not names.is_empty() else "nothing (a step or a slope)"))
 
 
 ## The route's teleport grounds, found in the physics window once the Realm is done (physics on its own thread).
@@ -1104,6 +1178,8 @@ func _path_step(d: float) -> void:
 	leg_t += d
 	if leg_t > 14.0 or p.global_position.y < -14.0:
 		print("PATH stuck on leg %d (%s) at %s, skipping" % [leg, route[leg][1], p.global_position.snapped(Vector3.ONE * 0.1)])
+		var to := Vector3(dv.x, 0.0, dv.y).normalized()
+		Phys.at_tick(_stuck_report.bind(p.global_position, to))
 		leg += 1
 		_begin_leg()
 		return
@@ -1115,9 +1191,9 @@ func _path_step(d: float) -> void:
 	if settle > 0.0:
 		return
 	_sample(d)
-	for k in ["frames", "time", "cpu", "draws", "prims", "objs", "proc", "phys", "sh_draws", "sh_prims"]:
-		path_acc[k] = path_acc.get(k, 0) + acc[k] - (acc.get("_last_" + k, 0))
-		acc["_last_" + k] = acc[k]
+	for k in ["frames", "time", "cpu", "draws", "prims", "objs", "proc", "phys", "sh_draws", "sh_prims", "slow_tick", "slow_other"]:
+		path_acc[k] = path_acc.get(k, 0) + acc.get(k, 0) - (acc.get("_last_" + k, 0))
+		acc["_last_" + k] = acc.get(k, 0)
 	var pr := int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))
 	if pr > int(acc.get("peak", 0)):
 		acc.peak = pr
@@ -1134,6 +1210,12 @@ func _path_step(d: float) -> void:
 # --- feature attribution ---------------------------------------------------------------------------
 
 const ATTRIB_WIN := 2.0
+var _a_win := ATTRIB_WIN                ## --win=S: seconds per on/off window
+var _a_spike_ms := 0.0                  ## --spike=N: also count each window's frames over N ms (a periodic hitch's source)
+var _a_sp_on := 0
+var _a_sp_off := 0
+var _a_t_on := 0.0
+var _a_t_off := 0.0
 var feats: Array = []
 var fi := 0
 var a_phase := 0
@@ -1353,6 +1435,31 @@ func _features() -> Array:
 		out.append(["upscale fsr (vs bilinear)", func(on: bool) -> void:
 			vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if on else Viewport.SCALING_3D_MODE_BILINEAR])
 		out.append(["native rows (vs %.3f)" % sc, func(on: bool) -> void: vp.scaling_3d_scale = 1.0 if on else sc])
+	# --feat=proc_: each of the night's top-level parts with its processing off (shown as it is): which part's scripts send the
+	# renderer the work a periodic hitch is made of (--spike=N counts the slow frames in each window)
+	var proc_kids: Array = main.get_children().filter(func(n: Node) -> bool: return n != p and n.process_mode != Node.PROCESS_MODE_DISABLED)
+	var proc_modes: Array = proc_kids.map(func(n: Node) -> int: return int(n.process_mode))
+	out.append(["proc_all_but_player (%d)" % proc_kids.size(), func(on: bool) -> void:
+		for k in proc_kids.size():
+			if is_instance_valid(proc_kids[k]):
+				proc_kids[k].process_mode = proc_modes[k] if on else Node.PROCESS_MODE_DISABLED])
+	for k in proc_kids.size():
+		var pk: Node = proc_kids[k]
+		var pm: int = proc_modes[k]
+		out.append(["proc_" + String(pk.name), func(on: bool) -> void:
+			if is_instance_valid(pk):
+				pk.process_mode = pm if on else Node.PROCESS_MODE_DISABLED])
+	for nm: String in ["NightLife", "HUD", "Zone"]:
+		var host := main.get_node_or_null(nm)
+		if host == null:
+			continue
+		for ch: Node in host.get_children():
+			if ch.process_mode == Node.PROCESS_MODE_DISABLED:
+				continue
+			var cm := ch.process_mode
+			out.append(["proc_%s/%s" % [nm, ch.name], func(on: bool) -> void:
+				if is_instance_valid(ch):
+					ch.process_mode = cm if on else Node.PROCESS_MODE_DISABLED])
 	# the Living Night's systems, one at a time (--feat=nl_): processing off and hidden, then back (21 Nov: what the setting costs)
 	var nl := main.get_node_or_null("NightLife")
 	if nl != null:
@@ -1398,9 +1505,17 @@ func _attrib_step(d: float) -> void:
 		acc.f0 = Engine.get_frames_drawn()
 	acc.frames = int(acc.get("frames", 0)) + 1
 	acc.time = float(acc.get("time", 0.0)) + d
-	if float(acc.time) < ATTRIB_WIN:
+	if _a_spike_ms > 0.0 and d * 1000.0 > _a_spike_ms:
+		acc.spikes = int(acc.get("spikes", 0)) + 1
+	if float(acc.time) < _a_win:
 		return
 	var ms := float(acc.time) / float(acc.frames) * 1000.0
+	if a_phase % 2 == 0:
+		_a_sp_on += int(acc.get("spikes", 0))
+		_a_t_on += float(acc.time)
+	else:
+		_a_sp_off += int(acc.get("spikes", 0))
+		_a_t_off += float(acc.time)
 	var f: Array = feats[fi]
 	print("PERFWIN %s|%s|%s %d %d" % [points[i][0], String(f[0]).replace(" ", "_"), "on" if a_phase % 2 == 0 else "off", int(acc.f0), Engine.get_frames_drawn()])
 	acc = {}
@@ -1421,6 +1536,12 @@ func _attrib_step(d: float) -> void:
 	_a_pairs.sort()
 	print("ATTRIB %-26s on %6.2f ms  off %6.2f ms  cost %+6.2f ms  (median pair %+.2f of %d)" % [f[0], a_on / float(a_reps), a_off / float(a_reps),
 		(a_on - a_off) / float(a_reps), _a_pairs[_a_pairs.size() / 2], _a_pairs.size()])
+	if _a_spike_ms > 0.0:
+		print("ATTRIB %-26s frames over %.0f ms: on %.2f/s  off %.2f/s" % [f[0], _a_spike_ms, _a_sp_on / maxf(0.01, _a_t_on), _a_sp_off / maxf(0.01, _a_t_off)])
+	_a_sp_on = 0
+	_a_sp_off = 0
+	_a_t_on = 0.0
+	_a_t_off = 0.0
 	_a_pairs.clear()
 	fi += 1
 	a_phase = 0
