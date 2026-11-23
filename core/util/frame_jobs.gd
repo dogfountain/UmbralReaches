@@ -104,6 +104,9 @@ func _process(d: float) -> void:
 			# the pool takes every job but the heaviest, which this thread runs meanwhile (instead of idling in the join);
 			# as many threads as those jobs, up to the performance cores beside this one (12 here: 8 performance, 4
 			# efficiency; GDScript on an efficiency core runs slower than here, and every idle thread woken costs its wake-up)
+			# (risk: a high-priority group still queues behind pool tasks already running on every thread, and the join
+			# below waits for it on the main thread. The long synthesis / bake workers are single tasks, each holding one
+			# thread and ending early on their stop flags, so a few threads stay free for this group.)
 			var task := WorkerThreadPool.add_group_task(_run_rest, n - 1, mini(n - 1, _threads), true, "frame jobs")
 			_run(_imax)
 			WorkerThreadPool.wait_for_group_task_completion(task)
