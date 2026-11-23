@@ -42,7 +42,9 @@ func _process(delta: float) -> void:
 		return
 	if mode == "watch" and int(t) != int(t - delta):
 		var map := (main as Node3D).get_world_3d().navigation_map
-		print("QUIT_PROBE t %.0f s after the Realm: nav map iteration %d, regions %d" % [t - done_t, NavigationServer3D.map_get_iteration_id(map), NavigationServer3D.map_get_regions(map).size()])
+		print("QUIT_PROBE t %.0f s after the Realm: nav map iteration %d, regions %d, objects %d, nodes %d" % [t - done_t, NavigationServer3D.map_get_iteration_id(map), NavigationServer3D.map_get_regions(map).size(), Performance.get_monitor(Performance.OBJECT_COUNT), Performance.get_monitor(Performance.OBJECT_NODE_COUNT)])
+		if int(t - done_t) == 3:
+			_drop_named()
 	if t - done_t < wait_s:
 		return
 	if mode == "free":
@@ -84,3 +86,17 @@ func _free_first() -> void:
 		print("QUIT_PROBE frame %d after the free: %d ms" % [i, Time.get_ticks_msec() - f0])
 	print("QUIT_PROBE quit at %.3f (mode 'free')" % Time.get_unix_time_from_system())
 	get_tree().quit()
+
+
+## --drop=A,B (with --mode=watch): free the night's nodes of those names (anywhere under it) 3 s in, to see which
+## part a growth stops with. --list prints the night's top-level children.
+func _drop_named() -> void:
+	for a in OS.get_cmdline_user_args():
+		if a == "--list":
+			print("QUIT_PROBE children: ", main.get_children().map(func(c: Node) -> String: return c.name))
+		if a.begins_with("--drop="):
+			for nm in a.trim_prefix("--drop=").split(","):
+				var n := main.find_child(nm, true, false)
+				print("QUIT_PROBE drop %s: %s" % [nm, n != null])
+				if n:
+					n.queue_free()

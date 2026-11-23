@@ -42,6 +42,7 @@ extends Node
 ##                                   the time: every processing node's priority is renumbered by subtree (order kept
 ##                                   exactly: old priority first, then tree order) and a stamp runs between subtrees
 ##                                   --probe-ms=N: name the subtrees of every frame whose scripts run over N ms (default 8)
+##   --mem=N                         every N s: "MEMWATCH" heap, objects, nodes, orphans, resources, video memory
 ##   --loading                       run the real loading screen (build + shader warm-up) first
 ##   --moments / --psolog / --clean-quit   play moments (zz/perf_moments.gd); name each in-play compile (zz/pso_watch.gd);
 ##                                   quit like a player at the end (the engine saves its pipeline cache), not a kill
@@ -57,6 +58,8 @@ extends Node
 const SECONDS := 4.0
 const RiftCrossing := preload("res://core/world/realm/rift/crossing.gd")
 const RealmLand := preload("res://core/world/realm/realm_land.gd")
+var _mem_every := 0.0                 ## --mem=N: every N s of play, the heap, objects, nodes, orphans and video memory (growth)
+var _mem_next := 0.0
 var _stand := SECONDS                 ## --seconds=N: stand this long at each view (a native profiler's sample)
 const SETTLE := 1.2
 var points := []
@@ -192,6 +195,9 @@ func _ready() -> void:
 		get_tree().node_added.connect(_ev_added)
 		get_tree().node_removed.connect(_ev_removed)
 	blame = "--blame" in args
+	for a in args:
+		if a.begins_with("--mem="):
+			_mem_every = float(a.trim_prefix("--mem="))
 	do_points = not ("--path-only" in args)
 	do_path = not ("--points-only" in args) and not blame
 	points = realm_points
@@ -440,6 +446,12 @@ func _process(d: float) -> void:
 		return
 	if not main.has_meta("realm_done"):
 		return
+	if _mem_every > 0.0 and t >= _mem_next:
+		_mem_next = t + _mem_every
+		print("MEMWATCH t %.0f s: heap %.0f MB, objects %d, nodes %d, orphans %d, resources %d, video %.0f MB" % [t,
+			Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0, Performance.get_monitor(Performance.OBJECT_COUNT),
+			Performance.get_monitor(Performance.OBJECT_NODE_COUNT), Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT),
+			Performance.get_monitor(Performance.OBJECT_RESOURCE_COUNT), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED) / 1048576.0])
 	if load_ms > 0 and not (_moments != null and _moments.map_open):
 		_unpause()
 		# the dark is not what is measured: a long stand away from light hollowed the wanderer mid-tour (19 Nov, at the
