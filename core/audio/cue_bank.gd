@@ -162,6 +162,7 @@ static var _streams := {}               ## id -> AudioStreamWAV
 static var _mutex := Mutex.new()
 static var _task := -1
 static var _done := false
+static var _stop := false               ## set by release() before it waits: the worker ends after the cue it is on
 
 
 static func ids() -> Array:
@@ -191,6 +192,8 @@ static func takes_of(id: String) -> int:
 static func warm() -> void:
 	if _task >= 0 or _done:
 		return
+	FamilyVoices.recipes()                      # built here, on the main thread, before the worker reads it through ids()
+	_stop = false
 	_task = WorkerThreadPool.add_task(_work, false, "cue_bank")
 
 
@@ -206,7 +209,9 @@ static func ready() -> bool:
 
 static func release() -> void:
 	if _task >= 0:
+		_stop = true
 		WorkerThreadPool.wait_for_task_completion(_task)
+	_stop = false
 	_task = -1
 	_done = false
 	_mutex.lock()
@@ -223,6 +228,8 @@ static func _key(id: String, take: int) -> String:
 static func _work() -> void:
 	for id: String in ids():
 		for take in takes_of(id):
+			if _stop:
+				return                              # stopped: _done stays false, so a later warm() starts again
 			var key := _key(id, take)
 			var data: Variant = GenCache.load_var(key, SELF)
 			var bytes: PackedByteArray
@@ -230,6 +237,8 @@ static func _work() -> void:
 				bytes = data
 			else:
 				bytes = Kit.encode(render(id, take))
+				if _stop:
+					return
 				GenCache.save_var(key, SELF, bytes)
 			_mutex.lock()
 			_bytes["%s#%d" % [id, take]] = bytes
