@@ -14,6 +14,7 @@ extends Node3D
 ## step under way. One 4 Hz distance check, and only while a trail is under way: no scans of the tree.
 ## Load by path: const VerbWorld := preload("res://core/story/verb_world.gd")
 
+const TickPhase := preload("res://core/util/tick_phase.gd")
 const Book := preload("res://core/story/quest_book.gd")
 const Chains := preload("res://core/story/quest_chains.gd")
 const QProps := preload("res://core/story/quest_props.gd")
@@ -74,6 +75,7 @@ static func clue_keys(id: String, si: int) -> Array[String]:
 # --- runtime -----------------------------------------------------------------------------------------
 
 func _ready() -> void:
+	_t = TickPhase.first(self, 0.25)
 	add_to_group("quest_verbs")
 	for id: String in Chains.ORDER:
 		var qd: Dictionary = Chains.QUESTS[id]
@@ -261,7 +263,7 @@ func _process(delta: float) -> void:
 	_t -= delta
 	if _t > 0.0:
 		return
-	_t = 0.25
+	_t = TickPhase.next(_t, 0.25)
 	var pl := get_tree().get_first_node_in_group(Groups.PLAYER) as Node3D
 	if pl == null:
 		return

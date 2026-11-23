@@ -9,6 +9,7 @@ extends Node3D
 ## Read-only for other systems: this node is "Wildlife" under the zone root, meta "weather" holds the
 ## Weather node (state {mist, rain, wind, thunder}, front, `thundered` signal).
 
+const TickCtx := preload("res://core/life/wildlife/tick_ctx.gd")
 const TickPhase := preload("res://core/util/tick_phase.gd")
 const LifeKit := preload("res://core/life/wildlife/life_kit.gd")
 const LifePlace := preload("res://core/life/wildlife/life_place.gd")
@@ -61,6 +62,7 @@ var _rng3 := RandomNumberGenerator.new()   ## the Marches' and the downs' placem
 var _frame := 0
 var _enemy_t := 0.0
 var _enemies: Array[Vector3] = []
+var _ctx := {}
 var _last_player := Vector3.INF
 var _player_speed := 0.0
 var _acc := PackedFloat32Array()         ## per group (index in `groups`): accumulated dt (far groups)
@@ -77,7 +79,7 @@ var _kacc := PackedFloat32Array()       ## this frame's script time per kind (fo
 var _kgl := PackedFloat32Array()        ## ...of which gliding (kind_glide_us)
 var kind_glide_us := {}                 ## the part of kind_us spent redrawing between ticks
 var _herd := PackedByteArray()          ## per group: 1 if it carries its node with it (herds)
-var _oss_t := 1.0
+var _oss_t := 0.37
 var _oss_wait := -1.0
 var _perf_acc := 0.0
 var _perf_n := 0
@@ -700,7 +702,7 @@ func _rats_step(dt: float) -> void:
 	_oss_t -= dt
 	if _oss_t > 0.0:
 		return
-	_oss_t = 1.0
+	_oss_t = TickPhase.next(_oss_t, 1.0)
 	var area := root.get_node_or_null("Area_ossuary") as Node3D
 	if area == null:
 		if rats != null:
@@ -783,8 +785,7 @@ func _process(dt: float) -> void:
 			if n3 != null and n3.is_inside_tree() and n3.global_position.distance_to(cp) < 130.0:
 				_enemies.append(n3.global_position)
 		_fireflies_danger()
-	var ctx := {"cam": cp, "player": pp, "player_speed": _player_speed, "enemies": _enemies, "time": _time,
-		"dt": dt, "weather": weather.state, "quiet": quiet or tide, "tide": tide}
+	var ctx := TickCtx.fill(_ctx, cp, pp, _player_speed, _enemies, _time, dt, weather.state, quiet or tide, tide)
 	# which groups are within their reach: a full pass 5 times a second (or at once after a jump of
 	# the camera); every frame only those are visited
 	_scan_t -= dt
@@ -987,14 +988,14 @@ func _cache_groups() -> void:
 			_acc[k] = -0.1 * fposmod(float(k) * 0.618034, 1.0)
 
 
-var _wx_t := 0.0
+var _wx_t := 0.09
 
 
 func _weather_uniforms() -> void:
 	_wx_t -= get_process_delta_time()
 	if _wx_t > 0.0:
 		return
-	_wx_t = 0.25
+	_wx_t = TickPhase.next(_wx_t, 0.25)
 	var wx: Dictionary = weather.state
 	var rain := float(wx.rain)
 	var wind := float(weather.gust)

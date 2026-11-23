@@ -152,6 +152,12 @@ func _exit_tree() -> void:
 	LightGrid.unregister(self)
 
 
+## The lantern model read and decoded on a worker when the skill is made at load, so the first cast does not stall on it.
+static func prefetch() -> void:
+	if _lantern_scene == null and ResourceLoader.exists(LANTERN_GLB):
+		ResourceLoader.load_threaded_request(LANTERN_GLB)
+
+
 static func _ensure_shared() -> void:
 	if _ring_mesh != null:
 		return

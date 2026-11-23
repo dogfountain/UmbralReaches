@@ -3,6 +3,7 @@ extends CharacterBody3D
 ## Violet bolt from the staff. Flies until it hits the world or a shade, then bursts.
 
 const CastFx := preload("res://core/vfx/cast_fx.gd")
+const FoeIndex := preload("res://core/enemy/foe_index.gd")
 const SPEED := 28.0
 const LIFE := 2.6
 const BLAST := 1.2
@@ -796,18 +797,16 @@ func _steer(delta: float) -> void:
 		_seek_scan = 4
 		_seek_target = null
 		var best := 0.94
-		for node in get_tree().get_nodes_in_group(Groups.ENEMY):
+		for node in FoeIndex.around(get_tree(), global_position, 26.0):
 			var e := node as Enemy
 			if e == null or not e.is_alive() or _hit_ids.has(e.get_instance_id()):
 				continue
 			var to := e.global_position + Vector3.UP * (e.hp_bar_y * 0.5) - global_position
 			var d := to.length()
-			if d < 0.5 or d > 26.0:
+			if d < 0.5 or d > 26.0 or (to / d).dot(direction) <= best:
 				continue
-			var dt := (to / d).dot(direction)
-			if dt > best:
-				best = dt
-				_seek_target = e
+			best = (to / d).dot(direction)
+			_seek_target = e
 	if _seek_target == null or not is_instance_valid(_seek_target):
 		return
 	var want := (_seek_target.global_position + Vector3.UP * (float(_seek_target.get("hp_bar_y")) * 0.5) - global_position).normalized()

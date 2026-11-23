@@ -18,6 +18,7 @@ extends Node3D
 ## draw in the sky layer (sky_fx shaders: behind everything, past the 82 m far plane).
 ## Fronts are deterministic per session seed; `force()` / `speed` are for tests.
 
+const TickPhase := preload("res://core/util/tick_phase.gd")
 signal thundered(at: Vector3)
 
 const RL := preload("res://core/world/realm/realm_land.gd")
@@ -94,7 +95,7 @@ var _t := 0.0
 var _applied := {"fog_depth_begin": 0.0, "volumetric_fog_density": 0.0, "ambient_light_energy": 0.0, "fog_height_density": 0.0}
 var _roof := false
 var _cam_was := Vector3(INF, INF, INF)
-var _roof_t := 0.0
+var _roof_t := 0.11
 var _under := 0.0                ## 0..1: the camera is underground (the crypt, the pit hall at y -32): no weather, no ground haze
 var _indoor := 0.0               ## 0..1: the camera is in a warm room (Interiors): warm low ambient, thin fog
 var _cold_room := 0.0            ## 0..1: in a cold one (a crypt): only the haze thins
@@ -134,8 +135,8 @@ var _rumble_dist := 0.0
 var _rumble_emit := false
 var _beds := {}                 ## rain_open, rain_leaves, rain_roof, rain_water, wind -> AudioStreamPlayer
 var _rumble: AudioStreamPlayer3D
-var _cover_t := 0.0
-var _biome_t := 0.0
+var _cover_t := 0.21
+var _biome_t := 0.53
 var _foliage: Array[Dictionary] = []    ## {mat, sway, flutter}
 var _sway_t := 0.0
 
@@ -276,7 +277,7 @@ func _roofed(cam: Camera3D, delta: float) -> bool:
 	_roof_t -= delta
 	if _roof_t > 0.0:
 		return _roof
-	_roof_t = 0.25
+	_roof_t = TickPhase.next(_roof_t, 0.25)
 	_roof = cam != null and cam.global_position.y < RL.height_at(cam.global_position.x, cam.global_position.z) - 4.0
 	# the Ossuary's open pit is carved into the land, so it is not "under" by the rule above, but its floor lies 25-33 m down
 	# where the ground haze is a wall of fog (map audit, 18 Nov: the pit's far face a pale wall): its air is the crypt's
@@ -955,7 +956,7 @@ func _follow(cam: Camera3D, dt: float) -> void:
 	fwd = fwd.normalized() if fwd.length() > 0.01 else Vector3.FORWARD
 	_cover_t -= dt
 	if _cover_t <= 0.0:
-		_cover_t = 0.4
+		_cover_t = TickPhase.next(_cover_t, 0.4)
 		Phys.at_tick(_cover_look)                # its ray on the physics tick (single-threaded, at once)
 	_veil_step(cp, dt)
 	_rain.global_position = cp + fwd * 7.0 + Vector3(0, 10, 0)
@@ -985,7 +986,7 @@ func _follow(cam: Camera3D, dt: float) -> void:
 			(_debris.process_material as ParticleProcessMaterial).direction = dd
 	_biome_t -= dt
 	if _biome_t <= 0.0:
-		_biome_t = 1.0
+		_biome_t = TickPhase.next(_biome_t, 1.0)
 		var biome := RealmLayout.biome_at(cp.x, cp.z)
 		match biome:
 			"oldforest", "glade": _debris_mat.albedo_color = Color(0.42, 0.3, 0.16)

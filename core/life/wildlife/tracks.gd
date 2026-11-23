@@ -6,6 +6,7 @@ extends MultiMeshInstance3D
 ## signs a fixed block at the start. The buffer is written at most 4 times a second.
 ## Owned by the director ("Tracks"); groups call `print_at()`. Load by path (no class_name).
 
+const TickPhase := preload("res://core/util/tick_phase.gd")
 const RL := preload("res://core/world/realm/realm_land.gd")
 const SH := preload("res://core/life/wildlife/track.gdshader")
 
@@ -25,6 +26,7 @@ var _rain := -1.0
 
 
 func _init() -> void:
+	_t = TickPhase.first(self, 0.25)
 	name = "Tracks"
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -96,7 +98,7 @@ func step(dt: float, rain: float) -> void:
 	_t -= dt
 	if _t > 0.0:
 		return
-	_t = 0.25
+	_t = TickPhase.next(_t, 0.25)
 	_mat.set_shader_parameter("now", now)
 	var r := snappedf(rain, 0.05)
 	if r != _rain:

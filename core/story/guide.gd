@@ -20,6 +20,7 @@ extends Node
 ##     person per step, one every BARK_GAP seconds); "Which way?" is in their conversations (village_talk.gd).
 ## Load by path (no class_name): const Guide := preload("res://core/story/guide.gd")
 
+const TickPhase := preload("res://core/util/tick_phase.gd")
 const QuestDB := preload("res://core/story/quest_db.gd")
 const QuestMarkers := preload("res://core/story/quest_markers.gd")
 const Book := preload("res://core/story/quest_book.gd")
@@ -58,6 +59,7 @@ var said: Array[String] = []                       ## the calls made (tests)
 
 
 func _ready() -> void:
+	_poll = TickPhase.first(self, 0.25)
 	name = "Guide"
 	add_to_group("guide")
 	_story = get_parent()
@@ -130,7 +132,7 @@ func _process(delta: float) -> void:
 		_find()
 	_poll -= delta
 	if _poll <= 0.0:
-		_poll = 0.25
+		_poll = TickPhase.next(_poll, 0.25)
 		_update()
 	if not on:
 		return                                     # the step is kept for the tracker; the teaching is over

@@ -17,7 +17,7 @@ func _on_boss_slain(id: String) -> void:
 	if id == "thornwarden" and not Travel.relics.has("thorn"):
 		Travel.relics["thorn"] = &"splinter"          # the Thorn Heart arrives attuned to Splinter
 	Travel.give("grave_ash", ItemDB.ASH_PER_BOSS, false)
-	Travel.save_game()
+	Travel.save_next()
 
 
 func _on_enemy_killed(e: Node) -> void:

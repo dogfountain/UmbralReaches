@@ -32,6 +32,8 @@ var _art := ""
 var _dist := 0.0
 var _font: Font
 var _t := 0.0
+var _loading := false
+var _load_t := 0.0
 var _drawn := 0.0
 var _pt := Vector3.INF                      ## the world point the mark is drawn over
 var _next := Vector3.INF                    ## the point it is moving to (after a dip)
@@ -67,8 +69,12 @@ func _process(delta: float) -> void:
 	var trail := _trail
 	var cam := get_viewport().get_camera_3d()
 	var p := _pl
-	var zone := tree.current_scene
-	var hidden := tree.paused or (zone != null and zone.get_node_or_null(^"LoadingScreen") != null) or (trail != null and trail.quiet)
+	_load_t -= delta
+	if _load_t <= 0.0:                     # the loading screen comes and goes in seconds: a look four times a second
+		_load_t = 0.25
+		var zone := tree.current_scene
+		_loading = zone != null and zone.has_node(^"LoadingScreen")
+	var hidden := tree.paused or _loading or (trail != null and trail.quiet)
 	if tr != null and cam != null and p != null and not hidden and p.lock_target() == null:
 		var st := tr.current()
 		var t: Vector3 = st.get("target", Vector3.INF)

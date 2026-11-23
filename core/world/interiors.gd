@@ -7,6 +7,7 @@ extends RefCounted
 ## A cold room (`warm` false: a crypt, a cellar) keeps its cold ambient and only loses the haze.
 ## Also builds a room's lights, so every interior is lit the same way (a hearth glow, candle pools, a soft fill).
 
+const TickPhase := preload("res://core/util/tick_phase.gd")
 const Hearth := preload("res://core/world/realm/cottage_hearth.gd")
 
 const FILL := Color(0.80, 0.72, 0.64)       ## the indoor ambient: a soft warm-neutral bounce; the fire and lamps carry the colour (a hot fill turned plaster flat orange)
@@ -206,7 +207,7 @@ class Flicker extends Node:
 	var clock := PackedFloat64Array()
 	var reach2 := PackedFloat64Array()        ## the light's fade end (+ a margin), squared; INF: never fades
 	var _near := PackedInt32Array()           ## the lights within reach of the camera, looked for 4 times a second
-	var _scan := 0.0
+	var _scan := 0.07
 
 	## Flicker `l` about `b` by `amount`, driven by the one driver of the scene the light is in (the
 	## top node under the root that holds it: it goes when that scene goes).
@@ -263,7 +264,7 @@ class Flicker extends Node:
 	func _process(delta: float) -> void:
 		_scan -= delta
 		if _scan <= 0.0:
-			_scan = 0.25
+			_scan = TickPhase.next(_scan, 0.25)
 			_rescan()
 		for i in _near:
 			var l: Variant = lights[i]

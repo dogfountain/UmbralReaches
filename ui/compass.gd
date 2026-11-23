@@ -30,7 +30,10 @@ var _font: Font
 var _scan := 0.0
 var _marks: Array[Dictionary] = []       ## CompassFeed.gather(): {pos, kind, col, d, range, ...}
 var _alpha := 0.0
-var _sig: Array = []
+var _sig := Vector4i.ZERO
+var _sig_alpha := -1.0
+var _loading := false
+var _load_t := 0.0
 var _dirty := true
 
 
@@ -60,8 +63,12 @@ var _strip: HudBake
 
 
 func _process(delta: float) -> void:
-	var zone := get_tree().current_scene
-	var hidden := get_tree().paused or (zone != null and zone.get_node_or_null("LoadingScreen") != null)
+	_load_t -= delta
+	if _load_t <= 0.0:                     # the loading screen comes and goes in seconds: a look four times a second
+		_load_t = 0.25
+		var zone := get_tree().current_scene
+		_loading = zone != null and zone.has_node(^"LoadingScreen")
+	var hidden := get_tree().paused or _loading
 	_alpha = move_toward(_alpha, 0.0 if hidden else 1.0, delta * 4.0)
 	_scan -= delta
 	if _scan <= 0.0:
@@ -71,11 +78,13 @@ func _process(delta: float) -> void:
 	# redraw when the picture moves: the heading turned, the eye moved (the distance numbers), the marks
 	# were re-read, or the strip fades. An invisible, settled compass is not a picture.
 	var cam := get_viewport().get_camera_3d()
-	var sig: Array = []
+	var sig := Vector4i.ZERO
+	var alpha := _alpha
 	if cam != null:
 		var f := -cam.global_basis.z
-		sig = [snappedf(atan2(f.x, -f.z), 0.0005), snappedf(cam.global_position.x, 0.5), snappedf(cam.global_position.z, 0.5), _alpha]
-	if _dirty or sig != _sig:
+		sig = Vector4i(roundi(atan2(f.x, -f.z) * 2000.0), roundi(cam.global_position.x * 2.0), roundi(cam.global_position.z * 2.0), 1)
+	if _dirty or sig != _sig or alpha != _sig_alpha:
+		_sig_alpha = alpha
 		_sig = sig
 		_dirty = false
 		queue_redraw()

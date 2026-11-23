@@ -12,6 +12,7 @@ extends Node3D
 ##   overlays   a wave at the wanderer, a nod to a passer-by, applied on top of any act and eased in and out.
 ## Built once, at start-up (the mesh is a GenCache hit or built behind the loading cover), never mid-play.
 
+const TickPhase := preload("res://core/util/tick_phase.gd")
 const Rig := preload("res://core/life/village/villager_rig.gd")
 const Life := preload("res://core/npc/npc_life.gd")
 const Poses := preload("res://core/life/folk/folk_poses.gd")
@@ -88,6 +89,7 @@ func setup(p_id: String, p_role: String, p_look: Dictionary, p_ctx: Dictionary) 
 ## person the stage built kept stepping (every fourth frame, unseen) until the stage first woke and slept it (34 at the
 ## spawn; Living Night costs, 21 Nov). Asleep until woken.
 func _ready() -> void:
+	_gy_t = TickPhase.first(self, 0.25)
 	set_process(awake and not held)
 
 
@@ -232,7 +234,7 @@ func _ground(dt: float) -> void:
 	_gy_t -= dt
 	var gp := global_position
 	if _gy_t <= 0.0:
-		_gy_t = 0.25
+		_gy_t = TickPhase.next(_gy_t, 0.25)
 		if _step_xz != Vector2.INF:            # the ray reads where the walk took him
 			gp = Vector3(_step_xz.x, gp.y, _step_xz.y)
 			global_position = gp

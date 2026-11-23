@@ -16,6 +16,7 @@ extends Node
 ## r33 progression: the level / XP bar contract (signals xp_changed, leveled_up; xp_info()) and the
 ## XP rules (by foe, discovery, rested XP) are documented in level.gd.
 
+const TickPhase := preload("res://core/util/tick_phase.gd")
 const HearthDB := preload("res://core/life/progression/hearth_db.gd")
 const Access := preload("res://ui/access.gd")
 const PathsDB := preload("res://core/life/progression/paths_db.gd")
@@ -48,6 +49,7 @@ const ARM_R := 40.0
 
 
 func _ready() -> void:
+	_reach_t = TickPhase.first(self, 1.0)
 	name = "Hearth"
 	add_to_group("hearth")
 	_ensure()
@@ -177,7 +179,7 @@ func step(dt: float) -> void:
 		_homes = homes
 	_reach_t -= dt
 	if _reach_t <= 0.0:
-		_reach_t = 1.0
+		_reach_t = TickPhase.next(_reach_t, 1.0)
 		apply_reach()
 	if _dirty:
 		_dirty = false
@@ -287,7 +289,7 @@ func take_path(id: String) -> String:
 		return why
 	(ps().paths as Dictionary)[id] = 1
 	_refresh()
-	Travel.save_game()
+	Travel.save_next()
 	return ""
 
 
@@ -313,7 +315,7 @@ func unremember(at_home_fire: bool) -> String:
 	_spend(unremember_cost())
 	ps()["paths"] = {}
 	_refresh()
-	Travel.save_game()
+	Travel.save_next()
 	return ""
 
 
@@ -358,7 +360,7 @@ func raise(at_home_fire: bool) -> String:
 	_sync_flags()
 	_refresh()
 	apply_reach()
-	Travel.save_game()
+	Travel.save_next()
 	var svc: Dictionary = HearthDB.SERVICES.get(String(nx.get("opens", "")), {})
 	Events.toast.emit("The Hearthfire: %s. %s" % [String(nx.name).to_upper(), String(nx.text)])
 	if not svc.is_empty():
@@ -435,7 +437,7 @@ func tithe(id: String, at_home_fire: bool) -> String:
 		h["ward_night"] = _night()
 		Events.toast.emit("The night-ward takes: +15 Gloom held, Gloom gathers 8% slower, the Lantern Ward burns 2 s longer, until the night ends.")
 	_refresh()
-	Travel.save_game()
+	Travel.save_next()
 	return ""
 
 
@@ -473,7 +475,7 @@ func buy_work(id: String) -> String:
 	(hs().works as Dictionary)[id] = true
 	_refresh()
 	apply_reach()
-	Travel.save_game()
+	Travel.save_next()
 	return ""
 
 
@@ -665,7 +667,7 @@ func hang_bells() -> String:
 		return why
 	_spend(BELLS_PRICE)
 	(hs().works as Dictionary)["bells"] = true
-	Travel.save_game()
+	Travel.save_next()
 	Events.toast.emit("Brannoc's hand-bells hang at every kindled fire. Ring one to walk to another.")
 	return ""
 

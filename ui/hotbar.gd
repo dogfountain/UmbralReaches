@@ -38,7 +38,7 @@ var _body: Font
 var _t := 0.0
 var _was_ready := PackedByteArray()
 var _vis: Array[int] = []      ## slots drawn: a slot still sealed (nothing taught for it yet) is not drawn at all
-var _sig := ""                ## slot ids last drawn: a new loadout shows the names again
+var _sig := 0                 ## hash of the slot ids last drawn (0 before the first): a new loadout shows the names again
 var _ready_pulse := PackedFloat32Array()
 
 
@@ -83,11 +83,11 @@ func _process(delta: float) -> void:
 		_was_ready.fill(1)
 		offset_top = -(SLOT + NAME_ROW + 24.0 + 36.0)
 		offset_bottom = -36.0             # the plate's foot
-	var sig := ""
+	var sig := 17
 	var vis: Array[int] = []
 	for i in _book.slots.size():
 		var sl := _book.slots[i]
-		sig += String(sl.id) + "," if sl != null else "-,"
+		sig = sig * 31 + (hash(sl.id) if sl != null else 3)
 		if sl != null and sl.id != &"sealed":
 			vis.append(i)
 	if vis != _vis:
@@ -97,7 +97,7 @@ func _process(delta: float) -> void:
 		offset_right = w * 0.5
 		_span = w + STRIP_PAD * 2.0
 	if sig != _sig:
-		if _sig != "":
+		if _sig != 0:
 			_t = 0.0                     # swapped at a fire: say what is where again
 		_sig = sig
 	for i in _book.slots.size():
@@ -124,9 +124,10 @@ func _process(delta: float) -> void:
 		_idle = 0.1
 		_live_at = now
 		_live.queue_redraw()
-	var plate := "%s|%s" % [sig, get_viewport_rect().size]
-	if plate != _shown_sig:
-		_shown_sig = plate
+	var vp := get_viewport_rect().size
+	if sig != _shown_sig or vp != _shown_vp:
+		_shown_sig = sig
+		_shown_vp = vp
 		if _slot_ci.size() != _vis.size() or _slot_ci.any(func(c: Control) -> bool: return not _vis.has(int(c.get_meta(&"slot")))):
 			_sync_slot_items()
 		queue_redraw()
@@ -138,13 +139,13 @@ func _process(delta: float) -> void:
 		_static_idle = 0.5 / float(_slot_ci.size())
 		_refresh_vi = (_refresh_vi + 1) % _slot_ci.size()
 		refresh_vi = _refresh_vi
-	var name_a := snappedf(_name_a(), 0.01)
+	var name_a := roundi(_name_a() * 100.0)
 	for vi in _slot_ci.size():
 		var c := _slot_ci[vi]
 		var i := int(c.get_meta(&"slot"))
 		c.position = _slot_origin(vi, i) + SLOT_BOX.position
-		var ss := "%s|%s|%s|%s" % [sig, _book.key_label(i), _book.cooldown_left(i) <= 0.0, name_a]
-		if vi == refresh_vi or ss != String(c.get_meta(&"sig", "")):
+		var ss := ((sig * 31 + hash(_book.key_label(i))) * 31 + name_a) * 2 + (1 if _book.cooldown_left(i) <= 0.0 else 0)
+		if vi == refresh_vi or ss != int(c.get_meta(&"sig", 0)):
 			c.set_meta(&"sig", ss)
 			(c as HudBake).rebake()
 	if (String(DB.get_mod("core", "")) != "" or _gem_drawn) and FramePace.due(_gem_at, 1):
@@ -160,7 +161,8 @@ var _gem_at := 0
 var _idle := 0.0
 var _static_idle := 0.0
 var _refresh_vi := -1            ## the slot the catch-all refresh looked at last
-var _shown_sig := ""
+var _shown_sig := 0
+var _shown_vp := Vector2.ZERO
 
 
 ## How bright the names under the slots are (bright after a new loadout, settling quieter over two seconds).
@@ -199,7 +201,7 @@ func _draw_slot(ci: CanvasItem, i: int) -> void:
 	if i >= _book.slots.size() or _book.slots[i] == null:
 		return
 	var s := _book.slots[i]
-	var name_a := snappedf(_name_a(), 0.01)          # (the step the slot is baked again at)
+	var name_a := roundi(_name_a() * 100.0)          # (the step the slot is baked again at)
 	var name_pt := _name_pt()
 	var o := Vector2.ZERO
 	var r := Rect2(o, Vector2(SLOT, SLOT))

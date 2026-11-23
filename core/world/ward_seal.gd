@@ -6,6 +6,7 @@ extends Node3D
 ##
 ## Looks: "bone" = a portcullis of femur bars; "thorn" = a woven bramble; "light" = a runed veil.
 
+const TickPhase := preload("res://core/util/tick_phase.gd")
 @export var seal_id := ""
 @export var size := Vector2(2.4, 3.0)          ## opening width, height (metres)
 @export var look := "light"
@@ -62,6 +63,7 @@ static func make_arena_gate(host: Node3D, id: String, at: Vector3, facing: Vecto
 
 
 func _ready() -> void:
+	_poll = TickPhase.first(self, 0.3)
 	if not arena_only:
 		add_to_group(&"ward_seal")
 	_body = StaticBody3D.new()
@@ -134,7 +136,7 @@ func _process(delta: float) -> void:
 	_poll -= delta
 	if _poll > 0.0:
 		return
-	_poll = 0.3
+	_poll = TickPhase.next(_poll, 0.3)
 	var p := get_tree().get_first_node_in_group(Groups.PLAYER) as Node3D
 	if p == null or p.global_position.distance_to(global_position) > 7.0:
 		return

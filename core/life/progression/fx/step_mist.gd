@@ -3,6 +3,7 @@ extends Node3D
 ## for `life` seconds; foes standing in it are slowed by half. A few smoke cards and a low ring;
 ## it ticks four times a second and frees itself.
 
+const TickPhase := preload("res://core/util/tick_phase.gd")
 const Afflict := preload("res://core/skills/afflict.gd")
 const SLOW := 0.5
 
@@ -14,6 +15,7 @@ var _smoke: GPUParticles3D
 
 
 func _ready() -> void:
+	_tick = TickPhase.first(self, 0.25)
 	_smoke = Vfx.emitter(Color(0.62, 0.68, 0.78, 0.55), {"count": 18, "life": 1.6, "speed": Vector2(0.1, 0.4), "size": 0.9,
 		"gravity": -0.05, "radius": radius * 0.8, "damping": 1.5, "additive": false, "dir": Vector3.UP, "spread": 80.0})
 	if _smoke:
@@ -34,7 +36,7 @@ func _physics_process(delta: float) -> void:
 	_tick -= delta
 	if _tick > 0.0:
 		return
-	_tick = 0.25
+	_tick = TickPhase.next(_tick, 0.25)
 	for node in get_tree().get_nodes_in_group(Groups.ENEMY):
 		var e := node as Node3D
 		if e == null:

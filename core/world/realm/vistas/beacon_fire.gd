@@ -7,6 +7,7 @@ extends Node3D
 ## other lit beacon answers with a flare of its own a beat later, in order of distance; a line says how many burn.
 ## Group `vista_beacon`. Asleep (no per-frame work) while cold or steady.
 
+const TickPhase := preload("res://core/util/tick_phase.gd")
 const GROUP := &"vista_beacon"
 const FLAME := preload("res://core/world/realm/vistas/beacon_flame.gdshader")
 const SMOKE := preload("res://core/world/realm/vistas/beacon_smoke.gdshader")
@@ -27,6 +28,7 @@ var _answer_in := -1.0
 
 
 func _ready() -> void:
+	_poll = TickPhase.first(self, 0.4)
 	add_to_group(GROUP)
 	var seed := float(hash(title) % 1000) * 0.01
 	# two crossed flames (one turned a quarter, so the fire has body from any side) and the halo
@@ -125,7 +127,7 @@ func _make_sparks() -> GPUParticles3D:
 func _process(delta: float) -> void:
 	_poll -= delta
 	if _poll <= 0.0:
-		_poll = 0.4
+		_poll = TickPhase.next(_poll, 0.4)
 		var lit := lamp != null and is_instance_valid(lamp) and lamp.lit
 		if lit and not _was_lit:
 			_take()

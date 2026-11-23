@@ -20,6 +20,7 @@ extends Node
 ## No per-frame scans: one pass over ORDER (119 tasks, r38) four times a second; only active ones do work.
 ## Load by path: const QuestRunner := preload("res://core/story/quest_runner.gd")
 
+const TickPhase := preload("res://core/util/tick_phase.gd")
 const Book := preload("res://core/story/quest_book.gd")
 const Chains := preload("res://core/story/quest_chains.gd")
 const QuestDB := preload("res://core/story/quest_db.gd")
@@ -37,6 +38,7 @@ var _enc := {}                    ## task id -> its live escort / defend node
 
 
 func _ready() -> void:
+	_tick = TickPhase.first(self, 0.25)
 	add_to_group("quest_runner")
 	_rng.randomize()
 	Events.enemy_killed.connect(_on_killed)
@@ -156,7 +158,7 @@ func _process(delta: float) -> void:
 	_tick -= delta
 	if _tick > 0.0:
 		return
-	_tick = 0.25
+	_tick = TickPhase.next(_tick, 0.25)
 	check()
 
 

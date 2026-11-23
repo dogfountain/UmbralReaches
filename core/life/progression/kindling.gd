@@ -498,7 +498,7 @@ func _spend(n: int) -> void:
 
 func _commit(flare := true) -> void:
 	refresh()
-	Travel.save_game()
+	Travel.save_next()
 	if flare:
 		_pending_fx = _nearest_fire()
 

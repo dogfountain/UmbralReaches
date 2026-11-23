@@ -4,6 +4,7 @@ extends Node3D
 ## sync_to_physics carries a standing CharacterBody with it (platform velocity), so the player
 ## rides without code on their side. The deck is 2.6 m square; its west edge is the way off.
 
+const TickPhase := preload("res://core/util/tick_phase.gd")
 @export var bottom := Vector3.ZERO      ## deck top at the low stop (world)
 @export var top_y := 10.0               ## deck top at the high stop (world y)
 @export var travel_time := 7.0
@@ -16,6 +17,7 @@ const DECK := Vector3(2.6, 0.3, 2.6)
 
 
 func _ready() -> void:
+	_down_t = TickPhase.first(self, 0.25)
 	top_level = true
 	global_position = Vector3.ZERO
 	_build()
@@ -118,7 +120,7 @@ func _get_down() -> void:
 func _physics_process(delta: float) -> void:
 	_down_t -= delta
 	if _down_t <= 0.0:
-		_down_t = 0.25
+		_down_t = TickPhase.next(_down_t, 0.25)
 		_get_down()
 	if hold:
 		_held_u = move_toward(_held_u, 0.0, delta / maxf(travel_time, 0.1))

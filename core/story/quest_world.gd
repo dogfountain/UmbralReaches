@@ -14,6 +14,7 @@ extends Node3D
 ## floats or sinks. Ticks at 4 Hz (one distance check per live piece).
 ## Load by path: const QuestWorld := preload("res://core/story/quest_world.gd")
 
+const TickPhase := preload("res://core/util/tick_phase.gd")
 const Book := preload("res://core/story/quest_book.gd")
 const Chains := preload("res://core/story/quest_chains.gd")
 const QProps := preload("res://core/story/quest_props.gd")
@@ -138,6 +139,7 @@ static func vigil(d: Dictionary) -> Dictionary:
 # --- runtime -----------------------------------------------------------------------------------------
 
 func _ready() -> void:
+	_tick = TickPhase.first(self, 0.25)
 	add_to_group("quests")
 	# the forty-first waystone stands whether or not anybody walks Joram to it
 	var ws: Vector3 = spots.get("waystone", Vector3.INF)
@@ -350,7 +352,7 @@ func _process(delta: float) -> void:
 	_tick -= delta
 	if _tick > 0.0:
 		return
-	_tick = 0.25
+	_tick = TickPhase.next(_tick, 0.25)
 	var pl := _player()
 	if pl == null:
 		return

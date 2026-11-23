@@ -48,7 +48,7 @@ static func mark(group: String, id: String, save := true) -> bool:
 		return false
 	d[id] = true
 	if save and not quiet:
-		Travel.save_game()
+		Travel.save_soon()
 	return true
 
 

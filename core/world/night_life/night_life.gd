@@ -20,6 +20,7 @@ extends Node
 ## Cost (measured by reading, not yet timed in the engine): three MultiMesh draws, about twenty lights' worth of
 ## uniform writes a second, ten unshadowed lights, no shaders compiled at runtime but the stock material.
 
+const TickPhase := preload("res://core/util/tick_phase.gd")
 const Reg := preload("res://core/world/night_life/night_registry.gd")
 const Signatures := preload("res://core/world/night_life/light_signatures.gd")
 const Pool := preload("res://core/world/night_life/fixture_pool.gd")
@@ -54,6 +55,7 @@ static func attach(root: Node) -> void:
 
 
 func _ready() -> void:
+	_poll = TickPhase.first(self, 0.5)
 	Reg.clear()
 	Reg.enabled = Settings.night_life
 	var root := get_parent()
@@ -98,5 +100,5 @@ func _add(n: Node, nm: String) -> void:
 func _process(delta: float) -> void:
 	_poll -= delta
 	if _poll <= 0.0:
-		_poll = 0.5
+		_poll = TickPhase.next(_poll, 0.5)
 		Reg.enabled = Settings.night_life

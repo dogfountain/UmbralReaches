@@ -8,6 +8,7 @@ extends Node
 ## The destination is a beacon on the compass and the dial, and a small timer shows at the top. Nothing runs per frame but a
 ## label update once a second, and nothing at all with no parcel. A child of the story director (class Courier).
 
+const TickPhase := preload("res://core/util/tick_phase.gd")
 const Profile := preload("res://core/util/profile.gd")
 const Chronicle := preload("res://core/story/chronicle.gd")
 const Tally := preload("res://core/story/tally.gd")
@@ -97,6 +98,7 @@ static func fmt(secs: float) -> String:
 
 
 func _ready() -> void:
+	_tick = TickPhase.first(self, 1.0)
 	name = "Courier"
 	add_to_group(&"courier")
 	Events.hollowed.connect(func() -> void:
@@ -189,7 +191,7 @@ func _process(delta: float) -> void:
 	_tick -= delta
 	if _tick > 0.0:
 		return
-	_tick = 1.0
+	_tick = TickPhase.next(_tick, 1.0)
 	var id := String(st.route)
 	var to := post_of(get_tree(), String((ROUTES[id] as Array)[1]))
 	if to == null:

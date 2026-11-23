@@ -6,6 +6,7 @@ extends Node3D
 ## light has a halo of weather. Flat soft quads (a generated cloud texture), unshaded, alpha-blended, a proximity fade
 ## where they meet the ground so there is no hard line. One MultiMesh, twelve instances, updated by formula.
 
+const TickPhase := preload("res://core/util/tick_phase.gd")
 const Reg := preload("res://core/world/night_life/night_registry.gd")
 const Land := preload("res://core/world/realm/realm_land.gd")
 
@@ -30,6 +31,7 @@ static var _tex: ImageTexture
 
 
 func _ready() -> void:
+	_near_t = TickPhase.first(self, 0.5)
 	top_level = true
 	global_transform = Transform3D.IDENTITY
 	var rng := RandomNumberGenerator.new()
@@ -105,7 +107,7 @@ func _process(delta: float) -> void:
 	# (Living Night costs, 21 Nov)
 	_near_t -= 0.05
 	if _near_t <= 0.0:
-		_near_t = 0.5
+		_near_t = TickPhase.next(_near_t, 0.5)
 		_near.clear()
 		var lim := (HALF * 1.42 + 30.0) * (HALF * 1.42 + 30.0)
 		for r in Reg.size():
