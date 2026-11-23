@@ -293,6 +293,13 @@ func _outposts(space: PhysicsDirectSpaceState3D, node_xz: Dictionary, edges: Arr
 			node_xz["%s_w%d" % [id, i + 1]] = Vector2(f.x, f.z) + (walks[i + 1] as Vector2)
 		edges.append_array([[id + "_fire", id + "_seat"], [id + "_fire", id + "_w1"], [id + "_w1", id + "_w2"],
 			[id + "_w2", id + "_w3"], [id + "_w3", id + "_fire"], [id + "_seat", id + "_w1"]])
+		# the outpost's walk is claimed, so what is placed after the village keeps off it (the Singing Stones landed on
+		# Perrin's round and he climbed over them: village_test, 23 Nov). A claim only, no terrain cut: TerrainStamp cuts a
+		# site's ground DOWN to cut_y and skips any point already below it, so cut_y sits far above (a far-below one dug a pit).
+		var claim := Rect2(Vector2(f.x, f.z), Vector2.ZERO).expand(Vector2(seat.x, seat.z))
+		for i in 4:
+			claim = claim.expand(Vector2(f.x, f.z) + (walks[i] as Vector2))
+		WorldLanes.register_site("outpost_" + id, claim.grow(1.5), f.y, 1000.0, false)
 		if camp.has("block"):
 			var b: Vector3 = camp.block
 			anchors["@block_" + id] = b
