@@ -132,7 +132,7 @@ var realm_points := [
 var route := [
 	[Vector3(0, 0, 26.5), "@spawn"],
 	# west_way as RealmLayout.PATHS lays it, past the Glimmer Glade's fire to the henge stair's foot (RealmLayout.HENGE_STAIR_FOOT),
-	# then up the stair into the henge (_henge_legs: ThornHenge.stair_pts, known once it is built). The old legs cut across to
+	# then up the stair to the henge's gate (_henge_legs: ThornHenge.stair_pts, known once it is built). The old legs cut across to
 	# (-38, 10), (-46, -5), (-50, -10): since the henge's 1.6x raid floor (18 Nov) that is its bank, and the run stuck on legs 3-5.
 	# The way's turn at (-31, 4) is the Shrine brazier's own spot (RealmBosses.BRAZIERS): the run passes it on the east
 	[Vector3(-4, 0, 30), "west_way"], [Vector3(-20, 0, 24), "west_way"], [Vector3(-30, 0, 16), "glade"],
@@ -1075,15 +1075,16 @@ func _start_path() -> void:
 	_begin_leg()
 
 
-## The henge stair (landing, head, inside the gate) after the stair's foot: its points exist once the henge is built.
+## The henge stair (its landing and its head at the gate) after the stair's foot: its points exist once the henge is built.
+## (Not on through the gate: the seal, the raid's door, stands in it.)
 func _henge_legs() -> void:
-	if ThornHenge.stair_pts.size() < 5 or route.any(func(e: Array) -> bool: return e[1] == "henge stair"):
+	if ThornHenge.stair_pts.size() < 4 or route.any(func(e: Array) -> bool: return e[1] == "henge stair"):
 		return
 	for k in route.size():
 		if route[k][1] == "henge foot" and (k + 1 >= route.size() or route[k + 1][1] != "henge foot"):
 			var up: Array = []
-			for j in range(1, 5):
-				up.append([ThornHenge.stair_pts[j], "henge stair" if j < 4 else "henge"])
+			for j in range(1, 4):
+				up.append([ThornHenge.stair_pts[j], "henge stair"])
 			for j in up.size():
 				route.insert(k + 1 + j, up[j])
 			return
