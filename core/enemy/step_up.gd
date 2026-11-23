@@ -15,6 +15,8 @@ static func try(body: CharacterBody3D, want: Vector3) -> bool:
 	var flat := Vector3(want.x, 0.0, want.z)
 	if flat.length() < 0.5 or not body.is_on_wall() or body.get_wall_normal().y > 0.3:
 		return false
+	if not _static_wall(body):
+		return false                          # a body (the wanderer lunging in, another foe), not a riser: a foe stood on her
 	var fwd := flat.normalized() * PROBE
 	var xf := body.global_transform
 	if body.test_move(xf, Vector3.UP * STEP_H):
@@ -26,6 +28,17 @@ static func try(body: CharacterBody3D, want: Vector3) -> bool:
 	var hit := KinematicCollision3D.new()
 	if not body.test_move(ahead, Vector3.DOWN * (STEP_H + 0.05), hit) or hit.get_normal().y < 0.7:
 		return false                          # nothing to stand on over there (an edge, a slope too steep)
+	if hit.get_collider() is CharacterBody3D or hit.get_collider() is RigidBody3D:
+		return false                          # the top of a body is no step
 	body.global_position = ahead.origin + hit.get_travel()
 	body.velocity.y = 0.0
 	return true
+
+
+## The move was stopped by the world (a StaticBody: stairs, walls, rock), not by a moving body.
+static func _static_wall(body: CharacterBody3D) -> bool:
+	for i in body.get_slide_collision_count():
+		var c := body.get_slide_collision(i)
+		if c.get_normal().y <= 0.3 and c.get_collider() is StaticBody3D:
+			return true
+	return false

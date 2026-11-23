@@ -94,6 +94,28 @@ func _drop_named() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a == "--list":
 			print("QUIT_PROBE children: ", main.get_children().map(func(c: Node) -> String: return c.name))
+		if a.begins_with("--drop-range="):              # free the night's top-level children [a, b) (never the Player)
+			var ab := a.trim_prefix("--drop-range=").split(",")
+			var kids := main.get_children()
+			var gone := []
+			for i in range(int(ab[0]), mini(int(ab[1]), kids.size())):
+				if kids[i].name != "Player":
+					gone.append(kids[i].name)
+					kids[i].queue_free()
+			print("QUIT_PROBE dropped %d of %d: %s" % [gone.size(), kids.size(), gone])
+		if a == "--list-cam":
+			var rig := main.find_child("CameraRig", true, false)
+			print("QUIT_PROBE camera rig: ", rig.find_children("*", "", true, false).map(func(c: Node) -> String: return "%s(%s)" % [c.name, c.get_script().resource_path.get_file() if c.get_script() else c.get_class()]))
+		if a == "--list-player":
+			var pl := main.find_child("Player", true, false)
+			print("QUIT_PROBE player children: ", pl.get_children().map(func(c: Node) -> String: return "%s(%s)" % [c.name, c.get_script().resource_path.get_file() if c.get_script() else c.get_class()]))
+		if a.begins_with("--off="):                     # stop these nodes' process and physics process (index under the Player: #3)
+			var pl2 := main.find_child("Player", true, false)
+			for nm in a.trim_prefix("--off=").split(","):
+				var n2: Node = pl2.get_child(int(nm.trim_prefix("#"))) if nm.begins_with("#") else main.find_child(nm, true, false)
+				print("QUIT_PROBE off %s: %s" % [nm, n2.name if n2 else "none"])
+				if n2:
+					n2.process_mode = Node.PROCESS_MODE_DISABLED
 		if a.begins_with("--drop="):
 			for nm in a.trim_prefix("--drop=").split(","):
 				var n := main.find_child(nm, true, false)

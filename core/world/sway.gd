@@ -157,7 +157,7 @@ func _process(dt: float) -> void:
 		set_process(false)
 		_nap = get_tree().create_timer(_check, false)
 		_nap.set_meta(&"len", _check)
-		_nap.timeout.connect(_wake.bind(_nap))
+		_nap.timeout.connect(_wake.bind(_nap), CONNECT_ONE_SHOT)     # one-shot: a bind of the timer into its own signal held it forever (147 timers a second leaked, 23 Nov)
 		return
 	var w := TAU / period
 	match mode:

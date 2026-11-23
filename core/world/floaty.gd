@@ -32,7 +32,7 @@ func _process(delta: float) -> void:
 		if cam != null and cam.global_position.distance_squared_to(global_position) > FAR * FAR:
 			set_process(false)
 			_nap = get_tree().create_timer(_check, false)
-			_nap.timeout.connect(_wake.bind(_nap))
+			_nap.timeout.connect(_wake.bind(_nap), CONNECT_ONE_SHOT)     # one-shot: the bind of the timer into its own signal would hold it forever
 			return
 	position.y = _base.y + sin(_t * TAU / period + _phase) * amplitude
 	rotate_y(spin * delta)

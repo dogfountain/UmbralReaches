@@ -44,6 +44,14 @@ resets with `_t = TickPhase.next(_t, P)` (`core/util/tick_phase.gd`). Started to
 half- and quarter-second ticks fired on one frame twice a second: that frame was the 1% low of half the perf tour's views
 (fps pass, 20 Nov: once they were spread the tour's frames over 20 ms mostly went, t_reedholm's p99 12-20 -> 10 ms).
 
+## Reference cycles (a long session's memory)
+
+Never bind a RefCounted (a `SceneTreeTimer`, a `Tween`, a query object) into its own signal: `t.timeout.connect(f.bind(t))`
+holds the timer in its own connection, so it is never freed. Use `CONNECT_ONE_SHOT` (the connection goes when it fires) or
+bind an id instead. Sway's far-nap did this: 147 timers a second leaked while a camera was up, ~25 MB a minute, the 6 GB
+Luke saw after long play (23 Nov; found with `tools/quit_probe.tscn -- --mode=watch --drop=...`: objects grew, nodes flat).
+To check a change: `--mode=watch` prints the object count each second; a flat count over 20 s of standing is the bar.
+
 ## What their words actually mean
 
 | They said | They meant | Not |

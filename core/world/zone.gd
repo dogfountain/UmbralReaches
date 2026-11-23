@@ -198,10 +198,32 @@ func _apply_settings() -> void:
 	if "stick_sensitivity" in _player:
 		_player.set("stick_sensitivity", Settings.stick_sensitivity)
 	_player.invert_y = Settings.invert_y
-	Engine.max_fps = Settings.effective_max_fps()
+	Engine.max_fps = _fps_cap()
 	var blur := MotionBlur.attach(_cam)
 	if blur:
 		blur.strength = Settings.motion_blur
+
+
+## The frame cap: the player's own, or a low one while the game is not in front (behind other windows: BACK_FPS;
+## minimized: HIDDEN_FPS). Unfocused it rendered at the full refresh rate and burned the CPU, the GPU and the battery
+## for nobody. The shipped game only (a template build): dev runs and the tests' windows are often unfocused.
+const BACK_FPS := 30
+const HIDDEN_FPS := 10
+var _focused := true
+
+
+func _fps_cap() -> int:
+	var own := Settings.effective_max_fps()
+	if _focused or not OS.has_feature("template"):
+		return own
+	var low := HIDDEN_FPS if DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_MINIMIZED else BACK_FPS
+	return low if own == 0 else mini(own, low)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_FOCUS_IN:
+		_focused = what == NOTIFICATION_APPLICATION_FOCUS_IN
+		Engine.max_fps = _fps_cap()
 
 
 func cached_lights() -> Array:
@@ -219,7 +241,7 @@ func refresh_lights() -> void:
 func _on_window_resized() -> void:
 	_apply_output()
 	_apply_render_scale()
-	Engine.max_fps = Settings.effective_max_fps()   # a new screen may have another refresh rate
+	Engine.max_fps = _fps_cap()   # a new screen may have another refresh rate
 
 
 # --- monitors ------------------------------------------------------------------------------------

@@ -216,8 +216,9 @@ var _task_from := Vector3.ZERO
 var _task_goal := Vector3.ZERO
 var _task_r: NavigationPathQueryResult3D
 var _task_us: Array                      ## [usec the search took] (an Array: the worker's lambda writes into it)
-const MAX_IN_FLIGHT := 4                 ## searches out at once over every agent (so a crowd cannot fill the worker pool)
-static var _in_flight := 0               ## main thread only: counted at ask, released at collect / free
+const MAX_IN_FLIGHT := 4                 ## searches running at once over every agent (so a crowd cannot fill the worker pool)
+static var _running: Array[int] = []     ## main thread only: the searches asked and not yet seen finished (pruned at each ask:
+                                         ## a sleeping agent that never collects its finished search does not hold a place)
 
 
 func _query(pos: Vector3, goal: Vector3) -> void:
@@ -228,7 +229,8 @@ func _query(pos: Vector3, goal: Vector3) -> void:
 	_clear = 0
 	if _task >= 0:
 		return                                    # one search at a time
-	if _in_flight >= MAX_IN_FLIGHT:
+	_running = _running.filter(func(id: int) -> bool: return not WorkerThreadPool.is_task_completed(id))
+	if _running.size() >= MAX_IN_FLIGHT:
 		return                                    # the pool is busy with other agents' searches: asked again at a later think
 	var q := NavigationPathQueryParameters3D.new()
 	q.map = map
@@ -245,7 +247,7 @@ func _query(pos: Vector3, goal: Vector3) -> void:
 		var t := Time.get_ticks_usec()
 		NavigationServer3D.query_path(q, r)
 		us[0] = Time.get_ticks_usec() - t, false, "NavAssist path")
-	_in_flight += 1
+	_running.append(_task)
 	queries += 1
 	_wait = minf(_wait * 2.0, WAIT_MAX)       # until a query earns its corners, each waits twice as long
 
@@ -256,9 +258,9 @@ func _collect() -> void:
 		return
 	if not WorkerThreadPool.is_task_completed(_task):
 		return                                    # still searching: the corners in hand are kept, looked at again next think
+	_running.erase(_task)                     # (a waited task's id is gone from the pool: never asked about again)
 	WorkerThreadPool.wait_for_task_completion(_task)
 	_task = -1
-	_in_flight = maxi(_in_flight - 1, 0)
 	query_usec += int(_task_us[0])
 	if Vector2(_goal.x - _task_goal.x, _goal.z - _task_goal.z).length() > 6.0:
 		return                                    # a different errand since it was asked
@@ -267,8 +269,8 @@ func _collect() -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_PREDELETE and _task >= 0:
+		_running.erase(_task)
 		WorkerThreadPool.wait_for_task_completion(_task)      # (a freed agent's search is let finish, not leaked)
-		_in_flight = maxi(_in_flight - 1, 0)
 
 
 func _take(pos: Vector3, goal: Vector3, p: PackedVector3Array) -> void:
