@@ -2,6 +2,7 @@ extends Interactable
 ## A charm lying in the world (progression): a small keepsake over an open iron-bound chest, turning slowly in a
 ## faint glint so it can be found at night. [E] puts it in the satchel (and on, if a cord is free).
 
+const TickPhase := preload("res://core/util/tick_phase.gd")
 const DB := preload("res://core/life/progression/upgrade_db.gd")
 const CharmChest := preload("res://core/life/progression/charm_chest.gd")
 
@@ -12,6 +13,7 @@ var _glint: MeshInstance3D
 
 
 func _ready() -> void:
+	_check = TickPhase.first(self, 0.5)
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF   # its bob and turn are set every rendered frame
 	add_to_group(Groups.INTERACTABLE)
 	_t = randf() * 6.0
@@ -89,7 +91,7 @@ func _process(delta: float) -> void:
 	# six of these lie across the whole Realm: only turn and bob within sight of the camera
 	_check -= delta
 	if _check <= 0.0:
-		_check = 0.5
+		_check = TickPhase.next(_check, 0.5)
 		var cam := get_viewport().get_camera_3d()
 		_near = cam == null or cam.global_position.distance_squared_to(global_position) < 60.0 * 60.0
 	if not _near:

@@ -78,7 +78,7 @@ var _kacc := PackedFloat32Array()       ## this frame's script time per kind (fo
 var _kgl := PackedFloat32Array()        ## ...of which gliding (kind_glide_us)
 var kind_glide_us := {}                 ## the part of kind_us spent redrawing between ticks
 var _herd := PackedByteArray()          ## per group: 1 if it carries its node with it (herds)
-var _oss_t := 1.0
+var _oss_t := 0.37
 var _oss_wait := -1.0
 var _perf_acc := 0.0
 var _perf_n := 0
@@ -701,7 +701,7 @@ func _rats_step(dt: float) -> void:
 	_oss_t -= dt
 	if _oss_t > 0.0:
 		return
-	_oss_t = 1.0
+	_oss_t = TickPhase.next(_oss_t, 1.0)
 	var area := root.get_node_or_null("Area_ossuary") as Node3D
 	if area == null:
 		if rats != null:
@@ -996,14 +996,14 @@ func _cache_groups() -> void:
 			_acc[k] = -0.1 * fposmod(float(k) * 0.618034, 1.0)
 
 
-var _wx_t := 0.0
+var _wx_t := 0.09
 
 
 func _weather_uniforms() -> void:
 	_wx_t -= get_process_delta_time()
 	if _wx_t > 0.0:
 		return
-	_wx_t = 0.25
+	_wx_t = TickPhase.next(_wx_t, 0.25)
 	var wx: Dictionary = weather.state
 	var rain := float(wx.rain)
 	var wind := float(weather.gust)

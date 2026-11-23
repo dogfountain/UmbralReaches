@@ -9,6 +9,7 @@ extends Node
 ##   it at once with the rest granted. Never in a boss's fight, on a horse, with a foe awake close, or on the Ember Road.
 ## Like the opening shot it uses its own Camera3D (no mesh, material or light is made: nothing to compile). Load by path.
 
+const TickPhase := preload("res://core/util/tick_phase.gd")
 const FireRoad := preload("res://core/world/fire_road.gd")
 const Days := preload("res://core/story/days.gd")
 const Tally := preload("res://core/story/tally.gd")
@@ -37,7 +38,7 @@ var _top: ColorRect
 var _bot: ColorRect
 var _glow: ColorRect
 var _t := 0.0
-var _poll := 0.0
+var _poll := 0.13
 var _beat := 0
 var _on := false
 var _was_night := 0
@@ -147,7 +148,7 @@ func _process(delta: float) -> void:
 	_glow.color.a = 0.28 * k
 	_poll -= delta
 	if _poll <= 0.0:
-		_poll = 0.4
+		_poll = TickPhase.next(_poll, 0.4)
 		var why := FireRoad.blocked_reason(get_tree())
 		if why.begins_with("Something hunts"):
 			_end(false, "Something stirs. The camp breaks.")

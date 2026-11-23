@@ -7,6 +7,7 @@ extends Node
 ## - live reactions: a boss falling plays its world change (Reactivity) and wakes sites that wait on
 ##   it; a seal breaking leaves its mark.
 
+const TickPhase := preload("res://core/util/tick_phase.gd")
 const SiteWest := preload("res://core/life/secrets/site_west_marches.gd")      # --- west marches ---
 const State := preload("res://core/life/secrets/state.gd")
 const Kit := preload("res://core/life/secrets/kit.gd")
@@ -37,6 +38,7 @@ func _exit_tree() -> void:
 
 
 func _ready() -> void:
+	_t = TickPhase.first(self, 0.25)
 	Events.boss_slain.connect(_on_boss)
 	Events.enemy_killed.connect(_on_kill)
 	Events.seal_broken.connect(func(_id: String) -> void: _seal_t = 1.0)
@@ -59,7 +61,7 @@ func _process(delta: float) -> void:
 		Reactivity.seal_marks(get_parent().get_parent(), get_parent(), true)
 	if _t > 0.0:
 		return
-	_t = 0.25
+	_t = TickPhase.next(_t, 0.25)
 	var p := get_tree().get_first_node_in_group(Groups.PLAYER) as Node3D
 	if p == null:
 		return

@@ -16,6 +16,7 @@ extends Node3D
 ## Cost: one MultiMesh draw (28 instances, rewritten at 12 Hz only while it is wet), a global shader float, a handful of pooled
 ## bursts a second in rain, nothing when it is dry. Settings.night_life off puts every term back to dry.
 
+const TickPhase := preload("res://core/util/tick_phase.gd")
 const Reg := preload("res://core/world/night_life/night_registry.gd")
 const NightFx := preload("res://core/world/night_life/night_fx.gd")
 
@@ -41,6 +42,7 @@ static var _tex: ImageTexture
 
 
 func _ready() -> void:
+	_drip_t = TickPhase.first(self, 0.5)
 	top_level = true
 	global_transform = Transform3D.IDENTITY
 	var quad := QuadMesh.new()
@@ -134,7 +136,7 @@ func _process(delta: float) -> void:
 		_glints()
 	_drip_t -= delta
 	if _drip_t <= 0.0:
-		_drip_t = 0.5
+		_drip_t = TickPhase.next(_drip_t, 0.5)
 		if rain > 0.3 and Reg.indoor < 0.4:
 			_drip()
 	_hiss_t -= delta

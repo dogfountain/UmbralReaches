@@ -9,6 +9,7 @@ extends Node
 ##   something to walk to. Travel.story["pins"] = flat ints [x, z, ...].
 ## A child of the story director (class Wayfarer).
 
+const TickPhase := preload("res://core/util/tick_phase.gd")
 const MAX_TRAIL := 2600
 const MAX_PINS := 12
 const STEP := 9.0
@@ -104,6 +105,7 @@ static func paint_trail(c: Control, to_screen: Callable, view: Rect2) -> void:
 
 
 func _ready() -> void:
+	_t = TickPhase.first(self, 0.5)
 	name = "Wayfarer"
 	add_to_group(&"wayfarer")
 	rebuild()
@@ -133,7 +135,7 @@ func _process(delta: float) -> void:
 	_t -= delta
 	if _t > 0.0:
 		return
-	_t = 0.5
+	_t = TickPhase.next(_t, 0.5)
 	var p := get_tree().get_first_node_in_group(Groups.PLAYER) as Node3D
 	if p == null or p.process_mode == Node.PROCESS_MODE_DISABLED or get_tree().paused:
 		return

@@ -135,8 +135,8 @@ var _rumble_dist := 0.0
 var _rumble_emit := false
 var _beds := {}                 ## rain_open, rain_leaves, rain_roof, rain_water, wind -> AudioStreamPlayer
 var _rumble: AudioStreamPlayer3D
-var _cover_t := 0.0
-var _biome_t := 0.0
+var _cover_t := 0.21
+var _biome_t := 0.53
 var _foliage: Array[Dictionary] = []    ## {mat, sway, flutter}
 var _sway_t := 0.0
 
@@ -956,7 +956,7 @@ func _follow(cam: Camera3D, dt: float) -> void:
 	fwd = fwd.normalized() if fwd.length() > 0.01 else Vector3.FORWARD
 	_cover_t -= dt
 	if _cover_t <= 0.0:
-		_cover_t = 0.4
+		_cover_t = TickPhase.next(_cover_t, 0.4)
 		Phys.at_tick(_cover_look)                # its ray on the physics tick (single-threaded, at once)
 	_veil_step(cp, dt)
 	_rain.global_position = cp + fwd * 7.0 + Vector3(0, 10, 0)
@@ -986,7 +986,7 @@ func _follow(cam: Camera3D, dt: float) -> void:
 			(_debris.process_material as ParticleProcessMaterial).direction = dd
 	_biome_t -= dt
 	if _biome_t <= 0.0:
-		_biome_t = 1.0
+		_biome_t = TickPhase.next(_biome_t, 1.0)
 		var biome := RealmLayout.biome_at(cp.x, cp.z)
 		match biome:
 			"oldforest", "glade": _debris_mat.albedo_color = Color(0.42, 0.3, 0.16)
