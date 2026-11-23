@@ -49,28 +49,40 @@ static func read_layout() -> Dictionary:
 	return {}
 
 
-static func _v3(a: Array) -> Vector3:
-	return Vector3(float(a[0]), float(a[1]), float(a[2]))
+## A layout [x, y, z]; Vector3.INF (with a warning) when the entry is not an array of three numbers.
+static func _v3(a: Variant) -> Vector3:
+	if not (a is Array) or (a as Array).size() < 3:
+		push_warning("crossing: layout entry %s is not [x, y, z]" % str(a))
+		return Vector3.INF
+	var v := a as Array
+	return Vector3(float(v[0]), float(v[1]), float(v[2]))
 
 
-static func _v2s(a: Array) -> Array[Vector2]:
+static func _v2s(a: Variant) -> Array[Vector2]:
 	var out: Array[Vector2] = []
-	for p: Array in a:
-		out.append(Vector2(float(p[0]), float(p[1])))
+	if not (a is Array):
+		push_warning("crossing: layout lane %s is not an array" % str(a))
+		return out
+	for p: Variant in a as Array:
+		if not (p is Array) or (p as Array).size() < 2:
+			push_warning("crossing: layout lane point %s is not [x, z]; skipped" % str(p))
+			continue
+		out.append(Vector2(float((p as Array)[0]), float((p as Array)[1])))
 	return out
 
 
 ## Rift coordinates of a named spot in the layout (Vector3.INF when it has none by that name).
 static func point(key: String) -> Vector3:
 	var d := read_layout()
-	if d.has("points") and (d.points as Dictionary).has(key):
-		return _v3(d.points[key])
+	if d.get("points") is Dictionary and (d["points"] as Dictionary).has(key):
+		return _v3((d["points"] as Dictionary)[key])
 	return Vector3.INF
 
 
 ## The walked line of one of the layout's lanes (rift coordinates, xz).
 static func lane_pts(key: String) -> Array[Vector2]:
-	return _v2s((read_layout().get("lanes", {}) as Dictionary).get(key, []))
+	var lanes: Variant = read_layout().get("lanes", {})
+	return _v2s((lanes as Dictionary).get(key, []) if lanes is Dictionary else [])
 
 
 ## The modelled way: the masonry dressed by WestKit.place (its sets), the basalt in RockKit's, the coals glowing; every body on the
@@ -133,7 +145,9 @@ func _vent(host: Node3D) -> void:
 	var lf: Dictionary = layout.get("lavafall", {})
 	if lf.is_empty():
 		return
-	var at := _v3(lf["vent"])
+	var at := _v3(lf.get("vent"))
+	if at == Vector3.INF:
+		return
 	var spit := Vfx.emitter(Color(1.8, 0.6, 0.12), {"count": 26, "life": 2.0, "speed": Vector2(0.6, 2.2), "size": 0.06, "gravity": -0.8, "radius": 0.8, "spread": 25.0, "turbulence": true})
 	if spit:
 		spit.name = "VentEmbers"
@@ -148,7 +162,9 @@ func _vent(host: Node3D) -> void:
 		host.add_child(smoke)
 		smoke.global_position = at + Vector3.UP * 0.4
 		smoke.emitting = true
-	_splash(host, _v3(lf["foot"]))
+	var foot := _v3(lf.get("foot"))
+	if foot != Vector3.INF:
+		_splash(host, foot)
 
 
 ## The lavafall's splash pool: where the sheet lands it throws glowing droplets up and falls back, a hot veil hangs over the churn
@@ -190,23 +206,45 @@ static func coal_mat() -> StandardMaterial3D:
 
 ## The sites, flights and lanes WorldLanes keeps flora and props off (the Threshold, the features and the trail read them too).
 func _register() -> void:
-	for s: Dictionary in layout.get("sites", []):
+	for s: Variant in layout.get("sites", []):
+		if not (s is Dictionary and (s as Dictionary).has_all(["rect", "y", "name"]) and (s["rect"] is Array) and (s["rect"] as Array).size() >= 4):
+			push_warning("crossing: bad site entry %s; skipped" % str(s))
+			continue
 		var r: Array = s["rect"]
 		var y := float(s["y"])
 		WorldLanes.register_site(String(s["name"]), Rect2(float(r[0]), float(r[1]), float(r[2]), float(r[3])), y, y - 0.3, bool(s.get("hard", false)))
-	for f: Dictionary in layout.get("flights", []):
-		WorldLanes.register_flight(String(f["name"]), _v3(f["a"]), _v3(f["b"]), float(f["hw"]))
-		legs.append("flight %s: %.1f m, rise %.2f" % [f["name"], Vector2(f["a"][0] - f["b"][0], f["a"][2] - f["b"][2]).length(), float(f["b"][1]) - float(f["a"][1])])
+	for f: Variant in layout.get("flights", []):
+		if not (f is Dictionary and (f as Dictionary).has_all(["name", "a", "b", "hw"])):
+			push_warning("crossing: bad flight entry %s; skipped" % str(f))
+			continue
+		var fa := _v3(f["a"])
+		var fb := _v3(f["b"])
+		if fa == Vector3.INF or fb == Vector3.INF:
+			continue
+		WorldLanes.register_flight(String(f["name"]), fa, fb, float(f["hw"]))
+		legs.append("flight %s: %.1f m, rise %.2f" % [f["name"], Vector2(fa.x - fb.x, fa.z - fb.z).length(), fb.y - fa.y])
 	var lanes: Dictionary = layout.get("lanes", {})
 	lane = _v2s(lanes.get("rift_crossing", [[0.0, -3.0], [0.0, -8.0]]))
 	lane_turn = _v2s(lanes.get("rift_crossing_turn", []))
 	lanes2 = _v2s(lanes.get("rift_crossing_top", []))
 	lane_chapel = _v2s(lanes.get("rift_crossing_chapel", []))
-	fires = layout.get("fires", [])
-	for s: Dictionary in layout.get("sources", []):
-		sources.append([_v3(s["top"]), _v3(s["out"])])
-	for k: String in (layout.get("points", {}) as Dictionary):
-		points[k] = _v3(layout["points"][k])
+	fires = []
+	for f: Variant in layout.get("fires", []):
+		if f is Dictionary and _v3((f as Dictionary).get("p")) != Vector3.INF:
+			fires.append(f)
+		else:
+			push_warning("crossing: bad fire entry %s; skipped" % str(f))
+	for s: Variant in layout.get("sources", []):
+		var top := _v3((s as Dictionary).get("top")) if s is Dictionary else Vector3.INF
+		var out := _v3((s as Dictionary).get("out")) if s is Dictionary else Vector3.INF
+		if top == Vector3.INF or out == Vector3.INF:
+			continue
+		sources.append([top, out])
+	var pts: Variant = layout.get("points", {})
+	for k: String in (pts as Dictionary if pts is Dictionary else {}):
+		var pv := _v3(pts[k])
+		if pv != Vector3.INF:
+			points[k] = pv
 
 
 ## The fires on the way: a flame in every basket, a warm unshadowed light at the lit ones: from the Lip the fires climb the dark crag.
