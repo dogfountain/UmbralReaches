@@ -81,6 +81,7 @@ var _labels: HudBake                     ## the place's plate and the range tab,
 var _mat: ShaderMaterial
 var _tex: ImageTexture
 var _task := -1
+var _stop := false                       ## the game is closing: the paint gives up at its next row (no wait at quit)
 var _img: Image
 var _range_i := 0
 var _hidden_by_key := false
@@ -676,6 +677,7 @@ func _bake_step() -> void:
 
 
 func _exit_tree() -> void:
+	_stop = true
 	if _task >= 0:
 		WorkerThreadPool.wait_for_task_completion(_task)
 
@@ -699,12 +701,16 @@ func _paint() -> void:
 	var bcol := PackedColorArray()
 	bcol.resize(bw * bh)
 	for j in bh:
+		if _stop:
+			return
 		for i in bw:
 			var b := RealmLayout.biome_at(_origin.x + i * bs, _origin.y + j * bs)
 			bcol[j * bw + i] = BIOME_COL.get(b, BIOME_COL.meadow)
 	var hs := PackedFloat32Array()
 	hs.resize(w * h)
 	for y in h:
+		if _stop:
+			return
 		var z := _origin.y + (y + 0.5) * step
 		for x in w:
 			hs[y * w + x] = Land.height_at(_origin.x + (x + 0.5) * step, z)
@@ -714,6 +720,8 @@ func _paint() -> void:
 	var light := Vector3(-0.55, 0.75, -0.4).normalized()          # from the north-west, as maps are lit
 	var d := 2                                                     # derivative span in px (1 m)
 	for y in h:
+		if _stop:
+			return
 		var z := _origin.y + (y + 0.5) * step
 		var y0 := maxi(y - d, 0)
 		var y1 := mini(y + d, h - 1)

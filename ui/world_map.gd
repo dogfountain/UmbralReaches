@@ -63,6 +63,7 @@ var _margin := PackedByteArray()          ## 255 outside the Realm's bounds (the
 var _fw := 0
 var _fh := 0
 var _task := -1
+var _stop := false                       ## the game is closing: the sheet's bake skips what is left (no wait at quit)
 var _data: Dictionary = {}
 var _baked := false
 var _check := 0.0
@@ -197,6 +198,7 @@ func release() -> void:
 
 
 func _exit_tree() -> void:
+	_stop = true
 	if _task >= 0:
 		WorkerThreadPool.wait_for_task_completion(_task)
 		_task = -2
@@ -691,7 +693,7 @@ func _compute() -> void:
 	block.resize(fw * fh)
 	for j in fh:
 		var z := SHEET.position.y + (j + 0.5) * FEAT
-		if z < b.position.y or z > b.end.y:
+		if _stop or z < b.position.y or z > b.end.y:
 			continue
 		for i in fw:
 			var x := SHEET.position.x + (i + 0.5) * FEAT
@@ -747,7 +749,7 @@ func _compute() -> void:
 			var x := x0 + gx * step + rng.randf_range(-2.0, 2.0)
 			var z := z0 + gz * step + rng.randf_range(-2.0, 2.0)
 			gz += 1
-			if x < b.position.x or x > b.end.x or z < b.position.y or z > b.end.y:
+			if _stop or x < b.position.x or x > b.end.x or z < b.position.y or z > b.end.y:
 				continue
 			var ci := int((x - SHEET.position.x) / FEAT) + int((z - SHEET.position.y) / FEAT) * fw
 			if block[ci] != 0:
@@ -835,7 +837,7 @@ func _wash_image(b: Rect2) -> Image:
 		var z := SHEET.position.y + (j + 0.5) * WASH
 		for i in ww:
 			var x := SHEET.position.x + (i + 0.5) * WASH
-			if x < b.position.x - WASH or x > b.end.x + WASH or z < b.position.y - WASH or z > b.end.y + WASH:
+			if _stop or x < b.position.x - WASH or x > b.end.x + WASH or z < b.position.y - WASH or z > b.end.y + WASH:
 				continue
 			var col: Color = WASH_COL.get(RealmLayout.biome_at(clampf(x, b.position.x, b.end.x), clampf(z, b.position.y, b.end.y)), WASH_COL.meadow)
 			var shade := clampf(1.0 - Land.height_at(clampf(x, b.position.x, b.end.x), clampf(z, b.position.y, b.end.y)) * 0.008, 0.72, 1.0)

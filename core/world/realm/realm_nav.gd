@@ -83,6 +83,10 @@ static func build(root: Node) -> void:
 	var map: RID = root.get_world_3d().navigation_map
 	NavigationServer3D.map_set_cell_size(map, CELL)
 	NavigationServer3D.map_set_cell_height(map, CELL_H)
+	# No margin edge connections: the server tests every open polygon edge against every other (O(n^2) over this
+	# mesh's tens of thousands), ~30 s on a worker after every load (the map unjoined all that time, and a quit
+	# waited it out with the window gone). The tiles join by their shared edges and the seam links (_stitch).
+	NavigationServer3D.map_set_use_edge_connections(map, false)
 	NavAssist.map = map
 	var nm := _settings()
 	var nms: Array[NavigationMesh] = []
