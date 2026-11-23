@@ -10,22 +10,28 @@ const RATE := 11025
 const LEN_S := 12.0
 
 static var _task := -1
-static var _made: AudioStreamWAV
+static var _made: AudioStreamWAV        ## main thread only: taken from _built once the task is completed
+static var _built: AudioStreamWAV       ## the worker's result (read only after the task completed)
+static var _stop := false               ## set before release() waits: the worker's loop ends early and builds nothing
 
 
 ## Start the build on a worker thread (once; Ambience calls it as the night starts).
 static func request() -> void:
 	if _task >= 0 or _made != null:
 		return
-	_task = WorkerThreadPool.add_task(func() -> void: _made = make(), false, "gloom drone")
+	_stop = false
+	_task = WorkerThreadPool.add_task(func() -> void: _built = make(), false, "gloom drone")
 
 
 ## The night is torn down (Ambience._exit_tree): the stream leaves the static before the audio server goes (a static
 ## AudioStream outlived it at quit: a crash in the exit path, fight bench 16 Nov).
 static func release() -> void:
 	if _task >= 0:
+		_stop = true
 		WorkerThreadPool.wait_for_task_completion(_task)
 		_task = -1
+	_stop = false
+	_built = null
 	_made = null
 
 
@@ -39,9 +45,12 @@ static func ready_stream() -> AudioStreamWAV:
 	if WorkerThreadPool.is_task_completed(_task):
 		WorkerThreadPool.wait_for_task_completion(_task)
 		_task = -1
+		_made = _built
+		_built = null
 	return _made
 
 
+## Null if release() asked it to stop part way.
 static func make() -> AudioStreamWAV:
 	var n := int(RATE * LEN_S)
 	var data := PackedByteArray()
@@ -50,6 +59,8 @@ static func make() -> AudioStreamWAV:
 	var parts := [[73.0, 0.34], [73.75, 0.3], [109.5, 0.16], [146.0, 0.1], [219.25, 0.05]]
 	var swell_hz := 2.0 / LEN_S
 	for i in n:
+		if (i & 4095) == 0 and _stop:
+			return null
 		var t := float(i) / RATE
 		var v := 0.0
 		for pt: Array in parts:
