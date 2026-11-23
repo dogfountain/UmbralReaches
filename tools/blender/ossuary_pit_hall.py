@@ -407,7 +407,7 @@ def build():
     tiers()
     mound()
     vault()
-    objs = PL.finish(P, "PitHall", uv_tile={"hewn": 1.9, "daub": 2.0, "iron": 2.0})
+    objs = PL.finish(P, "PitHall", uv_tile={"hewn": 1.9, "daub": 2.0, "iron": 2.0}, keep_normals=("daub",))   # the webs face the hall
     objs += MAS.objects("PitHallMasonry")
     # the masonry's objects are named PitHallMasonry__hewn / PitHallMasonryCore__stone: one name for the game's loader
     for o in objs:

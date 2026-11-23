@@ -139,13 +139,17 @@ def solid_box(P, key, c, size, col, yaw=0.0, pitch=0.0, roll=0.0, colfn=None):
         v[lay] = colfn(v.co) if colfn else col
 
 
-def finish(P, name, smooth_keys=(), uv_tile=None):
+def finish(P, name, smooth_keys=(), uv_tile=None, keep_normals=()):
     """One object per key: `<name>__<key>`, UVs by the dominant axis (metric, uv_tile m per tile), the vertex colour layer
-    written as the active colour, a material named for the key. Returns the objects."""
+    written as the active colour, a material named for the key. Returns the objects.
+    keep_normals: keys whose faces keep the facing they were authored with. recalc_face_normals turns an open shell
+    "outward" from its volume: the pit hall's vault webs, faced down to the hall, came out facing the sky and were
+    culled from the floor, the sky showing through every bay (Luke's screenshot, 23 Nov)."""
     uv_tile = uv_tile or {}
     objs = []
     for key, bm in P.bm.items():
-        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        if key not in keep_normals:
+            bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
         bm.normal_update()
         uv = bm.loops.layers.uv.new("UVMap")
         col = bm.loops.layers.float_color.new("Col")
