@@ -113,6 +113,7 @@ func _build() -> void:
 	var shell := WestKit.place(self, SHELL, Transform3D(Basis.IDENTITY, Vector3(SHELL_AT.x, FY, SHELL_AT.y)), {})
 	if shell != null:
 		shell.name = "TavernShell"
+		_occluders()
 	_panes(k)
 	# --- chimney on the east gable ----------------------------------------------------------
 	var cb := minf(g.x, FY) - Metrics.FOUNDATION_BURY
@@ -204,6 +205,84 @@ func _panes(k: OssKit) -> void:
 			var hw := along * (sp.x * 0.5)
 			var hh := Vector3.UP * ((sp.z - sp.y) * 0.5)
 			k.quad("glow#pane", pc - hw - hh, pc + hw - hh, pc + hw + hh, pc - hw + hh, -inward, false, 0.42)
+
+
+## The shell's walls and ceiling as occluders (the modelled shell brings its colliders, not the kit's solid boxes that made the
+## old walls occlude: Atmosphere.kit_occluder). From the taproom the whole village, the flora and the far landmarks were drawn
+## through the walls: 1.95 M primitives and 1,760 draws at perf_tour's r_tavern_in, more than Hearthward's square outside.
+## Quads in each wall's middle plane, cut round the windows and the door (the openings grown by OCC_SHRINK so nothing seen
+## through one is ever hidden), the same numbers as tools/blender/tavern_shell.py; the ceiling slab's quad between the storeys.
+const OCC_SHRINK := 0.07
+
+
+func _occluders() -> void:
+	if "--no-occluders" in OS.get_cmdline_user_args():
+		return
+	var verts := PackedVector3Array()
+	var idx := PackedInt32Array()
+	var win := Vector3(1.0, 1.0, 2.2)                         # w, sill, top
+	var door := Vector3(1.6, 0.0, 2.6)
+	var up := Vector3(0.9, 0.7, 1.8)
+	var ux0 := X0 - JET
+	var ux1 := X1 + JET
+	var uz0 := Z0 - JET
+	var uz1 := Z1 + JET
+	var y2 := FY + H1 + 0.42
+	var h2 := H2 - 0.42
+	# [a, b, thickness, height, [[at, opening (w, sill, top)], ...]]: tavern_shell.py's ground_storey() and upper_storey()
+	var runs := [
+		[Vector3(X0, FY, Z0), Vector3(X1, FY, Z0), T, H1, [[1.8, win], [4.8, win], [10.6, win], [13.6, win], [DOOR_X - X0, door]]],
+		[Vector3(X1, FY, Z1), Vector3(X0, FY, Z1), T, H1, [[2.2, win], [5.6, win], [10.4, win], [13.8, win]]],
+		[Vector3(X0, FY, Z1), Vector3(X0, FY, Z0), T, H1, [[2.2, win], [6.8, win]]],
+		[Vector3(X1, FY, Z0), Vector3(X1, FY, Z1), T, H1, []],
+		[Vector3(ux0, y2, uz0), Vector3(ux1, y2, uz0), 0.22, h2, [[2.4, up], [5.6, up], [8.8, up], [12.0, up], [14.8, up]]],
+		[Vector3(ux1, y2, uz1), Vector3(ux0, y2, uz1), 0.22, h2, [[3.0, up], [6.5, up], [10.2, up], [13.7, up]]],
+		[Vector3(ux0, y2, uz1), Vector3(ux0, y2, uz0), 0.22, h2, [[2.8, up], [7.0, up]]],
+		[Vector3(ux1, y2, uz0), Vector3(ux1, y2, uz1), 0.22, h2, []]]
+	var s := OCC_SHRINK
+	for r: Array in runs:
+		var a: Vector3 = r[0]
+		var b: Vector3 = r[1]
+		var length := a.distance_to(b)
+		var along := (b - a).normalized()
+		var mid := a + along.cross(Vector3.UP).normalized() * (float(r[2]) * 0.5)        # the wall's middle plane
+		var h: float = r[3]
+		var ops: Array = r[4]
+		ops.sort_custom(func(p: Array, q: Array) -> bool: return float(p[0]) < float(q[0]))
+		var cur := 0.0
+		for op: Array in ops:
+			var o: Vector3 = op[1]
+			var u0 := float(op[0]) - o.x * 0.5
+			var u1 := float(op[0]) + o.x * 0.5
+			_occ_quad(verts, idx, mid, along, cur + s, u0 - s, s, h - s)                # the pier before the opening
+			_occ_quad(verts, idx, mid, along, u0 - s, u1 + s, s, o.y - s)               # under its sill
+			_occ_quad(verts, idx, mid, along, u0 - s, u1 + s, o.z + s, h - s)           # over its head
+			cur = u1
+		_occ_quad(verts, idx, mid, along, cur + s, length - s, s, h - s)
+	# the ceiling slab (tavern_shell.py: X0 + 0.1 .. X1 - 0.1, 0.28 thick): one level quad in its middle
+	var cy := FY + H1 + 0.14
+	var base := verts.size()
+	for c: Vector3 in [Vector3(X0 + 0.1 + s, cy, Z0 + 0.1 + s), Vector3(X1 - 0.1 - s, cy, Z0 + 0.1 + s),
+			Vector3(X1 - 0.1 - s, cy, Z1 - 0.1 - s), Vector3(X0 + 0.1 + s, cy, Z1 - 0.1 - s)]:
+		verts.append(to_local(c))
+	idx.append_array(PackedInt32Array([base, base + 1, base + 2, base, base + 2, base + 3, base, base + 2, base + 1, base, base + 3, base + 2]))
+	var occ := OccluderInstance3D.new()
+	occ.name = "ShellOccluder"
+	var ao := ArrayOccluder3D.new()
+	ao.set_arrays(verts, idx)
+	occ.occluder = ao
+	add_child(occ)
+
+
+## One wall piece (u along the run from `mid`, v up from it), both faces; nothing when it is too small to hide anything.
+func _occ_quad(verts: PackedVector3Array, idx: PackedInt32Array, mid: Vector3, along: Vector3, u0: float, u1: float, v0: float, v1: float) -> void:
+	if u1 - u0 < 0.3 or v1 - v0 < 0.3:
+		return
+	var base := verts.size()
+	for c: Vector3 in [mid + along * u0 + Vector3.UP * v0, mid + along * u1 + Vector3.UP * v0, mid + along * u1 + Vector3.UP * v1,
+			mid + along * u0 + Vector3.UP * v1]:
+		verts.append(to_local(c))
+	idx.append_array(PackedInt32Array([base, base + 1, base + 2, base, base + 2, base + 3, base, base + 2, base + 1, base, base + 3, base + 2]))
 
 
 func _interior(k: OssKit) -> void:
