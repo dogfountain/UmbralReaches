@@ -115,6 +115,15 @@ const _STATIC_CACHES := {
 	"res://core/world/realm/realm_pois_west_reach.gd": ["_mats"],
 	"res://core/world/realm/realm_pois_deep_south.gd": ["_sw_mats"],
 	"res://core/world/realm/ground_seat.gd": ["_file_pts", "_mesh_pts"],
+	# --- exit leaks: lazily made engine objects that statics kept past the night (the renderer closes first) ---
+	"res://core/enemy/enemy.gd": ["_hp_bar_mesh"],
+	"res://core/enemy/spit_orb.gd": ["_flare_mesh"],
+	"res://core/world/realm/landmark_beacon.gd": ["_mesh", "_mat"],
+	"res://core/world/realm/unkindled_glow.gd": ["_mesh", "_mat"],
+	"res://core/world/realm/lore/inscription.gd": ["_glint_mesh", "_glint_mat"],
+	"res://core/world/realm/realm_wayside.gd": ["_rng"],
+	"res://core/world/realm/flora_layers.gd": ["_rng"],
+	"res://core/world/realm/site_dress.gd": ["_rng", "_box", "_q"],
 }
 
 

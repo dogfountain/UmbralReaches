@@ -26,7 +26,8 @@ func _ready() -> void:
 		_lights.append_array(root.find_children("*", "SpotLight3D", true, false))
 	get_tree().node_added.connect(func(n: Node) -> void:
 		if n is OmniLight3D or n is SpotLight3D:
-			_lights.append(n))
+			_lights.append(n)
+			n.tree_exiting.connect(func() -> void: _lights.erase(n), CONNECT_ONE_SHOT))
 
 
 func _process(delta: float) -> void:

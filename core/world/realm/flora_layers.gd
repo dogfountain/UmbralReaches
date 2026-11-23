@@ -31,7 +31,7 @@ static var ms := 0
 
 static var F: Variant                    ## realm_flora.gd (its static fields and helpers)
 static var _items: Dictionary
-static var _rng := RandomNumberGenerator.new()
+static var _rng: RandomNumberGenerator          ## made per build, dropped with the night (Realm.release_caches)
 static var _noise := FastNoiseLite.new()
 static var _gy := PackedFloat32Array()
 static var _gn := PackedFloat32Array()
@@ -81,6 +81,7 @@ static func decorate(items: Dictionary, flora: Variant, stones := {}) -> void:
 	_noise.seed = 4411
 	_noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
 	_noise.frequency = 0.07
+	_rng = RandomNumberGenerator.new()
 	_rng.seed = 20261151
 	_creep()
 	_rng.seed = 20261152

@@ -61,7 +61,7 @@ static var _segs: Array = []                 ## [a, b, half width] every way's s
 static var _seg_grid := {}                   ## Vector2i(CELL) -> Array of indices into _segs
 static var _kgrid := {}                      ## Vector2i(CELL) -> Array of _keep entries whose round (and a place's reach) touches the cell
 static var _keep: Array = []                 ## [Vector2, radius] the camps', fires', outposts' and slots' rounds
-static var _rng := RandomNumberGenerator.new()
+static var _rng: RandomNumberGenerator          ## made in _solve, dropped with the night (Realm.release_caches)
 static var _n := 0
 static var _force_qs := {}                   ## "region/stage" -> the spots _force tries
 static var _sraid: Array = []                ## per site index: a raid floor (its own, finer test)
@@ -140,6 +140,7 @@ static func plan_now(root: Node, tree_clear: Array) -> void:
 ## The search itself: every pass in order (a miss, or the equality test).
 static func _solve(root: Node) -> void:
 	_space = (root as Node3D).get_world_3d().direct_space_state
+	_rng = RandomNumberGenerator.new()
 	_rng.seed = 20261124
 	for pass_name: String in ["interests", "lookouts", "ways", "miles", "open", "dress", "assign"]:
 		match pass_name:

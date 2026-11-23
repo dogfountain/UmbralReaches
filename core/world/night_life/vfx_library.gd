@@ -115,7 +115,8 @@ func _on_damage(target: Node, _amount: float, _crit: bool, _school: StringName, 
 	var e := target as Enemy
 	if e.is_alive() and float(e.hp) < 0.3 * float(e.max_hp) and not e.boss:
 		_on_status(e, &"wounded", 1, 8.0)
-		_wounded[e.get_instance_id()] = Time.get_ticks_msec() + 8000
+		if _carriers.has(e.get_instance_id()):          # a refused carrier (cap) would leave an entry nothing sweeps
+			_wounded[e.get_instance_id()] = Time.get_ticks_msec() + 8000
 
 
 func _on_status(target: Node, id: StringName, stacks: int, _left: float) -> void:

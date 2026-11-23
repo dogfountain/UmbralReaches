@@ -157,6 +157,8 @@ func _ready() -> void:
 	Events.gloom_tide.connect(func(on: bool) -> void: _tide = on)
 	Events.enemy_cast_ended.connect(func(e: Node, cast: String, interrupted: bool) -> void:
 		if interrupted and e != null:
+			if _broke.size() > 32:
+				_broke.clear()                         # a break shows 0.9 s: nothing old is wanted
 			_broke[e.get_instance_id()] = [cast, _now])
 	Events.cast_stopped.connect(func(id: StringName, reason: StringName) -> void:
 		if reason == &"interrupted" or reason == &"moved":
@@ -470,6 +472,8 @@ func _from_status(st: Dictionary, owner_key: String) -> Dictionary:
 	var key := owner_key + ":" + id
 	if dur <= 0.0 and left > 0.0:
 		dur = maxf(float(_dur_seen.get(key, 0.0)), left)       # no whole given: the longest seen
+		if _dur_seen.size() > 256:
+			_dur_seen.clear()                                  # relearned at the next sight
 		_dur_seen[key] = dur
 	var harmful := bool(st.get("harmful", String(st.get("kind", "")) == "debuff"))
 	var col: Color = st.get("color", _status_col(id, harmful))
@@ -766,6 +770,7 @@ func _on_boss_engaged(boss: Node, title: String) -> void:
 		return
 	_boss = boss as Node3D
 	_boss_title = title
+	if _titles.size() > 16: _titles.clear()
 	_titles[boss.get_instance_id()] = title
 	_b_trail = 1.0
 	_boss_arena = null

@@ -15,7 +15,7 @@ const Glyphs := preload("res://core/life/progression/icons.gd")
 const LootModel := preload("res://core/items/loot_model.gd")
 const SIZE := 128
 
-var _cache := {}                 ## key -> ViewportTexture
+var _cache := {}                 ## key -> Texture2D (an ImageTexture filled in place once its one render is done)
 var _made := 0
 
 
@@ -156,8 +156,26 @@ func _fetch(key: String, glyph: String, col: Color, ring: bool, gems: int, entry
 	pa.size = Vector2(SIZE, SIZE)
 	vp.add_child(pa)
 	_made += 1
-	_cache[key] = vp.get_texture()
-	return _cache[key]
+	# the caller holds this ImageTexture for good; it is filled from the viewport after its one render, and the
+	# viewport (own World3D, 4x MSAA) is then freed instead of kept for the life of the game
+	var blank := Image.create_empty(SIZE, SIZE, false, Image.FORMAT_RGBA8)
+	var tex := ImageTexture.create_from_image(blank)
+	_cache[key] = tex
+	_bake(vp, tex)
+	return tex
+
+
+func _bake(vp: SubViewport, tex: ImageTexture) -> void:
+	await RenderingServer.frame_post_draw
+	await RenderingServer.frame_post_draw
+	if not is_instance_valid(vp):
+		return
+	var img := vp.get_texture().get_image()
+	if img == null or img.is_empty() or img.get_size() != Vector2i(SIZE, SIZE):
+		return                                       # no renderer (headless): keep the viewport as it was
+	img.convert(Image.FORMAT_RGBA8)
+	tex.update(img)
+	vp.queue_free()
 
 
 func made() -> int:

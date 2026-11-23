@@ -65,6 +65,7 @@ static func reset_night() -> void:
 	EnemySpawner.kind_hook = Callable()
 	EnemySpawner.dress_hook = Callable()
 	EnemySpawner.hold_for_rest = false
+	LightGrid.clear()                # braziers, mirrors and bells registered by the night that left
 	HudPrefs.forget()                # the HUD toggles live in the slot's file: read them again
 
 
