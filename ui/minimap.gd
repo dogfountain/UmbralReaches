@@ -159,9 +159,12 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _process(delta: float) -> void:
 	_bake_step()
-	var zone := get_tree().current_scene
-	var hidden := _tex == null or _hidden_by_key or get_tree().paused \
-		or (zone != null and zone.get_node_or_null("LoadingScreen") != null)
+	_load_t -= delta
+	if _load_t <= 0.0:                     # the loading screen comes and goes in seconds: a look four times a second
+		_load_t = 0.25
+		var zone := get_tree().current_scene
+		_loading = zone != null and zone.has_node(^"LoadingScreen")
+	var hidden := _tex == null or _hidden_by_key or get_tree().paused or _loading
 	_alpha = move_toward(_alpha, 0.0 if hidden else 1.0, delta * 4.0)
 	modulate.a = _alpha
 	if _alpha <= 0.0:
@@ -195,20 +198,25 @@ func _process(delta: float) -> void:
 		young = young or float(_new_marks[k]) < 2.4
 	# redraw when the picture would move by a pixel: you moved, the camera yawed, the range changed, a mark
 	# came or went, a ping or a pulse is running, or the disc is fading
-	var sig: Array = [snappedf(_you.x, 0.1), snappedf(_you.z, 0.1), snappedf(_fwd.x, 0.002), snappedf(_fwd.y, 0.002),
-		snappedf(_facing.x, 0.02), snappedf(_facing.y, 0.02), _range_i, get_viewport_rect().size]
+	var vp := Vector2i(get_viewport_rect().size)
+	var sig := Vector4i(roundi(_you.x * 10.0), roundi(_you.z * 10.0), roundi(_fwd.x * 500.0), roundi(_fwd.y * 500.0))
+	var sig2 := Vector4i(roundi(_facing.x * 50.0), roundi(_facing.y * 50.0), _range_i, vp.x * 8192 + vp.y)
 	# (and 30 to 40 times a second, on a frame between physics ticks (FramePace): turning in a fight redrew the
 	# whole disc every other frame)
-	if (_dirty or young or _pulsing or _alpha < 1.0 or sig != _sig) and FramePace.due(_drawn_at, 1):
+	if (_dirty or young or _pulsing or _alpha < 1.0 or sig != _sig or sig2 != _sig2) and FramePace.due(_drawn_at, 1):
 		_drawn_at = Time.get_ticks_msec()
 		_sig = sig
+		_sig2 = sig2
 		_dirty = false
 		queue_redraw()
 
 
 # --- markers ----------------------------------------------------------------------------------
 
-var _sig: Array = []
+var _sig := Vector4i.ZERO
+var _sig2 := Vector4i.ZERO
+var _loading := false
+var _load_t := 0.0
 const FramePace := preload("res://core/util/frame_pace.gd")
 var _drawn_at := 0               ## msec of the last redraw
 var _dirty := true
