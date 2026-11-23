@@ -245,9 +245,11 @@ static func _make(color: Color, opts: Dictionary, one_shot: bool) -> GPUParticle
 
 
 static func _proc(color: Color, opts: Dictionary) -> ParticleProcessMaterial:
-	var key := "%s|%s" % [color, opts]
+	var key := "%s|%s" % [_ckey(color), opts]
 	if _procs.has(key):
 		return _procs[key]
+	if _procs.size() > MAT_CAP:
+		_procs.clear()                 # live emitters keep their own reference; the rest are rebuilt on demand
 	var pm := ParticleProcessMaterial.new()
 	if opts.has("ring"):
 		pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_RING
@@ -286,6 +288,14 @@ static func _proc(color: Color, opts: Dictionary) -> ParticleProcessMaterial:
 		pm.turbulence_noise_scale = 3.0
 	_procs[key] = pm
 	return pm
+
+
+const MAT_CAP := 256
+
+
+## A colour as a short cache key: two decimals a channel (HDR kept), so near-equal colours share a material.
+static func _ckey(c: Color) -> String:
+	return "%.2f,%.2f,%.2f,%.2f" % [c.r, c.g, c.b, c.a]
 
 
 static func _fade_ramp() -> GradientTexture1D:
@@ -397,8 +407,10 @@ static func ring(at: Vector3, radius: float, color: Color, time := 0.45, width :
 	if _ring_mesh == null:
 		_ring_mesh = PlaneMesh.new()
 		_ring_mesh.size = Vector2(2.0, 2.0)
-	var key := "%s|%s" % [color, width]
+	var key := "%s|%.2f" % [_ckey(color), width]
 	if not _ring_mats.has(key):
+		if _ring_mats.size() > MAT_CAP:
+			_ring_mats.clear()
 		var m := ShaderMaterial.new()
 		m.shader = RING_SHADER
 		m.set_shader_parameter("color", Vector3(color.r, color.g, color.b))
@@ -706,8 +718,10 @@ static func _flash_star(h: Node, at: Vector3, color: Color, size: float) -> void
 	if _flash_quad == null:
 		_flash_quad = QuadMesh.new()
 		_flash_quad.size = Vector2.ONE
-	var key := "%s" % color
+	var key := _ckey(color)
 	if not _flash_mats.has(key):
+		if _flash_mats.size() > MAT_CAP:
+			_flash_mats.clear()
 		var m := StandardMaterial3D.new()
 		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA

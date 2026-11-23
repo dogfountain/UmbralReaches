@@ -134,9 +134,11 @@ static func deep_of(col: Color) -> Color:
 
 
 static func _emat(style: int, col: Color, energy := 3.0, flow := Vector3(0.0, 0.8, 0.0), ns := 2.5, core := 1.0) -> ShaderMaterial:
-	var key := "%d|%s|%.2f|%s|%.2f|%.1f" % [style, col, energy, flow, ns, core]
+	var key := "%d|%.2f,%.2f,%.2f|%.2f|%.2f,%.2f,%.2f|%.2f|%.1f" % [style, col.r, col.g, col.b, energy, flow.x, flow.y, flow.z, ns, core]
 	if _mats.has(key):
 		return _mats[key]
+	if _mats.size() > 256:
+		_mats.clear()
 	var m := ShaderMaterial.new()
 	m.shader = ENERGY
 	m.set_shader_parameter("style", style)
