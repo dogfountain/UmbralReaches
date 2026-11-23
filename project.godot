@@ -67,6 +67,10 @@ common/physics_jitter_fix=0.0
 
 3d/warnings/navmesh_edge_merge_errors=false
 
+[threading]
+
+worker_pool/max_threads=8
+
 [rendering]
 
 limits/global_shader_variables/buffer_size=262144

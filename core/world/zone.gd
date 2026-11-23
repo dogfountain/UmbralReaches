@@ -31,6 +31,14 @@ func _ready() -> void:
 	Events.player_hurt.connect(_on_player_hurt)
 	get_window().size_changed.connect(_on_window_resized)
 	Settings.changed.connect(_apply_settings)
+	if OS.has_feature("template"):
+		_held_watch = Timer.new()
+		_held_watch.name = "HeldWatch"
+		_held_watch.wait_time = 0.25
+		_held_watch.process_mode = Node.PROCESS_MODE_ALWAYS
+		_held_watch.timeout.connect(_watch_held)
+		add_child(_held_watch)
+		_held_watch.start()
 
 
 func finish_zone_setup() -> void:
@@ -209,14 +217,28 @@ func _apply_settings() -> void:
 ## for nobody. The shipped game only (a template build): dev runs and the tests' windows are often unfocused.
 const BACK_FPS := 30
 const HIDDEN_FPS := 10
+const HELD_FPS := 60                     ## paused (menus, the map, the character screen) or under the loading cover: the
+                                         ## world behind them was drawn at the full rate (120+) for a still picture
 var _focused := true
+var _held := false
+var _held_watch: Timer
+
+
+## Paused or loading, looked at four times a second on an always-running timer (the Zone itself stops when paused).
+func _watch_held() -> void:
+	var held := get_tree().paused or get_node_or_null("LoadingScreen") != null
+	if held != _held:
+		_held = held
+		Engine.max_fps = _fps_cap()
 
 
 func _fps_cap() -> int:
 	var own := Settings.effective_max_fps()
-	if _focused or not OS.has_feature("template"):
+	if not OS.has_feature("template") or (_focused and not _held):
 		return own
-	var low := HIDDEN_FPS if DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_MINIMIZED else BACK_FPS
+	var low := HELD_FPS
+	if not _focused:
+		low = HIDDEN_FPS if DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_MINIMIZED else BACK_FPS
 	return low if own == 0 else mini(own, low)
 
 
