@@ -119,6 +119,15 @@ func _ready() -> void:
 
 # --- talking to the wanderer ----------------------------------------------------------------
 
+## Seconds until this regular next rises for an outing (the Tavern staggers them).
+func trip_wait() -> float:
+	return _trip_wait
+
+
+func set_trip_wait(t: float) -> void:
+	_trip_wait = t
+
+
 func can_interact() -> bool:
 	return talk_id != ""
 

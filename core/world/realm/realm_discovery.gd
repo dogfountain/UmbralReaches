@@ -278,8 +278,12 @@ func _collect_spots() -> void:
 		if not n.has_meta("centre"):
 			continue
 		var c: Vector3 = n.get_meta("centre")
-		_spots.append({"id": "poi_" + String(n.get_meta("poi")), "poi": String(n.get_meta("poi")), "name": String(n.get_meta("title")),
-			"line": String(n.get_meta("line")), "c": Vector2(c.x, c.z), "r": float(n.get_meta("radius")) * 0.75})
+		var poi := String(n.get_meta("poi", ""))
+		if poi.is_empty():
+			push_warning("RealmDiscovery: %s is in world_poi with no 'poi' meta, skipped" % n.name)
+			continue
+		_spots.append({"id": "poi_" + poi, "poi": poi, "name": String(n.get_meta("title", poi)),
+			"line": String(n.get_meta("line", "")), "c": Vector2(c.x, c.z), "r": float(n.get_meta("radius", 10.0)) * 0.75})
 	# r34 places: named spots of the new ground that are not buildings (realm_pois_doubled_realm.gd EXTRA)
 	if get_parent() and get_parent().get_node_or_null("RealmPois") != null:
 		var extra: Dictionary = (load("res://core/world/realm/realm_pois_doubled_realm.gd") as GDScript).get("EXTRA")

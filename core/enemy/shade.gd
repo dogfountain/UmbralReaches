@@ -10,6 +10,7 @@ extends Node3D
 ## violet glow move across the ground beneath it, the camera trembles as it nears, the halo of
 ## shards turns, and its arms lift and reach as it closes.
 
+const WHISPER := preload("res://art/audio/shade_whisper.wav")
 const SHROUD := preload("res://world/vfx/shade_shroud.gdshader")
 const HOVER := 3.4              ## core height above the player's feet
 const REACH := 1.8              ## horizontal distance at which it takes you
@@ -146,7 +147,7 @@ static func _build_meshes() -> void:
 ## warm-up Shade builds them under the cover): the looped whisper, the shadow pool's gradient, the
 ## fog cloud's material.
 static func _build_shared() -> void:
-	_whisper_loop = (load("res://art/audio/shade_whisper.wav") as AudioStreamWAV).duplicate()
+	_whisper_loop = (WHISPER as AudioStreamWAV).duplicate()
 	_whisper_loop.loop_mode = AudioStreamWAV.LOOP_FORWARD
 	var g := GradientTexture2D.new()
 	g.fill = GradientTexture2D.FILL_RADIAL

@@ -7,6 +7,9 @@ extends Node3D
 ## its terrace, flight and gate are registered first (placement order).
 
 static var C := Vector3(-42.0, 8.0, 1.0)   ## terrace centre; y = the terraced plateau there
+const RockKit := preload("res://core/world/realm/rock_kit.gd")
+const HengeRaid := preload("res://core/world/henge_raid.gd")
+const LoreMore := preload("res://core/world/realm/lore/lore_more.gd")
 const R := 13.0                             ## terrace radius
 const RING := 10.5                          ## menhir ring
 const HEDGE := 12.2
@@ -199,11 +202,10 @@ func _build(root: Node) -> void:
 	var gb := Basis(gside, Vector3.UP, gout)
 	if realm:
 		# the Realm's weathered stone (RockKit), not the glowing hub-stair stone
-		var rk := load("res://core/world/realm/rock_kit.gd")
 		for s: float in [-1.0, 1.0]:
-			rk.spawn(self, rk.slab(4411 + int(s), Vector3(1.3, 5.6, 1.0), "granite", 0.06), Transform3D(gb, gp + gside * (s * 2.25) + Vector3.DOWN * 0.3), true, 90.0)
-		rk.spawn(self, rk.slab(4415, Vector3(6.0, 0.9, 1.2), "granite", 0.02), Transform3D(gb, gp + Vector3.UP * 5.15), true, 90.0)
-		rk.spawn(self, rk.boulder(4417, Vector3(3.8, 0.7, 1.9), "mossy"), Transform3D(Basis(Vector3.UP, gate_a + 0.3) * Basis(Vector3.FORWARD, 0.08), C + Vector3.DOWN * 0.1), true, 70.0)
+			RockKit.spawn(self, RockKit.slab(4411 + int(s), Vector3(1.3, 5.6, 1.0), "granite", 0.06), Transform3D(gb, gp + gside * (s * 2.25) + Vector3.DOWN * 0.3), true, 90.0)
+		RockKit.spawn(self, RockKit.slab(4415, Vector3(6.0, 0.9, 1.2), "granite", 0.02), Transform3D(gb, gp + Vector3.UP * 5.15), true, 90.0)
+		RockKit.spawn(self, RockKit.boulder(4417, Vector3(3.8, 0.7, 1.9), "mossy"), Transform3D(Basis(Vector3.UP, gate_a + 0.3) * Basis(Vector3.FORWARD, 0.08), C + Vector3.DOWN * 0.1), true, 70.0)
 	else:
 		for s: float in [-1.0, 1.0]:
 			k.box("hub", gp + gside * (s * 2.25) + Vector3.UP * 2.5, Vector3(1.3, 5.8, 1.0), gb, true, 0.92)
@@ -275,7 +277,7 @@ func _build(root: Node) -> void:
 	if realm:
 		# r34 raids: the raid room round the old henge (core/world/henge_raid.gd): its wall, raid door,
 		# great stones, maze, knots, lights; it carries the light (an ember heart replaces the violet one)
-		raid = (load("res://core/world/henge_raid.gd") as GDScript).call("build", self, C, gate_a)
+		raid = HengeRaid.build(self, C, gate_a)
 	var l := OmniLight3D.new()
 	l.visible = not realm
 	l.light_color = Color(0.75, 0.35, 0.5)
@@ -313,7 +315,7 @@ func _build(root: Node) -> void:
 			Events.toast.emit("The thorns wither. The heart is still beating in your hand.")
 	# the Rooted's last word to their keeper, cut at the hedge's mouth beside the seal (r30 story)
 	var keeper_side := gout.cross(Vector3.UP).normalized()
-	var cut: Node3D = (load("res://core/world/realm/lore/lore_more.gd") as GDScript).call("place", self, "bs_henge_keeper", Vector3.ZERO)
+	var cut: Node3D = LoreMore.place(self, "bs_henge_keeper", Vector3.ZERO)
 	cut.global_position = mouth + keeper_side * (HEDGE * sin(gap) + 1.0) + gout * 0.8 + Vector3.UP * 0.4
 	if realm:
 		cut.global_position = mouth + keeper_side * (seal_w * 0.5 + 0.4) - gout * 1.4 + Vector3.UP * 0.4   # inside the raid door

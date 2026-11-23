@@ -51,8 +51,12 @@ static func save_atomic(cfg: ConfigFile, path: String) -> int:
 	var tmp := path + ".tmp"
 	var err := cfg.save(tmp)
 	if err != OK:
+		push_error("SaveDir: could not write %s (error %d)" % [tmp, err])
 		return err
-	return DirAccess.rename_absolute(ProjectSettings.globalize_path(tmp), ProjectSettings.globalize_path(path))
+	err = DirAccess.rename_absolute(ProjectSettings.globalize_path(tmp), ProjectSettings.globalize_path(path))
+	if err != OK:
+		push_error("SaveDir: could not rename %s over %s (error %d); the previous file stands" % [tmp, path, err])
+	return err
 
 
 ## True when saves are redirected away from user:// (tests, tools).

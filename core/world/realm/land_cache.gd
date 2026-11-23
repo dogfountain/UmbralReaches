@@ -89,8 +89,13 @@ static func heights(fp: String, n: int, build: Callable) -> Array:
 static func meshes(fp: String, build: Callable) -> Dictionary:
 	for v: Variant in GenCache.load_vars(MESH_KEY, SELF):
 		if v is Dictionary and String((v as Dictionary).get("fp", "")) == fp:
-			var raw: PackedByteArray = (v as Dictionary).z
-			var d: Variant = bytes_to_var(raw.decompress(int((v as Dictionary).n), FileAccess.COMPRESSION_ZSTD))
+			var vd := v as Dictionary
+			if not (vd.get("z") is PackedByteArray and vd.has("n")):
+				continue                              # a damaged or old entry: rebuilt
+			var bytes := (vd["z"] as PackedByteArray).decompress(int(vd["n"]), FileAccess.COMPRESSION_ZSTD)
+			if bytes.is_empty():
+				continue
+			var d: Variant = bytes_to_var(bytes)
 			if d is Dictionary and (d as Dictionary).has_all(["t", "r", "p"]):
 				return d
 	var made: Dictionary = build.call()

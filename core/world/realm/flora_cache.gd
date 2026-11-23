@@ -56,8 +56,12 @@ static func load_hit(fp: String) -> Dictionary:
 	for packed: Variant in GenCache.load_vars(KEY, SELF):     # the one whose fingerprint matches, user/test cache first
 		if not (packed is Dictionary) or String((packed as Dictionary).get("fp", "")) != fp:
 			continue
-		var raw: PackedByteArray = (packed as Dictionary).z
-		var bytes := raw.decompress(int((packed as Dictionary).n), FileAccess.COMPRESSION_ZSTD)
+		var pd := packed as Dictionary
+		if not (pd.get("z") is PackedByteArray and pd.has("n")):
+			continue                                  # a damaged or old entry: rebuilt
+		var bytes := (pd["z"] as PackedByteArray).decompress(int(pd["n"]), FileAccess.COMPRESSION_ZSTD)
+		if bytes.is_empty():
+			continue
 		var v: Variant = bytes_to_var(bytes)
 		if v is Dictionary:
 			return v

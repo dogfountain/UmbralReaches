@@ -24,7 +24,7 @@ func _ready() -> void:
 	if _mat == null:
 		_mat = ShaderMaterial.new()
 		_mat.shader = SHADER
-		_mat.set_shader_parameter("tongue", _tongue())
+		_mat.set_shader_parameter("tongue", tongue())
 		_mat.set_shader_parameter("albedo", Color(0.74, 0.76, 0.84, 1.0))
 	_mi = MeshInstance3D.new()
 	_mi.mesh = _mesh
@@ -49,7 +49,7 @@ func _sync() -> void:
 
 ## A soft flame-tongue alpha mask (made once): bright at the root, tapering to a point.
 static var _tex: ImageTexture
-static func _tongue() -> ImageTexture:
+static func tongue() -> ImageTexture:
 	if _tex:
 		return _tex
 	var w := 32

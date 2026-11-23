@@ -19,6 +19,8 @@ extends Node3D
 ## it; the inner henge (ThornHenge's hedge at 12.2, its menhirs and altar) stays, so the ring between it and the wall
 ## doubles (maze radii r' = 12.2 + (r - 12.2) * 2.0)
 const _RockKit := preload("res://core/world/realm/rock_kit.gd")
+const _Glow := preload("res://core/world/realm/unkindled_glow.gd")
+const _Self := preload("res://core/world/henge_raid.gd")
 const Land := preload("res://core/world/realm/realm_land.gd")
 const _Kit := preload("res://core/world/realm/south_marches_kit.gd")
 const _Stamp := preload("res://core/util/mesh_stamp.gd")
@@ -267,12 +269,12 @@ class HeartKnot extends StaticBody3D:
 
 
 static func build(host: Node3D, centre: Vector3, gate_angle: float) -> Node3D:
-	var r := (load("res://core/world/henge_raid.gd") as GDScript).new() as Node3D
+	var r := _Self.new()
 	r.name = "HengeRaid"
 	host.add_child(r)
-	r.set("C", centre)
-	r.set("gate_a", gate_angle)
-	r.call("_build")
+	r.C = centre
+	r.gate_a = gate_angle
+	r._build()
 	return r
 
 
@@ -498,7 +500,7 @@ func _wall_mesh(rng: RandomNumberGenerator, segs: int) -> ArrayMesh:
 
 func _door_frame() -> void:
 	# the raid door's frame: two great uprights and a lintel of the Realm's weathered stone
-	var rk := load("res://core/world/realm/rock_kit.gd")
+	var rk := _RockKit
 	var out := _dir(0.0)
 	var side := out.cross(Vector3.UP).normalized()
 	var gb := Basis(side, Vector3.UP, out)
@@ -512,7 +514,7 @@ func _door_frame() -> void:
 ## The outer ring of great stones: shelter from the Thornstorm (line of sight), between the wall and
 ## the inner hedge. Skipped where the raid door's line runs in.
 func _stones() -> void:
-	var rk := load("res://core/world/realm/rock_kit.gd")
+	var rk := _RockKit
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 3420
 	for i in STONES:
@@ -535,7 +537,7 @@ func _stones() -> void:
 ## Fallen stone and thrown rock lying about the floor (EN4, the henge's floor was one flat dark disc): small boulders in three
 ## shapes, no collision, in two MultiMeshes by size, seated on the floor.
 func _litter() -> void:
-	var rk := load("res://core/world/realm/rock_kit.gd")
+	var rk := _RockKit
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 3470
 	var mat: Material = rk.material("granite")
@@ -641,14 +643,13 @@ func _bowls_and_lights() -> void:
 	host.name = "RaidBowls"
 	add_child(host)
 	k.commit(host, "BowlBody")
-	var Glow := load("res://core/world/realm/unkindled_glow.gd")
 	var fm := StandardMaterial3D.new()
 	fm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	fm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	fm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	fm.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y
 	fm.cull_mode = BaseMaterial3D.CULL_DISABLED
-	fm.albedo_texture = Glow.call("_tongue")
+	fm.albedo_texture = _Glow.tongue()
 	fm.albedo_color = Color(1.3, 0.55, 0.2, 1.0)
 	var qm := QuadMesh.new()
 	qm.size = Vector2(0.85, 1.4)

@@ -24,7 +24,6 @@ var leaving := false               ## the game is closing: a bag the save kept i
 var _bag_restore_t := 0.0
 var _to_lay: Array = []             ## bags read from the save, laid back once (not the live record)
 var _wrote_ok := false             ## a write has succeeded this session: the .bak (the night before) is not copied again
-var _warned_rename := false
 ## Per-system saved state for the living-world systems (docs/LIFE_PLAN.md): one sub-dictionary
 ## per system id ("progression", "village", "life", "secrets", "encounters"), saved in its own
 ## [systems] section. Each system reads/writes ONLY its own key; call save_game() after changing it.
@@ -477,13 +476,21 @@ func load_game() -> void:
 ## Wipe this slot's progress (settings menu). The running night keeps its state, so nothing more is
 ## written this session (`erased`); the settings menu then returns to the title screen (to_title), where
 ## the next use_slot starts clean and saving works again (r35 B10: the session used to go on, never saving).
+## Delete one save file if it is there; a failure is logged with the path and code.
+func _remove_file(path: String) -> void:
+	if not FileAccess.file_exists(path):
+		return
+	var err := DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	if err != OK:
+		push_error("Travel: could not delete %s (error %d)" % [path, err])
+
+
 func erase_save() -> void:
 	_reset_progress()
 	HudPrefs.forget()
 	erased = true
 	for suffix: String in ["", ".bak", ".tmp"]:
-		if FileAccess.file_exists(SAVE_PATH + suffix):
-			DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_PATH + suffix))
+		_remove_file(SAVE_PATH + suffix)
 	# the Journal keeps its own file: a full erase clears it too
 	CodexStore.reset(true)
 
@@ -534,10 +541,8 @@ func use_slot(n: int, fresh := false) -> void:
 	CodexStore.use_path(SaveDir.path("codex.cfg"), not fresh)
 	if fresh:
 		for suffix: String in ["", ".bak", ".tmp"]:
-			if FileAccess.file_exists(SAVE_PATH + suffix):
-				DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_PATH + suffix))
-		if FileAccess.file_exists(CodexStore.path):
-			DirAccess.remove_absolute(ProjectSettings.globalize_path(CodexStore.path))
+			_remove_file(SAVE_PATH + suffix)
+		_remove_file(CodexStore.path)
 	else:
 		load_game()
 	var c := _slots_cfg()
@@ -610,8 +615,13 @@ func _migrate_legacy() -> void:
 	if FileAccess.file_exists(legacy) and not FileAccess.file_exists(s1):
 		for suffix: String in ["", ".bak"]:
 			if FileAccess.file_exists(legacy + suffix):
-				DirAccess.copy_absolute(ProjectSettings.globalize_path(legacy + suffix), ProjectSettings.globalize_path(s1 + suffix))
-				DirAccess.rename_absolute(ProjectSettings.globalize_path(legacy + suffix), ProjectSettings.globalize_path(legacy + suffix + ".migrated"))
+				var cerr := DirAccess.copy_absolute(ProjectSettings.globalize_path(legacy + suffix), ProjectSettings.globalize_path(s1 + suffix))
+				if cerr != OK:
+					push_error("Travel: could not copy %s to %s (error %d); the old file is left in place" % [legacy + suffix, s1 + suffix, cerr])
+					continue                      # not renamed away: the next launch tries again
+				var rerr := DirAccess.rename_absolute(ProjectSettings.globalize_path(legacy + suffix), ProjectSettings.globalize_path(legacy + suffix + ".migrated"))
+				if rerr != OK:
+					push_error("Travel: could not rename %s to .migrated (error %d)" % [legacy + suffix, rerr])
 
 
 ## The settings menu's "Erase Saved Progress", and anything else that ends a run: back to the title screen.
@@ -669,11 +679,15 @@ func _base_cfg() -> ConfigFile:
 
 ## The newest readable save: the main file, else the unfinished one beside it, else the backup. null if there is none.
 func _read_save() -> ConfigFile:
+	var thin_tmp: ConfigFile = null            # an unfinished save without [story]/[systems]: the .bak is read first
 	for path: String in [SAVE_PATH, SAVE_PATH + ".tmp", SAVE_PATH + ".bak"]:
 		if not FileAccess.file_exists(path):
 			continue
 		var cfg := ConfigFile.new()
 		if cfg.load(path) == OK and cfg.has_section("progress"):
+			if path.ends_with(".tmp") and not (cfg.has_section("story") and cfg.has_section("systems")):
+				thin_tmp = cfg
+				continue
 			_main_ok = path == SAVE_PATH
 			if path.ends_with(".tmp"):
 				push_warning("Travel: %s was unreadable; loaded the unfinished save beside it" % SAVE_PATH)
@@ -685,6 +699,10 @@ func _read_save() -> ConfigFile:
 		if path == SAVE_PATH:
 			_main_ok = false
 		push_warning("Travel: %s is unreadable" % path)
+	if thin_tmp != null:
+		_main_ok = false
+		push_warning("Travel: %s was unreadable and no backup; loaded the unfinished save beside it (it lacks story or systems)" % SAVE_PATH)
+		return thin_tmp
 	return null
 
 
@@ -697,7 +715,7 @@ func _write_save(cfg: ConfigFile) -> void:
 	var tmp := SAVE_PATH + ".tmp"
 	var err := cfg.save(tmp)
 	if err != OK or not FileAccess.file_exists(tmp):
-		push_warning("Travel.save_game failed: %s" % str(err))
+		push_error("Travel.save_game: could not write %s (error %d)" % [tmp, err])
 		return
 	var main := ProjectSettings.globalize_path(SAVE_PATH)
 	var exists := FileAccess.file_exists(SAVE_PATH)
@@ -705,13 +723,13 @@ func _write_save(cfg: ConfigFile) -> void:
 		var prev := ConfigFile.new()           # e.g. a --fresh run: the file on disk was never read
 		_main_ok = prev.load(SAVE_PATH) == OK and prev.has_section("progress")
 	if exists and _main_ok and (not _wrote_ok or not FileAccess.file_exists(main + ".bak")):
-		DirAccess.copy_absolute(main, main + ".bak")        # once a session: the night before it started
+		var berr := DirAccess.copy_absolute(main, main + ".bak")        # once a session: the night before it started
+		if berr != OK:
+			push_error("Travel.save_game: could not copy %s to %s.bak (error %d)" % [main, main, berr])
 	err = DirAccess.rename_absolute(ProjectSettings.globalize_path(tmp), main)
 	if err != OK:
-		# the previous main file is untouched (rename is all-or-nothing); say so once, not every save
-		if not _warned_rename:
-			_warned_rename = true
-			push_warning("Travel.save_game rename failed: %s; the previous save stands" % err)
+		# the previous main file is untouched (rename is all-or-nothing)
+		push_error("Travel.save_game: could not rename %s over %s (error %d); the previous save stands" % [tmp, main, err])
 		return
 	_main_ok = true
 	_wrote_ok = true

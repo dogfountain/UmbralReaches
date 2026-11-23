@@ -12,6 +12,7 @@ extends Node3D
 
 var _gloom_target := 0.0
 var _gloom_vis := 0.0
+const LoadingScreen := preload("res://ui/loading_screen.gd")
 const QUICK_SCALES := [0.0, 1.0, 0.85, 0.7, 0.5]
 var _quick_scale_step := 0
 var _lights: Array[Light3D] = []
@@ -22,7 +23,7 @@ var _boot_t0 := 0
 func _ready() -> void:
 	_boot_t0 = Time.get_ticks_usec()
 	# cover the build and the shader warm-up (ui/loading_screen.gd; skipped under zz/ harnesses)
-	(load("res://ui/loading_screen.gd") as GDScript).call("open", self)
+	LoadingScreen.open(self)
 	var gw := GlyphWarm.new()        # every glyph in its font cache before text draws it (ui/glyph_warm.gd: the render thread)
 	gw.name = "GlyphWarm"
 	add_child(gw)
@@ -118,8 +119,10 @@ func _check_saved_spawn() -> void:
 		if _unstandable(near) == "":
 			to = near
 	if to == Vector3.INF:
-		var sanct := get_node_or_null("Zone/Braziers/Sanctuary")
-		to = sanct.call("spawn_point") if sanct and sanct.has_method("spawn_point") else Vector3(0.0, 0.4, 26.5)
+		var sanct := get_node_or_null("Zone/Braziers/Sanctuary") as Brazier
+		if sanct == null:
+			push_warning("Zone: no Sanctuary brazier at Zone/Braziers/Sanctuary; waking at the default point")
+		to = sanct.spawn_point() if sanct != null else Vector3(0.0, 0.4, 26.5)
 	push_warning("Zone: saved checkpoint %s is %s; waking at %s instead" % [saved, why, to])
 	_player.teleport(to)
 	_player.set_checkpoint(to)                   # the save gets the corrected point too

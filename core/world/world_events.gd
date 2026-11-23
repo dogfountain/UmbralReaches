@@ -79,7 +79,11 @@ func sites() -> Array[Dictionary]:
 			var c: Vector3 = n.get_meta("centre")
 			if SpawnRules.safe_at(Vector2(c.x, c.z)) in SpawnRules.TOWNS:
 				continue                       # a town's own place (its bridge, its mill): the Gloom does not well up in a town
-			out.append({"id": String(n.get_meta("poi")), "name": String(n.get_meta("title")), "at": c})
+			var poi := String(n.get_meta("poi", ""))
+			if poi.is_empty():
+				push_warning("WorldEvents.sites: %s is in world_poi with no 'poi' meta, skipped" % n.name)
+				continue
+			out.append({"id": poi, "name": String(n.get_meta("title", poi)), "at": c})
 	for id: String in EXTRA_SITES:
 		var xz: Vector2 = EXTRA_SITES[id][0]
 		out.append({"id": id, "name": String(EXTRA_SITES[id][1]), "at": Vector3(xz.x, _ground_y(space, id, xz), xz.y)})

@@ -156,9 +156,12 @@ static func _model_mat(kind: StringName) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = BOSS_PBR
 	m.set_shader_parameter("albedo_tex", load(albedo))
-	m.set_shader_parameter("normal_tex", load("res://art/textures/%s_normal.png" % base))
-	m.set_shader_parameter("orm_tex", load("res://art/textures/%s_orm.png" % base))
-	m.set_shader_parameter("emit_tex", load("res://art/textures/%s_emit.png" % base))
+	for slot: String in ["normal", "orm", "emit"]:          # a missing map leaves the shader's own default
+		var tp := "res://art/textures/%s_%s.png" % [base, slot]
+		if ResourceLoader.exists(tp):
+			m.set_shader_parameter(slot + "_tex", load(tp))
+		else:
+			push_warning("EnemyBody: %s has no %s" % [base, tp])
 	m.set_shader_parameter("normal_depth", 1.25)
 	# the boss's own accent edge (ember on the thorn, candle on the abbot, pale gold on the robed two)
 	m.set_shader_parameter("rim_col", {&"thornwarden": Color(1.0, 0.42, 0.1), &"bone_abbot": Color(1.0, 0.7, 0.32),

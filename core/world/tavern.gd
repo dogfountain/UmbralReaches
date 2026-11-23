@@ -377,7 +377,7 @@ func _patrons() -> void:
 	_stagger = []
 	var n := 0
 	for i: int in WANDERERS:
-		npcs[i].set("_trip_wait", float(START_WAITS[n % START_WAITS.size()]))
+		npcs[i].set_trip_wait(float(START_WAITS[n % START_WAITS.size()]))
 		_stagger.append(npcs[i])
 		n += 1
 	var gate := Timer.new()
@@ -409,8 +409,8 @@ func _gate_outings() -> void:
 	if up < MAX_UP:
 		return
 	for d in _stagger:
-		if is_instance_valid(d) and not d.away and float(d.get("_trip_wait")) < 3.0:
-			d.set("_trip_wait", 3.0 + randf() * 3.0)
+		if is_instance_valid(d) and not d.away and d.trip_wait() < 3.0:
+			d.set_trip_wait(3.0 + randf() * 3.0)
 
 
 func _barrel(_k: OssKit, at: Vector3, s := 1.0, lying := false) -> void:
