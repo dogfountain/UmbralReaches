@@ -5,6 +5,7 @@ extends Node
 ## (the text director holds the toast), never while the opening plays. Added by the story director.
 ## Load by path (no class_name): const DangerWatch := preload("res://core/life/encounters/danger_watch.gd")
 
+const TickPhase := preload("res://core/util/tick_phase.gd")
 const Danger := preload("res://core/life/encounters/danger.gd")
 const Tiers := preload("res://core/life/encounters/tiers.gd")
 
@@ -16,7 +17,7 @@ func _process(delta: float) -> void:
 	_t -= delta
 	if _t > 0.0:
 		return
-	_t = 1.0
+	_t = TickPhase.next(_t, 1.0)
 	var p := get_tree().get_first_node_in_group(Groups.PLAYER) as Node3D
 	if p == null or p.process_mode == Node.PROCESS_MODE_DISABLED or get_tree().paused:
 		return

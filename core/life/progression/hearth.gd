@@ -16,6 +16,7 @@ extends Node
 ## r33 progression: the level / XP bar contract (signals xp_changed, leveled_up; xp_info()) and the
 ## XP rules (by foe, discovery, rested XP) are documented in level.gd.
 
+const TickPhase := preload("res://core/util/tick_phase.gd")
 const HearthDB := preload("res://core/life/progression/hearth_db.gd")
 const Access := preload("res://ui/access.gd")
 const PathsDB := preload("res://core/life/progression/paths_db.gd")
@@ -48,6 +49,7 @@ const ARM_R := 40.0
 
 
 func _ready() -> void:
+	_reach_t = TickPhase.first(self, 1.0)
 	name = "Hearth"
 	add_to_group("hearth")
 	_ensure()
@@ -177,7 +179,7 @@ func step(dt: float) -> void:
 		_homes = homes
 	_reach_t -= dt
 	if _reach_t <= 0.0:
-		_reach_t = 1.0
+		_reach_t = TickPhase.next(_reach_t, 1.0)
 		apply_reach()
 	if _dirty:
 		_dirty = false

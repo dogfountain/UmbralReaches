@@ -20,6 +20,7 @@ extends Node
 ##   music    a subtle generative layer (scape_music.gd) that answers danger and rest.
 ## Tests: zz/world_sound_test.tscn.  Read-only for others: `scape`, `bed_gain`, `reverb_zone`.
 
+const TickPhase := preload("res://core/util/tick_phase.gd")
 const ScapeSynth := preload("res://core/life/wildlife/scape_synth.gd")
 const LifeSynth := preload("res://core/life/wildlife/life_synth.gd")
 const Music := preload("res://core/life/wildlife/scape_music.gd")
@@ -248,6 +249,7 @@ func _music_level() -> void:
 
 
 func _ready() -> void:
+	_t = TickPhase.first(self, 0.25)
 	process_mode = Node.PROCESS_MODE_ALWAYS         # a menu ducks the beds; it does not cut them to silence
 	_rng.seed = 5309
 	if "--no-ambience" in OS.get_cmdline_user_args():      # debugging: no soundscape at all
@@ -459,7 +461,7 @@ func _process(delta: float) -> void:
 	_duck_buses(delta)
 	_t -= delta
 	if _t <= 0.0:
-		_t = 0.25
+		_t = TickPhase.next(_t, 0.25)
 		_talking = get_tree().get_first_node_in_group(&"dialogue_open") != null      # the box is in it while it is up
 		_pick()
 		_music_level()

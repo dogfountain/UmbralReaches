@@ -16,6 +16,7 @@ extends Node3D
 ##                   motes rising, a flash, and the landmark cards flare a moment (the registry pulse).
 ## No work between events beyond the status carriers. Skipped with the Living Night off.
 
+const TickPhase := preload("res://core/util/tick_phase.gd")
 const Reg := preload("res://core/world/night_life/night_registry.gd")
 const Access := preload("res://ui/access.gd")
 const NightFx := preload("res://core/world/night_life/night_fx.gd")
@@ -35,6 +36,7 @@ static var _col_tex: ImageTexture
 
 
 func _ready() -> void:
+	_tick = TickPhase.first(self, 0.25)
 	Events.cast_started.connect(_on_cast_started)
 	Events.cast_stopped.connect(_on_cast_stopped)
 	Events.skill_cast.connect(_on_skill_cast)
@@ -155,7 +157,7 @@ func _process(delta: float) -> void:
 	_tick -= delta
 	if _tick > 0.0:
 		return
-	_tick = 0.25
+	_tick = TickPhase.next(_tick, 0.25)
 	# one carrier a quarter second (four bursts a second between however many there are)
 	var keys := _carriers.keys()
 	_slot = (_slot + 1) % keys.size()

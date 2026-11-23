@@ -9,6 +9,7 @@ extends Node3D
 ## wanderer is further than WAKE.
 ##   state: Travel.system_state("watch") = {held: {id: n}, fallen: {id: unix time}}
 
+const TickPhase := preload("res://core/util/tick_phase.gd")
 const Footing := preload("res://core/world/footing.gd")
 const VillagerScript := preload("res://core/life/village/villager.gd")
 const GearDB := preload("res://core/items/gear_db.gd")
@@ -58,6 +59,7 @@ func setup(wid: String, d: Dictionary, village: Node) -> void:
 
 
 func _ready() -> void:
+	_scan = TickPhase.first(self, 1.0)
 	add_to_group(&"watch_post")
 	set_meta(&"map_kind", "watch")
 	set_meta(&"map_label", title)
@@ -156,7 +158,7 @@ func _man(i: int) -> Dictionary:
 func _physics_process(delta: float) -> void:
 	_scan -= delta
 	if _scan <= 0.0:
-		_scan = 1.0
+		_scan = TickPhase.next(_scan, 1.0)
 		var p := get_tree().get_first_node_in_group(Groups.PLAYER) as Node3D
 		var d := p.global_position.distance_to(global_position) if p else INF
 		if d < WAKE and not _awake:

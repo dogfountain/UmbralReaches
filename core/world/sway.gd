@@ -7,6 +7,7 @@ extends Node3D
 ## costs nothing but a distance check every half second.
 ##   var s := Sway.hang(parent, pivot_world, yaw, 0.05, 2.4)  # then add children around (0, 0, 0)
 
+const TickPhase := preload("res://core/util/tick_phase.gd")
 enum { HANG, SPIN, BELL, FLAG }
 
 ## Weather (core/life/wildlife/weather.gd) writes its gust here, 0 (still) .. ~1.6 (a storm).
@@ -126,6 +127,7 @@ func ring(k := 1.0) -> void:
 
 
 func _ready() -> void:
+	_check = TickPhase.first(self, 0.5)
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 
 
@@ -147,7 +149,7 @@ func _process(dt: float) -> void:
 	_t += dt
 	_check -= dt
 	if _check <= 0.0:
-		_check = 0.5
+		_check = TickPhase.next(_check, 0.5)
 		var cam := get_viewport().get_camera_3d()
 		_far = cam != null and cam.global_position.distance_squared_to(global_position) > FAR * FAR and _ring <= 0.0
 	if _far:
