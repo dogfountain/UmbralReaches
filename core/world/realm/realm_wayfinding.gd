@@ -338,12 +338,16 @@ static func beacon(parent: Node3D, at: Vector3, boss_id: String, col: Color, _he
 	root.set("strength", 1.0 if soft else (0.85 if boss else 0.6 + radius * 0.3))
 	parent.add_child(root)
 	if boss_id != "":
-		Events.boss_slain.connect(func(id: String) -> void:
+		var on_slain := func(id: String) -> void:
 			if id != boss_id or not is_instance_valid(root):
 				return
 			var tw := root.create_tween()
 			tw.tween_property(root, "scale", Vector3.ONE * 0.02, 2.5).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-			tw.tween_callback(root.queue_free))
+			tw.tween_callback(root.queue_free)
+		Events.boss_slain.connect(on_slain)
+		root.tree_exiting.connect(func() -> void:       # the night's end drops the hook: it must not reach the next night
+			if Events.boss_slain.is_connected(on_slain):
+				Events.boss_slain.disconnect(on_slain), CONNECT_ONE_SHOT)
 	return root
 
 

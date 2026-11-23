@@ -97,6 +97,8 @@ func start(k: String) -> bool:
 	_done_n = 0
 	_foes.clear()
 	history.append(k)
+	if history.size() > 64:
+		history.remove_at(0)
 	match k:
 		"procession":
 			_procession(p)

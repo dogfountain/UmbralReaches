@@ -23,7 +23,14 @@ var _label: Label3D
 var _item: Node3D             ## the best piece lying on the ground (loot_model.gd)
 var _glint: MeshInstance3D
 var _done := false
-var kept := false             ## the last save wrote this bag: while the game closes it is not poured (Continue lays it back)
+var _motes: GPUParticles3D
+const LIVE_CAP := 24                  ## bags on the ground at once: past it the oldest is poured into the satchel
+const NAP_R := 60.0                   ## farther than this from the wanderer a bag sleeps (no particles, no _process)
+const NAP_CHECK_S := 0.5
+var kept := false:             ## the last save wrote this bag: while the game closes it is not poured (Continue lays it back)
+	set(v):
+		kept = v
+		set_meta("pinned", v)         # the live cap leaves a saved bag alone
 
 
 func _ready() -> void:
@@ -49,6 +56,7 @@ func _ready() -> void:
 	motes.name = "Motes"
 	add_child(motes)
 	motes.emitting = true
+	_motes = motes
 	_label = Label3D.new()
 	_label.name = "Name"
 	_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -61,6 +69,39 @@ func _ready() -> void:
 	_label.visibility_range_end = 12.0
 	_refresh_label()
 	add_child(_label)
+	var nap := Timer.new()
+	nap.name = "Nap"
+	nap.wait_time = NAP_CHECK_S
+	nap.timeout.connect(_nap_check)
+	add_child(nap)
+	nap.start()
+	_cap_live()
+
+
+func _nap_check() -> void:
+	var p := get_tree().get_first_node_in_group(Groups.PLAYER) as Node3D
+	if p == null:
+		return
+	var near := p.global_position.distance_squared_to(global_position) <= NAP_R * NAP_R
+	if near == is_processing():
+		return
+	set_process(near)
+	_motes.emitting = near
+	_beam.visible = near
+	if _glint:
+		_glint.visible = near and best_quality() >= 2 and not entries.is_empty()
+
+
+## Over LIVE_CAP, the oldest bags are poured into the satchel (_exit_tree stores what is left).
+func _cap_live() -> void:
+	var live: Array[Node] = []
+	for n: Node in get_tree().get_nodes_in_group("loot_bag"):
+		if not n.has_meta("culled") and not n.has_meta("pinned"):
+			live.append(n)
+	while live.size() > LIVE_CAP:
+		var old: Node = live.pop_front()
+		old.set_meta("culled", true)
+		old.queue_free()
 
 
 func _process(delta: float) -> void:
@@ -209,6 +250,7 @@ func _finish() -> void:
 	if _done:
 		return
 	_done = true
+	set_meta("pinned", true)
 	Travel.save_soon()
 	if is_inside_tree():
 		Vfx.burst(global_position + Vector3(0, 0.4, 0), Color(1.6, 1.2, 0.7), {"count": 16, "life": 0.6, "speed": Vector2(0.4, 1.2), "size": 0.03, "gravity": -0.5})

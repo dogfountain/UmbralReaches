@@ -287,9 +287,13 @@ static func _lantern_place(host: Node3D, k: OssKit, rng: RandomNumberGenerator, 
 	if Travel.bosses_slain.has("bone_abbot"):
 		_douse(lan, false)
 	else:
-		Events.boss_slain.connect(func(id: String) -> void:
+		var on_slain := func(id: String) -> void:
 			if id == "bone_abbot" and is_instance_valid(lan):
-				_douse(lan, true))
+				_douse(lan, true)
+		Events.boss_slain.connect(on_slain)
+		lan.tree_exiting.connect(func() -> void:        # the night's end drops the hook: it must not reach the next night
+			if Events.boss_slain.is_connected(on_slain):
+				Events.boss_slain.disconnect(on_slain), CONNECT_ONE_SHOT)
 	# the bearers' table at the foot, facing the gate; candles on it and on the steps
 	var tb := Basis(Vector3.UP, float(s.yaw))
 	var tq := at + tb * Vector3(0.0, 0.0, -(float(Data.LANTERN.base_r) * LS + 1.1))

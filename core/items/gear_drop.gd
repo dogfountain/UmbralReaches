@@ -8,11 +8,15 @@ const GearDB := preload("res://core/items/gear_db.gd")
 const TAKE_R := 1.3
 const DRIFT_R := 4.5
 const SETTLE_S := 0.7
+const LIVE_CAP := 24                  ## drops on the ground at once: past it the oldest is banked (never lost)
+const NAP_R := 60.0                   ## farther than this from the wanderer a drop sleeps (no particles, no _process)
+const NAP_CHECK_S := 0.5
 
 var piece: Dictionary = {}
 var _t := 0.0
 var _taken := false
 var _beam: MeshInstance3D
+var _motes: GPUParticles3D
 
 
 func _ready() -> void:
@@ -32,6 +36,7 @@ func _ready() -> void:
 	motes.name = "Motes"
 	add_child(motes)
 	motes.emitting = true
+	_motes = motes
 	# r33 loot: the piece's name hangs over the shaft in its quality colour (WoW's ground names)
 	var lab := Label3D.new()
 	lab.name = "Name"
@@ -44,6 +49,38 @@ func _ready() -> void:
 	lab.position = Vector3(0, h + 0.2, 0)
 	lab.visibility_range_end = 18.0
 	add_child(lab)
+	var nap := Timer.new()
+	nap.name = "Nap"
+	nap.wait_time = NAP_CHECK_S
+	nap.timeout.connect(_nap_check)
+	add_child(nap)
+	nap.start()
+	_cap_live()
+
+
+## Far from the wanderer a drop sleeps: no particles, no per-frame turn. Woken when he comes back.
+func _nap_check() -> void:
+	var p := get_tree().get_first_node_in_group(Groups.PLAYER) as Node3D
+	if p == null or _taken:
+		return
+	var near := p.global_position.distance_squared_to(global_position) <= NAP_R * NAP_R
+	if near == is_processing():
+		return
+	set_process(near)
+	_motes.emitting = near
+	_beam.visible = near
+
+
+## Over LIVE_CAP, the oldest drops are banked through _exit_tree (store), so nothing is lost.
+func _cap_live() -> void:
+	var live: Array[Node] = []
+	for n: Node in get_tree().get_nodes_in_group("gear_drop"):
+		if not n.has_meta("culled"):
+			live.append(n)
+	while live.size() > LIVE_CAP:
+		var old: Node = live.pop_front()
+		old.set_meta("culled", true)
+		old.queue_free()
 
 
 func _process(delta: float) -> void:
