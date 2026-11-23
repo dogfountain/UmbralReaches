@@ -14,6 +14,8 @@ extends Node3D
 ## light_all(), lit_count(), pylon_points(lit_only), in_light(p), gale_shelter(from, p), star(at, boss),
 ## edge_points(), set_mood(m).
 
+const _Glow := preload("res://core/world/realm/unkindled_glow.gd")
+const _Self := preload("res://core/world/summit_raid.gd")
 const RING_R := 3.2
 const RELIGHT := 2.5
 const PYLON_R := 17.0
@@ -151,14 +153,14 @@ class Pylon extends Node3D:
 
 
 static func build(host: Node3D, centre: Vector3, radius: float, holder_basis: Basis, sx := 1.0) -> Node3D:
-	var r := (load("res://core/world/summit_raid.gd") as GDScript).new() as Node3D
+	var r := _Self.new()
 	r.name = "SummitRaid"
 	r.set_meta("site", "summit_dais")                 # the deck's own furniture (zz/realm_audit)
 	host.add_child(r)
-	r.set("C", centre)
-	r.set("R", radius)
-	r.set("SX", sx)
-	r.call("_build", holder_basis)
+	r.C = centre
+	r.R = radius
+	r.SX = sx
+	r._build(holder_basis)
 	return r
 
 
@@ -174,14 +176,13 @@ func _at(deg: float, rad: float) -> Vector3:
 
 
 func _build(_hb: Basis) -> void:
-	var Glow := load("res://core/world/realm/unkindled_glow.gd")
 	var fm := StandardMaterial3D.new()
 	fm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	fm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	fm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	fm.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y
 	fm.cull_mode = BaseMaterial3D.CULL_DISABLED
-	fm.albedo_texture = Glow.call("_tongue")
+	fm.albedo_texture = _Glow.tongue()
 	fm.albedo_color = Color(1.0, 0.6, 0.24, 1.0)      # emissive cap (was 1.3, 0.78, 0.32)
 	fm.disable_fog = true
 	var card_mat := ShaderMaterial.new()
@@ -388,5 +389,5 @@ func _physics_process(delta: float) -> void:
 			continue
 		var d := pl.global_position - p.global_position
 		var inside := Vector2(d.x, d.z).length() <= RING_R and absf(d.y) < 3.0
-		if p.tend(delta, inside) and _boss.has_method("on_pylon_lit"):
-			_boss.call("on_pylon_lit", p)
+		if p.tend(delta, inside) and _boss is AscendedWarden:
+			(_boss as AscendedWarden).on_pylon_lit(p)

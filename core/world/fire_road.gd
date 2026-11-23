@@ -8,6 +8,7 @@ extends CanvasLayer
 ## Pauses the world while open, like the Satchel. Load by path (no class_name).
 ##   Events.fire_travelled(from_fire, to_fire) when the flight lands (brazier node names).
 
+const _Self := preload("res://core/world/fire_road.gd")
 const Flight := preload("res://core/world/fire_flight.gd")
 const Danger := preload("res://core/life/encounters/danger.gd")
 const UIType := preload("res://ui/type.gd")
@@ -34,12 +35,12 @@ var _opened_ms := 0                      ## the key press that opened the menu m
 static func open(b: Brazier) -> CanvasLayer:
 	var tree := b.get_tree()
 	var host := tree.current_scene if tree.current_scene else tree.root
-	var m := host.get_node_or_null("FireRoad") as CanvasLayer
+	var m := host.get_node_or_null("FireRoad") as _Self
 	if m == null:
-		m = (load("res://core/world/fire_road.gd") as GDScript).new()
+		m = _Self.new()
 		m.name = "FireRoad"
 		host.add_child(m)
-	m.call("show_from", b)
+	m.show_from(b)
 	return m
 
 
@@ -94,10 +95,10 @@ static func travel(a: Brazier, b: Brazier) -> Node:
 	var p := tree.get_first_node_in_group(Groups.PLAYER) as Player
 	if p == null:
 		return null
-	var f: Node = Flight.new()
+	var f := Flight.new()
 	f.name = "FireFlight"
 	(tree.current_scene if tree.current_scene else tree.root).add_child(f)
-	f.call("start", p, a, b)
+	f.start(p, a, b)
 	return f
 
 

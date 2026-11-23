@@ -10,6 +10,9 @@ extends Interactable
 @export var light_radius := 6.5
 @export var fire_color := Color("#C24A3A")
 
+const FIRE_FRAME := preload("res://world/fire_frame.gdshader")
+const PORTAL_GLASS := preload("res://world/portal_glass.gdshader")
+const STONE_MAT := preload("res://art/materials/stone.tres")
 const ARCH_W := 1.16
 const ARCH_Y0 := 0.46
 const ARCH_Y1 := 3.38
@@ -120,13 +123,13 @@ func _build() -> void:
 	iron.metallic = 0.88
 	iron.roughness = 0.35
 	var fire_mat := ShaderMaterial.new()
-	fire_mat.shader = load("res://world/fire_frame.gdshader")
+	fire_mat.shader = FIRE_FRAME
 	fire_mat.set_shader_parameter("fire_hot", _hot())
 	fire_mat.set_shader_parameter("fire_mid", _mid())
 	fire_mat.set_shader_parameter("fire_cool", _cool())
 	fire_mat.set_shader_parameter("intensity", 1.25)
 	var glass_mat := ShaderMaterial.new()
-	glass_mat.shader = load("res://world/portal_glass.gdshader")
+	glass_mat.shader = PORTAL_GLASS
 	glass_mat.set_shader_parameter("vortex_deep", Vector3(fire_color.r * 0.16, fire_color.g * 0.06, fire_color.b * 0.18))
 	glass_mat.set_shader_parameter("vortex_rift", Vector3(fire_color.r * 0.72, fire_color.g * 0.38, fire_color.b * 0.55))
 	glass_mat.set_shader_parameter("vortex_hot", Vector3(fire_color.r, fire_color.g * 0.85, fire_color.b))
@@ -193,10 +196,14 @@ func _build() -> void:
 func _stone_frame() -> bool:
 	if not ResourceLoader.exists("res://art/models/stone_frame.glb"):
 		return false
-	var frame := (load("res://art/models/stone_frame.glb") as PackedScene).instantiate()
+	var frame_scene := load("res://art/models/stone_frame.glb") as PackedScene
+	if frame_scene == null:
+		push_warning("Mirror: res://art/models/stone_frame.glb did not load as a scene")
+		return false
+	var frame := frame_scene.instantiate()
 	frame.name = "StoneFrame"
 	add_child(frame)
-	var stone: Material = load("res://art/materials/stone.tres")
+	var stone: Material = STONE_MAT
 	var meshes: Array = []
 	if frame is MeshInstance3D:
 		meshes.append(frame)

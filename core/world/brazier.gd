@@ -21,6 +21,9 @@ var _crackle: AudioStreamPlayer3D
 
 
 ## r33 world: the fires' names (the Ember Road's menu, the map). Any other fire is named for its place.
+const BRAZIER_LOOP := preload("res://art/audio/brazier_loop.wav")
+const EmberPost := preload("res://core/world/ember_post.gd")
+const FirePlume := preload("res://core/world/fire_plume.gd")
 const FIRE_NAMES := {"Sanctuary": "Hearthward's fire", "StairFoot": "The meadow fire", "Shrine": "The glade's fire",
 	"Landing": "The Barrow Field fire", "Threshold": "The fen fire", "HengeFire": "The henge-stair fire", "SummitFire": "The summit fire",
 	"OssuaryGate": "The Ossuary's gate fire", "CrossingFire": "The Crossing fire"}
@@ -54,9 +57,9 @@ func _ready() -> void:
 			old.name = stale + "Copy"
 			old.queue_free()
 	if get_node_or_null("EmberPost") == null:
-		var post: Node3D = (load("res://core/world/ember_post.gd") as GDScript).new()
+		var post := EmberPost.new()
 		post.name = "EmberPost"
-		post.set("brazier", self)
+		post.brazier = self
 		add_child(post)
 	_t = randf() * 10.0
 	if String(name) == "Sanctuary":
@@ -71,7 +74,7 @@ func _ready() -> void:
 	_crackle = AudioStreamPlayer3D.new()
 	_crackle.bus = &"Ambience"
 	_crackle.name = "Crackle"
-	var loop := (load("res://art/audio/brazier_loop.wav") as AudioStreamWAV).duplicate()
+	var loop := (BRAZIER_LOOP as AudioStreamWAV).duplicate()
 	loop.loop_mode = AudioStreamWAV.LOOP_FORWARD
 	_crackle.stream = loop
 	_crackle.max_distance = 22.0
@@ -85,7 +88,7 @@ func _far_glow() -> void:
 	if is_inside_tree() and Vector2(global_position.x, global_position.z).distance_to(Vector2(RealmLayout.SPAWN.x, RealmLayout.SPAWN.z)) < 8.0:     # Hearthward's only (other areas have a Sanctuary too)
 		Wayfinding.beacon(self, global_position + Vector3.UP * 1.4, "", Color(1.0, 0.66, 0.34), 0.0, 1.5, 4.0, true, 0.0)
 		var plume := MeshInstance3D.new()
-		plume.set_script(load("res://core/world/fire_plume.gd"))
+		plume.set_script(FirePlume)
 		plume.set("brazier", self)
 		plume.name = "FarPlume"
 		plume.add_to_group(Groups.CULL_SKIP)          # before it enters the tree: the Realm's size ranges would end a thin card at ~130 m
@@ -122,8 +125,11 @@ func interact(by: Node) -> void:
 		remember(by)                         # resting at any lit fire moves the checkpoint here (relics swap in the satchel)
 		return
 	_set_lit(true, true)
-	if by.has_method("set_checkpoint"):
-		by.set_checkpoint(spawn_point())
+	var pl := by as Player
+	if pl != null:
+		pl.set_checkpoint(spawn_point())
+	else:
+		push_warning("Brazier %s: kindled by %s, which is not a Player: no checkpoint saved" % [name, by])
 	Events.brazier_kindled.emit(self)
 	# the valley's four have names in the keep's mouth (r30 story); any other is just a brazier
 	var named: String = {"StairFoot": "The meadow fire", "Shrine": "The glade's fire", "Landing": "The Barrow Field fire",
@@ -145,13 +151,16 @@ func display_name() -> String:
 ## the first kindle, so a death went back to the last fire LIT, not the last fire rested at.
 ## Says so once per change; returns true when it moved.
 func remember(by: Node) -> bool:
-	if not lit or by == null or not by.has_method("set_checkpoint"):
+	if not lit or by == null:
+		return false
+	var pl := by as Player
+	if pl == null:
+		push_warning("Brazier %s: remember(%s) is not a Player: the checkpoint did not move" % [name, by])
 		return false
 	var at := spawn_point()
-	var was: Variant = by.get("checkpoint")
-	if was is Vector3 and (was as Vector3).distance_to(at) < 1.0:
+	if pl.checkpoint.distance_to(at) < 1.0:
 		return false
-	by.call("set_checkpoint", at)
+	pl.set_checkpoint(at)
 	Events.toast.emit("The fire will remember you.")
 	return true
 
