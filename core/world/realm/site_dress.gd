@@ -33,11 +33,11 @@ static var total := 0
 static var _space: PhysicsDirectSpaceState3D
 static var _walk: Array = []           ## [a Vector2, b Vector2, Rect2 bbox] lane segments (nav edges, the squares' lanes)
 static var _avoid: Array[Vector2] = [] ## interactables, fires, lamps, stalls
-static var _box := BoxShape3D.new()
-static var _q := PhysicsShapeQueryParameters3D.new()
+static var _box: BoxShape3D
+static var _q: PhysicsShapeQueryParameters3D
 static var _made: Array = []           ## footprints placed in the zone being dressed: [Vector2, radius]
 static var _out: Dictionary = {}       ## kind -> Array of [Transform3D, Color] (world)
-static var _rng := RandomNumberGenerator.new()
+static var _rng: RandomNumberGenerator          ## made per build, dropped with the night (Realm.release_caches)
 
 
 static func build(root: Node) -> void:
@@ -51,8 +51,7 @@ static func build(root: Node) -> void:
 		old.free()
 	await root.get_tree().physics_frame
 	_space = (root as Node3D).get_world_3d().direct_space_state
-	_q.shape = _box
-	_q.collision_mask = Layers.WORLD | Layers.PROPS
+	_ensure()
 	_gather(root)
 	var host := Node3D.new()
 	host.name = "SiteDress"
@@ -184,7 +183,19 @@ static func _lane_d(p: Vector2) -> float:
 
 # --- placing -------------------------------------------------------------------------------------
 
+## The search objects (made per build; Realm.release_caches drops them with the night).
+static func _ensure() -> void:
+	if _q == null:
+		_box = BoxShape3D.new()
+		_q = PhysicsShapeQueryParameters3D.new()
+		_q.shape = _box
+		_q.collision_mask = Layers.WORLD | Layers.PROPS
+	if _rng == null:
+		_rng = RandomNumberGenerator.new()
+
+
 static func _begin(id: String) -> void:
+	_ensure()
 	_made.clear()
 	_out.clear()
 	stats[id] = {}
