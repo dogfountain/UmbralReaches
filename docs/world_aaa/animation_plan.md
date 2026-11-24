@@ -158,3 +158,12 @@ rear, shake`; later `back`, `buck`, `walk_slope_up/down`. Rows: `stride` (m per 
 - **IK**: ground probes are 2 rays/tick (wanderer) and 4 (a ridden horse); the foot pin (planted horizontal lock) is not implemented, the stride match is relied on.
 - **Unrun code**: Phase 1 was parse-checked and linted only (rules: no tests or runs); the first run of the clips is Phase 2. Expect first-run fixes in wanderer_clips.gd and horse_clips.gd.
 - **.uid files** for the new scripts are not in the commits (Godot writes them on the next editor import).
+
+## The bar (Luke, 24 Nov)
+
+"If animations are not as smooth as butter, you must send back" and "essentially animations need to be destiny 2 tier". Every
+clip and blend is judged against Destiny 2's third-person and ability animation: weight and momentum (anticipation,
+follow-through, overlapping action on cloth and gear), instant response to input (short, cancelable windups; a blend never
+delays control), fluid locomotion (starts, stops, pivots, leans into turns and acceleration, planted feet), ability casts that
+hit with their VFX on the same frame, and seamless blends. Vetted in motion, frame by frame, at 60 and 120/144 Hz: anything that
+pops, snaps, slides, steps or lags goes back.
