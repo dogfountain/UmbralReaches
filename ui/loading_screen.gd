@@ -21,24 +21,24 @@ const VIEWS := [
 	# [position (y NAN = stand on the ground there), pitch]
 	[Vector3(0.0, NAN, 30.0), -0.12],          # spawn, the green, the cart and the meadow beyond (one stop: the same materials)
 	[Vector3(11.4, 1.1, 27.0), -0.1],          # inside the Keg
-	[Vector3(-28.0, NAN, 30.0), -0.08],        # thornwood edge
-	[Vector3(-39.4, NAN, 8.7), -0.08],         # the west way into the wood
-	[Vector3(-75.0, NAN, 20.0), -0.08],        # deep in the wood
-	[Vector3(-62.0, 9.8, -12.0), -0.1],        # the henge
-	[Vector3(-58.0, NAN, 60.0), -0.1],         # the chapel
-	[Vector3(33.8, NAN, 16.2), -0.08],         # the east way
-	[Vector3(52.0, NAN, 12.0), -0.1],          # the fen
-	[Vector3(70.0, NAN, -34.0), -0.1],         # the barrows
-	[Vector3(-40.0, NAN, 147.5), -0.1],        # the Ossuary's Pilgrims' Landing (the Waiting Field's west end)
-	[Vector3(12.0, -1.5, 167.0), 0.05],        # the Ossuary pit (on the charnel floor)
+	[Vector3(-42.0, NAN, 29.5), -0.08],        # thornwood edge
+	[Vector3(-82.4, NAN, -19.8), -0.08],         # the west way into the wood
+	[Vector3(-118.0, NAN, -8.5), -0.08],        # deep in the wood
+	[Vector3(-105.0, 9.8, -40.5), -0.1],        # the henge
+	[Vector3(-87.0, NAN, 73.5), -0.1],         # the chapel
+	[Vector3(50.7, NAN, 7.8), -0.08],         # the east way
+	[Vector3(78.0, NAN, 1.5), -0.1],          # the fen
+	[Vector3(105.0, NAN, -67.5), -0.1],         # the barrows
+	[Vector3(-77.0, NAN, 206.5), -0.1],        # the Ossuary's Pilgrims' Landing (the Waiting Field's west end)
+	[Vector3(-25.0, -1.5, 226.0), 0.05],        # the Ossuary pit (on the charnel floor)
 	[Vector3(0.0, 2.6, -10.0) + Endgame.O, -0.05],         # the Crossing (the far north-east: Endgame)
 	[Vector3(8.6, -10.2, -45.6) + Endgame.O, 0.12],        # the Ward Stair's door in the crag, beside the lavafall out of its side
 	[Vector3(0.0, 29.7, -92.0) + Endgame.O, -0.1],         # the summit
 	# r28: the Lower Count under the Ossuary, the Singing Stones, the Ash-Hermit's perch (agent D)
-	[Vector3(12.0, -6.2, 169.0), 0.0],         # inside the Count Drum
-	[Vector3(10.0, -6.2, 161.0), 0.0],         # the drum's west landing
-	[Vector3(-28.0, NAN, 33.0), -0.1],         # the Singing Stones
-	[Vector3(-48.0, NAN, -31.0), -0.05],       # toward the hermit's perch
+	[Vector3(-25.0, -6.2, 228.0), 0.0],         # inside the Count Drum
+	[Vector3(-27.0, -6.2, 220.0), 0.0],         # the drum's west landing
+	[Vector3(-42.0, NAN, 32.5), -0.1],         # the Singing Stones
+	[Vector3(-91.0, NAN, -59.5), -0.05],       # toward the hermit's perch
 ]
 ## r28 additions to the combat set (by path: no class_name). Missing files are skipped.
 const MORE_KIN := ["res://core/enemy/bulwark.gd", "res://core/enemy/chanter.gd", "res://core/enemy/burrower.gd", "res://core/enemy/mite.gd",

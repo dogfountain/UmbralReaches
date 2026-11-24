@@ -299,7 +299,11 @@ func _last_seen(ids: Array) -> Array:
 
 
 ## Where Saltmarket's fire is (RealmLayout.ZONES "saltmarket"): the shut-out bell is reached through Ardel Wick, who keeps the Spire's coal.
-const SALTMARKET := Vector2(321.0, 124.5)
+static func saltmarket() -> Vector2:
+	for r: Dictionary in RealmLayout.REGIONS:
+		if String(r.get("id", "")) == "saltmarket":
+			return r.c as Vector2
+	return Vector2(318.0, 121.5)
 
 
 ## The next of the Founder's bells to go to, as a task id ("" when none is left): the Marches' bell first while it
@@ -359,7 +363,7 @@ static func bell_place(id: String) -> Variant:
 	elif id in Chains.BELLS:
 		return Chains.step(id, 0).get("at")
 	if Chains.giver(id) == "marl" or Chains.giver(id) == "ardel":
-		return SALTMARKET
+		return saltmarket()
 	var first: Variant = Chains.step(id, 0).get("at")
 	return first if first is Vector2 else null
 
