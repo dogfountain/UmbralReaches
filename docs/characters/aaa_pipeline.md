@@ -5,6 +5,16 @@ for animations and everything else". Every character model is authored in Blende
 reviewed from renders, and the humanoids share ONE skeleton and ONE animation library. Supersedes "regular enemies keep
 their models" (18 Nov): the enemies are rebuilt too.
 
+## Base meshes are generated (24 Nov)
+
+The all-scripted pilot (tools/blender/aaa_wretch.py, branch worktree-agent-a06f434ef6d6e7cf9) proved the production
+stages (game mesh, LODs, bakes, smart materials, weights on UmbralHumanoid, Godot import, under the memory guard) but not
+the forms: hands, face, anatomy built by code read as a mannequin, worse than the current Wretch. Luke chose generated base
+meshes: each character's sculpt-level high-poly comes from the Blender plugin's 3D generator (mcp__blender__generate_3d,
+A-pose, from our own design brief or concept image), then everything after it is ours: cleanup, retopology to budget, UVs,
+bakes high to low, our smart materials over the generated colour, rig on UmbralHumanoid, the shared animation library,
+LODs, export, review. Stages 2-5 below (base body, sculpt, cloth, hair) become fixes and additions on the generated mesh.
+
 ## Why the current models fall short
 
 Today's bodies (tools/blender/grunt_*.py, biped_*.py, boss_*.py, wanderer.blend) are assembled from primitives,
