@@ -37,6 +37,7 @@ merged (on master, not yet judged in game), running (an agent owns it), sent bac
 | Villagers and folk, wildlife (skinned jobs) | later waves | queued |
 | RAM: never overloaded; Blender may use half (12 GB) | run_guarded.sh | in force |
 | Disk: managed carefully | lead | in force (worktrees removed on merge; >= 40 GB free) |
+| No leaks: CPU tasks, scheduling, RAM, memory, disk, GPU (Luke); a 20-minute soak with no counter growing after warm-up | leak-audit agent + every agent's brief; lead runs the soak | running |
 | Frame rate held (120 mean, 1% lows >= 100 on High) | every agent's A/B + final perf pass | gate in force; perf pass queued |
 | Final critique of the whole game (Luke: "if anything misses by the hair on your chin, send back immediately"): eleven-role panel, full size, in game light, motion frame by frame; zero tolerance | lead | after every wave lands; repeated until it finds nothing |
 | Ship: one suite, perf, push, app rebuild | lead | after the final critique passes |
