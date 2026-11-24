@@ -35,12 +35,8 @@ var _tick := 0.0
 var _mark_tick := 0.6
 var _burn_tick := 0.0
 var _heart: MeshInstance3D
-var _vortex: MeshInstance3D          ## the void turning on the ground for the well's life (CastFx energy)
-var _column: MeshInstance3D          ## a thin violet column rising from its heart
 var _light: OmniLight3D
-var _swirl: GPUParticles3D
-var _smoke: GPUParticles3D
-var _fire: GPUParticles3D
+var _fx_tick := 0.6                  ## the hold effects (WellFx.hold) every 0.6 s
 var _done := false
 
 
@@ -70,39 +66,9 @@ func _ready() -> void:
 	_light.position = Vector3.UP * 1.2
 	_light.set_meta("light_class", "player_orb")
 	add_child(_light)
-	_swirl = Vfx.emitter(Color(1.3, 0.55, 3.0), {"count": 90, "life": 0.9, "speed": Vector2(0.2, 0.6), "size": 0.06, "ring": radius * 0.95, "radial": -radius * 3.2, "swirl": 7.0, "gravity": 0.9, "damping": 0.5, "trail": 0.1})
-	_swirl.position = Vector3.UP * 0.25
-	add_child(_swirl)
-	_swirl.emitting = true
-	_smoke = Vfx.emitter(Color(0.02, 0.0, 0.05, 0.75), {"count": 22, "life": 1.1, "speed": Vector2(0.1, 0.4), "size": 0.5, "ring": radius * 0.7, "radial": -radius * 1.6, "swirl": 3.0, "gravity": 0.6, "additive": false, "turbulence": true})
-	_smoke.position = Vector3.UP * 0.4
-	add_child(_smoke)
-	_smoke.emitting = true
-	# the well's own presence for its whole life: a flattened dome of void turning on the ground and a thin column
-	# rising out of it, readable from across a fight (they dissolve at the collapse)
-	_vortex = MeshInstance3D.new()
-	_vortex.mesh = _heart_mesh
-	_vortex.material_override = CastFx._emat(0, SpellFx.VIOLET, 1.4, Vector3(2.2, 0.3, -2.2), 2.0, 0.0)
-	_vortex.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_vortex.scale = Vector3(radius * 0.6, radius * 0.18, radius * 0.6)
-	add_child(_vortex)
-	_column = MeshInstance3D.new()
-	var cm := CylinderMesh.new()
-	cm.top_radius = 0.35
-	cm.bottom_radius = 1.0
-	cm.height = 1.0
-	cm.cap_top = false
-	cm.cap_bottom = false
-	_column.mesh = cm
-	_column.material_override = CastFx._emat(3, SpellFx.VIOLET, 0.9, Vector3(0.0, -4.0, 0.0), 2.0)
-	_column.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_column.scale = Vector3(0.2, 4.0, 0.2)
-	_column.position = Vector3.UP * 2.0
-	add_child(_column)
-	SpellFx.disc(global_position, radius, 0, SpellFx.VIOLET * 0.45, SpellFx.VIOLET_HOT * 0.55, life + OPEN + 0.3)   # a held field: quieter than a Nova
-	CastFx.slam(global_position, radius * 0.7, SpellFx.VIOLET, 0.5)
-	CastFx.orb(global_position + Vector3.UP * 0.9, 1.4, 0.35, SpellFx.VIOLET, 0.6, 3.4, Vector3(1.5, 0.4, -1.5))   # pulled into the well
-	SpellFx.implosion(global_position, radius)
+	# the look is the real-FX kit's (core/vfx/real/skills/well_fx.gd): gather, flash and refraction ring, a dark column on the radius,
+	# a standing light-eating dip, the crack decal, orbiting motes; the heart (black, over the ground) stays this node's own
+	WellFx.open(global_position, radius, life, OPEN)
 	StaffSfx.play("well_open", global_position + Vector3.UP, -2.0)
 
 
@@ -118,6 +84,10 @@ func _physics_process(delta: float) -> void:
 	_light.light_energy = (2.4 if burning else 1.6) * open * (1.0 + 0.1 * sin(_t * 17.0))
 	if _t < OPEN:
 		return
+	_fx_tick -= delta
+	if _fx_tick <= 0.0:
+		_fx_tick = 0.6
+		WellFx.hold(global_position, radius, burning)
 	_tick -= delta
 	_mark_tick -= delta
 	if mode == &"wander":
@@ -192,15 +162,7 @@ func ignite() -> void:
 	life += 1.0
 	_heart.set_instance_shader_parameter(&"heat", 1.0)
 	_light.light_color = Color(1.0, 0.5, 0.2)
-	_fire = Vfx.emitter(Color(2.8, 1.0, 0.3), {"count": 80, "life": 0.8, "speed": Vector2(0.3, 1.2), "size": 0.055, "ring": radius * 0.9, "radial": -radius * 2.8, "swirl": 9.0, "gravity": 3.0, "trail": 0.1})
-	_fire.position = Vector3.UP * 0.2
-	add_child(_fire)
-	_fire.emitting = true
-	SpellFx.column(global_position, radius * 0.35, 4.5, 1.2)
-	CastFx.pillar(global_position, SpellFx.EMBER_HOT, 5.0)
-	CastFx.beam(global_position, global_position + Vector3.UP * 7.0, radius * 0.22, SpellFx.EMBER, 0.9, 2.4)
-	CastFx.slam(global_position, radius, SpellFx.EMBER, 0.8)
-	SpellFx.disc(global_position, radius, 1, SpellFx.EMBER * 0.4, SpellFx.EMBER_HOT * 0.55, life - (_t - OPEN) + 0.3)
+	WellFx.ignite(global_position, radius, life - (_t - OPEN) + 0.3)
 	StaffSfx.play("maelstrom", global_position + Vector3.UP, 0.0)
 	Combo.note("MAELSTROM", global_position + Vector3.UP * 2.6, Color(1.0, 0.6, 0.35), "the well burns")
 	_burn_tick = 0.0
@@ -208,10 +170,6 @@ func ignite() -> void:
 
 func _collapse() -> void:
 	_done = true
-	for mi: MeshInstance3D in [_vortex, _column]:
-		if mi != null and is_instance_valid(mi):
-			var tw := mi.create_tween()
-			tw.tween_method(func(v: float) -> void: mi.set_instance_shader_parameter(&"progress", v), 0.0, 1.0, 0.35)
 	var at := global_position + Vector3.UP * 1.1
 	var total := 0
 	for e in _held():
@@ -245,17 +203,7 @@ func _collapse() -> void:
 	if horizon and total >= 3:
 		Combo.note("DETONATION", at + Vector3.UP * 1.5, Color(0.85, 0.55, 1.0), "%d Marks" % total)
 	_heart.visible = false
-	_swirl.emitting = false
-	_smoke.emitting = false
-	if _fire:
-		_fire.emitting = false
-	var col := Color(2.6, 0.9, 0.3) if burning else Color(1.0, 0.4, 2.6)
-	SpellFx.shell(at, radius * 0.9, 0.2, col, 0.18)
-	SpellFx.shell(at, 0.2, radius, col, 0.35)
-	SpellFx.disc(global_position, radius, 0 if not burning else 1, SpellFx.VIOLET if not burning else SpellFx.EMBER, SpellFx.VIOLET_HOT if not burning else SpellFx.EMBER_HOT, 0.6)
-	Vfx.burst(at, col, {"count": 60, "life": 0.5, "speed": Vector2(4.0, 9.0), "size": 0.05, "gravity": -4.0, "trail": 0.09})
-	Vfx.burst(at, Color(0.03, 0.0, 0.06, 0.85), {"count": 24, "life": 0.7, "speed": Vector2(3.0, 6.0), "size": 0.35, "gravity": 0.0, "damping": 5.0, "additive": false})
-	Vfx.light(at, Color(col.r, col.g, col.b) * 0.35, 5.0, radius * 2.6, 0.4)
+	WellFx.collapse(global_position, radius, burning)
 	StaffSfx.play("well_collapse", at, 0.0)
 	if by and is_instance_valid(by) and by.global_position.distance_to(at) < 12.0 and by.has_method("kick"):
 		by.call("kick", 0.6)
