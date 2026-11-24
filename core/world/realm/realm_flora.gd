@@ -16,6 +16,7 @@ extends RefCounted
 
 const Footing := preload("res://core/world/footing.gd")
 const TreeGen := preload("res://core/world/realm/tree_gen.gd")
+const FloraAssets := preload("res://core/world/realm/flora/flora_assets.gd")
 const Land := preload("res://core/world/realm/realm_land.gd")
 const RockKit := preload("res://core/world/realm/rock_kit.gd")
 const MarchesLooks := preload("res://core/world/realm/flora_looks_marches.gd")
@@ -1144,6 +1145,8 @@ static func _place_under(_rng: RandomNumberGenerator, items: Dictionary) -> void
 		_list_hash[sp] = hash(ids[sp][0]) if not (ids[sp] as Array).is_empty() else 0
 	_under_kinds = kinds
 	_under_ids = ids
+	_grass_sets = FloraAssets.has("grass")
+	_gset_cache.clear()
 	_soft_on = not r30 and not Zones.off()
 	_nm.resize(9)
 	_ukind.clear()
@@ -1175,6 +1178,7 @@ static func _place_under(_rng: RandomNumberGenerator, items: Dictionary) -> void
 				_under_cell(rng2, items, out, kinds, x2, z2)
 			x2 += UCELL
 	_lap("under_cells")
+	_gset_cache.clear()                           # (only the placement reads it: not kept past it)
 	for e: Array in out:
 		if bool(e[3]) and _intrudes((e[1] as Transform3D) * mesh_aabb(e[0]), 0.3):
 			continue
@@ -1222,6 +1226,29 @@ static func _intrudes(b: AABB, pad: float) -> bool:
 	return false
 
 static var spreads := {}               ## species -> widest variant footprint radius (m)
+static var _grass_sets := false        ## the grass is the Blender biome sets (FloraAssets)
+static var _gset_cache := {}           ## biome cell -> PackedFloat32Array of the six sets' cumulative weights
+
+
+static func _grass_id(bc: int, px: float, pz: float, rng: RandomNumberGenerator) -> String:
+	var cw: PackedFloat32Array = _gset_cache.get(bc, PackedFloat32Array())
+	if cw.is_empty():
+		cw.resize(6)
+		var w: Dictionary = _bw[bc]
+		for b: String in w:
+			cw[int(FloraAssets.GRASS_OF.get(b, 0))] += float(w[b])
+		var acc := 0.0
+		for i in 6:
+			acc += cw[i]
+			cw[i] = acc
+		for i in 6:
+			cw[i] /= maxf(acc, 0.0001)
+		_gset_cache[bc] = cw
+	var hv := Zones.h01(px * 1.37 + 3.1, pz * 1.37 - 5.9)
+	var gi := 0
+	while gi < 5 and hv > cw[gi]:
+		gi += 1
+	return "grass_%d" % (gi * 3 + rng.randi() % 3)
 
 
 ## Kind codes for the undergrowth's hot loops (an int match instead of string compares).
@@ -1239,7 +1266,9 @@ static func _under_cell(rng: RandomNumberGenerator, items: Dictionary, out: Arra
 	var k := _idx(x + UCELL * 0.5, z + UCELL * 0.5)
 	if (_sd[k] < 0.3 and _soft[k] <= 0.0) or _pd[k] < 0.0:
 		return
-	var bc := _bidx(x, z)
+	# the biome cells are 4 m squares: read the one under a point jittered up to 2.6 m, so a change of rate or look between
+	# neighbouring cells is a ragged, blended edge instead of a ruled square (lead, 24 Nov: grass "in dense rectangular patches")
+	var bc := _bidx(x + (Zones.h01(x, z) - 0.5) * 5.2, z + (Zones.h01(z + 31.7, x - 7.3) - 0.5) * 5.2)
 	var cov := cover_at(x, z)
 	var y := _gy[k]
 	var shore := y < WATER_Y + 0.3 and y > WATER_Y - 0.35
@@ -1327,7 +1356,13 @@ static func _under_cell(rng: RandomNumberGenerator, items: Dictionary, out: Arra
 			if gnv[kk] < 0.6 and code != 6 and code != 17:
 				continue
 			var nrm := Vector3(_gnx[kk], gnv[kk], _gnz[kk]).normalized() if code != 17 else Vector3.UP
-			var id: String = _variant(list, px, pz, CHUNK, 1, rng, lh)
+			var id: String
+			if code == 0 and _grass_sets:
+				# Blender grass by biome (FloraAssets.GRASS_OF): the set picked by the biome weights at the plant (a hash, so borders
+				# blend), all three of its variants in every chunk (one variant per chunk drew each chunk as its own square)
+				id = _grass_id(bc, px, pz, rng)
+			else:
+				id = _variant(list, px, pz, CHUNK, 1, rng, lh)
 			var xf := _plant_xf(rng, code, Vector3(px, gy, pz), nrm)
 			var gk := Pilot.under(sp)
 			if gk != 1.0:

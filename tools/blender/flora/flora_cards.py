@@ -599,7 +599,7 @@ def render_cell(atlas, cell):
     sc = F.cycles(16)
     sc.cycles.filter_width = 1.2
     sc.cycles.max_bounces = 0
-    sc.view_settings.view_transform = "Raw" if "Raw" in [i.identifier for i in bpy.types.ColorManagedViewSettings.bl_rna.properties["view_transform"].enum_items] else "Standard"
+    F.view(sc, "Raw")                        # data passes: no display transform (the PNGs carry linear values)
     sc.render.film_transparent = True
     sc.render.image_settings.file_format = "PNG"
     sc.render.image_settings.color_mode = "RGBA"

@@ -55,4 +55,41 @@ vec3 wx_tree(vec3 wp, vec3 org, float t) {
 		* (1.0 + wind_turbulence * 0.8);
 	return off;
 }
+
+// THE AUTHORED TREES (the Blender flora, docs/world_aaa/flora_blender.md). The models carry what the wind needs instead of the
+// shader guessing it from the geometry: `sway` is the mesh's UV2, x = the branch's own weight (0 on the trunk and the roots -> 1 at
+// the twig tips, rising along each limb from the weight where it leaves its parent), y = the branch's phase (one per primary limb,
+// inherited by its branches and twigs). The bark and every leaf card on a twig carry the same pair, so both move alike here.
+//   1 the whole tree leans by height squared from the root (the same lean as wx_tree: zero at the roots, so TreeBody stays true),
+//   2 each limb bends down the wind and bobs across it by its weight squared, its phase setting when it moves,
+//   3 the travelling gust field (wind_gust.x) reaches each branch in turn, so a gust runs through a crown as a wave.
+vec3 wx_tree_authored(vec3 wp, vec3 org, vec2 sway) {
+	vec2 d = wx_dir();
+	float tg = wx_clock(0.0);
+	float hs = fract(sin(dot(org.xz, vec2(12.9898, 78.233))) * 43758.5453) * 6.2832;
+	float crest = 0.5 + 0.5 * sin((dot(org.xz, d) - tg) * 0.07);
+	float lean = wind_strength * (0.35 + 0.65 * crest) + wx_shear * smoothstep(0.35, 1.0, crest) * 0.7;
+	float h = clamp(wp.y - org.y, 0.0, 14.0);
+	vec3 off = vec3(d.x, -0.003 * h * lean, d.y) * (0.0026 * h * h * lean * (0.8 + 0.2 * sin(tg * 0.3 + hs)));
+	float w = clamp(sway.x, 0.0, 1.0);
+	if (w > 0.001) {
+		float ph = sway.y * 6.2832 + hs;
+		float gust = 0.55 + 0.45 * sin((dot(wp.xz, d) - tg) * 0.21 + ph * 0.25);
+		float amp = (0.05 + 0.5 * wind_strength + 0.45 * wx_shear) * gust * (1.0 + wind_turbulence * 0.6);
+		float sw = sin(tg * 0.62 + ph) * 0.6 + sin(tg * 1.37 + ph * 1.9) * 0.4;
+		vec2 perp = vec2(-d.y, d.x);
+		off += (vec3(d.x, 0.0, d.y) * (0.55 + 0.45 * sw) + vec3(perp.x, 0.0, perp.y) * sw * 0.3 + vec3(0.0, -0.22 * abs(sw), 0.0))
+			* (w * w) * amp * 0.7;
+	}
+	return off;
+}
+
+// A leaf card's own flutter on top of its branch (the authored card weight: 0 at the pivot where it is held -> 1 at its free end, and
+// its phase): it flaps along its normal and shivers along the wind, harder in broken air.
+vec3 wx_flutter(vec3 n, float weight, float phase, float t) {
+	float ph = phase * 6.2832;
+	float k = weight * (0.012 + 0.05 * wind_strength + 0.05 * wind_turbulence + 0.03 * wx_shear);
+	vec2 d = wx_dir();
+	return (n * sin(t * (5.3 + 3.0 * wind_turbulence) + ph) + vec3(d.x, 0.35, d.y) * sin(t * 3.7 + ph * 1.7) * 0.5) * k;
+}
 #endif

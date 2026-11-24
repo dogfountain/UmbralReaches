@@ -10,6 +10,7 @@ extends RefCounted
 const TreeGen := preload("res://core/world/realm/tree_gen.gd")
 const RockKit := preload("res://core/world/realm/rock_kit.gd")
 const TreeBody := preload("res://core/world/realm/tree_body.gd")
+const FloraAssets := preload("res://core/world/realm/flora/flora_assets.gd")
 
 const CHUNK := 24.0                    ## undergrowth chunks
 const TREE_CHUNK := 32.0               ## tree chunks
@@ -46,6 +47,7 @@ const PROPS := {
 }
 
 const FADE_BAND := 6.0                 ## realm_foliage.gdshader thins over fade_end .. fade_end + 6
+const PLANT_REACH := 17.0              ## a 24 m chunk's half diagonal: a per-plant fade's chunk is culled this much after its band
 
 ## Undergrowth share kept and range scale per detail level (0 low, 1 medium, 2 high). Medium is the
 ## look as built. Low keeps 60 % of the undergrowth (evenly: instance order is shuffled per chunk)
@@ -135,6 +137,8 @@ static func emit(host: Node3D, items: Dictionary, stones: Dictionary, canopy: Di
 	var lods: Array = []
 	for id: String in items:
 		var kd: Dictionary = TreeGen.kind(id)
+		if kd.get("blender", false):
+			continue                                   # modelled in Blender: its own LOD meshes (FloraAssets)
 		if kd.solid != null:
 			lods.append([id, kd.solid])
 		if bool(kd.tall) and id.substr(0, id.rfind("_")) in TreeGen.FAR:
@@ -152,11 +156,32 @@ static func emit(host: Node3D, items: Dictionary, stones: Dictionary, canopy: Di
 		var swap := tall and sp in TreeGen.FAR
 		var fade_end := float(d.get("fade_end", NEAR_END))   # per crown (TreeGen): a wide crown holds its near mesh longer, so it does not pop whole
 		var near_end := fade_end if swap else float(st[0])
-		if d.solid != null:
-			meshes.append([_lod_ready[id], "s", 0.0, near_end])
-		if d.cards != null:
-			meshes.append([d.cards, "c", 0.0, near_end])
-		if swap:
+		var authored := bool(d.get("blender", false))
+		if authored and swap:
+			# a Blender tree's chain (FloraAssets): LOD0 to its fade_end, LOD1, LOD2, then the crossed-card impostor to the far tree end;
+			# each starts solid FAR_UNDER m inside the one before it fades (one dither band at a time, no hole, no pop)
+			var l1: Array = (d.lods as Array)[0]
+			var l2: Array = (d.lods as Array)[1]
+			for e: Array in [[d.solid, "s", 0.0, fade_end], [d.cards, "c", 0.0, fade_end],
+					[l1[0], "s1", fade_end, FloraAssets.LOD1_END], [l1[1], "c1", fade_end, FloraAssets.LOD1_END],
+					[l2[0], "fs", FloraAssets.LOD1_END, FloraAssets.LOD2_END], [l2[1], "fc", FloraAssets.LOD1_END, FloraAssets.LOD2_END],
+					[d.get("imp"), "im", FloraAssets.LOD2_END, 0.0]]:
+				if e[0] != null:
+					meshes.append(e)
+		elif authored:
+			if d.solid != null:
+				meshes.append([d.solid, "s", 0.0, near_end])
+			if d.cards != null:
+				# grass: the near clump ("cn") and the far clump ("cf") of the same plants, swapped plant by plant (_set_range)
+				meshes.append([d.cards, "cn" if d.get("far") != null else "c", 0.0, near_end])
+			if d.get("far") != null:
+				meshes.append([d.far, "cf", 0.0, near_end])
+		else:
+			if d.solid != null:
+				meshes.append([_lod_ready[id], "s", 0.0, near_end])
+			if d.cards != null:
+				meshes.append([d.cards, "c", 0.0, near_end])
+		if swap and not authored:
 			var fd: Dictionary = TreeGen.kind(id + "@far")
 			if fd.solid != null:
 				meshes.append([_lod_ready[id + "@far"], "fs", fade_end, 0.0])
@@ -171,7 +196,7 @@ static func emit(host: Node3D, items: Dictionary, stones: Dictionary, canopy: Di
 			var n := buf.size() / 16
 			for m: Array in meshes:
 				counts.x += 1
-				_batch(ch, buf, n, "Flora_%s_%s" % [id, m[1]], m[0], m[1], m[2], m[3], [sp, m[1], tall, m[3], n], st, swap, hide_args)
+				_batch(ch, buf, n, "Flora_%s_%s" % [id, m[1]], m[0], m[1], m[2], m[3], [sp, m[1], tall, m[3], n], st, swap, hide_args, authored)
 			# a tree's wood where the wanderer walks (roots, the trunk's flare, low limbs: TreeBody), every tree species,
 			# saplings too (only the trunk's core cylinder below was solid: the roots and limbs round it walked through)
 			if TreeBody.is_tree(id) and not (d.get("col", []) as Array).is_empty():
@@ -258,7 +283,7 @@ static func _body(ch: Node3D, bodies: Dictionary, key: Vector3i) -> StaticBody3D
 
 ## One MultiMeshInstance3D for a kind's part in a chunk: `buf` is written whole (Metal reads
 ## incremental writes back stale), kept as meta cpu_buffer for the editors (clearings, withering).
-static func _batch(ch: Node3D, buf: PackedFloat32Array, n: int, nm: String, mesh: Mesh, tag: String, rb: float, re: float, info: Array, st: Array, swap: bool, hide_args: Array) -> MultiMeshInstance3D:
+static func _batch(ch: Node3D, buf: PackedFloat32Array, n: int, nm: String, mesh: Mesh, tag: String, rb: float, re: float, info: Array, st: Array, swap: bool, hide_args: Array, authored := false) -> MultiMeshInstance3D:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = true
@@ -275,6 +300,8 @@ static func _batch(ch: Node3D, buf: PackedFloat32Array, n: int, nm: String, mesh
 	mmi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	mmi.multimesh = mm
 	mmi.set_meta("site_owned", true)        # placed clear of sites already: cull_scatter skips it
+	if authored:
+		mmi.set_meta(&"authored", true)      # a Blender kind: its LOD chain is its own (flora_fight.gd leaves its middle LODs' ranges)
 	var sp: String = info[0]
 	var tall: bool = info[2]
 	if tag == "stone":
@@ -289,10 +316,10 @@ static func _batch(ch: Node3D, buf: PackedFloat32Array, n: int, nm: String, mesh
 		ch.add_child(mmi)
 		return mmi
 	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if bool(st[1]) else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	if tag == "fs" or tag == "fc":
+	if tag == "fs" or tag == "fc" or tag == "s1" or tag == "c1" or tag == "im":
 		# far trees start 38 m from their chunk centre; moon shadows fade out from ~23 m
 		# and end at 30 m (LightPolicy), so a far tree's shadow is never seen, but it was
-		# drawn into both shadow splits every frame
+		# drawn into both shadow splits every frame (a Blender tree's LOD1, LOD2 and impostor alike)
 		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for h: PackedStringArray in hide_args:
 		if sp in h or tag in h:
@@ -316,6 +343,13 @@ static func _batch(ch: Node3D, buf: PackedFloat32Array, n: int, nm: String, mesh
 			mmi.visibility_range_end = re if re > 0.0 else (StreamingQuality.far_card_end() if tag == "fc" else StreamingQuality.far_tree_end())
 			mmi.visibility_range_end_margin = 6.0 if re > 0.0 else 20.0
 	elif re > 0.0:
+		if authored:
+			# a Blender plant fades by its own distance (stems and cards together): its material carries the range (one copy per kind
+			# and range: FloraAssets.ranged), the detail level and the fights scale it by the global flora_range_k; _set_range keeps
+			# the chunk's engine range in step
+			mmi.set_meta(&"plant_fade", re)
+			var sw := minf(FloraAssets.GRASS_SWAP, re * 0.6)
+			mmi.material_override = FloraAssets.ranged(mesh.surface_get_material(0), re, sw if tag == "cn" else (-sw if tag == "cf" else 0.0))
 		_set_range(mmi, tag, re)
 	elif tall:
 		mmi.visibility_range_end = StreamingQuality.far_tree_end()       # dead trees, cypresses... fade out at the horizon's edge
@@ -339,6 +373,20 @@ static func _batch(ch: Node3D, buf: PackedFloat32Array, n: int, nm: String, mesh
 ## down to thin_keep (60 %) with the survivors widened to keep the cover: a density LOD in the
 ## same hash order, so the fade band continues it without anything popping back.
 static func _set_range(mmi: Object, tag: String, re: float) -> void:
+	if mmi.has_meta(&"plant_fade"):
+		# Blender ground cover and bushes (flora_grass / flora_leaf / flora_bark .gdshader): every plant shrinks away by its OWN distance
+		# over fade_end .. fade_end + 6 m, so the drawn edge is a soft ragged circle, not the chunk's square (lead, 24 Nov: grass "in
+		# dense rectangular patches with hard borders"). The chunk is culled once its farthest corner's plants are gone: PLANT_REACH
+		# (the chunk's half diagonal) past the band. Stems and cards of a bush go together.
+		mmi.set_meta(&"fade_end", true)              # (the fade guard leaves it: the range is the shader's)
+		mmi.visibility_range_end = re + FADE_BAND + PLANT_REACH
+		mmi.visibility_range_end_margin = 0.0
+		mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
+		if tag == "cn":
+			var base := float(mmi.get_meta(&"plant_fade"))
+			var sw := minf(FloraAssets.GRASS_SWAP, base * 0.6) * re / maxf(base, 0.01)       # (scaled with the range, as the shader's)
+			mmi.visibility_range_end = minf(mmi.visibility_range_end, sw + 4.0 + PLANT_REACH)
+		return                    # (the far clumps "cf" draw from the feet out, collapsed near: a begin would mark the chunk a stand-in)
 	if tag == "c":
 		mmi.set_instance_shader_parameter(&"fade_end", re)
 		mmi.set_meta(&"fade_end", true)          # (read by the fade guard: asking the renderer for the parameter syncs it)
@@ -362,10 +410,17 @@ static func apply_detail(host: Node, d: int) -> void:
 		return
 	host.set_meta(&"detail", key)
 	var dr := detail_args(d, fight)
+	set_range_k(dr.y)
 	for n in host.find_children("Flora_*", "MultiMeshInstance3D", true, false):
 		detail_one(n, d, dr.x, dr.y)
 	for dw in StaticDraws.draws_in(host, "Flora_*"):           # (drawn without their nodes once the night is built)
 		detail_one(dw, d, dr.x, dr.y)
+
+
+## The Blender flora's range scale: the global flora_range_k their shaders multiply each material's fade_end and grass swap by
+## (flora_fight.gd eases it over a second instead).
+static func set_range_k(k: float) -> void:
+	RenderingServer.global_shader_parameter_set(&"flora_range_k", k)
 
 
 ## [density, range scale] for detail `d`, in a boss fight or not.

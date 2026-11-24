@@ -412,7 +412,7 @@ def make_cypress(T):
     pts = trunk_path(T, V((0, 0, -0.6)), V((rng.uniform(-0.03, 0.03), rng.uniform(-0.03, 0.03), 1)), T.h, 0.8, 0.03)
     tr = add_trunk(T, pts, T.trunk_r, 0.03)
     w = T.h * rng.uniform(0.1, 0.13)
-    n = int(T.h * 7.5)
+    n = int(T.h * 13.0)
     for k in range(n):
         t = F.lerp(0.06, 0.98, k / (n - 1))
         wr = w * (F.smooth(0.0, 0.2, t) * (1.0 - t ** 1.5) + 0.1)
@@ -666,7 +666,7 @@ def impostor_mesh(T, frame):
 def capsules(T):
     """Collision capsules [a, b, r] (Blender space) for every wood tube between COL_Y0 and COL_Y1: trunk, roots, low limbs,
     pieces up to COL_SEG m at the widest radius there (trunk flare and buttresses included)."""
-    COL_Y0, COL_Y1, COL_SEG, COL_MIN_R, COL_MIN_TRUNK_R = 0.15, 3.4, 1.2, 0.07, 0.045
+    COL_Y0, COL_Y1, COL_SEG, COL_MIN_R, COL_MIN_TRUNK_R = 0.15, 3.4, 1.2, 0.07, 0.03
     out = []
     for br in T.branches:
         is_trunk = getattr(br, "trunk", False)
@@ -807,9 +807,13 @@ def _emit_materials():
 def imp(tid):
     _open(tid)
     sc = F.cycles(24)
-    sc.cycles.max_bounces = 0
+    sc.cycles.max_bounces = 64                # (the total caps the transparent bounces too: 0 drew every alpha card as an opaque quad)
+    sc.cycles.diffuse_bounces = 0
+    sc.cycles.glossy_bounces = 0
+    sc.cycles.transmission_bounces = 0
+    sc.cycles.volume_bounces = 0
     sc.cycles.transparent_max_bounces = 64
-    sc.view_settings.view_transform = "Raw" if "Raw" in [i.identifier for i in bpy.types.ColorManagedViewSettings.bl_rna.properties["view_transform"].enum_items] else "Standard"
+    F.view(sc, "Raw")
     sc.render.film_transparent = True
     sc.render.image_settings.color_depth = "16"
     frame = tuple(sc.get("flora_frame"))

@@ -14,6 +14,7 @@ extends RefCounted
 const OssKit := preload("res://world/areas/ossuary/oss_kit.gd")
 const RockKit := preload("res://core/world/realm/rock_kit.gd")
 const TreeGen := preload("res://core/world/realm/tree_gen.gd")
+const FloraAssets := preload("res://core/world/realm/flora/flora_assets.gd")
 const WonderKit := preload("res://core/world/realm/wonders/r39/wonder_kit.gd")
 const Sleeper := preload("res://core/world/realm/wonders/r39/the_sleeper.gd")
 
@@ -77,6 +78,13 @@ static func show(host: Node3D, out: Array[Node], c: Vector3, right: Vector3, fwd
 		if res != null:
 			_multi(host, out, res, base - right * (3.0 + float(fi) * 0.5) + Vector3.UP * 1.0)
 		fi += 1
+	# the Blender flora's materials (FloraAssets: bark of each kind, leaf cards, ground cover, impostors), each on a real flora mesh: their
+	# vertex format (UV2, CUSTOM0, colour) is part of the pipeline, a quad would warm another one
+	var gi := 0
+	for pair: Array in FloraAssets.warm_pairs():
+		_multi(host, out, pair[1], base - right * (3.0 + float(fi + gi) * 0.5) + fwd * 1.5 + Vector3.UP * 0.2, pair[0])
+		(out[out.size() - 1] as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON    # LOD0 casts: its shadow pipeline too
+		gi += 1
 
 
 static func _mesh(host: Node3D, out: Array[Node], mesh: Mesh, mat: Material, at: Vector3) -> void:
@@ -89,14 +97,17 @@ static func _mesh(host: Node3D, out: Array[Node], mesh: Mesh, mat: Material, at:
 	out.append(mi)
 
 
-static func _multi(host: Node3D, out: Array[Node], mat: Material, at: Vector3) -> void:
+static func _multi(host: Node3D, out: Array[Node], mat: Material, at: Vector3, mesh: Mesh = null) -> void:
 	var quad := QuadMesh.new()
 	quad.size = Vector2(0.5, 0.5)
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.mesh = quad
+	mm.use_colors = mesh != null                 # (the flora's MultiMeshes carry the instance colour: the same pipeline)
+	mm.mesh = mesh if mesh != null else quad
 	mm.instance_count = 1
 	mm.set_instance_transform(0, Transform3D(Basis.IDENTITY, at))
+	if mesh != null:
+		mm.set_instance_color(0, Color.WHITE)
 	var mi := MultiMeshInstance3D.new()
 	mi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF   # never moves (umbral-donts: Static MultiMeshes)
 	mi.multimesh = mm

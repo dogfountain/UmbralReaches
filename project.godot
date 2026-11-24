@@ -209,6 +209,10 @@ frost={
 "type": "float",
 "value": 0.0
 }
+flora_range_k={
+"type": "float",
+"value": 1.0
+}
 moon_dir_w={
 "type": "vec3",
 "value": Vector3(0, 1, 0)

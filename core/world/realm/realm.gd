@@ -101,6 +101,7 @@ const _STATIC_CACHES := {
 	"res://core/world/realm/realm_assets.gd": ["_mats", "_meshes"],
 	"res://core/world/realm/rock_kit.gd": ["_meshes", "_mats", "_shapes"],
 	"res://core/world/realm/tree_gen.gd": ["_cache"],
+	"res://core/world/realm/flora/flora_assets.gd": ["_kinds", "_ground_read", "_mats", "_ranged"],
 	"res://core/world/mesh_chunks.gd": ["_lod_cache"],
 	"res://core/world/realm/gen_cache.gd": ["_shapes", "_primed"],
 	"res://core/world/far_detail.gd": ["_shell_mat", "_far_mat"],

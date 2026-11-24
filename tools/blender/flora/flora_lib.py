@@ -87,6 +87,21 @@ def cycles(samples=32, denoise=False):
     return sc
 
 
+def view(sc, name):
+    """Set the view transform by name (the enum is dynamic, from the OCIO config: its bl_rna items list is empty, so assign and
+    fall back). "Raw" for data passes (no display curve on normals, masks, linear albedo), "AgX" for the review renders."""
+    for nm in (name, "Standard"):
+        try:
+            sc.view_settings.view_transform = nm
+            break
+        except TypeError:
+            continue
+    sc.view_settings.look = "None"
+    sc.view_settings.exposure = 0.0
+    sc.view_settings.gamma = 1.0
+    print("FLORA view", sc.view_settings.view_transform)
+
+
 # --- small maths ---------------------------------------------------------------------------------------------------
 
 def lerp(a, b, t):
@@ -618,15 +633,19 @@ def load_png(path):
 def dilate(rgb, alpha, steps=24):
     """Bleed colour out of the covered pixels into the transparent ones (no dark halo when mipmapped)."""
     rgb = rgb.copy()
-    cov = alpha > 0.02
+    cov = alpha > 0.35                   # (a faint edge pixel divided by its tiny coverage is noise: re-grow it from the solid ones)
     for _ in range(steps):
         if cov.all():
             break
         acc = np.zeros_like(rgb)
         cnt = np.zeros(cov.shape, dtype=np.float32)
+        # (shifted copies padded at the edge, never wrapped: a cell's bottom row must not bleed into its top)
+        pc = np.pad(cov, 1)
+        pr = np.pad(rgb, ((1, 1), (1, 1), (0, 0)))
+        h, w = cov.shape
         for dy, dx in ((-1, 0), (1, 0), (0, -1), (0, 1), (-1, -1), (1, 1), (-1, 1), (1, -1)):
-            sc = np.roll(cov, (dy, dx), axis=(0, 1))
-            sr = np.roll(rgb, (dy, dx), axis=(0, 1))
+            sc = pc[1 + dy:1 + dy + h, 1 + dx:1 + dx + w]
+            sr = pr[1 + dy:1 + dy + h, 1 + dx:1 + dx + w]
             acc += sr * sc[..., None]
             cnt += sc
         grow = (~cov) & (cnt > 0)
@@ -643,7 +662,8 @@ def dilate(rgb, alpha, steps=24):
 def night_stage(ground=True, ground_color=(0.03, 0.035, 0.03)):
     """A night look-dev stage: deep blue-violet sky, a cold moon key, a warm low rim (a fire off to one side), dark ground."""
     sc = cycles(48, True)
-    sc.view_settings.view_transform = "AgX" if "AgX" in [i.identifier for i in bpy.types.ColorManagedViewSettings.bl_rna.properties["view_transform"].enum_items] else "Filmic"
+    sc.cycles.transparent_max_bounces = 48       # (a crown is many alpha cards deep)
+    view(sc, "AgX")
     sc.view_settings.look = "None"
     sc.view_settings.exposure = 0.0
     w = sc.world or bpy.data.worlds.new("World")
