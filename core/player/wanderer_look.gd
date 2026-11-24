@@ -17,6 +17,7 @@ extends RefCounted
 const ClothSprings := preload("res://core/anim/cloth_springs.gd")
 const D1 := 12.0                       ## metres from the camera where LOD1 starts
 const D2 := 26.0                       ## and LOD2
+const UV2_TILES := 2.2
 const WEAVE := "res://art/models/aaa/wanderer_weave.png"
 const WEAVE_N := "res://art/models/aaa/wanderer_weave_n.png"
 
@@ -69,6 +70,7 @@ func setup(model: Node) -> bool:
 			if ResourceLoader.exists(WEAVE_N):
 				cloth.detail_normal = load(WEAVE_N) as Texture2D
 			cloth.detail_uv_layer = BaseMaterial3D.DETAIL_UV_2
+			cloth.uv2_scale = Vector3(UV2_TILES, UV2_TILES, 1.0)           # UV2 is metres / 0.30; x2.2 = a 0.136 m tile, threads of about 1 mm
 	if gear != null:
 		_e_gear = gear.emission_energy_multiplier
 	if glass != null:

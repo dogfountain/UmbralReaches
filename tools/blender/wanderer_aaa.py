@@ -1361,8 +1361,10 @@ def stage_weave():
         A = A.reshape(-1, 4)
         if grey:
             lum = A[:, :3].mean(1)
-            lum = np.clip(0.9 + (lum - lum.mean()) * 2.2, 0.55, 1.0)           # neutral-ish: mean 0.9, the threads' contrast kept
+            lum = np.clip(0.94 + (lum - lum.mean()) * 1.1, 0.80, 1.0)          # neutral-ish: mean 0.94, a quiet thread contrast (it read as a sponge at 1.5 m)
             A[:, 0] = A[:, 1] = A[:, 2] = lum
+        else:
+            A[:, :3] = 0.5 + (A[:, :3] - 0.5) * 0.4                            # a gentle detail normal
         out = bpy.data.images.new("wv_" + dst, 512, 512, alpha=False, is_data=not grey)
         out.pixels.foreach_set(A.ravel())
         out.filepath_raw = os.path.join(ROOT, "art", "models", "aaa", dst)
