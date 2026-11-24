@@ -180,3 +180,30 @@ warm light the only key), `new_close_face.png`, `new_hand_right_staff.png`, `new
 `new_run_side_sheet.png`, `new_clips_q34_sheet.png` (the shared "soldier" clips carry the staff on the shoulder: they key the hands, not this rest).
 The Blender range-of-motion sheet of pass 2 was removed (it showed the old frame); not re-rendered in this pass.
 Soft collision stats on the final model (`--nocap --only=run`): deepest penetration 0.10 m, push applied up to 0.05 m; 0.2 ms per update.
+
+## Fourth pass (lead review, 25 Nov): fabric, hood, LODs, glow drivers, the real clips
+
+- **Fabric.** The baked albedo no longer carries a weave (at the atlas' texel size it aliased into a coarse sponge); the woollens keep only macro variation
+  (fading, grime, fold darkening, a quiet mottle). The thread-level detail is a tiled linen derived from the CC0 scan (ambientCG Fabric030 at 512 px,
+  contrast reduced to 0.80-1.0, a gentle detail normal, mipmapped): every cloth mesh has a UV2 in metres (cheap box projection / 0.30), and `WandererLook`
+  tiles it x2.2 (a 0.136 m tile, threads of about 1 mm) as a multiply detail on WA_Cloth. Checked at 1 m and 5 m.
+- **Hood and trims.** Hood and tail albedo (0.105, 0.017, 0.022), mantle (0.085, 0.019, 0.03), roughness 0.97; the trim bands bake roughness from the thread image,
+  so only the raised threads are glossy and the ground cloth is matte; the brass is darker, the rune glow at 55%.
+- **Glow drivers** (`core/player/wanderer_look.gd`, new): the old shader uniforms as emission multipliers on per-model duplicates of the glb's materials:
+  rune_boost on the trims (WA_Cloth) and the staff's runes (WA_Gear), lantern_glow on WA_Glass, orb_boost on WA_Orb. `tick(lantern_glow, rune_boost, orb_boost)`
+  writes four floats. To wire it: `look = WLook.new(); look.setup(model)` after `rig.add_child(model)` in `WandererClips.setup`, and
+  `look.tick(lantern_light.light_energy / 1.85, rig._rune, (rig._gesture + rig._cast_glow) * 0.35 + rig.charge * 0.2)` in `_gear` (the values CharacterRig
+  computes at character_rig.gd:668-671); not wired here because wanderer_clips.gd belongs to the clip branch.
+- **LODs.** The glb carries `G_<part>_LOD1` (50% of the triangles) and `_LOD2` (25%) for the 18 big parts; `WandererLook.setup` gives them visibility ranges
+  (LOD0 under 12 m, LOD1 12-26 m, LOD2 beyond, no fade, 1.5 m margin). Triangles drawn: 67k (under 12 m), 36k (12-26 m), 21k (beyond). The cloth chains follow:
+  `ClothSprings.attach(sk, lod)` / `set_lod(sk, lod)` keep 21, 17 and 9 chains (LOD_STEP), `WandererLook.update_lod(skeleton, camera_distance)` switches by the same distances
+  with hysteresis; the soft-collision cost goes 270 -> 163 -> 113 microseconds per update.
+- **The real clips.** The branch worktree-agent-ac0a170014c2372a5 (archetype "wanderer", 102 clips) is merged. Mismatch found and fixed on the model side: the clips key
+  ABSOLUTE local rotations of Prop_Staff / Prop_Orb, and this model's staff bone was rolled 55.1 deg about its own axis relative to the library's (the grip stage re-aimed the
+  bone and kept its old roll): the staff would have swung in a rotated plane. All Prop_ bones now have roll 0 and the global rests of Prop_Staff, Prop_Orb, Prop_Lantern, both
+  hands and the arms match the library's exactly (checked, 0.0 deg). Pelvis 0.967 m against the library's 0.95 (ratio 1.018: the runtime's scaling covers it).
+  Stats with the real clips, soft colliders on, peak / p95: run 60 Hz robe 36/27, cloak 48/28, hood 47/30 (hips 27/26); 120 Hz robe 65/51, cloak 97/53, hood 93/56 (hips 54/49);
+  144 Hz robe 72/40, cloak 94/42, hood 90/47 (hips 63/38); sprint 60 Hz robe 91/71, cloak 106/73, hood 94/75 (hips 85/71).
+  The staff bone itself: run 38/30, sprint 92/90, strike_c 200/69 (the blow).
+- **Penetration.** Close views of the run, sprint and the lunge (strike_c): the thighs stay in the front slit or behind the panels; no leg passes through the fabric.
+  The deepest bone inside a collider after the soft push is 0.06 m in the run and sprint, 0.2 m in the strike_c lunge (a whole-body blow).
