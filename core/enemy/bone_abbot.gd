@@ -167,7 +167,7 @@ func _build() -> void:
 		# on its own bone; his clips keep the old ones' names and contact times (the fight is timed to them)
 		var sockets := BossKit.AAA_SOCKETS.duplicate()
 		sockets["crozier"] = "Prop_crozier"
-		rig = ClipRig.fit(self, model, &"bone_abbot", sockets, BossKit.aaa_opts(&"bone_abbot", {"walk_stride": 1.5}))
+		rig = ClipRig.fit(self, model, &"bone_abbot", sockets, BossKit.aaa_opts(&"bone_abbot", {"walk_stride": 1.2}))
 		weak_socket = "chest"
 		weak_offset = RELIQUARY_AT                    # the reliquary in the torn breast, before the upper chest joint
 	else:

@@ -39,6 +39,7 @@ SOURCE = {"Body": "SC_High"}
 BAKE = {"body": {"cage": 0.012, "ray": 0.04}, "gear": {"cage": 0.01, "ray": 0.04}}
 PETALS = ["Prop_petal_%d" % i for i in range(6)]
 TIPS = (("Head", (0.0, 0.4, 0.0)),)
+MEASURE = {"throat": ("SC_Throat", "Head")}
 
 
 def mats(B):
@@ -496,58 +497,58 @@ def clips(ctx, rig):
         BA.breathe(t, f, rate=1.0 / 3.2, k=1.3)
         for i, p in enumerate(PETALS):
             f[p + ".p"] = f.get(p + ".p", 0.0) + 2.0 * math.sin(2 * math.pi * t / 3.2 + i)
-    idle = L.Clip("idle", 6.4, [(0.0, b), (1.6, d(Chest=(-3, 0, 0), Head=(-4, 0, 6))), (3.2, b), (4.8, d(Head=(2, 0, -10), Chest=(0, 0, -4)))],
+    idle = BA.Clip("idle", 6.4, [(0.0, b), (1.6, d(Chest=(-3, 0, 0), Head=(-4, 0, 6))), (3.2, b), (4.8, d(Head=(2, 0, -10), Chest=(0, 0, -4)))],
                   loop=True, post=breath, lag=lag, meta={"loop": True})
     G = dict(T=1.8, L=1.4, duty=0.66, lift=0.07, drop=0.04, bounce=0.04, sway=0.05, roll=4.0, pt=5.0, ct=5.0, sw=12.0, ek=6.0,
              heel=10.0, toe=18.0)
     walk = BA.loco("walk", d(Spine=(4, 0, 0)), G)
     lift = d(hips=(0, -0.02, -0.06), Spine=(-6, 0, 0), Chest=(-8, 0, 0), Head=(-14, 0, 0), RightShoulder=(-6, 14, 0), LeftShoulder=(-6, 14, 0),
              RightUpperArm=(160, -6, 0), RightLowerArm=(30, 0, 0), LeftUpperArm=(160, -6, 0), LeftLowerArm=(30, 0, 0), handR=1.0, handL=1.0)
-    windup = L.Clip("windup", 1.0, [(0.0, b), (0.35, d(Spine=(10, 0, 0), Chest=(8, 0, 0), RightUpperArm=(30, -20, 0),
+    windup = BA.Clip("windup", 1.0, [(0.0, b), (0.35, d(Spine=(10, 0, 0), Chest=(8, 0, 0), RightUpperArm=(30, -20, 0),
                                                          LeftUpperArm=(30, -20, 0))), (1.0, lift, "in")], lag=lag, meta={"loop": False})
 
     def hold_post(t, f):
         f["Chest.p"] = f.get("Chest.p", 0.0) - 1.5 * math.sin(2 * math.pi * t)
         f["RightUpperArm.p"] = f.get("RightUpperArm.p", 0.0) + 2 * math.sin(2 * math.pi * 2 * t)
         f["LeftUpperArm.p"] = f.get("LeftUpperArm.p", 0.0) + 2 * math.sin(2 * math.pi * 2 * t + 1)
-    hold = L.Clip("windup_hold", 1.0, [(0.0, lift)], loop=True, post=hold_post, meta={"loop": True})
+    hold = BA.Clip("windup_hold", 1.0, [(0.0, lift)], loop=True, post=hold_post, meta={"loop": True})
     slam = d(hips=(0, 0.12, -0.24), Hips=(10, 0, 0), Spine=(26, 0, 0), Chest=(22, 0, 0), Head=(10, 0, 0), RightUpperArm=(70, -10, 0),
              RightLowerArm=(10, 0, 0), LeftUpperArm=(70, -10, 0), LeftLowerArm=(10, 0, 0), footL=(0.05, 0.2, 0, 0), footR=(0.05, -0.1, 0, 0))
-    strike = L.Clip("strike", 1.33, [(0.0, lift), (0.1, add(lift, sc(add(slam, sc(lift, -1)), 0.5)), "in"), (0.18, slam, "in"),
+    strike = BA.Clip("strike", 1.33, [(0.0, lift), (0.1, add(lift, sc(add(slam, sc(lift, -1)), 0.5)), "in"), (0.18, slam, "in"),
                                      (0.5, add(slam, P(Spine=(4, 0, 0)))), (1.33, b)], lag=lag, meta={"loop": False, "contact": 0.18})
     reel = d(hips=(0, -0.08, -0.06), Spine=(-12, 6, 6), Chest=(-12, 8, 6), Head=(-20, 10, 10), **{p: (60, 0, 0) for p in PETALS})
     slump = d(hips=(0, 0.04, -0.18), Spine=(18, 0, 0), Chest=(14, 0, 0), Head=(16, 0, 0))
-    stagger = L.Clip("stagger", 1.8, [(0.0, b), (0.12, reel, "out"), (0.6, slump), (1.3, add(slump, P(Head=(6, 0, 12)))), (1.8, b)],
+    stagger = BA.Clip("stagger", 1.8, [(0.0, b), (0.12, reel, "out"), (0.6, slump), (1.3, add(slump, P(Head=(6, 0, 12)))), (1.8, b)],
                      lag=lag, meta={"loop": False})
     cry = add(d(Spine=(-6, 0, 0), Chest=(-12, 0, 0), Head=(-30, 0, 0), RightUpperArm=(40, 30, 0), LeftUpperArm=(40, 30, 0)), petals(-35))
-    howl = L.Clip("howl", 2.0, [(0.0, b), (0.4, d(Spine=(10, 0, 0), Chest=(10, 0, 0))), (0.9, cry, "in"), (1.6, add(cry, P(Head=(-8, 0, 0)))),
+    howl = BA.Clip("howl", 2.0, [(0.0, b), (0.4, d(Spine=(10, 0, 0), Chest=(10, 0, 0))), (0.9, cry, "in"), (1.6, add(cry, P(Head=(-8, 0, 0)))),
                                 (2.0, b)], lag=lag, meta={"loop": False})
     kneel = d(hips=(0, 0.08, -0.5), Hips=(24, 0, 0), Spine=(10, 0, 0), Head=(20, 0, 0),
               footL=(0.05, -0.18, 0.0, 70, 0, 0, -60), footR=(0.05, -0.24, 0.0, 70, 0, 0, -60))
     down = add(kneel, P(hips=(0, 0.2, -0.16), Hips=(40, 0, 0), Spine=(20, 0, 0), Head=(30, 0, 0), RightUpperArm=(40, 10, 0),
                         LeftUpperArm=(40, 10, 0), **{p: (80, 0, 0) for p in PETALS}))
-    death = L.Clip("death", 3.0, [(0.0, b), (0.5, slump), (1.3, kneel, "in"), (2.2, down, "in"), (3.0, down)], lag=lag, meta={"loop": False})
+    death = BA.Clip("death", 3.0, [(0.0, b), (0.5, slump), (1.3, kneel, "in"), (2.2, down, "in"), (3.0, down)], lag=lag, meta={"loop": False})
     # --- edicts
     brace = add(d(hips=(0, 0, -0.1), Spine=(6, 0, 0), footL=(0.08, 0.12, 0, 0), footR=(0.08, -0.12, 0, 0)), petals(30))
     wide = add(d(hips=(0, 0, -0.1), Spine=(-4, 0, 0), Chest=(-8, 0, 0), Head=(-10, 0, 0), RightUpperArm=(30, 40, 0), LeftUpperArm=(30, 40, 0),
                  footL=(0.08, 0.12, 0, 0), footR=(0.08, -0.12, 0, 0)), petals(-10))
     blast = add(d(hips=(0, -0.04, -0.1), Spine=(10, 0, 0), Chest=(8, 0, 0), Head=(18, 0, 0), RightUpperArm=(30, 40, 0), LeftUpperArm=(30, 40, 0),
                   footL=(0.08, 0.12, 0, 0), footR=(0.08, -0.12, 0, 0)), petals(-45))
-    edict = L.Clip("edict", 3.23, [(0.0, b), (0.6, brace), (1.6, wide), (2.1, add(wide, P(Head=(14, 0, 0), **{p: (-30, 0, 0) for p in PETALS}))),
+    edict = BA.Clip("edict", 3.23, [(0.0, b), (0.6, brace), (1.6, wide), (2.1, add(wide, P(Head=(14, 0, 0), **{p: (-30, 0, 0) for p in PETALS}))),
                                    (2.25, blast, "in"), (2.6, add(blast, P(**{p: (8, 0, 0) for p in PETALS}))), (3.23, b)],
                    lag=lag, meta={"loop": False, "contact": 2.25})
 
     def shiver(k):
         return add(d(Chest=(0, 4 * k, 0), Head=(0, 6 * k, 4 * k)), petals(20 - 10 * k))
-    echo = L.Clip("echo", 1.63, [(0.0, b), (0.3, shiver(1)), (0.45, shiver(-1)), (0.6, shiver(1)), (0.75, shiver(-1)), (0.9, shiver(1)),
+    echo = BA.Clip("echo", 1.63, [(0.0, b), (0.3, shiver(1)), (0.45, shiver(-1)), (0.6, shiver(1)), (0.75, shiver(-1)), (0.9, shiver(1)),
                                  (1.0, add(d(Chest=(-8, 0, 0), Head=(-14, 0, 0)), petals(-20))), (1.63, b)], lag=lag, meta={"loop": False})
     hunch = add(d(hips=(0, 0.02, -0.1), Spine=(16, 0, 0), Chest=(14, 0, 0), Head=(20, 0, 0)), petals(10))
-    falling = L.Clip("falling_crown", 2.13, [(0.0, b), (0.8, hunch), (1.05, add(hunch, P(Head=(10, 0, 18)))), (1.2, add(hunch, P(Head=(24, 0, -22)))),
+    falling = BA.Clip("falling_crown", 2.13, [(0.0, b), (0.8, hunch), (1.05, add(hunch, P(Head=(10, 0, 18)))), (1.2, add(hunch, P(Head=(24, 0, -22)))),
                                              (1.4, add(hunch, P(Head=(14, 0, 14)))), (2.13, b)], lag=lag, meta={"loop": False})
 
     def turn(a):
         return add(d(Hips=(0, 0, a * 0.3), Spine=(10, 0, a * 0.25), Chest=(8, 0, a * 0.3), Head=(16, 0, a * 0.2)), petals(-5))
-    toll = L.Clip("toll", 5.0, [(0.0, b), (0.8, turn(0)), (1.6, turn(-50)), (2.4, turn(-25)), (3.0, turn(10)), (3.6, turn(40)), (4.2, turn(55)),
+    toll = BA.Clip("toll", 5.0, [(0.0, b), (0.8, turn(0)), (1.6, turn(-50)), (2.4, turn(-25)), (3.0, turn(10)), (3.6, turn(40)), (4.2, turn(55)),
                                 (5.0, b)], lag=lag, meta={"loop": False})
 
     def open_(i):
@@ -555,10 +556,10 @@ def clips(ctx, rig):
 
     def jolt(i):
         return add(d(hips=(0, -0.05, -0.1), Spine=(10, 0, (i - 1) * 14), Chest=(10, 0, (i - 1) * 10), Head=(16, 0, (i - 1) * 8)), petals(-48))
-    verdict = L.Clip("verdict", 3.9, [(0.0, b), (1.0, open_(0)), (1.4, jolt(0), "in"), (1.9, open_(1)), (2.3, jolt(1), "in"), (2.8, open_(2)),
+    verdict = BA.Clip("verdict", 3.9, [(0.0, b), (1.0, open_(0)), (1.4, jolt(0), "in"), (1.9, open_(1)), (2.3, jolt(1), "in"), (2.8, open_(2)),
                                       (3.2, jolt(2), "in"), (3.9, b)], lag=lag, meta={"loop": False, "contact": [1.4, 2.3, 3.2]})
     call = add(d(Spine=(-6, 0, 0), Chest=(-10, 0, 0), Head=(-26, 0, 0), RightUpperArm=(70, 40, 0), LeftUpperArm=(70, 40, 0)), petals(-25))
-    choir = L.Clip("choir", 2.3, [(0.0, b), (0.7, call), (1.6, add(call, P(Head=(-12, 0, 0), **{p: (-15, 0, 0) for p in PETALS}))), (2.3, b)],
+    choir = BA.Clip("choir", 2.3, [(0.0, b), (0.7, call), (1.6, add(call, P(Head=(-12, 0, 0), **{p: (-15, 0, 0) for p in PETALS}))), (2.3, b)],
                    lag=lag, meta={"loop": False})
     return [idle, walk, windup, hold, strike, stagger, howl, death, edict, echo, falling, toll, verdict, choir]
 

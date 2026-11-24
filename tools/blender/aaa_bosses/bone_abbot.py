@@ -43,14 +43,15 @@ SKIN = 1.1
 CLOTH = ["Tunic", "Robe", "SleeveL", "SleeveR", "Cope", "Hood", "Belt"]
 HARD = ["Crown", "Candles", "Flames", "Ribs", "Reliquary", "Glow", "Claws", "Eyes", "Teeth", "Crozier", "Lantern", "Rosary",
         "Tallies"]
-RATIOS = {"Body": 1.0, "Tunic": 0.55, "Robe": 0.55, "SleeveL": 0.6, "SleeveR": 0.6, "Cope": 0.5, "Hood": 0.6, "Belt": 0.25,
-          "Crown": 0.22, "Candles": 0.35, "Flames": 1.0, "Ribs": 0.35, "Reliquary": 0.3, "Glow": 1.0, "Claws": 0.5, "Eyes": 0.6,
+RATIOS = {"Body": 1.0, "Tunic": 0.35, "Robe": 0.55, "SleeveL": 0.6, "SleeveR": 0.6, "Cope": 0.5, "Hood": 0.6, "Belt": 0.25,
+          "Crown": 0.22, "Candles": 0.18, "Flames": 1.0, "Ribs": 0.35, "Reliquary": 0.3, "Glow": 1.0, "Claws": 0.5, "Eyes": 0.6,
           "Teeth": 0.5, "Crozier": 0.14, "Lantern": 0.3, "Rosary": 0.3, "Tallies": 0.3}
 THICK = {"Tunic": 0.005, "Robe": 0.006, "SleeveL": 0.005, "SleeveR": 0.005, "Cope": 0.007, "Hood": 0.006}
 ATLAS = {"body": (["Body"], 2048), "gear": ([p for p in RATIOS if p != "Body"], 4096)}
 SOURCE = {"Body": "AB_High"}
 BAKE = {"body": {"cage": 0.012, "ray": 0.04}, "gear": {"cage": 0.008, "ray": 0.035}}
 TIPS = (("Prop_crozier", (0.0, 1.05, 0.0)),)
+MEASURE = {"reliquary": ("AB_Reliquary", "UpperChest")}
 
 # --------------------------------------------------------------------------------------------------- materials
 def mats(B):
@@ -62,7 +63,7 @@ def mats(B):
                           cc0_scale=7, cc0_detail=0.75, bump=0.7, grime=(0.06, 0.32), hem=(0.42, (0.15, 0.135, 0.12)), fine=0.15)
     M["cope"] = B.src_mat("AB_cope", (0.11, 0.010, 0.020), (0.36, 0.035, 0.055), nscale=4, rough=(0.6, 0.86), cc0="Fabric031",
                           cc0_scale=5, cc0_detail=0.6, bump=0.55, grime=(0.06, 0.3), hem=(0.32, (0.075, 0.045, 0.04)),
-                          band=((0.62, 0.42, 0.13), 0.85, 0.36, 70.0), fine=0.15)
+                          band=((0.62, 0.42, 0.13), 0.85, 0.36, 40.0), fine=0.15)
     M["rope"] = B.src_mat("AB_rope", (0.20, 0.14, 0.07), (0.45, 0.34, 0.18), nscale=40, rough=(0.8, 0.95), grime=(0.02, 0.4))
     M["bone"] = B.src_mat("AB_bone", (0.30, 0.25, 0.17), (0.70, 0.62, 0.46), nscale=9, rough=(0.42, 0.74), cc0="Travertine009",
                           cc0_scale=9, cc0_detail=0.55, bump=0.4, wear=(0.86, 0.8, 0.66), grime=(0.025, 0.28), streak=0.25, fine=0.3)
@@ -93,7 +94,7 @@ def skull(P, N, J):
     front = B.sm(0.02, -0.04, P[:, 1] - ey)
     for e, s in ((eye_l, 1), (eye_r, -1)):
         d = np.linalg.norm((P - e) * np.array([1.0, 0.8, 1.15]), axis=1)
-        D += -0.03 * B.g(d, 0.03)
+        D += -0.034 * B.g(d, 0.016) - 0.016 * B.g(d, 0.032)
         D += 0.0035 * B.g(P[:, 2] - (ez + 0.024), 0.007) * B.g(P[:, 0] - s * 0.032, 0.03) * front           # brow ridge
         D += -0.013 * B.g(np.linalg.norm(P - (e + np.array([s * 0.014, -0.004, -0.048])), axis=1), 0.022)     # cheek hollow
         da, _ = B.seg(P, e + np.array([s * 0.03, 0.0, -0.022]), e + np.array([s * 0.068, 0.05, -0.02]))
@@ -883,7 +884,7 @@ def clips(ctx, rig):
     # idle: six seconds, two long breaths; the weight eases onto the staff side and back; his left hand counts (the
     # fingers tick down one by one), the head turns to survey his dead
     count = lambda k: P(handL=0.45 + 0.25 * k, LeftHand=(16 + 6 * k, 0, 0))
-    idle = L.Clip("idle", 6.0, [
+    idle = BA.Clip("idle", 6.0, [
         (0.0, b),
         (1.4, add(d(hips=(0.012, 0.02, -0.05), Hips=(6, 1.5, 0), Head=(-23, 0, 8)), count(1))),
         (2.2, add(d(Head=(-22, 0, 10)), count(0))),
@@ -892,7 +893,7 @@ def clips(ctx, rig):
         (5.2, add(d(Head=(-21, 0, -3)), count(1))),
     ], loop=True, post=breath_post, lag=lag, meta={"loop": True})
     # walk: a long slow hunched stride, the crozier carried (no arm swing on the right), the left hand swinging a little
-    G = dict(T=1.6, L=1.5, duty=0.64, lift=0.075, drop=0.035, bounce=0.03, sway=0.028, roll=3.0, pt=6.0, ct=7.0, sw=10.0,
+    G = dict(T=1.5, L=1.2, duty=0.64, lift=0.075, drop=0.03, bounce=0.03, sway=0.028, roll=3.0, pt=6.0, ct=7.0, sw=10.0,
              ek=6.0, heel=12.0, toe=22.0, hold_Right=True)
     walk = BA.loco("walk", d(hips=(0, 0.04, -0.03), Spine=(12, 0, 0), Chest=(13, 0, 0)), G)
     # the tell (the shared windup): he rears, the crozier swung up overhead in both... in his right hand, the left flung
@@ -903,7 +904,7 @@ def clips(ctx, rig):
              RightHand=(-12, 0, 0), LeftUpperArm=(36, 30, 0), LeftLowerArm=(30, 0, 0), handL=0.8,
              footL=(0.03, 0.22, 0, 0), footR=(0.03, -0.2, 0, 0))
     over = add(coil, sc(add(coil, sc(b, -1.0)), 0.06))
-    windup = L.Clip("windup", 1.0, [(0.0, b), (0.22, dip, "out"), (0.78, over, "in"), (1.0, coil)], lag=lag, meta={"loop": False})
+    windup = BA.Clip("windup", 1.0, [(0.0, b), (0.22, dip), (0.78, over, "in"), (1.0, coil)], lag=lag, meta={"loop": False})
 
     def hold_post(t, f):
         ph = (t / 1.0) % 1.0
@@ -911,7 +912,7 @@ def clips(ctx, rig):
         f["Chest.p"] = f.get("Chest.p", 0.0) - 1.4 * math.sin(2 * math.pi * ph)
         f["Head.t"] = f.get("Head.t", 0.0) + 2.0 * math.sin(2 * math.pi * ph + 1.0)
         f["hips.u"] = f.get("hips.u", 0.0) + 0.006 * math.sin(2 * math.pi * 2 * ph)
-    hold = L.Clip("windup_hold", 1.0, [(0.0, coil)], loop=True, post=hold_post, meta={"loop": True})
+    hold = BA.Clip("windup_hold", 1.0, [(0.0, coil)], loop=True, post=hold_post, meta={"loop": True})
     swing = add(coil, sc(add(d(Spine=(10, 0, 0), RightUpperArm=(120, -12, 0)), sc(coil, -1.0)), 0.3))
     smash = d(hips=(0, 0.14, -0.16), Hips=(14, 0, -4), Spine=(24, 0, -6), Chest=(22, 0, -6), UpperChest=(10, 0, 0), Neck=(6, 0, 0),
               Head=(-8, 0, 4), RightShoulder=(10, -6, 0), RightUpperArm=(70, -14, 0), RightLowerArm=(12, 0, 0),
@@ -919,7 +920,7 @@ def clips(ctx, rig):
               footL=(0.03, 0.36, 0, 0), footR=(0.03, -0.22, 0, -14, 0, 0, 14))
     sink = add(smash, P(Spine=(4, 0, 0), Chest=(4, 0, 0), hips=(0, 0.02, -0.02), RightUpperArm=(-6, 0, 0)))
     rec = add(b, sc(add(sink, sc(b, -1.0)), 0.3))
-    strike = L.Clip("strike", 1.25, [(0.0, coil), (0.07, swing, "in"), (0.14, smash, "in"), (0.32, sink, "out"), (0.75, rec),
+    strike = BA.Clip("strike", 1.25, [(0.0, coil), (0.07, swing, "in"), (0.14, smash, "in"), (0.32, sink, "out"), (0.75, rec),
                                      (1.25, b)], lag={"Head": 8.0, "LeftHand": 8.0, "LeftLowerArm": 8.0},
                     meta={"loop": False, "contact": 0.14})
     reel = d(hips=(0.03, -0.1, -0.07), Hips=(-10, 4, 6), Spine=(-12, 6, 4), Chest=(-14, 8, 4), Head=(-30, 10, 10),
@@ -928,7 +929,7 @@ def clips(ctx, rig):
     slump = d(hips=(0, 0.04, -0.2), Hips=(14, 0, 0), Spine=(16, 0, 0), Chest=(16, 0, 0), Head=(4, 0, 0), Neck=(10, 0, 0),
               RightUpperArm=(14, -30, 0), RightLowerArm=(40, 0, 0), LeftUpperArm=(10, 10, 0), LeftLowerArm=(40, 0, 0),
               footL=(0.04, 0.05, 0, 0), footR=(0.03, -0.12, 0, 0))
-    stagger = L.Clip("stagger", 1.8, [(0.0, b), (0.1, reel, "out"), (0.55, slump), (1.25, add(slump, P(Head=(6, 0, 8), Chest=(4, 0, 0)))),
+    stagger = BA.Clip("stagger", 1.8, [(0.0, b), (0.1, reel, "out"), (0.55, slump), (1.25, add(slump, P(Head=(6, 0, 8), Chest=(4, 0, 0)))),
                                       (1.8, b)], lag=lag, meta={"loop": False})
     inhale = d(hips=(0, -0.02, -0.04), Spine=(-4, 0, 0), Chest=(-8, 0, 0), UpperChest=(-8, 0, 0), Head=(-10, 0, 0))
     cry = d(hips=(0, 0.0, -0.05), Spine=(-8, 0, 0), Chest=(-16, 0, 0), UpperChest=(-10, 0, 0), Neck=(-14, 0, 0), Head=(-30, 0, 0),
@@ -940,7 +941,7 @@ def clips(ctx, rig):
             k = BA.smooth01((t - 0.6) / 0.15) * (1.0 - BA.smooth01((t - 1.35) / 0.15))
             f["Jaw.p"] = f.get("Jaw.p", 0.0) + 5.0 * k * math.sin(2 * math.pi * 9.0 * t)
             f["Head.t"] = f.get("Head.t", 0.0) + 2.5 * k * math.sin(2 * math.pi * 6.0 * t)
-    howl = L.Clip("howl", 2.0, [(0.0, b), (0.45, inhale), (0.65, cry, "in"), (1.45, add(cry, P(Head=(-4, 0, 0)))), (2.0, b)],
+    howl = BA.Clip("howl", 2.0, [(0.0, b), (0.45, inhale), (0.65, cry), (1.45, add(cry, P(Head=(-4, 0, 0)))), (2.0, b)],
                   post=howl_post, lag=lag, meta={"loop": False})
     # death: the crozier goes first; he sinks to his knees, the count finished, and folds forward over them
     kneel = d(hips=(0, 0.1, -0.52), Hips=(30, 0, 0), Spine=(10, 0, 0), Chest=(10, 0, 0), Head=(10, 0, 0),
@@ -948,7 +949,7 @@ def clips(ctx, rig):
               footL=(0.05, -0.18, 0.0, 70, 0, 0, -60), footR=(0.05, -0.24, 0.0, 70, 0, 0, -60))
     fold = add(kneel, P(hips=(0, 0.05, -0.08), Hips=(20, 0, 0), Spine=(20, 0, 0), Chest=(20, 0, 0), UpperChest=(10, 0, 0),
                         Neck=(10, 0, 0), Head=(14, 0, 6), RightUpperArm=(20, 0, 0), LeftUpperArm=(30, 0, 0)))
-    death = L.Clip("death", 2.6, [(0.0, b), (0.35, d(hips=(0, -0.04, -0.08), Chest=(-10, 0, 0), Head=(-34, 0, 0), handR=0.4), "out"),
+    death = BA.Clip("death", 2.6, [(0.0, b), (0.35, d(hips=(0, -0.04, -0.08), Chest=(-10, 0, 0), Head=(-34, 0, 0), handR=0.4)),
                                   (1.2, kneel, "in"), (2.0, fold), (2.6, add(fold, P(Head=(4, 0, 0))))],
                    lag=lag, meta={"loop": False})
     # --- his rites
@@ -964,19 +965,19 @@ def clips(ctx, rig):
             k = BA.smooth01((t - 0.7) / 0.3) * (1 - BA.smooth01((t - 3.1) / 0.3))
             f["RightUpperArm.p"] = f.get("RightUpperArm.p", 0.0) + 2.2 * k * math.sin(2 * math.pi * 7 * t)
             f["Chest.t"] = f.get("Chest.t", 0.0) + 1.2 * k * math.sin(2 * math.pi * 5 * t)
-    toll = L.Clip("toll", 4.8, [(0.0, b), (0.7, to_bell), (2.5, add(to_bell, P(Chest=(-3, 0, 0), Head=(-4, 0, 0)))), (3.3, lift),
+    toll = BA.Clip("toll", 4.8, [(0.0, b), (0.7, to_bell), (2.5, add(to_bell, P(Chest=(-3, 0, 0), Head=(-4, 0, 0)))), (3.3, lift),
                                 (3.62, plant, "in"), (3.9, lift, "out"), (4.1, plant, "in"), (4.8, b)],
                   post=tremble, lag=lag, meta={"loop": False, "contact": [3.62, 4.1]})
     claw_up = d(Spine=(-4, 0, 0), Chest=(-12, 0, -8), Head=(-34, 0, 0), LeftShoulder=(-6, 14, 0), LeftUpperArm=(165, 10, 0),
                 LeftLowerArm=(10, 0, 0), LeftHand=(-10, 0, 0), handL=0.1)
-    bone_rain = L.Clip("bone_rain", 2.0, [(0.0, b), (0.5, claw_up, "out"), (1.3, add(claw_up, P(Chest=(0, 0, 14), handL=0.6))),
+    bone_rain = BA.Clip("bone_rain", 2.0, [(0.0, b), (0.5, claw_up), (1.3, add(claw_up, P(Chest=(0, 0, 14), handL=0.6))),
                                           (2.0, b)], lag=lag, meta={"loop": False})
     raise2 = d(Spine=(-6, 0, 0), Chest=(-10, 0, 0), Head=(-20, 0, 0), RightUpperArm=(118, -16, 0), RightLowerArm=(30, 0, 0),
                LeftUpperArm=(120, 24, 0), LeftLowerArm=(30, 0, 0), handL=0.3)
     drive = d(hips=(0, 0.08, -0.3), Hips=(10, 0, 0), Spine=(24, 0, 0), Chest=(20, 0, 0), Head=(4, 0, 0), RightUpperArm=(36, -20, 0),
               RightLowerArm=(20, 0, 0), LeftUpperArm=(40, 10, 0), LeftLowerArm=(40, 0, 0), handL=0.8,
               footL=(0.05, 0.12, 0, 0), footR=(0.04, -0.12, 0, 0))
-    grave = L.Clip("grave_spikes", 2.0, [(0.0, b), (0.8, raise2, "out"), (1.08, drive, "in"), (1.5, add(drive, P(Spine=(4, 0, 0)))),
+    grave = BA.Clip("grave_spikes", 2.0, [(0.0, b), (0.8, raise2), (1.08, drive, "in"), (1.5, add(drive, P(Spine=(4, 0, 0)))),
                                          (2.0, b)], lag=lag, meta={"loop": False, "contact": 1.08})
     wide_r = d(hips=(0, -0.02, -0.06), Hips=(0, 0, -18), Spine=(4, 0, -20), Chest=(4, 0, -22), Head=(-16, 0, 18),
                RightUpperArm=(80, 40, 0), RightLowerArm=(20, 0, 0), LeftUpperArm=(40, 10, 0), footR=(0.03, -0.14, 0, 0))
@@ -985,17 +986,17 @@ def clips(ctx, rig):
                  RightLowerArm=(10, 0, 0), footL=(0.03, 0.2, 0, 0))
     wide_l = d(hips=(0, 0.08, -0.12), Hips=(6, 0, 18), Spine=(10, 0, 22), Chest=(8, 0, 24), Head=(-18, 0, -14),
                RightUpperArm=(70, -50, 0), RightLowerArm=(14, 0, 0), LeftUpperArm=(20, 34, 0), footL=(0.03, 0.2, 0, 0))
-    sweep = L.Clip("sweep", 2.0, [(0.0, b), (0.5, wide_r, "out"), (0.92, wound), (1.05, wide_mid, "in"), (1.17, wide_l),
+    sweep = BA.Clip("sweep", 2.0, [(0.0, b), (0.5, wide_r), (0.92, wound), (1.05, wide_mid, "in"), (1.17, wide_l),
                                   (1.45, add(wide_l, P(Spine=(0, 0, 6), Chest=(0, 0, 6)))), (2.0, b)],
                   lag=lag, meta={"loop": False, "contact": 1.05})
     open_ = d(hips=(0, -0.02, 0.02), Spine=(-10, 0, 0), Chest=(-18, 0, 0), UpperChest=(-8, 0, 0), Neck=(-10, 0, 0), Head=(-26, 0, 0),
               RightUpperArm=(70, 46, 0), RightLowerArm=(20, 0, 0), LeftUpperArm=(70, 60, 0), LeftLowerArm=(10, 0, 0), handL=0.1)
-    requiem = L.Clip("requiem", 3.0, [(0.0, b), (0.8, open_, "out"), (2.2, add(open_, P(hips=(0, 0, 0.03), Head=(-12, 0, 0),
+    requiem = BA.Clip("requiem", 3.0, [(0.0, b), (0.8, open_), (2.2, add(open_, P(hips=(0, 0, 0.03), Head=(-12, 0, 0),
                                                                                          Chest=(-6, 0, 0)))), (3.0, b)],
                      post=breath_post, lag=lag, meta={"loop": False})
     beckon = d(Chest=(4, 0, 0), Head=(-16, 0, 0), LeftUpperArm=(70, -8, 0), LeftLowerArm=(70, 0, 0), LeftHand=(-10, 0, 0), handL=0.75)
     beck2 = add(beckon, P(handL=-0.3, LeftHand=(20, 0, 0)))
-    tithe = L.Clip("tithe", 1.6, [(0.0, b), (0.4, beckon), (0.7, beck2), (1.0, beckon), (1.3, beck2), (1.6, b)], lag=lag,
+    tithe = BA.Clip("tithe", 1.6, [(0.0, b), (0.4, beckon), (0.7, beck2), (1.0, beckon), (1.3, beck2), (1.6, b)], lag=lag,
                    meta={"loop": False})
     return [idle, walk, windup, hold, strike, stagger, howl, death, toll, bone_rain, grave, sweep, requiem, tithe]
 

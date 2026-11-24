@@ -76,15 +76,21 @@ def main():
             stage_bake(ctx, "body")
         elif st == "bake_gear":
             stage_bake(ctx, "gear")
+        elif st.startswith("finish_"):
+            stem = "%s_%s" % (boss, st[7:])
+            B.finish_textures(ctx.tex, stem, jpg=True)
+            publish(ctx, stem)
         elif st == "anim":
             stage_anim(ctx)
+        elif st == "measure":
+            stage_measure(ctx)
         elif st == "export":
             stage_export(ctx)
         elif st.startswith("look"):
             stage_look(ctx, st)
         elif st != "body":
             raise RuntimeError("unknown stage " + st)
-        if st not in ("review", "export") and not st.startswith("look"):
+        if st not in ("review", "export", "measure") and not st.startswith("look"):
             bpy.ops.wm.save_as_mainfile(filepath=ctx.blend)
         print("AAA_BOSS %s %s done" % (boss, st))
 
@@ -120,11 +126,55 @@ def stage_bake(ctx, which):
     kw = spec.BAKE.get(which, {}) if hasattr(spec, "BAKE") else {}
     B.bake(ctx.tex, stem, pairs, size, **kw)
     B.finish_textures(ctx.tex, stem, jpg=True)
+    publish(ctx, stem)
+
+
+IMPORT = """[remap]
+
+importer="texture"
+type="CompressedTexture2D"
+
+[params]
+
+compress/mode=2
+compress/high_quality=false
+compress/lossy_quality=0.7
+compress/uastc_level=0
+compress/rdo_quality_loss=0.0
+compress/hdr_compression=1
+compress/normal_map=%d
+compress/channel_pack=0
+mipmaps/generate=true
+mipmaps/limit=-1
+roughness/mode=0
+roughness/src_normal=""
+process/channel_remap/red=0
+process/channel_remap/green=1
+process/channel_remap/blue=2
+process/channel_remap/alpha=3
+process/fix_alpha_border=true
+process/premult_alpha=false
+process/normal_map_invert_y=false
+process/hdr_as_srgb=false
+process/hdr_clamp_exposure=false
+process/size_limit=0
+detect_3d/compress_to=0
+"""
+
+
+def publish(ctx, stem):
+    """The finished maps into art/models/bosses/<boss>/, each with an .import asking for VRAM compression (BPTC/ASTC) and
+    mipmaps (a normal map as a normal map), so the importer never keeps a 4K atlas uncompressed."""
     os.makedirs(ctx.final, exist_ok=True)
     for pas in ("albedo", "normal", "orm", "emit"):
         p = B.tex_path(ctx.tex, stem, pas)
-        if p:
-            shutil.copy(p, os.path.join(ctx.final, os.path.basename(p)))
+        if not p:
+            continue
+        dst = os.path.join(ctx.final, os.path.basename(p))
+        shutil.copy(p, dst)
+        if not os.path.exists(dst + ".import"):
+            with open(dst + ".import", "w") as fh:
+                fh.write(IMPORT % (1 if pas == "normal" else 0))
 
 
 def stage_anim(ctx):
@@ -145,6 +195,22 @@ def stage_anim(ctx):
     with open(os.path.join(ctx.shots, "clips.json"), "w") as fh:
         json.dump(rep, fh, indent=1)
     bpy.data.scenes[0]["aaa_clips"] = json.dumps([(c.name, round(c.length, 3), c.meta) for c in clips])
+
+
+def stage_measure(ctx):
+    """The game-side offsets the fight needs (a weak point from its socket's joint), in the rig's axes: the glb faces +Z
+    and ClipRig turns it by PI, so Blender (x, y, z) from the joint is rig (-x, z, y)."""
+    from mathutils import Vector
+    arm = next(o for o in bpy.data.objects if o.type == "ARMATURE")
+    for name, (part, bone) in getattr(ctx.spec, "MEASURE", {}).items():
+        o = bpy.data.objects[part]
+        pts = [o.matrix_world @ v.co for v in o.data.vertices]
+        c = sum(pts, Vector()) / len(pts)
+        d = c - arm.data.bones[bone].head_local
+        print("AAA_MEASURE %s: Vector3(%.3f, %.3f, %.3f) from %s" % (name, -d.x, d.z, d.y, bone))
+    zs = [(o.matrix_world @ v.co).z for o in bpy.data.objects if o.name.startswith("G_") for v in o.data.vertices]
+    if zs:
+        print("AAA_MEASURE height %.3f .. %.3f" % (min(zs), max(zs)))
 
 
 def stage_look(ctx, st):

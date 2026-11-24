@@ -67,6 +67,56 @@ class XRig(L.Rig):
         return L.ORDER[1:] + self.keyed
 
 
+class Clip(L.Clip):
+    """anim_lib's clip, plus STEPS: in a clip that is not locomotion, a foot whose keyed place moves is lifted in an arc
+    while it moves (no foot ever slides along the ground between two keys), and planted again where it lands."""
+
+    def bake(self, rig):
+        nf = self.nframes
+        flats = []
+        for f in range(nf + 1):
+            t = f / L.FPS
+            flat = self.sample(t if not (self.loop and f == nf) else 0.0)
+            if self.post:
+                self.post(t if f < nf else (0.0 if self.loop else t), flat)
+            flats.append(flat)
+        if "stride" not in self.meta:
+            step_lift(flats)
+        self._lag(flats)
+        self.frames = flats
+        self.quats, self.locs = [], []
+        for flat in flats:
+            q, loc = rig.evaluate(flat)
+            self.quats.append(q)
+            self.locs.append(loc)
+        for b in L.ORDER[1:]:
+            for f in range(1, len(self.quats)):
+                if self.quats[f][b].dot(self.quats[f - 1][b]) < 0.0:
+                    self.quats[f][b] = -self.quats[f][b]
+        return self
+
+
+def step_lift(flats, k=0.09, cap=0.14):
+    """Lift each foot by how fast its keyed ground place is moving (smoothed over a few frames): a planted foot (still)
+    stays down, a foot carried 15 cm in a fifth of a second rises about 6 cm on the way."""
+    n = len(flats)
+    for ft in ("footL", "footR"):
+        o = [f.get(ft + ".o", 0.0) for f in flats]
+        fw = [f.get(ft + ".f", 0.0) for f in flats]
+        sp = [0.0] * n
+        for i in range(n):
+            a, b = max(i - 1, 0), min(i + 1, n - 1)
+            if b > a:
+                sp[i] = math.hypot(o[b] - o[a], fw[b] - fw[a]) * L.FPS / (b - a)
+        lift = []
+        for i in range(n):
+            w = [sp[j] for j in range(max(0, i - 3), min(n, i + 4))]
+            lift.append(min(cap, k * (0.6 * max(w) + 0.4 * sum(w) / len(w))))
+        for i, f in enumerate(flats):
+            if lift[i] > 1e-4:
+                f[ft + ".u"] = f.get(ft + ".u", 0.0) + lift[i]
+
+
 def fix_hemi(rig, clip):
     for b in getattr(rig, "keyed", []):
         for f in range(1, len(clip.quats)):
@@ -230,7 +280,7 @@ def loco(name, base, G, lag=None, arms=True, extra=None):
     G["T"] = round(G["T"] * L.FPS) / float(L.FPS)
     lag = lag or {"Head": 6.0, "Neck": 8.0, "LeftLowerArm": 8.0, "RightLowerArm": 8.0, "LeftHand": 7.0, "RightHand": 7.0}
     meta = {"loop": True, "stride": G["L"], "cycle": G["T"], "speed": G["L"] / G["T"]}
-    return L.Clip(name, G["T"], [(0.0, base)], loop=True, post=gait_post(G, arms, extra), lag=lag, meta=meta)
+    return Clip(name, G["T"], [(0.0, base)], loop=True, post=gait_post(G, arms, extra), lag=lag, meta=meta)
 
 
 def breathe(t, f, rate=0.25, k=1.0):
@@ -289,43 +339,43 @@ def track(rig, clip, bones=WATCH, tips=()):
     return out
 
 
-def analyse(rig, clip, ground=None, tips=(), contact_h=0.035):
-    """Per clip: peak speed and acceleration of each watched point (m/s, m/s^2), the largest one-frame jump in
-    acceleration (a pop shows as a spike: ratio of the peak |da| to the clip's median), the loop seam (position and
-    velocity mismatch between the last and first frame) and foot slide while planted (the stance foot's horizontal speed
-    against the speed the in-place gait asks for: 0 for a standing clip)."""
+def analyse(rig, clip, ground=None, tips=(), contact_h=0.012):
+    """Per clip, from the solved skeleton every frame (30 fps): peak speed and acceleration of each watched point (m/s,
+    m/s^2, body units); JERK, the frame-to-frame change of acceleration (m/s^3): a pop or a snap is a spike of it, so the
+    report gives its peak outside the clip's contact frames (a blow's impact is meant to be sharp) with the bone and the
+    second; the loop seam (position mismatch last to first frame); and foot slide while planted (a foot within 1.2 cm of
+    its lowest and still: its horizontal speed against what the in-place gait asks, 0 for a standing clip)."""
     dt = 1.0 / L.FPS
     tr = track(rig, clip, tips=tips)
     rep = {"clip": clip.name, "len": round(clip.length, 3)}
     speed = clip.meta.get("speed", 0.0)
-    worst_pop = 0.0
+    cts = clip.meta.get("contact", [])
+    cts = cts if isinstance(cts, list) else [cts]
+    near_contact = lambda i: any(abs(i * dt - c) <= 3.5 * dt for c in cts)
+    worst = (0.0, "", 0.0)
     for b, pts in tr.items():
         n = len(pts)
-        if clip.loop:
-            ext = [pts[-2]] + pts + [pts[1]]
-        else:
-            ext = [pts[0]] + pts + [pts[-1]]
+        ext = ([pts[-2]] + pts + [pts[1]]) if clip.loop else ([pts[0]] + pts + [pts[-1]])
         v = [(ext[i + 2] - ext[i]) / (2 * dt) for i in range(n)]
         a = [(ext[i + 2] - 2 * ext[i + 1] + ext[i]) / (dt * dt) for i in range(n)]
-        da = [(a[i + 1] - a[i]).length for i in range(n - 1)]
-        vs = [x.length for x in v]
-        as_ = [x.length for x in a]
-        med = sorted(da)[len(da) // 2] if da else 0.0
-        pop = (max(da) / max(med, 0.5)) if da else 0.0
-        worst_pop = max(worst_pop, pop)
-        rep[b] = {"vmax": round(max(vs), 2), "amax": round(max(as_), 1), "pop": round(pop, 1)}
+        jerk = [((a[i + 1] - a[i]).length / dt, i) for i in range(n - 1)]
+        free = [j for j in jerk if not near_contact(j[1]) and j[1] > 1 and j[1] < n - 3]
+        jm = max(free) if free else (0.0, 0)
+        rep[b] = {"vmax": round(max(x.length for x in v), 2), "amax": round(max(x.length for x in a), 1), "jerk": round(jm[0])}
+        if jm[0] > worst[0]:
+            worst = (jm[0], b, jm[1] * dt)
         if clip.loop:
             rep[b]["seam"] = round((pts[-1] - pts[0]).length, 4)
-    rep["pop"] = round(worst_pop, 1)
+    rep["jerk"] = round(worst[0])
+    rep["jerk_at"] = "%s %.2fs" % (worst[1], worst[2])
     slide = 0.0
     for foot in ("LeftFoot", "RightFoot"):
         pts = tr[foot]
         floor = min(p.z for p in pts)
         for i in range(1, len(pts) - 1):
-            if pts[i].z - floor < contact_h and pts[i - 1].z - floor < contact_h and pts[i + 1].z - floor < contact_h:
+            if all(pts[j].z - floor < contact_h and abs(pts[j + 1].z - pts[j - 1].z) / (2 * dt) < 0.05 for j in (i,)):
                 vh = Vector(((pts[i + 1].x - pts[i - 1].x) / (2 * dt), (pts[i + 1].y - pts[i - 1].y) / (2 * dt)))
-                exp = Vector((0.0, speed))          # in place: the stance foot runs back (+Y) at the ground speed
-                slide = max(slide, (vh - exp).length)
+                slide = max(slide, (vh - Vector((0.0, speed))).length)
     rep["slide"] = round(slide, 3)
     return rep
 
@@ -335,5 +385,5 @@ def summary(rep):
     vmax = max(rep[k]["vmax"] for k in keys)
     amax = max(rep[k]["amax"] for k in keys)
     seam = max((rep[k].get("seam", 0.0) for k in keys), default=0.0)
-    return "%-14s len %5.2f  vmax %5.2f m/s  amax %6.1f m/s2  pop %5.1f  seam %.4f  slide %.3f" % (
-        rep["clip"], rep["len"], vmax, amax, rep["pop"], seam, rep["slide"])
+    return "%-14s len %5.2f  vmax %5.2f m/s  amax %6.1f m/s2  jerk %6d m/s3 (%s)  seam %.4f  slide %.3f" % (
+        rep["clip"], rep["len"], vmax, amax, rep["jerk"], rep["jerk_at"], seam, rep["slide"])

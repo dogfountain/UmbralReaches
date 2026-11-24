@@ -38,6 +38,7 @@ SOURCE = {"Body": "AW_High"}
 BAKE = {"body": {"cage": 0.012, "ray": 0.04}, "gear": {"cage": 0.01, "ray": 0.04}}
 KEYED = ("Prop_halo",)
 TIPS = (("Prop_halo", (0.0, 0.3, 0.0)),)
+MEASURE = {"halo": ("AW_Disc", "Prop_halo")}
 
 
 def mats(B):
@@ -383,7 +384,7 @@ def clips(ctx, rig):
         meta = {"loop": loop}
         if contact is not None:
             meta["contact"] = contact
-        return L.Clip(name, length, keys, loop=loop, post=lambda t, f: float_(t, f, rate), lag=lag, meta=meta)
+        return BA.Clip(name, length, keys, loop=loop, post=lambda t, f: float_(t, f, rate), lag=lag, meta=meta)
     a1 = d(Head=(2, 0, 8), RightUpperArm=(20, -8, 0), LeftLowerArm=(36, 0, 0))
     a2 = d(Head=(6, 0, -8), LeftUpperArm=(20, -8, 0), RightLowerArm=(36, 0, 0))
     idle = mk("idle", 6.0, [(0.0, b), (1.5, a1), (3.0, b), (4.5, a2)], loop=True)
@@ -397,7 +398,7 @@ def clips(ctx, rig):
     draw = d(Spine=(8, 0, 0), Chest=(6, 0, 0), RightUpperArm=(30, -10, 0), RightLowerArm=(60, 0, 0))
     raise_ = d(hips=(0, -0.02, 0.05), Spine=(-8, 0, -10), Chest=(-10, 0, -8), Head=(-10, 0, 0), RightShoulder=(-4, 12, 0),
                RightUpperArm=(150, 10, 0), RightLowerArm=(20, 0, 0), RightHand=(-20, 0, 0), handR=0.0, LeftUpperArm=(40, 20, 0))
-    windup = mk("windup", 0.85, [(0.0, b), (0.3, draw, "out"), (0.85, raise_, "in")])
+    windup = mk("windup", 0.85, [(0.0, b), (0.3, draw), (0.85, raise_, "in")])
     hold = mk("windup_hold", 1.0, [(0.0, raise_), (0.5, add(raise_, P(Chest=(-2, 0, -2), RightUpperArm=(3, 0, 0)))), (1.0, raise_)], loop=True,
               rate=1.0)
     thrust = d(hips=(0, 0.1, -0.02), Spine=(14, 0, 8), Chest=(12, 0, 10), Head=(4, 0, -6), RightUpperArm=(80, -6, 0), RightLowerArm=(4, 0, 0),

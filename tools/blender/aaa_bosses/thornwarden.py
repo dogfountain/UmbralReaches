@@ -27,6 +27,7 @@ RATIOS = {"Body": 0.32, "Antlers": 0.3, "Thorns": 0.4, "Roots": 0.3, "Heart": 0.
 ATLAS = {"gear": (list(RATIOS.keys()), 4096)}
 SOURCE = {}
 BAKE = {"gear": {"cage": 0.012, "ray": 0.05}}
+MEASURE = {"heart": ("TW_Heart", "Chest")}
 
 # the skeleton (head, tail) in body units
 X_F, X_H = 0.2, 0.19
@@ -86,9 +87,8 @@ def _loft(bm, spine_pts, sections, segs=24):
     for i, p in enumerate(spine_pts):
         hw, hh, dz = sections[i]
         d = (spine_pts[min(i + 1, n - 1)] - spine_pts[max(i - 1, 0)]).normalized()
-        side = Vector((1, 0, 0))
-        up = side.cross(d).normalized() if abs(d.x) < 0.9 else Vector((0, 0, 1))
-        side = d.cross(up).normalized() * -1.0
+        up = d.cross(Vector((1, 0, 0))).normalized()        # the section's up (+Z for a spine running forward, -Y)
+        side = up.cross(d).normalized()                     # its +X
         ring = []
         for k in range(segs):
             a = 2 * math.pi * k / segs
@@ -543,21 +543,6 @@ def _chain(B, o, arm, names):
     o.parent = arm
 
 
-def stage_bake_gear(ctx):
-    B = ctx.B
-    pairs = [(ctx.P + "_" + p, "G_" + p) for p in RATIOS]
-    stem = "%s_gear" % ctx.boss
-    B.bake(ctx.tex, stem, pairs, 4096, cage=0.012, ray=0.05)
-    B.finish_textures(ctx.tex, stem, jpg=True)
-    import os
-    import shutil
-    os.makedirs(ctx.final, exist_ok=True)
-    for pas in ("albedo", "normal", "orm", "emit"):
-        p = B.tex_path(ctx.tex, stem, pas)
-        if p:
-            shutil.copy(p, os.path.join(ctx.final, os.path.basename(p)))
-
-
 # --------------------------------------------------------------------------------------------------------- clips
 def clips(ctx, rig):
     from aaa import quad_rig as Q
@@ -589,7 +574,7 @@ def clips(ctx, rig):
     crouch = d(hips=(0, 0.06, -0.12), Spine=(4, 0, 0), Neck0=(14, 0, 0), Neck1=(10, 0, 0), Head=(16, 0, 0),
                FL=(0, 0.06, 0, 0, 0), FR=(0, 0.06, 0, 0, 0), HL=(0, -0.04, 0, 0, 0), HR=(0, -0.04, 0, 0, 0))
     coil = d(hips=(0, 0.1, -0.16), Hips=(-4, 0, 0), Spine=(6, 0, 0), Neck0=(20, 0, 0), Neck1=(14, 0, 0), Head=(22, 0, 0), Jaw=(14, 0, 0))
-    windup = Q.Clip("windup", 0.7, [(0.0, b), (0.35, crouch, "out"), (0.7, coil, "in")], lag=lag, meta={"loop": False})
+    windup = Q.Clip("windup", 0.7, [(0.0, b), (0.35, crouch), (0.7, coil, "in")], lag=lag, meta={"loop": False})
 
     def hold_post(t, f):
         w = 2 * math.pi * t
@@ -632,7 +617,7 @@ def clips(ctx, rig):
     rear2 = add(rear, P(Hips=(-6, 0, 0), Head=(-12, 0, 0), Jaw=(30, 0, 0), FL=(0, 0.05, 0.08, 0, 0)))
     crash = d(hips=(0, -0.1, -0.2), Hips=(10, 0, 0), Spine=(10, 0, 0), Neck0=(26, 0, 0), Head=(20, 0, 0),
               FL=(0, 0.25, 0, 0, 0), FR=(0, 0.2, 0, 0, 0))
-    thornstorm = Q.Clip("thornstorm", 4.33, [(0.0, b), (0.6, crouch), (1.3, rear, "out"), (1.9, rear2), (2.5, rear), (2.9, rear2),
+    thornstorm = Q.Clip("thornstorm", 4.33, [(0.0, b), (0.6, crouch), (1.3, rear), (1.9, rear2), (2.5, rear), (2.9, rear2),
                                              (3.2, crash, "in"), (3.6, add(crash, P(Neck0=(6, 0, 0)))), (4.33, b)],
                         lag=lag, meta={"loop": False, "contact": 3.2})
 

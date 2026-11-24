@@ -212,16 +212,33 @@ def src_mat(name, dark, light, nscale=8.0, rough=(0.55, 0.85), metal=0.0, cc0=No
         bcol, bmetal, brough, bscale = band
         at = N("ShaderNodeAttribute")
         at.attribute_name = "band"
-        wv = N("ShaderNodeTexVoronoi")             # couched gold thread: raised cells, dark stitched seams
-        wv.feature = "DISTANCE_TO_EDGE"
+        # couched gold work: short laid threads in offset rows (a brick of thread), each row a little off in tone, a dark
+        # stitch between; a slow wave breaks the rows into a running scroll
+        wv = N("ShaderNodeTexBrick")
         wv.inputs["Scale"].default_value = bscale
-        L(tc.outputs["Object"], wv.inputs["Vector"])
+        wv.inputs["Mortar Size"].default_value = 0.035
+        wv.inputs["Brick Width"].default_value = 0.9
+        wv.inputs["Row Height"].default_value = 0.22
+        wv.inputs["Color1"].default_value = (1.0, 1.0, 1.0, 1)
+        wv.inputs["Color2"].default_value = (0.78, 0.78, 0.78, 1)
+        wv.inputs["Mortar"].default_value = (0.25, 0.25, 0.25, 1)
+        sw = N("ShaderNodeTexWave")
+        sw.inputs["Scale"].default_value = bscale * 0.08
+        sw.inputs["Distortion"].default_value = 3.0
+        L(tc.outputs["Object"], sw.inputs["Vector"])
+        vm = N("ShaderNodeVectorMath")
+        vm.operation = "ADD"
+        L(tc.outputs["Object"], vm.inputs[0])
+        L(sw.outputs["Color"], vm.inputs[1])
+        L(vm.outputs[0], wv.inputs["Vector"])
+        bw2 = N("ShaderNodeRGBToBW")
+        L(wv.outputs["Color"], bw2.inputs[0])
         pat = N("ShaderNodeMapRange")
-        pat.inputs["From Min"].default_value = 0.0
-        pat.inputs["From Max"].default_value = 0.12
-        pat.inputs["To Min"].default_value = 0.35
+        pat.inputs["From Min"].default_value = 0.2
+        pat.inputs["From Max"].default_value = 1.0
+        pat.inputs["To Min"].default_value = 0.45
         pat.inputs["To Max"].default_value = 1.1
-        L(wv.outputs["Distance"], pat.inputs["Value"])
+        L(bw2.outputs[0], pat.inputs["Value"])
         bc = N("ShaderNodeMix")
         bc.data_type = "RGBA"
         bc.blend_type = "MULTIPLY"
@@ -1183,15 +1200,32 @@ def finish_textures(out_dir, stem, size_out=None, jpg=True):
         im = bpy.data.images.load(src, check_existing=False)
         if pas != "albedo" and pas != "emit":
             im.colorspace_settings.name = "Non-Color"
-        if size_out and im.size[0] != size_out:
-            im.scale(size_out, size_out)
+        w, h = im.size
+        px = np.empty(w * h * 4, np.float32)
+        im.pixels.foreach_get(px)                      # (loads the buffer: a FILE image re-pointed elsewhere has none)
+        bpy.data.images.remove(im)
+        if size_out and w != size_out:
+            w = h = size_out
+        im_w = w
+        im = bpy.data.images.new("FT_" + stem + "_" + pas, w, h, alpha=False,
+                                 is_data=(pas not in ("albedo", "emit")))
+        if size_out and len(px) != im_w * h * 4:
+            tmp = bpy.data.images.new("FT_tmp", int(np.sqrt(len(px) // 4)), int(np.sqrt(len(px) // 4)), alpha=False)
+            tmp.pixels.foreach_set(px)
+            tmp.scale(w, h)
+            px = np.empty(w * h * 4, np.float32)
+            tmp.pixels.foreach_get(px)
+            bpy.data.images.remove(tmp)
+        im.pixels.foreach_set(px)
         ext = ".jpg" if fmt == "JPEG" else ".png"
         dst = os.path.join(out_dir, "%s_%s%s" % (stem, pas, ext))
         im.filepath_raw = dst
         im.file_format = fmt
         if fmt == "JPEG":
             bpy.context.scene.render.image_settings.quality = 92
-        im.save(quality=92) if fmt == "JPEG" else im.save()
+            im.save(quality=92)
+        else:
+            im.save()
         bpy.data.images.remove(im)
         if dst != src:
             os.remove(src)
@@ -1452,10 +1486,14 @@ def hood(P, name, colliders, opening=58.0, peak=(0.0, 0.06, 0.09), brim=0.03, de
                 gap = math.radians(opening) * math.sin(math.pi * (v - 0.3) / 0.56) ** 0.7
             a = (-math.pi + gap) + (2 * math.pi - 2 * gap) * u
             r = rh * (1.0 + 0.12 * v)
+            # below the chin the collar does not follow the sphere down into the body: it stands out level and only a little
+            # lower, a ruff that the sim lets fall onto the shoulders
             down = max(0.0, phi - math.radians(105))
-            r += collar * down * down
-            p = hc + Vector((math.sin(a) * math.sin(phi) * r, math.cos(a) * math.sin(phi) * r * 1.08, math.cos(phi) * r * 1.05))
-            p.z += 0.12 * down
+            ph = min(phi, math.radians(105))
+            p = hc + Vector((math.sin(a) * math.sin(ph) * r, math.cos(a) * math.sin(ph) * r * 1.08, math.cos(ph) * r * 1.05))
+            if down > 0:
+                k = down / max(math.radians(8 + depth_v) - math.radians(105), 1e-3)
+                p += Vector((math.sin(a), math.cos(a) * 1.08, 0)) * (0.3 * collar * k) - Vector((0, 0, 0.07 * k))
             pk = math.exp(-((phi - math.radians(30)) / 0.42) ** 2) * math.exp(-(a / 0.9) ** 2)
             p += Vector(peak) * pk
             br = math.exp(-((v - 0.3) / 0.1) ** 2) * (1 - math.cos(a)) * 0.5

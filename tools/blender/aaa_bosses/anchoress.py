@@ -46,6 +46,7 @@ SOURCE = {"Body": "AN_High"}
 BAKE = {"body": {"cage": 0.012, "ray": 0.04}, "gear": {"cage": 0.008, "ray": 0.035}}
 KEYED = ("Prop_chain_0", "Prop_chain_1", "Prop_anchor")
 TIPS = (("Prop_anchor", (0.0, 0.2, 0.0)),)
+MEASURE = {"lantern": ("AN_Lantern", "Cloth_lantern_0")}
 
 
 def mats(B):
@@ -261,6 +262,7 @@ def stage_hard(ctx):
     rv = B.verts(bpy.data.objects[P + "_Robe"])
     tv = B.verts(bpy.data.objects[P + "_Tunic"])
     allv = np.vstack([rv, tv])
+    allv = allv[np.abs(allv[:, 0]) < 0.26]          # the trunk only: the A-pose arms are not wound
     ch = bmesh.new()
     z0, z1 = neck.z - 0.3, J["l-knee"].z + 0.05
     turns = 4.2
@@ -474,8 +476,7 @@ def bind(ctx):
     body = bpy.data.objects[P + "_Body"]
     ch = json.loads(bpy.data.scenes[0]["aaa_chains"])
     J = K.joints_v(P)
-    for nm in ("Tunic", "Chain", "Locks", "Ribbons"):
-        B.transfer(bpy.data.objects[P + "_" + nm], body)
+    B.transfer(bpy.data.objects[P + "_Tunic"], body)
     robe = bpy.data.objects[P + "_Robe"]
     B.transfer(robe, body)
     wb = B.weights_of(robe)
@@ -490,6 +491,15 @@ def bind(ctx):
     sv = B.verts(sh)
     dn = np.linalg.norm(sv[:, :2] - np.array([0.0, J["neck"].y]), axis=1)
     B.mix_weights(sh, wb, 1.0 - B.sm(0.16, 0.26, dn))
+    # the chain, its locks and ribbons: the body's weights over the trunk, the robe's (its springs) round the legs
+    pel_z = J["pelvis"].z
+    for nm in ("Chain", "Locks", "Ribbons"):
+        o = bpy.data.objects[P + "_" + nm]
+        B.transfer(o, robe)
+        w_robe = B.weights_of(o)
+        B.transfer(o, body)
+        ov = B.verts(o)
+        B.mix_weights(o, w_robe, B.sm(pel_z - 0.02, pel_z - 0.12, ov[:, 2]))
     hd = bpy.data.objects[P + "_Hood"]
     B.transfer(hd, body)
     hv = B.verts(hd)
@@ -559,7 +569,7 @@ def clips(ctx, rig):
     pray_a = d(Head=(-2, 0, 6), Neck=(14, 0, 0), handL=1.0, LeftLowerArm=(46, 0, 6))
     pray_b = d(Head=(-12, 0, -8), Chest=(6, 0, 0), hips=(0.008, 0.01, -0.03))
     pray_c = d(Head=(-4, 4, 4), Neck=(16, 0, 0), hips=(-0.008, 0.01, -0.03))
-    idle = L.Clip("idle", 5.4, [(0.0, b), (0.9, pray_a), (1.8, b), (2.7, pray_b), (3.6, pray_a), (4.5, pray_c)],
+    idle = BA.Clip("idle", 5.4, [(0.0, b), (0.9, pray_a), (1.8, b), (2.7, pray_b), (3.6, pray_a), (4.5, pray_c)],
                   loop=True, post=breath, lag=lag, meta={"loop": True})
     G = dict(T=1.7, L=1.3, duty=0.65, lift=0.06, drop=0.03, bounce=0.025, sway=0.03, roll=3.0, pt=5.0, ct=6.0, sw=0.0, ek=0.0,
              heel=10.0, toe=18.0, hold_Right=True, hold_Left=True)
@@ -576,7 +586,7 @@ def clips(ctx, rig):
              RightUpperArm=(150, 10, 0), RightLowerArm=(40, 0, 0), LeftUpperArm=(40, 20, 0),
              footL=(0.02, 0.18, 0, 0), footR=(0.03, -0.2, 0, 0),
              **{"Prop_chain_0": (-150, 0, 0), "Prop_chain_1": (-160, 0, 0), "Prop_anchor": (-165, 0, 0)})
-    windup = L.Clip("windup", 1.0, [(0.0, b), (0.3, heave, "out"), (0.75, add(coil, P(RightUpperArm=(-20, 0, 0)))), (1.0, coil)],
+    windup = BA.Clip("windup", 1.0, [(0.0, b), (0.3, heave), (0.75, add(coil, P(RightUpperArm=(-20, 0, 0)))), (1.0, coil)],
                     lag=lag, meta={"loop": False})
 
     def hold_post(t, f):
@@ -584,27 +594,27 @@ def clips(ctx, rig):
         f["Prop_chain_1.p"] = f.get("Prop_chain_1.p", 0.0) + 5 * math.sin(w)
         f["Prop_anchor.p"] = f.get("Prop_anchor.p", 0.0) + 8 * math.sin(w - 0.6)
         f["Chest.t"] = f.get("Chest.t", 0.0) + 1.5 * math.sin(w)
-    hold = L.Clip("windup_hold", 1.0, [(0.0, coil)], loop=True, post=hold_post, meta={"loop": True})
+    hold = BA.Clip("windup_hold", 1.0, [(0.0, coil)], loop=True, post=hold_post, meta={"loop": True})
     over = d(hips=(0, 0.04, -0.08), Spine=(10, 0, -6), Chest=(8, 0, -4), RightUpperArm=(120, -6, 0), RightLowerArm=(20, 0, 0),
              **{"Prop_chain_0": (-40, 0, 0), "Prop_chain_1": (-60, 0, 0), "Prop_anchor": (-70, 0, 0)})
     slam = d(hips=(0, 0.14, -0.2), Spine=(28, 0, 8), Chest=(22, 0, 10), Head=(10, 0, -6), RightUpperArm=(60, -10, 0),
              RightLowerArm=(10, 0, 0), footL=(0.02, 0.32, 0, 0), footR=(0.03, -0.22, 0, -12, 0, 0, 12),
              **{"Prop_chain_0": (60, 0, 0), "Prop_chain_1": (80, 0, 0), "Prop_anchor": (85, 0, 0)})
-    strike = L.Clip("strike", 1.25, [(0.0, coil), (0.08, over, "in"), (0.16, add(slam, P(Prop_chain_1=(-20, 0, 0))), "in"),
+    strike = BA.Clip("strike", 1.25, [(0.0, coil), (0.08, over, "in"), (0.16, add(slam, P(Prop_chain_1=(-20, 0, 0))), "in"),
                                      (0.26, slam, "in"), (0.7, add(slam, P(Spine=(4, 0, 0), Prop_anchor=(-10, 0, 0)))), (1.25, b)],
                     lag=lag, meta={"loop": False, "contact": 0.26})
     reel = d(hips=(0.03, -0.1, -0.06), Spine=(-12, 6, 6), Chest=(-12, 8, 6), Head=(-24, 10, 10), LeftUpperArm=(-10, 30, 0))
     slump = d(hips=(0, 0.04, -0.18), Spine=(18, 0, 0), Chest=(16, 0, 0), Head=(12, 0, 0))
-    stagger = L.Clip("stagger", 1.8, [(0.0, b), (0.12, reel, "out"), (0.6, slump), (1.3, add(slump, P(Head=(6, 0, 10)))), (1.8, b)],
+    stagger = BA.Clip("stagger", 1.8, [(0.0, b), (0.12, reel, "out"), (0.6, slump), (1.3, add(slump, P(Head=(6, 0, 10)))), (1.8, b)],
                      lag=lag, meta={"loop": False})
     cry = d(Spine=(-8, 0, 0), Chest=(-16, 0, 0), Neck=(-14, 0, 0), Head=(-32, 0, 0), Jaw=(20, 0, 0), LeftUpperArm=(60, 30, 0),
             LeftLowerArm=(30, 0, 0))
-    howl = L.Clip("howl", 2.0, [(0.0, b), (0.4, d(Spine=(14, 0, 0), Chest=(14, 0, 0))), (0.9, cry, "in"), (1.6, add(cry, P(Head=(-4, 0, 0)))),
+    howl = BA.Clip("howl", 2.0, [(0.0, b), (0.4, d(Spine=(14, 0, 0), Chest=(14, 0, 0))), (0.9, cry, "in"), (1.6, add(cry, P(Head=(-4, 0, 0)))),
                                 (2.0, b)], lag=lag, meta={"loop": False})
     kneel = d(hips=(0, 0.08, -0.5), Hips=(24, 0, 0), Spine=(14, 0, 0), Chest=(14, 0, 0), Head=(16, 0, 0),
               footL=(0.05, -0.18, 0.0, 70, 0, 0, -60), footR=(0.05, -0.24, 0.0, 70, 0, 0, -60), handR=0.4, handL=0.4)
     down = add(kneel, P(hips=(0.06, 0.1, -0.12), Hips=(30, 10, 0), Spine=(20, 6, 0), Chest=(14, 0, 0), Head=(10, 10, 20)))
-    death = L.Clip("death", 2.8, [(0.0, b), (0.5, slump), (1.3, kneel, "in"), (2.1, down), (2.8, down)], lag=lag, meta={"loop": False})
+    death = BA.Clip("death", 2.8, [(0.0, b), (0.5, slump), (1.3, kneel, "in"), (2.1, down), (2.8, down)], lag=lag, meta={"loop": False})
     # --- her rites
     out_r = d(Spine=(6, 0, -18), Chest=(0, 0, -12), RightShoulder=(0, 14, 0), RightUpperArm=(20, 70, 0), RightLowerArm=(10, 0, 0),
               **{"Prop_chain_0": (0, 0, 0), "Prop_chain_1": (-30, 0, 0)})
@@ -614,18 +624,18 @@ def clips(ctx, rig):
         return d(Spine=(-4, 0, a * 0.25), Chest=(0, -lean, a * 0.15), Head=(0, 0, -a * 0.1), RightShoulder=(0, 16, 0),
                  RightUpperArm=(10, 80, 0), RightLowerArm=(6, 0, 0), LeftUpperArm=(20, 30, 0),
                  **{"Prop_chain_0": (-85, 0, -90 + a), "Prop_chain_1": (-86, 0, -92 + a), "Prop_anchor": (-86, 0, -95 + a)})
-    chain_ring = L.Clip("chain_ring", 2.6, [(0.0, b), (0.6, out_r), (0.95, whirl(0, 6)), (1.15, whirl(90, 8)), (1.3, whirl(180, 10)),
+    chain_ring = BA.Clip("chain_ring", 2.6, [(0.0, b), (0.6, out_r), (0.95, whirl(0, 6)), (1.15, whirl(90, 8)), (1.3, whirl(180, 10)),
                                             (1.45, whirl(270, 10)), (1.55, whirl(360, 8)), (1.75, whirl(450, 6)),
                                             (2.1, d(Spine=(14, 0, 0), **{"Prop_chain_0": (-20, 0, 0)})), (2.6, b)],
                         lag=lag, meta={"loop": False, "contact": 1.55})
     lift_l = d(Spine=(-6, 0, 0), Chest=(-12, 0, 0), Neck=(-10, 0, 0), Head=(-24, 0, 0), LeftShoulder=(-4, 14, 0),
                LeftUpperArm=(160, 10, 0), LeftLowerArm=(10, 0, 0), RightUpperArm=(40, -10, 0), RightLowerArm=(100, 0, 0))
     shake = add(lift_l, P(Chest=(-2, 0, 2), Head=(-4, 0, -4), LeftUpperArm=(4, 4, 0)))
-    toll = L.Clip("toll", 3.1, [(0.0, b), (0.6, lift_l), (1.2, shake), (1.7, lift_l), (2.2, shake), (2.4, lift_l), (3.1, b)],
+    toll = BA.Clip("toll", 3.1, [(0.0, b), (0.6, lift_l), (1.2, shake), (1.7, lift_l), (2.2, shake), (2.4, lift_l), (3.1, b)],
                   lag=lag, meta={"loop": False})
     raise_f = d(Spine=(-4, 0, 0), Chest=(-6, 0, 0), Head=(-10, 0, 0), footR=(0.03, 0.12, 0.22, 10), LeftLowerArm=(50, 0, 0))
     stamp = d(hips=(0, 0.04, -0.12), Spine=(22, 0, 0), Chest=(18, 0, 0), Head=(14, 0, 0), footR=(0.03, 0.1, 0.0, 0))
-    rockfall = L.Clip("rockfall", 1.9, [(0.0, b), (0.7, raise_f), (1.0, add(raise_f, P(footR=(0, 0.02, 0.04, 0)))), (1.1, stamp, "in"),
+    rockfall = BA.Clip("rockfall", 1.9, [(0.0, b), (0.7, raise_f), (1.0, add(raise_f, P(footR=(0, 0.02, 0.04, 0)))), (1.1, stamp, "in"),
                                         (1.3, add(stamp, P(Spine=(6, 0, 0)))), (1.9, b)], lag=lag, meta={"loop": False, "contact": 1.1})
 
     def haul(k, deep):
@@ -633,7 +643,7 @@ def clips(ctx, rig):
                  RightUpperArm=(30 - 8 * k, -10, 0), RightLowerArm=(30, 0, 0), LeftUpperArm=(36 + 8 * k, -10, 0), LeftLowerArm=(40, 0, 0),
                  handL=1.0, footR=(0.02, 0.18, 0, 0), footL=(0.02, -0.12, 0, 0),
                  **{"Prop_chain_0": (-60 + 5 * k, 0, 0), "Prop_chain_1": (-62, 0, 0), "Prop_anchor": (-64, 0, 0)})
-    undertow = L.Clip("undertow", 4.1, [(0.0, b), (0.5, haul(1, 0)), (1.0, haul(-1, 8)), (1.5, haul(1, 4)), (2.0, haul(-1, 12)),
+    undertow = BA.Clip("undertow", 4.1, [(0.0, b), (0.5, haul(1, 0)), (1.0, haul(-1, 8)), (1.5, haul(1, 4)), (2.0, haul(-1, 12)),
                                         (2.5, haul(1, 8)), (3.0, haul(-1, 18)), (3.4, haul(1, 24)), (4.1, b)], lag=lag,
                       meta={"loop": False})
     return [idle, walk, windup, hold, strike, stagger, howl, death, chain_ring, toll, rockfall, undertow]
