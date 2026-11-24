@@ -172,17 +172,27 @@ def gear(K, P):
     pin.data.materials.append(M.make("ivory", IVORY))
     K.join(P + "_Skull", [bpy.data.objects[P + "_Skull"], pin, st])
     # a crest of bone spikes along the skull, back-swept; spurs on the knees and elbows
+    # a fused bone crest: a low, irregular keel grown out of the skull along its sagittal line, forehead to crown, and two
+    # shorter plates beside it; spurs at the knees and elbows
     top = (J["head"] + J["head-2"]) / 2
+    rng = [0.007, 0.012, 0.017, 0.013, 0.019, 0.015, 0.011, 0.016, 0.012, 0.008]
+    keel, side_l, side_r = [], [], []
+    for i, rr in enumerate(rng):
+        a = -0.15 + 1.7 * i / (len(rng) - 1)
+        keel.append(top + Vector((0.002 * math.sin(i * 1.7), 0.098 * math.sin(a) - 0.008, 0.098 * math.cos(a) - 0.012)))
+    for i in range(5):
+        a = 0.35 + 0.8 * i / 4
+        for s_, lst in ((1, side_l), (-1, side_r)):
+            lst.append(top + Vector((s_ * 0.034, 0.09 * math.sin(a) - 0.006, 0.09 * math.cos(a) - 0.02)))
+    lat = [(1, 0, 0)] * 10
+    crest = K.tube(P + "_Keel", [(keel, rng, 0.72, lat), (side_l, [0.005, 0.009, 0.011, 0.008, 0.005], 0.7, lat[:5]),
+                                  (side_r, [0.004, 0.008, 0.01, 0.009, 0.005], 0.7, lat[:5])], segs=8)
     pts = []
-    for i in range(7):
-        t = i / 6
-        a = -0.3 + 2.1 * t
-        base = top + Vector((0, 0.1 * math.sin(a) - 0.01, 0.1 * math.cos(a) - 0.015))
-        pts.append((base, Vector((0, math.sin(a) + 0.6, math.cos(a) + 0.2))))
     for sd, s in (("l", 1), ("r", -1)):
         pts.append((J[sd + "-knee"] + Vector((0, -0.06, 0.0)), Vector((s * 0.2, -1, 0.5))))
         pts.append((J[sd + "-elbow"] + Vector((0, 0.03, 0.0)), Vector((s * 0.3, 1, -0.2))))
     K.spikes(P + "_Crest", pts, length=0.085, r=0.011, curl=-0.015)
+    K.join(P + "_Crest", [bpy.data.objects[P + "_Crest"], crest])
     # its spine worn outside: a vertebra and its spinous process down the back, neck to sacrum
     b = bpy.data.objects[P + "_Body"]
     vb = []
