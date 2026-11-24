@@ -22,6 +22,9 @@ var view := "side"
 var hz := 60
 var arch := &"soldier"
 var cloth := true
+var fam := "lantern"                  ## the cloth family the --lv experiment applies to (robe, cloak, hood, sleeveL, belt, lantern, all)
+var nocap := false                   ## --nocap: stats only (works headless), no screenshots
+var lv := ""                         ## lantern chain experiment: nocol, stiff=x, drag=x, grav=x, rad=x (comma separated)
 var seq: Array = SEQ.duplicate()
 var rig: Node3D
 var model: Node3D
@@ -51,6 +54,12 @@ func _ready() -> void:
 			view = a.trim_prefix("--view=")
 		elif a.begins_with("--hz="):
 			hz = int(a.trim_prefix("--hz="))
+		elif a.begins_with("--fam="):
+			fam = a.trim_prefix("--fam=")
+		elif a.begins_with("--lv="):
+			lv = a.trim_prefix("--lv=")
+		elif a == "--nocap":
+			nocap = true
 		elif a == "--nocloth":
 			cloth = false
 		elif a.begins_with("--only="):
@@ -120,12 +129,69 @@ func _ready() -> void:
 	ap.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 	clips = AaaClips.clips(arch)
 	var sb: SpringBoneSimulator3D = ClothSprings.attach(skel) if cloth else null
+	if sb != null:
+		for k in sb.setting_count:
+			if String(sb.get_root_bone_name(k)).begins_with("Cloth_lantern"):
+				print("WASTATS lantern chain ", k, " root ", sb.get_root_bone_name(k), " end ", sb.get_end_bone_name(k), " stiff ", sb.get_stiffness(k), " drag ", sb.get_drag(k), " grav ", sb.get_gravity(k), " cols ", sb.get_collision_count(k))
+	if sb != null and lv.contains("colr="):
+		var f := 1.0
+		for opt in lv.split(","):
+			if opt.begins_with("colr="):
+				f = float(opt.trim_prefix("colr="))
+		for c in sb.get_children():
+			if c is SpringBoneCollisionCapsule3D:
+				var cc := c as SpringBoneCollisionCapsule3D
+				var len_ := cc.height - 2.0 * cc.radius
+				cc.radius *= f
+				cc.height = len_ + 2.0 * cc.radius
+			elif c is SpringBoneCollisionSphere3D:
+				(c as SpringBoneCollisionSphere3D).radius *= f
+		print("WASTATS colliders scaled ", f)
+	if sb != null and lv.contains("dropcol="):
+		var drop: PackedStringArray = []
+		for opt in lv.split(","):
+			if opt.begins_with("dropcol="):
+				drop = opt.trim_prefix("dropcol=").split("+")
+		for k in sb.setting_count:
+			var keep: Array[NodePath] = []
+			for i in sb.get_collision_count(k):
+				var np: NodePath = sb.get_collision_path(k, i)
+				if not String(np.get_name(np.get_name_count() - 1)) in drop:
+					keep.append(np)
+			sb.set_collision_count(k, keep.size())
+			for i in keep.size():
+				sb.set_collision_path(k, i, keep[i])
+		print("WASTATS dropped colliders ", drop)
+	if sb != null and lv.contains("world"):
+		for k in sb.setting_count:
+			sb.set_center_from(k, SpringBoneSimulator3D.CENTER_FROM_WORLD_ORIGIN)
+		print("WASTATS springs centred on the world origin")
+	if sb != null and lv != "":
+		for k in sb.setting_count:
+			if fam != "all" and not String(sb.get_root_bone_name(k)).begins_with("Cloth_" + fam + "_"):
+				continue
+			for opt in lv.split(","):
+				var kv := opt.split("=")
+				match kv[0]:
+					"world", "colr", "dropcol":
+						pass
+					"nocol":
+						sb.set_collision_count(k, 0)
+					"stiff":
+						sb.set_stiffness(k, float(kv[1]))
+					"drag":
+						sb.set_drag(k, float(kv[1]))
+					"grav":
+						sb.set_gravity(k, float(kv[1]))
+					"rad":
+						sb.set_radius(k, float(kv[1]))
 	skel.modifier_callback_mode_process = Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL
+	skel.skeleton_updated.connect(_record)           # after the modifiers (the springs): advance() defers them to the end of the frame
 	print("WASTATS bones ", skel.get_bone_count(), " springs ", sb != null, " clips ", clips.size())
 	cam = Camera3D.new()
 	add_child(cam)
 	cam.current = true
-	cam.fov = 34.0 if view != "close" else 26.0
+	cam.fov = 34.0 if view != "close" and not view.begins_with("hand") else 26.0
 	for i in skel.get_bone_count():
 		var n := skel.get_bone_name(i)
 		var fam := ""
@@ -181,23 +247,23 @@ func _process(_d: float) -> void:
 	ap.advance(dt)
 	skel.advance(dt)
 	item_t += dt
-	for i: int in hist:
-		(hist[i] as Array).append(skel.get_bone_global_pose(i).origin)
-	hist_item.append(item)
-	hist_it.append(item_t)
 	# camera
 	var c := rig.global_position + Vector3(0, 0.95, 0)
 	var off: Vector3 = {"side": Vector3(3.9, 0.3, 0.0), "q34": Vector3(2.8, 0.4, -2.7), "front": Vector3(0.0, 0.3, -3.9), "back": Vector3(1.0, 0.4, 3.8),
-		"close": Vector3(-1.3, 0.55, -1.6)}[view]
+		"close": Vector3(-1.3, 0.55, -1.6), "handr": Vector3(0.45, 0.28, -0.5), "handl": Vector3(-0.45, 0.28, -0.5)}[view]
 	if view == "close":
 		c = rig.global_position + Vector3(0, 1.45, 0)
+	elif view == "handr" or view == "handl":
+		var hb := skel.find_bone("RightHand" if view == "handr" else "LeftHand")
+		c = skel.to_global(skel.get_bone_global_pose(hb).origin)
+		off = rig.global_transform.basis * off
 	cam.global_position = c + off
 	cam.look_at(c)
 	($Warm as Node3D).global_position = rig.global_position + Vector3(-0.9, 1.0, -1.2)
 	# captures: evenly through the item
 	var n := int(s[4])
 	var len_s: float = float(s[1])
-	if next_cap < n and item_t >= len_s * (float(next_cap) + 0.5) / float(n) - 0.0001:
+	if not nocap and next_cap < n and item_t >= len_s * (float(next_cap) + 0.5) / float(n) - 0.0001:
 		var p := ProjectSettings.globalize_path("res://shots/wa_%s_%s_%02d_%02d.png" % [tag, view, item, next_cap])
 		var img := get_viewport().get_texture().get_image()
 		if img == null or img.save_png(p) != OK:
@@ -212,6 +278,15 @@ func _process(_d: float) -> void:
 		else:
 			item = seq.size()
 			_finish()
+
+
+func _record() -> void:
+	if item >= seq.size():
+		return
+	for i: int in hist:
+		(hist[i] as Array).append(skel.get_bone_global_pose(i).origin)
+	hist_item.append(item)
+	hist_it.append(item_t)
 
 
 func _finish() -> void:
@@ -245,16 +320,22 @@ func _stats() -> void:
 
 
 func _sheet() -> void:
-	var cols := 8
+	if nocap:
+		return
+	var all: Array = []
+	for r in row_files.size():
+		all.append_array(row_files[r])
+	if all.is_empty():
+		return
+	var cols := 8 if all.size() > 8 else all.size()
 	var tw := 210
 	var th := 280
-	var rows := row_files.size()
+	var rows := (all.size() + cols - 1) / cols
 	var sheet := Image.create(tw * cols, th * rows, false, Image.FORMAT_RGB8)
-	for r in rows:
-		for c in (row_files[r] as Array).size():
-			var im := Image.load_from_file(row_files[r][c])
-			im.convert(Image.FORMAT_RGB8)
-			im.resize(tw, th, Image.INTERPOLATE_LANCZOS)
-			sheet.blit_rect(im, Rect2i(0, 0, tw, th), Vector2i(c * tw, r * th))
-			DirAccess.remove_absolute(row_files[r][c])
+	for i in all.size():
+		var im := Image.load_from_file(all[i])
+		im.convert(Image.FORMAT_RGB8)
+		im.resize(tw, th, Image.INTERPOLATE_LANCZOS)
+		sheet.blit_rect(im, Rect2i(0, 0, tw, th), Vector2i((i % cols) * tw, (i / cols) * th))
+		DirAccess.remove_absolute(all[i])
 	sheet.save_png(ProjectSettings.globalize_path("res://shots/wa_%s_%s_sheet.png" % [tag, view]))

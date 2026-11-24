@@ -9,13 +9,14 @@ Everything is named WA_<part>. The old blend is read, never changed.
 """
 import json
 import math
+from math import pi as math_pi
 import os
 import sys
 
 import bmesh
 import bpy
 import numpy as np
-from mathutils import Matrix, Vector
+from mathutils import Matrix, Vector, noise
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
@@ -26,10 +27,13 @@ from aaa import live_kit as K  # noqa: E402
 P = "WA"
 BLEND = os.path.join(ROOT, "art", "blender", "aaa_wanderer.blend")
 OLD = os.path.join(ROOT, "art", "blender", "wanderer.blend")
-MACRO = {"gender": 0.9, "age": 0.55, "muscle": 0.35, "weight": 0.35, "height": 0.5, "proportions": 0.5}
-TARGETS = {
-    "neck/measure-neck-circ-decr": 0.3, "chin/chin-prominent-incr": 0.2, "nose/nose-point-down": 0.2,
-    "cheek/l-cheek-bones-incr": 0.4, "cheek/r-cheek-bones-incr": 0.4, "forehead/forehead-temple-decr": 0.3,
+MACRO = {"gender": 0.92, "age": 0.72, "muscle": 0.35, "weight": 0.35, "height": 0.5, "proportions": 0.5}
+TARGETS = {        # a weathered man in his fifties: lined, bagged eyes, a heavy brow, a hooked nose, a firm jaw
+    "neck/measure-neck-circ-decr": 0.2, "chin/chin-prominent-incr": 0.3, "chin/chin-bones-incr": 0.25, "nose/nose-hump-incr": 0.45,
+    "nose/nose-point-down": 0.3, "cheek/l-cheek-bones-incr": 0.5, "cheek/r-cheek-bones-incr": 0.5,
+    "cheek/l-cheek-inner-decr": 0.5, "cheek/r-cheek-inner-decr": 0.5, "forehead/forehead-temple-decr": 0.4,
+    "head/head-age-incr": 0.6, "eyes/l-eye-bag-incr": 0.7, "eyes/r-eye-bag-incr": 0.7, "eyes/l-eye-push1-in": 0.35,
+    "eyes/r-eye-push1-in": 0.35, "mouth/mouth-angles-down": 0.4, "mouth/mouth-lowerlip-volume-decr": 0.3,
 }
 # the wanderer's rest (wanderer.blend, metres): hip, knee, ankle heights; head top under the hood
 HIP_Z = 0.80
@@ -95,6 +99,9 @@ PARTS = {"coat": "Coat", "mantle": "Mantle", "hood": "Hood", "tail": "Tail", "ge
          "boot": "Boot", "thigh": "Thigh", "shin": "Shin"}
 SIDED = {"sleeve", "bell", "boot", "thigh", "shin"}
 ROT180 = Matrix.Rotation(math.pi, 4, "Z")     # the old model faces +Y (Godot -Z); the kit's faces -Y
+# a deeper, larger hood (lead review): scaled about the head so the brim reaches forward and the face sits in its shadow
+_HC = Vector((0.0, -0.035, 1.66))
+HOOD_M = Matrix.Translation(_HC) @ Matrix.Diagonal((1.13, 1.36, 1.10, 1.0)) @ Matrix.Translation(-_HC)
 
 
 def stage_fit():
@@ -111,7 +118,7 @@ def stage_fit():
         part = o["part"]
         M = ROT180 @ o.matrix_world
         me = o.data.copy()
-        me.transform(M)
+        me.transform(HOOD_M @ M if part in ("hood", "tail") else M)
         name = PARTS[part]
         if part in SIDED:
             cx = float(np.mean([v.co.x for v in me.vertices]))
@@ -168,10 +175,57 @@ def _shell(body, keep, offset, thick, name):
     return ob
 
 
+def _quilt_d(P, N):
+    """quilted tunic relief: puffed diamonds (cell 3.2 cm) between stitched grooves, plus slow folds, in metres along the normal"""
+    u = (P[:, 0] + P[:, 2]) * 0.7071 * math.pi / 0.032
+    v = (P[:, 0] - P[:, 2]) * 0.7071 * math.pi / 0.032
+    cell = np.abs(np.sin(u)) * np.abs(np.sin(v))
+    D = 0.0034 * cell ** 0.65 - 0.0016
+    fold = np.array([noise.noise(Vector(q * 7.0)) for q in P])
+    return D + 0.0042 * fold
+
+
+def _quilt(ob, only_material=None):
+    """subdivide (flat, no shrink) the tunic faces of `ob` and push them into the quilt; boundary vertices stay put"""
+    bm = bmesh.new()
+    bm.from_mesh(ob.data)
+    idx = None
+    if only_material:
+        idx = {i for i, sl in enumerate(ob.material_slots) if sl.material and sl.material.name.split(".")[0] in only_material}
+    faces = [f for f in bm.faces if idx is None or f.material_index in idx]
+    edges = list({e for f in faces for e in f.edges})
+    bmesh.ops.subdivide_edges(bm, edges=edges, cuts=2, use_grid_fill=True)
+    bm.verts.ensure_lookup_table()
+    bm.normal_update()
+    inside = set()
+    for f in bm.faces:
+        if idx is None or f.material_index in idx:
+            inside.update(f.verts)
+    edge_of_region = set()
+    if idx is not None:
+        for v in inside:
+            if any(f.material_index not in idx for f in v.link_faces):
+                edge_of_region.add(v)
+    verts = [v for v in inside if v not in edge_of_region]
+    if verts:
+        P = np.array([tuple(v.co) for v in verts])
+        N = np.array([tuple(v.normal) for v in verts])
+        D = _quilt_d(P, N)
+        for v, d, n in zip(verts, D, N):
+            v.co += Vector(n) * float(d)
+    bm.to_mesh(ob.data)
+    bm.free()
+    for pl in ob.data.polygons:
+        pl.use_smooth = True
+
+
 def _extras(body):
     """Tunic over the torso, leather glove shells on the hands (fingers and all), eyes, the staff and lantern put in the hands."""
     Jn = {k: Vector(v) for k, v in json.loads(body["joints"]).items()}
-    _shell(body, lambda c: 0.70 < c.z < 1.53 and abs(c.x) < 0.19, 0.012, 0.006, P + "_Tunic")
+    tun = _shell(body, lambda c: 0.70 < c.z < 1.53 and abs(c.x) < 0.19, 0.012, 0.006, P + "_Tunic")
+    _quilt(tun)
+    hair = _shell(body, lambda c: c.z > 1.695 or (c.y > -0.065 and c.z > 1.585) or (c.z > 1.665 and abs(c.x) > 0.062), 0.0045, 0.003, P + "_Hair")
+    _quilt(bpy.data.objects[P + "_Coat"], only_material={"tunic"})
     for s, sd in (("L", "l"), ("R", "r")):
         wr, fi = Jn[sd + "-hand"], Jn[sd + "-finger-3-1"]
         d = (fi - wr).normalized()
@@ -180,7 +234,21 @@ def _extras(body):
             bpy.data.objects.remove(old, do_unlink=True)
         _shell(body, lambda c, wr=wr, d=d: (c - wr).dot(d) > -0.012 and ((c - wr) - d * (c - wr).dot(d)).length < 0.13
                and abs(c.x) > 0.3, 0.0035, 0.0028, P + "_Glove" + s)
-    K.eyes(P)
+    K.eyes(P, radius=0.0128, sink=-0.0018)
+    # two small glints on the eyes' fronts (emissive in the game: they catch the lantern under the hood at night)
+    bm = bmesh.new()
+    for sd, sx in (("l", 1.0), ("r", -1.0)):
+        c = Jn[sd + "-eye"] + Vector((0, -0.0018, 0)) + Vector((0.28 * sx, -1.0, 0.38)).normalized() * 0.0122
+        r = bmesh.ops.create_uvsphere(bm, u_segments=8, v_segments=6, radius=0.0017)
+        bmesh.ops.translate(bm, verts=r["verts"], vec=c)
+    K._obj(P + "_Glints", bm)
+    bm = bmesh.new()                                     # irises: small dark discs on the eyes' fronts
+    for sd, sx in (("l", 1.0), ("r", -1.0)):
+        c = Jn[sd + "-eye"] + Vector((0, -0.0018 - 0.0112, 0))
+        r = bmesh.ops.create_uvsphere(bm, u_segments=14, v_segments=8, radius=0.0056)
+        bmesh.ops.scale(bm, verts=r["verts"], vec=(1.0, 0.28, 1.0))
+        bmesh.ops.translate(bm, verts=r["verts"], vec=c)
+    K._obj(P + "_Irises", bm)
     # staff: grip axis through the right hand; orb with it. lantern: bail top at the left hand
     sv = _verts(bpy.data.objects[P + "_Staff"])
     grip = sv[(sv[:, 2] > 0.75) & (sv[:, 2] < 0.85)]
@@ -199,7 +267,7 @@ def _extras(body):
 
 
 # ------------------------------------------------------------------------------------------------------ rig and weights
-CLOTH_PARTS = ["Tunic", "Coat", "Mantle", "Hood", "Tail", "SleeveL", "SleeveR", "BellL", "BellR", "Gear", "ThighL", "ThighR",
+CLOTH_PARTS = ["Hair", "Tunic", "Coat", "Mantle", "Hood", "Tail", "SleeveL", "SleeveR", "BellL", "BellR", "Gear", "ThighL", "ThighR",
                "ShinL", "ShinR", "GloveL", "GloveR"]
 
 
@@ -267,7 +335,7 @@ def stage_rig():
     body = bpy.data.objects[P + "_Body"]
     arm = K.rig(P)
     parts = [P + "_" + n for n in CLOTH_PARTS]
-    rigid = {P + "_Eyes": K.eye_bone}
+    rigid = {P + "_Eyes": K.eye_bone, P + "_Irises": K.eye_bone, P + "_Glints": K.eye_bone}
     K.bind(P, parts, rigid)
     bpy.context.view_layer.objects.active = arm
     bpy.ops.object.mode_set(mode="EDIT")
@@ -305,10 +373,10 @@ def stage_rig():
     ROBE_TH = [math.radians(22.5 + 45 * k) for k in range(8)]
     ROBE_TH = [t if t < math.pi else t - 2 * math.pi for t in ROBE_TH]
     for k, th in enumerate(ROBE_TH):
-        add_chain("robe", k, "Hips", _chain_pts(coat_v, J, "robe", k, th, ROBE_Z))
+        add_chain("robe", k, "Hips", _chain_pts(coat_v, J, "robe", k, th, ROBE_Z, 1.28))
     CLOAK_TH = [math.pi, math.pi - 1.26, -math.pi + 1.26, 0.63, -0.63]
     for k, th in enumerate(CLOAK_TH):
-        add_chain("cloak", k, "UpperChest", _chain_pts(mant_v, J, "cloak", k, th, CLOAK_Z, 0.96))
+        add_chain("cloak", k, "UpperChest", _chain_pts(mant_v, J, "cloak", k, th, CLOAK_Z, 1.22))
     tv = _verts(bpy.data.objects[P + "_Tail"])
     zt = np.linspace(tv[:, 2].max(), tv[:, 2].min(), 4)
     tp = []
@@ -358,8 +426,8 @@ def _skirt_weights(cv, robe):
         parent = {"Hips": 1 - legshare}
         for side, wv in (("Left", legL), ("Right", 1 - legL)):
             parent[side + "UpperLeg"] = legshare * wv * up
-            parent[side + "LowerLeg"] = legshare * wv * (1 - up)
-        s = _sm((0.78 - z) / 0.40) * (0.55 + 0.33 * _sm((y + 0.03) / 0.15))     # the front follows the knees more, the train hangs free
+            parent[side + "LowerLeg"] = legshare * wv * (1 - up) * 0.35      # the shins lift the hem little: no shins on show in the air
+        s = _sm((0.78 - z) / 0.40) * (0.74 + 0.20 * _sm((y + 0.03) / 0.15))     # the front follows the knees a little, the train hangs free
         new = {k: v * (1 - s) for k, v in parent.items()}
         ang = math.atan2(x, -(y + 0.01))
         gw = []
@@ -515,6 +583,148 @@ def _boot_weights():
         o.parent = arm
 
 
+# ------------------------------------------------------------------------------------------------------------------ grip
+FINGERS = ("Index", "Middle", "Ring", "Little")
+
+
+def _rot_about(pb, axis, deg):
+    """rotate a pose bone about a world axis (3-vector) through its head, on top of its current pose"""
+    h = pb.head.copy()
+    R = Matrix.Translation(h) @ Matrix.Rotation(math.radians(deg), 4, Vector(axis).normalized()) @ Matrix.Translation(-h)
+    pb.matrix = R @ pb.matrix
+    bpy.context.view_layer.update()
+
+
+def _hand_state(arm, side):
+    pb = arm.pose.bones
+    lat = pb[side + "IndexProximal"].head - pb[side + "LittleProximal"].head
+    d = (pb[side + "MiddleProximal"].tail - pb[side + "MiddleProximal"].head).normalized()
+    n = lat.cross(d).normalized()
+    if n.z > 0:
+        n = -n                                           # the rest hand is palm down
+    return d, n
+
+
+def _grip_pose(arm, side, twist):
+    """a loose fist: the wrist twisted (twist: +1 palm toward the body's centre line, 0 none), every finger curled about the
+    hinge across the palm. Returns (hinge axis, centroid of the curled fingers = the staff's or the bail's axis point)."""
+    pb = arm.pose.bones
+    d, n = _hand_state(arm, side)
+    if twist:
+        a = (pb[side + "Hand"].head - pb[side + "LowerArm"].head).normalized()
+        medial = Vector((-1.0 if side == "Left" else 1.0, 0, 0))
+        best = None
+        for ang in range(-180, 181, 15):                      # the most upright hinge with the palm turned toward the body
+            R = Matrix.Rotation(math.radians(ang), 3, a)
+            nn = R @ n
+            if nn.dot(medial) < 0.15:
+                continue
+            kk = d.cross(nn).normalized()
+            score = abs(kk.z)
+            if best is None or score > best[0]:
+                best = (score, float(ang), nn)
+        _rot_about(pb[side + "Hand"], a, best[1])
+        n = best[2]
+    k = d.cross(n).normalized()
+    curls = {"Proximal": 68.0, "Intermediate": 82.0, "Distal": 52.0}
+
+    def run(sign):
+        for f in FINGERS:
+            for seg, deg in curls.items():
+                _rot_about(pb[side + f + seg], k, sign * deg)
+        for seg, deg in (("Metacarpal", 14.0), ("Proximal", 32.0), ("Distal", 26.0)):
+            _rot_about(pb[side + "Thumb" + seg], k, sign * deg)
+    run(1.0)
+    tips = Vector((0, 0, 0))
+    for f in FINGERS:
+        tips += pb[side + f + "Distal"].tail
+    tips /= 4
+    if (tips - pb[side + "Hand"].head).dot(n) < 0.0:          # curled away from the palm: undo and curl the other way
+        for f in FINGERS:
+            for seg in curls:
+                pb[side + f + seg].matrix = pb[side + f + seg].bone.matrix_local.copy()
+        for seg in ("Metacarpal", "Proximal", "Distal"):
+            pb[side + "Thumb" + seg].matrix = pb[side + "Thumb" + seg].bone.matrix_local.copy()
+        bpy.context.view_layer.update()
+        run(-1.0)
+    pts = []
+    for f in FINGERS:
+        for seg in curls:
+            pts.append(pb[side + f + seg].head.copy())
+        pts.append(pb[side + f + "Distal"].tail.copy())
+    c = sum(pts, Vector()) / len(pts)
+    return k, c
+
+
+def stage_grip():
+    """Hands that hold: the right hand twisted round the staff (palm toward the body), the left hooked over the lantern's bail;
+    the pose is baked into the rest (meshes deformed, armature rest = pose), then the staff, orb and lantern are set in the fists
+    and their Prop_ / Cloth_lantern bones refitted."""
+    arm = bpy.data.objects["UmbralHumanoid"]
+    body = bpy.data.objects[P + "_Body"]
+    bpy.context.view_layer.objects.active = arm
+    bpy.ops.object.mode_set(mode="POSE")
+    for b in arm.pose.bones:
+        b.rotation_mode = "XYZ"
+        b.rotation_euler = (0, 0, 0)
+        b.location = (0, 0, 0)
+    bpy.context.view_layer.update()
+    kR, cR = _grip_pose(arm, "Right", True)
+    kL, cL = _grip_pose(arm, "Left", False)
+    bpy.ops.object.mode_set(mode="OBJECT")
+    skip = {P + "_Staff", P + "_Orb", P + "_Lantern", P + "_Satchel"}
+    skinned = [o for o in bpy.data.objects if o.type == "MESH" and o.name not in skip and any(m.type == "ARMATURE" for m in o.modifiers)]
+    for o in skinned:
+        for m in [m for m in o.modifiers if m.type == "ARMATURE"]:
+            K._apply_mod(o, m)
+    bpy.context.view_layer.objects.active = arm
+    bpy.ops.object.mode_set(mode="POSE")
+    bpy.ops.pose.armature_apply(selected=False)
+    bpy.ops.object.mode_set(mode="OBJECT")
+    for o in skinned:
+        am = o.modifiers.new("rig", "ARMATURE")
+        am.object = arm
+        o.parent = arm
+    # the staff along the right fist's hinge, the lantern's bail along the left's
+    if kR.z < 0:
+        kR = -kR
+    gr = Vector(body["grip_r"])
+    R = Vector((0, 0, 1)).rotation_difference(kR).to_matrix().to_4x4()
+    Ms = Matrix.Translation(cR) @ R @ Matrix.Translation(-gr)
+    for n in ("Staff", "Orb"):
+        bpy.data.objects[P + "_" + n].data.transform(Ms)
+    lan = bpy.data.objects[P + "_Lantern"]
+    lv = _verts(lan)
+    top = lv[:, 2].max()
+    bail = lv[lv[:, 2] > top - 0.045]
+    cov = np.cov((bail[:, :2] - bail[:, :2].mean(0)).T)
+    w, vec = np.linalg.eigh(cov)
+    major = vec[:, 1]
+    ang = -math.atan2(major[1], major[0])            # to the x axis (the left hinge runs along x)
+    ctr = Vector((float(lv[:, 0].mean()), float(lv[:, 1].mean()), 0.0))
+    R2 = Matrix.Translation(ctr) @ Matrix.Rotation(ang, 4, "Z") @ Matrix.Translation(-ctr)
+    lan.data.transform(Matrix.Translation((cL.x - ctr.x, cL.y - ctr.y, cL.z - top + 0.004)) @ R2)
+    body["grip_r2"] = list(cR)
+    body["grip_l2"] = list(cL)
+    # bones back onto the props
+    bpy.context.view_layer.objects.active = arm
+    bpy.ops.object.mode_set(mode="EDIT")
+    eb = arm.data.edit_bones
+    ov = _verts(bpy.data.objects[P + "_Orb"])
+    oc = Vector(ov.mean(0))
+    eb["Prop_Staff"].head, eb["Prop_Staff"].tail = cR, cR + kR * 0.3
+    eb["Prop_Orb"].head, eb["Prop_Orb"].tail = oc, oc + kR * 0.1
+    lv = _verts(lan)
+    lt = Vector((float(lv[:, 0].mean()), float(lv[:, 1].mean()), float(lv[:, 2].max())))
+    eb["Prop_Lantern"].head, eb["Prop_Lantern"].tail = lt, lt + Vector((0, 0, -0.12))
+    zlow = float(lv[:, 2].min())
+    p0, p1, p2 = lt + Vector((0, 0, -0.02)), Vector((lt.x, lt.y, zlow + 0.10)), Vector((lt.x, lt.y, zlow))
+    eb["Cloth_lantern_0_0"].head, eb["Cloth_lantern_0_0"].tail = p0, p1
+    eb["Cloth_lantern_0_1"].head, eb["Cloth_lantern_0_1"].tail = p1, p2
+    bpy.ops.object.mode_set(mode="OBJECT")
+    print("WA grip: staff axis", tuple(round(x, 2) for x in kR), "right fist", tuple(round(x, 3) for x in cR), "left fist", tuple(round(x, 3) for x in cL))
+
+
 def _rot(pb, axis, deg):
     """rotate a pose bone about a WORLD axis through its head (armature at the origin), on top of its current pose"""
     ax = {"x": (1, 0, 0), "y": (0, 1, 0), "z": (0, 0, 1)}[axis]
@@ -584,16 +794,27 @@ POSES = {
 TEX = os.path.join(ROOT, "art", "blender", "wanderer", "tex")
 # soft goods: part -> (material key, tint). The game's old surface names stay the slot names; each part gets its own palette copy.
 CLOTH_TINT = {
-    "Coat": (0.36, 0.085, 0.04), "SleeveL": (0.36, 0.085, 0.04), "SleeveR": (0.36, 0.085, 0.04), "BellL": (0.30, 0.07, 0.035),
-    "BellR": (0.30, 0.07, 0.035), "Mantle": (0.16, 0.05, 0.055), "Hood": (0.13, 0.045, 0.05), "Tail": (0.13, 0.045, 0.05),
+    "Coat": (0.27, 0.055, 0.035), "SleeveL": (0.27, 0.055, 0.035), "SleeveR": (0.27, 0.055, 0.035), "BellL": (0.22, 0.045, 0.03),
+    "BellR": (0.22, 0.045, 0.03), "Mantle": (0.12, 0.04, 0.055), "Hood": (0.10, 0.035, 0.05), "Tail": (0.10, 0.035, 0.05),
 }
+TUNIC_TINT = (0.035, 0.16, 0.19)             # deep teal under the crimson robe
 
 
 def _img(name):
     return bpy.data.images.load(os.path.join(TEX, name), check_existing=True)
 
 
-def wool_material(name, tint, scale=2.2, dirt=1.0, weave=1.0, mottle=1.0, noise_scale=2.6, ao_dist=0.06, rough=0.88):
+# free CC0 photoscan (ambientCG Fabric030, a fine linen) used for the micro weave of the woollens; kept OUTSIDE the repo (only the bakes are
+# committed). WANDERER_EXT_TEX points at the folder holding f030/Fabric030_1K-JPG_Color.jpg; without it the old procedural wool.png is used.
+def _ext_img(rel):
+    for base in (os.environ.get("WANDERER_EXT_TEX", ""), "/tmp/wanderer_ext_tex"):
+        path = os.path.join(base, rel)
+        if base and os.path.exists(path):
+            return bpy.data.images.load(path, check_existing=True)
+    return None
+
+
+def wool_material(name, tint, scale=2.2, dirt=1.0, weave=1.0, mottle=1.0, noise_scale=2.6, ao_dist=0.06, rough=0.88, quilt=False):
     """Preview/bake material for woollens: the old wool weave, a designed tint, slow mottling, hem grime and fold darkening."""
     m = bpy.data.materials.get(name)
     if m:
@@ -612,13 +833,14 @@ def wool_material(name, tint, scale=2.2, dirt=1.0, weave=1.0, mottle=1.0, noise_
     mp.inputs["Scale"].default_value = (scale, scale, 1)
     nt.links.new(uv.outputs[0], mp.inputs["Vector"])
     wi = N("ShaderNodeTexImage")
-    wi.image = _img("wool.png")
+    ext = _ext_img("f030/Fabric030_1K-JPG_Color.jpg")
+    wi.image = ext or _img("wool.png")
     nt.links.new(mp.outputs[0], wi.inputs["Vector"])
     bw = N("ShaderNodeRGBToBW")
     nt.links.new(wi.outputs["Color"], bw.inputs[0])
     wr = N("ShaderNodeMapRange")
-    wr.inputs["From Min"].default_value = 0.02
-    wr.inputs["From Max"].default_value = 0.22
+    wr.inputs["From Min"].default_value = 0.02 if ext is None else 0.035
+    wr.inputs["From Max"].default_value = 0.22 if ext is None else 0.10
     wr.inputs["To Min"].default_value = 1.0 - 0.45 * weave
     wr.inputs["To Max"].default_value = 1.0 + 0.45 * weave
     nt.links.new(bw.outputs[0], wr.inputs["Value"])
@@ -645,8 +867,34 @@ def wool_material(name, tint, scale=2.2, dirt=1.0, weave=1.0, mottle=1.0, noise_
     ar.inputs["To Min"].default_value = 0.5
     ar.inputs["To Max"].default_value = 1.0
     nt.links.new(ao.outputs["AO"], ar.inputs["Value"])
+    facs = [wr.outputs[0], nr.outputs[0], hem.outputs[0], ar.outputs[0]]
+    if quilt:                                           # stitched diamonds (cell 3.2 cm): dark thread in the grooves, puffed cells lit
+        def math(op, a, b=None, val=None):
+            nd = N("ShaderNodeMath")
+            nd.operation = op
+            nt.links.new(a, nd.inputs[0])
+            if b is not None:
+                nt.links.new(b, nd.inputs[1])
+            elif val is not None:
+                nd.inputs[1].default_value = val
+            return nd.outputs[0]
+        k = 0.7071 * math_pi / 0.032
+        u = math("SINE", math("MULTIPLY", math("ADD", sep.outputs["X"], sep.outputs["Z"]), None, k))
+        v = math("SINE", math("MULTIPLY", math("SUBTRACT", sep.outputs["X"], sep.outputs["Z"]), None, k))
+        cell = math("MULTIPLY", math("ABSOLUTE", u), math("ABSOLUTE", v))
+        st = N("ShaderNodeMapRange")
+        st.inputs["From Min"].default_value = 0.0
+        st.inputs["From Max"].default_value = 0.10
+        st.inputs["To Min"].default_value = 0.5
+        st.inputs["To Max"].default_value = 1.0
+        nt.links.new(cell, st.inputs["Value"])
+        pf = N("ShaderNodeMapRange")
+        pf.inputs["To Min"].default_value = 0.80
+        pf.inputs["To Max"].default_value = 1.15
+        nt.links.new(cell, pf.inputs["Value"])
+        facs += [st.outputs[0], pf.outputs[0]]
     cur = None
-    for f in (wr, nr, hem, ar):
+    for f in facs:
         mx = N("ShaderNodeMix")
         mx.data_type = "RGBA"
         mx.blend_type = "MULTIPLY"
@@ -655,7 +903,7 @@ def wool_material(name, tint, scale=2.2, dirt=1.0, weave=1.0, mottle=1.0, noise_
             mx.inputs[6].default_value = (*tint, 1)
         else:
             nt.links.new(cur, mx.inputs[6])
-        nt.links.new(f.outputs[0], mx.inputs[7])
+        nt.links.new(f, mx.inputs[7])
         cur = mx.outputs[2]
     nt.links.new(cur, bsdf.inputs["Base Color"])
     bsdf.inputs["Roughness"].default_value = rough
@@ -667,9 +915,181 @@ def wool_material(name, tint, scale=2.2, dirt=1.0, weave=1.0, mottle=1.0, noise_
     return m
 
 
-def skin_material():
-    """weathered travelling skin: a warm base, fine uneven tone, darker in creases and sockets (the AO)"""
-    return wool_material("WM_Skin", (0.50, 0.31, 0.24), scale=1.0, dirt=0.0, weave=0.0, mottle=0.35, noise_scale=38.0, ao_dist=0.025, rough=0.55)
+def _g2(d, sig):
+    return np.exp(-(d / sig) ** 2)
+
+
+def _seg2(P, a, b):
+    """distance in the (x, z) plane from points to the segment a-b (3-vectors, y ignored)"""
+    p = P[:, [0, 2]]
+    a2, b2 = np.array([a[0], a[2]]), np.array([b[0], b[2]])
+    ab = b2 - a2
+    t = np.clip(((p - a2) @ ab) / (ab @ ab), 0.0, 1.0)
+    return np.linalg.norm(p - (a2 + np.outer(t, ab)), axis=1)
+
+
+# face landmarks the relief, the skin material and the glints share (metres, the fitted body): derived from the joints
+def face_marks(J):
+    eye = np.array(J["l-eye"])
+    mouth = np.array(J["mouth"])
+    return {"eye": eye, "mouth": mouth, "brow": eye + np.array([0.0, 0.0, 0.026]),
+            "scar_brow": ((eye[0] + 0.022, 0, eye[2] + 0.034), (eye[0] - 0.008, 0, eye[2] + 0.012)),
+            "scar_cheek": ((-eye[0] - 0.034, 0, eye[2] - 0.030), (-eye[0] - 0.012, 0, eye[2] - 0.062))}
+
+
+def _face_extra(P, N, J):
+    """the weathered face in relief: brow ridges, lid folds, eye bags, forehead lines, crow's feet, nasolabial folds, two scars"""
+    F = face_marks(J)
+    e = F["eye"]
+    m = F["mouth"]
+    front = (N[:, 1] < -0.25) & (P[:, 1] < -0.10) & (P[:, 2] > 1.50)
+    D = np.zeros(len(P))
+    for sx in (1.0, -1.0):
+        ex = e[0] * sx
+        dx = np.abs(P[:, 0] - ex)
+        dz = P[:, 2] - e[2]
+        D += 0.0017 * _g2(dx / 0.034, 1.0) * _g2((dz - 0.026) / 0.0075, 1.0)                    # brow ridge
+        D -= 0.0011 * _g2(dx / 0.022, 1.0) * _g2((dz - 0.0125) / 0.0035, 1.0)                  # upper lid fold
+        D += 0.0009 * _g2(dx / 0.02, 1.0) * _g2((dz + 0.016) / 0.005, 1.0)                     # eye bag
+        D -= 0.0007 * _g2(dx / 0.02, 1.0) * _g2((dz + 0.030) / 0.0025, 1.0)                    # its lower crease
+        for k in range(3):                                                                      # crow's feet
+            ang = math.radians(-18 + 18 * k)
+            tip = np.array([ex + sx * 0.034, 0, e[2] + 0.002])
+            far = tip + np.array([sx * 0.026 * math.cos(ang), 0, 0.026 * math.sin(ang)])
+            D -= 0.0006 * _g2(_seg2(P, tip, far), 0.0016)
+        # nasolabial fold: from the nose wing to the mouth corner
+        D -= 0.0014 * _g2(_seg2(P, np.array([sx * 0.018, 0, m[2] + 0.034]), np.array([sx * 0.036, 0, m[2] - 0.002])), 0.0035)
+    for k in range(4):                                                                          # forehead lines
+        zl = e[2] + 0.052 + 0.0095 * k
+        D -= 0.0008 * _g2((P[:, 2] - zl) / 0.0022, 1.0) * _g2(P[:, 0] / 0.05, 1.0)
+    D -= 0.0009 * _g2((P[:, 2] - (e[2] + 0.038)) / 0.0025, 1.0) * _g2(P[:, 0] / 0.006, 1.0)  # the frown line
+    s1, s2 = F["scar_brow"]
+    D += 0.0007 * _g2(_seg2(P, np.array(s1), np.array(s2)), 0.0016)
+    s3, s4 = F["scar_cheek"]
+    D -= 0.0006 * _g2(_seg2(P, np.array(s3), np.array(s4)), 0.0014)
+    return D * front
+
+
+def _ellipse(nt, tc, center, radii, soft=0.35, rot_y=0.0):
+    """a 0..1 mask (1 inside) of an ellipsoid at `center` with `radii`, rotated about Y by rot_y, in object space"""
+    N = nt.nodes.new
+    sub = N("ShaderNodeVectorMath")
+    sub.operation = "SUBTRACT"
+    sub.inputs[1].default_value = tuple(float(x) for x in center)
+    nt.links.new(tc.outputs["Object"], sub.inputs[0])
+    cur = sub.outputs[0]
+    if rot_y:
+        rot = N("ShaderNodeVectorRotate")
+        rot.rotation_type = "AXIS_ANGLE"
+        rot.inputs["Axis"].default_value = (0, 1, 0)
+        rot.inputs["Angle"].default_value = float(rot_y)
+        nt.links.new(cur, rot.inputs["Vector"])
+        cur = rot.outputs[0]
+    dv = N("ShaderNodeVectorMath")
+    dv.operation = "DIVIDE"
+    dv.inputs[1].default_value = tuple(float(x) for x in radii)
+    nt.links.new(cur, dv.inputs[0])
+    ln = N("ShaderNodeVectorMath")
+    ln.operation = "LENGTH"
+    nt.links.new(dv.outputs[0], ln.inputs[0])
+    mr = N("ShaderNodeMapRange")
+    mr.inputs["From Min"].default_value = 1.0 - soft
+    mr.inputs["From Max"].default_value = 1.0
+    mr.inputs["To Min"].default_value = 1.0
+    mr.inputs["To Max"].default_value = 0.0
+    mr.clamp = True
+    nt.links.new(ln.outputs["Value"], mr.inputs["Value"])
+    return mr.outputs[0]
+
+
+def _mix_to(nt, base, color, mask, strength=1.0):
+    N = nt.nodes.new
+    mx = N("ShaderNodeMix")
+    mx.data_type = "RGBA"
+    mx.inputs["Factor"].default_value = 1.0
+    nt.links.new(base, mx.inputs[6])
+    if isinstance(color, tuple):
+        mx.inputs[7].default_value = (*color, 1.0)
+    else:
+        nt.links.new(color, mx.inputs[7])
+    if strength != 1.0:
+        mm = N("ShaderNodeMath")
+        mm.operation = "MULTIPLY"
+        mm.inputs[1].default_value = strength
+        nt.links.new(mask, mm.inputs[0])
+        mask = mm.outputs[0]
+    nt.links.new(mask, mx.inputs["Factor"])
+    return mx.outputs[2]
+
+
+def skin_material(J=None):
+    """weathered travelling skin: warm base with fine uneven tone, ruddy cheeks and nose, brows, a grey-flecked short beard and
+    moustache, lips, two scars, darker in creases and sockets (the AO). Masks are object-space ellipsoids on the face landmarks."""
+    m = wool_material("WM_Skin", (0.44, 0.27, 0.20), scale=1.0, dirt=0.0, weave=0.0, mottle=0.30, noise_scale=38.0, ao_dist=0.03, rough=0.55)
+    if J is None:
+        return m
+    nt = m.node_tree
+    bsdf = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
+    base = bsdf.inputs["Base Color"].links[0].from_socket
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    F = face_marks(J)
+    e, mo = F["eye"], F["mouth"]
+    cur = base
+    for sx in (1.0, -1.0):
+        cur = _mix_to(nt, cur, (0.62, 0.30, 0.24), _ellipse(nt, tc, (sx * 0.05, -0.12, e[2] - 0.035), (0.032, 0.05, 0.026), 0.9), 0.55)   # ruddy cheek
+    cur = _mix_to(nt, cur, (0.66, 0.30, 0.24), _ellipse(nt, tc, (0, -0.16, e[2] - 0.045), (0.016, 0.03, 0.014), 0.8), 0.5)               # nose
+    cur = _mix_to(nt, cur, (0.38, 0.17, 0.15), _ellipse(nt, tc, (0, -0.15, mo[2]), (0.026, 0.05, 0.0048), 0.6), 0.85)                       # lips
+    # stubble and a short beard: fine dots by high-frequency noise inside the beard zone, brown with grey flecks
+    nz = nt.nodes.new("ShaderNodeTexNoise")
+    nz.inputs["Scale"].default_value = 330.0
+    nz.inputs["Detail"].default_value = 2.0
+    nt.links.new(tc.outputs["Object"], nz.inputs["Vector"])
+    dots = nt.nodes.new("ShaderNodeMapRange")
+    dots.inputs["From Min"].default_value = 0.36
+    dots.inputs["From Max"].default_value = 0.47
+    nt.links.new(nz.outputs["Fac"], dots.inputs["Value"])
+    fl = nt.nodes.new("ShaderNodeTexNoise")
+    fl.inputs["Scale"].default_value = 90.0
+    fl.inputs["Detail"].default_value = 3.0
+    nt.links.new(tc.outputs["Object"], fl.inputs["Vector"])
+    flr = nt.nodes.new("ShaderNodeValToRGB")
+    flr.color_ramp.elements[0].position = 0.55
+    flr.color_ramp.elements[0].color = (0.085, 0.07, 0.065, 1)
+    flr.color_ramp.elements[1].position = 0.70
+    flr.color_ramp.elements[1].color = (0.30, 0.285, 0.27, 1)
+    nt.links.new(fl.outputs["Fac"], flr.inputs["Fac"])
+    zone = None
+    parts = [_ellipse(nt, tc, (0, -0.13, mo[2] - 0.045), (0.075, 0.07, 0.062), 0.55),                      # chin and jaw
+             _ellipse(nt, tc, (0, -0.15, mo[2] + 0.014), (0.036, 0.04, 0.011), 0.5),                        # moustache
+             _ellipse(nt, tc, (0.07, -0.08, mo[2] + 0.02), (0.02, 0.05, 0.05), 0.6),                        # sideburns
+             _ellipse(nt, tc, (-0.07, -0.08, mo[2] + 0.02), (0.02, 0.05, 0.05), 0.6)]
+    for pm in parts:
+        if zone is None:
+            zone = pm
+        else:
+            mx = nt.nodes.new("ShaderNodeMath")
+            mx.operation = "MAXIMUM"
+            nt.links.new(zone, mx.inputs[0])
+            nt.links.new(pm, mx.inputs[1])
+            zone = mx.outputs[0]
+    prod = nt.nodes.new("ShaderNodeMath")
+    prod.operation = "MULTIPLY"
+    nt.links.new(zone, prod.inputs[0])
+    nt.links.new(dots.outputs[0], prod.inputs[1])
+    cur = _mix_to(nt, cur, flr.outputs["Color"], prod.outputs[0], 0.8)
+    # brows: dark with grey, thick at the inner end
+    for sx in (1.0, -1.0):
+        cur = _mix_to(nt, cur, flr.outputs["Color"], _ellipse(nt, tc, (sx * e[0], -0.155, e[2] + 0.027), (0.034, 0.05, 0.0075), 0.6, rot_y=sx * 0.12), 0.95)
+    # scars: pale
+    s1, s2 = F["scar_brow"]
+    s3, s4 = F["scar_cheek"]
+    for a, b in ((s1, s2), (s3, s4)):
+        c = ((a[0] + b[0]) / 2, -0.15, (a[2] + b[2]) / 2)
+        L = math.hypot(a[0] - b[0], a[2] - b[2])
+        ang = math.atan2(b[2] - a[2], b[0] - a[0])
+        cur = _mix_to(nt, cur, (0.74, 0.55, 0.5), _ellipse(nt, tc, c, (L / 2, 0.05, 0.0016), 0.5, rot_y=ang), 0.8)
+    nt.links.new(cur, bsdf.inputs["Base Color"])
+    return m
 
 
 def stage_mats():
@@ -684,16 +1104,18 @@ def stage_mats():
                 if key == "lining":
                     t = (0.075, 0.04, 0.04)
                 elif key == "tunic" or part == "Tunic":
-                    t = (0.52, 0.40, 0.26)
+                    t = TUNIC_TINT
                 elif key == "pants":
                     t = (0.09, 0.075, 0.07)
                 elif key == "wrap":
                     t = (0.28, 0.21, 0.13)
                 else:
                     t = tint or (0.3, 0.09, 0.045)
-                ob.material_slots[i].material = wool_material("WM_%s_%s" % (part, key or "cloth"), t, scale=2.2 if key != "wrap" else 4.0)
+                ob.material_slots[i].material = wool_material("WM_%s_%s" % (part, key or "cloth"), t, scale=2.2 if key != "wrap" else 4.0,
+                                                              quilt=(key == "tunic" or part == "Tunic"), dirt=1.3 if key == "tunic" or part == "Tunic" else 1.0)
         if not ob.material_slots:
-            ob.data.materials.append(wool_material("WM_%s" % part, tint or (0.5, 0.4, 0.26)))
+            ob.data.materials.append(wool_material("WM_%s" % part, TUNIC_TINT if part == "Tunic" else (tint or (0.5, 0.4, 0.26)),
+                                                   quilt=(part == "Tunic"), dirt=1.3 if part == "Tunic" else 1.0))
     # hard goods: the old surfaces, brightened (the game's shader lifted them; the bake must carry the final colour)
     gain = {"leather": 2.4, "sole": 2.0, "grip": 2.6, "cord": 1.8, "strap": 2.2, "wood": 2.6, "staff": 2.8, "iron": 2.4}
     for nm, g in gain.items():
@@ -715,13 +1137,30 @@ def stage_mats():
     skin = bpy.data.objects[P + "_Body"]
     import aaa_mats as M
     skin.data.materials.clear()
-    skin.data.materials.append(skin_material())
+    skin.data.materials.append(skin_material(json.loads(skin["joints"])))
+    hh = bpy.data.objects[P + "_Hair"]
+    hh.data.materials.clear()
+    hh.data.materials.append(wool_material("WM_Hair", (0.085, 0.07, 0.062), scale=1.0, dirt=0.0, weave=0.0, mottle=2.2, noise_scale=170.0, ao_dist=0.02, rough=0.6))
+    gg = bpy.data.objects[P + "_Glints"]
+    gg.data.materials.clear()
+    gm = bpy.data.materials.new("WA_GlintPrev")
+    gm.use_nodes = True
+    gb = next(n for n in gm.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+    gb.inputs["Emission Color"].default_value = (1.0, 0.82, 0.55, 1)
+    gb.inputs["Emission Strength"].default_value = 6.0
+    gg.data.materials.append(gm)
     gl = bpy.data.objects[P + "_Eyes"]
     gl.data.materials.clear()
     em = bpy.data.materials.new("WA_EyePrev")
     em.use_nodes = True
-    next(n for n in em.node_tree.nodes if n.type == "BSDF_PRINCIPLED").inputs["Base Color"].default_value = (0.05, 0.035, 0.03, 1)
+    next(n for n in em.node_tree.nodes if n.type == "BSDF_PRINCIPLED").inputs["Base Color"].default_value = (0.42, 0.37, 0.30, 1)
     gl.data.materials.append(em)
+    ir = bpy.data.objects[P + "_Irises"]
+    ir.data.materials.clear()
+    im_ = bpy.data.materials.new("WA_IrisPrev")
+    im_.use_nodes = True
+    next(n for n in im_.node_tree.nodes if n.type == "BSDF_PRINCIPLED").inputs["Base Color"].default_value = (0.035, 0.022, 0.015, 1)
+    ir.data.materials.append(im_)
     for o in bpy.data.objects:
         if o.type == "MESH":
             o.hide_render = False
@@ -731,11 +1170,11 @@ def stage_mats():
 TEXD = os.path.join(ROOT, "art", "blender", "textures", "aaa_wanderer")
 OUTGLB = os.path.join(ROOT, "art", "models", "aaa", "wanderer.glb")
 CLOTH_G = ["Coat", "Mantle", "Hood", "Tail", "SleeveL", "SleeveR", "BellL", "BellR", "Tunic", "ThighL", "ThighR", "ShinL", "ShinR"]
-GEAR_G = ["BootL", "BootR", "Gear", "Satchel", "GloveL", "GloveR", "Staff", "OrbRings", "LanternFrame"]
+GEAR_G = ["BootL", "BootR", "Gear", "Satchel", "GloveL", "GloveR", "Staff", "OrbRings", "LanternFrame", "Hair"]
 BUDGET = {"Coat": 12000, "Mantle": 4500, "Hood": 5500, "Tail": 400, "SleeveL": 1500, "SleeveR": 1500, "BellL": 2200, "BellR": 2200,
           "Tunic": 2200, "ThighL": 600, "ThighR": 600, "ShinL": 600, "ShinR": 600, "BootL": 2400, "BootR": 2400, "Gear": 3000,
           "Satchel": 1000, "GloveL": 3000, "GloveR": 3000, "Staff": 5500, "OrbRings": 1200, "LanternFrame": 1100, "OrbCore": 700,
-          "LanternGlass": 450, "Eyes": 500, "BodyHead": 7000}
+          "LanternGlass": 450, "Eyes": 500, "Irises": 200, "Glints": 200, "Hair": 2200, "BodyHead": 7000}
 
 
 def _tris(ob):
@@ -800,14 +1239,14 @@ def stage_game():
     bm.free()
     body.hide_render = True
     ratios = {}
-    for part in ["BodyHead"] + CLOTH_G + GEAR_G + ["OrbCore", "LanternGlass", "Eyes"]:
+    for part in ["BodyHead"] + CLOTH_G + GEAR_G + ["OrbCore", "LanternGlass", "Eyes", "Irises", "Glints"]:
         t = _tris(bpy.data.objects[P + "_" + part])
         ratios[part] = min(1.0, BUDGET[part] / max(t, 1))
         print("WA tris %-13s %6d -> %6d" % (part, t, min(t, BUDGET[part])))
     K.game(P, ratios)
     _uv(CLOTH_G, 1.50, 0.5)
     _uv(GEAR_G, 1.35, 0.3)
-    _uv(["OrbCore", "LanternGlass", "Eyes"], 1.2, 0.0)
+    _uv(["OrbCore", "LanternGlass", "Eyes", "Irises", "Glints"], 1.2, 0.0)
     for part in ["BodyHead"]:
         g = bpy.data.objects["G_" + part]
         print("WA head uv layers", [u.name for u in g.data.uv_layers])
@@ -844,10 +1283,9 @@ def stage_bake():
     os.makedirs(TEXD, exist_ok=True)
     only = _args().get("only", "skin,cloth,gear").split(",")
     if "skin" in only:
-        hi = K.high(P, 0.0, 0.7)
-        import aaa_mats as M
+        hi = K.high(P, 0.0, 0.8, _face_extra)
         hi.data.materials.clear()
-        hi.data.materials.append(skin_material())
+        hi.data.materials.append(skin_material(K.joints(P) and {k: list(v) for k, v in K.joints(P).items()}))
         K.bake(TEXD, "skin", [(P + "_High", "G_BodyHead")], 2048)
     if "cloth" in only:
         K.bake(TEXD, "cloth", [(P + "_" + p, "G_" + p) for p in CLOTH_G], 2048, cage=0.012, ray=0.05)
@@ -876,10 +1314,16 @@ def stage_export():
     orb = K.glow_material("WA_Orb", (0.31, 0.19, 1.0), 4.0)
     eye = bpy.data.materials.new("WA_Eye")
     eye.use_nodes = True
-    next(n for n in eye.node_tree.nodes if n.type == "BSDF_PRINCIPLED").inputs["Base Color"].default_value = (0.04, 0.03, 0.025, 1)
-    next(n for n in eye.node_tree.nodes if n.type == "BSDF_PRINCIPLED").inputs["Roughness"].default_value = 0.15
-    mats = {"BodyHead": skin, "OrbCore": orb, "LanternGlass": glass, "Eyes": eye}
-    parts = ["BodyHead"] + CLOTH_G + GEAR_G + ["OrbCore", "LanternGlass", "Eyes"]
+    next(n for n in eye.node_tree.nodes if n.type == "BSDF_PRINCIPLED").inputs["Base Color"].default_value = (0.42, 0.37, 0.30, 1)
+    next(n for n in eye.node_tree.nodes if n.type == "BSDF_PRINCIPLED").inputs["Roughness"].default_value = 0.2
+    glint = K.glow_material("WA_Glint", (1.0, 0.82, 0.55), 6.0)
+    iris = bpy.data.materials.new("WA_Iris")
+    iris.use_nodes = True
+    ib = next(n for n in iris.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+    ib.inputs["Base Color"].default_value = (0.035, 0.022, 0.015, 1)
+    ib.inputs["Roughness"].default_value = 0.08
+    mats = {"BodyHead": skin, "OrbCore": orb, "LanternGlass": glass, "Eyes": eye, "Irises": iris, "Glints": glint}
+    parts = ["BodyHead"] + CLOTH_G + GEAR_G + ["OrbCore", "LanternGlass", "Eyes", "Irises", "Glints"]
     for p in parts:
         g = bpy.data.objects["G_" + p]
         g.data.materials.clear()
@@ -887,6 +1331,24 @@ def stage_export():
         g.hide_render = False
     os.makedirs(os.path.dirname(OUTGLB), exist_ok=True)
     K.export(OUTGLB, parts)
+
+
+def stage_recolor():
+    """re-tint the soft goods of a finished blend (CLOTH_TINT, TUNIC_TINT) without touching geometry or UVs; then bake cloth again"""
+    for part in ("Coat", "SleeveL", "SleeveR", "BellL", "BellR", "Mantle", "Hood", "Tail"):
+        ob = bpy.data.objects[P + "_" + part]
+        for i, sl in enumerate(ob.material_slots):
+            if sl.material and sl.material.name.startswith("WM_%s_cloth" % part):
+                sl.material = wool_material("WM2_%s_cloth_%d" % (part, i), CLOTH_TINT[part])
+    for part in ("Tunic", "Coat"):
+        ob = bpy.data.objects[P + "_" + part]
+        for i, sl in enumerate(ob.material_slots):
+            if part == "Coat" and not (sl.material and sl.material.name.startswith("WM_Coat_tunic")):
+                continue
+            ob.material_slots[i].material = wool_material("WM2_%s_tunic_%d" % (part, i), TUNIC_TINT, quilt=True, dirt=1.3)
+        if part == "Tunic" and not ob.material_slots:
+            ob.data.materials.append(wool_material("WM2_Tunic", TUNIC_TINT, quilt=True, dirt=1.3))
+    print("WA recolor done")
 
 
 def stage_fixlantern():
@@ -934,6 +1396,60 @@ def _look(night=True):
         L.rotation_euler = rot
         L.data.color = col
         L.data.energy = en
+
+
+def _stitch(paths, out, rows=None):
+    ims = []
+    for r in paths:
+        im = bpy.data.images.load(r)
+        A = np.empty(im.size[0] * im.size[1] * 4, np.float32)
+        im.pixels.foreach_get(A)
+        ims.append(A.reshape(im.size[1], im.size[0], 4))
+    cols = rows or len(ims)
+    lines = []
+    for i in range(0, len(ims), cols):
+        lines.append(np.concatenate(ims[i:i + cols], axis=1))
+    big = np.concatenate(lines[::-1], axis=0)
+    im = bpy.data.images.new("stitch", big.shape[1], big.shape[0], alpha=False)
+    im.pixels.foreach_set(big.ravel())
+    im.filepath_raw = out
+    im.file_format = "PNG"
+    im.save()
+    for r in paths:
+        os.remove(r)
+
+
+def stage_closeups(name="closeups"):
+    """the face, the right hand with the staff and the left hand with the lantern, three views each, full size"""
+    K.look_setup = _look
+    os.makedirs(os.path.join(ROOT, "shots", "aaa", "wanderer"), exist_ok=True)
+    game = any(o.name.startswith("G_") for o in bpy.data.objects)
+    for o in bpy.data.objects:
+        if o.type == "MESH":
+            o.hide_render = game != o.name.startswith("G_")
+    body = bpy.data.objects[P + "_Body"]
+    scn = bpy.context.scene
+    _look()
+    cam = bpy.data.objects.get("RV_Cam") or bpy.data.objects.new("RV_Cam", bpy.data.cameras.new("RV_Cam"))
+    if cam.name not in scn.collection.objects:
+        scn.collection.objects.link(cam)
+    scn.camera = cam
+    cam.data.lens = 85
+    scn.render.resolution_x = scn.render.resolution_y = 560
+    shots = [((0.0, -0.09, 1.67), 0.85, ((0.25, -1, 0.12), (0.9, -1, 0.15), (-0.9, -1, 0.15))),
+             (tuple(body["grip_r2"]), 0.55, ((0.2, -1, 0.3), (-1, -0.2, 0.3), (0.3, 0.2, 1.0))),
+             (tuple(body["grip_l2"]), 0.55, ((-0.2, -1, 0.3), (1, -0.2, 0.3), (0.0, 0.2, 1.0)))]
+    out = []
+    for i, (ctr, dist, dirs) in enumerate(shots):
+        for j, d in enumerate(dirs):
+            v = Vector(d).normalized()
+            cam.location = Vector(ctr) + v * dist
+            cam.rotation_euler = (Vector(ctr) - cam.location).to_track_quat("-Z", "Y").to_euler()
+            p = os.path.join(ROOT, "shots", "aaa", "wanderer", "cu_%d_%d.png" % (i, j))
+            scn.render.filepath = p
+            bpy.ops.render.render(write_still=True)
+            out.append(p)
+    _stitch(out, os.path.join(ROOT, "shots", "aaa", "wanderer", name + ".png"), rows=3)
 
 
 def stage_review(name="review"):
