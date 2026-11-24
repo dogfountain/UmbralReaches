@@ -358,7 +358,7 @@ def _skirt_weights(cv, robe):
         for side, wv in (("Left", legL), ("Right", 1 - legL)):
             parent[side + "UpperLeg"] = legshare * wv * up
             parent[side + "LowerLeg"] = legshare * wv * (1 - up)
-        s = 0.85 * _sm((0.78 - z) / 0.40)
+        s = _sm((0.78 - z) / 0.40) * (0.55 + 0.33 * _sm((y + 0.03) / 0.15))     # the front follows the knees more, the train hangs free
         new = {k: v * (1 - s) for k, v in parent.items()}
         ang = math.atan2(x, -(y + 0.01))
         gw = []
@@ -715,6 +715,152 @@ def stage_mats():
     for o in bpy.data.objects:
         if o.type == "MESH":
             o.hide_render = False
+
+
+# ------------------------------------------------------------------------------------------------- game meshes, bakes, export
+TEXD = os.path.join(ROOT, "art", "blender", "textures", "aaa_wanderer")
+OUTGLB = os.path.join(ROOT, "art", "models", "aaa", "wanderer.glb")
+CLOTH_G = ["Coat", "Mantle", "Hood", "Tail", "SleeveL", "SleeveR", "BellL", "BellR", "Tunic", "ThighL", "ThighR", "ShinL", "ShinR"]
+GEAR_G = ["BootL", "BootR", "Gear", "Satchel", "GloveL", "GloveR", "Staff", "OrbRings", "LanternFrame"]
+BUDGET = {"Coat": 12000, "Mantle": 4500, "Hood": 5500, "Tail": 400, "SleeveL": 1500, "SleeveR": 1500, "BellL": 2200, "BellR": 2200,
+          "Tunic": 2200, "ThighL": 600, "ThighR": 600, "ShinL": 600, "ShinR": 600, "BootL": 2400, "BootR": 2400, "Gear": 3000,
+          "Satchel": 1000, "GloveL": 3000, "GloveR": 3000, "Staff": 5500, "OrbRings": 1200, "LanternFrame": 1100, "OrbCore": 700,
+          "LanternGlass": 450, "Eyes": 500, "BodyHead": 7000}
+
+
+def _tris(ob):
+    return sum(len(p.vertices) - 2 for p in ob.data.polygons)
+
+
+def _split_material(src, keep_names, name):
+    """a copy of object src keeping only the faces whose material is in keep_names (weights and rig copied)"""
+    o = src.copy()
+    o.data = src.data.copy()
+    o.name = o.data.name = name
+    bpy.context.scene.collection.objects.link(o)
+    idx = {i for i, s in enumerate(o.material_slots) if s.material and s.material.name.split(".")[0] in keep_names}
+    bm = bmesh.new()
+    bm.from_mesh(o.data)
+    bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.material_index not in idx], context="FACES")
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
+    bm.to_mesh(o.data)
+    bm.free()
+    return o
+
+
+def stage_game():
+    """The pieces split by surface, the head cut from the body, game meshes decimated to budget, UVs (cloth and gear atlases)."""
+    for n in ("Orb", "Lantern"):
+        s = bpy.data.objects[P + "_" + n]
+        if n == "Orb":
+            _split_material(s, {"orb"}, P + "_OrbCore")
+            _split_material(s, {"iron"}, P + "_OrbRings")
+        else:
+            _split_material(s, {"glass"}, P + "_LanternGlass")
+            _split_material(s, {"iron", "leather", "cord", "strap", "wood"}, P + "_LanternFrame")
+        s.hide_render = True
+    # head: the body above the collar, MakeHuman UVs stretched over the whole sheet
+    body = bpy.data.objects[P + "_Body"]
+    head = body.copy()
+    head.data = body.data.copy()
+    head.name = head.data.name = P + "_BodyHead"
+    bpy.context.scene.collection.objects.link(head)
+    bm = bmesh.new()
+    bm.from_mesh(head.data)
+    bmesh.ops.delete(bm, geom=[f for f in bm.faces if min(v.co.z for v in f.verts) < 1.46], context="FACES")
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
+    uvl = bm.loops.layers.uv.active
+    if uvl is not None:
+        us = [l[uvl].uv for f in bm.faces for l in f.loops]
+        x0, x1 = min(u.x for u in us), max(u.x for u in us)
+        y0, y1 = min(u.y for u in us), max(u.y for u in us)
+        sc = min(0.97 / (x1 - x0), 0.97 / (y1 - y0))
+        for f in bm.faces:
+            for l in f.loops:
+                u = l[uvl].uv
+                u.x = 0.015 + (u.x - x0) * sc
+                u.y = 0.015 + (u.y - y0) * sc
+    else:
+        print("WA game: the body has no UVs")
+    bm.to_mesh(head.data)
+    bm.free()
+    body.hide_render = True
+    ratios = {}
+    for part in ["BodyHead"] + CLOTH_G + GEAR_G + ["OrbCore", "LanternGlass", "Eyes"]:
+        t = _tris(bpy.data.objects[P + "_" + part])
+        ratios[part] = min(1.0, BUDGET[part] / max(t, 1))
+        print("WA tris %-13s %6d -> %6d" % (part, t, min(t, BUDGET[part])))
+    K.game(P, ratios)
+    K.uv_gear(CLOTH_G)
+    K.uv_gear(GEAR_G)
+    # the small emissive parts and the eyes: a plain unwrap
+    K.uv_gear(["OrbCore", "LanternGlass", "Eyes"])
+    for part in ["BodyHead"]:
+        g = bpy.data.objects["G_" + part]
+        print("WA head uv layers", [u.name for u in g.data.uv_layers])
+    print("WA total game tris", sum(_tris(bpy.data.objects["G_" + p]) for p in ratios))
+
+
+def _emit_pass():
+    if not any(p[0] == "emit" for p in K.PASSES):
+        K.PASSES = tuple(K.PASSES) + (("emit", dict(type="EMIT"), 1, False),)
+
+
+def stage_bake():
+    """CPU bakes (the memory rule): skin from a displaced head, cloth and gear atlases from the full-resolution parts."""
+    _emit_pass()
+    os.makedirs(TEXD, exist_ok=True)
+    hi = K.high(P, 0.0, 0.7)
+    import aaa_mats as M
+    M.assign(hi, "skin", ((0.30, 0.17, 0.12), (0.58, 0.40, 0.31)))
+    K.bake(TEXD, "skin", [(P + "_High", "G_BodyHead")], 2048)
+    K.bake(TEXD, "cloth", [(P + "_" + p, "G_" + p) for p in CLOTH_G], 2048, cage=0.012, ray=0.05)
+    gp = [p for p in GEAR_G if p not in ("OrbRings",)]
+    K.bake(TEXD, "gear", [(P + "_" + p, "G_" + p) for p in gp] + [(P + "_OrbRings", "G_OrbRings")], 2048, cage=0.008, ray=0.03)
+
+
+def _game_mat(name, stem, double, emit=True):
+    m = K.game_material(name, TEXD, stem, double=double)
+    if emit:
+        nt = m.node_tree
+        b = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
+        t = nt.nodes.new("ShaderNodeTexImage")
+        t.image = K._load(os.path.join(TEXD, stem + "_emit.png"), False)
+        nt.links.new(t.outputs["Color"], b.inputs["Emission Color"])
+        b.inputs["Emission Strength"].default_value = 1.0
+    return m
+
+
+def stage_export():
+    """Materials on the game meshes and the glb (armature UmbralHumanoid, Cloth_ and Prop_ bones)."""
+    skin = _game_mat("WA_Skin", "skin", False, emit=False)
+    cloth = _game_mat("WA_Cloth", "cloth", True)
+    gear = _game_mat("WA_Gear", "gear", True)
+    glass = K.glow_material("WA_Glass", (1.0, 0.6, 0.26), 2.5)
+    orb = K.glow_material("WA_Orb", (0.31, 0.19, 1.0), 4.0)
+    eye = bpy.data.materials.new("WA_Eye")
+    eye.use_nodes = True
+    next(n for n in eye.node_tree.nodes if n.type == "BSDF_PRINCIPLED").inputs["Base Color"].default_value = (0.04, 0.03, 0.025, 1)
+    next(n for n in eye.node_tree.nodes if n.type == "BSDF_PRINCIPLED").inputs["Roughness"].default_value = 0.15
+    mats = {"BodyHead": skin, "OrbCore": orb, "LanternGlass": glass, "Eyes": eye}
+    parts = ["BodyHead"] + CLOTH_G + GEAR_G + ["OrbCore", "LanternGlass", "Eyes"]
+    for p in parts:
+        g = bpy.data.objects["G_" + p]
+        g.data.materials.clear()
+        g.data.materials.append(mats.get(p) or (cloth if p in CLOTH_G else gear))
+        g.hide_render = False
+    os.makedirs(os.path.dirname(OUTGLB), exist_ok=True)
+    K.export(OUTGLB, parts)
+
+
+def stage_gamereview():
+    """The game meshes (G_*) in a turntable: what the glb carries."""
+    K.look_setup = _look
+    for o in bpy.data.objects:
+        if o.type == "MESH":
+            o.hide_render = not o.name.startswith("G_")
+    objs = [o for o in bpy.data.objects if o.type == "MESH" and not o.hide_render]
+    K.turntable(objs, os.path.join(ROOT, "shots", "aaa", "wanderer", "game.png"), res=520, dist=3.6)
 
 
 def _look(night=True):

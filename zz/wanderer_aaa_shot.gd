@@ -1,0 +1,240 @@
+extends Node3D
+## Review of the AAA wanderer model (art/models/aaa/wanderer.glb) in motion, on the shared clip library (archetype "soldier"
+## until the wanderer's own clips land) with the real cloth springs (core/anim/cloth_springs.gd). The simulation is stepped
+## by hand at a fixed rate, so every run is the same and 60 / 120 / 144 Hz can be compared.
+##   godot --path . res://zz/wanderer_aaa_shot.tscn [-- --tag=x] [--view=side|q34|front|back|close] [--hz=60] [--night] [--arch=soldier]
+## -> shots/wa_<tag>_<view>_sheet.png (one row per clip) and a "WASTATS" report on the smoothness of the cloth and the body:
+##    per bone family the peak and 95th percentile of acceleration (m/s^2) and the worst frame; a spring that pops shows as a
+##    peak far above the percentile.
+const ClothSprings := preload("res://core/anim/cloth_springs.gd")
+const AaaClips := preload("res://core/enemy/aaa_clips.gd")
+const MODEL := "res://art/models/aaa/wanderer.glb"
+const HIPS_RATIO := 0.80 / 0.95                 ## this model's pelvis over the library's reference pelvis: pace scales by it
+## [clip, seconds, speed fraction of the clip's own ground speed (-1: stand still), blend in seconds, frames captured]
+const SEQ := [
+	["idle", 1.6, -1.0, 0.0, 4], ["walk", 3.0, 1.0, 0.3, 7], ["run", 2.6, 1.0, 0.3, 7], ["sprint", 2.4, 1.0, 0.3, 7],
+	["turn_l", 1.2, -1.0, 0.2, 6], ["idle", 1.0, -1.0, 0.3, 2], ["windup", 0.6, -1.0, 0.1, 4], ["strike", 0.8, -1.0, 0.05, 6],
+	["run", 1.4, 1.0, 0.3, 3], ["air", 0.8, 1.0, 0.1, 5], ["land", 0.6, -1.0, 0.05, 5], ["stagger", 1.0, -1.0, 0.05, 5],
+	["idle", 1.6, -1.0, 0.3, 2],
+]
+var tag := "now"
+var view := "side"
+var hz := 60
+var arch := &"soldier"
+var rig: Node3D
+var model: Node3D
+var skel: Skeleton3D
+var ap: AnimationPlayer
+var cam: Camera3D
+var step := 0
+var item := 0
+var item_t := 0.0
+var started := false
+var dist := 0.0
+var shots: Array = []            ## per row: Array of image paths
+var row_files: Array = []
+var next_cap := 0
+var clips: Dictionary = {}
+var watch: Dictionary = {}       ## family -> Array of bone indices
+var hist: Dictionary = {}        ## bone index -> PackedVector3Array of positions (skeleton space)
+var hist_item: Array = []        ## the SEQ item at each recorded frame
+var times := PackedFloat32Array()
+
+
+func _ready() -> void:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--tag="):
+			tag = a.trim_prefix("--tag=")
+		elif a.begins_with("--view="):
+			view = a.trim_prefix("--view=")
+		elif a.begins_with("--hz="):
+			hz = int(a.trim_prefix("--hz="))
+		elif a.begins_with("--arch="):
+			arch = StringName(a.trim_prefix("--arch="))
+	Travel._busy = true
+	get_window().size = Vector2i(420, 560)
+	Engine.max_fps = 0
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://shots"))
+	var env := WorldEnvironment.new()
+	var e := Environment.new()
+	e.background_mode = Environment.BG_COLOR
+	e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	e.background_color = Color(0.03, 0.045, 0.08)
+	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	e.ambient_light_color = Color(0.25, 0.35, 0.6)
+	e.ambient_light_energy = 0.45
+	env.environment = e
+	add_child(env)
+	var key := DirectionalLight3D.new()
+	key.rotation = Vector3(-0.6, 0.7, 0)
+	key.light_energy = 0.9
+	key.light_color = Color(0.55, 0.75, 1.0)
+	key.shadow_enabled = true
+	add_child(key)
+	var warm := OmniLight3D.new()                  # the lantern's side
+	warm.light_color = Color(1.0, 0.62, 0.3)
+	warm.light_energy = 1.2
+	warm.omni_range = 5.0
+	warm.name = "Warm"
+	add_child(warm)
+	var fl := MeshInstance3D.new()
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(60, 60)
+	fl.mesh = pm
+	var fm := StandardMaterial3D.new()
+	fm.albedo_color = Color(0.17, 0.17, 0.19)
+	fm.roughness = 0.95
+	fl.material_override = fm
+	add_child(fl)
+	for i in 30:                                     # posts every 2 m: the ground's motion reads in a still
+		var p := MeshInstance3D.new()
+		var bx := BoxMesh.new()
+		bx.size = Vector3(0.12, 0.5, 0.12)
+		p.mesh = bx
+		p.position = Vector3(1.6, 0.25, -float(i) * 2.0 + 6.0)
+		add_child(p)
+	rig = Node3D.new()
+	rig.name = "Rig"
+	add_child(rig)
+	var ps := load(MODEL) as PackedScene
+	if ps == null:
+		push_error("WASTATS no model")
+		get_tree().quit(1)
+		return
+	model = ps.instantiate() as Node3D
+	model.rotation.y = PI
+	rig.add_child(model)
+	skel = model.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
+	ap = AaaClips.install(model, arch)
+	ap.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+	clips = AaaClips.clips(arch)
+	var sb := ClothSprings.attach(skel)
+	skel.modifier_callback_mode_process = Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL
+	print("WASTATS bones ", skel.get_bone_count(), " springs ", sb != null, " clips ", clips.size())
+	cam = Camera3D.new()
+	add_child(cam)
+	cam.current = true
+	cam.fov = 34.0 if view != "close" else 26.0
+	for i in skel.get_bone_count():
+		var n := skel.get_bone_name(i)
+		var fam := ""
+		if n.begins_with("Cloth_"):
+			fam = n.get_slice("_", 1)
+		elif n in ["Head", "LeftHand", "RightHand", "Hips", "Chest", "LeftFoot", "RightFoot", "Prop_Staff", "Prop_Lantern"]:
+			fam = "body:" + n
+		if fam != "":
+			if not watch.has(fam):
+				watch[fam] = []
+			watch[fam].append(i)
+			hist[i] = PackedVector3Array()
+	started = true
+	_begin(0)
+
+
+func _begin(i: int) -> void:
+	item = i
+	item_t = 0.0
+	next_cap = 0
+	var s: Array = SEQ[i]
+	row_files.append([])
+	var nm := StringName(s[0])
+	if clips.has(nm):
+		ap.play(nm, float(s[3]))
+	else:
+		print("WASTATS missing clip ", nm)
+
+
+func _physics_process(_d: float) -> void:
+	pass
+
+
+func _process(_d: float) -> void:
+	if not started or item >= SEQ.size():
+		return
+	var dt := 1.0 / float(hz)
+	var s: Array = SEQ[item]
+	var nm := StringName(s[0])
+	var info: Dictionary = AaaClips.clip_info(arch, nm)
+	var spd := 0.0
+	if float(s[2]) >= 0.0:
+		spd = float(info.get(&"speed", 0.0)) * HIPS_RATIO * float(s[2])
+		if nm == &"air":
+			spd = 4.0
+	rig.position.z -= spd * dt
+	if nm == &"turn_l" or nm == &"turn_r":
+		rig.rotation.y += deg_to_rad(float(info.get(&"degrees", 80.0))) / float(info.get(&"length", 0.8)) * dt * (1.0 if nm == &"turn_l" else -1.0)
+	ap.advance(dt)
+	skel.advance(dt)
+	item_t += dt
+	for i: int in hist:
+		(hist[i] as PackedVector3Array).append(skel.get_bone_global_pose(i).origin)
+	hist_item.append(item)
+	# camera
+	var c := rig.global_position + Vector3(0, 0.95, 0)
+	var off := {"side": Vector3(3.9, 0.3, 0.0), "q34": Vector3(2.8, 0.4, -2.7), "front": Vector3(0.0, 0.3, -3.9), "back": Vector3(1.0, 0.4, 3.8),
+		"close": Vector3(-1.3, 0.55, -1.6)}[view]
+	if view == "close":
+		c = rig.global_position + Vector3(0, 1.45, 0)
+	cam.global_position = c + off
+	cam.look_at(c)
+	($Warm as Node3D).global_position = rig.global_position + Vector3(-0.9, 1.0, -1.2)
+	# captures: evenly through the item
+	var n := int(s[4])
+	var len_s: float = float(s[1])
+	if next_cap < n and item_t >= len_s * (float(next_cap) + 0.5) / float(n) - 0.0001:
+		var p := ProjectSettings.globalize_path("res://shots/wa_%s_%s_%02d_%02d.png" % [tag, view, item, next_cap])
+		get_viewport().get_texture().get_image().save_png(p)
+		row_files[item].append(p)
+		next_cap += 1
+	if item_t >= len_s:
+		if item + 1 < SEQ.size():
+			_begin(item + 1)
+		else:
+			item = SEQ.size()
+			_finish()
+
+
+func _finish() -> void:
+	_stats()
+	_sheet()
+	print("WASTATS done ", tag, " ", view, " ", hz, "Hz")
+	get_tree().quit()
+
+
+func _stats() -> void:
+	var dt := 1.0 / float(hz)
+	var N := hist_item.size()
+	for fam: String in watch:
+		var acc: Array = []
+		var worst := 0.0
+		var worst_f := 0
+		for bi: int in watch[fam]:
+			var h: PackedVector3Array = hist[bi]
+			for f in range(2, N):
+				if hist_item[f] != hist_item[f - 2]:
+					continue
+				var a := ((h[f] - 2.0 * h[f - 1] + h[f - 2]) / (dt * dt)).length()
+				acc.append(a)
+				if a > worst:
+					worst = a
+					worst_f = f
+		acc.sort()
+		var p95: float = acc[int(acc.size() * 0.95)] if acc.size() > 0 else 0.0
+		var p50: float = acc[int(acc.size() * 0.5)] if acc.size() > 0 else 0.0
+		print("WASTATS %-16s p50 %7.2f p95 %7.2f peak %8.2f at frame %d (%s)" % [fam, p50, p95, worst, worst_f, SEQ[hist_item[worst_f]][0] if worst_f < N else "-"])
+
+
+func _sheet() -> void:
+	var cols := 8
+	var tw := 210
+	var th := 280
+	var rows := row_files.size()
+	var sheet := Image.create(tw * cols, th * rows, false, Image.FORMAT_RGB8)
+	for r in rows:
+		for c in (row_files[r] as Array).size():
+			var im := Image.load_from_file(row_files[r][c])
+			im.convert(Image.FORMAT_RGB8)
+			im.resize(tw, th, Image.INTERPOLATE_LANCZOS)
+			sheet.blit_rect(im, Rect2i(0, 0, tw, th), Vector2i(c * tw, r * th))
+			DirAccess.remove_absolute(row_files[r][c])
+	sheet.save_png(ProjectSettings.globalize_path("res://shots/wa_%s_%s_sheet.png" % [tag, view]))
