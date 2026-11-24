@@ -12,3 +12,4 @@ shader_parameter/normal_tex = ExtResource("2_t")
 shader_parameter/orm_tex = ExtResource("3_t")
 shader_parameter/spec = 0.36
 shader_parameter/rim = 0.18
+shader_parameter/tint = Color(0.78, 0.8, 0.86, 1)

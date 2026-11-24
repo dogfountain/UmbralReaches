@@ -111,8 +111,26 @@ whatever its size.
 
 ## Perf expectations
 
-FILLED_AT_THE_END
+- Draws: one MultiMesh per (kind, part, LOD, chunk), and in any frame a chunk sits in one or two LOD bands: about as many draws as
+  the code trees (near + far). Grass is two MultiMeshes per variant (near and far clump) and three variants a chunk (one a chunk drew
+  squares): about three times the grass draws of before, each cheap (opaque blades, alpha only on seed heads and fronds).
+- Triangles: an oak LOD0 is 11-16k against the code oak's comparable count, but only to ~45-57 m; LOD1 to ~108 m is a quarter of it.
+  The grass near clump (96-332 tris) is about ten card tufts' worth of triangles and only to the swap (18 m authored); past it the far
+  clump (20-70). The first in-game capture measured ~3.9 M primitives at the meadow (25 Nov, a loaded Mac: its 5-13 fps were the
+  other agents' runs, not a measurement); the lead's perf tour is the measure.
+- No per-frame allocation: meshes, materials and the ranged material copies are made once at the build (FloraAssets caches, released
+  with the night by Realm.release_caches); the only per-frame work is the shaders' vertex wind. No instance uniforms (the
+  instance-uniform buffer overflow, leaks_and_hygiene.md): ranges live in a material copy per kind and range, scaled by one global
+  (`flora_range_k`) that FloraFight eases over a second when a boss fight thins the undergrowth.
+- Warm-up: world_warm.gd draws every flora material on one of its own meshes (the real vertex format, shadow pass included) behind
+  the loading cover.
 
 ## Capture list
 
-FILLED_AT_THE_END
+- Blender (night look-dev stage, Cycles CPU): `run_all.sh review` writes `<id>_turn.png` (four views), `<id>_close.png` (1280 x 720
+  at a walker's eye under the crown) and `<id>_lods.png` (LOD0, LOD1, LOD2, impostor side by side) for oak_0, oak_3, birch_1, pine_0,
+  willow_0/1/2, snag_0/2/3, sapling_0, fruit_0/2, cypress_0, yew_0, windtree_0, and `ground_<kind>_turn.png` / `_close.png` for every
+  ground kind; `flora_bark.py --kind all --stage preview` the bark sheet; `flora_cards.py --stage sheet` both atlases lit by their
+  normals.
+- Godot: `tools/run_capture.sh godot --path . res://zz/flora_wind_shots.tscn -- --out=<dir>`: a meadow by Hearthward, the Thornwood,
+  the Hollow Fen, each in the clear night's wind and then in a forced gale (two frames 0.4 s apart each), with the eased wind printed.

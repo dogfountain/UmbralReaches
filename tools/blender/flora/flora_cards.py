@@ -493,7 +493,7 @@ def build_ground_cell(name, W, H, rng):
     elif name == "bracken":
         frond(rb, rng, W, H, [(0.2, 0.07, 0.015), (0.26, 0.11, 0.02), (0.14, 0.05, 0.015)], (0.12, 0.05, 0.02))
     elif name == "heather":
-        heather_spray(rb, rng, W, H, [(0.02, 0.05, 0.025), (0.03, 0.045, 0.02)], (0.2, 0.025, 0.24))
+        heather_spray(rb, rng, W, H, [(0.02, 0.05, 0.025), (0.03, 0.045, 0.02)], (0.13, 0.03, 0.2))
     elif name == "ling":
         heather_spray(rb, rng, W, H, [(0.025, 0.05, 0.03)], (0.34, 0.12, 0.24))
     elif name == "blade":

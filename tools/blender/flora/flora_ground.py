@@ -332,14 +332,14 @@ def build(kind):
         tid = "%s_%d" % (kind, v)
         rng = random.Random(F_hash(tid))
         if kind == "grass":
-            LOD.update({"n": 0.62, "w": 1.15, "segs": 3, "spread": 1.45, "far": False})
+            LOD.update({"n": 1.0, "w": 1.55, "segs": 3, "spread": 1.45, "far": False})
         g, mk, st, bark, h, spread = make(kind, v, rng)
         o = g.build(tid + "_leaf", mats[mk])
         objs.append(o)
         stats[tid] = g.tris()
         if kind == "grass":
             spread *= LOD["spread"]
-            LOD.update({"n": 0.17, "w": 2.6, "segs": 2, "spread": 1.45, "far": True})
+            LOD.update({"n": 0.3, "w": 3.0, "segs": 2, "spread": 1.45, "far": True})
             gf = make(kind, v, random.Random(F_hash(tid)))[0]
             objs.append(gf.build(tid + "_far", mats[mk]))
             stats[tid] = (g.tris(), gf.tris())
