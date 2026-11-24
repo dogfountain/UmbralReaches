@@ -249,6 +249,7 @@ func _spring_cloth() -> void:
 		return
 	if boss_tex != "":
 		_springs = ClothSprings.attach(_skeleton)       # "Cloth_<family>_<k>_<seg>" chains (core/anim/cloth_springs.gd)
+		_boss_skirts()
 		return
 	var chains: Array = []                 # [root name, end name, family row]
 	for fam: Array in CLOTH_FAMILIES:
@@ -317,6 +318,24 @@ func _spring_cloth() -> void:
 		for i in paths.size():
 			sb.set_collision_path(k, i, paths[i])
 	_springs = sb
+
+
+## A boss's long skirt starts round the thighs: the shared rows' thigh capsules (sized for a man's kilt) held its chains'
+## first joints inside them and shoved half the robe up into the body. Its chains meet only the shins and the ground.
+func _boss_skirts() -> void:
+	if _springs == null:
+		return
+	for k in _springs.setting_count:
+		if not String(_springs.get_root_bone_name(k)).begins_with("Cloth_robe"):
+			continue
+		var keep: Array[NodePath] = []
+		for i in _springs.get_collision_count(k):
+			var path := _springs.get_collision_path(k, i)
+			if not String(path).contains("UpperLeg"):
+				keep.append(path)
+		_springs.set_collision_count(k, keep.size())
+		for i in keep.size():
+			_springs.set_collision_path(k, i, keep[i])
 
 
 ## A curve from `a` at the root of a chain to `b` at its end (a damping curve multiplies a setting along the chain).

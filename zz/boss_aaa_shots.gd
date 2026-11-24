@@ -48,7 +48,7 @@ func _ready() -> void:
 	add_child(moon)
 	var fire := OmniLight3D.new()
 	fire.light_color = Color(1.0, 0.55, 0.25)
-	fire.light_energy = 4.0
+	fire.light_energy = 1.6
 	fire.omni_range = 22.0
 	fire.position = Vector3(-6, 3.0, 5)
 	add_child(fire)
@@ -89,6 +89,9 @@ func _start(nm: String) -> void:
 	match nm:
 		"idle", "walk":
 			pass
+		"springs_off", "springs_on":            # the cloth's springs off or on (to tell the clip from the springs in a still)
+			for sb: Node in cur.find_children("*", "SpringBoneSimulator3D", true, false):
+				(sb as SpringBoneSimulator3D).active = nm == "springs_on"
 		"windup":
 			r.call("telegraph", 1.2)
 		"strike":

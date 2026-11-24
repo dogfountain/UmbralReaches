@@ -79,6 +79,8 @@ def main():
         elif st.startswith("bake_gear:"):            # bake_gear:<i>/<n>: one batch of the gear parts a process (memory)
             i, n = (int(x) for x in st.split(":")[1].split("/"))
             stage_bake(ctx, "gear", (i, n))
+        elif st == "shape_body":
+            B.body_shape(bpy.data.objects["G_Body"], P, getattr(spec, "STARVE", 0.0), getattr(spec, "skull", None))
         elif st == "body_uv":
             B.pack_uv([bpy.data.objects["G_Body"]])
         elif st.startswith("finish_"):
@@ -121,6 +123,8 @@ def stage_game(ctx):
             for q in parts:
                 B.unwrap(bpy.data.objects[spec.SOURCE.get(q, ctx.P + "_" + q)] if q != "Body" else bpy.data.objects[ctx.P + "_Body"])
     K.game(ctx.P, spec.RATIOS)
+    if "Body" in spec.RATIOS and hasattr(spec, "STARVE"):
+        B.body_shape(bpy.data.objects["G_Body"], ctx.P, spec.STARVE, getattr(spec, "skull", None))
     if hasattr(spec, "post_game"):
         spec.post_game(ctx)
     atl = spec.ATLAS

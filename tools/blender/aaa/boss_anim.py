@@ -81,7 +81,7 @@ class Clip(L.Clip):
                 self.post(t if f < nf else (0.0 if self.loop else t), flat)
             flats.append(flat)
         if "stride" not in self.meta:
-            step_lift(flats)
+            step_lift(flats, loop=self.loop)
         self._lag(flats)
         self.frames = flats
         self.quats, self.locs = [], []
@@ -96,7 +96,7 @@ class Clip(L.Clip):
         return self
 
 
-def step_lift(flats, k=0.09, cap=0.14):
+def step_lift(flats, k=0.09, cap=0.14, loop=False):
     """Lift each foot by how fast its keyed ground place is moving (smoothed over a few frames): a planted foot (still)
     stays down, a foot carried 15 cm in a fifth of a second rises about 6 cm on the way."""
     n = len(flats)
@@ -104,13 +104,14 @@ def step_lift(flats, k=0.09, cap=0.14):
         o = [f.get(ft + ".o", 0.0) for f in flats]
         fw = [f.get(ft + ".f", 0.0) for f in flats]
         sp = [0.0] * n
+        m = n - 1 if loop else n                    # a loop's last frame is its first again
+        idx = (lambda j: j % m) if loop else (lambda j: min(max(j, 0), n - 1))
         for i in range(n):
-            a, b = max(i - 1, 0), min(i + 1, n - 1)
-            if b > a:
-                sp[i] = math.hypot(o[b] - o[a], fw[b] - fw[a]) * L.FPS / (b - a)
+            a, b = idx(i - 1), idx(i + 1)
+            sp[i] = math.hypot(o[b] - o[a], fw[b] - fw[a]) * L.FPS / 2.0
         lift = []
         for i in range(n):
-            w = [sp[j] for j in range(max(0, i - 3), min(n, i + 4))]
+            w = [sp[idx(j)] for j in range(i - 3, i + 4)]
             lift.append(min(cap, k * (0.6 * max(w) + 0.4 * sum(w) / len(w))))
         for i, f in enumerate(flats):
             if lift[i] > 1e-4:

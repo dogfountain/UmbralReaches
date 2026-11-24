@@ -51,9 +51,9 @@ MEASURE = {"lantern": ("AN_Lantern", "Cloth_lantern_0")}
 
 def mats(B):
     M = {}
-    M["skin"] = B.src_mat("AN_skin", (0.2, 0.16, 0.15), (0.46, 0.4, 0.38), nscale=6, rough=(0.45, 0.7), grime=(0.03, 0.35),
+    M["skin"] = B.src_mat("AN_skin", (0.2, 0.16, 0.15), (0.46, 0.4, 0.38), nscale=6, rough=(0.45, 0.7), grime=(0.03, 0.35), cc0="Leather008", cc0_scale=14, cc0_detail=0.25, bump=0.25,
                           fine=0.3, sss=0.12)
-    M["wool"] = B.src_mat("AN_wool", (0.045, 0.05, 0.065), (0.17, 0.18, 0.21), nscale=5, rough=(0.8, 0.96), cc0="Fabric019",
+    M["wool"] = B.src_mat("AN_wool", (0.045, 0.05, 0.065), (0.17, 0.18, 0.21), nscale=5, rough=(0.8, 0.96), cc0="Fabric085",
                           cc0_scale=7, cc0_detail=0.75, bump=0.7, grime=(0.06, 0.32), hem=(0.4, (0.2, 0.2, 0.19)), fine=0.15)
     M["shawl"] = B.src_mat("AN_shawl", (0.06, 0.018, 0.05), (0.2, 0.06, 0.16), nscale=4, rough=(0.75, 0.92), cc0="Fabric031",
                            cc0_scale=5, cc0_detail=0.6, bump=0.6, grime=(0.06, 0.3), band=((0.22, 0.2, 0.17), 0.0, 0.9, 22.0))
@@ -67,7 +67,7 @@ def mats(B):
     M["mortar"] = B.src_mat("AN_mortar", (0.32, 0.31, 0.28), (0.62, 0.6, 0.55), nscale=12, rough=(0.85, 1.0), cc0="Plaster007",
                             cc0_scale=8, cc0_detail=0.6, bump=0.6, grime=(0.03, 0.3))
     M["iron"] = B.src_mat("AN_iron", (0.035, 0.032, 0.034), (0.17, 0.15, 0.14), nscale=14, rough=(0.45, 0.8), metal=0.9,
-                          cc0="Metal041B", cc0_scale=6, cc0_detail=0.6, bump=0.5, wear=(0.5, 0.48, 0.46), grime=(0.02, 0.3))
+                          cc0="Metal055A", cc0_scale=6, cc0_detail=0.6, bump=0.5, wear=(0.5, 0.48, 0.46), grime=(0.02, 0.3))
     M["ribbon"] = B.src_mat("AN_ribbon", (0.18, 0.04, 0.05), (0.55, 0.32, 0.12), nscale=2.5, rough=(0.7, 0.9), cc0="Fabric032",
                             cc0_scale=12, cc0_detail=0.4, bump=0.3, grime=(0.02, 0.5), streak=0.4)
     M["glow"] = B.src_mat("AN_glow", (0.6, 0.35, 0.1), (0.9, 0.62, 0.25), nscale=6, rough=(0.2, 0.3), grime=None,

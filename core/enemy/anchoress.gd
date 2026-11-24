@@ -97,7 +97,7 @@ func _build() -> void:
 			sk["lantern"] = "Cloth_lantern_0"
 			ClipRig.fit(self, model, &"anchoress", sk, BossKit.aaa_opts(&"r37_anchoress", {"walk_stride": 1.3}))
 			weak_socket = "lantern"                    # the caged lantern under her left fist
-			weak_offset = Vector3(0.0, -0.11, 0.0)
+			weak_offset = Vector3(-0.05, -0.07, 0.01)   # measured from the export
 		else:
 			ClipRig.fit(self, model, &"anchoress", {"body": "spine", "front": "chest", "muzzle": "anchor"},
 					{"walk_stride": 1.4, "villager_look": true})

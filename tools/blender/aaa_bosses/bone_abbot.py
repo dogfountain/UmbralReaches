@@ -59,18 +59,18 @@ def mats(B):
     M["skin"] = B.src_mat("AB_skin", (0.09, 0.075, 0.06), (0.36, 0.31, 0.24), nscale=7, rough=(0.5, 0.78), cc0="Travertine009",
                           cc0_scale=7, cc0_detail=0.45, bump=0.25, grime=(0.035, 0.22), wear=(0.72, 0.66, 0.52), wear_amt=0.35,
                           fine=0.3, sss=0.03)
-    M["wool"] = B.src_mat("AB_wool", (0.030, 0.022, 0.028), (0.105, 0.078, 0.080), nscale=5, rough=(0.78, 0.96), cc0="Fabric019",
+    M["wool"] = B.src_mat("AB_wool", (0.030, 0.022, 0.028), (0.105, 0.078, 0.080), nscale=5, rough=(0.78, 0.96), cc0="Fabric085",
                           cc0_scale=7, cc0_detail=0.75, bump=0.7, grime=(0.06, 0.32), hem=(0.42, (0.15, 0.135, 0.12)), fine=0.15)
     M["cope"] = B.src_mat("AB_cope", (0.11, 0.010, 0.020), (0.36, 0.035, 0.055), nscale=4, rough=(0.6, 0.86), cc0="Fabric031",
                           cc0_scale=5, cc0_detail=0.6, bump=0.55, grime=(0.06, 0.3), hem=(0.32, (0.075, 0.045, 0.04)),
                           band=((0.62, 0.42, 0.13), 0.85, 0.36, 40.0), fine=0.15)
-    M["rope"] = B.src_mat("AB_rope", (0.20, 0.14, 0.07), (0.45, 0.34, 0.18), nscale=40, rough=(0.8, 0.95), grime=(0.02, 0.4))
+    M["rope"] = B.src_mat("AB_rope", (0.20, 0.14, 0.07), (0.45, 0.34, 0.18), nscale=40, rough=(0.8, 0.95), cc0="Rope001", cc0_scale=12, cc0_detail=0.6, bump=0.7, grime=(0.02, 0.4))
     M["bone"] = B.src_mat("AB_bone", (0.30, 0.25, 0.17), (0.70, 0.62, 0.46), nscale=9, rough=(0.42, 0.74), cc0="Travertine009",
                           cc0_scale=9, cc0_detail=0.55, bump=0.4, wear=(0.86, 0.8, 0.66), grime=(0.025, 0.28), streak=0.25, fine=0.3)
     M["gold"] = B.src_mat("AB_gold", (0.32, 0.20, 0.05), (0.78, 0.56, 0.20), nscale=12, rough=(0.22, 0.5), metal=1.0,
                           cc0="Metal048B", cc0_scale=6, cc0_detail=0.35, bump=0.3, wear=(1.0, 0.84, 0.5), grime=(0.02, 0.25))
     M["iron"] = B.src_mat("AB_iron", (0.045, 0.040, 0.040), (0.20, 0.165, 0.14), nscale=14, rough=(0.45, 0.82), metal=0.9,
-                          cc0="Metal041B", cc0_scale=6, cc0_detail=0.6, bump=0.5, wear=(0.5, 0.47, 0.44), grime=(0.02, 0.3))
+                          cc0="Metal055A", cc0_scale=6, cc0_detail=0.6, bump=0.5, wear=(0.5, 0.47, 0.44), grime=(0.02, 0.3))
     M["wax"] = B.src_mat("AB_wax", (0.52, 0.44, 0.30), (0.86, 0.79, 0.60), nscale=10, rough=(0.3, 0.55), cc0="Plaster007",
                          cc0_scale=10, cc0_detail=0.2, bump=0.15, grime=(0.02, 0.6), sss=0.2, emit=((0.9, 0.45, 0.12), 0.55),
                          emit_mask=("attr", "glow"), fine=0.1)

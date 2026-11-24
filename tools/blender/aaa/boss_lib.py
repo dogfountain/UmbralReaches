@@ -1580,6 +1580,25 @@ def unwrap(o, angle=1.15, keep=True):
     bpy.ops.object.mode_set(mode="OBJECT")
 
 
+def body_shape(g, P, starve, extra=None):
+    """The game body given the high's broad shapes (the starved anatomy and the character's own: a skull's sunken orbits
+    and nose, ribs): its silhouette matches the sculpt, and the bake's rays meet the high instead of missing a face sunk
+    5 cm behind them (the Abbot's face baked black). The fine skin passes stay in the bake only."""
+    if g.get("shaped"):
+        return
+    import importlib
+    W = importlib.import_module("aaa_wretch_live")
+    J = K.joints(P)
+    g.data.update()
+    Pv = verts(g)
+    Nn = normals(g)
+    D = W.anatomy(Pv, J) * starve
+    if extra:
+        D = D + extra(Pv, Nn, J)
+    set_verts(g, Pv + Nn * D[:, None])
+    g["shaped"] = 1
+
+
 def bind_islands(o, bone_of):
     """Each connected piece of `o` rides ONE bone, chosen by bone_of(centroid): a candle never splits between the chest and
     a shoulder (split per vertex, it stretched ten times its length when the shoulder moved)."""
