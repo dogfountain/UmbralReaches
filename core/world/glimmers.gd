@@ -14,10 +14,8 @@ extends Node3D
 var _rng := RandomNumberGenerator.new()
 var _t := 0.0
 var _pulses: Array[Dictionary] = []
-var _floaty = preload("res://core/world/floaty.gd")
 var _mush = preload("res://core/util/mushroom_mesh.gd")
 var _cap_shader: Shader
-var _wisp_shader: Shader = preload("res://world/glimmer_wisp.gdshader")
 
 
 func _ready() -> void:
@@ -28,11 +26,12 @@ func _ready() -> void:
 	if root != null:
 		await Realm.build(root)                  # the redesigned zone (docs/REALM_PLAN.md)
 	_light_existing_caps()
-	_scatter_wisps()
 	# (no glow buds: they were glowing mushrooms, and the world has none: Luke, 16 Nov)
+	# (no floating wisp orbs and no swarm of coloured motes over the village either: Luke, 24 Nov, "the green glowy particles are not
+	# good, it needs to be meaningful and not cartoonish". The fen's wisps are the weather's (weather_fx.gd) and the phenomena's, the
+	# fireflies the wildlife's: small, few, by water.)
 	if not skip_shards:
 		_scatter_shards()
-	_scatter_swarms()
 	if root != null:
 		SeatProps.seat(self)
 		WorldLanes.cull_scatter(self)           # buds, shards and caps scattered above, too
@@ -78,40 +77,6 @@ func _light_existing_caps() -> void:
 				col = Color(ic.r * 1.8 + 0.2, ic.g * 1.8 + 0.15, ic.b * 1.8 + 0.1)
 		_omni(xf.origin + Vector3(0.0, 0.7, 0.0), col, 1.7 if glow else 1.25, 6.2 if glow else 5.0)
 		placed += 1
-
-
-func _scatter_wisps() -> void:
-	var n := 3
-	var hits := _points(n * 3)
-	var made := 0
-	for p in hits:
-		if made >= n:
-			break
-		var col := _palette(made)
-		var holder := Node3D.new()
-		holder.position = p + Vector3(0.0, _rng.randf_range(0.85, 2.2), 0.0)
-		holder.set_script(_floaty)
-		holder.set("amplitude", _rng.randf_range(0.12, 0.32))
-		holder.set("period", _rng.randf_range(4.5, 9.0))
-		holder.set("spin", _rng.randf_range(-0.4, 0.4))
-		add_child(holder)
-		var r := _rng.randf_range(0.07, 0.13)
-		var glow := MeshInstance3D.new()                 # one soft billboard: bright core inside a radial halo
-		var q := QuadMesh.new()
-		q.size = Vector2.ONE * r * 9.0
-		glow.mesh = q
-		var gmat := ShaderMaterial.new()
-		gmat.shader = _wisp_shader
-		gmat.set_shader_parameter("tint", Vector3(col.r, col.g, col.b) / maxf(col.r, maxf(col.g, col.b)))
-		gmat.set_shader_parameter("flicker_hz", _rng.randf_range(1.2, 2.2))
-		glow.material_override = gmat
-		glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		glow.visibility_range_end = 36.0
-		glow.visibility_range_end_margin = 8.0
-		glow.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
-		holder.add_child(glow)
-		_omni(Vector3.ZERO, col, _rng.randf_range(1.15, 1.85), _rng.randf_range(4.8, 7.0), holder)
-		made += 1
 
 
 func _scatter_buds() -> void:
@@ -184,48 +149,6 @@ func _scatter_shards() -> void:
 	mi.visibility_range_end_margin = 6.0
 	mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 	add_child(mi)
-
-
-func _scatter_swarms() -> void:
-	var hits := _points(1)
-	for i in hits.size():
-		var p: Vector3 = hits[i]
-		var gp := GPUParticles3D.new()
-		gp.name = "Fireflies%d" % i
-		gp.position = p + Vector3(0.0, 1.4, 0.0)
-		gp.amount = 12
-		gp.lifetime = 7.0
-		gp.preprocess = 4.0
-		gp.visibility_aabb = AABB(Vector3(-7, -2, -7), Vector3(14, 8, 14))
-		gp.visibility_range_end = 28.0
-		gp.visibility_range_end_margin = 8.0
-		gp.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
-		gp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		var pm := ParticleProcessMaterial.new()
-		pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
-		pm.emission_box_extents = Vector3(4.5, 1.8, 4.5)
-		pm.direction = Vector3.UP
-		pm.spread = 180.0
-		pm.initial_velocity_min = 0.04
-		pm.initial_velocity_max = 0.22
-		pm.gravity = Vector3(0.0, 0.03, 0.0)
-		pm.scale_min = 0.45
-		pm.scale_max = 1.2
-		pm.turbulence_enabled = false
-		gp.process_material = pm
-		var q := QuadMesh.new()
-		q.size = Vector2(0.16, 0.16)
-		var mat := StandardMaterial3D.new()
-		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-		mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-		mat.disable_receive_shadows = true
-		mat.albedo_color = _palette(i)
-		mat.albedo_texture = _radial()
-		q.material = mat
-		gp.draw_pass_1 = q
-		add_child(gp)
 
 
 func _points(want: int) -> PackedVector3Array:
@@ -313,20 +236,6 @@ func _fade_own_lights() -> void:
 		light.set_meta("glimmer", true)
 		light.set_meta("light_class", "glimmer")
 		LightPolicy.apply_fade(light)
-
-
-func _radial() -> GradientTexture2D:
-	var g := GradientTexture2D.new()
-	g.fill = GradientTexture2D.FILL_RADIAL
-	g.fill_from = Vector2(0.5, 0.5)
-	g.fill_to = Vector2(0.5, 0.0)
-	g.width = 64
-	g.height = 64
-	var grad := Gradient.new()
-	grad.set_color(0, Color(1, 1, 1, 1))
-	grad.set_color(1, Color(1, 1, 1, 0))
-	g.gradient = grad
-	return g
 
 
 func _palette(i: int) -> Color:

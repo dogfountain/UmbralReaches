@@ -170,7 +170,6 @@ core/world/chain_lift.gd 0 0 0 1 0
 core/world/ember_post.gd 0 0 0 2 0
 core/world/fire_flight.gd 0 0 0 1 0
 core/world/fire_road.gd 0 0 0 1 0
-core/world/floaty.gd 0 0 0 1 0
 core/world/glimmers.gd 0 1 0 0 0
 core/world/henge_raid.gd 0 0 0 2 0
 core/world/lava.gd 0 2 0 0 0

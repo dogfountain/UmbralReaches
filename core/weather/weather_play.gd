@@ -139,6 +139,9 @@ func _rock_step(delta: float, p: Node3D) -> void:
 		if float(r.t) <= 0.0:
 			var at: Vector3 = r.at
 			NightFx.burst(at + Vector3(0, 0.3, 0), Color(0.6, 0.45, 0.32, 0.9), "kill", Vector3.UP)
+			NightFx.burst(at + Vector3(0, 0.2, 0), Color(0.4, 0.36, 0.32, 0.55), "dust", Vector3.UP)
+			if bolts != null:
+				bolts.ground_impact(at, 1.2, "rock")
 			var pp := p.global_position
 			if Vector2(pp.x - at.x, pp.z - at.z).length() < 2.5 and absf(pp.y - at.y) < 3.0:
 				var v: Variant = p.get("vitals")
@@ -155,5 +158,5 @@ func _rock_step(delta: float, p: Node3D) -> void:
 func warm(on: bool, at := Vector3.ZERO) -> void:
 	if not on:
 		return
-	for c: Array in [[Color(0.55, 0.42, 0.3, 0.7), "scar"], [Color(0.6, 0.45, 0.32, 0.9), "kill"], [Color(2.0, 0.8, 0.2), "hurt"], [Color(0.9, 0.95, 1.2), "shaken"]]:
+	for c: Array in [[Color(0.55, 0.42, 0.3, 0.7), "scar"], [Color(0.6, 0.45, 0.32, 0.9), "kill"], [Color(2.0, 0.8, 0.2), "hurt"], [Color(0.9, 0.95, 1.2), "shaken"], [Color(0.4, 0.36, 0.32, 0.55), "dust"]]:
 		NightFx.burst(at, c[0], String(c[1]), Vector3.UP)

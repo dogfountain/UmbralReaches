@@ -20,6 +20,9 @@ extends Node3D
 
 const TickPhase := preload("res://core/util/tick_phase.gd")
 signal thundered(at: Vector3)
+## Something the weather threw struck the ground (weather_bolts.gd): kind "meteor", "explosion", "lightning", "rock", "ember". The surface
+## cover (core/weather/surface_cover*) leaves its crater, scorch and cracks; radius in metres.
+signal impact(pos: Vector3, radius: float, kind: String)
 
 const RL := preload("res://core/world/realm/realm_land.gd")
 const Access := preload("res://ui/access.gd")

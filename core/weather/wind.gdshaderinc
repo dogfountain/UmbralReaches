@@ -28,9 +28,14 @@ float wx_clock(float t) {
 	return wind_gust.x;
 }
 
-// 0.6 in still air .. 2.6 in a gale (a clear night, 0.2, is 1.0: the look the foliage was authored in)
+// 0.6 in still air .. about 3.6 in a full gale (a clear night, 0.2, is 1.0: the look the foliage was authored in). Past half strength
+// the grass is thrashed harder than linear (a gale flattens it: the lead's review, "no bending trees in the still").
+float wx_gale() {
+	return max(wind_strength - 0.4, 0.0) * (1.0 / 0.6);
+}
+
 float wx_amp() {
-	return 0.6 + 2.0 * wind_strength;
+	return 0.6 + 2.0 * wind_strength + 1.0 * wx_gale() * wx_gale();
 }
 
 // The whole-tree lean by height and the branch sway by distance from the trunk, for a tree vertex at world position `wp` of a tree
@@ -47,7 +52,8 @@ vec3 wx_tree(vec3 wp, vec3 org, float t) {
 	float hs = fract(sin(dot(org.xz, vec2(12.9898, 78.233))) * 43758.5453) * 6.2832;
 	float crest = 0.5 + 0.5 * sin((dot(org.xz, d) - tg) * 0.07);
 	float lean = wind_strength * (0.35 + 0.65 * crest) + wx_shear * smoothstep(0.35, 1.0, crest) * 0.7;
-	float k = 0.0026 * h * h * lean * (0.8 + 0.2 * sin(tg * 0.3 + hs));
+	// a gale bends the crowns hard: up to three times the lean (about 2.5 m at a 14 m top), the calm night untouched
+	float k = 0.0026 * h * h * lean * (0.8 + 0.2 * sin(tg * 0.3 + hs)) * (1.0 + 2.0 * wx_gale() * wx_gale());
 	vec3 off = vec3(d.x, -0.03 * h * lean * 0.1, d.y) * k;
 	float br = min(length(wp.xz - org.xz), 4.0);
 	float bw = smoothstep(2.0, 6.0, h) * br;
