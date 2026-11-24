@@ -54,6 +54,29 @@ frozen enemy frame.
 6. **Wanderer.** Blows kick along the swing, the guard flashes the parry's spark, the parry is a clash (deep short
    bell, sharp kick), the dodge's i-frames open with a cool ring and a breath of air.
 
+## Smoothness rules (Luke, 24 Nov: butter-smooth, Destiny 2 tier)
+
+- No frozen frame anywhere: the world bell (`TimeSlow.request_eased`) and a foe's local bell (`Enemy._hit_ease`, at
+  least four frames, depth by blow weight, 0.45 down to 0.12) both start and end at full pace.
+- The recoil offset has no random sway and, when the bell ends, eases home at `exp(-16 dt)` (`_hs_settle`), so there
+  is no pop on the last frame. The death keeps easing too.
+- The directional rock runs on the rig's existing critically damped flinch spring (`ClipRig.react`); the directional
+  clip crossfades at 0.05 s like the flat one; `model_yaw` is preserved under the twist.
+- The camera kick is a damped spring integrated per rendered frame with a clamped step, never a one-frame snap.
+- Flank slots: the orbit sign turns toward its slot at 0.3 per think (about 0.7 s) instead of flipping, and the drift
+  eases with `smoothstep`; the token pass is the existing release/claim and moves no body.
+
+## Cancel windows and input buffering (what holds, and the rule)
+
+- Every strike has a `BUFFER` window at its tail (`request_strike`): a press inside it queues the next link, which
+  starts on the frame the swing ends. Control is never delayed by a blend: the swing pose is requested on frame one.
+- A dodge (`_try_dodge`) cancels a strike, a guard and the cast lock at any time, spending Breath only; the i-frame
+  window opens at `ROLL_EVADE.x` with a cue. The guard cancels nothing mid-swing (parry window rules, sheet 54).
+- Landing frame equals effect frame: the blow's hit-stop, camera kick, rumble, sparks and sound all fire from
+  `_land_blow` on the contact time in `CHAIN`; a foe's cues fire from `take_hit` the same tick.
+- Proposed, needs a sheet: a guard cancel out of the last 40 % of a light strike, and a roll buffer of 0.12 s on
+  the swing's contact frame.
+
 ## Proposals (numbers, not applied)
 
 - Knockdown: a blow of 5+ on a mass under 1.6 non-boss foe adds `stagger(0.3)` and 1.5x knock.

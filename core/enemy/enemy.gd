@@ -125,9 +125,10 @@ var _p: Player
 var _to := Vector3.ZERO
 var _dist := INF
 var _hitstop := 0
-var _hs_peak := 0           ## the frames this hit's dip started with (the bell is read against it)
-var _hs_p := 0.0            ## how far through the dip it is, 0..1
-const HS_DEPTH := 0.12      ## the rig's slowest pace inside a hit's dip (a sine bell, 1.0 at both ends)
+var _hs_peak := 0           ## the frames this hit's dip started with; _hs_p how far through it (0..1); _hs_settle: recoil easing home
+var _hs_settle := false
+var _hs_p := 0.0
+const HS_DEPTH := 0.12      ## the rig's slowest pace inside a hard hit's dip (a sine bell, 1.0 at both ends)
 var marks := 0
 var _mark_t := 0.0
 var _pips: Array[MeshInstance3D] = []
@@ -839,6 +840,9 @@ func _physics_process(delta: float) -> void:
 		if _rig != null and _dist <= 46.0:
 			_rig.animate(Vector3.ZERO, is_on_floor(), delta * k)
 		return
+	if _hs_settle and _visual != null:
+		_visual.position = _visual.position.lerp(Vector3.ZERO, 1.0 - exp(-16.0 * delta))
+		_hs_settle = _visual.position.length_squared() > 0.000001
 	_cache_player()
 	if boss: BossKit.keep_out(self, delta)       # the wanderer is eased out of a great one's body (boss_kit.gd)
 	_vb.tick(self, voice_family(), delta, _dist, boss, _state == IDLE or _state == CHASE or _state == RECOVER, _voice_pitch())
@@ -859,8 +863,7 @@ func _physics_process(delta: float) -> void:
 		_shroud_t = maxf(0.0, _shroud_t - delta)
 		_flesh_param(&"glint", 0.35 + 0.25 * sin(_shroud_t * 9.0) if _shroud_t > 0.0 else 0.0)
 	if _state == WINDUP and not _tell_pip and not boss and _state_t >= _cur_windup * 0.78:
-		_tell_pip = true                         # the eyes flare once more 22% before the blow: the beat a player learns to roll on
-		_glint = 1.0
+		_tell_pip = true; _glint = 1.0            # the eyes flare once more 22% before the blow: the beat a player learns to roll on
 	if _state == STRIKE and not _struck and _state_t >= STRIKE_AT:
 		_resolve_strike()
 	if is_instance_valid(_danger) and _face:
@@ -1500,8 +1503,7 @@ func _on_state(next: int) -> void:
 				_rig.cast()
 		_glint = 1.0
 		_tell_pip = false
-		if not boss and _dist < 22.0:
-			Vfx.light(global_position + Vector3.UP * hp_bar_y * 0.8, Vfx.hot(glow_col), 0.8, 3.2, 0.22)     # the eyes catch the light as it rears
+		if not boss and _dist < 22.0: Vfx.light(global_position + Vector3.UP * hp_bar_y * 0.8, Vfx.hot(glow_col), 0.8, 3.2, 0.22)     # the eyes catch the light as it rears
 		say("windup", global_position + Vector3.UP, 0.0, _voice_pitch() * clampf(0.5 / maxf(life, 0.2), 0.8, 1.5))
 		if next == WINDUP:
 			_struck = false
@@ -1743,8 +1745,8 @@ func _circle(dist: float) -> void:
 		var want2 := fwd2.rotated(Vector3.UP, want_a)
 		var bearing2 := -dir
 		var tangent2 := Vector3(-dir.z, 0.0, dir.x)
-		_orbit = 1.0 if tangent2.dot(_p.global_position + want2 * ring - global_position) >= 0.0 else -1.0
-		drift = 0.12 if bearing2.dot(want2) > 0.94 else 0.8
+		_orbit = move_toward(_orbit, 1.0 if tangent2.dot(_p.global_position + want2 * ring - global_position) >= 0.0 else -1.0, 0.3)     # turns round over ~0.7 s, never flips
+		drift = lerpf(0.8, 0.12, smoothstep(0.85, 0.97, bearing2.dot(want2)))
 	elif randf() < 0.02:
 		_orbit = -_orbit
 	var tangent := Vector3(-dir.z, 0.0, dir.x) * _orbit
@@ -1857,30 +1859,28 @@ func _final_blow_check() -> void:
 	TimeSlow.request(get_tree(), 0.3, 0.16)
 
 
-## Dead: keep the rig folding and the body settling to the ground while it dissolves.
 ## The crunch of a landed hit: a frozen shudder, scaled to the body (capped near 8 cm times its scale).
 func _shudder() -> void:
 	if _visual == null:
 		return
 	var k := maxf(_rig.scale.x, 1.0) if _rig != null else 1.0
 	if _hitstop <= 0:
-		_visual.position = Vector3.ZERO
+		_hs_settle = true                        # the recoil's last offset eases home on the next ticks (no pop)
 		return
-	# a decaying sway, not a new random offset every tick (that read as a flicker), under a recoil off the
-	# blow that rises and falls on one bell (the body gives ground along the hit, then settles back)
-	var w := float(_hitstop) * 0.55
-	var v := Vector3(sin(w * 2.4), absf(sin(w * 3.1)) * 0.35, cos(w * 2.1)) * 0.02 * w +_last_from * (0.07 * sin(_hs_p * PI) * clampf(_last_dmg / 3.0, 0.4, 1.4))
+	var v := _last_from * (0.07 * sin(_hs_p * PI) * clampf(_last_dmg / 3.0, 0.4, 1.4)) + Vector3.UP * 0.012 * sin(_hs_p * PI)
 	_visual.position = v.limit_length(0.1) * k
 
 
-## One tick of the hit's ease: counts the frames down, sets _hs_p, returns the rig's pace (a bell down to HS_DEPTH and back).
+## One tick of the hit's ease: counts frames down (at least four, never a two-frame step), sets _hs_p, returns the rig's pace.
 func _hit_ease() -> float:
+	if _hs_peak == 0:
+		_hitstop = maxi(_hitstop, 4)
 	_hs_peak = maxi(_hs_peak, _hitstop)
 	_hs_p = clampf(1.0 - (float(_hitstop) - 0.5) / float(_hs_peak), 0.0, 1.0)
 	_hitstop -= 1
 	if _hitstop <= 0:
 		_hs_peak = 0
-	return lerpf(1.0, HS_DEPTH, sin(_hs_p * PI))
+	return lerpf(1.0, lerpf(0.45, HS_DEPTH, clampf(_last_dmg / 4.0, 0.0, 1.0)), sin(_hs_p * PI))
 
 
 func _tick_dying(delta: float) -> void:
@@ -1892,7 +1892,7 @@ func _tick_dying(delta: float) -> void:
 		return
 	_dying += delta
 	if _visual:
-		_visual.position = Vector3.ZERO
+		_visual.position = _visual.position.lerp(Vector3.ZERO, 1.0 - exp(-16.0 * delta))
 	if not is_on_floor():
 		velocity.y -= gravity * delta
 	velocity.x = _knock.x

@@ -450,7 +450,7 @@ func animate(vel: Vector3, on_floor: bool, delta: float) -> void:
 		# from a side it rolls and twists off it
 		_model.rotation.x = -_flinch * 0.12 * _flinch_front
 		_model.rotation.z = _flinch * _flinch_side * 0.14
-		_model.rotation.y = _flinch * _flinch_side * 0.07
+		_model.rotation.y = model_yaw + _flinch * _flinch_side * 0.07
 	if _anim == null:
 		return
 	if not _dead:
