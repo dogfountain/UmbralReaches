@@ -372,7 +372,7 @@ func _end() -> void:
 	print("SOAK worst frames (over 25 ms):")
 	for i in mini(_worst.size(), 12):
 		print("SOAK   ", _worst[i][1])
-	print("SOAK disk at the end: ", _disk)
+	print("SOAK disk at the end: ", _disk, "; DiskHygiene this run: ", load("res://core/util/disk_hygiene.gd").get("report"))
 	print("SOAK VERDICT %s" % ("LEAK? growing: " + ", ".join(grew) if not grew.is_empty() else "flat: no counter grew past its budget"))
 	_quit.call_deferred()
 
