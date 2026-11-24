@@ -125,7 +125,10 @@ Every quest, task, daily, hunt, escort and courier run is checked after the spre
 - every route a quest walks or escorts along (the trail, escorts, defends) is walkable end to end (the nav reaches it);
 - timers and par times that came from distances (escort timeouts, couriers' par times, defend waves) are scaled with the new
   lengths where they were hand-set;
-- the compass, the map pins and the quest trail point at the spread places.
+- the compass, the map pins and the quest trail point at the spread places;
+- (Luke, 24 Nov: "all quests, stories, markers etc needs to map correctly to the new area") every marker, story trigger, map
+  pin, inked map line and label, codex place and trail point is spread by the same frame rule; the audit's QUEST check also
+  reports any marker more than 6 m from what it names (MARKER_OFF).
 The placement audit gains a QUEST check that walks every quest's anchors this way, and the quest tests run in the suite.
 
 ## Frames (how places keep their shape)
