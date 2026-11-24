@@ -54,6 +54,18 @@ func voice_family() -> String:
 
 func _build() -> void:
 	name = "Chanter"
+	if fit_aaa(&"chanter"):
+		# the staff's light rides Prop_staff on the right hand: the marker _staff_tip reads 0.85 under it, the weak point on it
+		var hand := _rig.socket("hand_r")
+		var light := aaa_point("hand_r", "Prop_staff")
+		if hand and light != Vector3.INF:
+			var mark := Node3D.new()
+			mark.name = "Kin_glow_hand_r"
+			mark.position = light - Vector3(0.0, 0.85, 0.0)
+			hand.add_child(mark)
+			_staff = mark
+			weak_offset = light
+		return
 	attach_rig()
 	posture({"hunch": 0.42, "crouch": 0.15, "arm_reach": 0.35, "head_jut": 0.6, "sway": 0.8, "twitch": 0.35, "splay": 0.1})
 	if _rig:
