@@ -2,6 +2,7 @@ extends Node
 ## Persistent graphics/video/camera settings (user://settings.cfg). Pure data + persistence --
 ## ui/settings_menu.gd edits these fields and calls save(); world/main.gd listens for `changed`
 ## and actually applies them to the live scene (window, environment, lights, camera).
+const MacHelpers := preload("res://core/util/mac_helpers.gd")
 
 signal changed
 ## The player switched between keyboard/mouse and a pad (prompts show that device's buttons).
@@ -278,6 +279,7 @@ func flush() -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_EXIT_TREE:
 		flush()
+		MacHelpers.reap()                      # macOS's window helpers go with the game (core/util/mac_helpers.gd)
 
 
 func reset_defaults() -> void:
