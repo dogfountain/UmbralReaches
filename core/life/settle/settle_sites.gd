@@ -15,7 +15,7 @@ extends RefCounted
 ##   hauls     Array[Array]     [from, to] pairs a porter shuttles between
 ##   pens      Array[Dictionary]  {c, r, kinds} a pen or a yard animals live in
 ##   strolls   Array[Vector2]   places a stroller visits in turn
-##   guards    Array[Vector2]   a post of the watch
+##   guards    Array[Vector2]   a post of the watch;   lane  Array[Vector2]  a lane the cart rolls along (and back)
 ## Static; built once when the folk stage is ready. No class_name: preload by path.
 
 const Plan := preload("res://core/world/realm/reach_towns_plan.gd")
@@ -47,14 +47,14 @@ static func hearthward() -> Dictionary:
 		"hauls": [[n["cart"], n["keg_w"]], [n["road_e1"], n["notice"]]],
 		"pens": [{"c": n["maud"] + Vector2(-3.4, 2.6), "r": 2.4, "kinds": ["hen"]}],
 		"strolls": [n["green_se"], n["green_nw"], n["notice"], n["well"], n["keg_w"], n["green_ne"], n["road_bend"], n["pilgrim_rest"]],
-		"guards": [],
+		"guards": [], "lane": [n["road_e1"], n["road_bend"], n["road_w1"], n["road_w2"]],
 	}
 
 
 ## A reach town's places (`tid`: "reedholm", "fallowmere", "lastlight"; `c`: the world_poi host's centre).
 static func town(tid: String, c: Vector2) -> Dictionary:
 	var s := {"id": tid, "c": c, "r": float((Plan.TOWNS.get(tid, {"r": 34.0}) as Dictionary).get("r", 34.0)), "doors": [], "houses": [], "inn": Vector2.INF,
-		"fire": Vector2.INF, "seat_r": 2.6, "well": Vector2.INF, "well_c": Vector2.INF, "shrine": Vector2.INF, "shrine_c": Vector2.INF, "romp_c": c, "stalls": [], "stall_face": [], "hauls": [], "pens": [], "strolls": [], "guards": []}
+		"fire": Vector2.INF, "seat_r": 2.6, "well": Vector2.INF, "well_c": Vector2.INF, "shrine": Vector2.INF, "shrine_c": Vector2.INF, "romp_c": c, "stalls": [], "stall_face": [], "hauls": [], "pens": [], "strolls": [], "guards": [], "lane": []}
 	var doors: Array = s.doors
 	var houses: Array = s.houses
 	var stalls: Array = s.stalls
