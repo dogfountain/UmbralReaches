@@ -6,7 +6,8 @@ extends RefCounted
 ##   weirford_bridge   the stone bridge on the Pilgrims' Road over the Sorrow (r37_bridge.glb)
 ##   weirford_mill     the mill on the weir, its wheel turning (r37_mill.glb)
 ##   weirford_town     the inn (The Grey Heron), the smithy, two cottages, the stables, the square's well and
-##                     stall, the watch hut: lit windows (no lights), people (village_cast_west_marches.gd)
+##                     stall, the watch hut (Blender: art/models/props_w2/weirford_<id>.glb): lit windows, chimney smoke,
+##                     people (village_cast_west_marches.gd)
 ##   sorrow_shrine     the drowned shrine in the river (a secret: site_west_marches.gd), a chest, fords and posts
 ##   hierarch_*        the Fallen Hierarch in the Siege Lines, his hand, and his empty plinth in the old valley
 ##                     (realm_pois_hierarch.gd builds them; the POIS entries stay here)
@@ -30,6 +31,7 @@ const Hier := preload("res://core/world/realm/realm_pois_hierarch.gd")
 const Pilot := preload("res://core/world/realm/scale_pilot.gd")
 const RoomDresser := preload("res://core/world/interiors/room_dresser.gd")
 const RoomSets := preload("res://core/world/interiors/room_sets.gd")
+const W2 := preload("res://core/world/props_w2/w2_models.gd")
 
 const WATER := -0.9
 
@@ -223,45 +225,10 @@ static func _lore(host: Node3D, id: String, at: Vector3, mark := Vector3.INF) ->
 
 static func _kit() -> Pilot.SKit:
 	LK.ensure_mats()
+	Pilot.ensure_mats()
 	var k := Pilot.SKit.new()
 	k.keep_lanes = false
 	return k
-
-
-## Our own wall materials for OssKit (world-triplanar over the tiling sets): coursed, irregular ashlar for walls
-## (calm: no per-brick bevel) and weathered boards for frames, doors and shutters.
-static func _mats() -> void:
-	if OssKit._mats.has("r37_wall"):
-		return
-	OssKit._mats["r37_plaster"] = Hearth.plaster()
-	for pair: Array in [["r37_wall", "ashlar", 0.22], ["r37_board", "timber", 0.5]]:
-		var m := Kit.mat(String(pair[1])).duplicate() as StandardMaterial3D
-		m.uv1_triplanar = true
-		m.uv1_world_triplanar = true
-		m.uv1_triplanar_sharpness = 6.0
-		m.uv1_scale = Vector3.ONE * float(pair[2])
-		OssKit._mats[String(pair[0])] = m
-	Pilot.ensure_mats()
-
-
-## A window in the front wall (local +z face): stone sill and lintel, timber frame, a mullion and a transom, four small
-## panes with the glow behind them (recessed, so it reads as light through glass), shutters standing ajar.
-static func _window(k: OssKit, base: Vector3, b: Basis, x: float, y: float, z: float, lit: bool) -> void:
-	k.box("stone", base + b * Vector3(x, y - 0.55, z + 0.1), Vector3(1.3, 0.12, 0.3), b, false, 0.85)
-	k.box("stone", base + b * Vector3(x, y + 0.55, z + 0.04), Vector3(1.3, 0.14, 0.2), b, false, 0.85)
-	k.box("wood", base + b * Vector3(x, y, z - 0.02), Vector3(0.96, 0.96, 0.05), b, false, 0.35)
-	if lit:
-		for sx: float in [-0.21, 0.21]:
-			for sy: float in [-0.21, 0.21]:
-				k.box("glow", base + b * Vector3(x + sx, y + sy, z + 0.01), Vector3(0.36, 0.36, 0.03), b, false, 1.0)
-	for sx: float in [-0.48, 0.48]:
-		k.box("r37_board", base + b * Vector3(x + sx, y, z + 0.05), Vector3(0.09, 1.0, 0.1), b, false, 0.8)
-	for sy: float in [-0.5, 0.5]:
-		k.box("r37_board", base + b * Vector3(x, y + sy, z + 0.05), Vector3(1.0, 0.09, 0.1), b, false, 0.8)
-	k.box("r37_board", base + b * Vector3(x, y, z + 0.06), Vector3(0.06, 1.0, 0.08), b, false, 0.8)
-	k.box("r37_board", base + b * Vector3(x, y, z + 0.06), Vector3(1.0, 0.06, 0.08), b, false, 0.8)
-	for sx: float in [-1.0, 1.0]:
-		k.box("r37_board", base + b * Vector3(x + sx * 0.82, y, z + 0.08), Vector3(0.5, 1.0, 0.06), b * Basis(Vector3.UP, sx * 0.9), false, 0.7)
 
 
 ## The street lanterns: (x, z, facing). lanterns() is the list as built (the scale pilot stands them at the wider bridge's ends).
@@ -276,99 +243,6 @@ static func lanterns() -> Array:
 ## the glass and the flame are the Lamp's that lights it (lamps/lamp_places.gd: at (0, 2.8, 0.6) x the same scale).
 static func _lantern(pm: PropModels, at: Vector3, face: float) -> void:
 	pm.add("lamp_street.glb", Transform3D(Basis(Vector3.UP, face).scaled(Vector3.ONE * Pilot.prop()), at), "Street")
-
-
-## A gabled building in local space (+z the front, rotated by yaw) on a level stone plinth: coursed walls, a framed
-## door (lintel, jambs, plank leaf with a strap, step), timber framing on every wall, windows (_window), a thick roof
-## with eaves, under-boarding, fascia and ridge tiles, and a chimney with a drip course, a cap and pots.
-## `o`: roof, glow (windows lit), open (a forge, a stable: no front wall), door_w.
-static func _house(k: OssKit, base: Vector3, yaw: float, size: Vector2, h: float, o: Dictionary) -> void:
-	_mats()
-	var b := Basis(Vector3.UP, yaw)
-	var w := size.x
-	var d := size.y
-	var t := 0.34
-	var wall := "r37_wall"
-	var roof: String = o.get("roof", "slate")
-	var dw := float(o.get("door_w", 1.4))
-	var dh := float(o.get("door_h", 2.4))            # the door's head (design metres over the foot)
-	var big := float(o.get("s", 1.0)) > 1.01         # the scale pilot: the floor slab is the floor, and steps reach it
-	var open := bool(o.get("open", false))
-	k.box("stone", base + b * Vector3(0, -0.5, 0), Vector3(w + 0.7, 1.4, d + 0.7), b, true, 0.78)
-	var y0 := 0.66 if big else 0.9                   # scaled, the slot between the floor and the wall's foot would show: the wall stands on the floor
-	var wh := h - y0 + 0.2
-	k.box(wall, base + b * Vector3(0, y0 + wh * 0.5, -d * 0.5 + t * 0.5), Vector3(w, wh, t), b, true, 0.9)
-	k.box(wall, base + b * Vector3(-w * 0.5 + t * 0.5, y0 + wh * 0.5, 0), Vector3(t, wh, d), b, true, 0.9)
-	k.box(wall, base + b * Vector3(w * 0.5 - t * 0.5, y0 + wh * 0.5, 0), Vector3(t, wh, d), b, true, 0.9)
-	k.box("stone", base + b * Vector3(0, 0.6, 0), Vector3(w + 0.3, 0.12, d + 0.3), b, big, 0.8)
-	if open:
-		if big:                                       # three full-width steps up to the floor (each under the nav's 0.32 m)
-			for i in 3:
-				k.box("stone", base + b * Vector3(0, 0.165 * float(i + 1) - 0.4, d * 0.5 + 0.325 + 0.45 * float(2 - i)), Vector3(w + 0.3, 0.8, 0.45), b, true, 0.85)
-		for sx: float in [-1.0, 1.0]:
-			k.box("r37_board", base + b * Vector3(sx * (w * 0.5 - 0.2), h * 0.5 + 0.5, d * 0.5 - 0.2), Vector3(0.36, h, 0.36), b, true, 0.8)
-		k.box("r37_board", base + b * Vector3(0, h - 0.1, d * 0.5 - 0.2), Vector3(w, 0.34, 0.34), b, false, 0.8)
-		for sx: float in [-1.0, 1.0]:
-			k.box("r37_board", base + b * Vector3(sx * (w * 0.5 - 0.9), h - 0.6, d * 0.5 - 0.2), Vector3(0.16, 1.1, 0.16), b * Basis(Vector3(0, 0, 1), sx * 0.7), false, 0.8)
-	else:
-		var seg := (w - dw) * 0.5
-		for sx: float in [-1.0, 1.0]:
-			k.box(wall, base + b * Vector3(sx * (dw * 0.5 + seg * 0.5), y0 + wh * 0.5, d * 0.5 - t * 0.5), Vector3(seg, wh, t), b, true, 0.9)
-		k.box(wall, base + b * Vector3(0, dh + (h + 0.2 - dh) * 0.5 + 0.1, d * 0.5 - t * 0.5), Vector3(dw + 0.3, h - dh + 0.2, t), b, true, 0.9)
-		for sx: float in [-1.0, 1.0]:
-			k.box("r37_board", base + b * Vector3(sx * (dw * 0.5 + 0.08), (dh + 0.8) * 0.5, d * 0.5 + 0.03), Vector3(0.16, dh - 0.1, 0.14), b, false, 0.85)
-		k.box("r37_board", base + b * Vector3(0, dh, d * 0.5 + 0.03), Vector3(dw + 0.4, 0.18, 0.16), b, false, 0.85)
-		k.box("stone", base + b * Vector3(0, dh + 0.15, d * 0.5 + 0.04), Vector3(dw + 0.7, 0.16, 0.26), b, false, 0.85)
-		k.box("r37_board", base + b * Vector3(-dw * 0.25, (dh - 0.1) * 0.5, d * 0.5 - 0.18), Vector3(dw * 0.5, dh - 0.1, 0.08), b * Basis(Vector3.UP, -1.0), false, 0.65)
-		k.box("iron", base + b * Vector3(-dw * 0.25, dh - 0.5, d * 0.5 - 0.12), Vector3(dw * 0.46, 0.08, 0.04), b * Basis(Vector3.UP, -1.0), false, 0.7)
-		# two low risers up to the door (each a body's step high: the people's nav climbs 0.32 m at most)
-		k.box("stone", base + b * Vector3(0, 0.33, d * 0.5 + 0.35), Vector3(dw + 0.5, 0.28, 0.7), b, true, 0.85)
-		k.box("stone", base + b * Vector3(0, -0.06, d * 0.5 + 1.0), Vector3(dw + 0.9, 0.68, 0.6), b, true, 0.85)
-		if big:                                   # scaled, the lowest riser is too tall for a body's step: one more under it
-			k.box("stone", base + b * Vector3(0, -0.2, d * 0.5 + 1.6), Vector3(dw + 1.3, 0.68, 0.6), b, true, 0.85)
-	for x: float in [-w * 0.5, w * 0.5]:
-		for z: float in [-d * 0.5, d * 0.5]:
-			k.box("r37_board", base + b * Vector3(x, h * 0.5 + 0.3, z), Vector3(0.3, h + 0.2, 0.3), b, false, 0.8)
-	for z: float in [-d * 0.5 - 0.02, d * 0.5 + 0.02]:
-		k.box("r37_board", base + b * Vector3(0, h + 0.05, z), Vector3(w + 0.3, 0.26, 0.2), b, false, 0.8)
-		k.box("r37_board", base + b * Vector3(0, dh - 0.2, z), Vector3(w, 0.16, 0.14), b, false, 0.75)
-	for x: float in [-w * 0.5 - 0.02, w * 0.5 + 0.02]:
-		k.box("r37_board", base + b * Vector3(x, h + 0.05, 0), Vector3(0.2, 0.26, d + 0.3), b, false, 0.8)
-		k.box("r37_board", base + b * Vector3(x, dh - 0.2, 0), Vector3(0.14, 0.16, d), b, false, 0.75)
-		for s: float in [-1.0, 1.0]:
-			k.box("r37_board", base + b * Vector3(x, 1.9, s * d * 0.28), Vector3(0.12, 0.14, 2.0), b * Basis(Vector3.RIGHT, s * 0.7), false, 0.75)
-	var nglow := int(o.get("glow", 0))
-	if not open:
-		var span := w * 0.5 - dw * 0.5 - 1.0
-		if span > 0.9:
-			var xs: Array[float] = [-(dw * 0.5 + span * 0.55), dw * 0.5 + span * 0.55]
-			for i in xs.size():
-				_window(k, base, b, xs[i], 1.9 + (dh - 2.4) * 0.4, d * 0.5 + 0.02, i < nglow or nglow >= 2)
-	var pitch := deg_to_rad(38.0)
-	var run := d * 0.5 + 0.7
-	var slope_len := run / cos(pitch)
-	var rise := run * tan(pitch)
-	for s: float in [-1.0, 1.0]:
-		var c := b * Vector3(0, h + rise * 0.5 + 0.05, s * (d * 0.25 + 0.3))
-		var rb := b * Basis(Vector3.RIGHT, s * pitch)
-		k.box(roof, base + c, Vector3(w + 1.2, 0.34, slope_len), rb, false, 0.85)
-		k.box("r37_board", base + c + rb * Vector3(0, -0.2, 0), Vector3(w + 1.0, 0.14, slope_len - 0.1), rb, false, 0.75)
-		k.box("r37_board", base + c + rb * Vector3(0, 0.0, slope_len * 0.5), Vector3(w + 1.3, 0.22, 0.14), rb, false, 0.8)
-	for i in int(w / 0.8):
-		k.box("stone", base + b * Vector3(-w * 0.5 + 0.4 + 0.8 * float(i), h + rise + 0.16, 0), Vector3(0.7, 0.26, 0.5), b, false, 0.85)
-	for j in (int(rise / 0.5) if big else 4):                # scaled, the gable is stepped all the way up under the roof (the four courses left its top open)
-		var hw := (d - 0.6) * (1.0 - float(j) / 4.2) if not big else maxf(2.0 * (run - 0.5 * float(j + 1) / tan(pitch)) - 0.5, 0.4)
-		for sx: float in [-1.0, 1.0]:
-			k.box(wall, base + b * Vector3(sx * (w * 0.5 - t * 0.5), h + 0.3 + 0.5 * float(j), 0), Vector3(t, 0.5, hw), b, false, 0.9)
-	var cx := w * 0.3
-	var cz := -d * 0.18
-	if not open:
-		cz = -d * 0.5 + t + 0.35             # the stack stands on the back wall, over the hearth
-		Hearth.surround(k, base, b, w, d, h, t, dw, cx, dh)
-	k.box("stone", base + b * Vector3(cx, h + rise * 0.6, cz), Vector3(1.1, rise * 1.5 + 1.4, 1.1 if open else 0.7), b, true, 0.8)
-	k.box("stone", base + b * Vector3(cx, h + rise * 1.35 + 0.6, cz), Vector3(1.4, 0.2, 1.4), b, false, 0.85)
-	for sx: float in [-0.25, 0.25]:
-		k.box("ruin", base + b * Vector3(cx + sx, h + rise * 1.35 + 0.95, cz), Vector3(0.3, 0.5, 0.3), b, false, 0.7)
 
 
 ## The rooms' furniture (art/models/props: modelled, one mesh per material set per room), in the house's own frame (design
@@ -445,13 +319,19 @@ static func _building(host: Node3D, space: PhysicsDirectSpaceState3D, id: String
 		for iz in 5:
 			lo = minf(lo, _g(space, rc.position.x + rc.size.x * ix * 0.25, rc.position.y + rc.size.y * iz * 0.25))
 	var at := Vector3(d.at.x, lo, d.at.y)
+	var b := Basis(Vector3.UP, float(d.yaw))
+	# the building (tools/blender/props_w2/weirford_houses.py, at design size: the scale pilot's `s` about its foot); its
+	# collision is the old house's solids (plinth, floor, walls, steps, stack, hearth breast), its windows glow (dark: lit 0)
+	var m := W2.place(host, "weirford_%s.glb" % id, Transform3D(b, at), {"name": "Bld_%s_model" % id, "scale": Vector3.ONE * s, "lod": [70.0, 190.0]})
+	if m != null:
+		for n in m.find_children("*WinDark*", "MeshInstance3D", true, false):
+			(n as MeshInstance3D).set_instance_shader_parameter(&"lit", 0.0)
 	var k := _kit()
-	k.at(at, s)
-	_house(k, at, float(d.yaw), d.size, float(d.h), d)
-	k.at(at, 1.0)
+	_occluders(k, at, b, d, s)
 	_furnish(host, k, id, at, float(d.yaw), s)
 	_dress_room(host, k, id, at, d, s)
 	k.commit(host, "Bld_" + id)
+	_smoke(host, id, at, b, d, s)
 	if not bool(d.get("open", false)) and float(d.h) > 0.0:
 		var t := 0.34
 		var hh := (float(d.h) - 0.66) * 0.5
@@ -460,13 +340,49 @@ static func _building(host: Node3D, space: PhysicsDirectSpaceState3D, id: String
 			Hearth.fire(host, at, Basis(Vector3.UP, float(d.yaw)), float(d.size.y), t, float(d.size.x) * 0.3, "bld_" + id, s)
 			_window_trails(host, id, at, float(d.yaw), d)
 	elif int(d.get("glow", 0)) > 0:
-		var b := Basis(Vector3.UP, float(d.yaw))
 		var mouth := at + b * (Vector3(0.0, 1.2, float(d.size.y) * 0.5 + 0.5) * s)
 		Interiors.shaft(host, "OpenTrail_%s" % id, mouth, b * Vector3(0.0, -0.2, 1.0), Color(1.0, 0.42, 0.14), 1.5 * s, 11.0, 38.0)
 	return at
 
 
-## Cones out of the lit panes and the door, aimed down the front face (local +z). Same openings as _house.
+## The walls hide what is behind them (occlusion culling, as the kit's solid walls did): their boxes, in the world.
+static func _occluders(k: OssKit, at: Vector3, b: Basis, d: Dictionary, s: float) -> void:
+	var w := float(d.size.x)
+	var dp := float(d.size.y)
+	var y0 := 0.66
+	var y1 := float(d.h) + 0.2
+	var t := 0.34
+	var ym := (y0 + y1) * 0.5
+	var hy := (y1 - y0) * 0.5
+	for box: Array in [[Vector3(0.0, ym, -dp * 0.5 + t * 0.5), Vector3(w * 0.5, hy, t * 0.5)],
+			[Vector3(-w * 0.5 + t * 0.5, ym, 0.0), Vector3(t * 0.5, hy, dp * 0.5)], [Vector3(w * 0.5 - t * 0.5, ym, 0.0), Vector3(t * 0.5, hy, dp * 0.5)]]:
+		k.solids.append([at + b * ((box[0] as Vector3) * s), b, (box[1] as Vector3) * s])
+
+
+## The chimney's pot top in the house's design frame (weirford_houses.py chimney(): x 0.3 w, over the hearth on the back wall,
+## or mid-roof over an open forge), where the smoke rises. The stables have no fire.
+static func chimney(d: Dictionary) -> Vector3:
+	var w := float(d.size.x)
+	var dp := float(d.size.y)
+	var rise := (dp * 0.5 + 0.7) * tan(deg_to_rad(38.0))
+	var z := (-(dp * 0.5 - 0.34 - 0.35)) if not bool(d.get("open", false)) else -dp * 0.18
+	return Vector3(w * 0.3, float(d.h) + rise * 1.35 + 1.2, z)
+
+
+static func _smoke(host: Node3D, id: String, at: Vector3, b: Basis, d: Dictionary, s: float) -> void:
+	if int(d.get("glow", 0)) <= 0:
+		return
+	var em := Vfx.emitter(Color(0.32, 0.32, 0.36, 0.35), {"count": 12, "life": 5.0, "speed": Vector2(0.3, 0.6), "size": 0.7 * s, "gravity": -0.12, "radius": 0.12 * s, "additive": false, "spread": 12.0})
+	if em == null:
+		return
+	em.name = "ChimneySmoke"
+	host.add_child(em)
+	em.global_position = at + b * (chimney(d) * s)
+	em.emitting = true
+
+
+## Cones out of the lit panes and the door, aimed down the front face (local +z). Same openings as the model's
+## (weirford_houses.py windows()).
 static func _window_trails(host: Node3D, id: String, at: Vector3, yaw: float, d: Dictionary) -> void:
 	var b := Basis(Vector3.UP, yaw)
 	var w := float(d.size.x)
