@@ -247,7 +247,7 @@ func _glints() -> void:
 				var dd := (q.x - px) * (q.x - px) + (q.z - pz) * (q.z - pz)
 				if dd < best:
 					best = dd
-					col = Reg.colour(int(Reg.kind[i]))
+					col = Reg.row_colour(i)
 					streak = 1.0 - sqrt(dd) / 8.0
 			var shimmer := 0.65 + 0.35 * sin(t * 1.3 + h * 40.0)
 			var a := _wet * fade * (0.1 + 0.28 * streak) * shimmer * (1.0 - Reg.indoor)

@@ -99,7 +99,7 @@ func _process(delta: float) -> void:
 		var fright := clampf((speed - 4.5) / 3.0, 0.0, 1.0) * (1.0 - smoothstep(3.0, 9.0, d))
 		_scatter[s] = move_toward(_scatter[s], fright, delta * (3.0 if fright > _scatter[s] else 0.35))
 		var cold := int(Reg.kind[r]) == Reg.Kind.MYSTERY
-		var col := Reg.colour(int(Reg.kind[r])).lerp(Color(1, 1, 1), 0.45)
+		var col := Reg.row_colour(r).lerp(Color(1, 1, 1), 0.45)
 		var vis := smoothstep(RANGE, RANGE * 0.6, d)
 		for m in PER_SRC:
 			var ph := float(m) * 0.9 + float(s) * 1.7

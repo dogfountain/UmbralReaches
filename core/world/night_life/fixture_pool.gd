@@ -108,7 +108,7 @@ func _assign(active: int) -> void:
 		for i in POOL_N:
 			if _row[i] == -1:
 				_row[i] = r
-				_lights[i].light_color = Reg.colour(int(Reg.kind[r]))
+				_lights[i].light_color = Reg.row_colour(r)
 				_lights[i].omni_range = _range(int(Reg.kind[r]))
 				_lights[i].global_position = Reg.pos[r]
 				break
