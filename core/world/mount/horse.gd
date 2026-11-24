@@ -425,6 +425,8 @@ func drive(p: Player, wish: Vector3, sprint: bool, dt: float) -> void:
 		# the barrel under the rider, in the coat's space (origin at the pelvis): its half width, its
 		# centre below the seat, its half length
 		vis.set("saddle", Vector3(float(_d.bw) * 1.05, float(_d.bc) - float(_d.seat) - 0.02 + SINK, float(_d.bl) * 1.05))
+	if vis and "ride_gait" in vis:
+		_seat_clock(vis, _phase)
 	if vis and "ride_lean" in vis:
 		vis.set("ride_lean", _rs.y)
 	if vis and "ride_roll" in vis:
@@ -669,6 +671,8 @@ func _place_rider(dt: float, ph: float) -> void:
 	_ride_follow(dt, ph)
 	if _vis == null or not is_instance_valid(_vis):
 		return
+	if "ride_gait" in _vis:
+		_seat_clock(_vis, ph)
 	var xf := _rig.global_transform
 	var yaw := atan2(xf.basis.z.x, xf.basis.z.z)        # Basis(UP, a).z = (sin a, 0, cos a): the negated form was a + PI (the rider faced the tail)
 	_vis.global_position = xf.origin + xf.basis * Vector3(0.0, _seat_lift(), -0.04 * _scale())          # the saddle tilts with the body
@@ -732,9 +736,16 @@ func _near_camera() -> bool:
 	return cam == null or cam.global_position.distance_squared_to(global_position) < 110.0 * 110.0
 
 
+## The rider's seat clips (the wanderer on clips) follow the horse's gait and stride phase.
+func _seat_clock(v: Node3D, ph: float) -> void:
+	v.set("ride_gait", _rig.gait_index(speed))
+	v.set("ride_phase", fposmod(ph / TAU, 1.0))
+
+
 func _write(ph := NAN, dt := 0.0) -> void:
 	if _rig == null:
 		return
+	_rig.ik_on = rider != null                      # hoof IK probes the ground under a ridden horse only (4 rays a tick)
 	if is_nan(ph):
 		ph = _phase
 	_rig.air = 1.0 if _air else 0.0
