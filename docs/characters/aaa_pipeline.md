@@ -113,3 +113,19 @@ drawn from the body's own MakeHuman head; the move is straight back, not along n
 may return a move (n, 3) or a (D, V) pair. aaa_char.py hooks: GROUND, gear_binders (may add Prop_ bones with
 skeleton.add_extra), after_bind, NODE_NAMES (the Bulwark's shield exports as the node Kin_shield_hand_l on bone
 Prop_shield, its socket "shield"). Strips: `tools/foe_reel.tscn -- --kind=<kind>`.
+
+Night and finish pass (24 Nov):
+- Metal: aaa_mats' forged and iron materials carry an AAA_METAL mask node (steel ~0.9, rust in the recesses lower,
+  worn edges up to 1). The kit's bake (live_kit._bake_metal) wires it to emission for one EMIT bake and packs it into
+  the ORM's blue, which the grunt shader reads as METALLIC. Forged plate is fine peening (voronoi ~230), shallow dents,
+  bright worn edges (pointiness) and rust in the recesses, not coarse hammering.
+- Skin: live_kit.high writes the point attribute "aaa_region" on the high (knuckles, brow, neck, elbows, knees, hands).
+  The skin materials scale a pore and fine-wrinkle bump by it, break up the roughness, and add faint veins and mottling,
+  all baked into the body maps.
+- Plate structure: live_kit.rolled_edge puts a rolled rim along every open edge of a plate, with rivets set in from it.
+  The Bulwark's rims are a part of their own (no subdivision), its mace a forged flanged head with a leather grip and a
+  pommel, its boots modelled (sliced along the foot) with forged toe caps.
+- Cloth: grunt_pbr_2s draws both faces; a back face is lifted (AO eased) and thin cloth takes BACKLIGHT, so a robe's
+  inside reads as cloth.
+- Review in game light: tools/foe_reel.tscn -- --kind=<kind> --night (the Realm's Environment and Moon), run through
+  tools/run_capture.sh; --close=<bone> for a fist or a face.

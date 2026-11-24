@@ -351,8 +351,17 @@ func _dress_shared(kind: StringName) -> Array[MeshInstance3D]:
 	return shaded
 
 
+## One grunt-shader material per (glb material, kind), shared by every foe of the kind: a camp spawning and losing foes all
+## night makes no new materials (each foe's variation is its instance uniforms: pulse_phase, hit_flash, glint, dissolve).
+static var _shared_mats := {}
+
+
 func _shared_shader(sm: BaseMaterial3D, kind: StringName) -> ShaderMaterial:
+	var key := "%d:%s" % [sm.get_instance_id(), kind]
+	if _shared_mats.has(key):
+		return _shared_mats[key]
 	var m := ShaderMaterial.new()
+	_shared_mats[key] = m
 	# two-sided cloth (the glb's double-sided gear) keeps both faces: culled, a robe's far side showed through it
 	m.shader = SHADER_2S if sm.cull_mode == BaseMaterial3D.CULL_DISABLED else GruntModel.SHADER
 	m.set_shader_parameter("albedo_tex", sm.albedo_texture)

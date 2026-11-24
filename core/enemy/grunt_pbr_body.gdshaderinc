@@ -72,6 +72,14 @@ void fragment() {
 	SPECULAR *= 1.0 - dust_m * 0.6;
 
 	ALBEDO = cl_lift(ALBEDO);   // r38: skin, bone and cloth read under moonlight
+#ifdef AAA_TWO_SIDED
+	// thin cloth (grunt_pbr_2s): light comes through it, and its inside is the same cloth a shade darker, not a black hole
+	BACKLIGHT = ALBEDO * 0.45;
+	if (!FRONT_FACING) {
+		ALBEDO *= 0.85;
+		AO = mix(AO, 1.0, 0.6);
+	}
+#endif
 	float d = cl_noise(opos * 9.0) * 0.7 + cl_noise(opos * 23.0) * 0.3;
 	ALPHA = 1.0;
 	ALPHA_SCISSOR_THRESHOLD = 0.5;

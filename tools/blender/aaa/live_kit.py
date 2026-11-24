@@ -146,8 +146,34 @@ def high(prefix, starve=1.0, skin=1.0, extra=None):
             D += e
     me.vertices.foreach_set("co", (P + N * D[:, None] + V).ravel())
     me.update()
+    skin_regions(hi, P, J)
     hi.hide_render = False
     return hi
+
+
+def skin_regions(obj, P, J):
+    """Writes the point attribute "aaa_region" (0..1) on the high: where skin bunches and is worked (knuckles, brow,
+    the neck's folds, elbows, knees, palms), so the skin material's pores and fine wrinkles run stronger there."""
+    def g(c, s):
+        return np.exp(-(np.linalg.norm(P - np.asarray(c), axis=1) / s) ** 2)
+    R = np.zeros(len(P))
+    for sd in ("l", "r"):
+        for f in range(1, 6):
+            for seg in (2, 3):
+                k = "%s-finger-%d-%d" % (sd, f, seg)
+                if k in J:
+                    R += g(J[k], 0.012)
+        for k, s_ in ((sd + "-elbow", 0.035), (sd + "-knee", 0.04), (sd + "-hand", 0.04)):
+            if k in J:
+                R += 0.7 * g(J[k], s_)
+    ez = J["l-eye"][2]
+    R += g((0.0, J["l-eye"][1] - 0.01, ez + 0.035), 0.035)              # the brow
+    R += 0.8 * g(J["neck"], 0.06)
+    R = np.clip(R, 0.0, 1.0)
+    at = obj.data.color_attributes.get("aaa_region") or obj.data.color_attributes.new("aaa_region", "FLOAT_COLOR", "POINT")
+    cols = np.repeat(R[:, None], 4, axis=1)
+    cols[:, 3] = 1.0
+    at.data.foreach_set("color", cols.astype(np.float32).ravel())
 
 # ------------------------------------------------------------------------------------------------------------ features
 
@@ -1028,6 +1054,76 @@ def sleeve(name, prefix, side, reach=0.75, slack=0.012, flare=0.06, sag=0.03, se
     return o
 
 
+def rolled_edge(name, plate, r=0.0035, rivet_every=0.045, rivet_r=0.0055, inset=0.014, lift=0.0):
+    """A forged plate's rolled rim and its rivets: a tube along every open edge of `plate` (the boundary loops of its
+    shell, before its solidify) and a domed rivet every `rivet_every` metres, `inset` in from the rim on the plate's face.
+    Returns the new object (join it with the plate's family)."""
+    me = plate.data
+    bm0 = bmesh.new()
+    bm0.from_mesh(me)
+    bm0.normal_update()
+    edges = [e for e in bm0.edges if e.is_boundary]
+    seen = set()
+    loops = []
+    for e0 in edges:
+        if e0 in seen:
+            continue
+        seen.add(e0)
+        chain = [e0.verts[0], e0.verts[1]]
+        grow = True
+        while grow:
+            grow = False
+            v = chain[-1]
+            for e in v.link_edges:
+                if e.is_boundary and e not in seen:
+                    seen.add(e)
+                    w = e.other_vert(v)
+                    if w is chain[0]:
+                        break
+                    chain.append(w)
+                    grow = True
+                    break
+        if len(chain) > 4:
+            loops.append(chain)
+    mw = plate.matrix_world
+    paths = []
+    rivets = []
+    for chain in loops:
+        pts, last = [], None
+        for v in chain + [chain[0]]:                       # a point every ~1.4 cm (the rim is round, not every vertex)
+            q = mw @ (v.co + v.normal * (r * 0.6 + lift))
+            if last is None or (q - last).length > 0.014 or v is chain[0]:
+                pts.append(q)
+                last = q
+        if len(pts) < 4:
+            continue
+        paths.append((pts, [r] * len(pts), 0.15))
+        ctr = sum((v.co for v in chain), Vector()) / len(chain)
+        acc = 0.0
+        for i in range(1, len(chain)):
+            acc += (chain[i].co - chain[i - 1].co).length
+            if acc >= rivet_every:
+                acc = 0.0
+                v = chain[i]
+                inward = (ctr - v.co)
+                inward = (inward - v.normal * inward.dot(v.normal)).normalized() if inward.length > 1e-4 else Vector()
+                rivets.append((mw @ (v.co + inward * inset + v.normal * (0.001 + lift)), v.normal.copy()))
+    bm0.free()
+    o = tube(name, paths, segs=5)
+    bm = bmesh.new()
+    bm.from_mesh(o.data)
+    for c, nrm in rivets:
+        m = bmesh.ops.create_uvsphere(bm, u_segments=6, v_segments=4, radius=rivet_r)
+        for v in m["verts"]:
+            q = v.co.copy()
+            v.co = c + q * 1.0 + nrm * (q.dot(nrm) * -0.45)      # a low dome
+    bm.to_mesh(o.data)
+    bm.free()
+    for p_ in o.data.polygons:
+        p_.use_smooth = True
+    return o
+
+
 def relax_edges(name, passes=6, factor=0.6):
     """Rounds a torn garment's open edges (the faces a tear removed leave a staircase): its boundary vertices smoothed
     along the boundary only, so a hem reads as ragged cloth, not pixels."""
@@ -1325,11 +1421,64 @@ def bake(out_dir, stem, pairs, size, cage=0.012, ray=0.04):
     o[0::4] = ao[0::4]
     o[1::4] = ro[0::4]
     o[3::4] = 1.0
+    me = _bake_metal(out_dir, stem, pairs, size, cage, ray)
+    if me is not None:
+        o[2::4] = me[0::4]
     im = bpy.data.images.new("BK_" + stem + "_orm", size, size, alpha=False, is_data=True)
     im.pixels.foreach_set(o)
     im.filepath_raw = os.path.join(out_dir, stem + "_orm.png")
     im.file_format = "PNG"
     im.save()
+
+
+def _bake_metal(out_dir, stem, pairs, size, cage, ray):
+    """The metallic mask: each source material's AAA_METAL node (aaa_mats: forged steel ~0.9, rust lower, worn edges up to
+    1; iron 0.85) wired to its emission for one EMIT bake, everything else black, then unwired. None when no source
+    carries metal (the ORM's blue stays 0)."""
+    mats = {m for src, _ in pairs for m in bpy.data.objects[src].data.materials if m}
+    if not any(m.node_tree and m.node_tree.nodes.get("AAA_METAL") for m in mats):
+        return None
+    scn = bpy.context.scene
+    saved = []
+    for m in mats:
+        nt = m.node_tree
+        b = next((n for n in nt.nodes if n.type == "BSDF_PRINCIPLED"), None)
+        if b is None:
+            continue
+        saved.append((m, b, tuple(b.inputs["Emission Color"].default_value), b.inputs["Emission Strength"].default_value))
+        node = nt.nodes.get("AAA_METAL")
+        b.inputs["Emission Strength"].default_value = 1.0
+        if node is not None:
+            nt.links.new(node.outputs[0], b.inputs["Emission Color"])
+        else:
+            b.inputs["Emission Color"].default_value = (0, 0, 0, 1)
+    im = bpy.data.images.get("BK_" + stem + "_metal")
+    if im:
+        bpy.data.images.remove(im)
+    im = bpy.data.images.new("BK_" + stem + "_metal", size, size, alpha=False, is_data=True)
+    mat = _bake_target("BKM_" + stem + "_metal", im)
+    scn.cycles.samples = 1
+    for i, (src, tgt) in enumerate(pairs):
+        go = bpy.data.objects[tgt]
+        go.data.materials.clear()
+        go.data.materials.append(mat)
+        for x in bpy.context.selected_objects:
+            x.select_set(False)
+        bpy.data.objects[src].select_set(True)
+        go.select_set(True)
+        bpy.context.view_layer.objects.active = go
+        bpy.ops.object.bake(type="EMIT", use_selected_to_active=True, cage_extrusion=cage, max_ray_distance=ray, margin=8,
+                            use_clear=(i == 0))
+    path = os.path.join(out_dir, "%s_metal.png" % stem)
+    im.filepath_raw = path
+    im.file_format = "PNG"
+    im.save()
+    for m, b, col, st in saved:
+        for lk in list(b.inputs["Emission Color"].links):
+            m.node_tree.links.remove(lk)
+        b.inputs["Emission Color"].default_value = col
+        b.inputs["Emission Strength"].default_value = st
+    return _px(path)
 
 
 def _px(path):

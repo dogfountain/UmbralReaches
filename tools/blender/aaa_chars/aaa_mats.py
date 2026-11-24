@@ -34,7 +34,7 @@ def make(kind, tone=None):
     dark, light, scale, rough, cav, sss = KINDS[kind]
     if tone:
         dark, light = tone
-    name = "AAA_%s_%d_%d" % (kind, int(dark[0] * 1000), int(light[0] * 1000))
+    name = "AAA3_%s_%d_%d" % (kind, int(dark[0] * 1000), int(light[0] * 1000))   # v3: metal masks, skin detail
     m = bpy.data.materials.get(name)
     if m:
         return m
@@ -74,12 +74,16 @@ def make(kind, tone=None):
     b.inputs["Roughness"].default_value = rough
     if kind in ("iron", "forged"):
         b.inputs["Metallic"].default_value = 0.85
+    if kind == "iron":
+        _metal_const(nt, b, 0.85)
     if kind == "forged":
         _forged_extras(nt, b, col)
     if kind == "ivory":
         _ivory_extras(nt, b, col)
     if kind == "wet_skin":
         _mottle(nt, b, col)
+    if kind in ("skin", "wet_skin"):
+        _skin_detail(nt, b, 0.5 if kind == "skin" else 0.2)
     if sss:
         b.inputs["Subsurface Weight"].default_value = sss
         b.inputs["Subsurface Radius"].default_value = (0.4, 0.2, 0.15)
@@ -88,42 +92,174 @@ def make(kind, tone=None):
 
 
 def _forged_extras(nt, b, col):
-    """Hammered dents (voronoi cells, a few deep dings) as a bump, worn bright steel on the convex edges."""
+    """Forged plate: fine peening (small hammer facets, not rock), a few shallow dents, worn bright steel on the convex
+    edges (pointiness), rust in the recesses (short AO, broken by noise); its metallic mask on a node named AAA_METAL
+    (the kit bakes it into the ORM's blue: steel 0.9, edges brighter, rust low)."""
     tc = nt.nodes.new("ShaderNodeTexCoord")
     vo = nt.nodes.new("ShaderNodeTexVoronoi")
-    vo.inputs["Scale"].default_value = 55.0
+    vo.inputs["Scale"].default_value = 230.0
     vo.feature = "SMOOTH_F1" if "SMOOTH_F1" in [i.identifier for i in vo.bl_rna.properties["feature"].enum_items] else "F1"
     nt.links.new(tc.outputs["Object"], vo.inputs["Vector"])
     dn = nt.nodes.new("ShaderNodeTexNoise")
-    dn.inputs["Scale"].default_value = 9.0
-    dn.inputs["Detail"].default_value = 4
+    dn.inputs["Scale"].default_value = 7.0
+    dn.inputs["Detail"].default_value = 3
     nt.links.new(tc.outputs["Object"], dn.inputs["Vector"])
-    dg = nt.nodes.new("ShaderNodeMapRange")
-    dg.inputs["From Min"].default_value = 0.62
-    dg.inputs["From Max"].default_value = 0.75
-    dg.inputs["To Min"].default_value = 0.0
-    dg.inputs["To Max"].default_value = -1.0
-    nt.links.new(dn.outputs["Fac"], dg.inputs["Value"])
     h = nt.nodes.new("ShaderNodeMath")
-    h.operation = "ADD"
-    nt.links.new(vo.outputs["Distance"], h.inputs[0])
-    nt.links.new(dg.outputs["Result"], h.inputs[1])
+    h.operation = "MULTIPLY_ADD"
+    nt.links.new(dn.outputs["Fac"], h.inputs[0])
+    h.inputs[1].default_value = 3.0
+    nt.links.new(vo.outputs["Distance"], h.inputs[2])
     bump = nt.nodes.new("ShaderNodeBump")
-    bump.inputs["Strength"].default_value = 0.8
-    bump.inputs["Distance"].default_value = 0.006
+    bump.inputs["Strength"].default_value = 0.22
+    bump.inputs["Distance"].default_value = 0.0012
     nt.links.new(h.outputs["Value"], bump.inputs["Height"])
     nt.links.new(bump.outputs["Normal"], b.inputs["Normal"])
     geo = nt.nodes.new("ShaderNodeNewGeometry")
     edge = nt.nodes.new("ShaderNodeMapRange")
-    edge.inputs["From Min"].default_value = 0.53
-    edge.inputs["From Max"].default_value = 0.6
+    edge.inputs["From Min"].default_value = 0.52
+    edge.inputs["From Max"].default_value = 0.58
     nt.links.new(geo.outputs["Pointiness"], edge.inputs["Value"])
+    ao = nt.nodes.new("ShaderNodeAmbientOcclusion")
+    ao.inputs["Distance"].default_value = 0.02
+    rn = nt.nodes.new("ShaderNodeTexNoise")
+    rn.inputs["Scale"].default_value = 18.0
+    rn.inputs["Detail"].default_value = 6
+    nt.links.new(tc.outputs["Object"], rn.inputs["Vector"])
+    inv = nt.nodes.new("ShaderNodeMath")
+    inv.operation = "SUBTRACT"
+    inv.inputs[0].default_value = 1.0
+    nt.links.new(ao.outputs["AO"], inv.inputs[1])
+    rmul = nt.nodes.new("ShaderNodeMath")
+    rmul.operation = "MULTIPLY"
+    nt.links.new(inv.outputs["Value"], rmul.inputs[0])
+    nt.links.new(rn.outputs["Fac"], rmul.inputs[1])
+    rust = nt.nodes.new("ShaderNodeMapRange")
+    rust.inputs["From Min"].default_value = 0.12
+    rust.inputs["From Max"].default_value = 0.3
+    nt.links.new(rmul.outputs["Value"], rust.inputs["Value"])
     mix = nt.nodes.new("ShaderNodeMix")
     mix.data_type = "RGBA"
     mix.inputs[7].default_value = (0.42, 0.41, 0.39, 1)
     nt.links.new(edge.outputs["Result"], mix.inputs["Factor"])
     nt.links.new(col, mix.inputs[6])
-    nt.links.new(mix.outputs[2], b.inputs["Base Color"])
+    mr = nt.nodes.new("ShaderNodeMix")
+    mr.data_type = "RGBA"
+    mr.inputs[7].default_value = (0.16, 0.07, 0.03, 1)
+    nt.links.new(rust.outputs["Result"], mr.inputs["Factor"])
+    nt.links.new(mix.outputs[2], mr.inputs[6])
+    nt.links.new(mr.outputs[2], b.inputs["Base Color"])
+    rg = nt.nodes.new("ShaderNodeMapRange")                  # rough where rusted, polished where worn
+    rg.inputs["To Min"].default_value = 0.45
+    rg.inputs["To Max"].default_value = 0.85
+    nt.links.new(rust.outputs["Result"], rg.inputs["Value"])
+    nt.links.new(rg.outputs["Result"], b.inputs["Roughness"])
+    met = nt.nodes.new("ShaderNodeMath")                     # 0.9 steel, rust down to ~0.35, worn edges up to 1
+    met.operation = "MULTIPLY_ADD"
+    nt.links.new(rust.outputs["Result"], met.inputs[0])
+    met.inputs[1].default_value = -0.55
+    met.inputs[2].default_value = 0.9
+    met2 = nt.nodes.new("ShaderNodeMath")
+    met2.operation = "MULTIPLY_ADD"
+    met2.use_clamp = True
+    nt.links.new(edge.outputs["Result"], met2.inputs[0])
+    met2.inputs[1].default_value = 0.1
+    nt.links.new(met.outputs["Value"], met2.inputs[2])
+    met2.name = met2.label = "AAA_METAL"
+    nt.links.new(met2.outputs["Value"], b.inputs["Metallic"])
+
+
+def _metal_const(nt, b, v):
+    n = nt.nodes.new("ShaderNodeValue")
+    n.outputs[0].default_value = v
+    n.name = n.label = "AAA_METAL"
+    nt.links.new(n.outputs[0], b.inputs["Metallic"])
+
+
+def _skin_detail(nt, b, mottle=0.5):
+    """Skin that holds up at 2 m: pores (fine voronoi) and fine wrinkles (a distorted wave) as a bump whose strength
+    follows the body's "aaa_region" attribute (live_kit.high writes it: knuckles, brow, neck, elbows, knees more);
+    roughness broken up; the albedo mottled, veins faint and blue-dark, creases a little darker."""
+    src = b.inputs["Base Color"].links[0].from_socket if b.inputs["Base Color"].links else None
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    reg = nt.nodes.new("ShaderNodeAttribute")
+    reg.attribute_name = "aaa_region"
+    st = nt.nodes.new("ShaderNodeMath")
+    st.operation = "MULTIPLY_ADD"
+    nt.links.new(reg.outputs["Fac"], st.inputs[0])
+    st.inputs[1].default_value = 0.55
+    st.inputs[2].default_value = 0.22
+    po = nt.nodes.new("ShaderNodeTexVoronoi")
+    po.inputs["Scale"].default_value = 420.0
+    nt.links.new(tc.outputs["Object"], po.inputs["Vector"])
+    wv = nt.nodes.new("ShaderNodeTexWave")
+    wv.inputs["Scale"].default_value = 70.0
+    wv.inputs["Distortion"].default_value = 9.0
+    wv.inputs["Detail"].default_value = 3.0
+    nt.links.new(tc.outputs["Object"], wv.inputs["Vector"])
+    hh = nt.nodes.new("ShaderNodeMath")
+    hh.operation = "MULTIPLY_ADD"
+    nt.links.new(wv.outputs["Fac"], hh.inputs[0])
+    hh.inputs[1].default_value = 0.6
+    nt.links.new(po.outputs["Distance"], hh.inputs[2])
+    bump = nt.nodes.new("ShaderNodeBump")
+    bump.inputs["Distance"].default_value = 0.0008
+    nt.links.new(st.outputs["Value"], bump.inputs["Strength"])
+    nt.links.new(hh.outputs["Value"], bump.inputs["Height"])
+    nt.links.new(bump.outputs["Normal"], b.inputs["Normal"])
+    rn = nt.nodes.new("ShaderNodeTexNoise")
+    rn.inputs["Scale"].default_value = 35.0
+    nt.links.new(tc.outputs["Object"], rn.inputs["Vector"])
+    rr = nt.nodes.new("ShaderNodeMapRange")
+    rr.inputs["To Min"].default_value = b.inputs["Roughness"].default_value - 0.1
+    rr.inputs["To Max"].default_value = b.inputs["Roughness"].default_value + 0.14
+    nt.links.new(rn.outputs["Fac"], rr.inputs["Value"])
+    nt.links.new(rr.outputs["Result"], b.inputs["Roughness"])
+    if src is None:
+        return
+    vn = nt.nodes.new("ShaderNodeTexNoise")                 # veins: thin ridges of a stretched noise
+    vn.inputs["Scale"].default_value = 9.0
+    vn.inputs["Detail"].default_value = 5
+    nt.links.new(tc.outputs["Object"], vn.inputs["Vector"])
+    vr = nt.nodes.new("ShaderNodeMapRange")
+    vr.inputs["From Min"].default_value = 0.47
+    vr.inputs["From Max"].default_value = 0.5
+    vr2 = nt.nodes.new("ShaderNodeMapRange")
+    vr2.inputs["From Min"].default_value = 0.53
+    vr2.inputs["From Max"].default_value = 0.5
+    nt.links.new(vn.outputs["Fac"], vr.inputs["Value"])
+    nt.links.new(vn.outputs["Fac"], vr2.inputs["Value"])
+    vm = nt.nodes.new("ShaderNodeMath")
+    vm.operation = "MINIMUM"
+    nt.links.new(vr.outputs["Result"], vm.inputs[0])
+    nt.links.new(vr2.outputs["Result"], vm.inputs[1])
+    vs = nt.nodes.new("ShaderNodeMath")
+    vs.operation = "MULTIPLY"
+    vs.inputs[1].default_value = 0.35
+    nt.links.new(vm.outputs["Value"], vs.inputs[0])
+    mv = nt.nodes.new("ShaderNodeMix")
+    mv.data_type = "RGBA"
+    mv.inputs[7].default_value = (0.05, 0.06, 0.1, 1)
+    nt.links.new(vs.outputs["Value"], mv.inputs["Factor"])
+    nt.links.new(src, mv.inputs[6])
+    out = mv.outputs[2]
+    if mottle > 0:
+        mn = nt.nodes.new("ShaderNodeTexNoise")
+        mn.inputs["Scale"].default_value = 4.0
+        nt.links.new(tc.outputs["Object"], mn.inputs["Vector"])
+        ramp = nt.nodes.new("ShaderNodeValToRGB")
+        ramp.color_ramp.elements[0].position = 0.35
+        ramp.color_ramp.elements[0].color = (1.0 + 0.08 * mottle, 0.94, 1.0 + 0.1 * mottle, 1)
+        ramp.color_ramp.elements[1].position = 0.65
+        ramp.color_ramp.elements[1].color = (0.94, 1.0 + 0.04 * mottle, 0.93, 1)
+        nt.links.new(mn.outputs["Fac"], ramp.inputs["Fac"])
+        mm = nt.nodes.new("ShaderNodeMix")
+        mm.data_type = "RGBA"
+        mm.blend_type = "MULTIPLY"
+        mm.inputs["Factor"].default_value = 1.0
+        nt.links.new(out, mm.inputs[6])
+        nt.links.new(ramp.outputs["Color"], mm.inputs[7])
+        out = mm.outputs[2]
+    nt.links.new(out, b.inputs["Base Color"])
 
 
 def _ivory_extras(nt, b, col):
