@@ -98,7 +98,7 @@ void fragment() {
 	float th = atan(dot(rd.xz, r2), dot(rd.xz, f2));
 	float hl = max(length(rd.xz), 0.04);
 	float pxa = 2.0 / (PROJECTION_MATRIX[1][1] * VIEWPORT_SIZE.y);     // radians per pixel
-	vec3 lit = amb + flash_col * flash * 2.6;
+	vec3 lit = amb + flash_col * flash * 1.3;
 
 	vec3 C = vec3(0.0);
 	float T = 1.0;
@@ -197,7 +197,7 @@ void fragment() {
 		}
 		if (mode == 0) {
 			a *= smoothstep(0.0, 0.2, q) * smoothstep(1.0, 0.7, q) * 0.85 + 0.15 * (1.0 - q);
-			a *= mix(0.35, 1.0, smoothstep(1.5, 5.0, t));          // a drop at arm's length is a faint blur, not a bar across the view
+			a *= mix(0.75, 1.0, smoothstep(1.5, 4.0, t));          // a drop at arm's length is a faint blur, not a bar across the view
 			a *= pcol.a * (0.55 + 0.45 * h2);
 			C += T * a * pcol.rgb * lit * drop_gain;
 			T *= 1.0 - a;

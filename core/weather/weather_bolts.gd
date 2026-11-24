@@ -1016,7 +1016,7 @@ func _bolt_mesh(cp: Vector3, ground: Vector3, top: Vector3, dist: float, real: b
 	var r := RandomNumberGenerator.new()
 	r.seed = rng.randi()
 	var k := 1.0 if real else SKY_R / dist
-	var wd := clampf(dist * 0.011, 1.2, 13.0)
+	var wd := clampf(dist * 0.02, 1.6, 13.0)
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var main := _path(r, top, ground, 30, 0.085)
