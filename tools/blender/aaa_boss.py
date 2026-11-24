@@ -76,6 +76,9 @@ def main():
             stage_bake(ctx, "body")
         elif st == "bake_gear":
             stage_bake(ctx, "gear")
+        elif st.startswith("bake_gear:"):            # bake_gear:<i>/<n>: one batch of the gear parts a process (memory)
+            i, n = (int(x) for x in st.split(":")[1].split("/"))
+            stage_bake(ctx, "gear", (i, n))
         elif st == "body_uv":
             B.pack_uv([bpy.data.objects["G_Body"]])
         elif st.startswith("finish_"):
@@ -94,7 +97,7 @@ def main():
             stage_look(ctx, st)
         elif st != "body":
             raise RuntimeError("unknown stage " + st)
-        if st not in ("review", "export", "measure", "posecheck") and not st.startswith("look"):
+        if st not in ("review", "export", "measure", "posecheck") and not st.startswith(("look", "bake_gear:")):
             bpy.ops.wm.save_as_mainfile(filepath=ctx.blend)
         print("AAA_BOSS %s %s done" % (boss, st))
 
@@ -129,15 +132,34 @@ def stage_game(ctx):
     bpy.data.scenes[0]["aaa_tris"] = json.dumps(tot)
 
 
-def stage_bake(ctx, which):
+def stage_bake(ctx, which, batch=None):
     spec = ctx.spec
     parts, size = spec.ATLAS[which]
     pairs = [(spec.SOURCE.get(p, ctx.P + "_" + p), "G_" + p) for p in parts]
+    resume, final = False, True
+    if batch is not None:
+        # the parts split into n batches in order (garments first), each baked in its own process into the same images;
+        # everything not in this batch is out of the render (and out of Cycles' BVH)
+        i, n = batch
+        k = (len(pairs) + n - 1) // n
+        pairs = pairs[i * k:(i + 1) * k]
+        resume, final = i > 0, i == n - 1
+        keep = {x for pr in pairs for x in pr}
+        for o in bpy.data.objects:
+            if o.type == "MESH":
+                o.hide_render = o.name not in keep
     stem = "%s_%s" % (ctx.boss, which)
     kw = spec.BAKE.get(which, {}) if hasattr(spec, "BAKE") else {}
-    B.bake(ctx.tex, stem, pairs, size, **kw)
-    B.finish_textures(ctx.tex, stem, jpg=True)
-    publish(ctx, stem)
+    # (a bake killed under memory pressure, 25 Nov) the sources' render subdivision capped at one level: the fine relief is the
+    # materials' bump, not more triangles in Cycles' BVH
+    for s, _ in pairs:
+        for m in bpy.data.objects[s].modifiers:
+            if m.type == "SUBSURF":
+                m.render_levels = min(m.render_levels, 1)
+    B.bake(ctx.tex, stem, pairs, size, resume=resume, final=final, **kw)
+    if final:
+        B.finish_textures(ctx.tex, stem, jpg=True)
+        publish(ctx, stem)
 
 
 IMPORT = """[remap]

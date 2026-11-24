@@ -1114,8 +1114,10 @@ def _emit_unroute(undo):
 
 
 def bake(out_dir, stem, pairs, size, cage=0.012, ray=0.05, ao_samples=24, passes=("normal", "albedo", "ao", "rough",
-                                                                                         "metal", "emit")):
-    """Selected-to-active CPU bakes of (source high, target G_) pairs into one atlas a pass, then ORM and emission:
+                                                                                         "metal", "emit"), resume=False,
+         final=True):
+    """(resume: add to the pass images already on disk, a later batch of parts; final: pack the ORM and clean up.)
+    Selected-to-active CPU bakes of (source high, target G_) pairs into one atlas a pass, then ORM and emission:
     <out_dir>/<stem>_{albedo,normal,orm,emit}.png (ao/rough/metal intermediates are removed)."""
     scn = bpy.context.scene
     scn.render.engine = "CYCLES"
@@ -1148,7 +1150,15 @@ def bake(out_dir, stem, pairs, size, cage=0.012, ray=0.05, ao_samples=24, passes
         im = bpy.data.images.get("BK_" + stem + "_" + pas)
         if im:
             bpy.data.images.remove(im)
-        im = bpy.data.images.new("BK_" + stem + "_" + pas, size, size, alpha=False, is_data=data, float_buffer=(pas == "normal"))
+        path = os.path.join(out_dir, "%s_%s.png" % (stem, pas))
+        if resume and os.path.exists(path):
+            im = bpy.data.images.load(path, check_existing=False)
+            im.name = "BK_" + stem + "_" + pas
+            if data:
+                im.colorspace_settings.name = "Non-Color"
+            im.pixels[0]                                    # (the buffer loaded before the bake writes into it)
+        else:
+            im = bpy.data.images.new("BK_" + stem + "_" + pas, size, size, alpha=False, is_data=data, float_buffer=(pas == "normal"))
         tm = K._bake_target("BKM_" + stem + "_" + pas, im)
         scn.cycles.samples = samples
         undo = _emit_route(mats, route) if route else []
@@ -1162,13 +1172,17 @@ def bake(out_dir, stem, pairs, size, cage=0.012, ray=0.05, ao_samples=24, passes
             go.select_set(True)
             bpy.context.view_layer.objects.active = go
             bpy.ops.object.bake(use_selected_to_active=True, cage_extrusion=cage, max_ray_distance=ray, margin=12,
-                                use_clear=(i == 0), **kw)
+                                use_clear=(i == 0 and not resume), **kw)
         _emit_unroute(undo)
         im.filepath_raw = os.path.join(out_dir, "%s_%s.png" % (stem, pas))
         im.file_format = "PNG"
         im.save()
         bpy.data.images.remove(im)
         print("AAA_BOSS baked", stem, pas)
+    for o in hidden:
+        o.visible_diffuse = o.visible_glossy = o.visible_shadow = o.visible_transmission = True
+    if not final:
+        return
     ao = K._px(os.path.join(out_dir, stem + "_ao.png"))
     ro = K._px(os.path.join(out_dir, stem + "_rough.png"))
     mt = K._px(os.path.join(out_dir, stem + "_metal.png"))
@@ -1185,8 +1199,6 @@ def bake(out_dir, stem, pairs, size, cage=0.012, ray=0.05, ao_samples=24, passes
     bpy.data.images.remove(im)
     for p in ("ao", "rough", "metal"):
         os.remove(os.path.join(out_dir, "%s_%s.png" % (stem, p)))
-    for o in hidden:
-        o.visible_diffuse = o.visible_glossy = o.visible_shadow = o.visible_transmission = True
 
 
 def finish_textures(out_dir, stem, size_out=None, jpg=True):
@@ -1539,7 +1551,7 @@ def pack_uv(objs, margin=0.004):
     bpy.ops.mesh.select_all(action="SELECT")
     bpy.ops.uv.select_all(action="SELECT")
     bpy.ops.uv.average_islands_scale()          # an island's UV area follows its real area: even texel density
-    bpy.ops.uv.pack_islands(margin=margin, rotate=True)
+    bpy.ops.uv.pack_islands(margin=margin, rotate=True, shape_method="CONCAVE")
     bpy.ops.object.mode_set(mode="OBJECT")
     for o in objs:
         uv = o.data.uv_layers.active.data
