@@ -121,8 +121,8 @@ static func mark(at: Vector2, r: float, ch: Dictionary) -> void:
 		live.add_mark(at, r, ch)
 
 
-## AN IMPACT ON THE GROUND (the weather intensity agent's strikes and explosions call this, or emit the Weather node's `impact` signal,
-## which is connected here): what it leaves, through the night. kind:
+## AN IMPACT ON THE GROUND (the weather intensity agent's weather_bolts.gd ground_impact() calls this for every ground strike; its
+## Weather.impact signal is NOT connected here, so an impact lands once): what it leaves, through the night. kind:
 ##   "meteor"     a scorched crater: a black, cracked bowl with a pale raised lip of thrown earth, embers cooling over minutes, the grass
 ##                burnt in a ring round it, star rime glowing, and a crater of star shards at the centre (weather_litter.gd)
 ##   "explosion"  the same crater without the shards
@@ -185,8 +185,6 @@ func setup(w: Node, d: Node, seed_v: int) -> void:
 	var host := w.get_parent() if w != null else null
 	if host != null:
 		CoverMaterials.attach.call_deferred(host)
-	if w != null and w.has_signal(&"impact"):
-		w.connect(&"impact", on_impact)
 	_build_vps()
 	litter = WxLitter.new()
 	add_child(litter)

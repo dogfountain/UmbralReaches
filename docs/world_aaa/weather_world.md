@@ -124,7 +124,10 @@ Searched on the web; where no primary source was found it is said so, and no cla
 Impacts (`CoverSim.impact(pos, radius, kind)`, agreed with the weather intensity agent for its meteor strikes and explosions):
 `meteor` a black cracked crater with a raised pale lip of thrown earth, embers cooling over minutes, burnt grass in a ring, star rime
 and a crater of shards; `explosion` the same without shards; `lightning` a scar and a ring of burnt grass; `rock` cracks, dust, grit and
-the stone left lying; `ember` a burn. If that agent prefers a signal, `impact(pos, radius, kind)` on the Weather node is connected.
+the stone left lying; `ember` a burn. That agent's `weather_bolts.gd ground_impact()` calls the static for every ground strike (meteor r 6,
+lightning r 2-3, ember r 1, rock r 1.2); the Weather node's `impact` signal it also emits is deliberately not connected here, so an
+impact lands once. (The cover's own marks in weather_bolts/weather_play are max-based, and the litter ignores a repeat within 3 m and
+3 s, so a strike marked both ways still leaves one scar and one stone.)
 
 ## Tiers and cost
 

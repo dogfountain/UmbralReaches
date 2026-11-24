@@ -19,6 +19,8 @@ var _rocks: Array[Node3D] = []
 var _craters: Array[Node3D] = []
 var _rng := RandomNumberGenerator.new()
 var placed := 0                       ## (tests)
+var _last_t := -100000
+var _last_at := Vector3.INF
 
 
 func _ready() -> void:
@@ -72,8 +74,20 @@ func _cull(pool: Array[Node3D], cap: int) -> void:
 	pool.remove_at(drop)
 
 
+## The same thing asked for twice (a mark and an impact for one strike): the second is ignored.
+func _again(at: Vector3) -> bool:
+	var now := Time.get_ticks_msec()
+	if now - _last_t < 3000 and at.distance_to(_last_at) < 3.0:
+		return true
+	_last_t = now
+	_last_at = at
+	return false
+
+
 ## The rock that fell in a tremor, left where it landed with grit round it.
 func rock(at: Vector3) -> void:
+	if _again(at):
+		return
 	_cull(_rocks, MAX_ROCKS)
 	var n := _make(ROCKS[_rng.randi() % ROCKS.size()], _rng.randf_range(0.7, 1.3))
 	if n == null:
@@ -90,6 +104,8 @@ func rock(at: Vector3) -> void:
 
 ## A fallen star's crater of shards.
 func crater(at: Vector3) -> void:
+	if _again(at):
+		return
 	_cull(_craters, MAX_CRATERS)
 	var n := _make(SHARDS, _rng.randf_range(2.6, 3.6))
 	if n == null:

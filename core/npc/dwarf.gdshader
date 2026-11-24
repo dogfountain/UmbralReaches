@@ -13,6 +13,7 @@ render_mode diffuse_burley, specular_schlick_ggx;
 #define CL_BREAKUP 0.05
 #define CL_WEAR 0.6
 #include "res://core/vfx/char_look.gdshaderinc"
+#include "res://core/weather/surface_cover.gdshaderinc"   // the weather on the folk: snow on shoulders and hoods, wet cloth (docs/world_aaa/weather_world.md)
 
 uniform sampler2DArray detail_albedo : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2DArray detail_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -122,5 +123,17 @@ void fragment() {
 	if (m == 0) {
 		// skin: a little warm light through thin parts (nose, ears), cheap wrap
 		BACKLIGHT = skin_back * ao;
+	}
+	// ---- the weather's cover on the folk (core/weather/surface_cover.gdshaderinc) ----
+	{
+		vec3 cv_w = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+		vec3 cv_n = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
+		vec3 cv_a = ALBEDO;
+		float cv_r = ROUGHNESS;
+		vec3 cv_e = EMISSION;
+		cover_character(cover_at(cv_w), cv_w, cv_n, m == 5 ? 0.15 : 0.9, cv_a, cv_r, cv_e);
+		ALBEDO = cv_a;
+		ROUGHNESS = cv_r;
+		EMISSION = cv_e;
 	}
 }
