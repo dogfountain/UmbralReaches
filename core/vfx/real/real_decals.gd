@@ -50,8 +50,12 @@ static func textures(kind: StringName, key: String, albedo: Color, glow: Color) 
 	var ck := "%s|%s" % [kind, key]
 	if _sets.has(ck):
 		return _sets[ck]
-	if _sets.size() > 24:
-		_sets.clear()
+	if _sets.size() > 24:                 # bounded: the custom colours' pairs go first (the elements' are warmed at load and kept)
+		for k: String in _sets.keys():
+			if k.get_slice("|", 1).begins_with("c"):
+				_sets.erase(k)
+		if _sets.size() > 24:
+			_sets.clear()
 	var m := _mask(kind)
 	var ma: Image = m[0]
 	var mg: Image = m[1]
