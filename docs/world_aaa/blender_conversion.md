@@ -4,7 +4,8 @@
 with weather effects", then "all models not just those". Waves (each a Blender agent under run_guarded.sh, 12 GB for all Blender):
 - Flora: trees, grass, reeds, heather, ferns, bushes with authored wind channels (running).
 - Wave 1: rocks, cliffs, outcrops, standing stones and henge slabs, basalt columns (RockKit) (running).
-- Wave 2: waystone lanterns, chests, Weirford's houses, the summit mage statue, the Salt Ship, the Chain Span (running).
+- Wave 2: waystone lanterns, chests, Weirford's houses, the summit mage statue, the Salt Ship, the Chain Span (done 24-25 Nov:
+  docs/world_aaa/props_w2_blender.md; tools/blender/props_w2/, art/models/props_w2/, core/world/props_w2/).
 - Next: settlement yards, the doubled-Realm and r31 set pieces, the chapel / barrows / road furniture, wayside builds, roadside
   tableaux, site props and their code variants, quest props, bells and reliquaries, secrets sites, ward seals, docks and jetties,
   climbs and deep halls, hidden-find markers, the Ossuary's box-built tiers; then the skinned jobs: villagers and folk, wildlife,
