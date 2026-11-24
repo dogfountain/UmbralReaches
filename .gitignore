@@ -18,3 +18,7 @@ override.cfg
 
 # CC0 sample libraries for the composed score (VSCO 2 CE, VCSL): local only, rendered stems are what ship
 art/audio/_libs/
+
+# Blender flora: atlas cell renders before assembly (tools/blender/flora/flora_cards.py), rebuilt by the pipeline
+art/blender/flora/cells/
+art/blender/flora/review/
