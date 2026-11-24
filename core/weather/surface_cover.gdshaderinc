@@ -37,6 +37,8 @@ global uniform sampler2D cover_land; // the ground under the cover (r hollow, g 
 global uniform mat4 cover_rooms0;    // up to six rooms near the camera (Interiors), two a matrix: (cx, cy, cz, yaw), (hx, hy, hz, on)
 global uniform mat4 cover_rooms1;
 global uniform mat4 cover_rooms2;
+global uniform sampler2DArray cover_detail;   // close-up detail baked from CC0 photoscans (tools/bake_cover_detail.gd): 0 snow, 1 ice, 2 mud,
+                                              // 3 sand, 4 scorch; r g normal x y, b albedo detail (or the scorch's ember mask), a roughness
 
 struct Cover {
 	vec4 a;
@@ -146,6 +148,13 @@ vec3 cover_glow_col(float hue, vec2 xz) {
 	return mix(c, star, smoothstep(0.55, 0.65, hue));
 }
 
+// A photoscan detail texel near the camera (k fades it out with distance: far, the cover is its colour alone). Returns (normal xz tilt,
+// detail -0.5..0.5 or the ember mask, roughness).
+vec4 cover_detail_at(vec2 xz, float layer, float scale) {
+	vec4 t = texture(cover_detail, vec3(xz * scale, layer));
+	return vec4(t.r * 2.0 - 1.0, t.g * 2.0 - 1.0, t.b, t.a);
+}
+
 // the trodden trail in snow, ash and mud (the trample field's A: core/world/reactive/trample_sim.gd), 0..1
 float cover_trail(vec2 xz) {
 	if (trample_on < 0.5) {
@@ -237,6 +246,12 @@ void cover_surface(Cover c, vec3 wp, vec3 gn, float cue, float porous, float poo
 		if (heat > 0.01) {
 			float crz = abs(cv_noise(xz * 2.7) - 0.5) + abs(cv_noise(xz * 6.1 + 4.0) - 0.5) * 0.5;
 			float seam = 1.0 - smoothstep(0.0, 0.06, crz);
+			if (near_k > 0.01) {
+				// up close the embers glow in the photoscanned crust's own cracks
+				vec4 lv = cover_detail_at(xz, 4.0, 0.35);
+				seam = mix(seam, smoothstep(0.25, 0.7, lv.b), near_k);
+				n = normalize(mix(n, normalize(gn + vec3(lv.x, 0.0, lv.y) * 0.5), blk * near_k));
+			}
 			float spot = smoothstep(0.72, 0.9, n2);
 			float flick = 0.65 + 0.35 * sin(TIME * (2.0 + 3.0 * n1) + n2 * 20.0);
 			emis += vec3(1.0, 0.3, 0.05) * (seam * 0.8 + spot) * blk * smoothstep(0.05, 0.6, heat) * flick * 2.2 * ember_k;
@@ -260,6 +275,11 @@ void cover_surface(Cover c, vec3 wp, vec3 gn, float cue, float porous, float poo
 		float dwall = (1.0 - smoothstep(0.05, 0.35 * du + 0.05, dhgt)) * (1.0 - flat_k) * step(-50.0, dhgt) * step(pool, 0.99);
 		float dk = smoothstep(0.08, 0.7, du * (0.4 + 0.6 * max(up, dwall)) + (n1 - 0.5) * 0.35 + cue * 0.2);
 		vec3 sand = vec3(0.42, 0.33, 0.21) * (0.85 + 0.3 * nb);
+		if (near_k > 0.01) {
+			vec4 sd = cover_detail_at(xz, 3.0, 0.45);
+			sand *= 1.0 + (sd.b - 0.5) * 0.5 * near_k;
+			n = normalize(mix(n, normalize(gn + vec3(sd.x, 0.0, sd.y) * 0.45), dk * near_k));
+		}
 		alb = mix(alb, sand, dk * 0.85);
 		rough = mix(rough, 0.92, dk);
 		float rip = sin(dot(xz, vec2(0.8, 0.6)) * 9.0 + n1 * 6.0) * near_k * dk * flat_k;
@@ -297,6 +317,14 @@ void cover_surface(Cover c, vec3 wp, vec3 gn, float cue, float porous, float poo
 	if (wet > 0.01) {
 		float soak = smoothstep(0.02, 0.35, wet);
 		alb *= mix(1.0, mix(0.82, 0.5, porous), soak);
+		if (near_k > 0.01 && wet > 0.3 && pool > 0.5) {
+			// churned mud where the ground is soaked (the photoscan's ruts and slick)
+			vec4 md = cover_detail_at(xz, 2.0, 0.6);
+			float mk = smoothstep(0.3, 0.6, wet + (n1 - 0.5) * 0.3) * flat_k * near_k * porous;
+			alb = mix(alb, vec3(0.045, 0.034, 0.024) * (0.8 + 0.8 * md.b), mk * 0.7);
+			rough = mix(rough, mix(0.08, 0.45, md.a), mk);
+			n = normalize(mix(n, normalize(gn + vec3(md.x, 0.0, md.y) * 0.6), mk));
+		}
 		rough = mix(rough, mix(0.42, 0.12, porous * 0.5 + 0.5 * wet) / max(wet_spec, 0.5), soak);
 		// on a slope in a downpour: runnels of water streaming downhill, and in a flood whole banks slumped into mud
 		float slope_k = (1.0 - smoothstep(0.75, 0.97, up)) * smoothstep(0.35, 0.6, up) * step(0.99, pool);
@@ -340,9 +368,15 @@ void cover_surface(Cover c, vec3 wp, vec3 gn, float cue, float porous, float poo
 			if (ice > 0.25) {
 				float fz = smoothstep(0.25, 0.6, ice) * pk;
 				float icr = 1.0 - smoothstep(0.0, 0.02, abs(cv_noise(xz * 2.2) - 0.5));
+				vec3 ice_n = vec3(0.0, 1.0, 0.0);
+				if (near_k > 0.01) {
+					vec4 id = cover_detail_at(xz, 1.0, 0.35);
+					icr = max(icr, smoothstep(0.75, 0.95, id.b) * near_k);
+					ice_n = normalize(vec3(id.x * 0.35 * near_k, 1.0, id.y * 0.35 * near_k));
+				}
 				alb = mix(alb, vec3(0.32, 0.38, 0.45) + icr * 0.35, fz * 0.8);
 				rough = mix(rough, 0.06, fz);
-				n = normalize(mix(n, vec3(0.0, 1.0, 0.0), fz));
+				n = normalize(mix(n, ice_n, fz));
 			}
 		}
 	}
@@ -381,7 +415,14 @@ void cover_surface(Cover c, vec3 wp, vec3 gn, float cue, float porous, float poo
 		rough = mix(rough, mix(0.62, 0.45, tr), sk);
 		metal = mix(metal, 0.0, sk);
 		// soft drifting lumps, not the ground's grain
-		vec2 sg = cv_noise_grad(xz * 0.6) * 0.18 + cv_noise_grad(xz * 2.4 + 3.0) * 0.05 * near_k;
+		vec2 sg = cv_noise_grad(xz * 0.6) * 0.18;
+		if (near_k > 0.01) {
+			// up close the photoscanned snow's crust and wind-pocked grain
+			vec4 sd = cover_detail_at(xz, 0.0, 0.5);
+			sg += sd.xy * 0.35 * near_k;
+			alb = mix(alb, alb * (0.9 + 0.25 * sd.b), sk * near_k);
+			rough = mix(rough, mix(0.5, 0.75, sd.a), sk * near_k);
+		}
 		vec3 sn = normalize(gn + vec3(sg.x, 0.0, sg.y));
 		n = normalize(mix(n, sn, sk));
 		if (cover_q.y > 0.5 && near_k > 0.01) {

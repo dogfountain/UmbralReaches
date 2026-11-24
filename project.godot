@@ -225,6 +225,10 @@ cover_rooms2={
 "type": "mat4",
 "value": Projection(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
 }
+cover_detail={
+"type": "sampler2DArray",
+"value": "res://core/weather/cover_detail.png"
+}
 wetness={
 "type": "float",
 "value": 0.0
