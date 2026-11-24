@@ -24,6 +24,8 @@ var hz := 60
 var arch := &"wanderer"
 var hips_ratio := 0.8 / 0.95
 var cloth := true
+var dist := 0.0                        ## --dist=N: the camera N metres from him (the weave at 1 m and 5 m, the levels of detail at 14 and 30 m)
+var auto_lod := false                 ## --autolod: WandererLook switches the cloth by the camera distance
 var look: RefCounted
 var glow := Vector3(1.0, 0.0, 0.0)     ## --glow=lantern,rune,orb: the drivers WandererLook sets (verified in a capture)
 var lod := 0                         ## --lod=N: the cloth chains of that level of detail (ClothSprings.LOD_STEP)
@@ -64,6 +66,10 @@ func _ready() -> void:
 			fam = a.trim_prefix("--fam=")
 		elif a.begins_with("--lv="):
 			lv = a.trim_prefix("--lv=")
+		elif a.begins_with("--dist="):
+			dist = float(a.trim_prefix("--dist="))
+		elif a == "--autolod":
+			auto_lod = true
 		elif a.begins_with("--glow="):
 			var gp := a.trim_prefix("--glow=").split(",")
 			glow = Vector3(float(gp[0]), float(gp[1]), float(gp[2]))
@@ -298,8 +304,12 @@ func _process(_d: float) -> void:
 		var hb := skel.find_bone("RightHand" if view == "handr" else "LeftHand")
 		c = skel.to_global(skel.get_bone_global_pose(hb).origin)
 		off = rig.global_transform.basis * off
+	if dist > 0.0:
+		off = off.normalized() * dist
 	cam.global_position = c + off
 	cam.look_at(c)
+	if auto_lod:
+		look.call("update_lod", skel, cam.global_position.distance_to(rig.global_position))
 	($Warm as Node3D).global_position = rig.global_position + Vector3(-0.9, 1.0, -1.2)
 	# captures: evenly through the item
 	var n := int(s[4])

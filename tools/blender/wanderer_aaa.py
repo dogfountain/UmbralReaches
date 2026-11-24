@@ -1423,6 +1423,39 @@ def _game_mat(name, stem, double, emit=True):
     return m
 
 
+LOD_PARTS = ["Coat", "Mantle", "Hood", "Tunic", "BellL", "BellR", "SleeveL", "SleeveR", "BootL", "BootR", "GloveL", "GloveR", "Gear", "Staff",
+             "BodyHead", "Hair", "LanternFrame", "OrbRings"]
+LOD_RATIOS = {"LOD1": 0.5, "LOD2": 0.25}
+
+
+def stage_lods():
+    """G_<part>_LOD1 (50% of the triangles) and _LOD2 (25%): decimated copies, same weights, UVs and materials; the game shows them by distance
+    (WandererLook sets their visibility ranges and the cloth chains' level of detail)."""
+    out = {}
+    for part in LOD_PARTS:
+        base = bpy.data.objects["G_" + part]
+        for tag, ratio in LOD_RATIOS.items():
+            nm = "G_%s_%s" % (part, tag)
+            old = bpy.data.objects.get(nm)
+            if old:
+                bpy.data.objects.remove(old, do_unlink=True)
+            g = base.copy()
+            g.data = base.data.copy()
+            g.name = g.data.name = nm
+            for c in base.users_collection:
+                c.objects.link(g)
+            g.hide_render = True
+            for m in list(g.modifiers):
+                if m.type == "DECIMATE":
+                    g.modifiers.remove(m)
+            dec = g.modifiers.new("dec", "DECIMATE")
+            dec.ratio = ratio
+            dec.use_collapse_triangulate = True
+            K._apply_mod(g, dec)
+            out[nm] = _tris(g)
+    print("WA lods", out)
+
+
 def stage_export():
     """Materials on the game meshes and the glb (armature UmbralHumanoid, Cloth_ and Prop_ bones)."""
     skin = _game_mat("WA_Skin", "skin", False, emit=False)
@@ -1440,12 +1473,14 @@ def stage_export():
     ib = next(n for n in iris.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
     ib.inputs["Base Color"].default_value = (0.035, 0.022, 0.015, 1)
     ib.inputs["Roughness"].default_value = 0.08
+    stage_lods()
     mats = {"BodyHead": skin, "OrbCore": orb, "LanternGlass": glass, "Eyes": eye, "Irises": iris, "Glints": glint}
     parts = ["BodyHead"] + CLOTH_G + GEAR_G + ["OrbCore", "LanternGlass", "Eyes", "Irises", "Glints"]
+    parts += ["%s_%s" % (p, t) for p in LOD_PARTS for t in LOD_RATIOS]
     for p in parts:
         g = bpy.data.objects["G_" + p]
         g.data.materials.clear()
-        g.data.materials.append(mats.get(p) or (cloth if p in CLOTH_G else gear))
+        g.data.materials.append(mats.get(p.split("_LOD")[0]) or (cloth if p.split("_LOD")[0] in CLOTH_G else gear))
         g.hide_render = False
     os.makedirs(os.path.dirname(OUTGLB), exist_ok=True)
     K.export(OUTGLB, parts)
