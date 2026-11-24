@@ -248,6 +248,11 @@ func _s_aim() -> void:
 	ok(book.try_cast(book.slot_of(&"bolt"), 0.0, false), "a bolt fires point-blank")
 	await _secs(0.4)
 	ok(w.hp < hp0, "the point-blank bolt hits a foe 25 deg off the crosshair (%.2f)" % (hp0 - w.hp))
+	if w.hp >= hp0:
+		var mz: Vector3 = p._visual.muzzle()
+		var chest := w.global_position + Vector3.UP * (w.hp_bar_y * 0.55)
+		var pool := get_tree().get_first_node_in_group("bolt_pool")
+		print("  (point-blank miss: muzzle %s chest %s d %.2f aim %s; bolts flying %d; pool %s)" % [mz, chest, mz.distance_to(chest), p.casting._combat_aim(mz), get_tree().get_nodes_in_group("player_bolt").size(), pool.call("debug_live") if pool and pool.has_method("debug_live") else "?"])
 	_clear()
 	# locked on: the bolt goes to the target even with the view swung off it
 	var t := _foe(7.0, 2.0)

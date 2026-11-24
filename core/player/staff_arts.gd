@@ -414,6 +414,13 @@ func _land_blow() -> void:
 	fwd.y = 0.0
 	fwd = fwd.normalized() if fwd.length_squared() > 0.0001 else _view_flat()
 	var body := player.global_position
+	# the blow goes where the strike was aimed: the body turns to its foe on drawn frames, and with few of them (a
+	# loaded machine) it had not come round by the blow, so the arc missed the foe it lunged at (combat_r31's heavy)
+	if _target != null and is_instance_valid(_target) and _target.is_inside_tree():
+		var tt := _target.global_position - body
+		tt.y = 0.0
+		if tt.length() > 0.1 and tt.length() < reach + radius + 1.5:
+			fwd = tt.normalized()
 	var centre := body + fwd * reach + Vector3.UP * 0.9
 	var hit_any := false
 	var finisher := _phase == 2 or heavy_hit

@@ -117,14 +117,18 @@ func _assist(muzzle: Vector3, aim: Vector3) -> Vector3:
 	var best := aim
 	var best_dot := -1.0
 	var space := Phys.space(player)
+	# which foe the cone takes is judged from the shoulder, not the staff head: mid-swing the head is up to a metre off
+	# (up from a heavy, out from a guard), and from there a foe 1.5 m away read 55 deg off and was passed over (the
+	# point-blank bolt flew wide under load, 24 Nov). The shot itself still leaves the head, straight for the foe.
+	var eye := player.global_position + Vector3.UP * 1.4
 	for node in player.get_tree().get_nodes_in_group(Groups.ENEMY):
 		var e := node as Enemy
 		if e == null or not e.is_alive():
 			continue
 		var chest := e.global_position + Vector3.UP * (e.hp_bar_y * 0.55)
-		var to := chest - muzzle
+		var to := chest - eye
 		var d := to.length()
-		if d < 0.3 or d > Player.ASSIST_RANGE:
+		if d < 0.3 or d > Player.ASSIST_RANGE or chest.distance_to(muzzle) < 0.3:
 			continue
 		var dir := to / d
 		# r31: up close the over-the-shoulder crosshair and the staff disagree by tens of degrees, so
@@ -138,18 +142,20 @@ func _assist(muzzle: Vector3, aim: Vector3) -> Vector3:
 			dt = maxf(dt, Vector2(dir.x, dir.z).normalized().dot(flat_aim))   # a squat foe under the crosshair
 		if dt - cone <= best_dot or dt < cone:
 			continue
+		var aim_at := chest
 		var q := PhysicsRayQueryParameters3D.create(muzzle, chest, Layers.WORLD, [player.get_rid()])
 		if space and not space.intersect_ray(q).is_empty():
 			# a low foe behind a lip of ground: its back is often clear when its chest is not
 			var top := _clear_point(e, muzzle)
 			if top == Vector3.INF:
 				continue
+			aim_at = top
 			dir = (top - muzzle).normalized()
 			dt = dir.dot(aim)
 			if dt < cone or dt - cone <= best_dot:
 				continue
 		best_dot = dt - cone
-		best = dir
+		best = (aim_at - muzzle).normalized()
 	return best
 
 
