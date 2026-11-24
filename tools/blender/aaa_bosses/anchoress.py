@@ -350,7 +350,7 @@ def stage_hard(ctx):
     K._apply_mod(locks, bv)
     B.wear_mat(locks, M["iron"])
     ribbons = B.obj(P + "_Ribbons", rb)
-    B.tear(ribbons, hem_axis=(0, 0, 1), depth=0.02, tatter=0.2, holes=0.0, seed=9.0, keep_top=0.05)
+    # (no tear: a ribbon is too small to fray by faces; its ends are cut ragged by its shape)
     B.thicken(ribbons, 0.002, 1)
     B.wear_mat(ribbons, M["ribbon"])
     # --- the anchor: built hanging plumb from her right fist in the idle pose (rig_extras moves it under the hand's rest):
@@ -522,7 +522,8 @@ def bind(ctx):
     B.remap_groups(sh, dict(B.ARMS_TO_SHOULDERS, **B.NECK_TO_CHEST))
     # the chain, its locks and ribbons: the body's weights over the trunk, the robe's (its springs) round the legs
     pel_z = J["pelvis"].z
-    for nm in ("Chain", "Locks", "Ribbons"):
+    B.bind_islands(bpy.data.objects[P + "_Locks"], lambda c: "Hips")           # a padlock is one piece
+    for nm in ("Chain", "Ribbons"):
         o = bpy.data.objects[P + "_" + nm]
         B.transfer(o, robe)
         w_robe = B.weights_of(o)
@@ -542,7 +543,7 @@ def bind(ctx):
     _per_vertex(ac, lambda p: "Prop_chain_0" if (p - _bone_head("Prop_chain_1")).dot(_bone_dir("Prop_chain_0")) < 0 else "Prop_chain_1")
     B.rigid(bpy.data.objects[P + "_Eyes"], "Head")               # (the profile's eye bones do not deform)
     glow = B.join([bpy.data.objects[P + "_LanternGlow"], bpy.data.objects[P + "_WinGlow"]], P + "_Glow")
-    for nm in ("Robe", "Shawl", "Hood", "Tunic", "Chain", "Locks", "Ribbons"):
+    for nm in ("Robe", "Shawl", "Hood", "Tunic", "Chain", "Ribbons"):
         B.smooth_weights(bpy.data.objects[P + "_" + nm])
 
 
@@ -601,7 +602,7 @@ def clips(ctx, rig):
     pray_c = d(Head=(-4, 4, 4), Neck=(16, 0, 0), hips=(-0.008, 0.01, -0.03))
     idle = BA.Clip("idle", 5.4, [(0.0, b), (0.9, pray_a), (1.8, b), (2.7, pray_b), (3.6, pray_a), (4.5, pray_c)],
                   loop=True, post=breath, lag=lag, meta={"loop": True})
-    G = dict(T=1.7, L=1.3, duty=0.65, lift=0.06, drop=0.03, bounce=0.025, sway=0.03, roll=3.0, pt=5.0, ct=6.0, sw=0.0, ek=0.0,
+    G = dict(T=1.7, L=1.2, duty=0.65, lift=0.08, drop=0.03, bounce=0.025, sway=0.03, roll=3.0, pt=5.0, ct=6.0, sw=0.0, ek=0.0,
              heel=10.0, toe=18.0, hold_Right=True, hold_Left=True)
 
     def drag(t, ph, f):                 # the anchor drags behind her right foot
@@ -630,7 +631,7 @@ def clips(ctx, rig):
     slam = d(hips=(0, 0.14, -0.2), Spine=(28, 0, 8), Chest=(22, 0, 10), Head=(10, 0, -6), RightUpperArm=(60, -10, 0),
              RightLowerArm=(10, 0, 0), footL=(0.02, 0.32, 0, 0), footR=(0.03, -0.22, 0, -12, 0, 0, 12),
              **{"Prop_chain_0": (60, 0, 0), "Prop_chain_1": (80, 0, 0), "Prop_anchor": (85, 0, 0)})
-    strike = BA.Clip("strike", 1.25, [(0.0, coil), (0.08, over, "in"), (0.16, add(slam, P(Prop_chain_1=(-20, 0, 0))), "in"),
+    strike = BA.Clip("strike", 1.25, [(0.0, coil), (0.08, over), (0.16, add(slam, P(Prop_chain_1=(-20, 0, 0))), "in"),
                                      (0.26, slam, "in"), (0.7, add(slam, P(Spine=(4, 0, 0), Prop_anchor=(-10, 0, 0)))), (1.25, b)],
                     lag=lag, meta={"loop": False, "contact": 0.26})
     reel = d(hips=(0.03, -0.1, -0.06), Spine=(-12, 6, 6), Chest=(-12, 8, 6), Head=(-24, 10, 10), LeftUpperArm=(-10, 30, 0))
@@ -656,7 +657,9 @@ def clips(ctx, rig):
                  **{"Prop_chain_0": (-85, 0, -90 + a), "Prop_chain_1": (-86, 0, -92 + a), "Prop_anchor": (-86, 0, -95 + a)})
     chain_ring = BA.Clip("chain_ring", 2.6, [(0.0, b), (0.6, out_r), (0.95, whirl(0, 6)), (1.15, whirl(90, 8)), (1.3, whirl(180, 10)),
                                             (1.45, whirl(270, 10)), (1.55, whirl(360, 8)), (1.75, whirl(450, 6)),
-                                            (2.1, d(Spine=(14, 0, 0), **{"Prop_chain_0": (-20, 0, 0)})), (2.6, b)],
+                                            (2.1, d(Spine=(14, 0, 0), **{"Prop_chain_0": (-20, 0, 380), "Prop_chain_1": (-10, 0, 375),
+                                                                          "Prop_anchor": (-5, 0, 370)})),
+                                            (2.6, add(b, P(**{q: (0, 0, 360) for q in KEYED})))],
                         lag=lag, meta={"loop": False, "contact": 1.55})
     lift_l = d(Spine=(-6, 0, 0), Chest=(-12, 0, 0), Neck=(-10, 0, 0), Head=(-24, 0, 0), LeftShoulder=(-4, 14, 0),
                LeftUpperArm=(160, 10, 0), LeftLowerArm=(10, 0, 0), RightUpperArm=(40, -10, 0), RightLowerArm=(100, 0, 0))

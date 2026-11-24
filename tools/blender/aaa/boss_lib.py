@@ -1565,6 +1565,8 @@ def unwrap(o, angle=1.15, keep=True):
     even when they are packed together). A part that already has UVs from its build keeps them (keep)."""
     if keep and o.data.uv_layers and o.get("uv_built"):
         return
+    if not o.data.polygons:
+        raise RuntimeError("%s has no faces to unwrap (a build step deleted it all)" % o.name)
     if not o.data.uv_layers:
         o.data.uv_layers.new(name="UVMap")
     for x in bpy.context.selected_objects:

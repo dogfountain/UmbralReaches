@@ -336,7 +336,7 @@ def stage_hard(ctx):
                 fl.faces.new((prev[0], prev[1], pair[1], pair[0]))
             prev = pair
     flags = B.obj(P + "_Flags", fl)
-    B.tear(flags, hem_axis=(0, 0, 1), depth=0.02, tatter=0.2, holes=0.0, seed=10.0, keep_top=0.05)
+    # (no tear: tear drops islands under 12 faces, and a flag is one)
     B.thicken(flags, 0.002, 1)
     B.wear_mat(flags, M["flag"])
     # the fists' bronze joins the rings' part (one bronze-ring piece)
