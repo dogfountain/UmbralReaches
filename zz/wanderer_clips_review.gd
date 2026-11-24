@@ -1,0 +1,367 @@
+extends Node3D
+## WANDERER CLIPS REVIEW: the authored clips (archetype "wanderer", core/player/wanderer_clips.gd) played through the real
+## runtime on a CharacterRig, driven by a scripted run of the Player's moves (starts, cycles, stops, turns, a pivot, jumps
+## and landings, the staff chain and casts, blows taken, lock-on strafes, overlays, moves, the seat, idle acts), the body
+## moved at the Player's own rates (accel 14/s, decel 14/s + 8 m/s^2, facing 15/s). The whole run plays twice: rendered at
+## 60 Hz, then at 144 Hz (vsync off; physics at its project rate, the bones drawn between ticks). Every rendered frame it
+## measures the feet's slip while down, the pelvis', hands' and orb's accelerations, and every major bone's angular
+## acceleration (a pop is a spike there); one line per segment ("WCR ..."), a summary per pass.
+##   tools/run_capture.sh godot --path . res://zz/wanderer_clips_review.tscn -- [--out=/abs/numbers.json]
+## Needs art/models/aaa/wanderer.glb (or a stand-in skinned to UmbralHumanoid with the Prop_ bones). Quits by itself, on
+## failure too (exit 1; a watchdog after 200 s). Load by path.
+
+const WClips := preload("res://core/player/wanderer_clips.gd")
+
+const ACCEL := 14.0
+const DECEL := 14.0
+const BITE := 8.0
+const GRAV := 16.0
+const BONES := ["Hips", "Spine", "Chest", "UpperChest", "Neck", "Head", "LeftUpperArm", "RightUpperArm", "LeftLowerArm",
+	"RightLowerArm", "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot", "Prop_Staff"]
+const POINTS := {"hips": "Hips", "handL": "LeftHand", "handR": "RightHand", "orb": "Prop_Orb", "head": "Head"}
+
+var rig: CharacterRig
+var skel: Skeleton3D
+var cam: Camera3D
+var _out := ""
+var _pass := 0
+var _rates: Array[int] = [60, 144]
+var _segs: Array = []
+var _si := -1
+var _st := 0.0
+var _seg_len := 0.0
+# the body
+var _pos := Vector3.ZERO
+var _vel := Vector3.ZERO
+var _yaw := 0.0
+var _vy := 0.0
+var _floor := true
+var _target := Vector3.ZERO
+var _lock_yaw := NAN
+var _spin := 0.0
+var _ride_ph := 0.0
+# the samples of the segment
+var _bi := {}
+var _prev_q := {}
+var _prev_w := {}
+var _prev_p := {}
+var _prev_v := {}
+var _foot_prev := {}
+var _m := {}
+var _report: Array = []
+var _frames := 0
+var _dt_sum := 0.0
+var _t_all := 0.0
+
+
+func _ready() -> void:
+	process_priority = 100
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--out="):
+			_out = a.substr(6)
+	get_tree().create_timer(200.0, true, false, true).timeout.connect(_fail.bind("watchdog: the review ran past 200 s"))
+	if not WClips.available():
+		_fail("WandererClips.available() is false: no art/models/aaa/wanderer.glb or no \"wanderer\" archetype in the library")
+		return
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	_stage()
+	rig = CharacterRig.new()
+	rig.hero = true
+	add_child(rig)
+	if rig.wclips == null or not rig.wclips.active:
+		_fail("the rig did not take the authored clips (WandererClips.setup failed)")
+		return
+	skel = rig.wclips.skel
+	for b: String in BONES + POINTS.values() + ["LeftToes", "RightToes"]:
+		_bi[b] = skel.find_bone(b)
+		if _bi[b] < 0 and b != "Prop_Orb" and b != "Prop_Staff":
+			_fail("the model has no bone " + b)
+			return
+	_build_segments()
+	_begin_pass()
+
+
+func _fail(why: String) -> void:
+	push_error("WCR FAIL " + why)
+	print("WCR FAIL ", why)
+	get_tree().quit(1)
+
+
+func _stage() -> void:
+	var ground := StaticBody3D.new()
+	var col := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(400, 1, 400)
+	col.shape = box
+	col.position.y = -0.5
+	ground.add_child(col)
+	var mi := MeshInstance3D.new()
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(400, 400)
+	mi.mesh = pm
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.32, 0.33, 0.3)
+	mi.material_override = mat
+	ground.add_child(mi)
+	add_child(ground)
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-50, 30, 0)
+	add_child(sun)
+	var env := WorldEnvironment.new()
+	env.environment = Environment.new()
+	env.environment.background_mode = Environment.BG_COLOR
+	env.environment.background_color = Color(0.16, 0.18, 0.22)
+	env.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.environment.ambient_light_color = Color(0.5, 0.5, 0.55)
+	add_child(env)
+	cam = Camera3D.new()
+	cam.fov = 50.0
+	add_child(cam)
+	cam.make_current()
+
+
+# --- the run -----------------------------------------------------------------------------------------------------------
+
+func _seg(nm: String, len: float, on_begin: Callable) -> void:
+	_segs.append([nm, len, on_begin])
+
+
+func _go(speed: float, deg: float) -> void:
+	_target = Basis(Vector3.UP, deg_to_rad(deg)) * Vector3(0, 0, -speed)
+
+
+func _build_segments() -> void:
+	_seg("settle", 1.0, func() -> void: _go(0.0, 0.0))
+	_seg("idle", 1.5, func() -> void: _go(0.0, 0.0))
+	_seg("start_walk", 2.0, func() -> void: _go(1.5, 0.0))
+	_seg("walk_run", 2.0, func() -> void: _go(4.5, 0.0))
+	_seg("run_sprint", 2.0, func() -> void: _go(7.5, 0.0))
+	_seg("sprint_run", 1.0, func() -> void: _go(4.5, 0.0))
+	_seg("stop_run", 1.5, func() -> void: _go(0.0, 0.0))
+	_seg("turn_spot", 1.4, func() -> void: _spin = 3.2)
+	_seg("still", 0.6, func() -> void: _spin = 0.0)
+	_seg("start_back", 1.6, func() -> void: _go(4.5, rad_to_deg(_yaw) + 180.0))
+	_seg("pivot", 1.6, func() -> void: _go(4.5, rad_to_deg(_yaw) + 178.0))
+	_seg("stop_2", 1.2, func() -> void: _go(0.0, 0.0))
+	_seg("start_left", 1.4, func() -> void: _go(4.5, rad_to_deg(_yaw) + 90.0))
+	_seg("stop_3", 1.2, func() -> void: _go(0.0, 0.0))
+	_seg("jump_stand", 1.5, func() -> void: _jump(5.2))
+	_seg("run_up", 1.0, func() -> void: _go(4.5, rad_to_deg(_yaw)))
+	_seg("jump_run", 1.4, func() -> void: _jump(5.2))
+	_seg("stop_4", 1.2, func() -> void: _go(0.0, 0.0))
+	_seg("drop_hard", 1.8, func() -> void:
+		_pos.y = 4.2
+		_floor = false
+		_vy = 0.0)
+	for k: String in ["bolt", "strike_a", "strike_b", "strike_c", "heavy", "parry", "nova", "ward", "familiar", "greet"]:
+		_seg("cast_" + k, 1.1, func() -> void: rig.cast_pose(StringName(k)))
+	_seg("cast_hit", 1.0, func() -> void:
+		rig.cast_pose(&"lance")
+		get_tree().create_timer(0.1).timeout.connect(func() -> void: rig.hurt_react(_pos + Vector3(0, 1, -3), 10.0)))
+	_seg("hit_heavy", 1.4, func() -> void: rig.hurt_react(_pos + Vector3(-3, 1, 0), 25.0))
+	_seg("lock_left", 1.8, func() -> void:
+		_lock_yaw = _yaw
+		rig.lock = true
+		_go(4.5, rad_to_deg(_yaw) + 90.0))
+	_seg("lock_back", 1.5, func() -> void: _go(4.5, rad_to_deg(_lock_yaw) + 180.0))
+	_seg("lock_right", 1.5, func() -> void: _go(4.5, rad_to_deg(_lock_yaw) - 90.0))
+	_seg("lock_diag", 1.5, func() -> void: _go(4.5, rad_to_deg(_lock_yaw) + 45.0))
+	_seg("lock_stop", 1.2, func() -> void: _go(0.0, 0.0))
+	_seg("guard", 1.6, func() -> void:
+		_lock_yaw = NAN
+		rig.lock = false
+		rig.guard = 1.0)
+	_seg("guard_off", 0.8, func() -> void: rig.guard = 0.0)
+	_seg("roll", 1.2, func() -> void:
+		_vel = Basis(Vector3.UP, _yaw) * Vector3(0, 0, -6.0)
+		rig.play_move(&"roll", 0.55))
+	_seg("hop", 1.0, func() -> void: rig.play_move(&"hop", 0.36))
+	_seg("vault", 1.0, func() -> void: rig.play_move(&"vault", 0.45, 1.0))
+	_seg("hang", 1.6, func() -> void: rig.hang = 1.0)
+	_seg("hang_off", 0.8, func() -> void: rig.hang = 0.0)
+	_seg("beam_walk", 1.6, func() -> void:
+		rig.beam = 1.0
+		_go(1.4, rad_to_deg(_yaw)))
+	_seg("beam_off", 1.0, func() -> void:
+		rig.beam = 0.0
+		_go(0.0, 0.0))
+	_seg("mount", 1.3, func() -> void:
+		rig.ride = 1.0
+		rig.mount = 0.0)
+	_seg("ride", 4.5, func() -> void: rig.mount = -1.0)
+	_seg("dismount", 1.0, func() -> void: rig.ride = 0.0)
+	_seg("idle_long", 9.0, func() -> void: _go(0.0, 0.0))
+
+
+func _jump(v: float) -> void:
+	_vy = v
+	_floor = false
+	rig.jump_start()
+
+
+func _begin_pass() -> void:
+	Engine.max_fps = _rates[_pass]
+	_si = -1
+	_pos = Vector3.ZERO
+	_vel = Vector3.ZERO
+	_yaw = 0.0
+	_vy = 0.0
+	_floor = true
+	_lock_yaw = NAN
+	_spin = 0.0
+	rig.lock = false
+	rig.guard = 0.0
+	rig.hang = 0.0
+	rig.beam = 0.0
+	rig.ride = 0.0
+	rig.mount = -1.0
+	_report.append({"rate": _rates[_pass], "segments": []})
+	_next()
+
+
+func _next() -> void:
+	if _si >= 0:
+		_close_segment()
+	_si += 1
+	if _si >= _segs.size():
+		_end_pass()
+		return
+	_st = 0.0
+	_seg_len = float(_segs[_si][1])
+	_m = {"slip": 0.0, "slip_at": "", "acc": {}, "ang": 0.0, "ang_bone": "", "frames": 0}
+	for k: String in POINTS:
+		_m["acc"][k] = 0.0
+	(_segs[_si][2] as Callable).call()
+
+
+func _end_pass() -> void:
+	var r: Dictionary = _report[_pass]
+	r["fps"] = float(_frames) / maxf(_dt_sum, 0.001)
+	print("WCR PASS %d Hz: %d frames, %.1f fps measured" % [_rates[_pass], _frames, r["fps"]])
+	_frames = 0
+	_dt_sum = 0.0
+	_pass += 1
+	if _pass >= _rates.size():
+		if _out != "":
+			var f := FileAccess.open(_out, FileAccess.WRITE)
+			if f != null:
+				f.store_string(JSON.stringify(_report, " "))
+		print("WCR DONE")
+		get_tree().quit(0)
+		return
+	_begin_pass()
+
+
+# --- the body, at the physics rate ----------------------------------------------------------------------------------------
+
+func _physics_process(dt: float) -> void:
+	if rig == null or _si < 0 or _si >= _segs.size():
+		return
+	_st += dt
+	var hv := Vector3(_vel.x, 0.0, _vel.z)
+	if _floor:
+		if _target.length() > 0.01:
+			hv = hv.lerp(_target, 1.0 - exp(-ACCEL * dt))
+		else:
+			var sp := hv.length()
+			var ns := maxf(sp * exp(-DECEL * dt) - BITE * dt, 0.0)
+			hv = hv * (ns / sp) if sp > 0.0001 else Vector3.ZERO
+	else:
+		_vy -= GRAV * dt
+	_vel = Vector3(hv.x, _vy if not _floor else 0.0, hv.z)
+	_pos += _vel * dt
+	if not _floor and _pos.y <= 0.0:
+		_pos.y = 0.0
+		_floor = true
+		_vy = 0.0
+	if _spin != 0.0:
+		_yaw += _spin * dt
+	elif not is_nan(_lock_yaw):
+		_yaw = lerp_angle(_yaw, _lock_yaw, 1.0 - exp(-14.0 * dt))
+	elif hv.length() > 0.3:
+		_yaw = lerp_angle(_yaw, atan2(-hv.x, -hv.z), 1.0 - exp(-15.0 * dt))
+	rig.global_position = _pos
+	rig.rotation.y = _yaw
+	if rig.ride > 0.5:
+		var gait := clampf(_st / _seg_len * 4.0, 0.0, 4.0) if _segs[_si][0] == "ride" else 0.0
+		rig.ride_gait = gait
+		_ride_ph = fposmod(_ride_ph + dt * lerpf(0.9, 2.2, gait / 4.0), 1.0)
+		rig.ride_phase = _ride_ph
+		if rig.mount >= 0.0:
+			rig.mount = minf(rig.mount + dt / 1.15, 1.0)
+	rig.animate(_vel if rig.ride < 0.5 else Vector3.ZERO, _floor, dt)
+	if _st >= _seg_len:
+		_next()
+
+
+# --- the samples, every rendered frame ----------------------------------------------------------------------------------
+
+func _process(dt: float) -> void:
+	if rig == null or skel == null or _si < 0 or _si >= _segs.size():
+		return
+	_t_all += dt
+	var cp := rig.get_global_transform_interpolated().origin
+	cam.global_position = cp + Vector3(4.2, 1.6, 2.4)
+	cam.look_at(cp + Vector3(0, 0.95, 0))
+	if dt <= 0.0:
+		return
+	_frames += 1
+	_dt_sum += dt
+	_m["frames"] += 1
+	var sx := skel.get_global_transform_interpolated()
+	# points: accelerations
+	for k: String in POINTS:
+		var bi: int = _bi.get(POINTS[k], -1)
+		if bi < 0:
+			continue
+		var p: Vector3 = sx * skel.get_bone_global_pose(bi).origin
+		if _prev_p.has(k):
+			var v: Vector3 = (p - _prev_p[k]) / dt
+			if _prev_v.has(k) and _m["frames"] > 2:
+				var a: float = ((v - _prev_v[k]) / dt).length()
+				_m["acc"][k] = maxf(_m["acc"][k], a)
+			_prev_v[k] = v
+		_prev_p[k] = p
+	# bones: angular velocity as a vector, its change a frame (a pop is a spike)
+	for b: String in BONES:
+		var bi: int = _bi.get(b, -1)
+		if bi < 0:
+			continue
+		var q: Quaternion = (sx.basis * skel.get_bone_global_pose(bi).basis).get_rotation_quaternion()
+		if _prev_q.has(b):
+			var d: Quaternion = q * (_prev_q[b] as Quaternion).inverse()
+			if d.w < 0.0:
+				d = -d
+			var w := d.get_axis() * d.get_angle() / dt if d.get_angle() > 0.00001 else Vector3.ZERO
+			if _prev_w.has(b) and _m["frames"] > 2:
+				var alpha: float = ((w - _prev_w[b]) / dt).length()
+				if alpha > _m["ang"]:
+					_m["ang"] = alpha
+					_m["ang_bone"] = b
+			_prev_w[b] = w
+		_prev_q[b] = q
+	# feet: the ball's slip while it is down
+	for side: String in ["Left", "Right"]:
+		var bt: int = _bi[side + "Toes"]
+		var bf: int = _bi[side + "Foot"]
+		var ball: Vector3 = sx * skel.get_bone_global_pose(bt).origin
+		var ank: Vector3 = sx * skel.get_bone_global_pose(bf).origin
+		var down := ball.y < 0.045 and ank.y < 0.14 and _floor and rig.ride < 0.1 and rig.hang < 0.1
+		if down and _foot_prev.has(side) and bool(_foot_prev[side][1]):
+			var d2: Vector3 = ball - (_foot_prev[side][0] as Vector3)
+			var slip := Vector2(d2.x, d2.z).length() / dt
+			if slip > _m["slip"]:
+				_m["slip"] = slip
+				_m["slip_at"] = "%s %.2fs" % [side, _st]
+		_foot_prev[side] = [ball, down]
+
+
+func _close_segment() -> void:
+	var nm: String = _segs[_si][0]
+	var a: Dictionary = _m["acc"]
+	var line := "WCR %3d Hz %-12s slip %.3f m/s (%s) | acc hips %.1f head %.1f handL %.1f handR %.1f orb %.1f | ang %.0f rad/s2 (%s)" % [
+		_rates[_pass], nm, _m["slip"], _m["slip_at"], a.get("hips", 0.0), a.get("head", 0.0), a.get("handL", 0.0),
+		a.get("handR", 0.0), a.get("orb", 0.0), _m["ang"], _m["ang_bone"]]
+	print(line)
+	(_report[_pass]["segments"] as Array).append({"name": nm, "slip": _m["slip"], "slip_at": _m["slip_at"], "acc": a,
+		"ang": _m["ang"], "ang_bone": _m["ang_bone"], "frames": _m["frames"]})

@@ -15,6 +15,23 @@ A POSE is a flat dict of numbers, the rest pose being all zeros (the A-pose):
                           "footL.b" the toes' own pitch in the world (0: flat on the ground, so a lifted heel bends them)
     "handL/handR"         finger curl 0 (open) to 1 (fist)
 
+IK arms (opt-in, "arms.ik" = 1: the wanderer; the FK arm channels above are then not read):
+    "armL.o/.f/.u"        the grip (between the wrist and the middle knuckle) from the shoulder joint, in the upper chest's
+    "armR.o/.f/.u"        frame: out from the body, forward, up (metres); two-bone IK places the elbow
+    "armL.e", "armR.e"    the elbow swung about the shoulder-to-grip line (degrees, + outward) from its default (back, out, down)
+    "staffA.p", "staffA.y" where the staff in the right fist points, in the root's frame: tilted from upright toward the front
+                          (degrees; 90 = level ahead, 180 = straight down) along a heading turned to the left by y; the fist
+                          closes on it (its index side up the staff) and the forearm takes a share of the turn
+    "handL.rw", "handL.o/.f/.u"   (and R) the grip on a point in the root's frame instead (out from the middle, forward,
+                          up from the ground), blended in by .rw: a hand on a ledge, the ground, a knee
+    "wristL.p/.r"         the left wrist: flexed toward the palm, rolled (thumb out) (degrees)
+    "grab.w", "grab.s"    the left hand on the staff: weight 0..1 and where, metres along it from the right grip (- toward the
+                          butt), the fist closing round it
+Prop rigs (add_prop_bones: Prop_Staff / Prop_Orb / Prop_Lantern after the profile's bones): the staff sits in the right fist
+along its grip axis (STAFF_GRIP); the lantern hangs from the left grip, swinging by "lant.x", "lant.y" (the bob's offset
+over its chain), which the bake's pendulum fills. Legs: "footL.ky" yaws the knee's pole with the foot, "footL.ty" turns the
+toes with it. All of these are opt-in: a pose without the channels solves exactly as before.
+
 The legs are solved by two-bone IK from the ankle offsets every frame, so a foot planted at one place stays there while the
 pelvis moves, whatever the body does above.
 
@@ -41,6 +58,36 @@ LEG_BONES = ("UpperLeg", "LowerLeg", "Foot", "Toes")
 MIRROR = Matrix.Diagonal((-1.0, 1.0, 1.0))
 CURL = {"Proximal": 72.0, "Intermediate": 85.0, "Distal": 55.0}     # degrees at a full fist
 THUMB_CURL = {"Metacarpal": 20.0, "Proximal": 40.0, "Distal": 45.0}
+PROP_BONES = (("Prop_Staff", "RightHand"), ("Prop_Orb", "Prop_Staff"), ("Prop_Lantern", "LeftHand"))
+STAFF_ORB = 1.44            # the orb's height over the grip on the wanderer's staff (tools/blender/wanderer_aaa.py)
+STAFF_BUTT = 0.66           # the butt's depth under the grip (core/player/wanderer_gen.gd: the shaft runs -0.66 .. 1.15)
+LANTERN_DROP = 0.025        # the lantern's bail under the left grip
+LANTERN_CHAIN = 0.2         # bail to the lantern's weight: the pendulum's length
+
+
+def add_prop_bones(arm):
+    """The wanderer's prop bones after the profile's, placed as tools/blender/wanderer_aaa.py places them on his model:
+    Prop_Staff at the right grip (between the wrist and the middle finger's base) pointing up (the staff stands upright in
+    the rest A-pose), Prop_Orb STAFF_ORB up it, Prop_Lantern hanging from the left grip. Clips key them as rotations only
+    (the import keeps each model's own grip offset), so the staff and lantern move as the library says on any model."""
+    bpy.context.view_layer.objects.active = arm
+    bpy.ops.object.mode_set(mode="EDIT")
+    eb = arm.data.edit_bones
+
+    def grip(s):
+        return (eb[s + "Hand"].head + eb[s + "MiddleProximal"].head) * 0.5
+
+    gr, gl = grip("Right"), grip("Left")
+    places = {"Prop_Staff": (gr, gr + Vector((0, 0, 0.3))),
+              "Prop_Orb": (gr + Vector((0, 0, STAFF_ORB)), gr + Vector((0, 0, STAFF_ORB + 0.1))),
+              "Prop_Lantern": (gl + Vector((0, 0, -LANTERN_DROP)), gl + Vector((0, 0, -LANTERN_DROP - 0.12)))}
+    for name, parent in PROP_BONES:
+        b = eb.new(name)
+        b.head, b.tail = places[name]
+        b.roll = 0.0
+        b.parent = eb[parent]
+        b.use_deform = True
+    bpy.ops.object.mode_set(mode="OBJECT")
 
 
 def rx(d):
@@ -53,6 +100,9 @@ def ry(d):
 
 def rz(d):
     return Matrix.Rotation(math.radians(d), 3, "Z")
+
+
+STAFF_GRIP = rx(90.0)       # the staff in the fist: its upright rest axis turned onto the hand's index side (forward at rest)
 
 
 def side_of(name):
@@ -137,6 +187,15 @@ class Rig:
         self.ankle0 = {s: self.T0[s + "LowerLeg"].copy() for s in ("Left", "Right")}
         self.hips0 = self.H0["Hips"].copy()
         self.clamp = 0.0          # the farthest an ankle target was out of the leg's reach in any pose solved (metres)
+        self.props = [b for b, _ in PROP_BONES if b in bones]
+        self.order = ORDER + self.props
+        self.parent = dict(PARENT)
+        self.parent.update({b: p for b, p in PROP_BONES})
+        if self.props:
+            self.grip0 = {s: (self.H0[s + "Hand"] + self.H0[s + "MiddleProximal"]) * 0.5 for s in ("Left", "Right")}
+            self.arm_len = {s: ((self.H0[s + "LowerArm"] - self.H0[s + "UpperArm"]).length,
+                                (self.H0[s + "Hand"] - self.H0[s + "LowerArm"]).length) for s in ("Left", "Right")}
+        self.last = None          # the last evaluate's world joints (C, head) for the bake's pendulum and the checks
 
     # -- per-bone rotation from the semantic channels -------------------------------------------------------------
     def _semantic(self, b, p, l, t, r):
@@ -179,6 +238,8 @@ class Rig:
         v = pole - u * u.dot(pole)
         if v.length < 1e-6:
             v = Vector((0, 0, 1)).cross(u)
+            if v.length < 1e-6:                      # a bone straight up or down along its pole: any side will do
+                v = Vector((1, 0, 0)).cross(u)
         v.normalize()
         w = u.cross(v)
         return Matrix((u, v, w)).transposed()
@@ -197,7 +258,10 @@ class Rig:
         dn = d.normalized()
         a = (l1 * l1 - l2 * l2 + dist * dist) / (2.0 * dist)
         h = math.sqrt(max(l1 * l1 - a * a, 0.0))
-        pole = Vector((sx * (0.12 + g(ft + ".k", 0.0)), -1.0, 0.0)).normalized()
+        pole0 = pole = Vector((sx * (0.12 + g(ft + ".k", 0.0)), -1.0, 0.0)).normalized()
+        ky = g(ft + ".ky", 0.0)
+        if ky:
+            pole = rz(g(ft + ".y", 0.0) * ky) @ pole
         pv = pole - dn * dn.dot(pole)
         pv = pv.normalized() if pv.length > 1e-6 else Vector((0, -1, 0))
         knee = hip + dn * a + pv * h
@@ -205,14 +269,205 @@ class Rig:
         self.clamp = max(self.clamp, (target - ank).length)
         u1 = (knee - hip).normalized()
         u2 = (ank - knee).normalized()
-        c_ul = self._frame(u1, pole) @ self._frame(lr["u1"], pole).inverted()
-        c_ll = self._frame(u2, pole) @ self._frame(lr["u2"], pole).inverted()
+        c_ul = self._frame(u1, pole) @ self._frame(lr["u1"], pole0).inverted()
+        c_ll = self._frame(u2, pole) @ self._frame(lr["u2"], pole0).inverted()
         yaw = g(ft + ".y", 0.0)
         c_ft = rz(yaw) @ rx(-g(ft + ".p", 0.0))
         c_to = rx(-g(ft + ".b", 0.0))
+        if g(ft + ".ty", 0.0):
+            c_to = rz(yaw * g(ft + ".ty", 0.0)) @ c_to          # the toes turn with the foot (opt-in)
         for b, c, p in ((ul, c_ul, "Hips"), (ll, c_ll, ul), (fo, c_ft, ll), (to, c_to, fo)):
             C[b] = c
             D[b] = C[p].inverted() @ c
+
+    # -- the props and the hands on them ------------------------------------------------------------------------------
+    def fk(self, D, thips):
+        """World deltas C and heads of every bone (props too) from the local deltas D."""
+        I3 = Matrix.Identity(3)
+        C = {"Root": I3}
+        head = {"Root": self.H0["Root"]}
+        for b in self.order[1:]:
+            p = self.parent[b]
+            if b == "Hips":
+                head[b] = self.H0[b] + thips
+            else:
+                head[b] = head[p] + C[p] @ (self.H0[b] - self.H0[p])
+            C[b] = C[p] @ D.get(b, I3)
+        return C, head
+
+    @staticmethod
+    def _turn(a, b):
+        """The shortest rotation taking direction a to direction b (3x3)."""
+        return a.normalized().rotation_difference(b.normalized()).to_matrix()
+
+    @staticmethod
+    def _part(m, w):
+        """A rotation matrix taken `w` of the way from identity."""
+        if w >= 0.9999:
+            return m
+        return Quaternion().slerp(m.to_quaternion(), max(w, 0.0)).to_matrix()
+
+    def staff_dir(self, C):
+        return C["RightHand"] @ STAFF_GRIP @ Vector((0, 0, 1))
+
+    # rest frames of the arm chains: the bend's reference is "back" (an A-posed elbow flexing forward points back)
+    ARM_POLE0 = Vector((0.0, 1.0, 0.0))
+
+    def _ik2(self, sh, target, l1, l2, pole):
+        """Two-bone solve: (elbow, wrist reached, bend direction) for a shoulder, a target and a pole direction."""
+        d = target - sh
+        dist = min(max(d.length, abs(l1 - l2) + 1e-4), (l1 + l2) * 0.998)
+        dn = d.normalized()
+        a = (l1 * l1 - l2 * l2 + dist * dist) / (2.0 * dist)
+        h = math.sqrt(max(l1 * l1 - a * a, 0.0))
+        pv = pole - dn * dn.dot(pole)
+        pv = pv.normalized() if pv.length > 1e-6 else Vector((0, 1, 0))
+        elbow = sh + dn * a + pv * h
+        wr = sh + dn * dist
+        self.reach = max(getattr(self, "reach", 0.0), (target - wr).length)
+        return elbow, wr, pv
+
+    def _arm_chain(self, s, sh, elbow, wr, pv):
+        """World deltas of the upper arm and forearm that put them on shoulder-elbow-wrist, bent toward pv."""
+        ua, la = s + "UpperArm", s + "LowerArm"
+        u10 = (self.T0[ua] - self.H0[ua]).normalized()
+        u20 = (self.T0[la] - self.H0[la]).normalized()
+        p0 = self.ARM_POLE0
+        c_ua = self._frame((elbow - sh).normalized(), pv) @ self._frame(u10, p0).inverted()
+        c_la = self._frame((wr - elbow).normalized(), pv) @ self._frame(u20, p0).inverted()
+        return c_ua, c_la
+
+    def _hand_rest(self, s):
+        """The hand's rest frame: along the bone, the index side (forward at rest), and their cross."""
+        h = s + "Hand"
+        e1 = (self.T0[h] - self.H0[h]).normalized()
+        e2 = Vector((0.0, -1.0, 0.0))
+        e2 = (e2 - e1 * e1.dot(e2)).normalized()
+        return Matrix((e1, e2, e1.cross(e2))).transposed()
+
+    @staticmethod
+    def _twist_share(c_parent, c_child, axis, k):
+        """Move `k` of the child's turn about `axis` (relative to its parent) into the parent: a forearm pronating with
+        the fist, so the wrist only bends. Returns the new parent's world delta."""
+        rel = (c_child @ c_parent.inverted()).to_quaternion()
+        v = Vector((rel.x, rel.y, rel.z))
+        p = axis * v.dot(axis)
+        tw = Quaternion((rel.w, p.x, p.y, p.z))
+        if tw.magnitude < 1e-8:
+            return c_parent
+        tw.normalize()
+        return Quaternion().slerp(tw, k).to_matrix() @ c_parent
+
+    def _arms(self, flat, D, thips):
+        """IK arms: the right fist at its grip target closed on the staff (aimed by staffA), the left at its own target
+        (or on the staff, by grab.w), elbows by their poles; D edited in place."""
+        g = flat.get
+        C, head = self.fk(D, thips)
+        cc = C["UpperChest"]
+        for s, k, sx in (("Right", "R", -1.0), ("Left", "L", 1.0)):
+            sh = head[s + "UpperArm"]
+            l1, l2 = self.arm_len[s]
+            grip = sh + cc @ Vector((sx * g("arm%s.o" % k, 0.0), -g("arm%s.f" % k, 0.0), g("arm%s.u" % k, -0.5)))
+            rw = g("hand%s.rw" % k, 0.0)
+            if rw > 1e-4:                                   # a hand on something in the world (a ledge, the ground, a knee)
+                at = Vector((sx * g("hand%s.o" % k, 0.0), -g("hand%s.f" % k, 0.0), g("hand%s.u" % k, 0.0)))
+                grip = grip.lerp(at, min(rw, 1.0))
+            pole = cc @ Vector((sx * 0.35, 0.6, -0.7))
+            sd = None
+            if s == "Right":
+                sd = rz(g("staffA.y", 0.0)) @ rx(g("staffA.p", 0.0)) @ Vector((0, 0, 1))
+            else:
+                gw = g("grab.w", 0.0)
+                if gw > 1e-4:
+                    sdr = self.staff_dir(C)
+                    gr = head["RightHand"] + C["RightHand"] @ (self.grip0["Right"] - self.H0["RightHand"])
+                    on = gr + sdr * g("grab.s", -0.3)
+                    grip = grip.lerp(on, min(gw, 1.0))
+                    sd = sdr
+            e = g("arm%s.e" % k, 0.0)
+            off = self.grip0[s] - self.H0[s + "Hand"]
+            wrist = grip - (grip - sh).normalized() * off.length
+            hand_rest = self._hand_rest(s)
+            c_h = None
+            for _ in range(3):
+                dn = (wrist - sh).normalized()
+                pl = Matrix.Rotation(math.radians(e * sx), 3, dn) @ pole if e else pole
+                elbow, wr, pv = self._ik2(sh, wrist, l1, l2, pl)
+                c_ua, c_la = self._arm_chain(s, sh, elbow, wr, pv)
+                fa = (wr - elbow).normalized()
+                if sd is not None:
+                    # the fist on the staff: the index side up the staff, the hand as near the forearm's line as it allows
+                    sdd = sd
+                    if s == "Left" and (c_la @ hand_rest.col[1]).dot(sd) < 0.0:
+                        sdd = -sd                                   # the nearer end: thumb toward the butt or the orb
+                    e1 = fa - sdd * fa.dot(sdd)
+                    if e1.length < 0.2:                             # the forearm along the staff: keep the default turn
+                        e1 = e1 + (c_la @ hand_rest.col[0]) * 0.2
+                    e1.normalize()
+                    e1 = (e1 - sdd * e1.dot(sdd)).normalized()
+                    new = Matrix((e1, sdd, e1.cross(sdd))).transposed()
+                    c_h = new @ hand_rest.inverted()
+                    if s == "Left":
+                        free = (c_la @ self._wrist(s, g)).to_quaternion()
+                        c_h = free.slerp(c_h.to_quaternion(), min(gw, 1.0)).to_matrix()
+                else:
+                    c_h = c_la @ self._wrist(s, g)
+                wrist = grip - c_h @ off
+            c_la = self._twist_share(c_la, c_h, fa, 0.6)
+            D[s + "UpperArm"] = C[s + "Shoulder"].inverted() @ c_ua
+            D[s + "LowerArm"] = c_ua.inverted() @ c_la
+            D[s + "Hand"] = c_la.inverted() @ c_h
+            C, head = self.fk(D, thips)
+
+    def _wrist(self, s, g):
+        """The free wrist's own turn (rest axes): flexed toward the palm by wrist?.p, rolled by wrist?.r."""
+        k = s[0]
+        p, r = g("wrist%s.p" % k, 0.0), g("wrist%s.r" % k, 0.0)
+        if not p and not r:
+            return Matrix.Identity(3)
+        h = s + "Hand"
+        d0 = (self.T0[h] - self.H0[h]).normalized()
+        ax = d0.cross(Vector((0, 0, -1))).normalized()
+        sx = 1.0 if s == "Left" else -1.0
+        return Matrix.Rotation(math.radians(r * sx), 3, d0) @ Matrix.Rotation(math.radians(p), 3, ax)
+
+    def _props(self, flat, D, thips):
+        """The staff aimed (the right fist turned onto it), the left hand on it, the lantern hanging: D edited in place."""
+        g = flat.get
+        if g("arms.ik", 0.0) > 0.5:
+            self._arms(flat, D, thips)
+        C, head = self.fk(D, thips)
+        if "Prop_Staff" in self.props:
+            D["Prop_Staff"] = STAFF_GRIP
+        if "Prop_Lantern" in self.props:
+            lx, ly = g("lant.x", 0.0), g("lant.y", 0.0)
+            hang = Vector((lx, ly, -math.sqrt(max(1.0 - lx * lx - ly * ly, 0.05))))
+            c_l = self._turn(Vector((0, 0, -1)), hang)
+            D["Prop_Lantern"] = C["LeftHand"].inverted() @ c_l
+        return D
+
+    def points(self):
+        """World points of the last evaluated pose (root space, metres): pelvis, head, the feet's heel, ball and toe tip, the
+        grips, and the staff's orb and butt when the rig has them."""
+        C, head = self.last
+        out = {"hips": head["Hips"].copy(), "head": head["Head"].copy()}
+        for s, k in (("Left", "L"), ("Right", "R")):
+            fo, to = s + "Foot", s + "Toes"
+            heel0 = Vector((self.H0[fo].x, self.H0[fo].y + 0.05, 0.0))
+            out["heel" + k] = head[fo] + C[fo] @ (heel0 - self.H0[fo])
+            out["ball" + k] = head[to].copy()
+            out["toe" + k] = head[to] + C[to] @ (self.T0[to] - self.H0[to])
+            out["ankle" + k] = head[fo].copy()
+            out["knee" + k] = head[s + "LowerLeg"].copy()
+            out["hand" + k] = head[s + "Hand"] + C[s + "Hand"] @ (self.T0[s + "Hand"] - self.H0[s + "Hand"]) * 0.5
+        if "Prop_Staff" in self.props:
+            g = head["Prop_Staff"]
+            d = self.staff_dir(C)
+            out["orb"] = g + d * STAFF_ORB
+            out["butt"] = g - d * STAFF_BUTT
+        if "Prop_Lantern" in self.props:
+            out["lantern"] = head["Prop_Lantern"] + C["Prop_Lantern"] @ Vector((0, 0, -LANTERN_CHAIN))
+        return out
 
     # -- the whole body ---------------------------------------------------------------------------------------------
     def evaluate(self, flat):
@@ -243,8 +498,11 @@ class Rig:
             C[b] = C[p] @ D.get(b, Matrix.Identity(3))
         for s in ("Left", "Right"):
             self._solve_leg(s, flat, C, head, D)
+        if self.props:
+            self._props(flat, D, thips)
+        self.last = self.fk(D, thips)
         quats = {}
-        for b in ORDER:
+        for b in self.order:
             if b == "Root":
                 continue
             d = D.get(b)
@@ -354,18 +612,64 @@ class Clip:
                 self.post(t if f < nf else (0.0 if self.loop else t), flat)
             flats.append(flat)
         self._lag(flats)
+        if "Prop_Lantern" in rig.props and self.meta.get("pendulum", True):
+            self._pendulum(rig, flats)
         self.frames = flats
-        self.quats, self.locs = [], []
+        self.quats, self.locs, self.world = [], [], []
         for flat in flats:
             q, loc = rig.evaluate(flat)
             self.quats.append(q)
             self.locs.append(loc)
+            self.world.append(rig.points())
         # one hemisphere per bone: the curves never take the long way round
-        for b in ORDER[1:]:
+        for b in rig.order[1:]:
             for f in range(1, len(self.quats)):
                 if self.quats[f][b].dot(self.quats[f - 1][b]) < 0.0:
                     self.quats[f][b] = -self.quats[f][b]
         return self
+
+    def _pendulum(self, rig, flats):
+        """The lantern swings on its bail: a damped pendulum driven by the left grip's acceleration (periodic in a loop)."""
+        P = []
+        for flat in flats:
+            rig.evaluate(flat)
+            C, head = rig.last
+            P.append(head["LeftHand"] + C["LeftHand"] @ (rig.grip0["Left"] - rig.H0["LeftHand"]))
+        n = len(P) - 1
+        dt = 1.0 / FPS
+        acc = []
+        for i in range(n + 1):
+            if self.loop:
+                a, b = P[(i - 1) % n], P[(i + 1) % n]
+            else:
+                a, b = P[max(i - 1, 0)], P[min(i + 1, n)]
+            acc.append((a + b - 2.0 * P[i]) / (dt * dt))
+        w0 = math.sqrt(9.81 / LANTERN_CHAIN)
+        z = 0.3                      # the bail is held in a fist: a swing that settles, not a free pendulum
+        acc = [a * 0.45 for a in acc]
+        dx = dy = vx = vy = 0.0
+        out = [(0.0, 0.0)] * (n + 1)
+        passes = 7 if self.loop else 1
+        for ps in range(passes):
+            for i in range(n if self.loop else n + 1):
+                ax, ay = acc[i].x, acc[i].y
+                for _ in range(8):
+                    h = dt / 8.0
+                    vx += (-w0 * w0 * dx - 2.0 * z * w0 * vx - ax) * h
+                    vy += (-w0 * w0 * dy - 2.0 * z * w0 * vy - ay) * h
+                    dx += vx * h
+                    dy += vy * h
+                out[i] = (dx, dy)
+        if self.loop:
+            out[n] = out[0]
+        for i, f in enumerate(flats):
+            x, y = out[i][0] / LANTERN_CHAIN, out[i][1] / LANTERN_CHAIN
+            k = math.hypot(x, y)
+            if k > 1e-6:                             # a soft limit (no kink where it would pass ~35 degrees)
+                q = 0.6 * math.tanh(k / 0.6) / k
+                x, y = x * q, y * q
+            f["lant.x"] = x
+            f["lant.y"] = y
 
     def _lag(self, flats):
         """Second-order follow-through on a bone's channels (critically-near-damped spring toward the authored value):
@@ -445,7 +749,7 @@ def write_action(rig, clip, tol=0.0007):
     arm.animation_data.action = act
     nf = clip.nframes
     total = 0
-    for b in ORDER[1:]:
+    for b in rig.order[1:]:
         pb = arm.pose.bones[b]
         pb.rotation_mode = "QUATERNION"
         series = [tuple(q[b]) for q in clip.quats]
@@ -466,7 +770,7 @@ def write_action(rig, clip, tol=0.0007):
     strip = track.strips.new(clip.name, 1, act)
     strip.name = clip.name
     arm.animation_data.action = None
-    for b in ORDER[1:]:
+    for b in rig.order[1:]:
         arm.pose.bones[b].rotation_quaternion = Quaternion()
     hb.location = Vector((0, 0, 0))
     return total
@@ -489,7 +793,7 @@ def export_library(arm, path):
 # ------------------------------------------------------------------------------------------------------------------
 def apply_frame(rig, clip, f):
     arm = rig.arm
-    for b in ORDER[1:]:
+    for b in rig.order[1:]:
         pb = arm.pose.bones[b]
         pb.rotation_mode = "QUATERNION"
         pb.rotation_quaternion = clip.quats[f][b]
