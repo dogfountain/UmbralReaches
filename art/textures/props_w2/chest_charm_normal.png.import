@@ -3,15 +3,17 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dmlx484pgpcw8"
-path="res://.godot/imported/chest_charm_normal.png-d82446554632c33cea40ffdae29224cf.ctex"
+path.s3tc="res://.godot/imported/chest_charm_normal.png-d82446554632c33cea40ffdae29224cf.s3tc.ctex"
+path.etc2="res://.godot/imported/chest_charm_normal.png-d82446554632c33cea40ffdae29224cf.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://art/textures/props_w2/chest_charm_normal.png"
-dest_files=["res://.godot/imported/chest_charm_normal.png-d82446554632c33cea40ffdae29224cf.ctex"]
+dest_files=["res://.godot/imported/chest_charm_normal.png-d82446554632c33cea40ffdae29224cf.s3tc.ctex", "res://.godot/imported/chest_charm_normal.png-d82446554632c33cea40ffdae29224cf.etc2.ctex"]
 
 [params]
 

@@ -3,15 +3,17 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bd4sriiphsxwr"
-path="res://.godot/imported/chest_charm_albedo.png-1cbae0434f19b5444dfaf5ccaa216d1a.ctex"
+path.s3tc="res://.godot/imported/chest_charm_albedo.png-1cbae0434f19b5444dfaf5ccaa216d1a.s3tc.ctex"
+path.etc2="res://.godot/imported/chest_charm_albedo.png-1cbae0434f19b5444dfaf5ccaa216d1a.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://art/textures/props_w2/chest_charm_albedo.png"
-dest_files=["res://.godot/imported/chest_charm_albedo.png-1cbae0434f19b5444dfaf5ccaa216d1a.ctex"]
+dest_files=["res://.godot/imported/chest_charm_albedo.png-1cbae0434f19b5444dfaf5ccaa216d1a.s3tc.ctex", "res://.godot/imported/chest_charm_albedo.png-1cbae0434f19b5444dfaf5ccaa216d1a.etc2.ctex"]
 
 [params]
 

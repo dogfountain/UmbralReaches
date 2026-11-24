@@ -3,15 +3,17 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://basywf7sfhawo"
-path="res://.godot/imported/summit_mage_albedo.png-9040d41994ba1a3c88c70e851c7e3872.ctex"
+path.s3tc="res://.godot/imported/summit_mage_albedo.png-9040d41994ba1a3c88c70e851c7e3872.s3tc.ctex"
+path.etc2="res://.godot/imported/summit_mage_albedo.png-9040d41994ba1a3c88c70e851c7e3872.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://art/textures/props_w2/summit_mage_albedo.png"
-dest_files=["res://.godot/imported/summit_mage_albedo.png-9040d41994ba1a3c88c70e851c7e3872.ctex"]
+dest_files=["res://.godot/imported/summit_mage_albedo.png-9040d41994ba1a3c88c70e851c7e3872.s3tc.ctex", "res://.godot/imported/summit_mage_albedo.png-9040d41994ba1a3c88c70e851c7e3872.etc2.ctex"]
 
 [params]
 

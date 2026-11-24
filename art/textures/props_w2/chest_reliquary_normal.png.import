@@ -3,15 +3,17 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bclkk2xpswcnm"
-path="res://.godot/imported/chest_reliquary_normal.png-c0418c6c2252d8d98c4c494845f8b9cc.ctex"
+path.s3tc="res://.godot/imported/chest_reliquary_normal.png-c0418c6c2252d8d98c4c494845f8b9cc.s3tc.ctex"
+path.etc2="res://.godot/imported/chest_reliquary_normal.png-c0418c6c2252d8d98c4c494845f8b9cc.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://art/textures/props_w2/chest_reliquary_normal.png"
-dest_files=["res://.godot/imported/chest_reliquary_normal.png-c0418c6c2252d8d98c4c494845f8b9cc.ctex"]
+dest_files=["res://.godot/imported/chest_reliquary_normal.png-c0418c6c2252d8d98c4c494845f8b9cc.s3tc.ctex", "res://.godot/imported/chest_reliquary_normal.png-c0418c6c2252d8d98c4c494845f8b9cc.etc2.ctex"]
 
 [params]
 

@@ -3,15 +3,17 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cyw8kavdlyqx"
-path="res://.godot/imported/chest_wood_normal.png-b737783ab0d33adb0d46b2d933cb0de7.ctex"
+path.s3tc="res://.godot/imported/chest_wood_normal.png-b737783ab0d33adb0d46b2d933cb0de7.s3tc.ctex"
+path.etc2="res://.godot/imported/chest_wood_normal.png-b737783ab0d33adb0d46b2d933cb0de7.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://art/textures/props_w2/chest_wood_normal.png"
-dest_files=["res://.godot/imported/chest_wood_normal.png-b737783ab0d33adb0d46b2d933cb0de7.ctex"]
+dest_files=["res://.godot/imported/chest_wood_normal.png-b737783ab0d33adb0d46b2d933cb0de7.s3tc.ctex", "res://.godot/imported/chest_wood_normal.png-b737783ab0d33adb0d46b2d933cb0de7.etc2.ctex"]
 
 [params]
 

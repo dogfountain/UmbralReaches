@@ -3,15 +3,17 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://351b5ita251a"
-path="res://.godot/imported/summit_mage_orm.png-d6b4406f5c7789da2b663b59c3c40737.ctex"
+path.s3tc="res://.godot/imported/summit_mage_orm.png-d6b4406f5c7789da2b663b59c3c40737.s3tc.ctex"
+path.etc2="res://.godot/imported/summit_mage_orm.png-d6b4406f5c7789da2b663b59c3c40737.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://art/textures/props_w2/summit_mage_orm.png"
-dest_files=["res://.godot/imported/summit_mage_orm.png-d6b4406f5c7789da2b663b59c3c40737.ctex"]
+dest_files=["res://.godot/imported/summit_mage_orm.png-d6b4406f5c7789da2b663b59c3c40737.s3tc.ctex", "res://.godot/imported/summit_mage_orm.png-d6b4406f5c7789da2b663b59c3c40737.etc2.ctex"]
 
 [params]
 
