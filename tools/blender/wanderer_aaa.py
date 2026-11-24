@@ -230,7 +230,8 @@ def _chain_pts(surface, J, fam, k, theta, zs, r_scale=0.92):
     """points of a hanging chain on a surface (verts array) at angle theta (0 = front -Y, + toward +X) and heights zs"""
     pts = []
     for z in zs:
-        sel = surface[np.abs(surface[:, 2] - z) < 0.04]
+        zq = float(np.clip(z, surface[:, 2].min() + 0.03, surface[:, 2].max() - 0.03))     # below the hem: the hem's radius
+        sel = surface[np.abs(surface[:, 2] - zq) < 0.04]
         ang = np.arctan2(sel[:, 0], -(sel[:, 1] - J["cy"]))
         d = np.abs((ang - theta + math.pi) % (2 * math.pi) - math.pi)
         s = sel[d < 0.22]
@@ -541,6 +542,10 @@ def stage_pose():
     for name, pose in POSES.items():
         set_pose(pose)
         K.look_setup = _look
+        game = any(o.name.startswith("G_") for o in bpy.data.objects)
+        for o in bpy.data.objects:
+            if o.type == "MESH":
+                o.hide_render = game != o.name.startswith("G_")
         objs = [o for o in bpy.data.objects if o.type == "MESH" and not o.hide_render]
         out = os.path.join(ROOT, "shots", "aaa", "wanderer", "p_%s.png" % name)
         K.turntable(objs, out, views=((0.45, -1, 0.15), (1, 0.15, 0.1), (-0.5, 1, 0.15)), res=420, dist=3.6)
@@ -588,7 +593,7 @@ def _img(name):
     return bpy.data.images.load(os.path.join(TEX, name), check_existing=True)
 
 
-def wool_material(name, tint, scale=2.2, dirt=1.0, weave=1.0):
+def wool_material(name, tint, scale=2.2, dirt=1.0, weave=1.0, mottle=1.0, noise_scale=2.6, ao_dist=0.06, rough=0.88):
     """Preview/bake material for woollens: the old wool weave, a designed tint, slow mottling, hem grime and fold darkening."""
     m = bpy.data.materials.get(name)
     if m:
@@ -619,12 +624,12 @@ def wool_material(name, tint, scale=2.2, dirt=1.0, weave=1.0):
     nt.links.new(bw.outputs[0], wr.inputs["Value"])
     tc = N("ShaderNodeTexCoord")
     nz = N("ShaderNodeTexNoise")
-    nz.inputs["Scale"].default_value = 2.6
+    nz.inputs["Scale"].default_value = noise_scale
     nz.inputs["Detail"].default_value = 6
     nt.links.new(tc.outputs["Object"], nz.inputs["Vector"])
     nr = N("ShaderNodeMapRange")
-    nr.inputs["To Min"].default_value = 0.72
-    nr.inputs["To Max"].default_value = 1.22
+    nr.inputs["To Min"].default_value = 1.0 - 0.28 * mottle
+    nr.inputs["To Max"].default_value = 1.0 + 0.22 * mottle
     nt.links.new(nz.outputs["Fac"], nr.inputs["Value"])
     sep = N("ShaderNodeSeparateXYZ")
     nt.links.new(tc.outputs["Object"], sep.inputs[0])
@@ -635,7 +640,7 @@ def wool_material(name, tint, scale=2.2, dirt=1.0, weave=1.0):
     hem.inputs["To Max"].default_value = 1.0
     nt.links.new(sep.outputs["Z"], hem.inputs["Value"])
     ao = N("ShaderNodeAmbientOcclusion")
-    ao.inputs["Distance"].default_value = 0.06
+    ao.inputs["Distance"].default_value = ao_dist
     ar = N("ShaderNodeMapRange")
     ar.inputs["To Min"].default_value = 0.5
     ar.inputs["To Max"].default_value = 1.0
@@ -653,13 +658,18 @@ def wool_material(name, tint, scale=2.2, dirt=1.0, weave=1.0):
         nt.links.new(f.outputs[0], mx.inputs[7])
         cur = mx.outputs[2]
     nt.links.new(cur, bsdf.inputs["Base Color"])
-    bsdf.inputs["Roughness"].default_value = 0.88
+    bsdf.inputs["Roughness"].default_value = rough
     bump = N("ShaderNodeBump")                         # not a normal map: the old glTF UVs have degenerate tangents (black shading)
     bump.inputs["Strength"].default_value = 0.35
     bump.inputs["Distance"].default_value = 0.004
     nt.links.new(bw.outputs[0], bump.inputs["Height"])
     nt.links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
     return m
+
+
+def skin_material():
+    """weathered travelling skin: a warm base, fine uneven tone, darker in creases and sockets (the AO)"""
+    return wool_material("WM_Skin", (0.50, 0.31, 0.24), scale=1.0, dirt=0.0, weave=0.0, mottle=0.35, noise_scale=38.0, ao_dist=0.025, rough=0.55)
 
 
 def stage_mats():
@@ -705,7 +715,7 @@ def stage_mats():
     skin = bpy.data.objects[P + "_Body"]
     import aaa_mats as M
     skin.data.materials.clear()
-    skin.data.materials.append(M.make("skin", ((0.30, 0.17, 0.12), (0.58, 0.40, 0.31))))
+    skin.data.materials.append(skin_material())
     gl = bpy.data.objects[P + "_Eyes"]
     gl.data.materials.clear()
     em = bpy.data.materials.new("WA_EyePrev")
@@ -750,6 +760,10 @@ def _split_material(src, keep_names, name):
 
 def stage_game():
     """The pieces split by surface, the head cut from the body, game meshes decimated to budget, UVs (cloth and gear atlases)."""
+    for n in ("OrbCore", "OrbRings", "LanternGlass", "LanternFrame", "BodyHead"):
+        old = bpy.data.objects.get(P + "_" + n)
+        if old:
+            bpy.data.objects.remove(old, do_unlink=True)
     for n in ("Orb", "Lantern"):
         s = bpy.data.objects[P + "_" + n]
         if n == "Orb":
@@ -791,14 +805,32 @@ def stage_game():
         ratios[part] = min(1.0, BUDGET[part] / max(t, 1))
         print("WA tris %-13s %6d -> %6d" % (part, t, min(t, BUDGET[part])))
     K.game(P, ratios)
-    K.uv_gear(CLOTH_G)
-    K.uv_gear(GEAR_G)
-    # the small emissive parts and the eyes: a plain unwrap
-    K.uv_gear(["OrbCore", "LanternGlass", "Eyes"])
+    _uv(CLOTH_G, 1.50, 0.5)
+    _uv(GEAR_G, 1.35, 0.3)
+    _uv(["OrbCore", "LanternGlass", "Eyes"], 1.2, 0.0)
     for part in ["BodyHead"]:
         g = bpy.data.objects["G_" + part]
         print("WA head uv layers", [u.name for u in g.data.uv_layers])
     print("WA total game tris", sum(_tris(bpy.data.objects["G_" + p]) for p in ratios))
+
+
+def _uv(parts, angle, area_weight):
+    """one smart-UV atlas over the game meshes of `parts`; a wide angle limit keeps the cloth in big islands (few seams)"""
+    objs = [bpy.data.objects["G_" + p] for p in parts]
+    for x in bpy.context.selected_objects:
+        x.select_set(False)
+    for o in objs:
+        o.select_set(True)
+        while o.data.uv_layers:
+            o.data.uv_layers.remove(o.data.uv_layers[0])
+        o.data.uv_layers.new(name="UVMap")
+    bpy.context.view_layer.objects.active = objs[0]
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.uv.smart_project(angle_limit=angle, island_margin=0.003, area_weight=area_weight, scale_to_bounds=False)
+    bpy.ops.uv.average_islands_scale()
+    bpy.ops.uv.pack_islands(margin=0.003, rotate=True)
+    bpy.ops.object.mode_set(mode="OBJECT")
 
 
 def _emit_pass():
@@ -810,13 +842,17 @@ def stage_bake():
     """CPU bakes (the memory rule): skin from a displaced head, cloth and gear atlases from the full-resolution parts."""
     _emit_pass()
     os.makedirs(TEXD, exist_ok=True)
-    hi = K.high(P, 0.0, 0.7)
-    import aaa_mats as M
-    M.assign(hi, "skin", ((0.30, 0.17, 0.12), (0.58, 0.40, 0.31)))
-    K.bake(TEXD, "skin", [(P + "_High", "G_BodyHead")], 2048)
-    K.bake(TEXD, "cloth", [(P + "_" + p, "G_" + p) for p in CLOTH_G], 2048, cage=0.012, ray=0.05)
-    gp = [p for p in GEAR_G if p not in ("OrbRings",)]
-    K.bake(TEXD, "gear", [(P + "_" + p, "G_" + p) for p in gp] + [(P + "_OrbRings", "G_OrbRings")], 2048, cage=0.008, ray=0.03)
+    only = _args().get("only", "skin,cloth,gear").split(",")
+    if "skin" in only:
+        hi = K.high(P, 0.0, 0.7)
+        import aaa_mats as M
+        hi.data.materials.clear()
+        hi.data.materials.append(skin_material())
+        K.bake(TEXD, "skin", [(P + "_High", "G_BodyHead")], 2048)
+    if "cloth" in only:
+        K.bake(TEXD, "cloth", [(P + "_" + p, "G_" + p) for p in CLOTH_G], 2048, cage=0.012, ray=0.05)
+    if "gear" in only:
+        K.bake(TEXD, "gear", [(P + "_" + p, "G_" + p) for p in GEAR_G], 2048, cage=0.008, ray=0.03)
 
 
 def _game_mat(name, stem, double, emit=True):
@@ -851,6 +887,20 @@ def stage_export():
         g.hide_render = False
     os.makedirs(os.path.dirname(OUTGLB), exist_ok=True)
     K.export(OUTGLB, parts)
+
+
+def stage_fixlantern():
+    """the lantern's game meshes skinned (their weights are Prop_Lantern / Cloth_lantern): armature modifier and parent"""
+    arm = bpy.data.objects["UmbralHumanoid"]
+    for n in ("G_LanternFrame", "G_LanternGlass"):
+        o = bpy.data.objects[n]
+        for m in list(o.modifiers):
+            if m.type == "ARMATURE":
+                o.modifiers.remove(m)
+        am = o.modifiers.new("rig", "ARMATURE")
+        am.object = arm
+        o.parent = arm
+        print("WA fixlantern", n, [g.name for g in o.vertex_groups])
 
 
 def stage_gamereview():

@@ -61,3 +61,37 @@ Needs no call from Luke: the look stays a hooded lantern-bearer in an embroidere
 3. **Hands**: gloved hand shells offset from the body's hands, weighted to the finger bones, cuff and knuckle plate from the old glove.
 4. **Materials**: baked normal / AO / ORM / albedo (2K body+gloves, 2K garments), fabric weave and wear from the bake, the rune trim kept, value breaks between robe, lining, hood and leather.
 5. **Export** `art/models/aaa/wanderer.glb` (old `wanderer_parts.glb` stays the fallback); review in a Godot scene with the shared clip library and a range-of-motion pose set.
+
+## Step 2 and 3: what was built (24 Nov, first pass; tools/blender/wanderer_aaa.py, art/models/aaa/wanderer.glb)
+
+Pipeline (one stage per Blender process under tools/blender/run_guarded.sh, CPU bakes only):
+`fit,mats,rig,game,fixlantern,export` (+ `bake [--only skin|cloth|gear]`, `pose`, `gamereview`). Source blend art/blender/aaa_wanderer.blend
+(wanderer.blend is only read: its garments are appended, rotated to the kit's -Y facing, arms re-posed to the A-pose about the new joints).
+- Body: MakeHuman male (kit) with a piecewise z warp to the wanderer's long coat torso / short legs / hooded head; UmbralHumanoid fitted to its
+  joints (111 bones: the profile + Prop_Staff, Prop_Orb, Prop_Lantern + Cloth_ chains: robe 8x3, cloak 5x3, hood 1x3, sleeveL/R 1x2, belt 2x2, lantern 1x2).
+  Only head and neck are kept in the game mesh; eyes, jaw and finger bones exist.
+- Garments: the same designs (coat, mantle, hood, tail, sleeves, bell cuffs, belt/gear, satchel, boots, shins, thighs), plus a new tunic shell (the body
+  no longer shows in the coat's front split) and leather glove shells cut from the real hands (fingers, weighted to the finger bones).
+  Weights: transfer from the body; skirt by rule (hem on the Cloth_robe chains, the front follows the thighs and knees more than the train);
+  cloak with the arms' share capped; sleeve cuffs, hood tail, belt tails and lantern on their chains; boots foot/lower-leg blend; props on Prop_ bones.
+- Materials baked at 2K (CPU Cycles): skin (displaced head), cloth atlas, gear atlas; albedo, normal, ORM, emission (trim runes, staff runes). Orb core
+  (WA_Orb), lantern glass (WA_Glass) and eyes are their own materials so the game can keep driving orb_boost / lantern_glow on them.
+- Stats: 64.5k game tris (character 55k, staff + orb + lantern 9k), 26 meshes, 3 texture sets (2K x 3), glb 24 MB.
+Fixed on the way: the old garments carried glTF custom normals that do not rotate with the mesh (they shaded black in Blender); the old tangent-space
+normal maps are dropped from bake sources (degenerate UV tangents); cloak chain ends below the hem had NaN positions (zero-scale bones).
+
+Verification (zz/wanderer_aaa_shot.tscn: the shared "soldier" clips on the model, ClothSprings attached, simulation stepped by hand at 60 / 144 Hz):
+`new_turntable.png` (rest, 4 views), `new_range_of_motion.png` (stride, lunge, crouch, cast, reach, twist; front, side, back),
+`new_clips_q34_sheet.png` (idle, walk, run, sprint, turn, windup, strike, run, air, land, stagger), `new_run_back_sheet.png`, `new_walk_front_sheet.png`,
+`new_close_idle.png`. Acceleration stats ("WASTATS", frames within 0.3 s of a clip blend excluded): at 60 Hz in the run the robe peaks at 30 m/s^2 (p95 19),
+cloak 33, hood 32, the hips of the clip itself 26: the cloth is no noisier than the body it rides. At 144 Hz the cloth tracks the hips' step noise
+(robe 72 vs hips 63). No NaN or zero-scale bones. The lantern chain is the outlier (p95 69-90, peak 90-190): see What is left.
+
+## What is left
+- Grip: the rest pose has flat hands, so the staff and lantern sit at the hands but are not gripped; the wanderer's own clips (Phase 2b) must key the
+  finger curls and the Prop_ bones (the soldier clips only wave the hands). A fist rest pose for the right hand is an option.
+- Face: skin is plain (no lids or brows modelled, eyes are dark spheres); it only reads as a lit hint under the hood.
+- The skirt in the air / stagger poses lifts with the legs (leg weights) and can show the shins; chain stiffness and the leg weight share want a tune with real clips.
+- Lantern chain (cloth_springs.gd "lantern" family: stiffness 0.15, colliders hips and left leg) swings hard against the hip colliders; soften or drop those colliders.
+- Atlas packing is poor (cloth atlas ~32% covered): the garments are single shells with torn edges, smart UV splits them; a hand-seamed UV pass would double the density.
+- The old rig is untouched: nothing activates until the "wanderer" clip archetype exists (WandererClips.available()).

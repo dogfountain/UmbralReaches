@@ -21,6 +21,8 @@ var tag := "now"
 var view := "side"
 var hz := 60
 var arch := &"soldier"
+var cloth := true
+var seq: Array = SEQ.duplicate()
 var rig: Node3D
 var model: Node3D
 var skel: Skeleton3D
@@ -36,9 +38,9 @@ var row_files: Array = []
 var next_cap := 0
 var clips: Dictionary = {}
 var watch: Dictionary = {}       ## family -> Array of bone indices
-var hist: Dictionary = {}        ## bone index -> PackedVector3Array of positions (skeleton space)
+var hist: Dictionary = {}        ## bone index -> Array of Vector3 positions (skeleton space)
 var hist_item: Array = []        ## the SEQ item at each recorded frame
-var times := PackedFloat32Array()
+var hist_it: Array = []          ## seconds into the item at each recorded frame
 
 
 func _ready() -> void:
@@ -49,6 +51,15 @@ func _ready() -> void:
 			view = a.trim_prefix("--view=")
 		elif a.begins_with("--hz="):
 			hz = int(a.trim_prefix("--hz="))
+		elif a == "--nocloth":
+			cloth = false
+		elif a.begins_with("--only="):
+			var want := a.trim_prefix("--only=")
+			seq = [["idle", 0.6, -1.0, 0.0, 1]]
+			for it: Array in SEQ:
+				if String(it[0]) == want:
+					seq.append(it)
+					break
 		elif a.begins_with("--arch="):
 			arch = StringName(a.trim_prefix("--arch="))
 	Travel._busy = true
@@ -108,7 +119,7 @@ func _ready() -> void:
 	ap = AaaClips.install(model, arch)
 	ap.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 	clips = AaaClips.clips(arch)
-	var sb := ClothSprings.attach(skel)
+	var sb: SpringBoneSimulator3D = ClothSprings.attach(skel) if cloth else null
 	skel.modifier_callback_mode_process = Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL
 	print("WASTATS bones ", skel.get_bone_count(), " springs ", sb != null, " clips ", clips.size())
 	cam = Camera3D.new()
@@ -126,7 +137,7 @@ func _ready() -> void:
 			if not watch.has(fam):
 				watch[fam] = []
 			watch[fam].append(i)
-			hist[i] = PackedVector3Array()
+			hist[i] = []
 	started = true
 	_begin(0)
 
@@ -135,7 +146,7 @@ func _begin(i: int) -> void:
 	item = i
 	item_t = 0.0
 	next_cap = 0
-	var s: Array = SEQ[i]
+	var s: Array = seq[i]
 	row_files.append([])
 	var nm := StringName(s[0])
 	if clips.has(nm):
@@ -149,10 +160,14 @@ func _physics_process(_d: float) -> void:
 
 
 func _process(_d: float) -> void:
-	if not started or item >= SEQ.size():
+	if Time.get_ticks_msec() > 240000:                  # never leave a window open
+		push_error("WASTATS timed out")
+		get_tree().quit(1)
+		return
+	if not started or item >= seq.size():
 		return
 	var dt := 1.0 / float(hz)
-	var s: Array = SEQ[item]
+	var s: Array = seq[item]
 	var nm := StringName(s[0])
 	var info: Dictionary = AaaClips.clip_info(arch, nm)
 	var spd := 0.0
@@ -167,11 +182,12 @@ func _process(_d: float) -> void:
 	skel.advance(dt)
 	item_t += dt
 	for i: int in hist:
-		(hist[i] as PackedVector3Array).append(skel.get_bone_global_pose(i).origin)
+		(hist[i] as Array).append(skel.get_bone_global_pose(i).origin)
 	hist_item.append(item)
+	hist_it.append(item_t)
 	# camera
 	var c := rig.global_position + Vector3(0, 0.95, 0)
-	var off := {"side": Vector3(3.9, 0.3, 0.0), "q34": Vector3(2.8, 0.4, -2.7), "front": Vector3(0.0, 0.3, -3.9), "back": Vector3(1.0, 0.4, 3.8),
+	var off: Vector3 = {"side": Vector3(3.9, 0.3, 0.0), "q34": Vector3(2.8, 0.4, -2.7), "front": Vector3(0.0, 0.3, -3.9), "back": Vector3(1.0, 0.4, 3.8),
 		"close": Vector3(-1.3, 0.55, -1.6)}[view]
 	if view == "close":
 		c = rig.global_position + Vector3(0, 1.45, 0)
@@ -183,14 +199,18 @@ func _process(_d: float) -> void:
 	var len_s: float = float(s[1])
 	if next_cap < n and item_t >= len_s * (float(next_cap) + 0.5) / float(n) - 0.0001:
 		var p := ProjectSettings.globalize_path("res://shots/wa_%s_%s_%02d_%02d.png" % [tag, view, item, next_cap])
-		get_viewport().get_texture().get_image().save_png(p)
+		var img := get_viewport().get_texture().get_image()
+		if img == null or img.save_png(p) != OK:
+			push_error("WASTATS capture failed, quitting")
+			get_tree().quit(1)
+			return
 		row_files[item].append(p)
 		next_cap += 1
 	if item_t >= len_s:
-		if item + 1 < SEQ.size():
+		if item + 1 < seq.size():
 			_begin(item + 1)
 		else:
-			item = SEQ.size()
+			item = seq.size()
 			_finish()
 
 
@@ -209,11 +229,11 @@ func _stats() -> void:
 		var worst := 0.0
 		var worst_f := 0
 		for bi: int in watch[fam]:
-			var h: PackedVector3Array = hist[bi]
+			var h: Array = hist[bi]
 			for f in range(2, N):
-				if hist_item[f] != hist_item[f - 2]:
+				if hist_item[f] != hist_item[f - 2] or float(hist_it[f - 2]) < 0.3:      # the first 0.3 s of an item is the clip blend
 					continue
-				var a := ((h[f] - 2.0 * h[f - 1] + h[f - 2]) / (dt * dt)).length()
+				var a: float = (((h[f] as Vector3) - 2.0 * (h[f - 1] as Vector3) + (h[f - 2] as Vector3)) / (dt * dt)).length()
 				acc.append(a)
 				if a > worst:
 					worst = a
@@ -221,7 +241,7 @@ func _stats() -> void:
 		acc.sort()
 		var p95: float = acc[int(acc.size() * 0.95)] if acc.size() > 0 else 0.0
 		var p50: float = acc[int(acc.size() * 0.5)] if acc.size() > 0 else 0.0
-		print("WASTATS %-16s p50 %7.2f p95 %7.2f peak %8.2f at frame %d (%s)" % [fam, p50, p95, worst, worst_f, SEQ[hist_item[worst_f]][0] if worst_f < N else "-"])
+		print("WASTATS %-16s p50 %7.2f p95 %7.2f peak %8.2f at frame %d (%s)" % [fam, p50, p95, worst, worst_f, seq[hist_item[worst_f]][0] if worst_f < N else "-"])
 
 
 func _sheet() -> void:
