@@ -28,7 +28,7 @@ for _s in ("l", "r"):
     })
 STARVE = 1.45
 SKIN = 1.1
-SKIN_TONE = ((0.105, 0.11, 0.125), (0.30, 0.295, 0.285))
+SKIN_TONE = ((0.075, 0.08, 0.09), (0.21, 0.205, 0.2))         # dark at night: the eyes carry it
 
 
 def extra(P, N, J):
@@ -51,9 +51,9 @@ def extra(P, N, J):
 GLOW = (1.0, 0.5, 0.16)
 BODY_TEX = 2048
 GEAR_TEX = 1024
-SHROUD = ((0.10, 0.095, 0.085), (0.32, 0.29, 0.25))
-LOIN = ((0.10, 0.08, 0.055), (0.29, 0.23, 0.16))
-LINEN = ((0.18, 0.165, 0.14), (0.42, 0.38, 0.32))
+SHROUD = ((0.06, 0.056, 0.05), (0.2, 0.18, 0.155))
+LOIN = ((0.07, 0.055, 0.04), (0.22, 0.17, 0.12))
+LINEN = ((0.1, 0.092, 0.08), (0.26, 0.235, 0.2))
 MATERIALS = {"Claws": "claw"}
 RATIOS = {"Body": 0.5, "Shroud": 0.4, "Loin": 0.5, "Wraps": 0.32, "Band": 0.4, "Claws": 0.55, "Eyes": 0.45}
 
@@ -71,11 +71,11 @@ def gear(K, P):
     import aaa_mats as M
     M.assign(bpy.data.objects[P + "_Shroud"], "worn_cloth", SHROUD)
     pel = J["pelvis"].z
-    K.garment_tube(P + "_Loin", P, pel + 0.035, pel - 0.3, flare=0.1, tear=1.6, holes=1.3, seed=4.0, cinch=0.98)
+    K.garment_tube(P + "_Loin", P, pel + 0.035, pel - 0.3, flare=0.1, tear=1.6, holes=0.0, seed=4.0, cinch=0.98)
     K.relax_edges(P + "_Loin")
     M.assign(bpy.data.objects[P + "_Loin"], "worn_cloth", LOIN)
     # the bound hands: bandage strips wound over the wrists, and over the shins
-    K.bandages(P + "_Wraps", P, (("elbow", "hand", 0.62, 0.98), ("knee", "ankle", 0.68, 0.96)), width=0.046, seed=1.5)
+    K.bandages(P + "_Wraps", P, (("elbow", "hand", 0.66, 0.97), ("knee", "ankle", 0.7, 0.96)), width=0.04, overlap=0.4, lift=0.0012, seed=1.5)
     M.assign(bpy.data.objects[P + "_Wraps"], "worn_cloth", LINEN)
     lz = max(v.co.z for v in bpy.data.objects[P + "_Loin"].data.vertices)
     K.torso_band(P + "_Band", P, lz - 0.03, lz + 0.03, turns=1.6, width=0.035, seed=1.0)
