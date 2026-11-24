@@ -19,12 +19,12 @@ TARGETS.update({"nose/nose-volume-decr": 1.0, "nose/nose-scale-depth-decr": 1.0,
                 "head/head-fat-decr": 1.0, "torso/torso-vshape-incr": 0.3})
 STARVE = 1.8
 SKIN = 1.35
-SKIN_TONE = ((0.075, 0.062, 0.05), (0.25, 0.215, 0.17))
+SKIN_TONE = ((0.06, 0.05, 0.04), (0.2, 0.17, 0.135))
 GLOW = (1.0, 0.8, 0.45)
 BODY_TEX = 2048
 GEAR_TEX = 2048
 BONE = ((0.30, 0.27, 0.21), (0.66, 0.6, 0.49))
-IVORY = ((0.34, 0.29, 0.21), (0.66, 0.59, 0.46))
+IVORY = ((0.24, 0.205, 0.15), (0.5, 0.44, 0.34))      # aged bone, not chalk, under the moon
 RAG = ((0.07, 0.06, 0.05), (0.22, 0.19, 0.15))
 MATERIALS = {"Claws": "ivory", "Sinew": "leather"}
 RATIOS = {"Body": 0.36, "Ribs": 0.55, "Plates": 1.0, "Skull": 0.2, "Crest": 0.6, "Rag": 0.45, "Sinew": 0.3,
@@ -102,19 +102,19 @@ def _limb_bones(K, P, J):
         for off in (up, (up * 0.3 - Vector((0, 1, 0))).normalized()):
             pts, rr = [], []
             for k in range(9):
-                t = 0.08 + 0.84 * k / 8
+                t = 0.04 + 0.92 * k / 8
                 r = K._limb_r(Pb, el, ha, t)
                 pts.append(el + (ha - el) * t + off * (r + 0.002))
-                rr.append(0.0085 + 0.005 * (math.exp(-((t - 0.08) / 0.08) ** 2) + math.exp(-((t - 0.92) / 0.08) ** 2)))
+                rr.append(0.0105 + 0.006 * (math.exp(-((t - 0.04) / 0.08) ** 2) + math.exp(-((t - 0.96) / 0.08) ** 2)))
             paths.append((pts, rr, 0.2))
         pts, rr = [], []
         for k in range(10):
-            t = 0.1 + 0.8 * k / 9
+            t = 0.04 + 0.92 * k / 9
             c = kn + (an - kn) * t
             ys = Pb[(np.abs(Pb[:, 2] - c.z) < 0.01) & (np.abs(Pb[:, 0] - c.x) < 0.06)][:, 1]
             y = float(ys.min()) if len(ys) else c.y - 0.05
             pts.append(Vector((c.x, y + 0.004, c.z)))
-            rr.append(0.01 + 0.006 * math.exp(-((t - 0.1) / 0.1) ** 2))
+            rr.append(0.014 + 0.008 * math.exp(-((t - 0.04) / 0.1) ** 2) + 0.006 * math.exp(-((t - 0.96) / 0.08) ** 2))
         paths.append((pts, rr, 0.45))
     o = K.tube(P + "_LimbBones", paths, segs=10)
     bm = bmesh.new()
@@ -155,8 +155,22 @@ def gear(K, P):
     _ribs(K, P, J)
     _limb_bones(K, P, J)
     # a skull trophy on the left shoulder, staring forward over the pauldron
-    sk = K.skull(P + "_Skull", P, J["l-shoulder"] + Vector((0.0, 0.03, 0.13)), scale=0.62,
-                 M=Matrix.Rotation(0.25, 3, "Y") @ Matrix.Rotation(-0.15, 3, "X"))
+    # a skull trophy sat down on the left shoulder blade, a bone spike driven through its crown into the shoulder and
+    # two sinew straps round its jaw to the shoulder bone
+    sh = J["l-shoulder"]
+    seat = sh + Vector((0.005, 0.03, 0.085))
+    K.skull(P + "_Skull", P, seat, scale=0.55, M=Matrix.Rotation(0.25, 3, "Y") @ Matrix.Rotation(-0.15, 3, "X"))
+    pin = K.spikes(P + "_Pin", [(seat + Vector((0.0, 0.0, 0.09)), Vector((0.05, 0.0, -1.0)))], length=0.17, r=0.008)
+    straps = []
+    for x in (-1, 1):                         # from each cheek of the skull down onto the shoulder
+        a = seat + Vector((0.04 * x, -0.015, -0.025))
+        b = sh + Vector((0.05 * x + 0.01, 0.02, 0.02))
+        pts = [a.lerp(b, k / 8) + Vector((0.012 * x * math.sin(math.pi * k / 8), 0.0, 0.0)) for k in range(9)]
+        straps.append((pts, [0.0055] * 9, 0.6))
+    st = K.tube(P + "_Straps", straps, segs=6)
+    st.data.materials.append(M.make("leather"))
+    pin.data.materials.append(M.make("ivory", IVORY))
+    K.join(P + "_Skull", [bpy.data.objects[P + "_Skull"], pin, st])
     # a crest of bone spikes along the skull, back-swept; spurs on the knees and elbows
     top = (J["head"] + J["head-2"]) / 2
     pts = []
@@ -184,8 +198,10 @@ def gear(K, P):
     K.relax_edges(P + "_Rag")
     M.assign(bpy.data.objects[P + "_Rag"], "worn_cloth", RAG)
     K.bandages(P + "_Sinew", P, (("elbow", "hand", 0.8, 0.97), ("knee", "ankle", 0.84, 0.97)), width=0.016, overlap=0.2, tails=1, seed=6.0)
-    for nm in ("Ribs", "Plates", "Skull", "Crest"):
+    for nm in ("Ribs", "Plates", "Crest"):
         M.assign(bpy.data.objects[P + "_" + nm], "ivory", IVORY)
+    sk = bpy.data.objects[P + "_Skull"]
+    sk.data.materials[0] = M.make("ivory", IVORY)        # the skull's own slot (the pin and straps keep theirs)
     return [P + "_Rag", P + "_Sinew"], {}
 
 
