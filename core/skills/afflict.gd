@@ -66,7 +66,7 @@ static func _rec_of(e: Node) -> Dictionary:
 			e.set_meta(&"briar_base", base)
 		recs[id] = {"e": e, "base": base, "burn": 0.0, "burn_dmg": BURN_DMG, "burn_tick": TICK, "burn_n": 0,
 			"chill": 0.0, "stacks": 0, "frozen": 0.0, "fx_burn": null, "fx_chill": null, "ice": null,
-			"slow": 0.0, "slow_f": 1.0}
+			"slow": 0.0, "slow_f": 1.0, "mist": 0.0}
 	return recs[id]
 
 
@@ -82,13 +82,7 @@ static func burn(e: Node, secs := 2.0, dmg := BURN_DMG) -> void:
 	r.burn_dmg = maxf(float(r.burn_dmg) if not fresh else 0.0, dmg)
 	if fresh:
 		r.burn_tick = TICK * 0.5
-		var en := e as Node3D
-		var fx := Vfx.emitter(EMBER, {"count": 22, "life": 0.6, "speed": Vector2(0.6, 1.8), "size": 0.05, "gravity": 1.6, "radius": 0.35, "turbulence": true, "trail": 0.05})
-		fx.position = Vector3.UP * (float(e.get("hp_bar_y")) * 0.45 if e.get("hp_bar_y") != null else 0.9)
-		en.add_child(fx)
-		fx.emitting = true
-		r.fx_burn = fx
-		Vfx.burst(en.global_position + fx.position, EMBER, {"count": 14, "life": 0.35, "speed": Vector2(1.5, 3.5), "size": 0.045, "gravity": -3.0, "trail": 0.05})
+		AfflictFx.burn_start(_chest(e))               # pooled real-FX plays, re-issued by the tick (no emitter per foe)
 
 
 ## A plain slow (an Umbral Well's drag): speed x `factor` for `secs` (the stronger one wins).
@@ -115,13 +109,7 @@ static func chill(e: Node, secs := CHILL_TIME) -> void:
 		return
 	r.stacks = int(r.stacks) + 1 if float(r.chill) > 0.0 else 1
 	r.chill = secs
-	if r.fx_chill == null or not is_instance_valid(r.fx_chill):
-		var fx := Vfx.emitter(RIME, {"count": 16, "life": 0.9, "speed": Vector2(0.1, 0.5), "size": 0.04, "gravity": -0.6, "radius": 0.45, "turbulence": true})
-		fx.position = Vector3.UP * 1.0
-		en.add_child(fx)
-		fx.emitting = true
-		r.fx_chill = fx
-	Vfx.ring(en.global_position + Vector3.UP * 0.08, 0.5 + 0.2 * float(r.stacks), RIME, 0.3, 0.06, Vector3.UP, 1.0)
+	AfflictFx.chill(en.global_position, int(r.stacks), secs)       # a frost crust that grows with each stack, mist at the feet
 	if int(r.stacks) >= FREEZE_AT:
 		_freeze(r)
 	(_mgr() as Node).call("_apply_speed", r)
@@ -141,7 +129,7 @@ static func _freeze(r: Dictionary) -> void:
 	ice.scale = Vector3(1.0, h / 2.0, 1.0)
 	en.add_child(ice)
 	r.ice = ice
-	Vfx.burst(en.global_position + Vector3.UP, RIME, {"count": 30, "life": 0.5, "speed": Vector2(1.5, 4.0), "size": 0.05, "gravity": -5.0, "trail": 0.05})
+	AfflictFx.freeze(_chest(en), en.global_position)
 	StaffSfx.play("chill_hit", en.global_position, 0.0, 0.7)
 	HitText.pop(en.global_position + Vector3.UP * (h + 0.5), "frozen", Color(0.7, 0.9, 1.0))
 	Hints.once(&"frozen_shatter", "Frozen: the Lance, the Nova and a well's Event Horizon shatter the ice for double. The staff does not.")
@@ -205,12 +193,16 @@ static func shatter(e: Node) -> float:
 	r.stacks = 0
 	_inst.call("_thaw", r)
 	var at := (e as Node3D).global_position + Vector3.UP
-	Vfx.burst(at, Color(2.2, 3.0, 3.8), {"count": 46, "life": 0.6, "speed": Vector2(3.0, 8.0), "size": 0.06, "gravity": -9.0, "trail": 0.05})
-	Vfx.burst(at, Color(0.7, 0.85, 1.0, 0.9), {"count": 18, "life": 0.9, "speed": Vector2(2.0, 5.0), "size": 0.12, "gravity": -12.0, "additive": false})
-	SpellFx.shell(at, 0.2, 1.8, Color(1.2, 2.0, 3.0), 0.25)
+	AfflictFx.shatter(at, (e as Node3D).global_position)
 	StaffSfx.play("shatter", at, 0.0)
 	Combo.note("SHATTER", at + Vector3.UP * 0.6, Color(0.75, 0.92, 1.0), "x2 damage")
 	return 2.0
+
+
+## The middle of a foe's body (where it burns, where the ice breaks).
+static func _chest(e: Node) -> Vector3:
+	var h := float(e.get("hp_bar_y")) if e.get("hp_bar_y") != null else 2.0
+	return (e as Node3D).global_position + Vector3.UP * h * 0.5
 
 
 static func _alive(e: Node) -> bool:
@@ -285,6 +277,7 @@ func _physics_process(delta: float) -> void:
 			r.burn_tick = float(r.burn_tick) - dt
 			if float(r.burn_tick) <= 0.0:
 				r.burn_tick = TICK
+				AfflictFx.burn_tick(_chest(e))
 				r.burn_n = int(r.burn_n) + 1
 				if int(r.burn_n) == 1:
 					HitText.pop((e as Node3D).global_position + Vector3.UP * (float(e.get("hp_bar_y")) + 0.35), "burning", Color(2.4, 1.0, 0.4))
@@ -295,12 +288,17 @@ func _physics_process(delta: float) -> void:
 					e.call("add_mark", 1)
 			if float(r.burn) <= 0.0:
 				_stop_fx(r, "fx_burn")
+				AfflictFx.burn_end(_chest(e))
 		var was_frozen := float(r.frozen) > 0.0
 		if was_frozen:
 			r.frozen = float(r.frozen) - dt
 			if float(r.frozen) <= 0.0:
 				_thaw(r)
 		elif float(r.chill) > 0.0:
+			r.mist = float(r.mist) - dt
+			if float(r.mist) <= 0.0:
+				r.mist = TICK * 2.0
+				AfflictFx.chill_mist((e as Node3D).global_position)
 			r.chill = float(r.chill) - dt
 			if float(r.chill) <= 0.0:
 				r.stacks = 0
@@ -340,7 +338,7 @@ func _thaw(r: Dictionary) -> void:
 		var ice := r.ice as MeshInstance3D
 		var at := ice.global_position + Vector3.UP
 		ice.queue_free()
-		Vfx.burst(at, Color(0.8, 0.95, 1.0, 0.8), {"count": 10, "life": 0.6, "speed": Vector2(1.0, 2.5), "size": 0.08, "gravity": -9.0, "additive": false})
+		AfflictFx.thaw(at, ice.global_position)
 	r.ice = null
 	_apply_speed(r)
 

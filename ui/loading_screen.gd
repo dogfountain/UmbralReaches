@@ -449,6 +449,7 @@ func _show_combat() -> void:
 	Vfx.ribbon(PackedVector3Array([at - right, at, at + right + Vector3.UP]), 0.2, 0.05, col)
 	Vfx.ribbon(PackedVector3Array([at - right, at, at + right]), 0.2, 0.05, hot, 0.25, false)
 	Vfx.arc(at - right, at + right, col)
+	StaffFx.warm(c, right)                        # the staff arts' two pooled swing ribbons
 	RealFx.warm(c, right)                         # the real-FX kit (core/vfx/real): every pool built and every shader of it drawn once
 	_show_r28(c, at, right, fwd, col)
 	_show_more(c, at, right, fwd, col, hot)
