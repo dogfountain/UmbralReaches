@@ -14,11 +14,11 @@ const SEEN := 0.8                                      ## the sketch must reach 
 ## id, name, world xz, mark
 const LIST := [
 	["lm_keg", "The Kindled Keg", Vector2(18.0, 30.0), "house"],
-	["lm_chapel", "The Chapel Ruin", Vector2(-108.0, 61.5), "ruin"],
-	["lm_henge", "The Henge", Vector2(-129.0, -52.5), "ring"],
-	["lm_spire", "The Spire", Vector2(363.0, -7.5), "tower"],
-	["lm_well", "The Well", Vector2(108.0, 289.5), "ring"],
-	["lm_oak", "The Lone Oak", Vector2(-107.0, 265.0), "tree"],
+	["lm_chapel", "The Chapel Ruin", RealmLayout.CHAPEL_C, "ruin"],
+	["lm_henge", "The Henge", RealmLayout.HENGE_C, "ring"],
+	["lm_spire", "The Spire", RealmLayout.SPIRE_C, "tower"],
+	["lm_well", "The Well", RealmLayout.WELL_C, "ring"],
+	["lm_oak", "The Lone Oak", RealmLayout.OAK_C, "tree"],
 	["lm_furnace", "The Furnace", Vector2(202.5, -174.0), "house"],
 	["lm_field", "The Waiting Field", Vector2(-49.0, 183.0), "crosses"],
 	["lm_quarry", "The Quarry", Vector2(-191.5, -152.5), "terrace"],

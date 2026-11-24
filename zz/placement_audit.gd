@@ -13,6 +13,10 @@ extends Node
 ##               on the same spot (same mesh, same place, same turn)
 ##   FLOAT       an interactable standing more than FLOAT_UP m over the ground under it
 ##   SUNK        an interactable whose centre is inside solid world (a chest in a rock, a fire in a wall)
+##   QUEST       every quest, chain, daily, hunt, escort and defend (zz/placement_audit_quests.gd): givers and turn-ins exist and
+##               stand on ground; every target, trigger, trail and item point is inside BOUNDS, on ground, not in a solid, not
+##               under water; escort and defend routes have a nav path end to end. A per-quest AUDIT_QUEST line is printed.
+##   MARKER      MARKER_OFF: a map pin, a compass / trail target or a story trigger more than 6 m from the node or place it names
 ## Run:  godot --headless --path . res://zz/placement_audit.tscn -- [--out=<tsv>] [--verbose]
 ## Measurement only: changes nothing in the world.
 
@@ -29,9 +33,12 @@ const DUP_R := 2.0
 const FLOAT_UP := 0.45
 const PROBE_R := 0.22
 const TreeGen := preload("res://core/world/realm/tree_gen.gd")
+const PlacementQuests := preload("res://zz/placement_audit_quests.gd")
+const NAV_WAIT := 60 * 120                ## frames to wait for the nav after the Realm (the QUEST route checks need it)
 
 var main: Node
 var t := 0
+var _nav_wait := 0
 var out_path := "/tmp/placement_audit.tsv"
 var verbose := false
 var part_check := true
@@ -78,6 +85,9 @@ func _frame_step(_d: float) -> void:
 		return
 	if not main.has_meta("realm_done") or t < 300:
 		return
+	if not NavAssist.ready() and _nav_wait < NAV_WAIT:
+		_nav_wait += 1
+		return
 	set_process(false)
 	space = (main as Node3D).get_world_3d().direct_space_state
 	get_tree().quit(run())
@@ -112,6 +122,7 @@ func run() -> int:
 	_fires()
 	_interactables()
 	_doubled_meshes()
+	PlacementQuests.new(self).run()
 	var f := FileAccess.open(out_path, FileAccess.WRITE)
 	if f:
 		for r in rows:
