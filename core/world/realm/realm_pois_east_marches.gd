@@ -42,18 +42,18 @@ const GROUND := 1
 
 ## id -> {at, search, half, rise, title, line, region}
 const POIS := {
-	"lamp_spire": {"at": Vector2(242, 6), "search": 8.0, "half": Vector2(5.0, 5.0), "rise": 6.0,      # the pad fits the bluff's flat top (r 8): a wider one levelled the bluff down to its foot
+	"lamp_spire": {"at": Vector2(363.0, -7.5), "search": 8.0, "half": Vector2(5.0, 5.0), "rise": 6.0,      # the pad fits the bluff's flat top (r 8): a wider one levelled the bluff down to its foot
 		"title": "The Lamplighters' Spire", "line": "the flame the Marches steered by", "region": "stillwater"},
-	"saltmarket": {"at": Vector2(214, 95), "search": 0.0, "half": Vector2(21, 17), "rise": 6.0,
+	"saltmarket": {"at": Vector2(323.0, 127.5), "search": 0.0, "half": Vector2(21, 17), "rise": 6.0,
 		"title": "Saltmarket", "line": "salt keeps meat, and keeps the hollowed off a threshold", "region": "saltmarket"},
-	"saltworks": {"at": Vector2(232, 168), "search": 0.0, "half": Vector2(20, 22), "rise": 3.0,
+	"saltworks": {"at": Vector2(348.0, 235.5), "search": 0.0, "half": Vector2(20, 22), "rise": 3.0,
 		"title": "The Salt-Works", "line": "forty pans and nobody to rake them", "region": "saltpans"},
-	"crust": {"at": Vector2(238, 212), "search": 8.0, "half": Vector2(8, 8), "rise": 2.0,
+	"crust": {"at": Vector2(357.0, 301.5), "search": 8.0, "half": Vector2(8, 8), "rise": 2.0,
 		"title": "The Crystal Crust", "line": "the white that grows back", "region": "saltpans"},
 }
 
 const LAMP_Y := 27.0 + 0.3 + 1.6        ## the great lamp's flame above the tower's base (r37_east.py: DECK, ly)
-const HAMLET_FIRE := Vector2(218, 98)
+const HAMLET_FIRE := Vector2(327.0, 130.5)
 const TERRACE_UP := 2.4                 ## the timber walk's height over the raid floor (one flight of Walk_Stair)
 
 static var spots := {}
@@ -573,10 +573,10 @@ const DoubledPois := preload("res://core/world/realm/realm_pois_doubled_realm.gd
 const PlacementLog := preload("res://core/world/realm/placement_log.gd")
 ## Two fields of evaporation pans, north and south of the works (east of x 219: the star-fall wonder owns the west flat).
 const PAN_FIELDS := [
-	{"id": "pans_a", "rect": Rect2(219.5, 119.9, 31.0, 14.2), "rows": [123.2, 130.8]},      # a stone channel runs down the gap between the rows (realm_pois_east_works.gd)
-	{"id": "pans_b", "rect": Rect2(219.5, 191.1, 31.0, 13.2), "rows": [193.9, 201.5]},
+	{"id": "pans_a", "rect": Rect2(335.5, 187.4, 31.0, 14.2), "rows": [190.7, 198.3]},      # a stone channel runs down the gap between the rows (realm_pois_east_works.gd)
+	{"id": "pans_b", "rect": Rect2(335.5, 258.6, 31.0, 13.2), "rows": [261.4, 269.0]},
 ]
-const PAN_XS := [222.5, 230.8, 239.1, 247.4]
+const PAN_XS := [338.5, 346.8, 355.1, 363.4]
 
 const BRINE_SHADER := """
 shader_type spatial;
