@@ -97,7 +97,7 @@ Searched on the web; where no primary source was found it is said so, and no cla
 
 | Kind | At its peak (from afar / up close) | Left behind | How long |
 |---|---|---|---|
-| thunderstorm | the land soaked dark and glossy, puddles in every hollow catching the flashes; scorch scars where bolts land (black, cracked, embers), leaves and twigs blown down | puddles, scars, litter | puddles 20-30, flats dry in ~12; scars two nights; litter ~45 |
+| thunderstorm | the land soaked dark and glossy, puddles in every hollow catching the flashes; scorch scars where bolts land (black, cracked, embers, smoking for a minute; a tree standing in the scar is charred up its trunk and its leaves blackened, since the bark and leaves read the same map), leaves and twigs blown down | puddles, scars, litter | puddles 20-30, flats dry in ~12; scars two nights; litter ~45 |
 | torrential_rain | puddles across the open fields, hollows and river banks flooded, mud that takes every print, splashes underfoot | standing water, mud | flats ~12, hollows 30+, banks ~30 |
 | monsoon | standing water over the low fields, fords swollen, the rivers and the lake over their banks (the water rises 0.4 m) | flood, mud | as rain, the flood the slowest to go |
 | gale | leaves and twigs heaped in the lees, the grass laid flat in streaks along the wind, dust | litter, flattened grass | flattened ~12, litter ~45 |
