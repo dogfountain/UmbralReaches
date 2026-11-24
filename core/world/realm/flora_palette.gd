@@ -16,9 +16,10 @@ const G_FERN := 3
 const G_SHRUB := 4
 const G_MOSS := 5
 const G_GORSE := 6
+const G_GLOW := 7
 
 ## The flora's KCODE -> group (absent: no palette).
-const CODE_GROUP := {0: G_GRASS, 1: G_GRASS, 2: G_FLOWERS, 3: G_HEATHER, 4: G_FERN, 6: G_MOSS, 9: G_SHRUB, 12: G_GORSE}
+const CODE_GROUP := {0: G_GRASS, 1: G_GRASS, 2: G_FLOWERS, 3: G_HEATHER, 4: G_FERN, 6: G_MOSS, 9: G_SHRUB, 12: G_GORSE, 11: G_GLOW}
 
 const CELL := 4.0
 const FIELD := 15.0
@@ -105,6 +106,14 @@ const REGION := {
 	"lastlight": {G_FLOWERS: [Color(1.8, 1.5, 1.0), Color(1.9, 1.3, 0.7), 0.6]},
 }
 
+## the bioluminescent caps' hue by biome (the glow itself is the mesh's own emission: this only chooses cyan, violet or green)
+const GLOW := {
+	"fen": [Color(0.5, 1.5, 0.7), Color(0.4, 1.3, 1.5), 0.55], "oldforest": [Color(0.9, 0.6, 1.7), Color(0.5, 1.2, 1.5), 0.6],
+	"glade": [Color(0.4, 1.4, 1.5), Color(0.6, 1.6, 0.9), 0.55], "ruin": [Color(0.5, 0.8, 1.7), Color(0.7, 1.4, 1.2), 0.6],
+	"crag": [Color(0.5, 1.2, 1.6), Color(0.9, 0.7, 1.6), 0.6], "heath": [Color(0.8, 0.6, 1.6), Color(0.5, 1.4, 1.2), 0.6],
+	"ash": [Color(1.6, 0.8, 0.3), Color(1.5, 1.2, 0.4), 0.6], "meadow": [Color(0.5, 1.4, 1.2), Color(0.9, 0.8, 1.6), 0.6],
+}
+
 static var _pals: Array = []                ## palette index -> {group: row}; cell byte 0 = not asked, 1 = none
 static var _idx := {}                       ## region id -> palette index
 static var _cells := PackedByteArray()
@@ -128,6 +137,8 @@ static func _palette_of(r: Dictionary) -> int:
 	if _idx.has(id):
 		return int(_idx[id])
 	var merged: Dictionary = (BIOME.get(String(r.get("biome", "")), {}) as Dictionary).duplicate()
+	if GLOW.has(String(r.get("biome", ""))):
+		merged[G_GLOW] = GLOW[String(r.get("biome", ""))]
 	var over: Dictionary = REGION.get(id, {})
 	for g: int in over:
 		merged[g] = over[g]

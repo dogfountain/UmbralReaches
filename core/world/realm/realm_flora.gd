@@ -1341,7 +1341,7 @@ static func _under_cell(rng: RandomNumberGenerator, items: Dictionary, out: Arra
 			var col := _tint(rng, 0.14 if code != 2 else 0.05)
 			if tinted:
 				col = Color(col.r * tint.r, col.g * tint.g, col.b * tint.b, 1.0)
-			if tinted or code == 12:
+			if tinted or code == 12 or code == 11:
 				col *= Palette.mul(code, px, pz)      # the region's own colour, in drifts (flora_palette.gd)
 			if lane:
 				out.append([id, xf, col, lane, sp])        # the lane check after the pass
