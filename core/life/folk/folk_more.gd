@@ -6,6 +6,7 @@ extends RefCounted
 ## of the act's clock, arm IK targets blended from rest, the actor's own easing and crossfade doing the rest. Static.
 const Life := preload("res://core/npc/npc_life.gd")
 const NightFx := preload("res://core/world/night_life/night_fx.gd")
+const VAudio := preload("res://core/life/village/village_audio.gd")       ## the anvil's ring and the axe's bite (the village's own synthesised sounds)
 
 const B_SPINE := 1
 const B_CHEST := 2
@@ -115,11 +116,18 @@ static func _shepherd(a: Variant, dt: float, d: Dictionary) -> void:
 ## The chips and sparks the woodcutter's and the smith's poses struck (queued in `a._fx` by _chop and _hammer, which may run on
 ## the worker pool): thrown from the pose's write on the main thread (folk_poses.gd pose_put).
 static func strike_fx(fx: Array) -> void:
+	var tree := Engine.get_main_loop() as SceneTree
+	var cam: Camera3D = tree.root.get_camera_3d() if tree != null else null
 	for f: Array in fx:
+		var near: bool = cam != null and cam.global_position.distance_squared_to(f[0] as Vector3) < 48.0 * 48.0
 		if String(f[1]) == "chips":
 			NightFx.burst(f[0], Color(0.55, 0.4, 0.26, 0.9), "chips", Vector3.UP)
+			if near:
+				VAudio.play("chop", f[0], -9.0, randf_range(0.92, 1.08))        # the woodcutter's axe is heard, not just seen
 		else:
 			NightFx.burst(f[0], Color(2.4, 1.4, 0.5), "spark")
+			if near:
+				VAudio.play("anvil", f[0], -10.0, randf_range(0.94, 1.06))      # the smithy rings across the street
 	fx.clear()
 
 
