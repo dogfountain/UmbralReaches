@@ -257,8 +257,9 @@ def stage_review(o):
         for tr in arm.animation_data.nla_tracks:
             tr.mute = True
     lod = int(o.get("lod", "0"))
+    SH = o.get("shots", A.SHOTS)                    # --shots <dir>: renders for review outside the repo
     _review_scene(lod)
-    os.makedirs(A.SHOTS, exist_ok=True)
+    os.makedirs(SH, exist_ok=True)
     which = o.get("which", "all")
     ctr = Vector((0, 0.1, 3.4))
     _pose("idle", 0.0)
@@ -267,35 +268,35 @@ def stage_review(o):
         for i in range(6):
             a = math.radians(-20 + 60 * i)
             d = (math.sin(a), -math.cos(a), 0.12)
-            p = os.path.join(A.SHOTS, "_tt%d.png" % i)
+            p = os.path.join(SH, "_tt%d.png" % i)
             A.shoot(p, ctr, d, 12.5, res=(420, 640), lens=50)
             tiles.append(p)
-        _stitch(tiles, os.path.join(A.SHOTS, "turntable_night%s.png" % ("" if lod == 0 else "_lod%d" % lod)))
+        _stitch(tiles, os.path.join(SH, "turntable_night%s.png" % ("" if lod == 0 else "_lod%d" % lod)))
     if which in ("all", "close"):
         pb = arm.pose.bones
         head = arm.matrix_world @ pb["Head"].head
         # the mask from below and in front, as the wanderer sees it (the Shade hovers 3.4 m over her)
-        A.shoot(os.path.join(A.SHOTS, "close_mask.png"), head + Vector((0, -0.35, 0.1)), (0.25, -1, -0.35), 2.4, res=(1024, 1024))
-        A.shoot(os.path.join(A.SHOTS, "close_crown.png"), head + Vector((0, -0.2, 0.55)), (0.45, -1, 0.35), 2.8, res=(1024, 1024))
+        A.shoot(os.path.join(SH, "close_mask.png"), head + Vector((0, -0.35, 0.1)), (0.25, -1, -0.35), 2.4, res=(1024, 1024))
+        A.shoot(os.path.join(SH, "close_crown.png"), head + Vector((0, -0.2, 0.55)), (0.45, -1, 0.35), 2.8, res=(1024, 1024))
         hand = arm.matrix_world @ pb["LeftHand"].tail
-        A.shoot(os.path.join(A.SHOTS, "close_hand.png"), hand + Vector((0, -0.1, -0.25)), (0.8, -1, 0.1), 1.8, res=(1024, 1024))
-        A.shoot(os.path.join(A.SHOTS, "close_back.png"), (0, 0.4, 3.0), (0.3, 1, 0.15), 6.5, res=(1024, 1024))
+        A.shoot(os.path.join(SH, "close_hand.png"), hand + Vector((0, -0.1, -0.25)), (0.8, -1, 0.1), 1.8, res=(1024, 1024))
+        A.shoot(os.path.join(SH, "close_back.png"), (0, 0.4, 3.0), (0.3, 1, 0.15), 6.5, res=(1024, 1024))
     if which in ("all", "poses"):
         tiles = []
         for clip, t in (("reach", 0.5), ("take", 0.5), ("recoil", 0.25), ("unmake", 0.9), ("emerge", 0.1), ("chase", 0.5)):
             _pose(clip, t)
-            p = os.path.join(A.SHOTS, "_pose_%s.png" % clip)
+            p = os.path.join(SH, "_pose_%s.png" % clip)
             A.shoot(p, ctr + Vector((0, -0.4, 0.5)), (0.75, -1, 0.15), 12.0, res=(420, 640))
             tiles.append(p)
-        _stitch(tiles, os.path.join(A.SHOTS, "poses.png"))
+        _stitch(tiles, os.path.join(SH, "poses.png"))
     if which in ("clips",):
         for clip in C.CLIPS:
             tiles = []
             for k in range(6):
                 t = clip.seconds * k / 6.0
                 _pose(clip.name, t)
-                p = os.path.join(A.SHOTS, "_c%d.png" % k)
+                p = os.path.join(SH, "_c%d.png" % k)
                 bpy.context.scene.cycles.samples = 16
                 A.shoot(p, ctr + Vector((0, -0.4, 0.5)), (1, -0.6, 0.1), 12.0, res=(300, 460))
                 tiles.append(p)
-            _stitch(tiles, os.path.join(A.SHOTS, "clip_%s.png" % clip.name))
+            _stitch(tiles, os.path.join(SH, "clip_%s.png" % clip.name))

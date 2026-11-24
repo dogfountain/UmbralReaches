@@ -18,6 +18,8 @@ uniform float rim_energy = 0.16;
 uniform vec3 burn_col = vec3(2.2, 0.9, 3.6);
 instance uniform float dissolve = 0.0;
 instance uniform float glow = 1.0;
+instance uniform float cold_rim = 0.0;   // the jaw and teeth: a faint cold edge so they read inside the hood
+uniform vec3 cold_col : source_color = vec3(0.45, 0.72, 1.0);
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float vnoise(vec2 p) {
@@ -44,5 +46,7 @@ void fragment() {
 	float breath = 0.8 + 0.2 * sin(TIME * 1.7) + 0.08 * sin(TIME * 5.3);
 	vec3 e = texture(emit_tex, UV).rgb;
 	float ember = (1.0 - smoothstep(0.0, 0.08, edge)) * step(0.02, dissolve);
-	EMISSION = e * glow_col * glow_energy * glow * breath + rim_col * rim_energy * fres + burn_col * ember;
+	float fres2 = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.0);
+	EMISSION = e * glow_col * glow_energy * glow * breath + rim_col * rim_energy * fres + burn_col * ember
+		+ cold_col * cold_rim * (0.05 + 0.35 * fres2) * glow;
 }

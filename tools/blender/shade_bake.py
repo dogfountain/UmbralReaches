@@ -26,7 +26,7 @@ SETS = {
 SET_MAT = {"head": "SH_HeadSet", "limb": "SH_LimbSet", "cloth": "SH_ClothSet"}
 GLOWS = {"Eyes": "SH_EyeGlow", "Void": "SH_Void"}
 UV_WEIGHT = {"Mask": 1.9, "Jaw": 1.2, "CrownIron": 1.1, "CrownRivets": 0.5, "Robe": 0.85, "Hood": 1.15, "Stole": 1.2,
-             "ArmL": 1.0, "ArmR": 1.0}
+             "ArmL": 1.0, "ArmR": 1.0, **{"Strip_%d" % i: 2.6 for i in range(6)}}     # the strips' script needs texels
 LODS = (0.5, 0.2)
 NO_LOD = ("Shard_", "Eyes", "Void", "CrownRivets", "TeethUp", "TeethLow")
 SIZE = 2048
@@ -37,7 +37,7 @@ SIZE = 2048
 def _void():
     """The black inside the hood behind the mask: it swallows light (an unshaded black in game)."""
     bm = bmesh.new()
-    r = bmesh.ops.create_uvsphere(bm, u_segments=20, v_segments=12, radius=1.0)
+    r = bmesh.ops.create_uvsphere(bm, u_segments=14, v_segments=8, radius=1.0)
     bmesh.ops.scale(bm, vec=(0.34, 0.36, 0.42), verts=r["verts"])
     bmesh.ops.translate(bm, verts=r["verts"], vec=F.HOOD_C + Vector((0, 0.02, -0.04)))
     old = bpy.data.objects.get("SH_Void")
@@ -422,7 +422,7 @@ def stage_bake(o):
     cage, ray = (0.03, 0.08) if set_name == "cloth" else (0.015, 0.04)
     nrm = _img("BK_%s_normal" % set_name, SIZE)
     _bake_pass(pairs, nrm, "NORMAL", 1, cage, ray)
-    _save(_px(nrm), os.path.join(A.TEX, "shade_%s_normal.png" % set_name))
+    NB = _px(nrm)
     ao = _img("BK_%s_ao" % set_name, SIZE)
     _bake_pass(pairs, ao, "AO", 24, cage, ray)
     AO = _px(ao)[..., 0]
@@ -445,13 +445,16 @@ def stage_bake(o):
         print("SHADE dbg AO mean %.3f dat mean %s pid set %s" % (float(AO.mean()), D[..., :3].reshape(-1, 3).mean(0).round(3), sorted(set(pid.ravel().tolist()))[:12]))
     if set_name == "cloth":
         alb, orm = cloth_material(D, AO, pid)
+        alb[..., :3], NB = scan_cloth(alb[..., :3], NB, D, pid)
         _save(alb, os.path.join(A.TEX, "shade_cloth_albedo.png"), srgb=True, alpha=True)
         _save(orm, os.path.join(A.TEX, "shade_cloth_orm.png"))
     else:
         alb, orm, emi = (head_material if set_name == "head" else limb_material)(D, AO, pid)
+        alb, NB = scan_hard(set_name, alb, NB, pid)
         _save(alb, os.path.join(A.TEX, "shade_%s_albedo.png" % set_name), srgb=True)
         _save(orm, os.path.join(A.TEX, "shade_%s_orm.png" % set_name))
         _save(emi, os.path.join(A.TEX, "shade_%s_emit.png" % set_name), srgb=True)
+    _save(NB, os.path.join(A.TEX, "shade_%s_normal.png" % set_name))
     for ob in bpy.data.objects:
         if ob.type == "MESH":
             for k in ("visible_camera", "visible_diffuse", "visible_glossy", "visible_shadow", "visible_transmission", "visible_volume_scatter"):
@@ -459,6 +462,88 @@ def stage_bake(o):
     arm.data.pose_position = "POSE"
     bpy.ops.wm.save_as_mainfile(filepath=A.BLEND)
     print("SHADE baked", set_name)
+
+# ------------------------------------------------------------------------------------ CC0 scans (Poly Haven, in the repo)
+# art/blender/textures/SOURCES.txt: caban (wool), rough_linen, brown_leather, beige_wall_001 (CC0, Poly Haven, 4 Nov). Their
+# luminance breaks up the smart materials' colour and their normals are blended (UDN) into the baked normals, tiled in metres
+# on the cloth and in UV on the hard parts. Only the baked results ship.
+
+SCANS = os.path.join(A.ROOT, "art", "blender", "textures")
+_SCAN_CACHE = {}
+
+
+def scan(name):
+    """(luminance normalised to mean 1, tangent normal in -1..1) of a scanned set, 2K."""
+    if name in _SCAN_CACHE:
+        return _SCAN_CACHE[name]
+    diff = "albedo" if name == "brown_leather" else "diff"
+    im = bpy.data.images.load(os.path.join(SCANS, "%s_%s_2k.jpg" % (name, diff)))
+    c = _px(im)
+    lum = c[..., 0] * 0.3 + c[..., 1] * 0.59 + c[..., 2] * 0.11
+    lum = lum / max(float(lum.mean()), 1e-4)
+    im2 = bpy.data.images.load(os.path.join(SCANS, "%s_nor_gl_2k.jpg" % name))
+    im2.colorspace_settings.name = "Non-Color"
+    n = _px(im2)[..., :3] * 2.0 - 1.0
+    _SCAN_CACHE[name] = (lum.astype(np.float32), n.astype(np.float32))
+    return _SCAN_CACHE[name]
+
+
+def _tile(arr, u, v):
+    h, w = arr.shape[:2]
+    iu = (np.floor(u * w).astype(np.int64)) % w
+    iv = (np.floor(v * h).astype(np.int64)) % h
+    return arr[iv, iu]
+
+
+def _udn(NB, nd, sel, k):
+    """Blend a detail normal (-1..1) into the baked tangent normal (0..1 encoded) where `sel`, by strength k."""
+    nb = NB[..., :3] * 2.0 - 1.0
+    x = nb[..., 0] + np.where(sel, nd[..., 0] * k, 0.0)
+    y = nb[..., 1] + np.where(sel, nd[..., 1] * k, 0.0)
+    z = nb[..., 2]
+    ln = np.sqrt(x * x + y * y + z * z) + 1e-6
+    out = NB.copy()
+    out[..., 0] = (x / ln) * 0.5 + 0.5
+    out[..., 1] = (y / ln) * 0.5 + 0.5
+    out[..., 2] = (z / ln) * 0.5 + 0.5
+    return out
+
+
+def scan_hard(set_name, alb, NB, pid):
+    x, y = _grid()
+    if set_name == "head":                              # bone: the plaster's pits and patina as bone grain
+        lum, nd = scan("beige_wall_001")
+        bone = (pid == 0) | (pid == 1) | (pid == 2) | (pid == 5)
+        l = _tile(lum, x * 5.0, y * 5.0)
+        alb = np.where(bone[..., None], alb * (0.72 + 0.28 * np.clip(l, 0.4, 1.6))[..., None], alb)
+        NB = _udn(NB, _tile(nd, x * 5.0, y * 5.0), bone, 0.35)
+    else:                                               # skin: the leather's pores and creases
+        lum, nd = scan("brown_leather")
+        skin = pid == 0
+        l = _tile(lum, x * 9.0, y * 9.0)
+        alb = np.where(skin[..., None], alb * (0.75 + 0.25 * np.clip(l, 0.4, 1.6))[..., None], alb)
+        NB = _udn(NB, _tile(nd, x * 9.0, y * 9.0), skin, 0.55)
+    return alb, NB
+
+
+def scan_cloth(alb, NB, D, pid):
+    """Wool (caban) on the robe, the mantle, the hood and its tail; linen on the stole and the strips; tiled in metres."""
+    out = alb.copy()
+    ga, gt = D[..., 0], D[..., 1]
+    for p in range(0, 12):
+        sel = pid == p
+        if not sel.any():
+            continue
+        circ, length = (CLOTH[p][7], CLOTH[p][8]) if p in CLOTH else (0.1, 1.6)
+        name, size, k = ("rough_linen", 0.3, 0.45) if p == 2 or p >= 5 else ("caban", 0.45, 0.6)
+        lum, nd = scan(name)
+        u = ga * circ / size
+        v = gt * length / size
+        l = _tile(lum, u, v)
+        out = np.where(sel[..., None], out * (0.7 + 0.3 * np.clip(l, 0.4, 1.6))[..., None], out)
+        NB = _udn(NB, _tile(nd, u, v), sel, k)
+    return out, NB
+
 
 # ---------------------------------------------------------------------------------------------- smart materials (numpy)
 
@@ -543,19 +628,21 @@ def limb_material(D, AO, pid):
     and its bone splinters with glowing veins."""
     x, y = _grid()
     curv = D[..., 0]
+    nail = np.clip(D[..., 1], 0, 1)
     along = D[..., 2]
     ao = np.clip(AO, 0, 1)
     cav = sm(0.5, 0.3, curv)
     edge = sm(0.52, 0.6, curv)
     n1 = fbm(x * 40, y * 40, 5.0)
     n2 = fbm(x * 160, y * 160, 6.0, 3)
-    skin = mixc((0.21, 0.16, 0.18), (0.14, 0.08, 0.14), np.clip(n1 * 1.4 - 0.3, 0, 1))
+    skin = mixc((0.27, 0.22, 0.24), (0.17, 0.11, 0.17), np.clip(n1 * 1.4 - 0.3, 0, 1))
     skin = mixc(skin, (0.3, 0.28, 0.28), np.clip(n2 - 0.55, 0, 1) * 1.6)
     skin = mixc(skin, (0.03, 0.02, 0.03), np.clip((1 - ao) * 1.1 + cav * 0.6, 0, 1))
-    skin = mixc(skin, (0.34, 0.3, 0.29), edge * 0.45)
-    black = sm(0.72, 0.9, along)
-    alb = mixc(skin, (0.018, 0.012, 0.02), black)
-    rough = 0.62 - 0.3 * black - 0.15 * edge + 0.1 * (n2 - 0.5)
+    skin = mixc(skin, (0.42, 0.38, 0.36), edge * 0.55)                       # knuckles and bone ridges catch the light
+    black = sm(0.86, 0.97, along) * 0.75                 # only the finger ends darken, as if dipped in the void
+    alb = mixc(skin, (0.03, 0.02, 0.03), black)
+    alb = mixc(alb, (0.06, 0.04, 0.035), sm(0.25, 0.6, nail))   # horn nails, dark and glossy
+    rough = 0.62 - 0.25 * black - 0.15 * edge + 0.1 * (n2 - 0.5) - 0.35 * sm(0.25, 0.6, nail)
     metal = np.zeros_like(rough)
     emi = np.zeros_like(alb)
     glass = pid == 1
@@ -583,6 +670,63 @@ CLOTH = {
 }
 
 
+_GLYPHS = None
+
+
+def _glyphs():
+    """A small runic alphabet: each glyph 2-4 strokes on a 3x4 lattice, a stem in most (seeded, so it is the same script on
+    every bake)."""
+    global _GLYPHS
+    if _GLYPHS is not None:
+        return _GLYPHS
+    rng = np.random.default_rng(SEED_GLYPHS)
+    pts = [(x, y) for x in (0.0, 0.5, 1.0) for y in (0.0, 0.33, 0.67, 1.0)]
+    out = []
+    for g in range(18):
+        strokes = []
+        if rng.random() < 0.8:
+            sx = (0.0, 0.5, 1.0)[int(rng.integers(0, 3))]
+            strokes.append(((sx, 0.0), (sx, 1.0)))
+        for _ in range(int(rng.integers(1, 4))):
+            a = pts[int(rng.integers(0, len(pts)))]
+            b = pts[int(rng.integers(0, len(pts)))]
+            if a != b:
+                strokes.append((a, b))
+        out.append(strokes)
+    _GLYPHS = out
+    return out
+
+
+SEED_GLYPHS = 1313
+
+
+def _script(a_, Y, p):
+    """Ink 0..1 of a column of runes down a strip: `a_` across (0..1), Y metres down it."""
+    cell_h = 0.085
+    row = np.floor(Y / cell_h)
+    gy = (Y / cell_h - row) / 0.78                      # the glyph's height, a gap below it
+    gx = (a_ - 0.2) / 0.6
+    gl = _glyphs()
+    gid = (np.abs(np.sin(row * 12.9898 + p * 78.233) * 43758.5453) % 1.0 * len(gl)).astype(int) % len(gl)
+    ink = np.zeros(len(a_), np.float32)
+    inside = (gy <= 1.0) & (gx >= -0.1) & (gx <= 1.1)
+    P2 = np.stack([gx, gy * 1.3], axis=1)
+    for g, strokes in enumerate(gl):
+        m = inside & (gid == g)
+        if not m.any():
+            continue
+        q = P2[m]
+        d = np.full(len(q), 1e9)
+        for (ax, ay), (bx, by) in strokes:
+            a = np.array((ax, ay * 1.3))
+            b = np.array((bx, by * 1.3))
+            ab = b - a
+            tt = np.clip(((q - a) @ ab) / max(float(ab @ ab), 1e-9), 0, 1)
+            d = np.minimum(d, np.linalg.norm(q - (a + tt[:, None] * ab), axis=1))
+        ink[m] = np.clip(1.0 - (d - 0.07) / 0.05, 0, 1)
+    return ink
+
+
 def cloth_material(D, AO, pid):
     """Ceremonial cloth rotting from the hem: jewel-dark bases (aubergine mantle, oxblood robe, sapphire stole), a
     tarnished gold-thread lattice band and edge bands, mould and grime toward the hem, AO in the folds; the tears
@@ -601,17 +745,17 @@ def cloth_material(D, AO, pid):
             continue
         t = gt[sel]
         a_ = ga[sel]
-        if p >= 5:
-            X = a_ * 4.0
-            Y = t * 64.0
-            n = fbm(X * 3, Y, 20.0 + p)
-            base = mixc((0.36, 0.32, 0.25), (0.2, 0.16, 0.11), np.clip(n * 1.4 - 0.35 + t * 0.6, 0, 1))
-            row = np.floor(Y * 0.5)
-            glyph = (vnoise(row * 3.1, np.floor(X * 6.0) + p, 30.0) > 0.5) & ((Y * 0.5) % 1.0 < 0.55) & (np.abs(a_ - 0.5) < 0.3)
-            base = mixc(base, (0.04, 0.02, 0.02), glyph.astype(np.float32) * 0.85 * (t < 0.75))
-            alb[sel] = base * (0.35 + 0.65 * ao[sel, None])
-            alpha[sel] = (t < 0.9 + 0.08 * fbm(X * 9, Y * 0.3, 21.0)).astype(np.float32)
-            rough[sel] = 0.95
+        if p >= 5:      # a prayer strip: aged pale linen, a column of hand-written runes in oxblood ink, frayed end
+            L = 1.6
+            Y = t * L
+            n = fbm(a_ * 3.0, Y * 8.0, 20.0 + p)
+            base = mixc((0.5, 0.45, 0.35), (0.3, 0.25, 0.17), np.clip(n * 1.3 - 0.35 + t * 0.5, 0, 1))
+            ink = _script(a_, Y, p) * (Y > 0.06) * (t < 0.78)
+            base = mixc(base, (0.07, 0.015, 0.02), ink * 0.9)
+            alb[sel] = base * (0.55 + 0.45 * np.sqrt(ao[sel, None]))
+            alpha[sel] = (t < 0.9 + 0.08 * fbm(a_ * 9.0, Y * 2.0, 21.0)).astype(np.float32)
+            rough[sel] = 0.95 - 0.45 * ink
+            metal[sel] = 0.35 * ink                       # the ink dried with a sheen: it catches the halo's violet
             continue
         base, alt, band, tails, tail_from, hem, holes, circ, length = CLOTH[p]
         X = a_ * circ

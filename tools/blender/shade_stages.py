@@ -156,7 +156,7 @@ def _ribbon(name, top, length, width, sway, seed):
     at = o.data.attributes.new("gt", "FLOAT", "POINT")
     at.data.foreach_set("value", np.array(gt, np.float32))
     at = o.data.attributes.new("ga", "FLOAT", "POINT")
-    at.data.foreach_set("value", np.array([0.5] * len(gt), np.float32))
+    at.data.foreach_set("value", np.array([0.0, 1.0] * (len(gt) // 2), np.float32))      # across the strip (its script)
     return o, pts
 
 

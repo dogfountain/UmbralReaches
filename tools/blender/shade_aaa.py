@@ -165,7 +165,7 @@ def stage_forms():
     for s in ("Left", "Right"):
         a = F.build_arm(J, s, low)
         bind(a, arm)
-        h = F.high_from(a, "HI_Arm" + s[0], 2, high)
+        h = F.high_from(a, "HI_Arm" + s[0], 3, high)
         F.carve_arm(h, J, s)
     m = F.mask_low(low)
     h = F.high_from(m, "HI_Mask", 3, high)

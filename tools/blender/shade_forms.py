@@ -493,7 +493,7 @@ def carve_arm(hi, J, s):
         a = np.array(el) + back * 0.03 + side * off + fd * 0.25
         b = np.array(wr) + back * 0.018 + side * off * 0.7
         d, t = seg_dist(P, a, b)
-        D += 0.0045 * np.exp(-(d / 0.0065) ** 2) * smoothstep(0.0, 0.25, t) * (1 - smoothstep(0.85, 1.0, t))
+        D += 0.0075 * np.exp(-(d / 0.0075) ** 2) * smoothstep(0.0, 0.25, t) * (1 - smoothstep(0.85, 1.0, t))
     # ulna ridge, elbow knob
     d, t = seg_dist(P, np.array(el) + back * 0.02, np.array(wr) + back * 0.01)
     D += 0.003 * np.exp(-(d / 0.012) ** 2)
@@ -504,26 +504,48 @@ def carve_arm(hi, J, s):
         b0 = finger_bones(s, fname)[0]
         k0 = np.array(J[b0][0])
         d, t = seg_dist(P, np.array(wr) - pn * 0.02, k0 - pn * 0.018)
-        D += 0.004 * np.exp(-(d / 0.006) ** 2) * smoothstep(0.1, 0.4, t)
+        D += 0.0065 * np.exp(-(d / 0.0065) ** 2) * smoothstep(0.1, 0.4, t)
         for bn in finger_bones(s, fname)[1:]:
             jp = np.array(J[bn][0])
             d = np.linalg.norm(P - jp, axis=1)
-            D += 0.004 * np.exp(-(d / 0.016) ** 2)
+            D += 0.0075 * np.exp(-(d / 0.017) ** 2)
             # creases across each joint (on the back and the palm side)
             ax = np.array((J[bn][1] - J[bn][0]).normalized())
             along = (P - jp) @ ax
             band = np.exp(-(along / 0.02) ** 2) * np.exp(-(d / 0.04) ** 2)
-            D -= 0.0018 * band * (0.5 + 0.5 * np.cos(along * 2 * math.pi / 0.006))
+            D -= 0.003 * band * (0.5 + 0.5 * np.cos(along * 2 * math.pi / 0.0065))
         d = np.linalg.norm(P - k0, axis=1)
-        D += 0.006 * np.exp(-(d / 0.02) ** 2)
+        D += 0.011 * np.exp(-(d / 0.022) ** 2)
     # wrinkle bands at the elbow and wrist; skin pores and flakes everywhere
     for jp, ax, w in ((el, fd, 0.06), (wr, np.array((kn - wr).normalized()), 0.04)):
         along = (P - np.array(jp)) @ ax
         dd = np.linalg.norm(P - np.array(jp), axis=1)
         D -= 0.0016 * np.exp(-(along / w) ** 2) * np.exp(-(dd / 0.12) ** 2) * (0.5 + 0.5 * np.sin(along * 2 * math.pi / 0.008 + nz(P, 30, 3) * 2))
-    D += 0.0012 * nz(P, 90, 1.0) + 0.0007 * nz(P, 260, 2.0)
-    D -= 0.0012 * np.clip(nz(P, 22, 4.0) - 0.35, 0, None) * 3
+    # veins: a few meandering cords over the back of the forearm and the hand
+    rng = np.random.default_rng(SEED + (1 if s == "Left" else 2))
+    for k in range(4):
+        q = np.array(el) + back * 0.035 + side * (rng.random() - 0.5) * 0.05 + fd * (0.2 + 0.2 * rng.random())
+        pts = [q.copy()]
+        for _ in range(9):
+            q = q + fd * (Lf * 0.09) + side * rng.normal(0, 0.012)
+            pts.append(q.copy())
+        pts.append(np.array(kn) - pn * 0.025 + side * (rng.random() - 0.5) * 0.06)
+        d = polyline_dist(P, pts)
+        D += 0.0032 * np.exp(-(d / 0.0045) ** 2)
+    # nails: a horn plate on the back of each claw bone, raised, its edge grooved (also the `crack` mask: R = nail)
+    nail = np.zeros(len(P))
+    for fname in FINGERS + ("Thumb",):
+        tb = finger_bones(s, fname)[-1]
+        a, b = np.array(J[tb][0]), np.array(J[tb][1])
+        d, t = seg_dist(P, a, b)
+        top = np.clip((N @ -pn - 0.15) / 0.5, 0, 1)
+        plate = top * smoothstep(-0.05, 0.12, t) * (d < 0.045)
+        nail = np.maximum(nail, plate)
+    D += 0.0025 * smoothstep(0.2, 0.6, nail) - 0.0015 * np.exp(-((nail - 0.25) / 0.08) ** 2)
+    D += 0.0016 * nz(P, 90, 1.0) + 0.0009 * nz(P, 260, 2.0)
+    D -= 0.0014 * np.clip(nz(P, 22, 4.0) - 0.35, 0, None) * 3
     displace(hi, D, N)
+    set_color(hi, "crack", np.stack([nail, np.zeros(len(P)), np.zeros(len(P))], axis=1))
     return hi
 
 # --------------------------------------------------------------------------------------------------------------- mask
@@ -965,7 +987,7 @@ def crown_rivets(coll):
         a = -BAND_A + 2 * BAND_A * (k + 0.5) / 17
         p, n, ts, ta = hood_frame(BAND_S, a)
         for w in (-0.028, 0.028):
-            r = bmesh.ops.create_uvsphere(bm, u_segments=8, v_segments=5, radius=0.0085)
+            r = bmesh.ops.create_uvsphere(bm, u_segments=6, v_segments=4, radius=0.0085)
             bmesh.ops.translate(bm, verts=r["verts"], vec=p + ts * w + n * 0.03)
     o = bpy.data.objects.get("SH_CrownRivets")
     if o:
@@ -1009,7 +1031,7 @@ def eyes(J, coll):
     bm = bmesh.new()
     for s in ("Left", "Right"):
         c = J[s + "Eye"][0]
-        r = bmesh.ops.create_uvsphere(bm, u_segments=12, v_segments=8, radius=0.04)
+        r = bmesh.ops.create_uvsphere(bm, u_segments=10, v_segments=6, radius=0.04)
         bmesh.ops.scale(bm, vec=(1.4, 0.6, 0.75), verts=r["verts"])
         bmesh.ops.translate(bm, verts=r["verts"], vec=c)
     o = bpy.data.objects.get("SH_Eyes")

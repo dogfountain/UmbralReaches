@@ -274,13 +274,7 @@ def unmake(t):
     rent = {**arms(48, 96, -14, -36, -0.55, 40, 40, thumb=-0.5), "spine.p": -20, "chest.p": -22, "up.p": -14,
             "neck.p": -18, "head.p": -40, "head.l": 8, "jaw": 42, "hips.z": 0.9, "hips.y": 0.3}
     p = poses_spline([(0.0, i0), (0.42, torn), (1.4, rent)], t)
-    # a shudder that grows then dies with it: 7 Hz, eased in and out (no step in speed)
-    k = ease(0.0, 1.0, 0.2, 0.6, t) * ease(1.0, 0.0, 0.9, 1.4, t)
-    sh = math.sin(2 * math.pi * 7.0 * t) * k
-    p["head.t"] = p.get("head.t", 0.0) + 2.5 * sh
-    p["chest.l"] = p.get("chest.l", 0.0) + 1.8 * sh
-    for x in "LR":
-        p[x + ".curl"] += 0.08 * sh
+    # (no shudder: at 60 and 144 Hz a tremble on 3 m arms read as popping; the tearing is the burn's and the shards')
     return p
 
 

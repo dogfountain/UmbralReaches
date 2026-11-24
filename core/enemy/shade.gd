@@ -112,8 +112,9 @@ func _ready() -> void:
 	call_deferred("_arrive")            # the spawner places it and sets target after add_child
 
 
-## Build the pool's model now (hidden and still under `host`) if there is none: the loading screen's warm-up calls it, so
-## no birth mid-play ever instances the model.
+## Build the pool's model now if there is none: the loading screen's warm-up calls it, so no birth mid-play ever instances
+## the model. `host` only says the tree is up: the pool lives under the SceneTree's root (it outlives every zone and scene
+## change; the tree frees it at exit).
 static func prepare(host: Node) -> void:
 	if is_instance_valid(_spare) or not is_instance_valid(host) or not host.is_inside_tree():
 		return
@@ -121,7 +122,8 @@ static func prepare(host: Node) -> void:
 	_park(_make_model(), host)
 
 
-static func _park(m: Node3D, host: Node) -> void:
+static func _park(m: Node3D, _host: Node) -> void:
+	var host: Node = (Engine.get_main_loop() as SceneTree).root
 	m.visible = false
 	m.process_mode = Node.PROCESS_MODE_DISABLED
 	var rig: Dictionary = m.get_meta(&"rig")
@@ -218,6 +220,8 @@ static func _make_model() -> Node3D:
 				mi.set_surface_override_material(s, mat)
 				cloth = cloth or mat == _mats["cloth"]
 		(rig.skins as Array).append(mi)
+		if mi.name.begins_with("SH_Jaw") or mi.name.begins_with("SH_Teeth"):
+			mi.set_instance_shader_parameter(&"cold_rim", 1.0)     # the eye light's cold edge: the jaw reads inside the hood
 		(rig.cloths if cloth else rig.bones as Array).append(mi)
 	var sks := m.find_children("*", "Skeleton3D", true, false)
 	var sk := sks[0] as Skeleton3D if not sks.is_empty() else null
@@ -295,10 +299,10 @@ static func _make_eyes(sk: Skeleton3D, rig: Dictionary) -> void:
 	var inv := sk.get_bone_global_rest(bi).affine_inverse()
 	var l := OmniLight3D.new()
 	l.light_color = EYE_COL
-	l.omni_range = 2.6
+	l.omni_range = 3.2
 	l.shadow_enabled = false
 	l.light_volumetric_fog_energy = 0.0
-	l.position = inv * Vector3(0.0, 5.3, 1.45)      # in front of the mask: it lights the bone from within the hood
+	l.position = inv * Vector3(0.0, 5.1, 1.4)       # in front of the mask, at the mouth: it lights the bone and the teeth from within the hood
 	l.set_meta(&"light_class", "fill")
 	at.add_child(l)
 	rig.eye_light = l
@@ -485,7 +489,7 @@ func _arrive() -> void:
 	SpellFx.shell(global_position, 0.5, 6.0, Color(0.8, 0.3, 2.2), 0.6)
 	Vfx.burst(global_position, Color(0.01, 0.0, 0.03, 0.9), {"count": 60, "life": 1.6, "speed": Vector2(2.0, 6.0), "size": 1.1, "gravity": 0.0, "damping": 3.0, "additive": false, "turbulence": true})
 	EnemyAudio.say("shade", "alert", global_position, get_instance_id(), 2.0)       # reversed swell: it tears in
-	_play(&"emerge", 0.0, 0.45)
+	_play(&"emerge", 0.0, 0.6)
 	var tw := create_tween().set_parallel(true)
 	tw.tween_property(_body, "scale", Vector3.ONE, 1.2).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	tw.tween_method(_set_dissolve, 1.0, 0.0, 1.3).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
@@ -519,7 +523,7 @@ func _recoil(cooldown: float) -> void:
 	if _recoil_cd > 0.0 or _dying:
 		return
 	_recoil_cd = cooldown
-	_play(&"recoil", 0.12, 0.3)
+	_play(&"recoil", 0.25, 0.4)          # eased in and out: the flinch builds out of whatever it was doing
 
 
 func _process(delta: float) -> void:
@@ -631,7 +635,7 @@ func _tremble(near: float, delta: float) -> void:
 func _take(player: Player) -> void:
 	_dying = true
 	_reach = 1.0
-	_play(&"take", 0.1, 0.0)
+	_play(&"take", 0.22, 0.0)
 	Vfx.burst(player.global_position + Vector3.UP * 1.0, Color(0.01, 0.0, 0.03, 0.95), {"count": 50, "life": 1.0, "speed": Vector2(1.0, 4.0), "size": 0.8, "gravity": 0.0, "radial": -4.0, "additive": false, "radius": 1.6})
 	EnemyAudio.say("shade", "attack", global_position, get_instance_id(), 3.0)      # the reach that takes you
 	player.hollow()
@@ -676,7 +680,7 @@ func dissipate() -> void:
 	if _dying:
 		return
 	_dying = true
-	_play(&"unmake", 0.08, 0.0)
+	_play(&"unmake", 0.3, 0.0)
 	SpellFx.implosion(global_position + Vector3.DOWN * 0.9, 4.0)
 	Vfx.burst(global_position + Vector3.UP * 1.8, Color(0.6, 0.25, 1.4), {"count": 40, "life": 0.9, "speed": Vector2(4.0, 9.0), "size": 0.06, "gravity": -3.0, "trail": 0.12})
 	Vfx.burst(global_position + Vector3.DOWN * 1.2, Color(0.02, 0.0, 0.05, 0.8), {"count": 40, "life": 1.8, "speed": Vector2(0.5, 2.5), "size": 1.0, "gravity": 0.6, "damping": 2.0, "additive": false, "turbulence": true, "radius": 1.4})
