@@ -363,7 +363,7 @@ void fragment() {
 	}
 	col *= mix(vec3(1.0), btint / max(w[0] + w[1] + w[2] + w[3] + w[4] + w[5] + w[6] + w[7], 0.001), 1.0 - path);
 	// ochre dry-grass drifts where the broad patch runs low (on the flat turf)
-	col = mix(col, col * vec3(1.18, 1.02, 0.7), smoothstep(0.42, 0.22, macro2) * 0.6 * (1.0 - path) * (w[0] + w[1] + w[4]));
+	col = mix(col, col * vec3(1.18, 1.02, 0.7), smoothstep(0.42, 0.22, macro2) * 0.6 * (1.0 - path) * (w[0] + w[1]));
 	col *= mix(0.72, 1.22, macro) * mix(0.85, 1.12, macro2);
 	col = mix(col, col * vec3(0.82, 1.08, 0.95), smoothstep(0.45, 0.7, macro2) * (1.0 - path));   // greener / browner patches
 	// a third, mid-scale patch layer: moss-green drifts and cold slate drifts (painted-in variation)

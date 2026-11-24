@@ -369,7 +369,7 @@ static func _drifts() -> void:
 			var q := Vector2(x + _rng.randf_range(-6.0, 6.0), z + _rng.randf_range(-6.0, 6.0))
 			x += 15.0
 			var nv := _noise.get_noise_2d(q.x * 0.3 + 100.0, q.y * 0.3)
-			if nv < 0.15 or _in_town(q):
+			if nv < 0.0 or _in_town(q):
 				continue
 			var w: Dictionary = F.biome_w(q.x, q.y)
 			var meadow := float(w.get("meadow", 0.0)) + float(w.get("glade", 0.0))
