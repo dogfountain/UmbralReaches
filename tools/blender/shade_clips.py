@@ -256,7 +256,7 @@ def take(t):
              "neck.p": 26, "head.p": -18, "jaw": 32, "hips.z": -0.18, "hips.y": -0.35}
     pull = {**arms(62, -6, 86, 26, 1.1, -10, -14, thumb=1.0), "spine.p": 6, "chest.p": 6, "up.p": 6,
             "neck.p": 14, "head.p": -10, "jaw": 24, "hips.z": 0.05, "hips.y": -0.1}
-    return poses_spline([(0.0, a), (0.24, wide), (0.44, seize), (0.7, seize), (1.2, pull)], t)
+    return poses_spline([(0.0, a), (0.3, wide), (0.52, seize), (0.78, seize), (1.2, pull)], t)
 
 
 def recoil(t):
@@ -264,7 +264,7 @@ def recoil(t):
     flinch = {**arms(64, 24, 104, 30, -0.3, 22, 20, thumb=-0.2), "spine.p": -9, "chest.p": -10, "up.p": -6,
               "neck.p": -8, "head.p": -22, "head.t": 26, "neck.t": 12, "jaw": 20, "hips.z": 0.32, "hips.y": 0.38}
     hold = blend(flinch, i0, 0.35)
-    return poses_spline([(0.0, i0), (0.16, flinch), (0.42, flinch), (0.72, hold), (1.0, i0)], t)
+    return poses_spline([(0.0, i0), (0.3, flinch), (0.58, flinch), (0.88, hold), (1.25, i0)], t)
 
 
 def unmake(t):
@@ -273,9 +273,9 @@ def unmake(t):
             "neck.p": -14, "head.p": -32, "jaw": 36, "hips.z": 0.45, "hips.y": 0.2}
     rent = {**arms(48, 96, -14, -36, -0.55, 40, 40, thumb=-0.5), "spine.p": -20, "chest.p": -22, "up.p": -14,
             "neck.p": -18, "head.p": -40, "head.l": 8, "jaw": 42, "hips.z": 0.9, "hips.y": 0.3}
-    p = poses_spline([(0.0, i0), (0.2, torn), (1.2, rent)], t)
+    p = poses_spline([(0.0, i0), (0.42, torn), (1.4, rent)], t)
     # a shudder that grows then dies with it: 7 Hz, eased in and out (no step in speed)
-    k = ease(0.0, 1.0, 0.1, 0.45, t) * ease(1.0, 0.0, 0.75, 1.2, t)
+    k = ease(0.0, 1.0, 0.2, 0.6, t) * ease(1.0, 0.0, 0.9, 1.4, t)
     sh = math.sin(2 * math.pi * 7.0 * t) * k
     p["head.t"] = p.get("head.t", 0.0) + 2.5 * sh
     p["chest.l"] = p.get("chest.l", 0.0) + 1.8 * sh
@@ -299,8 +299,8 @@ CLIPS = [
     Clip("chase", 2.0, chase, True, "the glide: leaned in, head level, arms trailing and stroking"),
     Clip("reach", 2.0, reach, True, "arms raised to the wanderer, fingers unfolding and grasping (blended by distance)"),
     Clip("take", 1.2, take, False, "the seize: arms open wide, snap shut, the jaw drops, it pulls in"),
-    Clip("recoil", 1.0, recoil, False, "flinching from light: rears back, forearms over the mask, settles to idle"),
-    Clip("unmake", 1.2, unmake, False, "torn apart in light: arms flung wide, head thrown back, rising, shuddering"),
+    Clip("recoil", 1.25, recoil, False, "flinching from light: rears back, forearms over the mask, settles to idle"),
+    Clip("unmake", 1.4, unmake, False, "torn apart in light: arms flung wide, head thrown back, rising, shuddering"),
     Clip("emerge", 1.3, emerge, False, "born: unfolds from a curled knot of limbs into the hover"),
 ]
 

@@ -201,7 +201,7 @@ def stage_forms():
     for s, nm in (("Left", "LeftEye"), ("Right", "RightEye")):
         pass
     P, _ = F.co_nrm(e)
-    F.groups(e, {"LeftEye": (P[:, 0] > 0).astype(float), "RightEye": (P[:, 0] <= 0).astype(float)})
+    rigid(e, "Head")                    # (the Eye bones do not deform)
     bind(e, arm)
     hd = F.hood_low(low)
     hood_weights(hd, J)

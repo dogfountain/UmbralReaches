@@ -80,13 +80,14 @@ def _pack(objs, margin=0.004):
     bpy.ops.object.mode_set(mode="OBJECT")
     # texel priority: what is seen up close gets more of the sheet (the mask's face), what hides gets less
     for o in objs:
-        if o.name == "SH_Mask":         # the mask's back (inside the hood's void) is never seen: a token island
+        if o.name == "SH_Mask" and not o.data.get("back_shrunk"):     # the mask's back (in the hood's void) is never seen
             uv = o.data.uv_layers["UVMap"].data
             back = [li for p in o.data.polygons if p.normal.y > 0.2 for li in p.loop_indices]
             if back:
                 c = sum((uv[li].uv for li in back), Vector((0, 0))) / len(back)
                 for li in back:
                     uv[li].uv = c + (uv[li].uv - c) * 0.12
+                o.data["back_shrunk"] = True
         w = UV_WEIGHT.get(o.name[3:], 1.0)
         if abs(w - 1.0) < 1e-3:
             continue
@@ -398,6 +399,8 @@ def stage_bake(o):
     scn.cycles.use_denoising = False
     scn.render.bake.margin_type = "EXTEND"
     parts = SETS[set_name]
+    arm = bpy.data.objects["UmbralHumanoid"]
+    arm.data.pose_position = "REST"     # the lows are skinned: bake them where the (unposed) highs are, whatever the clips say
     for c in bpy.data.collections:
         c.hide_render = c.name == "SH_Proxy"
     for ob in bpy.data.objects:
@@ -406,10 +409,10 @@ def stage_bake(o):
         ob.hide_set(False)
         is_hi = ob.name.startswith("HI_")
         mine = ob.name[3:] in parts and ob.name.startswith("SH_")
-        ob.hide_render = not (is_hi or mine)
-        # the lows are bake targets only: invisible to every ray (they would shade the highs' AO)
+        ob.hide_render = not ((is_hi or ob.name.startswith("SH_")) and ob.name[3:] in parts)    # this set only: a local AO
+        mine = mine or is_hi and ob.name[3:] in parts
         for k in ("visible_camera", "visible_diffuse", "visible_glossy", "visible_shadow", "visible_transmission", "visible_volume_scatter"):
-            setattr(ob, k, is_hi)
+            setattr(ob, k, True)        # (turning a target's rays off makes Cycles' selected-to-active bake miss everything)
     _dat_on_highs(parts)
     pairs = [(("HI_" + nm) if bpy.data.objects.get("HI_" + nm) else ("SH_" + nm), "SH_" + nm) for nm in parts]
     for src, tgt in pairs:
@@ -434,6 +437,12 @@ def stage_bake(o):
     _bake_self(lows, pidimg, [_emit_mat("BKP_%d" % i, pidimg, color=((_pid_of(set_name, nm) + 0.5) / 32.0, 0, 0))
                               for i, nm in enumerate(parts)])
     pid = np.floor(_px(pidimg)[..., 0] * 32.0).astype(int)
+    dbg = o.get("debug")
+    if dbg:        # the raw passes, to judge a bake that came out wrong
+        _save(np.stack([AO] * 3, -1), os.path.join(dbg, "shade_%s_ao.png" % set_name))
+        _save(D[..., :3], os.path.join(dbg, "shade_%s_dat.png" % set_name))
+        _save(np.stack([pid / 16.0] * 3, -1), os.path.join(dbg, "shade_%s_pid.png" % set_name))
+        print("SHADE dbg AO mean %.3f dat mean %s pid set %s" % (float(AO.mean()), D[..., :3].reshape(-1, 3).mean(0).round(3), sorted(set(pid.ravel().tolist()))[:12]))
     if set_name == "cloth":
         alb, orm = cloth_material(D, AO, pid)
         _save(alb, os.path.join(A.TEX, "shade_cloth_albedo.png"), srgb=True, alpha=True)
@@ -447,6 +456,7 @@ def stage_bake(o):
         if ob.type == "MESH":
             for k in ("visible_camera", "visible_diffuse", "visible_glossy", "visible_shadow", "visible_transmission", "visible_volume_scatter"):
                 setattr(ob, k, True)
+    arm.data.pose_position = "POSE"
     bpy.ops.wm.save_as_mainfile(filepath=A.BLEND)
     print("SHADE baked", set_name)
 
@@ -551,7 +561,7 @@ def limb_material(D, AO, pid):
     glass = pid == 1
     alb = np.where(glass[..., None], np.array((0.012, 0.008, 0.018), np.float32), alb)
     rough = np.where(glass, 0.08 + 0.08 * n2, rough)
-    gl = 0.2 + 0.8 * np.clip(fbm(x * 30, y * 30, 9.0) * 1.8 - 0.55, 0, 1)
+    gl = 0.35 + 0.65 * sm(0.35, 0.75, fbm(x * 9, y * 9, 9.0, 3))
     emi = np.where(glass[..., None], (gl * (1 - edge * 0.6))[..., None] * np.ones(3, np.float32), emi)
     bshard = pid == 2
     balb = mixc((0.56, 0.48, 0.36), (0.08, 0.05, 0.04), np.clip(cav + (1 - ao), 0, 1))

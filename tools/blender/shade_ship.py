@@ -251,6 +251,11 @@ def _stitch(paths, out):
 
 def stage_review(o):
     bpy.ops.wm.open_mainfile(filepath=A.BLEND)
+    arm = bpy.data.objects["UmbralHumanoid"]
+    if arm.animation_data:          # the poses are set directly: the clips' tracks must not drive the bones
+        arm.animation_data.action = None
+        for tr in arm.animation_data.nla_tracks:
+            tr.mute = True
     lod = int(o.get("lod", "0"))
     _review_scene(lod)
     os.makedirs(A.SHOTS, exist_ok=True)

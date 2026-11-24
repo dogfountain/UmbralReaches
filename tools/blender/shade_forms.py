@@ -37,7 +37,7 @@ def joints():
     J["Head"] = (Vector((0, -0.45, 5.12)), Vector((0, -0.55, 5.66)))
     J["Jaw"] = (Vector((0, -0.52, 5.16)), Vector((0, -0.86, 4.92)))
     for s, x in (("Left", 1.0), ("Right", -1.0)):
-        J[s + "Eye"] = (Vector((x * 0.127, -0.78, 5.31)), Vector((x * 0.127, -0.84, 5.31)))
+        J[s + "Eye"] = (Vector((x * 0.127, -0.82, 5.31)), Vector((x * 0.127, -0.88, 5.31)))
         sh = Vector((x * 0.62, -0.2, 4.76))
         J[s + "Shoulder"] = (Vector((x * 0.1, -0.24, 4.84)), sh)
         d1 = _n(x * 0.42, -0.2, -0.88)
@@ -874,10 +874,11 @@ def carve_cloth(hi, seed=1.0, scale=1.0, fold=1.0):
     displace(hi, D, N)
 
 
-def liripipe_low(coll):
-    """The hood's long tail: from the cowl's back under the peak, down over the mantle; a flattened tube."""
+def liripipe_low(coll, ctrl=None):
+    """The hood's long tail: from the cowl's back under the peak, down over the mantle; a flattened tube. `ctrl` (the
+    cloth stage gives it, along the draped mantle's back) or a default line."""
     top = hood_pt(0.7, 0.0)
-    ctrl = [top + Vector((0, -0.08, -0.05)), top + Vector((0, 0.25, -0.2)), Vector((0.02, 0.62, 5.25)),
+    ctrl = ctrl or [top + Vector((0, -0.08, -0.05)), top + Vector((0, 0.25, -0.2)), Vector((0.02, 0.62, 5.25)),
             Vector((0.05, 1.0, 4.55)), Vector((0.0, 1.28, 3.8)), Vector((-0.06, 1.42, 3.05)), Vector((-0.04, 1.52, 2.4))]
     path = smooth_path(ctrl, 30)
     rr = []
@@ -996,7 +997,7 @@ def carve_tines(hi):
     D += 0.001 * np.sin(ang * 70 + z * 30)
     D += 0.0015 * nz(P, 50, 22.0)
     D -= 0.0015 * np.clip(nz(P, 35, 23.0) - 0.5, 0, None) * 4
-    crack = np.exp(-((nz(P * np.array((1, 1, 0.25)), 18, 24.0)) / 0.05) ** 2) * smoothstep(5.9, 6.05, z)
+    crack = 0.6 * np.exp(-((nz(P * np.array((1, 1, 0.25)), 18, 24.0)) / 0.012) ** 2) * smoothstep(5.95, 6.1, z)
     D -= 0.004 * crack
     displace(hi, D, N)
     set_color(hi, "crack", np.stack([crack] * 3, axis=1))
@@ -1008,7 +1009,7 @@ def eyes(J, coll):
     bm = bmesh.new()
     for s in ("Left", "Right"):
         c = J[s + "Eye"][0]
-        r = bmesh.ops.create_uvsphere(bm, u_segments=12, v_segments=8, radius=0.034)
+        r = bmesh.ops.create_uvsphere(bm, u_segments=12, v_segments=8, radius=0.04)
         bmesh.ops.scale(bm, vec=(1.4, 0.6, 0.75), verts=r["verts"])
         bmesh.ops.translate(bm, verts=r["verts"], vec=c)
     o = bpy.data.objects.get("SH_Eyes")

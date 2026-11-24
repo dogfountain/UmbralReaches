@@ -349,7 +349,11 @@ def stage_cloth(o):
             bpy.data.objects.remove(bpy.data.objects[nm], do_unlink=True)
     arm = bpy.data.objects["UmbralHumanoid"]
     robe, mantle, stole, strips = build_cloth()
-    lp, lpath = F.liripipe_low(A.coll("SH_Low"))
+    # the hood's tail lies along the draped mantle's back, a hand's breadth off it
+    back = _surface_line(mantle, math.pi, [0.04, 0.16, 0.3, 0.46, 0.62])
+    back = [p + Vector((0.0, 0.14 + 0.04 * i, 0.0)) for i, p in enumerate(back)]
+    top = F.hood_pt(0.7, 0.0)
+    lp, lpath = F.liripipe_low(A.coll("SH_Low"), [top + Vector((0, -0.08, -0.05)), F.hood_pt(0.92, 0.0) + Vector((0, 0.06, 0))] + back)
     chains, names = add_chains(arm, robe, mantle, strips, lpath)
     sh = lambda P: F.smoothstep(0.35, 0.8, np.abs(P[:, 0])) * 0.4  # noqa: E731
     cloth_weights(mantle, arm, names["mantle"], [("UpperChest", lambda P: 1 - _torso_split(P) - 0.0),
