@@ -21,6 +21,8 @@ const FOOT_REFRESH := 1.0                   ## s between looking for the nearest
 const FOOT_REACH := 14.0
 const FOOT_SIZE := {"player": 1.5, "villager": 1.3, "enemy": 2.0}
 
+const RealmLand := preload("res://core/world/realm/realm_land.gd")
+
 static var _tex: GradientTexture2D
 
 var _holder: Node3D

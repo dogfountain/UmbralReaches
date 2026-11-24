@@ -2,7 +2,7 @@ class_name LightPolicy
 extends RefCounted
 ## One table for fade, fog injection, and who may cast shadows.
 ## Classes: beacon (lit brazier), hero (window spot), hero_fill (window omni),
-## fill (crystals, lava, unlit bowl), glimmer, player_lantern, player_orb, moon.
+## fill (crystals, lava, unlit bowl), glimmer, player_lantern, player_orb, moon, bounce (24 Nov: the director's pooled fire bounce).
 
 ## Render layer 18: what the fire shadow leaves out (light_director.gd): the terrain (one 142k-triangle mesh: drawn
 ## twice into a brazier's two shadow hemispheres it was most of that map's cost, and near-flat ground casts nothing
