@@ -22,8 +22,24 @@ const FAMILIES := {
 	"belt": [0.6, 0.6, 2.6, 0.02, 1.0, 0.5, ["Hips", "Spine", "LeftUpperLeg", "RightUpperLeg"]],
 	"lantern": [0.15, 0.35, 6.0, 0.03, 1.0, 1.0, ["Hips", "LeftUpperLeg", "LeftLowerLeg"]],
 }
+## Which chains each level of detail keeps: family -> step (a chain k is kept when k % step == 0; 99 keeps only chain 0). The dropped chains stay at
+## their rest pose, so the hem panels between the kept ones simply hang: at 20-30 m nobody sees the difference, and the simulation costs a third
+## (lod 1: 17 of 21 chains on the wanderer, lod 2: 9).
+const LOD_STEP: Array[Dictionary] = [{}, {"robe": 2, "cloak": 2, "belt": 99}, {"robe": 4, "cloak": 3, "belt": 99}]
+
+
+## Rebuild the cloth for another level of detail (frees the old simulator and collider modifier first; nothing accumulates).
+static func set_lod(sk: Skeleton3D, lod: int) -> SpringBoneSimulator3D:
+	for nm in ["Cloth", "ClothCollide"]:
+		var old := sk.get_node_or_null(nm)
+		if old != null:
+			sk.remove_child(old)
+			old.free()
+	return attach(sk, lod)
+
+
 ## Wire the chains of `sk`. Returns the simulator, or null when the model has no cloth bones.
-static func attach(sk: Skeleton3D) -> SpringBoneSimulator3D:
+static func attach(sk: Skeleton3D, lod: int = 0) -> SpringBoneSimulator3D:
 	var chains: Array = []                      # [root bone, end bone, family row]
 	for i in sk.get_bone_count():
 		var nm := sk.get_bone_name(i)
@@ -31,6 +47,9 @@ static func attach(sk: Skeleton3D) -> SpringBoneSimulator3D:
 			continue
 		var stem := nm.substr(0, nm.length() - 1)             # "Cloth_robe_3_"
 		var fam := nm.get_slice("_", 1)
+		var step: int = (LOD_STEP[clampi(lod, 0, LOD_STEP.size() - 1)] as Dictionary).get(fam, 1)
+		if int(nm.get_slice("_", 2)) % step != 0:
+			continue
 		var last := 0
 		while sk.find_bone("%s%d" % [stem, last + 1]) >= 0:
 			last += 1

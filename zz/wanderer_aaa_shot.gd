@@ -8,20 +8,25 @@ extends Node3D
 ##    peak far above the percentile.
 const ClothSprings := preload("res://core/anim/cloth_springs.gd")
 const AaaClips := preload("res://core/enemy/aaa_clips.gd")
+const WLook := preload("res://core/player/wanderer_look.gd")
 const MODEL := "res://art/models/aaa/wanderer.glb"
 const HIPS_RATIO := 0.80 / 0.95                 ## this model's pelvis over the library's reference pelvis: pace scales by it
 ## [clip, seconds, speed fraction of the clip's own ground speed (-1: stand still), blend in seconds, frames captured]
 const SEQ := [
 	["idle", 1.6, -1.0, 0.0, 4], ["walk", 3.0, 1.0, 0.3, 7], ["run", 2.6, 1.0, 0.3, 7], ["sprint", 2.4, 1.0, 0.3, 7],
-	["turn_l", 1.2, -1.0, 0.2, 6], ["idle", 1.0, -1.0, 0.3, 2], ["windup", 0.6, -1.0, 0.1, 4], ["strike", 0.8, -1.0, 0.05, 6],
-	["run", 1.4, 1.0, 0.3, 3], ["air", 0.8, 1.0, 0.1, 5], ["land", 0.6, -1.0, 0.05, 5], ["stagger", 1.0, -1.0, 0.05, 5],
-	["idle", 1.6, -1.0, 0.3, 2],
+	["turn_l", 1.6, -1.0, 0.2, 6], ["idle", 0.8, -1.0, 0.3, 2], ["cast_bolt", 0.6, -1.0, 0.1, 4], ["strike_a", 0.6, -1.0, 0.05, 5],
+	["strike_c", 0.8, -1.0, 0.05, 5], ["run", 1.4, 1.0, 0.3, 3], ["jump_run", 0.6, 1.0, 0.1, 4], ["air_fall", 0.8, 1.0, 0.1, 4],
+	["land_soft_run", 0.8, -1.0, 0.05, 5], ["hit_f", 0.8, -1.0, 0.05, 4], ["move_roll", 0.9, -1.0, 0.05, 6], ["idle", 1.6, -1.0, 0.3, 2],
 ]
 var tag := "now"
 var view := "side"
 var hz := 60
-var arch := &"soldier"
+var arch := &"wanderer"
+var hips_ratio := 0.8 / 0.95
 var cloth := true
+var look: RefCounted
+var glow := Vector3(1.0, 0.0, 0.0)     ## --glow=lantern,rune,orb: the drivers WandererLook sets (verified in a capture)
+var lod := 0                         ## --lod=N: the cloth chains of that level of detail (ClothSprings.LOD_STEP)
 var rest := false                    ## --rest: no clip, the model's own rest pose (the turntable and the night close-up)
 var fam := "lantern"                  ## the cloth family the --lv experiment applies to (robe, cloak, hood, sleeveL, belt, lantern, all)
 var nocap := false                   ## --nocap: stats only (works headless), no screenshots
@@ -59,6 +64,11 @@ func _ready() -> void:
 			fam = a.trim_prefix("--fam=")
 		elif a.begins_with("--lv="):
 			lv = a.trim_prefix("--lv=")
+		elif a.begins_with("--glow="):
+			var gp := a.trim_prefix("--glow=").split(",")
+			glow = Vector3(float(gp[0]), float(gp[1]), float(gp[2]))
+		elif a.begins_with("--lod="):
+			lod = int(a.trim_prefix("--lod="))
 		elif a == "--rest":
 			rest = true
 		elif a == "--nocap":
@@ -141,10 +151,14 @@ func _ready() -> void:
 	model.rotation.y = PI
 	rig.add_child(model)
 	skel = model.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
+	hips_ratio = skel.get_bone_global_rest(skel.find_bone("Hips")).origin.y / 0.95
+	print("WASTATS pelvis ", skel.get_bone_global_rest(skel.find_bone("Hips")).origin.y, " ratio ", hips_ratio)
+	look = WLook.new()
+	print("WASTATS look ", look.call("setup", model), " weave detail ", (look.get("cloth") as StandardMaterial3D).detail_enabled if look.get("cloth") != null else false)
 	ap = AaaClips.install(model, arch)
 	ap.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 	clips = AaaClips.clips(arch)
-	var sb: SpringBoneSimulator3D = ClothSprings.attach(skel) if cloth else null
+	var sb: SpringBoneSimulator3D = ClothSprings.attach(skel, lod) if cloth else null
 	if sb != null:
 		for k in sb.setting_count:
 			if String(sb.get_root_bone_name(k)).begins_with("Cloth_lantern"):
@@ -258,24 +272,28 @@ func _process(_d: float) -> void:
 	var info: Dictionary = AaaClips.clip_info(arch, nm)
 	var spd := 0.0
 	if float(s[2]) >= 0.0:
-		spd = float(info.get(&"speed", 0.0)) * HIPS_RATIO * float(s[2])
-		if nm == &"air":
+		spd = float(info.get(&"speed", 0.0)) * hips_ratio * float(s[2])
+		if nm == &"air" or nm == &"air_fall" or nm == &"jump_run":
 			spd = 4.0
 	rig.position.z -= spd * dt
 	if nm == &"turn_l" or nm == &"turn_r":
 		rig.rotation.y += deg_to_rad(float(info.get(&"degrees", 80.0))) / float(info.get(&"length", 0.8)) * dt * (1.0 if nm == &"turn_l" else -1.0)
+	look.call("tick", glow.x, glow.y, glow.z)
 	ap.advance(dt)
 	skel.advance(dt)
 	item_t += dt
 	# camera
 	var c := rig.global_position + Vector3(0, 0.95, 0)
 	var off: Vector3 = {"side": Vector3(3.9, 0.3, 0.0), "q34": Vector3(2.8, 0.4, -2.7), "front": Vector3(0.0, 0.3, -3.9), "back": Vector3(1.0, 0.4, 3.8),
-		"close": Vector3(-1.3, 0.55, -1.6), "lantern": Vector3(-0.3, 0.05, -1.05), "handr": Vector3(0.45, 0.28, -0.5), "handl": Vector3(-0.45, 0.28, -0.5)}[view]
+		"close": Vector3(-1.3, 0.55, -1.6), "lantern": Vector3(-0.7, 0.0, -1.5), "legs": Vector3(1.0, 0.2, -1.5), "handr": Vector3(0.45, 0.28, -0.5), "handl": Vector3(-0.45, 0.28, -0.5)}[view]
 	if view == "lantern":
 		var lb := skel.find_bone("Prop_Lantern")
 		($Lamp as Node3D).global_position = skel.to_global(skel.get_bone_global_pose(lb).origin) + rig.global_transform.basis * Vector3(0.05, 0.0, -0.2)
 	if view == "close" or view == "lantern":
 		c = rig.global_position + Vector3(0, 1.62, 0)
+	elif view == "legs":
+		c = rig.global_position + Vector3(0, 0.6, 0)
+		off = rig.global_transform.basis * off
 	elif view == "handr" or view == "handl":
 		var hb := skel.find_bone("RightHand" if view == "handr" else "LeftHand")
 		c = skel.to_global(skel.get_bone_global_pose(hb).origin)

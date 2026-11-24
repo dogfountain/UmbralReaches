@@ -830,7 +830,7 @@ TEX = os.path.join(ROOT, "art", "blender", "wanderer", "tex")
 # soft goods: part -> (material key, tint). The game's old surface names stay the slot names; each part gets its own palette copy.
 CLOTH_TINT = {
     "Coat": (0.17, 0.026, 0.03), "SleeveL": (0.17, 0.026, 0.03), "SleeveR": (0.17, 0.026, 0.03), "BellL": (0.14, 0.021, 0.026),
-    "BellR": (0.14, 0.021, 0.026), "Mantle": (0.115, 0.024, 0.04), "Hood": (0.15, 0.024, 0.03), "Tail": (0.15, 0.024, 0.03),
+    "BellR": (0.14, 0.021, 0.026), "Mantle": (0.085, 0.019, 0.03), "Hood": (0.105, 0.017, 0.022), "Tail": (0.105, 0.017, 0.022),
 }
 TUNIC_TINT = (0.014, 0.05, 0.044)            # a dark teal-green under the oxblood robe
 LINING_TINT = (0.035, 0.009, 0.012)
@@ -851,7 +851,7 @@ def _ext_img(rel):
     return None
 
 
-def wool_material(name, tint, scale=2.2, dirt=1.0, weave=1.0, mottle=1.0, noise_scale=2.6, ao_dist=0.06, rough=0.88, quilt=False, fade=False):
+def wool_material(name, tint, scale=2.2, dirt=1.0, weave=0.0, mottle=0.3, noise_scale=2.6, ao_dist=0.06, rough=0.88, quilt=False, fade=False):
     """Preview/bake material for woollens: the old wool weave, a designed tint, slow mottling, hem grime and fold darkening."""
     m = bpy.data.materials.get(name)
     if m:
@@ -887,8 +887,8 @@ def wool_material(name, tint, scale=2.2, dirt=1.0, weave=1.0, mottle=1.0, noise_
     nz.inputs["Detail"].default_value = 6
     nt.links.new(tc.outputs["Object"], nz.inputs["Vector"])
     nr = N("ShaderNodeMapRange")
-    nr.inputs["To Min"].default_value = 1.0 - 0.28 * mottle
-    nr.inputs["To Max"].default_value = 1.0 + 0.22 * mottle
+    nr.inputs["To Min"].default_value = 1.0 - 0.18 * mottle
+    nr.inputs["To Max"].default_value = 1.0 + 0.14 * mottle
     nt.links.new(nz.outputs["Fac"], nr.inputs["Value"])
     sep = N("ShaderNodeSeparateXYZ")
     nt.links.new(tc.outputs["Object"], sep.inputs[0])
@@ -914,7 +914,7 @@ def wool_material(name, tint, scale=2.2, dirt=1.0, weave=1.0, mottle=1.0, noise_
         fm.inputs["From Min"].default_value = 0.52
         fm.inputs["From Max"].default_value = 0.78
         fm.inputs["To Min"].default_value = 1.0
-        fm.inputs["To Max"].default_value = 1.9
+        fm.inputs["To Max"].default_value = 1.55
         nt.links.new(fn.outputs["Fac"], fm.inputs["Value"])
         facs.append(fm.outputs[0])
     if quilt:                                           # stitched diamonds (cell 3.2 cm): dark thread in the grooves, puffed cells lit
@@ -957,7 +957,7 @@ def wool_material(name, tint, scale=2.2, dirt=1.0, weave=1.0, mottle=1.0, noise_
     nt.links.new(cur, bsdf.inputs["Base Color"])
     bsdf.inputs["Roughness"].default_value = rough
     bump = N("ShaderNodeBump")                         # not a normal map: the old glTF UVs have degenerate tangents (black shading)
-    bump.inputs["Strength"].default_value = 0.35
+    bump.inputs["Strength"].default_value = 0.0
     bump.inputs["Distance"].default_value = 0.004
     nt.links.new(bw.outputs[0], bump.inputs["Height"])
     nt.links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
@@ -1161,6 +1161,7 @@ def stage_mats():
                 else:
                     t = tint or (0.3, 0.09, 0.045)
                 ob.material_slots[i].material = wool_material("WM_%s_%s" % (part, key or "cloth"), t, scale=2.2 if key != "wrap" else 4.0,
+                                                              rough=0.97 if part in ("Hood", "Tail", "Mantle") else 0.9,
                                                               quilt=(key == "tunic" or part == "Tunic"), dirt=1.6,
                                                               fade=(key not in ("lining", "tunic", "pants", "wrap") and part != "Tunic"))
         if not ob.material_slots:
@@ -1188,6 +1189,23 @@ def stage_mats():
                         mm.inputs[1].default_value = 0.55
                         m.node_tree.links.new(src, mm.inputs[0])
                         m.node_tree.links.new(mm.outputs[0], n.inputs["Emission Strength"])
+    for nm in ("trim", "tunic_trim"):
+        for m in bpy.data.materials:
+            if m.name.split(".")[0] == nm and m.node_tree:
+                nt = m.node_tree
+                bsdf = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
+                img = next((n for n in nt.nodes if n.type == "TEX_IMAGE" and n.image and n.image.name.startswith("trim")
+                            and not n.image.name.startswith("trim_n")), None)
+                if img is not None and not bsdf.inputs["Roughness"].is_linked:
+                    bw = nt.nodes.new("ShaderNodeRGBToBW")
+                    nt.links.new(img.outputs["Color"], bw.inputs[0])
+                    mr = nt.nodes.new("ShaderNodeMapRange")
+                    mr.inputs["From Min"].default_value = 0.25
+                    mr.inputs["From Max"].default_value = 0.85
+                    mr.inputs["To Min"].default_value = 1.0
+                    mr.inputs["To Max"].default_value = 0.48
+                    nt.links.new(bw.outputs[0], mr.inputs["Value"])
+                    nt.links.new(mr.outputs[0], bsdf.inputs["Roughness"])
     for m in bpy.data.materials:                       # the old tangent-space normal maps shade black on the glTF UVs: the bakes carry the relief
         if m.node_tree:
             for n in m.node_tree.nodes:
@@ -1309,12 +1327,48 @@ def stage_game():
         print("WA tris %-13s %6d -> %6d" % (part, t, min(t, BUDGET[part])))
     K.game(P, ratios)
     _uv(CLOTH_G, 1.50, 0.5)
+    for part in CLOTH_G:
+        me = bpy.data.objects["G_" + part].data
+        lv = np.empty(len(me.loops), np.int32)
+        me.loops.foreach_get("vertex_index", lv)
+        V = _verts(bpy.data.objects["G_" + part])[lv]
+        uv2 = me.uv_layers.new(name="UV2")
+        u = np.stack([(V[:, 0] + 0.6 * V[:, 1]) / WEAVE_TILE, V[:, 2] / WEAVE_TILE], axis=1)
+        uv2.data.foreach_set("uv", u.ravel())
+        me.uv_layers.active_index = 0
+        me.uv_layers[0].active_render = True
     _uv(GEAR_G, 1.35, 0.3)
     _uv(["OrbCore", "LanternGlass", "Eyes", "Irises", "Glints"], 1.2, 0.0)
     for part in ["BodyHead"]:
         g = bpy.data.objects["G_" + part]
         print("WA head uv layers", [u.name for u in g.data.uv_layers])
     print("WA total game tris", sum(_tris(bpy.data.objects["G_" + p]) for p in ratios))
+
+
+WEAVE_TILE = 0.30                    # metres per tile of the detail weave (the game tiles wanderer_weave.png at this size)
+
+
+def stage_weave():
+    """the tiled weave detail for the game, derived from the CC0 linen (ambientCG Fabric030): a mid-grey luminance tile (multiply) and its normal"""
+    os.makedirs(os.path.join(ROOT, "art", "models", "aaa"), exist_ok=True)
+    for src, dst, grey in (("f030/Fabric030_1K-JPG_Color.jpg", "wanderer_weave.png", True), ("f030/Fabric030_1K-JPG_NormalGL.jpg", "wanderer_weave_n.png", False)):
+        im = _ext_img(src)
+        if im is None:
+            raise SystemExit("WANDERER_EXT_TEX is not set (the ambientCG folder)")
+        im.scale(512, 512)
+        A = np.empty(512 * 512 * 4, np.float32)
+        im.pixels.foreach_get(A)
+        A = A.reshape(-1, 4)
+        if grey:
+            lum = A[:, :3].mean(1)
+            lum = np.clip(0.9 + (lum - lum.mean()) * 2.2, 0.55, 1.0)           # neutral-ish: mean 0.9, the threads' contrast kept
+            A[:, 0] = A[:, 1] = A[:, 2] = lum
+        out = bpy.data.images.new("wv_" + dst, 512, 512, alpha=False, is_data=not grey)
+        out.pixels.foreach_set(A.ravel())
+        out.filepath_raw = os.path.join(ROOT, "art", "models", "aaa", dst)
+        out.file_format = "PNG"
+        out.save()
+    print("WA weave tiles written")
 
 
 def _uv(parts, angle, area_weight):

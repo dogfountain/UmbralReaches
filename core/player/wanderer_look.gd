@@ -1,0 +1,72 @@
+extends RefCounted
+## The AAA wanderer's materials in game (art/models/aaa/wanderer.glb): the tiled weave detail on the cloth and the old glow drivers.
+##
+## The glb carries baked, shared StandardMaterial3Ds (WA_Cloth, WA_Gear, WA_Skin, WA_Glass, WA_Orb ...). setup() duplicates the four that
+## need driving ONCE per model instance (so the imported resources are never touched and everything is freed with the model) and sets:
+##   * WA_Cloth: a fine linen weave (multiply albedo + detail normal, tiled by UV2: metres / WEAVE_TILE) over the baked woollens: the macro
+##     variation (fading, grime, folds) is baked, the thread-level detail is tiled, so it holds up at 1 m and does not alias at 5 m;
+##   * the glow drivers of the old shaders (wanderer_gear.gdshader, wanderer_orb.gdshader), as emission multipliers:
+##     rune_boost on the trims (WA_Cloth) and the staff's runes (WA_Gear), lantern_glow on the glass (WA_Glass), orb_boost on the orb (WA_Orb).
+## tick() writes four floats; no allocations. CharacterRig computes the values (character_rig.gd: lantern light energy / 1.85, _rune,
+## (_gesture + _cast_glow) * 0.35 + charge * 0.2); wanderer_clips.gd _gear() is the place to call it.
+## No class_name (project rule): const WLook := preload("res://core/player/wanderer_look.gd")
+
+const WEAVE := "res://art/models/aaa/wanderer_weave.png"
+const WEAVE_N := "res://art/models/aaa/wanderer_weave_n.png"
+
+var cloth: StandardMaterial3D
+var gear: StandardMaterial3D
+var glass: StandardMaterial3D
+var orb: StandardMaterial3D
+var _e_cloth := 1.0
+var _e_gear := 1.0
+var _e_glass := 1.0
+var _e_orb := 1.0
+
+
+## Duplicate and wire the materials of `model` (the instanced wanderer.glb). Returns false when none of them is found.
+func setup(model: Node) -> bool:
+	var by_name := {}
+	for mi: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+		for i in mi.mesh.get_surface_count():
+			var m := mi.get_active_material(i) as StandardMaterial3D
+			if m == null or not String(m.resource_name).begins_with("WA_"):
+				continue
+			var key := String(m.resource_name)
+			if not by_name.has(key):
+				var d := m.duplicate() as StandardMaterial3D
+				by_name[key] = d
+			mi.set_surface_override_material(i, by_name[key])
+	cloth = by_name.get("WA_Cloth")
+	gear = by_name.get("WA_Gear")
+	glass = by_name.get("WA_Glass")
+	orb = by_name.get("WA_Orb")
+	if cloth != null:
+		_e_cloth = cloth.emission_energy_multiplier
+		if ResourceLoader.exists(WEAVE):
+			cloth.detail_enabled = true
+			cloth.detail_blend_mode = BaseMaterial3D.BLEND_MODE_MUL
+			cloth.detail_albedo = load(WEAVE) as Texture2D
+			if ResourceLoader.exists(WEAVE_N):
+				cloth.detail_normal = load(WEAVE_N) as Texture2D
+			cloth.detail_uv_layer = BaseMaterial3D.DETAIL_UV_2
+	if gear != null:
+		_e_gear = gear.emission_energy_multiplier
+	if glass != null:
+		_e_glass = glass.emission_energy_multiplier
+	if orb != null:
+		_e_orb = orb.emission_energy_multiplier
+	return not by_name.is_empty()
+
+
+## lantern_glow (1 = the resting flicker), rune_boost (0..1, casting wakes the runes), orb_boost (0..~1).
+func tick(lantern_glow: float, rune_boost: float, orb_boost: float) -> void:
+	var rune := 1.0 + rune_boost * 2.5
+	if cloth != null:
+		cloth.emission_energy_multiplier = _e_cloth * rune
+	if gear != null:
+		gear.emission_energy_multiplier = _e_gear * rune
+	if glass != null:
+		glass.emission_energy_multiplier = _e_glass * lantern_glow
+	if orb != null:
+		orb.emission_energy_multiplier = _e_orb * (0.9 + orb_boost) / 0.9
