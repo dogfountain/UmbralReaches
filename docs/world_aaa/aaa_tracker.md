@@ -1,0 +1,43 @@
+# AAA tracker: everything Luke asked for (24 Nov)
+
+Luke: "everything else we are building is triple a, all the other stuff I asked you, dont forget". The game today rates single-A.
+Nothing here is done until the lead has judged it at full size, in the game's own light, against AAA (and motion against "butter
+smooth, Destiny 2 tier"). Frame-rate gate for all of it: High at 1080p holds a 120 mean with 1% lows >= 100 (perf tour). States:
+merged (on master, not yet judged in game), running (an agent owns it), sent back (failed review), queued, done (judged AAA).
+
+| Ask (Luke's words, short) | Owner | State |
+|---|---|---|
+| Full zone placement audit; trees solid (roots, branches); no doubled braziers | lead | merged; audit re-run after the model waves |
+| World 1.5x, same content spread out; places feel apart | lead | merged; fixes from the merged audit in |
+| Quests, stories, markers all map to the new world | lead | merged; inside-solid rows on objects reviewed; re-audit after waves |
+| Colourful, meaningful, vibrant dark fantasy; varied ground colours | terrain + lighting agents | running |
+| Mountain with waterfall and the other signature landmarks | landmark Blender wave | queued (land shapes and water merged; models not built) |
+| AAA lighting system, modest cost ("lighting is so important") | rendering and night lighting agent | running |
+| Moon shafts through forest canopy: visible volumetric beams and dappled moonlight from inside any wood (Luke asked directly; master's shafts do not read) | rendering and night lighting agent | running |
+| Lens flares when looking up (moon, lightning, close fires): restrained, occluded by leaves, as AAA games do (Luke) | rendering and night lighting agent | running |
+| Weather drives the lighting: every kind produces its own lighting (docs/world_aaa/weather_lighting.md: contract WxState.light, per-kind table) | weather intensity + lighting + weather-world agents | running |
+| Terrain surfaces (CC0 photoscanned layers, height blending) | terrain surfaces agent | running |
+| Weather: 20+ intense kinds, frequent, impactful; trees and grass sway with it | weather intensity agent | sent back: all 23 captured at peak; most only tint the sky (no rain streaks, snow, funnel, fog, ash, swarms) |
+| Glowing particles meaningful, not cartoonish (wisps, ghost mist, starfall, embers, fireflies, ambient motes) | weather intensity agent | running |
+| Weather transforms the world: snow covers everything, ash scorches, rain floods, prints in snow, mud and puddles, every kind leaves its mark | weather-world agent | running |
+| Skills like Destiny, 5x more realistic | skills (merged) | merged; to judge in captures |
+| Sound rework, new music (ambient was terrible) | sound (merged) + render | merged, score rendered; not yet listened to; AI SFX wait on Luke's Hugging Face login |
+| Combat feel, reactive world, cutscenes, faces and hands | merged | merged; to judge in game |
+| Water vibrant and AAA | water (merged) + lead | merged; night caustics toned down by the lead; lighting agent re-judges |
+| Streaming, LOD, no pop-in | streaming (merged) | merged; perf pass after waves |
+| Living settlements, interiors, exploration | merged | merged; exploration sites off until rebuilt in Blender |
+| Wanderer: AAA model, clothes that work and react | wanderer agent | sent back (face and hood, grip, lantern jitter, tunic) |
+| Player and horse animation, Destiny 2 tier, butter smooth | wanderer clips agent; horse clips | running (wanderer); horse queued |
+| AAA enemies (10 kinds) | two model agents | sent back (5: metal, skin, bulwark, husk, ossuant); 5 running |
+| Bosses | bosses agent | running |
+| The four creatures (crawler, leaper, burrower, mite) | creatures wave | queued |
+| Shade: something way better | shade agent | running |
+| Every code-built model to Blender (trees, grass, all of them) | flora, rocks, props-wave-2 agents | running; the rest queued (blender_conversion.md) |
+| Every existing GLB to AAA (352, 329 untextured) | waves after the above | queued (triage in blender_conversion.md) |
+| Villagers and folk, wildlife (skinned jobs) | later waves | queued |
+| RAM: never overloaded; Blender may use half (12 GB) | run_guarded.sh | in force |
+| Disk: managed carefully | lead | in force (worktrees removed on merge; >= 40 GB free) |
+| No leaks: CPU tasks, scheduling, RAM, memory, disk, GPU (Luke); a 20-minute soak with no counter growing after warm-up | leak-audit agent + every agent's brief; lead runs the soak | running |
+| Frame rate held (120 mean, 1% lows >= 100 on High) | every agent's A/B + final perf pass | gate in force; perf pass queued |
+| Final critique of the whole game (Luke: "if anything misses by the hair on your chin, send back immediately"): eleven-role panel, full size, in game light, motion frame by frame; zero tolerance | lead | after every wave lands; repeated until it finds nothing |
+| Ship: one suite, perf, push, app rebuild | lead | after the final critique passes |
