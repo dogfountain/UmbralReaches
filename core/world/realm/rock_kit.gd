@@ -41,10 +41,10 @@ const STONE_MAX := 1.0          ## a boulder request no extent of which reaches 
 ## teal lichen, blue-black basalt, sooty ash with banked embers, pale chalk with ochre lichen.
 const STYLE := {
 	"granite": ["granite", {"tint": Color(0.96, 0.94, 1.0), "tint_alt": Color(0.8, 0.76, 0.76), "moss_amount": 0.32, "moss_bias": -0.12,
-		"lichen_amount": 0.85, "lichen_tint": Color(0.26, 0.52, 0.46), "rough_base": 0.86}],
+		"lichen_amount": 0.85, "lichen_tint": Color(0.28, 0.42, 0.38), "rough_base": 0.86}],
 	"mossy": ["granite", {"tint": Color(0.9, 0.92, 0.94), "tint_alt": Color(0.74, 0.74, 0.72), "moss_amount": 1.0, "moss_bias": 0.06,
-		"lichen_amount": 0.9, "lichen_tint": Color(0.36, 0.52, 0.4), "rough_base": 0.88}],
-	"basalt": ["basalt", {"tint": Color(0.94, 0.96, 1.06), "tint_alt": Color(0.8, 0.8, 0.88), "moss_amount": 0.14, "moss_bias": -0.2,
+		"lichen_amount": 0.7, "lichen_tint": Color(0.34, 0.44, 0.32), "rough_base": 0.88}],
+	"basalt": ["basalt", {"tint": Color(1.25, 1.28, 1.38), "tint_alt": Color(1.05, 1.05, 1.14), "moss_amount": 0.14, "moss_bias": -0.2,
 		"lichen_amount": 0.3, "lichen_tint": Color(0.28, 0.42, 0.42), "rough_base": 0.74, "specular_amt": 0.46}],
 	"ash": ["ash", {"tint": Color(1.0, 0.94, 0.94), "tint_alt": Color(0.82, 0.76, 0.78), "moss_amount": 0.0, "lichen_amount": 0.0,
 		"rough_base": 0.9, "ember": 1.0, "soot": 0.5, "rim_amount": 0.14}],

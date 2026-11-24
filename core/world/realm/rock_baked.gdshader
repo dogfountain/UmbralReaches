@@ -3,7 +3,8 @@ shader_type spatial;
 // Every variant is sculpted high in Blender and baked into its family's atlas (UV0):
 //   atlas_n  RG tangent normal (the sculpt), B macro tone (strata bands, water-stain streaks; 1 neutral)
 //   atlas_m  R ambient occlusion (ground contact included), G cavity (0 crevice .. 0.5 flat .. 1 arris), B moss macro mask
-//            (where moss lives on this stone: tops, ledges, sheltered crevices), A lichen colonies
+//            (where moss lives on this stone: tops, ledges, sheltered crevices), A lichen colonies (unused: the lichen is
+//            procedural, the baked dots read as polka dots)
 // over a seamless 2 m tile of the stone (tile_albedo, tile_detail: RG normal, B roughness, A height), world triplanar so
 // instances never share a patch. The style (granite, mossy, basalt, ash, chalk) is only these uniforms (rock_kit.gd STYLE).
 // Moss: the baked mask where the stone stands as modelled, plus whatever faces up in the world. Weather: rock_weather.gdshaderinc.
@@ -34,7 +35,7 @@ uniform float moss_amount = 0.3;
 uniform float moss_bias = 0.0;            // + = moss reaches further down the flanks
 uniform vec3 moss_tint : source_color = vec3(1.0);
 uniform float lichen_amount = 0.6;
-uniform vec3 lichen_tint : source_color = vec3(0.34, 0.48, 0.44);   // teal-grey crustose lichen
+uniform vec3 lichen_tint : source_color = vec3(0.3, 0.4, 0.36);   // teal-grey crustose lichen (some patches turn ochre)
 uniform float ember = 0.0;
 uniform vec3 ember_color : source_color = vec3(0.78, 0.17, 0.035);
 uniform float ember_energy = 0.5;
@@ -119,9 +120,13 @@ void fragment() {
 	col *= mix(1.0, mix(0.42, 1.3, cav), cavity_strength);
 	col *= mix(0.68, 1.0, am.r);                          // the contact and crevice shade, in the colour too
 
-	// lichen colonies, baked sparse (2nd percentile 0, 98th 0.17-0.19): lifted
-	float lich = clamp(smoothstep(0.02, 0.2, am.a) * lichen_amount * (0.7 + 0.6 * macro), 0.0, 1.0);
-	col = mix(col, lichen_tint * (0.75 + 0.5 * d1.a), lich);
+	// crustose lichen: irregular patches grown together from smaller ones, on the exposed faces and arrises (not in the
+	// crevices, not under moss), world space so no two stones share a patch. (The atlas's A lichen dots read as polka dots
+	// at full size: unused.)
+	float ln = vnoise(wpos * 2.3) * 0.55 + vnoise(wpos * 6.1) * 0.3 + vnoise(wpos * 15.0) * 0.15;
+	float lich = smoothstep(0.6, 0.68, ln + (macro - 0.5) * 0.3) * smoothstep(0.4, 0.62, cav) * lichen_amount;
+	vec3 lc = mix(lichen_tint, lichen_tint * vec3(1.5, 1.2, 0.55), smoothstep(0.55, 0.8, vnoise(wpos * 0.9)));   // some go ochre
+	col = mix(col, lc * (0.7 + 0.5 * d1.a), clamp(lich, 0.0, 1.0) * 0.85);
 
 	// moss: the baked mask (while the stone stands about as modelled) and the world's up faces
 	float moss = 0.0;
