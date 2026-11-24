@@ -9,6 +9,8 @@ extends Node
 ## sprint, and a stamina tax on plain travel would only slow exploring down.
 ## Child of Player, named "Stamina". Load by path (no class_name):
 ##   const Stamina := preload("res://core/player/stamina.gd")
+const WxState := preload("res://core/weather/wx_state.gd")
+
 
 const Access := preload("res://ui/access.gd")
 const FoeIndex := preload("res://core/enemy/foe_index.gd")
@@ -126,7 +128,7 @@ func _physics_process(delta: float) -> void:
 	elif _delay > 0.0:
 		_delay -= delta
 	elif breath < breath_max:
-		breath = minf(breath_max, breath + REGEN * regen_scale * delta)
+		breath = minf(breath_max, breath + REGEN * regen_scale * WxState.regen * delta)
 	if winded and breath >= WINDED_UNTIL:
 		winded = false
 	holding = false                         # set again every tick by whoever holds

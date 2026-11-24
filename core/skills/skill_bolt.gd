@@ -1,6 +1,10 @@
 class_name SkillBolt
 extends Skill
 ## Rift Bolt: the spammable primary. Each hit leaves an Umbral Mark that Nova detonates.
+## Look (the real-FX redesign, 24 Nov): element UMBRAL, built by core/vfx/real/skills/bolt_fx.gd (muzzle, ember trail, impact; the
+## Rift Lash is the big one). Damage, timing and hit areas are this file and MagicBolt's, unchanged.
+
+const ELEMENT := RealPalette.UMBRAL
 
 
 func _init() -> void:

@@ -95,6 +95,7 @@ var _cam: Camera3D
 var _view := 0
 var _dir := 0
 var _frame := 0
+var _cine_warm := false             ## the cutscene system's one-time warm (core/cine/cine_warm.gd) has run
 var _warm_nodes: Array[Node] = []
 var _warm_bolts: Array[Node] = []
 var _warm_loot: Array[Node] = []     ## ground bags and drops shown for the loot first-use costs (emptied before they are freed)
@@ -232,6 +233,9 @@ func _process(delta: float) -> void:
 			_target = BUILD_SHARE + 0.04
 			if _grounds.is_empty():
 				Phys.at_tick(_ground_views)        # the tour's views stood on the ground by ray, on a physics tick (its own thread)
+			if not _cine_warm:
+				_cine_warm = true
+				CineWarm.run(self)       # scripts, depth-of-field passes, the stage's furniture: no cutscene is first-time
 			if not _foley_done:
 				_foley_done = Foley.prewarm(FOLEY_PER_FRAME)       # spread over frames: the screen keeps animating
 			# (the render pass and the merge go on beside the tour: "post_done" is waited for in "steady")
@@ -449,6 +453,9 @@ func _show_combat() -> void:
 	Vfx.ribbon(PackedVector3Array([at - right, at, at + right + Vector3.UP]), 0.2, 0.05, col)
 	Vfx.ribbon(PackedVector3Array([at - right, at, at + right]), 0.2, 0.05, hot, 0.25, false)
 	Vfx.arc(at - right, at + right, col)
+	StaffFx.warm(c, right)                        # the staff arts' two pooled swing ribbons
+	RealFx.warm(c, right)                         # the real-FX kit (core/vfx/real): every pool built and every shader of it drawn once
+	TetherFx.el()                                 # the Rift Tether's teal palette, made once here (core/vfx/real/skills/tether_fx.gd)
 	_show_r28(c, at, right, fwd, col)
 	_show_more(c, at, right, fwd, col, hot)
 	_warm_nodes.append_array(NightWarm.show(zone, c, right, fwd))      # the living night: its cards, pools, mist, glints, creatures and every burst preset

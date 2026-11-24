@@ -3,7 +3,6 @@ extends Node3D
 ## bends toward a foe ahead of it (`seek` rad/s), and on the first body or stone it meets bursts: a blow and a
 ## Mark, and at rank III a small blast. Drawn as a long crystal of shaped energy with a smoky trail.
 ## Preload by path (no class_name).
-const CastFx := preload("res://core/vfx/cast_fx.gd")
 const FoeIndex := preload("res://core/enemy/foe_index.gd")
 const Aim := preload("res://core/skills/aim.gd")
 const StaffSfx := preload("res://core/vfx/staff_sfx.gd")
@@ -19,25 +18,21 @@ var marks := 1
 var seek := 1.5
 var blast := 0.0                 ## rank III: burst radius (0 = none)
 var by: Node3D
+var wake := 0                    ## 0 none, 1 an ember stream, 2 stream and a wisp of smoke (set by the cast: seven blades stay light)
+var lead := false                ## carries the impact's light, shock and soot mark
 var _age := 0.0
 var _target: Node3D
 var _scan := 0
-var _mesh: MeshInstance3D
-var _trail: GPUParticles3D
+var _mesh: Node3D
+var _stream: RealHost.Slot
+var _wisp := 0.0
 var _done := false
 
 
 func _ready() -> void:
-	_mesh = MeshInstance3D.new()
-	_mesh.mesh = CastFx._spike_mesh()
-	_mesh.material_override = CastFx._emat(2, VOID, 2.4, Vector3(0.0, 2.0, 0.0), 3.0)
-	_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_mesh.rotation_degrees = Vector3(-90.0, 0.0, 0.0)          # the spike's +Y along the flight (-Z)
-	_mesh.scale = Vector3(0.07, 0.55, 0.07)
-	add_child(_mesh)
-	_trail = Vfx.emitter(Color(0.9, 0.4, 2.6), {"count": 24, "life": 0.3, "speed": Vector2(0.0, 0.2), "size": 0.06, "gravity": 0.0, "radius": 0.04, "trail": 0.12})
-	if _trail:
-		add_child(_trail)
+	_mesh = KnifeFx.blade(self)                         # a blade of shadow (core/vfx/real/skills/knife_fx.gd)
+	if wake > 0:
+		_stream = KnifeFx.wake(self)
 	look_at(global_position + dir, Vector3.UP if absf(dir.y) < 0.95 else Vector3.RIGHT)
 
 
@@ -62,9 +57,14 @@ func _physics_process(delta: float) -> void:
 		var q := PhysicsRayQueryParameters3D.create(global_position, global_position + step, Layers.WORLD)
 		var hit := space.intersect_ray(q)
 		if not hit.is_empty():
-			_burst(hit.position, null)
+			_burst(hit.position, null, hit.normal)
 			return
 	global_position += step
+	if wake > 1:
+		_wisp -= delta
+		if _wisp <= 0.0:
+			_wisp = 0.16
+			KnifeFx.wisp(global_position, dir)
 	look_at(global_position + dir, Vector3.UP if absf(dir.y) < 0.95 else Vector3.RIGHT)
 	for node in FoeIndex.around(get_tree(), global_position, HIT_R + 2.5):
 		var e := node as Enemy
@@ -75,20 +75,21 @@ func _physics_process(delta: float) -> void:
 			return
 
 
-func _burst(at: Vector3, e: Enemy) -> void:
+func _burst(at: Vector3, e: Enemy, n := Vector3.ZERO) -> void:
 	_done = true
-	CastFx.hit(at, -dir, VOID, 0.7)
+	KnifeFx.impact(at, n if n != Vector3.ZERO else -dir, e != null, lead)
 	StaffSfx.play("bolt_hit", at, -6.0, 1.4)
 	if e != null:
 		e.take_hit(dmg, by)
 		e.add_mark(marks)
 	if blast > 0.0:
-		CastFx.orb(at, 0.15, blast, VOID, 0.3, 2.6)
+		KnifeFx.blast(at, blast)
 		for node in FoeIndex.around(get_tree(), at, blast + 2.5):
 			var o := node as Enemy
 			if o != null and o != e and o.is_alive() and o.global_position.distance_to(at) <= blast:
 				o.take_hit(dmg * 0.5, by)
-	if _trail:
-		_trail.emitting = false
+	if _stream != null:
+		RealFx.stream_stop(_stream)
+		_stream = null
 	_mesh.visible = false
 	get_tree().create_timer(0.4, false, true).timeout.connect(queue_free)

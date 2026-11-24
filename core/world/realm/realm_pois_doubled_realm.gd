@@ -39,6 +39,8 @@ const MOTHER := "res://art/models/orchard_mother_tree.glb"
 const MOTHER_FAR := 90.0                 ## the Mother Tree's far silhouette takes over here
 const Stair := preload("res://core/world/realm/timber_stair.gd")
 const LK := preload("res://core/world/realm/lore/lore_kit.gd")
+const RoomDresser := preload("res://core/world/interiors/room_dresser.gd")
+const RoomSets := preload("res://core/world/interiors/room_sets.gd")
 const WestKit := preload("res://core/world/realm/west_marches_kit.gd")
 const PropModels := preload("res://core/world/realm/prop_models.gd")
 const SHRINE := "ruin_shrine.glb"
@@ -806,6 +808,11 @@ static func _holds_hall(host: Node3D, space: PhysicsDirectSpaceState3D, s: Dicti
 	P._lore(host, "poi_holds_seat", xf * (seat + Vector3(0.9, 0.9, 1.0)), xf * (seat + Vector3(0, 1.4, -0.14)))
 	Interiors.room_lights(host, "holds_hall", xf * Vector3(0, 1.4, 0), float(s.yaw), Vector3(hx - t, 1.8, hz - t), false, 1.6)
 	Interiors.light(host, "HallHearth", xf * (hearth + Vector3(0, 0.7, 0)), Color(1.0, 0.5, 0.2), 3.2, 8.0, false, 0.12).set_meta(&"fire", true)
+	# the hall's lived-in layer (interiors/room_dresser.gd, "hall"): round the hearth-pit, the benches and the high seat; nothing hung (the earth roof slopes down to the walls)
+	var hall_taken: Array[Rect2] = [Rect2(-1.0, -0.7, 2.0, 2.6), Rect2(-hx + t - 0.1, -2.1, 0.7, 5.4), Rect2(hx - t - 0.6, -2.1, 0.7, 5.4),
+		Rect2(-0.9, -hz + t, 1.8, 2.3)]
+	RoomDresser.dress(host, {"id": "holds_hall", "archetype": RoomSets.assigned("holds_hall"), "origin": xf * Vector3.ZERO, "yaw": float(s.yaw),
+		"half": Vector2(hx - t, hz - t), "s": 1.0, "height": 2.6, "door_w": 2.0, "taken": hall_taken, "lit": true, "mount_walls": []})
 	P._grapple(host, xf * Vector3(0, HALL_RIDGE + 1.25, hz - 0.3), ridge)
 	_perch_auto(host, space, ridge, b.z)
 	_grow(host, space, xf, rng, [["heather", hx + 3.5, 10.0, 40], ["grass", hx + 3.0, 10.0, 50], ["flowers", hx + 3.5, 9.0, 14]], Rect2(-hx - 4.0, -hz - 0.5, hx * 2.0 + 8.0, hz * 2.0 + 1.0))

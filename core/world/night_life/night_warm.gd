@@ -19,6 +19,7 @@ const Arena := preload("res://core/world/night_life/arena_light.gd")
 const Stage := preload("res://core/life/folk/folk_stage.gd")
 const Kit := preload("res://core/life/wildlife/life_kit.gd")
 const WorldWarm := preload("res://core/world/night_life/world_warm.gd")
+const StreamWarm := preload("res://core/world/stream_warm.gd")
 
 ## file (basename) -> how it is covered
 const COVERED := {
@@ -102,6 +103,7 @@ static func show(host: Node3D, c: Vector3, right: Vector3, fwd: Vector3) -> Arra
 		g.multimesh.set_instance_custom_data(0, Color(1.5, 0.6, 2.0, 0.0) if kind == "bat" else Color(0.5, 0.0, 0.0, 0.0))
 		out.append(g)
 		at += 1.5
+	StreamWarm.show(host, out, c, right, fwd)        # the shaders systems create later in play (weather, sky, tracks, landmarks, beacons)
 	WorldWarm.show(host, out, c, right, fwd)          # the world kits' materials, the rock styles, water, bark and foliage
 	# the bursts: one of each preset in each colour it is ever thrown in
 	var n := 0

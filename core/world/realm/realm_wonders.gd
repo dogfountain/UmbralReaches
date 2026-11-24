@@ -8,6 +8,10 @@ const LIST := [
 	"res://core/world/realm/wonders/sky_chain.gd",
 	"res://core/world/realm/wonders/upward_falls.gd",
 	"res://core/world/realm/wonders/star_crater.gd",
+	# the signature landmarks (24 Nov, docs/world_aaa/landmarks.md): the Falling Mountain, the Drowned Tower, the Moonbridge
+	"res://core/world/realm/landmarks/falling_mountain.gd",
+	"res://core/world/realm/landmarks/drowned_tower.gd",
+	"res://core/world/realm/landmarks/moonbridge.gd",
 	# the world pass (docs/the world pass/world_landmarks.md): the colossal landmarks, after the older wonders so their sites are already registered
 	"res://core/world/realm/wonders/r39/the_sleeper.gd",
 	"res://core/world/realm/wonders/r39/hollow_king.gd",

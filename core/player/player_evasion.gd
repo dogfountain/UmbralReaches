@@ -7,6 +7,7 @@ extends Node
 var player: Player
 
 const Hints := preload("res://ui/hints.gd")
+const WxState := preload("res://core/weather/wx_state.gd")
 const StaffSfx := preload("res://core/vfx/staff_sfx.gd")
 const Stamina := preload("res://core/player/stamina.gd")
 
@@ -70,7 +71,7 @@ func _tick_glide(delta: float, wish: Vector3) -> Vector3:
 	_glide_dir = Vector3(sin(a + turn), 0.0, cos(a + turn))
 	var top := Player.GLIDE_SPEED + (1.5 if wish.length_squared() > 0.04 and want.dot(_glide_dir) > 0.7 else 0.0)
 	_glide_speed = move_toward(_glide_speed, top, 4.0 * delta)
-	return _glide_dir * _glide_speed
+	return _glide_dir * _glide_speed + WxState.push * (1.0 if _glide_dir.dot(WxState.push) >= 0.0 else 0.85)       # the weather's wind: a tail wind carries, a head wind holds (core/weather)
 
 
 ## Rising air under a glide: any node in the "updraft" group (meta "radius" 3 m, "height" 16 m,
@@ -145,13 +146,12 @@ func shadowstep() -> bool:
 	var to := _rift_target(dir)
 	if Vector2(to.x - from.x, to.z - from.z).length() < 0.8:
 		return false                          # nose to a wall: refuse rather than burn the cooldown
-	SpellFx.rift_out(from)
+	StepFx.depart(from, dir)
 	player.global_position = to
 	player.reset_physics_interpolation()
 	player._tp_offset += from - to                   # camera swoops across the gap instead of hard-cutting
-	SpellFx.rift_seam(from, to)
-	_corridor(from, to)
-	SpellFx.rift_in(to)
+	StepFx.line(from, to, MARK_REACH)
+	StepFx.arrive(to, dir)
 	var keep := maxf(Vector2(player.velocity.x, player.velocity.z).length(), player.sprint_speed * 0.9)   # keep the run going
 	player.velocity = Vector3(dir.x, 0.0, dir.z) * keep
 	player._step_t = player.step_reveal
@@ -199,14 +199,6 @@ func _rift_target(dir: Vector3) -> Vector3:
 	return from
 
 
-## The violet that marks: the same 1.2 m to either side that _mark_path uses.
-func _corridor(from: Vector3, to: Vector3) -> void:
-	var pts := PackedVector3Array()
-	for i in 12:
-		pts.append((from + Vector3.UP).lerp(to + Vector3.UP, float(i) / 11.0))
-	Vfx.ribbon(pts, MARK_REACH * 2.0, MARK_REACH * 2.0, Color(0.6, 0.3, 1.6, 0.22), 0.35)
-
-
 func _mark_path(from: Vector3, to: Vector3) -> void:
 	var a := from + Vector3.UP
 	var b := to + Vector3.UP
@@ -217,7 +209,7 @@ func _mark_path(from: Vector3, to: Vector3) -> void:
 		var c := e.global_position + Vector3.UP * 0.9
 		if c.distance_to(Geometry3D.get_closest_point_to_segment(c, a, b)) < MARK_REACH:
 			e.add_mark(1)
-			Vfx.burst(c, SpellFx.VIOLET_HOT, {"count": 16, "life": 0.35, "speed": Vector2(2.0, 4.5), "size": 0.04, "gravity": -3.0, "trail": 0.06})
+			NovaFx.mark_pop(c)
 
 
 ## The body stays unseen for `step_reveal` at the far end, then re-forms out of the tear.
@@ -240,9 +232,7 @@ func _tick_unseen() -> void:
 
 
 func _step_burst() -> void:
-	var at := player.global_position + Vector3.UP * 1.0
-	Vfx.burst(at, Color(0.02, 0.01, 0.04, 0.85), {"count": 18, "life": 0.7, "speed": Vector2(0.4, 1.6), "size": 0.45, "gravity": 0.6, "radius": 0.35, "additive": false, "turbulence": true})
-	Vfx.burst(at, Player.VIOLET, {"count": 22, "life": 0.45, "speed": Vector2(1.5, 3.5), "size": 0.04, "gravity": 0.0, "radius": 0.3, "trail": 0.07})
+	StepFx.reveal(player.global_position)
 
 
 func is_rolling() -> bool:
@@ -314,6 +304,9 @@ func _tick_roll(delta: float, wish := Vector3.ZERO) -> Vector3:
 		if not _evade_set:
 			_evade_set = true                           # one window, set once, counting down
 			player._evade_t = maxf(player._evade_t, evade_end - player._roll_t)
+			# the i-frames announce themselves: a cool ring at the hip and a breath of air, so the window is felt, not guessed
+			Vfx.ring(player.global_position + Vector3.UP * 0.9, 0.8, Color(0.55, 0.8, 1.4), 0.16, 0.05, Vector3.UP, 0.7)
+			StaffSfx.play("swish", player.global_position + Vector3.UP, -14.0, 1.25)
 		player._evade_roll = true
 	var spd := _roll_speed * lerpf(1.0, 0.55, u * u)
 	if u >= 1.0:

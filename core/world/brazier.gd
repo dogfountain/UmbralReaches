@@ -23,6 +23,7 @@ var _crackle: AudioStreamPlayer3D
 ## r33 world: the fires' names (the Ember Road's menu, the map). Any other fire is named for its place.
 const BRAZIER_LOOP := preload("res://art/audio/brazier_loop.wav")
 const EmberPost := preload("res://core/world/ember_post.gd")
+const WxState := preload("res://core/weather/wx_state.gd")
 const FirePlume := preload("res://core/world/fire_plume.gd")
 const FIRE_NAMES := {"Sanctuary": "Hearthward's fire", "StairFoot": "The meadow fire", "Shrine": "The glade's fire",
 	"Landing": "The Barrow Field fire", "Threshold": "The fen fire", "HengeFire": "The henge-stair fire", "SummitFire": "The summit fire",
@@ -175,7 +176,7 @@ static func lit_at(tree: SceneTree, pos: Vector3) -> Brazier:
 		if b == null or not b.lit:
 			continue
 		var d := b.global_position.distance_to(pos)
-		if d <= b.light_radius and d < best_d:
+		if d <= b.light_radius * WxState.fire_reach and d < best_d:       # rain and hail dampen a fire's reach, a fire sky feeds it (core/weather)
 			best_d = d
 			best = b
 	return best

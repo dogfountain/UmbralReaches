@@ -8,7 +8,6 @@ extends Skill
 ## is Marked too (and the runtime takes 2 s off the recovery).
 ## Preload by path (no class_name).
 
-const CastFx := preload("res://core/vfx/cast_fx.gd")
 const DB := preload("res://core/life/progression/upgrade_db.gd")
 const Aim := preload("res://core/skills/aim.gd")
 const Chain := preload("res://core/skills/tether_chain.gd")
@@ -77,11 +76,15 @@ func cast(book: SkillBook, _charge: float) -> bool:
 		# a miss: the chain flies out to the crosshair and snaps back; costs only a second
 		var to := from + Aim.forward(p) * reach()
 		var space := p.get_world_3d().direct_space_state
+		var hit_stone := {}
 		if space:
-			var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, Layers.WORLD | Layers.PROPS, [p.get_rid()]))
-			if not hit.is_empty():
-				to = hit.position
-		Chain.throw(p, null, 0.1, to)
+			hit_stone = space.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, Layers.WORLD | Layers.PROPS, [p.get_rid()]))
+			if not hit_stone.is_empty():
+				to = hit_stone.position
+		var ch := Chain.throw(p, null, 0.1, to)
+		if ch != null:
+			ch.set("on_stone", space != null and not hit_stone.is_empty())
+		TetherFx.muzzle(from, (to - from).normalized())
 		StaffSfx.play("tether", from, -4.0, 1.1)
 		var i := book.slots.find(self)
 		(func() -> void: book.refund(i, cooldown - MISS_CD)).call_deferred()
@@ -92,7 +95,7 @@ func cast(book: SkillBook, _charge: float) -> bool:
 		if second:
 			targets.append(second)
 	StaffSfx.play("tether", from, -1.0)
-	CastFx.muzzle(from, Aim.chest(first) - from, Chain.TEAL_HOT)
+	TetherFx.muzzle(from, (Aim.chest(first) - from).normalized())
 	p.kick(0.3)
 	for k in targets.size():
 		_hook(p, targets[k], k, r, power, from)
@@ -108,9 +111,7 @@ func _hook(p: Player, e: Node3D, k: int, r: int, power: float, from: Vector3) ->
 	e.call("add_mark", 2 if bool(DB.get_mod("chalk", false)) else 1)
 	e.call("take_hit", HOOK_DMG * power, null)
 	StaffSfx.play("tether_hit", at, -2.0)
-	Vfx.burst(at, Chain.TEAL_HOT, {"count": 22, "life": 0.35, "speed": Vector2(2.0, 5.0), "size": 0.045, "gravity": -3.0, "trail": 0.06})
-	CastFx.hit(at, from - at, Chain.TEAL_HOT, 1.0)
-	CastFx.beam(from, at, 0.07, Chain.TEAL_HOT, 0.3, 4.0)
+	TetherFx.hook(at, (from - at).normalized())
 	if bool(e.get("boss")):
 		if k == 0:
 			_drag_self(p, e)
@@ -155,8 +156,7 @@ func _arrive(p: Player, e: Node3D, r: int, had: int, power: float) -> void:
 	if e.has_method("is_alive") and not e.call("is_alive"):
 		return
 	var at := e.global_position
-	Vfx.ring(at + Vector3.UP * 0.06, 1.1, Chain.TEAL, 0.3, 0.08, Vector3.UP, 1.0)
-	Vfx.burst(at + Vector3.UP * 0.2, Color(0.12, 0.1, 0.1, 0.8), {"count": 10, "life": 0.6, "speed": Vector2(0.6, 1.8), "size": 0.25, "gravity": 0.5, "additive": false})
+	TetherFx.arrive(at)
 	if r >= 1 and e.has_method("stagger"):
 		e.call("stagger")
 	if r >= 3 and had > 0 and e.has_method("take_marks"):
@@ -169,10 +169,7 @@ func _arrive(p: Player, e: Node3D, r: int, had: int, power: float) -> void:
 			if o.global_position.distance_to(at) <= REEL_R:
 				CombatState.strike(o, float(m) * power, &"umbral", p)
 				hurt += 1
-		SpellFx.disc(at, REEL_R, 0, Color(0.4, 1.8, 1.6), Chain.TEAL_HOT, 0.5)
-		SpellFx.shell(at + Vector3.UP, 0.3, REEL_R, Color(0.4, 1.6, 1.5), 0.3)
-		Vfx.burst(at + Vector3.UP, Chain.TEAL_HOT, {"count": 40, "life": 0.45, "speed": Vector2(3.0, 7.0), "size": 0.05, "gravity": -4.0, "trail": 0.08})
-		Vfx.light(at + Vector3.UP, Color(0.4, 1.8, 1.6), 4.0, REEL_R * 2.5, 0.3, 2)
+		TetherFx.reel(at, REEL_R)
 		StaffSfx.play("nova", at, -6.0, 1.35)
 		Combo.note("REEL", at + Vector3.UP * (float(e.get("hp_bar_y")) if e.get("hp_bar_y") != null else 2.0), Color(0.45, 1.0, 0.9), "%d Marks" % m)
 
@@ -200,9 +197,8 @@ func _haul_self(p: Player, e: Node3D) -> void:
 		to = (hit.position as Vector3) + Vector3.UP * 0.05
 	if not Aim.clear(p, from + Vector3.UP, to + Vector3.UP):
 		return
-	SpellFx.rift_seam(from, to)
+	TetherFx.haul(from, to)
 	p.teleport(to)
-	Vfx.burst(to + Vector3.UP, Chain.TEAL_HOT, {"count": 30, "life": 0.4, "speed": Vector2(2.0, 5.0), "size": 0.045, "gravity": -3.0, "trail": 0.07})
 	StaffSfx.play("step_shock", to, -4.0, 1.2)
 
 
@@ -215,7 +211,7 @@ func _mark_line(p: Player, a: Vector3, b: Vector3, skip: Node3D) -> void:
 		var c := Aim.chest(o)
 		if c.distance_to(Geometry3D.get_closest_point_to_segment(c, a, b)) < 1.2:
 			o.call("add_mark", 1)
-			Vfx.burst(c, Chain.TEAL_HOT, {"count": 10, "life": 0.3, "speed": Vector2(1.5, 3.5), "size": 0.04, "gravity": -3.0, "trail": 0.05})
+			TetherFx.mark(c)
 
 
 const ANCHOR_SECS := 2.5
@@ -230,7 +226,7 @@ func _anchor(e: Node3D) -> void:
 		return
 	en.add_mark(1)
 	Afflict.hold(en, &"anchor", int(ANCHOR_SECS * 1000.0))
-	Vfx.ring(en.global_position + Vector3.UP * 0.06, 1.0, Chain.TEAL_HOT, ANCHOR_SECS, 0.08, Vector3.UP, 1.0)
+	TetherFx.anchor(en.global_position, ANCHOR_SECS)
 
 
 ## r36 Haul: you land with a shock that throws back what stands within HAUL_R.
@@ -247,4 +243,4 @@ func _haul_shock(p: Player, power: float) -> void:
 		e.take_hit(0.5 * power, p)
 		if not e.boss:
 			e.shove((d.normalized() if d.length() > 0.1 else -p.global_basis.z) * 8.0)
-	Vfx.ring(at + Vector3.UP * 0.08, HAUL_R, Chain.TEAL_HOT, 0.3, 0.1, Vector3.UP, 1.2)
+	TetherFx.haul_shock(at, HAUL_R)

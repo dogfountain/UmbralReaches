@@ -478,7 +478,7 @@ const WF_CROWN := {"name": "The Voice in the Head", "giver": "tolliver", "where"
 			"clues": [
 				{"key": "stool", "at": Vector2(-292.0, 212.5), "name": "a cut-down stool",
 					"text": "A stool sawn down to a child's height and bolted to the bone, so he would sit where the throat was. The seat is polished. The bolts have been replaced, once, with bigger ones: he grew."},
-				{"key": "days", "at": Vector2(-289.5, 215.5), "prop": "slate", "name": "scratched days",
+				{"key": "days", "at": Vector2(-286.2, 211.8), "prop": "slate", "name": "scratched days",
 					"text": "Days scratched on the bone, thousands, in a small hand that gets longer-legged as it goes. The last of them are a man's reach. The last of all are very slow."},
 				{"key": "cup", "at": Vector2(-293.0, 216.0), "name": "a wax-sealed cup",
 					"text": "A cup of honey-water, the wax thumbed shut, set in a slot beside the stool. Someone fed him. Someone still does. The cup is full. The note does not need him to drink."},
@@ -498,9 +498,9 @@ const WF_CROWN := {"name": "The Voice in the Head", "giver": "tolliver", "where"
 ## The pickups the deepened tasks want: every old entry whose step moved, and the new ones. quest_chains.gd lists them in
 ## its `# --- deepen B ---` block; the entries that carry a `conv` open a conversation (CONVS) whose choice records the pick.
 const PICKUPS := {
-	"turf_roof": {"quest": "holds_turf", "step": 2, "near": Vector2(-247.0, -2.0), "camp": "ruan", "kind": "place", "name": "the lifted turf", "verb": "Set back", "conv": "qb_holds_turf",
+	"turf_roof": {"quest": "holds_turf", "step": 2, "near": Vector2(-242.5, -12.5), "camp": "ruan", "kind": "place", "name": "the lifted turf", "verb": "Set back", "conv": "qb_holds_turf",
 		"say": "The turf lies where Old Rook set it, grass-up, a roof's width of it."},
-	"wards_set": {"quest": "keeper_wards", "step": 2, "near": Vector2(-238.0, -1.0), "camp": "ruan", "kind": "ward", "name": "Ruan's hearth-ring", "verb": "Set the wards round", "conv": "qb_keeper_wards",
+	"wards_set": {"quest": "keeper_wards", "step": 2, "near": Vector2(-240.5, -14.0), "camp": "ruan", "kind": "ward", "name": "Ruan's hearth-ring", "verb": "Set the wards round", "conv": "qb_keeper_wards",
 		"say": "The wards."},
 	"ward_holds": {"quest": "keeper_wards", "step": 1, "near": Vector2(-257.0, -7.0), "kind": "ward", "name": "a ward-stone", "verb": "Lift",
 		"say": "A grey stone the size of a loaf, a spiral cut in it, lying face up in the heather. It is heavier than it should be. You turn it face down without thinking."},

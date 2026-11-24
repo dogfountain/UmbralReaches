@@ -101,6 +101,7 @@ const RealmLand := preload("res://core/world/realm/realm_land.gd")
 const BOLT := preload("res://core/player/magic_bolt.tscn")
 # r31 combat and traversal (Enshrouded pass): Breath, staff arts, the Tether line, the cloak-glide
 const Stamina := preload("res://core/player/stamina.gd")
+const WxState := preload("res://core/weather/wx_state.gd")
 const StaffArts := preload("res://core/player/staff_arts.gd")
 const Grapple := preload("res://core/player/grapple.gd")
 const BreathMeter := preload("res://ui/breath_meter.gd")
@@ -509,7 +510,7 @@ func _physics_process(delta: float) -> void:
 		velocity.x = horiz.x
 		velocity.z = horiz.z
 	else:
-		var target := wish * (sprint_speed if sprint else walk_speed) * _book.move_scale() * (float(_arts.move_scale()) if _arts != null else 1.0)
+		var target := wish * (sprint_speed if sprint else walk_speed) * _book.move_scale() * (float(_arts.move_scale()) if _arts != null else 1.0) * WxState.speed
 		var cur := Vector3(velocity.x, 0.0, velocity.z)
 		if not _grounded:
 			cur = locomotion.air_redirect(cur, delta)

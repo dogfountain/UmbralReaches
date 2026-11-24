@@ -28,6 +28,8 @@ const DROWNED := "ruin_drowned.glb"
 const Hearth := preload("res://core/world/realm/cottage_hearth.gd")
 const Hier := preload("res://core/world/realm/realm_pois_hierarch.gd")
 const Pilot := preload("res://core/world/realm/scale_pilot.gd")
+const RoomDresser := preload("res://core/world/interiors/room_dresser.gd")
+const RoomSets := preload("res://core/world/interiors/room_sets.gd")
 
 const WATER := -0.9
 
@@ -131,7 +133,7 @@ static func reserve(root: Node) -> void:
 		spots["bld_" + id] = {"at": Vector3(d.at.x, lo, d.at.y), "yaw": float(d.yaw), "rect": rc}
 		WorldLanes.register_site("r37w_" + id, rc, lo + 0.05, lo)
 	var bk := Pilot.BRIDGE if Pilot.on() else Vector3.ONE
-	WorldLanes.register_lane("r37w_bridge", [Vector2(-208.0 - 16.0 * bk.x, 65.6), Vector2(-208.0 + 18.0 * bk.x, 65.6)], 3.4 * bk.z)
+	WorldLanes.register_lane("r37w_bridge", [Vector2(Pilot.BRIDGE_C.x - 16.0 * bk.x, Pilot.BRIDGE_C.y), Vector2(Pilot.BRIDGE_C.x + 18.0 * bk.x, Pilot.BRIDGE_C.y)], 3.4 * bk.z)
 	WorldLanes.register_lane("r37w_weir", [Vector2(-313.0, 78.5), Vector2(-297.0, 78.5)], 3.0)
 	Flora.tree_clear.append([Vector2(-298.0, 86.5), 30.0])
 	Hier.reserve(space)
@@ -413,6 +415,27 @@ static func _furnish(host: Node3D, k: OssKit, id: String, at: Vector3, yaw: floa
 	pm.commit(host, "Furn_" + id, false)
 
 
+## The room's lived-in layer (interiors/room_dresser.gd): the archetype its owner's story gives it (room_sets.gd ASSIGN), laid
+## round the hand-placed FURNISH pieces, which it treats as taken. Closed houses only (the open smithy and stables are dressed by the people).
+static func _dress_room(host: Node3D, k: OssKit, id: String, at: Vector3, d: Dictionary, s: float) -> void:
+	var arch := RoomSets.assigned(id)
+	if arch == "" or bool(d.get("open", false)) or float(d.h) <= 0.0:
+		return
+	var t := 0.34
+	var taken: Array[Rect2] = []
+	for f: Array in FURNISH.get(id, []):
+		taken.append(RoomDresser.footprint(String(f[0]) + ".glb", float(f[1]), float(f[2]), float(f[3]), float(f[4])))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(id + "_candles")
+	var b := Basis(Vector3.UP, float(d.yaw))
+	var lit := int(d.get("glow", 0)) > 0
+	RoomDresser.dress(host, {"id": id, "archetype": arch, "origin": at + b * Vector3(0.0, 0.66 * s, 0.0), "yaw": float(d.yaw),
+		"half": Vector2(float(d.size.x) * 0.5 - t, float(d.size.y) * 0.5 - t), "s": s, "height": float(d.h) - 0.66, "door_x": 0.0,
+		"door_w": float(d.get("door_w", 1.4)), "hearth_x": float(d.size.x) * 0.3 if lit else INF,
+		"taken": taken, "lit": lit,
+		"candles": func(p: Vector3) -> void: k.candle_cluster(p, 3, 0.16, rng)})
+
+
 static func _building(host: Node3D, space: PhysicsDirectSpaceState3D, id: String) -> Vector3:
 	var d: Dictionary = bld(id)
 	var s := float(d.get("s", 1.0))
@@ -427,6 +450,7 @@ static func _building(host: Node3D, space: PhysicsDirectSpaceState3D, id: String
 	_house(k, at, float(d.yaw), d.size, float(d.h), d)
 	k.at(at, 1.0)
 	_furnish(host, k, id, at, float(d.yaw), s)
+	_dress_room(host, k, id, at, d, s)
 	k.commit(host, "Bld_" + id)
 	if not bool(d.get("open", false)) and float(d.h) > 0.0:
 		var t := 0.34
@@ -481,28 +505,28 @@ static func _clutter(k: OssKit, pm: PropModels, base: Vector3, yaw: float, rng: 
 
 static func _bridge(host: Node3D, space: PhysicsDirectSpaceState3D) -> void:
 	var bk := Pilot.BRIDGE if Pilot.on() else Vector3.ONE        # the scale pilot: a longer, much wider deck
-	var xe := -208.0 + 14.0 * bk.x
-	var xw := -208.0 - 14.0 * bk.x
-	var ge := _g(space, xe, 65.6)
-	var gw := _g(space, xw, 65.6)
+	var xe := Pilot.BRIDGE_C.x + 14.0 * bk.x
+	var xw := Pilot.BRIDGE_C.x - 14.0 * bk.x
+	var ge := _g(space, xe, Pilot.BRIDGE_C.y)
+	var gw := _g(space, xw, Pilot.BRIDGE_C.y)
 	var y := maxf(ge, gw) - 0.05
-	var br := Kit.place(host, "r37_bridge.glb", Transform3D(Basis(Vector3.UP, 0.0), Vector3(-208.0, y, 65.6)), {"scale": bk})
+	var br := Kit.place(host, "r37_bridge.glb", Transform3D(Basis(Vector3.UP, 0.0), Vector3(Pilot.BRIDGE_C.x, y, Pilot.BRIDGE_C.y)), {"scale": bk})
 	if br:
 		FarDetail.register(br, FarDetail.hull(AABB(Vector3(-14.0, -2.0, -2.2), Vector3(28.0, 3.0, 4.4)), 0.0, Color(0.16, 0.15, 0.14)), Transform3D.IDENTITY, 110.0 * bk.z)
-	deck_rect = Rect2(Vector2(xw, 65.6 - 1.3 * bk.z), Vector2(28.0 * bk.x, 2.6 * bk.z))
+	deck_rect = Rect2(Vector2(xw, Pilot.BRIDGE_C.y - 1.3 * bk.z), Vector2(28.0 * bk.x, 2.6 * bk.z))
 	deck_y = y
 	_abutment(host, space, y, bk)
-	host.set_meta("approach", Vector3(xe, ge, 65.6))
-	var lp := Vector3(xe - 1.5, y + 1.0, 65.6 - 2.0 * bk.z)
+	host.set_meta("approach", Vector3(xe, ge, Pilot.BRIDGE_C.y))
+	var lp := Vector3(xe - 1.5, y + 1.0, Pilot.BRIDGE_C.y - 2.0 * bk.z)
 	_lore(host, "r37w_bridge", lp, lp)
 
 
 ## The deck stands half a metre over the west bank: a stone approach ramp from its end down to the ground
 ## (a tilted slab, its far end buried), so the Watch's road does not drop off the bridge.
 static func _abutment(host: Node3D, space: PhysicsDirectSpaceState3D, y: float, bk := Vector3.ONE) -> void:
-	var xa := -208.0 - 13.8 * bk.x
+	var xa := Pilot.BRIDGE_C.x - 13.8 * bk.x
 	var xb := xa - 4.6 * bk.x
-	var yb := _g(space, xb, 65.6)
+	var yb := _g(space, xb, Pilot.BRIDGE_C.y)
 	var dir := Vector2(xb - xa, yb - y)
 	var len := dir.length()
 	var ang := atan2(dir.y, dir.x)
@@ -512,7 +536,7 @@ static func _abutment(host: Node3D, space: PhysicsDirectSpaceState3D, y: float, 
 	var run := len + 1.0
 	var c2 := Vector2(xa, y) + u * (run * 0.5 - 0.3) - up * (thick * 0.5)
 	var k := _kit()
-	k.box("stone", Vector3(c2.x, c2.y, 65.6), Vector3(run, thick, 2.2 * bk.z), Basis(Vector3.BACK, ang), true, 0.85)
+	k.box("stone", Vector3(c2.x, c2.y, Pilot.BRIDGE_C.y), Vector3(run, thick, 2.2 * bk.z), Basis(Vector3.BACK, ang), true, 0.85)
 	k.commit(host, "BridgeApproach")
 
 
@@ -530,9 +554,9 @@ static func _mill(host: Node3D, space: PhysicsDirectSpaceState3D) -> void:
 		host.set_meta("walk", [false])
 		FarDetail.register(root, FarDetail.hull(AABB(Vector3(-20.0, 0.0, -4.0), Vector3(12.0, 10.0, 8.0)), 0.5, Color(0.14, 0.12, 0.1)), Transform3D.IDENTITY, 110.0 * ms)
 	# the weir itself stands at the water: its crest (model z 0.25) just over the reach's surface
-	var wl := RealmLayout.river_level(58.0)
+	var wl := RealmLayout.river_level(78.5)          # (24 Nov, the spread: Weirford moved rigidly, -98 / +20.5: the weir with it)
 	var wk := Vector3(1.0, 1.3, 1.2) if Pilot.on() else Vector3.ONE          # the weir keeps the river's width: taller posts, a deeper apron
-	Kit.place(host, "r37_weir.glb", Transform3D(Basis(Vector3.UP, 0.0), Vector3(-207.0, wl - 0.15 - 0.25 * (wk.y - 1.0), 58.0)), {"scale": wk})
+	Kit.place(host, "r37_weir.glb", Transform3D(Basis(Vector3.UP, 0.0), Vector3(-305.0, wl - 0.15 - 0.25 * (wk.y - 1.0), 78.5)), {"scale": wk})
 	# the mill's door faces the road: a lit window pane on the south wall and a sack-hoist's landing
 	var k := _kit()
 	k.origin = o_old
@@ -591,7 +615,7 @@ static func _town(host: Node3D, space: PhysicsDirectSpaceState3D) -> void:
 	k.at(hay, Pilot.prop(), false)
 	k.box("wood", hay + Vector3(0, 0.35, 0), Vector3(1.0, 0.7, 2.2), stb * Basis(Vector3.UP, -PI * 0.5), true, 0.8)          # a hay bale stack by the open side
 	# the square: a covered well, a stall, benches, a notice post (the scale pilot's square is wider: Pilot.xz)
-	var sq := Vector3(-196.0, _g(space, -192.0, 74.0), 74.0)
+	var sq := Vector3(-294.0, _g(space, -290.0, 94.5), 94.5)        # (24 Nov, the spread: Weirford's square, rigid with the town)
 	var wq := Pilot.xz(Vector2(-289.0, 98.5))
 	var well := Vector3(wq.x, _g(space, wq.x, wq.y), wq.y)
 	pm.add("works_well.glb", Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * pf), well))      # a curb of dressed stones, a windlass and bucket under a boarded roof
@@ -634,12 +658,12 @@ static func _town(host: Node3D, space: PhysicsDirectSpaceState3D) -> void:
 # --- the Sorrow's Banks ---------------------------------------------------------------------------------
 
 static func _shrine(host: Node3D, space: PhysicsDirectSpaceState3D) -> void:
-	var at := Vector3(-208.0, _g(space, -208.0, -40.0), -40.0)
+	var at := Vector3(-311.5, _g(space, -311.5, -65.5), -65.5)      # (the spread: in the river's reach that moved with the Upward Falls)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 37002
 	var k := _kit()
 	# a roofless little shrine on a plinth in the shallows: four piers, a broken arch, a stone altar, a leaning saint
-	var wl := RealmLayout.river_level(-40.0)
+	var wl := RealmLayout.river_level(at.z)           # (the spread: the reach's level where the shrine now stands)
 	var top := wl + 0.35                                  # the plinth stands just over the reach's surface
 	var base := Vector3(at.x, top, at.z)
 	# modelled (ruin_drowned.glb): a battered plinth paved with great flags, piers of drums, the back arch whole and
@@ -744,7 +768,7 @@ static func _trebs(host: Node3D, space: PhysicsDirectSpaceState3D) -> void:
 			{"pick": "TrebB" if fallen else "TrebA", "shift": Vector3(30.0 if fallen else 0.0, 0.0, 0.0)})
 		if tr:
 			FarDetail.register(tr, FarDetail.hull(AABB(Vector3(-12.0, 0.0, -4.0), Vector3(19.0, 12.0, 8.0)), 0.3, Color(0.14, 0.12, 0.1)), Transform3D.IDENTITY, 110.0)
-	var lp := Vector3(-202.0, _g(space, -202.0, 109.0) + 1.1, 109.0)
+	var lp := Vector3(-300.0, _g(space, -300.0, 129.5) + 1.1, 129.5)  # (the spread: rigid with Weirford)
 	_lore(host, "r37w_trebs", lp, lp)
 
 

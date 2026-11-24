@@ -145,6 +145,6 @@ const PICKUPS := {
 		"say": "The ladle's iron handle is wound with wet rag, and the bronze in it is the colour of the inside of the sun. The heat comes through the rag. It is already thinking about setting."},
 	"scion_linnet": {"quest": "orchard_stand", "step": 0, "near": Vector2(-153.5, 145.5), "camp": "linnet", "kind": "bud", "name": "Linnet's scion", "verb": "Take",
 		"say": "A finger of green wood, wrapped in damp wool and waxed at the cut. It has two buds. Linnet has marked one with a thread, which means she has named it."},
-	"ferry_lamp_out": {"quest": "mere_ferry", "step": 0, "near": Vector2(161.5, 131.5), "camp": "cadoc", "kind": "lantern_lit", "name": "the ferry-lamp", "verb": "Take",
+	"ferry_lamp_out": {"quest": "mere_ferry", "step": 0, "near": Vector2(167.5, 136.5), "camp": "cadoc", "kind": "lantern_lit", "name": "the ferry-lamp", "verb": "Take",
 		"say": "A bow-lamp on a boat-hook, the oil still sweet. It has hung on this post every night for nine winters, lit, and every night Cadoc has put it out himself."},
 }

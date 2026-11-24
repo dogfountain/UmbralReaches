@@ -34,8 +34,10 @@ static func apply(p: Node, core: String) -> void:
 	var flare := orb.get_node_or_null("Starburst") as MeshInstance3D
 	if flare and flare.mesh is QuadMesh and (flare.mesh as QuadMesh).material is ShaderMaterial:
 		var fm := (flare.mesh as QuadMesh).material as ShaderMaterial
-		fm.set_shader_parameter("idle_color", look[4])
+		fm.set_shader_parameter("idle_color", (look[4] as Vector3) * OrbFx.FLARE_IDLE)     # the core reads through the flare, not a halo
 		fm.set_shader_parameter("cast_color", look[5])
+	var cc: Vector3 = look[2]
+	OrbFx.attune(orb as Node3D, core, Color(cc.x, cc.y, cc.z))          # a breath of heat and light when the core changes
 	var old := orb.get_node_or_null("CoreMotes")
 	if old:
 		old.queue_free()

@@ -10,6 +10,7 @@ const HAVEN := Vector3(-3.4, 0.0, -8.5) + Endgame.O       ## the Crossing fire's
 const HAVEN_R := 12.0
 
 const ReachCamps := preload("res://core/enemy/realm_camps_reaches.gd")
+const ExploreCamps := preload("res://core/enemy/realm_camps_explore.gd")      ## the exploration sites' guards, set at Realm build
 const CampDress := preload("res://core/world/realm/camp_dress.gd")
 const Staging := preload("res://core/life/encounters/staging.gd")
 
@@ -252,6 +253,8 @@ func _plant() -> void:
 		return
 	var space: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
 	var t_plant := Time.get_ticks_usec()
+	if _realm:
+		_camps.append_array(ExploreCamps.camps.duplicate(true))        # the off-road destinations' own guards (explore_sites.gd), never thinned
 	var sols := _camp_picks(space)
 	for ci in _camps.size():
 		var camp: Dictionary = _camps[ci]

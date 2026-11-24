@@ -99,11 +99,12 @@ func fire_bolt(cfg: Dictionary) -> MagicBolt:
 		bolt.scar = 2 if player._book.cast_spent >= 3 else 1
 	else:
 		bolt.resonant = 2 if bool(cfg.get("empower", false)) else 1
-	var col := Player.EMBER if heavy else Player.VIOLET
-	# the orb flashes as the shot leaves it: the muzzle flash (star, rings along the aim, a spark
-	# cone, a light) and a quick bright pulse of the orb itself
-	CastFx.muzzle(muzzle, aim, col, heavy)
-	SpellFx.shell(muzzle, 0.05, 0.4, Color(col.r, col.g, col.b) * (0.45 if heavy else 0.8), 0.1)
+	# the staff head as the shot leaves it (real-FX kit): the Lance a white flash, a cone of streaks, a puff of lit smoke; a bolt a
+	# small flash and a few streaks (the Lash a bigger one)
+	if heavy:
+		LanceFx.muzzle(muzzle, aim)
+	else:
+		BoltFx.muzzle(muzzle, aim, bool(cfg.get("empower", false)), bolt.fx_element())
 	if heavy:
 		StaffSfx.play("lance_fire", muzzle, -1.0)
 		StaffSfx.play("swish", muzzle, -6.0)
@@ -224,12 +225,11 @@ func set_charge_glow(c: float) -> void:
 		player._charge_fx.amount_ratio = 0.35 + 0.65 * c
 		player._charge_sfx.pitch_scale = 0.8 + 0.5 * c
 		if c >= 1.0 and not _charge_was_full:
-			_charge_was_full = true      # full charge: a ring snap tells you it will pierce
-			CastFx.pop(player._visual.muzzle(), 0.7, Color(2.6, 1.8, 1.0), 0.25)
-			Vfx.burst(player._visual.muzzle(), Color(2.8, 1.6, 0.8), {"count": 18, "life": 0.3, "speed": Vector2(2.0, 4.0), "size": 0.04, "trail": 0.06, "gravity": 0.0})
+			_charge_was_full = true      # full charge: a flash and a ring snap tell you it will pierce
+			LanceFx.snap(player._visual.muzzle(), false)
 		elif c >= 1.0 and not _over_pulsed and player._book != null and player._book.overcharge() >= OVER_PEAK:
-			_over_pulsed = true          # a held lance is about to throw itself: one more ring, the peak
-			CastFx.pop(player._visual.muzzle(), 0.9, Color(3.4, 2.6, 1.6), 0.22)
+			_over_pulsed = true          # a held lance is about to throw itself: one more snap, the peak
+			LanceFx.snap(player._visual.muzzle(), true)
 
 
 ## Rendered frame: everything that rides the staff head while charging.
@@ -258,24 +258,21 @@ func _charge_vis(c: float, at := Vector3.INF) -> void:
 	if player._charge_orb == null:
 		return
 	var on := c > 0.0
-	player._charge_orb.visible = on
-	player._charge_halo.visible = on
+	player._charge_orb.visible = false           # (the kit's core replaces the sphere and its halo)
+	player._charge_halo.visible = false
 	player._charge_light.visible = on
 	if not on:
+		LanceFx.charge_end()
 		return
 	if at == Vector3.INF:
 		at = _muzzle_drawn()
 	var t := Time.get_ticks_msec() * 0.001
 	var flick := 1.0 + 0.08 * sin(t * 37.0) + 0.05 * sin(t * 23.0 + 1.3)
 	var full := c >= 1.0
-	# (19 Nov, the visual pass) a coal held at the staff head, not a lamp: at full it was a white-hot 0.46 m ball in a 1 m
-	# additive halo, bloomed into a white blob over the wanderer's hands in every strip (combat R8/flank2). It swells to
-	# 0.26 m, stays ember-orange (hotter, not whiter, when full) and pulses; the halo hugs it
-	var r := lerpf(0.04, 0.12, smoothstep(0.0, 1.0, c)) * flick * (1.12 if full else 1.0)
-	player._charge_orb.global_transform = Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * r * 2.2), at)
-	player._charge_halo.global_transform = Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * r * 3.2), at)
-	(player._charge_orb.material_override as StandardMaterial3D).albedo_color = Color(3.0, 1.15, 0.38).lerp(Color(3.6, 1.9, 0.7), 0.7 if full else 0.0)
-	(player._charge_halo.material_override as StandardMaterial3D).albedo_color.a = 0.1 + 0.14 * c
+	var over := 0.0
+	if full and player._book != null:
+		over = clampf(player._book.overcharge() / (OVER_PEAK * 2.0), 0.0, 1.0)
+	LanceFx.charge(at, c, over, player.get_process_delta_time())
 	player._charge_light.global_position = at
 	var peak := full and _over_pulsed
 	player._charge_light.light_energy = (3.4 if peak else 0.6 + 2.2 * c) * flick
@@ -323,17 +320,11 @@ func nova_fx(radius: float, detonated: Array) -> void:
 	player._visual.cast("")
 	StaffSfx.play("nova", player.global_position, 0.0)
 	var at := player.global_position + Vector3.UP * 0.9
-	SpellFx.nova(player.global_position, radius)     # round disc drawn at exactly the damage radius
-	CastFx.slam(player.global_position, radius, SpellFx.VIOLET, 1.0)
-	# the void detonation: a white core, a sphere of void boiling out to the radius, the ground
-	# breaking into a ring of crystals
-	CastFx.orb(at, 0.1, 1.2, SpellFx.VIOLET_HOT, 0.14, 3.6)
-	CastFx.orb(at, 0.4, radius * 0.85, SpellFx.VIOLET, 0.55, 1.7, Vector3(0.0, 1.4, 0.0))
-	CastFx.shards(player.global_position, radius * 0.8, 12, SpellFx.VIOLET, 1.2, 1.5)
+	SpellFx.nova(player.global_position, radius)     # the real-FX burst (NovaFx), laid out to exactly the damage radius
 	for e in detonated:
 		var en := e as Node3D
 		if en == null or not is_instance_valid(en):
 			continue
 		var hit := en.global_position + Vector3.UP * 1.0
 		Vfx.arc(at, hit, Color(1.8, 1.0, 3.2), 0.28, 0.35)
-		Vfx.burst(hit, Color(2.0, 1.1, 3.4), {"count": 26, "life": 0.4, "speed": Vector2(2.5, 6.0), "size": 0.05, "trail": 0.08, "gravity": -4.0})
+		NovaFx.mark_pop(hit)

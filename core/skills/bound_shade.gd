@@ -33,7 +33,7 @@ var darts := 0                 ## loosed so far (tests)
 var _t := 0.0
 var _cd := 0.6
 var _vis: Node3D
-var _trail: GPUParticles3D
+var _stream: RealHost.Slot
 var _gone := false
 
 
@@ -62,17 +62,12 @@ func _ready() -> void:
 		eye.position = Vector3(0.05 * sx, 0.05, -0.13)
 		eye.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_vis.add_child(eye)
-	_trail = Vfx.emitter(Color(1.1, 0.8, 2.6), {"count": 26, "life": 0.7, "speed": Vector2(0.05, 0.25), "size": 0.045, "gravity": -0.4, "radius": 0.12, "trail": 0.12})
-	add_child(_trail)
-	_trail.emitting = true
-	var smoke := Vfx.emitter(Color(0.03, 0.01, 0.06, 0.7), {"count": 10, "life": 0.8, "speed": Vector2(0.05, 0.2), "size": 0.22, "gravity": -0.2, "radius": 0.1, "additive": false})
-	add_child(smoke)
-	smoke.emitting = true
+	_stream = ShadeFx.life_stream(self)                    # an ember stream riding the shade (core/vfx/real/skills/shade_fx.gd)
 	if owner_p:
 		global_position = _home(0.0)
 	_vis.scale = Vector3.ONE * 0.05
 	create_tween().tween_property(_vis, "scale", Vector3.ONE, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	Vfx.burst(global_position, PALE, {"count": 30, "life": 0.5, "speed": Vector2(0.5, 2.5), "size": 0.04, "gravity": 0.0, "radius": 0.3, "radial": -4.0, "trail": 0.08})
+	ShadeFx.summon(global_position)
 
 
 static func _shared() -> void:
@@ -93,9 +88,9 @@ static func _shared() -> void:
 	am.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
 	am.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
 	am.albedo_texture = Vfx.dot()
-	am.albedo_color = Color(0.9, 0.65, 2.2, 0.75)
+	am.albedo_color = Color(0.9, 0.65, 2.2, 0.3)       # a faint disc: the body and its embers carry the look
 	_aura_quad = QuadMesh.new()
-	_aura_quad.size = Vector2(0.75, 0.75)
+	_aura_quad.size = Vector2(0.5, 0.5)
 	_aura_quad.material = am
 	_eye_mesh = SphereMesh.new()
 	_eye_mesh.radius = 0.024
@@ -168,7 +163,7 @@ func _loose(t: Node3D) -> void:
 	for i in 10:
 		var u := float(i) / 9.0
 		pts.append(from.lerp(to, u) + bend * sin(u * PI))
-	Vfx.ribbon(pts, 0.03, 0.12, Color(1.4, 1.0, 3.0, 0.9), 0.22)
+	ShadeFx.dart(from, to)
 	StaffSfx.play("dart", from, -3.0)
 	_vis.scale = Vector3.ONE * 1.25
 	create_tween().tween_property(_vis, "scale", Vector3.ONE, 0.2)
@@ -183,7 +178,7 @@ func _strike(t: Node3D, at: Vector3) -> void:
 	var had := int(t.get("marks")) if t.get("marks") != null else 0
 	CombatState.strike(t, DART_DMG * power, &"umbral", self)
 	t.call("add_mark", marks)
-	Vfx.burst(at, PALE, {"count": 14, "life": 0.3, "speed": Vector2(1.5, 4.0), "size": 0.04, "gravity": -3.0, "trail": 0.06})
+	ShadeFx.strike(at)
 	if jar and had > 0:
 		for node in get_tree().get_nodes_in_group(Groups.ENEMY):
 			var o := node as Node3D
@@ -191,7 +186,7 @@ func _strike(t: Node3D, at: Vector3) -> void:
 				continue
 			if o.global_position.distance_to(t.global_position) <= 1.5:
 				CombatState.strike(o, 0.5 * power, &"umbral", self)
-		Vfx.ring(at, 1.5, PALE, 0.25, 0.08, Vector3.UP, 1.0)
+		ShadeFx.jar(at, 1.5)
 
 
 ## Last Breath: it dives at the nearest foe and bursts, detonating every Mark within DIVE_R.
@@ -222,22 +217,25 @@ func _burst_at(at: Vector3) -> void:
 		var dmg := (2.0 if flat < 1.8 else 0.0) + float(m)
 		if dmg > 0.0:
 			CombatState.strike(o, dmg * power, &"umbral", self)
-	SpellFx.disc(at - Vector3.UP * 0.9, DIVE_R, 0, SpellFx.VIOLET * 0.8, Color(2.6, 2.2, 3.6), 0.6)
-	SpellFx.shell(at, 0.2, DIVE_R, Color(1.3, 1.0, 2.8), 0.32)
-	Vfx.burst(at, PALE, {"count": 50, "life": 0.5, "speed": Vector2(3.0, 8.0), "size": 0.05, "gravity": -4.0, "trail": 0.08})
-	Vfx.light(at, SpellFx.VIOLET, 4.0, DIVE_R * 2.4, 0.35, 2)
+	ShadeFx.dive(at, DIVE_R)
 	StaffSfx.play("echo", at, -2.0, 1.2)
 	if total >= 3:
 		Combo.note("DETONATION", at + Vector3.UP, Color(0.85, 0.55, 1.0), "%d Marks" % total)
 	_vis.visible = false
-	_trail.emitting = false
+	_stop_stream()
 	get_tree().create_timer(0.8, false, true).timeout.connect(queue_free)
+
+
+func _stop_stream() -> void:
+	if _stream != null:
+		RealFx.stream_stop(_stream)
+		_stream = null
 
 
 func _fade() -> void:
 	_gone = true
-	Vfx.burst(global_position, PALE, {"count": 24, "life": 0.5, "speed": Vector2(0.4, 1.6), "size": 0.04, "gravity": 0.6, "radius": 0.2, "trail": 0.06})
-	_trail.emitting = false
+	ShadeFx.fade(global_position)
+	_stop_stream()
 	var tw := create_tween()
 	tw.tween_property(_vis, "scale", Vector3.ONE * 0.01, 0.3)
 	tw.tween_callback(queue_free)

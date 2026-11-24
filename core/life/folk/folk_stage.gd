@@ -17,6 +17,11 @@ const Actor := preload("res://core/life/folk/folk_actor.gd")
 const Roles := preload("res://core/life/folk/folk_roles.gd")
 const Reg := preload("res://core/world/night_life/night_registry.gd")
 const VillageState := preload("res://core/life/village/village_state.gd")
+const Trades := preload("res://core/life/folk/folk_trades.gd")             ## the settlements' routines (docs/world_aaa/settlements.md)
+const Clock := preload("res://core/life/settle/settle_clock.gd")
+const Sites := preload("res://core/life/settle/settle_sites.gd")
+const Crowd := preload("res://core/life/settle/settle_crowd.gd")
+const FoeIndex := preload("res://core/enemy/foe_index.gd")
 
 const WAKE_R := 80.0
 const SLEEP_R := 100.0
@@ -39,6 +44,10 @@ var _props: Array[Node3D] = []
 var _ready_world := false
 var _alarm_end := 0.0
 var _pets: Node3D
+var sites := {}                               ## group ("h" / a town id) -> the settlement's site (settle_sites.gd)
+var _settle: Node3D                           ## chimney smoke, steam, lit windows, the fire's logs (settle_hearths.gd)
+var _stock: Node3D                            ## the pens' animals and the lane's cart (settle_stock.gd)
+var _by_id := {}
 static var _net_tex: ImageTexture
 
 
@@ -53,6 +62,16 @@ func _ready() -> void:
 	_pets.set("ctx", ctx)
 	add_child(_pets)
 	Events.gloom_tide.connect(_on_tide)
+	Events.boss_slain.connect(_on_boss_slain)
+	_settle = (load("res://core/life/settle/settle_hearths.gd") as GDScript).new() as Node3D
+	_settle.name = "SettleHearths"
+	_settle.set("stage", self)
+	add_child(_settle)
+	_stock = (load("res://core/life/settle/settle_stock.gd") as GDScript).new() as Node3D
+	_stock.name = "SettleStock"
+	_stock.set("ctx", ctx)
+	_stock.set("stage", self)
+	add_child(_stock)
 
 
 ## Where each person stands and how they look. Positions are the village's own walking nodes (village_cast.gd NODES)
@@ -122,7 +141,7 @@ func _process(delta: float) -> void:
 		if _alarm_end <= 0.0:
 			Phys.at_tick(_end_alarm)              # (it rays everyone's ground: on the tick, physics on its own thread)
 	# the children's game is one script over the three of them
-	if _kids.size() == 3 and bool(_kids[0].awake) and not bool(ctx.alarm):
+	if _kids.size() == 3 and bool(_kids[0].awake) and not bool(ctx.alarm) and _kids_playing():
 		Roles.game(_kids, _game, minf(delta, 0.1))
 
 
@@ -146,8 +165,10 @@ func _build_step(delta: float) -> void:
 		if get_tree().get_nodes_in_group(&"world_poi").is_empty():
 			return
 		_ready_world = true
+		_makesites()
 		_defs.append_array(_town_defs())
 		_defs.append_array(_extra_defs())
+		_defs.append_array(_crowd_defs())
 	var d: Dictionary = _defs[_built]
 	_built += 1
 	var a := Actor.new()
@@ -159,6 +180,7 @@ func _build_step(delta: float) -> void:
 	a.rotation.y = float(d.face)
 	a.face = float(d.face)
 	a.data["home"] = at
+	a.data["post"] = at
 	a.data["group"] = String(d.get("group", "h"))
 	a.data["face"] = float(d.face)
 	if d.has("other"):
@@ -168,6 +190,16 @@ func _build_step(delta: float) -> void:
 	if d.has("pts"):
 		a.data["pts"] = d.pts
 	a.data["to_other"] = true
+	if d.has("data"):
+		a.data.merge(d.data as Dictionary, true)
+		if a.data.has("home_c"):
+			a.data["home"] = a.data["home_c"]
+	_bind_site(a)
+	_by_id[String(d.id)] = a
+	if a.data.has("mate_id") and _by_id.has(String(a.data["mate_id"])):         # the children's pair: each holds the other
+		var mate: Variant = _by_id[String(a.data["mate_id"])]
+		a.data["mate"] = mate
+		mate.data["mate"] = a
 	_folk.append(a)
 	ctx["folk"] = _folk
 	if String(d.role) == "kid":
@@ -175,6 +207,10 @@ func _build_step(delta: float) -> void:
 	if bool(d.get("log", false)):
 		_log(at)
 	match String(d.role):
+		"trader":
+			_stall(at, float(d.face))
+		"washer":
+			_tub(at, float(d.face))
 		"woodcutter":
 			_block(at, float(d.face))
 		"smith":
@@ -455,6 +491,8 @@ func _refresh() -> void:
 	ctx["player"] = player.global_position if player != null else Vector3.INF
 	ctx["player_speed"] = (player as CharacterBody3D).velocity.length() if player is CharacterBody3D else 0.0
 	ctx["eclipse"] = clampf((Reg.gain_mul - 1.0) / 0.55, 0.0, 1.0)
+	ctx["clock"] = Reg.clock
+	ctx["foe"] = _nearest_foe(player)
 	_regard_t -= TICK
 	if _regard_t <= 0.0:
 		_regard_t = 5.0
@@ -468,11 +506,13 @@ func _refresh() -> void:
 		if bool(ctx.alarm) and bool(f.held):
 			continue
 		var d: float = pp.distance_to((f as Node3D).global_position) if pp != Vector3.INF else 1e9
+		var fd: Dictionary = f.data
 		if f.awake:
-			if d > SLEEP_R:
+			if d > float(fd.get("sleep", SLEEP_R)):
 				f.set_awake(false)
-		elif d < WAKE_R and not bool(f.held) and not _wake_q.has(f):
+		elif d < float(fd.get("wake", WAKE_R)) and not bool(f.held) and not _wake_q.has(f):
 			_wake_q.append(f)
+	Trades.stage_step(place_at, _folk, ctx)             # who has gone in comes out, who is far off is put to bed
 
 
 ## One person woken a frame (_process): a town's dozen woke on one tick as the wanderer rode in, each shown (its rig's
@@ -502,5 +542,189 @@ func _end_alarm() -> void:
 		(f as Node3D).global_position = Vector3(home.x, _ground(home), home.y)
 		f.spd = 0.0
 		f.has_goal = false
+		f.data["indoors"] = false
 		f.hold(false)
 	_game = {}
+
+
+# --- the settlements' life (docs/world_aaa/settlements.md) -----------------------------------------------------------------
+
+## Each settlement's places, once the world is up: Hearthward's from its walking nodes, each reach town's from its pieces (settle_sites.gd),
+## the doors and the fire made real (a clear spot beside each; the fire the registry's nearest lit one).
+func _makesites() -> void:
+	var h: Dictionary = Sites.hearthward()
+	sites["h"] = _ground_site(h)
+	for host: Node in get_tree().get_nodes_in_group(&"world_poi"):
+		var h3 := host as Node3D
+		if h3 == null or not String(h3.name).begins_with("Town_"):
+			continue
+		var cm: Variant = h3.get_meta("centre", null)
+		var c3: Vector3 = cm if cm is Vector3 else h3.global_position
+		var c := Vector2(c3.x, c3.z)
+		var tid := String(h3.name).substr(5)
+		var st: Dictionary = Sites.town(tid, c)
+		var fire3 := Reg.nearest_fire(Vector3(c.x, 1.0, c.y), float(st.r))
+		if fire3 != Vector3.INF:
+			st["fire"] = Vector2(fire3.x, fire3.z)
+		sites[tid] = _ground_site(st)
+
+
+func _ground_site(st: Dictionary) -> Dictionary:
+	var doors: Array[Vector2] = []
+	for dv: Vector2 in st.doors:
+		var p := site_pos(dv)
+		if p != Vector2.INF:
+			doors.append(p)
+	st["doors"] = doors
+	if (st.inn as Vector2) != Vector2.INF:
+		st["inn"] = site_pos(st.inn)
+	return st
+
+
+func _bind_site(a: Variant) -> void:
+	var s: Dictionary = sites.get(String(a.data.get("group", "h")), {})
+	if s.is_empty():
+		return
+	var home: Vector2 = a.data.get("home", Vector2.ZERO)
+	var best := Vector2.INF
+	for dv: Vector2 in s.doors:
+		if best == Vector2.INF or dv.distance_squared_to(home) < best.distance_squared_to(home):
+			best = dv
+	if best != Vector2.INF:
+		a.data["door"] = best
+	a.data["inn"] = s.inn
+	a.data["fire"] = s.fire
+	a.data["seat_r"] = s.seat_r
+
+
+## A clear standing place at or near `p` (a 0.5 m, 1.8 m capsule touches nothing solid), or Vector2.INF.
+func site_pos(p: Vector2) -> Vector2:
+	if p == Vector2.INF:
+		return Vector2.INF
+	return _free_spot(p, 0.0, 0.0)
+
+
+## Is the straight walk from `a` to `b` free of walls (a ray at chest height touches nothing solid)?
+func clear_line(a: Vector2, b: Vector2) -> bool:
+	var world := get_world_3d()
+	if world == null:
+		return false
+	var y := maxf(_ground(a), _ground(b)) + 1.1
+	var q := PhysicsRayQueryParameters3D.create(Vector3(a.x, y, a.y), Vector3(b.x, y, b.y), Layers.WORLD | Layers.PROPS)
+	return world.direct_space_state.intersect_ray(q).is_empty()
+
+
+## A loop through `pts` where every leg (and the leg home) is clear, at most five points.
+func route(pts: Array) -> Array:
+	var out: Array = []
+	for pv: Variant in pts:
+		if out.size() >= 5:
+			break
+		var q := site_pos(pv as Vector2)
+		if q == Vector2.INF:
+			continue
+		if out.is_empty() or (q.distance_to(out[out.size() - 1] as Vector2) > 2.0 and clear_line(out[out.size() - 1] as Vector2, q)):
+			out.append(q)
+	while out.size() >= 2 and not clear_line(out[out.size() - 1] as Vector2, out[0] as Vector2):
+		out.pop_back()
+	return out
+
+
+func _crowd_defs() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var base := {}
+	for d: Dictionary in _defs:
+		base[String(d.role)] = d
+		base[String(d.id)] = d
+	var k := 0
+	for g: String in sites:
+		out.append_array(Crowd.defs(site_pos, clear_line, route, sites[g] as Dictionary, base, k))
+		k += 1
+	return out
+
+
+func ground_at(p: Vector2) -> float:
+	return _ground(p)
+
+
+## Put a person down at `at` on the ground there (they come out of a door).
+func place_at(f: Variant, at: Vector2) -> void:
+	var gy := _ground(at)
+	(f as Node3D).global_position = Vector3(at.x, gy, at.y)
+	f.gy = gy
+	f.spd = 0.0
+	f.has_goal = false
+
+
+func _kids_playing() -> bool:
+	for k: Variant in _kids:
+		if bool(k.held) or bool(k.data.get("indoors", false)) or bool(k.data.get("away", false)) or int(k.data.get("shift", Clock.WORK)) != Clock.WORK:
+			return false
+	return true
+
+
+func _nearest_foe(player: Node3D) -> Vector3:
+	if player == null:
+		return Vector3.INF
+	var best := 45.0 * 45.0
+	var at := Vector3.INF
+	for n: Node3D in FoeIndex.around(get_tree(), player.global_position, 45.0):
+		var d2 := n.global_position.distance_squared_to(player.global_position)
+		if d2 < best:
+			best = d2
+			at = n.global_position
+	return at
+
+
+## A boss has fallen: the settlements come out to their fires, and cheer.
+func _on_boss_slain(_id: String) -> void:
+	Clock.cheer(75.0)
+
+
+## A trader's stall: a counter with goods, and an awning over it (placeholder shapes until the stall's Blender model; docs/world_aaa/settlements.md).
+func _stall(at: Vector2, face: float) -> void:
+	var fwd := Vector2(-sin(face), -cos(face))
+	var p := at + fwd * 0.95
+	var gy := _ground(p)
+	var body := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = Vector3(1.6, 0.86, 0.55)
+	body.mesh = bm
+	body.material_override = log_material()
+	body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	body.visibility_range_end = 60.0
+	add_child(body)
+	body.global_position = Vector3(p.x, gy + 0.43, p.y)
+	body.rotation.y = face
+	_props.append(body)
+	var awn := MeshInstance3D.new()
+	var qm := QuadMesh.new()
+	qm.size = Vector2(1.9, 1.2)
+	awn.mesh = qm
+	awn.material_override = net_material()
+	awn.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	awn.visibility_range_end = 60.0
+	add_child(awn)
+	awn.global_position = Vector3(p.x - fwd.x * 0.1, gy + 2.15, p.y - fwd.y * 0.1)
+	awn.rotation = Vector3(-0.9, face, 0.0)
+	_props.append(awn)
+
+
+## The washer's tub at the well.
+func _tub(at: Vector2, face: float) -> void:
+	var fwd := Vector2(-sin(face), -cos(face))
+	var p := at + fwd * 0.7
+	var m := MeshInstance3D.new()
+	var c := CylinderMesh.new()
+	c.top_radius = 0.38
+	c.bottom_radius = 0.32
+	c.height = 0.34
+	c.radial_segments = 10
+	c.rings = 1
+	m.mesh = c
+	m.material_override = log_material()
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	m.visibility_range_end = 50.0
+	add_child(m)
+	m.global_position = Vector3(p.x, _ground(p) + 0.17, p.y)
+	_props.append(m)

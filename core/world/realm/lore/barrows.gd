@@ -39,7 +39,7 @@ static func build(parent: Node) -> void:
 			var cm := CreatureMesh.new(L.rng.randi())
 			cm.tube(PackedVector3Array([Vector3(0, 0, 0), Vector3(0, 1.2, 0), Vector3(0.05, 2.4, 0), Vector3(0, 2.9, 0)]), PackedFloat32Array([0.45, 0.42, 0.34, 0.1]), 8, Color(1, 1, 1), 0.0, 0.14, 0.0, Vector2(1.0, 0.55))
 			LK.organic(L.k, "lore_moss", cm.commit(), Transform3D(lie, at + Vector3.UP * 0.12), true)
-	var standing: Vector3 = L.gv(69.0, -63.0)
+	var standing: Vector3 = L.gv(103.5, -111.0)
 	if L.spot("br_menhir", standing, 1.0, 0.5):
 		L.rune_stone(standing, 0.8, 2.2)
 	# the waymark at the head of the descent

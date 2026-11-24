@@ -50,7 +50,7 @@ const QUESTS := {
 }
 
 const PICKUPS := {
-	"wf_sluice_key": {"quest": "wf_wheel", "step": 1, "near": Vector2(-312.0, -74.3), "kind": "mark", "name": "the sluice key", "verb": "Take",
+	"wf_sluice_key": {"quest": "wf_wheel", "step": 1, "near": Vector2(-310.0, -74.3), "kind": "mark", "name": "the sluice key", "verb": "Take",
 		"say": "An iron key as long as a forearm, wedged between two stones of the shrine's plinth. OSK, scratched on the bow. The river has worn it smooth and left it exactly where a miller would look."},
 	"wf_signal_lamp": {"quest": "wf_watch", "step": 0, "near": Vector2(-326.0, 87.5), "kind": "lantern_lit", "name": "a signal lamp", "verb": "Take",
 		"say": "A hooded lamp on the Watch's rack, filled and lit, the flame leaning south as though it knew. Cassel's mark on the hood. Go."},

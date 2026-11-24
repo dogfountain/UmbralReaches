@@ -1,0 +1,30 @@
+{
+ "id": "boss_bone_abbot",
+ "title": "The Bone Abbot",
+ "key": "B",
+ "mode": "phrygian_dom",
+ "bpm": 84,
+ "beats_per_bar": 4,
+ "bars": 32,
+ "bar_sec": 2.8571,
+ "seconds": 91.43,
+ "loop": true,
+ "role": "boss",
+ "stems": {
+  "base": "base",
+  "high": "high"
+ },
+ "notes": 1189,
+ "files": {
+  "base": "base.ogg",
+  "high": "high.ogg"
+ },
+ "master": {
+  "lufs_before": -17.47,
+  "gain_db": -5.53,
+  "lufs_after": -23.13,
+  "max_reduction_db": 4.22,
+  "peak_db": -1.5
+ },
+ "missing": []
+}

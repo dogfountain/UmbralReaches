@@ -412,7 +412,7 @@ static func _breadcrumbs(L: RefCounted, rng: RandomNumberGenerator, root: Node) 
 		return
 	for h: Node in root.get_tree().get_nodes_in_group(&"world_poi"):
 		var poi := String(h.get_meta("poi", ""))
-		if not (poi.begins_with("hermit_cache_") or poi.begins_with("cave_") or poi.begins_with("climb_stair_")):
+		if not (poi.begins_with("hermit_cache_") or poi.begins_with("cave_") or poi.begins_with("climb_stair_") or poi.begins_with("explore_")):
 			continue
 		var f3: Vector3 = (h as Node3D).global_position
 		var cm: Variant = h.get_meta("centre") if h.has_meta("centre") else null

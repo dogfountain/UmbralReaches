@@ -12,3 +12,7 @@ Every model in Blender with a reviewed turnaround (asset-design-bar). In order:
    spring with a cup, a gibbet, crimson / saffron / indigo cloth and ribbon variants, shrine candle clusters and offering bowls, a
    small hut ruin, a pack and bedroll, chalk trail marks.
 7. Skills: Blender-simulated smoke and fire flipbooks for the realistic VFX kit (docs/skills_aaa/kit.md).
+8. The interiors' missing props (docs/world_aaa/interiors.md, "Props to make"): straw bed, cradle, hearth pot and hanging cauldron,
+   crock and jar sets, herb bundles, round and long rugs, candlesticks, a child's toy, a letter, bookshelf, loom, spinning wheel,
+   chest, stool, bucket, cupboard, sarcophagus, urn, censer, altar cloth, cobweb. Each file name is already listed in
+   core/world/interiors/room_props.gd: drop the glb into art/models/props and the rooms pick it up.

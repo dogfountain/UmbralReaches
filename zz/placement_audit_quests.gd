@@ -24,8 +24,11 @@ const Giver := preload("res://core/story/quest_giver.gd")
 const Landmarks := preload("res://ui/world_map_landmarks.gd")
 const QMarkers := preload("res://core/story/quest_markers.gd")
 const Guide := preload("res://core/story/guide.gd")
+const Rares := preload("res://core/enemy/rares.gd")
 
-const MARKER_R := 6.0                  ## a pin / target this far from what it names is off
+const MARKER_R := 6.0                  ## a target / trigger this far from what it names is off
+const PIN_R := 24.0                    ## a map pin this far from its place's middle is off (a pin covers ~20 m of the map; the
+                                       ## Quarry, the Pans and the Waiting Field are 50-150 m across)
 const GROUND_R := 1.5                  ## a giver's feet: ground within this under them
 const WADE := 1.2                      ## deeper water than this over the ground is "under water"
 const ROUTE_END := 4.0                 ## a nav path must end this near its target
@@ -108,12 +111,12 @@ func _quest(qid: String, qd: Dictionary, npcs: Dictionary) -> void:
 func _collect(v: Variant, label: String, kind: String, out: Array) -> void:
 	if v is Dictionary:
 		var d: Dictionary = v
-		var k := String(d.get("kind", kind))
+		var k := str(d.get("kind", kind))
 		for key: Variant in d:
 			var sub: Variant = d[key]
-			if String(key) in POS_KEYS and sub is Vector2:
-				out.append(["%s.%s" % [label, key], sub, k if String(key) in ["at", "to"] else ""])
-			elif String(key) == "path" and sub is Array:
+			if str(key) in POS_KEYS and sub is Vector2:
+				out.append(["%s.%s" % [label, key], sub, k if str(key) in ["at", "to"] else ""])
+			elif str(key) == "path" and sub is Array:
 				for i in (sub as Array).size():
 					if (sub as Array)[i] is Vector2:
 						out.append(["%s.path[%d]" % [label, i], (sub as Array)[i], ""])
@@ -140,10 +143,32 @@ func _point(qid: String, label: String, p: Vector2) -> void:
 	var y: float = (hit.position as Vector3).y
 	var at := Vector3(p.x, y, p.y)
 	if a._solid_at(at + Vector3.UP * 0.9):
-		_fault(qid, "INSIDE_SOLID", src, at)
+		_fault(qid, "INSIDE_SOLID", src, at, _free_near(p))
 	var wl := RealmLayout.water_level_at(p.x, p.y)
 	if not is_nan(wl) and wl - y > WADE:
-		_fault(qid, "UNDERWATER", src, at, "water %.1f m over the ground" % (wl - y))
+		_fault(qid, "UNDERWATER", src, at, "water %.1f m over the ground; %s" % [wl - y, _free_near(p)])
+
+
+## The nearest spot round p (rings of 1 m out to 14 m) a wanderer can stand at: open, dry, on the ground: where a faulted
+## point could move to, and how far that is (a point on an altar or a bell is fine if the free spot is a step away).
+func _free_near(p: Vector2) -> String:
+	for r in range(1, 15):
+		var n := maxi(8, r * 6)
+		for i in n:
+			var q := p + Vector2.from_angle(TAU * float(i) / float(n)) * float(r)
+			var h := space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(q.x, 300.0, q.y), Vector3(q.x, -120.0, q.y), Layers.WORLD))
+			if h.is_empty():
+				continue
+			var gy: float = (h.position as Vector3).y
+			if absf(gy - RealmLayout.macro_height(q.x, q.y)) > 6.0:
+				continue                                   # a roof, not the ground
+			var wl := RealmLayout.water_level_at(q.x, q.y)
+			if not is_nan(wl) and wl - gy > 0.3:
+				continue
+			if a._solid_at(Vector3(q.x, gy + 0.9, q.y)):
+				continue
+			return "free %d m off at (%.1f, %.1f)" % [r, q.x, q.y]
+	return "no free spot within 14 m"
 
 
 func _fault(qid: String, what: String, src: String, at: Vector3, detail := "") -> void:
@@ -240,9 +265,9 @@ func _story_pieces() -> void:
 
 # --- markers -----------------------------------------------------------------------------------------------------
 
-func _off(src: String, named: String, at: Vector2, expect: Vector2) -> void:
+func _off(src: String, named: String, at: Vector2, expect: Vector2, r := MARKER_R) -> void:
 	var d := at.distance_to(expect)
-	if d > MARKER_R:
+	if d > r:
 		a._row("MARKER", "MARKER_OFF", src, Vector3(at.x, 0.0, at.y), "names %s at (%.1f, %.1f): %.1f m off" % [named, expect.x, expect.y, d])
 
 
@@ -282,12 +307,12 @@ func _markers() -> void:
 		var id := String(l[0])
 		var at: Vector2 = l[2]
 		if exact.has(id):
-			_off("pin " + id, String(l[1]), at, exact[id])
+			_off("pin " + id, String(l[1]), at, exact[id], PIN_R)
 		else:
 			var nb := _nearest(at, pts)
-			_off("pin " + id, "%s (%s)" % [String(l[1]), String(nb[0])], at, nb[1] as Vector2)
+			_off("pin " + id, "%s (%s)" % [String(l[1]), String(nb[0])], at, nb[1] as Vector2, PIN_R)
 	# the Saltmarket marker, the Keg's door (the guide and the first hour): read from the place they name
-	_off("QuestMarkers.saltmarket", "Saltmarket's fire", QMarkers.saltmarket(), _slot("saltmarket", "fire"))
+	_off("QuestMarkers.saltmarket", "Saltmarket's fire", QMarkers.saltmarket(), _slot("saltmarket", "fire"), 10.0)
 	var kd: Vector3 = Guide.KEG_DOOR
 	var door := Vector2(kd.x, kd.z)
 	var tav := RealmLayout.TAVERN
@@ -303,17 +328,19 @@ func _markers() -> void:
 		var f: Vector3 = village.call("anchor", "@fire_" + camp)
 		if f != Vector3.INF:
 			_off("pickup " + k, "the fire of " + camp, Chains.PICKUPS[k].near as Vector2, Vector2(f.x, f.z))
-	# a named rare's bounty: the step's place against the rare's own map marker
-	var rare_at := {}
-	for n in a.get_tree().get_nodes_in_group("map_marker"):
-		var nm := String(n.name)
-		if n is Node3D and nm.begins_with("RareMarker_"):
-			rare_at[nm.trim_prefix("RareMarker_")] = Vector2((n as Node3D).global_position.x, (n as Node3D).global_position.z)
+	# a named rare's bounty: the step's place against the rare's spots
 	for qid: String in Chains.ORDER:
 		for st: Dictionary in (Chains.QUESTS.get(qid, {}) as Dictionary).get("steps", []):
 			var rares: Array = st.get("rares", [])
-			if rares.size() == 1 and st.get("at") is Vector2 and rare_at.has(String(rares[0])):
-				_off("%s rare %s" % [qid, rares[0]], "the rare's marker", st.at as Vector2, rare_at[String(rares[0])])
+			if rares.size() == 1 and st.get("at") is Vector2 and Rares.RARES.has(String(rares[0])):
+				# a rare rises at one of its spots per night (its marker is that night's): the step must name one of them
+				var near_spot: Vector2 = st.at
+				var best := INF
+				for sp: Vector2 in (Rares.RARES[String(rares[0])] as Dictionary).get("spots", []):
+					if sp.distance_to(st.at as Vector2) < best:
+						best = sp.distance_to(st.at as Vector2)
+						near_spot = sp
+				_off("%s rare %s" % [qid, rares[0]], "the rare's nearest spot", st.at as Vector2, near_spot)
 	# the escort's stair and its waystone are one place
 	_off("ESCORT", "the waystone by the stair", Chains.ESCORT.to as Vector2, Chains.ESCORT.stone as Vector2)
 

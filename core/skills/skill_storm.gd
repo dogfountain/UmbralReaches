@@ -50,12 +50,13 @@ func cast(book: SkillBook, _charge: float) -> bool:
 	var first := Aim.pick(p, RANGE, 0.8)
 	struck = 0
 	CastFx.muzzle(from, Aim.forward(p), ARC, true)
+	StormFx.gather(from, p.global_position)
 	StaffSfx.play("lance_fire", from, -3.0, 1.6)
 	p.kick(0.3)
 	if first == null:
 		var ground := Aim.ground_at_aim(p, RANGE)
 		_bolt(from, ground + Vector3.UP * 0.05)
-		CastFx.hit(ground, Vector3.UP, ARC, 0.8)
+		StormFx.strike(from, ground + Vector3.UP * 0.05, 0.8)
 		return true
 	var links := 4 if r >= 1 else 3
 	var reach := LINK_WIDE if r >= 1 else LINK
@@ -81,7 +82,7 @@ func cast(book: SkillBook, _charge: float) -> bool:
 				return
 			var b := Aim.chest(en)
 			_bolt(a, b)
-			CastFx.hit(b, a - b, ARC, 1.0 if k == 0 else 0.8)
+			StormFx.strike(a, b, pow(FALLOFF, float(k)))
 			StaffSfx.play("bolt_hit", b, -4.0, 1.3 + 0.1 * float(k))
 			en.take_hit(dmg, instance_from_id(pid) as Node)
 			en.add_mark(2 if r >= 2 else 1)
@@ -108,8 +109,7 @@ func _bolt(a: Vector3, b: Vector3) -> void:
 ## Rank III: the last foe struck bursts.
 func _thunderhead(tree: SceneTree, e: Node3D, power: float) -> void:
 	var at := e.global_position + Vector3.UP * 0.9
-	CastFx.orb(at, 0.2, BURST_R * 0.55, ARC, 0.3, 1.0, Vector3(0.0, 2.0, 0.0))
-	CastFx.distort(at, 0.3, BURST_R * 1.3, 0.35, 0.05)
+	StormFx.thunderhead(at, BURST_R)
 	for k in 5:
 		var out := Vector3(cos(TAU * float(k) / 5.0), randf_range(-0.2, 0.6), sin(TAU * float(k) / 5.0)).normalized()
 		CastFx.lightning(at, at + out * BURST_R * randf_range(0.7, 1.0), ARC, 0.18, 2, 1)

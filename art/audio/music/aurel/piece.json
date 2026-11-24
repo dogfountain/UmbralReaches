@@ -1,0 +1,42 @@
+{
+ "id": "aurel",
+ "title": "Aurel's Wrong Turn",
+ "key": "D",
+ "mode": "wrong",
+ "bpm": 66,
+ "beats_per_bar": 4,
+ "bars": 32,
+ "bar_sec": 3.6364,
+ "seconds": 116.36,
+ "loop": true,
+ "role": "suite",
+ "stems": {
+  "bed_low": "bed",
+  "bed_mid": "bed",
+  "bed_high": "bed",
+  "tension": "tension",
+  "combat_lo": "combat_lo",
+  "combat_hi": "combat_hi",
+  "aftermath": "aftermath",
+  "rest": "rest"
+ },
+ "notes": 1744,
+ "files": {
+  "bed_low": "bed_low.ogg",
+  "bed_mid": "bed_mid.ogg",
+  "bed_high": "bed_high.ogg",
+  "tension": "tension.ogg",
+  "combat_lo": "combat_lo.ogg",
+  "combat_hi": "combat_hi.ogg",
+  "aftermath": "aftermath.ogg",
+  "rest": "rest.ogg"
+ },
+ "master": {
+  "lufs_before": -17.67,
+  "gain_db": -12.33,
+  "lufs_after": -30.0,
+  "max_reduction_db": -0.0,
+  "peak_db": -7.8
+ },
+ "missing": []
+}

@@ -27,17 +27,18 @@ extends RefCounted
 ##   keep_weight(x, z)      1 inside the kept core, fading to 0 over KEEP_FALL
 
 const STEP := 2.0
-## the grid covers BOUNDS + 12 m (BOUNDS x -370..370, z -150..398); the ring covers OUTER on a
-## 4 m lattice that the grid's outer rows land on (GX0 - RX0 and GZ0 - RZ0 are multiples of 4).
-const GX0 := -382.0
-const GZ0 := -160.0
-const GNX := 383                      ## x -382 .. 382
-const GNZ := 286                      ## z -160 .. 410
+## the grid covers BOUNDS + 12 m (24 Nov, the 1.5x spread: BOUNDS x -555..555, z -241.5..580.5; was x -370..370, z -150..398);
+## the ring covers OUTER (x -693..693, z -376.5..721.5) on a 4 m lattice that the grid's outer rows land on (GX0 - RX0 and
+## GZ0 - RZ0 are multiples of 4).
+const GX0 := -568.0
+const GZ0 := -256.0
+const GNX := 569                      ## x -568 .. 568
+const GNZ := 427                      ## z -256 .. 596
 const RSTEP := 4.0
-const RX0 := -462.0
-const RZ0 := -240.0
-const RNX := 232                      ## x -462 .. 462
-const RNZ := 184                      ## z -240 .. 492
+const RX0 := -696.0
+const RZ0 := -380.0
+const RNX := 349                      ## x -696 .. 696
+const RNZ := 277                      ## z -380 .. 724
 const KEEP_FALL := 15.0
 const WATER_Y := -0.9
 const POOL_DEPTH := 0.55
@@ -865,6 +866,7 @@ static func _pools(zone: Node3D, d: Array) -> int:
 	mi.mesh = m
 	mi.material_override = load(WATER_MAT)
 	preload("res://core/world/realm/water_tint.gd").apply(mi.material_override)      # each region's water colour
+	preload("res://core/world/realm/water_flow.gd").apply(mi.material_override)      # the Sorrow's flow map (needs _water set: the width probes)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var box := m.get_aabb()                    # a sheet has no thickness: grow it so a glance along it stays in frame
 	box.position.y -= 3.0

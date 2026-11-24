@@ -65,6 +65,11 @@ const _PLACE_FRAMES := [
 	[Vector2(72.0, 204.0), 34.0, Vector2.INF], [Vector2(-206.0, 148.0), 54.0, Vector2.INF], [Vector2(-127.0, -104.0), 54.0, Vector2.INF],
 	[Vector2(-86.0, -24.0), 62.0, Vector2.INF], [Vector2(214.0, -132.0), 50.0, Vector2.INF], [Vector2(242.0, 6.0), 22.0, Vector2.INF],
 	[Vector2(-9.0, 169.0), 72.0, Vector2(-46.0, 228.0)],
+	[Vector2(-196.0, 74.0), 55.0, Vector2(-294.0, 94.5)], [Vector2(218.0, 98.0), 28.0, Vector2(327.0, 130.5)],
+	[Vector2(225.0, 160.0), 48.0, Vector2(331.0, 227.5)], [Vector2(-72.0, 52.0), 28.0, Vector2.INF],
+	[Vector2(-316.0, 302.0), 50.0, Vector2(-474.0, 436.5)], [Vector2(-146.0, 292.0), 55.0, Vector2(-219.0, 421.5)],
+	[Vector2(318.5, 55.5), 60.0, Vector2(477.75, 66.75)], [Vector2(-207.0, -18.0), 45.0, Vector2(-310.5, -43.5)],
+	[Vector2(178.0, 146.0), 40.0, Vector2.INF],
 ]
 
 
@@ -80,6 +85,8 @@ static func _frames() -> Array:
 		return _fr
 	var eg_old := Vector2(310.0, -60.0)                   # the endgame's middle (the rift, the threshold, the crossing, the summit)
 	_fr = [
+		# the endgame first: a later frame wins where frames overlap, and the endgame's wide frame covered the old Spire's bluff
+		[eg_old, eg_old + (Endgame.O2 - ENDGAME_OLD_O2), 112.0, 24.0],             # the endgame, moved whole with Endgame.O
 		[PIVOT, PIVOT, 40.0, 26.0],                         # Hearthward's ground as it was (its basin; placement's own frame is 30 m)
 		[Vector2(72.0, 204.0), Vector2.INF, 34.0, 18.0],    # the Well of Echoes: its rim, descent and slabs fit its sinkhole
 		[Vector2(-206.0, 148.0), Vector2.INF, 54.0, 16.0],  # the siege lines round the fallen Hierarch (banks, ditches, palisade)
@@ -88,7 +95,16 @@ static func _frames() -> Array:
 		[Vector2(214.0, -132.0), Vector2.INF, 50.0, 16.0],  # the Anchorhold's terrace cut into the Crowns
 		[Vector2(242.0, 6.0), Vector2.INF, 22.0, 14.0],     # the Lamplighters' Spire's bluff
 		[Vector2(-9.0, 169.0) , Vector2(-9.0, 169.0) + oss_delta(), 72.0, 16.0],   # the Ossuary's pit and lips (moves with its frame)
-		[eg_old, eg_old + (Endgame.O2 - ENDGAME_OLD_O2), 112.0, 24.0],             # the endgame, moved whole with Endgame.O
+		# the towns the sweep moved rigidly (docs/world_aaa/spread_log.md): their buildings stand on their own old ground
+		[Vector2(-196.0, 74.0), Vector2(-294.0, 94.5), 55.0, 16.0],       # Weirford (its weir, bridge and mill on the Sorrow)
+		[Vector2(218.0, 98.0), Vector2(327.0, 130.5), 28.0, 12.0],        # the Saltmarket hamlet
+		[Vector2(225.0, 160.0), Vector2(331.0, 227.5), 48.0, 14.0],       # the Salt-Works
+		[Vector2(-72.0, 52.0), Vector2.INF, 28.0, 12.0],                  # the Chapel of the First Kindling
+		[Vector2(-316.0, 302.0), Vector2(-474.0, 436.5), 50.0, 16.0],     # Reedholm
+		[Vector2(-146.0, 292.0), Vector2(-219.0, 421.5), 55.0, 16.0],     # Fallowmere
+		[Vector2(318.5, 55.5), Vector2(477.75, 66.75), 60.0, 16.0],       # Lastlight
+		[Vector2(-207.0, -18.0), Vector2(-310.5, -43.5), 45.0, 14.0],     # the Upward Falls
+		[Vector2(178.0, 146.0), Vector2.INF, 40.0, 14.0],                 # the Star Crater
 	]
 	for f: Array in _fr:
 		if f[1] == Vector2.INF:
@@ -103,20 +119,55 @@ static func _land(kind: int, x: float, z: float, h: float, river: bool) -> float
 	var p := Vector2(x, z)
 	var q := unsp2(p)
 	var v := _land_q(kind, q, h, river)
-	for f: Array in _frames():
+	# the frames over p, eased in shallowest first so the one p stands deepest in (its distance over its reach) is laid last and
+	# wins: the Spire inside the endgame's wide frame, the Salt-Works beside the Star Crater (most points: none; a few: two)
+	var fs := _frames()
+	var i1 := -1
+	var k1 := 0.0
+	var rest = null                                   # [key, index] past the first hit, made only where frames overlap
+	for i in fs.size():
+		var f: Array = fs[i]
 		var d := p.distance_to(f[1])
-		var r: float = f[2]
-		var b: float = f[3]
-		if d >= r + b:
+		if d >= float(f[2]) + float(f[3]):
 			continue
-		var w := 1.0 - smoothstep(r, r + b, d)
-		var ql: Vector2 = (f[0] as Vector2) + (p - (f[1] as Vector2))
-		var vl := _land_q(kind, ql, h, river)
-		if is_nan(v) or is_nan(vl):
-			v = vl if w >= 0.5 else v
+		var k := d / (float(f[2]) + float(f[3]))
+		if i1 < 0:
+			i1 = i
+			k1 = k
 		else:
-			v = lerpf(v, vl, w)
+			if rest == null:
+				rest = [[k1, i1]]
+			rest.append([k, i])
+	if i1 < 0:
+		pass
+	elif rest == null:
+		v = _land_frame(kind, fs[i1], p, v, h, river)
+	else:
+		rest.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) > float(b[0]))
+		for e: Array in rest:
+			v = _land_frame(kind, fs[int(e[1])], p, v, h, river)
+	# the signature landmarks (docs/world_aaa/landmarks.md): the Falling Mountain, its pool and the Sorrow's new head down to the
+	# old one, the Drowned Tower's isle, the Moonbridge's crest; local shapes in real coordinates, nothing beyond their discs
+	match kind:
+		3:
+			v = LandmarkSites.head_shape(x, z, LandmarkSites.landmark_shape(x, z, v))
+		4:
+			if LandmarkSites.head_dist(p) < LandmarkSites.HEAD_HALF_W + 2.0:
+				v = maxf(v, 1.0 - smoothstep(LandmarkSites.HEAD_HALF_W - 1.0, LandmarkSites.HEAD_HALF_W + 2.0, LandmarkSites.head_dist(p)))
+		5:
+			if LandmarkSites.head_dist(p) < LandmarkSites.HEAD_HALF_W + 16.0 or p.distance_to(LandmarkSites.POOL_C) < 14.0:
+				v = RIVER_L0 if is_nan(v) else maxf(v, RIVER_L0)
 	return v
+
+
+## One frame's own ground eased into v at p: inside its radius it is the old ground round the old centre, over the blend a lerp.
+static func _land_frame(kind: int, f: Array, p: Vector2, v: float, h: float, river: bool) -> float:
+	var r: float = f[2]
+	var w := 1.0 - smoothstep(r, r + float(f[3]), p.distance_to(f[1]))
+	var vl := _land_q(kind, (f[0] as Vector2) + (p - (f[1] as Vector2)), h, river)
+	if is_nan(v) or is_nan(vl):
+		return vl if w >= 0.5 else v
+	return lerpf(v, vl, w)
 
 
 static func _land_q(kind: int, q: Vector2, h: float, river: bool) -> float:
@@ -280,19 +331,20 @@ const REGIONS := [
 	{"id": "well", "name": "The Well of Echoes", "c": Vector2(108.0, 289.5), "r": 30.0, "biome": "crag", "tier": 2,
 		"purpose": "an open sinkhole about 40 m across and 24 m deep, a waterfall into it, a ledge path down to a pool and a cave",
 		"lore": "Drop a stone and count. Nobody has ever counted to the end of the echoes."},
-] + RealmReaches.REGIONS
+] + RealmReaches.REGIONS + LandmarkSites.REGIONS     # (the signature landmarks: docs/world_aaa/landmarks.md)
 
 ## the Sorrow (West Marches): the river's centreline from the Crowns to the south edge, with the
 ## bed's half width. RealmLand carves the channel and the water stands in it in stepped reaches (the
 ## weir at Weirford is one step); the road crosses on a bridge at the weir. The Foundation agent owns it.
-const RIVER := {"w": 9.0, "pts": [Vector2(-318.0, -100.5), Vector2(-312.0, -76.5), Vector2(-306.0, -61.5),
+const RIVER := {"w": 9.0, "pts": LandmarkSites.RIVER_HEAD + [Vector2(-318.0, -100.5), Vector2(-312.0, -76.5),       # (24 Nov: the Sorrow falls from the Falling Mountain: its head runs down from the plunge pool)
+	 Vector2(-306.0, -61.5),
 	Vector2(-321.0, -1.5), Vector2(-306.0, 66.5), Vector2(-303.0, 80.5), Vector2(-320.0, 104.5), Vector2(-343.0, 167.5), Vector2(-353.0, 197.5),
 	Vector2(-381.0, 253.5), Vector2(-381.0, 343.5)] + RealmReaches.RIVER_ON}
 ## It rises from a spring west of weir_track's end, keeps west of every slot, crosses the road once at Weirford
 ## (z~64) and runs on through the Reedmere to the south edge. Water stands in reaches: RIVER_L0 at the head, falling
 ## by RIVER_STEPS = [z, drop] (the weir at z 60 drops 0.5 m; the lowest reach, -0.5, keeps its banks above the flora's water line). The bed is RIVER_DEPTH under the surface.
 const RIVER_L0 := 0.6
-const RIVER_STEPS := [[-37.5, 0.2], [28.5, 0.2], [73.5, 0.5], [163.5, 0.1], [238.5, 0.1]]   # (z spread 1.5x about z 33)
+const RIVER_STEPS := [[-37.5, 0.2], [28.5, 0.2], [80.5, 0.5], [163.5, 0.1], [238.5, 0.1]]   # (z spread 1.5x about z 33)
 const RIVER_DEPTH := 1.35
 ## Stillwater's lake (East Marches): an elliptical basin, its surface, and the Spire's bluff.
 const LAKE_C := Vector2(309.0, -10.5)
@@ -414,6 +466,14 @@ const SLOTS := {
 	"greyfell": RealmReaches.SLOTS.greyfell, "lanternwood": RealmReaches.SLOTS.lanternwood, "kingsbarrows": RealmReaches.SLOTS.kingsbarrows,
 	"reedmere": RealmReaches.SLOTS.reedmere, "fallow": RealmReaches.SLOTS.fallow, "arches": RealmReaches.SLOTS.arches, "southwood": RealmReaches.SLOTS.southwood,
 	"bellfall": RealmReaches.SLOTS.bellfall, "lastlight": RealmReaches.SLOTS.lastlight, "nave": RealmReaches.SLOTS.nave, "cairns": RealmReaches.SLOTS.cairns,
+	# --- the signature landmarks (docs/world_aaa/landmarks.md; LandmarkSites, which builds them) ---
+	"fallmtn": [
+		{"kind": "poi", "at": Vector2(-350.0, -152.0), "note": "the plunge pool: the fall, the hermit's camp on its west bank, the ledge path's foot"},
+		{"kind": "poi", "at": Vector2(-358.0, -190.0), "note": "the lookout cave behind the fall (shrine, chest), 33 m up"}],
+	"drowned_tower": [
+		{"kind": "poi_wet", "at": Vector2(322.0, -2.0), "note": "the Drowned Tower on its island: the door, the spiral stair, the lit room"}],
+	"moonbridge": [
+		{"kind": "poi", "at": Vector2(0.0, 326.0), "note": "the Moonbridge's foot: the ring of standing stones under the arch, the stair up its back"}],
 }
 
 ## The walked network: polylines (xz) with a half width. RealmLand carves/levels them and keeps
@@ -623,7 +683,7 @@ static func prepare() -> void:
 
 ## Nearest point on the river's centreline: Vector3(distance, z of that point, arc length). INF away.
 static func river_near(x: float, z: float) -> Vector3:
-	if x > -164.0 or x < -382.0:
+	if x > -235.0 or x < -585.0:                   # (the spread river: its head at the Falling Mountain to the south edge)
 		return Vector3(INF, 0.0, 0.0)
 	if _rv.is_empty():
 		prepare()

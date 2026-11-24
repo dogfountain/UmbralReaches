@@ -62,7 +62,7 @@ const QUESTS := {
 		"where": "Ebba Sallow, at the punt slip in Reedholm",
 		"text": "Reedholm burns reed-oil, and the meres have stopped giving it. Ebba has heard what the Lanternwood grows instead: caps that glow a cold steady blue and want nothing but the dark. A punt with one in its bow would be seen from the far bank and would never need filling. Wick walks the ring where they grow, a thing that has been feeding on them nine winters, and it does not share.",
 		"steps": [
-			{"kind": "slay", "of": 1, "rares": ["lamp_wick"], "at": Vector2(-495.0, -26.5), "label": "Wick, the Lamp-Grown",
+			{"kind": "slay", "of": 1, "rares": ["lamp_wick"], "at": Vector2(-432.0, -40.5), "label": "Wick, the Lamp-Grown",
 				"text": "Put down Wick, the Lamp-Grown, on its round of the ring of giant caps"},
 			{"kind": "gather", "of": 3, "text": "Cut three cold caps from the lesser growth round the ring ({n}/{of})"},
 			{"kind": "place", "text": "Hang the caps in the bow of Ebba's punt at the slip in Reedholm"},
@@ -94,7 +94,7 @@ const QUESTS := {
 					{"at": 28.0, "kinds": ["crawler"], "n": 1, "say": "Something long comes down the channel between the stones."}],
 				"held": "The fourth stone has its bird, for the length of a breath. Something in the south reeds lets out a long breath, and begins to walk.", "away": "Go back to the stones. The fourth bird comes to whoever waits.",
 				"text": "Wait at the stones for the fourth bird, and keep what the waiting wakes off the ring ({t} s)"},
-			{"kind": "slay", "of": 1, "rares": ["heron_wife"], "at": Vector2(-450.0, 541.5), "label": "The Heron-Wife",
+			{"kind": "slay", "of": 1, "rares": ["heron_wife"], "at": Vector2(-496.0, 535.5), "label": "The Heron-Wife",
 				"text": "Put down the Heron-Wife, who left the fourth stone and walks the south reeds"},
 			{"kind": "place", "text": "Lay the fourth heron's oar where it belongs: on Tam's stone, or in Hodge's hands"},
 			{"kind": "turnin", "who": "hobb", "text": "Tell Hodge the fourth heron is back on its stone"},

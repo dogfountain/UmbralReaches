@@ -1,0 +1,28 @@
+{
+ "id": "region_heights",
+ "title": "The Heights",
+ "key": "Bb",
+ "mode": "lydian",
+ "bpm": 62,
+ "beats_per_bar": 4,
+ "bars": 28,
+ "bar_sec": 3.871,
+ "seconds": 108.39,
+ "loop": false,
+ "role": "region",
+ "stems": {
+  "main": "region"
+ },
+ "notes": 35,
+ "files": {
+  "main": "main.ogg"
+ },
+ "master": {
+  "lufs_before": -14.63,
+  "gain_db": -16.37,
+  "lufs_after": -30.87,
+  "max_reduction_db": -0.0,
+  "peak_db": -16.19
+ },
+ "missing": []
+}

@@ -101,35 +101,36 @@ static func _specs() -> Array[Dictionary]:
 	# the deck is a slab sitting on the river (its underside is a hand over the water): the arches' flanks
 	# are where a light can burn, reflected in the Sorrow and found from the deck above
 	# (the scale pilot's bridge is wider: Pilot.xz carries each point out to its flank; the west bank's post stands clear of the bigger mill)
-	for xs: float in [-213.0, -203.0]:
-		var an := Pilot.xz(Vector2(xs, 62.0))
-		var as2 := Pilot.xz(Vector2(xs, 69.6))
-		out.append(_s("wf_arch_n_%d" % int(-xs), "niche", an.x, an.y, {"mode": "wall", "y": 0.1, "dir": Vector2(0, 1), "light": false}))
-		out.append(_s("wf_arch_s_%d" % int(-xs), "niche", as2.x, as2.y, {"mode": "wall", "y": 0.1, "dir": Vector2(0, -1), "light": false}))
+	for xs: float in [-311.0, -301.0]:                  # (the spread: Weirford moved rigidly -98 / +20.5; the ids keep the old x)
+		var an := Pilot.xz(Vector2(xs, 82.5))
+		var as2 := Pilot.xz(Vector2(xs, 90.1))
+		out.append(_s("wf_arch_n_%d" % int(-xs - 98.0), "niche", an.x, an.y, {"mode": "wall", "y": 0.1, "dir": Vector2(0, 1), "light": false}))
+		out.append(_s("wf_arch_s_%d" % int(-xs - 98.0), "niche", as2.x, as2.y, {"mode": "wall", "y": 0.1, "dir": Vector2(0, -1), "light": false}))
 	var bw := Vector2(-310.4, 80.7) if Pilot.on() else Vector2(-317.4, 81.7)
 	out.append(_s("wf_bank_w", "post", bw.x, bw.y, {"face": 0.0}))
-	out.append(_s("wf_bank_e", "post", -196.6, 59.0, {"face": PI}))
+	out.append(_s("wf_bank_e", "post", -294.6, 79.5, {"face": PI}))
 	# --- the Sorrow's ford and the Siege Lines' palisade gate -------------------------------------------------------
-	out.append(_s("sr_ford_post", "post", -197.6, -24.0, {"face": "road"}))
-	out.append(_s("sg_gate_w", "post", -210.6, 113.0, {"face": "road"}))
-	out.append(_s("sg_gate_e", "post", -201.6, 113.0, {"face": "road"}))
+	out.append(_s("sr_ford_post", "post", -301.1, -49.5, {"face": "road"}))
+	out.append(_s("sg_gate_w", "post", -313.6, 170.5, {"face": "road"}))
+	out.append(_s("sg_gate_e", "post", -304.6, 170.5, {"face": "road"}))
 	# --- the Pilgrims' Road: roadside shrines, waystones, cairns, posts ----------------------------------------
-	out.append(_s("rd_shrine_a", "niche", -37.4, 64.2, {"free": true, "face": "road", "light": false}))
-	out.append(_s("rd_shrine_b", "niche", -30.4, 62.6, {"free": true, "face": "road", "light": false}))
-	for w: Array in [["rd_way_12", -88.0, 58.0], ["rd_way_9", -56.0, 63.0], ["rd_way_e8", 64.0, 59.0], ["rd_way_e11", 88.0, 68.0]]:
+	out.append(_s("rd_shrine_a", "niche", -56.1, 79.8, {"free": true, "face": "road", "light": false}))
+	out.append(_s("rd_shrine_b", "niche", -45.6, 77.4, {"free": true, "face": "road", "light": false}))
+	for w: Array in [["rd_way_12", -124.0, 67.5], ["rd_way_9", -92.0, 72.5], ["rd_way_e8", 96.0, 72.0], ["rd_way_e11", 132.0, 85.5]]:
 		out.append(_s(String(w[0]), "niche", float(w[1]), float(w[2]), {"free": true, "face": "road", "shift": 2.4, "light": false}))
-	for c: Array in [["rd_cairn_92", -91.0, 67.0], ["rd_cairn_34", -34.0, 50.0], ["rd_cairn_70", 71.0, 56.0]]:
+	for c: Array in [["rd_cairn_92", -127.0, 76.5], ["rd_cairn_34", -51.0, 58.5], ["rd_cairn_70", 106.5, 67.5]]:
 		out.append(_s(String(c[0]), "niche", float(c[1]), float(c[2]), {"free": true, "face": "road", "shift": 1.2, "light": false}))
 	# standing lanterns along the road where it has none (the old posts: _road_lanterns)
-	for p: Array in [[-246.0, 1.0], [-176.0, -1.0], [-132.0, 1.0], [-110.0, -1.0], [112.0, 1.0], [134.0, -1.0], [170.0, 1.0], [244.0, -1.0]]:
+	# [x along the road, side, the id's number: where it stood before the spread, so a save's lit posts stay lit]
+	for p: Array in [[-349.5, 1.0, -246], [-279.5, -1.0, -176], [-175.0, 1.0, -132], [-153.0, -1.0, -110], [168.0, 1.0, 112], [201.0, -1.0, 134], [255.0, 1.0, 170], [365.0, -1.0, 244]]:
 		var at: Vector2 = Road.beside(float(p[0]), float(p[1]), 3.4)
-		out.append(_s("rd_post_%d" % int(p[0]), "post", at.x, at.y, {"face": "road"}))
+		out.append(_s("rd_post_%d" % int(p[2]), "post", at.x, at.y, {"face": "road"}))
 	# --- the moor's cairns ----------------------------------------------------------------------------------------
-	for c: Array in [["moor_cairn_0", 131.0, 48.0], ["moor_cairn_2", 136.0, -5.0], ["moor_cairn_4", 132.0, -55.0]]:
+	for c: Array in [["moor_cairn_0", 196.5, 55.5], ["moor_cairn_2", 204.0, -24.0], ["moor_cairn_4", 198.0, -99.0]]:
 		out.append(_s(String(c[0]), "niche", float(c[1]), float(c[2]), {"free": true, "face": "road", "shift": 1.2, "light": false}))
 	# --- Stillwater's shore ------------------------------------------------------------------------------------------
-	out.append(_s("sw_shore_a", "post", 207.0, 47.0, {"face": "road"}))
-	out.append(_s("sw_shore_b", "post", 232.0, 34.0, {"face": "road"}))
+	out.append(_s("sw_shore_a", "post", 310.5, 54.0, {"face": "road"}))
+	out.append(_s("sw_shore_b", "post", 348.0, 34.5, {"face": "road"}))
 	# --- the towns --- Reedholm's jetty, Fallowmere's porches, Lastlight's gates (reach_towns.gd lamps())
 	if not Towns.off():
 		for s: Dictionary in Towns.lamps():

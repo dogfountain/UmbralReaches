@@ -106,6 +106,7 @@ func _ready() -> void:
 	BellVoice.warm()                              # the one small bell, rendered on a worker thread
 	add_child((load("res://core/story/kindle_bells.gd") as GDScript).new())      # the fires ring a rising phrase
 	add_child((load("res://core/story/aurel_voice.gd") as GDScript).new())       # the Hierarch, through the night
+	add_child(CineTriggers.new())                                                 # the first fire and the summit as scenes (core/cine)
 	add_child((load("res://core/world/realm/lore/story_readables.gd") as GDScript).new())     # the story's readables, put in the world as the wanderer nears
 	add_child((load("res://core/life/village/village_barks.gd") as GDScript).new())              # what the people say about what you did, and to each other
 	add_child((load("res://core/story/wanderer_voice.gd") as GDScript).new())                     # the first cast of each spell, in one line
@@ -258,12 +259,15 @@ func talk(conv_id: String, npc: Node3D = null, player: Node3D = null) -> bool:
 		_npc.set("attend", _player)
 	var c: Dictionary = DialogueDB.CONV[conv_id]
 	ui.open(String(c.name), c.get("portrait", {}))
+	if is_instance_valid(_npc):             # the two framed in shot / reverse-shot (core/cine/talk_frame.gd); null in a tight room or with cinematics off
+		_frame = TalkFrame.begin(self, _player if is_instance_valid(_player) else get_tree().get_first_node_in_group(Groups.PLAYER) as Node3D, _npc, ui)
 	ui.set_voice(Voice.for_node(_npc) if _npc else {}, String(c.name))   # each NPC speaks in his own voice
 	ui.call("set_mood", QuestBook.att(conv_id))
 	_show(start)
 	return true
 
 
+var _frame: TalkFrame                ## the conversation's camera, while one is framed
 var _syn := {}                    ## a line made on the spot (a failed payment), shown as node "#syn"
 var _shop_after := ""
 
@@ -290,6 +294,8 @@ func _show(node_id: String) -> void:
 		labels.append(QuestBook.label(String(ch.text), String(ch.get("do", ""))))
 		marks.append(QuestBook.task_mark(ch))
 	ui.set_meta("choices", choices)
+	if is_instance_valid(_frame):
+		_frame.line(choices.size())
 	ui.call("set_mood", QuestBook.att(_conv))
 	ui.line(String(n.get("who", (DialogueDB.CONV[_conv] as Dictionary).name)), DialogueDB.text_of(n, ws), labels, marks)
 	_speaking(true)
@@ -343,6 +349,9 @@ func _on_chosen(i: int) -> void:
 func _end() -> void:
 	var was := _conv
 	_conv = ""
+	if is_instance_valid(_frame):
+		_frame.end()                        # the lens goes home on its own spring while the box closes
+	_frame = null
 	_speaking(false)
 	if is_instance_valid(_npc) and "attend" in _npc:
 		_npc.set("attend", null)
@@ -363,13 +372,11 @@ func _end() -> void:
 		open_shop.call_deferred(who)
 	if was == "keep" and flag("ending_told") and not flag("ending_card"):
 		set_flag("ending_card")
-		Events.zone_entered.emit("THE DOOR IS SHUT", "Hearthward keeps its fire")
-		if not flag("credits_seen"):
-			set_flag("credits_seen")
-			get_tree().create_timer(9.0, true, true).timeout.connect(func() -> void:
-				var np := NightPanel.panel(get_tree())
-				if np != null:
-					np.show_credits())
+		var night := Cine.play(self, "ending_door")          # the keep's last night as a scene (core/cine); its card follows it
+		if night != null:
+			night.finished.connect(func(_skipped: bool) -> void: _ending_card())
+		else:
+			_ending_card()
 	# r36 Act III: the epilogue's card, by what was done with the latch
 	elif was == "keep" and flag("epilogue_told") and not flag("epilogue_card"):
 		set_flag("epilogue_card")
@@ -380,6 +387,16 @@ func _end() -> void:
 				Events.zone_entered.emit("THE DOOR IS GONE", "Only the sky, and the fire under it")
 			_:
 				Events.zone_entered.emit("THE DOOR IS ON THE LATCH", "The ones above may come home")
+
+
+func _ending_card() -> void:
+	Events.zone_entered.emit("THE DOOR IS SHUT", "Hearthward keeps its fire")
+	if not flag("credits_seen"):
+		set_flag("credits_seen")
+		get_tree().create_timer(9.0, true, true).timeout.connect(func() -> void:
+			var np := NightPanel.panel(get_tree())
+			if np != null:
+				np.show_credits())
 
 
 func _on_closed() -> void:
@@ -586,6 +603,12 @@ func _ending() -> void:
 		return
 	set_flag("ending_seen")
 	Profile.note_ending()                         # the profile remembers: a later New Game opens as the second night
+	var sky := Cine.play(self, "ending_sky")      # the scene carries the three lines and the one bell (core/cine/cine_lib_story.gd)
+	if sky != null:
+		sky.finished.connect(func(skipped: bool) -> void:
+			if skipped and is_instance_valid(ui):
+				ui.narrate(DialogueDB.ENDING))    # (a skip ran the bell, a `must` cue; the words are still owed)
+		return
 	ui.narrate([DialogueDB.ENDING[0]])
 	_end_step = 1
 	_end_t = 0.0

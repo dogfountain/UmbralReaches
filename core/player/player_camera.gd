@@ -100,11 +100,55 @@ func _cam_frame(delta: float) -> void:
 	if absf(player._cam.fov - fov) > 0.0001:
 		player._cam.fov = fov
 	_cam_roll = lerpf(_cam_roll, _roll_want, 1.0 - exp(-5.0 * delta))
-	player._cam.rotation.z = _cam_roll
+	# the blow's kick: a damped spring on pitch and roll, so a hit lands, overshoots a hair and settles
+	if _imp_p != 0.0 or _imp_pv != 0.0 or _imp_r != 0.0 or _imp_rv != 0.0:
+		var h := minf(delta, 0.033)
+		_imp_pv += (-IMP_W * IMP_W * _imp_p - 2.0 * IMP_Z * IMP_W * _imp_pv) * h
+		_imp_p += _imp_pv * h
+		_imp_rv += (-IMP_W * IMP_W * _imp_r - 2.0 * IMP_Z * IMP_W * _imp_rv) * h
+		_imp_r += _imp_rv * h
+		if absf(_imp_p) + absf(_imp_pv) + absf(_imp_r) + absf(_imp_rv) < 0.0004:
+			_imp_p = 0.0
+			_imp_pv = 0.0
+			_imp_r = 0.0
+			_imp_rv = 0.0
+	player._cam.rotation.z = _cam_roll + _imp_r
 	player._land_dip = lerpf(player._land_dip, _land_dip_want, snap)
 	_land_dip_want = move_toward(_land_dip_want, 0.0, delta * 3.0)
 	player._shake = lerpf(player._shake, _shake_want, snap)
+	player._shake += _imp_p
 	_shake_want = move_toward(_shake_want, 0.0, delta * 0.12)   # ~0.15 s for a full kick
+
+
+const IMP_W := 24.0                      ## rad/s: the kick spring's pace (about 4 Hz), settled in ~0.3 s
+const IMP_Z := 0.5                       ## its damping ratio: one soft overshoot
+var _imp_p := 0.0                        ## the blow's pitch offset (rad) and its speed
+var _imp_pv := 0.0
+var _imp_r := 0.0                        ## its roll offset (rad) and its speed
+var _imp_rv := 0.0
+
+
+## A blow's kick along `dir` (world, the way it travelled), strength 0..1 (the caller has scaled it by
+## Settings.impact_scale). A blow from the right rolls the view left and shoves it forward; the old shake
+## still rides on top. Direction-less (Vector3.ZERO) is a plain downward thump.
+func kick_dir(amount: float, dir: Vector3) -> void:
+	var a := clampf(amount, 0.0, 1.5) * Access.shake()
+	if a <= 0.0:
+		return
+	kick(a)
+	var fwd := Basis(Vector3.UP, player._yaw) * Vector3.FORWARD
+	var right := Basis(Vector3.UP, player._yaw) * Vector3.RIGHT
+	var f := 0.0
+	var r := 0.0
+	if dir.length_squared() > 0.0001:
+		var d := dir.normalized()
+		f = d.dot(fwd)                           # away from the camera: the view dips as the blow goes in
+		r = d.dot(right)
+	var pitch_v := -(0.35 + 0.45 * maxf(f, 0.0) - 0.25 * minf(f, 0.0)) * a * deg_to_rad(1.6) * IMP_W
+	_imp_pv += pitch_v
+	_imp_rv += -r * a * deg_to_rad(1.4) * IMP_W
+	_imp_p = clampf(_imp_p, -0.06, 0.06)
+	_imp_r = clampf(_imp_r, -0.06, 0.06)
 
 
 ## Camera punch, 0..1. Rides the existing land-dip pitch channel.
