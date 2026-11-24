@@ -146,6 +146,23 @@ delay is a tween on the Shade (freed with it); no signal is left connected.
 - The Eye bones do not deform: the eyes ride the Head bone.
 - Readouts must run before any NLA track exists (a track drives the pose and the numbers are garbage).
 
-## Review captures
+## Review captures (25 Nov)
 
-(listed when taken)
+Blender (Cycles CPU, night look; `--stage review --which turntable|close|poses|clips`, shots/aaa/shade/, not committed):
+- turntable_night.png (6 angles): the hooded, crowned silhouette with the halo reads at every angle; the mantle's nine tails
+  and moth holes show behind, the hood's tail lies down its back, the arms hang free in front of the swept-back mantle.
+- close_mask.png (from below, as the wanderer sees it): the cracked keel-browed mask deep in the hood's black, two cold
+  eyes in its sockets, violet light in the great crack, the crown's tines round the opening.
+- poses.png (reach, take, recoil, unmake, emerge, chase): every pose reads in silhouette (arms forward; the seize; forearms
+  over the mask; arms flung up; the curled knot; leaning with arms trailing).
+- close_hand.png: four-jointed fingers and dark claws read; the skin detail is in the normal map but the hand is plain at
+  this distance.
+
+Godot (zz/shade_review.tscn through tools/run_capture.sh, 1280x720, 18 frames): born (the rift and the Shade unfolding out
+of it), chase (it looms over the walking wanderer, eyes and halo bright, the cloth rim-lit), reach (arms and fingers out
+over her), unmade (a brazier flares beside her: the shards burst outward, the cloth burns away with violet edges, smoke).
+Headless: `-- --dry` (built, 132 bones, 69 meshes, 23 chains, 7 clips) and `-- --soak` (8 births, nothing grows).
+
+Still owed / not verified: the cloth springs and the wind were not judged in motion (stills only); the Look modifier's
+head turn and the recoil at the edge of light were not captured; the hand close-up and the strips' pale linen are dim;
+in-hood lighting of the jaw and teeth is dark (the eye light is the only light there).
