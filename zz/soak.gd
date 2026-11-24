@@ -308,7 +308,8 @@ func _disk_sample() -> void:
 ## The instances holding a block of the global instance-uniform buffer (each takes 16 vec4 of
 ## rendering/limits/global_shader_variables/buffer_size): past the buffer the engine logs two errors per instance per update
 ## ("Too many instances using shader instance variables"), which wrote GBs of log on 24 Nov. Counted from the tree: every
-## GeometryInstance3D whose override, overlay or surface material's shader declares an `instance uniform`.
+## GeometryInstance3D whose override, overlay or surface material's shader declares an `instance uniform` (a lower bound:
+## StaticDraws' server-side instances and uniforms declared in an include are not seen).
 var _iu_cache := {}
 
 
@@ -322,6 +323,10 @@ func _inst_uniforms() -> void:
 			var mi := gi as MeshInstance3D
 			for s in mi.mesh.get_surface_count():
 				mats.append(mi.get_surface_override_material(s) if mi.get_surface_override_material(s) != null else mi.mesh.surface_get_material(s))
+		elif gi is MultiMeshInstance3D and (gi as MultiMeshInstance3D).multimesh != null and (gi as MultiMeshInstance3D).multimesh.mesh != null:
+			var mm := (gi as MultiMeshInstance3D).multimesh.mesh
+			for s in mm.get_surface_count():
+				mats.append(mm.surface_get_material(s))
 		for m: Variant in mats:
 			if m is ShaderMaterial and (m as ShaderMaterial).shader != null:
 				var sh := (m as ShaderMaterial).shader
