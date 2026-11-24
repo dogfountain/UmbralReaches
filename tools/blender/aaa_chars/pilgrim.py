@@ -58,6 +58,18 @@ def gear(K, P):
             tgt = prof(math.atan2(v.co.x, -(v.co.y - cy)), 0.012)
             tgt.z = v.co.z
             v.co = v.co.lerp(tgt, 0.85 * k)
+    # a slit up the front from the hem to above the knee: two panels, each carried by its own leg (after_bind)
+    import bmesh
+    kz = J["l-knee"].z + 0.08
+    bm = bmesh.new()
+    bm.from_mesh(robe.data)
+    cut = [f for f in bm.faces if (lambda c: c.z < kz - 0.02 * (1.0 - abs(math.atan2(c.x, -(c.y - cy))) / 0.08) and
+                                   abs(math.atan2(c.x, -(c.y - cy))) < 0.075 + 0.02 * max(0.0, (kz - c.z) / kz))(f.calc_center_median())]
+    bmesh.ops.delete(bm, geom=cut, context="FACES")
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
+    bm.to_mesh(robe.data)
+    bm.free()
+    robe["front_cy"] = cy
     K.relax_edges(P + "_Robe")
     M.assign(robe, "worn_cloth", HABIT)
     K.rope_belt(P + "_Belt", P, waist, strands=3, thick=0.0055, slack=0.012)
@@ -129,12 +141,23 @@ def _skirt_to_hips(K, P):
     waist = J["pelvis"].z + 0.17
     o = bpy.data.objects[P + "_Robe"]
     g = o.vertex_groups.get("Hips") or o.vertex_groups.new(name="Hips")
+    cy = float(o.get("front_cy", J["pelvis"].y))
+    kz = J["l-knee"].z + 0.08
     for v in o.data.vertices:
         if v.co.z >= waist:
             continue
         t = min(1.0, (waist - v.co.z) / 0.12)
         k = t * (0.7 - 0.3 * (1.0 - v.co.z / waist))
         ws = {o.vertex_groups[e.group].name: e.weight for e in v.groups}
+        front = max(0.0, min(1.0, (cy - v.co.y) / 0.08))          # the front panels: carried by the leg on their side
+        if front > 0.0:
+            k *= 1.0 - 0.75 * front * min(1.0, max(0.0, (waist - 0.1 - v.co.z) / 0.25))
+            other = "Right" if v.co.x > 0 else "Left"
+            if v.co.z < kz + 0.15:
+                for nm in list(ws):
+                    if nm.startswith(other):
+                        ws[nm] *= 1.0 - front
+                        o.vertex_groups[nm].add([v.index], ws[nm], "REPLACE")
         tot = sum(ws.values()) or 1.0
         for nm, w in ws.items():
             o.vertex_groups[nm].add([v.index], w / tot * (1.0 - k), "REPLACE")
