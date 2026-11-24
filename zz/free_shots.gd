@@ -27,6 +27,8 @@ var kindled := false
 var vars: Array = []              ## --var=dress:0|1:skip:n per view (in order): Dress_* nodes shown, realm_ground dbg_skip
 var hit := 0.0                    ## --hit=metres: a hit spark (Vfx.impact, big) goes off that far in front of the camera 3 frames before each shot
 var lamp := false                ## --lamp: a lantern-warm light beside the bell
+var globals := {}                 ## --global=name:value (repeatable): a float shader global held each frame (e.g. wetness:0.9, frost:1)
+var global_from := 0              ## --global-from=n: the globals hold from the n-th view on (0 = all)
 
 
 func _ready() -> void:
@@ -44,6 +46,11 @@ func _ready() -> void:
 			hit = float(a.trim_prefix("--hit="))
 		elif a == "--kindle":
 			kindle = true
+		elif a.begins_with("--global="):
+			var gv := a.trim_prefix("--global=").split(":")
+			globals[gv[0]] = float(gv[1])
+		elif a.begins_with("--global-from="):
+			global_from = int(a.trim_prefix("--global-from="))
 		elif a == "--lamp":
 			lamp = true
 		elif a.begins_with("--bell="):
@@ -107,6 +114,9 @@ func _frame_step(_d: float) -> void:
 		cam.near = 0.08
 		add_child(cam)
 		cam.make_current()
+	if i >= global_from:
+		for gname: String in globals:
+			RenderingServer.global_shader_parameter_set(gname, globals[gname])
 	if i >= 0 and i < views.size():
 		_hold()
 		_apply_var()
