@@ -9,7 +9,6 @@ extends Skill
 const DB := preload("res://core/life/progression/upgrade_db.gd")
 const Aim := preload("res://core/skills/aim.gd")
 const StaffSfx := preload("res://core/vfx/staff_sfx.gd")
-const CastFx := preload("res://core/vfx/cast_fx.gd")
 const Knife := preload("res://core/skills/shade_knife.gd")
 
 const DMG := 0.6
@@ -48,8 +47,7 @@ func cast(book: SkillBook, _charge: float) -> bool:
 	var spread := deg_to_rad(50.0 if r >= 1 else 40.0)
 	# the sweep the blades leave from: a crescent across the body, the flash at the staff head
 	var flat := Vector3(fwd.x, 0.0, fwd.z).normalized() if Vector2(fwd.x, fwd.z).length() > 0.01 else Vector3.FORWARD
-	CastFx.slash(p.global_position + Vector3.UP * 1.1 + flat * 0.9, flat, -1.35, 1.5, 0.42, 2.2, VOID, 0.22, 1.0, 0.6)
-	CastFx.muzzle(from, fwd, VOID, true)
+	KnifeFx.sweep(from, fwd, flat, p.global_position + Vector3.UP * 1.1 + flat * 0.9)
 	StaffSfx.play("swish", from, -2.0, 1.2)
 	p.kick(0.25)
 	thrown = 0
@@ -62,6 +60,8 @@ func cast(book: SkillBook, _charge: float) -> bool:
 		k.seek = 5.0 if r >= 2 else 1.5
 		k.blast = 2.0 if r >= 3 else 0.0
 		k.by = p
+		k.wake = 2 if i == n / 2 else (1 if i % 2 == 0 else 0)
+		k.lead = i % 2 == 0
 		k.position = from + k.dir * 0.3
 		host.add_child(k)
 		thrown += 1
