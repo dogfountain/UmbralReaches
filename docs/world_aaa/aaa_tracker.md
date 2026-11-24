@@ -14,7 +14,7 @@ merged (on master, not yet judged in game), running (an agent owns it), sent bac
 | Mountain with waterfall and the other signature landmarks | landmark Blender wave | queued (land shapes and water merged; models not built) |
 | AAA lighting system, modest cost ("lighting is so important") | rendering and night lighting agent | running |
 | Terrain surfaces (CC0 photoscanned layers, height blending) | terrain surfaces agent | running |
-| Weather: 20+ intense kinds, frequent, impactful; trees and grass sway with it | weather (merged) | merged; intensity judged weak in captures: goes back per kind |
+| Weather: 20+ intense kinds, frequent, impactful; trees and grass sway with it | weather intensity agent | sent back: all 23 captured at peak; most only tint the sky (no rain streaks, snow, funnel, fog, ash, swarms) |
 | Weather transforms the world: snow covers everything, ash scorches, rain floods, prints in snow, mud and puddles, every kind leaves its mark | weather-world agent | running |
 | Skills like Destiny, 5x more realistic | skills (merged) | merged; to judge in captures |
 | Sound rework, new music (ambient was terrible) | sound (merged) + render | merged, score rendered; not yet listened to; AI SFX wait on Luke's Hugging Face login |
