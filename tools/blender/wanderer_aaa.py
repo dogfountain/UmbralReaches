@@ -1456,8 +1456,21 @@ def stage_lods():
     print("WA lods", out)
 
 
+def _prop_rolls():
+    """the Prop_ bones' roll to 0, as the clip library has them: the clips key ABSOLUTE local rotations, so a roll offset of the staff bone (it was
+    55 deg after the grip stage re-aimed the bone) swings the staff in a rotated plane. Roll moves no mesh: the bones' rest matrices are what the
+    glb's inverse binds are computed from."""
+    arm = bpy.data.objects["UmbralHumanoid"]
+    bpy.context.view_layer.objects.active = arm
+    bpy.ops.object.mode_set(mode="EDIT")
+    for n in ("Prop_Staff", "Prop_Orb", "Prop_Lantern"):
+        arm.data.edit_bones[n].roll = 0.0
+    bpy.ops.object.mode_set(mode="OBJECT")
+
+
 def stage_export():
     """Materials on the game meshes and the glb (armature UmbralHumanoid, Cloth_ and Prop_ bones)."""
+    _prop_rolls()
     skin = _game_mat("WA_Skin", "skin", False, emit=False)
     cloth = _game_mat("WA_Cloth", "cloth", True)
     gear = _game_mat("WA_Gear", "gear", True)
