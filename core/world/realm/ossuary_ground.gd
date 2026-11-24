@@ -25,9 +25,9 @@ const GLB := "res://art/models/oss_ground.glb"
 const Beacon := preload("res://core/world/realm/landmark_beacon.gd")
 const Abbey := preload("res://world/areas/ossuary/oss_abbey.gd")
 
-const LANTERN_C := Vector2(-53.0, 142.5)        ## the Lantern of the Dead (RealmLayout.SLOTS "ossuary")
-const SORT_C := Vector2(-72.0, 161.0)           ## the sorting ground on the pit's west rim (its flattest ground)
-const CROSS_C := Vector2(-71.6, 67.0)           ## the Lych Cross, beside the way's head
+const LANTERN_C := Vector2(-90.0, 201.5)        ## the Lantern of the Dead (RealmLayout.SLOTS "ossuary")
+const SORT_C := Vector2(-109.0, 220.0)           ## the sorting ground on the pit's west rim (its flattest ground)
+const CROSS_C := Vector2(-107.6, 76.5)           ## the Lych Cross, beside the way's head
 const HOLLOW := Vector2(45.5, 67.5)             ## the walled hollow way: arc length along lych_way (z ~101 .. ~123; the orchard watch's stakes stand clear of it)
 const WALL_D := 2.15                            ## a niche wall's face from the way's centreline
 const STONES := [14.0, 25.0, 36.0]              ## the coffin stones' arc lengths (before the hollow way; the third by the orchard watch)
@@ -63,7 +63,7 @@ static func reserve(root: Node) -> void:
 	var ly := _ground_med(space, LANTERN_C, 2.4)
 	WorldLanes.register_terrace("poi_oss_lantern", LANTERN_C, 3.2 * LS + 0.5, ly)
 	Flora.tree_clear.append([LANTERN_C, 9.0])
-	var ld := Vector2(-42.0, 134.5) - LANTERN_C                     # the door looks at the way in (the lych gate, south_track)
+	var ld := Vector2(-79.0, 193.5) - LANTERN_C                     # the door looks at the way in (the lych gate, south_track)
 	spots["lantern"] = {"at": Vector3(LANTERN_C.x, ly, LANTERN_C.y), "yaw": atan2(-ld.x, -ld.y)}
 	# the lych gate: on the Lych Way's last stretch, short of south_track and the Pilgrims' Landing's deck, a level
 	# floor under it; its front (the bell's gable, the beam's writing) looks back up the way at the bearers

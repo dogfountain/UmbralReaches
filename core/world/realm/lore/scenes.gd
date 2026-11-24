@@ -17,9 +17,9 @@ const SELF := "res://core/world/realm/lore/scenes.gd"
 
 ## Where each place would like to be (the nearest clear, level ground is searched from there): the
 ## camp in the wood south of the rift's rim, the grave a little deeper, the ring deep in the north.
-const CAMP := Vector2(-46.0, -38.0)
-const GRAVE := Vector2(-56.0, -54.0)
-const RING := Vector2(-90.0, -58.0)
+const CAMP := Vector2(-89.0, -66.5)
+const GRAVE := Vector2(-99.0, -82.5)
+const RING := Vector2(-133.0, -86.5)
 const HENGE_KEEP := 64.0   # the raid floor (RealmLayout.RAIDS henge, r 49.6 since 18 Nov) and its fill skirt
 
 ## Where the ring's ninth stone and its offering stand (site_company reads it), or {} if unplaced.

@@ -8,10 +8,10 @@ extends RefCounted
 const K := preload("res://core/world/realm/west_reach_kit.gd")
 const Wayfinding := preload("res://core/world/realm/realm_wayfinding.gd")
 
-const KEEP_C := Vector2(-318.0, -108.0)           ## RealmReaches.KEEP_C
+const KEEP_C := Vector2(-477.0, -178.5)           ## RealmReaches.KEEP_C
 const PAD_Y := 12.0                                ## the keep's terrace (the crag's top is ~15.8; the hill rises behind it)
 const PAD_R := 26.5
-const SHRINE_C := Vector2(-281.0, -122.0)
+const SHRINE_C := Vector2(-421.5, -199.5)
 const SHRINE_YAW := 0.5
 
 const POIS := {
