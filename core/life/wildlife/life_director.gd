@@ -667,11 +667,11 @@ func _place_bats() -> void:
 		# the Ossuary's gate-hall roof and its chapel spire (nothing lived on the high ground); where it stands now
 		[Vector3(-80.0, 13.6, 234.0), 6.0, 5, 90.0], [Vector3(-8.0, 6.6, 226.0), 5.0, 4, 70.0],
 		# r34 flora: the Founder's Pits' slag heaps, the quarry pit, the mausoleum at the field's top
-		[Vector3(132, RL.height_at(132, -90) + 9.0, -90), 9.0, 6, 90.0], [Vector3(-127, RL.height_at(-127, -104) + 7.0, -104), 10.0, 6, 90.0],
+		[Vector3(198, RL.height_at(198, -151.5) + 9.0, -151.5), 9.0, 6, 90.0], [Vector3(-190.5, RL.height_at(-190.5, -173.5) + 7.0, -173.5), 10.0, 6, 90.0],
 		[Vector3(0, RL.height_at(0, 144.5) + 7.0, 144.5), 6.0, 4, 70.0],
 		# the Anchorholds' cliff, the Well of Echoes' pit, the Fallen Hierarch's broken crown
 		[Vector3(343, RL.height_at(343, -192.5) + 9.0, -192.5), 9.0, 6, 90.0], [Vector3(108.0, -4, 289.5), 11.0, 7, 90.0],
-		[Vector3(-206, RL.height_at(-206, 148) + 24.0, 148), 14.0, 6, 110.0],
+		[Vector3(-309, RL.height_at(-309, 205.5) + 24.0, 205.5), 14.0, 6, 110.0],
 	]
 	var i := 0
 	for s: Array in swarms:

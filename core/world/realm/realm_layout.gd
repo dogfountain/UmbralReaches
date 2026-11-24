@@ -65,6 +65,11 @@ const _PLACE_FRAMES := [
 	[Vector2(72.0, 204.0), 34.0, Vector2.INF], [Vector2(-206.0, 148.0), 54.0, Vector2.INF], [Vector2(-127.0, -104.0), 54.0, Vector2.INF],
 	[Vector2(-86.0, -24.0), 62.0, Vector2.INF], [Vector2(214.0, -132.0), 50.0, Vector2.INF], [Vector2(242.0, 6.0), 22.0, Vector2.INF],
 	[Vector2(-9.0, 169.0), 72.0, Vector2(-46.0, 228.0)],
+	[Vector2(-196.0, 74.0), 55.0, Vector2(-294.0, 94.5)], [Vector2(218.0, 98.0), 28.0, Vector2(327.0, 130.5)],
+	[Vector2(225.0, 160.0), 48.0, Vector2(331.0, 227.5)], [Vector2(-72.0, 52.0), 28.0, Vector2.INF],
+	[Vector2(-316.0, 302.0), 50.0, Vector2(-474.0, 436.5)], [Vector2(-146.0, 292.0), 55.0, Vector2(-219.0, 421.5)],
+	[Vector2(318.5, 55.5), 60.0, Vector2(477.75, 66.75)], [Vector2(-207.0, -18.0), 45.0, Vector2(-310.5, -43.5)],
+	[Vector2(178.0, 146.0), 40.0, Vector2.INF],
 ]
 
 
@@ -89,6 +94,16 @@ static func _frames() -> Array:
 		[Vector2(242.0, 6.0), Vector2.INF, 22.0, 14.0],     # the Lamplighters' Spire's bluff
 		[Vector2(-9.0, 169.0) , Vector2(-9.0, 169.0) + oss_delta(), 72.0, 16.0],   # the Ossuary's pit and lips (moves with its frame)
 		[eg_old, eg_old + (Endgame.O2 - ENDGAME_OLD_O2), 112.0, 24.0],             # the endgame, moved whole with Endgame.O
+		# the towns the sweep moved rigidly (docs/world_aaa/spread_log.md): their buildings stand on their own old ground
+		[Vector2(-196.0, 74.0), Vector2(-294.0, 94.5), 55.0, 16.0],       # Weirford (its weir, bridge and mill on the Sorrow)
+		[Vector2(218.0, 98.0), Vector2(327.0, 130.5), 28.0, 12.0],        # the Saltmarket hamlet
+		[Vector2(225.0, 160.0), Vector2(331.0, 227.5), 48.0, 14.0],       # the Salt-Works
+		[Vector2(-72.0, 52.0), Vector2.INF, 28.0, 12.0],                  # the Chapel of the First Kindling
+		[Vector2(-316.0, 302.0), Vector2(-474.0, 436.5), 50.0, 16.0],     # Reedholm
+		[Vector2(-146.0, 292.0), Vector2(-219.0, 421.5), 55.0, 16.0],     # Fallowmere
+		[Vector2(318.5, 55.5), Vector2(477.75, 66.75), 60.0, 16.0],       # Lastlight
+		[Vector2(-207.0, -18.0), Vector2(-310.5, -43.5), 45.0, 14.0],     # the Upward Falls
+		[Vector2(178.0, 146.0), Vector2.INF, 40.0, 14.0],                 # the Star Crater
 	]
 	for f: Array in _fr:
 		if f[1] == Vector2.INF:
@@ -304,7 +319,7 @@ const RIVER := {"w": 9.0, "pts": LandmarkSites.RIVER_HEAD + [Vector2(-318.0, -10
 ## (z~64) and runs on through the Reedmere to the south edge. Water stands in reaches: RIVER_L0 at the head, falling
 ## by RIVER_STEPS = [z, drop] (the weir at z 60 drops 0.5 m; the lowest reach, -0.5, keeps its banks above the flora's water line). The bed is RIVER_DEPTH under the surface.
 const RIVER_L0 := 0.6
-const RIVER_STEPS := [[-37.5, 0.2], [28.5, 0.2], [73.5, 0.5], [163.5, 0.1], [238.5, 0.1]]   # (z spread 1.5x about z 33)
+const RIVER_STEPS := [[-37.5, 0.2], [28.5, 0.2], [80.5, 0.5], [163.5, 0.1], [238.5, 0.1]]   # (z spread 1.5x about z 33)
 const RIVER_DEPTH := 1.35
 ## Stillwater's lake (East Marches): an elliptical basin, its surface, and the Spire's bluff.
 const LAKE_C := Vector2(309.0, -10.5)
@@ -643,7 +658,7 @@ static func prepare() -> void:
 
 ## Nearest point on the river's centreline: Vector3(distance, z of that point, arc length). INF away.
 static func river_near(x: float, z: float) -> Vector3:
-	if x > -164.0 or x < -382.0:
+	if x > -235.0 or x < -585.0:                   # (the spread river: its head at the Falling Mountain to the south edge)
 		return Vector3(INF, 0.0, 0.0)
 	if _rv.is_empty():
 		prepare()

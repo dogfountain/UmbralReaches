@@ -530,9 +530,9 @@ static func _mill(host: Node3D, space: PhysicsDirectSpaceState3D) -> void:
 		host.set_meta("walk", [false])
 		FarDetail.register(root, FarDetail.hull(AABB(Vector3(-20.0, 0.0, -4.0), Vector3(12.0, 10.0, 8.0)), 0.5, Color(0.14, 0.12, 0.1)), Transform3D.IDENTITY, 110.0 * ms)
 	# the weir itself stands at the water: its crest (model z 0.25) just over the reach's surface
-	var wl := RealmLayout.river_level(58.0)
+	var wl := RealmLayout.river_level(78.5)          # (24 Nov, the spread: Weirford moved rigidly, -98 / +20.5: the weir with it)
 	var wk := Vector3(1.0, 1.3, 1.2) if Pilot.on() else Vector3.ONE          # the weir keeps the river's width: taller posts, a deeper apron
-	Kit.place(host, "r37_weir.glb", Transform3D(Basis(Vector3.UP, 0.0), Vector3(-207.0, wl - 0.15 - 0.25 * (wk.y - 1.0), 58.0)), {"scale": wk})
+	Kit.place(host, "r37_weir.glb", Transform3D(Basis(Vector3.UP, 0.0), Vector3(-305.0, wl - 0.15 - 0.25 * (wk.y - 1.0), 78.5)), {"scale": wk})
 	# the mill's door faces the road: a lit window pane on the south wall and a sack-hoist's landing
 	var k := _kit()
 	k.origin = o_old
@@ -591,7 +591,7 @@ static func _town(host: Node3D, space: PhysicsDirectSpaceState3D) -> void:
 	k.at(hay, Pilot.prop(), false)
 	k.box("wood", hay + Vector3(0, 0.35, 0), Vector3(1.0, 0.7, 2.2), stb * Basis(Vector3.UP, -PI * 0.5), true, 0.8)          # a hay bale stack by the open side
 	# the square: a covered well, a stall, benches, a notice post (the scale pilot's square is wider: Pilot.xz)
-	var sq := Vector3(-196.0, _g(space, -192.0, 74.0), 74.0)
+	var sq := Vector3(-294.0, _g(space, -290.0, 94.5), 94.5)        # (24 Nov, the spread: Weirford's square, rigid with the town)
 	var wq := Pilot.xz(Vector2(-289.0, 98.5))
 	var well := Vector3(wq.x, _g(space, wq.x, wq.y), wq.y)
 	pm.add("works_well.glb", Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * pf), well))      # a curb of dressed stones, a windlass and bucket under a boarded roof
@@ -634,12 +634,12 @@ static func _town(host: Node3D, space: PhysicsDirectSpaceState3D) -> void:
 # --- the Sorrow's Banks ---------------------------------------------------------------------------------
 
 static func _shrine(host: Node3D, space: PhysicsDirectSpaceState3D) -> void:
-	var at := Vector3(-208.0, _g(space, -208.0, -40.0), -40.0)
+	var at := Vector3(-311.5, _g(space, -311.5, -65.5), -65.5)      # (the spread: in the river's reach that moved with the Upward Falls)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 37002
 	var k := _kit()
 	# a roofless little shrine on a plinth in the shallows: four piers, a broken arch, a stone altar, a leaning saint
-	var wl := RealmLayout.river_level(-40.0)
+	var wl := RealmLayout.river_level(at.z)           # (the spread: the reach's level where the shrine now stands)
 	var top := wl + 0.35                                  # the plinth stands just over the reach's surface
 	var base := Vector3(at.x, top, at.z)
 	# modelled (ruin_drowned.glb): a battered plinth paved with great flags, piers of drums, the back arch whole and
@@ -744,7 +744,7 @@ static func _trebs(host: Node3D, space: PhysicsDirectSpaceState3D) -> void:
 			{"pick": "TrebB" if fallen else "TrebA", "shift": Vector3(30.0 if fallen else 0.0, 0.0, 0.0)})
 		if tr:
 			FarDetail.register(tr, FarDetail.hull(AABB(Vector3(-12.0, 0.0, -4.0), Vector3(19.0, 12.0, 8.0)), 0.3, Color(0.14, 0.12, 0.1)), Transform3D.IDENTITY, 110.0)
-	var lp := Vector3(-202.0, _g(space, -202.0, 109.0) + 1.1, 109.0)
+	var lp := Vector3(-300.0, _g(space, -300.0, 129.5) + 1.1, 129.5)  # (the spread: rigid with Weirford)
 	_lore(host, "r37w_trebs", lp, lp)
 
 
