@@ -106,6 +106,7 @@ func _exit_tree() -> void:
 		if is_instance_valid(p):
 			p.stop()
 	Stems.release()
+	MusicBank.release()                  # (the composed stems were held statically past the night: never released)
 
 
 ## The Score bus: a child of Music, so the Music slider and every Music duck reach it, with its own slider (score_intensity).

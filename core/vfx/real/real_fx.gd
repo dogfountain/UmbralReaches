@@ -54,6 +54,7 @@ static func host() -> RealHost:
 static func release() -> void:
 	_host_id = 0
 	RealDecals.release()
+	OrbFx.release()                       # (its orb ids were never forgotten)
 
 
 ## Build every pool and draw every kit shader once, behind the loading cover (ui/loading_screen.gd _show_combat): the particle
