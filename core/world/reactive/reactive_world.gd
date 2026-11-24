@@ -7,8 +7,8 @@ extends Node
 ##   prints    a slot that has walked a stride lays a footprint or hoofprint in the ground under it (footprints.gd) and, at
 ##             speed, kicks up dust, ash, salt or mud spray.
 ##   water     a slot wading or landing in water adds rings (ripples.gd) and a splash; the Hollow Fen's water shader reads them.
-##   wind      Weather's wind (its gust and direction) is published as the shader globals `wind_dir` and `wind_strength` and
-##             as Sway.wind_yaw, so banners and cloth stream downwind.
+##   wind      reads the weather agent's `wind_dir` global into Sway.wind_yaw, so flags stream downwind (cloth shaders read the
+##             globals wind_dir / wind_strength themselves).
 ## Cost: a few array writes a frame per slot (no allocation but a 3 Hz refresh of the slot list), one 96/128 px ping-pong pass,
 ## two 128-quad pools. Tiers: ReactiveQuality. `--no-reactive` leaves it all out. Load by path (no class_name); world/main.gd attaches.
 
@@ -45,10 +45,7 @@ var _n := 0
 var _wet := 0.0
 var _frost := 0.0
 var _player: Node3D = null
-var _weather: Node = null
-var _wlook := 0.0
-var _wdir := Vector2(0.8, 0.6)
-var _wstr := 0.3
+var _wind_ok := 0
 
 
 static func attach(root: Node) -> void:
@@ -207,7 +204,8 @@ func _slots(dt: float, cp: Vector3) -> void:
 		var in_w := RL.in_water(p.x, p.z) and p.y < RL.water_y_at(p.x, p.z) + 0.45
 		var on_land := air > -2.5 and air < 0.9 and not in_w
 		# grass
-		if i < stamp_n and on_land:
+		var near_c := (p.x - cp.x) * (p.x - cp.x) + (p.z - cp.z) * (p.z - cp.z) < 28.0 * 28.0      # (past that the field is not read, and its torus would alias)
+		if i < stamp_n and on_land and near_c:
 			sim.seg[i] = Vector4(last.x, last.z, p.x, p.z)
 			sim.prm[i] = Vector4(RADIUS[k], LEAN[k], FLATTEN[k], 0.0)
 		elif i < sim.prm.size():
@@ -276,29 +274,14 @@ func _water(i: int, k: int, p: Vector3, air: float, in_w: bool, spd: float, dt: 
 
 # --- the wind ---------------------------------------------------------------------------------------
 
-func _wind(dt: float) -> void:
-	_wlook -= dt
-	if (_weather == null or not is_instance_valid(_weather)) and _wlook <= 0.0:
-		_wlook = 2.0
-		var wl := get_tree().root.find_child("Wildlife", true, false)
-		if wl != null and wl.has_meta(&"weather"):
-			_weather = wl.get_meta(&"weather") as Node
-	var gust: float = Sway.wind
-	var tdir := _wdir
-	if _weather != null and is_instance_valid(_weather):
-		var g: Variant = _weather.get(&"gust")
-		if g != null:
-			gust = float(g)
-		var wd: Variant = _weather.get(&"wind_dir")
-		if wd is Vector3:
-			tdir = Vector2((wd as Vector3).x, (wd as Vector3).z)
-		elif wd is Vector2:
-			tdir = wd
-	if tdir.length_squared() < 0.0001:
-		tdir = _wdir
-	var k := minf(dt * 1.5, 1.0)
-	_wdir = _wdir.lerp(tdir.normalized(), k).normalized()
-	_wstr = lerpf(_wstr, clampf(gust, 0.0, 2.0), minf(dt * 3.0, 1.0))
-	RenderingServer.global_shader_parameter_set("wind_dir", _wdir)
-	RenderingServer.global_shader_parameter_set("wind_strength", _wstr)
-	Sway.wind_yaw = atan2(-_wdir.y, _wdir.x)
+## The weather agent owns the wind (shader globals wind_dir, wind_strength, wind_gust, wind_turbulence, set from weather.gd).
+## This only reads wind_dir, to turn flags (Sway.wind_yaw); a global that is not defined (a branch without the weather work) is left alone.
+func _wind(_dt: float) -> void:
+	if _wind_ok == 0:
+		_wind_ok = 1 if &"wind_dir" in RenderingServer.global_shader_parameter_get_list() else -1
+	if _wind_ok < 0:
+		return
+	var v: Variant = RenderingServer.global_shader_parameter_get(&"wind_dir")
+	if v is Vector2 and (v as Vector2).length_squared() > 0.0001:
+		var d := (v as Vector2).normalized()
+		Sway.wind_yaw = atan2(-d.y, d.x)       # (Sway eases a flag's turn: no snap when the wind veers)

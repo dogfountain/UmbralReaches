@@ -10,7 +10,6 @@ var now := 0.0
 var added := 0                      ## rings added (tests)
 var _img: Image
 var _tex: ImageTexture
-var _next := 0
 var _n := 0
 var _dirty := false
 
@@ -27,8 +26,16 @@ func release() -> void:
 
 ## A ring from (x, z) with crest height amp metres (0.03 a step, 0.08 a heavy plunge).
 func add(x: float, z: float, amp: float) -> void:
-	_img.set_pixel(_next, 0, Color(x, z, now, amp))
-	_next = (_next + 1) % maxi(_n, 1)
+	# the slot of the oldest ring (a free one first): a ring still running is never cut off to make room
+	var slot := 0
+	var oldest := INF
+	for i in maxi(_n, 1):
+		var c := _img.get_pixel(i, 0)
+		var born := c.b if c.a > 0.0 else -INF
+		if born < oldest:
+			oldest = born
+			slot = i
+	_img.set_pixel(slot, 0, Color(x, z, now, amp))
 	added += 1
 	_dirty = true
 
@@ -38,7 +45,6 @@ func step(dt: float) -> void:
 	var n := ReactiveQuality.ripples()
 	if n != _n:
 		_n = n
-		_next = 0
 		RenderingServer.global_shader_parameter_set("ripple_n", float(n))
 	RenderingServer.global_shader_parameter_set("ripple_now", now)
 	if _dirty:

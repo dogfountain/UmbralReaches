@@ -1,12 +1,11 @@
-// Cloth in the weather's wind (shader globals wind_dir and wind_strength, written by core/world/reactive/reactive_world.gd from
-// Weather). `cloth_wind(origin, k)`: the world-space offset for a vertex that hangs `k` (0 at its fixed edge .. 1 at its free
+// Cloth in the weather's wind (the weather agent's shader globals wind_dir (vec2) and wind_strength (0..1), set from weather.gd). `cloth_wind(origin, k)`: the world-space offset for a vertex that hangs `k` (0 at its fixed edge .. 1 at its free
 // end) from a thing at `origin`: it streams downwind, harder in a gust, with a little flutter across it. Call from vertex().
 global uniform vec2 wind_dir;
 global uniform float wind_strength;
 
 vec3 cloth_wind(vec3 origin, float k) {
 	float ph = origin.x * 0.37 + origin.z * 0.29 + origin.y * 0.11;
-	float s = 0.35 + wind_strength * 0.9;
+	float s = 0.35 + wind_strength * 1.1;
 	float along = dot(origin.xz, wind_dir);
 	float gust = sin(TIME * 1.6 - along * 0.25 + ph) * 0.5 + 0.5;          // a gust runs through the cloth, then eases
 	float lean = (0.18 + 0.5 * gust) * s * k * k;

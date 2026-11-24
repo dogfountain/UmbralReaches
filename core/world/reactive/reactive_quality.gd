@@ -10,7 +10,7 @@ extends RefCounted
 ## feature                 Low     Medium   High     cost (High)    without it
 ## TRAMPLE texture (px)    0       96       128      ~0.03 ms       grass still parts round the wanderer (push_pos) but forgets him at once
 ## TRAMPLE stamps          0       8        16       (in the pass)  only the wanderer's own push; no horse, no foes bending the grass
-## TRAMPLE steps / s       0       30       60       (in the pass)  --
+## TRAMPLE steps / s       0       every    every    (in the pass)  --   (a step every frame, never stepped: the spring-back is dt-damped)
 ## TRAMPLE vertex read     off     on       on       ~0.10 ms       one texture fetch per ground-card vertex near the camera
 ## PRINTS pooled           24      64       128      ~0.03 ms       no footprints
 ## PRINT_LIFE (s)          25      50       80       --             prints fade sooner (wet ground and cold hold them longer)
@@ -20,7 +20,6 @@ extends RefCounted
 ## CLOTH wind lean        yes     yes      yes      ~0 ms          banners keep their authored yaw (they still flap with the gust)
 const TRAMPLE_PX := [0, 96, 128]
 const TRAMPLE_STAMPS := [0, 8, 16]                 ## shader array size is 16: the pool never grows
-const TRAMPLE_HZ := [0.0, 30.0, 60.0]
 const PRINTS := [24, 64, 128]
 const PRINT_LIFE := [25.0, 50.0, 80.0]
 const PUFFS := [8, 20, 36]
@@ -40,10 +39,6 @@ static func trample_px() -> int:
 
 static func trample_stamps() -> int:
 	return TRAMPLE_STAMPS[tier()]
-
-
-static func trample_hz() -> float:
-	return TRAMPLE_HZ[tier()]
 
 
 static func prints() -> int:

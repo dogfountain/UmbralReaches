@@ -28,7 +28,7 @@ vec3 ripple_at(vec2 p) {
 		}
 		float env = exp(-(x * x) / (w * w));
 		float fade = 1.0 - age / 3.0;
-		float amp = e.w * fade * fade / (1.0 + front * 1.1);
+		float amp = e.w * fade * fade * smoothstep(0.0, 0.14, age) / (1.0 + front * 1.1);   // eases in: no ring appears whole
 		float k = 11.0 - age * 2.0;
 		float c = cos(x * k);
 		float dh = amp * env * (-k * sin(x * k) - 2.0 * x / (w * w) * c);

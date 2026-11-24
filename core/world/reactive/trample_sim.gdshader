@@ -19,6 +19,11 @@ void fragment() {
 	vec3 cur = vec3(p.rg * keep_lean, p.b * keep_flat);
 	vec2 w = UV * win;
 	vec2 pw = w + win * round((cam_xz - w) / win);
+	// the texels at the window's rim (past what the shaders read, 29 m) are wiped each step, so a trail written 64 m behind is
+	// never there to slide in ahead: nothing pops when the camera moves and the torus wraps
+	if (distance(pw, cam_xz) > 30.0) {
+		cur = vec3(0.0);
+	}
 	for (int i = 0; i < 16; i++) {
 		float s = prm[i].y;
 		if (s <= 0.0) {

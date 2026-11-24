@@ -5,7 +5,7 @@ extends Node
 ##   Two SubViewports ping-pong (each step one draws trample_sim.gdshader reading the other), 96 or 128 px over a 64 m torus
 ##   (0.5 to 0.67 m a texel), RGBA16F. The newest one is the global `trample_tex`; `trample_on` goes 1 while it runs.
 ##   The coordinator (reactive_world.gd) fills `seg` / `prm` (16 slots, a slot with prm.y = 0 is unused) every frame; a step runs
-##   TRAMPLE_HZ times a second at most, decaying by the real time since the last step, so the spring-back is rate-independent.
+##   every frame, decaying by the real time since the last step, so the spring-back is rate-independent and never stepped.
 ## Nothing here allocates after the build: the two arrays are written in place and handed to the material each step.
 ## Load by path (no class_name).
 
@@ -84,10 +84,7 @@ func tick(dt: float, cam_xz: Vector2) -> void:
 		_build(px)
 	if px <= 0:
 		return
-	_acc += dt
-	var hz := ReactiveQuality.trample_hz()
-	if _acc < 1.0 / hz:
-		return
+	_acc += dt                  # a step every frame (the field never steps: the lean and its spring-back stay smooth at any frame rate)
 	var m := _mat[_flip]
 	m.set_shader_parameter("cam_xz", cam_xz)
 	m.set_shader_parameter("keep_lean", exp(-_acc / LEAN_TAU))

@@ -52,5 +52,5 @@ void fragment() {
 	NORMAL = VIEW;
 	ALBEDO = col;
 	ROUGHNESS = 1.0;
-	ALPHA = soft * a * (1.0 - v_t) * (1.0 - v_t);
+	ALPHA = soft * a * (1.0 - v_t) * (1.0 - v_t) * smoothstep(0.0, 0.1, v_t);
 }
