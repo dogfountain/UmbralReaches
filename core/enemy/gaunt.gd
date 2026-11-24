@@ -48,10 +48,14 @@ func _init() -> void:
 func _build() -> void:
 	super._build()
 	name = "Gaunt"
-	if _rig:
+	if _rig and not on_aaa_body():
 		_rig.scale = Vector3(0.9, 1.12, 0.9)
 	posture({"hunch": 0.7, "crouch": 0.45, "arm_reach": 0.7, "head_jut": 0.9, "sway": 0.3, "twitch": 1.0, "splay": 0.2})
 	_tint()
+
+
+func _aaa_kind() -> StringName:
+	return &"gaunt"                        # its own long, starved body on the shared skeleton (tools/blender/aaa_chars/gaunt.py)
 
 
 ## Its own copy of the Wretch's material: bone-pale skin, a cold rim, ember eyes.
