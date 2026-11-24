@@ -139,8 +139,9 @@ func _apply_var() -> void:
 		var sm := (m as MeshInstance3D).material_override as ShaderMaterial
 		if sm == null and (m as MeshInstance3D).mesh != null and (m as MeshInstance3D).mesh.get_surface_count() > 0:
 			sm = (m as MeshInstance3D).get_active_material(0) as ShaderMaterial
-		if sm != null and sm.shader != null and sm.shader.resource_path.ends_with("realm_ground.gdshader"):
+		if sm != null and sm.shader != null and sm.shader.resource_path.get_file().begins_with("realm_ground") and not sm.shader.resource_path.contains("water"):
 			sm.set_shader_parameter("dbg_skip", int(v[3]))
+			sm.set_shader_parameter("dbg_view", int(v[4]) if v.size() > 4 else 0)     # (a 5th field: the ground's false-colour layer view)
 
 
 func _hold() -> void:

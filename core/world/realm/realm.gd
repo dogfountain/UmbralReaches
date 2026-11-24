@@ -221,6 +221,7 @@ static func build(root: Node) -> void:
 		print("REALM_PROF %7.1f ms  %s" % [float(prof[k]) / 1000.0, k])
 	progress = 1.0
 	print("FADE_GUARD %d ranged meshes pushed out and faded after the build" % FadeGuard.sweep(root))
+	preload("res://core/world/realm/ground_map.gd").apply(root)       # the ground shader's place maps (shore, chalk, bone, towns, tints) and its tier
 	preload("res://core/world/realm/terrain_tiles.gd").attach(root)   # the terrain drawn and moon-shadowed in culled tiles
 	print("PLACEMENT %d skipped" % PlacementLog.entries.size())
 	for b: Node in root.get_tree().get_nodes_in_group(Groups.BRAZIER):

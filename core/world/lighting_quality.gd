@@ -61,6 +61,22 @@ const FIRE_HAZE := [0.0, 0.14, 0.28]       ## volumetric fog energy of a camp / 
 
 const WATER_BIO := [false, true, true]        ## plankton glints in the fen, the mere and the falls' pool
 
+# --- TERRAIN rows (docs/world_aaa/terrain_surfaces.md): the Realm ground's material. Budget over the 24 Nov ground: +0.8 ms GPU at
+# High, +0.4 ms at Medium, +0 at Low (1080p; the whole AAA pass must hold High at a 120 fps mean, 1% lows >= 100 on the perf tour).
+## feature                          Low       Medium    High      cost (High)   without it
+## TERRAIN layers fetched (of 22)    2         3         4         ~2 fetches each  fewer materials meet in one spot (moss in the gaps, stones in the mud)
+## TERRAIN parallax occlusion        off       off       6 steps   ~0.2 ms       cobbles, flagstones, pebbles and scree lie flat near the camera
+## TERRAIN ground map, warp, patches on        on        on        ~0.05 ms      (shader math and 2 small fetches: every tier)
+## TERRAIN library                   1K x 22   1K x 22   1K x 22   62 MB VRAM    (one texture set for every tier)
+## The tier is a separate shader (realm_ground_low / _medium / realm_ground.gdshader, one include): Low never pays High's registers.
+const TERRAIN_SHADER := ["res://world/realm/realm_ground_low.gdshader", "res://world/realm/realm_ground_medium.gdshader",
+	"res://world/realm/realm_ground.gdshader"]
+
+
+## The ground shader for the current tier (GroundMap.apply sets it on the shared ground material when the Realm is built).
+static func terrain_shader() -> String:
+	return TERRAIN_SHADER[tier()]
+
 
 ## The water shader's `water_q` (0..2): flow octaves, caustic layers, rain layers, churn detail all read it (realm_water.gdshader).
 static func water_q() -> int:
