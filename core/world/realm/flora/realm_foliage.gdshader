@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_disabled, diffuse_burley, specular_disabled, world_vertex_coords;
+#include "res://core/weather/wind.gdshaderinc"
 // Realm foliage cards (tree crowns, undergrowth, ground cover) on one atlas
 // (art/textures/realm_foliage_atlas.png, tools/gen_realm_foliage.gd). Built by tree_gen.gd:
 //   UV     atlas coordinates
@@ -19,7 +20,7 @@ uniform bool ground = false;
 uniform float sway = 0.12;             // metres of slow sway at weight 1
 uniform float flutter = 0.035;         // metres of fast leaf flutter
 uniform float wind_speed = 1.1;
-uniform vec2 wind_dir = vec2(0.8, 0.6);
+// (the wind's direction, strength, gust field and turbulence are the project's wind_* shader globals: core/weather/wind.gdshaderinc)
 uniform float wave_length = 9.0;
 uniform float wave_speed = 2.4;
 uniform float push_radius = 1.5;
@@ -115,15 +116,28 @@ void vertex() {
 		float wpatch = sin(VERTEX.x * 0.071 + 1.3) * sin(VERTEX.z * 0.053 - 0.7);
 		vhue = clamp((ih - 0.5) * 1.4 + wpatch * 0.6, -1.0, 1.0);
 		float w = UV2.x;
-		vec2 wd = normalize(wind_dir);
+		vec2 wd = wx_dir();
+		float amp = wx_amp();                                   // 0.6 still .. 2.6 in a gale: the weather drives it, eased
+		float tg = wx_clock(TIME);                              // the gust field's travel (continuous: no jump when the wind changes)
 		float along = dot(VERTEX.xz, wd);
-		float wave = sin((along - TIME * wave_speed) * TAU / wave_length);
+		float wave = sin((along - tg) * TAU / wave_length);
 		float phase = dot(VERTEX.xz, vec2(0.13, 0.11));
-		float gust = sin(TIME * wind_speed + phase) * 0.6 + sin(TIME * wind_speed * 2.1 + phase * 1.9) * 0.4;
-		vec3 off = vec3(wd.x, 0.0, wd.y) * mix(gust, wave, 0.5) * sway * w;
-		vwind = smoothstep(0.15, 0.95, wave * 0.75 + gust * 0.25) * w * clamp(sway * 8.0, 0.0, 1.6);
+		float tw = tg * (wind_speed / max(wave_speed, 0.01));
+		float gust = sin(tw + phase) * 0.6 + sin(tw * 2.1 + phase * 1.9) * 0.4;
+		vec3 off = vec3(wd.x, 0.0, wd.y) * mix(gust, wave, 0.5) * sway * amp * w;
+		vwind = smoothstep(0.15, 0.95, wave * 0.75 + gust * 0.25) * w * clamp(sway * amp * 8.0, 0.0, 1.8);
+		if (wx_shear > 0.001) {
+			// a wind shear: a hard crest runs down the wind and flattens the field as it passes
+			float crest = smoothstep(0.3, 1.0, sin((along - tg * 1.6) * 0.04 + 1.0));
+			off += (vec3(wd.x, -0.12, wd.y) * crest * 1.1 + vec3(wd.x, 0.0, wd.y) * 0.25) * wx_shear * w;
+			vwind = clamp(vwind + crest * wx_shear * w, 0.0, 1.9);
+		}
 		float ph = UV2.y * 6.2832;
-		off += vec3(sin(TIME * 3.1 + ph), sin(TIME * 2.3 + ph * 1.7) * 0.6, cos(TIME * 2.7 + ph)) * flutter * w;
+		float fl = flutter * sqrt(amp) * (1.0 + wind_turbulence * 1.4);
+		off += vec3(sin(TIME * 3.1 + ph), sin(TIME * 2.3 + ph * 1.7) * 0.6, cos(TIME * 2.7 + ph)) * fl * w;
+		if (!ground) {
+			off += wx_tree(VERTEX, MODEL_MATRIX[3].xyz, TIME);      // the whole tree leans and its branches sway: the same call the bark makes
+		}
 		if (ground) {
 			vec2 to = VERTEX.xz - push_pos.xz;
 			float d = length(to);
