@@ -121,8 +121,8 @@ class Rig:
         G = ground0 + Vector((sx * g(leg + ".o", 0.0), -g(leg + ".f", 0.0), g(leg + ".u", 0.0)))
         hv0 = self.T0[ho_b] - self.H0[ho_b]
         cv0 = self.T0[ca_b] - self.H0[ca_b]
-        hv = rx(-g(leg + ".h", 0.0)) @ hv0          # + swings the lower end back (+Y)
-        cv = rx(-g(leg + ".c", 0.0)) @ cv0
+        hv = rx(g(leg + ".h", 0.0)) @ hv0           # + swings the lower end back (+Y)
+        cv = rx(g(leg + ".c", 0.0)) @ cv0
         fet = G - hv
         hock = fet - cv
         l1 = (self.T0[up_b] - self.H0[up_b]).length

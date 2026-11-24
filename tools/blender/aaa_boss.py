@@ -76,6 +76,8 @@ def main():
             stage_bake(ctx, "body")
         elif st == "bake_gear":
             stage_bake(ctx, "gear")
+        elif st == "body_uv":
+            B.pack_uv([bpy.data.objects["G_Body"]])
         elif st.startswith("finish_"):
             stem = "%s_%s" % (boss, st[7:])
             B.finish_textures(ctx.tex, stem, jpg=True)
@@ -111,6 +113,7 @@ def stage_game(ctx):
     atl = spec.ATLAS
     for name, (parts, size) in atl.items():
         if name == "body":
+            B.pack_uv([bpy.data.objects["G_" + q] for q in parts])     # MakeHuman's islands, only the visible ones, filling 0..1
             continue
         K.uv_gear(parts)
     tot = {p: B.tris(bpy.data.objects["G_" + p]) for p in spec.RATIOS}

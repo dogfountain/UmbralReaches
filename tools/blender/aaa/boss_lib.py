@@ -1525,3 +1525,23 @@ def sim_copy(o, name, thick=0.008):
     c["col_thick"] = thick
     c.hide_render = True
     return c
+
+
+def pack_uv(objs, margin=0.004):
+    """Repack the objects' existing UV islands into 0..1 (MakeHuman's own islands kept, the culled body's visible ones
+    scaled up to fill the atlas)."""
+    for x in bpy.context.selected_objects:
+        x.select_set(False)
+    for o in objs:
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = objs[0]
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.uv.select_all(action="SELECT")
+    bpy.ops.uv.pack_islands(margin=margin, rotate=True)
+    bpy.ops.object.mode_set(mode="OBJECT")
+    for o in objs:
+        uv = o.data.uv_layers.active.data
+        us = [d.uv for d in uv]
+        print("AAA_BOSS uv %s: %.3f..%.3f, %.3f..%.3f" % (o.name, min(u.x for u in us), max(u.x for u in us),
+                                                        min(u.y for u in us), max(u.y for u in us)))

@@ -54,8 +54,53 @@ after the bakes, never committed).
 
 (designs in each spec's header; numbers below are measured)
 
-### The Bone Abbot
-### The Anchoress
-### The Speaking Crown
-### The Ascended Warden
-### The Thornwarden
+### The Bone Abbot (tools/blender/aaa_bosses/bone_abbot.py)
+
+Abbot Osric, gone to bone and still counting. A tall, starved old priest (MakeHuman, starved to the ribs, a skull's face:
+orbits sunk with embers deep in them, the nose fallen in, the lips thinned to a row of teeth) hunched under a garnet cope
+(a 1.2 m half-circle draped by the sim, its orphrey of couched gold-work frayed and ash-dark at the hem), a hood drawn
+deep with its peak falling back, the Abbot's Crown on it (a gilt circlet set with thirteen bone tines, the two at the back
+swept up like horns). A yoke of iron sconces on his shoulders where nine candles burn down, their wax run (each with
+drips, a pooled tray, a wick and a flame). An ash-plum wool tunic torn open on the breast over the ribs, broken outward
+round a gilt reliquary with burning arched windows (the weak point). Bell sleeves, skeletal claws. In his right fist a
+crozier of 24 vertebrae (centra, spinous and transverse processes) on an iron ferrule with a spiral crook, an iron lantern
+swinging from it on a spring chain. A rope belt with a rosary of bone beads and a small skull, and five notched tally bones.
+
+### The Anchoress (tools/blender/aaa_bosses/anchoress.py)
+
+The hermit who brought her cell with her, now wearing it as a cage: the back wall of coursed, chipped, moss-capped stones
+in pale salt mortar strapped to her with iron over the shoulders, its squint window barred with a candle behind it, and two
+ribs of stones on iron straps arching forward over her shoulders. Grey-blue wool to the floor, a garnet-violet shawl, a
+deep hood, a linen band bound over her shut eyes. The chain she bound herself with wound round her from the breast to the
+knees (150 alternating oval links following her own shape), three padlocks and faded prayer ribbons hung from it. The
+anchor (a cairn of three stones bound in iron bands) on its chain from her right fist, on keyed props that hang plumb from
+the fist and swing where her rites swing it (Chain Ring whirls it round her); a caged lantern in her left hand on a spring
+(the Toll of the Cell, the weak point).
+
+### The Speaking Crown (tools/blender/aaa_bosses/speaking_crown.py)
+
+The fallen Hierarch's cantor: a broad husk in deep indigo wool under a cope of carved grey-violet stone (a yoke over chest
+and back, great domed pauldrons, and a bell of 28 stone plates on bronze rings from the girdle to the shins that swing and
+knock on springs), embers in the stone's cracks, stone bracers and greaves, fists bound in bronze, a girdle of small
+bronze bells and prayer flags at the collar. Where a head should be, a bronze speaking-horn (teal verdigris in its chasing)
+rising from the shoulders and tipped forward, six bronze petals hinged on its mouth that close to a bud at rest and flower
+open on the edicts (keyed props), the throat burning inside (the weak point), a crown of stone tines round its root.
+
+### The Ascended Warden (tools/blender/aaa_bosses/ascended_warden.py)
+
+The final boss, floating: an ivory bell robe banded in chased gold (from the waist, wider than it is tall at the hem, the
+door's light pouring out under it), a hem of small gold bells, long hanging sleeves, an ivory hood over a calm gold mask
+(the face's own surface smoothed and lifted) with light in its eye slits, a stiff gold collar fanned behind the head, long
+gilded hands, the key of the door on a spring chain at its hip; behind it the halo of blades, an almond of 22 gold blades
+raying out (the longest swept from the shoulders like wings) round a sun-disc (the weak point), turning slowly on its own
+bone.
+
+### The Thornwarden (tools/blender/aaa_bosses/thornwarden.py)
+
+The great stag-beast the Rooted asked to stand: a deep-chested, tuck-waisted stag frame lofted from anatomical sections and
+remeshed, muscle masses at shoulder, triceps, haunch and hamstring, a bark hide of Voronoi plates with ember-lit grooves,
+moss on the sheltered tops; legs wound with corded roots down to cloven hooves of black root-wood; thorn hackles down the
+spine (longest at the withers) and fanned over the shoulders; briar antlers branching three times, thorned and hung with
+crimson thorn-berries; a tail of four braided roots on a spring chain; the heart-knot of woven roots with an ember inside at
+its brisket (the weak point). Its own quadruped plan: four-leg IK (a planted hoof stays planted), a lateral walk and a
+transverse gallop, the rear and crash, the rake, the curl and drink, the rooting, the bloom.
