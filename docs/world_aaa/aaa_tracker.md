@@ -13,6 +13,7 @@ merged (on master, not yet judged in game), running (an agent owns it), sent bac
 | Colourful, meaningful, vibrant dark fantasy; varied ground colours | terrain + lighting agents | running |
 | Mountain with waterfall and the other signature landmarks | landmark Blender wave | queued (land shapes and water merged; models not built) |
 | AAA lighting system, modest cost ("lighting is so important") | rendering and night lighting agent | running |
+| Moon shafts through forest canopy: visible volumetric beams and dappled moonlight from inside any wood (Luke asked directly; master's shafts do not read) | rendering and night lighting agent | running |
 | Terrain surfaces (CC0 photoscanned layers, height blending) | terrain surfaces agent | running |
 | Weather: 20+ intense kinds, frequent, impactful; trees and grass sway with it | weather intensity agent | sent back: all 23 captured at peak; most only tint the sky (no rain streaks, snow, funnel, fog, ash, swarms) |
 | Glowing particles meaningful, not cartoonish (wisps, ghost mist, starfall, embers, fireflies, ambient motes) | weather intensity agent | running |
