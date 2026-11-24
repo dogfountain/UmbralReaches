@@ -12,7 +12,7 @@ extends RefCounted
 ## chapel) is world +x (east). Rects stay rects, so RealmLayout's tables and the sites convert
 ## without a rotation of their own. World y = local y + ORIGIN.y.
 
-const ORIGIN := Vector3(-74.0, -7.4, 151.0)
+const ORIGIN := Vector3(-111.0, -7.4, 210.0)
 const YAW := -PI * 0.5
 
 ## The quarried pit (local): its toe (the cliff's foot), which the terrain's cut follows. The tiers hang
