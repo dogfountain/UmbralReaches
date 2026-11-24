@@ -168,8 +168,8 @@ void fragment() {
 	}
 	float water_lv = map_rect.z > 0.0 ? map_wl.x + gm.g * map_wl.y : water_y;
 	float above = wpos.y - water_lv;
-	// the shore: the band by the water and a metre or so above its level, always wet (with the fen's fixed line where no map is)
-	float shore = max(gm.r, map_rect.z > 0.0 ? 0.0 : 1.0) * (1.0 - smoothstep(0.1, 1.3, above));
+	// the shore: the band by the water and a metre or so above its level, always wet (no map: only the fen's wet line below)
+	float shore = gm.r * (1.0 - smoothstep(0.1, 1.3, above));
 	float chalk = gm.b;
 	float bone = gm.a;
 	float town = gt.a;
@@ -196,106 +196,99 @@ void fragment() {
 	float pB = smoothstep(0.38, 0.72, vnoise(rot(wq, 1.7) * 0.16) * 0.7 + vnoise(p * 0.5) * 0.3);
 	float pC = vnoise(rot(wq, 2.6) * 0.03);
 
+	// Every index below is a constant (no loop or ternary picks a slot): a dynamically indexed local array spills to stack
+	// memory on the GPU. The overlays (slopes, bone, shore, path) each take a share of all that is there, so the biome
+	// weights are scaled once by what the overlays leave (keep) and each overlay by what the later ones leave.
+	float o_st = steep * 0.55 * (1.0 - w[6]) * (1.0 - w[7]);                       // mid slopes (before the cliff at 34 deg)
+	float o_bo = bone * 0.3 * pA * (1.0 - w[7]) * (1.0 - w[6]);                    // bone grit round the Ossuary and the barrows
+	float o_sh = shore * 0.85 * (1.0 - w[6] * (1.0 - town));                        // the shore (not over a ruin's paving)
+	float o_pa = smoothstep(0.12, 0.62, path + (pC - 0.5) * 0.25) * (1.0 - w[7]);    // the worn path
+	float k_pa = 1.0 - o_pa;
+	float k_sh = k_pa * (1.0 - o_sh);
+	float k_bo = k_sh * (1.0 - o_bo);
+	float keep = k_bo * (1.0 - o_st);
 	float lw[NL];
 	for (int i = 0; i < NL; i++) { lw[i] = 0.0; }
-	// each slot: [base, alt1, alt2, alt3] with the alts' shares (f1..f3); the base keeps the rest
-	for (int s = 0; s < 8; s++) {
-		float W = w[s];
-		if (W < 0.004) { continue; }
-		int b0 = 0; int a1 = 0; int a2 = 0; int a3 = 0;
-		float f1 = 0.0; float f2 = 0.0; float f3 = 0.0;
-		if (s == 0) {            // meadow: turf; chalk on the downs; moss in hollows; stony soil or red clay in patches
-			b0 = 0; a1 = 14; f1 = chalk * (0.15 + 0.4 * pA);
-			a2 = 9; f2 = damp * 0.65 + pB * 0.12;
-			a3 = pC > 0.56 ? 17 : 11; f3 = pB * 0.32 * (1.0 - damp);
-		} else if (s == 1) {     // heath: straw and moor turf in patches, peat in hollows, chalk or scree
-			b0 = 1; a1 = 20; f1 = 0.55 * pA + chalk * 0.2;
-			a2 = 19; f2 = damp * 0.6;
-			a3 = chalk > 0.3 ? 14 : 5; f3 = chalk > 0.3 ? chalk * (0.2 + 0.45 * pB) : pB * 0.18;
-		} else if (s == 2) {     // old forest: moss litter, rust bracken in patches, moss in the damp, stony soil
-			b0 = 2; a1 = 10; f1 = 0.6 * pA;
-			a2 = 9; f2 = damp * 0.55 + pB * 0.12;
-			a3 = 11; f3 = 0.25 * pB * (1.0 - pA);
-		} else if (s == 3) {     // fen: wet mud, peat, moss on the hummocks, moor turf where it dries
-			b0 = 3; a1 = 19; f1 = 0.5 * pA;
-			a2 = 9; f2 = 0.35 * pB * (1.0 - damp);
-			a3 = 20; f3 = 0.4 * (1.0 - damp) * smoothstep(0.45, 0.7, pC);
-		} else if (s == 4) {     // ash country: ash, basalt breaking through, scree, burnt soil
-			b0 = 4; a1 = 18; f1 = 0.4 * pA;
-			a2 = 5; f2 = 0.25 * pB;
-			a3 = 11; f3 = 0.2 * smoothstep(0.5, 0.7, pC);
-		} else if (s == 5) {     // crag: scree, moor turf in pockets, moss in the damp, bare bedrock slabs (chalk on the downs)
-			b0 = 5; a1 = 20; f1 = 0.38 * pA;
-			a2 = 9; f2 = damp * 0.5 + 0.12 * pB;
-			a3 = chalk > 0.3 ? 21 : 8; f3 = 0.4 * smoothstep(0.5, 0.72, pC);
-		} else if (s == 6) {     // paving: a ruin's flagstones, a town's cobbles; bone grit and moss in the ruins
-			b0 = 6; a1 = 13; f1 = town;
-			a2 = 16; f2 = bone * 0.3 * pB;
-			a3 = 9; f3 = (damp * 0.35 + 0.18 * pA) * (1.0 - town);
-		} else {                 // the White Pans' crust
-			b0 = 15;
-		}
-		float fs = f1 + f2 + f3;
-		if (fs > 0.85) { float k = 0.85 / fs; f1 *= k; f2 *= k; f3 *= k; fs = 0.85; }
-		lw[b0] += W * (1.0 - fs);
-		lw[a1] += W * f1;
-		lw[a2] += W * f2;
-		lw[a3] += W * f3;
+	vec4 W8a = vec4(w[0], w[1], w[2], w[3]) * keep;
+	vec4 W8b = vec4(w[4], w[5], w[6], w[7]) * keep;
+	float f1; float f2; float f3; float fs;
+	// meadow: turf; chalk on the downs; moss in hollows; stony soil or red clay in patches
+	f1 = chalk * (0.15 + 0.4 * pA); f2 = damp * 0.65 + pB * 0.12; f3 = pB * 0.32 * (1.0 - damp);
+	fs = f1 + f2 + f3; if (fs > 0.85) { float k = 0.85 / fs; f1 *= k; f2 *= k; f3 *= k; fs = 0.85; }
+	float clay = smoothstep(0.5, 0.62, pC);
+	lw[0] += W8a.x * (1.0 - fs); lw[14] += W8a.x * f1; lw[9] += W8a.x * f2; lw[17] += W8a.x * f3 * clay; lw[11] += W8a.x * f3 * (1.0 - clay);
+	// heath: straw and moor turf in patches, peat in hollows, chalk on the downs or scree elsewhere
+	float chk = smoothstep(0.2, 0.4, chalk);
+	f1 = 0.55 * pA + chalk * 0.2; f2 = damp * 0.6; f3 = mix(pB * 0.18, chalk * (0.2 + 0.45 * pB), chk);
+	fs = f1 + f2 + f3; if (fs > 0.85) { float k = 0.85 / fs; f1 *= k; f2 *= k; f3 *= k; fs = 0.85; }
+	lw[1] += W8a.y * (1.0 - fs); lw[20] += W8a.y * f1; lw[19] += W8a.y * f2; lw[14] += W8a.y * f3 * chk; lw[5] += W8a.y * f3 * (1.0 - chk);
+	// old forest: moss litter, rust bracken in patches, moss in the damp, stony soil
+	f1 = 0.6 * pA; f2 = damp * 0.55 + pB * 0.12; f3 = 0.25 * pB * (1.0 - pA);
+	fs = f1 + f2 + f3; if (fs > 0.85) { float k = 0.85 / fs; f1 *= k; f2 *= k; f3 *= k; fs = 0.85; }
+	lw[2] += W8a.z * (1.0 - fs); lw[10] += W8a.z * f1; lw[9] += W8a.z * f2; lw[11] += W8a.z * f3;
+	// fen: wet mud, peat, moss on the hummocks, moor turf where it dries
+	f1 = 0.5 * pA; f2 = 0.35 * pB * (1.0 - damp); f3 = 0.4 * (1.0 - damp) * smoothstep(0.45, 0.7, pC);
+	fs = f1 + f2 + f3; if (fs > 0.85) { float k = 0.85 / fs; f1 *= k; f2 *= k; f3 *= k; fs = 0.85; }
+	lw[3] += W8a.w * (1.0 - fs); lw[19] += W8a.w * f1; lw[9] += W8a.w * f2; lw[20] += W8a.w * f3;
+	// ash country: ash, basalt breaking through, scree, burnt soil
+	f1 = 0.4 * pA; f2 = 0.25 * pB; f3 = 0.2 * smoothstep(0.5, 0.7, pC);
+	fs = f1 + f2 + f3;
+	lw[4] += W8b.x * (1.0 - fs); lw[18] += W8b.x * f1; lw[5] += W8b.x * f2; lw[11] += W8b.x * f3;
+	// crag: scree, moor turf in pockets, moss in the damp, bare bedrock slabs (chalk rock on the downs)
+	f1 = 0.38 * pA; f2 = damp * 0.5 + 0.12 * pB; f3 = 0.4 * smoothstep(0.5, 0.72, pC);
+	fs = f1 + f2 + f3; if (fs > 0.85) { float k = 0.85 / fs; f1 *= k; f2 *= k; f3 *= k; fs = 0.85; }
+	lw[5] += W8b.y * (1.0 - fs); lw[20] += W8b.y * f1; lw[9] += W8b.y * f2; lw[21] += W8b.y * f3 * chk; lw[8] += W8b.y * f3 * (1.0 - chk);
+	// paving: a ruin's flagstones, a town's cobbles; bone grit and moss in the ruins
+	f1 = town; f2 = bone * 0.3 * pB; f3 = (damp * 0.35 + 0.18 * pA) * (1.0 - town);
+	fs = f1 + f2 + f3; if (fs > 0.85) { float k = 0.85 / fs; f1 *= k; f2 *= k; f3 *= k; fs = 0.85; }
+	lw[6] += W8b.z * (1.0 - fs); lw[13] += W8b.z * f1; lw[16] += W8b.z * f2; lw[9] += W8b.z * f3;
+	// the White Pans' crust
+	lw[15] += W8b.w;
+	// overlays: stony soil in the woods, chalk on the downs, scree elsewhere on the slopes; bone grit; pebbles and mud on the
+	// shore; packed stony earth on the path (cobbles where a road runs through a town)
+	float a_st = o_st * k_bo;
+	lw[14] += a_st * chalk;
+	lw[11] += a_st * w[2] * (1.0 - chalk);
+	lw[5] += a_st * (1.0 - w[2]) * (1.0 - chalk);
+	lw[16] += o_bo * k_sh;
+	float pe = smoothstep(0.35, 0.65, pB * 0.6 + (1.0 - smoothstep(-0.2, 0.6, above)) * 0.5);
+	lw[12] += o_sh * k_pa * pe;
+	lw[3] += o_sh * k_pa * (1.0 - pe);
+	lw[7] += o_pa * (1.0 - town);
+	lw[13] += o_pa * town;
+	for (int i = 0; i < NL; i++) {
+		if (i == dbg_skip) { lw[i] = 0.0; }
 	}
-	// overlays: each takes its share from all that is there
-	float tot0 = 1.0;
-	{
-		// mid slopes (before the cliff rock at 34 deg): stony soil in the woods, chalk on the downs, scree elsewhere
-		float a = steep * 0.55 * (1.0 - w[6]) * (1.0 - w[7]);
-		float fo = w[2];
-		for (int i = 0; i < NL; i++) { lw[i] *= 1.0 - a; }
-		lw[14] += a * chalk;
-		lw[11] += a * fo * (1.0 - chalk);
-		lw[5] += a * (1.0 - fo) * (1.0 - chalk);
-		// bone grit drifts round the Ossuary and the barrows
-		a = bone * 0.3 * pA * (1.0 - w[7]) * (1.0 - w[6]);
-		for (int i = 0; i < NL; i++) { lw[i] *= 1.0 - a; }
-		lw[16] += a;
-		// the shore: wet mud and river pebbles (not over paving)
-		a = shore * 0.85 * (1.0 - w[6] * (1.0 - town));
-		float pe = smoothstep(0.35, 0.65, pB * 0.6 + (1.0 - smoothstep(-0.2, 0.6, above)) * 0.5);
-		for (int i = 0; i < NL; i++) { lw[i] *= 1.0 - a; }
-		lw[12] += a * pe;
-		lw[3] += a * (1.0 - pe);
-		// the worn path: packed stony earth, cobbles where a road runs through a town
-		a = smoothstep(0.12, 0.62, path + (pC - 0.5) * 0.25) * (1.0 - w[7]);
-		for (int i = 0; i < NL; i++) { lw[i] *= 1.0 - a; }
-		lw[7] += a * (1.0 - town);
-		lw[13] += a * town;
-	}
-	if (dbg_skip >= 0 && dbg_skip < NL) { lw[dbg_skip] = 0.0; }
 
-	// ---- the K heaviest layers
+	// ---- the K heaviest layers (a bit mask of those taken: no write back into lw by a picked index)
 	int sel[GROUND_K];
 	float sw[GROUND_K];
 	float swt = 0.0;
+	int used = 0;
 	for (int k = 0; k < GROUND_K; k++) {
 		int bi = 0;
 		float bw = -1.0;
 		for (int i = 0; i < NL; i++) {
-			if (lw[i] > bw) { bw = lw[i]; bi = i; }
+			if (lw[i] > bw && (used & (1 << i)) == 0) { bw = lw[i]; bi = i; }
 		}
+		used |= 1 << bi;
 		sel[k] = bi;
 		sw[k] = max(bw, 0.0);
 		swt += sw[k];
-		lw[bi] = -1.0;
 	}
 	for (int k = 0; k < GROUND_K; k++) { sw[k] /= max(swt, 0.0001); }
 
 	// the tiling's slow warp (shared by every layer: metres)
 	vec2 warp = (vec2(vnoise(p * 0.045 + vec2(3.1, 7.7)), vnoise(p * 0.045 + vec2(31.7, 2.3))) - 0.5) * warp_m * 2.0;
 	vec2 pq = p + warp;
+	// the sample point's screen derivatives, taken once in uniform flow: every layer fetch below is a textureGrad with these
+	// turned and scaled (a texture() inside the per-layer branches would take its derivatives in non-uniform flow)
+	vec2 dpx = dFdx(pq);
+	vec2 dpy = dFdy(pq);
 
 #if GROUND_TIER >= 2
 	// ---- parallax occlusion (High): march the heaviest layer's height along the view ray, offset every layer by the hit
 	float pom_k = (1.0 - smoothstep(pom_far * 0.55, pom_far, cdist)) * smoothstep(0.86, 0.95, wnrm.y);
-	vec2 dpx = dFdx(pq);                // (outside the branch: derivatives in non-uniform flow are undefined)
-	vec2 dpy = dFdy(pq);
 	if (pom_k > 0.01) {
 		int L0 = sel[0];
 		vec2 cs0 = layer_cs(L0);
@@ -340,21 +333,25 @@ void fragment() {
 		s_k[k] = -10.0;
 		if (sw[k] < 0.01 && k > 0) { a_k[k] = vec4(0.0); n_k[k] = vec4(0.5); continue; }
 		vec2 cs = layer_cs(L);
-		vec2 uv = vec2(cs.x * pq.x - cs.y * pq.y, cs.y * pq.x + cs.x * pq.y) * (L == 15 ? salt_scale : layer_scale(L));
+		float lsc = L == 15 ? salt_scale : layer_scale(L);
+		vec2 uv = vec2(cs.x * pq.x - cs.y * pq.y, cs.y * pq.x + cs.x * pq.y) * lsc;
+		vec2 ux = vec2(cs.x * dpx.x - cs.y * dpx.y, cs.y * dpx.x + cs.x * dpx.y) * lsc;
+		vec2 uy = vec2(cs.x * dpy.x - cs.y * dpy.y, cs.y * dpy.x + cs.x * dpy.y) * lsc;
 		bool paving = L == 6 || L == 13;
 		vec4 a;
 		vec4 n;
 		if (!far_on) {
-			a = texture(alb, vec3(uv, float(L)));
-			n = texture(nrm, vec3(uv, float(L)));
+			a = textureGrad(alb, vec3(uv, float(L)), ux, uy);
+			n = textureGrad(nrm, vec3(uv, float(L)), ux, uy);
 		} else {
 			// far: the same layer at far_scale, turned (a paving keeps its own courses: a second grid would draw two sets of joints)
+			float fs_ = paving ? 1.0 : far_scale;
 			vec2 fuv = paving ? uv : vec2(0.62 * uv.x - 0.78 * uv.y, 0.78 * uv.x + 0.62 * uv.y) * far_scale;
-			a = texture(alb, vec3(fuv, float(L)));
+			a = textureGrad(alb, vec3(fuv, float(L)), ux * fs_, uy * fs_);
 			n = NRM_MEAN[L];
 			if (near_on) {
-				a = mix(texture(alb, vec3(uv, float(L))), a, fk);
-				n = mix(texture(nrm, vec3(uv, float(L))), n, fk);
+				a = mix(textureGrad(alb, vec3(uv, float(L)), ux, uy), a, fk);
+				n = mix(textureGrad(nrm, vec3(uv, float(L)), ux, uy), n, fk);
 			}
 		}
 		// the tilt back from the layer's turn into world x, z

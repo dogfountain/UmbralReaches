@@ -17,8 +17,8 @@ const Zones := preload("res://core/world/realm/dress_zones.gd")
 const STEP := 4.0
 const WL_LO := -16.0
 const WL_SPAN := 40.0
-const NB_I := [1, -1, 0, 0, 1, 1, -1, -1]
-const NB_J := [0, 0, 1, -1, 1, -1, 1, -1]
+const NB_I: Array[int] = [1, -1, 0, 0, 1, 1, -1, -1]
+const NB_J: Array[int] = [0, 0, 1, -1, 1, -1, 1, -1]
 const SHORE_CELLS := 3                     ## the shore runs this many cells (12 m) out from the water
 const CHALK := ["downs", "arches", "cairns", "moonbridge"]
 const BONE := ["ossuary", "necropolis", "barrows", "kingsbarrows"]
@@ -72,25 +72,25 @@ static func apply(root: Node) -> void:
 	rows.resize(nz)
 	var task := WorkerThreadPool.add_group_task(func(j: int) -> void:
 		var z := z0 + j * STEP
-		var water := PackedByteArray()
-		water.resize(nx)
-		var wl := PackedFloat32Array()
-		wl.resize(nx)
-		var hh := PackedFloat32Array()
-		hh.resize(nx)
-		var reg := PackedFloat32Array()          # chalk, bone, town, tint r, g, b per cell
-		reg.resize(nx * 6)
+		var rw := PackedByteArray()
+		rw.resize(nx)
+		var rwl := PackedFloat32Array()
+		rwl.resize(nx)
+		var rhh := PackedFloat32Array()
+		rhh.resize(nx)
+		var rreg := PackedFloat32Array()          # chalk, bone, town, tint r, g, b per cell
+		rreg.resize(nx * 6)
 		for i in nx:
 			var x := x0 + i * STEP
-			var k := i
+			var k := i                   # (this row's cell)
 			var wet := false
 			for o: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
 				if RL.in_water(x + o.x, z + o.y):
 					wet = true
 					break
-			water[k] = 1 if wet else 0
-			wl[k] = RL.water_y_at(x, z)
-			hh[k] = RL.height_at(x, z)
+			rw[k] = 1 if wet else 0
+			rwl[k] = RL.water_y_at(x, z)
+			rhh[k] = RL.height_at(x, z)
 			var chalk := 0.0
 			var bone := 0.0
 			var tint := Vector3.ZERO
@@ -114,14 +114,14 @@ static func apply(root: Node) -> void:
 				tint += Vector3.ONE * (0.05 - tw)
 				tw = 0.05
 			tint /= tw
-			var b := k * 6
-			reg[b] = chalk
-			reg[b + 1] = bone
-			reg[b + 2] = Zones.pave_w(x, z, 0.0)
-			reg[b + 3] = tint.x
-			reg[b + 4] = tint.y
-			reg[b + 5] = tint.z
-		rows[j] = [water, wl, hh, reg], nz)
+			var rb := k * 6
+			rreg[rb] = chalk
+			rreg[rb + 1] = bone
+			rreg[rb + 2] = Zones.pave_w(x, z, 0.0)
+			rreg[rb + 3] = tint.x
+			rreg[rb + 4] = tint.y
+			rreg[rb + 5] = tint.z
+		rows[j] = [rw, rwl, rhh, rreg], nz)
 	WorkerThreadPool.wait_for_group_task_completion(task)
 	var t1 := Time.get_ticks_usec()
 	var water := PackedByteArray()
@@ -154,8 +154,8 @@ static func apply(root: Node) -> void:
 		var i := k % nx
 		var j := k / nx
 		for o in 8:
-			var ii := i + NB_I[o]
-			var jj := j + NB_J[o]
+			var ii: int = i + NB_I[o]
+			var jj: int = j + NB_J[o]
 			if ii < 0 or jj < 0 or ii >= nx or jj >= nz:
 				continue
 			var kk := jj * nx + ii

@@ -117,6 +117,7 @@ const _STATIC_CACHES := {
 	"res://core/world/realm/realm_pois_west_reach.gd": ["_mats"],
 	"res://core/world/realm/realm_pois_deep_south.gd": ["_sw_mats"],
 	"res://core/world/realm/ground_seat.gd": ["_file_pts", "_mesh_pts"],
+	"res://core/world/realm/ground_map.gd": ["map_tex", "tint_tex"],
 	# --- exit leaks: lazily made engine objects that statics kept past the night (the renderer closes first) ---
 	"res://core/enemy/enemy.gd": ["_hp_bar_mesh"],
 	"res://core/enemy/spit_orb.gd": ["_flare_mesh"],
