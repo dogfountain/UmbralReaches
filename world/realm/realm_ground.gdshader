@@ -353,6 +353,17 @@ void fragment() {
 		ao = mix(ao, pn.a, edge);
 	}
 
+	// each biome's own colour, so a region reads at a glance and the night keeps its colour in the material: mossy green meadow,
+	// rust bracken loam, violet heath, wet dark mud, pale grey ash, cold slate scree (weights after the patches above)
+	const vec3 BIOME_TINT[8] = vec3[](vec3(0.92, 1.1, 0.82), vec3(1.1, 0.9, 1.2), vec3(1.2, 0.95, 0.76), vec3(0.85, 0.95, 0.9),
+		vec3(1.08, 1.06, 1.12), vec3(0.97, 1.0, 1.1), vec3(1.0), vec3(1.0));
+	vec3 btint = vec3(0.0);
+	for (int i = 0; i < 8; i++) {
+		btint += BIOME_TINT[i] * w[i];
+	}
+	col *= mix(vec3(1.0), btint / max(w[0] + w[1] + w[2] + w[3] + w[4] + w[5] + w[6] + w[7], 0.001), 1.0 - path);
+	// ochre dry-grass drifts where the broad patch runs low (on the flat turf)
+	col = mix(col, col * vec3(1.18, 1.02, 0.7), smoothstep(0.42, 0.22, macro2) * 0.6 * (1.0 - path) * (w[0] + w[1] + w[4]));
 	col *= mix(0.72, 1.22, macro) * mix(0.85, 1.12, macro2);
 	col = mix(col, col * vec3(0.82, 1.08, 0.95), smoothstep(0.45, 0.7, macro2) * (1.0 - path));   // greener / browner patches
 	// a third, mid-scale patch layer: moss-green drifts and cold slate drifts (painted-in variation)

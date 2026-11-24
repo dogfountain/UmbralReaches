@@ -12,6 +12,7 @@ extends RefCounted
 ##             bracken, bramble and shrub where the shade begins, a stump left by the cutters
 ##   creep     round every wayside place: what grows on a ruin, a fold, a grave plot (wayside_themes.gd KINDS creep)
 ##   rings     in the Lanternwood, rings of cold fungus round an old stump
+## then ground_detail.gd: rock outcrops, talus, stony beds and debris, by what the ground is doing.
 ## Same rules as the undergrowth (realm_flora.gd _under_cell): the terrain itself, off the sites and ways by the
 ## species' keep-off (verges and creep come nearer, as plants do), off the water, the lanes' floors, the walk routes;
 ## each chunk draws its own variant. Plants go into the flora's own buffers (no draw call of their own), from their
@@ -24,6 +25,7 @@ const TreeGen := preload("res://core/world/realm/tree_gen.gd")
 const Footing := preload("res://core/world/footing.gd")
 const GroundSeat := preload("res://core/world/realm/ground_seat.gd")
 const Tables := preload("res://core/world/realm/flora_tables.gd")
+const Detail := preload("res://core/world/realm/ground_detail.gd")
 
 const WATER := -0.9
 static var counts := {}                  ## layer -> plants (last build)
@@ -94,6 +96,8 @@ static func decorate(items: Dictionary, flora: Variant, stones := {}) -> void:
 	_drifts()
 	_rng.seed = 20261156
 	_glades()
+	_rng.seed = 20261157
+	Detail.place(items, stones, F, load("res://core/world/realm/flora_layers.gd"))      # outcrops, talus, stony beds, debris
 	_clear_ground(items, stones)
 	ms = Time.get_ticks_msec() - t0
 	print("FLORA layers %d ms: %s" % [ms, counts])
@@ -414,6 +418,18 @@ static func _clear_ground(items: Dictionary, stones: Dictionary) -> void:
 			feet.append(r)
 	if feet.is_empty():
 		return
+	_clear_feet(items, stones, feet, true)
+
+
+## the undergrowth (never trees or stones) standing on `rects` taken out of the buffers, for the bare earth round a
+## rock outcrop or a scuffed patch (ground_detail.gd). Quiet: no counts, no log.
+static func clear_rects(items: Dictionary, rects: Array[Rect2]) -> int:
+	if rects.is_empty():
+		return 0
+	return _clear_feet(items, {}, rects, false)
+
+
+static func _clear_feet(items: Dictionary, stones: Dictionary, feet: Array[Rect2], with_trees: bool) -> int:
 	var grid := {}                                    # 8 m cell -> indices into feet (grown by the tall margin)
 	for i in feet.size():
 		var g := feet[i].grow(CLEAR_TALL)
@@ -439,6 +455,8 @@ static func _clear_ground(items: Dictionary, stones: Dictionary) -> void:
 	var sg := 0
 	for name: String in stones:
 		sg += _clear_store(stones[name] as Dictionary, Vector2(F.CHUNK, 0.0), "", feet, touched, on)
+	if not with_trees:
+		return gone
 	var keep: Array = []
 	var trees: Array = F.trees
 	for tr: Array in trees:
@@ -457,6 +475,7 @@ static func _clear_ground(items: Dictionary, stones: Dictionary) -> void:
 			cr.append_array(left)
 	counts["cleared"] = gone + sg
 	print("FLORA wayside ground: %d plants, %d stones, %d tall trees cleared off %d footprints" % [gone, sg, tg, feet.size()])
+	return gone + sg
 
 
 ## One kind's chunks: the instances on a footprint dropped (the buffer compacted). Returns how many went.
