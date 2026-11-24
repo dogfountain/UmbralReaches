@@ -39,6 +39,8 @@ var _fdy_prev := PackedFloat32Array()
 var _fdy := PackedFloat32Array()
 var _nrm_prev := PackedVector3Array()
 var _nrm := PackedVector3Array()
+var _lk_prev := PackedVector3Array()          ## foot locks (set_lock): each end bone moved by this, skeleton space
+var _lk := PackedVector3Array()
 # idempotence: the pose the owner wrote and the pose this node left, for each bone it moves
 var _tb := PackedInt32Array()
 var _src: Array[Quaternion] = []
@@ -100,8 +102,21 @@ func set_tick(hips_dy: float, foot_dy: PackedFloat32Array, normal: PackedVector3
 		_nrm[i] = normal[i]
 
 
+## Foot locks for the tick (after set_tick): chain i's end bone is carried by lock[i] (skeleton space, metres) so a foot
+## the owner holds planted in the world stays there while the clips blend under it. Owners that never call it lock nothing.
+func set_lock(lock: PackedVector3Array) -> void:
+	if _lk.size() != _n:
+		_lk.resize(_n)
+		_lk_prev.resize(_n)
+	for i in _n:
+		_lk_prev[i] = _lk[i]
+		_lk[i] = lock[i]
+
+
 ## Forget the numbers (a teleport, a mount): no offset, no blend from the old ones.
 func reset_tick() -> void:
+	_lk.fill(Vector3.ZERO)
+	_lk_prev.fill(Vector3.ZERO)
 	_hdy = 0.0
 	_hdy_prev = 0.0
 	for i in _n:
@@ -134,8 +149,11 @@ func _process_modification() -> void:
 	var hdy := lerpf(_hdy_prev, _hdy, f)
 	var wt := weight * get_influence()
 	var any := absf(hdy) > 0.0005
+	var locked := _lk.size() == _n
 	for i in _n:
 		if absf(lerpf(_fdy_prev[i], _fdy[i], f)) > 0.0005:
+			any = true
+		if locked and (_lk[i].length_squared() > 0.0000001 or _lk_prev[i].length_squared() > 0.0000001):
 			any = true
 	if wt > 0.001 and any:
 		_solve(sk, hdy, f, wt)
@@ -170,6 +188,8 @@ func _solve(sk: Skeleton3D, hdy: float, f: float, wt: float) -> void:
 		var B := gl.origin
 		var C := ge2.origin
 		var T := C + up_sk * ((dy - hdy) * w) if w > 0.001 else C
+		if _lk.size() == _n:
+			T += _lk_prev[i].lerp(_lk[i], f) * wt
 		var to := T - A
 		var dist := to.length()
 		var moved := (T - C).length_squared() > 0.0000001
