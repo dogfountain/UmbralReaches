@@ -501,6 +501,7 @@ void fragment() {
 		vec3 cv_e = EMISSION;
 		vec3 cv_n = n_ws;
 		cover_surface(cover_at(wpos), wpos, wnrm, max(damp, (1.0 - ao) * 0.6), 1.0, 1.0, cv_a, cv_r, cv_m, cv_e, cv_n);
+		AO = mix(AO, 1.0, clamp(length(cv_a - ALBEDO) * 2.5, 0.0, 1.0));     // what lies over the ground fills its crevices
 		ALBEDO = cv_a;
 		ROUGHNESS = clamp(cv_r, 0.02, 1.0);
 		EMISSION = cv_e;

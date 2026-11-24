@@ -24,6 +24,11 @@ const SimShader := preload("res://core/weather/cover_sim.gdshader")
 const ProbeShader := preload("res://core/weather/cover_probe.gdshader")
 const CoverMaterials := preload("res://core/weather/cover_materials.gd")
 const WxLitter := preload("res://core/weather/weather_litter.gd")
+const CopyShader := preload("res://core/weather/cover_copy.gdshader")
+const SaveDir := preload("res://core/util/save_dir.gd")
+const SAVE_FILE := "weather_cover.bin"
+const SAVE_EVERY := 90.0                      ## s between snapshots of the cover for the save (async readback, 8-bit, zstd: tens of KB)
+const SAVE_VERSION := 1
 
 const TEXEL := 3.0                            ## m
 const X0 := -568.0                            ## RealmLand's height grid: x -568 .. 568, z -256 .. 596
@@ -87,6 +92,11 @@ var _room_t := 0.0
 var _room_key := ""
 var _light_sent := Vector4(-1, -1, -1, -1)
 var _ghost_t := 0.0
+var _pts := PackedVector4Array([Vector4.ZERO, Vector4.ZERO, Vector4.ZERO, Vector4.ZERO])
+var _snap_vp: SubViewport
+var _snap_t := SAVE_EVERY
+var _snap_busy := false
+var saved := 0                                ## snapshots written (tests)
 var _rw: Node = null
 var _ghost_p := Vector3.INF
 var _ghost_yaw := 0.0
@@ -175,6 +185,7 @@ func setup(w: Node, d: Node, seed_v: int) -> void:
 	_build_vps()
 	litter = WxLitter.new()
 	add_child(litter)
+	_restore()
 	_land_img = Image.create(W, H, false, Image.FORMAT_RGBA8)
 	_rows.resize(H)
 	_land_task = WorkerThreadPool.add_group_task(_land_row, H, -1, false, "cover land")
@@ -315,6 +326,22 @@ func _build_vps() -> void:
 	pr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_probe_vp.add_child(pr)
 	add_child(_probe_vp)
+	# the save's snapshot: the cover drawn into an 8-bit picture (read back a few times an hour of play)
+	_snap_vp = SubViewport.new()
+	_snap_vp.name = "CoverSnap"
+	_snap_vp.size = Vector2i(W * 4, H)
+	_snap_vp.disable_3d = true
+	_snap_vp.transparent_bg = true
+	_snap_vp.use_hdr_2d = false
+	_snap_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	var sm := ShaderMaterial.new()
+	sm.shader = CopyShader
+	var sr := ColorRect.new()
+	sr.size = Vector2(W * 4, H)
+	sr.material = sm
+	sr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_snap_vp.add_child(sr)
+	add_child(_snap_vp)
 
 
 ## The picture every material reads now.
@@ -362,6 +389,10 @@ func _process(delta: float) -> void:
 			_land_done()
 		return
 	_acc += delta
+	_snap_t -= delta
+	if _snap_t <= 0.0 and not _snap_busy:
+		_snap_t = SAVE_EVERY
+		_snapshot()
 	_probe_t -= delta
 	if _probe_t <= 0.0 and not _probe_busy:
 		_probe_t = 0.5
@@ -377,7 +408,8 @@ func _process(delta: float) -> void:
 ## The light's ask of the surfaces (WxState.light, the weather intensity agent's: docs/world_aaa/weather_lighting.md): wet_spec, sparkle,
 ## flash, ember glow. Read with defaults until it is published (0 = the cover's own look); never written here.
 func _light() -> void:
-	var l: Variant = WxState.get(&"light")
+	var wxs: GDScript = WxState
+	var l: Variant = wxs.get(&"light")
 	var v := Vector4(0.0, 0.0, WxState.flash, 0.0)
 	if l is Dictionary:
 		var d := l as Dictionary
@@ -597,11 +629,9 @@ func _spots(id: String, cov: Dictionary, c: Vector2, r: float, env: float, dt_mi
 
 func _probe(cam: Camera3D) -> void:
 	var player := get_tree().get_first_node_in_group(Groups.PLAYER) as Node3D
-	var pts := PackedVector4Array()
-	pts.resize(PROBE_N)
 	var pp := player.global_position if player != null else (cam.global_position if cam != null else Vector3.ZERO)
-	pts[0] = Vector4(pp.x, pp.z, 0.0, 0.0)
-	_probe_mat.set_shader_parameter("pts", pts)
+	_pts[0] = Vector4(pp.x, pp.z, 0.0, 0.0)
+	_probe_mat.set_shader_parameter("pts", _pts)
 	_probe_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 	var rd := RenderingServer.get_rendering_device()
 	if rd == null:
@@ -683,6 +713,76 @@ func _ground_from(v: PackedFloat32Array) -> void:
 			var down := -g.normalized() * smoothstep(0.12, 0.6, g.length()) * smoothstep(0.4, 0.9, ice) * 1.6
 			slip = Vector3(down.x, 0.0, down.y)
 	WxState.slip = slip
+
+
+# --- the save (small and bounded: one file a slot, the last snapshot, 8 bits a channel, zstd) ----------------------------------------
+
+func _night_no() -> int:
+	return int(Travel.story.get("night_no", 0)) if Travel.get("story") is Dictionary else 0
+
+
+## A saved cover for this slot and this night lies again where it lay (a Continue keeps the snow). No save game: the file is stale
+## (a new game or an erased slot) and goes.
+func _restore() -> void:
+	var path := SaveDir.slot_path(SaveDir.slot, SAVE_FILE)
+	if not FileAccess.file_exists(path):
+		return
+	if not FileAccess.file_exists(SaveDir.slot_path(SaveDir.slot, "savegame.cfg")) or "--no-cover-save" in OS.get_cmdline_user_args():
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+		return
+	var f := FileAccess.open(path, FileAccess.READ)
+	if f == null:
+		return
+	var head: Variant = f.get_var()
+	if not (head is Dictionary) or int(head.get("v", 0)) != SAVE_VERSION or int(head.get("w", 0)) != W or int(head.get("h", 0)) != H or int(head.get("night", -1)) != _night_no():
+		return
+	var n := int(head.get("n", 0))
+	var comp := f.get_buffer(int(head.get("len", 0)))
+	f.close()
+	var raw := comp.decompress(n, FileAccess.COMPRESSION_ZSTD)
+	if raw.size() != W * 4 * H * 4:
+		return
+	_seed_img = Image.create_from_data(W * 4, H, false, Image.FORMAT_RGBA8, raw)
+	_wipe = false
+	for k in 4:
+		_since[k] = 0.0
+
+
+func _snapshot() -> void:
+	if RenderingServer.get_rendering_device() == null or "--no-cover-save" in OS.get_cmdline_user_args():
+		return
+	if _on == Vector4.ZERO:
+		return
+	_snap_busy = true
+	_snap_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+	get_tree().process_frame.connect(_snap_read, CONNECT_ONE_SHOT)
+
+
+func _snap_read() -> void:
+	RenderingServer.call_on_render_thread(_snap_rt.bind(_snap_vp.get_texture().get_rid()))
+
+
+func _snap_rt(rid: RID) -> void:
+	var rd := RenderingServer.get_rendering_device()
+	var t := RenderingServer.texture_get_rd_texture(rid)
+	if rd == null or not t.is_valid() or rd.texture_get_data_async(t, 0, func(data: PackedByteArray) -> void: _snap_done.call_deferred(data)) != OK:
+		_snap_done.call_deferred(PackedByteArray())
+
+
+func _snap_done(data: PackedByteArray) -> void:
+	_snap_busy = false
+	if data.size() != W * 4 * H * 4 or not is_inside_tree():
+		return
+	var comp := data.compress(FileAccess.COMPRESSION_ZSTD)
+	var path := SaveDir.slot_path(SaveDir.slot, SAVE_FILE)
+	var f := FileAccess.open(path + ".tmp", FileAccess.WRITE)
+	if f == null:
+		return
+	f.store_var({"v": SAVE_VERSION, "w": W, "h": H, "night": _night_no(), "n": data.size(), "len": comp.size()})
+	f.store_buffer(comp)
+	f.close()
+	DirAccess.rename_absolute(ProjectSettings.globalize_path(path + ".tmp"), ProjectSettings.globalize_path(path))
+	saved += 1
 
 
 # --- debugging and captures ---------------------------------------------------------------------------------------------------------

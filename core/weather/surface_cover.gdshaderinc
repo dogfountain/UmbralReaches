@@ -145,7 +145,7 @@ float cover_trail(vec2 xz) {
 	if (trample_on < 0.5) {
 		return 0.0;
 	}
-	float k = 1.0 - smoothstep(24.0, 30.0, distance(xz, cover_eye));
+	float k = 1.0 - smoothstep(24.0, 30.0, distance(xz, cover_eye.xz));
 	return k > 0.0 ? clamp(textureLod(trample_tex, fract(xz / TRAMPLE_WIN), 0.0).a, 0.0, 1.0) * k : 0.0;
 }
 

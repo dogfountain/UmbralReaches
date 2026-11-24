@@ -76,7 +76,7 @@ static func cover(g: GeometryInstance3D) -> void:
 	# a skinned mesh is a person or a beast: the people's cover (snow on the shoulders, wet cloth), never puddles
 	var ch := g is MeshInstance3D and ((g as MeshInstance3D).skin != null or g.get_parent() is Skeleton3D)
 	if g.material_override is StandardMaterial3D:
-		var m := convert(g.material_override as StandardMaterial3D, ch)
+		var m := to_cover(g.material_override as StandardMaterial3D, ch)
 		if m != null:
 			g.material_override = m
 		return
@@ -89,7 +89,7 @@ static func cover(g: GeometryInstance3D) -> void:
 		for s in mi.get_surface_override_material_count():
 			var so := mi.get_surface_override_material(s)
 			if so is StandardMaterial3D:
-				var m2 := convert(so as StandardMaterial3D, ch)
+				var m2 := to_cover(so as StandardMaterial3D, ch)
 				if m2 != null:
 					mi.set_surface_override_material(s, m2)
 	elif g is MultiMeshInstance3D and (g as MultiMeshInstance3D).multimesh != null:
@@ -106,7 +106,7 @@ static func cover_mesh(mesh: Mesh, ch := false) -> void:
 	for s in mesh.get_surface_count():
 		var sm := mesh.surface_get_material(s)
 		if sm is StandardMaterial3D:
-			var m := convert(sm as StandardMaterial3D, ch)
+			var m := to_cover(sm as StandardMaterial3D, ch)
 			if m != null:
 				mesh.surface_set_material(s, m)
 
@@ -165,7 +165,7 @@ static func shader_for(m: BaseMaterial3D) -> Shader:
 
 
 ## The ShaderMaterial for a StandardMaterial3D (cached), or null when the master shader cannot draw it.
-static func convert(m: StandardMaterial3D, character := false) -> ShaderMaterial:
+static func to_cover(m: StandardMaterial3D, character := false) -> ShaderMaterial:
 	var id := m.get_instance_id() * 2 + (1 if character else 0)
 	if _mats.has(id):
 		return _mats[id]
