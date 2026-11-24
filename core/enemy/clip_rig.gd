@@ -69,6 +69,7 @@ var _hold := &""              ## the loop a one-shot hands over to (windup -> wi
 var _dead := false
 var _flinch := 0.0
 var _flinch_side := 0.0
+var _flinch_front := 1.0                          ## +1 struck from the front, -1 from behind (r38)
 var _airborne := false
 var _size := 1.0
 var _sock_bone: PackedInt32Array = PackedInt32Array()
@@ -445,8 +446,11 @@ func animate(vel: Vector3, on_floor: bool, delta: float) -> void:
 	_flinch_v = sp.y
 	if _model != null:
 		# a hit rocks the whole body off the blow for a moment, on top of whatever clip is playing
-		_model.rotation.x = -_flinch * 0.12
+		# r38: by the blow's direction: from the front the chest rocks back, from behind it pitches forward,
+		# from a side it rolls and twists off it
+		_model.rotation.x = -_flinch * 0.12 * _flinch_front
 		_model.rotation.z = _flinch * _flinch_side * 0.14
+		_model.rotation.y = _flinch * _flinch_side * 0.07
 	if _anim == null:
 		return
 	if not _dead:
@@ -598,13 +602,22 @@ func howl(dur: float) -> void:
 
 
 func flinch(amount: float, side := 0.0) -> void:
+	react(amount, side, 1.0)
+
+
+## A blow's reaction by its direction and weight (r38). `front`: +1 struck from the front .. -1 from behind;
+## `side`: -1..1 across the body. The additive kick always plays (it rocks the model off the blow, harder with
+## `amount`); a shared body adds its directional clip when it is not mid-tell or mid-blow, so a hit from behind
+## plays hit_back and the tell stays readable.
+func react(amount: float, side := 0.0, front := 1.0) -> void:
 	_flinch_v += clampf(amount, 0.0, 1.0) * 38.0
 	_flinch_side = side
-	# a shared body reels in its own clip too, unless it is mid-tell or mid-blow (the tell stays readable)
-	if archetype != &"" and amount >= 0.4 and not _dead and _lock_t <= 0.0 and has_clip(&"hit_front") \
+	_flinch_front = front
+	var nm := &"hit_back" if front < -0.35 and has_clip(&"hit_back") else &"hit_front"
+	if archetype != &"" and amount >= 0.4 and not _dead and _lock_t <= 0.0 and has_clip(nm) \
 			and _state != &"windup" and _state != &"windup_hold" and _state != &"strike":
-		_play(&"hit_front", 0.05)
-		_lock_t = _len(&"hit_front")
+		_play(nm, 0.05)
+		_lock_t = _len(nm)
 
 
 func stagger() -> void:

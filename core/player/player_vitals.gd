@@ -455,7 +455,8 @@ func _perfect_dodge(attacker: Node) -> void:
 		attacker.add_mark(1)
 	StaffSfx.play("perfect", at, -4.0)
 	SpellFx.shell(player.global_position + Vector3.UP, 0.3, 2.0, Color(1.6, 1.2, 0.6), 0.3)
-	player.hitstop(0.2, 0.3)
+	TimeSlow.request_eased(player.get_tree(), lerpf(1.0, 0.14, minf(Settings.impact_scale, 1.0)), 0.26)     # r38: the world sinks and returns (it was a step to 0.3)
+	ImpactFeel.rumble(0.2, 0.5, 0.1)
 
 
 ## Gloom from a hard landing: the jolt lets the dark in. Rolled out, half; never to the cap.
