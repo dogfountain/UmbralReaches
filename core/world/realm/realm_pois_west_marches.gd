@@ -28,6 +28,8 @@ const DROWNED := "ruin_drowned.glb"
 const Hearth := preload("res://core/world/realm/cottage_hearth.gd")
 const Hier := preload("res://core/world/realm/realm_pois_hierarch.gd")
 const Pilot := preload("res://core/world/realm/scale_pilot.gd")
+const RoomDresser := preload("res://core/world/interiors/room_dresser.gd")
+const RoomSets := preload("res://core/world/interiors/room_sets.gd")
 
 const WATER := -0.9
 
@@ -413,6 +415,27 @@ static func _furnish(host: Node3D, k: OssKit, id: String, at: Vector3, yaw: floa
 	pm.commit(host, "Furn_" + id, false)
 
 
+## The room's lived-in layer (interiors/room_dresser.gd): the archetype its owner's story gives it (room_sets.gd ASSIGN), laid
+## round the hand-placed FURNISH pieces, which it treats as taken. Closed houses only (the open smithy and stables are dressed by the people).
+static func _dress_room(host: Node3D, k: OssKit, id: String, at: Vector3, d: Dictionary, s: float) -> void:
+	var arch := RoomSets.assigned(id)
+	if arch == "" or bool(d.get("open", false)) or float(d.h) <= 0.0:
+		return
+	var t := 0.34
+	var taken: Array[Rect2] = []
+	for f: Array in FURNISH.get(id, []):
+		taken.append(RoomDresser.footprint(String(f[0]) + ".glb", float(f[1]), float(f[2]), float(f[3]), float(f[4])))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(id + "_candles")
+	var b := Basis(Vector3.UP, float(d.yaw))
+	var lit := int(d.get("glow", 0)) > 0
+	RoomDresser.dress(host, {"id": id, "archetype": arch, "origin": at + b * Vector3(0.0, 0.66 * s, 0.0), "yaw": float(d.yaw),
+		"half": Vector2(float(d.size.x) * 0.5 - t, float(d.size.y) * 0.5 - t), "s": s, "height": float(d.h) - 0.66, "door_x": 0.0,
+		"door_w": float(d.get("door_w", 1.4)), "hearth_x": float(d.size.x) * 0.3 if lit else INF,
+		"taken": taken, "lit": lit,
+		"candles": func(p: Vector3) -> void: k.candle_cluster(p, 3, 0.16, rng)})
+
+
 static func _building(host: Node3D, space: PhysicsDirectSpaceState3D, id: String) -> Vector3:
 	var d: Dictionary = bld(id)
 	var s := float(d.get("s", 1.0))
@@ -427,6 +450,7 @@ static func _building(host: Node3D, space: PhysicsDirectSpaceState3D, id: String
 	_house(k, at, float(d.yaw), d.size, float(d.h), d)
 	k.at(at, 1.0)
 	_furnish(host, k, id, at, float(d.yaw), s)
+	_dress_room(host, k, id, at, d, s)
 	k.commit(host, "Bld_" + id)
 	if not bool(d.get("open", false)) and float(d.h) > 0.0:
 		var t := 0.34
