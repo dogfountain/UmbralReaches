@@ -38,7 +38,7 @@ const STALL_KINDS := ["FM_Wain", "RH_Rack", "RH_Landing", "LL_Store"]
 static func hearthward() -> Dictionary:
 	var n: Dictionary = Cast.NODES
 	var keg: Vector2 = n["keg_in"]
-	var doors: Array = [n["maud"], n["wright_door"], n["reed_door"], n["harrow"], n["forge_in"]]
+	var doors: Array = [n["maud"], n["wright_door"], n["reed_door"], n["harrow"], n["forge_in"], n["keg_in"]]
 	return {
 		"id": "h", "c": Vector2(0.0, 33.0), "r": 34.0, "doors": doors, "houses": [],
 		"inn": keg, "fire": Vector2(0.0, 33.0), "seat_r": 3.7, "well": n["well_e"], "well_c": n["well"], "shrine": n["shrine"], "shrine_c": n["shrine"] + Vector2(0.0, -1.4),

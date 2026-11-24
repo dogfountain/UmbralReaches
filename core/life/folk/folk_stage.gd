@@ -180,6 +180,7 @@ func _build_step(delta: float) -> void:
 	a.rotation.y = float(d.face)
 	a.face = float(d.face)
 	a.data["home"] = at
+	a.data["post"] = at
 	a.data["group"] = String(d.get("group", "h"))
 	a.data["face"] = float(d.face)
 	if d.has("other"):
@@ -653,7 +654,7 @@ func place_at(f: Variant, at: Vector2) -> void:
 
 func _kids_playing() -> bool:
 	for k: Variant in _kids:
-		if bool(k.held) or bool(k.data.get("indoors", false)) or int(k.data.get("shift", Clock.WORK)) != Clock.WORK:
+		if bool(k.held) or bool(k.data.get("indoors", false)) or bool(k.data.get("away", false)) or int(k.data.get("shift", Clock.WORK)) != Clock.WORK:
 			return false
 	return true
 

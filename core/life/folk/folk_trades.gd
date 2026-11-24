@@ -67,6 +67,17 @@ static func routine(a: Variant, dt: float) -> bool:
 	if sh == Clock.GATHER:
 		return _gather(a, d, dt)
 	d["sitting"] = false
+	if bool(d.get("away", false)):                    # back from the fire or the door: to their post before the work resumes
+		var post: Vector2 = d.get("post", d.get("home", Vector2.ZERO))
+		var here := Vector2((a as Node3D).global_position.x, (a as Node3D).global_position.z)
+		if here.distance_to(post) < 0.6 or here.distance_to(post) > 60.0:
+			d["away"] = false
+			return false
+		a.goal = post
+		a.has_goal = true
+		a.speed = 1.2
+		a.act = "walk"
+		return true
 	return false
 
 
@@ -104,6 +115,7 @@ static func _go_in(a: Variant, d: Dictionary, tag: int, at: Vector2, speed: floa
 		d["in_at"] = at
 		d["in_t"] = 0.0
 		d["sitting"] = false
+		d["away"] = true
 		a.has_goal = false
 		a.hold(true)
 		return true
@@ -133,6 +145,7 @@ static func _gather(a: Variant, d: Dictionary, dt: float) -> bool:
 		a.act = "walk"
 		return true
 	d["sitting"] = true
+	d["away"] = true
 	a.has_goal = false
 	a.face = face_to(here, fire)
 	if Clock.cheering() and not bool(d.get("hush", false)):
@@ -178,6 +191,7 @@ static func stage_step(stage: Node3D, folk: Array, ctx: Dictionary) -> void:
 			d["in_shift"] = Clock.SLEEP
 			d["in_at"] = d.get("door", d.get("home", Vector2.ZERO))
 			d["in_t"] = 0.0
+			d["away"] = true
 			f.hold(true)
 
 
