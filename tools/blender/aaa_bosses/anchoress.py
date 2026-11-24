@@ -51,13 +51,13 @@ MEASURE = {"lantern": ("AN_Lantern", "Cloth_lantern_0")}
 
 def mats(B):
     M = {}
-    M["skin"] = B.src_mat("AN_skin", (0.36, 0.30, 0.28), (0.72, 0.64, 0.60), nscale=6, rough=(0.45, 0.7), grime=(0.03, 0.35),
+    M["skin"] = B.src_mat("AN_skin", (0.2, 0.16, 0.15), (0.46, 0.4, 0.38), nscale=6, rough=(0.45, 0.7), grime=(0.03, 0.35),
                           fine=0.3, sss=0.12)
     M["wool"] = B.src_mat("AN_wool", (0.045, 0.05, 0.065), (0.17, 0.18, 0.21), nscale=5, rough=(0.8, 0.96), cc0="Fabric019",
                           cc0_scale=7, cc0_detail=0.75, bump=0.7, grime=(0.06, 0.32), hem=(0.4, (0.2, 0.2, 0.19)), fine=0.15)
     M["shawl"] = B.src_mat("AN_shawl", (0.06, 0.018, 0.05), (0.2, 0.06, 0.16), nscale=4, rough=(0.75, 0.92), cc0="Fabric031",
                            cc0_scale=5, cc0_detail=0.6, bump=0.6, grime=(0.06, 0.3), band=((0.22, 0.2, 0.17), 0.0, 0.9, 22.0))
-    M["linen"] = B.src_mat("AN_linen", (0.42, 0.39, 0.33), (0.72, 0.68, 0.58), nscale=8, rough=(0.8, 0.95), cc0="Fabric032",
+    M["linen"] = B.src_mat("AN_linen", (0.2, 0.17, 0.13), (0.45, 0.4, 0.31), nscale=8, rough=(0.8, 0.95), cc0="Fabric032",
                            cc0_scale=9, cc0_detail=0.5, bump=0.4, grime=(0.02, 0.5), streak=0.3)
     M["stone"] = B.src_mat("AN_stone", (0.05, 0.06, 0.065), (0.24, 0.25, 0.24), nscale=3, rough=(0.65, 0.92), cc0="Rock030",
                            cc0_scale=3, cc0_detail=0.85, bump=1.0, bump_dist=0.006, grime=(0.04, 0.25), wear=(0.4, 0.42, 0.4),
@@ -141,6 +141,19 @@ def stage_cloth_b(ctx):
     B.wear_mat(hd, M["shawl"])
     for o in (posed, sc):
         bpy.data.objects.remove(o, do_unlink=True)
+    stage_band(ctx)
+    B.uncollide(body)
+    B.uncollide(robe)
+
+
+def stage_band(ctx):
+    B, K, P = ctx.B, ctx.K, ctx.P
+    M = mats(B)
+    J = K.joints_v(P)
+    body = bpy.data.objects[P + "_Body"]
+    old = bpy.data.objects.get(P + "_Band")
+    if old:
+        bpy.data.objects.remove(old, do_unlink=True)
     # the linen band over her eyes: a strip wound round the head at the brow, its tails hanging behind
     hc = (J["head"] + J["head-2"]) * 0.5
     bm = bmesh.new()
@@ -149,12 +162,29 @@ def stage_cloth_b(ctx):
     sel = body_v[np.abs(body_v[:, 2] - ez) < 0.006]
     R = []
     n = 64
+    # the strip lies ON the face: each point cast in onto the skin, then smoothed round the ring so it bridges the sockets
+    # and the nose like pulled cloth instead of standing off it like a visor
+    from mathutils.bvhtree import BVHTree
+    tb = bmesh.new()
+    tb.from_mesh(body.data)
+    tree = BVHTree.FromBMesh(tb)
+    tb.free()
+    ring = []
+    for k in range(n):
+        a = 2 * math.pi * k / n
+        z = ez + 0.012 * math.cos(a) + 0.002 * math.sin(a * 5)
+        dv = Vector((math.sin(a), -math.cos(a), 0.0))
+        hit = tree.ray_cast(Vector((hc.x, hc.y, z)) + dv * 0.3, -dv, 0.4)
+        ring.append((hit[0] if hit[0] is not None else Vector((hc.x, hc.y, z)) + dv * 0.09) + dv * 0.004)
+    orig = list(ring)
+    for _ in range(6):            # smoothed, but never sunk below the skin it was cast onto
+        ring = [ring[k] * 0.5 + (ring[k - 1] + ring[(k + 1) % n]) * 0.25 for k in range(n)]
+        ring = [max(r, o, key=lambda q: (q - Vector((hc.x, hc.y, q.z))).length) for r, o in zip(ring, orig)]
     for k in range(n + 1):
         a = 2 * math.pi * k / n
-        dv = np.array([math.sin(a), -math.cos(a)])
-        rr = float(((sel[:, :2] - np.array([hc.x, hc.y])) @ dv).max()) + 0.006
-        c = Vector((hc.x + dv[0] * rr, hc.y + dv[1] * rr, ez + 0.003 * math.sin(a * 3)))
-        R.append([bm.verts.new(c + Vector((0, 0, -0.018))), bm.verts.new(c + Vector((0, 0, 0.018)))])
+        c = ring[k % n]
+        hw_ = 0.011 + 0.003 * math.sin(a * 2 + 1)                    # a wound strip, tilted down behind, uneven
+        R.append([bm.verts.new(c + Vector((0, 0, -hw_))), bm.verts.new(c + Vector((0, 0, hw_)))])
     for k in range(n):
         bm.faces.new((R[k][0], R[k + 1][0], R[k + 1][1], R[k][1]))
     back = Vector((hc.x, hc.y + 0.1, ez))
@@ -170,8 +200,6 @@ def stage_cloth_b(ctx):
     band = B.obj(P + "_Band", bm)
     B.thicken(band, 0.003, 1)
     B.wear_mat(band, M["linen"])
-    B.uncollide(body)
-    B.uncollide(robe)
 
 
 def _stone(bm, ctr, size, rot, rng):
@@ -179,8 +207,8 @@ def _stone(bm, ctr, size, rot, rng):
     m = bmesh.ops.create_cube(bm, size=1.0)
     for v in m["verts"]:
         q = Vector((v.co.x * size.x, v.co.y * size.y, v.co.z * size.z))
-        q += Vector((rng.random() - 0.5, rng.random() - 0.5, rng.random() - 0.5)) * min(size) * 0.12
-        v.co = ctr + rot @ q
+        q += Vector((rng.random() - 0.5, rng.random() - 0.5, rng.random() - 0.5)) * min(size) * 0.3     # rough-hewn, no two alike
+        v.co = ctr + rot @ Matrix.Rotation((rng.random() - 0.5) * 0.12, 3, "Y") @ q
 
 
 def stage_hard(ctx):
@@ -193,7 +221,7 @@ def stage_hard(ctx):
     # --- the cell: the back wall (a slab of coursed stones) and two ribs of stones on iron straps arching forward
     st = bmesh.new()
     wall_c = Vector((0.0, back_y + 0.1, neck.z - 0.18))
-    W, H = 0.36, 0.48
+    W, H = 0.3, 0.42
     rows = 6
     win = (0.0, 0.18)            # the squint window: x, z offset from the wall's centre
     for r in range(rows):
@@ -206,9 +234,9 @@ def stage_hard(ctx):
                 continue
             if abs(x - win[0]) < 0.1 and abs(z - win[1]) < 0.09:
                 continue
-            w = (2 * W) / cols * 0.46 * (0.85 + 0.2 * rng.random())
-            h = H / rows * 0.92
-            _stone(st, wall_c + Vector((x, 0.0, z)), Vector((w, 0.085, h)), Matrix.Identity(3), rng)
+            w = (2 * W) / cols * 0.9 * (0.9 + 0.12 * rng.random())          # full sizes: a joint of mortar between
+            h = (2 * H) / rows * 0.88
+            _stone(st, wall_c + Vector((x, 0.0, z)), Vector((w, 0.15 + 0.03 * rng.random(), h)), Matrix.Identity(3), rng)
     ribs = []
     for s in (1, -1):
         for k in range(7):
@@ -216,7 +244,7 @@ def stage_hard(ctx):
             a = math.radians(-10 + 125 * t)
             ctr = Vector((s * (0.27 + 0.03 * math.sin(math.pi * t)), neck.y + 0.06 + 0.18 * math.cos(a), neck.z - 0.06 + 0.2 * math.sin(a)))
             rot = Matrix.Rotation(-a * s * 0.2, 3, "Y") @ Matrix.Rotation(a, 3, "X")
-            _stone(st, ctr, Vector((0.055, 0.05 + 0.01 * rng.random(), 0.04)), rot, rng)
+            _stone(st, ctr, Vector((0.11, 0.1 + 0.02 * rng.random(), 0.085)), rot, rng)
             ribs.append(ctr)
     cell = B.obj(P + "_Cell", st, smooth=False)
     bv = cell.modifiers.new("bv", "BEVEL")
@@ -236,7 +264,7 @@ def stage_hard(ctx):
     mo = bmesh.new()
     mc = bmesh.ops.create_cube(mo, size=1.0)
     for v in mc["verts"]:
-        v.co = wall_c + Vector((v.co.x * (W * 2 + 0.02), v.co.y * 0.12, v.co.z * (H * 2 + 0.02)))
+        v.co = wall_c + Vector((v.co.x * (W * 2 - 0.02), v.co.y * 0.1, v.co.z * (H * 2 - 0.02)))      # set back in the joints
     mortar = B.obj(P + "_Mortar", mo, smooth=False)
     B.subdivide(mortar, 3, simple=True)
     B.chip(mortar, 0.004, 25.0, seed=4.0)

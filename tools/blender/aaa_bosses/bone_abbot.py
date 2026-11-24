@@ -44,7 +44,7 @@ CLOTH = ["Tunic", "Robe", "SleeveL", "SleeveR", "Cope", "Hood", "Belt"]
 HARD = ["Crown", "Candles", "Flames", "Ribs", "Reliquary", "Glow", "Claws", "Eyes", "Teeth", "Crozier", "Lantern", "Rosary",
         "Tallies"]
 RATIOS = {"Body": 1.0, "Tunic": 0.35, "Robe": 1.0, "SleeveL": 1.0, "SleeveR": 1.0, "Cope": 1.0, "Hood": 1.0, "Belt": 0.25,
-          "Crown": 0.22, "Candles": 0.18, "Flames": 1.0, "Ribs": 0.35, "Reliquary": 0.3, "Glow": 1.0, "Claws": 0.5, "Eyes": 0.6,
+          "Crown": 0.22, "Candles": 0.4, "Flames": 1.0, "Ribs": 0.35, "Reliquary": 0.3, "Glow": 1.0, "Claws": 0.5, "Eyes": 0.6,
           "Teeth": 0.5, "Crozier": 0.14, "Lantern": 0.3, "Rosary": 0.3, "Tallies": 0.3}
 THICK = {"Tunic": 0.005, "Robe": 0.006, "SleeveL": 0.005, "SleeveR": 0.005, "Cope": 0.007, "Hood": 0.006}
 ATLAS = {"body": (["Body"], 2048), "gear": ([p for p in RATIOS if p != "Body"], 4096)}
@@ -264,7 +264,7 @@ def stage_cloth_b(ctx):
     cope = B.obj(P + "_Cope", bm, smooth=False)
     B.drape(cope, range(na * 3), frames=150, mass=0.35, tension=40, bending=0.35, self_col=True, air=2.5, quality=12,
             colliders=[posed, robe])
-    B.tear(cope, hem_axis=(0, 0, 1), depth=0.05, tatter=0.32, holes=0.35, seed=7.0, keep_top=0.25)
+    B.tear(cope, hem_axis=(0, 0, 1), depth=0.05, tatter=0.32, holes=0.1, seed=7.0, keep_top=0.25)
     B.folds(cope, 0.005, 8.0, axis=(0, 0, 1), seed=4.0)
     B.attr(cope, "band", B.boundary_band(cope, 0.085) ** 0.6)
     B.thicken(cope, 0.006, 2)
@@ -509,6 +509,9 @@ def stage_hard(ctx):
         vs = [gl.verts.new(p) for p in [base[1]] + prof + [base[0]]]
         gl.faces.new(vs)
     gobj = B.obj(P + "_Glow0", gl, smooth=False)
+    sgl = gobj.modifiers.new("so", "SOLIDIFY")          # panes with a little depth (a bare ngon baked to nothing)
+    sgl.thickness = 0.004
+    K._apply_mod(gobj, sgl)
     # --- claws, eyes and teeth
     K.claws(P, length=0.055, curl=0.02)
     B.wear_mat(bpy.data.objects[P + "_Claws"], M["bone"])
