@@ -338,7 +338,7 @@ def make_willow(T):
         T.cards = dict(cell=9, size=(1.8, 2.8), per=1, out=0.0, upb=0.0, hang=True)
         T.palette = PAL["grey"]
     else:
-        T.cards = dict(cell=14 if v == 1 else 3, size=(2.0, 3.0), per=2, out=0.0, upb=0.0, hang=True, dome=1)
+        T.cards = dict(cell=3, size=(2.0, 3.0), per=2, out=0.0, upb=0.0, hang=True, dome=1, dome_cell=14 if v == 1 else 1)   # (v1: the lantern pods on its dome only: an accent)
         T.palette = PAL["teal"]
 
 
@@ -623,7 +623,7 @@ def leaf_mesh(T, lod):
             if cfg.get("dome") and k % 1 == 0 and rng.random() < 0.6:
                 up = (outw * 0.4 + V((0, 0, 0.8)) + V((rng.uniform(-0.3, 0.3), rng.uniform(-0.3, 0.3), 0))).normalized()
                 side, _ = F.ortho_frame(up)
-                F.card(mb, p - up * s * 0.1, up, side, s * 0.7, F.cell_rect(1), bend=0.15, sway=sway, flutter_phase=ph,
+                F.card(mb, p - up * s * 0.1, up, side, s * 0.7, F.cell_rect(cfg.get("dome_cell", 1)), bend=0.15, sway=sway, flutter_phase=ph,
                        occl=occl, normal_fn=nfn, tint=hcol3(tint, 0.9), width=0.9)
             continue
         up = (d * cfg["out"] + outw * 0.3 + V((0, 0, cfg["upb"])) + V((rng.uniform(-1, 1), rng.uniform(-1, 1), rng.uniform(-1, 1))) * 0.35).normalized()
@@ -885,6 +885,12 @@ def imp_assemble():
 
 def review(tid):
     _open(tid)
+    # the impostor's material was made before its atlas existed (build runs before imp_assemble): make it again on the atlas
+    imp_o = bpy.data.objects.get("IMP")
+    old = bpy.data.materials.get("flora_impostor")
+    if imp_o is not None and old is not None:
+        old.name = "flora_impostor_old"
+        imp_o.data.materials[0] = F.card_material("flora_impostor", "flora_impostor")
     F.night_stage(True)
     meshes = [o for o in bpy.data.objects if o.type == "MESH" and not o.name.startswith("RV_")]
     lod0 = [o for o in meshes if o.name.startswith("LOD0")]

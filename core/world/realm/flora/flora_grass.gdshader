@@ -99,7 +99,7 @@ void vertex() {
 		float along = dot(VERTEX.xz, wd);
 		float wave = sin((along - tg) * TAU / wave_length);
 		float ph = UV2.y * TAU;
-		float gust = sin(tg * 0.45 + ph + dot(VERTEX.xz, vec2(0.13, 0.11))) * 0.6 + sin(tg * 0.97 + ph * 1.7) * 0.4;
+		float gust = sin(tg * 0.32 + ph + dot(VERTEX.xz, vec2(0.13, 0.11))) * 0.6 + sin(tg * 0.71 + ph * 1.7) * 0.4;
 		float lean = (0.35 + 0.65 * (0.5 + 0.5 * wave)) * (0.6 + 0.4 * gust);
 		vec3 off = vec3(wd.x, 0.0, wd.y) * lean * bend * amp * w;
 		vsheen = smoothstep(0.3, 1.0, wave) * s * clamp(amp * 0.6 - 0.3, 0.0, 1.5);

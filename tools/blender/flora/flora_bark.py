@@ -147,13 +147,13 @@ def design(kind, n):
         lmask = (1.0 - ss(0.16, 0.3, lf1)) * (lid > 0.25)
         scars = voronoi(u, v, 4, 3, 35, 0.8, aspect=1.0)
         scar = (1.0 - ss(0.05, 0.14, scars[0])) * (scars[2] > 0.8)
-        peel = ss(0.72, 0.78, fbm(n, 2.2, 36, 0.35, 2.5))
+        peel = ss(0.8, 0.85, fbm(n, 2.2, 36, 0.35, 2.5))
         band = fbm(n, 1.6, 37, 0.25, 3.0)
         grit = fbm(n, 1.0, 38)
         h = 0.55 + 0.12 * band + 0.25 * peel - 0.4 * lmask - 0.35 * scar * (0.5 + 0.5 * grit) + 0.04 * grit
         h = np.clip(h, 0, 1)
         cav = np.clip(lmask + scar * 0.8, 0, 1)
-        alb = lerpc(col((0.27, 0.28, 0.29)), col((0.44, 0.44, 0.43)), band * 0.7 + grit * 0.3)
+        alb = lerpc(col((0.27, 0.28, 0.29)), col((0.44, 0.44, 0.43)), band * 0.3 + grit * 0.7)
         alb = alb * (1 - peel[..., None] * 0.35) + col((0.3, 0.2, 0.15))[None, None] * peel[..., None] * 0.35
         dark = np.clip(lmask * 0.85 + scar, 0, 1)
         alb = alb * (1 - dark[..., None]) + col((0.025, 0.022, 0.025))[None, None] * dark[..., None]
@@ -239,6 +239,56 @@ def design(kind, n):
         np.clip(cav, 0, 1).astype(np.float32), np.clip(glow, 0, 1).astype(np.float32)
 
 
+# --- photoscanned micro detail ---------------------------------------------------------------------------------------
+# CC0 photoscanned bark from ambientCG (CC0 1.0, no attribution required; never committed: only the baked results are), read from
+# FLORA_CC0 (a folder of <Set>/<Set>_<1K|2K>-JPG_{Color,Displacement,Roughness}.jpg). The designed heightfield keeps the kind's own
+# forms (the ridges, plates, nets); the scan adds the real fine relief, the colour's micro variation and its roughness, graded to the
+# kind's palette (its luminance only modulates; a fifth of its hue survives).
+SCANS = {"oak": ("Bark016", 0.28), "willow": ("Bark016", 0.24), "pine": ("Bark014", 0.3), "yew": ("Bark014", 0.22),
+         "cypress": ("Bark014", 0.2), "dead": ("Bark012", 0.22), "charred": ("Bark012", 0.14)}
+CC0 = os.environ.get("FLORA_CC0", "")
+
+
+def _scan_map(name, kind, n):
+    d = os.path.join(CC0, name)
+    if not os.path.isdir(d):
+        return None
+    f = [x for x in os.listdir(d) if x.endswith("_%s.jpg" % kind)]
+    if not f:
+        return None
+    a = F.load_png(os.path.join(d, f[0]))[..., :3]
+    while a.shape[0] >= 2 * n:                               # (2K / 1K -> n: box halving keeps it tileable)
+        a = (a[0::2, 0::2] + a[1::2, 0::2] + a[0::2, 1::2] + a[1::2, 1::2]) * 0.25
+    if a.shape[0] != n:
+        idx = (np.arange(n) * a.shape[0] // n)
+        a = a[np.ix_(idx, idx)]
+    return a
+
+
+def photo_detail(kind, n, h, alb, rough, cav):
+    if kind not in SCANS or not CC0:
+        return h, alb, rough
+    name, k = SCANS[kind]
+    col = _scan_map(name, "Color", n)
+    disp = _scan_map(name, "Displacement", n)
+    rgh = _scan_map(name, "Roughness", n)
+    if col is None or disp is None:
+        print("FLORA bark: no scan", name)
+        return h, alb, rough
+    lin = col ** 2.2                                         # (the JPG is sRGB)
+    lum = lin @ np.array([0.2126, 0.7152, 0.0722], np.float32)
+    sh = disp[..., 0]
+    sh = (sh - sh.mean()) / max(sh.std(), 1e-4)
+    ridge = 0.35 + 0.65 * (1.0 - cav)                       # the scan's relief rides the designed ridges more than the furrows
+    h2 = np.clip(h + sh * k * 0.18 * ridge, 0.0, None).astype(np.float32)
+    detail = np.clip(lum / max(lum.mean(), 1e-4), 0.25, 2.5) ** 0.75
+    graded = lin * (alb.reshape(-1, 3).mean(axis=0) / np.maximum(lin.reshape(-1, 3).mean(axis=0), 1e-4))
+    a2 = np.clip(alb * detail[..., None] * 0.8 + graded * 0.2, 0.0, 1.0).astype(np.float32)
+    r2 = rough if rgh is None else np.clip(rough * 0.55 + rgh[..., 0] * 0.45, 0.0, 1.0).astype(np.float32)
+    print("FLORA bark: scan detail", name, "for", kind)
+    return h2, a2, r2
+
+
 # --- bake ------------------------------------------------------------------------------------------------------------
 
 def bake(kind, res):
@@ -246,6 +296,7 @@ def bake(kind, res):
     F.reset()
     sc = F.cycles(8)
     h, alb, rough, cav, glow = design(kind, res)
+    h, alb, rough = photo_detail(kind, res, h, alb, rough, cav)
     # the high mesh: the tile and a wrapped margin round it (AO and normals see neighbours across the seam)
     g = res // 2                         # mesh grid: half the texture's resolution, heights sampled from it
     m = g // 8

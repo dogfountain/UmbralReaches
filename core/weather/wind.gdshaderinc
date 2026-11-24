@@ -70,15 +70,17 @@ vec3 wx_tree_authored(vec3 wp, vec3 org, vec2 sway) {
 	float crest = 0.5 + 0.5 * sin((dot(org.xz, d) - tg) * 0.07);
 	float lean = wind_strength * (0.35 + 0.65 * crest) + wx_shear * smoothstep(0.35, 1.0, crest) * 0.7;
 	float h = clamp(wp.y - org.y, 0.0, 14.0);
-	vec3 off = vec3(d.x, -0.003 * h * lean, d.y) * (0.0026 * h * h * lean * (0.8 + 0.2 * sin(tg * 0.3 + hs)));
+	vec3 off = vec3(d.x, -0.003 * h * lean, d.y) * (0.0026 * h * h * lean * (0.88 + 0.12 * sin(tg * 0.11 + hs)));
 	float w = clamp(sway.x, 0.0, 1.0);
 	if (w > 0.001) {
 		float ph = sway.y * 6.2832 + hs;
 		float gust = 0.55 + 0.45 * sin((dot(wp.xz, d) - tg) * 0.21 + ph * 0.25);
-		float amp = (0.05 + 0.5 * wind_strength + 0.45 * wx_shear) * gust * (1.0 + wind_turbulence * 0.6);
-		float sw = sin(tg * 0.62 + ph) * 0.6 + sin(tg * 1.37 + ph * 1.9) * 0.4;
+		float amp = (0.04 + 0.3 * wind_strength + 0.22 * wx_shear) * gust * (1.0 + wind_turbulence * 0.4);
+		// the clock is the gust field's travel (integrated each frame, never jumps): a clear night's ~2.4 m/s swings a limb about once in
+		// 7 s, a gale's ~9 m/s about once in 2 s (a limb is heavy: a faster swing read as a flapping cartoon, and smeared under TAA)
+		float sw = sin(tg * 0.34 + ph) * 0.65 + sin(tg * 0.79 + ph * 1.9) * 0.35;
 		vec2 perp = vec2(-d.y, d.x);
-		off += (vec3(d.x, 0.0, d.y) * (0.55 + 0.45 * sw) + vec3(perp.x, 0.0, perp.y) * sw * 0.3 + vec3(0.0, -0.22 * abs(sw), 0.0))
+		off += (vec3(d.x, 0.0, d.y) * (0.55 + 0.45 * sw) + vec3(perp.x, 0.0, perp.y) * sw * 0.3 + vec3(0.0, -0.15 * sw * sw, 0.0))
 			* (w * w) * amp * 0.7;
 	}
 	return off;
@@ -88,8 +90,9 @@ vec3 wx_tree_authored(vec3 wp, vec3 org, vec2 sway) {
 // its phase): it flaps along its normal and shivers along the wind, harder in broken air.
 vec3 wx_flutter(vec3 n, float weight, float phase, float t) {
 	float ph = phase * 6.2832;
-	float k = weight * (0.012 + 0.05 * wind_strength + 0.05 * wind_turbulence + 0.03 * wx_shear);
+	// (fixed rates: a rate that followed the eased turbulence swept the phase by TIME x its change, a burst of flicker as the wind rose)
+	float k = weight * (0.01 + 0.035 * wind_strength + 0.035 * wind_turbulence + 0.02 * wx_shear);
 	vec2 d = wx_dir();
-	return (n * sin(t * (5.3 + 3.0 * wind_turbulence) + ph) + vec3(d.x, 0.35, d.y) * sin(t * 3.7 + ph * 1.7) * 0.5) * k;
+	return (n * sin(t * 6.1 + ph) + vec3(d.x, 0.35, d.y) * sin(t * 3.7 + ph * 1.7) * 0.5) * k;
 }
 #endif
