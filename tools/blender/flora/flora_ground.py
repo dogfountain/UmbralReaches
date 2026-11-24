@@ -194,14 +194,18 @@ def stems(mb, rng, n, h, r0, spread=0.5, tint=(1, 1, 1), arch=0.0):
         if arch:
             a = rng.uniform(0, 6.28)
             pts = []
-            reach = h * rng.uniform(0.8, 1.2)
-            for j in range(8):
-                t = j / 7
-                pts.append(V((math.cos(a), math.sin(a), 0)) * reach * t + V((0, 0, math.sin(t * math.pi) * h * arch - 0.12)))
+            # a cane arching out of the crown and back down inside its cover (it stopped at the dome's edge: canes standing out
+            # past the leaves read as wire legs), curling sideways as it goes
+            reach = h * rng.uniform(0.45, 0.7)
+            side = V((-math.sin(a), math.cos(a), 0)) * rng.uniform(-0.25, 0.25)
+            for j in range(14):
+                t = j / 13
+                pts.append((V((math.cos(a), math.sin(a), 0)) + side * t) * reach * t
+                           + V((0, 0, math.sin(t * math.pi) ** 0.8 * h * arch * 0.85 - 0.12)))
         else:
             pts = F.path(rng, V((0, 0, -0.15)), d, h * 0.75, max(0.12, h * 0.15), 0.0, 0.35)
         ph = rng.random()
-        F.sweep(mb, pts, [r0 * (1 - 0.7 * i / (len(pts) - 1)) for i in range(len(pts))], 4, tile=(0.6, 0.6),
+        F.sweep(mb, pts, [r0 * (1 - 0.7 * i / (len(pts) - 1)) for i in range(len(pts))], 5 if arch else 4, tile=(0.6, 0.6),
                 weight=lambda i, n_=len(pts): 0.6 * i / (n_ - 1), phase=ph, level=2, ao=lambda p, d_, i: F.clamp(0.5 + p.z * 0.6),
                 moss=lambda p, d_, i: 0.0, tint=tint)
 
@@ -306,7 +310,7 @@ def make(kind, v, rng):
     if kind == "bramble":
         h = rng.uniform(0.9, 1.3)
         w = rng.uniform(1.5, 2.2)
-        stems(st, rng, 8, w, 0.03, arch=h * 1.1 / w, tint=(1.3, 0.55, 0.75))
+        stems(st, rng, 10, w, 0.022, arch=h * 1.1 / w, tint=(1.3, 0.55, 0.75))
         dome_cards(g, rng, 20 + 4 * v, F.cell_rect(11), V((w, w, h)), (0.8, 1.15), tint_cols=[(1, 1, 1), (0.9, 1.0, 0.95)], low=0.05)
         return g, "leaf", st, "oak", h, w
     if kind == "gorse":

@@ -133,7 +133,7 @@ func _next() -> void:
 		cam.reset_physics_interpolation()
 		if director != null:
 			(director.get("events") as Array).clear()          # still air: no event over the camera
-		wait = 3.0
+		wait = 10.0                                         # (the last place's gale eases out: ~3 s time constant)
 	elif e[1] == "gale" and e[2] == "a":
 		if director != null:
 			director.call("force", "gale")
