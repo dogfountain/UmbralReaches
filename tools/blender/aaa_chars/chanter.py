@@ -29,7 +29,7 @@ GLOW_PARTS = {"Light": ((0.3, 0.85, 0.16), 1.6)}
 ROBE = ("robe", ((0.06, 0.066, 0.056), (0.12, 0.13, 0.105)))
 MATERIALS = {"Robe": ROBE, "Tunic": ROBE, "Hood": ROBE, "Mantle": ("robe", ((0.05, 0.055, 0.047), (0.1, 0.108, 0.088))),
              "Belt": "rope", "Charms": "bone", "Staff": "bone", "Cage": "iron", "Claws": "claw"}
-RATIOS = {"Body": 0.3, "Robe": 0.45, "Tunic": 0.15, "Hood": 0.15, "Mantle": 0.5, "Belt": 0.2, "Charms": 0.6,
+RATIOS = {"Body": 0.3, "Robe": 0.13, "Tunic": 0.14, "Hood": 0.11, "Mantle": 0.14, "Belt": 0.2, "Charms": 0.6,
           "Staff": 1.0, "Cage": 1.0, "Claws": 0.5, "Eyes": 0.45, "Light": 1.0}
 
 
