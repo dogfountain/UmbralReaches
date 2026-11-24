@@ -17,6 +17,7 @@ const TrampleScript := preload("res://core/world/reactive/trample_sim.gd")
 const FootprintsScript := preload("res://core/world/reactive/footprints.gd")
 const RipplesScript := preload("res://core/world/reactive/ripples.gd")
 const WxState := preload("res://core/weather/wx_state.gd")
+const TickPhase := preload("res://core/util/tick_phase.gd")
 
 const MAXN := 16
 enum { PLAYER, HORSE, FOE }
@@ -74,6 +75,9 @@ func _ready() -> void:
 	_swim.resize(MAXN)
 	_side.resize(MAXN)
 	attached += 1
+	# each periodic clock starts at its own phase (TickPhase): never on the frame other systems tick
+	_refresh = TickPhase.first(self, REFRESH)
+	_wind_t = TickPhase.first(prints, WIND_EVERY)
 
 
 func _exit_tree() -> void:
@@ -88,11 +92,11 @@ func _process(dt: float) -> void:
 	_t += dt
 	_refresh -= dt
 	if _refresh <= 0.0:
-		_refresh = REFRESH
+		_refresh = TickPhase.next(_refresh, REFRESH)
 		_look(cam.global_position)
 	_wind_t -= dt
 	if _wind_t <= 0.0:
-		_wind_t = WIND_EVERY
+		_wind_t = TickPhase.next(_wind_t, WIND_EVERY)
 		_wind(WIND_EVERY)
 	_slots(dt, cam.global_position)
 	sim.tick(dt, Vector2(cam.global_position.x, cam.global_position.z))

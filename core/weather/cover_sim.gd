@@ -27,6 +27,8 @@ const CoverMaterials := preload("res://core/weather/cover_materials.gd")
 const WxLitter := preload("res://core/weather/weather_litter.gd")
 const CopyShader := preload("res://core/weather/cover_copy.gdshader")
 const SaveDir := preload("res://core/util/save_dir.gd")
+const RdMirror := preload("res://core/util/rd_mirror.gd")
+const TickPhase := preload("res://core/util/tick_phase.gd")
 const SAVE_FILE := "weather_cover.bin"
 const SAVE_EVERY := 90.0                      ## s between snapshots of the cover for the save (async readback, 8-bit, zstd: tens of KB)
 const SAVE_VERSION := 1
@@ -108,6 +110,7 @@ var _snap_t := SAVE_EVERY
 var _snap_busy := false
 var saved := 0                                ## snapshots written (tests)
 var _seed_age := 0.0
+var _mirror: RefCounted = null                ## the fixed texture `cover_tex` points at (rd_mirror.gd: set once, copied into each step)
 var _rw: Node = null
 var _ghost_p := Vector3.INF
 var _ghost_yaw := 0.0
@@ -182,6 +185,11 @@ func setup(w: Node, d: Node, seed_v: int) -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--cover-speed="):
 			speed = float(a.trim_prefix("--cover-speed="))
+	# every periodic clock at its own phase (TickPhase): never on the frame other systems tick
+	_probe_t = TickPhase.first(self, 0.5)
+	_room_t = TickPhase.first(_rng, 0.5)
+	_smoke_t = TickPhase.first(weather if weather != null else self, 0.35)
+	_acc = TickPhase.first(director if director != null else self, STEP_EVERY)
 	_ev_pos.resize(MAX_EV)
 	_st_pos.resize(MAX_ST)
 	_ev_a.resize(MAX_EV)
@@ -208,6 +216,8 @@ func setup(w: Node, d: Node, seed_v: int) -> void:
 func _exit_tree() -> void:
 	if live == self:
 		live = null
+	if _mirror != null:
+		_mirror.release()
 	RenderingServer.global_shader_parameter_set("cover_on", Vector4.ZERO)
 	RenderingServer.global_shader_parameter_set("cover_fall", Vector4.ZERO)
 	WxState.reset_ground()
@@ -401,7 +411,7 @@ func _process(delta: float) -> void:
 	_smoulder(delta, cam)
 	_room_t -= delta
 	if _room_t <= 0.0 and cam != null:
-		_room_t = 0.5
+		_room_t = TickPhase.next(_room_t, 0.5)
 		_rooms(cam.global_position)
 	if not land_ready:
 		if _land_task >= 0 and WorkerThreadPool.is_group_task_completed(_land_task):
@@ -414,7 +424,7 @@ func _process(delta: float) -> void:
 		_snapshot()
 	_probe_t -= delta
 	if _probe_t <= 0.0 and not _probe_busy:
-		_probe_t = 0.5
+		_probe_t = TickPhase.next(_probe_t, 0.5)
 		_probe(cam)
 	if _acc < STEP_EVERY / maxf(speed, 1.0) and not _wipe:
 		return
@@ -443,7 +453,7 @@ func _smoulder(delta: float, cam: Camera3D) -> void:
 	_smoke_t -= delta
 	if _smoke_t > 0.0 or cam == null:
 		return
-	_smoke_t = 0.35
+	_smoke_t = TickPhase.next(_smoke_t, 0.35)
 	var cp := cam.global_position
 	for i in _smoke.size():
 		var s := _smoke[i]
@@ -468,7 +478,7 @@ func _ghosts(delta: float) -> void:
 	_ghost_t -= delta
 	if _ghost_t > 0.0:
 		return
-	_ghost_t = 0.62
+	_ghost_t = TickPhase.next(_ghost_t, 0.62)
 	if _rw == null or not is_instance_valid(_rw):
 		_rw = get_tree().root.find_child("ReactiveWorld", true, false)
 	var rw := _rw
@@ -615,7 +625,11 @@ func _step(dt_min: float, cam: Camera3D) -> void:
 		mat.set_shader_parameter("seeded", 0.0)
 	_wipe = false
 	_vp[_flip].render_target_update_mode = SubViewport.UPDATE_ONCE
-	RenderingServer.global_shader_parameter_set("cover_tex", _vp[_flip].get_texture())
+	# the global is set ONCE (a texture global re-queues every material reading it): the last step's picture is copied into the mirror
+	if _mirror == null:
+		_mirror = RdMirror.new("cover_tex")
+	if steps > 0:
+		_mirror.sync(_vp[1 - _flip].get_texture())
 	if on != _on:
 		_on = on
 		RenderingServer.global_shader_parameter_set("cover_on", on)

@@ -9,6 +9,7 @@ extends Node3D
 const RL := preload("res://core/world/realm/realm_land.gd")
 const PrintShader := preload("res://core/world/reactive/footprint.gdshader")
 const PuffShader := preload("res://core/world/reactive/puff.gdshader")
+const TickPhase := preload("res://core/util/tick_phase.gd")
 
 enum Shape { BOOT_L, BOOT_R, HOOF }
 enum Ground { EARTH, MUD, ASH, SALT, RIME, STONE, SNOW, GHOST }
@@ -36,6 +37,7 @@ func _init() -> void:
 	_pmat = _pm.material_override as ShaderMaterial
 	_fm = _pool(PuffShader, MAX_PUFFS, false)
 	_fmat = _fm.material_override as ShaderMaterial
+	_t = TickPhase.first(self, 0.1)                # (its clock's own phase: not on the frame other systems tick)
 
 
 func _pool(sh: Shader, n: int, flat: bool) -> MultiMeshInstance3D:
@@ -71,7 +73,7 @@ func step(dt: float) -> void:
 	_t -= dt
 	if _t > 0.0:
 		return
-	_t = 0.1
+	_t = TickPhase.next(_t, 0.1)
 	_pmat.set_shader_parameter("now", now)
 	_fmat.set_shader_parameter("now", now)
 

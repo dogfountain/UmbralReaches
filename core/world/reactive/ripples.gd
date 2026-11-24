@@ -22,6 +22,8 @@ func _init() -> void:
 
 func release() -> void:
 	RenderingServer.global_shader_parameter_set("ripple_n", 0.0)
+	# the global held this pool's texture past the night (the leak audit): back to the project's blank default
+	RenderingServer.global_shader_parameter_set("ripple_ev", load("res://core/world/reactive/blank.png"))
 
 
 ## A ring from (x, z) with crest height amp metres (0.03 a step, 0.08 a heavy plunge).
