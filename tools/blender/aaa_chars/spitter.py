@@ -44,6 +44,9 @@ GLOW_PARTS = {"Glands": ((0.16, 0.75, 0.5), 1.3), "Bile": ((0.2, 0.85, 0.6), 1.5
 SKIN_KIND = "skin_wet"
 MATERIALS = {"Loin": ("robe", ((0.1, 0.09, 0.06), (0.18, 0.16, 0.11))), "Harness": "leather", "Wraps": ("robe", ((0.22, 0.2, 0.15), (0.34, 0.31, 0.24))),
              "Cradle": "iron", "Claws": "claw", "Phials": "iron"}
+# photoscanned detail over the previews (scan_mats.py): part -> (ambientCG set, tiles per metre, bump[, colour mix])
+SCAN = {"High": ("Leather008", 14.0, 0.35, 0.3), "Loin": ("Fabric083", 6.0, 0.7), "Harness": ("Leather037", 6.0, 0.6),
+        "Wraps": ("Fabric030", 9.0, 0.5), "Cradle": ("Metal055A", 5.0, 0.6), "Phials": ("Metal041A", 8.0, 0.5)}
 RATIOS = {"Body": 0.42, "Loin": 0.14, "Harness": 1.0, "Wraps": 0.35, "Cradle": 1.0, "Phials": 1.0, "Claws": 0.5,
           "Eyes": 0.45, "Glands": 0.3, "Bile": 0.6}
 
