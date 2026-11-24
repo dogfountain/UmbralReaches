@@ -24,6 +24,7 @@ const OldUnder := preload("res://core/world/realm/flora_old_undergrowth.gd")
 const Emit := preload("res://core/world/realm/flora_emit.gd")
 const Cache := preload("res://core/world/realm/flora_cache.gd")
 const Pilot := preload("res://core/world/realm/scale_pilot.gd")
+const Detail := preload("res://core/world/realm/ground_detail.gd")
 const Scorch := preload("res://core/world/realm/rift/scorch.gd")     ## the rift's burned ground (dying ring, snags, bare ash)
 
 const CHUNK := Emit.CHUNK              ## undergrowth chunks
@@ -1131,6 +1132,7 @@ static var _under_ids := {}
 
 static func _place_under(_rng: RandomNumberGenerator, items: Dictionary) -> void:
 	var kinds := UNDER.keys()
+	Detail.wild_field(load(Cache.SELF))           # the density rule: full near a site or way, thinning into the wild
 	var ids := {}
 	for sp: String in kinds:
 		ids[sp] = TreeGen.ids(sp)
@@ -1274,6 +1276,8 @@ static func _under_cell(rng: RandomNumberGenerator, items: Dictionary, out: Arra
 		if code == 17 and y > WATER_Y - 0.12:
 			continue                                   # pads only on open water
 		rate *= _under_mod(code, x, z, cov, near_spawn)
+		if code <= 3 or code == 5 or code == 6 or code == 8:
+			rate *= Detail.wild(x, z)                       # grass, flowers, heather, litter, moss: thinner in the wild between places
 		var expect := rate * UCELL * UCELL
 		var n := int(expect)
 		if rng.randf() < expect - n:

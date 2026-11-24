@@ -326,6 +326,7 @@ static func _base(x: float, z: float, bw: PackedFloat32Array, river := true) -> 
 	var amp_roll := 0.35 * bw[0] + 0.3 * bw[4] + 0.9 * bw[1] + 0.35 * bw[2] + 0.5 * bw[3] + 1.0 * bw[5] + 0.3 * bw[6] + 0.08 * bw[7]
 	var gully := _n_gully.get_noise_2d(x, z)            # ridged: sharp spurs between gullies
 	var h := preload("res://core/world/realm/realm_landscape.gd").relief(x, z, m, bw)      # the open country's swells and dales
+	h = preload("res://core/world/realm/realm_landscape.gd").micro(x, z, h, bw) if calm > 0.99 else h      # the plain's mounds and dips
 	h += roll * amp_roll * calm
 	h += (ridge + 0.25) * (hill * 3.6 + mountain * lerpf(9.0, 4.5, smoothstep(14.0, 60.0, out)))      # the range beyond the edge: massive, not spiked
 	h += (gully + 0.3) * (hill * 1.3 + mountain * 2.5 + 0.35 * bw[1] + 0.15 * bw[4])
@@ -617,7 +618,7 @@ static func _siege_flags(x: float, z: float) -> float:
 
 
 ## Vertex splat for one point: COLOR, UV, UV2.
-static func _splat(x: float, z: float, h: float, nrm_y: float, ring: bool) -> Array:
+static func _splat(x: float, z: float, h: float, nrm_y: float, ring: bool, damp := 0.0) -> Array:
 	var bw: PackedFloat32Array
 	if ring:
 		var b := RealmLayout.BOUNDS
@@ -667,7 +668,20 @@ static func _splat(x: float, z: float, h: float, nrm_y: float, ring: bool) -> Ar
 	for i in NB:
 		bw[i] /= maxf(tot, 0.0001)
 	var wear := 0.0 if ring else _wear_g[roundi((z - GZ0) / STEP) * GNX + roundi((x - GX0) / STEP)]
-	return [Color(bw[0], bw[1], bw[2], bw[3]), Vector2(bw[4], bw[5]), Vector2(bw[6], wear)]
+	# how damp the ground lies, carried in the weights' sum (realm_ground.gdshader normalises it away and reads it back)
+	var dk := 1.0 - DAMP_K * clampf(damp, 0.0, 1.0)
+	return [Color(bw[0] * dk, bw[1] * dk, bw[2] * dk, bw[3] * dk), Vector2(bw[4] * dk, bw[5] * dk), Vector2(bw[6] * dk, wear)]
+
+
+## 0 on dry, open or convex ground, up to 1 in a hollow (the ground 6 m round it stands higher) and on the low ground
+## by the fen's water line. Read back by realm_ground.gdshader as `damp`: darker, slicker soil, and mud where the turf thins.
+const DAMP_K := 0.4
+static func _damp(i: int, j: int, h: float) -> float:
+	var sum := 0.0
+	for o: Vector2i in [Vector2i(3, 0), Vector2i(-3, 0), Vector2i(0, 3), Vector2i(0, -3), Vector2i(2, 2), Vector2i(-2, 2), Vector2i(2, -2), Vector2i(-2, -2)]:
+		sum += _h[clampi(j + o.y, 0, GNZ - 1) * GNX + clampi(i + o.x, 0, GNX - 1)]
+	var cup := smoothstep(0.06, 0.4, sum * 0.125 - h)
+	return maxf(cup, (1.0 - smoothstep(WATER_Y + 0.1, WATER_Y + 0.9, h)) * 0.8)
 
 
 
@@ -735,7 +749,7 @@ static func _mesh_row(j: int) -> Array:
 	for i in GNX:
 		var k := j * GNX + i
 		var nv := GridMesh.normal(_h, GNX, GNZ, STEP, i, j)
-		var sp := _splat(GX0 + i * STEP, z, _h[k], nv.y, false)
+		var sp := _splat(GX0 + i * STEP, z, _h[k], nv.y, false, _damp(i, j, _h[k]))
 		rn[i] = nv
 		rc[i] = sp[0]
 		ru[i] = sp[1]

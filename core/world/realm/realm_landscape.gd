@@ -50,6 +50,9 @@ static var _n_dale := _noise(5103, 0.0075, 1)
 static var _n_warp := _noise(5104, 0.0035, 1)
 static var _n_old := _noise(5105, 0.0042, 1)
 static var _n_downs := _noise(5106, 0.02, 2)
+static var _n_mound := _noise(5107, 0.085, 2)
+static var _n_mound2 := _noise(5108, 0.15, 1)
+static var _n_mound_k := _noise(5109, 0.012, 1)
 
 
 static func _slot_list() -> PackedVector2Array:
@@ -146,6 +149,41 @@ static func _swells(p: Vector2, h: float, open: float) -> float:
 	if only_up > 0.0:
 		r = lerpf(r, maxf(r, 0.0) * 0.6, only_up)
 	return h + r * k
+
+
+## Luke: the open land read flat. the small relief of a plain, mounds and dips a dozen metres across and up to a third
+## of a metre high (never steeper than ~8 deg), in patches (a noise gates them, so a field has level stretches and lumpy
+## ones). Added to the macro height by RealmLand._base after relief(), on the same ground relief() is allowed on: off every
+## designed place (_free, OLD_KEEP, the slots' pads), only rising near water, on the road's plain and where the ground is
+## low (a dip under -0.6 m would be floored flat). The paths are levelled over it afterwards (RealmLand._pre_row).
+static func micro(x: float, z: float, h: float, bw: PackedFloat32Array) -> float:
+	if h < 0.3:
+		return h
+	var open := 0.0
+	for i in OPEN.size():
+		open += float(OPEN[i]) * bw[i]
+	if open <= 0.01:
+		return h
+	var p := Vector2(x, z)
+	var k := open * _free(p)
+	if k <= 0.001:
+		return h
+	if RealmReaches.MARCH_BOUNDS.has_point(p):
+		for e: Array in OLD_KEEP:
+			k *= smoothstep(float(e[1]), float(e[2]), p.distance_to(e[0]))
+			if k <= 0.001:
+				return h
+	k *= slot_free(p)
+	if k <= 0.001:
+		return h
+	var m := _n_mound.get_noise_2d(x, z) * 0.26 + _n_mound2.get_noise_2d(x + 57.0, z - 91.0) * 0.09
+	m *= 0.3 + 0.7 * smoothstep(-0.25, 0.45, _n_mound_k.get_noise_2d(x - 400.0, z + 250.0))
+	if m < 0.0:
+		m *= smoothstep(0.3, 1.5, h)
+	var only_up := maxf(_wet(p), _road(z))
+	if only_up > 0.0:
+		m = lerpf(m, maxf(m, 0.0) * 0.6, only_up)
+	return h + m * k
 
 
 ## The Southern Downs' rolling chalk (RealmLayout._marches): the same amplitude the old sine grid had, as warped noise.
