@@ -9,6 +9,7 @@ extends Node
 
 const PATH := "user://perf_spikes.log"
 const LightDirectorScript := preload("res://core/world/light_director.gd")
+const DiskHygiene := preload("res://core/util/disk_hygiene.gd")
 const HIST := 600
 var _hist := PackedFloat32Array()                ## ring of the last HIST frame times
 var _hist_i := 0
@@ -29,7 +30,12 @@ func _ready() -> void:
 var _post_done := false
 
 
+func _exit_tree() -> void:
+	DiskHygiene.wait()
+
+
 var _fps_log := "--fps-log" in OS.get_cmdline_user_args()
+var _calm := "--calm" in OS.get_cmdline_user_args()          ## (read once: the arguments are a new array every call)
 var _fl_rs: RenderRead.Stats
 var _no_particles_t := 20.0 if "--no-particles" in OS.get_cmdline_user_args() else -1.0   ## A/B (measurement only)
 var _census_t := 25.0 if "--census" in OS.get_cmdline_user_args() and _fps_log else -1.0   ## (with --fps-log: perf_tour's own --census must not be disturbed)
@@ -433,7 +439,7 @@ func _process(delta: float) -> void:
 				n += 1
 			print("FPS particles off: %d" % n)
 	var built := _realm_built()
-	if "--calm" in OS.get_cmdline_user_args() and built and _snap_t < 20.0 and _snap_t > -1.0:
+	if _calm and built and _snap_t < 20.0 and _snap_t > -1.0:
 		# `--calm` (stills only): no foe stands in the shot, so the wanderer is not killed while the camera waits
 		for n in get_tree().get_nodes_in_group(Groups.ENEMY):
 			(n as Node).queue_free()
@@ -536,6 +542,7 @@ func _process(delta: float) -> void:
 		elif zone.has_meta("realm_done"):
 			_post_done = true
 			Atmosphere.post_build(zone)
+			DiskHygiene.start()                      # user:// bounded: old runs' oversized logs, the Realm cache's oldest misses (a worker)
 			for type: String in ["GPUParticles3D", "OmniLight3D", "SpotLight3D"]:
 				_count(zone, type)                   # warm now (still loading), not in a spike
 	_cool = maxf(0.0, _cool - delta)

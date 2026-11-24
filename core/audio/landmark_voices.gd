@@ -11,6 +11,7 @@ extends Node
 const Kit := preload("res://core/audio/synth_kit.gd")
 const GenCache := preload("res://core/world/realm/gen_cache.gd")
 const AcousticZones := preload("res://core/audio/acoustic_zones.gd")
+const TickPhase := preload("res://core/util/tick_phase.gd")
 const SELF := "res://core/audio/landmark_voices.gd"
 const VERSION := 1
 const LEN := 12.0
@@ -35,6 +36,7 @@ var _live := {}                     ## host instance id -> AudioStreamPlayer3D
 
 
 func _ready() -> void:
+	_t = TickPhase.first(self, 2.0)       # its own frame, apart from the other audio ticks
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	if _task < 0:
 		_stop = false
@@ -142,7 +144,7 @@ func _process(dt: float) -> void:
 	_t -= dt
 	if _t > 0.0:
 		return
-	_t = 2.0
+	_t = TickPhase.next(_t, 2.0)
 	var pl := get_tree().get_first_node_in_group(Groups.PLAYER) as Node3D
 	if pl == null:
 		return
