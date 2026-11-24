@@ -1628,8 +1628,21 @@ func _should_call() -> bool:
 	return false
 
 
+## Records a pack call, dropping calls older than the longest reader window
+## (9 s) and capping the list so it can never grow without bound.
+static func _push_alarm(at: Vector3, now: int) -> void:
+	var keep: Array = []
+	for a: Array in _alarms:
+		if now - int(a[1]) < 9000:
+			keep.append(a)
+	if keep.size() >= 32:
+		keep = keep.slice(keep.size() - 31)
+	keep.append([at, now])
+	_alarms = keep
+
+
 func _call_pack() -> void:
-	_alarms.append([global_position, Time.get_ticks_msec()])
+	_push_alarm(global_position, Time.get_ticks_msec())
 	_rally_t = 4.0
 	_glint = 1.0
 	if _rig and _rig.has_method("howl"):
@@ -2096,7 +2109,7 @@ func _ally_fell() -> void:
 	for a: Array in _alarms:
 		if now - int(a[1]) < 3000 and (a[0] as Vector3).distance_to(global_position) < ALARM_R:
 			return
-	_alarms.append([global_position, now])        # one of them howls the regroup
+	_push_alarm(global_position, now)             # one of them howls the regroup
 	if _rig and _rig.has_method("howl"):
 		_rig.call("howl", 0.7)
 	say("alert", global_position + Vector3.UP * 1.4, -1.0, _voice_pitch() * 0.9)
