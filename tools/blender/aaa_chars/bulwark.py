@@ -127,15 +127,29 @@ def gear(K, P):
     for sd in ("l", "r"):
         an, f1 = J[sd + "-ankle"], J[sd + "-foot-1"]
         fc = (an + f1) / 2
-        boots.append(K.hard_plate(P + "_Bo" + sd, P, fc, 0.2, offset=0.009, thickness=0.005, bevel=0.002, smooth=4,
-                                  keep=lambda c, a=an: c.z < a.z + 0.1))
-        sab.append(K.hard_plate(P + "_Sa" + sd, P, f1 + Vector((0, 0, 0.02)), 0.09, offset=0.02, thickness=0.006, smooth=8,
-                                falloff=2.0, keep=lambda c, a=an: c.z > 0.03 and c.y < a.y - 0.02))
-    for o in boots + sab:
+        boots.append(_boot(K, P, sd))
+        f2 = J[sd + "-foot-2"]
+        sab.append(K.hard_plate(P + "_Sa" + sd, P, (f1 + f2) / 2 + Vector((0, -0.01, 0.02)), 0.15, offset=0.028, thickness=0.007, smooth=30,
+                                falloff=2.0, keep=lambda c, a=an: c.z > 0.025 and c.y < a.y - 0.02))    # the toe cap, forged
+    for o in sab:
         K.relax_edges(o.name, passes=10, factor=0.6)
+    # the foot inside each boot drawn in toward its own centre line (a smoothed boot sits back from toe tips the body
+    # would push through; nothing of the foot shows)
+    body = bpy.data.objects[P + "_Body"]
+    for sd in ("l", "r"):
+        an, f2 = J[sd + "-ankle"], J[sd + "-foot-2"]
+        a0, a1 = Vector((an.x, an.y, 0.04)), Vector((f2.x, f2.y, 0.035))
+        ax = a1 - a0
+        for v in body.data.vertices:
+            c = v.co
+            if c.z > an.z + 0.06 or abs(c.x - an.x) > 0.12 or c.y > an.y + 0.1:
+                continue
+            t = max(0.0, min(1.0, (c - a0).dot(ax) / ax.length_squared))
+            q = a0 + ax * (t * 0.92)
+            v.co = c.lerp(q, 0.45)
+    body.data.update()
     K.join(P + "_Boots", boots)
     M.assign(bpy.data.objects[P + "_Boots"], "leather", ((0.04, 0.03, 0.022), (0.16, 0.11, 0.075)))
-    bpy.data.objects[P + "_Boots"].modifiers["solid"].offset = -1.0
     K.join(P + "_Sabatons", sab)
     M.assign(bpy.data.objects[P + "_Sabatons"], "forged", IRON)
     bpy.data.objects[P + "_Sabatons"].modifiers["solid"].offset = -1.0
@@ -153,6 +167,72 @@ def gear(K, P):
     bm.to_mesh(bpy.data.objects[P + "_Cudgel"].data)
     bm.free()
     return [P + "_Tabard", P + "_Belt", P + "_Armour", P + "_Trews", P + "_Boots", P + "_Sabatons"], {}
+
+
+def _boot(K, P, sd):
+    """A hard leather boot round one foot, modelled, not shelled: slices from behind the heel to past the toe tip, each
+    an arch over the foot's own width and height there (a flat sole under it), rounding to a closed toe cap; a shaft up
+    the shin to under the trousers. Nothing of the foot shows."""
+    import math
+    import bmesh
+    import numpy as np
+    from mathutils import Vector
+    J = K.joints_v(P)
+    Pb = K._body_np(P)
+    an, f2, kn = J[sd + "-ankle"], J[sd + "-foot-2"], J[sd + "-knee"]
+    d = Vector((f2.x - an.x, f2.y - an.y, 0.0)).normalized()
+    lat = Vector((-d.y, d.x, 0.0))
+    heel = Vector((an.x, an.y, 0.0)) - d * 0.075
+    toe = Vector((f2.x, f2.y, 0.0)) + d * 0.045
+    L = (toe - heel).length
+    bm = bmesh.new()
+    segs, n = 18, 18
+    rings = []
+    foot = Pb[(Pb[:, 2] < an.z + 0.06)]
+    rel = foot[:, :2] - np.array([heel.x, heel.y])
+    along = rel @ np.array([d.x, d.y])
+    side = rel @ np.array([lat.x, lat.y])
+    for i in range(n):
+        t = i / (n - 1)
+        s0 = L * t
+        sel = (np.abs(along - s0) < 0.015) & (np.abs(side) < 0.09)
+        w = float(np.abs(side[sel]).max()) if sel.any() else 0.04
+        h = float(foot[sel][:, 2].max()) if sel.any() else 0.05
+        w = max(w, 0.035) + 0.014
+        h = max(h, 0.04) + 0.014
+        cap = 1.0 if t < 0.88 else math.sqrt(max(0.0, 1.0 - ((t - 0.88) / 0.12) ** 2))
+        heelr = 1.0 if t > 0.08 else math.sqrt(max(0.0, 1.0 - ((0.08 - t) / 0.08) ** 2))
+        k = max(min(cap, heelr), 0.15)
+        c = heel + d * s0
+        ring = []
+        for j in range(segs):
+            th = 2 * math.pi * j / segs
+            z = max(0.0, h * (0.5 + 0.5 * math.sin(th)) * (0.55 + 0.45 * k)) + 0.002
+            ring.append(bm.verts.new(c + lat * (w * k * math.cos(th)) + Vector((0, 0, z))))
+        rings.append(ring)
+    for i in range(n - 1):
+        for j in range(segs):
+            bm.faces.new((rings[i][j], rings[i][(j + 1) % segs], rings[i + 1][(j + 1) % segs], rings[i + 1][j]))
+    for ring, rev in ((rings[0], True), (rings[-1], False)):
+        ctr = bm.verts.new(sum((v.co for v in ring), Vector()) / segs)
+        for j in range(segs):
+            f = (ring[j], ring[(j + 1) % segs], ctr)
+            bm.faces.new(tuple(reversed(f)) if rev else f)
+    sh = []                                   # the shaft, up the shin into the trousers
+    for i in range(6):
+        t = 0.02 + 0.26 * i / 5
+        c = an + (kn - an) * t
+        r = K._limb_r(Pb, an, kn, max(t, 0.05)) + 0.014
+        sh.append([bm.verts.new(c + Vector((math.cos(2 * math.pi * j / segs), math.sin(2 * math.pi * j / segs), 0.0)) * r) for j in range(segs)])
+    for i in range(5):
+        for j in range(segs):
+            bm.faces.new((sh[i][j], sh[i][(j + 1) % segs], sh[i + 1][(j + 1) % segs], sh[i + 1][j]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    o = K._obj(P + "_Bo" + sd, bm)
+    sb = o.modifiers.new("sub", "SUBSURF")
+    sb.levels = 1
+    sb.render_levels = 2
+    return o
 
 
 def _shield(K, P):
