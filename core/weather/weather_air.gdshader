@@ -38,6 +38,8 @@ uniform float clump = 0.0;                // a swarm: drops gather in drifting c
 uniform float yaw = 0.0;                  // the camera's unwrapped yaw (rad): the field stays put when the view turns
 uniform vec3 amb : source_color = vec3(0.3, 0.35, 0.45);
 uniform float flash = 0.0;
+uniform float haze_gain = 2.0;            // the murk glows with the light it scatters (moon, sky, lamps): pale, never a black veil
+uniform float drop_gain = 2.2;            // drops and curtains catch more of the light than the haze between them (they are lit from every side)
 uniform vec3 flash_col : source_color = vec3(0.8, 0.85, 1.0);
 uniform float clock = 0.0;
 // haze
@@ -119,7 +121,7 @@ void fragment() {
 			if (e > prev) {
 				vec3 pm = ro + rd * (prev + e) * 0.5;
 				float a = 1.0 - exp(-haze_at(pm) * (e - prev));
-				C += T * a * hcol * lit;
+				C += T * a * hcol * lit * haze_gain;
 				T *= 1.0 - a;
 				prev = e;
 			}
@@ -142,7 +144,7 @@ void fragment() {
 			float band = smoothstep(0.32, 0.72, texture(noise, vec2((yaw + th) * 0.55 + clock * 0.012 + float(i) * 0.37, 0.21 + clock * 0.004)).r);
 			float hgt = 1.0 - smoothstep(30.0, 150.0, p.y - hground);
 			float a = scol.a * sheets * dens * occ * (0.25 + 0.75 * streak) * (0.35 + 0.65 * band) * hgt;
-			vec3 c = scol.rgb * lit * (0.8 + 0.4 * streak);
+			vec3 c = scol.rgb * lit * drop_gain * (0.8 + 0.4 * streak);
 			if (mode == 2) {
 				C += T * c * a * glow_e;
 			} else {
@@ -154,7 +156,11 @@ void fragment() {
 		if (dens <= 0.001) {
 			continue;
 		}
-		float cw = cw0 * R;
+		// in the falling frame a drop's trail has no width (x' is constant along the motion): a cell must hold only the drop's
+		// own sheared width and its wander, so with a hard slant (a blizzard) the cells widen instead of losing their drops
+		float wob_l = min(wob, 0.02 * R);
+		float mx = rad * sl + wob_l;
+		float cw = max(cw0 * R, mx * 3.0);
 		float cx = floor(xs / cw);
 		float stag = h12(vec2(cx, float(i) * 7.13));
 		float yy = ys / ch + stag;
@@ -170,15 +176,14 @@ void fragment() {
 		}
 		float h2 = h12(cell * 1.37 + 4.1);
 		float h3 = h12(cell * 0.71 + 9.7);
-		float mx = rad * sl + wob + abs(tail.x);
 		float lx = mx + h2 * max(cw - 2.0 * mx, 0.0);
 		float my = rad + max(ly, 0.0);
 		float my2 = rad + max(-ly, 0.0);
 		float lyh = my2 + h3 * max(ch - my - my2, 0.0);
 		vec2 d = vec2(fract(xs / cw) * cw - lx, fract(yy) * ch - lyh);
-		if (wob > 0.0) {
-			d.x -= sin(clock * (1.3 + h2 * 1.7) + h3 * 31.0) * wob;
-			d.y -= cos(clock * (1.1 + h3 * 1.3) + h2 * 17.0) * wob * 0.3;
+		if (wob_l > 0.0) {
+			d.x -= sin(clock * (1.3 + h2 * 1.7) + h3 * 31.0) * wob_l;
+			d.y -= cos(clock * (1.1 + h3 * 1.3) + h2 * 17.0) * wob_l * 0.3;
 		}
 		vec2 duv = vec2(d.x - slant * d.y, d.y);           // back from the falling frame to the cylinder's metres
 		float q;
@@ -193,11 +198,11 @@ void fragment() {
 		if (mode == 0) {
 			a *= smoothstep(0.0, 0.2, q) * smoothstep(1.0, 0.7, q) * 0.85 + 0.15 * (1.0 - q);
 			a *= pcol.a * (0.55 + 0.45 * h2);
-			C += T * a * pcol.rgb * lit;
+			C += T * a * pcol.rgb * lit * drop_gain;
 			T *= 1.0 - a;
 		} else if (mode == 1) {
 			a *= pcol.a * mix(1.0, 1.0 - q, 0.6) * (0.6 + 0.4 * h3);
-			C += T * a * pcol.rgb * lit;
+			C += T * a * pcol.rgb * lit * drop_gain;
 			T *= 1.0 - a;
 		} else if (mode == 2) {
 			float fl = 0.55 + 0.45 * sin(clock * (9.0 + h2 * 14.0) + h3 * 40.0);
@@ -206,7 +211,7 @@ void fragment() {
 		} else {
 			float wing = 0.65 + 0.35 * sin(clock * 70.0 + hh * 300.0);
 			a *= pcol.a * wing;
-			C += T * a * pcol.rgb * lit;
+			C += T * a * pcol.rgb * lit * drop_gain;
 			T *= 1.0 - a;
 		}
 	}
@@ -214,7 +219,7 @@ void fragment() {
 	if (hden > 0.0 && sd > prev && T > 0.02) {
 		float mid = mix(prev, sd, 0.35);
 		float a = 1.0 - exp(-haze_at(ro + rd * mid) * (sd - prev));
-		C += T * a * hcol * lit;
+		C += T * a * hcol * lit * haze_gain;
 		T *= 1.0 - a;
 	}
 	float A = 1.0 - T;

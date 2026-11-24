@@ -26,6 +26,7 @@ extends Node
 ## Cost: nothing when no storm is on; a strike builds one small mesh (about 600 vertices); an impact a few pooled bursts. All nodes are
 ## made once; every burst's emitter is built under the loading cover (warm).
 
+const TickPhase := preload("res://core/util/tick_phase.gd")
 const WxState := preload("res://core/weather/wx_state.gd")
 const Kinds := preload("res://core/weather/weather_kinds.gd")
 const BOLT_SH := preload("res://core/weather/weather_bolt.gdshader")
@@ -94,6 +95,7 @@ var _roll_t := -1.0                         ## a far roll of thunder after sheet
 var _roll_dir := Vector3.FORWARD
 var _queue: Array[Dictionary] = []          ## second strikes of a pair, a beat later: {t, at, col, fire} (at most four)
 var _sizes := {}                            ## burst options per size, built once
+var _debug := "--wx-debug" in OS.get_cmdline_user_args()   ## a WXBOLT line per strike (look-dev)
 var _tree_grid := {}                        ## Vector2i cell -> PackedInt32Array of RealmFlora.trees indices (built in slices)
 var _tree_i := 0
 var _burning: Array[Dictionary] = []        ## struck trees on fire: {top, base, h, t, life, tick, smoke, key, light}
@@ -105,6 +107,8 @@ func setup(w: Variant, d: Variant, t: int, seed_v: int) -> void:
 	director = d
 	tier = t
 	rng.seed = seed_v + 99
+	_auto_t = TickPhase.first(self, 0.25)           # each periodic tick on its own frame phase (core/util/tick_phase.gd)
+	_fire_t = TickPhase.first(self, 0.45)
 	for i in SLOTS:
 		var mat := ShaderMaterial.new()
 		mat.shader = BOLT_SH
@@ -214,7 +218,7 @@ func _auto(dt: float, cp: Vector3, fwd: Vector3) -> void:
 	_auto_t -= dt
 	if _auto_t > 0.0:
 		return
-	_auto_t = 0.25
+	_auto_t = TickPhase.next(_auto_t, 0.25)
 	var sp: float = director.get("speed")
 	for e: Dictionary in director.bolt_events():
 		var bk: Dictionary = Kinds.f(e.id, "bolt", {})
@@ -339,6 +343,8 @@ func strike(at: Vector3, col: Color, opts := {}) -> Dictionary:
 	slot.kind = 1 if bool(opts.get("fire", false)) else 0
 	mi.visible = true
 	strikes += 1
+	if _debug:
+		print("WXBOLT strike at %s dist %.0f real %s gain %.2f" % [at, dist, real, float(slot.gain)])
 	var high := WxState.strike_risk > 0.0 and at.y > cp.y + 3.0
 	last = {"at": at, "dist": dist, "delay": float(slot.snd), "near": slot.near, "high": high}
 	if weather != null:
@@ -602,7 +608,7 @@ func _fire_step(dt: float) -> void:
 	_fire_t -= dt
 	if _fire_t > 0.0:
 		return
-	_fire_t = 0.45
+	_fire_t = TickPhase.next(_fire_t, 0.45)
 	var i := fires.size() - 1
 	while i >= 0:
 		var f := fires[i]

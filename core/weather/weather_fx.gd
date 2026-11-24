@@ -27,6 +27,7 @@ extends Node
 ## Everything eases per frame (exponential, 0.8 to 1.5 s); toggling a node happens only when it has faded to nothing.
 ## Cost: nothing when clear (every pool stopped, the air, the fog, the sky and the lens hidden). Load by path; weather.gd builds it.
 
+const TickPhase := preload("res://core/util/tick_phase.gd")
 const WxState := preload("res://core/weather/wx_state.gd")
 const Kinds := preload("res://core/weather/weather_kinds.gd")
 const Reg := preload("res://core/world/night_life/night_registry.gd")
@@ -51,25 +52,25 @@ const FUNNEL_REAL := 360.0                ## past this a funnel is scaled about 
 ## width (half, m), shape (0 streak, 1 speck, 2 leaf, 3 insect), spin, self (the air's light shown by itself) / heat (additive).
 const PROFILES := {
 	"rain": {"pool": "streak", "col": Color(0.72, 0.8, 0.92, 0.55), "size": Vector2(0.85, 1.15), "vel": Vector2(9.0, 11.0), "dir": Vector3(0, -1, 0), "grav": Vector3(0, -4, 0), "turb": 0.0, "windk": 0.35, "life": 1.7, "yoff": 9.0, "fwd": 5.0, "box": Vector3(13, 0.5, 13), "spread": 2.0,
-		"len": 0.45, "width": 0.0011, "shape": 0.0, "self": 0.5},
+		"len": 0.45, "width": 0.0011, "shape": 0.0, "self": 1.5},
 	"downpour": {"pool": "streak", "col": Color(0.74, 0.82, 0.95, 0.62), "size": Vector2(0.9, 1.25), "vel": Vector2(11.0, 13.0), "dir": Vector3(0, -1, 0), "grav": Vector3(0, -6, 0), "turb": 0.0, "windk": 0.45, "life": 1.45, "yoff": 10.0, "fwd": 5.0, "box": Vector3(14, 0.5, 14), "spread": 2.0,
-		"len": 0.62, "width": 0.0013, "shape": 0.0, "self": 0.55},
+		"len": 0.62, "width": 0.0013, "shape": 0.0, "self": 1.6},
 	"sleet": {"pool": "streak", "col": Color(0.86, 0.93, 1.0, 0.7), "size": Vector2(0.8, 1.2), "vel": Vector2(7.0, 9.0), "dir": Vector3(0, -1, 0), "grav": Vector3(0, -3, 0), "turb": 0.5, "windk": 0.6, "life": 1.9, "yoff": 9.0, "fwd": 5.0, "box": Vector3(13, 0.5, 13), "spread": 4.0,
-		"len": 0.26, "width": 0.0017, "shape": 0.0, "self": 0.6},
+		"len": 0.26, "width": 0.0017, "shape": 0.0, "self": 1.8},
 	"snow": {"pool": "flake", "col": Color(0.95, 0.97, 1.0, 0.92), "size": Vector2(0.6, 1.4), "vel": Vector2(1.0, 2.2), "dir": Vector3(0, -1, 0), "grav": Vector3(0, -0.3, 0), "turb": 1.4, "windk": 1.1, "life": 5.0, "yoff": 5.0, "fwd": 3.0, "box": Vector3(12, 5, 12), "spread": 20.0,
-		"len": 0.03, "width": 0.0045, "shape": 1.0, "self": 0.7},
+		"len": 0.03, "width": 0.0045, "shape": 1.0, "self": 2.0},
 	"ash": {"pool": "flake", "col": Color(0.34, 0.32, 0.31, 0.92), "size": Vector2(0.6, 1.5), "vel": Vector2(0.6, 1.5), "dir": Vector3(0, -1, 0), "grav": Vector3(0, -0.15, 0), "turb": 1.2, "windk": 0.8, "life": 6.0, "yoff": 5.0, "fwd": 3.0, "box": Vector3(12, 5, 12), "spread": 25.0,
-		"len": 0.02, "width": 0.005, "shape": 1.0, "self": 0.35},
+		"len": 0.02, "width": 0.005, "shape": 1.0, "self": 1.0},
 	"dust": {"pool": "flake", "col": Color(0.62, 0.5, 0.35, 0.6), "size": Vector2(0.6, 1.4), "vel": Vector2(2.0, 4.0), "dir": Vector3(0, 0.05, 0), "grav": Vector3(0, -0.2, 0), "turb": 1.2, "windk": 0.85, "life": 3.0, "yoff": 1.0, "fwd": 2.0, "box": Vector3(12, 1.6, 12), "spread": 20.0,
-		"len": 0.16, "width": 0.0012, "shape": 1.0, "self": 0.5},
+		"len": 0.16, "width": 0.0012, "shape": 1.0, "self": 1.4},
 	"debris": {"pool": "flake", "col": Color(0.3, 0.26, 0.15, 1.0), "size": Vector2(0.7, 1.4), "vel": Vector2(2.0, 5.0), "dir": Vector3(0, 0.2, 0), "grav": Vector3(0, -0.8, 0), "turb": 2.0, "windk": 0.75, "life": 4.0, "yoff": 2.5, "fwd": 2.0, "box": Vector3(14, 3, 14), "spread": 30.0,
-		"len": 0.0, "width": 0.032, "shape": 2.0, "spin": 7.0, "self": 0.3},
+		"len": 0.0, "width": 0.032, "shape": 2.0, "spin": 7.0, "self": 0.8},
 	"rock_dust": {"pool": "flake", "col": Color(0.52, 0.44, 0.35, 0.5), "size": Vector2(0.6, 1.3), "vel": Vector2(0.3, 1.0), "dir": Vector3(0, -1, 0), "grav": Vector3(0, -0.6, 0), "turb": 0.6, "windk": 0.3, "life": 5.0, "yoff": 4.0, "fwd": 2.0, "box": Vector3(11, 4, 11), "spread": 40.0,
-		"len": 0.05, "width": 0.0012, "shape": 1.0, "self": 0.45},
+		"len": 0.05, "width": 0.0012, "shape": 1.0, "self": 1.2},
 	"locust": {"pool": "flake", "col": Color(0.1, 0.085, 0.04, 1.0), "size": Vector2(0.8, 1.2), "vel": Vector2(3.0, 6.0), "dir": Vector3(0, 0.2, 0), "grav": Vector3(0, 0, 0), "turb": 3.5, "windk": 0.3, "life": 3.0, "yoff": 1.6, "fwd": 2.0, "box": Vector3(10, 2.5, 10), "spread": 180.0,
-		"len": 0.0, "width": 0.014, "shape": 3.0, "self": 0.1},
+		"len": 0.0, "width": 0.014, "shape": 3.0, "self": 0.2},
 	"void_ash": {"pool": "flake", "col": Color(0.07, 0.035, 0.09, 0.9), "size": Vector2(0.6, 1.4), "vel": Vector2(0.5, 1.4), "dir": Vector3(0, 1, 0), "grav": Vector3(0, 0.35, 0), "turb": 1.6, "windk": 0.2, "life": 5.0, "yoff": -1.0, "fwd": 2.0, "box": Vector3(12, 3, 12), "spread": 40.0,
-		"len": 0.03, "width": 0.005, "shape": 1.0, "self": 0.2},
+		"len": 0.03, "width": 0.005, "shape": 1.0, "self": 0.5},
 	# additive: sparks that make their own light (heat = how far past white the core burns)
 	"ember_rise": {"pool": "glow", "col": Color(1.0, 0.42, 0.12, 1.0), "size": Vector2(0.6, 1.4), "vel": Vector2(1.0, 2.8), "dir": Vector3(0, 1, 0), "grav": Vector3(0, 0.25, 0), "turb": 1.4, "windk": 0.5, "life": 3.2, "yoff": -1.5, "fwd": 3.0, "box": Vector3(12, 2, 12), "spread": 30.0,
 		"len": 0.06, "width": 0.0016, "shape": 1.0, "heat": 3.2},
@@ -79,7 +80,7 @@ const PROFILES := {
 		"len": 0.45, "width": 0.003, "shape": 1.0, "heat": 3.5},
 	# hard round things
 	"hail": {"pool": "chunk", "col": Color(0.9, 0.95, 1.0, 0.95), "size": Vector2(0.7, 1.5), "vel": Vector2(15.0, 19.0), "dir": Vector3(0, -1, 0), "grav": Vector3(0, -9, 0), "turb": 0.0, "windk": 0.35, "life": 1.1, "yoff": 13.0, "fwd": 5.0, "box": Vector3(13, 0.5, 13), "spread": 3.0,
-		"len": 0.22, "width": 0.0055, "shape": 1.0, "self": 0.75},
+		"len": 0.22, "width": 0.0055, "shape": 1.0, "self": 2.0},
 }
 const POOLS := ["streak", "flake", "glow", "chunk"]
 
@@ -134,25 +135,25 @@ const KIND_HAZE := {
 }
 ## kind -> the body of air (the FogVolume): d (density added), alb, emit, top (m it thins over), lumpy, scale (1/m), shapes
 const KIND_FOG := {
-	"fog_bank": {"d": 0.09, "alb": Color(0.75, 0.8, 0.88), "emit": Color(0.02, 0.025, 0.035), "top": 7.0, "lumpy": 0.75, "scale": 0.035},
-	"ghost_mist": {"d": 0.075, "alb": Color(0.82, 0.87, 0.87), "emit": Color(0.03, 0.038, 0.04), "top": 5.0, "lumpy": 0.7, "scale": 0.05, "shapes": 1.0},
-	"blizzard": {"d": 0.06, "alb": Color(0.9, 0.93, 1.0), "emit": Color(0.035, 0.04, 0.05), "top": 30.0, "lumpy": 0.5, "scale": 0.04},
-	"dust_storm": {"d": 0.055, "alb": Color(0.78, 0.56, 0.34), "emit": Color(0.03, 0.02, 0.01), "top": 22.0, "lumpy": 0.7, "scale": 0.03},
-	"ash_storm": {"d": 0.045, "alb": Color(0.5, 0.47, 0.46), "emit": Color(0.025, 0.012, 0.008), "top": 25.0, "lumpy": 0.6, "scale": 0.03},
+	"fog_bank": {"d": 0.09, "alb": Color(0.75, 0.8, 0.88), "emit": Color(0.06, 0.07, 0.09), "top": 7.0, "lumpy": 0.75, "scale": 0.035},
+	"ghost_mist": {"d": 0.075, "alb": Color(0.82, 0.87, 0.87), "emit": Color(0.07, 0.085, 0.09), "top": 5.0, "lumpy": 0.7, "scale": 0.05, "shapes": 1.0},
+	"blizzard": {"d": 0.06, "alb": Color(0.9, 0.93, 1.0), "emit": Color(0.09, 0.1, 0.12), "top": 30.0, "lumpy": 0.5, "scale": 0.04},
+	"dust_storm": {"d": 0.055, "alb": Color(0.78, 0.56, 0.34), "emit": Color(0.07, 0.045, 0.022), "top": 22.0, "lumpy": 0.7, "scale": 0.03},
+	"ash_storm": {"d": 0.045, "alb": Color(0.5, 0.47, 0.46), "emit": Color(0.05, 0.03, 0.022), "top": 25.0, "lumpy": 0.6, "scale": 0.03},
 	"torrential_rain": {"d": 0.022, "alb": Color(0.6, 0.65, 0.75), "emit": Color(0.008, 0.01, 0.014), "top": 4.0, "lumpy": 0.5, "scale": 0.06},
 	"monsoon": {"d": 0.026, "alb": Color(0.6, 0.65, 0.75), "emit": Color(0.008, 0.01, 0.014), "top": 4.0, "lumpy": 0.5, "scale": 0.06},
 	"thunderstorm": {"d": 0.014, "alb": Color(0.6, 0.65, 0.75), "emit": Color(0.006, 0.008, 0.012), "top": 4.0, "lumpy": 0.5, "scale": 0.06},
 	"tornado": {"d": 0.025, "alb": Color(0.52, 0.52, 0.5), "emit": Color(0.008, 0.008, 0.009), "top": 15.0, "lumpy": 0.8, "scale": 0.04},
 	"tremors": {"d": 0.022, "alb": Color(0.62, 0.52, 0.42), "emit": Color(0.012, 0.008, 0.005), "top": 3.0, "lumpy": 0.7, "scale": 0.06},
-	"wisp_swarm": {"d": 0.035, "alb": Color(0.62, 0.74, 0.7), "emit": Color(0.01, 0.016, 0.014), "top": 2.5, "lumpy": 0.8, "scale": 0.06},
+	"wisp_swarm": {"d": 0.05, "alb": Color(0.62, 0.74, 0.7), "emit": Color(0.035, 0.05, 0.045), "top": 2.5, "lumpy": 0.8, "scale": 0.06},
 	"freezing_sleet": {"d": 0.016, "alb": Color(0.7, 0.78, 0.88), "emit": Color(0.008, 0.01, 0.014), "top": 6.0, "lumpy": 0.5, "scale": 0.05},
 }
-const AIR_NIGHT := Color(0.16, 0.19, 0.27)        ## the light on the air of a clear night (moon and sky)
+const AIR_NIGHT := Color(0.24, 0.28, 0.38)        ## the light on the air of a clear night (moon and sky)
 ## tiers (Low, Medium, High; LightingQuality.tier()): the air's drop layers (+ two far curtain layers each), the body's density share,
 ## whether the lens drops draw (they read the screen: one copy of the frame)
 const AIR_LAYERS := [3, 4, 5]
 const BODY := [0.6, 0.85, 1.0]
-const LENS_ON := [false, false, true]
+const LENS_ON := [false, true, true]
 
 var weather: Variant
 var director: Variant
@@ -204,7 +205,7 @@ var _wisp_l := [{}, {}]          ## the two nearest wisps' local lights (reused 
 const WISP_KEYS := ["wisp0", "wisp1"]
 var _ghosts: Array[MeshInstance3D] = []
 var _ghost := []                 ## per figure: {t, life, p, drift}
-var _ghost_mat: ShaderMaterial
+var _ghost_mats: Array[ShaderMaterial] = []
 var _trickle: GPUParticles3D
 var _quake_t := 2.0
 var _rng := RandomNumberGenerator.new()
@@ -234,6 +235,8 @@ var _wall_want := {}
 var _ground_y := 0.0
 var _ground_t := 0.0
 static var _noise_tex: ImageTexture
+var _debug := "--wx-debug" in OS.get_cmdline_user_args()   ## a WXFX line a second (look-dev)
+var _dbg_t := 0.0
 
 
 func setup(w: Variant, d: Variant, t: int) -> void:
@@ -242,6 +245,9 @@ func setup(w: Variant, d: Variant, t: int) -> void:
 	director = d
 	tier = t
 	_rng.seed = 4242
+	_tick = TickPhase.first(self, 0.1)              # each periodic tick on its own frame phase (core/util/tick_phase.gd)
+	_ground_t = TickPhase.first(self, 0.25)
+	_wisp_tick = TickPhase.first(self, 0.2)
 	var counts := {"streak": LightingQuality.wx_streak(), "flake": LightingQuality.wx_flake(), "glow": LightingQuality.wx_glow(), "chunk": LightingQuality.wx_chunk()}
 	for p: String in POOLS:
 		_build_pool(p, int(counts[p]))
@@ -472,7 +478,7 @@ func _build_funnel() -> void:
 	dm.set_shader_parameter("width", 0.03)
 	dm.set_shader_parameter("len", 0.0)
 	dm.set_shader_parameter("spin", 5.0)
-	dm.set_shader_parameter("self_lit", 0.4)
+	dm.set_shader_parameter("self_lit", 1.0)
 	dm.set_shader_parameter("near_fade", 2.0)
 	q.material = dm
 	g.draw_pass_1 = q
@@ -507,22 +513,23 @@ func _build_wisps() -> void:
 
 
 func _build_ghosts() -> void:
-	_ghost_mat = ShaderMaterial.new()
-	_ghost_mat.shader = GHOST_SH
 	var q := QuadMesh.new()
 	q.size = Vector2(1, 1)
 	for i in [2, 4, 5][clampi(tier, 0, 2)]:
 		var mi := MeshInstance3D.new()
 		mi.name = "Figure%d" % i
 		mi.mesh = q
-		mi.material_override = _ghost_mat
+		var gm := ShaderMaterial.new()                 # one material per figure (no instance uniforms: the project's buffer is full)
+		gm.shader = GHOST_SH
+		gm.set_shader_parameter("seed", float(i) * 3.7)
+		mi.material_override = gm
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mi.top_level = true
 		mi.extra_cull_margin = 4.0
 		mi.visible = false
-		mi.set_instance_shader_parameter("seed", float(i) * 3.7)
 		add_child(mi)
 		_ghosts.append(mi)
+		_ghost_mats.append(gm)
 		_ghost.append({"t": -_rng.randf_range(0.0, 6.0), "life": 12.0, "p": Vector3.ZERO, "drift": Vector3.ZERO})
 
 
@@ -554,7 +561,7 @@ func _build_trickle() -> void:
 	m.set_shader_parameter("shape", 1.0)
 	m.set_shader_parameter("width", 0.004)
 	m.set_shader_parameter("len", 0.12)
-	m.set_shader_parameter("self_lit", 0.5)
+	m.set_shader_parameter("self_lit", 1.4)
 	q.material = m
 	g.draw_pass_1 = q
 	add_child(g)
@@ -572,11 +579,11 @@ func _process(delta: float) -> void:
 		return
 	_tick -= delta
 	if _tick <= 0.0:
-		_tick = 0.1
+		_tick = TickPhase.next(_tick, 0.1)
 		_targets()
 	_ground_t -= delta
 	if _ground_t <= 0.0:
-		_ground_t = 0.25
+		_ground_t = TickPhase.next(_ground_t, 0.25)
 		_ground_y = RL.height_at(cam.global_position.x, cam.global_position.z)
 	var roof := float(weather.get("outdoor")) if weather != null else 1.0
 	_out = lerpf(_out, roof * (1.0 - Reg.indoor), 1.0 - exp(-delta / 0.6))
@@ -590,6 +597,15 @@ func _process(delta: float) -> void:
 	_ghosts_step(cam, delta)
 	_quake_step(cam, delta)
 	_locals_step()
+	if _debug:
+		_dbg_t -= delta
+		if _dbg_t <= 0.0:
+			_dbg_t = 1.0
+			var pl := ""
+			for p: String in POOLS:
+				pl += " %s=%s:%.2f" % [p, String((_pools[p] as Dictionary).cur), float((_pools[p] as Dictionary).ratio)]
+			print("WXFX w=%s air=%s %s k=%.2f sheet=%.2f haze=%.4f fog=%s %.3f lens=%.2f flash=%.2f out=%.2f%s" % [str(WxState.w.keys()), _air.visible, _air_cur, _air_k, _air_sheet,
+				float(_haze.d), _fog.visible, float(_fog_c.d), float(_post_cur.lens), WxState.flash, _out, pl])
 
 
 ## 10 Hz: what the eased weights ask of each pool, the air, the body, the sky, the light and the lens.
@@ -1122,7 +1138,7 @@ func _wisps_step(cam: Camera3D, delta: float) -> void:
 	_wisp_tick -= delta
 	var heights := _wisp_tick <= 0.0
 	if heights:
-		_wisp_tick = 0.2
+		_wisp_tick = TickPhase.next(_wisp_tick, 0.2)
 	var mm := _wisps.multimesh
 	var best := [-1, -1]
 	var best_s := [0.0, 0.0]
@@ -1179,8 +1195,6 @@ func _ghosts_step(cam: Camera3D, delta: float) -> void:
 	var cp := cam.global_position
 	var f := -cam.global_basis.z
 	var fa := atan2(f.z, f.x)
-	if on:
-		_ghost_mat.set_shader_parameter("clock", _clock)
 	for i in _ghosts.size():
 		var g: Dictionary = _ghost[i]
 		var mi := _ghosts[i]
@@ -1210,7 +1224,8 @@ func _ghosts_step(cam: Camera3D, delta: float) -> void:
 		var fade := smoothstep(0.0, 3.0, t) * (1.0 - smoothstep(life - 3.0, life, t)) * clampf(w * 1.3, 0.0, 1.0)
 		g.p = (g.p as Vector3) + (g.drift as Vector3) * delta
 		mi.global_position = g.p
-		mi.set_instance_shader_parameter("fade", fade)
+		_ghost_mats[i].set_shader_parameter("fade", fade)
+		_ghost_mats[i].set_shader_parameter("clock", _clock)
 		if t >= life:
 			mi.visible = false
 			g.t = -_rng.randf_range(2.0, 7.0)
@@ -1360,7 +1375,7 @@ func warm(on: bool, at := Vector3.ZERO) -> void:
 		_wisps.visible = true
 		if not _ghosts.is_empty():
 			_ghosts[0].global_position = at
-			_ghosts[0].set_instance_shader_parameter("fade", 0.01)
+			_ghost_mats[0].set_shader_parameter("fade", 0.01)
 			_ghosts[0].visible = true
 		_trickle.global_position = at
 		_trickle.emitting = true

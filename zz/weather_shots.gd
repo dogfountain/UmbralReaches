@@ -31,6 +31,8 @@ func _ready() -> void:
 			_hold_frames = int(float(a.trim_prefix("--hold=")) * 60.0)
 		elif a == "--no-event":
 			_events = false
+		elif a.begins_with("--preset="):
+			Settings.quality_preset = int(a.trim_prefix("--preset="))      # in memory only (never saved)
 	_kinds = only.split(",") if only != "" else Kinds.KINDS.keys()
 	var base: Array = views[0] if not views.is_empty() else []
 	views.clear()
@@ -64,16 +66,16 @@ func _hold() -> void:
 			var side := Vector3(-f.z, 0.0, f.x)
 			if kind == "starfall":
 				if _since == _hold_frames:
-					var at := cam.global_position + f * 150.0 + side * 25.0
+					var at := cam.global_position + f * 75.0 + side * 12.0
 					at.y = RL.height_at(at.x, at.z)
 					_land_ms = -1
 					_fall_from = int(b.get("landed_ms"))
 					b.fall_meteor(at, false, 2.0)
-				# hold the still until 0.15 s after it lands (the flash, the fireball, the ring)
+				# hold the still until 0.35 s after it lands (the flash dying, the fireball, the ring)
 				if _since >= _hold_frames and int(b.get("landed_ms")) != _fall_from:
 					if _land_ms < 0:
 						_land_ms = Time.get_ticks_msec()
-					if Time.get_ticks_msec() - _land_ms < 150:
+					if Time.get_ticks_msec() - _land_ms < 350:
 						wait = 2
 				elif _since >= _hold_frames and _since < _hold_frames + 600:
 					wait = 2

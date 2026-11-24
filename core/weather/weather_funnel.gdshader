@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled;
+render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
 // A tornado (weather_fx.gd): nested open cones standing on the land at the storm's foot, in the world (real depth: the hills in front
 // hide it, the land behind does not), scaled about the camera only past the far plane's reach. Each layer is bent in the vertex step
 // into a funnel's curve (a thin whipping rope at the foot flaring into the wall cloud) that leans with the wind and snakes; the fragment

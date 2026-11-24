@@ -12,6 +12,7 @@ extends Node
 ## Under a roof (the Weather's `outdoor`), indoors and underground none of it reaches him. Cost: a timer step four times a second, a physics hook
 ## only while a tornado is near. Load by path.
 
+const TickPhase := preload("res://core/util/tick_phase.gd")
 const WxState := preload("res://core/weather/wx_state.gd")
 const Kinds := preload("res://core/weather/weather_kinds.gd")
 const NightFx := preload("res://core/world/night_life/night_fx.gd")
@@ -30,6 +31,7 @@ var _pull := Vector3.ZERO              ## m/s the funnel asks of the wanderer no
 
 
 func setup(w: Variant, d: Variant, b: Variant) -> void:
+	_fire_t = TickPhase.first(self, 1.1)
 	name = "WeatherPlay"
 	weather = w
 	director = d
@@ -88,7 +90,7 @@ func _process(delta: float) -> void:
 	if bolts != null:
 		_fire_t -= dt
 		if _fire_t <= 0.0:
-			_fire_t = 1.1
+			_fire_t = TickPhase.next(_fire_t, 1.1)
 			for f: Dictionary in bolts.fires:
 				var fp: Vector3 = f.pos
 				if Vector2(fp.x - pos.x, fp.z - pos.z).length() < 2.4 and absf(fp.y - pos.y) < 3.0:

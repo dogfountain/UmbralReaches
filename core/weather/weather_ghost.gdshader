@@ -4,14 +4,14 @@ render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabl
 // bokeh"). A card standing on the ground, turned about its upright axis to the eye; the shape is drawn from distance fields: a hooded
 // head, narrow shoulders, a robe falling to a ragged hem that thins into the mist, no face. Pale, barely there (a few percent), torn by
 // rising noise, softened where it meets the ground and anything in front of it (the depth). Each figure fades in, stands, and is gone
-// (`fade` per instance, the script's). Fogged like the land: the farther the fainter.
+// (`fade`, the script's). Fogged like the land: the farther the fainter.
 
 uniform vec3 col : source_color = vec3(0.72, 0.78, 0.8);
 uniform float alpha = 0.16;
 uniform float clock = 0.0;
 uniform sampler2D depth_tex : hint_depth_texture, filter_nearest, repeat_disable;
-instance uniform float fade = 0.0;
-instance uniform float seed = 0.0;
+uniform float fade = 0.0;                 // per figure (each its own material: the project's instance-uniform buffer is full)
+uniform float seed = 0.0;
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float vnoise(vec2 p) {

@@ -4,6 +4,7 @@ extends Node
 ## stopped when silent. Thunder is the lightning system's (weather_bolts.gd); rain and wind are the Weather node's beds (the director raises
 ## what they follow). The streams are built once in setup, behind the loading cover. Load by path.
 
+const TickPhase := preload("res://core/util/tick_phase.gd")
 const WxState := preload("res://core/weather/wx_state.gd")
 const Kinds := preload("res://core/weather/weather_kinds.gd")
 const Synth := preload("res://core/weather/weather_synth.gd")
@@ -22,6 +23,7 @@ var _out := 1.0
 
 
 func setup(w: Variant) -> void:
+	_tick = TickPhase.first(self, 0.2)
 	name = "WeatherAudio"
 	weather = w
 	var bus: StringName = &"AmbOut" if AudioServer.get_bus_index("AmbOut") >= 0 else &"Ambience"
@@ -40,7 +42,7 @@ func setup(w: Variant) -> void:
 func _process(delta: float) -> void:
 	_tick -= delta
 	if _tick <= 0.0:
-		_tick = 0.2
+		_tick = TickPhase.next(_tick, 0.2)
 		for id: String in _want:
 			_want[id] = 0.0
 		for kid: String in WxState.w:

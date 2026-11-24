@@ -501,7 +501,7 @@ func _build_splash() -> void:
 	bmat.set_shader_parameter("shape", 1.0)
 	bmat.set_shader_parameter("width", 0.005)
 	bmat.set_shader_parameter("len", 0.06)
-	bmat.set_shader_parameter("self_lit", 0.8)
+	bmat.set_shader_parameter("self_lit", 2.0)
 	bq.material = bmat
 	_bounce.draw_pass_1 = bq
 	add_child(_bounce)
