@@ -169,6 +169,16 @@ func _discover() -> void:
 		var height := 4.5 if k == Reg.Kind.TOWER else 2.2
 		Reg.put(key, c + Vector3(0.0, height, 0.0), k, 0.62 if k != Reg.Kind.MYSTERY else 0.8, c.y)
 		_ground_q.append(key)
+	for n: Node in tree.get_nodes_in_group(&"night_signal"):      # the waymarks' small lights (realm_waymarks.gd): a card from afar, a real light of their own
+		var sn := n as Node3D
+		if sn == null or not sn.is_inside_tree():
+			continue
+		var skey := "sig_%d" % hash(sn.get_path())
+		if Reg.has(skey):
+			continue
+		var sp := sn.global_position
+		Reg.put(skey, sp, int(sn.get_meta("sig_kind", Reg.Kind.FIRE)), float(sn.get_meta("sig_gain", 0.5)), sp.y - 1.0, true)
+		_ground_q.append(skey)
 	for g: StringName in [&"stables", &"watch_post"]:
 		for n: Node in tree.get_nodes_in_group(g):
 			var h := n as Node3D
