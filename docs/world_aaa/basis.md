@@ -127,3 +127,15 @@ Every quest, task, daily, hunt, escort and courier run is checked after the spre
   lengths where they were hand-set;
 - the compass, the map pins and the quest trail point at the spread places.
 The placement audit gains a QUEST check that walks every quest's anchors this way, and the quest tests run in the suite.
+
+## Frames (how places keep their shape)
+
+A point inside a place's frame moves RIGIDLY with the place (old + (new centre - old centre)); any other point spreads about the
+pivot (tools/spread_coords.py, RealmLayout.moved2/moved3, RealmLayout._frames for the land). Frames, in order: the Glimmer Glade
+(-28, 32) r 16 (moves out whole); Hearthward (0, 33) r 30 (stays; its ground's frame is 40 m); the Well (72, 204) r 34; the siege
+lines (-206, 148) r 54; the Saints' Quarry (-127, -104) r 54; Thorn Henge (-86, -24) r 62 (its stair foot and the Shrine fire
+with it); the Anchorhold (214, -132) r 50; the Spire (242, 6) r 22; the Ossuary (-9, 169) r 72 (with OssFrame.ORIGIN). A large
+region's rect is spread plainly even when its middle falls in a frame (the Thornwood, the Waiting Field, the Downs).
+The endgame (the rift, the threshold, the crossing, the summit) moves whole: Endgame.O 310 -> 464 (x only, whole 2 m cells for
+its borrowed ground); its builders' own coordinates do not change. The land is the frozen old landform (land_q/) asked at
+unsp(p), each frame's own ground eased in. Saves from before (format 1) map their checkpoint, bags and ash heap on load.

@@ -48,7 +48,7 @@ var SAVE_PATH: String = SaveDir.path("savegame.cfg")
 ## Cost (r30): a save runs on the main thread mid-combat, so it never walks the scene tree (lit
 ## braziers come from the Groups.BRAZIER registry) and never re-parses a file: _loaded_cfg is the
 ## one canonical ConfigFile, and whether the main file is a good save is remembered, not re-read.
-const SAVE_VERSION := 1
+const SAVE_VERSION := 2                ## 2: the Realm spread 1.5x (24 Nov): an older save's world points are mapped on load
 const LAZY_S := 10.0                 ## kill ash: rides the next save, or this long at most
 var _save_queued := false
 var _save_missed := false            ## a save was asked for during a scene change: written when it ends
@@ -470,7 +470,25 @@ func load_game() -> void:
 	var sy: Variant = cfg.get_value("systems", "state", {})
 	systems = (sy as Dictionary).duplicate(true) if sy is Dictionary else {}
 	StateMigrate.run(story, systems)           # the keys added since the first saves: made, checked, repaired
+	if int(cfg.get_value("progress", "version", 1)) < 2:
+		_migrate_spread()
 	print("SAVE loaded: %d scenes with kindles, %d area fires, %d relics" % [lit_by_path.size(), area_lit.size(), relics.size()])
+
+
+## A save from before the Realm spread 1.5x (24 Nov, docs/world_aaa/basis.md): its checkpoint in the night, its dropped bags
+## and its ash heap were world points of the old Realm; each moves where its place went (RealmLayout.moved3: rigidly inside a
+## place, spread elsewhere). Kindles, relics and quests are by name and need nothing.
+func _migrate_spread() -> void:
+	var main := "res://world/main.tscn"
+	if checkpoints.has(main) and checkpoints[main] is Vector3:
+		checkpoints[main] = RealmLayout.moved3(checkpoints[main])
+	for r: Dictionary in loot_bags:
+		r["pos"] = RealmLayout.moved3(r.pos)
+	_to_lay = loot_bags.duplicate(true)
+	var ash: Variant = systems.get("ash_mound")
+	if ash is Dictionary and String((ash as Dictionary).get("scene", "")) == main and (ash as Dictionary).get("at") is Vector3:
+		ash["at"] = RealmLayout.moved3(ash["at"])
+	print("SAVE migrated to the spread Realm (format 1 -> 2)")
 
 
 ## Wipe this slot's progress (settings menu). The running night keeps its state, so nothing more is
