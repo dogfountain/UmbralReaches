@@ -537,7 +537,7 @@ def root_pivot(V, side):
         if t < 0.0:                                       # running on before it
             return 0.0, V * t, 0.0
         x = V * (-t + 2.0 * (1.0 - math.exp(-14.0 * t)) / 14.0)
-        return 0.0, x, side * 180.0 * (1.0 - math.exp(-12.0 * t))
+        return 0.0, x, side * 180.0 * (1.0 - math.exp(-15.0 * max(t - 0.05, 0.0)))     # the facing turns once the run reverses
     return traj
 
 
