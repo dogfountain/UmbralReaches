@@ -44,6 +44,16 @@ const KINDS := {
 const USE_AAA := true
 const AAA := {
 	&"wretch": ["res://art/models/aaa/wretch.glb", &"shambler"],
+	&"gaunt": ["res://art/models/aaa/gaunt.glb", &"shambler"],
+	&"pilgrim": ["res://art/models/aaa/pilgrim.glb", &"shambler"],
+	&"husk": ["res://art/models/aaa/husk.glb", &"shambler"],
+	&"spitter": ["res://art/models/aaa/spitter.glb", &"soldier"],
+	&"quiller": ["res://art/models/aaa/quiller.glb", &"soldier"],
+	&"cinder_caster": ["res://art/models/aaa/cinder_caster.glb", &"soldier"],
+	&"chanter": ["res://art/models/aaa/chanter.glb", &"soldier"],
+	&"tollman": ["res://art/models/aaa/tollman.glb", &"soldier"],
+	&"ossuant": ["res://art/models/aaa/ossuant.glb", &"soldier"],
+	&"bulwark": ["res://art/models/aaa/bulwark.glb", &"soldier"],
 }
 
 static var _scenes := {}
