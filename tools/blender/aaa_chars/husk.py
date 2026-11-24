@@ -36,7 +36,9 @@ LINEN = ((0.08, 0.072, 0.06), (0.22, 0.2, 0.165))
 SKIN_KIND = "wet_skin"
 KILT = ((0.06, 0.05, 0.04), (0.2, 0.17, 0.13))
 MATERIALS = {"Belt": "rope", "Claws": "claw", "Spade": "wood", "Strap": "leather"}
-RATIOS = {"Body": 0.42, "Hood": 0.45, "Linen": 0.4, "Kilt": 0.5, "Belt": 0.16, "Wraps": 0.3, "Spade": 0.7, "Strap": 0.5,
+GEAR_CAGE = 0.008
+GEAR_RAY = 0.06               # the mantle's folds: a decimated fold sits further from its high than plate does
+RATIOS = {"Body": 0.4, "Hood": 0.65, "Linen": 0.4, "Kilt": 0.5, "Belt": 0.16, "Wraps": 0.3, "Spade": 0.7, "Strap": 0.5,
           "Claws": 0.5, "Eyes": 0.5}
 
 
@@ -137,6 +139,7 @@ def _linen(K, P, J):
             z = zc + tilt * math.sin(a + ph)
             ww = w * (0.8 + 0.18 * noise.noise(Vector((a * 2.0, bi * 3.3, 0.5))) + 0.1 * noise.noise(Vector((a * 19.0, bi, 2.0))))
             sl = 0.005 + 0.0028 * bi + 0.0015 * max(0.0, (a - 2 * math.pi + 0.3)) * 4
+            sl += 0.003 * max(0.0, math.sin(a * 13.0 + bi * 1.7)) ** 3      # the cloth gathered in small folds
             lo, hi = pt(z - ww / 2, a, sl), pt(z + ww / 2, a, sl)
             o = Vector((math.sin(a), -math.cos(a), 0))
             ring = [bm.verts.new(lo), bm.verts.new(hi), bm.verts.new(hi + o * 0.0015), bm.verts.new(lo + o * 0.0015)]
@@ -179,10 +182,12 @@ def gear(K, P):
     # the burial hood it was laid out in, torn, fallen to the shoulders behind
     # the burial hood: cloth pinned at the neck, fallen onto the skull in folds, its peak drooping behind, the face
     # opening's edge held round the face
-    K.hood(P + "_Hood", P, drop=0.12, back=0.16, offset=0.012, puff=0.03, flare=0.22, point=0.08, folds=0.004, nfold=12,
-           tear=1.3, holes=0.5, seed=5.0, thickness=0.004, sim=90, loose=1.0, cowl=(1.3, 1.25, 1.3),
-           pin_band=(-0.04, 0.03), bending=0.12, pin_face=True)
+    # its mantle cut wide (flare) so the cloth sim has slack to fall over the shoulders in real folds; thick, torn
+    K.hood(P + "_Hood", P, drop=0.19, back=0.22, offset=0.012, puff=0.03, flare=0.48, point=0.08, folds=0.0, nfold=12,
+           tear=1.9, holes=0.0, seed=5.0, thickness=0.007, sim=140, loose=1.0, cowl=(1.3, 1.25, 1.3),
+           pin_band=(-0.04, 0.03), bending=0.09, pin_face=True)
     K.relax_edges(P + "_Hood")
+    bpy.data.objects[P + "_Hood"].modifiers["solid"].offset = -1.0     # thick cloth grown inward: the bake meets its face
     M.assign(bpy.data.objects[P + "_Hood"], "worn_cloth", LINEN)
     K.garment_tube(P + "_Kilt", P, waist, pel.z - 0.4, flare=0.14, tear=1.2, holes=0.8, seed=6.0, cinch=0.99)
     K.relax_edges(P + "_Kilt")
