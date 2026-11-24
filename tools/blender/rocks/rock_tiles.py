@@ -1,5 +1,6 @@
-"""Tileable rock surfaces for the rock library (rocks.py --stage tiles): per stone a seamless 1024 px tile covering 2 m,
-synthesised spectrally (every field is periodic by construction: FFT-filtered noise, Voronoi on a wrapped jittered
+"""Tileable rock surfaces for the rock library (rocks.py --stage tiles [--scans DIR]): per stone a seamless 1024 px tile
+covering 2 m. With --scans, graded from CC0 photoscans (ambientCG, a local folder; SCANS below): desaturated, levelled and
+hue-shifted to the game's palette, their GL normal, roughness and displacement packed. Without, synthesised spectrally (every field is periodic by construction: FFT-filtered noise, Voronoi on a wrapped jittered
 grid), written as
   art/textures/rocks/rk_<stone>_albedo.png   sRGB colour (the shader's style tint multiplies it)
   art/textures/rocks/rk_<stone>_detail.png   R,G tangent normal x,y; B roughness; A height
@@ -197,10 +198,67 @@ def save_png(path, arr, srgb):
     im.save()
 
 
-def stage_tiles(out_dir, only):
+# --- photoscanned sources (CC0, ambientCG; read from a local folder, never committed: only the graded tiles are) -----------
+# stone -> (set, desaturate 0..1, target mean luminance, hue multiplier, keep the source's own colour accents 0..1)
+SCANS = {
+    "granite": ("Rock030", 0.55, 0.30, (1.0, 0.97, 1.0), 0.0),
+    "basalt": ("Rock058", 0.85, 0.12, (0.95, 0.97, 1.05), 0.0),
+    "ash": ("Rock058", 0.6, 0.15, (1.05, 0.95, 0.92), 0.6),      # its orange oxidation veins kept: the rift's burnt rock
+    "chalk": ("Travertine009", 0.55, 0.58, (1.0, 0.99, 0.96), 0.0),
+    "moss": ("Moss002", 0.0, 0.10, (0.75, 1.0, 0.82), 0.0),       # towards emerald, dark
+}
+
+
+def _load(path, srgb):
+    import bpy
+    im = bpy.data.images.load(path, check_existing=False)
+    im.colorspace_settings.name = "sRGB" if srgb else "Non-Color"
+    w, h = im.size
+    a = np.empty(w * h * 4, np.float32)
+    im.pixels.foreach_get(a)
+    bpy.data.images.remove(im)
+    a = np.flipud(a.reshape(h, w, 4))
+    if srgb:      # Blender hands float pixels linear: back to display values
+        c = np.clip(a[..., :3], 0, 1)
+        a[..., :3] = np.where(c <= 0.0031308, c * 12.92, 1.055 * c ** (1 / 2.4) - 0.055)
+    while a.shape[0] > S:          # box down to the tile size (a seamless source stays seamless)
+        a = 0.25 * (a[0::2, 0::2] + a[1::2, 0::2] + a[0::2, 1::2] + a[1::2, 1::2])
+    return a
+
+
+def from_scan(src, nm):
+    import glob
+    st, desat, mean, hue, keep = SCANS[nm]
+
+    def find(kind):
+        f = sorted(glob.glob(os.path.join(src, st, "%s_*_%s.jpg" % (st, kind))))
+        return f[-1] if f else ""
+    col = _load(find("Color"), True)[..., :3]
+    nrm = _load(find("NormalGL"), False)
+    rgh = _load(find("Roughness"), False)[..., 0] if find("Roughness") else np.full(col.shape[:2], 0.85, np.float32)
+    hgt = _load(find("Displacement"), False)[..., 0]
+    lum = col @ np.array([0.3, 0.59, 0.11], np.float32)
+    grey = lum[..., None] * np.ones(3, np.float32)
+    out = grey + (col - grey) * (1.0 - desat)
+    if keep > 0.0:      # the source's saturated accents (veins) come back
+        sat = np.clip((col.max(-1) - col.min(-1)) * 3.0, 0, 1)[..., None]
+        out = out + (col - out) * sat * keep
+    out = out * np.array(hue, np.float32) * (mean / max(float(lum.mean()), 1e-3))
+    h = (hgt - hgt.min()) / max(float(hgt.max() - hgt.min()), 1e-6)
+    det = np.stack([nrm[..., 0], nrm[..., 1], np.clip(rgh, 0, 1), h], -1).astype(np.float32)
+    return np.clip(out, 0, 1).astype(np.float32), det
+
+
+def stage_tiles(out_dir, only, scans=""):
     os.makedirs(out_dir, exist_ok=True)
     for nm, fn in STONES.items():
         if only and nm not in only:
+            continue
+        if scans:
+            col, det = from_scan(scans, nm)
+            save_png(os.path.join(out_dir, "rk_%s_albedo.png" % nm), col, True)
+            save_png(os.path.join(out_dir, "rk_%s_detail.png" % nm), det, False)
+            print("ROCKS tile", nm, "from", SCANS[nm][0], "albedo mean", np.round(col.reshape(-1, 3).mean(0), 3))
             continue
         col, h, rough, nstr = fn()
         h = (h - h.min()) / max(h.max() - h.min(), 1e-6)

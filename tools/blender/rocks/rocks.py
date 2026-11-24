@@ -529,7 +529,7 @@ if __name__ == "__main__":
         rock_look.stage_render(FAMILY, arg("--out"), int(arg("--size", "1280")), ONLY)
     elif STAGE == "tiles":
         import rock_tiles
-        rock_tiles.stage_tiles(TEX, ONLY)
+        rock_tiles.stage_tiles(TEX, ONLY, arg("--scans"))
     else:
         raise SystemExit("unknown stage " + STAGE)
     log("stage", STAGE, FAMILY, "finished in", round(time.time() - t, 1), "s")
