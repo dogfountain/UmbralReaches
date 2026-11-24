@@ -1,0 +1,103 @@
+extends Node
+## The trample field: where something has walked through the grass, remembered for a while (Ghost of Tsushima / Horizon style
+## interactive foliage: the ground round the camera in a small float texture the grass and bush shaders read). See
+## docs/world_aaa/reactive_world.md.
+##   Two SubViewports ping-pong (each step one draws trample_sim.gdshader reading the other), 96 or 128 px over a 64 m torus
+##   (0.5 to 0.67 m a texel), RGBA16F. The newest one is the global `trample_tex`; `trample_on` goes 1 while it runs.
+##   The coordinator (reactive_world.gd) fills `seg` / `prm` (16 slots, a slot with prm.y = 0 is unused) every frame; a step runs
+##   TRAMPLE_HZ times a second at most, decaying by the real time since the last step, so the spring-back is rate-independent.
+## Nothing here allocates after the build: the two arrays are written in place and handed to the material each step.
+## Load by path (no class_name).
+
+const SimShader := preload("res://core/world/reactive/trample_sim.gdshader")
+
+const LEAN_TAU := 4.5          ## s: the push eases off (the grass springs back)
+const FLAT_TAU := 16.0         ## s: the treading lingers a little longer
+
+var seg := PackedVector4Array()
+var prm := PackedVector4Array()
+var steps := 0                  ## steps run (tests)
+
+var _vp: Array[SubViewport] = []
+var _mat: Array[ShaderMaterial] = []
+var _px := 0
+var _flip := 0
+var _acc := 0.0
+var _on := false
+
+
+func _init() -> void:
+	name = "TrampleSim"
+	seg.resize(16)
+	prm.resize(16)
+
+
+func _exit_tree() -> void:
+	RenderingServer.global_shader_parameter_set("trample_on", 0.0)
+
+
+func _build(px: int) -> void:
+	for v in _vp:
+		v.queue_free()
+	_vp.clear()
+	_mat.clear()
+	_px = px
+	if px <= 0:
+		_set_on(false)
+		return
+	for i in 2:
+		var v := SubViewport.new()
+		v.name = "Trample%d" % i
+		v.size = Vector2i(px, px)
+		v.disable_3d = true
+		v.transparent_bg = true
+		v.use_hdr_2d = true
+		v.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		v.canvas_item_default_texture_filter = Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_LINEAR
+		var m := ShaderMaterial.new()
+		m.shader = SimShader
+		m.set_shader_parameter("win", ReactiveQuality.WINDOW)
+		var r := ColorRect.new()
+		r.size = Vector2(px, px)
+		r.material = m
+		r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		v.add_child(r)
+		add_child(v)
+		_vp.append(v)
+		_mat.append(m)
+	# each reads the other's last picture
+	_mat[0].set_shader_parameter("prev", _vp[1].get_texture())
+	_mat[1].set_shader_parameter("prev", _vp[0].get_texture())
+	_flip = 0
+
+
+func _set_on(on: bool) -> void:
+	if on != _on:
+		_on = on
+		RenderingServer.global_shader_parameter_set("trample_on", 1.0 if on else 0.0)
+
+
+## Called every frame by the coordinator after it has written seg / prm. cam_xz: the camera's x, z.
+func tick(dt: float, cam_xz: Vector2) -> void:
+	var px := ReactiveQuality.trample_px()
+	if px != _px:
+		_build(px)
+	if px <= 0:
+		return
+	_acc += dt
+	var hz := ReactiveQuality.trample_hz()
+	if _acc < 1.0 / hz:
+		return
+	var m := _mat[_flip]
+	m.set_shader_parameter("cam_xz", cam_xz)
+	m.set_shader_parameter("keep_lean", exp(-_acc / LEAN_TAU))
+	m.set_shader_parameter("keep_flat", exp(-_acc / FLAT_TAU))
+	m.set_shader_parameter("seg", seg)
+	m.set_shader_parameter("prm", prm)
+	_vp[_flip].render_target_update_mode = SubViewport.UPDATE_ONCE
+	# the picture published is the one drawn this step (the sub-viewports render before the main one)
+	RenderingServer.global_shader_parameter_set("trample_tex", _vp[_flip].get_texture())
+	_set_on(true)
+	_flip = 1 - _flip
+	_acc = 0.0
+	steps += 1
