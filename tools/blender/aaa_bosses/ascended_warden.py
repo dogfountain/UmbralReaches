@@ -325,7 +325,7 @@ def bind(ctx):
     B.weight_chains(robe, ch["robe"], "Hips", root_band=0.25)
     rv = B.verts(robe)
     ztop = rv[:, 2].max()
-    B.mix_weights(robe, wb, 1.0 - B.sm(ztop - 0.2, ztop - 0.05, rv[:, 2]))
+    B.mix_weights(robe, wb, B.sm(ztop - 0.2, ztop - 0.05, rv[:, 2]))
     for side, low_b in (("L", "LeftLowerArm"), ("R", "RightLowerArm")):
         sl = bpy.data.objects[P + "_Sleeve" + side]
         B.transfer(sl, body)
@@ -338,13 +338,14 @@ def bind(ctx):
     B.transfer(hd, body)
     hv = B.verts(hd)
     B.mix_weights(hd, {"Head": np.ones(len(hv))}, B.sm(J["jaw"].z - 0.02, J["jaw"].z + 0.05, hv[:, 2]))
+    B.remap_groups(hd, dict(B.ARMS_TO_SHOULDERS, **B.JAW_TO_HEAD))
     for nm, bn in (("Mask", "Head"), ("Collar", "UpperChest"), ("Halo", "Prop_halo"), ("Disc", "Prop_halo"), ("Key", "Cloth_lantern_1"),
                    ("Light", "Hips")):
         B.rigid(bpy.data.objects[P + "_" + nm], bn)
     bells = bpy.data.objects[P + "_Bells"]
     B.transfer(bells, robe)
     for nm in ("Robe", "SleeveL", "SleeveR", "Hood", "Tunic", "Bells"):
-        B.normalize_weights(bpy.data.objects[P + "_" + nm])
+        B.smooth_weights(bpy.data.objects[P + "_" + nm])
 
 
 def post_game(ctx):

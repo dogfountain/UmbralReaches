@@ -1564,3 +1564,70 @@ def unwrap(o, angle=1.15, keep=True):
     bpy.ops.uv.smart_project(angle_limit=angle, island_margin=0.002, area_weight=0.0, scale_to_bounds=False,
                              correct_aspect=True)
     bpy.ops.object.mode_set(mode="OBJECT")
+
+
+def bind_islands(o, bone_of):
+    """Each connected piece of `o` rides ONE bone, chosen by bone_of(centroid): a candle never splits between the chest and
+    a shoulder (split per vertex, it stretched ten times its length when the shoulder moved)."""
+    arm = next(a for a in bpy.data.objects if a.type == "ARMATURE")
+    for m in list(o.modifiers):
+        if m.type == "ARMATURE":
+            o.modifiers.remove(m)
+    o.vertex_groups.clear()
+    bm = bmesh.new()
+    bm.from_mesh(o.data)
+    bm.verts.ensure_lookup_table()
+    seen = set()
+    for v in bm.verts:
+        if v.index in seen:
+            continue
+        isl, stack = [], [v]
+        seen.add(v.index)
+        while stack:
+            x = stack.pop()
+            isl.append(x.index)
+            for e in x.link_edges:
+                y = e.other_vert(x)
+                if y.index not in seen:
+                    seen.add(y.index)
+                    stack.append(y)
+        c = sum((o.matrix_world @ bm.verts[i].co for i in isl), Vector()) / len(isl)
+        bn = bone_of(c)
+        gp = o.vertex_groups.get(bn) or o.vertex_groups.new(name=bn)
+        gp.add(isl, 1.0, "REPLACE")
+    bm.free()
+    am = o.modifiers.new("rig", "ARMATURE")
+    am.object = arm
+    o.parent = arm
+
+
+def remap_groups(o, mapping):
+    """Move weights from one bone to another (a hood's collar off the upper arms onto the shoulders)."""
+    w = weights_of(o)
+    for src, dst in mapping.items():
+        if src in w:
+            w[dst] = w.get(dst, 0.0) + w.pop(src)
+    o.vertex_groups.clear()
+    for nm, arr in w.items():
+        gp = o.vertex_groups.new(name=nm)
+        for vi in np.nonzero(arr > 1e-4)[0]:
+            gp.add([int(vi)], float(min(arr[vi], 1.0)), "REPLACE")
+
+
+def smooth_weights(o, factor=0.5, repeat=4):
+    """Relax a garment's weights along its own surface (neighbours that took their weights from different parts of the
+    body, the torso and the arm at an armpit, sheared it at the shoulder), then keep four a vertex, normalised."""
+    for x in bpy.context.selected_objects:
+        x.select_set(False)
+    o.select_set(True)
+    bpy.context.view_layer.objects.active = o
+    bpy.ops.object.mode_set(mode="WEIGHT_PAINT")
+    bpy.ops.object.vertex_group_smooth(group_select_mode="ALL", factor=factor, repeat=repeat)
+    bpy.ops.object.mode_set(mode="OBJECT")
+    normalize_weights(o)
+
+
+NECK_TO_CHEST = {"Neck": "UpperChest", "Head": "UpperChest", "Jaw": "UpperChest"}
+JAW_TO_HEAD = {"Jaw": "Head", "LeftEye": "Head", "RightEye": "Head"}
+ARMS_TO_SHOULDERS = {"LeftUpperArm": "LeftShoulder", "RightUpperArm": "RightShoulder", "LeftLowerArm": "LeftShoulder",
+                     "RightLowerArm": "RightShoulder"}

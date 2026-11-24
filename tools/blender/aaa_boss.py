@@ -86,13 +86,15 @@ def main():
             stage_anim(ctx)
         elif st == "measure":
             stage_measure(ctx)
+        elif st == "posecheck":
+            stage_posecheck(ctx)
         elif st == "export":
             stage_export(ctx)
         elif st.startswith("look"):
             stage_look(ctx, st)
         elif st != "body":
             raise RuntimeError("unknown stage " + st)
-        if st not in ("review", "export", "measure") and not st.startswith("look"):
+        if st not in ("review", "export", "measure", "posecheck") and not st.startswith("look"):
             bpy.ops.wm.save_as_mainfile(filepath=ctx.blend)
         print("AAA_BOSS %s %s done" % (boss, st))
 
@@ -100,8 +102,8 @@ def main():
 def stage_rig(ctx):
     P = ctx.P
     K.rig(P)
+    K.bind(P, [], {})                   # heat weights on the body, from the profile's bones only (before the Cloth_/Prop_ ones)
     ctx.spec.rig_extras(ctx)
-    K.bind(P, [], {})                   # heat weights on the body
     ctx.spec.bind(ctx)
 
 
@@ -220,6 +222,45 @@ def stage_measure(ctx):
     zs = [(o.matrix_world @ v.co).z for o in bpy.data.objects if o.name.startswith("G_") for v in o.data.vertices]
     if zs:
         print("AAA_MEASURE height %.3f .. %.3f" % (min(zs), max(zs)))
+
+
+def stage_posecheck(ctx):
+    """Every game part posed in a few frames of the clips: the farthest any vertex travels from where its own bones would
+    carry it rigidly (a vertex bound to a far bone, or split between two that part, shows as a long stretch)."""
+    import numpy as np
+    from mathutils import Vector
+    arm = next(o for o in bpy.data.objects if o.type == "ARMATURE")
+    rig = ctx.spec.make_rig(ctx, arm) if hasattr(ctx.spec, "make_rig") else L.Rig(arm)
+    cl = {c.name: c for c in ctx.spec.clips(ctx, rig)}
+    if arm.animation_data:
+        arm.animation_data.use_nla = False
+        arm.animation_data.action = None
+    deps = bpy.context.evaluated_depsgraph_get()
+    for nm, t in (("idle", 0.0), ("strike", 0.14), ("walk", 0.4)):
+        if nm not in cl:
+            continue
+        c = cl[nm]
+        c.bake(rig)
+        BA.apply_frame(rig, c, min(int(t * 30), c.nframes))
+        deps.update()
+        for o in bpy.data.objects:
+            if not o.name.startswith("G_") or o.type != "MESH":
+                continue
+            ev = o.evaluated_get(deps)
+            me = ev.to_mesh()
+            worst = (0.0, -1)
+            for e in me.edges:
+                a, b = e.vertices
+                l1 = (me.vertices[a].co - me.vertices[b].co).length
+                l0 = (o.data.vertices[a].co - o.data.vertices[b].co).length
+                if l0 > 1e-5 and l1 / l0 > worst[0]:
+                    worst = (l1 / l0, a)
+            ev.to_mesh_clear()
+            if worst[0] > 1.6:
+                v = o.data.vertices[worst[1]]
+                gs = sorted(((g.weight, o.vertex_groups[g.group].name) for g in v.groups), reverse=True)[:3]
+                print("AAA_POSE %s %s: an edge stretched %.1fx at %s, groups %s" % (nm, o.name, worst[0], tuple(round(x, 2) for x in v.co), gs))
+    print("AAA_POSE checked")
 
 
 def stage_look(ctx, st):

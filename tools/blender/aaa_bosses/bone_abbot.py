@@ -775,7 +775,7 @@ def bind(ctx):
     B.weight_chains(robe, ch["robe"], "Hips", root_band=0.2)
     rv = B.verts(robe)
     ztop = rv[:, 2].max()
-    f = 1.0 - B.sm(ztop - 0.16, ztop - 0.04, rv[:, 2])          # 1 at the belt: the body's weights
+    f = B.sm(ztop - 0.16, ztop - 0.04, rv[:, 2])                # 1 at the belt: the body's weights; the chains below
     B.mix_weights(robe, w_body, f)
     # the cope: the upper chest and shoulders near the neck, the chains below
     cope = bpy.data.objects[P + "_Cope"]
@@ -783,8 +783,9 @@ def bind(ctx):
     w_body = B.weights_of(cope)
     B.weight_chains(cope, ch["cope"], "UpperChest", root_band=0.18)
     cv = B.verts(cope)
-    dn = np.linalg.norm(cv[:, :2] - np.array([0.0, J["neck"].y]), axis=1)
+    dn = np.linalg.norm(cv - np.array(J["neck"]), axis=1)        # (3D: the cope hangs straight down behind the neck)
     B.mix_weights(cope, w_body, 1.0 - B.sm(0.17, 0.27, dn))
+    B.remap_groups(cope, dict(B.ARMS_TO_SHOULDERS, **B.NECK_TO_CHEST))
     # the hood rides the head above the jaw, the upper chest below
     hood = bpy.data.objects[P + "_Hood"]
     B.transfer(hood, body)
@@ -793,6 +794,7 @@ def bind(ctx):
     head_w = B.sm(J["jaw"].z - 0.02, J["jaw"].z + 0.05, hv[:, 2])
     w_head = {"Head": np.ones(len(hv))}
     B.mix_weights(hood, w_head, head_w)
+    B.remap_groups(hood, dict(B.ARMS_TO_SHOULDERS, **B.JAW_TO_HEAD))
     # sleeves: the forearm at the cuff, the chains down the bell
     for side, low_b in (("L", "LeftLowerArm"), ("R", "RightLowerArm")):
         sl = bpy.data.objects[P + "_Sleeve" + side]
@@ -810,20 +812,21 @@ def bind(ctx):
     B.rigid(bpy.data.objects[P + "_Lantern"], "Cloth_lantern_1")
     B.rigid(bpy.data.objects[P + "_Ribs"], "UpperChest")
     B.rigid(bpy.data.objects[P + "_Reliquary"], "UpperChest")
+    side = lambda p: "LeftShoulder" if p.x > 0.13 else ("RightShoulder" if p.x < -0.13 else "UpperChest")
     for nm in ("Candles", "Flames"):
-        o = bpy.data.objects[P + "_" + nm]
-        _by_side(B, o)
+        B.bind_islands(bpy.data.objects[P + "_" + nm], side)         # a candle (or a flame) whole on one bone
     glow = bpy.data.objects[P + "_Glow"]
-    _per_vertex(glow, lambda p: "Cloth_lantern_1" if (p - _lantern_c()).length < 0.12 else "UpperChest")
-    eyes = bpy.data.objects[P + "_Eyes"]
-    _per_vertex(eyes, K.eye_bone)
+    B.bind_islands(glow, lambda p: "Cloth_lantern_1" if (p - _lantern_c()).length < 0.3 else "UpperChest")
+    B.rigid(bpy.data.objects[P + "_Eyes"], "Head")                  # (the profile's eye bones do not deform)
     claws = bpy.data.objects[P + "_Claws"]
     _per_vertex(claws, K.finger_tip_bone(P))
     ros = bpy.data.objects[P + "_Rosary"]
     B.weight_chains(ros, [ch_ for ch_ in (["Cloth_belt_0_%d" % i for i in range(3)], ["Cloth_belt_1_%d" % i for i in range(3)])],
                     "Hips", root_band=0.03)
     B.weight_chains(bpy.data.objects[P + "_Tallies"], [["Cloth_belt_2_0", "Cloth_belt_2_1"]], "Hips", root_band=0.02, k_near=1)
-    for nm in ("Robe", "Cope", "Hood", "SleeveL", "SleeveR", "Rosary", "Tallies"):
+    for nm in ("Tunic", "Belt", "Robe", "Cope", "Hood", "SleeveL", "SleeveR"):
+        B.smooth_weights(bpy.data.objects[P + "_" + nm])
+    for nm in ("Rosary", "Tallies"):
         B.normalize_weights(bpy.data.objects[P + "_" + nm])
 
 
@@ -914,7 +917,7 @@ def clips(ctx, rig):
         f["hips.u"] = f.get("hips.u", 0.0) + 0.006 * math.sin(2 * math.pi * 2 * ph)
     hold = BA.Clip("windup_hold", 1.0, [(0.0, coil)], loop=True, post=hold_post, meta={"loop": True})
     swing = add(coil, sc(add(d(Spine=(10, 0, 0), RightUpperArm=(120, -12, 0)), sc(coil, -1.0)), 0.3))
-    smash = d(hips=(0, 0.14, -0.16), Hips=(14, 0, -4), Spine=(24, 0, -6), Chest=(22, 0, -6), UpperChest=(10, 0, 0), Neck=(6, 0, 0),
+    smash = d(hips=(0, 0.12, -0.13), Hips=(8, 0, -4), Spine=(13, 0, -6), Chest=(11, 0, -6), UpperChest=(5, 0, 0), Neck=(2, 0, 0),
               Head=(-8, 0, 4), RightShoulder=(10, -6, 0), RightUpperArm=(70, -14, 0), RightLowerArm=(12, 0, 0),
               RightHand=(8, 0, 0), LeftUpperArm=(30, 26, 0), LeftLowerArm=(40, 0, 0), handL=0.6,
               footL=(0.03, 0.36, 0, 0), footR=(0.03, -0.22, 0, -14, 0, 0, 14))
@@ -957,7 +960,7 @@ def clips(ctx, rig):
                 RightShoulder=(-4, 12, 0), RightUpperArm=(150, -14, 0), RightLowerArm=(26, 0, 0),
                 LeftUpperArm=(50, 20, 0), LeftLowerArm=(50, 0, 0), handL=0.2)
     lift = d(RightUpperArm=(80, -20, 0), RightLowerArm=(40, 0, 0), Head=(-26, 0, 0), Chest=(-4, 0, 0), hips=(0, 0.0, -0.04))
-    plant = d(hips=(0, 0.06, -0.14), Spine=(20, 0, 0), Chest=(18, 0, 0), Head=(-6, 0, 0), RightUpperArm=(30, -20, 0),
+    plant = d(hips=(0, 0.06, -0.12), Spine=(12, 0, 0), Chest=(10, 0, 0), Head=(-6, 0, 0), RightUpperArm=(30, -20, 0),
               RightLowerArm=(30, 0, 0), footR=(0.02, 0.1, 0, 0))
 
     def tremble(t, f):
@@ -974,7 +977,7 @@ def clips(ctx, rig):
                                           (2.0, b)], lag=lag, meta={"loop": False})
     raise2 = d(Spine=(-6, 0, 0), Chest=(-10, 0, 0), Head=(-20, 0, 0), RightUpperArm=(118, -16, 0), RightLowerArm=(30, 0, 0),
                LeftUpperArm=(120, 24, 0), LeftLowerArm=(30, 0, 0), handL=0.3)
-    drive = d(hips=(0, 0.08, -0.3), Hips=(10, 0, 0), Spine=(24, 0, 0), Chest=(20, 0, 0), Head=(4, 0, 0), RightUpperArm=(36, -20, 0),
+    drive = d(hips=(0, 0.08, -0.26), Hips=(8, 0, 0), Spine=(14, 0, 0), Chest=(12, 0, 0), Head=(4, 0, 0), RightUpperArm=(36, -20, 0),
               RightLowerArm=(20, 0, 0), LeftUpperArm=(40, 10, 0), LeftLowerArm=(40, 0, 0), handL=0.8,
               footL=(0.05, 0.12, 0, 0), footR=(0.04, -0.12, 0, 0))
     grave = BA.Clip("grave_spikes", 2.0, [(0.0, b), (0.8, raise2), (1.08, drive, "in"), (1.5, add(drive, P(Spine=(4, 0, 0)))),

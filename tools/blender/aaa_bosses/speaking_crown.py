@@ -396,7 +396,7 @@ def bind(ctx):
     B.weight_chains(robe, ch["plates"], "Hips", root_band=0.25)
     rv = B.verts(robe)
     ztop = rv[:, 2].max()
-    B.mix_weights(robe, wb, 1.0 - B.sm(ztop - 0.25, ztop - 0.05, rv[:, 2]) * 0.7)
+    B.mix_weights(robe, wb, B.sm(ztop - 0.25, ztop - 0.05, rv[:, 2]))
     # each plate whole on its chain's segment
     plates = bpy.data.objects[P + "_Plates"]
     arm = bpy.data.objects["UmbralHumanoid"]
@@ -439,7 +439,7 @@ def bind(ctx):
     hinges = [(Vector(h), "Prop_petal_%d" % k) for k, (h, t) in enumerate(json.loads(pet["hinges"]))]
     _per_vertex(pet, lambda p: min(hinges, key=lambda h: (h[0] - p).length)[1])
     for nm in ("Robe", "Sleeves", "Bracers", "Greaves", "Rings", "Bells", "Flags"):
-        B.normalize_weights(bpy.data.objects[P + "_" + nm])
+        B.smooth_weights(bpy.data.objects[P + "_" + nm])
 
 
 def _per_vertex(o, fn):

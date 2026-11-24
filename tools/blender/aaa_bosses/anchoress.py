@@ -483,14 +483,15 @@ def bind(ctx):
     B.weight_chains(robe, ch["robe"], "Hips", root_band=0.2)
     rv = B.verts(robe)
     ztop = rv[:, 2].max()
-    B.mix_weights(robe, wb, 1.0 - B.sm(ztop - 0.16, ztop - 0.04, rv[:, 2]))
+    B.mix_weights(robe, wb, B.sm(ztop - 0.16, ztop - 0.04, rv[:, 2]))
     sh = bpy.data.objects[P + "_Shawl"]
     B.transfer(sh, body)
     wb = B.weights_of(sh)
     B.weight_chains(sh, ch["shawl"], "UpperChest", root_band=0.15)
     sv = B.verts(sh)
-    dn = np.linalg.norm(sv[:, :2] - np.array([0.0, J["neck"].y]), axis=1)
+    dn = np.linalg.norm(sv - np.array(J["neck"]), axis=1)
     B.mix_weights(sh, wb, 1.0 - B.sm(0.16, 0.26, dn))
+    B.remap_groups(sh, dict(B.ARMS_TO_SHOULDERS, **B.NECK_TO_CHEST))
     # the chain, its locks and ribbons: the body's weights over the trunk, the robe's (its springs) round the legs
     pel_z = J["pelvis"].z
     for nm in ("Chain", "Locks", "Ribbons"):
@@ -504,16 +505,17 @@ def bind(ctx):
     B.transfer(hd, body)
     hv = B.verts(hd)
     B.mix_weights(hd, {"Head": np.ones(len(hv))}, B.sm(J["jaw"].z - 0.02, J["jaw"].z + 0.05, hv[:, 2]))
+    B.remap_groups(hd, dict(B.ARMS_TO_SHOULDERS, **B.JAW_TO_HEAD))
     for nm, bn in (("Band", "Head"), ("Cell", "UpperChest"), ("Mortar", "UpperChest"), ("Straps", "UpperChest"),
                    ("Anchor", "Prop_anchor"), ("Lantern", "Cloth_lantern_0"), ("LanternGlow", "Cloth_lantern_0"),
                    ("WinGlow", "UpperChest")):
         B.rigid(bpy.data.objects[P + "_" + nm], bn)
     ac = bpy.data.objects[P + "_AnchorChain"]
     _per_vertex(ac, lambda p: "Prop_chain_0" if (p - _bone_head("Prop_chain_1")).dot(_bone_dir("Prop_chain_0")) < 0 else "Prop_chain_1")
-    _per_vertex(bpy.data.objects[P + "_Eyes"], K.eye_bone)
+    B.rigid(bpy.data.objects[P + "_Eyes"], "Head")               # (the profile's eye bones do not deform)
     glow = B.join([bpy.data.objects[P + "_LanternGlow"], bpy.data.objects[P + "_WinGlow"]], P + "_Glow")
     for nm in ("Robe", "Shawl", "Hood", "Tunic", "Chain", "Locks", "Ribbons"):
-        B.normalize_weights(bpy.data.objects[P + "_" + nm])
+        B.smooth_weights(bpy.data.objects[P + "_" + nm])
 
 
 def _bone_head(n):
