@@ -237,7 +237,8 @@ def gear(K, P):
         y = float(band[:, 1].max())
         K.blob_bm(gm, Vector((x, y - s * 0.35, z)), (s, s * 0.8, s * 1.1), segs=12, rings=8, lumpy=0.15, seed=k)
     K.mesh_obj(P + "_Glands", gm)
-    K.bandage(P + "_Wraps", P, seed=3.0)
+    K.bandages_fit(P + "_Wraps", P, (("elbow", "hand", 0.62, 0.97), ("knee", "ankle", 0.62, 0.96)), width=0.04, overlap=0.4,
+               lift=0.0012, seed=3.0)
     K.detail(bpy.data.objects[P + "_Wraps"], "weave")
     return ([P + "_Loin", P + "_Harness", P + "_Wraps", P + "_Glands"],
             {P + "_Eyes": K.eye_bone, P + "_Claws": K.finger_tip_bone(P)})
@@ -251,5 +252,6 @@ def gear_binders(K, P):
 
 def rig_extra(K, P):
     """Prop_sac: where spitter.gd hangs the sac (on the chest socket); nothing is weighted to it."""
+    K.skirt_weights(P + "_Loin", P)                  # moves as one cloth with the hips and both legs
     s = _sac_at(P)
     K.add_prop_bone("Prop_sac", "UpperChest", s, s + Vector((0, 0, 0.06)))
