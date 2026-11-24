@@ -95,3 +95,51 @@ cloak 33, hood 32, the hips of the clip itself 26: the cloth is no noisier than 
 - Lantern chain (cloth_springs.gd "lantern" family: stiffness 0.15, colliders hips and left leg) swings hard against the hip colliders; soften or drop those colliders.
 - Atlas packing is poor (cloth atlas ~32% covered): the garments are single shells with torn edges, smart UV splits them; a hand-seamed UV pass would double the density.
 - The old rig is untouched: nothing activates until the "wanderer" clip archetype exists (WandererClips.available()).
+
+## Second pass (lead review, 24 Nov): face, grip, tunic, skirt, smoothness
+
+Images (docs/world_aaa/wanderer/): `new_close_face.png`, `new_hand_right_staff.png`, `new_hand_left_lantern.png`, `new_walk_front_sheet.png`,
+`new_clips_q34_sheet.png` (all in-game, night rig, captures through tools/run_capture.sh), `new_turntable.png`, `new_range_of_motion.png` (Blender).
+- Face and hood: the hood is scaled 1.13 x 1.36 x 1.10 about the head (deeper brim, the face sits in its shadow). The body is older and lined (MakeHuman
+  age, eye bag, cheek and nose targets) and the high-poly head carries relief for brow ridges, lid folds, eye bags, forehead lines, crow's feet,
+  nasolabial folds and two scars; the skin bake adds ruddy cheeks and nose, lips, brows, a short grey-flecked beard, moustache and sideburns, the scars,
+  all as object-space masks on the face landmarks (skin_material). Short cropped hair (own part, 2.2k tris). Eyes are sclera spheres with dark irises
+  and a small emissive glint each (WA_Glint): under the hood at night they read as two points of light.
+- Grip: the pose is baked into the rest. Right hand: wrist turned palm toward the body, loose fist round the staff, the staff on the fist's hinge axis
+  (leaning forward-up at rest); left hand: palm down, fingers hooked over the lantern's bail, the lantern hanging from it. Prop_Staff, Prop_Orb,
+  Prop_Lantern and Cloth_lantern chain are refitted to the props; the fingers keep their bones, so the clips key finger curls from this closed pose.
+- Tunic: a quilted diamond relief (3.2 cm cells, stitched grooves, geometry in the bake source), deep teal (the complement of the crimson robe), darker at
+  the hem; the robe and hood palette is deeper (crimson coat, plum mantle and hood).
+- Skirt in air / stagger: the lower-leg share of the hem weights is cut to 35% and the front follows the thighs less, so the shins stay covered
+  (checked in the q34 sheet: only the lunges show a shin).
+- Photoscan: the micro weave of the woollens is ambientCG Fabric030 (CC0 linen, 1K), kept outside the repo; only the baked atlases are committed. Set
+  WANDERER_EXT_TEX to the folder holding f030/Fabric030_1K-JPG_Color.jpg to rebuild; without it the old procedural wool.png is used.
+- Review scene: the sheet is now a plain grid; views handr / handl / close; `--lv=` experiments on the cloth springs (nocol, dropcol=A+B, colr=x, stiff,
+  drag, grav, rad, world), `--fam=`, `--nocap` (stats only, runs headless), `--hz=`.
+
+### Smoothness: what the springs really do (an earlier measurement was wrong)
+The first stats read the bones right after `Skeleton3D.advance()`, before the springs ran (they run deferred), so the cloth numbers were the unsimulated
+pose and the "lantern 3x the hand" was an artefact. The harness now records on `skeleton_updated`. Run clip, m/s^2 of the bone positions, peak / p95
+(hips of the clip itself: 60 Hz 26 / 18, 120 Hz 53 / 36, 144 Hz 63 / 33; its foot-plant steps are the clip's own):
+
+| Hz | family | stock ClothSprings | all colliders off |
+|---|---|---|---|
+| 60 | robe | 564 / 74 | 34 / 19 |
+| 60 | cloak | 1215 / 41 | 48 / 21 |
+| 60 | hood | 302 / 97 | 48 / 22 |
+| 60 | belt | 67 / 19 | 32 / 19 |
+| 120 | robe | 1516 / 108 | 69 / 37 |
+| 120 | cloak | 3720 / 65 | 97 / 39 |
+| 120 | hood | 655 / 150 | 95 / 37 |
+| 144 | robe | 2130 / 116 | 82 / 34 |
+| 144 | cloak | 5385 / 59 | 116 / 37 |
+| 144 | hood | 695 / 152 | 114 / 35 |
+
+The pops come from the colliders (leg capsules pop the robe and belt: dropping only those takes the robe from 818 to 33; the torso capsules pop the cloak:
+422 to 47; the head capsule pops the hood) and they grow with the frame rate (an impulse over 1/dt^2). With the colliders off the cloth follows the hips
+within 1.1x at every rate: that is butter-smooth. The lantern chain needs no change: its p95 is 1.0-1.2x its hand bone (60 Hz 50 vs 48, 120 Hz 81 vs 70,
+144 Hz 64 vs 67), with colliders on or off. The generic capsules (core/anim/cloth_springs.gd COLLIDERS: thigh 0.12 m, torso 0.14 m) are larger than this model's
+thighs and sit inside the robe at rest, so the chains are pushed out every tick. Not changed here (the brief allows the lantern family only): the proposed
+patch is to drop the "Hips", "Spine", "Chest", legs and "Head" colliders from the robe, cloak, hood and belt rows of FAMILIES (the skin weights already
+make the skirt follow the legs and the cloak the chest), or to size the capsules to this body. Moving the robe/cloak chain bones outward by 1.28x / 1.22x
+(done in this build) did not remove the pops.
