@@ -302,6 +302,43 @@ func _disk_sample() -> void:
 			parts.append("%s %d MB" % [key, _disk[key]])
 	_skip_frame = true
 	print("SOAK disk: ", ", ".join(parts))
+	_inst_uniforms()
+
+
+## The instances holding a block of the global instance-uniform buffer (each takes 16 vec4 of
+## rendering/limits/global_shader_variables/buffer_size): past the buffer the engine logs two errors per instance per update
+## ("Too many instances using shader instance variables"), which wrote GBs of log on 24 Nov. Counted from the tree: every
+## GeometryInstance3D whose override, overlay or surface material's shader declares an `instance uniform`.
+var _iu_cache := {}
+
+
+func _inst_uniforms() -> void:
+	var n := 0
+	var by := {}
+	for g: Node in get_tree().root.find_children("*", "GeometryInstance3D", true, false):
+		var gi := g as GeometryInstance3D
+		var mats: Array = [gi.material_override, gi.material_overlay]
+		if gi is MeshInstance3D and (gi as MeshInstance3D).mesh != null:
+			var mi := gi as MeshInstance3D
+			for s in mi.mesh.get_surface_count():
+				mats.append(mi.get_surface_override_material(s) if mi.get_surface_override_material(s) != null else mi.mesh.surface_get_material(s))
+		for m: Variant in mats:
+			if m is ShaderMaterial and (m as ShaderMaterial).shader != null:
+				var sh := (m as ShaderMaterial).shader
+				if not _iu_cache.has(sh):
+					_iu_cache[sh] = "instance uniform" in sh.code
+				if _iu_cache[sh]:
+					n += 1
+					var k := sh.resource_path.get_file() if sh.resource_path != "" else "(built)"
+					by[k] = int(by.get(k, 0)) + 1
+					break
+	var cap := int(ProjectSettings.get_setting("rendering/limits/global_shader_variables/buffer_size", 65536)) / 16
+	var keys := by.keys()
+	keys.sort_custom(func(a: String, b: String) -> bool: return by[a] > by[b])
+	var top := []
+	for k: String in keys.slice(0, 6):
+		top.append("%s %d" % [k, by[k]])
+	print("SOAK instance-uniform instances %d of %d slots: %s" % [n, cap, ", ".join(top)])
 
 
 # --- the verdict --------------------------------------------------------------------------------------------------
