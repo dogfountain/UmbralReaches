@@ -11,6 +11,26 @@
 GUARD_RSS_GB=${GUARD_RSS_GB:-8}
 GUARD_FREE_GB=${GUARD_FREE_GB:-2.5}
 GUARD_TOTAL_GB=${GUARD_TOTAL_GB:-12}
+# A slot per heavy run (Mac crash 24 Nov; load avg ~100 with ten Blenders at once): at most GUARD_SLOTS guarded runs at a time
+# across every agent; a run waits for a free slot (a slot whose owner died is reclaimed). Slots live in /tmp/umbral_guard_slots.
+GUARD_SLOTS=${GUARD_SLOTS:-4}
+SLOTDIR=/tmp/umbral_guard_slots
+mkdir -p $SLOTDIR
+slot=""
+waited=0
+while [ -z "$slot" ]; do
+	for n in $(seq 1 $GUARD_SLOTS); do
+		d=$SLOTDIR/slot_$n
+		if mkdir $d 2>/dev/null; then echo $$ > $d/pid; slot=$d; break; fi
+		owner=$(cat $d/pid 2>/dev/null)
+		if [ -n "$owner" ] && ! kill -0 $owner 2>/dev/null; then rm -rf $d; fi
+	done
+	if [ -z "$slot" ]; then
+		[ $waited -eq 0 ] && echo "GUARD waiting for a free slot ($GUARD_SLOTS heavy runs at once)" >&2
+		waited=$((waited + 5)); sleep 5
+	fi
+done
+trap 'rm -rf $slot' EXIT
 "$@" &
 pid=$!
 page=$(pagesize)
