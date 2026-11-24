@@ -313,12 +313,12 @@ static func _batch(ch: Node3D, buf: PackedFloat32Array, n: int, nm: String, mesh
 			mmi.visibility_range_begin = maxf(1.0, rb - FAR_UNDER)
 			mmi.visibility_range_begin_margin = 0.0
 			mmi.set_meta(&"cut_begin", true)             # fade_guard.gd leaves this edge a cut
-			mmi.visibility_range_end = re if re > 0.0 else (FarDetail.FAR_CARD_END if tag == "fc" else FarDetail.FAR_TREE_END)
+			mmi.visibility_range_end = re if re > 0.0 else (StreamingQuality.far_card_end() if tag == "fc" else StreamingQuality.far_tree_end())
 			mmi.visibility_range_end_margin = 6.0 if re > 0.0 else 20.0
 	elif re > 0.0:
 		_set_range(mmi, tag, re)
 	elif tall:
-		mmi.visibility_range_end = FarDetail.FAR_TREE_END       # dead trees, cypresses... fade out at the horizon's edge
+		mmi.visibility_range_end = StreamingQuality.far_tree_end()       # dead trees, cypresses... fade out at the horizon's edge
 		mmi.visibility_range_end_margin = 30.0
 		mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 	if not tall:
