@@ -111,6 +111,58 @@ def extra(P, N, J):
     return D
 
 
+def _linen(K, P, J):
+    """Burial linen wound over the ribcage: four overlapping bands, each a diagonal loop that follows the trunk's own
+    outline at its height (so it curves with the ribs), laid one over the last, its edges frayed (the width wanders
+    fast), the last one's end hanging loose as a tail. Thin cloth, rounded by a subdivision the bake carries."""
+    import math
+    import bmesh
+    from mathutils import Vector, noise
+    bm = bmesh.new()
+    z0, z1 = J["spine-2"].z + 0.01, J["spine-1"].z - 0.03
+    bands = ((0.0, 0.05, z0 + 0.0, 0.085), (1.9, 0.07, z0 + 0.04, 0.08), (3.6, 0.06, z0 + 0.075, 0.08), (5.1, 0.045, z1, 0.075))
+    prof = {}
+
+    def pt(z, a, sl):
+        key = round(z / 0.006)
+        if key not in prof:
+            prof[key] = K.trunk_profile(P, key * 0.006)
+        return prof[key](a, sl)
+    end = None
+    for bi, (ph, tilt, zc, w) in enumerate(bands):
+        steps = 110
+        prev = None
+        for i in range(steps + 1):
+            a = -0.3 + (2 * math.pi + 0.6) * i / steps
+            z = zc + tilt * math.sin(a + ph)
+            ww = w * (0.8 + 0.18 * noise.noise(Vector((a * 2.0, bi * 3.3, 0.5))) + 0.1 * noise.noise(Vector((a * 19.0, bi, 2.0))))
+            sl = 0.005 + 0.0028 * bi + 0.0015 * max(0.0, (a - 2 * math.pi + 0.3)) * 4
+            lo, hi = pt(z - ww / 2, a, sl), pt(z + ww / 2, a, sl)
+            o = Vector((math.sin(a), -math.cos(a), 0))
+            ring = [bm.verts.new(lo), bm.verts.new(hi), bm.verts.new(hi + o * 0.0015), bm.verts.new(lo + o * 0.0015)]
+            if prev:
+                for k in range(4):
+                    bm.faces.new((prev[k], prev[(k + 1) % 4], ring[(k + 1) % 4], ring[k]))
+            prev = ring
+            if bi == len(bands) - 1 and i == steps:
+                end = ((lo + hi) / 2, (hi - lo).length, o)
+    c, ww, o = end                                    # the loose tail, hanging from the last band's end
+    pr = None
+    for j in range(9):
+        f = j / 8
+        pc = c + Vector((0, 0, -0.16 * f)) + o * (0.006 + 0.012 * f)
+        side = Vector((-o.y, o.x, 0)).normalized() * (ww * 0.5 * (1.0 - 0.6 * f))
+        rg = [bm.verts.new(pc - side), bm.verts.new(pc + side)]
+        if pr:
+            bm.faces.new((pr[0], pr[1], rg[1], rg[0]))
+        pr = rg
+    ob = K._obj(P + "_Linen", bm)
+    sb = ob.modifiers.new("sub", "SUBSURF")
+    sb.levels = 1
+    sb.render_levels = 2
+    return ob
+
+
 def gear(K, P):
     import math
     import bmesh
@@ -122,7 +174,7 @@ def gear(K, P):
     eyes = K.eyes(P)
     K.claws(P, length=0.022, curl=0.008)
     waist = pel.z + 0.1
-    K.torso_band(P + "_Linen", P, J["spine-2"].z - 0.01, J["spine-1"].z + 0.03, turns=3.2, width=0.1, slack=0.006, layer=0.0012, soft=True, seed=3.0)
+    _linen(K, P, J)
     M.assign(bpy.data.objects[P + "_Linen"], "worn_cloth", LINEN)
     # the burial hood it was laid out in, torn, fallen to the shoulders behind
     # the burial hood: cloth pinned at the neck, fallen onto the skull in folds, its peak drooping behind, the face
@@ -136,7 +188,7 @@ def gear(K, P):
     K.relax_edges(P + "_Kilt")
     M.assign(bpy.data.objects[P + "_Kilt"], "worn_cloth", KILT)
     K.rope_belt(P + "_Belt", P, waist - 0.012, strands=2, thick=0.007)
-    K.bandages(P + "_Wraps", P, (("elbow", "hand", 0.45, 0.96), ("knee", "ankle", 0.5, 0.95)), width=0.05, overlap=0.4, lift=0.0012, seed=4.0)
+    K.bandages(P + "_Wraps", P, (("elbow", "hand", 0.62, 0.98), ("knee", "ankle", 0.68, 0.96)), width=0.04, overlap=0.4, lift=0.0012, seed=4.0)
     M.assign(bpy.data.objects[P + "_Wraps"], "worn_cloth", LINEN)
     # the spade on its back: the blade up behind the left shoulder, the handle down to the small of the back, standing
     # off it (rigid on the upper chest: it never reaches the hips or the kilt when the spine bends)
