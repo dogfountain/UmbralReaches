@@ -90,6 +90,7 @@ def gear_binders(K, P):
 
 def rig_extra(K, P):
     """Prop_staff (its head at the light: chanter.gd's tip and weak point) on the right hand; the staff, cage and light ride it."""
+    K.skirt_weights(P + "_Robe", P)                  # moves as one cloth with the hips and both legs
     K.fist(P, R.grip(P))
     tip = _tip(P) - _staff_axis() * 0.085
     K.add_prop_bone("Prop_staff", "RightHand", tip, tip + _staff_axis() * 0.08)
