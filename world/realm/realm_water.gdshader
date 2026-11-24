@@ -79,6 +79,7 @@ uniform float shore_foam = 0.7;
 uniform float caustic_gain = 1.0;
 uniform vec3 foam_col = vec3(0.45, 0.70, 0.78);       // moonlit foam (linear), kept under the glow threshold
 uniform vec3 caustic_col = vec3(0.06, 0.62, 0.70);
+uniform vec4 tint_force = vec4(0.0);                 // rgb, mix: forces the region tint (0 = use the map)
 uniform vec4 churn = vec4(0.0, 0.0, 1.0, 0.0);        // world x, z, radius, gain: a plunge pool's boil (the fall sets it)
 
 // value noise with its analytic gradient: (value, d/dx, d/dy)
@@ -290,6 +291,7 @@ void fragment() {
 	ALBEDO = mix(shallow_color, deep_color, k);
 	ALBEDO = mix(ALBEDO, vec3(0.05, 0.07, 0.1), far_k * 0.6);
 	vec3 wt = texture(tint_tex, (p - tint_rect.xy) / tint_rect.zw).rgb;
+	wt = mix(wt, tint_force.rgb, tint_force.a);                       // a lone pool (the falls') names its own colour
 	ALBEDO = ALBEDO * 0.5 + wt * 0.07 * mix(1.0, 0.6, k);           // deep jewel colour in the body of the water, still dark
 	ROUGHNESS = 0.08;
 	METALLIC = 0.0;
