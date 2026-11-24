@@ -89,12 +89,22 @@ func _build() -> void:
 	# code-built body (anchoress_body.gd on the villager rig) stays as the fallback.
 	var model: String = BossKit.AUTHORED.get(&"r37_anchoress", "")
 	if model != "" and ResourceLoader.exists(model):
-		ClipRig.fit(self, model, &"anchoress", {"body": "spine", "front": "chest", "muzzle": "anchor"},
-				{"walk_stride": 1.4, "villager_look": true})
+		if BossKit.is_aaa(&"r37_anchoress"):
+			# (25 Nov, AAA: tools/blender/aaa_bosses/anchoress.py) UmbralHumanoid; the anchor on keyed Prop_ bones (it hangs
+			# plumb and swings where her rites swing it), the lantern on a spring; the clips keep the old names and times
+			var sk := BossKit.AAA_SOCKETS.duplicate()
+			sk["muzzle"] = "Prop_anchor"
+			sk["lantern"] = "Cloth_lantern_0"
+			ClipRig.fit(self, model, &"anchoress", sk, BossKit.aaa_opts(&"r37_anchoress", {"walk_stride": 1.3}))
+			weak_socket = "lantern"                    # the caged lantern under her left fist
+			weak_offset = Vector3(0.0, -0.11, 0.0)
+		else:
+			ClipRig.fit(self, model, &"anchoress", {"body": "spine", "front": "chest", "muzzle": "anchor"},
+					{"walk_stride": 1.4, "villager_look": true})
+			weak_socket = "hand_l"                     # the lantern hangs a forearm below her left fist
+			weak_offset = Vector3(0.0, -0.26, -0.03)
 		_rig.scale = Vector3.ONE * 1.35
-		weak_socket = "hand_l"                         # the lantern hangs a forearm below her left fist
-		weak_offset = Vector3(0.0, -0.26, -0.03)
-		var at := _rig.socket("hand_l")
+		var at := _rig.socket(weak_socket)
 		if at:
 			var l := OmniLight3D.new()
 			l.name = "Lantern"

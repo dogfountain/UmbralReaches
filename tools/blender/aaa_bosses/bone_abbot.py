@@ -21,6 +21,7 @@ from mathutils import Matrix, Vector, noise
 PREFIX = "AB"
 GLB = "vb_bone_abbot.glb"
 HEIGHT = 1.78                    # the body's crown; the hood and the crown's tines reach 1.95
+HEAD_Z = 1.64                    # review close-ups aim here
 MACRO = {"gender": 1.0, "age": 1.0, "muscle": 0.15, "weight": 0.0, "height": 1.0, "proportions": 0.35}
 TARGETS = {
     "cheek/l-cheek-volume-decr": 1.0, "cheek/r-cheek-volume-decr": 1.0, "cheek/l-cheek-bones-incr": 1.0,
@@ -54,14 +55,14 @@ TIPS = (("Prop_crozier", (0.0, 1.05, 0.0)),)
 # --------------------------------------------------------------------------------------------------- materials
 def mats(B):
     M = {}
-    M["skin"] = B.src_mat("AB_skin", (0.20, 0.165, 0.125), (0.56, 0.49, 0.37), nscale=7, rough=(0.5, 0.78), cc0="Travertine009",
+    M["skin"] = B.src_mat("AB_skin", (0.09, 0.075, 0.06), (0.36, 0.31, 0.24), nscale=7, rough=(0.5, 0.78), cc0="Travertine009",
                           cc0_scale=7, cc0_detail=0.45, bump=0.25, grime=(0.035, 0.22), wear=(0.72, 0.66, 0.52), wear_amt=0.35,
                           fine=0.3, sss=0.03)
     M["wool"] = B.src_mat("AB_wool", (0.030, 0.022, 0.028), (0.105, 0.078, 0.080), nscale=5, rough=(0.78, 0.96), cc0="Fabric019",
                           cc0_scale=7, cc0_detail=0.75, bump=0.7, grime=(0.06, 0.32), hem=(0.42, (0.15, 0.135, 0.12)), fine=0.15)
     M["cope"] = B.src_mat("AB_cope", (0.11, 0.010, 0.020), (0.36, 0.035, 0.055), nscale=4, rough=(0.6, 0.86), cc0="Fabric031",
                           cc0_scale=5, cc0_detail=0.6, bump=0.55, grime=(0.06, 0.3), hem=(0.32, (0.075, 0.045, 0.04)),
-                          band=((0.62, 0.42, 0.13), 0.85, 0.36, 28.0), fine=0.15)
+                          band=((0.62, 0.42, 0.13), 0.85, 0.36, 70.0), fine=0.15)
     M["rope"] = B.src_mat("AB_rope", (0.20, 0.14, 0.07), (0.45, 0.34, 0.18), nscale=40, rough=(0.8, 0.95), grime=(0.02, 0.4))
     M["bone"] = B.src_mat("AB_bone", (0.30, 0.25, 0.17), (0.70, 0.62, 0.46), nscale=9, rough=(0.42, 0.74), cc0="Travertine009",
                           cc0_scale=9, cc0_detail=0.55, bump=0.4, wear=(0.86, 0.8, 0.66), grime=(0.025, 0.28), streak=0.25, fine=0.3)
@@ -92,17 +93,24 @@ def skull(P, N, J):
     front = B.sm(0.02, -0.04, P[:, 1] - ey)
     for e, s in ((eye_l, 1), (eye_r, -1)):
         d = np.linalg.norm((P - e) * np.array([1.0, 0.8, 1.15]), axis=1)
-        D += -0.017 * B.g(d, 0.021)
+        D += -0.03 * B.g(d, 0.03)
         D += 0.0035 * B.g(P[:, 2] - (ez + 0.024), 0.007) * B.g(P[:, 0] - s * 0.032, 0.03) * front           # brow ridge
-        D += -0.008 * B.g(np.linalg.norm(P - (e + np.array([s * 0.012, -0.004, -0.045])), axis=1), 0.02)     # cheek hollow
+        D += -0.013 * B.g(np.linalg.norm(P - (e + np.array([s * 0.014, -0.004, -0.048])), axis=1), 0.022)     # cheek hollow
         da, _ = B.seg(P, e + np.array([s * 0.03, 0.0, -0.022]), e + np.array([s * 0.068, 0.05, -0.02]))
         D += 0.004 * B.g(da, 0.006)                                                                            # zygomatic arch
         D += -0.006 * B.g(np.linalg.norm(P - (e + np.array([s * 0.035, 0.03, 0.03])), axis=1), 0.022)      # temple
-    nose = np.array([0.0, ey - 0.03, ez - 0.04])
-    D += -0.016 * B.g(np.linalg.norm((P - nose) * np.array([1.4, 1.0, 0.9]), axis=1), 0.016) * front
+    nose_xz = np.linalg.norm((P[:, [0, 2]] - np.array([0.0, ez - 0.042])) * np.array([1.3, 0.9]), axis=1)
+    D += -0.032 * B.g(nose_xz, 0.018) * (P[:, 1] < ey - 0.012)
     mouth = J["mouth"]
-    D += -0.006 * B.g(np.linalg.norm((P - mouth) * np.array([0.6, 1.0, 1.4]), axis=1), 0.02) * front
+    D += -0.011 * B.g(np.linalg.norm((P - mouth) * np.array([0.6, 1.0, 1.4]), axis=1), 0.022) * front
     return D * head
+
+
+def stage_high(ctx):
+    """The high body again (the skull's displacement retuned) without touching the garments draped on the low body."""
+    B, K, P = ctx.B, ctx.K, ctx.P
+    hi = K.high(P, STARVE, SKIN, skull)
+    B.wear_mat(hi, mats(B)["skin"])
 
 
 def build_body(ctx):
@@ -145,7 +153,7 @@ def _copy_body(ctx, name):
 
 
 # ------------------------------------------------------------------------------------------------------- cloth
-def stage_cloth(ctx):
+def stage_cloth_a(ctx):
     B, K, P = ctx.B, ctx.K, ctx.P
     M = mats(B)
     J = _J(ctx)
@@ -182,23 +190,29 @@ def stage_cloth(ctx):
     B.folds(tun, 0.004, 14.0, axis=(0, 0, 1), seed=1.0)
     B.thicken(tun, 0.004, 1)
     B.wear_mat(tun, M["wool"])
-    # --- colliders for the sims: the body and the tunic
-    B.collider(body, 0.006)
-    B.collider(tun, 0.004)
-    # --- the robe: a flared wool skirt from the hips to the floor, draped, torn at the hem
-    robe = K.garment_tube(P + "_Robe", P, pel_z + 0.04, 0.012, flare=0.22, cinch=1.03, segs=80, rings=38, frames=120,
-                          bending=0.25, mass=0.6, tear=1.0, holes=0.5, slit=False, seed=1.7)
-    for m in list(robe.modifiers):
-        robe.modifiers.remove(m)
+    # --- the robe: a flared wool skirt from the hips to the floor, draped on the body alone, torn at the hem
+    hw, hd, cy = K._waist(P, pel_z + 0.03)
+    body["col_thick"] = 0.008
+    robe = B.skirt(P + "_Robe", pel_z + 0.04, 0.012, hw * 1.12 + 0.015, hd * 1.12 + 0.015, cy, flare=0.24, segs=80, rings=40,
+                   frames=110, colliders=[body])
+    B.tear(robe, hem_axis=(0, 0, 1), depth=0.07, tatter=0.35, holes=0.4, seed=1.7, keep_top=0.3)
     B.folds(robe, 0.006, 10.0, axis=(0, 0, 1), seed=2.0)
     B.thicken(robe, 0.005, 2)
     B.wear_mat(robe, M["wool"])
-    B.collider(robe, 0.005)
-    # --- bell sleeves: from just above the elbow, flaring past the wrist; pinned round the arm, they hang and fold
+
+
+def stage_cloth_b(ctx):
+    B, K, P = ctx.B, ctx.K, ctx.P
+    M = mats(B)
+    J = _J(ctx)
+    body = bpy.data.objects[P + "_Body"]
+    robe = bpy.data.objects[P + "_Robe"]
+    pel_z, neck_z = J["pelvis"].z, J["neck"].z
+    body["col_thick"] = 0.008
+    # --- bell sleeves: from the elbow, flaring past the wrist; pinned round the forearm, they hang and fold
     for side, sd in (("L", "l"), ("R", "r")):
         el, wr = J[sd + "-elbow"], J[sd + "-hand"]
-        sh = J[sd + "-shoulder"]
-        a = el + (sh - el) * 0.12
+        a = el.copy()
         d = (wr - a).normalized()
         ln = (wr - a).length + 0.1
         side_v = d.cross(Vector((0, 0, 1))).normalized()
@@ -208,19 +222,23 @@ def stage_cloth(ctx):
         R = []
         for i in range(rings):
             t = i / (rings - 1)
-            r = 0.058 + 0.13 * t ** 1.5
-            ctr = a + d * (ln * t) - up_v * (0.05 * t * t)
+            r = 0.068 + 0.12 * t ** 1.5
+            ctr = a + d * (ln * t)
             R.append([bm.verts.new(ctr + (side_v * math.cos(2 * math.pi * k / segs) + up_v * math.sin(2 * math.pi * k / segs)) * r)
                       for k in range(segs)])
         for i in range(rings - 1):
             for k in range(segs):
                 bm.faces.new((R[i][k], R[i][(k + 1) % segs], R[i + 1][(k + 1) % segs], R[i + 1][k]))
         sl = B.obj(P + "_Sleeve" + side, bm, smooth=False)
-        B.drape(sl, range(segs * 2), frames=70, mass=0.3, tension=10, bending=0.15, air=3.0)
+        B.drape(sl, range(segs * 2), frames=70, mass=0.3, tension=10, bending=0.15, air=3.0, quality=10, colliders=[body])
         B.tear(sl, hem_axis=tuple(-d), depth=0.05, tatter=0.3, holes=0.3, seed=3.0 if side == "L" else 5.0, keep_top=0.1)
         B.thicken(sl, 0.004, 2)
         B.wear_mat(sl, M["wool"])
-    # --- the cope: a half-circle of garnet wool over the shoulders, open in front, draped to the calves, gilt-edged
+    # --- the cope: a half-circle of garnet wool over the shoulders, open in front, draped to the calves, gilt-edged; draped
+    # on the body with its arms let down (the pose he fights in), inflated by the tunic's thickness, and over the robe
+    posed = B.posed_collider(P, P + "_Posed", drop=30.0, inflate=0.012)
+    posed["col_thick"] = 0.006
+    robe["col_thick"] = 0.005
     neck = J["neck"]
     yc = neck.y + 0.01
     C = Vector((0.0, yc, neck_z + 0.03))
@@ -236,72 +254,55 @@ def stage_cloth(ctx):
         for k in range(na):
             u = k / (na - 1)
             a = a0 + (a1 - a0) * u                      # 0 = the back (+Y)
-            p = C + Vector((math.sin(a) * r, math.cos(a) * r * 0.86, -(r - r0) * 0.42))
+            p = C + Vector((math.sin(a) * r, math.cos(a) * r * 0.86, -(r - r0) * 0.3))
             row.append(bm.verts.new(p))
         G.append(row)
     for i in range(nr - 1):
         for k in range(na - 1):
             bm.faces.new((G[i][k], G[i][k + 1], G[i + 1][k + 1], G[i + 1][k]))
     cope = B.obj(P + "_Cope", bm, smooth=False)
-    B.drape(cope, range(na * 2), frames=150, mass=0.45, tension=14, bending=0.35, self_col=True, air=2.5, quality=10)
+    B.drape(cope, range(na * 3), frames=150, mass=0.35, tension=40, bending=0.35, self_col=True, air=2.5, quality=12,
+            colliders=[posed, robe])
     B.tear(cope, hem_axis=(0, 0, 1), depth=0.05, tatter=0.32, holes=0.35, seed=7.0, keep_top=0.25)
     B.folds(cope, 0.005, 8.0, axis=(0, 0, 1), seed=4.0)
     B.attr(cope, "band", B.boundary_band(cope, 0.085) ** 0.6)
     B.thicken(cope, 0.006, 2)
     B.wear_mat(cope, M["cope"])
-    B.collider(cope, 0.004)
-    # --- the hood: drawn deep over the skull, a short cape (mozzetta) over the cope's shoulders; the opening gilt
-    hc = (J["head"] + J["head-2"]) * 0.5 + Vector((0, 0.012, 0.0))
-    rh = (J["head-2"] - J["head"]).length * 0.55 + 0.035
-    bm = bmesh.new()
-    nv, nu = 30, 60
-    G = []
-    for i in range(nv):
-        v = i / (nv - 1)
-        phi = math.radians(8 + 150 * v)                  # from the crown down past the chin
-        row = []
-        for k in range(nu):
-            u = k / (nu - 1)
-            gap = 0.0
-            if 0.3 < v < 0.86:
-                gap = math.radians(58) * math.sin(math.pi * (v - 0.3) / 0.56) ** 0.7
-            a = (-math.pi + gap) + (2 * math.pi - 2 * gap) * u       # 0 = the back (+Y), the opening at the front (-Y)
-            r = rh * (1.0 + 0.12 * v)
-            down = max(0.0, phi - math.radians(110))
-            r += 0.55 * down * down                       # flaring out over the shoulders below the chin
-            p = hc + Vector((math.sin(a) * math.sin(phi) * r, math.cos(a) * math.sin(phi) * r * 1.08, math.cos(phi) * r * 1.05))
-            p.z -= 0.25 * down
-            # the cowl's peak rises up and back, a horn of cloth
-            pk = math.exp(-((phi - math.radians(30)) / 0.42) ** 2) * math.exp(-(a / 0.9) ** 2)
-            p += Vector((0, 0.06, 0.09)) * pk
-            # the brim stands forward over the face
-            br = math.exp(-((v - 0.3) / 0.1) ** 2) * (1 - math.cos(a)) * 0.5
-            p += Vector((0, -0.03, 0.01)) * br
-            row.append(bm.verts.new(p))
-        G.append(row)
-    for i in range(nv - 1):
-        for k in range(nu - 1):
-            bm.faces.new((G[i][k], G[i][k + 1], G[i + 1][k + 1], G[i + 1][k]))
-    hood = B.obj(P + "_Hood", bm, smooth=False)
-    bmh = bmesh.new()
-    bmh.from_mesh(hood.data)
-    bmesh.ops.remove_doubles(bmh, verts=bmh.verts, dist=0.003)
-    bmh.to_mesh(hood.data)
-    bmh.free()
-    B.drape(hood, [v.index for v in hood.data.vertices if v.co.z > hc.z + rh * 0.35], frames=50, mass=0.35, tension=16,
-            bending=0.6, air=3.0)
+    bpy.data.objects.remove(posed, do_unlink=True)
+
+
+def stage_hood(ctx):
+    """The hood: drawn deep over the skull, its peak a soft fold drooping back (not a point), a short cape (mozzetta)
+    that settles over the cope's shoulders; started as a collar standing out above the cope (it begins inside nothing)."""
+    B, K, P = ctx.B, ctx.K, ctx.P
+    M = mats(B)
+    J = _J(ctx)
+    pel_z = J["pelvis"].z
+    body = bpy.data.objects[P + "_Body"]
+    robe = bpy.data.objects[P + "_Robe"]
+    cope = bpy.data.objects[P + "_Cope"]
+    old = bpy.data.objects.get(P + "_Hood")
+    if old:
+        bpy.data.objects.remove(old, do_unlink=True)
+    posed = B.posed_collider(P, P + "_Posed", drop=30.0, inflate=0.012)
+    posed["col_thick"] = 0.006
+    cope_col = B.sim_copy(cope, P + "_CopeCol", 0.008)
+    hood = B.hood(P, P + "_Hood", [posed, cope_col], opening=58.0, peak=(0.0, 0.1, 0.0), brim=0.03, collar=0.9)
     B.tear(hood, hem_axis=(0, 0, 1), depth=0.035, tatter=0.4, holes=0.0, seed=9.0, keep_top=0.4)
-    B.attr(hood, "band", B.boundary_band(hood, 0.05) ** 0.7)
+    B.attr(hood, "band", B.boundary_band(hood, 0.045) ** 0.8)
     B.thicken(hood, 0.006, 2)
     B.wear_mat(hood, M["cope"])
+    for o in (posed, cope_col):
+        bpy.data.objects.remove(o, do_unlink=True)
     # --- the rope belt over the robe's top
     belt = K.rope_belt(P + "_Belt", P, pel_z + 0.03, strands=3, thick=0.0075, twist=16)
     bc = Vector((0, sum(v.co.y for v in belt.data.vertices) / len(belt.data.vertices), 0))
     for v in belt.data.vertices:
         off = Vector((v.co.x, v.co.y - bc.y, 0))
-        v.co += off.normalized() * 0.022
+        v.co += off.normalized() * 0.03
     B.wear_mat(belt, M["rope"])
-    for o in (body, tun, robe, cope):
+    old = bpy.data.objects.get(P + "_Belt")
+    for o in (body, robe):
         B.uncollide(o)
 
 
@@ -380,7 +381,10 @@ def stage_hard(ctx):
     deps = bpy.context.evaluated_depsgraph_get()
     from mathutils.bvhtree import BVHTree
     cb = bmesh.new()
-    cb.from_mesh(cope.data)
+    for src in (cope, hood):          # the candles stand on whichever is on top: the hood's shoulder cape or the cope
+        ev = src.evaluated_get(deps).to_mesh()
+        cb.from_mesh(ev)
+        src.evaluated_get(deps).to_mesh_clear()
     tree = BVHTree.FromBMesh(cb)
     cb.free()
     cand, sconce, flames = bmesh.new(), bmesh.new(), bmesh.new()
@@ -807,7 +811,6 @@ def bind(ctx):
     B.rigid(bpy.data.objects[P + "_Reliquary"], "UpperChest")
     for nm in ("Candles", "Flames"):
         o = bpy.data.objects[P + "_" + nm]
-        K.bind(P, [], {}) if False else None
         _by_side(B, o)
     glow = bpy.data.objects[P + "_Glow"]
     _per_vertex(glow, lambda p: "Cloth_lantern_1" if (p - _lantern_c()).length < 0.12 else "UpperChest")
@@ -1015,20 +1018,20 @@ def review(ctx, spec, clips_at=(("idle", 0.0), ("windup", 1.0), ("strike", 0.14)
         m = B.game_material("RV_" + name, ctx.tex, "%s_%s" % (ctx.boss, name), double=False)
         bsdf = next(n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
         bsdf.inputs["Emission Strength"].default_value = 6.0
-        for p in pl:
+        for p in list(pl) + [name.capitalize()]:
             gobj = bpy.data.objects.get("G_" + p)
             if gobj:
                 gobj.data.materials.clear()
                 gobj.data.materials.append(m)
     B.night_rig()
     arm = bpy.data.objects["UmbralHumanoid"]
-    rig = L.Rig(arm)
+    rig = spec.make_rig(ctx, arm) if hasattr(spec, "make_rig") else L.Rig(arm)
     cl = {c.name: c for c in spec.clips(ctx, rig)}
 
     def strike_pose(nm, t):
         c = cl[nm]
         c.bake(rig)
-        L.apply_frame(rig, c, min(int(round(t * L.FPS)), c.nframes))
+        ctx.BA.apply_frame(rig, c, min(int(round(t * L.FPS)), c.nframes))
     if arm.animation_data:
         arm.animation_data.use_nla = False
         arm.animation_data.action = None

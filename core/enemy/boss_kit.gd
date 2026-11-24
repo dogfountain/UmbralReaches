@@ -52,6 +52,46 @@ const AUTHORED := {&"bone_abbot": "res://art/models/bosses/vb_bone_abbot.glb",
 		&"ascended_warden": "res://art/models/bosses/vb_ascended_warden.glb",
 		&"r37_hierarch": "res://art/models/bosses/vb_speaking_crown.glb",
 		&"thornwarden": "res://art/models/bosses/vb_thornwarden.glb"}
+## The AAA rebuild (25 Nov, docs/world_aaa/bosses_aaa.md, tools/blender/aaa_boss.py): a boss listed here wears its baked set
+## (res://art/models/bosses/<id>/<id>_<set>_<map>) in the grunts' PBR shader with these parameters, on UmbralHumanoid.
+const AAA_LOOK := {
+	&"bone_abbot": {"rim_col": Color(1.0, 0.62, 0.28), "rim_amount": 0.1, "rim_scale": 0.6, "emit_energy": 3.2, "emit_pulse": 0.18,
+		"pulse_rate": 2.6, "heat": 0.35, "normal_depth": 1.2, "dust": 0.25, "dust_col": Color(0.4, 0.37, 0.33)},
+	&"thornwarden": {"rim_col": Color(1.2, 0.36, 0.08), "rim_amount": 0.08, "rim_scale": 0.5, "emit_energy": 2.8, "emit_pulse": 0.35,
+		"pulse_rate": 1.4, "heat": 0.6, "normal_depth": 1.45},
+	&"r37_anchoress": {"rim_col": Color(1.0, 0.7, 0.35), "rim_amount": 0.08, "rim_scale": 0.6, "emit_energy": 3.0, "emit_pulse": 0.15,
+		"pulse_rate": 2.2, "heat": 0.3, "normal_depth": 1.35, "dust": 0.2, "dust_col": Color(0.52, 0.53, 0.55)},
+	&"r37_hierarch": {"rim_col": Color(1.1, 0.48, 0.14), "rim_amount": 0.08, "rim_scale": 0.6, "emit_energy": 2.6, "emit_pulse": 0.3,
+		"pulse_rate": 1.1, "heat": 0.55, "normal_depth": 1.4},
+	&"ascended_warden": {"rim_col": Color(1.0, 0.88, 0.62), "rim_amount": 0.12, "rim_scale": 0.8, "emit_energy": 3.4, "emit_pulse": 0.1,
+		"pulse_rate": 0.8, "heat": 0.0, "normal_depth": 1.1},
+}
+## The sockets the fights ask for, on UmbralHumanoid's joints.
+const AAA_SOCKETS := {"pelvis": "Hips", "body": "Spine", "chest": "UpperChest", "front": "UpperChest", "head": "Head",
+	"muzzle": "Head", "hand_l": "LeftHand", "hand_r": "RightHand"}
+
+
+## The boss's AAA model has landed (its baked set is in the repo): its glb is on UmbralHumanoid (or the quadruped plan).
+static func is_aaa(id: StringName) -> bool:
+	return AAA_LOOK.has(id) and ResourceLoader.exists(_aaa_tex(id) + "_gear_albedo.jpg")
+
+
+## Where a boss's baked set lives: res://art/models/bosses/<dir>/<dir> (the dir is the Blender spec's name).
+const AAA_DIR := {&"r37_hierarch": "speaking_crown", &"r37_anchoress": "anchoress"}
+
+
+static func _aaa_tex(id: StringName) -> String:
+	var d: String = AAA_DIR.get(id, String(id))
+	return "res://art/models/bosses/%s/%s" % [d, d]
+
+
+## ClipRig.fit's options for an AAA boss (its textures, its look, the model's facing), or {} for an older model.
+static func aaa_opts(id: StringName, extra := {}) -> Dictionary:
+	if not is_aaa(id):
+		return {}
+	var o := {"boss_tex": _aaa_tex(id), "look": AAA_LOOK[id], "model_yaw": PI}
+	o.merge(extra, true)
+	return o
 
 
 static func warm(host: Node, stage := -1, boss := &"") -> void:

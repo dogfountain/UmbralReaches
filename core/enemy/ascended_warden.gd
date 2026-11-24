@@ -112,7 +112,16 @@ func _build() -> void:
 	# body above stays as the fallback.
 	var model: String = BossKit.AUTHORED.get(&"ascended_warden", "")
 	var authored := model != "" and ResourceLoader.exists(model)
-	if authored:
+	if authored and BossKit.is_aaa(&"ascended_warden"):
+		# (25 Nov, AAA: tools/blender/aaa_bosses/ascended_warden.py) UmbralHumanoid floating off the deck; the halo of blades
+		# on its own keyed bone (it turns), the robe and sleeves on springs, the key on a spring chain
+		var sk := BossKit.AAA_SOCKETS.duplicate()
+		sk["halo"] = "Prop_halo"
+		ClipRig.fit(self, model, &"ascended_warden", sk, BossKit.aaa_opts(&"ascended_warden", {"walk_stride": 2.0, "cap": 0.86}))
+		_rig.scale = Vector3.ONE * 0.92             # 2.54 m to the halo's top in body units: about 11.7 m at SCALE
+		weak_socket = "halo"                        # the sun-disc at the mandorla's heart
+		weak_offset = Vector3.ZERO
+	elif authored:
 		ClipRig.fit(self, model, &"ascended_warden", {"body": "spine", "front": "chest", "muzzle": "head", "halo": "halo"},
 				{"walk_stride": 2.0, "villager_look": true, "cap": 0.86})
 		_rig.scale = Vector3.ONE * 0.92             # 2.3 m to the halo's top in body units: about 10 m at SCALE

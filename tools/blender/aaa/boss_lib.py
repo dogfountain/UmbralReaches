@@ -154,10 +154,7 @@ def src_mat(name, dark, light, nscale=8.0, rough=(0.55, 0.85), metal=0.0, cc0=No
     (an attribute "band" 0..1: trims, embroidery: band = (colour, metal, rough, pattern scale)), an optional emission
     (emit = (colour, strength); emit_mask = ("attr", name) | ("crack", scale, width) | None for the whole part).
     streak: vertical grime streaks running down (rain, wax, blood). Nodes tagged BK_COL/BK_ROUGH/BK_METAL/BK_EMIT."""
-    m = bpy.data.materials.get(name)
-    if m:
-        bpy.data.materials.remove(m)
-    m = bpy.data.materials.new(name)
+    m = bpy.data.materials.get(name) or bpy.data.materials.new(name)      # rebuilt in place: parts keep wearing it
     m.use_nodes = True
     nt = m.node_tree
     for nd in list(nt.nodes):
@@ -215,16 +212,16 @@ def src_mat(name, dark, light, nscale=8.0, rough=(0.55, 0.85), metal=0.0, cc0=No
         bcol, bmetal, brough, bscale = band
         at = N("ShaderNodeAttribute")
         at.attribute_name = "band"
-        wv = N("ShaderNodeTexWave")
-        wv.wave_type = "RINGS"
+        wv = N("ShaderNodeTexVoronoi")             # couched gold thread: raised cells, dark stitched seams
+        wv.feature = "DISTANCE_TO_EDGE"
         wv.inputs["Scale"].default_value = bscale
-        wv.inputs["Distortion"].default_value = 6.0
-        wv.inputs["Detail"].default_value = 3.0
         L(tc.outputs["Object"], wv.inputs["Vector"])
         pat = N("ShaderNodeMapRange")
-        pat.inputs["To Min"].default_value = 0.55
-        pat.inputs["To Max"].default_value = 1.15
-        L(wv.outputs["Fac"], pat.inputs["Value"])
+        pat.inputs["From Min"].default_value = 0.0
+        pat.inputs["From Max"].default_value = 0.12
+        pat.inputs["To Min"].default_value = 0.35
+        pat.inputs["To Max"].default_value = 1.1
+        L(wv.outputs["Distance"], pat.inputs["Value"])
         bc = N("ShaderNodeMix")
         bc.data_type = "RGBA"
         bc.blend_type = "MULTIPLY"
@@ -498,6 +495,86 @@ def boundary_band(o, width):
 
 
 # ------------------------------------------------------------------------------------------------------------ cloth
+def posed_collider(P, name, drop=36.0, inflate=0.0):
+    """A copy of the body with the arms let down from the A-pose toward the sides (rotated `drop` degrees about each
+    shoulder, blended in down the upper arm) and optionally inflated along its normals: capes and hoods are draped on the
+    pose the fight shows, not over arms held out (and a sheet started over an A-pose arm starts inside it and explodes)."""
+    J = K.joints_v(P)
+    src = bpy.data.objects[P + "_Body"]
+    o = src.copy()
+    o.data = src.data.copy()
+    o.name = o.data.name = name
+    bpy.context.scene.collection.objects.link(o)
+    for m in list(o.modifiers):
+        o.modifiers.remove(m)
+    o.vertex_groups.clear()
+    Pv = verts(o)
+    out = Pv.copy()
+    for sd, sx in (("l", 1.0), ("r", -1.0)):
+        sh, hd = np.array(J[sd + "-shoulder"]), np.array(J[sd + "-hand"])
+        d_arm, t = seg(Pv, sh, np.array(J[sd + "-finger-3-4"]))
+        d_torso, _ = seg(Pv, np.array(J["pelvis"]), np.array(J["neck"]))
+        arm = (d_arm < d_torso * 0.85) & (Pv[:, 0] * sx > abs(sh[0]) * 0.6)
+        w = sm(0.0, 0.22, t) * arm
+        ang = math.radians(drop) * sx
+        R = np.array(Matrix.Rotation(-ang, 3, "Y"))
+        rot = (Pv - sh) @ R.T + sh
+        out = np.where(w[:, None] > 0, Pv + (rot - Pv) * w[:, None], out)
+    set_verts(o, out)
+    if inflate:
+        o.data.update()
+        set_verts(o, out + normals(o) * inflate)
+    o.hide_render = True
+    return o
+
+
+def stretch(o, before):
+    """The worst edge stretch of a sim against the mesh before it (1.0 = none): an exploded sim shows as 3+."""
+    bm = bmesh.new()
+    bm.from_mesh(o.data)
+    worst, where, bad = 0.0, None, 0
+    for e in bm.edges:
+        a, b = e.verts
+        l0 = np.linalg.norm(before[a.index] - before[b.index])
+        if l0 > 1e-6:
+            r = e.calc_length() / l0
+            bad += r > 1.8
+            if r > worst:
+                worst, where = r, (a.co + b.co) * 0.5
+    n = len(bm.edges)
+    bm.free()
+    print("AAA_BOSS stretch %s: worst %.2f at %s, %d of %d edges over 1.8x" % (o.name, worst, tuple(round(x, 2) for x in where) if where else None, bad, n))
+    return worst
+
+
+def relax_bad(o, before, thresh=1.6, iters=40):
+    """A sim caught a few vertices (pinched between an arm and the hip): those on over-stretched edges and their ring are
+    relaxed toward their neighbours until the cloth closes over the spot (no hole, no spike)."""
+    bm = bmesh.new()
+    bm.from_mesh(o.data)
+    bm.verts.ensure_lookup_table()
+    bad = set()
+    for e in bm.edges:
+        a, b = e.verts
+        l0 = np.linalg.norm(before[a.index] - before[b.index])
+        if l0 > 1e-6 and e.calc_length() / l0 > thresh:
+            bad |= {a.index, b.index}
+    ring = set(bad)
+    for _ in range(2):
+        for i in list(ring):
+            for e in bm.verts[i].link_edges:
+                ring.add(e.other_vert(bm.verts[i]).index)
+    for _ in range(iters):
+        for i in ring:
+            v = bm.verts[i]
+            nb = [e.other_vert(v).co for e in v.link_edges]
+            if nb:
+                v.co = v.co * 0.3 + (sum(nb, Vector()) / len(nb)) * 0.7
+    bm.to_mesh(o.data)
+    bm.free()
+    print("AAA_BOSS relaxed %d vertices of %s" % (len(ring), o.name))
+
+
 def collider(o, thick=0.006, friction=6.0):
     if not any(m.type == "COLLISION" for m in o.modifiers):
         o.modifiers.new("collide", "COLLISION")
@@ -512,10 +589,11 @@ def uncollide(o):
 
 
 def drape(o, pin_idx, frames=90, mass=0.4, tension=10.0, bending=0.1, self_col=False, air=2.0, pin_stiff=1.0,
-          shrink=0.0, quality=8, gravity=None):
+          shrink=0.0, quality=8, gravity=None, colliders=None):
     """Blender's cloth sim on `o` (pinned vertices fixed), against every collider in the scene; applied."""
     scn = bpy.context.scene
     me = o.data
+    before = verts(o)
     pin = o.vertex_groups.get("pin") or o.vertex_groups.new(name="pin")
     pin.add(list(pin_idx), 1.0, "REPLACE")
     cl = o.modifiers.new("cloth", "CLOTH")
@@ -533,6 +611,15 @@ def drape(o, pin_idx, frames=90, mass=0.4, tension=10.0, bending=0.1, self_col=F
         s.shrink_min = shrink
     if gravity is not None:
         scn.gravity = gravity
+    if colliders is not None:
+        cc = bpy.data.collections.get("AAA_Colliders") or bpy.data.collections.new("AAA_Colliders")
+        for x in list(cc.objects):
+            cc.objects.unlink(x)
+        for x in colliders:
+            collider(x, x.get("col_thick", 0.006))
+            if x.name not in cc.objects:
+                cc.objects.link(x)
+        cl.collision_settings.collection = cc
     cl.collision_settings.distance_min = 0.005
     cl.collision_settings.use_self_collision = self_col
     cl.collision_settings.self_distance_min = 0.004
@@ -548,8 +635,39 @@ def drape(o, pin_idx, frames=90, mass=0.4, tension=10.0, bending=0.1, self_col=F
     o.select_set(True)
     bpy.ops.object.modifier_apply(modifier=cl.name)
     scn.frame_set(1)
-    o.vertex_groups.remove(pin)
+    gp = o.vertex_groups.get("pin")
+    if gp is not None:
+        o.vertex_groups.remove(gp)
     scn.gravity = (0, 0, -9.81)
+    st = stretch(o, before)
+    if st > 1.8:
+        relax_bad(o, before)
+        st = stretch(o, before)
+    print("AAA_BOSS drape %s: worst edge stretch %.2f" % (o.name, st))
+    if st > 3.0:
+        raise RuntimeError("cloth sim of %s exploded (an edge stretched %.1fx)" % (o.name, st))
+    return o
+
+
+def skirt(name, z_top, z_bottom, half_w, half_d, cy, flare=0.2, segs=80, rings=40, frames=120, colliders=None, bending=0.25,
+          mass=0.55):
+    """A flared skirt/robe tube from z_top to z_bottom (an ellipse half_w x half_d at the top, centred at y = cy), pinned
+    round its top ring, draped by the cloth sim against `colliders` (self collision on)."""
+    bm = bmesh.new()
+    R = []
+    for i in range(rings):
+        t = i / (rings - 1)
+        z = z_top + (z_bottom - z_top) * t
+        a = half_w + flare * t ** 1.1
+        b = half_d + flare * 0.85 * t ** 1.1
+        R.append([bm.verts.new(Vector((a * math.sin(2 * math.pi * k / segs), cy - b * math.cos(2 * math.pi * k / segs), z)))
+                  for k in range(segs)])
+    for i in range(rings - 1):
+        for k in range(segs):
+            bm.faces.new((R[i][k], R[i][(k + 1) % segs], R[i + 1][(k + 1) % segs], R[i + 1][k]))
+    o = obj(name, bm, smooth=False)
+    drape(o, range(segs), frames=frames, mass=mass, tension=12, bending=bending, self_col=True, air=2.0, quality=10,
+          colliders=colliders)
     return o
 
 
@@ -1241,3 +1359,131 @@ def render_views(objs, out_png, views, res=(640, 900), lens=55, pad=1.15, target
     for p in tiles:
         os.remove(p)
     return out_png
+
+
+# ------------------------------------------------------------------------------------------------- garments (shared)
+def body_region(P, name, keep):
+    """A copy of <P>_Body keeping the faces whose centre passes keep(c): the start of a fitted garment."""
+    src = bpy.data.objects[P + "_Body"]
+    o = src.copy()
+    o.data = src.data.copy()
+    o.name = o.data.name = name
+    bpy.context.scene.collection.objects.link(o)
+    for m in list(o.modifiers):
+        o.modifiers.remove(m)
+    o.vertex_groups.clear()
+    o.data.materials.clear()
+    while o.data.uv_layers:
+        o.data.uv_layers.remove(o.data.uv_layers[0])
+    bm = bmesh.new()
+    bm.from_mesh(o.data)
+    bmesh.ops.delete(bm, geom=[f for f in bm.faces if not keep(f.calc_center_median())], context="FACES")
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
+    bm.to_mesh(o.data)
+    bm.free()
+    return o
+
+
+def bell_sleeve(P, name, side, colliders, r0=0.068, flare=0.12, extra=0.1, rings=22, segs=36, seed=3.0):
+    """A sleeve from the elbow flaring past the wrist, pinned round the forearm, draped, torn at the cuff."""
+    J = K.joints_v(P)
+    sd = "l" if side == "L" else "r"
+    el, wr = J[sd + "-elbow"], J[sd + "-hand"]
+    d = (wr - el).normalized()
+    ln = (wr - el).length + extra
+    side_v = d.cross(Vector((0, 0, 1))).normalized()
+    up_v = side_v.cross(d).normalized()
+    bm = bmesh.new()
+    R = []
+    for i in range(rings):
+        t = i / (rings - 1)
+        r = r0 + flare * t ** 1.5
+        ctr = el + d * (ln * t)
+        R.append([bm.verts.new(ctr + (side_v * math.cos(2 * math.pi * k / segs) + up_v * math.sin(2 * math.pi * k / segs)) * r)
+                  for k in range(segs)])
+    for i in range(rings - 1):
+        for k in range(segs):
+            bm.faces.new((R[i][k], R[i][(k + 1) % segs], R[i + 1][(k + 1) % segs], R[i + 1][k]))
+    sl = obj(name, bm, smooth=False)
+    drape(sl, range(segs * 2), frames=70, mass=0.3, tension=10, bending=0.15, air=3.0, quality=10, colliders=colliders)
+    tear(sl, hem_axis=tuple(-d), depth=0.05, tatter=0.3, holes=0.3, seed=seed, keep_top=0.1)
+    return sl
+
+
+def mantle(P, name, colliders, R1=1.2, a_deg=122, drop=0.3, nr=34, na=96, r0=0.12, lift=0.03, frames=150):
+    """A cope/shawl/cloak: a sector of cloth round the neck (0 = the back), pinned at the collar, draped on colliders."""
+    J = K.joints_v(P)
+    neck = J["neck"]
+    C = Vector((0.0, neck.y + 0.01, neck.z + lift))
+    bm = bmesh.new()
+    a0, a1 = math.radians(-a_deg), math.radians(a_deg)
+    G = []
+    for i in range(nr):
+        t = i / (nr - 1)
+        r = r0 + (R1 - r0) * t
+        G.append([bm.verts.new(C + Vector((math.sin(a0 + (a1 - a0) * k / (na - 1)) * r,
+                                            math.cos(a0 + (a1 - a0) * k / (na - 1)) * r * 0.86, -(r - r0) * drop)))
+                  for k in range(na)])
+    for i in range(nr - 1):
+        for k in range(na - 1):
+            bm.faces.new((G[i][k], G[i][k + 1], G[i + 1][k + 1], G[i + 1][k]))
+    o = obj(name, bm, smooth=False)
+    drape(o, range(na * 3), frames=frames, mass=0.35, tension=40, bending=0.35, self_col=True, air=2.5, quality=12,
+          colliders=colliders)
+    return o
+
+
+def hood(P, name, colliders, opening=58.0, peak=(0.0, 0.06, 0.09), brim=0.03, depth_v=140.0, collar=0.9, size=1.0):
+    """A deep hood with a collar that falls onto the shoulders (started standing out, so it begins inside nothing)."""
+    J = K.joints_v(P)
+    hc = (J["head"] + J["head-2"]) * 0.5 + Vector((0, 0.012, 0.0))
+    rh = ((J["head-2"] - J["head"]).length * 0.55 + 0.035) * size
+    bm = bmesh.new()
+    nv, nu = 30, 60
+    G = []
+    for i in range(nv):
+        v = i / (nv - 1)
+        phi = math.radians(8 + depth_v * v)
+        row = []
+        for k in range(nu):
+            u = k / (nu - 1)
+            gap = 0.0
+            if 0.3 < v < 0.86:
+                gap = math.radians(opening) * math.sin(math.pi * (v - 0.3) / 0.56) ** 0.7
+            a = (-math.pi + gap) + (2 * math.pi - 2 * gap) * u
+            r = rh * (1.0 + 0.12 * v)
+            down = max(0.0, phi - math.radians(105))
+            r += collar * down * down
+            p = hc + Vector((math.sin(a) * math.sin(phi) * r, math.cos(a) * math.sin(phi) * r * 1.08, math.cos(phi) * r * 1.05))
+            p.z += 0.12 * down
+            pk = math.exp(-((phi - math.radians(30)) / 0.42) ** 2) * math.exp(-(a / 0.9) ** 2)
+            p += Vector(peak) * pk
+            br = math.exp(-((v - 0.3) / 0.1) ** 2) * (1 - math.cos(a)) * 0.5
+            p += Vector((0, -brim, brim * 0.3)) * br
+            row.append(bm.verts.new(p))
+        G.append(row)
+    for i in range(nv - 1):
+        for k in range(nu - 1):
+            bm.faces.new((G[i][k], G[i][k + 1], G[i + 1][k + 1], G[i + 1][k]))
+    o = obj(name, bm, smooth=False)
+    b2 = bmesh.new()
+    b2.from_mesh(o.data)
+    bmesh.ops.remove_doubles(b2, verts=b2.verts, dist=0.003)
+    b2.to_mesh(o.data)
+    b2.free()
+    drape(o, [v.index for v in o.data.vertices if v.co.z > hc.z + rh * 0.35], frames=60, mass=0.35, tension=16, bending=0.6,
+          air=3.0, quality=10, colliders=colliders)
+    return o
+
+
+def sim_copy(o, name, thick=0.008):
+    """A plain copy of a draped garment to collide the next one against (modifiers dropped, not rendered)."""
+    c = o.copy()
+    c.data = o.data.copy()
+    c.name = name
+    bpy.context.scene.collection.objects.link(c)
+    for m in list(c.modifiers):
+        c.modifiers.remove(m)
+    c["col_thick"] = thick
+    c.hide_render = True
+    return c

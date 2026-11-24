@@ -10,7 +10,7 @@ leg IK), the props they hold, and the frame-by-frame review of every clip (speed
 import math
 
 import bpy
-from mathutils import Matrix, Vector
+from mathutils import Matrix, Quaternion, Vector
 
 from aaa import anim_lib as L
 
@@ -19,6 +19,101 @@ add = L.add
 c = math.cos
 s = math.sin
 PI2 = 2.0 * math.pi
+
+
+class XRig(L.Rig):
+    """anim_lib's humanoid kinematics plus keyed extra bones (Prop_ chains: an anchor on its chain, a censer): channels
+    "<Prop_x>.p/.l/.t" are rotations relative to the bone's parent in the armature's axes (pitch forward-down +, roll left +,
+    turn left +). Cloth_ bones stay at rest for the springs."""
+
+    def __init__(self, arm, keyed=(), local=()):
+        super().__init__(arm)
+        self.keyed = [b for b in keyed if b in arm.data.bones]
+        self.local = set(local)                      # these turn relative to their parent instead (petals on a horn)
+
+    def evaluate(self, flat):
+        """Keyed props are WORLD-steered: "<b>.p/.l/.t" turn the bone from its rest direction in the armature's axes,
+        whatever its parent does (an anchor's chain hangs plumb from a moving fist unless a clip swings it)."""
+        quats, loc = super().evaluate(flat)
+        g = flat.get
+        arm = self.arm
+        C = {"Root": Matrix.Identity(3)}
+
+        def world(b):
+            if b in C:
+                return C[b]
+            pb = arm.data.bones[b]
+            par = world(pb.parent.name) if pb.parent else Matrix.Identity(3)
+            q = quats.get(b)
+            d = (self.R0[b] @ q.to_matrix() @ self.R0[b].inverted()) if q is not None else Matrix.Identity(3)
+            C[b] = par @ d
+            return C[b]
+        for b in self.keyed:
+            p, l_, t = g(b + ".p", 0.0), g(b + ".l", 0.0), g(b + ".t", 0.0)
+            want = L.rz(t) @ L.ry(l_) @ L.rx(-p)
+            par = arm.data.bones[b].parent
+            if b in self.local:
+                quats[b] = (self.R0[b].inverted() @ want @ self.R0[b]).to_quaternion()
+                C[b] = (world(par.name) if par else Matrix.Identity(3)) @ want
+                continue
+            pc = world(par.name) if par else Matrix.Identity(3)
+            d = pc.inverted() @ want
+            quats[b] = (self.R0[b].inverted() @ d @ self.R0[b]).to_quaternion()
+            C[b] = want
+        return quats, loc
+
+    @property
+    def bones(self):
+        return L.ORDER[1:] + self.keyed
+
+
+def fix_hemi(rig, clip):
+    for b in getattr(rig, "keyed", []):
+        for f in range(1, len(clip.quats)):
+            if clip.quats[f][b].dot(clip.quats[f - 1][b]) < 0.0:
+                clip.quats[f][b] = -clip.quats[f][b]
+
+
+def write_action(rig, clip, tol=0.0007):
+    """anim_lib.write_action for every bone the rig solves (the profile and its keyed props)."""
+    arm = rig.arm
+    arm.animation_data_create()
+    act = bpy.data.actions.new(clip.name)
+    arm.animation_data.action = act
+    bones = getattr(rig, "bones", L.ORDER[1:])
+    for b in bones:
+        pb = arm.pose.bones[b]
+        pb.rotation_mode = "QUATERNION"
+        series = [tuple(q[b]) for q in clip.quats]
+        for f in L.reduce_keys(series, tol):
+            pb.rotation_quaternion = clip.quats[f][b]
+            pb.keyframe_insert("rotation_quaternion", frame=1 + f)
+    hb = arm.pose.bones["Hips"]
+    for f in L.reduce_keys([tuple(v) for v in clip.locs], tol * 0.7):
+        hb.location = clip.locs[f]
+        hb.keyframe_insert("location", frame=1 + f)
+    for fc in L._fcurves(act):
+        for kp in fc.keyframe_points:
+            kp.interpolation = "LINEAR"
+    act.use_fake_user = True
+    track_ = arm.animation_data.nla_tracks.new()
+    track_.name = clip.name
+    strip = track_.strips.new(clip.name, 1, act)
+    strip.name = clip.name
+    arm.animation_data.action = None
+    for b in bones:
+        arm.pose.bones[b].rotation_quaternion = Quaternion()
+    hb.location = Vector((0, 0, 0))
+
+
+def apply_frame(rig, clip, f):
+    arm = rig.arm
+    for b in getattr(rig, "bones", L.ORDER[1:]):
+        pb = arm.pose.bones[b]
+        pb.rotation_mode = "QUATERNION"
+        pb.rotation_quaternion = clip.quats[f][b]
+    arm.pose.bones["Hips"].location = clip.locs[f]
+    bpy.context.view_layer.update()
 
 
 def smooth01(x):
@@ -161,7 +256,9 @@ def write(rig, clips):
         bpy.data.actions.remove(a)
     total = 0
     for clip in clips:
-        total += L.write_action(rig, clip)
+        fix_hemi(rig, clip)
+        write_action(rig, clip)
+        total += 1
     for pb in arm.pose.bones:
         pb.rotation_mode = "QUATERNION"
         pb.rotation_quaternion = (1, 0, 0, 0)
@@ -180,13 +277,13 @@ def track(rig, clip, bones=WATCH, tips=()):
     for b, _ in tips:
         out[b + "+tip"] = []
     for f in range(clip.nframes + 1):
-        L.apply_frame(rig, clip, f)
+        apply_frame(rig, clip, f)
         for b in bones:
             out[b].append(arm.pose.bones[b].head.copy())
         for b, off in tips:
             pb = arm.pose.bones[b]
             out[b + "+tip"].append(pb.matrix @ Vector(off))
-    for b in L.ORDER[1:]:
+    for b in getattr(rig, "bones", L.ORDER[1:]):
         arm.pose.bones[b].rotation_quaternion = (1, 0, 0, 0)
     arm.pose.bones["Hips"].location = (0, 0, 0)
     return out

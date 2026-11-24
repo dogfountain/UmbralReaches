@@ -22,6 +22,7 @@ const BossLook := preload("res://core/enemy/boss_look.gd")
 const DwarfLook := preload("res://core/npc/dwarf_look.gd")
 const VillagerBossRig := preload("res://core/enemy/villager_boss_rig.gd")
 const AaaClips := preload("res://core/enemy/aaa_clips.gd")
+const ClothSprings := preload("res://core/anim/cloth_springs.gd")
 ## The glowing parts of a villager-look model (eyes, flames, the reliquary): its sRGB vertex colour, bright, unlit.
 ## No instance uniforms here: a surface's own would take other slots than the flesh overlay's on the same mesh, and the
 ## overlay then read its dissolve from a slot nobody writes (the Abbot drew as a gold ghost when it held junk).
@@ -58,6 +59,11 @@ var archetype := &""
 var sprint_at := 99999.0
 ## A shared body's model faces +Z out of Blender (the humanoid faces -Y there): turned to the rigs' -Z by `fit`.
 var keep_look := false                 ## the glb's own materials stay (a shared body is baked and textured in Blender)
+## An AAA boss (tools/blender/aaa_boss.py, docs/world_aaa/bosses_aaa.md): its glb carries geometry, skin and clips only; each
+## surface's material is named "<boss>_<set>" and wears the baked set "<boss_tex>_<set>_{albedo,normal,orm,emit}" in the
+## grunts' PBR shader (hit flash, glint, dissolve), with `look` as that shader's parameters (rim, pulse, heat...).
+var boss_tex := ""
+var look := {}
 
 var _model: Node3D
 var _skeleton: Skeleton3D
@@ -90,6 +96,8 @@ static func fit(e: Node, scene: String, kind: StringName, bones: Dictionary, opt
 	rig.set("villager_look", bool(opts.get("villager_look", false)))
 	rig.set("archetype", StringName(opts.get("archetype", &"")))
 	rig.set("keep_look", bool(opts.get("keep_look", false)))
+	rig.set("boss_tex", String(opts.get("boss_tex", "")))
+	rig.set("look", opts.get("look", {}))
 	rig.set("model_yaw", float(opts.get("model_yaw", PI if StringName(opts.get("archetype", &"")) != &"" else 0.0)))
 	var en: Variant = e
 	en.attach_rig(rig)
@@ -157,7 +165,9 @@ func _build() -> void:
 		_set_library_strides()
 	if _anim != null:
 		_anim.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
-		clip_rate = 1.0 if archetype != &"" else _authored_rate()
+		# an UmbralHumanoid model (a "Hips" bone) or an AAA boss is keyed and exported at 30 frames a second: no stretch
+		var aaa := archetype != &"" or boss_tex != "" or (_skeleton != null and _skeleton.find_bone("Hips") >= 0)
+		clip_rate = 1.0 if aaa else _authored_rate()
 		for nm: String in _anim.get_animation_list():
 			if nm in ["idle", "walk", "run", "air"] or nm.ends_with("_hold"):
 				_anim.get_animation(nm).loop_mode = Animation.LOOP_LINEAR
@@ -229,6 +239,9 @@ var _tell_left := 0.0                             ## a shared body's held tell l
 
 func _spring_cloth() -> void:
 	if _skeleton == null:
+		return
+	if boss_tex != "":
+		_springs = ClothSprings.attach(_skeleton)       # "Cloth_<family>_<k>_<seg>" chains (core/anim/cloth_springs.gd)
 		return
 	var chains: Array = []                 # [root name, end name, family row]
 	for fam: Array in CLOTH_FAMILIES:
@@ -310,6 +323,8 @@ static func _ramp(a: float, b: float) -> Curve:
 
 ## The skinned meshes wearing the kind's material (flash, glint, dissolve): what Enemy.set_flesh wants.
 func dress(kind: StringName) -> Array[MeshInstance3D]:
+	if boss_tex != "":
+		return _dress_boss()
 	if villager_look:
 		return _dress_villager()
 	if keep_look:
@@ -360,6 +375,45 @@ func _shared_shader(sm: BaseMaterial3D, kind: StringName) -> ShaderMaterial:
 	var params: Dictionary = GruntModel.KINDS[kind][1]
 	for k: String in params:
 		m.set_shader_parameter(k, params[k])
+	return m
+
+
+## The boss's baked sets in the grunts' PBR shader, one material per set shared by every copy (the loading screen's warm
+## copy compiles the very pipeline the fight draws with).
+static var _boss_mats := {}
+
+
+func _dress_boss() -> Array[MeshInstance3D]:
+	var phase := randf() * TAU
+	for mi in _meshes:
+		var mesh := mi.mesh
+		if mesh == null:
+			continue
+		for i in mesh.get_surface_count():
+			var sm := mesh.surface_get_material(i)
+			var nm: String = sm.resource_name if sm != null else ""
+			var set_ := nm.get_slice("_", nm.get_slice_count("_") - 1) if nm != "" else "body"
+			mi.set_surface_override_material(i, _boss_mat(set_))
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		mi.set_instance_shader_parameter(&"pulse_phase", phase)
+	return _meshes
+
+
+func _boss_mat(set_: String) -> ShaderMaterial:
+	var key := boss_tex + "_" + set_
+	if _boss_mats.has(key):
+		return _boss_mats[key]
+	var m := ShaderMaterial.new()
+	m.shader = GruntModel.SHADER
+	for map: String in ["albedo", "normal", "orm", "emit"]:
+		for ext: String in [".jpg", ".png"]:
+			var path := "%s_%s%s" % [key, map, ext]
+			if ResourceLoader.exists(path):
+				m.set_shader_parameter(map + "_tex", load(path))
+				break
+	for k: String in look:
+		m.set_shader_parameter(k, look[k])
+	_boss_mats[key] = m
 	return m
 
 

@@ -41,6 +41,8 @@ const Hall := preload("res://world/areas/ossuary/oss_hall.gd")   ## the pit hall
 const QuestBook := preload("res://core/story/quest_book.gd")
 
 const SCALE := 2.6               ## r34: 1.8 -> 2.6 for a 45 m hall
+## The AAA model's reliquary from the UpperChest joint, in rig axes (-Z forward; measured from the export)
+const RELIQUARY_AT := Vector3(0.0, -0.08, -0.12)
 const HP := 620                  ## r34: 160 -> 620 (~4.5-5.5 min at ~3.5 dps of uptime; the overworld raids: 600 and 760)
 const REQUIEM_EVERY := 11.0
 const CAGE_EVERY := 8.0
@@ -156,10 +158,18 @@ func _build() -> void:
 	# each rite. The code-built body (abbot_body.gd on the villager rig) stays as the fallback.
 	var rig: CharacterRig
 	var model: String = BossKit.AUTHORED.get(&"bone_abbot", "")     # tools/blender/vb_bone_abbot.py: skeleton, mesh, clips
-	if model != "" and ResourceLoader.exists(model):
+	if model != "" and ResourceLoader.exists(model) and not BossKit.is_aaa(&"bone_abbot"):
 		rig = ClipRig.fit(self, model, &"bone_abbot", {"body": "spine", "front": "chest", "muzzle": "head"},
 				{"walk_stride": 1.5, "villager_look": true})
 		weak_offset = Vector3(0.0, -0.05, -0.2)        # the reliquary in the torn breast, a hand before the chest joint
+	elif model != "" and ResourceLoader.exists(model):
+		# (25 Nov, AAA: tools/blender/aaa_bosses/bone_abbot.py) UmbralHumanoid, baked textures, cloth on springs, the crozier
+		# on its own bone; his clips keep the old ones' names and contact times (the fight is timed to them)
+		var sockets := BossKit.AAA_SOCKETS.duplicate()
+		sockets["crozier"] = "Prop_crozier"
+		rig = ClipRig.fit(self, model, &"bone_abbot", sockets, BossKit.aaa_opts(&"bone_abbot", {"walk_stride": 1.5}))
+		weak_socket = "chest"
+		weak_offset = RELIQUARY_AT                    # the reliquary in the torn breast, before the upper chest joint
 	else:
 		rig = VillagerBossRig.new()
 		rig.set("body_script", AbbotBody)
@@ -191,7 +201,7 @@ func _build() -> void:
 		l.omni_range = 5.0
 		l.shadow_enabled = false
 		chest.add_child(l)
-		l.position = Vector3.ZERO if lamp != null else Vector3(0.0, -0.05, -0.28)
+		l.position = Vector3.ZERO if lamp != null else (weak_offset + Vector3(0.0, 0.0, -0.08))
 
 
 ## One of his own moves when the model has it (the clip of that name), else the shared pose `fallback` (with `arg`).

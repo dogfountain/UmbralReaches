@@ -61,6 +61,8 @@ def main():
         if st == "body":
             bpy.ops.wm.read_factory_settings(use_empty=True)
             spec.build_body(ctx)
+        elif st == "review" and os.path.exists(ctx.blend.replace(".blend", "_export.blend")):
+            bpy.ops.wm.open_mainfile(filepath=ctx.blend.replace(".blend", "_export.blend"))
         else:
             bpy.ops.wm.open_mainfile(filepath=ctx.blend)
         fn = getattr(spec, "stage_" + st, None)
@@ -78,9 +80,11 @@ def main():
             stage_anim(ctx)
         elif st == "export":
             stage_export(ctx)
+        elif st.startswith("look"):
+            stage_look(ctx, st)
         elif st != "body":
             raise RuntimeError("unknown stage " + st)
-        if st not in ("review",) and not st.startswith("look"):
+        if st not in ("review", "export") and not st.startswith("look"):
             bpy.ops.wm.save_as_mainfile(filepath=ctx.blend)
         print("AAA_BOSS %s %s done" % (boss, st))
 
@@ -96,13 +100,6 @@ def stage_rig(ctx):
 def stage_game(ctx):
     spec = ctx.spec
     K.game(ctx.P, spec.RATIOS)
-    for part, t in getattr(spec, "THICK", {}).items():
-        gobj = bpy.data.objects["G_" + part]
-        so = gobj.modifiers.new("solid", "SOLIDIFY")
-        so.thickness = t
-        so.offset = 1.0
-        so.use_even_offset = True
-        K._apply_mod(gobj, so)
     if hasattr(spec, "post_game"):
         spec.post_game(ctx)
     atl = spec.ATLAS
@@ -132,7 +129,7 @@ def stage_bake(ctx, which):
 
 def stage_anim(ctx):
     arm = bpy.data.objects["UmbralHumanoid"]
-    rig = L.Rig(arm)
+    rig = ctx.spec.make_rig(ctx, arm) if hasattr(ctx.spec, "make_rig") else L.Rig(arm)
     clips = ctx.spec.clips(ctx, rig)
     rep = []
     for clip in clips:
@@ -150,15 +147,63 @@ def stage_anim(ctx):
     bpy.data.scenes[0]["aaa_clips"] = json.dumps([(c.name, round(c.length, 3), c.meta) for c in clips])
 
 
+def stage_look(ctx, st):
+    """A quick look at the high sources as built (their bake materials, rest pose): catches a sim gone wrong early."""
+    P = ctx.P
+    objs = []
+    for o in bpy.data.objects:
+        if o.type != "MESH":
+            continue
+        keep = o.name.startswith(P + "_") and o.name != P + "_Body"
+        o.hide_render = not keep
+        if keep:
+            objs.append(o)
+    B.night_rig(key=2.4, rim=2.0, fill=0.5)
+    views = [(0.3, -1, 0.1), (1, 0.1, 0.05), (0.3, 1, 0.15)]
+    B.render_views(objs, os.path.join(ctx.shots, "%s.png" % st), views, res=(420, 640), samples=24)
+    if hasattr(ctx.spec, "HEAD_Z"):
+        from mathutils import Vector
+        B.render_views(objs, os.path.join(ctx.shots, "%s_head.png" % st),
+                       [((0.25, -1, 0.1), Vector((0, -0.03, ctx.spec.HEAD_Z)), 0.9), ((1, 0.2, 0.2), Vector((0, 0, ctx.spec.HEAD_Z - 0.2)), 1.1)],
+                       res=(560, 560), samples=32)
+
+
+def thicken_game(spec):
+    """Cloth game meshes get their thickness after the bake (a solidified sheet would bake both shells into one UV island):
+    the inner shell shares the outer's texels."""
+    for part, t in getattr(spec, "THICK", {}).items():
+        gobj = bpy.data.objects["G_" + part]
+        if gobj.get("thick"):
+            continue
+        so = gobj.modifiers.new("solid", "SOLIDIFY")
+        so.thickness = t
+        so.offset = 1.0
+        so.use_even_offset = True
+        so.use_rim = True
+        K._apply_mod(gobj, so)
+        gobj["thick"] = 1
+
+
 def stage_export(ctx):
     spec = ctx.spec
+    thicken_game(spec)
     for name, (parts, _) in spec.ATLAS.items():
         m = bpy.data.materials.get("%s_%s" % (ctx.boss, name)) or bpy.data.materials.new("%s_%s" % (ctx.boss, name))
         for p in parts:
             gobj = bpy.data.objects["G_" + p]
             gobj.data.materials.clear()
             gobj.data.materials.append(m)
-    B.export(ctx.out, list(spec.RATIOS.keys()), anims=True)
+    # one mesh a texture set (two draw calls and their shadows, not twenty): the parts joined, still skinned
+    names = []
+    for name, (parts, _) in spec.ATLAS.items():
+        objs = [bpy.data.objects["G_" + p] for p in parts]
+        if len(objs) > 1:
+            B.join(objs, "G_" + name.capitalize())
+            names.append(name.capitalize())
+        else:
+            names.append(parts[0])
+    B.export(ctx.out, names, anims=True)
+    bpy.ops.wm.save_as_mainfile(filepath=ctx.blend.replace(".blend", "_export.blend"))
 
 
 if __name__ == "__main__":

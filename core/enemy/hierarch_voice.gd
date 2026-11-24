@@ -28,6 +28,8 @@ const VillagerBossRig := preload("res://core/enemy/villager_boss_rig.gd")
 const ClipRig := preload("res://core/enemy/clip_rig.gd")
 const CrownBody := preload("res://core/enemy/crown_body.gd")
 const SCALE := 3.4
+## The AAA model's throat from the Head joint, in rig axes (-Z forward; measured from the export)
+const THROAT_AT := Vector3(0.0, 0.3, -0.18)
 const HP := 640
 const EDICT_TIME := 2.2
 const EDICT_R := 27.0              ## (18 Nov: x1.6 with the fight's yard; 17 before)
@@ -81,7 +83,14 @@ func _build() -> void:
 	# throat glowing within is the weak point), a crown of stone tines round its root; a move of its own for each
 	# edict. The code-built body above stays as the fallback.
 	var model: String = BossKit.AUTHORED.get(&"r37_hierarch", "")
-	if model != "" and ResourceLoader.exists(model):
+	if model != "" and ResourceLoader.exists(model) and BossKit.is_aaa(&"r37_hierarch"):
+		# (25 Nov, AAA: tools/blender/aaa_bosses/speaking_crown.py) UmbralHumanoid; the horn rides the Head bone, its six
+		# petals on keyed Prop_ bones (a bud at rest, flowering on the edicts), the stone bell's plates on springs
+		ClipRig.fit(self, model, &"hierarch", BossKit.AAA_SOCKETS,
+				BossKit.aaa_opts(&"r37_hierarch", {"walk_stride": 1.4, "cap": 0.86}))
+		_rig.scale = Vector3.ONE * 1.1              # 2.25 m to the horn's rim in body units: about 8.4 m at SCALE
+		weak_offset = THROAT_AT                      # the glowing throat, up the horn from its root on the shoulders
+	elif model != "" and ResourceLoader.exists(model):
 		ClipRig.fit(self, model, &"hierarch", {"body": "spine", "front": "chest", "muzzle": "head"},
 				{"walk_stride": 1.4, "villager_look": true, "cap": 0.86})
 		_rig.scale = Vector3.ONE * 1.1              # 2.1 m to the horn's rim in body units: about 7.9 m at SCALE
