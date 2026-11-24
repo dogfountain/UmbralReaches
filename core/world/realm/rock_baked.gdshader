@@ -23,12 +23,12 @@ uniform vec3 tint : source_color = vec3(1.0);
 uniform vec3 tint_alt : source_color = vec3(0.86, 0.88, 0.96);   // macro variation partner
 uniform float tile_scale = 0.5;           // repeats per metre: a tile is 2 m
 uniform float detail_scale = 2.3;         // the finer second read of the tile's relief (near only)
-uniform float normal_strength = 1.0;      // the baked sculpt
+uniform float normal_strength = 1.6;      // the baked sculpt (baked subtle: about +-0.07 in xy)
 uniform float detail_strength = 0.5;
 uniform float sharpness = 6.0;
 uniform float rough_base = 0.86;
 uniform float specular_amt = 0.4;
-uniform float cavity_strength = 0.65;
+uniform float cavity_strength = 0.85;
 uniform float tone_strength = 1.0;
 uniform float moss_amount = 0.3;
 uniform float moss_bias = 0.0;            // + = moss reaches further down the flanks
@@ -114,10 +114,13 @@ void fragment() {
 	float macro = vnoise(wpos * 0.11) * 0.65 + vnoise(wpos * 0.37) * 0.35;
 	vec3 col = alb * mix(tint_alt, tint, smoothstep(0.3, 0.7, macro));
 	col *= mix(1.0, an.b, tone_strength) * 1.06;
-	float cav = am.g;
-	col *= mix(1.0, mix(0.5, 1.18, cav), cavity_strength);
+	// cavity baked in a narrow band round 0.52 (pointiness): stretched so crevices go dark and worn arrises pale
+	float cav = clamp((am.g - 0.52) * 2.6 + 0.5, 0.0, 1.0);
+	col *= mix(1.0, mix(0.42, 1.3, cav), cavity_strength);
+	col *= mix(0.68, 1.0, am.r);                          // the contact and crevice shade, in the colour too
 
-	float lich = clamp(am.a * lichen_amount * (0.7 + 0.6 * macro), 0.0, 1.0);
+	// lichen colonies, baked sparse (2nd percentile 0, 98th 0.17-0.19): lifted
+	float lich = clamp(smoothstep(0.02, 0.2, am.a) * lichen_amount * (0.7 + 0.6 * macro), 0.0, 1.0);
 	col = mix(col, lichen_tint * (0.75 + 0.5 * d1.a), lich);
 
 	// moss: the baked mask (while the stone stands about as modelled) and the world's up faces

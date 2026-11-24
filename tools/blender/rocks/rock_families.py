@@ -29,15 +29,15 @@ FAMILIES = {
         "boulder_09": ("boulder", dict(dims=(2.8, 2.2, 1.9), style="block"), 3800, []),
         "boulder_10": ("boulder", dict(dims=(1.6, 1.2, 0.5), style="slab"), 2000, []),
     }},
-    # standing stones, menhirs, trilithon uprights and lintels, cut blocks, grave and wayside slabs
+    # standing stones, menhirs, trilithon uprights (no tenon: it read as a cap) and lintels, cut blocks, grave and wayside slabs
     "slabs": {"atlas": 2048, "lod": (0.45, 0.15), "variants": {
         "menhir_01": ("slab", dict(dims=(0.9, 0.5, 3.2), taper=0.3, crown="broken"), 2200, ["tapered"]),
         "menhir_02": ("slab", dict(dims=(1.1, 0.6, 2.6), taper=0.35, crown="round"), 2200, ["tapered"]),
         "menhir_03": ("slab", dict(dims=(1.0, 0.55, 2.9), taper=0.25, crown="peak"), 2200, ["tapered"]),
-        "upright_01": ("slab", dict(dims=(1.3, 1.0, 5.6), taper=0.06, crown="broken", tenon=True), 2800, []),
-        "upright_02": ("slab", dict(dims=(1.6, 1.3, 7.4), taper=0.08, crown="broken", tenon=True), 3000, []),
+        "upright_01": ("slab", dict(dims=(1.3, 1.0, 5.6), taper=0.1, crown="broken"), 2800, []),
+        "upright_02": ("slab", dict(dims=(1.6, 1.3, 7.4), taper=0.12, crown="broken"), 3000, []),
         "leaner_01": ("slab", dict(dims=(2.6, 1.8, 4.0), taper=0.18, crown="broken"), 3000, ["tapered"]),
-        "wall_01": ("slab", dict(dims=(5.3, 2.6, 6.0), taper=0.06, crown="broken"), 3400, []),
+        "wall_01": ("slab", dict(dims=(5.3, 2.6, 6.0), taper=0.16, crown="broken"), 3400, []),
         "lintel_01": ("slab", dict(dims=(6.0, 1.2, 0.9), lintel=True), 2600, ["lintel"]),
         "lintel_02": ("slab", dict(dims=(5.2, 1.4, 1.1), lintel=True), 2600, ["lintel"]),
         "block_01": ("slab", dict(dims=(1.15, 0.72, 0.6), taper=0.0, crown="broken"), 1600, []),

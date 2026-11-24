@@ -400,12 +400,18 @@ def gen_slab(name, coll, seed, dims, taper=0.25, flat_front=False, crown="broken
             v.co.x *= 1.0 - taper * k
             v.co.y *= 1.0 - taper * 0.45 * k
             v.co.x += rng.uniform(-1, 1) * 0.0 + 0.03 * t * dz * (seed % 3 - 1) * 0.3
-    lumps(bm, 0.07 * mn, 1.2 / max(dims), sd, 3)
+    lumps(bm, 0.12 * mn, 0.8 / max(dims), sd, 3)              # broad swells: no two faces flat or parallel
+    lumps(bm, 0.04 * mn, 2.6 / max(dims), sd + Vector((7, 3, 1)), 2)
+    if not lintel:
+        tw = rng.uniform(-0.12, 0.12)                          # a slight twist up the stone
+        for v in bm.verts:
+            t = (v.co.z + h.z) / (2 * h.z)
+            v.co = Matrix.Rotation(tw * t, 3, "Z") @ v.co
     # crown
     if not lintel:
         if crown == "broken":
-            for _ in range(rng.randint(1, 2)):
-                project_cut(bm, Vector((rng.uniform(-0.8, 0.8), rng.uniform(-0.3, 0.3), 1.0)), rng.uniform(0.86, 0.95))
+            for _ in range(rng.randint(2, 3)):
+                project_cut(bm, Vector((rng.uniform(-0.9, 0.9), rng.uniform(-0.4, 0.4), 1.0)), rng.uniform(0.84, 0.95))
         elif crown == "round":
             for v in bm.verts:
                 t = max(v.co.z - (h.z - dx * 0.5), 0.0)
@@ -486,12 +492,13 @@ def gen_cliff(name, coll, seed, dims, kind="granite"):
     for i in range(nl):
         h = hs[i] / ssum * total
         tf = i / max(nl - 1, 1)
-        w = W * rng.uniform(0.82, 1.0) * (1.0 - tf * 0.18)
-        inset = (rng.uniform(0.0, 0.08) if i % 2 == 0 else rng.uniform(0.1, 0.22)) * D + tf * 0.12 * D
-        d = D * rng.uniform(0.7, 0.92) - inset * 0.3
+        w = W * rng.uniform(0.86, 1.0) * (1.0 - tf * 0.14)
+        # hard beds stand proud, soft beds weather back; the face steps back as it rises (a cliff, not a wall)
+        inset = (rng.uniform(0.0, 0.06) if i % 2 == 0 else rng.uniform(0.08, 0.18)) * D + tf * rng.uniform(0.2, 0.32) * D
+        d = D * rng.uniform(0.75, 0.95) - inset * 0.3
         yc = -D * 0.5 + inset + d * 0.5
         xs = rng.uniform(-0.06, 0.06) * W
-        nb = 1 + (1 if rng.random() < 0.65 else 0) + (1 if w > 7 and rng.random() < 0.6 else 0)
+        nb = 1 if rng.random() < 0.75 else 2              # a bed runs whole; the joint pass cuts the vertical cracks
         cuts = [0.0] + sorted(min(max((k + 1) / nb + rng.uniform(-0.12, 0.12), 0.15), 0.85) for k in range(nb - 1)) + [1.0]
         for k in range(nb):
             x0 = -w * 0.5 + w * cuts[k]
@@ -508,6 +515,13 @@ def gen_cliff(name, coll, seed, dims, kind="granite"):
                 p = p / max(r, 1e-4)
                 v.co = Vector((p.x * hh.x, p.y * hh.y, p.z * hh.z))
             lumps(src, min(bd) * 0.08, 0.7, sd + Vector((i * 3.1, k * 1.7, 0)), 3)
+            # the bed's front edge bulges and recedes along its length; its bedding planes wave
+            bsd = sd + Vector((i * 5.3, k * 2.9, 1.0))
+            for v in src.verts:
+                fx = Vector((v.co.x * 0.22, i * 3.7, 0.0))
+                if v.co.y < 0.0:
+                    v.co.y += fbm(fx, 3, bsd) * 0.55 * bd[1] * (-v.co.y / hh.y)
+                v.co.z += fbm(Vector((v.co.x * 0.35, v.co.y * 0.35, i * 1.3)), 2, bsd) * 0.25 * bd[2]
             for _ in range(rng.randint(3, 6)):
                 n = Vector((rng.uniform(-1, 1), rng.uniform(-1.0, 0.2), rng.uniform(-0.5, 0.7))).normalized()
                 project_cut(src, n, rng.uniform(0.8, 0.95))
