@@ -79,6 +79,7 @@ var fog_emit_k := 0.0
 var fog_emit := Color.BLACK
 var fog_aniso := -1.0
 var shaft_mul := 1.0
+var canopy_k := 1.0                     ## look-dev scale on the canopy haze (free_shots --set=view:air.canopy_k=2)
 var exposure_bias := 0.0
 var cloud_cover := CLOUD_CLEAR
 var cloud_speed := CLOUD_SPEED
@@ -141,7 +142,7 @@ func _on_added(n: Node) -> void:
 	if not (n is CollisionShape3D):
 		return
 	var par := n.get_parent()
-	if par == null or not (par is StaticBody3D) or not String(par.name).begins_with("TreeBody"):
+	if par == null or not (par is StaticBody3D) or not (String(par.name).begins_with("TreeBody") or String(par.name).begins_with("FloraBody")):
 		return
 	_count.call_deferred(weakref(n))
 
@@ -229,7 +230,7 @@ func _lens() -> void:
 # --- 1 canopy haze ------------------------------------------------------------------------------------------
 
 func _canopy(at: Vector3, dt: float) -> void:
-	var d := LightingQuality.canopy_haze() * _forest * shaft_mul * (1.0 + 0.8 * Reg.haze)
+	var d := LightingQuality.canopy_haze() * _forest * shaft_mul * (1.0 + 0.8 * Reg.haze) * canopy_k
 	var on := d > 0.0005 and Settings.fog_enabled
 	if _warm > 0.0:
 		_warm -= dt

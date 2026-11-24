@@ -37,13 +37,13 @@ void fragment() {
 	vec2 e = min(moon_uv + 0.1, 1.1 - moon_uv);
 	float edge = smoothstep(0.0, 0.25, min(e.x, e.y)) * moon_on;
 	// the elements, unoccluded
-	float halo = bright(d, 0.11) * 0.55 + bright(d, 0.32) * 0.18;
+	float halo = bright(d, 0.09) * 0.32 + bright(d, 0.3) * 0.09;
 	vec3 col = tint * halo;
 	if (level >= 2) {
 		float ang = atan(d.y, d.x);
 		float r = length(d);
-		float blades = pow(abs(cos(ang * 3.0 + 0.4)), 60.0) * exp(-r * 9.0) * 0.5;
-		float streak = exp(-abs(d.y) * 420.0) * exp(-abs(d.x) * 3.2) * 0.35;
+		float blades = pow(abs(cos(ang * 3.0 + 0.4)), 60.0) * exp(-r * 11.0) * 0.1;
+		float streak = exp(-abs(d.y) * 420.0) * exp(-abs(d.x) * 3.2) * 0.12;
 		col += tint * blades + vec3(0.55, 0.7, 1.0) * streak;
 		vec2 axis = vec2(0.5) - moon_uv;
 		const vec3 GT[4] = vec3[](vec3(0.5, 0.9, 0.7), vec3(0.85, 0.6, 1.0), vec3(1.0, 0.8, 0.5), vec3(0.6, 0.75, 1.0));
@@ -52,7 +52,7 @@ void fragment() {
 		for (int i = 0; i < 4; i++) {
 			vec2 gd = (uv - (moon_uv + axis * GP[i] * 2.0)) * asp;
 			float g = smoothstep(GR[i], GR[i] * 0.55, length(gd));
-			col += GT[i] * g * 0.07;
+			col += GT[i] * g * 0.05;
 		}
 	}
 	float m = max(col.r, max(col.g, col.b)) * edge * gain;

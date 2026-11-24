@@ -164,6 +164,14 @@ func _apply_sets() -> void:
 				obj = main.get_node_or_null("Moon")
 			"fill":
 				obj = main.find_child("NightFill", true, false)
+			"air":
+				obj = main.find_child("NightAir", true, false)
+			"airmat":
+				var na := main.find_child("NightAir", true, false)
+				var hz := na.get_node_or_null("CanopyHaze") as FogVolume if na != null else null
+				if hz != null:
+					(hz.material as ShaderMaterial).set_shader_parameter(prop, val if not (val is Color) else Vector3(val.r, val.g, val.b))
+				continue
 			"grade":
 				var rect := main.get_node_or_null("Grade/Rect") as ColorRect
 				if rect != null and rect.material is ShaderMaterial:
