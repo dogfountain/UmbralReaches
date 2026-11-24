@@ -250,7 +250,7 @@ func _rebuild() -> void:
 			continue
 		var p: Vector3 = Reg.pos[i]
 		var k := int(Reg.kind[i])
-		var col := Reg.colour(k)
+		var col := Reg.row_colour(i)
 		var ks := 1.25 if k == Reg.Kind.FIRE or k == Reg.Kind.TOWER else (0.8 if k == Reg.Kind.WINDOW else 1.0)
 		cb.append_array([1.0, 0.0, 0.0, p.x, 0.0, 1.0, 0.0, p.y, 0.0, 0.0, 1.0, p.z,
 			col.r, col.g, col.b, Reg.gain[i], Reg.phase[i], float(k), Reg.boost[i], ks])

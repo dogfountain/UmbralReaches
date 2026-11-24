@@ -34,6 +34,7 @@ static var real := PackedByteArray()      ## 1: a real light already stands ther
 static var on := PackedByteArray()
 static var boost := PackedFloat32Array()  ## a transient surge (a fire catching): added to the row's brightness, decays
 static var keys := {}                     ## key -> row
+static var tinted := PackedColorArray()   ## per row: its kind's colour in its region's palette (alpha 0: not looked up yet; see row_colour)
 
 
 static var _wx: Variant = null
@@ -80,6 +81,7 @@ static func clear() -> void:
 	on.clear()
 	boost.clear()
 	keys.clear()
+	tinted.clear()
 	clock = START_T
 	gain_mul = 1.0
 
@@ -102,10 +104,12 @@ static func put(key: String, p: Vector3, k: int, g: float, ground_y: float, has_
 		real.append(1 if has_real else 0)
 		on.append(1 if lit else 0)
 		boost.append(0.0)
+		tinted.append(Color(0, 0, 0, 0))
 	else:
 		pos[i] = p
 		ground[i] = ground_y
 		kind[i] = k
+		tinted[i] = Color(0, 0, 0, 0)
 		gain[i] = g
 		real[i] = 1 if has_real else 0
 		on[i] = 1 if lit else 0
@@ -155,3 +159,59 @@ static func shimmer(i: int, t: float) -> float:
 		Kind.TOWER:
 			return 0.9 + 0.1 * sin(t * 0.5 + ph)
 	return 0.94 + 0.06 * sin(t * 3.1 + ph)
+
+
+## Each region's light colour by kind (Luke, 24 Nov: "extremely vibrant but still dark fantasy"; basis.md "Colour and meaning"): a row's
+## kind keeps its job (a fire is the brightest warm thing) and takes its place's hue. Region id first, then biome; a kind a place does not
+## name burns its plain colour(). The brightness table (LightPolicy, the gains) is untouched: only the hue moves.
+const REGION_LIGHT := {
+	"fen": {Kind.MYSTERY: Color(0.35, 1.0, 0.42), Kind.COLD: Color(0.3, 0.95, 0.62)},          # will-o'-wisp green
+	"mere": {Kind.MYSTERY: Color(0.3, 0.95, 0.7), Kind.COLD: Color(0.3, 0.85, 0.8)},
+	"reedmere": {Kind.MYSTERY: Color(0.35, 1.0, 0.5), Kind.COLD: Color(0.4, 0.95, 0.6)},
+	"stillwater": {Kind.MYSTERY: Color(0.3, 0.9, 0.8), Kind.COLD: Color(0.35, 0.85, 0.9)},
+	"barrows": {Kind.MYSTERY: Color(0.3, 0.5, 1.0), Kind.COLD: Color(0.35, 0.55, 1.0), Kind.FIRE: Color(1.0, 0.78, 0.3), Kind.WINDOW: Color(1.0, 0.8, 0.35)},   # grave blue, candle gold
+	"kingsbarrows": {Kind.MYSTERY: Color(0.3, 0.5, 1.0), Kind.COLD: Color(0.35, 0.55, 1.0), Kind.FIRE: Color(1.0, 0.78, 0.3)},
+	"necropolis": {Kind.MYSTERY: Color(0.32, 0.52, 1.0), Kind.COLD: Color(0.35, 0.55, 1.0), Kind.FIRE: Color(1.0, 0.78, 0.3), Kind.WINDOW: Color(1.0, 0.8, 0.35)},
+	"ossuary": {Kind.MYSTERY: Color(0.3, 0.5, 1.0), Kind.COLD: Color(0.4, 0.55, 1.0), Kind.FIRE: Color(1.0, 0.8, 0.32), Kind.WINDOW: Color(1.0, 0.82, 0.38)},
+	"nave": {Kind.MYSTERY: Color(0.3, 0.95, 0.85), Kind.COLD: Color(0.35, 0.8, 0.95)},
+	"thornwood": {Kind.MYSTERY: Color(0.66, 0.38, 1.0), Kind.COLD: Color(0.55, 0.4, 1.0)},                                          # amethyst
+	"henge": {Kind.MYSTERY: Color(0.9, 0.3, 0.25), Kind.COLD: Color(0.85, 0.3, 0.4), Kind.FIRE: Color(1.0, 0.36, 0.12)},                # ember red
+	"glade": {Kind.MYSTERY: Color(0.3, 0.95, 0.88), Kind.COLD: Color(0.35, 0.9, 0.85)},
+	"orchard": {Kind.MYSTERY: Color(0.95, 0.55, 0.85), Kind.COLD: Color(0.85, 0.6, 0.95)},
+	"downs": {Kind.MYSTERY: Color(0.78, 0.88, 1.0), Kind.COLD: Color(0.72, 0.84, 1.0)},                                             # cold silver at the stones
+	"cairns": {Kind.MYSTERY: Color(0.78, 0.88, 1.0), Kind.COLD: Color(0.72, 0.84, 1.0)},
+	"plinth": {Kind.MYSTERY: Color(0.78, 0.88, 1.0), Kind.COLD: Color(0.72, 0.84, 1.0)},
+	"moor": {Kind.MYSTERY: Color(1.0, 0.78, 0.25), Kind.COLD: Color(0.85, 0.7, 1.0)},
+	"foundry": {Kind.FIRE: Color(1.0, 0.48, 0.07), Kind.WINDOW: Color(1.0, 0.58, 0.12), Kind.MYSTERY: Color(1.0, 0.8, 0.14), Kind.COLD: Color(1.0, 0.45, 0.2)},   # sulphur-orange
+	"rift": {Kind.FIRE: Color(1.0, 0.44, 0.06), Kind.MYSTERY: Color(1.0, 0.78, 0.12), Kind.COLD: Color(1.0, 0.42, 0.18)},
+}
+const BIOME_LIGHT := {
+	"fen": {Kind.MYSTERY: Color(0.35, 1.0, 0.45), Kind.COLD: Color(0.3, 0.92, 0.65)},
+	"ash": {Kind.FIRE: Color(1.0, 0.46, 0.08), Kind.MYSTERY: Color(1.0, 0.78, 0.14), Kind.COLD: Color(1.0, 0.45, 0.2)},
+	"oldforest": {Kind.MYSTERY: Color(0.62, 0.4, 1.0), Kind.COLD: Color(0.5, 0.45, 1.0)},
+	"ruin": {Kind.MYSTERY: Color(0.35, 0.55, 1.0), Kind.COLD: Color(0.4, 0.6, 1.0)},
+	"glade": {Kind.MYSTERY: Color(0.3, 0.95, 0.88)},
+	"crag": {Kind.MYSTERY: Color(0.6, 0.8, 1.0), Kind.COLD: Color(0.65, 0.82, 1.0)},
+}
+
+
+static func _region_colour(p: Vector3, k: int) -> Color:
+	var r := RealmLayout.region_at(p.x, p.z)
+	if not r.is_empty():
+		var row: Dictionary = REGION_LIGHT.get(String(r.get("id", "")), {})
+		if row.has(k):
+			return row[k]
+		var b: Dictionary = BIOME_LIGHT.get(String(r.get("biome", "")), {})
+		if b.has(k):
+			return b[k]
+	return colour(k)
+
+
+## Row `i`'s light colour: its kind's colour in its region's palette, looked up once per row (not per frame).
+static func row_colour(i: int) -> Color:
+	var c: Color = tinted[i]
+	if c.a <= 0.0:
+		c = _region_colour(pos[i], int(kind[i]))
+		c.a = 1.0
+		tinted[i] = c
+	return c
