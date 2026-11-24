@@ -6,7 +6,7 @@ extends RefCounted
 ##         slower in the pool above a weir, a fast tumble at each weir's drop and for ~12 m below it (RIVER_STEPS)
 ##   A     the river's weight: 1 on the line, 0 beyond ~1.2 half-widths (the shader fades flow, foam streaks and eddies by it)
 ## Cell 3 m, bilinear. The bake is ~15k nearest-point reads (blocks far from the river are skipped by one coarse read) and the width
-## probes read RealmLand.in_water, so it must run after the pool grid is set. No class_name: preload by path. Nothing per frame:
+## probes read RealmLand.in_water (loaded by path), so it must run after the pool grid is set. No class_name: preload by path. Nothing per frame:
 ## everything else is shader maths. The tier (LightingQuality.water_q) is a uniform, refreshed when Settings changes.
 
 const CELL := 3.0
@@ -92,10 +92,11 @@ static func _width(s: float) -> float:
 	var c := _pt(s)
 	var t := (_pt(s + 4.0) - _pt(s - 4.0)).normalized()
 	var perp := Vector2(-t.y, t.x)
+	var land: GDScript = load("res://core/world/realm/realm_land.gd")      # (by path: realm_land preloads this file)
 	var w := 0.0
 	for side: float in [-1.0, 1.0]:
 		var k := 0.0
-		while k < 22.0 and RealmLand.in_water(c.x + perp.x * side * k, c.y + perp.y * side * k):
+		while k < 22.0 and land.in_water(c.x + perp.x * side * k, c.y + perp.y * side * k):
 			k += 1.5
 		w += k
 	return maxf(w, 3.0)
