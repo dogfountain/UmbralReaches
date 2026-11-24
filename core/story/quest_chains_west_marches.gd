@@ -35,7 +35,7 @@ const QUESTS := {
 		"text": "The Marches' war-band never stood down, and nobody at Weirford has seen the Lines in nine years. Cassel will not send four men to count them. He will send a lamp: carried to the top of the siege tower and left burning, so that whatever is out there knows it is being watched. The Gate-Breaker walks the outer earthwork between the lamp and the road home.",
 		"steps": [
 			{"kind": "find", "text": "Take a lit signal lamp from the rack at the Weirford watch post"},
-			{"kind": "carry", "from": "wf_signal_lamp", "to": Vector2(-275.0, 185.5), "r": 7.0, "time": 200.0, "label": "Signal lamp",
+			{"kind": "carry", "from": "wf_signal_lamp", "to": Vector2(-275.0, 185.5), "r": 7.0, "time": 265.0, "label": "Signal lamp",
 				"lost": "The signal lamp has gone out. Cassel's rack has another.",
 				"text": "Carry the signal lamp to the siege tower in the Siege Lines before it dies ({t} s)"},
 			{"kind": "slay", "of": 1, "rares": ["gate_breaker"], "label": "The Gate-Breaker", "at": Vector2(-344.0, 199.5),

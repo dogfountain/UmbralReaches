@@ -185,7 +185,7 @@ const _QUESTS := {
 		"text": "The shrine in the Glimmer Glade was lit from the green's fire, once, coal to coal. Carry one there. Don't dawdle; a coal won't wait for you, and the dark will try to drink it.",
 		"steps": [
 			{"kind": "find", "text": "Take a live coal from the green's fire"},
-			{"kind": "carry", "from": "coal", "to": Vector2(-74.0, -24.5), "r": 5.0, "time": 100.0, "label": "Coal",
+			{"kind": "carry", "from": "coal", "to": Vector2(-74.0, -24.5), "r": 5.0, "time": 220.0, "label": "Coal",
 				"text": "Carry the coal to the shrine brazier in the Glimmer Glade before it dies ({t} s)"},
 			{"kind": "turnin", "who": "fennick", "text": "Tell Old Fennick the shrine has the green's fire"},
 		],
@@ -271,7 +271,7 @@ const _QUESTS := {
 		"text": "Take a coal from my fire, lit with its own heartwood, up the Ring's stair before it dies. Lay it at the head of the stair. If the keeper still stands, it will know us by it and fight you with one hand behind its back. Not out of kindness. Out of manners. If it does not, the Ring will know us anyway.",
 		"steps": [
 			{"kind": "find", "text": "Take a ward-coal from Gammer Ruan's fire"},
-			{"kind": "carry", "from": "coal_ruan", "to": Vector2(-100.0, -45.5), "r": 6.0, "time": 150.0, "label": "Ward-coal",
+			{"kind": "carry", "from": "coal_ruan", "to": Vector2(-100.0, -45.5), "r": 6.0, "time": 210.0, "label": "Ward-coal",
 				"lost": "The ward-coal has gone out. Gammer Ruan's fire has more.",
 				"text": "Carry the ward-coal to the head of the Ring's stair before it dies ({t} s)"},
 			{"kind": "turnin", "who": "ruan", "text": "Tell Gammer Ruan the keeper has its coal"},
@@ -416,7 +416,7 @@ const _QUESTS := {
 		"text": "A graft takes if the stock is warm. Nothing in this orchard's been warm since they burned it. Carry a coal from my fire to the heart of the rows and lay it under the old tree. It's the Kindlers' fire. The orchard was always theirs.",
 		"steps": [
 			{"kind": "find", "text": "Take a coal from Linnet's fire"},
-			{"kind": "carry", "from": "coal_linnet", "to": Vector2(-127.5, 162.0), "r": 5.5, "time": 70.0, "label": "Coal",
+			{"kind": "carry", "from": "coal_linnet", "to": Vector2(-127.5, 162.0), "r": 5.5, "time": 100.0, "label": "Coal",
 				"lost": "The coal has gone out in the ash. Linnet's fire has more.",
 				"text": "Carry the coal to the old tree at the heart of the rows before it dies ({t} s)"},
 			{"kind": "turnin", "who": "linnet", "text": "Tell Linnet the old tree is warm"},

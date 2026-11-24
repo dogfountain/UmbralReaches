@@ -47,7 +47,7 @@ const MOOR_FIRES := {"name": "Fire Down the Moor", "giver": "ysolt", "where": "Y
 	"text": "The faithful crossed this moor by the cairns, and on the worst nights they passed a flame along them, hand to hand, so none of them went in the dark alone. There's nobody to pass it to now. Take it from my fire to the middle cairn, light the next from it, and carry that to the south. One flame, two cairns. Don't let it stop.",
 	"steps": [
 		{"kind": "find", "at": Vector2(196.0, -32.5), "text": "Take a flame from Ysolt's fire"},
-		{"kind": "carry", "from": "moor_flame_fire", "to": Vector2(219.5, -9.5), "r": 5.0, "time": 50.0, "label": "Flame",
+		{"kind": "carry", "from": "moor_flame_fire", "to": Vector2(219.5, -9.5), "r": 5.0, "time": 90.0, "label": "Flame",
 			"lost": "The flame has gone out on the moor. Ysolt's fire has more.",
 			"text": "Carry the flame to the middle cairn before the wind has it ({t} s)"},
 		{"kind": "defend", "at": Vector2(219.5, -8.5), "time": 40.0, "hp": 22.0, "label": "The middle cairn", "noun": "cairn", "prop": "cairn",
@@ -70,7 +70,7 @@ const FOUNDER_POUR := {"name": "The Pour", "giver": "elspeth", "where": "Elspeth
 	"text": "Bronze has a minute. Less, in this cold. It comes off the furnace white and it is a bell if you get it to the mould, and a lump if you don't. I've cast thirty-one bells in these pits and my knees have not been up to the heap since the Night. Take the ladle. Run. Don't slop it; it's the last of the good tin.",
 	"steps": [
 		{"kind": "find", "at": Vector2(195.5, -174.0), "text": "Take the ladle of white bronze from the Founder's furnace"},
-		{"kind": "carry", "from": "pour_ladle", "to": Vector2(203.0, -140.5), "r": 4.0, "time": 35.0, "label": "Bronze",
+		{"kind": "carry", "from": "pour_ladle", "to": Vector2(203.0, -140.5), "r": 4.0, "time": 45.0, "label": "Bronze",
 			"lost": "The bronze has set in the ladle. The furnace has more.",
 			"text": "Run the bronze to the mould on the slag heap before it sets ({t} s)"},
 		{"kind": "turnin", "who": "elspeth", "text": "Tell Elspeth Fane the mould is full"},
@@ -84,7 +84,7 @@ const ORCHARD_STAND := {"name": "The Graft Takes", "giver": "linnet", "where": "
 	"text": "The old tree is warm, and warm is when a graft takes or doesn't. I've cut a scion from the one living bud. Bind it in yourself; my hands shake. Then stay with it. It takes a quarter of an hour in the open, and everything in the rows that smells green will come to see. They're not to touch it.",
 	"steps": [
 		{"kind": "find", "at": Vector2(-153.5, 145.5), "text": "Take the scion Linnet has cut and wrapped"},
-		{"kind": "carry", "from": "scion_linnet", "to": Vector2(-127.5, 162.0), "r": 5.5, "time": 80.0, "label": "Scion",
+		{"kind": "carry", "from": "scion_linnet", "to": Vector2(-127.5, 162.0), "r": 5.5, "time": 120.0, "label": "Scion",
 			"lost": "The scion has dried in your hand. Linnet has cut another.",
 			"text": "Carry the scion to the old tree at the heart of the rows before it dries ({t} s)"},
 		{"kind": "defend", "at": Vector2(-127.5, 162.0), "time": 90.0, "hp": 30.0, "label": "The graft", "noun": "graft", "prop": "bud",
@@ -118,7 +118,7 @@ const MERE_FERRY := {"name": "The Last Crossing", "giver": "cadoc", "where": "Ca
 	"text": "The ferry ran lit, always: a lamp at the bow going over, another at the stern coming back, so the water knew the boat was full. I can't row it, and I won't do it half. Take my lamp to the east landing. Somebody waits there, with another. Walk them back to me along the shore, lit, and don't let the mere have either. The mere has been waiting for a full boat nine winters.",
 	"steps": [
 		{"kind": "find", "at": Vector2(161.5, 131.5), "text": "Take the ferry-lamp from Cadoc's bow-post"},
-		{"kind": "carry", "from": "ferry_lamp_out", "to": Vector2(194.0, 159.5), "r": 6.0, "time": 75.0, "label": "Ferry-lamp",
+		{"kind": "carry", "from": "ferry_lamp_out", "to": Vector2(194.0, 159.5), "r": 6.0, "time": 135.0, "label": "Ferry-lamp",
 			"lost": "The ferry-lamp has guttered in the wet. Cadoc has another.",
 			"text": "Carry the ferry-lamp to the east landing before it gutters ({t} s)"},
 		{"kind": "escort", "at": Vector2(163.0, 130.0), "label": "The passenger", "hp": 22.0,

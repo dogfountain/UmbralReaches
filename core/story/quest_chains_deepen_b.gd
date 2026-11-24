@@ -346,7 +346,7 @@ const SPIRE_COAL := {"name": "The Lamplighters' Coal", "giver": "ardel", "where"
 	"text": "Nine winters the lamp on the Spire has been dark, and every road in the Marches ran toward it once. I kept it. I can't climb it now, and I won't light it for you: the lamp is for whoever carries the fire up. Take a coal from this fire to the Spire's foot before it dies, climb the stair, and put it to the wick. Then stay at the foot a while. The lake road has lanterns, and they answer a lit lamp one at a time, if somebody is there to see.",
 	"steps": [
 		{"kind": "find", "text": "Take a coal from Ardel's fire"},
-		{"kind": "carry", "from": "coal_ardel", "to": Vector2(361.0, -5.5), "r": 7.0, "time": 170.0, "label": "Coal",
+		{"kind": "carry", "from": "coal_ardel", "to": Vector2(361.0, -5.5), "r": 7.0, "time": 255.0, "label": "Coal",
 			"lost": "The coal has gone out on the road. Ardel's fire has more.",
 			"text": "Carry the coal to the foot of the Lamplighters' Spire before it dies ({t} s)"},
 		{"kind": "cond", "cond": "secret:open:spire_lamp", "at": Vector2(361.0, -5.5), "label": "The Spire's lamp", "past": "The Spire's lamp is already lit.",

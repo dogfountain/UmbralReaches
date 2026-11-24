@@ -48,7 +48,7 @@ const QUESTS := {
 		"text": "The first pages of Aud's lamp book are older than the Order's tithe, and they do not count boats. They count the lamps the mere-folk carried up the barrow road to the kings' ridge, one each dusk, for the door that stands open. The Order took the duty from the fishers, and the Night took the Order, and nobody has carried a lamp since. Siany lights thirty at the jetty. She has always wondered who lit the one the book never numbers.",
 		"steps": [
 			{"kind": "find", "text": "Take the oldest lamp from the jetty's end, the one the book calls the king's"},
-			{"kind": "carry", "from": "wr_king_lamp", "to": Vector2(-517.5, 226.5), "r": 10.0, "time": 120.0, "label": "The king's lamp",
+			{"kind": "carry", "from": "wr_king_lamp", "to": Vector2(-517.5, 226.5), "r": 10.0, "time": 185.0, "label": "The king's lamp",
 				"lost": "The lamp gutters on the barrow road and goes out. Siany's jetty has another.",
 				"text": "Carry the lamp up the barrow road to the King's Barrow's open door before it burns down ({t} s)"},
 			{"kind": "place", "text": "Set the lamp on the open door's threshold"},

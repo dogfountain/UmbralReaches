@@ -50,7 +50,7 @@ const QUESTS := {
 		"text": "Bryn did the Lines' iron once, and has never said what for. It was tags: a hundred and two, stamped with a name each, forged before the war-band marched so that nobody would lie in the Lines unnamed. They never went. The tags have hung on the smithy wall nine winters. They want to be at the war-band's grave while the iron still rings.",
 		"steps": [
 			{"kind": "find", "text": "Take the box of iron tags from Bryn's anvil, hot from the quench"},
-			{"kind": "carry", "from": "bryn_tags", "to": Vector2(-279.0, 205.5), "r": 12.0, "time": 55.0, "label": "Iron tags",
+			{"kind": "carry", "from": "bryn_tags", "to": Vector2(-279.0, 205.5), "r": 12.0, "time": 80.0, "label": "Iron tags",
 				"lost": "The tags have gone cold and dull in the box. Bryn will warm them again.",
 				"text": "Carry the tags to the war-band's grave in the Siege Lines while the iron rings ({t} s)"},
 			{"kind": "place", "text": "Set the tags on the war-band's grave"},

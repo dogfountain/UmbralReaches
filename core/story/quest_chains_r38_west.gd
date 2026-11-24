@@ -16,7 +16,7 @@ const QUESTS := {
 		"text": "Somebody leaves a lamp at the mason's grave under the Empty Plinth, trimmed and filled and unlit, and nobody has said who. The mason's cousin cut a line in the Hierarch's palm: the palm was to face down. It has always faced up, and nothing has ever been put in it. The furrow of the haul runs south from the plinth to the hand.",
 		"steps": [
 			{"kind": "find", "text": "Take the lamp left at the mason's grave"},
-			{"kind": "carry", "from": "plinth_lamp", "to": Vector2(-335.0, 246.5), "r": 10.0, "time": 62.0, "label": "The mason's lamp",
+			{"kind": "carry", "from": "plinth_lamp", "to": Vector2(-335.0, 246.5), "r": 10.0, "time": 90.0, "label": "The mason's lamp",
 				"lost": "The lamp has burned down on the road. There is another at the mason's grave.",
 				"text": "Follow the furrow of the haul south, past Weirford, to the Fallen Hierarch's open hand before the lamp burns down ({t} s)"},
 			{"kind": "place", "text": "Set the lamp in the Hierarch's open palm"},

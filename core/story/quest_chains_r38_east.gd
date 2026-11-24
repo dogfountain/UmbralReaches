@@ -36,7 +36,7 @@ const QUESTS := {
 		"text": "Forty pans, Nella says, and one still comes up white. The rest she rakes for the look of it. The good pan wants a seed of last year's salt set in its bed, and a night when nobody walks across it. Somebody always does.",
 		"steps": [
 			{"kind": "find", "text": "Take the block of seed-salt from Nella's heap at Saltmarket's fire"},
-			{"kind": "carry", "from": "pan_seed", "to": Vector2(346.0, 269.5), "r": 8.0, "time": 60.0, "label": "Seed-salt",
+			{"kind": "carry", "from": "pan_seed", "to": Vector2(346.0, 269.5), "r": 8.0, "time": 80.0, "label": "Seed-salt",
 				"lost": "The seed has sweated away in your hands. Nella has cut another.",
 				"text": "Carry the seed-salt down the Brine Road to the last good pan, in the second field, before it sweats away ({t} s)"},
 			{"kind": "defend", "at": Vector2(346.0, 269.5), "time": 70.0, "hp": 24.0, "label": "The last good pan", "noun": "pan", "prop": "mark",
@@ -59,7 +59,7 @@ const QUESTS := {
 			{"kind": "slay", "of": 3, "region": "road", "label": "The road's hollowed", "at": Vector2(225.0, 82.5),
 				"text": "Clear the hollowed off the Pilgrims' Road, so the keg is not taken off you on the way ({n}/{of})"},
 			{"kind": "find", "text": "Take Orrin's sealed keg from his stall"},
-			{"kind": "carry", "from": "salt_barrel", "to": Vector2(-286.0, 86.5), "r": 9.0, "time": 85.0, "label": "Salt keg",
+			{"kind": "carry", "from": "salt_barrel", "to": Vector2(-286.0, 86.5), "r": 9.0, "time": 130.0, "label": "Salt keg",
 				"lost": "The wax has cracked in the cold and the Heron's door is barred. Orrin has sealed another.",
 				"text": "Carry the keg across the whole Marches to the Grey Heron at Weirford, before the Watch bars the door ({t} s). A horse would help"},
 			{"kind": "turnin", "who": "dorrit", "text": "Give the keg to Dorrit Marl, at the Grey Heron"},

@@ -68,7 +68,7 @@ const QUESTS := {
 		"text": "Nine winters ago a grey mare came back to Burl's stable with nobody on her and a brass bell on her bridle that was not Burl's, a name cut in the brass. She has stood in the stall since, and every night at the second bell she goes to the door and waits to be let out. Burl does not let her out. He wants the bell taken where she wants to go, and done before dawn, so that he does not have to watch her waiting. A horse would help.",
 		"steps": [
 			{"kind": "find", "text": "Take the halter-bell from the grey mare's bridle, in the stable"},
-			{"kind": "carry", "from": "er_halter", "to": Vector2(490.5, 482.5), "r": 10.0, "time": 150.0, "label": "The halter-bell",
+			{"kind": "carry", "from": "er_halter", "to": Vector2(490.5, 482.5), "r": 10.0, "time": 225.0, "label": "The halter-bell",
 				"lost": "The bell has slipped its strap and lost itself in the heather. Burl has the mare's other halter.",
 				"text": "Carry the bell south by the nave and cairn roads to the foot of the Cairn Tower before the mare gives up waiting ({t} s)"},
 			{"kind": "place", "text": "Hang the bell on the rag-pole at the Cairn Tower's foot"},
