@@ -752,7 +752,7 @@ def thicken(o, t=0.006, sub=2, offset=1.0):
     so = o.modifiers.new("solid", "SOLIDIFY")
     so.thickness = t
     so.offset = offset
-    so.use_even_offset = True
+    so.use_even_offset = False
     sb = o.modifiers.new("sub", "SUBSURF")
     sb.levels = 0
     sb.render_levels = sub

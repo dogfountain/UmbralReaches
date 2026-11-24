@@ -89,6 +89,8 @@ def main():
             stage_anim(ctx)
         elif st == "measure":
             stage_measure(ctx)
+        elif st == "edges":
+            stage_edges(ctx)
         elif st == "posecheck":
             stage_posecheck(ctx)
         elif st == "export":
@@ -97,7 +99,7 @@ def main():
             stage_look(ctx, st)
         elif st != "body":
             raise RuntimeError("unknown stage " + st)
-        if st not in ("review", "export", "measure", "posecheck") and not st.startswith(("look", "bake_gear:")):
+        if st not in ("review", "export", "measure", "posecheck", "edges") and not st.startswith(("look", "bake_gear:")):
             bpy.ops.wm.save_as_mainfile(filepath=ctx.blend)
         print("AAA_BOSS %s %s done" % (boss, st))
 
@@ -246,6 +248,19 @@ def stage_measure(ctx):
         print("AAA_MEASURE height %.3f .. %.3f" % (min(zs), max(zs)))
 
 
+def stage_edges(ctx):
+    """Rest-pose sanity: any edge over 25 cm in a game or source part (a vertex left behind by a transform), per part."""
+    for o in bpy.data.objects:
+        if o.type != "MESH" or not (o.name.startswith("G_") or o.name.startswith(ctx.P + "_")):
+            continue
+        me = o.data
+        long_ = [(me.vertices[e.vertices[0]].co - me.vertices[e.vertices[1]].co).length for e in me.edges]
+        bad = [x for x in long_ if x > 0.25]
+        if bad:
+            print("AAA_EDGES %s: %d edges over 25 cm (longest %.2f m)" % (o.name, len(bad), max(bad)))
+    print("AAA_EDGES checked")
+
+
 def stage_posecheck(ctx):
     """Every game part posed in a few frames of the clips: the farthest any vertex travels from where its own bones would
     carry it rigidly (a vertex bound to a far bone, or split between two that part, shows as a long stretch)."""
@@ -316,7 +331,7 @@ def thicken_game(spec):
         so = gobj.modifiers.new("solid", "SOLIDIFY")
         so.thickness = t
         so.offset = 1.0
-        so.use_even_offset = True
+        so.use_even_offset = False      # (even offset on a torn hem's needle-thin tatters threw spikes a metre long)
         so.use_rim = True
         K._apply_mod(gobj, so)
         gobj["thick"] = 1

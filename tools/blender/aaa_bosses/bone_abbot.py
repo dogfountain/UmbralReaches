@@ -671,9 +671,30 @@ def rig_extras(ctx):
     # the lantern's glass is in the Glow part with the reliquary's: move only its own vertices (those near the lantern)
     glow = bpy.data.objects[P + "_Glow"]
     hang0 = Vector(cz["hang"])
-    for v in glow.data.vertices:
-        if (v.co - (hang0 - Vector((0, 0, 0.2)))).length < 0.2:
-            v.co = Mh @ v.co
+    # the lantern's glass and flame move with it, whole pieces (the reliquary's panes stay)
+    bm = bmesh.new()
+    bm.from_mesh(glow.data)
+    bm.verts.ensure_lookup_table()
+    seen = set()
+    for v0 in bm.verts:
+        if v0.index in seen:
+            continue
+        isl, stack = [], [v0]
+        seen.add(v0.index)
+        while stack:
+            x = stack.pop()
+            isl.append(x)
+            for e in x.link_edges:
+                y = e.other_vert(x)
+                if y.index not in seen:
+                    seen.add(y.index)
+                    stack.append(y)
+        c = sum((x.co for x in isl), Vector()) / len(isl)
+        if (c - (hang0 - Vector((0, 0, 0.2)))).length < 0.3:
+            for x in isl:
+                x.co = Mh @ x.co
+    bm.to_mesh(glow.data)
+    bm.free()
     glow.data.update()
     hang = Mh @ hang0
     staff_dir = (Mh.to_3x3() @ Vector((0, 0, 1))).normalized()
