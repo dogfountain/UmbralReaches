@@ -168,7 +168,9 @@ func _physics_process(_d: float) -> void:
 				var ph: Variant = _boss.get("phase")
 				var lbl := String(_boss.get_meta(&"phase_label", ""))
 				var warded := _boss is Enemy and BossKit.is_warded(_boss as Enemy)
-				if _bar_name:
+				# the name's colour only when the ward changes (leak audit: an override every frame of the fight)
+				if _bar_name and int(get_meta(&"_ward_col", -1)) != int(warded):
+					set_meta(&"_ward_col", int(warded))
 					_bar_name.add_theme_color_override("font_color", Color(0.7, 0.8, 1.0) if warded else Color(0.92, 0.84, 1.0))
 				if warded != bool(get_meta(&"_shown_ward", false)) and _bar_name:
 					set_meta(&"_shown_ward", warded)
@@ -585,6 +587,7 @@ func _show_bar() -> void:
 	_bar_name.text = title.to_upper()
 	_bar_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_bar_name.add_theme_color_override("font_color", Color(0.92, 0.84, 1.0))
+	set_meta(&"_ward_col", 0)                       # a new bar starts unwarded in colour
 	_bar_name.add_theme_font_size_override("font_size", 22)
 	box.add_child(_bar_name)
 	_bar = BossBar.new()
