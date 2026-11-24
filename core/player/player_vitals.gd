@@ -267,11 +267,11 @@ func take_wound(amount: float, from_pos := Vector3.INF) -> void:
 		return
 	if player._book != null:
 		player._book.on_hurt(whole)                    # r33: a hard blow interrupts a cast, a light one pushes it back
-	player.camera_ctl.kick(clampf(amount / 30.0, 0.3, 1.0))
+	ImpactFeel.wound(player, amount, from_pos)       # r38: the view is struck along the blow, the pad shudders
 	if amount >= 24.0:
-		# a heavy blow lands on the wanderer too: the world catches for a beat and the body is shoved off the hit (a mite's
-		# nibble and a crozier felt the same before)
-		player.hitstop(0.05 + clampf((amount - 24.0) / 160.0, 0.0, 0.05), 0.2)
+		# a heavy blow lands on the wanderer too: the world catches for a beat (an eased dip, r38) and the body is shoved
+		# off the hit (a mite's nibble and a crozier felt the same before)
+		TimeSlow.request_eased(player.get_tree(), lerpf(1.0, 0.18, minf(Settings.impact_scale, 1.0)), 0.1 + clampf((amount - 24.0) / 160.0, 0.0, 0.05))
 		if from_pos != Vector3.INF:
 			var away := player.global_position - from_pos
 			away.y = 0.0
