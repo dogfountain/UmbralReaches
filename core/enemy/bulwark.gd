@@ -52,7 +52,8 @@ func _build() -> void:
 	if not aaa:
 		set_flesh(KinLook.dress(self, "bulwark"))
 	else:
-		AaaGrip.fit(_rig, "Left", "")              # the left fist closed on the shield's grip bar
+		# the left fist closed on the shield's grip bar; the shield kept off the helm when a clip swings it in
+		AaaGrip.fit(_rig, "Left", "Prop_shield", {"upright": 0.0, "keep_off": "Head"})
 	if _rig:
 		_shield = _rig.find_child("Kin_shield_*", true, false) as MeshInstance3D
 

@@ -20,15 +20,16 @@ for _s in ("l", "r"):
                     f"legs/{_s}-upperleg-muscle-incr": 0.6, f"arms/{_s}-upperarm-shoulder-muscle-incr": 0.8})
 STARVE = 0.15
 SKIN = 1.3
-SKIN_TONE = ((0.085, 0.085, 0.095), (0.23, 0.225, 0.23))
+SKIN_TONE = ((0.065, 0.065, 0.072), (0.18, 0.175, 0.18))
 extra = None
 GLOW = (1.0, 0.45, 0.12)
 BODY_TEX = 2048
 GEAR_TEX = 2048
 IRON = ((0.05, 0.05, 0.055), (0.24, 0.23, 0.22))
 TABARD = ((0.06, 0.035, 0.03), (0.22, 0.12, 0.08))
+TREWS = ((0.035, 0.032, 0.03), (0.13, 0.115, 0.1))
 MATERIALS = {"Belt": "leather", "Claws": "claw", "Cudgel": "wood"}
-RATIOS = {"Body": 0.3, "Helm": 0.3, "Armour": 0.75, "Tabard": 0.5, "Belt": 0.5, "Cudgel": 0.6, "Shield": 1.0,
+RATIOS = {"Body": 0.26, "Trews": 0.5, "Boots": 0.45, "Sabatons": 0.7, "Helm": 0.3, "Armour": 0.7, "Tabard": 0.5, "Belt": 0.5, "Cudgel": 0.6, "Shield": 1.0,
           "Eyes": 0.45}
 NODE_NAMES = {"Shield": "Kin_shield_hand_l"}
 # the review turntable stands it in its guard (the soldier clips' idle, the left fist closed on the shield's grip): at rest
@@ -117,6 +118,27 @@ def gear(K, P):
     K.relax_edges(P + "_Tabard")
     M.assign(bpy.data.objects[P + "_Tabard"], "worn_cloth", TABARD)
     K.torso_band(P + "_Belt", P, waist - 0.005, waist + 0.005, turns=1.05, width=0.06, slack=0.03, sag=0.0, seed=2.0)
+    # under the plate: quilted trousers (chausses) down to the boots, and boots of hard leather with sabatons over them
+    tr = [K.sleeve(P + "_Tr" + s, P, s, reach=0.92, slack=0.012, flare=0.012, sag=0.0, tear=0.0, chain=("upper-leg", "knee", "ankle"),
+                   thickness=0.004) for s in ("l", "r")]
+    K.join(P + "_Trews", tr)
+    M.assign(bpy.data.objects[P + "_Trews"], "worn_cloth", TREWS)
+    boots, sab = [], []
+    for sd in ("l", "r"):
+        an, f1 = J[sd + "-ankle"], J[sd + "-foot-1"]
+        fc = (an + f1) / 2
+        boots.append(K.hard_plate(P + "_Bo" + sd, P, fc, 0.2, offset=0.009, thickness=0.005, bevel=0.002, smooth=4,
+                                  keep=lambda c, a=an: c.z < a.z + 0.1))
+        sab.append(K.hard_plate(P + "_Sa" + sd, P, f1 + Vector((0, 0, 0.02)), 0.09, offset=0.02, thickness=0.006, smooth=8,
+                                falloff=2.0, keep=lambda c, a=an: c.z > 0.03 and c.y < a.y - 0.02))
+    for o in boots + sab:
+        K.relax_edges(o.name, passes=10, factor=0.6)
+    K.join(P + "_Boots", boots)
+    M.assign(bpy.data.objects[P + "_Boots"], "leather", ((0.04, 0.03, 0.022), (0.16, 0.11, 0.075)))
+    bpy.data.objects[P + "_Boots"].modifiers["solid"].offset = -1.0
+    K.join(P + "_Sabatons", sab)
+    M.assign(bpy.data.objects[P + "_Sabatons"], "forged", IRON)
+    bpy.data.objects[P + "_Sabatons"].modifiers["solid"].offset = -1.0
     # the cudgel in the right fist, along the thumb's way
     palm = (J["r-hand"] + J["r-finger-3-1"]) / 2
     hd = (J["r-finger-3-1"] - J["r-hand"]).normalized()
@@ -130,7 +152,7 @@ def gear(K, P):
         K._cyl(bm, c0 - th * 0.015, c0 + th * 0.015, 0.032, 0.032, 10)
     bm.to_mesh(bpy.data.objects[P + "_Cudgel"].data)
     bm.free()
-    return [P + "_Tabard", P + "_Belt", P + "_Armour"], {}
+    return [P + "_Tabard", P + "_Belt", P + "_Armour", P + "_Trews", P + "_Boots", P + "_Sabatons"], {}
 
 
 def _shield(K, P):
