@@ -1,0 +1,165 @@
+"""Build one AAA boss from its spec (tools/blender/aaa_bosses/<boss>.py) with the cast's kit (tools/blender/aaa/live_kit.py)
+and the boss kit (tools/blender/aaa/boss_lib.py, boss_anim.py). One stage a process, under the memory guard:
+
+    AAA_CC0=<folder of CC0 sets> tools/blender/run_guarded.sh blender -b --python tools/blender/aaa_boss.py -- \
+        --boss bone_abbot --stage body
+    stages: body, <the spec's gear stages>, rig, game, bake_body, bake_gear, anim, export, review   (comma-separated ok)
+
+The work file is <AAA_SCRATCH>/aaa_blend/<boss>.blend (not committed: rebuilt from the scripts); bakes go to --tex
+(default <AAA_SCRATCH>/aaa_tex), finished textures to art/models/bosses/<boss>/ (JPEG albedo/ORM/emission, PNG normal) and the GLB to
+art/models/bosses/vb_<glb>.glb (geometry, skin, the clips; materials by name only: core/enemy/clip_rig.gd dresses them).
+Review renders go to --shots (default a scratch folder), never into the repo.
+"""
+import importlib
+import json
+import os
+import shutil
+import sys
+
+import bpy
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
+sys.path.insert(0, HERE)
+sys.path.insert(0, os.path.join(HERE, "aaa_bosses"))
+from aaa import anim_lib as L  # noqa: E402
+from aaa import boss_anim as BA  # noqa: E402
+from aaa import boss_lib as B  # noqa: E402
+from aaa import live_kit as K  # noqa: E402
+
+
+def _args():
+    a = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    o = {"stage": "body"}
+    for i, x in enumerate(a):
+        if x.startswith("--") and i + 1 < len(a):
+            o[x[2:]] = a[i + 1]
+    return o
+
+
+class Ctx:
+    pass
+
+
+def main():
+    o = _args()
+    boss = o["boss"]
+    spec = importlib.import_module(boss)
+    P = spec.PREFIX
+    scratch = os.environ.get("AAA_SCRATCH", "/tmp")
+    ctx = Ctx()
+    ctx.boss, ctx.spec, ctx.P, ctx.B, ctx.K, ctx.L, ctx.BA = boss, spec, P, B, K, L, BA
+    ctx.blend = o.get("blend", os.path.join(scratch, "aaa_blend", "%s.blend" % boss))
+    os.makedirs(os.path.dirname(ctx.blend), exist_ok=True)
+    ctx.tex = o.get("tex", os.path.join(scratch, "aaa_tex", boss))
+    ctx.shots = o.get("shots", os.path.join(scratch, "aaa_shots", boss))
+    ctx.final = os.path.join(ROOT, "art", "models", "bosses", boss)
+    ctx.out = o.get("out", os.path.join(ROOT, "art", "models", "bosses", spec.GLB))
+    os.makedirs(ctx.tex, exist_ok=True)
+    os.makedirs(ctx.shots, exist_ok=True)
+    for st in o["stage"].split(","):
+        if st == "body":
+            bpy.ops.wm.read_factory_settings(use_empty=True)
+            spec.build_body(ctx)
+        else:
+            bpy.ops.wm.open_mainfile(filepath=ctx.blend)
+        fn = getattr(spec, "stage_" + st, None)
+        if fn is not None:
+            fn(ctx)
+        elif st == "rig":
+            stage_rig(ctx)
+        elif st == "game":
+            stage_game(ctx)
+        elif st == "bake_body":
+            stage_bake(ctx, "body")
+        elif st == "bake_gear":
+            stage_bake(ctx, "gear")
+        elif st == "anim":
+            stage_anim(ctx)
+        elif st == "export":
+            stage_export(ctx)
+        elif st != "body":
+            raise RuntimeError("unknown stage " + st)
+        if st not in ("review",) and not st.startswith("look"):
+            bpy.ops.wm.save_as_mainfile(filepath=ctx.blend)
+        print("AAA_BOSS %s %s done" % (boss, st))
+
+
+def stage_rig(ctx):
+    P = ctx.P
+    K.rig(P)
+    ctx.spec.rig_extras(ctx)
+    K.bind(P, [], {})                   # heat weights on the body
+    ctx.spec.bind(ctx)
+
+
+def stage_game(ctx):
+    spec = ctx.spec
+    K.game(ctx.P, spec.RATIOS)
+    for part, t in getattr(spec, "THICK", {}).items():
+        gobj = bpy.data.objects["G_" + part]
+        so = gobj.modifiers.new("solid", "SOLIDIFY")
+        so.thickness = t
+        so.offset = 1.0
+        so.use_even_offset = True
+        K._apply_mod(gobj, so)
+    if hasattr(spec, "post_game"):
+        spec.post_game(ctx)
+    atl = spec.ATLAS
+    for name, (parts, size) in atl.items():
+        if name == "body":
+            continue
+        K.uv_gear(parts)
+    tot = {p: B.tris(bpy.data.objects["G_" + p]) for p in spec.RATIOS}
+    print("AAA_BOSS game tris", json.dumps(tot), "total", sum(tot.values()))
+    bpy.data.scenes[0]["aaa_tris"] = json.dumps(tot)
+
+
+def stage_bake(ctx, which):
+    spec = ctx.spec
+    parts, size = spec.ATLAS[which]
+    pairs = [(spec.SOURCE.get(p, ctx.P + "_" + p), "G_" + p) for p in parts]
+    stem = "%s_%s" % (ctx.boss, which)
+    kw = spec.BAKE.get(which, {}) if hasattr(spec, "BAKE") else {}
+    B.bake(ctx.tex, stem, pairs, size, **kw)
+    B.finish_textures(ctx.tex, stem, jpg=True)
+    os.makedirs(ctx.final, exist_ok=True)
+    for pas in ("albedo", "normal", "orm", "emit"):
+        p = B.tex_path(ctx.tex, stem, pas)
+        if p:
+            shutil.copy(p, os.path.join(ctx.final, os.path.basename(p)))
+
+
+def stage_anim(ctx):
+    arm = bpy.data.objects["UmbralHumanoid"]
+    rig = L.Rig(arm)
+    clips = ctx.spec.clips(ctx, rig)
+    rep = []
+    for clip in clips:
+        rig.clamp = 0.0
+        clip.bake(rig)
+        if rig.clamp > 0.02:
+            print("AAA_BOSS anim %s: ankle out of reach by %.3f m" % (clip.name, rig.clamp))
+    BA.write(rig, clips)
+    for clip in clips:
+        r = BA.analyse(rig, clip, tips=getattr(ctx.spec, "TIPS", ()))
+        rep.append(r)
+        print("AAA_CLIP " + BA.summary(r))
+    with open(os.path.join(ctx.shots, "clips.json"), "w") as fh:
+        json.dump(rep, fh, indent=1)
+    bpy.data.scenes[0]["aaa_clips"] = json.dumps([(c.name, round(c.length, 3), c.meta) for c in clips])
+
+
+def stage_export(ctx):
+    spec = ctx.spec
+    for name, (parts, _) in spec.ATLAS.items():
+        m = bpy.data.materials.get("%s_%s" % (ctx.boss, name)) or bpy.data.materials.new("%s_%s" % (ctx.boss, name))
+        for p in parts:
+            gobj = bpy.data.objects["G_" + p]
+            gobj.data.materials.clear()
+            gobj.data.materials.append(m)
+    B.export(ctx.out, list(spec.RATIOS.keys()), anims=True)
+
+
+if __name__ == "__main__":
+    main()
