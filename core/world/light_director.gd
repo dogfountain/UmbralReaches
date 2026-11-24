@@ -26,6 +26,7 @@ extends Node
 ##   6 MOON global: `moon_dir_w` (toward the moon, world) for the characters' moon-side rim, set when it moves.
 ## Attached by world/main.gd. Load by path (no class_name). `--no-light-director` to A/B.
 
+const TickPhase := preload("res://core/util/tick_phase.gd")
 const BUDGET := [14, 24, 36]                ## local lights kept lit, by Settings.detail
 const BUDGETED := [&"lamp", &"shaft", &"fill", &"hero_fill", &"glimmer", &"beacon", &"realm", &"river"]
 const PRIORITY := {&"beacon": 0.6, &"shaft": 0.9, &"lamp": 1.0, &"hero_fill": 1.0, &"realm": 1.0, &"fill": 1.15,
@@ -82,6 +83,7 @@ static func attach(root: Node) -> void:
 
 
 func _ready() -> void:
+	_t = TickPhase.first(self, TICK)
 	get_tree().node_added.connect(_on_added)
 	for n in get_tree().root.find_children("*", "Light3D", true, false):
 		_on_added(n)
@@ -138,7 +140,7 @@ func _process(dt: float) -> void:
 	var at := cam.global_position
 	_t -= dt
 	if _t <= 0.0 and _sweep < 0:
-		_t = TICK
+		_t = TickPhase.next(_t, TICK)
 		_sweep = 0
 		_cand.clear()
 	if _sweep >= 0:

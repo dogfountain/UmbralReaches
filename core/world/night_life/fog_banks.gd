@@ -43,6 +43,7 @@ static var _tex: ImageTexture
 
 func _ready() -> void:
 	_near_t = TickPhase.first(self, 0.5)
+	_tick = TickPhase.first(self, 0.05)
 	top_level = true
 	global_transform = Transform3D.IDENTITY
 	var rng := RandomNumberGenerator.new()
@@ -112,7 +113,7 @@ func _process(delta: float) -> void:
 	_tick -= delta
 	if _tick > 0.0:
 		return
-	_tick = 0.05
+	_tick = TickPhase.next(_tick, 0.05)
 	# every bank lies within HALF of the wanderer and reaches half its size (at most 27.5 m): only rows that near can stain
 	# one. Gathered twice a second; the stain loop then reads a few rows, not the whole registry 160 times a second
 	# (Living Night costs, 21 Nov)

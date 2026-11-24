@@ -13,6 +13,7 @@ extends Node
 ##   the moon returning over 20 s, the sky's colour with it, a toast.
 ## Held while a boss is engaged (the fight is its own moment), and not played at all with the Living Night off.
 
+const TickPhase := preload("res://core/util/tick_phase.gd")
 const Reg := preload("res://core/world/night_life/night_registry.gd")
 
 const ECLIPSE_AT := 0.5
@@ -40,6 +41,7 @@ var _told := 0                            ## toasts given: 1 warning, 2 totality
 
 
 func _ready() -> void:
+	_tick = TickPhase.first(self, 0.1)
 	Events.boss_engaged.connect(func(_b: Node, _t2: String) -> void: _boss = true)
 	Events.boss_slain.connect(func(_id: String) -> void: _boss = false)
 	Events.respawned.connect(func(_at: Vector3) -> void: _boss = false)
@@ -59,7 +61,7 @@ func _process(delta: float) -> void:
 	_tick -= delta
 	if _tick > 0.0:
 		return
-	_tick = 0.1
+	_tick = TickPhase.next(_tick, 0.1)
 	_apply()
 
 

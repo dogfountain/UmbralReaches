@@ -19,6 +19,7 @@ extends Node
 ##     identity and nothing changes. Environment terms are applied as offsets (what was added is taken off again), as Weather does.
 ## Load by path (no class_name).
 
+const TickPhase := preload("res://core/util/tick_phase.gd")
 const Reg := preload("res://core/world/night_life/night_registry.gd")
 const WxState := preload("res://core/weather/wx_state.gd")
 const CanopyShader := preload("res://core/world/canopy_haze.gdshader")
@@ -86,6 +87,7 @@ var cloud_dir := Vector2(0.8, 0.6)
 
 func _ready() -> void:
 	name = "NightAir"
+	_t = TickPhase.first(self, 0.5)
 	get_tree().node_added.connect(_on_added)
 	for n in get_tree().root.find_children("*", "CollisionShape3D", true, false):
 		_on_added(n)
@@ -185,14 +187,15 @@ func _process(dt: float) -> void:
 		_player = get_tree().get_first_node_in_group(Groups.PLAYER) as Node3D
 	var at := cam.global_position
 	_t -= dt
-	if _t <= 0.0:
-		_t = 0.5
+	var ticked := _t <= 0.0
+	if ticked:
+		_t = TickPhase.next(_t, 0.5)
 		var tn := _trees_near(at)
 		_forest_goal = clampf(tn / FOREST_FULL, 0.0, 1.0) * (1.0 - Reg.indoor)
 		if _log:
 			print("NIGHTAIR trees %.0f forest %.2f haze %.4f cells %d" % [tn, _forest, _haze_mat.get_shader_parameter("density"), _grid.size()])
 	_forest = move_toward(_forest, _forest_goal, dt * 0.35)
-	if _t == 0.5:
+	if ticked:
 		var cards := LightingQuality.tier() == 0 or not Settings.fog_enabled
 		if cards != _cards_on:
 			_cards_on = cards                    # (a preset change: the group is looked up only then)

@@ -5,6 +5,7 @@ extends Node3D
 ## eases its energy up on a new row and down when it is let go (never a pop). Class "player_orb": outside the
 ## LightDirector's budget, so the budget of lamps stays as tuned. One node, ten lights, no shadows.
 
+const TickPhase := preload("res://core/util/tick_phase.gd")
 const Reg := preload("res://core/world/night_life/night_registry.gd")
 
 const POOL_N := 7                          ## lights built; Settings.detail lights 3 / 5 / 7 of them (low, medium, high)
@@ -18,7 +19,11 @@ var _t := 0.0
 var _tick := 0.0
 
 
+const ACTIVE := [3, 5, 7]                ## lent lights by Settings.detail (a const: no array built a frame)
+
+
 func _ready() -> void:
+	_tick = TickPhase.first(self, TICK)
 	top_level = true
 	global_transform = Transform3D.IDENTITY
 	for i in POOL_N:
@@ -44,10 +49,10 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	_t += delta
 	var on := Reg.enabled
-	var active: int = [3, 5, 7][clampi(Settings.detail, 0, 2)]
+	var active: int = ACTIVE[clampi(Settings.detail, 0, 2)]
 	_tick -= delta
 	if _tick <= 0.0:
-		_tick = TICK
+		_tick = TickPhase.next(_tick, TICK)
 		if on:
 			_assign(active)
 		else:
