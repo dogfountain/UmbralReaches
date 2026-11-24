@@ -212,9 +212,11 @@ def collider(prefix, on=True):
 
 
 def garment_tube(name, prefix, z_top, z_bottom, flare=0.16, cinch=0.995, segs=72, rings=30, frames=130,
-                 bending=0.08, mass=0.35, tear=1.0, holes=1.0, slit=True, seed=0.0):
+                 bending=0.08, mass=0.35, tear=1.0, holes=1.0, slit=True, seed=0.0, organic=True, subdiv=0):
     """A skirt/kilt/robe/apron: a flared tube pinned at z_top, draped on the body by Blender's cloth sim (self
-    collision), then torn (ragged hem with tatters, worn holes, a slit). tear/holes 0 keep it whole."""
+    collision), then torn (ragged hem with tatters, worn holes, a slit). tear/holes 0 keep it whole. organic (24 Nov):
+    the tears follow a smooth field cut through the faces and are frayed (tear_field), not whole quads deleted;
+    subdiv cuts the cloth finer first."""
     scn = bpy.context.scene
     collider(prefix, True)
     a0, b0, cy0 = _waist(prefix, z_top - 0.01)
@@ -253,7 +255,10 @@ def garment_tube(name, prefix, z_top, z_bottom, flare=0.16, cinch=0.995, segs=72
         scn.frame_set(f)
     _apply_mod(o, cl)
     scn.frame_set(1)
-    if tear > 0 or holes > 0 or slit:
+    if organic and (tear > 0 or holes > 0 or slit):
+        zs = [v.co.z for v in me.vertices]
+        tear_field(o, cloth_field(max(zs), min(zs), 0.0, -0.03, tear, holes, slit, seed), subdiv=subdiv, seed=seed)
+    elif tear > 0 or holes > 0 or slit:
         bm = bmesh.new()
         bm.from_mesh(me)
         zs = [v.co.z for v in bm.verts]
@@ -1041,58 +1046,67 @@ def hood(name, prefix, depth=0.026, peak=0.05, brow=0.05, opening=(0.064, 0.088)
     return o
 
 
-def bandage(name, prefix, limbs=(("elbow", "hand", 0.3, 0.97, 0.032), ("knee", "ankle", 0.4, 0.96, 0.036)), seed=0.0, sides=("l", "r")):
-    """Cloth strips wound round the limbs, overlapping (the pitch under the strip's width), each turn lying over the one
-    before, the strip angled along its helix, its edges frayed, a loose end hanging: (from joint, to joint, t0, t1, width)."""
+def bandage(name, prefix, limbs=(("elbow", "hand", 0.3, 0.97, 0.042), ("knee", "ankle", 0.4, 0.96, 0.046)), seed=0.0, sides=("l", "r"),
+            angle=17.0, passes=2):
+    """Flat cloth strips wound round the limbs the way a bandage is: steep diagonal turns (`angle` degrees off the
+    limb's girth), a second pass back the other way over the first so the strips cross, each pass lying on the one
+    under it, the strip flat against the limb (wider than it is thick, its edges frayed), the start tucked under and
+    a loose end hanging: (from joint, to joint, t0, t1, width)."""
     J = joints_v(prefix)
     P, _ = body_arrays(prefix)
     bm = bmesh.new()
+    tan_a = math.tan(math.radians(angle))
     for s in sides:
         for li, (ja, jb, t0, t1, width) in enumerate(limbs):
             a, c = J[s + "-" + ja], J[s + "-" + jb]
             d = (c - a).normalized()
             L = (c - a).length
             side, up = _frame(d)
-            span = (t1 - t0) * L
-            pitch = width * 0.62
-            turns = span / pitch
-            steps = int(turns * 24)
-            ph = noise.noise(Vector((seed, li, 1.0 if s == "l" else 2.0))) * 3.0
-            prev = None
-            pts = []
-            for i in range(steps + 1):
-                u = i / steps
-                t = t0 + (t1 - t0) * u
-                ang = 2 * math.pi * turns * u + ph
-                r = _limb_r(P, a, c, t) + 0.0035 + 0.0011 * (turns * u) + 0.0012 * noise.noise(Vector((u * 30, li, seed)))
-                rad = side * math.cos(ang) + up * math.sin(ang)
-                pts.append((a + d * (t * L) + rad * r, rad))
-            for i, (ctr, rad) in enumerate(pts):
-                nxt = pts[min(i + 1, len(pts) - 1)][0]
-                prv = pts[max(i - 1, 0)][0]
-                tan = (nxt - prv).normalized()
-                w = tan.cross(rad).normalized()
-                fray = 1.0 - 0.12 * max(0.0, noise.noise(Vector((i * 0.7, li, seed + 3.0))))
-                hw = width * 0.5 * fray
-                ring = [bm.verts.new(ctr - w * hw), bm.verts.new(ctr - w * hw * 0.3 + rad * 0.0012),
-                        bm.verts.new(ctr + w * hw * 0.3 + rad * 0.0012), bm.verts.new(ctr + w * hw)]
-                if prev:
-                    for k in range(3):
-                        bm.faces.new((prev[k], prev[k + 1], ring[k + 1], ring[k]))
-                prev = ring
-            # the loose end: a short tail peeling off the last turn and hanging
-            end, rad = pts[-1]
-            w = (end - pts[-2][0]).normalized().cross(rad).normalized()
-            for k in range(1, 4):
-                q = end + rad * 0.005 * k + Vector((0, 0, -0.016 * k))
-                hw = width * 0.5 * (1 - 0.15 * k)
-                ring = [bm.verts.new(q - w * hw), bm.verts.new(q - w * hw * 0.3), bm.verts.new(q + w * hw * 0.3), bm.verts.new(q + w * hw)]
-                for kk in range(3):
-                    bm.faces.new((prev[kk], prev[kk + 1], ring[kk + 1], ring[kk]))
-                prev = ring
+            for ps in range(passes):
+                sgn = 1 if ps % 2 == 0 else -1
+                r0 = _limb_r(P, a, c, (t0 + t1) / 2)
+                pitch = 2 * math.pi * r0 * tan_a                   # metres along the limb a turn climbs
+                span = (t1 - t0) * L
+                turns = span / pitch
+                steps = max(int(turns * 30), 12)
+                ph = noise.noise(Vector((seed, li, ps + (1.0 if s == "l" else 4.0)))) * 3.0 + ps * 1.3
+                prev = None
+                pts = []
+                for i in range(steps + 1):
+                    u = i / steps
+                    t = (t0 + (t1 - t0) * u) if sgn > 0 else (t1 - (t1 - t0) * u)
+                    ang = sgn * 2 * math.pi * turns * u + ph
+                    r = _limb_r(P, a, c, t) + 0.003 + 0.0022 * ps + 0.0008 * noise.noise(Vector((u * 25, li, seed + ps)))
+                    rad = side * math.cos(ang) + up * math.sin(ang)
+                    pts.append((a + d * (t * L) + rad * r, rad))
+                for i, (ctr, rad) in enumerate(pts):
+                    nxt = pts[min(i + 1, len(pts) - 1)][0]
+                    prv = pts[max(i - 1, 0)][0]
+                    tan = (nxt - prv).normalized()
+                    w = tan.cross(rad).normalized()
+                    hw = width * 0.5
+                    f1 = 0.0025 * noise.noise(Vector((i * 0.9, li + ps, seed + 3.0)))     # frayed edges
+                    f2 = 0.0025 * noise.noise(Vector((i * 0.9, li + ps, seed + 7.0)))
+                    ring = [bm.verts.new(ctr - w * (hw + f1)), bm.verts.new(ctr - w * hw * 0.33 + rad * 0.0008),
+                            bm.verts.new(ctr + w * hw * 0.33 + rad * 0.0008), bm.verts.new(ctr + w * (hw + f2))]
+                    if prev:
+                        for k in range(3):
+                            bm.faces.new((prev[k], prev[k + 1], ring[k + 1], ring[k]))
+                    prev = ring
+                if ps == passes - 1:
+                    # the loose end: a short tail peeling off the last turn and hanging
+                    end, rad = pts[-1]
+                    w = (end - pts[-2][0]).normalized().cross(rad).normalized()
+                    for k in range(1, 4):
+                        q = end + rad * 0.005 * k + Vector((0, 0, -0.018 * k))
+                        hw = width * 0.5 * (1 - 0.18 * k)
+                        ring = [bm.verts.new(q - w * hw), bm.verts.new(q - w * hw * 0.3), bm.verts.new(q + w * hw * 0.3), bm.verts.new(q + w * hw)]
+                        for kk in range(3):
+                            bm.faces.new((prev[kk], prev[kk + 1], ring[kk + 1], ring[kk]))
+                        prev = ring
     o = _obj(name, bm)
     so = o.modifiers.new("solid", "SOLIDIFY")
-    so.thickness = 0.0018
+    so.thickness = 0.0015
     so.offset = 1.0
     return o
 
@@ -1178,6 +1192,7 @@ def fist(prefix, centre, side="Right"):
     bpy.ops.object.mode_set(mode="POSE")
     bpy.ops.pose.armature_apply(selected=False)
     bpy.ops.object.mode_set(mode="OBJECT")
+    bpy.context.scene["aaa_fist"] = True                 # the body's rest is the closed hand now: gear is rebuilt from the body stage
     print("AAA_KIT fist", side, "closed round", tuple(round(x, 3) for x in centre))
 
 
@@ -1211,7 +1226,7 @@ def _tent(prefix, z_top, z_bot, rings, segs, margin, include_arms=True):
 
 
 def drape(name, prefix, z_top, z_bottom, margin=0.015, segs=72, rings=32, frames=110, bending=0.1, mass=0.3,
-          flare=0.0, tear=1.0, holes=0.6, slit=False, seed=0.0, include_arms=True, pin_top=0.012, front=None):
+          flare=0.0, tear=1.0, holes=0.6, slit=False, seed=0.0, include_arms=True, pin_top=0.012, front=None, subdiv=1):
     """Cloth simulated on the body from a tent outside it (_tent): pinned along its top ring, it falls onto the
     shoulders/hips and hangs. flare widens the hem; tear/holes/slit as garment_tube; front (a y offset from the body's
     centre) keeps only the faces in front of it (an apron)."""
@@ -1254,28 +1269,8 @@ def drape(name, prefix, z_top, z_bottom, margin=0.015, segs=72, rings=32, frames
         scn.frame_set(f)
     _apply_mod(o, cl)
     scn.frame_set(1)
-    bm = bmesh.new()
-    bm.from_mesh(me)
-    zs = [v.co.z for v in bm.verts]
-    ztop, zbot = max(zs), min(zs)
-    kill = []
-    for f in bm.faces:
-        c = f.calc_center_median()
-        ang = math.atan2(c.x - cx, -(c.y - cy))
-        hem = zbot + tear * (0.06 + 0.05 * noise.noise(Vector((ang * 2.3, seed, 0))) - 0.03 * abs(math.sin(ang * 7.0 + 1.3)) ** 3)
-        tatter = noise.noise(Vector((ang * 9.0, 3.1 + seed, 0))) > 0.35
-        if front is not None and c.y > cy + front:
-            kill.append(f)
-        elif tear > 0 and c.z < hem and not (tatter and c.z > zbot + 0.005):
-            kill.append(f)
-        elif holes > 0 and c.z < ztop - 0.06 and noise.noise(Vector((ang * 3.0, c.z * 14.0, 7.7 + seed))) > 0.62 - 0.07 * holes:
-            kill.append(f)
-        elif slit and -1.75 < ang < -1.6 and c.z < zbot + 0.25:
-            kill.append(f)
-    bmesh.ops.delete(bm, geom=kill, context="FACES")
-    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
-    bm.to_mesh(me)
-    bm.free()
+    zs = [v.co.z for v in me.vertices]
+    tear_field(o, cloth_field(max(zs), min(zs), cx, cy, tear, holes * 0.8, slit, seed, front=front), subdiv=subdiv, seed=seed)
     for p in me.polygons:
         p.use_smooth = True
     for m in list(o.modifiers):
@@ -1287,6 +1282,116 @@ def drape(name, prefix, z_top, z_bottom, margin=0.015, segs=72, rings=32, frames
     sb = o.modifiers.new("sub", "SUBSURF")
     sb.levels = 1
     sb.render_levels = 2
+    return o
+
+
+def cloth_field(ztop, zbot, cx, cy, tear=1.0, holes=1.0, slit=False, seed=0.0, front=None):
+    """The keep-field of a torn garment (>= 0 keeps): a ragged hem with tongues of tatter hanging lower, a few worn
+    holes (none near the top), a slit, and (front: a y offset from the centre) only the part in front."""
+    def f(p):
+        ang = math.atan2(p.x - cx, -(p.y - cy))
+        out = 1.0
+        if tear > 0:
+            tongue = noise.noise(Vector((ang * 9.0, 3.1 + seed, 0)))
+            hem = zbot + tear * (0.07 + 0.05 * noise.noise(Vector((ang * 2.3, seed, 0))) - 0.035 * abs(math.sin(ang * 7.0 + 1.3)) ** 3)
+            hem -= tear * 0.06 * min(max((tongue - 0.2) / 0.25, 0.0), 1.0)          # tatters hang in tongues
+            hem += 0.008 * noise.noise(Vector((p.x * 60, p.y * 60, p.z * 60 + seed)))   # and the edge is ragged
+            out = min(out, (p.z - max(hem, zbot + 0.004)) * 8.0)
+        if holes > 0:
+            n = noise.noise(Vector((ang * 3.0, p.z * 14.0, 7.7 + seed))) + 0.08 * noise.noise(Vector((p.x * 70, p.y * 70, p.z * 70)))
+            h = (0.7 - 0.06 * holes) - n
+            top = min(max((ztop - 0.07 - p.z) / 0.04, 0.0), 1.0)
+            out = min(out, h + (1.0 - top))
+        if slit:
+            out = min(out, max(abs(ang + 1.675) - 0.06 + 0.02 * (p.z - zbot) * 4, (p.z - (zbot + 0.22)) * 4))
+        if front is not None:
+            out = min(out, (cy + front - p.y) * 10.0)
+        return out
+    return f
+
+
+def tear_field(o, field, subdiv=0, fray=1.0, threads=0.35, seed=0.0):
+    """Tears a cloth mesh along the zero contour of field(p) (>= 0 keeps): faces are cut where the field crosses zero
+    (not deleted whole, so a hole or a hem has the field's own smooth, ragged outline), then the torn edges are frayed:
+    jittered along the cloth, curled a little off it, and some hang loose threads. subdiv cuts the cloth finer first."""
+    me = o.data
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    if subdiv:
+        bmesh.ops.subdivide_edges(bm, edges=bm.edges[:], cuts=subdiv, use_grid_fill=True, smooth=0.0)
+    bm.verts.ensure_lookup_table()
+    F = [field(v.co) for v in bm.verts]
+    out = bmesh.new()
+    vmap, emap = {}, {}
+
+    def nv(v):
+        if v.index not in vmap:
+            vmap[v.index] = out.verts.new(v.co)
+        return vmap[v.index]
+
+    def cross(a, b):
+        key = (min(a.index, b.index), max(a.index, b.index))
+        if key not in emap:
+            fa, fb = F[a.index], F[b.index]
+            emap[key] = out.verts.new(a.co.lerp(b.co, fa / (fa - fb)))
+        return emap[key]
+
+    for f in bm.faces:
+        vs = list(f.verts)
+        fs = [F[v.index] for v in vs]
+        if min(fs) >= 0:
+            poly = [nv(v) for v in vs]
+        elif max(fs) < 0:
+            continue
+        else:
+            poly = []
+            for i in range(len(vs)):
+                a, b = vs[i], vs[(i + 1) % len(vs)]
+                if F[a.index] >= 0:
+                    poly.append(nv(a))
+                if (F[a.index] >= 0) != (F[b.index] >= 0):
+                    poly.append(cross(a, b))
+        if len(poly) >= 3 and len(set(poly)) == len(poly):
+            try:
+                out.faces.new(poly)
+            except ValueError:
+                pass
+    bm.free()
+    bmesh.ops.remove_doubles(out, verts=out.verts[:], dist=1e-5)
+    bmesh.ops.delete(out, geom=[v for v in out.verts if not v.link_faces], context="VERTS")
+    out.normal_update()
+    # fray: the torn edge jittered along the cloth and curled off it; loose threads hang from some of it
+    edge = [v for v in out.verts if v.is_boundary]
+    for v in edge:
+        n = v.normal
+        j = Vector((noise.noise(v.co * 90 + Vector((seed, 0, 0))), noise.noise(v.co * 90 + Vector((0, seed + 5, 0))),
+                    noise.noise(v.co * 90 + Vector((0, 0, seed + 9)))))
+        j -= n * j.dot(n)
+        v.co += j * 0.004 * fray + n * 0.0025 * fray * noise.noise(v.co * 40 + Vector((seed, 2, 0)))
+    if threads > 0:
+        k = 0
+        for e in [e for e in out.edges if e.is_boundary]:
+            k += 1
+            if noise.noise(Vector((k * 0.37, seed, 1.7))) < 0.55 - threads:
+                continue
+            f0 = e.link_faces[0]
+            mid = (e.verts[0].co + e.verts[1].co) / 2
+            out_dir = (mid - f0.calc_center_median())
+            if out_dir.z > -0.3 * out_dir.length:                       # threads hang from the lower edges (hems, holes' bottoms)
+                continue
+            L = 0.012 + 0.025 * abs(noise.noise(Vector((k * 0.91, seed, 4.2))))
+            side = (e.verts[1].co - e.verts[0].co).normalized() * 0.0016
+            pts = [mid, mid + Vector((0, 0, -L * 0.5)) + f0.normal * 0.002, mid + Vector((0, 0, -L)) + f0.normal * 0.004]
+            prev = None
+            for q in pts:
+                ring = (out.verts.new(q - side), out.verts.new(q + side))
+                if prev:
+                    out.faces.new((prev[0], prev[1], ring[1], ring[0]))
+                prev = ring
+    out.to_mesh(me)
+    out.free()
+    for p in me.polygons:
+        p.use_smooth = True
     return o
 
 

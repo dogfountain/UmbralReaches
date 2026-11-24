@@ -58,13 +58,24 @@ def upper(K, P, name, flare=0.05, droop=0.045, off=0.011, sleeve_end=1.9, collar
         D[:, 2] -= droop * w * w
         return D
 
-    def kill(c, Jd):
+    def field(p):
+        # the sleeve's end torn ragged (cut along a smooth field and frayed by the kit, not whole faces dropped)
+        c = np.array(p[:])
         arm, s = side_of(c[None, :], Jd)
-        if arm[0] and s[0] > sleeve_end - 0.2:
-            return tear and noise.noise(Vector((c[0] * 30, c[1] * 30, c[2] * 30 + seed))) > 0.25 + 1.6 * (sleeve_end - s[0])
-        return False
+        if not (tear and arm[0] and s[0] > sleeve_end - 0.25):
+            return 1.0
+        n = noise.noise(Vector((c[0] * 22, c[1] * 22, c[2] * 22 + seed))) + 0.15 * noise.noise(Vector((c[0] * 80, c[1] * 80, c[2] * 80)))
+        return 0.22 + 1.5 * (sleeve_end - s[0]) - n
 
-    o = K.shell(name, P, keep, disp, thickness=0.004, smooth=3, kill=kill, cuts=1)
+    o = K.shell(name, P, keep, disp, thickness=0, smooth=3, sub=0, cuts=1)
+    Jd = K.joints(P)
+    K.tear_field(o, field, seed=seed, threads=0.25)
+    so = o.modifiers.new("solid", "SOLIDIFY")
+    so.thickness = 0.004
+    so.offset = 1.0
+    sb = o.modifiers.new("sub", "SUBSURF")
+    sb.levels = 1
+    sb.render_levels = 2
     K.detail(o, "cloth", seed=seed)
     return o
 

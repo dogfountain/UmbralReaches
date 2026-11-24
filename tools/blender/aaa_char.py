@@ -76,6 +76,8 @@ def main():
         else:
             bpy.ops.wm.open_mainfile(filepath=blend)
         if st == "gear":
+            if bpy.data.scenes[0].get("aaa_fist"):
+                raise RuntimeError("the hand was closed round its prop by an earlier rig stage: rebuild from --stage body")
             cloth, rigid = spec.gear(K, P)
             bpy.data.scenes[0]["aaa_cloth"] = list(cloth)
             bpy.data.scenes[0]["aaa_rigid"] = list(rigid.keys())

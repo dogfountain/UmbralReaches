@@ -116,3 +116,10 @@ the bell's pivot; cinder caster: the ladle). A carried shaft runs along the thum
 soldier clips' raised forearm and curled fist stand it up. The game finds them with Spitter.aaa_point / aaa_xform
 (core/enemy/spitter.gd); the Tollman's bell is exported as the node "Bell" and hung from the fist as its own node so it
 swings.
+
+Torn cloth (24 Nov, lead review): garment_tube and drape tear along a smooth field (live_kit.cloth_field: a ragged hem
+with tongues of tatter, a few worn holes, a slit) cut through the faces by live_kit.tear_field, then fray the torn
+edges (jittered along the cloth, curled off it, loose threads from the lower edges): no square holes. garment_tube's
+`organic=True` is the default (the Wretch's kilt gets it on its next build; `organic=False` is the old per-face tear).
+Bandages are flat strips wound in steep diagonal passes that cross. A rig stage that closes a hand (live_kit.fist) marks
+the .blend: the gear stage then refuses to run until the body stage is run again.
