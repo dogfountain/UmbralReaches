@@ -1,7 +1,7 @@
 extends RefCounted
 ## r30 world-builder pass (docs/critique/r30/world_builder.md), run from RealmAssets.build after the
 ## stamp, the flora and the summit dress:
-##   lanterns()   waystone lanterns along the three spokes (west_way, east_way, fen_descent): warm,
+##   lanterns()   waystone lanterns (Blender: props_w2/way_lanterns.glb) along the three spokes (west_way, east_way, fen_descent): warm,
 ##                small, unshadowed; 0 lamps lit 134 m of east_way and fen_descent at night
 ##   cold_glows() a pale coal glint over every unlit brazier (core/world/realm/unkindled_glow.gd)
 ##   edges()      the world's edges: a band of RockKit cliffs just inside BOUNDS on the open south,
@@ -20,6 +20,11 @@ const Flora := preload("res://core/world/realm/realm_flora.gd")
 const Starlit := preload("res://core/world/realm/rift/starlit_stone.gd")
 const Footing := preload("res://core/world/footing.gd")
 const Signposts := preload("res://core/world/realm/signposts.gd")
+const W2Models := preload("res://core/world/props_w2/w2_models.gd")
+const LANTERN_GLB := "way_lanterns.glb"
+const LANTERN_CELL := 96.0              ## metres: one MultiMesh per variant per cell (culled and faded by cell)
+const LANTERN_NEAR := 70.0              ## the full model to here, its 40% copy (glass and flame still lit) to LANTERN_FAR
+const LANTERN_FAR := 420.0
 
 const LANTERN_PATHS := [
 	"west_way", "east_way", "fen_descent", "oss_lane",      # (oss_lane is the Ossuary's: a lantern at the Pilgrims' Landing)
@@ -59,9 +64,10 @@ static func build(root: Node) -> void:
 
 # --- lanterns ----------------------------------------------------------------------------------
 
+## The lanterns are the Blender family art/models/props_w2/way_lanterns.glb (tools/blender/props_w2/way_lanterns.py: weathered,
+## leaning, broken-glassed, hooded), picked per spot by a hash; drawn as one MultiMesh per variant, level of detail and 96 m
+## cell (a lantern costs no node of its own), their glass and flames lit (w2_glass / w2_glow), one collision body for them all.
 static func lanterns(holder: Node3D, space: PhysicsDirectSpaceState3D) -> int:
-	var k := OssKit.new()
-	k.keep_lanes = false
 	var spots: Array[Vector3] = []
 	var side := 1.0
 	for path: Dictionary in RealmLayout.PATHS:
@@ -93,13 +99,65 @@ static func lanterns(holder: Node3D, space: PhysicsDirectSpaceState3D) -> int:
 						break
 				side = -side
 			walked += seg
-	for p in spots:
-		_lantern(k, holder, p)
 	var host := Node3D.new()
 	host.name = "WayLanterns"
 	holder.add_child(host)
-	k.commit(host, "WayLanternBody")
+	var body := StaticBody3D.new()
+	body.name = "WayLanternBody"
+	body.collision_layer = Layers.WORLD
+	body.collision_mask = 0
+	host.add_child(body)
+	var cells := {}                         # [variant, cell] -> Array[Transform3D]
+	for p in spots:
+		var xf := _lantern(holder, body, p)
+		var key := [_lantern_variant(p), Vector2i(floori(p.x / LANTERN_CELL), floori(p.z / LANTERN_CELL))]
+		if not cells.has(key):
+			cells[key] = []
+		(cells[key] as Array).append(xf)
+	var parts := W2Models.parts(LANTERN_GLB, true)
+	for key: Array in cells:
+		var xfs: Array = cells[key]
+		var cen := Vector3.ZERO
+		for t: Transform3D in xfs:
+			cen += t.origin
+		cen /= float(xfs.size())
+		for part: Dictionary in parts:
+			var nm := String(part.name)
+			if not nm.begins_with(String(key[0])):
+				continue
+			var lod := 1 if nm.contains("_LOD") else 0
+			var mm := MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.mesh = part.mesh
+			mm.instance_count = xfs.size()
+			for i in xfs.size():
+				var t: Transform3D = xfs[i]
+				mm.set_instance_transform(i, Transform3D(t.basis, t.origin - cen) * (part.xf as Transform3D))
+			var mmi := MultiMeshInstance3D.new()
+			mmi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+			mmi.name = "%s_%d_%d%s" % [key[0], (key[1] as Vector2i).x, (key[1] as Vector2i).y, "_far" if lod == 1 else ""]
+			mmi.multimesh = mm
+			mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if lod == 0 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			mmi.visibility_range_begin = 0.0 if lod == 0 else LANTERN_NEAR * 0.92
+			mmi.visibility_range_begin_margin = 0.0 if lod == 0 else LANTERN_NEAR * 0.08
+			mmi.visibility_range_end = LANTERN_NEAR if lod == 0 else LANTERN_FAR
+			mmi.visibility_range_end_margin = LANTERN_NEAR * 0.08 if lod == 0 else 20.0
+			mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+			host.add_child(mmi)
+			mmi.global_position = cen
 	return spots.size()
+
+
+## Which of the family stands at `p`: A weathered (most), B leaning, C broken glass, D hooded (a hash of the spot).
+static func _lantern_variant(p: Vector3) -> String:
+	var h := fposmod(sin(p.x * 12.9898 + p.z * 78.233) * 43758.5453, 1.0)
+	if h < 0.46:
+		return "LanternA"
+	if h < 0.64:
+		return "LanternB"
+	if h < 0.8:
+		return "LanternC"
+	return "LanternD"
 
 
 static func _lantern_ok(holder: Node3D, q: Vector2) -> bool:
@@ -114,25 +172,17 @@ static func _lantern_ok(holder: Node3D, q: Vector2) -> bool:
 	return true
 
 
-static func _lantern(k: OssKit, holder: Node3D, p: Vector3) -> void:
+## One lantern's place: its turn, its collision (the plinth and the shaft, solid) and its light. Returns its transform.
+static func _lantern(holder: Node3D, body: StaticBody3D, p: Vector3) -> Transform3D:
 	var yaw := fposmod(p.x * 1.7 + p.z * 0.9, 0.6) - 0.3     # deterministic, per spot
 	var b := Basis(Vector3.UP, yaw)
-	var b45 := Basis(Vector3.UP, yaw + PI * 0.25)
-	k.box("stone", p + Vector3.UP * 0.2, Vector3(0.55, 0.6, 0.55), b, true, 0.85)       # plinth, set in the ground
-	k.box("stone", p + Vector3.UP * 1.1, Vector3(0.3, 1.4, 0.3), b, true, 0.95)         # the waystone shaft
-	k.box("iron", p + Vector3.UP * 1.84, Vector3(0.36, 0.06, 0.36), b, false)
-	k.box("iron", p + Vector3.UP * 1.9, Vector3(0.28, 0.04, 0.28), b45, false)           # stepped hat
-	# iron cage + hexagonal glass belly (was a glow cube)
-	var lc := p + Vector3.UP * 2.02
-	for sx: float in [-0.09, 0.09]:
-		for sz: float in [-0.09, 0.09]:
-			k.box("iron", lc + b * Vector3(sx, 0.0, sz), Vector3(0.025, 0.3, 0.025), b, false)
-	k.box("iron", lc + Vector3.UP * 0.02, Vector3(0.2, 0.02, 0.02), b, false)
-	k.box("iron", lc + Vector3.UP * 0.02, Vector3(0.02, 0.02, 0.2), b, false)
-	k.box("glow", lc, Vector3(0.14, 0.22, 0.14), b, false, 0.4)
-	k.box("glow", lc, Vector3(0.14, 0.22, 0.14), b45, false, 0.35)
-	k.box("iron", p + Vector3.UP * 2.2, Vector3(0.32, 0.06, 0.32), b, false)
-	k.box("iron", p + Vector3.UP * 2.24, Vector3(0.18, 0.04, 0.18), b45, false)
+	for box: Array in [[Vector3(0.0, 0.05, 0.0), Vector3(0.66, 0.8, 0.66)], [Vector3(0.0, 1.2, 0.0), Vector3(0.36, 1.4, 0.36)]]:
+		var cs := CollisionShape3D.new()
+		var bx := BoxShape3D.new()
+		bx.size = box[1]
+		cs.shape = bx
+		cs.transform = Transform3D(b, p + (box[0] as Vector3))
+		body.add_child(cs)
 	var l := OmniLight3D.new()
 	l.name = "WayLamp"
 	l.light_color = Color(1.0, 0.6, 0.3)
@@ -147,6 +197,7 @@ static func _lantern(k: OssKit, holder: Node3D, p: Vector3) -> void:
 	l.light_volumetric_fog_energy = 0.0           # a mark on the road: it throws no shaft into the fog
 	LightPolicy.apply_illumination(l)
 	l.shadow_enabled = false
+	return Transform3D(b, p)
 
 
 # --- unlit braziers ----------------------------------------------------------------------------
