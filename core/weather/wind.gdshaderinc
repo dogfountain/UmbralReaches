@@ -11,6 +11,8 @@
 // Include with: #include "res://core/weather/wind.gdshaderinc"   (the shader must not declare these names itself)
 // The cost is vertex math only: a few sin and one hash per vertex.
 
+#ifndef UMBRAL_WIND_INC
+#define UMBRAL_WIND_INC
 global uniform vec2 wind_dir;
 global uniform float wind_strength;
 global uniform vec2 wind_gust;
@@ -53,3 +55,4 @@ vec3 wx_tree(vec3 wp, vec3 org, float t) {
 		* (1.0 + wind_turbulence * 0.8);
 	return off;
 }
+#endif

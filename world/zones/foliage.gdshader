@@ -7,6 +7,7 @@ render_mode cull_disabled, diffuse_burley, specular_disabled, world_vertex_coord
 
 global uniform vec3 push_pos;
 #include "res://core/weather/wind.gdshaderinc"
+#include "res://core/world/reactive/trample.gdshaderinc"
 
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic;
 uniform vec3 tint : source_color = vec3(1.0);
@@ -18,6 +19,7 @@ uniform float wave_speed = 2.6;        // metres/second the wave travels along w
 uniform float wave_amount = 0.55;      // 0..1: how much sway is the big coordinated wave vs. local jitter
 uniform float push_radius = 1.6;
 uniform float push_strength = 0.85;
+uniform float trample_lean = 0.6;      // metres a card's top leans along the trodden way where the trample field says so (core/world/reactive)
 uniform float backlight = 0.45;
 uniform float rim_strength = 0.15;
 uniform vec3 rim_color = vec3(0.45, 0.75, 1.0);
@@ -67,6 +69,10 @@ void vertex() {
 		float fall = pow(1.0 - dist / push_radius, 2.0);
 		offset += vec3(to_blade.x, 0.0, to_blade.y) / dist * fall * push_strength * sway;
 	}
+
+	// the trample field: where something walked a moment ago the grass still leans away and lies a little flatter, then springs back
+	vec3 tr = trample_at(wpos.xz, CAMERA_POSITION_WORLD);
+	offset += vec3(tr.x * trample_lean, -tr.z * 0.3, tr.y * trample_lean) * sway;
 
 	VERTEX += offset;
 }

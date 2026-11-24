@@ -1,0 +1,287 @@
+extends Node
+## The Realm answers the wanderer (Luke, 24 Nov: "grass and bushes that bend as you pass, footprints and trails in mud, snow and
+## ash, water that ripples where you wade, cloth and banners in the wind"). One coordinator, camera-local and pooled:
+##   pushers   the wanderer (or the horse he rides), other horses and the nearest foes: up to 16 "slots" kept near the camera.
+##   grass     each slot stamps the trample field (trample_sim.gd) every frame with the segment it moved along; the grass and
+##             bush shaders read it and lean away, then spring back (docs/world_aaa/reactive_world.md).
+##   prints    a slot that has walked a stride lays a footprint or hoofprint in the ground under it (footprints.gd) and, at
+##             speed, kicks up dust, ash, salt or mud spray.
+##   water     a slot wading or landing in water adds rings (ripples.gd) and a splash; the Hollow Fen's water shader reads them.
+##   wind      reads the weather agent's `wind_dir` global into Sway.wind_yaw, so flags stream downwind (cloth shaders read the
+##             globals wind_dir / wind_strength themselves).
+## Cost: a few array writes a frame per slot (no allocation but a 3 Hz refresh of the slot list), one 96/128 px ping-pong pass,
+## two 128-quad pools. Tiers: ReactiveQuality. `--no-reactive` leaves it all out. Load by path (no class_name); world/main.gd attaches.
+
+const RL := preload("res://core/world/realm/realm_land.gd")
+const TrampleScript := preload("res://core/world/reactive/trample_sim.gd")
+const FootprintsScript := preload("res://core/world/reactive/footprints.gd")
+const RipplesScript := preload("res://core/world/reactive/ripples.gd")
+
+const MAXN := 16
+enum { PLAYER, HORSE, FOE }
+const RADIUS := [1.25, 1.9, 1.0]               ## m: how far a pusher's push reaches
+const LEAN := [0.9, 1.0, 0.8]                  ## how hard (1 = a full lean)
+const FLATTEN := [0.45, 0.8, 0.4]              ## how much it treads the grass down
+const REFRESH := 0.33                          ## s between looks for who is near
+const WIND_EVERY := 0.1
+
+var sim: TrampleScript
+var prints: FootprintsScript
+var rings: RipplesScript
+var attached := 0                              ## tests
+
+var _t := 0.0
+var _refresh := 0.0
+var _wind_t := 0.0
+var _node: Array[Node3D] = []
+var _kind := PackedByteArray()
+var _last := PackedVector3Array()
+var _acc := PackedFloat32Array()               ## metres walked since the last print
+var _spd := PackedFloat32Array()
+var _rt := PackedFloat32Array()                ## s to this slot's next wading ring
+var _swim := PackedByteArray()                 ## 1 while in water
+var _side := PackedByteArray()
+var _n := 0
+var _wet := 0.0
+var _frost := 0.0
+var _player: Node3D = null
+var _wind_ok := 0
+
+
+static func attach(root: Node) -> void:
+	if root.has_meta(&"reactive_world") or "--no-reactive" in OS.get_cmdline_user_args():
+		return
+	root.set_meta(&"reactive_world", true)
+	var d := (load("res://core/world/reactive/reactive_world.gd") as GDScript).new() as Node
+	d.name = "ReactiveWorld"
+	root.add_child(d)
+
+
+func _ready() -> void:
+	sim = TrampleScript.new()
+	add_child(sim)
+	prints = FootprintsScript.new()
+	add_child(prints)
+	rings = RipplesScript.new()
+	for i in MAXN:
+		_node.append(null)
+	_kind.resize(MAXN)
+	_last.resize(MAXN)
+	_acc.resize(MAXN)
+	_spd.resize(MAXN)
+	_rt.resize(MAXN)
+	_swim.resize(MAXN)
+	_side.resize(MAXN)
+	attached += 1
+
+
+func _exit_tree() -> void:
+	if rings != null:
+		rings.release()
+
+
+func _process(dt: float) -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null or dt <= 0.0:
+		return
+	_t += dt
+	_refresh -= dt
+	if _refresh <= 0.0:
+		_refresh = REFRESH
+		_look(cam.global_position)
+	_wind_t -= dt
+	if _wind_t <= 0.0:
+		_wind_t = WIND_EVERY
+		_wind(WIND_EVERY)
+	_slots(dt, cam.global_position)
+	sim.tick(dt, Vector2(cam.global_position.x, cam.global_position.z))
+	prints.step(dt)
+	rings.step(dt)
+
+
+# --- who is near ------------------------------------------------------------------------------------
+
+func _look(cp: Vector3) -> void:
+	_wet = clampf(float(RenderingServer.global_shader_parameter_get("wetness")), 0.0, 1.0)
+	_frost = clampf(float(RenderingServer.global_shader_parameter_get("frost")), 0.0, 1.0)
+	if _player == null or not is_instance_valid(_player):
+		_player = get_tree().get_first_node_in_group(Groups.PLAYER) as Node3D
+	var want: Array[Node3D] = []
+	var kinds: Array[int] = []
+	var primary: Node3D = _player
+	var rid: Variant = _player.get(&"riding") if _player != null else null
+	if rid is Node3D and is_instance_valid(rid):
+		primary = rid as Node3D
+	if primary != null:
+		want.append(primary)
+		kinds.append(HORSE if primary != _player else PLAYER)
+	var r2 := ReactiveQuality.REACH * ReactiveQuality.REACH
+	var near: Array = []                       # [d2, node, kind]
+	for h in get_tree().get_nodes_in_group(&"horse"):
+		if h != primary and h is Node3D and (h as Node3D).is_inside_tree():
+			var d2 := _d2(h as Node3D, cp)
+			if d2 < r2:
+				near.append([d2, h, HORSE])
+	for e in get_tree().get_nodes_in_group(Groups.ENEMY):
+		if e is Node3D and (e as Node3D).is_inside_tree():
+			var d2 := _d2(e as Node3D, cp)
+			if d2 < r2:
+				near.append([d2, e, FOE])
+	near.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	for a: Array in near:
+		if want.size() >= MAXN:
+			break
+		want.append(a[1] as Node3D)
+		kinds.append(int(a[2]))
+	# keep each node's state when it stays (a stride half walked, a ring due); a new node starts fresh
+	var o_node := _node.duplicate()
+	var o_last := _last.duplicate()
+	var o_acc := _acc.duplicate()
+	var o_spd := _spd.duplicate()
+	var o_rt := _rt.duplicate()
+	var o_swim := _swim.duplicate()
+	var o_side := _side.duplicate()
+	_n = want.size()
+	for i in MAXN:
+		if i >= _n:
+			_node[i] = null
+			sim.prm[i] = Vector4.ZERO
+			continue
+		var nd := want[i]
+		_node[i] = nd
+		_kind[i] = kinds[i]
+		var j := o_node.find(nd)
+		if j >= 0:
+			_last[i] = o_last[j]
+			_acc[i] = o_acc[j]
+			_spd[i] = o_spd[j]
+			_rt[i] = o_rt[j]
+			_swim[i] = o_swim[j]
+			_side[i] = o_side[j]
+		else:
+			_last[i] = nd.global_position
+			_acc[i] = 0.0
+			_spd[i] = 0.0
+			_rt[i] = 0.0
+			_swim[i] = 0
+			_side[i] = 0
+
+
+func _d2(n: Node3D, cp: Vector3) -> float:
+	var p := n.global_position
+	return (p.x - cp.x) * (p.x - cp.x) + (p.z - cp.z) * (p.z - cp.z)
+
+
+# --- every frame ------------------------------------------------------------------------------------
+
+func _slots(dt: float, cp: Vector3) -> void:
+	var stamp_n := ReactiveQuality.trample_stamps()
+	var walk_n := ReactiveQuality.walkers()
+	for i in MAXN:
+		var nd := _node[i]
+		if nd == null:
+			continue
+		if not is_instance_valid(nd) or not nd.is_inside_tree():
+			_node[i] = null
+			sim.prm[i] = Vector4.ZERO
+			continue
+		var k := int(_kind[i])
+		var p := nd.global_position
+		var gy := RL.height_at(p.x, p.z)
+		var air := p.y - gy
+		var last := _last[i]
+		var mx := p.x - last.x
+		var mz := p.z - last.z
+		var d := sqrt(mx * mx + mz * mz)
+		if d > 5.0:
+			d = 0.0
+			last = p
+			mx = 0.0
+			mz = 0.0
+		_last[i] = p
+		_spd[i] = lerpf(_spd[i], d / dt, minf(dt * 8.0, 1.0))
+		var spd := _spd[i]
+		var in_w := RL.in_water(p.x, p.z) and p.y < RL.water_y_at(p.x, p.z) + 0.45
+		var on_land := air > -2.5 and air < 0.9 and not in_w
+		# grass
+		var near_c := (p.x - cp.x) * (p.x - cp.x) + (p.z - cp.z) * (p.z - cp.z) < 28.0 * 28.0      # (past that the field is not read, and its torus would alias)
+		if i < stamp_n and on_land and near_c:
+			sim.seg[i] = Vector4(last.x, last.z, p.x, p.z)
+			sim.prm[i] = Vector4(RADIUS[k], LEAN[k], FLATTEN[k], 0.0)
+		elif i < sim.prm.size():
+			sim.prm[i] = Vector4.ZERO
+		# prints
+		if i < walk_n and on_land and air < 0.4 and air > -0.6 and d > 0.0:
+			_acc[i] += d
+			var stride := (1.05 + 0.07 * minf(spd, 8.0)) if k == PLAYER else ((1.5 + 0.07 * minf(spd, 10.0)) if k == HORSE else 1.1)
+			if _acc[i] >= stride and spd > 0.5:
+				_acc[i] = fmod(_acc[i], stride)
+				_print(i, k, p, Vector2(mx, mz) / d, spd)
+		# water
+		_water(i, k, p, air, in_w, spd, dt)
+
+
+func _print(i: int, k: int, p: Vector3, dir: Vector2, spd: float) -> void:
+	var fwd := Vector3(dir.x, 0.0, dir.y)
+	var right := fwd.cross(Vector3.UP)
+	var yaw := atan2(-dir.x, -dir.y)
+	_side[i] = 1 - _side[i]
+	var s := float(_side[i])
+	var g := 5
+	if k == HORSE:
+		# a pair of hoofprints a stride, the diagonal pair: left fore with right hind
+		var f := 0.38 * (1.0 if s > 0.5 else -1.0)
+		prints.lay(p + right * 0.26 + fwd * f, yaw, 2, _wet, _frost, 1.1)
+		g = prints.lay(p - right * 0.26 - fwd * f, yaw, 2, _wet, _frost, 1.1)
+	else:
+		var off := 0.12 * (1.0 if s > 0.5 else -1.0)
+		g = prints.lay(p + right * off, yaw, 1 if s > 0.5 else 0, _wet, _frost, 1.0 if k == PLAYER else 1.15)
+	var fast := 4.2 if g == 1 else 3.0
+	if k == FOE:
+		fast += 1.0
+	if spd > fast and g != 5:
+		var pk: int = FootprintsScript.puff_for(g, _wet)
+		if pk >= 0:
+			prints.puff(p + Vector3(0, 0.08, 0), pk, (0.3 + 0.05 * minf(spd, 9.0)) * (1.4 if k == HORSE else 1.0), 0.8)
+
+
+func _water(i: int, k: int, p: Vector3, air: float, in_w: bool, spd: float, dt: float) -> void:
+	var was := _swim[i] == 1
+	_swim[i] = 1 if in_w else 0
+	if not in_w:
+		return
+	var wy := RL.water_y_at(p.x, p.z)
+	var big := 1.6 if k == HORSE else (0.85 if k == FOE else 1.0)
+	if not was and (spd > 1.2 or air > 0.3):
+		# going in: a plunge, rings and a spray
+		rings.add(p.x, p.z, 0.075 * big)
+		for j in 3:
+			prints.puff(Vector3(p.x + randf_range(-0.3, 0.3), wy, p.z + randf_range(-0.3, 0.3)), 4, 0.32 * big, 0.55)
+		_rt[i] = 0.3
+		return
+	_rt[i] -= dt
+	if _rt[i] > 0.0:
+		return
+	if spd > 0.5:
+		_rt[i] = clampf(0.5 - spd * 0.045, 0.16, 0.5)
+		rings.add(p.x + randf_range(-0.25, 0.25), p.z + randf_range(-0.25, 0.25), (0.026 + 0.007 * minf(spd, 8.0)) * big)
+		if spd > 3.0:
+			prints.puff(Vector3(p.x, wy, p.z), 4, 0.26 * big, 0.5)
+	else:
+		_rt[i] = 1.4
+		rings.add(p.x, p.z, 0.012 * big)          # standing: a breath of a ring
+
+
+# --- the wind ---------------------------------------------------------------------------------------
+
+## The weather agent owns the wind (shader globals wind_dir, wind_strength, wind_gust, wind_turbulence, set from weather.gd).
+## This only reads wind_dir, to turn flags (Sway.wind_yaw); a global that is not defined (a branch without the weather work) is left alone.
+func _wind(_dt: float) -> void:
+	if _wind_ok == 0:
+		_wind_ok = 1 if &"wind_dir" in RenderingServer.global_shader_parameter_get_list() else -1
+	if _wind_ok < 0:
+		return
+	var v: Variant = RenderingServer.global_shader_parameter_get(&"wind_dir")
+	if v is Vector2 and (v as Vector2).length_squared() > 0.0001:
+		var d := (v as Vector2).normalized()
+		Sway.wind_yaw = atan2(-d.y, d.x)       # (Sway eases a flag's turn: no snap when the wind veers)

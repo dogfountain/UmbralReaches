@@ -12,6 +12,11 @@ render_mode cull_disabled, diffuse_burley, specular_disabled, world_vertex_coord
 
 global uniform vec3 push_pos;
 
+// ---- reactive: trample field (core/world/reactive; separate from the wind block) ----
+#include "res://core/world/reactive/trample.gdshaderinc"
+uniform float trample_lean = 0.55;     // metres a ground card's free end leans along the trodden way
+// ---- end reactive ----
+
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform vec3 tint : source_color = vec3(1.0);
 uniform float alpha_cut = 0.42;
@@ -145,6 +150,10 @@ void vertex() {
 				float f = pow(1.0 - d / push_radius, 2.0);
 				off += vec3(to.x, -0.35 * d, to.y) / d * f * push_strength * w;
 			}
+			// ---- reactive: trample field ----
+			vec3 tr = trample_at(VERTEX.xz, CAMERA_POSITION_WORLD);
+			off += vec3(tr.x * trample_lean, -tr.z * 0.28, tr.y * trample_lean) * w;
+			// ---- end reactive ----
 		}
 		VERTEX += off;
 	}

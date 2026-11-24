@@ -16,6 +16,8 @@ render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_burley, specular_sc
 // Soft shores: alpha ramps over ~0.25 m of water instead of 6 cm, and the shallows go darker
 // (wet peat) before they go clear, so the shore is a dark band rather than a cut line.
 
+#include "res://core/world/reactive/ripples.gdshaderinc"
+
 uniform sampler2D depth_tex : hint_depth_texture, filter_linear;
 uniform sampler2D tint_tex : source_color, filter_linear, repeat_disable, hint_default_white;   // each region's water hue (core/world/realm/water_tint.gd)
 uniform vec4 tint_rect = vec4(0.0, 0.0, 1.0, 1.0);    // x0 z0 width depth of that map
@@ -29,6 +31,7 @@ uniform float sky_strength = 0.5;
 uniform float vortex_path = 1.4;     // the vortex's glint path broken up by the ripples
 uniform float ripple = 0.16;
 uniform float fade_depth = 0.35;
+uniform float wade_gain = 0.7;        // how hard a wader's rings (core/world/reactive/ripples.gd) tip the surface
 uniform float shore_soft = 0.25;     // m of water over which a pool fades in at its shore
 // r34 flora: seen from high above (overviews, the map camera) the pools read as holes: fresnel is ~0
 // looking straight down and the peat colour is near black. Water always mirrors some sky, and more
@@ -80,6 +83,9 @@ void fragment() {
 		float hz = waves(p + vec2(0.0, e), t);
 		n = normalize(vec3(-(hx - h0) / e * ripple * rk, 1.0, -(hz - h0) / e * ripple * rk));
 	}
+	// rings from whoever wades or lands in the water (up to 16 live, analytic: sharp at any range, nothing when none)
+	vec3 wade = ripple_n > 0.5 ? ripple_at(p) : vec3(0.0);
+	n = normalize(n + vec3(-wade.x, 0.0, -wade.y) * wade_gain);
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 
 	float depth = texture(depth_tex, SCREEN_UV).r;
@@ -105,7 +111,8 @@ void fragment() {
 	SPECULAR = 0.3;
 	float shore = smoothstep(0.0, shore_soft, thick);
 	EMISSION = night_sky(r) * mix(vec3(1.0), wt / max(max(wt.r, wt.g), max(wt.b, 0.05)) * 1.1, 0.55) * sky_strength * mix(sky_floor, 1.0, fres) * mix(0.35, 1.0, shore)
-		+ sky_horizon * far_sky * 0.3 * far_k;
+		+ sky_horizon * far_sky * 0.3 * far_k
+		+ vec3(0.05, 0.07, 0.1) * clamp(abs(wade.z) * 18.0, 0.0, 1.0) * shore;     // a ring's crest catches a little sky
 	ALPHA = mix(0.0, mix(0.82, 0.97, fres), shore);
 }
 
