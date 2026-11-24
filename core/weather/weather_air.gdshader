@@ -73,7 +73,7 @@ float haze_at(vec3 p) {
 		s *= mix(1.0, clamp((n * 0.7 + n2 * 0.3) * 2.2 - 0.45, 0.0, 2.0), hstreak);
 	}
 	if (hlow > 0.001) {
-		float ht = mix(400.0, 5.0, hlow);
+		float ht = 400.0 * pow(0.0125, hlow);         // 400 m scale height .. 5 m (a bank lying on the ground)
 		s *= exp(-max(p.y - hground, 0.0) / ht);
 	}
 	return s;

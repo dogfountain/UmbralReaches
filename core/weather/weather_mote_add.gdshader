@@ -9,7 +9,13 @@ uniform float heat = 2.0;                 // how far past white the core burns (
 uniform float flicker = 1.0;
 
 void vertex() {
-	mote_vertex(VERTEX, NORMAL, MODEL_MATRIX, VIEW_MATRIX, PROJECTION_MATRIX, INV_VIEW_MATRIX, CAMERA_POSITION_WORLD, VIEWPORT_SIZE, INSTANCE_CUSTOM, INSTANCE_ID);
+	float ma;
+	float mage;
+	float mseed;
+	mote_vertex(VERTEX, NORMAL, MODEL_MATRIX, VIEW_MATRIX, PROJECTION_MATRIX, INV_VIEW_MATRIX, CAMERA_POSITION_WORLD, VIEWPORT_SIZE, INSTANCE_CUSTOM, INSTANCE_ID, ma, mage, mseed);
+	v_a = ma;
+	v_age = mage;
+	v_seed = mseed;
 }
 
 void fragment() {

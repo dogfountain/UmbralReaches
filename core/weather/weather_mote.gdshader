@@ -10,7 +10,13 @@ uniform vec3 air_light : source_color = vec3(0.3, 0.35, 0.45);
 uniform float back = 0.6;                 // light through the drop from behind
 
 void vertex() {
-	mote_vertex(VERTEX, NORMAL, MODEL_MATRIX, VIEW_MATRIX, PROJECTION_MATRIX, INV_VIEW_MATRIX, CAMERA_POSITION_WORLD, VIEWPORT_SIZE, INSTANCE_CUSTOM, INSTANCE_ID);
+	float ma;
+	float mage;
+	float mseed;
+	mote_vertex(VERTEX, NORMAL, MODEL_MATRIX, VIEW_MATRIX, PROJECTION_MATRIX, INV_VIEW_MATRIX, CAMERA_POSITION_WORLD, VIEWPORT_SIZE, INSTANCE_CUSTOM, INSTANCE_ID, ma, mage, mseed);
+	v_a = ma;
+	v_age = mage;
+	v_seed = mseed;
 }
 
 void fragment() {

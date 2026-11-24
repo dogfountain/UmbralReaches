@@ -15,7 +15,7 @@ varying float v_a;
 varying float v_age;
 varying float v_seed;
 
-void mote_vertex(inout vec3 vtx, inout vec3 nrm, mat4 model, mat4 view, mat4 proj, mat4 inv_view, vec3 cam, vec2 vps, vec4 custom, int iid) {
+void mote_vertex(inout vec3 vtx, inout vec3 nrm, mat4 model, mat4 view, mat4 proj, mat4 inv_view, vec3 cam, vec2 vps, vec4 custom, int iid, out float o_a, out float o_age, out float o_seed) {
 	vec3 c = model[3].xyz;
 	vec3 ax = model[1].xyz;
 	float sc = length(model[0].xyz);
@@ -23,19 +23,20 @@ void mote_vertex(inout vec3 vtx, inout vec3 nrm, mat4 model, mat4 view, mat4 pro
 	vec3 tc = cam - c;
 	float dist = max(length(tc), 1e-3);
 	tc /= dist;
-	v_seed = fract(float(iid) * 0.61803);
-	v_age = custom.y;
+	float seed = fract(float(iid) * 0.61803);
+	o_seed = seed;
+	o_age = custom.y;
 	float px = dist * 2.0 / (proj[1][1] * vps.y);
 	float w = width * sc;
 	float we = max(w, px * 0.75);
-	v_a = clamp(w / we, 0.0, 1.0) * smoothstep(near_fade * 0.45, near_fade, dist);
+	o_a = clamp(w / we, 0.0, 1.0) * smoothstep(near_fade * 0.45, near_fade, dist);
 	vec3 side = cross(ax, tc);
 	side = length(side) > 1e-4 ? normalize(side) : inv_view[0].xyz;
 	vec3 along = ax;
 	float L = max(len * sc, we * 2.0);
 	if (shape > 1.5 && shape < 2.5) {
 		// a leaf: a card about its own centre, turning
-		float a = TIME * spin * (0.6 + v_seed) + v_seed * 40.0;
+		float a = TIME * spin * (0.6 + seed) + seed * 40.0;
 		vec3 s2 = normalize(side * cos(a) + along * sin(a));
 		vec3 a2 = normalize(cross(tc, s2));
 		side = s2 * (0.35 + 0.65 * abs(cos(a * 0.7)));

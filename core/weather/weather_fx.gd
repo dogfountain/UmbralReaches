@@ -482,7 +482,7 @@ func _build_funnel() -> void:
 
 
 func _build_wisps() -> void:
-	var n := [5, 8, 11][clampi(tier, 0, 2)]
+	var n: int = [5, 8, 11][clampi(tier, 0, 2)]
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_custom_data = true

@@ -123,6 +123,7 @@ var _veil_sent := Vector2(-1.0, -1.0)
 var _pulse := 0.0               ## ambient offset others ask for (rift surge), eased by them
 var _rain: GPUParticles3D
 var _splash: GPUParticles3D
+var _bounce: GPUParticles3D          ## hailstones bouncing on the ground round the camera (the splash grid's points)
 var _splash_img: Image
 var _splash_tex: ImageTexture
 var _splash_at := Vector3.INF
@@ -420,7 +421,7 @@ func _build_rain() -> void:
 func _build_splash() -> void:
 	_splash = GPUParticles3D.new()
 	_splash.name = "RainSplash"
-	_splash.amount = 420
+	_splash.amount = 640                  # 24 Nov: a downpour boils on the ground
 	_splash.lifetime = 0.28
 	_splash.local_coords = false
 	_splash.visibility_aabb = AABB(Vector3(-16, -8, -16), Vector3(32, 16, 32))
@@ -469,6 +470,41 @@ func _build_splash() -> void:
 	q.material = m
 	_splash.draw_pass_1 = q
 	add_child(_splash)
+	# hail: stones that strike the ground and bounce, from the same points (lit, weather_mote.gdshader)
+	_bounce = GPUParticles3D.new()
+	_bounce.name = "HailBounce"
+	_bounce.amount = 260
+	_bounce.lifetime = 0.7
+	_bounce.local_coords = false
+	_bounce.visibility_aabb = AABB(Vector3(-16, -8, -16), Vector3(32, 16, 32))
+	_bounce.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_bounce.amount_ratio = 0.0
+	_bounce.emitting = false
+	var bm := ParticleProcessMaterial.new()
+	bm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_POINTS
+	bm.emission_point_texture = _splash_tex
+	bm.emission_point_count = SPLASH_GRID * SPLASH_GRID
+	bm.direction = Vector3(0, 1, 0)
+	bm.spread = 35.0
+	bm.initial_velocity_min = 1.2
+	bm.initial_velocity_max = 3.2
+	bm.gravity = Vector3(0, -9.8, 0)
+	bm.scale_min = 0.7
+	bm.scale_max = 1.4
+	bm.color = Color(0.9, 0.95, 1.0, 0.95)
+	bm.particle_flag_align_y = true
+	_bounce.process_material = bm
+	var bq := QuadMesh.new()
+	bq.size = Vector2(1, 1)
+	var bmat := ShaderMaterial.new()
+	bmat.shader = preload("res://core/weather/weather_mote.gdshader")
+	bmat.set_shader_parameter("shape", 1.0)
+	bmat.set_shader_parameter("width", 0.005)
+	bmat.set_shader_parameter("len", 0.06)
+	bmat.set_shader_parameter("self_lit", 0.8)
+	bq.material = bmat
+	_bounce.draw_pass_1 = bq
+	add_child(_bounce)
 
 
 ## A splash crown: a bright rim with droplet spikes over a soft disc (32 x 16, RGBA).
@@ -489,10 +525,13 @@ static func _crown_tex() -> ImageTexture:
 
 func _splash_step(cam_p: Vector3, fwd: Vector3, rr: float) -> void:
 	var want := rr > 0.02 and not off
+	var hail := WxState.get_w("hailstorm") * outdoor
 	if not want:
 		if _splash.emitting:
 			_splash.emitting = false
 			_splash.amount_ratio = 0.0
+		if _bounce.emitting:
+			_bounce.emitting = false
 		splash_on = false
 		return
 	var c := cam_p + fwd * 5.0
@@ -521,11 +560,16 @@ func _splash_step(cam_p: Vector3, fwd: Vector3, rr: float) -> void:
 			_splash_at = _splash_c
 			_splash_tex.update(_splash_img)
 			_splash.global_position = Vector3(_splash_c.x, 0.0, _splash_c.z)
+			_bounce.global_position = _splash.global_position
 	if _splash_at == Vector3.INF:
 		return
 	_splash.amount_ratio = rr
 	_splash.emitting = true
 	splash_on = true
+	if _bounce.amount_ratio != hail:
+		_bounce.amount_ratio = hail
+	if _bounce.emitting != (hail > 0.02):
+		_bounce.emitting = hail > 0.02
 
 
 # --- wind-borne leaves, seed fluff and ash --------------------------------------------------------
@@ -947,7 +991,7 @@ var _warm := {}
 func warm(on: bool, at := Vector3.ZERO) -> void:
 	if on:
 		_warm = {"rain": _rain.amount_ratio, "splash": _splash.amount_ratio, "debris": _debris.amount_ratio}
-		for p: GPUParticles3D in [_rain, _splash, _debris]:
+		for p: GPUParticles3D in [_rain, _splash, _debris, _bounce]:
 			p.global_position = at
 			p.amount_ratio = 1.0
 			p.emitting = true
@@ -973,7 +1017,8 @@ func warm(on: bool, at := Vector3.ZERO) -> void:
 		_rain.amount_ratio = float(_warm.get("rain", 0.0))
 		_splash.amount_ratio = float(_warm.get("splash", 0.0))
 		_debris.amount_ratio = float(_warm.get("debris", 0.0))
-		for p: GPUParticles3D in [_rain, _splash, _debris]:
+		_bounce.amount_ratio = 0.0
+		for p: GPUParticles3D in [_rain, _splash, _debris, _bounce]:
 			p.emitting = p.amount_ratio > 0.01
 		_splash_at = Vector3.INF
 		_bolt.visible = false
@@ -1012,10 +1057,12 @@ func _follow(cam: Camera3D, dt: float) -> void:
 	_veil_step(cp, dt)
 	_rain.global_position = cp + fwd * 7.0 + Vector3(0, 10, 0)
 	var rr := float(state.rain) * outdoor
-	if _rain.amount_ratio != rr:
-		_rain.amount_ratio = rr
-	if _rain.emitting != (rr > 0.01):
-		_rain.emitting = rr > 0.01
+	# the old drizzle streaks give way to the intense weather's own (weather_fx.gd draws its rain): no double rain
+	var dz := rr * (1.0 - clampf(WxState.active * 1.6, 0.0, 1.0))
+	if _rain.amount_ratio != dz:
+		_rain.amount_ratio = dz
+	if _rain.emitting != (dz > 0.01):
+		_rain.emitting = dz > 0.01
 	# a material write is a material update: only while there is rain to steer, and only once the
 	# slant has changed enough to see
 	if _rain.emitting:
