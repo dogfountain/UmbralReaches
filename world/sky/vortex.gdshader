@@ -19,7 +19,7 @@ uniform float arm_scale = 3.4;      // size of the star clouds
 uniform float detail_scale = 9.0;   // fine filaments
 uniform float spin_speed = 0.015;   // revolutions per second
 uniform float spin_phase = 0.0;     // revolutions; keeps the angle continuous when spin_speed changes (reactivity.gd)
-uniform float intensity = 1.1;      // halved (Luke, 7 Nov: the vortex washed the night); was 2.2, above 1.0 so glow caught the arms
+uniform float intensity = 0.2;      // 24 Nov sky pass: a distant, subdued story presence, well under the fires, the windows and the moon (was 1.1; the zone's environment.tres sets its own)
 uniform float vortex_size = 0.6;    // the vortex's extent on the sky, against its first size (1.0)
 // The living sky (core/world/night_life/sky_life.gd): the moon's phase and its eclipse, constellations, aurora
 // nights, a cloud deck lit from below by the fires on the ground. All default to the old sky.
@@ -70,6 +70,10 @@ float fbm(vec2 p) {
     return v;
 }
 
+float fbm2(vec2 p) {
+    return 0.5 * noise(p) + 0.25 * noise(p * 2.03);
+}
+
 vec3 vortex(vec3 d) {
     vec3 c = normalize(vortex_dir);
     vec3 r = normalize(cross(vec3(0.0, 1.0, 0.0), c));
@@ -80,15 +84,16 @@ vec3 vortex(vec3 d) {
     float ang = atan(p.y, p.x) + twist * log(rad + 0.04) - (sky_time * spin_speed + spin_phase) * TAU;
     vec2 q = vec2(cos(ang), sin(ang)) * rad;
     float clouds = fbm(q * arm_scale + 3.0);
-    float fil = 1.0 - abs(2.0 * fbm(q * detail_scale - sky_time * 0.02) - 1.0); // ridged filaments
+    float fil = 1.0 - abs(2.0 * fbm2(q * detail_scale - sky_time * 0.02) - 1.0); // ridged filaments (two octaves: the cirrus below spends the third)
     float arms = clouds * 0.75 + fil * fil * 0.4;
-    float m = smoothstep(0.4, 0.95, arms)
-            * smoothstep(1.6, 0.2, rad) * smoothstep(0.0, 0.15, facing);
+    // 24 Nov: thinner arms (a higher floor) that thin out well before the edge, so they dissolve into the sky
+    float m = smoothstep(0.5, 1.0, arms)
+            * smoothstep(1.15, 0.15, rad) * smoothstep(0.0, 0.15, facing);
     float core = smoothstep(0.02, 0.16, rad);              // dark eye
     float rim  = exp(-pow((rad - 0.22) * 9.0, 2.0));       // bright ring round it
     vec3 col = mix(col_deep, col_rift, m);
-    col = mix(col, col_lilac, m * m);
-    col += col_hex * rim * 0.8 * smoothstep(0.0, 0.15, facing);
+    col = mix(col, col_lilac, m * m * 0.6);
+    col += col_hex * rim * 0.3 * smoothstep(0.0, 0.15, facing);
     return col * core * intensity * sky_dim;
 }
 
@@ -113,12 +118,19 @@ vec4 cloud_layer(vec3 d, vec3 col) {
 
 void sky() {
     if (AT_CUBEMAP_PASS) {
-        float facing = dot(EYEDIR, normalize(vortex_dir));
+        // 24 Nov sky pass: the visible vortex went dim and high, but the radiance (ambient aerial perspective, the fog on the
+        // far land) keeps what it was tuned to: the old low-north direction and the old palette, fixed here, not read from
+        // the uniforms the sky pass now dims
+        vec3 rad_dir = normalize(vec3(vortex_dir.x, min(vortex_dir.y, 0.35 * length(vortex_dir.xz)), vortex_dir.z));
+        const vec3 rad_deep = vec3(0.012, 0.025, 0.14);
+        const vec3 rad_rift = vec3(0.28, 0.22, 0.95);
+        const vec3 rad_lilac = vec3(0.55, 0.62, 1.0);
+        float facing = dot(EYEDIR, rad_dir);
         float k = smoothstep(-0.1, 0.6, facing);
         float ang = atan(EYEDIR.x, EYEDIR.z);
         float arms = 0.5 + 0.5 * sin(ang * 3.0 + EYEDIR.y * 2.2);
-        vec3 col = mix(col_deep, col_rift * 0.42, k);
-        col = mix(col, col_lilac * 0.28, k * arms * 0.45);
+        vec3 col = mix(rad_deep, rad_rift * 0.42, k);
+        col = mix(col, rad_lilac * 0.28, k * arms * 0.45);
         col += vec3(0.035, 0.04, 0.07) * k;
         // radiance feeds ambient and aerial perspective: a cool silver horizon band lifts the shade
         // sides and the far land, and the ground half bounces a dim blue-green instead of abyss blue
@@ -138,7 +150,7 @@ void sky() {
         vec3 col = vortex(EYEDIR);
         // Starburst spikes: wider than a pixel, so half resolution still holds them.
         float burst = sky_bursts(EYEDIR, 220.0);
-        col += burst * vec3(0.86, 0.93, 1.2) * 0.7;
+        col += burst * vec3(0.86, 0.93, 1.2) * 0.42;
         if (vistas > 0.5) {
             col += vs_veils(EYEDIR, vortex_dir, sky_time) * aurora;
         }
@@ -147,26 +159,39 @@ void sky() {
         ALPHA = cl.a;
     } else {
         vec3 col = HALF_RES_COLOR.rgb;
-        float star = sky_stars(EYEDIR, 400.0, 0.022) * HALF_RES_COLOR.a;
-        col += star * vec3(0.82, 0.88, 1.12) * 0.75;
+        // 24 Nov sky pass: a layered field. Few bright stars, many faint ones (more of them in the Milky Way band), each with
+        // its own tint and a slow twinkle; the low sky takes them away into the haze.
+        vec3 mwn = normalize(vec3(0.55, 0.35, 0.75));        // the band's pole: a great circle across the south-west to the north-east
+        float mw_d = dot(EYEDIR, mwn);
         float dust = noise(EYEDIR.xy * 6.0 + EYEDIR.z * 3.0) * noise(EYEDIR.xz * 3.5);
-        col += col_rift * dust * 0.12;
+        float mw = exp(-mw_d * mw_d * 14.0) * (0.35 + 0.65 * dust * 2.4);
+        float above = smoothstep(0.02, 0.3, EYEDIR.y) * HALF_RES_COLOR.a;
+        vec3 stars = sky_star_layer(EYEDIR, 150.0, 0.012, sky_time);
+        stars += sky_star_layer(EYEDIR, 420.0, 0.035 + 0.06 * mw, sky_time) * 0.34;
+        col += stars * above * 0.8;
+        col += vec3(0.30, 0.34, 0.52) * mw * 0.05 * above;   // the band's own soft light
+        col += col_rift * dust * 0.02;
         vec3 md = normalize(moon_dir);
+        // a faint high haze, streaked, that the moon silvers near itself (what the moon lights; the cloud deck is the weather's)
+        vec2 cp = EYEDIR.xz / (EYEDIR.y + 0.45);
+        float cir = smoothstep(0.5, 0.85, noise(vec2(cp.x * 1.4, cp.y * 4.5) + sky_time * 0.0025));
+        float cir_lit = 0.25 + 3.0 * pow(max(dot(EYEDIR, md), 0.0), 8.0);
+        col += vec3(0.20, 0.27, 0.40) * cir * cir_lit * 0.045 * smoothstep(0.06, 0.35, EYEDIR.y) * HALF_RES_COLOR.a;
         float mu = max(dot(EYEDIR, md), 0.0);
         vec3 right = normalize(cross(md, vec3(0.0, 1.0, 0.0)));
         vec3 bitan = normalize(cross(right, md));
         vec3 off = EYEDIR - md * dot(EYEDIR, md);
         float hx = dot(off, right);
         float hy = dot(off, bitan);
-        float disc = smoothstep(0.9985, 0.9997, mu);
+        float disc = smoothstep(0.99907, 0.99915, mu);   // crisp: an edge about a pixel and a half (24 Nov; was a 1.5 degree blur)
         // the phase: the lit part of a sphere seen from the front, the light coming round it by `moon_phase`
         float ph = moon_phase * TAU;
         vec2 pd = vec2(hx, hy) / 0.0424;
         vec3 sph = vec3(pd, sqrt(max(1.0 - dot(pd, pd), 0.0)));
         float lit_part = mix(0.06, 1.0, smoothstep(-0.05, 0.05, dot(sph, vec3(sin(ph), 0.0, -cos(ph)))));
         float bright = 0.35 + 0.65 * (0.5 - 0.5 * cos(ph));
-        disc *= lit_part;
-        float corona = pow(mu, 180.0);
+        disc *= lit_part * (0.82 + 0.18 * noise(pd * 3.2 + 5.0)) * (0.7 + 0.3 * sph.z);   // a little mare and limb darkening
+        float corona = pow(mu, 350.0) * 0.8 + pow(mu, 38.0) * 0.17;   // a soft halo round a crisp disc
         float streak = exp(-abs(hx) * 48.0) * exp(-abs(hy) * 5.5) * pow(mu, 10.0);
         float cross = exp(-abs(hx) * 6.0) * exp(-abs(hy) * 48.0) * pow(mu, 10.0);
         // The old four "ghosts" sat at normalize(mix(md, -md, t)) = md for t < 0.5 (three of them, weights
@@ -177,21 +202,22 @@ void sky() {
         // the moon and its flare toned down about 30 % (Luke, 7 Nov: the moon read too bright), with its light
         // and halved twice more (the moon's glow washed the sky pale and the land with it)
         col += vec3(0.72, 0.82, 1.02) * moon_tint * (disc * 0.45 + corona * 0.075 * bright) * moon_glow;
-        col += vec3(0.52, 0.68, 1.05) * moon_tint * (streak * 0.14 + cross * 0.06) * bright * moon_glow;
-        col += vec3(0.42, 0.52, 0.92) * ghosts * 0.05 * bright * moon_glow;
+        col += vec3(0.52, 0.68, 1.05) * moon_tint * (streak * 0.05 + cross * 0.022) * bright * moon_glow;
+        col += vec3(0.42, 0.52, 0.92) * ghosts * 0.02 * bright * moon_glow;
         // the constellations: baked once into an equirect texture (a texture fetch per sky pixel, nothing computed)
         vec2 cuv = vec2(atan(EYEDIR.x, -EYEDIR.z) / TAU + 0.5, acos(clamp(EYEDIR.y, -1.0, 1.0)) / PI);
         col += texture(constellations, cuv).rgb * const_vis * HALF_RES_COLOR.a * smoothstep(0.03, 0.2, EYEDIR.y) * (1.0 - smoothstep(0.8, 0.97, EYEDIR.y));   // (the equirect map stretches toward the zenith: the opening's lens looking straight up saw its stars as soft smeared squares)
         col = mix(col_deep * 0.5, col, smoothstep(-0.05, 0.12, EYEDIR.y)); // horizon falloff
         // moon-silvered haze low on the sky: ridges and towers separate from it
-        col += vec3(0.11, 0.17, 0.29) * exp(-abs(EYEDIR.y) * 9.0);
+        // 24 Nov: dimmer, and it darkens upward faster, so the horizon is where the sky glows and the zenith is dark
+        col += vec3(0.075, 0.115, 0.2) * exp(-abs(EYEDIR.y) * 10.0) + vec3(0.006, 0.011, 0.026) * (1.0 - smoothstep(0.0, 0.9, EYEDIR.y));
         col += vec3(0.16, 0.13, 0.12) * dawn * exp(-abs(EYEDIR.y) * 8.0) * pow(max(dot(normalize(EYEDIR.xz + vec2(1e-4)), vec2(0.95, 0.3)), 0.0), 2.0);   // a thinner, brighter band: the ridges read dark against it
         // far ranges past the Realm's own mountains (sky_vistas.gdshaderinc), paler on the moon's side
         vec2 hz = normalize(EYEDIR.xz + vec2(1e-4));
         float toward = dot(hz, normalize(md.xz + vec2(1e-4))) * 0.5 + 0.5;
         float north_fade = smoothstep(0.9, 0.3, dot(hz, normalize(vortex_dir.xz + vec2(1e-4))));
         if (vistas > 0.5) {
-            col = vs_far_ranges(EYEDIR, col, mix(vec3(0.07, 0.11, 0.19), vec3(0.13, 0.17, 0.27), toward), col_deep, north_fade);
+            col = vs_far_ranges(EYEDIR, col, mix(vec3(0.05, 0.078, 0.135), vec3(0.092, 0.12, 0.19), toward), col_deep, north_fade);
         }
         COLOR = col;
     }

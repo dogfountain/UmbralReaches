@@ -52,3 +52,20 @@ float sky_bursts(vec3 d, float scale) {
 	}
 	return burst;
 }
+
+// A tinted, twinkling layer (vortex.gdshader's night sky, 24 Nov): the same cells as sky_stars, each star given its own
+// colour (warm to cool, from the hash) and a slow twinkle with its own rate and phase. `t` is sky_time. Returns colour.
+vec3 sky_star_layer(vec3 d, float scale, float prob, float t) {
+	vec3 c = sky_cell(d);
+	vec2 g = c.xy * scale;
+	vec2 id = floor(g);
+	vec2 seed = id + c.z * 91.7;
+	float on = step(1.0 - prob, sky_hash(seed));
+	vec2 jit = vec2(sky_hash(seed + 7.3), sky_hash(seed + 19.1));
+	float mag = mix(0.3, 1.0, pow(sky_hash(seed + 3.7), 2.0));   // many dim, a few bright
+	float dist = length(fract(g) - (0.25 + 0.5 * jit));
+	float h = sky_hash(seed + 41.0);
+	float tw = 1.0 - 0.28 * (0.5 + 0.5 * sin(t * (0.6 + 2.2 * h) + h * 60.0));
+	vec3 tint = mix(vec3(1.0, 0.82, 0.66), vec3(0.7, 0.82, 1.12), smoothstep(0.1, 0.9, sky_hash(seed + 11.0)));
+	return tint * on * mag * tw * smoothstep(0.42, 0.04, dist);
+}
