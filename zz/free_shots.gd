@@ -177,6 +177,12 @@ func _apply_sets() -> void:
 				if rect != null and rect.material is ShaderMaterial:
 					(rect.material as ShaderMaterial).set_shader_parameter(prop, val)
 				continue
+			"rs":
+				if prop == "fog_filter":
+					RenderingServer.environment_set_volumetric_fog_filter_active(float(raw) > 0.5)
+				elif prop == "fog_grid":                 # --set=v:rs.fog_grid=96x64 (raw, not split above: no comma)
+					RenderingServer.environment_set_volumetric_fog_volume_size(int(raw.get_slice("x", 0)), int(raw.get_slice("x", 1)))
+				continue
 			"global":
 				RenderingServer.global_shader_parameter_set(StringName(prop), val)
 				continue

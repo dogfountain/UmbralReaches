@@ -12,7 +12,7 @@ extends RefCounted
 ## ENV moon key/fill  1.12 / 0.22 / ambient 0.11 (atmosphere.gd), every tier, 0 ms: forms read by value (was 0.88 / 0.48 / 0.125)
 ## AAA froxel grid    24x12    40x32     64x48     ~0.3-0.6 ms   the canopy's shadow never shows in the fog; every light a 3-6 m blob
 ## AAA moon in fog    off      0.9       1.5       0 (fog)       no layers of moonlit air, no beams (Low has no froxel fog)
-## AAA canopy haze    cards    0.026     0.034     ~0.1 ms       moon shafts through the trees have no air to show in (night_air.gd)
+## AAA canopy haze    cards    0.05      0.068     ~0.1 ms       moon shafts through the trees have no air to show in (night_air.gd)
 ## AAA cloud shadows  off      on        on        ~0.05 ms      the moonlight never moves over the land (one shadow-only quad)
 ## AAA fire haze vol. 0        0.03      0.04      ~0.05 ms      fires light no halo of smoke and air (light_director.gd haze slots)
 ## AAA lens flare     off      halo      full      ~0.05 ms      no flare looking up at the moon (world/post/lens_flare.gdshader)
@@ -67,7 +67,7 @@ const CONTACT_R := [10.0, 16.0, 20.0]      ## m
 const FIRE_SHADOW_SIZE := [0.0, 0.18, 0.32]   ## the fire shadow's light_size: PCSS contact hardening (sharp at the caster, soft far from it)
 ## Moon shafts through the canopy (night_air.gd): the density of the air under the trees in a full wood. The beams are the moon's
 ## shadow map in the froxel fog; Low has no froxel fog and keeps realm_vistas' additive shaft cards (the cheap fallback).
-const CANOPY_HAZE := [0.0, 0.026, 0.034]
+const CANOPY_HAZE := [0.0, 0.05, 0.068]     ## (look-dev 25 Nov, f4 captures: 0.034 a faint glow, 0.068 beams with structure, 0.119 milk)
 ## Cloud shadows sweeping the land and the fog (night_air.gd: one shadow-only quad in the moon's shadow splits).
 const CLOUD_SHADOWS := [false, true, true]
 ## The moon's lens flare (world/post/lens_flare.gdshader): 0 off, 1 the halo only, 2 halo + starburst + ghosts + streak.
