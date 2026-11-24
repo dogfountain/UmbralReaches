@@ -24,7 +24,7 @@ var hz := 60
 var arch := &"wanderer"
 var hips_ratio := 0.8 / 0.95
 var cloth := true
-var dist := 0.0                        ## --dist=N: the camera N metres from him (the weave at 1 m and 5 m, the levels of detail at 14 and 30 m)
+var cam_dist := 0.0                    ## --dist=N: the camera N metres from him (the weave at 1 m and 5 m, the levels of detail at 14 and 30 m)
 var auto_lod := false                 ## --autolod: WandererLook switches the cloth by the camera distance
 var look: RefCounted
 var glow := Vector3(1.0, 0.0, 0.0)     ## --glow=lantern,rune,orb: the drivers WandererLook sets (verified in a capture)
@@ -67,7 +67,7 @@ func _ready() -> void:
 		elif a.begins_with("--lv="):
 			lv = a.trim_prefix("--lv=")
 		elif a.begins_with("--dist="):
-			dist = float(a.trim_prefix("--dist="))
+			cam_dist = float(a.trim_prefix("--dist="))
 		elif a == "--autolod":
 			auto_lod = true
 		elif a.begins_with("--glow="):
@@ -304,8 +304,8 @@ func _process(_d: float) -> void:
 		var hb := skel.find_bone("RightHand" if view == "handr" else "LeftHand")
 		c = skel.to_global(skel.get_bone_global_pose(hb).origin)
 		off = rig.global_transform.basis * off
-	if dist > 0.0:
-		off = off.normalized() * dist
+	if cam_dist > 0.0:
+		off = off.normalized() * cam_dist
 	cam.global_position = c + off
 	cam.look_at(c)
 	if auto_lod:
