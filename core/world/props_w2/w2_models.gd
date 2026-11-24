@@ -81,6 +81,8 @@ static func mat(name: String) -> Material:
 			m.set_shader_parameter(&"glass_col", g[4])
 			if rest != "glass":
 				m.set_shader_parameter(&"grain", float(g[3]))
+	if m != null:
+		m.resource_name = name
 	_mats[name] = m
 	return m
 
@@ -110,17 +112,16 @@ static func dress_mesh(mi: MeshInstance3D) -> bool:
 
 
 ## A copy of `mesh` with the dressed materials set on its surfaces (for a MultiMesh, which takes no per-surface override).
+## The imported mesh itself is dressed (no copy: one mesh in memory however many draw it); a dressed material carries its
+## name, so dress_mesh() still reads it on a later instance of the same scene.
 static func dressed(mesh: Mesh) -> Mesh:
-	var key := "mesh:%d" % mesh.get_instance_id()
-	if _mats.has(key):
-		return _mats[key]
-	var out := mesh.duplicate() as Mesh
-	for s in out.get_surface_count():
-		var src := out.surface_get_material(s)
-		if src != null and mat(src.resource_name) != null:
-			out.surface_set_material(s, mat(src.resource_name))
-	_mats[key] = out
-	return out
+	for s in mesh.get_surface_count():
+		var src := mesh.surface_get_material(s)
+		if src != null:
+			var m := mat(src.resource_name)
+			if m != null and m != src:
+				mesh.surface_set_material(s, m)
+	return mesh
 
 
 ## The model's visual meshes in the glb's own frame: [{name, mesh (dressed), xf}], LODs and collision left out unless asked.

@@ -23,6 +23,10 @@ const SHADERS := [
 	"res://core/world/realm/rift/plume.gdshader", "res://core/world/realm/vistas/valley_mist.gdshader",
 	"res://core/world/realm/vistas/veil_fall.gdshader", "res://core/world/realm/vistas/fall_spray.gdshader",
 	"res://core/world/realm/unkindled_glow.gdshader", "res://core/world/realm/landmark_glow.gdshader",
+	# the wave-2 Blender models' surfaces (core/world/props_w2): a chest's lid, the charm caskets and the statue's orb are drawn
+	# after the sweep's frame (a charm dropped, a chest seen first in a cave); the glass is see-through (its own pipeline)
+	"res://core/world/props_w2/w2_surface.gdshader", "res://core/world/props_w2/w2_cloth.gdshader",
+	"res://core/world/props_w2/w2_glow.gdshader", "res://core/world/props_w2/w2_glass.gdshader",
 ]
 
 
