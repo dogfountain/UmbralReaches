@@ -18,6 +18,7 @@ const WBody := preload("res://core/player/wanderer_body.gd")
 const WPiece := preload("res://core/player/wanderer_piece.gd")
 const Idles := preload("res://core/player/wanderer_idles.gd")
 const Casts := preload("res://core/player/wanderer_casts.gd")
+const WClips := preload("res://core/player/wanderer_clips.gd")
 var idle_ctx := {}                  ## what the night round him says (WandererLife): fire, cold, rain, dark (0..1), look (a world point or INF), injured, tired
 static var _cloth_shared := {}
 
@@ -163,6 +164,10 @@ func _ready() -> void:
 		_build()
 	set_process(not driven or _skel != null)
 	_ensure_audio()
+	if hero and not Engine.is_editor_hint() and WClips.available():
+		var wc := WClips.new()
+		if wc.setup(self):
+			wclips = wc                       # the authored clips pose the body now; the procedural joints below only carry the gear
 
 
 # --- construction ---------------------------------------------------------------------------
@@ -436,6 +441,9 @@ func animate(vel: Vector3, on_floor: bool, delta: float) -> void:
 	_t += delta
 	if skin_parked != null:
 		skin_parked.call(&"unpark")              # a sleeping grunt's skin follows this pose again
+	if wclips != null and wclips.active:
+		wclips.animate(vel, on_floor, delta)
+		return
 	var flat := Vector3(vel.x, 0.0, vel.z)
 	var speed := flat.length()
 	_vy = vel.y
@@ -711,6 +719,8 @@ func _legacy_pose(s: float, c: float, st: float, breathe: float, idle: float) ->
 ## Double jump: a quick knees-up tuck that unfolds as it decays.
 func air_tuck() -> void:
 	_tuck_t = 1.0
+	if wclips != null and wclips.active:
+		wclips.tuck()
 
 
 ## Held crouch in the air (slide queued): keep the knees up at least this much.
@@ -871,11 +881,15 @@ func _animate_cloth(local_vel: Vector3, local_acc: Vector3, delta: float) -> voi
 ## Player calls this as the jump fires: a short push-off (legs extend, arms lift).
 func jump_start() -> void:
 	_jump_t = 0.0
+	if wclips != null and wclips.active:
+		wclips.jump()
 
 
 ## Player calls this on an automatic step-up: a small knee flex as the body rises.
 func step_bump(rise: float) -> void:
 	_bump = maxf(_bump, clampf(rise / 0.45, 0.0, 1.0))
+	if wclips != null and wclips.active:
+		wclips.bump(rise)
 
 
 ## Leans, springs and small life on top of the stride (wanderer only).
@@ -1072,6 +1086,8 @@ func cast_pose(kind: StringName) -> void:
 	_gesture_t = -1.0                       # the generic staff raise yields to the skill's own motion
 	_gesture = 0.0
 	_rune = 1.0
+	if wclips != null and wclips.active:
+		wclips.cast(kind, _cast_len, float(CAST_PEAK.get(kind, 0.08)))
 
 
 var _cast_glow := 0.0
@@ -1094,6 +1110,9 @@ func hurt_react(from_world: Vector3, amount := 10.0) -> void:
 		if Vector2(l.x, l.z).length_squared() > 0.01:
 			dir = Vector2(l.x, -l.z).normalized()
 	var k := clampf(0.55 + amount * 0.025, 0.55, 1.0)
+	if wclips != null and wclips.active:
+		wclips.hit(dir, amount)
+		return
 	_hit_sv += Vector2(dir.y, dir.x) * 7.0 * k
 	_hit_t = maxf(_hit_t, k)
 
@@ -1499,10 +1518,14 @@ func cancel_move() -> void:
 	_mv_t = -1.0
 	_mv = &""
 	_land_hard = 0.0
+	if wclips != null and wclips.active:
+		wclips.cancel()
 
 
 func _process(delta: float) -> void:
-	if _skel != null:
+	if wclips != null and wclips.active:
+		wclips.frame()
+	elif _skel != null:
 		# a tick without animate() (a held pose): show the last capture, don't blend
 		var live := (render_placed or is_physics_interpolated_and_enabled()) and Engine.get_physics_frames() - _cap_frame < 2
 		var f := Engine.get_physics_interpolation_fraction() if live else 1.0
@@ -1546,6 +1569,9 @@ var saddle := Vector3.ZERO
 var render_placed := false          ## placed every rendered frame by its mount (horse.gd): blend the bones with the tick fraction though off the physics interpolation
 var ride_roll := 0.0                ## the rider's sway with the horse's bank and rock (rad, + leaning left)
 var ride_lean := 0.0                ## the horse leaps (horse.gd): the rider's lean with it, rad, + forward
+var wclips: WClips                  ## the wanderer on authored clips (wanderer_clips.gd): null until the model and its clips are in
+var ride_gait := 0.0                ## the horse's gait for the seat's clips, 0 standing .. 4 gallop (horse.gd sets it)
+var ride_phase := 0.0               ## the horse's stride phase in cycles (0..1), for the seat's clips
 var ride_bob := 0.0                 ## the seat's vertical speed (m/s, horse.gd): the head and hood nod a beat behind it
 var _saddle_sent := 0.0
 ## r36: climbing on (horse.gd): 0..1 through the mount (-1 when not), and the rig's offset from its
@@ -1630,6 +1656,8 @@ func play_move(kind: StringName, length: float, side := 1.0) -> void:
 	_mv_side = side
 	if kind == &"land_hard":
 		_land_hard = 1.0
+	if wclips != null and wclips.active:
+		wclips.move(kind, _mv_len, side)
 
 
 func move_playing() -> StringName:

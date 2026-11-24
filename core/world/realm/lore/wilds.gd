@@ -11,10 +11,10 @@ const LA := preload("res://core/world/realm/lore/lore_assets.gd")
 const PlacementLog := preload("res://core/world/realm/placement_log.gd")
 ## The Song of the Ring: four verses on stones round the henge hill, one per quarter.
 const SONG := [
-	["tw_song_1", [Vector2(-56.0, 10.0), Vector2(-64.0, 12.0), Vector2(-84.0, 9.0), Vector2(-68.0, 12.0), Vector2(-90.0, 6.0), Vector2(-60.0, 14.0)]],
-	["tw_song_2", [Vector2(-104.0, -22.0), Vector2(-100.0, -26.0), Vector2(-102.0, -30.0), Vector2(-103.0, -14.0)]],
-	["tw_song_3", [Vector2(-88.0, -46.0), Vector2(-84.0, -50.0), Vector2(-92.0, -42.0), Vector2(-80.0, -48.0)]],
-	["tw_song_4", [Vector2(-56.0, -44.0), Vector2(-60.0, -48.0), Vector2(-66.0, -53.0), Vector2(-58.0, -52.0), Vector2(-76.0, -54.0), Vector2(-52.0, -40.0)]],
+	["tw_song_1", [Vector2(-99.0, -18.5), Vector2(-107.0, -16.5), Vector2(-127.0, -19.5), Vector2(-111.0, -16.5), Vector2(-133.0, -22.5), Vector2(-103.0, -14.5)]],
+	["tw_song_2", [Vector2(-147.0, -50.5), Vector2(-143.0, -54.5), Vector2(-145.0, -58.5), Vector2(-146.0, -42.5)]],
+	["tw_song_3", [Vector2(-131.0, -74.5), Vector2(-127.0, -78.5), Vector2(-135.0, -70.5), Vector2(-123.0, -76.5)]],
+	["tw_song_4", [Vector2(-99.0, -72.5), Vector2(-103.0, -76.5), Vector2(-109.0, -81.5), Vector2(-101.0, -80.5), Vector2(-119.0, -82.5), Vector2(-95.0, -68.5)]],
 ]
 const HENGE_KEEP := 64.0   # the raid floor (RealmLayout.RAIDS henge, r 49.6 since 18 Nov) and its fill skirt
 
@@ -58,8 +58,8 @@ static func build(parent: Node) -> void:
 	# (18 Nov: from (-61, 31)..(-53.5, 4.5), on the henge's 1.6x floor; map audit: (-56, 58)..(-48, 36) lay across the
 	# Singing Stones and never placed, everything round the chapel yard is the sexton's ground and Perrin's camp, and the
 	# meadow west of meadow_way is the henge hill's skirt. Now in the old rift's meadow east of meadow_way, open ground)
-	var wa := Vector2(-3.0, -30.0)
-	var wb := Vector2(9.0, -42.0)
+	var wa := Vector2(-4.5, -61.5)
+	var wb := Vector2(13.5, -79.5)
 	var r := Rect2(wa, Vector2.ZERO).expand(wb).grow(0.8)
 	if LK.clear_of(r, 0.6):
 		L.site("tw_bounds", r, L.g(r.get_center().x, r.get_center().y))
@@ -74,7 +74,7 @@ static func build(parent: Node) -> void:
 	# (r34: placed before the tablets and the songs, which the moved henge pushed out onto its ground)
 	_woodsmen(L)
 	# --- old-tongue tablets ----------------------------------------------------------------------
-	for t: Array in [[Vector2(-97.0, 8.0), "tw_climbs"], [Vector2(-47.0, -36.0), "tw_ring"], [Vector2(-96.0, -47.0), "tw_heart"]]:
+	for t: Array in [[Vector2(-140.0, -20.5), "tw_climbs"], [Vector2(-90.0, -64.5), "tw_ring"], [Vector2(-139.0, -75.5), "tw_heart"]]:
 		var q: Vector2 = off_henge(t[0], 1.4)
 		for qc: Vector2 in off_henge_cands(t[0], 1.4):      # r34: the first clear one round the hill
 			if LK.clear_of(Rect2(qc - Vector2(1.4, 1.4), Vector2(2.8, 2.8)), 0.5):
@@ -92,7 +92,7 @@ static func build(parent: Node) -> void:
 			L.stone(L.p, at + Basis(Vector3.UP, rng.randf() * TAU) * Vector3(rng.randf_range(0.7, 1.1), 0, 0), Vector3(0.4, 0.3, 0.35) * rng.randf_range(0.7, 1.3), "lore_moss", false, 0.4)
 		L.scrap(String(t[1]), fp, fp + Vector3.UP * 0.6)
 	# --- the fallen saint ----------------------------------------------------------------------
-	var fs := Vector2(-50.0, -84.0)           # (18 Nov: from (-88, 24), on the henge's 1.6x floor)
+	var fs := Vector2(-75.0, -142.5)           # (18 Nov: from (-88, 24), on the henge's 1.6x floor)
 	var fsv: Vector3 = L.gv(fs.x, fs.y)
 	if L.spot("tw_saint", fsv, 2.2, 0.5):
 		var pq: Vector3 = L.gv(fsv.x + 1.6, fsv.z + 0.3)
@@ -103,7 +103,7 @@ static func build(parent: Node) -> void:
 		L.rubble(k, fsv + Vector3(1.9, 0, 1.0), 1.0, 7, "lore_tstone", false)
 		L.scrap("tw_saint", fsv + Vector3(0.6, 0.3, 1.6))
 	# --- outlying standing stones of the Rooted ------------------------------------------------
-	for q2v: Vector2 in [Vector2(-99.0, -22.0), Vector2(-69.0, -50.0), Vector2(-43.0, -4.0)]:
+	for q2v: Vector2 in [Vector2(-142.0, -50.5), Vector2(-112.0, -78.5), Vector2(-86.0, -32.5)]:
 		var q2 := off_henge(q2v, 1.0)
 		if not ok_henge(q2):
 			continue
@@ -119,7 +119,7 @@ static func build(parent: Node) -> void:
 			cm.tube(PackedVector3Array([Vector3(0, -0.6, 0), Vector3(0, h * 0.4, 0), Vector3(0.06, h * 0.8, 0), Vector3(0.02, h, 0)]), PackedFloat32Array([0.55, 0.5, 0.42, 0.14]), 9, Color(1, 1, 1), 0.0, 0.14, 0.0, Vector2(1.0, 0.6))
 			LK.organic(k, "lore_moss", cm.commit(), xf2, true)
 	# --- the woodcutter's hut --------------------------------------------------------------------
-	var hc := Vector2(-104.0, 46.0)          # (map audit: from (-101, 38), on the henge hill's 1.6x skirt's fall: the hut stood level with its high side and tw_cutter floated 3.5 m)
+	var hc := Vector2(-156.0, 52.5)          # (map audit: from (-101, 38), on the henge hill's 1.6x skirt's fall: the hut stood level with its high side and tw_cutter floated 3.5 m)
 	var hr := Rect2(hc - Vector2(4.0, 4.0), Vector2(8.0, 8.0))
 	if LK.clear_of(hr, 0.6):
 		var hut: Dictionary = Cottage.build(L, "tw_hut", hc, 4.6, 3.8, 0.4, "ruin", "thatch")
@@ -158,7 +158,7 @@ static func build(parent: Node) -> void:
 			L.stone(L.p, sa + Basis(Vector3.UP, rng.randf() * TAU) * Vector3(rng.randf_range(0.8, 1.2), 0, 0), Vector3(0.35, 0.25, 0.3) * rng.randf_range(0.7, 1.3), "lore_moss", false, 0.4)
 		L.scrap(String(sv[0]), fp3, fp3 + Vector3.UP * 0.6)
 	# --- broken field walls deep in the wood ---------------------------------------------------
-	for wl: Array in [[Vector2(-104, -8), Vector2(-92, 2)], [Vector2(-90, -60), Vector2(-74, -64)], [Vector2(-54, -50), Vector2(-40, -58)], [Vector2(-84, 40), Vector2(-96, 44)]]:
+	for wl: Array in [[Vector2(-147.0, -36.5), Vector2(-135.0, -26.5)], [Vector2(-133.0, -88.5), Vector2(-117.0, -92.5)], [Vector2(-97.0, -78.5), Vector2(-83.0, -86.5)], [Vector2(-120.0, 49.5), Vector2(-132.0, 53.5)]]:
 		var a: Vector2 = wl[0]
 		var b: Vector2 = wl[1]
 		if not ok_henge(a) or not ok_henge(b):
@@ -171,7 +171,7 @@ static func build(parent: Node) -> void:
 		L.site("tw_wall_%d_%d" % [int(a.x), int(a.y)], rr, L.g(rr.get_center().x, rr.get_center().y))
 		L.drystone(Vector3(a.x, 0, a.y), Vector3(b.x, 0, b.y), 1.1, 0.6, "lore_moss", L.p)
 	L.finish()
-	L.note("Thornwood ruins", Vector3(-80, 0, 0))
+	L.note("Thornwood ruins", Vector3(-123.0, 0, -28.5))
 	# r28: the Ninth Company's three places, deeper in the wood (scenes.gd)
 	if not "--no-r28-secrets" in OS.get_cmdline_user_args():     # A/B switch for perf measurements
 		(load("res://core/world/realm/lore/scenes.gd") as GDScript).call("build", parent)
@@ -182,15 +182,15 @@ static func _woodsmen(L: RefCounted) -> void:
 	var p: OssKit = L.p
 	var rng: RandomNumberGenerator = L.rng
 	var c := Vector2.INF
-	for q: Vector2 in [Vector2(-76.0, 22.0), Vector2(-80.0, 13.0), Vector2(-68.0, 20.0), Vector2(-92.0, 12.0), Vector2(-104.0, 16.0), Vector2(-112.0, 4.0),
-			Vector2(-118.0, 40.0), Vector2(-130.0, 52.0), Vector2(-112.0, 72.0)]:   # r34: two more, west of the moved henge; 18 Nov: three past its 1.6x skirt
+	for q: Vector2 in [Vector2(-119.0, -6.5), Vector2(-123.0, -15.5), Vector2(-111.0, -8.5), Vector2(-135.0, -16.5), Vector2(-147.0, -12.5), Vector2(-155.0, -24.5),
+			Vector2(-177.0, 43.5), Vector2(-195.0, 61.5), Vector2(-168.0, 91.5)]:   # r34: two more, west of the moved henge; 18 Nov: three past its 1.6x skirt
 		var r := Rect2(q - Vector2(4.5, 4.5), Vector2(9.0, 9.0))
 		if ok_henge(q, 5.0) and LK.clear_of(r, 0.6):
 			c = q
 			break
 	if c == Vector2.INF:
 		print("REALM_LORE skip the woodsmen's camp")
-		PlacementLog.skip("lore", "woodsmens_camp", Vector3(-76, 0, 22), "no clear spot")
+		PlacementLog.skip("lore", "woodsmens_camp", Vector3(-119.0, 0, -6.5), "no clear spot")
 		return
 	var rr := Rect2(c - Vector2(4.5, 4.5), Vector2(9.0, 9.0))
 	var gr: Vector2 = L.g_range(rr)

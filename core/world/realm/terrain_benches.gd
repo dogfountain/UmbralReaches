@@ -31,7 +31,7 @@ static func _init_noise() -> void:
 	for reg: Dictionary in RealmLayout.REGIONS:
 		if reg.has("c") and not reg.has("rect"):
 			_circles.append([reg.c, float(reg.r)])
-	for t: Array in [[Vector2(-311.0, 281.0), 42.0], [Vector2(-160.0, 300.0), 46.0], [Vector2(324.5, 53.5), 54.0]]:
+	for t: Array in [[Vector2(-469.0, 415.5), 42.0], [Vector2(-233.0, 429.5), 46.0], [Vector2(483.75, 64.75), 54.0]]:
 		_circles.append(t)
 
 

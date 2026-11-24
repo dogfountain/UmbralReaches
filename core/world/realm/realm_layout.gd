@@ -245,10 +245,10 @@ const REGIONS := [
 		"lore": "Brother Corvin rowed fire out here to the sunk dead. Some of his lamps still float."},
 	# --- the Outer Marches and the southern downs (docs/r37_expansion.md) --------------------
 	# West Marches (the West agent)
-	{"id": "weirford", "name": "Weirford", "c": Vector2(-307.5, 82.5), "r": 39.0, "biome": "meadow", "tier": 1,
+	{"id": "weirford", "name": "Weirford", "c": Vector2(-303.0, 86.5), "r": 39.0, "biome": "meadow", "tier": 1,
 		"purpose": "a living outpost at the river crossing: inn, mill on the weir, smithy, stables, a watch post",
 		"lore": "The last town the Order did not burn: it ground the abbey's flour, and kept its head down."},
-	{"id": "sorrow", "name": "The Sorrow's Banks", "rect": Rect2(-387.0, -109.5, 150.0, 156.0), "blobs": [{"c": Vector2(-348.0, 61.5), "r": 27.0}], "biome": "oldforest", "tier": 2,
+	{"id": "sorrow", "name": "The Sorrow's Banks", "rect": Rect2(-387.0, -109.5, 150.0, 156.0), "blobs": [{"c": Vector2(-330.0, 72.5), "r": 27.0}], "biome": "oldforest", "tier": 2,
 		"purpose": "wooded river valley north of Weirford: alder banks, fords, a drowned shrine, rares",
 		"lore": "The river comes down off the Crowns grey with ash and does not clear until the weir."},
 	{"id": "plinth", "name": "The Empty Plinth", "rect": Rect2(-387.0, -226.5, 138.0, 117.0), "biome": "heath", "tier": 2,
@@ -264,7 +264,7 @@ const REGIONS := [
 	{"id": "anchorholds", "name": "The Anchorholds", "rect": Rect2(273.0, -232.5, 92, 96), "blobs": [{"c": Vector2(279.0, -124.5), "r": 27.0}], "biome": "crag", "tier": 3,
 		"purpose": "hermits' cells cut into the Crowns' face, ladders and walkways; the boss on the cliff terrace",
 		"lore": "Anchorites walled themselves into the rock to pray the sky still. One of them is still praying."},
-	{"id": "saltmarket", "name": "Saltmarket", "c": Vector2(318.0, 121.5), "r": 27.0, "biome": "heath", "tier": 1,
+	{"id": "saltmarket", "name": "Saltmarket", "c": Vector2(321.0, 124.5), "r": 27.0, "biome": "heath", "tier": 1,
 		"purpose": "a salt-workers' hamlet at the east road's fork: a handful of people, a trader, a fire",
 		"lore": "Salt keeps meat and keeps the hollowed off a threshold. Saltmarket sells both kinds."},
 	{"id": "saltpans", "name": "The White Pans", "rect": Rect2(240.0, 151.5, 147.0, 192.0), "blobs": [{"c": Vector2(258.0, 139.5), "r": 24.0}], "biome": "salt", "tier": 2,
@@ -286,7 +286,7 @@ const REGIONS := [
 ## bed's half width. RealmLand carves the channel and the water stands in it in stepped reaches (the
 ## weir at Weirford is one step); the road crosses on a bridge at the weir. The Foundation agent owns it.
 const RIVER := {"w": 9.0, "pts": [Vector2(-318.0, -100.5), Vector2(-312.0, -76.5), Vector2(-306.0, -61.5),
-	Vector2(-321.0, -1.5), Vector2(-312.0, 52.5), Vector2(-307.5, 73.5), Vector2(-333.0, 109.5), Vector2(-343.0, 167.5), Vector2(-353.0, 197.5),
+	Vector2(-321.0, -1.5), Vector2(-306.0, 66.5), Vector2(-303.0, 80.5), Vector2(-320.0, 104.5), Vector2(-343.0, 167.5), Vector2(-353.0, 197.5),
 	Vector2(-381.0, 253.5), Vector2(-381.0, 343.5)] + RealmReaches.RIVER_ON}
 ## It rises from a spring west of weir_track's end, keeps west of every slot, crosses the road once at Weirford
 ## (z~64) and runs on through the Reedmere to the south edge. Water stands in reaches: RIVER_L0 at the head, falling
@@ -307,7 +307,7 @@ const WELL_R := 20.0                          ## the rim radius; the floor pool 
 ## ridges and back, straight only where the road crosses (the gates, x +-155). The line itself is
 ## RealmMarch (wall_x); MARCH_WALL_X is the old Realm's nominal edge (OLD_BOUNDS), where the r34 downs' rise fades out.
 const MARCH_WALL_X := 232.5
-const MARCH_GATES := [Vector2(-232.5, 84.0), Vector2(232.5, 85.5)]
+const MARCH_GATES := [Vector2(-253.0, 87.5), Vector2(232.5, 85.5)]
 
 
 ## r34 layout: suggested slots for phase 2 in the new ground (docs/r34/layout.md): a fire (an Ember Road
@@ -318,8 +318,8 @@ const SLOTS := {
 	# only its own regions' entries here.
 	"weirford": [
 		{"kind": "fire", "at": Vector2(-294.0, 94.5), "note": "the town's square, east of the bridge"},
-		{"kind": "poi_wet", "at": Vector2(-310.5, 67.5), "note": "the mill on the weir"},
-		{"kind": "poi", "at": Vector2(-285.0, 73.5), "note": "the inn, the smithy, the stables"}],
+		{"kind": "poi_wet", "at": Vector2(-305.0, 76.5), "note": "the mill on the weir"},
+		{"kind": "poi", "at": Vector2(-288.0, 80.5), "note": "the inn, the smithy, the stables"}],
 	"sorrow": [
 		{"kind": "fire", "at": Vector2(-285.0, -46.5), "note": "a ford on weir_track"},
 		{"kind": "poi_wet", "at": Vector2(-312.0, -76.5), "note": "the drowned shrine in the river"},
@@ -330,11 +330,11 @@ const SLOTS := {
 		{"kind": "poi", "at": Vector2(-321.0, -172.5), "note": "the empty plinth, his feet still on it"},
 		{"kind": "camp", "at": Vector2(-280.5, -169.5), "note": "the valley floor, east of the plinth"}],
 	"siege": [
-		{"kind": "fire", "at": Vector2(-328.5, 124.5), "note": "beside siege_track outside the palisade gate"},
+		{"kind": "fire", "at": Vector2(-317.0, 114.5), "note": "beside siege_track outside the palisade gate"},
 		{"kind": "poi", "at": Vector2(-309.0, 205.5), "note": "the fallen Hierarch: the skull, the Speaking Crown's room"},
 		{"kind": "poi", "at": Vector2(-335.0, 251.5), "note": "the statue's hand, palm up"},
 		{"kind": "poi", "at": Vector2(-275.0, 185.5), "note": "the siege tower"},
-		{"kind": "poi", "at": Vector2(-299.0, 169.5), "note": "the trebuchet line behind the palisade"},
+		{"kind": "poi", "at": Vector2(-297.33, 144.5), "note": "the trebuchet line behind the palisade"},
 		{"kind": "camp", "at": Vector2(-343.0, 225.5), "note": "the west strip between the river and the skull"},
 		{"kind": "camp", "at": Vector2(-360.0, 310.5), "note": "the south rings"}],
 	"stillwater": [
@@ -348,12 +348,12 @@ const SLOTS := {
 		{"kind": "camp", "at": Vector2(343.5, -124.5), "note": "the scree at the cliff's foot"}],
 	"saltmarket": [
 		{"kind": "fire", "at": Vector2(327.0, 130.5), "note": "the hamlet's yard"},
-		{"kind": "poi", "at": Vector2(321.0, 126.0), "note": "the hamlet: houses, drying shed, the trader's stall"}],
+		{"kind": "poi", "at": Vector2(323.0, 127.5), "note": "the hamlet: houses, drying shed, the trader's stall"}],
 	"saltpans": [
-		{"kind": "poi", "at": Vector2(348.0, 235.5), "note": "the salt-works, its pans and derricks"},
+		{"kind": "poi", "at": Vector2(338.0, 235.5), "note": "the salt-works, its pans and derricks"},
 		{"kind": "poi", "at": Vector2(357.0, 301.5), "note": "the crystal crust"},
 		{"kind": "camp", "at": Vector2(267.0, 277.5), "note": "the west pans"},
-		{"kind": "camp", "at": Vector2(369.0, 160.5), "note": "the east pans"}],
+		{"kind": "camp", "at": Vector2(352.0, 185.5), "note": "the east pans"}],
 	"downs": [
 		{"kind": "poi", "at": Vector2(-29.0, 283.0), "note": "a shepherds' hut and fold (21 Nov: south of the Charnel Abbey, which took its old ground)"},
 		{"kind": "camp", "at": Vector2(-180.0, 304.5), "note": "the west downs"},
@@ -428,7 +428,7 @@ const BASE_PATHS := [
 	{"id": "west_way", "w": 1.8, "pts": [Vector2(-4.0, 30.0), Vector2(-34.0, 23.5), Vector2(-45.0, 7.5), Vector2(-74.0, -24.5), Vector2(-75.3, -28.8), Vector2(-77.7, -28.0)]},     # (clear of the Harrow cottage at (-19, 13))
 	{"id": "east_way", "w": 1.8, "pts": [Vector2(26.0, 22.0), Vector2(63.0, -1.5), Vector2(87.0, -34.5), Vector2(108.0, -67.5), Vector2(117.0, -79.5)]},
 	{"id": "fen_descent", "w": 1.6, "pts": [Vector2(117.0, -79.5), Vector2(93.0, -100.5), Vector2(81.0, -105.75)]},   # ends at the fen's fire (the Threshold); the Ossuary no longer waits at its end
-	{"id": "road", "w": 2.2, "pts": [Vector2(-549.0, 55.5), Vector2(-495.0, 61.5), Vector2(-450.0, 68.1), Vector2(-382.5, 76.5), Vector2(-348.0, 79.5), Vector2(-307.5, 82.5), Vector2(-270.0, 82.5), Vector2(-225.0, 84.0), Vector2(-156.0, 79.5), Vector2(-108.0, 73.5), Vector2(-60.0, 70.5), Vector2(-6.0, 54.0), Vector2(2.0, 44.0), Vector2(60.0, 73.5), Vector2(156.0, 82.5), Vector2(225.0, 85.5), Vector2(270.0, 88.5), Vector2(318.0, 94.5), Vector2(360.0, 91.5), Vector2(382.5, 88.5), Vector2(435.0, 88.5), Vector2(477.0, 82.5), Vector2(549.0, 76.5)]},
+	{"id": "road", "w": 2.2, "pts": [Vector2(-549.0, 55.5), Vector2(-495.0, 61.5), Vector2(-450.0, 68.1), Vector2(-382.5, 76.5), Vector2(-330.0, 84.5), Vector2(-303.0, 86.5), Vector2(-278.0, 86.5), Vector2(-248.0, 87.5), Vector2(-156.0, 79.5), Vector2(-108.0, 73.5), Vector2(-60.0, 70.5), Vector2(-6.0, 54.0), Vector2(2.0, 44.0), Vector2(60.0, 73.5), Vector2(156.0, 82.5), Vector2(225.0, 85.5), Vector2(270.0, 88.5), Vector2(321.0, 106.5), Vector2(360.0, 91.5), Vector2(382.5, 88.5), Vector2(435.0, 88.5), Vector2(477.0, 82.5), Vector2(549.0, 76.5)]},
 	{"id": "chapel_lane", "w": 1.4, "pts": [Vector2(-90.0, 70.5), Vector2(-102.0, 61.5)]},
 	{"id": "rift_rim", "w": 2.0, "pts": [Vector2(0, 22) + Endgame.O2, Vector2(0, 4) + Endgame.O2, Vector2(0, -3) + Endgame.O2]},   # Lastlight's north postern to where the approach flight begins
 	{"id": "north_lane", "w": 1.6, "pts": [Vector2(0.0, 22.0), Vector2(0.0, 4.0), Vector2(-1.5, -16.5)]},   # Hearthward's north edge to the meadow fire (rift_rim's old first leg)
@@ -437,20 +437,20 @@ const BASE_PATHS := [
 	# fire past the Ninth's grave and camp to the Spire's foot, and on round the Hollow to the ring
 	{"id": "meadow_way", "w": 1.4, "pts": [Vector2(-1.5, -16.5), Vector2(0.0, -28.5), Vector2(-12.0, -52.5), Vector2(-25.5, -76.5), Vector2(-28.5, -100.5), Vector2(-31.5, -124.5), Vector2(-40.5, -148.5), Vector2(-54.0, -157.5), Vector2(-63.0, -161.25)]},
 	{"id": "charcoal_way", "w": 1.3, "pts": [Vector2(-63.0, -161.25), Vector2(-75.0, -153.0), Vector2(-87.0, -148.5), Vector2(-108.0, -145.5), Vector2(-144.5, -155.5)]},
-	{"id": "west_track", "w": 1.4, "pts": [Vector2(-177.0, 81.0), Vector2(-186.0, 49.5), Vector2(-232.5, 49.5), Vector2(-244.5, 16.5), Vector2(-253.5, -25.5), Vector2(-249.0, -76.5), Vector2(-213.5, -128.5), Vector2(-195.5, -134.5), Vector2(-189.5, -152.5)]},     # (18 Nov: through the Holds, moved 31 m west with them off the henge hill's 1.6x skirt)
+	{"id": "west_track", "w": 1.4, "pts": [Vector2(-177.0, 81.0), Vector2(-186.0, 49.5), Vector2(-253.0, 64.5), Vector2(-244.5, 16.5), Vector2(-253.5, -25.5), Vector2(-249.0, -76.5), Vector2(-213.5, -128.5), Vector2(-195.5, -134.5), Vector2(-189.5, -152.5)]},     # (18 Nov: through the Holds, moved 31 m west with them off the henge hill's 1.6x skirt)
 	{"id": "moor_track", "w": 1.4, "pts": [Vector2(186.0, 84.0), Vector2(195.0, 49.5), Vector2(201.0, 10.5), Vector2(198.0, -43.5), Vector2(195.0, -85.5), Vector2(192.0, -124.5), Vector2(195.0, -145.5)]},
 	{"id": "necropolis_way", "w": 1.8, "pts": [Vector2(-6.0, 54.0), Vector2(-7.5, 94.5), Vector2(-4.5, 127.5), Vector2(-37.0, 171.0), Vector2(-37.0, 187.0)]},
 	{"id": "orchard_lane", "w": 1.4, "pts": [Vector2(-147.0, 78.0), Vector2(-153.0, 109.5), Vector2(-162.0, 139.5), Vector2(-168.0, 166.5)]},
 	{"id": "mere_causeway", "w": 1.6, "pts": [Vector2(138.0, 81.0), Vector2(144.0, 109.5), Vector2(150.0, 139.5), Vector2(156.0, 163.5)]},
 	{"id": "south_track", "w": 1.4, "pts": [Vector2(-168.0, 166.5), Vector2(-120.0, 181.5), Vector2(-77.0, 193.0), Vector2(-37.0, 187.0), Vector2(3.0, 193.0), Vector2(114.0, 175.5), Vector2(156.0, 163.5)]},
 	# the Marches (docs/r37_expansion.md)
-	{"id": "weir_track", "w": 1.4, "pts": [Vector2(-294.0, 82.5), Vector2(-288.0, 37.5), Vector2(-282.0, -16.5), Vector2(-282.0, -76.5), Vector2(-294.0, -130.5), Vector2(-300.0, -139.5)]},
+	{"id": "weir_track", "w": 1.4, "pts": [Vector2(-294.0, 86.5), Vector2(-290.0, 56.5), Vector2(-282.0, -16.5), Vector2(-282.0, -76.5), Vector2(-294.0, -130.5), Vector2(-300.0, -139.5)]},
 	# (map audit, 18 Nov: it left the road on the Sorrow's west bank and waded 1.1-1.3 m down the river's bend for 15 m;
 	# it leaves Weirford's bridge on the east bank now)
-	{"id": "siege_track", "w": 1.4, "pts": [Vector2(-303.0, 82.5), Vector2(-313.5, 109.5), Vector2(-313.0, 155.5), Vector2(-309.0, 162.5), Vector2(-306.0, 175.5), Vector2(-295.0, 189.5), Vector2(-284.0, 203.5), Vector2(-285.5, 216.56), Vector2(-280.0, 232.5), Vector2(-282.0, 247.5)]},
-	{"id": "spire_track", "w": 1.4, "pts": [Vector2(318.0, 94.5), Vector2(321.0, 61.5), Vector2(339.0, 28.5), Vector2(357.0, 27.0), Vector2(364.0, 13.5)]},   # (r39 zone fit: the track ends at the foot of the Spire's stair on the south spur, it ended under the cliff)
+	{"id": "siege_track", "w": 1.4, "pts": [Vector2(-300.0, 86.5), Vector2(-307.0, 104.5), Vector2(-306.67, 135.17), Vector2(-304.0, 139.83), Vector2(-302.0, 148.5), Vector2(-295.0, 189.5), Vector2(-284.0, 203.5), Vector2(-285.5, 216.56), Vector2(-280.0, 232.5), Vector2(-282.0, 247.5)]},
+	{"id": "spire_track", "w": 1.4, "pts": [Vector2(321.0, 106.5), Vector2(321.0, 61.5), Vector2(339.0, 28.5), Vector2(357.0, 27.0), Vector2(364.0, 13.5)]},   # (r39 zone fit: the track ends at the foot of the Spire's stair on the south spur, it ended under the cliff)
 	{"id": "anchor_track", "w": 1.4, "pts": [Vector2(270.0, 88.5), Vector2(261.0, 43.5), Vector2(258.0, -16.5), Vector2(267.0, -76.5), Vector2(294.0, -121.5), Vector2(311.0, -166.5), Vector2(312.0, -184.5), Vector2(313.0, -190.5)]},
-	{"id": "salt_track", "w": 1.4, "pts": [Vector2(318.0, 94.5), Vector2(318.0, 145.5), Vector2(318.0, 262.5), Vector2(294.0, 301.5)]},        # the Brine Road: straight from Saltmarket to the pump tower (realm_pois_east_works.gd), so it is not in MEANDER_IDS
+	{"id": "salt_track", "w": 1.4, "pts": [Vector2(321.0, 106.5), Vector2(321.0, 140.5), Vector2(318.0, 253.5), Vector2(294.0, 301.5)]},        # the Brine Road: straight from Saltmarket to the pump tower (realm_pois_east_works.gd), so it is not in MEANDER_IDS
 	{"id": "downs_track", "w": 1.4, "pts": [Vector2(-282.0, 247.5), Vector2(-225.0, 277.5), Vector2(-165.0, 268.5), Vector2(-81.0, 251.0), Vector2(-37.0, 249.0), Vector2(80.0, 277.5), Vector2(165.0, 262.5), Vector2(240.0, 283.5), Vector2(294.0, 301.5)]},
 	# the Crowns' foot, east-west: the two boss corners are joined to the old north (through the wall's breaches)
 	{"id": "crowns_west", "w": 1.4, "pts": [Vector2(-294.0, -130.5), Vector2(-267.0, -124.5), Vector2(-227.5, -144.5), Vector2(-213.5, -142.5), Vector2(-203.5, -138.5), Vector2(-195.5, -134.5)]},

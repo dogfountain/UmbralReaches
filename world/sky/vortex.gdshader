@@ -145,6 +145,13 @@ void sky() {
         // haze is densest low and thins with height: peaks (higher in the sky than the valley floor) take a
         // darker, cooler fog colour, so their tops stay crisp against the lit sky instead of greying out
         col += band * pow(1.0 - abs(EYEDIR.y), 10.0);
+        // 24 Nov lighting pass, the ambient bake (Environment ambient reads this cubemap's lowest mip): a dark blue-violet
+        // overhead and a darker warm bounce from the ground, so shaded faces vary with what they face (roofs and ground
+        // violet-blue, undersides and lower walls warm). Only above y 0.4 and below y -0.5: the horizon band, which the
+        // fog's aerial perspective and the far land read, is untouched. The values are the ambient's colour (0.24, 0.22,
+        // 0.34 flat before) pulled darker, so the sum stays under today's (see atmosphere.gd _fog).
+        col += vec3(0.20, 0.18, 0.42) * smoothstep(0.4, 0.85, EYEDIR.y);
+        col += vec3(0.13, 0.085, 0.07) * smoothstep(-0.5, -0.8, EYEDIR.y);
         COLOR = col;
     } else if (AT_HALF_RES_PASS) {
         vec3 col = vortex(EYEDIR);

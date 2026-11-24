@@ -17,6 +17,8 @@ render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_burley, specular_sc
 // (wet peat) before they go clear, so the shore is a dark band rather than a cut line.
 
 uniform sampler2D depth_tex : hint_depth_texture, filter_linear;
+uniform sampler2D tint_tex : source_color, filter_linear, repeat_disable, hint_default_white;   // each region's water hue (core/world/realm/water_tint.gd)
+uniform vec4 tint_rect = vec4(0.0, 0.0, 1.0, 1.0);    // x0 z0 width depth of that map
 uniform vec3 deep_color : source_color = vec3(0.006, 0.009, 0.012);
 uniform vec3 shallow_color : source_color = vec3(0.022, 0.026, 0.024);
 uniform vec3 sky_zenith = vec3(0.016, 0.03, 0.11);    // night sky straight up, as the water sees it
@@ -96,11 +98,13 @@ void fragment() {
 	float far_k = smoothstep(70.0, 260.0, -VERTEX.z);
 	ALBEDO = mix(shallow_color, deep_color, k);
 	ALBEDO = mix(ALBEDO, vec3(0.05, 0.07, 0.1), far_k * 0.6);
+	vec3 wt = texture(tint_tex, (p - tint_rect.xy) / tint_rect.zw).rgb;
+	ALBEDO = ALBEDO * 0.5 + wt * 0.07 * mix(1.0, 0.6, k);           // deep jewel colour in the body of the water, still dark
 	ROUGHNESS = 0.08;
 	METALLIC = 0.0;
 	SPECULAR = 0.3;
 	float shore = smoothstep(0.0, shore_soft, thick);
-	EMISSION = night_sky(r) * sky_strength * mix(sky_floor, 1.0, fres) * mix(0.35, 1.0, shore)
+	EMISSION = night_sky(r) * mix(vec3(1.0), wt / max(max(wt.r, wt.g), max(wt.b, 0.05)) * 1.1, 0.55) * sky_strength * mix(sky_floor, 1.0, fres) * mix(0.35, 1.0, shore)
 		+ sky_horizon * far_sky * 0.3 * far_k;
 	ALPHA = mix(0.0, mix(0.82, 0.97, fres), shore);
 }

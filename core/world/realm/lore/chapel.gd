@@ -228,7 +228,7 @@ static func _pew(L: RefCounted, at: Vector3, yaw: float, tip: float) -> void:
 static func _yard(parent: Node) -> void:
 	var L: RefCounted = LK.begin(parent, "KindlersYard", 5121)
 	var rng: RandomNumberGenerator = L.rng
-	var yard := Rect2(-88.0, 33.0, 24.5, 12.6)
+	var yard := Rect2(-124.0, 42.5, 24.5, 12.6)
 	var gr: Vector2 = L.g_range(yard)
 	L.site("chapel_yard", yard, gr.x)
 	# boundary wall, a gap toward the chapel door and one to the east

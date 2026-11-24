@@ -118,25 +118,25 @@ const LANDMARKS := {
 	"HermitCache": ["lm_hermit_1", "lm_hermit_2"]
 }
 ## Roadside scenes the wayside builders make have no host of their own: these two stand on the road itself.
-const ROAD_SCENES := [["lm_road_1", Vector2(-20.0, 66.0)], ["lm_road_2", Vector2(100.0, 70.0)]]
+const ROAD_SCENES := [["lm_road_1", Vector2(-30.0, 82.5)], ["lm_road_2", Vector2(150.0, 88.5)]]
 
 ## Where each stands: [id, Vector2 xz]. Any ground in the region; the placer finds the floor when the wanderer is near.
 const PLACES := [
-	["sh_hand_1", Vector2(-80.0, 44.0)], ["sh_hand_2", Vector2(-150.0, 62.0)], ["sh_hand_3", Vector2(-60.0, -128.0)], ["sh_hand_4", Vector2(300.0, -40.0)],
-	["sh_hand_5", Vector2(314.0, -92.0)], ["sh_hand_6", Vector2(306.0, -104.0)],
-	["sh_ledger_1", Vector2(-167.0, 18.0)], ["sh_ledger_2", Vector2(-132.0, -78.0)], ["sh_ledger_3", Vector2(138.0, -6.0)], ["sh_ledger_4", Vector2(122.0, -76.0)],
-	["sh_ledger_5", Vector2(-100.0, 116.0)], ["sh_ledger_6", Vector2(-8.0, 100.0)], ["sh_ledger_7", Vector2(112.0, 92.0)], ["sh_ledger_8", Vector2(238.0, 16.0)],
-	["sh_scratch_1", Vector2(-190.0, 68.0)], ["sh_scratch_2", Vector2(-120.0, 64.0)], ["sh_scratch_3", Vector2(-40.0, 62.0)], ["sh_scratch_4", Vector2(60.0, 64.0)],
-	["sh_scratch_5", Vector2(150.0, 70.0)], ["sh_scratch_6", Vector2(260.0, 72.0)],
-	["sh_hearth_noticeboard", Vector2(4.0, 44.0)], ["sh_hearth_mug", Vector2(-6.0, 34.0)], ["sh_chapel_psalm", Vector2(-76.0, 48.0)], ["sh_chapel_edda", Vector2(-79.0, 54.0)],
-	["sh_glade_vow", Vector2(-40.0, 12.0)], ["sh_thorn_axe", Vector2(-100.0, 20.0)], ["sh_henge_stone", Vector2(-92.0, -18.0)], ["sh_fen_marker", Vector2(70.0, 14.0)],
-	["sh_barrow_lodge", Vector2(86.0, -48.0)], ["sh_ossuary_stair", Vector2(-56.0, 150.0)], ["sh_rift_last", Vector2(305.6, -27.4)], ["sh_summit_floor", Vector2(310.0, -118.0)],
-	["sh_crags_chain", Vector2(0.0, -132.0)], ["sh_quarry_q", Vector2(-140.0, -96.0)], ["sh_holds_turf", Vector2(-157.0, 8.0)], ["sh_moor_cairn", Vector2(146.0, -16.0)],
-	["sh_foundry_pit", Vector2(130.0, -90.0)], ["sh_orchard_graft", Vector2(-92.0, 108.0)], ["sh_field_roll", Vector2(6.0, 112.0)], ["sh_mere_lamp", Vector2(100.0, 104.0)],
-	["sh_downs_fold", Vector2(20.0, 200.0)], ["sh_weir_wheel", Vector2(-208.0, 60.0)], ["sh_plinth_feet", Vector2(-214.0, -96.0)], ["sh_siege_trench", Vector2(-190.0, 150.0)],
-	["sh_anchor_cell", Vector2(204.0, -104.0)], ["sh_stillwater_lamp", Vector2(246.0, 10.0)], ["sh_fallow_tithe", Vector2(-176.0, 280.0)], ["sh_arches_keeper", Vector2(40.0, 252.0)],
-	["sh_greyfell_order", Vector2(-296.0, -68.0)], ["sh_lantern_cap", Vector2(-326.0, -4.0)], ["sh_kings_lamp", Vector2(-340.0, 164.0)], ["sh_reedmere_stone", Vector2(-338.0, 356.0)],
-	["sh_saltpans_barrel", Vector2(212.0, 192.0)],
+	["sh_hand_1", Vector2(-80.0, 44.0)], ["sh_hand_2", Vector2(-150.0, 62.0)], ["sh_hand_3", Vector2(-60.0, -128.0)], ["sh_hand_4", Vector2(-10.0, -40.0) + Endgame.O2],
+	["sh_hand_5", Vector2(4.0, -92.0) + Endgame.O2], ["sh_hand_6", Vector2(-4.0, -104.0) + Endgame.O2],
+	["sh_ledger_1", Vector2(-252.0, 7.0)], ["sh_ledger_2", Vector2(-195.5, -146.5)], ["sh_ledger_3", Vector2(201.0, -26.5)], ["sh_ledger_4", Vector2(183.5, -130.5)],
+	["sh_ledger_5", Vector2(-149.5, 151.5)], ["sh_ledger_6", Vector2(-45.0, 159.0)], ["sh_ledger_7", Vector2(163.5, 124.5)], ["sh_ledger_8", Vector2(359.0, 2.5)],
+	["sh_scratch_1", Vector2(-288.0, 88.5)], ["sh_scratch_2", Vector2(-180.0, 79.5)], ["sh_scratch_3", Vector2(-60.0, 76.5)], ["sh_scratch_4", Vector2(90.0, 79.5)],
+	["sh_scratch_5", Vector2(225.0, 88.5)], ["sh_scratch_6", Vector2(390.0, 91.5)],
+	["sh_hearth_noticeboard", Vector2(4.0, 44.0)], ["sh_hearth_mug", Vector2(-6.0, 34.0)], ["sh_chapel_psalm", Vector2(-112.0, 57.5)], ["sh_chapel_edda", Vector2(-115.0, 63.5)],
+	["sh_glade_vow", Vector2(-83.0, -16.5)], ["sh_thorn_axe", Vector2(-143.0, -8.5)], ["sh_henge_stone", Vector2(-135.0, -46.5)], ["sh_fen_marker", Vector2(105.0, 4.5)],
+	["sh_barrow_lodge", Vector2(86.0, -48.0)], ["sh_ossuary_stair", Vector2(-56.0, 150.0)], ["sh_rift_last", Vector2(-4.4, -27.4) + Endgame.O2], ["sh_summit_floor", Vector2(0.0, -118.0) + Endgame.O2],
+	["sh_crags_chain", Vector2(0.0, -214.5)], ["sh_quarry_q", Vector2(-203.5, -164.5)], ["sh_holds_turf", Vector2(-235.0, -1.0)], ["sh_moor_cairn", Vector2(217.0, -44.5)],
+	["sh_foundry_pit", Vector2(196.0, -151.5)], ["sh_orchard_graft", Vector2(-141.5, 143.5)], ["sh_field_roll", Vector2(-31.0, 171.0)], ["sh_mere_lamp", Vector2(151.5, 136.5)],
+	["sh_downs_fold", Vector2(-17.0, 259.0)], ["sh_weir_wheel", Vector2(-306.0, 80.5)], ["sh_plinth_feet", Vector2(-321.0, -164.5)], ["sh_siege_trench", Vector2(-293.0, 207.5)],
+	["sh_anchor_cell", Vector2(311.0, -186.5)], ["sh_stillwater_lamp", Vector2(367.0, -3.5)], ["sh_fallow_tithe", Vector2(-249.0, 409.5)], ["sh_arches_keeper", Vector2(60.0, 361.5)],
+	["sh_greyfell_order", Vector2(-444.0, -118.5)], ["sh_lantern_cap", Vector2(-491.0, -24.5)], ["sh_kings_lamp", Vector2(-512.5, 223.5)], ["sh_reedmere_stone", Vector2(-508.0, 519.5)],
+	["sh_saltpans_barrel", Vector2(318.0, 259.5)],
 ]
 
 static func all_places() -> Array:

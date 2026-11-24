@@ -36,8 +36,8 @@ const Parts := preload("res://core/world/realm/march_wall_parts.gd")
 const FALL_SHADER := preload("res://core/world/realm/well_waterfall.gdshader")
 
 const OAK_C := Vector2(-107.0, 265.0)
-const WALL_Z0 := -112.0
-const WALL_Z1 := 242.0
+const WALL_Z0 := -184.5
+const WALL_Z1 := 346.5
 const WALL_VIS := Vector2(0.0, 130.0)      ## the detail meshes fade out here (FarDetail.register: the far silhouette takes over)
 const FAR_END := 130.0
 const POI_IDS := ["r37s_hut", "r37s_oak", "r37s_well", "r37s_gate_w", "r37s_gate_e"]

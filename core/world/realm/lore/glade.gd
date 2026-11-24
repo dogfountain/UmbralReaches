@@ -5,7 +5,7 @@ extends RefCounted
 ## A cold light for the glimmers and the warm candles.
 
 const LK := preload("res://core/world/realm/lore/lore_kit.gd")
-const C := Vector2(-22.6, 32.6)          ## (map audit, 18 Nov: into the Glade (RealmLayout.GLADE_C), its birch-ringed clearing; at
+const C := Vector2(-36.6, 32.1)          ## (map audit, 18 Nov: into the Glade (RealmLayout.GLADE_C), its birch-ringed clearing; at
                                         ## (-45.5, 17.5) it stood on the henge hill's 1.6x skirt under a Titan warden)
 const HALF := 4.2
 
@@ -22,7 +22,7 @@ static func build(parent: Node) -> void:
 	var fy := lerpf(gr.x, gr.y, 0.6) + 0.15         # a low step on the uphill side, a plinth on the downhill
 	L.site("glade_shrine", r, fy)
 	var at := Vector3(C.x, fy, C.y)
-	var to_path := Vector2(-14.0, 26.6) - C
+	var to_path := Vector2(-28.0, 26.1) - C
 	var yaw := atan2(-to_path.x, -to_path.y)       # the door faces the west way (where it leaves the square)
 	var b := Basis(Vector3.UP, yaw)
 	# round floor: a ring of kerb stones and flags, two steps

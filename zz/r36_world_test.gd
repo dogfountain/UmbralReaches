@@ -129,7 +129,7 @@ func _roam() -> void:
 	if r == null:
 		return
 	# out in the Thornwood by west_track: nothing of the dark starts within 100 m of Hearthward's roads (Director.fair_ground)
-	var out_at := Vector3(-112.0, 0.0, -40.0)
+	var out_at := Vector3(-155.0, 0.0, -68.5)
 	out_at.y = RealmLayout.ground(p.get_world_3d().direct_space_state, out_at.x, out_at.z) + 0.3
 	for k: String in ["procession", "tear", "pilgrim", "incursion"]:
 		p.teleport(out_at)
@@ -170,7 +170,7 @@ func _horses() -> void:
 	await _wait(1.3)                       # the climb on (horse.gd MOUNT_T): it stands meanwhile
 	# ride in open ground (the meadow south of the Rift), whatever stands round the stable
 	var sp := h.get_world_3d().direct_space_state
-	var hit := sp.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(-40.0, 60.0, 20.0), Vector3(-40.0, -40.0, 20.0), Layers.WORLD))
+	var hit := sp.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(-60.0, 60.0, 13.5), Vector3(-60.0, -40.0, 13.5), Layers.WORLD))
 	if not hit.is_empty():
 		h.global_position = hit.position
 	await get_tree().physics_frame
@@ -235,7 +235,7 @@ func _reach() -> void:
 	Book.start("bell_holds")
 	Book.choose("bell_holds", "rung")
 	ok(ReachState.quiet("holds"), "a rung bell quiets its country")
-	var at := Vector3(-169.0, 3.0, 20.0)
+	var at := Vector3(-254.0, 3.0, 9.0)
 	ok(ReachState.respawn_mult(at) >= 3.0, "its camps come back slower (x%.1f)" % ReachState.respawn_mult(at))
 	var rs := main.get_node_or_null("ReachState")
 	if rs:

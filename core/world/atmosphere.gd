@@ -94,25 +94,36 @@ static func _fog(env: Environment, fog_light: Color, vol_albedo: Color, vol_emit
 	# ENS art pass (docs/enshrouded/art.md): low ground haze that pools in hollows (the fen, the
 	# rift floor) and thins on high ground. Plain depth fog, so it costs nothing per froxel.
 	env.fog_height = HAZE_TOP
-	env.fog_height_density = HAZE_DENSITY
+	# 24 Nov lighting pass: the mist in the hollows and over water, a tier up (LightingQuality.GROUND_MIST; depth fog, free)
+	env.fog_height_density = HAZE_DENSITY * LightingQuality.ground_mist()
 	env.volumetric_fog_enabled = true
 	# ENS night: froxels catch moon shafts and window cones without orange soup at the tavern.
 	env.volumetric_fog_density = 0.011
 	env.volumetric_fog_albedo = vol_albedo
 	env.volumetric_fog_emission = vol_emit
 	env.volumetric_fog_emission_energy = 0.11
-	env.volumetric_fog_anisotropy = 0.55
+	env.volumetric_fog_anisotropy = 0.62      # 24 Nov lighting pass (was 0.55): light scatters forward, so the moon's beams through the canopy read and the haze toward the moon is brighter than away from it. Free (a fog parameter)
 	env.volumetric_fog_length = 50.0
 	env.volumetric_fog_detail_spread = 1.15
 	env.volumetric_fog_sky_affect = 0.15
 	env.volumetric_fog_ambient_inject = 0.06
 	# COLOR ambient, not SKY: the vortex cubemap is lilac-navy and was greying every midtone.
 	# Slightly lifted so moonlit ground still reads after warm lights were dialed down.
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	# 24 Nov lighting pass (Luke: AAA lighting): the ambient takes a share from the sky (LightingQuality.SKY_AMBIENT), and the
+	# radiance cubemap carries only a dark blue-violet tint overhead and a darker warm bounce below (vortex.gdshader, the
+	# ambient bake: the horizon, which the fog reads, is untouched). Shaded roofs and ground read violet-blue, shaded undersides
+	# and lower walls warm, the sides between. Energy kept at or under today's: an up-facing face took 0.0292 luminance from the
+	# flat colour; now 0.4 x that plus 0.6 x 0.125 x (0.8 x the up tint + 0.2 x the horizon band) = 0.0262, walls and
+	# undersides less (never brighter on average). Zero per-frame cost. Interiors.warm_ambient still takes the sky share to 0.
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	env.ambient_light_energy = 0.125
-	env.ambient_light_sky_contribution = 0.0
+	env.ambient_light_sky_contribution = LightingQuality.sky_ambient()
 	env.ambient_light_color = Color(0.24, 0.22, 0.34)
 	env.tonemap_exposure = 1.0
+	# 24 Nov lighting pass: a filmic AgX contrast (was Godot's 1.25 default, left alone since the 14 Nov bench, where 1.5 darkened 10-15 % and
+	# greyed the colour). 1.3 deepens the blacks a touch and holds the fires and windows as the top of the curve without
+	# that loss; the grade's own S-curve (grade_material.tres) does the rest, so this stays small. Free.
+	env.tonemap_agx_contrast = 1.3
 	# (r35) no tonemap_white here: the night is AgX (environment.tres), which ignores it (white 1.0
 	# against 6.5 moved nothing, exposure 2.0 moved YAVG 42 -> 70; zz/lane_a_bench env:). AgX has
 	# its own tonemap_agx_white / _contrast, left at Godot's defaults: contrast 1.5 darkened the
@@ -150,7 +161,9 @@ static func _moon(moon: DirectionalLight3D, far_m: float) -> void:
 	moon.global_basis = Basis.looking_at(-to_moon, Vector3.UP)
 	moon.light_color = MOON_COLOR
 	moon.light_energy = MOON_ENERGY
-	moon.light_volumetric_fog_energy = MOON_FOG
+	# 24 Nov lighting pass: the fog share by tier (LightingQuality.MOON_FOG_ENERGY): Medium 0.30, High 0.34, so the beams through
+	# canopies and ruins show against the dark haze (0.22 before). The fog is off at Low anyway. Free (fog parameter).
+	moon.light_volumetric_fog_energy = LightingQuality.moon_fog(MOON_FOG)
 	moon.light_angular_distance = 0.42
 	moon.shadow_opacity = maxf(moon.shadow_opacity, 0.97)
 	# the shadow map itself (atlas, splits, bias, range) is LightPolicy._moon's alone: it runs right

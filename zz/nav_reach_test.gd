@@ -7,25 +7,25 @@ extends Node
 const REACH_M := 2.5
 ## [label, from, to]; points are x,z on the ground (y is snapped to the mesh).
 const PAIRS: Array = [
-	["road to the Thornwarden arena", Vector2(0, 33), Vector2(-86, -24)],
-	["road to the Ossuary gallery seal pin", Vector2(0, 33), Vector2(-16.0, 174.0)],
-	["road to the Bone Abbot", Vector2(0, 33), Vector2(6.0, 168.0)],
-	["road to the gallery door (over the stone bridge)", Vector2(0, 33), Vector3(-21.5, 1.0, 173.0)],
-	["road to the pit floor (down the gallery stair)", Vector2(0, 33), Vector3(8.0, -3.2, 167.0)],     # beside the charnel mound (its heap stands on the old point)
-	["gallery door to the Sanctuary", Vector3(-21.5, 1.0, 173.0), Vector2(0, 33)],
-	["road to the Counting Door", Vector2(0, 33), Vector2(10.0, 179.0)],
-	["road to the west Gloom Surge pin", Vector2(0, 33), Vector2(-190, 66)],
-	["road to the far north-west landmark", Vector2(0, 33), Vector2(-126, -101)],
-	["road to the Thorn seal", Vector2(0, 33), Vector2(-61, -7)],
+	["road to the Thornwarden arena", Vector2(0, 33), Vector2(-129.0, -52.5)],
+	["road to the Ossuary gallery seal pin", Vector2(0, 33), Vector2(-53.0, 233.0)],
+	["road to the Bone Abbot", Vector2(0, 33), Vector2(-31.0, 227.0)],
+	["road to the gallery door (over the stone bridge)", Vector2(0, 33), Vector3(-58.5, 1.0, 232.0)],
+	["road to the pit floor (down the gallery stair)", Vector2(0, 33), Vector3(-29.0, -3.2, 226.0)],     # beside the charnel mound (its heap stands on the old point)
+	["gallery door to the Sanctuary", Vector3(-58.5, 1.0, 232.0), Vector2(0, 33)],
+	["road to the Counting Door", Vector2(0, 33), Vector2(-27.0, 238.0)],
+	["road to the west Gloom Surge pin", Vector2(0, 33), Vector2(-288.0, 86.5)],
+	["road to the far north-west landmark", Vector2(0, 33), Vector2(-189.5, -169.5)],
+	["road to the Thorn seal", Vector2(0, 33), Vector2(-104.0, -35.5)],
 	# r37 (the Outer Marches and the Southern Downs): the towns, the two Marches boss gates, the far corners
-	["road to Weirford", Vector2(0, 33), Vector2(-205, 66)],
-	["road to the Hierarch's gate (the Siege Lines)", Vector2(0, 33), Vector2(-182.5, 159.06)],
-	["road to Saltmarket", Vector2(0, 33), Vector2(212, 92)],
-	["road to the Anchoress's gate (the Anchorholds)", Vector2(0, 33), Vector2(206, -114)],
-	["road to Stillwater", Vector2(0, 33), Vector2(210, 16)],
-	["road to the Grandmother Oak", Vector2(0, 33), Vector2(-70, 206)],
-	["road to the Empty Plinth's approach", Vector2(0, 33), Vector2(-214, -64)],
-	["road to the plinth valley's camp", Vector2(0, 33), Vector2(-187, -102)],
+	["road to Weirford", Vector2(0, 33), Vector2(-303.0, 86.5)],
+	["road to the Hierarch's gate (the Siege Lines)", Vector2(0, 33), Vector2(-285.5, 216.56)],
+	["road to Saltmarket", Vector2(0, 33), Vector2(321.0, 124.5)],
+	["road to the Anchoress's gate (the Anchorholds)", Vector2(0, 33), Vector2(313.0, -196.5)],
+	["road to Stillwater", Vector2(0, 33), Vector2(313.0, 1.5)],
+	["road to the Grandmother Oak", Vector2(0, 33), Vector2(-107.0, 265.0)],
+	["road to the Empty Plinth's approach", Vector2(0, 33), Vector2(-321.0, -112.5)],
+	["road to the plinth valley's camp", Vector2(0, 33), Vector2(-280.5, -169.5)],
 ]
 var fails := 0
 var main: Node

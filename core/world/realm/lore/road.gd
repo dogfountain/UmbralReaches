@@ -119,8 +119,8 @@ static func build(parent: Node) -> void:
 	_shrine(L, beside(-35.0, 1.0, 7.0))
 	_cart(L, beside(72.0, 1.0, 6.2))
 	# --- dry-stone field walls across the heath ---------------------------------------------------
-	for wall: Array in [[Vector2(-98, 77), Vector2(-86, 76)], [Vector2(-62, 70), Vector2(-46, 73.5)], [Vector2(-28, 64), Vector2(-24, 77)],
-			[Vector2(12, 70), Vector2(36, 75)], [Vector2(54, 74), Vector2(84, 76)]]:
+	for wall: Array in [[Vector2(-147.0, 99.0), Vector2(-122.0, 85.5)], [Vector2(-98.0, 79.5), Vector2(-69.0, 93.75)], [Vector2(-42.0, 79.5), Vector2(-36.0, 99.0)],
+			[Vector2(18.0, 88.5), Vector2(54.0, 96.0)], [Vector2(81.0, 94.5), Vector2(126.0, 97.5)]]:
 		var a: Vector2 = wall[0]
 		var b2: Vector2 = wall[1]
 		var r := Rect2(a, Vector2.ZERO).expand(b2).grow(0.6)
@@ -131,7 +131,7 @@ static func build(parent: Node) -> void:
 		L.site("rd_wall_%d_%d" % [int(a.x), int(a.y)], r, L.g(r.get_center().x, r.get_center().y))
 		L.drystone(Vector3(a.x, 0, a.y), Vector3(b2.x, 0, b2.y), 1.0, 0.45, "lore_moss", L.p)
 	L.finish()
-	L.note("The Pilgrims' Road", Vector3(0, 0, 64))
+	L.note("The Pilgrims' Road", Vector3(0.0, 0, 79.5))
 
 
 ## A gate of the Reaches: two square pillars either side of the road, a fallen lintel, wall stubs.
