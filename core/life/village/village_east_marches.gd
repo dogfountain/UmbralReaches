@@ -82,14 +82,17 @@ const NELLA := {"name": "Nella", "title": "Nella Crake, who rakes the pans", "wh
 	"home": "sm_door_a", "speed": 1.0,
 	"schedule": {"dusk": "rake", "work": "rake", "midnight": "warm", "late": "rake"},
 	"routines": {
+		# (24 Nov, the placement audit: she and Teasel both opened "rake" sifting at sm_shed and "warm" at sm_fire, so the two
+		# women stood in one body at the shed and at the fire. Nella starts at the door and the round, and at midnight leans
+		# in her own door and stands by the stall, facing the fire: the fire's spot and the seat are Teasel's)
 		"rake": [
-			{"act": "sift", "at": "sm_shed", "face": "@out_sm", "t": [10.0, 16.0]},
+			{"act": "lean", "at": "sm_door_a", "face": "@sm_fire", "t": [6.0, 10.0]},
 			{"go": "sm_w1"}, {"act": "idle", "at": "sm_w1", "face": "@out_sm", "t": [5.0, 8.0]},
-			{"go": "sm_door_a"}, {"act": "lean", "at": "sm_door_a", "face": "@sm_fire", "t": [6.0, 10.0]},
+			{"go": "sm_shed"}, {"act": "sift", "at": "sm_shed", "face": "@out_sm", "t": [10.0, 16.0]},
 		],
 		"warm": [
-			{"act": "warm", "at": "sm_fire", "face": "@sm_fire", "t": [10.0, 14.0]},
-			{"act": "sit", "at": "sm_seat", "face": "@sm_fire", "t": [12.0, 18.0], "seat": 0.36},
+			{"go": "sm_door_a"}, {"act": "lean", "at": "sm_door_a", "face": "@sm_fire", "t": [12.0, 18.0]},
+			{"go": "sm_stall_w"}, {"act": "idle", "at": "sm_stall_w", "face": "@sm_fire", "t": [8.0, 12.0]},
 		],
 	}}
 

@@ -208,7 +208,9 @@ func _arms() -> void:
 	var bc := _p(41.0, 9.65, 22.0)                                        # the floor of the sculpt's bowl in the palm
 	k.kit.visual = true
 	k.fire(bc + Vector3.UP * 0.05, 3.4, 4.2)
-	k.chest("sleeper_hand", "iron", _p(37.0, 9.0, 27.0), yaw + PI * 0.6, {"grave_ash": 12, "grave_iron": 2})
+	# (24 Nov, the placement audit: at (37, 9, 27) the chest stood off the hand's edge with nothing under it for 6 m; it sits in the
+	# palm now, 2.6 m short of the bowl toward the wrist, on the palm's floor (GroundFollow seats it on the sculpt's collider))
+	k.chest("sleeper_hand", "iron", _p(38.4, 9.65, 22.4), yaw + PI * 0.6, {"grave_ash": 12, "grave_iron": 2})
 	k.lamp(bc + Vector3.UP * 3.0, Color(1.0, 0.6, 0.3), 2.6, 24.0)
 
 

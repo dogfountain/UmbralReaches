@@ -41,6 +41,7 @@ const GroundedKit := preload("res://core/world/realm/lore/grounded_kit.gd")
 const GroundSeat := preload("res://core/world/realm/ground_seat.gd")
 const RockKit := preload("res://core/world/realm/rock_kit.gd")
 const TreeGen := preload("res://core/world/realm/tree_gen.gd")
+const TreeBody := preload("res://core/world/realm/tree_body.gd")
 const LK := preload("res://core/world/realm/lore/lore_kit.gd")
 const Inscription := preload("res://core/world/realm/lore/inscription.gd")
 const Chest := preload("res://core/world/realm/loot_chest.gd")
@@ -467,6 +468,11 @@ static func _plants(host: Node3D, items: Dictionary, vis := 46.0) -> void:
 		if xfs.is_empty():
 			continue
 		var d: Dictionary = TreeGen.kind(id)
+		if TreeBody.is_wood(id):
+			# a tree, log or stump of a place's overgrowth had no body at all: the wanderer walked through the whole of it
+			var tb := TreeBody.body(host, "OvergrowthBody")
+			for xf: Transform3D in xfs:
+				TreeBody.add(tb, d, xf)
 		for mesh: Variant in [d.solid, d.cards]:
 			if mesh == null:
 				continue

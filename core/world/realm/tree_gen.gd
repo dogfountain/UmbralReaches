@@ -136,6 +136,7 @@ class Gen:
 	var variant := 0
 	var glow_mat := GLOW_MAT
 	var _seed := 0.0
+	var _wood_tubes: Array = []      # [pts, radii, flute, flute_h]: every wood tube swept, for the body (done(): "col")
 
 	func _init(s: int) -> void:
 		rng.seed = s
@@ -162,6 +163,8 @@ class Gen:
 	## with a wood disc), cap0 (close the start), surf (Surf), col (Color)
 	func tube(pts: PackedVector3Array, radii: PackedFloat32Array, sides: int, opts := {}) -> void:
 		var s: Surf = opts.get("surf", wood)
+		if s == wood:
+			_wood_tubes.append([pts, radii, float(opts.get("flute", 0.0)), float(opts.get("flute_h", 1.5))])
 		var base_col: Color = opts.get("col", bark_col)
 		var flute: float = opts.get("flute", 0.0)
 		var flute_n: int = opts.get("flute_n", 7)
@@ -483,8 +486,48 @@ class Gen:
 		if not leaf.i.is_empty():
 			cards = ArrayMesh.new()
 			leaf.commit_to(cards, false)
-		return {"solid": solid, "cards": cards, "h": h, "r": trunk_r, "spread": spread, "tall": tall,
+		return {"solid": solid, "cards": cards, "h": h, "r": trunk_r, "spread": spread, "tall": tall, "col": _col_caps(),
 			"fade_end": clampf(26.0 + spread * 1.2, 30.0, 38.0), "tris": (wood.i.size() + glow.i.size() + leaf.i.size()) / 3, "card_tris": leaf.i.size() / 3}
+
+	## The wood the wanderer can walk into, as capsules [a, b, r] in plant space (Luke, 24 Nov: "the stem has collision, but
+	## roots dont, or branches"): every wood tube (trunk, roots, limbs) between COL_Y0 and COL_Y1 m, its points merged into
+	## pieces up to COL_SEG m, at the tube's widest radius there (a trunk's buttress flutes added). Rootlets and twigs thinner
+	## than COL_MIN_R are left out (a body would only snag the feet); FloraEmit / TreeBody trim the low ends once scaled.
+	const COL_Y0 := 0.15
+	const COL_Y1 := 3.4
+	const COL_SEG := 1.2
+	const COL_MIN_R := 0.07
+	const COL_MIN_TRUNK_R := 0.045
+
+	func _col_caps() -> Array:
+		var out: Array = []
+		for i in _wood_tubes.size():
+			var tb: Array = _wood_tubes[i]
+			var pts: PackedVector3Array = tb[0]
+			var radii: PackedFloat32Array = tb[1]
+			var flute: float = tb[2]
+			var flute_h: float = tb[3]
+			var min_r := COL_MIN_TRUNK_R if i == 0 else COL_MIN_R
+			var a := -1                                      # the open piece's first point
+			var r := 0.0
+			for k in pts.size():
+				var p := pts[k]
+				var rk := radii[mini(k, radii.size() - 1)] * (1.0 + flute * 0.5 * clampf(1.0 - p.y / maxf(flute_h, 0.01), 0.0, 1.0))
+				var inside := p.y + rk > COL_Y0 and p.y - rk < COL_Y1 and rk >= min_r
+				if a >= 0:
+					var closes := not inside or pts[a].distance_to(p) >= COL_SEG or k == pts.size() - 1
+					if inside:
+						r = maxf(r, rk)
+					if closes:
+						var b := k if inside else k - 1
+						if b > a:
+							out.append([pts[a], pts[b], r])
+						a = k if inside and k < pts.size() - 1 else -1
+						r = rk if a >= 0 else 0.0
+				elif inside:
+					a = k
+					r = rk
+		return out
 
 	# --- species -----------------------------------------------------------------------------
 	func make_oak(v: int) -> Dictionary:

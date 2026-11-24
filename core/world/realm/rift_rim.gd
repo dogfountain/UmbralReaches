@@ -22,6 +22,7 @@ const Plume := preload("res://core/world/realm/rift/plume.gd")
 const RockKit := preload("res://core/world/realm/rock_kit.gd")
 const Pit := preload("res://core/world/realm/rift/pit.gd")
 const TreeGen := preload("res://core/world/realm/tree_gen.gd")
+const TreeBody := preload("res://core/world/realm/tree_body.gd")
 
 const SEED := 7307
 const CHAR := Color(0.24, 0.215, 0.2)          ## a burned trunk's tint over its bark
@@ -323,6 +324,9 @@ static func _logs(host: Node3D, space: PhysicsDirectSpaceState3D, rng: RandomNum
 		var mesh: Mesh = d.get("solid")
 		if mesh == null:
 			continue
+		var tb := TreeBody.body(host, "CharredLogBody")       # (they had none: the wanderer walked through the logs)
+		for xf: Transform3D in by_id[id]:
+			TreeBody.add(tb, d, xf)
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.use_colors = true

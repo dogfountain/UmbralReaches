@@ -182,8 +182,10 @@ func _henge() -> void:
 	var seal := _seal("henge")
 	check("henge: the raid door is the thorn seal, on the rim", seal != null and arena.gate == seal and Vector2(seal.global_position.x - C.x, seal.global_position.z - C.z).length() > 28.0)
 	check("henge: the door is shut while its guards live", _shut(seal))
-	var fire := main.find_child("HengeFire", true, false) as Node3D
+	# the henge's checkpoint is the Glimmer Glade's fire at the stair's foot (Shrine); its own landing fire was a double (24 Nov)
+	var fire := main.find_child("Shrine", true, false) as Node3D
 	check("henge: the fire stands outside the room", fire != null and Vector2(fire.global_position.x - C.x, fire.global_position.z - C.z).length() > arena.radius, "%.1f m" % (Vector2(fire.global_position.x - C.x, fire.global_position.z - C.z).length() if fire else -1.0))
+	check("henge: one fire at the stair, not two", main.find_child("HengeFire", true, false) == null)
 	print("RAIDS34 henge guards killed ", _kill_seal("henge"))
 	await _frames(30)
 	var sp := main.find_child("EnemySpawner", true, false)

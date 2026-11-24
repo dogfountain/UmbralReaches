@@ -319,10 +319,13 @@ func _build(root: Node) -> void:
 	cut.global_position = mouth + keeper_side * (HEDGE * sin(gap) + 1.0) + gout * 0.8 + Vector3.UP * 0.4
 	if realm:
 		cut.global_position = mouth + keeper_side * (seal_w * 0.5 + 0.4) - gout * 1.4 + Vector3.UP * 0.4   # inside the raid door
-	# a fire at the stair head, outside the gate: the checkpoint before the fight
-	# the pilgrims' rest: a fire on its own platform off the mid landing (the checkpoint before the
-	# henge, and outside the arena so a fall never resets you inside the fight)
-	_fire(rest, gate_a)
+	# (24 Nov, the placement audit: "why are there 2 braziers at thornwood boss") the pilgrims' rest had its own fire,
+	# HengeFire, on the mid landing: 7.9 m from the Glimmer Glade's checkpoint (Shrine) at the stair's foot, two kindled
+	# fires side by side for one fight. The Shrine is the checkpoint before the henge (outside the arena, so a fall
+	# never resets inside the fight); the rest's platform stays as a landing. A save that rested at HengeFire keeps
+	# its checkpoint (Travel stores the spot, not the fire). The kit's _fire stays for a non-Realm henge.
+	if not realm:
+		_fire(rest, gate_a)
 	stair_pts = [foot, land_a, land_b, head, C + Vector3(cos(gate_a), 0, sin(gate_a)) * (RING - 3.0)]
 	print("HENGE built at %s, stair %d+%d steps over %.1f m, foot y %.2f" % [C, n1, n2, run, foot.y])
 
