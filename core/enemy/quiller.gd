@@ -61,6 +61,17 @@ func _ichor() -> Color:
 
 func _build() -> void:
 	name = "Quiller"
+	if fit_aaa(_kind(&"quiller")):
+		# the skull (its weak point): between the eyes, back into the head (the model faces +Z in its own space)
+		var sk := aaa_skeleton()
+		var l := sk.find_bone("LeftEye")
+		var r := sk.find_bone("RightEye")
+		if l >= 0 and r >= 0:
+			var mid := (sk.get_bone_global_rest(l).origin + sk.get_bone_global_rest(r).origin) * 0.5
+			var at := aaa_point("head", "Head", mid + Vector3(0.0, 0.01, -0.035))
+			if at != Vector3.INF:
+				weak_offset = at
+		return
 	attach_rig()
 	posture({"hunch": 0.28, "crouch": 0.22, "arm_reach": 0.32, "head_jut": 0.55, "limp": 0.15, "sway": 0.45, "twitch": 0.4, "splay": 0.22})
 	if _rig:
