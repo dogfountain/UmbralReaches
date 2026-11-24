@@ -22,7 +22,7 @@ const QUESTS := {
 		"offer": true,
 		"text": "The wheel has turned nine winters because the river would not let it stop. Now the sluice-gate is seized in its frame, the drowned have their hands in the fords above, and their Reeve walks the bank collecting tolls nobody owes. Osk grinds the town's barley, not the abbey's flour, and the town is running out.",
 		"steps": [
-			{"kind": "slay", "of": 1, "rares": ["drowned_reeve"], "label": "The Drowned Reeve", "at": Vector2(-224.0, -28.0),
+			{"kind": "slay", "of": 1, "rares": ["drowned_reeve"], "label": "The Drowned Reeve", "at": Vector2(-328.0, -64.5),
 				"text": "Put down the Drowned Reeve, on his beat along the Sorrow's west bank"},
 			{"kind": "find", "text": "Take the sluice key from the drowned shrine in the Sorrow"},
 			{"kind": "turnin", "who": "osk", "text": "Bring the sluice key to Osk at the weir mill"},
@@ -35,10 +35,10 @@ const QUESTS := {
 		"text": "The Marches' war-band never stood down, and nobody at Weirford has seen the Lines in nine years. Cassel will not send four men to count them. He will send a lamp: carried to the top of the siege tower and left burning, so that whatever is out there knows it is being watched. The Gate-Breaker walks the outer earthwork between the lamp and the road home.",
 		"steps": [
 			{"kind": "find", "text": "Take a lit signal lamp from the rack at the Weirford watch post"},
-			{"kind": "carry", "from": "wf_signal_lamp", "to": Vector2(-172.0, 128.0), "r": 7.0, "time": 200.0, "label": "Signal lamp",
+			{"kind": "carry", "from": "wf_signal_lamp", "to": Vector2(-275.0, 185.5), "r": 7.0, "time": 200.0, "label": "Signal lamp",
 				"lost": "The signal lamp has gone out. Cassel's rack has another.",
 				"text": "Carry the signal lamp to the siege tower in the Siege Lines before it dies ({t} s)"},
-			{"kind": "slay", "of": 1, "rares": ["gate_breaker"], "label": "The Gate-Breaker", "at": Vector2(-241.0, 142.0),
+			{"kind": "slay", "of": 1, "rares": ["gate_breaker"], "label": "The Gate-Breaker", "at": Vector2(-344.0, 199.5),
 				"text": "Put down the Gate-Breaker, on its round of the earthwork"},
 			{"kind": "turnin", "who": "cassel", "text": "Tell Captain Cassel the lamp is on the Lines"},
 		],
@@ -50,14 +50,14 @@ const QUESTS := {
 }
 
 const PICKUPS := {
-	"wf_sluice_key": {"quest": "wf_wheel", "step": 1, "near": Vector2(-208.0, -37.8), "kind": "mark", "name": "the sluice key", "verb": "Take",
+	"wf_sluice_key": {"quest": "wf_wheel", "step": 1, "near": Vector2(-312.0, -74.3), "kind": "mark", "name": "the sluice key", "verb": "Take",
 		"say": "An iron key as long as a forearm, wedged between two stones of the shrine's plinth. OSK, scratched on the bow. The river has worn it smooth and left it exactly where a miller would look."},
-	"wf_signal_lamp": {"quest": "wf_watch", "step": 0, "near": Vector2(-228.0, 67.0), "kind": "lantern_lit", "name": "a signal lamp", "verb": "Take",
+	"wf_signal_lamp": {"quest": "wf_watch", "step": 0, "near": Vector2(-326.0, 87.5), "kind": "lantern_lit", "name": "a signal lamp", "verb": "Take",
 		"say": "A hooded lamp on the Watch's rack, filled and lit, the flame leaning south as though it knew. Cassel's mark on the hood. Go."},
-	"wf_rub_hand": {"quest": "wf_crown", "step": 0, "near": Vector2(-231.1, 189.9), "kind": "page", "name": "an edict, on the thumb", "verb": "Rub",
+	"wf_rub_hand": {"quest": "wf_crown", "step": 0, "near": Vector2(-334.1, 247.4), "kind": "page", "name": "an edict, on the thumb", "verb": "Rub",
 		"say": "Cut in the thumb's side, in the Order's square hand, backwards: THE FIRST EDICT. LET NONE LOOK DOWN. You take it on a leaf of bark with the heel of a coal. It comes up black and perfect."},
-	"wf_rub_shoulder": {"quest": "wf_crown", "step": 0, "near": Vector2(-183.3, 174.0), "kind": "page", "name": "an edict, on the shoulder", "verb": "Rub",
+	"wf_rub_shoulder": {"quest": "wf_crown", "step": 0, "near": Vector2(-286.3, 231.5), "kind": "page", "name": "an edict, on the shoulder", "verb": "Rub",
 		"say": "Along the collar of the stone cope, the Second: LET NONE SPEAK BUT THROUGH ME. The mason ran out of room and the last word is carved on the fold below, where nobody would read it."},
-	"wf_rub_lip": {"quest": "wf_crown", "step": 0, "near": Vector2(-191.1, 152.9), "kind": "page", "name": "an edict, on the lip", "verb": "Rub",
+	"wf_rub_lip": {"quest": "wf_crown", "step": 0, "near": Vector2(-294.1, 210.4), "kind": "page", "name": "an edict, on the lip", "verb": "Rub",
 		"say": "Cut small along the jaw's rim, almost under the moss: THE THIRD. HOLD THE NOTE. There is a child's thumbprint in the wet stone at the end of the line, a long time dry."},
 }
