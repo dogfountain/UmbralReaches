@@ -24,6 +24,7 @@ const MODULES := {
 	"bosses": "res://core/world/realm/realm_bosses.gd",
 	"lore": "res://core/world/realm/realm_lore.gd",
 	"wonders": "res://core/world/realm/realm_wonders.gd",      # landmarks seen from far off (realm_wonders.gd)
+	"waymarks": "res://core/world/realm/realm_waymarks.gd",   # the gaps' small landmarks and breadcrumbs, before the flora so the trees keep off
 	"flora": "res://core/world/realm/realm_flora.gd",
 	"assets": "res://core/world/realm/realm_assets.gd",
 	# living-world systems (docs/LIFE_PLAN.md), built last, each owns its own folder
@@ -52,11 +53,11 @@ static var prof := {}
 ## Build progress for the loading screen (ui/loading_screen.gd): 0..1 and the step now running.
 static var progress := 0.0
 static var stage := ""
-const STEPS := 19
+const STEPS := 20
 const STAGE_NAMES := {
 	"land": "Raising the land", "rift": "Opening the rift", "bosses": "Waking the wardens",
 	"tavern": "Lighting the Keg", "lore": "Carving the stones", "wonders": "Raising the wonders", "stamp": "Settling the ground",
-	"flora": "Growing the wood", "summit": "Dressing the summit", "assets": "Placing the relics",
+	"waymarks": "Setting the waymarks", "flora": "Growing the wood", "summit": "Dressing the summit", "assets": "Placing the relics",
 	"progression": "Kindling the fires", "village": "Waking the village", "life": "Stirring the wild",
 	"secrets": "Hiding what is hidden", "encounters": "Gathering the dark", "dress": "Setting out the yards", "yards": "Hanging the washing", "lamps": "Hanging the lamps", "nav": "Marking the ways",
 }
@@ -182,6 +183,7 @@ static func build(root: Node) -> void:
 	prof_add("stage: terrain stamp", t)
 	# the village's people are done before the wood grows (their threads would slow it past its budget)
 	await DwarfRig.warm_finish(DwarfRig.warm_batches.get("village", {}), root.get_tree())
+	await _run("waymarks", root)
 	await _run("flora", root)
 	t = Time.get_ticks_usec()
 	_mark("summit")
