@@ -135,7 +135,9 @@ static func _fog(env: Environment, fog_light: Color, vol_albedo: Color, vol_emit
 ## lantern's pool still reads warm against the blue. zz/light_pass: every value here A/B'd from fourteen views.
 const MOON_ELEVATION := 46.0          ## degrees above the horizon
 const MOON_BEARING := 135.0           ## where it stands: degrees east of north (north is -z)
-const MOON_ENERGY := 1.05             ## darker (Luke, "darker moon"): the land is dark, the landmarks carry the night
+const MOON_ENERGY := 0.88             ## darker (Luke, "darker moon"): the land is dark, the landmarks carry the night
+                                      ## (24 Nov lighting pass: 1.05 still lit the meadow grass evenly teal and the henge's lit braziers read as two
+                                      ## orange specks with no pool on the stones; a step darker so the fires carry their ground)
 const MOON_COLOR := Color(0.66, 0.78, 1.0)
 const MOON_FOG := 0.22                ## its share in the volumetric fog (0.62 at the old energy: the haze takes about twice the moonlight, not 3.75 times)
 
@@ -160,7 +162,7 @@ static func _moon(moon: DirectionalLight3D, far_m: float) -> void:
 ## The night's fill (14 Nov, the visual pass): a weak, shadowless light from the moon's far side, low over the north-west.
 ## Looking south toward the moon every wall and trunk was a flat black cut-out (only the 0.125 ambient on it); this
 ## gives their faces form without lifting the shadows the moon casts (it casts none itself) or drawing a second moon.
-const FILL_ENERGY := 0.6
+const FILL_ENERGY := 0.48             ## (24 Nov: was 0.6, 65 % of the moon it backs; form, not a second moonlight)
 const FILL_COLOR := Color(0.58, 0.64, 0.86)
 const FILL_ELEVATION := 24.0
 

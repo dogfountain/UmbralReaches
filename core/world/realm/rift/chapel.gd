@@ -87,6 +87,7 @@ func _dress(host: Node3D) -> void:
 	l.set_meta(&"light_class", &"realm")
 	host.add_child(l)
 	l.global_position = to_world(Vector3(0.0, 3.4, 2.3))
+	Interiors.Flicker.auto(l)                    # the candles' light shivers with them
 	var mark := Node3D.new()
 	mark.name = "ChapelMarker"
 	mark.set_meta("floor", to_world(Vector3(0.0, 3.0, 0.0)))

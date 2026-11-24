@@ -531,6 +531,7 @@ static func _light(host: Node3D, at: Vector3, col: Color, e: float, r: float) ->
 	LightPolicy.apply_fade(l)
 	LightPolicy.apply_illumination(l)
 	l.shadow_enabled = false
+	Interiors.Flicker.auto(l)                    # a forge or a hearth flickers, a cold glint breathes (they stood dead still)
 	return l
 
 

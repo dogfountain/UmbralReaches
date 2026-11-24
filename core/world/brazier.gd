@@ -33,6 +33,7 @@ const MAP_COLD := Color(0.5, 0.48, 0.52)
 ## Emissive caps: lit coals peak at 1.6 (were 4.0), so they stay gold-orange under AgX, not a white blob
 const StaffSfx := preload("res://core/vfx/staff_sfx.gd")
 const TickPhase := preload("res://core/util/tick_phase.gd")
+const NightReg := preload("res://core/world/night_life/night_registry.gd")
 const Wayfinding := preload("res://core/world/realm/realm_wayfinding.gd")
 const COAL_GLOW := 0.85
 
@@ -322,7 +323,10 @@ func _process(delta: float) -> void:
 	if _far:
 		_nap(_far_t)
 		return
-	var flicker := 1.0 + (sin(_t * 11.0) * 0.06 + sin(_t * 17.3) * 0.04 if lit else sin(_t * 2.0) * 0.2)
+	# a lit fire under the sky flickers harder in the wind's gusts and gutters lower in rain (as the night's far cards and
+	# the other open fires do: night_registry shimmer, Interiors.Flicker WEATHER)
+	var wind := 1.0 + 0.9 * NightReg.gust
+	var flicker := 1.0 - 0.08 * NightReg.rain + (sin(_t * 11.0) * 0.06 + sin(_t * 17.3) * 0.04) * wind if lit else 1.0 + sin(_t * 2.0) * 0.2
 	var src: Variant = _light.get_meta(&"light_class")
 	if src != _kind_src:
 		_kind_src = src

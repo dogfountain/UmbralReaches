@@ -62,7 +62,8 @@ static func ground(space: PhysicsDirectSpaceState3D, x: float, z: float) -> floa
 	return RealmLayout.ground(space, x, z)
 
 
-static func light(parent: Node3D, n: String, at: Vector3, col: Color, e: float, r: float) -> OmniLight3D:
+## `open`: a fire under the sky (a camp's, an outpost's): its flicker takes the wind's gusts and gutters in rain.
+static func light(parent: Node3D, n: String, at: Vector3, col: Color, e: float, r: float, open := false) -> OmniLight3D:
 	var l := OmniLight3D.new()
 	l.name = n
 	l.light_color = col
@@ -76,6 +77,7 @@ static func light(parent: Node3D, n: String, at: Vector3, col: Color, e: float, 
 	l.distance_fade_length = 10.0
 	parent.add_child(l)
 	l.global_position = at
+	Interiors.Flicker.auto(l, open)              # fires and lamps flicker, a cold light breathes (they stood dead still)
 	return l
 
 
@@ -355,7 +357,7 @@ static func hermit(parent: Node, space: PhysicsDirectSpaceState3D, c: Vector2) -
 		smoke.emitting = true
 	# 0.9 m up, over the flames: at 0.55 m and 0.72 the light only grazed the dark ground (it lit the log, not the
 	# camp), so neither the camp's warmth nor the fire shadow (light_director.gd) showed. ~70 % of a lit brazier.
-	var l := light(h, "CampFire", f + Vector3.UP * 0.9, Color(1.0, 0.52, 0.2), 3.0, 9.0)
+	var l := light(h, "CampFire", f + Vector3.UP * 0.9, Color(1.0, 0.52, 0.2), 3.0, 9.0, true)
 	l.set_meta(&"fire", true)                    # (light_director.gd: the nearest fire casts a shadow)
 	return {"fire": f, "seat": seat, "grave": g, "light": l}
 
@@ -488,7 +490,7 @@ static func outpost(parent: Node, space: PhysicsDirectSpaceState3D, c: Vector2, 
 		smoke.global_position = f + Vector3.UP * 0.7
 		smoke.visibility_range_end = 70.0
 		smoke.emitting = true
-	var l := light(h, "OutpostFire", f + Vector3.UP * 0.9, Color(1.0, 0.52, 0.2), 3.0, 9.0)   # (as CampFire)
+	var l := light(h, "OutpostFire", f + Vector3.UP * 0.9, Color(1.0, 0.52, 0.2), 3.0, 9.0, true)   # (as CampFire)
 	l.set_meta(&"fire", true)                    # (light_director.gd: the nearest fire casts a shadow)
 	# a camp fire is light the gloom will not cross: ordinary foes slink off it (not a rest, not a
 	# checkpoint: LightGrid's "mirror" kind), so the giver is not stood in the middle of a fight

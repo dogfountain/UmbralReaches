@@ -976,3 +976,4 @@ func _light_clusters(parent: Node3D) -> void:
 		l.set_meta(&"base", {"e": 1.0, "r": 4.6, "a": 1.4})
 		parent.add_child(l)
 		l.position = p
+		Interiors.Flicker.auto(l)                # a candle's light shivers

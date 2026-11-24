@@ -13,7 +13,8 @@ const FIRE_CASTERS := 0xFFFFF & ~NO_FIRE_LAYER
 
 # [energy, range, atten] multiplied onto the authored `base` meta. Idempotent.
 const ILLUM := {
-	&"beacon": [0.85, 1.15, 0.9],                # braziers: warm pool, not orange flood
+	&"beacon": [1.0, 1.3, 0.9],                  # braziers: warm pool, not orange flood (24 Nov: 0.85 / 1.15 left a lit henge
+	                                             # brazier a speck with no light on its stones under the moon)
 	&"fill": [1.35, 1.2, 1.0],
 	&"lava": [1.18, 1.12, 1.0],
 	&"river": [1.08, 1.05, 1.15],
@@ -172,6 +173,8 @@ static func apply_all(root: Node, moon: DirectionalLight3D) -> void:
 		var light := node as Light3D
 		if light == null or not is_instance_valid(light):
 			continue
+		if light.has_meta(&"policy_own"):
+			continue                                 # a light whose owner sets its range, energy and fog itself (FixturePool's lent lights)
 		if light.get_meta(&"light_class", &"") == &"realm":
 			if light.has_meta(&"realm_shadow"):
 				light.shadow_enabled = Settings.shadow_quality > 1 and Settings.detail >= 2

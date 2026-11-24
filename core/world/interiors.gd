@@ -201,9 +201,16 @@ static func room_lights(host: Node3D, id: String, centre: Vector3, yaw: float, h
 ## flickering light (a node each, 74 of them, cost ~0.15 ms a frame); a light past its fade distance from
 ## the camera is not drawn, so it waits (its flame's clock with it) until the camera comes back in reach.
 class Flicker extends Node:
+	## How a light moves: FLAME (a fire or a candle indoors), WEATHER (a fire in the open: it flickers harder in the wind's
+	## gusts and gutters lower in rain, as the night's far cards do: night_registry shimmer), BREATH (a cold mystery light:
+	## a slow swell and ebb, never a flicker).
+	enum { FLAME, WEATHER, BREATH }
+	const Reg := preload("res://core/world/night_life/night_registry.gd")
+
 	var lights: Array = []                    ## Light3D (untyped: a freed one is tested, not assigned)
 	var base := PackedFloat64Array()
 	var amount := PackedFloat64Array()
+	var mode := PackedByteArray()
 	var clock := PackedFloat64Array()
 	var reach2 := PackedFloat64Array()        ## the light's fade end (+ a margin), squared; INF: never fades
 	var _near := PackedInt32Array()           ## the lights within reach of the camera, looked for 4 times a second
@@ -211,13 +218,33 @@ class Flicker extends Node:
 
 	## Flicker `l` about `b` by `amount`, driven by the one driver of the scene the light is in (the
 	## top node under the root that holds it: it goes when that scene goes).
-	static func on(l: Light3D, b: float, amt: float) -> void:
+	static func on(l: Light3D, b: float, amt: float, how := FLAME) -> void:
 		if l.is_inside_tree():
-			_register(l, b, amt)
+			_register(l, b, amt, how)
 		else:
-			l.tree_entered.connect(_register.bind(l, b, amt), CONNECT_ONE_SHOT)
+			l.tree_entered.connect(_register.bind(l, b, amt, how), CONNECT_ONE_SHOT)
 
-	static func _register(l: Light3D, b: float, amt: float) -> void:
+	## A light a builder made and nothing else drives, moved by what it is: a warm one (a fire, a candle, a lamp behind
+	## glass) flickers, harder the bigger the fire; a cold one (a barrow's seal, a shrine's glint) breathes. A white or
+	## mixed light stays steady. `open`: a fire under the sky (the wind and the rain reach it). Call after the builder has
+	## set the light's energy (the authored value after LightPolicy's table): the flicker moves about it.
+	static func auto(l: Light3D, open := false) -> void:
+		if l == null or l.has_meta(&"flicker"):
+			return
+		var c := l.light_color
+		var o := l as OmniLight3D
+		var reach := o.omni_range if o != null else 6.0
+		if c.r >= 0.9 and c.b <= 0.5 and c.g <= 0.8:
+			# a candle shivers, a hearth or camp fire flickers; a great lamp lighting the land round it (over 20 m) only
+			# shimmers, or the whole hillside would pulse with it
+			var amt := 0.04 if reach < 5.0 else (0.06 if reach < 8.0 else (0.08 if reach <= 20.0 else 0.03))
+			l.set_meta(&"flicker", true)
+			on(l, l.light_energy, amt, WEATHER if open else FLAME)
+		elif c.b > c.r + 0.15:
+			l.set_meta(&"flicker", true)
+			on(l, l.light_energy, 0.12, BREATH)
+
+	static func _register(l: Light3D, b: float, amt: float, how := FLAME) -> void:
 		var root := l.get_tree().root
 		var host: Node = l
 		while host.get_parent() != null and host.get_parent() != root:
@@ -228,12 +255,13 @@ class Flicker extends Node:
 			(d as Node).name = "InteriorFlicker"
 			host.set_meta(&"flicker_driver", d)
 			host.add_child.call_deferred(d)
-		(d as Flicker).add(l, b, amt)
+		(d as Flicker).add(l, b, amt, how)
 
-	func add(l: Light3D, b: float, amt: float) -> void:
+	func add(l: Light3D, b: float, amt: float, how := FLAME) -> void:
 		lights.append(l)
 		base.append(b)
 		amount.append(amt)
+		mode.append(how)
 		clock.append(randf() * 40.0)
 		var r := INF
 		if l.distance_fade_enabled:
@@ -253,13 +281,29 @@ class Flicker extends Node:
 				lights.remove_at(i)
 				base.remove_at(i)
 				amount.remove_at(i)
+				mode.remove_at(i)
 				clock.remove_at(i)
 				reach2.remove_at(i)
 				continue
 			var lt := l as Light3D
 			if cam == null or not lt.is_inside_tree() or cp.distance_squared_to(lt.global_position) <= reach2[i]:
 				_near.append(i)
+				base[i] = _target(lt, base[i])
 			i += 1
+
+	## The energy a light moves about: its authored `base` times its class's row of LightPolicy's table when it has both
+	## (the table may be applied after the builder registered it, or again on a settings change, and the flicker owns
+	## the energy from then on), else what it was given.
+	static func _target(l: Light3D, given: float) -> float:
+		if not l.has_meta(&"base") or not l.has_meta(&"light_class"):
+			return given
+		var kind := StringName(str(l.get_meta(&"light_class")))
+		if not LightPolicy.ILLUM.has(kind):
+			return given
+		var b: Variant = l.get_meta(&"base")
+		if not (b is Dictionary and (b as Dictionary).has("e")):
+			return given
+		return float((b as Dictionary)["e"]) * LightPolicy.energy_mult(kind)
 
 	func _process(delta: float) -> void:
 		_scan -= delta
@@ -273,4 +317,13 @@ class Flicker extends Node:
 			var t := clock[i] + delta
 			clock[i] = t
 			var amt := amount[i]
-			(l as Light3D).light_energy = base[i] * (1.0 + amt * (sin(t * 9.1) * 0.6 + sin(t * 23.7 + 1.3) * 0.4) + amt * 0.5 * sin(t * 3.3))
+			var k: float
+			match mode[i]:
+				BREATH:
+					k = 1.0 + amt * sin(t * 0.9) * (0.7 + 0.3 * sin(t * 0.23 + 1.7))
+				WEATHER:
+					var a := amt * (1.0 + 0.9 * Reg.gust)
+					k = 1.0 - 0.08 * Reg.rain + a * (sin(t * 9.1) * 0.6 + sin(t * 23.7 + 1.3) * 0.4) + a * 0.5 * sin(t * 3.3)
+				_:
+					k = 1.0 + amt * (sin(t * 9.1) * 0.6 + sin(t * 23.7 + 1.3) * 0.4) + amt * 0.5 * sin(t * 3.3)
+			(l as Light3D).light_energy = base[i] * k

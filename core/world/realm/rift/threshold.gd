@@ -118,6 +118,7 @@ func _watchers(host: Node3D) -> void:
 		ol.distance_fade_length = 25.0
 		ol.set_meta(&"light_class", &"realm")
 		m.add_child(ol)
+		Interiors.Flicker.auto(ol)               # the Watchers' orbs breathe, slow and cold
 		# the far mesh from 160 m out to the horizon; the near model fades out where it takes over
 		var far_ps := Kit.scene("wonders/watchers_%s_far.glb" % ("west" if west else "east"))
 		if far_ps:

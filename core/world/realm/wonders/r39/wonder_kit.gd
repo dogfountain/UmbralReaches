@@ -635,6 +635,7 @@ func _light(pos: Vector3, col: Color, energy: float, rng_m: float, att: float, f
 	host.add_child(l)
 	l.position = pos
 	lights += 1
+	Interiors.Flicker.auto(l)                    # a fire flickers, a cold glow breathes (they stood dead still)
 	return l
 
 

@@ -413,6 +413,7 @@ func light(n: String, at: Vector3, col: Color, e: float, r: float) -> OmniLight3
 	LightPolicy.apply_fade(l)
 	LightPolicy.apply_illumination(l)
 	l.shadow_enabled = false
+	Interiors.Flicker.auto(l)                    # a hearth or a candle flickers, a cold seal breathes (they stood dead still)
 	return l
 
 
