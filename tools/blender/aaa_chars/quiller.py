@@ -30,8 +30,8 @@ GEAR_TEX = 2048
 SHROUD = ("robe", ((0.2, 0.185, 0.16), (0.34, 0.31, 0.265)))
 BONE = ("bone", ((0.3, 0.27, 0.22), (0.62, 0.57, 0.47)))
 MATERIALS = {"Hood": SHROUD, "Mantle": ("robe", ((0.17, 0.155, 0.135), (0.29, 0.265, 0.225))), "Loin": SHROUD,
-             "Quiver": "leather", "Strap": "leather", "Quills": BONE, "Rib": BONE, "Bracer": BONE, "Pauldron": BONE,
-             "Wraps": ("robe", ((0.22, 0.2, 0.17), (0.36, 0.33, 0.28))), "Claws": "claw"}
+             "Quiver": "leather", "Strap": "leather", "Quills": BONE, "Rib": BONE, "Bracer": ("leather", ((0.06, 0.04, 0.03), (0.17, 0.11, 0.07))), "Pauldron": BONE,
+             "Wraps": ("robe", ((0.15, 0.14, 0.12), (0.25, 0.23, 0.195))), "Claws": "claw"}
 RATIOS = {"Body": 0.3, "Hood": 0.13, "Mantle": 0.14, "Loin": 0.14, "Quiver": 1.0, "Strap": 1.0, "Quills": 1.0, "Rib": 1.0,
           "Bracer": 1.0, "Pauldron": 1.0, "Wraps": 0.3, "Claws": 0.5, "Eyes": 0.45}
 RIB_AXIS = Vector((0.0, -1.0, 0.0))
@@ -64,7 +64,7 @@ def gear(K, P):
     j = R.Jv(P)
     K.eyes(P, radius=0.0095, sink=0.006)
     K.claws(P, length=0.03, curl=0.01)
-    K.hood(P + "_Hood", P, peak=0.03, brow=0.045, opening=(0.068, 0.092), seed=4.0)
+    K.hood(P + "_Hood", P, peak=0.03, brow=0.045, opening=(0.068, 0.092), seed=4.0, symmetric=True)
     K.detail(bpy.data.objects[P + "_Hood"], "cloth", 0.0025, seed=4)
     K.drape(P + "_Mantle", P, j["neck"].z - 0.015, j["l-clavicle"].z - 0.26, margin=0.014, include_arms=True, flare=0.05,
             tear=1.1, holes=0.8, seed=4.0, rings=26, segs=64, frames=100, bending=0.15)
@@ -77,16 +77,34 @@ def gear(K, P):
     K.hard_plate(P + "_Pauldron", P, sh + Vector((0.01, 0.0, 0.04)), 0.085, offset=0.014, thickness=0.008, bevel=0.002)
     K.detail(bpy.data.objects[P + "_Pauldron"], "bone", 0.003)
 
-    def keep_b(C, CN, Jd):
-        d, t = K.seg_dist(C, Jd["l-elbow"], Jd["l-hand"])
-        return (d < 0.06) & (t > 0.25) & (t < 0.85)
-    K.shell(P + "_Bracer", P, keep_b, lambda Pv, N, Jd: K.along(N, 0.009), thickness=0.007, smooth=2, sub=1)
-    K.detail(bpy.data.objects[P + "_Bracer"], "bone", 0.0025)
+    # a fitted leather bracer on the left forearm (the bow arm's guard): a cuff round the forearm's own girth, rolled
+    # rims at both ends, a lacing seam along its inside
+    P_, _ = K.body_arrays(P)
+    el, ha = j["l-elbow"], j["l-hand"]
+    d = (ha - el).normalized()
+    s1, s2 = K._frame(d)
+    bm = __import__("bmesh").new()
+    rings = []
+    for i in range(9):
+        t = 0.3 + 0.32 * i / 8
+        r = K._limb_r(P_, el, ha, t) + 0.0045 + (0.002 if i in (0, 8) else 0.0)
+        c = el + (ha - el) * t
+        rings.append([bm.verts.new(c + (s1 * math.cos(a) + s2 * math.sin(a)) * r) for a in np.linspace(0, 2 * math.pi, 18)[:-1]])
+    for i in range(8):
+        for k in range(17):
+            bm.faces.new((rings[i][k], rings[i][(k + 1) % 17], rings[i + 1][(k + 1) % 17], rings[i + 1][k]))
+    lace = [el + (ha - el) * (0.32 + 0.28 * i / 6) + (s1 * math.cos(2.2) + s2 * math.sin(2.2)) * (K._limb_r(P_, el, ha, 0.32 + 0.28 * i / 6) + 0.007) for i in range(7)]
+    K.tube_bm(bm, lace, 0.0022, sides=5)
+    br = K.mesh_obj(P + "_Bracer", bm)
+    so = br.modifiers.new("solid", "SOLIDIFY")
+    so.thickness = 0.003
+    so.offset = 1.0
+    K.detail(br, "leather", 0.0012)
     # the quiver on the back, its mouth over the right shoulder; the strap across the chest
     Q, _ = K.body_arrays(P)
     back_y = float(Q[(np.abs(Q[:, 2] - j["spine-1"].z) < 0.02) & (np.abs(Q[:, 0]) < 0.05)][:, 1].max())
     bot = Vector((0.1, back_y + 0.06, pel + 0.12))
-    top = Vector((-0.13, back_y + 0.07, j["l-clavicle"].z + 0.06))
+    top = Vector((-0.17, back_y + 0.09, j["l-clavicle"].z + 0.02))      # its mouth out over the right shoulder, clear of the head
     ax = (top - bot).normalized()
     qm = bmesh.new()
     K.lathe_bm(qm, [(0.0, -0.01), (0.04, 0.0), (0.05, 0.03), (0.052, 0.3), (0.056, 0.45), (0.06, (top - bot).length),
@@ -108,8 +126,8 @@ def gear(K, P):
     for k in range(11):
         a = 2 * math.pi * k / 11 + rng.uniform(-0.3, 0.3)
         base = top - ax * 0.18 + (s1 * math.cos(a) + s2 * math.sin(a)) * 0.03
-        L = rng.uniform(0.38, 0.55)
-        bend = (s1 * math.cos(a) + s2 * math.sin(a)) * rng.uniform(0.05, 0.1)
+        L = rng.uniform(0.26, 0.38)
+        bend = (s1 * math.cos(a) + s2 * math.sin(a)) * rng.uniform(0.04, 0.08) + Vector((-0.04, 0.05, 0.0))   # fanned out and back, away from the head
         pts = [base + ax * (L * i / 10) + bend * (i / 10) ** 2 for i in range(11)]
         K.tube_bm(qq, pts, [0.013 * (1 - 0.8 * (i / 10)) + 0.0015 for i in range(11)], sides=6)
     K.mesh_obj(P + "_Quills", qq)
@@ -121,7 +139,8 @@ def gear(K, P):
     K.tube_bm(rb, pts, [0.015 * (1 - 0.8 * (i / 12) ** 1.5) + 0.0015 for i in range(13)], sides=7)
     K.mesh_obj(P + "_Rib", rb)
     K.detail(bpy.data.objects[P + "_Rib"], "bone")
-    K.bandage(P + "_Wraps", P, seed=9.0)
+    K.bandages_fit(P + "_Wraps", P, (("elbow", "hand", 0.68, 0.97), ("knee", "ankle", 0.55, 0.96)), width=0.04, overlap=0.4,
+               lift=0.0012, seed=9.0)
     K.detail(bpy.data.objects[P + "_Wraps"], "weave")
     return ([P + "_Hood", P + "_Mantle", P + "_Loin", P + "_Bracer", P + "_Pauldron", P + "_Strap", P + "_Wraps"],
             {P + "_Eyes": K.eye_bone, P + "_Claws": K.finger_tip_bone(P)})
@@ -129,6 +148,7 @@ def gear(K, P):
 
 def rig_extra(K, P):
     """The right hand closed round the drawn rib, which rides Prop_hand_r."""
+    K.skirt_weights(P + "_Loin", P)                  # moves as one cloth with the hips and both legs
     g = R.grip(P)
     K.fist(P, g)
     K.add_prop_bone("Prop_hand_r", "RightHand", g, g + RIB_AXIS * 0.08)
