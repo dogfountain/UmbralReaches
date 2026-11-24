@@ -19,6 +19,7 @@ extends Node
 const Kinds := preload("res://core/weather/weather_kinds.gd")
 const WxState := preload("res://core/weather/wx_state.gd")
 const RL := preload("res://core/world/realm/realm_land.gd")
+const NightFx := preload("res://core/world/night_life/night_fx.gd")
 const Reg := preload("res://core/world/night_life/night_registry.gd")
 const SimShader := preload("res://core/weather/cover_sim.gdshader")
 const ProbeShader := preload("res://core/weather/cover_probe.gdshader")
@@ -92,11 +93,15 @@ var _room_t := 0.0
 var _room_key := ""
 var _light_sent := Vector4(-1, -1, -1, -1)
 var _ghost_t := 0.0
+var _smoke := PackedVector4Array([Vector4.ZERO, Vector4.ZERO, Vector4.ZERO, Vector4.ZERO, Vector4.ZERO, Vector4.ZERO, Vector4.ZERO, Vector4.ZERO])
+var _smoke_i := 0
+var _smoke_t := 0.0
 var _pts := PackedVector4Array([Vector4.ZERO, Vector4.ZERO, Vector4.ZERO, Vector4.ZERO])
 var _snap_vp: SubViewport
 var _snap_t := SAVE_EVERY
 var _snap_busy := false
 var saved := 0                                ## snapshots written (tests)
+var _seed_age := 0.0
 var _rw: Node = null
 var _ghost_p := Vector3.INF
 var _ghost_yaw := 0.0
@@ -357,6 +362,10 @@ func add_mark(at: Vector2, r: float, ch: Dictionary) -> void:
 	if _queue.size() > 64:
 		_queue.pop_front()
 	var v := _vecs(ch, 1.0)
+	# a strike's scar or a fire's ring smoulders a while: smoke rises from it (a ring of 8, the oldest goes)
+	if float(ch.get("heat", 0.0)) >= 0.9 and r >= 2.5:
+		_smoke[_smoke_i] = Vector4(at.x, at.y, r, 75.0)
+		_smoke_i = (_smoke_i + 1) % _smoke.size()
 	_queue.append([Vector4(at.x, at.y, maxf(r, TEXEL * 0.75), 0.0), v[0], v[1], v[2], v[3]])
 	for k in 4:
 		if (v[k] as Vector4).length_squared() > 0.0:
@@ -380,6 +389,7 @@ func _process(delta: float) -> void:
 	_falling(delta)
 	_light()
 	_ghosts(delta)
+	_smoulder(delta, cam)
 	_room_t -= delta
 	if _room_t <= 0.0 and cam != null:
 		_room_t = 0.5
@@ -417,6 +427,27 @@ func _light() -> void:
 	if (v - _light_sent).length_squared() > 0.000001:
 		_light_sent = v
 		RenderingServer.global_shader_parameter_set("cover_light", v)
+
+
+## Smoke from fresh scars and burnt rings (strikes, impacts, grass fires) for a minute or so, near the camera only.
+func _smoulder(delta: float, cam: Camera3D) -> void:
+	_smoke_t -= delta
+	if _smoke_t > 0.0 or cam == null:
+		return
+	_smoke_t = 0.35
+	var cp := cam.global_position
+	for i in _smoke.size():
+		var s := _smoke[i]
+		if s.w <= 0.0:
+			continue
+		s.w -= 0.35
+		_smoke[i] = s
+		if Vector2(s.x - cp.x, s.y - cp.z).length() > 90.0 or _rng.randf() > s.w / 75.0:
+			continue
+		var a := _rng.randf() * TAU
+		var q := Vector3(s.x + cos(a) * s.z * 0.5 * _rng.randf(), 0.0, s.y + sin(a) * s.z * 0.5 * _rng.randf())
+		q.y = RL.height_at(q.x, q.z) + 0.3
+		NightFx.burst(q, Color(0.8, 0.82, 0.88, 0.45), "steam", Vector3.UP)
 
 
 ## A ghost mist walks: prints in pale light appear one after another near the wanderer, as if someone unseen were crossing, and fade.
@@ -549,7 +580,8 @@ func _step(dt_min: float, cam: Camera3D) -> void:
 	if _seed_img != null:
 		on = Vector4.ONE
 	var mat := _mat[_flip]
-	mat.set_shader_parameter("dt_min", clampf(dt_min, 0.0, 30.0))
+	mat.set_shader_parameter("dt_min", clampf(dt_min + _seed_age, 0.0, 150.0))
+	_seed_age = 0.0
 	mat.set_shader_parameter("wind", WxState.dir)
 	mat.set_shader_parameter("ev_n", n)
 	mat.set_shader_parameter("ev_pos", _ev_pos)
@@ -721,8 +753,9 @@ func _night_no() -> int:
 	return int(Travel.story.get("night_no", 0)) if Travel.get("story") is Dictionary else 0
 
 
-## A saved cover for this slot and this night lies again where it lay (a Continue keeps the snow). No save game: the file is stale
-## (a new game or an erased slot) and goes.
+## A saved cover for this slot lies again where it lay (a Continue keeps the snow); from an earlier night it is aged by the nights
+## between (the scorch and the eaten fields outlast a night, the snow does not). No save game: the file is stale (a new game or an
+## erased slot) and goes.
 func _restore() -> void:
 	var path := SaveDir.slot_path(SaveDir.slot, SAVE_FILE)
 	if not FileAccess.file_exists(path):
@@ -734,8 +767,10 @@ func _restore() -> void:
 	if f == null:
 		return
 	var head: Variant = f.get_var()
-	if not (head is Dictionary) or int(head.get("v", 0)) != SAVE_VERSION or int(head.get("w", 0)) != W or int(head.get("h", 0)) != H or int(head.get("night", -1)) != _night_no():
+	if not (head is Dictionary) or int(head.get("v", 0)) != SAVE_VERSION or int(head.get("w", 0)) != W or int(head.get("h", 0)) != H or int(head.get("night", -1)) > _night_no():
 		return
+	# a night (or more) has passed since: the cover ages that long at the first step (snow is gone, the scorch and the eaten land linger)
+	_seed_age = clampf(float(_night_no() - int(head.get("night", 0))) * 25.0, 0.0, 120.0)
 	var n := int(head.get("n", 0))
 	var comp := f.get_buffer(int(head.get("len", 0)))
 	f.close()

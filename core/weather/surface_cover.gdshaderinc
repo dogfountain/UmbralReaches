@@ -407,8 +407,11 @@ float cover_lift(vec3 wp, vec3 gn) {
 	if (cover_q.x < 0.5 || cover_on.x < 0.5) {
 		return 0.0;
 	}
-	Cover c = cover_at(wp);
-	float snow = c.a.r * smoothstep(0.35, 0.8, gn.y);
+	vec2 uv = (wp.xz - cover_rect.xy) * cover_rect.zw;
+	if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) {
+		return 0.0;
+	}
+	float snow = cv_tile(uv, 0.0).r * smoothstep(0.35, 0.8, gn.y);
 	if (snow <= 0.01) {
 		return 0.0;
 	}
@@ -494,10 +497,15 @@ vec3 cover_bend(vec3 wp, float w, vec2 wind_d) {
 	if (distance(wp, cover_eye) > 70.0) {
 		return vec3(0.0);
 	}
-	Cover c = cover_at(wp);
-	float snow = c.a.r;
-	float wet = c.a.g;
-	float fl = c.d.a;
+	// (vertex work on every blade: only the two tiles it needs, no shelter test)
+	vec2 uv = (wp.xz - cover_rect.xy) * cover_rect.zw;
+	if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) {
+		return vec3(0.0);
+	}
+	vec4 ta = cover_on.x > 0.5 ? cv_tile(uv, 0.0) : vec4(0.0);
+	float fl = cover_on.w > 0.5 ? cv_tile(uv, 3.0).a : 0.0;
+	float snow = ta.r;
+	float wet = ta.g;
 	vec3 off = vec3(0.0, -1.0, 0.0) * w * (smoothstep(0.1, 0.9, snow) * 0.28 + smoothstep(0.2, 0.8, wet) * 0.07);
 	if (fl > 0.01) {
 		float streak = smoothstep(0.3, 0.7, cv_noise(vec2(dot(wp.xz, vec2(-wind_d.y, wind_d.x)) * 0.35, dot(wp.xz, wind_d) * 0.04)) + fl * 0.6 - 0.3);
@@ -542,8 +550,11 @@ float cover_water_rise(vec3 wp) {
 	if (cover_on.x < 0.5) {
 		return 0.0;
 	}
-	Cover c = cover_at(wp);
-	return smoothstep(0.55, 0.95, c.a.g) * 0.38;
+	vec2 uv = (wp.xz - cover_rect.xy) * cover_rect.zw;
+	if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) {
+		return 0.0;
+	}
+	return smoothstep(0.55, 0.95, cv_tile(uv, 0.0).g) * 0.38;
 }
 
 void cover_water(Cover c, vec3 wp, float thick, inout vec3 alb, inout vec3 emis, inout float alpha, inout float rough, inout vec3 n) {
