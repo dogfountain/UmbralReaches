@@ -31,8 +31,8 @@ for _s in ("l", "r"):
 STARVE = 0.0
 SKIN = 0.6
 
-RATIOS = {"Body": 1.0, "Robe": 0.55, "Sleeves": 0.5, "Yoke": 0.18, "Pauldrons": 0.2, "Plates": 0.2, "Rings": 0.35, "Bracers": 0.22,
-          "Greaves": 0.25, "Horn": 0.22, "Petals": 0.3, "Tines": 0.3, "Flags": 0.6, "Bells": 0.35, "Throat": 1.0}
+RATIOS = {"Body": 1.0, "Robe": 1.0, "Sleeves": 0.5, "Yoke": 0.18, "Pauldrons": 0.2, "Plates": 0.2, "Rings": 0.35, "Bracers": 0.22,
+          "Greaves": 0.25, "Horn": 0.22, "Petals": 0.3, "Tines": 0.3, "Flags": 1.0, "Bells": 0.35, "Throat": 1.0}
 THICK = {"Robe": 0.005, "Sleeves": 0.004, "Flags": 0.002}
 ATLAS = {"body": (["Body"], 2048), "gear": ([p for p in RATIOS if p != "Body"], 4096)}
 SOURCE = {"Body": "SC_High"}

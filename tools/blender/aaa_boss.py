@@ -107,6 +107,12 @@ def stage_rig(ctx):
 
 def stage_game(ctx):
     spec = ctx.spec
+    # UVs on the built parts BEFORE they are decimated (a projection of the decimated triangle soup broke into thousands of
+    # specks): each gear part unwrapped on its own clean mesh, then packed together after the copies are made
+    for name, (parts, size) in spec.ATLAS.items():
+        if name != "body":
+            for q in parts:
+                B.unwrap(bpy.data.objects[spec.SOURCE.get(q, ctx.P + "_" + q)] if q != "Body" else bpy.data.objects[ctx.P + "_Body"])
     K.game(ctx.P, spec.RATIOS)
     if hasattr(spec, "post_game"):
         spec.post_game(ctx)
@@ -115,7 +121,7 @@ def stage_game(ctx):
         if name == "body":
             B.pack_uv([bpy.data.objects["G_" + q] for q in parts])     # MakeHuman's islands, only the visible ones, filling 0..1
             continue
-        K.uv_gear(parts)
+        B.pack_uv([bpy.data.objects["G_" + q] for q in parts])
     tot = {p: B.tris(bpy.data.objects["G_" + p]) for p in spec.RATIOS}
     print("AAA_BOSS game tris", json.dumps(tot), "total", sum(tot.values()))
     bpy.data.scenes[0]["aaa_tris"] = json.dumps(tot)

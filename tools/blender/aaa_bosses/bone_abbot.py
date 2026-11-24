@@ -43,7 +43,7 @@ SKIN = 1.1
 CLOTH = ["Tunic", "Robe", "SleeveL", "SleeveR", "Cope", "Hood", "Belt"]
 HARD = ["Crown", "Candles", "Flames", "Ribs", "Reliquary", "Glow", "Claws", "Eyes", "Teeth", "Crozier", "Lantern", "Rosary",
         "Tallies"]
-RATIOS = {"Body": 1.0, "Tunic": 0.35, "Robe": 0.55, "SleeveL": 0.6, "SleeveR": 0.6, "Cope": 0.5, "Hood": 0.6, "Belt": 0.25,
+RATIOS = {"Body": 1.0, "Tunic": 0.35, "Robe": 1.0, "SleeveL": 1.0, "SleeveR": 1.0, "Cope": 1.0, "Hood": 1.0, "Belt": 0.25,
           "Crown": 0.22, "Candles": 0.18, "Flames": 1.0, "Ribs": 0.35, "Reliquary": 0.3, "Glow": 1.0, "Claws": 0.5, "Eyes": 0.6,
           "Teeth": 0.5, "Crozier": 0.14, "Lantern": 0.3, "Rosary": 0.3, "Tallies": 0.3}
 THICK = {"Tunic": 0.005, "Robe": 0.006, "SleeveL": 0.005, "SleeveR": 0.005, "Cope": 0.007, "Hood": 0.006}

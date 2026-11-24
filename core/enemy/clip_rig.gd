@@ -170,7 +170,14 @@ func _build() -> void:
 		clip_rate = 1.0 if aaa else _authored_rate()
 		for nm: String in _anim.get_animation_list():
 			if nm in ["idle", "walk", "run", "air"] or nm.ends_with("_hold"):
-				_anim.get_animation(nm).loop_mode = Animation.LOOP_LINEAR
+				var a := _anim.get_animation(nm)
+				a.loop_mode = Animation.LOOP_LINEAR
+				# an AAA boss's loop is keyed to close on its first pose at its last frame, and the glTF export samples one
+				# frame past it (a held copy): looped as is, the seam stood still for a frame each cycle. Trimmed once (the
+				# Animation is shared by every copy of the model).
+				if boss_tex != "" and not a.has_meta(&"aaa_trim"):
+					a.set_meta(&"aaa_trim", true)
+					a.length = maxf(a.length - 1.0 / 30.0, 1.0 / 30.0)
 		_play(&"idle", 0.0)
 	_spring_cloth()
 

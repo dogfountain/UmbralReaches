@@ -1113,7 +1113,7 @@ def _emit_unroute(undo):
             nt.links.new(s, out.inputs[0])
 
 
-def bake(out_dir, stem, pairs, size, cage=0.012, ray=0.05, ao_samples=48, passes=("normal", "albedo", "ao", "rough",
+def bake(out_dir, stem, pairs, size, cage=0.012, ray=0.05, ao_samples=24, passes=("normal", "albedo", "ao", "rough",
                                                                                          "metal", "emit")):
     """Selected-to-active CPU bakes of (source high, target G_) pairs into one atlas a pass, then ORM and emission:
     <out_dir>/<stem>_{albedo,normal,orm,emit}.png (ao/rough/metal intermediates are removed)."""
@@ -1538,6 +1538,7 @@ def pack_uv(objs, margin=0.004):
     bpy.ops.object.mode_set(mode="EDIT")
     bpy.ops.mesh.select_all(action="SELECT")
     bpy.ops.uv.select_all(action="SELECT")
+    bpy.ops.uv.average_islands_scale()          # an island's UV area follows its real area: even texel density
     bpy.ops.uv.pack_islands(margin=margin, rotate=True)
     bpy.ops.object.mode_set(mode="OBJECT")
     for o in objs:
@@ -1545,3 +1546,21 @@ def pack_uv(objs, margin=0.004):
         us = [d.uv for d in uv]
         print("AAA_BOSS uv %s: %.3f..%.3f, %.3f..%.3f" % (o.name, min(u.x for u in us), max(u.x for u in us),
                                                         min(u.y for u in us), max(u.y for u in us)))
+
+
+def unwrap(o, angle=1.15, keep=True):
+    """A part's own UVs (smart projection of its clean mesh, in metres: islands keep their real size, so texel density is
+    even when they are packed together). A part that already has UVs from its build keeps them (keep)."""
+    if keep and o.data.uv_layers and o.get("uv_built"):
+        return
+    if not o.data.uv_layers:
+        o.data.uv_layers.new(name="UVMap")
+    for x in bpy.context.selected_objects:
+        x.select_set(False)
+    o.select_set(True)
+    bpy.context.view_layer.objects.active = o
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.uv.smart_project(angle_limit=angle, island_margin=0.002, area_weight=0.0, scale_to_bounds=False,
+                             correct_aspect=True)
+    bpy.ops.object.mode_set(mode="OBJECT")

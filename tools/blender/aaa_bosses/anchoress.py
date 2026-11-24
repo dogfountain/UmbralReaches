@@ -37,8 +37,8 @@ for _s in ("l", "r"):
 STARVE = 0.55
 SKIN = 0.9
 
-RATIOS = {"Body": 1.0, "Tunic": 0.5, "Robe": 0.55, "Shawl": 0.55, "Hood": 0.6, "Band": 0.6, "Cell": 0.16, "Mortar": 0.3,
-          "Straps": 0.35, "Chain": 0.22, "Locks": 0.4, "Ribbons": 0.6, "Anchor": 0.2, "AnchorChain": 0.3, "Lantern": 0.35,
+RATIOS = {"Body": 1.0, "Tunic": 0.5, "Robe": 1.0, "Shawl": 1.0, "Hood": 1.0, "Band": 1.0, "Cell": 0.16, "Mortar": 0.3,
+          "Straps": 0.35, "Chain": 0.22, "Locks": 0.4, "Ribbons": 1.0, "Anchor": 0.2, "AnchorChain": 0.3, "Lantern": 0.35,
           "Glow": 1.0, "Eyes": 0.6}
 THICK = {"Tunic": 0.004, "Robe": 0.005, "Shawl": 0.006, "Hood": 0.006, "Band": 0.003, "Ribbons": 0.002}
 ATLAS = {"body": (["Body"], 2048), "gear": ([p for p in RATIOS if p != "Body"], 4096)}
