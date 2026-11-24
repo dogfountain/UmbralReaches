@@ -34,9 +34,9 @@ static var info := {}
 ## SOUTH_Z (open fields below the downs' scarp), and the West and East Reaches are tiles of their own beyond
 ## x +-REACH_X (the Marches' old edges, where nothing is built across the line). Tiles overlap by SEAM metres and the
 ## server joins them where their polygons overlap.
-const SPLIT_Z := 86.0
-const SOUTH_Z := 246.0
-const REACH_X := 262.0
+const SPLIT_Z := 112.5
+const SOUTH_Z := 352.5
+const REACH_X := 393.0
 const SEAM := 3.0
 
 
