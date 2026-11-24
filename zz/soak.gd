@@ -290,16 +290,16 @@ func _lap_sample() -> void:
 
 func _disk_sample() -> void:
 	var u := ProjectSettings.globalize_path("user://")
-	var out := []
-	OS.execute("sh", ["-c", "cd \"%s\" && du -sk . realm_cache shader_cache vulkan logs 2>/dev/null" % u], out)
 	var parts := []
-	for line: String in String(out[0] if not out.is_empty() else "").split("\n", false):
-		var kv := line.split("\t")
-		if kv.size() == 2:
-			var key := kv[1].strip_edges().trim_prefix("./")
-			key = "user://" if key == "." else key
-			_disk[key] = int(kv[0]) / 1024
-			parts.append("%s %d MB" % [key, _disk[key]])
+	for sub: String in ["", "realm_cache", "shader_cache", "vulkan", "logs"]:
+		var out := []
+		OS.execute("/usr/bin/du", ["-sk", u + sub], out)
+		var txt := String(out[0]).strip_edges() if not out.is_empty() else ""
+		if txt == "":
+			continue
+		var key := "user://" + sub
+		_disk[key] = int(txt.get_slice("\t", 0).get_slice(" ", 0)) / 1024
+		parts.append("%s %d MB" % [key, _disk[key]])
 	_skip_frame = true
 	print("SOAK disk: ", ", ".join(parts))
 	_inst_uniforms()
