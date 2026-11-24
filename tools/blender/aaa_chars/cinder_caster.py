@@ -38,9 +38,9 @@ GEAR_TEX = 2048
 GEAR_EMIT = True
 GLOW_PARTS = {"Molten": ((1.0, 0.3, 0.04), 1.2)}
 LEATHER = ("leather", ((0.05, 0.03, 0.02), (0.17, 0.1, 0.06)))
-MATERIALS = {"Apron": LEATHER, "Bib": LEATHER, "Straps": LEATHER, "Guards": ("leather", ((0.04, 0.025, 0.018), (0.13, 0.08, 0.05))),
+MATERIALS = {"Breeches": ("robe", ((0.07, 0.055, 0.04), (0.13, 0.1, 0.075))), "Ties": LEATHER, "Apron": LEATHER, "Bib": LEATHER, "Straps": LEATHER, "Guards": ("leather", ((0.04, 0.025, 0.018), (0.13, 0.08, 0.05))),
              "Slag": "slag", "Goggles": "iron", "Cradle": "iron", "Ladle": "iron", "Claws": "claw"}
-RATIOS = {"Body": 0.36, "Apron": 0.5, "Bib": 0.3, "Straps": 1.0, "Guards": 0.3, "Slag": 0.3, "Goggles": 1.0, "Cradle": 1.0,
+RATIOS = {"Body": 0.35, "Apron": 0.14, "Breeches": 0.3, "Ties": 1.0, "Bib": 0.3, "Straps": 1.0, "Guards": 0.3, "Slag": 0.3, "Goggles": 1.0, "Cradle": 1.0,
           "Ladle": 1.0, "Molten": 1.0, "Claws": 0.5, "Eyes": 0.45}
 LADLE_AXIS = Vector((0.0, 1.0, 0.0))                   # the shaft runs back from the fist at rest (down when the arm rises)
 
@@ -165,12 +165,36 @@ def gear(K, P):
     mm = bmesh.new()
     K.blob_bm(mm, bowl_c + bax * 0.004, (0.058, 0.012, 0.058), segs=16, rings=6, lumpy=0.15, seed=2.0)
     K.mesh_obj(P + "_Molten", mm)
-    return ([P + "_Apron", P + "_Bib", P + "_Straps", P + "_Guards", P + "_Slag"],
+    # breeches of heavy canvas from the waist to below the knee (the apron covers only the front), torn at the hem
+    def keep_br(C, CN, Jd):
+        return (C[:, 2] > kn - 0.09) & (C[:, 2] < waist + 0.01) & (np.abs(C[:, 0]) < 0.26)
+    br = K.shell(P + "_Breeches", P, keep_br, lambda Pv, N, Jd: K.along(N, 0.007), thickness=0, smooth=2, sub=0, cuts=1)
+    from mathutils import noise as nz
+    K.tear_field(br, lambda p: (p.z - (kn - 0.07 + 0.025 * nz.noise(Vector((p.x * 25, p.y * 25, 3.0))))) * 8.0, seed=5.0)
+    so = br.modifiers.new("solid", "SOLIDIFY")
+    so.thickness = 0.004
+    so.offset = 1.0
+    sb2 = br.modifiers.new("sub", "SUBSURF")
+    sb2.levels = 1
+    sb2.render_levels = 2
+    K.detail(br, "cloth", 0.003, seed=6)
+    # the apron's ties knotted at the small of the back, their ends hanging
+    ring = K.body_ring(P, waist + 0.005, 0.012, 0.3)
+    knot = max(ring, key=lambda q: q.y)
+    tm = bmesh.new()
+    K.blob_bm(tm, knot, (0.022, 0.014, 0.016), segs=10, rings=6, lumpy=0.2, seed=1.0)
+    for sx in (1, -1):
+        K.tube_bm(tm, [knot + Vector((sx * 0.01, 0.004, -0.008)), knot + Vector((sx * 0.025, 0.012, -0.07)),
+                       knot + Vector((sx * 0.03, 0.016, -0.15))], [0.006, 0.005, 0.004], sides=5)
+        K.tube_bm(tm, [knot + Vector((sx * 0.012, 0.0, 0.0)), knot + Vector((sx * 0.06, -0.004, 0.004))], 0.005, sides=5)
+    K.mesh_obj(P + "_Ties", tm)
+    K.detail(bpy.data.objects[P + "_Ties"], "leather")
+    return ([P + "_Breeches", P + "_Apron", P + "_Bib", P + "_Straps", P + "_Guards", P + "_Slag"],
             {P + "_Eyes": K.eye_bone, P + "_Claws": K.finger_tip_bone(P)})
 
 
 def gear_binders(K, P):
-    return None, {P + "_Eyes": K.eye_bone, P + "_Claws": K.finger_tip_bone(P), P + "_Goggles": K.nearest_bone(["Head"]),
+    return None, {P + "_Eyes": K.eye_bone, P + "_Claws": K.finger_tip_bone(P), P + "_Goggles": K.nearest_bone(["Head"]), P + "_Ties": K.nearest_bone(["Hips"]),
                   P + "_Cradle": K.nearest_bone(["UpperChest"])}
 
 
