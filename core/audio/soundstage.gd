@@ -11,6 +11,7 @@ extends Node
 const CueBank := preload("res://core/audio/cue_bank.gd")
 const Reg := preload("res://core/world/night_life/night_registry.gd")
 const MoonCourse := preload("res://core/world/night_life/moon_course.gd")
+const TickPhase := preload("res://core/util/tick_phase.gd")
 
 var ambience: Ambience
 var eclipse := 0.0
@@ -18,6 +19,7 @@ var _t := 0.0
 
 
 func _ready() -> void:
+	_t = TickPhase.first(self, 1.0)       # its own frame, apart from the other audio ticks
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	name = "Soundstage"
 	CueBank.warm()
@@ -51,7 +53,7 @@ func _process(dt: float) -> void:
 	_t -= dt
 	if _t > 0.0 or ambience == null:
 		return
-	_t = 1.0
+	_t = TickPhase.next(_t, 1.0)
 	var c := Reg.clock
 	eclipse = eclipse_amount(c)
 	var late := smoothstep(0.5, 0.85, c)
