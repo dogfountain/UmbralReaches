@@ -31,7 +31,9 @@ func _ready() -> void:
 	var dress_path := "res://world/zones/ascension/dress.tscn"
 	if ResourceLoader.exists(dress_path):
 		add_child((load(dress_path) as PackedScene).instantiate())
-	Atmosphere.apply(self, _env, _cam, _moon, 82.0, Color("#12183A"), Color("#060A1C"), Color("#1E4AA0"))   # fog glows azure, not violet
+	# fog glows azure, not violet. 24 Nov AAA pass: the fog's albedo (0.024, 0.04, 0.11) -> (0.07, 0.075, 0.12): the air was nearly
+	# black, so the moon lit no haze (no layers of depth, no shafts) and a fire's orange scattered as grey; still dark, near neutral
+	Atmosphere.apply(self, _env, _cam, _moon, 82.0, Color("#12183A"), Color(0.07, 0.075, 0.12), Color("#1E4AA0"))
 	ReactiveWorld.attach(self)          # the world answers the wanderer: trampled grass, footprints, wading rings, wind on cloth (core/world/reactive)
 	NightLife.attach(self)              # the living night (core/world/night_life): landmark lights, moon course, eclipse, windows, moths, mist
 	_cam.far = FarDetail.VIEW_FAR       # the world is loaded to the horizon (far detail); the culling above is still sized to 82 m

@@ -18,6 +18,10 @@ extends Node
 ##     bounce light (class "bounce" in LightPolicy's table), warm amber tinted by the source, pooled and eased in and
 ##     out (LightingQuality.BOUNCE_N by tier: 0 / 2 / 4 lights), so a fire lights the people and walls round it like
 ##     a fire. It follows its source's flicker. Chosen in the budget pass, eased per frame (4 lights at most).
+##     HAZE (24 Nov AAA pass): each bounce slot whose source is an OUTDOOR fire also carries a soft ellipsoid FogVolume (warm-neutral
+##     albedo, LightingQuality.FIRE_HAZE_D by tier), so the fire's own light scatters into a halo of smoke and night air round it,
+##     eased with the slot. The world's fog albedo stays dark (every other light's haze is tuned for it); only round a fire is
+##     the air bright enough to carry its light.
 ##   5 CONTACT: contact_ao.gd's pooled blob decals (trunks, rocks, the wanderer and folk), attached from here.
 ##   6 MOON global: `moon_dir_w` (toward the moon, world) for the characters' moon-side rim, set when it moves.
 ## Attached by world/main.gd. Load by path (no class_name). `--no-light-director` to A/B.
@@ -49,8 +53,13 @@ const BOUNCE_MIX := 0.5
 const BOUNCE_EASE := 1.1                    ## per second a bounce light's weight moves (0.9 s in or out)
 const FIRE_SHADOW_OUT := 2.2                ## 1/s: the fire shadow's exponential ease in and out (24 Nov: was a linear 2.5/s, a visible pop)
 const FIRE_SHADOW_MAX := 0.85
+const HAZE_SIZE := Vector3(11.0, 6.0, 11.0) ## m: a fire's halo of air (an ellipsoid, its edge faded all the way in)
+const HAZE_LIFT := Vector3(0.0, 1.2, 0.0)   ## over the flame light: the smoke rises
+const HAZE_ALBEDO := Color(0.62, 0.56, 0.5) ## smoke and night air: warm-neutral, so it takes the fire's own colour
 const MOON_TICKS := 5                       ## budget passes between moon_dir_w writes
 var _bnc: Array[OmniLight3D] = []           ## the bounce pool
+var _haze: Array[FogVolume] = []            ## slot -> its haze volume (24 Nov AAA pass)
+var _hazed := PackedByteArray()             ## slot -> 1 while its source is an outdoor fire
 var _bsrc: Array = []                       ## slot -> the light it follows (or null)
 var _bk := PackedFloat32Array()             ## slot -> weight 0..1
 var _bwant := PackedFloat32Array()          ## slot -> 0 or 1
@@ -303,6 +312,19 @@ func _build_bounce() -> void:
 		l.distance_fade_length = 8.0
 		_bholder.add_child(l)
 		_bnc.append(l)
+		var fv := FogVolume.new()
+		fv.name = "Haze%d" % i
+		fv.shape = RenderingServer.FOG_VOLUME_SHAPE_ELLIPSOID
+		fv.size = HAZE_SIZE
+		var fm := FogMaterial.new()
+		fm.albedo = HAZE_ALBEDO
+		fm.density = 0.0
+		fm.edge_fade = 1.0
+		fv.material = fm
+		fv.visible = false
+		_bholder.add_child(fv)
+		_haze.append(fv)
+		_hazed.append(0)
 		_bsrc.append(null)
 		_bk.append(0.0)
 		_bwant.append(0.0)
@@ -368,6 +390,9 @@ func _bounce_setup(i: int, src: Light3D) -> void:
 	l.omni_range = maxf(r * m.y, 9.0)
 	l.global_position = src.global_position + Vector3(0.0, -0.4, 0.0)   # from the ground below the flame
 	l.visible = true
+	_hazed[i] = 1 if _is_fire(src) and Interiors.at(src.global_position) <= 0.0 and LightingQuality.fire_haze_d() > 0.0 else 0
+	_haze[i].visible = _hazed[i] == 1
+	_haze[i].global_position = src.global_position + HAZE_LIFT
 
 
 ## Ease each slot's weight and follow its source's energy (at most BOUNCE_N[2] lights a frame; no allocation).
@@ -383,11 +408,21 @@ func _bounce_ease(dt: float) -> void:
 			if l.visible:
 				l.visible = false
 				l.light_energy = 0.0
+			if _haze[i].visible:
+				_haze[i].visible = false
 			_bsrc[i] = null
 			continue
+		var ks := k * k * (3.0 - 2.0 * k)
 		if alive:
 			l.global_position = (src as Light3D).global_position + Vector3(0.0, -0.4, 0.0)
-			l.light_energy = (src as Light3D).light_energy * LightPolicy.energy_mult(&"bounce") * k * k * (3.0 - 2.0 * k)
+			l.light_energy = (src as Light3D).light_energy * LightPolicy.energy_mult(&"bounce") * ks
+			if _hazed[i] == 1:
+				_haze[i].global_position = (src as Light3D).global_position + HAZE_LIFT
+		if _hazed[i] == 1:
+			var hd := LightingQuality.fire_haze_d() * ks
+			var fm := _haze[i].material as FogMaterial
+			if absf(fm.density - hd) > 0.0005:
+				fm.density = hd
 
 
 ## `moon_dir_w` (project shader global): toward the moon in world space, for the characters' moon-side rim. Written only

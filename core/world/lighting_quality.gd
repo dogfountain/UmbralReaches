@@ -45,7 +45,9 @@ extends RefCounted
 ## WEATHER funnel layers 2      3         4         ~0.04 ms      a thinner tornado funnel
 ## WEATHER wind (foliage, bark) shader math, every tier, ~0 ms (a few ALU per vertex: wind.gdshaderinc), no tier
 const SKY_AMBIENT := [0.45, 0.60, 0.60]       ## share of the ambient taken from the sky's baked up/down tint (rest: the flat colour)
-const MOON_FOG_ENERGY := [0.0, 0.30, 0.34]    ## the moon's light_volumetric_fog_energy (Atmosphere.MOON_FOG when 0): the beams through canopies
+const MOON_FOG_ENERGY := [0.0, 0.9, 1.5]      ## the moon's light_volumetric_fog_energy (Atmosphere.MOON_FOG when 0): the beams through canopies
+                                              ## (24 Nov AAA pass: 0.30 / 0.34 on the old near-black fog albedo lit nothing; with the albedo at
+                                              ## 0.07-0.12 and the finer grid the moonlit air layers the mid-ground and the canopy's shadow shows in it)
 const GROUND_MIST := [1.0, 1.35, 1.5]         ## multiplier on the depth fog's height density (hollows and water)
 const EYE_ADAPT := [false, true, true]
 const MOON_ATLAS := [1024, 1024, 2048]
@@ -56,10 +58,21 @@ const CONTACT_N := [2, 12, 24]             ## pooled contact-occlusion decals (t
 const CONTACT_CHAR_N := [1, 3, 5]         ## of CONTACT_N, the foot shadows (the wanderer's first, then the nearest folk and foes)
 const CONTACT_R := [10.0, 16.0, 20.0]      ## m
 const FIRE_SHADOW_SIZE := [0.0, 0.18, 0.32]   ## the fire shadow's light_size: PCSS contact hardening (sharp at the caster, soft far from it)
-const FIRE_HAZE := [0.0, 0.14, 0.28]       ## volumetric fog energy of a camp / hearth fire (`fire` meta lights)
+const FIRE_HAZE_D := [0.0, 0.03, 0.04]    ## density of the haze volume round each of the nearest fires (light_director.gd; BOUNCE_N of them)
+const FIRE_HAZE := [0.0, 0.3, 0.5]         ## volumetric fog energy of a camp / hearth fire (`fire` meta lights)
 
 
 const WATER_BIO := [false, true, true]        ## plankton glints in the fen, the mere and the falls' pool
+
+# --- 24 Nov AAA night pass (docs/world_aaa/lighting.md, "The AAA night") ---
+## The volumetric fog's froxel grid [size, depth] (RenderingServer.environment_set_volumetric_fog_volume_size, global): what
+## draws the moon's shafts through the canopy and the haze round fires and windows. 24 x 12 (the r35 grid) is ~37 px a froxel at
+## 1600 wide: the canopy's shadow could never show in the fog, and every light bled into a 3-6 m blob. Low has no froxel fog
+## (the Performance preset), so its row only matters if a player turns the fog on there.
+const FOG_GRID := [Vector2i(24, 12), Vector2i(40, 32), Vector2i(64, 48)]
+## The fog's density and the lights' scattering are tuned for the finer grid (a finer grid holds the same light in less volume:
+## the haze reads darker and tighter at the same values). x the authored volumetric_fog_density.
+const FOG_DENSITY_K := [1.0, 1.25, 1.35]
 
 
 ## The water shader's `water_q` (0..2): flow octaves, caustic layers, rain layers, churn detail all read it (realm_water.gdshader).
@@ -75,7 +88,17 @@ static func sky_ambient() -> float:
 	return SKY_AMBIENT[tier()]
 
 
+static var _moon_fog_arg := -2.0
+
+
 static func moon_fog(base: float) -> float:
+	if _moon_fog_arg < -1.0:
+		_moon_fog_arg = -1.0
+		for a in OS.get_cmdline_user_args():
+			if a.begins_with("--moon-fog="):              # look-dev / perf A/B (memory only)
+				_moon_fog_arg = float(a.trim_prefix("--moon-fog="))
+	if _moon_fog_arg >= 0.0:
+		return _moon_fog_arg
 	var v: float = MOON_FOG_ENERGY[tier()]
 	return base if v <= 0.0 else v
 
@@ -90,6 +113,18 @@ static func eye_adapt() -> bool:
 
 static func moon_atlas() -> int:
 	return MOON_ATLAS[tier()]
+
+
+static func fire_haze_d() -> float:
+	return FIRE_HAZE_D[tier()] if Settings.fog_enabled else 0.0
+
+
+static func fog_grid() -> Vector2i:
+	return FOG_GRID[tier()]
+
+
+static func fog_density_k() -> float:
+	return FOG_DENSITY_K[tier()]
 
 
 # --- WEATHER rows (see the header: weather_fx.gd, weather_bolts.gd read these) ---
