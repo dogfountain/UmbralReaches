@@ -1,0 +1,120 @@
+extends RefCounted
+## THE DROWNED TOWER (Luke, 24 Nov): a leaning stone tower on a rocky island in Stillwater's lake, its top room lit by one window at
+## night (a lamp no one should be tending: a rich amber over sapphire-black water), seen from the Spire, Saltmarket and the east
+## road. A wonder (`static func build(root)`, RealmWonders.LIST). The models are authored in Blender; without them the land, the
+## light, the window's reflection, the wisps, the lap of the water and the lore still stand.
+##
+## THE TOWER MODEL art/models/landmarks/drowned_tower.glb (+ _far): origin at the island's middle on its flat top (world y 2.4,
+## the lake at -0.9), no rotation: local +Z is world south, the shore the causeway comes from, and the door's side.
+##   the island  a rock crown 9 m radius, flat on top within 7 m, sides plunging under the water (the land's own shape is under it)
+##   the tower   round, 4.2 m outer radius at the base narrowing to 3.4 at the parapet, 26 m high, LEANING 4 degrees toward +X
+##               (top 1.8 m east of the base); drowned masonry: weed-stained, collapsed courses on the lake side, one broken
+##               balcony at y 14; a cracked conical roof left on the top room, a hole in the roof's west side
+##   the door    at (0, 0.2, 4.0) facing +Z, 1.6 x 2.4 m, no door leaf (it floats in the lake, 2 m out)
+##   the stair   spiral round a 1.2 m newel inside, inner radius 2.6 m, 212 steps rising anticlockwise from the door to the lit room;
+##               landings at y 5.2, 10.4 (a recess for a page at (-2.4, 10.4, 0.4)) and 15.6; the stair is 1.3 m wide with no rail
+##   the lit room  floor y 20.8, radius 3 m, ceiling 5 m; a table at (1.2, 20.8, -1.0) with a chair turned to the window, a chest
+##               alcove at (-1.9, 20.8, -1.4), a lamp bracket at (0, 22.4, 0); a hearth cold
+##   the window  ONE: centre (2.9, 21.6, 2.9) (the SE face, so the Spire to the east and Saltmarket to the south both see it), 1.1 m wide
+##               x 1.8 m high, outward normal (0.707, 0, 0.707); the glass part is named `window__glow` (amber emissive, <= 1.1)
+##   collision   `drowned_tower-colonly`: the island top, the floor, every stair tread and landing, the room floor, the walls (coarse)
+##   the far mesh  drowned_tower_far.glb: tower and island as ~400 triangles, vertex colour, flat in the file, same origin
+## THE CAUSEWAY MODEL drowned_causeway.glb: origin at the island's south shore point (322, y -0.9, 7), local +Z toward the lake's south
+##   shore, 37 m long: thirty-odd stepping stones 1.6-2.4 m across with 0.9-1.3 m gaps (a jump, never a swim), tops at +0.35 m over the
+##   lake (y -0.55), set on pillars to -4 m; four stones fallen away leave 2 m gaps (the long jumps); a mooring post and a half-sunk
+##   punt at the island end. Collision per stone (`-colonly`), tops walkable.
+## Sound: the lap of water on stone. Light: the window's spill (a light classed hero_fill: LightPolicy fades and dims it), the lamp
+## inside, and the far card (LightSignatures reads the poi host's `centre`).
+
+const WK := preload("res://core/world/realm/wonders/r39/wonder_kit.gd")
+const LM := preload("res://core/world/realm/landmarks/landmark_kit.gd")
+const Sound := preload("res://core/world/realm/landmarks/landmark_sound.gd")
+const Inscription := preload("res://core/world/realm/lore/inscription.gd")
+const STREAK := "res://core/world/realm/landmarks/window_streak.gdshader"
+
+const WINDOW := Vector3(2.9, 21.6, 2.9)
+const WINDOW_N := Vector3(0.7071, 0.0, 0.7071)
+const LAMP := Vector3(0.0, 22.4, 0.0)
+const CHEST := Vector3(-1.9, 20.8, -1.4)
+const TABLE_PAGE := Vector3(1.2, 21.7, -1.0)
+const STAIR_PAGE := Vector3(-2.4, 10.9, 0.4)
+const AMBER := Color(1.0, 0.6, 0.2)
+
+
+static func build(root: Node) -> void:
+	var w := new()
+	w._run(root)
+
+
+func _run(root: Node) -> void:
+	LandmarkSites.prepare("tower")
+	var base := Vector3(LandmarkSites.ISLE.x, LandmarkSites.ISLE_TOP, LandmarkSites.ISLE.y)
+	var xf := Transform3D(Basis.IDENTITY, base)
+	var k := WK.new()
+	k.setup(root, "DrownedLamp", 4201)
+	var host := k.host
+	# the id's words decide the far card's kind (LightSignatures): "lodge" is a window, steady amber, not a fire
+	k.poi("drowned_lamp_lodge", "The Drowned Tower", "someone still trims the lamp", "drowned_tower")
+	host.set_meta("centre", xf * WINDOW - Vector3(0.0, 2.2, 0.0))
+	host.set_meta("radius", 30.0)
+	host.set_meta("no_surge", true)
+	LM.place(host, "drowned_tower", xf, 240.0)
+	_causeway(host)
+	_light(host, xf)
+	_inside(k, xf)
+	_water(host, xf)
+	k.commit(0.0)
+	print("WONDER drowned_tower: island %s, window %s" % [LandmarkSites.ISLE, xf * WINDOW])
+
+
+## The stepping stones from the island's south shore to the lake's.
+func _causeway(host: Node3D) -> void:
+	var a := Vector3(LandmarkSites.ISLE.x, RealmLayout.LAKE_Y, LandmarkSites.ISLE.y + LandmarkSites.ISLE_R)
+	var b := Vector2(LandmarkSites.CAUSEWAY_FROM.x, LandmarkSites.CAUSEWAY_FROM.y)
+	var d := b - Vector2(a.x, a.z)
+	LM.place(host, "drowned_causeway", Transform3D(Basis(Vector3.UP, atan2(d.x, d.y)), a), 170.0)
+
+
+## The window's spill on the stones and the water, and the lamp inside.
+func _light(host: Node3D, xf: Transform3D) -> void:
+	var win := xf * WINDOW
+	var n := xf.basis * WINDOW_N
+	LM.light(host, "WindowSpill", win + n * 1.6, AMBER, 3.0, 18.0, &"hero_fill", 150.0, 30.0, 0.2)
+	LM.light(host, "RoomLamp", xf * LAMP, Color(1.0, 0.66, 0.3), 1.6, 8.0, &"lamp", 70.0, 20.0)
+	# the window on the water: a long amber streak laid on the lake, running away from the tower along the window's normal
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(5.5, 30.0)
+	var mat := LM.shader_mat(STREAK, {"amber": AMBER, "strength": 0.6})
+	var mid := Vector3(win.x, RealmLayout.LAKE_Y + 0.08, win.z) + n * 17.0
+	var mi := LM.card(host, "WindowOnWater", pm, mat, mid, 260.0)
+	mi.rotation.y = atan2(n.x, n.z)
+	# the plane's V runs along local +Z (away from the tower) and its centre is 17 m out, so V=0 is 2 m in front of the tower's foot
+
+
+func _inside(k: WK, xf: Transform3D) -> void:
+	var host := k.host
+	var s := Inscription.make("dt_stair")
+	s.position = xf * STAIR_PAGE
+	host.add_child(s)
+	var l := Inscription.make("dt_lamp")
+	l.position = xf * TABLE_PAGE
+	host.add_child(l)
+	# the find in the lit room (the stair is the climb): an iron chest
+	k.chest("drowned_tower_chest", "iron", xf * CHEST, 0.0, {"grave_ash": 22, "grave_iron": 3, "relic_fragment": 1})
+	# the causeway's first stone says how to cross it
+	var first := Vector3(LandmarkSites.ISLE.x - 0.4, RealmLayout.LAKE_Y + 0.9, LandmarkSites.ISLE.y + LandmarkSites.ISLE_R + 1.0)
+	var c := Inscription.make("dt_causeway")
+	c.position = first
+	host.add_child(c)
+
+
+## What lies on the water: the lap of it, and cold wisps wandering the rock.
+func _water(host: Node3D, xf: Transform3D) -> void:
+	LM.voice(host, "Lap", xf * Vector3(0.0, 1.0, 5.0), Sound.lap(), -12.0, 7.0, 75.0)
+	var e := Vfx.emitter(Color(0.45, 1.0, 0.8, 0.7), {"count": 9, "life": 6.0, "speed": Vector2(0.04, 0.22), "size": 0.16, "gravity": 0.0, "radius": 7.0, "turbulence": true, "explosive": 0.0})
+	if e != null:
+		e.name = "Wisps"
+		host.add_child(e)
+		e.global_position = xf * Vector3(0.0, 2.2, 0.0)
+		e.visibility_range_end = 90.0
+		e.emitting = true

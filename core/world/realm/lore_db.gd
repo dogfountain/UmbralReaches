@@ -17,6 +17,8 @@ const R37LL := preload("res://core/world/realm/lore/lamp_texts.gd")
 const TownTexts := preload("res://core/world/realm/lore/reach_towns_texts.gd")
 ## The Ossuary's own ground: the Lych Way, the lych gate, the Bearers' Yard (lore/ossuary_ground_texts.gd).
 const OSSG := preload("res://core/world/realm/lore/ossuary_ground_texts.gd")
+## The three signature landmarks (core/world/realm/landmarks/): lore/landmark_texts.gd.
+const LMT := preload("res://core/world/realm/lore/landmark_texts.gd")
 
 const TEXTS := {
 	# --- Hearthward -------------------------------------------------------------------------------
@@ -427,6 +429,15 @@ const TEXTS := {
 	# --- lamps ---
 	"lamp_pilgrim": R37LL.TEXTS["lamp_pilgrim"],
 	"lamp_window": R37LL.TEXTS["lamp_window"],
+	# --- landmarks ---
+	"fm_birth": LMT.TEXTS["fm_birth"],
+	"fm_hermit": LMT.TEXTS["fm_hermit"],
+	"fm_shrine": LMT.TEXTS["fm_shrine"],
+	"dt_causeway": LMT.TEXTS["dt_causeway"],
+	"dt_stair": LMT.TEXTS["dt_stair"],
+	"dt_lamp": LMT.TEXTS["dt_lamp"],
+	"mb_ring": LMT.TEXTS["mb_ring"],
+	"mb_crest": LMT.TEXTS["mb_crest"],
 	# --- the lava (the Ashen Rift's rim: the Choir House, the flows; core/world/realm/rift_rim.gd) ---
 	"rr_hymn_board": {"region": "rift", "kind": "plaque", "title": "The hymn board",
 		"text": "THE NIGHT OF THE STAIR. The Ascent. The Open Door. The Last Bell. Choir to the Stair by the second bell. Under it, in chalk: It came to the door at the first verse. We sang the second from the roof."},
@@ -543,6 +554,9 @@ const PLACE_INFO := {
 	"weirford": R37WL.PLACE_INFO["weirford"],
 	"sorrow": R37WL.PLACE_INFO["sorrow"],
 	"plinth": R37WL.PLACE_INFO["plinth"],
+	"fallmtn": LMT.PLACE_INFO["fallmtn"],
+	"drowned_tower": LMT.PLACE_INFO["drowned_tower"],
+	"moonbridge": LMT.PLACE_INFO["moonbridge"],
 	"siege": R37WL.PLACE_INFO["siege"],
 	# --- the east marches ---
 	"stillwater": {"name": "Stillwater", "line": "the lamp that waits",
