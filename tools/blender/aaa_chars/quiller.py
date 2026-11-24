@@ -32,7 +32,7 @@ BONE = ("bone", ((0.3, 0.27, 0.22), (0.62, 0.57, 0.47)))
 MATERIALS = {"Hood": SHROUD, "Mantle": ("robe", ((0.17, 0.155, 0.135), (0.29, 0.265, 0.225))), "Loin": SHROUD,
              "Quiver": "leather", "Strap": "leather", "Quills": BONE, "Rib": BONE, "Bracer": BONE, "Pauldron": BONE,
              "Wraps": ("robe", ((0.22, 0.2, 0.17), (0.36, 0.33, 0.28))), "Claws": "claw"}
-RATIOS = {"Body": 0.33, "Hood": 0.13, "Mantle": 0.5, "Loin": 0.5, "Quiver": 1.0, "Strap": 1.0, "Quills": 1.0, "Rib": 1.0,
+RATIOS = {"Body": 0.3, "Hood": 0.13, "Mantle": 0.14, "Loin": 0.14, "Quiver": 1.0, "Strap": 1.0, "Quills": 1.0, "Rib": 1.0,
           "Bracer": 1.0, "Pauldron": 1.0, "Wraps": 0.3, "Claws": 0.5, "Eyes": 0.45}
 RIB_AXIS = Vector((0.0, -1.0, 0.0))
 
@@ -67,10 +67,10 @@ def gear(K, P):
     K.hood(P + "_Hood", P, peak=0.03, brow=0.045, opening=(0.068, 0.092), seed=4.0)
     K.detail(bpy.data.objects[P + "_Hood"], "cloth", 0.0025, seed=4)
     K.drape(P + "_Mantle", P, j["neck"].z - 0.015, j["l-clavicle"].z - 0.26, margin=0.014, include_arms=True, flare=0.05,
-            tear=1.2, holes=0.9, seed=4.0, rings=26, segs=64, frames=100, bending=0.15)
+            tear=1.1, holes=0.8, seed=4.0, rings=26, segs=64, frames=100, bending=0.15)
     K.detail(bpy.data.objects[P + "_Mantle"], "cloth", seed=5)
     pel = j["pelvis"].z
-    K.garment_tube(P + "_Loin", P, pel + 0.05, j["l-knee"].z + 0.1, flare=0.08, cinch=1.0, seed=6.0, holes=1.4)
+    K.garment_tube(P + "_Loin", P, pel + 0.05, j["l-knee"].z + 0.1, flare=0.08, cinch=1.0, seed=6.0, holes=1.1, subdiv=1)
     K.detail(bpy.data.objects[P + "_Loin"], "cloth", seed=6)
     # bone armour: a scapula pauldron on the left shoulder, a bracer on the left forearm
     sh = j["l-shoulder"]
