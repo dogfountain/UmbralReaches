@@ -30,8 +30,8 @@ PED_H = 1.55
 NAME = "summit_mage"
 STAGE = L.arg("--stage", "high")
 REVIEW = L.arg("--review", "")
-STAFF = (0.29, 0.25)        # x, y of the staff (human units)
-ORB = (0.29, 0.25, 2.16)
+STAFF = (0.34, 0.31)        # x, y of the staff (human units): clear of the hem (it ran inside the robe near the ground)
+ORB = (0.34, 0.31, 2.16)
 
 
 def field():
@@ -261,7 +261,7 @@ def stage_bake():
         print("pack", e)
     bpy.ops.object.mode_set(mode='OBJECT')
     print("LOW tris", L.tris(lo))
-    L.bake_set(lo, [hi], NAME, size=2048, samples=12, cage=0.09)
+    L.bake_set(lo, [hi], NAME, size=2048, samples=12, cage=0.05)
     bpy.data.objects.remove(hi)
     L.save_blend(NAME + "_low")
 
