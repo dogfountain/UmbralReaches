@@ -174,12 +174,12 @@ const QUESTS := {
 				"clues": [
 					{"key": "letters", "at": Vector2(-319.0, -166.5), "name": "the plinth's cut letters", "text": "A band of letters cut round the plinth in the Order's square hand: HE SPEAKS ACROSS THE VALLEY. Below it, in a smaller, later chisel, the mason who finished it: so that one voice may be heard, and the voice be one that does not break."},
 					{"key": "ramp", "at": Vector2(-315.0, -160.5), "name": "the hauling ramp", "text": "Rope-burns along the ramp's timber, hundreds, close together, in rows. A great many men pulled on it, and one of them wrote on the wood, with a nail: I told them not to put a child in it. Nobody asked."},
-					{"key": "grave", "at": Vector2(-325.0, -172.5), "prop": "slate", "name": "the mason's grave", "text": "A slab with a chisel laid across it. THE MASON WHO CUT THE HORN. HE ASKED FOR NO PRAYER. Under it, scratched: it was meant for a bell. They put a boy in it."},
+					{"key": "grave", "at": Vector2(-335.2, -168.4), "prop": "slate", "name": "the mason's grave", "text": "A slab with a chisel laid across it. THE MASON WHO CUT THE HORN. HE ASKED FOR NO PRAYER. Under it, scratched: it was meant for a bell. They put a boy in it."},
 				]},
 			{"kind": "tracks", "r": 12.0, "label": "The hauling furrow",
 				"text": "Follow the furrow the rollers cut, south from the Plinth to the Siege Lines ({n}/{of})",
 				"marks": [
-					{"at": Vector2(-314.0, -96.5), "text": "A trench in the heath as wide as a barn, still bare after nine winters. Along its edge, chalk marks: a number a roller, up to forty, in the Marches' blunt hand."},
+					{"at": Vector2(-309.0, -96.5), "text": "A trench in the heath as wide as a barn, still bare after nine winters. Along its edge, chalk marks: a number a roller, up to forty, in the Marches' blunt hand."},
 					{"at": Vector2(-310.0, -54.5), "text": "A broken roller, left where it split. A name is burned into the end of it: WE DO NOT PUSH A GOD, WE ONLY MOVE HIM. A joke, and under it, in another hand, the same, not funny."},
 					{"at": Vector2(-300.0, 46.5), "text": "A camp of the haulers, a ring of turned-over pots. A child's wooden whistle, carved with three finger-holes, the only one that was ever tuned. Nobody picked it up."},
 					{"at": Vector2(-298.0, 90.5), "text": "The furrow bends round Weirford's mill-pond without crossing it. A bell-rope is coiled on a stake there. A choirmaster's note on the stake: this is where I began to be afraid."},

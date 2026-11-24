@@ -182,7 +182,7 @@ const PICKUPS := {
 		"say": "A letter folded in four, the paper soft as cloth from nine winters in an apron. EWAN, it says on the outside, and under it, in smaller letters, not yet. It is not sealed. She never could seal one."},
 	"bet_letter_place": {"quest": "bet_letter", "step": 3, "near": Vector2(-2.5, 19.5), "kind": "place", "name": "the Stair-foot post", "verb": "Pin the letter to", "conv": "story_bet_letter",
 		"say": "The Stair-foot post."},
-	"dorrit_ledger_item": {"quest": "dorrit_ledger", "step": 0, "near": Vector2(-308.0, 92.5), "kind": "mark", "name": "the missing sack's label", "verb": "Take",
+	"dorrit_ledger_item": {"quest": "dorrit_ledger", "step": 0, "near": Vector2(-304.0, 92.5), "kind": "mark", "name": "the missing sack's label", "verb": "Take",
 		"say": "A sack-label, stiff with flour-dust, wedged behind the mill's stone: FOR THE ORDER'S CHOIR, THE LAST WEEK, THE TENTH SACK. It was meant for people who never came to collect it, and was lost in the shuffle of a village getting out."},
 	"dorrit_ledger_place": {"quest": "dorrit_ledger", "step": 3, "near": Vector2(-303.0, 84.5), "kind": "place", "name": "the mill's ledger", "verb": "Close", "conv": "story_dorrit_ledger",
 		"say": "The mill's ledger."},
