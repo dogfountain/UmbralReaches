@@ -81,7 +81,11 @@ func _hold() -> void:
 				var bk: Dictionary = Kinds.f(kind, "bolt", {})
 				var at2 := cam.global_position + f * 130.0 - side * 30.0
 				at2.y = RL.height_at(at2.x, at2.z)
-				b.strike(at2, bk.get("col", Color(0.85, 0.9, 1.4)), {})
+				var ti: int = b.tree_near(Vector2(at2.x, at2.z), 60.0) if kind == "dry_lightning" else -1
+				if ti >= 0:
+					b.strike_tree(ti, bk.get("col", Color(1.4, 1.1, 0.8)))
+				else:
+					b.strike(at2, bk.get("col", Color(0.85, 0.9, 1.4)), {})
 	if _since < _hold_frames and wait < 2:
 		wait = 2
 

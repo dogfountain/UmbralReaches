@@ -35,6 +35,9 @@ const LifeSynth := preload("res://core/life/wildlife/life_synth.gd")
 const ScapeSynth := preload("res://core/life/wildlife/scape_synth.gd")
 const NightFx := preload("res://core/world/night_life/night_fx.gd")
 const COVER_SIM := "res://core/weather/cover_sim.gd"
+const Flora := preload("res://core/world/realm/realm_flora.gd")
+const TREE_CELL := 32.0                      ## the struck-tree lookup grid (m)
+const BURNING := 3                           ## trees burning at once at most
 
 const SKY_R := 60.0
 const SOUND_MS := 343.0
@@ -91,6 +94,9 @@ var _roll_t := -1.0                         ## a far roll of thunder after sheet
 var _roll_dir := Vector3.FORWARD
 var _queue: Array[Dictionary] = []          ## second strikes of a pair, a beat later: {t, at, col, fire} (at most four)
 var _sizes := {}                            ## burst options per size, built once
+var _tree_grid := {}                        ## Vector2i cell -> PackedInt32Array of RealmFlora.trees indices (built in slices)
+var _tree_i := 0
+var _burning: Array[Dictionary] = []        ## struck trees on fire: {top, base, h, t, life, tick, smoke, key, light}
 
 
 func setup(w: Variant, d: Variant, t: int, seed_v: int) -> void:
@@ -195,6 +201,8 @@ func _process(delta: float) -> void:
 	_booms_step(dt, cp)
 	_stones_step(dt)
 	_sheets(dt, cp, fwd)
+	_trees_index()
+	_burn_step(dt)
 	_animate(dt, cp)
 	_scorches(dt)
 	_fire_step(dt)
@@ -218,8 +226,15 @@ func _auto(dt: float, cp: Vector3, fwd: Vector3) -> void:
 		var n := 1 + (1 if rng.randf() < 0.22 else 0)       # now and then a pair, a beat apart
 		for k in n:
 			var at := _pick(e, cp, fwd, bk)
-			if at != Vector3.INF:
-				strike(at, bk.get("col", Color(0.85, 0.9, 1.4)), {"fire": bool(bk.get("fire", false)), "delay": 0.0 if k == 0 else rng.randf_range(0.2, 0.7)})
+			if at == Vector3.INF:
+				continue
+			# a fire-starting bolt (dry lightning) often finds a tree: it splits, burns and smokes
+			if bool(bk.get("fire", false)) and k == 0 and rng.randf() < 0.45 and at.distance_to(cp) < 380.0:
+				var ti := tree_near(Vector2(at.x, at.z), 45.0)
+				if ti >= 0:
+					strike_tree(ti, bk.get("col", Color(1.4, 1.1, 0.8)))
+					continue
+			strike(at, bk.get("col", Color(0.85, 0.9, 1.4)), {"fire": bool(bk.get("fire", false)), "delay": 0.0 if k == 0 else rng.randf_range(0.2, 0.7)})
 
 
 ## Where this storm's next strike lands: in its body, on the highest of five looks; near the wanderer when he is under it, mostly in the
@@ -758,6 +773,8 @@ func _meteors_step(dt: float, cp: Vector3) -> void:
 			WxState.set_local("warn", {})
 		var dur := float(m.dur)
 		var head := clampf(t / dur, 0.0, 1.0)
+		if not bool(m.land):
+			mi.global_position = cp                  # a streak in the sky layer rides with the camera
 		var mat: ShaderMaterial = m.mat
 		mat.set_shader_parameter("head", head + (0.0 if bool(m.land) else t / dur * 0.25))
 		var burn := 1.0 if bool(m.land) else (1.0 - smoothstep(0.75, 1.15, t / dur))
@@ -894,6 +911,95 @@ func _bombs(dt: float, cp: Vector3, fwd: Vector3) -> void:
 	ground_impact(at, 1.0, "ember")
 
 
+# --- struck trees ------------------------------------------------------------------------------------------------------
+
+## The lookup grid over RealmFlora.trees, built a slice per frame (1500 trees) once the Realm's flora exists: no hitch.
+func _trees_index() -> void:
+	var tr: Array = Flora.trees
+	if _tree_i >= tr.size():
+		return
+	var end := mini(_tree_i + 1500, tr.size())
+	for i in range(_tree_i, end):
+		var b: Vector3 = (tr[i] as Array)[0]
+		var c := Vector2i(floori(b.x / TREE_CELL), floori(b.z / TREE_CELL))
+		var arr: PackedInt32Array = _tree_grid.get(c, PackedInt32Array())
+		arr.append(i)
+		_tree_grid[c] = arr
+	_tree_i = end
+
+
+## The tallest tree within r of p (an index into RealmFlora.trees), -1 when none.
+func tree_near(p: Vector2, r: float) -> int:
+	var best := -1
+	var best_h := 0.0
+	var c0 := Vector2i(floori((p.x - r) / TREE_CELL), floori((p.y - r) / TREE_CELL))
+	var c1 := Vector2i(floori((p.x + r) / TREE_CELL), floori((p.y + r) / TREE_CELL))
+	var tr: Array = Flora.trees
+	for cx in range(c0.x, c1.x + 1):
+		for cz in range(c0.y, c1.y + 1):
+			var arr: Variant = _tree_grid.get(Vector2i(cx, cz))
+			if arr == null:
+				continue
+			for i: int in arr:
+				if i >= tr.size():
+					continue
+				var t: Array = tr[i]
+				var b: Vector3 = t[0]
+				if Vector2(b.x, b.z).distance_to(p) < r and float(t[3]) > best_h:
+					best_h = float(t[3])
+					best = i
+	return best
+
+
+## Lightning finds tree `i` (RealmFlora.trees): the bolt to its crown, the trunk split with a burst of splinters and sparks, then it
+## burns: flames licking up the crown, a smoke column leaning on the wind, a fire's light (a local light) for most of a minute.
+func strike_tree(i: int, col: Color) -> void:
+	var t: Array = Flora.trees[i]
+	var base: Vector3 = t[0]
+	var h := float(t[3])
+	var top := base + Vector3(0, h * 0.92, 0)
+	strike(top, col, {"fire": true})
+	Vfx.burst(base + Vector3(0, h * 0.55, 0), Color(2.2, 1.4, 0.6), FRAGMENTS)
+	Vfx.burst(base + Vector3(0, h * 0.45, 0), Color(0.2, 0.15, 0.1, 1.0), DEBRIS)
+	if _burning.size() >= BURNING:
+		WxState.set_local(String(_burning[0].key), {})
+		_burning.remove_at(0)
+	_burning.append({"top": top, "base": base, "h": h, "t": 0.0, "life": rng.randf_range(40.0, 60.0), "tick": 0.0, "smoke": 0.0, "key": "tree%d" % (strikes % 4), "light": {}})
+
+
+func _burn_step(dt: float) -> void:
+	var i := _burning.size() - 1
+	while i >= 0:
+		var b := _burning[i]
+		b.t = float(b.t) + dt
+		var life := float(b.life)
+		if float(b.t) >= life:
+			WxState.set_local(String(b.key), {})
+			_burning.remove_at(i)
+			i -= 1
+			continue
+		var k := smoothstep(0.0, 3.0, float(b.t)) * (1.0 - smoothstep(life * 0.7, life, float(b.t)))
+		var h := float(b.h)
+		var base: Vector3 = b.base
+		b.tick = float(b.tick) - dt
+		if float(b.tick) <= 0.0:
+			b.tick = 0.22
+			var y := h * rng.randf_range(0.45, 0.95)
+			var r := h * 0.12
+			NightFx.burst(base + Vector3(rng.randf_range(-r, r), y, rng.randf_range(-r, r)), Color(2.2, 0.85, 0.25), "kindle", Vector3.UP, clampf(k, 0.2, 1.0))
+		b.smoke = float(b.smoke) - dt
+		if float(b.smoke) <= 0.0:
+			b.smoke = 1.4
+			Vfx.burst(base + Vector3(0, h, 0), COL_SMOKE, SMOKE)
+		var bl: Dictionary = b.light
+		bl.pos = base + Vector3(0, h * 0.7, 0)
+		bl.color = Color(1.0, 0.5, 0.18)
+		bl.energy = 4.0 * k * (0.8 + 0.2 * sin(float(b.t) * 13.0))
+		bl.range = 14.0 + h * 0.6
+		WxState.set_local(String(b.key), bl)
+		i -= 1
+
+
 # --- the bolt's mesh ------------------------------------------------------------------------------------------------
 
 ## Builds the bolt INTO `into` (the slot's own mesh, its surfaces replaced: no new mesh per strike).
@@ -1023,6 +1129,11 @@ func warm(on: bool, at := Vector3.ZERO) -> void:
 		Vfx.ring(deep, 14.0, Color(1.8, 1.0, 0.5), 0.2, 0.9, Vector3.UP, 1.4)
 		NightFx.burst(deep, Color(2.4, 1.1, 0.4), "arena_mark", Vector3.UP)
 		NightFx.burst(deep, Color(2.4, 1.2, 0.5), "kindle", Vector3.UP)
+		NightFx.burst(deep, Color(2.2, 0.85, 0.25), "kindle", Vector3.UP)
+		NightFx.burst(deep, Color(1.9, 0.75, 0.2), "kindle", Vector3.UP, 0.6)
+		Vfx.burst(deep, Color(2.2, 1.4, 0.6), FRAGMENTS)
+		Vfx.burst(deep, Color(0.2, 0.15, 0.1, 1.0), DEBRIS)
+		Vfx.light(deep, Color(1.0, 0.5, 0.2), 0.01, 8.0, 0.1)
 	else:
 		for sl in _slots:
 			if float(sl.t) < 0.0:
