@@ -78,6 +78,7 @@ var _recoil_cd := 0.0
 var _tremor_t := 0.0
 var _wind_t := 0.0
 var _vel := Vector3.ZERO
+var _vel_drawn := Vector3.ZERO  ## _vel eased every rendered frame (it changes on the physics tick): the cloth and the blends read this
 
 static var _mats: Dictionary = {}
 static var _whisper_loop: AudioStreamWAV     ## per-spawn resources built once, not per spawn
@@ -551,15 +552,16 @@ func _process(delta: float) -> void:
 		gi.set_instance_shader_parameter(&"glow", glow)
 	if _eye_light and not _dying:
 		_eye_light.light_energy = (0.4 + 0.12 * sin(_t * 9.0)) * glow
-	var drift := Vector2(_vel.x, _vel.z)
+	_vel_drawn = _vel_drawn.lerp(_vel, 1.0 - exp(-10.0 * delta))
+	var drift := Vector2(_vel_drawn.x, _vel_drawn.z)
 	for gi in _cloths:
 		gi.set_instance_shader_parameter(&"drift", drift)
 	_wind_t += delta
-	ClothSprings.blow(_cloth, WxState.dir, WxState.strength, WxState.turbulence, _vel, _wind_t, SIZE * 0.5)
+	ClothSprings.blow(_cloth, WxState.dir, WxState.strength, WxState.turbulence, _vel_drawn, _wind_t, SIZE * 0.5)
 	if _smoke_pm and fmod(_t, 0.5) < delta:              # the shed smoke drifts with the wind (twice a second)
 		_smoke_pm.gravity = Vector3(WxState.dir.x * WxState.strength * 1.2, 0.3, WxState.dir.y * WxState.strength * 1.2)
 	if _look:
-		_look.target_pos = target.global_position + Vector3.UP * 1.3 if is_instance_valid(target) and not _dying else Vector3.INF
+		_look.target_pos = target.get_global_transform_interpolated().origin + Vector3.UP * 1.3 if is_instance_valid(target) and not _dying else Vector3.INF   # where she is drawn, not her tick
 	# the pool of shadow follows the ground under it
 	_pool.global_position = get_global_transform_interpolated().origin + Vector3.DOWN * 3.0
 	if _whisper and is_instance_valid(target):
@@ -583,7 +585,12 @@ func _reach_goal() -> float:
 
 
 func _physics_process(delta: float) -> void:
-	if _dying or not is_instance_valid(target):
+	if _dying:
+		# coming apart it drifts on, slowing and rising (a dead stop from 6 m/s was a pop)
+		_vel = _vel.lerp(Vector3.UP * 0.9, 1.0 - exp(-2.2 * delta))
+		global_position += _vel * delta
+		return
+	if not is_instance_valid(target):
 		return
 	var goal := target.global_position + Vector3.UP * HOVER
 	_look_for_wall(delta)

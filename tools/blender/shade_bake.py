@@ -463,25 +463,42 @@ def stage_bake(o):
     bpy.ops.wm.save_as_mainfile(filepath=A.BLEND)
     print("SHADE baked", set_name)
 
-# ------------------------------------------------------------------------------------ CC0 scans (Poly Haven, in the repo)
+# ------------------------------------------------------------------- CC0 scans (ambientCG via the lead; Poly Haven in the repo)
 # art/blender/textures/SOURCES.txt: caban (wool), rough_linen, brown_leather, beige_wall_001 (CC0, Poly Haven, 4 Nov). Their
 # luminance breaks up the smart materials' colour and their normals are blended (UDN) into the baked normals, tiled in metres
 # on the cloth and in UV on the hard parts. Only the baked results ship.
 
 SCANS = os.path.join(A.ROOT, "art", "blender", "textures")
+# ambientCG CC0 sets (Luke approved the download; the lead fetched them; they stay outside the repo): SHADE_CC0 or the session's
+# scratch folder. Without them the bake falls back to the repo's Poly Haven scans (FALLBACK).
+CC0 = os.environ.get("SHADE_CC0", "/private/tmp/claude-501/-Users-luke-UmbralReaches/62c6c176-8ed0-4189-bf20-cc282a66d105/scratchpad/cc0")
+FALLBACK = {"acg:Fabric085": "caban", "acg:Fabric083": "caban", "acg:Fabric030": "rough_linen", "acg:Fabric019": "rough_linen",
+            "acg:Leather008": "brown_leather", "acg:Plaster001": "beige_wall_001", "acg:Metal055A": None}
 _SCAN_CACHE = {}
 
 
 def scan(name):
-    """(luminance normalised to mean 1, tangent normal in -1..1) of a scanned set, 2K."""
+    """(luminance normalised to mean 1, tangent normal in -1..1) of a scanned set, 2K; "acg:<Set>" is an ambientCG set."""
     if name in _SCAN_CACHE:
         return _SCAN_CACHE[name]
-    diff = "albedo" if name == "brown_leather" else "diff"
-    im = bpy.data.images.load(os.path.join(SCANS, "%s_%s_2k.jpg" % (name, diff)))
+    if name.startswith("acg:"):
+        st = name[4:]
+        col = os.path.join(CC0, st, "%s_2K-JPG_Color.jpg" % st)
+        nor = os.path.join(CC0, st, "%s_2K-JPG_NormalGL.jpg" % st)
+        if not (os.path.exists(col) and os.path.exists(nor)):
+            fb = FALLBACK.get(name)
+            print("SHADE scan %s missing, fallback %s" % (name, fb))
+            _SCAN_CACHE[name] = scan(fb) if fb else None
+            return _SCAN_CACHE[name]
+    else:
+        diff = "albedo" if name == "brown_leather" else "diff"
+        col = os.path.join(SCANS, "%s_%s_2k.jpg" % (name, diff))
+        nor = os.path.join(SCANS, "%s_nor_gl_2k.jpg" % name)
+    im = bpy.data.images.load(col)
     c = _px(im)
     lum = c[..., 0] * 0.3 + c[..., 1] * 0.59 + c[..., 2] * 0.11
     lum = lum / max(float(lum.mean()), 1e-4)
-    im2 = bpy.data.images.load(os.path.join(SCANS, "%s_nor_gl_2k.jpg" % name))
+    im2 = bpy.data.images.load(nor)
     im2.colorspace_settings.name = "Non-Color"
     n = _px(im2)[..., :3] * 2.0 - 1.0
     _SCAN_CACHE[name] = (lum.astype(np.float32), n.astype(np.float32))
@@ -511,18 +528,28 @@ def _udn(NB, nd, sel, k):
 
 def scan_hard(set_name, alb, NB, pid):
     x, y = _grid()
-    if set_name == "head":                              # bone: the plaster's pits and patina as bone grain
-        lum, nd = scan("beige_wall_001")
+    if set_name == "head":
+        # bone (no bone scan exists): the plaster's pits and patina, the skin-leather's micro pores, under the carved cracks
         bone = (pid == 0) | (pid == 1) | (pid == 2) | (pid == 5)
+        lum, nd = scan("acg:Plaster001")
         l = _tile(lum, x * 5.0, y * 5.0)
         alb = np.where(bone[..., None], alb * (0.72 + 0.28 * np.clip(l, 0.4, 1.6))[..., None], alb)
-        NB = _udn(NB, _tile(nd, x * 5.0, y * 5.0), bone, 0.35)
-    else:                                               # skin: the leather's pores and creases
-        lum, nd = scan("brown_leather")
+        NB = _udn(NB, _tile(nd, x * 5.0, y * 5.0), bone, 0.3)
+        lum2, nd2 = scan("acg:Leather008")
+        NB = _udn(NB, _tile(nd2, x * 14.0, y * 14.0), bone, 0.2)
+        iron = (pid == 3) | (pid == 4)
+        sc = scan("acg:Metal055A")
+        if sc is not None:                              # forged iron: hammer marks and pits
+            lum3, nd3 = sc
+            l3 = _tile(lum3, x * 4.0, y * 4.0)
+            alb = np.where(iron[..., None], alb * (0.6 + 0.4 * np.clip(l3, 0.3, 1.8))[..., None], alb)
+            NB = _udn(NB, _tile(nd3, x * 4.0, y * 4.0), iron, 0.6)
+    else:                                               # skin: pores and creases
+        lum, nd = scan("acg:Leather008")
         skin = pid == 0
         l = _tile(lum, x * 9.0, y * 9.0)
         alb = np.where(skin[..., None], alb * (0.75 + 0.25 * np.clip(l, 0.4, 1.6))[..., None], alb)
-        NB = _udn(NB, _tile(nd, x * 9.0, y * 9.0), skin, 0.55)
+        NB = _udn(NB, _tile(nd, x * 9.0, y * 9.0), skin, 0.6)
     return alb, NB
 
 
@@ -535,7 +562,8 @@ def scan_cloth(alb, NB, D, pid):
         if not sel.any():
             continue
         circ, length = (CLOTH[p][7], CLOTH[p][8]) if p in CLOTH else (0.1, 1.6)
-        name, size, k = ("rough_linen", 0.3, 0.45) if p == 2 or p >= 5 else ("caban", 0.45, 0.6)
+        name, size, k = {0: ("acg:Fabric085", 0.45, 0.6), 1: ("acg:Fabric083", 0.5, 0.65), 2: ("acg:Fabric019", 0.35, 0.5),
+                         3: ("acg:Fabric085", 0.4, 0.55), 4: ("acg:Fabric085", 0.4, 0.55)}.get(p, ("acg:Fabric030", 0.25, 0.45))
         lum, nd = scan(name)
         u = ga * circ / size
         v = gt * length / size

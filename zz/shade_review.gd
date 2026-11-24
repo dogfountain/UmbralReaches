@@ -408,13 +408,13 @@ func _motion() -> void:
 	await _wait(1.4)                    # born: its emerge plays out
 	_rec = true
 	_walking = true
-	for i in 18:                        # 1.8 s of the chase in the wind, the camera beside it
+	for i in 10:                        # 1 s of the chase in the wind, the camera beside it
 		await _wait(0.1)
 		_aim(shade.global_position + Vector3(0, -0.9, 0), Vector3(-2.0, 0.4, 13.0))
 	_walking = false
 	# a fire flares ahead of the wanderer: its light reaches 3 m behind her, so the Shade's look ahead finds it first
 	# (it flinches at the edge of the light), then it drifts in and is burnt away
-	var fire := _brazier(p.global_position + Vector3(4.0, 0.0, 0.0))
+	var fire := _brazier(p.global_position + Vector3(9.0, 0.0, 0.0))
 	var guard := 0
 	while is_instance_valid(shade) and guard < 1200:
 		await get_tree().process_frame

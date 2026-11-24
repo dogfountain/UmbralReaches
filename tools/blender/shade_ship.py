@@ -218,7 +218,7 @@ def _review_scene(lod=0):
     scn.cycles.samples = 64
     # the halo's light inside the shards, the eyes' cold light (as in game)
     for nm, loc, col, en, rad in (("RV_HaloLight", F.HALO_C, (0.62, 0.3, 1.0), 60.0, 0.3),
-                                  ("RV_EyeLight", Vector((0, -1.3, 5.3)), (0.62, 0.9, 1.0), 6.0, 0.05)):
+                                  ("RV_EyeLight", Vector((0, -1.4, 5.1)), (0.62, 0.9, 1.0), 9.0, 0.05)):
         L = bpy.data.objects.get(nm)
         if not L:
             L = bpy.data.objects.new(nm, bpy.data.lights.new(nm, "POINT"))
@@ -279,6 +279,13 @@ def stage_review(o):
         A.shoot(os.path.join(SH, "close_mask.png"), head + Vector((0, -0.35, 0.1)), (0.25, -1, -0.35), 2.4, res=(1024, 1024))
         A.shoot(os.path.join(SH, "close_crown.png"), head + Vector((0, -0.2, 0.55)), (0.45, -1, 0.35), 2.8, res=(1024, 1024))
         hand = arm.matrix_world @ pb["LeftHand"].tail
+        # a soft moonlit fill from the camera's side (the close-up only): the hand's knuckles, tendons and nails read
+        fill = bpy.data.objects.new("RV_HandFill", bpy.data.lights.new("RV_HandFill", "POINT"))
+        bpy.context.scene.collection.objects.link(fill)
+        fill.location = hand + Vector((0.8, -1.0, 0.4)).normalized() * 1.4
+        fill.data.energy = 14.0
+        fill.data.color = (0.7, 0.78, 1.0)
+        fill.data.shadow_soft_size = 0.4
         A.shoot(os.path.join(SH, "close_hand.png"), hand + Vector((0, -0.1, -0.25)), (0.8, -1, 0.1), 1.8, res=(1024, 1024))
         A.shoot(os.path.join(SH, "close_back.png"), (0, 0.4, 3.0), (0.3, 1, 0.15), 6.5, res=(1024, 1024))
     if which in ("all", "poses"):

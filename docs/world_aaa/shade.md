@@ -84,7 +84,7 @@ origin) is at z 3.4; the model is placed at y -HOVER and turned 180 degrees in g
 | reach | 2.0 s | yes | arms raised to the wanderer, fingers unfolded and grasping at air, jaw parting |
 | take | 1.2 s | no | the seize: arms open wide, snap shut, jaw drops, it lunges and pulls in |
 | recoil | 1.25 s | no | flinching from light: rears back, forearms over the mask, settles to the idle's first pose |
-| unmake | 1.4 s | no | torn apart in light: arms flung wide, head thrown back, rising, a shudder that eases in and out |
+| unmake | 1.4 s | no | torn apart in light: arms flung wide, head thrown back, rising, no shudder (it read as popping at 60 and 144 Hz) |
 | emerge | 1.3 s | no | born: unfolds from a curled knot of limbs into the hover |
 
 Every number of a pose moves on a C1 Catmull-Rom spline through key poses (periodic for the loops) plus sines whose
@@ -112,8 +112,8 @@ delay is a tween on the Shade (freed with it); no signal is left connected.
 
 ## Numbers
 
-- Triangles: LOD0 41,064 (mantle 8.2k, robe 7.6k, mask 4.2k, each arm 3.3k, crown tines 2.9k, hood 2.6k, stole 2.4k, rivets
-  2.2k, the rest under 1k each); LOD1 22,798; LOD2 11,829. 132 bones (48 UmbralHumanoid profile bones, legs left out, + 10 claw Tips + 74 Cloth_), 23
+- Triangles: LOD0 39,732 (mantle 8.2k, robe 7.6k, mask 4.2k, each arm 3.3k, crown tines 2.9k, hood 2.6k, stole 2.4k, rivets
+  1.2k, the rest under 1k each); LOD1 21,466; LOD2 10,497. 132 bones (48 UmbralHumanoid profile bones, legs left out, + 10 claw Tips + 74 Cloth_), 23
   spring chains. Height 6.3 m from the crown's tip to the frayed hem tails; arm span (rest) 4.5 m.
 - Textures: 3 sets x 2048^2 (11 PNGs, art/models/aaa/shade/), VRAM-compressed on import (normal maps as normal maps).
 - GLB: about 6 MB (meshes x3 LODs, rig, 7 clips sampled at 30 fps; no textures inside).
@@ -134,6 +134,28 @@ delay is a tween on the Shade (freed with it); no signal is left connected.
   the shoulder; they were slowed after the first readout (recoil 37 m/s and 742 m/s^2, unmake 46 m/s and 791 m/s^2).
 - Pooling (zz/shade_review.tscn -- --soak, headless, 8 births and unmakings in a row): nodes 284 every time, objects and
   resources flat (3096..3102, 727..733), static memory 262.8..263.0 MB, the spare model present after every unmaking.
+
+## Scans (CC0)
+
+ambientCG CC0 sets (downloaded by the lead under Luke's own approval; read from outside the repo, SHADE_CC0, never committed)
+are baked into the sets: Fabric085 wool on the robe, hood and its tail, Fabric083 coarse cloth on the mantle, Fabric019 on the
+stole, Fabric030 linen on the prayer strips (tiled in metres in the cloth's pattern space); Leather008 (skin-like pores) on
+the arms; bone from Plaster001's pits and patina with Leather008's micro pores under the carved cracks (no bone set exists);
+Metal055A forged iron on the crown's band and rivets (tiled in UV). Their luminance breaks up the smart materials' colour and
+their normals are blended (UDN) into the baked normals. Without the folder the bake falls back to the repo's Poly Haven scans
+(caban, rough_linen, brown_leather, beige_wall_001; art/blender/textures/SOURCES.txt).
+
+## Second round (25 Nov)
+
+- Hands: knuckles, tendons, veins, joint creases, horn nail plates (a mask baked from the high), paler skin; only the
+  finger ends darken. The strips: a column of runes (a seeded 18-glyph alphabet) in oxblood ink with a sheen, 2.6x texels.
+- The jaw and teeth: a faint cold rim (instance `cold_rim` in shade_bone) and the eye light moved to the mouth.
+- Pool: the model parks under the SceneTree root, so it survives zone and scene changes.
+- Motion (windowed 60 Hz readout, zz/shade_review --motion=60): the chase is clean (no spikes, no repeated frames);
+  the unmake had a dead stop of the body (now it drifts on, slowing and rising) and a kink at its middle key (now one
+  smootherstep with the torn pose swelled in). One-shots ease in (recoil 0.25 s, take 0.22 s, unmake 0.3 s; the unmake's 0.08 s fade was a pop), the unmake's
+  shudder is gone, the head's look reads the wanderer's drawn place and the cloth push a per-frame eased velocity (both
+  stepped at 60 Hz under a 144 Hz render).
 
 ## Pitfalls met (kept in the scripts)
 
