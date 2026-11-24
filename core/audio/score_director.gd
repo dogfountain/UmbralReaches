@@ -66,6 +66,7 @@ var _motif_t := 75.0
 var _themes: Node = null
 var _suites: Node = null
 var _use_suite := false
+var _combat_duck_t := 0.0
 var _clock := 0.0
 var composed := false               ## the composed suite is sounding (tests, debug overlay)
 
@@ -171,6 +172,12 @@ func _process(dt: float) -> void:
 	hot = move_toward(hot, heat if fight and not themed else 0.0, dt / 2.0)
 	aftermath = move_toward(aftermath, 1.0 if now < _after_until and not fight and not quiet else 0.0, dt / 3.0)
 	rest = move_toward(rest, 1.0 if restful and not quiet else 0.0, dt / 4.0)
+	_combat_duck_t -= dt
+	if combat > 0.5 and _combat_duck_t <= 0.0:
+		var md := get_tree().get_first_node_in_group(&"mix_director") as MixDirector
+		if md != null:
+			md.priority("combat")                       # combat outranks the beds: the ambience steps down while the fight is on
+		_combat_duck_t = 5.0
 	state = "boss" if themed else ("combat" if combat > 0.3 else ("tension" if tension > 0.3 else ("aftermath" if aftermath > 0.3 else ("rest" if rest > 0.5 else "explore"))))
 	var bed := (1.0 - combat) * (1.0 - tension * 0.6) * (1.0 - aftermath) * quiet_k * (0.0 if themed else 1.0)
 	if _use_suite:

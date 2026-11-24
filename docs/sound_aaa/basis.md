@@ -1,0 +1,166 @@
+# Sound rework: basis and design (24 Nov)
+
+Luke: "Sound needs a complete rework and the ambient music is Terrible." The source changes: music is **composed** (melody, harmony,
+orchestration as note data) and rendered from CC0 sample libraries (VSCO 2 Community Edition, VCSL); effects and ambience are generated
+locally with an open model (Stable Audio Open) and edited and layered in-house. The runtime systems (score_director, cue_router,
+mix_director, acoustic_zones, occlusion, soundstage, interior_beds, landmark_voices, family_voices) stay; they get better material.
+NPC babble (family_voices) stays as it is: Luke's rule.
+
+## 1. Research, and what it says for us
+
+Searches done 24 Nov. Where a search returned nothing on a point, the point is marked and the design rests on general craft, not on a citation.
+
+**Adaptive music.** Two families. *Horizontal re-sequencing* switches between musical cues as the game changes, rearranging the order
+of segments; *vertical layering* adds and removes instrument layers that fade in and out with the action; the usual answer is a hybrid
+(a horizontal structure of segments, with layers inside each; Winifred Phillips' GDC 2021 talk describes a "success" melody layered
+over whatever segment is playing). Stingers should be written to sit in the current key and harmony so they never clash.
+- Horizontal re-sequencing and dynamic transitions, Game Developer (GDC 2021): https://www.gamedeveloper.com/audio/horizontal-resequencing-and-dynamic-transitions-for-game-music-composers-from-spyder-to-sackboy-gdc-2021-
+- Hybrid horizontal/vertical structure, Game Developer (GDC 2021): https://www.gamedeveloper.com/game-platforms/hybrid-horizontal-vertical-structure-for-game-music-composers-from-spyder-to-sackboy-gdc-2021-
+- Berklee Online, dynamic music techniques (layers, stingers): https://online.berklee.edu/takenote/?p=14985
+- Overview: https://en.wikipedia.org/wiki/Adaptive_music
+- *Not found by the searches:* implementation details of Red Dead Redemption 2's and Ghost of Tsushima's systems, and bar-synchronous
+  transitions as such. We use the standard technique (quantise a change to the next bar line of the playing material), which needs no citation.
+
+**Ambient-first scoring (Elden Ring and its kind).** The open-world score is sparse and situational: long stretches carry only the
+environment, music arrives in brief bursts for places and for combat, and the gentler pieces are kept apart from the boss themes. The
+ambient writing is long-held notes: drone, slow string figures, a lone voice or woodwind; "figurative silence" is composed.
+- Sound and Screen: Analysis of Elden Ring: https://blog.richmond.edu/mus226-sp22-02/?p=38
+- Elden Ring OST review (sparse use, ambient vs boss disc): https://www.rpgfan.com/music-review/elden-ring-original-soundtrack/
+- Video game active ambient music and figurative silence, Game Developer: https://gamedeveloper.com/audio/video-game-active-ambient-music-and-figurative-silence
+- The sound of silence, PC Gamer: https://www.pcgamer.com/uk/the-sound-of-silence
+- *Not found:* a developer statement that Elden Ring's ambient layers use choir or bowed metal; we take the palette from the genre, not from a source.
+
+**Mix, HDR, priorities.** HDR audio (Wwise, Frostbite) treats loudness as a stand-in for importance: sounds above a threshold are pushed
+down and duck the quieter ones; two sounds at equal loudness do not duck each other; the waveform is not compressed, the *relationship* is
+managed. It suits 3D-world sounds, not UI or non-diegetic music. Beds are a 2D omnipresent base with 3D spot ambiences attached to
+places to pull the ear around. Reference targets: music, ambience, SFX and UI near -16 dB RMS, dialogue +4 above; long-term loudness
+spans roughly -13 to -23 LU with background ambience at the quiet end.
+- Wwise HDR overview and best practices, Audiokinetic: https://www.audiokinetic.com/en/blog/wwise-hdr-overview-and-best-practices-for-game-mixing
+- Adaptive mixing in Frostbite (HDR): https://www.slideshare.net/slideshow/adaptive-mixing-in-frostbite/3128152
+- Roblox, Beyond the Dark sound design (beds and spot ambiences): https://create.roblox.com/docs/en-us/resources/beyond-the-dark/sound-design
+- Loudness processing for games, Audiokinetic: https://audiokinetic.com/zh/loudness-processing-best-practice-chapter-3-scalable-loudness-processing-for-games
+- *Not found:* transient + body + tail layering as a named recipe. It is standard sound-design practice (a click for the contact, the
+  body for the weight, a tail for the room); the recipe in section 5 is ours.
+
+## 2. The music design
+
+**Palette.** Dark fantasy, modal, sparse. Drones in low strings and horn, a tubular bell (the realm's bell), a solo cello or flute for the
+tune, a harp's single notes, choir (until a VCSL choir is mapped: the quiet organ stands in), tam-tam and timpani for weight.
+Nothing is a loop wall: the regions' pieces are 100 to 135 s each, played once, followed by 60 to 150 s of nothing; the act's bed breathes
+(swells and hushes on a 105 s cycle).
+
+**One tune through the whole game.** The Hearth motif (D F A G F E D: scale degrees 1 3 5 4 3 2 1) is the village's tune. In the peal
+(act 2) bells ring its skeleton rising from the bottom. In Aurel's act the *same notes* sound in a scale whose fourth has gone sharp (G
+sharp): the tune with one wrong note; then upside down. In the ending it is D major: the wrong note put right. The Ascended Warden's
+theme is that tune inverted in brass; the Anchoress's is the peal motif gone sharp. A player who has walked the acts hears the same
+phrase change colour. The regions each have their own mode and a short tune of their own.
+
+**Structure.** *Suites* (4: hearthward, peal, aurel, ending): eight stems sharing tempo, key and length (32 bars), so any set fades in
+together and stays locked: `bed_low`, `bed_mid`, `bed_high` (the explore bed in three layers), `tension`, `combat_lo`, `combat_hi`,
+`aftermath`, `rest`. *Regions* (8): one long ambient piece each. *Bosses* (5): two stems (`base`, `high`), looped, `high` fades in as the
+phases heat. *Stingers* (5): short phrases in the act's key.
+
+**Transitions.** All stems of the active suite play from one frame and only their volumes move (no drift, no seam; the loop folds the
+reverb tail onto the start). A change of suite (an act turns) waits for the playing suite's next *bar line* and crosses over for one bar.
+Stingers are cues (CueBank) that duck the music and beds through mix_director.
+
+## 3. The composition list
+
+| piece | key / mode | tempo | length | instruments (VSCO 2 CE) |
+|---|---|---|---|---|
+| hearthward (act 1 suite) | D dorian | 72, 4/4 | 32 bars, 107 s | basses, cellos, violas/violins, solo cello, flute, horn, harp, tubular bells, timpani, bass drum, trombone, tuba, snare, toms, trumpet, choir stand-in |
+| peal (act 2 suite) | A aeolian | 80, 4/4 | 32 bars, 96 s | as above; a fifth drone in horns; bells rising from the bottom |
+| aurel (act 3 suite) | D "wrong" (D E F G# A Bb C) | 66, 4/4 | 32 bars, 116 s | as above plus oboe, solo violin, a clock tick counting under the tension |
+| ending (the door is shut) | D ionian | 72, 4/4 | 32 bars, 107 s | as hearthward; the tune in major |
+| region_thornwood | E phrygian | 60, 3/4 | 44 bars, 132 s | basses, cellos, horn, bassoon, solo cello, pizzicato, violin harmonics, tam-tam |
+| region_fen | F# aeolian | 50, 4/4 | 28 bars, 134 s | violas, cello, celesta, solo violin harmonics, harp, glockenspiel |
+| region_moor | A dorian | 58, 4/4 | 30 bars, 124 s | cello fifths, basses, oboe, flute, harp |
+| region_downs | E aeolian | 66, 4/4 | 28 bars, 102 s | violas, basses, flute, solo cello, harp |
+| region_rift | C locrian | 44, 4/4 | 24 bars, 131 s | tuba, trombones, choir stand-in, horn, tam-tam, deep bells |
+| region_ossuary | B phrygian | 50, 4/4 | 28 bars, 134 s | organ, choir stand-in, solo cello, bassoon, tubular bells, celesta, tam-tam |
+| region_heights | Bb lydian | 62, 4/4 | 28 bars, 108 s | violin harmonics, cellos, horn calls, flute, glockenspiel, harp |
+| region_salt | F# dorian | 54, 4/4 | 26 bars, 116 s | violas, flute, solo violin harmonics, glockenspiel, harp |
+| boss_thornwarden | E phrygian | 108, 3/4 (6/8 lurch) | 40 bars, 67 s | timpani, bass drum, cello ostinato, trombone, bassoon, horns; snares, toms, violins |
+| boss_bone_abbot | B phrygian dominant | 84, 4/4 | 32 bars, 91 s | organ, basses, choir stand-in, tolling bells |
+| boss_ascended_warden | D "wrong" | 96, 4/4 | 32 bars, 80 s | cellos, trombone, trumpet, choir stand-in; the Hearth motif inverted |
+| boss_r37_anchoress | A phrygian dominant | 88, 4/4 | 32 bars, 87 s | cellos, violins, tubular bells |
+| boss_r37_hierarch | C# locrian | 76, 4/4 | 32 bars, 101 s | tuba, organ, choir stand-in, bells |
+| stinger_victory | D ionian | 72 | 6 bars, 20 s | horns, bells, harp, strings |
+| stinger_defeat | D aeolian | 60 | 5 bars, 20 s | cellos, basses, tam-tam, choir stand-in |
+| stinger_act | A aeolian | 80 | 6 bars, 18 s | bells, horn fifth, choir stand-in |
+| stinger_discovery | D lydian | 76 | 3 bars, 9.5 s | celesta, harp, violas |
+| stinger_quest | D dorian | 84 | 2 bars, 5.7 s | harp, solo cello |
+
+22 pieces, 52 stems. The notes are plain data (`tools/music/build.py dump DIR`); `build.py list` prints the table with note counts.
+"Composed" means the motifs, modes, progressions, instrumentation, entrances and silences are written by hand in `tools/music/compose/`;
+accompaniment figures (ostinati, arpeggios, drips) are expanded from them by seeded functions, so the same score always renders the same.
+
+## 4. The pipeline (tools/music)
+
+`score.py` (Piece, Track, Note as JSON-serialisable data) -> `compose/` (the pieces) -> `render.py` (SFZ renderer) -> `master.py`
+(loudness and limiter) -> `build.py` (OGG stems, `piece.json`, and `core/audio/music_manifest.gd`). `sfz.py` parses the libraries;
+`extras.py` writes SFZ for VSCO's loose one-shot WAVs (bass drum, snare, log drum, gong, claves); `instruments.json` maps our instrument
+names to the library's SFZ files per articulation. `test_renderer.py` proves the renderer on a synthetic sine SFZ.
+
+Renderer: per note it picks the region by key and velocity layer and round-robin (`seq_*` cycling, `lorand/hirand` random), pitch-shifts
+by Catmull-Rom resampling, sustains past the sample by crossfade-looping (SFZ loop points, else the back half), shapes attack/release
+(the gate closes at the note's end; plucks and drums ring out), places it with constant-power pan. Per track: gain, dB automation line,
+legato (a slur melts the old note into the new), seeded humanised timing and velocity. Per stem: sends summed per space and convolved with a
+synthetic hall (three bands decaying at their own rates); a looping piece folds its tail back onto the start. Mastering: BS.1770
+K-weighted gated loudness on the reference mix to the role's target (suite -30 LUFS, region -31, stinger and boss -23), then one linked
+look-ahead limiter (-1.5 dBFS) computed on the sum of all stems and applied to each (any combination of stems stays under the ceiling).
+
+## 5. SFX and ambience (tools/sfx_ai)
+
+371 sounds on the list (`docs/sound_aaa/sfx_list.md`, generated from the game's banks, with a check that fails when a sound has no
+prompt): 114 cue_bank cues, 21 creature voice sets x acts (168 voices), 24 enemy footstep sets, 39 kit/player/life one-shots,
+11 ambience beds, 15 ambience spot sounds. Each has a prompt and a **layering recipe** by kind:
+
+- *transient* (the first 20 to 80 ms: the click, the strike; high-passed, dry), *body* (the sound itself), *sub* (a low thump under big
+  things), *tail* (the room: a decaying ring, delayed under the body, quiet). Impacts use all four; UI one or two; bosses sub + body + a
+  10 s hall tail; creature voices body + breath + small-cave tail.
+- `generate.py` makes each layer as its own clip (Stable Audio Open, seeds fixed per sound/take/layer); `post.py` trims, band-limits,
+  aligns on the onsets, sums, fades, sets peak/loudness, and for beds crossfades the end into the start (equal power) and checks the seam.
+- Beds are 30 s loops at -34 LUFS; they carry no melody and no sharp transients so the loop cannot be heard.
+
+## 6. The mix
+
+Priorities (mix_priorities.gd, MixDirector.priority): **dialogue > boss stinger > combat > stinger > music > ambience spots > ambience
+beds**, as a fixed loudness window (0, -3, -6, -8, -14, -17, -22 LU under dialogue). A category speaking pushes the ones beneath it down
+by its table of dB for its hold and eases them back slowly; the smallest request wins so nothing stacks into silence. Dialogue: Music -10,
+Ambience -7. Boss stinger: Music -14, Ambience -9. Stinger: -10 / -6. Combat (re-issued every 5 s while the fight is on): Ambience -4.5.
+Menu: -4 / -6. The SFX buses keep their gentle compressor; the Music bus a slow one; the master limiter sits last.
+HDR here is bus-level and by category rather than a per-voice threshold, because the engine's buses are the tool; the table is the
+single place to tune.
+
+**Ambience by place.** Beds (a 2D omnipresent base from `Ambience.SCAPES`, 11 beds blended per soundscape) and spot sounds (3D, scattered
+by `Ambience.SPOTS` per soundscape, 15 sounds) are unchanged in structure; the AI pass replaces their material. The composed score plays
+the explore bed per region (table below); the generative lyre is off while composed stems play.
+
+| soundscapes | composed explore piece | acoustic room (Ambience.PLACES / ROOMS / AcousticZones) |
+|---|---|---|
+| village, chapel, heath, tavern, fields | the act's suite bed (hearthward / peal / aurel / ending) | open air; tavern: small warm room |
+| wood, ring, holds, orchard, lanternwood, southwood, sorrow | region_thornwood | wood: short soft reverb |
+| fen, tally, mere, reedmere, stillwater, nave, barrowheath | region_fen | marsh: damp, short |
+| moor | region_moor | open |
+| downs | region_downs | open |
+| salt | region_salt | open, a far echo |
+| crossing (the Rift) | region_rift | rift: enormous slow reverb |
+| ossuary, necropolis, charnel | region_ossuary | ossuary / crypt: long dark reverb |
+| summit, quarry, foundry, anchorholds, fell, cairns, bellfall, arches, plinth, siege, well | region_heights | heights: a single far echo |
+| interiors (hall, cave, crypt) | (the beds of interior_beds.gd) | hall / cave / crypt rooms |
+
+## 7. Running it once the libraries and the model are in
+
+```sh
+PY=/Applications/Blender.app/Contents/Resources/5.2/python/bin/python3.13    # any python with numpy
+$PY tools/music/test_renderer.py                                              # the renderer's checks (no samples)
+$PY tools/music/build.py render --lib art/audio/_libs/vsco2 --out art/audio/music      # all 22 pieces: OGG stems (minutes, not hours)
+$PY tools/music/build.py manifest                                             # core/audio/music_manifest.gd (already committed)
+# SFX (after the model is installed, in a venv with torch + diffusers):
+python tools/sfx_ai/sfx_list.py --check && python tools/sfx_ai/generate.py --model ~/models/stable-audio-open-1.0 --out $SCRATCH/sao_raw
+$PY tools/sfx_ai/post.py --raw $SCRATCH/sao_raw --out $SCRATCH/sao_final --ogg
+```
+Open items: a choir (VCSL voice SFZ) to replace the organ stand-in in `instruments.json` (`choir_ah`), a celesta likewise; then render
+and listen. Sounds the model makes are not yet wired to the cue bank (it plays synth cues today); the AI pass writes files under
+`art/audio_ai/` and CueBank/Enemy audio pick them up in the next step.
