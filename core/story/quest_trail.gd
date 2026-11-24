@@ -42,7 +42,7 @@ const NEAR := 11.0                 ## closer than this to the place, no route: t
 const HOVER := 2.4                 ## the mark's point over its seat (as high as a place's own mark hangs)
 const WAYS_FROM := 40.0            ## nearer than this the ways are not asked (the mesh, or a straight line, does)
 const DETOUR := 2.0                ## the ways are not taken when they are this many times the straight distance (+ DETOUR_PAD m)
-const DETOUR_PAD := 80.0
+const DETOUR_PAD := 120.0
 const STRAIGHT := -2               ## _gi while the mark is the no-route checkpoint (_aim_straight)
 
 var guide := Vector3.INF           ## where the one mark hangs now (INF: on the place itself)
