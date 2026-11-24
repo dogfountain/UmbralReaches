@@ -114,10 +114,10 @@ static func ground(at: Vector3, fallback := -10000.0) -> float:
 	var h := host()
 	if h == null:
 		return fallback
-	var space := h.get_world_3d().direct_space_state
+	var space: PhysicsDirectSpaceState3D = h.get_world_3d().direct_space_state
 	if space == null:
 		return fallback
-	var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.6, at + Vector3.DOWN * 3.0, Layers.WORLD))
+	var hit: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.6, at + Vector3.DOWN * 3.0, Layers.WORLD))
 	if hit.is_empty():
 		return fallback
 	return float((hit.position as Vector3).y) + 0.02

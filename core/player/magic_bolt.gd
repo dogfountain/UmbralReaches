@@ -718,47 +718,6 @@ static func make_shock() -> MeshInstance3D:
 	return shock
 
 
-## The impact dome swelling to `size` (x its 0.2 m mesh) over `life` seconds, with the pooled spark burst.
-func _burst(at: Vector3, size := 6.5, life := 0.32) -> void:
-	var pool := get_tree().get_first_node_in_group("bolt_pool") as BoltPool
-	var bang: GPUParticles3D
-	if pool:
-		bang = pool.take_burst()
-	else:
-		bang = make_particles(true)
-		var host := get_tree().current_scene
-		if host:
-			host.add_child(bang)
-	bang.global_position = at
-	bang.restart()
-	bang.emitting = true
-	var shock: MeshInstance3D
-	if pool:
-		shock = pool.take_shock()
-	else:
-		shock = make_shock()
-		var host2 := get_tree().current_scene
-		if host2:
-			host2.add_child(shock)
-	var old: Variant = shock.get_meta(&"burst_tween") if shock.has_meta(&"burst_tween") else null   # get_meta(k, null) still errors
-	if old is Tween and (old as Tween).is_valid():
-		(old as Tween).kill()                       # a reused dome starts over, its old tween must not hide it
-	shock.visible = true
-	shock.scale = Vector3.ONE
-	shock.global_position = at
-	shock.material_override = _shock_for(core)
-	shock.set_instance_shader_parameter(&"progress", 0.0)
-	var tw := shock.create_tween()
-	shock.set_meta(&"burst_tween", tw)
-	tw.set_parallel(true)
-	tw.tween_property(shock, "scale", Vector3.ONE * size, life).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	tw.tween_method(func(v: float) -> void: shock.set_instance_shader_parameter(&"progress", v), 0.0, 1.0, life)
-	tw.chain().tween_callback(func() -> void:
-		shock.visible = false
-		shock.scale = Vector3.ONE
-	)
-
-
 ## The impact dome in the core's colour (the Hollow Core's is the shared violet one).
 static var _shock_mats := {}
 
