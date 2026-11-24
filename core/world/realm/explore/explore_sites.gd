@@ -83,8 +83,10 @@ static var _n := 0
 static var _roads: Array = []                 ## every way's vertices, for facing the nearest road
 
 
+## Off until the sites are Blender-built (24 Nov: their box-kit towers, vaults and walls read as white blocks at night; Luke:
+## every model AAA). `--explore` builds them for the conversion's review; docs/world_aaa/blender_conversion.md lists the models.
 static func off() -> bool:
-	return "--no-explore" in OS.get_cmdline_user_args()
+	return not ("--explore" in OS.get_cmdline_user_args()) or "--no-explore" in OS.get_cmdline_user_args()
 
 
 static func build(root: Node) -> void:

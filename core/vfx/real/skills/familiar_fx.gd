@@ -40,7 +40,7 @@ static func dress(s: BoundShade, n: int) -> void:
 	var vis := s._vis
 	if vis != null and vis.get_child_count() > 1:
 		(vis.get_child(1) as Node3D).visible = false          # the soft additive aura quad
-	var trail := s._trail
+	var trail: Node3D = s._trail
 	if trail != null:
 		trail.visible = false
 	if n < 2:
