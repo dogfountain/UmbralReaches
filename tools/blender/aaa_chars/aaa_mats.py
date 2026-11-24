@@ -26,7 +26,7 @@ KINDS = {
     # aged ivory bone: warm ivory, cracks, grime in its pores and hollows (ivory_extras)
     "ivory": ((0.36, 0.31, 0.23), (0.66, 0.6, 0.47), 16.0, 0.62, (0.02, (0.45, 0.36, 0.26)), 0.0),
     # the hollowed family's wet grey flesh: livor mottling, a wet sheen (lower roughness)
-    "wet_skin": ((0.09, 0.095, 0.105), (0.25, 0.24, 0.235), 5.0, 0.34, (0.03, (0.35, 0.28, 0.3)), 0.08),
+    "wet_skin": ((0.09, 0.095, 0.105), (0.25, 0.24, 0.235), 5.0, 0.5, (0.03, (0.35, 0.28, 0.3)), 0.08),
 }
 
 

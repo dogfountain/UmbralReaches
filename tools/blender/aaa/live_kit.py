@@ -619,7 +619,7 @@ def trunk_profile(prefix, z, xmax=0.26, band=0.01, bins=48):
     return at
 
 
-def torso_band(name, prefix, z0, z1, turns=3.0, width=0.05, slack=0.004, xmax=0.26, seed=0.0, sag=0.012):
+def torso_band(name, prefix, z0, z1, turns=3.0, width=0.05, slack=0.004, xmax=0.26, seed=0.0, sag=0.012, layer=0.0, soft=False):
     """A cloth band wound round the trunk from z0 up to z1 (burial linen, a binding): a spiral strip on the body's own
     outline (trunk_profile, both edges on the surface at their own height), a little slack, its width ragged."""
     bm = bmesh.new()
@@ -637,15 +637,21 @@ def torso_band(name, prefix, z0, z1, turns=3.0, width=0.05, slack=0.004, xmax=0.
         a = 2 * math.pi * turns * u
         z = z0 + (z1 - z0) * u - sag * (0.5 + 0.5 * math.cos(a))
         w = width * (0.85 + 0.3 * noise.noise(Vector((u * 23.0, seed, 1.0))))
-        sl = slack * (1.0 + 0.6 * noise.noise(Vector((u * 9.0, seed, 0.3))))
+        sl = slack * (1.0 + 0.6 * noise.noise(Vector((u * 9.0, seed, 0.3)))) + layer * turns * u
         lo, hi = pt(z - w / 2, a, sl), pt(z + w / 2, a, sl)
         out = Vector((math.sin(a), -math.cos(a), 0))
-        ring = [bm.verts.new(lo), bm.verts.new(hi), bm.verts.new(hi + out * 0.003), bm.verts.new(lo + out * 0.003)]
+        th = 0.0015 if soft else 0.003
+        ring = [bm.verts.new(lo), bm.verts.new(hi), bm.verts.new(hi + out * th), bm.verts.new(lo + out * th)]
         if prev:
             for k in range(4):
                 bm.faces.new((prev[k], prev[(k + 1) % 4], ring[(k + 1) % 4], ring[k]))
         prev = ring
-    return _obj(name, bm)
+    o = _obj(name, bm)
+    if soft:                          # wound cloth, not slabs: its edges rolled soft by a subdivision the bake carries
+        sb = o.modifiers.new("sub", "SUBSURF")
+        sb.levels = 1
+        sb.render_levels = 2
+    return o
 
 
 def _box(bm, ctr, size, M=None, taper=0.0):
@@ -860,7 +866,7 @@ def join(name, objs):
     return o
 
 
-def bandages(name, prefix, limbs, width=0.048, overlap=0.5, layer=0.0006, tails=2, seed=0.0):
+def bandages(name, prefix, limbs, width=0.048, overlap=0.5, layer=0.0003, tails=2, seed=0.0, lift=0.0018):
     """Cloth strips wound round the limbs as bandages, not coils: each pass overlaps the last by `overlap` of its width
     (and lies `layer` further out, so the layers stack), the strip lies flat on the limb, its edges wander, and its end
     hangs loose in `tails` frayed tails. limbs: (from joint, to joint, t0, t1) per limb pair, both sides."""
@@ -886,7 +892,7 @@ def bandages(name, prefix, limbs, width=0.048, overlap=0.5, layer=0.0006, tails=
                 u = i / steps
                 t = t0 + (t1 - t0) * u
                 ang = 2 * math.pi * turns * u
-                r = _limb_r(P, a, c, t) + 0.0035 + layer * turns * u + 0.0012 * noise.noise(Vector((u * 30, sd, 0)))
+                r = _limb_r(P, a, c, t) + lift + layer * turns * u + 0.0008 * noise.noise(Vector((u * 30, sd, 0)))
                 rad = side * math.cos(ang) + up * math.sin(ang)
                 ctr = a + d * (t * L) + rad * r
                 w = width * (0.82 + 0.3 * noise.noise(Vector((u * 17.0, sd, 2.0))))
@@ -947,12 +953,15 @@ def tube(name, paths, segs=8):
     return o
 
 
-def sleeve(name, prefix, side, reach=0.75, slack=0.012, flare=0.06, sag=0.03, segs=20, tear=0.7, seed=0.0):
-    """A wide sleeve on one arm (`side` "l"/"r"), from the shoulder down the arm to `reach` of the forearm: rings round
-    the arm's own radius plus `slack`, widening by `flare` to the cuff and sagging by `sag` under the arm, a ragged cuff."""
+def sleeve(name, prefix, side, reach=0.75, slack=0.012, flare=0.06, sag=0.03, segs=20, tear=0.7, seed=0.0,
+           chain=("shoulder", "elbow", "hand"), sim=0, pin=0.35, thickness=0.004):
+    """A wide sleeve on one limb (`side` "l"/"r"; `chain` its three joints: an arm, or a leg for trousers), from the top
+    joint down to `reach` of the lower segment: rings round the limb's own radius plus `slack`, widening by `flare` to
+    the cuff and sagging by `sag` under the limb, a ragged cuff. `sim` frames of cloth sim (the top `pin` of its length
+    pinned, the limb a collider) let the cuff fall and hang as a thin hem."""
     J = joints_v(prefix)
     P = _body_np(prefix)
-    sh, el, ha = J[side + "-shoulder"], J[side + "-elbow"], J[side + "-hand"]
+    sh, el, ha = J[side + "-" + chain[0]], J[side + "-" + chain[1]], J[side + "-" + chain[2]]
     bm = bmesh.new()
     path = []
     for i in range(10):
@@ -985,8 +994,33 @@ def sleeve(name, prefix, side, reach=0.75, slack=0.012, flare=0.06, sag=0.03, se
     bmesh.ops.delete(bm, geom=kill, context="FACES")
     bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
     o = _obj(name, bm)
+    if sim > 0:
+        scn = bpy.context.scene
+        collider(prefix, True)
+        L = (el - sh).length + (ha - el).length * reach
+        pg = o.vertex_groups.new(name="pin")
+        pg.add([v.index for v in o.data.vertices if (v.co - sh).length < L * pin], 1.0, "REPLACE")
+        cl = o.modifiers.new("cloth", "CLOTH")
+        st = cl.settings
+        st.quality = 10
+        st.mass = 0.2
+        st.tension_stiffness = 10
+        st.compression_stiffness = 5
+        st.bending_stiffness = 0.08
+        st.air_damping = 3.0
+        st.vertex_group_mass = "pin"
+        cl.collision_settings.distance_min = 0.004
+        cl.collision_settings.use_self_collision = True
+        cl.collision_settings.self_distance_min = 0.003
+        cl.point_cache.frame_start = 1
+        cl.point_cache.frame_end = sim
+        for f in range(1, sim + 1):
+            scn.frame_set(f)
+        _apply_mod(o, cl)
+        scn.frame_set(1)
+        o.vertex_groups.clear()
     so = o.modifiers.new("solid", "SOLIDIFY")
-    so.thickness = 0.004
+    so.thickness = thickness
     so.offset = 1.0
     sb = o.modifiers.new("sub", "SUBSURF")
     sb.levels = 1

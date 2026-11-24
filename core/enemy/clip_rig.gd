@@ -22,6 +22,7 @@ const BossLook := preload("res://core/enemy/boss_look.gd")
 const DwarfLook := preload("res://core/npc/dwarf_look.gd")
 const VillagerBossRig := preload("res://core/enemy/villager_boss_rig.gd")
 const AaaClips := preload("res://core/enemy/aaa_clips.gd")
+const SHADER_2S := preload("res://core/enemy/grunt_pbr_2s.gdshader")
 ## The glowing parts of a villager-look model (eyes, flames, the reliquary): its sRGB vertex colour, bright, unlit.
 ## No instance uniforms here: a surface's own would take other slots than the flesh overlay's on the same mesh, and the
 ## overlay then read its dissolve from a slot nobody writes (the Abbot drew as a gold ghost when it held junk).
@@ -351,7 +352,8 @@ func _dress_shared(kind: StringName) -> Array[MeshInstance3D]:
 
 func _shared_shader(sm: BaseMaterial3D, kind: StringName) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
-	m.shader = GruntModel.SHADER
+	# two-sided cloth (the glb's double-sided gear) keeps both faces: culled, a robe's far side showed through it
+	m.shader = SHADER_2S if sm.cull_mode == BaseMaterial3D.CULL_DISABLED else GruntModel.SHADER
 	m.set_shader_parameter("albedo_tex", sm.albedo_texture)
 	m.set_shader_parameter("normal_tex", sm.normal_texture)
 	m.set_shader_parameter("orm_tex", sm.get_texture(BaseMaterial3D.TEXTURE_ROUGHNESS))
