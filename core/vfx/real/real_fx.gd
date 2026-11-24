@@ -79,6 +79,9 @@ static func warm(at: Vector3, right: Vector3) -> void:
 	light(at + Vector3.UP, &"umbral", 0.5, 3.0, 0.3, RealCurves.PULSE, {"negative": true})
 	for kind: StringName in [&"scorch", &"crack", &"frost"]:
 		decal(at, Vector3.UP, kind, 0.8, 0.5, &"umbral")
+		for el2: StringName in RealPalette.DATA:          # every element's tinted pair now: each is a 128 x 128 per-pixel pass in
+			var p2 := RealPalette.of(el2)                 # script (10-20 ms), which landed on the first cast of an element mid-fight
+			RealDecals.textures(kind, String(el2), p2["decal"], p2["decal_glow"])
 	decal(at, Vector3.UP, &"scorch", 0.8, 0.5, &"ember")
 	decal(at, Vector3.UP, &"crack", 0.8, 0.5, &"ember")
 	var s := h.play(RealHost.Kind.STREAM, at + Vector3.UP * 0.5, 0.4, 1.0, {}, _spark_draw(RealPalette.of(&"ember"), {}))
