@@ -19,6 +19,7 @@ const RATE := 22050
 const BANK := 16
 const SELF := "res://core/npc/npc_voice.gd"
 const GenCache := preload("res://core/world/realm/gen_cache.gd")
+const FaceBus := preload("res://core/face/face_bus.gd")
 
 ## f0 (Hz), formant scale, breath, pitch jitter, creak, syllable length (s)
 const FAMILIES := {
@@ -132,6 +133,7 @@ static func syllable(player: Node, prof: Dictionary, pitch_mult := 1.0, vol_add 
 	var lilt := float(prof.get("lilt", 0.05))
 	var pitch := float(prof.get("pitch", 1.0)) * pitch_mult * (1.0 + randf_range(-lilt, lilt))
 	pb.play_stream(s, 0.0, float(prof.get("vol", 0.0)) + vol_add, pitch)
+	FaceBus.syllable(player, vol_add, float(prof.get("pace", 1.0)))   # the speaker's face keeps the voice's rhythm (dormant without a face rig)
 
 
 ## A spoken word of `n` syllables, spaced by the profile's pace; a question lifts its tail.
