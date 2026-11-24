@@ -552,9 +552,9 @@ def main():
                     hgt = g.y - GROUND
                     c = list(col.data[li].color)
                     tar = max(0.0, 1.0 - hgt / 2.2) * 0.45
-                    salt = max(0.0, 1.0 - abs(hgt - 0.4) / 1.1) * 0.6 * (0.6 + 0.4 * math.sin(v.x * 4.0 + v.y * 1.3))
+                    salt = max(0.0, 1.0 - max(hgt - 0.2, 0.0) / 1.4) * (0.75 + 0.25 * math.sin(v.x * 1.3 + v.y * 0.4)) * 0.55     # a crust from the flats up, fading
                     for k in range(3):
-                        c[k] = c[k] * (1.0 - tar) + (0.86, 0.85, 0.8)[k] * salt * 0.9
+                        c[k] = min(1.0, c[k] * (1.0 - tar) * (1.0 - salt) + (0.66, 0.65, 0.62)[k] * salt)
                     col.data[li].color = c
     win = L.finish(Pw, "ShipWin", toned=False)
     L.vertex_ao(objs, samples=16, dist=2.0)
