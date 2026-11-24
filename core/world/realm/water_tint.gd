@@ -12,10 +12,10 @@ const BY_BIOME := {
 	"crag": Color(0.1, 0.4, 0.7), "glade": Color(0.0, 0.6, 0.6), "heath": Color(0.2, 0.36, 0.7), "meadow": Color(0.08, 0.34, 0.7),
 }
 const BY_REGION := {
-	"fen": Color(0.0, 0.66, 0.5), "mere": Color(0.0, 0.58, 0.62), "reedmere": Color(0.05, 0.62, 0.45), "stillwater": Color(0.0, 0.5, 0.62),
-	"barrows": Color(0.08, 0.22, 0.85), "ossuary": Color(0.1, 0.22, 0.8), "necropolis": Color(0.1, 0.22, 0.8), "nave": Color(0.0, 0.55, 0.7),
+	"fen": Color(0.0, 0.66, 0.5), "mere": Color(0.0, 0.58, 0.62), "reedmere": Color(0.05, 0.62, 0.45), "stillwater": Color(0.04, 0.24, 0.88),
+	"barrows": Color(0.08, 0.22, 0.85), "ossuary": Color(0.40, 0.62, 0.80), "necropolis": Color(0.1, 0.22, 0.8), "nave": Color(0.0, 0.55, 0.7),
 	"downs": Color(0.42, 0.56, 0.8), "cairns": Color(0.42, 0.56, 0.8), "plinth": Color(0.42, 0.56, 0.8),
-	"thornwood": Color(0.38, 0.16, 0.72), "henge": Color(0.5, 0.16, 0.45), "rift": Color(0.5, 0.22, 0.18), "foundry": Color(0.52, 0.26, 0.14),
+	"thornwood": Color(0.38, 0.16, 0.72), "henge": Color(0.5, 0.16, 0.45), "rift": Color(0.46, 0.38, 0.36), "foundry": Color(0.52, 0.26, 0.14),
 }
 
 static var _tex: ImageTexture

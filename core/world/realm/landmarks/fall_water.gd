@@ -16,6 +16,7 @@ const FOAM := "res://core/world/realm/landmarks/fall_foam.gdshader"
 const REALM_WATER := "res://world/realm/realm_water.gdshader"
 
 const POOL_R := 13.0
+const CHURN_R := 10.0                          ## m: the boil under the fall's foot (realm_water's plunge churn)
 ## The curtains' centrelines (local), top to bottom, with their widths. The model's cliff face stands 0.3 to 0.6 m behind them.
 const STAGE1 := [Vector3(0.0, 45.0, -24.0), Vector3(0.0, 40.0, -23.2), Vector3(0.0, 34.0, -22.0), Vector3(0.0, 28.0, -20.8), Vector3(0.0, 23.2, -19.8)]
 const STAGE1_W := [5.5, 6.5, 7.2, 7.8, 8.4]
@@ -63,12 +64,17 @@ static func _curtains(h: Node3D, _xf: Transform3D) -> void:
 	sp.position = Vector3(0.0, 23.0, -19.2)
 
 
-static func _pool(h: Node3D, _xf: Transform3D) -> void:
+static func _pool(h: Node3D, xf: Transform3D) -> void:
+	var xf_foot := xf * FOOT
 	# the surface: the realm's own water (dark, sky-mirroring), sapphire and teal, a livelier ripple than a fen's
 	var water := PlaneMesh.new()
 	water.size = Vector2(POOL_R * 2.0 + 10.0, POOL_R * 2.0 + 10.0)
 	var wm := LM.shader_mat(REALM_WATER, {"deep_color": DEEP, "shallow_color": SHALLOW,
-		"ripple": 0.42, "sky_strength": 0.75, "vortex_tint": Vector3(0.12, 0.45, 0.72), "fade_depth": 0.6})
+		"ripple": 0.42, "sky_strength": 0.75, "vortex_tint": Vector3(0.12, 0.45, 0.72), "fade_depth": 0.6,
+		# 24 Nov water AAA: luminous turquoise, a boil at the foot (white water, bubbles, rings going out), plankton, the wind's chop
+		"tint_force": Vector4(0.0, 0.62, 0.66, 1.0), "churn": Vector4(xf_foot.x, xf_foot.z, CHURN_R, 1.0), "bio_floor": 1.0,
+		"shore_foam": 1.0, "caustic_gain": 1.3, "wind_strength": 0.5})
+	preload("res://core/world/realm/water_flow.gd").apply_tier(wm)
 	var wi := LM.card(h, "PlungePool", water, wm, Vector3.ZERO)
 	wi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# the white on it

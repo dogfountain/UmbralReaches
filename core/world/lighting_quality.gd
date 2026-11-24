@@ -20,6 +20,13 @@ extends RefCounted
 ## LOCAL CONTACT_R (m)         10        16        20        --           (reach of the pool)
 ## LOCAL FIRE_SHADOW_SIZE      0         0.18      0.32      ~0.03 ms     the one fire shadow stays, but hard-edged (High shadows only)
 ## LOCAL FIRE_HAZE (fog e.)    0         0.14      0.28      ~0.05 ms     camp and hearth fires lit no haze (as before)
+## WATER flow normals + streak foam  1 octave  2 oct   2 oct + eddies  ~0.10 ms  rivers standing still, no foam streaks (the pre-24 Nov look)
+## WATER caustics (shallow beds)       1 layer   2 layer 2 layer      ~0.04 ms  no light patterns on shallow beds
+## WATER shore foam / lapping line     on        on      on          ~0.02 ms  (a depth read the pool already makes; no tier)
+## WATER rain rings, wind, storm chop  off rings 1 layer  2 layers     ~0.03 ms  calm water in rain and wind
+## WATER bioluminescent glints         off       on      on          ~0.02 ms  no plankton motes in fen and falls' pool
+## WATER fall churn (plunge pool)      rings     +foam   +bubbles     ~0.02 ms  the pool is flat water under the foam card
+## Water total, High ~0.2 ms, Medium ~0.12 ms (full-screen worst case, expected); river / pool pixels only, nothing per frame
 ## LOCAL water glint, wet sheen, moon-side rim: shader math, every tier, ~0 ms (no tier: each is a few ALU on pixels that exist)
 ## WEATHER rows (Luke, 24 Nov: weather triple A, 20+ intense kinds; docs/world_aaa/weather.md). Costs are while an intense weather holds the camera (a clear
 ## night costs 0: every pool stops emitting, the sky and the lens hide, the lights are off). Separate from the +1.0 ms lighting budget above: its own
@@ -50,6 +57,14 @@ const CONTACT_CHAR_N := [1, 3, 5]         ## of CONTACT_N, the foot shadows (the
 const CONTACT_R := [10.0, 16.0, 20.0]      ## m
 const FIRE_SHADOW_SIZE := [0.0, 0.18, 0.32]   ## the fire shadow's light_size: PCSS contact hardening (sharp at the caster, soft far from it)
 const FIRE_HAZE := [0.0, 0.14, 0.28]       ## volumetric fog energy of a camp / hearth fire (`fire` meta lights)
+
+
+const WATER_BIO := [false, true, true]        ## plankton glints in the fen, the mere and the falls' pool
+
+
+## The water shader's `water_q` (0..2): flow octaves, caustic layers, rain layers, churn detail all read it (realm_water.gdshader).
+static func water_q() -> int:
+	return tier()
 
 
 static func tier() -> int:
