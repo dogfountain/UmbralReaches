@@ -12,9 +12,9 @@ const QUESTS := {
 		"offer": true, "avail": "qd:wf_wheel",
 		"text": "The wheel turns, but the head's dropping a finger a week. The river isn't going dry. It's going somewhere. Below the drowned shrine the Order built a weir that taught the water to climb, and it climbs yet. The hydrographers left a gauge at its foot. Bring it down, and then go up their steps and see where my river goes.",
 		"steps": [
-			{"kind": "visit", "at": Vector2(-310.5, -28.5), "r": 12.0, "label": "The Upward Falls", "text": "Follow the Sorrow upstream to the Order's weir"},
+			{"kind": "visit", "at": Vector2(-310.5, -33.5), "r": 12.0, "label": "The Upward Falls", "text": "Follow the Sorrow upstream to the Order's weir"},
 			{"kind": "find", "text": "Find the hydrographers' gauge at the weir's foot"},
-			{"kind": "cond", "cond": "secret:found:upward_falls", "at": Vector2(-298.3, -43.9), "label": "The weir's crest", "past": "You have already stood in the spray.",
+			{"kind": "cond", "cond": "secret:found:upward_falls", "at": Vector2(-306.8, -42.9), "label": "The weir's crest", "past": "You have already stood in the spray.",
 				"text": "Jump up the weir's seven steps, against the water, and stand in the spray on the crest"},
 			{"kind": "turnin", "who": "osk", "text": "Tell Osk where the river goes"},
 		],
@@ -24,6 +24,6 @@ const QUESTS := {
 }
 
 const PICKUPS := {
-	"wf_gauge": {"quest": "wf_upward", "step": 1, "near": Vector2(-297.0, -25.5), "kind": "mark", "name": "the hydrographers' gauge", "verb": "Take",
+	"wf_gauge": {"quest": "wf_upward", "step": 1, "near": Vector2(-301.5, -31.5), "kind": "mark", "name": "the hydrographers' gauge", "verb": "Take",
 		"say": "A brass staff scored in hands and fingers, laid in the shallows below the weir as if set down for a moment. The top mark reads WATER, and under it, in a surveyor's cramped hand: NOT FALLING. RISING. DO NOT CHART."},
 }
