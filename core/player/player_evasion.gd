@@ -145,13 +145,12 @@ func shadowstep() -> bool:
 	var to := _rift_target(dir)
 	if Vector2(to.x - from.x, to.z - from.z).length() < 0.8:
 		return false                          # nose to a wall: refuse rather than burn the cooldown
-	SpellFx.rift_out(from)
+	StepFx.depart(from, dir)
 	player.global_position = to
 	player.reset_physics_interpolation()
 	player._tp_offset += from - to                   # camera swoops across the gap instead of hard-cutting
-	SpellFx.rift_seam(from, to)
-	_corridor(from, to)
-	SpellFx.rift_in(to)
+	StepFx.line(from, to, MARK_REACH)
+	StepFx.arrive(to, dir)
 	var keep := maxf(Vector2(player.velocity.x, player.velocity.z).length(), player.sprint_speed * 0.9)   # keep the run going
 	player.velocity = Vector3(dir.x, 0.0, dir.z) * keep
 	player._step_t = player.step_reveal
@@ -199,14 +198,6 @@ func _rift_target(dir: Vector3) -> Vector3:
 	return from
 
 
-## The violet that marks: the same 1.2 m to either side that _mark_path uses.
-func _corridor(from: Vector3, to: Vector3) -> void:
-	var pts := PackedVector3Array()
-	for i in 12:
-		pts.append((from + Vector3.UP).lerp(to + Vector3.UP, float(i) / 11.0))
-	Vfx.ribbon(pts, MARK_REACH * 2.0, MARK_REACH * 2.0, Color(0.6, 0.3, 1.6, 0.22), 0.35)
-
-
 func _mark_path(from: Vector3, to: Vector3) -> void:
 	var a := from + Vector3.UP
 	var b := to + Vector3.UP
@@ -217,7 +208,7 @@ func _mark_path(from: Vector3, to: Vector3) -> void:
 		var c := e.global_position + Vector3.UP * 0.9
 		if c.distance_to(Geometry3D.get_closest_point_to_segment(c, a, b)) < MARK_REACH:
 			e.add_mark(1)
-			Vfx.burst(c, SpellFx.VIOLET_HOT, {"count": 16, "life": 0.35, "speed": Vector2(2.0, 4.5), "size": 0.04, "gravity": -3.0, "trail": 0.06})
+			NovaFx.mark_pop(c)
 
 
 ## The body stays unseen for `step_reveal` at the far end, then re-forms out of the tear.
@@ -240,9 +231,7 @@ func _tick_unseen() -> void:
 
 
 func _step_burst() -> void:
-	var at := player.global_position + Vector3.UP * 1.0
-	Vfx.burst(at, Color(0.02, 0.01, 0.04, 0.85), {"count": 18, "life": 0.7, "speed": Vector2(0.4, 1.6), "size": 0.45, "gravity": 0.6, "radius": 0.35, "additive": false, "turbulence": true})
-	Vfx.burst(at, Player.VIOLET, {"count": 22, "life": 0.45, "speed": Vector2(1.5, 3.5), "size": 0.04, "gravity": 0.0, "radius": 0.3, "trail": 0.07})
+	StepFx.reveal(player.global_position)
 
 
 func is_rolling() -> bool:

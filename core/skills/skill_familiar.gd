@@ -6,7 +6,6 @@ extends Skill
 ## adds 6 s and makes darts burst on Marked foes. Casting again releases the old ones.
 ## Preload by path (no class_name).
 
-const CastFx := preload("res://core/vfx/cast_fx.gd")
 const DB := preload("res://core/life/progression/upgrade_db.gd")
 const Shade := preload("res://core/skills/bound_shade.gd")
 const StaffSfx := preload("res://core/vfx/staff_sfx.gd")
@@ -90,14 +89,16 @@ func cast(book: SkillBook, _charge: float) -> bool:
 		s.set("_cd", 0.5 + 0.35 * float(k))          # twins loose on alternate beats
 		host.add_child(s)
 		bound.append(s)
+		FamiliarFx.dress(s, k)
+		s.tree_exiting.connect(func() -> void:
+			if is_instance_valid(s) and s._gone:         # going on purpose (not a scene teardown)
+				FamiliarFx.despawn(s.global_position))
 	if anchor != null:
 		var life_max := LIFE + VIGIL_LIFE + (6.0 if jar else 0.0) + 2.0
 		anchor.get_tree().create_timer(life_max, false, true).timeout.connect(func() -> void:
 			if is_instance_valid(anchor):
 				anchor.queue_free())
 	var at := p.global_position + Vector3.UP * 1.6
-	SpellFx.shell(at, 0.2, 1.6, Color(1.1, 0.8, 2.6), 0.3)
-	CastFx.muzzle(at, Vector3.UP, Color(1.3, 1.0, 3.0), true)
-	Vfx.burst(at, Color(1.3, 1.0, 3.0), {"count": 36, "life": 0.6, "speed": Vector2(0.4, 2.0), "size": 0.045, "gravity": 0.8, "radius": 0.7, "radial": -3.0, "trail": 0.08})
+	FamiliarFx.summon(p.global_position, at)
 	StaffSfx.play("familiar", at, -2.0)
 	return true
