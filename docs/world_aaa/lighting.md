@@ -132,3 +132,24 @@ High already lives in weather_bolts.gd (the weather agent's), so it is not dupli
 
 Warm-up: the canopy haze volume stays drawn (at no density) for 4 s after load, so its fog pipeline compiles behind the cover;
 the cloud quad and the flare are drawn from load (a clear night has cloud cover 0.18); no other new pipelines.
+
+### Rejected, and why
+
+- **SDFGI** (fire bounce as real GI). The Godot docs call it the most expensive GI (recent dedicated GPUs, cascades 4 or fewer);
+  on this Mac SSIL alone measured +2.8 to +5.6 ms (r35 bench), and SDFGI costs more than SSIL; it re-voxelises its cascades as
+  the camera crosses a 1.1 km Realm, a hitch source on the one complaint Luke ranks first. The gate (120 mean, 1% low >= 100)
+  has about 1.6 ms of headroom for every AAA agent together. Priced in the perf tour with `--attrib --try=sdfgi` (numbers below).
+- **VoxelGI / baked probes for towns and interiors.** The towns and rooms are built at runtime; a VoxelGI bake at load is
+  seconds of main-thread work and its data would be rebuilt on every streamed area. The bounce pool (the nearest fires' wide,
+  shadowless, warm omnis) does the visible part (walls and faces round a fire) for ~0.15 ms.
+- **SSAO / SSIL.** SSAO cut by Luke on 14 Nov (0.6 ms of a fight frame); SSIL +2.8-5.6 ms. Contact darkening stays the decal
+  pool (contact_ao.gd) and the models' baked AO.
+- **Screen-space contact shadows.** Godot 4.7 has none built in; a compositor pass would be ~0.3 ms and a new compute pipeline.
+  On High the moon's near split is ~1 cm a texel (2048 atlas, 2 splits over 44 m, the first to ~10 m), which already gives
+  contact-sharp shadows where the eye is.
+- **Specular occlusion.** Already on: Godot 4.4+ derives it from the materials' AO (BaseMaterial `disable_specular_occlusion`
+  is off by default), free.
+- **Moonlit rim on foliage edges.** The characters have the moon-side rim (char_look.gdshaderinc, `moon_dir_w`); the foliage's
+  shader is the flora agent's (owed to them: a back-lit edge term toward `moon_dir_w`).
+- **A second fire shadow.** The nearest fire casts (PCSS, eased); a second is another dual-paraboloid render of the scene for a
+  shadow the bounce and haze already sell.
