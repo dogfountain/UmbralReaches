@@ -121,7 +121,7 @@ Found on 24 Nov: `~/Library/Application Support/UmbralReaches` was **6.0 GB**: `
 | lighting | `core/world/night_life/fixture_pool.gd:50`, `light_signatures.gd:132`, `moon_course.gd:62`, `fog_banks.gd:115` | ticks reset `= period` | same as above | `TickPhase` |
 | flora (and every system using `instance uniform`) | `core/world/realm/flora/realm_foliage.gdshader:44, 51` (`fade_end`, `crown_fade_end`), with grunt_pbr / flesh / boss_pbr, health_bar, candle_flame / candle_halo, orbit and the rest | every GeometryInstance3D whose shader declares an instance uniform takes a 16-vec4 block of one global buffer; the night overflowed 16 384 blocks (the soak's errors above; the main night in other agents' review runs wrote 1.1-1.5 GB of log a minute with it) | raised to 65 536 here (project.godot); the soak prints the count it can see each minute (`SOAK instance-uniform instances`, a lower bound: 2.5-2.6k node instances, so the rest are flora MultiMeshes and StaticDraws' server-side instances) | per-instance fades that are the same for a whole species belong in the material or the MultiMesh's custom data, not an instance uniform; keep the total well under the buffer |
 | lead (unassigned) | exit: 28 x {script instance, RandomNumberGenerator, SurfaceTool, QuadMesh} | leaked at exit with their 28 mesh RIDs | soak `--verbose` exit lines above | find the builder class holding a QuadMesh, a SurfaceTool and an RNG that outlives the night (a self-capturing lambda connected to an autoload's signal, or a static list), and release it in its teardown |
-| lighting / engine | `renderer_scene_cull.cpp:844` | `BUG, indexing did not unpair geometries from light` 1 248 times in 5 min, from `instance_set_scenario` | soak log | look again after the buffer raise (instances that failed their instance-uniform allocation may be the ones it cannot unpair); else find what moves a lit instance between scenarios |
+| lighting / engine | `renderer_scene_cull.cpp:844` | `BUG, indexing did not unpair geometries from light` 1 248 times in 5 min, from `instance_set_scenario` | soak log; the same 1 248 after the buffer raise (so not the overflow), at the night's build | find what moves a lit instance between scenarios while it is paired (a node re-parented or re-added during the build, or a server-side instance given a scenario twice) |
 | whoever passes a null material | `material_storage.cpp:2597, 2610` | `Parameter "material" is null` 420 times in 5 min (material_is_animated / material_casts_shadows) | soak log | a surface or override material set to a freed or null RID; run with `--verbose` and a GDScript backtrace on the first one |
 
 Low (noted, bounded): `GenCache._primed` keeps every mesh primed by the dwarf rigs for the session (bounded by the rig keys);
@@ -170,6 +170,19 @@ FloraFight and Cine guards), 10 s stops (2.5 laps), warm-up 1.5 min, on a busy M
 - **Disk**: the Realm cache went 1.0 GB -> 697 MB on this run's DiskHygiene pass; the logs folder held 41 MB, then 279 MB as
   this run's own `--verbose` log (with the error spam) grew. (The soak's user:// line printed nothing in this run: one `du` over
   five folders exited 1 while another process wrote the cache; it now runs one `du` per folder.)
+
+### The check after the fixes (one 2-minute windowed run, no `--verbose`)
+
+- `Too many instances` 0, `instance_buffer_pos` 0 (were 3 049 and 1 097 408 in 5 min), SCRIPT ERROR 0 (were 4 116). The log of
+  the run: 0.5 MB (the first: 246 MB).
+- The instance-uniform count, MultiMeshes now included: **18 407** node instances at the first sample, 15 644 of them flora
+  MultiMeshes on `realm_foliage` (`fade_end`): over the old 16 384 blocks, the overflow's cause. A minute later 2 564 (the flora
+  MultiMeshes are gone from the tree into StaticDraws' server-side instances, which this count cannot see but the buffer holds).
+- Still there, the same count in both runs (so build-time, not growth): `BUG, indexing did not unpair geometries from light`
+  1 248, `Parameter "material" is null` 420; the exit leak (190 objects, 28 meshes): a fixed set, not growing with the run.
+- DiskHygiene: the Realm cache stood at 820 MB (under the 900 MB cap: nothing to trim); the logs folder 24 MB.
+- Two minutes is inside the night's settling (warm-up 0.8 min), so its slopes say nothing; frame times were as in the first
+  run (p50 60-65 ms, scripts 50-100 ms a frame on the busy Mac). The 20-minute soak on a quiet machine is the lead's.
 
 ### Fixed from the soak
 
