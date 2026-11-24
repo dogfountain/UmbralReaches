@@ -10,6 +10,7 @@ import bpy
 import bmesh
 import math
 import random
+import numpy as np
 from mathutils import Vector, Matrix, noise
 
 NB = "PERLIN_ORIGINAL"
@@ -126,14 +127,57 @@ def remesh(ob, voxel):
 
 
 def vpass(ob, fn):
-    """Run fn(co, normal) -> new co over the mesh's vertices (after a remesh: even density)."""
+    """Run fn(co (n,3), normals (n,3)) -> new co (n,3) over all the mesh's vertices at once (numpy; after a remesh)."""
     me = ob.data
     me.update()
     n = len(me.vertices)
-    for v in me.vertices:
-        v.co = fn(v.co.copy(), v.normal.copy())
+    co = np.empty(n * 3, np.float64)
+    me.vertices.foreach_get("co", co)
+    nr = np.empty(n * 3, np.float64)
+    me.vertex_normals.foreach_get("vector", nr)
+    out = fn(co.reshape(n, 3), nr.reshape(n, 3))
+    me.vertices.foreach_set("co", np.ascontiguousarray(out, np.float64).ravel())
     me.update()
     return n
+
+
+def _hash01(ix, iy, iz, s):
+    h = (ix * 374761393 + iy * 668265263 + iz * 1440662683 + s * 2246822519) & 0xFFFFFFFF
+    h = ((h ^ (h >> 13)) * 1274126177) & 0xFFFFFFFF
+    return ((h ^ (h >> 16)) & 0xFFFF).astype(np.float64) / 65535.0
+
+
+def vnoise(P, s=0):
+    """Value noise over points P (n,3), about [-1, 1], vectorised."""
+    i = np.floor(P).astype(np.int64)
+    f = P - i
+    u = f * f * (3.0 - 2.0 * f)
+    acc = np.zeros(len(P))
+    for dx in (0, 1):
+        wx = u[:, 0] if dx else 1.0 - u[:, 0]
+        for dy in (0, 1):
+            wy = u[:, 1] if dy else 1.0 - u[:, 1]
+            for dz in (0, 1):
+                wz = u[:, 2] if dz else 1.0 - u[:, 2]
+                acc += wx * wy * wz * _hash01(i[:, 0] + dx, i[:, 1] + dy, i[:, 2] + dz, s)
+    return acc * 2.0 - 1.0
+
+
+def fbm_np(P, octaves, seed):
+    """Fractal value noise in about [-0.5, 0.5] (the scale of fbm() above)."""
+    off = np.array([seed.x, seed.y, seed.z]) if hasattr(seed, "x") else np.asarray(seed, np.float64)
+    a, f, tot, nrm = 1.0, 1.0, 0.0, 0.0
+    for o in range(octaves):
+        tot = tot + a * vnoise((P + off) * f, o)
+        nrm += a
+        a *= 0.5
+        f *= 2.07
+    return tot / nrm * 0.5
+
+
+def smooth_np(e0, e1, x):
+    t = np.clip((x - e0) / (e1 - e0), 0.0, 1.0)
+    return t * t * (3 - 2 * t)
 
 
 # --- the high: a live sculpt stack ------------------------------------------------------------------------------
@@ -212,19 +256,19 @@ def strata(ob, axis, spacing, depth, seed, centre=Vector((0, 0, 0))):
     """Bedding ledges: each bed recedes gently towards its top, then steps out over a broad lip; every bed its own depth
     (some none), and the ledge comes and goes along its length. Pushed along the normal (a horizontal push folded the
     surface into beads); the caller remeshes after, so no fold survives."""
-    axis = Vector(axis).normalized()
+    ax = np.array(Vector(axis).normalized())
 
     def fn(co, nrm):
-        t = co.dot(axis) / spacing + fbm(co * 0.6, 2, seed) * 0.6
-        b = math.floor(t)
+        t = co @ ax / spacing + fbm_np(co * 0.6, 2, seed) * 0.6
+        b = np.floor(t)
         f = t - b
-        bed = (math.sin(b * 12.9898 + seed.x) * 43758.5453) % 1.0           # this bed's own depth, 0..1
-        if bed < 0.3:
-            return co
-        along = 0.5 + 0.5 * fbm(co * 1.1 + Vector((b, 0, 0)), 2, seed)
-        s = smooth(0.0, 0.65, f) - smooth(0.65, 1.0, f)
-        side = 1.0 - abs(nrm.z)
-        return co - nrm * s * depth * side * bed * smooth(0.25, 0.6, along)
+        bed = np.mod(np.sin(b * 12.9898 + seed.x) * 43758.5453, 1.0)       # this bed's own depth, 0..1
+        bed = np.where(bed < 0.3, 0.0, bed)
+        along = 0.5 + 0.5 * fbm_np(co * 1.1 + b[:, None] * np.array([1.0, 0.0, 0.0]), 2, seed)
+        sh = smooth_np(0.0, 0.65, f) - smooth_np(0.65, 1.0, f)
+        side = 1.0 - np.abs(nrm[:, 2])
+        k = sh * depth * side * bed * smooth_np(0.25, 0.6, along)
+        return co - nrm * k[:, None]
     vpass(ob, fn)
 
 
@@ -236,16 +280,16 @@ def smooth(e0, e1, x):
 def joints(ob, xs, width, depth, seed, front_only=True):
     """Vertical joint clefts at x = xs (wavering), cut into the front faces (normal facing -Y)."""
     def fn(co, nrm):
-        if front_only and nrm.y > -0.2:
-            return co
-        best = 1e9
+        best = np.full(len(co), 1e9)
+        zz = np.zeros((len(co), 3))
+        zz[:, 2] = co[:, 2] * 0.35
         for x0 in xs:
-            xw = x0 + fbm(Vector((0, 0, co.z * 0.35)), 2, seed + Vector((x0, 0, 0))) * 0.9
-            best = min(best, abs(co.x - xw))
-        k = 1.0 - smooth(0.0, width, best)
-        if k <= 0.0:
-            return co
-        return co - nrm * k * k * depth
+            xw = x0 + fbm_np(zz, 2, seed + Vector((x0, 0, 0))) * 0.9
+            best = np.minimum(best, np.abs(co[:, 0] - xw))
+        k = 1.0 - smooth_np(0.0, width, best)
+        if front_only:
+            k = np.where(nrm[:, 1] > -0.2, 0.0, k)
+        return co - nrm * (k * k * depth)[:, None]
     vpass(ob, fn)
 
 
@@ -403,12 +447,12 @@ def gen_slab(name, coll, seed, dims, taper=0.25, flat_front=False, crown="broken
     remesh(ob, max(mn / 45, 0.006))
     # vertical weathering: runnels down the sides (stretched noise), not on a flat front
     def runnels(co, nrm):
-        side = 1.0 - abs(nrm.z)
-        if flat_front and nrm.y < -0.7:
-            return co
-        w = fbm(Vector((co.x * 7.0, co.y * 7.0, co.z * 0.5)) / max(dx, 0.3), 2, sd) * 0.045 * side
-        w += fbm(co * 1.4 / max(mn, 0.2), 2, sd) * 0.03
-        return co + nrm * w * mn
+        side = 1.0 - np.abs(nrm[:, 2])
+        w = fbm_np(co * np.array([7.0, 7.0, 0.5]) / max(dx, 0.3), 2, sd) * 0.045 * side
+        w = w + fbm_np(co * 1.4 / max(mn, 0.2), 2, sd) * 0.03
+        if flat_front:
+            w = np.where(nrm[:, 1] < -0.7, 0.0, w)
+        return co + nrm * (w * mn)[:, None]
     if not lintel:
         vpass(ob, runnels)
     vg = "Rough" if flat_front else ""
@@ -586,7 +630,7 @@ def gen_columns(name, coll, seed, radius, height, wall=None):
     bv.segments = 2
     bv.limit_method = "ANGLE"
     apply_mod(hi, bv)
-    remesh(hi, 0.022)
+    remesh(hi, 0.03)
     sculpt_stack(hi, name, 0.55, coll, rng, kind="basalt")
     return low, hi
 
