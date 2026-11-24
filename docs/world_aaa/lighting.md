@@ -44,3 +44,21 @@ is half-resolution indirect light for small-scale detail; SSAO has a significant
 Every change goes through LightPolicy and the LightDirector (one table for brightness, fade and shadows), keeps the glow budget
 (0.62 / 0.06 / 1.15), and is judged in captures at night: the spawn square, the meadow road, the Thornwood under the canopy, a
 camp fire, a lit window, the fen's water, an interior (the tavern), a fight with the wanderer and a foe.
+
+## System and budget (Luke, 24 Nov: "a fully triple a lighting system, but performance cost shouldn't be crazy")
+
+One system, tiers by the Settings preset (Low = Performance, Medium = Balanced, High = Cinematic). Whole-rework budget at 1080p on
+Apple Silicon: at most +1.0 ms GPU at High, +0.3 ms at Medium, +0 at Low. The environment half is `core/world/lighting_quality.gd`
+(the table lives in its header and its consts, one place); the local-light half is the LightDirector's and is merged in here by the lead.
+
+| Feature (environment) | Low | Medium | High | Expected cost | Without it |
+|---|---|---|---|---|---|
+| Sky ambient (up violet, down warm bounce; baked in the radiance) | 0.45 share | 0.60 | 0.60 | 0 | one flat ambient colour |
+| Moon shafts (moon's fog energy, anisotropy 0.62) | off (no froxel fog) | 0.30 | 0.34 | 0 | haze only, no beams |
+| Ground mist (depth-fog height density x) | 1.0 | 1.35 | 1.5 | 0 | thinner haze in hollows |
+| Eye adaptation (script, exposure 1.0 -> 0.9 in warm rooms, 4 s back) | off | on | on | 0 | one exposure everywhere |
+| AgX contrast 1.3, grade black crush 0.045, highlight gain 0.10 | on | on | on | 0 | the old curve |
+| Moon shadow atlas | 1024 | 1024 | 2048 | +0.25 ms | softer contact edges |
+| SSAO / SSIL / SDFGI | off | off | off | (SSAO half-res +0.3-0.6 ms if tried) | as today; contact darkening is the local-light agent's baked/decal work |
+
+Environment total: about +0.25 ms at High, 0 at Medium and Low.

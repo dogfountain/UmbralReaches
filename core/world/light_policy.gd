@@ -281,7 +281,9 @@ static func _moon_far(q: int) -> float:
 static func _moon_maps(q: int) -> void:
 	if DisplayServer.get_name() == "headless":
 		return
-	var size: int = MOON_ATLAS[q]
+	# 24 Nov lighting pass: High (Cinematic) takes a 2048 atlas for crisper contact edges and canopy shadows on the ground (+0.25 ms,
+	# measured 9 Nov: +0.22-0.31); Low and Medium stay 1024 (the 9 Nov Windows drop was 2048 with an 86 m reach: the reach stays 44 m)
+	var size: int = LightingQuality.moon_atlas() if q > 0 else int(MOON_ATLAS[q])
 	if size != _atlas:
 		_atlas = size
 		RenderingServer.directional_shadow_atlas_set_size(size, true)
