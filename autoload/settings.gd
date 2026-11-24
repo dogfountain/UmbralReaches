@@ -53,7 +53,9 @@ var detail := 1                     ## world detail 0 low .. 2 high: mesh LOD di
                                     ## and range, shadow casters, internal height (set by the presets)
 var fov := 54.0
 var mouse_sensitivity := 0.0025
-var stick_sensitivity := 2.6        ## pad right stick, rad/s at full tilt (Player.stick_sensitivity)
+var impact_scale := 1.0             ## 0 off .. 1.5: how hard blows kick the camera and how deep the eased hit-stop dips (core/player/impact_feel.gd)
+var rumble := 1.0                   ## 0 off .. 1: controller vibration on blows and wounds
+var stick_sensitivity := 2.6       ## pad right stick, rad/s at full tilt (Player.stick_sensitivity)
 var master_volume := 0.9            # linear 0..1, per bus (see apply_audio)
 var sfx_volume := 0.85
 var ambience_volume := 0.7
@@ -126,6 +128,8 @@ func load_settings() -> void:
 	fov = clampf(_v(cfg, "camera", "fov", fov), 50.0, 90.0)
 	mouse_sensitivity = clampf(_v(cfg, "camera", "mouse_sensitivity", mouse_sensitivity), 0.0005, 0.01)
 	stick_sensitivity = clampf(_v(cfg, "camera", "stick_sensitivity", stick_sensitivity), 1.0, 5.0)
+	impact_scale = clampf(_v(cfg, "camera", "impact_scale", impact_scale), 0.0, 1.5)
+	rumble = clampf(_v(cfg, "input", "rumble", rumble), 0.0, 1.0)
 	master_volume = clampf(_v(cfg, "audio", "master", master_volume), 0.0, 1.0)
 	sfx_volume = clampf(_v(cfg, "audio", "sfx", sfx_volume), 0.0, 1.0)
 	ambience_volume = clampf(_v(cfg, "audio", "ambience", ambience_volume), 0.0, 1.0)
@@ -203,6 +207,8 @@ func save_settings() -> void:
 	cfg.set_value("camera", "fov", fov)
 	cfg.set_value("camera", "mouse_sensitivity", mouse_sensitivity)
 	cfg.set_value("camera", "stick_sensitivity", stick_sensitivity)
+	cfg.set_value("camera", "impact_scale", impact_scale)
+	cfg.set_value("input", "rumble", rumble)
 	cfg.set_value("audio", "master", master_volume)
 	cfg.set_value("audio", "sfx", sfx_volume)
 	cfg.set_value("audio", "ambience", ambience_volume)
@@ -296,6 +302,8 @@ func reset_defaults() -> void:
 	fov = 54.0
 	mouse_sensitivity = 0.0025
 	stick_sensitivity = 2.6
+	impact_scale = 1.0
+	rumble = 1.0
 	invert_y = false
 	text_scale = 1.0
 	master_volume = 0.9

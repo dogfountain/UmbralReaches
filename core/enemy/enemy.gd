@@ -125,6 +125,10 @@ var _p: Player
 var _to := Vector3.ZERO
 var _dist := INF
 var _hitstop := 0
+var _hs_peak := 0           ## the frames this hit's dip started with; _hs_p how far through it (0..1); _hs_settle: recoil easing home
+var _hs_settle := false
+var _hs_p := 0.0
+const HS_DEPTH := 0.12      ## the rig's slowest pace inside a hard hit's dip (a sine bell, 1.0 at both ends)
 var marks := 0
 var _mark_t := 0.0
 var _pips: Array[MeshInstance3D] = []
@@ -136,6 +140,7 @@ var _squash := 0.0
 var _flesh: Array[MeshInstance3D] = []
 var _hit_fx := 0.0
 var _glint := 0.0
+var _tell_pip := false      ## the second eye-flare of a windup has fired
 var _dissolve := 0.0
 var _flank := 0.0            ## per-enemy approach angle so packs surround instead of queue
 var _sep := Vector3.ZERO     ## separation from packmates, refreshed at think rate
@@ -409,6 +414,7 @@ func take_hit(dmg: float, from: Node = null) -> void:
 	if p:
 		p.cast_impulse()
 	var side := 0.0
+	var front := 1.0
 	if from is Node3D:
 		var away := global_position - (from as Node3D).global_position
 		away.y = 0.0
@@ -418,9 +424,13 @@ func take_hit(dmg: float, from: Node = null) -> void:
 		if away.length() > 0.05:
 			_knock = away.normalized() * knockback(dmg) / maxf(mass, 0.2)
 			if _face:
-				side = clampf((_face.global_basis.inverse() * away.normalized()).x, -1.0, 1.0)
-	if _rig and _rig.has_method("flinch"):
-		_rig.call("flinch", clampf(0.35 + dmg * 0.22, 0.0, 1.0), side)
+				var loc := (_face.global_basis.inverse() * away.normalized()).normalized()
+				side = clampf(loc.x, -1.0, 1.0)
+				front = clampf(loc.z * 1.6, -1.0, 1.0)  # +z is the back of the body: a blow pushing that way struck its front
+	if _rig:                                     # by direction (front, behind, side) and weight; the other rigs flinch by side only
+		var amt := clampf(0.35 + dmg * 0.22, 0.0, 1.0)
+		_rig.callv("react", [amt, side, front]) if _rig.has_method("react") else _rig.callv("flinch", [amt, side])
+	ImpactFeel.grit(_hit_sound(), at, dmg, _last_from)
 	if hp <= 0.001:
 		_die()
 		return
@@ -474,6 +484,11 @@ func _start_flee() -> void:
 	if _state == WINDUP or _state == FEINT or _state == CHASE or _state == CALL:
 		_set_state(CHASE)
 	say("flee", global_position + Vector3.UP, -4.0, _voice_pitch())
+	_release_token()                             # a hurt foe frees its token and calls its kin as it backs off
+	for node in get_tree().get_nodes_in_group(Groups.ENEMY):
+		var en := node as Enemy
+		if en != null and en != self and not en.boss and en._state == IDLE and en.global_position.distance_to(global_position) < ALARM_R * 0.7:
+			en.wake(); en.alerted(_p)
 
 
 ## Knockback speed for a hit; bosses shrug most of it off.
@@ -509,6 +524,8 @@ func stagger(extra_time := 0.0) -> void:
 
 func _hit_sound() -> String:
 	return "flesh"
+
+
 
 
 ## Voice set (EnemyAudio / Bank.SETS): the creature's breath, calls, tells, blows, cries and fall.
@@ -815,12 +832,17 @@ func _physics_process(delta: float) -> void:
 	_tick_cast(delta)                            # r33: in hitstop too (a boss's cast keeps time with its zones)
 	_silence_t = maxf(0.0, _silence_t - delta)
 	if _hitstop > 0:
-		# frozen mid-pose, shuddering: the crunch of a hit landing
-		_hitstop -= 1
+		# a hit landing is an eased dip, not a frozen frame: the body recoils along a bell, its rig plays on in slow motion
+		var k := _hit_ease()
 		if _state == WINDUP or _state == LEAP_PREP:
 			_state_t += delta                    # the tell's clock keeps time with its red fill
 		_shudder()
+		if _rig != null and _dist <= 46.0:
+			_rig.animate(Vector3.ZERO, is_on_floor(), delta * k)
 		return
+	if _hs_settle and _visual != null:
+		_visual.position = _visual.position.lerp(Vector3.ZERO, 1.0 - exp(-16.0 * delta))
+		_hs_settle = _visual.position.length_squared() > 0.000001
 	_cache_player()
 	if boss: BossKit.keep_out(self, delta)       # the wanderer is eased out of a great one's body (boss_kit.gd)
 	_vb.tick(self, voice_family(), delta, _dist, boss, _state == IDLE or _state == CHASE or _state == RECOVER, _voice_pitch())
@@ -840,6 +862,8 @@ func _physics_process(delta: float) -> void:
 	if _shroud_t > 0.0:
 		_shroud_t = maxf(0.0, _shroud_t - delta)
 		_flesh_param(&"glint", 0.35 + 0.25 * sin(_shroud_t * 9.0) if _shroud_t > 0.0 else 0.0)
+	if _state == WINDUP and not _tell_pip and not boss and _state_t >= _cur_windup * 0.78:
+		_tell_pip = true; _glint = 1.0            # the eyes flare once more 22% before the blow: the beat a player learns to roll on
 	if _state == STRIKE and not _struck and _state_t >= STRIKE_AT:
 		_resolve_strike()
 	if is_instance_valid(_danger) and _face:
@@ -1478,6 +1502,8 @@ func _on_state(next: int) -> void:
 			else:
 				_rig.cast()
 		_glint = 1.0
+		_tell_pip = false
+		if not boss and _dist < 22.0: Vfx.light(global_position + Vector3.UP * hp_bar_y * 0.8, Vfx.hot(glow_col), 0.8, 3.2, 0.22)     # the eyes catch the light as it rears
 		say("windup", global_position + Vector3.UP, 0.0, _voice_pitch() * clampf(0.5 / maxf(life, 0.2), 0.8, 1.5))
 		if next == WINDUP:
 			_struck = false
@@ -1711,6 +1737,16 @@ func _circle(dist: float) -> void:
 		var tangent0 := Vector3(-dir.z, 0.0, dir.x)
 		_orbit = 1.0 if tangent0.dot(tgt - global_position) >= 0.0 else -1.0
 		drift = 0.15 if bearing.dot(want) > 0.93 else 0.9
+	elif role != &"swarm" and _p != null:
+		# flank slots: five bearings on a 250 degree fan (front and flanks, none behind), drifting slowly; steer to yours, hold it
+		var fwd2 := Basis(Vector3.UP, _p._yaw) * Vector3.FORWARD
+		var slot := float(get_instance_id() % 5) / 4.0 - 0.5
+		var want_a := slot * deg_to_rad(250.0) + sin(Time.get_ticks_msec() * 0.00035 +float(get_instance_id() % 7)) * deg_to_rad(18.0)
+		var want2 := fwd2.rotated(Vector3.UP, want_a)
+		var bearing2 := -dir
+		var tangent2 := Vector3(-dir.z, 0.0, dir.x)
+		_orbit = move_toward(_orbit, 1.0 if tangent2.dot(_p.global_position + want2 * ring - global_position) >= 0.0 else -1.0, 0.3)     # turns round over ~0.7 s, never flips
+		drift = lerpf(0.8, 0.12, smoothstep(0.85, 0.97, bearing2.dot(want2)))
 	elif randf() < 0.02:
 		_orbit = -_orbit
 	var tangent := Vector3(-dir.z, 0.0, dir.x) * _orbit
@@ -1823,26 +1859,40 @@ func _final_blow_check() -> void:
 	TimeSlow.request(get_tree(), 0.3, 0.16)
 
 
-## Dead: keep the rig folding and the body settling to the ground while it dissolves.
 ## The crunch of a landed hit: a frozen shudder, scaled to the body (capped near 8 cm times its scale).
 func _shudder() -> void:
 	if _visual == null:
 		return
 	var k := maxf(_rig.scale.x, 1.0) if _rig != null else 1.0
-	# a decaying sway, not a new random offset every tick (that read as a flicker)
-	var w := float(_hitstop) * 0.55
-	var v := Vector3(sin(w * 2.4), absf(sin(w * 3.1)) * 0.35, cos(w * 2.1)) * 0.028 * w
-	_visual.position = v.limit_length(0.08) * k if _hitstop > 0 else Vector3.ZERO
+	if _hitstop <= 0:
+		_hs_settle = true                        # the recoil's last offset eases home on the next ticks (no pop)
+		return
+	var v := _last_from * (0.07 * sin(_hs_p * PI) * clampf(_last_dmg / 3.0, 0.4, 1.4)) + Vector3.UP * 0.012 * sin(_hs_p * PI)
+	_visual.position = v.limit_length(0.1) * k
+
+
+## One tick of the hit's ease: counts frames down (at least four, never a two-frame step), sets _hs_p, returns the rig's pace.
+func _hit_ease() -> float:
+	if _hs_peak == 0:
+		_hitstop = maxi(_hitstop, 4)
+	_hs_peak = maxi(_hs_peak, _hitstop)
+	_hs_p = clampf(1.0 - (float(_hitstop) - 0.5) / float(_hs_peak), 0.0, 1.0)
+	_hitstop -= 1
+	if _hitstop <= 0:
+		_hs_peak = 0
+	return lerpf(1.0, lerpf(0.45, HS_DEPTH, clampf(_last_dmg / 4.0, 0.0, 1.0)), sin(_hs_p * PI))
 
 
 func _tick_dying(delta: float) -> void:
-	if _hitstop > 0:                             # the killing blow freezes and shudders like any other
-		_hitstop -= 1
+	if _hitstop > 0:                             # the killing blow dips and recoils like any other
+		var k := _hit_ease()
 		_shudder()
+		if _rig != null:
+			_rig.animate(Vector3.ZERO, true, delta * k)
 		return
 	_dying += delta
 	if _visual:
-		_visual.position = Vector3.ZERO
+		_visual.position = _visual.position.lerp(Vector3.ZERO, 1.0 - exp(-16.0 * delta))
 	if not is_on_floor():
 		velocity.y -= gravity * delta
 	velocity.x = _knock.x
