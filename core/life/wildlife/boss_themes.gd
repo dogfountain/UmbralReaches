@@ -18,6 +18,7 @@ extends Node
 const RATE := 22050
 const SELF := "res://core/life/wildlife/boss_themes.gd"
 const GenCache := preload("res://core/world/realm/gen_cache.gd")
+const MusicBank := preload("res://core/audio/music_bank.gd")
 const VERSION := 1
 const IDS := ["thornwarden", "bone_abbot", "ascended_warden", "r37_anchoress", "r37_hierarch"]
 const LAST_PHASE := {"thornwarden": 3, "bone_abbot": 4, "ascended_warden": 3, "r37_anchoress": 3, "r37_hierarch": 3}
@@ -100,8 +101,9 @@ func _process(dt: float) -> void:
 
 
 func _start(id: String) -> void:
-	_base.stream = stream(id, "base")
-	_high.stream = stream(id, "high")
+	var composed := MusicBank.available("boss_" + id)         # the composed theme (tools/music), when its stems are on disk
+	_base.stream = MusicBank.stream("boss_" + id, "base") if composed else stream(id, "base")
+	_high.stream = MusicBank.stream("boss_" + id, "high") if composed else stream(id, "high")
 	if _base.stream == null or _high.stream == null:
 		return
 	_base.volume_db = -80.0
@@ -116,13 +118,18 @@ func _start(id: String) -> void:
 
 ## A theme the pull can start at once: both stems are wrapped and held in memory.
 func _ready_for(id: String) -> bool:
+	if MusicBank.available("boss_" + id):
+		MusicBank.preload_async("boss_" + id)
+		return MusicBank.ready("boss_" + id)
 	return _cache.has(id + ":base") and _cache.has(id + ":high")
 
 
 ## Called by the arena as the wanderer nears (BossKit.warm): reads the cached stems, or renders them,
 ## on a worker thread, so the pull itself touches neither the disk nor the synthesiser.
 func prepare(id: String) -> void:
-	if IDS.has(id) and not _ready_for(id):
+	if IDS.has(id) and MusicBank.available("boss_" + id):
+		MusicBank.preload_async("boss_" + id)
+	elif IDS.has(id) and not _ready_for(id):
 		_build_async(id)
 
 

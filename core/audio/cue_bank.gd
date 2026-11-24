@@ -16,6 +16,7 @@ extends RefCounted
 const Kit := preload("res://core/audio/synth_kit.gd")
 const GenCache := preload("res://core/world/realm/gen_cache.gd")
 const FamilyVoices := preload("res://core/audio/family_voices.gd")
+const MusicBank := preload("res://core/audio/music_bank.gd")
 const SELF := "res://core/audio/cue_bank.gd"
 const VERSION := 1
 
@@ -177,7 +178,12 @@ static func recipe(id: String) -> Dictionary:
 
 
 static func has(id: String) -> bool:
-	return RECIPES.has(id) or FamilyVoices.recipes().has(id)
+	return RECIPES.has(id) or FamilyVoices.recipes().has(id) or MusicBank.stinger(id) != null
+
+
+## A cue's own level: a composed stinger (MusicBank, mastered to its target) plays at 0; the synth cues at their recipe's.
+static func level_of(id: String) -> float:
+	return 0.0 if MusicBank.stinger(id) != null else float(recipe(id).get("db", 0.0))
 
 
 ## How many takes `id` renders (one for the long, set-piece cues).
@@ -278,7 +284,10 @@ static func render(id: String, take := 0) -> PackedFloat32Array:
 
 
 ## The stream of a cue, or null while it has not rendered yet.
-static func stream(id: String) -> AudioStreamWAV:
+static func stream(id: String) -> AudioStream:
+	var composed := MusicBank.stinger(id)                 # a stinger composed and rendered from the sample libraries wins over its synth cue
+	if composed != null:
+		return composed
 	var k := takes_of(id)
 	var last := int(_turn.get(id, -1))
 	for i in k:
@@ -334,7 +343,7 @@ static func play(host: Node, id: String, db := 0.0, pitch := 1.0) -> void:
 	a.name = "Cue_" + id
 	a.stream = s
 	a.bus = _bus(id)
-	a.volume_db = float(recipe(id).db) + db
+	a.volume_db = level_of(id) + db
 	a.pitch_scale = pitch
 	a.process_mode = Node.PROCESS_MODE_ALWAYS
 	host.add_child(a)
@@ -347,7 +356,7 @@ static func play_at(id: String, at: Vector3, db := 0.0, pitch := 1.0) -> void:
 	var s := stream(id)
 	if s == null or not has(id):
 		return
-	Sfx.play_stream(s, at, float(recipe(id).db) + db, pitch)
+	Sfx.play_stream(s, at, level_of(id) + db, pitch)
 
 
 ## A creature voice just played (EnemyAudio.say): the family's own character under it, from the shelf of generated `fam_<set>_<act>` cues.
