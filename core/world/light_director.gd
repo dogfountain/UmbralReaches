@@ -14,6 +14,12 @@ extends Node
 ##   3 FIRE SHADOW: on high shadows (any detail), the nearest fire (a lit brazier, a camp, outpost or hearth fire)
 ##     within FIRE_SHADOW_R casts a shadow
 ##     (one dual-paraboloid map at most), its opacity eased in and out as the nearest one changes.
+##   4 BOUNCE (24 Nov lighting pass): the nearest few lit fires and lit windows each get a faint, wide, shadowless
+##     bounce light (class "bounce" in LightPolicy's table), warm amber tinted by the source, pooled and eased in and
+##     out (LightingQuality.BOUNCE_N by tier: 0 / 2 / 4 lights), so a fire lights the people and walls round it like
+##     a fire. It follows its source's flicker. Chosen in the budget pass, eased per frame (4 lights at most).
+##   5 CONTACT: contact_ao.gd's pooled blob decals (trunks, rocks, the wanderer and folk), attached from here.
+##   6 MOON global: `moon_dir_w` (toward the moon, world) for the characters' moon-side rim, set when it moves.
 ## Attached by world/main.gd. Load by path (no class_name). `--no-light-director` to A/B.
 
 const BUDGET := [14, 24, 36]                ## local lights kept lit, by Settings.detail
@@ -24,7 +30,7 @@ const EASE := 60.0                          ## m/s the fade start of a light bei
 const TICK := 0.2                           ## s between budget passes
 const SLICES := 6                           ## frames a pass is spread over (~500 lights in one frame was a 0.4-0.6 ms spike)
 const FIRE_SHADOW_R := 14.0                 ## m: the nearest lit brazier this close casts
-const FIRE_SHADOW_IN := 2.5                 ## shadow opacity per second (in and out)
+## (FIRE_SHADOW_IN, a linear 2.5/s, was replaced 24 Nov by FIRE_SHADOW_OUT's exponential ease below)
 
 var _lights: Array[Light3D] = []            ## budgeted lights
 var _own := {}                              ## light -> its own fade start (what a kept light eases back to)
@@ -38,6 +44,23 @@ var _cand: Array = []                       ## the pass's lights in reach so far
 var _fire: Light3D = null
 var _stats := Vector3i.ZERO                 ## governed, budgeted in range, cut
 var _no_fire := "--no-fire-shadow" in OS.get_cmdline_user_args()   ## A/B
+const BOUNCE_COLOR := Color(1.0, 0.6, 0.3)  ## 24 Nov: what a fire's light turns to after a bounce off stone and earth (warm amber)
+const BOUNCE_MIX := 0.5
+const BOUNCE_EASE := 1.1                    ## per second a bounce light's weight moves (0.9 s in or out)
+const FIRE_SHADOW_OUT := 2.2                ## 1/s: the fire shadow's exponential ease in and out (24 Nov: was a linear 2.5/s, a visible pop)
+const FIRE_SHADOW_MAX := 0.85
+const MOON_TICKS := 5                       ## budget passes between moon_dir_w writes
+var _bnc: Array[OmniLight3D] = []           ## the bounce pool
+var _bsrc: Array = []                       ## slot -> the light it follows (or null)
+var _bk := PackedFloat32Array()             ## slot -> weight 0..1
+var _bwant := PackedFloat32Array()          ## slot -> 0 or 1
+var _bwork: Array = []                      ## scratch: the sources picked this pass
+var _bactive := 0
+var _bholder: Node3D = null
+var _moon: DirectionalLight3D = null
+var _moon_last := Vector3.ZERO
+var _moon_n := 0
+var _fire_prev := {}                        ## the fire light -> [light_size, shadow_blur] before it cast (restored when it stops)
 
 
 static func attach(root: Node) -> void:
@@ -53,6 +76,8 @@ func _ready() -> void:
 	get_tree().node_added.connect(_on_added)
 	for n in get_tree().root.find_children("*", "Light3D", true, false):
 		_on_added(n)
+	_build_bounce()
+	(load("res://core/world/contact_ao.gd") as GDScript).new().attach_to(self)
 
 
 func _on_added(n: Node) -> void:
@@ -71,6 +96,10 @@ func _govern_later(w: WeakRef) -> void:
 		return                                   # the wanderer's own lights: LightPolicy set them; never cut
 	if not l.distance_fade_enabled:
 		LightPolicy.apply_fade(l)               # (an authored fade stays as it is)
+	if l.has_meta(&"fire") and kind != &"beacon":
+		# 24 Nov: a camp / hearth fire lights a faint haze halo (Interiors.light zeroed every lamp's: a floating sphere near the
+		# camera); LightingQuality.FIRE_HAZE by tier, well under a beacon's 0.45, so no 3-6 m "pink ball"
+		l.light_volumetric_fog_energy = LightingQuality.FIRE_HAZE[LightingQuality.tier()]
 	if not (kind == &"hero" and l.shadow_enabled):
 		LightPolicy.apply_shadows(l)            # one shadow policy for every light
 	if kind in BUDGETED and not _under_enemy(l):
@@ -108,6 +137,8 @@ func _process(dt: float) -> void:
 		_ease(at, dt)
 	if _fire != null or _best != null:
 		_fire_shadow(dt)
+	if _bactive > 0:
+		_bounce_ease(dt)
 
 
 ## Rank the lights in reach; mark the nearest BUDGET kept and the rest cut; find the nearest lit brazier.
@@ -159,6 +190,11 @@ func _budget(at: Vector3) -> void:
 	_stats.z = cut
 	if bool(_cut.get(_best, false)):
 		_best = null
+	_bounce_pick(cand, keep)
+	_moon_n += 1
+	if _moon_n >= MOON_TICKS:
+		_moon_n = 0
+		_moon_global()
 
 
 ## A fire that may cast: a lit brazier (class beacon) or a light its builder marked `fire` (camp and outpost fires,
@@ -203,13 +239,15 @@ func _ease(at: Vector3, dt: float) -> void:
 
 
 ## The nearest lit brazier on high settings casts; the last one's shadow eases out.
+## 24 Nov: soft with contact hardening (PCSS: light_size by tier, so the shadow is sharp where a post meets the ground
+## and softens as it runs out), and an exponential ease (a fast start, a long soft tail) in and out.
 func _fire_shadow(dt: float) -> void:
 	var best := _best if is_instance_valid(_best) else null
+	var k := 1.0 - exp(-FIRE_SHADOW_OUT * dt)
 	if best != _fire and _fire != null and is_instance_valid(_fire):
-		_fire.shadow_opacity = move_toward(_fire.shadow_opacity, 0.0, FIRE_SHADOW_IN * dt)
-		if _fire.shadow_opacity <= 0.0:
-			_fire.shadow_enabled = false
-			_fire = null
+		_fire.shadow_opacity = lerpf(_fire.shadow_opacity, 0.0, k)
+		if _fire.shadow_opacity <= 0.02:
+			_fire_release()
 		return
 	if _fire != null and not is_instance_valid(_fire):
 		_fire = null
@@ -218,15 +256,151 @@ func _fire_shadow(dt: float) -> void:
 	if _fire != best:
 		_fire = best
 		_fire.shadow_opacity = 0.0
+		_fire_prev[_fire] = [_fire.light_size, _fire.shadow_blur]
 		if _fire is OmniLight3D:
 			(_fire as OmniLight3D).omni_shadow_mode = OmniLight3D.SHADOW_DUAL_PARABOLOID
 		_fire.shadow_caster_mask = LightPolicy.FIRE_CASTERS    # no terrain or undergrowth in the fire's map
 		_fire.shadow_bias = 0.08
 		_fire.shadow_normal_bias = 1.5
+		_fire.light_size = maxf(_fire.light_size, LightingQuality.FIRE_SHADOW_SIZE[LightingQuality.tier()])
+		_fire.shadow_blur = maxf(_fire.shadow_blur, 1.4)
 		_fire.distance_fade_shadow = FIRE_SHADOW_R
 	_fire.shadow_enabled = true
-	if _fire.shadow_opacity < 0.85:
-		_fire.shadow_opacity = move_toward(_fire.shadow_opacity, 0.85, FIRE_SHADOW_IN * dt)
+	_fire.shadow_opacity = lerpf(_fire.shadow_opacity, FIRE_SHADOW_MAX, k)
+
+
+func _fire_release() -> void:
+	_fire.shadow_enabled = false
+	var p: Variant = _fire_prev.get(_fire)
+	if p != null:
+		_fire.light_size = float(p[0])
+		_fire.shadow_blur = float(p[1])
+	_fire_prev.erase(_fire)
+	_fire = null
+
+
+# --- bounce -----------------------------------------------------------------------------------------------
+
+func _build_bounce() -> void:
+	_bholder = Node3D.new()
+	_bholder.name = "Bounce"
+	add_child(_bholder)
+	var n: int = LightingQuality.BOUNCE_N[2]
+	for i in n:
+		var l := OmniLight3D.new()
+		l.name = "Bounce%d" % i
+		l.set_meta(&"light_class", &"bounce")
+		l.set_meta(&"policy_own", true)         # (LightPolicy.apply_all leaves it: this node sets its energy and range)
+		l.set_meta(&"ld_gov", true)             # (not governed or budgeted: it is the budget's own)
+		l.light_specular = 0.0
+		l.shadow_enabled = false
+		l.omni_attenuation = float((LightPolicy.ILLUM[&"bounce"] as Array)[2])
+		l.light_energy = 0.0
+		l.visible = false
+		l.light_volumetric_fog_energy = 0.0
+		l.distance_fade_enabled = true
+		l.distance_fade_begin = 30.0
+		l.distance_fade_length = 8.0
+		_bholder.add_child(l)
+		_bnc.append(l)
+		_bsrc.append(null)
+		_bk.append(0.0)
+		_bwant.append(0.0)
+
+
+## A source that bounces: a lit fire, or a lit window's fill or a kindled lamp.
+static func _is_bounce_src(l: Light3D) -> bool:
+	if _is_fire(l):
+		return true
+	var kind: StringName = l.get_meta(&"light_class", &"")
+	return kind == &"hero_fill" or kind == &"lamp"
+
+
+## Pick the nearest few sources (fires count as nearer than they are), keep the slots of those still wanted, give free
+## slots to new ones, and mark the rest to ease out. `cand` is the budget pass's ranked, in-reach lights.
+func _bounce_pick(cand: Array, keep: int) -> void:
+	var n := mini(LightingQuality.BOUNCE_N[LightingQuality.tier()], _bnc.size())
+	_bwork.clear()
+	if n > 0:
+		for k in mini(cand.size(), keep):
+			var l: Light3D = cand[k][1]
+			if not is_instance_valid(l) or bool(_cut.get(l, false)) or float(cand[k][2]) > LightingQuality.BOUNCE_REACH:
+				continue
+			if l.light_energy < 0.05 or not _is_bounce_src(l):
+				continue
+			_bwork.append(l)
+			if _bwork.size() >= n:
+				break
+	for i in _bnc.size():
+		var s: Variant = _bsrc[i]
+		_bwant[i] = 1.0 if i < n and s != null and is_instance_valid(s) and s in _bwork else 0.0
+	for w: Light3D in _bwork:
+		if w in _bsrc:
+			continue
+		for i in n:
+			if _bk[i] <= 0.001 and (_bsrc[i] == null or _bwant[i] == 0.0):
+				_bsrc[i] = w
+				_bwant[i] = 1.0
+				_bk[i] = 0.0
+				_bounce_setup(i, w)
+				break
+	_bactive = 0
+	for i in _bnc.size():
+		if _bwant[i] > 0.0 or _bk[i] > 0.0:
+			_bactive += 1
+
+
+## Colour, range and place of slot i for its source (energy follows the source every frame in _bounce_ease).
+func _bounce_setup(i: int, src: Light3D) -> void:
+	var l := _bnc[i]
+	var tint := src.light_color
+	if src.has_meta(&"bounce_tint"):
+		tint = src.get_meta(&"bounce_tint")      # a builder may say what its fire lands on (a deeper brown for earth)
+	else:
+		tint = tint.lerp(BOUNCE_COLOR, BOUNCE_MIX)
+	l.light_color = tint
+	var r := 0.0
+	if src is OmniLight3D:
+		r = (src as OmniLight3D).omni_range
+	elif src is SpotLight3D:
+		r = (src as SpotLight3D).spot_range
+	var m := LightPolicy.illum(&"bounce")
+	l.omni_range = maxf(r * m.y, 9.0)
+	l.global_position = src.global_position + Vector3(0.0, -0.4, 0.0)   # from the ground below the flame
+	l.visible = true
+
+
+## Ease each slot's weight and follow its source's energy (at most BOUNCE_N[2] lights a frame; no allocation).
+func _bounce_ease(dt: float) -> void:
+	for i in _bnc.size():
+		var l := _bnc[i]
+		var src: Variant = _bsrc[i]
+		var alive: bool = src != null and is_instance_valid(src) and (src as Light3D).is_inside_tree() and (src as Light3D).visible
+		var want := _bwant[i] if alive else 0.0
+		var k := move_toward(_bk[i], want, BOUNCE_EASE * dt)
+		_bk[i] = k
+		if k <= 0.0 and want <= 0.0:
+			if l.visible:
+				l.visible = false
+				l.light_energy = 0.0
+			_bsrc[i] = null
+			continue
+		if alive:
+			l.global_position = (src as Light3D).global_position + Vector3(0.0, -0.4, 0.0)
+			l.light_energy = (src as Light3D).light_energy * LightPolicy.energy_mult(&"bounce") * k * k * (3.0 - 2.0 * k)
+
+
+## `moon_dir_w` (project shader global): toward the moon in world space, for the characters' moon-side rim. Written only
+## when it moved (every ~1 s). Below the horizon its y is negative and the rim shader turns itself off.
+func _moon_global() -> void:
+	if _moon == null or not is_instance_valid(_moon):
+		_moon = get_tree().root.find_child("Moon", true, false) as DirectionalLight3D
+		if _moon == null:
+			return
+	var d := _moon.global_basis.z
+	if d.distance_squared_to(_moon_last) > 0.00001:
+		_moon_last = d
+		RenderingServer.global_shader_parameter_set(&"moon_dir_w", d)
 
 
 ## The light casting the fire shadow now, or null (perf_watch --fps-log prints it).
