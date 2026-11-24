@@ -77,9 +77,15 @@ var _probe_mat: ShaderMaterial
 var _probe_t := 0.0
 var _probe_busy := false
 var _ev_pos := PackedVector4Array()
-var _ev := [PackedVector4Array(), PackedVector4Array(), PackedVector4Array(), PackedVector4Array()]
+var _ev_a := PackedVector4Array()             ## (four typed arrays: a packed array held in an Array is a copy when read back)
+var _ev_b := PackedVector4Array()
+var _ev_c := PackedVector4Array()
+var _ev_d := PackedVector4Array()
 var _st_pos := PackedVector4Array()
-var _st := [PackedVector4Array(), PackedVector4Array(), PackedVector4Array(), PackedVector4Array()]
+var _st_a := PackedVector4Array()
+var _st_b := PackedVector4Array()
+var _st_c := PackedVector4Array()
+var _st_d := PackedVector4Array()
 var _queue: Array = []                        ## marks waiting for the next step: [pos4, a, b, c, d]
 var _since := [1e9, 1e9, 1e9, 1e9]            ## in-game minutes since each tile last had anything built in it
 var _on := Vector4.ZERO
@@ -178,9 +184,14 @@ func setup(w: Node, d: Node, seed_v: int) -> void:
 			speed = float(a.trim_prefix("--cover-speed="))
 	_ev_pos.resize(MAX_EV)
 	_st_pos.resize(MAX_ST)
-	for k in 4:
-		(_ev[k] as PackedVector4Array).resize(MAX_EV)
-		(_st[k] as PackedVector4Array).resize(MAX_ST)
+	_ev_a.resize(MAX_EV)
+	_ev_b.resize(MAX_EV)
+	_ev_c.resize(MAX_EV)
+	_ev_d.resize(MAX_EV)
+	_st_a.resize(MAX_ST)
+	_st_b.resize(MAX_ST)
+	_st_c.resize(MAX_ST)
+	_st_d.resize(MAX_ST)
 	_publish_static()
 	var host := w.get_parent() if w != null else null
 	if host != null:
@@ -569,8 +580,10 @@ func _step(dt_min: float, cam: Camera3D) -> void:
 	for i in m:
 		var q: Array = _queue[i]
 		_st_pos[i] = q[0]
-		for k in 4:
-			(_st[k] as PackedVector4Array)[i] = q[k + 1]
+		_st_a[i] = q[1]
+		_st_b[i] = q[2]
+		_st_c[i] = q[3]
+		_st_d[i] = q[4]
 	_queue = _queue.slice(m)
 	# which tiles hold anything (a clear night reads nothing in any material)
 	var on := Vector4(1.0 if float(_since[0]) < LINGER[0] else 0.0, 1.0 if float(_since[1]) < LINGER[1] else 0.0,
@@ -583,16 +596,16 @@ func _step(dt_min: float, cam: Camera3D) -> void:
 	mat.set_shader_parameter("wind", WxState.dir)
 	mat.set_shader_parameter("ev_n", n)
 	mat.set_shader_parameter("ev_pos", _ev_pos)
-	mat.set_shader_parameter("ev_a", _ev[0])
-	mat.set_shader_parameter("ev_b", _ev[1])
-	mat.set_shader_parameter("ev_c", _ev[2])
-	mat.set_shader_parameter("ev_d", _ev[3])
+	mat.set_shader_parameter("ev_a", _ev_a)
+	mat.set_shader_parameter("ev_b", _ev_b)
+	mat.set_shader_parameter("ev_c", _ev_c)
+	mat.set_shader_parameter("ev_d", _ev_d)
 	mat.set_shader_parameter("st_n", m)
 	mat.set_shader_parameter("st_pos", _st_pos)
-	mat.set_shader_parameter("st_a", _st[0])
-	mat.set_shader_parameter("st_b", _st[1])
-	mat.set_shader_parameter("st_c", _st[2])
-	mat.set_shader_parameter("st_d", _st[3])
+	mat.set_shader_parameter("st_a", _st_a)
+	mat.set_shader_parameter("st_b", _st_b)
+	mat.set_shader_parameter("st_c", _st_c)
+	mat.set_shader_parameter("st_d", _st_d)
 	mat.set_shader_parameter("wipe", 1.0 if _wipe else 0.0)
 	if _seed_img != null:
 		mat.set_shader_parameter("seed_tex", ImageTexture.create_from_image(_seed_img))
@@ -623,8 +636,10 @@ func _add_event(n: int, c: Vector2, r: float, spread: float, cov: Dictionary, k:
 	if not any:
 		return n
 	_ev_pos[n] = Vector4(c.x, c.y, r, spread)
-	for t in 4:
-		(_ev[t] as PackedVector4Array)[n] = v[t]
+	_ev_a[n] = v[0]
+	_ev_b[n] = v[1]
+	_ev_c[n] = v[2]
+	_ev_d[n] = v[3]
 	return n + 1
 
 
