@@ -310,8 +310,11 @@ func _bars() -> void:
 
 ## A boss rises facing the wanderer (and, for the Abbot, turns to him inside the title's time): BossFrame's old job, kept.
 func _face_boss() -> void:
-	var b := ctx.get("boss") as Enemy
-	if b == null or not is_instance_valid(b) or b._face == null:
+	var bv: Variant = ctx.get("boss")
+	if not is_instance_valid(bv):                    # (a boss freed under its own scene: `as` on a freed object is a SCRIPT ERROR a frame)
+		return
+	var b := bv as Enemy
+	if b == null or b._face == null:
 		return
 	var to := _player.global_position - b.global_position
 	to.y = 0.0
