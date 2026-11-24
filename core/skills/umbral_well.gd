@@ -6,7 +6,6 @@ extends Node3D
 ## `ignite()` (an Ember Lance bursting over it) lights a MAELSTROM: it burns all it holds and
 ## holds a second longer. In group "umbral_well" so the Lance can find it.
 
-const CastFx := preload("res://core/vfx/cast_fx.gd")
 const Afflict := preload("res://core/skills/afflict.gd")
 const CombatState := preload("res://core/skills/combat_state.gd")
 const Combo := preload("res://core/skills/combo.gd")
