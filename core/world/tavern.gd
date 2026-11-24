@@ -28,6 +28,8 @@ var _rng := RandomNumberGenerator.new()
 const Props := preload("res://core/world/realm/site_props.gd")
 const GroundedKit := preload("res://core/world/realm/lore/grounded_kit.gd")
 const Footing := preload("res://core/world/footing.gd")
+const RoomDresser := preload("res://core/world/interiors/room_dresser.gd")
+const RoomSets := preload("res://core/world/interiors/room_sets.gd")
 ## Modelled furniture (tools/blender/props_square.py, art/models/props/): glb file -> [Transform3D], drawn as one
 ## MultiMesh per (file, material set) when the build is done (_place_props). Colliders stay in the kit.
 var _props := {}
@@ -143,8 +145,28 @@ func _build() -> void:
 	_warm_materials()
 	print("SITES Tavern owns %d scatter nodes" % WorldLanes.own(self))   # its candles stand inside its sites
 	_lights(post + Vector3(0, 2.2, -0.5))
+	_dress_room()
 	_patrons()
 	print("TAVERN built: floor %.2f, ground %.2f..%.2f, rejected props %d" % [FY, g.x, g.y, k.rejected])
+
+
+## The taproom's lived-in layer (interiors/room_dresser.gd, the "taproom" set): laid round the hand-placed bar, tables, chairs
+## and hearth. The room is turned so its dresser frame has the hearth wall at the back (local x = world z, local z = -world x), the
+## door in the side wall; hung things go on the west wall only (the south wall holds the door and the windows, the north the bar).
+func _dress_room() -> void:
+	var ctr := Vector3((X0 + X1) * 0.5, FY, (Z0 + Z1) * 0.5)
+	var wr := func(x0: float, z0: float, x1: float, z1: float) -> Rect2:      # a world rect (x0..x1, z0..z1) in the room's frame
+		return Rect2(Vector2(z0 - ctr.z, -(x1 - ctr.x)), Vector2(z1 - z0, x1 - x0))
+	var taken: Array[Rect2] = []
+	taken.append(wr.call(11.0, Z1 - 3.1, 22.5, Z1) as Rect2)               # the bar, its duckboard and the barrels at its end
+	taken.append(wr.call(X1 - 2.6, 27.5, X1, 33.0) as Rect2)               # the hearth and its slab
+	for tc: Vector2 in [Vector2(12.6, 28.9), Vector2(15.2, 29.6), Vector2(20.4, 28.9), Vector2(21.8, 31.8)]:
+		taken.append(wr.call(tc.x - 1.75, tc.y - 1.3, tc.x + 1.75, tc.y + 1.3) as Rect2)
+	RoomDresser.dress(self, {"id": "tavern", "archetype": RoomSets.assigned("tavern"), "origin": ctr, "yaw": -PI * 0.5,
+		"half": Vector2((Z1 - Z0) * 0.5 - T, (X1 - X0) * 0.5 - T), "s": 1.0, "height": H1, "hearth_x": CHIM.get_center().y - ctr.z,
+		"lane": wr.call(DOOR_X - 1.0, Z0, DOOR_X + 1.0, 28.6) as Rect2, "taken": taken, "lit": true,
+		"skip": ["chandelier", "bed"], "mount_walls": ["front"],
+		"candles": func(_p: Vector3) -> void: pass})
 
 
 ## The inn is cut into the foot of a terrace: where the ground east of it stands more than 0.8 m

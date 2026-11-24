@@ -10,6 +10,7 @@ extends RefCounted
 ## spec: id, archetype, origin (world: the room's centre on its floor), yaw, half (Vector2: inner half extents x, z), s (scale),
 ##       height (inner ceiling), door_x / door_w, hearth_x (INF when none), taken (Array[Rect2], room frame), lit (bool),
 ##       candles (Callable(world Vector3): a table's candle cluster; optional).
+## Optional: lane (Rect2: replaces the walk in from the door), skip (logical names left out), mount_walls (the walls that may carry hung things).
 ## Returns {placed: n, lights: n, kinds: [..]}.
 
 const Props := preload("res://core/world/interiors/room_props.gd")
@@ -42,7 +43,7 @@ static func dress(host: Node3D, spec: Dictionary) -> Dictionary:
 	rng.seed = hash(id + "|" + String(spec.archetype))
 	var room := Rect2(-hx + 0.03, -hz + 0.03, hx * 2.0 - 0.06, hz * 2.0 - 0.06)
 	var occ: Array[Rect2] = []
-	occ.append(Rect2(door_x - door_w * 0.5 - 0.3, 0.0, door_w + 0.6, hz))                  # the walk in from the door
+	occ.append(spec.get("lane", Rect2(door_x - door_w * 0.5 - 0.3, 0.0, door_w + 0.6, hz)))      # the walk in from the door
 	if hearth_x != INF:
 		occ.append(Rect2(hearth_x - 1.3, -hz, 2.6, 2.1))                                 # the hearth's apron
 	for r: Rect2 in spec.get("taken", []):
@@ -57,17 +58,17 @@ static func dress(host: Node3D, spec: Dictionary) -> Dictionary:
 			if rng.randf() > float(e.get("p", 1.0)):
 				continue
 			var cat := Props.resolve(String(e.k), rng.randi())
-			if cat.is_empty():
+			if cat.is_empty() or (spec.get("skip", []) as Array).has(String(e.k)):
 				continue
 			var box := Props.aabb(cat)
 			var tries := 0
 			while tries < TRIES:
 				tries += 1
-				var c := _candidate(e, cat, box, rng, hx, hz, hearth_x, placed)
+				var c := _candidate(e, cat, box, rng, hx, hz, hearth_x, placed, spec.get("mount_walls", ["back", "left", "right"]))
 				if c.is_empty():
 					continue
 				var rect: Rect2 = c.rect
-				var is_mount := cat.has("mount") and e.get("rule", "") == "wall"
+				var is_mount: bool = cat.has("mount") and String(e.get("rule", "")) == "wall"
 				if not room.grow(0.02).encloses(rect) and e.get("rule", "") != "on":
 					continue
 				if e.get("rule", "") == "on":
@@ -92,6 +93,14 @@ static func dress(host: Node3D, spec: Dictionary) -> Dictionary:
 					occ.append(rect)
 				break
 	return _commit(host, spec, s, height, lit, placed)
+
+
+## The floor rect of a model already placed by hand in the room's frame (`xs`: its x stretch): what `taken` is made of.
+static func footprint(file: String, x: float, z: float, yaw: float, xs := 1.0) -> Rect2:
+	var box := Props.aabb({"file": file})
+	box.position.x *= xs
+	box.size.x *= xs
+	return _rect(box, yaw, Vector2(x, z))
 
 
 static func _count(e: Dictionary, rng: RandomNumberGenerator) -> int:
@@ -138,7 +147,7 @@ static func _rect(box: AABB, yaw: float, pos: Vector2, tipped := false) -> Rect2
 
 
 ## One candidate placement for an item by its rule: {pos, yaw, y, rect} or {} when the rule has nowhere to put it.
-static func _candidate(e: Dictionary, cat: Dictionary, box: AABB, rng: RandomNumberGenerator, hx: float, hz: float, hearth_x: float, placed: Array[Dictionary]) -> Dictionary:
+static func _candidate(e: Dictionary, cat: Dictionary, box: AABB, rng: RandomNumberGenerator, hx: float, hz: float, hearth_x: float, placed: Array[Dictionary], mount_walls: Array) -> Dictionary:
 	var rule := String(e.get("rule", "scatter"))
 	var tipped: bool = cat.get("tipped", false)
 	var y := float(cat.get("dy", 0.0)) + float(cat.get("mount", 0.0))
@@ -150,9 +159,11 @@ static func _candidate(e: Dictionary, cat: Dictionary, box: AABB, rng: RandomNum
 		"wall":
 			var wall := String(e.get("wall", "any"))
 			if wall == "any":
-				wall = ["back", "left", "right", "front"][rng.randi() % (3 if cat.has("mount") else 4)]
-			if cat.has("mount") and wall == "front":
-				return {}                                       # the front wall has the door and the windows
+				wall = ["back", "left", "right", "front"][rng.randi() % 4]
+			if cat.has("mount") and not mount_walls.has(wall):
+				if mount_walls.is_empty():
+					return {}
+				wall = String(mount_walls[rng.randi() % mount_walls.size()])      # the door's and the windows' walls carry nothing hung
 			yaw = float(FACE[wall]) + (PI if cat.get("plus", false) else 0.0) + float(e.get("yaw", 0.0))
 			var r0 := _rect(box, yaw, Vector2.ZERO, tipped)
 			var f := float(e.get("at", rng.randf()))
