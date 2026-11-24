@@ -6,18 +6,20 @@ render_mode cull_disabled, diffuse_burley, specular_disabled, world_vertex_coord
 // bends the top of each card away as something walks through, so grass parts rather than clips.
 
 global uniform vec3 push_pos;
+#include "res://core/weather/wind.gdshaderinc"
+#include "res://core/world/reactive/trample.gdshaderinc"
 
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic;
 uniform vec3 tint : source_color = vec3(1.0);
 uniform float alpha_cut = 0.45;
-uniform float wind_strength = 0.18;
+uniform float wind_amp = 0.18;
 uniform float wind_speed = 1.3;
-uniform vec2 wind_dir = vec2(0.8, 0.6);
 uniform float wave_length = 7.0;       // metres between wind-wave crests sweeping the field
 uniform float wave_speed = 2.6;        // metres/second the wave travels along wind_dir
 uniform float wave_amount = 0.55;      // 0..1: how much sway is the big coordinated wave vs. local jitter
 uniform float push_radius = 1.6;
 uniform float push_strength = 0.85;
+uniform float trample_lean = 0.6;      // metres a card's top leans along the trodden way where the trample field says so (core/world/reactive)
 uniform float backlight = 0.45;
 uniform float rim_strength = 0.15;
 uniform vec3 rim_color = vec3(0.45, 0.75, 1.0);
@@ -39,18 +41,26 @@ void vertex() {
 	float sway = (1.0 - UV.y);
 	sway *= sway;
 	wpos = VERTEX;
-	vec2 wind_n = normalize(wind_dir);
+	vec2 wind_n = wx_dir();
+	float amp = wx_amp();
+	float tg = wx_clock(TIME);
 
 	// Coordinated wave: every blade shares the same travelling crest, so gusts read as moving
 	// bands crossing the field instead of blades twitching independently.
 	float along = dot(wpos.xz, wind_n);
-	float wave = sin((along - TIME * wave_speed) * TAU / wave_length);
+	float wave = sin((along - tg) * TAU / wave_length);
 	// Local jitter keeps texture inside a gust so it doesn't look like a single rigid sheet.
 	float phase = dot(wpos.xz, vec2(0.21, 0.17));
-	float gust = sin(TIME * wind_speed + phase) * 0.7 + sin(TIME * wind_speed * 2.3 + phase * 1.7) * 0.3;
+	float tw = tg * (wind_speed / max(wave_speed, 0.01));
+	float gust = sin(tw + phase) * 0.7 + sin(tw * 2.3 + phase * 1.7) * 0.3;
 	float blend = mix(gust, wave, wave_amount);
-	vec3 offset = vec3(wind_dir.x, 0.0, wind_dir.y) * blend * wind_strength * sway;
-	vwind = smoothstep(0.15, 0.95, blend) * sway * clamp(wind_strength * 6.0, 0.0, 1.4);
+	vec3 offset = vec3(wind_n.x, 0.0, wind_n.y) * blend * wind_amp * amp * sway;
+	vwind = smoothstep(0.15, 0.95, blend) * sway * clamp(wind_amp * amp * 6.0, 0.0, 1.8);
+	if (wx_shear > 0.001) {
+		float crest = smoothstep(0.3, 1.0, sin((along - tg * 1.6) * 0.04 + 1.0));
+		offset += (vec3(wind_n.x, -0.12, wind_n.y) * crest * 1.1 + vec3(wind_n.x, 0.0, wind_n.y) * 0.25) * wx_shear * sway;
+		vwind = clamp(vwind + crest * wx_shear * sway, 0.0, 1.9);
+	}
 
 	// Push grass aside around push_pos (the player's feet), falling off to nothing at push_radius.
 	vec2 to_blade = wpos.xz - push_pos.xz;
@@ -59,6 +69,10 @@ void vertex() {
 		float fall = pow(1.0 - dist / push_radius, 2.0);
 		offset += vec3(to_blade.x, 0.0, to_blade.y) / dist * fall * push_strength * sway;
 	}
+
+	// the trample field: where something walked a moment ago the grass still leans away and lies a little flatter, then springs back
+	vec3 tr = trample_at(wpos.xz, CAMERA_POSITION_WORLD);
+	offset += vec3(tr.x * trample_lean, -tr.z * 0.3, tr.y * trample_lean) * sway;
 
 	VERTEX += offset;
 }

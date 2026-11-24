@@ -1,0 +1,28 @@
+{
+ "id": "region_fen",
+ "title": "The Fen",
+ "key": "F#",
+ "mode": "aeolian",
+ "bpm": 50,
+ "beats_per_bar": 4,
+ "bars": 28,
+ "bar_sec": 4.8,
+ "seconds": 134.4,
+ "loop": false,
+ "role": "region",
+ "stems": {
+  "main": "region"
+ },
+ "notes": 45,
+ "files": {
+  "main": "main.ogg"
+ },
+ "master": {
+  "lufs_before": -25.57,
+  "gain_db": -5.43,
+  "lufs_after": -31.0,
+  "max_reduction_db": -0.0,
+  "peak_db": -15.32
+ },
+ "missing": []
+}

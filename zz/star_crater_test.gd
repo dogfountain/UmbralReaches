@@ -50,7 +50,7 @@ func _run() -> void:
 	var top: Vector3 = marker.get_meta("top")
 	var floor_y: float = marker.get_meta("floor")
 	# the glass floor holds a ray at the centre-ish of the bowl
-	var h := sp.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(172.0, 40.0, 148.0), Vector3(172.0, -10.0, 148.0), Layers.WORLD))
+	var h := sp.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(261.0, 40.0, 204.5), Vector3(261.0, -10.0, 204.5), Layers.WORLD))
 	_check(not h.is_empty() and (h.collider as Node).name == "GlassBody", "the glass floor is solid at (172,148)")
 	# the ridge: plates (by body) sorted by the height of their walking face
 	var plates: Array = []
@@ -84,7 +84,7 @@ func _run() -> void:
 	var q: Dictionary = Quest.STAR_LAMP
 	_check(Cast.CAST.has(String(q.giver)) or Cast.OUTPOSTS.has(String(q.giver)), "the giver %s exists" % q.giver)
 	var visit: Dictionary = q.steps[0]
-	_check((visit.at as Vector2).distance_to(Vector2(178.0, 146.0)) < 4.0, "the visit point is the crater")
+	_check((visit.at as Vector2).distance_to(Vector2(267.0, 202.5)) < 4.0, "the visit point is the crater")
 	var pk: Dictionary = Quest.STAR_BOOK
 	var near: Vector2 = pk.near
 	var g := sp.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(near.x, 40.0, near.y), Vector3(near.x, -10.0, near.y), Layers.WORLD))

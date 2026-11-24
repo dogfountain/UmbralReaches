@@ -59,7 +59,7 @@ func _process(delta: float) -> void:
 		if (h as Node3D).global_position.distance_to(p.global_position) < 10.0:
 			_say("post", "A hitching post. Horses are sold here for grave ash. A horse gallops half as fast again as you sprint, and {mount} calls yours wherever you stand.")
 			break
-	if owned.is_empty() and Travel.count("grave_ash") >= 40 and p.global_position.distance_to(Vector3(0.0, 0.0, 33.0)) > 160.0:
+	if owned.is_empty() and Travel.count("grave_ash") >= 40 and p.global_position.distance_to(Vector3(0.0, 0.0, 33.0)) > 240.0:
 		_say("far", "A long way from home. A horse would carry this road for you: the stables of Hearthward, the moor, the pits and the mere sell them.")
 	if not bool((Travel.story.get("flags", {}) as Dictionary).get("met_keep", false)) and p.global_position.distance_to(Vector3(17.6, 0.2, 22.4)) < 7.0:
 		_say("keg", "The Kindled Keg's lamps are the only warm windows on the green. The keep is behind the bar: {interact} to speak.")

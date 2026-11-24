@@ -2,7 +2,7 @@ extends Node
 ## A GRADE THAT KNOWS WHERE IT IS (subtle). The night's colour grade (world/post/grade.gdshader) is one tint for the whole Realm; this
 ## eases three of its terms (the shadow tint, the mid tint and the saturation) toward a small offset by the biome of the region the
 ## wanderer stands in (RealmLayout.region_at, twice a second, eased at 0.5 per second so a walk from the heath into the wood is
-## a minute-long drift, never a change): the old forest a deeper green-teal shade, the fen a teal-blue and a little paler, ruins cooler and
+## a minute-long drift, never a change): the old forest an amethyst-teal shade (saturations raised 24 Nov: jewel colour, the value crush untouched), the fen a teal-blue and a little paler, ruins cooler and
 ## stonier, the ash and the foundry warmer and greyer, the crags colder, the glade a touch more alive. The last tenth of the night warms
 ## the mid tint a little toward the grey before morning. Never brighter: the shadow tint's value is not raised, only its hue.
 ## Cost: three uniform writes ten times a second while it is easing, none when it has arrived. Settings.night_life off eases back to the base.
@@ -11,18 +11,19 @@ const Reg := preload("res://core/world/night_life/night_registry.gd")
 
 ## biome -> [shadow tint, mid tint, saturation]
 const BIOME := {
-	"oldforest": [Vector3(0.02, 0.055, 0.19), Vector3(0.20, 0.40, 0.92), 1.38],
-	"fen": [Vector3(0.02, 0.05, 0.17), Vector3(0.17, 0.40, 0.80), 1.30],
-	"ruin": [Vector3(0.04, 0.04, 0.21), Vector3(0.26, 0.32, 0.96), 1.36],
-	"ash": [Vector3(0.05, 0.04, 0.17), Vector3(0.34, 0.33, 0.78), 1.24],
-	"crag": [Vector3(0.02, 0.04, 0.23), Vector3(0.22, 0.37, 1.0), 1.36],
-	"glade": [Vector3(0.02, 0.05, 0.21), Vector3(0.20, 0.40, 1.0), 1.5],
+	"oldforest": [Vector3(0.06, 0.04, 0.22), Vector3(0.24, 0.36, 0.96), 1.7],      # amethyst-teal shade
+	"fen": [Vector3(0.0, 0.07, 0.19), Vector3(0.12, 0.44, 0.84), 1.7],             # deep teal
+	"ruin": [Vector3(0.04, 0.04, 0.24), Vector3(0.26, 0.32, 1.0), 1.55],
+	"ash": [Vector3(0.09, 0.03, 0.17), Vector3(0.4, 0.3, 0.8), 1.5],               # ember and violet-black, not grey
+	"crag": [Vector3(0.02, 0.04, 0.25), Vector3(0.22, 0.37, 1.0), 1.6],
+	"glade": [Vector3(0.0, 0.07, 0.21), Vector3(0.14, 0.46, 1.0), 1.85],
+	"heath": [Vector3(0.05, 0.03, 0.22), Vector3(0.26, 0.34, 1.0), 1.7],           # violet moor and downs
 }
 
 var _mat: ShaderMaterial
 var _base_shadow := Vector3(0.02, 0.04, 0.22)
 var _base_mid := Vector3(0.22, 0.36, 1.0)
-var _base_sat := 1.42
+var _base_sat := 1.55
 var _shadow := Vector3.ZERO
 var _mid := Vector3.ZERO
 var _sat := 0.0

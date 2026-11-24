@@ -10,7 +10,7 @@ extends RefCounted
 
 const WK := preload("res://core/world/realm/wonders/r39/wonder_kit.gd")
 const Land := preload("res://core/world/realm/realm_land.gd")
-const TOWNS := [[Vector2(6.0, 38.0), 36.0], [Vector2(-311.0, 281.0), 32.0], [Vector2(-160.0, 300.0), 36.0], [Vector2(324.5, 53.5), 42.0], [Vector2(-205.0, 66.0), 28.0]]
+const TOWNS := [[Vector2(6.0, 38.0), 36.0], [Vector2(-469.0, 415.5), 32.0], [Vector2(-233.0, 429.5), 36.0], [Vector2(483.75, 64.75), 42.0], [Vector2(-205.0, 66.0), 28.0]]
 
 
 static func build(root: Node) -> void:

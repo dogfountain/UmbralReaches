@@ -10,7 +10,7 @@ var _tick := 0.0
 func setup(radius: float, life: float) -> void:
 	_r = radius
 	_life = life
-	SpellFx.disc(global_position, radius, 0, SpellFx.VIOLET * 0.7, SpellFx.VIOLET_HOT * 0.6, life)
+	WakeFx.open(global_position, radius, life)
 
 
 func _physics_process(delta: float) -> void:
@@ -18,6 +18,7 @@ func _physics_process(delta: float) -> void:
 	_tick -= delta
 	if _tick <= 0.0:
 		_tick = 1.0
+		WakeFx.tick(global_position, _r)
 		var space := get_world_3d().direct_space_state
 		for node in get_tree().get_nodes_in_group(Groups.ENEMY):
 			var e := node as Enemy

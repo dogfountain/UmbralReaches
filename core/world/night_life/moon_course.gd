@@ -113,7 +113,7 @@ func _apply() -> void:
 	moon.light_energy = Atmosphere.MOON_ENERGY * veil * Reg.moon_gain * Reg.arena_dim * Reg.weather_dim * lerpf(1.0, 0.1, e)
 	_last = moon.light_energy
 	moon.light_color = col.lerp(COPPER, e)
-	moon.light_volumetric_fog_energy = Atmosphere.MOON_FOG * lerpf(1.0, 0.2, e)
+	moon.light_volumetric_fog_energy = LightingQuality.moon_fog(Atmosphere.MOON_FOG) * lerpf(1.0, 0.2, e)
 	if fill != null and is_instance_valid(fill):
 		var fb := deg_to_rad(bearing + 180.0)
 		var fe := deg_to_rad(Atmosphere.FILL_ELEVATION)
@@ -160,7 +160,7 @@ func _restore() -> void:
 	moon.global_basis = Basis.looking_at(-to_moon, Vector3.UP)
 	moon.light_energy = Atmosphere.MOON_ENERGY
 	moon.light_color = Atmosphere.MOON_COLOR
-	moon.light_volumetric_fog_energy = Atmosphere.MOON_FOG
+	moon.light_volumetric_fog_energy = LightingQuality.moon_fog(Atmosphere.MOON_FOG)
 	if fill != null and is_instance_valid(fill):
 		fill.light_energy = Atmosphere.FILL_ENERGY
 	if _sky_dim != 1.0:

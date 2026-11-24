@@ -2,6 +2,10 @@ class_name SkillLance
 extends Skill
 ## Ember Lance: hold to charge, release to throw. Damage, blast and speed scale with charge;
 ## a full charge pierces every body on its line and only bursts on the world.
+## Look (the real-FX redesign, 24 Nov): element EMBER, built by core/vfx/real/skills/lance_fx.gd (the held charge, the snap at full,
+## the release, the ember trail, the solar blast and its scorch). Damage, timing and hit areas are this file and MagicBolt's.
+
+const ELEMENT := RealPalette.EMBER
 
 
 func _init() -> void:

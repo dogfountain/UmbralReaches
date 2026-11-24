@@ -9,6 +9,7 @@ extends Node
 ##   eclipse  the totality hushes the ambience (insects, small life) and the music steps back: the mix's own darkness
 ## Distance attenuation and occlusion live in Sfx (a ray per one-shot, core/audio/occlusion.gd). No class_name.
 
+const Priorities := preload("res://core/audio/mix_priorities.gd")
 const BUS_UI := &"UI"
 const ATTACK_DB_S := 36.0              ## how fast a duck bites (dB per second)
 
@@ -81,6 +82,14 @@ func duck_ambience(db: float, hold := 3.0, release := 2.0) -> void:
 func stinger(db_music := -10.0, db_amb := -6.0, hold := 3.0, release := 2.5) -> void:
 	_request("Music", db_music, hold, release)
 	_request("Ambience", db_amb, hold, release)
+
+
+## One of mix_priorities.gd's kinds (dialogue, boss_stinger, stinger, combat, menu): everything beneath it steps down by the table's dB.
+func priority(kind: String) -> void:
+	var d: Dictionary = Priorities.ducks(kind)
+	for bus: String in d:
+		var r: Array = d[bus]
+		_request(bus, float(r[0]), float(r[1]), float(r[2]))
 
 
 func _request(bus: String, db: float, hold: float, release: float) -> void:

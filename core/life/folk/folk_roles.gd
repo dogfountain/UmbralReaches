@@ -17,6 +17,7 @@ extends RefCounted
 ## anyone passing, the eclipse (a look up, a hand to the chest), and the alarm (everyone runs for the Keg). Static.
 const Cast := preload("res://core/life/village/village_cast.gd")
 const More := preload("res://core/life/folk/folk_more.gd")
+const Trades := preload("res://core/life/folk/folk_trades.gd")          ## the settlements' routines, reactions and trades (docs/world_aaa/settlements.md)
 
 const GREEN := Vector2(0.0, 33.0)          ## the green round the spawn brazier
 const RING := 4.3                          ## the children's ring
@@ -48,6 +49,8 @@ static func tick(a: Variant, dt: float) -> void:
 		a.act = "eclipse"
 		a.face = float(ctx.get("moon_yaw", 0.0))
 		return
+	if Trades.routine(a, dt):                    # the night clock's hours (work / gather / sleep) and the foe's reactions
+		return
 	match String(a.role):
 		"sweeper":
 			_sweeper(a)
@@ -72,11 +75,15 @@ static func tick(a: Variant, dt: float) -> void:
 			More.tick(a, dt)
 		"kid":
 			pass                                     # the game moves the children (Roles.game, run by the stage)
+		_:
+			Trades.tick(a, dt)                       # trader, stroller, romp, washer, kneeler (folk_trades.gd)
 
 
 ## Everyone runs for the Keg's door when the alarm is up (the Gloom tide); the stage hides whoever arrives.
 static func _flee(a: Variant) -> void:
 	var door: Vector2 = node_pos("keg_in", Vector2(17.6, 23.6))
+	if String(a.data.get("group", "h")) != "h":          # a town's people run for their own door, not Hearthward's Keg
+		door = a.data.get("door", a.data.get("home", door))
 	a.goal = door
 	a.has_goal = true
 	a.speed = 3.4
@@ -103,6 +110,7 @@ static func _social(a: Variant, dt: float) -> void:
 			var chance := 0.3 + 0.65 * float(ctx.get("regard", 0.0))
 			if randf() < chance:
 				a.start_wave()
+				Trades.greet(a)                   # a word of babble with the wave
 			else:
 				a.wave_cd = 20.0
 	if float(a.nod_t) <= 0.0:

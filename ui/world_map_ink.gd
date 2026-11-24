@@ -6,7 +6,7 @@ var data: Dictionary
 var cinzel: Font
 var serif: Font
 const K := 2.6
-const O := Vector2(-420.0, -214.0)
+const O := Vector2(-630.0, -300.0)
 const INK := Color(0.19, 0.12, 0.075)
 const PAPER := Color(0.88, 0.8, 0.62)
 const LEAF := Color(0.40, 0.50, 0.26, 0.85)
@@ -227,7 +227,7 @@ func _places() -> void:
 	# the spire, the keep on the summit, the oak, the well, the furnace
 	_tower(_w(RealmLayout.SPIRE_C), 1.3)
 	_tower(_w(Vector2(0.0, -104.0) + Endgame.O2), 1.9)            # (the far north-east: Endgame)
-	var oak := _w(Vector2(-70.0, 206.0))
+	var oak := _w(RealmLayout.OAK_C)
 	for k in 5:
 		var lobe := oak + Vector2.from_angle(TAU * k / 5.0) * 7.0 * K
 		draw_circle(lobe, 5.5 * K, LEAF)
@@ -238,7 +238,7 @@ func _places() -> void:
 	var wc := _w(RealmLayout.WELL_C)
 	draw_arc(wc, RealmLayout.WELL_R * K, 0.0, TAU, 48, Color(INK, 0.85), 1.6, true)
 	draw_arc(wc, (RealmLayout.WELL_R + 3.0) * K, 0.0, TAU, 48, Color(INK, 0.4), 1.0, true)
-	var fc := _w(Vector2(135.0, -105.0))
+	var fc := _w(Vector2(202.5, -174.0))
 	draw_rect(Rect2(fc.x - 12, fc.y - 7, 24, 14), Color(0.92, 0.84, 0.68))
 	draw_rect(Rect2(fc.x - 12, fc.y - 7, 24, 14), INK, false, 1.8)
 	draw_rect(Rect2(fc.x + 4, fc.y - 20, 5, 14), INK)
@@ -246,14 +246,14 @@ func _places() -> void:
 	# the Waiting Field: ranks of crosses, and the mausoleum at its head
 	for ix in 5:
 		for iz in 3:
-			_cross(_w(Vector2(-26.0 + ix * 7.0, 114.0 + iz * 7.0)), 0.9)
-	_ruin(_w(Vector2(0.0, 147.0)), 0.7)
+			_cross(_w(Vector2(-63.0 + ix * 7.0, 173.0 + iz * 7.0)), 0.9)
+	_ruin(_w(Vector2(-37.0, 206.0)), 0.7)
 	# the quarry's terraces
-	var qc := _w(Vector2(-128.0, -84.0))
+	var qc := _w(Vector2(-191.5, -152.5))
 	for k in 4:
 		draw_arc(qc, (7.0 + k * 5.0) * K, PI * 0.12, PI * 0.88, 16, Color(INK, 0.85), 1.5, true)
 	# the empty plinth in the old valley: a stepped block, his two feet still on it
-	var pl := Vector2(-214.0, -104.0)
+	var pl := Vector2(-321.0, -172.5)
 	for sz: float in [15.0, 10.0]:
 		var pr := Rect2(_w(pl - Vector2(sz, sz)), Vector2(sz, sz) * 2.0 * K)
 		draw_rect(pr, Color(0.78, 0.7, 0.54, 0.9))
@@ -263,7 +263,7 @@ func _places() -> void:
 		draw_rect(foot, Color(0.62, 0.55, 0.42))
 		draw_rect(foot, INK, false, 1.4)
 	# the siege lines: two rings of earthwork round the fallen Hierarch, face up, the engines and the tower on the north
-	var hdc := Vector2(-206.0, 148.0)
+	var hdc := Vector2(-309.0, 205.5)
 	var sc := _w(hdc)
 	_dashed_arc(sc, 36.0 * K, 4.0, 4.0)
 	var bd := Vector2(0.2, 0.98).normalized()
@@ -280,18 +280,18 @@ func _places() -> void:
 	draw_polyline(arm, INK, 3.2, true)
 	draw_circle(sc, 20.0 * K * 0.6, Color(0.78, 0.7, 0.54))
 	draw_arc(sc, 20.0 * K * 0.6, 0.0, TAU, 14, INK, 1.6, true)
-	_tower(_w(Vector2(-172.0, 128.0)), 1.0)
+	_tower(_w(Vector2(-275.0, 185.5)), 1.0)
 	# the salt pans (evaporation beds: a pale wash, ruled) and a derrick beside them
 	for ix in 3:
 		for iz in 2:
-			var pr := Rect2(_w(Vector2(212.0 + ix * 14.0, 156.0 + iz * 11.0)), Vector2(11.0, 8.0) * K * 0.9)
+			var pr := Rect2(_w(Vector2(318.0 + ix * 14.0, 223.5 + iz * 11.0)), Vector2(11.0, 8.0) * K * 0.9)
 			draw_rect(pr, Color(0.86, 0.82, 0.68, 0.4))
 			for ry in 3:
 				var yy := pr.position.y + pr.size.y * (ry + 1) / 4.0
 				draw_line(Vector2(pr.position.x + 2.0, yy), Vector2(pr.end.x - 2.0, yy), Color(INK, 0.4), 1.0)
 			draw_rect(pr, Color(INK, 0.9), false, 1.6)
 	# the derrick: a tall lattice tower with braces, a crown block and a base, clear of the pans and the pin beside them
-	var dp := _w(Vector2(252.0, 170.0))
+	var dp := _w(Vector2(358.0, 237.5))
 	draw_polyline(PackedVector2Array([dp + Vector2(-10, 12), dp + Vector2(-3, -22), dp + Vector2(3, -22), dp + Vector2(10, 12)]), INK, 1.8, true)
 	for by in [-12.0, -2.0, 7.0]:
 		var hw: float = 3.0 + (by + 22.0) * 0.2
@@ -331,9 +331,9 @@ func _letter(font: Font, s: String, c: Vector2, size: int, col: Color, spacing: 
 ## Region names are lettered live by ui/world_map_labels.gd; only the marginal ones are inked here.
 func _letters() -> void:
 	# a few marginal names in the book hand
-	_along(Vector2(-231.0, 97.0), Vector2(-224.0, 87.0), "the Sorrow")
-	_along(Vector2(-155.0, 184.0), Vector2(-155.0, 118.0), "the March Wall", 27)
-	_along(Vector2(155.0, 184.0), Vector2(155.0, 118.0), "the March Wall", 27)
+	_along(Vector2(-346.5, 129.0), Vector2(-336.0, 114.0), "the Sorrow")
+	_along(Vector2(-232.5, 259.5), Vector2(-232.5, 160.5), "the March Wall", 27)
+	_along(Vector2(232.5, 259.5), Vector2(232.5, 160.5), "the March Wall", 27)
 
 func _along(a: Vector2, b: Vector2, text: String, size := 34) -> void:
 	var d := b - a

@@ -10,8 +10,11 @@ extends RefCounted
 ## mountain still stands behind the summit. RealmLayout's own anchors (SUMMIT, SUMMIT_DAIS, SUMMIT_WARD, CROSSING_FOOT,
 ## OSSUARY_OLD, the summit raid, the rift and summit regions) are already where the endgame stands now.
 
-const O := Vector3(310.0, 0.0, 0.0)
-const O2 := Vector2(310.0, 0.0)
+## (24 Nov, the 1.5x spread: docs/world_aaa/basis.md) 310 -> 464: the endgame moves out whole with the Realm (its postern on
+## Lastlight's side lands 5 m from the pure spread of where it stood; x only, a whole number of the land's 2 m cells, so
+## borrow() and back_x() still read the baked chasm exactly). Its builders' own coordinates do not change.
+const O := Vector3(464.0, 0.0, 0.0)
+const O2 := Vector2(464.0, 0.0)
 
 
 ## A point in the builders' own (old, chasm-on-x-0) coordinates, where it stands in the world.

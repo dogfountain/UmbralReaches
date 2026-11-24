@@ -12,6 +12,7 @@ var land := Vector3.ZERO
 var time := 0.4
 var done: Callable
 var _t := 0.0
+var _dust := 0.0               ## dust off the floor behind the foe every 0.2 s (TetherFx.drag)
 var _was_physics := true
 
 
@@ -42,6 +43,10 @@ func _physics_process(delta: float) -> void:
 		_release(true)                                       # the light will not take it
 		return
 	foe.global_position = p
+	_dust -= delta
+	if _dust <= 0.0 and u < 1.0:
+		_dust = 0.2
+		TetherFx.drag(p)
 	if u >= 1.0:
 		_release(true)
 

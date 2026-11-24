@@ -17,39 +17,39 @@ const MARCH_BOUNDS := Rect2(-260.0, -150.0, 520.0, 390.0)    ## the Marches' Rea
 ## the far corners 4 (the Greyfell, the Bellfall, the Thousand Cairns). Tiers.REGION_BASE keeps the same numbers.
 const REGIONS := [
 	# --- the West Reach (beyond the Sorrow) ---------------------------------------------------------------
-	{"id": "greyfell", "name": "The Greyfell", "rect": Rect2(-370, -150, 110, 100), "blobs": [{"c": Vector2(-272, -66), "r": 16.0}], "biome": "crag", "tier": 4,
+	{"id": "greyfell", "name": "The Greyfell", "rect": Rect2(-555.0, -241.5, 165.0, 150.0), "blobs": [{"c": Vector2(-408.0, -115.5), "r": 24.0}], "biome": "crag", "tier": 4,
 		"purpose": "a high grey fell at the Crowns' west corner; the Order's Broken Keep on its crag, a garrison that never stood down",
 		"lore": "The Order's last keep in the west watched the pass for a sky that never came. Its garrison still keeps the watch."},
-	{"id": "lanternwood", "name": "The Lanternwood", "rect": Rect2(-370, -50, 110, 118), "biome": "oldforest", "tier": 3,
+	{"id": "lanternwood", "name": "The Lanternwood", "rect": Rect2(-555.0, -91.5, 165.0, 177.0), "biome": "oldforest", "tier": 3,
 		"purpose": "a deep old wood where cold fungus lights the ground blue; wisps, a ring of giant caps, the road's last milestone",
 		"lore": "Nothing burns in the Lanternwood and nothing needs to. The light grows out of the dead."},
-	{"id": "kingsbarrows", "name": "The Kings' Barrows", "rect": Rect2(-370, 68, 110, 168), "biome": "heath", "tier": 3,
+	{"id": "kingsbarrows", "name": "The Kings' Barrows", "rect": Rect2(-555.0, 85.5, 165.0, 252.0), "biome": "heath", "tier": 3,
 		"purpose": "a long heather ridge of great barrows and a stone row; the King's Barrow is open",
 		"lore": "Before the Order, before the Rooted, kings were laid on this ridge with their faces to the west. One door stands open."},
-	{"id": "reedmere", "name": "The Reedmere", "rect": Rect2(-370, 236, 150, 162), "biome": "fen", "tier": 3,
+	{"id": "reedmere", "name": "The Reedmere", "rect": Rect2(-555.0, 337.5, 225.0, 243.0), "biome": "fen", "tier": 3,
 		"purpose": "where the Sorrow spreads into reed meres; Reedholm's stilt-houses and the heron fishers",
 		"lore": "The Sorrow loses its banks here and forgets it was a river. The Reedholm folk fish it by lamp."},
 	# --- the Deep South (below the downs' scarp) -----------------------------------------------------------
-	{"id": "fallow", "name": "Fallowmere", "rect": Rect2(-220, 240, 128, 158), "biome": "meadow", "tier": 2,
+	{"id": "fallow", "name": "Fallowmere", "rect": Rect2(-330.0, 343.5, 192.0, 237.0), "biome": "meadow", "tier": 2,
 		"purpose": "a farming hamlet in the low fields: the tithe barn, the fold, hedged strips gone to seed",
 		"lore": "Fallowmere grew the Order's bread. Half its fields are fallow now, and the other half are graves."},
-	{"id": "arches", "name": "The Long Arches", "rect": Rect2(-92, 240, 184, 158), "biome": "heath", "tier": 3,
+	{"id": "arches", "name": "The Long Arches", "rect": Rect2(-138.0, 343.5, 276.0, 237.0), "biome": "heath", "tier": 3,
 		"purpose": "the Order's great aqueduct striding across a dry valley; its castellum and the broken span",
 		"lore": "The Order carried the Crowns' snow south to the fields on a road of arches. The water stopped when the sky did."},
-	{"id": "southwood", "name": "The Southwood", "rect": Rect2(92, 240, 170, 158), "biome": "oldforest", "tier": 3,
+	{"id": "southwood", "name": "The Southwood", "rect": Rect2(138.0, 343.5, 255.0, 237.0), "biome": "oldforest", "tier": 3,
 		"purpose": "a dark wood of hollies and oaks; the charcoal burners' ruin, the witch's hollow, the things that hunt it",
 		"lore": "The charcoal burners stayed when the town went north. Their stacks still smoke on nights without wind."},
 	# --- the East Reach (beyond the Pans and the Anchorholds) ----------------------------------------------
-	{"id": "bellfall", "name": "The Bellfall", "rect": Rect2(306, 84, 64, 38), "biome": "crag", "tier": 3,
+	{"id": "bellfall", "name": "The Bellfall", "rect": Rect2(459.0, 109.5, 96.0, 57.0), "biome": "crag", "tier": 3,
 		"purpose": "a crater in the fields under Lastlight's south wall where the eighth bell came down: the bell, cracked, half sunk in scorched rock (the Crowns' east corner is the Stair's: Endgame)",
 		"lore": "The Founder cast seven bells for the Stair. The eighth was cast in the sky, and the sky let it fall."},
-	{"id": "lastlight", "name": "Lastlight", "rect": Rect2(260, -40, 110, 136), "biome": "meadow", "tier": 2,
+	{"id": "lastlight", "name": "Lastlight", "rect": Rect2(390.0, -76.5, 165.0, 204.0), "biome": "meadow", "tier": 2,
 		"purpose": "the walled waystation at the road's east end: a gate that stays shut, an inn, a watch, travellers",
 		"lore": "The last lamp the pilgrims saw before the road turned to the mountain. Lastlight still lights it."},
-	{"id": "nave", "name": "The Drowned Nave", "rect": Rect2(260, 96, 110, 138), "biome": "fen", "tier": 3,
+	{"id": "nave", "name": "The Drowned Nave", "rect": Rect2(390.0, 127.5, 165.0, 207.0), "biome": "fen", "tier": 3,
 		"purpose": "a cathedral the Order never finished, its nave flooded to the knee; moon shafts through the broken vault",
 		"lore": "They built the nave first and the floor last. The water came in before the floor did."},
-	{"id": "cairns", "name": "The Thousand Cairns", "rect": Rect2(260, 234, 110, 164), "biome": "heath", "tier": 4,
+	{"id": "cairns", "name": "The Thousand Cairns", "rect": Rect2(390.0, 334.5, 165.0, 246.0), "biome": "heath", "tier": 4,
 		"purpose": "a high windy heath of cairns, one for every pilgrim who turned back; the Cairn Tower at its crown",
 		"lore": "Every stone is a pilgrim who turned for home. Nobody has counted them, and nobody should."},
 ]
@@ -61,88 +61,88 @@ const IDS := ["greyfell", "lanternwood", "kingsbarrows", "reedmere", "fallow", "
 ## metres; a region agent edits only its own regions' entries.
 const SLOTS := {
 	"greyfell": [
-		{"kind": "fire", "at": Vector2(-310, -66), "note": "fell_track's head, under the keep's crag"},
-		{"kind": "poi", "at": Vector2(-318, -108), "note": "the Broken Keep on its crag"},
-		{"kind": "poi", "at": Vector2(-281, -122), "note": "the fell shrine under the Crowns"},
-		{"kind": "camp", "at": Vector2(-337, -101), "note": "the keep's west bailey (on its terrace)"},
-		{"kind": "camp", "at": Vector2(-288, -98), "note": "the scree east of the crag"}],
+		{"kind": "fire", "at": Vector2(-465.0, -115.5), "note": "fell_track's head, under the keep's crag"},
+		{"kind": "poi", "at": Vector2(-477.0, -178.5), "note": "the Broken Keep on its crag"},
+		{"kind": "poi", "at": Vector2(-421.5, -199.5), "note": "the fell shrine under the Crowns"},
+		{"kind": "camp", "at": Vector2(-505.5, -168.0), "note": "the keep's west bailey (on its terrace)"},
+		{"kind": "camp", "at": Vector2(-432.0, -163.5), "note": "the scree east of the crag"}],
 	"lanternwood": [
-		{"kind": "fire", "at": Vector2(-292, 14), "note": "beside fell_track in a lit clearing"},
-		{"kind": "poi", "at": Vector2(-330, -8), "note": "the ring of giant caps"},
-		{"kind": "poi", "at": Vector2(-350, 44), "note": "the Last Milestone at the road's west end"},
-		{"kind": "camp", "at": Vector2(-295, 44), "note": "the deep wood"},
-		{"kind": "camp", "at": Vector2(-282, -30), "note": "the wood's north edge"}],
+		{"kind": "fire", "at": Vector2(-438.0, 4.5), "note": "beside fell_track in a lit clearing"},
+		{"kind": "poi", "at": Vector2(-495.0, -28.5), "note": "the ring of giant caps"},
+		{"kind": "poi", "at": Vector2(-525.0, 49.5), "note": "the Last Milestone at the road's west end"},
+		{"kind": "camp", "at": Vector2(-442.5, 49.5), "note": "the deep wood"},
+		{"kind": "camp", "at": Vector2(-423.0, -61.5), "note": "the wood's north edge"}],
 	"kingsbarrows": [
-		{"kind": "fire", "at": Vector2(-318, 96), "note": "barrow_track at the ridge's north end"},
-		{"kind": "poi", "at": Vector2(-345, 152), "note": "the King's Barrow, its door open"},
-		{"kind": "poi", "at": Vector2(-300, 128), "note": "the stone row along the ridge"},
-		{"kind": "camp", "at": Vector2(-311, 170), "note": "between the barrows"},
-		{"kind": "camp", "at": Vector2(-296, 196), "note": "the ridge's south shoulder"}],
+		{"kind": "fire", "at": Vector2(-477.0, 127.5), "note": "barrow_track at the ridge's north end"},
+		{"kind": "poi", "at": Vector2(-517.5, 211.5), "note": "the King's Barrow, its door open"},
+		{"kind": "poi", "at": Vector2(-450.0, 175.5), "note": "the stone row along the ridge"},
+		{"kind": "camp", "at": Vector2(-466.5, 238.5), "note": "between the barrows"},
+		{"kind": "camp", "at": Vector2(-444.0, 277.5), "note": "the ridge's south shoulder"}],
 	"reedmere": [
-		{"kind": "fire", "at": Vector2(-316, 302), "note": "Reedholm's landing"},
-		{"kind": "poi_wet", "at": Vector2(-310, 279), "note": "Reedholm's stilt-houses (the net-hall's pool)"},
-		{"kind": "poi_wet", "at": Vector2(-340, 360), "note": "the heron stones in the mere"},
-		{"kind": "camp", "at": Vector2(-252, 352), "note": "the east reeds"},
-		{"kind": "camp", "at": Vector2(-351, 257), "note": "the north meres"}],
+		{"kind": "fire", "at": Vector2(-474.0, 436.5), "note": "Reedholm's landing"},
+		{"kind": "poi_wet", "at": Vector2(-465.0, 402.0), "note": "Reedholm's stilt-houses (the net-hall's pool)"},
+		{"kind": "poi_wet", "at": Vector2(-510.0, 523.5), "note": "the heron stones in the mere"},
+		{"kind": "camp", "at": Vector2(-378.0, 511.5), "note": "the east reeds"},
+		{"kind": "camp", "at": Vector2(-526.5, 369.0), "note": "the north meres"}],
 	"fallow": [
-		{"kind": "fire", "at": Vector2(-146, 292), "note": "the hamlet's green"},
-		{"kind": "poi", "at": Vector2(-164, 306), "note": "the hamlet: the tithe barn, the farmhouse, the fold"},
-		{"kind": "poi", "at": Vector2(-120, 356), "note": "the drowned strips and the scarecrow field"},
-		{"kind": "camp", "at": Vector2(-196, 366), "note": "the far fields"}],
+		{"kind": "fire", "at": Vector2(-219.0, 421.5), "note": "the hamlet's green"},
+		{"kind": "poi", "at": Vector2(-246.0, 442.5), "note": "the hamlet: the tithe barn, the farmhouse, the fold"},
+		{"kind": "poi", "at": Vector2(-180.0, 517.5), "note": "the drowned strips and the scarecrow field"},
+		{"kind": "camp", "at": Vector2(-294.0, 532.5), "note": "the far fields"}],
 	"arches": [
-		{"kind": "fire", "at": Vector2(-24, 318), "note": "beside arches_way under the arches"},
-		{"kind": "poi", "at": Vector2(0, 342), "note": "the Long Arches over the valley"},
-		{"kind": "poi", "at": Vector2(-60, 352), "note": "the castellum, the aqueduct's water tower"},
-		{"kind": "camp", "at": Vector2(30, 368), "note": "the valley floor south of the arches"},
-		{"kind": "camp", "at": Vector2(60, 286), "note": "the broken span's rubble"}],
+		{"kind": "fire", "at": Vector2(-36.0, 460.5), "note": "beside arches_way under the arches"},
+		{"kind": "poi", "at": Vector2(0.0, 496.5), "note": "the Long Arches over the valley"},
+		{"kind": "poi", "at": Vector2(-90.0, 511.5), "note": "the castellum, the aqueduct's water tower"},
+		{"kind": "camp", "at": Vector2(45.0, 535.5), "note": "the valley floor south of the arches"},
+		{"kind": "camp", "at": Vector2(90.0, 412.5), "note": "the broken span's rubble"}],
 	"southwood": [
-		{"kind": "fire", "at": Vector2(150, 296), "note": "beside arches_way at the wood's edge"},
-		{"kind": "poi", "at": Vector2(169, 330), "note": "the charcoal burners' ruin"},
-		{"kind": "poi", "at": Vector2(226, 362), "note": "the witch's hollow"},
-		{"kind": "camp", "at": Vector2(120, 268), "note": "the burners' clearing"},
-		{"kind": "camp", "at": Vector2(252, 293), "note": "the holly brakes"},
-		{"kind": "camp", "at": Vector2(243, 260), "note": "the wood's north-east edge"}],
+		{"kind": "fire", "at": Vector2(225.0, 427.5), "note": "beside arches_way at the wood's edge"},
+		{"kind": "poi", "at": Vector2(253.5, 478.5), "note": "the charcoal burners' ruin"},
+		{"kind": "poi", "at": Vector2(339.0, 526.5), "note": "the witch's hollow"},
+		{"kind": "camp", "at": Vector2(180.0, 385.5), "note": "the burners' clearing"},
+		{"kind": "camp", "at": Vector2(378.0, 423.0), "note": "the holly brakes"},
+		{"kind": "camp", "at": Vector2(364.5, 373.5), "note": "the wood's north-east edge"}],
 	"bellfall": [
-		{"kind": "fire", "at": Vector2(322, 96), "note": "bellfall_way at the crater's west lip"},
-		{"kind": "poi", "at": Vector2(350, 102), "note": "the fallen bell in its crater"},
-		{"kind": "camp", "at": Vector2(332, 110), "note": "the crater's west lip"},
-		{"kind": "camp", "at": Vector2(334, 125), "note": "the crater's south apron (outside the bell's site, 10 m+ inside BOUNDS)"}],
+		{"kind": "fire", "at": Vector2(483.0, 127.5), "note": "bellfall_way at the crater's west lip"},
+		{"kind": "poi", "at": Vector2(525.0, 136.5), "note": "the fallen bell in its crater"},
+		{"kind": "camp", "at": Vector2(498.0, 148.5), "note": "the crater's west lip"},
+		{"kind": "camp", "at": Vector2(501.0, 171.0), "note": "the crater's south apron (outside the bell's site, 10 m+ inside BOUNDS)"}],
 	"lastlight": [
-		{"kind": "fire", "at": Vector2(318.5, 55.5), "note": "the town's yard, inside the gate (off bell_track)"},
-		{"kind": "poi", "at": Vector2(322, 40), "note": "Lastlight: the inn, the lamp tower, the watch"},
-		{"kind": "poi", "at": Vector2(356, 62.8), "note": "the shut East Gate at the road's end (on the curtain's line)"},
-		{"kind": "camp", "at": Vector2(268, 16), "note": "under the rift's west berm, off bell_link"}],
+		{"kind": "fire", "at": Vector2(477.75, 66.75), "note": "the town's yard, inside the gate (off bell_track)"},
+		{"kind": "poi", "at": Vector2(483.0, 43.5), "note": "Lastlight: the inn, the lamp tower, the watch"},
+		{"kind": "poi", "at": Vector2(534.0, 77.7), "note": "the shut East Gate at the road's end (on the curtain's line)"},
+		{"kind": "camp", "at": Vector2(402.0, 7.5), "note": "under the rift's west berm, off bell_link"}],
 	"nave": [
-		{"kind": "fire", "at": Vector2(296, 112), "note": "nave_track on the mere's north shore"},
-		{"kind": "poi_wet", "at": Vector2(318, 162), "note": "the Drowned Nave"},
-		{"kind": "camp", "at": Vector2(349, 127), "note": "the east shore"},
-		{"kind": "camp", "at": Vector2(289, 207), "note": "the south shore"}],
+		{"kind": "fire", "at": Vector2(444.0, 151.5), "note": "nave_track on the mere's north shore"},
+		{"kind": "poi_wet", "at": Vector2(477.0, 226.5), "note": "the Drowned Nave"},
+		{"kind": "camp", "at": Vector2(523.5, 174.0), "note": "the east shore"},
+		{"kind": "camp", "at": Vector2(433.5, 294.0), "note": "the south shore"}],
 	"cairns": [
-		{"kind": "fire", "at": Vector2(300, 286), "note": "southwood_way's end on the heath"},
-		{"kind": "poi", "at": Vector2(327, 324), "note": "the Cairn Tower"},
-		{"kind": "camp", "at": Vector2(346, 270), "note": "the north cairns"},
-		{"kind": "camp", "at": Vector2(302, 368), "note": "the south cairns"}],
+		{"kind": "fire", "at": Vector2(450.0, 412.5), "note": "southwood_way's end on the heath"},
+		{"kind": "poi", "at": Vector2(490.5, 469.5), "note": "the Cairn Tower"},
+		{"kind": "camp", "at": Vector2(519.0, 388.5), "note": "the north cairns"},
+		{"kind": "camp", "at": Vector2(453.0, 535.5), "note": "the south cairns"}],
 }
 
 ## Ways (RealmLayout.BASE_PATHS' schema). The road itself runs on to the new edges (RealmLayout's road entry).
 ## Junctions sit exactly on another way's vertex.
 const PATHS := [
-	{"id": "fell_track", "w": 1.4, "pts": [Vector2(-300, 56.4), Vector2(-298, 30), Vector2(-300, 0), Vector2(-306, -30), Vector2(-312, -49), Vector2(-317, -55)]},     # (map audit: ends at the keep stair's foot; it ended 6 m east of the stair's middle, among the crag's boulders)
-	{"id": "barrow_track", "w": 1.4, "pts": [Vector2(-330, 52), Vector2(-326, 80), Vector2(-318, 110), Vector2(-320, 150), Vector2(-318, 190), Vector2(-320, 232), Vector2(-318, 272), Vector2(-316, 296)]},
-	{"id": "reed_ford", "w": 1.4, "pts": [Vector2(-316, 296), Vector2(-292, 304), Vector2(-266, 306), Vector2(-236, 302), Vector2(-196, 298), Vector2(-152, 296)]},
-	{"id": "fallow_way", "w": 1.6, "pts": [Vector2(-150, 196), Vector2(-150, 230), Vector2(-148, 262), Vector2(-152, 296)]},
-	{"id": "arches_way", "w": 1.6, "pts": [Vector2(-152, 296), Vector2(-110, 310), Vector2(-60, 318), Vector2(0, 322), Vector2(60, 318), Vector2(110, 306), Vector2(150, 302), Vector2(200, 296)]},
-	{"id": "arches_link", "w": 1.4, "pts": [Vector2(110, 186), Vector2(104, 226), Vector2(84, 262), Vector2(66, 294), Vector2(60, 318)]},
-	{"id": "salt_south", "w": 1.4, "pts": [Vector2(196, 212), Vector2(204, 240), Vector2(206, 268), Vector2(200, 296)]},
-	{"id": "southwood_way", "w": 1.4, "pts": [Vector2(200, 296), Vector2(236, 288), Vector2(270, 282), Vector2(300, 280), Vector2(320, 300), Vector2(324.5, 310.5)]},     # (map audit: ends at the Cairn Tower's foot, not 3 m into its stepped base)
+	{"id": "fell_track", "w": 1.4, "pts": [Vector2(-450.0, 68.1), Vector2(-447.0, 28.5), Vector2(-450.0, -16.5), Vector2(-459.0, -61.5), Vector2(-468.0, -90.0), Vector2(-475.5, -99.0)]},     # (map audit: ends at the keep stair's foot; it ended 6 m east of the stair's middle, among the crag's boulders)
+	{"id": "barrow_track", "w": 1.4, "pts": [Vector2(-495.0, 61.5), Vector2(-489.0, 103.5), Vector2(-477.0, 148.5), Vector2(-480.0, 208.5), Vector2(-477.0, 268.5), Vector2(-480.0, 331.5), Vector2(-477.0, 391.5), Vector2(-474.0, 427.5)]},
+	{"id": "reed_ford", "w": 1.4, "pts": [Vector2(-474.0, 427.5), Vector2(-438.0, 439.5), Vector2(-399.0, 442.5), Vector2(-354.0, 436.5), Vector2(-294.0, 430.5), Vector2(-228.0, 427.5)]},
+	{"id": "fallow_way", "w": 1.6, "pts": [Vector2(-225.0, 277.5), Vector2(-225.0, 328.5), Vector2(-222.0, 376.5), Vector2(-228.0, 427.5)]},
+	{"id": "arches_way", "w": 1.6, "pts": [Vector2(-228.0, 427.5), Vector2(-165.0, 448.5), Vector2(-90.0, 460.5), Vector2(0.0, 466.5), Vector2(90.0, 460.5), Vector2(165.0, 442.5), Vector2(225.0, 436.5), Vector2(300.0, 427.5)]},
+	{"id": "arches_link", "w": 1.4, "pts": [Vector2(165.0, 262.5), Vector2(156.0, 322.5), Vector2(126.0, 376.5), Vector2(99.0, 424.5), Vector2(90.0, 460.5)]},
+	{"id": "salt_south", "w": 1.4, "pts": [Vector2(294.0, 301.5), Vector2(306.0, 343.5), Vector2(309.0, 385.5), Vector2(300.0, 427.5)]},
+	{"id": "southwood_way", "w": 1.4, "pts": [Vector2(300.0, 427.5), Vector2(354.0, 415.5), Vector2(405.0, 406.5), Vector2(450.0, 403.5), Vector2(480.0, 433.5), Vector2(486.75, 449.25)]},     # (map audit: ends at the Cairn Tower's foot, not 3 m into its stepped base)
 	# Lastlight's yard out through the north postern to the rift's forecourt (rift_rim, RealmLayout): the end of the road
-	{"id": "bell_track", "w": 1.4, "pts": [Vector2(318, 66), Vector2(304, 36), Vector2(310, 22)]},
-	{"id": "nave_track", "w": 1.4, "pts": [Vector2(290, 70), Vector2(298, 94), Vector2(312, 118), Vector2(314, 132), Vector2(300, 140)]},
-	{"id": "cairn_track", "w": 1.4, "pts": [Vector2(300, 140), Vector2(286, 168), Vector2(282, 200), Vector2(290, 236), Vector2(300, 280)]},
+	{"id": "bell_track", "w": 1.4, "pts": [Vector2(477.0, 82.5), Vector2(456.0, 37.5), Vector2(465.0, 16.5)]},
+	{"id": "nave_track", "w": 1.4, "pts": [Vector2(435.0, 88.5), Vector2(447.0, 124.5), Vector2(468.0, 160.5), Vector2(471.0, 181.5), Vector2(450.0, 193.5)]},
+	{"id": "cairn_track", "w": 1.4, "pts": [Vector2(450.0, 193.5), Vector2(429.0, 235.5), Vector2(423.0, 283.5), Vector2(435.0, 337.5), Vector2(450.0, 403.5)]},
 	# the Anchorholds' foot round the rift's west berm to its forecourt
-	{"id": "bell_link", "w": 1.4, "pts": [Vector2(196, -70), Vector2(226, -78), Vector2(258, -82), Vector2(263, -52), Vector2(266, -22), Vector2(266, 2), Vector2(284, 6), Vector2(310, 4)]},
+	{"id": "bell_link", "w": 1.4, "pts": [Vector2(294.0, -121.5), Vector2(339.0, -133.5), Vector2(387.0, -139.5), Vector2(394.5, -94.5), Vector2(399.0, -49.5), Vector2(399.0, -13.5), Vector2(426.0, -7.5), Vector2(465.0, -10.5)]},
 	# nave_track to the eighth bell's crater under Lastlight's south wall
-	{"id": "bellfall_way", "w": 1.2, "pts": [Vector2(292, 96), Vector2(308, 96), Vector2(322, 99)]},
+	{"id": "bellfall_way", "w": 1.2, "pts": [Vector2(438.0, 127.5), Vector2(462.0, 127.5), Vector2(483.0, 132.0)]},
 ]
 
 ## These ways wander between their vertices (RealmLayout.MEANDER_IDS' schema: metres of swing).
@@ -151,18 +151,18 @@ const MEANDER := {"fell_track": 2.4, "barrow_track": 2.6, "reed_ford": 2.0, "fal
 
 ## The Sorrow runs on from the old south edge (-254, 240) across the Reedmere to the new south edge
 ## (RealmLayout.RIVER takes these after its own points).
-const RIVER_ON := [Vector2(-262, 268), Vector2(-280, 296), Vector2(-298, 326), Vector2(-316, 358), Vector2(-328, 398)]
+const RIVER_ON := [Vector2(-393.0, 385.5), Vector2(-420.0, 427.5), Vector2(-447.0, 472.5), Vector2(-474.0, 520.5), Vector2(-492.0, 580.5)]
 
 ## Landform anchors the region agents build on.
-const KEEP_C := Vector2(-318.0, -108.0)      ## the Broken Keep's crag (a knoll ~13 m over the fell)
-const CRATER_C := Vector2(350.0, 102.0)      ## the Bellfall crater (under Lastlight's south wall): floor ~5 m down, a rim 3 m up
+const KEEP_C := Vector2(-477.0, -178.5)      ## the Broken Keep's crag (a knoll ~13 m over the fell)
+const CRATER_C := Vector2(525.0, 136.5)      ## the Bellfall crater (under Lastlight's south wall): floor ~5 m down, a rim 3 m up
 const CRATER_R := 13.0
-const NAVE_C := Vector2(318.0, 164.0)        ## the Drowned Nave's mere (fen pools at the fen's water line)
+const NAVE_C := Vector2(477.0, 229.5)        ## the Drowned Nave's mere (fen pools at the fen's water line)
 const NAVE_R := Vector2(30.0, 44.0)
-const TOWN_E := Vector2(322.0, 44.0)         ## Lastlight's flat
-const TOWN_F := Vector2(-160.0, 300.0)       ## Fallowmere's flat
-const ARCH_Z := 342.0                        ## the aqueduct's line (it runs east-west); the valley under it is x ~0
-const SCARP_Z := Vector2(250.0, 290.0)       ## the downs' rise falls away south between these z
+const TOWN_E := Vector2(483.0, 49.5)         ## Lastlight's flat
+const TOWN_F := Vector2(-240.0, 433.5)       ## Fallowmere's flat
+const ARCH_Z := 496.5                        ## the aqueduct's line (it runs east-west); the valley under it is x ~0
+const SCARP_Z := Vector2(358.5, 418.5)       ## the downs' rise falls away south between these z
 
 
 ## The landforms' own noises (made when the script loads, on the main thread; only read after: thread-safe).
@@ -172,9 +172,9 @@ static var _n_mere := _noise(6203, 0.045, 2, false)
 static var _n_edge := _noise(6204, 0.9, 2, false)
 static var _n_ridge := _noise(6205, 0.028, 3, true)
 ## Tors on the Thousand Cairns' heath: [centre, height]. Clear of its slots and ways by 25 m and more.
-const TORS := [[Vector2(290.0, 250.0), 3.4], [Vector2(352.0, 300.0), 3.8], [Vector2(285.0, 332.0), 3.0], [Vector2(345.0, 356.0), 3.6], [Vector2(320.0, 386.0), 2.8]]
+const TORS := [[Vector2(435.0, 358.5), 3.4], [Vector2(528.0, 433.5), 3.8], [Vector2(427.5, 481.5), 3.0], [Vector2(517.5, 517.5), 3.6], [Vector2(480.0, 562.5), 2.8]]
 ## The Crowns' peaks at the new corners: [centre, height, radius].
-const PEAKS := [[Vector2(-300.0, -170.0), 30.0, 38.0], [Vector2(-352.0, -162.0), 34.0, 42.0], [Vector2(300.0, -170.0), 32.0, 38.0], [Vector2(354.0, -164.0), 30.0, 40.0]]
+const PEAKS := [[Vector2(-450.0, -271.5), 30.0, 38.0], [Vector2(-528.0, -259.5), 34.0, 42.0], [Vector2(450.0, -271.5), 32.0, 38.0], [Vector2(531.0, -262.5), 30.0, 40.0]]
 
 
 static func _noise(seed_n: int, freq: float, octaves: int, ridged: bool) -> FastNoiseLite:
@@ -194,12 +194,16 @@ static func _noise(seed_n: int, freq: float, octaves: int, ridged: bool) -> Fast
 static func shape(p: Vector2, h: float, m: float) -> float:
 	if m <= 0.0:
 		return h
-	var x := p.x
-	var z := p.y
+	# 1.5x spread: this file's data (slots, ways, regions, landform anchors) is in spread coordinates; the macro shapes below
+	# (the region rects, their sine and noise, the scarp's x edge) stay as authored in the old frame and read it through uq, so
+	# hills grow 1.5x wider at the same height. The landforms anchored on a centre (crag, crater, mere, flats, tors, peaks) read p.
+	var uq := Vector2(p.x / 1.5, 33.0 + (p.y - 33.0) / 1.5)
+	var x := uq.x
+	var z := uq.y
 	# the Marches' ground (inside MARCH_BOUNDS, where the West, East and South Marches' places stand) keeps the shapes it
 	# was tuned to: the wander and the noise come in over the first 24 m beyond it
 	var reach := smoothstep(0.0, 24.0, _out_dist(p, MARCH_BOUNDS))
-	var q := p + (RealmLayout._warp(p) + RealmLayout._mwarp(p)) * reach
+	var q := uq + (RealmLayout._warp(p) + RealmLayout._mwarp(p)) * reach
 	var pad := _slot_free(p) * reach      # the noise lies down round every slot (its pad stays level and dry)
 	var r := 0.0
 	# the Greyfell: a high fell climbing to the Crowns, the keep's crag on it
@@ -228,7 +232,7 @@ static func shape(p: Vector2, h: float, m: float) -> float:
 	# the downs' scarp: the Marches' downs rise falls away south of the Waiting Field's country (RealmLayout keeps the
 	# rise; this takes it back down over SCARP_Z, so the deep south is low country again; RealmRelief.scarp makes the
 	# drop an escarpment on a wandering line)
-	var scarp := smoothstep(SCARP_Z.x, SCARP_Z.y, z) * (1.0 - smoothstep(0.0, 25.0, maxf(absf(x) - 155.0, 0.0)))
+	var scarp := smoothstep(SCARP_Z.x, SCARP_Z.y, p.y) * (1.0 - smoothstep(0.0, 25.0, maxf(absf(x) - 155.0, 0.0)))
 	h -= 7.0 * scarp
 	# Fallowmere: low flat fields
 	h = lerpf(h, 0.7 + 0.4 * sin(x * 0.05) * cos(z * 0.06), 0.8 * _bump(p, TOWN_F, 60.0))
@@ -258,8 +262,8 @@ static func shape(p: Vector2, h: float, m: float) -> float:
 	# Lastlight: the waystation's flat
 	h = lerpf(h, 0.6, 0.85 * _bump(p, TOWN_E, 46.0))
 	# the Drowned Nave: a basin the fen floods (pools at the fen's water line), its shore uneven
-	var ex := (x - NAVE_C.x) / NAVE_R.x
-	var ez := (z - NAVE_C.y) / NAVE_R.y
+	var ex := (p.x - NAVE_C.x) / NAVE_R.x
+	var ez := (p.y - NAVE_C.y) / NAVE_R.y
 	var en := sqrt(ex * ex + ez * ez)
 	if en < 1.7:
 		var un := Vector2(ex, ez) / maxf(en, 0.01) * 1.6
@@ -321,7 +325,7 @@ static func _crag(p: Vector2) -> float:
 	var cliff := 1.0 - smoothstep(edge, edge + 5.5, d)
 	var talus := 1.0 - smoothstep(edge + 2.0, edge + 26.0, d)
 	var hh := top * maxf(cliff, talus * 0.36)
-	var to_track := (Vector2(-317.0, -55.0) - KEEP_C).normalized()     # fell_track's end, the stair's foot (straight down the stair)
+	var to_track := (Vector2(-475.5, -99.0) - KEEP_C).normalized()     # fell_track's end, the stair's foot (straight down the stair)
 	var ramp_w := smoothstep(0.84, 0.97, u.dot(to_track)) if d > 0.5 else 0.0
 	var ramp := top * clampf(1.0 - (d - edge + 1.0) / 22.0, 0.0, 1.0)
 	return lerpf(hh, maxf(hh, ramp), ramp_w)

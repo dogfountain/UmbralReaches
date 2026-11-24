@@ -39,6 +39,8 @@ const MOTHER := "res://art/models/orchard_mother_tree.glb"
 const MOTHER_FAR := 90.0                 ## the Mother Tree's far silhouette takes over here
 const Stair := preload("res://core/world/realm/timber_stair.gd")
 const LK := preload("res://core/world/realm/lore/lore_kit.gd")
+const RoomDresser := preload("res://core/world/interiors/room_dresser.gd")
+const RoomSets := preload("res://core/world/interiors/room_sets.gd")
 const WestKit := preload("res://core/world/realm/west_marches_kit.gd")
 const PropModels := preload("res://core/world/realm/prop_models.gd")
 const SHRINE := "ruin_shrine.glb"
@@ -57,34 +59,34 @@ const FIRE_CLEAR := 7.0                 ## metres between a place's footprint an
 ## id -> {at (prefer xz), search (m), half (xz half extents), rise (max ground rise), title, line,
 ##        region, face (xz the front looks at; default the nearest way), wet, nocut, vista}
 const POIS := {
-	"quarry_crane": {"at": Vector2(-127, -102), "search": 12.0, "half": Vector2(8, 8), "rise": 1.5,
+	"quarry_crane": {"at": Vector2(-190.5, -170.5), "search": 12.0, "half": Vector2(8, 8), "rise": 1.5,
 		"title": "The Unfinished Stair", "line": "four thousand steps, and these", "region": "quarry", "vista": 16.0},
-	"quarry_winch": {"at": Vector2(-140, -116), "search": 10.0, "half": Vector2(4.5, 4.5), "rise": 3.5,
-		"title": "The Winch-House", "line": "the wheel that lifted the Stair", "region": "quarry", "face": Vector2(-127, -104)},
-	"holds_hall": {"at": Vector2(-155, 10), "search": 4.0, "half": Vector2(6.5, 6.5), "rise": 3.5,
-		"title": "The Hall-Mound", "line": "the Rooted's long house", "region": "holds", "face": Vector2(-165, 10)},
-	"holds_houses": {"at": Vector2(-150.5, 24.5), "search": 4.0, "half": Vector2(6.5, 6.5), "rise": 3.2,
-		"title": "The Earth-Houses", "line": "doors that face the ground", "region": "holds", "face": Vector2(-162, 19)},
-	"foundry_furnace": {"at": Vector2(131, -111), "search": 10.0, "half": Vector2(7.5, 7.5), "rise": 3.5,
-		"title": "The Bell Furnace", "line": "Hope, Patience, Homecoming", "region": "foundry", "face": Vector2(124, -92), "vista": 12.0},
-	"foundry_pits": {"at": Vector2(129, -90), "search": 10.0, "half": Vector2(7, 6), "rise": 2.0,
-		"title": "The Casting Pits", "line": "the fourth bell was never rung", "region": "foundry", "face": Vector2(123, -78)},
-	"moor_tor": {"at": Vector2(141, -24), "search": 5.0, "half": Vector2(5.5, 5.5), "rise": 9.0,
-		"title": "The Cairn Tor", "line": "count the cairns, not the stars", "region": "moor", "face": Vector2(141, -44), "nocut": true, "vista": 14.0},
-	"moor_shrine": {"at": Vector2(140, 13), "search": 10.0, "half": Vector2(4.5, 4.5), "rise": 2.4,
-		"title": "The Lanternless Shrine", "line": "lanterns are for doubters", "region": "moor", "face": Vector2(134, 18)},
-	"orchard_press": {"at": Vector2(-128, 132), "search": 10.0, "half": Vector2(8.5, 8.5), "rise": 1.2,
-		"title": "The Press-House", "line": "the abbey's cider, the road's bread", "region": "orchard", "face": Vector2(-112, 124)},
-	"orchard_heart": {"at": Vector2(-86, 122), "search": 10.0, "half": Vector2(8.5, 8.5), "rise": 1.4,
-		"title": "The Mother Tree", "line": "the first graft, the last to burn", "region": "orchard", "face": Vector2(-80, 132)},
-	"necro_mausoleum": {"at": Vector2(0, 144.5), "search": 10.0, "half": Vector2(7.5, 7.5), "rise": 4.0,
-		"title": "The First Pilgrims' Tomb", "line": "first in line when the sky calls", "region": "necropolis", "face": Vector2(0, 128), "vista": 10.0},
-	"necro_ranks": {"at": Vector2(-24, 118), "search": 10.0, "half": Vector2(10, 8), "rise": 2.0,
-		"title": "The Pilgrims' Ranks", "line": "every face toward the mountain", "region": "necropolis", "face": Vector2(-24, 100)},
-	"mere_chapel": {"at": Vector2(79, 112), "search": 5.0, "half": Vector2(6.5, 6.5), "rise": 9.0,
-		"title": "The Half-Sunk Chapel", "line": "Corvin's last mass was sung wading", "region": "mere", "face": Vector2(92, 112), "wet": true, "vista": 10.0},
-	"mere_landing": {"at": Vector2(131, 123), "search": 10.0, "half": Vector2(6, 6), "rise": 1.6,
-		"title": "Corvin's Landing", "line": "where the lamp-boat put out", "region": "mere", "face": Vector2(131, 112), "wet": true},
+	"quarry_winch": {"at": Vector2(-203.5, -184.5), "search": 10.0, "half": Vector2(4.5, 4.5), "rise": 3.5,
+		"title": "The Winch-House", "line": "the wheel that lifted the Stair", "region": "quarry", "face": Vector2(-190.5, -172.5)},
+	"holds_hall": {"at": Vector2(-232.5, -1.5), "search": 4.0, "half": Vector2(6.5, 6.5), "rise": 3.5,
+		"title": "The Hall-Mound", "line": "the Rooted's long house", "region": "holds", "face": Vector2(-242.5, -1.5)},
+	"holds_houses": {"at": Vector2(-225.75, 20.25), "search": 4.0, "half": Vector2(6.5, 6.5), "rise": 3.2,
+		"title": "The Earth-Houses", "line": "doors that face the ground", "region": "holds", "face": Vector2(-237.25, 14.75)},
+	"foundry_furnace": {"at": Vector2(196.5, -183.0), "search": 10.0, "half": Vector2(7.5, 7.5), "rise": 3.5,
+		"title": "The Bell Furnace", "line": "Hope, Patience, Homecoming", "region": "foundry", "face": Vector2(189.5, -164.0), "vista": 12.0},
+	"foundry_pits": {"at": Vector2(193.5, -151.5), "search": 10.0, "half": Vector2(7, 6), "rise": 2.0,
+		"title": "The Casting Pits", "line": "the fourth bell was never rung", "region": "foundry", "face": Vector2(187.5, -139.5)},
+	"moor_tor": {"at": Vector2(211.5, -52.5), "search": 5.0, "half": Vector2(5.5, 5.5), "rise": 9.0,
+		"title": "The Cairn Tor", "line": "count the cairns, not the stars", "region": "moor", "face": Vector2(211.5, -72.5), "nocut": true, "vista": 14.0},
+	"moor_shrine": {"at": Vector2(210.0, 3.0), "search": 10.0, "half": Vector2(4.5, 4.5), "rise": 2.4,
+		"title": "The Lanternless Shrine", "line": "lanterns are for doubters", "region": "moor", "face": Vector2(204.0, 8.0)},
+	"orchard_press": {"at": Vector2(-192.0, 181.5), "search": 10.0, "half": Vector2(8.5, 8.5), "rise": 1.2,
+		"title": "The Press-House", "line": "the abbey's cider, the road's bread", "region": "orchard", "face": Vector2(-176.0, 173.5)},
+	"orchard_heart": {"at": Vector2(-129.0, 166.5), "search": 10.0, "half": Vector2(8.5, 8.5), "rise": 1.4,
+		"title": "The Mother Tree", "line": "the first graft, the last to burn", "region": "orchard", "face": Vector2(-123.0, 176.5)},
+	"necro_mausoleum": {"at": Vector2(-37.0, 203.5), "search": 10.0, "half": Vector2(7.5, 7.5), "rise": 4.0,
+		"title": "The First Pilgrims' Tomb", "line": "first in line when the sky calls", "region": "necropolis", "face": Vector2(-37.0, 187.0), "vista": 10.0},
+	"necro_ranks": {"at": Vector2(-61.0, 177.0), "search": 10.0, "half": Vector2(10, 8), "rise": 2.0,
+		"title": "The Pilgrims' Ranks", "line": "every face toward the mountain", "region": "necropolis", "face": Vector2(-61.0, 159.0)},
+	"mere_chapel": {"at": Vector2(118.5, 151.5), "search": 5.0, "half": Vector2(6.5, 6.5), "rise": 9.0,
+		"title": "The Half-Sunk Chapel", "line": "Corvin's last mass was sung wading", "region": "mere", "face": Vector2(131.5, 151.5), "wet": true, "vista": 10.0},
+	"mere_landing": {"at": Vector2(196.5, 168.0), "search": 10.0, "half": Vector2(6, 6), "rise": 1.6,
+		"title": "Corvin's Landing", "line": "where the lamp-boat put out", "region": "mere", "face": Vector2(196.5, 157.0), "wet": true},
 }
 
 ## The fighting floors (a guardian's ground, the enemies pass fills them): poi -> [floor id, radius,
@@ -124,11 +126,11 @@ const LOOT := {
 ## Extra world-event (surge) grounds and named spots in the new regions (world_events.gd and
 ## realm_discovery.gd read these): id -> [xz, name, line, radius].
 const EXTRA := {
-	"quarry_benches": [Vector2(-112, -112), "The Cutters' Benches", "bench by bench into the mountain", 9.0],
-	"moor_cairns": [Vector2(136, -46), "The Guide-Cairns", "one cairn, one hundred paces", 10.0],
-	"orchard_rows": [Vector2(-118, 112), "The Black Rows", "no fruit for the Kindlers", 12.0],
-	"field_ranks": [Vector2(14, 126), "The Long Ranks", "they face the mountain", 12.0],
-	"mere_reeds": [Vector2(116, 136), "The Lamp-Reeds", "his lamps still float", 10.0],
+	"quarry_benches": [Vector2(-175.5, -180.5), "The Cutters' Benches", "bench by bench into the mountain", 9.0],
+	"moor_cairns": [Vector2(204.0, -85.5), "The Guide-Cairns", "one cairn, one hundred paces", 10.0],
+	"orchard_rows": [Vector2(-177.0, 151.5), "The Black Rows", "no fruit for the Kindlers", 12.0],
+	"field_ranks": [Vector2(-23.0, 185.0), "The Long Ranks", "they face the mountain", 12.0],
+	"mere_reeds": [Vector2(174.0, 187.5), "The Lamp-Reeds", "his lamps still float", 10.0],
 }
 
 static var spots := {}                  ## id -> {at: Vector3, yaw, rect, lo, hi}
@@ -806,6 +808,11 @@ static func _holds_hall(host: Node3D, space: PhysicsDirectSpaceState3D, s: Dicti
 	P._lore(host, "poi_holds_seat", xf * (seat + Vector3(0.9, 0.9, 1.0)), xf * (seat + Vector3(0, 1.4, -0.14)))
 	Interiors.room_lights(host, "holds_hall", xf * Vector3(0, 1.4, 0), float(s.yaw), Vector3(hx - t, 1.8, hz - t), false, 1.6)
 	Interiors.light(host, "HallHearth", xf * (hearth + Vector3(0, 0.7, 0)), Color(1.0, 0.5, 0.2), 3.2, 8.0, false, 0.12).set_meta(&"fire", true)
+	# the hall's lived-in layer (interiors/room_dresser.gd, "hall"): round the hearth-pit, the benches and the high seat; nothing hung (the earth roof slopes down to the walls)
+	var hall_taken: Array[Rect2] = [Rect2(-1.0, -0.7, 2.0, 2.6), Rect2(-hx + t - 0.1, -2.1, 0.7, 5.4), Rect2(hx - t - 0.6, -2.1, 0.7, 5.4),
+		Rect2(-0.9, -hz + t, 1.8, 2.3)]
+	RoomDresser.dress(host, {"id": "holds_hall", "archetype": RoomSets.assigned("holds_hall"), "origin": xf * Vector3.ZERO, "yaw": float(s.yaw),
+		"half": Vector2(hx - t, hz - t), "s": 1.0, "height": 2.6, "door_w": 2.0, "taken": hall_taken, "lit": true, "mount_walls": []})
 	P._grapple(host, xf * Vector3(0, HALL_RIDGE + 1.25, hz - 0.3), ridge)
 	_perch_auto(host, space, ridge, b.z)
 	_grow(host, space, xf, rng, [["heather", hx + 3.5, 10.0, 40], ["grass", hx + 3.0, 10.0, 50], ["flowers", hx + 3.5, 9.0, 14]], Rect2(-hx - 4.0, -hz - 0.5, hx * 2.0 + 8.0, hz * 2.0 + 1.0))

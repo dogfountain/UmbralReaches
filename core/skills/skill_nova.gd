@@ -2,6 +2,10 @@ class_name SkillNova
 extends Skill
 ## Umbral Nova: point-blank ring. 1 damage plus 1 per Umbral Mark consumed, hard knockback,
 ## unmakes shades and pops enemy spit in range. The panic button and the payoff for marking.
+## Look (the real-FX redesign, 24 Nov): element UMBRAL, built by core/vfx/real/skills/nova_fx.gd (the burst, the Implosion pull, the
+## pop on each detonated foe). Radius, damage and timing are this file's, unchanged.
+
+const ELEMENT := RealPalette.UMBRAL
 
 const RADIUS := 6.0
 const Afflict := preload("res://core/skills/afflict.gd")

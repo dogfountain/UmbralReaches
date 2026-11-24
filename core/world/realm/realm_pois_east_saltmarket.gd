@@ -17,7 +17,7 @@ const SiteProps := preload("res://core/world/realm/site_props.gd")
 const OldBoxes := preload("res://core/world/realm/east_marches_boxes.gd")
 const HAMLET := "res://art/models/r37e_hamlet.glb"
 const W := "res://art/models/r37e_works.glb"
-const FIRE := Vector2(218.0, 98.0)
+const FIRE := Vector2(327.0, 130.5)
 const HOUSE_COL := {"House_A": "HOUSE_A_BOXES", "House_B": "HOUSE_B_BOXES", "House_C": "HOUSE_C_BOXES", "Drying_Shed": "DRYING_SHED_BOXES", "Stall": "STALL_BOXES"}
 ## Beside each building, in its frame before the scale (x across, z out of the door side): [prop, x, z, yaw]. Houses get the full set.
 const AT_DOOR := [["barrel", -1.0, 0.9, 0.0], ["barrel", -1.0, 1.9, 0.9], ["crate", 1.2, 0.7, 0.3], ["sack", 1.8, 1.6, 2.0], ["bench", -2.2, 0.2, 1.57]]
@@ -85,8 +85,8 @@ static func build(host: Node3D, space: PhysicsDirectSpaceState3D, c: Vector3) ->
 	# a bench by the fire, a trough at the stall, a handcart parked on the road's edge
 	_prop_at(space, props, prop_cols, Vector2(FIRE.x + 1.8, FIRE.y + 1.6), 0.4, "bench", pk)
 	_prop_at(space, props, prop_cols, Vector2(FIRE.x + 6.2, FIRE.y + 7.0), 1.9, "trough", pk)
-	_prop_at(space, props, prop_cols, Vector2(207.4, 108.5), 0.7, "handcart", pk)
-	_prop_at(space, props, prop_cols, Vector2(222.5, 86.0), -0.4, "handcart", pk)
+	_prop_at(space, props, prop_cols, Vector2(316.4, 141.0), 0.7, "handcart", pk)
+	_prop_at(space, props, prop_cols, Vector2(331.5, 118.5), -0.4, "handcart", pk)
 	for file: String in props:
 		var xfs: Array = props[file]
 		for part: Dictionary in SiteProps.parts(file):
@@ -163,7 +163,7 @@ static func hamlet(v: Node3D, space: PhysicsDirectSpaceState3D, node_xz: Diction
 	anchors["@stall"] = Vector3(st.x, _g(space, st.x, st.y) + 1.0, st.y)
 	var sd: Vector2 = n.sm_shed
 	anchors["@sm_shed"] = Vector3(sd.x, _g(space, sd.x, sd.y) + 1.4, sd.y)
-	anchors["@spire"] = Vector3(240.0, 26.0, 8.0)
+	anchors["@spire"] = Vector3(360.0, 26.0, -4.5)
 	anchors["@out_sm"] = Vector3(f.x + 6.0, gy + 1.4, f.y - 12.0)
 	var oa: Dictionary = v.get("outpost_at")
 	for who: String in ["marl", "ardel"]:

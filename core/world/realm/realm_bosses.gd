@@ -14,10 +14,10 @@ const ScalePilot := preload("res://core/world/realm/scale_pilot.gd")
 ## Checkpoint braziers: Zone/Braziers/<name> (kindle memory is by node name, so names are kept: StairFoot is the meadow fire).
 ## [xz, the point the fire faces (the respawn spot is 1.8 m that way)]
 const BRAZIERS := {
-	"StairFoot": [Vector2(-5.0, -2.0), Vector2(0.0, -2.0)],        # the meadow fire, at north_lane's end (the first act's first fire; the Crossing has its own)
-	"Shrine": [Vector2(-31.0, 4.0), Vector2(-36.0, 8.6)],          # the Glimmer Glade, beside west_way
-	"Landing": [Vector2(84.0, -36.0), Vector2(78.0, -40.0)],       # the Barrow Field, where fen_descent starts
-	"Threshold": [Vector2(50.6, -57.5), Vector2(55.6, -56.6)],     # on the fen, where fen_descent ends (the Ossuary's fen door was above it until the Ossuary moved; the fire stays: a checkpoint, off fen_descent) (was (47, -55), half a metre off the Lay Brothers' Stair's foot: the climb glanced off it; it faces east so the ember post stands south of the brazier, off the path)
+	"StairFoot": [Vector2(-7.5, -19.5), Vector2(-2.5, -19.5)],        # the meadow fire, at north_lane's end (the first act's first fire; the Crossing has its own)
+	"Shrine": [Vector2(-74.0, -24.5), Vector2(-79.0, -19.9)],          # the Glimmer Glade, beside west_way
+	"Landing": [Vector2(126.0, -70.5), Vector2(120.0, -74.5)],       # the Barrow Field, where fen_descent starts
+	"Threshold": [Vector2(75.9, -102.75), Vector2(80.9, -101.85)],     # on the fen, where fen_descent ends (the Ossuary's fen door was above it until the Ossuary moved; the fire stays: a checkpoint, off fen_descent) (was (47, -55), half a metre off the Lay Brothers' Stair's foot: the climb glanced off it; it faces east so the ember post stands south of the brazier, off the path)
 }
 ## r34 places (docs/r34/places.md): one fire for each new region (RealmLayout.SLOTS "fire"), so the
 ## Ember Road and the checkpoints keep the same spacing over the doubled ground. Copies of a valley
@@ -25,38 +25,38 @@ const BRAZIERS := {
 ## restore ran before these existed). Their names on the Road and the map come from the region.
 ## Camps keep 13 m off them (the enemies pass). [xz, the point the fire faces]
 const R34_FIRES := {
-	"QuarryFire": [Vector2(-120.0, -83.0), Vector2(-126.0, -84.0)],     # the quarry's mouth, beside west_track's end
-	"HoldsFire": [Vector2(-169.0, 15.5), Vector2(-164.0, 15.0)],        # the Rooted Holds, west of west_track (the holds stand east of it)
-	"FoundryFire": [Vector2(123.0, -76.0), Vector2(128.0, -74.0)],      # moor_track's end, under the first slag heap
-	"MoorFire": [Vector2(126.0, -8.0), Vector2(132.0, -9.0)],           # beside moor_track, under the tor
-	"OrchardFire": [Vector2(-99.0, 104.0), Vector2(-106.0, 104.0)],     # beside orchard_lane
-	"FieldFire": [Vector2(8.0, 108.0), Vector2(1.0, 110.0)],            # the Waiting Field's gate, off necropolis_way
-	"MereFire": [Vector2(103.0, 98.0), Vector2(98.0, 96.0)],            # the mere's north bank, by mere_causeway
+	"QuarryFire": [Vector2(-183.5, -151.5), Vector2(-189.5, -152.5)],     # the quarry's mouth, beside west_track's end
+	"HoldsFire": [Vector2(-253.5, 6.75), Vector2(-248.5, 6.25)],        # the Rooted Holds, west of west_track (the holds stand east of it)
+	"FoundryFire": [Vector2(184.5, -130.5), Vector2(189.5, -128.5)],      # moor_track's end, under the first slag heap
+	"MoorFire": [Vector2(189.0, -28.5), Vector2(195.0, -29.5)],           # beside moor_track, under the tor
+	"OrchardFire": [Vector2(-148.5, 139.5), Vector2(-155.5, 139.5)],     # beside orchard_lane
+	"FieldFire": [Vector2(-29.0, 167.0), Vector2(-36.0, 169.0)],            # the Waiting Field's gate, off necropolis_way
+	"MereFire": [Vector2(154.5, 130.5), Vector2(149.5, 128.5)],            # the mere's north bank, by mere_causeway
 	"CrossingFire": [Vector2(-5.0, -2.0) + Endgame.O2, Vector2(0.0, -2.0) + Endgame.O2],   # the Crossing's foot, by rift_rim (the far north-east: Endgame)
 	# --- south marches ---
-	"OakFire": [Vector2(-52.0, 199.0), Vector2(-58.0, 199.0)],          # beside downs_track (4 m south of its bend: at z 192 the track ran through the fire), in the Grandmother Oak's shade (the door looks this way); off the Charnel Abbey's tower (-44 was its foot)
-	"WellFire": [Vector2(44.0, 196.4), Vector2(52.0, 199.0)],           # beside downs_track (4 m south of its bend), on the way to the Well's rim and the descent gate
+	"OakFire": [Vector2(-89.0, 258.0), Vector2(-95.0, 258.0)],          # beside downs_track (4 m south of its bend: at z 192 the track ran through the fire), in the Grandmother Oak's shade (the door looks this way); off the Charnel Abbey's tower (-44 was its foot)
+	"WellFire": [Vector2(80.0, 281.9), Vector2(88.0, 284.5)],           # beside downs_track (4 m south of its bend), on the way to the Well's rim and the descent gate
 	# --- west marches ---
-	"WeirfordFire": [Vector2(-196.0, 74.0), Vector2(-199.0, 77.0)],     # the town square, east of the bridge
-	"SorrowFire": [Vector2(-190.0, -20.0), Vector2(-196.0, -22.0)],     # a ford on weir_track
-	"HierarchFire": [Vector2(-193.0, -80.0), Vector2(-203.0, -80.0)],   # where weir_track reaches the old valley, by the empty plinth (4 m off the line, where it meets crowns_west)
-	"SiegeFire": [Vector2(-219.0, 94.0), Vector2(-213.0, 97.0)],        # beside siege_track outside the palisade's north gate (6 m off the line)
+	"WeirfordFire": [Vector2(-294.0, 94.5), Vector2(-297.0, 97.5)],     # the town square, east of the bridge
+	"SorrowFire": [Vector2(-285.0, -46.5), Vector2(-291.0, -48.5)],     # a ford on weir_track
+	"HierarchFire": [Vector2(-289.5, -136.5), Vector2(-299.5, -136.5)],   # where weir_track reaches the old valley, by the empty plinth (4 m off the line, where it meets crowns_west)
+	"SiegeFire": [Vector2(-328.5, 124.5), Vector2(-322.5, 127.5)],        # beside siege_track outside the palisade's north gate (6 m off the line)
 	# --- the east marches ---
-	"StillwaterFire": [Vector2(220.0, 52.0), Vector2(214.0, 40.0)],    # the lake's south shore, off spire_track
-	"AnchorFire": [Vector2(209.0, -83.0), Vector2(206.0, -100.0)],     # the foot of the cliff, beside the bend of anchor_track (it stood on the track itself)
-	"SaltFire": [Vector2(218.0, 98.0), Vector2(214.0, 96.0)],          # Saltmarket's yard
+	"StillwaterFire": [Vector2(330.0, 61.5), Vector2(324.0, 49.5)],    # the lake's south shore, off spire_track
+	"AnchorFire": [Vector2(316.0, -165.5), Vector2(313.0, -182.5)],     # the foot of the cliff, beside the bend of anchor_track (it stood on the track itself)
+	"SaltFire": [Vector2(327.0, 130.5), Vector2(323.0, 128.5)],          # Saltmarket's yard
 	# --- the Far Reaches (RealmReaches.SLOTS "fire") ---
-	"GreyfellFire": [Vector2(-310.0, -66.0), Vector2(-312.0, -76.0)],   # fell_track's head, under the keep's crag
-	"LanternFire": [Vector2(-292.0, 14.0), Vector2(-298.0, 16.0)],      # beside fell_track in a lit clearing
-	"BarrowFire": [Vector2(-318.0, 96.0), Vector2(-323.0, 96.0)],       # barrow_track at the ridge's north end
-	"ReedFire": [Vector2(-316.0, 302.0), Vector2(-322.0, 298.0)],       # Reedholm's landing
-	"FallowFire": [Vector2(-146.0, 292.0), Vector2(-152.0, 296.0)],     # Fallowmere's green
-	"ArchesFire": [Vector2(-24.0, 318.0), Vector2(-24.0, 322.0)],       # beside arches_way under the arches
-	"SouthwoodFire": [Vector2(150.0, 296.0), Vector2(150.0, 302.0)],    # beside arches_way at the wood's edge
-	"BellfallFire": [Vector2(322.0, 96.0), Vector2(318.0, 92.0)],       # bellfall_way at the crater's west lip (under Lastlight's south wall)
-	"LastlightFire": [Vector2(318.5, 55.5), Vector2(328.0, 50.0)],      # Lastlight's yard, between the gates (off bell_track), facing the inn
-	"NaveFire": [Vector2(296.0, 112.0), Vector2(293.0, 118.0)],         # nave_track on the mere's north shore
-	"CairnFire": [Vector2(300.0, 286.0), Vector2(304.0, 282.0)],        # southwood_way's end on the heath
+	"GreyfellFire": [Vector2(-465.0, -115.5), Vector2(-467.0, -125.5)],   # fell_track's head, under the keep's crag
+	"LanternFire": [Vector2(-438.0, 4.5), Vector2(-444.0, 6.5)],      # beside fell_track in a lit clearing
+	"BarrowFire": [Vector2(-477.0, 127.5), Vector2(-482.0, 127.5)],       # barrow_track at the ridge's north end
+	"ReedFire": [Vector2(-474.0, 436.5), Vector2(-480.0, 432.5)],       # Reedholm's landing
+	"FallowFire": [Vector2(-219.0, 421.5), Vector2(-225.0, 425.5)],     # Fallowmere's green
+	"ArchesFire": [Vector2(-36.0, 460.5), Vector2(-36.0, 464.5)],       # beside arches_way under the arches
+	"SouthwoodFire": [Vector2(225.0, 427.5), Vector2(225.0, 433.5)],    # beside arches_way at the wood's edge
+	"BellfallFire": [Vector2(483.0, 127.5), Vector2(479.0, 123.5)],       # bellfall_way at the crater's west lip (under Lastlight's south wall)
+	"LastlightFire": [Vector2(477.75, 66.75), Vector2(487.25, 61.25)],      # Lastlight's yard, between the gates (off bell_track), facing the inn
+	"NaveFire": [Vector2(444.0, 151.5), Vector2(441.0, 157.5)],         # nave_track on the mere's north shore
+	"CairnFire": [Vector2(450.0, 412.5), Vector2(454.0, 408.5)],        # southwood_way's end on the heath
 }
 
 

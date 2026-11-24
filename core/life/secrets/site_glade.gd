@@ -16,7 +16,7 @@ const Access := preload("res://ui/access.gd")
 const GLOW := Color(0.5, 0.85, 1.0)
 const SELF := "res://core/life/secrets/site_glade.gd"
 
-const GLADE_NEAR := Vector2(-36.0, 24.0)      ## searched outward from here for clear, level ground
+const GLADE_NEAR := Vector2(-50.0, 23.5)      ## searched outward from here for clear, level ground
 const R := 3.3
 const PHRASE := [2, 0, 3, 1]
 const TONES := ["stone0", "stone1", "stone2", "stone3"]

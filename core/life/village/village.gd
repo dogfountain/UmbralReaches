@@ -46,8 +46,8 @@ const FORGE := Vector2(11.0, 60.0)
 const WELL := Vector2(-10.0, 48.5)
 ## The Thornwood's far west, clear of the enemy camps (r31: in from -102, where the r30 edge cliffs and
 ## boulders now stand, so no clear spot was found and Wyck had no camp)
-const HERMIT_NEAR := Vector2(-60.0, 80.0)            ## (18 Nov: (-93, 9) is on the henge's 1.6x raid floor; deeper in the Thornwood now)
-const SEXTON_NEAR := Vector2(-57.0, 40.6)
+const HERMIT_NEAR := Vector2(-90.0, 103.5)            ## (18 Nov: (-93, 9) is on the henge's 1.6x raid floor; deeper in the Thornwood now)
+const SEXTON_NEAR := Vector2(-93.0, 50.1)
 
 var time_scale := 1.0                 ## tests speed the village up
 var clock := CYCLE * 0.16
@@ -167,10 +167,10 @@ func _build() -> void:
 		lights.append(dig.light)
 		anchors["@pit"] = dig.pit
 		node_xz["s_dig"] = sc + Vector2(-1.0, 0.25)
-		node_xz["s_gate_out"] = Vector2(-61.2, 43.7)
-		node_xz["s_gate_in"] = Vector2(-66.2, 44.1)
-		node_xz["s_yard"] = Vector2(-75.0, 44.2)
-		node_xz["s_edda"] = Vector2(-83.6, 44.2)
+		node_xz["s_gate_out"] = Vector2(-97.2, 53.2)
+		node_xz["s_gate_in"] = Vector2(-102.2, 53.6)
+		node_xz["s_yard"] = Vector2(-111.0, 53.7)
+		node_xz["s_edda"] = Vector2(-119.6, 53.7)
 		edges.append_array([["s_dig", "s_gate_out"], ["s_gate_out", "s_gate_in"], ["s_gate_in", "s_yard"], ["s_yard", "s_edda"]])
 	else:
 		report.append("no clear spot for the sexton's grave")

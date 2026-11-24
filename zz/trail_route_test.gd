@@ -45,8 +45,8 @@ func _run() -> void:
 	var places := [
 		["the Keg's door", Vector3(18.0, 0.0, 22.0)],
 		["the meadow fire", Vector3(-5.0, 0.0, -2.0)],
-		["the henge", Vector3(-79.8, 9.0, -19.8)],
-		["the barrows", Vector3(54.0, 0.0, -59.5)],
+		["the henge", Vector3(-122.8, 9.0, -48.3)],
+		["the barrows", Vector3(81.0, 0.0, -105.75)],
 		["the Ossuary landing", RealmLayout.OSSUARY_GATE],
 		["the Lanternwood", Vector3(-275.0, NAN, 8.0)],
 		["the Long Arches", Vector3(0.0, NAN, 277.0)],

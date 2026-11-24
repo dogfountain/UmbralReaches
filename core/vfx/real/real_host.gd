@@ -1,0 +1,641 @@
+class_name RealHost
+extends Node
+## The pools and the one frame loop behind RealFx (core/vfx/real/real_fx.gd). One of these lives under the scene (RealFx makes
+## it); nothing here is a skill's business: skills call RealFx and never touch the host.
+##
+## POOLS (all built once, by RealFx.warm() behind the loading cover; every node is kept for the night):
+##   particle slots  6 kinds x a fixed count of GPUParticles3D, each with its OWN process and draw ShaderMaterial over the kit's
+##                   shared shaders (a slot's uniforms are rewritten per play: nothing is compiled or allocated per cast)
+##   cores           HDR billboards (MeshInstance3D)         hazes   heat-haze billboards        shocks   refraction rings
+##   lights          OmniLight3D (class player_orb: no fade, no shadow, no fog streak), at most LIGHT_CAP alive
+##   decals          Decal nodes, at most DECAL_CAP alive
+## A play takes a free slot, or steals the one that has run longest, so the cost per frame is flat however many casts there are.
+## ONE _process walks the live items (a few dozen at the very most), driving instance uniforms, light energies, decal fades and
+## the delayed calls (RealFx.later), and puts finished particle slots away.
+
+const Access := preload("res://ui/access.gd")
+const MOTION := preload("res://core/vfx/real/real_motion.gdshader")
+const SMOKE := preload("res://core/vfx/real/real_smoke.gdshader")
+const SPARK := preload("res://core/vfx/real/real_spark.gdshader")
+const DEBRIS := preload("res://core/vfx/real/real_debris.gdshader")
+const CORE := preload("res://core/vfx/real/real_core.gdshader")
+const HAZE := preload("res://core/vfx/real/real_haze.gdshader")
+const SHOCK := preload("res://core/vfx/real/real_shock.gdshader")
+
+enum Kind { SMOKE, DUST, SPARK, EMBER, DEBRIS, STREAM }
+
+## Emitters per kind and the particles each holds (a play's `ratio` emits a share of them).
+const COUNT := {Kind.SMOKE: 8, Kind.DUST: 4, Kind.SPARK: 8, Kind.EMBER: 5, Kind.DEBRIS: 4, Kind.STREAM: 4}
+const AMOUNT := {Kind.SMOKE: 22, Kind.DUST: 18, Kind.SPARK: 44, Kind.EMBER: 30, Kind.DEBRIS: 12, Kind.STREAM: 22}
+const CORES := 8
+const HAZES := 4
+const SHOCKS := 5
+const LIGHT_CAP := 4                      ## cast lights alive at once (beside Vfx's own LIGHT_CAP of 12)
+const DECAL_CAP := 6
+
+## What a play rewrites on a slot's process material first (a play then overrides what it names).
+const PROC_BASE := {
+	"aim": Vector3.UP, "cone": 0.6, "speed": Vector2(2.0, 6.0), "gravity": Vector3(0.0, -9.8, 0.0), "drag": 0.0, "lift": 0.0,
+	"swirl": 0.0, "swirl_freq": 0.8, "radius": 0.0, "ring": 0.0, "ring_out": 0.0, "flat_k": 0.0, "pull": 0.0,
+	"size": Vector2(0.2, 0.4), "grow": 1.0, "ground_y": -10000.0, "bounce": 0.0, "friction": 0.6, "life_var": 0.5, "spin": 1.0,
+}
+const PROC_KIND := {
+	Kind.SMOKE: {"gravity": Vector3.ZERO, "drag": 1.4, "lift": 0.8, "swirl": 1.2, "size": Vector2(0.9, 1.8), "grow": 2.4,
+		"speed": Vector2(0.6, 2.2), "cone": 0.9, "radius": 0.3, "life_var": 0.35},
+	Kind.DUST: {"gravity": Vector3(0.0, -0.5, 0.0), "drag": 1.8, "lift": 0.1, "size": Vector2(0.7, 1.3), "grow": 2.0,
+		"speed": Vector2(0.4, 1.4), "cone": 1.4, "flat_k": 0.8, "life_var": 0.3},
+	Kind.SPARK: {"gravity": Vector3(0.0, -14.0, 0.0), "drag": 0.6, "size": Vector2(0.03, 0.06), "bounce": 0.35, "friction": 0.55,
+		"speed": Vector2(6.0, 14.0), "cone": 0.7},
+	Kind.EMBER: {"gravity": Vector3.ZERO, "lift": 1.8, "drag": 0.8, "swirl": 0.9, "size": Vector2(0.025, 0.05),
+		"speed": Vector2(0.3, 2.2), "cone": 1.2, "life_var": 0.6},
+	Kind.DEBRIS: {"gravity": Vector3(0.0, -16.0, 0.0), "drag": 0.1, "size": Vector2(0.04, 0.11), "bounce": 0.4, "friction": 0.5,
+		"speed": Vector2(3.0, 8.0), "cone": 0.8, "spin": 12.0, "life_var": 0.25},
+	Kind.STREAM: {"gravity": Vector3(0.0, -1.0, 0.0), "lift": 0.5, "drag": 2.5, "size": Vector2(0.03, 0.05),
+		"speed": Vector2(0.2, 1.4), "cone": 1.6},
+}
+
+## A pooled particle emitter with its own materials.
+class Slot extends RefCounted:
+	var kind := 0
+	var node: GPUParticles3D
+	var proc: ShaderMaterial
+	var draw: ShaderMaterial
+	var until := 0.0                      ## the host clock at which it is done (INF while a stream runs)
+	var follow := 0                       ## a stream: the instance id of the node it follows
+
+class CoreAnim extends RefCounted:
+	var node: MeshInstance3D
+	var t := 0.0
+	var dur := 0.1
+	var shape := 0
+	var size := 1.0
+	var peak := 1.0
+
+class HazeAnim extends RefCounted:
+	var node: MeshInstance3D
+	var t := 0.0
+	var dur := 1.0
+	var radius := 1.0
+	var peak := 1.0
+
+class ShockAnim extends RefCounted:
+	var node: MeshInstance3D
+	var t := 0.0
+	var dur := 0.4
+
+class LightAnim extends RefCounted:
+	var node: OmniLight3D
+	var t := 0.0
+	var dur := 0.3
+	var shape := 0
+	var peak := 1.0
+	var range_ := 4.0
+	var flick := 0.0
+	var pri := 1
+	var born := 0.0
+	var seed := 0.0
+
+class DecalAnim extends RefCounted:
+	var node: Decal
+	var t := 0.0
+	var dur := 3.0
+	var glow := 0.0
+	var alpha := 1.0
+
+var _t := 0.0                             ## the host clock (follows Engine.time_scale like the particles do)
+var _slots: Array = []                    ## per kind: Array[Slot]
+var _busy: Array[Slot] = []
+var _streams: Array[Slot] = []
+var _cores: Array[MeshInstance3D] = []
+var _hazes: Array[MeshInstance3D] = []
+var _shocks: Array[MeshInstance3D] = []
+var _lights: Array[OmniLight3D] = []
+var _decals: Array[Decal] = []
+var _core_live: Array[CoreAnim] = []
+var _haze_live: Array[HazeAnim] = []
+var _shock_live: Array[ShockAnim] = []
+var _light_live: Array[LightAnim] = []
+var _decal_live: Array[DecalAnim] = []
+var _later: Array = []                    ## [time, Callable]
+var _quad: QuadMesh
+var _plane: PlaneMesh
+var _core_mat: ShaderMaterial
+var _haze_mat: ShaderMaterial
+var _shock_mat: ShaderMaterial
+var _built := false
+# the held charge rig (RealFx.charge): one core and one haze that ride the staff head while a spell is gathered
+var _charge_core: MeshInstance3D
+var _charge_haze: MeshInstance3D
+var _charge_seen := -10.0
+var _charge_gather := 0.0
+
+
+func _ready() -> void:
+	name = "RealFx"
+	set_process(true)
+
+
+## Make every pooled node (once). Called by RealFx.warm() behind the loading cover, or lazily by the first play.
+func build() -> void:
+	if _built:
+		return
+	_built = true
+	var noise := RealDecals.noise()
+	_quad = QuadMesh.new()
+	_quad.size = Vector2.ONE
+	_plane = PlaneMesh.new()
+	_plane.size = Vector2.ONE
+	for k in Kind.values():
+		var arr: Array = []
+		for i in int(COUNT[k]):
+			arr.append(_make_slot(k, i, noise))
+		_slots.append(arr)
+	_core_mat = ShaderMaterial.new()
+	_core_mat.shader = CORE
+	for i in CORES:
+		_cores.append(_make_quad("RealCore%d" % i, _core_mat))
+	_haze_mat = ShaderMaterial.new()
+	_haze_mat.shader = HAZE
+	_haze_mat.set_shader_parameter("noise_tex", noise)
+	for i in HAZES:
+		_hazes.append(_make_quad("RealHaze%d" % i, _haze_mat))
+	_shock_mat = ShaderMaterial.new()
+	_shock_mat.shader = SHOCK
+	for i in SHOCKS:
+		var mi := MeshInstance3D.new()
+		mi.name = "RealShock%d" % i
+		mi.mesh = _plane
+		mi.material_override = _shock_mat
+		_prep(mi)
+		_shocks.append(mi)
+	for i in LIGHT_CAP:
+		var l := OmniLight3D.new()
+		l.name = "RealLight%d" % i
+		l.shadow_enabled = false
+		l.light_volumetric_fog_energy = 0.5
+		l.omni_attenuation = 1.3
+		l.set_meta("light_class", "player_orb")
+		l.visible = false
+		add_child(l)
+		_lights.append(l)
+	for i in DECAL_CAP:
+		var d := Decal.new()
+		d.name = "RealDecal%d" % i
+		d.upper_fade = 0.3
+		d.lower_fade = 0.3
+		d.normal_fade = 0.35
+		d.visible = false
+		add_child(d)
+		_decals.append(d)
+	_charge_core = _make_quad("RealChargeCore", _core_mat)
+	_charge_haze = _make_quad("RealChargeHaze", _haze_mat)
+
+
+func _prep(mi: MeshInstance3D) -> void:
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.extra_cull_margin = 4.0
+	mi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	mi.visible = false
+	add_child(mi)
+
+
+func _make_quad(nm: String, mat: ShaderMaterial) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.name = nm
+	mi.mesh = _quad
+	mi.material_override = mat
+	_prep(mi)
+	return mi
+
+
+func _make_slot(kind: int, i: int, noise: Texture2D) -> Slot:
+	var s := Slot.new()
+	s.kind = kind
+	s.proc = ShaderMaterial.new()
+	s.proc.shader = MOTION
+	s.proc.set_shader_parameter("stretch_mode", kind == Kind.SPARK or kind == Kind.EMBER or kind == Kind.STREAM)
+	s.draw = ShaderMaterial.new()
+	match kind:
+		Kind.SPARK, Kind.EMBER, Kind.STREAM:
+			s.draw.shader = SPARK
+		Kind.DEBRIS:
+			s.draw.shader = DEBRIS
+		_:
+			s.draw.shader = SMOKE
+			s.draw.set_shader_parameter("noise_tex", noise)
+	var p := GPUParticles3D.new()
+	p.name = "Real%d_%d" % [kind, i]
+	p.amount = int(AMOUNT[kind])
+	p.lifetime = 1.0
+	p.one_shot = kind != Kind.STREAM
+	p.explosiveness = 1.0 if kind != Kind.STREAM else 0.0
+	p.local_coords = false
+	p.fixed_fps = 0
+	p.visibility_aabb = AABB(Vector3(-12, -8, -12), Vector3(24, 16, 24))
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	p.process_material = s.proc
+	p.draw_pass_1 = _quad
+	p.material_override = s.draw
+	p.emitting = false
+	p.visible = true
+	add_child(p)
+	RenderingServer.instance_set_visible(p.get_instance(), false)
+	s.node = p
+	return s
+
+
+# --- particle plays -----------------------------------------------------------------------------------------------------------
+
+## Play `kind` at `at` for `life` seconds: `ratio` of its particles, `proc` over the kind's motion, `draw` over its look. Returns
+## the slot (a stream is held by it until stop_stream).
+func play(kind: int, at: Vector3, life: float, ratio: float, proc: Dictionary, draw: Dictionary) -> Slot:
+	build()
+	var s := _acquire(kind)
+	var pm := s.proc
+	for key: String in PROC_BASE:
+		pm.set_shader_parameter(key, PROC_BASE[key])
+	var over: Dictionary = PROC_KIND.get(kind, {})
+	for key: String in over:
+		pm.set_shader_parameter(key, over[key])
+	for key: String in proc:
+		pm.set_shader_parameter(key, proc[key])
+	pm.set_shader_parameter("centre", at)
+	for key: String in draw:
+		s.draw.set_shader_parameter(key, draw[key])
+	var p := s.node
+	p.lifetime = maxf(life, 0.05)
+	p.amount_ratio = clampf(ratio, 0.02, 1.0)
+	p.global_position = at
+	p.global_rotation = Vector3.ZERO
+	RenderingServer.instance_set_visible(p.get_instance(), true)
+	p.restart()
+	p.emitting = true
+	s.until = _t + life + 0.25 if kind != Kind.STREAM else INF
+	s.follow = 0
+	if not _busy.has(s):
+		_busy.append(s)
+	return s
+
+
+func _acquire(kind: int) -> Slot:
+	var arr: Array = _slots[kind]
+	var oldest: Slot = arr[0]
+	for v: Variant in arr:
+		var s: Slot = v
+		if s.until <= _t and not _busy.has(s):
+			return s
+		if s.until < oldest.until:
+			oldest = s
+	if oldest.kind == Kind.STREAM and _streams.has(oldest):
+		_streams.erase(oldest)
+	return oldest
+
+
+## A continuous emitter that rides `follower` (its drawn, interpolated place every frame) until stop_stream: a bolt shedding
+## embers, a lance's wake. Null when every stream is held by a live follower.
+func start_stream(follower: Node3D, proc: Dictionary, draw: Dictionary, life: float) -> Slot:
+	build()
+	for v: Variant in _slots[Kind.STREAM]:
+		var s: Slot = v
+		if s.follow != 0 and is_instance_valid(instance_from_id(s.follow)) and _streams.has(s):
+			continue
+		var at := follower.global_position
+		var got := play(Kind.STREAM, at, life, 1.0, proc, draw)
+		got.follow = follower.get_instance_id()
+		if not _streams.has(got):
+			_streams.append(got)
+		return got
+	return null
+
+
+func stop_stream(s: Slot) -> void:
+	if s == null or s.kind != Kind.STREAM:
+		return
+	s.node.emitting = false
+	s.follow = 0
+	s.until = _t + s.node.lifetime + 0.2
+	_streams.erase(s)
+
+
+# --- cores, hazes, shocks, lights, decals ----------------------------------------------------------------------------------
+
+func play_core(at: Vector3, col: Color, white: Color, size: float, life: float, shape: int, peak: float, star: float) -> void:
+	build()
+	var mi := _free_quad(_cores, _core_live)
+	mi.global_position = at
+	mi.set_instance_shader_parameter(&"col", Vector3(col.r, col.g, col.b))
+	mi.set_instance_shader_parameter(&"white", Vector3(white.r, white.g, white.b))
+	mi.set_instance_shader_parameter(&"star", star)
+	mi.set_instance_shader_parameter(&"k", 0.0)
+	mi.visible = true
+	var a: CoreAnim = null
+	for c in _core_live:
+		if c.node == mi:
+			a = c
+	if a == null:
+		a = CoreAnim.new()
+		a.node = mi
+		_core_live.append(a)
+	a.t = 0.0
+	a.dur = maxf(life, 0.016)
+	a.shape = shape
+	a.size = size
+	a.peak = peak * Access.flash()
+	mi.scale = Vector3.ONE * size
+
+
+func play_haze(at: Vector3, tint: Color, radius: float, life: float, strength: float) -> void:
+	build()
+	var mi := _free_quad(_hazes, _haze_live)
+	mi.global_position = at
+	mi.set_instance_shader_parameter(&"strength", strength)
+	mi.set_instance_shader_parameter(&"seed", randf() * 10.0)
+	mi.set_instance_shader_parameter(&"k", 0.0)
+	mi.visible = true
+	var a: HazeAnim = null
+	for h in _haze_live:
+		if h.node == mi:
+			a = h
+	if a == null:
+		a = HazeAnim.new()
+		a.node = mi
+		_haze_live.append(a)
+	a.t = 0.0
+	a.dur = maxf(life, 0.05)
+	a.radius = radius
+	mi.scale = Vector3.ONE * radius * 1.4
+
+
+func play_shock(at: Vector3, normal: Vector3, radius: float, life: float, strength: float, lining: Color) -> void:
+	build()
+	var mi: MeshInstance3D = null
+	for n in _shocks:
+		if not n.visible:
+			mi = n
+			break
+	if mi == null:
+		var best := -1.0
+		var oldest: ShockAnim = null
+		for a0 in _shock_live:
+			if a0.t / a0.dur > best:
+				best = a0.t / a0.dur
+				oldest = a0
+		mi = oldest.node
+		_shock_live.erase(oldest)
+	var nn := normal.normalized() if normal.length_squared() > 0.001 else Vector3.UP
+	var cam := get_viewport().get_camera_3d()
+	if normal == Vector3.ZERO and cam != null:
+		nn = (cam.global_position - at).normalized()
+	var x := nn.cross(Vector3.UP if absf(nn.y) < 0.95 else Vector3.RIGHT).normalized()
+	var z := x.cross(nn).normalized()
+	mi.global_transform = Transform3D(Basis(x * radius * 2.0, nn, z * radius * 2.0), at + nn * 0.05)
+	mi.set_instance_shader_parameter(&"progress", 0.0)
+	mi.set_instance_shader_parameter(&"strength", strength)
+	mi.visible = true
+	_shock_mat.set_shader_parameter("lining", Vector3(lining.r, lining.g, lining.b))
+	var a := ShockAnim.new()
+	a.node = mi
+	a.dur = maxf(life, 0.05)
+	_shock_live.append(a)
+
+
+## A pooled OmniLight3D with an envelope. `hue` is an LDR colour; `shape` a RealCurves shape; `flicker` 0..1 of a fire's shake.
+## `pri` as Vfx.light (0 spark, 1 default, 2 heavy, 3 the player's own). `negative` eats light (a void).
+func play_light(at: Vector3, hue: Color, energy: float, rng: float, life: float, shape: int, flicker: float, pri: int, negative: bool) -> void:
+	build()
+	var l: OmniLight3D = null
+	for n in _lights:
+		if not n.visible:
+			l = n
+			break
+	var stolen: LightAnim = null
+	if l == null:
+		var vkey := 1 << 60
+		for a0 in _light_live:
+			var key := a0.pri * (1 << 30) + int(a0.born * 100.0)
+			if key < vkey:
+				vkey = key
+				stolen = a0
+		if stolen == null or stolen.pri > pri:
+			return
+		l = stolen.node
+		_light_live.erase(stolen)
+	l.global_position = at
+	l.light_color = hue
+	l.light_negative = negative
+	l.omni_range = rng
+	l.light_energy = 0.0
+	l.visible = true
+	var a := LightAnim.new()
+	a.node = l
+	a.dur = maxf(life, 0.03)
+	a.shape = shape
+	a.peak = energy * Access.flash()
+	a.range_ = rng
+	a.flick = flicker
+	a.pri = pri
+	a.born = _t
+	a.seed = randf() * 10.0
+	_light_live.append(a)
+
+
+func play_decal(at: Vector3, normal: Vector3, kind: StringName, radius: float, life: float, element: StringName, pal: Dictionary, glow_mul: float) -> void:
+	build()
+	var d: Decal = null
+	for n in _decals:
+		if not n.visible:
+			d = n
+			break
+	if d == null:
+		var best := -1.0
+		var oldest: DecalAnim = null
+		for a0 in _decal_live:
+			if a0.t / a0.dur > best:
+				best = a0.t / a0.dur
+				oldest = a0
+		if oldest == null:
+			return
+		d = oldest.node
+		_decal_live.erase(oldest)
+	var nn := normal.normalized() if normal.length_squared() > 0.001 else Vector3.UP
+	var x := nn.cross(Vector3.RIGHT if absf(nn.x) < 0.95 else Vector3.UP).normalized()
+	var z := x.cross(nn).normalized()
+	var rot := Basis(Vector3.UP, randf() * TAU)
+	d.global_transform = Transform3D(Basis(x, nn, z) * rot, at + nn * 0.1)
+	d.size = Vector3(radius * 2.0, 1.4, radius * 2.0)
+	var glow_col: Color = pal["decal_glow"]
+	var key := String(element) if DATA_KEYS.has(element) else "c%d" % int(glow_col.r * 100.0 + glow_col.g * 1000.0 + glow_col.b * 10000.0)
+	var tex := RealDecals.textures(kind, key, pal["decal"], glow_col)
+	d.texture_albedo = tex[0]
+	d.texture_emission = tex[1]
+	d.albedo_mix = 0.9
+	d.modulate = Color(1, 1, 1, 0.0)
+	var peak := maxf(glow_col.r, maxf(glow_col.g, glow_col.b))
+	d.emission_energy = 0.0
+	d.visible = true
+	var a := DecalAnim.new()
+	a.node = d
+	a.dur = maxf(life, 0.2)
+	a.glow = peak * glow_mul
+	a.alpha = 0.92 if kind != &"frost" else 0.7
+	_decal_live.append(a)
+
+
+const DATA_KEYS := [&"umbral", &"ember", &"lantern", &"storm", &"grave"]
+
+
+func _free_quad(pool: Array[MeshInstance3D], live: Array) -> MeshInstance3D:
+	for n in pool:
+		if not n.visible:
+			return n
+	# all live: the one furthest through its life is reused
+	var best := -1.0
+	var pick: Variant = null
+	for a: Variant in live:
+		var u := float(a.t) / maxf(float(a.dur), 0.001)
+		if u > best:
+			best = u
+			pick = a
+	if pick != null:
+		live.erase(pick)
+		return pick.node
+	return pool[0]
+
+
+# --- the held charge ----------------------------------------------------------------------------------------------------------
+
+## Drive the held-charge rig this frame: a core riding `at`, a haze growing round it. Call every rendered frame while charging.
+func charge(at: Vector3, col: Color, white: Color, size: float, k: float, haze_r: float, haze_k: float) -> void:
+	build()
+	_charge_seen = _t
+	_charge_core.global_position = at
+	_charge_core.scale = Vector3.ONE * size
+	_charge_core.set_instance_shader_parameter(&"col", Vector3(col.r, col.g, col.b))
+	_charge_core.set_instance_shader_parameter(&"white", Vector3(white.r, white.g, white.b))
+	_charge_core.set_instance_shader_parameter(&"star", 0.35 + 0.65 * clampf(k / 3.0, 0.0, 1.0))
+	_charge_core.set_instance_shader_parameter(&"k", k * Access.flash())
+	_charge_core.visible = true
+	if haze_k > 0.01:
+		_charge_haze.global_position = at
+		_charge_haze.scale = Vector3.ONE * haze_r * 2.0
+		_charge_haze.set_instance_shader_parameter(&"k", haze_k)
+		_charge_haze.set_instance_shader_parameter(&"strength", 0.02)
+		_charge_haze.visible = true
+	else:
+		_charge_haze.visible = false
+
+
+func charge_end() -> void:
+	if _charge_core != null:
+		_charge_core.visible = false
+		_charge_haze.visible = false
+	_charge_seen = -10.0
+
+
+## True once every `interval` seconds of held charge (the caller then throws a burst of gathering sparks).
+func charge_tick(delta: float, interval: float) -> bool:
+	_charge_gather += delta
+	if _charge_gather >= interval:
+		_charge_gather = 0.0
+		return true
+	return false
+
+
+# --- the frame loop ----------------------------------------------------------------------------------------------------------
+
+func later(delay: float, call: Callable) -> void:
+	_later.append([_t + delay, call])
+
+
+func clock() -> float:
+	return _t
+
+
+func _process(delta: float) -> void:
+	_t += delta
+	if not _later.is_empty():
+		var keep: Array = []
+		for item: Array in _later:
+			if _t >= float(item[0]):
+				(item[1] as Callable).call()
+			else:
+				keep.append(item)
+		_later = keep
+	# held charge rig: gone when nothing drove it for a moment
+	if _charge_core != null and _charge_core.visible and _t - _charge_seen > 0.12:
+		charge_end()
+	# streams ride their followers
+	for i in range(_streams.size() - 1, -1, -1):
+		var s := _streams[i]
+		var f := instance_from_id(s.follow) as Node3D
+		if f == null or not is_instance_valid(f) or not f.is_inside_tree():
+			stop_stream(s)
+			continue
+		s.node.global_position = f.get_global_transform_interpolated().origin
+	# finished particle slots are put away
+	for i in range(_busy.size() - 1, -1, -1):
+		var s := _busy[i]
+		if _t >= s.until:
+			s.node.emitting = false
+			RenderingServer.instance_set_visible(s.node.get_instance(), false)
+			_busy.remove_at(i)
+	for i in range(_core_live.size() - 1, -1, -1):
+		var a := _core_live[i]
+		a.t += delta
+		var u := a.t / a.dur
+		if u >= 1.0 or not is_instance_valid(a.node):
+			if is_instance_valid(a.node):
+				a.node.visible = false
+			_core_live.remove_at(i)
+			continue
+		var e := RealCurves.env(a.shape, u)
+		a.node.set_instance_shader_parameter(&"k", e.x * a.peak)
+		a.node.scale = Vector3.ONE * a.size * e.y
+	for i in range(_haze_live.size() - 1, -1, -1):
+		var a := _haze_live[i]
+		a.t += delta
+		var u := a.t / a.dur
+		if u >= 1.0 or not is_instance_valid(a.node):
+			if is_instance_valid(a.node):
+				a.node.visible = false
+			_haze_live.remove_at(i)
+			continue
+		var k := smoothstep(0.0, 0.18, u) * (1.0 - RealCurves.ease_in(u, 1.8))
+		a.node.set_instance_shader_parameter(&"k", k)
+		a.node.scale = Vector3.ONE * a.radius * 1.4 * (0.8 + 0.3 * u)
+	for i in range(_shock_live.size() - 1, -1, -1):
+		var a := _shock_live[i]
+		a.t += delta
+		var u := a.t / a.dur
+		if u >= 1.0 or not is_instance_valid(a.node):
+			if is_instance_valid(a.node):
+				a.node.visible = false
+			_shock_live.remove_at(i)
+			continue
+		a.node.set_instance_shader_parameter(&"progress", u)
+	for i in range(_light_live.size() - 1, -1, -1):
+		var a := _light_live[i]
+		a.t += delta
+		var u := a.t / a.dur
+		if u >= 1.0 or not is_instance_valid(a.node):
+			if is_instance_valid(a.node):
+				a.node.visible = false
+				a.node.light_energy = 0.0
+			_light_live.remove_at(i)
+			continue
+		var e := RealCurves.env(a.shape, u)
+		var fl := RealCurves.flicker(_t, a.seed, a.flick) if a.flick > 0.0 else 1.0
+		a.node.light_energy = a.peak * e.x * fl
+		a.node.omni_range = a.range_ * (0.75 + 0.25 * minf(e.y, 1.0))
+	for i in range(_decal_live.size() - 1, -1, -1):
+		var a := _decal_live[i]
+		a.t += delta
+		var u := a.t / a.dur
+		if u >= 1.0 or not is_instance_valid(a.node):
+			if is_instance_valid(a.node):
+				a.node.visible = false
+			_decal_live.remove_at(i)
+			continue
+		var fade_in := smoothstep(0.0, 0.03, u)
+		a.node.modulate = Color(1, 1, 1, a.alpha * fade_in * (1.0 - smoothstep(0.55, 1.0, u)))
+		a.node.emission_energy = a.glow * exp(-u * 9.0) * fade_in

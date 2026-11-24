@@ -87,7 +87,7 @@ func _done() -> void:
 func _tiers() -> void:
 	var hearth := Vector3(0, 0, 40)
 	var rift := Vector3(0, 0, -40) + Endgame.O
-	var fen := Vector3(80, 0, 0)
+	var fen := Vector3(120.0, 0, -16.5)
 	check("tier: Hearthward 0 on a fresh night", Tiers.tier_at(hearth) == 0, str(Tiers.tier_at(hearth)))
 	check("tier: Rift 4 (the far north-east)", Tiers.tier_at(rift) == 4, str(Tiers.tier_at(rift)))
 	check("tier: fen 1", Tiers.tier_at(fen) == 1)
@@ -191,7 +191,7 @@ func _open_spot(cands: Array) -> Vector3:
 
 
 func _tide() -> void:
-	var spot := _open_spot([Vector2(62, 4), Vector2(66, -20), Vector2(-60, 30), Vector2(-40, -40), Vector2(30, 55)])
+	var spot := _open_spot([Vector2(93.0, -10.5), Vector2(99.0, -46.5), Vector2(-103.0, 1.5), Vector2(-83.0, -68.5), Vector2(45.0, 66.0)])
 	check("tide: an open spot away from fires", spot != Vector3.INF)
 	if spot == Vector3.INF:
 		return

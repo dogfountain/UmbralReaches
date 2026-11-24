@@ -13,7 +13,7 @@ extends RefCounted
 ## `-- --no-scale-pilot` builds the Realm as it was (before / after stills, perf A/B).
 ## Pure data and maths; no class_name: preload by path.
 
-const RECT := Rect2(-246.0, 26.0, 102.0, 80.0)      ## the pilot's ground: x -246..-144, z 26..106
+const RECT := Rect2(-344.0, 46.5, 102.0, 80.0)      ## the pilot's ground: x -344..-242, z 46.5..126.5 (1.5x spread: rigid, by the Weirford fire's shift)
 const EDGE := 14.0                                  ## flora eases back to its own size over this margin
 const FLORA := 2.6                                  ## huge (Luke, 14 Nov: "make the trees huge ... more dense"; were 2.0 / 1.8 / 0.5)
 const FLORA_Y := 2.4
@@ -23,44 +23,44 @@ const PROP := 1.25
 const CHUNK := 1.4                                  ## masonry, boards and slates are this much coarser on scaled buildings
 const WALL := 1.4                                   ## the gatehouse, and the wall at the gate
 const WALL_REACH := 44.0                            ## the wall is back to its own size this far along it from the gate
-const GATE_Z := 67.0
+const GATE_Z := 84.0                                  ## the March gate (RealmLayout.MARCH_GATES, spread 1.5x about the pivot: 33 + (67 - 33) * 1.5)
 
 ## id -> the pilot's plot and proportions (realm_pois_west_marches.gd BLD holds the design): at, s (scale about the
 ## foot), h (wall height, design metres), door_h, door_w.
 const ARCH := {
-	"inn": {"at": Vector2(-181.0, 53.0), "s": 1.6, "h": 3.9, "door_h": 3.2, "door_w": 1.9},
-	"smithy": {"at": Vector2(-175.0, 76.4), "s": 1.5, "h": 3.4},
+	"inn": {"at": Vector2(-279.0, 73.5), "s": 1.6, "h": 3.9, "door_h": 3.2, "door_w": 1.9},
+	"smithy": {"at": Vector2(-273.0, 96.9), "s": 1.5, "h": 3.4},
 	# the cottages leave the street (the inn and the smithy fill it): one faces the fire across the square's south side
 	# (turned about), one stands behind the smithy. North-east of the inn the ridge is too steep for a house this size.
-	"cot_a": {"at": Vector2(-199.0, 93.0), "s": 1.5, "h": 3.1, "door_h": 2.75, "door_w": 1.5, "yaw": PI, "flip": true},
-	"cot_b": {"at": Vector2(-169.5, 90.5), "s": 1.5, "h": 3.1, "door_h": 2.75, "door_w": 1.5},
+	"cot_a": {"at": Vector2(-297.0, 113.5), "s": 1.5, "h": 3.1, "door_h": 2.75, "door_w": 1.5, "yaw": PI, "flip": true},
+	"cot_b": {"at": Vector2(-267.5, 111.0), "s": 1.5, "h": 3.1, "door_h": 2.75, "door_w": 1.5},
 	# the stables turn about (they open west now, onto the ground south of the square): the old plot's south end, half as
 	# long again, ran into the siege earthwork's ditch and the whole building sat a metre down in it
-	"stables": {"at": Vector2(-181.5, 92.5), "s": 1.45, "h": 3.4, "yaw": -PI * 0.5, "flip": true},
-	"watch_hut": {"at": Vector2(-240.0, 58.5), "s": 1.5, "h": 3.0, "door_h": 2.7, "door_w": 1.5},
-	"mill_house": {"at": Vector2(-225.86, 55.2), "s": 1.45},         # the mill's levelled pad (MILL_AT + the house's -14.5 * MILL)
+	"stables": {"at": Vector2(-279.5, 113.0), "s": 1.45, "h": 3.4, "yaw": -PI * 0.5, "flip": true},
+	"watch_hut": {"at": Vector2(-338.0, 79.0), "s": 1.5, "h": 3.0, "door_h": 2.7, "door_w": 1.5},
+	"mill_house": {"at": Vector2(-323.86, 75.7), "s": 1.45},         # the mill's levelled pad (MILL_AT + the house's -14.5 * MILL)
 }
 ## The old plots (BLD at / size / yaw as built before the pilot): what xz() maps from.
 const OLD := {
-	"inn": [Vector2(-186.0, 56.0), Vector2(13.0, 9.0)], "smithy": [Vector2(-174.0, 75.0), Vector2(8.0, 6.0)],
-	"cot_a": [Vector2(-165.0, 59.0), Vector2(6.5, 5.0)], "cot_b": [Vector2(-158.0, 74.0), Vector2(6.0, 5.0)],
-	"stables": [Vector2(-196.0, 92.0), Vector2(7.0, 12.0)], "watch_hut": [Vector2(-230.0, 61.0), Vector2(5.0, 4.0)],
+	"inn": [Vector2(-284.0, 76.5), Vector2(13.0, 9.0)], "smithy": [Vector2(-272.0, 95.5), Vector2(8.0, 6.0)],
+	"cot_a": [Vector2(-263.0, 79.5), Vector2(6.5, 5.0)], "cot_b": [Vector2(-256.0, 94.5), Vector2(6.0, 5.0)],
+	"stables": [Vector2(-294.0, 112.5), Vector2(7.0, 12.0)], "watch_hut": [Vector2(-328.0, 81.5), Vector2(5.0, 4.0)],
 }
 ## The mill (r37_mill.glb, origin on the weir's line): its old origin, the new one and its scale. The wheel's
 ## water side stays where it was; the house grows west and north, clear of the wider bridge.
-const MILL_OLD := Vector2(-207.0, 58.0)
-const MILL_AT := Vector2(-204.83, 55.2)
+const MILL_OLD := Vector2(-305.0, 78.5)
+const MILL_AT := Vector2(-302.83, 75.7)
 const MILL := 1.45
 ## The bridge (r37_bridge.glb, centred): half as wide again. Its length is the river's and stays (a longer deck
 ## shut the weir track's mouth at its east end), and the parapet stays at the wanderer's waist.
-const BRIDGE_C := Vector2(-208.0, 65.6)
+const BRIDGE_C := Vector2(-306.0, 86.1)
 const BRIDGE := Vector3(1.0, 1.05, 1.5)
 ## The square: its old disc and the new one (the fire, the well, the bench and the market move with it).
-const SQUARE_OLD := [Vector2(-193.0, 71.0), 11.5]
-const SQUARE := [Vector2(-192.5, 76.0), 13.0]
-const STALL := Vector2(-184.5, 71.6)                ## the engineer's stall keeps its corner by the street
+const SQUARE_OLD := [Vector2(-291.0, 91.5), 11.5]
+const SQUARE := [Vector2(-290.5, 96.5), 13.0]
+const STALL := Vector2(-282.5, 92.1)                ## the engineer's stall keeps its corner by the street
 ## The street lanterns (x, z, facing): two at each end of the wider bridge, one in the square.
-const LANTERNS := [Vector3(-193.2, 60.9, PI), Vector3(-194.6, 70.4, 0.0), Vector3(-199.9, 76.0, 0.0), Vector3(-223.0, 62.0, PI), Vector3(-222.6, 70.4, 0.0)]
+const LANTERNS := [Vector3(-291.2, 81.4, PI), Vector3(-292.6, 90.9, 0.0), Vector3(-297.9, 96.5, 0.0), Vector3(-321.0, 82.5, PI), Vector3(-320.6, 90.9, 0.0)]
 
 static var _on := -1
 
@@ -172,7 +172,7 @@ static func xz(v: Vector2) -> Vector2:
 			return (a.at as Vector2) + (v - c) * float(a.s) * (-1.0 if bool(a.get("flip", false)) else 1.0)
 	if absf(v.x - BRIDGE_C.x) <= 14.6 and absf(v.y - BRIDGE_C.y) <= 4.4:
 		return BRIDGE_C + Vector2((v.x - BRIDGE_C.x) * BRIDGE.x, (v.y - BRIDGE_C.y) * BRIDGE.z)
-	if v.x > -229.5 and v.x < -211.0 and v.y > 50.0 and v.y < 64.6:
+	if v.x > -327.5 and v.x < -309.0 and v.y > 70.5 and v.y < 85.1:
 		return mill_xz(v)
 	var sc: Vector2 = SQUARE_OLD[0]
 	if v.distance_to(sc) <= float(SQUARE_OLD[1]) + 0.5:
@@ -292,44 +292,44 @@ class SKit extends OssKit:
 ## hamlet models are 3.2 m to the eaves, 4.8 here), the works' hall at 1.5x, props at PROP, and the White Pans' new
 ## pieces (r37e_works.glb, modelled at size). Readers: realm_pois_east_saltmarket.gd (houses, yard, people's nodes),
 ## realm_pois_east_works.gd (the works), dress_zones.gd (the square and its lanes).
-const SM_C := Vector2(214.0, 95.0)                   ## the hamlet's pad (realm_pois_east_marches.gd POIS "saltmarket")
-const SM_SQUARE := [Vector2(216.0, 98.0), 18.0]      ## the yard's paving: it was [Vector2(215, 97), 14.5]
-const SM_SQUARE_OLD := [Vector2(215.0, 97.0), 14.5]
+const SM_C := Vector2(323.0, 127.5)                   ## the hamlet's pad (realm_pois_east_marches.gd POIS "saltmarket")
+const SM_SQUARE := [Vector2(325.0, 130.5), 18.0]      ## the yard's paving: it was [Vector2(324.0, 129.5), 14.5]
+const SM_SQUARE_OLD := [Vector2(324.0, 129.5), 14.5]
 const SM_K := 1.5
 ## id -> its size (w x d, the model's), door x, and where it stood before (offset from SM_C, yaw degrees) and stands now
 ## (foot, yaw degrees): each faces the yard. The stall's "w x d" is its footprint.
 const SM_HOUSES := {
-	"House_A": {"w": 7.0, "d": 5.0, "dx": 0.6, "old": [Vector2(-12, -6), 90.0], "at": Vector2(197.0, 89.5), "yaw": 66.0},
-	"House_B": {"w": 6.0, "d": 4.6, "dx": -0.8, "old": [Vector2(-12, 10), 90.0], "at": Vector2(198.0, 106.5), "yaw": 112.0},
-	"House_C": {"w": 8.0, "d": 5.6, "dx": 0.0, "old": [Vector2(13, -10), -90.0], "at": Vector2(235.0, 88.5), "yaw": -62.0},
-	"Drying_Shed": {"w": 8.2, "d": 4.6, "dx": 0.0, "old": [Vector2(14, 10), 90.0], "at": Vector2(236.0, 104.0), "yaw": -100.0},
-	"Stall": {"w": 3.4, "d": 3.8, "dx": 0.0, "old": [Vector2(8, 10), 180.0], "at": Vector2(222.5, 112.0), "yaw": 195.0},
+	"House_A": {"w": 7.0, "d": 5.0, "dx": 0.6, "old": [Vector2(-12, -6), 90.0], "at": Vector2(306.0, 122.0), "yaw": 66.0},
+	"House_B": {"w": 6.0, "d": 4.6, "dx": -0.8, "old": [Vector2(-12, 10), 90.0], "at": Vector2(307.0, 139.0), "yaw": 112.0},
+	"House_C": {"w": 8.0, "d": 5.6, "dx": 0.0, "old": [Vector2(13, -10), -90.0], "at": Vector2(344.0, 121.0), "yaw": -62.0},
+	"Drying_Shed": {"w": 8.2, "d": 4.6, "dx": 0.0, "old": [Vector2(14, 10), 90.0], "at": Vector2(345.0, 136.5), "yaw": -100.0},
+	"Stall": {"w": 3.4, "d": 3.8, "dx": 0.0, "old": [Vector2(8, 10), 180.0], "at": Vector2(331.5, 144.5), "yaw": 195.0},
 }
 ## The Brine Road and the works (the salt track straight at x 212, the spine along x 217, the pump tower at its end).
-const ROAD_X := 212.0
-const ROAD_Z1 := 186.0
-const SPINE_X := 217.2
-const FORECOURT := Vector2(147.0, 166.0)             ## z the east kerb stays open: the boiling house's forecourt
-const TOWER := Vector2(226.0, 178.0)
-const FIELD_A_Z := 127.0                             ## the channel down the gap between each pan field's two rows
-const FIELD_B_Z := 197.7
-const WORKS_HALL := Vector2(236.0, 156.0)
+const ROAD_X := 318.0
+const ROAD_Z1 := 253.5
+const SPINE_X := 323.2
+const FORECOURT := Vector2(253.0, 233.5)             ## z the east kerb stays open: the boiling house's forecourt
+const TOWER := Vector2(332.0, 245.5)
+const FIELD_A_Z := 194.5                             ## the channel down the gap between each pan field's two rows
+const FIELD_B_Z := 265.2
+const WORKS_HALL := Vector2(342.0, 223.5)
 const WORKS_HALL_K := 1.5
-const WORKS_HALL_OLD := Vector2(234.0, 154.0)
-const DERRICKS := [Vector3(226.0, 140.0, PI), Vector3(246.0, 140.0, PI), Vector3(226.0, 187.0, 0.0)]       ## x, z, yaw
-const DERRICK_OLD := [Vector3(231.0, 164.0, PI * 0.5), Vector3(231.0, 174.0, PI * 0.5), Vector3(249.0, 174.0, PI * 1.5)]
+const WORKS_HALL_OLD := Vector2(340.0, 221.5)
+const DERRICKS := [Vector3(332.0, 207.5, PI), Vector3(352.0, 207.5, PI), Vector3(332.0, 254.5, 0.0)]       ## x, z, yaw
+const DERRICK_OLD := [Vector3(337.0, 231.5, PI * 0.5), Vector3(337.0, 241.5, PI * 0.5), Vector3(355.0, 241.5, PI * 1.5)]
 const DERRICK_K := 1.3
 ## The salt sheds (x, z, yaw): doors toward the Road (the west one) and the forecourt's south (the east one).
-const WORKS_SHEDS := [Vector3(195.0, 119.5, PI * 0.5), Vector3(243.0, 182.5, -PI * 0.5)]
+const WORKS_SHEDS := [Vector3(301.0, 187.0, PI * 0.5), Vector3(349.0, 250.0, -PI * 0.5)]
 ## Placed things (kind = a mesh of r37e_works.glb): [x, z, yaw].
 const WORKS_PROPS := {
-	"Salt_Cart": [Vector3(222.0, 149.0, -0.4), Vector3(224.0, 166.0, 0.5), Vector3(207.0, 188.0, 1.9)],
-	"Sledge": [Vector3(226.0, 158.0, 1.8), Vector3(203.5, 112.5, 0.3)],
-	"Block_Stack": [Vector3(228.2, 146.5, PI * 0.5), Vector3(228.2, 161.0, PI * 0.5), Vector3(231.0, 190.5, 0.0)],
-	"Salt_Mound": [Vector3(247.0, 152.0, 0.4), Vector3(247.5, 166.0, 2.0), Vector3(182.0, 120.0, 0.5), Vector3(250.0, 176.0, 1.0)],
-	"Salt_Bin": [Vector3(236.0, 173.0, PI)],
-	"Drying_Rack": [Vector3(205.3, 137.0, PI * 0.5), Vector3(205.3, 151.0, PI * 0.5), Vector3(205.3, 165.0, PI * 0.5),
-		Vector3(178.0, 183.0, 0.0), Vector3(191.5, 183.0, 0.0), Vector3(178.0, 189.0, 0.0), Vector3(191.5, 189.0, 0.0)],
+	"Salt_Cart": [Vector3(328.0, 216.5, -0.4), Vector3(330.0, 233.5, 0.5), Vector3(313.0, 255.5, 1.9)],
+	"Sledge": [Vector3(332.0, 225.5, 1.8), Vector3(309.5, 180.0, 0.3)],
+	"Block_Stack": [Vector3(334.2, 214.0, PI * 0.5), Vector3(334.2, 228.5, PI * 0.5), Vector3(337.0, 258.0, 0.0)],
+	"Salt_Mound": [Vector3(353.0, 219.5, 0.4), Vector3(353.5, 233.5, 2.0), Vector3(288.0, 187.5, 0.5), Vector3(356.0, 243.5, 1.0)],
+	"Salt_Bin": [Vector3(342.0, 240.5, PI)],
+	"Drying_Rack": [Vector3(311.3, 204.5, PI * 0.5), Vector3(311.3, 218.5, PI * 0.5), Vector3(311.3, 232.5, PI * 0.5),
+		Vector3(284.0, 250.5, 0.0), Vector3(297.5, 250.5, 0.0), Vector3(284.0, 256.5, 0.0), Vector3(297.5, 256.5, 0.0)],
 }
 
 
@@ -362,8 +362,8 @@ static func sm_square() -> Array:
 
 ## The yard's worn lanes (polylines in the world's xz): the fire to each door, and the road to the fire.
 static func sm_lanes() -> Array:
-	var f := Vector2(216.2, 98.6)
-	var out: Array = [[f, Vector2(213.0, 92.0), Vector2(212.0, 84.0)], [f, Vector2(213.0, 105.0), Vector2(212.0, 114.0)]]
+	var f := Vector2(325.2, 131.1)
+	var out: Array = [[f, Vector2(322.0, 124.5), Vector2(321.0, 116.5)], [f, Vector2(322.0, 137.5), Vector2(321.0, 146.5)]]
 	for id: String in ["House_A", "House_B", "House_C", "Drying_Shed", "Stall"]:
 		out.append([f, sm_door(id)])
 	return out

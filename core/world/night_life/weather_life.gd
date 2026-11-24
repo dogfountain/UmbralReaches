@@ -19,6 +19,7 @@ extends Node3D
 const TickPhase := preload("res://core/util/tick_phase.gd")
 const Reg := preload("res://core/world/night_life/night_registry.gd")
 const NightFx := preload("res://core/world/night_life/night_fx.gd")
+const WxState := preload("res://core/weather/wx_state.gd")
 
 const GLINTS := 28
 const CELL := 3.0
@@ -108,9 +109,10 @@ func _process(delta: float) -> void:
 	var fog := float(Reg.fx.fogbound)
 	var sleet := float(Reg.fx.sleet)
 	var frost := float(Reg.fx.frost)
-	Reg.vis = lerpf(1.0, 0.45, fog)
-	Reg.weather_dim = lerpf(1.0, 0.65, fog) * lerpf(1.0, 0.85, sleet)
+	Reg.vis = minf(lerpf(1.0, 0.45, fog), 1.0 - clampf(-WxState.fog_depth / 60.0, 0.0, 0.55))       # the intense weather's fog and ash take the far cards too (core/weather)
+	Reg.weather_dim = lerpf(1.0, 0.65, fog) * lerpf(1.0, 0.85, sleet) * WxState.dim
 	rain = maxf(rain, sleet * 0.9)            # sleet wets the ground as rain does
+	rain = maxf(rain, minf(WxState.wet, 1.0))            # and every intense weather that wets the land (torrential rain, monsoon, hail melt)
 	mist = maxf(mist, fog)
 	# wet: up over about a minute of rain, dry over several
 	if rain > _wet:
@@ -121,9 +123,11 @@ func _process(delta: float) -> void:
 	Reg.gust = gust
 	Reg.flash = flash
 	Reg.haze = clampf(rain * 0.7 + mist * 0.5 + fog, 0.0, 1.0)
-	RenderingServer.global_shader_parameter_set("frost", clampf(frost + sleet * 0.5, 0.0, 1.0))
+	WxState.ground_frost = clampf(maxf(frost + sleet * 0.5, WxState.ice), 0.0, 1.0)
+	RenderingServer.global_shader_parameter_set("frost", WxState.ground_frost)
 	if frost > 0.5:
 		_breath(delta)
+	WxState.ground_wet = _wet
 	RenderingServer.global_shader_parameter_set("wetness", _wet)
 	_dawn()
 	if _wet < 0.05:
@@ -169,6 +173,8 @@ func _publish(rain: float, mist: float, gust: float, flash: float) -> void:
 	Reg.gust = gust
 	Reg.flash = flash
 	Reg.haze = mist
+	WxState.ground_wet = 0.0
+	WxState.ground_frost = 0.0
 	RenderingServer.global_shader_parameter_set("wetness", 0.0)
 	RenderingServer.global_shader_parameter_set("frost", 0.0)
 	Reg.vis = 1.0
@@ -247,7 +253,7 @@ func _glints() -> void:
 				var dd := (q.x - px) * (q.x - px) + (q.z - pz) * (q.z - pz)
 				if dd < best:
 					best = dd
-					col = Reg.colour(int(Reg.kind[i]))
+					col = Reg.row_colour(i)
 					streak = 1.0 - sqrt(dd) / 8.0
 			var shimmer := 0.65 + 0.35 * sin(t * 1.3 + h * 40.0)
 			var a := _wet * fade * (0.1 + 0.28 * streak) * shimmer * (1.0 - Reg.indoor)

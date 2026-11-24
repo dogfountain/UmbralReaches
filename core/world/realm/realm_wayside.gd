@@ -309,7 +309,7 @@ static func _fits(kind: String, q: Vector2, yaw: float) -> float:
 	for sz: float in [86.0, 246.0]:
 		if absf(q.y - sz) < r + 1.0:
 			return _no("nav seam")
-	if Rect2(-34, -122, 68, 114).has_point(q) or Rect2(-66, 142, 114, 54).has_point(q):
+	if Rect2(-51.0, -199.5, 102.0, 171.0).has_point(q) or Rect2(-103.0, 201.0, 114, 54).has_point(q):
 		return NAN                                   # the rift and the Ossuary's pit
 	var pd := RealmLayout.path_dist(q)
 	if kind == "milestone":

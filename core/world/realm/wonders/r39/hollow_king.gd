@@ -25,7 +25,7 @@ const LitGlass := preload("res://core/world/lit_glass.gd")
 const BODY := "wonder_hollow_king.glb"
 const RUN := 4.6                        ## the stair flight model's run (hk_flight_*.glb)
 
-const CANDS := [Vector2(170.0, 340.0), Vector2(130.0, 352.0), Vector2(214.0, 350.0), Vector2(150.0, 298.0), Vector2(236.0, 316.0)]
+const CANDS := [Vector2(254.5, 488.5), Vector2(195.0, 511.5), Vector2(321.0, 508.5), Vector2(225.0, 429.5), Vector2(354.0, 457.5)]
 const RAD := 26.0
 const SELF := "res://core/world/realm/wonders/r39/hollow_king.gd"
 const DOOR := 0.0                       ## the doorway's bearing (+x)
@@ -56,7 +56,7 @@ func _p(ang: float, rad: float, y: float) -> Vector3:
 
 
 func _run(root: Node) -> void:
-	var f := WK.place_first([Vector2(214.0, 350.0)], Vector2(RAD, RAD), [0.0], 6.0, true)      # fixed: in the Southwood at (214, 350)
+	var f := WK.place_first([Vector2(321.0, 508.5)], Vector2(RAD, RAD), [0.0], 6.0, true)      # fixed: in the Southwood at (214, 350)
 	c = f.pos
 	gy = lerpf(float(f.lo), float(f.hi), 0.5)
 	WorldLanes.register_terrace("wonder_hollow_king", c, RAD, gy)

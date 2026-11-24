@@ -6,8 +6,31 @@
 #   tools/blender/run_guarded.sh blender -b --python tools/blender/aaa_wretch.py -- --stage body
 # Exit 137 and a "GUARD killed" line mean the guard stopped it: make the stage lighter (fewer multires levels, a smaller
 # bake, CPU device, a stage per process), never raise the limits.
+# Luke (24 Nov, later): all Blender work together may use half the Mac's RAM: GUARD_TOTAL_GB (default 12 of 24) caps the summed
+# resident size of every Blender process on the machine (other agents' included), so two heavy agents cannot add up past it.
 GUARD_RSS_GB=${GUARD_RSS_GB:-8}
 GUARD_FREE_GB=${GUARD_FREE_GB:-2.5}
+GUARD_TOTAL_GB=${GUARD_TOTAL_GB:-12}
+# A slot per heavy run (Mac crash 24 Nov; load avg ~100 with ten Blenders at once): at most GUARD_SLOTS guarded runs at a time
+# across every agent; a run waits for a free slot (a slot whose owner died is reclaimed). Slots live in /tmp/umbral_guard_slots.
+GUARD_SLOTS=${GUARD_SLOTS:-4}
+SLOTDIR=/tmp/umbral_guard_slots
+mkdir -p $SLOTDIR
+slot=""
+waited=0
+while [ -z "$slot" ]; do
+	for n in $(seq 1 $GUARD_SLOTS); do
+		d=$SLOTDIR/slot_$n
+		if mkdir $d 2>/dev/null; then echo $$ > $d/pid; slot=$d; break; fi
+		owner=$(cat $d/pid 2>/dev/null)
+		if [ -n "$owner" ] && ! kill -0 $owner 2>/dev/null; then rm -rf $d; fi
+	done
+	if [ -z "$slot" ]; then
+		[ $waited -eq 0 ] && echo "GUARD waiting for a free slot ($GUARD_SLOTS heavy runs at once)" >&2
+		waited=$((waited + 5)); sleep 5
+	fi
+done
+trap 'rm -rf $slot' EXIT
 "$@" &
 pid=$!
 page=$(pagesize)
@@ -22,6 +45,8 @@ while kill -0 $pid 2>/dev/null; do
 	level=$(sysctl -n kern.memorystatus_vm_pressure_level 2>/dev/null)     # 1 normal, 2 warn, 4 critical
 	reason=""
 	if [ $rss_kb -gt $((GUARD_RSS_GB * 1048576)) ]; then reason="resident $((rss_kb / 1024)) MB over ${GUARD_RSS_GB} GB"; fi
+	all_kb=$(ps -axo rss=,comm= | awk 'tolower($0) ~ /blender/ {s += $1} END {print s + 0}')
+	if [ $all_kb -gt $((GUARD_TOTAL_GB * 1048576)) ]; then reason="all Blender processes $((all_kb / 1024)) MB over ${GUARD_TOTAL_GB} GB (half the RAM)"; fi
 	if [ -n "$level" ] && [ "$level" -ge 2 ]; then reason="macOS memory pressure level $level"; fi
 	if awk -v f=$free_gb -v g=$GUARD_FREE_GB 'BEGIN {exit !(f < g)}'; then reason="free+inactive ${free_gb} GB under ${GUARD_FREE_GB} GB"; fi
 	if [ -n "$reason" ]; then

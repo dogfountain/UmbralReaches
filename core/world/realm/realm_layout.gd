@@ -11,10 +11,179 @@ const PathIndex := preload("res://core/world/realm/path_index.gd")
 
 ## doubled again (docs/r37_expansion.md), then again (docs/far_reaches.md: the Far Reaches round the Marches,
 ## RealmReaches). The old Realm (x -155..155, z -150..175) is OLD_BOUNDS; the Marches' RealmReaches.MARCH_BOUNDS.
-const BOUNDS := Rect2(-370.0, -150.0, 740.0, 548.0)        ## playable xz (x -370..370, z -150..398); r37: 520 x 390, r34: 310 x 325
-const OLD_BOUNDS := Rect2(-155.0, -150.0, 310.0, 325.0)    ## the r34 Realm, inside the March Wall
-const OUTER := Rect2(-462.0, -240.0, 924.0, 732.0)         ## terrain extent incl. the horizon ring (4 m lattice)
+const BOUNDS := Rect2(-555.0, -241.5, 1110.0, 822.0)        ## playable xz (x -370..370, z -150..398); r37: 520 x 390, r34: 310 x 325
+const OLD_BOUNDS := Rect2(-232.5, -241.5, 465.0, 487.5)    ## the r34 Realm, inside the March Wall
+const OUTER := Rect2(-693.0, -376.5, 1386.0, 1098.0)         ## terrain extent incl. the horizon ring (4 m lattice)
 const LAVA_Y := -15.5                                       ## the Ashen Rift's lava sheet (LavaWorks; the burn round it: rift/scorch.gd)
+
+## THE SPREAD (Luke, 24 Nov: "the world should be 1.5x in size but with the same amount of everything ... a location should feel
+## like a distance from another"; docs/world_aaa/basis.md). Every place's world anchor moved out from Hearthward by SPREAD (the
+## authored numbers in this file and the place builders were rewritten: tools/spread_coords.py); what a place holds keeps its
+## size. The LAND is the old landform (land_q/layout_q.gd, frozen) asked at unsp(p): the hills, valleys and waters stretch 1.5x
+## at the same heights. Inside a LAND_FRAME (a place whose buildings are fitted to its ground: Hearthward, the Well, the siege
+## lines, the quarry, the raid floors, the Spire's bluff, the Ossuary's pit, the endgame) the land is that place's old ground,
+## moved with it unstretched, eased into the stretched land over the frame's blend.
+const SPREAD := 1.5
+const PIVOT := Vector2(0.0, 33.0)                         ## the spawn brazier: Hearthward stays where it was
+const LQ := preload("res://core/world/realm/land_q/layout_q.gd")
+const ENDGAME_OLD_O2 := Vector2(310.0, 0.0)               ## Endgame.O2 before the spread (the frozen land's endgame)
+
+static func sp2(v: Vector2) -> Vector2:
+	return PIVOT + (v - PIVOT) * SPREAD
+
+
+static func unsp2(v: Vector2) -> Vector2:
+	return PIVOT + (v - PIVOT) / SPREAD
+
+
+static func sp3(v: Vector3) -> Vector3:
+	var q := sp2(Vector2(v.x, v.z))
+	return Vector3(q.x, v.y, q.y)
+
+
+static func unsp3(v: Vector3) -> Vector3:
+	var q := unsp2(Vector2(v.x, v.z))
+	return Vector3(q.x, v.y, q.y)
+
+
+## Where a point of the old (pre-spread) Realm stands now: inside a place's frame it moved rigidly with the place, anywhere else
+## it spread (the rule tools/spread_coords.py applied to the authored numbers; Travel maps an old save's points with it).
+static func moved3(p: Vector3) -> Vector3:
+	var q := moved2(Vector2(p.x, p.z))
+	return Vector3(q.x, p.y, q.y)
+
+
+static func moved2(p: Vector2) -> Vector2:
+	for f: Array in _PLACE_FRAMES:
+		if p.distance_to(f[0]) <= float(f[1]):
+			var nc: Vector2 = f[2] if f[2] != Vector2.INF else sp2(f[0])
+			return p + (nc - (f[0] as Vector2))
+	return sp2(p)
+## [old centre, radius, new centre (INF: sp2 of the old)], checked in order (the Glade before Hearthward): spread_coords.py FRAMES
+const _PLACE_FRAMES := [
+	[Vector2(-28.0, 32.0), 16.0, Vector2.INF], [Vector2(0.0, 33.0), 30.0, Vector2(0.0, 33.0)],
+	[Vector2(72.0, 204.0), 34.0, Vector2.INF], [Vector2(-206.0, 148.0), 54.0, Vector2.INF], [Vector2(-127.0, -104.0), 54.0, Vector2.INF],
+	[Vector2(-86.0, -24.0), 62.0, Vector2.INF], [Vector2(214.0, -132.0), 50.0, Vector2.INF], [Vector2(242.0, 6.0), 22.0, Vector2.INF],
+	[Vector2(-9.0, 169.0), 72.0, Vector2(-46.0, 228.0)],
+	[Vector2(-196.0, 74.0), 55.0, Vector2(-294.0, 94.5)], [Vector2(218.0, 98.0), 28.0, Vector2(327.0, 130.5)],
+	[Vector2(225.0, 160.0), 48.0, Vector2(331.0, 227.5)], [Vector2(-72.0, 52.0), 28.0, Vector2.INF],
+	[Vector2(-316.0, 302.0), 50.0, Vector2(-474.0, 436.5)], [Vector2(-146.0, 292.0), 55.0, Vector2(-219.0, 421.5)],
+	[Vector2(318.5, 55.5), 60.0, Vector2(477.75, 66.75)], [Vector2(-207.0, -18.0), 45.0, Vector2(-310.5, -43.5)],
+	[Vector2(178.0, 146.0), 40.0, Vector2.INF],
+]
+
+
+## How far the Ossuary's frame moved (its live ORIGIN against where it stood): the frozen land's pit asks the live frame.
+static func oss_delta() -> Vector2:
+	return Vector2(OssFrame.ORIGIN.x, OssFrame.ORIGIN.z) - Vector2(-74.0, 151.0)
+
+
+## [old centre, new centre (Vector2.INF: sp2 of the old), radius, blend]: inside radius the land is the old ground round the
+## old centre, moved to the new one; over the blend it eases into the stretched land.
+static func _frames() -> Array:
+	if not _fr.is_empty():
+		return _fr
+	var eg_old := Vector2(310.0, -60.0)                   # the endgame's middle (the rift, the threshold, the crossing, the summit)
+	_fr = [
+		# the endgame first: a later frame wins where frames overlap, and the endgame's wide frame covered the old Spire's bluff
+		[eg_old, eg_old + (Endgame.O2 - ENDGAME_OLD_O2), 112.0, 24.0],             # the endgame, moved whole with Endgame.O
+		[PIVOT, PIVOT, 40.0, 26.0],                         # Hearthward's ground as it was (its basin; placement's own frame is 30 m)
+		[Vector2(72.0, 204.0), Vector2.INF, 34.0, 18.0],    # the Well of Echoes: its rim, descent and slabs fit its sinkhole
+		[Vector2(-206.0, 148.0), Vector2.INF, 54.0, 16.0],  # the siege lines round the fallen Hierarch (banks, ditches, palisade)
+		[Vector2(-127.0, -104.0), Vector2.INF, 54.0, 16.0], # the Saints' Quarry: its benches carry the crane and the winch
+		[Vector2(-86.0, -24.0), Vector2.INF, 62.0, 16.0],   # Thorn Henge's raid floor and its hill's crown
+		[Vector2(214.0, -132.0), Vector2.INF, 50.0, 16.0],  # the Anchorhold's terrace cut into the Crowns
+		[Vector2(242.0, 6.0), Vector2.INF, 22.0, 14.0],     # the Lamplighters' Spire's bluff
+		[Vector2(-9.0, 169.0) , Vector2(-9.0, 169.0) + oss_delta(), 72.0, 16.0],   # the Ossuary's pit and lips (moves with its frame)
+		# the towns the sweep moved rigidly (docs/world_aaa/spread_log.md): their buildings stand on their own old ground
+		[Vector2(-196.0, 74.0), Vector2(-294.0, 94.5), 55.0, 16.0],       # Weirford (its weir, bridge and mill on the Sorrow)
+		[Vector2(218.0, 98.0), Vector2(327.0, 130.5), 28.0, 12.0],        # the Saltmarket hamlet
+		[Vector2(225.0, 160.0), Vector2(331.0, 227.5), 48.0, 14.0],       # the Salt-Works
+		[Vector2(-72.0, 52.0), Vector2.INF, 28.0, 12.0],                  # the Chapel of the First Kindling
+		[Vector2(-316.0, 302.0), Vector2(-474.0, 436.5), 50.0, 16.0],     # Reedholm
+		[Vector2(-146.0, 292.0), Vector2(-219.0, 421.5), 55.0, 16.0],     # Fallowmere
+		[Vector2(318.5, 55.5), Vector2(477.75, 66.75), 60.0, 16.0],       # Lastlight
+		[Vector2(-207.0, -18.0), Vector2(-310.5, -43.5), 45.0, 14.0],     # the Upward Falls
+		[Vector2(178.0, 146.0), Vector2.INF, 40.0, 14.0],                 # the Star Crater
+	]
+	for f: Array in _fr:
+		if f[1] == Vector2.INF:
+			f[1] = sp2(f[0])
+	return _fr
+static var _fr: Array = []
+
+
+## The land at a real point: kind 0 macro_height, 1 macro_dry, 2 post_detail(h), 3 final_shape(h, river), 4 river_mask,
+## 5 water_level_at (NAN: no standing water). The stretched old land, with each frame's own ground eased in.
+static func _land(kind: int, x: float, z: float, h: float, river: bool) -> float:
+	var p := Vector2(x, z)
+	var q := unsp2(p)
+	var v := _land_q(kind, q, h, river)
+	# the frames over p, eased in shallowest first so the one p stands deepest in (its distance over its reach) is laid last and
+	# wins: the Spire inside the endgame's wide frame, the Salt-Works beside the Star Crater (most points: none; a few: two)
+	var fs := _frames()
+	var i1 := -1
+	var k1 := 0.0
+	var rest = null                                   # [key, index] past the first hit, made only where frames overlap
+	for i in fs.size():
+		var f: Array = fs[i]
+		var d := p.distance_to(f[1])
+		if d >= float(f[2]) + float(f[3]):
+			continue
+		var k := d / (float(f[2]) + float(f[3]))
+		if i1 < 0:
+			i1 = i
+			k1 = k
+		else:
+			if rest == null:
+				rest = [[k1, i1]]
+			rest.append([k, i])
+	if i1 < 0:
+		pass
+	elif rest == null:
+		v = _land_frame(kind, fs[i1], p, v, h, river)
+	else:
+		rest.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) > float(b[0]))
+		for e: Array in rest:
+			v = _land_frame(kind, fs[int(e[1])], p, v, h, river)
+	# the signature landmarks (docs/world_aaa/landmarks.md): the Falling Mountain, its pool and the Sorrow's new head down to the
+	# old one, the Drowned Tower's isle, the Moonbridge's crest; local shapes in real coordinates, nothing beyond their discs
+	match kind:
+		3:
+			v = LandmarkSites.head_shape(x, z, LandmarkSites.landmark_shape(x, z, v))
+		4:
+			if LandmarkSites.head_dist(p) < LandmarkSites.HEAD_HALF_W + 2.0:
+				v = maxf(v, 1.0 - smoothstep(LandmarkSites.HEAD_HALF_W - 1.0, LandmarkSites.HEAD_HALF_W + 2.0, LandmarkSites.head_dist(p)))
+		5:
+			if LandmarkSites.head_dist(p) < LandmarkSites.HEAD_HALF_W + 16.0 or p.distance_to(LandmarkSites.POOL_C) < 14.0:
+				v = RIVER_L0 if is_nan(v) else maxf(v, RIVER_L0)
+	return v
+
+
+## One frame's own ground eased into v at p: inside its radius it is the old ground round the old centre, over the blend a lerp.
+static func _land_frame(kind: int, f: Array, p: Vector2, v: float, h: float, river: bool) -> float:
+	var r: float = f[2]
+	var w := 1.0 - smoothstep(r, r + float(f[3]), p.distance_to(f[1]))
+	var vl := _land_q(kind, (f[0] as Vector2) + (p - (f[1] as Vector2)), h, river)
+	if is_nan(v) or is_nan(vl):
+		return vl if w >= 0.5 else v
+	return lerpf(v, vl, w)
+
+
+static func _land_q(kind: int, q: Vector2, h: float, river: bool) -> float:
+	match kind:
+		0:
+			return LQ.macro_height(q.x, q.y)
+		1:
+			return LQ.macro_dry(q.x, q.y)
+		2:
+			return LQ.post_detail(q.x, q.y, h)
+		3:
+			return LQ.final_shape(q.x, q.y, h, river)
+		4:
+			return LQ.river_mask(q.x, q.y)
+	return LQ.water_level_at(q.x, q.y)
+
 
 ## Fixed points (do not move: the kept brazier, tavern, Ossuary and summit depend on them).
 const SPAWN := Vector3(0.0, 0.0, 33.0)                     ## the spawn brazier (Zone/Braziers/Sanctuary)
@@ -38,8 +207,8 @@ const TAVERN := Rect2(10.0, 25.6, 16.0, 9.2)               ## Tavern.X0..X1, Z0.
 ## world volumes. The old site on the rift's east wall is left bare (OSSUARY_OLD: RealmLand's kept core).
 ## "Inside the Ossuary" checks use in_ossuary() (the pit or the hall), never one AABB round both.
 const OSSUARY_OLD := AABB(Vector3(2.0, -6.0, -110.0) + Endgame.O, Vector3(30.0, 32.0, 88.0))   ## the old site (the rift's kept east wall; the endgame stands Endgame.O east of where it was built)
-const OSSUARY := AABB(Vector3(-63.0, -33.4, 146.0), Vector3(108.0, 56.0, 46.0))   ## the pit and its tiers: x -63..45, y -33..23, z 146..192
-const OSSUARY_HALL := AABB(Vector3(-38.8, -45.4, 181.2), Vector3(89.6, 32.0, 89.6))   ## x -39..51, y -45..-13, z 181..271: the pit hall, under the downs (1.6x, 18 Nov)
+const OSSUARY := AABB(Vector3(-100.0, -33.4, 205.0), Vector3(108.0, 56.0, 46.0))   ## the pit and its tiers: x -63..45, y -33..23, z 146..192
+const OSSUARY_HALL := AABB(Vector3(-75.8, -45.4, 240.2), Vector3(89.6, 32.0, 89.6))   ## x -39..51, y -45..-13, z 181..271: the pit hall, under the downs (1.6x, 18 Nov)
 const SUMMIT := Vector3(0.0, 24.5, -83.5) + Endgame.O      ## summit platform holder (keep; the far north-east: Endgame)
 const SUMMIT_DAIS := Vector3(0.0, 27.35, -103.9) + Endgame.O ## Ascended Warden's fighting dais (r 14)
 const SUMMIT_WARD := Vector3(0.0, 25.2, -70.9) + Endgame.O ## where the crossing arrives; the summit seal
@@ -55,23 +224,23 @@ const SUMMIT_WARD := Vector3(0.0, 25.2, -70.9) + Endgame.O ## where the crossing
 ##   gate   xz of the way in (the floor's rim where the approach arrives)
 const RAIDS := [
 	# (18 Nov, Luke: the arenas 1.6x, the world reshaped round them) the henge 31 -> 49.6 m; the hill broadened to carry it
-	{"id": "henge", "c": Vector2(-86.0, -24.0), "r": 49.6, "y": 9.0, "fall": 12.0, "mode": "level",
-		"gate": Vector2(-38.1, -11.2), "boss": "thornwarden",
+	{"id": "henge", "c": Vector2(-129.0, -52.5), "r": 49.6, "y": 9.0, "fall": 12.0, "mode": "level",
+		"gate": Vector2(-81.1, -39.7), "boss": "thornwarden",
 		# the Titan Gates' wardens stand inside the raid wall either side of the raid door at the stair's head (outside it,
 		# the ~60 m left between the rim and Hearthward has the stair, its fire, the Harrow cottage and the road)
-		"titans": Vector2(-50.5, 0.3), "titans_dir": Vector2(0.825, 0.565), "titans_fixed": true, "titans_avenue": false},
+		"titans": Vector2(-93.5, -28.2), "titans_dir": Vector2(0.825, 0.565), "titans_fixed": true, "titans_avenue": false},
 	# (18 Nov) the deck an ellipse 1.6x as wide (rx 44.8) and 5 m west: the Crowns' face behind it is the world's edge
 	{"id": "summit", "c": Vector2(-5.0, -118.0) + Endgame.O2, "r": 28.0, "rx": 44.8, "y": 27.35, "fall": 10.0, "mode": "clear",
 		"gate": Vector2(0.0, -90.0) + Endgame.O2, "boss": "ascended_warden"},
 	# the two Marches bosses (docs/r37_expansion.md). The Hierarch's fight is in the toppled statue's broken
 	# crown, in the middle of the Siege Lines (the Marches hauled him there); the Anchoress's on the cliff terrace.
-	{"id": "hierarch", "c": Vector2(-206.0, 148.0), "r": 24.0, "y": 0.8, "fall": 12.0, "mode": "level",
-		"gate": Vector2(-182.5, 159.06), "boss": "r37_hierarch",
+	{"id": "hierarch", "c": Vector2(-309.0, 205.5), "r": 24.0, "y": 0.8, "fall": 12.0, "mode": "level",
+		"gate": Vector2(-285.5, 216.56), "boss": "r37_hierarch",
 		"arena_r": 32.0},     # (18 Nov: the fight is the skull (r 24, levelled) and the siege yard round it out to 32 m: 1.6x)
 	# (18 Nov) the terrace 1.6x along the cliff: an ellipse 28.8 m east-west, its depth (18, from the world's edge) and its
 	# approach up the scree as they were (pushed south, every way up the 1:1 scree was too steep to walk)
-	{"id": "anchorhold", "c": Vector2(214.0, -132.0), "r": 18.0, "rx": 28.8, "y": 16.0, "fall": 24.0, "mode": "level",
-		"gate": Vector2(206.0, -114.0), "boss": "r37_anchoress"},
+	{"id": "anchorhold", "c": Vector2(321.0, -214.5), "r": 18.0, "rx": 28.8, "y": 16.0, "fall": 24.0, "mode": "level",
+		"gate": Vector2(313.0, -196.5), "boss": "r37_anchoress"},
 ]
 
 ## Regions: [id, name, centre xz, radius or rect, biome, lore one-liner]. Biomes drive flora,
@@ -79,117 +248,118 @@ const RAIDS := [
 ## r34 layout: "tier" is the suggested encounter tier (core/life/encounters/tiers.gd REGION_BASE) and
 ## "purpose" what the place is for (docs/r34/layout.md); the seven r34 regions fill the new ground.
 const REGIONS := [
-	{"id": "hearth", "name": "Hearthward", "c": Vector2(6, 38), "r": 34.0, "blobs": [{"c": Vector2(-170, -80), "r": 16.0}], "biome": "meadow", "tier": 0,
+	{"id": "hearth", "name": "Hearthward", "c": Vector2(6.0, 38.0), "r": 34.0, "blobs": [{"c": Vector2(-233.5, -148.5), "r": 16.0}], "biome": "meadow", "tier": 0,
 		"lore": "The last kindled village: the Kindled Keg, the spawn brazier, cottages gone quiet."},
-	{"id": "road", "name": "The Pilgrims' Road", "rect": Rect2(-260, 50, 520, 30), "biome": "heath", "tier": 0,
+	{"id": "road", "name": "The Pilgrims' Road", "rect": Rect2(-390.0, 58.5, 780.0, 45.0), "biome": "heath", "tier": 0,
 		"lore": "The old road the ascension pilgrims walked in, lined with waystones and their dead."},
-	{"id": "chapel", "name": "Chapel of the First Kindling", "c": Vector2(-72, 52), "r": 22.0, "biome": "ruin", "tier": 1,
+	{"id": "chapel", "name": "Chapel of the First Kindling", "c": Vector2(-108.0, 61.5), "r": 33.0, "biome": "ruin", "tier": 1,
 		"lore": "Where the first fire was lit against the gloom; roofless now, its saints defaced."},
-	{"id": "thornwood", "name": "The Thornwood", "rect": Rect2(-150, -66, 120, 111), "biome": "oldforest", "tier": 1,
+	{"id": "thornwood", "name": "The Thornwood", "rect": Rect2(-225.0, -115.5, 180.0, 166.5)  , "biome": "oldforest", "tier": 1,
 		"lore": "Ancient oaks the Thornwarden keeps; the pagan henge on its hill predates the ascension."},
-	{"id": "henge", "name": "Thorn Henge", "c": Vector2(-86, -24), "r": 32.0, "biome": "oldforest", "tier": 1,
+	{"id": "henge", "name": "Thorn Henge", "c": Vector2(-129.0, -52.5), "r": 32.0, "biome": "oldforest", "tier": 1,
 		"lore": "Boss: the Thornwarden. Seal 'henge'."},
-	{"id": "fen", "name": "The Hollow Fen", "rect": Rect2(40, -80, 70, 115), "biome": "fen", "tier": 1,
+	{"id": "fen", "name": "The Hollow Fen", "rect": Rect2(60.0, -136.5, 105.0, 172.5), "biome": "fen", "tier": 1,
 		"lore": "Black pools and drowned graves where the hollowed were laid when the crypt was full."},
-	{"id": "barrows", "name": "The Barrow Field", "c": Vector2(78, -42), "r": 20.0, "biome": "fen", "tier": 2,
+	{"id": "barrows", "name": "The Barrow Field", "c": Vector2(117.0, -79.5), "r": 30.0, "biome": "fen", "tier": 2,
 		"lore": "Grave mounds of the abbey's lay brothers; the lantern road down into the fen starts here."},
 	{"id": "rift", "name": "The Ashen Rift", "rect": Rect2(Vector2(-30, -118) + Endgame.O2, Vector2(60, 106)), "biome": "ash", "tier": 4,
 		"lore": "The wound the ascension tore in the land beyond Lastlight; lava where the pilgrims' stair once stood, crusted black at its threshold."},
-	{"id": "ossuary", "name": "The Ossuary", "rect": Rect2(-70, 147, 114, 43), "blobs": [{"c": Vector2(-62, 85), "r": 9.0}, {"c": Vector2(-55, 101), "r": 11.0}, {"c": Vector2(-51, 117), "r": 10.0}, {"c": Vector2(-50, 136), "r": 12.0}], "biome": "ruin", "tier": 2,
+	{"id": "ossuary", "name": "The Ossuary", "rect": Rect2(-107.0, 206.0, 114, 43), "blobs": [{"c": Vector2(-93.0, 111.0), "r": 13.5}, {"c": Vector2(-82.5, 135.0), "r": 16.5}, {"c": Vector2(-88.0, 176.0), "r": 15.0}, {"c": Vector2(-87.0, 195.0), "r": 18.0}], "biome": "ruin", "tier": 2,
 		"purpose": "its own area (docs/far_reaches.md): the necropolis's charnel house, a quarried bone pit under the Waiting Field's slope (the tiers over a still pool, the Counting Stair and the Abbot's hall beneath), with both its lips; and, the blobs, the Lych Way down from the road between walls of niches, the Bearers' Yard and the Lantern of the Dead (ossuary_ground.gd)", "lore": "Boss: the Bone Abbot. Seal 'oss_gallery'. Streamed area (world/areas/ossuary): the Pilgrims' Landing at the Waiting Field's west end, the stone bridge, the tiers."},
 	{"id": "summit", "name": "The Summit of Ascension", "c": Vector2(0, -104) + Endgame.O2, "r": 42.0, "biome": "crag", "tier": 4,
 		"lore": "Boss: the Ascended Warden, last priest of the ascension. Seal 'summit'."},
-	{"id": "crags", "name": "The Crowns", "rect": Rect2(-260, -150, 520, 40), "biome": "crag", "tier": 2,
+	{"id": "crags", "name": "The Crowns", "rect": Rect2(-390.0, -241.5, 780.0, 60.0), "biome": "crag", "tier": 2,
 		"lore": "The mountain wall the sky turns inward over; the world's northern edge."},
-	{"id": "glade", "name": "The Glimmer Glade", "c": Vector2(-28, 32), "r": 16.0, "biome": "glade", "tier": 0,
+	{"id": "glade", "name": "The Glimmer Glade", "c": Vector2(-42.0, 31.5), "r": 16.0, "biome": "glade", "tier": 0,
 		"lore": "Bioluminescent clearing between the village and the Thornwood; a shrine to the lost."},
 	# --- r34: the new ground --------------------------------------------------------------------
-	{"id": "quarry", "name": "The Saints' Quarry", "rect": Rect2(-155, -130, 50, 62), "biome": "crag", "tier": 2,
+	{"id": "quarry", "name": "The Saints' Quarry", "rect": Rect2(-218.5, -198.5, 50, 62), "biome": "crag", "tier": 2,
 		"purpose": "terraced pit cut into the Crowns' foot: vertical exploration, a camp on the benches, stone and ore",
 		"lore": "Where the Order cut four thousand steps for the Stair, bench by bench into the mountain."},
-	{"id": "holds", "name": "The Rooted Holds", "c": Vector2(-165, 12), "r": 18.0, "biome": "heath", "tier": 1,
+	{"id": "holds", "name": "The Rooted Holds", "c": Vector2(-247.5, 1.5), "r": 27.0, "biome": "heath", "tier": 1,
 		"purpose": "a heather clearing deep in the west wood: the Rooted's turf-roofed earth-houses, a hall-mound, a fire",
 		"lore": "The earth-houses of the Rooted, the Keg-folk's kin, half sunk in the heather; empty since before the road."},
-	{"id": "foundry", "name": "The Founder's Pits", "rect": Rect2(108, -112, 47, 46), "biome": "ash", "tier": 2,
+	{"id": "foundry", "name": "The Founder's Pits", "rect": Rect2(162.0, -184.5, 70.5, 69.0), "biome": "ash", "tier": 2,
 		"purpose": "slag heaps and casting pits under the rim: the bell furnace, a hard camp, a relic",
 		"lore": "Under the rim the Founder cast the three great bells; the pits are still warm."},
-	{"id": "moor", "name": "The Lanternless Moor", "rect": Rect2(124, -66, 31, 106), "biome": "heath", "tier": 1,
+	{"id": "moor", "name": "The Lanternless Moor", "rect": Rect2(186.0, -115.5, 46.5, 159.0), "biome": "heath", "tier": 1,
 		"purpose": "open high heath with a tor: long sight lines, wind, cairns, roaming rares",
 		"lore": "The faithful crossed it in the dark by the Hierarch's word; the moor kept those who stumbled."},
-	{"id": "orchard", "name": "The Cinder Orchard", "rect": Rect2(-150, 90, 82, 62), "biome": "ash", "tier": 1,
+	{"id": "orchard", "name": "The Cinder Orchard", "rect": Rect2(-225.0, 118.5, 123.0, 93.0), "biome": "ash", "tier": 1,
 		"purpose": "rows of burned fruit trees on ash: foraging, a press-house ruin, a night event ground",
 		"lore": "The abbey's orchard, fired on the Order's word the winter the Kindlers were named heretics."},
-	{"id": "necropolis", "name": "The Waiting Field", "rect": Rect2(-44, 98, 86, 58), "biome": "ruin", "tier": 1,
+	{"id": "necropolis", "name": "The Waiting Field", "rect": Rect2(-66.0, 130.5, 129.0, 87.0)  , "biome": "ruin", "tier": 1,
 		"purpose": "the pilgrims' necropolis: ranks of graves and tombs on a slope facing the mountain; the tomb at its head, and below the slope's brow the quarry of the Ossuary",
 		"lore": "Those who died on the road before the Stair lie here in ranks, all facing the mountain, waiting."},
-	{"id": "mere", "name": "Corvin's Mere", "rect": Rect2(64, 90, 86, 62), "biome": "fen", "tier": 1,
+	{"id": "mere", "name": "Corvin's Mere", "rect": Rect2(96.0, 118.5, 129.0, 93.0), "biome": "fen", "tier": 1,
 		"purpose": "a drowned water-meadow: causeways, islets, floating lamps, a half-sunk chapel",
 		"lore": "Brother Corvin rowed fire out here to the sunk dead. Some of his lamps still float."},
 	# --- the Outer Marches and the southern downs (docs/r37_expansion.md) --------------------
 	# West Marches (the West agent)
-	{"id": "weirford", "name": "Weirford", "c": Vector2(-205, 66), "r": 26.0, "biome": "meadow", "tier": 1,
+	{"id": "weirford", "name": "Weirford", "c": Vector2(-303.0, 86.5), "r": 39.0, "biome": "meadow", "tier": 1,
 		"purpose": "a living outpost at the river crossing: inn, mill on the weir, smithy, stables, a watch post",
 		"lore": "The last town the Order did not burn: it ground the abbey's flour, and kept its head down."},
-	{"id": "sorrow", "name": "The Sorrow's Banks", "rect": Rect2(-258, -62, 100, 104), "blobs": [{"c": Vector2(-232, 52), "r": 18.0}], "biome": "oldforest", "tier": 2,
+	{"id": "sorrow", "name": "The Sorrow's Banks", "rect": Rect2(-387.0, -109.5, 150.0, 156.0), "blobs": [{"c": Vector2(-330.0, 72.5), "r": 27.0}], "biome": "oldforest", "tier": 2,
 		"purpose": "wooded river valley north of Weirford: alder banks, fords, a drowned shrine, rares",
 		"lore": "The river comes down off the Crowns grey with ash and does not clear until the weir."},
-	{"id": "plinth", "name": "The Empty Plinth", "rect": Rect2(-258, -140, 92, 78), "biome": "heath", "tier": 2,
+	{"id": "plinth", "name": "The Empty Plinth", "rect": Rect2(-387.0, -226.5, 138.0, 117.0), "biome": "heath", "tier": 2,
 		"purpose": "a moss valley at the Crowns' foot where the Hierarch's colossus stood: his plinth, his two stone feet still on it",
 		"lore": "The Order raised him taller than the Stair. The Marches pulled him down, and left the feet."},
-	{"id": "siege", "name": "The Siege Lines", "rect": Rect2(-258, 110, 100, 130), "blobs": [{"c": Vector2(-172, 232), "r": 22.0}], "biome": "ruin", "tier": 3,
+	{"id": "siege", "name": "The Siege Lines", "rect": Rect2(-361.0, 167.5, 100, 130), "blobs": [{"c": Vector2(-258.0, 331.5), "r": 33.0}], "biome": "ruin", "tier": 3,
 		"purpose": "earthwork rings, palisades, rotted trebuchets and a siege tower drawn round the fallen colossus of the Hierarch; the boss in its broken crown",
 		"lore": "The Marches could not take the Order's gates, so they pulled down its Hierarch and dug in round him. He is still speaking."},
 	# East Marches (the East agent)
-	{"id": "stillwater", "name": "Stillwater", "rect": Rect2(160, -50, 98, 116), "biome": "fen", "tier": 2,
+	{"id": "stillwater", "name": "Stillwater", "rect": Rect2(240.0, -91.5, 147.0, 174.0), "biome": "fen", "tier": 2,
 		"purpose": "a cold lake under a bluff; the Lamplighters' Spire, a climbable beacon tower whose lamp you relight",
 		"lore": "The lamplighters kept a flame on the Spire so the Marches could find the road at night."},
-	{"id": "anchorholds", "name": "The Anchorholds", "rect": Rect2(166, -150, 92, 96), "blobs": [{"c": Vector2(186, -72), "r": 18.0}], "biome": "crag", "tier": 3,
+	{"id": "anchorholds", "name": "The Anchorholds", "rect": Rect2(273.0, -232.5, 92, 96), "blobs": [{"c": Vector2(279.0, -124.5), "r": 27.0}], "biome": "crag", "tier": 3,
 		"purpose": "hermits' cells cut into the Crowns' face, ladders and walkways; the boss on the cliff terrace",
 		"lore": "Anchorites walled themselves into the rock to pray the sky still. One of them is still praying."},
-	{"id": "saltmarket", "name": "Saltmarket", "c": Vector2(212, 92), "r": 18.0, "biome": "heath", "tier": 1,
+	{"id": "saltmarket", "name": "Saltmarket", "c": Vector2(321.0, 124.5), "r": 27.0, "biome": "heath", "tier": 1,
 		"purpose": "a salt-workers' hamlet at the east road's fork: a handful of people, a trader, a fire",
 		"lore": "Salt keeps meat and keeps the hollowed off a threshold. Saltmarket sells both kinds."},
-	{"id": "saltpans", "name": "The White Pans", "rect": Rect2(160, 112, 98, 128), "blobs": [{"c": Vector2(172, 104), "r": 16.0}], "biome": "salt", "tier": 2,
+	{"id": "saltpans", "name": "The White Pans", "rect": Rect2(240.0, 151.5, 147.0, 192.0), "blobs": [{"c": Vector2(258.0, 139.5), "r": 24.0}], "biome": "salt", "tier": 2,
 		"purpose": "pale salt flats: evaporation pans, timber derricks, a salt-works, crystal crusts; open and strange",
 		"lore": "Flat as a table and white as bone. The wind writes on it and the sun is never there to read it."},
 	# the southern downs (the South agent)
-	{"id": "downs", "name": "The Southern Downs", "rect": Rect2(-155, 175, 310, 65), "biome": "heath", "tier": 1,
+	{"id": "downs", "name": "The Southern Downs", "rect": Rect2(-232.5, 246.0, 465.0, 97.5)  , "biome": "heath", "tier": 1,
 		"purpose": "open chalk downs south of the Waiting Field, between the oak and the well",
 		"lore": "Sheep country once. The shepherds' huts still stand; the shepherds walked north and did not come back."},
-	{"id": "oak", "name": "The Grandmother Oak", "c": Vector2(-70, 206), "r": 30.0, "biome": "oldforest", "tier": 2,
+	{"id": "oak", "name": "The Grandmother Oak", "c": Vector2(-107.0, 265.0), "r": 45.0, "biome": "oldforest", "tier": 2,
 		"purpose": "a colossal hollow dead oak: a stair inside the trunk, walks along the great limbs, a secret at the top",
 		"lore": "Older than the Order, older than the henge. The Rooted say their first fire was carried out of it."},
-	{"id": "well", "name": "The Well of Echoes", "c": Vector2(72, 204), "r": 30.0, "biome": "crag", "tier": 2,
+	{"id": "well", "name": "The Well of Echoes", "c": Vector2(108.0, 289.5), "r": 30.0, "biome": "crag", "tier": 2,
 		"purpose": "an open sinkhole about 40 m across and 24 m deep, a waterfall into it, a ledge path down to a pool and a cave",
 		"lore": "Drop a stone and count. Nobody has ever counted to the end of the echoes."},
-] + RealmReaches.REGIONS
+] + RealmReaches.REGIONS + LandmarkSites.REGIONS     # (the signature landmarks: docs/world_aaa/landmarks.md)
 
 ## the Sorrow (West Marches): the river's centreline from the Crowns to the south edge, with the
 ## bed's half width. RealmLand carves the channel and the water stands in it in stepped reaches (the
 ## weir at Weirford is one step); the road crosses on a bridge at the weir. The Foundation agent owns it.
-const RIVER := {"w": 6.0, "pts": [Vector2(-212, -56), Vector2(-208, -40), Vector2(-204, -30),
-	Vector2(-214, 10), Vector2(-208, 46), Vector2(-205, 60), Vector2(-222, 84), Vector2(-240, 110), Vector2(-250, 140),
-	Vector2(-254, 180), Vector2(-254, 240)] + RealmReaches.RIVER_ON}
+const RIVER := {"w": 9.0, "pts": LandmarkSites.RIVER_HEAD + [Vector2(-318.0, -100.5), Vector2(-312.0, -76.5),       # (24 Nov: the Sorrow falls from the Falling Mountain: its head runs down from the plunge pool)
+	 Vector2(-306.0, -61.5),
+	Vector2(-321.0, -1.5), Vector2(-306.0, 66.5), Vector2(-303.0, 80.5), Vector2(-320.0, 104.5), Vector2(-343.0, 167.5), Vector2(-353.0, 197.5),
+	Vector2(-381.0, 253.5), Vector2(-381.0, 343.5)] + RealmReaches.RIVER_ON}
 ## It rises from a spring west of weir_track's end, keeps west of every slot, crosses the road once at Weirford
 ## (z~64) and runs on through the Reedmere to the south edge. Water stands in reaches: RIVER_L0 at the head, falling
 ## by RIVER_STEPS = [z, drop] (the weir at z 60 drops 0.5 m; the lowest reach, -0.5, keeps its banks above the flora's water line). The bed is RIVER_DEPTH under the surface.
 const RIVER_L0 := 0.6
-const RIVER_STEPS := [[-14.0, 0.2], [30.0, 0.2], [60.0, 0.5], [120.0, 0.1], [170.0, 0.1]]
+const RIVER_STEPS := [[-37.5, 0.2], [28.5, 0.2], [80.5, 0.5], [163.5, 0.1], [238.5, 0.1]]   # (z spread 1.5x about z 33)
 const RIVER_DEPTH := 1.35
 ## Stillwater's lake (East Marches): an elliptical basin, its surface, and the Spire's bluff.
-const LAKE_C := Vector2(206.0, 4.0)
-const LAKE_R := Vector2(30.0, 40.0)          ## semi-axes x, z
+const LAKE_C := Vector2(309.0, -10.5)
+const LAKE_R := Vector2(45.0, 60.0)          ## semi-axes x, z
 const LAKE_Y := -0.9                          ## the water line (as the fen's pools)
-const SPIRE_C := Vector2(242.0, 6.0)          ## the Lamplighters' Spire on its bluff (~12 m above the water)
+const SPIRE_C := Vector2(363.0, -7.5)          ## the Lamplighters' Spire on its bluff (~12 m above the water)
 ## the Well of Echoes' sinkhole (the southern downs).
-const WELL_C := Vector2(72.0, 204.0)
+const WELL_C := Vector2(108.0, 289.5)
 const WELL_R := 20.0                          ## the rim radius; the floor pool ~24 m below the downs
 ## the March Wall: the old Realm's west and east boundary, from the Crowns' foot (z -112) to the south
 ## edge. It follows the land: one polyline (x, z; z ascending) per side that swings out onto knolls and
 ## ridges and back, straight only where the road crosses (the gates, x +-155). The line itself is
 ## RealmMarch (wall_x); MARCH_WALL_X is the old Realm's nominal edge (OLD_BOUNDS), where the r34 downs' rise fades out.
-const MARCH_WALL_X := 155.0
-const MARCH_GATES := [Vector2(-155, 67), Vector2(155, 68)]
+const MARCH_WALL_X := 232.5
+const MARCH_GATES := [Vector2(-253.0, 87.5), Vector2(232.5, 85.5)]
 
 
 ## r34 layout: suggested slots for phase 2 in the new ground (docs/r34/layout.md): a fire (an Ember Road
@@ -199,103 +369,111 @@ const SLOTS := {
 	# --- (docs/r37_expansion.md): builders may move a slot a few metres; a region agent may edit
 	# only its own regions' entries here.
 	"weirford": [
-		{"kind": "fire", "at": Vector2(-196, 74), "note": "the town's square, east of the bridge"},
-		{"kind": "poi_wet", "at": Vector2(-207, 56), "note": "the mill on the weir"},
-		{"kind": "poi", "at": Vector2(-190, 60), "note": "the inn, the smithy, the stables"}],
+		{"kind": "fire", "at": Vector2(-294.0, 94.5), "note": "the town's square, east of the bridge"},
+		{"kind": "poi_wet", "at": Vector2(-305.0, 76.5), "note": "the mill on the weir"},
+		{"kind": "poi", "at": Vector2(-288.0, 80.5), "note": "the inn, the smithy, the stables"}],
 	"sorrow": [
-		{"kind": "fire", "at": Vector2(-190, -20), "note": "a ford on weir_track"},
-		{"kind": "poi_wet", "at": Vector2(-208, -40), "note": "the drowned shrine in the river"},
-		{"kind": "camp", "at": Vector2(-240, -10), "note": "the west bank"},
-		{"kind": "camp", "at": Vector2(-178, -50), "note": "the east bank"}],
+		{"kind": "fire", "at": Vector2(-285.0, -46.5), "note": "a ford on weir_track"},
+		{"kind": "poi_wet", "at": Vector2(-312.0, -76.5), "note": "the drowned shrine in the river"},
+		{"kind": "camp", "at": Vector2(-360.0, -31.5), "note": "the west bank"},
+		{"kind": "camp", "at": Vector2(-267.0, -91.5), "note": "the east bank"}],
 	"plinth": [
-		{"kind": "fire", "at": Vector2(-193, -80), "note": "where weir_track reaches the valley, 4 m off its line"},
-		{"kind": "poi", "at": Vector2(-214, -104), "note": "the empty plinth, his feet still on it"},
-		{"kind": "camp", "at": Vector2(-187, -102), "note": "the valley floor, east of the plinth"}],
+		{"kind": "fire", "at": Vector2(-289.5, -136.5), "note": "where weir_track reaches the valley, 4 m off its line"},
+		{"kind": "poi", "at": Vector2(-321.0, -172.5), "note": "the empty plinth, his feet still on it"},
+		{"kind": "camp", "at": Vector2(-280.5, -169.5), "note": "the valley floor, east of the plinth"}],
 	"siege": [
-		{"kind": "fire", "at": Vector2(-219, 94), "note": "beside siege_track outside the palisade gate"},
-		{"kind": "poi", "at": Vector2(-206, 148), "note": "the fallen Hierarch: the skull, the Speaking Crown's room"},
-		{"kind": "poi", "at": Vector2(-232, 194), "note": "the statue's hand, palm up"},
-		{"kind": "poi", "at": Vector2(-172, 128), "note": "the siege tower"},
-		{"kind": "poi", "at": Vector2(-196, 112), "note": "the trebuchet line behind the palisade"},
-		{"kind": "camp", "at": Vector2(-240, 168), "note": "the west strip between the river and the skull"},
-		{"kind": "camp", "at": Vector2(-240, 218), "note": "the south rings"}],
+		{"kind": "fire", "at": Vector2(-317.0, 114.5), "note": "beside siege_track outside the palisade gate"},
+		{"kind": "poi", "at": Vector2(-309.0, 205.5), "note": "the fallen Hierarch: the skull, the Speaking Crown's room"},
+		{"kind": "poi", "at": Vector2(-335.0, 251.5), "note": "the statue's hand, palm up"},
+		{"kind": "poi", "at": Vector2(-275.0, 185.5), "note": "the siege tower"},
+		{"kind": "poi", "at": Vector2(-297.33, 144.5), "note": "the trebuchet line behind the palisade"},
+		{"kind": "camp", "at": Vector2(-343.0, 225.5), "note": "the west strip between the river and the skull"},
+		{"kind": "camp", "at": Vector2(-360.0, 310.5), "note": "the south rings"}],
 	"stillwater": [
-		{"kind": "fire", "at": Vector2(220, 52), "note": "the lake's south shore, off spire_track"},
-		{"kind": "poi", "at": Vector2(242, 6), "note": "the Lamplighters' Spire"},
-		{"kind": "poi_wet", "at": Vector2(196, -14), "note": "a sunken boat-house"},
-		{"kind": "camp", "at": Vector2(172, -36), "note": "the north shore"}],
+		{"kind": "fire", "at": Vector2(330.0, 61.5), "note": "the lake's south shore, off spire_track"},
+		{"kind": "poi", "at": Vector2(363.0, -7.5), "note": "the Lamplighters' Spire"},
+		{"kind": "poi_wet", "at": Vector2(294.0, -37.5), "note": "a sunken boat-house"},
+		{"kind": "camp", "at": Vector2(258.0, -70.5), "note": "the north shore"}],
 	"anchorholds": [
-		{"kind": "fire", "at": Vector2(209, -83), "note": "the foot of the cliff, a few metres off anchor_track's bend"},
-		{"kind": "poi", "at": Vector2(214, -132), "note": "the cliff terrace: the lower cells, the timber walk, the chapel and the Anchoress's room"},
-		{"kind": "camp", "at": Vector2(229, -72), "note": "the scree at the cliff's foot"}],
+		{"kind": "fire", "at": Vector2(316.0, -165.5), "note": "the foot of the cliff, a few metres off anchor_track's bend"},
+		{"kind": "poi", "at": Vector2(321.0, -214.5), "note": "the cliff terrace: the lower cells, the timber walk, the chapel and the Anchoress's room"},
+		{"kind": "camp", "at": Vector2(343.5, -124.5), "note": "the scree at the cliff's foot"}],
 	"saltmarket": [
-		{"kind": "fire", "at": Vector2(218, 98), "note": "the hamlet's yard"},
-		{"kind": "poi", "at": Vector2(214, 95), "note": "the hamlet: houses, drying shed, the trader's stall"}],
+		{"kind": "fire", "at": Vector2(327.0, 130.5), "note": "the hamlet's yard"},
+		{"kind": "poi", "at": Vector2(323.0, 127.5), "note": "the hamlet: houses, drying shed, the trader's stall"}],
 	"saltpans": [
-		{"kind": "poi", "at": Vector2(232, 168), "note": "the salt-works, its pans and derricks"},
-		{"kind": "poi", "at": Vector2(238, 212), "note": "the crystal crust"},
-		{"kind": "camp", "at": Vector2(178, 196), "note": "the west pans"},
-		{"kind": "camp", "at": Vector2(246, 118), "note": "the east pans"}],
+		{"kind": "poi", "at": Vector2(338.0, 235.5), "note": "the salt-works, its pans and derricks"},
+		{"kind": "poi", "at": Vector2(357.0, 301.5), "note": "the crystal crust"},
+		{"kind": "camp", "at": Vector2(267.0, 277.5), "note": "the west pans"},
+		{"kind": "camp", "at": Vector2(352.0, 185.5), "note": "the east pans"}],
 	"downs": [
-		{"kind": "poi", "at": Vector2(8, 224), "note": "a shepherds' hut and fold (21 Nov: south of the Charnel Abbey, which took its old ground)"},
-		{"kind": "camp", "at": Vector2(-120, 214), "note": "the west downs"},
-		{"kind": "camp", "at": Vector2(126, 214), "note": "the east downs"}],
+		{"kind": "poi", "at": Vector2(-29.0, 283.0), "note": "a shepherds' hut and fold (21 Nov: south of the Charnel Abbey, which took its old ground)"},
+		{"kind": "camp", "at": Vector2(-180.0, 304.5), "note": "the west downs"},
+		{"kind": "camp", "at": Vector2(189.0, 304.5), "note": "the east downs"}],
 	"oak": [
-		{"kind": "fire", "at": Vector2(-52, 196.4), "note": "beside downs_track, in the oak's shade (21 Nov: west of the abbey)"},
-		{"kind": "poi", "at": Vector2(-70, 206), "note": "the Grandmother Oak"}],
+		{"kind": "fire", "at": Vector2(-89.0, 255.4), "note": "beside downs_track, in the oak's shade (21 Nov: west of the abbey)"},
+		{"kind": "poi", "at": Vector2(-107.0, 265.0), "note": "the Grandmother Oak"}],
 	"well": [
-		{"kind": "fire", "at": Vector2(44, 196.4), "note": "beside downs_track, east of the hut"},
-		{"kind": "poi_wet", "at": Vector2(72, 204), "note": "the Well of Echoes (its pool is in the pit)"}],
+		{"kind": "fire", "at": Vector2(80.0, 281.9), "note": "beside downs_track, east of the hut"},
+		{"kind": "poi_wet", "at": Vector2(108.0, 289.5), "note": "the Well of Echoes (its pool is in the pit)"}],
 	"quarry": [
-		{"kind": "fire", "at": Vector2(-120, -83), "note": "the pit's mouth, beside west_track's end"},
-		{"kind": "poi", "at": Vector2(-128, -104), "note": "the pit floor: unfinished steps, a crane, squared blocks"},
-		{"kind": "poi", "at": Vector2(-144, -118), "note": "a high bench under the west wall: the cutters' shelter"},
-		{"kind": "camp", "at": Vector2(-110, -100), "note": "the east benches"},
-		{"kind": "camp", "at": Vector2(-139, -89), "note": "the west benches"}],
+		{"kind": "fire", "at": Vector2(-183.5, -151.5), "note": "the pit's mouth, beside west_track's end"},
+		{"kind": "poi", "at": Vector2(-191.5, -172.5), "note": "the pit floor: unfinished steps, a crane, squared blocks"},
+		{"kind": "poi", "at": Vector2(-207.5, -186.5), "note": "a high bench under the west wall: the cutters' shelter"},
+		{"kind": "camp", "at": Vector2(-173.5, -168.5), "note": "the east benches"},
+		{"kind": "camp", "at": Vector2(-202.5, -157.5), "note": "the west benches"}],
 	"holds": [
 		# (18 Nov: the Holds moved 31 m west, off the henge hill's 1.6x skirt)
-		{"kind": "fire", "at": Vector2(-156, 15), "note": "beside west_track at the clearing's edge"},
-		{"kind": "poi", "at": Vector2(-170, 11), "note": "the hall-mound"},
-		{"kind": "poi", "at": Vector2(-164, 1), "note": "a row of earth-houses"},
-		{"kind": "camp", "at": Vector2(-172, 4), "note": "the north holds"}],
+		{"kind": "fire", "at": Vector2(-234.0, 6.0), "note": "beside west_track at the clearing's edge"},
+		{"kind": "poi", "at": Vector2(-255.0, 0.0), "note": "the hall-mound"},
+		{"kind": "poi", "at": Vector2(-246.0, -15.0), "note": "a row of earth-houses"},
+		{"kind": "camp", "at": Vector2(-258.0, -10.5), "note": "the north holds"}],
 	"foundry": [
-		{"kind": "fire", "at": Vector2(123, -76), "note": "at moor_track's end, under the first slag heap"},
-		{"kind": "poi", "at": Vector2(135, -105), "note": "the bell furnace, cut into the rim"},
-		{"kind": "poi", "at": Vector2(132, -90), "note": "the casting pits"},
-		{"kind": "camp", "at": Vector2(147, -85), "note": "between the heaps"},
-		{"kind": "camp", "at": Vector2(115, -102), "note": "the west bench"}],
+		{"kind": "fire", "at": Vector2(184.5, -130.5), "note": "at moor_track's end, under the first slag heap"},
+		{"kind": "poi", "at": Vector2(202.5, -174.0), "note": "the bell furnace, cut into the rim"},
+		{"kind": "poi", "at": Vector2(198.0, -151.5), "note": "the casting pits"},
+		{"kind": "camp", "at": Vector2(220.5, -144.0), "note": "between the heaps"},
+		{"kind": "camp", "at": Vector2(172.5, -169.5), "note": "the west bench"}],
 	"moor": [
-		{"kind": "fire", "at": Vector2(126, -8), "note": "beside moor_track, under the tor"},
-		{"kind": "poi", "at": Vector2(142, -24), "note": "the tor: a cairn and a lookout over the fen"},
-		{"kind": "poi", "at": Vector2(145, 14), "note": "a lanternless shrine"},
-		{"kind": "camp", "at": Vector2(145, -50), "note": "the north moor"},
-		{"kind": "camp", "at": Vector2(148, 33), "note": "the south moor"}],
+		{"kind": "fire", "at": Vector2(189.0, -28.5), "note": "beside moor_track, under the tor"},
+		{"kind": "poi", "at": Vector2(213.0, -52.5), "note": "the tor: a cairn and a lookout over the fen"},
+		{"kind": "poi", "at": Vector2(217.5, 4.5), "note": "a lanternless shrine"},
+		{"kind": "camp", "at": Vector2(217.5, -91.5), "note": "the north moor"},
+		{"kind": "camp", "at": Vector2(222.0, 33.0), "note": "the south moor"}],
 	"orchard": [
-		{"kind": "fire", "at": Vector2(-99, 104), "note": "beside orchard_lane"},
-		{"kind": "poi", "at": Vector2(-128, 132), "note": "the press-house ruin"},
-		{"kind": "poi", "at": Vector2(-86, 122), "note": "the burned rows' heart (a night event ground)"},
-		{"kind": "camp", "at": Vector2(-132, 100), "note": "the west rows"},
-		{"kind": "camp", "at": Vector2(-80, 142), "note": "the south rows"}],
+		{"kind": "fire", "at": Vector2(-148.5, 139.5), "note": "beside orchard_lane"},
+		{"kind": "poi", "at": Vector2(-192.0, 181.5), "note": "the press-house ruin"},
+		{"kind": "poi", "at": Vector2(-129.0, 166.5), "note": "the burned rows' heart (a night event ground)"},
+		{"kind": "camp", "at": Vector2(-198.0, 133.5), "note": "the west rows"},
+		{"kind": "camp", "at": Vector2(-120.0, 196.5), "note": "the south rows"}],
 	"necropolis": [
-		{"kind": "fire", "at": Vector2(8, 108), "note": "at the field's gate, off necropolis_way"},
-		{"kind": "poi", "at": Vector2(0, 144.5), "note": "the mausoleum at the head of the way, on the brow above the Ossuary's quarry"},
-		{"kind": "poi", "at": Vector2(-26, 118), "note": "the pilgrims' ranks"},
-		{"kind": "camp", "at": Vector2(-30, 141), "note": "the west tombs"},
-		{"kind": "camp", "at": Vector2(28, 114), "note": "the east tombs"}],
+		{"kind": "fire", "at": Vector2(-29.0, 167.0), "note": "at the field's gate, off necropolis_way"},
+		{"kind": "poi", "at": Vector2(-37.0, 203.5), "note": "the mausoleum at the head of the way, on the brow above the Ossuary's quarry"},
+		{"kind": "poi", "at": Vector2(-63.0, 177.0), "note": "the pilgrims' ranks"},
+		{"kind": "camp", "at": Vector2(-67.0, 200.0), "note": "the west tombs"},
+		{"kind": "camp", "at": Vector2(-9.0, 173.0), "note": "the east tombs"}],
 	"mere": [
-		{"kind": "fire", "at": Vector2(103, 98), "note": "the mere's north bank, near mere_causeway"},
-		{"kind": "poi_wet", "at": Vector2(84, 112), "note": "the half-sunk chapel in the west mere"},
-		{"kind": "poi", "at": Vector2(132, 124), "note": "Corvin's landing: a boat-house on the east bank"},
-		{"kind": "camp", "at": Vector2(137, 102), "note": "the east bank"},
-		{"kind": "camp", "at": Vector2(118, 144), "note": "the south bank"}],
-	"ossuary": [{"kind": "poi", "at": Vector2(-53, 142.5), "note": "the Lantern of the Dead"}, {"kind": "poi", "at": Vector2(-72, 161), "note": "the sorting ground"}, {"kind": "camp", "at": Vector2(-56.5, 120), "note": "the bearers (they walk the hollow way)"}, {"kind": "camp", "at": Vector2(-60, 139), "note": "the choir under the lantern"}, {"kind": "camp", "at": Vector2(-71, 171), "note": "the sorters on the west rim"}],   # its own ground (ossuary_ground.gd)
+		{"kind": "fire", "at": Vector2(154.5, 130.5), "note": "the mere's north bank, near mere_causeway"},
+		{"kind": "poi_wet", "at": Vector2(126.0, 151.5), "note": "the half-sunk chapel in the west mere"},
+		{"kind": "poi", "at": Vector2(198.0, 169.5), "note": "Corvin's landing: a boat-house on the east bank"},
+		{"kind": "camp", "at": Vector2(205.5, 136.5), "note": "the east bank"},
+		{"kind": "camp", "at": Vector2(177.0, 199.5), "note": "the south bank"}],
+	"ossuary": [{"kind": "poi", "at": Vector2(-90.0, 201.5), "note": "the Lantern of the Dead"}, {"kind": "poi", "at": Vector2(-109.0, 220.0), "note": "the sorting ground"}, {"kind": "camp", "at": Vector2(-93.5, 179.0), "note": "the bearers (they walk the hollow way)"}, {"kind": "camp", "at": Vector2(-97.0, 198.0), "note": "the choir under the lantern"}, {"kind": "camp", "at": Vector2(-108.0, 230.0), "note": "the sorters on the west rim"}],   # its own ground (ossuary_ground.gd)
 	"road": [
-		{"kind": "camp", "at": Vector2(-128, 74), "note": "the West Gate's approach"},
-		{"kind": "camp", "at": Vector2(131, 58), "note": "the East Gate's approach"}],
+		{"kind": "camp", "at": Vector2(-192.0, 94.5), "note": "the West Gate's approach"},
+		{"kind": "camp", "at": Vector2(196.5, 70.5), "note": "the East Gate's approach"}],
 	# the Far Reaches (RealmReaches.SLOTS)
 	"greyfell": RealmReaches.SLOTS.greyfell, "lanternwood": RealmReaches.SLOTS.lanternwood, "kingsbarrows": RealmReaches.SLOTS.kingsbarrows,
 	"reedmere": RealmReaches.SLOTS.reedmere, "fallow": RealmReaches.SLOTS.fallow, "arches": RealmReaches.SLOTS.arches, "southwood": RealmReaches.SLOTS.southwood,
 	"bellfall": RealmReaches.SLOTS.bellfall, "lastlight": RealmReaches.SLOTS.lastlight, "nave": RealmReaches.SLOTS.nave, "cairns": RealmReaches.SLOTS.cairns,
+	# --- the signature landmarks (docs/world_aaa/landmarks.md; LandmarkSites, which builds them) ---
+	"fallmtn": [
+		{"kind": "poi", "at": Vector2(-350.0, -152.0), "note": "the plunge pool: the fall, the hermit's camp on its west bank, the ledge path's foot"},
+		{"kind": "poi", "at": Vector2(-358.0, -190.0), "note": "the lookout cave behind the fall (shrine, chest), 33 m up"}],
+	"drowned_tower": [
+		{"kind": "poi_wet", "at": Vector2(322.0, -2.0), "note": "the Drowned Tower on its island: the door, the spiral stair, the lit room"}],
+	"moonbridge": [
+		{"kind": "poi", "at": Vector2(0.0, 326.0), "note": "the Moonbridge's foot: the ring of standing stones under the arch, the stair up its back"}],
 }
 
 ## The walked network: polylines (xz) with a half width. RealmLand carves/levels them and keeps
@@ -307,38 +485,38 @@ const SLOTS := {
 const BASE_PATHS := [
 	# west_way's last turn meets the henge stair on its own axis, 2.5 m out (thorn_henge.gd's lane): a straight run to the
 	# foot passed 0.3 m from the north pinnacle and walked into it
-	{"id": "west_way", "w": 1.8, "pts": [Vector2(-4, 30), Vector2(-20, 24), Vector2(-30, 16), Vector2(-31, 4.0), Vector2(-32.3, -0.3), Vector2(-34.7, 0.5)]},     # (clear of the Harrow cottage at (-19, 13))
-	{"id": "east_way", "w": 1.8, "pts": [Vector2(26, 22), Vector2(42, 10), Vector2(58, -12), Vector2(72, -34), Vector2(78, -42)]},
-	{"id": "fen_descent", "w": 1.6, "pts": [Vector2(78, -42), Vector2(62, -56), Vector2(54, -59.5)]},   # ends at the fen's fire (the Threshold); the Ossuary no longer waits at its end
-	{"id": "road", "w": 2.2, "pts": [Vector2(-366, 48), Vector2(-330, 52), Vector2(-300, 56.4), Vector2(-255, 62), Vector2(-232, 64), Vector2(-205, 66), Vector2(-180, 66), Vector2(-150, 67), Vector2(-104, 64), Vector2(-72, 60), Vector2(-40, 58), Vector2(-6, 54), Vector2(2, 44), Vector2(40, 60), Vector2(104, 66), Vector2(150, 68), Vector2(180, 70), Vector2(212, 74), Vector2(240, 72), Vector2(255, 70), Vector2(290, 70), Vector2(318, 66), Vector2(366, 62)]},
-	{"id": "chapel_lane", "w": 1.4, "pts": [Vector2(-60, 58), Vector2(-68, 52)]},
+	{"id": "west_way", "w": 1.8, "pts": [Vector2(-4.0, 30.0), Vector2(-34.0, 23.5), Vector2(-45.0, 7.5), Vector2(-74.0, -24.5), Vector2(-75.3, -28.8), Vector2(-77.7, -28.0)]},     # (clear of the Harrow cottage at (-19, 13))
+	{"id": "east_way", "w": 1.8, "pts": [Vector2(26.0, 22.0), Vector2(63.0, -1.5), Vector2(87.0, -34.5), Vector2(108.0, -67.5), Vector2(117.0, -79.5)]},
+	{"id": "fen_descent", "w": 1.6, "pts": [Vector2(117.0, -79.5), Vector2(93.0, -100.5), Vector2(81.0, -105.75)]},   # ends at the fen's fire (the Threshold); the Ossuary no longer waits at its end
+	{"id": "road", "w": 2.2, "pts": [Vector2(-549.0, 55.5), Vector2(-495.0, 61.5), Vector2(-450.0, 68.1), Vector2(-382.5, 76.5), Vector2(-330.0, 84.5), Vector2(-303.0, 86.5), Vector2(-278.0, 86.5), Vector2(-248.0, 87.5), Vector2(-156.0, 79.5), Vector2(-108.0, 73.5), Vector2(-60.0, 70.5), Vector2(-6.0, 54.0), Vector2(2.0, 44.0), Vector2(60.0, 73.5), Vector2(156.0, 82.5), Vector2(225.0, 85.5), Vector2(270.0, 88.5), Vector2(321.0, 106.5), Vector2(360.0, 91.5), Vector2(382.5, 88.5), Vector2(435.0, 88.5), Vector2(477.0, 82.5), Vector2(549.0, 76.5)]},
+	{"id": "chapel_lane", "w": 1.4, "pts": [Vector2(-90.0, 70.5), Vector2(-102.0, 61.5)]},
 	{"id": "rift_rim", "w": 2.0, "pts": [Vector2(0, 22) + Endgame.O2, Vector2(0, 4) + Endgame.O2, Vector2(0, -3) + Endgame.O2]},   # Lastlight's north postern to where the approach flight begins
-	{"id": "north_lane", "w": 1.6, "pts": [Vector2(0, 22), Vector2(0, 4), Vector2(-1, 0)]},   # Hearthward's north edge to the meadow fire (rift_rim's old first leg)
+	{"id": "north_lane", "w": 1.6, "pts": [Vector2(0.0, 22.0), Vector2(0.0, 4.0), Vector2(-1.5, -16.5)]},   # Hearthward's north edge to the meadow fire (rift_rim's old first leg)
 	# the old rift's meadow north of Hearthward (map audit, 18 Nov: 120 x 110 m with no way through it; the Watchers' Spire,
 	# the Charcoal Hollow and the Ninth Company's ring, camp and grave were reached across open grass): from the meadow
 	# fire past the Ninth's grave and camp to the Spire's foot, and on round the Hollow to the ring
-	{"id": "meadow_way", "w": 1.4, "pts": [Vector2(-1, 0), Vector2(0, -8), Vector2(-8, -24), Vector2(-17, -40), Vector2(-19, -56), Vector2(-21, -72), Vector2(-27, -88), Vector2(-36, -94), Vector2(-42, -96.5)]},
-	{"id": "charcoal_way", "w": 1.3, "pts": [Vector2(-42, -96.5), Vector2(-50, -91), Vector2(-58, -88), Vector2(-72, -86), Vector2(-81, -87)]},
-	{"id": "west_track", "w": 1.4, "pts": [Vector2(-118, 65), Vector2(-124, 44), Vector2(-155, 44), Vector2(-163, 22), Vector2(-169, -6), Vector2(-166, -40), Vector2(-150, -60), Vector2(-132, -66), Vector2(-126, -84)]},     # (18 Nov: through the Holds, moved 31 m west with them off the henge hill's 1.6x skirt)
-	{"id": "moor_track", "w": 1.4, "pts": [Vector2(124, 67), Vector2(130, 44), Vector2(134, 18), Vector2(132, -18), Vector2(130, -46), Vector2(128, -72), Vector2(130, -86)]},
-	{"id": "necropolis_way", "w": 1.8, "pts": [Vector2(-6, 54), Vector2(-5, 74), Vector2(-3, 96), Vector2(0, 112), Vector2(0, 128)]},
-	{"id": "orchard_lane", "w": 1.4, "pts": [Vector2(-98, 63), Vector2(-102, 84), Vector2(-108, 104), Vector2(-112, 122)]},
-	{"id": "mere_causeway", "w": 1.6, "pts": [Vector2(92, 65), Vector2(96, 84), Vector2(100, 104), Vector2(104, 120)]},
-	{"id": "south_track", "w": 1.4, "pts": [Vector2(-112, 122), Vector2(-80, 132), Vector2(-40, 134), Vector2(0, 128), Vector2(40, 134), Vector2(76, 128), Vector2(104, 120)]},
+	{"id": "meadow_way", "w": 1.4, "pts": [Vector2(-1.5, -16.5), Vector2(0.0, -28.5), Vector2(-12.0, -52.5), Vector2(-25.5, -76.5), Vector2(-28.5, -100.5), Vector2(-31.5, -124.5), Vector2(-40.5, -148.5), Vector2(-54.0, -157.5), Vector2(-63.0, -161.25)]},
+	{"id": "charcoal_way", "w": 1.3, "pts": [Vector2(-63.0, -161.25), Vector2(-75.0, -153.0), Vector2(-87.0, -148.5), Vector2(-108.0, -145.5), Vector2(-144.5, -155.5)]},
+	{"id": "west_track", "w": 1.4, "pts": [Vector2(-177.0, 81.0), Vector2(-186.0, 49.5), Vector2(-253.0, 64.5), Vector2(-244.5, 16.5), Vector2(-253.5, -25.5), Vector2(-249.0, -76.5), Vector2(-213.5, -128.5), Vector2(-195.5, -134.5), Vector2(-189.5, -152.5)]},     # (18 Nov: through the Holds, moved 31 m west with them off the henge hill's 1.6x skirt)
+	{"id": "moor_track", "w": 1.4, "pts": [Vector2(186.0, 84.0), Vector2(195.0, 49.5), Vector2(201.0, 10.5), Vector2(198.0, -43.5), Vector2(195.0, -85.5), Vector2(192.0, -124.5), Vector2(195.0, -145.5)]},
+	{"id": "necropolis_way", "w": 1.8, "pts": [Vector2(-6.0, 54.0), Vector2(-7.5, 94.5), Vector2(-4.5, 127.5), Vector2(-37.0, 171.0), Vector2(-37.0, 187.0)]},
+	{"id": "orchard_lane", "w": 1.4, "pts": [Vector2(-147.0, 78.0), Vector2(-153.0, 109.5), Vector2(-162.0, 139.5), Vector2(-168.0, 166.5)]},
+	{"id": "mere_causeway", "w": 1.6, "pts": [Vector2(138.0, 81.0), Vector2(144.0, 109.5), Vector2(150.0, 139.5), Vector2(156.0, 163.5)]},
+	{"id": "south_track", "w": 1.4, "pts": [Vector2(-168.0, 166.5), Vector2(-120.0, 181.5), Vector2(-77.0, 193.0), Vector2(-37.0, 187.0), Vector2(3.0, 193.0), Vector2(114.0, 175.5), Vector2(156.0, 163.5)]},
 	# the Marches (docs/r37_expansion.md)
-	{"id": "weir_track", "w": 1.4, "pts": [Vector2(-196, 66), Vector2(-192, 36), Vector2(-188, 0), Vector2(-188, -40), Vector2(-196, -76), Vector2(-200, -82)]},
+	{"id": "weir_track", "w": 1.4, "pts": [Vector2(-294.0, 86.5), Vector2(-290.0, 56.5), Vector2(-282.0, -16.5), Vector2(-282.0, -76.5), Vector2(-294.0, -130.5), Vector2(-300.0, -139.5)]},
 	# (map audit, 18 Nov: it left the road on the Sorrow's west bank and waded 1.1-1.3 m down the river's bend for 15 m;
 	# it leaves Weirford's bridge on the east bank now)
-	{"id": "siege_track", "w": 1.4, "pts": [Vector2(-202, 66), Vector2(-209, 84), Vector2(-210, 98), Vector2(-206, 105), Vector2(-203, 118), Vector2(-192, 132), Vector2(-181, 146), Vector2(-182.5, 159.06), Vector2(-177, 175), Vector2(-179, 190)]},
-	{"id": "spire_track", "w": 1.4, "pts": [Vector2(212, 74), Vector2(214, 52), Vector2(226, 30), Vector2(238, 29), Vector2(243, 27)]},   # (r39 zone fit: the track ends at the foot of the Spire's stair on the south spur, it ended under the cliff)
-	{"id": "anchor_track", "w": 1.4, "pts": [Vector2(180, 70), Vector2(174, 40), Vector2(172, 0), Vector2(178, -40), Vector2(196, -70), Vector2(204, -84), Vector2(205, -102), Vector2(206, -108)]},
-	{"id": "salt_track", "w": 1.4, "pts": [Vector2(212, 74), Vector2(212, 108), Vector2(212, 186), Vector2(196, 212)]},        # the Brine Road: straight from Saltmarket to the pump tower (realm_pois_east_works.gd), so it is not in MEANDER_IDS
-	{"id": "downs_track", "w": 1.4, "pts": [Vector2(-179, 190), Vector2(-150, 196), Vector2(-110, 190), Vector2(-44, 192), Vector2(0, 190), Vector2(44, 192), Vector2(110, 186), Vector2(160, 200), Vector2(196, 212)]},
+	{"id": "siege_track", "w": 1.4, "pts": [Vector2(-300.0, 86.5), Vector2(-307.0, 104.5), Vector2(-306.67, 135.17), Vector2(-304.0, 139.83), Vector2(-302.0, 148.5), Vector2(-295.0, 189.5), Vector2(-284.0, 203.5), Vector2(-285.5, 216.56), Vector2(-280.0, 232.5), Vector2(-282.0, 247.5)]},
+	{"id": "spire_track", "w": 1.4, "pts": [Vector2(321.0, 106.5), Vector2(321.0, 61.5), Vector2(339.0, 28.5), Vector2(357.0, 27.0), Vector2(364.0, 13.5)]},   # (r39 zone fit: the track ends at the foot of the Spire's stair on the south spur, it ended under the cliff)
+	{"id": "anchor_track", "w": 1.4, "pts": [Vector2(270.0, 88.5), Vector2(261.0, 43.5), Vector2(258.0, -16.5), Vector2(267.0, -76.5), Vector2(294.0, -121.5), Vector2(311.0, -166.5), Vector2(312.0, -184.5), Vector2(313.0, -190.5)]},
+	{"id": "salt_track", "w": 1.4, "pts": [Vector2(321.0, 106.5), Vector2(321.0, 140.5), Vector2(318.0, 253.5), Vector2(294.0, 301.5)]},        # the Brine Road: straight from Saltmarket to the pump tower (realm_pois_east_works.gd), so it is not in MEANDER_IDS
+	{"id": "downs_track", "w": 1.4, "pts": [Vector2(-282.0, 247.5), Vector2(-225.0, 277.5), Vector2(-165.0, 268.5), Vector2(-81.0, 251.0), Vector2(-37.0, 249.0), Vector2(80.0, 277.5), Vector2(165.0, 262.5), Vector2(240.0, 283.5), Vector2(294.0, 301.5)]},
 	# the Crowns' foot, east-west: the two boss corners are joined to the old north (through the wall's breaches)
-	{"id": "crowns_west", "w": 1.4, "pts": [Vector2(-196, -76), Vector2(-178, -72), Vector2(-164, -76), Vector2(-150, -74), Vector2(-140, -70), Vector2(-132, -66)]},
-	{"id": "crowns_east", "w": 1.4, "pts": [Vector2(196, -70), Vector2(182, -74), Vector2(168, -72), Vector2(156, -68), Vector2(146, -67), Vector2(138, -66), Vector2(131, -69), Vector2(128, -72)]},
-	{"id": "oss_lane", "w": 1.4, "pts": [Vector2(-40, 134), Vector2(-41.5, 141), Vector2(-40, 147.5)]}, {"id": "lych_way", "w": 1.5, "pts": [Vector2(-68.5, 59.8), Vector2(-68.5, 70), Vector2(-64.5, 81), Vector2(-57, 91), Vector2(-52.5, 102), Vector2(-51, 113), Vector2(-49, 124), Vector2(-40, 134)]},   # south_track to the Pilgrims' Landing; the Lych Way, the road to south_track past the orchard watch (a walled hollow way z 101..123; ossuary_ground.gd)
-	{"id": "downs_link", "w": 1.4, "pts": [Vector2(40, 134), Vector2(56, 158), Vector2(54, 176), Vector2(44, 192)]},     # the Waiting Field to the downs, east of the mausoleum
+	{"id": "crowns_west", "w": 1.4, "pts": [Vector2(-294.0, -130.5), Vector2(-267.0, -124.5), Vector2(-227.5, -144.5), Vector2(-213.5, -142.5), Vector2(-203.5, -138.5), Vector2(-195.5, -134.5)]},
+	{"id": "crowns_east", "w": 1.4, "pts": [Vector2(294.0, -121.5), Vector2(273.0, -127.5), Vector2(252.0, -124.5), Vector2(234.0, -118.5), Vector2(219.0, -117.0), Vector2(207.0, -115.5), Vector2(196.5, -120.0), Vector2(192.0, -124.5)]},
+	{"id": "oss_lane", "w": 1.4, "pts": [Vector2(-77.0, 193.0), Vector2(-78.5, 200.0), Vector2(-77.0, 206.5)]}, {"id": "lych_way", "w": 1.5, "pts": [Vector2(-102.75, 73.2), Vector2(-102.75, 88.5), Vector2(-96.75, 105.0), Vector2(-85.5, 120.0), Vector2(-78.75, 136.5), Vector2(-88.0, 172.0), Vector2(-86.0, 183.0), Vector2(-77.0, 193.0)]},   # south_track to the Pilgrims' Landing; the Lych Way, the road to south_track past the orchard watch (a walled hollow way z 101..123; ossuary_ground.gd)
+	{"id": "downs_link", "w": 1.4, "pts": [Vector2(3.0, 193.0), Vector2(19.0, 217.0), Vector2(90.0, 261.5), Vector2(80.0, 277.5)]},     # the Waiting Field to the downs, east of the mausoleum
 ] + RealmReaches.PATHS
 
 ## The tracks and lanes wander between their vertices (which stay where BASE_PATHS puts them): the line swings up
@@ -388,12 +566,12 @@ const CROSSING_HEAD := SUMMIT_WARD
 ## Boss / landmark anchors (centre on the ground; y from the terrain).
 ## r34: the henge moved 14 m west and 6 m north onto a broader hill so its raid floor (RAIDS "henge",
 ## r 31) clears the Glimmer Glade and west_way; the stair foot moved with it.
-const HENGE_C := Vector2(-86.0, -24.0)                     ## ThornHenge.C xz (r33: (-72, -18))
-const HENGE_STAIR_FOOT := Vector2(-34.7, 0.5)              ## end of west_way (18 Nov: out with the 1.6x raid floor, on the flight's old line)
-const CHAPEL_C := Vector2(-72.0, 52.0)
-const GLADE_C := Vector2(-28.0, 32.0)                     ## (18 Nov: from (-38, 8), which the henge's 1.6x floor and skirt took)
-const BARROWS_C := Vector2(78.0, -42.0)
-const OSSUARY_GATE := Vector3(-40.0, 5.2, 147.5)          ## the Pilgrims' Landing: where the lane ends and the stone bridge begins (OssFrame.LANDING)
+const HENGE_C := Vector2(-129.0, -52.5)                     ## ThornHenge.C xz (r33: (-72, -18))
+const HENGE_STAIR_FOOT := Vector2(-77.7, -28.0)              ## end of west_way (18 Nov: out with the 1.6x raid floor, on the flight's old line)
+const CHAPEL_C := Vector2(-108.0, 61.5)
+const GLADE_C := Vector2(-42.0, 31.5)                     ## (18 Nov: from (-38, 8), which the henge's 1.6x floor and skirt took)
+const BARROWS_C := Vector2(117.0, -79.5)
+const OSSUARY_GATE := Vector3(-77.0, 5.2, 206.5)          ## the Pilgrims' Landing: where the lane ends and the stone bridge begins (OssFrame.LANDING)
 
 
 ## r34: inside the streamed crypt or its reserved pit hall.
@@ -420,112 +598,33 @@ static func raid(id: String) -> Dictionary:
 ##   Waiting Field's slope, the Cinder Orchard's shelf, the southern downs and low rims at the edges
 ## - outside BOUNDS the ground climbs into a horizon ring of hills so the edge is never seen
 static func macro_height(x: float, z: float) -> float:
-	return final_shape(x, z, macro_dry(x, z))
+	return _land(0, x, z, 0.0, true)
 
 
 ## macro_height without the water shapes (the river's bed, the lake, the Well): RealmLand adds its detail
 ## noise and hollow floors to this, then final_shape, so the floors cannot lift a riverbed.
 static func macro_dry(x: float, z: float) -> float:
-	var p := Vector2(x, z)
-	var h := 0.0
-	# rolling base
-	h += sin(x * 0.031 + 0.7) * cos(z * 0.027 - 0.4) * 1.6 + sin(x * 0.011 - z * 0.017) * 1.2
-	# Thornwood hills, Henge hill
-	var tw := _rect_w(p + _warp(p) + _mwarp(p) * 0.8, Rect2(-150, -66, 120, 111), 24.0)      # (warped: the wood's hills ended on ruled lines)
-	h += tw * (4.0 + 3.0 * sin(x * 0.07) * sin(z * 0.06))
-	h += 5.0 * _bump(p, HENGE_C, 56.0)
-	# Hollow Fen hollow
-	h -= 1.8 * _rect_w(p + (_warp(p) + _mwarp(p)) * smoothstep(52.0, 72.0, x), Rect2(40, -80, 70, 115), 18.0)      # (its west edge, the postern's crest, stays put)
-	# r34: the Lanternless Moor (high swelling heath, a tor near its middle)
-	var mo := _rect_w(p, Rect2(124, -66, 31, 106), 14.0)     # its rise ends by x 110: the Barrow Field's secrets keep their ground
-	h += mo * (4.5 + 1.8 * sin(z * 0.045 + 1.3) * cos(x * 0.05))
-	h += 7.0 * _bump(p, Vector2(141, -24), 17.0)
-	# r34: the Founder's Pits (a bench at the Crowns' foot, three slag heaps)
-	var fo := _rect_w(p, Rect2(108, -112, 47, 46), 14.0)
-	h = lerpf(h, 3.0, fo * 0.8)
-	h += 4.5 * _bump(p, Vector2(121, -84), 9.0) + 3.5 * _bump(p, Vector2(145, -99), 8.0) + 3.0 * _bump(p, Vector2(141, -75), 7.0)
-	# r34: Corvin's Mere (a broad shallow basin: pools fill it below the water line)
-	var me := _rect_w(p + _warp(p), Rect2(64, 90, 86, 62), 16.0)
-	# meres between hummocks and causeway banks, not one lake (wildlife's frogs keep to a pool's shore)
-	var mf := sin(x * 0.11 + 0.5) * sin(z * 0.13 - 0.3) + 0.6 * sin(x * 0.067 - z * 0.083 + 1.1) + 0.4 * sin((x + z) * 0.19)
-	h -= me * (0.7 + 1.1 * mf)
-	# r34: the Waiting Field (graves on a slope rising south, facing the mountain)
-	var ne := _rect_w(p + _warp(p), Rect2(-44, 98, 86, 58), 16.0)
-	h += ne * clampf((z - 100.0) / 55.0, 0.0, 1.0) * 5.0
-	# r34: the Cinder Orchard (a gentle shelf)
-	var oc := _rect_w(p + _warp(p), Rect2(-150, 90, 82, 62), 16.0)
-	h = lerpf(h, 1.4 + 0.8 * sin(x * 0.05) * cos(z * 0.04), oc * 0.6)
-	# r34: the Saints' Quarry's hill: a spur of the Crowns that quarry_cut benches down into a pit
-	h += 11.0 * _bump(p, QUARRY_C, 46.0)
-	# r34: the Rooted Holds (a hollow clearing in the west wood)
-	h = lerpf(h, 2.5, 1.0 - smoothstep(18.0, 30.0, p.distance_to(Vector2(-165, 12))))      # the Rooted Holds' hollow, flat to 18 m (moved west onto hillier ground, 18 Nov)      # the Rooted Holds' hollow (moved west, 18 Nov: wider and flatter, its new ground is hillier)
-	# hearth basin and the road plain: pulled flat towards 0 / 0.5
-	var hearth := _bump(p, Vector2(6, 38), 40.0)
-	h = lerpf(h, 0.0, hearth)
-	h = lerpf(h, 0.5, 0.7 * _rect_w(p, Rect2(-258, 50, 516, 30), 10.0) * (1.0 - hearth))       # on across the Marches (identical inside the old Realm)
-	# the southern downs and low rims inside the old west and east edges (the edge cliffs stood on them).
-	# the rim along the March Wall's line (a crest 3.5 m high that falls away outward; the line bends: wall_x), the
-	# downs' rise stays for the old Realm's width and fades out over the Marches (|x| 155..180), and the
-	# new edges (x +-260, z 240) get their own low rims in _marches. Inside OLD_BOUNDS nothing moves.
-	var xout := maxf(absf(x) - MARCH_WALL_X, 0.0)
-	h += smoothstep(148.0, 175.0, z) * 7.0 * (1.0 - smoothstep(0.0, 25.0, xout))
-	# the rim stays where it stood, and the wall's line gets its own crest where it leaves it
-	h += maxf(_crest(MARCH_WALL_X - absf(x)), _crest(RealmMarch.wall_x(-1 if x < 0.0 else 1, z) - absf(x)))
-	# the Crowns (north wall) and the summit crag. It was once one ruled cliff (foot on z -110, crest
-	# 45 m everywhere). The foot now recesses north (never south of -110: nothing in the valley moves),
-	# the crest rises and falls (~32-56 m), and peaks stand beyond the edge -- the tallest behind the
-	# summit, so the Stair's top has a mountain to stand against instead of a flat wall.
-	var keep_mid := 1.0 - _bump(Vector2(x, 0.0), Endgame.O2, 34.0)          # the rift and summit stay as built (far north-east)
-	var recess := clampf(5.5 + 4.5 * sin(x * 0.043 + 0.4) + 2.5 * sin(x * 0.121 + 2.1), 0.0, 12.0) * keep_mid
-	var north := clampf((-110.0 - recess - z) / 40.0, 0.0, 1.0)
-	var crest := 0.82 + 0.3 * (0.5 + 0.5 * sin(x * 0.067 + 1.2)) + 0.12 * sin(x * 0.19)
-	h += north * north * 45.0 * crest
-	h += 40.0 * _bump(p, Vector2(0, -166) + Endgame.O2, 46.0) + 22.0 * _bump(p, Vector2(-72, -160), 30.0) + 26.0 * _bump(p, Vector2(86, -163), 32.0) + 30.0 * _bump(p, Vector2(4, -164), 40.0)
-	h = maxf(h, 24.2 * _bump(p, Vector2(0, -95) + Endgame.O2, 34.0) - 2.0)
-	# the rift: the kept chasm. Inside the rift rect the baked terrain is authoritative (RealmLand
-	# keeps the old heights there); this is only the macro shape for planning.
-	var rift := _rect_w(p, Rect2(Vector2(-24, -118) + Endgame.O2, Vector2(48, 106)), 10.0) * (1.0 - _bump(p, Vector2(0, -95) + Endgame.O2, 30.0))
-	h = lerpf(h, -18.0, rift * 0.9)
-	# the Outer Marches and the southern downs (zero inside OLD_BOUNDS, eased in over 12 m outside it)
-	var m37 := smoothstep(0.0, 12.0, _out_dist(p, OLD_BOUNDS))
-	if m37 > 0.0:
-		h = RealmRelief.scarp(p, RealmReaches.shape(p, _marches(p, h, m37), m37), m37)      # the Marches, the Far Reaches, the downs' scarp
-	# horizon ring
-	var out := _out_dist(p, BOUNDS)
-	h += RealmRelief.horizon(p, out)          # a mountain range, with passes where the road and the Sorrow leave
-	return post_detail(x, z, h)
+	return _land(1, x, z, 0.0, true)
 
 
 ## r34: shapes that must survive the detail noise (RealmLand calls this after its noise, and again after
 ## the kept core's old heights): the Saints' Quarry's benches and the raid floors.
 static func post_detail(x: float, z: float, h: float) -> float:
-	return raid_shape(x, z, marches_detail(x, z, quarry_cut(x, z, h)))
+	return _land(2, x, z, h, true)
 
 
 ## r34: the Saints' Quarry: benches 6 m wide and 3.2 m high cut down into whatever stands higher,
 ## round a floor at y 1 (an ellipse, longer east-west), so the Crowns' foot is stepped like a stair
 ## that was never finished. Ground already lower is left alone.
-const QUARRY_C := Vector2(-127.0, -104.0)
-static func quarry_cut(x: float, z: float, h: float) -> float:
-	var q := Vector2((x - QUARRY_C.x) * 0.8, z - QUARRY_C.y)
-	var d := q.length()
-	if d > 52.0:
-		return h
-	var t := maxf(0.0, d - 11.0) / 6.0
-	var lv := floorf(t)
-	var bench := 1.0 + 3.2 * (lv + smoothstep(0.55, 1.0, t - lv))     # 3.3 m tread, 2.7 m riser
-	var w := 1.0 - smoothstep(40.0, 52.0, d)
-	if x < BOUNDS.position.x + 4.0:
-		w *= smoothstep(BOUNDS.position.x - 6.0, BOUNDS.position.x + 4.0, x)    # the west rim stays a wall
-	return lerpf(h, minf(h, bench), w)
+const QUARRY_C := Vector2(-190.5, -172.5)
 
 
 # ------------------------------------------------------------------------------------------- ground
 
 ## landform anchors the region agents build on (Foundation agent). The raid floors, RIVER, LAKE_*,
 ## SPIRE_C and WELL_* above are the rest of the contract.
-const PANS := Rect2(160.0, 112.0, 98.0, 128.0)             ## the White Pans' flat
-const OAK_C := Vector2(-70.0, 206.0)                       ## the Grandmother Oak's knoll
+const PANS := Rect2(240.0, 151.5, 147.0, 192.0)             ## the White Pans' flat
+const OAK_C := Vector2(-107.0, 265.0)                       ## the Grandmother Oak's knoll
 const SPIRE_Y := LAKE_Y + 12.0                             ## the Spire's bluff top (a plateau r 8, walls to r 20)
 const WELL_FLOOR_Y := -17.0                                ## the sinkhole's floor; its pool stands 0.8 m above it
 const WELL_POOL_Y := -16.2
@@ -533,100 +632,20 @@ const WELL_POOL_R := 9.0                                   ## the floor's flat, 
 ## A low bank, its ditch outside, ringing the fallen Hierarch (centre: his skull); "breaches" are the bearings
 ## (degrees, 0 = east, 90 = south) where the ring is open: the palisade gate in the north, the gap beside the siege
 ## tower. It runs out at the river in the west and at the March Wall's foot in the east.
-const SIEGE_RINGS := [{"c": Vector2(-206.0, 148.0), "r": 43.0, "breaches": [-90.0, -35.0, 48.0, 135.0]}]
-const SIEGE_RECT := Rect2(-258.0, 110.0, 100.0, 130.0)
+const SIEGE_RINGS := [{"c": Vector2(-309.0, 205.5), "r": 43.0, "breaches": [-90.0, -35.0, 48.0, 135.0]}]
+const SIEGE_RECT := Rect2(-361.0, 167.5, 100.0, 130.0)
 
 
-## The Marches' and the downs' macro shape (m = 0 inside OLD_BOUNDS, 1 from 12 m out). Smooth, cheap.
-static func _marches(p: Vector2, h: float, m: float) -> float:
-	var x := p.x
-	var z := p.y
-	# low rims at the new edges (the edge cliffs and the invisible walls stand on them)
-	var ex := 1.0 - smoothstep(0.0, 20.0, minf(x - BOUNDS.position.x, BOUNDS.end.x - x))
-	var ez := 1.0 - smoothstep(0.0, 20.0, BOUNDS.end.y - z)
-	h += m * 4.0 * maxf(ex, ez)
-	# the Sorrow's valley tilts down to Weirford (so the river is not perched on the plain)
-	var rd := river_near(x, z).x
-	if rd < 80.0:
-		h += m * (1.0 - smoothstep(20.0, 70.0, rd)) * 2.6 * clampf((40.0 - z) / 100.0, 0.0, 1.0)
-	# the Fallen Hierarch: a moss valley under the Crowns, flanks rising round the toppled statue
-	var hv := _rect_w(p + _mwarp(p) * 0.7, Rect2(-258.0, -140.0, 92.0, 78.0), 15.0)      # (warped: its flanks were a ruled rectangle)
-	h += m * hv * 11.0 * smoothstep(24.0, 60.0, p.distance_to(Vector2(-214.0, -104.0)))
-	# the Anchorholds: the Crowns' face stands higher here, so the terrace (y 16) is a shelf cut into a wall
-	var ah := _rect_w(p + _mwarp(p), Rect2(172.0, -150.0, 86.0, 70.0), 18.0)
-	h += m * ah * 10.0 * smoothstep(-70.0, -130.0, z)
-	# towns: Weirford and Saltmarket sit on flat ground
-	h = lerpf(h, 0.6, m * 0.85 * _bump(p, Vector2(-205.0, 66.0), 36.0))
-	h = lerpf(h, 0.6, m * 0.85 * _bump(p, Vector2(212.0, 92.0), 30.0))
-	# the White Pans: flat and pale
-	h = lerpf(h, 0.3, m * 0.92 * _rect_w(p, PANS, 16.0))
-	# the Southern Downs: rolling chalk on the downs' rise, and the Grandmother Oak's knoll
-	var dw := _rect_w(p, Rect2(-155.0, 175.0, 310.0, 65.0), 24.0)
-	h += m * dw * preload("res://core/world/realm/realm_landscape.gd").downs(x, z)      # rolling chalk (noise, not a sine grid)
-	h += m * 3.2 * _bump(p, OAK_C, 30.0)
-	# cross-ridges, and the knolls the March Wall's spurs end on
-	for rg: Dictionary in RealmMarch.RIDGES:
-		var rw := RealmMarch.ridge_w(p, rg)
-		if rw > 0.0:
-			h += m * rw * float(rg.h) * lerpf(0.3, 1.0, smoothstep(1.5, 15.0, path_dist(p)))
-	for sp: Dictionary in RealmMarch.SPURS:
-		h += m * 3.6 * _bump(p, sp.tip, 12.0)
-	# the Crowns' peaks beyond the old Realm: the wall keeps climbing to the new corners
-	h += m * (26.0 * _bump(p, Vector2(-156.0, -166.0), 36.0) + 30.0 * _bump(p, Vector2(-222.0, -168.0), 38.0)
-		+ 24.0 * _bump(p, Vector2(150.0, -166.0), 34.0) + 32.0 * _bump(p, Vector2(216.0, -170.0), 38.0))
-	return h
 
 
-## The March Wall's crest, 3.5 m high, by metres inside (+) or outside (-) its line.
-static func _crest(din: float) -> float:
-	return (1.0 - smoothstep(0.0, 20.0, din)) * 3.5 if din >= 0.0 else (1.0 - smoothstep(0.0, 16.0, -din)) * 3.5
 
 
-## Shapes that must survive the detail noise in the Marches: the pans' evaporation beds and bunds, the
-## siege lines' banks and ditches (RealmLand calls post_detail after its noise).
-static func marches_detail(x: float, z: float, h: float) -> float:
-	var p := Vector2(x, z)
-	var m := smoothstep(0.0, 12.0, _out_dist(p, OLD_BOUNDS))
-	if m <= 0.0:
-		return h
-	var pn := _rect_w(p, PANS.grow(-6.0), 10.0)
-	if pn > 0.0:
-		var u := fposmod(x + 7.0, 20.0)
-		var v := fposmod(z + 3.0, 14.0)
-		var e := minf(minf(u, 20.0 - u), minf(v, 14.0 - v))
-		h += m * pn * ((1.0 - smoothstep(0.5, 1.7, e)) * 0.3 - 0.1 * smoothstep(1.7, 3.2, e))
-	var sg := _rect_w(p, SIEGE_RECT.grow(8.0), 14.0)
-	if sg > 0.0:
-		for ring: Dictionary in SIEGE_RINGS:
-			var c: Vector2 = ring.c
-			var d := p.distance_to(c)
-			var r: float = ring.r
-			if absf(d - r) > 14.0:
-				continue
-			var bearing := rad_to_deg(atan2(z - c.y, x - c.x))
-			var gap := smoothstep(-248.0, -238.0, x) * (1.0 - smoothstep(-184.0, -172.0, x))       # the rings run out at the river and at the March Wall's foot
-			for br: float in ring.breaches:
-				gap *= smoothstep(8.0, 15.0, absf(wrapf(bearing - br + 180.0, 0.0, 360.0) - 180.0))
-			var bank := 2.1 * exp(-pow((d - r) / 3.2, 2.0))
-			var ditch := 1.4 * exp(-pow((d - r - 6.0) / 2.8, 2.0))
-			h += m * sg * gap * (bank - ditch)
-	return h
 
 
 ## Water and basins, applied last (after RealmLand's hollow floors, which would lift them): the Sorrow's
 ## channel, Stillwater's basin and the Spire's bluff, the Well of Echoes' sinkhole.
 static func final_shape(x: float, z: float, h: float, river := true) -> float:
-	var p := Vector2(x, z)
-	if x < -168.0:
-		if river:
-			h = river_shape(x, z, h)
-	elif x > 170.0 and x < 262.0:
-		h = lake_shape(p, h)
-	elif x > 50.0 and x < 95.0 and z > 180.0:
-		h = well_shape(p, h)
-	if x > -70.0 and x < 52.0 and z > 128.0 and z < 196.0:
-		h = OssFrame.pit_shape(p, h)
-	return h
+	return _land(3, x, z, h, river)
 
 
 # --- the Sorrow ----------------------------------------------------------------------------------
@@ -637,6 +656,7 @@ static var _rv_s := PackedFloat32Array()         ## arc length at each sample
 
 ## Build the river's samples (call once, on the main thread, before any threaded height pass).
 static func prepare() -> void:
+	LQ.prepare()                                   # the frozen land's own river (the land reads it: _land)
 	if not _rv.is_empty():
 		return
 	var pts: Array = RIVER.pts
@@ -663,7 +683,7 @@ static func prepare() -> void:
 
 ## Nearest point on the river's centreline: Vector3(distance, z of that point, arc length). INF away.
 static func river_near(x: float, z: float) -> Vector3:
-	if x > -164.0 or x < -382.0:
+	if x > -235.0 or x < -585.0:                   # (the spread river: its head at the Falling Mountain to the south edge)
 		return Vector3(INF, 0.0, 0.0)
 	if _rv.is_empty():
 		prepare()
@@ -712,26 +732,11 @@ static func river_level(z: float, hw := 0.0) -> float:
 	return l
 
 
-static func river_shape(x: float, z: float, h: float) -> float:
-	var nr := river_near(x, z)
-	var d := nr.x
-	if d > 22.0:
-		return h
-	var w := river_w(nr.z)
-	var bed := river_level(nr.y, 2.0) - RIVER_DEPTH
-	var bank := river_level(nr.y, 9.0) + 0.55
-	var target := lerpf(bed, bank, smoothstep(w * 0.5, w + 1.4, d))
-	return lerpf(h, target, 1.0 - smoothstep(w + 1.5, w + 15.0, d))
 
 
 ## 0..1: how much of the point is the river's channel (paths are not levelled across it, no flora in it).
 static func river_mask(x: float, z: float) -> float:
-	if x > -164.0 or x < -382.0:
-		return 0.0
-	var nr := river_near(x, z)
-	if nr.x > 14.0:
-		return 0.0
-	return 1.0 - smoothstep(river_w(nr.z) + 0.6, river_w(nr.z) + 3.5, nr.x)
+	return _land(4, x, z, 0.0, true)
 
 
 # --- Stillwater, the Spire's bluff -----------------------------------------------------------------
@@ -740,56 +745,16 @@ static func lake_e(p: Vector2) -> float:
 	return sqrt(pow((p.x - LAKE_C.x) / LAKE_R.x, 2.0) + pow((p.y - LAKE_C.y) / LAKE_R.y, 2.0))
 
 
-static func lake_shape(p: Vector2, h: float) -> float:
-	var e := lake_e(p)
-	if e < 1.3:
-		var bed := LAKE_Y - 5.0 * smoothstep(1.0, 0.45, e)
-		# a shore that stays above the water all round (the bluff, below, is the only wall)
-		var shore := maxf(h, LAKE_Y + 0.45)
-		var inside := 1.0 - smoothstep(0.92, 1.12, e)
-		var ring := 1.0 - smoothstep(1.0, 1.3, e)
-		h = lerpf(h, shore, ring * 0.9)
-		h = lerpf(h, bed, inside)
-	var db := p.distance_to(SPIRE_C)
-	if db < 22.0:
-		h = lerpf(h, SPIRE_Y, 1.0 - smoothstep(8.0, 20.0, db))
-	return h
 
 
 # --- the Well of Echoes ------------------------------------------------------------------------------
 
-static func well_shape(p: Vector2, h: float) -> float:
-	var d := p.distance_to(WELL_C)
-	if d > WELL_R + 8.0:
-		return h
-	# the downs track skirts the rim: the pit gives way where a path is
-	var open := smoothstep(0.5, 4.5, path_dist(p))
-	var wall := smoothstep(WELL_POOL_R, WELL_R, d)
-	var pit := lerpf(WELL_FLOOR_Y, h, lerpf(1.0, wall, open))
-	# a low lip round the rim
-	return pit + 0.5 * exp(-pow((d - WELL_R - 1.5) / 2.0, 2.0)) * open
 
 
 ## The standing water level at xz, or NAN where the fen's own pools (LAKE_Y) rule: the river's reach (over its
 ## whole floodplain), the lake, the Well's pit. RealmLand floods the cells of the ground that dips below it.
 static func water_level_at(x: float, z: float) -> float:
-	if x < -168.0:
-		var nr := river_near(x, z)
-		if nr.x < river_w(nr.z) + 16.0:
-			return river_level(nr.y)
-	elif x > 170.0 and x < 262.0:
-		if lake_e(Vector2(x, z)) < 1.4:
-			return LAKE_Y
-	elif x > 50.0 and x < 95.0 and z > 180.0:
-		if Vector2(x, z).distance_to(WELL_C) < WELL_R + 5.0:
-			return WELL_POOL_Y
-	if x > -70.0 and x < 52.0 and z > 136.0 and z < 196.0:
-		# the quarry's whole neighbourhood is on the pool's level, not only 4 m round the pit (polish, 20 Nov): ground in the cliff's foot and the
-		# lip's hollows lies under the fen's -0.9, so the Realm's water sheet floated there as a pale plane at the eyes of the Counting Door's
-		# threshold (the map audit's F27); at the pool's level only the pit's own floor is under water
-		if OssFrame.pit_d(Vector2(x, z)) < 40.0:
-			return OssFrame.ORIGIN.y + OssFrame.POOL_Y
-	return NAN
+	return _land(5, x, z, 0.0, true)
 
 
 ## r34: the raid floors (RAIDS): "level" pulls the ground to y inside r and blends back over `fall`;

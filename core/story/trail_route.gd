@@ -10,8 +10,8 @@ const RealmLayout := preload("res://core/world/realm/realm_layout.gd")
 
 const STEP := 6.0                  ## a node at least this often along a way
 const JOIN := 5.0                  ## two ways this close are one crossing
-const ON_REACH := 120.0            ## a way this far from the wanderer may be the one to get on (the trail's entry cap)
-const OFF_REACH := 150.0           ## ... and this far from the place, the one to get off (its exit cap)
+const ON_REACH := 180.0            ## a way this far from the wanderer may be the one to get on (the trail's entry cap)
+const OFF_REACH := 225.0           ## ... and this far from the place, the one to get off (its exit cap)
 const OFF_COST := 2.5              ## a metre across country counts as this many along a way (the ways win where they go: at 1.6 the
                                    ## meadow fire's way to the thorn seal went round the Thornwood's hill, not up the henge way)
 ## Registered lanes that are walked (the others reserve ground: walls, hollow ways' sides).

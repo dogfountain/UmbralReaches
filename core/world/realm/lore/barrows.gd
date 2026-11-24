@@ -14,9 +14,9 @@ const RealmLand_WATER := -0.9           ## RealmLand.WATER_Y (fen pool surface)
 
 ## [centre, length (along yaw), width, height, yaw (mouth faces local -z), lore id or ""]
 const MOUNDS := [
-	[Vector2(95.0, -47.0), 13.0, 7.5, 2.6, 1.5708, "br_seal"],
-	[Vector2(88.0, -58.0), 10.0, 6.5, 2.2, 0.9, "br_rooted"],
-	[Vector2(99.0, -66.0), 8.0, 5.5, 1.9, 1.2, "br_broken"],
+	[Vector2(134.0, -84.5), 13.0, 7.5, 2.6, 1.5708, "br_seal"],
+	[Vector2(127.0, -95.5), 10.0, 6.5, 2.2, 0.9, "br_rooted"],
+	[Vector2(148.5, -115.5), 8.0, 5.5, 1.9, 1.2, "br_broken"],
 ]
 
 
@@ -28,7 +28,7 @@ static func build(parent: Node) -> void:
 		if String(m[5]) == "br_seal":
 			seal_light = lp
 	# toppled standing stones
-	for q: Vector2 in [Vector2(64.0, -30.0), Vector2(91.0, -27.0), Vector2(78.0, -64.0)]:
+	for q: Vector2 in [Vector2(103.0, -67.5), Vector2(130.0, -64.5), Vector2(117.0, -101.5)]:
 		var at: Vector3 = L.gv(q.x, q.y)
 		if not L.spot("br_stone_%d" % int(q.x), at, 1.8, 0.5):
 			continue
@@ -39,14 +39,14 @@ static func build(parent: Node) -> void:
 			var cm := CreatureMesh.new(L.rng.randi())
 			cm.tube(PackedVector3Array([Vector3(0, 0, 0), Vector3(0, 1.2, 0), Vector3(0.05, 2.4, 0), Vector3(0, 2.9, 0)]), PackedFloat32Array([0.45, 0.42, 0.34, 0.1]), 8, Color(1, 1, 1), 0.0, 0.14, 0.0, Vector2(1.0, 0.55))
 			LK.organic(L.k, "lore_moss", cm.commit(), Transform3D(lie, at + Vector3.UP * 0.12), true)
-	var standing: Vector3 = L.gv(69.0, -63.0)
+	var standing: Vector3 = L.gv(103.5, -111.0)
 	if L.spot("br_menhir", standing, 1.0, 0.5):
 		L.rune_stone(standing, 0.8, 2.2)
 	# the waymark at the head of the descent
-	var wm := Vector2(76.0, -48.5)
+	var wm := Vector2(115.0, -86.0)
 	var wv: Vector3 = L.gv(wm.x, wm.y)
 	if L.spot("br_waymark", wv, 0.8, 0.2):
-		var d := Vector2(70.0, -45.0) - wm
+		var d := Vector2(109.0, -82.5) - wm
 		var fp2: Vector3 = L.waystone(wv, atan2(-d.x, -d.y) + 0.5, 1.3, "lore_moss")
 		L.scrap("br_descent", fp2, fp2 + Vector3.UP * 0.25)
 	if seal_light != Vector3.INF:
@@ -88,7 +88,7 @@ static func build(parent: Node) -> void:
 			L.cairn(L.p, ta + tb * Vector3(0.4, 0, -0.3), 0.3)
 			L.scrap(String(td[0]), ta + tb * Vector3(0, 0.3, -0.9), ta + tb * Vector3(0, 1.0, -0.1))
 	L.finish()
-	L.note("The Barrow Field", Vector3(78, 0, -42))
+	L.note("The Barrow Field", Vector3(117.0, 0, -79.5))
 	_fen(parent)
 
 
@@ -198,10 +198,10 @@ static func _fen(parent: Node) -> void:
 	var rng: RandomNumberGenerator = L.rng
 	# [centre, count, lore ids for the first markers]
 	var clusters := [
-		[Vector2(55.0, 22.0), 7, ["fen_stones", "jn_6"]],
-		[Vector2(92.0, 8.0), 8, ["fen_marta", "fen_corvin", "fen_rite"]],
-		[Vector2(70.0, -4.0), 6, ["fen_noname"]],
-		[Vector2(60.0, -30.0), 5, ["jn_8"]],
+		[Vector2(82.5, 16.5), 7, ["fen_stones", "jn_6"]],
+		[Vector2(138.0, -4.5), 8, ["fen_marta", "fen_corvin", "fen_rite"]],
+		[Vector2(105.0, -22.5), 6, ["fen_noname"]],
+		[Vector2(99.0, -67.5), 5, ["jn_8"]],
 	]
 	for cl: Array in clusters:
 		var c: Vector2 = cl[0]
@@ -282,7 +282,7 @@ static func _fen(parent: Node) -> void:
 				L.scrap(id, at + Basis(Vector3.UP, yaw) * Vector3(0, 0.4, -1.8), fp)
 	L.finish()
 	_east_way(L)
-	L.note("The Drowned Graves", Vector3(75, 0, 0))
+	L.note("The Drowned Graves", Vector3(112.5, 0, -16.5))
 
 
 ## The lay brothers' lodge: a roofless stone hut where Brother Lisle kept the Tally. A lectern
@@ -296,7 +296,7 @@ static func _lodge(L: RefCounted) -> void:
 			tries.append(RealmLayout.BARROWS_C + Vector2(cos(a), sin(a)) * rad)
 	for q: Vector2 in tries:
 		var r := Rect2(q - Vector2(3.6, 3.6), Vector2(7.2, 7.2))
-		if not RealmLayout.BOUNDS.grow(-4.0).encloses(r) or q.distance_to(Vector2(60.0, -30.0)) < 13.0:
+		if not RealmLayout.BOUNDS.grow(-4.0).encloses(r) or q.distance_to(Vector2(99.0, -67.5)) < 13.0:
 			continue                   # (60, -30) is a drowned-graves cluster, built after us
 		var grr: Vector2 = L.g_range(r)
 		if LK.clear_of(r, 0.8) and grr.x > RealmLand_WATER + 0.05 and grr.y - grr.x < 1.3:

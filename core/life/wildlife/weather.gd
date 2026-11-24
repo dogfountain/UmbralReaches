@@ -28,6 +28,13 @@ const ScapeSynth := preload("res://core/life/wildlife/scape_synth.gd")
 const BOLT_SH := preload("res://core/life/wildlife/bolt.gdshader")
 const FLASH_SH := preload("res://core/life/wildlife/sky_flash.gdshader")
 const VEIL_SH := preload("res://core/life/wildlife/storm_veil.gdshader")
+const WxState := preload("res://core/weather/wx_state.gd")
+const WxDirector := preload("res://core/weather/weather_director.gd")
+const WxWind := preload("res://core/weather/weather_wind.gd")
+const WxFx := preload("res://core/weather/weather_fx.gd")
+const WxBolts := preload("res://core/weather/weather_bolts.gd")
+const WxAudio := preload("res://core/weather/weather_audio.gd")
+const WxPlay := preload("res://core/weather/weather_play.gd")
 const LEAF_MAT := "res://art/materials/realm_foliage.tres"
 const GROUND_MAT := "res://art/materials/realm_foliage_ground.tres"
 
@@ -55,12 +62,12 @@ const OFF_BEGIN_RAIN := -18.0
 const OFF_VOL_MIST := 0.004
 const OFF_VOL_RAIN := 0.002
 const OFF_AMBIENT_FLASH := 0.32
-const MIST_REGIONS := [Rect2(42, -78, 66, 110), Rect2(-108, -68, 76, 110), Rect2(-100, 48, 200, 26),
+const MIST_REGIONS := [Rect2(63.0, -133.5, 99.0, 165.0), Rect2(-151.0, -96.5, 76, 110), Rect2(-100.0, 48.0, 200, 26),
 	# r34 flora: the new low ground: Corvin's Mere, the Waiting Field, the Cinder Orchard (ash haze),
 	# the Lanternless Moor's hollows, the west wood round the Rooted Holds
-	Rect2(64, 90, 86, 62), Rect2(-44, 98, 86, 58), Rect2(-150, 90, 82, 62), Rect2(124, -66, 31, 106), Rect2(-150, -40, 40, 80),
+	Rect2(96.0, 118.5, 129.0, 93.0), Rect2(-81.0, 157.0, 86, 58), Rect2(-225.0, 118.5, 123.0, 93.0), Rect2(186.0, -115.5, 46.5, 159.0), Rect2(-193.0, -68.5, 40, 80),
 	# the Sorrow's valley, Stillwater, the Fallen Hierarch's moss valley, the White Pans (thin), the siege lines, the downs' hollows
-	Rect2(-240, -56, 60, 170), Rect2(176, -36, 60, 80), Rect2(-250, -130, 80, 60), Rect2(170, 120, 80, 110), Rect2(-250, 120, 90, 110), Rect2(-150, 185, 300, 50)]
+	Rect2(-360.0, -100.5, 90.0, 255.0), Rect2(264.0, -70.5, 90.0, 120.0), Rect2(-375.0, -211.5, 120.0, 90.0), Rect2(255.0, 163.5, 120.0, 165.0), Rect2(-353.0, 177.5, 90, 110), Rect2(-187.0, 244.0, 300, 50)]
 const MIST_BANKS := [4, 3, 3, 3, 2, 2, 2, 2, 3, 3, 2, 1, 2, 2]
 const OLD_MIST := 8                 ## the first eight regions draw from the weather's own stream as ever; the Marches' from another
 const SOUND_MS := 343.0          ## the speed of sound, m/s
@@ -86,6 +93,10 @@ var surface := "open"           ## what the rain falls on round the camera: open
 var sway_k := 1.0               ## foliage sway multiplier applied now
 var splash_on := false
 var off := false                ## --scape-off: r23 weather only (perf A/B)
+var director: Variant           ## the intense weather's scheduler (core/weather/weather_director.gd): 23 kinds over the fronts
+var wx_fx: Variant              ## its renderer: pools, sky, lens, light, funnel
+var wx_bolts: Variant           ## its lightning system (forked bolts, flash light, thunder by distance, scorch, grass fires)
+var wx_play: Variant            ## what it does to play (hail, rock, the funnel's pull, fires)
 
 var _env: Environment
 var _rng := RandomNumberGenerator.new()
@@ -162,6 +173,8 @@ func setup(root: Node, seed_v: int) -> void:
 	_build_banks()
 	_build_flash()
 	_build_bolt()
+	if not off:
+		_build_intense(seed_v)
 	_beds["rain_open"] = _bed(LifeSynth.stream("rain"))
 	if not off:
 		_beds["rain_leaves"] = _bed(ScapeSynth.stream("rain_leaves"))
@@ -180,6 +193,37 @@ func setup(root: Node, seed_v: int) -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--life-weather="):          # renders / debugging: start in a given front
 			force(a.trim_prefix("--life-weather="), true)
+
+
+## The intense weather (Luke, 24 Nov: weather triple A, 20+ kinds; docs/world_aaa/weather.md). Every part is a child node built once here.
+func _build_intense(seed_v: int) -> void:
+	var tier := LightingQuality.tier()
+	director = WxDirector.new()
+	add_child(director)
+	director.setup(self, seed_v)
+	var wind := WxWind.new()
+	wind.name = "WeatherWind"
+	wind.weather = self
+	add_child(wind)
+	wx_bolts = WxBolts.new()
+	add_child(wx_bolts)
+	wx_bolts.setup(self, director, tier, seed_v)
+	wx_fx = WxFx.new()
+	add_child(wx_fx)
+	wx_fx.setup(self, director, tier)
+	var au := WxAudio.new()
+	add_child(au)
+	au.setup(self)
+	wx_play = WxPlay.new()
+	add_child(wx_play)
+	wx_play.setup(self, director, wx_bolts)
+
+
+## The lightning system tells the Weather of each strike (its tests and the old `last_strike` readers keep working).
+func note_strike(info: Dictionary) -> void:
+	flashes += 1
+	strikes += 1
+	last_strike = {"at": info.at, "dist": info.dist, "delay": info.delay, "t_flash": Time.get_ticks_msec(), "t_sound": -1, "near": info.near}
 
 
 static func _out_bus() -> StringName:
@@ -232,8 +276,11 @@ func _step(delta: float) -> void:
 		front = CYCLE[_cycle_i]
 		_front_t = _rng.randf_range(100.0, 190.0)
 	var want: Dictionary = FRONTS[front]
+	var over: Dictionary = director.over if director != null else {}
 	for k: String in state:
-		state[k] = move_toward(float(state[k]), float(want[k]), dt / EASE_S)
+		# the intense weather only RAISES what the slow fronts ask (its envelope is already eased: the state follows it over EASE_S)
+		var wv := maxf(float(want[k]), float(over.get(k, 0.0))) if k != "thunder" else float(want[k])
+		state[k] = move_toward(float(state[k]), wv, dt / EASE_S)
 	# the wind veers slowly and gusts
 	wind_dir = wind_dir.rotated(Vector3.UP, sin(_t * 0.013) * dt * 0.01).normalized()
 	gust = float(state.wind) * (0.55 + 0.45 * maxf(0.0, sin(_t * 0.41) * sin(_t * 0.137 + 1.0)) * 1.6) * (1.5 if front == "windstorm" else 1.0)
@@ -292,10 +339,11 @@ func _apply_env() -> void:
 	var shut := clampf(_under + _indoor + _cold_room, 0.0, 1.0)       # roofed or walled in: no weather, no ground haze
 	var mist := float(state.mist) * (1.0 - shut)
 	var rain := float(state.rain) * (1.0 - shut)
-	_env_offset("fog_depth_begin", mist * OFF_BEGIN_MIST + rain * OFF_BEGIN_RAIN + (_under + _cold_room) * UNDER_BEGIN + _indoor * UNDER_BEGIN, 0.05)
+	var wxk := 1.0 - shut
+	_env_offset("fog_depth_begin", mist * OFF_BEGIN_MIST + rain * OFF_BEGIN_RAIN + WxState.fog_depth * wxk + (_under + _cold_room) * UNDER_BEGIN + _indoor * UNDER_BEGIN, 0.05)
 	# (the three were summed: under the land in a cold room it took 0.014 off a 0.011 fog. The strongest one rules, and a
 	# cold room loses its haze like a warm one: the halls and caves were full of blue murk; map audit, 18 Nov)
-	_env_offset("volumetric_fog_density", mist * OFF_VOL_MIST + rain * OFF_VOL_RAIN - maxf(_under * UNDER_VOL, maxf(_cold_room, _indoor) * INDOOR_VOL), 0.00002)
+	_env_offset("volumetric_fog_density", mist * OFF_VOL_MIST + rain * OFF_VOL_RAIN + WxState.fog_vol * wxk - maxf(_under * UNDER_VOL, maxf(_cold_room, _indoor) * INDOOR_VOL), 0.00002)
 	_env_offset("fog_height_density", -shut * Atmosphere.HAZE_DENSITY, 0.0002)
 	_env_offset("ambient_light_energy", flash * OFF_AMBIENT_FLASH * _flash_gain * (1.0 - _indoor) + _pulse + _indoor * INDOOR_AMBIENT, 0.0)
 	Interiors.warm_ambient(_env, _indoor, _amb)
@@ -556,21 +604,14 @@ func _grab_foliage() -> void:
 
 
 func _sway(dt: float) -> void:
-	if _foliage.is_empty():
-		return
+	# The wind now reaches every leaf, blade and trunk through the project's wind_* shader globals (weather_wind.gd, eased every frame), so the
+	# materials' own `sway` is no longer scaled here (a stepped uniform at 10 Hz was the visible pop). `sway_k` stays as the amplitude the
+	# shaders apply (0.6 + 2 x strength / 1.0 at the calm night's 0.2), for the tests and the HUD-free readers.
 	_sway_t -= dt
 	if _sway_t > 0.0:
 		return
 	_sway_t = 0.1
-	# calm air (the clear front's 0.2) is the material's own look; gusts up to ~2.3x, a still night 0.7x
-	var k := clampf(1.0 + (gust - 0.2) * 1.5, 0.7, 2.3)
-	if absf(k - sway_k) < 0.01:
-		return
-	sway_k = k
-	for f in _foliage:
-		var m: ShaderMaterial = f.mat
-		m.set_shader_parameter("sway", float(f.sway) * k)
-		m.set_shader_parameter("flutter", float(f.flutter) * sqrt(k))
+	sway_k = 0.6 + 2.0 * WxState.strength
 
 
 # --- mist banks -------------------------------------------------------------------------------------
@@ -718,7 +759,7 @@ func _build_bolt() -> void:
 
 
 func _thunder(dt: float, real_dt: float) -> void:
-	if float(state.thunder) > 0.3:
+	if float(state.thunder) > 0.3 and not WxState.lightning_active:        # (a thunder kind of the director holds the camera: one lightning system)
 		_thunder_t -= dt
 		if _thunder_t <= 0.0:
 			_thunder_t = _rng.randf_range(9.0, 26.0) / float(state.thunder)
@@ -747,7 +788,7 @@ func _thunder(dt: float, real_dt: float) -> void:
 		_flash_mat.set_shader_parameter("flash", f)
 		_bolt_mat.set_shader_parameter("flash", f if _flash_t < 0.45 else 0.0)
 	else:
-		flash = 0.0
+		flash = WxState.flash                # the director's lightning (weather_bolts.gd), already scaled by Reduce Flashes
 	if _rumble_t >= 0.0:
 		_rumble_t -= dt
 		if _rumble_t < 0.0:
@@ -921,6 +962,10 @@ func warm(on: bool, at := Vector3.ZERO) -> void:
 		_veil.visible = true
 		for b in _banks:
 			(b.node as FogVolume).visible = true
+		if wx_fx != null:
+			wx_fx.warm(true, at)
+			wx_bolts.warm(true, at)
+			wx_play.warm(true, at)
 	else:
 		_rain.amount_ratio = float(_warm.get("rain", 0.0))
 		_splash.amount_ratio = float(_warm.get("splash", 0.0))
@@ -935,6 +980,9 @@ func warm(on: bool, at := Vector3.ZERO) -> void:
 		_veil_mat.set_shader_parameter("cover", _veil_k)
 		for b in _banks:
 			(b.node as FogVolume).visible = float(state.mist) > 0.01
+		if wx_fx != null:
+			wx_fx.warm(false)
+			wx_bolts.warm(false)
 
 
 # --- following the camera ---------------------------------------------------------------------------

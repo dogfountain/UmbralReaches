@@ -15,7 +15,7 @@ extends RefCounted
 const WK := preload("res://core/world/realm/wonders/r39/wonder_kit.gd")
 const Dress := preload("res://core/world/realm/wonders/r39/wonder_dress.gd")
 
-const CANDS := [Vector2(214.0, 196.0), Vector2(196.0, 214.0), Vector2(232.0, 170.0), Vector2(240.0, 220.0), Vector2(188.0, 176.0)]
+const CANDS := [Vector2(320.0, 263.5), Vector2(294.0, 304.5), Vector2(338.0, 237.5), Vector2(359.0, 309.5), Vector2(277.0, 232.5)]
 const HALF := Vector2(14.0, 28.0)
 const SELF := "res://core/world/realm/wonders/r39/salt_ship.gd"
 const N := 22
@@ -60,7 +60,7 @@ func _run(root: Node) -> void:
 	# the East Marches salt-works -- the works' derrick through its hull, the shed's roof through its deck, a salt heap in its hold,
 	# salt_track under its keel. The flats west of the works are the star crater's and the ways'; east of them, between
 	# the works and cairn_track, the shore is open)
-	var f := WK.place_first([Vector2(264.0, 196.0)], HALF, [0.0, PI, 0.12, -0.12], 3.0, true)
+	var f := WK.place_first([Vector2(396.0, 277.5)], HALF, [0.0, PI, 0.12, -0.12], 3.0, true)
 	var yaw := float(f.yaw)
 	var mid: Vector2 = f.pos
 	# the ship's z axis lies along the footprint's long side
