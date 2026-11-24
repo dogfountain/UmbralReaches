@@ -18,6 +18,7 @@ const Clock := preload("res://core/life/settle/settle_clock.gd")
 const Kit := preload("res://core/life/wildlife/life_kit.gd")
 const Group := preload("res://core/life/wildlife/life_group.gd")
 const TickPhase := preload("res://core/util/tick_phase.gd")
+const Stage := preload("res://core/life/folk/folk_stage.gd")     ## (the stage loads this node by path: no cycle)
 
 const CART_GLB := "res://art/models/settle_cart.glb"
 const SLEEP_R := 90.0
@@ -29,7 +30,7 @@ const SPEED := {"hen": 0.55, "goat": 0.7, "pig": 0.6}
 const PER_PEN := {"hen": 4, "goat": 3, "pig": 2}
 enum { GRAZE, WANDER, ALERT, FLEE, ROOST }
 
-var stage: Node3D
+var stage: Stage
 var ctx: Dictionary = {}
 var _built := false
 var _wait := 0.0
@@ -82,7 +83,7 @@ func _physics_process(delta: float) -> void:
 
 func _build() -> void:
 	_built = true
-	var sites: Dictionary = stage.get("_sites")
+	var sites: Dictionary = stage.sites
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 5151
 	var counts := PackedInt32Array([0, 0, 0])
@@ -90,7 +91,7 @@ func _build() -> void:
 	for g: String in sites:
 		var s: Dictionary = sites[g]
 		for pn: Dictionary in s.pens:
-			var pc: Vector2 = stage.call("site_pos", pn.c)
+			var pc: Vector2 = stage.site_pos(pn.c)
 			if pc == Vector2.INF:
 				continue
 			var pi := _pens.size()
@@ -114,7 +115,7 @@ func _build() -> void:
 		var q: Vector2 = (pn2.c as Vector2) + Vector2(cos(a), sin(a)) * float(pn2.r) * rng.randf_range(0.2, 0.8)
 		_kind.append(ki)
 		_pen.append(pl[1])
-		var gy := float(stage.call("_ground", q))
+		var gy := stage.ground_at(q)
 		_pos.append(Vector3(q.x, gy, q.y))
 		_gy.append(gy)
 		_yaw.append(rng.randf() * TAU)
@@ -146,7 +147,7 @@ func _build() -> void:
 			_cart.name = "Cart"
 			add_child(_cart)
 			_cart.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-			_cart.global_position = Vector3(_lane[0].x, float(stage.call("_ground", _lane[0])), _lane[0].y)
+			_cart.global_position = Vector3(_lane[0].x, stage.ground_at(_lane[0]), _lane[0].y)
 			_cart_gy = _cart.global_position.y
 
 

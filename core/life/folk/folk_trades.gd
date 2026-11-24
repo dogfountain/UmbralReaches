@@ -165,7 +165,7 @@ static func _gather(a: Variant, d: Dictionary, dt: float) -> bool:
 
 ## Run by the stage on its own tick (0.4 s) for every person: whoever is indoors and whose reason has gone comes out at the door
 ## they went in by; whoever is out of range at the sleeping hour is put to bed unseen. `place` is the stage's ground-setting.
-static func stage_step(stage: Node3D, folk: Array, ctx: Dictionary) -> void:
+static func stage_step(place: Callable, folk: Array, ctx: Dictionary) -> void:
 	if bool(ctx.get("alarm", false)):
 		return
 	var c := float(ctx.get("clock", 0.0))
@@ -184,7 +184,7 @@ static func stage_step(stage: Node3D, folk: Array, ctx: Dictionary) -> void:
 			if out:
 				d["indoors"] = false
 				var at: Vector2 = d.get("in_at", d.get("home", Vector2.ZERO))
-				stage.call("place_at", f, at)
+				place.call(f, at)
 				f.hold(false)
 		elif not bool(f.awake) and not bool(f.held) and not Clock.WATCH.has(role) and Clock.shift(String(f.id), role, c) == Clock.SLEEP:
 			d["indoors"] = true                                # far off and unseen: put to bed where they stand

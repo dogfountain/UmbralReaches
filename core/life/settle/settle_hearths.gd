@@ -20,7 +20,7 @@ const Stage := preload("res://core/life/folk/folk_stage.gd")     ## (the stage l
 const SMOKE_END := 150.0
 const TICK := 0.5
 
-var stage: Node3D
+var stage: Stage
 var _built := false
 var _wait := 0.0
 var _tick := 0.0
@@ -40,7 +40,7 @@ func _process(delta: float) -> void:
 		_wait += delta
 		if _wait > 1.0:
 			_wait = 0.0
-			var ctx: Dictionary = stage.get("ctx")
+			var ctx: Dictionary = stage.ctx
 			if bool(ctx.get("ready", false)):
 				_build()
 		return
@@ -55,7 +55,7 @@ func _process(delta: float) -> void:
 
 func _build() -> void:
 	_built = true
-	var sites: Dictionary = stage.get("_sites")
+	var sites: Dictionary = stage.sites
 	_hearthward_smoke()
 	for g: String in sites:
 		var s: Dictionary = sites[g]
@@ -95,7 +95,7 @@ func _town_house(h: Dictionary, tid: String) -> void:
 				found = true
 				break
 	if not found:
-		xf.origin.y = float(stage.call("_ground", at))
+		xf.origin.y = stage.ground_at(at)
 	var top: Vector3 = xf * (h.chimney as Vector3)
 	var em := Vfx.emitter(Color(0.34, 0.33, 0.34, 0.5), {"count": 8, "life": 4.4, "speed": Vector2(0.2, 0.5), "size": 0.9, "gravity": 0.14, "radius": 0.22, "additive": false, "damping": 0.2})
 	if em == null:
@@ -127,13 +127,13 @@ func _ring(fire: Vector2, r: float) -> void:
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		m.visibility_range_end = 70.0
 		add_child(m)
-		m.global_transform = Transform3D(Basis(Vector3.UP, -(ang + PI * 0.5)) * Basis(Vector3.BACK, PI * 0.5), Vector3(p.x, float(stage.call("_ground", p)) + 0.2, p.y))
+		m.global_transform = Transform3D(Basis(Vector3.UP, -(ang + PI * 0.5)) * Basis(Vector3.BACK, PI * 0.5), Vector3(p.x, stage.ground_at(p) + 0.2, p.y))
 
 
 ## A cooking pot a metre from the fire, steaming.
 func _pot(fire: Vector2) -> void:
 	var p := fire + Vector2(1.15, 0.5)
-	var gy := float(stage.call("_ground", p))
+	var gy := stage.ground_at(p)
 	var m := MeshInstance3D.new()
 	var c := CylinderMesh.new()
 	c.top_radius = 0.26

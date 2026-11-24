@@ -44,7 +44,7 @@ var _props: Array[Node3D] = []
 var _ready_world := false
 var _alarm_end := 0.0
 var _pets: Node3D
-var _sites := {}                              ## group ("h" / a town id) -> the settlement's site (settle_sites.gd)
+var sites := {}                               ## group ("h" / a town id) -> the settlement's site (settle_sites.gd)
 var _settle: Node3D                           ## chimney smoke, steam, lit windows, the fire's logs (settle_hearths.gd)
 var _stock: Node3D                            ## the pens' animals and the lane's cart (settle_stock.gd)
 var _by_id := {}
@@ -165,7 +165,7 @@ func _build_step(delta: float) -> void:
 		if get_tree().get_nodes_in_group(&"world_poi").is_empty():
 			return
 		_ready_world = true
-		_make_sites()
+		_makesites()
 		_defs.append_array(_town_defs())
 		_defs.append_array(_extra_defs())
 		_defs.append_array(_crowd_defs())
@@ -512,7 +512,7 @@ func _refresh() -> void:
 				f.set_awake(false)
 		elif d < float(fd.get("wake", WAKE_R)) and not bool(f.held) and not _wake_q.has(f):
 			_wake_q.append(f)
-	Trades.stage_step(self, _folk, ctx)             # who has gone in comes out, who is far off is put to bed
+	Trades.stage_step(place_at, _folk, ctx)             # who has gone in comes out, who is far off is put to bed
 
 
 ## One person woken a frame (_process): a town's dozen woke on one tick as the wanderer rode in, each shown (its rig's
@@ -551,9 +551,9 @@ func _end_alarm() -> void:
 
 ## Each settlement's places, once the world is up: Hearthward's from its walking nodes, each reach town's from its pieces (settle_sites.gd),
 ## the doors and the fire made real (a clear spot beside each; the fire the registry's nearest lit one).
-func _make_sites() -> void:
+func _makesites() -> void:
 	var h: Dictionary = Sites.hearthward()
-	_sites["h"] = _ground_site(h)
+	sites["h"] = _ground_site(h)
 	for host: Node in get_tree().get_nodes_in_group(&"world_poi"):
 		var h3 := host as Node3D
 		if h3 == null or not String(h3.name).begins_with("Town_"):
@@ -566,7 +566,7 @@ func _make_sites() -> void:
 		var fire3 := Reg.nearest_fire(Vector3(c.x, 1.0, c.y), float(st.r))
 		if fire3 != Vector3.INF:
 			st["fire"] = Vector2(fire3.x, fire3.z)
-		_sites[tid] = _ground_site(st)
+		sites[tid] = _ground_site(st)
 
 
 func _ground_site(st: Dictionary) -> Dictionary:
@@ -582,7 +582,7 @@ func _ground_site(st: Dictionary) -> Dictionary:
 
 
 func _bind_site(a: Variant) -> void:
-	var s: Dictionary = _sites.get(String(a.data.get("group", "h")), {})
+	var s: Dictionary = sites.get(String(a.data.get("group", "h")), {})
 	if s.is_empty():
 		return
 	var home: Vector2 = a.data.get("home", Vector2.ZERO)
@@ -637,10 +637,14 @@ func _crowd_defs() -> Array[Dictionary]:
 		base[String(d.role)] = d
 		base[String(d.id)] = d
 	var k := 0
-	for g: String in _sites:
-		out.append_array(Crowd.defs(self, _sites[g] as Dictionary, base, k))
+	for g: String in sites:
+		out.append_array(Crowd.defs(site_pos, clear_line, route, sites[g] as Dictionary, base, k))
 		k += 1
 	return out
+
+
+func ground_at(p: Vector2) -> float:
+	return _ground(p)
 
 
 ## Put a person down at `at` on the ground there (they come out of a door).

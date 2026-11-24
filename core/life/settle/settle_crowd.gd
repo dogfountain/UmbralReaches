@@ -55,7 +55,7 @@ static func _rot(a: Array, k: int) -> Array:
 
 ## The crowd of one settlement. `stage` is the folk stage (its `site_pos` finds a clear spot, `route` the clear walk between
 ## points), `base` the stage's own definitions by role (their looks are reused), `k` the settlement's number (varies the picks).
-static func defs(stage: Node3D, s: Dictionary, base: Dictionary, k: int) -> Array[Dictionary]:
+static func defs(site_pos: Callable, clear_line: Callable, route_fn: Callable, s: Dictionary, base: Dictionary, k: int) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	var lk := looks()
 	var sid := String(s.id)
@@ -64,14 +64,14 @@ static func defs(stage: Node3D, s: Dictionary, base: Dictionary, k: int) -> Arra
 	var stalls: Array = s.stalls
 	var faces: Array = s.stall_face
 	for i in mini(stalls.size(), 2):
-		var at: Vector2 = stage.call("site_pos", stalls[i])
+		var at: Vector2 = site_pos.call(stalls[i])
 		if at == Vector2.INF:
 			continue
 		out.append(_def(sid, "trader", n, at, float(faces[i]), (lk.trader as Array)[(i + k) % 2], {}))
 		n += 1
 	# the washer at the well
 	if (s.well as Vector2) != Vector2.INF and (s.well_c as Vector2) != Vector2.INF:
-		var at2: Vector2 = stage.call("site_pos", s.well)
+		var at2: Vector2 = site_pos.call(s.well)
 		if at2 != Vector2.INF:
 			out.append(_def(sid, "washer", n, at2, atan2(-((s.well_c as Vector2) - at2).x, -((s.well_c as Vector2) - at2).y), (lk.washer as Array)[0], {}))
 			n += 1
@@ -79,16 +79,16 @@ static func defs(stage: Node3D, s: Dictionary, base: Dictionary, k: int) -> Arra
 	var hauls: Array = s.hauls
 	for i in mini(hauls.size(), 2):
 		var h: Array = hauls[i]
-		var a_: Vector2 = stage.call("site_pos", h[0])
-		var b_: Vector2 = stage.call("site_pos", h[1])
-		if a_ == Vector2.INF or b_ == Vector2.INF or not bool(stage.call("clear_line", a_, b_)):
+		var a_: Vector2 = site_pos.call(h[0])
+		var b_: Vector2 = site_pos.call(h[1])
+		if a_ == Vector2.INF or b_ == Vector2.INF or not bool(clear_line.call(a_, b_)):
 			continue
 		var look: Dictionary = (lk.porter as Array)[0] if i == 1 else (base["porter"].look as Dictionary)
 		out.append(_def(sid, "porter", n, a_, 0.0, look, {"other": b_}))
 		n += 1
 	# the kneeler at the shrine
 	if (s.shrine as Vector2) != Vector2.INF and base.has("mourner"):
-		var at3: Vector2 = stage.call("site_pos", s.shrine)
+		var at3: Vector2 = site_pos.call(s.shrine)
 		if at3 != Vector2.INF:
 			var sc: Vector2 = s.shrine_c
 			out.append(_def(sid, "kneeler", n, at3, atan2(-(sc - at3).x, -(sc - at3).y), base["mourner"].look, {}))
@@ -98,7 +98,7 @@ static func defs(stage: Node3D, s: Dictionary, base: Dictionary, k: int) -> Arra
 	for i in 2:
 		var kk: Dictionary = base["kid%d" % i]
 		var home: Vector2 = s.romp_c
-		var at4: Vector2 = stage.call("site_pos", home + Vector2(3.0 * (1.0 if i == 0 else -1.0), 0.8))
+		var at4: Vector2 = site_pos.call(home + Vector2(3.0 * (1.0 if i == 0 else -1.0), 0.8))
 		if at4 == Vector2.INF:
 			continue
 		var d := _def(sid, "romp", n, at4, 0.0, kk.look, {"home_c": home})
@@ -111,10 +111,10 @@ static func defs(stage: Node3D, s: Dictionary, base: Dictionary, k: int) -> Arra
 	# the guard of the watch
 	var guards: Array = s.guards
 	if guards.size() > 0 and base.has("shepherd"):
-		var g0: Vector2 = stage.call("site_pos", guards[0])
+		var g0: Vector2 = site_pos.call(guards[0])
 		if g0 != Vector2.INF:
-			var g1: Vector2 = stage.call("site_pos", g0 + Vector2(7.0, 0.0))
-			var pts: Array = [g0] if g1 == Vector2.INF or not bool(stage.call("clear_line", g0, g1)) else [g0, g1]
+			var g1: Vector2 = site_pos.call(g0 + Vector2(7.0, 0.0))
+			var pts: Array = [g0] if g1 == Vector2.INF or not bool(clear_line.call(g0, g1)) else [g0, g1]
 			out.append(_def(sid, "shepherd", n, g0, 0.0, base["shepherd"].look, {"pts": pts}))
 			n += 1
 	# strollers on a route of the settlement's own places (only the legs that are clear of walls)
@@ -122,7 +122,7 @@ static func defs(stage: Node3D, s: Dictionary, base: Dictionary, k: int) -> Arra
 	for i in want:
 		if out.size() >= CAP:
 			break
-		var route: Array = stage.call("route", _rot(s.strolls, i * 2 + k))
+		var route: Array = route_fn.call(_rot(s.strolls, i * 2 + k))
 		if route.size() < 2:
 			continue
 		var looks_s: Array = lk.stroller
