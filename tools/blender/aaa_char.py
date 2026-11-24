@@ -90,6 +90,9 @@ def main():
                         M.assign(ob, *mk)
                     else:
                         M.assign(ob, mk)
+            if hasattr(spec, "SCAN"):                     # photoscanned detail over the previews (aaa_chars/scan_mats.py)
+                import scan_mats
+                scan_mats.apply(P, spec.SCAN)
         if st == "rig":
             K.rig(P)
             _, rigid = spec.gear_binders(K, P) if hasattr(spec, "gear_binders") else (None, _default_binders(K, P))
