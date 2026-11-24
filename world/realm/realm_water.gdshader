@@ -140,11 +140,11 @@ float caustic(vec2 p, float t) {
 	vec2 q = p * 0.85;
 	float a = vnoise(q + vec2(t * 0.17, -t * 0.11) + vnoise(q * 0.6 + t * 0.04) * 2.0);
 	float b = vnoise(q * 1.15 + vec2(-t * 0.13, t * 0.15) + 7.3 + vnoise(q * 0.7 - t * 0.05) * 2.0);
-	float c = 1.0 - smoothstep(0.0, 0.1, abs(a - b));
+	float c = 1.0 - smoothstep(0.0, 0.2, abs(a - b));          // soft-edged: at night a caustic is a faint shimmer, not a drawn line
 	if (water_q >= 1) {
 		float a2 = vnoise(q * 2.1 + vec2(t * 0.23, t * 0.1));
 		float b2 = vnoise(q * 2.6 - vec2(t * 0.2, -t * 0.12) + 3.3);
-		c = c * 0.7 + (1.0 - smoothstep(0.0, 0.08, abs(a2 - b2))) * 0.5;
+		c = c * 0.7 + (1.0 - smoothstep(0.0, 0.16, abs(a2 - b2))) * 0.5;
 	}
 	return c;
 }
@@ -321,11 +321,11 @@ void fragment() {
 	vec3 fcol = mix(foam_col, hue * 0.8, 0.25);
 	ALBEDO = mix(ALBEDO, fcol * 0.5, foam);
 	EMISSION += sat * 0.02 * k * (1.0 - foam);                 // sapphire / teal body: the deeps are coloured, not black
-	EMISSION += sat * shallow * 0.085 * (1.0 - foam);          // clear, luminous shallows falling off to the dark
+	EMISSION += sat * shallow * 0.03 * (1.0 - foam);           // clear shallows falling off to the dark (24 Nov review: 0.085 glowed cartoon cyan at night)
 	if (rk > 0.0 && shallow > 0.01) {
 		float cs = caustic(p, t) * caustic_gain * shallow;
-		EMISSION += mix(caustic_col, sat, 0.4) * cs * 0.30 * (1.0 - foam);
-		ALPHA = max(ALPHA, cs * 0.5);
+		EMISSION += mix(caustic_col, sat, 0.4) * cs * 0.07 * (1.0 - foam);   // (review: 0.30 drew bright cyan nets over every pool)
+		ALPHA = max(ALPHA, cs * 0.15);
 	}
 	if (bio_on > 0.5 && rk > 0.0) {
 		float gate = max(smoothstep(0.3, 0.6, wt.g) * (1.0 - smoothstep(0.25, 0.5, wt.r)) * bio_gain, bio_floor);
