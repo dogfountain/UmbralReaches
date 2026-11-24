@@ -1,0 +1,210 @@
+"""The Bulwark (core/enemy/bulwark.gd): a big, ash-grey husk-brute buried in plate behind a battered door-shield. A great
+helm with an eye slit and a crest of spikes, a cuirass whose belly is lames, pauldrons (plate rides the body's weights), vambraces, greaves and knee
+cops; a torn tabard and a leather belt; an iron-bound cudgel in the right fist. The door-shield (planks, iron bands and
+rivets, a forged boss and spike, a grip bar in the left fist) is strapped to the outside of the left forearm, its own
+mesh on a Prop_shield bone under LeftLowerArm, exported as the node
+Kin_shield_hand_l, which bulwark.gd finds, takes blows on, and breaks off. Ember eyes in the slit."""
+import math
+
+import aaa_wretch_live as W
+
+PREFIX = "BW"
+MACRO = {"gender": 1.0, "age": 0.6, "muscle": 0.95, "weight": 0.8, "height": 0.62, "proportions": 0.55}
+GROUND = True
+TARGETS = {k: v * 0.6 for k, v in W.TARGETS.items() if k.startswith(("cheek", "eyes", "head", "mouth", "nose", "forehead"))}
+TARGETS.update({"torso/measure-shoulder-dist-incr": 1.0, "torso/torso-scale-horiz-incr": 0.6, "torso/torso-vshape-incr": 0.5,
+                "neck/measure-neck-circ-incr": 1.0, "stomach/stomach-pregnant-incr": 0.4, "torso/torso-scale-depth-incr": 0.5,
+                "chin/chin-width-incr": 0.8, "head/head-scale-horiz-incr": 0.2})
+for _s in ("l", "r"):
+    TARGETS.update({f"hands/{_s}-hand-scale-incr": 0.9, f"arms/{_s}-upperarm-muscle-incr": 0.7, f"arms/{_s}-lowerarm-muscle-incr": 0.7,
+                    f"legs/{_s}-upperleg-muscle-incr": 0.6, f"arms/{_s}-upperarm-shoulder-muscle-incr": 0.8})
+STARVE = 0.15
+SKIN = 1.3
+SKIN_TONE = ((0.085, 0.085, 0.095), (0.23, 0.225, 0.23))
+extra = None
+GLOW = (1.0, 0.45, 0.12)
+BODY_TEX = 2048
+GEAR_TEX = 2048
+IRON = ((0.05, 0.05, 0.055), (0.24, 0.23, 0.22))
+TABARD = ((0.06, 0.035, 0.03), (0.22, 0.12, 0.08))
+MATERIALS = {"Belt": "leather", "Claws": "claw", "Cudgel": "wood"}
+RATIOS = {"Body": 0.3, "Helm": 0.3, "Armour": 0.75, "Tabard": 0.5, "Belt": 0.5, "Cudgel": 0.6, "Shield": 1.0,
+          "Eyes": 0.45}
+NODE_NAMES = {"Shield": "Kin_shield_hand_l"}
+# the review turntable stands it in its guard (the soldier clips' idle, the left fist closed on the shield's grip): at rest
+# (the A-pose, palms down) the shield lies along the top of the forearm, as a strapped shield does with the arm out
+REVIEW_POSE = {"action": "soldier_idle", "curl": {"Left": 1.1, "Right": 0.9}}
+
+
+def gear(K, P):
+    import bmesh
+    import bpy
+    from mathutils import Vector
+    import aaa_mats as M
+    J = K.joints_v(P)
+    neck, pel = J["neck"], J["pelvis"]
+    sh = abs(J["l-shoulder"].x)
+    ez = J["l-eye"].z
+    K.eyes(P, radius=0.011, sink=0.0)
+    # the great helm: a closed shell over the head flaring to a bevor at the neck, a slit at the eyes, a crest
+    K.hood(P + "_Helm", P, drop=0.05, back=0.03, offset=0.014, puff=0.012, flare=0.6, face=(1e-4, 1e-4), point=0.0,
+           folds=0.0, tear=0.0, holes=0.0, smooth=30, thickness=0.009, loose=1.0, cowl=(1.12, 1.1, 1.12))
+    h = bpy.data.objects[P + "_Helm"]
+    h.modifiers["solid"].offset = -1.0
+    bm = bmesh.new()
+    bm.from_mesh(h.data)
+    hy = J["head"].y
+    kill = [f for f in bm.faces if (lambda c: c.y < hy - 0.03 and abs(c.z - (ez + 0.002)) < 0.0085 and abs(c.x) < 0.068 and abs(c.x) > 0.006)(f.calc_center_median())]
+    kill += [f for f in bm.faces if (lambda c: c.y < hy - 0.05 and abs(c.x) < 0.035 and -0.075 < c.z - ez < -0.03 and
+                                    (int((c.z - ez) * 140) % 2 == 0) and abs(c.x) > 0.008)(f.calc_center_median())]   # breaths
+    bmesh.ops.delete(bm, geom=kill, context="FACES")
+    bm.to_mesh(h.data)
+    bm.free()
+    K.relax_edges(P + "_Helm", passes=4, factor=0.5)
+    top = (J["head"] + J["head-2"]) / 2
+    pts = []
+    for i in range(9):
+        a = -0.45 + 2.0 * i / 8
+        pts.append((top + Vector((0, 0.115 * math.sin(a) - 0.005, 0.115 * math.cos(a) - 0.01)), Vector((0, math.sin(a) + 0.5, math.cos(a) + 0.4))))
+    K.spikes(P + "_Crest", pts, length=0.07, r=0.01, curl=-0.01)
+    # plate: the cuirass (its belly in lames), pauldrons, vambraces, greaves, knee cops
+    cz = J["spine-2"].z
+    cu = K.hard_plate(P + "_Cuirass", P, Vector((0, J["spine-2"].y, cz + 0.02)), 0.42, offset=0.03, thickness=0.012, bevel=0.003,
+                      keep=lambda c: abs(c.x) < sh * 0.93 and pel.z + 0.06 < c.z < neck.z - 0.03, smooth=30)
+    bm = bmesh.new()
+    bm.from_mesh(cu.data)
+    fy = J["spine-2"].y
+    for v in bm.verts:                       # a forged breastplate: the medial ridge down the front, the chest domed
+        if v.co.y < fy:
+            v.co.y -= 0.011 * math.exp(-(v.co.x / 0.028) ** 2) * min(1.0, max(0.0, (v.co.z - (cz - 0.05)) / 0.1))
+            v.co.y -= 0.012 * math.exp(-((v.co.z - (cz + 0.12)) / 0.12) ** 2) * math.exp(-(v.co.x / 0.16) ** 2)
+    kill = [f for f in bm.faces if (lambda c: c.z < cz - 0.02 and ((cz - 0.02 - c.z) / 0.055) % 1.0 > 0.86)(f.calc_center_median())]
+    bmesh.ops.delete(bm, geom=kill, context="FACES")
+    bm.to_mesh(cu.data)
+    bm.free()
+    parts = [cu]
+    for sd, s in (("l", 1), ("r", -1)):
+        sj, el, ha, kn, an = (J[sd + "-" + n] for n in ("shoulder", "elbow", "hand", "knee", "ankle"))
+        # pauldrons domed (lifted most at their crown), a lame under each
+        parts.append(K.hard_plate(P + "_Pa%s1" % sd, P, sj + Vector((s * 0.035, 0.0, 0.05)), 0.15, offset=0.05, thickness=0.012, smooth=14,
+                                  falloff=2.6, keep=lambda c, z0=sj.z: c.z > z0 - 0.12))
+        parts.append(K.hard_plate(P + "_Pa%s2" % sd, P, sj + Vector((s * 0.07, 0.0, -0.03)), 0.12, offset=0.03, thickness=0.01, smooth=12,
+                                  falloff=2.0, keep=lambda c, x0=sh: abs(c.x) > x0 * 0.95))
+        parts.append(K.hard_plate(P + "_Va%s" % sd, P, el + (ha - el) * 0.55, 0.11, offset=0.016, thickness=0.009, smooth=10))
+        parts.append(K.hard_plate(P + "_Gr%s" % sd, P, kn + (an - kn) * 0.45 + Vector((0, -0.04, 0)), 0.16, offset=0.016, thickness=0.01, smooth=10,
+                                  keep=lambda c, k=kn: c.y < k.y + 0.01 and c.z < k.z - 0.03))
+        parts.append(K.hard_plate(P + "_Kn%s" % sd, P, kn + Vector((0, -0.05, 0.01)), 0.075, offset=0.022, thickness=0.01, smooth=10,
+                                  falloff=2.5, keep=lambda c, k=kn: c.y < k.y - 0.01))
+    for o in parts:
+        K.relax_edges(o.name, passes=14, factor=0.6)
+    arm_o = K.join(P + "_Armour", parts + [bpy.data.objects[P + "_Crest"]])
+    for m in list(arm_o.modifiers):
+        arm_o.modifiers.remove(m)
+    so = arm_o.modifiers.new("solid", "SOLIDIFY")
+    so.thickness = 0.011
+    so.offset = -1.0          # inward: the game shell is the plate's face (outward, the bake's rays met the inside first)
+    bv = arm_o.modifiers.new("bevel", "BEVEL")         # rolled, rounded edges, not cut card
+    bv.width = 0.004
+    bv.segments = 3
+    bv.limit_method = "ANGLE"
+    sb = arm_o.modifiers.new("sub", "SUBSURF")
+    sb.levels = 1
+    sb.render_levels = 2
+    for nm in ("Helm", "Armour"):
+        M.assign(bpy.data.objects[P + "_" + nm], "forged", IRON)
+    waist = pel.z + 0.1
+    K.garment_tube(P + "_Tabard", P, waist, J["l-knee"].z - 0.04, flare=0.17, tear=1.0, holes=0.6, seed=12.0, cinch=1.03, frames=140)
+    K.relax_edges(P + "_Tabard")
+    M.assign(bpy.data.objects[P + "_Tabard"], "worn_cloth", TABARD)
+    K.torso_band(P + "_Belt", P, waist - 0.005, waist + 0.005, turns=1.05, width=0.06, slack=0.03, sag=0.0, seed=2.0)
+    # the cudgel in the right fist, along the thumb's way
+    palm = (J["r-hand"] + J["r-finger-3-1"]) / 2
+    hd = (J["r-finger-3-1"] - J["r-hand"]).normalized()
+    th = J["r-finger-1-4"] - palm
+    th = (th - hd * th.dot(hd)).normalized()
+    K.staff(P + "_Cudgel", palm - th * 0.14, palm + th * 0.62, r=0.024, knots=4, seed=3.0)
+    bm = bmesh.new()
+    bm.from_mesh(bpy.data.objects[P + "_Cudgel"].data)
+    for t in (0.55, 0.7, 0.85):
+        c0 = palm - th * 0.14 + th * (0.76 * t)
+        K._cyl(bm, c0 - th * 0.015, c0 + th * 0.015, 0.032, 0.032, 10)
+    bm.to_mesh(bpy.data.objects[P + "_Cudgel"].data)
+    bm.free()
+    return [P + "_Tabard", P + "_Belt", P + "_Armour"], {}
+
+
+def _shield(K, P):
+    """The door-shield strapped to the OUTER (dorsal) side of the left forearm, built in the rest pose in the forearm's own
+    frame: its face parallel to the forearm, the forearm across its short axis (the long axis runs the thumb's way, so the
+    guard holds it upright), its centre toward the elbow, standing off the forearm by the forearm's radius + the boards'
+    thickness + a clearance; on its back a grip bar through the palm on two iron posts and a strap round the forearm.
+    Skinned whole to the bone Prop_shield (head at the shield's centre) under LeftLowerArm: it follows the forearm rigidly."""
+    import bmesh
+    import bpy
+    import numpy as np
+    from mathutils import Vector, Matrix
+    import aaa_mats as M
+    from aaa import skeleton
+    arm = bpy.data.objects["UmbralHumanoid"]
+    J = K.joints_v(P)
+    el, ha = J["l-elbow"], J["l-hand"]
+    L = (ha - el).length
+    d = (ha - el).normalized()
+    up = Vector((0, 0, 1))
+    n = (up - d * up.dot(d)).normalized()                     # the forearm's back (palms down at rest)
+    u = n.cross(d)
+    if u.y > 0:                                                # the thumb's way (forward, -Y, at rest)
+        u = -u
+    R = Matrix((d, -n, u)).transposed()                       # planks' local x across, -y its face, z its long axis
+    Pb = np.empty(len(bpy.data.objects[P + "_Body"].data.vertices) * 3)
+    bpy.data.objects[P + "_Body"].data.vertices.foreach_get("co", Pb)
+    r = max(K._limb_r(Pb.reshape(-1, 3), el, ha, t) for t in (0.2, 0.4, 0.6, 0.8))
+    w, ht, th = 0.55, 0.95, 0.036
+    c = el + d * (L * 0.42) + n * (r + th / 2 + 0.03)
+    print("AAA_BULWARK forearm r %.3f, shield centre %s" % (r, tuple(round(x, 3) for x in c)))
+    o = K.planks(P + "_Shield", w, ht, t=th, boards=5, gap=0.007, bands=(0.14, 0.5, 0.86), curve=0.02, seed=5.0, M=R, at=c)
+    o.data.materials.append(M.make("wood", ((0.08, 0.055, 0.035), (0.26, 0.18, 0.11))))
+    o.data.materials.append(M.make("forged", ((0.05, 0.05, 0.055), (0.24, 0.23, 0.22))))
+    # a forged iron boss at its heart, a spike through it
+    bm = bmesh.new()
+    m = bmesh.ops.create_uvsphere(bm, u_segments=20, v_segments=10, radius=1.0)
+    bmesh.ops.delete(bm, geom=[v for v in m["verts"] if v.co.z < -0.05], context="VERTS")
+    boss_at = c + n * (th / 2 + 0.002) + u * 0.04
+    Rb = Matrix((d, u, n)).transposed()
+    for v in bm.verts:
+        v.co = boss_at + Rb @ Vector((v.co.x * 0.085, v.co.y * 0.085, max(v.co.z, 0.0) * 0.045))
+    boss = K._obj(P + "_ShieldBoss", bm)
+    boss.data.materials.append(M.make("forged", ((0.05, 0.05, 0.055), (0.24, 0.23, 0.22))))
+    sp = K.spikes(P + "_ShieldNail", [(boss_at + n * 0.04, n)], length=0.1, r=0.014)
+    sp.data.materials.append(M.make("forged", ((0.05, 0.05, 0.055), (0.24, 0.23, 0.22))))
+    # the grip: a bar across the palm (along the long axis) on two posts from the boards' back; a strap at the forearm
+    palm = (J["l-hand"] + J["l-finger-3-1"]) / 2
+    bm = bmesh.new()
+    back = (c - palm).dot(n) - th / 2
+    for k in (-1, 1):
+        K._cyl(bm, palm + u * (0.065 * k) - n * 0.004, palm + u * (0.065 * k) + n * back, 0.008, 0.008, 6)
+    K._cyl(bm, palm - u * 0.075 - n * 0.004, palm + u * 0.075 - n * 0.004, 0.011, 0.011, 8)
+    sc = el + d * (L * 0.3)
+    ring = 16
+    for i in range(ring):
+        a0, a1 = 2 * math.pi * i / ring, 2 * math.pi * (i + 1) / ring
+        p0 = sc + (n * math.cos(a0) + u * math.sin(a0)) * (r + 0.008)
+        p1 = sc + (n * math.cos(a1) + u * math.sin(a1)) * (r + 0.008)
+        K._box(bm, (p0 + p1) / 2, ((p1 - p0).length + 0.004, 0.006, 0.03), Matrix((p1 - p0, (p0 + p1) / 2 - sc, d)).transposed().normalized())
+    K._cyl(bm, sc + n * (r + 0.008), sc + n * ((c - sc).dot(n) - th / 2), 0.014, 0.014, 6)
+    g = K._obj(P + "_ShieldGrip", bm)
+    g.data.materials.append(M.make("leather"))
+    K.join(P + "_Shield", [o, boss, sp, g])
+    skeleton.add_extra(arm, "Prop_shield", "LeftLowerArm", c, c + u * 0.25)
+    return o
+
+
+def gear_binders(K, P):
+    _shield(K, P)
+
+    return None, {P + "_Eyes": K.eye_bone, P + "_Helm": lambda p: "Head",
+                  P + "_Cudgel": lambda p: "RightHand", P + "_Shield": lambda p: "Prop_shield"}
+
+
+def after_bind(K, P):
+    K.smooth_weights(P + "_Tabard", 0.5, 4)
