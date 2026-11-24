@@ -16,7 +16,7 @@ const MUL := ["key_mul", "ambient_mul", "shaft_mul", "fire_mul", "lamp_flicker"]
 const LERP := ["key_color", "ambient_tint", "fog_albedo", "sky_dir", "sky_tint"]
 const ADD := ["fog_density_add", "exposure_bias", "fog_aniso", "sky_emission"]
 const ADD_COL := ["fog_emission"]
-const MAX := ["cloud_cover", "cloud_speed", "wet_spec", "sparkle"]
+const MAX := ["cloud_cover", "cloud_speed", "wet_spec", "sparkle", "ember"]
 
 static var _t := {}
 static var _order: Array = []

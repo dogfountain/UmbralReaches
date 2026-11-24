@@ -41,7 +41,8 @@ static var strike_risk := 0.0            ## 0..1 how likely a strike seeks the h
 # at the camera by their weight and eased (wx_light.gd, every frame). The lighting system (atmosphere.gd, light_director.gd) renders it;
 # the surfaces (surface_cover) read wet_spec, sparkle and flash. Clear night = these identity values. Colours named *_tint / *_color /
 # fog_albedo are MULTIPLIERS on the lighting's own (white = unchanged); fog_emission and sky_tint are added light; fog_aniso is added to
-# the base anisotropy; cloud_speed is m/s of the cloud shadows; sky_dir and flash_dir point FROM the camera TOWARD the light.
+# the base anisotropy; cloud_speed is m/s of the cloud shadows; sky_dir and flash_dir point FROM the camera TOWARD the light;
+# ember 0..1 is hot embers falling and landing (ember hail, ash storm, fire sky: the surfaces' ember glow; not in the lighting doc's table).
 # local_lights: [{pos, color, energy, range}] short-lived real lights the weather wants (wisps, a meteor's head and its glowing stone,
 # a burning struck tree); the LightDirector's budget decides which it renders. Set `lit_by_director` true once the lighting renders
 # this contract: the weather's own stand-in lights (weather_fx's key and fallback omnis, the bolts' flash key) then stand down.
@@ -50,7 +51,7 @@ const LIGHT_CLEAR := {
 	"ambient_mul": 1.0, "ambient_tint": Color(1, 1, 1), "sky_emission": 0.0, "sky_tint": Color(0, 0, 0), "sky_dir": Vector3(0, 1, 0),
 	"fog_density_add": 0.0, "fog_albedo": Color(1, 1, 1), "fog_emission": Color(0, 0, 0), "fog_aniso": 0.0, "shaft_mul": 1.0,
 	"flash": 0.0, "flash_dir": Vector3(0, 0.5, -1), "flash_color": Color(0.8, 0.86, 1.0), "exposure_bias": 0.0,
-	"fire_mul": 1.0, "lamp_flicker": 1.0, "wet_spec": 0.0, "sparkle": 0.0, "local_lights": [],
+	"fire_mul": 1.0, "lamp_flicker": 1.0, "wet_spec": 0.0, "sparkle": 0.0, "ember": 0.0, "local_lights": [],
 }
 static var light := LIGHT_CLEAR.duplicate(true)
 static var lit_by_director := false
