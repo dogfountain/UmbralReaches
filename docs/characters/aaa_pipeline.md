@@ -100,3 +100,19 @@ follow-through springs on cloth and Prop_ bones, the head's look).
 3. Bosses (the Bone Abbot first), then the other humanoid enemies, then the creature plans, then the wanderer moved onto
    UmbralHumanoid (art/blender/wanderer.blend is improved, never rebuilt; CharacterRig keeps its procedural layers over
    the clips).
+
+## The Spitter family on the kit (24 Nov)
+
+spitter, quiller, cinder_caster, chanter, tollman: specs in tools/blender/aaa_chars/<kind>.py (the hooded kinds share
+aaa_chars/robed.py: a robe draped from the waist, a fitted tunic with bell sleeves, a hood, a mantle simulated over the
+shoulders, and `grip()`, the closed fist's centre). Kit additions (tools/blender/aaa/live_kit.py, end of file): `shell`
+(garments cut from the body's surface), `reshape` (forms the targets cannot give), `strap` (bands laid on the skin),
+`body_ring`, `hood`, `drape` (cloth simulated from a tent outside the body), `lathe`/`tube`/`blob` props, `detail`
+(bake-only surface displacement), `bind_rigid`, `add_prop_bone` (skeleton.add_bone), and an emission bake.
+
+Carried things ride Prop_ bones added after the body is weighted: Prop_sac (spitter, cinder caster: where spitter.gd hangs
+its sac), Prop_staff (chanter: the light, its weak point and the origin of its sigil and thread), Prop_hand_r (tollman:
+the bell's pivot; cinder caster: the ladle). A carried shaft runs along the thumb at rest (forward, hand open), so the
+soldier clips' raised forearm and curled fist stand it up. The game finds them with Spitter.aaa_point / aaa_xform
+(core/enemy/spitter.gd); the Tollman's bell is exported as the node "Bell" and hung from the fist as its own node so it
+swings.

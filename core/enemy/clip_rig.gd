@@ -154,6 +154,7 @@ func _build() -> void:
 	if archetype != &"" and _skeleton != null and AaaClips.has(archetype):
 		_anim = AaaClips.install(_model, archetype)
 		_set_library_strides()
+		_find_grip()
 	if _anim != null:
 		_anim.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 		clip_rate = 1.0 if archetype != &"" else _authored_rate()
@@ -162,6 +163,24 @@ func _build() -> void:
 				_anim.get_animation(nm).loop_mode = Animation.LOOP_LINEAR
 		_play(&"idle", 0.0)
 	_spring_cloth()
+
+
+## A shared body carrying a prop in a hand (a Prop_ bone on that hand: tools/blender/aaa/live_kit.fist modelled the
+## fingers closed round it as their rest) keeps that hand's fingers at rest whatever the clips' hand curl says, so the
+## staff, the bell or the ladle never floats in an open hand.
+func _find_grip() -> void:
+	for side: String in ["Left", "Right"]:
+		var hand := _skeleton.find_bone(side + "Hand")
+		var holds := false
+		for i in _skeleton.get_bone_count():
+			if _skeleton.get_bone_parent(i) == hand and _skeleton.get_bone_name(i).begins_with("Prop_"):
+				holds = true
+		if not holds:
+			continue
+		for i in _skeleton.get_bone_count():
+			var nm := _skeleton.get_bone_name(i)
+			if nm.begins_with(side) and (nm.contains("Thumb") or nm.contains("Index") or nm.contains("Middle") or nm.contains("Ring") or nm.contains("Little")):
+				_grip.append(i)
 
 
 ## A shared body walks the library's strides: metres a loop covers on the 1.8 m rig, scaled by this model's pelvis height.
@@ -224,6 +243,7 @@ var clip_rate := 1.0
 var _last_strike := -10.0
 var _chained := false
 var _tell_left := 0.0                             ## a shared body's held tell lets go this long after the telegraph (a feint is never struck)
+var _grip := PackedInt32Array()                   ## finger bones closed round a carried prop: held at their rest (the modelled grip)
 
 
 func _spring_cloth() -> void:
@@ -405,6 +425,11 @@ func boss_move(nm: StringName, dur := 0.0, then := &"") -> bool:
 	return true
 
 
+## The model's skeleton (a carried prop on a Prop_ bone is found through it), null until built.
+func model_skeleton() -> Skeleton3D:
+	return _skeleton
+
+
 func has_clip(nm: StringName) -> bool:
 	return _anim != null and _anim.has_animation(nm)
 
@@ -466,6 +491,8 @@ func animate(vel: Vector3, on_floor: bool, delta: float) -> void:
 			elif _state != &"windup_hold":
 				_locomote(vel, on_floor)
 	_anim.advance(delta * clip_rate)
+	for i in _grip:
+		_skeleton.set_bone_pose_rotation(i, _skeleton.get_bone_rest(i).basis.get_rotation_quaternion())
 	_capture_bones()
 	_place_sockets()
 

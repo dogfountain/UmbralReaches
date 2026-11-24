@@ -173,7 +173,7 @@ static func dress(e: Enemy, id: String) -> void:
 		if is_instance_valid(mi):
 			# a modelled body keeps its own material and takes the elite's rim (flesh.gdshader's ember eyes by UV2.x lit a
 			# modelled body whole: Variants.dress has the same note)
-			var own := mi.material_override as ShaderMaterial
+			var own := Variants.own_material(mi)
 			mi.material_override = _rimmed(own, umbral) if own != null and own.shader != mat.shader else mat
 			flesh.append(mi)
 	var parts := parts_for(id, e._rig)

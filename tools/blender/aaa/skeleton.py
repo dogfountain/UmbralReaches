@@ -142,6 +142,25 @@ def build(name="UmbralHumanoid", proportions=None, collection=None):
     return obj
 
 
+def add_bone(obj, name, parent, head, tail, deform=True):
+    """An extra bone after the profile's ("Prop_<socket>" for a carried prop, "Cloth_<name>_<n>"), parented to a profile
+    bone and not connected; the shared library never keys it, so it rides its parent (a prop's mesh is weighted to it).
+    Add it AFTER the body is weighted, or the heat weights give it flesh. Returns the bone's name."""
+    prev = bpy.context.view_layer.objects.active
+    bpy.context.view_layer.objects.active = obj
+    bpy.ops.object.mode_set(mode="EDIT")
+    eb = obj.data.edit_bones
+    b = eb.get(name) or eb.new(name)
+    b.head, b.tail = Vector(head), Vector(tail)
+    b.roll = 0.0
+    b.parent = eb[parent]
+    b.use_connect = False
+    b.use_deform = deform
+    bpy.ops.object.mode_set(mode="OBJECT")
+    bpy.context.view_layer.objects.active = prev
+    return name
+
+
 def check(obj):
     """Every profile bone present with its profile parent; prints and returns the problems."""
     bad = []

@@ -3,6 +3,7 @@ extends Node3D
 ## one PNG, from the side and from the front three-quarter, the foe really travelling on a striped floor so skating shows.
 ##   godot --path . --resolution 900x700 res://tools/foe_reel.tscn -- --out=shots/aaa/anim [--only=idle,walk] [--model=res://art/models/aaa/mannequin_wretch.glb]
 ## Without --model the Wretch's own body is used (art/models/aaa/wretch.glb), or the plain mannequin until that exists.
+## --kind=<kind> spawns another foe (core/enemy/<kind>.gd: the spitter, quiller, chanter...) on its own model and archetype.
 ## Tiles are 1/30 s apart (the strike's contact, STRIKE_AT, is the 7th tile) except the loops and the long clips, which are
 ## spread over their length; the names say which.
 
@@ -13,7 +14,8 @@ const SIZE := Vector2i(300, 400)
 const TILES := 10
 const DT := 1.0 / 60.0
 
-var foe: Wretch
+var foe: Enemy
+var kind := "wretch"
 var rig: Node3D
 var out := "shots/aaa/anim"
 var only := PackedStringArray()
@@ -32,6 +34,8 @@ func _ready() -> void:
 			only = a.trim_prefix("--only=").split(",", false)
 		elif a.begins_with("--model="):
 			model = a.trim_prefix("--model=")
+		elif a.begins_with("--kind="):
+			kind = a.trim_prefix("--kind=")
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(out) if out.begins_with("res://") else out)
 	_stage()
 	await get_tree().process_frame
@@ -93,7 +97,8 @@ func _stage() -> void:
 
 
 func _spawn() -> void:
-	foe = Wretch.new()
+	foe = Wretch.new() if kind == "wretch" else (load("res://core/enemy/%s.gd" % kind) as GDScript).new() as Enemy
+	foe.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF   # the reel steps the rig by hand: draw the tick it is on
 	add_child(foe)
 	foe.set_physics_process(false)
 	foe.set_process(false)
@@ -157,10 +162,11 @@ func _want(n: String) -> bool:
 
 
 func _run() -> void:
-	var k: float = rig.walk_stride / maxf(float(AaaClips.clip_info(&"shambler", &"walk").get(&"stride", 1.0)), 0.01)
-	var walk_v := float(AaaClips.clip_info(&"shambler", &"walk").get(&"speed", 1.0)) * k
-	var run_v := float(AaaClips.clip_info(&"shambler", &"run").get(&"speed", 3.0)) * k
-	var sprint_v := float(AaaClips.clip_info(&"shambler", &"sprint").get(&"speed", 6.0)) * k
+	var arch: StringName = rig.get("archetype") if rig.get("archetype") != &"" else &"shambler"
+	var k: float = rig.walk_stride / maxf(float(AaaClips.clip_info(arch, &"walk").get(&"stride", 1.0)), 0.01)
+	var walk_v := float(AaaClips.clip_info(arch, &"walk").get(&"speed", 1.0)) * k
+	var run_v := float(AaaClips.clip_info(arch, &"run").get(&"speed", 3.0)) * k
+	var sprint_v := float(AaaClips.clip_info(arch, &"sprint").get(&"speed", 6.0)) * k
 	_cam(0.0, 1.0)
 	_step(30, 0.0)
 	if _want("idle"):

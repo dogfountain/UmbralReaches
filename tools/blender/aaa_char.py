@@ -19,7 +19,17 @@ A spec module defines:
     DOUBLE            parts drawn two-sided (cloth)
     GLOW              (r, g, b) of the eyes' emission, or None for no glowing eyes
     BODY_TEX, GEAR_TEX  bake sizes (2048 / 1024 for regular foes, 4096 / 2048 for bosses)
-    MATERIALS         part -> preview material maker name for the high-poly bake sources (see live_kit_mats)
+    MATERIALS         part -> preview material maker name for the high-poly bake sources (see aaa_mats), or
+                      (name, tone) with tone ((r, g, b) dark, (r, g, b) light)
+Optional (added for the Spitter family, 24 Nov):
+    GLOW_PARTS        part -> ((r, g, b), strength): unbaked emissive parts (a staff's light, glands, molten slag) that keep
+                      the kit's glow material, like the eyes
+    BODY_EMIT, GEAR_EMIT  bake an emission map from the sources' emission (ember cracks) into <stem>_emit.png
+    SKIN_KIND         the body's preview material ("skin", or "skin_wet" for glistening flesh)
+    shape(P, N, J)    the body's own forms moved before the high is made (K.reshape), (n, 3) metres
+    rig_extra(K, P)   after the body is weighted: Prop_ bones (K.add_prop_bone) and the props bound to them (K.bind_rigid)
+    NODE_NAMES        part -> the node name the game looks the part up by (tollman.gd's "Bell"): G_<part> is exported
+                      under that name
 """
 import importlib
 import os
@@ -58,8 +68,10 @@ def main():
         if st == "body":
             bpy.ops.wm.read_factory_settings(use_empty=True)
             K.body(P, spec.MACRO, spec.TARGETS)
+            if hasattr(spec, "shape"):
+                K.reshape(P, spec.shape)
             hi = K.high(P, spec.STARVE, spec.SKIN, getattr(spec, "extra", None))
-            M.assign(hi, "skin", getattr(spec, "SKIN_TONE", None))
+            M.assign(hi, getattr(spec, "SKIN_KIND", "skin"), getattr(spec, "SKIN_TONE", None))
             bpy.data.objects[P + "_Body"].hide_render = True
         else:
             bpy.ops.wm.open_mainfile(filepath=blend)
@@ -70,21 +82,27 @@ def main():
             for part, mk in getattr(spec, "MATERIALS", {}).items():
                 ob = bpy.data.objects.get(P + "_" + part)
                 if ob:
-                    M.assign(ob, mk)
+                    if isinstance(mk, tuple):
+                        M.assign(ob, *mk)
+                    else:
+                        M.assign(ob, mk)
         if st == "rig":
             K.rig(P)
             _, rigid = spec.gear_binders(K, P) if hasattr(spec, "gear_binders") else (None, _default_binders(K, P))
             K.bind(P, list(bpy.data.scenes[0].get("aaa_cloth", [])), rigid)
+            if hasattr(spec, "rig_extra"):
+                spec.rig_extra(K, P)
         if st == "game":
             K.game(P, spec.RATIOS)
-            gear_parts = [p for p in spec.RATIOS if p != "Body"]
+            glow = getattr(spec, "GLOW_PARTS", {})
+            gear_parts = [p for p in spec.RATIOS if p != "Body" and p not in glow]
             K.uv_gear([p for p in gear_parts if p != "Eyes"] + (["Eyes"] if "Eyes" in gear_parts else []))
         if st == "bake":
-            K.bake(tex, kind, [(P + "_High", "G_Body")], getattr(spec, "BODY_TEX", 2048))
-            gear_parts = [p for p in spec.RATIOS if p not in ("Body", "Eyes")]
+            K.bake(tex, kind, [(P + "_High", "G_Body")], getattr(spec, "BODY_TEX", 2048), emit=getattr(spec, "BODY_EMIT", False))
+            gear_parts = [p for p in spec.RATIOS if p not in ("Body", "Eyes") and p not in getattr(spec, "GLOW_PARTS", {})]
             if gear_parts:
                 K.bake(tex, kind + "_gear", [(P + "_" + p, "G_" + p) for p in gear_parts], getattr(spec, "GEAR_TEX", 1024),
-                       cage=0.008, ray=0.03)
+                       cage=0.008, ray=0.03, emit=getattr(spec, "GEAR_EMIT", False))
         if st == "export":
             mb = K.game_material(P + "_SkinGame", tex, kind)
             mg = K.game_material(P + "_GearGame", tex, kind + "_gear", double=True)
@@ -95,9 +113,17 @@ def main():
                     g.data.materials.append(mb)
                 elif part == "Eyes":
                     g.data.materials.append(K.glow_material(P + "_EyeGlow", spec.GLOW or (0.2, 0.2, 0.2), 4.0 if spec.GLOW else 0.0))
+                elif part in getattr(spec, "GLOW_PARTS", {}):
+                    col, strength = spec.GLOW_PARTS[part]
+                    g.data.materials.append(K.glow_material(P + "_" + part + "Glow", col, strength))
                 else:
                     g.data.materials.append(mg)
-            K.export(out, list(spec.RATIOS.keys()))
+            names = getattr(spec, "NODE_NAMES", {})
+            for part, nm in names.items():
+                bpy.data.objects["G_" + part].name = nm
+            K.export(out, [p for p in spec.RATIOS if p not in names], extra=list(names.values()))
+            for part, nm in names.items():
+                bpy.data.objects[nm].name = "G_" + part
         if st == "review":
             os.makedirs(shots, exist_ok=True)
             objs = [bpy.data.objects["G_" + p] for p in spec.RATIOS]
