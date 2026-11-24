@@ -45,7 +45,7 @@ uniform float salt_scale = 0.2;
 uniform vec4 salt_rect = vec4(160.0, 112.0, 258.0, 240.0);     // x0 z0 x1 z1 = RealmLayout.PANS
 uniform vec3 tint = vec3(0.8, 0.88, 1.0);        // cool night grading of the authored colours
 uniform float saturation = 1.55;                 // jewel tones under the night grade (Luke, 24 Nov: "extremely vibrant but still dark fantasy")
-uniform float brightness = 0.6;                  // (Luke, 7 Nov: the ground twice as dark); lamp_gain doubled so the fire pools hold
+uniform float brightness = 0.68;                 // (Luke, 7 Nov: the ground twice as dark; 0.6 -> 0.68 when the sky's grazing sheen went, 25 Nov, so the land's mean stays)
 uniform float broad_normal = 0.35;               // metre-scale lumps so open ground never reads as a smooth dune
 uniform float normal_strength = 1.0;
 uniform float slope_lo = 0.70;                   // world normal.y: all rock below
@@ -235,7 +235,7 @@ void fragment() {
 	fs = f1 + f2 + f3;
 	lw[4] += W8b.x * (1.0 - fs); lw[18] += W8b.x * f1; lw[5] += W8b.x * f2; lw[11] += W8b.x * f3;
 	// crag: scree, moor turf in pockets, moss in the damp, bare bedrock slabs (chalk rock on the downs)
-	f1 = 0.38 * pA; f2 = damp * 0.5 + 0.12 * pB; f3 = 0.4 * smoothstep(0.5, 0.72, pC);
+	f1 = 0.5 * pA; f2 = damp * 0.5 + 0.12 * pB; f3 = 0.4 * smoothstep(0.5, 0.72, pC);
 	fs = f1 + f2 + f3; if (fs > 0.85) { float k = 0.85 / fs; f1 *= k; f2 *= k; f3 *= k; fs = 0.85; }
 	lw[5] += W8b.y * (1.0 - fs); lw[20] += W8b.y * f1; lw[9] += W8b.y * f2; lw[21] += W8b.y * f3 * chk; lw[8] += W8b.y * f3 * (1.0 - chk);
 	// paving: a ruin's flagstones, a town's cobbles; bone grit and moss in the ruins

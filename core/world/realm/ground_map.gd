@@ -28,20 +28,20 @@ const TINT := {
 	"thornwood": Vector3(0.82, 0.9, 0.76), "henge": Vector3(0.94, 0.84, 0.76), "fen": Vector3(0.82, 0.96, 1.1),
 	"mere": Vector3(0.84, 0.94, 1.14), "stillwater": Vector3(0.84, 0.96, 1.1), "barrows": Vector3(0.94, 0.96, 1.12),
 	"ossuary": Vector3(0.98, 0.97, 1.1), "necropolis": Vector3(0.96, 0.96, 1.12), "moor": Vector3(1.14, 1.02, 0.78),
-	"crags": Vector3(0.94, 0.92, 1.12), "plinth": Vector3(1.06, 0.98, 0.9), "quarry": Vector3(1.04, 0.98, 0.92),
-	"anchorholds": Vector3(0.94, 0.92, 1.1), "summit": Vector3(0.94, 0.92, 1.1), "rift": Vector3(1.04, 0.94, 0.8),
+	"crags": Vector3(1.04, 0.97, 1.0), "plinth": Vector3(1.06, 0.98, 0.9), "quarry": Vector3(1.04, 0.98, 0.92),
+	"anchorholds": Vector3(1.0, 0.95, 1.04), "summit": Vector3(0.98, 0.95, 1.06), "rift": Vector3(1.04, 0.94, 0.8),
 	"foundry": Vector3(1.08, 0.92, 0.76), "downs": Vector3(0.96, 1.0, 1.06), "oak": Vector3(0.86, 1.02, 0.86),
 	"well": Vector3(0.92, 0.96, 1.08), "weirford": Vector3(0.9, 1.06, 0.92), "sorrow": Vector3(0.84, 0.98, 0.9),
 	"siege": Vector3(1.12, 0.94, 0.84), "chapel": Vector3(1.02, 0.98, 0.96), "holds": Vector3(1.06, 0.94, 1.08),
 	"saltmarket": Vector3(1.04, 1.0, 0.94), "saltpans": Vector3(1.0, 1.0, 1.0), "road": Vector3(1.0, 1.0, 1.0),
-	"greyfell": Vector3(0.92, 0.94, 1.1), "lanternwood": Vector3(0.84, 0.98, 0.94), "kingsbarrows": Vector3(1.08, 0.98, 0.94),
+	"greyfell": Vector3(0.98, 0.96, 1.04), "lanternwood": Vector3(0.84, 0.98, 0.94), "kingsbarrows": Vector3(1.08, 0.98, 0.94),
 	"reedmere": Vector3(0.82, 0.98, 1.08), "fallow": Vector3(1.06, 1.04, 0.84), "arches": Vector3(0.96, 1.0, 1.06),
 	"southwood": Vector3(0.86, 0.94, 0.8), "bellfall": Vector3(0.94, 0.94, 1.08), "lastlight": Vector3(1.04, 1.04, 0.88),
 	"nave": Vector3(0.84, 0.94, 1.12), "cairns": Vector3(0.98, 0.98, 1.06),
 }
 const BIOME_TINT := {
 	"meadow": Vector3(0.92, 1.05, 0.9), "heath": Vector3(1.08, 0.96, 1.04), "oldforest": Vector3(0.85, 0.95, 0.82),
-	"fen": Vector3(0.84, 0.98, 1.1), "ash": Vector3(0.98, 0.92, 0.86), "crag": Vector3(0.94, 0.93, 1.1),
+	"fen": Vector3(0.84, 0.98, 1.1), "ash": Vector3(0.98, 0.92, 0.86), "crag": Vector3(1.02, 0.97, 1.02),
 	"ruin": Vector3(0.98, 0.98, 1.06), "salt": Vector3(1.0, 1.0, 1.0), "glade": Vector3(0.84, 1.08, 1.06),
 }
 
