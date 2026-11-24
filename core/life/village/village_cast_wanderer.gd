@@ -12,9 +12,9 @@ extends RefCounted
 
 const NODES := {
 	"iw1_a": Vector2(30.0, 64.0), "iw1_b": Vector2(38.0, 65.0),
-	"iw2_a": Vector2(-72.0, 44.0), "iw2_b": Vector2(-78.0, 42.0),
-	"iw3_a": Vector2(236.0, 19.0), "iw3_b": Vector2(244.0, 21.0),
-	"iw4_a": Vector2(302.6, -24.6), "iw4_b": Vector2(304.2, -25.6),
+	"iw2_a": Vector2(-108.0, 53.5), "iw2_b": Vector2(-114.0, 51.5),
+	"iw3_a": Vector2(357.0, 5.5), "iw3_b": Vector2(365.0, 7.5),
+	"iw4_a": Vector2(453.9, -53.4), "iw4_b": Vector2(456.3, -54.9),
 	"iw5_a": Vector2(6.0, 44.0), "iw5_b": Vector2(10.0, 44.0), "iw6_a": Vector2(-34.0, 14.0), "iw6_b": Vector2(-38.0, 12.0),
 }
 
