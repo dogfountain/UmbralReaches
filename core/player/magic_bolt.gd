@@ -103,6 +103,7 @@ static var _burst_quad: QuadMesh
 static var _shock_mesh: SphereMesh
 static var _shock_mat: ShaderMaterial
 static var _flare_mesh: QuadMesh
+var _stream: RealHost.Slot                ## the real-FX ember trail riding this bolt (a pooled slot; null when none was free)
 
 
 func _ready() -> void:
@@ -250,6 +251,8 @@ func arm_with(cfg: Dictionary) -> void:
 			_glow_pierce.distance_fade_min_distance = 0.5
 			_glow_pierce.distance_fade_max_distance = 1.8
 		_core.material_override = _glow_pierce   # white-hot
+	if not shard:
+		_stream = LanceFx.trail(self, pierce) if heavy else BoltFx.trail(self, empowered, fx_element())
 
 
 ## Pool teardown: let go of the particle material before the node (see BoltPool._exit_tree).
@@ -260,6 +263,7 @@ func drop_materials() -> void:
 
 
 func reset_idle() -> void:
+	_stop_stream()
 	if _streak:
 		_streak.clear()
 	_hist.clear()
@@ -332,6 +336,7 @@ func explode(at: Vector3) -> void:
 		_trail.emitting = false
 	if _streak:
 		_streak.visible = false
+	_stop_stream()
 	_impact_fx(at)
 	_play_impact()
 	for hook in burst_hooks:
@@ -389,39 +394,23 @@ func _impact_fx(at: Vector3) -> void:
 		if p and p.global_position.distance_to(at) < 9.0:
 			p.kick(0.6)
 	elif empowered:
-		# the Lash's blast reads on the ground (the disc is its true radius); its dome is a quick thin shell, so the foe
-		# inside it still shows (a full-strength 3 m dome every third shot hid a 6 m Thornwarden)
-		_burst(at, 4.5 * near, 0.24)
-		# the disc lies on the ground under a Lash that burst on a body or a wall (laid across the hit's normal it stood up as a
-		# 6 m lightning wheel between the wanderer and the foe)
-		var gat := at
-		var gn := n
+		# the Lash (real-FX kit, BoltFx): a flash, a light, a lit void cloud, sparks that bounce, dust and chips, a crack in the stone.
+		# Burst on a body or a wall, its ground marks lie on the floor under it (laid across the hit's normal they stood up as a wheel)
+		BoltFx.impact(at, n, blast, near, true, false, fx_element())
 		if n.y < 0.6:
-			gn = Vector3.UP
 			var down := PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.2, at + Vector3.DOWN * 4.0, Layers.WORLD)
 			var fs := Phys.space(self)
 			var floor_hit := fs.intersect_ray(down) if fs else {}
 			if not floor_hit.is_empty():
-				gat = floor_hit.position
-		SpellFx.disc(gat, blast, 0, SpellFx.VIOLET, SpellFx.VIOLET_HOT, 0.7, gn)
-		CastFx.hit(at, n, SpellFx.VIOLET_HOT, 1.2 * near)
-		CastFx.slam(gat, blast * 0.8, SpellFx.VIOLET, 0.55)           # gn faces up: the disc lies on the ground
-		SpellFx.shell(at, 0.3 * near, blast * near, Color(0.7, 0.3, 1.6), 0.2)
-		Vfx.burst(at, Color(1.8, 0.9, 3.4), {"count": 36, "life": 0.45, "speed": Vector2(3.0, 8.0), "size": 0.045, "gravity": -6.0, "trail": 0.08, "dir": n, "spread": 80.0})
-		Vfx.light(at, SpellFx.VIOLET, 3.0, blast * 2.4, 0.3, 3)
+				BoltFx.ground_marks(floor_hit.position, blast, fx_element())
 	else:
 		var bc: Color = _look[5]
 		if shard:
-			CastFx.surface_ring(at, n, 0.7, bc, 0.2, 0.12)
-			Vfx.burst(at, bc, {"count": 12, "life": 0.3, "speed": Vector2(2.0, 5.0), "size": 0.035, "gravity": -6.0, "trail": 0.06, "dir": n, "spread": 75.0})
+			BoltFx.impact(at, n, blast, near, false, true, fx_element())
 			return
-		_burst(at, 3.2 * near, 0.2)                    # a plain bolt's pop stays small: the target must read through a held trigger
-		CastFx.hit(at, n, bc, 0.45 * near)
+		BoltFx.impact(at, n, blast, near, false, false, fx_element())    # a plain bolt's pop stays small: the target must read through a held trigger
 		if core != "":
 			Vfx.burst(at, bc, {"count": 30, "life": 0.45, "speed": Vector2(2.0, 5.5), "size": 0.06, "gravity": -3.0, "trail": 0.05})
-		CastFx.surface_ring(at, n, 0.8 * near, Color(1.6, 0.8, 3.4) if core == "" else bc, 0.22, 0.14)
-		SpellFx.shell(at, 0.12 * near, 0.5 * near, Color(1.2, 0.55, 2.8) if core == "" else Color(bc.r, bc.g, bc.b) * 0.7, 0.14)
-		Vfx.burst(at, bc, {"count": 26, "life": 0.4, "speed": Vector2(2.5, 6.5), "size": 0.04, "gravity": -6.0, "trail": 0.08, "dir": n, "spread": 75.0})
 		match core:
 			"core_cinder":
 				Vfx.burst(at, Color(2.8, 0.9, 0.3), {"count": 18, "life": 0.7, "speed": Vector2(0.8, 2.6), "size": 0.05, "gravity": 2.0, "radius": 0.3, "turbulence": true})
@@ -429,6 +418,21 @@ func _impact_fx(at: Vector3) -> void:
 				Vfx.burst(at, Color(0.75, 0.9, 1.0, 0.85), {"count": 14, "life": 0.7, "speed": Vector2(1.0, 3.0), "size": 0.07, "gravity": -7.0, "additive": false, "dir": n, "spread": 70.0})
 			"core_lodestar":
 				CastFx.surface_ring(at, n, 1.8, Color(3.0, 2.2, 0.7), 0.35, 0.1)
+
+
+func _stop_stream() -> void:
+	if _stream != null:
+		RealFx.stream_stop(_stream)
+		_stream = null
+
+
+## What the real-FX kit draws this bolt in: the Lance is Ember, a plain or Lash bolt Umbral, a staff core its own HDR tint.
+func fx_element() -> Variant:
+	if heavy:
+		return &"ember"
+	if core == "" or not CORE_LOOK.has(core):
+		return &"umbral"
+	return _look[5]
 
 
 ## Physics tick: remember where the bolt was (the tail). The ribbon itself is drawn every rendered
@@ -630,11 +634,11 @@ static func _ensure_shared() -> void:
 	_glow = ProcMesh.glow_mat(Color(2.2, 1.5, 4.4))          # white-violet hot core
 	_glow_h = ProcMesh.glow_mat(Color(3.2, 1.25, 0.45))      # the Lance's spearhead burns
 	# auras glow additively (a soft halo), not as an alpha sphere (that read as a flat disc)
-	_shell = ProcMesh.glow_mat(Color(0.5, 0.24, 1.1, 0.4))
+	_shell = ProcMesh.glow_mat(Color(0.5, 0.24, 1.1, 0.22))     # (real-FX redesign: the halo recedes, the HDR core and the stream carry the bolt)
 	_shell.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_shell.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	_shell.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
-	_shell_h = ProcMesh.glow_mat(Color(1.1, 0.38, 0.12, 0.35))
+	_shell_h = ProcMesh.glow_mat(Color(1.1, 0.38, 0.12, 0.2))
 	_shell_h.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_shell_h.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	_shell_h.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED

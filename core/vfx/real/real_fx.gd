@@ -178,6 +178,8 @@ static func dust(at: Vector3, normal: Vector3, element: Variant, radius: float, 
 	var p := pal(element)
 	var proc := _pick(o, ["size", "grow", "lift", "drag", "speed"])
 	proc["aim"] = normal
+	if not proc.has("size"):
+		proc["size"] = Vector2(0.6, 1.1) * clampf(radius * 0.3, 0.7, 2.0)
 	proc["ring"] = radius * 0.12
 	proc["ring_out"] = radius * 1.9
 	proc["ground_y"] = float(o.get("ground", -10000.0))
