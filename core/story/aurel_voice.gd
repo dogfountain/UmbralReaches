@@ -62,6 +62,7 @@ var _prof: Dictionary = {}
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	add_to_group(&"aurel_voice")                 # a cutscene (core/cine) speaks a line through voice_line()
 	story = get_parent() as Story
 	Events.brazier_kindled.connect(func(_b: Node3D) -> void: poll.call_deferred())
 	Events.boss_slain.connect(func(_id: String) -> void: poll.call_deferred())
@@ -117,9 +118,22 @@ func _process(delta: float) -> void:
 	if _since < MIN_GAP or story.ui.narrating() or get_tree().paused or _boss_playing():
 		return
 	var id: String = _pending.pop_front()
+	if story.flag(_key(id)):                       # a cutscene already said it (voice_line)
+		return
 	story.set_flag(_key(id))
 	_since = 0.0
 	story.ui.narrate(["Aurel: \"%s\"" % String(LINES[id])])
+	BellVoice.ring(self, -12.0, -12.0, 0.2)
+	_babble(String(LINES[id]))
+
+
+## A cutscene's moment (core/cine): the line is the scene's own subtitle, so here only the bell stroke and the babble, and the line
+## is marked said so the quiet-moment queue does not say it again.
+func voice_line(id: String) -> void:
+	if story == null or not LINES.has(id):
+		return
+	story.set_flag(_key(id))
+	_since = 0.0
 	BellVoice.ring(self, -12.0, -12.0, 0.2)
 	_babble(String(LINES[id]))
 
