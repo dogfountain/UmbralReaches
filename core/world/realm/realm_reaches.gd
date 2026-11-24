@@ -195,15 +195,15 @@ static func shape(p: Vector2, h: float, m: float) -> float:
 	if m <= 0.0:
 		return h
 	# 1.5x spread: this file's data (slots, ways, regions, landform anchors) is in spread coordinates; the macro shapes below
-	# (the region rects, their sine and noise, the scarp's x edge) stay as authored in the old frame and read it through u, so
+	# (the region rects, their sine and noise, the scarp's x edge) stay as authored in the old frame and read it through uq, so
 	# hills grow 1.5x wider at the same height. The landforms anchored on a centre (crag, crater, mere, flats, tors, peaks) read p.
-	var u := Vector2(p.x / 1.5, 33.0 + (p.y - 33.0) / 1.5)
-	var x := u.x
-	var z := u.y
+	var uq := Vector2(p.x / 1.5, 33.0 + (p.y - 33.0) / 1.5)
+	var x := uq.x
+	var z := uq.y
 	# the Marches' ground (inside MARCH_BOUNDS, where the West, East and South Marches' places stand) keeps the shapes it
 	# was tuned to: the wander and the noise come in over the first 24 m beyond it
 	var reach := smoothstep(0.0, 24.0, _out_dist(p, MARCH_BOUNDS))
-	var q := u + (RealmLayout._warp(p) + RealmLayout._mwarp(p)) * reach
+	var q := uq + (RealmLayout._warp(p) + RealmLayout._mwarp(p)) * reach
 	var pad := _slot_free(p) * reach      # the noise lies down round every slot (its pad stays level and dry)
 	var r := 0.0
 	# the Greyfell: a high fell climbing to the Crowns, the keep's crag on it
