@@ -64,7 +64,7 @@ static func _page(parent: Node3D, id: String, at: Vector3) -> void:
 # --- the Downs: a pilgrim asleep ---------------------------------------------------------------------------
 
 static func _camp(parent: Node3D, root: Node, space: PhysicsDirectSpaceState3D, place: Callable) -> void:
-	var want := Vector2(-96.0, 181.0)
+	var want := Vector2(-144.0, 255.0)
 	var c: Vector2 = Kit.free_spot(space, want, 5.0)
 	var y := RealmLayout.ground(space, c.x, c.y)
 	_clear(root, c, 5.5)
@@ -127,7 +127,7 @@ static func _ferry(parent: Node3D, root: Node, space: PhysicsDirectSpaceState3D,
 # --- the Thornwood: a hunter's hide -------------------------------------------------------------------------
 
 static func _hide(parent: Node3D, root: Node, space: PhysicsDirectSpaceState3D, place: Callable) -> void:
-	var c: Vector2 = Kit.free_spot(space, Vector2(-144.0, -28.0), 4.0)
+	var c: Vector2 = Kit.free_spot(space, Vector2(-187.0, -56.5), 4.0)
 	var y := RealmLayout.ground(space, c.x, c.y)
 	_clear(root, c, 4.0)
 	var yaw := 2.2

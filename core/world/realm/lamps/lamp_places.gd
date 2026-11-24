@@ -106,7 +106,7 @@ static func _specs() -> Array[Dictionary]:
 		var as2 := Pilot.xz(Vector2(xs, 69.6))
 		out.append(_s("wf_arch_n_%d" % int(-xs), "niche", an.x, an.y, {"mode": "wall", "y": 0.1, "dir": Vector2(0, 1), "light": false}))
 		out.append(_s("wf_arch_s_%d" % int(-xs), "niche", as2.x, as2.y, {"mode": "wall", "y": 0.1, "dir": Vector2(0, -1), "light": false}))
-	var bw := Vector2(-212.4, 60.2) if Pilot.on() else Vector2(-219.4, 61.2)
+	var bw := Vector2(-310.4, 80.7) if Pilot.on() else Vector2(-317.4, 81.7)
 	out.append(_s("wf_bank_w", "post", bw.x, bw.y, {"face": 0.0}))
 	out.append(_s("wf_bank_e", "post", -196.6, 59.0, {"face": PI}))
 	# --- the Sorrow's ford and the Siege Lines' palisade gate -------------------------------------------------------
@@ -565,7 +565,7 @@ static func _ledge(host: Node3D, root: Node) -> void:
 
 ## The Siege Lines' tower: lanterns at its foot, a cresset on its roof.
 static func _siege_tower(host: Node3D, root: Node) -> void:
-	var c := Vector2(-172.0, 128.0)
+	var c := Vector2(-275.0, 185.5)
 	var roof := _top_y(c, -100.0)
 	var lead: Lamp = null
 	for off: Vector2 in [Vector2(0.0, -9.6), Vector2(0.0, 9.6)]:

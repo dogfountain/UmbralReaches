@@ -18,7 +18,7 @@ const SouthParts := preload("res://core/life/encounters/elite_south_marches.gd")
 const ELITES := {
 	"hobb": {
 		"title": "Hobb, Who Knocks Thrice", "kind": "wretch", "script": "res://core/life/encounters/elite_hobb.gd",
-		"haunt": [Vector2(48, 73), Vector2(56, 74), Vector2(44, 70)], "region": "road",
+		"haunt": [Vector2(72.0, 93.0), Vector2(84.0, 94.5), Vector2(66.0, 88.5)], "region": "road",
 		"hp": 21, "ash": 20, "scale": 1.28, "glow": Color(1.8, 0.7, 0.2), "loot": "hobbs_knuckles",
 		"where": "the Pilgrims' Road, east of Hearthward",
 		"note": "BOUNTY. A tall one walks the east road at night in a pilgrim's hood, and knocks. Three slow knocks, door to door, as Maud's boy used to. Do not open. Do not answer. Whoever puts it down: ash at the Keg, and Maud need never know whose hands they were. -- the keep",
@@ -26,7 +26,7 @@ const ELITES := {
 	},
 	"lisle": {
 		"title": "Brother Lisle, the Counted", "kind": "ossuant", "script": "res://core/life/encounters/elite_lisle.gd",
-		"haunt": [Vector2(70, -62), Vector2(66, -48), Vector2(74, -56)], "region": "barrows",
+		"haunt": [Vector2(109.0, -99.5), Vector2(105.0, -85.5), Vector2(113.0, -93.5)], "region": "barrows",
 		"hp": 18, "ash": 24, "scale": 1.22, "glow": Color(1.2, 0.55, 2.6), "loot": "lisles_tally",
 		"where": "the fen descent, by the Tally posts",
 		"note": "He went down to count once more and was added to it. Now he counts the living on the fen path, boards of tallies strapped to his ribs. Cut the boards. Break the count. He rose twice for my brother; mark him before he falls or he will rise again. -- a lay brother's hand, unfinished",
@@ -34,7 +34,7 @@ const ELITES := {
 	},
 	"briar_hart": {
 		"title": "The Briar Hart", "kind": "leaper", "script": "res://core/life/encounters/elite_briar_hart.gd",
-		"haunt": [Vector2(-104, -86), Vector2(-112, -90), Vector2(-96, -92)], "region": "thornwood",     # (18 Nov: off the henge's 1.6x floor)
+		"haunt": [Vector2(-167.5, -154.5), Vector2(-175.5, -158.5), Vector2(-159.5, -160.5)], "region": "thornwood",     # (18 Nov: off the henge's 1.6x floor)
 		"hp": 21, "ash": 22, "scale": 1.3, "glow": Color(2.4, 0.5, 0.15), "loot": "briar_antler",
 		"where": "deep in the Thornwood, under the Crowns",
 		"note": "DO NOT CUT THE THORN. We cut it. Now there is a hart in the deep wood with a crown of briar, and where it lands the ground bleeds thorns. Step off where it comes down. Two of ours did not. -- the woodsmen's camp",
@@ -42,7 +42,7 @@ const ELITES := {
 	},
 	"old_sunk": {
 		"title": "Old Sunk, Three Stones", "kind": "husk", "script": "res://core/life/encounters/elite_old_sunk.gd",
-		"haunt": [Vector2(86, 26), Vector2(94, 22), Vector2(80, 30)], "region": "fen",
+		"haunt": [Vector2(129.0, 22.5), Vector2(141.0, 16.5), Vector2(120.0, 28.5)], "region": "fen",
 		"hp": 30, "ash": 26, "scale": 1.32, "glow": Color(0.35, 1.6, 1.1), "loot": "heart_stone",
 		"where": "the Hollow Fen, south pools",
 		"note": "We sank him under three stones, eyes, mouth and heart, as the Abbot said. He walked out wearing them. When he raises his arms the water rings round him: get out of the ring. Bring back the heart-stone and Corvin's lamp will burn for you. -- chalked on a drowned marker",
@@ -58,7 +58,7 @@ const ELITES := {
 	},
 	"penitent": {
 		"title": "The Faceless Penitent", "kind": "wretch", "script": "res://core/life/encounters/elite_penitent.gd",
-		"haunt": [Vector2(-94, 40), Vector2(-90, 32), Vector2(-96, 46)], "region": "chapel",
+		"haunt": [Vector2(-130.0, 49.5), Vector2(-133.0, 3.5), Vector2(-132.0, 55.5)], "region": "chapel",
 		"hp": 24, "ash": 30, "scale": 1.3, "glow": Color(0.9, 0.9, 1.4), "loot": "scraped_face", "ng_only": true,
 		"where": "the Kindlers' yard, west of the chapel (the Deeper Night only)",
 		"note": "No face should turn from the sky. He scraped the saints and then himself. In the deeper dark he steps through it: a tear opens where he will be. Watch for the tear. -- Brother Ansel's last chisel-note",
@@ -67,7 +67,7 @@ const ELITES := {
 	# --- south marches ---
 	"root_wife": {
 		"title": "The Root-Wife", "kind": "husk", "script": "res://core/life/encounters/elite_root_wife.gd",
-		"haunt": [Vector2(-82.0, 203.0), Vector2(-80.0, 211.0), Vector2(-84.0, 198.0), Vector2(-76.0, 216.0)], "region": "oak",
+		"haunt": [Vector2(-119.0, 262.0), Vector2(-117.0, 270.0), Vector2(-121.0, 257.0), Vector2(-113.0, 275.0)], "region": "oak",
 		"hp": 32, "ash": 28, "scale": 1.38, "glow": Color(0.5, 1.5, 0.4), "loot": "oak_heartwood",
 		"where": "the roots of the Grandmother Oak, on the southern downs",
 		"note": "She keeps the oak. The Rooted sang to it every spring and it sang back; now it sings through her. When she stops and the ground goes soft, three roots are coming up: one where you stand and one at each hand. Walk through the line, do not run along it. Two grubs follow her up when she is hurt. -- scratched in the hollow, in the Rooted's hand",
@@ -75,7 +75,7 @@ const ELITES := {
 	},
 	"well_answer": {
 		"title": "The Answerer", "kind": "spitter", "script": "res://core/life/encounters/elite_answerer.gd",
-		"haunt": [Vector2(64.5, 208.0), Vector2(63.0, 207.0), Vector2(66.0, 209.5), Vector2(62.0, 210.0)], "region": "well",
+		"haunt": [Vector2(100.5, 293.5), Vector2(99.0, 292.5), Vector2(102.0, 295.0), Vector2(98.0, 295.5)], "region": "well",
 		"hp": 16, "ash": 26, "scale": 1.3, "glow": Color(0.55, 1.1, 1.8), "loot": "echo_bell",
 		"where": "the landing at the foot of the Well of Echoes' ledge, by the cave",
 		"note": "Whoever drops a stone down the Well is answered. Something at the bottom has been answering for nine winters, and has learned to throw back what it hears. Where you stood when it spat, the ground rings again two breaths later. Do not stand and dodge: keep walking, and close with it. -- cut in the lintel of the Descent",
@@ -84,7 +84,7 @@ const ELITES := {
 	# --- west marches ---
 	"siege_captain": {
 		"title": "Captain Varr, the Wall-Breaker", "kind": "husk", "script": "res://core/life/encounters/elite_siege_captain.gd",
-		"haunt": [Vector2(-212, 128), Vector2(-196, 128), Vector2(-188, 134), Vector2(-218, 134)], "region": "siege",
+		"haunt": [Vector2(-315.0, 185.5), Vector2(-299.0, 185.5), Vector2(-291.0, 191.5), Vector2(-321.0, 191.5)], "region": "siege",
 		"hp": 34, "ash": 32, "scale": 1.4, "glow": Color(2.2, 1.4, 0.4), "loot": "varrs_signet",
 		"where": "the Siege Lines, between the palisade gate and the giant's mouth",
 		"note": "THE MARCHES' WAR-BAND NEVER STOOD DOWN. The captain is still giving the order to go in. He brings the hammer down in front of him, flat and wide, and calls two of his own out of the earthwork when he is alone. Do not stand in the ring. Do not let him be alone. -- scratched on the Weirford watch's tally board",
@@ -93,7 +93,7 @@ const ELITES := {
 	# --- the east marches ---
 	"brine_wife": {
 		"title": "The Brine-Wife, Bitter Mother", "kind": "husk", "script": "res://core/life/encounters/elite_brine_wife.gd",
-		"haunt": [Vector2(206, 222), Vector2(214, 228), Vector2(200, 216), Vector2(222, 232)], "region": "saltpans",
+		"haunt": [Vector2(309.0, 316.5), Vector2(321.0, 325.5), Vector2(300.0, 307.5), Vector2(333.0, 331.5)], "region": "saltpans",
 		"hp": 34, "ash": 30, "scale": 1.36, "glow": Color(1.5, 1.7, 2.0), "loot": "brine_censer",
 		"where": "the White Pans, among the evaporation pans",
 		"note": "BOUNTY. She boiled the pans down for thirty years and has not stopped. Where she stands the brine comes up through the white: a wide ring that fills, then bursts. Past half her strength she grows crystals out of the crust round you. Do not stand in the white. Stand on the timber. -- Marl Pannick, reeve of Saltmarket",

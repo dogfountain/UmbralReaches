@@ -18,14 +18,14 @@ const Places := preload("res://core/world/realm/vistas/vista_places.gd")
 ## Woods that get moon shafts where their canopy opens: region id -> how many clearings at most (the Sorrow's alders
 ## open by themselves; the Lanternwood and the Southwood close overhead, so CLEARINGS opens a few glades in them).
 const SHAFT_WOODS := {"sorrow": 3, "oak": 2}
-const CLEARINGS := [Vector2(-354.0, -36.0), Vector2(-318.0, 32.0), Vector2(-296.0, -14.0), Vector2(-350.0, 2.0),
-	Vector2(112.0, 272.0), Vector2(188.0, 282.0), Vector2(250.0, 334.0), Vector2(178.0, 380.0), Vector2(116.0, 384.0)]
+const CLEARINGS := [Vector2(-531.0, -70.5), Vector2(-477.0, 31.5), Vector2(-444.0, -37.5), Vector2(-515.0, -18.5),
+	Vector2(168.0, 391.5), Vector2(282.0, 406.5), Vector2(375.0, 484.5), Vector2(267.0, 553.5), Vector2(174.0, 559.5)]
 const CLEARING_R := 8.5
 const QUARRY_SKY := 17.0           ## no tree within this (plus 0.6 of its spread) of the quarry's centre
 const FIRE_SKY := 3.0               ## no crown within this (plus 0.6 of its spread) of a campfire slot
 const SHAFT_SIZE := Vector2(4.2, 20.0)
 ## Lookouts: [xz, the way it looks (xz)]
-const LOOKOUTS := [[Vector2(12.0, 248.0), Vector2(0.0, 342.0)], [Vector2(112.0, 244.0), Vector2(150.0, 330.0)], [Vector2(-330.0, 206.0), Vector2(-300.0, 330.0)]]
+const LOOKOUTS := [[Vector2(18.0, 355.5), Vector2(0.0, 496.5)], [Vector2(168.0, 349.5), Vector2(234.5, 478.5)], [Vector2(-495.0, 292.5), Vector2(-458.0, 464.5)]]
 
 static var shafts_at: Array[Vector2] = []        ## last build (tests, stills)
 static var lookouts_at: Array[Vector3] = []

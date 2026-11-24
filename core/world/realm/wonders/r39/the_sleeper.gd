@@ -21,7 +21,7 @@ const WestKit := preload("res://core/world/realm/west_marches_kit.gd")
 const BODY_SHADER := preload("res://core/world/realm/wonders/r39/sleeper_body.gdshader")
 const Dress := preload("res://core/world/realm/wonders/r39/wonder_dress.gd")
 
-const CANDS := [Vector2(150.0, 338.0), Vector2(-100.0, 342.0), Vector2(-292.0, 130.0), Vector2(170.0, 322.0)]
+const CANDS := [Vector2(225.0, 490.5), Vector2(-150.0, 496.5), Vector2(-442.0, 177.5), Vector2(254.5, 470.5)]
 const SELF := "res://core/world/realm/wonders/r39/the_sleeper.gd"
 const HALF := Vector2(37.0, 49.0)               ## the footprint's half extents in the body's frame (x across with the arm, z along)
 const CEN := Vector2(18.0, 5.0)                 ## where that footprint's middle lies in the body's frame
@@ -71,7 +71,7 @@ func _flight(key: String, a: Vector3, b: Vector3, width: float, base: float) -> 
 
 
 func _run(root: Node) -> void:
-	var f := WK.place_first([Vector2(150.0, 338.0)], HALF, [0.0, PI * 0.5, PI, PI * 1.5], 9.0, true)      # fixed: it lies at (150, 338)
+	var f := WK.place_first([Vector2(225.0, 490.5)], HALF, [0.0, PI * 0.5, PI, PI * 1.5], 9.0, true)      # fixed: it lies at (150, 338)
 	var fy := float(f.yaw)
 	yaw = -fy                                      # the footprint's x axis is (cos, sin) in (x, z): a turn about +y by -yaw
 	rot = Basis(Vector3.UP, yaw)

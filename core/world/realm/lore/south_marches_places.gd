@@ -13,11 +13,11 @@ static func build(parent: Node) -> void:
 	var L: RefCounted = LK.begin(parent, "SouthPlaces", 37037)
 	# --- the Southern Downs ----------------------------------------------------------------------
 	Places._way(L, "r37s_down_way", "r37s_site_dway", "downs_track", [40.0, 60.0, 200.0, 215.0, 80.0])
-	Places._grave(L, "r37s_down_grave", "r37s_site_dgrave", [Vector2(-22, 214), Vector2(-14, 220), Vector2(30, 218), Vector2(16, 226)], false, 3)
-	Places._rune(L, "r37s_down_cairn", "r37s_site_dcairn", [Vector2(-42, 220), Vector2(64, 224), Vector2(104, 218), Vector2(-100, 220)], 0.0)
+	Places._grave(L, "r37s_down_grave", "r37s_site_dgrave", [Vector2(-59.0, 273.0), Vector2(-51.0, 279.0), Vector2(-7.0, 277.0), Vector2(-21.0, 285.0)], false, 3)
+	Places._rune(L, "r37s_down_cairn", "r37s_site_dcairn", [Vector2(-79.0, 279.0), Vector2(100.0, 309.5), Vector2(156.0, 310.5), Vector2(-150.0, 313.5)], 0.0)
 	# --- the Grandmother Oak ---------------------------------------------------------------------
-	Places._notice(L, "r37s_oak_notice", "r37s_site_onotice", [Vector2(-76, 174), Vector2(-80, 177), Vector2(-64, 173), Vector2(-60, 176)])   # on the approach, past the earth heaped round the roots
+	Places._notice(L, "r37s_oak_notice", "r37s_site_onotice", [Vector2(-113.0, 233.0), Vector2(-117.0, 236.0), Vector2(-101.0, 232.0), Vector2(-97.0, 235.0)])   # on the approach, past the earth heaped round the roots
 	# --- the Well of Echoes ----------------------------------------------------------------------
-	Places._page_stone(L, "r37s_well_page", "r37s_site_wpage", [Vector2(34, 190), Vector2(36, 204), Vector2(108, 196), Vector2(112, 186)])
+	Places._page_stone(L, "r37s_well_page", "r37s_site_wpage", [Vector2(-3.0, 249.0), Vector2(-1.0, 263.0), Vector2(162.0, 277.5), Vector2(168.0, 262.5)])
 	L.finish()
-	L.note("The Southern Downs", Vector3(0, 0, 210))
+	L.note("The Southern Downs", Vector3(-37.0, 0, 269.0))

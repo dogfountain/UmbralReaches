@@ -32,27 +32,27 @@ const BASKET := 0.62                   ## the basket's foot over the platform
 const NEAR_END := 120.0                ## the far mesh takes over here
 ## id, title, where (xz), the side its stair starts on (toward the way it is reached from)
 const BEACONS := [
-	{"id": "arches", "title": "the Arches Beacon", "at": Vector2(40.0, 249.0), "from": Vector2(84.0, 235.0)},
-	{"id": "fallow", "title": "the Fallow Beacon", "at": Vector2(-116.0, 250.0), "from": Vector2(-150.0, 240.0)},
-	{"id": "crowns", "title": "the Crown Beacon", "at": Vector2(-262.0, -127.0), "from": Vector2(-240.0, -100.0)},
+	{"id": "arches", "title": "the Arches Beacon", "at": Vector2(60.0, 357.0), "from": Vector2(120.0, 320.5)},
+	{"id": "fallow", "title": "the Fallow Beacon", "at": Vector2(-189.0, 379.5), "from": Vector2(-223.0, 369.5)},
+	{"id": "crowns", "title": "the Crown Beacon", "at": Vector2(-402.5, -204.5), "from": Vector2(-360.0, -166.5)},
 ]
 ## Sightlines kept free of trees: [from, toward, reach m, half width at the far end]
 const SIGHTS := [
-	[Vector2(88.0, 252.0), Vector2(0.0, 342.0), 56.0, 18.0],      # arches_link over the lip: the Long Arches below
-	[Vector2(-149.0, 254.0), Vector2(-200.0, 330.0), 50.0, 16.0],  # fallow_way over the lip: Fallowmere and the meres
-	[Vector2(40.0, 249.0), Vector2(15.0, 310.0), 44.0, 22.0],      # under the Arches Beacon, looking south over the arches
-	[Vector2(-116.0, 250.0), Vector2(-150.0, 310.0), 44.0, 22.0],  # under the Fallow Beacon, over Fallowmere
-	[Vector2(-258.0, 57.0), Vector2(-330.0, 40.0), 34.0, 12.0],    # the road into the West Reach
-	[Vector2(258.0, 65.0), Vector2(330.0, 52.0), 34.0, 12.0],      # the road into the East Reach: Lastlight ahead
+	[Vector2(132.0, 361.5), Vector2(0.0, 496.5), 56.0, 18.0],      # arches_link over the lip: the Long Arches below
+	[Vector2(-222.0, 383.5), Vector2(-300.0, 478.5), 50.0, 16.0],  # fallow_way over the lip: Fallowmere and the meres
+	[Vector2(60.0, 357.0), Vector2(22.5, 448.5), 44.0, 22.0],      # under the Arches Beacon, looking south over the arches
+	[Vector2(-189.0, 379.5), Vector2(-223.0, 439.5), 44.0, 22.0],  # under the Fallow Beacon, over Fallowmere
+	[Vector2(-387.0, 69.0), Vector2(-505.0, 45.5), 34.0, 12.0],    # the road into the West Reach
+	[Vector2(387.0, 81.0), Vector2(489.25, 63.25), 34.0, 12.0],      # the road into the East Reach: Lastlight ahead
 ]
 ## Valley mist: [centre, size, metres of mist over the lowest ground, density]
 const MISTS := [
-	[Vector2(0.0, 356.0), Vector2(170.0, 84.0), 3.2, 0.5],          # the Long Arches' dry valley
-	[Vector2(-302.0, 322.0), Vector2(150.0, 150.0), 2.2, 0.55],      # the Reedmere
-	[Vector2(318.0, 164.0), Vector2(70.0, 98.0), 2.4, 0.5],          # the Drowned Nave's basin
-	[Vector2(176.0, 334.0), Vector2(150.0, 110.0), 2.6, 0.42],       # the Southwood's hollows
-	[Vector2(-298.0, 160.0), Vector2(56.0, 150.0), 2.4, 0.4],        # the Kings' Barrows' vale
-	[Vector2(-214.0, -112.0), Vector2(64.0, 56.0), 2.0, 0.38],      # the Empty Plinth's valley head, under the fall
+	[Vector2(0.0, 510.5), Vector2(170.0, 84.0), 3.2, 0.5],          # the Long Arches' dry valley
+	[Vector2(-460.0, 456.5), Vector2(150.0, 150.0), 2.2, 0.55],      # the Reedmere
+	[Vector2(477.0, 228.5), Vector2(70.0, 98.0), 2.4, 0.5],          # the Drowned Nave's basin
+	[Vector2(260.5, 482.5), Vector2(150.0, 110.0), 2.6, 0.42],       # the Southwood's hollows
+	[Vector2(-447.0, 223.5), Vector2(56.0, 150.0), 2.4, 0.4],        # the Kings' Barrows' vale
+	[Vector2(-321.0, -180.5), Vector2(64.0, 56.0), 2.0, 0.38],      # the Empty Plinth's valley head, under the fall
 ]
 ## High falls down the Crowns' face: [x, the z it breaks out of the rock, the z it may run to at most, width at the
 ## lip, width at the foot]. The Sorrow is born here: it falls into the Empty Plinth's moss, sinks, and rises again at

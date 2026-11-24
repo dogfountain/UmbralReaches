@@ -15,9 +15,9 @@ extends RefCounted
 const Kit := preload("res://core/life/secrets/kit.gd")
 const State := preload("res://core/life/secrets/state.gd")
 
-const THORNWOOD := Rect2(-150.0, -66.0, 120.0, 111.0)   # r34 layout: RealmLayout REGIONS "thornwood" (was -110, -70, 80, 115)
-const SHAFTS := [Vector2(-95, -30), Vector2(-80, -50), Vector2(-62, -40), Vector2(-90, 4), Vector2(-104, -12), Vector2(-84, -26), Vector2(-66, 28)]
-const GRAVES := [Rect2(50, 17, 10, 10), Rect2(87, 3, 10, 10), Rect2(65, -9, 10, 10), Rect2(56.5, -33.5, 7, 7)]
+const THORNWOOD := Rect2(-193.0, -94.5, 120.0, 111.0)   # r34 layout: RealmLayout REGIONS "thornwood" (was -110, -70, 80, 115)
+const SHAFTS := [Vector2(-138.0, -58.5), Vector2(-123.0, -78.5), Vector2(-105.0, -68.5), Vector2(-133.0, -24.5), Vector2(-147.0, -40.5), Vector2(-127.0, -54.5), Vector2(-109.0, -0.5)]
+const GRAVES := [Rect2(75, 9, 10, 10), Rect2(130.5, -12, 10, 10), Rect2(97.5, -30, 10, 10), Rect2(84.75, -66.75, 7, 7)]
 const CALM := {"thornwarden": 0.2, "bone_abbot": 0.2, "ascended_warden": 0.6}
 const SKY_KEYS := ["spin_speed", "twist", "intensity", "col_hex"]
 

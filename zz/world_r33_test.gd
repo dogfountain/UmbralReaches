@@ -74,11 +74,11 @@ func _physics_process(_d: float) -> void:
 			we.set("auto", false)
 			# --- discovery ---
 			var banner: Node = disc.get("banner")
-			disc.call("visit", Vector3(-72.0, 2.0, 52.0))           # the chapel's heart
+			disc.call("visit", Vector3(-108.0, 2.0, 61.5))           # the chapel's heart
 			check("chapel discovered once on entry (%s)" % [found], _count("region:chapel") == 1)
 			check("chapel journaled", CodexStore.discovered("chapel"))
-			disc.call("visit", Vector3(-40.0, 1.0, 64.0))           # out onto the road
-			disc.call("visit", Vector3(-72.0, 2.0, 52.0))           # and back
+			disc.call("visit", Vector3(-60.0, 1.0, 79.5))           # out onto the road
+			disc.call("visit", Vector3(-108.0, 2.0, 61.5))           # and back
 			check("chapel not discovered again", _count("region:chapel") == 1)
 			var shown: Array = banner.get("shown")
 			var big := 0

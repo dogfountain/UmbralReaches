@@ -20,8 +20,8 @@ const Water := preload("res://core/world/realm/wonders/upward_falls/water.gd")
 const Kit := preload("res://core/world/realm/west_marches_kit.gd")
 const Wayfinding := preload("res://core/world/realm/realm_wayfinding.gd")
 const NAME := "upward_falls"
-const CX := -207.0                  ## the river's line at the weir
-const ZC := -18.0                   ## the weir's middle
+const CX := -310.5                  ## the river's line at the weir
+const ZC := -43.5                   ## the weir's middle
 const CREST := 4.8                  ## the crest platform's top (the model's)
 const BOWL := Vector3(CX, CREST + 0.14, ZC + 0.1)
 const BOWL_R := 2.05
@@ -112,12 +112,12 @@ func _ground(x: float, z: float) -> float:
 func _site() -> void:
 	# nothing is cut from the ground (cut_y far above it): the site keeps the flora and the dress off. The house
 	# at the west end, the weir, the pond's steps to the north, the pool to the south.
-	WorldLanes.register_site(NAME, Rect2(-216.0, -33.0, 18.0, 12.6), 0.6, 60.0)             # the steps and the cutwaters
-	WorldLanes.register_site(NAME + "_weir", Rect2(-226.4, -20.6, 34.0, 8.6), 0.6, 60.0)    # the crest, the wings, the pool's head
-	WorldLanes.register_site(NAME + "_house", Rect2(-233.6, -18.4, 7.4, 6.6), 0.6, 60.0)    # the keeper's house
-	WorldLanes.register_site(NAME + "_gauge", Rect2(-200.0, -8.0, 4.0, 4.0), 0.6, 60.0)     # the gauge's shallows (wf_gauge, quest_chains_upward_falls.gd): open sky over it
+	WorldLanes.register_site(NAME, Rect2(-319.5, -58.5, 18.0, 12.6), 0.6, 60.0)             # the steps and the cutwaters
+	WorldLanes.register_site(NAME + "_weir", Rect2(-329.9, -46.1, 34.0, 8.6), 0.6, 60.0)    # the crest, the wings, the pool's head
+	WorldLanes.register_site(NAME + "_house", Rect2(-337.1, -43.9, 7.4, 6.6), 0.6, 60.0)    # the keeper's house
+	WorldLanes.register_site(NAME + "_gauge", Rect2(-303.5, -33.5, 4.0, 4.0), 0.6, 60.0)     # the gauge's shallows (wf_gauge, quest_chains_upward_falls.gd): open sky over it
 	var who := PackedStringArray()
-	for p: Vector2 in [Vector2(-233.0, -14.0), Vector2(-192.4, ZC), Vector2(CX, -32.0), Vector2(CX, -11.0), Vector2(-192.5, -14.0)]:
+	for p: Vector2 in [Vector2(-336.5, -39.5), Vector2(-295.9, ZC), Vector2(CX, -57.5), Vector2(CX, -36.5), Vector2(-296.0, -39.5)]:
 		who.append("%s path %.1f" % [p, RealmLayout.path_dist(p)])
 	report.append("paths: " + "; ".join(who))
 
@@ -207,7 +207,7 @@ func _marker(host: Node3D) -> void:
 # --- clearance ----------------------------------------------------------------------------------------
 
 func _area() -> AABB:
-	return AABB(Vector3(-240.0, -10.0, -40.0), Vector3(56.0, 40.0, 40.0))
+	return AABB(Vector3(-343.5, -10.0, -65.5), Vector3(56.0, 40.0, 40.0))
 
 
 func _collect_instances(root: Node) -> void:

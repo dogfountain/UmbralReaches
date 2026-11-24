@@ -31,21 +31,21 @@ const SEED := 23417
 ## Where the dead lie: [region, near, breed]. Each is searched for 6-22 m off a way (seen from it), on open
 ## flat ground clear of camps, fires and sites.
 const CARRION := [
-	["greyfell", Vector2(-306.0, -40.0), "garron"],         # fell_track, below the keep's crag: a packhorse down
-	["kingsbarrows", Vector2(-308.0, 176.0), "palfrey"],   # barrow_track, on the ridge's south shoulder
-	["cairns", Vector2(296.0, 252.0), "garron"],           # cairn_track climbing onto the heath
-	["bellfall", Vector2(314.0, 96.0), "draught"],         # bellfall_way before the crater
-	["siege", Vector2(-198.0, 124.0), "draught"],          # the Siege Lines: the old battle's ground
-	["southwood", Vector2(168.0, 292.0), "fenpony"],       # where arches_way goes into the dark wood
-	["arches", Vector2(34.0, 330.0), "garron"],            # the valley under the aqueduct
+	["greyfell", Vector2(-459.0, -76.5), "garron"],         # fell_track, below the keep's crag: a packhorse down
+	["kingsbarrows", Vector2(-462.0, 247.5), "palfrey"],   # barrow_track, on the ridge's south shoulder
+	["cairns", Vector2(444.0, 361.5), "garron"],           # cairn_track climbing onto the heath
+	["bellfall", Vector2(473.25, 107.25), "draught"],         # bellfall_way before the crater
+	["siege", Vector2(-301.0, 181.5), "draught"],          # the Siege Lines: the old battle's ground
+	["southwood", Vector2(252.0, 421.5), "fenpony"],       # where arches_way goes into the dark wood
+	["arches", Vector2(51.0, 478.5), "garron"],            # the valley under the aqueduct
 ]
 
 ## Raven kettles over landmarks (as well as over every carrion site and the wild's camps): [centre, height over ground].
 const KETTLES := [
 	[RealmReaches.CRATER_C, 20.0],                          # the fallen bell
-	[Vector2(-345.0, 152.0), 16.0],                         # the King's Barrow, its door open
-	[Vector2(-318.0, -108.0), 26.0],                        # the Broken Keep
-	[Vector2(327.0, 324.0), 26.0],                          # the Cairn Tower
+	[Vector2(-517.5, 211.5), 16.0],                         # the King's Barrow, its door open
+	[Vector2(-477.0, -178.5), 26.0],                        # the Broken Keep
+	[Vector2(490.5, 469.5), 26.0],                          # the Cairn Tower
 ]
 
 ## Lights: [region, kind, how many fields]. marsh: over the region's water; barrow: round its place slots; wood:

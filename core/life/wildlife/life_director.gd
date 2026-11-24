@@ -392,7 +392,7 @@ func _place_herds(space: PhysicsDirectSpaceState3D) -> void:
 	var camps: Array[Vector2] = []
 	for c: Dictionary in EnemySpawner.REALM_CAMPS:
 		camps.append(Vector2((c.at as Vector3).x, (c.at as Vector3).z))
-	var thornwood := Rect2(-150, -66, 120, 111)        # r34 layout: RealmLayout REGIONS "thornwood" (was -110, -70, 80, 115)
+	var thornwood := Rect2(-193.0, -94.5, 120, 111)        # r34 layout: RealmLayout REGIONS "thornwood" (was -110, -70, 80, 115)
 	var wood: Array[Vector3] = []
 	var rest: Array[Vector3] = []
 	for e in edges:
@@ -442,7 +442,7 @@ func _place_foxes_and_hares(space: PhysicsDirectSpaceState3D, camps: Array[Vecto
 	# the green's edge first: in the village's light no hollowed walk, so one fox at least can hunt
 	# (the first two foxes may settle short of the clearance when none is clear: a fox on watch still
 	# lives; the green's fox hunts)
-	var fox_at: Array[Vector2] = [Vector2(14, 40), Vector2(32, 48), Vector2(-64, 34), Vector2(-24, 60), Vector2(20, 62), Vector2(10, 20), Vector2(-50, -10)]
+	var fox_at: Array[Vector2] = [Vector2(14.0, 40.0), Vector2(48.0, 55.5), Vector2(-100.0, 43.5), Vector2(-36.0, 73.5), Vector2(30.0, 76.5), Vector2(10.0, 20.0), Vector2(-93.0, -38.5)]
 	var keep_off := camps.duplicate()
 	for el: Dictionary in (load("res://core/life/encounters/elites.gd").ELITES as Dictionary).values():
 		for h: Vector2 in el.get("haunt", []):
@@ -507,9 +507,9 @@ func _place_hares(space: PhysicsDirectSpaceState3D, keep_off: Array) -> void:
 	# the open ground farthest from every camp and elite haunt (scanned r33): the road's south verge,
 	# the meadow between Hearthward and the fen, the fen's west rim. Not the Thornwood: that is the
 	# deer's, and a hare bolting past a herd sets it running too
-	var want: Array[Vector2] = [Vector2(6.0, 68.0), Vector2(36.0, 36.0), Vector2(36.0, -44.0),
+	var want: Array[Vector2] = [Vector2(9.0, 85.5), Vector2(54.0, 37.5), Vector2(54.0, -82.5),
 		# r34 flora: the Lanternless Moor's heather, the Waiting Field's grass, the Rooted Holds' clearing
-		Vector2(146.0, 2.0), Vector2(30.0, 140.0), Vector2(-165.0, 6.0)]
+		Vector2(218.5, -7.5), Vector2(-7.0, 199.0), Vector2(-247.0, -10.0)]
 	var hi := 0
 	for c in want:
 		var spots: Array[Vector3] = []
@@ -587,12 +587,12 @@ func _place_elk(space: PhysicsDirectSpaceState3D) -> void:
 
 ## Lapwing flocks: out on the heath along the Pilgrims' Road, and on the open ground east of Hearthward.
 func _place_flocks() -> void:
-	var wanted: Array[Vector2] = [Vector2(-40, 66), Vector2(58, 68), Vector2(40, 30), Vector2(-78, 66), Vector2(80, 60), Vector2(-20, 66),
-		Vector2(140, 10), Vector2(24, 120), Vector2(-96, 140)]    # r34 flora: the moor, the Waiting Field, the orchard's south rows
+	var wanted: Array[Vector2] = [Vector2(-60.0, 82.5), Vector2(87.0, 85.5), Vector2(60.0, 28.5), Vector2(-114.0, 75.5), Vector2(120.0, 73.5), Vector2(-30.0, 82.5),
+		Vector2(212.5, 0.5), Vector2(-13.0, 179.0), Vector2(-139.0, 184.5)]    # r34 flora: the moor, the Waiting Field, the orchard's south rows
 	var placed: Array[Vector2] = []
 	var old_flocks := wanted.size()
 	# the downs and the Marches' open ground (the first five are as ever; up to four more here, from the third stream)
-	wanted.append_array([Vector2(-110, 205), Vector2(20, 210), Vector2(120, 206), Vector2(-232, 36), Vector2(190, 56)])
+	wanted.append_array([Vector2(-165.0, 291.0), Vector2(-17.0, 269.0), Vector2(180.0, 292.5), Vector2(-330.0, 56.5), Vector2(285.0, 67.5)])
 	for wi in wanted.size():
 		var c: Vector2 = wanted[wi]
 		if placed.size() >= 9:
@@ -633,10 +633,10 @@ func _place_fireflies() -> void:
 			var q: Vector2 = e[e.size() / 3]
 			spots.append(Vector3(q.x, 0.0, q.y))
 	# r34 flora: + the Rooted Holds' clearing, the mere's east bank, the orchard rows, the quarry mouth
-	for q: Vector2 in [Vector2(-80, 46), Vector2(-14, 50), Vector2(28, 50), Vector2(-62, 22), Vector2(-88, -40), Vector2(-50, -46), Vector2(-96, 10), Vector2(60, 10),
-			Vector2(-161, 4), Vector2(126, 112), Vector2(-120, 116), Vector2(-112, -78),
+	for q: Vector2 in [Vector2(-116.0, 55.5), Vector2(-14.0, 50.0), Vector2(42.0, 58.5), Vector2(-105.0, -6.5), Vector2(-131.0, -68.5), Vector2(-93.0, -74.5), Vector2(-139.0, -18.5), Vector2(90.0, -1.5),
+			Vector2(-243.0, -12.0), Vector2(192.0, 157.5), Vector2(-184.0, 165.5), Vector2(-175.5, -146.5),
 			# the Sorrow's banks, Stillwater's north shore and the downs' hollows
-			Vector2(-222, 30), Vector2(-196, -34), Vector2(-218, 100), Vector2(176, -18), Vector2(196, 54), Vector2(-40, 214)]:
+			Vector2(-320.0, 50.5), Vector2(-300.0, -70.5), Vector2(-321.0, 157.5), Vector2(274.0, -41.5), Vector2(294.0, 64.5), Vector2(-77.0, 273.0)]:
 		spots.append(Vector3(q.x, 0.0, q.y))
 	var i := 0
 	for s in spots:
@@ -663,14 +663,14 @@ func _place_bats() -> void:
 		[Vector3(0, -4, -28) + Endgame.O, 13.0, 10, 140.0], [Vector3(-8, -2, -40) + Endgame.O, 13.0, 10, 140.0],
 		[Vector3(6, 1, -84) + Endgame.O, 11.0, 9, 140.0], [Vector3(-4, 4, -92) + Endgame.O, 10.0, 7, 140.0],
 		[Vector3(6, 31, -57.7) + Endgame.O, 5.0, 6, 90.0],        # over the well-head in the Ward Crag (the stair's shaft)
-		[Vector3(18, 9.5, 30), 6.0, 4, 55.0], [Vector3(-82, 9, 52), 7.0, 5, 60.0], [Vector3(80, 5, -40), 9.0, 4, 70.0],
+		[Vector3(18.0, 9.5, 30.0), 6.0, 4, 55.0], [Vector3(-118.0, 9, 61.5), 7.0, 5, 60.0], [Vector3(119.0, 5, -77.5), 9.0, 4, 70.0],
 		# the Ossuary's gate-hall roof and its chapel spire (nothing lived on the high ground); where it stands now
-		[Vector3(-43, 13.6, 175), 6.0, 5, 90.0], [Vector3(29, 6.6, 167), 5.0, 4, 70.0],
+		[Vector3(-80.0, 13.6, 234.0), 6.0, 5, 90.0], [Vector3(-8.0, 6.6, 226.0), 5.0, 4, 70.0],
 		# r34 flora: the Founder's Pits' slag heaps, the quarry pit, the mausoleum at the field's top
 		[Vector3(132, RL.height_at(132, -90) + 9.0, -90), 9.0, 6, 90.0], [Vector3(-127, RL.height_at(-127, -104) + 7.0, -104), 10.0, 6, 90.0],
 		[Vector3(0, RL.height_at(0, 144.5) + 7.0, 144.5), 6.0, 4, 70.0],
 		# the Anchorholds' cliff, the Well of Echoes' pit, the Fallen Hierarch's broken crown
-		[Vector3(236, RL.height_at(236, -110) + 9.0, -110), 9.0, 6, 90.0], [Vector3(72, -4, 204), 11.0, 7, 90.0],
+		[Vector3(343, RL.height_at(343, -192.5) + 9.0, -192.5), 9.0, 6, 90.0], [Vector3(108.0, -4, 289.5), 11.0, 7, 90.0],
 		[Vector3(-206, RL.height_at(-206, 148) + 24.0, 148), 14.0, 6, 110.0],
 	]
 	var i := 0

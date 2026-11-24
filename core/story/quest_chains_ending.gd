@@ -26,10 +26,10 @@ const QUESTS := {
 
 const PICKUPS := {
 	"lw_stair": {"quest": "long_walk", "step": 0, "near": Vector2(-1.5, 17.0), "kind": "place", "name": "the Stair's foot", "verb": "Look up from", "conv": "story_walk_stair", "say": "The Stair's foot."},
-	"lw_chapel": {"quest": "long_walk", "step": 1, "near": Vector2(-78.0, 51.0), "kind": "place", "name": "the First Hearth", "verb": "Stand at", "conv": "story_walk_chapel", "say": "The First Hearth."},
-	"lw_glade": {"quest": "long_walk", "step": 2, "near": Vector2(-45.0, 17.5), "kind": "place", "name": "the Shrine of the Lost", "verb": "Stand at", "conv": "story_walk_glade", "say": "The Shrine of the Lost."},
+	"lw_chapel": {"quest": "long_walk", "step": 1, "near": Vector2(-114.0, 60.5), "kind": "place", "name": "the First Hearth", "verb": "Stand at", "conv": "story_walk_chapel", "say": "The First Hearth."},
+	"lw_glade": {"quest": "long_walk", "step": 2, "near": Vector2(-88.0, -11.0), "kind": "place", "name": "the Shrine of the Lost", "verb": "Stand at", "conv": "story_walk_glade", "say": "The Shrine of the Lost."},
 	"lw_maud": {"quest": "long_walk", "step": 3, "near": Vector2(-13.0, 41.5), "kind": "place", "name": "Maud's door", "verb": "Stand at", "conv": "story_walk_maud", "say": "Maud's door."},
-	"lw_road": {"quest": "long_walk", "step": 4, "near": Vector2(-75.0, 62.0), "kind": "place", "name": "the first lamp-post", "verb": "Stand at", "conv": "story_walk_road", "say": "The first lamp-post of the road."},
+	"lw_road": {"quest": "long_walk", "step": 4, "near": Vector2(-111.0, 71.5), "kind": "place", "name": "the first lamp-post", "verb": "Stand at", "conv": "story_walk_road", "say": "The first lamp-post of the road."},
 }
 
 const CONVS := {

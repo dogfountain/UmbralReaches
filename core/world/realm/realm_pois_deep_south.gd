@@ -19,8 +19,8 @@ const P := preload("res://core/world/realm/realm_pois.gd")
 
 const ARCHES := "reach_s_arches.glb"
 const SOUTHWOOD := "vista_southwood.glb"
-const BURNERS_C := Vector2(169.0, 330.0)                 ## the charcoal burners' ruin (its slot)
-const HOLLOW_C := Vector2(226.0, 362.0)                  ## the witch's hollow (its slot)
+const BURNERS_C := Vector2(253.5, 478.5)                 ## the charcoal burners' ruin (its slot)
+const HOLLOW_C := Vector2(339.0, 526.5)                  ## the witch's hollow (its slot)
 const Kit37 := preload("res://core/world/realm/west_marches_kit.gd")
 const SMOKE := preload("res://core/world/realm/vistas/beacon_smoke.gdshader")
 const CASTELLUM := "reach_s_castellum.glb"
@@ -306,6 +306,6 @@ static func _southwood(holder: Node3D, space: PhysicsDirectSpaceState3D) -> void
 	var h := _host(holder, "witchs_hollow", HOLLOW_C, "southwood", "The Witch's Hollow", "someone lives in the roots of the fallen", 14.0, space)
 	h.set_meta("reach", true)
 	# the hut faces the way in (from arches_way, to the north-west), the trunk runs away south-east into the wood
-	var to := Vector2(200.0, 300.0) - HOLLOW_C
+	var to := Vector2(300.0, 433.5) - HOLLOW_C
 	var yaw := atan2(to.x, to.y) + PI * 0.5
 	_sw_place(h, "Hollow", Transform3D(Basis(Vector3.UP, yaw), Vector3(HOLLOW_C.x, RealmLayout.ground(space, HOLLOW_C.x, HOLLOW_C.y) - 0.1, HOLLOW_C.y)))

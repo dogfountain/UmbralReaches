@@ -526,7 +526,7 @@ static func _settle_life(host: Node3D) -> void:
 		n_smoke += 1
 	# embers rising from the forges' hearths (Hearthward's, Weirford's smithy)
 	var n_ember := 0
-	for hp0: Vector2 in [Vector2(9.6, 61.3), Vector2(-176.2, 72.6)]:
+	for hp0: Vector2 in [Vector2(9.6, 61.3), Vector2(-274.2, 93.1)]:
 		var hp := ScalePilot.xz(hp0)
 		var gy := RealmLayout.ground(_space, hp.x, hp.y) + (1.2 if hp != hp0 else 0.0)        # the pilot's forge stands on the smithy's floor
 		_emitter(life, "Embers", Vector3(hp.x, gy + 1.0, hp.y), Color(1.0, 0.5, 0.16), {"count": 6, "life": 1.8, "speed": Vector2(0.3, 0.8), "size": 0.035, "gravity": -0.5, "radius": 0.18, "additive": true, "spread": 35.0})

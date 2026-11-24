@@ -9,10 +9,10 @@ extends RefCounted
 
 ## xz of every walk node (world metres), on the road's line or its verge.
 const NODES := {
-	"tr_w0": Vector2(-112.0, 65.6), "tr_w1": Vector2(-100.0, 64.2), "tr_w2": Vector2(-88.0, 62.6),
-	"tr_w3": Vector2(-76.0, 61.1), "tr_w4": Vector2(-63.0, 59.8),
-	"tr_e0": Vector2(214.0, 77.4), "tr_e1": Vector2(232.0, 75.6), "tr_e2": Vector2(250.0, 73.4),
-	"tr_e3": Vector2(270.0, 72.6), "tr_e4": Vector2(288.0, 72.4),
+	"tr_w0": Vector2(-168.0, 81.9), "tr_w1": Vector2(-150.0, 79.8), "tr_w2": Vector2(-124.0, 72.1),
+	"tr_w3": Vector2(-112.0, 70.6), "tr_w4": Vector2(-99.0, 69.3),
+	"tr_e0": Vector2(323.0, 109.9), "tr_e1": Vector2(341.0, 108.1), "tr_e2": Vector2(375.0, 93.6),
+	"tr_e3": Vector2(429.25, 83.85), "tr_e4": Vector2(447.25, 83.65),
 }
 
 const EDGES := [["tr_w0", "tr_w1"], ["tr_w1", "tr_w2"], ["tr_w2", "tr_w3"], ["tr_w3", "tr_w4"],
@@ -28,12 +28,12 @@ const CAST := {
 		"routines": {
 			"walk": [
 				{"act": "look_up", "at": "tr_w0", "face": Vector2(0.0, -104.0) + Endgame.O2, "t": [5.0, 8.0]},
-				{"act": "idle", "at": "tr_w2", "face": Vector2(-72.0, 52.0), "t": [4.0, 7.0]},
-				{"act": "kneel", "at": "tr_w4", "face": Vector2(-72.0, 52.0), "t": [10.0, 16.0]},
+				{"act": "idle", "at": "tr_w2", "face": Vector2(-108.0, 61.5), "t": [4.0, 7.0]},
+				{"act": "kneel", "at": "tr_w4", "face": Vector2(-108.0, 61.5), "t": [10.0, 16.0]},
 				{"act": "look_up", "at": "tr_w3", "face": Vector2(0.0, -104.0) + Endgame.O2, "t": [6.0, 9.0]},
-				{"act": "idle", "at": "tr_w1", "face": Vector2(-160.0, 67.0), "t": [5.0, 8.0]},
+				{"act": "idle", "at": "tr_w1", "face": Vector2(-258.0, 87.5), "t": [5.0, 8.0]},
 			],
-			"rest": [{"act": "sit", "at": "tr_w2", "face": Vector2(-96.0, 70.0), "t": [30.0, 45.0]},
+			"rest": [{"act": "sit", "at": "tr_w2", "face": Vector2(-144.0, 88.5), "t": [30.0, 45.0]},
 				{"act": "look_up", "at": "tr_w2", "face": Vector2(0.0, -104.0) + Endgame.O2, "t": [8.0, 12.0]}],
 		}},
 	"marra": {"name": "Marra", "title": "Marra Quill, salt carter", "when": "", "camp": "outpost",
@@ -44,13 +44,13 @@ const CAST := {
 		"schedule": {"dusk": "haul", "work": "haul", "midnight": "haul", "late": "rest"},
 		"routines": {
 			"haul": [
-				{"act": "tend", "at": "tr_e0", "face": Vector2(212.0, 92.0), "t": [8.0, 12.0]},
-				{"act": "idle", "at": "tr_e2", "face": Vector2(266.0, 72.0), "t": [4.0, 6.0]},
-				{"act": "look_up", "at": "tr_e4", "face": Vector2(322.0, 44.0), "t": [6.0, 9.0]},
-				{"act": "idle", "at": "tr_e3", "face": Vector2(250.0, 73.0), "t": [4.0, 6.0]},
-				{"act": "idle", "at": "tr_e1", "face": Vector2(212.0, 92.0), "t": [5.0, 8.0]},
+				{"act": "tend", "at": "tr_e0", "face": Vector2(321.0, 124.5), "t": [8.0, 12.0]},
+				{"act": "idle", "at": "tr_e2", "face": Vector2(425.25, 83.25), "t": [4.0, 6.0]},
+				{"act": "look_up", "at": "tr_e4", "face": Vector2(481.25, 55.25), "t": [6.0, 9.0]},
+				{"act": "idle", "at": "tr_e3", "face": Vector2(375.0, 93.0), "t": [4.0, 6.0]},
+				{"act": "idle", "at": "tr_e1", "face": Vector2(321.0, 124.5), "t": [5.0, 8.0]},
 			],
-			"rest": [{"act": "sit", "at": "tr_e1", "face": Vector2(232.0, 82.0), "t": [30.0, 45.0]}],
+			"rest": [{"act": "sit", "at": "tr_e1", "face": Vector2(341.0, 114.5), "t": [30.0, 45.0]}],
 		}},
 }
 

@@ -18,12 +18,12 @@ const RealmLand := preload("res://core/world/realm/realm_land.gd")
 ## has its hermits' neighbours). The towns' rings cover their houses, yards and gates.
 const SAFE := [
 	{"id": "hearthward", "c": Vector2(4.0, 36.0), "r": 34.0, "camp": 10.0},
-	{"id": "holds", "c": Vector2(-165.0, 12.0), "r": 21.0, "camp": 6.0},
-	{"id": "weirford", "c": Vector2(-203.0, 66.0), "r": 30.0},
-	{"id": "saltmarket", "c": Vector2(213.0, 95.0), "r": 22.0},
-	{"id": "lastlight", "c": Vector2(326.0, 46.0), "r": 40.0},
-	{"id": "fallowmere", "c": Vector2(-158.0, 300.0), "r": 30.0},
-	{"id": "reedholm", "c": Vector2(-324.0, 298.0), "r": 22.0},
+	{"id": "holds", "c": Vector2(-250.0, 1.0), "r": 21.0, "camp": 6.0},
+	{"id": "weirford", "c": Vector2(-301.0, 86.5), "r": 30.0},
+	{"id": "saltmarket", "c": Vector2(322.0, 127.5), "r": 22.0},
+	{"id": "lastlight", "c": Vector2(485.25, 57.25), "r": 40.0},
+	{"id": "fallowmere", "c": Vector2(-231.0, 429.5), "r": 30.0},
+	{"id": "reedholm", "c": Vector2(-482.0, 432.5), "r": 22.0},
 ]
 ## The towns among the safe places (the Holds' clearing is safe-ish: nothing rises in it, but the Gloom may well up
 ## at its hall and the wanderer fights it at the clearing's edge).

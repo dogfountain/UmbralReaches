@@ -63,7 +63,7 @@ func _ready() -> void:
 	zone.add_child(braz)
 	var lit_s := _script(LIT_SRC)
 	var fires := {}
-	for n: Array in [["StairFoot", Vector3(-5, 0, -2)], ["Shrine", Vector3(-31, 0, 4)]]:
+	for n: Array in [["StairFoot", Vector3(-5, 0, -2)], ["Shrine", Vector3(-74.0, 0, -24.5)]]:
 		var b := Node3D.new()
 		b.set_script(lit_s)
 		b.name = String(n[0])
@@ -71,7 +71,7 @@ func _ready() -> void:
 		b.global_position = n[1]
 		fires[n[0]] = b
 	var seal_s := _script(SEAL_SRC)
-	for sd: Array in [["henge", Vector3(-70, 5, -20)], ["oss_gallery", Vector3(-60, -7, 150)]]:
+	for sd: Array in [["henge", Vector3(-113.0, 5, -48.5)], ["oss_gallery", Vector3(-97.0, -7, 209.0)]]:
 		var s := Node3D.new()
 		s.set_script(seal_s)
 		s.set("seal_id", String(sd[0]))

@@ -8,9 +8,9 @@ const Kit := preload("res://core/world/realm/south_marches_kit.gd")
 const Data := preload("res://core/world/realm/south_marches_kit_data.gd")
 const Pilot := preload("res://core/world/realm/scale_pilot.gd")
 
-const STAIR_Z := 42.9          ## the west wall (Weirford's face): the bay whose middle is here is the stair bay (the one between the bend
+const STAIR_Z := 59.9          ## the west wall (Weirford's face): the bay whose middle is here is the stair bay (the one between the bend
 const STAIR_TOL := 3.0         ## at z 34 and the gate); the stair comes out from its landing into the town
-const SHED_Z := 87.3           ## and the first bay south of the gate has the lean-to at its foot
+const SHED_Z := 104.3           ## and the first bay south of the gate has the lean-to at its foot
 const SHED_TOL := 4.0
 const STAIR_MIN_LEN := 8.6     ## a stair bay needs room for the landing
 const TOWER_HALF := 4.4        ## a tower takes this much of the line either side of its middle (its footing is 9.4 m)

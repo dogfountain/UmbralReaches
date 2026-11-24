@@ -91,7 +91,7 @@ func _definitions() -> Array[Dictionary]:
 	out.append({"id": "watchman", "role": "watchman", "at": Roles.ring_point(Roles.ROUND, 1.0), "face": 0.0,
 		"look": {"seed": 9121, "sex": "m", "age": "adult", "garment": "coat", "hat": "cap", "hair": "short", "beard": "short", "r": "staff", "l": "lantern",
 			"cloth": Color(0.22, 0.26, 0.3), "cloth2": Color(0.3, 0.3, 0.28), "hair_c": Color(0.3, 0.3, 0.3), "skin": SKIN_A, "leather": Color(0.28, 0.2, 0.12)}})
-	out.append({"id": "mourner", "role": "mourner", "at": Vector2(-55.5, 42.2), "face": 0.0,
+	out.append({"id": "mourner", "role": "mourner", "at": Vector2(-91.5, 51.7), "face": 0.0,
 		"look": {"seed": 9131, "sex": "m", "age": "old", "garment": "robe", "hood": true, "hair": "short", "beard": "long",
 			"cloth": Color(0.2, 0.2, 0.24), "cloth2": Color(0.28, 0.26, 0.26), "hair_c": Color(0.7, 0.7, 0.7), "skin": SKIN_B, "leather": Color(0.26, 0.18, 0.12)}})
 	out.append({"id": "netmender", "role": "netmender", "at": reed, "face": PI * 0.5,

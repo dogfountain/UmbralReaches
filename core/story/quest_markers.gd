@@ -299,7 +299,7 @@ func _last_seen(ids: Array) -> Array:
 
 
 ## Where Saltmarket's fire is (RealmLayout.ZONES "saltmarket"): the shut-out bell is reached through Ardel Wick, who keeps the Spire's coal.
-const SALTMARKET := Vector2(212.0, 92.0)
+const SALTMARKET := Vector2(321.0, 124.5)
 
 
 ## The next of the Founder's bells to go to, as a task id ("" when none is left): the Marches' bell first while it

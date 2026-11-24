@@ -266,7 +266,7 @@ func _collect_and_daily() -> void:
 	var pl: PackedStringArray = qlog.call("progress_lines")
 	ok(pl.size() > 0 and pl[0] == "Bone ash: 3/5", "the count toast (%s)" % [pl])
 	for i in 2:
-		runner.call("note_kill", "crawler", Vector2(50, 50))
+		runner.call("note_kill", "crawler", Vector2(75.0, 58.5))
 	ok(Book.ready("hearth_ash"), "five: back to Fennick")
 	_refresh()
 	ok(markers.call("mark_of", _v("fennick")) == "turnin", "Fennick wears the '?'")
@@ -289,14 +289,14 @@ func _collect_and_daily() -> void:
 func _slay_region() -> void:
 	print("slay")
 	Book.accept("road_clear")
-	runner.call("note_kill", "wretch", Vector2(-30, 62))
+	runner.call("note_kill", "wretch", Vector2(-45.0, 76.5))
 	runner.call("note_kill", "wretch", Vector2(0, -100) + Endgame.O2)
 	ok(int(Book.q("road_clear").get("n", 0)) == 1, "a kill on the Pilgrims' Road counts, one on the summit does not")
 	Book.drop("road_clear")
 	Book.accept("unpaid_toll")
 	Book.advance("unpaid_toll", 2)             # past the trail and the bell-post's signs: the tollmen
-	runner.call("note_kill", "wretch", Vector2(-92, -30))
-	runner.call("note_kill", "tollman", Vector2(-92, -30))    # sheet 193: tollmen count where they stand (thornwood, henge)
+	runner.call("note_kill", "wretch", Vector2(-135.0, -58.5))
+	runner.call("note_kill", "tollman", Vector2(-135.0, -58.5))    # sheet 193: tollmen count where they stand (thornwood, henge)
 	ok(int(Book.q("unpaid_toll").get("n", 0)) == 1, "only tollmen count for the toll")
 	Book.drop("unpaid_toll")
 

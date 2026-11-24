@@ -13,7 +13,7 @@ extends Node
 ## skipped (the log says why); if none is open the test fails: add a fresh candidate rather than loosen the check.
 ## Found by scanning the Realm on a 5 m grid (16 Nov: 72 of 14,560 strips passed), one from each of six clusters,
 ## nearest the hub first.
-const SPOTS: Array[Vector2] = [Vector2(29.0, 94.0), Vector2(79.0, 59.0), Vector2(-116.0, 74.0), Vector2(184.0, 204.0), Vector2(304.0, -1.0), Vector2(204.0, -131.0)]
+const SPOTS: Array[Vector2] = [Vector2(43.5, 124.5), Vector2(118.5, 72.0), Vector2(-174.0, 94.5), Vector2(276.0, 289.5), Vector2(463.25, 10.25), Vector2(311.0, -213.5)]
 const STRIP_W := -6.0                     ## behind the packmate (3 m west of the spot)
 const STRIP_E := 24.0                     ## past the first wanderer (20 m east of the spot)
 const STRIP_HALF := 6.0
