@@ -573,10 +573,10 @@ const DoubledPois := preload("res://core/world/realm/realm_pois_doubled_realm.gd
 const PlacementLog := preload("res://core/world/realm/placement_log.gd")
 ## Two fields of evaporation pans, north and south of the works (east of x 219: the star-fall wonder owns the west flat).
 const PAN_FIELDS := [
-	{"id": "pans_a", "rect": Rect2(335.5, 187.4, 31.0, 14.2), "rows": [190.7, 198.3]},      # a stone channel runs down the gap between the rows (realm_pois_east_works.gd)
-	{"id": "pans_b", "rect": Rect2(335.5, 258.6, 31.0, 13.2), "rows": [261.4, 269.0]},
+	{"id": "pans_a", "rect": Rect2(325.5, 187.4, 31.0, 14.2), "rows": [190.7, 198.3]},      # a stone channel runs down the gap between the rows (realm_pois_east_works.gd)
+	{"id": "pans_b", "rect": Rect2(325.5, 258.6, 31.0, 13.2), "rows": [261.4, 269.0]},
 ]
-const PAN_XS := [338.5, 346.8, 355.1, 363.4]
+const PAN_XS := [328.5, 336.8, 345.1, 353.4]
 
 const BRINE_SHADER := """
 shader_type spatial;
