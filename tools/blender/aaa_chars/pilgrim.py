@@ -15,14 +15,14 @@ TARGETS.update({"nose/nose-hump-incr": 0.8, "nose/nose-point-down": 0.7, "head/h
                 "eyes/l-eye-push1-in": 0.9, "eyes/r-eye-push1-in": 0.9, "neck/neck-trans-forward": 0.8})
 STARVE = 0.65
 SKIN = 1.1
-SKIN_TONE = ((0.10, 0.095, 0.095), (0.26, 0.24, 0.22))
+SKIN_TONE = ((0.075, 0.07, 0.07), (0.2, 0.185, 0.17))
 extra = None
 GLOW = (1.0, 0.72, 0.32)
 BODY_TEX = 2048
 GEAR_TEX = 2048
 CLOTH = ((0.07, 0.06, 0.05), (0.24, 0.21, 0.17))
 HABIT = ((0.075, 0.065, 0.055), (0.25, 0.22, 0.18))
-LINEN = ((0.2, 0.18, 0.15), (0.45, 0.41, 0.34))
+LINEN = ((0.1, 0.09, 0.075), (0.26, 0.235, 0.2))
 MATERIALS = {"Belt": "rope", "Claws": "claw", "Staff": "wood"}
 RATIOS = {"Body": 0.34, "Hood": 0.5, "Robe": 0.55, "Sleeves": 0.45, "Belt": 0.16, "Wraps": 0.35, "Staff": 0.5,
           "Candle": 0.8, "Claws": 0.5, "Eyes": 0.45}
@@ -67,7 +67,9 @@ def gear(K, P):
            pin_band=(-0.04, 0.035), bending=0.4, pin_face=True)
     K.relax_edges(P + "_Hood")
     M.assign(bpy.data.objects[P + "_Hood"], "worn_cloth", CLOTH)
-    sl = [K.sleeve(P + "_Sl" + s, P, s, reach=0.72, slack=0.014, flare=0.07, sag=0.04, seed=i * 3.0) for i, s in enumerate(("l", "r"))]
+    # wide sleeves of thin cloth: simulated, pinned at the shoulder, the cuff fallen and hanging under the forearm
+    sl = [K.sleeve(P + "_Sl" + s, P, s, reach=0.72, slack=0.016, flare=0.05, sag=0.0, seed=i * 3.0, sim=70, pin=0.3,
+                   thickness=0.003) for i, s in enumerate(("l", "r"))]
     for o in sl:
         K.relax_edges(o.name)
     K.join(P + "_Sleeves", sl)
