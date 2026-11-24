@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx, cull_back;
+#include "res://core/weather/surface_cover.gdshaderinc"   // the weather's cover: snow, flood, ash, scorch ... (docs/world_aaa/weather_world.md)
 // The wanderer's hard gear in ONE skinned surface (wanderer_body.gd): leather, stitched straps,
 // iron, wood, wool wraps, the carved staff and the lantern's horn glass. Textures are the layers of
 // one Texture2DArray (WandererTex.GEAR_LAYERS; albedo alpha = roughness, < 0.1 = a carved rune).
@@ -57,4 +58,16 @@ void fragment() {
 	EMISSION = rim_key(ALBEDO, NORMAL, VERTEX, VIEW_MATRIX, MODEL_MATRIX) * (1.0 - METALLIC * 0.6)
 		+ glass_color * g1.y * glass_energy * lantern_glow
 		+ rune_color * rune * rune_energy * creep * (1.0 + rune_boost * 2.5);
+	// ---- the weather's cover on the people (core/weather/surface_cover.gdshaderinc): snow on shoulders and hood, wet cloth, ash ----
+	{
+		vec3 cv_w = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+		vec3 cv_n = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
+		vec3 cv_a = ALBEDO;
+		float cv_r = ROUGHNESS;
+		vec3 cv_e = EMISSION;
+		cover_character(cover_at(cv_w), cv_w, cv_n, 0.4, cv_a, cv_r, cv_e);
+		ALBEDO = cv_a;
+		ROUGHNESS = cv_r;
+		EMISSION = cv_e;
+	}
 }

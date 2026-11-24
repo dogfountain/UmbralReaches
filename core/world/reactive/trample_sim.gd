@@ -13,6 +13,8 @@ const SimShader := preload("res://core/world/reactive/trample_sim.gdshader")
 
 const LEAN_TAU := 4.5          ## s: the push eases off (the grass springs back)
 const FLAT_TAU := 16.0         ## s: the treading lingers a little longer
+const TRAIL_TAU := 240.0       ## s: a trail trodden in snow, ash or mud fills back in (A); a quarter of it while snow is falling
+const WxState := preload("res://core/weather/wx_state.gd")
 
 var seg := PackedVector4Array()
 var prm := PackedVector4Array()
@@ -89,6 +91,7 @@ func tick(dt: float, cam_xz: Vector2) -> void:
 	m.set_shader_parameter("cam_xz", cam_xz)
 	m.set_shader_parameter("keep_lean", exp(-_acc / LEAN_TAU))
 	m.set_shader_parameter("keep_flat", exp(-_acc / FLAT_TAU))
+	m.set_shader_parameter("keep_trail", exp(-_acc / (TRAIL_TAU * lerpf(1.0, 0.25, clampf(WxState.snowfall, 0.0, 1.0)))))
 	m.set_shader_parameter("seg", seg)
 	m.set_shader_parameter("prm", prm)
 	_vp[_flip].render_target_update_mode = SubViewport.UPDATE_ONCE

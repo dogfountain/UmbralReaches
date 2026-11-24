@@ -1,0 +1,99 @@
+extends Node3D
+## WHAT THE WEATHER LEAVES LYING (docs/world_aaa/weather_world.md): the few aftermaths that are objects, not a cover on the ground.
+##   ROCK      volcanic tremors: the stone that fell (weather_play.gd's telegraphed rock) stays where it landed, in its crater of cracks
+##             and dust (the cover map), with grit round it.
+##   SHARDS    starfall: a fallen star leaves a crater of glowing shards (the Star Crater's own Blender model, smaller), the star rime
+##             round it cooling over the night (the cover's glow).
+## In-house Blender models only (art/models/rock_*.glb, props/lore_rubble_*, wonders/star_crater_shards.glb), loaded once behind the
+## loading cover. Pools that never grow: a new one takes the place of the oldest out of sight. Load by path (no class_name).
+
+const RL := preload("res://core/world/realm/realm_land.gd")
+const ROCKS := ["res://art/models/rock_a.glb", "res://art/models/rock_b.glb"]
+const GRIT := ["res://art/models/props/lore_rubble_a_p.glb", "res://art/models/props/lore_rubble_b_p.glb", "res://art/models/props/lore_rubble_c_p.glb"]
+const SHARDS := "res://art/models/wonders/star_crater_shards.glb"
+const MAX_ROCKS := 12
+const MAX_CRATERS := 6
+
+var _scenes := {}
+var _rocks: Array[Node3D] = []
+var _craters: Array[Node3D] = []
+var _rng := RandomNumberGenerator.new()
+var placed := 0                       ## (tests)
+
+
+func _ready() -> void:
+	name = "WeatherLitter"
+	top_level = true
+	_rng.randomize()
+	for p: String in ROCKS + GRIT + [SHARDS]:
+		if ResourceLoader.exists(p):
+			_scenes[p] = load(p)
+
+
+func _make(path: String, size: float) -> Node3D:
+	var ps := _scenes.get(path) as PackedScene
+	if ps == null:
+		return null
+	var n := ps.instantiate() as Node3D
+	if n == null:
+		return null
+	add_child(n)
+	# fit its largest side to `size` metres
+	var box := AABB()
+	var first := true
+	for mi: Node in n.find_children("*", "MeshInstance3D", true, false):
+		var m := mi as MeshInstance3D
+		if m.mesh == null:
+			continue
+		var b := (n.global_transform.affine_inverse() * m.global_transform) * m.mesh.get_aabb()
+		box = b if first else box.merge(b)
+		first = false
+	var big := maxf(box.size.x, maxf(box.size.y, box.size.z))
+	if big > 0.001:
+		n.scale = Vector3.ONE * (size / big)
+	return n
+
+
+## Keep a pool at `cap`: the oldest one that is out of sight (or the oldest) goes.
+func _cull(pool: Array[Node3D], cap: int) -> void:
+	if pool.size() < cap:
+		return
+	var cam := get_viewport().get_camera_3d()
+	var drop := 0
+	if cam != null:
+		for i in pool.size():
+			if pool[i].global_position.distance_to(cam.global_position) > 70.0:
+				drop = i
+				break
+	var g: Variant = pool[drop].get_meta(&"grit", null)
+	if g is Node and is_instance_valid(g):
+		(g as Node).queue_free()
+	pool[drop].queue_free()
+	pool.remove_at(drop)
+
+
+## The rock that fell in a tremor, left where it landed with grit round it.
+func rock(at: Vector3) -> void:
+	_cull(_rocks, MAX_ROCKS)
+	var n := _make(ROCKS[_rng.randi() % ROCKS.size()], _rng.randf_range(0.7, 1.3))
+	if n == null:
+		return
+	var y := RL.height_at(at.x, at.z)
+	n.global_transform = Transform3D(Basis.from_euler(Vector3(_rng.randf_range(-0.4, 0.4), _rng.randf() * TAU, _rng.randf_range(-0.4, 0.4))).scaled(n.scale), Vector3(at.x, y - 0.12, at.z))
+	_rocks.append(n)
+	var g := _make(GRIT[_rng.randi() % GRIT.size()], _rng.randf_range(1.2, 1.8))
+	if g != null:
+		g.global_transform = Transform3D(Basis(Vector3.UP, _rng.randf() * TAU).scaled(g.scale), Vector3(at.x + 0.6, RL.height_at(at.x + 0.6, at.z) - 0.05, at.z))
+		n.set_meta(&"grit", g)
+	placed += 1
+
+
+## A fallen star's crater of shards.
+func crater(at: Vector3) -> void:
+	_cull(_craters, MAX_CRATERS)
+	var n := _make(SHARDS, _rng.randf_range(2.6, 3.6))
+	if n == null:
+		return
+	n.global_transform = Transform3D(Basis(Vector3.UP, _rng.randf() * TAU).scaled(n.scale), Vector3(at.x, RL.height_at(at.x, at.z) - 0.1, at.z))
+	_craters.append(n)
+	placed += 1

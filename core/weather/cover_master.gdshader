@@ -1,0 +1,101 @@
+shader_type spatial;
+render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_burley, specular_schlick_ggx;
+// THE MASTER WORLD MATERIAL WITH THE WEATHER'S COVER (core/weather/cover_materials.gd turns each StandardMaterial3D of the world's props,
+// buildings and models into this, its parameters copied). The same PBR terms as the engine's BaseMaterial3D shader for the features it
+// keeps (albedo colour x texture x vertex colour, roughness and metallic with texture channels, specular, normal map, AO, emission add or
+// multiply, UV1 scale and offset, alpha scissor), then the cover (core/weather/surface_cover.gdshaderinc): snow on what faces up, rain
+// darkening and pooling on flat tops, ash, scorch, frost, dust, and the rest. Characters (cover_mode 1) take the people's version: snow on
+// shoulders and hoods, wet cloth, ash dusting. The converter rewrites the render_mode line, the texture filter and the two defines below.
+// #define COVER_SCISSOR
+// #define COVER_VCOL
+#include "res://core/weather/surface_cover.gdshaderinc"
+
+uniform vec4 albedo : source_color = vec4(1.0);
+uniform sampler2D texture_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform float roughness = 1.0;
+uniform sampler2D texture_roughness : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform vec4 rough_ch = vec4(0.333, 0.333, 0.333, 0.0);
+uniform float metallic = 0.0;
+uniform sampler2D texture_metallic : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform vec4 metallic_ch = vec4(0.333, 0.333, 0.333, 0.0);
+uniform float specular = 0.5;
+uniform bool use_normal = false;
+uniform sampler2D texture_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform float normal_scale = 1.0;
+uniform bool use_ao = false;
+uniform sampler2D texture_ao : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform vec4 ao_ch = vec4(1.0, 0.0, 0.0, 0.0);
+uniform float ao_light_affect = 0.0;
+uniform bool use_emission = false;
+uniform vec4 emission : source_color = vec4(0.0, 0.0, 0.0, 1.0);
+uniform float emission_energy = 1.0;
+uniform sampler2D texture_emission : source_color, hint_default_black, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform bool emission_mul = false;
+uniform vec3 uv1_scale = vec3(1.0);
+uniform vec3 uv1_offset = vec3(0.0);
+uniform float alpha_scissor = 0.5;
+uniform int cover_mode = 0;               // 0 a prop or building, 1 a character (skinned), 2 no cover
+uniform float cover_pool = 0.35;          // how much standing water a flat top of it gathers (0..1)
+
+varying vec3 cv_wp;
+varying vec3 cv_wn;
+
+void vertex() {
+	UV = UV * uv1_scale.xy + uv1_offset.xy;
+	cv_wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	cv_wn = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+}
+
+void fragment() {
+	vec4 a = albedo * texture(texture_albedo, UV);
+	vec3 alb = a.rgb;
+#ifdef COVER_VCOL
+	alb *= COLOR.rgb;
+#endif
+#ifdef COVER_SCISSOR
+	ALPHA = a.a;
+	ALPHA_SCISSOR_THRESHOLD = alpha_scissor;
+#endif
+	float rough = roughness * dot(texture(texture_roughness, UV), rough_ch);
+	float met = metallic * dot(texture(texture_metallic, UV), metallic_ch);
+	vec3 emis = vec3(0.0);
+	if (use_emission) {
+		vec3 et = texture(texture_emission, UV).rgb;
+		emis = (emission_mul ? emission.rgb * et : emission.rgb + et) * emission_energy;
+	}
+	float ao = 1.0;
+	if (use_ao) {
+		ao = dot(texture(texture_ao, UV), ao_ch);
+		AO = ao;
+		AO_LIGHT_AFFECT = ao_light_affect;
+	}
+	float nm_depth = normal_scale;
+	if (cover_mode < 2 && cover_any()) {
+		vec3 gn = normalize(cv_wn) * (FRONT_FACING ? 1.0 : -1.0);
+		Cover c = cover_at(cv_wp);
+		vec3 a0 = alb;
+		vec3 n = gn;
+		if (cover_mode == 1) {
+			cover_character(c, cv_wp, gn, mix(0.3, 1.0, rough) * (1.0 - met), alb, rough, emis);
+		} else {
+			cover_surface(c, cv_wp, gn, use_ao ? (1.0 - ao) * 0.9 : 0.2, (1.0 - met) * mix(0.45, 1.0, rough), cover_pool, alb, rough, met, emis, n);
+		}
+		// where the cover lies (its colour changed the surface) its own normal and smoothness win over the model's normal map
+		float k = clamp(length(alb - a0) * 2.5, 0.0, 1.0);
+		NORMAL = normalize(mix(NORMAL, (VIEW_MATRIX * vec4(n, 0.0)).xyz, k));
+		nm_depth *= 1.0 - k;
+	} else if (cover_mode == 1 && cover_fall.x + cover_fall.y + cover_fall.z > 0.01) {
+		Cover c0;
+		c0.a = vec4(0.0); c0.b = vec4(0.0); c0.c = vec4(0.0); c0.d = vec4(0.0);
+		cover_character(c0, cv_wp, normalize(cv_wn), mix(0.3, 1.0, rough) * (1.0 - met), alb, rough, emis);
+	}
+	if (use_normal) {
+		NORMAL_MAP = texture(texture_normal, UV).rgb;
+		NORMAL_MAP_DEPTH = nm_depth;
+	}
+	ALBEDO = alb;
+	ROUGHNESS = rough;
+	METALLIC = met;
+	SPECULAR = specular;
+	EMISSION = emis;
+}

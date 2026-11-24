@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx, cull_back;
+#include "res://core/weather/surface_cover.gdshaderinc"   // the weather's cover: snow, flood, ash, scorch ... (docs/world_aaa/weather_world.md)
 // Dark wool albedo. Magic in the 1k emission map. Not silver. Not arcane_robe.
 // Hem-only front cover. Never yank upper front verts (that ballooned the chest).
 // Never displace the back panel aft (that trailed the whole coat).
@@ -160,4 +161,16 @@ void fragment() {
 	EMISSION = g * (mag * 1.35 + sparks * 1.6) * glow_energy * pulse * magic_amt
 		+ glyph_color * glyph * glyph_glow * (0.75 + 0.25 * sin(TIME * 1.3 + lpos.x * 9.0))
 		+ rim_color * rim * rim_amt;
+	// ---- the weather's cover on the people (core/weather/surface_cover.gdshaderinc): snow on shoulders and hood, wet cloth, ash ----
+	{
+		vec3 cv_w = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+		vec3 cv_n = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
+		vec3 cv_a = ALBEDO;
+		float cv_r = ROUGHNESS;
+		vec3 cv_e = EMISSION;
+		cover_character(cover_at(cv_w), cv_w, cv_n, 1.0, cv_a, cv_r, cv_e);
+		ALBEDO = cv_a;
+		ROUGHNESS = cv_r;
+		EMISSION = cv_e;
+	}
 }

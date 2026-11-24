@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
+#include "res://core/weather/surface_cover.gdshaderinc"   // the weather's cover: snow, flood, ash, scorch ... (docs/world_aaa/weather_world.md)
 // Realm ground (core/world/realm/realm_land.gd). Biome splat from vertex data:
 //   COLOR  r meadow  g forest loam  b fen mud  a ash      UV  x heath  y crag scree
 //   UV2    x ruin flagstone  y worn path (overlay)
@@ -81,6 +82,9 @@ varying vec4 w_b;
 void vertex() {
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	wnrm = normalize(MODEL_NORMAL_MATRIX * NORMAL);
+	float cv_lift = cover_lift(wpos, wnrm);          // deep snow lifts the ground (High; surface_cover.gdshaderinc)
+	VERTEX.y += cv_lift;
+	wpos.y += cv_lift;
 	w_a = COLOR;
 	w_b = vec4(UV, UV2);
 }
@@ -489,6 +493,19 @@ void fragment() {
 	float fh = fract(sin(dot(fc, vec2(12.9898, 78.233))) * 43758.5453);
 	float glint_k = step(0.982, fh) * (0.5 + 0.5 * sin(TIME * 1.7 + fh * 40.0 + dot(VIEW, vec3(5.0))));
 	EMISSION += vec3(0.5, 0.66, 0.95) * glint_k * frost * 0.35 * flat_k * (1.0 - path);
+	// ---- the weather's cover (core/weather/surface_cover.gdshaderinc: snow, puddles and flood, ash, scorch, frost, dust ... ) ----
+	if (cover_any()) {
+		vec3 cv_a = ALBEDO;
+		float cv_r = ROUGHNESS;
+		float cv_m = 0.0;
+		vec3 cv_e = EMISSION;
+		vec3 cv_n = n_ws;
+		cover_surface(cover_at(wpos), wpos, wnrm, max(damp, (1.0 - ao) * 0.6), 1.0, 1.0, cv_a, cv_r, cv_m, cv_e, cv_n);
+		ALBEDO = cv_a;
+		ROUGHNESS = clamp(cv_r, 0.02, 1.0);
+		EMISSION = cv_e;
+		NORMAL = normalize((VIEW_MATRIX * vec4(cv_n, 0.0)).xyz);
+	}
 }
 
 // The engine's Burley diffuse with a gain on positional lights, and a plain GGX highlight (the ground is rough:

@@ -23,6 +23,7 @@ enum { PLAYER, HORSE, FOE }
 const RADIUS := [1.25, 1.9, 1.0]               ## m: how far a pusher's push reaches
 const LEAN := [0.9, 1.0, 0.8]                  ## how hard (1 = a full lean)
 const FLATTEN := [0.45, 0.8, 0.4]              ## how much it treads the grass down
+const TRAIL := [1.0, 1.0, 0.8]                 ## how deep a trail it presses into snow, ash and mud (the trample field's A)
 const REFRESH := 0.33                          ## s between looks for who is near
 const WIND_EVERY := 0.1
 
@@ -207,7 +208,7 @@ func _slots(dt: float, cp: Vector3) -> void:
 		var near_c := (p.x - cp.x) * (p.x - cp.x) + (p.z - cp.z) * (p.z - cp.z) < 28.0 * 28.0      # (past that the field is not read, and its torus would alias)
 		if i < stamp_n and on_land and near_c:
 			sim.seg[i] = Vector4(last.x, last.z, p.x, p.z)
-			sim.prm[i] = Vector4(RADIUS[k], LEAN[k], FLATTEN[k], 0.0)
+			sim.prm[i] = Vector4(RADIUS[k], LEAN[k], FLATTEN[k], TRAIL[k])
 		elif i < sim.prm.size():
 			sim.prm[i] = Vector4.ZERO
 		# prints
@@ -228,14 +229,20 @@ func _print(i: int, k: int, p: Vector3, dir: Vector2, spd: float) -> void:
 	_side[i] = 1 - _side[i]
 	var s := float(_side[i])
 	var g := 5
+	# the weather's cover under the wanderer (or the horse he rides): snow, ash or mud take a print even over stone, and a puddle splashes
+	var cg := FootprintsScript.cover_ground(WxState.underfoot) if i == 0 else -1
+	if i == 0 and WxState.underfoot == "puddle":
+		var wy := RL.height_at(p.x, p.z) + 0.04
+		rings.add(p.x + randf_range(-0.15, 0.15), p.z + randf_range(-0.15, 0.15), (0.03 + 0.006 * minf(spd, 8.0)) * (1.6 if k == HORSE else 1.0))
+		prints.puff(Vector3(p.x, wy, p.z), 4, (0.22 + 0.03 * minf(spd, 8.0)) * (1.5 if k == HORSE else 1.0), 0.5)
 	if k == HORSE:
 		# a pair of hoofprints a stride, the diagonal pair: left fore with right hind
 		var f := 0.38 * (1.0 if s > 0.5 else -1.0)
-		prints.lay(p + right * 0.26 + fwd * f, yaw, 2, _wet, _frost, 1.1)
-		g = prints.lay(p - right * 0.26 - fwd * f, yaw, 2, _wet, _frost, 1.1)
+		prints.lay(p + right * 0.26 + fwd * f, yaw, 2, _wet, _frost, 1.1, cg)
+		g = prints.lay(p - right * 0.26 - fwd * f, yaw, 2, _wet, _frost, 1.1, cg)
 	else:
 		var off := 0.12 * (1.0 if s > 0.5 else -1.0)
-		g = prints.lay(p + right * off, yaw, 1 if s > 0.5 else 0, _wet, _frost, 1.0 if k == PLAYER else 1.15)
+		g = prints.lay(p + right * off, yaw, 1 if s > 0.5 else 0, _wet, _frost, 1.0 if k == PLAYER else 1.15, cg)
 	var fast := 4.2 if g == 1 else 3.0
 	if k == FOE:
 		fast += 1.0
