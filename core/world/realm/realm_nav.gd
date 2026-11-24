@@ -21,7 +21,7 @@ const AGENT_HEIGHT := 1.8
 const MAX_CLIMB := 0.625                  ## with a 0.5 m cell the ledge filter drops ramps steeper than atan(climb / cell): 0.4 lost every 27 degree stair (the fen and Counting stairs)
 const MAX_SLOPE := 40.0
 const WAIT_MS := 20000                    ## the loading screen never waits longer than this (twice the ground, was 12 s)
-const AREA := AABB(Vector3(-382.0, -60.0, -160.0), Vector3(764.0, 105.0, 570.0))     ## BOUNDS + 12 m (was x -272..272, z -160..252); nothing walks above y 45 (the probe point used to land on a Crowns peak island, which the map took ~27 s to answer for)
+const AREA := AABB(Vector3(-567.0, -60.0, -253.5), Vector3(1134.0, 105.0, 846.0))     ## BOUNDS + 12 m (was x -272..272, z -160..252); nothing walks above y 45 (the probe point used to land on a Crowns peak island, which the map took ~27 s to answer for)
 
 ## Last build's numbers (read by zz/nav_test).
 static var info := {}

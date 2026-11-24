@@ -18,9 +18,9 @@ const LIP := 3.6                    ## the crest the downs rise to before the fa
 const FACE := 15.0                  ## the face's depth (m of z) away from the ways
 const COMBE := 52.0                 ## and where a way goes down it
 const PASSES := [                   ## [xz on the edge, half width, depth (0..1 of the range's rise)]
-	[Vector2(-370.0, 52.0), 46.0, 0.72],     # the road's west end, past the Last Milestone
-	[Vector2(370.0, 60.0), 40.0, 0.78],      # behind the shut East Gate
-	[Vector2(-330.0, 398.0), 36.0, 0.86],    # the Sorrow's gorge out of the Reedmere
+	[Vector2(-545.0, 57.5), 46.0, 0.72],     # the road's west end, past the Last Milestone
+	[Vector2(529.25, 71.25), 40.0, 0.78],      # behind the shut East Gate
+	[Vector2(-495.0, 580.5), 36.0, 0.86],    # the Sorrow's gorge out of the Reedmere
 ]
 
 static var _n_crest: FastNoiseLite
