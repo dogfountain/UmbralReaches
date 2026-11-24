@@ -63,6 +63,16 @@ var _fire_batches := 0                  ## the fires' batches over every kit (Ki
 static func build(host: Node3D, camps: Array) -> void:
 	var cd := new()
 	await cd._run(host, camps)
+	cd._release()
+
+
+## Breaks the reference cycle (the ground lambda captures this object) and lets go of the kits, so the dresser and its 28-odd
+## WonderKits (rng, SurfaceTools, fire QuadMesh) are freed once the build ends, not left to the exit leak list.
+func _release() -> void:
+	_gfn = Callable()
+	_kits.clear()
+	_host = null
+	_space = null
 
 
 func _run(host: Node3D, camps: Array) -> void:
