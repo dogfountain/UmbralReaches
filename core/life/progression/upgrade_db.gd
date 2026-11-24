@@ -145,8 +145,8 @@ const CORES: Array[Dictionary] = [
 ]
 ## Cores lying in the world (the rest are forged).
 const CORE_SPOTS := {
-	"core_cinder": {"at": Vector2(12.0, 4.0), "where": "the Rift's rim, east of the Crossing"},
-	"core_rime": {"at": Vector2(92.0, -8.0), "where": "the Hollow Fen's coldest pool"},
+	"core_cinder": {"at": Vector2(9.5, -13.5), "where": "the Rift's rim, east of the Crossing"},
+	"core_rime": {"at": Vector2(138.0, -28.5), "where": "the Hollow Fen's coldest pool"},
 }
 
 ## Oaths: one of two per tier. Swearing costs ash; forswearing is free but the ash is gone.
@@ -232,14 +232,14 @@ const ELITE_CHARMS := {
 ## Where each charm lies (x, z on the Realm map), and the region named while it is still lost.
 const CHARM_SPOTS := {
 	"charm_candle": {"at": Vector2(-20.6, 46.6), "where": "Hearthward, by Maud's window"},
-	"charm_thread": {"at": Vector2(-42.0, 20.5), "where": "the Shrine of the Lost"},
-	"charm_lampglass": {"at": Vector2(76.0, 8.0), "where": "the Hollow Fen, by the drowned graves"},
-	"charm_bead": {"at": Vector2(85.0, -51.0), "where": "the Barrow Field, by the lay brothers' lodge"},
-	"charm_clapper": {"at": Vector2(-10.5, 6.0), "where": "the Rift's rim, near the Last Bell"},
-	"charm_ring": {"at": Vector2(-96.0, 42.0), "where": "the Thornwood, at the woodcutter's hut"},
-	"charm_hook": {"at": Vector2(58.0, -20.0), "where": "the Hollow Fen, where the ferry rope still hangs"},
-	"charm_rosary": {"at": Vector2(-64.0, 46.0), "where": "the Chapel of the First Kindling"},
-	"charm_jar": {"at": Vector2(-56.0, -36.0), "where": "the Thornwood, below the henge"},
+	"charm_thread": {"at": Vector2(-56.0, 20.0), "where": "the Shrine of the Lost"},
+	"charm_lampglass": {"at": Vector2(114.0, -4.5), "where": "the Hollow Fen, by the drowned graves"},
+	"charm_bead": {"at": Vector2(124.0, -88.5), "where": "the Barrow Field, by the lay brothers' lodge"},
+	"charm_clapper": {"at": Vector2(-13.0, -11.5), "where": "the Rift's rim, near the Last Bell"},
+	"charm_ring": {"at": Vector2(-132.0, 51.5), "where": "the Thornwood, at the woodcutter's hut"},
+	"charm_hook": {"at": Vector2(87.0, -46.5), "where": "the Hollow Fen, where the ferry rope still hangs"},
+	"charm_rosary": {"at": Vector2(-100.0, 55.5), "where": "the Chapel of the First Kindling"},
+	"charm_jar": {"at": Vector2(-99.0, -64.5), "where": "the Thornwood, below the henge"},
 }
 const BASE_SLOTS := 2
 const GearStats := preload("res://core/items/gear_stats.gd")   # gear: the one hook (mods, below)

@@ -28,14 +28,14 @@ const LAMP_SH := preload("res://core/life/wayfarers/wayfarer_lamp.gdshader")
 
 ## Towns: where they live and go indoors. Reedholm's stilt-houses are the Reedmere's place slot.
 const TOWNS := {
-	"Hearthward": Vector2(6.0, 38.0), "Weirford": Vector2(-205.0, 66.0), "Saltmarket": Vector2(212.0, 92.0),
-	"Lastlight": RealmReaches.TOWN_E, "Fallowmere": RealmReaches.TOWN_F, "Reedholm": Vector2(-328.0, 296.0),
+	"Hearthward": Vector2(6.0, 38.0), "Weirford": Vector2(-303.0, 86.5), "Saltmarket": Vector2(321.0, 124.5),
+	"Lastlight": RealmReaches.TOWN_E, "Fallowmere": RealmReaches.TOWN_F, "Reedholm": Vector2(-486.0, 430.5),
 }
 ## How far out a town's edge is (its region's radius; the Far Reaches' towns are smaller).
 const TOWN_EDGE := {"Hearthward": 36.0, "Weirford": 28.0, "Saltmarket": 22.0, "Lastlight": 24.0, "Fallowmere": 22.0, "Reedholm": 16.0}
 ## Homes that are not towns (the fire nearest is home).
-const PLACES := {"Kings' Barrows": Vector2(-318.0, 96.0), "the Cairns": Vector2(300.0, 286.0), "the Siege Lines": Vector2(-214.0, 100.0),
-	"the Southwood": Vector2(150.0, 296.0), "the Long Arches": Vector2(-24.0, 318.0), "the Greyfell": Vector2(-310.0, -66.0)}
+const PLACES := {"Kings' Barrows": Vector2(-477.0, 127.5), "the Cairns": Vector2(450.0, 412.5), "the Siege Lines": Vector2(-317.0, 157.5),
+	"the Southwood": Vector2(225.0, 427.5), "the Long Arches": Vector2(-36.0, 460.5), "the Greyfell": Vector2(-465.0, -115.5)}
 
 const NEAR_ON := 92.0             ## a party's people are made real within this of the camera
 const NEAR_OFF := 108.0           ## and put away past this (their rigs have faded by then)

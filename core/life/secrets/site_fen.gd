@@ -18,14 +18,14 @@ const State := preload("res://core/life/secrets/state.gd")
 const RockKit := preload("res://core/world/realm/rock_kit.gd")
 const WestKit := preload("res://core/world/realm/west_marches_kit.gd")
 
-const BARROW := Vector2(101.6, -45.0)       ## passage mouth is at BARROW.x - 3.8, facing -x
-const CRYPT := Vector2(100.0, 12.0)
-const CRYPT_WADE := [Vector2(86.0, 22.0), Vector2(91.0, 17.0), Vector2(95.0, 12.0)]     ## the wade out to the crypt (the wayside keeps off it)
+const BARROW := Vector2(140.6, -82.5)       ## passage mouth is at BARROW.x - 3.8, facing -x
+const CRYPT := Vector2(150.0, 1.5)
+const CRYPT_WADE := [Vector2(136.0, 11.5), Vector2(141.0, 6.5), Vector2(145.0, 1.5)]     ## the wade out to the crypt (the wayside keeps off it)
 const LAMPS := [["eye", "an eye", 200.0], ["mouth", "a mouth", 128.0], ["heart", "a heart", 56.0], ["hand", "a hand", -16.0], ["crown", "a crown", -88.0]]
 const RITE := ["eye", "mouth", "heart"]
-const POSTERN_TOP := Vector2(35.3, -32.6)
+const POSTERN_TOP := Vector2(51.8, -55.1)
 const POSTERN_DIR := Vector2(8.0, -16.0)
-const CREST := [Vector2(31.0, 1.4), Vector2(32.0, -3.0), Vector2(33.4, -8.0), Vector2(34.6, -12.4), Vector2(35.0, -16.0), Vector2(35.0, -24.0), Vector2(35.1, -29.0)]
+const CREST := [Vector2(47.5, -21.1), Vector2(48.5, -25.5), Vector2(49.9, -30.5), Vector2(51.1, -34.9), Vector2(51.5, -38.5), Vector2(51.5, -46.5), Vector2(51.6, -51.5)]
 
 static var lit := {}
 
@@ -167,7 +167,7 @@ static func _barrow(root: Node, parent: Node3D, sp: PhysicsDirectSpaceState3D) -
 	State.elite({"id": "barrow_warden", "kind": "ossuant", "title": "The Barrow-Warden", "at": Vector3(x0 - 6.0, g + 0.3, z),
 		"when": func() -> bool: return State.has("solved", "bells")})
 	State.register({"id": "barrow", "name": "The Upturned Barrow", "at": Vector3(x0, g, z), "r": 7.0, "node": node, "sync": sync,
-		"route": {"from": Vector3(78.0, 0.0, -42.0), "pts": _v3([Vector2(84, -42), Vector2(92, -45), Vector2(x0 - 3.0, z), Vector2(x0 + 0.6, z), Vector2(x1 + 0.4, z)])},
+		"route": {"from": Vector3(117.0, 0.0, -79.5), "pts": _v3([Vector2(123.0, -79.5), Vector2(131.0, -82.5), Vector2(x0 - 3.0, z), Vector2(x0 + 0.6, z), Vector2(x1 + 0.4, z)])},
 		"goal": Vector3(x1 + 0.4, g, z), "door": door_body})
 
 
@@ -318,7 +318,7 @@ static func _crypt(root: Node, parent: Node3D, sp: PhysicsDirectSpaceState3D) ->
 	State.elite({"id": "the_weighted", "kind": "husk", "title": "The Weighted", "at": Vector3(c.x - 8.0, gb + 0.2, c.z + 3.0),
 		"when": func() -> bool: return State.has("solved", "rite")})
 	State.register({"id": "crypt", "name": "Corvin's Drowned Crypt", "at": c, "r": 9.0, "node": node, "sync": sync, "lamps": lamps,
-		"route": {"from": Vector3(86.0, 0.0, 22.0), "pts": _v3([Vector2(91, 17), Vector2(c.x - 5.0, c.z), Vector2(c.x - 3.4, c.z), Vector2(c.x - hx - 0.6, c.z)])},
+		"route": {"from": Vector3(136.0, 0.0, 11.5), "pts": _v3([Vector2(141.0, 6.5), Vector2(c.x - 5.0, c.z), Vector2(c.x - 3.4, c.z), Vector2(c.x - hx - 0.6, c.z)])},
 		"goal": Vector3(c.x - hx - 0.6, fy, c.z), "inside": Vector3(c.x + 0.4, fy, c.z), "door": grate_body})
 
 
@@ -450,7 +450,7 @@ static func _postern(root: Node, parent: Node3D, sp: PhysicsDirectSpaceState3D) 
 	var slabs := Kit.causeway(sp, k, node, line, 1.9, 3)
 	# the ridge's south nose: a cut stair from the causeway's first flag down to the rift rim
 	var nose_top: Vector2 = CREST[3]
-	Kit.stair_down(sp, k, Vector3(nose_top.x, Kit.causeway_start(slabs), nose_top.y), Vector2(31.2, 0.8) - nose_top, 0.5, 1.6)
+	Kit.stair_down(sp, k, Vector3(nose_top.x, Kit.causeway_start(slabs), nose_top.y), Vector2(47.7, -21.7) - nose_top, 0.5, 1.6)
 	# cairns along the crest walk, and a marker at its foot by the rift rim
 	for i in range(1, CREST.size() - 1, 2):
 		var cp: Vector2 = CREST[i] + Vector2(2.4, 0.0)
