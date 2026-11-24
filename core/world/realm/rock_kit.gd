@@ -26,14 +26,12 @@ extends RefCounted
 ## ArrayMesh (shared buffers, instancing-friendly). For scatter use a few sizes and vary yaw and scale per instance.
 ## Budgets (LOD0): scatter stones 260-440 tris, boulders 1.8-3.8k, slabs 1.2-3.4k, cliff modules 7.5-11.5k, cairns ~1.5k.
 
-const SELF := "res://core/world/realm/rock_kit.gd"
 const SHADER := preload("res://core/world/realm/rock_kit.gdshader")
 const BAKED := preload("res://core/world/realm/rock_baked.gdshader")
 const LIB := "res://art/models/rocks/"
 const TILES := "res://art/textures/rocks/"
 const STYLES := ["granite", "basalt", "mossy", "ash", "chalk"]
 const FAMILIES := ["stones", "boulders", "slabs", "cliffs", "basalt", "cairns"]
-const VARIANTS := 16
 const T := "res://art/textures/"
 const STONE_MAX := 1.0          ## a boulder request no extent of which reaches this is a scatter stone
 
