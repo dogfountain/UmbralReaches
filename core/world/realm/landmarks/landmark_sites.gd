@@ -132,6 +132,30 @@ static func landmark_shape(x: float, z: float, h: float) -> float:
 	return h
 
 
+## The Sorrow's new head: RIVER_HEAD from the pool down to where the old river began (sp of its first point, (-318, -100.5)).
+## The stretched land (land_q) knows only the old river, so RealmLayout._land carves this stretch, floods it and masks it.
+const HEAD_JOIN := Vector2(-318.0, -100.5)
+const HEAD_HALF_W := 4.5                      ## half the spread river's width (RealmLayout.RIVER.w 9)
+const HEAD_BANK := 6.0                        ## m the banks ease back to the land over
+
+static func head_dist(p: Vector2) -> float:
+	var d := INF
+	var pts: Array = RIVER_HEAD + [HEAD_JOIN]
+	for i in pts.size() - 1:
+		d = minf(d, _seg_dist(p, pts[i], pts[i + 1]))
+	return d
+
+
+## The head's bed under `h` (final shape): the channel cut to the river's bed (RIVER_L0 - RIVER_DEPTH), its banks eased.
+static func head_shape(x: float, z: float, h: float) -> float:
+	var d := head_dist(Vector2(x, z))
+	if d > HEAD_HALF_W + HEAD_BANK:
+		return h
+	var bed := RealmLayout.RIVER_L0 - RealmLayout.RIVER_DEPTH
+	var w := 1.0 - smoothstep(HEAD_HALF_W, HEAD_HALF_W + HEAD_BANK, d)
+	return minf(h, lerpf(h, bed, w))
+
+
 # --- the sites and the sightlines -----------------------------------------------------------------------------
 
 ## A landmark's WorldLanes sites and its sightlines, before the flora (`which`: "fall", "tower" or "arch"). Each builder calls

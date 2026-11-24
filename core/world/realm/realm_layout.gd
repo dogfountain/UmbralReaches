@@ -116,6 +116,17 @@ static func _land(kind: int, x: float, z: float, h: float, river: bool) -> float
 			v = vl if w >= 0.5 else v
 		else:
 			v = lerpf(v, vl, w)
+	# the signature landmarks (docs/world_aaa/landmarks.md): the Falling Mountain, its pool and the Sorrow's new head down to the
+	# old one, the Drowned Tower's isle, the Moonbridge's crest; local shapes in real coordinates, nothing beyond their discs
+	match kind:
+		3:
+			v = LandmarkSites.head_shape(x, z, LandmarkSites.landmark_shape(x, z, v))
+		4:
+			if LandmarkSites.head_dist(p) < LandmarkSites.HEAD_HALF_W + 2.0:
+				v = maxf(v, 1.0 - smoothstep(LandmarkSites.HEAD_HALF_W - 1.0, LandmarkSites.HEAD_HALF_W + 2.0, LandmarkSites.head_dist(p)))
+		5:
+			if LandmarkSites.head_dist(p) < LandmarkSites.HEAD_HALF_W + 16.0 or p.distance_to(LandmarkSites.POOL_C) < 14.0:
+				v = RIVER_L0 if is_nan(v) else maxf(v, RIVER_L0)
 	return v
 
 
@@ -280,12 +291,13 @@ const REGIONS := [
 	{"id": "well", "name": "The Well of Echoes", "c": Vector2(108.0, 289.5), "r": 30.0, "biome": "crag", "tier": 2,
 		"purpose": "an open sinkhole about 40 m across and 24 m deep, a waterfall into it, a ledge path down to a pool and a cave",
 		"lore": "Drop a stone and count. Nobody has ever counted to the end of the echoes."},
-] + RealmReaches.REGIONS
+] + RealmReaches.REGIONS + LandmarkSites.REGIONS     # (the signature landmarks: docs/world_aaa/landmarks.md)
 
 ## the Sorrow (West Marches): the river's centreline from the Crowns to the south edge, with the
 ## bed's half width. RealmLand carves the channel and the water stands in it in stepped reaches (the
 ## weir at Weirford is one step); the road crosses on a bridge at the weir. The Foundation agent owns it.
-const RIVER := {"w": 9.0, "pts": [Vector2(-318.0, -100.5), Vector2(-312.0, -76.5), Vector2(-306.0, -61.5),
+const RIVER := {"w": 9.0, "pts": LandmarkSites.RIVER_HEAD + [Vector2(-318.0, -100.5), Vector2(-312.0, -76.5),       # (24 Nov: the Sorrow falls from the Falling Mountain: its head runs down from the plunge pool)
+	 Vector2(-306.0, -61.5),
 	Vector2(-321.0, -1.5), Vector2(-306.0, 66.5), Vector2(-303.0, 80.5), Vector2(-320.0, 104.5), Vector2(-343.0, 167.5), Vector2(-353.0, 197.5),
 	Vector2(-381.0, 253.5), Vector2(-381.0, 343.5)] + RealmReaches.RIVER_ON}
 ## It rises from a spring west of weir_track's end, keeps west of every slot, crosses the road once at Weirford
@@ -414,6 +426,14 @@ const SLOTS := {
 	"greyfell": RealmReaches.SLOTS.greyfell, "lanternwood": RealmReaches.SLOTS.lanternwood, "kingsbarrows": RealmReaches.SLOTS.kingsbarrows,
 	"reedmere": RealmReaches.SLOTS.reedmere, "fallow": RealmReaches.SLOTS.fallow, "arches": RealmReaches.SLOTS.arches, "southwood": RealmReaches.SLOTS.southwood,
 	"bellfall": RealmReaches.SLOTS.bellfall, "lastlight": RealmReaches.SLOTS.lastlight, "nave": RealmReaches.SLOTS.nave, "cairns": RealmReaches.SLOTS.cairns,
+	# --- the signature landmarks (docs/world_aaa/landmarks.md; LandmarkSites, which builds them) ---
+	"fallmtn": [
+		{"kind": "poi", "at": Vector2(-350.0, -152.0), "note": "the plunge pool: the fall, the hermit's camp on its west bank, the ledge path's foot"},
+		{"kind": "poi", "at": Vector2(-358.0, -190.0), "note": "the lookout cave behind the fall (shrine, chest), 33 m up"}],
+	"drowned_tower": [
+		{"kind": "poi_wet", "at": Vector2(322.0, -2.0), "note": "the Drowned Tower on its island: the door, the spiral stair, the lit room"}],
+	"moonbridge": [
+		{"kind": "poi", "at": Vector2(0.0, 326.0), "note": "the Moonbridge's foot: the ring of standing stones under the arch, the stair up its back"}],
 }
 
 ## The walked network: polylines (xz) with a half width. RealmLand carves/levels them and keeps
