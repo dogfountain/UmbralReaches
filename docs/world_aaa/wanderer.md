@@ -173,3 +173,10 @@ make the skirt follow the legs and the cloak the chest), or to size the capsules
 
   Stock engine colliders on the earlier model: robe 564/74, 1516/108, 2130/116; cloak 1215/41, 3720/65, 5385/59. ClothSprings has no other user on this branch
   (wanderer_clips.gd only); its API is unchanged (`attach(skeleton)`), so any other model's chains get the same smoother response.
+
+Images of the third pass (docs/world_aaa/wanderer/, in-game, captured through tools/run_capture.sh): `new_rest_front.png`, `new_rest_q34.png`, `new_rest_side.png`,
+`new_rest_back.png` (night rig, no clip: the model's own rest, staff upright in the right fist), `new_face_lantern_night.png` (moon almost off, the lantern's
+warm light the only key), `new_close_face.png`, `new_hand_right_staff.png`, `new_hand_left_lantern.png`, `new_walk_front_sheet.png`,
+`new_run_side_sheet.png`, `new_clips_q34_sheet.png` (the shared "soldier" clips carry the staff on the shoulder: they key the hands, not this rest).
+The Blender range-of-motion sheet of pass 2 was removed (it showed the old frame); not re-rendered in this pass.
+Soft collision stats on the final model (`--nocap --only=run`): deepest penetration 0.10 m, push applied up to 0.05 m; 0.2 ms per update.

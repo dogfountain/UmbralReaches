@@ -22,6 +22,7 @@ var view := "side"
 var hz := 60
 var arch := &"soldier"
 var cloth := true
+var rest := false                    ## --rest: no clip, the model's own rest pose (the turntable and the night close-up)
 var fam := "lantern"                  ## the cloth family the --lv experiment applies to (robe, cloak, hood, sleeveL, belt, lantern, all)
 var nocap := false                   ## --nocap: stats only (works headless), no screenshots
 var lv := ""                         ## lantern chain experiment: nocol, stiff=x, drag=x, grav=x, rad=x (comma separated)
@@ -58,6 +59,8 @@ func _ready() -> void:
 			fam = a.trim_prefix("--fam=")
 		elif a.begins_with("--lv="):
 			lv = a.trim_prefix("--lv=")
+		elif a == "--rest":
+			rest = true
 		elif a == "--nocap":
 			nocap = true
 		elif a == "--nocloth":
@@ -106,7 +109,7 @@ func _ready() -> void:
 	var lamp := OmniLight3D.new()
 	lamp.name = "Lamp"
 	lamp.light_color = Color(1.0, 0.62, 0.3)
-	lamp.light_energy = 26.0 if view == "lantern" else 0.0
+	lamp.light_energy = 3.5 if view == "lantern" else 0.0
 	lamp.omni_range = 4.5
 	lamp.shadow_enabled = true
 	add_child(lamp)
@@ -230,7 +233,9 @@ func _begin(i: int) -> void:
 	var s: Array = seq[i]
 	row_files.append([])
 	var nm := StringName(s[0])
-	if clips.has(nm):
+	if rest:
+		pass
+	elif clips.has(nm):
 		ap.play(nm, float(s[3]))
 	else:
 		print("WASTATS missing clip ", nm)
