@@ -56,7 +56,8 @@ func _run(root: Node) -> void:
 	FallWater.build(host, xf)
 	# a pale cold glow over the place for the road: the white thread is the brightest cold thing in the west
 	k.beacon(xf * Vector3(0.0, 30.0, -20.0), Color(0.55, 0.86, 1.0), 0.9, 40.0, 470.0)
-	_cave(k, xf)
+	if LM.has_model("falling_mountain.glb"):      # the cave is 33 m up in the model: no shrine, chest or candle until it is authored
+		_cave(k, xf)
 	_camp(k, xf)
 	k.commit(0.0)
 	print("WONDER falling_mountain: pool %s, lip %s" % [LandmarkSites.POOL_C, xf * FallWater.STAGE1[0]])

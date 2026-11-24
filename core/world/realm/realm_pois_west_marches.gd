@@ -131,7 +131,7 @@ static func reserve(root: Node) -> void:
 		spots["bld_" + id] = {"at": Vector3(d.at.x, lo, d.at.y), "yaw": float(d.yaw), "rect": rc}
 		WorldLanes.register_site("r37w_" + id, rc, lo + 0.05, lo)
 	var bk := Pilot.BRIDGE if Pilot.on() else Vector3.ONE
-	WorldLanes.register_lane("r37w_bridge", [Vector2(-208.0 - 16.0 * bk.x, 65.6), Vector2(-208.0 + 18.0 * bk.x, 65.6)], 3.4 * bk.z)
+	WorldLanes.register_lane("r37w_bridge", [Vector2(Pilot.BRIDGE_C.x - 16.0 * bk.x, Pilot.BRIDGE_C.y), Vector2(Pilot.BRIDGE_C.x + 18.0 * bk.x, Pilot.BRIDGE_C.y)], 3.4 * bk.z)
 	WorldLanes.register_lane("r37w_weir", [Vector2(-313.0, 78.5), Vector2(-297.0, 78.5)], 3.0)
 	Flora.tree_clear.append([Vector2(-298.0, 86.5), 30.0])
 	Hier.reserve(space)
@@ -481,28 +481,28 @@ static func _clutter(k: OssKit, pm: PropModels, base: Vector3, yaw: float, rng: 
 
 static func _bridge(host: Node3D, space: PhysicsDirectSpaceState3D) -> void:
 	var bk := Pilot.BRIDGE if Pilot.on() else Vector3.ONE        # the scale pilot: a longer, much wider deck
-	var xe := -208.0 + 14.0 * bk.x
-	var xw := -208.0 - 14.0 * bk.x
-	var ge := _g(space, xe, 65.6)
-	var gw := _g(space, xw, 65.6)
+	var xe := Pilot.BRIDGE_C.x + 14.0 * bk.x
+	var xw := Pilot.BRIDGE_C.x - 14.0 * bk.x
+	var ge := _g(space, xe, Pilot.BRIDGE_C.y)
+	var gw := _g(space, xw, Pilot.BRIDGE_C.y)
 	var y := maxf(ge, gw) - 0.05
-	var br := Kit.place(host, "r37_bridge.glb", Transform3D(Basis(Vector3.UP, 0.0), Vector3(-208.0, y, 65.6)), {"scale": bk})
+	var br := Kit.place(host, "r37_bridge.glb", Transform3D(Basis(Vector3.UP, 0.0), Vector3(Pilot.BRIDGE_C.x, y, Pilot.BRIDGE_C.y)), {"scale": bk})
 	if br:
 		FarDetail.register(br, FarDetail.hull(AABB(Vector3(-14.0, -2.0, -2.2), Vector3(28.0, 3.0, 4.4)), 0.0, Color(0.16, 0.15, 0.14)), Transform3D.IDENTITY, 110.0 * bk.z)
-	deck_rect = Rect2(Vector2(xw, 65.6 - 1.3 * bk.z), Vector2(28.0 * bk.x, 2.6 * bk.z))
+	deck_rect = Rect2(Vector2(xw, Pilot.BRIDGE_C.y - 1.3 * bk.z), Vector2(28.0 * bk.x, 2.6 * bk.z))
 	deck_y = y
 	_abutment(host, space, y, bk)
-	host.set_meta("approach", Vector3(xe, ge, 65.6))
-	var lp := Vector3(xe - 1.5, y + 1.0, 65.6 - 2.0 * bk.z)
+	host.set_meta("approach", Vector3(xe, ge, Pilot.BRIDGE_C.y))
+	var lp := Vector3(xe - 1.5, y + 1.0, Pilot.BRIDGE_C.y - 2.0 * bk.z)
 	_lore(host, "r37w_bridge", lp, lp)
 
 
 ## The deck stands half a metre over the west bank: a stone approach ramp from its end down to the ground
 ## (a tilted slab, its far end buried), so the Watch's road does not drop off the bridge.
 static func _abutment(host: Node3D, space: PhysicsDirectSpaceState3D, y: float, bk := Vector3.ONE) -> void:
-	var xa := -208.0 - 13.8 * bk.x
+	var xa := Pilot.BRIDGE_C.x - 13.8 * bk.x
 	var xb := xa - 4.6 * bk.x
-	var yb := _g(space, xb, 65.6)
+	var yb := _g(space, xb, Pilot.BRIDGE_C.y)
 	var dir := Vector2(xb - xa, yb - y)
 	var len := dir.length()
 	var ang := atan2(dir.y, dir.x)
@@ -512,7 +512,7 @@ static func _abutment(host: Node3D, space: PhysicsDirectSpaceState3D, y: float, 
 	var run := len + 1.0
 	var c2 := Vector2(xa, y) + u * (run * 0.5 - 0.3) - up * (thick * 0.5)
 	var k := _kit()
-	k.box("stone", Vector3(c2.x, c2.y, 65.6), Vector3(run, thick, 2.2 * bk.z), Basis(Vector3.BACK, ang), true, 0.85)
+	k.box("stone", Vector3(c2.x, c2.y, Pilot.BRIDGE_C.y), Vector3(run, thick, 2.2 * bk.z), Basis(Vector3.BACK, ang), true, 0.85)
 	k.commit(host, "BridgeApproach")
 
 

@@ -85,6 +85,8 @@ static func _frames() -> Array:
 		return _fr
 	var eg_old := Vector2(310.0, -60.0)                   # the endgame's middle (the rift, the threshold, the crossing, the summit)
 	_fr = [
+		# the endgame first: a later frame wins where frames overlap, and the endgame's wide frame covered the old Spire's bluff
+		[eg_old, eg_old + (Endgame.O2 - ENDGAME_OLD_O2), 112.0, 24.0],             # the endgame, moved whole with Endgame.O
 		[PIVOT, PIVOT, 40.0, 26.0],                         # Hearthward's ground as it was (its basin; placement's own frame is 30 m)
 		[Vector2(72.0, 204.0), Vector2.INF, 34.0, 18.0],    # the Well of Echoes: its rim, descent and slabs fit its sinkhole
 		[Vector2(-206.0, 148.0), Vector2.INF, 54.0, 16.0],  # the siege lines round the fallen Hierarch (banks, ditches, palisade)
@@ -93,7 +95,6 @@ static func _frames() -> Array:
 		[Vector2(214.0, -132.0), Vector2.INF, 50.0, 16.0],  # the Anchorhold's terrace cut into the Crowns
 		[Vector2(242.0, 6.0), Vector2.INF, 22.0, 14.0],     # the Lamplighters' Spire's bluff
 		[Vector2(-9.0, 169.0) , Vector2(-9.0, 169.0) + oss_delta(), 72.0, 16.0],   # the Ossuary's pit and lips (moves with its frame)
-		[eg_old, eg_old + (Endgame.O2 - ENDGAME_OLD_O2), 112.0, 24.0],             # the endgame, moved whole with Endgame.O
 		# the towns the sweep moved rigidly (docs/world_aaa/spread_log.md): their buildings stand on their own old ground
 		[Vector2(-196.0, 74.0), Vector2(-294.0, 94.5), 55.0, 16.0],       # Weirford (its weir, bridge and mill on the Sorrow)
 		[Vector2(218.0, 98.0), Vector2(327.0, 130.5), 28.0, 12.0],        # the Saltmarket hamlet
@@ -118,19 +119,33 @@ static func _land(kind: int, x: float, z: float, h: float, river: bool) -> float
 	var p := Vector2(x, z)
 	var q := unsp2(p)
 	var v := _land_q(kind, q, h, river)
-	for f: Array in _frames():
+	# the frames over p, eased in shallowest first so the one p stands deepest in (its distance over its reach) is laid last and
+	# wins: the Spire inside the endgame's wide frame, the Salt-Works beside the Star Crater (most points: none; a few: two)
+	var fs := _frames()
+	var i1 := -1
+	var k1 := 0.0
+	var rest = null                                   # [key, index] past the first hit, made only where frames overlap
+	for i in fs.size():
+		var f: Array = fs[i]
 		var d := p.distance_to(f[1])
-		var r: float = f[2]
-		var b: float = f[3]
-		if d >= r + b:
+		if d >= float(f[2]) + float(f[3]):
 			continue
-		var w := 1.0 - smoothstep(r, r + b, d)
-		var ql: Vector2 = (f[0] as Vector2) + (p - (f[1] as Vector2))
-		var vl := _land_q(kind, ql, h, river)
-		if is_nan(v) or is_nan(vl):
-			v = vl if w >= 0.5 else v
+		var k := d / (float(f[2]) + float(f[3]))
+		if i1 < 0:
+			i1 = i
+			k1 = k
 		else:
-			v = lerpf(v, vl, w)
+			if rest == null:
+				rest = [[k1, i1]]
+			rest.append([k, i])
+	if i1 < 0:
+		pass
+	elif rest == null:
+		v = _land_frame(kind, fs[i1], p, v, h, river)
+	else:
+		rest.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) > float(b[0]))
+		for e: Array in rest:
+			v = _land_frame(kind, fs[int(e[1])], p, v, h, river)
 	# the signature landmarks (docs/world_aaa/landmarks.md): the Falling Mountain, its pool and the Sorrow's new head down to the
 	# old one, the Drowned Tower's isle, the Moonbridge's crest; local shapes in real coordinates, nothing beyond their discs
 	match kind:
@@ -143,6 +158,16 @@ static func _land(kind: int, x: float, z: float, h: float, river: bool) -> float
 			if LandmarkSites.head_dist(p) < LandmarkSites.HEAD_HALF_W + 16.0 or p.distance_to(LandmarkSites.POOL_C) < 14.0:
 				v = RIVER_L0 if is_nan(v) else maxf(v, RIVER_L0)
 	return v
+
+
+## One frame's own ground eased into v at p: inside its radius it is the old ground round the old centre, over the blend a lerp.
+static func _land_frame(kind: int, f: Array, p: Vector2, v: float, h: float, river: bool) -> float:
+	var r: float = f[2]
+	var w := 1.0 - smoothstep(r, r + float(f[3]), p.distance_to(f[1]))
+	var vl := _land_q(kind, (f[0] as Vector2) + (p - (f[1] as Vector2)), h, river)
+	if is_nan(v) or is_nan(vl):
+		return vl if w >= 0.5 else v
+	return lerpf(v, vl, w)
 
 
 static func _land_q(kind: int, q: Vector2, h: float, river: bool) -> float:

@@ -67,10 +67,11 @@ func _run(root: Node) -> void:
 	var rite := Inscription.make("mb_ring")
 	rite.position = ring + Vector3(0.0, 1.0, 0.0)
 	host.add_child(rite)
-	var tab := Inscription.make("mb_crest")
-	tab.position = xf * CREST_TOP
-	host.add_child(tab)
-	k.chest("moonbridge_crest_chest", "iron", xf * CHEST, PI, {"grave_ash": 20, "grave_iron": 3, "relic_fragment": 1})
+	if LM.has_model("moonbridge.glb"):            # the crest's tablet and find stand on the arch: none until it is authored
+		var tab := Inscription.make("mb_crest")
+		tab.position = xf * CREST_TOP
+		host.add_child(tab)
+		k.chest("moonbridge_crest_chest", "iron", xf * CHEST, PI, {"grave_ash": 20, "grave_iron": 3, "relic_fragment": 1})
 	k.commit(0.0)
 	print("WONDER moonbridge: arch %s, ring %s, beam %.1f m" % [base, ring, drop])
 

@@ -35,7 +35,7 @@ const QUESTS := {
 					{"key": "mid", "at": Vector2(493.25, 110.25), "name": "a worn rope-sling", "text": "A rope-sling of tarred hemp laid across a stone, the wear in it deep on one side. A left-handed ringer, strong. Cut under: FOUR. His hand is on the stone beside it, and the soot has run, as if the hand was lifted and put back."},
 					{"key": "high", "at": Vector2(490.25, 118.25), "prop": "mark", "name": "the largest hand", "text": "The largest hand, the fingers spread. ONE. The highest rope, the one that was never rung from the bottom of the Stair. His is the only hand on the cairn with nothing cut beside it. He did not think he would be asked."},
 				]},
-			{"kind": "slay", "of": 1, "rares": ["cracked_tollman"], "at": Vector2(527.0, 153.5), "label": "The Cracked Tollman",
+			{"kind": "slay", "of": 1, "rares": ["cracked_tollman"], "at": Vector2(519.0, 150.5), "label": "The Cracked Tollman",
 				"text": "Put down the Cracked Tollman, who rings the Ringers back to their rope, on the crater's south rim"},
 			{"kind": "place", "text": "Decide the candle at the step of the Drowned Nave's west door, down nave_track: set it, or put it out"},
 			{"kind": "turnin", "who": "maudlin", "text": "Tell Sister Maudlin what answered at the Nave"},

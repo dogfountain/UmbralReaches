@@ -61,7 +61,8 @@ func _run(root: Node) -> void:
 	LM.place(host, "drowned_tower", xf, 240.0)
 	_causeway(host)
 	_light(host, xf)
-	_inside(k, xf)
+	if LM.has_model("drowned_tower.glb"):         # the stair page, the table and the chest stand in the tower: none until it is authored
+		_inside(k, xf)
 	_water(host, xf)
 	k.commit(0.0)
 	print("WONDER drowned_tower: island %s, window %s" % [LandmarkSites.ISLE, xf * WINDOW])

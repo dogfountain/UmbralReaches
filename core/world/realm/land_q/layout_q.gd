@@ -11,7 +11,7 @@ extends RefCounted
 ## terrain mesh (adding detail noise, path carving and site stamps); everyone else asks
 ## `RealmLayoutQ.ground(space, x, z)` once the terrain exists, or `macro_height()` before it does.
 
-const PathIndex := preload("res://core/world/realm/path_index.gd")
+const PathIndex := preload("res://core/world/realm/land_q/path_index_q.gd")
 
 ## doubled again (docs/r37_expansion.md), then again (docs/far_reaches.md: the Far Reaches round the Marches,
 ## RealmReaches). The old Realm (x -155..155, z -150..175) is OLD_BOUNDS; the Marches' RealmReachesQ.MARCH_BOUNDS.
