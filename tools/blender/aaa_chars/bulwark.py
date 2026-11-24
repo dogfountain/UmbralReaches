@@ -28,8 +28,8 @@ GEAR_TEX = 2048
 IRON = ((0.05, 0.05, 0.055), (0.24, 0.23, 0.22))
 TABARD = ((0.06, 0.035, 0.03), (0.22, 0.12, 0.08))
 TREWS = ((0.035, 0.032, 0.03), (0.13, 0.115, 0.1))
-MATERIALS = {"Belt": "leather", "Claws": "claw", "Cudgel": "wood"}
-RATIOS = {"Body": 0.26, "Trews": 0.5, "Boots": 0.45, "Sabatons": 0.7, "Helm": 0.3, "Armour": 0.7, "Tabard": 0.5, "Belt": 0.5, "Cudgel": 0.6, "Shield": 1.0,
+MATERIALS = {"Belt": "leather", "Claws": "claw"}
+RATIOS = {"Body": 0.26, "Trews": 0.45, "Boots": 0.4, "Helm": 0.3, "Armour": 0.55, "Rims": 0.35, "Tabard": 0.5, "Belt": 0.5, "Cudgel": 0.6, "Shield": 1.0,
           "Eyes": 0.45}
 NODE_NAMES = {"Shield": "Kin_shield_hand_l"}
 # the review turntable stands it in its guard (the soldier clips' idle, the left fist closed on the shield's grip): at rest
@@ -96,9 +96,15 @@ def gear(K, P):
                                   keep=lambda c, k=kn: c.y < k.y + 0.01 and c.z < k.z - 0.03))
         parts.append(K.hard_plate(P + "_Kn%s" % sd, P, kn + Vector((0, -0.05, 0.01)), 0.075, offset=0.022, thickness=0.01, smooth=10,
                                   falloff=2.5, keep=lambda c, k=kn: c.y < k.y - 0.01))
+    rims = []
     for o in parts:
         K.relax_edges(o.name, passes=14, factor=0.6)
+        # every plate and lame reads as forged plate: a rolled rim along its edges and rivets set in from it
+        rims.append(K.rolled_edge(o.name + "_Rim", o, r=0.0035, rivet_every=0.05 if "Cuirass" in o.name else 0.04))
     arm_o = K.join(P + "_Armour", parts + [bpy.data.objects[P + "_Crest"]])
+    rim_o = K.join(P + "_Rims", rims)            # its own part: no subdivision on rims and rivets (the bake's memory)
+    rim_o.data.materials.clear()
+    rim_o.data.materials.append(M.make("forged", IRON))
     for m in list(arm_o.modifiers):
         arm_o.modifiers.remove(m)
     so = arm_o.modifiers.new("solid", "SOLIDIFY")
@@ -123,16 +129,7 @@ def gear(K, P):
                    thickness=0.004) for s in ("l", "r")]
     K.join(P + "_Trews", tr)
     M.assign(bpy.data.objects[P + "_Trews"], "worn_cloth", TREWS)
-    boots, sab = [], []
-    for sd in ("l", "r"):
-        an, f1 = J[sd + "-ankle"], J[sd + "-foot-1"]
-        fc = (an + f1) / 2
-        boots.append(_boot(K, P, sd))
-        f2 = J[sd + "-foot-2"]
-        sab.append(K.hard_plate(P + "_Sa" + sd, P, (f1 + f2) / 2 + Vector((0, -0.01, 0.02)), 0.15, offset=0.028, thickness=0.007, smooth=30,
-                                falloff=2.0, keep=lambda c, a=an: c.z > 0.025 and c.y < a.y - 0.02))    # the toe cap, forged
-    for o in sab:
-        K.relax_edges(o.name, passes=10, factor=0.6)
+    boots = [_boot(K, P, sd) for sd in ("l", "r")]
     # the foot inside each boot drawn in toward its own centre line (a smoothed boot sits back from toe tips the body
     # would push through; nothing of the foot shows)
     body = bpy.data.objects[P + "_Body"]
@@ -148,25 +145,48 @@ def gear(K, P):
             q = a0 + ax * (t * 0.92)
             v.co = c.lerp(q, 0.45)
     body.data.update()
-    K.join(P + "_Boots", boots)
-    M.assign(bpy.data.objects[P + "_Boots"], "leather", ((0.04, 0.03, 0.022), (0.16, 0.11, 0.075)))
-    K.join(P + "_Sabatons", sab)
-    M.assign(bpy.data.objects[P + "_Sabatons"], "forged", IRON)
-    bpy.data.objects[P + "_Sabatons"].modifiers["solid"].offset = -1.0
-    # the cudgel in the right fist, along the thumb's way
+    bo = K.join(P + "_Boots", boots)
+    bo.data.materials.clear()
+    bo.data.materials.append(M.make("leather", ((0.04, 0.03, 0.022), (0.16, 0.11, 0.075))))
+    bo.data.materials.append(M.make("forged", IRON))        # slot 1: the toe caps (_boot marks their faces)
+    # a flanged mace in the right fist, along the thumb's way: a wooden haft, a leather grip wound round it, an iron
+    # pommel, and a forged head of seven flanges round a core, a short spike on top
+    from mathutils import Matrix
     palm = (J["r-hand"] + J["r-finger-3-1"]) / 2
     hd = (J["r-finger-3-1"] - J["r-hand"]).normalized()
     th = J["r-finger-1-4"] - palm
     th = (th - hd * th.dot(hd)).normalized()
-    K.staff(P + "_Cudgel", palm - th * 0.14, palm + th * 0.62, r=0.024, knots=4, seed=3.0)
+    a, b = palm - th * 0.13, palm + th * 0.5
+    K.staff(P + "_Haft", a, b, r=0.017, knots=0, seed=3.0)
+    haft = bpy.data.objects[P + "_Haft"]
+    haft.data.materials.append(M.make("wood", ((0.07, 0.045, 0.03), (0.22, 0.15, 0.09))))
+    side = th.cross(hd).normalized()
+    up2 = th.cross(side).normalized()
     bm = bmesh.new()
-    bm.from_mesh(bpy.data.objects[P + "_Cudgel"].data)
-    for t in (0.55, 0.7, 0.85):
-        c0 = palm - th * 0.14 + th * (0.76 * t)
-        K._cyl(bm, c0 - th * 0.015, c0 + th * 0.015, 0.032, 0.032, 10)
-    bm.to_mesh(bpy.data.objects[P + "_Cudgel"].data)
-    bm.free()
-    return [P + "_Tabard", P + "_Belt", P + "_Armour", P + "_Trews", P + "_Boots", P + "_Sabatons"], {}
+    head_c = b - th * 0.02
+    K._cyl(bm, head_c - th * 0.07, head_c + th * 0.06, 0.026, 0.022, 12)
+    for k in range(7):
+        ang = 2 * math.pi * k / 7
+        rad = side * math.cos(ang) + up2 * math.sin(ang)
+        R = Matrix((rad, rad.cross(th).normalized(), th)).transposed()
+        K._box(bm, head_c + rad * 0.042, (0.042, 0.008, 0.12), R, taper=0.35)
+    K._cyl(bm, head_c + th * 0.06, head_c + th * 0.1, 0.012, 0.001, 8)
+    K._cyl(bm, a - th * 0.005, a - th * 0.035, 0.024, 0.016, 10)          # the pommel
+    hm = K._obj(P + "_MaceHead", bm, smooth=False)
+    bv = hm.modifiers.new("bevel", "BEVEL")
+    bv.width = 0.002
+    bv.segments = 2
+    bv.limit_method = "ANGLE"
+    hm.data.materials.append(M.make("forged", IRON))
+    gpts = []
+    for k in range(60):                                                  # the grip wrap, a leather spiral
+        t = k / 59
+        ang = 2 * math.pi * 7 * t
+        gpts.append(a + th * (0.02 + 0.2 * t) + (side * math.cos(ang) + up2 * math.sin(ang)) * 0.0205)
+    gw = K.tube(P + "_Grip", [(gpts, [0.0045] * 60, 0.5)], segs=6)
+    gw.data.materials.append(M.make("leather", ((0.05, 0.035, 0.025), (0.17, 0.12, 0.08))))
+    K.join(P + "_Cudgel", [haft, hm, gw])
+    return [P + "_Tabard", P + "_Belt", P + "_Armour", P + "_Rims", P + "_Trews", P + "_Boots"], {}
 
 
 def _boot(K, P, sd):
@@ -212,12 +232,16 @@ def _boot(K, P, sd):
         rings.append(ring)
     for i in range(n - 1):
         for j in range(segs):
-            bm.faces.new((rings[i][j], rings[i][(j + 1) % segs], rings[i + 1][(j + 1) % segs], rings[i + 1][j]))
+            f = bm.faces.new((rings[i][j], rings[i][(j + 1) % segs], rings[i + 1][(j + 1) % segs], rings[i + 1][j]))
+            if i >= int(n * 0.7) and 0 < j < segs // 2:              # the upper toe: a forged cap
+                f.material_index = 1
     for ring, rev in ((rings[0], True), (rings[-1], False)):
         ctr = bm.verts.new(sum((v.co for v in ring), Vector()) / segs)
         for j in range(segs):
             f = (ring[j], ring[(j + 1) % segs], ctr)
-            bm.faces.new(tuple(reversed(f)) if rev else f)
+            fc_ = bm.faces.new(tuple(reversed(f)) if rev else f)
+            if not rev and j < segs // 2:
+                fc_.material_index = 1
     sh = []                                   # the shaft, up the shin into the trousers
     for i in range(6):
         t = 0.02 + 0.26 * i / 5
