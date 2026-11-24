@@ -200,6 +200,7 @@ def gear_binders(K, P):
 
 def rig_extra(K, P):
     """Prop_sac (spitter.gd's sac) on the chest; Prop_hand_r at the fist, the ladle and its slag on it."""
+    K.skirt_weights(P + "_Apron", P)                  # moves as one cloth with the hips and both legs
     s = _sac_at(P)
     K.add_prop_bone("Prop_sac", "UpperChest", s, s + Vector((0, 0, 0.06)))
     g = R.grip(P)
