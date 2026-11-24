@@ -25,6 +25,7 @@ GLOW = (0.45, 1.0, 0.3)
 GLOAM = (0.45, 1.0, 0.28)
 BODY_TEX = 2048
 GEAR_TEX = 2048
+REVIEW_NO_SHADOW = ("Staff", "Cage", "Light")
 GLOW_PARTS = {"Light": ((0.3, 0.85, 0.16), 1.6)}
 ROBE = ("robe", ((0.06, 0.066, 0.056), (0.12, 0.13, 0.105)))
 MATERIALS = {"Robe": ROBE, "Tunic": ROBE, "Hood": ROBE, "Mantle": ("robe", ((0.05, 0.055, 0.047), (0.1, 0.108, 0.088))),
@@ -45,7 +46,7 @@ def gear(K, P):
     import bmesh
     K.eyes(P, radius=0.011)
     K.claws(P, length=0.024, curl=0.009)
-    cloth, waist = R.robe_set(K, P, seed=1.0, hood_kw={"peak": 0.06})
+    cloth, waist = R.robe_set(K, P, seed=1.0, hood_kw={"peak": 0.06}, robe_relax=4, robe_bending=0.3)
     K.rope_belt(P + "_Belt", P, waist + 0.005)
     j = R.Jv(P)
     # bone charms on cords from the belt (left hip)

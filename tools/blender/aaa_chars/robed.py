@@ -80,12 +80,13 @@ def upper(K, P, name, flare=0.05, droop=0.045, off=0.011, sleeve_end=1.9, collar
     return o
 
 
-def robe_set(K, P, robe_bottom=0.02, mantle_drop=0.2, seed=0.0, hood=True, hood_kw=None, robe_flare=0.12, tear=0.7):
+def robe_set(K, P, robe_bottom=0.02, mantle_drop=0.2, seed=0.0, hood=True, hood_kw=None, robe_flare=0.12, tear=0.7,
+             robe_relax=0, robe_bending=0.1):
     """Robe from the waist to the ankles, tunic with sleeves, hood, mantle; returns the cloth parts' names."""
     j = J(P)
     waist = j["pelvis"][2] + 0.07
     K.drape(P + "_Robe", P, waist, j["l-ankle"][2] + robe_bottom, margin=0.02, include_arms=False, flare=robe_flare,
-            tear=tear, holes=0.35, seed=seed, rings=36, frames=120)
+            tear=tear, holes=0.35, seed=seed, rings=36, frames=120, relax=robe_relax, bending=robe_bending)
     K.detail(bpy.data.objects[P + "_Robe"], "cloth", seed=seed + 1)
     upper(K, P, P + "_Tunic", seed=seed)
     out = [P + "_Robe", P + "_Tunic"]
