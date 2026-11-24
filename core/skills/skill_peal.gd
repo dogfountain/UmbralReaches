@@ -119,13 +119,7 @@ func _stroke_fx(p: Player, reach: float, half: float) -> void:
 	var f := Aim.forward(p)
 	f.y = 0.0
 	f = f.normalized()
-	for k in 3:
-		Vfx.ring(at + f * (0.6 + 0.9 * float(k)), 0.8 + reach * 0.22 * float(k + 1), GOLD * (1.0 - 0.25 * float(k)), 0.35 + 0.08 * float(k), 0.06, f, 1.0)
-	Vfx.burst(at + f * 1.2, GOLD, {"count": 26, "life": 0.4, "speed": Vector2(4.0, 9.0), "size": 0.04, "gravity": 0.0, "trail": 0.08, "dir": f, "spread": half})
-	# the flash is a ball that stays inside the cone: tangent to its edges, its far side at the reach
-	var sn := sin(deg_to_rad(clampf(half, 5.0, 85.0)))
-	var ball := reach * sn / (1.0 + sn)
-	Vfx.light(at + f * (ball / sn), GOLD, 3.0, ball, 0.3, 2)
+	PealFx.stroke(at, f, reach, half)
 	StaffSfx.play("nova", at, -3.0, 0.62)
 
 
@@ -140,5 +134,5 @@ func _carillon(p: Player, r: int, power: float) -> void:
 			if p2 == null or not p2.is_inside_tree():
 				return
 			struck += _stroke(p2, p2.global_position, Vector3.FORWARD, CAR_R, 180.0, CAR_DMG * power, r, 0)
-			Vfx.ring(p2.global_position + Vector3.UP * 0.1, CAR_R * (0.6 + 0.2 * float(ring)), GOLD, 0.3, 0.05, Vector3.UP, 1.0)
+			PealFx.carillon(p2.global_position, CAR_R * (0.6 + 0.2 * float(ring)), ring)
 			StaffSfx.play("nova", p2.global_position, -6.0, 0.9 + 0.12 * float(ring)))
