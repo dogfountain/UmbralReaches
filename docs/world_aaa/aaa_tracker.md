@@ -26,8 +26,8 @@ merged (on master, not yet judged in game), running (an agent owns it), sent bac
 | Water vibrant and AAA | water (merged) + lead | merged; night caustics toned down by the lead; lighting agent re-judges |
 | Streaming, LOD, no pop-in | streaming (merged) | merged; perf pass after waves |
 | Living settlements, interiors, exploration | merged | merged; exploration sites off until rebuilt in Blender |
-| Wanderer: AAA model, clothes that work and react | wanderer agent | sent back (face and hood, grip, lantern jitter, tunic) |
-| Player and horse animation, Destiny 2 tier, butter smooth | wanderer clips agent; horse clips | running (wanderer); horse queued |
+| Wanderer: AAA model, clothes that work and react | wanderer agent | sent back twice (now: realistic proportions, dark palette, staff at rest, face in shadow, cloth colliders sized to the body) |
+| Player and horse animation, Destiny 2 tier, butter smooth | wanderer clips agent; horse clips | sent back (wanderer: 102 clips, steady states good; transitions slide/pop, 144 Hz unverified, sheets unseen); horse queued |
 | AAA enemies (10 kinds) | two model agents | sent back (5: metal, skin, bulwark, husk, ossuant); 5 running |
 | Bosses | bosses agent | running |
 | The four creatures (crawler, leaper, burrower, mite) | creatures wave | queued |
@@ -37,6 +37,8 @@ merged (on master, not yet judged in game), running (an agent owns it), sent bac
 | Villagers and folk, wildlife (skinned jobs) | later waves | queued |
 | RAM: never overloaded; Blender may use half (12 GB) | run_guarded.sh | in force |
 | Disk: managed carefully | lead | in force (worktrees removed on merge; >= 40 GB free) |
+| No leaks: CPU tasks, scheduling, RAM, memory, disk, GPU (Luke); a 20-minute soak with no counter growing after warm-up | audit merged (instance-uniform overflow, disk hygiene, ticks, decals, stems); issues routed to owners; unowned three in a fix agent; lead runs zz/soak 20 min on a quiet Mac | running |
+| Script time per frame: the audit's soak (busy Mac) read 55-113 ms of scripts per frame; profile on a quiet machine before the perf pass | lead | queued (quiet machine) |
 | Frame rate held (120 mean, 1% lows >= 100 on High) | every agent's A/B + final perf pass | gate in force; perf pass queued |
 | Final critique of the whole game (Luke: "if anything misses by the hair on your chin, send back immediately"): eleven-role panel, full size, in game light, motion frame by frame; zero tolerance | lead | after every wave lands; repeated until it finds nothing |
 | Ship: one suite, perf, push, app rebuild | lead | after the final critique passes |

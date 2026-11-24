@@ -94,6 +94,13 @@ static func stinger(id: String) -> AudioStream:
 	return stream(id, "main")
 
 
+## The night is leaving (ScoreDirector._exit_tree): drop the streams, and take back every stem the loader finished for a piece that
+## was asked for ahead (preload_async) and never played: until it is taken the loader keeps it, a stem's OGG for the session.
 static func release() -> void:
+	for id: String in Manifest.PIECES:
+		for stem: String in (Manifest.PIECES[id]["stems"] as Dictionary):
+			var p := path_of(id, stem)
+			if ResourceLoader.load_threaded_get_status(p) == ResourceLoader.THREAD_LOAD_LOADED:
+				ResourceLoader.load_threaded_get(p)
 	_streams.clear()
 	_have.clear()
