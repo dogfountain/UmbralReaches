@@ -13,6 +13,7 @@ extends RefCounted
 ## register() also fades the host's own meshes out at the same distance (cross-fade), so the near model stops where
 ## the far mesh starts. Anything you register stays loaded to the horizon (group cull_skip: nothing re-ranges it).
 
+## FAR_TREE_END, FAR_CARD_END and CANOPY_BEGIN below are the Medium tier; the ones used are StreamingQuality's by tier.
 const VIEW_FAR := 420.0                  ## camera far plane (m); the fog has swallowed the world by then
 const FAR_TREE_END := 230.0              ## the @far tree meshes end here (the canopy shell carries on)
 const FAR_CARD_END := 190.0              ## far leaf cards end here (85 until 14 Nov: from a hill the woods between 85 and 200 m were bare
@@ -144,7 +145,7 @@ static func generic_range(gi: GeometryInstance3D, extent: float) -> bool:
 		margin = 30.0
 	else:
 		return false                                 # landmarks: loaded to the horizon
-	gi.visibility_range_end = end
+	gi.visibility_range_end = end * StreamingQuality.prop_k()         # by tier (core/world/streaming_quality.gd)
 	gi.visibility_range_end_margin = margin
 	gi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 	return true
@@ -289,7 +290,7 @@ static func shell_node(host: Node3D, c: Vector3, arrays: Array, nm: String) -> M
 	mi.mesh = m
 	mi.position = c
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	mi.visibility_range_begin = CANOPY_BEGIN
+	mi.visibility_range_begin = StreamingQuality.canopy_begin()
 	mi.visibility_range_begin_margin = 30.0
 	mi.visibility_range_end = 0.0
 	mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
