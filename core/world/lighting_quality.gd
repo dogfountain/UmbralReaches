@@ -18,6 +18,7 @@ extends RefCounted
 const BOUNCE_N := [0, 2, 4]                ## shadowless bounce omnis kept (the nearest fires and lit windows in reach)
 const BOUNCE_REACH := 28.0                 ## m: a source this far from the camera gets none
 const CONTACT_N := [2, 12, 24]             ## pooled contact-occlusion decals (the first is always the wanderer's foot shadow)
+const CONTACT_CHAR_N := [1, 3, 5]         ## of CONTACT_N, the foot shadows (the wanderer's first, then the nearest folk and foes)
 const CONTACT_R := [10.0, 16.0, 20.0]      ## m
 const FIRE_SHADOW_SIZE := [0.0, 0.18, 0.32]   ## the fire shadow's light_size: PCSS contact hardening (sharp at the caster, soft far from it)
 const FIRE_HAZE := [0.0, 0.14, 0.28]       ## volumetric fog energy of a camp / hearth fire (`fire` meta lights)

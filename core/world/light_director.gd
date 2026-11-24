@@ -30,7 +30,7 @@ const EASE := 60.0                          ## m/s the fade start of a light bei
 const TICK := 0.2                           ## s between budget passes
 const SLICES := 6                           ## frames a pass is spread over (~500 lights in one frame was a 0.4-0.6 ms spike)
 const FIRE_SHADOW_R := 14.0                 ## m: the nearest lit brazier this close casts
-const FIRE_SHADOW_IN := 2.5                 ## shadow opacity per second (in and out)
+## (FIRE_SHADOW_IN, a linear 2.5/s, was replaced 24 Nov by FIRE_SHADOW_OUT's exponential ease below)
 
 var _lights: Array[Light3D] = []            ## budgeted lights
 var _own := {}                              ## light -> its own fade start (what a kept light eases back to)
