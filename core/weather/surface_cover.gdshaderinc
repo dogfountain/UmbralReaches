@@ -43,6 +43,7 @@ struct Cover {
 	vec4 b;
 	vec4 c;
 	vec4 d;
+	float gy;       // the ground's height under the point (cover_land), -1000 when unknown
 };
 
 float cv_hash(vec2 p) {
@@ -88,8 +89,11 @@ bool cv_room_in(vec4 p, vec4 h, vec3 wp) {
 }
 
 // Under a roof (a room near the camera) or underground (well below the ground the cover lies on): no weather reaches it.
-bool cover_sheltered(vec3 wp, vec2 uv) {
-	float gy = textureLod(cover_land, uv, 0.0).a * 80.0 - 10.0;
+float cover_ground_y(vec2 uv) {
+	return textureLod(cover_land, uv, 0.0).a * 80.0 - 10.0;
+}
+
+bool cover_sheltered(vec3 wp, float gy) {
 	if (wp.y < gy - 2.5 && gy > -9.5) {
 		return true;
 	}
@@ -104,6 +108,7 @@ Cover cover_at(vec3 wp) {
 	c.b = vec4(0.0);
 	c.c = vec4(0.0);
 	c.d = vec4(0.0);
+	c.gy = -1000.0;
 	if (!cover_any()) {
 		return c;
 	}
@@ -111,7 +116,8 @@ Cover cover_at(vec3 wp) {
 	if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) {
 		return c;
 	}
-	if (cover_sheltered(wp, uv)) {
+	c.gy = cover_ground_y(uv);
+	if (cover_sheltered(wp, c.gy)) {
 		return c;
 	}
 	if (cover_on.x > 0.5) {
@@ -250,7 +256,9 @@ void cover_surface(Cover c, vec3 wp, vec3 gn, float cue, float porous, float poo
 	// --- dust and sand: drifts in the lees with wind ripples near ---
 	float du = c.b.b;
 	if (du > 0.01) {
-		float dk = smoothstep(0.08, 0.7, du * (0.4 + 0.6 * up) + (n1 - 0.5) * 0.35 + cue * 0.2);
+		float dhgt = wp.y - c.gy;
+		float dwall = (1.0 - smoothstep(0.05, 0.35 * du + 0.05, dhgt)) * (1.0 - flat_k) * step(-50.0, dhgt) * step(pool, 0.99);
+		float dk = smoothstep(0.08, 0.7, du * (0.4 + 0.6 * max(up, dwall)) + (n1 - 0.5) * 0.35 + cue * 0.2);
 		vec3 sand = vec3(0.42, 0.33, 0.21) * (0.85 + 0.3 * nb);
 		alb = mix(alb, sand, dk * 0.85);
 		rough = mix(rough, 0.92, dk);
@@ -343,6 +351,10 @@ void cover_surface(Cover c, vec3 wp, vec3 gn, float cue, float porous, float poo
 	float snow = c.a.r;
 	if (snow > 0.01) {
 		float catch_k = smoothstep(0.18, 0.7, up + cue * 0.15);
+		// a drift banked against the foot of a wall, a fence or a rock: the base of what stands is buried as deep as the snow lies
+		float hgt = wp.y - c.gy;
+		float drift = (1.0 - smoothstep(0.02 + 0.5 * snow * (0.6 + 0.8 * nb), 0.08 + 0.6 * snow, hgt)) * smoothstep(0.2, 0.55, snow) * (1.0 - flat_k);
+		catch_k = max(catch_k, drift * step(-50.0, hgt) * step(pool, 0.99));          // (not the ground itself)
 		float cov = snow * 1.6 * catch_k + cue * 0.25 * snow;
 		float speck = smoothstep(0.35, 0.0, snow);                       // a thin fall lies in flecks
 		float thr = mix(0.5 + (n1 - 0.5) * 0.5, n2, speck * 0.7);

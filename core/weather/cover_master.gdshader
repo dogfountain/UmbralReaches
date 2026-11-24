@@ -116,7 +116,7 @@ void fragment() {
 		nm_depth *= 1.0 - k;
 	} else if (cover_mode == 1 && cover_fall.x + cover_fall.y + cover_fall.z > 0.01) {
 		Cover c0;
-		c0.a = vec4(0.0); c0.b = vec4(0.0); c0.c = vec4(0.0); c0.d = vec4(0.0);
+		c0.a = vec4(0.0); c0.b = vec4(0.0); c0.c = vec4(0.0); c0.d = vec4(0.0); c0.gy = -1000.0;
 		cover_character(c0, cv_wp, normalize(cv_wn), mix(0.3, 1.0, rough) * (1.0 - met), alb, rough, emis);
 	}
 	if (use_normal) {
