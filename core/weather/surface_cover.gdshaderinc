@@ -298,6 +298,18 @@ void cover_surface(Cover c, vec3 wp, vec3 gn, float cue, float porous, float poo
 		float soak = smoothstep(0.02, 0.35, wet);
 		alb *= mix(1.0, mix(0.82, 0.5, porous), soak);
 		rough = mix(rough, mix(0.42, 0.12, porous * 0.5 + 0.5 * wet) / max(wet_spec, 0.5), soak);
+		// on a slope in a downpour: runnels of water streaming downhill, and in a flood whole banks slumped into mud
+		float slope_k = (1.0 - smoothstep(0.75, 0.97, up)) * smoothstep(0.35, 0.6, up) * step(0.99, pool);
+		if (slope_k > 0.01 && wet > 0.45) {
+			vec2 dn = normalize(gn.xz + vec2(0.0001));
+			vec2 rq = vec2(dot(xz, vec2(-dn.y, dn.x)) * 2.4, dot(xz, dn) * 0.22 - TIME * 0.5);
+			float run = smoothstep(0.64, 0.8, cv_noise(rq)) * slope_k * smoothstep(0.45, 0.8, wet) * near_k;
+			alb = mix(alb, vec3(0.02, 0.018, 0.016), run * 0.7);
+			rough = mix(rough, 0.04, run);
+			float slide = smoothstep(0.78, 0.95, wet + (nb - 0.5) * 0.4) * slope_k * smoothstep(0.45, 0.65, cv_noise(rq * vec2(0.12, 0.6)));
+			alb = mix(alb, vec3(0.05, 0.034, 0.02), slide * 0.85);
+			rough = mix(rough, 0.2, slide);
+		}
 		// standing water: a puddle where the spot is cupped (cue), more of the ground as the water rises; a flood covers nearly all
 		float pud = wet - 0.36 + (cue - 0.4) * 0.55 + (n1 - 0.5) * 0.3 + (nb - 0.5) * 0.2 - (1.0 - pool) * 0.25;
 		float pk = smoothstep(0.0, 0.07, pud) * flat_k * step(0.01, pool);
