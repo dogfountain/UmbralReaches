@@ -28,13 +28,13 @@ for _s in ("l", "r"):
                     f"cheek/{_s}-cheek-volume-decr": 0.6, f"eyes/{_s}-eye-bag-incr": 1.0, f"eyes/{_s}-eye-push1-in": 0.7})
 STARVE = 0.5
 SKIN = 1.35
-SKIN_TONE = ((0.095, 0.095, 0.105), (0.25, 0.235, 0.225))
+SKIN_TONE = ((0.07, 0.072, 0.08), (0.19, 0.18, 0.175))
 GLOW = (1.0, 0.42, 0.1)
 BODY_TEX = 2048
 GEAR_TEX = 2048
-LINEN = ((0.16, 0.14, 0.11), (0.40, 0.36, 0.29))
+LINEN = ((0.08, 0.072, 0.06), (0.22, 0.2, 0.165))
 SKIN_KIND = "wet_skin"
-KILT = ((0.09, 0.075, 0.06), (0.27, 0.23, 0.18))
+KILT = ((0.06, 0.05, 0.04), (0.2, 0.17, 0.13))
 MATERIALS = {"Belt": "rope", "Claws": "claw", "Spade": "wood", "Strap": "leather"}
 RATIOS = {"Body": 0.42, "Hood": 0.45, "Linen": 0.4, "Kilt": 0.5, "Belt": 0.16, "Wraps": 0.3, "Spade": 0.7, "Strap": 0.5,
           "Claws": 0.5, "Eyes": 0.5}
@@ -122,18 +122,21 @@ def gear(K, P):
     eyes = K.eyes(P)
     K.claws(P, length=0.022, curl=0.008)
     waist = pel.z + 0.1
-    K.torso_band(P + "_Linen", P, J["spine-2"].z - 0.01, J["spine-1"].z + 0.03, turns=5.5, width=0.085, slack=0.008, seed=3.0)
+    K.torso_band(P + "_Linen", P, J["spine-2"].z - 0.01, J["spine-1"].z + 0.03, turns=3.2, width=0.1, slack=0.006, layer=0.0012, soft=True, seed=3.0)
     M.assign(bpy.data.objects[P + "_Linen"], "worn_cloth", LINEN)
     # the burial hood it was laid out in, torn, fallen to the shoulders behind
-    K.hood(P + "_Hood", P, drop=0.1, back=0.12, offset=0.01, puff=0.02, flare=0.25, point=0.03, folds=0.012, nfold=12,
-           tear=1.3, holes=0.9, seed=5.0, thickness=0.004, sim=50, loose=1.0, cowl=(1.08, 1.08, 1.1))
+    # the burial hood: cloth pinned at the neck, fallen onto the skull in folds, its peak drooping behind, the face
+    # opening's edge held round the face
+    K.hood(P + "_Hood", P, drop=0.12, back=0.16, offset=0.012, puff=0.03, flare=0.22, point=0.08, folds=0.004, nfold=12,
+           tear=1.3, holes=0.5, seed=5.0, thickness=0.004, sim=90, loose=1.0, cowl=(1.3, 1.25, 1.3),
+           pin_band=(-0.04, 0.03), bending=0.12, pin_face=True)
     K.relax_edges(P + "_Hood")
     M.assign(bpy.data.objects[P + "_Hood"], "worn_cloth", LINEN)
     K.garment_tube(P + "_Kilt", P, waist, pel.z - 0.4, flare=0.14, tear=1.2, holes=0.8, seed=6.0, cinch=0.99)
     K.relax_edges(P + "_Kilt")
     M.assign(bpy.data.objects[P + "_Kilt"], "worn_cloth", KILT)
     K.rope_belt(P + "_Belt", P, waist - 0.012, strands=2, thick=0.007)
-    K.bandages(P + "_Wraps", P, (("elbow", "hand", 0.4, 0.96), ("knee", "ankle", 0.45, 0.95)), width=0.052, seed=4.0)
+    K.bandages(P + "_Wraps", P, (("elbow", "hand", 0.45, 0.96), ("knee", "ankle", 0.5, 0.95)), width=0.05, overlap=0.4, lift=0.0012, seed=4.0)
     M.assign(bpy.data.objects[P + "_Wraps"], "worn_cloth", LINEN)
     # the spade on its back: the blade up behind the left shoulder, the handle down to the small of the back, standing
     # off it (rigid on the upper chest: it never reaches the hips or the kilt when the spine bends)
