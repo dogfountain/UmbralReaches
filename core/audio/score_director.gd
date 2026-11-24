@@ -22,6 +22,7 @@ const Reg := preload("res://core/world/night_life/night_registry.gd")
 const MixDirector := preload("res://core/audio/mix_director.gd")
 const Suites := preload("res://core/audio/score_suites.gd")
 const MusicBank := preload("res://core/audio/music_bank.gd")
+const TickPhase := preload("res://core/util/tick_phase.gd")
 
 const BUS := &"Score"
 const DB := {"tension": -22.0, "combat_lo": -15.0, "combat_hi": -18.0, "aftermath": -20.0, "act1": -26.0, "act2": -26.0, "act3": -26.0,
@@ -72,6 +73,7 @@ var composed := false               ## the composed suite is sounding (tests, de
 
 
 func _ready() -> void:
+	_sense_t = TickPhase.first(self, 1.0)       # its own frame, apart from the other audio ticks
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	add_to_group(&"score_director")
 	_rng.seed = 6113
@@ -153,7 +155,7 @@ func _process(dt: float) -> void:
 	var now := Time.get_ticks_msec()
 	_sense_t -= dt
 	if _sense_t <= 0.0:
-		_sense_t = 1.0
+		_sense_t = TickPhase.next(_sense_t, 1.0)
 		_sense(now)
 	while not _hits.is_empty() and now - _hits[0] > 6000:
 		_hits.pop_front()
