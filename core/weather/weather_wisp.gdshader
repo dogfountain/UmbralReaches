@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled;
+render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled, skip_vertex_transform;
 // WILL-O'-THE-WISPS (weather_fx.gd; Luke: "faint will-o'-the-wisp lights low over the fen that drift, hesitate and lead somewhere, few and
 // small, their light touching the reeds and water"). Each is a pale cold flame the size of a candle's: a hot pin-point core, a small
 // tongue that licks upward and gutters, the faintest bloom round it (no big halo: bloom picks only the core). It breathes on its own slow

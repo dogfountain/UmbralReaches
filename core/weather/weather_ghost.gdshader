@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled;
+render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled, skip_vertex_transform;
 // HALF-SEEN FIGURES IN THE GHOST MIST (weather_fx.gd; Luke: "ghost mist as pale mist with half-seen figures and cold breath, not teal
 // bokeh"). A card standing on the ground, turned about its upright axis to the eye; the shape is drawn from distance fields: a hooded
 // head, narrow shoulders, a robe falling to a ragged hem that thins into the mist, no face. Pale, barely there (a few percent), torn by
@@ -7,7 +7,7 @@ render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabl
 // (`fade`, the script's). Fogged like the land: the farther the fainter.
 
 uniform vec3 col : source_color = vec3(0.72, 0.78, 0.8);
-uniform float alpha = 0.16;
+uniform float alpha = 0.3;
 uniform float clock = 0.0;
 uniform sampler2D depth_tex : hint_depth_texture, filter_nearest, repeat_disable;
 uniform float fade = 0.0;                 // per figure (each its own material: the project's instance-uniform buffer is full)

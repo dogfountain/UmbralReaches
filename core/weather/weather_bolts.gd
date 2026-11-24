@@ -53,6 +53,8 @@ const FIREBALL := {"count": 46, "life": 1.1, "speed": Vector2(5.0, 18.0), "size"
 const FRAGMENTS := {"count": 34, "life": 2.2, "speed": Vector2(7.0, 19.0), "size": 0.16, "gravity": 9.0, "spread": 65.0, "damping": 0.25, "trail": 0.35}
 const DEBRIS := {"count": 40, "life": 2.0, "speed": Vector2(6.0, 17.0), "size": 0.35, "gravity": 9.5, "spread": 60.0, "damping": 0.3, "additive": false}
 const SMOKE := {"count": 22, "life": 7.0, "speed": Vector2(2.0, 7.0), "size": 5.0, "gravity": -1.1, "spread": 22.0, "damping": 0.7, "additive": false}
+const CORE := {"count": 8, "life": 0.55, "speed": Vector2(0.5, 3.0), "size": 3.2, "gravity": -3.0, "spread": 180.0, "damping": 2.0, "scale_var": 0.4}
+const COL_CORE := Color(3.2, 2.2, 1.2)
 const BOMB := {"count": 26, "life": 0.9, "speed": Vector2(3.0, 9.0), "size": 0.12, "gravity": 7.0, "spread": 70.0, "damping": 0.6, "trail": 0.2}
 const COL_FIRE := Color(2.6, 1.25, 0.45)
 const COL_FRAG := Color(2.4, 0.9, 0.25)
@@ -814,6 +816,7 @@ func _land(m: Dictionary, cp: Vector3) -> void:
 	var big := clampf(220.0 / dist, 0.35, 1.0)
 	_flash_imp = {"t": 0.0, "gain": clampf(260.0 / dist, 0.45, 1.0), "at": at}
 	var k := 1.0 if dist < 90.0 else (1.8 if dist < 200.0 else 2.6)          # far impacts drawn bigger, so they read (three sizes, all warmed)
+	Vfx.burst(at + Vector3(0, 1.2, 0), COL_CORE, _sized(CORE, k))          # the fireball's white-hot heart
 	Vfx.burst(at + Vector3(0, 0.6, 0), COL_FIRE, _sized(FIREBALL, k))
 	Vfx.burst(at + Vector3(0, 0.5, 0), COL_FRAG, _sized(FRAGMENTS, k))
 	Vfx.burst(at + Vector3(0, 0.4, 0), COL_DEBRIS, _sized(DEBRIS, k))
@@ -1126,6 +1129,7 @@ func warm(on: bool, at := Vector3.ZERO) -> void:
 			_lights[0].global_position = at
 		var deep := at - Vector3(0, 200, 0)              # out of sight under the warm-up camera
 		for k: float in [1.0, 1.8, 2.6]:
+			Vfx.burst(deep, COL_CORE, _sized(CORE, k))
 			Vfx.burst(deep, COL_FIRE, _sized(FIREBALL, k))
 			Vfx.burst(deep, COL_FRAG, _sized(FRAGMENTS, k))
 			Vfx.burst(deep, COL_DEBRIS, _sized(DEBRIS, k))

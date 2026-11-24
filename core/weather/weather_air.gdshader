@@ -197,6 +197,7 @@ void fragment() {
 		}
 		if (mode == 0) {
 			a *= smoothstep(0.0, 0.2, q) * smoothstep(1.0, 0.7, q) * 0.85 + 0.15 * (1.0 - q);
+			a *= mix(0.35, 1.0, smoothstep(1.5, 5.0, t));          // a drop at arm's length is a faint blur, not a bar across the view
 			a *= pcol.a * (0.55 + 0.45 * h2);
 			C += T * a * pcol.rgb * lit * drop_gain;
 			T *= 1.0 - a;

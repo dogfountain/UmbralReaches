@@ -53,6 +53,7 @@ func _hold() -> void:
 		var d: Variant = _director()
 		if d != null:
 			(d.events as Array).clear()
+			d.only = kind                    # no other kind rolled in while this one is held
 			d.force(kind)
 		print("WXSHOT %s forced (director %s)" % [kind, d != null])
 	_since += 1
@@ -79,7 +80,13 @@ func _hold() -> void:
 						wait = 2
 				elif _since >= _hold_frames and _since < _hold_frames + 600:
 					wait = 2
+			elif Kinds.f(kind, "bolt", null) != null and _since > _hold_frames + 1:
+				# the still at the return stroke (0.13-0.2 s after the strike: the frame read back is the last one drawn)
+				if Time.get_ticks_msec() - _land_ms < 150:
+					wait = 2
 			elif Kinds.f(kind, "bolt", null) != null and _since == _hold_frames + 1:
+				_land_ms = Time.get_ticks_msec()
+				wait = 2
 				var bk: Dictionary = Kinds.f(kind, "bolt", {})
 				var at2 := cam.global_position + f * 130.0 - side * 30.0
 				at2.y = RL.height_at(at2.x, at2.z)
