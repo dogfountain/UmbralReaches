@@ -1,12 +1,13 @@
 #!/bin/zsh
-# Run a WINDOWED Godot capture (look-dev stills, review scenes, soaks, perf tours) under the memory guard, one window at a time
+# Run a WINDOWED Godot capture (look-dev stills, review scenes, soaks, perf tours) under the memory guard, at most two windows at a time
 # across every agent (each window takes GPU memory, and GPU memory is what wired the Mac to a halt on 24 Nov). Runs go strictly in
 # arrival order: each takes a ticket in /tmp/umbral_capture_queue and waits until its ticket is the oldest live one and the window
 # lock is free; then the command runs through tools/blender/run_guarded.sh (which also takes a heavy slot). Dead waiters' tickets
 # and a dead owner's lock are reclaimed.
 #   tools/run_capture.sh godot --path . res://zz/weather_shots.tscn -- --out=<dir> ...
 # Never run windowed Godot captures any other way.
-LOCK=/tmp/umbral_capture_lock
+LOCKS=(/tmp/umbral_capture_lock /tmp/umbral_capture_lock2)      # two windows at once (24 Nov: wired memory ~5 GB with two; the crash was at 23)
+LOCK=""
 QUEUE=/tmp/umbral_capture_queue
 mkdir -p $QUEUE
 ticket=$QUEUE/$(date +%s)_$(printf %08d $$)
@@ -20,12 +21,15 @@ while true; do
 	done
 	first=$(ls $QUEUE | sort | head -1)
 	if [ "$QUEUE/$first" = "$ticket" ]; then
-		if mkdir $LOCK 2>/dev/null; then break; fi
-		owner=$(cat $LOCK/pid 2>/dev/null)
-		if [ -n "$owner" ] && ! kill -0 $owner 2>/dev/null; then rm -rf $LOCK; continue; fi
+		for l in $LOCKS; do
+			owner=$(cat $l/pid 2>/dev/null)
+			if [ -n "$owner" ] && ! kill -0 $owner 2>/dev/null; then rm -rf $l; fi
+			if mkdir $l 2>/dev/null; then LOCK=$l; break; fi
+		done
+		[ -n "$LOCK" ] && break
 	fi
 	if [ $announced -eq 0 ]; then
-		echo "CAPTURE queued ($(ls $QUEUE | wc -l | tr -d ' ') in line, one Godot window at a time)" >&2
+		echo "CAPTURE queued ($(ls $QUEUE | wc -l | tr -d ' ') in line, two Godot windows at a time)" >&2
 		announced=1
 	fi
 	sleep 3
