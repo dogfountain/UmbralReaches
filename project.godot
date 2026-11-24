@@ -165,6 +165,26 @@ wetness={
 "type": "float",
 "value": 0.0
 }
+wind_dir={
+"type": "vec2",
+"value": Vector2(0.8, 0.6)
+}
+wind_strength={
+"type": "float",
+"value": 0.2
+}
+wind_gust={
+"type": "vec2",
+"value": Vector2(0, 2.4)
+}
+wind_turbulence={
+"type": "float",
+"value": 0.1
+}
+wx_shear={
+"type": "float",
+"value": 0.0
+}
 frost={
 "type": "float",
 "value": 0.0
