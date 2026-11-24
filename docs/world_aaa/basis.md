@@ -99,6 +99,12 @@ no global brightening, dark-night-bright-landmarks):
 - The Rift and the Foundry: black ash, molten orange, sulphur yellow.
 - The Downs and the Far Reaches: silver grass, chalk white, standing stones under starlight.
 
+Between places the GROUND itself varies (Luke, 24 Nov: "the ground in all these random areas can be different colours and
+not just the same"): large and medium natural patches, 15 to 80 m across with warped edges, of rust clay, dark peat, ochre dry
+grass, silver lichen on stone, moss in damp hollows, chalk breaking through on crests, heather mats, bracken litter, ash scars and
+small flower meadows, by noise, slope, height, wetness and the region's palette: a new patch every few dozen metres, never
+confetti, never one tint per biome.
+
 Meaning: every place answers "what happened here, and why should I go?" in what is placed there: tracks, offerings, debris,
 light. The scatter between places follows the same rule.
 
