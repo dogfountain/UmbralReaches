@@ -547,9 +547,9 @@ def scan_hard(set_name, alb, NB, pid):
     else:                                               # skin: pores and creases
         lum, nd = scan("acg:Leather008")
         skin = pid == 0
-        l = _tile(lum, x * 9.0, y * 9.0)
-        alb = np.where(skin[..., None], alb * (0.75 + 0.25 * np.clip(l, 0.4, 1.6))[..., None], alb)
-        NB = _udn(NB, _tile(nd, x * 9.0, y * 9.0), skin, 0.6)
+        l = _tile(lum, x * 17.0, y * 17.0)                  # fine pores, not a tiled grid (x9 read as scales)
+        alb = np.where(skin[..., None], alb * (0.88 + 0.12 * np.clip(l, 0.4, 1.6))[..., None], alb)
+        NB = _udn(NB, _tile(nd, x * 17.0, y * 17.0), skin, 0.3)
     return alb, NB
 
 

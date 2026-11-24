@@ -273,8 +273,13 @@ def unmake(t):
             "neck.p": -14, "head.p": -32, "jaw": 36, "hips.z": 0.45, "hips.y": 0.2}
     rent = {**arms(48, 96, -14, -36, -0.55, 40, 40, thumb=-0.5), "spine.p": -20, "chest.p": -22, "up.p": -14,
             "neck.p": -18, "head.p": -40, "head.l": 8, "jaw": 42, "hips.z": 0.9, "hips.y": 0.3}
-    p = poses_spline([(0.0, i0), (0.42, torn), (1.4, rent)], t)
-    # (no shudder: at 60 and 144 Hz a tremble on 3 m arms read as popping; the tearing is the burn's and the shards')
+    # one smootherstep from the hover to the rent pose, the torn pose swelled in as a bump (C2-smooth: a middle key kinked)
+    x = ease(0.0, 1.0, 0.0, 1.4, t)
+    p = blend(i0, rent, x)
+    mid = blend(i0, rent, 0.5)
+    bump = math.sin(math.pi * min(max(t / 1.4, 0.0), 1.0)) ** 2 * 0.8
+    for k in set(torn) | set(mid):
+        p[k] = p.get(k, 0.0) + (torn.get(k, 0.0) - mid.get(k, 0.0)) * bump
     return p
 
 
