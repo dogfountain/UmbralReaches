@@ -123,3 +123,12 @@ edges (jittered along the cloth, curled off it, loose threads from the lower edg
 `organic=True` is the default (the Wretch's kilt gets it on its next build; `organic=False` is the old per-face tear).
 Bandages are flat strips wound in steep diagonal passes that cross. A rig stage that closes a hand (live_kit.fist) marks
 the .blend: the gear stage then refuses to run until the body stage is run again.
+
+Lead review round 3 (24 Nov): bandages lie ON the skin (live_kit.bandages_fit: the gaunt's flat-strip bandages from the
+other kit branch, ported as live_kit.bandages, with every point of both strip edges snapped to the body's surface);
+garments are turned out from the body (live_kit.orient_out: drawn one-sided in game, an inward-wound cloth vanished on
+its near side); hanging skirts, robes, kilts and aprons are rebound to the hips and both legs together
+(live_kit.skirt_weights: no cloth torn between the thighs in a stride or a death sprawl); a hood can be mirrored after its
+sim (hood(symmetric=True), the quiller's); a drape can be relaxed after it settles (drape(relax=n)); aaa_char's bake stage
+leaves the meshes it is not baking out of Cycles' scene (half the memory); REVIEW_NO_SHADOW keeps a prop held level at rest
+from shading the clothes in the turntable.

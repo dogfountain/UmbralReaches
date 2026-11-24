@@ -28,6 +28,8 @@ Optional (added for the Spitter family, 24 Nov):
     SKIN_KIND         the body's preview material ("skin", or "skin_wet" for glistening flesh)
     shape(P, N, J)    the body's own forms moved before the high is made (K.reshape), (n, 3) metres
     rig_extra(K, P)   after the body is weighted: Prop_ bones (K.add_prop_bone) and the props bound to them (K.bind_rigid)
+    REVIEW_NO_SHADOW  parts that cast no shadow in the rest-pose turntable (a staff the clips hold upright lies level at rest
+                      and its shadow fell across the robe as a dark streak)
     NODE_NAMES        part -> the node name the game looks the part up by (tollman.gd's "Bell"): G_<part> is exported
                       under that name
 """
@@ -100,11 +102,23 @@ def main():
             gear_parts = [p for p in spec.RATIOS if p != "Body" and p not in glow]
             K.uv_gear([p for p in gear_parts if p != "Eyes"] + (["Eyes"] if "Eyes" in gear_parts else []))
         if st == "bake":
-            K.bake(tex, kind, [(P + "_High", "G_Body")], getattr(spec, "BODY_TEX", 2048), emit=getattr(spec, "BODY_EMIT", False))
+            # each bake renders only what it bakes: the other meshes are left out of Cycles' scene (half the memory: on
+            # 24 Nov the guard killed the robed kinds' bakes under memory pressure with every part in the scene)
+            meshes = [o for o in bpy.data.objects if o.type == "MESH"]
+            was = {o.name: o.hide_render for o in meshes}
             gear_parts = [p for p in spec.RATIOS if p not in ("Body", "Eyes") and p not in getattr(spec, "GLOW_PARTS", {})]
+            body_set = {P + "_High", "G_Body"}
+            for o in meshes:
+                o.hide_render = o.name not in body_set
+            K.bake(tex, kind, [(P + "_High", "G_Body")], getattr(spec, "BODY_TEX", 2048), emit=getattr(spec, "BODY_EMIT", False))
             if gear_parts:
+                gear_set = {P + "_" + p for p in gear_parts} | {"G_" + p for p in gear_parts}
+                for o in meshes:
+                    o.hide_render = o.name not in gear_set
                 K.bake(tex, kind + "_gear", [(P + "_" + p, "G_" + p) for p in gear_parts], getattr(spec, "GEAR_TEX", 1024),
                        cage=0.008, ray=0.03, emit=getattr(spec, "GEAR_EMIT", False))
+            for o in meshes:
+                o.hide_render = was[o.name]
         if st == "export":
             mb = K.game_material(P + "_SkinGame", tex, kind)
             mg = K.game_material(P + "_GearGame", tex, kind + "_gear", double=True)
@@ -129,6 +143,10 @@ def main():
         if st == "review":
             os.makedirs(shots, exist_ok=True)
             objs = [bpy.data.objects["G_" + p] for p in spec.RATIOS]
+            for p in getattr(spec, "REVIEW_NO_SHADOW", ()):
+                for nm in ("G_" + p, P + "_" + p):                     # a prop held out level at rest would shade the clothes
+                    if nm in bpy.data.objects:
+                        bpy.data.objects[nm].visible_shadow = False
             K.turntable(objs, os.path.join(shots, "turntable_night.png"))
         if st != "review":
             bpy.ops.wm.save_as_mainfile(filepath=blend)

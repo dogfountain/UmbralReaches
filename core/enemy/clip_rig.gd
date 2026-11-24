@@ -369,8 +369,17 @@ func _dress_shared(kind: StringName) -> Array[MeshInstance3D]:
 	return shaded
 
 
+## One grunt-shader material per (glb material, kind), shared by every foe of the kind (they spawn and die all night: a
+## material each was one more per spawn); per-foe variation rides the instance uniforms (pulse_phase, flash, dissolve).
+static var _shared_mats := {}
+
+
 func _shared_shader(sm: BaseMaterial3D, kind: StringName) -> ShaderMaterial:
+	var key := "%d/%s" % [sm.get_instance_id(), kind]
+	if _shared_mats.has(key) and is_instance_valid(_shared_mats[key]):
+		return _shared_mats[key]
 	var m := ShaderMaterial.new()
+	_shared_mats[key] = m
 	m.shader = GruntModel.SHADER
 	m.set_shader_parameter("albedo_tex", sm.albedo_texture)
 	m.set_shader_parameter("normal_tex", sm.normal_texture)

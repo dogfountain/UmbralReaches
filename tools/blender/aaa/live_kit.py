@@ -257,7 +257,7 @@ def garment_tube(name, prefix, z_top, z_bottom, flare=0.16, cinch=0.995, segs=72
     scn.frame_set(1)
     if organic and (tear > 0 or holes > 0 or slit):
         zs = [v.co.z for v in me.vertices]
-        tear_field(o, cloth_field(max(zs), min(zs), 0.0, -0.03, tear, holes, slit, seed), subdiv=subdiv, seed=seed)
+        tear_field(o, cloth_field(max(zs), min(zs), 0.0, -0.03, tear, holes, slit, seed), subdiv=subdiv, seed=seed, prefix=prefix)
     elif tear > 0 or holes > 0 or slit:
         bm = bmesh.new()
         bm.from_mesh(me)
@@ -859,6 +859,7 @@ def shell(name, prefix, keep, disp, thickness=0.004, smooth=3, kill=None, sub=1,
         bmesh.ops.delete(bm, geom=[f for f in bm.faces if kill(np.array(f.calc_center_median()), J)], context="FACES")
         bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
     o = _obj(name, bm)
+    orient_out(o, prefix)
     if thickness > 0:
         so = o.modifiers.new("solid", "SOLIDIFY")
         so.thickness = thickness
@@ -957,7 +958,7 @@ def ragged(c, edge_z, depth=0.05, seed=0.0, below=True):
 
 
 def hood(name, prefix, depth=0.026, peak=0.05, brow=0.05, opening=(0.064, 0.088), neck_drop=0.06, thickness=0.005, seed=0.0,
-         sim=True, loose=0.03, frames=60):
+         sim=True, loose=0.03, frames=60, symmetric=False):
     """A cowl over the head and neck: off the skull by `depth`, loose and hanging at the back of the head (a bulge at the
     nape and a point drawn back from the crown by `peak`), a brow overhanging the face by `brow` so the face sits in its
     shadow, and an oval face opening (half width, half height) round the eyes and mouth. Its lower edge stops at the
@@ -1027,6 +1028,8 @@ def hood(name, prefix, depth=0.026, peak=0.05, brow=0.05, opening=(0.064, 0.088)
     bm = bmesh.new()
     bm.from_mesh(me)
     hc = Vector((J["head"] + J["head-2"]) / 2)
+    if symmetric:                               # the settled cowl mirrored from its left half: centred on the face
+        bmesh.ops.symmetrize(bm, input=bm.verts[:] + bm.edges[:] + bm.faces[:], direction="X", dist=0.0005)
     flung = [v for v in bm.verts if (v.co - hc).length > 0.3]          # a sim that caught on something throws a few away
     if flung:
         print("AAA_KIT hood dropped %d flung vertices" % len(flung))
@@ -1037,6 +1040,7 @@ def hood(name, prefix, depth=0.026, peak=0.05, brow=0.05, opening=(0.064, 0.088)
     bm.free()
     for p in me.polygons:
         p.use_smooth = True
+    orient_out(o, prefix)
     so = o.modifiers.new("solid", "SOLIDIFY")
     so.thickness = thickness
     so.offset = 1.0
@@ -1104,6 +1108,164 @@ def bandage(name, prefix, limbs=(("elbow", "hand", 0.3, 0.97, 0.042), ("knee", "
                         for kk in range(3):
                             bm.faces.new((prev[kk], prev[kk + 1], ring[kk + 1], ring[kk]))
                         prev = ring
+    o = _obj(name, bm)
+    so = o.modifiers.new("solid", "SOLIDIFY")
+    so.thickness = 0.0015
+    so.offset = 1.0
+    return o
+
+
+# the gaunt's flat bandages (the other AAA branch's kit, worktree-agent-abe4002da5bee4136 cd1e8ea4, ported verbatim so the
+# two kits agree when they merge): thin strips lying on the limb, overlapping, frayed tails
+def _body_np(prefix):
+    b = bpy.data.objects[prefix + "_Body"]
+    n = len(b.data.vertices)
+    P = np.empty(n * 3)
+    b.data.vertices.foreach_get("co", P)
+    return P.reshape(-1, 3)
+
+
+def bandages(name, prefix, limbs, width=0.048, overlap=0.5, layer=0.0003, tails=2, seed=0.0, lift=0.0018):
+    """Cloth strips wound round the limbs as bandages, not coils: each pass overlaps the last by `overlap` of its width
+    (and lies `layer` further out, so the layers stack), the strip lies flat on the limb, its edges wander, and its end
+    hangs loose in `tails` frayed tails. limbs: (from joint, to joint, t0, t1) per limb pair, both sides."""
+    J = joints_v(prefix)
+    P = _body_np(prefix)
+    bm = bmesh.new()
+    for s in ("l", "r"):
+        for li, (ja, jb, t0, t1) in enumerate(limbs):
+            a, c = J[s + "-" + ja], J[s + "-" + jb]
+            d = (c - a).normalized()
+            L = (c - a).length
+            side = d.cross(Vector((0, 0, 1)))
+            if side.length < 1e-3:
+                side = d.cross(Vector((0, 1, 0)))
+            side.normalize()
+            up = d.cross(side).normalized()
+            pitch = width * (1.0 - overlap)
+            turns = max(1.5, (t1 - t0) * L / pitch)
+            steps = int(turns * 24)
+            prev = None
+            sd = seed + li * 3.1 + (0.0 if s == "l" else 7.7)
+            for i in range(steps + 1):
+                u = i / steps
+                t = t0 + (t1 - t0) * u
+                ang = 2 * math.pi * turns * u
+                r = _limb_r(P, a, c, t) + lift + layer * turns * u + 0.0008 * noise.noise(Vector((u * 30, sd, 0)))
+                rad = side * math.cos(ang) + up * math.sin(ang)
+                ctr = a + d * (t * L) + rad * r
+                w = width * (0.82 + 0.3 * noise.noise(Vector((u * 17.0, sd, 2.0))))
+                wv = d * (w * 0.5)
+                ring = [bm.verts.new(ctr - wv), bm.verts.new(ctr + wv), bm.verts.new(ctr + wv + rad * 0.0015), bm.verts.new(ctr - wv + rad * 0.0015)]
+                if prev:
+                    for k in range(4):
+                        bm.faces.new((prev[k], prev[(k + 1) % 4], ring[(k + 1) % 4], ring[k]))
+                prev = ring
+            end = ctr
+            for k in range(tails):                    # the loose ends, hanging and frayed
+                tw = width * (0.35 - 0.1 * k)
+                base = end + d * (tw * (k - 0.5))
+                ln = 0.05 + 0.03 * k + 0.02 * noise.noise(Vector((k, sd, 5.0)))
+                pr = None
+                for j in range(7):
+                    f = j / 6
+                    pc = base + Vector((0, 0, -ln * f)) + rad * (0.004 + 0.01 * f)
+                    ww = tw * (1.0 - 0.75 * f)
+                    rg = [bm.verts.new(pc - d * ww * 0.5), bm.verts.new(pc + d * ww * 0.5)]
+                    if pr:
+                        bm.faces.new((pr[0], pr[1], rg[1], rg[0]))
+                    pr = rg
+    return _obj(name, bm)
+
+
+def _limb_r_dir(P, a, b, t, rad):
+    """The skin's distance from the limb's axis at `t` in the direction `rad` (the outermost body vertex of that slab
+    within ~20 degrees of it); the median girth when none is found."""
+    ab = np.array(b - a)
+    L = np.linalg.norm(ab)
+    d = ab / L
+    rel = P - np.array(a)
+    s = rel @ d
+    sel = np.abs(s - t * L) < 0.012
+    radial = rel[sel] - np.outer(s[sel], d)
+    r = np.linalg.norm(radial, axis=1)
+    ok = (r < 0.09) & (r > 1e-6)
+    if not ok.any():
+        return 0.04
+    radial, r = radial[ok], r[ok]
+    cos = (radial @ np.array(rad)) / r
+    near = cos > 0.94
+    return float(r[near].max()) if near.any() else float(np.median(r))
+
+
+def bandages_fit(name, prefix, limbs, width=0.04, overlap=0.4, layer=0.0004, tails=2, seed=0.0, lift=0.0015):
+    """Bandages that lie ON the skin: the strip wound round the limb as in bandages() (each turn overlapping the last by
+    `overlap` of its width, `layer` further out), but every point of both its edges snapped to the body's surface and
+    lifted `lift` off it along the skin's normal (smoothed along the strip), so it hugs a shin's flat front and a calf's
+    curve alike; one-sided cloth given its thickness by solidify; frayed tails hang from the end."""
+    from mathutils.bvhtree import BVHTree
+    J = joints_v(prefix)
+    P = _body_np(prefix)
+    body = bpy.data.objects[prefix + "_Body"]
+    tree = BVHTree.FromObject(body, bpy.context.evaluated_depsgraph_get())
+
+    def snap(p, off):
+        loc, nrm, _, _ = tree.find_nearest(p)
+        return (loc, nrm) if loc is not None else (p, Vector((0, 0, 1)))
+
+    bm = bmesh.new()
+    for s in ("l", "r"):
+        for li, (ja, jb, t0, t1) in enumerate(limbs):
+            a, c = J[s + "-" + ja], J[s + "-" + jb]
+            d = (c - a).normalized()
+            L = (c - a).length
+            side, up = _frame(d)
+            pitch = width * (1.0 - overlap)
+            turns = max(1.5, (t1 - t0) * L / pitch)
+            steps = int(turns * 28)
+            sd = seed + li * 3.1 + (0.0 if s == "l" else 7.7)
+            E = []                                   # per step: [edge0, mid, edge1] (position, normal)
+            for i in range(steps + 1):
+                u = i / steps
+                t = t0 + (t1 - t0) * u
+                ang = 2 * math.pi * turns * u
+                rad = side * math.cos(ang) + up * math.sin(ang)
+                ctr = a + d * (t * L) + rad * _limb_r(P, a, c, t)
+                w = width * (0.85 + 0.25 * noise.noise(Vector((u * 17.0, sd, 2.0))))
+                E.append([snap(ctr + d * (w * k), 0) for k in (-0.5, 0.0, 0.5)])
+            for _ in range(3):                       # smooth the snapped edges along the strip (no faceting)
+                E = [E[0]] + [[((E[i - 1][k][0] + E[i][k][0] * 2 + E[i + 1][k][0]) / 4,
+                                (E[i - 1][k][1] + E[i][k][1] * 2 + E[i + 1][k][1]).normalized()) for k in range(3)]
+                              for i in range(1, len(E) - 1)] + [E[-1]]
+            prev = None
+            for i, row in enumerate(E):
+                off = lift + layer * turns * i / steps
+                fray = [0.0015 * noise.noise(Vector((i * 0.8, k, sd))) for k in range(3)]
+                ring = [bm.verts.new(p + n * (off + (0.0006 if k == 1 else 0.0)) + d * (fray[k] if k != 1 else 0.0)) for k, (p, n) in enumerate(row)]
+                if prev:
+                    for k in range(2):
+                        bm.faces.new((prev[k], prev[k + 1], ring[k + 1], ring[k]))
+                prev = ring
+            end = E[-1][1][0]
+            nrm = E[-1][1][1]
+            for k in range(tails):                   # the loose ends, hanging and frayed
+                tw = width * (0.35 - 0.1 * k)
+                base = end + d * (tw * (k - 0.5)) + nrm * (lift + layer * turns)
+                ln = 0.045 + 0.025 * k + 0.015 * noise.noise(Vector((k, sd, 5.0)))
+                pr = None
+                for j in range(7):
+                    f = j / 6
+                    pc = base + Vector((0, 0, -ln * f)) + nrm * (0.003 + 0.008 * f)
+                    ww = tw * (1.0 - 0.75 * f)
+                    rg = [bm.verts.new(pc - d * ww * 0.5), bm.verts.new(pc + d * ww * 0.5)]
+                    if pr:
+                        bm.faces.new((pr[0], pr[1], rg[1], rg[0]))
+                    pr = rg
+    bm.normal_update()
+    for f in bm.faces:                               # every face turned out from the skin (the bakes cast along it)
+        loc, nrm, _, _ = tree.find_nearest(f.calc_center_median())
+        if loc is not None and f.normal.dot(nrm) < 0:
+            f.normal_flip()
     o = _obj(name, bm)
     so = o.modifiers.new("solid", "SOLIDIFY")
     so.thickness = 0.0015
@@ -1226,7 +1388,8 @@ def _tent(prefix, z_top, z_bot, rings, segs, margin, include_arms=True):
 
 
 def drape(name, prefix, z_top, z_bottom, margin=0.015, segs=72, rings=32, frames=110, bending=0.1, mass=0.3,
-          flare=0.0, tear=1.0, holes=0.6, slit=False, seed=0.0, include_arms=True, pin_top=0.012, front=None, subdiv=1):
+          flare=0.0, tear=1.0, holes=0.6, slit=False, seed=0.0, include_arms=True, pin_top=0.012, front=None, subdiv=1,
+          relax=0):
     """Cloth simulated on the body from a tent outside it (_tent): pinned along its top ring, it falls onto the
     shoulders/hips and hangs. flare widens the hem; tear/holes/slit as garment_tube; front (a y offset from the body's
     centre) keeps only the faces in front of it (an apron)."""
@@ -1269,8 +1432,17 @@ def drape(name, prefix, z_top, z_bottom, margin=0.015, segs=72, rings=32, frames
         scn.frame_set(f)
     _apply_mod(o, cl)
     scn.frame_set(1)
+    if relax:                                   # soften the settled folds (a crease where the cloth caught on itself reads as a gash)
+        bm = bmesh.new()
+        bm.from_mesh(me)
+        top = max(v.co.z for v in bm.verts) - pin_top
+        for _ in range(relax):
+            bmesh.ops.smooth_vert(bm, verts=[v for v in bm.verts if v.co.z < top], factor=0.5, use_axis_x=True, use_axis_y=True, use_axis_z=True)
+        bm.to_mesh(me)
+        bm.free()
     zs = [v.co.z for v in me.vertices]
-    tear_field(o, cloth_field(max(zs), min(zs), cx, cy, tear, holes * 0.8, slit, seed, front=front), subdiv=subdiv, seed=seed)
+    tear_field(o, cloth_field(max(zs), min(zs), cx, cy, tear, holes * 0.8, slit, seed, front=front), subdiv=subdiv, seed=seed,
+               prefix=prefix)
     for p in me.polygons:
         p.use_smooth = True
     for m in list(o.modifiers):
@@ -1310,7 +1482,34 @@ def cloth_field(ztop, zbot, cx, cy, tear=1.0, holes=1.0, slit=False, seed=0.0, f
     return f
 
 
-def tear_field(o, field, subdiv=0, fray=1.0, threads=0.35, seed=0.0):
+def orient_out(o, prefix):
+    """Turns every face of a garment out, away from the body under it (a cloth sim's tent or a shell cut from the skin
+    can come out wound inward; drawn one-sided in game, the near side of the cloth then vanished and the far side's
+    inside showed through, legs and all)."""
+    from mathutils.bvhtree import BVHTree
+    tree = BVHTree.FromObject(bpy.data.objects[prefix + "_Body"], bpy.context.evaluated_depsgraph_get())
+    bm = bmesh.new()
+    bm.from_mesh(o.data)
+    bm.normal_update()
+    flipped = 0
+    for f in bm.faces:
+        c = f.calc_center_median()
+        loc, nrm, _, _ = tree.find_nearest(c)
+        if loc is None:
+            continue
+        out = c - loc
+        if out.length < 1e-4 or out.dot(nrm) < 0:
+            out = nrm
+        if f.normal.dot(out) < 0:
+            f.normal_flip()
+            flipped += 1
+    bm.to_mesh(o.data)
+    bm.free()
+    o.data.update()
+    return flipped
+
+
+def tear_field(o, field, subdiv=0, fray=1.0, threads=0.35, seed=0.0, prefix=None):
     """Tears a cloth mesh along the zero contour of field(p) (>= 0 keeps): faces are cut where the field crosses zero
     (not deleted whole, so a hole or a hem has the field's own smooth, ragged outline), then the torn edges are frayed:
     jittered along the cloth, curled a little off it, and some hang loose threads. subdiv cuts the cloth finer first."""
@@ -1392,6 +1591,8 @@ def tear_field(o, field, subdiv=0, fray=1.0, threads=0.35, seed=0.0):
     out.free()
     for p in me.polygons:
         p.use_smooth = True
+    if prefix:
+        orient_out(o, prefix)
     return o
 
 
@@ -1533,6 +1734,41 @@ def bind_rigid(parts):
         am = o.modifiers.new("rig", "ARMATURE")
         am.object = arm
         o.parent = arm
+
+
+def skirt_weights(name, prefix, hips_keep=0.45, side_w=0.12):
+    """Rebinds a hanging skirt/robe/kilt/apron so it moves as one piece of cloth instead of being torn between the legs
+    (weights taken from the nearest skin split the cloth between the thighs, and a stride or a death sprawl smeared it):
+    the hips hold its waist and keep `hips_keep` of its hem; the rest follows the legs, blended across the front and
+    back by how far each point lies to either side (`side_w` metres to be all one leg's), upper leg above the knee,
+    lower leg below. At most four influences a vertex (Godot's skin)."""
+    o = bpy.data.objects[name]
+    J = joints(prefix)
+    me = o.data
+    zs = np.array([v.co.z for v in me.vertices])
+    z_top, z_bot = zs.max(), zs.min()
+    knee = (J["l-knee"][2] + J["r-knee"][2]) / 2
+    o.vertex_groups.clear()
+    G = {n: o.vertex_groups.new(name=n) for n in ("Hips", "LeftUpperLeg", "LeftLowerLeg", "RightUpperLeg", "RightLowerLeg")}
+    for v in me.vertices:
+        h = (z_top - v.co.z) / max(z_top - z_bot, 1e-6)
+        hip = 1.0 - (1.0 - hips_keep) * float(smoothstep(0.0, 0.4, h))
+        leg = 1.0 - hip
+        left = 0.5 + 0.5 * max(-1.0, min(1.0, v.co.x / side_w))          # +X is the character's left
+        lower = float(smoothstep(knee + 0.06, knee - 0.06, v.co.z))
+        ws = {"Hips": hip}
+        for s, f in (("Left", left), ("Right", 1.0 - left)):                # thigh blending into shin across the knee
+            ws[s + "UpperLeg"] = leg * f * (1.0 - lower)
+            ws[s + "LowerLeg"] = leg * f * lower
+        if len([w for w in ws.values() if w > 1e-4]) > 4:                  # keep four: drop the least, renormalised
+            ws.pop(min(ws, key=ws.get))
+        tot = sum(ws.values())
+        for n, w in ws.items():
+            if w > 1e-4:
+                G[n].add([v.index], w / tot, "REPLACE")
+    if not any(m.type == "ARMATURE" for m in o.modifiers):
+        am = o.modifiers.new("rig", "ARMATURE")
+        am.object = bpy.data.objects["UmbralHumanoid"]
 
 
 def add_prop_bone(name, parent, head, tail):

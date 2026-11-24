@@ -90,6 +90,7 @@ func _stage() -> void:
 		add_child(sv)
 		var cam := Camera3D.new()
 		cam.fov = 34.0
+		cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF   # it jumps with the hand-stepped foe: no lag
 		sv.add_child(cam)
 		cam.current = true
 		views.append(sv)
