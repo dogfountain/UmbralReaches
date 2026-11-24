@@ -1,6 +1,6 @@
 class_name ImpactFeel
 extends RefCounted
-## The weight of a blow, in one place (r38 combat feel, docs/world_aaa/combat_feel.md). Every landed blow and
+## The weight of a blow, in one place (docs/world_aaa/combat_feel.md). Every landed blow and
 ## every wound the wanderer takes comes here with a strength 0..1 and the direction it travelled:
 ##   hit-stop    an EASED slow-down of the world (TimeSlow.request_eased: a sine bell, 2-3 frames for a light
 ##               blow, 6-8 for a heavy one, longer for a finisher). Never a freeze, never a step in or out.
@@ -60,3 +60,29 @@ static func rumble(weak: float, strong: float, sec: float) -> void:
 		return
 	for d in Input.get_connected_joypads():
 		Input.start_joy_vibration(d, clampf(weak * r, 0.0, 1.0), clampf(strong * r, 0.0, 1.0), sec)
+
+
+## Grit on a foe's hit, by what the body is made of (its _hit_sound material): stone throws sparks and a puff of
+## dust, bone pale chips, chitin dry flecks; flesh keeps its ichor (Enemy.take_hit). Fixed colours, directions
+## snapped to eight, two sizes: Vfx caches per preset, so the set stays small and warm.
+const GRIT_SPARK := Color(2.0, 1.5, 0.7)
+const GRIT_DUST := Color(0.34, 0.3, 0.27, 0.5)
+const GRIT_BONE := Color(0.82, 0.78, 0.68, 1.0)
+const GRIT_CHITIN := Color(0.45, 0.3, 0.14, 1.0)
+
+
+static func grit(mat: String, at: Vector3, dmg: float, from_dir: Vector3) -> void:
+	if mat == "flesh":
+		return
+	var heavy := dmg >= 3.0
+	var a := snappedf(atan2(from_dir.z, from_dir.x), PI * 0.25)
+	var dir := Vector3(cos(a), 0.15, sin(a)) if from_dir != Vector3.ZERO else Vector3.UP
+	match mat:
+		"stone":
+			Vfx.burst(at, GRIT_SPARK, {"count": 14 if heavy else 8, "life": 0.28, "speed": Vector2(3.0, 8.0), "size": 0.03, "dir": dir, "spread": 40.0, "gravity": -9.0, "trail": 0.06})
+			if heavy:
+				Vfx.burst(at, GRIT_DUST, {"count": 12, "life": 0.7, "speed": Vector2(0.6, 2.0), "size": 0.2, "gravity": -0.3, "additive": false})
+		"bone":
+			Vfx.burst(at, GRIT_BONE, {"count": 12 if heavy else 7, "life": 0.5, "speed": Vector2(2.0, 5.5), "size": 0.045, "dir": dir, "spread": 60.0, "gravity": -9.5, "additive": false})
+		"chitin":
+			Vfx.burst(at, GRIT_CHITIN, {"count": 10 if heavy else 6, "life": 0.45, "speed": Vector2(2.0, 5.0), "size": 0.04, "dir": dir, "spread": 60.0, "gravity": -9.5, "additive": false})

@@ -69,7 +69,7 @@ var _hold := &""              ## the loop a one-shot hands over to (windup -> wi
 var _dead := false
 var _flinch := 0.0
 var _flinch_side := 0.0
-var _flinch_front := 1.0                          ## +1 struck from the front, -1 from behind (r38)
+var _flinch_front := 1.0                          ## +1 struck from the front, -1 from behind
 var _airborne := false
 var _size := 1.0
 var _sock_bone: PackedInt32Array = PackedInt32Array()
@@ -446,7 +446,7 @@ func animate(vel: Vector3, on_floor: bool, delta: float) -> void:
 	_flinch_v = sp.y
 	if _model != null:
 		# a hit rocks the whole body off the blow for a moment, on top of whatever clip is playing
-		# r38: by the blow's direction: from the front the chest rocks back, from behind it pitches forward,
+		# by the blow's direction: from the front the chest rocks back, from behind it pitches forward,
 		# from a side it rolls and twists off it
 		_model.rotation.x = -_flinch * 0.12 * _flinch_front
 		_model.rotation.z = _flinch * _flinch_side * 0.14
@@ -605,7 +605,7 @@ func flinch(amount: float, side := 0.0) -> void:
 	react(amount, side, 1.0)
 
 
-## A blow's reaction by its direction and weight (r38). `front`: +1 struck from the front .. -1 from behind;
+## A blow's reaction by its direction and weight. `front`: +1 struck from the front .. -1 from behind;
 ## `side`: -1..1 across the body. The additive kick always plays (it rocks the model off the blow, harder with
 ## `amount`); a shared body adds its directional clip when it is not mid-tell or mid-blow, so a hit from behind
 ## plays hit_back and the tell stays readable.

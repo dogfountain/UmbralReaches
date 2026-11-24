@@ -314,7 +314,7 @@ func _tick_roll(delta: float, wish := Vector3.ZERO) -> Vector3:
 		if not _evade_set:
 			_evade_set = true                           # one window, set once, counting down
 			player._evade_t = maxf(player._evade_t, evade_end - player._roll_t)
-			# r38: the i-frames announce themselves: a cool ring at the hip and a breath of air, so the window is felt, not guessed
+			# the i-frames announce themselves: a cool ring at the hip and a breath of air, so the window is felt, not guessed
 			Vfx.ring(player.global_position + Vector3.UP * 0.9, 0.8, Color(0.55, 0.8, 1.4), 0.16, 0.05, Vector3.UP, 0.7)
 			StaffSfx.play("swish", player.global_position + Vector3.UP, -14.0, 1.25)
 		player._evade_roll = true

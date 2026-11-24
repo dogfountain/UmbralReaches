@@ -100,7 +100,7 @@ func _cam_frame(delta: float) -> void:
 	if absf(player._cam.fov - fov) > 0.0001:
 		player._cam.fov = fov
 	_cam_roll = lerpf(_cam_roll, _roll_want, 1.0 - exp(-5.0 * delta))
-	# the blow's kick (r38): a damped spring on pitch and roll, so a hit lands, overshoots a hair and settles
+	# the blow's kick: a damped spring on pitch and roll, so a hit lands, overshoots a hair and settles
 	if _imp_p != 0.0 or _imp_pv != 0.0 or _imp_r != 0.0 or _imp_rv != 0.0:
 		var h := minf(delta, 0.033)
 		_imp_pv += (-IMP_W * IMP_W * _imp_p - 2.0 * IMP_Z * IMP_W * _imp_pv) * h

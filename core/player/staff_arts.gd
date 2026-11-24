@@ -480,7 +480,7 @@ func _land_blow() -> void:
 		Vfx.burst(g + Vector3.UP * 0.1, Color(0.18, 0.15, 0.2, 0.55), {"count": 14, "life": 0.6, "speed": Vector2(0.8, 2.4), "size": 0.25, "gravity": -0.4, "dir": Vector3.UP, "spread": 85.0, "additive": false, "radius": radius * 0.5})
 		StaffSfx.play("tap", g, -2.0 if heavy_hit else -6.0, 0.7)
 	if hit_any:
-		# r38: an eased dip by the blow (one per swing however many it struck), the view kicked along the swing
+		# an eased dip by the blow (one per swing however many it struck), the view kicked along the swing
 		ImpactFeel.blow(player, ImpactFeel.HEAVY if heavy_hit else (ImpactFeel.FINISHER if finisher else ImpactFeel.LIGHT), fwd, struck, finisher)
 	elif heavy_hit:
 		player.kick(0.3)

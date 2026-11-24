@@ -19,7 +19,7 @@ static func request(tree: SceneTree, scale: float, sec: float) -> void:
 	tree.create_timer(sec, true, false, true).timeout.connect(func() -> void: _end(tok))
 
 
-## An eased dip, not a step (r38 combat feel): the world sinks toward `depth` and comes back along a sine
+## An eased dip, not a step: the world sinks toward `depth` and comes back along a sine
 ## bell over `sec` real seconds, so a hit's weight is a felt slow-down of a few frames, never a freeze that
 ## reads as a stutter. Stacks like any request (the slowest wins). Re-evaluated every rendered frame by a
 ## ticker node that sleeps when no eased request is live.

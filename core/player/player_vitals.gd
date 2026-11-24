@@ -267,9 +267,9 @@ func take_wound(amount: float, from_pos := Vector3.INF) -> void:
 		return
 	if player._book != null:
 		player._book.on_hurt(whole)                    # r33: a hard blow interrupts a cast, a light one pushes it back
-	ImpactFeel.wound(player, amount, from_pos)       # r38: the view is struck along the blow, the pad shudders
+	ImpactFeel.wound(player, amount, from_pos)       # the view is struck along the blow, the pad shudders
 	if amount >= 24.0:
-		# a heavy blow lands on the wanderer too: the world catches for a beat (an eased dip, r38) and the body is shoved
+		# a heavy blow lands on the wanderer too: the world catches for a beat (an eased dip) and the body is shoved
 		# off the hit (a mite's nibble and a crozier felt the same before)
 		TimeSlow.request_eased(player.get_tree(), lerpf(1.0, 0.18, minf(Settings.impact_scale, 1.0)), 0.1 + clampf((amount - 24.0) / 160.0, 0.0, 0.05))
 		if from_pos != Vector3.INF:
@@ -455,7 +455,7 @@ func _perfect_dodge(attacker: Node) -> void:
 		attacker.add_mark(1)
 	StaffSfx.play("perfect", at, -4.0)
 	SpellFx.shell(player.global_position + Vector3.UP, 0.3, 2.0, Color(1.6, 1.2, 0.6), 0.3)
-	TimeSlow.request_eased(player.get_tree(), lerpf(1.0, 0.14, minf(Settings.impact_scale, 1.0)), 0.26)     # r38: the world sinks and returns (it was a step to 0.3)
+	TimeSlow.request_eased(player.get_tree(), lerpf(1.0, 0.14, minf(Settings.impact_scale, 1.0)), 0.26)     # the world sinks and returns (it was a step to 0.3)
 	ImpactFeel.rumble(0.2, 0.5, 0.1)
 
 

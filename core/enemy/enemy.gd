@@ -125,7 +125,7 @@ var _p: Player
 var _to := Vector3.ZERO
 var _dist := INF
 var _hitstop := 0
-var _hs_peak := 0           ## the frames this hit's dip started with (r38: the bell is read against it)
+var _hs_peak := 0           ## the frames this hit's dip started with (the bell is read against it)
 var _hs_p := 0.0            ## how far through the dip it is, 0..1
 const HS_DEPTH := 0.12      ## the rig's slowest pace inside a hit's dip (a sine bell, 1.0 at both ends)
 var marks := 0
@@ -139,7 +139,7 @@ var _squash := 0.0
 var _flesh: Array[MeshInstance3D] = []
 var _hit_fx := 0.0
 var _glint := 0.0
-var _tell_pip := false      ## the second eye-flare of a windup has fired (r38)
+var _tell_pip := false      ## the second eye-flare of a windup has fired
 var _dissolve := 0.0
 var _flank := 0.0            ## per-enemy approach angle so packs surround instead of queue
 var _sep := Vector3.ZERO     ## separation from packmates, refreshed at think rate
@@ -426,11 +426,10 @@ func take_hit(dmg: float, from: Node = null) -> void:
 				var loc := (_face.global_basis.inverse() * away.normalized()).normalized()
 				side = clampf(loc.x, -1.0, 1.0)
 				front = clampf(loc.z * 1.6, -1.0, 1.0)  # +z is the back of the body: a blow pushing that way struck its front
-	if _rig and _rig.has_method("react"):
-		_rig.call("react", clampf(0.35 + dmg * 0.22, 0.0, 1.0), side, front)     # r38: by direction (front, behind, side) and weight
-	elif _rig and _rig.has_method("flinch"):
-		_rig.call("flinch", clampf(0.35 + dmg * 0.22, 0.0, 1.0), side)
-	_grit(at, dmg)
+	if _rig:                                     # by direction (front, behind, side) and weight; the other rigs flinch by side only
+		var amt := clampf(0.35 + dmg * 0.22, 0.0, 1.0)
+		_rig.callv("react", [amt, side, front]) if _rig.has_method("react") else _rig.callv("flinch", [amt, side])
+	ImpactFeel.grit(_hit_sound(), at, dmg, _last_from)
 	if hp <= 0.001:
 		_die()
 		return
@@ -484,13 +483,11 @@ func _start_flee() -> void:
 	if _state == WINDUP or _state == FEINT or _state == CHASE or _state == CALL:
 		_set_state(CHASE)
 	say("flee", global_position + Vector3.UP, -4.0, _voice_pitch())
-	# r38: a hurt foe calls for its kin as it backs off (they come hunting; the token it held is free for them)
-	_release_token()
+	_release_token()                             # a hurt foe frees its token and calls its kin as it backs off
 	for node in get_tree().get_nodes_in_group(Groups.ENEMY):
 		var en := node as Enemy
 		if en != null and en != self and not en.boss and en._state == IDLE and en.global_position.distance_to(global_position) < ALARM_R * 0.7:
-			en.wake()
-			en.alerted(_p)
+			en.wake(); en.alerted(_p)
 
 
 ## Knockback speed for a hit; bosses shrug most of it off.
@@ -528,31 +525,6 @@ func _hit_sound() -> String:
 	return "flesh"
 
 
-## Grit on a hit (r38), by what the body is made of (_hit_sound's material): armour and stone throw sparks and
-## a puff of dust, bone throws pale chips, chitin dry flecks, flesh keeps its ichor (take_hit). Fixed colours,
-## directions snapped to eight, and two sizes: Vfx caches per preset, so the set stays small and warm.
-const GRIT_SPARK := Color(2.0, 1.5, 0.7)
-const GRIT_DUST := Color(0.34, 0.3, 0.27, 0.5)
-const GRIT_BONE := Color(0.82, 0.78, 0.68, 1.0)
-const GRIT_CHITIN := Color(0.45, 0.3, 0.14, 1.0)
-
-
-func _grit(at: Vector3, dmg: float) -> void:
-	var mat := _hit_sound()
-	if mat == "flesh":
-		return
-	var heavy := dmg >= 3.0
-	var a := snappedf(atan2(_last_from.z, _last_from.x), PI * 0.25)
-	var dir := Vector3(cos(a), 0.15, sin(a)) if _last_from != Vector3.ZERO else Vector3.UP
-	match mat:
-		"stone":
-			Vfx.burst(at, GRIT_SPARK, {"count": 14 if heavy else 8, "life": 0.28, "speed": Vector2(3.0, 8.0), "size": 0.03, "dir": dir, "spread": 40.0, "gravity": -9.0, "trail": 0.06})
-			if heavy:
-				Vfx.burst(at, GRIT_DUST, {"count": 12, "life": 0.7, "speed": Vector2(0.6, 2.0), "size": 0.2, "gravity": -0.3, "additive": false})
-		"bone":
-			Vfx.burst(at, GRIT_BONE, {"count": 12 if heavy else 7, "life": 0.5, "speed": Vector2(2.0, 5.5), "size": 0.045, "dir": dir, "spread": 60.0, "gravity": -9.5, "additive": false})
-		"chitin":
-			Vfx.burst(at, GRIT_CHITIN, {"count": 10 if heavy else 6, "life": 0.45, "speed": Vector2(2.0, 5.0), "size": 0.04, "dir": dir, "spread": 60.0, "gravity": -9.5, "additive": false})
 
 
 ## Voice set (EnemyAudio / Bank.SETS): the creature's breath, calls, tells, blows, cries and fall.
@@ -859,8 +831,7 @@ func _physics_process(delta: float) -> void:
 	_tick_cast(delta)                            # r33: in hitstop too (a boss's cast keeps time with its zones)
 	_silence_t = maxf(0.0, _silence_t - delta)
 	if _hitstop > 0:
-		# the crunch of a hit landing (r38): not a frozen frame but an eased dip. The body recoils off the blow
-		# along a bell and its rig plays on in slow motion, so the exchange has weight and never a hitch.
+		# a hit landing is an eased dip, not a frozen frame: the body recoils along a bell, its rig plays on in slow motion
 		var k := _hit_ease()
 		if _state == WINDUP or _state == LEAP_PREP:
 			_state_t += delta                    # the tell's clock keeps time with its red fill
@@ -888,7 +859,7 @@ func _physics_process(delta: float) -> void:
 		_shroud_t = maxf(0.0, _shroud_t - delta)
 		_flesh_param(&"glint", 0.35 + 0.25 * sin(_shroud_t * 9.0) if _shroud_t > 0.0 else 0.0)
 	if _state == WINDUP and not _tell_pip and not boss and _state_t >= _cur_windup * 0.78:
-		_tell_pip = true                         # r38: the eyes flare once more 22% before the blow: the beat a player learns to roll on
+		_tell_pip = true                         # the eyes flare once more 22% before the blow: the beat a player learns to roll on
 		_glint = 1.0
 	if _state == STRIKE and not _struck and _state_t >= STRIKE_AT:
 		_resolve_strike()
@@ -1530,7 +1501,7 @@ func _on_state(next: int) -> void:
 		_glint = 1.0
 		_tell_pip = false
 		if not boss and _dist < 22.0:
-			Vfx.light(global_position + Vector3.UP * hp_bar_y * 0.8, Vfx.hot(glow_col), 0.8, 3.2, 0.22)     # r38: the eyes catch the light as it rears
+			Vfx.light(global_position + Vector3.UP * hp_bar_y * 0.8, Vfx.hot(glow_col), 0.8, 3.2, 0.22)     # the eyes catch the light as it rears
 		say("windup", global_position + Vector3.UP, 0.0, _voice_pitch() * clampf(0.5 / maxf(life, 0.2), 0.8, 1.5))
 		if next == WINDUP:
 			_struck = false
@@ -1765,9 +1736,7 @@ func _circle(dist: float) -> void:
 		_orbit = 1.0 if tangent0.dot(tgt - global_position) >= 0.0 else -1.0
 		drift = 0.15 if bearing.dot(want) > 0.93 else 0.9
 	elif role != &"swarm" and _p != null:
-		# r38 flank slots: each waiter keeps to its own bearing round the wanderer (five slots across a 250 degree
-		# fan on his front and flanks, none behind where the camera cannot show it), drifting slowly, so a pack
-		# fans out and takes its turn instead of stacking on one side. Steer round to the slot, then hold it.
+		# flank slots: five bearings on a 250 degree fan (front and flanks, none behind), drifting slowly; steer to yours, hold it
 		var fwd2 := Basis(Vector3.UP, _p._yaw) * Vector3.FORWARD
 		var slot := float(get_instance_id() % 5) / 4.0 - 0.5
 		var want_a := slot * deg_to_rad(250.0) + sin(Time.get_ticks_msec() * 0.00035 +float(get_instance_id() % 7)) * deg_to_rad(18.0)
@@ -1898,15 +1867,13 @@ func _shudder() -> void:
 		_visual.position = Vector3.ZERO
 		return
 	# a decaying sway, not a new random offset every tick (that read as a flicker), under a recoil off the
-	# blow that rises and falls on one bell (r38: the body gives ground along the hit, then settles back)
+	# blow that rises and falls on one bell (the body gives ground along the hit, then settles back)
 	var w := float(_hitstop) * 0.55
-	var v := Vector3(sin(w * 2.4), absf(sin(w * 3.1)) * 0.35, cos(w * 2.1)) * 0.02 * w
-	v += _last_from * (0.07 * sin(_hs_p * PI) * clampf(_last_dmg / 3.0, 0.4, 1.4))
+	var v := Vector3(sin(w * 2.4), absf(sin(w * 3.1)) * 0.35, cos(w * 2.1)) * 0.02 * w +_last_from * (0.07 * sin(_hs_p * PI) * clampf(_last_dmg / 3.0, 0.4, 1.4))
 	_visual.position = v.limit_length(0.1) * k
 
 
-## One tick of the hit's ease: progress along the freeze's frames (_hs_p), and the local time scale the rig
-## plays at (a sine bell down to HS_DEPTH and back, 1 at both ends). Counts the frames down.
+## One tick of the hit's ease: counts the frames down, sets _hs_p, returns the rig's pace (a bell down to HS_DEPTH and back).
 func _hit_ease() -> float:
 	_hs_peak = maxi(_hs_peak, _hitstop)
 	_hs_p = clampf(1.0 - (float(_hitstop) - 0.5) / float(_hs_peak), 0.0, 1.0)
