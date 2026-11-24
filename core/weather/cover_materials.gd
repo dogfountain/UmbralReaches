@@ -3,7 +3,8 @@ extends Node
 ## the grass and leaves, the bark, the rocks, the water, the people) call surface_cover.gdshaderinc themselves; everything else in the
 ## Realm is a StandardMaterial3D, from the imported Blender GLBs (the glTF importer makes them) and the code-built kits. A StandardMaterial3D
 ## cannot read the cover, so each one becomes a ShaderMaterial of ONE master PBR shader with the cover in it (cover_master.gdshader's code,
-## made per render state: cull mode, alpha scissor, vertex colour, unshaded shadows, texture filter and repeat), its parameters copied over:
+## made per render state: cull mode, alpha scissor, vertex colour, triplanar (local or world), shadows, texture filter and repeat), its
+## parameters copied over:
 ## albedo colour and texture, roughness and metallic with their texture channels, normal map and scale, ambient occlusion, emission (add
 ## or multiply), UV1 scale and offset, scissor threshold. The same PBR terms the engine's own BaseMaterial3D shader computes, so a dry night
 ## looks as it did.
@@ -117,7 +118,7 @@ static func can(m: BaseMaterial3D) -> bool:
 		return false
 	if m.shading_mode != BaseMaterial3D.SHADING_MODE_PER_PIXEL or m.blend_mode != BaseMaterial3D.BLEND_MODE_MIX:
 		return false
-	if m.billboard_mode != BaseMaterial3D.BILLBOARD_DISABLED or m.uv1_triplanar or m.uv2_triplanar or m.detail_enabled:
+	if m.billboard_mode != BaseMaterial3D.BILLBOARD_DISABLED or m.uv2_triplanar or m.detail_enabled:
 		return false
 	if m.refraction_enabled or m.subsurf_scatter_enabled or m.backlight_enabled or m.rim_enabled or m.clearcoat_enabled:
 		return false
@@ -135,7 +136,7 @@ static func can(m: BaseMaterial3D) -> bool:
 
 
 static func _key(m: BaseMaterial3D) -> String:
-	return "%d|%d|%d|%d|%d|%d|%d" % [m.cull_mode, 1 if m.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR else 0, 1 if m.vertex_color_use_as_albedo else 0,
+	return "%d|%d|%d|%d|%d|%d|%d|%d" % [(2 if m.uv1_world_triplanar else 1) if m.uv1_triplanar else 0, m.cull_mode, 1 if m.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR else 0, 1 if m.vertex_color_use_as_albedo else 0,
 		1 if m.disable_receive_shadows else 0, 1 if m.specular_mode == BaseMaterial3D.SPECULAR_DISABLED else 0, m.texture_filter, 1 if m.texture_repeat else 0]
 
 
@@ -158,6 +159,10 @@ static func shader_for(m: BaseMaterial3D) -> Shader:
 		code = code.replace("// #define COVER_SCISSOR", "#define COVER_SCISSOR")
 	if m.vertex_color_use_as_albedo:
 		code = code.replace("// #define COVER_VCOL", "#define COVER_VCOL")
+	if m.uv1_triplanar:
+		code = code.replace("// #define COVER_TRI\n", "#define COVER_TRI\n")
+		if m.uv1_world_triplanar:
+			code = code.replace("// #define COVER_TRI_WORLD", "#define COVER_TRI_WORLD")
 	var sh := Shader.new()
 	sh.code = code
 	_shaders[key] = sh
@@ -199,6 +204,7 @@ static func to_cover(m: StandardMaterial3D, character := false) -> ShaderMateria
 	sm.set_shader_parameter("emission_mul", m.emission_operator == BaseMaterial3D.EMISSION_OP_MULTIPLY)
 	sm.set_shader_parameter("uv1_scale", m.uv1_scale)
 	sm.set_shader_parameter("uv1_offset", m.uv1_offset)
+	sm.set_shader_parameter("uv1_blend_sharpness", m.uv1_triplanar_sharpness)
 	sm.set_shader_parameter("alpha_scissor", m.alpha_scissor_threshold)
 	sm.set_shader_parameter("cover_mode", 1 if character else 0)
 	_mats[id] = sm
@@ -223,6 +229,11 @@ static func _ch(c: int) -> Vector4:
 static func warm_materials() -> Array[Material]:
 	var out: Array[Material] = []
 	var base := StandardMaterial3D.new()
+	base.uv1_triplanar = true
+	base.uv1_world_triplanar = true
+	shader_for(base)
+	base.uv1_triplanar = false
+	base.uv1_world_triplanar = false
 	for cull in [BaseMaterial3D.CULL_BACK, BaseMaterial3D.CULL_DISABLED]:
 		for sc in [false, true]:
 			for vc in [false, true]:

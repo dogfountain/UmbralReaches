@@ -8,6 +8,8 @@ render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_burley, specular_sc
 // shoulders and hoods, wet cloth, ash dusting. The converter rewrites the render_mode line, the texture filter and the two defines below.
 // #define COVER_SCISSOR
 // #define COVER_VCOL
+// #define COVER_TRI
+// #define COVER_TRI_WORLD
 #include "res://core/weather/surface_cover.gdshaderinc"
 
 uniform vec4 albedo : source_color = vec4(1.0);
@@ -33,21 +35,49 @@ uniform sampler2D texture_emission : source_color, hint_default_black, filter_li
 uniform bool emission_mul = false;
 uniform vec3 uv1_scale = vec3(1.0);
 uniform vec3 uv1_offset = vec3(0.0);
+uniform float uv1_blend_sharpness = 1.0;
 uniform float alpha_scissor = 0.5;
 uniform int cover_mode = 0;               // 0 a prop or building, 1 a character (skinned), 2 no cover
 uniform float cover_pool = 0.35;          // how much standing water a flat top of it gathers (0..1)
 
 varying vec3 cv_wp;
 varying vec3 cv_wn;
+varying vec3 cv_tp;
+varying vec3 cv_tw;
+
+// a texture as BaseMaterial3D reads it: by UV, or triplanar (local or world: the code-built stone kits) as its own shader does
+vec4 cv_tex(sampler2D s, vec2 uv, vec3 tp, vec3 tw) {
+#ifdef COVER_TRI
+	return texture(s, tp.xy) * tw.z + texture(s, tp.xz) * tw.y + texture(s, tp.zy * vec2(-1.0, 1.0)) * tw.x;
+#else
+	return texture(s, uv);
+#endif
+}
 
 void vertex() {
+#ifdef COVER_TRI
+	TANGENT = normalize(vec3(0.0, 0.0, -1.0) * abs(NORMAL.x) + vec3(1.0, 0.0, 0.0) * abs(NORMAL.y) + vec3(1.0, 0.0, 0.0) * abs(NORMAL.z));
+	BINORMAL = normalize(vec3(0.0, 1.0, 0.0) * abs(NORMAL.x) + vec3(0.0, 0.0, -1.0) * abs(NORMAL.y) + vec3(0.0, 1.0, 0.0) * abs(NORMAL.z));
+#ifdef COVER_TRI_WORLD
+	cv_tw = pow(abs(mat3(MODEL_MATRIX) * NORMAL), vec3(uv1_blend_sharpness));
+	cv_tp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz * uv1_scale + uv1_offset;
+#else
+	cv_tw = pow(abs(NORMAL), vec3(uv1_blend_sharpness));
+	cv_tp = VERTEX * uv1_scale + uv1_offset;
+#endif
+	cv_tw /= dot(cv_tw, vec3(1.0));
+	cv_tp *= vec3(1.0, -1.0, 1.0);
+#else
+	cv_tp = vec3(0.0);
+	cv_tw = vec3(0.0);
+#endif
 	UV = UV * uv1_scale.xy + uv1_offset.xy;
 	cv_wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	cv_wn = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 }
 
 void fragment() {
-	vec4 a = albedo * texture(texture_albedo, UV);
+	vec4 a = albedo * cv_tex(texture_albedo, UV, cv_tp, cv_tw);
 	vec3 alb = a.rgb;
 #ifdef COVER_VCOL
 	alb *= COLOR.rgb;
@@ -56,16 +86,16 @@ void fragment() {
 	ALPHA = a.a;
 	ALPHA_SCISSOR_THRESHOLD = alpha_scissor;
 #endif
-	float rough = roughness * dot(texture(texture_roughness, UV), rough_ch);
-	float met = metallic * dot(texture(texture_metallic, UV), metallic_ch);
+	float rough = roughness * dot(cv_tex(texture_roughness, UV, cv_tp, cv_tw), rough_ch);
+	float met = metallic * dot(cv_tex(texture_metallic, UV, cv_tp, cv_tw), metallic_ch);
 	vec3 emis = vec3(0.0);
 	if (use_emission) {
-		vec3 et = texture(texture_emission, UV).rgb;
+		vec3 et = cv_tex(texture_emission, UV, cv_tp, cv_tw).rgb;
 		emis = (emission_mul ? emission.rgb * et : emission.rgb + et) * emission_energy;
 	}
 	float ao = 1.0;
 	if (use_ao) {
-		ao = dot(texture(texture_ao, UV), ao_ch);
+		ao = dot(cv_tex(texture_ao, UV, cv_tp, cv_tw), ao_ch);
 		AO = ao;
 		AO_LIGHT_AFFECT = ao_light_affect;
 	}
@@ -90,7 +120,7 @@ void fragment() {
 		cover_character(c0, cv_wp, normalize(cv_wn), mix(0.3, 1.0, rough) * (1.0 - met), alb, rough, emis);
 	}
 	if (use_normal) {
-		NORMAL_MAP = texture(texture_normal, UV).rgb;
+		NORMAL_MAP = cv_tex(texture_normal, UV, cv_tp, cv_tw).rgb;
 		NORMAL_MAP_DEPTH = nm_depth;
 	}
 	ALBEDO = alb;

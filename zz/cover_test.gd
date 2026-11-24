@@ -66,6 +66,11 @@ func _ready() -> void:
 	sc.cull_mode = BaseMaterial3D.CULL_DISABLED
 	var ss := CoverMats.to_cover(sc)
 	check(ss != null and ss.shader.code.contains("\n#define COVER_SCISSOR") and ss.shader.code.contains("cull_disabled"), "alpha scissor and cull carried into the variant")
+	var tri := StandardMaterial3D.new()
+	tri.uv1_triplanar = true
+	tri.uv1_world_triplanar = true
+	var ts := CoverMats.to_cover(tri)
+	check(ts != null and ts.shader.code.contains("\n#define COVER_TRI\n") and ts.shader.code.contains("\n#define COVER_TRI_WORLD"), "world-triplanar kits (the Ossuary's stone) take the cover too")
 	check(CoverMats.warm_materials().size() >= 4, "the common variants are listed for the loading cover")
 	CoverMats.reset()
 	# prints and footing
