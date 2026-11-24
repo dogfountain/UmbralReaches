@@ -160,6 +160,8 @@ func _next_stop() -> void:
 		_lap += 1
 	var s: Array = LAP[_stop_i]
 	_stop_t = stop_s
+	for bag: Node in get_tree().get_nodes_in_group("loot_bag"):
+		bag.queue_free()                               # picked up, as a player would: unpicked they fill to LootBag.LIVE_CAP (24), a bounded rise that reads as growth
 	var what := String(s[3])
 	_at = Vector3(float(s[1]), RealmLand.height_at(float(s[1]), float(s[2])) + 0.3, float(s[2]))
 	if what == "room":
