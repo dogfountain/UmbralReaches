@@ -39,7 +39,7 @@ ROBE = ("robe", ((0.12, 0.095, 0.066), (0.22, 0.175, 0.12)))
 MATERIALS = {"Robe": ROBE, "Tunic": ("robe", ((0.1, 0.08, 0.055), (0.18, 0.145, 0.1))), "Hood": ROBE,
              "Mantle": ("robe", ((0.08, 0.064, 0.045), (0.15, 0.12, 0.085))), "Belt": "rope", "Bells": "iron",
              "Bell": ("iron", ((0.035, 0.033, 0.032), (0.14, 0.13, 0.12))), "Claws": "claw"}
-RATIOS = {"Body": 0.28, "Robe": 0.45, "Tunic": 0.15, "Hood": 0.15, "Mantle": 0.5, "Belt": 0.2, "Bells": 0.6,
+RATIOS = {"Body": 0.26, "Robe": 0.13, "Tunic": 0.14, "Hood": 0.11, "Mantle": 0.14, "Belt": 0.2, "Bells": 0.6,
           "Bell": 1.0, "Claws": 0.5, "Eyes": 0.45}
 NODE_NAMES = {"Bell": "Bell"}
 AXIS = Vector((0.0, 1.0, 0.0))                       # the bell hangs behind the fist at rest (below it when the arm rises)
