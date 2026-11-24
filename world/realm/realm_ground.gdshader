@@ -33,7 +33,7 @@ global uniform float wetness;                    // the rain wets the ground (co
 uniform float salt_scale = 0.2;
 uniform vec4 salt_rect = vec4(160.0, 112.0, 258.0, 240.0);     // x0 z0 x1 z1 = RealmLayout.PANS
 uniform vec3 tint = vec3(0.8, 0.88, 1.0);        // cool night grading of the authored colours
-uniform float saturation = 0.95;
+uniform float saturation = 1.3;           // 0.95 -> 1.3: jewel tones under the night grade (Luke, 24 Nov: "extremely vibrant but still dark fantasy"); brightness untouched
 uniform float brightness = 0.6;          // 1.2 -> 0.6 (Luke, 7 Nov: the ground twice as dark); lamp_gain doubled so the fire pools hold
 uniform float broad_normal = 0.35;               // metre-scale lumps so open ground never reads as a smooth dune
 uniform float normal_strength = 1.0;
@@ -355,17 +355,52 @@ void fragment() {
 
 	// each biome's own colour, so a region reads at a glance and the night keeps its colour in the material: mossy green meadow,
 	// rust bracken loam, violet heath, wet dark mud, pale grey ash, cold slate scree (weights after the patches above)
-	const vec3 BIOME_TINT[8] = vec3[](vec3(0.92, 1.1, 0.82), vec3(1.1, 0.9, 1.2), vec3(1.2, 0.95, 0.76), vec3(0.85, 0.95, 0.9),
-		vec3(1.08, 1.06, 1.12), vec3(0.97, 1.0, 1.1), vec3(1.0), vec3(1.0));
+	const vec3 BIOME_TINT[8] = vec3[](vec3(0.8, 1.18, 0.75), vec3(1.15, 0.84, 1.3), vec3(1.3, 0.9, 0.62), vec3(0.72, 0.98, 1.02),
+		vec3(1.05, 0.98, 1.18), vec3(0.88, 1.0, 1.22), vec3(1.0), vec3(1.0));
 	vec3 btint = vec3(0.0);
 	for (int i = 0; i < 8; i++) {
 		btint += BIOME_TINT[i] * w[i];
 	}
 	col *= mix(vec3(1.0), btint / max(w[0] + w[1] + w[2] + w[3] + w[4] + w[5] + w[6] + w[7], 0.001), 1.0 - path);
-	// ochre dry-grass drifts where the broad patch runs low (on the flat turf)
-	col = mix(col, col * vec3(1.18, 1.02, 0.7), smoothstep(0.42, 0.22, macro2) * 0.6 * (1.0 - path) * (w[0] + w[1]));
 	col *= mix(0.72, 1.22, macro) * mix(0.85, 1.12, macro2);
-	col = mix(col, col * vec3(0.82, 1.08, 0.95), smoothstep(0.45, 0.7, macro2) * (1.0 - path));   // greener / browner patches
+	// GROUND PATCHES (Luke, 24 Nov: "the ground in all these random areas can be different colours", "extremely vibrant but still dark
+	// fantasy"): the open ground between places changes colour every few dozen metres, in jewel tones, as a multiplier on the albedo
+	// (colour, never brightness). A big field (30-70 m) walks a ring of earths, a medium one (15 m) shifts it, both through warped
+	// coordinates so no edge is straight and nothing tiles; then context bends the pick: damp hollows go peat and emerald moss, steep
+	// and high and rocky ground goes chalk and rust clay, the ash country scars grey-violet, paving and salt stay as they are, the
+	// worn path keeps its earth. Small flower meadows (white, yellow, violet) come in as a broad hue and, near, as flecks.
+	// The biome's own tint above is the base; the patches ride on it. Cost: ~6 value-noise calls, no new texture fetch.
+	{
+		const vec3 PATCH[8] = vec3[](vec3(1.6, 0.68, 0.46),    // rust-red clay, iron-stained earth
+			vec3(0.62, 0.52, 0.8),                              // dark peat, blue-violet in the shade
+			vec3(1.55, 1.18, 0.4),                              // amber and ochre dry grass
+			vec3(0.62, 1.28, 1.2),                              // teal lichen on stony ground
+			vec3(0.5, 1.4, 0.72),                               // deep emerald moss
+			vec3(1.22, 0.62, 1.55),                             // amethyst heather mats
+			vec3(1.35, 0.8, 0.5),                               // burnt-umber bracken litter
+			vec3(0.8, 1.0, 1.35));                              // cold sapphire-grey scar
+		vec2 wq = p + (vec2(vnoise(p * 0.027), vnoise(p * 0.027 + vec2(17.3, 9.1))) - 0.5) * 34.0;
+		float big = vnoise(rot(wq, 0.5) * 0.014) * 0.6 + vnoise(rot(wq, 1.9) * 0.033) * 0.4;
+		float med = vnoise(rot(wq, 2.4) * 0.07);
+		float sel = clamp((mix(big, med, 0.35) - 0.5) * 2.7 + 0.5, 0.0, 0.999) * 7.0;
+		int i0 = int(floor(sel));
+		vec3 pc = mix(PATCH[i0], PATCH[min(i0 + 1, 7)], smoothstep(0.3, 0.7, fract(sel)));
+		// damp hollows: peat and moss; high, steep and rocky ground: chalk and clay
+		pc = mix(pc, mix(PATCH[1], PATCH[4], med), clamp(damp * 0.8, 0.0, 0.8));
+		float rocky = clamp(steep * 0.8 + smoothstep(6.0, 22.0, wpos.y) * 0.45 + (1.0 - ao) * 0.5, 0.0, 1.0);
+		pc = mix(pc, mix(vec3(1.32, 1.28, 1.5), PATCH[0], med), rocky * 0.55);          // pale chalk breaking through, clay beside it
+		pc = mix(pc, PATCH[7], w[4] * 0.7);                                             // the ash country scars grey-violet
+		float gate = (0.5 + 0.5 * smoothstep(0.3, 0.7, vnoise(rot(wq, 1.2) * 0.05))) * (1.0 - path) * (1.0 - w[6] * 0.85) * (1.0 - w[7]);
+		col *= mix(vec3(1.0), pc, 0.8 * gate);
+		// small flower meadows: a hue over the patch, flecks of it near
+		float mead = smoothstep(0.74, 0.8, vnoise(rot(wq, 0.8) * 0.06)) * (1.0 - steep) * gate * (1.0 - damp * 0.6);
+		vec3 fcol = hash21(floor(wq * 0.02)) < 0.34 ? vec3(1.7, 1.7, 1.9) : (hash21(floor(wq * 0.02) + 3.0) < 0.5 ? vec3(1.9, 1.6, 0.3) : vec3(1.5, 0.7, 1.9));
+		col *= mix(vec3(1.0), mix(vec3(1.0), fcol, 0.35), mead);
+		if (fz < 0.5) {
+			float fleck = step(0.84, vnoise(p * 6.5)) * mead * (1.0 - fk);
+			col = mix(col, fcol * 0.5, fleck * 0.75);
+		}
+	}
 	// a third, mid-scale patch layer: moss-green drifts and cold slate drifts (painted-in variation)
 	float drift = fz > 0.95 ? 0.0 : vnoise(rot(p, 1.1) * 0.045) - vnoise(rot(p, 2.7) * 0.11) * 0.5;
 	vec3 moss_c = col * vec3(0.78, 1.12, 0.86);

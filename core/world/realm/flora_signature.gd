@@ -37,6 +37,10 @@ const NZ := 140
 
 ## The hue at (x, z): looked up in a 4 m grid built on first use (350k rect tests once, not one per flower).
 static func flower_tint(x: float, z: float) -> Color:
+	return preload("res://core/world/realm/flora_palette.gd").mul(2, x, z)      # by region id now (flora_palette.gd); the rect TABLE is retired
+
+
+static func _old_flower_tint(x: float, z: float) -> Color:
 	if _grid.is_empty():
 		_grid.resize(NX * NZ)
 		for j in NZ:

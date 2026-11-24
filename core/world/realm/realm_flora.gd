@@ -53,6 +53,7 @@ const TREE_SPACING := {"oak": 6.2, "birch": 3.2, "pine": 3.6, "willow": 6.5, "sn
 const Tables := preload("res://core/world/realm/flora_tables.gd")
 const UNDER := Tables.UNDER           ## undergrowth: instances per m2 by biome
 const LOOKS := Tables.LOOKS           ## each new region's own look over its biome (flora_tables.gd)
+const Palette := preload("res://core/world/realm/flora_palette.gd")
 const TINTED := ["grass", "tallgrass", "heather", "flowers", "fern", "shrub", "moss"]
 const LOOK_EDGE := 8.0                 ## a look fades out this far outside its region
 static var r30 := false                ## --no-r31-flora (A/B)
@@ -1339,7 +1340,9 @@ static func _under_cell(rng: RandomNumberGenerator, items: Dictionary, out: Arra
 				lane = _near_lane(xf * mesh_aabb(id))
 			var col := _tint(rng, 0.14 if code != 2 else 0.05)
 			if tinted:
-				col = Color(col.r * tint.r, col.g * tint.g, col.b * tint.b, 1.0) * (preload("res://core/world/realm/flora_signature.gd").flower_tint(px, pz) if code == 2 else Color.WHITE)      # flowers take the region's own hue
+				col = Color(col.r * tint.r, col.g * tint.g, col.b * tint.b, 1.0)
+			if tinted or code == 12:
+				col *= Palette.mul(code, px, pz)      # the region's own colour, in drifts (flora_palette.gd)
 			if lane:
 				out.append([id, xf, col, lane, sp])        # the lane check after the pass
 			else:
