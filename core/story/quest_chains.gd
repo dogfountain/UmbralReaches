@@ -722,7 +722,7 @@ const _PICKUPS := {
 		"say": "A lamp tangled in drowned grass on the south bank. There is still oil in it, and a dead moth."},
 	"lamp_e": {"quest": "mere_lamps", "step": 0, "near": Vector2(194.0, 159.5), "kind": "lantern", "name": "one of Corvin's lamps", "verb": "Take",
 		"say": "A lamp on the east bank, upright, as if somebody set it down and walked into the water."},
-	"lamp_cadoc": {"quest": "mere_light", "step": 0, "near": Vector2(154.0, 136.5), "camp": "cadoc", "kind": "lantern_lit", "name": "a lit lamp", "verb": "Take",
+	"lamp_cadoc": {"quest": "mere_light", "step": 0, "near": Vector2(167.0, 135.5), "camp": "cadoc", "kind": "lantern_lit", "name": "a lit lamp", "verb": "Take",
 		"say": "One of Corvin's lamps, filled and lit, the cork float dry. The flame leans toward the chapel. Go."},
 	# r36 Act III: the latch at the door (its conversation decides), the names asked at the far fires,
 	# and the dais stone they are cut into
@@ -738,7 +738,7 @@ const _PICKUPS := {
 		"say": "Dunstan counts on his fingers, as he counts the flock. \"Wat. He kept the lead ram. Put: WAT, WHO NEVER LOST ONE.\" He looks at the cairns while you cut it."},
 	"name_ardel": {"quest": "names_under", "step": 0, "near": Vector2(327.0, 130.5), "camp": "ardel", "kind": "slate", "name": "a name", "verb": "Ask for",
 		"say": "Ardel gives it without being asked twice. \"Hale. He trimmed the Spire's lamp, the last one to. HALE, AND HE LEFT IT LIT.\" He does not say how he knows."},
-	"name_cadoc": {"quest": "names_under", "step": 0, "near": Vector2(154.0, 136.5), "camp": "cadoc", "kind": "slate", "name": "a name", "verb": "Ask for",
+	"name_cadoc": {"quest": "names_under", "step": 0, "near": Vector2(167.0, 135.5), "camp": "cadoc", "kind": "slate", "name": "a name", "verb": "Ask for",
 		"say": "\"Corvin,\" Cadoc says. \"He rowed them all to the foot of the Stair and then went up himself. Nobody rowed him back.\""},
 	"name_corle": {"quest": "names_under", "step": 0, "near": Vector2(-474.5, 432.2), "kind": "slate", "name": "a name", "verb": "Ask for",
 		"say": "Corle opens the lamp book to the line for him and turns it so you can read it. \"The courier. Nobody ever put his name down. Put: THE LAST RIDER, WHO WAS EXPECTED.\""},

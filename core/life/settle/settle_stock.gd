@@ -330,6 +330,17 @@ func _lane_ground(pos: Vector2) -> float:
 	_lane_t -= get_process_delta_time()
 	if _lane_t <= 0.0:
 		_lane_t = 0.25
-		var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(pos.x, 40.0, pos.y), Vector3(pos.x, -20.0, pos.y), Layers.WORLD))
-		_lane_g = (hit.position as Vector3).y if not hit.is_empty() else _lane_g
+		_lane_at = pos
+		Phys.at_tick(_lane_ray)                  # rays only inside a physics tick (the space is null in _process)
 	return _lane_g
+
+
+var _lane_at := Vector2.ZERO
+
+
+func _lane_ray() -> void:
+	var w := get_world_3d()
+	if w == null or w.direct_space_state == null:
+		return
+	var hit := w.direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(_lane_at.x, 40.0, _lane_at.y), Vector3(_lane_at.x, -20.0, _lane_at.y), Layers.WORLD))
+	_lane_g = (hit.position as Vector3).y if not hit.is_empty() else _lane_g

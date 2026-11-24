@@ -123,9 +123,11 @@ func _process(delta: float) -> void:
 	Reg.gust = gust
 	Reg.flash = flash
 	Reg.haze = clampf(rain * 0.7 + mist * 0.5 + fog, 0.0, 1.0)
-	RenderingServer.global_shader_parameter_set("frost", clampf(maxf(frost + sleet * 0.5, WxState.ice), 0.0, 1.0))
+	WxState.ground_frost = clampf(maxf(frost + sleet * 0.5, WxState.ice), 0.0, 1.0)
+	RenderingServer.global_shader_parameter_set("frost", WxState.ground_frost)
 	if frost > 0.5:
 		_breath(delta)
+	WxState.ground_wet = _wet
 	RenderingServer.global_shader_parameter_set("wetness", _wet)
 	_dawn()
 	if _wet < 0.05:
@@ -171,6 +173,8 @@ func _publish(rain: float, mist: float, gust: float, flash: float) -> void:
 	Reg.gust = gust
 	Reg.flash = flash
 	Reg.haze = mist
+	WxState.ground_wet = 0.0
+	WxState.ground_frost = 0.0
 	RenderingServer.global_shader_parameter_set("wetness", 0.0)
 	RenderingServer.global_shader_parameter_set("frost", 0.0)
 	Reg.vis = 1.0

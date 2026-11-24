@@ -9,7 +9,7 @@ extends RefCounted
 ##   despawn  the summon in reverse: smoke out in a ring, a flash, motes rising for 2 s
 ## Dart strikes and the dive's detonation are bound_shade.gd's (it uses NovaFx.mark_pop on a foe it Marks).
 
-const Shade := preload("res://core/skills/bound_shade.gd")
+const BoundShade := preload("res://core/skills/bound_shade.gd")   # (not "Shade": that is the enemy shade's class_name)
 const EL := &"umbral"
 const TICK := 0.3
 
@@ -36,11 +36,11 @@ static func _pop(feet: Vector3, at: Vector3) -> void:
 
 ## Dress a freshly added Bound Shade: hide its old additive aura and sprite trail, give it an ember stream (the first two) and start
 ## its breathing loop. `n` is the shade's index in the cast.
-static func dress(s: Shade, n: int) -> void:
+static func dress(s: BoundShade, n: int) -> void:
 	var vis := s._vis
 	if vis != null and vis.get_child_count() > 1:
 		(vis.get_child(1) as Node3D).visible = false          # the soft additive aura quad
-	var trail := s._trail
+	var trail: Node3D = s._trail
 	if trail != null:
 		trail.visible = false
 	if n < 2:
@@ -48,7 +48,7 @@ static func dress(s: Shade, n: int) -> void:
 	RealFx.later(0.1 + 0.11 * float(n), func() -> void: _tick(s, n, 0))
 
 
-static func _tick(s: Shade, n: int, k: int) -> void:
+static func _tick(s: BoundShade, n: int, k: int) -> void:
 	if not is_instance_valid(s) or not s.is_inside_tree() or s._gone:
 		return
 	var at := s.global_position

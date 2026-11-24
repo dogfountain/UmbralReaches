@@ -31,7 +31,7 @@ const SState := preload("res://core/life/secrets/state.gd")
 const ChestScript := preload("res://core/world/realm/loot_chest.gd")
 const ExploreCamps := preload("res://core/enemy/realm_camps_explore.gd")
 
-const GAP := 120.0                ## a cell this far from every destination wants one
+const GAP := 90.0                 ## a cell this far from every destination wants one (the spread Realm: a walk of a minute with nothing)
 const CELL := 20.0
 const MAX_SITES := 40
 const LIGHT_CAP := 56
@@ -83,8 +83,10 @@ static var _n := 0
 static var _roads: Array = []                 ## every way's vertices, for facing the nearest road
 
 
+## Off until the sites are Blender-built (24 Nov: their box-kit towers, vaults and walls read as white blocks at night; Luke:
+## every model AAA). `--explore` builds them for the conversion's review; docs/world_aaa/blender_conversion.md lists the models.
 static func off() -> bool:
-	return "--no-explore" in OS.get_cmdline_user_args()
+	return not ("--explore" in OS.get_cmdline_user_args()) or "--no-explore" in OS.get_cmdline_user_args()
 
 
 static func build(root: Node) -> void:
@@ -160,7 +162,7 @@ static func build(root: Node) -> void:
 
 # --- the gaps -------------------------------------------------------------------------------------
 
-## Every destination point: the places' centres, the discoveries (world_poi), the registered sites 8 m or wider.
+## Every destination point: the places' centres, the discoveries (world_poi), the registered sites 20 m or wider.
 static func _dests(root: Node) -> Array[Vector2]:
 	var out: Array[Vector2] = []
 	for r: Dictionary in RealmLayout.REGIONS:
@@ -186,7 +188,7 @@ static func _dests(root: Node) -> Array[Vector2]:
 		if nm.begins_with("waymark_"):
 			continue
 		var rc2: Rect2 = s.rect
-		if maxf(rc2.size.x, rc2.size.y) >= 8.0:
+		if maxf(rc2.size.x, rc2.size.y) >= 20.0:       # a place, not a wayside rest, a yard or a cottage (those fill every gap)
 			out.append(rc2.get_center())
 	return out
 

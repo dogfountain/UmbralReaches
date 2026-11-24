@@ -478,7 +478,7 @@ const WF_CROWN := {"name": "The Voice in the Head", "giver": "tolliver", "where"
 			"clues": [
 				{"key": "stool", "at": Vector2(-292.0, 212.5), "name": "a cut-down stool",
 					"text": "A stool sawn down to a child's height and bolted to the bone, so he would sit where the throat was. The seat is polished. The bolts have been replaced, once, with bigger ones: he grew."},
-				{"key": "days", "at": Vector2(-289.5, 215.5), "prop": "slate", "name": "scratched days",
+				{"key": "days", "at": Vector2(-286.2, 211.8), "prop": "slate", "name": "scratched days",
 					"text": "Days scratched on the bone, thousands, in a small hand that gets longer-legged as it goes. The last of them are a man's reach. The last of all are very slow."},
 				{"key": "cup", "at": Vector2(-293.0, 216.0), "name": "a wax-sealed cup",
 					"text": "A cup of honey-water, the wax thumbed shut, set in a slot beside the stool. Someone fed him. Someone still does. The cup is full. The note does not need him to drink."},

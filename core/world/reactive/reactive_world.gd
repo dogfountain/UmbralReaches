@@ -16,6 +16,7 @@ const RL := preload("res://core/world/realm/realm_land.gd")
 const TrampleScript := preload("res://core/world/reactive/trample_sim.gd")
 const FootprintsScript := preload("res://core/world/reactive/footprints.gd")
 const RipplesScript := preload("res://core/world/reactive/ripples.gd")
+const WxState := preload("res://core/weather/wx_state.gd")
 
 const MAXN := 16
 enum { PLAYER, HORSE, FOE }
@@ -45,7 +46,6 @@ var _n := 0
 var _wet := 0.0
 var _frost := 0.0
 var _player: Node3D = null
-var _wind_ok := 0
 
 
 static func attach(root: Node) -> void:
@@ -102,8 +102,8 @@ func _process(dt: float) -> void:
 # --- who is near ------------------------------------------------------------------------------------
 
 func _look(cp: Vector3) -> void:
-	_wet = clampf(float(RenderingServer.global_shader_parameter_get("wetness")), 0.0, 1.0)
-	_frost = clampf(float(RenderingServer.global_shader_parameter_get("frost")), 0.0, 1.0)
+	_wet = WxState.ground_wet            # (script-side: a global_shader_parameter_get waits on the render thread, a hitch each call)
+	_frost = WxState.ground_frost
 	if _player == null or not is_instance_valid(_player):
 		_player = get_tree().get_first_node_in_group(Groups.PLAYER) as Node3D
 	var want: Array[Node3D] = []
@@ -275,13 +275,9 @@ func _water(i: int, k: int, p: Vector3, air: float, in_w: bool, spd: float, dt: 
 # --- the wind ---------------------------------------------------------------------------------------
 
 ## The weather agent owns the wind (shader globals wind_dir, wind_strength, wind_gust, wind_turbulence, set from weather.gd).
-## This only reads wind_dir, to turn flags (Sway.wind_yaw); a global that is not defined (a branch without the weather work) is left alone.
+## This only reads the eased direction (WxState.dir), to turn flags (Sway.wind_yaw).
 func _wind(_dt: float) -> void:
-	if _wind_ok == 0:
-		_wind_ok = 1 if &"wind_dir" in RenderingServer.global_shader_parameter_get_list() else -1
-	if _wind_ok < 0:
-		return
-	var v: Variant = RenderingServer.global_shader_parameter_get(&"wind_dir")
-	if v is Vector2 and (v as Vector2).length_squared() > 0.0001:
-		var d := (v as Vector2).normalized()
+	var d := WxState.dir                     # the eased wind the shader globals carry (weather_wind.gd)
+	if d.length_squared() > 0.0001:
+		d = d.normalized()
 		Sway.wind_yaw = atan2(-d.y, d.x)       # (Sway eases a flag's turn: no snap when the wind veers)
