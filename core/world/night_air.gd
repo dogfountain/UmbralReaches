@@ -58,6 +58,7 @@ var _base_albedo := Color.BLACK
 var _base_aniso := 0.0
 var _base_emit := Color.BLACK
 var _player: Node3D
+var _wx: Object = load("res://core/weather/wx_state.gd")
 var _log := "--air-log" in OS.get_cmdline_user_args()   ## look-dev: the forest weight twice a second
 var _cards_on := false                  ## realm_vistas.gd builds its shaft cards hidden unless the tier is Low
 const _NONE := {}
@@ -264,7 +265,7 @@ func _clouds(at: Vector3, dt: float) -> void:
 ## The weather's published light, if it publishes one (a static `light` Dictionary on WxState): every field eased toward its
 ## value (WxState eases already; this second ease only guards against a step), each one's clear-night identity when absent.
 func _read_light(dt: float) -> void:
-	var L: Variant = WxState.get(&"light")
+	var L: Variant = _wx.get(&"light")      # (a static var read through the script object: absent until the weather publishes it)
 	var d: Dictionary = L if L is Dictionary else _NONE
 	var k := 1.0 - exp(-4.0 * dt)
 	key_mul = lerpf(key_mul, float(d.get("key_mul", 1.0)), k)
