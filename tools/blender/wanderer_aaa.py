@@ -36,9 +36,7 @@ TARGETS = {        # a weathered man in his fifties: lined, bagged eyes, a heavy
     "eyes/r-eye-push1-in": 0.35, "mouth/mouth-angles-down": 0.4, "mouth/mouth-lowerlip-volume-decr": 0.3,
 }
 # the wanderer's rest (wanderer.blend, metres): hip, knee, ankle heights; head top under the hood
-HIP_Z = 0.80
-SHOULDER_Z = 1.43
-HEAD_Z = 1.60
+HEIGHT = 1.80
 
 
 def _args():
@@ -69,29 +67,44 @@ def stage_body():
     J = {k: np.array(v) for k, v in json.loads(body["joints"]).items()}
     print("WA body height", A[:, 2].max(), "pelvis", J["pelvis"], "knee", J["l-knee"], "ankle", J["l-ankle"], "head", J["head"], "head-2", J["head-2"])
     print("WA body x", A[:, 0].min(), A[:, 0].max(), "y", A[:, 1].min(), A[:, 1].max())
-    _squash(body)
+    _scale_body(body)
     A = _verts(body)
     print("WA fitted height", A[:, 2].max())
 
 
-def _squash(body):
-    """Fit the body to the wanderer's proportions (long coat torso, shorter legs, big hooded head) with a piecewise-linear
-    z warp (pelvis -> HIP_Z, shoulders -> SHOULDER_Z, head joint -> HEAD_Z; the head above keeps its size). Mesh and joint
-    landmarks move together."""
+def _scale_body(body):
+    """the body at a real adult's height (head about 1/7.5 of it), mesh and joint landmarks together"""
     J = {k: np.array(v) for k, v in json.loads(body["joints"]).items()}
     A = _verts(body)
-    top = float(A[:, 2].max())
-    src = [0.0, float(J["pelvis"][2]), float(J["l-shoulder"][2]), float(J["head"][2]), top]
-    dst = [0.0, HIP_Z, SHOULDER_Z, HEAD_Z, HEAD_Z + (top - src[3])]
+    k = HEIGHT / float(A[:, 2].max())
+    _set(body, A * k)
+    body["joints"] = json.dumps({n: list(map(float, v * k)) for n, v in J.items()})
 
-    def warp(z):
-        return np.interp(z, src, dst, right=None) + np.where(z > top, z - top, 0.0)
 
-    A[:, 2] = warp(A[:, 2])
-    for key in J:
-        J[key][2] = float(warp(J[key][2]))
-    _set(body, A)
-    body["joints"] = json.dumps({k: list(map(float, v)) for k, v in J.items()})
+LM = {}
+
+
+def _lm(body=None):
+    """landmarks of the fitted body (metres) the garments, weights and shots are placed by"""
+    body = body or bpy.data.objects[P + "_Body"]
+    J = json.loads(body["joints"])
+    LM.update(hz=J["pelvis"][2], sz=J["l-shoulder"][2], hdz=J["head"][2], ez=J["l-eye"][2], nz=J["neck"][2], kz=J["l-knee"][2], hy=J["head"][1])
+    return LM
+
+
+def gzv(z):
+    """old wanderer.blend heights -> this body's: feet and boots stay, the old hip / shoulder / head joint land on the body's own,
+    the hood and what is above it ride with the head"""
+    z = np.asarray(z, dtype=float)
+    mapped = np.interp(z, [-1.0, 0.10, 0.80, 1.43, 1.60], [-1.0, 0.10, LM["hz"], LM["sz"], LM["hdz"]])
+    return np.where(z > 1.60, z + (LM["hdz"] - 1.60), mapped)
+
+
+def gz(z):
+    return float(gzv(z))
+
+
+WARP = {"coat", "mantle", "hood", "tail", "gear", "satchel", "boot", "thigh", "shin"}
 
 
 PARTS = {"coat": "Coat", "mantle": "Mantle", "hood": "Hood", "tail": "Tail", "gear": "Gear", "satchel": "Satchel", "staff": "Staff",
@@ -101,12 +114,13 @@ SIDED = {"sleeve", "bell", "boot", "thigh", "shin"}
 ROT180 = Matrix.Rotation(math.pi, 4, "Z")     # the old model faces +Y (Godot -Z); the kit's faces -Y
 # a deeper, larger hood (lead review): scaled about the head so the brim reaches forward and the face sits in its shadow
 _HC = Vector((0.0, -0.035, 1.66))
-HOOD_M = Matrix.Translation(_HC) @ Matrix.Diagonal((1.13, 1.36, 1.10, 1.0)) @ Matrix.Translation(-_HC)
+HOOD_M = Matrix.Translation(_HC) @ Matrix.Diagonal((1.08, 1.30, 1.06, 1.0)) @ Matrix.Translation(-_HC)
 
 
 def stage_fit():
     stage_body()
     body = bpy.data.objects[P + "_Body"]
+    _lm(body)
     with bpy.data.libraries.load(OLD, link=False) as (src, dst):
         dst.objects = list(src.objects)
     for o in dst.objects:
@@ -119,6 +133,13 @@ def stage_fit():
         M = ROT180 @ o.matrix_world
         me = o.data.copy()
         me.transform(HOOD_M @ M if part in ("hood", "tail") else M)
+        if part in WARP:
+            Z = np.empty(len(me.vertices) * 3)
+            me.vertices.foreach_get("co", Z)
+            Z = Z.reshape(-1, 3)
+            Z[:, 2] = gzv(Z[:, 2])
+            me.vertices.foreach_set("co", Z.ravel())
+            me.update()
         name = PARTS[part]
         if part in SIDED:
             cx = float(np.mean([v.co.x for v in me.vertices]))
@@ -177,12 +198,12 @@ def _shell(body, keep, offset, thick, name):
 
 def _quilt_d(P, N):
     """quilted tunic relief: puffed diamonds (cell 3.2 cm) between stitched grooves, plus slow folds, in metres along the normal"""
-    u = (P[:, 0] + P[:, 2]) * 0.7071 * math.pi / 0.032
-    v = (P[:, 0] - P[:, 2]) * 0.7071 * math.pi / 0.032
+    u = (P[:, 0] + P[:, 2]) * 0.7071 * math.pi / QUILT_CELL
+    v = (P[:, 0] - P[:, 2]) * 0.7071 * math.pi / QUILT_CELL
     cell = np.abs(np.sin(u)) * np.abs(np.sin(v))
-    D = 0.0034 * cell ** 0.65 - 0.0016
+    D = 0.0020 * cell ** 0.65 - 0.0010
     fold = np.array([noise.noise(Vector(q * 7.0)) for q in P])
-    return D + 0.0042 * fold
+    return D + 0.0030 * fold
 
 
 def _quilt(ob, only_material=None):
@@ -222,9 +243,10 @@ def _quilt(ob, only_material=None):
 def _extras(body):
     """Tunic over the torso, leather glove shells on the hands (fingers and all), eyes, the staff and lantern put in the hands."""
     Jn = {k: Vector(v) for k, v in json.loads(body["joints"]).items()}
-    tun = _shell(body, lambda c: 0.70 < c.z < 1.53 and abs(c.x) < 0.19, 0.012, 0.006, P + "_Tunic")
+    _lm(body)
+    tun = _shell(body, lambda c: LM["hz"] - 0.10 < c.z < LM["sz"] + 0.06 and abs(c.x) < 0.20, 0.012, 0.006, P + "_Tunic")
     _quilt(tun)
-    hair = _shell(body, lambda c: c.z > 1.695 or (c.y > -0.065 and c.z > 1.585) or (c.z > 1.665 and abs(c.x) > 0.062), 0.0045, 0.003, P + "_Hair")
+    hair = _shell(body, lambda c: c.z > LM["ez"] + 0.055 or (c.y > LM["hy"] - 0.02 and c.z > LM["ez"] - 0.055) or (c.z > LM["ez"] + 0.025 and abs(c.x) > 0.064), 0.0045, 0.003, P + "_Hair")
     _quilt(bpy.data.objects[P + "_Coat"], only_material={"tunic"})
     for s, sd in (("L", "l"), ("R", "r")):
         wr, fi = Jn[sd + "-hand"], Jn[sd + "-finger-3-1"]
@@ -333,6 +355,10 @@ def _hat(z, joints):
 def stage_rig():
     """UmbralHumanoid on the body's joints, body + garments skinned, Prop_ and Cloth_ bones added, skirt/cloak/sleeve weights."""
     body = bpy.data.objects[P + "_Body"]
+    global ROBE_Z, CLOAK_Z
+    _lm(body)
+    ROBE_Z = [LM["hz"] - 0.02, LM["hz"] - 0.30, LM["hz"] - 0.58, 0.06]
+    CLOAK_Z = [LM["sz"] + 0.04, LM["sz"] - 0.08, LM["sz"] - 0.20, LM["sz"] - 0.30]
     arm = K.rig(P)
     parts = [P + "_" + n for n in CLOTH_PARTS]
     rigid = {P + "_Eyes": K.eye_bone, P + "_Irises": K.eye_bone, P + "_Glints": K.eye_bone}
@@ -389,8 +415,8 @@ def stage_rig():
         el, wr = Jn[sd + "-elbow"], Jn[sd + "-hand"]
         d = wr - el
         add_chain("sleeve" + s, 0, s_name(s) + "LowerArm", [el + d * t for t in (0.55, 0.85, 1.12)])
-    for k, xs in enumerate((-0.07, 0.07)):
-        add_chain("belt", k, "Hips", [Vector((xs, -0.19, 0.93)), Vector((xs, -0.2, 0.83)), Vector((xs, -0.2, 0.73))])
+    for k, xs in enumerate((-0.075, 0.075)):
+        add_chain("belt", k, "Hips", [Vector((xs, -0.19, gz(0.93))), Vector((xs, -0.2, gz(0.83))), Vector((xs, -0.2, gz(0.73)))])
     lv = _verts(bpy.data.objects[P + "_Lantern"])
     add_chain("lantern", 0, "Prop_Lantern", [Vector((lt.x, lt.y, lt.z - 0.02)), Vector((lt.x, lt.y, lv[:, 2].min() + 0.1)), Vector((lt.x, lt.y, lv[:, 2].min()))])
     bpy.ops.object.mode_set(mode="OBJECT")
@@ -417,17 +443,17 @@ def _skirt_weights(cv, robe):
     ths = [(math.radians(22.5 + 45 * k) + math.pi) % (2 * math.pi) - math.pi for k in range(8)]
     for i, p in enumerate(A):
         x, y, z = p
-        b = _sm((0.88 - z) / 0.08)
+        b = _sm((LM["hz"] + 0.08 - z) / 0.08)
         if b <= 0.0:
             continue
         legL = _sm((x + 0.045) / 0.09)
-        legshare = _sm((0.80 - z) / 0.16) * (1.0 if y < -0.02 else 0.65)
-        up = 1 - _sm((0.44 - z) / 0.14)
+        legshare = _sm((LM["hz"] - z) / 0.16) * (1.0 if y < -0.02 else 0.65)
+        up = 1 - _sm((LM["kz"] - z) / 0.14)
         parent = {"Hips": 1 - legshare}
         for side, wv in (("Left", legL), ("Right", 1 - legL)):
             parent[side + "UpperLeg"] = legshare * wv * up
             parent[side + "LowerLeg"] = legshare * wv * (1 - up) * 0.35      # the shins lift the hem little: no shins on show in the air
-        s = _sm((0.78 - z) / 0.40) * (0.74 + 0.20 * _sm((y + 0.03) / 0.15))     # the front follows the knees a little, the train hangs free
+        s = _sm((LM["hz"] - 0.02 - z) / 0.40) * (0.74 + 0.20 * _sm((y + 0.03) / 0.15))     # the front follows the knees a little, the train hangs free
         new = {k: v * (1 - s) for k, v in parent.items()}
         ang = math.atan2(x, -(y + 0.01))
         gw = []
@@ -465,7 +491,7 @@ def _cloak_weights(mv, cloak):
         for k in list(w):
             if "UpperArm" in k or "Shoulder" in k:
                 keep[k] = w[k] * 0.3
-        s = 0.9 * _sm((1.44 - z) / 0.28)
+        s = 0.9 * _sm((LM["sz"] + 0.01 - z) / 0.28)
         new = {k: v * (1 - s) for k, v in keep.items()}
         ang = math.atan2(x, -(y + 0.01))
         gw = [math.exp(-(abs((ang - th + math.pi) % (2 * math.pi) - math.pi) / 0.75) ** 2) for th in ths]
@@ -521,10 +547,10 @@ def _belt_weights(belts):
     for i, p in enumerate(A):
         for k, (names, pts) in enumerate(belts):
             xs = pts[0].x
-            if p[1] < -0.12 and abs(p[0] - xs) < 0.05 and p[2] < 0.935:
-                s = _sm((0.935 - p[2]) / 0.06)
+            if p[1] < -0.12 and abs(p[0] - xs) < 0.05 and p[2] < gz(0.935):
+                s = _sm((gz(0.935) - p[2]) / 0.06)
                 w = {kk: vv * (1 - s) for kk, vv in W[i].items()}
-                for sg, hw in _hat(p[2], [0.93, 0.83, 0.73]).items():
+                for sg, hw in _hat(p[2], [gz(0.93), gz(0.83), gz(0.73)]).items():
                     w[names[sg]] = w.get(names[sg], 0.0) + s * hw
                 W[i] = w
                 break
@@ -609,6 +635,16 @@ def _grip_pose(arm, side, twist):
     """a loose fist: the wrist twisted (twist: +1 palm toward the body's centre line, 0 none), every finger curled about the
     hinge across the palm. Returns (hinge axis, centroid of the curled fingers = the staff's or the bail's axis point)."""
     pb = arm.pose.bones
+    if twist:                                              # cock the wrist so the fingers point level: the hinge across the palm goes vertical
+        lat = (pb[side + "IndexProximal"].head - pb[side + "LittleProximal"].head).normalized()
+        d0 = (pb[side + "MiddleProximal"].tail - pb[side + "MiddleProximal"].head).normalized()
+        ph = math.degrees(math.asin(min(abs(d0.z), 0.95)))
+        best = None
+        for sg in (1.0, -1.0):
+            d1 = Matrix.Rotation(math.radians(sg * ph), 3, lat) @ d0
+            if best is None or abs(d1.z) < best[0]:
+                best = (abs(d1.z), sg)
+        _rot_about(pb[side + "Hand"], lat, best[1] * ph)
     d, n = _hand_state(arm, side)
     if twist:
         a = (pb[side + "Hand"].head - pb[side + "LowerArm"].head).normalized()
@@ -686,11 +722,10 @@ def stage_grip():
         am.object = arm
         o.parent = arm
     # the staff along the right fist's hinge, the lantern's bail along the left's
-    if kR.z < 0:
-        kR = -kR
+    kR = Vector((0, 0, 1))                                    # planted upright beside him, its foot on the ground
     gr = Vector(body["grip_r"])
-    R = Vector((0, 0, 1)).rotation_difference(kR).to_matrix().to_4x4()
-    Ms = Matrix.Translation(cR) @ R @ Matrix.Translation(-gr)
+    sv = _verts(bpy.data.objects[P + "_Staff"])
+    Ms = Matrix.Translation((cR.x - gr.x, cR.y - gr.y, -float(sv[:, 2].min()) + 0.004))
     for n in ("Staff", "Orb"):
         bpy.data.objects[P + "_" + n].data.transform(Ms)
     lan = bpy.data.objects[P + "_Lantern"]
@@ -794,10 +829,12 @@ POSES = {
 TEX = os.path.join(ROOT, "art", "blender", "wanderer", "tex")
 # soft goods: part -> (material key, tint). The game's old surface names stay the slot names; each part gets its own palette copy.
 CLOTH_TINT = {
-    "Coat": (0.27, 0.055, 0.035), "SleeveL": (0.27, 0.055, 0.035), "SleeveR": (0.27, 0.055, 0.035), "BellL": (0.22, 0.045, 0.03),
-    "BellR": (0.22, 0.045, 0.03), "Mantle": (0.12, 0.04, 0.055), "Hood": (0.10, 0.035, 0.05), "Tail": (0.10, 0.035, 0.05),
+    "Coat": (0.17, 0.026, 0.03), "SleeveL": (0.17, 0.026, 0.03), "SleeveR": (0.17, 0.026, 0.03), "BellL": (0.14, 0.021, 0.026),
+    "BellR": (0.14, 0.021, 0.026), "Mantle": (0.115, 0.024, 0.04), "Hood": (0.15, 0.024, 0.03), "Tail": (0.15, 0.024, 0.03),
 }
-TUNIC_TINT = (0.035, 0.16, 0.19)             # deep teal under the crimson robe
+TUNIC_TINT = (0.014, 0.05, 0.044)            # a dark teal-green under the oxblood robe
+LINING_TINT = (0.035, 0.009, 0.012)
+QUILT_CELL = 0.022                           # finer quilting (m)
 
 
 def _img(name):
@@ -814,7 +851,7 @@ def _ext_img(rel):
     return None
 
 
-def wool_material(name, tint, scale=2.2, dirt=1.0, weave=1.0, mottle=1.0, noise_scale=2.6, ao_dist=0.06, rough=0.88, quilt=False):
+def wool_material(name, tint, scale=2.2, dirt=1.0, weave=1.0, mottle=1.0, noise_scale=2.6, ao_dist=0.06, rough=0.88, quilt=False, fade=False):
     """Preview/bake material for woollens: the old wool weave, a designed tint, slow mottling, hem grime and fold darkening."""
     m = bpy.data.materials.get(name)
     if m:
@@ -864,10 +901,22 @@ def wool_material(name, tint, scale=2.2, dirt=1.0, weave=1.0, mottle=1.0, noise_
     ao = N("ShaderNodeAmbientOcclusion")
     ao.inputs["Distance"].default_value = ao_dist
     ar = N("ShaderNodeMapRange")
-    ar.inputs["To Min"].default_value = 0.5
+    ar.inputs["To Min"].default_value = 0.36
     ar.inputs["To Max"].default_value = 1.0
     nt.links.new(ao.outputs["AO"], ar.inputs["Value"])
     facs = [wr.outputs[0], nr.outputs[0], hem.outputs[0], ar.outputs[0]]
+    if fade:
+        fn = N("ShaderNodeTexNoise")
+        fn.inputs["Scale"].default_value = 3.2
+        fn.inputs["Detail"].default_value = 5
+        nt.links.new(tc.outputs["Object"], fn.inputs["Vector"])
+        fm = N("ShaderNodeMapRange")                       # >1 lightens: sun-faded, worn patches on the shoulders and sleeves
+        fm.inputs["From Min"].default_value = 0.52
+        fm.inputs["From Max"].default_value = 0.78
+        fm.inputs["To Min"].default_value = 1.0
+        fm.inputs["To Max"].default_value = 1.9
+        nt.links.new(fn.outputs["Fac"], fm.inputs["Value"])
+        facs.append(fm.outputs[0])
     if quilt:                                           # stitched diamonds (cell 3.2 cm): dark thread in the grooves, puffed cells lit
         def math(op, a, b=None, val=None):
             nd = N("ShaderNodeMath")
@@ -878,19 +927,19 @@ def wool_material(name, tint, scale=2.2, dirt=1.0, weave=1.0, mottle=1.0, noise_
             elif val is not None:
                 nd.inputs[1].default_value = val
             return nd.outputs[0]
-        k = 0.7071 * math_pi / 0.032
+        k = 0.7071 * math_pi / QUILT_CELL
         u = math("SINE", math("MULTIPLY", math("ADD", sep.outputs["X"], sep.outputs["Z"]), None, k))
         v = math("SINE", math("MULTIPLY", math("SUBTRACT", sep.outputs["X"], sep.outputs["Z"]), None, k))
         cell = math("MULTIPLY", math("ABSOLUTE", u), math("ABSOLUTE", v))
         st = N("ShaderNodeMapRange")
         st.inputs["From Min"].default_value = 0.0
         st.inputs["From Max"].default_value = 0.10
-        st.inputs["To Min"].default_value = 0.5
+        st.inputs["To Min"].default_value = 0.72
         st.inputs["To Max"].default_value = 1.0
         nt.links.new(cell, st.inputs["Value"])
         pf = N("ShaderNodeMapRange")
-        pf.inputs["To Min"].default_value = 0.80
-        pf.inputs["To Max"].default_value = 1.15
+        pf.inputs["To Min"].default_value = 0.88
+        pf.inputs["To Max"].default_value = 1.08
         nt.links.new(cell, pf.inputs["Value"])
         facs += [st.outputs[0], pf.outputs[0]]
     cur = None
@@ -942,7 +991,7 @@ def _face_extra(P, N, J):
     F = face_marks(J)
     e = F["eye"]
     m = F["mouth"]
-    front = (N[:, 1] < -0.25) & (P[:, 1] < -0.10) & (P[:, 2] > 1.50)
+    front = (N[:, 1] < -0.25) & (P[:, 1] < J["head"][1] - 0.05) & (P[:, 2] > J["neck"][2])
     D = np.zeros(len(P))
     for sx in (1.0, -1.0):
         ex = e[0] * sx
@@ -1102,7 +1151,7 @@ def stage_mats():
             key = slot.material.name.split(".")[0] if slot.material else None
             if key in ("cloth", "lining", "tunic", "pants", "wrap") or key is None:
                 if key == "lining":
-                    t = (0.075, 0.04, 0.04)
+                    t = LINING_TINT
                 elif key == "tunic" or part == "Tunic":
                     t = TUNIC_TINT
                 elif key == "pants":
@@ -1112,10 +1161,11 @@ def stage_mats():
                 else:
                     t = tint or (0.3, 0.09, 0.045)
                 ob.material_slots[i].material = wool_material("WM_%s_%s" % (part, key or "cloth"), t, scale=2.2 if key != "wrap" else 4.0,
-                                                              quilt=(key == "tunic" or part == "Tunic"), dirt=1.3 if key == "tunic" or part == "Tunic" else 1.0)
+                                                              quilt=(key == "tunic" or part == "Tunic"), dirt=1.6,
+                                                              fade=(key not in ("lining", "tunic", "pants", "wrap") and part != "Tunic"))
         if not ob.material_slots:
             ob.data.materials.append(wool_material("WM_%s" % part, TUNIC_TINT if part == "Tunic" else (tint or (0.5, 0.4, 0.26)),
-                                                   quilt=(part == "Tunic"), dirt=1.3 if part == "Tunic" else 1.0))
+                                                   quilt=(part == "Tunic"), dirt=1.6))
     # hard goods: the old surfaces, brightened (the game's shader lifted them; the bake must carry the final colour)
     gain = {"leather": 2.4, "sole": 2.0, "grip": 2.6, "cord": 1.8, "strap": 2.2, "wood": 2.6, "staff": 2.8, "iron": 2.4}
     for nm, g in gain.items():
@@ -1125,6 +1175,19 @@ def stage_mats():
                     if n.type == "MIX" and not n.inputs[7].is_linked and n.inputs[6].is_linked:
                         c = n.inputs[7].default_value
                         n.inputs[7].default_value = (c[0] * g, c[1] * g, c[2] * g, 1)
+    for nm in ("trim", "tunic_trim"):
+        for m in bpy.data.materials:
+            if m.name.split(".")[0] == nm and m.node_tree:
+                for n in m.node_tree.nodes:
+                    if n.type == "MIX" and not n.inputs[7].is_linked and n.inputs[6].is_linked:
+                        n.inputs[7].default_value = (0.50, 0.40, 0.24, 1)          # aged, darker brass
+                    if n.type == "BSDF_PRINCIPLED" and n.inputs["Emission Strength"].is_linked:
+                        src = n.inputs["Emission Strength"].links[0].from_socket
+                        mm = m.node_tree.nodes.new("ShaderNodeMath")
+                        mm.operation = "MULTIPLY"
+                        mm.inputs[1].default_value = 0.55
+                        m.node_tree.links.new(src, mm.inputs[0])
+                        m.node_tree.links.new(mm.outputs[0], n.inputs["Emission Strength"])
     for m in bpy.data.materials:                       # the old tangent-space normal maps shade black on the glTF UVs: the bakes carry the relief
         if m.node_tree:
             for n in m.node_tree.nodes:
@@ -1214,13 +1277,14 @@ def stage_game():
         s.hide_render = True
     # head: the body above the collar, MakeHuman UVs stretched over the whole sheet
     body = bpy.data.objects[P + "_Body"]
+    _lm(body)
     head = body.copy()
     head.data = body.data.copy()
     head.name = head.data.name = P + "_BodyHead"
     bpy.context.scene.collection.objects.link(head)
     bm = bmesh.new()
     bm.from_mesh(head.data)
-    bmesh.ops.delete(bm, geom=[f for f in bm.faces if min(v.co.z for v in f.verts) < 1.46], context="FACES")
+    bmesh.ops.delete(bm, geom=[f for f in bm.faces if min(v.co.z for v in f.verts) < LM["nz"] - 0.057], context="FACES")
     bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
     uvl = bm.loops.layers.uv.active
     if uvl is not None:
@@ -1436,7 +1500,8 @@ def stage_closeups(name="closeups"):
     scn.camera = cam
     cam.data.lens = 85
     scn.render.resolution_x = scn.render.resolution_y = 560
-    shots = [((0.0, -0.09, 1.67), 0.85, ((0.25, -1, 0.12), (0.9, -1, 0.15), (-0.9, -1, 0.15))),
+    _lm(body)
+    shots = [((0.0, -0.09, LM["ez"] + 0.03), 0.85, ((0.25, -1, 0.12), (0.9, -1, 0.15), (-0.9, -1, 0.15))),
              (tuple(body["grip_r2"]), 0.55, ((0.2, -1, 0.3), (-1, -0.2, 0.3), (0.3, 0.2, 1.0))),
              (tuple(body["grip_l2"]), 0.55, ((-0.2, -1, 0.3), (1, -0.2, 0.3), (0.0, 0.2, 1.0)))]
     out = []

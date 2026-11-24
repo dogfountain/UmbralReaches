@@ -10,6 +10,8 @@ extends RefCounted
 ## Simulated about the hips (CENTER_FROM_BONE), not the world: a lunge or a roll does not fling the hem up.
 ## No class_name (project rule): const ClothSprings := preload("res://core/anim/cloth_springs.gd")
 
+const ClothCollide := preload("res://core/anim/cloth_collide.gd")
+
 const FAMILIES := {
 	# family: [stiffness, drag, gravity, radius, damping at the root, at the end, colliders]
 	"robe": [0.85, 0.7, 2.2, 0.04, 1.0, 0.3, ["Hips", "Spine", "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "ground"]],
@@ -20,15 +22,6 @@ const FAMILIES := {
 	"belt": [0.6, 0.6, 2.6, 0.02, 1.0, 0.5, ["Hips", "Spine", "LeftUpperLeg", "RightUpperLeg"]],
 	"lantern": [0.15, 0.35, 6.0, 0.03, 1.0, 1.0, ["Hips", "LeftUpperLeg", "LeftLowerLeg"]],
 }
-## [bone, radius, length (0: a sphere), offset along the bone]: the body the cloth must stay outside of (rig units)
-const COLLIDERS := [
-	["Hips", 0.13, 0.0, 0.08], ["Spine", 0.12, 0.16, 0.08], ["Chest", 0.14, 0.2, 0.1],
-	["LeftUpperLeg", 0.12, 0.34, 0.2], ["RightUpperLeg", 0.12, 0.34, 0.2],
-	["LeftLowerLeg", 0.09, 0.34, 0.2], ["RightLowerLeg", 0.09, 0.34, 0.2],
-	["LeftUpperArm", 0.08, 0.24, 0.14], ["RightUpperArm", 0.08, 0.24, 0.14], ["Head", 0.11, 0.0, 0.1],
-]
-
-
 ## Wire the chains of `sk`. Returns the simulator, or null when the model has no cloth bones.
 static func attach(sk: Skeleton3D) -> SpringBoneSimulator3D:
 	var chains: Array = []                      # [root bone, end bone, family row]
@@ -65,38 +58,33 @@ static func attach(sk: Skeleton3D) -> SpringBoneSimulator3D:
 		if hips:
 			sb.set_center_from(k, SpringBoneSimulator3D.CENTER_FROM_BONE)
 			sb.set_center_bone_name(k, "Hips")
-	for c: Array in COLLIDERS:
-		if sk.find_bone(c[0]) < 0:
-			continue
-		var col: SpringBoneCollision3D
-		if float(c[2]) > 0.0:
-			var cap := SpringBoneCollisionCapsule3D.new()
-			cap.set_radius(c[1])
-			cap.set_height(float(c[2]) + 2.0 * float(c[1]))
-			col = cap
-		else:
-			var sp := SpringBoneCollisionSphere3D.new()
-			sp.set_radius(c[1])
-			col = sp
-		col.name = c[0]
-		sb.add_child(col)
-		col.set_bone_name(c[0])
-		col.set_position_offset(Vector3(0.0, c[3], 0.0))
-	var ground := SpringBoneCollisionPlane3D.new()
-	ground.name = "ground"
-	sb.add_child(ground)
-	ground.position.y = -0.03
+	# every collider, the floor included, is soft (core/anim/cloth_collide.gd, sized to this skeleton): the engine's hard projection popped
+	var soft: Array = []
 	for k in chains.size():
 		var want: Array = (chains[k][2] as Array)[6]
-		var paths: Array[NodePath] = []
-		for nm: String in want:
-			if sb.has_node(nm):
-				paths.append(sb.get_path_to(sb.get_node(nm)))
 		sb.set_enable_all_child_collisions(k, false)
-		sb.set_collision_count(k, paths.size())
-		for i in paths.size():
-			sb.set_collision_path(k, i, paths[i])
+		sb.set_collision_count(k, 0)
+		var names: Array = []
+		var bi := sk.find_bone(chains[k][0])
+		var last := sk.find_bone(chains[k][1])
+		while bi >= 0:
+			names.append(sk.get_bone_name(bi))
+			if bi == last:
+				break
+			bi = _next(sk, bi)
+		soft.append([names, float((chains[k][2] as Array)[3]) * 0.6, want])
+	var cc: SkeletonModifier3D = ClothCollide.new()
+	cc.name = "ClothCollide"
+	sk.add_child(cc)                              # after the simulator: it runs after it
+	cc.call("setup", sk, ClothCollide.body_colliders(sk), soft)
 	return sb
+
+
+## The next bone down a chain: the bone whose name continues the chain's numbering ("Cloth_robe_3_0" -> "Cloth_robe_3_1").
+static func _next(sk: Skeleton3D, bi: int) -> int:
+	var nm := sk.get_bone_name(bi)
+	var stem := nm.substr(0, nm.rfind("_") + 1)
+	return sk.find_bone("%s%d" % [stem, int(nm.substr(nm.rfind("_") + 1)) + 1])
 
 
 static func _ramp(a: float, b: float) -> Curve:

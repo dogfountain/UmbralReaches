@@ -90,13 +90,26 @@ func _ready() -> void:
 	key.light_energy = 0.9
 	key.light_color = Color(0.55, 0.75, 1.0)
 	key.shadow_enabled = true
+	if view == "lantern":
+		key.light_energy = 0.06
+		e.ambient_light_energy = 0.05
+		e.background_color = Color(0.01, 0.015, 0.03)
 	add_child(key)
 	var warm := OmniLight3D.new()                  # the lantern's side
 	warm.light_color = Color(1.0, 0.62, 0.3)
 	warm.light_energy = 1.2
 	warm.omni_range = 5.0
 	warm.name = "Warm"
+	if view == "lantern":
+		warm.light_energy = 0.0
 	add_child(warm)
+	var lamp := OmniLight3D.new()
+	lamp.name = "Lamp"
+	lamp.light_color = Color(1.0, 0.62, 0.3)
+	lamp.light_energy = 14.0 if view == "lantern" else 0.0
+	lamp.omni_range = 4.5
+	lamp.shadow_enabled = true
+	add_child(lamp)
 	var fl := MeshInstance3D.new()
 	var pm := PlaneMesh.new()
 	pm.size = Vector2(60, 60)
@@ -162,6 +175,8 @@ func _ready() -> void:
 			for i in keep.size():
 				sb.set_collision_path(k, i, keep[i])
 		print("WASTATS dropped colliders ", drop)
+	if lv.contains("nocc") and skel.get_node_or_null("ClothCollide") != null:
+		(skel.get_node("ClothCollide") as SkeletonModifier3D).active = false
 	if sb != null and lv.contains("world"):
 		for k in sb.setting_count:
 			sb.set_center_from(k, SpringBoneSimulator3D.CENTER_FROM_WORLD_ORIGIN)
@@ -173,7 +188,7 @@ func _ready() -> void:
 			for opt in lv.split(","):
 				var kv := opt.split("=")
 				match kv[0]:
-					"world", "colr", "dropcol":
+					"world", "colr", "dropcol", "nocc":
 						pass
 					"nocol":
 						sb.set_collision_count(k, 0)
@@ -191,7 +206,7 @@ func _ready() -> void:
 	cam = Camera3D.new()
 	add_child(cam)
 	cam.current = true
-	cam.fov = 34.0 if view != "close" and not view.begins_with("hand") else 26.0
+	cam.fov = 34.0 if view != "close" and view != "lantern" and not view.begins_with("hand") else 26.0
 	for i in skel.get_bone_count():
 		var n := skel.get_bone_name(i)
 		var fam := ""
@@ -250,9 +265,12 @@ func _process(_d: float) -> void:
 	# camera
 	var c := rig.global_position + Vector3(0, 0.95, 0)
 	var off: Vector3 = {"side": Vector3(3.9, 0.3, 0.0), "q34": Vector3(2.8, 0.4, -2.7), "front": Vector3(0.0, 0.3, -3.9), "back": Vector3(1.0, 0.4, 3.8),
-		"close": Vector3(-1.3, 0.55, -1.6), "handr": Vector3(0.45, 0.28, -0.5), "handl": Vector3(-0.45, 0.28, -0.5)}[view]
-	if view == "close":
-		c = rig.global_position + Vector3(0, 1.45, 0)
+		"close": Vector3(-1.3, 0.55, -1.6), "lantern": Vector3(-0.3, 0.05, -1.05), "handr": Vector3(0.45, 0.28, -0.5), "handl": Vector3(-0.45, 0.28, -0.5)}[view]
+	if view == "lantern":
+		var lb := skel.find_bone("Prop_Lantern")
+		($Lamp as Node3D).global_position = skel.to_global(skel.get_bone_global_pose(lb).origin) + rig.global_transform.basis * Vector3(0.0, -0.12, 0.0)
+	if view == "close" or view == "lantern":
+		c = rig.global_position + Vector3(0, 1.62, 0)
 	elif view == "handr" or view == "handl":
 		var hb := skel.find_bone("RightHand" if view == "handr" else "LeftHand")
 		c = skel.to_global(skel.get_bone_global_pose(hb).origin)
@@ -292,6 +310,10 @@ func _record() -> void:
 func _finish() -> void:
 	_stats()
 	_sheet()
+	var cc := skel.get_node_or_null("ClothCollide")
+	if cc != null:
+		print("WASTATS soft collision: deepest penetration %.3f m, largest push applied %.3f m, deepest left inside %.3f m" % [cc.get("max_pen"), cc.get("max_shift"), cc.get("max_resid")])
+		print("WASTATS ClothCollide cost %.1f us per update (%d updates)" % [float(cc.get("cost_usec")) / maxf(float(cc.get("updates")), 1.0), cc.get("updates")])
 	print("WASTATS done ", tag, " ", view, " ", hz, "Hz")
 	get_tree().quit()
 

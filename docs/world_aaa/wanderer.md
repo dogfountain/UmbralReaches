@@ -143,3 +143,33 @@ thighs and sit inside the robe at rest, so the chains are pushed out every tick.
 patch is to drop the "Hips", "Spine", "Chest", legs and "Head" colliders from the robe, cloak, hood and belt rows of FAMILIES (the skin weights already
 make the skirt follow the legs and the cloak the chest), or to size the capsules to this body. Moving the robe/cloak chain bones outward by 1.28x / 1.22x
 (done in this build) did not remove the pops.
+
+## Third pass (lead review, 25 Nov): a real man's frame, dark palette, planted staff, soft cloth collision
+
+- **Proportions.** The body is no longer warped: MakeHuman at 1.80 m (head 0.24 m = 1/7.5, pelvis 0.96 m, shoulders 1.50 m). The old garments are
+  warped onto it instead (`gzv`: boots stay, the old hip / shoulder / head joint land on the body's own, the hood and what is above ride with the head);
+  the hood is scaled 1.08 x 1.30 x 1.06 (was 1.13 x 1.36 x 1.10). Chains, weight thresholds, tunic and hair shells, head cut and shots are placed by the
+  body's landmarks (`_lm`), not by absolute heights.
+- **Palette.** Coat deep oxblood (0.17, 0.026, 0.03) with sun-faded patches (low-frequency noise lightens), harder hem grime and fold darkening; hood the same
+  crimson, mantle plum-crimson, lining almost black (0.035, 0.009, 0.012); tunic a dark teal-green (0.014, 0.05, 0.044) with finer, shallower quilting (2.2 cm cells,
+  2 mm relief, softer stitch contrast); trims aged darker brass (albedo x0.4) with the rune glow at 55%.
+- **Staff.** The right wrist is cocked so the fingers point level and the fist's hinge across the palm is vertical; the staff stands upright through the fist
+  with its foot on the ground (Prop_Staff vertical, head at the fist). The left hand still hooks the lantern's bail.
+- **Face in the dark.** Deeper hood plus the near-black lining; the review scene has a `--view=lantern` night shot: moon almost off, the lantern's warm light as
+  the only key, the face lit from the lantern side with two eye glints.
+- **Cloth collision (core/anim/cloth_springs.gd, new core/anim/cloth_collide.gd).** The engine's spring colliders resolve a penetration in one tick, which is
+  the source of the pops (they scale with 1/dt^2). Now the SpringBoneSimulator3D runs free and `ClothCollide` (a SkeletonModifier3D after it) keeps the cloth
+  outside the body: capsules sized from the skeleton itself (limb lengths, hip and shoulder widths), the floor included; for each cloth bone's tail and middle the
+  penetration becomes a target push, followed by a critically damped spring (acceleration bounded by omega^2 x push, omega 20 rad/s; 32 was tried and the robe
+  popped again), and the bone is turned so its tail sits on the pushed point. No colliders are dropped. No allocations after setup; 0.2 ms per update.
+  Stats, run clip, m/s^2, peak / p95, colliders ON (soft): hips of the clip 32/22 (60 Hz), 64/43 (120), 76/40 (144).
+
+  | family | 60 Hz | 120 Hz | 144 Hz |
+  |---|---|---|---|
+  | robe | 52 / 24 | 87 / 44 | 104 / 42 |
+  | cloak | 59 / 25 | 120 / 46 | 144 / 43 |
+  | hood | 54 / 26 | 107 / 44 | 128 / 42 |
+  | belt | 37 / 22 | 78 / 43 | 95 / 40 |
+
+  Stock engine colliders on the earlier model: robe 564/74, 1516/108, 2130/116; cloak 1215/41, 3720/65, 5385/59. ClothSprings has no other user on this branch
+  (wanderer_clips.gd only); its API is unchanged (`attach(skeleton)`), so any other model's chains get the same smoother response.
