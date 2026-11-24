@@ -71,3 +71,64 @@ Apple Silicon: at most +1.0 ms GPU at High, +0.3 ms at Medium, +0 at Low. The en
 | SSAO / SSIL / SDFGI | off | off | off | (SSAO half-res +0.3-0.6 ms if tried) | as today; contact darkening is the local-light agent's baked/decal work |
 
 Environment total: about +0.25 ms at High, 0 at Medium and Low.
+
+## The AAA night (24 Nov, the rendering pass: "consider that what we have now is only single a")
+
+What the night captures showed before this pass (`base` set): one dark navy tone with little colour separation; moonlit forms barely
+read (the fill from the moon's far side was 55 % of the moon, so the lit and the shaded side of a wall differed by under 2:1);
+fires lit a small hot disc; no light shafts anywhere (the fog's albedo was (0.024, 0.04, 0.11): nearly black air scatters
+nothing, and the 24 x 12 froxel grid is ~37 px a froxel, far coarser than any canopy gap); the aurora the most striking thing.
+
+### Research (how AAA night scenes are lit)
+
+- **A moon KEY with a readable value structure.** Most games light with a directional key and ambient or probe fill (Shaver and
+  co., GDC 2018 level-design workshop "How to light a level", radiator.debacle.us); contrast is the key-to-fill ratio, separate
+  from overall brightness, about 3:1 as a starting point and higher for drama (Game Developer, "Lighting design fundamentals:
+  using contrast in your game"). A night keeps the moon soft and slightly desaturated blue and lets the secondary lights do the
+  storytelling (Unity, "How to create atmospheric environments on a budget"). Here: moon 1.12, fill 0.22, ambient 0.11, about 4:1.
+- **Warm/cool contrast and night vision.** Ghost of Tsushima simulates low-light vision (a Purkinje shift: the darks go blue as the
+  rods take over) with its own tonemapping colour space and white balance (J. Patry, "Real-Time Samurai Cinema", SIGGRAPH 2021
+  Advances, advances.realtimerendering.com/s2021). Here: the grade's hue pull is weighted to the darks (`pull_lit` 0.35), so
+  shade goes blue-violet while moonlit faces keep their local colour, and warm light is protected; jewel saturation at dark-to-mid
+  values only where colour already is (`jewel` 0.45).
+- **Volumetrics are the key light's shadow map inside a froxel medium.** Hillaire, "Physically Based and Unified Volumetric
+  Rendering in Frostbite" (SIGGRAPH 2015, ea.com/frostbite); Wronski, "Volumetric Fog" (AC4, SIGGRAPH 2014): shafts are the
+  canopy's real shadow in the medium, not cards. Godot's volumetric fog is that method (docs.godotengine.org/en/4.7/tutorials/3d/
+  volumetric_fog.html): Volume Size / Depth set the froxel grid (larger: detail, smaller: speed), temporal reprojection smooths
+  and can trail fast lights, a light's Volumetric Fog Energy sets its scattering (0 drops it from the fog's work).
+- **Local density where shafts should read** (Ghost of Yotei added local fog volumes; the lead's research), the open land kept
+  clearer; **moving cloud shadows** over the land and through the fog (RDR2's world cloud map; Ghost of Yotei's light-space cloud
+  shadows that make god rays visible far from the camera).
+- **Local lights in the medium** (TLOU2's volumetric effects): fires and windows scatter into the air near them, shadows on the
+  nearest one or two only.
+- **Lens flares as shipped**: sprite and ghost elements with real occlusion and a starburst kept apart from the ghosts (Capcom RE
+  Engine's flare talk); physically based flares (Hullin et al., SIGGRAPH 2011) cost too much. Restrained: a cartoon flare is a fail.
+
+### What was built (every row in `LightingQuality`, its tier by the Settings preset)
+
+| Feature | Low | Medium | High | Where |
+|---|---|---|---|---|
+| Moon key 1.12 (silver-blue 0.76, 0.83, 1.0), fill 0.22 (deep violet), ambient 0.11 | all | all | all | atmosphere.gd |
+| Fog albedo (0.07, 0.075, 0.12) (was 0.024, 0.04, 0.11), fog emission 0.07 (was 0.11) | (no froxel fog) | yes | yes | main.gd, atmosphere.gd |
+| Froxel grid `FOG_GRID` | 24x12 | 40x32 | 64x48 | atmosphere.gd `_fog_grid` (global, set on change) |
+| Fog density x `FOG_DENSITY_K` (the finer grid's tuning) | 1.0 | 1.25 | 1.35 | atmosphere.gd |
+| Moon fog energy `MOON_FOG_ENERGY` (x the weather's shaft_mul) | - | 0.9 | 1.5 | moon_course.gd |
+| Canopy haze `CANOPY_HAZE`: a FogVolume following the camera, density by trees within 22 m, wind-drifting noise | cards | 0.026 | 0.034 | night_air.gd, canopy_haze.gdshader |
+| Moon shaft cards (realm_vistas.gd) | shown | hidden | hidden | the Low fallback |
+| Cloud shadows `CLOUD_SHADOWS`: a shadow-only quad 58 m up, world noise, cover/speed/dir from the weather | off | on | on | night_air.gd, cloud_shadow.gdshader |
+| Fire haze volumes `FIRE_HAZE_D` round the bounce slots' outdoor fires | 0 | 0.03 | 0.04 | light_director.gd |
+| Brazier pool: range x1.4, attenuation 0.78; bounce 0.26 x energy, range x2.2; beacon fog 0.9; lava fog 1.4 | all | all | all | light_policy.gd |
+| Lens flare `FLARE`: halo / + starburst, 4 ghosts, streak; 12 depth taps of occlusion | off | halo | full | world/post/lens_flare.gdshader |
+| Grade: pull_lit 0.35, jewel 0.45, shadow tint deep blue-violet, contrast 1.36 / pivot 0.18; region grade relative | all | all | all | grade.gdshader, grade_material.tres, region_grade.gd |
+| The weather's light (WxState.light, eased; identity until it lands) | all | all | all | night_air.gd, moon_course.gd, zone.gd, brazier.gd, interiors.gd |
+
+The weather's light, field by field: key_mul / key_color -> the moon (Reg.light_key / light_tint, multiplied in by the moon
+course); ambient_mul -> an offset on the ambient energy; ambient_tint, sky_emission, sky_tint, sky_dir -> one shadowless
+"SkyLight" directional (a fire sky's underlight, an aurora's wash); fog_density_add, fog_albedo, fog_emission, fog_aniso -> the
+medium; shaft_mul -> the moon's fog energy and the canopy haze; cloud_cover / speed / dir -> the cloud-shadow quad; exposure_bias
+-> the eye (Zone._adapt_eye, stops, capped at 1.15); fire_mul, lamp_flicker -> Brazier and Interiors.Flicker (open fires);
+local_lights -> the LightDirector governs every light that enters the tree. The lightning flash's directional with shadows on
+High already lives in weather_bolts.gd (the weather agent's), so it is not duplicated here.
+
+Warm-up: the canopy haze volume stays drawn (at no density) for 4 s after load, so its fog pipeline compiles behind the cover;
+the cloud quad and the flare are drawn from load (a clear night has cloud cover 0.18); no other new pipelines.

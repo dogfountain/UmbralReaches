@@ -73,6 +73,7 @@ const HAZE_TOP := 4.0            ## world y below which the ground haze thickens
 const HAZE_DENSITY := 0.03
 const FOG_BEGIN := 30.0          ## m; clear foreground, then layered depth (weather.gd OFF_BEGIN_* pulls mist/rain in)
 const FOG_END := 1000.0
+const AMBIENT_ENERGY := 0.11     ## the night's ambient (night_air.gd scales it by the weather's ambient_mul as an offset)
 
 
 static func _fog(env: Environment, fog_light: Color, vol_albedo: Color, vol_emit: Color) -> void:
@@ -117,7 +118,7 @@ static func _fog(env: Environment, fog_light: Color, vol_albedo: Color, vol_emit
 	# flat colour; now 0.4 x that plus 0.6 x 0.125 x (0.8 x the up tint + 0.2 x the horizon band) = 0.0262, walls and
 	# undersides less (never brighter on average). Zero per-frame cost. Interiors.warm_ambient still takes the sky share to 0.
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy = 0.11            # 24 Nov AAA pass (was 0.125): the shade a step darker under the stronger moon key
+	env.ambient_light_energy = AMBIENT_ENERGY  # 24 Nov AAA pass (was 0.125): the shade a step darker under the stronger moon key
 	env.ambient_light_sky_contribution = LightingQuality.sky_ambient()
 	env.ambient_light_color = Color(0.24, 0.22, 0.34)
 	env.tonemap_exposure = 1.0

@@ -87,6 +87,7 @@ func _ready() -> void:
 		_on_added(n)
 	_build_bounce()
 	(load("res://core/world/contact_ao.gd") as GDScript).new().attach_to(self)
+	add_child((load("res://core/world/night_air.gd") as GDScript).new() as Node)     # canopy haze, cloud shadows, the weather's light
 
 
 func _on_added(n: Node) -> void:
