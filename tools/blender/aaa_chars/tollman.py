@@ -91,7 +91,7 @@ def gear_binders(K, P):
 
 def rig_extra(K, P):
     """Prop_hand_r at the fist (the bell's pivot), on the right hand; the bell rides it."""
-    K.skirt_weights(P + "_Robe", P)                  # moves as one cloth with the hips and both legs
+    K.skirt_weights(P + "_Robe", P, hips_keep=0.25, side_w=0.08)   # one cloth on the hips and both legs, the legs leading
     g = R.grip(P)
     K.fist(P, g)
     K.add_prop_bone("Prop_hand_r", "RightHand", g, g + AXIS * 0.08)
