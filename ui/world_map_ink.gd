@@ -227,7 +227,7 @@ func _places() -> void:
 	# the spire, the keep on the summit, the oak, the well, the furnace
 	_tower(_w(RealmLayout.SPIRE_C), 1.3)
 	_tower(_w(Vector2(0.0, -104.0) + Endgame.O2), 1.9)            # (the far north-east: Endgame)
-	var oak := _w(Vector2(-107.0, 265.0))
+	var oak := _w(RealmLayout.OAK_C)
 	for k in 5:
 		var lobe := oak + Vector2.from_angle(TAU * k / 5.0) * 7.0 * K
 		draw_circle(lobe, 5.5 * K, LEAF)
