@@ -330,16 +330,23 @@ func dress(kind: StringName) -> Array[MeshInstance3D]:
 ## glint, the rim and the dissolve read from it), so the body takes damage like every other foe.
 func _dress_shared(kind: StringName) -> Array[MeshInstance3D]:
 	var phase := randf() * TAU
+	var shaded: Array[MeshInstance3D] = []
 	for mi in _meshes:
 		var mesh := mi.mesh
+		var worn := false
 		if mesh != null:
 			for i in mesh.get_surface_count():
 				var sm := mesh.surface_get_material(i) as BaseMaterial3D
 				if sm != null and sm.albedo_texture != null and GruntModel.KINDS.has(kind):
 					mi.set_surface_override_material(i, _shared_shader(sm, kind))
-		mi.set_instance_shader_parameter(&"pulse_phase", phase)
+					worn = true
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	return _meshes
+		# only the meshes in the grunt shader take its instance uniforms (flash, glint, dissolve): an untextured part
+		# (the ember eyes, lit by their own emission) has none, and every set on it was an error (161 in combat_r31)
+		if worn:
+			mi.set_instance_shader_parameter(&"pulse_phase", phase)
+			shaded.append(mi)
+	return shaded
 
 
 func _shared_shader(sm: BaseMaterial3D, kind: StringName) -> ShaderMaterial:
