@@ -450,6 +450,7 @@ func _show_combat() -> void:
 	Vfx.ribbon(PackedVector3Array([at - right, at, at + right]), 0.2, 0.05, hot, 0.25, false)
 	Vfx.arc(at - right, at + right, col)
 	RealFx.warm(c, right)                         # the real-FX kit (core/vfx/real): every pool built and every shader of it drawn once
+	TetherFx.el()                                 # the Rift Tether's teal palette, made once here (core/vfx/real/skills/tether_fx.gd)
 	_show_r28(c, at, right, fwd, col)
 	_show_more(c, at, right, fwd, col, hot)
 	_warm_nodes.append_array(NightWarm.show(zone, c, right, fwd))      # the living night: its cards, pools, mist, glints, creatures and every burst preset
