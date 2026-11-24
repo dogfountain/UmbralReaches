@@ -44,3 +44,12 @@ is half-resolution indirect light for small-scale detail; SSAO has a significant
 Every change goes through LightPolicy and the LightDirector (one table for brightness, fade and shadows), keeps the glow budget
 (0.62 / 0.06 / 1.15), and is judged in captures at night: the spawn square, the meadow road, the Thornwood under the canopy, a
 camp fire, a lit window, the fen's water, an interior (the tavern), a fight with the wanderer and a foe.
+
+## System and budget (Luke, 24 Nov: "Create a fully triple a lighting system, but performance cost shouldn't be crazy")
+
+One system: every lighting feature is a named tier in one LightingQuality table, driven by Settings' presets (Low / Medium /
+High), with its cost beside it. The whole rework costs at most +1.0 ms GPU at High and +0.3 ms at Medium over the 24 Nov baseline
+(1080p, Luke's Mac, Metal), and +0 at Low. Split: environment ~0.6 ms, local light ~0.4 ms at High. No SDFGI. Half-resolution
+SSIL or SSAO only at High and only inside the budget. Prefer zero-per-frame techniques: baked sky ambient, tone and exposure curves,
+fog parameters, shader math. Bounce lights capped to the nearest few fires; contact occlusion by a capped decal pool near the
+camera. Low must still look good and dark-fantasy, never broken. Measured once at the end (perf_tour, vsync off, --loading).
