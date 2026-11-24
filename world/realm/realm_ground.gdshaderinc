@@ -52,7 +52,7 @@ uniform float slope_lo = 0.70;                   // world normal.y: all rock bel
 uniform float slope_hi = 0.83;                   // all ground above (cos 34 deg)
 uniform float cliff_scale = 0.11;
 uniform vec3 rim_color = vec3(0.45, 0.72, 1.0);
-uniform float rim_strength = 0.07;               // a glow at grazing angles that the moon and albedo do not touch
+uniform float rim_strength = 0.03;               // a glow at grazing angles that the moon and albedo do not touch (0.07 washed the far fields blue)
 uniform float blend_depth = 0.2;                 // height-blend softness
 uniform float water_y = -0.9;
 uniform int dbg_skip = -1;                       // zz/free_shots --var: drop a library layer (0..21)
@@ -568,10 +568,16 @@ void fragment() {
 	ALBEDO = col * tint * brightness;
 	NORMAL = normalize((VIEW_MATRIX * vec4(n_ws, 0.0)).xyz);
 	ROUGHNESS = clamp(rough, 0.04, 1.0);
+	// dry soil reflects little of the sky: at the default 0.5 every field past 15 m caught the blue-violet sky at its grazing angle
+	// and the whole land went one pale blue-grey; wet ground and puddles keep the full sheen
+	float wet_all = max(wet, wetness * flat_k);
+	SPECULAR = mix(0.18, 0.5, clamp(wet_all + (1.0 - rough) * 0.6, 0.0, 1.0));
 	AO = mix(1.0, ao, 0.85);
 	AO_LIGHT_AFFECT = 0.35;
 	float fres = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.6);
-	EMISSION = rim_color * rim_strength * fres * (0.4 + 0.6 * flat_k);
+	// the grazing rim takes the ground's own hue (a cold-blue rim over every field flattened it the same way)
+	vec3 hue = col / max(max(col.r, max(col.g, col.b)), 0.0001);
+	EMISSION = mix(rim_color, hue * vec3(0.8, 0.9, 1.0), 0.6) * rim_strength * fres * (0.4 + 0.6 * flat_k);
 	EMISSION += scorch_heat * scorch_glow * scorch_heat_energy * (1.0 - pathv);
 	if (dbg_view == 1) {
 		float hk = float(sel[0]);
