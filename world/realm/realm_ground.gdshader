@@ -475,4 +475,12 @@ void light() {
 	float NdotH = clamp(dot(NORMAL, H), 0.0, 1.0);
 	float dd = NdotH * NdotH * (a * a - 1.0) + 1.0;
 	SPECULAR_LIGHT += LIGHT_COLOR * ATTENUATION * NdotL * (a * a / (PI * dd * dd)) * 0.04 * SPECULAR_AMOUNT;
+	// 24 Nov: wet ground after rain catches the moon (and the fires) in a broad sheen: a second, wider lobe (roughness ~0.38)
+	// that grows with `wetness` (weather_life.gd). Dry ground adds nothing (the branch is on a uniform).
+	if (wetness > 0.02) {
+		float aw = 0.14;
+		float dw = NdotH * NdotH * (aw * aw - 1.0) + 1.0;
+		float sheen = aw * aw / (PI * dw * dw) * 0.028 * wetness;
+		SPECULAR_LIGHT += LIGHT_COLOR * ATTENUATION * NdotL * sheen * SPECULAR_AMOUNT * (LIGHT_IS_DIRECTIONAL ? 1.0 : 0.6);
+	}
 }

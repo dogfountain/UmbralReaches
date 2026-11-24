@@ -104,3 +104,27 @@ void fragment() {
 		+ sky_horizon * far_sky * 0.3 * far_k;
 	ALPHA = mix(0.0, mix(0.82, 0.97, fres), shore);
 }
+
+// 24 Nov lighting pass: the moon's glint path and fire reflections. The engine's own GGX highlight at roughness 0.08 is a pinpoint
+// a ripple hides, so lights get their own lobes here, worked on the RIPPLED normal: the moon (directional) draws a broad,
+// broken, silvery path on the water toward it (a tight core in a wide skirt); a fire, window or lantern a softer, wider streak
+// under it (the reflection of a flame in a pool). Fresnel-weighted, with a floor so a high moon still glints. Pure shader
+// math on the pixels the pool already shades, per light that reaches it: no SSR, no extra texture, no light of its own.
+uniform float glint_moon = 1.0;
+uniform float glint_fire = 0.7;
+
+void light() {
+	float ndl = clamp(dot(NORMAL, LIGHT), 0.0, 1.0);
+	DIFFUSE_LIGHT += LIGHT_COLOR * ATTENUATION * ndl * ALBEDO * (1.0 / PI);
+	vec3 h = normalize(VIEW + LIGHT);
+	float ndh = clamp(dot(NORMAL, h), 0.0, 1.0);
+	float vdh = clamp(dot(VIEW, h), 0.0, 1.0);
+	float f = mix(0.14, 1.0, 0.02 + 0.98 * pow(1.0 - vdh, 5.0));
+	float lobe;
+	if (LIGHT_IS_DIRECTIONAL) {
+		lobe = (pow(ndh, 700.0) * 1.1 + pow(ndh, 90.0) * 0.32) * glint_moon;
+	} else {
+		lobe = (pow(ndh, 260.0) * 0.8 + pow(ndh, 36.0) * 0.28) * glint_fire;
+	}
+	SPECULAR_LIGHT += LIGHT_COLOR * ATTENUATION * lobe * f * ndl * SPECULAR_AMOUNT;
+}
