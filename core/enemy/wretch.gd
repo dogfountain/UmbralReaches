@@ -23,8 +23,21 @@ func _init() -> void:
 	feint_chance = 0.22
 
 
+const ClipRig := preload("res://core/enemy/clip_rig.gd")
+const GruntModel := preload("res://core/enemy/grunt_model.gd")
+## The shared humanoid's joints for the sockets the fight asks for (the head, the chest, the claws).
+const AAA_SOCKETS := {"pelvis": "Hips", "body": "Spine", "chest": "UpperChest", "front": "UpperChest", "head": "Head",
+	"muzzle": "Jaw", "hand_l": "LeftHand", "hand_r": "RightHand"}
+
+
 func _build() -> void:
 	name = "Wretch"
+	var model := GruntModel.aaa_model(&"wretch")
+	if model != "":
+		# the shared skeleton and its shambler clips (the strike's contact is keyed at STRIKE_AT, the tell at windup_time)
+		ClipRig.fit(self, model, _kind(&"wretch"), AAA_SOCKETS,
+				{"archetype": GruntModel.aaa_archetype(&"wretch"), "keep_look": true})
+		return
 	attach_rig()
 	posture({"hunch": 0.55, "crouch": 0.35, "arm_reach": 0.45, "head_jut": 0.8, "sway": 0.6, "twitch": 0.85, "splay": 0.15})
 	set_flesh(EnemyBody.dress(_rig, _kind(&"wretch")))

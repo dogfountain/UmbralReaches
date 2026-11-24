@@ -21,6 +21,7 @@ const GruntModel := preload("res://core/enemy/grunt_model.gd")
 const BossLook := preload("res://core/enemy/boss_look.gd")
 const DwarfLook := preload("res://core/npc/dwarf_look.gd")
 const VillagerBossRig := preload("res://core/enemy/villager_boss_rig.gd")
+const AaaClips := preload("res://core/enemy/aaa_clips.gd")
 ## The glowing parts of a villager-look model (eyes, flames, the reliquary): its sRGB vertex colour, bright, unlit.
 ## No instance uniforms here: a surface's own would take other slots than the flesh overlay's on the same mesh, and the
 ## overlay then read its dissolve from a slot nobody writes (the Abbot drew as a gold ghost when it held junk).
@@ -42,6 +43,7 @@ var socket_bones := {}
 ## Metres of ground one loop of the clip covers at speed scale 1 (measured in Blender from the feet).
 var walk_stride := 1.6
 var run_stride := 3.2
+var sprint_stride := 4.0
 ## Ground speed (m/s, unscaled by the boss's size) at which the walk gives way to the run.
 var run_at := 5.0
 ## The model's own facing: glb exports here face -Z, as the rigs do.
@@ -49,6 +51,13 @@ var model_yaw := 0.0
 ## The model is authored for the villagers' shader (tools/blender/vb_kit.py: COLOR = sRGB tint and AO, UV in metres,
 ## UV2.x = material layer; a surface named "glow" is lit), so it wears their look, not an atlas.
 var villager_look := false
+## A body on the shared UmbralHumanoid skeleton (docs/characters/aaa_pipeline.md): its clips are the library's, by archetype
+## ("shambler", "soldier"), retargeted by the import's BoneMap, and its strides come from the library's measured speeds.
+var archetype := &""
+## Ground speed (m/s of the model) at which the run gives way to the sprint (the library's own, for a shared body).
+var sprint_at := 99999.0
+## A shared body's model faces +Z out of Blender (the humanoid faces -Y there): turned to the rigs' -Z by `fit`.
+var keep_look := false                 ## the glb's own materials stay (a shared body is baked and textured in Blender)
 
 var _model: Node3D
 var _skeleton: Skeleton3D
@@ -78,6 +87,9 @@ static func fit(e: Node, scene: String, kind: StringName, bones: Dictionary, opt
 	rig.set("run_at", float(opts.get("run_at", 99.0)))
 	rig.set("built", bool(opts.get("built", false)))
 	rig.set("villager_look", bool(opts.get("villager_look", false)))
+	rig.set("archetype", StringName(opts.get("archetype", &"")))
+	rig.set("keep_look", bool(opts.get("keep_look", false)))
+	rig.set("model_yaw", float(opts.get("model_yaw", PI if StringName(opts.get("archetype", &"")) != &"" else 0.0)))
 	var en: Variant = e
 	en.attach_rig(rig)
 	rig.scale = opts.get("scale", Vector3.ONE)
@@ -139,14 +151,35 @@ func _build() -> void:
 	for k: String in ["pelvis", "chest", "head", "body", "front"]:
 		if not _sockets.has(k):
 			_sockets[k] = _chest if k in ["chest", "front"] else (_head if k == "head" else _pelvis)
+	if archetype != &"" and _skeleton != null and AaaClips.has(archetype):
+		_anim = AaaClips.install(_model, archetype)
+		_set_library_strides()
 	if _anim != null:
 		_anim.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
-		clip_rate = _authored_rate()
+		clip_rate = 1.0 if archetype != &"" else _authored_rate()
 		for nm: String in _anim.get_animation_list():
 			if nm in ["idle", "walk", "run", "air"] or nm.ends_with("_hold"):
 				_anim.get_animation(nm).loop_mode = Animation.LOOP_LINEAR
 		_play(&"idle", 0.0)
 	_spring_cloth()
+
+
+## A shared body walks the library's strides: metres a loop covers on the 1.8 m rig, scaled by this model's pelvis height.
+func _set_library_strides() -> void:
+	var hips := _skeleton.find_bone("Hips")
+	var k := AaaClips.REFERENCE_HIPS
+	if hips >= 0:
+		k = maxf(_skeleton.get_bone_global_rest(hips).origin.y, 0.3)
+	k /= AaaClips.REFERENCE_HIPS
+	var w := AaaClips.clip_info(archetype, &"walk")
+	var r := AaaClips.clip_info(archetype, &"run")
+	var sp := AaaClips.clip_info(archetype, &"sprint")
+	walk_stride = float(w.get(&"stride", walk_stride)) * k
+	run_stride = float(r.get(&"stride", run_stride)) * k
+	run_at = lerpf(float(w.get(&"speed", 1.0)), float(r.get(&"speed", 3.0)), 0.5) * k
+	if not sp.is_empty():
+		sprint_at = lerpf(float(r.get(&"speed", 3.0)), float(sp.get(&"speed", 6.0)), 0.5) * k
+		sprint_stride = float(sp.get(&"stride", 3.0)) * k
 
 
 ## Cloth that moves: a model with spring chains (bones "<family><i>_<seg>", the old boss_humanoid_anim.py pipeline: the clips
@@ -188,6 +221,9 @@ var _hold_forever := false                        ## the held clip after a boss 
 ## 7.54 s). The fights are timed to the authored seconds (the Crown's verdict jolts at 1.4/2.3/3.2 s, its rings land
 ## then), so the rig plays at this rate (_authored_rate: 1.0 again for a model exported at the rate it was keyed).
 var clip_rate := 1.0
+var _last_strike := -10.0
+var _chained := false
+var _tell_left := 0.0                             ## a shared body's held tell lets go this long after the telegraph (a feint is never struck)
 
 
 func _spring_cloth() -> void:
@@ -275,6 +311,8 @@ static func _ramp(a: float, b: float) -> Curve:
 func dress(kind: StringName) -> Array[MeshInstance3D]:
 	if villager_look:
 		return _dress_villager()
+	if keep_look:
+		return _dress_shared(kind)
 	# a BUILT model names its surfaces (wool, trim, bone...) and wears tiling materials; a baked one wears its atlas
 	if built and BossLook.has(kind) and not (GruntModel.KINDS.has(kind) and ResourceLoader.exists(GruntModel._tex(kind, "albedo"))):
 		return BossLook.dress(kind, _meshes)
@@ -286,6 +324,35 @@ func dress(kind: StringName) -> Array[MeshInstance3D]:
 			mi.set_instance_shader_parameter(&"pulse_phase", phase)
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	return _meshes
+
+
+## A shared body keeps the materials baked into its glb. Where they carry maps, the kind's grunt shader wears them (hit flash,
+## glint, the rim and the dissolve read from it), so the body takes damage like every other foe.
+func _dress_shared(kind: StringName) -> Array[MeshInstance3D]:
+	var phase := randf() * TAU
+	for mi in _meshes:
+		var mesh := mi.mesh
+		if mesh != null:
+			for i in mesh.get_surface_count():
+				var sm := mesh.surface_get_material(i) as BaseMaterial3D
+				if sm != null and sm.albedo_texture != null and GruntModel.KINDS.has(kind):
+					mi.set_surface_override_material(i, _shared_shader(sm, kind))
+		mi.set_instance_shader_parameter(&"pulse_phase", phase)
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	return _meshes
+
+
+func _shared_shader(sm: BaseMaterial3D, kind: StringName) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = GruntModel.SHADER
+	m.set_shader_parameter("albedo_tex", sm.albedo_texture)
+	m.set_shader_parameter("normal_tex", sm.normal_texture)
+	m.set_shader_parameter("orm_tex", sm.get_texture(BaseMaterial3D.TEXTURE_ROUGHNESS))
+	m.set_shader_parameter("emit_tex", sm.emission_texture)
+	var params: Dictionary = GruntModel.KINDS[kind][1]
+	for k: String in params:
+		m.set_shader_parameter(k, params[k])
+	return m
 
 
 static var _glow_mat: ShaderMaterial
@@ -376,6 +443,12 @@ func animate(vel: Vector3, on_floor: bool, delta: float) -> void:
 	if _anim == null:
 		return
 	if not _dead:
+		if archetype != &"" and (_state == &"windup" or _state == &"windup_hold"):
+			_tell_left -= delta
+			if _tell_left <= 0.0:
+				_state = &"idle"
+				_hold = &""
+				_lock_t = 0.0
 		_lock_t = maxf(_lock_t - delta, 0.0)
 		if _lock_t <= 0.0:
 			if _hold != &"":
@@ -458,6 +531,9 @@ func _locomote(vel: Vector3, on_floor: bool) -> void:
 	var run := speed >= run_at and has_clip(&"run")
 	var nm: StringName = &"run" if run else &"walk"
 	var stride := run_stride if run else walk_stride
+	if speed >= sprint_at and has_clip(&"sprint"):
+		nm = &"sprint"
+		stride = sprint_stride
 	var pace := speed * _len(nm) / maxf(stride, 0.01)          # clip loops a second the ground asks for, over the clip's own
 	if _state != nm:
 		_pace_s = pace
@@ -480,6 +556,7 @@ func telegraph(dur: float) -> void:
 	if l <= 0.0:
 		return
 	dur = maxf(dur, 0.12)
+	_tell_left = dur + 0.3
 	var rise := minf(l, dur) if has_clip(&"windup_hold") else dur     # with a hold, the rise keeps its own pace when there is time
 	_play(&"windup", 0.12, l / rise)
 	_lock_t = rise
@@ -492,9 +569,14 @@ func strike() -> void:
 	if _dead:
 		return
 	_hold = &""
-	if has_clip(&"strike"):
-		_play(&"strike", 0.04)
-		_lock_t = _len(&"strike")
+	var nm := &"strike"
+	if archetype != &"" and has_clip(&"strike_b") and _t - _last_strike < 1.6 and not _chained:
+		nm = &"strike_b"                  # a chained rake is the other arm's: the library's second blow
+	_chained = nm == &"strike_b"
+	_last_strike = _t
+	if has_clip(nm):
+		_play(nm, 0.04)
+		_lock_t = _len(nm)
 	else:
 		_lock_t = 0.0
 
@@ -511,6 +593,11 @@ func howl(dur: float) -> void:
 func flinch(amount: float, side := 0.0) -> void:
 	_flinch_v += clampf(amount, 0.0, 1.0) * 38.0
 	_flinch_side = side
+	# a shared body reels in its own clip too, unless it is mid-tell or mid-blow (the tell stays readable)
+	if archetype != &"" and amount >= 0.4 and not _dead and _lock_t <= 0.0 and has_clip(&"hit_front") \
+			and _state != &"windup" and _state != &"windup_hold" and _state != &"strike":
+		_play(&"hit_front", 0.05)
+		_lock_t = _len(&"hit_front")
 
 
 func stagger() -> void:

@@ -38,8 +38,27 @@ const KINDS := {
 	&"mite": ["res://art/models/grunt_mite.glb", {"rim_col": Color(0.3, 1.0, 0.88), "rim_amount": 0.3, "emit_pulse": 0.48, "pulse_rate": 2.6, "membrane": 0.6, "heat": 0.6, "normal_depth": 1.15}],
 }
 
+## The shared-skeleton rebuild (docs/characters/aaa_pipeline.md): a kind whose model is authored on UmbralHumanoid plays the shared
+## animation library through ClipRig instead of its procedural rig. kind -> [glb, archetype]. Set USE_AAA to false and every
+## kind is back on the body and rig it had.
+const USE_AAA := true
+const AAA := {
+	&"wretch": ["res://art/models/aaa/wretch.glb", &"shambler"],
+}
+
 static var _scenes := {}
 static var _mats := {}
+
+
+## The shared-skeleton model for `kind` ("" when the switch is off or the model is not there yet).
+static func aaa_model(kind: StringName) -> String:
+	if USE_AAA and AAA.has(kind) and ResourceLoader.exists(AAA[kind][0]):
+		return AAA[kind][0]
+	return ""
+
+
+static func aaa_archetype(kind: StringName) -> StringName:
+	return AAA[kind][1] if AAA.has(kind) else &""
 
 
 ## Kinds whose model is BUILT (tools/blender/grunt_build.py): clean geometry with named surfaces, dressed in the tiling
