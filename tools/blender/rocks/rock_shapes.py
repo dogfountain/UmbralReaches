@@ -184,6 +184,7 @@ def sculpt_stack(ob, key, size, coll, rng, kind="granite", front_group=""):
     sub.levels = 1
     sub.render_levels = 1
     sub.subdivision_type = "SIMPLE"
+    sub.show_viewport = False        # render (bake) only: the build decimates the game mesh from the cheaper evaluation
     off = Vector((rng.uniform(-50, 50), rng.uniform(-50, 50), rng.uniform(-50, 50)))
     ce = _coords_empty("CO_" + key, coll, scale=(s, s, s), loc=off)   # features scale with the rock
     # weathering: broad erosion of the faces
@@ -208,19 +209,22 @@ def sculpt_stack(ob, key, size, coll, rng, kind="granite", front_group=""):
 # --- strata and joints (python passes over the remeshed base) ----------------------------------------------------
 
 def strata(ob, axis, spacing, depth, seed, centre=Vector((0, 0, 0))):
-    """Sawtooth ledges: each bed recedes towards its top, then steps out (hard beds proud, soft beds weathered back)."""
+    """Bedding ledges: each bed recedes gently towards its top, then steps out over a broad lip; every bed its own depth
+    (some none), and the ledge comes and goes along its length. Pushed along the normal (a horizontal push folded the
+    surface into beads); the caller remeshes after, so no fold survives."""
     axis = Vector(axis).normalized()
 
     def fn(co, nrm):
-        t = co.dot(axis) / spacing + fbm(co * 0.8, 2, seed) * 0.5
-        f = t - math.floor(t)
-        s = smooth(0.0, 0.85, f) - smooth(0.88, 1.0, f)
-        hz = Vector((nrm.x, nrm.y, 0.0))
-        if hz.length_squared < 1e-6:
+        t = co.dot(axis) / spacing + fbm(co * 0.6, 2, seed) * 0.6
+        b = math.floor(t)
+        f = t - b
+        bed = (math.sin(b * 12.9898 + seed.x) * 43758.5453) % 1.0           # this bed's own depth, 0..1
+        if bed < 0.3:
             return co
-        hz.normalize()
+        along = 0.5 + 0.5 * fbm(co * 1.1 + Vector((b, 0, 0)), 2, seed)
+        s = smooth(0.0, 0.65, f) - smooth(0.65, 1.0, f)
         side = 1.0 - abs(nrm.z)
-        return co - hz * s * depth * side
+        return co - nrm * s * depth * side * bed * smooth(0.25, 0.6, along)
     vpass(ob, fn)
 
 
@@ -241,7 +245,7 @@ def joints(ob, xs, width, depth, seed, front_only=True):
         k = 1.0 - smooth(0.0, width, best)
         if k <= 0.0:
             return co
-        return co - nrm * k * depth
+        return co - nrm * k * k * depth
     vpass(ob, fn)
 
 
@@ -249,7 +253,7 @@ def joints(ob, xs, width, depth, seed, front_only=True):
 
 def gen_boulder(name, coll, seed, dims, style="round", res=70):
     """Granite-type boulder. style: round (glacial, few big facets), block (fractured, many facets, strata),
-    slab (tabular, flat bedding top), split (a cleft through it), tall (an upright fang)."""
+    slab (tabular, flat bedding top), split (broken through, the halves wedged apart), tall (an upright fang)."""
     rng = random.Random(seed)
     sd = Vector((rng.uniform(0, 90), rng.uniform(0, 90), rng.uniform(0, 90)))
     dx, dy, dz = dims
@@ -268,22 +272,33 @@ def gen_boulder(name, coll, seed, dims, style="round", res=70):
         project_cut(bm, Vector((rng.uniform(-0.15, 0.15), rng.uniform(-0.15, 0.15), 1.0)), rng.uniform(0.86, 0.94))
     for _ in range(rng.randint(5, 9)):                        # chips on the edges the big cuts left
         project_cut(bm, rdir(rng, -0.1, 1.0), rng.uniform(0.89, 0.96))
+    if style == "split":
+        # frost-split: the stone broken through its middle, the halves wedged apart at the top and leaning out
+        a = rng.uniform(0, math.pi)
+        nx = Vector((math.cos(a), math.sin(a), rng.uniform(-0.15, 0.15))).normalized()
+        other = bm.copy()
+        project_cut(bm, nx, 0.0)
+        project_cut(other, -nx, 0.0)
+        gap = 0.05 * mn
+        zb = min(v.co.z for v in bm.verts)
+        for half, sgn in ((bm, -1.0), (other, 1.0)):
+            ax = nx.cross(Vector((0, 0, 1))).normalized()
+            rot = Matrix.Rotation(sgn * -rng.uniform(0.05, 0.1), 4, ax)
+            for v in half.verts:
+                v.co = Vector((0, 0, zb)) + (rot @ (v.co - Vector((0, 0, zb)))) + nx * sgn * gap
+        me = bpy.data.meshes.new("tmp")
+        other.to_mesh(me)
+        other.free()
+        bm.from_mesh(me)
+        bpy.data.meshes.remove(me)
     seat(bm, sink)
     ob = to_object(name, bm, coll)
     remesh(ob, max(mn / res, max(dims) / 110, 0.006))     # flat boulders: the voxel follows the longest side too
     if style in ("block", "slab", "split"):
         ax = Vector((rng.uniform(-0.3, 0.3), rng.uniform(-0.3, 0.3), 1.0))
-        strata(ob, ax, max(dz * rng.uniform(0.16, 0.26), 0.12), mn * (0.05 if style != "round" else 0.02), sd)
-    if style == "split":
-        # a cleft right through, wedged open at the top
-        nx = Vector((math.cos(rng.uniform(0, math.pi)), math.sin(rng.uniform(0, math.pi)), 0.0))
-
-        def cleft(co, nrm):
-            d = co.dot(nx) + fbm(co * 1.3, 2, sd) * 0.06 * mn
-            w = 0.035 * mn + 0.06 * mn * max(co.z, 0.0) / dz
-            k = 1.0 - smooth(0.0, w, abs(d))
-            return co - nrm * k * 0.12 * mn
-        vpass(ob, cleft)
+        strata(ob, ax, max(dz * rng.uniform(0.2, 0.34), 0.14), mn * 0.035, sd)
+    if style in ("block", "slab", "split"):
+        remesh(ob, max(mn / res, max(dims) / 110, 0.006))     # resolve any fold the passes made
     sculpt_stack(ob, name, mn, coll, rng)
     return ob
 
@@ -396,17 +411,15 @@ def gen_slab(name, coll, seed, dims, taper=0.25, flat_front=False, crown="broken
         return co + nrm * w * mn
     if not lintel:
         vpass(ob, runnels)
-    vg = ""
-    if flat_front:
-        g = ob.vertex_groups.new(name="Rough")
-        rough_ix = [v.index for v in ob.data.vertices if v.normal.y > -0.7]
-        flat_ix = [v.index for v in ob.data.vertices if v.normal.y <= -0.7]
-        g.add(rough_ix, 1.0, "REPLACE")
-        g.add(flat_ix, 0.12, "REPLACE")
-        vg = "Rough"
+    vg = "Rough" if flat_front else ""
     if lintel or rng.random() < 0.5:
         strata(ob, Vector((0, rng.uniform(-0.1, 0.1), 1.0)) if lintel else Vector((1.0, 0.0, rng.uniform(-0.2, 0.2))),
-               max(mn * 0.3, 0.1), mn * 0.025, sd)
+               max(mn * 0.35, 0.12), mn * 0.03, sd)
+    remesh(ob, max(mn / 45, 0.006))                         # resolve any fold the passes made
+    if flat_front:
+        g = ob.vertex_groups.new(name="Rough")
+        g.add([v.index for v in ob.data.vertices if v.normal.y > -0.7], 1.0, "REPLACE")
+        g.add([v.index for v in ob.data.vertices if v.normal.y <= -0.7], 0.12, "REPLACE")
     sculpt_stack(ob, name, mn, coll, rng, front_group=vg)
     return ob
 
@@ -479,7 +492,8 @@ def gen_cliff(name, coll, seed, dims, kind="granite"):
     ob = to_object(name, bm, coll)
     remesh(ob, max(min(H, D) / 70, 0.05))
     js = [rng.uniform(-0.42, 0.42) * W for _ in range(rng.randint(2, 4))]
-    joints(ob, js, 0.18, 0.22, sd)
+    joints(ob, js, 0.3, 0.2, sd)
+    remesh(ob, max(min(H, D) / 70, 0.05))                    # resolve any fold the joints made
     sculpt_stack(ob, name, min(H, D) * 0.9, coll, rng, kind=kind)
     return ob
 

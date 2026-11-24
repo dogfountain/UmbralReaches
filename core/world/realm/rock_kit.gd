@@ -255,8 +255,9 @@ static func tris(mesh: Mesh) -> int:
 ## library material compiled behind the cover, the henge's fade twin too.
 static func warm_set() -> Array[Mesh]:
 	var out: Array[Mesh] = []
+	for st: String in ["granite", "mossy", "basalt", "ash", "chalk"]:
+		out.append(boulder(11, Vector3(0.7, 0.6, 0.7), st))          # (chalk: the Downs' scatter, realm_flora.gd)
 	for st: String in ["granite", "mossy", "basalt", "ash"]:
-		out.append(boulder(11, Vector3(0.7, 0.6, 0.7), st))
 		out.append(boulder(12, Vector3(1.8, 1.2, 1.5), st))
 	for st: String in ["granite", "mossy"]:
 		out.append(slab(1, Vector3(0.9, 3.2, 0.5), st))

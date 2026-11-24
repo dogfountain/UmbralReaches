@@ -64,9 +64,9 @@ vec3 tri_n(vec4 tx, vec4 ty, vec4 tz, vec3 n, vec3 w, float s) {
 	vec2 ax = unpack_xy(tx, s);
 	vec2 ay = unpack_xy(ty, s);
 	vec2 az = unpack_xy(tz, s);
-	vec3 nx = vec3(ax + n.zy, abs(n.x));
-	vec3 ny = vec3(ay + n.xz, abs(n.y));
-	vec3 nz = vec3(az + n.xy, abs(n.z));
+	vec3 nx = vec3(ax + n.zy, n.x);
+	vec3 ny = vec3(ay + n.xz, n.y);
+	vec3 nz = vec3(az + n.xy, n.z);
 	return normalize(nx.zyx * w.x + ny.xzy * w.y + nz.xyz * w.z);
 }
 

@@ -1,6 +1,6 @@
 extends "res://zz/free_shots.gd"
 ## The Blender rock library in the real night (docs/world_aaa/rocks_blender.md): a border cliff line, the Thorn Henge, the
-## rift rim's basalt, open ground with its scatter stones, a close boulder, and the cliff line wet, under snow and under ash.
+## rift rim's basalt, open ground with its scatter stones (the moor, the chalk Downs), a close boulder, and the cliff line wet, under snow and under ash.
 ## Windowed, quits itself: on a realm that never finishes (a time limit) and after the last still. Prints the library's state.
 ##   godot --path . res://zz/rock_shots.tscn -- --out=<dir> [--tag=a] [--only=cliffs,henge]
 ## Check it parses first:  godot --headless --path . --check-only --script res://zz/rock_shots.gd
@@ -13,7 +13,8 @@ var plan := [
 	["cliffs_close", Vector2(200.0, 571.0), 2.5, 9.0, 0.6, 195.0, ""],
 	["henge", RealmLayout.HENGE_C, 3.0, 24.0, 3.0, 35.0, ""],
 	["rift_rim", Vector2(-41.0, -100.0) + Endgame.O2, 2.5, 15.0, 2.5, 200.0, ""],
-	["meadow", RealmLayout.GLADE_C + Vector2(30.0, 40.0), 0.0, 9.0, 1.4, 160.0, ""],
+	["moor", Vector2(209.0, -30.0), 0.0, 10.0, 1.6, 160.0, ""],
+	["downs", Vector2(0.0, 300.0), 0.0, 10.0, 1.6, 160.0, ""],
 	["cliffs_wet", Vector2(200.0, 571.0), 3.0, 14.0, 1.0, 185.0, "wet"],
 	["cliffs_snow", Vector2(200.0, 571.0), 3.0, 14.0, 1.0, 185.0, "snow"],
 	["cliffs_ash", Vector2(200.0, 571.0), 3.0, 14.0, 1.0, 185.0, "ash"],

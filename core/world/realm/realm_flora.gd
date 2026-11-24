@@ -1611,8 +1611,18 @@ static func _place_stones(rng: RandomNumberGenerator) -> Dictionary:
 	return out
 
 
+## The Southern Downs: chalk breaks through the turf there, so the granite scatter is chalk (rock_kit.gd STYLE; basis.md's
+## colour identity: "silver grass, chalk white, standing stones under starlight").
+static func _downs_rect() -> Rect2:
+	for r: Dictionary in RealmLayout.REGIONS:
+		if String(r.get("id", "")) == "downs" and r.has("rect"):
+			return r.rect
+	return Rect2()
+
+
 static func _stone_pass(rng: RandomNumberGenerator, out: Dictionary, old: bool) -> void:
 	var b := RealmLayout.OLD_BOUNDS if old else RealmLayout.BOUNDS
+	var downs := _downs_rect()
 	var z := b.position.y
 	while z < b.end.y:
 		var x := b.position.x
@@ -1652,6 +1662,8 @@ static func _stone_pass(rng: RandomNumberGenerator, out: Dictionary, old: bool) 
 						bw = float(w[bio])
 						best = bio
 				var style := String(STONE_STYLE.get(best, "granite")) if lstyle == "" else lstyle
+				if style == "granite" and downs.has_point(Vector2(px, pz)):
+					style = "chalk"
 				var si := 0 if rng.randf() < 0.78 else 1
 				# one rock variant per chunk and style (each variant is a draw call per chunk)
 				var key := "stone%d|%s|%d" % [si, style, absi(hash(Vector2i(floori(px / CHUNK), floori(pz / CHUNK)))) % 4]
