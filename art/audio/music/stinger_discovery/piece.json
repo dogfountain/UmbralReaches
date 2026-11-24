@@ -1,0 +1,28 @@
+{
+ "id": "stinger_discovery",
+ "title": "A Place Found",
+ "key": "D",
+ "mode": "lydian",
+ "bpm": 76,
+ "beats_per_bar": 4,
+ "bars": 3,
+ "bar_sec": 3.1579,
+ "seconds": 9.47,
+ "loop": false,
+ "role": "stinger",
+ "stems": {
+  "main": "stinger"
+ },
+ "notes": 23,
+ "files": {
+  "main": "main.ogg"
+ },
+ "master": {
+  "lufs_before": -22.62,
+  "gain_db": -0.38,
+  "lufs_after": -23.0,
+  "max_reduction_db": -0.0,
+  "peak_db": -11.11
+ },
+ "missing": []
+}

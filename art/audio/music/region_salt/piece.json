@@ -1,0 +1,28 @@
+{
+ "id": "region_salt",
+ "title": "The Salt Flats",
+ "key": "F#",
+ "mode": "dorian",
+ "bpm": 54,
+ "beats_per_bar": 4,
+ "bars": 26,
+ "bar_sec": 4.4444,
+ "seconds": 115.56,
+ "loop": false,
+ "role": "region",
+ "stems": {
+  "main": "region"
+ },
+ "notes": 40,
+ "files": {
+  "main": "main.ogg"
+ },
+ "master": {
+  "lufs_before": -22.68,
+  "gain_db": -8.32,
+  "lufs_after": -31.0,
+  "max_reduction_db": -0.0,
+  "peak_db": -14.08
+ },
+ "missing": []
+}

@@ -1,0 +1,28 @@
+{
+ "id": "region_moor",
+ "title": "The Moor",
+ "key": "A",
+ "mode": "dorian",
+ "bpm": 58,
+ "beats_per_bar": 4,
+ "bars": 30,
+ "bar_sec": 4.1379,
+ "seconds": 124.14,
+ "loop": false,
+ "role": "region",
+ "stems": {
+  "main": "region"
+ },
+ "notes": 39,
+ "files": {
+  "main": "main.ogg"
+ },
+ "master": {
+  "lufs_before": -22.04,
+  "gain_db": -8.96,
+  "lufs_after": -31.0,
+  "max_reduction_db": -0.0,
+  "peak_db": -13.97
+ },
+ "missing": []
+}

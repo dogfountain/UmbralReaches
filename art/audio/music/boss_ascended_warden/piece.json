@@ -1,0 +1,30 @@
+{
+ "id": "boss_ascended_warden",
+ "title": "The Ascended Warden",
+ "key": "D",
+ "mode": "wrong",
+ "bpm": 96,
+ "beats_per_bar": 4,
+ "bars": 32,
+ "bar_sec": 2.5,
+ "seconds": 80.0,
+ "loop": true,
+ "role": "boss",
+ "stems": {
+  "base": "base",
+  "high": "high"
+ },
+ "notes": 1297,
+ "files": {
+  "base": "base.ogg",
+  "high": "high.ogg"
+ },
+ "master": {
+  "lufs_before": -10.46,
+  "gain_db": -12.54,
+  "lufs_after": -23.0,
+  "max_reduction_db": -0.0,
+  "peak_db": -5.49
+ },
+ "missing": []
+}
