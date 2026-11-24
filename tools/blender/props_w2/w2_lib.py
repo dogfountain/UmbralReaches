@@ -378,7 +378,10 @@ def preview_materials():
         if kind == "w2b":
             base = os.path.join(TEX, rest + "_")
         else:
-            base = os.path.join(R37, "r37_%s_" % ALIAS.get(rest, (rest, None))[0])
+            src = ALIAS.get(rest, (rest, None))[0]
+            base = os.path.join(TEX, "w2set_%s_" % src)        # the photoscanned set (w2_sets.py) over the hand-made r37 one
+            if not os.path.exists(base + "albedo.png"):
+                base = os.path.join(R37, "r37_%s_" % src)
         if not os.path.exists(base + "albedo.png"):
             continue
         uvn = nt.nodes.new("ShaderNodeUVMap")

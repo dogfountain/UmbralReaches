@@ -26,6 +26,7 @@ import bpy
 import math
 import os
 import random
+import zlib
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -65,7 +66,7 @@ class House:
         self.WL = L.Parts()           # lit window panes
         self.WD = L.Parts()           # dark window panes
         self.C = L.Parts()            # collision
-        self.rng = random.Random(hash(hid) & 0xFFFF)
+        self.rng = random.Random(zlib.crc32(hid.encode()))          # (a str hash changes every run)
         self.run = self.d * 0.5 + 0.7
         self.rise = self.run * math.tan(PITCH)
 

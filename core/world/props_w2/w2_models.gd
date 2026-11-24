@@ -59,6 +59,8 @@ static func mat(name: String) -> Material:
 			m = ShaderMaterial.new()
 			m.shader = CLOTH if kind == "w2c" else SURFACE
 			var base := (T + "props_w2/%s_" % rest) if kind == "w2b" else (T + "r37_%s_" % rest)
+			if kind != "w2b" and ResourceLoader.exists(T + "props_w2/w2set_%s_albedo.png" % rest):
+				base = T + "props_w2/w2set_%s_" % rest          # the photoscanned set (tools/blender/props_w2/w2_sets.py) over the hand-made one
 			m.set_shader_parameter(&"albedo_tex", _tex(base + "albedo.png"))
 			m.set_shader_parameter(&"normal_tex", _tex(base + "normal.png"))
 			m.set_shader_parameter(&"orm_tex", _tex(base + "orm.png"))
