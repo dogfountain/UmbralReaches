@@ -73,7 +73,7 @@ worker_pool/max_threads=8
 
 [rendering]
 
-limits/global_shader_variables/buffer_size=262144
+limits/global_shader_variables/buffer_size=1048576
 limits/cluster_builder/max_clustered_elements=1024.0
 
 driver/depth_prepass/enable.macos=false

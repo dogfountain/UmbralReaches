@@ -117,7 +117,8 @@ func _job_step() -> void:
 	var n_s := _shells.size()
 	while _job >= 0 and _job < n_m + n_f + n_s:
 		if _job < n_m:
-			Emit.detail_one(_mmis[_job], _job_d, _job_args.x, _job_args.y)
+			if is_instance_valid(_mmis[_job]):           # (a MultiMesh merged or freed since it was collected: a SCRIPT ERROR a frame)
+				Emit.detail_one(_mmis[_job], _job_d, _job_args.x, _job_args.y)
 		elif _job < n_m + n_f:
 			var e: Array = _far[_job - n_m]
 			if is_instance_valid(e[0]):
