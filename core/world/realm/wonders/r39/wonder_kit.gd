@@ -142,7 +142,7 @@ static func span(c: Vector2, half: Vector2, yaw: float) -> Vector2:
 static func taken(c: Vector2, half: Vector2, yaw: float, allow: Array, margin: float) -> bool:
 	var r := maxf(half.x, half.y) + margin
 	var box := Rect2(c - Vector2(r, r), Vector2(r, r) * 2.0)
-	for t: Vector3 in [Vector3(-311.0, 281.0, 42.0), Vector3(-160.0, 300.0, 46.0), Vector3(324.5, 53.5, 54.0), Vector3(6.0, 38.0, 50.0)]:
+	for t: Vector3 in [Vector3(-469.0, 415.5, 42.0), Vector3(-233.0, 429.5, 46.0), Vector3(483.75, 64.75, 54.0), Vector3(6.0, 38.0, 50.0)]:
 		if Vector2(t.x, t.y).distance_to(c) < t.z + r:
 			return true
 	for reg: Dictionary in RealmLayout.REGIONS:
@@ -167,7 +167,7 @@ static func taken(c: Vector2, half: Vector2, yaw: float, allow: Array, margin: f
 
 ## Inside (or within `pad` of) one of the four towns' circles (Reedholm, Fallowmere, Lastlight, Hearthward)?
 static func in_town(c: Vector2, pad := 6.0) -> bool:
-	for t: Vector3 in [Vector3(-311.0, 281.0, 42.0), Vector3(-160.0, 300.0, 46.0), Vector3(324.5, 53.5, 54.0), Vector3(6.0, 38.0, 50.0)]:
+	for t: Vector3 in [Vector3(-469.0, 415.5, 42.0), Vector3(-233.0, 429.5, 46.0), Vector3(483.75, 64.75, 54.0), Vector3(6.0, 38.0, 50.0)]:
 		if Vector2(t.x, t.y).distance_to(c) < t.z + pad:
 			return true
 	return false
@@ -235,7 +235,7 @@ static func protect() -> void:
 		if String(reg.id) in ["orchard", "necropolis", "ossuary", "bellfall"] and reg.has("rect"):
 			var rr: Rect2 = reg.rect
 			_prot(rr.get_center(), rr.size.length() * 0.5)
-	for tw: Vector3 in [Vector3(-311.0, 281.0, 42.0), Vector3(-160.0, 300.0, 46.0), Vector3(324.5, 53.5, 54.0), Vector3(6.0, 38.0, 50.0)]:
+	for tw: Vector3 in [Vector3(-469.0, 415.5, 42.0), Vector3(-233.0, 429.5, 46.0), Vector3(483.75, 64.75, 54.0), Vector3(6.0, 38.0, 50.0)]:
 		_prot(Vector2(tw.x, tw.y), tw.z)          # the four towns whole (their walk graphs, graves and yards are not all in the site list)
 	for fn: String in DirAccess.get_files_at("res://core/enemy"):             # the camps' tables
 		if fn.begins_with("realm_camps") and fn.ends_with(".gd"):
@@ -263,9 +263,9 @@ static func protect() -> void:
 				for st in range(1, 6):
 					_prot((ea as Vector2).lerp(eb as Vector2, float(st) / 6.0), 5.0)
 					_walk.append((ea as Vector2).lerp(eb as Vector2, float(st) / 6.0))
-	_prot(Vector2(215.0, 97.0), 55.0)         # Saltmarket's yard and its walk lanes
-	_prot(Vector2(-196.0, 70.0), 45.0)        # Weirford
-	for xs: Vector2 in [Vector2(72.0, 204.0), Vector2(-72.0, 52.0), Vector2(78.0, -42.0)]:     # world-event grounds (a surge needs open ground round them)
+	_prot(Vector2(324.0, 129.5), 55.0)         # Saltmarket's yard and its walk lanes
+	_prot(Vector2(-294.0, 90.5), 45.0)        # Weirford
+	for xs: Vector2 in [Vector2(108.0, 289.5), Vector2(-108.0, 61.5), Vector2(117.0, -79.5)]:     # world-event grounds (a surge needs open ground round them)
 		_prot(xs, 20.0)
 	var evx: Variant = (load("res://core/world/realm/realm_pois_doubled_realm.gd") as GDScript).get_script_constant_map().get("EXTRA", {})
 	if evx is Dictionary:

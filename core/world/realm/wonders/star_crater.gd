@@ -18,7 +18,7 @@ extends RefCounted
 const Wayfinding := preload("res://core/world/realm/realm_wayfinding.gd")
 const Shaders := preload("res://core/world/realm/wonders/star_crater/crater_shaders.gd")
 
-const C := Vector2(178.0, 146.0)       ## the crater's centre (xz): flat salt between the hills and the salt track
+const C := Vector2(267.0, 202.5)       ## the crater's centre (xz): flat salt between the hills and the salt track
 const FLOOR_R := 8.0                   ## the glass floor
 const RIM_R := 12.5                    ## the crest (varies round the ring)
 const RIM_H := 2.1
@@ -68,7 +68,7 @@ func _run(root: Node) -> void:
 	host.name = "StarCrater"
 	root.add_child(host)
 	WorldLanes.register_terrace("star_crater", C, 14.0, g0)
-	WorldLanes.register_site("star_crater_ground", Rect2(144.0, 120.0, 58.0, 60.0), g0 + 0.05, g0 + 0.05)
+	WorldLanes.register_site("star_crater_ground", Rect2(233.0, 176.5, 58.0, 60.0), g0 + 0.05, g0 + 0.05)
 	_stand_ins(root)
 	await root.get_tree().physics_frame
 	var glass := _glass()

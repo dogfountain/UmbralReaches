@@ -22,7 +22,7 @@ extends RefCounted
 
 const O := Endgame.O2
 const Pit := preload("res://core/world/realm/rift/pit.gd")
-const RECT := Rect2(236.0, -156.0, 134.0, 164.0)       ## x 236..370, z -156..8 (the Anchorholds' cells keep out of it)
+const RECT := Rect2(Vector2(-74.0, -156.0) + O, Vector2(134.0, 164.0))       ## x 236..370, z -156..8 (the Anchorholds' cells keep out of it)
 const NX := 135
 const NZ := 165
 const LIP := Rect2(Vector2(-24.0, -121.0) + O, Vector2(48.0, 109.0))   ## the chasm's lip (O.x +-24, z -121..-12)
