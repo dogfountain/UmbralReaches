@@ -13,7 +13,7 @@ const QUESTS := {
 		"offer": true, "avail": "qd:spire_coal,q:founders_peal",
 		"text": "Seven is what the Order let her hang. She cast an eighth for the country they shut out, the Marches past the Lines, where nobody was to be called home. It stands at the Spire's foot, and the Spire's lamp was how the road found it. The lamp is lit. The man the Order left to keep that bell quiet is still keeping it. Nine winters. Go and ask him how.",
 		"steps": [
-			{"kind": "slay", "of": 1, "rares": ["lamp_shutter"], "at": Vector2(239.5, 26.0), "label": "The Shutter",
+			{"kind": "slay", "of": 1, "rares": ["lamp_shutter"], "at": Vector2(360.5, 12.5), "label": "The Shutter",
 				"text": "Put down the Shutter, who keeps the bell at the Spire's foot"},
 			{"kind": "find", "text": "Answer for the Shut-Out Bell at the Spire's foot"},
 			{"kind": "turnin", "who": "ardel", "text": "Tell Ardel what you did with the bell"},
@@ -27,7 +27,7 @@ const QUESTS := {
 		"offer": true, "avail": "q:founders_peal",         # the nearest bell asks for nothing first: one bell is the door's whole price
 		"text": "There's a bell in the Holds the Rooted never asked for. The Founder hung it in our oak anyway, to call the kin home at dusk. Something rings it at night now. With its hands. Put it down. Then decide what the bell's for.",
 		"steps": [
-			{"kind": "slay", "of": 1, "rares": ["kin_caller"], "at": Vector2(-169.0, 20.0), "label": "The Kin-Caller",
+			{"kind": "slay", "of": 1, "rares": ["kin_caller"], "at": Vector2(-254.0, 9.0), "label": "The Kin-Caller",
 				"text": "Put down the Kin-Caller, who rings the Kin Bell"},
 			{"kind": "find", "text": "Answer for the Kin Bell under the oak"},
 			{"kind": "turnin", "who": "ruan", "text": "Tell Gammer Ruan what you did with the bell"},
@@ -41,7 +41,7 @@ const QUESTS := {
 		"offer": true, "avail": "qd:quarry_chisel,q:founders_peal",
 		"text": "The cutters worked to a bell. Start, stop, eat, stop. It still hangs from the quarry crane, and the one who rings it rings start. Always start. They're still cutting. Make him stop.",
 		"steps": [
-			{"kind": "slay", "of": 1, "rares": ["bell_hewer"], "at": Vector2(-120.0, -118.0), "label": "The Bell-Hewer",
+			{"kind": "slay", "of": 1, "rares": ["bell_hewer"], "at": Vector2(-183.5, -186.5), "label": "The Bell-Hewer",
 				"text": "Put down the Bell-Hewer at the quarry crane"},
 			{"kind": "find", "text": "Answer for the Mason's Bell on the crane"},
 			{"kind": "turnin", "who": "jory", "text": "Tell Jory Quell what you did with the bell"},
@@ -55,7 +55,7 @@ const QUESTS := {
 		"offer": true, "avail": "qd:moor_hennet,q:founders_peal",
 		"text": "The fog bell on the moor. Rung in the murk so pilgrims would walk to it and not into the bog. Nobody's rung it in nine winters, and still they walk to it. Something waits for them there.",
 		"steps": [
-			{"kind": "slay", "of": 1, "rares": ["fog_shepherd"], "at": Vector2(146.0, -28.0), "label": "The Fog-Shepherd",
+			{"kind": "slay", "of": 1, "rares": ["fog_shepherd"], "at": Vector2(217.0, -56.5), "label": "The Fog-Shepherd",
 				"text": "Put down the Fog-Shepherd at the fog bell"},
 			{"kind": "find", "text": "Answer for the Wayfarer's Bell on its post"},
 			{"kind": "turnin", "who": "ysolt", "text": "Tell Ysolt what you did with the bell"},
@@ -69,7 +69,7 @@ const QUESTS := {
 		"offer": true, "avail": "qd:founder_peal,q:founders_peal",
 		"text": "Her own bell. The tenor. She cast it last and best and never hung it: it stood in the pits waiting for the Stair to be finished. It wasn't. Something crawled into it out of the slag to keep warm.",
 		"steps": [
-			{"kind": "slay", "of": 1, "rares": ["slag_born"], "at": Vector2(140.0, -90.0), "label": "The Slag-Born",
+			{"kind": "slay", "of": 1, "rares": ["slag_born"], "at": Vector2(206.0, -151.5), "label": "The Slag-Born",
 				"text": "Put down the Slag-Born curled in the Founder's tenor"},
 			{"kind": "find", "text": "Answer for the Tenor in the casting pit"},
 			{"kind": "turnin", "who": "elspeth", "text": "Tell Elspeth Fane what you did with the Tenor"},
@@ -83,7 +83,7 @@ const QUESTS := {
 		"offer": true, "avail": "qd:orchard_pippin,q:founders_peal",
 		"text": "The brothers rang the harvest in. The bell hung in the press-house yard and it's still there, under ash, and something grubs round it as if it were a root. Dig it out.",
 		"steps": [
-			{"kind": "slay", "of": 1, "rares": ["ash_sower"], "at": Vector2(-98.0, 128.0), "label": "The Ash-Sower",
+			{"kind": "slay", "of": 1, "rares": ["ash_sower"], "at": Vector2(-141.0, 172.5), "label": "The Ash-Sower",
 				"text": "Put down the Ash-Sower in the press-house yard"},
 			{"kind": "find", "text": "Answer for the Harvest Bell under the ash"},
 			{"kind": "turnin", "who": "linnet", "text": "Tell Linnet what you did with the bell"},
@@ -97,7 +97,7 @@ const QUESTS := {
 		"offer": true, "avail": "qd:abbot_names,q:founders_peal",
 		"text": "One stroke for each soul gone up. The Abbot had it rung day and night till the rope wore through. They've made a new rope. Out of what, I'd rather you saw than I said.",
 		"steps": [
-			{"kind": "slay", "of": 1, "rares": ["passing_ringer"], "at": Vector2(-4.0, 128.0), "label": "The Passing-Ringer",
+			{"kind": "slay", "of": 1, "rares": ["passing_ringer"], "at": Vector2(-41.0, 187.0), "label": "The Passing-Ringer",
 				"text": "Put down the Passing-Ringer in the Waiting Field"},
 			{"kind": "find", "text": "Answer for the Passing Bell and its rope"},
 			{"kind": "turnin", "who": "agathe", "text": "Tell Sister Agathe what you did with the bell"},
@@ -111,7 +111,7 @@ const QUESTS := {
 		"offer": true, "avail": "qd:mere_ferryman,q:founders_peal",
 		"text": "On the far bank there's a post and a bell: ring it and the ferry comes. Corvin's bell. Somebody's been ringing it from the water side. I don't go.",
 		"steps": [
-			{"kind": "slay", "of": 1, "rares": ["fare_caller"], "at": Vector2(132.0, 108.0), "label": "The Fare-Caller",
+			{"kind": "slay", "of": 1, "rares": ["fare_caller"], "at": Vector2(198.0, 153.5), "label": "The Fare-Caller",
 				"text": "Put down the Fare-Caller by the ferry post"},
 			{"kind": "find", "text": "Answer for the Ferry Bell on its post"},
 			{"kind": "turnin", "who": "cadoc", "text": "Tell Cadoc what you did with the bell"},
@@ -125,20 +125,20 @@ const QUESTS := {
 
 ## The bell pickups (each opens the bell's conversation, dialogue_db.gd: ring it here, or carry the tongue).
 const PICKUPS := {
-	"bell_spire": {"quest": "bell_spire", "step": 1, "near": Vector2(239.5, 26.0), "kind": "bell", "name": "the Shut-Out Bell", "verb": "Stand at", "conv": "bell_spire",
+	"bell_spire": {"quest": "bell_spire", "step": 1, "near": Vector2(360.5, 12.5), "kind": "bell", "name": "the Shut-Out Bell", "verb": "Stand at", "conv": "bell_spire",
 		"say": "A bell hung low on a black oak post at the Spire's foot, where a lamp-trimmer could ring it from the door. The tongue was wrapped in lamp-wick and sealed with wax, so no one would ring it by accident. The wax is broken. Round the shoulder, in a small hand: FOR WHOEVER IS OUTSIDE."},
-	"bell_holds": {"quest": "bell_holds", "step": 1, "near": Vector2(-169.0, 20.0), "kind": "bell", "name": "the Kin Bell", "verb": "Stand at", "conv": "bell_holds",
+	"bell_holds": {"quest": "bell_holds", "step": 1, "near": Vector2(-254.0, 9.0), "kind": "bell", "name": "the Kin Bell", "verb": "Stand at", "conv": "bell_holds",
 		"say": "A small bronze bell hung in the oak's fork on a rope of plaited bark. The Rooted carved their knot into the wood above it, to say they hadn't asked for it and would keep it anyway."},
-	"bell_quarry": {"quest": "bell_quarry", "step": 1, "near": Vector2(-120.0, -118.0), "kind": "bell", "name": "the Mason's Bell", "verb": "Stand at", "conv": "bell_quarry",
+	"bell_quarry": {"quest": "bell_quarry", "step": 1, "near": Vector2(-183.5, -186.5), "kind": "bell", "name": "the Mason's Bell", "verb": "Stand at", "conv": "bell_quarry",
 		"say": "A plain iron bell slung from the quarry crane's arm, its rope tied off at the stop stroke and cut through above the knot. Under it, every cutter's mark in the quarry, chiselled into one block."},
-	"bell_moor": {"quest": "bell_moor", "step": 1, "near": Vector2(146.0, -28.0), "kind": "bell", "name": "the Wayfarer's Bell", "verb": "Stand at", "conv": "bell_moor",
+	"bell_moor": {"quest": "bell_moor", "step": 1, "near": Vector2(217.0, -56.5), "kind": "bell", "name": "the Wayfarer's Bell", "verb": "Stand at", "conv": "bell_moor",
 		"say": "The fog bell on its post, green with weather. The ground round it is worn to stone by people who walked here in the murk and stood, and waited, for it to ring."},
-	"bell_foundry": {"quest": "bell_foundry", "step": 1, "near": Vector2(140.0, -90.0), "kind": "bell", "name": "the Tenor", "verb": "Stand at", "conv": "bell_foundry",
+	"bell_foundry": {"quest": "bell_foundry", "step": 1, "near": Vector2(206.0, -151.5), "kind": "bell", "name": "the Tenor", "verb": "Stand at", "conv": "bell_foundry",
 		"say": "The Founder's tenor, standing mouth-down in the casting pit as she left it. Her mark on the shoulder: a hand, open. Your palm fits it."},
-	"bell_orchard": {"quest": "bell_orchard", "step": 1, "near": Vector2(-98.0, 128.0), "kind": "bell", "name": "the Harvest Bell", "verb": "Stand at", "conv": "bell_orchard",
+	"bell_orchard": {"quest": "bell_orchard", "step": 1, "near": Vector2(-141.0, 172.5), "kind": "bell", "name": "the Harvest Bell", "verb": "Stand at", "conv": "bell_orchard",
 		"say": "The harvest bell, dug half out of the ash, an apple branch cast round its waist in bronze. One bronze apple has been worn bright by thumbs."},
-	"bell_necropolis": {"quest": "bell_necropolis", "step": 1, "near": Vector2(-4.0, 128.0), "kind": "bell", "name": "the Passing Bell", "verb": "Stand at", "conv": "bell_necropolis",
+	"bell_necropolis": {"quest": "bell_necropolis", "step": 1, "near": Vector2(-41.0, 187.0), "kind": "bell", "name": "the Passing Bell", "verb": "Stand at", "conv": "bell_necropolis",
 		"say": "The Passing Bell on its frame, the new rope coiled at its foot. The rope is braided hair. Grey, brown, a child's yellow."},
-	"bell_mere": {"quest": "bell_mere", "step": 1, "near": Vector2(132.0, 108.0), "kind": "bell", "name": "the Ferry Bell", "verb": "Stand at", "conv": "bell_mere",
+	"bell_mere": {"quest": "bell_mere", "step": 1, "near": Vector2(198.0, 153.5), "kind": "bell", "name": "the Ferry Bell", "verb": "Stand at", "conv": "bell_mere",
 		"say": "Corvin's ferry bell on its post at the water's edge, the bronze furred with weed below the line the mere rose to. CALL AND WAIT, cut in the post."},
 }

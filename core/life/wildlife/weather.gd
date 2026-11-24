@@ -55,12 +55,12 @@ const OFF_BEGIN_RAIN := -18.0
 const OFF_VOL_MIST := 0.004
 const OFF_VOL_RAIN := 0.002
 const OFF_AMBIENT_FLASH := 0.32
-const MIST_REGIONS := [Rect2(42, -78, 66, 110), Rect2(-108, -68, 76, 110), Rect2(-100, 48, 200, 26),
+const MIST_REGIONS := [Rect2(63.0, -133.5, 99.0, 165.0), Rect2(-151.0, -96.5, 76, 110), Rect2(-100.0, 48.0, 200, 26),
 	# r34 flora: the new low ground: Corvin's Mere, the Waiting Field, the Cinder Orchard (ash haze),
 	# the Lanternless Moor's hollows, the west wood round the Rooted Holds
-	Rect2(64, 90, 86, 62), Rect2(-44, 98, 86, 58), Rect2(-150, 90, 82, 62), Rect2(124, -66, 31, 106), Rect2(-150, -40, 40, 80),
+	Rect2(96.0, 118.5, 129.0, 93.0), Rect2(-81.0, 157.0, 86, 58), Rect2(-225.0, 118.5, 123.0, 93.0), Rect2(186.0, -115.5, 46.5, 159.0), Rect2(-193.0, -68.5, 40, 80),
 	# the Sorrow's valley, Stillwater, the Fallen Hierarch's moss valley, the White Pans (thin), the siege lines, the downs' hollows
-	Rect2(-240, -56, 60, 170), Rect2(176, -36, 60, 80), Rect2(-250, -130, 80, 60), Rect2(170, 120, 80, 110), Rect2(-250, 120, 90, 110), Rect2(-150, 185, 300, 50)]
+	Rect2(-360.0, -100.5, 90.0, 255.0), Rect2(264.0, -70.5, 90.0, 120.0), Rect2(-375.0, -211.5, 120.0, 90.0), Rect2(255.0, 163.5, 120.0, 165.0), Rect2(-353.0, 177.5, 90, 110), Rect2(-187.0, 244.0, 300, 50)]
 const MIST_BANKS := [4, 3, 3, 3, 2, 2, 2, 2, 3, 3, 2, 1, 2, 2]
 const OLD_MIST := 8                 ## the first eight regions draw from the weather's own stream as ever; the Marches' from another
 const SOUND_MS := 343.0          ## the speed of sound, m/s

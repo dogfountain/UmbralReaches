@@ -12,10 +12,10 @@ const Pilot := preload("res://core/world/realm/scale_pilot.gd")
 ## moves with what it stands at (Pilot.xz); PILOT_NODES are the ones set by hand (doorsteps clear of the longer
 ## flights of steps, the smith at his anvil, the lanes to the two cottages, which stand behind the street now).
 const PILOT_NODES := {
-	"wf_cot_a": Vector2(-199.0, 85.6), "wf_br_ee": Vector2(-191.0, 66.2),
-	"wf_mill_foot": Vector2(-229.5, 64.4), "wf_stall": Vector2(-185.5, 69.6), "wf_stable_road": Vector2(-191.5, 89.5),
-	"wf_anvil": Vector2(-174.1, 73.35), "wf_hearth": Vector2(-178.3, 72.5),
-	"wf_cot_b_pre": Vector2(-166.0, 70.2), "wf_cot_b_lane": Vector2(-166.3, 83.0), "wf_cot_b": Vector2(-169.5, 83.2),
+	"wf_cot_a": Vector2(-297.0, 106.1), "wf_br_ee": Vector2(-289.0, 86.7),
+	"wf_mill_foot": Vector2(-327.5, 84.9), "wf_stall": Vector2(-283.5, 90.1), "wf_stable_road": Vector2(-289.5, 110.0),
+	"wf_anvil": Vector2(-272.1, 93.85), "wf_hearth": Vector2(-276.3, 93.0),
+	"wf_cot_b_pre": Vector2(-264.0, 90.7), "wf_cot_b_lane": Vector2(-264.3, 103.5), "wf_cot_b": Vector2(-267.5, 103.7),
 }
 
 
@@ -55,17 +55,17 @@ static func cast() -> Dictionary:
 
 ## xz of every walk node (world metres). The nav drops or nudges what the built town stands on.
 const NODES := {
-	"wf_inn_door": Vector2(-186.0, 62.6), "wf_inn_in": Vector2(-186.0, 58.8), "wf_inn_hearth": Vector2(-181.5, 55.6),
-	"wf_road_a": Vector2(-186.0, 64.8), "wf_road_b": Vector2(-177.0, 64.8), "wf_cot_a": Vector2(-165.0, 63.2),
-	"wf_br_e": Vector2(-194.4, 65.6), "wf_br_ee": Vector2(-191.0, 66.0), "wf_br_m": Vector2(-208.0, 65.6), "wf_br_w": Vector2(-221.6, 65.6),
-	"wf_watch_road": Vector2(-225.0, 65.6), "wf_watch": Vector2(-228.0, 67.6),
-	"wf_mill_foot": Vector2(-227.2, 64.2), "wf_mill_road": Vector2(-223.6, 63.0), "wf_mill_door": Vector2(-221.5, 62.7),
-	"wf_sq_n": Vector2(-194.8, 69.8), "wf_fire_n": Vector2(-196.0, 71.4), "wf_fire_nw": Vector2(-198.8, 71.2), "wf_fire_w": Vector2(-199.6, 74.6),
-	"wf_fire_sw1": Vector2(-201.8, 75.4), "wf_fire_sw2": Vector2(-201.8, 77.6), "wf_fire_s": Vector2(-195.6, 77.4), "wf_fire_e": Vector2(-192.8, 74.4),
-	"wf_well": Vector2(-191.0, 76.2), "wf_stall": Vector2(-185.0, 70.6),
-	"wf_smith_front": Vector2(-174.0, 70.4), "wf_anvil": Vector2(-173.4, 72.4), "wf_hearth": Vector2(-176.2, 72.0),
-	"wf_cot_b_pre": Vector2(-160.0, 69.0), "wf_cot_b": Vector2(-158.0, 70.4),
-	"wf_stable_road": Vector2(-190.0, 84.0), "wf_stable": Vector2(-190.0, 90.2), "wf_stable_in": Vector2(-195.4, 90.2),
+	"wf_inn_door": Vector2(-284.0, 83.1), "wf_inn_in": Vector2(-284.0, 79.3), "wf_inn_hearth": Vector2(-279.5, 76.1),
+	"wf_road_a": Vector2(-284.0, 85.3), "wf_road_b": Vector2(-275.0, 85.3), "wf_cot_a": Vector2(-263.0, 83.7),
+	"wf_br_e": Vector2(-292.4, 86.1), "wf_br_ee": Vector2(-289.0, 86.5), "wf_br_m": Vector2(-306.0, 86.1), "wf_br_w": Vector2(-319.6, 86.1),
+	"wf_watch_road": Vector2(-323.0, 86.1), "wf_watch": Vector2(-326.0, 88.1),
+	"wf_mill_foot": Vector2(-325.2, 84.7), "wf_mill_road": Vector2(-321.6, 83.5), "wf_mill_door": Vector2(-319.5, 83.2),
+	"wf_sq_n": Vector2(-292.8, 90.3), "wf_fire_n": Vector2(-294.0, 91.9), "wf_fire_nw": Vector2(-296.8, 91.7), "wf_fire_w": Vector2(-297.6, 95.1),
+	"wf_fire_sw1": Vector2(-299.8, 95.9), "wf_fire_sw2": Vector2(-299.8, 98.1), "wf_fire_s": Vector2(-293.6, 97.9), "wf_fire_e": Vector2(-290.8, 94.9),
+	"wf_well": Vector2(-289.0, 96.7), "wf_stall": Vector2(-283.0, 91.1),
+	"wf_smith_front": Vector2(-272.0, 90.9), "wf_anvil": Vector2(-271.4, 92.9), "wf_hearth": Vector2(-274.2, 92.5),
+	"wf_cot_b_pre": Vector2(-258.0, 89.5), "wf_cot_b": Vector2(-256.0, 90.9),
+	"wf_stable_road": Vector2(-288.0, 104.5), "wf_stable": Vector2(-288.0, 110.7), "wf_stable_in": Vector2(-293.4, 110.7),
 }
 
 const EDGES := [
@@ -89,11 +89,11 @@ const CAST := {
 		"schedule": {"dusk": "keep", "work": "keep", "midnight": "hearth", "late": "keep"},
 		"routines": {
 			"keep": [
-				{"act": "idle", "at": "wf_inn_door", "face": Vector2(-186.0, 72.0), "t": [8.0, 12.0]},
-				{"act": "look_up", "at": "wf_road_a", "face": Vector2(-208.0, 40.0), "t": [5.0, 8.0]},
+				{"act": "idle", "at": "wf_inn_door", "face": Vector2(-284.0, 92.5), "t": [8.0, 12.0]},
+				{"act": "look_up", "at": "wf_road_a", "face": Vector2(-306.0, 60.5), "t": [5.0, 8.0]},
 				{"hide": "wf_inn_in", "t": [16.0, 24.0]},
 			],
-			"hearth": [{"act": "warm", "at": "wf_inn_hearth", "face": Vector2(-180.0, 55.0), "t": [20.0, 30.0]}, {"hide": "wf_inn_in", "t": [20.0, 30.0]}],
+			"hearth": [{"act": "warm", "at": "wf_inn_hearth", "face": Vector2(-278.0, 75.5), "t": [20.0, 30.0]}, {"hide": "wf_inn_in", "t": [20.0, 30.0]}],
 		}},
 	"osk": {"name": "Osk", "title": "Osk, the weir's miller", "when": "", "camp": "outpost",
 		"rig": {"seed": 6202, "sex": "m", "age": "adult", "garment": "shirt", "apron": "linen", "hat": "cap", "hair": "short", "beard": "short", "girth": 1.2,
@@ -103,10 +103,10 @@ const CAST := {
 		"schedule": {"dusk": "mill", "work": "mill", "midnight": "mill", "late": "mill"},
 		"routines": {
 			"mill": [
-				{"act": "lean", "at": "wf_mill_door", "face": Vector2(-221.5, 54.0), "t": [8.0, 12.0]},
-				{"act": "look_up", "at": "wf_mill_road", "face": Vector2(-206.0, 30.0), "t": [5.0, 8.0]},
+				{"act": "lean", "at": "wf_mill_door", "face": Vector2(-319.5, 74.5), "t": [8.0, 12.0]},
+				{"act": "look_up", "at": "wf_mill_road", "face": Vector2(-304.0, 50.5), "t": [5.0, 8.0]},
 				{"hide": "wf_mill_door", "t": [20.0, 30.0]},
-				{"act": "idle", "at": "wf_mill_road", "face": Vector2(-206.0, 66.0), "t": [6.0, 9.0]},
+				{"act": "idle", "at": "wf_mill_road", "face": Vector2(-304.0, 86.5), "t": [6.0, 9.0]},
 			],
 		}},
 	"bryn": {"name": "Bryn", "title": "Bryn Gale, Weirford's smith", "when": "", "camp": "outpost",
@@ -117,14 +117,14 @@ const CAST := {
 		"schedule": {"dusk": "forge", "work": "forge", "midnight": "rest", "late": "forge"},
 		"routines": {
 			"forge": [
-				{"act": "heat", "at": "wf_hearth", "face": Vector2(-176.2, 73.4), "t": [5.0, 7.0]},
-				{"act": "hammer", "at": "wf_anvil", "face": Vector2(-173.4, 73.9), "t": [9.0, 14.0]},
-				{"act": "heat", "at": "wf_hearth", "face": Vector2(-176.2, 73.4), "t": [3.0, 5.0]},
-				{"act": "hammer", "at": "wf_anvil", "face": Vector2(-173.4, 73.9), "t": [8.0, 12.0]},
+				{"act": "heat", "at": "wf_hearth", "face": Vector2(-274.2, 93.9), "t": [5.0, 7.0]},
+				{"act": "hammer", "at": "wf_anvil", "face": Vector2(-271.4, 94.4), "t": [9.0, 14.0]},
+				{"act": "heat", "at": "wf_hearth", "face": Vector2(-274.2, 93.9), "t": [3.0, 5.0]},
+				{"act": "hammer", "at": "wf_anvil", "face": Vector2(-271.4, 94.4), "t": [8.0, 12.0]},
 			],
 			"rest": [
-				{"act": "warm", "at": "wf_fire_n", "face": Vector2(-196.0, 74.0), "t": [12.0, 18.0]},
-				{"act": "idle", "at": "wf_smith_front", "face": Vector2(-176.0, 64.0), "t": [6.0, 9.0]},
+				{"act": "warm", "at": "wf_fire_n", "face": Vector2(-294.0, 94.5), "t": [12.0, 18.0]},
+				{"act": "idle", "at": "wf_smith_front", "face": Vector2(-274.0, 84.5), "t": [6.0, 9.0]},
 			],
 		}},
 	"cassel": {"name": "Cassel", "title": "Captain Cassel of the Weirford Watch", "when": "", "camp": "outpost",
@@ -135,12 +135,12 @@ const CAST := {
 		"schedule": {"dusk": "post", "work": "round", "midnight": "post", "late": "round"},
 		"routines": {
 			"post": [
-				{"act": "idle", "at": "wf_watch", "face": Vector2(-240.0, 66.0), "t": [10.0, 14.0]},
-				{"act": "look_up", "at": "wf_watch", "face": Vector2(-248.0, 54.0), "t": [5.0, 8.0]},
+				{"act": "idle", "at": "wf_watch", "face": Vector2(-338.0, 86.5), "t": [10.0, 14.0]},
+				{"act": "look_up", "at": "wf_watch", "face": Vector2(-346.0, 74.5), "t": [5.0, 8.0]},
 			],
 			"round": [
-				{"go": "wf_watch_road"}, {"act": "lean", "at": "wf_br_w", "face": Vector2(-206.0, 72.0), "t": [8.0, 12.0]},
-				{"go": "wf_br_m"}, {"act": "idle", "at": "wf_br_m", "face": Vector2(-208.0, 40.0), "t": [6.0, 9.0]}, {"go": "wf_br_w"}, {"go": "wf_watch"},
+				{"go": "wf_watch_road"}, {"act": "lean", "at": "wf_br_w", "face": Vector2(-304.0, 92.5), "t": [8.0, 12.0]},
+				{"go": "wf_br_m"}, {"act": "idle", "at": "wf_br_m", "face": Vector2(-306.0, 60.5), "t": [6.0, 9.0]}, {"go": "wf_br_w"}, {"go": "wf_watch"},
 			],
 		}},
 	"ennis": {"name": "Ennis", "title": "Sister Ennis, who keeps the bridge", "when": "", "camp": "outpost",
@@ -151,10 +151,10 @@ const CAST := {
 		"schedule": {"dusk": "vigil", "work": "vigil", "midnight": "hearth", "late": "vigil"},
 		"routines": {
 			"vigil": [
-				{"act": "kneel", "at": "wf_br_m", "face": Vector2(-208.0, 40.0), "t": [25.0, 40.0]},
-				{"act": "look_up", "at": "wf_br_m", "face": Vector2(-208.0, 100.0), "t": [6.0, 9.0]},
+				{"act": "kneel", "at": "wf_br_m", "face": Vector2(-306.0, 60.5), "t": [25.0, 40.0]},
+				{"act": "look_up", "at": "wf_br_m", "face": Vector2(-306.0, 120.5), "t": [6.0, 9.0]},
 			],
-			"hearth": [{"go": "wf_br_e"}, {"act": "warm", "at": "wf_fire_w", "face": Vector2(-196.0, 74.0), "t": [20.0, 30.0]}, {"go": "wf_br_m"}],
+			"hearth": [{"go": "wf_br_e"}, {"act": "warm", "at": "wf_fire_w", "face": Vector2(-294.0, 94.5), "t": [20.0, 30.0]}, {"go": "wf_br_m"}],
 		}},
 	"wren": {"name": "Sedge", "title": "Sedge, the miller's girl", "when": "", "camp": "outpost",
 		"rig": {"seed": 6606, "sex": "f", "age": "child", "garment": "dress", "apron": "linen", "hair": "braids", "r": "chalk",
@@ -164,12 +164,12 @@ const CAST := {
 		"schedule": {"dusk": "play", "work": "play", "midnight": "fire", "late": "play"},
 		"routines": {
 			"play": [
-				{"act": "chalk", "at": "wf_sq_n", "face": Vector2(-194.8, 71.0), "t": [6.0, 9.0]},
-				{"act": "idle", "at": "wf_well", "face": Vector2(-191.0, 78.0), "t": [6.0, 9.0]},
-				{"act": "watch", "at": "wf_smith_front", "face": Vector2(-173.4, 73.9), "t": [10.0, 14.0]},
-				{"act": "chalk", "at": "wf_br_e", "face": Vector2(-192.4, 66.4), "t": [6.0, 9.0]},
+				{"act": "chalk", "at": "wf_sq_n", "face": Vector2(-292.8, 91.5), "t": [6.0, 9.0]},
+				{"act": "idle", "at": "wf_well", "face": Vector2(-289.0, 98.5), "t": [6.0, 9.0]},
+				{"act": "watch", "at": "wf_smith_front", "face": Vector2(-271.4, 94.4), "t": [10.0, 14.0]},
+				{"act": "chalk", "at": "wf_br_e", "face": Vector2(-290.4, 86.9), "t": [6.0, 9.0]},
 			],
-			"fire": [{"act": "warm", "at": "wf_fire_s", "face": Vector2(-196.0, 74.0), "t": [30.0, 45.0]}],
+			"fire": [{"act": "warm", "at": "wf_fire_s", "face": Vector2(-294.0, 94.5), "t": [30.0, 45.0]}],
 		}},
 	"tolliver": {"name": "Tolliver", "title": "Old Tolliver, the Marches' engineer", "when": "", "camp": "outpost",
 		"rig": {"seed": 6707, "sex": "m", "age": "old", "garment": "coat", "hat": "brim", "hair": "wild", "beard": "long", "r": "staff", "girth": 0.94,
@@ -179,11 +179,11 @@ const CAST := {
 		"schedule": {"dusk": "tinker", "work": "tinker", "midnight": "fire", "late": "tinker"},
 		"routines": {
 			"tinker": [
-				{"act": "read", "at": "wf_stall", "face": Vector2(-185.0, 72.8), "t": [8.0, 12.0]},
-				{"act": "look_up", "at": "wf_stall", "face": Vector2(-172.0, 128.0), "t": [8.0, 12.0]},
-				{"act": "mourn", "at": "wf_stall", "face": Vector2(-206.0, 148.0), "t": [6.0, 9.0]},
+				{"act": "read", "at": "wf_stall", "face": Vector2(-283.0, 93.3), "t": [8.0, 12.0]},
+				{"act": "look_up", "at": "wf_stall", "face": Vector2(-275.0, 185.5), "t": [8.0, 12.0]},
+				{"act": "mourn", "at": "wf_stall", "face": Vector2(-309.0, 205.5), "t": [6.0, 9.0]},
 			],
-			"fire": [{"go": "wf_fire_n"}, {"act": "warm", "at": "wf_fire_n", "face": Vector2(-196.0, 74.0), "t": [20.0, 30.0]}, {"go": "wf_stall"}],
+			"fire": [{"go": "wf_fire_n"}, {"act": "warm", "at": "wf_fire_n", "face": Vector2(-294.0, 94.5), "t": [20.0, 30.0]}, {"go": "wf_stall"}],
 		}},
 	"gwyn": {"name": "Gwyn", "title": "Gwyn, the ostler", "when": "", "camp": "outpost",
 		"rig": {"seed": 6808, "sex": "f", "age": "teen", "garment": "shirt", "apron": "leather", "hat": "cap", "hair": "braids", "r": "crook", "girth": 1.0,
@@ -193,10 +193,10 @@ const CAST := {
 		"schedule": {"dusk": "stable", "work": "stable", "midnight": "stable", "late": "stable"},
 		"routines": {
 			"stable": [
-				{"act": "tend", "at": "wf_stable", "face": Vector2(-189.0, 92.0), "t": [8.0, 12.0]},
-				{"act": "idle", "at": "wf_stable_in", "face": Vector2(-198.0, 96.0), "t": [6.0, 9.0]},
-				{"act": "lean", "at": "wf_stable", "face": Vector2(-186.0, 92.0), "t": [6.0, 9.0]},
-				{"go": "wf_stable_road"}, {"act": "look_up", "at": "wf_stable_road", "face": Vector2(-196.0, 74.0), "t": [5.0, 8.0]}, {"go": "wf_stable"},
+				{"act": "tend", "at": "wf_stable", "face": Vector2(-287.0, 112.5), "t": [8.0, 12.0]},
+				{"act": "idle", "at": "wf_stable_in", "face": Vector2(-296.0, 116.5), "t": [6.0, 9.0]},
+				{"act": "lean", "at": "wf_stable", "face": Vector2(-284.0, 112.5), "t": [6.0, 9.0]},
+				{"go": "wf_stable_road"}, {"act": "look_up", "at": "wf_stable_road", "face": Vector2(-294.0, 94.5), "t": [5.0, 8.0]}, {"go": "wf_stable"},
 			],
 		}},
 }

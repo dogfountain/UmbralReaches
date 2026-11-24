@@ -15,76 +15,76 @@ const SecretsKit := preload("res://core/life/secrets/kit.gd")
 
 ## Trodden ground (no grass, no flowers): [x, z, radius] — the yards, the green, the landing's bank, the doors.
 const TRODDEN := [
-	Vector3(-316.0, 300.0, 5.5), Vector3(-313.0, 288.0, 3.5), Vector3(-313.5, 274.0, 3.5), Vector3(-313.0, 257.4, 3.5),
-	Vector3(-322.0, 279.0, 4.0), Vector3(-312.0, 305.0, 3.0),
-	Vector3(-146.0, 294.0, 6.0), Vector3(-176.0, 294.5, 6.0), Vector3(-170.0, 303.0, 4.5), Vector3(-138.0, 297.0, 4.0),
-	Vector3(-130.0, 313.0, 3.5), Vector3(-188.0, 296.0, 4.0), Vector3(-190.0, 321.0, 5.0),
-	Vector3(318.0, 55.0, 7.0), Vector3(326.0, 52.0, 6.0), Vector3(335.0, 52.0, 5.0), Vector3(310.0, 64.0, 6.0),
-	Vector3(326.0, 64.0, 6.0), Vector3(342.0, 63.0, 6.0), Vector3(348.0, 52.0, 4.0), Vector3(311.0, 69.0, 5.0),
-	Vector3(338.0, 69.0, 4.5), Vector3(304.0, 44.0, 3.5), Vector3(325.0, 72.0, 4.0), Vector3(300.0, 69.5, 5.0),
-	Vector3(322.0, 58.0, 10.0), Vector3(312.0, 60.0, 8.0), Vector3(334.0, 58.0, 8.0), Vector3(346.0, 62.0, 7.0),
-	Vector3(304.0, 68.0, 6.0), Vector3(316.0, 70.0, 6.0), Vector3(350.0, 56.0, 4.0),
-	Vector3(-178.0, 298.0, 7.0), Vector3(-160.0, 296.0, 6.0), Vector3(-144.0, 292.0, 7.0),
+	Vector3(-474.0, 434.5, 5.5), Vector3(-471.0, 422.5, 3.5), Vector3(-471.5, 408.5, 3.5), Vector3(-471.0, 391.9, 3.5),
+	Vector3(-480.0, 413.5, 4.0), Vector3(-470.0, 439.5, 3.0),
+	Vector3(-219.0, 423.5, 6.0), Vector3(-249.0, 424.0, 6.0), Vector3(-243.0, 432.5, 4.5), Vector3(-211.0, 426.5, 4.0),
+	Vector3(-203.0, 442.5, 3.5), Vector3(-261.0, 425.5, 4.0), Vector3(-263.0, 450.5, 5.0),
+	Vector3(477.25, 66.25, 7.0), Vector3(485.25, 63.25, 6.0), Vector3(494.25, 63.25, 5.0), Vector3(469.25, 75.25, 6.0),
+	Vector3(485.25, 75.25, 6.0), Vector3(501.25, 74.25, 6.0), Vector3(507.25, 63.25, 4.0), Vector3(470.25, 80.25, 5.0),
+	Vector3(497.25, 80.25, 4.5), Vector3(463.25, 55.25, 3.5), Vector3(484.25, 83.25, 4.0), Vector3(459.25, 80.75, 5.0),
+	Vector3(481.25, 69.25, 10.0), Vector3(471.25, 71.25, 8.0), Vector3(493.25, 69.25, 8.0), Vector3(505.25, 73.25, 7.0),
+	Vector3(463.25, 79.25, 6.0), Vector3(475.25, 81.25, 6.0), Vector3(509.25, 67.25, 4.0),
+	Vector3(-251.0, 427.5, 7.0), Vector3(-233.0, 425.5, 6.0), Vector3(-217.0, 421.5, 7.0),
 ]
 
 ## [town, prop file, x, z, yaw]
 const CLUTTER := [
 	# Reedholm: on the bank by the landing and the smokehouse (the decks carry their own baskets and nets)
-	["reedholm", "barrel", -318.4, 304.8, 0.3], ["reedholm", "barrel", -317.6, 305.8, 1.2], ["reedholm", "crate", -319.0, 306.0, 0.4],
-	["reedholm", "firewood", -327.8, 283.6, 0.0], ["reedholm", "firewood", -322.8, 275.4, 1.57], ["reedholm", "sack", -323.4, 282.4, 0.2],
-	["reedholm", "bench", -314.4, 304.8, 1.4], ["reedholm", "crate", -326.0, 264.6, 0.9], ["reedholm", "barrel", -324.4, 263.8, 0.1],
+	["reedholm", "barrel", -476.4, 439.3, 0.3], ["reedholm", "barrel", -475.6, 440.3, 1.2], ["reedholm", "crate", -477.0, 440.5, 0.4],
+	["reedholm", "firewood", -485.8, 418.1, 0.0], ["reedholm", "firewood", -480.8, 409.9, 1.57], ["reedholm", "sack", -481.4, 416.9, 0.2],
+	["reedholm", "bench", -472.4, 439.3, 1.4], ["reedholm", "crate", -484.0, 399.1, 0.9], ["reedholm", "barrel", -482.4, 398.3, 0.1],
 	# Fallowmere: by the barn's porch and the farmhouse door, on the green
-	["fallowmere", "barrel", -183.0, 292.4, 0.0], ["fallowmere", "barrel", -182.2, 293.6, 0.8], ["fallowmere", "sack", -172.0, 293.4, 0.4],
-	["fallowmere", "sack", -171.0, 294.2, 1.9], ["fallowmere", "crate", -173.6, 294.0, 0.2], ["fallowmere", "handcart", -165.4, 295.0, -0.5],
-	["fallowmere", "bench", -143.2, 289.8, 0.4], ["fallowmere", "firewood", -178.0, 320.4, 0.0], ["fallowmere", "trough", -183.0, 320.6, 1.57],
-	["fallowmere", "barrel", -166.0, 304.4, 0.2], ["fallowmere", "bench", -133.0, 293.4, 0.0], ["fallowmere", "firewood", -129.6, 286.4, 1.57],
+	["fallowmere", "barrel", -256.0, 421.9, 0.0], ["fallowmere", "barrel", -255.2, 423.1, 0.8], ["fallowmere", "sack", -245.0, 422.9, 0.4],
+	["fallowmere", "sack", -244.0, 423.7, 1.9], ["fallowmere", "crate", -246.6, 423.5, 0.2], ["fallowmere", "handcart", -238.4, 424.5, -0.5],
+	["fallowmere", "bench", -216.2, 419.3, 0.4], ["fallowmere", "firewood", -251.0, 449.9, 0.0], ["fallowmere", "trough", -256.0, 450.1, 1.57],
+	["fallowmere", "barrel", -239.0, 433.9, 0.2], ["fallowmere", "bench", -206.0, 422.9, 0.0], ["fallowmere", "firewood", -202.6, 415.9, 1.57],
 	# the barn's foot: a woodstack against its west end, sacks and crates at the east, a cart left by the winnowing door
-	["fallowmere", "firewood", -193.4, 285.6, 1.57], ["fallowmere", "firewood", -193.4, 281.0, 1.57], ["fallowmere", "sack", -162.8, 287.4, 0.7],
-	["fallowmere", "sack", -162.4, 288.6, 2.1], ["fallowmere", "crate", -162.6, 284.8, 0.3], ["fallowmere", "crate", -162.0, 283.6, 1.1],
-	["fallowmere", "handcart", -172.0, 274.8, 1.4], ["fallowmere", "barrel", -183.2, 276.4, 0.5], ["fallowmere", "trough", -190.6, 292.6, 0.0],
+	["fallowmere", "firewood", -266.4, 415.1, 1.57], ["fallowmere", "firewood", -266.4, 410.5, 1.57], ["fallowmere", "sack", -235.8, 416.9, 0.7],
+	["fallowmere", "sack", -235.4, 418.1, 2.1], ["fallowmere", "crate", -235.6, 414.3, 0.3], ["fallowmere", "crate", -235.0, 413.1, 1.1],
+	["fallowmere", "handcart", -245.0, 404.3, 1.4], ["fallowmere", "barrel", -256.2, 405.9, 0.5], ["fallowmere", "trough", -263.6, 422.1, 0.0],
 	# Reedholm's bank: creels and sacks by the walks' steps, a woodpile by the hall's walk
-	["reedholm", "sack", -316.8, 271.6, 0.4], ["reedholm", "barrel", -316.6, 276.6, 0.2], ["reedholm", "crate", -319.6, 288.4, 1.0],
-	["reedholm", "firewood", -322.8, 263.2, 0.0],
+	["reedholm", "sack", -474.8, 406.1, 0.4], ["reedholm", "barrel", -474.6, 411.1, 0.2], ["reedholm", "crate", -477.6, 422.9, 1.0],
+	["reedholm", "firewood", -480.8, 397.7, 0.0],
 	# Lastlight: the yard, the inn's front, the stable's mouth, the store's door
-	["lastlight", "barrel", 322.6, 48.6, 0.2], ["lastlight", "barrel", 321.6, 49.6, 1.1], ["lastlight", "crate", 337.0, 49.4, 0.4],
-	["lastlight", "crate", 338.2, 50.2, 1.2], ["lastlight", "bench", 315.4, 53.2, 0.5], ["lastlight", "bench", 320.4, 57.0, -0.4],
-	["lastlight", "trough", 327.2, 60.4, 0.0], ["lastlight", "sack", 304.4, 42.2, 0.3], ["lastlight", "sack", 304.0, 43.4, 1.4],
-	["lastlight", "crate", 299.4, 48.6, 0.0], ["lastlight", "handcart", 330.0, 70.6, 2.6], ["lastlight", "firewood", 344.4, 70.6, 0.0],
-	["lastlight", "barrel", 306.4, 70.2, 0.1], ["lastlight", "barrel", 319.8, 70.4, 0.9],
+	["lastlight", "barrel", 481.85, 59.85, 0.2], ["lastlight", "barrel", 480.85, 60.85, 1.1], ["lastlight", "crate", 496.25, 60.65, 0.4],
+	["lastlight", "crate", 497.45, 61.45, 1.2], ["lastlight", "bench", 474.65, 64.45, 0.5], ["lastlight", "bench", 479.65, 68.25, -0.4],
+	["lastlight", "trough", 486.45, 71.65, 0.0], ["lastlight", "sack", 463.65, 53.45, 0.3], ["lastlight", "sack", 463.25, 54.65, 1.4],
+	["lastlight", "crate", 458.65, 59.85, 0.0], ["lastlight", "handcart", 489.25, 81.85, 2.6], ["lastlight", "firewood", 503.65, 81.85, 0.0],
+	["lastlight", "barrel", 465.65, 81.45, 0.1], ["lastlight", "barrel", 479.05, 81.65, 0.9],
 ]
 
 ## A market stall where a town sells: [town, glb, x, z, yaw]
-const STALLS := [["reedholm", "market_stall_a", -311.4, 306.2, -2.4]]
+const STALLS := [["reedholm", "market_stall_a", -469.4, 440.7, -2.4]]
 
 ## [town, x, y over the ground, z, colour, energy, range]: a hearth through a door, the lamp tower's lantern
 const LIGHTS := [
-	["reedholm", -306.2, 2.6, 271.8, Color(1.0, 0.6, 0.28), 0.6, 7.0],
-	["fallowmere", -174.2, 1.8, 305.6, Color(1.0, 0.6, 0.28), 0.6, 7.0],
-	["lastlight", 328.0, 2.2, 49.6, Color(1.0, 0.62, 0.3), 0.75, 8.0],
-	["lastlight", 347.0, 23.4, 44.0, Color(1.0, 0.72, 0.42), 1.5, 26.0],
-	["lastlight", 350.6, 3.2, 62.8, Color(1.0, 0.62, 0.3), 0.7, 10.0],       # the watch's lanterns in the shut gate's court
-	["reedholm", -303.6, 2.6, 289.0, Color(1.0, 0.6, 0.28), 0.5, 6.0],      # hearths through the doors of the houses
-	["reedholm", -301.0, 2.6, 260.4, Color(1.0, 0.6, 0.28), 0.5, 6.0],
-	["reedholm", -324.6, 2.6, 292.4, Color(1.0, 0.6, 0.28), 0.5, 6.0],
-	["fallowmere", -178.0, 2.6, 290.4, Color(1.0, 0.64, 0.32), 0.55, 7.0],   # the Reeve's lantern in the barn's porch
+	["reedholm", -464.2, 2.6, 406.3, Color(1.0, 0.6, 0.28), 0.6, 7.0],
+	["fallowmere", -247.2, 1.8, 435.1, Color(1.0, 0.6, 0.28), 0.6, 7.0],
+	["lastlight", 487.25, 2.2, 60.85, Color(1.0, 0.62, 0.3), 0.75, 8.0],
+	["lastlight", 506.25, 23.4, 55.25, Color(1.0, 0.72, 0.42), 1.5, 26.0],
+	["lastlight", 509.85, 3.2, 74.05, Color(1.0, 0.62, 0.3), 0.7, 10.0],       # the watch's lanterns in the shut gate's court
+	["reedholm", -461.6, 2.6, 423.5, Color(1.0, 0.6, 0.28), 0.5, 6.0],      # hearths through the doors of the houses
+	["reedholm", -459.0, 2.6, 394.9, Color(1.0, 0.6, 0.28), 0.5, 6.0],
+	["reedholm", -482.6, 2.6, 426.9, Color(1.0, 0.6, 0.28), 0.5, 6.0],
+	["fallowmere", -251.0, 2.6, 419.9, Color(1.0, 0.64, 0.32), 0.55, 7.0],   # the Reeve's lantern in the barn's porch
 	# (map audit: the farmhouse's hearth and the inn's taproom, glowing through their doors and windows: towns people live in)
-	["fallowmere", -168.2, 1.8, 304.4, Color(1.0, 0.6, 0.28), 0.6, 7.0],
-	["lastlight", 322.0, 2.4, 40.0, Color(1.0, 0.6, 0.28), 0.7, 8.0],
+	["fallowmere", -241.2, 1.8, 433.9, Color(1.0, 0.6, 0.28), 0.6, 7.0],
+	["lastlight", 481.25, 2.4, 51.25, Color(1.0, 0.6, 0.28), 0.7, 8.0],
 ]
 
 ## [town, lore id, x, y over the ground, z] or [town, lore id, "@piece", local Vector3 in that piece's frame]
 const WRITINGS := [
 	["reedholm", "town_rh_board", "@RH_Landing", Vector3(-3.4, 1.4, 3.3)],
 	["reedholm", "town_rh_lampbook", "@RH_Hall", Vector3(4.6, 2.4, 1.2)],
-	["reedholm", "town_rh_grave", -333.4, 0.6, 285.0],
-	["fallowmere", "town_fm_tithe", -175.6, 1.6, 293.4],
-	["fallowmere", "town_fm_strips", -146.0, 0.6, 336.0],
-	["fallowmere", "town_fm_almanac", -168.2, 1.0, 304.4],
-	["lastlight", "town_ll_plaque", 352.2, 1.4, 61.2],
-	["lastlight", "town_ll_book", 326.4, 1.2, 49.8],
-	["lastlight", "town_ll_orders", 335.0, 1.4, 70.8],
-	["reedholm", "town_rh_heron", -317.4, 1.2, 296.8],
-	["fallowmere", "town_fm_dovecote", -155.4, 1.2, 319.6],
+	["reedholm", "town_rh_grave", -491.4, 0.6, 419.5],
+	["fallowmere", "town_fm_tithe", -248.6, 1.6, 422.9],
+	["fallowmere", "town_fm_strips", -219.0, 0.6, 465.5],
+	["fallowmere", "town_fm_almanac", -241.2, 1.0, 433.9],
+	["lastlight", "town_ll_plaque", 511.45, 1.4, 72.45],
+	["lastlight", "town_ll_book", 485.65, 1.2, 61.05],
+	["lastlight", "town_ll_orders", 494.25, 1.4, 82.05],
+	["reedholm", "town_rh_heron", -475.4, 1.2, 431.3],
+	["fallowmere", "town_fm_dovecote", -228.4, 1.2, 449.1],
 	["lastlight", "town_ll_shrine", "@LL_Shrine", Vector3(0.0, 1.3, 0.9)],
 	["lastlight", "town_ll_bridles", "@LL_Stable", Vector3(-2.0, 1.6, -2.6)],
 ]

@@ -44,7 +44,7 @@ static func rats(dir: Node3D, space: PhysicsDirectSpaceState3D, add_group: Calla
 		return
 	var r := RandomNumberGenerator.new()
 	r.seed = SEED + 91
-	for e: Array in [["Keg", Vector2(8.6, 28.4)], ["Stables", Vector2(-192.0, 99.8)], ["SaltShed", Vector2(227.6, 108.4)]]:
+	for e: Array in [["Keg", Vector2(8.6, 28.4)], ["Stables", Vector2(-295.0, 157.3)], ["SaltShed", Vector2(336.6, 140.9)]]:
 		var c: Vector2 = e[1]
 		var fy := LifePlace.ground(space, c.x, c.y)
 		var spots: Array[Vector3] = []

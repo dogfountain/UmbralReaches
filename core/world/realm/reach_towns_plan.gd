@@ -19,20 +19,20 @@ const PROPS_GLB := "res://art/models/r37_south_hut.glb"
 ## town id -> region, the middle and the reach of its ground (flora and wildlife keep off; the discovery names it),
 ## the datum its decks hang from (Reedholm: the fen's water line).
 const TOWNS := {
-	"reedholm": {"name": "Reedholm", "region": "reedmere", "c": Vector2(-311.0, 281.0), "r": 30.0, "line": "the fishers keep their lamps lit"},
-	"fallowmere": {"name": "Fallowmere", "region": "fallow", "c": Vector2(-160.0, 300.0), "r": 34.0, "line": "the Order's bread, and its graves"},
-	"lastlight": {"name": "Lastlight", "region": "lastlight", "c": Vector2(324.5, 53.5), "r": 40.0, "line": "the last lamp before the mountain"},
+	"reedholm": {"name": "Reedholm", "region": "reedmere", "c": Vector2(-469.0, 415.5), "r": 30.0, "line": "the fishers keep their lamps lit"},
+	"fallowmere": {"name": "Fallowmere", "region": "fallow", "c": Vector2(-233.0, 429.5), "r": 34.0, "line": "the Order's bread, and its graves"},
+	"lastlight": {"name": "Lastlight", "region": "lastlight", "c": Vector2(483.75, 64.75), "r": 40.0, "line": "the last lamp before the mountain"},
 }
 
 ## Open ground kept clear of trees round each town (besides its disc): the approaches along the ways and the glacis
 ## before Lastlight's walls, so a town is seen before it is reached. [centre, radius]
 const CLEAR := [
-	[Vector2(278.0, 71.0), 14.0], [Vector2(262.0, 73.0), 11.0], [Vector2(286.0, 50.0), 10.0], [Vector2(286.0, 30.0), 10.0],
-	[Vector2(324.0, 16.0), 11.0], [Vector2(300.0, 14.0), 9.0], [Vector2(324.0, 92.0), 10.0], [Vector2(300.0, 92.0), 9.0],
-	[Vector2(-318.0, 248.0), 10.0], [Vector2(-290.0, 300.0), 9.0], [Vector2(-276.0, 306.0), 8.0],
-	[Vector2(-150.0, 266.0), 9.0], [Vector2(-196.0, 299.0), 9.0], [Vector2(-118.0, 308.0), 9.0],
-	[Vector2(-306.0, 232.0), 12.0], [Vector2(-300.0, 246.0), 10.0], [Vector2(-318.0, 236.0), 8.0],   # Reedholm seen down barrow_track
-	[Vector2(250.0, 76.0), 10.0], [Vector2(240.0, 74.0), 8.0],                                        # Lastlight's walls down the road
+	[Vector2(437.25, 82.25), 14.0], [Vector2(421.25, 84.25), 11.0], [Vector2(445.25, 61.25), 10.0], [Vector2(445.25, 41.25), 10.0],
+	[Vector2(483.25, 27.25), 11.0], [Vector2(459.25, 25.25), 9.0], [Vector2(483.25, 103.25), 10.0], [Vector2(459.25, 103.25), 9.0],
+	[Vector2(-476.0, 382.5), 10.0], [Vector2(-448.0, 434.5), 9.0], [Vector2(-434.0, 440.5), 8.0],
+	[Vector2(-223.0, 395.5), 9.0], [Vector2(-269.0, 428.5), 9.0], [Vector2(-191.0, 437.5), 9.0],
+	[Vector2(-464.0, 366.5), 12.0], [Vector2(-458.0, 380.5), 10.0], [Vector2(-476.0, 370.5), 8.0],   # Reedholm seen down barrow_track
+	[Vector2(409.25, 87.25), 10.0], [Vector2(399.25, 85.25), 8.0],                                        # Lastlight's walls down the road
 ]
 
 ## Piece kinds: the local footprint (for the ground under it and the site it reserves), its far silhouette and where
@@ -79,90 +79,90 @@ const KIND := {
 ## [town, kind, x, z, yaw]
 const PIECES := [
 	# --- Reedholm ----------------------------------------------------------------------------------------------------
-	["reedholm", "RH_Hall", -300.0, 274.0, -PI * 0.5],
-	["reedholm", "RH_House", -302.0, 289.6, -PI * 0.5],
-	["reedholm", "RH_HouseLong", -299.0, 257.0, -PI * 0.5],
-	["reedholm", "RH_HouseB", -327.0, 291.5, PI * 0.5],
-	["reedholm", "RH_Landing", -323.0, 303.6, PI * 0.5],
-	["reedholm", "RH_Smokehouse", -325.5, 279.0, PI * 0.5],
-	["reedholm", "RH_HeronPole", -318.6, 297.6, PI],
-	["reedholm", "RH_Rack", -325.0, 268.0, PI * 0.5 + 0.2],
-	["reedholm", "RH_Rack", -330.5, 273.0, PI * 0.5 - 0.1],
-	["reedholm", "RH_NetFrame", -327.0, 261.5, 0.3],
-	["reedholm", "RH_NetFrame", -309.5, 294.8, 0.1],
-	["reedholm", "RH_ReedStack", -321.4, 284.6, 0.0],
-	["reedholm", "RH_ReedStack", -320.6, 258.4, 1.0],
-	["reedholm", "RH_ReedStack", -332.8, 281.0, 2.0],
-	["reedholm", "RH_Punt", -327.9, 300.6, 0.05],
-	["reedholm", "RH_Punt", -328.2, 306.4, -0.08],
-	["reedholm", "RH_Punt", -292.6, 278.0, 1.62],
-	["reedholm", "RH_Punt", -313.6, 266.0, 1.2],
-	["reedholm", "RH_Trap", -321.6, 299.0, 0.4],
-	["reedholm", "RH_Trap", -313.4, 280.6, 2.1],
-	["reedholm", "RH_Trap", -320.4, 271.0, -0.6],
-	["reedholm", "RH_Bridge", -284.8, 304.5, -0.077],
+	["reedholm", "RH_Hall", -458.0, 408.5, -PI * 0.5],
+	["reedholm", "RH_House", -460.0, 424.1, -PI * 0.5],
+	["reedholm", "RH_HouseLong", -457.0, 391.5, -PI * 0.5],
+	["reedholm", "RH_HouseB", -485.0, 426.0, PI * 0.5],
+	["reedholm", "RH_Landing", -481.0, 438.1, PI * 0.5],
+	["reedholm", "RH_Smokehouse", -483.5, 413.5, PI * 0.5],
+	["reedholm", "RH_HeronPole", -476.6, 432.1, PI],
+	["reedholm", "RH_Rack", -483.0, 402.5, PI * 0.5 + 0.2],
+	["reedholm", "RH_Rack", -488.5, 407.5, PI * 0.5 - 0.1],
+	["reedholm", "RH_NetFrame", -643.0, 396.0, 134.8],
+	["reedholm", "RH_NetFrame", -625.5, 429.3, 134.6],
+	["reedholm", "RH_ReedStack", -637.4, 419.1, 134.5],
+	["reedholm", "RH_ReedStack", -636.6, 392.9, 135.5],
+	["reedholm", "RH_ReedStack", -648.8, 415.5, 136.5],
+	["reedholm", "RH_Punt", -643.9, 435.1, 134.55],
+	["reedholm", "RH_Punt", -644.2, 440.9, 134.42],
+	["reedholm", "RH_Punt", -608.6, 412.5, 136.12],
+	["reedholm", "RH_Punt", -629.6, 400.5, 135.7],
+	["reedholm", "RH_Trap", -637.6, 433.5, 134.9],
+	["reedholm", "RH_Trap", -629.4, 415.1, 136.6],
+	["reedholm", "RH_Trap", -636.4, 405.5, 133.9],
+	["reedholm", "RH_Bridge", -600.8, 439.0, 134.42],
 	# --- Fallowmere --------------------------------------------------------------------------------------------------
-	["fallowmere", "FM_TitheBarn", -178.0, 283.0, 0.0],
-	["fallowmere", "FM_Farmhouse", -172.0, 311.0, PI],
-	["fallowmere", "FM_Cottage", -136.0, 288.0, 0.0],
-	["fallowmere", "FM_Cottage", -128.0, 319.0, PI],
-	["fallowmere", "FM_Dovecote", -157.5, 316.4, 0.6],
-	["fallowmere", "FM_Well", -140.0, 294.6, 0.3],
-	["fallowmere", "FM_Wain", -187.0, 292.6, 0.2],
-	["fallowmere", "FM_Rick", -190.0, 306.5, 0.0],
-	["fallowmere", "FM_Rick", -197.5, 311.0, 1.0],
-	["fallowmere", "FM_Rick", -200.0, 304.0, 2.0],
-	["fallowmere", "FM_Scarecrow", -122.0, 350.0, 0.6],
-	["fallowmere", "FM_Scarecrow", -113.0, 362.0, -0.3],
-	["fallowmere", "FM_Scarecrow", -131.0, 367.0, 0.2],
-	["fallowmere", "FM_Scarecrow", -158.0, 334.0, 2.8],
-	["fallowmere", "FM_Gate", -148.0, 323.9, PI * 0.5],      # swung open beside the gaps in the hurdles
-	["fallowmere", "FM_Gate", -128.2, 343.9, PI * 0.5],
+	["fallowmere", "FM_TitheBarn", -324.0, 412.5, 129.5],
+	["fallowmere", "FM_Farmhouse", -245.0, 440.5, PI],
+	["fallowmere", "FM_Cottage", -282.0, 417.5, 129.5],
+	["fallowmere", "FM_Cottage", -201.0, 448.5, PI],
+	["fallowmere", "FM_Dovecote", -303.5, 445.9, 130.1],
+	["fallowmere", "FM_Well", -286.0, 424.1, 129.8],
+	["fallowmere", "FM_Wain", -333.0, 422.1, 129.7],
+	["fallowmere", "FM_Rick", -336.0, 436.0, 129.5],
+	["fallowmere", "FM_Rick", -343.5, 440.5, 130.5],
+	["fallowmere", "FM_Rick", -346.0, 433.5, 131.5],
+	["fallowmere", "FM_Scarecrow", -268.0, 479.5, 130.1],
+	["fallowmere", "FM_Scarecrow", -259.0, 491.5, 129.2],
+	["fallowmere", "FM_Scarecrow", -277.0, 496.5, 129.7],
+	["fallowmere", "FM_Scarecrow", -304.0, 463.5, 132.3],
+	["fallowmere", "FM_Gate", -221.0, 453.4, PI * 0.5],      # swung open beside the gaps in the hurdles
+	["fallowmere", "FM_Gate", -201.2, 473.4, PI * 0.5],
 	# --- Lastlight (its walls are laid by WALLS) ---------------------------------------------------------------------
-	["lastlight", "LL_Inn", 330.0, 41.5, 0.0],
-	["lastlight", "LL_LampTower", 347.0, 44.0, 0.0],
-	["lastlight", "LL_Stable", 311.0, 75.2, PI],
-	["lastlight", "LL_Watch", 340.0, 75.0, PI],
-	["lastlight", "LL_Store", 299.8, 44.0, PI * 0.5],
-	["lastlight", "LL_Shrine", 350.6, 55.6, -PI * 0.5],
-	["lastlight", "FM_Well", 325.0, 58.2, 0.0],
-	["lastlight", "FM_Wain", 323.0, 74.6, PI + 0.2],
+	["lastlight", "LL_Inn", 648.5, 52.75, 11.25],
+	["lastlight", "LL_LampTower", 665.5, 55.25, 11.25],
+	["lastlight", "LL_Stable", 470.25, 86.45, PI],
+	["lastlight", "LL_Watch", 499.25, 86.25, PI],
+	["lastlight", "LL_Store", 459.05, 55.25, PI * 0.5],
+	["lastlight", "LL_Shrine", 509.85, 66.85, -PI * 0.5],
+	["lastlight", "FM_Well", 643.5, 69.45, 11.25],
+	["lastlight", "FM_Wain", 482.25, 85.85, PI + 0.2],
 ]
 
 ## Reedholm's boardwalks: polylines of xz at "walk" height (a house's front steps come down to it) or "deck" height
 ## (a link between two decks). `end` / `start`: steps down to the bank at that end.
 const WALKS := [
-	{"pts": [Vector2(-306.5, 274.0), Vector2(-312.6, 274.0)], "h": "walk", "end": true},
-	{"pts": [Vector2(-306.8, 288.6), Vector2(-311.8, 288.6)], "h": "walk", "end": true},
-	{"pts": [Vector2(-303.4, 257.4), Vector2(-313.8, 257.4)], "h": "walk", "end": true},
-	{"pts": [Vector2(-322.5, 292.5), Vector2(-319.2, 292.5)], "h": "walk", "end": true},
-	{"pts": [Vector2(-300.0, 281.3), Vector2(-300.0, 285.6)], "h": "deck"},
-	{"pts": [Vector2(-301.8, 263.3), Vector2(-301.8, 266.7)], "h": "deck"},
+	{"pts": [Vector2(-464.5, 408.5), Vector2(-470.6, 408.5)], "h": "walk", "end": true},
+	{"pts": [Vector2(-464.8, 423.1), Vector2(-469.8, 423.1)], "h": "walk", "end": true},
+	{"pts": [Vector2(-461.4, 391.9), Vector2(-471.8, 391.9)], "h": "walk", "end": true},
+	{"pts": [Vector2(-480.5, 427.0), Vector2(-477.2, 427.0)], "h": "walk", "end": true},
+	{"pts": [Vector2(-458.0, 415.8), Vector2(-458.0, 420.1)], "h": "deck"},
+	{"pts": [Vector2(-459.8, 397.8), Vector2(-459.8, 401.2)], "h": "deck"},
 ]
 
 ## Low banks raised clear of the water where people stand (WorldLanes terraces: cut and filled): Reedholm's bank by
 ## the fire, where the track ends at the landing. [centre, radius, height]
-const BANKS := [[Vector2(-316.4, 299.6), 5.6, -0.52]]
+const BANKS := [[Vector2(-474.4, 434.1), 5.6, -0.52]]
 
 ## Fallowmere's field edges and fold: runs of hurdles [from, to]; and the stooks' fields [centre, half size, yaw, count].
 const HURDLES := [
-	[Vector2(-196.0, 316.0), Vector2(-184.0, 316.0)], [Vector2(-184.0, 316.0), Vector2(-184.0, 326.0)],
-	[Vector2(-184.0, 326.0), Vector2(-196.0, 326.0)], [Vector2(-196.0, 326.0), Vector2(-196.0, 316.0)],
-	[Vector2(-176.0, 322.0), Vector2(-152.0, 322.0)], [Vector2(-148.0, 322.0), Vector2(-136.0, 322.0)],
-	[Vector2(-140.0, 342.0), Vector2(-128.0, 342.0)], [Vector2(-124.0, 342.0), Vector2(-104.0, 342.0)],
-	[Vector2(-140.0, 356.0), Vector2(-104.0, 356.0)], [Vector2(-140.0, 370.0), Vector2(-108.0, 370.0)],
+	[Vector2(-269.0, 445.5), Vector2(-257.0, 445.5)], [Vector2(-257.0, 445.5), Vector2(-257.0, 455.5)],
+	[Vector2(-257.0, 455.5), Vector2(-269.0, 455.5)], [Vector2(-269.0, 455.5), Vector2(-269.0, 445.5)],
+	[Vector2(-249.0, 451.5), Vector2(-225.0, 451.5)], [Vector2(-221.0, 451.5), Vector2(-209.0, 451.5)],
+	[Vector2(-213.0, 471.5), Vector2(-201.0, 471.5)], [Vector2(-197.0, 471.5), Vector2(-177.0, 471.5)],
+	[Vector2(-213.0, 485.5), Vector2(-177.0, 485.5)], [Vector2(-213.0, 499.5), Vector2(-181.0, 499.5)],
 ]
-const STOOK_FIELDS := [[Vector2(-163.0, 330.0), Vector2(9.0, 4.5), 0.0, 14], [Vector2(-118.0, 349.0), Vector2(12.0, 3.5), 0.0, 10],
-	[Vector2(-124.0, 363.0), Vector2(13.0, 3.5), 0.0, 9]]
+const STOOK_FIELDS := [[Vector2(-236.0, 459.5), Vector2(9.0, 4.5), 0.0, 14], [Vector2(-191.0, 478.5), Vector2(12.0, 3.5), 0.0, 10],
+	[Vector2(-197.0, 492.5), Vector2(13.0, 3.5), 0.0, 9]]
 
 ## Lastlight's curtain: corners (the towers stand on them) and, per side, what breaks it: a gate or postern by its
 ## middle along the side. `in` is the town side's yaw (the wall pieces' +z faces into the town).
-const WALL_CORNERS := [Vector2(293.0, 26.0), Vector2(356.0, 26.0), Vector2(356.0, 81.0), Vector2(293.0, 81.0)]
+const WALL_CORNERS := [Vector2(452.25, 37.25), Vector2(515.25, 37.25), Vector2(515.25, 92.25), Vector2(452.25, 92.25)]
 const WALLS := [
-	{"a": 0, "b": 1, "in": 0.0, "breaks": [["LL_Postern", 302.7]]},          # north: the postern on the Bellfall track
-	{"a": 1, "b": 2, "in": -PI * 0.5, "breaks": [["LL_EastGate", 62.8]]},    # east: the shut gate at the road's end
+	{"a": 0, "b": 1, "in": 0.0, "breaks": [["LL_Postern", 462.0]]},          # north: the postern on the Bellfall track
+	{"a": 1, "b": 2, "in": -PI * 0.5, "breaks": [["LL_EastGate", 74.0]]},    # east: the shut gate at the road's end
 	{"a": 2, "b": 3, "in": PI, "breaks": []},                                 # south
-	{"a": 3, "b": 0, "in": PI * 0.5, "breaks": [["LL_RoadGate", 69.5]]},      # west: the road gate
+	{"a": 3, "b": 0, "in": PI * 0.5, "breaks": [["LL_RoadGate", 80.7]]},      # west: the road gate
 ]
 const BREAK_W := {"LL_Postern": 10.0, "LL_EastGate": 21.2, "LL_RoadGate": 12.0}
 const TOWER_KEEP := 3.4           ## the curtain stops this far from a corner (the tower covers the join)

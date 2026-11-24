@@ -55,7 +55,7 @@ static func _camp_near(q: Vector2, r: float) -> bool:
 static func _boathouse(root: Node, host: Node3D) -> void:
 	var sp := Kit.space(root)
 	# the slot's spot, else the best ring of low ground round it: under the water line, off the camps
-	var want := Vector2(196, -14)
+	var want := Vector2(294.0, -37.5)
 	var best := Vector2.INF
 	var best_d := INF
 	for r: float in [0.0, 3.0, 6.0, 9.0, 12.0]:

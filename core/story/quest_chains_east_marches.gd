@@ -16,7 +16,7 @@ const SALT_SWEEP := {"name": "Dead Men's Salt", "giver": "marl", "where": "Marl 
 	"offer": true,
 	"text": "The pans don't stop for a night or a Night. Salt comes up white or it comes up wrong, and lately it comes up with footprints in it. They walk out of the flats at dusk, the ones who raked too long. Put six of them down so my people can rake in peace.",
 	"steps": [
-		{"kind": "slay", "of": 6, "region": "saltpans", "label": "Pan-walkers", "at": Vector2(228.0, 168.0),
+		{"kind": "slay", "of": 6, "region": "saltpans", "label": "Pan-walkers", "at": Vector2(334.0, 235.5),
 			"text": "Put down the hollowed walking the White Pans ({n}/{of})"},
 		{"kind": "turnin", "who": "marl", "text": "Tell Marl the pans are quiet"},
 	],
@@ -43,7 +43,7 @@ const ANCHOR_VOW := {"name": "The Vow Unbroken", "giver": "teasel", "where": "Te
 	"offer": true, "avail": "qd:anchor_names",
 	"text": "The one who walled them in is still up there. The Anchoress. She took the vow first and she keeps it hardest: no door, no sky, no leaving. The rest came out, hollow, when the wall cracked. She stayed. Go up to the terrace and tell her the vow's done.",
 	"steps": [
-		{"kind": "cond", "cond": "boss:r37_anchoress", "past": "The Anchoress is already at rest.", "at": Vector2(214.0, -132.0),
+		{"kind": "cond", "cond": "boss:r37_anchoress", "past": "The Anchoress is already at rest.", "at": Vector2(321.0, -214.5),
 			"text": "Put the Anchoress to rest on the Anchorholds' cliff terrace"},
 		{"kind": "turnin", "who": "teasel", "text": "Tell Teasel the vow is done"},
 	],
@@ -51,11 +51,11 @@ const ANCHOR_VOW := {"name": "The Vow Unbroken", "giver": "teasel", "where": "Te
 	"choose": [{"slot": "focus", "rarity": 3}, {"slot": "girdle", "rarity": 3}, {"slot": "vestment", "rarity": 3}],
 	"outcome": {"": "Teasel went out at dawn to the foot of the cliff and stood where the anchor chain used to hang. She didn't say anything. She stayed until the wind turned."}}
 
-const COAL_ARDEL := {"quest": "spire_coal", "step": 0, "near": Vector2(218.0, 98.0), "camp": "ardel", "kind": "coal", "name": "a lamplighter's coal", "verb": "Take",
+const COAL_ARDEL := {"quest": "spire_coal", "step": 0, "near": Vector2(327.0, 130.5), "camp": "ardel", "kind": "coal", "name": "a lamplighter's coal", "verb": "Take",
 	"say": "A coal from the hamlet's fire, in an iron dish with a handle worn smooth by Ardel's own hand. It burns steady. It wants a wick. Go."}
-const PAGE_A := {"quest": "anchor_names", "step": 0, "near": Vector2(184.0, -98.0), "kind": "slate", "name": "a cell-slate", "verb": "Read",
+const PAGE_A := {"quest": "anchor_names", "step": 0, "near": Vector2(291.0, -180.5), "kind": "slate", "name": "a cell-slate", "verb": "Read",
 	"say": "A slate propped against a cell door, scree up to its sill. A name that is not Wren's, and a count: ELEVEN DAYS. The eleventh is scratched twice, as if the hand was shaking."}
-const PAGE_B := {"quest": "anchor_names", "step": 0, "near": Vector2(219.9, -102.1), "kind": "slate", "name": "a cell-slate", "verb": "Read",
+const PAGE_B := {"quest": "anchor_names", "step": 0, "near": Vector2(326.9, -184.6), "kind": "slate", "name": "a cell-slate", "verb": "Read",
 	"say": "A slate in the lower cells, face down in the dust. WREN OF SALTMARKET. SEVEN DAYS, AND THEN I HEARD THE BELL. Under it, in a harder hand: she did not hear it. There was no bell."}
-const PAGE_C := {"quest": "anchor_names", "step": 0, "near": Vector2(204.0, -102.0), "kind": "slate", "name": "a cell-slate", "verb": "Read",
+const PAGE_C := {"quest": "anchor_names", "step": 0, "near": Vector2(311.0, -184.5), "kind": "slate", "name": "a cell-slate", "verb": "Read",
 	"say": "The last slate, at the foot of the chapel steps, the day-count run on past the slate's edge onto the stone. Whoever cut it did not stop. The wall is cut with days."}

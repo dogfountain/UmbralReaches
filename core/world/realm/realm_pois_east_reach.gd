@@ -30,9 +30,9 @@ const NAVE := "res://art/models/reach_e_nave.glb"
 const Land := preload("res://core/world/realm/realm_land.gd")
 const TOWER := "vista_cairn_tower.glb"
 const TOWER_FAR := "res://art/models/vista_cairn_tower_far.glb"
-const TOWER_AT := Vector2(327.0, 324.0)
+const TOWER_AT := Vector2(490.5, 469.5)
 const TOP_Y := 18.8                          ## the tower's top floor over its origin (vista_cairn_tower.py)
-const FIELD := Rect2(264.0, 238.0, 102.0, 156.0)    ## the heath the cairns are heaped on (inside the region, off its edges)
+const FIELD := Rect2(396.0, 340.5, 153.0, 234.0)    ## the heath the cairns are heaped on (inside the region, off its edges)
 const FIELD_N := 170
 const NEAR_END := 140.0
 const LOOT := {"bellfall_mouth": ["iron", {"grave_ash": 18, "grave_iron": 2, "relic_fragment": 1}]}
@@ -62,7 +62,7 @@ static func reserve(root: Node) -> void:
 	var nc := RealmReaches.NAVE_C
 	Flora.tree_clear.append([nc, 30.0])
 	for k in 5:                                          # nave_track's last bend: the west front seen down the water
-		Flora.tree_clear.append([Vector2(298.0, 124.0).lerp(nc, float(k) / 5.0), 9.0 + k])
+		Flora.tree_clear.append([Vector2(447.0, 169.5).lerp(nc, float(k) / 5.0), 9.0 + k])
 	WorldLanes.register_site("poi_nave", Rect2(nc - Vector2(10.0, 30.0), Vector2(20.0, 60.0)), RealmLayout.ground(space, nc.x, nc.y), RealmLayout.ground(space, nc.x, nc.y))
 	WorldLanes.register_site("poi_bellfall", Rect2(c - Vector2(8.0, 8.0), Vector2(16.0, 16.0)), _bell_y, _bell_y)
 
@@ -310,7 +310,7 @@ static func _cairn_tower(holder: Node3D, space: PhysicsDirectSpaceState3D) -> bo
 	host.set_meta("region", "cairns")
 	holder.add_child(host)
 	# the first ramp faces the way it is reached from (southwood_way's end, from the south-west)
-	var to := Vector2(300.0, 286.0) - TOWER_AT
+	var to := Vector2(450.0, 412.5) - TOWER_AT
 	var root := Kit37.place(host, TOWER, Transform3D(Basis(Vector3.UP, atan2(to.x, to.y)), Vector3(TOWER_AT.x, g, TOWER_AT.y)), {})
 	if root == null:
 		return false

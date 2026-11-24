@@ -42,7 +42,7 @@ func _taken(pa: Vector2, pb: Vector2, c: Vector2) -> bool:
 func _run(root: Node) -> void:
 	# five hand-chosen crossings in the Far Reaches (a centre and a bearing each), tried in order: the first whose two ends are
 	# dry wins, else the one with the deepest gulf between dry ends, else the first (the pylons simply stand taller)
-	var best := {"pos": Vector2(-330.0, 20.0), "ang": 1.2}          # fixed: the first crossing, in the Lanternwood at (-330, 20)
+	var best := {"pos": Vector2(-495.0, 13.5), "ang": 1.2}          # fixed: the first crossing, in the Lanternwood at (-330, 20)
 	var c: Vector2 = best.pos
 	var ang := float(best.ang)
 	var dv := Vector2(cos(ang), sin(ang))
