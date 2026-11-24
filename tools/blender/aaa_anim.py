@@ -30,7 +30,9 @@ import bpy
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from aaa import anim_lib as L  # noqa: E402
+from aaa import anim_review as R  # noqa: E402
 from aaa import mannequin, skeleton  # noqa: E402
+from aaa import wanderer_anim as W  # noqa: E402
 
 ROOT = skeleton.ROOT
 P = L.pose
@@ -493,40 +495,82 @@ CLIPS = [
 ]
 
 
-def build_all(arm, only=None):
+def build_all(arm, only=None, archs=None):
     rig = L.Rig(arm)
     data = {}
     made = {}
-    for an, A in ARCH.items():
+    sets = [(an, [(cn, (lambda fn=fn, A=A: fn(A))) for cn, fn in CLIPS]) for an, A in ARCH.items()]
+    sets.append(("wanderer", W.clips()))                 # his own set: tools/blender/aaa/wanderer_anim.py
+    for an, lst in sets:
+        if archs and an not in archs:
+            continue
         data[an] = {}
-        for cn, fn in CLIPS:
+        for cn, fn in lst:
             if only and cn not in only:
                 continue
             rig.clamp = 0.0
-            clip = fn(A)
+            rig.reach = 0.0
+            clip = fn()
             clip.name = "%s_%s" % (an, cn)
             clip.bake(rig)
             made[clip.name] = clip
-            m = dict(clip.meta)
+            m = {k: v for k, v in clip.meta.items() if k not in ("travel", "pendulum", "butt_ground", "air", "nofit")}
             m["length"] = round(clip.nframes / float(L.FPS), 4)
             if rig.clamp > 0.02:
                 print("ANIM %s: ankle target out of reach by %.3f m" % (clip.name, rig.clamp))
+            if rig.reach > 0.02:
+                print("ANIM %s: a hand short of its target by %.3f m" % (clip.name, rig.reach))
+            if getattr(clip, "sink", 0.0) > 0.03:
+                print("ANIM %s: the legs ask the pelvis down %.3f m" % (clip.name, clip.sink))
             data[an][cn] = m
     return rig, made, data
+
+
+def review(rig, made, out_dir, views=("side", "front"), sheets=None):
+    """The numbers and contact sheets of every clip built (tools/blender/aaa/anim_review.py)."""
+    os.makedirs(out_dir, exist_ok=True)
+    fl = R.floor()
+    R.props(rig.arm)
+    lines = []
+    nums = {}
+    for nm, clip in made.items():
+        tv = clip.meta.get("travel", (0.0, 0.0))
+        sp = clip.meta.get("speed", 0.0) if clip.loop else 0.0
+        travel = (tv[0] * sp, tv[1] * sp)
+        m = R.measure(clip, travel)
+        nums[nm] = m
+        lines.append(R.fmt(nm, m))
+        n = clip.nframes + (0 if clip.loop else 1)
+        step = 1 if n <= 60 else (2 if n <= 120 else 3)       # slow clips: every 2nd / 3rd frame (the numbers use all)
+        for v in (views if sheets is None or nm.split("_", 1)[1] in sheets else ()):
+            R.sheet(rig, clip, os.path.join(out_dir, "%s_%s.png" % (nm, v)), v, frames=list(range(0, n, step)),
+                    travel=travel, floor_obs=fl)
+    with open(os.path.join(out_dir, "numbers.txt"), "w") as fh:
+        fh.write("\n".join(lines) + "\n")
+    with open(os.path.join(out_dir, "numbers.json"), "w") as fh:
+        json.dump({k: {kk: vv for kk, vv in v.items()} for k, v in nums.items()}, fh, default=str)
+    print("\n".join(lines))
 
 
 def main():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     prev = argv[argv.index("--preview") + 1] if "--preview" in argv else None
     only = argv[argv.index("--only") + 1].split(",") if "--only" in argv else None
-    no_export = "--no-export" in argv
+    archs = argv[argv.index("--arch") + 1].split(",") if "--arch" in argv else None
+    rev = argv[argv.index("--review") + 1] if "--review" in argv else None
+    no_export = "--no-export" in argv or bool(only) or bool(archs)     # a partial build never overwrites the library
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scn = bpy.context.scene
     scn.render.fps = L.FPS
     scn.frame_start, scn.frame_end = 1, 300
     arm = skeleton.build()
     body = mannequin.build(arm)
-    rig, made, data = build_all(arm, only)
+    L.add_prop_bones(arm)                     # after the mannequin's weights: the props carry only the staff and lantern
+    rig, made, data = build_all(arm, only, archs)
+    if rev:
+        review(rig, made, rev, sheets=argv[argv.index("--sheets") + 1].split(",") if "--sheets" in argv else None)
+        if no_export:
+            return
     for nm, clip in made.items():
         L.write_action(rig, clip)
     for pb in arm.pose.bones:
