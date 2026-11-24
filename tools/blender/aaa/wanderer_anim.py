@@ -361,7 +361,7 @@ def loco(name, kind, suffix):
     post, sink = fit_pelvis(gait_post(G, dv), BASE, G["T"])
     lag = {"Head": 6.5, "Neck": 8.0, "armL": 7.0, "armR": 9.0, "staffA": 6.0}
     meta = {"loop": True, "stride": round(G["L"], 4), "cycle": G["T"], "speed": round(G["L"] / G["T"], 4),
-            "travel": (dv[0], -dv[1])}
+            "duty": round(G["duty"], 4), "travel": (dv[0], -dv[1])}
     clip = L.Clip(name, G["T"], [(0.0, BASE)], loop=True, post=post, lag=lag, meta=meta)
     clip.sink = sink
     return clip

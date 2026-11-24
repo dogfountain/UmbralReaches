@@ -163,7 +163,7 @@ def cast_bolt():
     out = B(body(hips=(0, 0.02, -0.025), Hips=(1, 0, -6), Spine=(2, 0, -8), Chest=(2, 0, -12), Head=(0, 0, 16)),
             arm("R", 64, 20, 0.04, 0.0), staff(74, 6), arm("L", 18, 30, 0.12))
     recoil = add(out, {"armR.f": -0.04, "armR.u": 0.03, "staffA.p": -10.0}, body(Chest=(-2, 0, 0)))
-    keys = [(0.0, BASE), (0.03, cock, "out"), (0.07, out, "in"), (0.11, recoil, "out"), (0.2, mix(recoil, out, 0.4)),
+    keys = [(0.0, BASE), (0.033, cock, "out"), (0.1, out), (0.14, recoil, "out"), (0.2, mix(recoil, out, 0.4)),
             (T, BASE)]
     return clip("cast_bolt", T, keys, contact=0.06)
 
@@ -175,7 +175,7 @@ def cast_lance():
     draw = charge_hold().keys[0][1]
     hips = add(draw, body(Hips=(0, 0, 14), hips=(0, 0.04, 0)))
     throw = B(body(hips=(0, 0.1, -0.08), Hips=(6, 0, 12), Spine=(8, 0, 12), Chest=(8, 0, 16), UpperChest=(3, 0, 6),
-                   Head=(-6, 0, -14)), arm("R", 84, 4, -0.02, 0.0), staff(88, 4), one(),
+                   Head=(-6, 0, -14)), arm("R", 84, 4, -0.02, 0.0), staff(80, 4), one(),
               arm("L", -30, 30, 0.2), {})
     keys = [(0.0, draw), (0.06, hips, "in"), (0.12, throw, "in"), (0.22, add(throw, {"staffA.p": 4.0}), "out"),
             (0.42, mix(throw, BASE, 0.6)), (T, BASE)]
@@ -218,7 +218,7 @@ def cast_step():
     T = 0.55
     low = B(body(hips=(0, 0.14, -0.14), Hips=(18, 0, 0), Spine=(14, 0, 0), Chest=(8, 0, 0), Head=(-26, 0, 0)),
             arm("L", -46, 20, 0.18), arm("R", -30, 30, 0.14), staff(-64, -3), {})
-    keys = [(0.0, BASE), (0.066, low, "out"), (0.165, low), (0.34, add(BASE, body(hips=(0, 0.0, 0.02), Chest=(-3, 0, 0)))),
+    keys = [(0.0, BASE), (0.11, low), (0.19, low), (0.34, add(BASE, body(hips=(0, 0.0, 0.02), Chest=(-3, 0, 0)))),
             (T, BASE)]
     return clip("cast_step", T, keys)
 
@@ -605,8 +605,13 @@ def roll_clip():
             f["foot%s.p" % k] = -30.0 * tuck
         f.update(arm("L", 40 + 40 * tuck, 60 + 40 * tuck, -0.04 * tuck + 0.12 * (1 - tuck)))
         f.update(arm("R", 36 + 40 * tuck, 70 + 30 * tuck, 0.0 + 0.06 * (1 - tuck)))
-        f.update(staff(th + 12.0, -6.0))
-    return clip("move_roll", T, [(0.0, BASE)], post=post, lag={"Head": 9.0, "armL": 10.0, "armR": 10.0}, air=True)
+        f.update(staff((th + 12.0 + 180.0) % 360.0 - 180.0, -6.0))       # one direction, never a turn back round
+    # up out of the roll into the run's stance (the left foot down), so a roll that keeps going hands to the run in step;
+    # the runtime eases to the idle instead when he has stopped
+    from .wanderer_anim import cycle, into_cycle
+    post2 = into_cycle(post, cycle("run"), 0.12, T, 0.14)
+    return clip("move_roll", T, [(0.0, BASE)], post=post2, lag={"Head": 9.0, "armL": 10.0, "armR": 10.0}, air=True,
+                phase_out=0.12)
 
 
 def hop_clip():

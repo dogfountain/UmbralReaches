@@ -246,7 +246,7 @@ def sheet(rig, clip, path, view, frames=None, travel=(0.0, 0.0), tile=(120, 180)
     n = clip.nframes + (0 if clip.loop else 1)
     frames = list(range(n)) if frames is None else frames
     tiles = []
-    tmp = path + ".tile.png"
+    tmp = (path or "/tmp/aaa_review_%d" % os.getpid()) + ".tile.png"
     base = {o.name: o.location.copy() for o in (floor_obs or [])}
     for f in frames:
         L.apply_frame(rig, clip, f)
@@ -281,6 +281,13 @@ def sheet(rig, clip, path, view, frames=None, travel=(0.0, 0.0), tile=(120, 180)
             row.append(np.zeros_like(tiles[0]))
         rows.append(np.concatenate(row, axis=1))
     grid = np.concatenate(rows[::-1], axis=0)          # Blender images start at the bottom: the first row on top
+    if path is None:
+        return grid
+    save(grid, path)
+
+
+def save(grid, path):
+    import numpy as np
     h, w = grid.shape[:2]
     out = bpy.data.images.new("sheet", w, h, alpha=True)
     out.pixels.foreach_set(np.ascontiguousarray(grid, dtype=np.float32).ravel())
@@ -288,3 +295,14 @@ def sheet(rig, clip, path, view, frames=None, travel=(0.0, 0.0), tile=(120, 180)
     out.file_format = "PNG"
     out.save()
     bpy.data.images.remove(out)
+
+
+def sheet_both(rig, clip, path, frames, travel=(0.0, 0.0), floor_obs=None, tile=(80, 120), cols=15):
+    """Side over front in one PNG (a band between): the compact sheet the lead reads for every clip."""
+    import numpy as np
+    side = sheet(rig, clip, None, "side", frames, travel, tile, cols, floor_obs)
+    front = sheet(rig, clip, None, "front", frames, travel, tile, cols, floor_obs)
+    band = np.zeros((4, side.shape[1], 4), dtype=np.float32)
+    band[:, :, 0] = 0.9
+    band[:, :, 3] = 1.0
+    save(np.concatenate([front, band, side], axis=0), path)        # bottom-up: the side view on top

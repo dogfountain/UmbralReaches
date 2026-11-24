@@ -542,9 +542,9 @@ def review(rig, made, out_dir, views=("side", "front"), sheets=None):
         lines.append(R.fmt(nm, m))
         n = clip.nframes + (0 if clip.loop else 1)
         step = 1 if n <= 60 else (2 if n <= 120 else 3)       # slow clips: every 2nd / 3rd frame (the numbers use all)
-        for v in (views if sheets is None or nm.split("_", 1)[1] in sheets else ()):
-            R.sheet(rig, clip, os.path.join(out_dir, "%s_%s.png" % (nm, v)), v, frames=list(range(0, n, step)),
-                    travel=travel, floor_obs=fl)
+        if sheets is None or nm.split("_", 1)[1] in sheets:
+            R.sheet_both(rig, clip, os.path.join(out_dir, "%s.png" % nm), list(range(0, n, step)), travel=travel,
+                         floor_obs=fl)
     with open(os.path.join(out_dir, "numbers.txt"), "w") as fh:
         fh.write("\n".join(lines) + "\n")
     with open(os.path.join(out_dir, "numbers.json"), "w") as fh:
