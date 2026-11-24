@@ -425,15 +425,7 @@ func _land_blow() -> void:
 	var hit_any := false
 	var finisher := _phase == 2 or heavy_hit
 	if vis != null:
-		CastFx.swipe(vis.staff_arc(), STRIKE_COL, finisher)
-		# the blow as a crescent of energy: light strikes cut flat and a little diagonal (the backhand the
-		# other way), the finisher and the heavy come down overhead
-		var mid := body + Vector3.UP * 1.1 + fwd * 0.9
-		if finisher:
-			CastFx.slash(mid, fwd, 0.0, 2.1 if heavy_hit else 1.8, 0.6, 2.6, STRIKE_COL, 0.3 if heavy_hit else 0.24, -1.0, 0.6)
-		else:
-			var side := 1.0 if _phase == 0 else -1.0
-			CastFx.slash(mid, fwd, -1.05 * side, 1.6, 0.48, 2.4, STRIKE_COL, 0.2, side, 0.6)
+		StaffFx.swing(vis.staff_arc(), finisher, heavy_hit, fwd, body)      # the swing ribbon (core/vfx/real/skills/staff_fx.gd)
 	for e in _foes_in(centre, radius):
 		var to := e.global_position - body
 		to.y = 0.0
@@ -461,8 +453,7 @@ func _land_blow() -> void:
 		if (_riposte or (heavy_hit and _heavy_c >= 0.99)) and not e.boss:
 			e.stagger()
 		var at := e.global_position + Vector3.UP * minf(e.hp_bar_y * 0.6, 1.4)
-		Vfx.burst(at, STRIKE_COL, {"count": 18 if finisher else 10, "life": 0.3, "speed": Vector2(3.0, 7.0), "size": 0.04, "dir": fwd, "spread": 55.0, "gravity": -6.0, "trail": 0.07})
-		CastFx.hit(at, -fwd, STRIKE_COL, 1.3 if finisher else 0.7)
+		StaffFx.hit(at, fwd, finisher, e.global_position.y + 0.03)
 		StaffSfx.play("bolt_hit", at, -2.0 if finisher else -5.0, 0.7 if finisher else 0.9)
 		EnemyAudio.player("thwack", at, -1.0 if finisher else -4.0, 0.85 if heavy_hit else 1.0)      # wood on the body: its material answers from take_hit
 	if hit_any and player.has_method("combat") and player.call("combat") != null:
@@ -474,8 +465,7 @@ func _land_blow() -> void:
 	if finisher:
 		var g := body + fwd * reach
 		_front_ring(body, g, fwd, radius, arc)
-		CastFx.slam(g, radius, STRIKE_COL, 1.0 if heavy_hit else 0.6)
-		Vfx.burst(g + Vector3.UP * 0.1, Color(0.18, 0.15, 0.2, 0.55), {"count": 14, "life": 0.6, "speed": Vector2(0.8, 2.4), "size": 0.25, "gravity": -0.4, "dir": Vector3.UP, "spread": 85.0, "additive": false, "radius": radius * 0.5})
+		StaffFx.slam(g, radius, heavy_hit)
 		StaffSfx.play("tap", g, -2.0 if heavy_hit else -6.0, 0.7)
 	if hit_any:
 		player.hitstop(0.11 if heavy_hit else (0.075 if finisher else 0.045), 0.05)
@@ -560,8 +550,7 @@ func parry(attacker: Node) -> void:
 	StaffSfx.play("perfect", at, -3.0)
 	StaffSfx.play("tap", at, -2.0, 1.6)
 	EnemyAudio.player("parry", at, -1.0)
-	Vfx.burst(at + (-(player.get("_visual") as Node3D).global_basis.z) * 0.5, Color(2.2, 1.6, 0.8), {"count": 22, "life": 0.25, "speed": Vector2(3.0, 7.0), "size": 0.035, "gravity": -9.0, "trail": 0.06})
-	SpellFx.shell(at, 0.2, 1.4, Color(1.6, 1.2, 0.6), 0.2)
+	StaffFx.parry(at, -(player.get("_visual") as Node3D).global_basis.z)
 	player.hitstop(0.14, 0.15)
 	player.kick(0.4)
 
