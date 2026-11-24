@@ -864,6 +864,7 @@ static func _pools(zone: Node3D, d: Array) -> int:
 	mi.name = "FenWater"
 	mi.mesh = m
 	mi.material_override = load(WATER_MAT)
+	preload("res://core/world/realm/water_tint.gd").apply(mi.material_override)      # each region's water colour
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var box := m.get_aabb()                    # a sheet has no thickness: grow it so a glance along it stays in frame
 	box.position.y -= 3.0

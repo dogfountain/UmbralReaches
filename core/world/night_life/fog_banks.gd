@@ -13,6 +13,17 @@ const Land := preload("res://core/world/realm/realm_land.gd")
 const N := 8                              ## banks (each a large alpha quad: overdraw is the cost, so few); none on the low detail setting
 const HALF := 70.0
 const OPEN := Color(0.36, 0.46, 0.66)
+## the air's own colour by place (Luke, 24 Nov: coloured air, deep not bright): the bank's alpha is unchanged, only its hue
+const FOG_REGION := {
+	"fen": Color(0.14, 0.62, 0.58), "mere": Color(0.12, 0.58, 0.64), "reedmere": Color(0.16, 0.62, 0.5), "stillwater": Color(0.14, 0.5, 0.66),
+	"thornwood": Color(0.42, 0.26, 0.78), "henge": Color(0.55, 0.24, 0.5), "rift": Color(0.78, 0.34, 0.2), "foundry": Color(0.78, 0.4, 0.18),
+	"downs": Color(0.62, 0.72, 0.9), "cairns": Color(0.62, 0.72, 0.9), "plinth": Color(0.6, 0.7, 0.9), "glade": Color(0.18, 0.7, 0.62),
+	"barrows": Color(0.22, 0.34, 0.86), "ossuary": Color(0.24, 0.34, 0.84), "necropolis": Color(0.24, 0.36, 0.84), "nave": Color(0.14, 0.6, 0.72),
+	"orchard": Color(0.7, 0.36, 0.62), "moor": Color(0.56, 0.4, 0.74),
+}
+const FOG_BIOME := {"fen": Color(0.14, 0.6, 0.58), "oldforest": Color(0.4, 0.28, 0.76), "ash": Color(0.76, 0.36, 0.2), "ruin": Color(0.26, 0.38, 0.82),
+	"glade": Color(0.18, 0.7, 0.62), "crag": Color(0.45, 0.55, 0.85)}
+static var _fog_cells := {}                ## 16 m cell -> that place's fog colour (region_at once per cell, not per bank per tick)
 
 var _mm: MultiMesh
 var _mi: MultiMeshInstance3D
@@ -131,7 +142,7 @@ func _process(delta: float) -> void:
 		var under := Land.water_y_at(bx, bz) if Land.in_water(bx, bz) else Land.height_at(bx, bz)
 		var w := Vector3(bx, maxf(under, _gy - 30.0) + _lift[i] + 0.25 * sin(_t * 0.07 + float(i)), bz)
 		var edge := 1.0 - smoothstep(HALF * 0.55, HALF * 0.98, maxf(absf(rel.x), absf(rel.y)))
-		var tint := OPEN
+		var tint := _air(bx, bz)
 		var warm := 0.0
 		var cold := 0.0
 		# a fire or window within the bank's reach stains it; the nearest decides
@@ -180,3 +191,16 @@ static func _cloud() -> ImageTexture:
 			img.set_pixel(x, y, Color(1, 1, 1, clampf(fall * (0.25 + 0.9 * v) , 0.0, 1.0)))
 	_tex = ImageTexture.create_from_image(img)
 	return _tex
+
+
+## The air's colour at (x, z): its region's, else its biome's, else the open night's.
+static func _air(x: float, z: float) -> Color:
+	var key := Vector2i(floori(x / 16.0), floori(z / 16.0))
+	if _fog_cells.has(key):
+		return _fog_cells[key]
+	var c := OPEN
+	var r := RealmLayout.region_at(x, z)
+	if not r.is_empty():
+		c = FOG_REGION.get(String(r.get("id", "")), FOG_BIOME.get(String(r.get("biome", "")), OPEN))
+	_fog_cells[key] = c
+	return c
