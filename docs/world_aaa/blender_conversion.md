@@ -9,6 +9,19 @@ with weather effects", then "all models not just those". Waves (each a Blender a
   tableaux, site props and their code variants, quest props, bells and reliquaries, secrets sites, ward seals, docks and jetties,
   climbs and deep halls, hidden-find markers, the Ossuary's box-built tiers; then the skinned jobs: villagers and folk, wildlife,
   the remaining procedural enemy bodies.
+## Existing GLBs: lead triage (24 Nov, review sheets of all 352)
+
+Against the AAA bar almost nothing passes: 329 of 352 carry no texture at all (flat or vertex colour only), and the shapes read
+toy-like or blocky at close range. Every existing GLB is on the rebuild list, in this order after the running waves:
+1. Bosses (vb_anchoress, vb_ascended_warden, vb_bone_abbot, vb_speaking_crown, vb_thornwarden) and the four creatures: low
+   detail, no surface work, cartoon proportions (the Speaking Crown is a blob, the Anchoress's cage is stacked boxes).
+2. Landmark and wonder pieces (wonders/*, sky chain, star crater, watchers): cartoon chests, blob links, flat emissive shapes.
+3. Buildings: cottages, tavern shell, r37/reach-town pieces (some are textured: re-judge at full size in game light).
+4. The 186 props (lore_*, sig_*, ss_*, hw_*, camp kit): rebuilt as a textured library with variants and LODs.
+5. The 30 models with no UVs (wonder caves, hollow king, rift rocks, menhir, stair pieces, old wretch/husk parts) are retired or
+   rebuilt first within their group.
+Sheets and stats: scratchpad glb_review/ (stats.csv, notex.txt) of the 24 Nov session; regenerate with its render.py if needed.
+
 The survey below (read-only, 24 Nov) is the source list; counts marked "about" or "unknown" were estimated from code.
 
 # Inventory of code-built models still in the game (read-only survey, nothing written to the repo)
