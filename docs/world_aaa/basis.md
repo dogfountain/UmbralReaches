@@ -88,6 +88,12 @@ bump), so an old save lands where it was relative to the world. Kindle memory is
 
 ## Colour and meaning
 
+Luke, 24 Nov: "it must be extremely vibrant but still dark fantasy". HIGH SATURATION at DARK-TO-MID VALUES: jewel tones
+(emerald moss, crimson and rust earth, amethyst heather, sapphire water and fog, amber grass, teal lichen, blood-red berries),
+shadows tinted deep blue-violet or teal (never grey), luminous accents (bioluminescent fungi and flowers, wisps, fireflies,
+mineral veins catching the moon), fog tinted per region. The night stays dark; fires and windows stay the brightest things. A
+frame should read as a rich dark-fantasy painting, never a muddy night.
+
 Every region has a colour identity that reads at night through its materials, its plants and its lights (the night stays dark:
 no global brightening, dark-night-bright-landmarks):
 - Hearthward: warm amber windows, hearth orange, worn honey stone.
