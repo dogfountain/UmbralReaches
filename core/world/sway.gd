@@ -12,12 +12,18 @@ enum { HANG, SPIN, BELL, FLAG }
 
 ## Weather (core/life/wildlife/weather.gd) writes its gust here, 0 (still) .. ~1.6 (a storm).
 static var wind := 0.3
+## The wind's heading as a yaw (Basis(UP, yaw) turns local +x to the wind): written by core/world/reactive/reactive_world.gd from
+## Weather's wind. A flag's lead strip turns toward it, so cloth streams downwind and not along its authored yaw.
+static var wind_yaw := -0.6435
 
 var mode := HANG
 var amp := 0.05                 ## HANG/BELL: radians of swing at calm air
 var period := 2.4               ## HANG/BELL: seconds per swing
 var spin := 0.0                 ## SPIN: radians per second about `axis`
 var axis := Vector3.RIGHT       ## SPIN: local axis
+var lead := false               ## FLAG: the strip at the pole: it also swings round toward the wind
+var _base_yaw := 0.0
+var _turn := 0.0
 var wind_k := 1.0               ## how much the wind adds (a heavy block barely, a lantern a lot)
 const FAR := 45.0
 
@@ -83,6 +89,9 @@ static func flag(parent: Node, at: Vector3, yaw: float, key: String, size: Vecto
 		else:
 			s.position = Vector3(w, 0, 0)
 		s._base = s.basis
+		if i == 0:
+			s.lead = true
+			s._base_yaw = atan2(-s._base.x.z, s._base.x.x)
 		s._t = 0.55 * float(segs - i) + fposmod(at.x * 1.7 + at.z, 9.0)   # the wave runs outward
 		var m := MeshInstance3D.new()
 		m.mesh = strip.mesh
@@ -170,7 +179,13 @@ func _process(dt: float) -> void:
 			basis = _base * Basis(axis, fposmod(_t * spin, TAU))
 		FLAG:
 			var f := amp * (0.35 + wind * 1.5)
-			basis = _base * Basis(Vector3.UP, sin(_t * w) * f + sin(_t * w * 2.3 + 0.9) * f * 0.3)
+			var turn := 0.0
+			if lead:
+				# a flag on its pole swings to stream downwind (up to ~34 degrees off its authored way, more in a stronger wind), eased
+				var want := clampf(wrapf(wind_yaw - _base_yaw, -PI, PI), -0.6, 0.6) * clampf(0.2 + wind * 0.6, 0.0, 1.0)
+				_turn = lerpf(_turn, want, minf(dt * 1.2, 1.0))
+				turn = _turn
+			basis = _base * Basis(Vector3.UP, turn + sin(_t * w) * f + sin(_t * w * 2.3 + 0.9) * f * 0.3)
 		BELL:
 			_ring = maxf(0.0, _ring - dt * 0.08)
 			var a := amp * (0.6 + wind * 1.4 * wind_k) + 0.55 * _ring * _ring
