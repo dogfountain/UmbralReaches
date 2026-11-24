@@ -51,9 +51,9 @@ everywhere (`bio_floor`), a forced luminous turquoise tint, stronger shore foam 
 spill is the baked speed at each drop (white streaks and a fast flow). The Upward Falls' own shaders (`wonders/upward_falls/*`) are not touched.
 
 ### Weather
-Wind ripples: two octaves advected along `wind_dir`, amplitude by `wind_strength`; storm chop (a long, strong swell) above 0.55. They are plain uniforms
-(defaults 0.8,0.6 / 0.25) because the weather publishes no wind global yet: `WaterFlow.set_wind(dir, strength)` pushes them to every water material
-(once a `wind_dir` / `wind_strength` global exists, replace the two uniforms by `global uniform`). Rain rings: the existing `wetness` global (rises in rain, lingers after
+Wind ripples: two octaves advected along `wind_dir`, amplitude by `wind_strength`; storm chop (a long, strong swell) above 0.55. They read the
+weather's wind_dir / wind_strength shader globals through core/weather/wind.gdshaderinc, so storms chop the water as they bend the grass.
+Rain rings: the existing `wetness` global (rises in rain, lingers after
 as drips), one expanding ring per hashed cell, one layer (Medium) or two (High).
 
 ### Lake, fen, lit reflections
