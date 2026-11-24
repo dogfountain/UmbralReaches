@@ -2,12 +2,14 @@ extends Node3D
 ## Frame strips of a foe on the shared animation library, in the game's own Wretch with the game's ClipRig: every clip across
 ## one PNG, from the side and from the front three-quarter, the foe really travelling on a striped floor so skating shows.
 ##   godot --path . --resolution 900x700 res://tools/foe_reel.tscn -- --out=shots/aaa/anim [--only=idle,walk] [--model=res://art/models/aaa/mannequin_wretch.glb]
+##       [--kind=gaunt]   another humanoid kind's shared body (its GruntModel.AAA glb unless --model) on its own archetype
 ## Without --model the Wretch's own body is used (art/models/aaa/wretch.glb), or the plain mannequin until that exists.
 ## Tiles are 1/30 s apart (the strike's contact, STRIKE_AT, is the 7th tile) except the loops and the long clips, which are
 ## spread over their length; the names say which.
 
 const ClipRig := preload("res://core/enemy/clip_rig.gd")
 const AaaClips := preload("res://core/enemy/aaa_clips.gd")
+const GruntModel := preload("res://core/enemy/grunt_model.gd")
 const MANNEQUIN := "res://art/models/aaa/mannequin_wretch.glb"
 const SIZE := Vector2i(300, 400)
 const TILES := 10
@@ -18,6 +20,8 @@ var rig: Node3D
 var out := "shots/aaa/anim"
 var only := PackedStringArray()
 var model := ""
+var kind := &""                            ## --kind: the body and archetype of that kind (the Wretch's otherwise)
+var arch := &"shambler"
 var cams: Array[Camera3D] = []
 var views: Array[SubViewport] = []
 var travel := 0.0                          ## metres the foe has walked (it moves for real)
@@ -32,6 +36,8 @@ func _ready() -> void:
 			only = a.trim_prefix("--only=").split(",", false)
 		elif a.begins_with("--model="):
 			model = a.trim_prefix("--model=")
+		elif a.begins_with("--kind="):
+			kind = StringName(a.trim_prefix("--kind="))
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(out) if out.begins_with("res://") else out)
 	_stage()
 	await get_tree().process_frame
@@ -98,7 +104,19 @@ func _spawn() -> void:
 	foe.set_physics_process(false)
 	foe.set_process(false)
 	rig = foe._rig
-	if not (rig is ClipRig):
+	if kind != &"":
+		arch = GruntModel.aaa_archetype(kind)
+		var path := model if model != "" else GruntModel.aaa_model(kind)
+		foe._rig.queue_free()
+		foe._rig = null
+		ClipRig.fit(foe, path, kind, Wretch.AAA_SOCKETS, {"archetype": arch, "keep_look": true})
+		rig = foe._rig
+		var grip: Variant = load("res://core/enemy/aaa_grip.gd")
+		if kind == &"pilgrim":
+			grip.fit(rig, "Right", "Prop_staff")
+		elif kind == &"bulwark":
+			grip.fit(rig, "Left", "")
+	elif not (rig is ClipRig):
 		var path := model if model != "" else MANNEQUIN
 		foe._rig.queue_free()
 		foe._rig = null
@@ -157,10 +175,10 @@ func _want(n: String) -> bool:
 
 
 func _run() -> void:
-	var k: float = rig.walk_stride / maxf(float(AaaClips.clip_info(&"shambler", &"walk").get(&"stride", 1.0)), 0.01)
-	var walk_v := float(AaaClips.clip_info(&"shambler", &"walk").get(&"speed", 1.0)) * k
-	var run_v := float(AaaClips.clip_info(&"shambler", &"run").get(&"speed", 3.0)) * k
-	var sprint_v := float(AaaClips.clip_info(&"shambler", &"sprint").get(&"speed", 6.0)) * k
+	var k: float = rig.walk_stride / maxf(float(AaaClips.clip_info(arch, &"walk").get(&"stride", 1.0)), 0.01)
+	var walk_v := float(AaaClips.clip_info(arch, &"walk").get(&"speed", 1.0)) * k
+	var run_v := float(AaaClips.clip_info(arch, &"run").get(&"speed", 3.0)) * k
+	var sprint_v := float(AaaClips.clip_info(arch, &"sprint").get(&"speed", 6.0)) * k
 	_cam(0.0, 1.0)
 	_step(30, 0.0)
 	if _want("idle"):

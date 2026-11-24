@@ -32,12 +32,31 @@ const AAA_SOCKETS := {"pelvis": "Hips", "body": "Spine", "chest": "UpperChest", 
 
 func _build() -> void:
 	name = "Wretch"
-	var model := AaaModels.aaa_model(&"wretch")
+	var own := _aaa_kind()
+	var model := AaaModels.aaa_model(own)
+	if model == "" and own != &"wretch":
+		own = &"wretch"                  # a kin without its own shared body yet wears the Wretch's
+		model = AaaModels.aaa_model(own)
 	if model != "":
 		# the shared skeleton and its shambler clips (the strike's contact is keyed at STRIKE_AT, the tell at windup_time)
-		AaaClipRig.fit(self, model, _kind(&"wretch"), AAA_SOCKETS,
-				{"archetype": AaaModels.aaa_archetype(&"wretch"), "keep_look": true})
+		AaaClipRig.fit(self, model, _kind(own), _aaa_sockets(),
+				{"archetype": AaaModels.aaa_archetype(own), "keep_look": true})
 		return
 	attach_rig()
 	posture({"hunch": 0.55, "crouch": 0.35, "arm_reach": 0.45, "head_jut": 0.8, "sway": 0.6, "twitch": 0.85, "splay": 0.15})
 	set_flesh(EnemyBody.dress(_rig, _kind(&"wretch")))
+
+
+## The kind whose shared-skeleton model this body wears (a Gaunt, a Pilgrim: their own, the Wretch's until it exists).
+func _aaa_kind() -> StringName:
+	return &"wretch"
+
+
+## Game socket -> UmbralHumanoid bone for this kind's shared body.
+func _aaa_sockets() -> Dictionary:
+	return AAA_SOCKETS
+
+
+## True when the body is a shared-skeleton model on ClipRig (its proportions are modelled: no rig scale on top).
+func on_aaa_body() -> bool:
+	return _rig != null and _rig.get_script() == AaaClipRig

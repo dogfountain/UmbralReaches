@@ -100,3 +100,16 @@ follow-through springs on cloth and Prop_ bones, the head's look).
 3. Bosses (the Bone Abbot first), then the other humanoid enemies, then the creature plans, then the wanderer moved onto
    UmbralHumanoid (art/blender/wanderer.blend is improved, never rebuilt; CharacterRig keeps its procedural layers over
    the clips).
+
+## The hollowed and the Ossuary dead on the kit (24 Nov)
+
+Gaunt, Pilgrim, Husk, Ossuant and Bulwark are specs in tools/blender/aaa_chars/ built by tools/blender/aaa_char.py like the
+Wretch. Kit helpers added for them (tools/blender/aaa/live_kit.py, additive): `ground` (stand a tall or short macro on
+z = 0; a spec sets GROUND), `hood` (a cowl and mantle shelled from the body, optionally pushed to a loose cowl, cloth-simmed
+and torn; with no face opening it is the Bulwark's great helm), `torso_band` on `trunk_profile` (linen, belts, straps that
+follow the trunk's real outline), `planks` (door-shield, two material slots), `staff`, `skull` and `skull_disp` (a skull
+drawn from the body's own MakeHuman head; the move is straight back, not along normals), `spikes`, `join`,
+`relax_edges` (rounds a tear's staircase), `smooth_weights` (long robes), `hard_plate(keep=, smooth=)`; a spec's `extra`
+may return a move (n, 3) or a (D, V) pair. aaa_char.py hooks: GROUND, gear_binders (may add Prop_ bones with
+skeleton.add_extra), after_bind, NODE_NAMES (the Bulwark's shield exports as the node Kin_shield_hand_l on bone
+Prop_shield, its socket "shield"). Strips: `tools/foe_reel.tscn -- --kind=<kind>`.
