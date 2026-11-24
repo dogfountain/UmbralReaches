@@ -272,10 +272,13 @@ def stage_review(o):
             tiles.append(p)
         _stitch(tiles, os.path.join(A.SHOTS, "turntable_night%s.png" % ("" if lod == 0 else "_lod%d" % lod)))
     if which in ("all", "close"):
-        A.shoot(os.path.join(A.SHOTS, "close_mask.png"), (0, -0.75, 5.35), (0.3, -1, 0.08), 2.2, res=(1024, 1024))
-        A.shoot(os.path.join(A.SHOTS, "close_crown.png"), (0, -0.45, 5.75), (-0.7, -1, 0.5), 2.6, res=(1024, 1024))
-        J = F.joints()
-        A.shoot(os.path.join(A.SHOTS, "close_hand.png"), tuple(J["LeftHand"][1] + Vector((0, 0, -0.2))), (0.7, -1, 0.25), 1.7, res=(1024, 1024))
+        pb = arm.pose.bones
+        head = arm.matrix_world @ pb["Head"].head
+        # the mask from below and in front, as the wanderer sees it (the Shade hovers 3.4 m over her)
+        A.shoot(os.path.join(A.SHOTS, "close_mask.png"), head + Vector((0, -0.35, 0.1)), (0.25, -1, -0.35), 2.4, res=(1024, 1024))
+        A.shoot(os.path.join(A.SHOTS, "close_crown.png"), head + Vector((0, -0.2, 0.55)), (0.45, -1, 0.35), 2.8, res=(1024, 1024))
+        hand = arm.matrix_world @ pb["LeftHand"].tail
+        A.shoot(os.path.join(A.SHOTS, "close_hand.png"), hand + Vector((0, -0.1, -0.25)), (0.8, -1, 0.1), 1.8, res=(1024, 1024))
         A.shoot(os.path.join(A.SHOTS, "close_back.png"), (0, 0.4, 3.0), (0.3, 1, 0.15), 6.5, res=(1024, 1024))
     if which in ("all", "poses"):
         tiles = []

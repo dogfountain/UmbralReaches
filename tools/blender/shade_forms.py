@@ -594,7 +594,7 @@ def mask_low(coll):
     P = np.array([tuple(p) for p in verts])
     UVp = np.array(uvp)
     D = mask_relief(P, UVp, fine=False)
-    P[:, 1] -= D
+    P[:, 1] += D                    # positive relief is pressed back (+Y): the sockets and the nasal pit sink, the brow stands out
     o.data.vertices.foreach_set("co", P.ravel())
     o.data.update()
     sol = o.modifiers.new("solid", "SOLIDIFY")

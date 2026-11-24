@@ -214,7 +214,7 @@ func _run() -> void:
 		get_tree().quit(0)
 		return
 	# born 16 m behind the wanderer (as player_vitals spawns it), the wanderer facing +x
-	p.gloom = p.gloom_max
+	p.gloom = p.gloom_max * 0.9          # loud whisper, but under the cap: the wanderer must not spawn a Shade of her own
 	shade = Shade.new()
 	add_child(shade)
 	shade.target = p
