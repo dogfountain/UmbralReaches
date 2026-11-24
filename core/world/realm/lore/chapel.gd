@@ -259,7 +259,7 @@ static func _yard(parent: Node) -> void:
 		if i == 4:
 			L.scrap("ch_yard", fp2 + Vector3(0, -0.2, 0.7))
 	# Edda: a plain rough stone by the apse end, candles, a worn path of offerings
-	var ed: Vector3 = L.gv(-85.2, 44.0)
+	var ed: Vector3 = L.gv(-121.2, 53.5)             # (the spread: rigid with the chapel, -36 / +9.5)
 	var efp: Vector3 = L.headstone(ed, PI, 4, 0.9, Vector2.ZERO, "lore_moss", true)
 	L.p.candle_cluster(ed + Vector3(0.5, 0.0, 0.5), 5, 0.22, rng)
 	L.p.candle_cluster(ed + Vector3(-0.5, 0.0, 0.4), 3, 0.15, rng)
@@ -268,7 +268,7 @@ static func _yard(parent: Node) -> void:
 	L.scrap("ch_edda_grave", efp + Vector3(0, -0.3, 0.9), efp)
 	L.light("EddasStone", ed + Vector3(0.3, 0.9, 0.9), Color(1.0, 0.55, 0.25), 0.45, 4.0)
 	# the keeper's bench by the gate, a pot of banked coals, Ansel's second leaf under it
-	var kb: Vector3 = L.gv(-64.7, 44.7)
+	var kb: Vector3 = L.gv(-100.7, 54.2)
 	L.bench(kb, PI * 0.5)
 	var potm: ArrayMesh = LK.pooled("coal_pot", func() -> ArrayMesh:
 		var cm := CreatureMesh.new(14)
