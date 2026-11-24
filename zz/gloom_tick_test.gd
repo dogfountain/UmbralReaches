@@ -60,7 +60,7 @@ func _load_world() -> void:
 ## Open ground out of every fire's reach, on the Pilgrims' Road side of the Realm.
 func _dark_spot() -> Vector3:
 	var space := p.get_world_3d().direct_space_state
-	for xz: Vector2 in [Vector2(62, 60), Vector2(70, 66), Vector2(56, 70), Vector2(80, 55), Vector2(90, 80), Vector2(50, 90), Vector2(110, 95), Vector2(40, 120), Vector2(130, 60)]:
+	for xz: Vector2 in [Vector2(93.0, 73.5), Vector2(105.0, 82.5), Vector2(84.0, 88.5), Vector2(120.0, 66.0), Vector2(135.0, 103.5), Vector2(75.0, 118.5), Vector2(161.5, 127.5), Vector2(3.0, 179.0), Vector2(195.0, 73.5)]:
 		var y := RealmLayout.ground(space, xz.x, xz.y)
 		var at := Vector3(xz.x, y, xz.y)
 		var lip := at + Vector3(0.0, 3.0, -6.0)            # where _hanging catches the slab's lip

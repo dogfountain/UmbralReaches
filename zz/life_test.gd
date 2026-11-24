@@ -280,7 +280,7 @@ func _run() -> void:
 			missing.append(k + "(not imported)")
 	check(missing.is_empty(), "sounds load %s" % str(missing))
 	# ---- script time near the busiest spot (the fen)
-	await _put(player, Vector3(70, 0, -20))
+	await _put(player, Vector3(105.0, 0, -46.5))
 	await _secs(1.0)
 	w.kind_us.clear()
 	w.kind_glide_us.clear()

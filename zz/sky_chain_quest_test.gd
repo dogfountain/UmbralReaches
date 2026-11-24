@@ -6,7 +6,7 @@ extends Node
 const Q := preload("res://core/story/quest_chains_sky_chain.gd")
 const Cast := preload("res://core/life/village/village_cast.gd")
 const KINDS := ["find", "reach", "gather", "talk", "slay", "collect", "seal", "cond", "visit", "carry", "turnin", "place", "kill", "escort"]
-const ANCHOR := Vector2(76.0, -131.0)
+const ANCHOR := Vector2(114.0, -213.0)
 
 
 func _ready() -> void:
