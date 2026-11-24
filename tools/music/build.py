@@ -73,12 +73,13 @@ def cmd_dump(args):
 def library(args):
     from render import Library
     root = args.lib or os.environ.get("UMBRAL_MUSIC_LIB") or os.path.join(ROOT, "art", "audio", "_libs", "vsco2")
-    return Library(root, os.path.join(HERE, "instruments.json"), extras_dir=os.path.join(args.out or "/tmp", "_extras"))
+    return Library(root, os.path.join(HERE, "instruments.json"), extras_dir=os.path.join(os.path.abspath(root), "_extras"))   # beside the library (not the game's music folder)
 
 
 def cmd_extras(args):
     from extras import write_extras
-    print(write_extras(args.lib or os.path.join(ROOT, "art", "audio", "_libs", "vsco2"), os.path.join(args.out or "/tmp", "_extras")))
+    lib = args.lib or os.path.join(ROOT, "art", "audio", "_libs", "vsco2")
+    print(write_extras(lib, os.path.join(os.path.abspath(lib), "_extras")))
 
 
 def truncate(p, bars):

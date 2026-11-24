@@ -42,7 +42,8 @@ func _process(delta: float) -> void:
 			_wait = 0.0
 			var ctx: Dictionary = stage.ctx
 			if bool(ctx.get("ready", false)):
-				_build()
+				_built = true
+				Phys.at_tick(_build)            # the build casts rays (FolkStage.ground_at): only inside a physics tick
 		return
 	if not Reg.enabled:
 		return
@@ -54,7 +55,6 @@ func _process(delta: float) -> void:
 
 
 func _build() -> void:
-	_built = true
 	var sites: Dictionary = stage.sites
 	_hearthward_smoke()
 	for g: String in sites:

@@ -68,6 +68,13 @@ def encode_ogg(wav_path, ogg_path, quality=5):
     try:
         r = subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", wav_path, "-c:a", "libvorbis", "-q:a", str(quality), ogg_path],
                            capture_output=True)
+        if r.returncode == 0 and os.path.exists(ogg_path):
+            return True
+    except FileNotFoundError:
+        pass
+    # an ffmpeg built without libvorbis (Homebrew's, Nov 2026): the reference encoder, oggenc (brew install vorbis-tools)
+    try:
+        r = subprocess.run(["oggenc", "-Q", "-q", str(quality), "-o", ogg_path, wav_path], capture_output=True)
         return r.returncode == 0 and os.path.exists(ogg_path)
     except FileNotFoundError:
         return False

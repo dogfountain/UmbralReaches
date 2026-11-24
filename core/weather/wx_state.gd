@@ -18,6 +18,8 @@ static var flash := 0.0                  ## 0..1 lightning's light, this frame (
 static var lightning_active := false     ## a thunder kind holds the camera: the old front's strikes stand down (one lightning system)
 static var wet := 0.0                    ## 0..1 the sky's wish for the ground: rain, hail melt, fog drip (weather_life eases the ground to it)
 static var ice := 0.0                    ## 0..1 the sky's wish for frost and glaze
+static var ground_wet := 0.0             ## 0..1 the ground's wetness now (weather_life eases it; the "wetness" shader global carries the same)
+static var ground_frost := 0.0           ## 0..1 the ground's frost now (the "frost" shader global carries the same)
 
 # gameplay (readable and fair: each is a smooth multiplier of something the world already shows: fog you can see, wind you can hear)
 static var sight := 1.0                  ## x the foes' chase range (fog, blizzard, ash shorten it, a blood moon lengthens it)
