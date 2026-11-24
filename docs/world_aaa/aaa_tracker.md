@@ -13,8 +13,12 @@ merged (on master, not yet judged in game), running (an agent owns it), sent bac
 | Colourful, meaningful, vibrant dark fantasy; varied ground colours | terrain + lighting agents | running |
 | Mountain with waterfall and the other signature landmarks | landmark Blender wave | queued (land shapes and water merged; models not built) |
 | AAA lighting system, modest cost ("lighting is so important") | rendering and night lighting agent | running |
+| Moon shafts through forest canopy: visible volumetric beams and dappled moonlight from inside any wood (Luke asked directly; master's shafts do not read) | rendering and night lighting agent | running |
+| Lens flares when looking up (moon, lightning, close fires): restrained, occluded by leaves, as AAA games do (Luke) | rendering and night lighting agent | running |
+| Weather drives the lighting: every kind produces its own lighting (docs/world_aaa/weather_lighting.md: contract WxState.light, per-kind table) | weather intensity + lighting + weather-world agents | running |
 | Terrain surfaces (CC0 photoscanned layers, height blending) | terrain surfaces agent | running |
-| Weather: 20+ intense kinds, frequent, impactful; trees and grass sway with it | weather (merged) | merged; intensity judged weak in captures: goes back per kind |
+| Weather: 20+ intense kinds, frequent, impactful; trees and grass sway with it | weather intensity agent | sent back: all 23 captured at peak; most only tint the sky (no rain streaks, snow, funnel, fog, ash, swarms) |
+| Glowing particles meaningful, not cartoonish (wisps, ghost mist, starfall, embers, fireflies, ambient motes) | weather intensity agent | running |
 | Weather transforms the world: snow covers everything, ash scorches, rain floods, prints in snow, mud and puddles, every kind leaves its mark | weather-world agent | running |
 | Skills like Destiny, 5x more realistic | skills (merged) | merged; to judge in captures |
 | Sound rework, new music (ambient was terrible) | sound (merged) + render | merged, score rendered; not yet listened to; AI SFX wait on Luke's Hugging Face login |
@@ -34,4 +38,5 @@ merged (on master, not yet judged in game), running (an agent owns it), sent bac
 | RAM: never overloaded; Blender may use half (12 GB) | run_guarded.sh | in force |
 | Disk: managed carefully | lead | in force (worktrees removed on merge; >= 40 GB free) |
 | Frame rate held (120 mean, 1% lows >= 100 on High) | every agent's A/B + final perf pass | gate in force; perf pass queued |
-| Ship: one suite, perf, push, app rebuild | lead | after the waves land |
+| Final critique of the whole game (Luke: "if anything misses by the hair on your chin, send back immediately"): eleven-role panel, full size, in game light, motion frame by frame; zero tolerance | lead | after every wave lands; repeated until it finds nothing |
+| Ship: one suite, perf, push, app rebuild | lead | after the final critique passes |
