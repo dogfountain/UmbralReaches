@@ -43,10 +43,23 @@ func _init() -> void:
 func _build() -> void:
 	super._build()
 	name = "CinderCaster"
+	if AaaModels.aaa_model(_kind(&"spitter")) != "":
+		_tint_sac()                      # the shared-skeleton smith wears its own baked look (slag, embers and all)
+		return
 	if _rig:
 		_rig.scale = Vector3(0.95, 1.02, 0.95)
 	_tint()
 	_slag()
+
+
+## The sac in its throat cradle burns orange, full of slag.
+func _tint_sac() -> void:
+	if _sac and _sac.mesh and _sac.mesh.material is ShaderMaterial:
+		if _sac_mat == null:
+			_sac_mat = (_sac.mesh.material as ShaderMaterial).duplicate() as ShaderMaterial
+			_sac_mat.set_shader_parameter("glow", Color(1.0, 0.38, 0.06))
+			_sac_mat.set_shader_parameter("skin", Color(0.32, 0.2, 0.13))
+		_sac.material_override = _sac_mat
 
 
 func _tint() -> void:
@@ -66,12 +79,7 @@ func _tint() -> void:
 	for mi in _flesh:
 		if is_instance_valid(mi) and mi != _sac:
 			mi.material_override = _mat
-	if _sac and _sac.mesh and _sac.mesh.material is ShaderMaterial:
-		if _sac_mat == null:
-			_sac_mat = (_sac.mesh.material as ShaderMaterial).duplicate() as ShaderMaterial
-			_sac_mat.set_shader_parameter("glow", Color(1.0, 0.38, 0.06))
-			_sac_mat.set_shader_parameter("skin", Color(0.32, 0.2, 0.13))
-		_sac.material_override = _sac_mat
+	_tint_sac()
 
 
 ## A crust of slag over its shoulders and back, cracked through with ember (CreatureMesh parts, cached).
