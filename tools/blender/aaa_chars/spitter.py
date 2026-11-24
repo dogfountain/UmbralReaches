@@ -44,7 +44,7 @@ GLOW_PARTS = {"Glands": ((0.16, 0.75, 0.5), 1.3), "Bile": ((0.2, 0.85, 0.6), 1.5
 SKIN_KIND = "skin_wet"
 MATERIALS = {"Loin": ("robe", ((0.1, 0.09, 0.06), (0.18, 0.16, 0.11))), "Harness": "leather", "Wraps": ("robe", ((0.22, 0.2, 0.15), (0.34, 0.31, 0.24))),
              "Cradle": "iron", "Claws": "claw", "Phials": "iron"}
-RATIOS = {"Body": 0.42, "Loin": 0.5, "Harness": 1.0, "Wraps": 0.5, "Cradle": 1.0, "Phials": 1.0, "Claws": 0.5,
+RATIOS = {"Body": 0.42, "Loin": 0.14, "Harness": 1.0, "Wraps": 0.35, "Cradle": 1.0, "Phials": 1.0, "Claws": 0.5,
           "Eyes": 0.45, "Glands": 0.3, "Bile": 0.6}
 
 
@@ -65,9 +65,24 @@ def shape(P, N, J):
     nk = J["neck"]
     front = P[:, 1] < nk[1] - 0.02
     # the throat pouch: a swollen gular sac from under the chin down the throat, the anatomy that feeds the spat sac
-    dl = np.exp(-((P[:, 0] / 0.075) ** 2 + ((P[:, 2] - (nk[2] - 0.01)) / 0.065) ** 2)) * front
-    D += N * (0.04 * dl)[:, None]
-    D[:, 2] -= 0.012 * dl                                            # heavy: it sags
+    dl = np.exp(-((P[:, 0] / 0.085) ** 2 + ((P[:, 2] - (nk[2] - 0.02)) / 0.07) ** 2)) * front
+    D += N * (0.055 * dl)[:, None]
+    D[:, 2] -= 0.02 * dl                                             # heavy: it sags
+    # sagging wet folds: the belly hangs over a deep crease, the chest sags in a fold over the ribs, rolls on the
+    # lower back and the nape (each a crease with the skin bulging over it)
+    def roll(zc, w, depth, bulge, mask):
+        D[:] += N * ((-depth * np.exp(-((P[:, 2] - zc) / w) ** 2) + bulge * np.exp(-((P[:, 2] - zc - 1.6 * w) / (1.6 * w)) ** 2)) * mask)[:, None]
+    pel, sp2, sp1 = J["pelvis"][2], J["spine-2"][2], J["spine-1"][2]
+    fr = (P[:, 1] < J["spine-2"][1]) * (np.abs(P[:, 0]) < 0.2)
+    bk = (P[:, 1] > J["spine-2"][1]) * (np.abs(P[:, 0]) < 0.2)
+    sag = np.cos(np.clip(P[:, 0] / 0.2, -1, 1) * 1.2)
+    roll(pel + 0.06 - 0.02 * (1 - sag), 0.012, 0.014, 0.012, fr)                # the belly's overhang
+    roll(sp1 - 0.07 - 0.015 * (1 - sag), 0.009, 0.008, 0.007, fr * (np.abs(P[:, 0]) > 0.03))   # under the sagging chest
+    roll(pel + 0.11, 0.01, 0.008, 0.008, bk)                                    # lower-back rolls
+    roll(pel + 0.19, 0.009, 0.006, 0.006, bk)
+    nb = (P[:, 1] > nk[1]) * (np.abs(P[:, 0]) < 0.09)
+    roll(nk[2] - 0.035, 0.007, 0.007, 0.006, nb)                                # the nape's fat rolls
+    roll(nk[2] + 0.005, 0.006, 0.005, 0.004, nb)
     # the gland bank swells the back where the glands sit
     for x, z, r in _gland_spots(J):
         g = np.exp(-(((P[:, 0] - x) / (r * 1.8)) ** 2 + ((P[:, 2] - z) / (r * 2.0)) ** 2)) * (P[:, 1] > J["spine-1"][1] - 0.02)
@@ -92,9 +107,9 @@ def extra(P, N, J):
     D = np.zeros(len(P))
     z0 = J["spine-2"][2]
     back = P[:, 1] > J["spine-1"][1] - 0.02
-    for _ in range(140):
-        c = np.array([rng.uniform(-0.2, 0.2), 0.0, rng.uniform(z0 - 0.1, J["head-2"][2])])
-        r = rng.uniform(0.004, 0.011)
+    for _ in range(170):
+        c = np.array([rng.uniform(-0.22, 0.22), 0.0, rng.uniform(z0 - 0.15, J["head-2"][2])])
+        r = rng.uniform(0.005, 0.014)
         d = np.linalg.norm((P - c)[:, [0, 2]], axis=1)
         D += 0.6 * r * np.exp(-(d / r) ** 2) * back * (np.abs(P[:, 0]) < 0.24)
     for _ in range(40):
@@ -114,14 +129,20 @@ def extra(P, N, J):
         ab = b - a
         t = np.clip(((P - a) @ ab) / (ab @ ab), 0, 1)
         d = np.linalg.norm(P - (a + t[:, None] * ab), axis=1)
-        D += -0.0022 * np.exp(-(d / 0.0035) ** 2) + 0.0012 * np.exp(-((d - 0.006) / 0.003) ** 2)
+        D += -0.0035 * np.exp(-(d / 0.004) ** 2) + 0.002 * np.exp(-((d - 0.007) / 0.0035) ** 2)
     # veins standing in the arms and the throat
     from mathutils import noise as nz
-    sel = np.nonzero((np.abs(P[:, 0]) > 0.2) | (np.abs(P[:, 2] - nk[2]) < 0.05))[0]
+    sel = np.nonzero((np.abs(P[:, 0]) > 0.2) | ((np.abs(P[:, 2] - nk[2]) < 0.08) & (P[:, 1] < nk[1])))[0]
     for i in sel:
-        v = abs(nz.noise((P[i] * 32.0).tolist()))
-        if v < 0.04:
-            D[i] += 0.0008 * (1 - v / 0.04)
+        thr = 0.06 if P[i, 1] < nk[1] and abs(P[i, 2] - nk[2]) < 0.08 else 0.04      # the pouch is veined thickest
+        v = abs(nz.noise((P[i] * 30.0).tolist()))
+        if v < thr:
+            D[i] += 0.0016 * (1 - v / thr)
+    # the skin's sag: deep creases where the body folds (wrinkles round the throat pouch and under the arms)
+    for sd in ("l", "r"):
+        ax = J[sd + "-shoulder"]
+        d = np.linalg.norm(P - (ax + np.array([0.0, 0.0, -0.08])), axis=1)
+        D += -0.0012 * np.maximum(np.sin(P[:, 2] * 220.0), 0) * np.exp(-(d / 0.06) ** 2)
     return D
 
 
@@ -153,7 +174,7 @@ def gear(K, P):
     K.claws(P, length=0.02, curl=0.008)
     pel, kn = J["pelvis"][2], J["l-knee"][2]
     # a ragged loincloth under the belly
-    K.garment_tube(P + "_Loin", P, pel + 0.03, kn + 0.12, flare=0.1, cinch=1.0, seed=2.0)
+    K.garment_tube(P + "_Loin", P, pel + 0.03, kn + 0.12, flare=0.1, cinch=1.0, seed=2.0, subdiv=1, holes=0.7)
     K.detail(bpy.data.objects[P + "_Loin"], "cloth", seed=2)
     kz = max(v.co.z for v in bpy.data.objects[P + "_Loin"].data.vertices)
     clav = J["l-clavicle"][2]
