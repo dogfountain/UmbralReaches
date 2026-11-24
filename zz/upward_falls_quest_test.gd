@@ -42,11 +42,11 @@ func _physics_process(_d: float) -> void:
 		for st: Dictionary in q.steps:
 			if st.has("at"):
 				var at: Vector2 = st.at
-				ok(at.distance_to(Vector2(-207.0, -18.0)) < 20.0, "%s: step point %s is at the weir" % [id, at])
+				ok(at.distance_to(Vector2(-310.5, -43.5)) < 20.0, "%s: step point %s is at the weir" % [id, at])
 	for pid: String in Chains.PICKUPS:
 		var p: Dictionary = Chains.PICKUPS[pid]
 		var near: Vector2 = p.near
-		ok(near.distance_to(Vector2(-207.0, -18.0)) < 24.0, "%s is near the weir" % pid)
+		ok(near.distance_to(Vector2(-310.5, -43.5)) < 24.0, "%s is near the weir" % pid)
 		ok(not RealmLayout.river_mask(near.x, near.y) > 0.3, "%s is not in the river" % pid)
 		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(near.x, 40.0, near.y), Vector3(near.x, -5.0, near.y), 1))
 		var over := String((hit.collider as Node).get_path()) if hit else "nothing"

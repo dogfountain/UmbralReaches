@@ -121,7 +121,7 @@ static func hares(add: Callable, space: PhysicsDirectSpaceState3D, keep_off: Arr
 	var hrng2 := RandomNumberGenerator.new()
 	hrng2.seed = seed_base + 1733
 	var hj := 0
-	for c: Vector2 in [Vector2(-110.0, 205.0), Vector2(20.0, 214.0), Vector2(125.0, 205.0), Vector2(-232.0, 34.0), Vector2(190.0, 54.0)]:
+	for c: Vector2 in [Vector2(-165.0, 291.0), Vector2(-17.0, 273.0), Vector2(187.5, 291.0), Vector2(-330.0, 54.5), Vector2(285.0, 64.5)]:
 		var spots2: Array[Vector3] = []
 		for k in 40:
 			if spots2.size() >= 2 + (hj % 2):

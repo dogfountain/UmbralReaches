@@ -24,6 +24,7 @@ const OldUnder := preload("res://core/world/realm/flora_old_undergrowth.gd")
 const Emit := preload("res://core/world/realm/flora_emit.gd")
 const Cache := preload("res://core/world/realm/flora_cache.gd")
 const Pilot := preload("res://core/world/realm/scale_pilot.gd")
+const Detail := preload("res://core/world/realm/ground_detail.gd")
 const Scorch := preload("res://core/world/realm/rift/scorch.gd")     ## the rift's burned ground (dying ring, snags, bare ash)
 
 const CHUNK := Emit.CHUNK              ## undergrowth chunks
@@ -52,6 +53,7 @@ const TREE_SPACING := {"oak": 6.2, "birch": 3.2, "pine": 3.6, "willow": 6.5, "sn
 const Tables := preload("res://core/world/realm/flora_tables.gd")
 const UNDER := Tables.UNDER           ## undergrowth: instances per m2 by biome
 const LOOKS := Tables.LOOKS           ## each new region's own look over its biome (flora_tables.gd)
+const Palette := preload("res://core/world/realm/flora_palette.gd")
 const TINTED := ["grass", "tallgrass", "heather", "flowers", "fern", "shrub", "moss"]
 const LOOK_EDGE := 8.0                 ## a look fades out this far outside its region
 static var r30 := false                ## --no-r31-flora (A/B)
@@ -1131,6 +1133,7 @@ static var _under_ids := {}
 
 static func _place_under(_rng: RandomNumberGenerator, items: Dictionary) -> void:
 	var kinds := UNDER.keys()
+	Detail.wild_field(load(Cache.SELF))           # the density rule: full near a site or way, thinning into the wild
 	var ids := {}
 	for sp: String in kinds:
 		ids[sp] = TreeGen.ids(sp)
@@ -1274,6 +1277,8 @@ static func _under_cell(rng: RandomNumberGenerator, items: Dictionary, out: Arra
 		if code == 17 and y > WATER_Y - 0.12:
 			continue                                   # pads only on open water
 		rate *= _under_mod(code, x, z, cov, near_spawn)
+		if code <= 3 or code == 5 or code == 6 or code == 8:
+			rate *= Detail.wild(x, z)                       # grass, flowers, heather, litter, moss: thinner in the wild between places
 		var expect := rate * UCELL * UCELL
 		var n := int(expect)
 		if rng.randf() < expect - n:
@@ -1335,7 +1340,9 @@ static func _under_cell(rng: RandomNumberGenerator, items: Dictionary, out: Arra
 				lane = _near_lane(xf * mesh_aabb(id))
 			var col := _tint(rng, 0.14 if code != 2 else 0.05)
 			if tinted:
-				col = Color(col.r * tint.r, col.g * tint.g, col.b * tint.b, 1.0) * (preload("res://core/world/realm/flora_signature.gd").flower_tint(px, pz) if code == 2 else Color.WHITE)      # flowers take the region's own hue
+				col = Color(col.r * tint.r, col.g * tint.g, col.b * tint.b, 1.0)
+			if tinted or code == 12 or code == 11:
+				col *= Palette.mul(code, px, pz)      # the region's own colour, in drifts (flora_palette.gd)
 			if lane:
 				out.append([id, xf, col, lane, sp])        # the lane check after the pass
 			else:

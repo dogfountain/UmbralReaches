@@ -123,10 +123,10 @@ static func _fix(n: Node) -> bool:
 	if not (applied is Vector2 and is_equal_approx((applied as Vector2).x, begin) and is_equal_approx((applied as Vector2).y, end)):
 		var rk := _range_k()
 		if end > 0.0:
-			end = minf(end * rk, FAR_CAP)
+			end = minf(end * rk, StreamingQuality.far_cap())
 			g.visibility_range_end = end
 		if begin > 0.0:
-			begin = minf(begin * rk, FAR_CAP - 20.0)
+			begin = minf(begin * rk, StreamingQuality.far_cap() - 20.0)
 			g.visibility_range_begin = begin
 		g.set_meta(&"range_k", Vector2(begin, end))
 	# the near half of a swap (its stand-in is a sibling that begins) keeps its own cut: two meshes dithering over the
@@ -174,7 +174,7 @@ static var _rk := -1.0
 ## RANGE_K, or `--range-k=` (A/B in perf tours).
 static func _range_k() -> float:
 	if _rk < 0.0:
-		_rk = RANGE_K
+		_rk = StreamingQuality.range_k()          # by tier
 		for a in OS.get_cmdline_user_args():
 			if a.begins_with("--range-k="):
 				_rk = float(a.trim_prefix("--range-k="))

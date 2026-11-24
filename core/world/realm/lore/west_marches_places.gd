@@ -13,19 +13,19 @@ static func build(parent: Node) -> void:
 			return
 	var L: RefCounted = LK.begin(parent, "R37WestPlaces", 37037)
 	# --- Weirford ------------------------------------------------------------------------------
-	DoubledPlaces._grave(L, "wf_grave", "r37w_wf_grave", [Vector2(-226.0, 74.0), Vector2(-228.0, 77.5), Vector2(-224.0, 78.5)], false, 4)
+	DoubledPlaces._grave(L, "wf_grave", "r37w_wf_grave", [Vector2(-324.0, 94.5), Vector2(-326.0, 98.0), Vector2(-322.0, 99.0)], false, 4)
 	# --- the Sorrow's Banks --------------------------------------------------------------------
-	DoubledPlaces._notice(L, "sr_ford", "r37w_sr_ford", [Vector2(-194.0, -26.0), Vector2(-186.0, -18.0), Vector2(-192.0, -34.0)])
-	DoubledPlaces._grave(L, "sr_reeve", "r37w_sr_reeve", [Vector2(-228.0, -22.0), Vector2(-224.0, -34.0), Vector2(-232.0, -12.0)], true)
-	DoubledPlaces._page_stone(L, "sr_boats", "r37w_sr_boats", [Vector2(-222.0, 8.0), Vector2(-226.0, -2.0), Vector2(-214.0, 24.0)])
+	DoubledPlaces._notice(L, "sr_ford", "r37w_sr_ford", [Vector2(-289.0, -52.5), Vector2(-281.0, -44.5), Vector2(-296.0, -70.5)])
+	DoubledPlaces._grave(L, "sr_reeve", "r37w_sr_reeve", [Vector2(-342.0, -49.5), Vector2(-328.0, -70.5), Vector2(-348.0, -34.5)], true)
+	DoubledPlaces._page_stone(L, "sr_boats", "r37w_sr_boats", [Vector2(-333.0, -4.5), Vector2(-339.0, -19.5), Vector2(-312.0, 44.5)])
 	# --- the empty plinth (the old valley) -------------------------------------------------------------------
-	DoubledPlaces._notice(L, "hr_warning", "r37w_hr_warning", [Vector2(-194.0, -80.0), Vector2(-198.0, -72.0), Vector2(-190.0, -86.0)])
-	DoubledPlaces._grave(L, "hr_mason", "r37w_hr_mason", [Vector2(-238.0, -94.0), Vector2(-244.0, -88.0), Vector2(-232.0, -100.0)], false, 1)
-	DoubledPlaces._page_stone(L, "hr_boy", "r37w_hr_boy", [Vector2(-240.0, -118.0), Vector2(-244.0, -112.0), Vector2(-234.0, -124.0)])
+	DoubledPlaces._notice(L, "hr_warning", "r37w_hr_warning", [Vector2(-290.5, -136.5), Vector2(-294.5, -128.5), Vector2(-286.5, -142.5)])
+	DoubledPlaces._grave(L, "hr_mason", "r37w_hr_mason", [Vector2(-357.0, -157.5), Vector2(-366.0, -148.5), Vector2(-339.0, -168.5)], false, 1)
+	DoubledPlaces._page_stone(L, "hr_boy", "r37w_hr_boy", [Vector2(-360.0, -193.5), Vector2(-366.0, -184.5), Vector2(-351.0, -202.5)])
 	# --- the Siege Lines -------------------------------------------------------------------------
-	DoubledPlaces._page_stone(L, "sg_roll_1", "r37w_sg_roll_1", [Vector2(-216.0, 120.0), Vector2(-220.0, 124.0), Vector2(-214.0, 114.0)])
-	DoubledPlaces._page_stone(L, "sg_roll_2", "r37w_sg_roll_2", [Vector2(-176.0, 118.0), Vector2(-180.0, 112.0), Vector2(-170.0, 122.0)])
-	DoubledPlaces._page_stone(L, "sg_roll_3", "r37w_sg_roll_3", [Vector2(-196.0, 218.0), Vector2(-188.0, 224.0), Vector2(-204.0, 214.0)])
-	DoubledPlaces._grave(L, "sg_grave", "r37w_sg_grave", [Vector2(-176.0, 150.0), Vector2(-174.0, 160.0), Vector2(-178.0, 138.0)], true, 0)
+	DoubledPlaces._page_stone(L, "sg_roll_1", "r37w_sg_roll_1", [Vector2(-319.0, 177.5), Vector2(-323.0, 181.5), Vector2(-317.0, 171.5)])
+	DoubledPlaces._page_stone(L, "sg_roll_2", "r37w_sg_roll_2", [Vector2(-279.0, 175.5), Vector2(-283.0, 169.5), Vector2(-273.0, 179.5)])
+	DoubledPlaces._page_stone(L, "sg_roll_3", "r37w_sg_roll_3", [Vector2(-294.0, 310.5), Vector2(-282.0, 319.5), Vector2(-306.0, 304.5)])
+	DoubledPlaces._grave(L, "sg_grave", "r37w_sg_grave", [Vector2(-279.0, 207.5), Vector2(-277.0, 217.5), Vector2(-281.0, 195.5)], true, 0)
 	L.finish()
-	L.note("The Outer Marches, west (r37)", Vector3(-214.0, 0.0, 40.0))
+	L.note("The Outer Marches, west (r37)", Vector3(-312.0, 0.0, 60.5))

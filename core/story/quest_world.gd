@@ -64,7 +64,7 @@ static func prepare(v: Node3D) -> void:
 			spots["stand_" + qid] = Hier.palm_pos(1) if bool(qd.stands.get("palm", false)) else _spot(nav, qd.stands.at)
 	spots["stair"] = _spot(nav, Chains.ESCORT.to)
 	spots["hollow"] = spots.get("lantern", Vector3.INF)
-	spots["names"] = _spot(nav, Vector2(-82.3, 44.6), 0.5)
+	spots["names"] = _spot(nav, Vector2(-118.3, 54.1), 0.5)
 	spots["waystone"] = _spot(nav, Chains.ESCORT.stone)
 	spots["staff"] = _spot(nav, Vector2(-22.4, 52.0))
 	for k2: String in spots:

@@ -3,6 +3,12 @@ render_mode diffuse_burley, specular_schlick_ggx;
 // Realm ground (core/world/realm/realm_land.gd). Biome splat from vertex data:
 //   COLOR  r meadow  g forest loam  b fen mud  a ash      UV  x heath  y crag scree
 //   UV2    x ruin flagstone  y worn path (overlay)
+// Ground detail (Luke: the open land read flat): vertex COLOR's weights are scaled by (1 - 0.4 * damp), so the sum
+// the shader already normalises away carries one more channel (damp: how hollow and how low the ground is, realm_land.gd
+// _damp). Within a biome, low-frequency patches hand part of the layer's weight to a companion layer (loam to mud and
+// meadow, meadow to loam, heath to scree...), so one repeating texture never covers a plain; mid slopes take earth and
+// scree before the cliff rock begins; hollows go to dark damp mud. The companion is the one extra fetch, paid by the
+// salt-stain fetch that now only runs near the pans.
 // Salt crust (the White Pans; its own textures salt_alb / salt_nrm, tools/realm_salt_texture.gd) is weight slot 7:
 // not in the vertex data (a custom vertex channel did not survive the terrain's rebuilds) but analytic: the same
 // warped rect falloff as RealmLayout.place_weight, from salt_rect; the vertex weights share what it leaves.
@@ -27,7 +33,7 @@ global uniform float wetness;                    // the rain wets the ground (co
 uniform float salt_scale = 0.2;
 uniform vec4 salt_rect = vec4(160.0, 112.0, 258.0, 240.0);     // x0 z0 x1 z1 = RealmLayout.PANS
 uniform vec3 tint = vec3(0.8, 0.88, 1.0);        // cool night grading of the authored colours
-uniform float saturation = 0.95;
+uniform float saturation = 1.3;           // 0.95 -> 1.3: jewel tones under the night grade (Luke, 24 Nov: "extremely vibrant but still dark fantasy"); brightness untouched
 uniform float brightness = 0.6;          // 1.2 -> 0.6 (Luke, 7 Nov: the ground twice as dark); lamp_gain doubled so the fire pools hold
 uniform float broad_normal = 0.35;               // metre-scale lumps so open ground never reads as a smooth dune
 uniform float normal_strength = 1.0;
@@ -129,7 +135,7 @@ void fragment() {
 	vec2 sd = max(max(salt_rect.xy - sq, vec2(0.0)), sq - salt_rect.zw);
 	// the pans' edge is a stain, not a line: salt creeps out over the bank in patches (a wider, noise-broken falloff)
 	float sdl = length(sd);
-	float sn = texture(alb, vec3(sq * 0.045, 3.0)).a;
+	float sn = sdl < 14.0 ? texture(alb, vec3(sq * 0.045, 3.0)).a : 0.5;      // (no stain past 13.75 m: 1 - 13.75 / 11 + 0.25 < 0)
 	// (map audit, 18 Nov: over 26 m it crept 9-24 m out, onto the Nave crypt's gate, Saltmarket's yard, the mere's bank and
 	// the Southwood path: now a stain of a few metres past the pans' bank)
 	float salt_t = clamp(1.0 - sdl / 11.0 + (sn - 0.5) * 0.5 * min(sdl / 4.0, 1.0), 0.0, 1.0);
@@ -137,6 +143,25 @@ void fragment() {
 	float w_rest = w_a.r + w_b.x + w_a.g + w_a.b + w_a.a + w_b.y + w_b.z;
 	float w_k = (1.0 - w_salt) / max(w_rest, 0.001);
 	float w[8] = float[](w_a.r * w_k, w_b.x * w_k, w_a.g * w_k, w_a.b * w_k, w_a.a * w_k, w_b.y * w_k, w_b.z * w_k, w_salt);
+	// damp (hollows, low ground; baked into the weights' sum) and the broad patches that vary each biome's own layer
+	float damp = clamp((1.0 - w_rest) * 2.5, 0.0, 1.0);
+	vec2 pp = wpos.xz;
+	float macro = texture(alb, vec3(rot(pp, 0.6) * 0.021, 3.0)).a;
+	float macro2 = texture(alb, vec3(rot(pp, 2.1) * 0.0063, 1.0)).a;
+	float patch_n = smoothstep(0.36, 0.72, macro2 * 0.5 + vnoise(rot(pp, 0.9) * 0.11) * 0.5);
+	// mid slopes (before the cliff rock at 34 deg): earth and grit show through the turf
+	float steep = 1.0 - smoothstep(0.84, 0.95, wnrm.y);
+	// companion layer by kind: soil under the meadow, straw under the heath, mud and grass in the leaf litter, scree under crag and ash
+	const int COMP[8] = int[](2, 5, 3, 2, 5, 2, 6, 7);
+	const int COMP_STEEP[8] = int[](5, 5, 5, 5, 5, 2, 6, 7);
+	for (int i = 0; i < 6; i++) {
+		float give = w[i] * clamp(max(patch_n * 0.5, steep * 0.55), 0.0, 0.6);
+		float to_mud = w[i] * damp * 0.7;
+		int c = steep > 0.5 ? COMP_STEEP[i] : COMP[i];
+		w[i] -= give + to_mud;
+		w[c] += give;
+		w[3] += to_mud;
+	}
 	if (dbg_skip >= 0 && dbg_skip < 8) { w[dbg_skip] = 0.0; }
 	// r38: below its own region the salt crust must not show on other ground at all (its crack network drew white scratches across
 	// Saltmarket's flagstones): the weight is cut to nothing under 0.7 and ramps to full by 0.95, so the White Pans proper are unchanged
@@ -155,9 +180,7 @@ void fragment() {
 	bool near_on = fk < 0.999;
 	bool far_on = fk > 0.001;
 
-	// broad variation (breaks tiling): low-frequency heights of two layers
-	float macro = texture(alb, vec3(rot(p, 0.6) * 0.021, 3.0)).a;
-	float macro2 = texture(alb, vec3(rot(p, 2.1) * 0.0063, 1.0)).a;
+	// (broad variation, breaks tiling: macro and macro2 above)
 
 	// biome layers, height-blended
 	vec4 a_i[8];
@@ -323,13 +346,61 @@ void fragment() {
 		}
 		float edge = smoothstep(0.4, 0.62, path + (pa.a - 0.5) * 0.45 + (macro - 0.5) * 0.3);
 		col = mix(col, pa.rgb * path_bright, edge);
+		col *= 1.0 - 0.2 * smoothstep(0.03, 0.4, path) * (1.0 - edge);          // the trodden shoulder: turf worn thin and dark beside the packed earth
+		rough = mix(rough, 0.95, 0.4 * smoothstep(0.03, 0.4, path) * (1.0 - edge));
 		tilt = mix(tilt, pn.rg * 2.0 - 1.0, edge);
 		rough = mix(rough, pn.b, edge);
 		ao = mix(ao, pn.a, edge);
 	}
 
+	// each biome's own colour, so a region reads at a glance and the night keeps its colour in the material: mossy green meadow,
+	// rust bracken loam, violet heath, wet dark mud, pale grey ash, cold slate scree (weights after the patches above)
+	const vec3 BIOME_TINT[8] = vec3[](vec3(0.8, 1.18, 0.75), vec3(1.15, 0.84, 1.3), vec3(1.3, 0.9, 0.62), vec3(0.72, 0.98, 1.02),
+		vec3(1.05, 0.98, 1.18), vec3(0.88, 1.0, 1.22), vec3(1.0), vec3(1.0));
+	vec3 btint = vec3(0.0);
+	for (int i = 0; i < 8; i++) {
+		btint += BIOME_TINT[i] * w[i];
+	}
+	col *= mix(vec3(1.0), btint / max(w[0] + w[1] + w[2] + w[3] + w[4] + w[5] + w[6] + w[7], 0.001), 1.0 - path);
 	col *= mix(0.72, 1.22, macro) * mix(0.85, 1.12, macro2);
-	col = mix(col, col * vec3(0.82, 1.08, 0.95), smoothstep(0.45, 0.7, macro2) * (1.0 - path));   // greener / browner patches
+	// GROUND PATCHES (Luke, 24 Nov: "the ground in all these random areas can be different colours", "extremely vibrant but still dark
+	// fantasy"): the open ground between places changes colour every few dozen metres, in jewel tones, as a multiplier on the albedo
+	// (colour, never brightness). A big field (30-70 m) walks a ring of earths, a medium one (15 m) shifts it, both through warped
+	// coordinates so no edge is straight and nothing tiles; then context bends the pick: damp hollows go peat and emerald moss, steep
+	// and high and rocky ground goes chalk and rust clay, the ash country scars grey-violet, paving and salt stay as they are, the
+	// worn path keeps its earth. Small flower meadows (white, yellow, violet) come in as a broad hue and, near, as flecks.
+	// The biome's own tint above is the base; the patches ride on it. Cost: ~6 value-noise calls, no new texture fetch.
+	{
+		const vec3 PATCH[8] = vec3[](vec3(1.6, 0.68, 0.46),    // rust-red clay, iron-stained earth
+			vec3(0.62, 0.52, 0.8),                              // dark peat, blue-violet in the shade
+			vec3(1.55, 1.18, 0.4),                              // amber and ochre dry grass
+			vec3(0.62, 1.28, 1.2),                              // teal lichen on stony ground
+			vec3(0.5, 1.4, 0.72),                               // deep emerald moss
+			vec3(1.22, 0.62, 1.55),                             // amethyst heather mats
+			vec3(1.35, 0.8, 0.5),                               // burnt-umber bracken litter
+			vec3(0.8, 1.0, 1.35));                              // cold sapphire-grey scar
+		vec2 wq = p + (vec2(vnoise(p * 0.027), vnoise(p * 0.027 + vec2(17.3, 9.1))) - 0.5) * 34.0;
+		float big = vnoise(rot(wq, 0.5) * 0.014) * 0.6 + vnoise(rot(wq, 1.9) * 0.033) * 0.4;
+		float med = vnoise(rot(wq, 2.4) * 0.07);
+		float sel = clamp((mix(big, med, 0.35) - 0.5) * 2.7 + 0.5, 0.0, 0.999) * 7.0;
+		int i0 = int(floor(sel));
+		vec3 pc = mix(PATCH[i0], PATCH[min(i0 + 1, 7)], smoothstep(0.3, 0.7, fract(sel)));
+		// damp hollows: peat and moss; high, steep and rocky ground: chalk and clay
+		pc = mix(pc, mix(PATCH[1], PATCH[4], med), clamp(damp * 0.8, 0.0, 0.8));
+		float rocky = clamp(steep * 0.8 + smoothstep(6.0, 22.0, wpos.y) * 0.45 + (1.0 - ao) * 0.5, 0.0, 1.0);
+		pc = mix(pc, mix(vec3(1.32, 1.28, 1.5), PATCH[0], med), rocky * 0.55);          // pale chalk breaking through, clay beside it
+		pc = mix(pc, PATCH[7], w[4] * 0.7);                                             // the ash country scars grey-violet
+		float gate = (0.5 + 0.5 * smoothstep(0.3, 0.7, vnoise(rot(wq, 1.2) * 0.05))) * (1.0 - path) * (1.0 - w[6] * 0.85) * (1.0 - w[7]);
+		col *= mix(vec3(1.0), pc, 0.8 * gate);
+		// small flower meadows: a hue over the patch, flecks of it near
+		float mead = smoothstep(0.74, 0.8, vnoise(rot(wq, 0.8) * 0.06)) * (1.0 - steep) * gate * (1.0 - damp * 0.6);
+		vec3 fcol = hash21(floor(wq * 0.02)) < 0.34 ? vec3(1.7, 1.7, 1.9) : (hash21(floor(wq * 0.02) + 3.0) < 0.5 ? vec3(1.9, 1.6, 0.3) : vec3(1.5, 0.7, 1.9));
+		col *= mix(vec3(1.0), mix(vec3(1.0), fcol, 0.35), mead);
+		if (fz < 0.5) {
+			float fleck = step(0.84, vnoise(p * 6.5)) * mead * (1.0 - fk);
+			col = mix(col, fcol * 0.5, fleck * 0.75);
+		}
+	}
 	// a third, mid-scale patch layer: moss-green drifts and cold slate drifts (painted-in variation)
 	float drift = fz > 0.95 ? 0.0 : vnoise(rot(p, 1.1) * 0.045) - vnoise(rot(p, 2.7) * 0.11) * 0.5;
 	vec3 moss_c = col * vec3(0.78, 1.12, 0.86);
@@ -392,6 +463,10 @@ void fragment() {
 	float wet = w[3] * (1.0 - smoothstep(water_y + 0.05, water_y + 0.55, wpos.y));
 	col *= 1.0 - wet * 0.45;
 	rough = mix(rough, 0.18, wet * 0.8);
+	// damp ground (hollows, low ground): darker, slicker soil
+	col *= 1.0 - damp * 0.24 * flat_k;
+	rough = mix(rough, 0.34, damp * 0.4 * flat_k);
+	rough *= mix(0.9, 1.06, macro2);                           // broad patches of dull and of slick
 	rough = mix(rough, 0.2, wetness * 0.75 * flat_k);   // puddled and glossy: the lamps and the fires show in it
 	col *= 1.0 - wetness * 0.16;
 	col = mix(col, vec3(0.34, 0.4, 0.5), frost * 0.22 * flat_k);      // rime: paler, colder
@@ -435,4 +510,12 @@ void light() {
 	float NdotH = clamp(dot(NORMAL, H), 0.0, 1.0);
 	float dd = NdotH * NdotH * (a * a - 1.0) + 1.0;
 	SPECULAR_LIGHT += LIGHT_COLOR * ATTENUATION * NdotL * (a * a / (PI * dd * dd)) * 0.04 * SPECULAR_AMOUNT;
+	// 24 Nov: wet ground after rain catches the moon (and the fires) in a broad sheen: a second, wider lobe (roughness ~0.38)
+	// that grows with `wetness` (weather_life.gd). Dry ground adds nothing (the branch is on a uniform).
+	if (wetness > 0.02) {
+		float aw = 0.14;
+		float dw = NdotH * NdotH * (aw * aw - 1.0) + 1.0;
+		float sheen = aw * aw / (PI * dw * dw) * 0.028 * wetness;
+		SPECULAR_LIGHT += LIGHT_COLOR * ATTENUATION * NdotL * sheen * SPECULAR_AMOUNT * (LIGHT_IS_DIRECTIONAL ? 1.0 : 0.6);
+	}
 }

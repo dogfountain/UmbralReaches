@@ -25,7 +25,7 @@ var _phase := 0                  ## 0 quiet, 1 warning, 2 exhaling
 func _ready() -> void:
 	_t = fmod(float(Time.get_ticks_msec()) * 0.001, PERIOD)
 	_crack = get_node_or_null("Crack") as MeshInstance3D
-	_light = Kit.omni(self, global_position + Vector3.UP * 0.6, Color(1.0, 0.45, 0.15), 0.4, 6.0)
+	_light = Kit.omni(self, global_position + Vector3.UP * 0.6, Color(1.0, 0.45, 0.15), 0.4, 6.0, false)
 	_light.name = "VentLight"
 	_column = Node3D.new()
 	_column.name = "Column"

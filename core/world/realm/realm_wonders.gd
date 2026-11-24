@@ -8,6 +8,10 @@ const LIST := [
 	"res://core/world/realm/wonders/sky_chain.gd",
 	"res://core/world/realm/wonders/upward_falls.gd",
 	"res://core/world/realm/wonders/star_crater.gd",
+	# the signature landmarks (24 Nov, docs/world_aaa/landmarks.md): the Falling Mountain, the Drowned Tower, the Moonbridge
+	"res://core/world/realm/landmarks/falling_mountain.gd",
+	"res://core/world/realm/landmarks/drowned_tower.gd",
+	"res://core/world/realm/landmarks/moonbridge.gd",
 	# the world pass (docs/the world pass/world_landmarks.md): the colossal landmarks, after the older wonders so their sites are already registered
 	"res://core/world/realm/wonders/r39/the_sleeper.gd",
 	"res://core/world/realm/wonders/r39/hollow_king.gd",
@@ -32,7 +36,7 @@ const LIST := [
 static func build(root: Node) -> void:
 	preload("res://core/world/realm/wonders/r39/wonder_kit.gd").protect()
 	preload("res://core/world/realm/wonders/r39/wonder_plan.gd").reset()
-	preload("res://core/world/realm/realm_flora.gd").tree_clear.append([Vector2(76.8, -27.6), 4.0])         # the fen sexton's ground: a tree variant must not stand on it (one entry: each costs every tree candidate a test)
+	preload("res://core/world/realm/realm_flora.gd").tree_clear.append([Vector2(115.8, -65.1), 4.0])         # the fen sexton's ground: a tree variant must not stand on it (one entry: each costs every tree candidate a test)
 	preload("res://core/world/realm/wonders/r39/wonder_kit.gd").light_used = 0          # the wonders' light budget starts over with each Realm build
 	preload("res://core/world/realm/wonders/r39/wonder_kit.gd").under_used = 0
 	if "--no-wonders" in OS.get_cmdline_user_args():

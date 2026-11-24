@@ -12,6 +12,9 @@ extends Node3D
 
 var _gloom_target := 0.0
 var _gloom_vis := 0.0
+var _eye := 1.0                      ## the eye's exposure: dips in a firelit room, recovers in the night (never above 1)
+var _eye_t := 0.0
+var _eye_in := 0.0
 const LoadingScreen := preload("res://ui/loading_screen.gd")
 const QUICK_SCALES := [0.0, 1.0, 0.85, 0.7, 0.5]
 var _quick_scale_step := 0
@@ -163,10 +166,37 @@ func _process(delta: float) -> void:
 	if _hurt > 0.0:
 		_hurt = maxf(0.0, _hurt - delta * 2.2)
 		_grade_mat.set_shader_parameter("hurt", _hurt)
+	_adapt_eye(delta)
 	var next := move_toward(_gloom_vis, _gloom_target, delta * 0.8)
 	if not is_equal_approx(next, _gloom_vis):
 		_gloom_vis = next
 		_grade_mat.set_shader_parameter("gloom", _gloom_vis)
+
+
+## Eye adaptation (24 Nov lighting pass; LightingQuality.EYE_ADAPT, Medium and High, free): in a warm room the exposure eases down a
+## tenth (the eye takes the fire, the frame does not blow out), and stepping back out it recovers slowly (about 4 s) so the night
+## first reads a little darker and then opens. Clamped to 1.0: the night never brightens itself. A plain script ease instead of
+## the camera's auto exposure, whose mapping can lift a dark night. Interiors.at is a few box tests, read four times a second.
+const EYE_ROOM := 0.9
+const EYE_IN_RATE := 0.35            ## per second down into a room (about 0.3 s)
+const EYE_OUT_RATE := 0.025          ## per second back out (about 4 s)
+
+
+func _adapt_eye(delta: float) -> void:
+	if not LightingQuality.eye_adapt():
+		if _eye < 1.0:
+			_eye = 1.0
+			_env.tonemap_exposure = 1.0
+		return
+	_eye_t -= delta
+	if _eye_t <= 0.0:
+		_eye_t = 0.25
+		_eye_in = Interiors.at(_player.global_position) if _player != null and _player.is_inside_tree() else 0.0
+	var want := lerpf(1.0, EYE_ROOM, _eye_in)
+	var next := move_toward(_eye, want, (EYE_IN_RATE if want < _eye else EYE_OUT_RATE) * delta)
+	if not is_equal_approx(next, _eye):
+		_eye = minf(next, 1.0)
+		_env.tonemap_exposure = _eye
 
 
 func _unhandled_input(event: InputEvent) -> void:

@@ -7,6 +7,7 @@ const SessionState := preload("res://core/world/session_state.gd")
 const FadeGuard := preload("res://core/world/fade_guard.gd")
 const LightDirector := preload("res://core/world/light_director.gd")
 const NightLife := preload("res://core/world/night_life/night_life.gd")
+const ReactiveWorld := preload("res://core/world/reactive/reactive_world.gd")
 
 ## Streamed areas (docs/ZONE_PLAN.md). Anchors are area centres; radii in metres (horizontal).
 const AREAS: Array[Dictionary] = [
@@ -15,7 +16,7 @@ const AREAS: Array[Dictionary] = [
 	# reaches 585 m from this anchor and the summit stands 432 m off: at 400 / 500 a save there booted without it and
 	# a walk to a far corner unloaded it, so coming back froze the frame ~610 ms on its load (frame pacing, 16 Nov).
 	# Past every corner of the Realm now: loaded at boot from anywhere, never unloaded.
-	{"id": "ossuary", "source": "res://world/areas/ossuary/ossuary.gd", "anchor": Vector3(-14.0, -3.0, 167.0), "load_r": 800.0, "unload_r": 900.0},
+	{"id": "ossuary", "source": "res://world/areas/ossuary/ossuary.gd", "anchor": Vector3(-51.0, -3.0, 226.0), "load_r": 800.0, "unload_r": 900.0},
 ]
 
 
@@ -31,6 +32,7 @@ func _ready() -> void:
 	if ResourceLoader.exists(dress_path):
 		add_child((load(dress_path) as PackedScene).instantiate())
 	Atmosphere.apply(self, _env, _cam, _moon, 82.0, Color("#12183A"), Color("#060A1C"), Color("#1E4AA0"))   # fog glows azure, not violet
+	ReactiveWorld.attach(self)          # the world answers the wanderer: trampled grass, footprints, wading rings, wind on cloth (core/world/reactive)
 	NightLife.attach(self)              # the living night (core/world/night_life): landmark lights, moon course, eclipse, windows, moths, mist
 	_cam.far = FarDetail.VIEW_FAR       # the world is loaded to the horizon (far detail); the culling above is still sized to 82 m
 	_spawn_glimmers()

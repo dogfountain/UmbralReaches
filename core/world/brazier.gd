@@ -23,6 +23,7 @@ var _crackle: AudioStreamPlayer3D
 ## r33 world: the fires' names (the Ember Road's menu, the map). Any other fire is named for its place.
 const BRAZIER_LOOP := preload("res://art/audio/brazier_loop.wav")
 const EmberPost := preload("res://core/world/ember_post.gd")
+const WxState := preload("res://core/weather/wx_state.gd")
 const FirePlume := preload("res://core/world/fire_plume.gd")
 const FIRE_NAMES := {"Sanctuary": "Hearthward's fire", "StairFoot": "The meadow fire", "Shrine": "The glade's fire",
 	"Landing": "The Barrow Field fire", "Threshold": "The fen fire", "HengeFire": "The henge-stair fire", "SummitFire": "The summit fire",
@@ -33,6 +34,7 @@ const MAP_COLD := Color(0.5, 0.48, 0.52)
 ## Emissive caps: lit coals peak at 1.6 (were 4.0), so they stay gold-orange under AgX, not a white blob
 const StaffSfx := preload("res://core/vfx/staff_sfx.gd")
 const TickPhase := preload("res://core/util/tick_phase.gd")
+const NightReg := preload("res://core/world/night_life/night_registry.gd")
 const Wayfinding := preload("res://core/world/realm/realm_wayfinding.gd")
 const COAL_GLOW := 0.85
 
@@ -174,7 +176,7 @@ static func lit_at(tree: SceneTree, pos: Vector3) -> Brazier:
 		if b == null or not b.lit:
 			continue
 		var d := b.global_position.distance_to(pos)
-		if d <= b.light_radius and d < best_d:
+		if d <= b.light_radius * WxState.fire_reach and d < best_d:       # rain and hail dampen a fire's reach, a fire sky feeds it (core/weather)
 			best_d = d
 			best = b
 	return best
@@ -322,7 +324,10 @@ func _process(delta: float) -> void:
 	if _far:
 		_nap(_far_t)
 		return
-	var flicker := 1.0 + (sin(_t * 11.0) * 0.06 + sin(_t * 17.3) * 0.04 if lit else sin(_t * 2.0) * 0.2)
+	# a lit fire under the sky flickers harder in the wind's gusts and gutters lower in rain (as the night's far cards and
+	# the other open fires do: night_registry shimmer, Interiors.Flicker WEATHER)
+	var wind := 1.0 + 0.9 * NightReg.gust
+	var flicker := 1.0 - 0.08 * NightReg.rain + (sin(_t * 11.0) * 0.06 + sin(_t * 17.3) * 0.04) * wind if lit else 1.0 + sin(_t * 2.0) * 0.2
 	var src: Variant = _light.get_meta(&"light_class")
 	if src != _kind_src:
 		_kind_src = src

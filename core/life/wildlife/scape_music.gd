@@ -108,6 +108,12 @@ func _process(dt: float) -> void:
 	if _t <= 0.0:
 		_t = TickPhase.next(_t, 0.5)
 		_sense()
+	if composed:                                   # the composed score (score_suites.gd) is sounding: the generative layer is off
+		for pad: AudioStreamPlayer in [_pad_rest, _pad_dark]:
+			if pad.playing:
+				pad.stop()
+		_phrase.clear()
+		return
 	var danger := 1.0 if state == "danger" else 0.0
 	intensity = move_toward(intensity, danger, dt / (2.0 if danger > intensity else 6.0))
 	rest_k = move_toward(rest_k, 1.0 if state == "rest" else 0.0, dt / 5.0)
@@ -136,6 +142,7 @@ func _process(dt: float) -> void:
 
 
 var _themes: Node = null
+var composed := false                 ## set by ScoreDirector while composed stems exist and play (no generative lyre, pads or heartbeat)
 
 func _theme_k() -> float:
 	if _themes == null or not is_instance_valid(_themes):
@@ -281,6 +288,8 @@ func _relief() -> void:
 
 
 func _note(semi: int, voice: String, db: float) -> void:
+	if composed:
+		return
 	var a := _voices[_vi]
 	_vi = (_vi + 1) % _voices.size()
 	a.stream = ScapeSynth.stream(voice)

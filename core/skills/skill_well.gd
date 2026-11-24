@@ -5,7 +5,6 @@ extends Skill
 ## spit, throws it back); III Event Horizon (the collapse detonates every Mark inside).
 ## An Ember Lance bursting over an open well lights a MAELSTROM. Preload by path (no class_name).
 
-const CastFx := preload("res://core/vfx/cast_fx.gd")
 const DB := preload("res://core/life/progression/upgrade_db.gd")
 const Aim := preload("res://core/skills/aim.gd")
 const Well := preload("res://core/skills/umbral_well.gd")
@@ -63,6 +62,6 @@ func cast(book: SkillBook, _charge: float) -> bool:
 	last = w
 	# the staff throws a thread of dark down to where it opens
 	Vfx.arc(Aim.muzzle(p), at + Vector3.UP * 1.1, Color(1.2, 0.5, 2.8), 0.3, 0.35)
-	CastFx.muzzle(Aim.muzzle(p), at + Vector3.UP * 1.1 - Aim.muzzle(p), Color(1.2, 0.5, 2.8))
+	WellFx.thread(Aim.muzzle(p), at + Vector3.UP * 1.1)
 	p.kick(0.35)
 	return true

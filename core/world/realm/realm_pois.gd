@@ -41,6 +41,7 @@ const GroundedKit := preload("res://core/world/realm/lore/grounded_kit.gd")
 const GroundSeat := preload("res://core/world/realm/ground_seat.gd")
 const RockKit := preload("res://core/world/realm/rock_kit.gd")
 const TreeGen := preload("res://core/world/realm/tree_gen.gd")
+const TreeBody := preload("res://core/world/realm/tree_body.gd")
 const LK := preload("res://core/world/realm/lore/lore_kit.gd")
 const Inscription := preload("res://core/world/realm/lore/inscription.gd")
 const Chest := preload("res://core/world/realm/loot_chest.gd")
@@ -66,10 +67,10 @@ const R37E_PATH := "res://core/world/realm/realm_pois_east_marches.gd"   ## East
 
 ## [prefer xz, search radius, half extents, max ground rise, title, banner line, region]
 const POIS := {
-	"belfry": [Vector2(82.0, -18.0), 14.0, Vector2(6.0, 6.0), 1.2, "The Drowned Belfry", "the bell that rang for the sunk", "fen"],
-	"charcoal": [Vector2(-62.0, -92.0), 34.0, Vector2(8.0, 8.0), 3.2, "The Charcoal Hollow", "three clamps still burning", "thornwood"],
-	"almonry": [Vector2(46.0, 40.0), 12.0, Vector2(8.5, 8.0), 1.3, "The Almonry", "one loaf, one blessing, one night", "road"],
-	"spire": [Vector2(-52.0, -100.0), 16.0, Vector2(6.5, 6.5), 2.2, "The Watchers' Spire", "the Order kept watch on the sky", "crags"],
+	"belfry": [Vector2(123.0, -43.5), 14.0, Vector2(6.0, 6.0), 1.2, "The Drowned Belfry", "the bell that rang for the sunk", "fen"],
+	"charcoal": [Vector2(-93.0, -154.5), 34.0, Vector2(8.0, 8.0), 3.2, "The Charcoal Hollow", "three clamps still burning", "thornwood"],
+	"almonry": [Vector2(69.0, 43.5), 12.0, Vector2(8.5, 8.0), 1.3, "The Almonry", "one loaf, one blessing, one night", "road"],
+	"spire": [Vector2(-78.0, -166.5), 16.0, Vector2(6.5, 6.5), 2.2, "The Watchers' Spire", "the Order kept watch on the sky", "crags"],
 }
 const CAMP_CLEAR := 9.0                 ## metres between a place's footprint and a camp's centre
 
@@ -467,6 +468,11 @@ static func _plants(host: Node3D, items: Dictionary, vis := 46.0) -> void:
 		if xfs.is_empty():
 			continue
 		var d: Dictionary = TreeGen.kind(id)
+		if TreeBody.is_wood(id):
+			# a tree, log or stump of a place's overgrowth had no body at all: the wanderer walked through the whole of it
+			var tb := TreeBody.body(host, "OvergrowthBody")
+			for xf: Transform3D in xfs:
+				TreeBody.add(tb, d, xf)
 		for mesh: Variant in [d.solid, d.cards]:
 			if mesh == null:
 				continue
@@ -531,6 +537,7 @@ static func _light(host: Node3D, at: Vector3, col: Color, e: float, r: float) ->
 	LightPolicy.apply_fade(l)
 	LightPolicy.apply_illumination(l)
 	l.shadow_enabled = false
+	Interiors.Flicker.auto(l)                    # a forge or a hearth flickers, a cold glint breathes (they stood dead still)
 	return l
 
 

@@ -16,7 +16,11 @@ render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_burley, specular_sc
 // Soft shores: alpha ramps over ~0.25 m of water instead of 6 cm, and the shallows go darker
 // (wet peat) before they go clear, so the shore is a dark band rather than a cut line.
 
+#include "res://core/world/reactive/ripples.gdshaderinc"
+
 uniform sampler2D depth_tex : hint_depth_texture, filter_linear;
+uniform sampler2D tint_tex : source_color, filter_linear, repeat_disable, hint_default_white;   // each region's water hue (core/world/realm/water_tint.gd)
+uniform vec4 tint_rect = vec4(0.0, 0.0, 1.0, 1.0);    // x0 z0 width depth of that map
 uniform vec3 deep_color : source_color = vec3(0.006, 0.009, 0.012);
 uniform vec3 shallow_color : source_color = vec3(0.022, 0.026, 0.024);
 uniform vec3 sky_zenith = vec3(0.016, 0.03, 0.11);    // night sky straight up, as the water sees it
@@ -27,6 +31,7 @@ uniform float sky_strength = 0.5;
 uniform float vortex_path = 1.4;     // the vortex's glint path broken up by the ripples
 uniform float ripple = 0.16;
 uniform float fade_depth = 0.35;
+uniform float wade_gain = 0.7;        // how hard a wader's rings (core/world/reactive/ripples.gd) tip the surface
 uniform float shore_soft = 0.25;     // m of water over which a pool fades in at its shore
 // r34 flora: seen from high above (overviews, the map camera) the pools read as holes: fresnel is ~0
 // looking straight down and the peat colour is near black. Water always mirrors some sky, and more
@@ -50,6 +55,140 @@ float vnoise(vec2 p) {
 float waves(vec2 p, float t) {
 	return vnoise(p * 0.9 + vec2(t * 0.11, t * 0.05)) * 0.6 + vnoise(p * 2.3 - vec2(t * 0.07, -t * 0.13)) * 0.3 + vnoise(p * 5.1 + vec2(-t * 0.2, t * 0.17)) * 0.1;
 }
+
+// ==================================================================================================================================
+// 24 Nov WATER AAA (Luke: "make the world triple A", water first; docs/world_aaa/water.md). Everything below is shader maths and one
+// baked map (core/world/realm/water_flow.gd): no per-frame CPU. Tiers by `water_q` (0 Low, 1 Medium, 2 High; LightingQuality WATER rows).
+//   flow      the river's flow map (direction, speed, river weight): two-phase flow (Vlachos, Portal 2): two layers of the pattern
+//             each scrolled along the flow then reset, half a cycle apart, cross-faded by a triangle wave: no pop, no tiling seam
+//   foam      streaks in the flow frame where the river is fast (narrows, the weir's drop), at its banks and in eddies; a lapping
+//             shore line from the depth fade; the fall's plunge churn (white water, bubbles, outward rings)
+//   shallows  clear-to-dark depth colour from the region tint, caustic light networks on shallow beds
+//   weather   wind ripples (the weather's wind_dir / wind_strength shader globals, core/weather/wind.gdshaderinc),
+//             rain rings from the `wetness` global, storm chop at wind > 0.55
+//   glints    bioluminescent motes in teal-green water (fen, mere, glade, the falls' pool)
+// ==================================================================================================================================
+global uniform float wetness;
+uniform sampler2D flow_tex : filter_linear, repeat_disable, hint_default_transparent;
+uniform vec4 flow_rect = vec4(0.0, 0.0, 1.0, 1.0);    // x0 z0 width depth of the flow map
+uniform int water_q = 1;
+uniform float bio_on = 1.0;
+uniform float bio_gain = 1.0;
+uniform float bio_floor = 0.0;                        // 1 = glints everywhere (the falls' pool)
+#include "res://core/weather/wind.gdshaderinc"           // the weather's wind globals (core/weather/weather_wind.gd writes them, eased)
+uniform float flow_speed = 1.0;
+uniform float shore_foam = 0.7;
+uniform float caustic_gain = 1.0;
+uniform vec3 foam_col = vec3(0.45, 0.70, 0.78);       // moonlit foam (linear), kept under the glow threshold
+uniform vec3 caustic_col = vec3(0.06, 0.62, 0.70);
+uniform vec4 tint_force = vec4(0.0);                 // rgb, mix: forces the region tint (0 = use the map)
+uniform vec4 churn = vec4(0.0, 0.0, 1.0, 0.0);        // world x, z, radius, gain: a plunge pool's boil (the fall sets it)
+
+// value noise with its analytic gradient: (value, d/dx, d/dy)
+vec3 vnoise_d(vec2 p) {
+	vec2 i = floor(p), f = fract(p);
+	vec2 u = f * f * (3.0 - 2.0 * f);
+	vec2 du = 6.0 * f * (1.0 - f);
+	float a = hash(i), b = hash(i + vec2(1, 0)), c = hash(i + vec2(0, 1)), d = hash(i + vec2(1, 1));
+	return vec3(a + (b - a) * u.x + (c - a) * u.y + (a - b - c + d) * u.x * u.y,
+		du.x * ((b - a) + (a - b - c + d) * u.y), du.y * ((c - a) + (a - b - c + d) * u.x));
+}
+
+// The flowing surface at p: (slope x, slope z, streak - 0.5). dir is the unit flow, spd its 0..3 speed.
+vec3 flow_layer(vec2 p, vec2 dir, float spd, float t) {
+	vec2 perp = vec2(-dir.y, dir.x);
+	const float T = 2.6;                                // s per cycle of one layer
+	vec3 acc = vec3(0.0);
+	float wsum = 0.0;
+	for (int i = 0; i < 2; i++) {
+		float ph = fract(t / T + 0.5 * float(i));
+		float w = 1.0 - abs(1.0 - 2.0 * ph);             // 0 at the reset, 1 half a cycle later
+		vec2 q = p - dir * (spd * 1.2 * flow_speed * T) * (ph - 0.5) + vec2(float(i) * 17.3, float(i) * 5.7);
+		vec2 u = vec2(dot(q, dir), dot(q, perp));
+		vec3 a = vnoise_d(vec2(u.x * 0.5, u.y * 1.7));    // long along the flow, tight across it
+		vec2 sl = (dir * a.y * 0.5 + perp * a.z * 1.7) * 0.5;
+		float st = vnoise(vec2(u.x * 0.32, u.y * 3.1));
+		if (water_q >= 1) {
+			vec3 b = vnoise_d(vec2(u.x * 1.25 + 3.1, u.y * 4.6));
+			sl += (dir * b.y * 1.25 + perp * b.z * 4.6) * 0.16;
+			st = st * 0.7 + 0.3 * vnoise(vec2(u.x * 0.9 + 9.0, u.y * 7.5));
+		}
+		acc += vec3(sl, st - 0.5) * w;
+		wsum += w * w;
+	}
+	return acc * inversesqrt(wsum);                      // keeps the contrast through the cross-fade
+}
+
+// one rain ring per cell that has a drop: the slope of an expanding ring
+vec2 rain_ring(vec2 p, float t, float cells, float dens, float seed) {
+	vec2 cp = p * cells + seed * 13.7;
+	vec2 id = floor(cp);
+	if (hash(id + 3.7) > dens) {
+		return vec2(0.0);
+	}
+	vec2 f = fract(cp) - 0.5;
+	vec2 off = (vec2(hash(id + 7.7), hash(id + 1.3)) - 0.5) * 0.4;
+	float ph = fract(t * (0.9 + 0.5 * hash(id + 9.1)) + hash(id));
+	vec2 d = f - off;
+	float r = length(d);
+	float x = (r - ph * 0.3) / 0.035;
+	return d / max(r, 0.001) * (-x * exp(-x * x) * (1.0 - ph));
+}
+
+// light networks on a shallow bed: where two drifting noise fields cross
+float caustic(vec2 p, float t) {
+	vec2 q = p * 0.85;
+	float a = vnoise(q + vec2(t * 0.17, -t * 0.11) + vnoise(q * 0.6 + t * 0.04) * 2.0);
+	float b = vnoise(q * 1.15 + vec2(-t * 0.13, t * 0.15) + 7.3 + vnoise(q * 0.7 - t * 0.05) * 2.0);
+	float c = 1.0 - smoothstep(0.0, 0.1, abs(a - b));
+	if (water_q >= 1) {
+		float a2 = vnoise(q * 2.1 + vec2(t * 0.23, t * 0.1));
+		float b2 = vnoise(q * 2.6 - vec2(t * 0.2, -t * 0.12) + 3.3);
+		c = c * 0.7 + (1.0 - smoothstep(0.0, 0.08, abs(a2 - b2))) * 0.5;
+	}
+	return c;
+}
+
+// plankton motes: sparse, drifting, twinkling
+float bio_glints(vec2 p, float t) {
+	vec2 cp = p * 1.6 + vec2(t * 0.03, t * 0.02);
+	vec2 id = floor(cp);
+	vec2 f = fract(cp);
+	float h = hash(id);
+	if (h < 0.8) {
+		return 0.0;
+	}
+	vec2 c = vec2(hash(id + 2.2), hash(id + 5.5)) * 0.6 + 0.2;
+	float tw = 0.5 + 0.5 * sin(t * (0.6 + h * 1.4) + h * 40.0);
+	return smoothstep(0.1, 0.0, length(f - c)) * tw * tw;
+}
+
+// the plunge pool's boil: (slope x, slope z, foam)
+vec3 plunge_churn(vec2 p, float t) {
+	vec2 d = p - churn.xy;
+	float r = length(d);
+	float cm = churn.w * (1.0 - smoothstep(churn.z * 0.12, churn.z, r));
+	if (cm <= 0.001) {
+		return vec3(0.0);
+	}
+	vec2 rad = d / max(r, 0.05);
+	vec2 sl = rad * cos(r * 2.6 - t * 2.1) * 0.2 * cm * exp(-r / (churn.z * 0.7));     // rings going out
+	float foam = 0.0;
+	if (water_q >= 1) {
+		vec3 a = vnoise_d(p * 1.9 - rad * t * 1.1);                                  // the boil, thrown outward
+		sl += a.yz * 0.35 * cm;
+		foam = cm * smoothstep(0.38, 0.8, a.x + cm * 0.3);
+	}
+	if (water_q >= 2) {
+		vec2 cp = p * 5.0 + vec2(0.0, -t * 0.6);                                     // bubbles rising through it
+		vec2 id = floor(cp);
+		float h = hash(id);
+		foam += step(0.82, h) * smoothstep(0.22, 0.0, length(fract(cp) - 0.5)) * (0.5 + 0.5 * sin(t * 3.0 + h * 50.0)) * cm;
+	}
+	return vec3(sl, clamp(foam, 0.0, 1.0));
+}
+// ==================================================================================================================================
+
 
 vec3 night_sky(vec3 r) {
 	float up = clamp(r.y, 0.0, 1.0);
@@ -78,6 +217,66 @@ void fragment() {
 		float hz = waves(p + vec2(0.0, e), t);
 		n = normalize(vec3(-(hx - h0) / e * ripple * rk, 1.0, -(hz - h0) / e * ripple * rk));
 	}
+	// ---- WATER AAA (24 Nov): flow, wind, rain, plunge churn: more slope on the same normal ----
+	vec2 fuv = (p - flow_rect.xy) / flow_rect.zw;
+	vec4 fl = vec4(0.0);
+	if (fuv.x > 0.0 && fuv.y > 0.0 && fuv.x < 1.0 && fuv.y < 1.0) {
+		fl = texture(flow_tex, fuv);
+	}
+	float rv = fl.a;                                          // the river's weight
+	float fspd = fl.b * 3.0;
+	float fast = smoothstep(1.35, 2.3, fspd) * rv;
+	float flow_foam = 0.0;
+	vec3 ch = vec3(0.0);
+	if (rk > 0.0) {
+		vec2 slope = vec2(0.0);
+		n.xz *= 1.0 - rv * 0.75;                              // the old standing ripple gives way to the current
+		if (rv > 0.02) {
+			vec2 fdir = fl.rg * 2.0 - 1.0;
+			fdir /= max(length(fdir), 0.001);
+			float bank = 1.0 - smoothstep(0.08, 0.6, rv);
+			float eddy = 0.0;
+			if (water_q >= 2) {                               // back-eddies along the banks, and a slow meander of the stream
+				eddy = bank * smoothstep(0.42, 0.62, vnoise(p * 0.11 + vec2(7.0, 3.0)));
+				float ang = (vnoise(p * 0.07 + vec2(t * 0.02, 0.0)) - 0.5) * 0.9 * bank;
+				vec2 rd = vec2(cos(ang) * fdir.x - sin(ang) * fdir.y, sin(ang) * fdir.x + cos(ang) * fdir.y);
+				fdir = mix(rd, -fdir * 0.45, eddy);
+			}
+			vec3 fw = flow_layer(p, fdir, fspd, t);
+			slope += fw.xy * rv * 0.9;
+			float wild = clamp(max(fast, max(bank * 0.6, eddy * 0.7)), 0.0, 1.0);   // where the water is white
+			float thr = mix(0.32, 0.03, wild);
+			flow_foam = smoothstep(thr, thr + 0.1, fw.z) * clamp(wild + 0.1, 0.0, 1.0) * smoothstep(0.0, 0.25, rv);
+		}
+		float ws = wind_strength;
+		vec2 wd = normalize(wind_dir);
+		vec3 w1 = vnoise_d(p * 2.6 - wd * t * (0.35 + ws * 1.3));
+		slope += w1.yz * 2.6 * (0.015 + 0.10 * ws) * (1.0 - rv * 0.6);
+		if (water_q >= 1) {
+			vec3 w2 = vnoise_d(p * 5.9 - wd * t * (0.5 + ws * 1.8) + 4.4);
+			slope += w2.yz * 5.9 * (0.006 + 0.05 * ws);
+			float rain_k = smoothstep(0.08, 0.6, wetness) * 0.8;
+			if (rain_k > 0.0) {
+				slope += rain_ring(p, t, 2.2, rain_k, 0.0) * 0.55;
+				if (water_q >= 2) {
+					slope += rain_ring(p, t * 1.13, 3.7, rain_k, 1.0) * 0.4;
+				}
+			}
+		}
+		float chop = smoothstep(0.55, 0.95, ws);
+		if (chop > 0.0) {
+			vec3 w3 = vnoise_d(p * 0.42 - wd * t * 1.1);
+			slope += w3.yz * 0.42 * chop * 0.55;
+		}
+		if (churn.w > 0.0) {
+			ch = plunge_churn(p, t);
+			slope += ch.xy;
+		}
+		n = normalize(vec3(n.x - slope.x, n.y, n.z - slope.y));
+	}
+	// rings from whoever wades or lands in the water (up to 16 live, analytic: sharp at any range, nothing when none)
+	vec3 wade = ripple_n > 0.5 ? ripple_at(p) : vec3(0.0);
+	n = normalize(n + vec3(-wade.x, 0.0, -wade.y) * wade_gain);
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 
 	float depth = texture(depth_tex, SCREEN_UV).r;
@@ -96,11 +295,68 @@ void fragment() {
 	float far_k = smoothstep(70.0, 260.0, -VERTEX.z);
 	ALBEDO = mix(shallow_color, deep_color, k);
 	ALBEDO = mix(ALBEDO, vec3(0.05, 0.07, 0.1), far_k * 0.6);
+	vec3 wt = texture(tint_tex, (p - tint_rect.xy) / tint_rect.zw).rgb;
+	wt = mix(wt, tint_force.rgb, tint_force.a);                       // a lone pool (the falls') names its own colour
+	ALBEDO = ALBEDO * 0.5 + wt * 0.07 * mix(1.0, 0.6, k);           // deep jewel colour in the body of the water, still dark
 	ROUGHNESS = 0.08;
 	METALLIC = 0.0;
 	SPECULAR = 0.3;
 	float shore = smoothstep(0.0, shore_soft, thick);
-	EMISSION = night_sky(r) * sky_strength * mix(sky_floor, 1.0, fres) * mix(0.35, 1.0, shore)
-		+ sky_horizon * far_sky * 0.3 * far_k;
+	EMISSION = night_sky(r) * mix(vec3(1.0), wt / max(max(wt.r, wt.g), max(wt.b, 0.05)) * 1.1, 0.55) * sky_strength * mix(sky_floor, 1.0, fres) * mix(0.35, 1.0, shore)
+		+ sky_horizon * far_sky * 0.3 * far_k
+		+ vec3(0.05, 0.07, 0.1) * clamp(abs(wade.z) * 18.0, 0.0, 1.0) * shore;     // a ring's crest catches a little sky
 	ALPHA = mix(0.0, mix(0.82, 0.97, fres), shore);
+
+	// ---- WATER AAA surface (24 Nov): wet foam, luminous shallows, caustics, plankton ----
+	vec3 hue = wt / max(max(wt.r, wt.g), max(wt.b, 0.05));
+	hue = mix(hue, vec3(0.0, 0.85, 0.78), rv * 0.4);           // the Sorrow runs clear teal whatever the region says
+	vec3 sat = pow(hue, vec3(1.6));
+	float shallow = (1.0 - smoothstep(0.35, 1.7, thick)) * smoothstep(0.02, 0.3, thick);
+	float lap = 0.16 + 0.07 * sin(t * 0.85 + vnoise(p * 0.8) * 6.0);      // m of water at the swell's edge, breathing
+	float sn = vnoise(p * 3.4 + vec2(t * 0.12, -t * 0.08));
+	float edge = 1.0 - smoothstep(lap * 0.3, lap * 1.5, thick * (0.65 + 0.7 * sn));
+	float rim = exp(-pow((thick - lap) / 0.04, 2.0)) * smoothstep(0.35, 0.7, sn);
+	float foam = clamp(edge * 0.75 + rim * 0.55, 0.0, 1.0) * shore_foam * (0.45 + 0.55 * rv + 0.5 * wind_strength);
+	foam = clamp(max(foam, max(flow_foam * 0.9, ch.z)), 0.0, 1.0) * (1.0 - far_k * 0.6);
+	vec3 fcol = mix(foam_col, hue * 0.8, 0.25);
+	ALBEDO = mix(ALBEDO, fcol * 0.5, foam);
+	EMISSION += sat * 0.02 * k * (1.0 - foam);                 // sapphire / teal body: the deeps are coloured, not black
+	EMISSION += sat * shallow * 0.085 * (1.0 - foam);          // clear, luminous shallows falling off to the dark
+	if (rk > 0.0 && shallow > 0.01) {
+		float cs = caustic(p, t) * caustic_gain * shallow;
+		EMISSION += mix(caustic_col, sat, 0.4) * cs * 0.30 * (1.0 - foam);
+		ALPHA = max(ALPHA, cs * 0.5);
+	}
+	if (bio_on > 0.5 && rk > 0.0) {
+		float gate = max(smoothstep(0.3, 0.6, wt.g) * (1.0 - smoothstep(0.25, 0.5, wt.r)) * bio_gain, bio_floor);
+		float bg = bio_glints(p, t) * clamp(gate, 0.0, 1.0);
+		EMISSION += mix(vec3(0.1, 1.0, 0.8), vec3(0.3, 1.0, 0.4), vnoise(p * 0.3)) * bg * 0.55;
+		ALPHA = max(ALPHA, bg * 0.9);
+	}
+	EMISSION += fcol * foam * 0.30;                            // moonlit foam, crisp, under the glow threshold
+	ALPHA = max(ALPHA, foam * 0.97);
+}
+
+// 24 Nov lighting pass: the moon's glint path and fire reflections. The engine's own GGX highlight at roughness 0.08 is a pinpoint
+// a ripple hides, so lights get their own lobes here, worked on the RIPPLED normal: the moon (directional) draws a broad,
+// broken, silvery path on the water toward it (a tight core in a wide skirt); a fire, window or lantern a softer, wider streak
+// under it (the reflection of a flame in a pool). Fresnel-weighted, with a floor so a high moon still glints. Pure shader
+// math on the pixels the pool already shades, per light that reaches it: no SSR, no extra texture, no light of its own.
+uniform float glint_moon = 1.0;
+uniform float glint_fire = 0.7;
+
+void light() {
+	float ndl = clamp(dot(NORMAL, LIGHT), 0.0, 1.0);
+	DIFFUSE_LIGHT += LIGHT_COLOR * ATTENUATION * ndl * ALBEDO * (1.0 / PI);
+	vec3 h = normalize(VIEW + LIGHT);
+	float ndh = clamp(dot(NORMAL, h), 0.0, 1.0);
+	float vdh = clamp(dot(VIEW, h), 0.0, 1.0);
+	float f = mix(0.14, 1.0, 0.02 + 0.98 * pow(1.0 - vdh, 5.0));
+	float lobe;
+	if (LIGHT_IS_DIRECTIONAL) {
+		lobe = (pow(ndh, 700.0) * 1.1 + pow(ndh, 90.0) * 0.32) * glint_moon;
+	} else {
+		lobe = (pow(ndh, 260.0) * 0.8 + pow(ndh, 36.0) * 0.28) * glint_fire;
+	}
+	SPECULAR_LIGHT += LIGHT_COLOR * ATTENUATION * lobe * f * ndl * SPECULAR_AMOUNT;
 }

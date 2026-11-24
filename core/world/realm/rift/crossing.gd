@@ -269,5 +269,6 @@ func _commit_fires(host: Node3D) -> void:
 			l.set_meta("light_class", "prop")
 			host.add_child(l)
 			l.global_position = p + Vector3.UP * 0.5
+			Interiors.Flicker.auto(l, true)      # a fire in the open: it flickers with the wind and gutters in rain
 			lit += 1
 	legs.append("fires %d (%d lit)" % [fires.size(), lit])

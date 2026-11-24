@@ -31,6 +31,9 @@ func _ready() -> void:
 		l.light_specular = 0.2
 		l.light_volumetric_fog_energy = 0.7
 		l.set_meta("light_class", "player_orb")
+		# LightPolicy.apply_all (every settings change) would put its table on these: a fire's 10 m back to the 8 m they
+		# were built with, the falloff to 1.0 and the fog halo to nothing, until the light moved to another row
+		l.set_meta(&"policy_own", true)
 		l.visible = false
 		add_child(l)
 		_lights.append(l)
@@ -105,7 +108,7 @@ func _assign(active: int) -> void:
 		for i in POOL_N:
 			if _row[i] == -1:
 				_row[i] = r
-				_lights[i].light_color = Reg.colour(int(Reg.kind[r]))
+				_lights[i].light_color = Reg.row_colour(r)
 				_lights[i].omni_range = _range(int(Reg.kind[r]))
 				_lights[i].global_position = Reg.pos[r]
 				break

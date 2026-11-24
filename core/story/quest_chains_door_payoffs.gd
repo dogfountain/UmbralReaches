@@ -11,7 +11,7 @@ const QUESTS := {
 		"where": "Siany, at the Reedholm jetty",
 		"text": "The door you decided is not finished with you. It has had a night to answer, and it has answered. Go back at dusk, keep the light through one more watch, read what it left, and carry what you will to Siany.",
 		"steps": [
-			{"kind": "vigil", "at": Vector2(-345.0, 167.0), "r": 9.0, "time": 45.0, "gloom": 0.5, "label": "The King's Barrow door", "noun": "door", "prop": "lantern_lit",
+			{"kind": "vigil", "at": Vector2(-517.5, 226.5), "r": 9.0, "time": 45.0, "gloom": 0.5, "label": "The King's Barrow door", "noun": "door", "prop": "lantern_lit",
 				"waves": [{"at": 10.0, "kinds": ["husk"], "n": 2, "say": "The threshold remembers what you chose, and the dark leans in to see how it holds."}, {"at": 28.0, "kinds": ["gaunt"], "n": 2, "say": "Something on the far side of the door has noticed the quiet, and is considering it."}],
 				"held": "The night passes at the door without accident. Something has been laid on the step in the dark.", "away": "Go back to the door. A watch is kept at the place it was set.",
 				"text": "Keep one more watch at The King's Barrow door ({t} s)"},
@@ -28,7 +28,7 @@ const QUESTS := {
 		"where": "Reeve Penn, at the tithe barn's porch",
 		"text": "The door you decided is not finished with you. It has had a night to answer, and it has answered. Go back at dusk, keep the light through one more watch, read what it left, and carry what you will to Penn.",
 		"steps": [
-			{"kind": "vigil", "at": Vector2(-60.0, 346.0), "r": 9.0, "time": 45.0, "gloom": 0.5, "label": "The castellum", "noun": "door", "prop": "lantern_lit",
+			{"kind": "vigil", "at": Vector2(-90.0, 505.5), "r": 9.0, "time": 45.0, "gloom": 0.5, "label": "The castellum", "noun": "door", "prop": "lantern_lit",
 				"waves": [{"at": 10.0, "kinds": ["husk"], "n": 2, "say": "The threshold remembers what you chose, and the dark leans in to see how it holds."}, {"at": 28.0, "kinds": ["gaunt"], "n": 2, "say": "Something on the far side of the door has noticed the quiet, and is considering it."}],
 				"held": "The night passes at the door without accident. Something has been laid on the step in the dark.", "away": "Go back to the door. A watch is kept at the place it was set.",
 				"text": "Keep one more watch at The castellum ({t} s)"},
@@ -45,7 +45,7 @@ const QUESTS := {
 		"where": "Hesper Lark, at the farmhouse door",
 		"text": "The door you decided is not finished with you. It has had a night to answer, and it has answered. Go back at dusk, keep the light through one more watch, read what it left, and carry what you will to Hesper.",
 		"steps": [
-			{"kind": "vigil", "at": Vector2(224.0, 360.0), "r": 9.0, "time": 45.0, "gloom": 0.5, "label": "The Hollow-Witch's door", "noun": "door", "prop": "lantern_lit",
+			{"kind": "vigil", "at": Vector2(337.0, 524.5), "r": 9.0, "time": 45.0, "gloom": 0.5, "label": "The Hollow-Witch's door", "noun": "door", "prop": "lantern_lit",
 				"waves": [{"at": 10.0, "kinds": ["husk"], "n": 2, "say": "The threshold remembers what you chose, and the dark leans in to see how it holds."}, {"at": 28.0, "kinds": ["gaunt"], "n": 2, "say": "Something on the far side of the door has noticed the quiet, and is considering it."}],
 				"held": "The night passes at the door without accident. Something has been laid on the step in the dark.", "away": "Go back to the door. A watch is kept at the place it was set.",
 				"text": "Keep one more watch at The Hollow-Witch's door ({t} s)"},
@@ -62,7 +62,7 @@ const QUESTS := {
 		"where": "Sister Maudlin, at Lastlight's shrine",
 		"text": "The door you decided is not finished with you. It has had a night to answer, and it has answered. Go back at dusk, keep the light through one more watch, read what it left, and carry what you will to Maudlin.",
 		"steps": [
-			{"kind": "vigil", "at": Vector2(300.0, 154.0), "r": 9.0, "time": 45.0, "gloom": 0.5, "label": "The Drowned Nave's west step", "noun": "door", "prop": "lantern_lit",
+			{"kind": "vigil", "at": Vector2(459.0, 218.5), "r": 9.0, "time": 45.0, "gloom": 0.5, "label": "The Drowned Nave's west step", "noun": "door", "prop": "lantern_lit",
 				"waves": [{"at": 10.0, "kinds": ["husk"], "n": 2, "say": "The threshold remembers what you chose, and the dark leans in to see how it holds."}, {"at": 28.0, "kinds": ["gaunt"], "n": 2, "say": "Something on the far side of the door has noticed the quiet, and is considering it."}],
 				"held": "The night passes at the door without accident. Something has been laid on the step in the dark.", "away": "Go back to the door. A watch is kept at the place it was set.",
 				"text": "Keep one more watch at The Drowned Nave's west step ({t} s)"},
@@ -78,13 +78,13 @@ const QUESTS := {
 }
 
 const PICKUPS := {
-	"wr_door_kings_after_place": {"quest": "wr_door_kings_after", "step": 1, "near": Vector2(-343.8, 167.8), "kind": "place", "name": "what the door left", "verb": "Read", "conv": "story_wr_door_kings_after",
+	"wr_door_kings_after_place": {"quest": "wr_door_kings_after", "step": 1, "near": Vector2(-516.3, 227.3), "kind": "place", "name": "what the door left", "verb": "Read", "conv": "story_wr_door_kings_after",
 		"say": "What the door left."},
-	"ds_door_castellum_after_place": {"quest": "ds_door_castellum_after", "step": 1, "near": Vector2(-58.8, 346.8), "kind": "place", "name": "what the door left", "verb": "Read", "conv": "story_ds_door_castellum_after",
+	"ds_door_castellum_after_place": {"quest": "ds_door_castellum_after", "step": 1, "near": Vector2(-88.8, 506.3), "kind": "place", "name": "what the door left", "verb": "Read", "conv": "story_ds_door_castellum_after",
 		"say": "What the door left."},
-	"ds_door_witch_after_place": {"quest": "ds_door_witch_after", "step": 1, "near": Vector2(225.2, 360.8), "kind": "place", "name": "what the door left", "verb": "Read", "conv": "story_ds_door_witch_after",
+	"ds_door_witch_after_place": {"quest": "ds_door_witch_after", "step": 1, "near": Vector2(338.2, 525.3), "kind": "place", "name": "what the door left", "verb": "Read", "conv": "story_ds_door_witch_after",
 		"say": "What the door left."},
-	"er_door_nave_after_place": {"quest": "er_door_nave_after", "step": 1, "near": Vector2(301.2, 154.8), "kind": "place", "name": "what the door left", "verb": "Read", "conv": "story_er_door_nave_after",
+	"er_door_nave_after_place": {"quest": "er_door_nave_after", "step": 1, "near": Vector2(460.2, 219.3), "kind": "place", "name": "what the door left", "verb": "Read", "conv": "story_er_door_nave_after",
 		"say": "What the door left."},
 }
 

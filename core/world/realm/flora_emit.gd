@@ -9,6 +9,7 @@ extends RefCounted
 
 const TreeGen := preload("res://core/world/realm/tree_gen.gd")
 const RockKit := preload("res://core/world/realm/rock_kit.gd")
+const TreeBody := preload("res://core/world/realm/tree_body.gd")
 
 const CHUNK := 24.0                    ## undergrowth chunks
 const TREE_CHUNK := 32.0               ## tree chunks
@@ -171,6 +172,14 @@ static func emit(host: Node3D, items: Dictionary, stones: Dictionary, canopy: Di
 			for m: Array in meshes:
 				counts.x += 1
 				_batch(ch, buf, n, "Flora_%s_%s" % [id, m[1]], m[0], m[1], m[2], m[3], [sp, m[1], tall, m[3], n], st, swap, hide_args)
+			# a tree's wood where the wanderer walks (roots, the trunk's flare, low limbs: TreeBody), every tree species,
+			# saplings too (only the trunk's core cylinder below was solid: the roots and limbs round it walked through)
+			if TreeBody.is_tree(id) and not (d.get("col", []) as Array).is_empty():
+				var tb := _body(ch, bodies, key)
+				for i in n:
+					var o := i * 16
+					var txf := Transform3D(_basis_at(buf, o), Vector3(buf[o + 3], buf[o + 7], buf[o + 11]))
+					counts.y += TreeBody.add(tb, d, txf)
 			# collision: tall trunks, logs, stumps
 			var solid_r: float = d.r
 			if solid_r > 0.0 and ((tall and float(d.h) > 4.0) or sp == "log" or sp == "stump"):
@@ -304,12 +313,12 @@ static func _batch(ch: Node3D, buf: PackedFloat32Array, n: int, nm: String, mesh
 			mmi.visibility_range_begin = maxf(1.0, rb - FAR_UNDER)
 			mmi.visibility_range_begin_margin = 0.0
 			mmi.set_meta(&"cut_begin", true)             # fade_guard.gd leaves this edge a cut
-			mmi.visibility_range_end = re if re > 0.0 else (FarDetail.FAR_CARD_END if tag == "fc" else FarDetail.FAR_TREE_END)
+			mmi.visibility_range_end = re if re > 0.0 else (StreamingQuality.far_card_end() if tag == "fc" else StreamingQuality.far_tree_end())
 			mmi.visibility_range_end_margin = 6.0 if re > 0.0 else 20.0
 	elif re > 0.0:
 		_set_range(mmi, tag, re)
 	elif tall:
-		mmi.visibility_range_end = FarDetail.FAR_TREE_END       # dead trees, cypresses... fade out at the horizon's edge
+		mmi.visibility_range_end = StreamingQuality.far_tree_end()       # dead trees, cypresses... fade out at the horizon's edge
 		mmi.visibility_range_end_margin = 30.0
 		mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 	if not tall:

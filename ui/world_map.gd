@@ -27,7 +27,7 @@ const Landmarks := preload("res://ui/world_map_landmarks.gd")
 const Acts := preload("res://core/story/acts.gd")
 
 const ACTION := "world_map"
-const SHEET := Rect2(-420.0, -214.0, 840.0, 682.0)   ## world xz the parchment covers: the Realm and its margins
+const SHEET := Rect2(-630.0, -300.0, 1260.0, 940.0)   ## world xz the parchment covers: the Realm and its margins
 const PPM := 2.6                                      ## texture pixels per metre
 const FEAT := 2.0                                     ## water / pit grid (m)
 const WASH := 4.0                                     ## biome wash grid (m)
@@ -852,7 +852,7 @@ func _wash_image(b: Rect2) -> Image:
 ## Houses at the three living settlements (Hearthward, Weirford, Saltmarket) and a hut on the downs.
 func _houses(block: PackedByteArray, fw: int, _fh: int, rng: RandomNumberGenerator) -> PackedVector3Array:
 	var out := PackedVector3Array()
-	for s: Array in [[Vector2(6, 38), 26.0, 11], [Vector2(-205, 66), 26.0, 10], [Vector2(212, 92), 17.0, 6], [Vector2(0, 196), 5.0, 1]]:
+	for s: Array in [[Vector2(6.0, 38.0), 26.0, 11], [Vector2(-303.0, 86.5), 26.0, 10], [Vector2(321.0, 124.5), 17.0, 6], [Vector2(-37.0, 255.0), 5.0, 1]]:
 		var c: Vector2 = s[0]
 		var placed: Array[Vector2] = []
 		var tries := 0
@@ -880,7 +880,7 @@ func _mounds(rng: RandomNumberGenerator) -> PackedVector2Array:
 	for k in 5:
 		out.append(RealmLayout.BARROWS_C + Vector2.from_angle(TAU * k / 5.0 + 0.4) * rng.randf_range(7.0, 12.0))
 	for k in 6:
-		out.append(Vector2(-134, 12) + Vector2.from_angle(TAU * k / 6.0 + 0.2) * rng.randf_range(6.0, 12.0))
+		out.append(Vector2(-177.0, -16.5) + Vector2.from_angle(TAU * k / 6.0 + 0.2) * rng.randf_range(6.0, 12.0))
 	return out
 
 

@@ -23,11 +23,13 @@ shader_parameter/warm_saturation = 1.2
 shader_parameter/violet_protect = 0.75
 shader_parameter/warm_lean = 1.0
 shader_parameter/warm_lean_lo = 1.15
-shader_parameter/black_crush = 0.035
+# 24 Nov lighting pass (was 0.035): deeper blacks, the colour kept (saturation is the colour agent's)
+shader_parameter/black_crush = 0.045
 shader_parameter/vignette = 0.34
 shader_parameter/grain = 0.014
 shader_parameter/chroma = 0.0008
 shader_parameter/gloom = 0.0
 shader_parameter/contrast = 1.28
 shader_parameter/pivot = 0.2
-shader_parameter/highlight_gain = 0.06
+# 24 Nov lighting pass (was 0.06): fires, windows and the moon the brightest things in the frame
+shader_parameter/highlight_gain = 0.10

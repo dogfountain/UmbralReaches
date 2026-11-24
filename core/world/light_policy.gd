@@ -2,7 +2,7 @@ class_name LightPolicy
 extends RefCounted
 ## One table for fade, fog injection, and who may cast shadows.
 ## Classes: beacon (lit brazier), hero (window spot), hero_fill (window omni),
-## fill (crystals, lava, unlit bowl), glimmer, player_lantern, player_orb, moon.
+## fill (crystals, lava, unlit bowl), glimmer, player_lantern, player_orb, moon, bounce (24 Nov: the director's pooled fire bounce).
 
 ## Render layer 18: what the fire shadow leaves out (light_director.gd): the terrain (one 142k-triangle mesh: drawn
 ## twice into a brazier's two shadow hemispheres it was most of that map's cost, and near-flat ground casts nothing
@@ -13,7 +13,8 @@ const FIRE_CASTERS := 0xFFFFF & ~NO_FIRE_LAYER
 
 # [energy, range, atten] multiplied onto the authored `base` meta. Idempotent.
 const ILLUM := {
-	&"beacon": [0.85, 1.15, 0.9],                # braziers: warm pool, not orange flood
+	&"beacon": [1.0, 1.3, 0.9],                  # braziers: warm pool, not orange flood (24 Nov: 0.85 / 1.15 left a lit henge
+	                                             # brazier a speck with no light on its stones under the moon)
 	&"fill": [1.35, 1.2, 1.0],
 	&"lava": [1.18, 1.12, 1.0],
 	&"river": [1.08, 1.05, 1.15],
@@ -22,7 +23,9 @@ const ILLUM := {
 	&"shaft": [0.68, 1.0, 1.0],                  # window/door trail; keep soft, not yard-wash
 	&"lamp": [0.85, 1.05, 1.0],                   # tavern/hearth/candles
 	&"glimmer": [1.05, 1.05, 1.4],
-	&"player_lantern": [0.55, 1.05, 1.0],        # soft personal pool, no robe wash
+	&"player_lantern": [0.66, 1.05, 1.0],        # soft personal pool, no robe wash (24 Nov lighting pass: 0.55 -> 0.66, so the lantern reads on his hands and face)
+	&"bounce": [0.16, 1.8, 1.4],                 # 24 Nov: the bounce of a fire or lit window (light_director.gd): faint, wide, shadowless,
+	                                             # x the source's energy; range x its range (>= 9 m); soft falloff (a wash, not a pool)
 	# the table is the one place a light's brightness is scaled (Luke, 9 Nov: multipliers had stacked in builders)
 	&"kept_lamp": [0.7, 1.0, 1.0],              # a lamp the wanderer kindles on the roads (lamp.gd: was * 0.48 / * 0.9 there)
 	&"village": [1.3, 1.1, 1.0],                # cottage, camp and window lights in the villages (village_props.gd)
@@ -80,6 +83,12 @@ static func apply_fade(light: Light3D) -> void:
 		return
 	light.distance_fade_enabled = true
 	match kind:
+		&"bounce":
+			# 24 Nov: a wide faint wash; no haze (a 9-20 m froxel halo of its own would be the "pink ball" below), no shadow
+			light.distance_fade_begin = 30.0
+			light.distance_fade_shadow = 0.0
+			light.distance_fade_length = 8.0
+			light.light_volumetric_fog_energy = 0.0
 		&"beacon":
 			light.distance_fade_begin = 52.0
 			light.distance_fade_shadow = 22.0
@@ -172,6 +181,8 @@ static func apply_all(root: Node, moon: DirectionalLight3D) -> void:
 		var light := node as Light3D
 		if light == null or not is_instance_valid(light):
 			continue
+		if light.has_meta(&"policy_own"):
+			continue                                 # a light whose owner sets its range, energy and fog itself (FixturePool's lent lights)
 		if light.get_meta(&"light_class", &"") == &"realm":
 			if light.has_meta(&"realm_shadow"):
 				light.shadow_enabled = Settings.shadow_quality > 1 and Settings.detail >= 2
@@ -278,7 +289,9 @@ static func _moon_far(q: int) -> float:
 static func _moon_maps(q: int) -> void:
 	if DisplayServer.get_name() == "headless":
 		return
-	var size: int = MOON_ATLAS[q]
+	# 24 Nov lighting pass: High (Cinematic) takes a 2048 atlas for crisper contact edges and canopy shadows on the ground (+0.25 ms,
+	# measured 9 Nov: +0.22-0.31); Low and Medium stay 1024 (the 9 Nov Windows drop was 2048 with an 86 m reach: the reach stays 44 m)
+	var size: int = LightingQuality.moon_atlas() if q > 0 else int(MOON_ATLAS[q])
 	if size != _atlas:
 		_atlas = size
 		RenderingServer.directional_shadow_atlas_set_size(size, true)

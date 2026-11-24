@@ -8,16 +8,16 @@ const Kit37 := preload("res://core/world/realm/west_marches_kit.gd")
 const Flora := preload("res://core/world/realm/realm_flora.gd")
 const P := preload("res://core/world/realm/realm_pois.gd")
 const CAPS := "vista_caps.glb"
-const RING_C := Vector2(-330.0, -8.0)            ## the ring of giant caps (the Lanternwood's slot)
+const RING_C := Vector2(-495.0, -28.5)            ## the ring of giant caps (the Lanternwood's slot)
 ## giants round the clearing: [bearing deg, distance, piece, yaw]
 const BARROW := "vista_barrow.glb"
-const BARROW_C := Vector2(-345.0, 152.0)          ## the King's Barrow (its slot); it lies along the ridge, its door to the south
-const ROW_C := Vector2(-300.0, 128.0)             ## the stone row's middle; it runs north-south along the ridge
+const BARROW_C := Vector2(-517.5, 211.5)          ## the King's Barrow (its slot); it lies along the ridge, its door to the south
+const ROW_C := Vector2(-450.0, 175.5)             ## the stone row's middle; it runs north-south along the ridge
 const RockKit := preload("res://core/world/realm/rock_kit.gd")
 const Chest := preload("res://core/world/realm/loot_chest.gd")
 const MILE := "vista_milestone.glb"
-const MILE_C := Vector2(-350.0, 44.0)             ## the Last Milestone (its slot), by the road's end
-const HERON_C := Vector2(-340.0, 360.0)           ## the heron stones, standing in the mere
+const MILE_C := Vector2(-525.0, 49.5)             ## the Last Milestone (its slot), by the road's end
+const HERON_C := Vector2(-510.0, 523.5)           ## the heron stones, standing in the mere
 const GIANTS := [[200.0, 9.5, "Giant0", 0.4], [320.0, 10.5, "Giant1", 2.3], [80.0, 9.0, "Giant2", 4.1]]
 
 static var built: Array[String] = []
@@ -27,7 +27,7 @@ static func _off() -> bool:
 	return "--no-west-reach" in OS.get_cmdline_user_args()
 
 
-const CHAIN_STAIR_FOOT := Vector2(-342.4, -12.0)         ## the chain span wonder's west approach stair, where it meets the ground
+const CHAIN_STAIR_FOOT := Vector2(-507.4, -18.5)         ## the chain span wonder's west approach stair, where it meets the ground
 
 static func reserve(root: Node) -> void:
 	if _off():

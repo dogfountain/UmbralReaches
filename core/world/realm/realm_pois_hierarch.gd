@@ -22,7 +22,7 @@ const Pilot := preload("res://core/world/realm/scale_pilot.gd")
 
 ## The skull's centre is the raid floor (RealmLayout RAIDS "hierarch"); the body lies away from it along BODY_DIR
 ## (xz), the model's +X. The mouth faces the way the siege track arrives.
-const HEAD_C := Vector2(-206.0, 148.0)
+const HEAD_C := Vector2(-309.0, 205.5)
 const BODY_DIR := Vector2(0.2, 0.98)
 const FLOOR_Y := 0.8
 const PALM_Y := 3.95                                   ## the palm's top in the world, measured (a flat 7 m: zz/quests_r38_test.gd); the model's 2.7 below was 0.6 under it
@@ -30,7 +30,7 @@ const STAIR_X := -4.7                                  ## the palm's stair stand
 const STAIR_Z0 := 1.6                                  ## and starts here, climbing toward -z
 const HAND_LOCAL := Vector3(38.0, 2.7, 37.5)          ## the palm's top, model frame in Godot axes (x along the body, z = -Blender y)
 ## The empty plinth, in the valley he was taken from (it faces south, the way he went).
-const PLINTH_C := Vector2(-214.0, -104.0)
+const PLINTH_C := Vector2(-321.0, -172.5)
 const PLINTH_Y := 0.2                  ## the model's z 0: the valley floor under it (its foundation is sunk 1.5 m; the ramp's foot, 2.8 m up, lands on the saddle to the south)
 const PLINTH_YAW := 0.0
 ## The haul's logs, left lying south of the ramp's foot (offset from the plinth's centre: x, z, yaw), a few kicked aside.

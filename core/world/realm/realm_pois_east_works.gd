@@ -193,7 +193,7 @@ static func _legacy(host: Node3D, space: PhysicsDirectSpaceState3D) -> Dictionar
 		derricks.append(dp)
 		K.piece(host, H, "Derrick", dts[dts.size() - 1], Vector2(0, 250))
 	K.cols(host, "DerrickBody", _old("DERRICK_BOXES"), dts)
-	return {"derricks": derricks, "approach": _at(space, 228.0, 162.0)}
+	return {"derricks": derricks, "approach": _at(space, 334.0, 229.5)}
 
 
 static func _smoke(host: Node3D, at: Vector3) -> void:

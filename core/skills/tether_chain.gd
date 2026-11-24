@@ -22,6 +22,13 @@ var _mm: MultiMeshInstance3D
 var _ribbon: MeshInstance3D
 var _im: ImmediateMesh
 var _hook: MeshInstance3D
+var on_stone := false          ## a miss that bit stone (chips and a soot mark at the snap)
+var _head_cd := 0.0            ## the flying tip sheds a core every 0.04 s (TetherFx.head)
+var _strain_cd := 0.0
+var _taut := 0.0               ## 0 hanging slack .. 1 pulled straight (eased)
+var _prev_b := Vector3.INF
+var _bit := false              ## the head has reached its hook (the miss's snap plays once)
+var _shed := false             ## the dissolve embers have been shed
 
 
 static func throw(by: Node3D, to: Node3D, hold_for: float, point := Vector3.INF) -> Node3D:
@@ -57,7 +64,7 @@ static func _shared() -> void:
 	_link_mat.roughness = 0.35
 	_link_mat.emission_enabled = true
 	_link_mat.emission = Color(0.2, 1.0, 0.9)
-	_link_mat.emission_energy_multiplier = 2.4
+	_link_mat.emission_energy_multiplier = 1.1             # a hot iron chain, not a neon tube: the heat is at the hook (TetherFx)
 	_ribbon_mat = StandardMaterial3D.new()
 	_ribbon_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_ribbon_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -120,21 +127,59 @@ func _process(delta: float) -> void:
 		return
 	var fwd := span / length
 	var up := Vector3.UP if absf(fwd.y) < 0.95 else Vector3.RIGHT
-	var side := fwd.cross(up).normalized()
 	var n := mini(int(length / LINK), _mm.multimesh.instance_count)
-	var slack := 0.25 * (1.0 - out) + 0.06                                  # it straightens as it bites
+	# weight: it flies with a deep belly, bites, rings once and hangs; the faster the hook moves the straighter it pulls
+	var b_speed := 0.0 if _prev_b == Vector3.INF else b.distance_to(_prev_b) / maxf(delta, 0.0001)
+	_prev_b = b
+	_taut = lerpf(_taut, clampf(b_speed / 12.0, 0.0, 1.0), 1.0 - exp(-delta * 8.0))
+	var since := maxf(_t - THROW, 0.0)
+	var ring := 1.0 + 0.4 * sin(since * 38.0) * exp(-since * 7.0)
+	var sag := length * 0.12 * (0.05 + 0.5 * (1.0 - out) + 0.3 * (1.0 - _taut) * out * ring)
 	for i in n:
 		var u := (float(i) + 0.5) / float(maxi(n, 1))
-		var p := a + span * u + Vector3.DOWN * sin(u * PI) * slack * length * 0.08
+		var p := _on(a, span, u, sag)
+		var tg := (_on(a, span, minf(u + 0.02, 1.0), sag) - _on(a, span, maxf(u - 0.02, 0.0), sag)).normalized()
 		var roll := PI * 0.5 * float(i % 2)
-		var bz := fwd
-		var bx := side.rotated(fwd, roll)
+		var bz := tg
+		var bx := tg.cross(Vector3.UP if absf(tg.y) < 0.95 else Vector3.RIGHT).normalized().rotated(tg, roll)
 		var by := bz.cross(bx)
 		# the torus lies in its local XZ plane: its axis (Y) across the chain, so links face along it
 		_mm.multimesh.set_instance_transform(i, Transform3D(Basis(bz, bx, by).scaled(Vector3.ONE * fade), p))
 	_mm.multimesh.visible_instance_count = n
 	_hook.global_transform = Transform3D(Basis.looking_at(fwd, up).scaled(Vector3.ONE * 0.55 * fade), tip)
-	_draw_glow(a, tip, fade)
+	_draw_glow(a, tip, fade, sag)
+	_fx(delta, a, tip, out, fade, length, sag, total)
+
+
+## A point on the hanging chain: the straight line with a belly (a parabola) pulled down at its middle.
+static func _on(a: Vector3, span: Vector3, u: float, sag: float) -> Vector3:
+	return a + span * u + Vector3.DOWN * sin(u * PI) * sag
+
+
+## The real-FX layers on the chain: a core on the tip while it flies, the bite of a miss, sparks where it strains, embers shed as it lets go.
+func _fx(delta: float, a: Vector3, tip: Vector3, out: float, fade: float, length: float, sag: float, total: float) -> void:
+	if out < 1.0:
+		_head_cd -= delta
+		if _head_cd <= 0.0:
+			_head_cd = 0.04
+			TetherFx.head(tip)
+		return
+	var back := (a - tip).normalized()
+	if not _bit:
+		_bit = true
+		if dst == null:
+			TetherFx.snap(tip, back, on_stone)
+	if fade >= 1.0:
+		_strain_cd -= delta
+		if _strain_cd <= 0.0 and dst != null:
+			_strain_cd = 0.12
+			TetherFx.strain(tip, back, _taut)
+	elif not _shed:
+		_shed = true
+		var pts: Array = []
+		for k in 3:
+			pts.append(_on(a, tip - a, (float(k) + 0.5) / 3.0, sag))
+		TetherFx.dissolve(pts)
 
 
 func _muzzle() -> Vector3:
@@ -144,20 +189,22 @@ func _muzzle() -> Vector3:
 	return src.global_position + Vector3.UP * 1.5
 
 
-func _draw_glow(a: Vector3, b: Vector3, fade: float) -> void:
+func _draw_glow(a: Vector3, b: Vector3, fade: float, sag: float) -> void:
 	_im.clear_surfaces()
 	var cam := get_viewport().get_camera_3d()
 	var eye := cam.global_position if cam else a + Vector3.UP
 	var flick := 0.85 + 0.15 * sin(_t * 47.0)
+	var span := b - a
+	var dir := span.normalized()
 	for layer in 2:
-		var w := (0.32 if layer == 0 else 0.08) * fade
-		var col := Color(TEAL.r, TEAL.g, TEAL.b, 0.45 * flick) if layer == 0 else Color(TEAL_HOT.r, TEAL_HOT.g, TEAL_HOT.b, 0.9 * flick)
+		var w := (0.14 if layer == 0 else 0.035) * fade        # a thin filament of light in the links, not a fat tube
+		var col := Color(TEAL.r, TEAL.g, TEAL.b, 0.22 * flick) if layer == 0 else Color(TEAL_HOT.r, TEAL_HOT.g, TEAL_HOT.b, 0.7 * flick)
 		_im.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP, _ribbon_mat)
-		var steps := 10
+		var steps := 14
 		for i in steps + 1:
 			var u := float(i) / float(steps)
-			var p := a.lerp(b, u)
-			var s := (b - a).normalized().cross(eye - p).normalized() * w * 0.5
+			var p := _on(a, span, u, sag)
+			var s := dir.cross(eye - p).normalized() * w * 0.5
 			var c := Color(col.r, col.g, col.b, col.a * (0.55 + 0.45 * u))
 			_im.surface_set_color(c)
 			_im.surface_add_vertex(p + s)

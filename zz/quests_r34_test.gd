@@ -421,5 +421,5 @@ func _dailies() -> void:
 		ok(Giver.available(id2, get_tree()), "%s is back the next day" % id2)
 	Book.day_override = ""
 	var stp := {"kind": "slay", "rare": true, "region": "moor"}
-	ok(not Runner.counts(stp, "wretch", Vector2(142, -24)) and Runner.counts(stp, "wretch", Vector2(142, -24), "moor_rare"), "a rare-only step counts only a rare")
+	ok(not Runner.counts(stp, "wretch", Vector2(213.0, -52.5)) and Runner.counts(stp, "wretch", Vector2(213.0, -52.5), "moor_rare"), "a rare-only step counts only a rare")
 	ok(not Runner.counts(stp, "wretch", Vector2(0, 0), "moor_rare"), "and only in its region")

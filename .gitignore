@@ -15,3 +15,6 @@ __pycache__/
 art/realm_cache/
 override.cfg
 .code_graph/
+
+# CC0 sample libraries for the composed score (VSCO 2 CE, VCSL): local only, rendered stems are what ship
+art/audio/_libs/

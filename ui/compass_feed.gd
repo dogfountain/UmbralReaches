@@ -13,7 +13,7 @@ extends RefCounted
 ##   tasker    a quest giver / turn-in near (Standard 90 m, Full 160 m)
 ##   mark      the wanderer's own marks (core/story/wayfarer.gd, WayMark nodes): at any sensible range, the nearest 2-4, fading late
 ##   beacon    a lit far beacon (landmark_beacon group): Full draws a small diamond with a range; Standard a faint tick
-##             (the 3 nearest, to 300 m); Minimal none unless there is no goal and it is close
+##             (the 3 nearest, to 450 m); Minimal none unless there is no goal and it is close
 ## Every mark fades over the last 40 % of its range; nothing past its range is drawn unless it is the goal.
 ## No class_name: preload by path.
 
@@ -25,13 +25,13 @@ const FIRE_NEED_GLOOM := 0.34
 const FIRE_NEED_WOUNDS := 0.5
 const MERGE_PX := 17.0
 
-## Per kind and density: [range m, max count]
+## Per kind and density: [range m, max count]  (24 Nov, the 1.5x spread: danger, fire, tasker and beacon ranges x1.5, so as many marks reach the strip as before)
 const RULES := {
-	"danger": [[70.0, 1], [140.0, 2], [200.0, 3]],
-	"fire": [[0.0, 0], [170.0, 1], [220.0, 2]],
+	"danger": [[105.0, 1], [210.0, 2], [300.0, 3]],
+	"fire": [[0.0, 0], [255.0, 1], [330.0, 2]],
 	"fire_idle": [[0.0, 0], [0.0, 0], [60.0, 1]],
-	"tasker": [[0.0, 0], [90.0, 2], [160.0, 3]],
-	"beacon": [[110.0, 1], [300.0, 3], [380.0, 5]],
+	"tasker": [[0.0, 0], [135.0, 2], [240.0, 3]],
+	"beacon": [[165.0, 1], [450.0, 3], [570.0, 5]],
 	"mark": [[900.0, 2], [1200.0, 3], [2000.0, 4]],
 }
 

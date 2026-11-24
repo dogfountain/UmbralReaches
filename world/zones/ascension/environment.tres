@@ -4,17 +4,17 @@
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_uwi7a"]
 shader = ExtResource("1_8ixf4")
-shader_parameter/col_deep = Vector3(0.012, 0.025, 0.14)
-shader_parameter/col_rift = Vector3(0.28, 0.22, 0.95)
-shader_parameter/col_lilac = Vector3(0.55, 0.62, 1)
-shader_parameter/col_hex = Vector3(0.62, 0.38, 1)
-shader_parameter/vortex_dir = Vector3(0, 0.35, -1)
+shader_parameter/col_deep = Vector3(0.008, 0.015, 0.06)
+shader_parameter/col_rift = Vector3(0.2, 0.18, 0.5)
+shader_parameter/col_lilac = Vector3(0.4, 0.46, 0.7)
+shader_parameter/col_hex = Vector3(0.42, 0.3, 0.62)
+shader_parameter/vortex_dir = Vector3(0, 1.2, -1)
 shader_parameter/moon_dir = Vector3(0.6, 0.45, -0.4)
 shader_parameter/twist = 3.8
 shader_parameter/arm_scale = 3.4
 shader_parameter/detail_scale = 11.0
 shader_parameter/spin_speed = 0.015
-shader_parameter/intensity = 0.62
+shader_parameter/intensity = 0.2
 
 [sub_resource type="Sky" id="Sky_j15d1"]
 sky_material = SubResource("ShaderMaterial_uwi7a")

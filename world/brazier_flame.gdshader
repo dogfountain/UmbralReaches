@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode blend_add, unshaded, cull_disabled, depth_draw_never, shadows_disabled;
+#include "res://core/weather/wind.gdshaderinc"
 // Crossed fire card. Always draws from both sides so a glance does not eat the flame.
 // Unshaded + additive: the colour is ALBEDO * ALPHA. (Until r29 only EMISSION was written, so
 // ALBEDO stayed its default white and every lit brazier showed a soft white sheet.) Hot, pale core
@@ -17,6 +18,15 @@ float noise(vec2 p) {
 	f = f * f * (3.0 - 2.0 * f);
 	return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x),
 		mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+
+// The flame leans with the weather's wind (the project's wind_* globals, eased): a tongue bends over downwind, harder in a gale and in a shear's gust.
+void vertex() {
+	float rise = 1.0 - UV.y;
+	vec2 wd = wx_dir();
+	float lean = (wind_strength - 0.15) * 1.1 + wx_shear * 0.8 + wind_turbulence * 0.15 * sin(TIME * 7.0 + rise * 5.0);
+	vec3 w_lean = vec3(wd.x, 0.0, wd.y) * max(lean, 0.0) * rise * rise;
+	VERTEX += (inverse(mat3(MODEL_MATRIX)) * w_lean) * 0.7;
 }
 
 void fragment() {

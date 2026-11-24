@@ -18,6 +18,7 @@ var kind := "ash_bloom"
 var rng_seed := 0
 var _ready_to_take := true
 var _vis: Node3D
+var _body: StaticBody3D                 ## a grave-iron boulder's body (none for a bloom)
 static var _mats: Dictionary = {}       ## shared by every node of the kind (one material, not one per bloom)
 
 
@@ -54,6 +55,20 @@ func _build() -> void:
 		rock.material_override = RockKit.material("basalt")
 		rock.rotation.y = rng.randf() * TAU
 		_vis.add_child(rock)
+		# (24 Nov, the placement audit: 47 grave-iron boulders, 1.5 x 0.85 m, the wanderer walked through) a body round the
+		# boulder while it stands; mined, the stone is gone and so is its body (_set_ready)
+		_body = StaticBody3D.new()
+		_body.name = "RockBody"
+		_body.collision_layer = Layers.WORLD
+		_body.collision_mask = 0
+		var cs := CollisionShape3D.new()
+		var cy := CylinderShape3D.new()
+		cy.radius = 0.62
+		cy.height = 0.8
+		cs.shape = cy
+		cs.position = Vector3(0, 0.4, 0)
+		_body.add_child(cs)
+		add_child(_body)
 		var vein := _mat("vein", func() -> Material: return ProcMesh.glow_mat(Color(0.75, 0.24, 0.1)))
 		for i in 3:
 			var a := rng.randf() * TAU
@@ -92,6 +107,8 @@ func _set_ready(on: bool) -> void:
 	_ready_to_take = on
 	if _vis:
 		_vis.visible = on
+	if _body:
+		_body.set_deferred("collision_layer", Layers.WORLD if on else 0)
 	var sense := get_node_or_null("InteractSense") as Area3D
 	if sense:
 		sense.set_deferred("monitorable", on)       # a spent node takes no E

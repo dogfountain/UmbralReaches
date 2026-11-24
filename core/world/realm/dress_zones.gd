@@ -18,21 +18,21 @@ const ReachTowns := preload("res://core/life/village/village_reach_towns.gd")
 ## "yard" = the same on a working hamlet's ground (more stores). "market" = how many stalls it stands (site_dress.gd).
 const SQUARES := [
 	{"id": "hearthward", "c": Vector2(0.0, 34.0), "r": 12.5, "kind": "square"},
-	{"id": "weirford", "c": Vector2(-193.0, 71.0), "r": 11.5, "kind": "square", "market": 4},
-	{"id": "saltmarket", "c": Vector2(215.0, 97.0), "r": 14.5, "kind": "yard", "market": 8},
+	{"id": "weirford", "c": Vector2(-291.0, 91.5), "r": 11.5, "kind": "square", "market": 4},
+	{"id": "saltmarket", "c": Vector2(324.0, 129.5), "r": 14.5, "kind": "yard", "market": 8},
 ]
 ## Wet ground: mud, a puddle's worth of dark earth. [centre, radius]
 const WET := [
-	[Vector2(-10.0, 48.5), 2.6], [Vector2(-191.0, 76.2), 2.4], [Vector2(11.5, 60.5), 1.8],
+	[Vector2(-10.0, 48.5), 2.6], [Vector2(-289.0, 96.7), 2.4], [Vector2(11.5, 60.5), 1.8],
 ]
 ## Walk lanes outside Hearthward's own network (Weirford's square, Saltmarket's yard): polylines of
 ## the nodes their people walk (realm_pois_west_marches.gd, realm_pois_east_marches.gd)
 const LANES := [
-	[Vector2(-186.0, 62.6), Vector2(-186.0, 64.8), Vector2(-186.0, 70.6), Vector2(-185.0, 70.6)],
-	[Vector2(-194.4, 65.6), Vector2(-194.8, 69.8), Vector2(-196.0, 71.4), Vector2(-199.6, 74.6), Vector2(-201.8, 77.6)],
-	[Vector2(-196.0, 71.4), Vector2(-192.8, 74.4), Vector2(-191.0, 76.2)],
-	[Vector2(-185.0, 70.6), Vector2(-192.8, 74.4), Vector2(-195.6, 77.4)],
-	[Vector2(-186.0, 64.8), Vector2(-177.0, 64.8), Vector2(-174.0, 70.4)],
+	[Vector2(-284.0, 83.1), Vector2(-284.0, 85.3), Vector2(-284.0, 91.1), Vector2(-283.0, 91.1)],
+	[Vector2(-292.4, 86.1), Vector2(-292.8, 90.3), Vector2(-294.0, 91.9), Vector2(-297.6, 95.1), Vector2(-299.8, 98.1)],
+	[Vector2(-294.0, 91.9), Vector2(-290.8, 94.9), Vector2(-289.0, 96.7)],
+	[Vector2(-283.0, 91.1), Vector2(-290.8, 94.9), Vector2(-293.6, 97.9)],
+	[Vector2(-284.0, 85.3), Vector2(-275.0, 85.3), Vector2(-272.0, 90.9)],
 ]
 const LANE_W := 0.9                    ## half width kept bare along a lane
 

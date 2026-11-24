@@ -577,7 +577,9 @@ static func glint(parent: Node, at: Vector3, col := Color(0.55, 0.8, 1.0), size 
 	return n
 
 
-static func omni(parent: Node, at: Vector3, col: Color, energy: float, rng: float) -> OmniLight3D:
+## `move`: the light flickers (warm) or breathes (cold) about its energy (Interiors.Flicker.auto); false for a light its
+## own script drives (the breath vent's exhale).
+static func omni(parent: Node, at: Vector3, col: Color, energy: float, rng: float, move := true) -> OmniLight3D:
 	var l := OmniLight3D.new()
 	l.light_color = col
 	l.light_energy = energy
@@ -589,6 +591,8 @@ static func omni(parent: Node, at: Vector3, col: Color, energy: float, rng: floa
 	l.set_meta(&"base", {"e": energy, "r": rng, "a": 1.0})   # LightPolicy._base format
 	parent.add_child(l)
 	l.global_position = at
+	if move:
+		Interiors.Flicker.auto(l)
 	return l
 
 

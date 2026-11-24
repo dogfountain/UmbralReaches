@@ -190,7 +190,7 @@ func _physics_process(_d: float) -> void:
 
 ## Dev aid: nearest clear camp spot (off sites, off paths, inside BOUNDS-10, 13 m from fires).
 func _suggest() -> void:
-	for want: Vector2 in [Vector2(96, -64), Vector2(92, -72), Vector2(98, -50)]:
+	for want: Vector2 in [Vector2(144.0, -112.5), Vector2(138.0, -124.5), Vector2(147.0, -91.5)]:
 		var best := Vector2.INF
 		for r in range(0, 26):
 			for k in 24:

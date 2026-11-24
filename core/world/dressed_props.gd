@@ -46,12 +46,17 @@ static func dress_brazier(node: Node3D) -> void:
 		var draw := flame.draw_pass_1
 		if draw is QuadMesh:
 			var q := draw as QuadMesh
-			q.size = Vector2(0.62, 0.78)
+			# (24 Nov lighting pass) 56 soft discs of 0.62 x 0.78 m stacked additively blew out into one smooth orange egg over
+			# the bowl that hid the crossed flame cards' tongues (Hearthward's fire, the first one the wanderer sees). Fewer,
+			# smaller and dimmer, they are the glow and the rising heat round the tongues, not the fire's whole shape.
+			q.size = Vector2(0.36, 0.46)
+			flame.amount = 26
 			var mat := q.material as StandardMaterial3D
 			if mat:
 				mat = mat.duplicate()
 				mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 				mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+				mat.albedo_color = Color(0.8, 0.32, 0.08)
 				q.material = mat
 		if flame.get_node_or_null("Cards") == null:
 			var cards := Node3D.new()

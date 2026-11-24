@@ -16,50 +16,50 @@ const PlacementLog := preload("res://core/world/realm/placement_log.gd")
 static func build(parent: Node) -> void:
 	var L: RefCounted = LK.begin(parent, "R34Places", 34034)
 	# --- the Saints' Quarry ----------------------------------------------------------------------
-	_rune(L, "qy_mark", "r34_qy_mark", [Vector2(-112, -96), Vector2(-138, -96), Vector2(-118, -114)], 0.0)
-	_grave(L, "qy_grave", "r34_qy_grave", [Vector2(-116, -90), Vector2(-134, -84), Vector2(-122, -92)], true)
-	_notice(L, "qy_ban", "r34_qy_ban", [Vector2(-122, -78), Vector2(-128, -78), Vector2(-116, -79)])
-	_page_stone(L, "qy_book_3", "r34_qy_book", [Vector2(-140, -104), Vector2(-136, -112), Vector2(-112, -106)])
+	_rune(L, "qy_mark", "r34_qy_mark", [Vector2(-175.5, -164.5), Vector2(-201.5, -164.5), Vector2(-181.5, -182.5)], 0.0)
+	_grave(L, "qy_grave", "r34_qy_grave", [Vector2(-179.5, -158.5), Vector2(-197.5, -152.5), Vector2(-185.5, -160.5)], true)
+	_notice(L, "qy_ban", "r34_qy_ban", [Vector2(-185.5, -146.5), Vector2(-191.5, -146.5), Vector2(-179.5, -147.5)])
+	_page_stone(L, "qy_book_3", "r34_qy_book", [Vector2(-203.5, -172.5), Vector2(-199.5, -180.5), Vector2(-175.5, -174.5)])
 	# --- the Rooted Holds ------------------------------------------------------------------------
-	_rune(L, "rh_stone", "r34_rh_stone", [Vector2(-159, 24), Vector2(-173, 22), Vector2(-158, 6)], 0.0)
-	_grave(L, "rh_grave", "r34_rh_grave", [Vector2(-176, 0), Vector2(-177, 20), Vector2(-153, 2)], false, 4)
-	_rune(L, "rh_kin", "r34_rh_kin", [Vector2(-159, -8), Vector2(-169, -10), Vector2(-152, -6)], 0.0)
+	_rune(L, "rh_stone", "r34_rh_stone", [Vector2(-237.0, 15.0), Vector2(-258.0, 11.0), Vector2(-240.0, -10.0)], 0.0)
+	_grave(L, "rh_grave", "r34_rh_grave", [Vector2(-258.0, -16.0), Vector2(-262.0, 9.0), Vector2(-235.0, -14.0)], false, 4)
+	_rune(L, "rh_kin", "r34_rh_kin", [Vector2(-241.0, -24.0), Vector2(-251.0, -26.0), Vector2(-234.0, -22.0)], 0.0)
 	_way(L, "rh_track", "r34_rh_track", "west_track", [52.0, 60.0, 44.0, 70.0, 80.0, 36.0, 90.0])     # (18 Nov: more arcs: the track swung west round the henge)
 	# --- the Founder's Pits ----------------------------------------------------------------------
-	_notice(L, "fp_notice", "r34_fp_notice", [Vector2(125, -82), Vector2(118, -78), Vector2(127, -70)])
-	_page_stone(L, "fp_book_2", "r34_fp_book", [Vector2(141, -84), Vector2(116, -92), Vector2(146, -90)])
-	_rune(L, "fp_heap", "r34_fp_heap", [Vector2(117, -86), Vector2(144, -94), Vector2(139, -78)], 0.0)
-	_grave(L, "fp_grave", "r34_fp_grave", [Vector2(113, -96), Vector2(118, -108), Vector2(148, -82)], true)
+	_notice(L, "fp_notice", "r34_fp_notice", [Vector2(186.5, -136.5), Vector2(179.5, -132.5), Vector2(188.5, -124.5)])
+	_page_stone(L, "fp_book_2", "r34_fp_book", [Vector2(207.0, -145.5), Vector2(182.0, -153.5), Vector2(212.0, -151.5)])
+	_rune(L, "fp_heap", "r34_fp_heap", [Vector2(178.5, -140.5), Vector2(210.0, -155.5), Vector2(205.0, -139.5)], 0.0)
+	_grave(L, "fp_grave", "r34_fp_grave", [Vector2(179.0, -157.5), Vector2(185.5, -177.0), Vector2(214.0, -143.5)], true)
 	# --- the Lanternless Moor --------------------------------------------------------------------
-	_page_stone(L, "lm_lost", "r34_lm_lost", [Vector2(144, -6), Vector2(146, -38), Vector2(140, 26)])
-	_rune(L, "lm_cairn", "r34_lm_cairn", [Vector2(140, -58), Vector2(146, -60), Vector2(138, -40)], 0.0)
+	_page_stone(L, "lm_lost", "r34_lm_lost", [Vector2(215.0, -34.5), Vector2(217.0, -66.5), Vector2(212.5, 16.5)])
+	_rune(L, "lm_cairn", "r34_lm_cairn", [Vector2(210.0, -103.5), Vector2(219.0, -106.5), Vector2(209.0, -68.5)], 0.0)
 	_way(L, "lm_way", "r34_lm_way", "moor_track", [150.0, 140.0, 160.0, 120.0])
-	_grave(L, "lm_grave", "r34_lm_grave", [Vector2(146, 28), Vector2(140, 4), Vector2(148, -10)], false, 4)
+	_grave(L, "lm_grave", "r34_lm_grave", [Vector2(218.5, 18.5), Vector2(212.5, -5.5), Vector2(219.0, -38.5)], false, 4)
 	_cairns_along(L, "moor_track", 26.0, 3.2)
 	# --- the Cinder Orchard ----------------------------------------------------------------------
-	_rune(L, "co_row", "r34_co_row", [Vector2(-118, 112), Vector2(-124, 118), Vector2(-108, 136)], 0.0)
-	_grave(L, "co_kindler", "r34_co_kindler", [Vector2(-96, 112), Vector2(-102, 140), Vector2(-92, 136)], true, 1)
-	_page_stone(L, "co_child", "r34_co_child", [Vector2(-80, 112), Vector2(-90, 110), Vector2(-74, 128)])
+	_rune(L, "co_row", "r34_co_row", [Vector2(-182.0, 161.5), Vector2(-188.0, 167.5), Vector2(-172.0, 185.5)], 0.0)
+	_grave(L, "co_kindler", "r34_co_kindler", [Vector2(-145.5, 147.5), Vector2(-153.0, 193.5), Vector2(-135.0, 180.5)], true, 1)
+	_page_stone(L, "co_child", "r34_co_child", [Vector2(-123.0, 156.5), Vector2(-139.5, 145.5), Vector2(-117.0, 172.5)])
 	_gate(L, "co_gate", "r34_co_gate", "orchard_lane", 30.0)
-	_row_stones(L, Rect2(-146, 94, 72, 52), 12)
+	_row_stones(L, Rect2(-210.0, 143.5, 72, 52), 12)
 	# --- the Waiting Field -----------------------------------------------------------------------
 	_field_gate(L)
 	_field_kerb(L)
-	_notice(L, "wf_gate", "r34_wf_gate", [Vector2(-5, 104), Vector2(5, 102), Vector2(-8, 100)])
-	_grave(L, "wf_ada", "r34_wf_ada", [Vector2(14, 120), Vector2(18, 124), Vector2(10, 118)], true, 2)
-	_grave(L, "wf_twins", "r34_wf_twins", [Vector2(-12, 132), Vector2(-16, 128), Vector2(-10, 138)], true, 0)
-	_grave(L, "wf_soldier", "r34_wf_soldier", [Vector2(22, 138), Vector2(30, 132), Vector2(16, 142)], true, 1)
-	_page_stone(L, "wf_log_3", "r34_wf_log", [Vector2(-34, 132), Vector2(-30, 138), Vector2(34, 122)])
+	_notice(L, "wf_gate", "r34_wf_gate", [Vector2(-42.0, 163.0), Vector2(-32.0, 161.0), Vector2(-45.0, 159.0)])
+	_grave(L, "wf_ada", "r34_wf_ada", [Vector2(-23.0, 179.0), Vector2(-19.0, 183.0), Vector2(-27.0, 177.0)], true, 2)
+	_grave(L, "wf_twins", "r34_wf_twins", [Vector2(-49.0, 191.0), Vector2(-53.0, 187.0), Vector2(-47.0, 197.0)], true, 0)
+	_grave(L, "wf_soldier", "r34_wf_soldier", [Vector2(-15.0, 197.0), Vector2(-7.0, 191.0), Vector2(-21.0, 201.0)], true, 1)
+	_page_stone(L, "wf_log_3", "r34_wf_log", [Vector2(-71.0, 191.0), Vector2(-67.0, 197.0), Vector2(-3.0, 181.0)])
 	_field(L)
 	# --- Corvin's Mere ---------------------------------------------------------------------------
-	_page_stone(L, "cm_log_2", "r34_cm_log", [Vector2(112, 102), Vector2(120, 98), Vector2(90, 100)])
-	_lamp_post(L, "cm_post", "r34_cm_post", [Vector2(94, 116), Vector2(110, 132), Vector2(88, 124)])
-	_grave(L, "cm_grave", "r34_cm_grave", [Vector2(98, 140), Vector2(128, 138), Vector2(140, 116)], false, 4)
-	_notice(L, "cm_fare", "r34_cm_fare", [Vector2(98, 92), Vector2(108, 94), Vector2(96, 88)])
-	for q: Vector2 in [Vector2(90, 128), Vector2(76, 104), Vector2(116, 118), Vector2(84, 134)]:
+	_page_stone(L, "cm_log_2", "r34_cm_log", [Vector2(163.5, 134.5), Vector2(180.0, 130.5), Vector2(141.5, 132.5)])
+	_lamp_post(L, "cm_post", "r34_cm_post", [Vector2(136.0, 155.5), Vector2(176.0, 177.5), Vector2(130.0, 163.5)])
+	_grave(L, "cm_grave", "r34_cm_grave", [Vector2(147.0, 193.5), Vector2(194.0, 183.5), Vector2(206.0, 161.5)], false, 4)
+	_notice(L, "cm_fare", "r34_cm_fare", [Vector2(149.5, 124.5), Vector2(159.5, 126.5), Vector2(147.5, 120.5)])
+	for q: Vector2 in [Vector2(132.0, 167.5), Vector2(118.0, 143.5), Vector2(182.0, 163.5), Vector2(126.0, 173.5)]:
 		_lamp_post(L, "", "r34_cm_lamp_%d" % int(q.x + q.y), _cands(q, 4.0))
 	L.finish()
-	L.note("The new ground (r34)", Vector3(0, 0, 120))
+	L.note("The new ground (r34)", Vector3(-37.0, 0, 179.0))
 
 
 # --- carriers ----------------------------------------------------------------------------------
@@ -330,8 +330,8 @@ static func _row_stones(L: RefCounted, r: Rect2, n: int) -> void:
 ## crooked, a few turned round to face the road home.
 static func _field(L: RefCounted) -> void:
 	var rng: RandomNumberGenerator = L.rng
-	var blocks := [Rect2(8, 114, 12, 7), Rect2(-22, 126, 12, 7), Rect2(12, 126, 12, 7), Rect2(-40, 106, 10, 7), Rect2(26, 102, 12, 6), Rect2(-8, 138, 6, 5), Rect2(28, 142, 9, 6), Rect2(-36, 136, 8, 6), Rect2(-18, 104, 10, 6),
-		Rect2(4, 100, 8, 6), Rect2(14, 136, 10, 6), Rect2(-24, 140, 8, 6), Rect2(32, 120, 8, 8), Rect2(-42, 118, 6, 8)]      # (a fifteenth block at (16, 148) is the Ossuary's quarry now)
+	var blocks := [Rect2(-29.0, 173.0, 12, 7), Rect2(-59.0, 185.0, 12, 7), Rect2(-25.0, 185.0, 12, 7), Rect2(-77.0, 165.0, 10, 7), Rect2(39.0, 136.5, 18.0, 9.0), Rect2(-45.0, 197.0, 6, 5), Rect2(-9.0, 201.0, 9, 6), Rect2(-73.0, 195.0, 8, 6), Rect2(-55.0, 163.0, 10, 6),
+		Rect2(-33.0, 159.0, 8, 6), Rect2(-23.0, 195.0, 10, 6), Rect2(-61.0, 199.0, 8, 6), Rect2(-5.0, 179.0, 8, 8), Rect2(-79.0, 177.0, 6, 8)]      # (a fifteenth block at (16, 148) is the Ossuary's quarry now)
 	var bi := 0
 	for r: Rect2 in blocks:
 		bi += 1

@@ -37,7 +37,7 @@ const SURGE := Color(0.62, 0.42, 1.0)
 const SID := "world_events"
 const REWARD_ASH := 24
 ## Extra sites (the POIs join from their group): id -> [xz, name]
-const EXTRA_SITES := {"chapel": [Vector2(-72.0, 52.0), "the Chapel of the First Kindling"], "barrows": [Vector2(78.0, -42.0), "the Barrow Field"]}
+const EXTRA_SITES := {"chapel": [Vector2(-108.0, 61.5), "the Chapel of the First Kindling"], "barrows": [Vector2(117.0, -79.5), "the Barrow Field"]}
 
 var phase := "idle"                     ## idle, warn, active
 var site := ""

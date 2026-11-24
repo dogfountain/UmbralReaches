@@ -11,11 +11,11 @@ extends RefCounted
 ## Data only. Voices stay babble. No class_name.
 
 const OUTPOSTS := {
-	"perrin": {"near": [Vector2(-64.0, 34.0), Vector2(-52.0, 32.0), Vector2(-72.0, 40.0)], "region": "chapel", "style": "necropolis", "look": Vector2(-78.0, 51.0)},
-	"odile": {"near": [Vector2(96.0, 74.0), Vector2(100.0, 58.0), Vector2(88.0, 86.0), Vector2(104.0, 84.0)], "region": "road", "style": "moor", "look": Vector2(112.0, 70.0)},
-	"ione": {"near": [Vector2(-30.0, 30.0), Vector2(-36.0, 34.0), Vector2(-24.0, 34.0), Vector2(-44.0, 36.0)], "region": "glade", "style": "holds", "look": Vector2(-46.0, -38.0)},
-	"lowe": {"near": [Vector2(-170.0, 170.0), Vector2(-176.0, 182.0), Vector2(-164.0, 160.0), Vector2(-168.0, 196.0)], "region": "siege", "style": "necropolis", "look": Vector2(-206.0, 148.0)},
-	"tamsin": {"near": [Vector2(196.0, -72.0), Vector2(200.0, -82.0), Vector2(188.0, -90.0), Vector2(190.0, -64.0)], "region": "anchorholds", "style": "holds", "look": Vector2(214.0, -132.0)},
+	"perrin": {"near": [Vector2(-100.0, 43.5), Vector2(-66.0, 31.5), Vector2(-108.0, 49.5)], "region": "chapel", "style": "necropolis", "look": Vector2(-114.0, 60.5)},
+	"odile": {"near": [Vector2(144.0, 94.5), Vector2(150.0, 70.5), Vector2(132.0, 112.5), Vector2(156.0, 109.5)], "region": "road", "style": "moor", "look": Vector2(168.0, 88.5)},
+	"ione": {"near": [Vector2(-44.0, 29.5), Vector2(-50.0, 33.5), Vector2(-38.0, 33.5), Vector2(-58.0, 35.5)], "region": "glade", "style": "holds", "look": Vector2(-89.0, -66.5)},
+	"lowe": {"near": [Vector2(-273.0, 227.5), Vector2(-279.0, 239.5), Vector2(-267.0, 217.5), Vector2(-252.0, 277.5)], "region": "siege", "style": "necropolis", "look": Vector2(-309.0, 205.5)},
+	"tamsin": {"near": [Vector2(294.0, -124.5), Vector2(307.0, -164.5), Vector2(295.0, -172.5), Vector2(285.0, -112.5)], "region": "anchorholds", "style": "holds", "look": Vector2(321.0, -214.5)},
 }
 
 const CAST := {

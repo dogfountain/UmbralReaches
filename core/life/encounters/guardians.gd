@@ -82,29 +82,29 @@ const NO_GUARDIAN := ["holds", "lastlight"]
 ## Until the world places its own: a nest in the deep Thornwood, a barrow-keeper on the Barrow
 ## Field's far side, a knight on the west of the Pilgrims' Road, a stalker on the Crowns.
 const FALLBACK := [
-	{"at": Vector2(-30.0, -66.0), "id": "brood_mother", "key": "fb_thornwood_nest"},     # (18 Nov: off the henge's 1.6x floor)
-	{"at": Vector2(92.0, -54.0), "id": "sexton", "key": "fb_barrow_keeper"},
-	{"at": Vector2(-80.0, 74.0), "id": "tithe_knight", "key": "fb_west_road"},
-	{"at": Vector2(-70.0, -118.0), "id": "pale_stalker", "key": "fb_crowns"},
+	{"at": Vector2(-45.0, -115.5), "id": "brood_mother", "key": "fb_thornwood_nest"},     # (18 Nov: off the henge's 1.6x floor)
+	{"at": Vector2(131.0, -91.5), "id": "sexton", "key": "fb_barrow_keeper"},
+	{"at": Vector2(-116.0, 83.5), "id": "tithe_knight", "key": "fb_west_road"},
+	{"at": Vector2(-105.0, -193.5), "id": "pale_stalker", "key": "fb_crowns"},
 	# r34: one for each new region (skipped where the places pass set a site within 45 m)
-	{"at": Vector2(-128.0, -104.0), "id": "stonewright", "key": "fb_quarry_floor", "r34": true},
-	{"at": Vector2(132.0, -90.0), "id": "bell_founder", "key": "fb_casting_pits", "r34": true},
-	{"at": Vector2(140.0, -30.0), "id": "pale_stalker", "key": "fb_moor_tor", "r34": true},
-	{"at": Vector2(-90.0, 124.0), "id": "ash_sow", "key": "fb_orchard_heart", "r34": true},
-	{"at": Vector2(0.0, 142.0), "id": "vigil_keeper", "key": "fb_mausoleum", "r34": true},
-	{"at": Vector2(128.0, 122.0), "id": "drowned_deacon", "key": "fb_mere_landing", "r34": true},
+	{"at": Vector2(-191.5, -172.5), "id": "stonewright", "key": "fb_quarry_floor", "r34": true},
+	{"at": Vector2(198.0, -151.5), "id": "bell_founder", "key": "fb_casting_pits", "r34": true},
+	{"at": Vector2(211.0, -58.5), "id": "pale_stalker", "key": "fb_moor_tor", "r34": true},
+	{"at": Vector2(-133.0, 168.5), "id": "ash_sow", "key": "fb_orchard_heart", "r34": true},
+	{"at": Vector2(-37.0, 201.0), "id": "vigil_keeper", "key": "fb_mausoleum", "r34": true},
+	{"at": Vector2(194.0, 167.5), "id": "drowned_deacon", "key": "fb_mere_landing", "r34": true},
 	# --- the Far Reaches (enemies pass): on each region's landmark (RealmReaches.SLOTS' places), skipped when its
 	# place builder sets its own site within 45 m (a group site with no "guardian" meta picks the region's own)
-	{"at": Vector2(-292.0, -86.0), "id": "castellan", "key": "fb_broken_keep", "r34": true},
-	{"at": Vector2(-330.0, -8.0), "id": "cap_mother", "key": "fb_ring_of_caps", "r34": true},
-	{"at": Vector2(-338.0, 152.0), "id": "barrow_king", "key": "fb_kings_barrow", "r34": true},
-	{"at": Vector2(-330.0, 352.0), "id": "reed_reeve", "key": "fb_heron_stones", "r34": true},
-	{"at": Vector2(-118.0, 350.0), "id": "scarecrow", "key": "fb_scarecrow_field", "r34": true},
-	{"at": Vector2(-56.0, 346.0), "id": "water_bailiff", "key": "fb_castellum", "r34": true},
-	{"at": Vector2(222.0, 356.0), "id": "hollow_witch", "key": "fb_witchs_hollow", "r34": true},
-	{"at": Vector2(346.0, 100.0), "id": "eighth_ringer", "key": "fb_fallen_bell", "r34": true},
-	{"at": Vector2(300.0, 120.0), "id": "precentor", "key": "fb_drowned_nave", "r34": true},      # the nave's head on the north shore (west of the Bellfall's approach)
-	{"at": Vector2(322.0, 320.0), "id": "cairn_warden", "key": "fb_cairn_tower", "r34": true},
+	{"at": Vector2(-438.0, -145.5), "id": "castellan", "key": "fb_broken_keep", "r34": true},
+	{"at": Vector2(-495.0, -28.5), "id": "cap_mother", "key": "fb_ring_of_caps", "r34": true},
+	{"at": Vector2(-510.5, 211.5), "id": "barrow_king", "key": "fb_kings_barrow", "r34": true},
+	{"at": Vector2(-500.0, 515.5), "id": "reed_reeve", "key": "fb_heron_stones", "r34": true},
+	{"at": Vector2(-178.0, 511.5), "id": "scarecrow", "key": "fb_scarecrow_field", "r34": true},
+	{"at": Vector2(-86.0, 505.5), "id": "water_bailiff", "key": "fb_castellum", "r34": true},
+	{"at": Vector2(335.0, 520.5), "id": "hollow_witch", "key": "fb_witchs_hollow", "r34": true},
+	{"at": Vector2(505.25, 111.25), "id": "eighth_ringer", "key": "fb_fallen_bell", "r34": true},
+	{"at": Vector2(448.0, 159.5), "id": "precentor", "key": "fb_drowned_nave", "r34": true},      # the nave's head on the north shore (west of the Bellfall's approach)
+	{"at": Vector2(485.5, 465.5), "id": "cairn_warden", "key": "fb_cairn_tower", "r34": true},
 ]
 
 static var _extra: Array[Dictionary] = []

@@ -16,7 +16,7 @@ const WK := preload("res://core/world/realm/wonders/r39/wonder_kit.gd")
 const Dress := preload("res://core/world/realm/wonders/r39/wonder_dress.gd")
 const Land := preload("res://core/world/realm/realm_land.gd")
 
-const SHORES := [Rect2(170, 100, 92, 150), Rect2(-370, 236, 150, 160), Rect2(270, 120, 90, 90)]
+const SHORES := [Rect2(276.0, 167.5, 92, 150), Rect2(-528.0, 370.5, 150, 160), Rect2(429.0, 184.5, 90, 90)]
 
 var _ids: Array = []
 

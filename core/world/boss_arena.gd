@@ -430,7 +430,8 @@ func _begin() -> void:
 	Events.boss_engaged.emit(_boss, title)
 	# the boss's name is a title in the encounter HUD's voice (BossTitle) and the view turns to him
 	# (BossFrame) for the beat he rises; the hud's zone card waited out the fight and then drew late
-	BossFrame.start(self, _boss, frame_look, intro_turn)
+	if not Cine.boss_intro(self, _boss):        # the first time per save a scene frames the rise (core/cine); every later one is the old view
+		BossFrame.start(self, _boss, frame_look, intro_turn)
 	Sfx.play("res://art/audio/ward_chime.wav", boss_at, 4.0)
 	SpellFx.rift_in(boss_at)
 	var ms := float(Time.get_ticks_usec() - t0) / 1000.0

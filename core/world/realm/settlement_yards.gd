@@ -14,8 +14,8 @@ const Dress := preload("res://core/world/realm/wonders/r39/wonder_dress.gd")
 const Zones := preload("res://core/world/realm/dress_zones.gd")
 const More := preload("res://core/world/realm/settlement_yards_more.gd")
 
-const TOWNS := [[Vector2(6.0, 38.0), 34.0, 10, 0.62], [Vector2(-311.0, 281.0), 30.0, 11], [Vector2(-160.0, 300.0), 34.0, 12], [Vector2(324.5, 53.5), 40.0, 14],
-	[Vector2(212.0, 100.0), 30.0, 7], [Vector2(-196.0, 70.0), 34.0, 8], [Vector2(-165.0, 18.0), 24.0, 5]]
+const TOWNS := [[Vector2(6.0, 38.0), 34.0, 10, 0.62], [Vector2(-469.0, 415.5), 30.0, 11], [Vector2(-233.0, 429.5), 34.0, 12], [Vector2(483.75, 64.75), 40.0, 14],
+	[Vector2(321.0, 132.5), 30.0, 7], [Vector2(-294.0, 90.5), 34.0, 8], [Vector2(-250.0, 7.0), 24.0, 5]]
 const NOT_HOUSES := ["walk", "bank", "wall", "garden", "deck", "landing", "stair", "bridge", "fire", "notice", "shrine", "well", "hearthstone", "punt", "rick", "rack", "pole", "stook",
 	"scarecrow", "hurdle", "gate", "trap", "stack", "lamp", "forge", "brazier", "pier", "dock", "pit", "grave", "stall", "cross", "weir", "wheel", "treb", "tower_top"]
 const KINDS := ["washing", "garden", "pen", "smith", "grave", "market", "well", "pen", "fence", "workshop", "linen", "garden", "geese", "well", "workshop", "fence"]

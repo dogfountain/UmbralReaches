@@ -11,7 +11,7 @@ const INK := Color(0.1, 0.055, 0.03)
 const HALO := Color(0.93, 0.86, 0.68, 0.96)
 const MIN_PX := [18.0, 16.0, 15.0, 14.0]             ## smallest on-screen size by tier
 const MAX_PX := 32.0
-const INKED := [[Vector2(-231.0, 97.0), Vector2(-224.0, 87.0)], [Vector2(-155.0, 184.0), Vector2(-155.0, 118.0)], [Vector2(155.0, 184.0), Vector2(155.0, 118.0)]]
+const INKED := [[Vector2(-346.5, 129.0), Vector2(-336.0, 114.0)], [Vector2(-232.5, 259.5), Vector2(-232.5, 160.5)], [Vector2(232.5, 259.5), Vector2(232.5, 160.5)]]
 const PAD := Vector2(9.0, 4.0)                       ## the margin round the letters (their halo) for placement
 
 var cinzel: Font

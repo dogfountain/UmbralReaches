@@ -16,12 +16,12 @@ const State := preload("res://core/life/secrets/state.gd")
 const RockKit := preload("res://core/world/realm/rock_kit.gd")
 const WestKit := preload("res://core/world/realm/west_marches_kit.gd")
 
-const OAK := Vector2(-140.0, -80.0)   # past the henge hill's skirt (18 Nov: (-124, -62) was on the 1.6x raid floor; r34: (-100, -42))
-const CIST := Vector2(-103.0, 59.5)          # (18 Nov: the cist and its stones moved (-6, +14) off the henge hill's 1.6x skirt)
-const KNEEL := [["XII", Vector2(-104.0, 68.0)], ["IX", Vector2(-108.5, 61.5)], ["VII", Vector2(-100.0, 51.0)], ["V", Vector2(-96.0, 44.5)], ["III", Vector2(-91.0, 43.5)]]
+const OAK := Vector2(-203.5, -148.5)   # past the henge hill's skirt (18 Nov: (-124, -62) was on the 1.6x raid floor; r34: (-100, -42))
+const CIST := Vector2(-154.5, 72.75)          # (18 Nov: the cist and its stones moved (-6, +14) off the henge hill's 1.6x skirt)
+const KNEEL := [["XII", Vector2(-155.5, 81.25)], ["IX", Vector2(-160.0, 74.75)], ["VII", Vector2(-151.5, 64.25)], ["V", Vector2(-147.5, 57.75)], ["III", Vector2(-142.5, 56.75)]]
 const ANSEL := ["XII", "VII", "III"]
-const PELL := Vector2(-16.0, 2.5)
-const CAIRN := Vector2(-70.0, -122.0)
+const PELL := Vector2(-24.0, -12.75)
+const CAIRN := Vector2(-105.0, -199.5)
 
 static var _knelt: Array[String] = []
 
@@ -133,7 +133,7 @@ static func _oak(root: Node, parent: Node3D, sp: PhysicsDirectSpaceState3D) -> v
 		"when": func() -> bool: return Travel.bosses_slain.has("thornwarden")})
 	State.register({"id": "oak", "name": "The Hollow Oak", "at": o + Vector3(3.0, 0, 0), "r": 7.0, "node": node, "sync": sync,
 		# r34 layout: the oak moved west of the henge's hill (its raid floor): walked in from west_track
-		"route": {"from": Vector3(-118.0, 0.0, -76.0), "pts": _v3([Vector2(-116, -67), Vector2(OAK.x + 5.0, OAK.y), Vector2(OAK.x + 2.6, OAK.y)])},
+		"route": {"from": Vector3(-181.5, 0.0, -144.5), "pts": _v3([Vector2(-179.5, -135.5), Vector2(OAK.x + 5.0, OAK.y), Vector2(OAK.x + 2.6, OAK.y)])},
 		"goal": Vector3(OAK.x + 2.6, g, OAK.y), "inside": Vector3(OAK.x - 0.3, g, OAK.y), "door": thorn_body})
 
 
@@ -211,12 +211,12 @@ static func _cist(root: Node, parent: Node3D, sp: PhysicsDirectSpaceState3D) -> 
 			lid.global_transform = to
 		for num2: String in embers:
 			(embers[num2] as MeshInstance3D).material_override = Kit.mat("ember" if (open and num2 in ANSEL) or (not open and num2 in _knelt) else "ember_off")
-	var route_pts: Array[Vector3] = [Vector3(-72, 0, 60), Vector3(-86, 0, 61.5), Vector3(-96, 0, 58.5)]
+	var route_pts: Array[Vector3] = [Vector3(-123.5, 0, 73.25), Vector3(-137.5, 0, 74.75), Vector3(-147.5, 0, 71.75)]
 	var sx: Vector2 = spots[0]
 	route_pts.append(Vector3(sx.x + 1.2, 0, sx.y + 0.8))
 	route_pts.append(Vector3(cp.x + 1.4, 0, cp.y + 1.0))
 	State.register({"id": "cist", "name": "Ansel's Cist", "at": c, "r": 6.0, "node": node, "sync": sync, "kneel": spots, "embers": embers,
-		"route": {"from": Vector3(-60.0, 0.0, 58.0), "pts": route_pts}, "goal": Vector3(cp.x + 1.4, g, cp.y + 1.0)})
+		"route": {"from": Vector3(-111.5, 0.0, 71.25), "pts": route_pts}, "goal": Vector3(cp.x + 1.4, g, cp.y + 1.0)})
 
 
 static func _kneel(num: String, embers: Dictionary, at: Vector3) -> void:
@@ -345,7 +345,7 @@ static func _cairn(root: Node, parent: Node3D, sp: PhysicsDirectSpaceState3D) ->
 	State.cache(node, "cairn", cc + Vector3(0.7, 0.4, 0.4), "the pilgrim's bundle under the cairn", func(_a: bool) -> void: pass)
 	var foot: Vector2 = steps[steps.size() - 1][0]
 	State.register({"id": "cairn", "name": "Hobb's Cairn", "at": Vector3(top2.x, ty, top2.y), "r": 4.0, "node": node,
-		"route": {"from": Vector3(-62.0, 0.0, -98.0), "pts": _v3([Vector2(foot.x, foot.y + 1.6), foot, Vector2(top2.x, top2.y + 1.2)])},
+		"route": {"from": Vector3(-97.0, 0.0, -175.5), "pts": _v3([Vector2(foot.x, foot.y + 1.6), foot, Vector2(top2.x, top2.y + 1.2)])},
 		"goal": Vector3(top2.x, ty, top2.y + 1.2)})
 
 

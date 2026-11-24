@@ -105,6 +105,20 @@ vec3 cl_accent(vec3 normal, vec3 view, vec3 col, float amount) {
 	return col * amount * pow(1.0 - ndv, 2.0) * (0.35 + 0.65 * smoothstep(0.0, 0.5, 1.0 - ndv));
 }
 
+
+// 24 Nov lighting pass: the moon-side rim. `moon_dir_w` is the world direction toward the moon (project shader global, written by
+// light_director.gd). A surface facing the moon AND turning away from the eye gets a faint cool edge: a figure back-lit by the
+// moon separates from the dark land, one lit from the front gets nothing extra (the real moon already lights it). It fades out
+// as the moon sets (dir.y < 0.1). Emission only, one pow and two dots; `gain` ~0.30 on the wanderer, 0.18-0.28 wanted on foes.
+global uniform vec3 moon_dir_w;
+vec3 cl_moon_side(vec3 normal, vec3 view, mat4 view_matrix, float gain) {
+	float ndv = clamp(dot(normal, view), 0.0, 1.0);
+	vec3 md = (view_matrix * vec4(normalize(moon_dir_w), 0.0)).xyz;
+	float side = smoothstep(-0.05, 0.55, dot(normal, md));
+	float up = smoothstep(-0.05, 0.3, moon_dir_w.y);
+	return vec3(0.34, 0.46, 0.80) * pow(1.0 - ndv, 3.2) * side * up * gain;
+}
+
 // r38: lift the body so skin, bone and cloth read as materials in moonlight (a small gain, hue kept: no
 // added black-point; the night stays dark, the grade still does its work).
 vec3 cl_lift(vec3 a) {

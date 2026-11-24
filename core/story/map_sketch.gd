@@ -11,12 +11,12 @@ static var _scratch_ms := -10000
 ## Cost: a once-a-second timer, nothing per frame, no texture work in play (the map builds its texture on opening). A child of the
 ## story director (class MapSketch).
 
-const ORIGIN := Vector2(-420.0, -214.0)
+const ORIGIN := Vector2(-630.0, -300.0)
 const CELL := 5.0
-const W := 168                                          ## ceil(840 / 5)
-const H := 137                                          ## ceil(682 / 5)
+const W := 252                                          ## ceil(1260 / 5)
+const H := 188                                          ## ceil(940 / 5)
 const SIGHT := 38.0
-const VERSION := 1
+const VERSION := 2
 const RealmLand := preload("res://core/world/realm/realm_land.gd")
 const KEY := "sketch"
 const LM_KEY := "sketch_lm"
@@ -49,12 +49,17 @@ static func _load() -> void:
 	if not (s is String) or String(s) == "":
 		_backfill()
 		return
+	if int(Travel.story.get("sketch_v", 0)) != VERSION:
+		_backfill()
+		return
 	var raw := Marshalls.base64_to_raw(String(s))
 	if raw.size() < 4:
 		return
 	var out := raw.decompress(W * H, FileAccess.COMPRESSION_DEFLATE) if raw.size() > 0 else PackedByteArray()
 	if out.size() == W * H:
 		cells = out
+	else:
+		_backfill()            # a save from before the 1.5x spread has a smaller grid: redraw it from the (migrated) trail
 
 
 ## An old save has a trail but no sketch: draw the sketch along what was walked.

@@ -4,7 +4,7 @@ uniform sampler2D screen_tex : hint_screen_texture, filter_nearest;
 uniform float sharpen = 1.85;
 uniform float sharpen_clamp = 0.11;   // caps halos
 uniform float band_lo = 200.0;        // degrees
-uniform float band_hi = 290.0;
+uniform float band_hi = 270.0;        // 290 -> 270: amethyst and magenta keep their hue (Luke, 24 Nov: extremely vibrant)
 uniform float hue_pull = 0.28;
 uniform float warm_protect = 1.0;
 uniform float warm_min_v = 0.12;       // warm hues below this brightness are not protected
@@ -13,7 +13,7 @@ uniform vec3 shadow_tint = vec3(0.02, 0.04, 0.22);
 uniform vec3 mid_tint    = vec3(0.22, 0.36, 1.00);
 uniform vec3 high_tint   = vec3(0.72, 0.88, 1.00);
 uniform float split_amount = 0.22;
-uniform float saturation = 1.42;
+uniform float saturation = 1.55;      // 1.42 -> 1.55: jewel colour, the value crush untouched
 uniform float warm_saturation = 1.42;  // protected warm light (fire, candles, gold) gets its own push: warm/cool contrast
 uniform float warm_lean = 0.0;          // keep low-saturation pixels lit by warm light (lantern pools); 0 = off
 uniform float warm_lean_lo = 1.3;      // red/blue ratio where that starts

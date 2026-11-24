@@ -26,6 +26,21 @@ static func road_at(x: float) -> Array:
 	return [pts[0], Vector2.RIGHT]
 
 
+## Where an x along the road before the spread (the numbers in build() were authored on that road) stands now: the old
+## road's point at x moved as the Realm moved it (RealmLayout.moved2: rigid inside a place's frame, spread elsewhere).
+static func ox(x: float) -> float:
+	for path: Dictionary in RealmLayoutQ.BASE_PATHS:
+		if String(path.id) != "road":
+			continue
+		var pts: Array = path.pts
+		for i in pts.size() - 1:
+			var a: Vector2 = pts[i]
+			var b: Vector2 = pts[i + 1]
+			if x >= minf(a.x, b.x) and x <= maxf(a.x, b.x) and absf(b.x - a.x) > 0.01:
+				return RealmLayout.moved2(a.lerp(b, (x - a.x) / (b.x - a.x))).x
+	return RealmLayout.sp2(Vector2(x, 0.0)).x
+
+
 ## A point beside the road at x, `side` +1 south / -1 north, `off` from the centreline.
 static func beside(x: float, side: float, off := OFF) -> Vector2:
 	var r := road_at(x)
@@ -59,20 +74,20 @@ static func build(parent: Node) -> void:
 	var ways := [[-88.0, -1.0, "rd_way_12"], [-56.0, 1.0, "rd_way_9"], [-27.0, -1.0, "rd_way_6"], [-16.0, 1.0, "rd_way_3"],
 		[64.0, -1.0, "rd_way_e8"], [88.0, 1.0, "rd_way_e11"]]
 	for w: Array in ways:
-		var q := beside(float(w[0]), float(w[1]))
+		var q := beside(ox(float(w[0])), float(w[1]))
 		var at: Vector3 = L.gv(q.x, q.y)
 		if not L.spot("rd_" + String(w[2]), at, 0.9, 0.2):
 			continue
-		var rc: Vector2 = road_at(float(w[0]))[0]
+		var rc: Vector2 = road_at(ox(float(w[0])))[0]
 		var fp: Vector3 = L.waystone(at, face(q, rc), 1.55)
 		L.scrap(String(w[2]), fp, fp + Vector3.UP * 0.25)
 	# plain milestones between them (no text: rhythm)
 	for x: float in [-72.0, -42.0, 30.0, 50.0, 76.0]:
 		var side := 1.0 if int(x) % 2 == 0 else -1.0
-		var q2 := beside(x, side, 3.4)
+		var q2 := beside(ox(x), side, 3.4)
 		var at2: Vector3 = L.gv(q2.x, q2.y)
 		if L.spot("rd_mile_%d" % int(x), at2, 0.6, 0.2):
-			var b := Basis(Vector3.UP, face(q2, road_at(x)[0]))
+			var b := Basis(Vector3.UP, face(q2, road_at(ox(x))[0]))
 			L.k.box("lore_tstone", at2 + Vector3.UP * 0.3, Vector3(0.42, 1.2, 0.34), b * Basis(Vector3.BACK, rng.randf_range(-0.1, 0.1)), true)
 			LK.half_disc(L.k, "lore_tstone", Transform3D(b, at2 + Vector3.UP * 0.9), 0.21, 0.0, 0.34, 6, false)
 			L.cairn(L.p, at2 + b * Vector3(0.4, 0, -0.3), 0.3)
@@ -89,13 +104,13 @@ static func build(parent: Node) -> void:
 	# --- road lamps (cold, some fallen) -------------------------------------------------------
 	for x3: float in [-80.0, -64.0, -48.0, 58.0, 82.0]:
 		var side3 := -1.0 if int(x3) % 3 == 0 else 1.0
-		var q3 := beside(x3, side3, 3.3)
-		if q3.x > -71.0 and q3.x < -55.0 and absf(q3.y - 51.4) < 3.6:
-			q3.y = 51.4 + (-5.2 if q3.y < 51.4 else 5.2)      # not on the chapel's axis: its door (x -70.2, z 51.4) looks along it
+		var q3 := beside(ox(x3), side3, 3.3)
+		if q3.x > -107.0 and q3.x < -91.0 and absf(q3.y - 60.9) < 3.6:
+			q3.y = 60.9 + (-5.2 if q3.y < 60.9 else 5.2)      # not on the chapel's axis: its door (x -106.2, z 60.9) looks along it
 		var at3: Vector3 = L.gv(q3.x, q3.y)
 		if not L.spot("rd_lamp_%d" % int(x3), at3, 0.7, 0.2):
 			continue
-		var yaw3 := face(q3, road_at(x3)[0])
+		var yaw3 := face(q3, road_at(ox(x3))[0])
 		if rng.randf() < 0.35:
 			L.p.box("lore_beam", at3 + Basis(Vector3.UP, yaw3 + 1.4) * Vector3(0, 0.08, -1.3), Vector3(0.13, 0.13, 2.6), Basis(Vector3.UP, yaw3 + 1.4), false, 0.7)
 			L.p.box("lore_beam", at3 + Vector3.UP * 0.25, Vector3(0.16, 0.5, 0.16), Basis(Vector3.BACK, 0.2), true, 0.6)
@@ -110,17 +125,17 @@ static func build(parent: Node) -> void:
 	_cobb(L)
 	# cairn graves scattered along the verge: a heap of stones and a stick cross
 	for x4: float in [-92.0, -68.0, -34.0, 22.0, 70.0, 95.0]:
-		var q4 := beside(x4 + 2.0, 1.0 if int(x4) % 4 == 0 else -1.0, 5.6)
+		var q4 := beside(ox(x4 + 2.0), 1.0 if int(x4) % 4 == 0 else -1.0, 5.6)
 		var at4: Vector3 = L.gv(q4.x, q4.y)
 		if not L.spot("rd_cairn_%d" % int(x4), at4, 1.2):
 			continue
 		_cairn_grave(L, at4, rng.randf() * TAU)
 	# --- roadside shrine, broken cart ------------------------------------------------------------
-	_shrine(L, beside(-35.0, 1.0, 7.0))
-	_cart(L, beside(72.0, 1.0, 6.2))
+	_shrine(L, beside(ox(-35.0), 1.0, 7.0))
+	_cart(L, beside(ox(72.0), 1.0, 6.2))
 	# --- dry-stone field walls across the heath ---------------------------------------------------
-	for wall: Array in [[Vector2(-98, 77), Vector2(-86, 76)], [Vector2(-62, 70), Vector2(-46, 73.5)], [Vector2(-28, 64), Vector2(-24, 77)],
-			[Vector2(12, 70), Vector2(36, 75)], [Vector2(54, 74), Vector2(84, 76)]]:
+	for wall: Array in [[Vector2(-147.0, 99.0), Vector2(-122.0, 85.5)], [Vector2(-98.0, 79.5), Vector2(-69.0, 93.75)], [Vector2(-42.0, 79.5), Vector2(-36.0, 99.0)],
+			[Vector2(18.0, 88.5), Vector2(54.0, 96.0)], [Vector2(81.0, 94.5), Vector2(126.0, 97.5)]]:
 		var a: Vector2 = wall[0]
 		var b2: Vector2 = wall[1]
 		var r := Rect2(a, Vector2.ZERO).expand(b2).grow(0.6)
@@ -131,7 +146,7 @@ static func build(parent: Node) -> void:
 		L.site("rd_wall_%d_%d" % [int(a.x), int(a.y)], r, L.g(r.get_center().x, r.get_center().y))
 		L.drystone(Vector3(a.x, 0, a.y), Vector3(b2.x, 0, b2.y), 1.0, 0.45, "lore_moss", L.p)
 	L.finish()
-	L.note("The Pilgrims' Road", Vector3(0, 0, 64))
+	L.note("The Pilgrims' Road", Vector3(0.0, 0, 79.5))
 
 
 ## A gate of the Reaches: two square pillars either side of the road, a fallen lintel, wall stubs.
@@ -194,7 +209,7 @@ static func _cairn_grave(L: RefCounted, at: Vector3, yaw: float) -> void:
 
 
 static func _graves_west(L: RefCounted) -> void:
-	var c := beside(-80.0, 1.0, 9.5)
+	var c := beside(ox(-80.0), 1.0, 9.5)
 	var r := Rect2(c - Vector2(4.0, 2.5), Vector2(8.0, 5.0))
 	if not LK.clear_of(r, 0.8):
 		print("REALM_LORE skip west graves")
@@ -202,7 +217,7 @@ static func _graves_west(L: RefCounted) -> void:
 		return
 	var gr: Vector2 = L.g_range(r)
 	L.site("rd_graves_w", r, gr.x)
-	var rc: Vector2 = road_at(-80.0)[0]
+	var rc: Vector2 = road_at(ox(-80.0))[0]
 	for i in 5:
 		var q := Vector2(c.x - 3.0 + float(i) * 1.5, c.y + L.rng.randf_range(-0.4, 0.4))
 		var at: Vector3 = L.gv(q.x, q.y)
@@ -219,7 +234,7 @@ static func _graves_west(L: RefCounted) -> void:
 
 
 static func _cobb(L: RefCounted) -> void:
-	var c := beside(46.0, 1.0, 8.0)
+	var c := beside(ox(46.0), 1.0, 8.0)
 	var r := Rect2(c - Vector2(2.2, 2.0), Vector2(4.4, 4.0))
 	if not LK.clear_of(r, 0.8):
 		print("REALM_LORE skip cobb graves")
@@ -227,7 +242,7 @@ static func _cobb(L: RefCounted) -> void:
 		return
 	var gr: Vector2 = L.g_range(r)
 	L.site("rd_graves_cobb", r, gr.x)
-	var rc: Vector2 = road_at(46.0)[0]
+	var rc: Vector2 = road_at(ox(46.0))[0]
 	var yaw := face(c, rc)
 	var b := Basis(Vector3.UP, yaw)
 	var fp: Vector3 = L.headstone(L.gv(c.x - b.x.x * 0.7, c.y - b.x.z * 0.7), yaw, 0, 1.0, Vector2(0.05, 0.08), "lore_tstone", true)

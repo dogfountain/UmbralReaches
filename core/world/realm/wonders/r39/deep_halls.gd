@@ -25,13 +25,13 @@ const Plan := preload("res://core/world/realm/wonders/r39/wonder_plan.gd")
 
 const SPECS := [
 	{"id": "kings_undercroft", "title": "The King's Undercroft", "line": "the barrow has a second stair", "region": "kingsbarrows", "theme": "crypt",
-		"cand": [Vector2(-334.0, 118.0), Vector2(-330.0, 190.0), Vector2(-352.0, 100.0)]},
+		"cand": [Vector2(-501.0, 160.5), Vector2(-495.0, 268.5), Vector2(-528.0, 133.5)]},
 	{"id": "castellum_cisterns", "title": "The Castellum Cisterns", "line": "the water-keeper's cellars, still wet", "region": "arches", "theme": "cistern",
-		"cand": [Vector2(-60.0, 365.0), Vector2(-30.0, 372.0), Vector2(-90.0, 372.0)]},
+		"cand": [Vector2(-90.0, 524.5), Vector2(-45.0, 541.5), Vector2(-135.0, 541.5)]},
 	{"id": "witchs_cellar", "title": "The Witch's Cellar", "line": "the root-cellar under the hollow", "region": "southwood", "theme": "cellar",
-		"cand": [Vector2(226.0, 340.0), Vector2(250.0, 350.0), Vector2(205.0, 345.0)]},
+		"cand": [Vector2(339.0, 493.5), Vector2(375.0, 508.5), Vector2(307.5, 501.0)]},
 	{"id": "nave_crypt", "title": "The Nave's Crypt", "line": "what the flood did not reach", "region": "nave", "theme": "flooded",
-		"cand": [Vector2(300.0, 190.0), Vector2(340.0, 200.0), Vector2(300.0, 120.0)]},
+		"cand": [Vector2(450.0, 268.5), Vector2(510.0, 283.5), Vector2(448.0, 159.5)]},
 ]
 
 var _ids: Array = []

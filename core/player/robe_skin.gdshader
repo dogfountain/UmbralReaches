@@ -33,6 +33,7 @@ uniform float read_far = 3.0;
 uniform float albedo_gain = 1.3;
 uniform float fold_relief = 0.014;     // models pass: the coat's hanging folds (metres)
 uniform float weave_cells = 32.0;      // weave repeats across the wool texture (for the shimmer fade)
+uniform float moon_rim = 0.30;       // 24 Nov: gain of the moon-side rim (cool, back-lit edges only; 0.3 reads at night without a ghostly halo)
 uniform float sheen = 0.6;           // r36: light-driven fibre sheen (RIM), see fragment()
 uniform float sheen_tint = 0.5;
 uniform sampler2D wool_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -271,5 +272,6 @@ void fragment() {
 	RIM_TINT = sheen_tint;
 	vec3 glyph = glyph_color * a4.a * glyph_glow * trim * (0.75 + 0.25 * sin(TIME * 1.3 + lpos.x * 9.0));
 	EMISSION = veins + glyph + rim_color * rim * mix(0.25, 0.55, step(0.01, magic_amt)) * occl
-		+ rim_key(col, NORMAL, VERTEX, VIEW_MATRIX, MODEL_MATRIX) * occl;
+		+ rim_key(col, NORMAL, VERTEX, VIEW_MATRIX, MODEL_MATRIX) * occl
+		+ cl_moon_side(NORMAL, VIEW, VIEW_MATRIX, moon_rim) * (0.4 + 0.6 * occl);   // 24 Nov: the moon-side rim (char_look.gdshaderinc)
 }

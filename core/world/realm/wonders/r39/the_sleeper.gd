@@ -21,7 +21,7 @@ const WestKit := preload("res://core/world/realm/west_marches_kit.gd")
 const BODY_SHADER := preload("res://core/world/realm/wonders/r39/sleeper_body.gdshader")
 const Dress := preload("res://core/world/realm/wonders/r39/wonder_dress.gd")
 
-const CANDS := [Vector2(150.0, 338.0), Vector2(-100.0, 342.0), Vector2(-292.0, 130.0), Vector2(170.0, 322.0)]
+const CANDS := [Vector2(225.0, 490.5), Vector2(-150.0, 496.5), Vector2(-442.0, 177.5), Vector2(254.5, 470.5)]
 const SELF := "res://core/world/realm/wonders/r39/the_sleeper.gd"
 const HALF := Vector2(37.0, 49.0)               ## the footprint's half extents in the body's frame (x across with the arm, z along)
 const CEN := Vector2(18.0, 5.0)                 ## where that footprint's middle lies in the body's frame
@@ -71,7 +71,7 @@ func _flight(key: String, a: Vector3, b: Vector3, width: float, base: float) -> 
 
 
 func _run(root: Node) -> void:
-	var f := WK.place_first([Vector2(150.0, 338.0)], HALF, [0.0, PI * 0.5, PI, PI * 1.5], 9.0, true)      # fixed: it lies at (150, 338)
+	var f := WK.place_first([Vector2(225.0, 490.5)], HALF, [0.0, PI * 0.5, PI, PI * 1.5], 9.0, true)      # fixed: it lies at (150, 338)
 	var fy := float(f.yaw)
 	yaw = -fy                                      # the footprint's x axis is (cos, sin) in (x, z): a turn about +y by -yaw
 	rot = Basis(Vector3.UP, yaw)
@@ -208,7 +208,9 @@ func _arms() -> void:
 	var bc := _p(41.0, 9.65, 22.0)                                        # the floor of the sculpt's bowl in the palm
 	k.kit.visual = true
 	k.fire(bc + Vector3.UP * 0.05, 3.4, 4.2)
-	k.chest("sleeper_hand", "iron", _p(37.0, 9.0, 27.0), yaw + PI * 0.6, {"grave_ash": 12, "grave_iron": 2})
+	# (24 Nov, the placement audit: at (37, 9, 27) the chest stood off the hand's edge with nothing under it for 6 m; it sits in the
+	# palm now, 2.6 m short of the bowl toward the wrist, on the palm's floor (GroundFollow seats it on the sculpt's collider))
+	k.chest("sleeper_hand", "iron", _p(38.4, 9.65, 22.4), yaw + PI * 0.6, {"grave_ash": 12, "grave_iron": 2})
 	k.lamp(bc + Vector3.UP * 3.0, Color(1.0, 0.6, 0.3), 2.6, 24.0)
 
 
