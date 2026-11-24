@@ -6,6 +6,7 @@ extends CharacterBody3D
 ## fallback walks it home on a leash. A landed blow goes to the wanderer's Wounds
 ## (Player.take_wound; a guard or a roll can turn it); Gloom is the dark's clock only, never a foe's damage.
 
+const WxState := preload("res://core/weather/wx_state.gd")
 enum { IDLE, CHASE, WINDUP, STRIKE, RECOVER, DEAD, LEAP_PREP, AIRBORNE, FEINT, SPECIAL, CALL }
 ## FEINT    a false start: the rig rears but no red fills -- it settles, then the real tell comes.
 ##          The rule the player learns: no red on the ground, no hit.
@@ -1143,7 +1144,7 @@ func _think() -> void:
 	match _state:
 		IDLE:
 			_calm_t = maxf(0.0, _calm_t - 1.0 / think_hz)
-			if dist <= chase_range and _calm_t <= 0.0 and _lit_t <= 0.0:
+			if dist <= chase_range * WxState.sight and _calm_t <= 0.0 and _lit_t <= 0.0:       # fog and ash shorten their sight, a blood moon lengthens it (core/weather)
 				_aim_at_player()
 				_set_state(CALL if _should_call() else CHASE)
 			elif role == &"guard" and is_instance_valid(_ward_ally) and _ward_ally._state != IDLE and dist <= chase_range * 2.0 and _calm_t <= 0.0:

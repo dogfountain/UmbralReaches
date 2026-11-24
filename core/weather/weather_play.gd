@@ -1,0 +1,159 @@
+extends Node
+## WHAT THE WEATHER DOES TO PLAY (Luke, 24 Nov: "a readable, fair gameplay effect"). The smooth multipliers live in WxState and are read where they act
+## (the foes' chase range in enemy.gd, the glide's push in player_evasion.gd, the ground speed in player.gd, a fire's reach in brazier.gd, the Breath's
+## regeneration in stamina.gd). This node adds the things that HIT, every one telegraphed and avoidable:
+##   HAIL and EMBER HAIL   while the wanderer stands in the open under it, a stone finds him every few seconds (2 wounds, 3 for embers): a
+##                         visible stone and a clink; a roof, a canopy or an archway ends it. The sky's hail is dense at the pool; the damage
+##                         is light and slow on purpose: it asks you to take cover, it does not kill you.
+##   FALLING ROCK          in volcanic tremors a rock lands near him: a shadow of dust rises at the spot 1.1 s before, and it hurts only a wanderer
+##                         still within 2.5 m. The ground shakes at the same time (the camera).
+##   THE FUNNEL            a tornado drags a wanderer in its body toward and around its centre: a push of up to 7 m/s that a sprint can beat.
+##   GRASS FIRE            a dry strike's fire burns 22-34 s: within 2.4 m of it hurts (4 wounds a 1.1 s).
+## Under a roof (the Weather's `outdoor`), indoors and underground none of it reaches him. Cost: a timer step four times a second, a physics hook
+## only while a tornado is near. Load by path.
+
+const WxState := preload("res://core/weather/wx_state.gd")
+const Kinds := preload("res://core/weather/weather_kinds.gd")
+const NightFx := preload("res://core/world/night_life/night_fx.gd")
+const RL := preload("res://core/world/realm/realm_land.gd")
+
+var weather: Variant
+var director: Variant
+var bolts: Variant
+
+var _hit_t := {}                       ## kind id -> seconds to the next stone
+var _rocks: Array[Dictionary] = []     ## {t, at}
+var _shake_t := 0.0
+var _fire_t := 0.0
+var _tick := 0.0
+var _pull := Vector3.ZERO              ## m/s the funnel asks of the wanderer now
+
+
+func setup(w: Variant, d: Variant, b: Variant) -> void:
+	name = "WeatherPlay"
+	weather = w
+	director = d
+	bolts = b
+
+
+func _player() -> Node3D:
+	return get_tree().get_first_node_in_group(Groups.PLAYER) as Node3D if is_inside_tree() else null
+
+
+func _process(delta: float) -> void:
+	var p := _player()
+	if p == null:
+		return
+	_rock_step(delta, p)
+	_tick -= delta
+	if _tick > 0.0:
+		return
+	var dt := 0.25
+	_tick = dt
+	var open := float(weather.get("outdoor")) > 0.5
+	var pos := p.global_position
+	for id: String in WxState.w:
+		if not Kinds.KINDS.has(id):
+			continue
+		var we := float(WxState.w[id])
+		var pl: Dictionary = Kinds.f(id, "play", {})
+		if pl.has("hit") and open and we > 0.35:
+			var h: Dictionary = pl.hit
+			_hit_t[id] = float(_hit_t.get(id, float(h.every))) - dt * we
+			if float(_hit_t[id]) <= 0.0:
+				_hit_t[id] = float(h.every) * randf_range(0.7, 1.4)
+				_hit(id, String(h.kind), float(h.wound), p, pos)
+		if tremor_on(id, we):
+			_shake_t -= dt
+			if _shake_t <= 0.0:
+				_shake_t = randf_range(1.2, 2.6)
+				var cc: Variant = p.get("camera_ctl")
+				if cc != null:
+					cc.kick(clampf(0.2 + 0.4 * we, 0.2, 0.6))
+	_pull = Vector3.ZERO
+	if director != null:
+		for e: Dictionary in director.events:
+			if bool(Kinds.f(e.id, "funnel", false)) and float(e.env) > 0.3:
+				var c: Vector2 = e.c
+				var to := Vector2(c.x - pos.x, c.y - pos.z)
+				var reach := float(e.r) * 0.8
+				var d := to.length()
+				if d < reach and d > 0.5:
+					var k := (1.0 - d / reach) * float(e.env)
+					var inward := to / d
+					var swirl := Vector2(-inward.y, inward.x)
+					var pm := float((Kinds.f(e.id, "play", {}) as Dictionary).get("pull", 6.0))
+					var v := (inward * 0.55 + swirl * 0.75) * pm * k
+					_pull = Vector3(v.x, 0.0, v.y)
+	if bolts != null:
+		_fire_t -= dt
+		if _fire_t <= 0.0:
+			_fire_t = 1.1
+			for f: Dictionary in bolts.fires:
+				var fp: Vector3 = f.pos
+				if Vector2(fp.x - pos.x, fp.z - pos.z).length() < 2.4 and absf(fp.y - pos.y) < 3.0:
+					var v2: Variant = p.get("vitals")
+					if v2 != null:
+						v2.take_wound(4.0, fp)
+
+
+func tremor_on(id: String, we: float) -> bool:
+	return id == "tremors" and we > 0.3
+
+
+func _physics_process(delta: float) -> void:
+	if _pull == Vector3.ZERO:
+		return
+	var p := _player()
+	if p == null:
+		return
+	var v: Variant = p.get("velocity")
+	if v is Vector3:
+		p.set("velocity", (v as Vector3) + _pull * delta * 2.2)         # an acceleration: a sprint (7.5 m/s) outruns a 7 m/s pull
+
+
+func _hit(id: String, kind: String, wound: float, p: Node3D, pos: Vector3) -> void:
+	if kind == "rock":
+		# a shadow of dust at a spot near him now; the rock comes 1.1 s later
+		var a := randf() * TAU
+		var at := pos + Vector3(cos(a), 0.0, sin(a)) * randf_range(0.0, 7.0)
+		at.y = RL.height_at(at.x, at.z)
+		_rocks.append({"t": 1.1, "at": at, "wound": wound})
+		NightFx.burst(at + Vector3(0, 0.1, 0), Color(0.55, 0.42, 0.3, 0.7), "scar", Vector3.UP)
+		return
+	var v: Variant = p.get("vitals")
+	if v == null:
+		return
+	if kind == "ember":
+		NightFx.burst(pos + Vector3(0, 1.6, 0), Color(2.0, 0.8, 0.2), "hurt", Vector3.UP)
+	else:
+		NightFx.burst(pos + Vector3(0, 1.6, 0), Color(0.9, 0.95, 1.2), "shaken", Vector3.UP)
+	v.take_wound(wound, pos + Vector3(0, 9, 0))
+
+
+func _rock_step(delta: float, p: Node3D) -> void:
+	var i := _rocks.size() - 1
+	while i >= 0:
+		var r := _rocks[i]
+		r.t = float(r.t) - delta
+		if float(r.t) <= 0.0:
+			var at: Vector3 = r.at
+			NightFx.burst(at + Vector3(0, 0.3, 0), Color(0.6, 0.45, 0.32, 0.9), "kill", Vector3.UP)
+			var pp := p.global_position
+			if Vector2(pp.x - at.x, pp.z - at.z).length() < 2.5 and absf(pp.y - at.y) < 3.0:
+				var v: Variant = p.get("vitals")
+				if v != null:
+					v.take_wound(float(r.wound), at + Vector3(0, 8, 0))
+			var cc: Variant = p.get("camera_ctl")
+			if cc != null:
+				cc.kick(0.35)
+			_rocks.remove_at(i)
+		i -= 1
+
+
+## Loading cover: each burst colour this node throws, once, so its emitter is built now (Vfx pools an emitter by colour and options).
+func warm(on: bool, at := Vector3.ZERO) -> void:
+	if not on:
+		return
+	for c: Array in [[Color(0.55, 0.42, 0.3, 0.7), "scar"], [Color(0.6, 0.45, 0.32, 0.9), "kill"], [Color(2.0, 0.8, 0.2), "hurt"], [Color(0.9, 0.95, 1.2), "shaken"]]:
+		NightFx.burst(at, c[0], String(c[1]), Vector3.UP)

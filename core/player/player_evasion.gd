@@ -7,6 +7,7 @@ extends Node
 var player: Player
 
 const Hints := preload("res://ui/hints.gd")
+const WxState := preload("res://core/weather/wx_state.gd")
 const StaffSfx := preload("res://core/vfx/staff_sfx.gd")
 const Stamina := preload("res://core/player/stamina.gd")
 
@@ -70,7 +71,7 @@ func _tick_glide(delta: float, wish: Vector3) -> Vector3:
 	_glide_dir = Vector3(sin(a + turn), 0.0, cos(a + turn))
 	var top := Player.GLIDE_SPEED + (1.5 if wish.length_squared() > 0.04 and want.dot(_glide_dir) > 0.7 else 0.0)
 	_glide_speed = move_toward(_glide_speed, top, 4.0 * delta)
-	return _glide_dir * _glide_speed
+	return _glide_dir * _glide_speed + WxState.push * (1.0 if _glide_dir.dot(WxState.push) >= 0.0 else 0.85)       # the weather's wind: a tail wind carries, a head wind holds (core/weather)
 
 
 ## Rising air under a glide: any node in the "updraft" group (meta "radius" 3 m, "height" 16 m,
