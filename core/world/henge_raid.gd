@@ -529,7 +529,7 @@ func _stones() -> void:
 			stones.append(mi)
 			# the camera passes through a great stone and the stone dissolves near the lens (map audit MA3: sixteen 2.6 m
 			# stones round the floor crowded the view whenever the fight came near one)
-			mi.material_override = _RockKit.fade_material("mossy" if i % 3 == 0 else "granite")
+			mi.material_override = _RockKit.fade_material("mossy" if i % 3 == 0 else "granite", mi.mesh)
 			for body in mi.find_children("*", "StaticBody3D", true, false):
 				body.add_to_group(Groups.CAMERA_PASS)
 
@@ -540,8 +540,6 @@ func _litter() -> void:
 	var rk := _RockKit
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 3470
-	var mat: Material = rk.material("granite")
-	var mats := [mat, rk.material("mossy")]
 	for v in 3:
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -566,7 +564,6 @@ func _litter() -> void:
 		mi.set_meta(&"chunked", true)            # one batch a shape (perf regression, 21 Nov: the post-build pass cut each into 24 m cells,
 		                                         # ~1.5 stones a cell: 25-40 draws of the room from the spawn and the orchard; its LOD is the batch's)
 		mi.multimesh = mm
-		mi.material_override = mats[1] if v == 2 else mats[0]
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mi.visibility_range_end = 120.0
 		add_child(mi)

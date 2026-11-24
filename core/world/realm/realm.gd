@@ -99,7 +99,7 @@ const _STATIC_CACHES := {
 	"res://core/world/mage_statue.gd": ["_figure", "_pedestal", "_runes", "_mats"],
 	"res://core/world/gothic.gd": ["_gobo"],
 	"res://core/world/realm/realm_assets.gd": ["_mats", "_meshes"],
-	"res://core/world/realm/rock_kit.gd": ["_meshes", "_mats", "_shapes"],
+	"res://core/world/realm/rock_kit.gd": ["_meshes", "_mats", "_shapes", "_lib", "_hull_of", "_fam_of", "_fades"],
 	"res://core/world/realm/tree_gen.gd": ["_cache"],
 	"res://core/world/mesh_chunks.gd": ["_lod_cache"],
 	"res://core/world/realm/gen_cache.gd": ["_shapes", "_primed"],

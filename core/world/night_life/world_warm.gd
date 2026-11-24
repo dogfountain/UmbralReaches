@@ -4,7 +4,8 @@ extends RefCounted
 ## path it is used on:
 ##   every OssKit material (world/areas/ossuary/oss_kit.gd mat(): the masonry, caves and cave moss, crystal, bone, wax, lit glass "glow", and the candle flame and halo
 ##   shaders on a MultiMesh as the landmark kits draw them): the deep halls, caves, the Titan Gates, the Wardens' cresset and the Sleeper are built of these;
-##   every RockKit style (strata, lichen, moss, ash and ember: granite, mossy, basalt, ash) on a RockKit boulder with its vertex colours;
+##   every rock-library family and style (RockKit.warm_set: the Blender rocks' baked atlases, moss, lichen, ember; rock_baked.gdshader) on its own mesh,
+##   plain and on a MultiMesh with colours (the scatter's path), the henge's fade twin, and the old triplanar stone (RockKit.material) the rift's rocks wear;
 ##   the wonder kits' water plane (WonderKit._water_mat) and the shorelines' wet band (the same flags, drawn alike);
 ##   every tree-bark and foliage material (TreeGen.BARK, the cap, and each art/materials/realm_foliage*.tres) on a MultiMesh quad.
 ## Nothing here edits a builder: the lists are the builders' own constants where they have them (RockKit.STYLES, TreeGen.BARK) and a list checked against the
@@ -40,11 +41,19 @@ static func show(host: Node3D, out: Array[Node], c: Vector3, right: Vector3, fwd
 			_multi(host, out, m, at)
 		else:
 			_mesh(host, out, BoxMesh.new(), m, at)
-	# the rock kit's styles, on a real boulder
+	# the rock library: each family and style on its own mesh (plain, then instanced with colours), the fade twin; the old
+	# triplanar stone on a box for the rift's own meshes
 	var ri := 0
-	for style: String in RockKit.STYLES:
-		var rm: ArrayMesh = RockKit.boulder(11 + ri, Vector3(0.7, 0.6, 0.7), style)
-		_mesh(host, out, rm, RockKit.material(style), base + right * (float(ri) * 1.0 - 2.0) + fwd * 2.4 + Vector3.UP * 0.3)
+	for rm: Mesh in RockKit.warm_set():
+		var at := base + right * (float(ri % 8) * 1.0 - 4.0) + fwd * (2.4 + float(ri / 8) * 1.2) + Vector3.UP * 0.3
+		_mesh(host, out, rm, null, at)
+		_multi_mesh(host, out, rm, at + fwd * 0.6)
+		ri += 1
+	var big: Mesh = RockKit.slab(1, Vector3(1.6, 7.4, 1.3), "granite", 0.08)
+	_mesh(host, out, big, RockKit.fade_material("granite", big), base - right * 4.0 + fwd * 2.4)
+	_mesh(host, out, BoxMesh.new(), RockKit.fade_material("granite"), base - right * 5.0 + fwd * 2.4)
+	for style: String in ["granite", "mossy", "basalt", "ash"]:
+		_mesh(host, out, BoxMesh.new(), RockKit.material(style), base - right * (6.0 + float(ri % 4) * 0.6) + fwd * 2.4)
 		ri += 1
 	# the water plane and the shore's wet band
 	var plane := QuadMesh.new()
@@ -86,6 +95,24 @@ static func _mesh(host: Node3D, out: Array[Node], mesh: Mesh, mat: Material, at:
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	host.add_child(mi)
 	mi.global_position = at
+	out.append(mi)
+
+
+## A mesh on a one-instance MultiMesh with colours (the flora's scatter stones and the lore kit's rocks draw that way).
+static func _multi_mesh(host: Node3D, out: Array[Node], mesh: Mesh, at: Vector3) -> void:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.mesh = mesh
+	mm.instance_count = 1
+	mm.set_instance_transform(0, Transform3D(Basis.IDENTITY, at))
+	mm.set_instance_color(0, Color.WHITE)
+	var mi := MultiMeshInstance3D.new()
+	mi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	mi.multimesh = mm
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	host.add_child(mi)
+	mi.global_position = Vector3.ZERO
 	out.append(mi)
 
 

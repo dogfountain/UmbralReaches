@@ -52,7 +52,6 @@ func _build() -> void:
 		var rock := MeshInstance3D.new()
 		rock.name = "Rock"
 		rock.mesh = RockKit.boulder(rng_seed, Vector3(1.5, 0.85, 1.3), "basalt")
-		rock.material_override = RockKit.material("basalt")
 		rock.rotation.y = rng.randf() * TAU
 		_vis.add_child(rock)
 		# (24 Nov, the placement audit: 47 grave-iron boulders, 1.5 x 0.85 m, the wanderer walked through) a body round the
