@@ -57,10 +57,10 @@ const FIRE_CLEAR := 7.0                 ## metres between a place's footprint an
 ## id -> {at (prefer xz), search (m), half (xz half extents), rise (max ground rise), title, line,
 ##        region, face (xz the front looks at; default the nearest way), wet, nocut, vista}
 const POIS := {
-	"quarry_crane": {"at": Vector2(-190.5, -169.5), "search": 12.0, "half": Vector2(8, 8), "rise": 1.5,
+	"quarry_crane": {"at": Vector2(-190.5, -170.5), "search": 12.0, "half": Vector2(8, 8), "rise": 1.5,
 		"title": "The Unfinished Stair", "line": "four thousand steps, and these", "region": "quarry", "vista": 16.0},
-	"quarry_winch": {"at": Vector2(-210.0, -190.5), "search": 10.0, "half": Vector2(4.5, 4.5), "rise": 3.5,
-		"title": "The Winch-House", "line": "the wheel that lifted the Stair", "region": "quarry", "face": Vector2(-197.0, -178.5)},
+	"quarry_winch": {"at": Vector2(-203.5, -184.5), "search": 10.0, "half": Vector2(4.5, 4.5), "rise": 3.5,
+		"title": "The Winch-House", "line": "the wheel that lifted the Stair", "region": "quarry", "face": Vector2(-190.5, -172.5)},
 	"holds_hall": {"at": Vector2(-232.5, -1.5), "search": 4.0, "half": Vector2(6.5, 6.5), "rise": 3.5,
 		"title": "The Hall-Mound", "line": "the Rooted's long house", "region": "holds", "face": Vector2(-242.5, -1.5)},
 	"holds_houses": {"at": Vector2(-225.75, 20.25), "search": 4.0, "half": Vector2(6.5, 6.5), "rise": 3.2,
@@ -77,10 +77,10 @@ const POIS := {
 		"title": "The Press-House", "line": "the abbey's cider, the road's bread", "region": "orchard", "face": Vector2(-176.0, 173.5)},
 	"orchard_heart": {"at": Vector2(-129.0, 166.5), "search": 10.0, "half": Vector2(8.5, 8.5), "rise": 1.4,
 		"title": "The Mother Tree", "line": "the first graft, the last to burn", "region": "orchard", "face": Vector2(-123.0, 176.5)},
-	"necro_mausoleum": {"at": Vector2(0.0, 200.25), "search": 10.0, "half": Vector2(7.5, 7.5), "rise": 4.0,
-		"title": "The First Pilgrims' Tomb", "line": "first in line when the sky calls", "region": "necropolis", "face": Vector2(0.0, 183.75), "vista": 10.0},
-	"necro_ranks": {"at": Vector2(-36.0, 160.5), "search": 10.0, "half": Vector2(10, 8), "rise": 2.0,
-		"title": "The Pilgrims' Ranks", "line": "every face toward the mountain", "region": "necropolis", "face": Vector2(-36.0, 142.5)},
+	"necro_mausoleum": {"at": Vector2(-37.0, 203.5), "search": 10.0, "half": Vector2(7.5, 7.5), "rise": 4.0,
+		"title": "The First Pilgrims' Tomb", "line": "first in line when the sky calls", "region": "necropolis", "face": Vector2(-37.0, 187.0), "vista": 10.0},
+	"necro_ranks": {"at": Vector2(-61.0, 177.0), "search": 10.0, "half": Vector2(10, 8), "rise": 2.0,
+		"title": "The Pilgrims' Ranks", "line": "every face toward the mountain", "region": "necropolis", "face": Vector2(-61.0, 159.0)},
 	"mere_chapel": {"at": Vector2(118.5, 151.5), "search": 5.0, "half": Vector2(6.5, 6.5), "rise": 9.0,
 		"title": "The Half-Sunk Chapel", "line": "Corvin's last mass was sung wading", "region": "mere", "face": Vector2(131.5, 151.5), "wet": true, "vista": 10.0},
 	"mere_landing": {"at": Vector2(196.5, 168.0), "search": 10.0, "half": Vector2(6, 6), "rise": 1.6,
@@ -124,10 +124,10 @@ const LOOT := {
 ## Extra world-event (surge) grounds and named spots in the new regions (world_events.gd and
 ## realm_discovery.gd read these): id -> [xz, name, line, radius].
 const EXTRA := {
-	"quarry_benches": [Vector2(-168.0, -184.5), "The Cutters' Benches", "bench by bench into the mountain", 9.0],
+	"quarry_benches": [Vector2(-175.5, -180.5), "The Cutters' Benches", "bench by bench into the mountain", 9.0],
 	"moor_cairns": [Vector2(204.0, -85.5), "The Guide-Cairns", "one cairn, one hundred paces", 10.0],
 	"orchard_rows": [Vector2(-177.0, 151.5), "The Black Rows", "no fruit for the Kindlers", 12.0],
-	"field_ranks": [Vector2(21.0, 172.5), "The Long Ranks", "they face the mountain", 12.0],
+	"field_ranks": [Vector2(-23.0, 185.0), "The Long Ranks", "they face the mountain", 12.0],
 	"mere_reeds": [Vector2(174.0, 187.5), "The Lamp-Reeds", "his lamps still float", 10.0],
 }
 

@@ -50,8 +50,8 @@ const POIS := {
 	"hierarch_statue": {"at": Hier.HEAD_C, "title": "The Fallen Hierarch", "line": "he was raised taller than the Stair", "region": "siege", "r": 34.0},
 	"hierarch_hand": {"at": Hier.HEAD_C + Vector2(-26.0, 46.0), "title": "The Hierarch's Hand", "line": "palm up, as if for a coin", "region": "siege", "r": 7.0},
 	"hierarch_plinth": {"at": Hier.PLINTH_C, "title": "The Empty Plinth", "line": "his feet are still on it", "region": "plinth", "r": 26.0},
-	"siege_line": {"at": Vector2(-309.0, 148.5), "title": "The Outer Earthwork", "line": "the Marches dug in here, and then dug in deeper", "region": "siege", "r": 22.0},
-	"siege_trebs": {"at": Vector2(-300.0, 154.5), "title": "The Trebuchet Line", "line": "every arm cocked on the giant", "region": "siege", "r": 18.0},
+	"siege_line": {"at": Vector2(-309.0, 167.5), "title": "The Outer Earthwork", "line": "the Marches dug in here, and then dug in deeper", "region": "siege", "r": 22.0},
+	"siege_trebs": {"at": Vector2(-303.0, 171.5), "title": "The Trebuchet Line", "line": "every arm cocked on the giant", "region": "siege", "r": 18.0},
 	"siege_tower": {"at": TOWER_AT, "title": "The Siege Tower", "line": "four floors, and a giant to climb", "region": "siege", "r": 10.0},
 }
 
@@ -63,13 +63,13 @@ const LOOT := {
 }
 
 ## The Marches camps' dressing: lean-to + cold ring + a bedroll or two (EnemySpawner.REALM_CAMPS holds the foes).
-const CAMPS := [Vector2(-348.0, -16.5), Vector2(-267.0, -91.5), Vector2(-280.5, -169.5), Vector2(-360.0, 235.5), Vector2(-360.0, 310.5),
+const CAMPS := [Vector2(-348.0, -16.5), Vector2(-267.0, -91.5), Vector2(-280.5, -169.5), Vector2(-343.0, 225.5), Vector2(-360.0, 310.5),
 	Vector2(-324.0, 322.5), Vector2(-294.0, 325.5)]
 
 ## The Siege Lines' engines, drawn up round the fallen Hierarch (HEAD_C): the trebuchets stand behind the palisade
 ## (xz, each aimed at the skull), the siege tower on the east flank with its ramp running down toward the skull.
-const TREBS := [Vector2(-345.0, 160.5), Vector2(-294.0, 153.0), Vector2(-277.5, 157.5)]
-const TOWER_AT := Vector2(-258.0, 175.5)
+const TREBS := [Vector2(-333.0, 175.5), Vector2(-299.0, 170.5), Vector2(-288.0, 173.5)]
+const TOWER_AT := Vector2(-275.0, 185.5)
 const RING_R := 43.0                     ## the inner earthwork's radius round the skull (RealmLayout.SIEGE_RINGS)
 
 static var spots := {}                   ## id -> {at: Vector3, yaw, rect}

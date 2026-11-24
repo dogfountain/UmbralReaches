@@ -35,7 +35,7 @@ const Pilot := preload("res://core/world/realm/scale_pilot.gd")
 const Parts := preload("res://core/world/realm/march_wall_parts.gd")
 const FALL_SHADER := preload("res://core/world/realm/well_waterfall.gdshader")
 
-const OAK_C := Vector2(-105.0, 292.5)
+const OAK_C := Vector2(-107.0, 265.0)
 const WALL_Z0 := -112.0
 const WALL_Z1 := 242.0
 const WALL_VIS := Vector2(0.0, 130.0)      ## the detail meshes fade out here (FarDetail.register: the far silhouette takes over)
@@ -96,7 +96,7 @@ static func reserve(root: Node) -> void:
 	var door_out := Vector2(sin(float(Data.OAK_DOOR.a)), cos(float(Data.OAK_DOOR.a)))
 	WorldLanes.register_lane("oak_door_way", [OAK_C + door_out * 22.0, OAK_C + door_out * 5.0], 2.6)
 	# --- the shepherds' hut and fold: the fold's round first (a terrace), the hut beside it
-	var fold_pref := Vector2(12.0, 319.5)       # south of the Charnel Abbey, on flat downs (21 Nov: its old ground, 12,207, is the abbey's)
+	var fold_pref := Vector2(-29.0, 283.0)       # south of the Charnel Abbey, on flat downs (21 Nov: its old ground, 12,207, is the abbey's)
 	# the Charnel Abbey stands on the pit's south bank (oss_abbey.gd): the fold and the hut keep off its ground
 	var abbey: Array[Rect2] = []
 	for ab: Dictionary in preload("res://world/areas/ossuary/oss_abbey.gd").site_rects():
