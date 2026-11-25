@@ -13,3 +13,6 @@ for _b in BOSS_SPECS:
     ALL["boss_" + _b] = (lambda b=_b: build_boss(b))
 for _t in STINGERS:
     ALL[_t] = (lambda t=_t: build_stinger(t))
+from compose.interiors import INTERIORS, build_interior
+for _i in INTERIORS:
+    ALL[_i] = (lambda i=_i: build_interior(i))

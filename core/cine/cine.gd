@@ -542,6 +542,10 @@ func _do(c: Dictionary) -> void:
 			var sd := get_tree().get_first_node_in_group(&"score_director") as ScoreDirector
 			if sd != null:
 				sd.silence(float(c.get("secs", 4.0)))
+		"music":                       # a music cue: {"do": "music", "kind": "bed" | "dread" | "grief", "secs": 12.0} (ScoreDirector.cue)
+			var sc := get_tree().get_first_node_in_group(&"score_director") as ScoreDirector
+			if sc != null:
+				sc.cue(String(c.get("kind", "bed")), float(c.get("secs", 10.0)))
 		"bell":
 			var st := get_tree().get_first_node_in_group(&"story") as StoryDirector
 			if st != null:

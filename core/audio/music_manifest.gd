@@ -26,4 +26,7 @@ const PIECES := {
 	"stinger_act": {"bpm": 80.0, "bpb": 4, "bars": 6, "bar_sec": 3.0000, "loop": false, "role": "stinger", "stems": {"main": "stinger"}},
 	"stinger_discovery": {"bpm": 76.0, "bpb": 4, "bars": 3, "bar_sec": 3.1579, "loop": false, "role": "stinger", "stems": {"main": "stinger"}},
 	"stinger_quest": {"bpm": 84.0, "bpb": 4, "bars": 2, "bar_sec": 2.8571, "loop": false, "role": "stinger", "stems": {"main": "stinger"}},
+	"interior_hall": {"bpm": 50.0, "bpb": 4, "bars": 16, "bar_sec": 4.8000, "loop": true, "role": "interior", "stems": {"bed_low": "bed", "bed_mid": "bed", "bed_high": "bed"}},
+	"interior_crypt": {"bpm": 44.0, "bpb": 4, "bars": 16, "bar_sec": 5.4545, "loop": true, "role": "interior", "stems": {"bed_low": "bed", "bed_mid": "bed", "bed_high": "bed"}},
+	"interior_cave": {"bpm": 46.0, "bpb": 4, "bars": 16, "bar_sec": 5.2174, "loop": true, "role": "interior", "stems": {"bed_low": "bed", "bed_mid": "bed", "bed_high": "bed"}},
 }

@@ -54,7 +54,7 @@ static func _first_fire(ctx: Dictionary) -> Dictionary:
 			CineLib.shot(2.6, CineLib.P("player", Vector3(0.5, 1.7, 2.1), "fire"), CineLib.P("player", Vector3(0.0, 1.55, 0.0)), 40.0,
 				{"pos_to": CineLib.P("player", Vector3(0.36, 1.62, 1.55), "fire"), "fov_to": 34.0, "dof": 0.7, "focus": CineLib.P("player", Vector3(0.0, 1.55, 0.0))}),
 		],
-		"cues": [au.cue, {"t": 0.0, "do": "stinger", "music": -8.0, "amb": -4.0, "hold": 4.0, "release": 3.0}],
+		"cues": [au.cue, {"t": 0.0, "do": "stinger", "music": -8.0, "amb": -4.0, "hold": 4.0, "release": 3.0}, {"t": 1.0, "do": "music", "kind": "bed", "secs": 12.0}],
 		"subs": au.subs,
 	}
 
@@ -73,7 +73,7 @@ static func _aurel_summit(_ctx: Dictionary) -> Dictionary:
 			CineLib.shot(2.6, CineLib.P("player", Vector3(0.4, 2.7, -1.5), "door"), CineLib.P("sky", Vector3(0.0, -30.0, 0.0)), 56.0,
 				{"pos_to": CineLib.P("player", Vector3(0.34, 3.0, -1.9), "door"), "fov_to": 60.0}),
 		],
-		"cues": [au.cue],
+		"cues": [au.cue, {"t": 0.0, "do": "music", "kind": "dread", "secs": 9.0}],
 		"subs": au.subs,
 	}
 
@@ -120,6 +120,6 @@ static func _ending_door(_ctx: Dictionary) -> Dictionary:
 			CineLib.shot(3.6, CineLib.P("player", Vector3(0.2, 1.7, -1.6), "hearth"), CineLib.P("hearth", Vector3(0.0, 1.4, 0.0)), 44.0,
 				{"pos_to": CineLib.P("player", Vector3(0.1, 1.75, -1.0), "hearth"), "fov_to": 40.0, "dof": 0.6, "focus": CineLib.P("hearth", Vector3(0.0, 1.2, 0.0))}),
 		],
-		"cues": [{"t": 0.0, "do": "silence", "secs": 5.0}],
+		"cues": [{"t": 0.0, "do": "silence", "secs": 5.0}, {"t": 5.0, "do": "music", "kind": "bed", "secs": 8.0}],
 		"subs": [],
 	}

@@ -10,7 +10,7 @@ from dsp import SR
 
 # integrated LUFS of the reference mix per role. Beds are meant to be felt more than heard. Bosses are mastered 6 dB hotter than they play: boss_themes.gd
 # plays them at -9 dB, which would otherwise leave a boss quieter than the suite's combat (-25 LUFS); at -17 here they land at about -26 base and -23 with the high stem.
-TARGETS = {"suite": -30.0, "region": -31.0, "stinger": -23.0, "boss": -17.0, "rest": -32.0, "default": -28.0}
+TARGETS = {"suite": -30.0, "region": -31.0, "stinger": -23.0, "boss": -17.0, "interior": -33.0, "rest": -32.0, "default": -28.0}
 CEILING_DB = -1.5
 
 
