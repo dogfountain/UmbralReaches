@@ -207,3 +207,9 @@ Soft collision stats on the final model (`--nocap --only=run`): deepest penetrat
   The staff bone itself: run 38/30, sprint 92/90, strike_c 200/69 (the blow).
 - **Penetration.** Close views of the run, sprint and the lunge (strike_c): the thighs stay in the front slit or behind the panels; no leg passes through the fabric.
   The deepest bone inside a collider after the soft push is 0.06 m in the run and sprint, 0.2 m in the strike_c lunge (a whole-body blow).
+
+Images of the fourth pass (docs/world_aaa/wanderer/, in game, captured through tools/run_capture.sh): `new_fabric_1m.png`, `new_fabric_5m.png`, `new_face_lantern_night.png`
+(the `idle_lantern` clip raises the lantern: moon almost off, the lantern the only key; frames 3 and 4 have the lantern in front of the lens), `new_legs_run.png`, `new_legs_sprint.png`,
+`new_legs_lunge.png`, `new_glow_rest.png` / `new_glow_boosted.png` (WandererLook: lantern_glow 1 / 1.5, rune_boost 0 / 1, orb_boost 0 / 1: the trims and the staff's runes wake),
+`new_lod_14m.png`, `new_lod_30m.png`, `new_clips_q34_sheet.png` (the real wanderer clips: staff upright at his side, the roll tumbles), `new_walk_front_sheet.png`, `new_run_side_sheet.png`.
+The rest-pose turntable sheets of pass 3 (`new_rest_*`) predate the quieter weave and the toned hood. Toes: the rest toe height is now 2.0 cm, as the library's (was 0.9 cm).
