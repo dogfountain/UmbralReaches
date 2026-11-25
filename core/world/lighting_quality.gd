@@ -57,7 +57,7 @@ const MOON_FOG_ENERGY := [0.0, 0.9, 1.5]      ## the moon's light_volumetric_fog
                                               ## 0.07-0.12 and the finer grid the moonlit air layers the mid-ground and the canopy's shadow shows in it)
 const GROUND_MIST := [1.0, 1.35, 1.5]         ## multiplier on the depth fog's height density (hollows and water)
 const EYE_ADAPT := [false, true, true]
-const MOON_ATLAS := [1024, 1024, 1024]    ## (26 Nov fps pass: High 1536 -> 1024, 44 % of the texels; was 2048 on 25 Nov)
+const MOON_ATLAS := [1024, 1024, 2048]
 const SSAO_HIGH := false                       ## (try: half-resolution, High only; see the row above)
 const BOUNCE_N := [0, 2, 4]                ## shadowless bounce omnis kept (the nearest fires and lit windows in reach)
 const BOUNCE_REACH := 28.0                 ## m: a source this far from the camera gets none
