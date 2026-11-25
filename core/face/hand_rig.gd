@@ -81,7 +81,7 @@ func setup(sk: Skeleton3D) -> void:
 		var side := "Left" if s == LEFT else "Right"
 		for d in 5:
 			for seg in 3:
-				var nm := side + FaceData.DIGITS[d] + _seg_name(d, seg)
+				var nm: String = side + str(FaceData.DIGITS[d]) + _seg_name(d, seg)
 				_bone[s * SLOTS + d * 3 + seg] = sk.find_bone(nm)
 				_phase[s * FINGER_BONES + d * 3 + seg] = rng.randf() * TAU
 				n += 1
