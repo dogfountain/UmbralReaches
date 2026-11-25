@@ -6,6 +6,7 @@ extends Node3D
 ## `ignite()` (an Ember Lance bursting over it) lights a MAELSTROM: it burns all it holds and
 ## holds a second longer. In group "umbral_well" so the Lance can find it.
 
+const FoeIndex := preload("res://core/enemy/foe_index.gd")
 const Afflict := preload("res://core/skills/afflict.gd")
 const CombatState := preload("res://core/skills/combat_state.gd")
 const Combo := preload("res://core/skills/combo.gd")
@@ -109,7 +110,7 @@ func _physics_process(delta: float) -> void:
 func _held() -> Array:
 	var out: Array = []
 	var space := get_world_3d().direct_space_state
-	for node in get_tree().get_nodes_in_group(Groups.ENEMY):
+	for node in FoeIndex.around(get_tree(), global_position, radius):      # (10 Hz: the processing foes and the resting ones near, in the group's order, not all ~370)
 		var e := node as Node3D
 		if e == null or (e.has_method("is_alive") and not e.call("is_alive")):
 			continue
