@@ -5,7 +5,10 @@ extends Node
 ##          height and from 40 m up, in the clear night and in a forced gale: <out>/stills/<place>_<eye|high>_<calm|gale>.png
 ## bisect   the Thornwood from eye height in the gale, taking one thing away a frame: all, the weather's FX nodes hidden, the environment's
 ##          fog and volumetric fog off, the flora's range fades off, the wind globals at zero: <out>/bisect/<step>.png
-## (order: stills, strips, then the bisection, which leaves things off)
+## cover    the weather's cover at its peak, set here straight into its globals (core/weather/surface_cover.gdshaderinc; only where
+##          the project declares them): snow everywhere, then ash with fresh char, at the meadow and the Thornwood from eye height and
+##          from 40 m: <out>/cover/<place>_<eye|high>_<snow|ash>.png
+## (order: stills, cover, strips, then the bisection, which leaves things off)
 ## strips   2 s at 60 Hz (every frame), the camera dollying forward at 2.5 m/s, at the meadow and the Thornwood, in a moderate wind and
 ##          in a gale driven here (the weather's wind node paused, no weather events): <out>/strips/<name>/fNNN.png (800 x 500), a
 ##          contact sheet of every 10th frame, and per frame the mean and the peak-cluster change against the frame before (a pop is
@@ -17,7 +20,7 @@ const Flora := preload("res://core/world/realm/realm_flora.gd")
 const PLACES := {"meadow": Vector2(60, 120), "thornwood": Vector2(-170, -50), "fen": Vector2(150, 30), "green": Vector2(0, 33)}
 
 var out := "/tmp"
-var parts: PackedStringArray = ["stills", "bisect", "strips"]
+var parts: PackedStringArray = ["stills", "cover", "bisect", "strips"]
 var t := 0.0
 var cam: Camera3D
 var main: Node3D
@@ -28,6 +31,7 @@ var wait := 0.0
 var started := false
 # strip state
 var strip := {}
+var cover_live := false
 
 
 func _ready() -> void:
@@ -37,7 +41,7 @@ func _ready() -> void:
 			out = a.trim_prefix("--out=")
 		elif a.begins_with("--part="):
 			parts = a.trim_prefix("--part=").split(",")
-	for d in ["stills", "bisect", "strips"]:
+	for d in ["stills", "cover", "bisect", "strips"]:
 		DirAccess.make_dir_recursive_absolute(out.path_join(d))
 	var m: Node = load("res://world/main.tscn").instantiate()
 	get_tree().root.add_child.call_deferred(m)
@@ -53,6 +57,8 @@ func _process(delta: float) -> void:
 
 
 func _step(d: float) -> void:
+	if cover_live and cam != null:
+		RenderingServer.global_shader_parameter_set(&"cover_eye", cam.global_position)
 	if not started:
 		main = get_tree().root.get_node_or_null("Main") as Node3D
 		if main == null or main.get_node_or_null("RealmFlora") == null or t < 12.0:
@@ -102,6 +108,14 @@ func _setup() -> void:
 				plan.append(_shot.bind("stills", "%s_%s_calm" % [place, h]))
 				plan.append(_gale)
 				plan.append(_shot.bind("stills", "%s_%s_gale" % [place, h]))
+	if "cover" in parts and RenderingServer.global_shader_parameter_get_list().has(&"cover_tex"):
+		for kind in ["snow", "ash"]:
+			plan.append(_cover.bind(kind))
+			for place in ["meadow", "thornwood"]:
+				for h in ["eye", "high"]:
+					plan.append(_pose.bind(place, h))
+					plan.append(_shot.bind("cover", "%s_%s_%s" % [place, h, kind]))
+		plan.append(_cover.bind(""))
 	if "strips" in parts:
 		for place in ["meadow", "thornwood"]:
 			for wk in [["moderate", 0.5, 0.3, 0.0], ["gale", 0.95, 0.75, 0.6]]:
@@ -168,10 +182,37 @@ func _gale() -> float:
 func _shot(sub: String, nm: String) -> float:
 	var path := out.path_join(sub).path_join(nm + ".png")
 	get_viewport().get_texture().get_image().save_png(path)
-	print("FLORA_REVIEW shot %s wind %.2f shear %.2f k %s fps %d draws %d prims %d" % [path.get_file(), WxState.strength, WxState.shear,
-		str(RenderingServer.global_shader_parameter_get(&"flora_range_k")), Engine.get_frames_per_second(),
-		Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)])
+	print("FLORA_REVIEW shot %s wind %.2f shear %.2f" % [path.get_file(), WxState.strength, WxState.shear])
 	return 0.3
+
+
+# --- the weather's cover at its peak -------------------------------------------------------------------------------------
+
+## The cover map as the weather's sim would leave it at a kind's peak, the same everywhere: four tiles side by side, each 4 texels
+## (a: snow, water, ash, ice; b: char, heat, dust, litter; c: blood, void, glow, strip; d: hue, cracks, drain, flat). "" clears it.
+func _cover(kind: String) -> float:
+	var tiles := [Color(0, 0, 0, 0), Color(0, 0, 0, 0), Color(0, 0, 0, 0), Color(0, 0, 0, 0)]
+	var on := Vector4.ZERO
+	if kind == "snow":
+		tiles[0] = Color(1.0, 0.0, 0.0, 0.25)
+		on = Vector4(1, 0, 0, 0)
+	elif kind == "ash":
+		tiles[0] = Color(0.0, 0.0, 1.0, 0.0)
+		tiles[1] = Color(0.75, 0.45, 0.0, 0.0)
+		tiles[3] = Color(0.0, 0.4, 0.0, 0.0)
+		on = Vector4(1, 1, 0, 1)
+	var img := Image.create(16, 4, false, Image.FORMAT_RGBAF)
+	for x in 16:
+		for y in 4:
+			img.set_pixel(x, y, tiles[x / 4])
+	var land := Image.create(4, 4, false, Image.FORMAT_RGBA8)
+	land.fill(Color(0, 0, 0, 0))                                # (ground height -10: nothing counts as underground)
+	RenderingServer.global_shader_parameter_set(&"cover_tex", ImageTexture.create_from_image(img))
+	RenderingServer.global_shader_parameter_set(&"cover_land", ImageTexture.create_from_image(land))
+	RenderingServer.global_shader_parameter_set(&"cover_on", on)
+	cover_live = kind != ""
+	print("FLORA_REVIEW cover ", kind if kind != "" else "cleared")
+	return 2.0
 
 
 # --- the bisection ---------------------------------------------------------------------------------------------------

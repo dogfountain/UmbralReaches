@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode diffuse_burley, world_vertex_coords;
 #include "res://core/weather/wind.gdshaderinc"
 #include "res://core/world/realm/flora/flora_lod.gdshaderinc"
+#include "res://core/weather/surface_cover.gdshaderinc"
 // Bark of the Blender trees and bushes (tools/blender/flora/flora_tree.py; docs/world_aaa/flora_blender.md). The mesh carries:
 //   UV       tiling bark UV (u round the stem in whole tiles, v metres along / tile)
 //   UV2      x = the branch's sway weight (0 trunk and roots -> 1 twig tips), y = the branch's phase: the wind (wx_tree_authored), the
@@ -10,6 +11,8 @@ render_mode diffuse_burley, world_vertex_coords;
 //   COLOR    a tint per piece (bramble canes, dead scrub) x the MultiMesh instance colour (the region and the scorch)
 // The texture set is baked in Blender from a real displaced bark surface: albedo (alpha: ember glow in charred cracks), normal, and
 // ORM (r = ambient occlusion, g = roughness, b = cavity: furrows hold the moss and the wet).
+// The weather's cover (core/weather/surface_cover.gdshaderinc, read per vertex): cover_surface lays snow on the upper sides of limbs and
+// the crotches (the cavity and the baked AO are its creases), soaks and glosses it in rain, greys it with ash and chars it, embers and all.
 
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -34,6 +37,12 @@ global uniform float flora_range_k;
 varying float v_ao;
 varying float v_moss;
 varying float v_lodd;
+varying vec3 v_wp;
+varying vec3 v_wn;
+varying vec4 cv_a;
+varying vec4 cv_b;
+varying vec4 cv_c;
+varying vec4 cv_d;
 
 void vertex() {
 	vec3 org = MODEL_MATRIX[3].xyz;
@@ -47,6 +56,13 @@ void vertex() {
 	v_ao = CUSTOM0.r;
 	v_lodd = flora_lod_dist(org);
 	v_moss = CUSTOM0.g;
+	v_wp = VERTEX;
+	v_wn = NORMAL;
+	Cover c = cover_at(VERTEX);
+	cv_a = c.a;
+	cv_b = c.b;
+	cv_c = c.c;
+	cv_d = c.d;
 }
 
 void fragment() {
@@ -68,19 +84,43 @@ void fragment() {
 	// moss sits in the furrows first, then over the ridges where the mesh says it grows (up-facing, the foot)
 	float m = clamp(v_moss * moss_k * (0.55 + 0.9 * orm.b) - 0.15, 0.0, 1.0);
 	c = mix(c, moss_color * (0.8 + 0.4 * orm.b), m);
-	float wet = clamp(wetness, 0.0, 1.0) * (0.5 + 0.5 * orm.b);
-	c *= 1.0 - 0.35 * wet;
+	vec3 emis = vec3(0.0);
+	if (ember > 0.0) {
+		float fl = 0.75 + 0.25 * sin(TIME * 1.7 + dot(VERTEX, vec3(3.1, 1.7, 2.3)));
+		emis = ember_color * t.a * ember * fl;
+	}
+	float rough = orm.g * mix(1.0, 1.08, m);
+	float met = 0.0;
+	float nm_depth = normal_scale * (1.0 - 0.4 * m);
+	if (cover_any()) {
+		// (the cover's wet replaces the lighting's own wetness: one darkening, not two)
+		Cover cv;
+		cv.a = cv_a;
+		cv.b = cv_b;
+		cv.c = cv_c;
+		cv.d = cv_d;
+		cv.gy = -1000.0;
+		vec3 gn = normalize(v_wn) * (FRONT_FACING ? 1.0 : -1.0);
+		vec3 n = gn;
+		vec3 c0 = c;
+		cover_surface(cv, v_wp, gn, clamp((1.0 - ao) * 0.7 + orm.b * 0.5, 0.0, 1.0), 0.85, 0.0, c, rough, met, emis, n);
+		float k = clamp(length(c - c0) * 2.5, 0.0, 1.0);
+		NORMAL = normalize(mix(NORMAL, (VIEW_MATRIX * vec4(n, 0.0)).xyz, k));
+		nm_depth *= 1.0 - k;
+	} else {
+		float wet = clamp(wetness, 0.0, 1.0) * (0.5 + 0.5 * orm.b);
+		c *= 1.0 - 0.35 * wet;
+		rough = mix(orm.g, 0.35, wet) * mix(1.0, 1.08, m);
+	}
 	ALBEDO = c;
 	AO = ao;
 	AO_LIGHT_AFFECT = 0.35;
-	ROUGHNESS = mix(orm.g, 0.35, wet) * mix(1.0, 1.08, m);
+	ROUGHNESS = rough;
+	METALLIC = met;
 	SPECULAR = spec;
 	NORMAL_MAP = texture(normal_tex, UV).rgb;
-	NORMAL_MAP_DEPTH = normal_scale * (1.0 - 0.4 * m);
+	NORMAL_MAP_DEPTH = nm_depth;
 	RIM = rim;
 	RIM_TINT = rim_tint;
-	if (ember > 0.0) {
-		float fl = 0.75 + 0.25 * sin(TIME * 1.7 + dot(VERTEX, vec3(3.1, 1.7, 2.3)));
-		EMISSION = ember_color * t.a * ember * fl;
-	}
+	EMISSION = emis;
 }

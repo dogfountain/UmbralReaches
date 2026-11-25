@@ -12,8 +12,11 @@ render_mode cull_disabled, diffuse_burley, world_vertex_coords;
 // The wind bends a blade by its stiffness squared (the root never moves), as the weather's travelling gust waves and shear crests;
 // the feet part it (push_pos) and the trample field lays it over. Distance: each plant shrinks away over its own few metres from
 // its OWN distance (not its chunk's), so the edge of the drawn grass is a soft ragged circle, never a chunk's square.
+// The weather's cover (core/weather/surface_cover.gdshaderinc, read per vertex): snow lays the blades over outward from their tuft and
+// whitens them (cover_bend's load, turned into a lean the length rule then sinks: flattened, not squashed), a gale's track combs them
+// flat, ash greys them, char scorches them black and thins them.
 global uniform vec3 push_pos;
-#include "res://core/world/reactive/trample.gdshaderinc"
+#include "res://core/weather/surface_cover.gdshaderinc"     // (brings the trample field)
 uniform float trample_lean = 0.55;
 
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
@@ -53,6 +56,10 @@ varying vec3 wpos;
 varying float vsheen;
 varying float vhue;
 varying vec4 vc0;
+varying vec4 cv_a;
+varying vec4 cv_b;
+varying vec4 cv_c;
+varying vec4 cv_d;
 
 void vertex() {
 	vec3 org = MODEL_MATRIX[3].xyz;
@@ -88,6 +95,12 @@ void vertex() {
 	vsheen = 0.0;
 	vhue = 0.0;
 	vc0 = CUSTOM0;
+	// (the cover where the blade stands: one read per vertex, before the wind moves it)
+	Cover cvr = cover_at(VERTEX);
+	cv_a = cvr.a;
+	cv_b = cvr.b;
+	cv_c = cvr.c;
+	cv_d = cvr.d;
 	if (!collapsed) {
 		float ih = fract(sin(dot(org.xz, vec2(41.37, 289.11))) * 15731.743);
 		vhue = clamp((ih - 0.5) * 1.4 + sin(VERTEX.x * 0.071 + 1.3) * sin(VERTEX.z * 0.053 - 0.7) * 0.6, -1.0, 1.0);
@@ -118,8 +131,20 @@ void vertex() {
 		}
 		vec3 tr = trample_at(VERTEX.xz, CAMERA_POSITION_WORLD);
 		off += vec3(tr.x * trample_lean, 0.0, tr.y * trample_lean) * w;
-		// keep the blade's length: a tip that leans out sinks (and a trodden one lies down)
 		float hz = max(VERTEX.y - org.y, 0.05);
+		// the cover's bend (a gale's track combs the blades flat along the wind; rain bows them) and the snow's load, which lays each
+		// blade over away from its tuft's heart (a blade at the heart by its own phase) by more than its height: the length rule below
+		// then lays it nearly flat (a straight blade turned down, not squashed)
+		vec3 cb = cover_bend(VERTEX, s, wd);
+		float load = smoothstep(0.1, 0.9, cvr.a.r);
+		if (load > 0.001) {
+			vec2 out_d = VERTEX.xz - org.xz;
+			float ol = length(out_d);
+			out_d = ol > 0.02 ? out_d / ol : vec2(cos(ph), sin(ph));
+			off += vec3(out_d.x, 0.0, out_d.y) * load * hz * 1.3;
+		}
+		off += vec3(cb.x, cb.y * 0.3, cb.z);
+		// keep the blade's length: a tip that leans out sinks (and a trodden one lies down)
 		float lat = length(off.xz);
 		off.y -= min(lat * lat / (2.0 * hz), hz * 0.8) + tr.z * 0.3 * w * hz;
 		VERTEX += off;
@@ -133,7 +158,29 @@ void fragment() {
 	vec2 dx = dFdx(UV * sz);
 	vec2 dy = dFdy(UV * sz);
 	float lod = max(0.0, 0.5 * log2(max(dot(dx, dx), dot(dy, dy))));
-	ALPHA = clamp(t.a * (1.0 + lod * mip_boost), 0.0, 1.0);
+	vec3 tr = texture(trans_tex, UV).rgb;
+	vec3 c = t.rgb * tint * COLOR.rgb;
+	c = mix(c, c * (vhue > 0.0 ? vec3(1.1, 1.04, 0.82) : vec3(0.86, 1.0, 1.1)), abs(vhue) * 0.22);
+	c *= 1.0 + wind_sheen * vsheen;
+	float g = tr.b * vc0.b;
+	vec3 emis = mix(glow_ember, glow_wisp, vc0.a) * g * glow_k * (0.8 + 0.2 * sin(TIME * 1.1 + wpos.x * 3.0 + wpos.z * 2.0));
+	float rough = roughness;
+	float alpha_k = 1.0;
+	float covered = 0.0;
+	if (cover_any()) {
+		Cover cv;
+		cv.a = cv_a;
+		cv.b = cv_b;
+		cv.c = cv_c;
+		cv.d = cv_d;
+		cv.gy = -1000.0;
+		vec3 c0 = c;
+		// the tips face the sky most; a blade the snow laid flat faces it all along
+		float up = clamp(mix(0.35, 1.0, UV2.x) + smoothstep(0.1, 0.9, cv_a.r) * 0.5, 0.0, 1.0);
+		cover_foliage(cv, wpos, up, c, alpha_k, emis, rough);
+		covered = clamp(length(c - c0) * 2.5, 0.0, 1.0);
+	}
+	ALPHA = clamp(t.a * (1.0 + lod * mip_boost), 0.0, 1.0) * alpha_k;
 	ALPHA_SCISSOR_THRESHOLD = alpha_cut;
 	ALPHA_ANTIALIASING_EDGE = alpha_cut;
 	ALPHA_TEXTURE_COORDINATE = UV * sz;
@@ -147,20 +194,15 @@ void fragment() {
 	if (!FRONT_FACING) {
 		NORMAL = -NORMAL;
 	}
-	vec3 tr = texture(trans_tex, UV).rgb;
-	vec3 c = t.rgb * tint * COLOR.rgb;
-	c = mix(c, c * (vhue > 0.0 ? vec3(1.1, 1.04, 0.82) : vec3(0.86, 1.0, 1.1)), abs(vhue) * 0.22);
-	c *= 1.0 + wind_sheen * vsheen;
 	float occ = mix(1.0 - occl_k, 1.0, vc0.r);
 	ALBEDO = c;
 	AO = occ;
 	AO_LIGHT_AFFECT = 0.5;
-	ROUGHNESS = roughness;
+	ROUGHNESS = rough;
 	SPECULAR = spec;
 	NORMAL_MAP = texture(normal_tex, UV).rgb;
-	NORMAL_MAP_DEPTH = 0.6;
+	NORMAL_MAP_DEPTH = 0.6 * (1.0 - 0.7 * covered);
 	float lum = dot(c, vec3(0.2126, 0.7152, 0.0722));
-	BACKLIGHT = backlight * tr.r * occ * mix(c, vec3(lum) * vec3(1.05, 1.0, 0.8), 0.3);
-	float g = tr.b * vc0.b;
-	EMISSION = mix(glow_ember, glow_wisp, vc0.a) * g * glow_k * (0.8 + 0.2 * sin(TIME * 1.1 + wpos.x * 3.0 + wpos.z * 2.0));
+	BACKLIGHT = backlight * tr.r * occ * mix(c, vec3(lum) * vec3(1.05, 1.0, 0.8), 0.3) * (1.0 - 0.85 * covered);
+	EMISSION = emis;
 }

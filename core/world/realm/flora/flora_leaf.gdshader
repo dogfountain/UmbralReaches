@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode cull_disabled, diffuse_burley, world_vertex_coords;
 #include "res://core/weather/wind.gdshaderinc"
 #include "res://core/world/realm/flora/flora_lod.gdshaderinc"
+#include "res://core/weather/surface_cover.gdshaderinc"
 // Leaf cards of the Blender trees and bushes, and their far impostors (tools/blender/flora/flora_tree.py, flora_cards.py;
 // docs/world_aaa/flora_blender.md). The atlas (art/textures/flora/flora_leaf_*) is rendered from modelled branchlets:
 //   albedo_tex  colour, alpha = coverage (soft-edged: the scissor plus alpha antialiasing keep the modelled outline)
@@ -14,6 +15,8 @@ render_mode cull_disabled, diffuse_burley, world_vertex_coords;
 //   COLOR    the cluster's own hue and value (emerald / teal / copper / gold by the variant's palette, varied by patch over the crown)
 //            x the MultiMesh instance colour
 //   NORMAL   bent out of the crown (a clump shades round, not flat); kept on both faces
+// The weather's cover (core/weather/surface_cover.gdshaderinc) is read once per vertex where the card ends up: snow loads the twigs
+// (cover_bend by the twig's sway weight) and whitens what faces the sky, ash greys, char scorches and thins the crown (cover_foliage).
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D trans_tex : hint_default_white, filter_linear_mipmap, repeat_disable;
@@ -42,6 +45,10 @@ varying float vhue;
 varying float vsheen;
 varying float vocc;
 varying float v_lodd;
+varying vec4 cv_a;
+varying vec4 cv_b;
+varying vec4 cv_c;
+varying vec4 cv_d;
 
 void vertex() {
 	vec3 org = MODEL_MATRIX[3].xyz;
@@ -75,8 +82,16 @@ void vertex() {
 			vsheen = smoothstep(0.2, 1.0, wave) * UV2.x * clamp(wind_strength * 1.5 + wx_shear, 0.0, 1.5);
 		}
 		VERTEX += off;
+		if (!impostor) {
+			VERTEX += cover_bend(VERTEX, UV2.x, wx_dir());
+		}
 		wpos = VERTEX;
 	}
+	Cover c = cover_at(wpos);
+	cv_a = c.a;
+	cv_b = c.b;
+	cv_c = c.c;
+	cv_d = c.d;
 }
 
 void fragment() {
@@ -91,7 +106,30 @@ void fragment() {
 	// a card seen edge-on thins away (no streaks)
 	vec3 fn = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
 	float edge = smoothstep(0.05, 0.3, abs(dot(fn, VIEW)));
-	ALPHA = clamp(t.a * (1.0 + lod * mip_boost), 0.0, 1.0) * (impostor ? 1.0 : edge);
+	vec3 tr = texture(trans_tex, UV).rgb;
+	vec3 c = t.rgb * tint * COLOR.rgb;
+	c = mix(c, c * (vhue > 0.0 ? vec3(1.1, 1.04, 0.8) : vec3(0.86, 1.0, 1.12)), abs(vhue) * hue_var * 2.0);
+	c *= 1.0 + wind_sheen * vsheen;
+	vec3 glow = t.rgb / max(max(t.r, max(t.g, t.b)), 0.02);
+	vec3 emis = glow * tr.b * glow_k * (0.85 + 0.15 * sin(TIME * 1.3 + wpos.x * 2.1 + wpos.z * 1.7));
+	float rough = roughness;
+	float alpha_k = 1.0;
+	float covered = 0.0;
+	if (cover_any()) {
+		Cover cv;
+		cv.a = cv_a;
+		cv.b = cv_b;
+		cv.c = cv_c;
+		cv.d = cv_d;
+		cv.gy = -1000.0;
+		// the sky-facing share: the bent crown normal (its top takes the snow, its underside stays dark); the impostor's a flat 0.6
+		vec3 wn = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
+		float up = impostor ? 0.6 : smoothstep(-0.35, 0.85, abs(wn.y) * sign(wn.y + 0.2));
+		vec3 c0 = c;
+		cover_foliage(cv, wpos, up, c, alpha_k, emis, rough);
+		covered = clamp(length(c - c0) * 2.5, 0.0, 1.0);
+	}
+	ALPHA = clamp(t.a * (1.0 + lod * mip_boost), 0.0, 1.0) * (impostor ? 1.0 : edge) * alpha_k;
 	ALPHA_SCISSOR_THRESHOLD = alpha_cut;
 	ALPHA_ANTIALIASING_EDGE = alpha_cut;
 	ALPHA_TEXTURE_COORDINATE = UV * sz;
@@ -106,21 +144,16 @@ void fragment() {
 	if (!FRONT_FACING) {
 		NORMAL = -NORMAL;                  // the bent crown normal lights both faces alike
 	}
-	vec3 tr = texture(trans_tex, UV).rgb;
-	vec3 c = t.rgb * tint * COLOR.rgb;
-	c = mix(c, c * (vhue > 0.0 ? vec3(1.1, 1.04, 0.8) : vec3(0.86, 1.0, 1.12)), abs(vhue) * hue_var * 2.0);
 	float occ = mix(1.0 - occl_k, 1.0, vocc) * mix(0.55, 1.0, tr.g);
-	c *= 1.0 + wind_sheen * vsheen;
 	ALBEDO = c;
 	AO = occ;
 	AO_LIGHT_AFFECT = 0.6;
-	ROUGHNESS = roughness;
+	ROUGHNESS = rough;
 	SPECULAR = spec;
 	NORMAL_MAP = texture(normal_tex, UV).rgb;
-	NORMAL_MAP_DEPTH = normal_scale;
+	NORMAL_MAP_DEPTH = normal_scale * (1.0 - 0.7 * covered);
 	float lum = dot(c, vec3(0.2126, 0.7152, 0.0722));
-	BACKLIGHT = backlight * tr.r * occ * mix(c, vec3(lum) * vec3(1.05, 1.0, 0.8), 0.35) * transmit_tint;
-	vec3 glow = t.rgb / max(max(t.r, max(t.g, t.b)), 0.02);
-	EMISSION = glow * tr.b * glow_k * (0.85 + 0.15 * sin(TIME * 1.3 + wpos.x * 2.1 + wpos.z * 1.7))
-		+ rim_color * rim_strength * pow(1.0 - clamp(abs(dot(NORMAL, VIEW)), 0.0, 1.0), 2.0) * c * 3.0;
+	// (snow and scorch on a leaf stop the light through it)
+	BACKLIGHT = backlight * tr.r * occ * mix(c, vec3(lum) * vec3(1.05, 1.0, 0.8), 0.35) * transmit_tint * (1.0 - 0.85 * covered);
+	EMISSION = emis + rim_color * rim_strength * pow(1.0 - clamp(abs(dot(NORMAL, VIEW)), 0.0, 1.0), 2.0) * c * 3.0;
 }
