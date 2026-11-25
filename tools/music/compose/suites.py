@@ -20,6 +20,7 @@ THE THEME. One tune runs through the three acts (docs/sound_aaa/basis.md):
 Every statement is a few bars in a bed that is mostly held notes: long silences are part of the music."""
 from compose.dsl import P, MF, MP, F, FF, PP, invert, stretch, lift
 from compose import lines as L
+from compose import motion as M
 from compose.cine import clear_seam, subnote, sparkle, chant, organ_floor, sub_under, conform, N, fit, low, chord, voice, seg_chords, grid, repeat_grid, hold, swell_hold, curve, line, stab, riser, QUAL
 
 HALL = {"hall": {"rt60": 6.6, "predelay": 0.04, "damp": 0.62, "brightness": 0.42},
@@ -125,6 +126,36 @@ def _sacred(q, s, segs, T, drum):
 # stem filters: the beds keep 1-4 kHz light (dialogue and footsteps stay clear), the busy stems lose the 200-500 Hz build-up (mud) when they stack
 SUITE_FX = {"bed_mid": {"mid_db": -4.0}, "bed_high": {"mid_db": -3.0}, "aftermath": {"mid_db": -3.0}, "tension": {"mid_db": -2.0},
             "combat_lo": {"mud_db": -3.0}, "combat_hi": {"mud_db": -4.0}}
+
+
+def _motion(q, s, segs, T):
+    """Something always moves (round 6): the chords move every two bars, a contrabass walks, a counter-line passes between viola, solo cello, horn and solo
+    violin, bells and glass answer on the chord's scale steps, melody entries are answered, the tension layer's cluster travels, the aftermath has a line, and
+    the combat ostinatos develop (A, A', B, a fill into each section). Hearthward's folk `rest` stem is left as it is."""
+    hs = M.chunks(q, segs)
+    inner = [h for h in hs if h["b"] >= 2]                       # the first two bars of a loop stay clear (no strike after a silence at the seam)
+    M.bass_walk(q, "bed_low", hs, 2, 46, -2.0)
+    M.counter(q, "bed_mid", inner, ("viola_ens", "cello_solo", "horn_ens", "violin_solo"), octv=3, vel=40, gain=-3.0, per_bar=2)
+    M.figure(q, "bed_high", inner, ("celesta", "wine_glass", "glockenspiel", "tubular_bells"), octv=5, vel=32, gain=-5.0)
+    M.answers(q, "bed_high", [(e[0], e[1], e[2]) for e in s["entries"]], s["motifs"], ("horn_ens", "cello_solo", "violin_solo", "voice_solo"), vel=42)
+    tm = q.track("tension_travel", "cello_ens", "tension", art="trem", legato=True, gain_db=-1.0, sends={"hall": 0.6})
+    tb = q.track("tension_travel_bass", "bass_ens", "tension", art="trem", legato=True, gain_db=1.0, sends={"hall": 0.4})
+    for h in hs:
+        tm.add(q.beat(h["b"]), 2 * q.bpb + 0.6, N(q, h["root"] + (1 if h["v"] in (0, 2) else 6), 3), 36)
+        tb.add(q.beat(h["b"]), 2 * q.bpb + 0.6, subnote(q, h["root"]) + 12, 40)
+    M.counter(q, "aftermath", inner, ("cello_solo",), octv=3, vel=38, gain=-2.0, per_bar=1, name="after_line")
+    ch = q.track("after_chords", "choir_oo", "aftermath", legato=True, gain_db=-1.0, sends={"hall": 0.85})
+    for h in inner:
+        for m in (N(q, h["root"], 3), N(q, h["root"] + 7, 3), N(q, h["root"] + 12, 3)):
+            ch.add(q.beat(h["b"]), 2 * q.bpb + 0.8, m, 36, "sus+swell")
+    if not s["folk_rest"]:
+        M.counter(q, "rest", inner, ("viola_ens", "cello_solo"), octv=3, vel=30, gain=-3.0, per_bar=1, name="rest_line")
+    # combat: the ostinatos are rewritten so that they develop
+    gone = {"cello_ostinato", "bass_ostinato", "trombone_stabs", "violin_drive", "viola_drive"}
+    q.p.tracks = [t for t in q.p.tracks if t.name not in gone]
+    M.riffs(q, "combat_lo", "combat_lo", hs, vel_c=86, vel_b=90, arp_stem="combat_hi", arp_insts=("violin_ens", "viola_ens"))
+    st = q.track("trombone_stabs", "trombone", "combat_lo", gain_db=-1.0, sends={"hall": 0.4})
+    M.stabs(q, st, hs, vel=80)
 
 
 def build_suite(sid):
@@ -384,6 +415,7 @@ def build_suite(sid):
         for bar in (4, 20):
             line(q, rc, bar, s["motifs"]["a"], vel=50, oct_=-1)
     _sacred(q, s, segs, T, drum)
+    _motion(q, s, segs, T)
     for st_, fx_ in SUITE_FX.items():
         q.p.stems[st_].update(fx_)
     q.p.stems["combat_lo"]["gain_db"] += s.get("combat_db", 0.0)

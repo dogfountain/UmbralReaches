@@ -290,6 +290,85 @@ def clash_report(ids):
         print("%-10s semitone clashes between stems: %s" % (pid, " | ".join(out)))
 
 
+SUB_LIKE = {"sub", "air", "rumble"}
+
+
+def _harm_runs(p, notes):
+    """The harmony's stasis: bars whose pitch-class set (the pitched notes sounding for more than a beat of the bar) is the same as the bar before, in runs longer
+    than 2 bars. -> (number of such runs, the longest run in bars)."""
+    bpb = p.beats_per_bar
+    sets = []
+    for bar in range(p.bars):
+        a, b = bar * bpb, (bar + 1) * bpb
+        acc = {}
+        for s0, s1, m, pitched in notes:
+            if pitched and s0 < b and s1 > a:
+                acc[m % 12] = acc.get(m % 12, 0.0) + min(s1, b) - max(s0, a, s0)      # a pitch class counts once it has sounded for a beat in the bar (short notes add up)
+        sets.append(frozenset(pc for pc, d in acc.items() if d >= 1.0))
+    runs, cur, longest, n = 0, 1, 1, 0
+    for i in range(1, len(sets) + 1):
+        if i < len(sets) and sets[i] == sets[i - 1] and sets[i]:
+            cur += 1
+        else:
+            if cur > 2:
+                n += 1
+            longest = max(longest, cur)
+            cur = 1
+    return n, longest
+
+
+def stasis_scan(ids, brief=False):
+    """The 'single note for too long' scan (Luke, round 6), from the score data. For a stem or a combination of stems an EVENT is an onset of an
+    unpitched instrument (a drum, a cymbal, a bell tree) or an onset after which the set of sounding pitches differs from what it was (a new note, a chord change,
+    a melody note over a drone; a drone re-struck on the same pitches is no event). A STASIS is a gap between events longer than 4 s in explore music (beds,
+    regions, interiors, tension, aftermath) or 2 s in combat and boss music. Prints per piece and combination: the number of stretches and the longest."""
+    from compose import ALL
+    for pid in ids:
+        p = ALL[pid]()
+        spb = 60.0 / p.bpm
+        if p.role == "suite":
+            combos = [("bed", ["bed_low", "bed_mid", "bed_high"], 4.0), ("bed_low", ["bed_low"], 4.0), ("bed_mid", ["bed_mid"], 4.0), ("bed_high", ["bed_high"], 4.0),
+                      ("tension", ["tension"], 4.0), ("bed+tension", ["bed_low", "bed_mid", "bed_high", "tension"], 4.0), ("aftermath", ["aftermath"], 4.0),
+                      ("combat_lo", ["combat_lo"], 2.0), ("combat_hi", ["combat_hi"], 2.0), ("combat", ["combat_lo", "combat_hi"], 2.0)]
+        elif p.role == "boss":
+            combos = [("base", ["base"], 2.0), ("high", ["high"], 2.0), ("base+high", ["base", "high"], 2.0)]
+        else:
+            combos = [("all", list(p.stems), 4.0)]
+        out = []
+        for cname, stems, thr in combos:
+            ons = []          # (beat, pitched?, midi)
+            notes = []
+            for tr in p.tracks:
+                if tr.stem not in stems or tr.instrument in SUB_LIKE:
+                    continue
+                pitched = tr.instrument not in UNPITCHED
+                for n in tr.notes:
+                    if n[3] < 28:
+                        continue
+                    m = n[2] + (12 if (n[4] or tr.art).partition("+")[0] == "harm" else 0)
+                    notes.append((n[0], n[0] + n[1], m, pitched))
+            if not notes:
+                continue
+            notes.sort()
+            events = [0.0]
+            prev = None
+            for b0, b1, m, pitched in notes:
+                if not pitched:
+                    events.append(b0)
+                    continue
+                state = frozenset(x[2] for x in notes if x[3] and x[0] <= b0 + 1e-6 < x[1] - 0.05)
+                if state != prev:
+                    events.append(b0)
+                    prev = state
+            events.append(p.beats)
+            events = sorted(set(events))
+            gaps = [(events[i + 1] - events[i]) * spb for i in range(len(events) - 1)]
+            bad = [g for g in gaps if g > thr]
+            hs = _harm_runs(p, notes)
+            out.append("%s %d/%.0fs H%d/%.0fs" % (cname, len(bad), max(gaps), hs[0], hs[1] * p.bar_sec))
+        print("%-22s %s" % (pid, " | ".join(out)))
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("args", nargs="*")
@@ -301,6 +380,7 @@ def main():
     ap.add_argument("--ladder", action="store_true")
     ap.add_argument("--mud", action="store_true")
     ap.add_argument("--clash", action="store_true")
+    ap.add_argument("--stasis", action="store_true")
     a = ap.parse_args()
     root = os.path.join(HERE, "..", "..", "art", "audio", "music")
     if a.args and os.path.isdir(a.args[0]) and os.path.exists(os.path.join(a.args[0], "piece.json")):
@@ -312,6 +392,9 @@ def main():
             ids = a.args
         ids = ids or sorted(x for x in os.listdir(root) if os.path.exists(os.path.join(root, x, "piece.json")))
         dirs = [os.path.join(root, i) for i in ids]
+    if a.stasis:
+        stasis_scan([os.path.basename(d.rstrip("/")) for d in dirs])
+        return
     if a.clash:
         clash_report([os.path.basename(d.rstrip("/")) for d in dirs])
         return
