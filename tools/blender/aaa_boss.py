@@ -379,7 +379,35 @@ def cull_legs(ctx):
 
     def keep(Pp):
         return (Pp[:, 2] < z0) | (Pp[:, 2] > z1)
-    B.cull_hidden(bpy.data.objects["G_Body"], [bpy.data.objects["G_" + n] for n in spec.LEG_COVERS], reach=1.2, keep=keep)
+    gb = bpy.data.objects["G_Body"]
+    B.cull_hidden(gb, [bpy.data.objects["G_" + n] for n in spec.LEG_COVERS], reach=1.2, keep=keep)
+    # the scraps the cull leaves in the band (a few faces whose corners missed the robe): they floated beside the hem in
+    # Godot once the robe swung off them
+    import bmesh
+    bm = bmesh.new()
+    bm.from_mesh(gb.data)
+    seen, kill = set(), []
+    for f in bm.faces:
+        if f.index in seen:
+            continue
+        isl, stack = [f], [f]
+        seen.add(f.index)
+        while stack:
+            x = stack.pop()
+            for e in x.edges:
+                for y in e.link_faces:
+                    if y.index not in seen:
+                        seen.add(y.index)
+                        isl.append(y)
+                        stack.append(y)
+        zc = sum(g.calc_center_median().z for g in isl) / len(isl)
+        if len(isl) < 40 and z0 - 0.05 < zc < z1:
+            kill += isl
+    bmesh.ops.delete(bm, geom=kill, context="FACES")
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
+    bm.to_mesh(gb.data)
+    bm.free()
+    print("AAA_BOSS leg scraps dropped: %d faces" % len(kill))
 
 
 def stage_export(ctx):

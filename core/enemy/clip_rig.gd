@@ -336,11 +336,22 @@ func _spring_cloth() -> void:
 
 ## A boss's long skirt starts round the thighs: the shared rows' thigh capsules (sized for a man's kilt) held its chains'
 ## first joints inside them and shoved half the robe up into the body. Its chains meet only the shins and the ground.
+## (25 Nov) A boss's robe and bell sleeves were draped in Blender's cloth sim, flare and fall already in their rest: the
+## shared rows' gravity (2.2, 1.8) pulled each chain plumb, so a flared hem closed in round the feet (a stepping foot
+## stood outside it) and a bell sleeve slid off the forearm. Stiffer, lighter: the drape holds and still swings.
+const BOSS_DRAPE := {"Cloth_robe": [1.6, 0.8], "Cloth_sleeve": [1.4, 0.7]}     # stiffness, gravity
+
+
 func _boss_skirts() -> void:
 	if _springs == null:
 		return
 	for k in _springs.setting_count:
-		if not String(_springs.get_root_bone_name(k)).begins_with("Cloth_robe"):
+		var root := String(_springs.get_root_bone_name(k))
+		for fam: String in BOSS_DRAPE:
+			if root.begins_with(fam):
+				_springs.set_stiffness(k, BOSS_DRAPE[fam][0])
+				_springs.set_gravity(k, BOSS_DRAPE[fam][1])
+		if not root.begins_with("Cloth_robe"):
 			continue
 		var keep: Array[NodePath] = []
 		for i in _springs.get_collision_count(k):
