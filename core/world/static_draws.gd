@@ -248,6 +248,32 @@ func take(g: GeometryInstance3D, params: Dictionary) -> Draw:
 	return d
 
 
+## A flora batch built after the night's conversion (the stream, realm_stream.gd): drawn here at once and its node freed, as
+## convert_world would have done. `part` is the flat part (RealmFlora) whose holder takes it. False (the node stays) when it
+## is not fit, the part has no holder yet, or its materials carry instance uniforms (reading them waits on the renderer).
+static func take_late(part: Node, g: GeometryInstance3D) -> bool:
+	if part == null or g == null or not g.is_inside_tree() or _unfit(g) != "":
+		return false
+	var holder := instance_from_id(int(part.get_meta(&"late_draws", 0))) as StaticDraws      # (found once: the part has hundreds of chunks)
+	if holder == null:
+		for c in part.get_children():
+			if c is StaticDraws:
+				holder = c as StaticDraws
+				part.set_meta(&"late_draws", holder.get_instance_id())
+				break
+	if holder == null:
+		return false
+	for m in _materials(g):
+		if _has_inst(m):
+			return false
+	FadeGuard._fix(g)
+	var par := g.get_parent()
+	holder.take(g, {})
+	par.remove_child(g)
+	g.free()
+	return true
+
+
 ## What the pipeline sweep needs of each instance (pipeline_warm.gd `_consider_draw`).
 func sweep_records() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
