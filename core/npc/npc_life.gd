@@ -319,14 +319,6 @@ func turn_ready() -> bool:
 	return _tready
 
 
-func turn_settle() -> void:
-	_tquiet = maxf(_tquiet, 1.0)
-
-
-func turn_home() -> bool:
-	return maxf(absf(_tf[0]), absf(_tf[1])) < 0.02 and _tsw[0] < 0.0 and _tsw[1] < 0.0
-
-
 func turn_legs(rig: DwarfRig, yaw: float, dt: float) -> float:
 	if _ty == INF:
 		_ty = yaw
