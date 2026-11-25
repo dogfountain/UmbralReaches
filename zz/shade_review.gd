@@ -441,7 +441,9 @@ func _sample() -> void:
 	var local := shade.global_transform.affine_inverse() * sk.global_transform
 	(_log.get_or_add("Body", []) as Array).append([drawn.origin, dt])
 	var act := bool(shade._tree.get(&"parameters/act/active")) if shade._tree else false
-	_events.append("%d:%s%s m%.2f r%.2f" % [_frame, String(shade._shot.animation) if act else "-", "*" if shade._dying else "", shade._move, shade._reach])
+	var low := bool(shade._tree.get(&"parameters/flinch/active")) if shade._tree else false
+	var clip := String(shade._shot.animation) if act else (String(shade._low_shot.animation) if low else "-")
+	_events.append("%d:%s%s m%.2f r%.2f" % [_frame, clip, "*" if shade._dying else "", shade._move, shade._reach])
 	for nm: String in TRACK:
 		var bi := sk.find_bone(nm)
 		if bi < 0:

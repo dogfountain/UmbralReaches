@@ -55,7 +55,8 @@ var _rig: Dictionary = {}       ## the pooled model's parts (Shade._make_model)
 var _skel: Skeleton3D
 var _tree: AnimationTree
 var _shot: AnimationNodeAnimation
-var _oneshot: AnimationNodeOneShot
+var _oneshot: AnimationNodeOneShot      ## the final one-shots (take, unmake): terminal, they never cut each other
+var _low_shot: AnimationNodeAnimation   ## the lower layer's clip (emerge at birth, recoil): the finals fade in over it
 var _cloth: SpringBoneSimulator3D
 var _look: Look
 var _halo: Node3D
@@ -434,14 +435,27 @@ func _build_tree(ap: AnimationPlayer) -> void:
 	_oneshot = AnimationNodeOneShot.new()
 	_oneshot.fadein_curve = _ease_curve()
 	_oneshot.fadeout_curve = _oneshot.fadein_curve
+	# the birth and the flinch play on a layer of their own under the final one-shots: an unmake or a take that comes while
+	# one plays fades in over it (one shared one-shot cut the flinch off in a frame: a pop in the 60 Hz readout)
+	var flinch := AnimationNodeOneShot.new()
+	flinch.fadein_time = 0.25
+	flinch.fadeout_time = 0.4
+	flinch.fadein_curve = _oneshot.fadein_curve
+	flinch.fadeout_curve = _oneshot.fadein_curve
+	_low_shot = AnimationNodeAnimation.new()
+	_low_shot.animation = &"emerge"
+	bt.add_node(&"recoil", _low_shot)
 	bt.add_node(&"move", AnimationNodeBlend2.new())
 	bt.add_node(&"near", AnimationNodeBlend2.new())
+	bt.add_node(&"flinch", flinch)
 	bt.add_node(&"act", _oneshot)
 	bt.connect_node(&"move", 0, &"idle")
 	bt.connect_node(&"move", 1, &"chase")
 	bt.connect_node(&"near", 0, &"move")
 	bt.connect_node(&"near", 1, &"reach")
-	bt.connect_node(&"act", 0, &"near")
+	bt.connect_node(&"flinch", 0, &"near")
+	bt.connect_node(&"flinch", 1, &"recoil")
+	bt.connect_node(&"act", 0, &"flinch")
 	bt.connect_node(&"act", 1, &"shot")
 	bt.connect_node(&"output", 0, &"act")
 	_tree = AnimationTree.new()
@@ -490,7 +504,9 @@ func _arrive() -> void:
 	SpellFx.shell(global_position, 0.5, 6.0, Color(0.8, 0.3, 2.2), 0.6)
 	Vfx.burst(global_position, Color(0.01, 0.0, 0.03, 0.9), {"count": 60, "life": 1.6, "speed": Vector2(2.0, 6.0), "size": 1.1, "gravity": 0.0, "damping": 3.0, "additive": false, "turbulence": true})
 	EnemyAudio.say("shade", "alert", global_position, get_instance_id(), 2.0)       # reversed swell: it tears in
-	_play(&"emerge", 0.0, 0.6)
+	if _tree:                       # the birth on the lower layer (it fades in under the dissolve, out into the hover)
+		_low_shot.animation = &"emerge"
+		_tree.set(&"parameters/flinch/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
 	var tw := create_tween().set_parallel(true)
 	tw.tween_property(_body, "scale", Vector3.ONE, 1.2).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	tw.tween_method(_set_dissolve, 1.0, 0.0, 1.3).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
@@ -524,7 +540,9 @@ func _recoil(cooldown: float) -> void:
 	if _recoil_cd > 0.0 or _dying:
 		return
 	_recoil_cd = cooldown
-	_play(&"recoil", 0.25, 0.4)          # eased in and out: the flinch builds out of whatever it was doing
+	if _tree and not bool(_tree.get(&"parameters/flinch/active")):     # eased in and out on its own layer
+		_low_shot.animation = &"recoil"
+		_tree.set(&"parameters/flinch/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
 
 
 func _process(delta: float) -> void:
