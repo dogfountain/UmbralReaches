@@ -481,7 +481,9 @@ static func _reserve_floor(space: PhysicsDirectSpaceState3D, id: String, camps: 
 	WorldLanes.register_terrace("poi_floor_" + fid, Vector2(best.x, best.z), r, best.y)
 
 
-## A glide perch facing whichever of 8 ways (round `pref`) falls farthest within 6 m; none under 5.5 m.
+## A glide perch facing whichever of 8 ways (round `pref`) falls farthest within PERCH_LOOK m; none under 5.5 m. (The Realm spread 1.5x
+## keeps its heights and stretches its slopes' run: the look is 6 m x 1.5.)
+const PERCH_LOOK := 9.0
 static func _perch_auto(host: Node3D, space: PhysicsDirectSpaceState3D, at: Vector3, pref: Vector3) -> void:
 	var best := Vector3.ZERO
 	var best_drop := 0.0
@@ -489,7 +491,7 @@ static func _perch_auto(host: Node3D, space: PhysicsDirectSpaceState3D, at: Vect
 	for i in 8:
 		var a := a0 + TAU * float(i) / 8.0
 		var f := Vector3(sin(a), 0, cos(a))
-		var g := RealmLayout.ground(space, at.x + f.x * 6.0, at.z + f.z * 6.0)
+		var g := RealmLayout.ground(space, at.x + f.x * PERCH_LOOK, at.z + f.z * PERCH_LOOK)
 		var drop := at.y - maxf(g, WATER)
 		if drop > best_drop + (0.4 if i > 0 else 0.0):
 			best_drop = drop

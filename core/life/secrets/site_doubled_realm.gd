@@ -304,8 +304,8 @@ static func _sluice(root: Node, host: Node3D, landing: Node3D) -> void:
 	var isle := Vector2.INF
 	var deepest := WATER - 0.05
 	for side: float in [1.0, -1.0]:
-		for d: float in [5.0, 6.5, 8.0, 9.5, 11.0]:
-			for f: float in [-1.0, 1.5, 4.0]:
+		for d: float in [5.0, 6.5, 8.0, 9.5, 11.0, 13.0, 15.5, 18.0, 22.0]:       # (the spread mere's open water lies further off the jetty)
+			for f: float in [-1.0, 1.5, 4.0, 7.0, 10.0]:
 				var q := j1 + Vector2(-fwd.y, fwd.x) * side * d + fwd * f
 				var g := Kit.low(sp, q, 1.6)
 				if g < deepest and WorldLanes.site_at(q, 2.0).is_empty() and not _camp_near(q, 9.0):

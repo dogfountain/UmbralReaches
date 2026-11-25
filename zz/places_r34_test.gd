@@ -206,7 +206,7 @@ func _static_checks() -> void:
 	check("r34 glide perches (%d)" % perches.size(), perches.size() >= 5)
 	for pc: Dictionary in perches:
 		var at: Vector3 = pc.at
-		var g := maxf(RealmLayout.ground(space, at.x + (pc.facing as Vector3).x * 6.0, at.z + (pc.facing as Vector3).z * 6.0), -0.9)
+		var g := maxf(RealmLayout.ground(space, at.x + (pc.facing as Vector3).x * 9.0, at.z + (pc.facing as Vector3).z * 9.0), -0.9)       # (the perch looks 9 m: 6 m x the spread)
 		check("perch at %s has a real drop (%.1f)" % [at.snapped(Vector3.ONE * 0.1), at.y - g], at.y - g > 5.0)
 	var drafts := Pois.anchors(get_tree(), Pois.GROUP_UPDRAFT).filter(func(d: Dictionary) -> bool: return (d.node as Node).get_parent().has_meta("r34"))
 	check("updrafts at the furnace and the pits (%d)" % drafts.size(), drafts.size() >= 3)

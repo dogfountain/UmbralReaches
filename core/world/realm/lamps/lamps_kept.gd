@@ -154,8 +154,9 @@ static func _hide(parent: Node3D, root: Node, space: PhysicsDirectSpaceState3D, 
 # --- the Cinder Orchard: a window lit in the press-house ----------------------------------------------------
 
 static func _window(parent: Node3D, _root: Node, place: Callable) -> void:
-	# the press-house's west gable (the loft is behind it): mount on the nearest outer face from the west
-	var lamp: Lamp = place.call({"id": "press_window", "look": "window", "x": -140.0, "z": 132.0, "mode": "wall", "y": 4.1, "dir": Vector2(1, 0), "reach": 9.0, "kept": true})
+	# the press-house's west gable (the loft is behind it): mount on the nearest outer face from the west, 12 m out from the house
+	# (the house stands at RealmPoisDoubled's orchard_press, (-192, 181.5), since the spread)
+	var lamp: Lamp = place.call({"id": "press_window", "look": "window", "x": -204.0, "z": 182.5, "mode": "wall", "y": 4.1, "dir": Vector2(1, 0), "reach": 9.0, "kept": true})
 	if lamp == null:
 		return
 	kept += 1
