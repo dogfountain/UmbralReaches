@@ -436,37 +436,13 @@ func _plan_ambushes() -> void:
 				keep_off.append(Vector2((q as Vector3).x, (q as Vector3).z))
 	ambushes = AmbushSites.plan_stored(_space, keep_off, _ground_at, spot_ok)
 	for f: Dictionary in FIXED_AMBUSHES:
-		var c := _fixed_spot(f)
+		var c := AmbushSites.fixed_spot(f, _ground_at, spot_ok)
 		var g := _ground_at(Vector3(c.x, 0, c.y), 90.0)
 		if g == Vector3.INF:
 			push_warning("Encounters: no ground for the fixed ambush on %s" % f.path)
 			continue
 		ambushes = ambushes.filter(func(s: Dictionary) -> bool: return Vector2(s.at.x, s.at.z).distance_to(c) > 30.0)
 		ambushes.append({"at": g, "dir": f.dir, "cd": 0.0, "path": String(f.path), "why": String(f.get("why", "causeway"))})
-
-
-## Where a laid ambush stands: its own point, or (when the land round it gives the risers fewer than three fair spots, as a
-## causeway through water does after the Realm's spread) the point within 30 m on its way with the most.
-func _fixed_spot(f: Dictionary) -> Vector2:
-	var c: Vector2 = f.at
-	var dir: Vector2 = f.dir
-	var best := c
-	var best_n := -1
-	for dx in range(-30, 31, 6):
-		for dz in range(-30, 31, 6):
-			var q := c + Vector2(float(dx), float(dz))
-			if RealmLayout.path_dist(q) > 6.0:
-				continue
-			var g := _ground_at(Vector3(q.x, 0, q.y), 90.0)
-			if g == Vector3.INF:
-				continue
-			var n := AmbushSites.rise_spots(g, dir, _ground_at, spot_ok).size()
-			if n > best_n:
-				best_n = n
-				best = q
-		if best_n >= 6:
-			break
-	return best
 
 
 func n_at(n: String) -> Vector2:
