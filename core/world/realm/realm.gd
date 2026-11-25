@@ -96,7 +96,7 @@ static func reset_registries() -> void:
 ## rebuild should not inherit the last night's. Dropped with the night (world/main.gd _exit_tree);
 ## rebuilt on next use (GenCache makes that fast).
 const _STATIC_CACHES := {
-	"res://core/world/mage_statue.gd": ["_figure", "_pedestal", "_runes", "_mats"],
+	"res://core/world/props_w2/w2_models.gd": ["_mats", "_scenes"],
 	"res://core/world/gothic.gd": ["_gobo"],
 	"res://core/world/realm/realm_assets.gd": ["_mats", "_meshes"],
 	"res://core/world/realm/rock_kit.gd": ["_meshes", "_mats", "_shapes", "_lib", "_hull_of", "_fam_of", "_fades"],

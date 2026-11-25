@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://dy6iy4prj1vxb"
-path="res://.godot/imported/summit_mage.glb-e6314d412220bd6559597c5854ec2c41.scn"
+uid="uid://u88wiv6nwcpa"
+path="res://.godot/imported/summit_mage.glb-672bb84292532f50b21ef39f7700ef91.scn"
 
 [deps]
 
-source_file="res://art/models/summit_mage.glb"
-dest_files=["res://.godot/imported/summit_mage.glb-e6314d412220bd6559597c5854ec2c41.scn"]
+source_file="res://art/models/props_w2/summit_mage.glb"
+dest_files=["res://.godot/imported/summit_mage.glb-672bb84292532f50b21ef39f7700ef91.scn"]
 
 [params]
 
@@ -24,7 +24,7 @@ nodes/import_as_skeleton_bones=false
 nodes/use_name_suffixes=true
 nodes/use_node_type_suffixes=true
 meshes/ensure_tangents=true
-meshes/generate_lods=true
+meshes/generate_lods=false
 meshes/create_shadow_meshes=true
 meshes/light_baking=1
 meshes/lightmap_texel_size=0.2

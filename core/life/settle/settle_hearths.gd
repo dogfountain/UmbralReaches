@@ -77,7 +77,7 @@ func _hearthward_smoke() -> void:
 		var host := n.get_parent()
 		var lights: Array = []
 		for c: Node in host.get_children():
-			if c is Light3D and String(c.name).begins_with("WindowTrail_"):
+			if c is Light3D and (String(c.name).begins_with("WindowTrail_") or String(c.name).begins_with("WinTrail_")):
 				lights.append(c)
 		em.visibility_range_end = SMOKE_END
 		_houses.append({"key": "", "em": em, "lights": lights})

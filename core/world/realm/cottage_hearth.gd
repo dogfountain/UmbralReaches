@@ -1,68 +1,14 @@
 extends RefCounted
-## A cottage's fireplace and its lime-washed lining (no class_name: preload by path). Built for the West
-## Marches' gabled houses (realm_pois_west_marches.gd), all in the house's local frame (+z the front, `b` its yaw):
-##  - surround(): the chimney breast on the back wall with a lintel, piers, a hearth slab and a mantel, and the
-##    plaster that lines the inside of the walls (a warm neutral, so firelight reads amber, not terracotta);
+## A cottage's fire (no class_name: preload by path), for the West Marches' houses (realm_pois_west_marches.gd), in the
+## house's local frame (+z the front, `b` its yaw). The chimney breast, its firebox and the plaster lining are the house's
+## model now (tools/blender/props_w2/weirford_houses.py hearth(): the same sizes, FLOOR / OPEN_W / OPEN_H / PIER below):
 ##  - fire(): logs on iron dogs, a bed of coals, crossed flame cards (the brazier's shader), a few rising
 ##    embers and the room's fire light.
 
-const FLOOR := 0.66                 ## top of the floor slab (_house)
+const FLOOR := 0.66                 ## top of the floor slab (the house model's floor)
 const OPEN_W := 1.0                 ## the firebox opening
 const OPEN_H := 0.95
 const PIER := 0.65
-
-## The lime-wash: warm, rough, faintly mottled. The caller registers it in OssKit._mats.
-static func plaster() -> StandardMaterial3D:
-	var n := FastNoiseLite.new()
-	n.seed = 37
-	n.frequency = 0.05
-	n.fractal_octaves = 3
-	var img := n.get_image(256, 256, false, false, true)
-	img.convert(Image.FORMAT_RGB8)
-	img.adjust_bcs(1.0, 0.1, 1.0)             # a faint mottle, not a marbling
-	img.adjust_bcs(1.5, 1.0, 1.0)
-	img.generate_mipmaps()
-	var m := StandardMaterial3D.new()
-	m.albedo_color = Color(0.6, 0.56, 0.5)
-	m.albedo_texture = ImageTexture.create_from_image(img)
-	m.roughness = 0.95
-	m.uv1_triplanar = true
-	m.uv1_world_triplanar = true
-	m.uv1_scale = Vector3.ONE * 0.8
-	return m
-
-
-## Chimney breast with its firebox, plus the plaster lining. `cx` is the chimney's x in the house frame.
-static func surround(k: OssKit, base: Vector3, b: Basis, w: float, d: float, h: float, t: float, dw: float, cx: float, dh := 2.4) -> void:
-	var zb := -d * 0.5 + t + 0.35                 # breast centre: flush with the back wall's inner face
-	var top := h + 0.2
-	var hi := top - FLOOR
-	var pier_x := OPEN_W * 0.5 + PIER * 0.5
-	for sx: float in [-1.0, 1.0]:
-		k.box("stone", base + b * Vector3(cx + sx * pier_x, FLOOR + OPEN_H * 0.5, zb), Vector3(PIER, OPEN_H, 0.7), b, true, 0.9)
-	k.box("stone", base + b * Vector3(cx, FLOOR + OPEN_H + (hi - OPEN_H) * 0.5, zb), Vector3(OPEN_W + PIER * 2.0, hi - OPEN_H, 0.7), b, true, 0.9)
-	k.box("stone", base + b * Vector3(cx, FLOOR + OPEN_H + 0.05, zb + 0.4), Vector3(OPEN_W + PIER * 2.0 + 0.3, 0.12, 0.2), b, false, 0.82)      # the lintel's lip
-	k.box("stone", base + b * Vector3(cx, FLOOR + 1.3, zb + 0.5), Vector3(OPEN_W + PIER * 2.0 + 0.5, 0.09, 0.4), b, false, 0.85)      # mantel
-	k.box("stone", base + b * Vector3(cx, FLOOR + 0.045, zb + 0.55), Vector3(OPEN_W + PIER * 2.0 + 0.3, 0.09, 1.1), b, false, 0.8)    # hearth slab
-	k.box("dark", base + b * Vector3(cx, FLOOR + OPEN_H * 0.5, -d * 0.5 + t + 0.03), Vector3(OPEN_W, OPEN_H, 0.05), b, false, 0.2)    # soot on the back
-	k.box("dark", base + b * Vector3(cx, FLOOR + 0.1, zb), Vector3(OPEN_W, 0.02, 0.66), b, false, 0.15)                                   # ash floor
-	# the plaster lining, 3 cm proud of each inner face
-	var y0 := 0.9
-	var wh := h - y0
-	var ym := y0 + wh * 0.5
-	var p := "r37_plaster"
-	var e := 0.016
-	k.box(p, base + b * Vector3(0, ym, -d * 0.5 + t + e), Vector3(w - t * 2.0, wh, 0.03), b, false, 1.0)
-	for sx: float in [-1.0, 1.0]:
-		k.box(p, base + b * Vector3(sx * (w * 0.5 - t - e), ym, 0), Vector3(0.03, wh, d - t * 2.0), b, false, 1.0)
-		var seg := (w - dw) * 0.5 - t
-		if seg > 0.2:
-			k.box(p, base + b * Vector3(sx * (dw * 0.5 + seg * 0.5 + t * 0.5), ym, d * 0.5 - t - e), Vector3(seg, wh, 0.03), b, false, 1.0)
-		for j in 4:                                       # the stepped gable inside
-			var hw := (d - 0.6) * (1.0 - float(j) / 4.2)
-			k.box(p, base + b * Vector3(sx * (w * 0.5 - t - e), h + 0.3 + 0.5 * float(j), 0), Vector3(0.03, 0.5, hw), b, false, 1.0)
-	k.box(p, base + b * Vector3(0, dh + (h - dh) * 0.5 + 0.1, d * 0.5 - t - e), Vector3(dw + 0.3, h - dh, 0.03), b, false, 1.0)
-
 
 ## The fire itself. `host` owns every node; the fire sits in the breast's firebox. `s`: the house's scale about
 ## `base` (scale_pilot.gd): the firebox is that much bigger and further from the foot, and so is the fire.
