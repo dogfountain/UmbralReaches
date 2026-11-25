@@ -1,0 +1,455 @@
+#[compute]
+#version 450
+// The robe's cloth step on the GPU (core/anim/robe_sim.gd hosts it; round 10, Luke: the solver under 0.3 ms of CPU a frame).
+// One workgroup, one invocation per particle (COLS x ROWS); the particles live in shared memory for the frame's substeps.
+// Per-particle stages (predict, drive and leash, tethers, collision with the body's capsules, the ground) run on every
+// invocation at once; the constraints that join particles (edges, bends, clasps, the fronts' overlap) run colour by colour
+// (no two constraints of one colour share a free particle: a Gauss-Seidel order, as the CPU solver it replaces), with a
+// barrier between colours. Writes the particles as drawn this frame (between the last two steps, in the skeleton's space)
+// into the image the cloth shaders read as robe_tex (core/anim/robe_sim.gdshaderinc). No readback.
+// Every tunable is the host's (robe_sim.gd constants, sent in the frame buffer and the constraint header).
+
+#define COLS 24
+#define ROWS 12
+#define N 288
+#define MAXCOL 24
+#define MAXC 16
+
+layout(local_size_x = N, local_size_y = 1, local_size_z = 1) in;
+
+layout(set = 0, binding = 0, std430) restrict buffer State {
+	vec4 x[N];       // world, as last solved
+	vec4 xp[N];      // world, the substep before
+	vec4 lp[N];      // the hips' rest frame: before the last step and after it (drawn between)
+	vec4 lc[N];
+} st;
+
+layout(set = 0, binding = 1, std430) restrict readonly buffer Part {
+	vec4 rest[N];    // the garment as cut (skeleton space at rest)
+	vec4 prm[N];     // inverse mass, leash length, drive (1/s), the air's grip
+	vec4 prm2[N];    // the tether's length down the column
+} pt;
+
+layout(set = 0, binding = 2, std430) restrict readonly buffer Cons {
+	ivec4 c[];       // [0] colours: edge, bend; clasp offset, count. [1 + k] colour k: edges start, end; bends start, end.
+	                 // [1 + MAXCOL] closed rows, passes, final passes, first colliding row. Then the constraints.
+} cn;
+
+layout(set = 0, binding = 3, std430) restrict readonly buffer Frame {
+	vec4 f[];
+} fr;
+
+layout(set = 0, binding = 4, rgba32f) uniform restrict writeonly image2D img;
+
+// the frame buffer (vec4 index)
+#define F_HF 0          // 4 substeps' hips (mat4)
+#define F_RQ 16         // their turn (mat3 as 3 vec4)
+#define F_HC 28         // their centre
+#define F_CARRY 32      // the carried share of the frame's turn (quaternion)
+#define F_PIVOT 33      // xyz, w: substeps
+#define F_LIN 34        // xyz, w: mode (0 draw, 1 step, 2 reset)
+#define F_VEL 35        // the hips' velocity, w: step (s)
+#define F_WIND 36       // xyz, w: turbulence
+#define F_MISC 37       // damp, heavy, calm, time
+#define F_MISC2 38      // ground, draw fraction, debug flags, capsules
+#define F_H1I 39        // world to the hips' rest frame (mat4)
+#define F_DRAW 43       // the hips' rest frame to the skeleton's space as drawn (mat4)
+#define F_H1 47         // the hips' rest frame to the world (mat4)
+#define F_TUNE 51       // thick, mid thick, friction, wind gain | lift max, aero, compress, stretch limit | overlap, gravity
+#define F_CAP 54        // per capsule: a0 (w radius), b0 (w side), a1, b1
+
+shared vec3 X[N];
+shared float SW[N];
+shared vec3 CA[MAXC];
+shared vec3 CB[MAXC];
+shared vec3 CV[MAXC];
+shared float CR[MAXC];
+shared float CS[MAXC];
+
+#define SYNC memoryBarrierShared(); barrier()
+
+mat4 fmat(int o) {
+	return mat4(fr.f[o], fr.f[o + 1], fr.f[o + 2], fr.f[o + 3]);
+}
+
+vec3 qrot(vec4 q, vec3 v) {
+	vec3 t = 2.0 * cross(q.xyz, v);
+	return v + q.w * t + cross(q.xyz, t);
+}
+
+// Which way out of a capsule a point inside it goes (robe_sim.gd's rule, unchanged): straight out from the axis, unless that is
+// toward his middle (legs keep the skirt outside, arms and hands inside: side -1 turns the rule round); then round the limb.
+// The fronts' edge columns go over a leg, not round its side.
+vec3 outdir(vec3 x, vec3 d, float l, float r, vec3 ab, float side, bool front, vec3 hc) {
+	vec3 rad = vec3(x.x - hc.x, 0.0, x.z - hc.z) * side;
+	float rl = length(rad);
+	if (rl < 1e-5) {
+		return l > 1e-6 ? d / l : vec3(0.0, 1.0, 0.0);
+	}
+	rad /= rl;
+	vec3 n = l > 1e-6 ? d / l : rad;
+	float need = (front && side > 0.0) ? 0.3 : -0.15;
+	if (l > 0.3 * r && (dot(n, rad) > need || side < 0.0)) {
+		return n;
+	}
+	vec3 ax = dot(ab, ab) > 1e-10 ? normalize(ab) : vec3(0.0, 1.0, 0.0);
+	vec3 o = rad - ax * dot(rad, ax);
+	if (dot(o, o) < 1e-6) {
+		return n;
+	}
+	return normalize(o);
+}
+
+void main() {
+	int i = int(gl_LocalInvocationIndex);
+	int r = i / COLS;
+	int k = i % COLS;
+	ivec4 hd = cn.c[0];
+	ivec4 hx = cn.c[1 + MAXCOL];
+	int closed = hx.x;
+	int passes = hx.y;
+	int finals = hx.z;
+	int row0 = hx.w;
+	int ns = int(fr.f[F_PIVOT].w);
+	int mode = int(fr.f[F_LIN].w);
+	vec4 m2 = fr.f[F_MISC2];
+	int dbg = int(m2.z);
+	int ncap = int(m2.w);
+	vec4 rest = vec4(pt.rest[i].xyz, 1.0);
+
+	if (mode == 2) {                       // to the cut, on the hips as they are now (a teleport, a respawn, a stall)
+		vec3 p = (fmat(F_H1) * rest).xyz;
+		st.x[i] = vec4(p, 1.0);
+		st.xp[i] = vec4(p, 1.0);
+		st.lp[i] = rest;
+		st.lc[i] = rest;
+	} else if (mode == 1) {
+		vec4 t0 = fr.f[F_TUNE];
+		vec4 t1 = fr.f[F_TUNE + 1];
+		vec4 t2 = fr.f[F_TUNE + 2];
+		float THICK = t0.x;
+		float MID_THICK = t0.y;
+		float FRICTION = t0.z;
+		float WIND_GAIN = t0.w;
+		float LIFT_MAX = t1.x;
+		float AERO = t1.y;
+		float COMPRESS = t1.z;
+		float STRETCH_LIM = t1.w;
+		float OVERLAP_SEP = t2.x;
+		vec4 prm = pt.prm[i];
+		float w = prm.x;
+		float maxd = prm.y;
+		float tlen = pt.prm2[i].x;
+		vec4 misc = fr.f[F_MISC];
+		float damp = misc.x;
+		float heavy = misc.y;
+		float calm = misc.z;
+		float t = misc.w;
+		float ground = m2.x;
+		float h = fr.f[F_VEL].w;
+		vec3 vel_h = fr.f[F_VEL].xyz;
+		vec4 wind4 = fr.f[F_WIND];
+		vec3 wind = wind4.xyz;
+		float turb = wind4.w;
+		float wn = length(wind);
+		vec3 wdir = wn > 0.001 ? wind / wn : vec3(0.0);
+		vec3 side = vec3(-wdir.z, 0.0, wdir.x);
+		vec3 gacc = vec3(0.0, -t2.y, 0.0);
+		st.lp[i] = st.lc[i];
+		// the body's frame motion over this frame, a share carried (the rest the cloth answers by itself)
+		vec3 xi = st.x[i].xyz;
+		vec3 xpi = st.xp[i].xyz;
+		if (w > 0.0) {
+			vec3 pivot = fr.f[F_PIVOT].xyz;
+			vec4 cq = fr.f[F_CARRY];
+			vec3 lin = fr.f[F_LIN].xyz;
+			xi = pivot + qrot(cq, xi - pivot) + lin;
+			xpi = pivot + qrot(cq, xpi - pivot) + lin;
+		}
+		X[i] = xi;
+		SW[i] = w;
+		SYNC;
+		// each particle's normal from its neighbours along the row and down the column (the air; its sign does not matter)
+		int kl = k > 0 ? k - 1 : (r < closed ? COLS - 1 : k);
+		int kr = k < COLS - 1 ? k + 1 : (r < closed ? 0 : k);
+		int ru = r > 0 ? r - 1 : r;
+		int rd = r < ROWS - 1 ? r + 1 : r;
+		vec3 nrm = cross(X[r * COLS + kr] - X[r * COLS + kl], X[rd * COLS + k] - X[ru * COLS + k]);
+		float nl = length(nrm);
+		nrm = nl > 1e-6 ? nrm / nl : vec3(0.0);
+		bool front = k < 2 || k > COLS - 3;
+		SYNC;
+		for (int s = 0; s < ns; s++) {
+			float fs = float(s + 1) / float(ns);
+			float fs0 = float(s) / float(ns);
+			vec3 tg = (fmat(F_HF + s * 4) * rest).xyz;
+			mat3 rq = mat3(fr.f[F_RQ + s * 3].xyz, fr.f[F_RQ + s * 3 + 1].xyz, fr.f[F_RQ + s * 3 + 2].xyz);
+			vec3 hc = fr.f[F_HC + s].xyz;
+			t += h;
+			if (i < ncap) {                    // the colliders this substep, swept between the drawn frames
+				vec4 a0 = fr.f[F_CAP + i * 4];
+				vec4 b0 = fr.f[F_CAP + i * 4 + 1];
+				vec3 a1 = fr.f[F_CAP + i * 4 + 2].xyz;
+				vec3 b1 = fr.f[F_CAP + i * 4 + 3].xyz;
+				vec3 a = mix(a0.xyz, a1, fs);
+				CA[i] = a;
+				CB[i] = mix(b0.xyz, b1, fs);
+				CV[i] = a - mix(a0.xyz, a1, fs0);
+				CR[i] = a0.w;
+				CS[i] = b0.w;
+			}
+			// predict: gravity, the air on each panel's face (the wind's travelling gusts and flutter), the cloth's own damping;
+			// then the drive toward the cut and the leash (never further from it than its row allows)
+			if (w == 0.0) {
+				xpi = X[i];
+				X[i] = tg;
+			} else {
+				vec3 x = X[i];
+				vec3 v = (x - xpi) / h;
+				v = vel_h + (v - vel_h) * damp;
+				vec3 wv = vec3(0.0);
+				if (wn > 0.01) {
+					float ph = dot(x, wdir) * 4.2 - t * (2.0 + wn * 0.55);
+					float gust = 1.0 + 0.3 * sin(ph) + 0.18 * sin(ph * 2.3 + x.y * 5.0 + 1.3);
+					wv = wind * gust + side * (wn * turb * 0.9 * sin(ph * 1.7 + x.y * 9.0 + t * 11.0))
+						+ vec3(0.0, 1.0, 0.0) * (wn * turb * 0.45 * sin(ph * 2.9 - x.y * 7.0 + t * 15.0))
+						+ wdir * (wn * turb * 0.35 * sin(t * 13.0 + x.y * 11.0));
+				}
+				vec3 rel = wv * WIND_GAIN - v;
+				vec3 af = nrm * (dot(rel, nrm) * AERO * heavy * prm.w);
+				af.y = min(af.y, LIFT_MAX);
+				v += (gacc + af) * h;
+				xpi = x;
+				x = x + v * h;
+				x = mix(x, tg, 1.0 - exp(-prm.z * calm * h));
+				vec3 d = x - tg;
+				if (dot(d, d) > maxd * maxd) {
+					x = tg + normalize(d) * maxd;
+				}
+				X[i] = x;
+			}
+			SYNC;
+			for (int it = 0; it <= passes; it++) {
+				bool last = it == passes;      // (after the passes: the colliders once more, then the length's last word)
+				if (!last) {
+					// the edges at their cut length (hard; a compression pushed back softly)
+					for (int col = 0; col < hd.x; col++) {
+						ivec4 cr = cn.c[1 + col];
+						for (int e = cr.x + i; e < cr.y; e += N) {
+							ivec4 ed = cn.c[e];
+							float wa = SW[ed.x];
+							float wb = SW[ed.y];
+							vec3 d = X[ed.y] - X[ed.x];
+							float l = length(d);
+							if (l >= 1e-7) {
+								float c = l - intBitsToFloat(ed.z);
+								if (c < 0.0) {
+									c *= COMPRESS;
+								}
+								float sc = c / (l * (wa + wb));
+								if (wa > 0.0) {
+									X[ed.x] += d * (sc * wa);
+								}
+								if (wb > 0.0) {
+									X[ed.y] -= d * (sc * wb);
+								}
+							}
+						}
+						SYNC;
+					}
+					// the clasp: the fronts above the cut's opening held together softly (past their slack)
+					if (i < hd.w) {
+						ivec4 ca = cn.c[hd.z + i];
+						vec3 d = X[ca.y] - X[ca.x];
+						float l = length(d);
+						float lim = intBitsToFloat(ca.z);
+						if (l > lim) {
+							float wa = SW[ca.x];
+							float wb = SW[ca.y];
+							float sc = (l - lim) / (l * (wa + wb)) * intBitsToFloat(ca.w);
+							X[ca.x] += d * (sc * wa);
+							X[ca.y] -= d * (sc * wb);
+						}
+					}
+					SYNC;
+					// the fronts' overlap: the inner (right) front's three edge columns kept OVERLAP_SEP under the outer's (one
+					// invocation a row)
+					if (i < ROWS - closed) {
+						int rr = closed + i;
+						for (int j = COLS - 1; j >= COLS - 3; j--) {
+							int ij = rr * COLS + j;
+							vec3 xj = X[ij] - hc;          // (once per column, as the CPU solver did)
+							float aj = atan(xj.x, xj.z);
+							float rj = length(xj.xz);
+							for (int q = 0; q < 3; q++) {
+								int ik = rr * COLS + q;
+								vec3 xk = X[ik] - hc;
+								float da = atan(xk.x, xk.z) - aj;
+								da = da - 6.28318531 * floor((da + 3.14159265) / 6.28318531);
+								if (abs(da) > 0.2) {
+									continue;
+								}
+								float rk = length(xk.xz);
+								float over = rj - (rk - OVERLAP_SEP);
+								if (over <= 0.0) {
+									continue;
+								}
+								vec3 dj = vec3(xj.x, 0.0, xj.z) / max(rj, 1e-4);
+								vec3 dk = vec3(xk.x, 0.0, xk.z) / max(rk, 1e-4);
+								X[ij] -= dj * (over * 0.5 * SW[ij]);
+								X[ik] += dk * (over * 0.5 * SW[ik]);
+							}
+						}
+					}
+					SYNC;
+					// bend: the curvature along each row and down each column held toward the cut's, turned by the hips (first
+					// pass only)
+					if (it == 0 && (dbg & 2) == 0) {
+						for (int col = 0; col < hd.y; col++) {
+							ivec4 cr = cn.c[1 + col];
+							for (int e = cr.z + i * 2; e < cr.w; e += N * 2) {
+								ivec4 tb = cn.c[e];
+								ivec4 tk = cn.c[e + 1];
+								vec3 kk = vec3(intBitsToFloat(tk.x), intBitsToFloat(tk.y), intBitsToFloat(tk.z));
+								vec3 err = (X[tb.x] + X[tb.z] - X[tb.y] * 2.0 - rq * kk) * intBitsToFloat(tb.w);
+								if (SW[tb.x] > 0.0) {
+									X[tb.x] -= err * SW[tb.x];
+								}
+								if (SW[tb.z] > 0.0) {
+									X[tb.z] -= err * SW[tb.z];
+								}
+								if (SW[tb.y] > 0.0) {
+									X[tb.y] += err * (2.0 * SW[tb.y]);
+								}
+							}
+							SYNC;
+						}
+					}
+					if ((dbg & 4) == 0 && r >= 2) {   // tethers: no further from the waist than down its own column
+						vec3 a = X[COLS + k];
+						vec3 d = X[i] - a;
+						float l = length(d);
+						if (l > tlen) {
+							X[i] = a + d * (tlen / l);
+						}
+					}
+					SYNC;
+				}
+				if ((dbg & 1) == 0) {
+					// every free particle out of the body's capsules, with friction (a leg carries the cloth it touches)
+					if (w > 0.0 && r >= row0) {
+						for (int c = 0; c < ncap; c++) {
+							vec3 x = X[i];
+							vec3 a = CA[c];
+							vec3 ab = CB[c] - a;
+							float tt = clamp(dot(x - a, ab) / max(dot(ab, ab), 1e-9), 0.0, 1.0);
+							vec3 p = a + ab * tt;
+							vec3 d = x - p;
+							float l = length(d);
+							float rr = CR[c] + THICK;
+							if (l >= rr) {
+								continue;
+							}
+							vec3 n = outdir(x, d, l, rr, ab, CS[c], front, hc);
+							x = p + n * rr;
+							vec3 rel = (x - xpi) - CV[c];
+							x -= (rel - n * dot(rel, n)) * FRICTION;
+							X[i] = x;
+						}
+					}
+					SYNC;
+					// and every row's and column's edge midpoint (a knee between two particles meets the cloth)
+					for (int col = 0; col < hd.x; col++) {
+						ivec4 cr = cn.c[1 + col];
+						for (int e = cr.x + i; e < cr.y; e += N) {
+							ivec4 ed = cn.c[e];
+							if ((ed.w & 1) == 0) {
+								continue;
+							}
+							float wa = SW[ed.x];
+							float wb = SW[ed.y];
+							float ws = wa + wb;
+							bool fe = (ed.x % COLS) < 2 || (ed.x % COLS) > COLS - 3;
+							for (int c = 0; c < ncap; c++) {
+								vec3 m = (X[ed.x] + X[ed.y]) * 0.5;
+								vec3 a = CA[c];
+								vec3 ab = CB[c] - a;
+								float tt = clamp(dot(m - a, ab) / max(dot(ab, ab), 1e-9), 0.0, 1.0);
+								vec3 d = m - (a + ab * tt);
+								float l = length(d);
+								float rr = CR[c] + MID_THICK;
+								if (l >= rr) {
+									continue;
+								}
+								vec3 n = outdir(m, d, l, rr, ab, CS[c], fe, hc);
+								vec3 push = (a + ab * tt) + n * rr - m;
+								if (dot(push, push) > 0.0016) {     // at most 4 cm a pass: the next pass and substep finish it
+									push = normalize(push) * 0.04;
+								}
+								X[ed.x] += push * (2.0 * wa / ws);
+								X[ed.y] += push * (2.0 * wb / ws);
+							}
+						}
+						SYNC;
+					}
+					if (w > 0.0 && X[i].y < ground) {
+						X[i].y = ground;
+					}
+					SYNC;
+				}
+			}
+			// the leash once more: whatever pushed it, no particle ends a substep further from the cut than its row allows
+			if ((dbg & 16) == 0 && w > 0.0) {
+				vec3 d = X[i] - tg;
+				float md = maxd * 1.3;
+				if (dot(d, d) > md * md) {
+					X[i] = tg + normalize(d) * md;
+				}
+			}
+			SYNC;
+			// last, the length: no edge longer than its cut by more than STRETCH_LIM (where a leg asks more cloth than the cut
+			// has, the cloth keeps its length and the GPU push wraps the wool round the leg as drawn)
+			for (int fp = 0; fp < finals; fp++) {
+				for (int col = 0; col < hd.x; col++) {
+					ivec4 cr = cn.c[1 + col];
+					for (int e = cr.x + i; e < cr.y; e += N) {
+						ivec4 ed = cn.c[e];
+						vec3 d = X[ed.y] - X[ed.x];
+						float l = length(d);
+						float lim = intBitsToFloat(ed.z) * (1.0 + STRETCH_LIM);
+						if (l > lim) {
+							float wa = SW[ed.x];
+							float wb = SW[ed.y];
+							float sc = (l - lim) / (l * (wa + wb));
+							if (wa > 0.0) {
+								X[ed.x] += d * (sc * wa);
+							}
+							if (wb > 0.0) {
+								X[ed.y] -= d * (sc * wb);
+							}
+						}
+					}
+					SYNC;
+				}
+				if ((dbg & 4) == 0 && r >= 2) {
+					vec3 a = X[COLS + k];
+					vec3 d = X[i] - a;
+					float l = length(d);
+					if (l > tlen) {
+						X[i] = a + d * (tlen / l);
+					}
+				}
+				SYNC;
+			}
+		}
+		st.x[i] = vec4(X[i], 1.0);
+		st.xp[i] = vec4(xpi, 1.0);
+		st.lc[i] = fmat(F_H1I) * vec4(X[i], 1.0);
+	}
+	// the particles as drawn this frame: between the last two steps (the hips' frame), into the skeleton's space
+	float al = m2.y;
+	vec3 lp = st.lp[i].xyz;
+	vec3 lc = st.lc[i].xyz;
+	vec3 p = (fmat(F_DRAW) * vec4(mix(lp, lc, al), 1.0)).xyz;
+	imageStore(img, ivec2(k, r), vec4(p, 1.0));
+}

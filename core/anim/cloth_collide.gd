@@ -37,23 +37,24 @@ var updates := 0
 var max_resid := 0.0                    ## the deepest bit still inside after the soft push (a moving leg is met a few frames late)
 
 
+## A bone's rest position in the skeleton's space (zero when the bone is missing).
+static func _rest_at(sk: Skeleton3D, n: String) -> Vector3:
+	var i := sk.find_bone(n)
+	return sk.get_bone_global_rest(i).origin if i >= 0 else Vector3.ZERO
+
+
 ## Body capsules from the skeleton's rest pose: radii and lengths follow the limb lengths and the shoulder and hip widths.
 static func body_colliders(sk: Skeleton3D) -> Array:
 	var out: Array = []                # [bone name, radius, half length, offset along the bone]
-	var P := func(n: String) -> Vector3:
-		var i := sk.find_bone(n)
-		return sk.get_bone_global_rest(i).origin if i >= 0 else Vector3.ZERO
-	var L := func(n: String, child: String) -> float:
-		return (P.call(n) as Vector3).distance_to(P.call(child))
-	var hip_w: float = (P.call("LeftUpperLeg") as Vector3).distance_to(P.call("RightUpperLeg"))
-	var sh_w: float = (P.call("LeftUpperArm") as Vector3).distance_to(P.call("RightUpperArm"))
-	var ul: float = L.call("LeftUpperLeg", "LeftLowerLeg")
-	var ll: float = L.call("LeftLowerLeg", "LeftFoot")
-	var ua: float = L.call("LeftUpperArm", "LeftLowerArm")
-	var hips_len: float = L.call("Hips", "Spine")
-	var spine_len: float = L.call("Spine", "Chest")
-	var chest_len: float = L.call("Chest", "UpperChest")
-	var head_len: float = (P.call("Head") as Vector3).distance_to(P.call("Neck")) + 0.1
+	var hip_w: float = _rest_at(sk, "LeftUpperLeg").distance_to(_rest_at(sk, "RightUpperLeg"))
+	var sh_w: float = _rest_at(sk, "LeftUpperArm").distance_to(_rest_at(sk, "RightUpperArm"))
+	var ul: float = _rest_at(sk, "LeftUpperLeg").distance_to(_rest_at(sk, "LeftLowerLeg"))
+	var ll: float = _rest_at(sk, "LeftLowerLeg").distance_to(_rest_at(sk, "LeftFoot"))
+	var ua: float = _rest_at(sk, "LeftUpperArm").distance_to(_rest_at(sk, "LeftLowerArm"))
+	var hips_len: float = _rest_at(sk, "Hips").distance_to(_rest_at(sk, "Spine"))
+	var spine_len: float = _rest_at(sk, "Spine").distance_to(_rest_at(sk, "Chest"))
+	var chest_len: float = _rest_at(sk, "Chest").distance_to(_rest_at(sk, "UpperChest"))
+	var head_len: float = _rest_at(sk, "Head").distance_to(_rest_at(sk, "Neck")) + 0.1
 	out.append(["Hips", 0.62 * hip_w, 0.0, 0.5 * hips_len])
 	out.append(["Spine", 0.30 * sh_w, 0.5 * spine_len, 0.5 * spine_len])
 	out.append(["Chest", 0.36 * sh_w, 0.5 * chest_len, 0.5 * chest_len])

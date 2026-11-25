@@ -123,10 +123,10 @@ static func attach(sk: Skeleton3D, size := 1.0, lod: int = 0) -> SpringBoneSimul
 				break
 			bi = _next(sk, bi)
 		soft.append([names, float((chains[k][2] as Array)[3]) * 0.6 * size, want])
-	var cc: SkeletonModifier3D = ClothCollide.new()
+	var cc := ClothCollide.new()
 	cc.name = "ClothCollide"
 	sk.add_child(cc)                              # after the simulator: it runs after it
-	cc.call("setup", sk, ClothCollide.body_colliders(sk), soft)
+	cc.setup(sk, ClothCollide.body_colliders(sk), soft)
 	if robe_sim:
 		# the skirt as cloth (core/anim/robe_sim.gd): built once per skeleton, kept through level-of-detail switches (set_lod
 		# frees the springs' nodes, not this: its particles would snap back to the cut)
@@ -144,16 +144,16 @@ static func attach(sk: Skeleton3D, size := 1.0, lod: int = 0) -> SpringBoneSimul
 			else:
 				rs.free()
 	else:
-		var rc: SkeletonModifier3D = RobeCover.new()        # a long robe kept over the legs, after both (core/anim/robe_cover.gd)
-		if rc.call("setup", sk):
+		var rc := RobeCover.new()        # a long robe kept over the legs, after both (core/anim/robe_cover.gd)
+		if rc.setup(sk):
 			rc.name = "RobeCover"
 			sk.add_child(rc)
 		else:
 			rc.free()
 	# last: the body made solid to the cloth, per drawn vertex on the GPU (core/anim/cloth_body.gd; only where the model's owner
 	# gave it pushable materials: the wanderer's, core/player/wanderer_look.gd)
-	var body: SkeletonModifier3D = ClothBody.new()
-	if body.call("setup", sk):
+	var body := ClothBody.new()
+	if body.setup(sk):
 		body.name = "ClothBody"
 		sk.add_child(body)
 	else:

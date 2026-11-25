@@ -35,49 +35,51 @@ var cap_b := PackedVector4Array()
 ## The body's capsules as [bone name, end a, end b (rest, skeleton space), radius], fitted to `sk`'s body meshes (every skinned
 ## mesh under it that is not a garment named in the meta "cloth_push_pads"; `fit` false: the radii from the limbs' lengths, no
 ## mesh read: a robed foe spawning must not pay for it). Cached on the skeleton.
+## A bone's rest position in the skeleton's space (zero when the bone is missing).
+static func _rest_at(sk: Skeleton3D, n: String) -> Vector3:
+	var i := sk.find_bone(n)
+	return sk.get_bone_global_rest(i).origin if i >= 0 else Vector3.ZERO
+
+
 static func capsules(sk: Skeleton3D, fit := true) -> Array:
 	if sk.has_meta(&"cloth_body_caps"):
 		return sk.get_meta(&"cloth_body_caps")
-	var P := func(n: String) -> Vector3:
-		var i := sk.find_bone(n)
-		return sk.get_bone_global_rest(i).origin if i >= 0 else Vector3.ZERO
-	var has := func(n: String) -> bool: return sk.find_bone(n) >= 0
 	var defs: Array = []                 # [bone, a, b, fallback radius]
-	var ul: float = (P.call("LeftUpperLeg") as Vector3).distance_to(P.call("LeftLowerLeg"))
-	var hips: Vector3 = P.call("Hips")
-	var lh: Vector3 = P.call("LeftUpperLeg")
-	var rh: Vector3 = P.call("RightUpperLeg")
+	var ul: float = _rest_at(sk, "LeftUpperLeg").distance_to(_rest_at(sk, "LeftLowerLeg"))
+	var hips: Vector3 = _rest_at(sk, "Hips")
+	var lh: Vector3 = _rest_at(sk, "LeftUpperLeg")
+	var rh: Vector3 = _rest_at(sk, "RightUpperLeg")
 	var hy := lerpf(hips.y, lh.y, 0.5)
 	defs.append(["Hips", Vector3(lh.x * 0.55, hy, hips.z), Vector3(rh.x * 0.55, hy, hips.z), 0.12])
-	if has.call("Spine") and has.call("Chest"):
-		defs.append(["Spine", P.call("Spine"), P.call("Chest"), 0.12])
-	var la: Vector3 = P.call("LeftUpperArm")
-	var ra: Vector3 = P.call("RightUpperArm")
-	var cb := "UpperChest" if has.call("UpperChest") else "Chest"
-	var cy: float = lerpf((P.call("Chest") as Vector3).y, (P.call(cb) as Vector3).y, 0.5)
-	var cz: float = (P.call(cb) as Vector3).z
+	if sk.find_bone("Spine") >= 0 and sk.find_bone("Chest") >= 0:
+		defs.append(["Spine", _rest_at(sk, "Spine"), _rest_at(sk, "Chest"), 0.12])
+	var la: Vector3 = _rest_at(sk, "LeftUpperArm")
+	var ra: Vector3 = _rest_at(sk, "RightUpperArm")
+	var cb := "UpperChest" if sk.find_bone("UpperChest") >= 0 else "Chest"
+	var cy: float = lerpf(_rest_at(sk, "Chest").y, _rest_at(sk, cb).y, 0.5)
+	var cz: float = _rest_at(sk, cb).z
 	defs.append([cb, Vector3(la.x * 0.45, cy, cz), Vector3(ra.x * 0.45, cy, cz), 0.13])
-	if has.call("Neck") and has.call("Head"):
-		defs.append(["Neck", P.call("Neck"), P.call("Head"), 0.06])
-	if has.call("Head"):
-		var hd: Vector3 = P.call("Head")
+	if sk.find_bone("Neck") >= 0 and sk.find_bone("Head") >= 0:
+		defs.append(["Neck", _rest_at(sk, "Neck"), _rest_at(sk, "Head"), 0.06])
+	if sk.find_bone("Head") >= 0:
+		var hd: Vector3 = _rest_at(sk, "Head")
 		defs.append(["Head", hd + Vector3(0, 0.04, 0), hd + Vector3(0, 0.16, 0), 0.1])
 	for s in ["Left", "Right"]:
-		var kn: Vector3 = P.call(s + "LowerLeg")
-		var an: Vector3 = P.call(s + "Foot")
+		var kn: Vector3 = _rest_at(sk, s + "LowerLeg")
+		var an: Vector3 = _rest_at(sk, s + "Foot")
 		# the thigh from a third of the way down (round 9; 18% before): its round end at the joint stood out of the hip into the coat's waist, and over it the coat bulged
-		defs.append([s + "UpperLeg", (P.call(s + "UpperLeg") as Vector3).lerp(kn, 0.35), kn, 0.19 * ul])
+		defs.append([s + "UpperLeg", _rest_at(sk, s + "UpperLeg").lerp(kn, 0.35), kn, 0.19 * ul])
 		defs.append([s + "LowerLeg", kn, an, 0.15 * ul])
-		if has.call(s + "Toes"):
-			var ball: Vector3 = P.call(s + "Toes")
+		if sk.find_bone(s + "Toes") >= 0:
+			var ball: Vector3 = _rest_at(sk, s + "Toes")
 			var fwd := Vector3(ball.x - an.x, 0.0, ball.z - an.z).normalized()
 			# the heel: behind the ankle, low (refined by the fit below: the boot's hindmost point)
 			defs.append([s + "Foot", an + Vector3(0, -0.025, 0) - fwd * 0.03, ball + Vector3(0, 0.02, 0), 0.05])
 			defs.append([s + "Toes", ball + Vector3(0, 0.015, 0), ball + fwd * 0.07 + Vector3(0, 0.015, 0), 0.035])
-		defs.append([s + "UpperArm", P.call(s + "UpperArm"), P.call(s + "LowerArm"), 0.055])
-		defs.append([s + "LowerArm", P.call(s + "LowerArm"), P.call(s + "Hand"), 0.045])
-		var hand: Vector3 = P.call(s + "Hand")
-		var fa: Vector3 = (hand - (P.call(s + "LowerArm") as Vector3)).normalized()
+		defs.append([s + "UpperArm", _rest_at(sk, s + "UpperArm"), _rest_at(sk, s + "LowerArm"), 0.055])
+		defs.append([s + "LowerArm", _rest_at(sk, s + "LowerArm"), _rest_at(sk, s + "Hand"), 0.045])
+		var hand: Vector3 = _rest_at(sk, s + "Hand")
+		var fa: Vector3 = (hand - _rest_at(sk, s + "LowerArm")).normalized()
 		defs.append([s + "Hand", hand, hand + fa * 0.08, 0.04])
 	var out: Array = []
 	if fit:

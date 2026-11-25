@@ -11,7 +11,10 @@ extends Node3D
 ## failure too (exit 1; a watchdog after 200 s). Load by path.
 ## The robe (round 9): `--robe=2 --robe-vis=2` measures the coat as drawn (its skirt's stretch against the cut, vertices inside
 ## the body, the legs seen from behind and through the front opening); `--chains` runs round 8's robe chains for a before.
-## Run it under `--fixed-fps 60` headless: the measures cost tens of ms a frame and the clock must not run ahead of them.
+## Run it under `--fixed-fps 60`: the measures cost tens of ms a frame and the clock must not run ahead of them. The cloth steps
+## on the GPU (round 10): its measures need a window (tools/run_capture.sh); headless runs have round 8's robe chains. The
+## "WCR ROBE COST" line is the cloth's CPU a frame (main and render thread); take it with `--robe=100000`
+## (no readback stalls).
 
 const WClips := preload("res://core/player/wanderer_clips.gd")
 const ClothBody := preload("res://core/anim/cloth_body.gd")
@@ -77,8 +80,8 @@ var _rb_legs: Array = []          ## per leg garment: mesh record, side (0 left,
 var _rb := {}                     ## per segment: the numbers
 var _rb_tot := {}
 var _rb_k := 0
-var _rb_wait := 0
-var _rb_block := 0
+var _rb_main := 0               ## the cloth's CPU cost summed over the frames: the main thread's share, the render thread's
+var _rb_rt := 0
 var _rb_frames := 0
 var _rb_map := PackedVector3Array()   ## the coat's grid map (u, row, blend) per vertex
 var _rb_v := 0
@@ -525,9 +528,9 @@ func _physics_process(dt: float) -> void:
 func _process(_delta: float) -> void:
 	if rig == null or skel == null or _si < 0 or _si >= _segs.size():
 		return
-	if rig.wclips != null and rig.wclips.robe != null and _robe > 0:     # the cloth's main-thread cost each frame (its draw at sync)
-		_rb_wait += rig.wclips.robe.wait_us - rig.wclips.robe.block_us
-		_rb_block += rig.wclips.robe.block_us
+	if rig.wclips != null and rig.wclips.robe != null and _robe > 0:     # the cloth's CPU cost each frame (the step is the GPU's)
+		_rb_main += rig.wclips.robe.last_us
+		_rb_rt += rig.wclips.robe.rt_us
 		_rb_frames += 1
 	# this runs BEFORE the rig writes this frame's pose (process_priority -100): the bones still hold what was drawn last
 	# frame, foot IK and locks included, and the skeleton's place is the one stored then; times are the real clock's
@@ -1239,6 +1242,8 @@ const RB_CAMS := [["back", 0.0, 1.9, 3.6], ["back_l", 35.0, 1.9, 3.6], ["back_r"
 
 
 func _robe_setup() -> void:
+	if rig.wclips.robe != null:
+		rig.wclips.robe.readback = true          # (sync() reads the particles back on the frames sampled)
 	var mi := rig.wclips.model.find_child("G_Coat", true, false) as MeshInstance3D
 	if mi == null:
 		push_warning("WCR ROBE no G_Coat")
@@ -1393,7 +1398,7 @@ func _robe_sample() -> void:
 		return
 	var t0 := Time.get_ticks_usec()
 	if rig.wclips.robe != null:
-		rig.wclips.robe.sync()                    # (its step runs on a worker until the frame is drawn: collected now)
+		rig.wclips.robe.sync()                    # (its step runs on the GPU: the particles as drawn this frame read back)
 	var g: Array[Transform3D] = []
 	g.resize(skel.get_bone_count())
 	for i in skel.get_bone_count():
@@ -1507,9 +1512,9 @@ func _robe_sample() -> void:
 						gp[i].distance_to(gp[iu]), rs.grid_points(false)[i].distance_to(rs.grid_points(false)[iu])])
 		if gmax > float(rec.get("grid", 1.0)):
 			rec["grid"] = gmax
-			rec["grid_at"] = "%s t=%.2f internal %.3f" % [gat, _st, rs.dbg_stretch]
+			rec["grid_at"] = "%s t=%.2f" % [gat, _st]
 		rec["sim_us"] = maxi(rec["sim_us"], rs.last_us)
-		rec["solve_us"] = maxi(int(rec.get("solve_us", 0)), rs.solve_us)
+		rec["solve_us"] = maxi(int(rec.get("solve_us", 0)), rs.rt_us)
 		rec["main_sum"] = int(rec.get("main_sum", 0)) + rs.last_us
 		rec["main_n"] = int(rec.get("main_n", 0)) + 1
 		rec["wind"] = maxf(float(rec.get("wind", 0.0)), (rs.wind as Vector3).length())
@@ -1711,12 +1716,14 @@ func _robe_report() -> void:
 
 
 func _robe_total() -> void:
-	print("WCR ROBE COST main-thread draw at sync %.0f us a frame, blocked on the worker %.0f us a frame (%d frames)" % [float(_rb_wait) / maxi(_rb_frames, 1), float(_rb_block) / maxi(_rb_frames, 1), _rb_frames])
+	print("WCR ROBE COST main thread %.1f us a frame, render thread %.1f us a frame, CPU %.1f us a frame (%d frames)" % [float(_rb_main) / maxi(_rb_frames, 1),
+		float(_rb_rt) / maxi(_rb_frames, 1), float(_rb_main + _rb_rt) / maxi(_rb_frames, 1), _rb_frames])
+	_rb_main = 0
+	_rb_rt = 0
+	_rb_frames = 0
 	var t := _rb_tot
 	if not t.has("n"):
 		return
-	if rig.wclips.robe != null and rig.wclips.robe.dbg & 64:
-		print("WCR ROBE PROF us summed: normals %d candidates %d iterations %d final %d" % [rig.wclips.robe.prof[1], rig.wclips.robe.prof[2], rig.wclips.robe.prof[4], rig.wclips.robe.prof[5]])
 	print("WCR ROBE TOTAL %3d Hz %s samples %d | stretch max %+.1f%% (%s) worst p99.9 %+.1f%% (%s) >3%% %.2f%% >5%% %.2f%% | inside %d of %d (max %.1f mm) | back seen %d samples in %d of %d frames | front peek %.2f%%" % [
 		_rates[_pass], _wx if _wx != "" else "clear", t["n"], (t["max"] - 1.0) * 100.0, t["max_seg"], (t["p999"] - 1.0) * 100.0, t["p999_seg"],
 		100.0 * t["o3"] / maxf(t["edges"], 1), 100.0 * t["o5"] / maxf(t["edges"], 1), t["inside"], t["verts"], t["inside_max"] * 1000.0,
