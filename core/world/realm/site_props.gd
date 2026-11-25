@@ -19,7 +19,9 @@ const More := preload("res://core/world/realm/site_props_more.gd")
 const GLB := {"crate": ["crate", "crate_broken"], "barrel": ["barrel"], "firewood": ["firewood"], "bench": ["bench"],
 	"flag": ["lore_flag_a", "lore_flag_b"], "flag2": ["lore_flag2_a", "lore_flag2_b"], "rubble": ["lore_site_rubble_a", "lore_site_rubble_b"],
 	"rubble2": ["lore_site_rubble2_a", "lore_site_rubble2_b"], "trough": ["trough"], "cart": ["handcart"], "sack": ["sack", "sack_open"], "stall": ["market_stall_a"],
-	"stall2": ["market_stall_b"], "stall3": ["market_stall_c"], "cross": ["market_cross"], "saltheap": ["sig_saltheap"]}
+	"stall2": ["market_stall_b"], "stall3": ["market_stall_c"], "cross": ["market_cross"], "saltheap": ["sig_saltheap"],
+	"bucket": ["site_bucket_a", "site_bucket_b"], "log": ["site_log_a", "site_log_b"], "kindling": ["site_kindling_a", "site_kindling_b"],
+	"hay": ["site_hay_a", "site_hay_b"]}      # (easy models, 25 Nov: tools/blender/easy/site_clutter.py replaced the code-built bucket, log, kindling and hay)
 
 static var _meshes: Dictionary = {}
 static var _cloth: StandardMaterial3D
@@ -62,13 +64,9 @@ static func get_prop(key: String) -> Dictionary:
 		_meshes[key] = d
 		return d
 	match key:
-		"bucket": d = _wood(_bucket(), false)
-		"log": d = _wood(_log(), false)
-		"kindling": d = _wood(_kindling(), false)
 		"trestle": d = {"mesh": Market.trestle(wood(), cloth()), "mat": null, "shadow": true}
 		"goods": d = {"mesh": _goods(), "mat": null, "shadow": true}
 		"loadcart": d = {"mesh": Market.load_cart(_cart(), wood(), cloth()), "mat": null, "shadow": true}
-		"hay": d = {"mesh": _hay(), "mat": cloth(), "shadow": true}
 		"straw": d = {"mesh": _straw(), "mat": cloth(), "shadow": false}
 		"leaf": d = {"mesh": _leaves(), "mat": cloth(), "shadow": false}
 		"stone": d = {"mesh": RockKit.boulder(1, Vector3(0.55, 0.34, 0.48), "granite"), "mat": null, "shadow": false}
@@ -193,45 +191,12 @@ static func wood() -> Material:
 	return _wood_m
 
 
-static func _wood(m: ArrayMesh, shadow: bool) -> Dictionary:
-	return {"mesh": m, "mat": wood(), "shadow": shadow}
-
-
 static func _kit_mesh(k: OssKit) -> ArrayMesh:
 	var am := ArrayMesh.new()
 	for key: String in k._st:
 		var st: SurfaceTool = k._st[key]
 		st.commit(am)
 	return am
-
-
-static func _hay() -> ArrayMesh:
-	var cm := CreatureMesh.new(31)
-	cm.tube(PackedVector3Array([Vector3(-0.4, 0.28, 0), Vector3(0.0, 0.3, 0), Vector3(0.4, 0.28, 0)]), PackedFloat32Array([0.28, 0.3, 0.28]), 8, Color(0.5, 0.4, 0.22), 0.0, 0.1)
-	cm.tube(PackedVector3Array([Vector3(-0.34, 0.28, 0), Vector3(-0.3, 0.28, 0)]), PackedFloat32Array([0.305, 0.305]), 8, Color(0.4, 0.32, 0.2), 0.0, 0.0)
-	cm.tube(PackedVector3Array([Vector3(0.3, 0.28, 0), Vector3(0.34, 0.28, 0)]), PackedFloat32Array([0.305, 0.305]), 8, Color(0.4, 0.32, 0.2), 0.0, 0.0)
-	return cm.commit()
-
-
-static func _log() -> ArrayMesh:
-	var cm := CreatureMesh.new(43)
-	cm.tube(PackedVector3Array([Vector3(0, 0.15, -0.6), Vector3(0, 0.16, 0), Vector3(0, 0.15, 0.6)]), PackedFloat32Array([0.15, 0.17, 0.15]), 7, Color(0.5, 0.4, 0.3), 0.0, 0.1)
-	return cm.commit()
-
-
-static func _kindling() -> ArrayMesh:
-	var k := OssKit.new()
-	for i in 5:
-		var a := float(i) * 1.1
-		k.box("wood", Vector3(cos(a) * 0.05, 0.02 + 0.025 * (i % 3), sin(a) * 0.05), Vector3(0.45, 0.035, 0.035), Basis(Vector3.UP, a * 2.3), false, 0.8)
-	return _kit_mesh(k)
-
-
-static func _bucket() -> ArrayMesh:
-	var cm := CreatureMesh.new(47)
-	cm.tube(PackedVector3Array([Vector3(0, 0, 0), Vector3(0, 0.28, 0)]), PackedFloat32Array([0.15, 0.2]), 8, Color(0.62, 0.5, 0.38), 0.0, 0.0)
-	cm.tube(PackedVector3Array([Vector3(0, 0.13, 0), Vector3(0, 0.16, 0)]), PackedFloat32Array([0.185, 0.185]), 8, Color(0.3, 0.3, 0.32), 0.0, 0.0)
-	return cm.commit()
 
 
 static func _cart() -> ArrayMesh:
