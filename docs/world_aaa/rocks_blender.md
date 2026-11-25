@@ -140,12 +140,29 @@ caught and what changed:
 - Weather (studio): wet darkens and glosses, snow settles on the tops with a broken edge, ash greys them, frost rimes the
   edges.
 
-REALM_CAPTURES
+In the Realm (`zz/rock_shots.tscn`, windowed through `tools/run_capture.sh`):
+- The night builds with every family present: 220 rock meshes (boulders 71, slabs 58, stones 50, cliffs 25, basalt 14,
+  cairns 2), 17 materials, 220 hulls. The 747 border cliffs and spilled boulders are placed in 428 ms.
+- The rockfall across the Pilgrims' Road at the east gate reads as stratified ledges with spilled boulders. Snow settles on
+  the cliff tops and ledges.
+- The first pass showed the library rocks as near-black masses beside the grass: albedo gain 1.6 (see the shader).
+- Final stills (inspected at full size):
+  - The Thorn Henge's trilithon gate (two uprights and a lintel in lichen-patched granite) reads before the ring of
+    menhirs.
+  - The rift rim's basalt tor stands out as columns against the burn.
+  - Under snow, the east rockfall shows every bed's ledge and the spilled boulders. Wet darkens the face. Ash greys the
+    tops only subtly on this dark stone.
+  - The Downs' chalk stones sit pale in the turf.
+  - A face turned from the moon stays dark at night: that is the lighting, and its forms show under snow.
+- The review views aim at placed rocks found after the build: the border cliff nearest a way, a boulder before it, the
+  henge's tallest stone and a rift tor, each from a bearing with a clear line of sight. The review camera takes the view
+  back from a place's discovery cinematic.
 
 ## Still owed
 
 - The baked lichen channel (atlas_m A) is unused since the lichen went procedural; a rebake could carry something else
   there, such as a wetness-run map.
+- Ash cover is subtle on dark stone (grey 0.24): it could be lifted if the ash storms should read more on the rocks.
 - The chalk style has its first caller: the Southern Downs' scatter (realm_flora.gd). Downs standing stones can take it
   too.
 - The old `art/realm_cache/*` RockKit entries are stale (their generator changed): `zz/storage_cache.tscn -- --prune`
