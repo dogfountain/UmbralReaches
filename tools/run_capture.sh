@@ -37,4 +37,4 @@ done
 echo $$ > $LOCK/pid
 rm -f $ticket
 trap 'rm -rf $LOCK' EXIT
-GUARD_RSS_GB=${GUARD_RSS_GB:-8} "$(dirname $0)/blender/run_guarded.sh" "$@"
+GUARD_IS_CAPTURE=1 GUARD_RSS_GB=${GUARD_RSS_GB:-8} "$(dirname $0)/blender/run_guarded.sh" "$@"
