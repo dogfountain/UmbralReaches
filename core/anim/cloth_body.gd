@@ -14,12 +14,20 @@ extends SkeletonModifier3D
 const SOFT := 0.012                      ## m: the width of the smooth contact (no crease where a leg starts to press)
 const PCT := 0.9
 const DEEP := 0.3                        ## a vertex nearer a capsule axis than this share of its radius is left to the bones (a push there tears the cloth across the limb)
+const ROBE_WRAP := 0.025                 ## m the simulated skirt keeps further off a limb in the push (cloth_push.gdshaderinc)
+const THIGH_TOP := 0.08                  ## a raised thigh's capsule starts this far down it (round 11)
+const THIGH_RAISE := Vector2(0.55, 1.1)  ## rad from its rest direction (with the hips): at rest 35% down, fully raised THIGH_TOP
 const DEEP_FADE := Vector2(0.15, 0.45)   ## the push fades in over this share of the radius (a hard cut at DEEP tore the cloth between neighbours)
 
 var _bone := PackedInt32Array()          ## per capsule: the bone that carries it, both ends in that bone's rest frame, the radius
 var _la := PackedVector3Array()
 var _lb := PackedVector3Array()
 var _r := PackedFloat32Array()
+var _la_up := PackedVector3Array()       ## a thigh's capsule start from near the hip joint (round 11: used as the thigh rises, below)
+var _leg: Array[bool] = []               ## a leg's capsule (thigh, shin, boot, toes)
+var _up_dir := PackedVector3Array()      ## a thigh's direction at rest (skeleton space; zero for every other capsule)
+var _hips := -1
+var _hips_rest_inv := Quaternion.IDENTITY
 var _names: Array[StringName] = []
 var _hood := PackedInt32Array()          ## the hood tail's bones and their rest turns (their swing is limited here)
 var _hood_rest: Array[Quaternion] = []
@@ -273,6 +281,17 @@ func setup(sk: Skeleton3D) -> bool:
 		_la.append(inv * (c[1] as Vector3))
 		_lb.append(inv * (c[2] as Vector3))
 		_r.append(float(c[3]))
+		# a thigh raised forward (a sprint's knee at the hip) brings its top third out under the coat's belt rows, where the capsule
+		# started a third of the way down (its round top stood out of the hip at rest): it starts near the joint as the thigh rises
+		var up := String(c[0]).ends_with("UpperLeg")
+		var hip := sk.get_bone_global_rest(bi).origin
+		_la_up.append(inv * hip.lerp(c[2] as Vector3, THIGH_TOP) if up else inv * (c[1] as Vector3))
+		_up_dir.append(((c[2] as Vector3) - hip).normalized() if up else Vector3.ZERO)
+		var nm := String(c[0])
+		_leg.append(nm.ends_with("UpperLeg") or nm.ends_with("LowerLeg") or nm.ends_with("Foot") or nm.ends_with("Toes"))
+	_hips = sk.find_bone("Hips")
+	if _hips >= 0:
+		_hips_rest_inv = sk.get_bone_global_rest(_hips).basis.get_rotation_quaternion().inverse()
 	cap_a.resize(_bone.size())
 	cap_b.resize(_bone.size())
 	for i in sk.get_bone_count():
@@ -307,12 +326,19 @@ func _process_modification() -> void:
 			q = _hood_q[k].slerp(q, hood_max / step)
 			sk.set_bone_pose_rotation(b, q)
 		_hood_q[k] = q
+	var hq := Quaternion.IDENTITY
+	if _hips >= 0:
+		hq = sk.get_bone_global_pose(_hips).basis.get_rotation_quaternion() * _hips_rest_inv
 	for i in _bone.size():
 		var g := sk.get_bone_global_pose(_bone[i])
 		var a := g * _la[i]
 		var b := g * _lb[i]
+		if _up_dir[i] != Vector3.ZERO:
+			var raise := smoothstep(THIGH_RAISE.x, THIGH_RAISE.y, (hq * _up_dir[i]).angle_to((b - g.origin).normalized()))
+			if raise > 0.0:
+				a = a.lerp(g * _la_up[i], raise)
 		cap_a[i] = Vector4(a.x, a.y, a.z, _r[i])
-		cap_b[i] = Vector4(b.x, b.y, b.z, SOFT)
+		cap_b[i] = Vector4(b.x, b.y, b.z, -SOFT if _leg[i] else SOFT)       # (negative: a leg, cloth_push.gdshaderinc)
 	for m: ShaderMaterial in sk.get_meta(&"cloth_push_mats", []):
 		m.set_shader_parameter(&"cap_a", cap_a)
 		m.set_shader_parameter(&"cap_b", cap_b)
@@ -325,24 +351,37 @@ func cap_name(i: int) -> String:
 
 
 ## The shader's push (cloth_push.gdshaderinc) on the CPU: `p` (skeleton space) out of these capsules, for a garment `pad` thick.
-static func push(p: Vector3, pad: float, ca: PackedVector4Array, cb: PackedVector4Array) -> Vector3:
+static func push(p: Vector3, pad: float, ca: PackedVector4Array, cb: PackedVector4Array, nrm := Vector3.ZERO) -> Vector3:
+	var deep_out := nrm != Vector3.ZERO      # (the simulated skirt: deep inside a limb it leaves along its normal, as the shader)
 	for it in 3:
 		for i in ca.size():
 			var a := Vector3(ca[i].x, ca[i].y, ca[i].z)
 			var ab := Vector3(cb[i].x, cb[i].y, cb[i].z) - a
-			var r := ca[i].w + pad
-			var k := cb[i].w
+			var leg := deep_out and cb[i].w < 0.0     # (the coat's deep push and wrap: the legs only, as the shader)
+			var r := ca[i].w + pad + (ROBE_WRAP if leg else 0.0)
+			var k := absf(cb[i].w)
 			var t := clampf((p - a).dot(ab) / maxf(ab.length_squared(), 1e-8), 0.0, 1.0)
 			var c := a + ab * t
 			var d := p - c
 			var l := d.length()
 			if l >= r + k:
 				continue
-			var fade := smoothstep(DEEP_FADE.x * (r - pad), DEEP_FADE.y * (r - pad), l)     # (the shader's smooth fade deep inside)
-			if fade <= 0.0:
+			var fade := smoothstep(DEEP_FADE.x * ca[i].w, DEEP_FADE.y * ca[i].w, l)     # (the shader's smooth fade deep inside)
+			if fade <= 0.0 and not leg:
 				continue
 			var h := maxf(k - absf(l - r), 0.0) / k
-			p = c + d / l * lerpf(l, maxf(l, r) + h * h * k * 0.25, fade)
+			var dir := d / l if l > 1e-5 else nrm
+			var q := c + dir * lerpf(l, maxf(l, r) + h * h * k * 0.25, fade)
+			if leg and fade < 1.0:
+				var tn := 0.0                    # (marched along the normal out of the capsule, its side or its end, as the shader)
+				for j in 6:
+					var qq := p + nrm * tn
+					var dq := qq.distance_to(a + ab * clampf((qq - a).dot(ab) / maxf(ab.length_squared(), 1e-8), 0.0, 1.0))
+					if dq >= r:
+						break
+					tn += r - dq + 0.002
+				q = (p + nrm * tn).lerp(q, fade)
+			p = q
 	return p
 
 

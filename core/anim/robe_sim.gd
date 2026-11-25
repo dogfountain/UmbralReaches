@@ -13,8 +13,8 @@ extends SkeletonModifier3D
 ##     (core/anim/cloth_body.gd), swept between drawn frames, every particle and every row's and column's edge midpoint pushed
 ##     out of them each substep with friction (the legs carry the cloth, they never pass through it); not the staff (Luke, round
 ##     10: the narrower robe clears its carry);
-##   * the fronts: wrapped over each other (the inner right front kept OVERLAP_SEP under the outer left), clasped softly above
-##     the cut's opening;
+##   * the fronts: wrapped over each other (the inner right front kept OVERLAP_SEP under the outer left), sewn from the belt
+##     down to the knee (round 11), clasped loosely below it;
 ##   * forces: gravity, the body's motion as inertia (a share of the hips' frame motion carried, the rest felt: it swings on
 ##     stops, turns, pivots, landings), air drag on each panel's face (it trails a run), the weather's wind with travelling
 ##     gusts and a flutter that grows in a gale (the legs block it: they are colliders), the back hem heavier against the air,
@@ -64,6 +64,7 @@ const LIFT_MAX := 2.5                    ## m/s2: the most the air lifts a panel
 const AERO := 0.3                        ## 1/s: the air on a panel's face per m/s of wind across it
 const DRIVE := 2.6                       ## 1/s: back toward the garment as cut, at the hem (stronger up toward the waist)
 const DRIVE_TOP := 14.0
+const BACK_DRIVE := 2.0                  ## the back's hem driven this much harder (round 11: see _build_constraints)
 const MAXD_HEM := 0.9                    ## m: the most a hem particle may stray from the cut (the waist row: 0; a sprinting knee
                                          ## carries the front half a metre out)
 const INERTIA_LIN := 0.42                ## the share of the hips' frame motion the cloth feels (the rest it is carried by)
@@ -74,12 +75,15 @@ const COMPRESS := 0.9                    ## how much of a compression the edges 
 const THIGH_DROP := 0.35                 ## the thighs' colliders start this far down the thigh (their round top end stood out of
                                          ## the hips into the coat's waist, where the coat hangs from the belt anyway)
 const STRETCH_LIM := 0.005               ## the last pass clamps every edge to its cut length + this
-const CLASP := 0.35                      ## of a clasp's excess taken out a pass (soft: the colliders win)
-const CLASP_SLACK := 0.02                ## m: the clasp gives this much before it pulls
-const CLASP_LOW := 0.4                   ## down the cut's own opening: looser
-const CLASP_SLACK_LOW := 0.03
+const SEW_SLACK := 0.005                 ## m: the fronts are sewn from the belt down to the knee (round 11, Luke: "look at the front
+                                         ## legs": a soft clasp let them part over the thigh in a walk); they give this much there
+const CLASP_LOW := 0.4                   ## below the knee a clasp only: of its excess taken out a pass (soft: the colliders win)
+const CLASP_SLACK_LOW := 0.03            ## m: and its give before it pulls
 const THIGH_ROW := 2                     ## rows above this (the two just under the belt) let a thigh raised to the hip pass under
                                          ## them; the GPU push (core/anim/cloth_push.gdshaderinc) lays the wool on it there
+const LEG_PAD := {"UpperLeg": 0.03}     ## m: the thighs' colliders grown for the skirt (round 11): ClothBody fits them to the trousers'
+                                         ## inner surface, and the knee's wrap stood out of them through the cloth (the shins grown too
+                                         ## took the back's cloth forward)
 const RESET_JUMP := 1.5                  ## m: the hips moving further than this in one drawn frame is a teleport
 const MAXCOL := 24                       ## (the shader's colour batches and colliders: robe_sim.glsl MAXCOL, MAXC)
 const MAXC := 16
@@ -113,11 +117,13 @@ var substeps_last := 0
 var last_us := 0                         ## the main thread's share of the last frame (gather, pack, queue)
 var rt_us := 0                           ## the render thread's share (upload the frame's buffer, record the dispatch)
 var reset_count := 0
-var dbg := 0                             ## (the review's switches: 1 no colliders, 2 no bending, 4 no tethers, 16 no final leash)
+var dbg := 0                             ## (the review's switches: 1 no colliders, 2 no bending, 4 no tethers, 16 no final leash,
+                                         ## 32 no overlap rule, 64 no clasps or seam)
 var model_x := PackedVector3Array()      ## the particles in the skeleton's (= the meshes') space as last read back (the review's twin)
 
 var _hips := -1
 var _hips_rest_inv := Transform3D.IDENTITY
+var _hips_rest_q := Quaternion.IDENTITY      ## (the inverse of the hips' rest turn)
 var _hrest_o := Vector3.ZERO
 var _n := 0
 var _rest := PackedVector3Array()        ## per particle: the garment as cut, skeleton space at rest
@@ -126,12 +132,14 @@ var _ea := PackedInt32Array()            ## the edges (rows, columns, both diago
 var _eb := PackedInt32Array()
 var _el := PackedFloat32Array()
 var _closed_rows := 0                    ## rows above the split's top: the seam between the last column and the first is sewn
-var _gap_top := 0.0                      ## m: where the cut's own opening starts (the fronts are clasped above it, softly)
+var _sew_y := 0.0                        ## m: the knee's height at rest: the fronts sewn above it, clasped below
 var _cap_bone := PackedInt32Array()      ## the colliders: bone, ends in the bone's rest frame, radius, side (1: a leg, the skirt
 var _cap_la := PackedVector3Array()      ## outside it; -1: an arm or a hand, the skirt inside it)
 var _cap_lb := PackedVector3Array()
 var _cap_r := PackedFloat32Array()
 var _cap_side := PackedFloat32Array()
+var _cap_up := PackedVector3Array()      ## a thigh's start near its hip joint (bone rest frame) and its rest direction (zero for the
+var _cap_dir := PackedVector3Array()     ## others): a raised thigh's collider reaches up to the joint (round 11, as ClothBody's)
 var _ca0 := PackedVector3Array()         ## their ends in the world, last stepped frame and this one
 var _cb0 := PackedVector3Array()
 var _ca1 := PackedVector3Array()
@@ -189,10 +197,11 @@ func setup(skel: Skeleton3D, coats: Array, mats: Array) -> bool:
 	if grid.is_empty():
 		return false
 	_hips_rest_inv = sk.get_bone_global_rest(_hips).affine_inverse()
+	_hips_rest_q = sk.get_bone_global_rest(_hips).basis.get_rotation_quaternion().inverse()
 	_hrest_o = sk.get_bone_global_rest(_hips).origin
 	_rest = grid["rest"]
 	_closed_rows = grid["closed"]
-	_gap_top = grid["gap_top"]
+	_sew_y = sk.get_bone_global_rest(sk.find_bone("LeftLowerLeg")).origin.y if sk.find_bone("LeftLowerLeg") >= 0 else 0.5
 	_n = _rest.size()
 	if _n != N:
 		return false
@@ -284,6 +293,9 @@ func _build_constraints() -> bool:
 			var p := _rest[i] - _hrest_o
 			var back := smoothstep(0.2, 0.85, -p.z / maxf(Vector2(p.x, p.z).length(), 0.01))
 			aero[i] = 1.0 / (1.0 + BACK_HEAVY * back * f * f)
+			# round 11: the closed front carries the skirt round with a stride (the leading knee takes the front out); the back's
+			# lower rows are driven back to the cut harder so the back hem stays over the trailing calf
+			drive[i] *= 1.0 + BACK_DRIVE * back * f
 	var emid := PackedInt32Array()          # 1: a row's or a column's edge clear of the belt rows (its midpoint meets the body)
 	var add := func(a: int, b: int) -> void:
 		if _w[a] == 0.0 and _w[b] == 0.0:
@@ -342,12 +354,13 @@ func _build_constraints() -> bool:
 		var a := r * COLS
 		var b := r * COLS + COLS - 1
 		if _w[a] + _w[b] > 0.0:
-			# above the cut's opening firmly; down the opening (the cut parts there) loosely
-			var low := _rest[a].y <= _gap_top
+			# sewn from the belt down to the knee (a hard joint: the length's last word keeps it too); clasped loosely below,
+			# where the coat opens over the shin and the boot at a full stride
+			var sewn := _rest[a].y > _sew_y
 			ca.append(a)
 			cb.append(b)
-			cl.append(_rest[a].distance_to(_rest[b]) + (CLASP_SLACK_LOW if low else CLASP_SLACK))
-			ck.append(CLASP_LOW if low else CLASP)
+			cl.append(_rest[a].distance_to(_rest[b]) + (SEW_SLACK if sewn else CLASP_SLACK_LOW))
+			ck.append(1.0 if sewn else CLASP_LOW)
 	var ecol := _colour([_ea, _eb])
 	var bcol := _colour([ta, tb, tc])
 	if ecol.is_empty() or bcol.is_empty():
@@ -458,13 +471,17 @@ func _build_colliders() -> void:
 			continue
 		var inv := sk.get_bone_global_rest(bi).affine_inverse()
 		var ca: Vector3 = c[1]
-		if String(c[0]).ends_with("UpperLeg"):
-			ca = ca.lerp(c[2] as Vector3, THIGH_DROP)
+		var up := String(c[0]).ends_with("UpperLeg")
+		var hip := sk.get_bone_global_rest(bi).origin
+		if up:
+			ca = ca.lerp(c[2] as Vector3, THIGH_DROP)          # (from ClothBody's start, itself a third of the way down)
+		_cap_up.append(inv * hip.lerp(c[2] as Vector3, ClothBody.THIGH_TOP) if up else Vector3.ZERO)
+		_cap_dir.append(((c[2] as Vector3) - hip).normalized() if up else Vector3.ZERO)
 		_cap_bone.append(bi)
 		_cap_side.append(-1.0 if String(c[0]).ends_with("Hand") or String(c[0]).ends_with("Arm") else 1.0)
 		_cap_la.append(inv * ca)
 		_cap_lb.append(inv * (c[2] as Vector3))
-		_cap_r.append(float(c[3]))
+		_cap_r.append(float(c[3]) + float(LEG_PAD.get(String(c[0]).trim_prefix("Left").trim_prefix("Right"), 0.0)))
 	var nc := _cap_bone.size()
 	_ca0.resize(nc)                       # (each by name: a packed array put in an Array is a copy)
 	_cb0.resize(nc)
@@ -504,10 +521,15 @@ func _process_modification() -> void:
 	var jump := hpose.origin.distance_to(_hp0)                           # (the hips themselves: h1's origin swings ~2 m in a roll)
 	_hp0 = hpose.origin
 	var nc := _cap_bone.size()
+	var hq := hpose.basis.get_rotation_quaternion() * _hips_rest_q
 	for c in nc:
 		var g := sx * sk.get_bone_global_pose(_cap_bone[c])          # (the ends are kept in the bone's own rest frame)
 		_ca1[c] = g * _cap_la[c]
 		_cb1[c] = g * _cap_lb[c]
+		if _cap_dir[c] != Vector3.ZERO:                             # a raised thigh: its collider reaches up toward the joint
+			var raise := smoothstep(ClothBody.THIGH_RAISE.x, ClothBody.THIGH_RAISE.y, (hq * _cap_dir[c]).angle_to((_cb1[c] - g.origin).normalized()))
+			if raise > 0.0:
+				_ca1[c] = _ca1[c].lerp(g * _cap_up[c], raise)
 	var gy := INF
 	for b in _foot_bones:
 		if b >= 0:

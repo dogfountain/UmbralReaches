@@ -969,3 +969,11 @@ without has_method), and robe_sim.gd is 810 lines with the solver in the shader.
   fronts, the fronts' edges torn-looking); the fronts part over the leading leg in a sprint and a running jump.
 - The dispatch's GPU time is not measured.
 - Not run (Luke runs one full suite after the merge): any zz test or --quick.
+
+## Round 11, stopped
+
+- Fixed: the front's shredding. The runtime no longer cuts out 51 real coat faces as "webs". The skirt is simulated closed (RobeGrid.SEWN), so the wrapped fronts ride one surface at their own depths and no longer slide apart, swap layers or tear on label splits.
+- Fixed: the chest. G_Tunic is trimmed under the coat in Blender (2,103 of 2,200 faces), so the layers are body < tunic < coat < mantle. The coat's hidden inner front is trimmed too (125 faces). From the review (walk_run, run_sprint, pivot, walk): front peek ~10% > 1-4%, coat inside the legs 0.3-0.7% > 0.01-0.02%, back-leg samples below round 10 in all four.
+- Fixed: the push reaches the belt, lifts a vertex deep in a leg out along the coat's normal, keeps the coat's layers apart, and a raised thigh's capsule reaches its hip. In the cloth: the thighs 3 cm larger, the back hem driven harder.
+- Owed: the raised knee's wrap still breaks through beside the skirt's front in early sprint frames (2 of 6 front frames). The fixes that covered it (every forward column over the knee, larger shins) took the back's cloth forward.
+- Owed: small green facing pieces beside the front trims (they show in the unsimulated mesh at rest too), dark specks in a walk, and skirt stretch past 3% up from ~20% to ~24-26%. No final full measure or sheet set was taken.

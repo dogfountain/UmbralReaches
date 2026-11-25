@@ -575,6 +575,96 @@ def fourth_pass(coat):
     fullness4(coat)
 
 
+# fifth pass (round 11, Luke: "Why is it going through the body? Chest."): the tunic sat outside the coat at the chest, the waist
+# and the sides (its quilt and ragged hem drawn over the coat's own closed front). The layers are body < tunic < coat < mantle:
+# wherever the coat is, the tunic is under it and never seen, so those faces go; what is left fills the coat's own gaps (the
+# collar under the mantle, the top of the front's opening).
+TRIM_ZB = 0.02             # m: the coat's cover binned by height...
+TRIM_AB = math.radians(6)  # ...and round him (a tunic face counts as covered when the coat has a vertex in its bin or a neighbour)
+
+
+def trim_tunic(tunic, coat):
+    if _done(tunic, "trim5"):
+        print("WA clothfix: %s already trimmed" % tunic.name)
+        return
+    cx, cy, _hz = _hips_xy_z()
+    key = lambda p: (int(p.z / TRIM_ZB), int((math.atan2(p.x - cx, -(p.y - cy)) + math.pi) / TRIM_AB))
+    cov = set()
+    mw = coat.matrix_world
+    for v in coat.data.vertices:
+        cov.add(key(mw @ v.co))
+    bm = bmesh.new()
+    bm.from_mesh(tunic.data)
+    mt = tunic.matrix_world
+    dead = []
+    for f in bm.faces:
+        k = key(mt @ f.calc_center_median())
+        if any((k[0] + dz, k[1] + da) in cov for dz in (-1, 0, 1) for da in (-1, 0, 1)):
+            dead.append(f)
+    n0 = len(bm.faces)
+    bmesh.ops.delete(bm, geom=dead, context="FACES_ONLY")
+    loose = [v for v in bm.verts if not v.link_faces]
+    bmesh.ops.delete(bm, geom=loose, context="VERTS")
+    bm.to_mesh(tunic.data)
+    bm.free()
+    tunic.data.update()
+    _mark(tunic, "trim5")
+    print("WA clothfix: %s trimmed under the coat: %d of %d faces removed" % (tunic.name, len(dead), n0))
+
+
+# and the coat's own under-layer at the front (round 11): where the fronts wrap over each other the inner front lies 4-5 cm under
+# the outer one, and its edge and facing came through it wherever the two layers bent differently (the green strip down the front).
+# The front is sewn closed in the simulation (core/anim/robe_grid.gd SEWN), so the inner front's overlapped strip is never seen: a
+# face goes only where the outer cloth covers every corner of it (its angle's bin and the bins above and below have cloth UNDER_GAP
+# further out; the first try took the deepest of any neighbouring bin and cut holes beside the front trims).
+UNDER_ANG = 0.7            # rad round from the front centre where under-layer faces are looked for
+UNDER_AB = math.radians(3)
+UNDER_GAP = 0.012          # m: covered when the outermost cloth of its bin and the bins above and below is this much further out
+
+
+def trim_under(coat):
+    if _done(coat, "under5"):
+        print("WA clothfix: %s under-layer already trimmed" % coat.name)
+        return
+    cx, cy, _hz = _hips_xy_z()
+    mw = coat.matrix_world
+    bm = bmesh.new()
+    bm.from_mesh(coat.data)
+    polar = lambda p: (math.atan2(p.x - cx, -(p.y - cy)), math.hypot(p.x - cx, p.y - cy))
+    key = lambda p, a: (int(p.z / TRIM_ZB), int((a + math.pi) / UNDER_AB))
+    outer = {}
+    for v in bm.verts:
+        p = mw @ v.co
+        a, r = polar(p)
+        if p.z < OPEN_Z + 0.04 and abs(a) < UNDER_ANG + 0.1:
+            k = key(p, a)
+            outer[k] = max(outer.get(k, 0.0), r)
+    dead = []
+    for f in bm.faces:
+        vs = [mw @ v.co for v in f.verts]
+        ok = True
+        for p in vs:
+            a, r = polar(p)
+            if p.z >= OPEN_Z or abs(a) >= UNDER_ANG:
+                ok = False
+                break
+            k = key(p, a)
+            if min(outer.get((k[0] + dz, k[1]), 0.0) for dz in (-1, 0, 1)) < r + UNDER_GAP:
+                ok = False
+                break
+        if ok:
+            dead.append(f)
+    n0 = len(bm.faces)
+    bmesh.ops.delete(bm, geom=dead, context="FACES_ONLY")
+    loose = [v for v in bm.verts if not v.link_faces]
+    bmesh.ops.delete(bm, geom=loose, context="VERTS")
+    bm.to_mesh(coat.data)
+    bm.free()
+    coat.data.update()
+    _mark(coat, "under5")
+    print("WA clothfix: %s under-layer at the front trimmed: %d of %d faces" % (coat.name, len(dead), n0))
+
+
 def run():
     coat = bpy.data.objects["G_Coat"]
     unweight_legs(coat)
@@ -587,6 +677,8 @@ def run():
     second_pass(coat, bpy.data.objects["G_Hood"], bpy.data.objects["G_Mantle"])
     third_pass(coat)
     fourth_pass(coat)
+    trim_tunic(bpy.data.objects["G_Tunic"], coat)
+    trim_under(coat)
     for name in ("G_Coat", "G_Mantle", "G_Hood"):
         uv2(bpy.data.objects[name])
     print("WA clothfix done")

@@ -109,9 +109,14 @@ float robe_flatten(float o, vec2 k0, vec2 k1) {
 	return g;
 }
 
-void robe_embed(inout vec3 v, inout vec3 n, inout vec3 tg, inout vec3 bn, vec4 c0, vec4 c1, vec4 c2, vec4 c3) {
+// Returns the drawn vertex's depth off the cloth's surface (m, + outside), and `sn` the surface's outward normal there (the
+// vertex's own normal off the skirt): the body's push keeps a vertex's layer and lifts it out of a leg along `sn` (round 11: where
+// the fronts overlap the outer front lies ~5 cm over the inner; pushed onto one surface over a thigh they z-fought). The surface
+// frame's third axis (du x drow) points in, toward him.
+float robe_embed(inout vec3 v, inout vec3 n, inout vec3 tg, inout vec3 bn, vec4 c0, vec4 c1, vec4 c2, vec4 c3, out vec3 sn) {
+	sn = n;
 	if (robe_on < 0.5 || robe_cols <= 0 || c0.z <= 0.0) {
-		return;
+		return 0.0;
 	}
 	vec3 s0;
 	vec3 s1;
@@ -135,14 +140,23 @@ void robe_embed(inout vec3 v, inout vec3 n, inout vec3 tg, inout vec3 bn, vec4 c
 	n = nn;
 	tg = nt;
 	bn = cross(nn, nt) * (c3.w < 0.0 ? -1.0 : 1.0);
+	sn = normalize(mix(sn, -f1[2], w));
+	return -o.z * w;
 }
 
-// how much of the body's push (cloth_push.gdshaderinc) a coat vertex takes: none at the belt (pinned to the hips), all of it from the
-// first row under it down (a thigh raised in a stride presses the coat out there: the simulation's colliders start lower);
-// every other garment all of it
+// how much of the body's push (cloth_push.gdshaderinc) a coat vertex takes: all of it from just above the belt down (round 11: a
+// sprint's thigh rises into the rows by the belt; the thighs' capsules now start low at rest and reach up only as a thigh rises),
+// fading out over the waist's blend band above; every other garment all of it
 float robe_push_weight(vec4 c0) {
 	if (robe_on < 0.5 || c0.z <= 0.0) {
 		return 1.0;
 	}
-	return smoothstep(0.9, 1.9, c0.y);
+	return smoothstep(-0.5, 0.3, c0.y);           // (round 11: the whole skirt and its blend band; from row 0.9 a raised thigh stood through)
+}
+
+
+// The coat (the simulated skirt and its skinned hips above the belt) leaves a leg along its own normal when deep inside it
+// (cloth_push.gdshaderinc deep_out).
+float robe_deep_out(vec4 c0) {
+	return robe_on > 0.5 ? 1.0 : 0.0;
 }

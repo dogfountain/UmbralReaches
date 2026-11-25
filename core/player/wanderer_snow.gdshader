@@ -25,8 +25,9 @@ float vnoise(vec3 p) {
 }
 
 void vertex() {
-	robe_embed(VERTEX, NORMAL, TANGENT, BINORMAL, CUSTOM0, CUSTOM1, CUSTOM2, CUSTOM3);   // the skirt where its simulation put it
-	cloth_push(VERTEX, NORMAL, TANGENT, BINORMAL, robe_push_weight(CUSTOM0));     // on the cloth exactly as it is drawn (pushed out of the body)
+	vec3 robe_out;
+	float robe_lay = robe_embed(VERTEX, NORMAL, TANGENT, BINORMAL, CUSTOM0, CUSTOM1, CUSTOM2, CUSTOM3, robe_out);   // the skirt where its simulation put it
+	cloth_push(VERTEX, NORMAL, TANGENT, BINORMAL, robe_push_weight(CUSTOM0), robe_deep_out(CUSTOM0), robe_lay, robe_out);     // on the cloth exactly as it is drawn (pushed out of the body)
 	VERTEX += NORMAL * 0.005;   // a hair outside the cloth it lies on (a coplanar pass fails the depth test)
 	wp = VERTEX;                // the model's own space: the patches ride the body, they do not swim as he walks or turns
 }

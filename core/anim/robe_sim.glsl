@@ -177,7 +177,11 @@ void main() {
 		vec3 nrm = cross(X[r * COLS + kr] - X[r * COLS + kl], X[rd * COLS + k] - X[ru * COLS + k]);
 		float nl = length(nrm);
 		nrm = nl > 1e-6 ? nrm / nl : vec3(0.0);
-		bool front = k < 2 || k > COLS - 3;
+		bool front = k < 2 || k > COLS - 3;        // (the front's columns go over a leg; widening this to the columns facing forward
+		                                           // covered a sprint's knee but took the back's cloth forward: round 11)
+		// the outer (left) front's overlapping columns keep the overlap's gap further off a limb than the inner front's (both rode
+		// the same capsule surface over a thigh and z-fought: the interleaved strips the front showed, round 11)
+		float outer = (k <= 2 && r >= closed) ? 1.0 : 0.0;
 		SYNC;
 		for (int s = 0; s < ns; s++) {
 			float fs = float(s + 1) / float(ns);
@@ -257,8 +261,8 @@ void main() {
 						}
 						SYNC;
 					}
-					// the clasp: the fronts above the cut's opening held together softly (past their slack)
-					if (i < hd.w) {
+					// the clasps: the fronts sewn down to the knee (full strength), held together softly below it (past a slack)
+					if (i < hd.w && (dbg & 64) == 0) {
 						ivec4 ca = cn.c[hd.z + i];
 						vec3 d = X[ca.y] - X[ca.x];
 						float l = length(d);
@@ -274,7 +278,7 @@ void main() {
 					SYNC;
 					// the fronts' overlap: the inner (right) front's three edge columns kept OVERLAP_SEP under the outer's (one
 					// invocation a row)
-					if (i < ROWS - closed) {
+					if (i < ROWS - closed && (dbg & 32) == 0) {
 						int rr = closed + i;
 						for (int j = COLS - 1; j >= COLS - 3; j--) {
 							int ij = rr * COLS + j;
@@ -346,7 +350,7 @@ void main() {
 							vec3 p = a + ab * tt;
 							vec3 d = x - p;
 							float l = length(d);
-							float rr = CR[c] + THICK;
+							float rr = CR[c] + THICK + outer * OVERLAP_SEP * step(0.0, CS[c]);
 							if (l >= rr) {
 								continue;
 							}
@@ -370,6 +374,7 @@ void main() {
 							float wb = SW[ed.y];
 							float ws = wa + wb;
 							bool fe = (ed.x % COLS) < 2 || (ed.x % COLS) > COLS - 3;
+							float eo = 0.5 * (float((ed.x % COLS) <= 2 && ed.x / COLS >= closed) + float((ed.y % COLS) <= 2 && ed.y / COLS >= closed));
 							for (int c = 0; c < ncap; c++) {
 								vec3 m = (X[ed.x] + X[ed.y]) * 0.5;
 								vec3 a = CA[c];
@@ -377,7 +382,7 @@ void main() {
 								float tt = clamp(dot(m - a, ab) / max(dot(ab, ab), 1e-9), 0.0, 1.0);
 								vec3 d = m - (a + ab * tt);
 								float l = length(d);
-								float rr = CR[c] + MID_THICK;
+								float rr = CR[c] + MID_THICK + eo * OVERLAP_SEP * step(0.0, CS[c]);
 								if (l >= rr) {
 									continue;
 								}
@@ -431,6 +436,23 @@ void main() {
 					}
 					SYNC;
 				}
+				// the sewn front (a clasp at full strength) keeps its seam in the last word too
+				if (i < hd.w && (dbg & 64) == 0) {
+					ivec4 ca = cn.c[hd.z + i];
+					if (intBitsToFloat(ca.w) >= 0.999) {
+						vec3 d = X[ca.y] - X[ca.x];
+						float l = length(d);
+						float lim = intBitsToFloat(ca.z);
+						if (l > lim) {
+							float wa = SW[ca.x];
+							float wb = SW[ca.y];
+							float sc = (l - lim) / (l * (wa + wb));
+							X[ca.x] += d * (sc * wa);
+							X[ca.y] -= d * (sc * wb);
+						}
+					}
+				}
+				SYNC;
 				if ((dbg & 4) == 0 && r >= 2) {
 					vec3 a = X[COLS + k];
 					vec3 d = X[i] - a;

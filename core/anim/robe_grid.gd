@@ -9,6 +9,13 @@ const COLS := 24                         ## particles round him
 const FREE_ROWS := 10                    ## free rows from below the waist to the hem
 const ROWS := FREE_ROWS + 2              ## + the ghost row above the waist and the waist row (both pinned to the hips)
 const BAND := 0.8                        ## the waist blend, in rows above the waist: skinned above, the grid below
+const SEWN := true                       ## round 11 (Luke: "The cloth doesn't work anymore, look at the front legs"): the skirt is one
+                                         ## closed cloth in the simulation, its columns evenly round him and the wrapped fronts riding
+                                         ## them by angle, each layer at its own depth (the outer front cannot pass under the inner).
+                                         ## Simulated as two free panels the fronts slid apart over a stride, swapped layers on a thigh
+                                         ## and tore where the coat's mesh still joins them (below the belt it is one piece down to
+                                         ## 0.33 m, its hem trims too): the shredded front. A stride lifts the closed front's hem.
+const SEED_ANG := 0.6                    ## rad: the fronts' labels are seeded this far round from the centre and further
 const GAP_TOP := 0.72                    ## m: the clasp holds the fronts firmly above this, loosely below (the overlap parts there)
 const OPEN_TOP := 0.88                   ## m: the coat's fronts are separate cloth below this (the mesh is open down its front; the
                                          ## round-8 cut only parts the edges below ~0.62, but a sprinting knee rises to 0.75 and a
@@ -70,7 +77,7 @@ static func _grid(skel: Skeleton3D, mi: MeshInstance3D) -> Dictionary:
 	# front by a race over the garment from both flanks (_side_labels), then each front's edge per 2 cm of height: the left's least
 	# angle, the right's most. They cross the centre where the fronts overlap; above the opening the columns sit evenly round.
 	const EB := 64
-	var split := minf(OPEN_TOP, top - 0.03)       # the fronts free of each other below this (see OPEN_TOP)
+	var split := -1.0 if SEWN else minf(OPEN_TOP, top - 0.03)     # the fronts free of each other below this (see OPEN_TOP, SEWN)
 	var label := _side_labels(v, mi.mesh.surface_get_arrays(0)[Mesh.ARRAY_INDEX], ang, split)
 	var e_l := PackedFloat32Array()
 	var e_r := PackedFloat32Array()
@@ -319,14 +326,16 @@ static func _embedded(mi: MeshInstance3D, g: Dictionary) -> ArrayMesh:
 	am.custom_aabb = bb.grow(0.6)
 	_embed_cache[key] = am
 	am.set_meta(&"robe_map", [c0, labels])
+	am.set_meta(&"robe_cut", [cut[3], cut[4], (cut[2] as PackedInt32Array).size(), cut[5]])     # (the review: faces dropped, split, copies)
 	return am
 
 
 ## Which front each vertex belongs to below `top` (1 the left, +x; 2 the right; 0 elsewhere). Away from the opening (more than
-## 0.3 rad round) by its side; near it by a breadth-first race over the garment welded by position (its seams split vertices),
-## from both flanks at once, confined to the front below `top`: each edge vertex is reached first from its own side (crossing to
-## the other front costs a face more), where the fronts overlap too. Round 6 had closed the split and round 8 opened it again
-## by moving the edges apart, which left long faces stretched across it: _cut_front drops those and splits the rest.
+## SEED_ANG round) by its side; near it by a breadth-first race over the garment welded by position (its seams split vertices),
+## from both flanks at once, confined to the front below `top`. The coat is cut open in Blender below its belt (round 10), so
+## below there each front is its own piece and the race keeps to it. Round 11: the seeds start well outside the wrapped edges (the
+## left front's edge strip is carried past the centre and was seeded as the right front), and no face is dropped any more (the
+## wrap stretches the edge strips: judged as webs over the opening, 51 of them were cut out, the holes the front showed).
 static func _side_labels(v: PackedVector3Array, ix: PackedInt32Array, ang: PackedFloat32Array, top: float) -> PackedByteArray:
 	var n := v.size()
 	var out := PackedByteArray()
@@ -343,10 +352,7 @@ static func _side_labels(v: PackedVector3Array, ix: PackedInt32Array, ang: Packe
 			weld[i] = i
 	var near := func(i: int) -> bool: return v[i].y < top and absf(ang[i]) < 0.7
 	var nb := {}
-	var lim := _web_edge(v, ix, ang, top)
 	for t in range(0, ix.size(), 3):
-		if _is_web(v, ix, ang, top, t, lim):
-			continue                         # (a face stretched over the opening joins nothing)
 		for e in 3:
 			var a := weld[ix[t + e]]
 			var b := weld[ix[t + (e + 1) % 3]]
@@ -362,7 +368,7 @@ static func _side_labels(v: PackedVector3Array, ix: PackedInt32Array, ang: Packe
 	lab.resize(n)
 	var q := PackedInt32Array()
 	for i in n:
-		if weld[i] == i and near.call(i) and absf(ang[i]) > 0.3:
+		if weld[i] == i and near.call(i) and absf(ang[i]) > SEED_ANG:
 			lab[i] = 1 if ang[i] > 0.0 else 2
 			q.append(i)
 	var qi := 0
@@ -383,36 +389,12 @@ static func _side_labels(v: PackedVector3Array, ix: PackedInt32Array, ang: Packe
 	return out
 
 
-## The edge length past which a face across the front's centre is a web over the opening: 2.5 times the garment's median edge
-## there (a level of detail's faces are larger), at least 3.5 cm.
-static func _web_edge(v: PackedVector3Array, ix: PackedInt32Array, ang: PackedFloat32Array, top: float) -> float:
-	var ls: Array = []
-	for t in range(0, ix.size(), 3):
-		var a := ix[t]
-		if v[a].y < top and absf(ang[a]) < 0.8:
-			ls.append(v[a].distance_to(v[ix[t + 1]]))
-	if ls.is_empty():
-		return 0.035
-	ls.sort()
-	return maxf(0.035, 2.5 * float(ls[ls.size() / 2]))
 
 
-static func _is_web(v: PackedVector3Array, ix: PackedInt32Array, ang: PackedFloat32Array, top: float, t: int, lim: float) -> bool:
-	var lo := 9.0
-	var hi := -9.0
-	var mx := 0.0
-	for e in 3:
-		var a := ix[t + e]
-		if v[a].y >= top or absf(ang[a]) > 0.9:
-			return false
-		lo = minf(lo, ang[a])
-		hi = maxf(hi, ang[a])
-		mx = maxf(mx, v[a].distance_to(v[ix[t + (e + 1) % 3]]))
-	return lo < 0.0 and hi > 0.0 and mx > lim
 
 
-## The coat's two fronts made free of each other below the belt: the web faces over the opening dropped, and a face whose
-## corners the race gave to both sides kept whole on the side most of it belongs to (its other corners copied onto that side).
+## The coat's two fronts made free of each other below the belt (they are cut in the mesh): a face whose corners the race gave
+## to both sides kept whole on the side most of it belongs to (its other corners copied onto that side).
 ## Returns the arrays (extra vertices appended) and each vertex's panel.
 static func _cut_front(arr: Array, v: PackedVector3Array, g: Dictionary) -> Array:
 	var ix: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
@@ -423,14 +405,14 @@ static func _cut_front(arr: Array, v: PackedVector3Array, g: Dictionary) -> Arra
 		ang[i] = atan2(v[i].x - float(g["cx"]), v[i].z - float(g["cz"]))
 	var top: float = g["split"]                # (the opening's top: above it the fronts are sewn in the simulation)
 	var lab := _side_labels(v, ix, ang, top)
-	var lim := _web_edge(v, ix, ang, top)
 	var out := PackedInt32Array()
 	var extra := PackedInt32Array()          # source vertex of each copy
 	var extra_lab := PackedByteArray()
 	var copy := {}                           # (source * 4 + side) -> new index
+	var webs := 0                            # (round 11: none; the garment is cut in Blender)
+	var mix_y: Array = []
+	var mixes := 0
 	for t in range(0, ix.size(), 3):
-		if _is_web(v, ix, ang, top, t, lim):
-			continue
 		var l0 := lab[ix[t]]
 		var l1 := lab[ix[t + 1]]
 		var l2 := lab[ix[t + 2]]
@@ -440,6 +422,8 @@ static func _cut_front(arr: Array, v: PackedVector3Array, g: Dictionary) -> Arra
 			out.append(ix[t + 1])
 			out.append(ix[t + 2])
 			continue
+		mixes += 1
+		mix_y.append(snappedf(v[ix[t]].y, 0.1))
 		var c1 := int(l0 == 1) + int(l1 == 1) + int(l2 == 1)
 		var c2 := int(l0 == 2) + int(l1 == 2) + int(l2 == 2)
 		var side := 1 if c1 >= c2 else 2
@@ -476,7 +460,7 @@ static func _cut_front(arr: Array, v: PackedVector3Array, g: Dictionary) -> Arra
 	arr[Mesh.ARRAY_INDEX] = out
 	var labels := lab.duplicate()
 	labels.append_array(extra_lab)
-	return [arr, labels, extra]
+	return [arr, labels, extra, webs, mixes, mix_y]
 
 
 ## The staff's shaft below the grip (the G_Staff mesh, skinned to Prop_Staff): [bone, low end, grip, radius] at rest; empty without.
@@ -576,4 +560,4 @@ static func mesh_map(mi: MeshInstance3D) -> Array:
 
 ## How much of the body's push a coat vertex takes (the shader's robe_push_weight): `m` its map (u, row, blend).
 static func push_weight(m: Vector3) -> float:
-	return smoothstep(0.9, 1.9, m.y) if m.z > 0.0 else 1.0
+	return smoothstep(-0.5, 0.3, m.y) if m.z > 0.0 else 1.0

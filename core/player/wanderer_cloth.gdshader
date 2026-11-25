@@ -32,8 +32,9 @@ uniform vec3 uv2_offset = vec3(0.0);
 void vertex() {
 	UV = UV * uv1_scale.xy + uv1_offset.xy;
 	UV2 = UV2 * uv2_scale.xy + uv2_offset.xy;
-	robe_embed(VERTEX, NORMAL, TANGENT, BINORMAL, CUSTOM0, CUSTOM1, CUSTOM2, CUSTOM3);   // the skirt on its cloth simulation
-	cloth_push(VERTEX, NORMAL, TANGENT, BINORMAL, robe_push_weight(CUSTOM0));
+	vec3 robe_out;
+	float robe_lay = robe_embed(VERTEX, NORMAL, TANGENT, BINORMAL, CUSTOM0, CUSTOM1, CUSTOM2, CUSTOM3, robe_out);   // the skirt on its cloth simulation
+	cloth_push(VERTEX, NORMAL, TANGENT, BINORMAL, robe_push_weight(CUSTOM0), robe_deep_out(CUSTOM0), robe_lay, robe_out);
 }
 
 void fragment() {

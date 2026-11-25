@@ -7,12 +7,21 @@
 // continuous as a leg comes and goes. The normal leans toward the capsule's radius as far as the vertex was pushed (on its own
 // side: the coat is double-sided). core/anim/cloth_body.gd push() is this function on the CPU (the review's clipping check).
 uniform vec4 cap_a[24];            // xyz: one end (model space), w: the capsule's radius (the body's)
-uniform vec4 cap_b[24];            // xyz: the other end, w: the softness of the contact (m)
+uniform vec4 cap_b[24];            // xyz: the other end, w: the softness of the contact (m; negative: a leg's capsule)
 uniform int cap_n = 0;
+// the simulated skirt keeps this much more off a limb (m): the capsules are fitted to the trousers' inner surface and the knee's
+// wrap stood out of them through the coat (round 11; ClothBody.ROBE_WRAP on the CPU)
+const float ROBE_WRAP = 0.025;
 instance uniform float push_pad = -1.0;     // the garment's thickness over the body (m); below 0: not pushed (the body's own garments)
 
-// `pw` scales the push (1: all of it; the coat's rows next to the belt take less: robe_sim.gdshaderinc robe_push_weight)
-void cloth_push(inout vec3 v, inout vec3 n, inout vec3 tg, inout vec3 bn, float pw) {
+// `pw` scales the push (1: all of it; the coat's rows next to the belt take less: robe_sim.gdshaderinc robe_push_weight).
+// `deep_out` 1 (the coat, robe_deep_out): a vertex deep inside a leg leaves it along the cloth's own outward normal instead of
+// staying with the bones (round 11: a sprint's thigh raised into the coat's hips stood out through it as a block; the coat's
+// normal faces away from the legs, so it goes over the limb, never to its far side), and keeps ROBE_WRAP more off it.
+// `layer` (the coat, robe_layer): the vertex's depth off the simulated surface, kept off a leg too (the outer front stays outside the
+// inner one where both are pushed).
+// `out_n`: which way is out of a leg for this vertex (the coat: its surface's outward normal, robe_embed; else its own normal).
+void cloth_push(inout vec3 v, inout vec3 n, inout vec3 tg, inout vec3 bn, float pw, float deep_out, float layer, vec3 out_n) {
 	if (push_pad < 0.0 || cap_n <= 0 || pw <= 0.0) {
 		return;
 	}
@@ -23,8 +32,9 @@ void cloth_push(inout vec3 v, inout vec3 n, inout vec3 tg, inout vec3 bn, float 
 		for (int i = 0; i < cap_n; i++) {
 			vec3 a = cap_a[i].xyz;
 			vec3 ab = cap_b[i].xyz - a;
-			float r = cap_a[i].w + push_pad;
-			float k = cap_b[i].w;
+			float leg = cap_b[i].w < 0.0 ? deep_out : 0.0;     // (the coat's deep push and wrap are for the legs only)
+			float r = cap_a[i].w + push_pad + leg * (ROBE_WRAP + clamp(layer, -0.015, 0.05));
+			float k = abs(cap_b[i].w);
 			float t = clamp(dot(p - a, ab) / max(dot(ab, ab), 1e-8), 0.0, 1.0);
 			vec3 c = a + ab * t;
 			vec3 d = p - c;
@@ -36,14 +46,31 @@ void cloth_push(inout vec3 v, inout vec3 n, inout vec3 tg, inout vec3 bn, float 
 			// far side tore the cloth across the limb, and a hard cut at that depth tore it between neighbours either side of it
 			// (a vertex just outside it moved centimetres, one just inside not at all); ClothBody.DEEP / DEEP_FADE
 			float fade = smoothstep(0.15 * cap_a[i].w, 0.45 * cap_a[i].w, l);
-			if (fade <= 0.0) {
+			if (fade <= 0.0 && leg <= 0.0) {
 				continue;
 			}
 			vec3 dir = l > 1e-5 ? d / l : n;
 			float h = max(k - abs(l - r), 0.0) / k;
 			float nl = max(l, r) + h * h * k * 0.25;
 			nl = mix(l, nl, fade);
-			p = c + dir * nl;
+			vec3 q = c + dir * nl;
+			if (leg > 0.0 && fade < 1.0) {
+				// out along the cloth's normal: marched to where the ray p + n t leaves the capsule (its side or its round end:
+				// a raised thigh points along the coat's normal)
+				float tn = 0.0;
+				for (int j = 0; j < 6; j++) {
+					vec3 qq = p + out_n * tn;
+					vec3 cq = a + ab * clamp(dot(qq - a, ab) / max(dot(ab, ab), 1e-8), 0.0, 1.0);
+					float dq = length(qq - cq);
+					if (dq >= r) {
+						break;
+					}
+					tn += r - dq + 0.002;
+				}
+				q = mix(p + out_n * tn, q, fade);
+			}
+			nl = length(q - c);
+			p = q;
 			float w = clamp((nl - l) / k, 0.0, 1.0);
 			nacc += dir * w;
 			wacc = max(wacc, w);

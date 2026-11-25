@@ -80,6 +80,7 @@ var _rb_legs: Array = []          ## per leg garment: mesh record, side (0 left,
 var _rb := {}                     ## per segment: the numbers
 var _rb_tot := {}
 var _rb_k := 0
+var _rb_hips := Vector3.ZERO      ## the hips this sample (skeleton space)
 var _rb_main := 0               ## the cloth's CPU cost summed over the frames: the main thread's share, the render thread's
 var _rb_rt := 0
 var _rb_frames := 0
@@ -218,6 +219,17 @@ func _ready() -> void:
 		var rc := skel.get_node_or_null(^"RobeCover")
 		if rc != null:
 			rc.queue_free()
+	for a3 in OS.get_cmdline_user_args():
+		if a3.begins_with("--hide="):                      # garments left out of the picture (which layer shows through)
+			for nm in a3.substr(7).split(","):
+				for mi: MeshInstance3D in rig.wclips.model.find_children(nm + "*", "MeshInstance3D", true, false):
+					mi.visible = false
+		elif a3 == "--no-push":                            # no garment pushed out of the body (ClothBody off)
+			var cb := skel.get_node_or_null(^"ClothBody")
+			if cb != null:
+				cb.queue_free()
+			for m: ShaderMaterial in skel.get_meta(&"cloth_push_mats", []):
+				m.set_shader_parameter(&"cap_n", 0)
 	if _stretch > 0:
 		_stretch_setup()
 	if _pierce > 0 or _clip > 0:
@@ -1315,6 +1327,15 @@ func _robe_setup() -> void:
 			print("WCR ROBE BIG off %.3f rest %s ang %.1f lab %d u %.2f row %.2f" % [((recs[i] as Array)[2] as Vector3).length(), cut[i],
 				rad_to_deg(atan2(cut[i].x, cut[i].z - 0.0056)), labs[i], mp2[i].x, mp2[i].y])
 		print("WCR ROBE BIG count %d" % big.size())
+		print("WCR ROBE CUT webs dropped, faces split, copies: ", mi.mesh.get_meta(&"robe_cut", []))
+		for gk in RobeGrid._grid_cache:
+			var gd: Dictionary = RobeGrid._grid_cache[gk]
+			var gl: PackedFloat32Array = gd["gl"]
+			var gr: PackedFloat32Array = gd["gr"]
+			var gline := "WCR ROBE EDGES split %.2f:" % float(gd["split"])
+			for b2 in range(0, mini(gl.size(), int(float(gd["split"]) / 0.02) + 1), 2):
+				gline += " %.2f %+.0f/%+.0f" % [b2 * 0.02, rad_to_deg(gl[b2]), rad_to_deg(gr[b2])]
+			print(gline)
 		ol.sort()
 		us.sort()
 		rws.sort()
@@ -1356,6 +1377,7 @@ func _robe_setup() -> void:
 ## The coat as drawn this frame (skeleton space): skinned, on its cloth (the shader's twin), pushed out of the body.
 func _robe_coat(g: Array[Transform3D]) -> PackedVector3Array:
 	var pts := _skin(_rb_coat[0], g)
+	_rb_hips = g[skel.find_bone("Hips")].origin
 	var rs = rig.wclips.robe
 	var recs: Array = _rb_coat[6]
 	var blend: PackedFloat32Array = _rb_coat[7]
@@ -1375,7 +1397,7 @@ func _robe_coat(g: Array[Transform3D]) -> PackedVector3Array:
 			var a := Vector3(ca[c].x, ca[c].y, ca[c].z)
 			var b := Vector3(cb[c].x, cb[c].y, cb[c].z)
 			cc.append((a + b) * 0.5)
-			var rr := a.distance_to(b) * 0.5 + ca[c].w + pad + cb[c].w + 0.01
+			var rr := a.distance_to(b) * 0.5 + ca[c].w + pad + absf(cb[c].w) + 0.035
 			cr.append(rr * rr)
 		var sub_a := PackedVector4Array()
 		var sub_b := PackedVector4Array()
@@ -1389,8 +1411,32 @@ func _robe_coat(g: Array[Transform3D]) -> PackedVector3Array:
 					sub_b.append(cb[c])
 			if not sub_a.is_empty():
 				var pw: float = RobeGrid.push_weight(_rb_map[i]) if rs != null and not _rb_map.is_empty() else 1.0
-				pts[i] = p.lerp(ClothBody.push(p, pad, sub_a, sub_b), pw)
+				# (the skirt leaves a limb along its normal when deep inside: here the outward horizontal from the hips' axis, the
+				# shader's normal's stand-in)
+				var on := rs != null
+				var nr := Vector3(p.x - _rb_hips.x, 0.0, p.z - _rb_hips.z).normalized() if on else Vector3.ZERO
+				pts[i] = p.lerp(ClothBody.push(p, pad, sub_a, sub_b, nr), pw)
 	return pts
+
+
+## (--robe-front) The fronts' edge columns this sample: per row, each column's angle round the hips (deg, + his left) and radius
+## (cm), and the two edges' distance against the cut's.
+func _robe_front_dump(g: Array[Transform3D]) -> void:
+	var rs = rig.wclips.robe
+	var gp: PackedVector3Array = rs.grid_points(true)
+	var rp: PackedVector3Array = rs.grid_points(false)
+	var hb := skel.find_bone("Hips")
+	var hinv := (g[hb] * skel.get_bone_global_rest(hb).affine_inverse()).affine_inverse()
+	var o := skel.get_bone_global_rest(hb).origin
+	var c: int = rs.cols()
+	var line := "WCR FRONT %s t=%.2f" % [_segs[_si][0], _st]
+	for r in range(2, rs.rows()):
+		line += " | r%d" % r
+		for k in [0, 1, 2, c - 3, c - 2, c - 1]:
+			var p: Vector3 = hinv * gp[r * c + k] - o
+			line += " %+.0f/%.0f" % [rad_to_deg(atan2(p.x, p.z)), Vector2(p.x, p.z).length() * 100.0]
+		line += " d %.1f>%.1f" % [rp[r * c].distance_to(rp[r * c + c - 1]) * 100.0, gp[r * c].distance_to(gp[r * c + c - 1]) * 100.0]
+	print(line)
 
 
 func _robe_sample() -> void:
@@ -1404,6 +1450,8 @@ func _robe_sample() -> void:
 	for i in skel.get_bone_count():
 		g[i] = skel.get_bone_global_pose(i)
 	var coat := _robe_coat(g)
+	if OS.get_cmdline_user_args().has("--robe-front") and rig.wclips.robe != null:
+		_robe_front_dump(g)
 	var nm: String = _segs[_si][0]
 	if not _rb.has(nm):
 		var h := PackedInt32Array()
