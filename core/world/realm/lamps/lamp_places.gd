@@ -117,9 +117,9 @@ static func _specs() -> Array[Dictionary]:
 	out.append(_s("rd_shrine_a", "niche", -56.1, 79.8, {"free": true, "face": "road", "light": false}))
 	out.append(_s("rd_shrine_b", "niche", -45.6, 77.4, {"free": true, "face": "road", "light": false}))
 	for w: Array in [["rd_way_12", -124.0, 67.5], ["rd_way_9", -92.0, 72.5], ["rd_way_e8", 96.0, 72.0], ["rd_way_e11", 132.0, 85.5]]:
-		out.append(_s(String(w[0]), "niche", float(w[1]), float(w[2]), {"free": true, "face": "road", "shift": 2.4, "light": false}))
+		out.append(_s(String(w[0]), "niche", float(w[1]), float(w[2]), {"free": true, "face": "road", "shift": -5.4 if String(w[0]) == "rd_way_9" else 2.4, "light": false}))
 	for c: Array in [["rd_cairn_92", -127.0, 76.5], ["rd_cairn_34", -51.0, 58.5], ["rd_cairn_70", 106.5, 67.5]]:
-		out.append(_s(String(c[0]), "niche", float(c[1]), float(c[2]), {"free": true, "face": "road", "shift": 1.2, "light": false}))
+		out.append(_s(String(c[0]), "niche", float(c[1]), float(c[2]), {"free": true, "face": "road", "shift": -3.0 if String(c[0]) == "rd_cairn_92" else 1.2, "light": false}))
 	# standing lanterns along the road where it has none (the old posts: _road_lanterns)
 	# [x along the road, side, the id's number: where it stood before the spread, so a save's lit posts stay lit]
 	for p: Array in [[-349.5, 1.0, -246], [-274.0, -1.0, -176], [-198.0, 1.0, -132], [-153.0, -1.0, -110], [168.0, 1.0, 112], [201.0, -1.0, 134], [255.0, 1.0, 170], [365.0, -1.0, 244]]:
