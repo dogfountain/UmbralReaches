@@ -100,6 +100,16 @@ static func warm(host: Node, stage := -1, boss := &"") -> void:
 	if stage == 0 and boss != &"":
 		if AUTHORED.has(boss):                  # a Blender-authored boss (ClipRig, the villagers' look): just its glb
 			ResourceLoader.load_threaded_request(AUTHORED[boss])
+			# an AAA boss's baked maps (2K body, 4K gear) too: ClipRig's first dress loads them, and that load was the
+			# staging step's main-thread cost (it now finds them in the cache)
+			if is_aaa(boss):
+				var base := _aaa_tex(boss)
+				for set_: String in ["body", "gear"]:
+					for map: String in ["albedo", "orm", "emit"]:
+						if ResourceLoader.exists("%s_%s_%s.jpg" % [base, set_, map]):
+							ResourceLoader.load_threaded_request("%s_%s_%s.jpg" % [base, set_, map])
+					if ResourceLoader.exists("%s_%s_normal.png" % [base, set_]):
+						ResourceLoader.load_threaded_request("%s_%s_normal.png" % [base, set_])
 		else:
 			EnemyBody.prefetch(boss)            # the boss's model and textures load on a worker, ready for the rig
 	if stage == 0 or stage < 0:
