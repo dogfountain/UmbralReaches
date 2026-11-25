@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode cull_disabled, diffuse_burley, world_vertex_coords;
+render_mode cull_disabled, diffuse_lambert, world_vertex_coords;     // (lambert: burley's grazing term is per light, per pixel of every card, and shows nowhere on a leaf)
 #include "res://core/weather/wind.gdshaderinc"
 #include "res://core/world/realm/flora/flora_lod.gdshaderinc"
 #include "res://core/weather/surface_cover.gdshaderinc"
@@ -45,6 +45,7 @@ varying float vhue;
 varying float vsheen;
 varying float vocc;
 varying float v_lodd;
+varying vec3 vmul;                 // hue lean and gust sheen as one colour multiplier, per vertex (was per pixel of every card)
 varying vec4 cv_a;
 varying vec4 cv_b;
 varying vec4 cv_c;
@@ -87,6 +88,7 @@ void vertex() {
 		}
 		wpos = VERTEX;
 	}
+	vmul = mix(vec3(1.0), vhue > 0.0 ? vec3(1.1, 1.04, 0.8) : vec3(0.86, 1.0, 1.12), abs(vhue) * hue_var * 2.0) * (1.0 + wind_sheen * vsheen);
 	Cover c = cover_at(wpos);
 	cv_a = c.a;
 	cv_b = c.b;
@@ -106,10 +108,13 @@ void fragment() {
 	// a card seen edge-on thins away (no streaks)
 	vec3 fn = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
 	float edge = smoothstep(0.05, 0.3, abs(dot(fn, VIEW)));
+	float a0 = clamp(t.a * (1.0 + lod * mip_boost), 0.0, 1.0) * (impostor ? 1.0 : edge);
+	bool clear = !cover_any();
+	if (clear && a0 < alpha_cut) {
+		discard;                            // (the scissor's own test, taken first: the empty texels of a card skip every fetch and the cover below)
+	}
 	vec3 tr = texture(trans_tex, UV).rgb;
-	vec3 c = t.rgb * tint * COLOR.rgb;
-	c = mix(c, c * (vhue > 0.0 ? vec3(1.1, 1.04, 0.8) : vec3(0.86, 1.0, 1.12)), abs(vhue) * hue_var * 2.0);
-	c *= 1.0 + wind_sheen * vsheen;
+	vec3 c = t.rgb * tint * COLOR.rgb * vmul;
 	vec3 glow = t.rgb / max(max(t.r, max(t.g, t.b)), 0.02);
 	vec3 emis = glow * tr.b * glow_k * (0.85 + 0.15 * sin(TIME * 1.3 + wpos.x * 2.1 + wpos.z * 1.7));
 	float rough = roughness;
@@ -129,10 +134,8 @@ void fragment() {
 		cover_foliage(cv, wpos, up, c, alpha_k, emis, rough);
 		covered = clamp(length(c - c0) * 2.5, 0.0, 1.0);
 	}
-	ALPHA = clamp(t.a * (1.0 + lod * mip_boost), 0.0, 1.0) * (impostor ? 1.0 : edge) * alpha_k;
+	ALPHA = a0 * alpha_k;
 	ALPHA_SCISSOR_THRESHOLD = alpha_cut;
-	ALPHA_ANTIALIASING_EDGE = alpha_cut;
-	ALPHA_TEXTURE_COORDINATE = UV * sz;
 	float cam_d = distance(wpos, CAMERA_POSITION_WORLD);
 	float ign = fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))));
 	if (!impostor) {

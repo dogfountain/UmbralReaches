@@ -105,6 +105,9 @@ def grass_clump(mb, rng, n, hrange, wrange, cols, *, spread=0.25, lean=(0.15, 0.
               centre=V((0, 0, 0)), az=az)
 
 
+TOP_EMPTY = {8: 0.23, 9: 0.31, 10: 0.29, 11: 0.08}      # share of a clump cell, from its top, with no blade in it (less a margin)
+
+
 def tuft(mb, rng, cell, size, cols, *, n=4, width=1.1, spread=0.1, segs=2, lean=0.14, bend=0.10, tip=(0.55, 0.45, 0.22), tipk=0.35,
          glow=0.0, hue=0.0, gain=1.15, alt=None):
     """A clump as crossed cards (25 Nov, the 10x triangle order): `n` cards of a clump cell (a whole tuft of blades drawn into the
@@ -113,6 +116,10 @@ def tuft(mb, rng, cell, size, cols, *, n=4, width=1.1, spread=0.1, segs=2, lean=
     phase, CUSTOM0 as the blades' (occlusion up the clump, tip share, glow, hue). `alt` = (cols, share of the cards): a second colour."""
     rect = gcell(cell)
     u0, v0, u1, v1 = rect
+    # 26 Nov (the 144 fps order): the clump cells' blades stop short of the top of the cell (alpha above TOP_EMPTY[cell] of the
+    # cell is empty: measured on flora_ground_albedo.png), so a card ends there; every row keeps the t it had (positions, UVs, wind
+    # weight, occlusion), only the rows above the last blade are gone (fewer empty texels per card, no change to what is drawn)
+    tmax = 1.0 - TOP_EMPTY.get(cell, 0.0)
     az0 = rng.uniform(0, math.pi)
     for k in range(n):
         az = az0 + math.pi * k / n * (1.0 if n > 2 else 1.0) + rng.uniform(-0.12, 0.12)
@@ -129,7 +136,7 @@ def tuft(mb, rng, cell, size, cols, *, n=4, width=1.1, spread=0.1, segs=2, lean=
         a0, a1 = (u1, u0) if flip else (u0, u1)
         rows = []
         for r in range(segs + 1):
-            t = r / segs
+            t = r / segs * tmax
             c = base + up * (sz * t) + outn * (bend * sz * t * t)
             rows.append([(c - side * wd * 0.5, (a0, F.lerp(v0, v1, t)), t), (c + side * wd * 0.5, (a1, F.lerp(v0, v1, t)), t)])
         for r in range(segs):
