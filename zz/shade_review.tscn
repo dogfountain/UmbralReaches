@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://zz/shade_review.gd" id="1"]
+
+[node name="ShadeReview" type="Node3D"]
+script = ExtResource("1")

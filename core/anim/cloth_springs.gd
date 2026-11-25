@@ -19,6 +19,11 @@ const FAMILIES := {
 	"sleeveR": [0.7, 0.65, 1.8, 0.025, 1.0, 0.3, ["Chest", "Spine", "RightUpperArm"]],
 	"belt": [0.6, 0.6, 2.6, 0.02, 1.0, 0.5, ["Hips", "Spine", "LeftUpperLeg", "RightUpperLeg"]],
 	"lantern": [0.15, 0.35, 6.0, 0.03, 1.0, 1.0, ["Hips", "LeftUpperLeg", "LeftLowerLeg"]],
+	# the Hollow One (core/enemy/shade.gd, a six-metre body: attach with size 3.3): its mantle, robe, hood tail and prayer strips
+	"mantle": [0.5, 0.5, 2.6, 0.035, 1.0, 0.25, ["Hips", "Spine", "Chest", "ground"]],
+	"shroud": [0.55, 0.55, 2.6, 0.03, 1.0, 0.3, ["Hips", "Spine", "ground"]],
+	"liripipe": [0.35, 0.45, 3.2, 0.02, 1.0, 0.4, ["Chest", "UpperChest", "Head", "ground"]],
+	"strip": [0.3, 0.4, 3.4, 0.012, 1.0, 0.5, ["Chest", "Spine", "Hips"]],
 }
 ## [bone, radius, length (0: a sphere), offset along the bone]: the body the cloth must stay outside of (rig units)
 const COLLIDERS := [
@@ -29,8 +34,9 @@ const COLLIDERS := [
 ]
 
 
-## Wire the chains of `sk`. Returns the simulator, or null when the model has no cloth bones.
-static func attach(sk: Skeleton3D) -> SpringBoneSimulator3D:
+## Wire the chains of `sk`. Returns the simulator, or null when the model has no cloth bones. `size` scales the chains'
+## radii and the body colliders for a body bigger than the 1.8 m humanoid the rows were tuned on (the Shade: 3.3).
+static func attach(sk: Skeleton3D, size := 1.0) -> SpringBoneSimulator3D:
 	var chains: Array = []                      # [root bone, end bone, family row]
 	for i in sk.get_bone_count():
 		var nm := sk.get_bone_name(i)
@@ -57,7 +63,7 @@ static func attach(sk: Skeleton3D) -> SpringBoneSimulator3D:
 		sb.set_extend_end_bone(k, true)
 		sb.set_end_bone_direction(k, SpringBoneSimulator3D.BONE_DIRECTION_FROM_PARENT)
 		sb.set_end_bone_length(k, sk.get_bone_rest(sk.find_bone(ch[1])).origin.length())
-		sb.set_radius(k, fam[3])
+		sb.set_radius(k, float(fam[3]) * size)
 		sb.set_stiffness(k, fam[0])
 		sb.set_stiffness_damping_curve(k, _ramp(fam[4], fam[5]))
 		sb.set_drag(k, fam[1])
@@ -69,19 +75,20 @@ static func attach(sk: Skeleton3D) -> SpringBoneSimulator3D:
 		if sk.find_bone(c[0]) < 0:
 			continue
 		var col: SpringBoneCollision3D
+		var cr := float(c[1]) * size
 		if float(c[2]) > 0.0:
 			var cap := SpringBoneCollisionCapsule3D.new()
-			cap.set_radius(c[1])
-			cap.set_height(float(c[2]) + 2.0 * float(c[1]))
+			cap.set_radius(cr)
+			cap.set_height(float(c[2]) * size + 2.0 * cr)
 			col = cap
 		else:
 			var sp := SpringBoneCollisionSphere3D.new()
-			sp.set_radius(c[1])
+			sp.set_radius(cr)
 			col = sp
 		col.name = c[0]
 		sb.add_child(col)
 		col.set_bone_name(c[0])
-		col.set_position_offset(Vector3(0.0, c[3], 0.0))
+		col.set_position_offset(Vector3(0.0, float(c[3]) * size, 0.0))
 	var ground := SpringBoneCollisionPlane3D.new()
 	ground.name = "ground"
 	sb.add_child(ground)
@@ -105,3 +112,14 @@ static func _ramp(a: float, b: float) -> Curve:
 	c.add_point(Vector2(0.0, a))
 	c.add_point(Vector2(1.0, b))
 	return c
+
+
+## The weather's wind on the chains (WxState.dir / strength / turbulence: the eased values the wind shader globals carry), plus
+## the body's own motion: the cloth streams downwind and trails behind a moving body. Call each frame with the simulator
+## from attach; `k` scales the push for the body's size, `vel` is the body's world velocity (m/s), `t` a running clock.
+static func blow(sb: SpringBoneSimulator3D, wind_dir: Vector2, strength: float, turbulence: float, vel: Vector3, t: float, k := 1.0) -> void:
+	if sb == null:
+		return
+	var gust := 0.75 + 0.25 * sin(t * 0.9) + 0.15 * turbulence * sin(t * 3.7 + 1.3)
+	var w := Vector3(wind_dir.x, 0.0, wind_dir.y) * strength * gust * 2.4 * k
+	sb.external_force = w - vel * 0.22 * k
