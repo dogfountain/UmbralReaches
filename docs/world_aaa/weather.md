@@ -117,6 +117,7 @@ The second pass (24 Nov, after the lead's 23-kind review sent the first back: "n
   a cooling stone glowing for a minute; close ones are telegraphed 2.6 s ahead and hurt only within 4.5 m. The ember hail's bigger embers burst where they land.
   Every ground strike calls `ground_impact(pos, radius, kind)`: the Weather's `impact` signal and the surface cover's `cover_sim.gd` static `impact()`.
   Bolt and meteor meshes are pooled (rebuilt into the slot's own ArrayMesh), bursts are fixed option sets warmed at load.
+- **Files:** `weather_fx.gd` (the air, the pools, the body, the sky, the lens, the key; its tables in `weather_fx_tables.gd`), `weather_shapes.gd` (the funnel, wisps, figures, tremor, the hail's bounce), `weather_bolts.gd` (bolts, sheets, meteors, bombs, impacts; meshes in `weather_bolt_mesh.gd`, struck trees in `weather_trees.gd`), `wx_light.gd` (the light contract).
 - **The funnel** (`weather_funnel.gdshader`): nested open cones bent in the vertex step into a rope at the foot flaring to the wall cloud, leaning with the wind,
   spiral bands of torn cloud turning up it, standing in the world (real depth) within 360 m, scaled about the camera beyond; a debris skirt boiling round the foot;
   a ring of wreckage whirling (GPU particles, orbit velocity). Lightning favours it.
