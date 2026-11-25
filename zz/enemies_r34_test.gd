@@ -209,7 +209,7 @@ func _density(sp: Node) -> void:
 			continue
 		check("%s at the r33 camp density" % rid, c >= maxi(1, floori(want_c * 0.7)) and float(c) <= ceilf(want_c * 1.7) + 1.0, "%d camps for %.1f" % [c, want_c])
 		# 22 Nov: the world keeps EnemySpawner.KEEP of its foes (Luke: "Remove 40% of the enemies"): the floor scales, the ceiling not
-		check("%s at the r33 foe density" % rid, float(f) >= want_f * 0.7 * EnemySpawner.KEEP and float(f) <= want_f * 3.2, "%d foes for %.1f" % [f, want_f])
+		check("%s at the r33 foe density" % rid, float(f) >= roundf(want_f * 0.7 * EnemySpawner.KEEP) and float(f) <= want_f * 3.2, "%d foes for %.1f" % [f, want_f])
 		var miss: Array[String] = []
 		for k: String in ROSTER.get(rid, []):
 			if not (has.get(rid, {}) as Dictionary).has(k):

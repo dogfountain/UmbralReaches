@@ -63,7 +63,7 @@ const CAMPS: Array[Dictionary] = [
 	# --- the Bellfall (under Lastlight's south wall since the Stair took the Crowns' east corner): the bell's heat on the
 	# crater's west lip (cinder casters, a bulwark), tollmen on the east floor who ring when you come (the Eighth Ringer
 	# holds the bell); and a round on bell_link under the rift's west berm.
-	{"name": "the crater's west lip", "at": Vector3(489.0, 60.0, 112.0), "kinds": ["cinder", "cinder", "bulwark"], "probe": 0.0, "r": 2.8},
+	{"name": "the crater's west lip", "at": Vector3(506.0, 60.0, 114.0), "kinds": ["cinder", "cinder", "bulwark"], "probe": 0.0, "r": 2.8},
 	{"name": "the crater's east floor", "at": Vector3(502.0, 60.0, 168.0), "kinds": ["tollman", "husk", "gaunt"], "probe": 0.0},
 	{"name": "the round below bell_link", "at": Vector3(375.0, 60.0, -88.5), "kinds": ["husk", "gaunt", "wretch"], "probe": 0.0,
 		"patrol": [Vector2(375.0, -88.5), Vector2(381.0, -80.5), Vector2(373.0, -70.5), Vector2(367.0, -80.5)]},

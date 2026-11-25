@@ -53,7 +53,7 @@ const RARES := {
 		"spots": [Vector2(-199.5, -180.5), Vector2(-193.5, -188.5), Vector2(-187.5, -178.5)], "ash": 42, "loot": [["relic_fragment", 2]],
 		"line": "Brother Chisel sets down his last stone. The step is finished."},
 	"clapper": {"title": "Clapper, the Bell-Tongue", "kind": "cinder", "hp": 22, "scale": 1.35,
-		"spots": [Vector2(190.0, -157.5), Vector2(215.5, -165.0), Vector2(184.0, -151.5)], "ash": 40, "loot": [["relic_fragment", 2]],
+		"spots": [Vector2(190.0, -157.5), Vector2(215.5, -165.0), Vector2(184.0, -151.5), Vector2(172.0, -150.0), Vector2(205.0, -148.0), Vector2(176.0, -168.0), Vector2(200.0, -176.0), Vector2(160.0, -160.0), Vector2(224.0, -150.0)], "ash": 40, "loot": [["relic_fragment", 2]],
 		"line": "Clapper cracks like a bell poured too cold."},
 	"hennet": {"title": "Gorse-Wife Hennet", "kind": "gaunt", "hp": 24, "scale": 1.3,
 		"spots": [Vector2(212.5, -13.5), Vector2(216.5, -7.5)], "ash": 36, "loot": [["relic_fragment", 1]],
@@ -202,8 +202,10 @@ func setup(scripts: Dictionary) -> void:
 		for c: Vector2 in RARES[id].spots:
 			var g := _ground(space, _over(c))
 			if g == Vector3.INF or LightGrid.is_lit(g):
+				print("RARES ", id, " spot ", c, " no ground or lit ", g)
 				continue
 			if not WorldLanes.site_at(c, 1.0).is_empty() or not SpawnRules.ok(space, g, GROUND):
+				print("RARES ", id, " spot ", c, " site ", WorldLanes.site_at(c, 1.0).get("name", "-"), " rules ", SpawnRules.assess(space, g, GROUND))
 				continue
 			# r34: a haunt it can walk a beat round (open, level enough); else the first clear one
 			if not RARES[id].has("route") and _beat(g).size() < 3:
