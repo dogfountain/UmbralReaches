@@ -32,7 +32,7 @@ const SHOTS := {
 	"ember_hail": {"p": Vector2(-86, -155), "walk": 140.0, "side": -85.0, "back": 8.0, "up": 3.0, "orbit": -8.0},       # Charcoal burners
 	"blizzard": {"p": Vector2(312, -206), "walk": 10.0, "side": 85.0, "back": 8.0, "up": 3.0, "orbit": 8.0},           # Anchorholds
 	"freezing_sleet": {"p": Vector2(-414, -192), "walk": 250.0, "side": -85.0, "back": 8.0, "up": 3.0, "orbit": -8.0},   # Fell shrine
-	"hailstorm": {"p": Vector2(206, -46), "walk": 100.0, "side": 85.0, "back": 8.0, "up": 3.0, "orbit": 8.0},        # Moor tor (the Stone row's ice-glazed slabs read as white cards at 40 m: owed in the weather cover)
+	"hailstorm": {"p": Vector2(-452, 150), "walk": 100.0, "side": 85.0, "back": 8.0, "up": 3.0, "orbit": 8.0},        # Moor tor (the Stone row's ice-glazed slabs read as white cards at 40 m: owed in the weather cover)
 	"fog_bank": {"p": Vector2(126, 158), "walk": 210.0, "side": -85.0, "back": 8.0, "up": 3.0, "orbit": -8.0},           # Mere chapel
 	"dust_storm": {"p": Vector2(338, 228), "walk": 280.0, "side": 85.0, "back": 8.0, "up": 3.0, "orbit": 8.0},         # Saltworks
 	"blood_moon": {"p": Vector2(-50, 180), "walk": 330.0, "side": -85.0, "back": 8.0, "up": 3.0, "orbit": -8.0},       # Necropolis ranks

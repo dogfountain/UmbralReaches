@@ -134,7 +134,7 @@ func lay(p: Vector3, yaw: float, shape: int, wet: float, frost: float, scale := 
 	var fwd := Vector3(-sin(yaw), 0, -cos(yaw))
 	var right := up.cross(-fwd).normalized()
 	fwd = right.cross(up).normalized() * -1.0
-	var s := (0.1 if shape == Shape.HOOF else 0.14) * scale
+	var s := (0.15 if shape == Shape.HOOF else 0.21) * scale     # (the sole fills 1/1.3 of the quad, the rest is the ring heaped round it)
 	var b := Basis(right * s, up, -fwd * s * (1.35 if shape == Shape.HOOF else 1.6))
 	var i := _next_p
 	_next_p = (_next_p + 1) % mini(ReactiveQuality.prints(), MAX_PRINTS)
@@ -150,7 +150,7 @@ func lay_ghost(p: Vector3, yaw: float, left: bool) -> void:
 	var y := RL.height_at(p.x, p.z)
 	var fwd := Vector3(-sin(yaw), 0, -cos(yaw))
 	var right := Vector3.UP.cross(-fwd).normalized()
-	var b := Basis(right * 0.14, Vector3.UP, fwd * 0.14 * 1.6)
+	var b := Basis(right * 0.21, Vector3.UP, fwd * 0.21 * 1.6)
 	var i := _next_p
 	_next_p = (_next_p + 1) % mini(ReactiveQuality.prints(), MAX_PRINTS)
 	_pm.multimesh.set_instance_transform(i, Transform3D(b, Vector3(p.x, y + 0.03, p.z)))

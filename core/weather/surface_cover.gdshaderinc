@@ -238,7 +238,7 @@ void cover_surface(Cover c, vec3 wp, vec3 gn, float cue, float porous, float poo
 		cv_alb = mix(cv_alb, vec3(lum) * vec3(0.55, 0.52, 0.6), dead * 0.8);
 		float vk = max(vein, vein2 * 0.6) * reach;
 		cv_alb = mix(cv_alb, vec3(0.06, 0.01, 0.1), vk * 0.85);
-		emis += vec3(0.45, 0.08, 1.0) * vk * vd * (0.55 + 0.45 * sin(TIME * 1.3 + nb * 12.0)) * 0.55;
+		emis += vec3(0.5, 0.1, 1.0) * vk * vd * (0.6 + 0.4 * sin(TIME * 1.3 + nb * 12.0)) * 1.5;      // (the veins are the void storm light on the land)
 		rough = mix(rough, 0.95, dead * 0.5);
 	}
 	// --- eaten / scoured: the green gone to bare earth and stubble (locusts, the funnel's track) ---
@@ -306,9 +306,13 @@ void cover_surface(Cover c, vec3 wp, vec3 gn, float cue, float porous, float poo
 	float ash = c.a.b;
 	if (ash > 0.01) {
 		float ak = smoothstep(0.05, 0.6, ash * (0.35 + 0.65 * up) + (n1 - 0.5) * 0.3);
-		vec3 ash_c = mix(vec3(0.42, 0.4, 0.38), vec3(0.17, 0.16, 0.155), clamp(cue * 0.9 + n2 * 0.35 + (1.0 - up) * 0.2, 0.0, 1.0));
-		ash_c *= 0.75 + 0.4 * nb;
-		float cfleck = cv_dots(pq, 7.0, 0.22, 0.16) * (1.0 - smoothstep(6.0, 18.0, cam_d));
+		// (a mid grey, not pale: under a cold light a pale fall reads as snow; the ground's own scorch shows through in blotches, the
+		// hollows hold it darker and deeper, and a wind-sorted grain gives it a sheen of coarse and fine drifts)
+		vec3 ash_c = mix(vec3(0.24, 0.232, 0.226), vec3(0.1, 0.095, 0.092), clamp(cue * 0.9 + n2 * 0.35 + (1.0 - up) * 0.2, 0.0, 1.0));
+		ash_c *= 0.7 + 0.5 * nb;
+		float scorch = smoothstep(0.52, 0.78, cv_noise(pq * 0.37 + 11.0) * 0.7 + cv_noise(pq * 1.9 + 3.0) * 0.3);
+		ash_c = mix(ash_c, vec3(0.028, 0.025, 0.024), scorch * 0.75 * (0.5 + 0.5 * up));
+		float cfleck = cv_dots(pq, 7.0, 0.12, 0.2) * smoothstep(0.3, 0.55, cv_noise(pq * 31.0)) * (1.0 - smoothstep(6.0, 18.0, cam_d));      // (ragged chunks of charcoal, not round holes)
 		ash_c = mix(ash_c, vec3(0.02, 0.018, 0.017), cfleck * 0.8);
 		cv_alb = mix(cv_alb, ash_c, ak * 0.92);
 		rough = mix(rough, 0.97, ak);
@@ -430,7 +434,8 @@ void cover_surface(Cover c, vec3 wp, vec3 gn, float cue, float porous, float poo
 		if (speck > 0.01) {
 			// two scattered lattices, turned and of other sizes, and fewer the thinner the fall (one lattice read as polka dots)
 			vec2 pr = vec2(0.8 * pq.x - 0.6 * pq.y, 0.6 * pq.x + 0.8 * pq.y);
-			float grains = max(cv_dots(pq, 11.0, clamp(cov * 0.9, 0.0, 0.7), 0.22), cv_dots(pr + 3.7, 17.0, clamp(cov * 0.7, 0.0, 0.6), 0.18));
+			float lee = 0.35 + 1.1 * smoothstep(0.25, 0.75, nb * 0.8 + cue * 0.35 + (n1 - 0.5) * 0.3);       // (hail drifts into the lees and hollows, thin on the open flats)
+			float grains = max(max(cv_dots(pq, 9.0, clamp(cov * 0.9 * lee, 0.0, 0.7), 0.24), cv_dots(pr + 3.7, 15.0, clamp(cov * 0.7 * lee, 0.0, 0.6), 0.2)), cv_dots(pq * 1.3 + 8.1, 26.0, clamp(cov * 0.8 * lee, 0.0, 0.6), 0.2));
 			grains *= 0.55 + 0.45 * n2;
 			float wash = clamp(cov * 0.9, 0.0, 0.6);
 			sk = mix(sk, mix(wash, max(wash * 0.5, grains), near_k), speck);
@@ -438,7 +443,7 @@ void cover_surface(Cover c, vec3 wp, vec3 gn, float cue, float porous, float poo
 		// the lip: a snow edge catches light and has a softer shadow (a thin brighter rim on the boundary)
 		float lip = smoothstep(thr - 0.12, thr, cov) * (1.0 - smoothstep(thr + 0.02, thr + 0.14, cov));
 		float tr = cover_trail(xz);
-		vec3 snow_c = vec3(0.74, 0.79, 0.9) * (0.92 + 0.12 * nb);
+		vec3 snow_c = vec3(0.74, 0.79, 0.9) * (0.92 + 0.12 * nb) * mix(1.0, 0.72, speck);      // (grains of hail are pearly, not white)
 		snow_c = mix(snow_c, vec3(0.42, 0.48, 0.6), tr * 0.6);           // a trodden way: packed, grey-blue
 		cv_alb = mix(cv_alb, snow_c, sk);
 		cv_alb += vec3(0.08, 0.09, 0.1) * lip;
