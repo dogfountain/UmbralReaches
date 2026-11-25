@@ -291,7 +291,7 @@ void cover_surface(Cover c, vec3 wp, vec3 gn, float cue, float porous, float poo
 		float dhgt = wp.y - c.gy;
 		float dwall = (1.0 - smoothstep(0.05, 0.35 * du + 0.05, dhgt)) * (1.0 - flat_k) * step(-50.0, dhgt) * step(pool, 0.99);
 		float dk = smoothstep(0.08, 0.7, du * (0.4 + 0.6 * max(up, dwall)) + (n1 - 0.5) * 0.35 + cue * 0.2);
-		vec3 sand = vec3(0.34, 0.22, 0.11) * (0.8 + 0.35 * nb);             // (a warm ochre: pale sand read as snow under the moon)
+		vec3 sand = vec3(0.46, 0.26, 0.1) * (0.8 + 0.35 * nb);             // (a warm ochre: pale sand read as snow under the moon)
 		if (near_k > 0.01) {
 			vec4 sd = cover_detail_at(xz, 3.0, 0.45);
 			sand *= 1.0 + (sd.b - 0.5) * 0.5 * near_k;
@@ -330,7 +330,7 @@ void cover_surface(Cover c, vec3 wp, vec3 gn, float cue, float porous, float poo
 		alb = mix(alb, lcol * (0.55 + 0.6 * cv_hash(cell + 4.0)), k * 0.85);
 		// the blown leaves as a whole: a warm umber drift, thickest in the lees (reads from afar too)
 		float drift_l = smoothstep(0.15, 0.7, lit + (nb - 0.5) * 0.4) * flat_k;
-		alb = mix(alb, vec3(lum) * vec3(1.35, 0.95, 0.55) + vec3(0.01, 0.005, 0.0), drift_l * 0.55);
+		alb = mix(alb, vec3(max(lum, 0.06)) * vec3(1.7, 0.95, 0.4) + vec3(0.015, 0.006, 0.0), drift_l * 0.7);
 	}
 	// --- wet: soaks dark and glossy; puddles fill the hollows; floods stand on low ground ---
 	float wet = c.a.g;

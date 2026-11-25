@@ -8,6 +8,7 @@ extends Node3D
 ## loading cover. Pools that never grow: a new one takes the place of the oldest out of sight. Load by path (no class_name).
 
 const RL := preload("res://core/world/realm/realm_land.gd")
+const RockKit := preload("res://core/world/realm/rock_kit.gd")
 const ROCKS := ["res://art/models/props/lore_rubble_a_m.glb", "res://art/models/props/lore_rubble_c_m.glb", "res://art/models/props/lore_rubble_d_m.glb"]      ## (the old rock_a / rock_b read as white low-poly balls)
 const GRIT := ["res://art/models/props/lore_rubble_a_p.glb", "res://art/models/props/lore_rubble_b_p.glb", "res://art/models/props/lore_rubble_c_p.glb"]
 const SHARDS := "res://art/models/wonders/star_crater_shards.glb"
@@ -30,6 +31,14 @@ func _ready() -> void:
 	for p: String in ROCKS + GRIT + [SHARDS]:
 		if ResourceLoader.exists(p):
 			_scenes[p] = load(p)
+
+
+## The rubble GLBs are still untextured (docs/world_aaa/blender_conversion.md: on the rebuild list): until they are, the fallen stone
+## wears the world's own rock material (RockKit's basalt, which takes the cover too).
+func _stone(n: Node3D) -> void:
+	var m := RockKit.material("basalt")
+	for mi: Node in n.find_children("*", "MeshInstance3D", true, false):
+		(mi as MeshInstance3D).material_override = m
 
 
 func _make(path: String, size: float) -> Node3D:
@@ -92,11 +101,13 @@ func rock(at: Vector3) -> void:
 	var n := _make(ROCKS[_rng.randi() % ROCKS.size()], _rng.randf_range(0.7, 1.3))
 	if n == null:
 		return
+	_stone(n)
 	var y := RL.height_at(at.x, at.z)
 	n.global_transform = Transform3D(Basis.from_euler(Vector3(_rng.randf_range(-0.4, 0.4), _rng.randf() * TAU, _rng.randf_range(-0.4, 0.4))).scaled(n.scale), Vector3(at.x, y - 0.12, at.z))
 	_rocks.append(n)
 	var g := _make(GRIT[_rng.randi() % GRIT.size()], _rng.randf_range(1.2, 1.8))
 	if g != null:
+		_stone(g)
 		g.global_transform = Transform3D(Basis(Vector3.UP, _rng.randf() * TAU).scaled(g.scale), Vector3(at.x + 0.6, RL.height_at(at.x + 0.6, at.z) - 0.05, at.z))
 		n.set_meta(&"grit", g)
 	placed += 1
