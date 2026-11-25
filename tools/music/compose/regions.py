@@ -348,7 +348,7 @@ def _downs(q, s):
 
 def _rift(q, s):
     nb, bpb = s["bars"], q.bpb
-    plan = [(6, 0, "loc"), (4, 1, "5"), (6, 0, "loc"), (4, 6, "tri"), (4, 0, "5")]
+    plan = [(2, 0, "loc"), (2, 1, "5"), (2, 0, "loc"), (2, 6, "tri"), (2, 0, "loc"), (2, 1, "5"), (2, 3, "5"), (2, 6, "tri"), (2, 0, "loc"), (2, 1, "5"), (2, 6, "tri"), (2, 0, "5")]    # round 9: the chord moves every two bars (it sat on one for 30 s)
     segs = foundation(q, plan, env_of(nb, 0.5, floor=-30), sub=0.0, bass=1.0)
     tb = mk(q, "tuba", "tuba", legato=True, gain_db=0.0, sends={"hall": 0.7})
     tz = mk(q, "trombones", "trombone", legato=True, gain_db=-1.0, sends={"hall": 0.7})
@@ -356,13 +356,17 @@ def _rift(q, s):
     boom = mk(q, "boom", "war_drum", art="hit", gain_db=-1.0, sends={"hall": 0.8})
     gong = mk(q, "gong", "gong_deep", art="hit", gain_db=-5.0, sends={"hall": 0.9})
     for bar, n in ((4, 4), (14, 5), (20, 4)):                  # the long swells: each is cut by a hit and a gong
-        tone(q, tb, bar, n, [0, 7], 1, 60, "sus+swell", extra=0.0)
-        tone(q, tz, bar, n, [0, 3, 7], 2, 58, "sus+swell", extra=0.0)
-        tone(q, hn, bar, n, [6, 10, 12], 2, 54, "sus+swell", extra=0.0)
+        n1 = n // 2                                            # round 9: the harmony moves half-way through each swell (it stood for 30 s)
+        tone(q, tb, bar, n1, [0, 7], 1, 60, "sus+swell", extra=0.0)
+        tone(q, tz, bar, n1, [0, 3, 7], 2, 58, "sus+swell", extra=0.0)
+        tone(q, hn, bar, n1, [6, 10, 12], 2, 54, "sus+swell", extra=0.0)
+        tone(q, tb, bar + n1, n - n1, [1, 8], 1, 64, "sus+swell", extra=0.0)
+        tone(q, tz, bar + n1, n - n1, [1, 6, 8], 2, 62, "sus+swell", extra=0.0)
+        tone(q, hn, bar + n1, n - n1, [3, 8, 13], 2, 58, "sus+swell", extra=0.0)
         hit(q, boom, bar + n, 0.0, 36, 100, 5.0)
         hit(q, gong, bar + n, 0.0, 44, 88, 8.0)
     ch = mk(q, "choir_cluster", "choir_morph", legato=True, gain_db=-1.0, sends={"hall": 0.9})
-    for bar, n, semis in ((8, 6, [0, 1, 6, 12]), (16, 6, [0, 3, 6, 13]), (20, 4, [0, 6, 12, 18])):
+    for bar, n, semis in ((8, 3, [0, 1, 6, 12]), (11, 3, [1, 5, 6, 13]), (16, 3, [0, 3, 6, 13]), (19, 3, [3, 6, 10, 15]), (20, 4, [0, 6, 12, 18])):
         tone(q, ch, bar, n, semis, 3, 42, "sus+swell" if bar == 20 else "sus")
     q.swell(ch, [(7, -40), (12, -2), (22, -2), (23.5, -40)])
     av = mk(q, "anvil_far", "anvil", art="hit", gain_db=-7.0, sends={"hall": 0.95}, humanize={"ms": 30.0, "vel": 6})

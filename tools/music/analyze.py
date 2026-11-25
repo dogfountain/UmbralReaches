@@ -553,7 +553,7 @@ def seam_report(root, ids):
     bad = 0
     for pid in ids:
         pj, st = load_piece(os.path.join(root, pid))
-        if not pj.get("loop", True) and pj.get("role") == "stinger":
+        if not pj.get("loop", True):
             continue
         for n, x in sorted(st.items()):
             step, lvl, norm = seam(x)
