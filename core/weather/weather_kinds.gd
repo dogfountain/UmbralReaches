@@ -75,7 +75,7 @@ const KINDS := {
 		"shear": 0.3, "wet": 0.7, "ice": 1.0, "fogd": -26.0, "fogv": 0.002, "beds": {"hail": 0.3, "gale": 0.25},
 		"play": {"speed": 0.93, "fire": 0.85, "sight": 0.8}},
 	"hailstorm": {"name": "Hailstorm", "slot": "air", "weight": 6.0, "home": [], "r": 200.0, "speed": 7.0, "life": [30.0, 80.0, 30.0],
-		"over": {"rain": 0.6, "wind": 0.7, "mist": 0.15}, "pre": "hail", "pn": 1.0, "pre2": "downpour", "pn2": 0.5,
+		"over": {"rain": 0.6, "wind": 0.7, "mist": 0.15}, "pre": "hail", "pn": 0.7, "pre2": "downpour", "pn2": 0.4,
 		"sky": {"cover": 0.95, "a": Color(0.05, 0.1, 0.09), "b": Color(0.42, 0.62, 0.56), "wall": 1.0},
 		"light": {"col": Color(0.55, 0.9, 0.8), "e": 0.07, "key_mul": 0.12, "cloud_cover": 0.95, "cloud_speed": 9.0, "ambient_mul": 0.85, "ambient_tint": Color(0.85, 1.0, 1.0), "lamp_flicker": 1.3, "wet_spec": 0.6, "sparkle": 0.6}, "post": {"lens": 0.35, "vig": 0.2},
 		"bolt": {"rate": 4.0, "col": Color(0.8, 1.2, 1.1), "high": 0.3},

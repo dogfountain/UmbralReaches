@@ -6,8 +6,8 @@ render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabl
 // rising noise, softened where it meets the ground and anything in front of it (the depth). Each figure fades in, stands, and is gone
 // (`fade`, the script's). Fogged like the land: the farther the fainter.
 
-uniform vec3 col : source_color = vec3(0.72, 0.78, 0.8);
-uniform float alpha = 0.3;
+uniform vec3 col : source_color = vec3(0.56, 0.62, 0.64);
+uniform float alpha = 0.2;
 uniform float clock = 0.0;
 uniform sampler2D depth_tex : hint_depth_texture, filter_nearest, repeat_disable;
 uniform float fade = 0.0;                 // per figure (each its own material: the project's instance-uniform buffer is full)
@@ -44,7 +44,7 @@ void fragment() {
 	float d = min(min(head, hood), robe);
 	float shape = smoothstep(0.03, -0.02, d);
 	float tear = vnoise(vec2(p.x * 9.0 + seed, p.y * 6.0 - clock * 0.35)) * 0.6 + vnoise(vec2(p.x * 23.0, p.y * 17.0 - clock * 0.8)) * 0.4;
-	shape *= smoothstep(0.2, 0.55, tear + p.y * 0.35);
+	shape *= smoothstep(0.3, 0.75, tear + p.y * 0.3) * (0.55 + 0.45 * vnoise(vec2(p.x * 4.0, p.y * 1.5 - clock * 0.2 + seed)));
 	shape *= smoothstep(0.0, 0.3, p.y);                               // the hem thins into the mist
 	float depth = textureLod(depth_tex, SCREEN_UV, 0.0).r;
 	vec4 up = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, depth, 1.0);

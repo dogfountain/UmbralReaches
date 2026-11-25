@@ -40,7 +40,7 @@ void vertex() {
 		r = mix(1.0, 0.55, h) + 0.12 * sin(UV.x * 6.2832 * 3.0 + clock * 0.7 + seed);
 	} else {
 		// a rope at the foot, a slow trumpet flare, the wall cloud's wide lip at the top
-		r = 0.045 + 0.2 * pow(h, 1.6) + 0.75 * pow(h, 5.0);
+		r = 0.11 + 0.34 * h + 0.55 * pow(h, 4.0);          // a wedge: wide at the ground already, flaring into the wall cloud
 		r *= 1.0 + 0.1 * sin(h * 17.0 - clock * 2.4 + seed) + 0.06 * sin(UV.x * 6.2832 * 2.0 + h * 9.0 - clock * spin);
 	}
 	vec3 v = vec3(dir.x * r, h, dir.y * r);
@@ -60,8 +60,8 @@ void fragment() {
 	float n = vnoise(vec2(swirl * 0.5, h * 6.0 - clock * 0.5)) * 0.55 + vnoise(vec2(swirl * 1.4, h * 19.0 - clock * 1.6)) * 0.3
 		+ vnoise(vec2(swirl * 3.7, h * 41.0 - clock * 2.6)) * 0.15;
 	float bands = smoothstep(0.25, 0.7, n);
-	vec3 col = mix(col_a, col_b, n * (0.35 + 0.65 * h)) * (0.55 + amb * 0.9);
-	col += vec3(0.6, 0.68, 0.9) * flash * (0.4 + 0.8 * n) * (0.5 + face * 0.5);
+	vec3 col = mix(col_a, col_b, n * (0.35 + 0.65 * h)) * (0.35 + amb * 0.6);
+	col += vec3(0.5, 0.56, 0.72) * flash * (0.15 + 0.35 * n) * (0.5 + face * 0.5);
 	float a;
 	if (skirt > 0.5) {
 		col = mix(col_a * 1.3, col_b * vec3(1.0, 0.92, 0.8), n) * (0.5 + amb) + vec3(0.6, 0.68, 0.9) * flash * 0.4 * n;

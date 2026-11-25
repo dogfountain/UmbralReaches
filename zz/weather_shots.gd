@@ -17,6 +17,7 @@ var _last := -1
 var _since := 0
 var _hold_frames := 420
 var _events := true
+var _lens: CanvasLayer
 var _land_ms := -1
 var _fall_from := 0
 
@@ -47,6 +48,13 @@ func _hold() -> void:
 	if i < 0 or i >= views.size():
 		return
 	var kind := String(views[i][0])
+	# free_shots hides every canvas layer (the HUD) each frame: the weather's lens (drops, frost, tint) is part of the look
+	if _lens == null:
+		var found := get_tree().root.find_children("WeatherLens", "CanvasLayer", true, false)
+		if not found.is_empty():
+			_lens = found[0]
+	if _lens != null and not _lens.visible:
+		_lens.visible = true
 	if i != _last:
 		_last = i
 		_since = 0
