@@ -306,7 +306,7 @@ void cover_surface(Cover c, vec3 wp, vec3 gn, float cue, float porous, float poo
 	float ash = c.a.b;
 	if (ash > 0.01) {
 		float ak = smoothstep(0.05, 0.6, ash * (0.35 + 0.65 * up) + (n1 - 0.5) * 0.3);
-		vec3 ash_c = mix(vec3(0.2, 0.185, 0.17), vec3(0.075, 0.07, 0.068), clamp(cue * 0.9 + n2 * 0.35 + (1.0 - up) * 0.2, 0.0, 1.0));
+		vec3 ash_c = mix(vec3(0.42, 0.4, 0.38), vec3(0.17, 0.16, 0.155), clamp(cue * 0.9 + n2 * 0.35 + (1.0 - up) * 0.2, 0.0, 1.0));
 		ash_c *= 0.75 + 0.4 * nb;
 		float cfleck = cv_dots(pq, 7.0, 0.22, 0.16) * (1.0 - smoothstep(6.0, 18.0, cam_d));
 		ash_c = mix(ash_c, vec3(0.02, 0.018, 0.017), cfleck * 0.8);
