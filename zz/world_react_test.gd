@@ -398,7 +398,7 @@ func _run() -> void:
 	var env: Environment = (main.get_node("WorldEnvironment") as WorldEnvironment).environment
 	var wxs: Node3D = w.weather
 	wxs.force("clear", true)
-	await _secs(1.0)
+	await _secs(6.0)          # (the light and fog ease to clear over a few seconds: the base is read once settled)
 	var amb0 := env.ambient_light_energy
 	var crows := 0
 	for g in w.groups:

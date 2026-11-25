@@ -264,7 +264,7 @@ func _run() -> void:
 	check(seen.size() >= 4, "weather cycles through its fronts (%d)" % seen.size())
 	wx.force("clear", true)
 	wx.state.wind = 0.0
-	await _secs(1.5)
+	await _secs(8.0)          # (the light and the sky haze ease back through WxState and NightAir)
 	for k: String in base:
 		var v := float(env.get(k))
 		check(absf(v - float(base[k])) < 1e-3, "env %s back to base (%.6f vs %.6f)" % [k, v, float(base[k])])
