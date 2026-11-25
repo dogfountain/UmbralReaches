@@ -445,15 +445,15 @@ class Gen:
 		var stem := PackedVector3Array()
 		var rr := PackedFloat32Array()
 		var tilt := rvec() * 0.15
-		for j in 4:
-			var t := j / 3.0
+		for j in 2:                                          # (25 Nov, the 10x triangle order: a 2-point 4-sided stem, a 5-sided 3-ring cap)
+			var t := float(j)
 			stem.append(at_p + (Vector3.UP + tilt) * s * t * 1.1 - Vector3.UP * 0.05)
 			rr.append(s * lerpf(0.16, 0.11, t))
-		tube(stem, rr, 6, {"col": Color(0.82, 0.78, 0.68), "lumps": 0.05})
-		var top := stem[3]
+		tube(stem, rr, 4, {"col": Color(0.82, 0.78, 0.68), "lumps": 0.0})
+		var top := stem[1]
 		var cs: Surf = glow if glowing else wood
-		var segs := 10
-		var prof := [Vector2(0.12, -0.08), Vector2(0.55, -0.1), Vector2(0.6, 0.0), Vector2(0.48, 0.18), Vector2(0.25, 0.3), Vector2(0.0, 0.34)]
+		var segs := 5
+		var prof := [Vector2(0.4, -0.08), Vector2(0.6, 0.0), Vector2(0.3, 0.22), Vector2(0.0, 0.34)]
 		var start := cs.v.size()
 		for k in prof.size():
 			var q: Vector2 = prof[k]
@@ -473,14 +473,14 @@ class Gen:
 
 	func make_mushroom(v: int) -> Dictionary:
 		var cols := [Color(0.55, 0.38, 0.22), Color(0.7, 0.55, 0.32), Color(0.5, 0.18, 0.12)]
-		for k in rng.randi_range(3, 6):
+		for k in rng.randi_range(2, 3):
 			var p := Vector3(rng.randf_range(-0.35, 0.35), 0, rng.randf_range(-0.35, 0.35))
 			mushroom(p, rng.randf_range(0.08, 0.2), cols[(v + k) % cols.size()] * rng.randf_range(0.8, 1.1), false)
 		h = 0.3
 		return done(false, 0.4, "cap")
 
 	func make_glowcap(_v: int) -> Dictionary:
-		for k in rng.randi_range(3, 5):
+		for k in rng.randi_range(2, 3):
 			var p := Vector3(rng.randf_range(-0.3, 0.3), 0, rng.randf_range(-0.3, 0.3))
 			mushroom(p, rng.randf_range(0.07, 0.16), Color(0.9, 1.0, 0.95), true)
 		h = 0.25
@@ -496,7 +496,7 @@ class Gen:
 	## Cinders still alive in the ash: a few small coals on the ember glow.
 	func make_cinders(_v: int) -> Dictionary:
 		glow_mat = EMBER_MAT
-		for k in rng.randi_range(4, 7):
+		for k in rng.randi_range(3, 4):
 			var c := Vector3(rng.randf_range(-0.4, 0.4), 0.0, rng.randf_range(-0.4, 0.4))
 			var r := rng.randf_range(0.04, 0.09)
 			var pts := PackedVector3Array([c + Vector3(0, -0.03, 0), c + Vector3(rng.randf_range(-0.05, 0.05), r * 0.8, 0)])
@@ -506,8 +506,8 @@ class Gen:
 
 	## Water-plants for the mere: a raft of notched pads lying on the surface (y = 0 is the water).
 	func make_lily(_v: int) -> Dictionary:
-		var segs := 9
-		for k in rng.randi_range(4, 7):
+		var segs := 6
+		for k in rng.randi_range(3, 4):
 			var c := Vector3(rng.randf_range(-0.7, 0.7), 0.005 + k * 0.004, rng.randf_range(-0.7, 0.7))
 			var r := rng.randf_range(0.14, 0.3)
 			var notch := rng.randf() * TAU
