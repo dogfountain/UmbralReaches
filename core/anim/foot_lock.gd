@@ -13,6 +13,14 @@ var at := PackedVector3Array([Vector3.ZERO, Vector3.ZERO])      ## world point e
 var on := PackedByteArray([0, 0])
 var off := PackedVector3Array([Vector3.ZERO, Vector3.ZERO])     ## world offset the IK carries each foot by
 var sk := PackedVector3Array([Vector3.ZERO, Vector3.ZERO])      ## the same in the skeleton's space (LegIK.set_lock)
+var rest := PackedFloat32Array([0.02, 0.02])                    ## each ball's height at rest on this model (rig space)
+
+
+## The balls' rest heights from the model's own skeleton (a model's toes sit at its own height off the ground).
+func setup(skel: Skeleton3D, toes: PackedInt32Array, skel_in_rig: Transform3D) -> void:
+	for i in 2:
+		if toes[i] >= 0:
+			rest[i] = (skel_in_rig * skel.get_bone_global_rest(toes[i])).origin.y
 
 
 ## balls: each ball's place in the rig's space from this tick's mixed pose; k: the model's scale over the library's.
@@ -20,7 +28,7 @@ func update(balls: PackedVector3Array, rig_xf: Transform3D, skel_basis: Basis, k
 	var inv := skel_basis.inverse()
 	var rel := 1.0 - exp(-18.0 * dt)
 	for i in 2:
-		var h := balls[i].y / k
+		var h := (balls[i].y - rest[i]) / k + 0.02         # over its own rest, on the library's scale (rest 0.02)
 		var w := rig_xf * balls[i]
 		if allowed and on[i] == 0 and h < ON:
 			on[i] = 1

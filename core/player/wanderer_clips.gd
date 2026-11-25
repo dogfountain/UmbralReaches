@@ -215,8 +215,8 @@ func _bones() -> void:
 	_b_head = mx.bone("Head")
 	_b_foot[0] = mx.bone("LeftFoot")
 	_b_foot[1] = mx.bone("RightFoot")
-	_b_toes[0] = mx.bone("LeftToes")
-	_b_toes[1] = mx.bone("RightToes")
+	_b_toes = PackedInt32Array([mx.bone("LeftToes"), mx.bone("RightToes")])
+	_locks.setup(skel, _b_toes, _skel_in_rig)              # each model's own toe height is its ground contact
 	_prop_staff = mx.bone(Spec.BONE_STAFF)
 	_prop_lantern = mx.bone(Spec.BONE_LANTERN)
 	_m_upper = mx.make_mask({"Hips": 0.0, "Spine": 0.55, "Chest": 1.0, "LeftUpperLeg": 0.0, "RightUpperLeg": 0.0, "Prop_Staff": 1.0, "Prop_Lantern": 1.0})

@@ -35,6 +35,7 @@ var _strip_t0 := 0.0
 var _strip_every := 1
 var _strip_k := 0
 var _strip_specs := {}
+var _rest := {}
 var _last_us := 0
 var _tp_shown := 0.0
 var _tp_before := 0.0
@@ -98,6 +99,11 @@ func _ready() -> void:
 		_fail("the rig did not take the authored clips (WandererClips.setup failed)")
 		return
 	skel = rig.wclips.skel
+	for side: String in ["Left", "Right"]:                # contact is judged over this model's own rest heights
+		var x: Transform3D = rig.wclips._skel_in_rig
+		_rest[side] = Vector2((x * skel.get_bone_global_rest(skel.find_bone(side + "Toes"))).origin.y,
+			(x * skel.get_bone_global_rest(skel.find_bone(side + "Foot"))).origin.y)
+	print("WCR REST ball/ankle heights ", _rest, " hips_k ", rig.wclips._hips_k)
 	for b: String in BONES + POINTS.values() + ["LeftToes", "RightToes"]:
 		_bi[b] = skel.find_bone(b)
 		if _bi[b] < 0 and b != "Prop_Orb" and b != "Prop_Staff":
@@ -417,7 +423,8 @@ func _process(_delta: float) -> void:
 		var bf: int = _bi[side + "Foot"]
 		var ball: Vector3 = sx * skel.get_bone_global_pose(bt).origin
 		var ank: Vector3 = sx * skel.get_bone_global_pose(bf).origin
-		var down := ball.y < 0.045 and ank.y < 0.14 and _floor and rig.ride < 0.1 and rig.hang < 0.1
+		var r: Vector2 = _rest[side]
+		var down := ball.y < r.x + 0.025 and ank.y < r.y + 0.06 and _floor and rig.ride < 0.1 and rig.hang < 0.1
 		if down and _foot_prev.has(side) and bool(_foot_prev[side][1]):
 			var d2: Vector3 = ball - (_foot_prev[side][0] as Vector3)
 			var slip := Vector2(d2.x, d2.z).length() / dt
