@@ -13,16 +13,16 @@ merged (on master, not yet judged in game), running (an agent owns it), sent bac
 | Full zone placement audit; trees solid (roots, branches); no doubled braziers | lead | merged; audit re-run after the model waves |
 | World 1.5x, same content spread out; places feel apart | lead | merged; fixes from the merged audit in |
 | Quests, stories, markers all map to the new world | lead | merged; inside-solid rows on objects reviewed; re-audit after waves |
-| Colourful, meaningful, vibrant dark fantasy; varied ground colours | terrain + lighting agents | running |
+| Colourful, meaningful, vibrant dark fantasy; varied ground colours | terrain + lighting agents (stopped) | merged 25 Nov (Luke: merge and view all at once); judged in the merged review |
 | Mountain with waterfall and the other signature landmarks | landmark Blender wave | deferred (Luke, 25 Nov: resume another time); land shapes and water merged, models not built |
-| AAA lighting system, modest cost ("lighting is so important") | rendering and night lighting agent | running |
-| Moon shafts through forest canopy: visible volumetric beams and dappled moonlight from inside any wood (Luke asked directly; master's shafts do not read) | rendering and night lighting agent | running |
-| Lens flares when looking up (moon, lightning, close fires): restrained, occluded by leaves, as AAA games do (Luke) | rendering and night lighting agent | running |
-| Weather drives the lighting: every kind produces its own lighting (docs/world_aaa/weather_lighting.md: contract WxState.light, per-kind table) | weather intensity + lighting + weather-world agents | running |
-| Terrain surfaces (CC0 photoscanned layers, height blending) | terrain surfaces agent | sent back (22 layers built, cobbles and litter read real; moonlit slopes violet, faceted land, far field flat, crags, meadow, Medium/Low and storm checks) |
+| AAA lighting system, modest cost ("lighting is so important") | rendering and night lighting agent (stopped) | merged 25 Nov; judged in the merged review |
+| Moon shafts through forest canopy: visible volumetric beams and dappled moonlight from inside any wood (Luke asked directly; master's shafts do not read) | rendering and night lighting agent (stopped) | merged 25 Nov; judged in the merged review |
+| Lens flares when looking up (moon, lightning, close fires): restrained, occluded by leaves, as AAA games do (Luke) | rendering and night lighting agent (stopped) | merged 25 Nov; judged in the merged review |
+| Weather drives the lighting: every kind produces its own lighting (docs/world_aaa/weather_lighting.md: contract WxState.light, per-kind table) | weather intensity + lighting + weather-world agents | lighting + weather-world merged 25 Nov; weather intensity agent still running |
+| Terrain surfaces (CC0 photoscanned layers, height blending) | terrain surfaces agent (stopped) | merged 25 Nov, weather cover on (GROUND_COVER); judged in the merged review |
 | Weather: 20+ intense kinds, frequent, impactful; trees and grass sway with it | weather intensity agent | sent back: all 23 captured at peak; most only tint the sky (no rain streaks, snow, funnel, fog, ash, swarms) |
 | Glowing particles meaningful, not cartoonish (wisps, ghost mist, starfall, embers, fireflies, ambient motes) | weather intensity agent | running |
-| Weather transforms the world: snow covers everything, ash scorches, rain floods, prints in snow, mud and puddles, every kind leaves its mark | weather-world agent | running |
+| Weather transforms the world: snow covers everything, ash scorches, rain floods, prints in snow, mud and puddles, every kind leaves its mark | weather-world agent (stopped) | merged 25 Nov (surface_cover include on master); judged in the merged review |
 | Skills like Destiny, 5x more realistic | skills (merged) | merged; to judge in captures |
 | Sound rework, new music (ambient was terrible) | sound (merged) + render | merged, score rendered; not yet listened to; AI SFX wait on Luke's Hugging Face login |
 | Combat feel, reactive world, cutscenes, faces and hands | merged | merged; to judge in game |
@@ -35,7 +35,7 @@ merged (on master, not yet judged in game), running (an agent owns it), sent bac
 | Bosses | bosses agent (stopped) | merged 25 Nov, approved for now by Luke ("we will improve bosses later"); owed later: hands, faces, Anchoress habit and stones, Warden robe moire and waist gap, Abbot lantern and spine, Thornwarden bark and walk slide (docs/world_aaa/bosses_aaa.md) |
 | The four creatures (crawler, leaper, burrower, mite) | creatures wave | deferred (Luke, 25 Nov: resume another time) |
 | Shade: something way better | shade agent (stopped) | merged 25 Nov, approved for now by Luke; owed later: body near-black at night, flat shard cutouts that do not follow the body, even robe pleats |
-| Every code-built model to Blender (trees, grass, all of them) | flora, rocks, props-wave-2 agents | flora: 30 trees and all ground cover built and wired, code trees deleted; sent back (gale see-through crowns, grass density, motion check, captures); rocks (50 variants, 6 families) sent back 25 Nov (ash barely shows, one shared weather include, dark shadow faces, perf A/B, exit 1, review sheet); wave 2 props (mage, lanterns, chests, Weirford houses, Salt Ship, Chain Span) sent back 25 Nov (mage face and sleeve, chest-open and lantern frames, villager nav, MillGlow quad, perf A/B, review sheet); flowers, litter, moss, mushrooms, logs, stumps, roots and the rest of the code-built models deferred (Luke, 25 Nov: resume another time) |
+| Every code-built model to Blender (trees, grass, all of them) | flora, rocks (stopped), props-wave-2 agent (running) | trees and grass, rocks merged 25 Nov (judged in the merged review); wave 2 props running; remaining code-built models deferred (Luke, 25 Nov) |
 | Every existing GLB to AAA (352, 329 untextured) | waves after the above | deferred (Luke, 25 Nov: resume another time); triage in blender_conversion.md |
 | Villagers and folk, wildlife (skinned jobs) | later waves | deferred (Luke, 25 Nov: resume another time) |
 | RAM: never overloaded; Blender may use half (12 GB) | run_guarded.sh | in force |
