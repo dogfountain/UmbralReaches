@@ -123,10 +123,17 @@ static func _ramp(a: float, b: float) -> Curve:
 
 ## The weather's wind on the chains (WxState.dir / strength / turbulence: the eased values the wind shader globals carry), plus
 ## the body's own motion: the cloth streams downwind and trails behind a moving body. Call each frame with the simulator
-## from attach; `k` scales the push for the body's size, `vel` is the body's world velocity (m/s), `t` a running clock.
-static func blow(sb: SpringBoneSimulator3D, wind_dir: Vector2, strength: float, turbulence: float, vel: Vector3, t: float, k := 1.0) -> void:
+## from attach; `k` scales the push for the body's size, `vel` is the body's world velocity (m/s), `t` a running clock, `acc`
+## the body's world acceleration (m/s2): the chains are simulated about the hips, so a stop does not swing them on by itself;
+## the push against the change of speed does (a stop throws the hem and the lantern forward, a start trails them).
+## `drag` is how much of the body's speed the chains feel as a head wind. The simulator takes the force in the skeleton's own
+## space (a model turned round in its rig had its hem pushed forward by a walk): it is turned there from the world.
+static func blow(sb: SpringBoneSimulator3D, wind_dir: Vector2, strength: float, turbulence: float, vel: Vector3, t: float, k := 1.0,
+		acc := Vector3.ZERO, drag := 0.22) -> void:
 	if sb == null:
 		return
 	var gust := 0.75 + 0.25 * sin(t * 0.9) + 0.15 * turbulence * sin(t * 3.7 + 1.3)
 	var w := Vector3(wind_dir.x, 0.0, wind_dir.y) * strength * gust * 2.4 * k
-	sb.external_force = w - vel * 0.22 * k
+	var f := w - vel * drag * k - acc * 0.03 * k
+	var sk := sb.get_skeleton()
+	sb.external_force = sk.global_basis.orthonormalized().inverse() * f if sk != null else f

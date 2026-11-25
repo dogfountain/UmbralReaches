@@ -36,6 +36,13 @@ var _strip_every := 1
 var _strip_k := 0
 var _strip_specs := {}
 var _trace := ""
+var _cam_mode := "q34"            ## --cam=q34|side|front|back: where the lens sits against his facing (side: side-on, tracking)
+var _strip_w := 180               ## --strip-w=: each strip frame's width in px (height twice that)
+var _night := false               ## --night: a moon key, dark ground and sky, his lantern the warm light (game light)
+var _pose := PackedStringArray()  ## --pose=seg,seg: every drawn frame of those segments, the body's telling numbers ("WCR POSE")
+var _hitch_ms := 0                ## --hitch=ms: a stalled frame of that length every 1.1 s (a load, a GC): nothing may ring after it
+var _hitch_t := 0.0
+var _cam_yaw := NAN               ## the lens' heading, eased (a lens turned with every tick of his facing would swing)
 var _snap := {}                   ## bone name -> world position as last drawn (skeleton_updated)
 var _rest := {}
 var _last_us := 0
@@ -88,9 +95,19 @@ func _ready() -> void:
 			_strip_specs[parts[0]] = parts                 # segment, frames, seconds into it, every n-th frame (repeatable)
 		elif a.begins_with("--strip-dir="):
 			_strip_dir = a.substr(12)
+		elif a.begins_with("--cam="):
+			_cam_mode = a.substr(6)
+		elif a.begins_with("--strip-w="):
+			_strip_w = int(a.substr(10))
+		elif a.begins_with("--pose="):
+			_pose = a.substr(7).split(",")
+		elif a.begins_with("--hitch="):
+			_hitch_ms = int(a.substr(8))
+		elif a == "--night":
+			_night = true
 		elif a.begins_with("--trace="):                     # every drawn frame of one segment: each foot's ball and hold
 			_trace = a.substr(8)
-	get_tree().create_timer(320.0, true, false, true).timeout.connect(_fail.bind("watchdog: the review ran past 320 s"))
+	get_tree().create_timer(600.0, true, false, true).timeout.connect(_fail.bind("watchdog: the review ran past 600 s"))
 	if not WClips.available():
 		_fail("WandererClips.available() is false: no art/models/aaa/wanderer.glb or no \"wanderer\" archetype in the library")
 		return
@@ -103,6 +120,7 @@ func _ready() -> void:
 		_fail("the rig did not take the authored clips (WandererClips.setup failed)")
 		return
 	skel = rig.wclips.skel
+	rig.wclips.life = not OS.get_cmdline_user_args().has("--no-life")     # --no-life: the clips without WandererMotion
 	for side: String in ["Left", "Right"]:                # contact is judged over this model's own rest heights
 		var x: Transform3D = rig.wclips._skel_in_rig
 		_rest[side] = Vector2((x * skel.get_bone_global_rest(skel.find_bone(side + "Toes"))).origin.y,
@@ -144,12 +162,17 @@ func _stage() -> void:
 	pm.size = Vector2(400, 400)
 	mi.mesh = pm
 	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.32, 0.33, 0.3)
+	mat.albedo_color = Color(0.32, 0.33, 0.3) if not _night else Color(0.09, 0.1, 0.085)
 	mi.material_override = mat
 	ground.add_child(mi)
 	add_child(ground)
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-50, 30, 0)
+	if _night:                                         # a pale moon from behind, the lantern the warm key
+		sun.rotation_degrees = Vector3(-38, 150, 0)
+		sun.light_color = Color(0.62, 0.7, 0.95)
+		sun.light_energy = 0.45
+		sun.shadow_enabled = true
 	add_child(sun)
 	var env := WorldEnvironment.new()
 	env.environment = Environment.new()
@@ -157,6 +180,11 @@ func _stage() -> void:
 	env.environment.background_color = Color(0.16, 0.18, 0.22)
 	env.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.environment.ambient_light_color = Color(0.5, 0.5, 0.55)
+	if _night:
+		env.environment.background_color = Color(0.025, 0.03, 0.05)
+		env.environment.ambient_light_color = Color(0.16, 0.18, 0.26)
+		env.environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+		env.environment.tonemap_exposure = 1.6
 	add_child(env)
 	cam = Camera3D.new()
 	cam.fov = 50.0
@@ -238,6 +266,24 @@ func _build_segments() -> void:
 	_seg("death", 2.6, func() -> void: rig.play_death())
 	_seg("revive", 1.2, func() -> void: rig.revive())
 	_seg("idle_long", 9.0, func() -> void: _go(0.0, 0.0))
+	# the walk he is seen in most (the weather reel's ~1.7 m/s): its start, the cycle, a turn, a stop; then weather on the
+	# body (WandererClips.wx_force stands in for WxState, which only the weather director writes)
+	_seg("walk_start", 1.0, func() -> void: _go(1.7, rad_to_deg(_yaw)))
+	_seg("walk", 3.0, func() -> void: _go(1.7, rad_to_deg(_yaw)))
+	_seg("walk_turn", 1.6, func() -> void: _go(1.7, rad_to_deg(_yaw) + 90.0))
+	_seg("walk_stop", 2.2, func() -> void: _go(0.0, 0.0))
+	_seg("walk_gale", 2.6, func() -> void:
+		var back := Basis(Vector3.UP, _yaw) * Vector3.BACK          # a head wind: it blows from where he walks to
+		rig.wclips.wx_force = {"dir": Vector2(back.x, back.z), "strength": 1.0, "gale": 1.0, "turbulence": 0.6, "w": {"gale": 1.0}}
+		_go(1.7, rad_to_deg(_yaw)))
+	_seg("walk_blizzard", 2.4, func() -> void:
+		var back := Basis(Vector3.UP, _yaw) * Vector3.BACK
+		rig.wclips.wx_force = {"dir": Vector2(back.x, back.z), "strength": 0.8, "gale": 0.3, "turbulence": 0.5, "w": {"blizzard": 1.0}})
+	_seg("walk_fog", 2.4, func() -> void: rig.wclips.wx_force = {"dir": Vector2(0.0, 1.0), "strength": 0.05, "gale": 0.0, "turbulence": 0.05, "w": {"fog_bank": 1.0}})
+	_seg("stand_fog", 2.4, func() -> void: _go(0.0, 0.0))
+	_seg("stand_gale", 2.4, func() -> void:
+		var side := Basis(Vector3.UP, _yaw) * Vector3.RIGHT          # a cross wind from his left
+		rig.wclips.wx_force = {"dir": Vector2(side.x, side.z), "strength": 1.0, "gale": 1.0, "turbulence": 0.6, "w": {"gale": 1.0}})
 
 
 func _jump(v: float) -> void:
@@ -264,6 +310,8 @@ func _begin_pass() -> void:
 	rig.beam = 0.0
 	rig.ride = 0.0
 	rig.mount = -1.0
+	if "wx_force" in rig.wclips:
+		rig.wclips.wx_force = {}
 	_report.append({"rate": _rates[_pass], "segments": []})
 	_next()
 
@@ -365,6 +413,11 @@ func _process(_delta: float) -> void:
 	# the time base is the animation time each drawn pose stands for (physics tick + interpolation fraction): a burst of
 	# two frames 1 ms apart on the wall clock, which Godot's frame pacing makes, is not the pose stepping; the wall
 	# clock's spread is reported apart (pacing)
+	if _hitch_ms > 0:
+		_hitch_t += _delta
+		if _hitch_t > 1.1:
+			_hitch_t = 0.0
+			OS.delay_msec(_hitch_ms)
 	var now := Time.get_ticks_usec()
 	var wall := float(now - _last_us) / 1000000.0
 	_last_us = now
@@ -381,8 +434,15 @@ func _process(_delta: float) -> void:
 		_wall_max = maxf(_wall_max, wall)
 	var sx := _sx_prev
 	_sx_prev = skel.get_global_transform_interpolated()
-	var cp := rig.get_global_transform_interpolated().origin
-	cam.global_position = cp + Vector3(4.2, 1.6, 2.4)
+	var cxf := rig.get_global_transform_interpolated()
+	var cp := cxf.origin
+	if _cam_mode == "q34":
+		cam.global_position = cp + Vector3(4.2, 1.6, 2.4)
+	else:
+		var fy := cxf.basis.get_euler().y
+		_cam_yaw = fy if is_nan(_cam_yaw) else lerp_angle(_cam_yaw, fy, 1.0 - exp(-2.0 * clampf(wall, 0.0, 0.1)))
+		var off: Vector3 = {"side": Vector3(3.0, 0.45, 0.0), "lside": Vector3(-3.0, 0.45, 0.0), "front": Vector3(0.0, 0.6, -3.6), "back": Vector3(0.0, 0.8, 3.6)}.get(_cam_mode, Vector3(3.6, 0.55, 0.0))
+		cam.global_position = cp + Basis(Vector3.UP, _cam_yaw) * off
 	cam.look_at(cp + Vector3(0, 0.95, 0))
 	_strip_frame()
 	_frames += 1
@@ -450,6 +510,33 @@ func _process(_delta: float) -> void:
 		_foot_prev[side] = [ball, down]
 
 
+## One line of the body's numbers as drawn, in the rig's frame (x right, y up, -z forward; degrees and cm): the pelvis' and
+## head's height, the upper chest's pitch / yaw / roll, the head's pitch and yaw, each hand fore-aft, the staff's lean (orb
+## over its grip), the lantern's swing (its foot under its bail), the robe's back and front hem and the hood tip, fore-aft.
+func _pose_line(sx: Transform3D) -> void:
+	var inv := rig.get_global_transform_interpolated().affine_inverse() * sx
+	var P := func(b: String) -> Vector3: return inv * skel.get_bone_global_pose(skel.find_bone(b)).origin
+	var B := func(b: String) -> Basis: return (inv.basis * skel.get_bone_global_pose(skel.find_bone(b)).basis).orthonormalized()
+	var uc: Basis = B.call("UpperChest")
+	var hd: Basis = B.call("Head")
+	# the model faces +z in its own space (turned round in the rig): a bone's +z is the body's forward
+	var ang := func(bs: Basis) -> Vector3:
+		var f: Vector3 = bs * Vector3(0, 0, 1)
+		var u: Vector3 = bs * Vector3(0, 1, 0)
+		return Vector3(rad_to_deg(atan2(f.y, Vector2(f.x, f.z).length())), rad_to_deg(atan2(-f.x, -f.z)), rad_to_deg(atan2(u.x, u.y)))
+	var a1: Vector3 = ang.call(uc)
+	var a2: Vector3 = ang.call(hd)
+	var stf: Vector3 = (P.call("Prop_Orb") as Vector3) - (P.call("Prop_Staff") as Vector3)
+	var ln: Vector3 = (P.call("Cloth_lantern_0_1") as Vector3) - (P.call("Cloth_lantern_0_0") as Vector3)
+	var hp: Vector3 = P.call("Hips")
+	print("WCR POSE %s t=%.4f hips_y=%.2f headh=%.2f chest_p=%.2f chest_y=%.2f chest_r=%.2f head_p=%.2f head_y=%.2f handL_z=%.2f handR_z=%.2f staff=%.2f staff_x=%.2f lantern=%.2f lantern_x=%.2f hem_b=%.2f hem_f=%.2f hood=%.2f" % [
+		_segs[_si][0], _st, hp.y * 100.0, (P.call("Head") as Vector3).y * 100.0, a1.x, a1.y, a1.z, a2.x, a2.y,
+		-(P.call("LeftHand") as Vector3).z * 100.0, -(P.call("RightHand") as Vector3).z * 100.0,
+		rad_to_deg(atan2(-stf.z, stf.y)), rad_to_deg(atan2(stf.x, stf.y)), rad_to_deg(atan2(-ln.z, -ln.y)), rad_to_deg(atan2(ln.x, -ln.y)),
+		-((P.call("Cloth_robe_3_2") as Vector3) - hp).z * 100.0, -((P.call("Cloth_robe_0_2") as Vector3) - hp).z * 100.0,
+		-((P.call("Cloth_hood_0_2") as Vector3) - (P.call("Head") as Vector3)).z * 100.0])
+
+
 ## Any point of the body that moves more in one frame than its last speed carries it (by 5 cm) is a jump: named.
 func _jumps(sx: Transform3D, dt: float) -> void:
 	for k: String in ["hips", "head", "handR"]:
@@ -482,14 +569,15 @@ func _strip_frame() -> void:
 	var h := img.get_height()
 	var cw := int(h * 0.5)
 	img = img.get_region(Rect2i(w / 2 - cw / 2, 0, cw, h))
-	img.resize(180, 360)
+	var sw := _strip_w
+	img.resize(sw, sw * 2)
 	_strip_imgs.append(img)
 	if _strip_imgs.size() == _strip_n and _strip_dir != "":
-		var cols := mini(_strip_n, 6)
+		var cols := mini(_strip_n, maxi(6, 1440 / sw))
 		var rows := int(ceil(float(_strip_n) / cols))
-		var out := Image.create(180 * cols, 360 * rows, false, _strip_imgs[0].get_format())
+		var out := Image.create(sw * cols, sw * 2 * rows, false, _strip_imgs[0].get_format())
 		for i in _strip_imgs.size():
-			out.blit_rect(_strip_imgs[i], Rect2i(0, 0, 180, 360), Vector2i((i % cols) * 180, (i / cols) * 360))
+			out.blit_rect(_strip_imgs[i], Rect2i(0, 0, sw, sw * 2), Vector2i((i % cols) * sw, (i / cols) * sw * 2))
 		out.save_png("%s/strip_%s_%d.png" % [_strip_dir, _strip_seg, _rates[_pass]])
 		print("WCR STRIP saved ", _strip_seg, " ", _rates[_pass])
 
@@ -518,6 +606,8 @@ func _close_segment() -> void:
 ## carry the clips' pose without them on some frames (the modifiers run deferred, at the end of the frame).
 func _on_skel() -> void:
 	var sx := skel.get_global_transform_interpolated()
+	if not _pose.is_empty() and _si >= 0 and _si < _segs.size() and _pose.has(_segs[_si][0]):
+		_pose_line(sx)
 	for side: String in ["Left", "Right"]:
 		for b: String in ["Toes", "Foot"]:
 			_snap[side + b] = sx * skel.get_bone_global_pose(_bi[side + b]).origin

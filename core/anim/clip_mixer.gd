@@ -261,8 +261,8 @@ func global_rot(i: int) -> Quaternion:
 func rotate_global(i: int, r: Quaternion) -> void:
 	if i < 0:
 		return
-	var pg := global_rot(parent[i]) if parent[i] >= 0 else Quaternion.IDENTITY
-	rot[i] = pg.inverse() * r * pg * rot[i]
+	var pg := global_rot(parent[i]).normalized() if parent[i] >= 0 else Quaternion.IDENTITY
+	rot[i] = (pg.inverse() * r * pg * rot[i]).normalized()     # (layered turns drift off unit length; slerp needs it)
 
 
 ## The next commit() measures the offset between the pose last shown and the one now mixed, and decays it with a

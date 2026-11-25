@@ -22,9 +22,12 @@ const Spec := preload("res://core/player/wanderer_clip_spec.gd")
 const AaaClips := preload("res://core/enemy/aaa_clips.gd")
 const Smooth := preload("res://core/enemy/pose_smooth.gd")
 const Idles := preload("res://core/player/wanderer_idles.gd")
+const WMotion := preload("res://core/player/wanderer_motion.gd")
+const WxState := preload("res://core/weather/wx_state.gd")
 
 const MODEL_YAW := PI                 ## the glb faces +Z out of Blender; the rig faces -Z
 const HARD_LAND := 11.0               ## m/s down
+const MOD_DT_MAX := 1.0 / 30.0        ## the longest frame the modifiers (cloth springs) are stepped by
 enum { S_LOCO, S_AIR, S_ONE, S_MOVE }
 
 static var _ok := -1
@@ -145,6 +148,9 @@ var _wind_w := 0.0
 var _act: Animation
 var _act_t := -1.0
 var _act_w := 0.0
+var _act_wv := 0.0                           ## (layer weights eased on critically damped springs: their speed starts from zero,
+var _ov_v := PackedFloat32Array([0.0, 0.0, 0.0, 0.0, 0.0])   ##  so a layer fading in never kicks the lantern or the hem)
+var _hold_v := PackedFloat32Array([0.0, 0.0, 0.0])
 # procedural
 var _lean := Vector2.ZERO
 var _lean_v := Vector2.ZERO
@@ -165,6 +171,14 @@ var _ray := PhysicsRayQueryParameters3D.new()
 var _turn_deg := 90.0
 var _still_prev := 0.0
 var _ov_in := PackedFloat32Array([0.0, 0.0, 0.0, 0.0, 0.0])
+## The weather on him, read from WxState each tick (never written); a review scene may stand in for it with
+## {dir: Vector2, strength, gale, turbulence, w: {kind: weight}} (empty: WxState).
+var wx_force := {}
+var life := true                            ## the life layers on (a review may switch them off to compare)
+var motion := WMotion.new()                 ## the life layers over the clips (gait, breath, weight, inertia, staff, weather)
+var _b_hand_r := -1
+var _vw_prev := Vector3.ZERO                ## world velocity last tick, and the world acceleration (filtered) the cloth feels
+var _aw_f := Vector3.ZERO
 
 
 ## True when the wanderer's model and its clip library are in the project.
@@ -207,7 +221,12 @@ func setup(r: Variant) -> bool:
 	_overlay_clips()
 	_turn_deg = maxf(float(AaaClips.clip_info(_arch, &"turn_l").get(&"degrees", 90.0)), 10.0)
 	_ik_setup()                                         # before the cloth: the springs see the legs where the IK put them
-	ClothSprings.attach(skel)
+	cloth = ClothSprings.attach(skel)
+	# the modifiers (foot IK, cloth springs, soft collision) are stepped by frame() with the frame's time capped: the springs
+	# integrate per call, so one long frame (a load, a hitch) flung the lantern and the hem and they rang for half a second
+	skel.modifier_callback_mode_process = Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL
+	motion.setup(mx, clips)
+	_b_hand_r = mx.bone("RightHand")
 	active = true
 	if rig._skel != null:
 		rig._skel.visible = false                       # the procedural body's merged mesh: the model replaces it
@@ -464,6 +483,11 @@ func tick(vel: Vector3, on_floor: bool, dt: float) -> void:
 	_upper(speed, dt)
 	_hold(dt)
 	_procedural(lv, acc, speed, dt)
+	if life:
+		_life(vel, lv, acc, speed, on_floor, dt)
+	else:
+		motion.bob = 0.0
+		mx.rotate_global(_b_chest, _rq(Vector3.RIGHT, -sin(_t * 1.55) * 0.008))     # (the breath before the layers)
 	mx.commit(dt)
 	_sockets()
 	_ik_tick(on_floor, dt)
@@ -482,6 +506,7 @@ func frame() -> void:
 	if ik != null:
 		ik.interp = live        # the foot IK's tick numbers (locks, ground) drawn at the same point as the pose: a hold
 		                        # drawn a tick behind the pose it corrects slid the foot by a tick of the clip's motion
+	skel.advance(clampf(rig.get_process_delta_time(), 0.0, MOD_DT_MAX))
 
 
 # --- base states --------------------------------------------------------------------------------------------------------
@@ -751,7 +776,9 @@ func _overlays(speed: float, dt: float) -> void:
 	var a := 1.0 - exp(-14.0 * dt)
 	_ov_t += dt
 	for k in 5:
-		_ov[k] = lerpf(_ov[k], _ov_in[k], a)
+		var so := Smooth.spring(_ov[k], _ov_v[k], _ov_in[k], 22.0, dt)
+		_ov[k] = clampf(so.x, 0.0, 1.0)
+		_ov_v[k] = so.y
 		var clip := _ov_clip[k]
 		if clip != null and _ov[k] > 0.01:
 			if k == 3:                                      # the beam: arms out over a walk that keeps walking
@@ -782,11 +809,14 @@ func _acts(speed: float, on_floor: bool, dt: float) -> void:
 		return
 	_act_t += dt
 	var u := _act_t / maxf(_act.length, 0.1)
-	var tgt := 1.0 if still and u < 0.85 else 0.0
-	_act_w = lerpf(_act_w, tgt, 1.0 - exp(-(7.0 if tgt > _act_w else 9.0) * dt))
+	var tgt := 1.0 if still and u < 0.8 else 0.0
+	var sa := Smooth.spring(_act_w, _act_wv, tgt, 11.0 if tgt > 0.5 else 13.0, dt)
+	_act_w = clampf(sa.x, 0.0, 1.0)
+	_act_wv = sa.y
 	if u >= 1.0 or (not still and _act_w < 0.01):
 		_act = null
 		_act_w = 0.0
+		_act_wv = 0.0
 		return
 	mx.over(_act, _act_t, _act_w)
 
@@ -834,14 +864,19 @@ func _layer(a: Animation, u: float, w: float, lower: float) -> void:
 
 
 func _hold(dt: float) -> void:
-	var a := 1.0 - exp(-16.0 * dt)
-	_guard_w = lerpf(_guard_w, float(rig.guard), a)
-	_wind_w = lerpf(_wind_w, float(rig.wind), a)
+	var sg := Smooth.spring(_guard_w, _hold_v[0], float(rig.guard), 26.0, dt)
+	_guard_w = clampf(sg.x, 0.0, 1.0)
+	_hold_v[0] = sg.y
+	var sw := Smooth.spring(_wind_w, _hold_v[1], float(rig.wind), 26.0, dt)
+	_wind_w = clampf(sw.x, 0.0, 1.0)
+	_hold_v[1] = sw.y
 	if _guard_w > 0.01:
 		mx.over(clips.get(Spec.HOLD_GUARD) as Animation, _t, _guard_w, _m_upper)
 	if _wind_w > 0.01:
 		mx.over(clips.get(Spec.HOLD_WIND) as Animation, _t, _wind_w, _m_upper)
-	_charge_w = lerpf(_charge_w, smoothstep(0.0, 0.3, float(rig.charge)), a)
+	var sc := Smooth.spring(_charge_w, _hold_v[2], smoothstep(0.0, 0.3, float(rig.charge)), 26.0, dt)
+	_charge_w = clampf(sc.x, 0.0, 1.0)
+	_hold_v[2] = sc.y
 	if _charge_w > 0.01:
 		mx.over(clips.get(Spec.HOLD_CHARGE) as Animation, _t, _charge_w, _m_upper)
 
@@ -901,8 +936,7 @@ func _procedural(lv: Vector3, acc: Vector3, speed: float, dt: float) -> void:
 		mx.rotate_global(_b_uchest, _rq(Vector3.UP, _look.x * 0.12))
 		mx.rotate_global(_b_neck, _rq(Vector3.UP, _look.x * 0.3) * _rq(Vector3.RIGHT, _look.y * 0.35))
 		mx.rotate_global(_b_head, _rq(Vector3.UP, _look.x * 0.45) * _rq(Vector3.RIGHT, _look.y * 0.55))
-	# breath, and the body's weight on a landing (a spring on the hips' height)
-	mx.rotate_global(_b_chest, _rq(Vector3.RIGHT, -sin(_t * 1.55) * 0.008))
+	# the body's weight on a landing (a spring on the hips' height); the breath is WandererMotion's
 	var ds := Smooth.spring(_dip, _dip_v, 0.0, 15.0, dt)
 	_dip = ds.x
 	_dip_v = ds.y
@@ -910,6 +944,40 @@ func _procedural(lv: Vector3, acc: Vector3, speed: float, dt: float) -> void:
 		var hp := mx.pos[_b_hips]
 		hp.y += _dip * 0.2
 		mx.pos[_b_hips] = hp
+
+
+## The life layers (core/player/wanderer_motion.gd) over everything mixed so far, and the cloth's feel of the body's motion
+## and the weather's wind.
+func _life(vel: Vector3, lv: Vector3, acc: Vector3, speed: float, on_floor: bool, dt: float) -> void:
+	var moving := 0.0
+	for i in _gn:
+		moving += _gw[i]
+	moving *= _dw[0]                                      # the gait layers are a forward walk's (the strafes and backing keep theirs)
+	var taken := maxf(maxf(_c_w, _c2_w), maxf(_h_w, maxf(_guard_w, maxf(_wind_w, _charge_w))))
+	taken = maxf(taken, float(rig.ride))
+	for k in 5:
+		taken = maxf(taken, _ov[k])
+	if _state == S_AIR or _state == S_MOVE or _dead:
+		taken = 1.0
+	var calm := 1.0 - clampf(taken, 0.0, 1.0)              # (an idle act leaves him his legs)
+	taken = maxf(taken, _act_w * 0.85)
+	var busy: bool = rig.look_at_point != Vector3.INF or rig.idle_ctx.get("look", Vector3.INF) != Vector3.INF
+	var hand := _bone_xf(_b_hand_r).origin if _b_hand_r >= 0 else Vector3.ZERO
+	motion.tick(lv, acc, _yaw_rate, _phase, moving, 1.0 if _state == S_LOCO else 0.0, 1.0 - clampf(taken, 0.0, 1.0), calm, _still_t,
+		on_floor, rig.global_transform, hand, busy, wx_force, dt)
+	# the cloth is simulated about the hips (a lunge does not fling it): the body's travel and its changes of speed reach
+	# it as a force (the hem trails a walk, swings on past a stop), with the weather's wind
+	var aw := (vel - _vw_prev) / dt
+	_vw_prev = vel
+	aw.y = 0.0
+	if aw.length() > 60.0:
+		aw = aw.normalized() * 60.0
+	_aw_f = _aw_f.lerp(aw, 1.0 - exp(-18.0 * dt))
+	var sb := skel.get_node_or_null(^"Cloth") as SpringBoneSimulator3D       # (a level-of-detail switch rebuilds it)
+	if sb != null:
+		var wd: Vector2 = wx_force.get("dir", WxState.dir)
+		ClothSprings.blow(sb, wd, float(wx_force.get("strength", WxState.strength)), float(wx_force.get("turbulence", WxState.turbulence)),
+			Vector3(vel.x, 0.0, vel.z), _t, 1.0, _aw_f, 0.08)
 
 
 ## The rig's socket nodes (the gameplay's hand, head, chest, staff, lantern) follow their bones, in rig space.
@@ -964,7 +1032,7 @@ func _ik_tick(on_floor: bool, dt: float) -> void:
 		lowest = _ik_dy[i] if first else minf(lowest, _ik_dy[i])
 		first = false
 	_ik_hdy = lerpf(_ik_hdy, clampf(lowest, -0.35, 0.2), 1.0 - exp(-10.0 * dt))
-	ik.set_tick(_ik_hdy, _ik_dy, _ik_n)
+	ik.set_tick(_ik_hdy + motion.bob, _ik_dy, _ik_n)    # (the gait's pelvis bob: planted feet stay put)
 	if _b_toes[0] >= 0 and _b_toes[1] >= 0:             # feet held where they came down (core/anim/foot_lock.gd)
 		_balls[0] = _bone_xf(_b_toes[0]).origin
 		_balls[1] = _bone_xf(_b_toes[1]).origin
