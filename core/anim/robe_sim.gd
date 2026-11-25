@@ -150,6 +150,7 @@ var _cr2 := PackedFloat32Array()
 var _cv := PackedVector3Array()          ## the capsule's travel this substep (friction moves the cloth with it)
 var _h0 := Transform3D.IDENTITY          ## the hips in the world, last drawn frame
 var _h_ok := false
+var _hp0 := Vector3.ZERO                 ## the hips in the world, last drawn frame (the teleport test)
 var _foot_bones := PackedInt32Array()
 var _ground := 0.0
 var _t := 0.0
@@ -421,7 +422,10 @@ func _step() -> void:
 	var dt := step_dt
 	step_dt = 0.0
 	var sx := sk.get_global_transform_interpolated()
-	var h1 := sx * sk.get_bone_global_pose(_hips) * _hips_rest_inv       # the cut, carried by the hips (world)
+	var hpose := sx * sk.get_bone_global_pose(_hips)
+	var h1 := hpose * _hips_rest_inv                                     # the cut, carried by the hips (world)
+	var jump := hpose.origin.distance_to(_hp0)                           # (the hips themselves: h1's origin swings ~2 m in a roll)
+	_hp0 = hpose.origin
 	# the colliders this drawn frame (world)
 	for c in _cap_bone.size():
 		var g := sx * sk.get_bone_global_pose(_cap_bone[c])          # (the ends are kept in the bone's own rest frame)
@@ -432,7 +436,7 @@ func _step() -> void:
 		if b >= 0:
 			gy = minf(gy, (sx * sk.get_bone_global_pose(b)).origin.y)
 	_ground = (gy - 0.035) if gy != INF else sx.origin.y
-	if not _h_ok or dt > 0.25 or h1.origin.distance_to(_h0.origin) > RESET_JUMP or not enabled:
+	if not _h_ok or dt > 0.25 or jump > RESET_JUMP or not enabled:
 		_reset_to(h1)
 		_draw(h1, sx)
 		return
