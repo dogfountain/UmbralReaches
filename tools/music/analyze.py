@@ -469,6 +469,101 @@ def usage_report(ids):
         print("%-22s organ %4.1f%% | choir pad %4.1f%% | chant %4.1f%% | solo voice %4.1f%%" % (pid, 100 * tot["org"] / a, 100 * tot["pad"] / a, 100 * tot["chant"] / a, 100 * tot["voice"] / a))
 
 
+def _sustain_windows(x, win=1.5, hop=0.5, flux_thr=None):
+    """Round 9: the organ-like share of a stem. The stem is cut in windows of `win` s every `hop` s; a window is organ-like when it is a held sound: no new onset
+    (the loudness never gains more than SUSTAIN_FLUX dB within 40 ms) and a steady level (its 50 ms loudness stays within
+    `STEADY_DB` of itself). -> (organ-like share by energy, share by time, number of windows, energy-weighted). Silent windows (more than 50 dB under the loudest) are left out."""
+    mono = x.mean(axis=1).astype(np.float32)
+    n_fft, hop_s = 2048, 480
+    nfr = 1 + (mono.shape[0] - n_fft) // hop_s
+    if nfr < 40:
+        return 0.0, 0.0, 0
+    idx = np.arange(n_fft)[None, :] + hop_s * np.arange(nfr)[:, None]
+    rms = np.sqrt(np.mean(mono[idx] ** 2, axis=1) + 1e-12)
+    db = 20 * np.log10(rms)
+    rise = np.concatenate([np.zeros(4), db[4:] - db[:-4]])           # the loudness gained over 40 ms: a new note or strike
+    flux = rise
+    fps = dsp.SR / hop_s
+    w, h = int(win * fps), int(hop * fps)
+    top = db.max()
+    e_org = e_all = t_org = t_all = 0.0
+    for i in range(0, nfr - w, h):
+        seg_db = db[i:i + w]
+        e = float(np.mean(rms[i:i + w] ** 2))
+        if seg_db.mean() < top - 50:
+            continue
+        onset = float(np.max(flux[i:i + w])) > SUSTAIN_FLUX
+        steady = float(np.percentile(seg_db, 95) - np.percentile(seg_db, 5)) <= STEADY_DB
+        e_all += e
+        t_all += 1
+        if steady and not onset:
+            e_org += e
+            t_org += 1
+    return (e_org / max(e_all, 1e-20), t_org / max(t_all, 1), int(t_all))
+
+
+SUSTAIN_FLUX = 2.0
+STEADY_DB = 3.0
+
+
+def sustain_report(root, ids):
+    """Per piece and stem: the organ-like sustain share (held, steady, no new onsets) by energy; the piece figure is the stem figures averaged by stem length."""
+    allw = []
+    for pid in ids:
+        pj, st = load_piece(os.path.join(root, pid))
+        parts, tot = [], 0.0
+        for n, x in sorted(st.items()):
+            e, t, nw = _sustain_windows(x)
+            parts.append("%s %d%%" % (n, round(100 * e)))
+            tot += e
+        mean = tot / max(len(st), 1)
+        allw.append(mean)
+        print("%-22s sustain %3d%% | %s" % (pid, round(100 * mean), " ".join(parts)))
+    print("score mean sustain share %d%%  (pieces over 35%%: %s)" % (round(100 * sum(allw) / max(len(allw), 1)), sum(1 for v in allw if v > 0.35)))
+
+
+def organ_report(ids):
+    """Round 9: real organ (organ tracks) as a share of playing time: for each stem the fraction of its length with an organ note sounding (the union of the
+    organ notes' intervals), per piece the mean over its stems, and for the whole score the mean over every stem-second. The target is about 30%."""
+    from compose import ALL
+    tot_s = tot_o = 0.0
+    for pid in ids:
+        p = ALL[pid]()
+        spb = 60.0 / p.bpm
+        L = p.bars * p.beats_per_bar
+        per = []
+        for sn in p.stems:
+            iv = sorted((n[0], n[0] + n[1]) for t in p.tracks if t.stem == sn and t.instrument.startswith("organ") for n in t.notes)
+            cov, end = 0.0, 0.0
+            for a, b in iv:
+                a = max(a, end)
+                if b > a:
+                    cov += b - a
+                    end = b
+            per.append(min(cov / max(L, 1e-9), 1.0))
+        sec = p.bars * p.beats_per_bar * spb
+        tot_s += sec * len(per)
+        tot_o += sec * sum(per)
+        print("%-22s organ %3d%% of its stems' time | %s" % (pid, round(100 * sum(per) / max(len(per), 1)), " ".join("%s %d%%" % (sn, round(100 * v)) for sn, v in zip(p.stems, per) if v > 0.005)))
+    print("WHOLE SCORE organ share by stem-seconds: %.1f%%" % (100 * tot_o / max(tot_s, 1e-9)))
+
+
+def seam_report(root, ids):
+    """The seam test on every looping stem: flags a sample step more than 3x the local median step or a level step more than 1.5 dB over the 90th percentile of normal steps."""
+    bad = 0
+    for pid in ids:
+        pj, st = load_piece(os.path.join(root, pid))
+        if not pj.get("loop", True) and pj.get("role") == "stinger":
+            continue
+        for n, x in sorted(st.items()):
+            step, lvl, norm = seam(x)
+            flag = step > 3.0 or lvl > norm + 1.5
+            bad += flag
+            if flag:
+                print("%-22s %-10s SEAM  step x%.1f  level %.1f dB (normal %.1f)" % (pid, n, step, lvl, norm))
+    print("seam check: %d stems flagged" % bad)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("args", nargs="*")
@@ -483,6 +578,9 @@ def main():
     ap.add_argument("--stasis", action="store_true")
     ap.add_argument("--usage", action="store_true")
     ap.add_argument("--distinct", action="store_true")
+    ap.add_argument("--sustain", action="store_true")
+    ap.add_argument("--organ", action="store_true")
+    ap.add_argument("--seam", action="store_true")
     a = ap.parse_args()
     root = os.path.join(HERE, "..", "..", "art", "audio", "music")
     if a.args and os.path.isdir(a.args[0]) and os.path.exists(os.path.join(a.args[0], "piece.json")):
@@ -496,6 +594,15 @@ def main():
         dirs = [os.path.join(root, i) for i in ids]
     if a.distinct:
         distinct_report(os.path.dirname(dirs[0].rstrip("/")), [os.path.basename(d.rstrip("/")) for d in dirs])
+        return
+    if a.sustain:
+        sustain_report(os.path.dirname(dirs[0].rstrip("/")), [os.path.basename(d.rstrip("/")) for d in dirs])
+        return
+    if a.organ:
+        organ_report([os.path.basename(d.rstrip("/")) for d in dirs])
+        return
+    if a.seam:
+        seam_report(os.path.dirname(dirs[0].rstrip("/")), [os.path.basename(d.rstrip("/")) for d in dirs])
         return
     if a.usage:
         usage_report([os.path.basename(d.rstrip("/")) for d in dirs])

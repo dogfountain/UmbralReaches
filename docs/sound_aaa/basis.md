@@ -178,3 +178,7 @@ The choir is synthesised (`synth.py`: no sung-voice samples exist in the CC0 lib
 (level and spectrum of one note per instrument), `suite.py` (the listening suite MP3: every piece at the same loudness, with a tracklist).
 Sounds the model makes are not yet wired to the cue bank (it plays synth cues today); the AI pass writes files under
 `art/audio_ai/` and CueBank/Enemy audio pick them up in the next step.
+
+**Owed (round 9, Luke 25 Nov).** Real organ at about 30% of the whole score by stem-seconds (sacred pieces plus sections of Peal, Aurel, the Ending, a region or two, some stingers; lines, pedal, swells, registration changes, not a flat chord); the other 70% has none.
+No piece may be more than about 30% organ-like sustain (held, steady, no new onsets): `analyze.py --sustain` measures it (v7 mean 16%), `--organ` reports organ share per piece and for the whole score; phrase arcs, bow changes, humanised velocity/timing and thinner voicings still to be written.
+The loop-seam check now has a summary (`analyze.py --seam`), to be run on every render; the Rift's 30 s static harmonic stretch is still to be fixed.
