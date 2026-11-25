@@ -75,7 +75,7 @@ void vertex() {
 		if (thin_from > 0.0) {
 			float kept = mix(1.0, thin_keep, smoothstep(min(thin_from, fe * 0.5), fe, dp));
 			shrink = min(shrink, smoothstep(1.0 - kept, 1.0 - kept + 0.08, keep));
-			grow = inversesqrt(kept);
+			grow = pow(kept, -0.38);                    // (survivors widen a little less than the share they replace: the far meadow is fewer, larger tufts, not the same pixels)
 		}
 		if (lod_swap != 0.0) {
 			// the near clump and the far clump of the same plants swap one plant at a time (each at its own distance in a 4 m band):
