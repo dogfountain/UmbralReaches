@@ -39,8 +39,8 @@ func _ready() -> void:
 			var tm := TorusMesh.new()
 			tm.inner_radius = 0.07
 			tm.outer_radius = 0.11
-			tm.rings = 16
-			tm.ring_segments = 8
+			tm.rings = 10
+			tm.ring_segments = 6
 			mi.mesh = tm
 			mi.rotation.x = PI * 0.5
 		"candle":

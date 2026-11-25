@@ -33,7 +33,7 @@ static func molten(host: Node3D, at: Vector3, radius: float, seed_v: float) -> v
 	cm.top_radius = radius
 	cm.bottom_radius = radius
 	cm.height = 0.04
-	cm.radial_segments = 28
+	cm.radial_segments = 16
 	cm.rings = 1
 	var sh := Shader.new()
 	sh.code = MOLTEN_SHADER
@@ -121,8 +121,8 @@ static func bell_mould(host: Node3D, xf: Transform3D) -> void:
 		var tm := TorusMesh.new()
 		tm.inner_radius = r - 0.045
 		tm.outer_radius = r + 0.045
-		tm.rings = 20
-		tm.ring_segments = 8
+		tm.rings = 12
+		tm.ring_segments = 6
 		var band := MeshInstance3D.new()
 		band.mesh = tm
 		band.material_override = iron

@@ -680,7 +680,7 @@ func _briar_band_build() -> void:
 	cy.height = 1.0
 	cy.cap_top = false
 	cy.cap_bottom = false
-	cy.radial_segments = 64
+	cy.radial_segments = 32
 	cy.rings = 1
 	_briar_band.mesh = cy
 	var m := StandardMaterial3D.new()
