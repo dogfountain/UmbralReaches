@@ -34,6 +34,22 @@ while [ -z "$slot" ]; do
 	fi
 done
 trap 'rm -rf $slot' EXIT
+# A capture's world load comes first: a Blender run (not a Godot one) does not start while a capture window opened in the last
+# GUARD_LOAD_S seconds (its load peaks ~6.2 GB; a bake beside it held pressure at warn and the guard killed the load, 25 Nov).
+GUARD_LOAD_S=${GUARD_LOAD_S:-300}
+case "$1" in
+	*godot*) ;;
+	*)
+		while [ -d /tmp/umbral_capture_lock ]; do
+			owner=$(cat /tmp/umbral_capture_lock/pid 2>/dev/null)
+			[ -z "$owner" ] && break
+			kill -0 $owner 2>/dev/null || break
+			age=$(( $(date +%s) - $(stat -f %m /tmp/umbral_capture_lock) ))
+			[ $age -ge $GUARD_LOAD_S ] && break
+			sleep 5
+		done
+		;;
+esac
 "$@" &
 pid=$!
 page=$(pagesize)
