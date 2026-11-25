@@ -24,7 +24,7 @@ const CAMPS: Array[Dictionary] = [
 	# the pilgrims who turned back at the Last Milestone, and a pack that walks the road's last stretch.
 	{"name": "the deep wood's nest", "at": Vector3(-519.0, 60.0, -67.5), "kinds": ["mite", "mite", "mite", "mite", "crawler"], "probe": 0.0, "r": 1.8},
 	{"name": "the wood's north edge", "at": Vector3(-423.0, 60.0, -61.5), "kinds": ["leaper", "crawler", "spitter"], "probe": 0.0},
-	{"name": "the Last Milestone", "at": Vector3(-531.0, 60.0, 63.5), "kinds": ["wretch", "husk", "gaunt"], "probe": 0.0},
+	{"name": "the Last Milestone", "at": Vector3(-531.0, 60.0, 69.0), "kinds": ["wretch", "husk", "gaunt"], "probe": 0.0},
 	{"name": "the road's last stretch", "at": Vector3(-468.0, 60.0, 46.5), "kinds": ["gaunt", "gaunt", "crawler"], "probe": 0.0,
 		"patrol": [Vector2(-468.0, 46.5), Vector2(-484.0, 44.5), Vector2(-500.0, 42.5), Vector2(-484.0, 46.5)]},
 	# --- the Kings' Barrows (tier 3): barrow-wights between the mounds, the kings' war-band on the ridge's shoulder,
@@ -63,8 +63,8 @@ const CAMPS: Array[Dictionary] = [
 	# --- the Bellfall (under Lastlight's south wall since the Stair took the Crowns' east corner): the bell's heat on the
 	# crater's west lip (cinder casters, a bulwark), tollmen on the east floor who ring when you come (the Eighth Ringer
 	# holds the bell); and a round on bell_link under the rift's west berm.
-	{"name": "the crater's west lip", "at": Vector3(491.25, 60.0, 121.25), "kinds": ["cinder", "cinder", "bulwark"], "probe": 0.0, "r": 2.8},
-	{"name": "the crater's east floor", "at": Vector3(501.0, 60.0, 171.0), "kinds": ["tollman", "husk", "gaunt"], "probe": 0.0},
+	{"name": "the crater's west lip", "at": Vector3(489.0, 60.0, 112.0), "kinds": ["cinder", "cinder", "bulwark"], "probe": 0.0, "r": 2.8},
+	{"name": "the crater's east floor", "at": Vector3(502.0, 60.0, 168.0), "kinds": ["tollman", "husk", "gaunt"], "probe": 0.0},
 	{"name": "the round below bell_link", "at": Vector3(375.0, 60.0, -88.5), "kinds": ["husk", "gaunt", "wretch"], "probe": 0.0,
 		"patrol": [Vector2(375.0, -88.5), Vector2(381.0, -80.5), Vector2(373.0, -70.5), Vector2(367.0, -80.5)]},
 	# --- Lastlight (tier 2): the walled waystation is a safe place, and the road from Saltmarket to its gate is the

@@ -23,8 +23,11 @@ const Tiers := preload("res://core/life/encounters/tiers.gd")
 const Guardians := preload("res://core/life/encounters/guardians.gd")
 
 const NEW_REGIONS := ["quarry", "holds", "foundry", "moor", "orchard", "necropolis", "mere"]
-const CAMPS_PER_10K := 4.2          ## r33: 21 camps over 50,600 m²
-const FOES_PER_1K := 1.1            ## r33: ~55 camp foes over 50,600 m²
+## r33: 21 camps and ~55 camp foes over 50,600 m². The Realm spread 1.5x (24 Nov, "the same amount of everything" over 2.25x the
+## ground): the same counts over SPREAD_AREA x the area, so each density divides by it.
+const SPREAD_AREA := 2.25
+const CAMPS_PER_10K := 4.2 / SPREAD_AREA
+const FOES_PER_1K := 1.1 / SPREAD_AREA
 ## what each region's roster must show (kind keys or "@variant")
 const ROSTER := {
 	"quarry": ["leaper", "@stonebound"], "foundry": ["cinder", "bulwark"], "moor": ["gaunt"],
