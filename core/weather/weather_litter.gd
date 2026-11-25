@@ -4,11 +4,11 @@ extends Node3D
 ##             and dust (the cover map), with grit round it.
 ##   SHARDS    starfall: a fallen star leaves a crater of glowing shards (the Star Crater's own Blender model, smaller), the star rime
 ##             round it cooling over the night (the cover's glow).
-## In-house Blender models only (art/models/rock_*.glb, props/lore_rubble_*, wonders/star_crater_shards.glb), loaded once behind the
+## In-house Blender models only (props/lore_rubble_*, wonders/star_crater_shards.glb), loaded once behind the
 ## loading cover. Pools that never grow: a new one takes the place of the oldest out of sight. Load by path (no class_name).
 
 const RL := preload("res://core/world/realm/realm_land.gd")
-const ROCKS := ["res://art/models/rock_a.glb", "res://art/models/rock_b.glb"]
+const ROCKS := ["res://art/models/props/lore_rubble_a_m.glb", "res://art/models/props/lore_rubble_c_m.glb", "res://art/models/props/lore_rubble_d_m.glb"]      ## (the old rock_a / rock_b read as white low-poly balls)
 const GRIT := ["res://art/models/props/lore_rubble_a_p.glb", "res://art/models/props/lore_rubble_b_p.glb", "res://art/models/props/lore_rubble_c_p.glb"]
 const SHARDS := "res://art/models/wonders/star_crater_shards.glb"
 const MAX_ROCKS := 12

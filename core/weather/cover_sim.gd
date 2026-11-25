@@ -110,6 +110,7 @@ var _snap_t := SAVE_EVERY
 var _snap_busy := false
 var saved := 0                                ## snapshots written (tests)
 var _seed_age := 0.0
+var _fire_k := 0
 var _mirror: RefCounted = null                ## the fixed texture `cover_tex` points at (rd_mirror.gd: set once, copied into each step)
 var _rw: Node = null
 var _ghost_p := Vector3.INF
@@ -389,6 +390,15 @@ func add_mark(at: Vector2, r: float, ch: Dictionary) -> void:
 	for k in 4:
 		if (v[k] as Vector4).length_squared() > 0.0:
 			_since[k] = 0.0
+	if (v[2] as Vector4).z > 0.0:
+		_since[3] = 0.0
+
+
+## A fire's warmth: the snow and frost within r of it melt (a clearing, not a mark: mode 1 in the pass).
+func add_clear(at: Vector2, r: float) -> void:
+	if _queue.size() > 64:
+		return
+	_queue.append([Vector4(at.x, at.y, r, 1.0), Vector4(0.6, 0.0, 0.0, 0.6), Vector4.ZERO, Vector4.ZERO, Vector4.ZERO])
 
 
 ## A COVER dictionary as the four tile vectors, scaled by k (hue is not scaled).
@@ -585,6 +595,19 @@ func _step(dt_min: float, cam: Camera3D) -> void:
 			n = _add_event(n, Vector2.ZERO, 0.0, 0.2, {"water": rain * 0.8, "ice": frost * 0.6}, 1.0)
 	for k in 4:
 		_since[k] = float(_since[k]) + dt_min
+	# the lit fires near the camera keep the snow and frost off round them (a brazier's bowl, a hearth's yard), every fourth step
+	_fire_k += 1
+	if _fire_k % 4 == 0 and float(_since[0]) < LINGER[0]:
+		var nf := 0
+		for i in Reg.size():
+			if nf >= 6:
+				break
+			if Reg.on[i] == 0 or int(Reg.kind[i]) != Reg.Kind.FIRE:
+				continue
+			var fp: Vector3 = Reg.pos[i]
+			if Vector2(fp.x - cp.x, fp.z - cp.z).length() < 90.0:
+				add_clear(Vector2(fp.x, fp.z), 4.0)
+				nf += 1
 	# marks
 	var m := mini(_queue.size(), MAX_ST)
 	for i in m:
@@ -647,6 +670,8 @@ func _add_event(n: int, c: Vector2, r: float, spread: float, cov: Dictionary, k:
 		if vt.length_squared() > 0.0:
 			_since[t] = 0.0
 			any = true
+	if (v[2] as Vector4).z > 0.0:
+		_since[3] = 0.0                       # the glow's colour lives in tile 3: read it wherever anything glows
 	if not any:
 		return n
 	_ev_pos[n] = Vector4(c.x, c.y, r, spread)

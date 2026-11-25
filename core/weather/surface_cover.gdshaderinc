@@ -197,10 +197,16 @@ void cover_surface(Cover c, vec3 wp, vec3 gn, float cue, float porous, float poo
 	float ember_k = cover_light.w > 0.0 ? cover_light.w : 1.0;
 	float cam_d = distance(wp, cover_eye);
 	float near_k = 1.0 - smoothstep(25.0, 60.0, cam_d);
-	float n1 = cv_noise(xz * 1.3);
-	float n2 = cv_noise(xz * 5.1 + 7.0);
-	float nb = cv_noise(xz * 0.31 + 3.0);
 	float up = clamp(gn.y, 0.0, 1.0);
+	// the patterns (noise, cracks, veins, embers) are drawn in the surface's own plane: on a wall the world's xz would smear into streaks
+	vec2 pq = xz;
+	if (up < 0.55) {
+		vec3 an = abs(gn);
+		pq = an.x > an.z ? vec2(wp.z, wp.y) : vec2(wp.x, wp.y);
+	}
+	float n1 = cv_noise(pq * 1.3);
+	float n2 = cv_noise(pq * 5.1 + 7.0);
+	float nb = cv_noise(pq * 0.31 + 3.0);
 	float flat_k = smoothstep(0.5, 0.9, up);
 	float lum = dot(alb, vec3(0.299, 0.587, 0.114));
 
@@ -213,7 +219,7 @@ void cover_surface(Cover c, vec3 wp, vec3 gn, float cue, float porous, float poo
 	// --- void corruption: violet veins creeping through the ground, dead grey patches between them ---
 	float vd = c.c.g;
 	if (vd > 0.01) {
-		vec2 vq = xz * 0.45 + vec2(cv_noise(xz * 0.13), cv_noise(xz * 0.13 + 5.0)) * 3.0;
+		vec2 vq = pq * 0.45 + vec2(cv_noise(pq * 0.13), cv_noise(pq * 0.13 + 5.0)) * 3.0;
 		float vein = 1.0 - smoothstep(0.0, 0.045 + 0.03 * (1.0 - near_k), abs(cv_noise(vq) - 0.5));
 		float vein2 = 1.0 - smoothstep(0.0, 0.03, abs(cv_noise(vq * 2.3 + 11.0) - 0.5));
 		float reach = smoothstep(0.1, 0.9, vd + (nb - 0.5) * 0.5);
@@ -237,14 +243,14 @@ void cover_surface(Cover c, vec3 wp, vec3 gn, float cue, float porous, float poo
 	if (ch > 0.01) {
 		float brown = smoothstep(0.03, 0.35, ch);
 		alb = mix(alb, vec3(lum) * vec3(1.3, 0.95, 0.55), brown * 0.7);
-		float blk = smoothstep(0.32, 0.75, ch + (n2 - 0.5) * 0.35 + (n1 - 0.5) * 0.25);
+		float blk = smoothstep(0.32, 0.75, ch * (0.55 + 0.45 * up) + (n2 - 0.5) * 0.35 + (n1 - 0.5) * 0.25);
 		vec3 charc = vec3(0.016, 0.014, 0.013) * (0.7 + 0.6 * n2);
 		alb = mix(alb, charc, blk);
 		rough = mix(rough, 0.97, blk);
 		metal = mix(metal, 0.0, blk);
 		// embers in the char's crazing while it is fresh
 		if (heat > 0.01) {
-			float crz = abs(cv_noise(xz * 2.7) - 0.5) + abs(cv_noise(xz * 6.1 + 4.0) - 0.5) * 0.5;
+			float crz = abs(cv_noise(pq * 2.7) - 0.5) + abs(cv_noise(pq * 6.1 + 4.0) - 0.5) * 0.5;
 			float seam = 1.0 - smoothstep(0.0, 0.06, crz);
 			if (near_k > 0.01) {
 				// up close the embers glow in the photoscanned crust's own cracks
@@ -254,19 +260,19 @@ void cover_surface(Cover c, vec3 wp, vec3 gn, float cue, float porous, float poo
 			}
 			float spot = smoothstep(0.72, 0.9, n2);
 			float flick = 0.65 + 0.35 * sin(TIME * (2.0 + 3.0 * n1) + n2 * 20.0);
-			emis += vec3(1.0, 0.3, 0.05) * (seam * 0.8 + spot) * blk * smoothstep(0.05, 0.6, heat) * flick * 2.2 * ember_k;
+			emis += vec3(1.0, 0.3, 0.05) * (seam * 0.8 + spot) * blk * smoothstep(0.2, 0.8, heat) * flick * 1.6 * ember_k * smoothstep(0.35, 0.75, up);
 		}
 	}
 	// --- fresh cracks in the ground (tremors, a fire sky's heat) ---
 	float cr = c.d.g;
 	if (cr > 0.01 && flat_k > 0.01) {
-		vec2 cq = xz * 0.7 + vec2(cv_noise(xz * 0.2), cv_noise(xz * 0.2 + 9.0)) * 1.5;
+		vec2 cq = pq * 0.7 + vec2(cv_noise(pq * 0.2), cv_noise(pq * 0.2 + 9.0)) * 1.5;
 		float cv = abs(cv_noise(cq) - 0.5);
 		float crack = (1.0 - smoothstep(0.0, 0.025 + 0.02 * (1.0 - near_k), cv)) * smoothstep(0.15, 0.6, cr + (nb - 0.5) * 0.4) * flat_k;
 		alb *= 1.0 - crack * 0.85;
 		vec2 cg = cv_noise_grad(cq);
 		n = normalize(n + vec3(cg.x, 0.0, cg.y) * crack * 0.6 * sign(cv_noise(cq) - 0.5));
-		emis += vec3(1.0, 0.35, 0.08) * crack * smoothstep(0.1, 0.5, heat) * 1.5;
+		emis += vec3(1.0, 0.35, 0.08) * crack * smoothstep(0.15, 0.6, heat) * 1.2;
 	}
 	// --- dust and sand: drifts in the lees with wind ripples near ---
 	float du = c.b.b;
@@ -274,7 +280,7 @@ void cover_surface(Cover c, vec3 wp, vec3 gn, float cue, float porous, float poo
 		float dhgt = wp.y - c.gy;
 		float dwall = (1.0 - smoothstep(0.05, 0.35 * du + 0.05, dhgt)) * (1.0 - flat_k) * step(-50.0, dhgt) * step(pool, 0.99);
 		float dk = smoothstep(0.08, 0.7, du * (0.4 + 0.6 * max(up, dwall)) + (n1 - 0.5) * 0.35 + cue * 0.2);
-		vec3 sand = vec3(0.42, 0.33, 0.21) * (0.85 + 0.3 * nb);
+		vec3 sand = vec3(0.34, 0.22, 0.11) * (0.8 + 0.35 * nb);             // (a warm ochre: pale sand read as snow under the moon)
 		if (near_k > 0.01) {
 			vec4 sd = cover_detail_at(xz, 3.0, 0.45);
 			sand *= 1.0 + (sd.b - 0.5) * 0.5 * near_k;
@@ -289,8 +295,11 @@ void cover_surface(Cover c, vec3 wp, vec3 gn, float cue, float porous, float poo
 	float ash = c.a.b;
 	if (ash > 0.01) {
 		float ak = smoothstep(0.05, 0.6, ash * (0.35 + 0.65 * up) + (n1 - 0.5) * 0.3);
-		vec3 ash_c = mix(vec3(0.36, 0.35, 0.34), vec3(0.13, 0.125, 0.125), clamp(cue * 0.8 + n2 * 0.3, 0.0, 1.0));
-		alb = mix(alb, ash_c * (0.85 + 0.25 * nb), ak * 0.92);
+		vec3 ash_c = mix(vec3(0.2, 0.185, 0.17), vec3(0.075, 0.07, 0.068), clamp(cue * 0.9 + n2 * 0.35 + (1.0 - up) * 0.2, 0.0, 1.0));
+		ash_c *= 0.75 + 0.4 * nb;
+		float cfleck = step(0.8, cv_hash(floor(pq * 11.0))) * near_k;
+		ash_c = mix(ash_c, vec3(0.02, 0.018, 0.017), cfleck * 0.8);
+		alb = mix(alb, ash_c, ak * 0.92);
 		rough = mix(rough, 0.97, ak);
 		metal = mix(metal, 0.0, ak);
 		n = normalize(mix(n, gn, ak * 0.6));
@@ -306,10 +315,11 @@ void cover_surface(Cover c, vec3 wp, vec3 gn, float cue, float porous, float poo
 		lc = vec2(cos(ang) * lc.x - sin(ang) * lc.y, sin(ang) * lc.x + cos(ang) * lc.y);
 		float leaf = 1.0 - smoothstep(0.6, 1.0, length(lc / vec2(0.2, 0.09)));
 		float k = step(1.0 - lit * (0.55 + 0.5 * cue), lh) * leaf * near_k * flat_k;
-		vec3 lcol = mix(vec3(0.34, 0.14, 0.04), vec3(0.42, 0.3, 0.06), cv_hash(cell + 2.0));
-		alb = mix(alb, lcol * (0.6 + 0.6 * cv_hash(cell + 4.0)), k);
-		// far off the litter is a warm brown wash
-		alb = mix(alb, alb * vec3(1.15, 0.92, 0.7), lit * 0.35 * flat_k * (1.0 - near_k));
+		vec3 lcol = mix(vec3(0.16, 0.07, 0.025), vec3(0.22, 0.15, 0.04), cv_hash(cell + 2.0));
+		alb = mix(alb, lcol * (0.55 + 0.6 * cv_hash(cell + 4.0)), k * 0.85);
+		// the blown leaves as a whole: a warm umber drift, thickest in the lees (reads from afar too)
+		float drift_l = smoothstep(0.15, 0.7, lit + (nb - 0.5) * 0.4) * flat_k;
+		alb = mix(alb, vec3(lum) * vec3(1.35, 0.95, 0.55) + vec3(0.01, 0.005, 0.0), drift_l * 0.55);
 	}
 	// --- wet: soaks dark and glossy; puddles fill the hollows; floods stand on low ground ---
 	float wet = c.a.g;
@@ -349,7 +359,7 @@ void cover_surface(Cover c, vec3 wp, vec3 gn, float cue, float porous, float poo
 			if (near_k > 0.01) {
 				vec2 slope = vec2(0.0);
 				if (cover_q.z > 0.5 && cover_fall.y > 0.03) {
-					slope += cover_rain_rings(xz, 0.6 + cover_fall.y) * cover_fall.y;
+					slope += cover_rain_rings(xz, 0.6 + cover_fall.y) * cover_fall.y * 0.7 * near_k * near_k;
 				}
 				if (cover_q.w > 0.5 && ripple_n > 0.5) {
 					slope += ripple_at(xz).xy * 6.0;
@@ -367,7 +377,7 @@ void cover_surface(Cover c, vec3 wp, vec3 gn, float cue, float porous, float poo
 			// frozen: pale grey ice with white cracks and trapped bubbles
 			if (ice > 0.25) {
 				float fz = smoothstep(0.25, 0.6, ice) * pk;
-				float icr = 1.0 - smoothstep(0.0, 0.02, abs(cv_noise(xz * 2.2) - 0.5));
+				float icr = 1.0 - smoothstep(0.0, 0.02, abs(cv_noise(pq * 2.2) - 0.5));
 				vec3 ice_n = vec3(0.0, 1.0, 0.0);
 				if (near_k > 0.01) {
 					vec4 id = cover_detail_at(xz, 1.0, 0.35);
@@ -384,12 +394,13 @@ void cover_surface(Cover c, vec3 wp, vec3 gn, float cue, float porous, float poo
 	if (ice > 0.01) {
 		float ik = smoothstep(0.03, 0.5, ice);
 		rough = mix(rough, 0.12, ik * 0.75);
-		float rime = smoothstep(0.35, 0.85, ice * (0.4 + 0.6 * up) + (n2 - 0.5) * 0.4) * (1.0 - smoothstep(0.4, 0.8, wet) * 0.5);
-		vec3 rime_c = mix(vec3(0.55, 0.62, 0.72), vec3(0.1, 0.09, 0.13), smoothstep(0.2, 0.7, drain));
-		alb = mix(alb, rime_c, rime * 0.7);
-		alb = mix(alb, alb * vec3(0.88, 0.94, 1.08), ik * 0.5);
+		float rime = smoothstep(0.45, 0.9, ice * (0.4 + 0.6 * up) + (n2 - 0.5) * 0.5) * (1.0 - smoothstep(0.4, 0.8, wet) * 0.6);
+		float rime_f = step(0.55, cv_hash(floor(pq * 22.0)) + ice * 0.25) * near_k;      // the crystals, close up
+		vec3 rime_c = mix(vec3(0.5, 0.57, 0.66), vec3(0.1, 0.09, 0.13), smoothstep(0.2, 0.7, drain));
+		alb = mix(alb, alb * vec3(0.72, 0.8, 0.95), ik * 0.6);                        // the glaze: darker, cold, glossy
+		alb = mix(alb, rime_c, rime * mix(0.3, 0.55, rime_f));
 		if (cover_q.y > 0.5 && near_k > 0.01) {
-			float gl = step(0.985, cv_hash(floor(xz * 30.0)));
+			float gl = step(0.985, cv_hash(floor(pq * 30.0)));
 			emis += vec3(0.6, 0.75, 1.0) * gl * rime * near_k * (0.5 + 0.5 * sin(TIME * 2.0 + xz.x * 40.0)) * 0.6 * spark * (1.0 + cover_light.z * 4.0);
 		}
 	}
@@ -402,9 +413,18 @@ void cover_surface(Cover c, vec3 wp, vec3 gn, float cue, float porous, float poo
 		float drift = (1.0 - smoothstep(0.02 + 0.5 * snow * (0.6 + 0.8 * nb), 0.08 + 0.6 * snow, hgt)) * smoothstep(0.2, 0.55, snow) * (1.0 - flat_k);
 		catch_k = max(catch_k, drift * step(-50.0, hgt) * step(pool, 0.99));          // (not the ground itself)
 		float cov = snow * 1.6 * catch_k + cue * 0.25 * snow;
-		float speck = smoothstep(0.35, 0.0, snow);                       // a thin fall lies in flecks
-		float thr = mix(0.5 + (n1 - 0.5) * 0.5, n2, speck * 0.7);
+		float speck = smoothstep(0.45, 0.05, snow);                      // a thin fall (hail, a dusting) lies in grains
+		float thr = 0.5 + (n1 - 0.5) * 0.5;
 		float sk = smoothstep(thr - 0.12, thr + 0.12, cov);
+		if (speck > 0.01) {
+			vec2 gq = pq * 16.0;
+			vec2 gc = floor(gq);
+			float gh = cv_hash(gc);
+			float dotm = 1.0 - smoothstep(0.18, 0.32, length(fract(gq) - vec2(0.3 + 0.4 * cv_hash(gc + 3.0), 0.3 + 0.4 * cv_hash(gc + 7.0))));
+			float grains = step(gh, cov * 1.4) * dotm;
+			float wash = clamp(cov * 0.9, 0.0, 0.6);
+			sk = mix(sk, mix(wash, grains, near_k), speck);
+		}
 		// the lip: a snow edge catches light and has a softer shadow (a thin brighter rim on the boundary)
 		float lip = smoothstep(thr - 0.12, thr, cov) * (1.0 - smoothstep(thr + 0.02, thr + 0.14, cov));
 		float tr = cover_trail(xz);
@@ -454,9 +474,9 @@ void cover_surface(Cover c, vec3 wp, vec3 gn, float cue, float porous, float poo
 		float ghost_k = smoothstep(0.15, 0.25, hue) * (1.0 - smoothstep(0.35, 0.45, hue));
 		float spore_k = smoothstep(0.35, 0.45, hue);
 		// rime ferns (aurora, ghosts): curling lines; spores and star dust: points
-		vec2 q = xz * 1.1 + vec2(cv_noise(xz * 0.4), cv_noise(xz * 0.4 + 7.0)) * (1.5 + ghost_k * 2.0);
+		vec2 q = xz * 1.1 + vec2(cv_noise(pq * 0.4), cv_noise(pq * 0.4 + 7.0)) * (1.5 + ghost_k * 2.0);
 		float fern = 1.0 - smoothstep(0.0, 0.05, abs(cv_noise(q) - 0.5));
-		float dots = step(0.93 - gw * 0.06, cv_hash(floor(xz * 9.0))) * near_k;
+		float dots = step(0.93 - gw * 0.06, cv_hash(floor(pq * 9.0))) * near_k;
 		float pat = mix(fern * (0.45 + 0.55 * up), dots, spore_k * 0.8);
 		float reach = smoothstep(0.05, 0.6, gw + (nb - 0.5) * 0.4);
 		alb = mix(alb, alb + gc * 0.08, reach * 0.6);
@@ -518,9 +538,9 @@ void cover_foliage(Cover c, vec3 wp, float up, inout vec3 alb, inout float alpha
 		emis += vec3(1.0, 0.3, 0.05) * blk * smoothstep(0.1, 0.6, c.b.g) * step(0.86, n2) * 1.6;
 	}
 	float du = c.b.b;
-	alb = mix(alb, vec3(0.4, 0.32, 0.2), smoothstep(0.1, 0.8, du) * up * 0.6);
+	alb = mix(alb, vec3(0.3, 0.2, 0.1), smoothstep(0.1, 0.8, du) * up * 0.6);
 	float ash = c.a.b;
-	alb = mix(alb, vec3(0.3, 0.29, 0.28), smoothstep(0.05, 0.7, ash) * (0.3 + 0.7 * up) * 0.85);
+	alb = mix(alb, vec3(0.15, 0.14, 0.13), smoothstep(0.05, 0.7, ash) * (0.3 + 0.7 * up) * 0.85);
 	float wet = c.a.g;
 	alb *= 1.0 - smoothstep(0.05, 0.5, wet) * 0.28;
 	rough = mix(rough, 0.35, smoothstep(0.05, 0.5, wet));
@@ -528,7 +548,7 @@ void cover_foliage(Cover c, vec3 wp, float up, inout vec3 alb, inout float alpha
 	if (ice > 0.01) {
 		float rim = smoothstep(0.2, 0.9, ice) * (0.35 + 0.65 * smoothstep(0.4, 0.75, n2));
 		vec3 rime_c = mix(vec3(0.6, 0.68, 0.78), vec3(0.12, 0.1, 0.15), smoothstep(0.2, 0.7, drain));
-		alb = mix(alb, rime_c, rim * 0.6);
+		alb = mix(alb, rime_c, rim * 0.35);
 		rough = mix(rough, 0.2, rim);
 	}
 	float snow = c.a.r;
@@ -593,7 +613,7 @@ void cover_character(Cover c, vec3 wp, vec3 wn, float porous, inout vec3 alb, in
 	alb *= 1.0 - smoothstep(0.05, 0.6, wet) * mix(0.15, 0.45, porous);
 	rough = mix(rough, 0.3, smoothstep(0.05, 0.6, wet) * porous);
 	float ash = max(fall_ash, c.a.b * 0.6);
-	alb = mix(alb, vec3(0.3, 0.29, 0.28), smoothstep(0.1, 0.8, ash) * smoothstep(0.3, 0.8, up) * 0.7);
+	alb = mix(alb, vec3(0.16, 0.15, 0.14), smoothstep(0.1, 0.8, ash) * smoothstep(0.3, 0.8, up) * 0.7);
 	float du = max(cover_fall.w * 0.7, c.b.b * 0.5);
 	alb = mix(alb, vec3(0.4, 0.32, 0.2), smoothstep(0.1, 0.8, du) * smoothstep(0.2, 0.8, up) * 0.5);
 	float ice = c.a.a;

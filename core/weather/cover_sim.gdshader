@@ -29,7 +29,7 @@ uniform vec4 ev_b[12];
 uniform vec4 ev_c[12];
 uniform vec4 ev_d[12];
 uniform int st_n = 0;
-uniform vec4 st_pos[16];                   // x, z, r, 0
+uniform vec4 st_pos[16];                   // x, z, r, mode (0 a mark: max; 1 a clearing: tile 0 scaled down by st_a, a fire's warmth)
 uniform vec4 st_a[16];
 uniform vec4 st_b[16];
 uniform vec4 st_c[16];
@@ -150,6 +150,10 @@ void fragment() {
 		float d = distance(wp, s.xy) + (vn(wp * 0.4 + s.xy) - 0.5) * s.z * 0.35;
 		float f = 1.0 - smoothstep(s.z * 0.45, s.z, d);
 		if (f <= 0.002) {
+			continue;
+		}
+		if (s.w > 0.5) {
+			A *= vec4(1.0) - st_a[i] * f;          // a fire melts the snow and the frost round it
 			continue;
 		}
 		A = max(A, st_a[i] * f);

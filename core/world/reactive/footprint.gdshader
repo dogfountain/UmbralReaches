@@ -60,7 +60,7 @@ void fragment() {
 		// a boot sole: a broad ball and a narrower heel, a waist between
 		float ball = ell(q, vec2(0.0, 0.42), vec2(0.62, 0.55));
 		float heel = ell(q, vec2(0.0, -0.58), vec2(0.42, 0.36));
-		float waist = ell(q, vec2(0.04 * side, -0.05), vec2(0.4, 0.42));
+		float waist = ell(q, vec2(0.04 * side, -0.08), vec2(0.46, 0.62));     // (a sole, not two blobs: the waist joins ball and heel)
 		m = max(max(ball, heel), waist);
 		m *= 1.0 - 0.45 * smoothstep(0.1, 0.0, abs(q.y + 0.1)) * step(0.55, abs(q.x) + 0.2);   // an instep notch
 	}
