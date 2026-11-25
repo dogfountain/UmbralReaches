@@ -5,6 +5,7 @@ extends RefCounted
 
 const WK := preload("res://core/world/realm/wonders/r39/wonder_kit.gd")
 const Dress := preload("res://core/world/realm/wonders/r39/wonder_dress.gd")
+const LK := preload("res://core/world/realm/lore/lore_kit.gd")
 
 const KINDS := ["well", "fence", "workshop", "linen", "geese"]
 
@@ -55,34 +56,15 @@ static func _well(k: WK, o: Vector3, b: Basis, v: int) -> void:
 	Dress.crate(k, o + b * Vector3(-1.5, 0.0, 1.0), 0.4, 0.5)
 
 
+const FENCES := ["yard_fence_post_rail.glb", "yard_fence_wattle.glb", "yard_fence_picket.glb"]
+
+
 static func _fence(k: WK, o: Vector3, b: Basis, v: int) -> void:
-	var n := 7
-	for i in n:
-		var x := -3.0 + 1.0 * float(i)
-		var lean := Basis(Vector3.RIGHT, 0.03 * float((i * 5) % 3 - 1))
-		match v:
-			0:                                                        # post and two rails
-				k.kit.box("wood_big", o + b * Vector3(x, 0.55, 0.0), Vector3(0.12, 1.1, 0.12), b * lean, i % 3 == 0, 0.7)
-				if i < n - 1:
-					for y: float in [0.4, 0.85]:
-						k.kit.box("wood_big", o + b * Vector3(x + 0.5, y, 0.0), Vector3(1.0, 0.07, 0.06), b, false, 0.68)
-			1:                                                        # wattle: stakes woven with withies in courses
-				k.kit.box("wood_big", o + b * Vector3(x, 0.6, 0.0), Vector3(0.06, 1.2, 0.06), b * lean, false, 0.62)
-				if i < n - 1:
-					for j in 4:
-						k.kit.box("wood_big", o + b * Vector3(x + 0.5, 0.25 + 0.27 * float(j), 0.04 * (1.0 if (i + j) % 2 == 0 else -1.0)), Vector3(1.0, 0.07, 0.04), b, false, 0.6 + 0.08 * float(j % 2))
-			_:                                                        # pickets with pointed heads between posts, a gate leaf ajar
-				if i % 3 == 0:
-					k.kit.box("wood_big", o + b * Vector3(x, 0.65, 0.0), Vector3(0.14, 1.3, 0.14), b, i == 0, 0.7)
-				if i < n - 1:
-					for j in 3:
-						var px := x + 0.2 + 0.3 * float(j)
-						k.kit.box("chalk", o + b * Vector3(px, 0.5, 0.05), Vector3(0.12, 1.0, 0.03), b, false, 0.82)
-						k.kit.box("chalk", o + b * Vector3(px, 1.04, 0.05), Vector3(0.09, 0.12, 0.03), b * Basis(Vector3.BACK, PI * 0.25), false, 0.82)
-				if i == 3:
-					k.kit.box("wood_big", o + b * Vector3(x + 0.5, 0.6, 0.6), Vector3(0.05, 0.9, 0.9), b * Basis(Vector3.UP, 0.5), false, 0.7)
-	if v != 1:
-		k.kit.box("cave_moss", o + b * Vector3(-2.5, 0.15, 0.3), Vector3(0.5, 0.3, 0.4), b, false, 0.8)
+	# easy models: a Blender run of seven posts (tools/blender/easy/fences.py); the old light solids stay (posts every third on the first variant)
+	k.prop_xf(FENCES[v % FENCES.size()], Transform3D(b, o))
+	for i in 7:
+		if (v == 0 and i % 3 == 0) or (v == 2 and i == 0):
+			LK.col_box(k.kit, o + b * Vector3(-3.0 + float(i), 0.55, 0.0), Vector3(0.12, 1.1, 0.12), b)
 
 
 static func _workshop(k: WK, o: Vector3, b: Basis, v: int) -> void:
@@ -128,13 +110,7 @@ static func _linen(k: WK, o: Vector3, b: Basis, v: int) -> void:
 
 
 static func _geese(k: WK, o: Vector3, b: Basis, v: int) -> void:
-	for i in 10:                                                      # a low hurdle ring, a trough and a straw nest
-		var a := TAU * float(i) / 10.0
-		var a2 := TAU * float(i + 1) / 10.0
-		var p := o + b * Vector3(cos(a) * 1.8, 0.0, sin(a) * 1.5)
-		var p2 := o + b * Vector3(cos(a2) * 1.8, 0.0, sin(a2) * 1.5)
-		k.tube("wood_big", p, p + Vector3.UP * 0.7, 0.04, 0.04, 4, false, 0.7)
-		k.beam("wood_big", p + Vector3.UP * 0.5, p2 + Vector3.UP * 0.5, 0.04, 0.04, false, 0.68)
+	k.prop_xf("yard_hurdles.glb", Transform3D(b, o))                  # easy models: the woven hurdle ring (tools/blender/easy/fences.py)
 	k.kit.box("wood_big", o + b * Vector3(-0.8, 0.15, 0.3), Vector3(0.9, 0.3, 0.3), b, false, 0.75)
 	k.kit.box("chalk", o + b * Vector3(0.7, 0.08, -0.3), Vector3(0.8, 0.16, 0.7), b * Basis(Vector3.UP, 0.3 * float(v)), false, 0.85)
 	for i in 3 + v:                                                   # the geese: a pale body, a neck and a head

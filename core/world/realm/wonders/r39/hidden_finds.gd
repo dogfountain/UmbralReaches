@@ -180,31 +180,12 @@ func _build(root: Node, i: int, c: Array[Vector2], rng: RandomNumberGenerator) -
 	k.host.set_meta("radius", 10.0)
 
 
-## One clue at `o` pointing along `to` (a unit XZ direction): five kinds.
-func _clue(k, kind: int, o: Vector3, to: Vector3, rng: RandomNumberGenerator) -> void:
-	var side := to.cross(Vector3.UP)
-	var b := Basis(side, Vector3.UP, to)
+## One clue at `o` pointing along `to` (a unit XZ direction): five kinds, each a Blender model (tools/blender/easy/hidden_clues.py)
+## whose pointing way is its +Z: a cairn laid as an arrow, a blaze post with a pale pennant, a ribbon on a stake, a scratched slab
+## with a chevron, a caged lantern on a stake.
+const CLUES := ["hidden_clue_stones.glb", "hidden_clue_blaze.glb", "hidden_clue_ribbon.glb", "hidden_clue_slab.glb", "hidden_clue_lantern.glb"]
+
+
+func _clue(k, kind: int, o: Vector3, to: Vector3, _rng: RandomNumberGenerator) -> void:
 	o.y = minf(o.y, WK.h(o.x + to.x * 0.5, o.z + to.z * 0.5)) - 0.2      # set into the ground, down to its downhill side (grounding check)
-	match kind:
-		0:                                                                   # three stones laid as an arrow
-			for s: float in [-1.0, 1.0]:
-				k.kit.box("stone_big", o + to * -0.3 + side * (s * 0.45) + Vector3.UP * 0.12, Vector3(0.5, 0.25, 0.4), Basis(Vector3.UP, atan2(to.x, to.z) + s * 0.6), false, 0.85)
-			k.kit.box("stone_big", o + to * 0.5 + Vector3.UP * 0.14, Vector3(0.6, 0.3, 0.45), b, false, 0.9)
-		1:                                                                   # a blaze post with a pale pennant
-			k.tube("wood_big", o, o + Vector3.UP * 1.8, 0.07, 0.06, 5, false, 0.7)
-			Dress.banner(k, o + Vector3.UP * 1.7, to, 1.0, 0.5, side)
-		2:                                                                   # a ribbon on a stake
-			k.tube("wood_big", o, o + Vector3.UP * 1.1, 0.04, 0.04, 4, false, 0.7)
-			Dress.rope(k, o + Vector3.UP * 1.05, o + to * 1.1 + Vector3.UP * 0.7, 0.1, 0.03, "chalk", 3)
-		3:                                                                   # a scratched slab with an arrow of blocks
-			k.kit.box("stone_big", o + Vector3.UP * 0.5, Vector3(0.9, 1.0, 0.25), b, false, 0.88)
-			for s in 3:
-				k.kit.box("ruin_big", o + to * (0.14 + 0.0) + Vector3.UP * (0.3 + 0.2 * float(s)), Vector3(0.5 - 0.14 * float(s), 0.1, 0.06), b, false, 0.7)
-		_:                                                                   # a lantern on a stake turned to the next
-			k.tube("iron", o, o + Vector3.UP * 1.78, 0.03, 0.03, 4, false, 0.6)
-			# a crook from the stake's head, the lantern hung from it in an iron cage (cap, foot, corner straps): a bare lit
-			# block on a stick read as an orange paddle across the south (map audit, 18 Nov)
-			var lc := o + Vector3.UP * 1.48 + to * 0.32
-			k.kit.box("iron", o + Vector3.UP * 1.76 + to * 0.16, Vector3(0.04, 0.04, 0.36), b, false, 0.6)
-			k.kit.box("iron", lc + Vector3.UP * 0.24, Vector3(0.02, 0.1, 0.02), b, false, 0.6)
-			k.kit.lantern(lc, Vector3(0.18, 0.24, 0.18), b)
+	k.prop_xf(CLUES[kind % CLUES.size()], Transform3D(Basis(Vector3.UP, atan2(to.x, to.z)), o + Vector3.UP * 0.2))

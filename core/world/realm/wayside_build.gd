@@ -512,16 +512,13 @@ static func _drum(L: RefCounted, at: Vector3, r: float, h: float, lie: bool, yaw
 
 
 static func _fire_ring(L: RefCounted, at: Vector3, clutter: Dictionary) -> void:
+	# easy models: a Blender ring of soot-faced stones round a dished ash bed (tools/blender/easy/fires.py), three variants
 	var rng: RandomNumberGenerator = L.rng
-	for i in 9:
-		var a := TAU * float(i) / 9.0 + rng.randf_range(-0.1, 0.1)
-		L.stone(L.p, at + Vector3(cos(a) * 0.62, 0.0, sin(a) * 0.62), Vector3(0.26, 0.18, 0.22) * rng.randf_range(0.85, 1.2), "lore_tstone", false, 0.3)
+	var variant: String = ["a", "b", "c"][rng.randi() % 3]
+	L.prop("wayside_fire_ring_%s.glb" % variant, Transform3D(Basis(Vector3.UP, rng.randf() * TAU), at + Vector3.UP * 0.05), false)
 	if not clutter.has("kindling"):
 		clutter["kindling"] = []
 	(clutter["kindling"] as Array).append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU), at + Vector3.UP * 0.01))
-	var ash := CreatureMesh.new(rng.randi())
-	ash.blob(Vector3.ZERO, Vector3(0.42, 0.04, 0.42), Basis.IDENTITY, Color(0.3, 0.3, 0.3), 0.0, 0.3, 0.0, 3, 9)
-	LK.organic(L.p, "lore_char", ash.commit(), Transform3D(Basis.IDENTITY, at + Vector3.UP * 0.01))
 
 
 static func _leanto(L: RefCounted, at: Vector3, yaw: float) -> void:
@@ -586,17 +583,9 @@ static func _shard(L: RefCounted, at: Vector3, yaw: float, s: float) -> void:
 
 
 static func _clamp(L: RefCounted, at: Vector3, r: float) -> void:
-	# a charcoal clamp: a turfed dome over a stack of billets, its vents black
-	var k: OssKit = L.k
+	# easy models: a turfed charcoal clamp (tools/blender/easy/fires.py), unit radius scaled to r, a solid dome as before
 	var rng: RandomNumberGenerator = L.rng
-	var cm := CreatureMesh.new(rng.randi())
-	cm.blob(Vector3.ZERO, Vector3(r, r * 0.62, r), Basis.IDENTITY, Color(1, 1, 1), 0.0, 0.2, 0.0, 8, 14)
-	LK.organic(k, "lore_earth", cm.commit(), Transform3D(Basis.IDENTITY, at + Vector3.DOWN * 0.2), true)
-	for i in 5:
-		var a := TAU * float(i) / 5.0 + rng.randf_range(-0.2, 0.2)
-		var o := Vector3(cos(a) * r * 0.62, r * 0.38, sin(a) * r * 0.62)
-		k.box("lore_char", at + o, Vector3(0.24, 0.12, 0.24), Basis(Vector3.UP, a), false, 0.4)
-	k.box("lore_char", at + Vector3.UP * (r * 0.62 - 0.25), Vector3(0.36, 0.14, 0.36), Basis.IDENTITY, false, 0.35)
+	L.prop("wayside_clamp.glb", Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * r), at), true)
 
 
 static func _jetty(L: RefCounted, e: Dictionary, xf: Transform3D, yaw: float, rng: RandomNumberGenerator) -> void:

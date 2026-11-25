@@ -2,7 +2,7 @@ extends RefCounted
 ## The Realm's plants by kind id (flora module, docs/REALM_PLAN.md). Every tree species and the grass, tall grass, heather, ferns,
 ## reeds, cattails, shrubs, brambles, gorse and dead scrub are modelled in Blender (tools/blender/flora/, art/models/flora/;
 ## docs/world_aaa/flora_blender.md): kind() hands those to FloraAssets, which returns the same dictionary with the GLB's meshes,
-## LODs, impostor and collision. What is still built here: flowers, litter, moss, mushrooms, glowcaps, logs, stumps, roots, ash
+## LODs, impostor and collision. What is still built here: flowers, litter, moss, mushrooms, glowcaps, ash
 ## drifts, cinders, lilies and fallen scaffolding. No class_name:
 ##   const TreeGen := preload("res://core/world/realm/tree_gen.gd")
 ##   var k: Dictionary = TreeGen.kind("oak_2")
@@ -56,7 +56,6 @@ const C_HANG := 15
 ## FloraAssets.TREES / GROUND count their variants)
 const VARIANTS := {
 	"flowers": 4, "litter": 1, "moss": 1, "mushroom": 3, "glowcap": 1,
-	"log": 3, "stump": 3, "roots": 1,
 	"ashdrift": 1, "cinders": 1, "lily": 1, "scaffold": 2,
 }
 
@@ -486,58 +485,6 @@ class Gen:
 			mushroom(p, rng.randf_range(0.07, 0.16), Color(0.9, 1.0, 0.95), true)
 		h = 0.25
 		return done(false, 0.4, "cap")
-
-	func make_log(v: int) -> Dictionary:
-		tile = 1.4
-		moss = 1.0
-		var length := rng.randf_range(4.0, 7.0)
-		var r := rng.randf_range(0.3, 0.5)
-		var pts := PackedVector3Array()
-		var rr := PackedFloat32Array()
-		for j in 9:
-			var t := j / 8.0
-			pts.append(Vector3(lerpf(-length * 0.5, length * 0.5, t), r * 0.55 + sin(t * PI) * 0.06, sin(t * 3.0 + v) * 0.15))
-			rr.append(r * lerpf(1.0, 0.75, t))
-		tube(pts, rr, 14, {"cap": true, "cap0": true, "lumps": 0.12, "bark": true})
-		for k in 3:
-			var t := rng.randf_range(0.2, 0.85)
-			var q: Array = at(pts, t)
-			var d := Vector3(rng.randf_range(-0.3, 0.3), rng.randf_range(0.3, 1.0), (1.0 if k % 2 == 0 else -1.0)).normalized()
-			var bp := path(q[0], d, rng.randf_range(0.4, 1.0), 0.3, 0.0, 0.3)
-			tube(bp, radii_for(bp, r * 0.25, r * 0.12), 5, {"cap": true})
-		trunk_r = r
-		h = r * 1.1
-		flats(C_MOSS, 0, Vector2.ONE, Color.WHITE)
-		return done(false, length * 0.5, "oak" if v == 0 else "dead")
-
-	func make_stump(v: int) -> Dictionary:
-		tile = 1.2
-		moss = 0.8
-		var r := rng.randf_range(0.35, 0.6)
-		var hh := rng.randf_range(0.5, 1.1)
-		var pts := PackedVector3Array([Vector3(0, -0.5, 0), Vector3(0, 0.1, 0), Vector3(0, hh * 0.5, 0), Vector3(0.02, hh, 0)])
-		tube(pts, PackedFloat32Array([r * 1.35, r * 1.15, r, r * 0.95]), 16, {"cap": true, "flute": 0.35, "flute_n": 6, "flute_h": 0.5, "bark": true})
-		roots(4 + v, r, r * 2.4)
-		trunk_r = r
-		h = hh
-		return done(false, r * 2.0, "oak" if v == 0 else "dead")
-
-	func make_roots(_v: int) -> Dictionary:
-		tile = 1.0
-		moss = 0.9
-		for k in 3:
-			var a := rng.randf() * TAU
-			var d := Vector3(cos(a), 0, sin(a))
-			var pts := PackedVector3Array()
-			var rr := PackedFloat32Array()
-			var length := rng.randf_range(2.0, 3.5)
-			for j in 8:
-				var t := j / 7.0
-				pts.append(d * length * (t - 0.5) + Vector3(0, sin(t * PI) * 0.35 - 0.2, 0) + d.cross(Vector3.UP) * sin(t * 5.0 + a) * 0.3)
-				rr.append(lerpf(0.16, 0.06, t))
-			tube(pts, rr, 7, {"lumps": 0.2})
-		return done(false, 1.5, "oak")
-
 
 	# --- r34 flora: the new regions ------------------------------------------------------------
 

@@ -17,7 +17,7 @@ const MAT_DIR := "res://art/materials/flora/"
 ## authored variants per species (tools/blender/flora/flora_tree.py SPECIES, flora_ground.py KINDS)
 const TREES := {"oak": 4, "birch": 3, "pine": 4, "willow": 3, "snag": 4, "sapling": 3, "fruit": 3, "cypress": 2, "yew": 2, "windtree": 2}
 const GROUND := {"grass": 18, "tallgrass": 3, "heather": 3, "fern": 3, "reeds": 2, "cattail": 1, "shrub": 3, "bramble": 2, "gorse": 2,
-	"deadbush": 2}
+	"deadbush": 2, "stump": 3, "log": 3, "roots": 1}      # (stump, log, roots: easy models, 25 Nov: flora_ground.py; META's z is the collision radius)
 const TALL := ["oak", "birch", "pine", "willow", "snag", "fruit", "cypress", "yew", "windtree"]
 ## grass_<b * 3 + k>: the biome sets (flora_ground.py BIOMES); a biome not here grows the nearest set
 const GRASS_BIOMES := ["meadow", "heath", "fen", "ash", "oldforest", "crag"]
@@ -172,6 +172,8 @@ static func _ground(id: String, sp: String) -> Dictionary:
 			var sc := _xf(meta, root).basis.get_scale()
 			d.spread = sc.x
 			d.h = sc.y
+			if sp == "stump" or sp == "log":
+				d.r = sc.z                            # the trunk's radius: flora_emit's collision for a stump (a cylinder) and a log (a box)
 		for m: Variant in [d.solid, d.cards]:
 			if m != null:
 				d.tris = int(d.tris) + _tris(m as Mesh)

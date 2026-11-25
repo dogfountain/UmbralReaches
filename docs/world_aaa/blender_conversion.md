@@ -10,6 +10,14 @@ with weather effects", then "all models not just those". Waves (each a Blender a
   tableaux, site props and their code variants, quest props, bells and reliquaries, secrets sites, ward seals, docks and jetties,
   climbs and deep halls, hidden-find markers, the Ossuary's box-built tiers; then the skinned jobs: villagers and folk, wildlife,
   the remaining procedural enemy bodies.
+- Easy models (25 Nov, round 2: each family baked to its own albedo / normal / ORM atlas from a subdivided, displaced high copy dressed with CC0 ambientCG sets, tools/blender/easy/easy_bake.py; `zz/easy_shots.tscn`), converted and wired, the code builders deleted:
+  village lamps (post and swinging cage: `props_w2/village_lamps.glb`, village_props.gd lamps()), wayside fire rings and charcoal
+  clamps (`props/wayside_fire_ring_a-c`, `wayside_clamp`, wayside_build.gd), road and Aldo's graves (`props/wayside_grave_*`,
+  lore/road.gd, lore/scenes.gd), hidden-find clue markers (`props/hidden_clue_*`, r39/hidden_finds.gd), yard fences, pen and hurdles
+  (`props/yard_*`, settlement_yards*.gd), site clutter bucket / log / kindling / hay (`props/site_*`, site_props.gd GLB), the bounty
+  board and post (`props_w2/bounty_post.glb`, encounters/bounty_post.gd). Not yet: the small flora (flowers, moss, mushrooms,
+  stumps, roots), the yard scenes' wells / workshops / linen, quest props, roadside tableaux, trestle / goods / load cart, ward seals.
+
 ## Existing GLBs: lead triage (24 Nov, review sheets of all 352)
 
 Against the AAA bar almost nothing passes: 329 of 352 carry no texture at all (flat or vertex colour only), and the shapes read
@@ -118,7 +126,7 @@ Note: `rift_rocks.glb` already covers some rift rock in `rift/features.gd` and `
 
 ---
 
-## 4. Fences and walls
+## 4. Fences and walls (yard fences, pens and hurdles converted 25 Nov: tools/blender/easy/fences.py, `props/yard_*`; gates, low walls and the henge briar wall still to do)
 
 Mostly modelled (`lore_fence_*`, `lore_wall_*` via `LoreModels.fence/drystone`, `sig_reed_fence`, `sig_windbreak`). Code-built remnants:
 
@@ -130,7 +138,7 @@ Mostly modelled (`lore_fence_*`, `lore_wall_*` via `LoreModels.fence/drystone`, 
 
 ---
 
-## 5. Furniture and household props
+## 5. Furniture and household props (site clutter bucket / log / kindling / hay and the bounty board converted 25 Nov: easy/site_clutter.py, easy/bounty_post.py; tables, benches, carts' small parts, tools, trestle / goods / load cart, quest props still to do)
 
 | Family | Files / builders | Depicts | Count | Collision | glb? | Priority |
 |---|---|---|---|---|---|---|
@@ -142,7 +150,7 @@ Mostly modelled (`lore_fence_*`, `lore_wall_*` via `LoreModels.fence/drystone`, 
 
 ---
 
-## 6. Graves and religious props
+## 6. Graves and religious props (the road's cairn grave, Aldo's grave and the pilgrim slab converted 25 Nov: easy/graves.py, `props/wayside_grave_*`; chapel yard and fen marker sets, altars, bells, secrets sites, ward seals still to do)
 
 Modelled already: headstones (5), grave kerbs, saints and plinths, lectern, shrines (`hw_shrine`, `ruin_shrine`, `ruin_marker`). Code-built:
 
@@ -155,7 +163,7 @@ Modelled already: headstones (5), grave kerbs, saints and plinths, lectern, shri
 
 ---
 
-## 7. Lamps and fires
+## 7. Lamps and fires (village lamps, fire rings and charcoal clamps converted 25 Nov: easy/lamps.py, easy/fires.py; waystone lanterns were wave 2; cressets and lamp.gd fallbacks still to do)
 
 Lamp posts and the 4 `lamp/*.glb` kinds are modelled, and so are `brazier.glb`, `ember_post.glb` and `lantern.glb`. Code-built remnants:
 
@@ -196,7 +204,7 @@ Lamp posts and the 4 `lamp/*.glb` kinds are modelled, and so are `brazier.glb`, 
 
 ---
 
-## 10. Signage and waymarks
+## 10. Signage and waymarks (hidden-find clue markers converted 25 Nov: easy/hidden_clues.py, `props/hidden_clue_*`; courier posts and quest slates still to do)
 
 Modelled already: fingerposts and arms (`signposts.gd`), `lore_waystone`, stele, tablets, `inn_sign`, `sig_notice_board`, `hw_notice`, flags. Code remnants:
 

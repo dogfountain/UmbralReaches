@@ -207,14 +207,7 @@ func _scene(k, kind: String, o: Vector3, yaw: float) -> void:
 					k.beam("wood_big", bp + b * Vector3(-0.5, 1.4, 1.0), bp + b * Vector3(0.5, 1.4, 1.0), 0.03, 0.03, false, 0.7)
 			Dress.barrel(k, o + b * Vector3(2.8, 0.0, 1.0), yaw, 0.8)
 		"pen":
-			for i in 12:
-				var a := TAU * float(i) / 12.0
-				var p := o + b * Vector3(cos(a) * 2.0, 0.0, sin(a) * 1.7)
-				k.tube("wood_big", p, p + Vector3.UP * 1.1, 0.06, 0.05, 4, false, 0.7)
-				var a2 := TAU * float(i + 1) / 12.0
-				var p2 := o + b * Vector3(cos(a2) * 2.0, 0.0, sin(a2) * 1.7)
-				for y: float in [0.45, 0.85]:
-					k.beam("wood_big", p + Vector3.UP * y, p2 + Vector3.UP * y, 0.05, 0.05, false, 0.7)
+			k.prop_xf("yard_pen.glb", Transform3D(b, o))                    # easy models: the oval pen of posts and rails (tools/blender/easy/fences.py)
 			k.kit.box("wood_big", o + b * Vector3(-1.0, 0.3, 0.0), Vector3(1.0, 0.4, 0.5), b, false, 0.75)
 			k.kit.box("chalk", o + b * Vector3(0.8, 0.15, 0.6), Vector3(0.9, 0.3, 0.7), b, false, 0.85)
 			for i in 3:
