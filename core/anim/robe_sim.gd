@@ -33,10 +33,11 @@ const ClothBody := preload("res://core/anim/cloth_body.gd")
 const COLS := 24                         ## particles round him
 const FREE_ROWS := 10                    ## free rows from below the waist to the hem
 const ROWS := FREE_ROWS + 2              ## + the ghost row above the waist and the waist row (both pinned to the hips)
-const SUB_DT := 1.0 / 120.0              ## s: the longest substep
-const MAX_SUB := 6
+const STEP := 1.0 / 60.0                 ## s: the cloth steps at a fixed 60 Hz (drawn between its last two steps in the hips' frame:
+                                         ## the belt exact on the hips at any frame rate; 144 Hz frames mostly only draw)
+const MAX_SUB := 4
 const ITER := 2                          ## constraint passes a substep
-const FINAL_PASSES := 4                  ## then the length alone, this many passes (it has the last word)
+const FINAL_PASSES := 2                  ## then the length alone, this many passes (it has the last word)
 const GRAV := 9.8
 const THICK := 0.016                     ## m: a particle keeps this clear of the body's skin (the wool and a lining)
 const MID_THICK := 0.010                 ## an edge's midpoint this clear
@@ -82,6 +83,7 @@ var substeps_last := 0
 var last_us := 0                          ## the last step's cost (the review prints it; not a perf test)
 var reset_count := 0
 var dbg_stretch := 1.0
+var prof := PackedInt32Array([0, 0, 0, 0, 0, 0, 0])     ## (dbg 64: microseconds per part, summed: frame, carry+normals, candidates, predict, iterations, final, draw)
 var dbg := 0                             ## (the review's switches: 1 no colliders, 2 no bending, 4 no tethers, 8 no wind/air)
 
 var _hips := -1
@@ -107,6 +109,17 @@ var _tw := PackedFloat32Array()          ## 1 / (wa + wc + 4 wb)
 var _pc_p := PackedInt32Array()          ## this frame's collision candidates: particle, capsule; edge, capsule
 var _pc_c := PackedInt32Array()
 var _ec_e := PackedInt32Array()
+var _mid := PackedInt32Array()
+var _own_r := PackedInt32Array()         ## per particle: its structural edge to the right and down (-1 none), for the candidates
+var _own_d := PackedInt32Array()
+var _own_u := PackedInt32Array()         ## and to the left and up (an edge reaches the candidates from either end)
+var _own_l := PackedInt32Array()
+var _rlo := PackedVector3Array()         ## each row's and column's box this step
+var _rhi := PackedVector3Array()
+var _klo := PackedVector3Array()
+var _khi := PackedVector3Array()
+var _rows_ok := PackedInt32Array()
+var _cols_ok := PackedInt32Array()           ## the structural edges (rows, columns) whose midpoints are kept out of the body
 var _ec_c := PackedInt32Array()
 var _nrm := PackedVector3Array()         ## each particle's normal this frame (the air)
 var _rq := Basis.IDENTITY                ## this substep's hips turn (the cut's curvature is carried by it)
@@ -136,6 +149,9 @@ var _h_ok := false
 var _foot_bones := PackedInt32Array()
 var _ground := 0.0
 var _t := 0.0
+var _acc := 0.0                          ## time not yet stepped (s)
+var _lp := PackedVector3Array()          ## the particles in the hips' rest frame before the last step and after it (drawn between)
+var _lc := PackedVector3Array()
 var _vel_h := Vector3.ZERO               ## the hips' world velocity (the damping is relative to it)
 var _tex: ImageTexture
 var _img: Image
@@ -171,6 +187,8 @@ func setup(skel: Skeleton3D, coats: Array, mats: Array) -> bool:
 	_foot_bones = PackedInt32Array([sk.find_bone("LeftToes"), sk.find_bone("RightToes"), sk.find_bone("LeftFoot"), sk.find_bone("RightFoot")])
 	_x.resize(_n)
 	_xp.resize(_n)
+	_lp = _rest.duplicate()
+	_lc = _rest.duplicate()
 	_tg.resize(_n)
 	model_x.resize(_n)
 	_colliding.resize(_n)
@@ -744,6 +762,8 @@ func _build_constraints() -> void:
 		_ea.append(a)
 		_eb.append(b)
 		_el.append(_rest[a].distance_to(_rest[b]))
+		if absi(a - b) == 1 or absi(a - b) == COLS or absi(a - b) == COLS - 1 and a / COLS == b / COLS:
+			_mid.append(_el.size() - 1)          # (rows and columns: their midpoints meet the body; not the diagonals)
 	var tri := func(a: int, b: int, c: int) -> void:
 		var ws := _w[a] + _w[c] + 4.0 * _w[b]
 		if ws <= 0.0:
@@ -778,6 +798,29 @@ func _build_constraints() -> void:
 					add.call(r * COLS, i + COLS, false)
 			if r + 2 < ROWS:
 				add.call(i, i + 2 * COLS, true)
+	_own_r.resize(_n)
+	_own_d.resize(_n)
+	_own_u.resize(_n)
+	_own_l.resize(_n)
+	_own_r.fill(-1)
+	_own_d.fill(-1)
+	_own_u.fill(-1)
+	_own_l.fill(-1)
+	for e in _mid:
+		var a := _ea[e]
+		var b := _eb[e]
+		var lo := mini(a, b)
+		var hi := maxi(a, b)
+		if hi - lo == COLS:
+			_own_d[lo] = e
+			_own_u[hi] = e
+		else:
+			_own_r[lo] = e
+			_own_l[hi] = e
+	_rlo.resize(ROWS)
+	_rhi.resize(ROWS)
+	_klo.resize(COLS)
+	_khi.resize(COLS)
 	for r in ROWS:
 		var seam := r < _closed_rows
 		for k in COLS:
@@ -909,14 +952,19 @@ func _step() -> void:
 	_ground = (gy - 0.035) if gy != INF else sx.origin.y
 	if not _h_ok or dt > 0.25 or h1.origin.distance_to(_h0.origin) > RESET_JUMP or not enabled:
 		_reset_to(h1)
-		_upload(sx)
+		_draw(h1, sx)
 		return
-	if dt <= 0.0:
-		_upload(sx)
-		return
-	var ns := clampi(int(ceil(dt / SUB_DT - 0.001)), 1, MAX_SUB)
+	_acc += maxf(dt, 0.0)
+	var ns := mini(int(_acc / STEP), MAX_SUB)
 	substeps_last = ns
-	var h := dt / ns
+	if ns <= 0:
+		_draw(h1, sx)
+		return
+	_acc = minf(_acc - ns * STEP, STEP * 0.999)
+	for i in _n:                                # drawn from: the last step's end state (in its hips' frame: before any carry)
+		_lp[i] = _lc[i]
+	var h := STEP
+	dt = ns * STEP                              # (the simulated time: the hips' motion since the last step is spread over it)
 	_vel_h = (h1.origin - _h0.origin) / dt
 	# the body's frame motion over this frame, a share carried (inertia scales): the rest the cloth must answer by itself
 	var dh := h1 * _h0.affine_inverse()
@@ -932,9 +980,14 @@ func _step() -> void:
 		_xp[i] = pivot + carry_q * (_xp[i] - pivot) + lin
 	var damp := exp(-lerpf(DAMP, DAMP_WET, soak) * h)
 	var heavy := 1.0 / (1.0 + 0.9 * soak)
+	var t0 := Time.get_ticks_usec()
 	for i in _n:
 		_nrm[i] = _normal(i)
+	var t1 := Time.get_ticks_usec()
 	_candidates(dt)
+	if dbg & 64:
+		prof[1] += t1 - t0
+		prof[2] += Time.get_ticks_usec() - t1
 	for s in ns:
 		var f := float(s + 1) / ns
 		var hf := _h0.interpolate_with(h1, f)
@@ -955,18 +1008,24 @@ func _step() -> void:
 		_t += h
 		_substep(h, damp, heavy)
 	_h0 = h1
+	var hi := h1.affine_inverse()
+	for i in _n:
+		_lc[i] = hi * _x[i]
 	for c in _cap_bone.size():
 		_ca0[c] = _ca1[c]
 		_cb0[c] = _cb1[c]
-	_upload(sx)
+	_draw(h1, sx)
 
 
 func _reset_to(h1: Transform3D) -> void:
+	_acc = 0.0
 	for i in _n:
 		var p := h1 * _rest[i]
 		_x[i] = p
 		_xp[i] = p
 		_tg[i] = p
+		_lp[i] = _rest[i]
+		_lc[i] = _rest[i]
 	for c in _cap_bone.size():
 		_ca0[c] = _ca1[c]
 		_cb0[c] = _cb1[c]
@@ -1013,15 +1072,17 @@ func _substep(h: float, damp: float, heavy: float) -> void:
 		if d.length_squared() > md * md:
 			x = t + d.normalized() * md
 		_x[i] = x
+	var tq := Time.get_ticks_usec()
 	for it in ITER:
 		_solve_edges(1.0)
 		_clasp()
-		if dbg & 2 == 0:
+		if dbg & 2 == 0 and it == 0:
 			_solve_bend()
 		if dbg & 4 == 0:
 			_solve_tethers()
 		if dbg & 1 == 0:
 			_collide()
+	var tr := Time.get_ticks_usec()
 	# last, the length: the colliders had their passes; where a leg asks more cloth than the cut has (a sprinting knee under the
 	# rows near the belt), the cloth keeps its length and the leg presses into it (the GPU push wraps the wool round it as drawn)
 	# rather than the cloth stretching to ride on it
@@ -1033,6 +1094,9 @@ func _substep(h: float, damp: float, heavy: float) -> void:
 		_limit_stretch()
 		if dbg & 4 == 0:
 			_solve_tethers()
+	if dbg & 64:
+		prof[4] += tr - tq
+		prof[5] += Time.get_ticks_usec() - tr
 	if dbg & 32:
 		var worst := 1.0
 		for e in _el.size():
@@ -1156,23 +1220,52 @@ func _candidates(dt: float) -> void:
 	_ec_e.clear()
 	_ec_c.clear()
 	var reach := 0.06 + 6.0 * dt
+	# each row's and each column's box this step: a capsule meets only the particles in the rows and columns its box overlaps
+	for r in ROWS:
+		var lo := Vector3.INF
+		var hi := -Vector3.INF
+		for k in COLS:
+			var x := _x[r * COLS + k]
+			lo = lo.min(x)
+			hi = hi.max(x)
+		_rlo[r] = lo
+		_rhi[r] = hi
+	for k in COLS:
+		var lo := Vector3.INF
+		var hi := -Vector3.INF
+		for r in range(2, ROWS):
+			var x := _x[r * COLS + k]
+			lo = lo.min(x)
+			hi = hi.max(x)
+		_klo[k] = lo
+		_khi[k] = hi
 	for c in _cap_bone.size():
-		var c0 := (_ca0[c] + _cb0[c]) * 0.5
-		var c1 := (_ca1[c] + _cb1[c]) * 0.5
-		var cc := (c0 + c1) * 0.5
-		var rr := _ca1[c].distance_to(_cb1[c]) * 0.5 + _cap_r[c] + THICK + c0.distance_to(c1) * 0.5 + reach
-		var r2 := rr * rr
-		var row0 := THIGH_ROW * COLS if _cap_thigh[c] == 1 else 0
-		for i in range(row0, _n):
-			if _w[i] > 0.0 and _x[i].distance_squared_to(cc) < r2:
+		var m := _cap_r[c] + THICK + reach
+		var lo := _ca0[c].min(_cb0[c]).min(_ca1[c]).min(_cb1[c]) - Vector3(m, m, m)
+		var hi := _ca0[c].max(_cb0[c]).max(_ca1[c]).max(_cb1[c]) + Vector3(m, m, m)
+		var r0 := THIGH_ROW                  # (nothing meets the rows just under the belt: an arm swung past it tore them too)
+		_rows_ok.clear()
+		_cols_ok.clear()
+		for r in range(r0, ROWS):
+			if _rlo[r].x <= hi.x and _rhi[r].x >= lo.x and _rlo[r].y <= hi.y and _rhi[r].y >= lo.y and _rlo[r].z <= hi.z and _rhi[r].z >= lo.z:
+				_rows_ok.append(r)
+		if _rows_ok.is_empty():
+			continue
+		for k in COLS:
+			if _klo[k].x <= hi.x and _khi[k].x >= lo.x and _klo[k].y <= hi.y and _khi[k].y >= lo.y and _klo[k].z <= hi.z and _khi[k].z >= lo.z:
+				_cols_ok.append(k)
+		for r in _rows_ok:
+			for k in _cols_ok:
+				var i := r * COLS + k
+				var x := _x[i]
+				if x.x < lo.x or x.x > hi.x or x.y < lo.y or x.y > hi.y or x.z < lo.z or x.z > hi.z:
+					continue
 				_pc_p.append(i)
 				_pc_c.append(c)
-		for e in _el.size():
-			if _ea[e] < row0 or _eb[e] < row0:
-				continue
-			if ((_x[_ea[e]] + _x[_eb[e]]) * 0.5).distance_squared_to(cc) < r2:
-				_ec_e.append(e)
-				_ec_c.append(c)
+				for e in [_own_r[i], _own_d[i], _own_u[i], _own_l[i]]:
+					if e >= 0 and (_ea[e] >= r0 * COLS and _eb[e] >= r0 * COLS):
+						_ec_e.append(e)
+						_ec_c.append(c)
 
 
 ## Which way out of a capsule a point inside it goes: straight out from the axis, unless that is toward his middle (the legs are
@@ -1251,11 +1344,13 @@ func _collide() -> void:
 			_x[i] = x
 
 
-## The particles into the skeleton's space, written into the texture the cloth shaders read.
-func _upload(sx: Transform3D) -> void:
-	var inv := sx.affine_inverse()
+## The particles as drawn this frame: between the last two steps (in the hips' frame, carried by the hips as they are now), into
+## the skeleton's space, written into the texture the cloth shaders read.
+func _draw(h_now: Transform3D, sx: Transform3D) -> void:
+	var m := sx.affine_inverse() * h_now
+	var al := clampf(_acc / STEP, 0.0, 1.0)
 	for i in _n:
-		var p := inv * _x[i]
+		var p := m * _lp[i].lerp(_lc[i], al)
 		model_x[i] = p
 		_buf[i * 4] = p.x
 		_buf[i * 4 + 1] = p.y
@@ -1436,6 +1531,11 @@ static func mesh_map(mi: MeshInstance3D) -> Array:
 	for i in m.size():
 		rest[i] = Vector3(c1[i * 4], c1[i * 4 + 1], c1[i * 4 + 2])
 	return [m, rest]
+
+
+## How much of the body's push a coat vertex takes (the shader's robe_push_weight): `m` its map (u, row, blend).
+static func push_weight(m: Vector3) -> float:
+	return smoothstep(1.6, 2.8, m.y) if m.z > 0.0 else 1.0
 
 
 ## The grid's particles as last drawn in the skeleton's space and their cut (the review's strips and numbers).

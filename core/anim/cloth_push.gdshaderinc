@@ -11,8 +11,9 @@ uniform vec4 cap_b[24];            // xyz: the other end, w: the softness of the
 uniform int cap_n = 0;
 instance uniform float push_pad = -1.0;     // the garment's thickness over the body (m); below 0: not pushed (the body's own garments)
 
-void cloth_push(inout vec3 v, inout vec3 n, inout vec3 tg, inout vec3 bn) {
-	if (push_pad < 0.0 || cap_n <= 0) {
+// `pw` scales the push (1: all of it; the coat's rows next to the belt take less: robe_sim.gdshaderinc robe_push_weight)
+void cloth_push(inout vec3 v, inout vec3 n, inout vec3 tg, inout vec3 bn, float pw) {
+	if (push_pad < 0.0 || cap_n <= 0 || pw <= 0.0) {
 		return;
 	}
 	vec3 p = v;
@@ -48,7 +49,8 @@ void cloth_push(inout vec3 v, inout vec3 n, inout vec3 tg, inout vec3 bn) {
 			wacc = max(wacc, w);
 		}
 	}
-	v = p;
+	v = mix(v, p, pw);
+	wacc *= pw;
 	if (wacc > 0.0 && dot(nacc, nacc) > 1e-8) {
 		vec3 rn = normalize(nacc);
 		rn *= sign(dot(rn, n) + 1e-4);              // on the normal's own side (the inner face of a double-sided cloth faces in)

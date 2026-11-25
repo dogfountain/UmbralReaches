@@ -136,3 +136,13 @@ void robe_embed(inout vec3 v, inout vec3 n, inout vec3 tg, inout vec3 bn, vec4 c
 	tg = nt;
 	bn = cross(nn, nt) * (c3.w < 0.0 ? -1.0 : 1.0);
 }
+
+// how much of the body's push (cloth_push.gdshaderinc) a coat vertex takes: none on the rows next to the belt (pinned to the hips,
+// they cannot drape: the push over the thighs' round capsule tops bulged and stretched them, and the simulation's own colliders
+// start below them), all of it from the third row down; every other garment all of it
+float robe_push_weight(vec4 c0) {
+	if (robe_on < 0.5 || c0.z <= 0.0) {
+		return 1.0;
+	}
+	return smoothstep(1.6, 2.8, c0.y);
+}

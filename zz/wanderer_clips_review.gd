@@ -73,6 +73,7 @@ var _rb_legs: Array = []          ## per leg garment: mesh record, side (0 left,
 var _rb := {}                     ## per segment: the numbers
 var _rb_tot := {}
 var _rb_k := 0
+var _rb_map := PackedVector3Array()   ## the coat's grid map (u, row, blend) per vertex
 var _rb_v := 0
 var _wx := ""                     ## --wx=gale|rain|blizzard: that weather over every segment (the weather segments keep their own)
 var _proj_prev := NAN             ## where he stood on screen in the frame last drawn (the strips crop round it)
@@ -497,7 +498,7 @@ func _physics_process(dt: float) -> void:
 	elif not is_nan(_lock_yaw):
 		_yaw = lerp_angle(_yaw, _lock_yaw, 1.0 - exp(-14.0 * dt))
 	elif hv.length() > 0.3:
-		_yaw = lerp_angle(_yaw, atan2(-hv.x, -hv.z), 1.0 - exp(-15.0 * dt))
+		_yaw = PlayerTargeting.turn_toward(_yaw, atan2(-hv.x, -hv.z), 15.0, dt)     # (the Player's facing, its turn capped)
 	rig.global_position = _pos
 	rig.rotation.y = _yaw
 	if rig.ride > 0.5:
@@ -1276,6 +1277,8 @@ func _robe_setup() -> void:
 					recs[i] = rs.embed_weights(mp[i], rp[i])
 					n_emb += 1
 	_rb_coat = [rec, cut, ea, eb, el, ix, recs, blend]
+	if rs != null:
+		_rb_map = rs.mesh_map(mi)[0]
 	if rs != null and OS.get_cmdline_user_args().has("--robe-diag"):
 		var ol: Array = []
 		var us: Array = []
@@ -1369,7 +1372,8 @@ func _robe_coat(g: Array[Transform3D]) -> PackedVector3Array:
 					sub_a.append(ca[c])
 					sub_b.append(cb[c])
 			if not sub_a.is_empty():
-				pts[i] = ClothBody.push(p, pad, sub_a, sub_b)
+				var pw: float = rs.push_weight(_rb_map[i]) if rs != null and not _rb_map.is_empty() else 1.0
+				pts[i] = p.lerp(ClothBody.push(p, pad, sub_a, sub_b), pw)
 	return pts
 
 
@@ -1693,6 +1697,8 @@ func _robe_total() -> void:
 	var t := _rb_tot
 	if not t.has("n"):
 		return
+	if rig.wclips.robe != null and rig.wclips.robe.dbg & 64:
+		print("WCR ROBE PROF us summed: normals %d candidates %d iterations %d final %d" % [rig.wclips.robe.prof[1], rig.wclips.robe.prof[2], rig.wclips.robe.prof[4], rig.wclips.robe.prof[5]])
 	print("WCR ROBE TOTAL %3d Hz %s samples %d | stretch max %+.1f%% (%s) worst p99.9 %+.1f%% (%s) >3%% %.2f%% >5%% %.2f%% | inside %d of %d (max %.1f mm) | back seen %d samples in %d of %d frames | front peek %.2f%%" % [
 		_rates[_pass], _wx if _wx != "" else "clear", t["n"], (t["max"] - 1.0) * 100.0, t["max_seg"], (t["p999"] - 1.0) * 100.0, t["p999_seg"],
 		100.0 * t["o3"] / maxf(t["edges"], 1), 100.0 * t["o5"] / maxf(t["edges"], 1), t["inside"], t["verts"], t["inside_max"] * 1000.0,

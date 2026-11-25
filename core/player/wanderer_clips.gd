@@ -584,6 +584,7 @@ func _ground_events(vel: Vector3, on_floor: bool, speed: float, ang: float, dt: 
 		if clips.has(sn):
 			_begin_one(sn, 1.0, 0.05, dt)
 			_os_phase = float(AaaClips.clip_info(_arch, sn).get(&"phase_out", 0.0))
+			motion.start_kick(speed)                    # (round 9: the weight thrown into the first step)
 			return
 	if _spd_hi > 1.2 and speed < 0.6 and _speed_prev >= 0.6:      # (round 7: a walk stops on its feet too, was 2.4)
 		var kind := &"stop_run" if _spd_hi > 5.8 else (&"stop_jog" if _spd_hi > 3.6 else &"stop_walk")
@@ -594,8 +595,11 @@ func _ground_events(vel: Vector3, on_floor: bool, speed: float, ang: float, dt: 
 			_begin_one(foot, 1.0, 0.06, dt)
 			if _os_exit < 0.0:
 				_os_exit = _os.length * 0.8
+			motion.stop_kick(_spd_hi)                   # (round 9: he settles over the planted feet, and shifts his weight soon)
 			_spd_hi = 0.0
 			return
+	if speed < 0.25 and _speed_prev >= 0.25 and _spd_hi > 0.5:     # a stroll halting under the stop clips' speed
+		motion.stop_kick(_spd_hi)
 	# a reversal at speed: the pivot is planned from the moment the run starts to turn back (the body still going forward),
 	# which is when the push against the run is harder than any brake (the Player's brake is 14/s + 8 m/s^2)
 	var against := -_acc_l.dot(_lv_prev / speed) if speed > 0.01 else 0.0
@@ -989,6 +993,9 @@ func _life(vel: Vector3, lv: Vector3, acc: Vector3, speed: float, on_floor: bool
 	taken = maxf(taken, _act_w * 0.85)
 	var busy: bool = rig.look_at_point != Vector3.INF or rig.idle_ctx.get("look", Vector3.INF) != Vector3.INF
 	var hand := _bone_xf(_b_hand_r).origin if _b_hand_r >= 0 else Vector3.ZERO
+	motion.air_t = _air_t if _state == S_AIR else -1.0
+	motion.air_vy = vel.y
+	motion.air_arms = 1.0 - clampf(maxf(maxf(_c_w, _c2_w), _h_w), 0.0, 1.0)
 	motion.tick(lv, acc, _yaw_rate, _phase, moving, 1.0 if _state == S_LOCO else 0.0, 1.0 - clampf(taken, 0.0, 1.0), calm, _still_t,
 		on_floor, rig.global_transform, hand, busy, wx_force, dt)
 	# the cloth is simulated about the hips (a lunge does not fling it): the body's travel and its changes of speed reach
