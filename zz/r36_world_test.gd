@@ -160,7 +160,11 @@ func _horses() -> void:
 	if hs.is_empty():
 		return
 	var h: Node3D = hs[0]
-	p.teleport(h.global_position + Vector3(1.5, 0.5, 0.0))
+	var stand := h.global_position + Vector3(1.5, 0.5, 0.0)
+	p.teleport(stand)
+	for k in 12:                          # (a sensor sees an area when one of them moves: a wanderer set down and left still is not noticed, as a standing wanderer is not by a horse that stays: she steps)
+		await get_tree().physics_frame
+		p.teleport(stand + Vector3(0.04 * float(k % 2), 0.0, 0.0), true)
 	await _wait(0.4)
 	Travel.items["grave_ash"] = 0
 	# through the wanderer's own [E] (the sensor finds it), not a call on the horse
