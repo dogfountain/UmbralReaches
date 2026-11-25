@@ -64,6 +64,9 @@ var forge_flare: OmniLight3D
 var report: Array[String] = []
 var build_ms := 0
 var _flare := 0.0
+var _lamp_acc := 0.0
+var _burning := {}                    ## lamp ids lit (their fuel burns: lamp_wake)
+var _easing := {}                     ## lamp ids whose glow is moving toward its target
 var _pending := {}
 var _well := {}
 var _ready_done := false
@@ -509,17 +512,27 @@ func _process(delta: float) -> void:
 		begun += 1
 		_pending.erase(id)
 		v.call("begin", routine_for(id))
-	# lamps burn down and ease toward lit / out
-	for lid: String in lamps:
+	# lamps burn down (twice a second: a cycle is minutes) and ease toward lit / out (only the ones whose glow is moving)
+	_lamp_acc += dt
+	if _lamp_acc >= 0.5:
+		for lid: String in _burning.keys():
+			var l: Dictionary = lamps[lid]
+			if float(l.want) > 0.5:
+				l.fuel = float(l.fuel) - _lamp_acc / (CYCLE * 0.95)
+				if float(l.fuel) <= 0.0:
+					l.want = 0.0
+			else:
+				_burning.erase(lid)
+			_easing[lid] = true
+		_lamp_acc = 0.0
+	for lid: String in _easing.keys():
 		var l: Dictionary = lamps[lid]
-		if float(l.want) > 0.5:
-			l.fuel = float(l.fuel) - dt / (CYCLE * 0.95)
-			if float(l.fuel) <= 0.0:
-				l.want = 0.0
 		var target := float(l.want) * (0.55 + 0.45 * clampf(float(l.fuel) * 4.0, 0.0, 1.0))
 		if absf(float(l.lit) - target) > 0.002:
 			l.lit = move_toward(float(l.lit), target, delta * 0.8)
 			Props.set_lit(l, float(l.lit))
+		elif float(l.want) < 0.5 or float(l.fuel) > 0.25:
+			_easing.erase(lid)               # (settled; a burning lamp's target moves again only once its fuel is under a quarter)
 	# the forge flare dies back after each strike
 	if forge_flare:
 		_flare = maxf(0.0, _flare - delta * 4.0)
@@ -641,7 +654,13 @@ func _lamps_init() -> void:
 			l.want = 1.0
 			l.fuel = rng.randf_range(0.35, 1.0)
 			l.lit = 1.0
+			_lamp_wake(lid)
 		Props.set_lit(l, float(l.lit))
+
+
+func _lamp_wake(lid: String) -> void:
+	_burning[lid] = true
+	_easing[lid] = true
 
 
 func round_lamps() -> Array[String]:
@@ -666,6 +685,7 @@ func light_lamp(lid: String) -> void:
 	var l: Dictionary = lamps[lid]
 	l.want = 1.0
 	l.fuel = 1.0
+	_lamp_wake(lid)
 	Vfx.burst(l.pos, Color(1.0, 0.65, 0.3), {"count": 8, "life": 0.5, "speed": Vector2(0.3, 1.2), "size": 0.03, "gravity": -2.0, "spread": 90.0})
 
 
