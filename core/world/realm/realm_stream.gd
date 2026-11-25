@@ -28,6 +28,7 @@ const STALL_TICKS := 120                    ## a tick count of nothing buildable
 const RESORT_M := 8.0                       ## the queue's cell order is redone after the wanderer moves this far
 const LOOK_CHECKS := 24                     ## jobs looked at in a cell before it is given up for this tick
 
+static var active := false                  ## this night streams (set by begin; the placement cache keys on it)
 static var force_on := false                ## a test turns the stream on in a headless run before it builds the night
 
 var rings: Array = []                       ## [Vector2 centre, radius]
@@ -75,7 +76,8 @@ static func begin(root: Node, at: Vector2) -> RealmStream:
 	var s := of(root)
 	if s != null:
 		return s
-	if not wanted(root):
+	active = wanted(root)
+	if not active:
 		return null
 	s = RealmStream.new()
 	s.name = "RealmStream"

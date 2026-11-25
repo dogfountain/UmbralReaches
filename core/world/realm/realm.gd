@@ -92,6 +92,7 @@ static func reset_registries() -> void:
 	WorldLanes.extra_lanes.clear()
 	WorldLanes.portals.clear()
 	WorldLanes.clear_cache()
+	RealmStream.active = false
 	prof.clear()
 	progress = 0.0
 	stage = ""
