@@ -101,7 +101,7 @@ func _build_funnel() -> void:
 		m.set_shader_parameter("spin", 1.1 + 0.6 * float(i) if not skirt else 0.6)
 		m.set_shader_parameter("skirt", 1.0 if skirt else 0.0)
 		m.set_shader_parameter("seed", float(i) * 1.7)
-		m.set_shader_parameter("col_b", Vector3(0.34, 0.33, 0.31).lerp(Vector3(0.24, 0.25, 0.27), float(i) / maxf(float(n), 1.0)) if not skirt else Vector3(0.42, 0.35, 0.26))
+		m.set_shader_parameter("col_b", Vector3(0.3, 0.31, 0.3).lerp(Vector3(0.2, 0.22, 0.25), float(i) / maxf(float(n), 1.0)) if not skirt else Vector3(0.5, 0.42, 0.32))
 		m.render_priority = i
 		var mi := MeshInstance3D.new()
 		mi.name = "FunnelSkirt" if skirt else "Funnel%d" % i
@@ -117,7 +117,7 @@ func _build_funnel() -> void:
 	# the wreckage whirling round the foot: boards, branches, sods, flung out and drawn in
 	var g := GPUParticles3D.new()
 	g.name = "FunnelDebris"
-	g.amount = [90, 180, 300][clampi(tier, 0, 2)]
+	g.amount = [140, 280, 460][clampi(tier, 0, 2)]
 	g.lifetime = 5.0
 	g.local_coords = true
 	g.top_level = true
@@ -141,7 +141,7 @@ func _build_funnel() -> void:
 	pm.gravity = Vector3(0, -5.0, 0)
 	pm.scale_min = 6.0
 	pm.scale_max = 18.0
-	pm.color = Color(0.16, 0.13, 0.1, 1.0)
+	pm.color = Color(0.34, 0.28, 0.22, 1.0)
 	pm.particle_flag_align_y = true
 	pm.turbulence_enabled = true
 	pm.turbulence_noise_strength = 1.5
@@ -287,7 +287,7 @@ func _funnel_step(cam: Camera3D, delta: float) -> void:
 		var m := _funnel_mats[i]
 		if i == n:
 			mi.global_transform = Transform3D(Basis.IDENTITY.scaled(Vector3(30.0, 26.0, 30.0) * k), foot + Vector3(0, 13.0 * k, 0))
-			m.set_shader_parameter("alpha", 0.75 * _funnel_k)
+			m.set_shader_parameter("alpha", 0.9 * _funnel_k)
 		else:
 			var s := 1.0 - 0.1 * float(i)
 			var h := 250.0 * (1.0 - 0.04 * float(i))

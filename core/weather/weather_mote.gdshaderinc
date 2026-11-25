@@ -66,8 +66,10 @@ float mote_cover(vec2 uv) {
 		float lf = smoothstep(1.0, 0.85, abs(q.x) + q.y * q.y * 0.9);
 		return lf * (0.85 + 0.15 * step(0.08, abs(q.x)));
 	}
-	// an insect: a dark body and a blur of wings that beat
-	float body = smoothstep(0.35, 0.2, abs(q.x)) * smoothstep(1.0, 0.7, abs(q.y));
-	float wing = smoothstep(1.0, 0.4, length(vec2(abs(q.x) - 0.55, q.y * 1.6))) * (0.35 + 0.35 * sin(TIME * 90.0 + v_seed * 60.0));
+	// an insect: a slim dark body and two narrow wings that beat (a locust, not a confetti cross)
+	float body = smoothstep(0.2, 0.08, abs(q.x)) * smoothstep(1.0, 0.45, abs(q.y));
+	float fl = 0.5 + 0.5 * sin(TIME * 70.0 + v_seed * 60.0);
+	vec2 wq = vec2(abs(q.x) - 0.42, q.y * 0.9 + (abs(q.x) - 0.2) * (0.7 * fl - 0.25));
+	float wing = smoothstep(1.0, 0.45, length(wq * vec2(1.5, 2.6))) * (0.25 + 0.4 * fl);
 	return max(body, wing);
 }

@@ -149,3 +149,29 @@ pipeline sweep's list. Costs above are expected, not measured (Luke, 25 Nov: he 
 `--cover-speed=<x>` runs the cover's clock faster. `zz/weather_shots.tscn` with `--build=<minutes> --after=<minutes> [--ff=40]
 [--close=x:z]` shoots each kind after it has built up, a close-up while the wanderer walks across the ground, and after it has passed.
 `--no-cover-mat` leaves the StandardMaterial3Ds alone (A/B).
+
+## The reel review pass (Luke, 25 Nov: "I expect a world that wows")
+
+Luke watched the wanderer walk through all 23 kinds (zz/weather_reel.tscn) and sent back what read weak. What changed, and where:
+
+- **Prints with depth** (core/world/reactive/footprint.gdshader, footprints.gd). A print was a flat dark ellipse: from 5-8 m, and at a grazing
+  camera, a dash. The quad now writes a NORMAL from the press's own profile (a bowl with a heaped lip), so the moon, a lantern and the sky
+  light its walls; the bottom darkens toward the walls; the heaped ring (packed snow, slick mud lip, grey ash) is drawn in the quad's margin,
+  outside the sole; the sole is a boot (broad ball and toe, round heel, a narrower arch) and 15 % larger. Snow depth follows the snow's
+  depth (a dusting of hail takes a shallow print), frost gets a pale heaped rim.
+- **Ash** (surface_cover.gdshaderinc, weather_kinds, weather_fx_tables): the fall is a mid grey (a pale one read as snow under a cold light)
+  with the ground's own scorch showing through in blotches and ragged charcoal; the haze and the fog body are grey, not brown; the air has
+  large soft grey flakes that drift (the flake pool and the air layers).
+- **Hail** lies as pearly grains that drift into lees and hollows (three lattices, density by hollow), not a regular white polka. The Stone
+  row's slabs at ~40 m now read as dark stone (checked with the reel's hailstorm moved to the row, zz/weather_reel.gd).
+- **Eclipse, void and thunderstorm lifted off black.** Eclipse: a low orange key (the corona's rim light), plum ambient and haze, a stronger
+  copper sky emission, the eye at 0 stops instead of -0.4 (still the darkest kind). Void: veins emit three times as much, ambient and key up, the eye at 0.
+  Thunderstorm: key 0.28, ambient 1.1, eye +0.25: the land reads between flashes.
+- **Tornado**: storm light is green-grey and ambient 1.35 (the whole land was black); the funnel is brighter, carries a heart of lightning that
+  flickers in cells, is more opaque, and the debris and skirt are lighter and denser.
+- **Cracks and frost no longer draw smooth contour loops** (they read as neon wire): they are jagged, in lengths, thin; fire-sky cracks glow only
+  along their cores. The luminous rime (aurora, ghosts) is thin broken fronds, crystal mats and twinkling points.
+- **Locusts** are slim insects with two beating wings (the old shape drew a confetti cross); gale leaves are larger and brighter, rain streaks
+  and monsoon ambient lifted, wisps 33 % larger and hotter, fire sky ambient up.
+
+**Not yet at the bar (25 Nov, after this pass):** monsoon (a flood that reads well but little rain is seen under the Salt Ship canopy), locusts (dark insect specks, the swarm still reads quietly), wisps (candle-sized by Luke's earlier brief, off screen in the reel frame), starfall (a still seldom catches a streak), mud prints (no clean capture). Reel stills are taken ~3 in-game minutes into a kind, so ash and snow are partly built there; the lighting of a still also carries a little of the kind before it.
