@@ -16,6 +16,18 @@ warn_s=0
 GUARD_HEAVY_GB=${GUARD_HEAVY_GB:-16}   # every Blender and Godot process together (two capture windows peak ~6.2 GB each at load)
 # A slot per heavy run (Mac crash 24 Nov; load avg ~100 with ten Blenders at once): at most GUARD_SLOTS guarded runs at a time
 # across every agent; a run waits for a free slot (a slot whose owner died is reclaimed). Slots live in /tmp/umbral_guard_slots.
+# A Godot run in a checkout whose LFS files are still pointers draws untextured materials and BAKES THEM INTO THE SHARED realm
+# cache (~/Library/Application Support/UmbralReaches/realm_cache, read by every run and by the installed game): on 25 Nov a worktree
+# run did, and every later run showed white plant cards. Refuse until `git lfs checkout` has been run (a spread sample is checked).
+case "$*" in
+	*godot*)
+		lfs_bad=$(git lfs ls-files -n 2>/dev/null | awk 'NR % 50 == 1' | while read -r f; do [ -f "$f" ] && head -c 60 "$f" | grep -q "git-lfs.github.com/spec" && echo "$f"; done | head -1)
+		if [ -n "$lfs_bad" ]; then
+			echo "GUARD refused: LFS files are still pointers in $(pwd) (e.g. $lfs_bad). Run 'git lfs checkout' first: a Godot run on pointer textures poisons the shared realm cache." >&2
+			exit 3
+		fi
+		;;
+esac
 GUARD_SLOTS=${GUARD_SLOTS:-4}
 SLOTDIR=/tmp/umbral_guard_slots
 mkdir -p $SLOTDIR
