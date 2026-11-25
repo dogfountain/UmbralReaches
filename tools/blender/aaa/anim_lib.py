@@ -742,7 +742,9 @@ def _fcurves(act):
 
 def write_action(rig, clip, tol=0.0007):
     """The clip as an action on the armature, pushed onto its own NLA track. Linear keys, reduced to the frames that
-    matter; every bone keyed at least at both ends so nothing keeps a pose left from the clip before."""
+    matter; every bone keyed at least at both ends so nothing keeps a pose left from the clip before. Keyed from frame 0:
+    the glTF exporter writes a key's time as frame / fps, and a clip keyed from frame 1 started at 1/30 s, which the engine
+    padded with a copy of its first pose (every clip one frame late, every loop stalled a frame at its seam)."""
     arm = rig.arm
     arm.animation_data_create()
     act = bpy.data.actions.new(clip.name)
@@ -755,19 +757,19 @@ def write_action(rig, clip, tol=0.0007):
         series = [tuple(q[b]) for q in clip.quats]
         for f in reduce_keys(series, tol):
             pb.rotation_quaternion = clip.quats[f][b]
-            pb.keyframe_insert("rotation_quaternion", frame=1 + f)
+            pb.keyframe_insert("rotation_quaternion", frame=f)
             total += 1
     hb = arm.pose.bones["Hips"]
     for f in reduce_keys([tuple(v) for v in clip.locs], tol * 0.7):
         hb.location = clip.locs[f]
-        hb.keyframe_insert("location", frame=1 + f)
+        hb.keyframe_insert("location", frame=f)
     for fc in _fcurves(act):
         for kp in fc.keyframe_points:
             kp.interpolation = "LINEAR"
     act.use_fake_user = True
     track = arm.animation_data.nla_tracks.new()
     track.name = clip.name
-    strip = track.strips.new(clip.name, 1, act)
+    strip = track.strips.new(clip.name, 0, act)
     strip.name = clip.name
     arm.animation_data.action = None
     for b in rig.order[1:]:

@@ -47,276 +47,283 @@ Allocation: the mixer is preallocated, the clips are AaaClips' static per-archet
 mixer's track bindings grow only per distinct clip. Per tick the only heap traffic is the two ground rays' result
 dictionaries (as the procedural gait).
 
+## Round 2 (25 Nov): transitions
+
+The lead's review: transitions are where players feel it. Runtime changes (core/player/wanderer_clips.gd, new
+core/anim/gait_sync.gd, core/anim/foot_lock.gd, core/player/wanderer_gear.gd, LegIK.set_lock in core/anim/leg_ik.gd):
+- **Contact-synced gait blends.** Every cycle row carries its `duty`. Cycles of one class (all running, or all walking)
+  are sampled where their own lift-offs fall at the blend's (touchdowns are at 0 and 0.5 in all of them), and the phase
+  runs so the blended stance foot travels exactly at the ground speed (gait_sync.gd). Walk and jog are different
+  classes (a walk has double support, a jog flight) and are not warped into each other; the foot locks carry that blend.
+- **Foot locks.** A ball that comes down is held on the ground point where it landed while it stays down; LegIK carries
+  the foot by whatever the blend would slide it (speed changes, the lock-on stick swung round, a blend into a one-shot), up
+  to 18 cm, then the hold is dragged along (never snapped back); lifted, it lets go over ~0.1 s in the air. Contact is
+  judged over each model's own rest toe height.
+- **Lock-on direction** follows the stick at most 7 rad/s; locked on there are no turned starts (they plan a body turn
+  the lock-on does not make).
+- **Roll** rises into the run's stance (phase_out 0.12) and hands to the run at that phase when he is moving; stopped,
+  it eases to the idle. **Turn loop** never flips side on a still frame (it popped the head). **Hits** blend in at 24/s.
+- **Death**: CharacterRig.play_death / revive, called from PlayerVitals.hollow; the collapse holds until the respawn.
+- Library: the rift step and the bolt no longer snap the staff ~70 degrees in a frame; the lance throw level; the roll's
+  push-off foot held on the ground; the pivot's facing turns once the run reverses.
+
 ## The clip table (102 clips; 30 fps keys; all in place)
 
-From aaa_clip_data.gd and the review numbers of the exported version (`aaa_anim.py --arch wanderer --review DIR`).
-Foot slip: the worst horizontal speed of a heel, ball or toe point while it is on the ground, the root carried along the
-clip's own path (a loop at its speed and direction; a start, pivot, turn or running landing on the path the Player makes;
-a pivoting foot's heel and toe count, so a spin on the ball shows as slip). Clips in the air are not measured for slip.
-Flags: an acceleration over the point's ceiling (hips 22, head 30, hands 90, orb 160, ankles 120, lantern 90 m/s²) or a
-one-frame kink.
+From aaa_clip_data.gd and the round-2 review numbers (`aaa_anim.py --arch wanderer --review DIR`). Foot slip: the worst
+horizontal speed of a heel, ball or toe point while it is on the ground, the root carried along the clip's own path (a
+loop at its speed and direction; a start, pivot, turn or running landing on the path the Player makes; a pivoting foot's
+heel and toe count, so a spin on the ball shows as slip). Clips in the air are not measured for slip.
 
-| clip | frames | loop | speed m/s | stride m | root | phase_out / exit / contact | foot slip L/R (m/s) | hips acc (m/s2) | notes |
-|---|---|---|---|---|---|---|---|---|---|
-| idle | 180 | yes |  |  | in place |  | 0.0 / 0.0 | 0.1 |  |
-| walk | 26 | yes | 1.5000 | 1.3000 | in place |  | 0.01 / 0.01 | 5.0 |  |
-| walk_b | 19 | yes | 1.4779 | 0.9360 | in place |  | 0.014 / 0.239 | 6.1 | slip R 0.239 m/s at f10; kink ankleR 49 at f10 |
-| walk_l | 23 | yes | 1.4922 | 1.1440 | in place |  | 0.024 / 0.147 | 6.0 | slip R 0.147 m/s at f12 |
-| walk_r | 23 | yes | 1.4922 | 1.1440 | in place |  | 0.024 / 0.147 | 6.1 | slip R 0.147 m/s at f12 |
-| jog | 22 | yes | 3.0000 | 2.2000 | in place |  | 0.003 / 0.003 | 7.2 | kink ankleL 65 at f7; kink ankleR 65 at f18 |
-| jog_b | 16 | yes | 2.9700 | 1.5840 | in place |  | 0.019 / 0.019 | 3.0 | kink ankleL 84 at f6; kink ankleR 84 at f14 |
-| jog_l | 19 | yes | 3.0568 | 1.9360 | in place |  | 0.01 / 0.0 | 4.4 | kink ankleL 70 at f6; kink ankleR 47 at f16; knees 0.114 apart |
-| jog_r | 19 | yes | 3.0568 | 1.9360 | in place |  | 0.01 / 0.0 | 4.5 | kink ankleL 72 at f6 |
-| run | 20 | yes | 4.5000 | 3.0000 | in place |  | 0.0 / 0.0 | 13.1 | kink ankleL 58 at f5; kink ankleR 58 at f15 |
-| run_b | 14 | yes | 4.6286 | 2.1600 | in place |  | 0.0 / 0.0 | 9.0 | acc ankleL 126 at f5; kink ankleL 81 at f5; acc ankleR 126 at f12; kink ankleR 81 at f12 |
-| run_l | 18 | yes | 4.4000 | 2.6400 | in place |  | 0.005 / 0.005 | 9.4 | kink ankleL 113 at f5; kink ankleR 120 at f14 |
-| run_r | 18 | yes | 4.4000 | 2.6400 | in place |  | 0.005 / 0.005 | 9.8 | kink ankleL 119 at f5; kink ankleR 113 at f14 |
-| sprint | 16 | yes | 7.5000 | 4.0000 | in place |  | 0.005 / 0.005 | 34.7 | acc hips 35 at f11; kink hips 10 at f11; acc head 35 at f11; kink head 10 at f11; acc ankl |
-| sprint_b | 12 | yes | 7.2000 | 2.8800 | in place |  | 0.0 / 0.0 | 6.7 | acc handL 120 at f7; kink handL 51 at f10; acc ankleL 197 at f3; kink ankleL 175 at f3; ac |
-| sprint_l | 14 | yes | 7.5429 | 3.5200 | in place |  | 0.0 / 0.0 | 27.4 | acc hips 27 at f13; kink hips 8 at f13; acc handL 91 at f1; kink handL 32 at f12; acc ankl |
-| sprint_r | 14 | yes | 7.5429 | 3.5200 | in place |  | 0.0 / 0.0 | 28.4 | acc hips 28 at f6; kink hips 8 at f6; acc handL 92 at f1; kink handL 34 at f4; acc ankleL  |
-| air_rise | 27 | yes |  |  | in place |  | in the air | 0.0 |  |
-| air_apex | 27 | yes |  |  | in place |  | in the air | 0.0 |  |
-| air_fall | 27 | yes |  |  | in place |  | in the air | 0.0 |  |
-| air_fall_far | 36 | yes |  |  | in place |  | in the air | 0.0 |  |
-| jump_up | 12 | no |  |  | in place |  | in the air | 6.8 |  |
-| jump_run | 12 | no |  |  | in place |  | in the air | 13.7 | kink handL 31 at f2 |
-| double_jump | 15 | no |  |  | in place |  | in the air | 13.4 | kink handL 49 at f2; kink lantern 51 at f2 |
-| land_light | 10 | no |  |  | in place | exit 0.1000 | 0.0 / 0.0 | 24.0 | acc hips 24 at f2; kink hips 10 at f5; acc head 54 at f2; kink head 22 at f5; kink handL 4 |
-| land_light_run | 9 | no |  |  | in place | phase_out 0.4000 / exit 0.1800 | 0.0 / 0.0 | 32.4 | acc hips 32 at f8; kink hips 37 at f7; kink head 28 at f7; acc handL 188 at f7; kink handL |
-| land_soft | 15 | no |  |  | in place | exit 0.2000 | 0.0 / 0.0 | 39.7 | acc hips 40 at f2; kink hips 18 at f2; acc head 79 at f2; kink head 33 at f2; kink handL 3 |
-| land_soft_run | 10 | no |  |  | in place | phase_out 0.4000 / exit 0.2000 | 0.215 / 0.0 | 36.3 | slip L 0.215 m/s at f6; acc hips 36 at f3; kink hips 37 at f8; acc head 42 at f3; kink hea |
-| land_hard | 28 | no |  |  | in place | exit 0.4800 | 0.0 / 0.667 | 77.8 | slip R 0.667 m/s at f15; acc hips 78 at f3; kink hips 64 at f3; acc head 155 at f3; kink h |
-| land_hard_run | 11 | no |  |  | in place | phase_out 0.4000 / exit 0.2200 | 0.003 / 0.0 | 83.5 | acc hips 84 at f3; kink hips 84 at f3; acc head 93 at f3; kink head 90 at f3; acc handL 17 |
-| start_f | 9 | no |  |  | in place | phase_out 0.0000 / exit 0.2400 | 0.0 / 0.007 | 46.8 | acc hips 47 at f1; kink hips 13 at f3; kink head 15 at f6; kink handL 41 at f7; kink handR |
-| start_l | 11 | no |  |  | in place | phase_out 0.0000 / exit 0.2933 | 0.0 / 1.143 | 52.1 | slip R 1.143 m/s at f1; acc hips 52 at f1; kink hips 14 at f3; acc head 78 at f1; kink hea |
-| start_r | 11 | no |  |  | in place | phase_out 0.5000 / exit 0.2933 | 1.143 / 0.0 | 53.0 | slip L 1.143 m/s at f1; acc hips 53 at f1; kink hips 14 at f9; acc head 78 at f1; kink hea |
-| start_b | 11 | no |  |  | in place | phase_out 0.0000 / exit 0.2933 | 0.0 / 2.01 | 56.2 | slip R 2.010 m/s at f1; acc hips 56 at f1; kink hips 18 at f3; acc head 167 at f1; kink he |
-| stop_walk_l | 18 | no |  |  | in place | exit 0.3300 | 0.015 / 0.004 | 16.0 | kink hips 12 at f2; kink head 13 at f3; kink handL 43 at f2; acc ankleL 127 at f1; kink an |
-| stop_walk_r | 18 | no |  |  | in place | exit 0.3300 | 0.004 / 0.015 | 17.1 | kink hips 13 at f2; kink head 13 at f3; acc ankleR 127 at f1; kink ankleR 73 at f2 |
-| stop_jog_l | 22 | no |  |  | in place | exit 0.4033 | 0.016 / 0.004 | 20.8 | kink hips 18 at f2; acc head 38 at f3; kink head 29 at f3; kink handL 53 at f2 |
-| stop_jog_r | 22 | no |  |  | in place | exit 0.4033 | 0.004 / 0.016 | 21.5 | kink hips 18 at f2; acc head 37 at f3; kink head 28 at f3; kink handL 48 at f2; kink handR |
-| stop_run_l | 26 | no |  |  | in place | exit 0.4767 | 0.013 / 0.021 | 30.9 | acc hips 31 at f2; kink hips 27 at f2; acc head 53 at f3; kink head 39 at f3; acc handL 10 |
-| stop_run_r | 26 | no |  |  | in place | exit 0.4767 | 0.021 / 0.013 | 31.2 | acc hips 31 at f2; kink hips 27 at f2; acc head 51 at f3; kink head 38 at f3; kink handL 6 |
-| pivot_l | 10 | no |  |  | in place | phase_out 0.2000 / exit 0.2833 | 1.76 / 0.904 | 82.0 | slip L 1.760 m/s at f9; slip R 0.904 m/s at f3; acc hips 82 at f1; kink hips 37 at f2; acc |
-| pivot_r | 10 | no |  |  | in place | phase_out 0.7000 / exit 0.2833 | 0.904 / 1.719 | 82.0 | slip L 0.904 m/s at f3; slip R 1.719 m/s at f9; acc hips 82 at f1; kink hips 39 at f8; acc |
-| turn_l | 24 | yes |  |  | in place | degrees 90.0000 | 0.132 / 0.154 | 1.6 | slip L 0.132 m/s at f0; slip R 0.154 m/s at f12 |
-| turn_r | 24 | yes |  |  | in place | degrees 90.0000 | 0.161 / 0.122 | 1.6 | slip L 0.161 m/s at f12; slip R 0.122 m/s at f0 |
-| cast_bolt | 13 | no |  |  | in place | contact 0.0600 | 0.0 / 0.0 | 24.8 | acc hips 25 at f1; kink hips 33 at f2; acc head 56 at f2; kink head 85 at f2; acc handL 27 |
-| strike_a | 11 | no |  |  | in place | contact 0.1300 | 0.0 / 0.0 | 28.4 | acc hips 28 at f4; kink hips 29 at f2; acc head 73 at f4; kink head 87 at f2; acc handL 41 |
-| strike_b | 11 | no |  |  | in place | contact 0.1300 | 0.0 / 0.0 | 25.1 | acc hips 25 at f4; kink hips 26 at f2; acc head 71 at f4; kink head 86 at f2; acc handL 44 |
-| strike_c | 17 | no |  |  | in place | contact 0.2100 | 0.0 / 0.0 | 56.9 | acc hips 57 at f4; kink hips 46 at f8; acc head 162 at f7; kink head 150 at f8; acc handL  |
-| heavy | 20 | no |  |  | in place | contact 0.2800 | 0.0 / 0.0 | 57.2 | acc hips 57 at f9; kink hips 50 at f10; acc head 134 at f9; kink head 111 at f10; acc hand |
-| parry | 13 | no |  |  | in place | contact 0.0800 | 0.0 / 0.0 | 38.6 | acc hips 39 at f3; kink hips 38 at f3; acc head 95 at f3; kink head 102 at f3; acc handL 6 |
-| guard | 60 | yes |  |  | in place |  | 0.0 / 0.0 | 0.0 |  |
-| heavy_wind | 30 | yes |  |  | in place |  | 0.0 / 0.0 | 0.0 |  |
-| charge_hold | 30 | yes |  |  | in place |  | 0.0 / 0.0 | 0.0 |  |
-| cast_lance | 19 | no |  |  | in place | contact 0.1200 | 0.0 / 0.0 | 49.2 | acc hips 49 at f4; kink hips 47 at f4; acc head 148 at f4; kink head 153 at f4; acc handL  |
-| cast_nova | 27 | no |  |  | in place | contact 0.3500 | 0.0 / 0.0 | 50.2 | acc hips 50 at f11; kink hips 42 at f11; acc head 130 at f11; kink head 124 at f11; acc ha |
-| cast_ward | 30 | no |  |  | in place |  | 0.0 / 0.0 | 4.5 | kink head 13 at f2; acc handL 125 at f2; kink handL 74 at f2; acc lantern 108 at f2; kink  |
-| cast_step | 16 | no |  |  | in place |  | 0.0 / 0.0 | 90.3 | acc hips 90 at f1; kink hips 28 at f2; acc head 239 at f1; kink head 75 at f2; acc handL 1 |
-| cast_tether | 22 | no |  |  | in place | contact 0.2300 | 0.0 / 0.0 | 26.6 | acc hips 27 at f12; kink hips 26 at f12; acc head 73 at f7; kink head 77 at f7; acc handL  |
-| cast_well | 28 | no |  |  | in place | contact 0.3200 | 0.0 / 0.0 | 43.9 | acc hips 44 at f10; kink hips 30 at f10; acc head 93 at f10; kink head 68 at f10; acc hand |
-| cast_familiar | 26 | no |  |  | in place |  | 0.0 / 0.0 | 6.6 | acc head 40 at f6; kink head 23 at f8; acc handL 91 at f7; kink handL 58 at f7; kink lante |
-| greet | 27 | no |  |  | in place |  | 0.0 / 0.0 | 0.0 | kink head 13 at f9; kink handL 41 at f9 |
-| reach | 21 | no |  |  | in place |  | 0.0 / 0.0 | 1.8 |  |
-| hit_f | 14 | no |  |  | in place |  | 0.0 / 0.0 | 22.7 | acc hips 23 at f1; acc head 98 at f1; kink head 17 at f2; acc handL 134 at f1; kink handL  |
-| hit_heavy_f | 27 | no |  |  | in place |  | 0.0 / 0.296 | 31.2 | slip R 0.296 m/s at f20; acc hips 31 at f1; kink hips 20 at f2; acc head 137 at f1; kink h |
-| hit_b | 14 | no |  |  | in place |  | 0.0 / 0.0 | 22.7 | acc hips 23 at f1; acc head 101 at f1; kink head 18 at f2 |
-| hit_heavy_b | 27 | no |  |  | in place |  | 0.223 / 0.0 | 31.2 | slip L 0.223 m/s at f20; acc hips 31 at f1; kink hips 20 at f2; acc head 140 at f1; kink h |
-| hit_l | 14 | no |  |  | in place |  | 0.0 / 0.0 | 19.3 | acc head 78 at f1; kink head 14 at f2; acc handL 116 at f1; kink handL 46 at f2; acc lante |
-| hit_heavy_l | 27 | no |  |  | in place |  | 0.0 / 0.178 | 26.5 | slip R 0.178 m/s at f20; acc hips 26 at f1; kink hips 17 at f2; acc head 109 at f1; kink h |
-| hit_r | 14 | no |  |  | in place |  | 0.0 / 0.0 | 19.3 | acc head 78 at f1; kink head 14 at f2; kink handL 47 at f2; kink lantern 47 at f2 |
-| hit_heavy_r | 27 | no |  |  | in place |  | 0.178 / 0.0 | 26.5 | slip L 0.178 m/s at f20; acc hips 26 at f1; kink hips 17 at f2; acc head 109 at f1; kink h |
-| death | 66 | no |  |  | in place |  | 2.284 / 1.716 | 36.3 | slip L 2.284 m/s at f23; slip R 1.716 m/s at f23; acc hips 36 at f46; kink hips 29 at f39; |
-| idle_tired | 74 | yes |  |  | in place |  | 0.0 / 0.0 | 0.7 | staff butt -0.036 under the ground |
-| idle_look | 114 | no |  |  | in place |  | 0.0 / 0.0 | 0.0 |  |
-| idle_lantern | 102 | no |  |  | in place |  | 0.0 / 0.0 | 0.0 |  |
-| idle_staff | 132 | no |  |  | in place |  | 0.0 / 0.0 | 0.2 |  |
-| idle_glance | 78 | no |  |  | in place |  | 0.0 / 0.0 | 0.0 |  |
-| idle_warm | 138 | no |  |  | in place |  | 0.0 / 0.0 | 0.2 |  |
-| idle_shiver | 126 | no |  |  | in place |  | 0.0 / 0.0 | 0.0 | kink head 15 at f26 |
-| idle_shake | 90 | no |  |  | in place |  | 0.0 / 0.0 | 0.0 | acc head 42 at f22; kink head 24 at f19 |
-| idle_breath | 120 | no |  |  | in place |  | 0.0 / 0.0 | 2.0 | staff butt -0.049 under the ground |
-| idle_landmark | 120 | no |  |  | in place |  | 0.0 / 0.0 | 0.0 |  |
-| idle_stretch | 102 | no |  |  | in place |  | 0.0 / 0.0 | 0.1 | acc handR 114 at f37; kink handR 164 at f37; kink orb 160 at f37 |
-| hang_idle | 72 | yes |  |  | in place |  | in the air | 0.1 |  |
-| hang_shimmy_l | 27 | yes |  |  | in place |  | in the air | 1.3 |  |
-| hang_shimmy_r | 27 | yes |  |  | in place |  | in the air | 1.3 |  |
-| steep_slide | 36 | yes |  |  | in place |  | 0.0 / 0.0 | 0.2 |  |
-| slide_crouch | 30 | yes |  |  | in place |  | 0.0 / 0.0 | 0.0 |  |
-| beam_idle | 90 | yes |  |  | in place |  | 0.0 / 0.0 | 0.1 |  |
-| glide | 48 | yes |  |  | in place |  | in the air | 0.0 |  |
-| ride_idle | 30 | yes |  |  | in place |  | 0.0 / 0.0 | 0.0 |  |
-| ride_walk | 30 | yes |  |  | in place |  | 0.0 / 0.0 | 2.2 |  |
-| ride_trot | 30 | yes |  |  | in place |  | 0.0 / 0.0 | 1.4 |  |
-| ride_canter | 30 | yes |  |  | in place |  | 0.0 / 0.0 | 1.2 |  |
-| ride_gallop | 30 | yes |  |  | in place |  | 0.0 / 0.0 | 0.6 |  |
-| mount_l | 34 | no |  |  | in place |  | in the air | 10.9 | kink hips 8 at f5; acc head 42 at f5; kink head 35 at f5; acc handL 200 at f5; kink handL  |
-| move_roll | 16 | no |  |  | in place |  | in the air | 118.8 | acc hips 119 at f3; kink hips 90 at f3; acc head 431 at f7; kink head 250 at f7; acc handL |
-| move_hop | 11 | no |  |  | in place |  | in the air | 54.9 | acc hips 55 at f9; kink hips 56 at f9; acc head 92 at f1; kink head 68 at f9; kink handL 8 |
-| move_vault_l | 14 | no |  |  | in place |  | in the air | 8.8 | kink head 18 at f11; acc handL 99 at f13; kink handL 58 at f12; kink handR 30 at f11; acc  |
-| move_vault_r | 14 | no |  |  | in place |  | in the air | 8.8 | kink head 18 at f11; acc handL 108 at f13; kink handL 63 at f12; acc orb 192 at f1; kink o |
-| move_climb | 19 | no |  |  | in place |  | in the air | 35.2 | acc hips 35 at f11; kink hips 30 at f11; acc head 60 at f6; kink head 46 at f6; acc handL  |
-| move_mantle | 11 | no |  |  | in place |  | in the air | 14.7 | kink hips 9 at f3; acc head 72 at f3; kink head 43 at f3; kink handL 65 at f2; kink handR  |
-| move_wallkick | 13 | no |  |  | in place |  | in the air | 1.7 |  |
+| clip | frames | loop | speed m/s | stride m | duty | phase_out / exit / contact / degrees | foot slip L / R (m/s) | pelvis acc (m/s2) |
+|---|---|---|---|---|---|---|---|---|
+| idle | 180 | yes |  |  |  |  | 0.0 / 0.0 | 0.1 |
+| walk | 26 | yes | 1.5000 | 1.3000 | 0.6000 |  | 0.01 / 0.01 | 5.0 |
+| walk_b | 19 | yes | 1.4779 | 0.9360 | 0.6600 |  | 0.014 / 0.239 | 6.1 |
+| walk_l | 23 | yes | 1.4922 | 1.1440 | 0.6000 |  | 0.024 / 0.147 | 6.0 |
+| walk_r | 23 | yes | 1.4922 | 1.1440 | 0.6000 |  | 0.024 / 0.147 | 6.1 |
+| jog | 22 | yes | 3.0000 | 2.2000 | 0.3300 |  | 0.003 / 0.003 | 7.2 |
+| jog_b | 16 | yes | 2.9700 | 1.5840 | 0.3900 |  | 0.019 / 0.019 | 3.0 |
+| jog_l | 19 | yes | 3.0568 | 1.9360 | 0.3300 |  | 0.01 / 0.0 | 4.4 |
+| jog_r | 19 | yes | 3.0568 | 1.9360 | 0.3300 |  | 0.01 / 0.0 | 4.5 |
+| run | 20 | yes | 4.5000 | 3.0000 | 0.2800 |  | 0.0 / 0.0 | 13.1 |
+| run_b | 14 | yes | 4.6286 | 2.1600 | 0.3400 |  | 0.0 / 0.0 | 9.0 |
+| run_l | 18 | yes | 4.4000 | 2.6400 | 0.2800 |  | 0.005 / 0.005 | 9.4 |
+| run_r | 18 | yes | 4.4000 | 2.6400 | 0.2800 |  | 0.005 / 0.005 | 9.8 |
+| sprint | 16 | yes | 7.5000 | 4.0000 | 0.2100 |  | 0.005 / 0.005 | 34.7 |
+| sprint_b | 12 | yes | 7.2000 | 2.8800 | 0.2700 |  | 0.0 / 0.0 | 6.7 |
+| sprint_l | 14 | yes | 7.5429 | 3.5200 | 0.2100 |  | 0.0 / 0.0 | 27.4 |
+| sprint_r | 14 | yes | 7.5429 | 3.5200 | 0.2100 |  | 0.0 / 0.0 | 28.4 |
+| air_rise | 27 | yes |  |  |  |  | in the air | 0.0 |
+| air_apex | 27 | yes |  |  |  |  | in the air | 0.0 |
+| air_fall | 27 | yes |  |  |  |  | in the air | 0.0 |
+| air_fall_far | 36 | yes |  |  |  |  | in the air | 0.0 |
+| jump_up | 12 | no |  |  |  |  | in the air | 6.8 |
+| jump_run | 12 | no |  |  |  |  | in the air | 13.7 |
+| double_jump | 15 | no |  |  |  |  | in the air | 13.4 |
+| land_light | 10 | no |  |  |  | exit 0.1000 | 0.0 / 0.0 | 24.0 |
+| land_light_run | 9 | no |  |  |  | phase_out 0.4000 / exit 0.1800 | 0.0 / 0.0 | 32.4 |
+| land_soft | 15 | no |  |  |  | exit 0.2000 | 0.0 / 0.0 | 39.7 |
+| land_soft_run | 10 | no |  |  |  | phase_out 0.4000 / exit 0.2000 | 0.215 / 0.0 | 36.3 |
+| land_hard | 28 | no |  |  |  | exit 0.4800 | 0.0 / 0.667 | 77.8 |
+| land_hard_run | 11 | no |  |  |  | phase_out 0.4000 / exit 0.2200 | 0.003 / 0.0 | 83.5 |
+| start_f | 9 | no |  |  |  | phase_out 0.0000 / exit 0.2400 | 0.0 / 0.007 | 46.8 |
+| start_l | 11 | no |  |  |  | phase_out 0.0000 / exit 0.2933 | 0.0 / 1.143 | 52.1 |
+| start_r | 11 | no |  |  |  | phase_out 0.5000 / exit 0.2933 | 1.143 / 0.0 | 53.0 |
+| start_b | 11 | no |  |  |  | phase_out 0.0000 / exit 0.2933 | 0.0 / 2.01 | 56.2 |
+| stop_walk_l | 18 | no |  |  |  | exit 0.3300 | 0.015 / 0.004 | 16.0 |
+| stop_walk_r | 18 | no |  |  |  | exit 0.3300 | 0.004 / 0.015 | 17.1 |
+| stop_jog_l | 22 | no |  |  |  | exit 0.4033 | 0.016 / 0.004 | 20.8 |
+| stop_jog_r | 22 | no |  |  |  | exit 0.4033 | 0.004 / 0.016 | 21.5 |
+| stop_run_l | 26 | no |  |  |  | exit 0.4767 | 0.013 / 0.021 | 30.9 |
+| stop_run_r | 26 | no |  |  |  | exit 0.4767 | 0.021 / 0.013 | 31.2 |
+| pivot_l | 10 | no |  |  |  | phase_out 0.2000 / exit 0.2833 | 1.76 / 0.904 | 82.0 |
+| pivot_r | 10 | no |  |  |  | phase_out 0.7000 / exit 0.2833 | 0.904 / 1.719 | 82.0 |
+| turn_l | 24 | yes |  |  |  | degrees 90.0000 | 0.132 / 0.154 | 1.6 |
+| turn_r | 24 | yes |  |  |  | degrees 90.0000 | 0.161 / 0.122 | 1.6 |
+| cast_bolt | 13 | no |  |  |  | contact 0.0600 | 0.0 / 0.0 | 24.8 |
+| strike_a | 11 | no |  |  |  | contact 0.1300 | 0.0 / 0.0 | 28.4 |
+| strike_b | 11 | no |  |  |  | contact 0.1300 | 0.0 / 0.0 | 25.1 |
+| strike_c | 17 | no |  |  |  | contact 0.2100 | 0.0 / 0.0 | 56.9 |
+| heavy | 20 | no |  |  |  | contact 0.2800 | 0.0 / 0.0 | 57.2 |
+| parry | 13 | no |  |  |  | contact 0.0800 | 0.0 / 0.0 | 38.6 |
+| guard | 60 | yes |  |  |  |  | 0.0 / 0.0 | 0.0 |
+| heavy_wind | 30 | yes |  |  |  |  | 0.0 / 0.0 | 0.0 |
+| charge_hold | 30 | yes |  |  |  |  | 0.0 / 0.0 | 0.0 |
+| cast_lance | 19 | no |  |  |  | contact 0.1200 | 0.0 / 0.0 | 49.2 |
+| cast_nova | 27 | no |  |  |  | contact 0.3500 | 0.0 / 0.0 | 50.2 |
+| cast_ward | 30 | no |  |  |  |  | 0.0 / 0.0 | 4.5 |
+| cast_step | 16 | no |  |  |  |  | 0.0 / 0.0 | 90.3 |
+| cast_tether | 22 | no |  |  |  | contact 0.2300 | 0.0 / 0.0 | 26.6 |
+| cast_well | 28 | no |  |  |  | contact 0.3200 | 0.0 / 0.0 | 43.9 |
+| cast_familiar | 26 | no |  |  |  |  | 0.0 / 0.0 | 6.6 |
+| greet | 27 | no |  |  |  |  | 0.0 / 0.0 | 0.0 |
+| reach | 21 | no |  |  |  |  | 0.0 / 0.0 | 1.8 |
+| hit_f | 14 | no |  |  |  |  | 0.0 / 0.0 | 22.7 |
+| hit_heavy_f | 27 | no |  |  |  |  | 0.0 / 0.296 | 31.2 |
+| hit_b | 14 | no |  |  |  |  | 0.0 / 0.0 | 22.7 |
+| hit_heavy_b | 27 | no |  |  |  |  | 0.223 / 0.0 | 31.2 |
+| hit_l | 14 | no |  |  |  |  | 0.0 / 0.0 | 19.3 |
+| hit_heavy_l | 27 | no |  |  |  |  | 0.0 / 0.178 | 26.5 |
+| hit_r | 14 | no |  |  |  |  | 0.0 / 0.0 | 19.3 |
+| hit_heavy_r | 27 | no |  |  |  |  | 0.178 / 0.0 | 26.5 |
+| death | 66 | no |  |  |  |  | 2.284 / 1.716 | 36.3 |
+| idle_tired | 74 | yes |  |  |  |  | 0.0 / 0.0 | 0.7 |
+| idle_look | 114 | no |  |  |  |  | 0.0 / 0.0 | 0.0 |
+| idle_lantern | 102 | no |  |  |  |  | 0.0 / 0.0 | 0.0 |
+| idle_staff | 132 | no |  |  |  |  | 0.0 / 0.0 | 0.2 |
+| idle_glance | 78 | no |  |  |  |  | 0.0 / 0.0 | 0.0 |
+| idle_warm | 138 | no |  |  |  |  | 0.0 / 0.0 | 0.2 |
+| idle_shiver | 126 | no |  |  |  |  | 0.0 / 0.0 | 0.0 |
+| idle_shake | 90 | no |  |  |  |  | 0.0 / 0.0 | 0.0 |
+| idle_breath | 120 | no |  |  |  |  | 0.0 / 0.0 | 2.0 |
+| idle_landmark | 120 | no |  |  |  |  | 0.0 / 0.0 | 0.0 |
+| idle_stretch | 102 | no |  |  |  |  | 0.0 / 0.0 | 0.1 |
+| hang_idle | 72 | yes |  |  |  |  | in the air | 0.1 |
+| hang_shimmy_l | 27 | yes |  |  |  |  | in the air | 1.3 |
+| hang_shimmy_r | 27 | yes |  |  |  |  | in the air | 1.3 |
+| steep_slide | 36 | yes |  |  |  |  | 0.0 / 0.0 | 0.2 |
+| slide_crouch | 30 | yes |  |  |  |  | 0.0 / 0.0 | 0.0 |
+| beam_idle | 90 | yes |  |  |  |  | 0.0 / 0.0 | 0.1 |
+| glide | 48 | yes |  |  |  |  | in the air | 0.0 |
+| ride_idle | 30 | yes |  |  |  |  | 0.0 / 0.0 | 0.0 |
+| ride_walk | 30 | yes |  |  |  |  | 0.0 / 0.0 | 2.2 |
+| ride_trot | 30 | yes |  |  |  |  | 0.0 / 0.0 | 1.4 |
+| ride_canter | 30 | yes |  |  |  |  | 0.0 / 0.0 | 1.2 |
+| ride_gallop | 30 | yes |  |  |  |  | 0.0 / 0.0 | 0.6 |
+| mount_l | 34 | no |  |  |  |  | in the air | 10.9 |
+| move_roll | 16 | no |  |  |  | phase_out 0.1200 | in the air | 118.8 |
+| move_hop | 11 | no |  |  |  |  | in the air | 54.9 |
+| move_vault_l | 14 | no |  |  |  |  | in the air | 8.8 |
+| move_vault_r | 14 | no |  |  |  |  | in the air | 8.8 |
+| move_climb | 19 | no |  |  |  |  | in the air | 35.2 |
+| move_mantle | 11 | no |  |  |  |  | in the air | 14.7 |
+| move_wallkick | 13 | no |  |  |  |  | in the air | 1.7 |
 
-Read of the Blender numbers: the cycles hold their feet (walk, jog, run, sprint and their strafes at or under 0.02 m/s,
-walk_b 0.24 at one toe frame, walk_l/r 0.15), the pelvis is smooth in run (2.4 kink) and sprint (9.8); planted casts,
-landings, stops and blows hold their feet at 0; starts, pivots and turns plant within the spin of a pivoting ball. The
-staff's orb in the chain (strike_a/b 2000+, strike_c/heavy ~1500 m/s²) is a fast whip, not a pop (the sheets show one arc);
-it is the number to watch once the real staff is on.
+## The runtime runs (zz/wanderer_clips_review.tscn)
 
-## The runtime run (zz/wanderer_clips_review.tscn, one windowed run, 24 Nov)
+`tools/run_capture.sh godot --path . res://zz/wanderer_clips_review.tscn -- --rates=60,144 [--strip=seg,n,t0,every]`.
+A hero CharacterRig driven through 51 segments at the Player's rates (accel 14/s, decel 14/s + 8 m/s², facing 15/s,
+jump 5.2 m/s, gravity 16). Sampled before the rig writes each frame, so what is measured is the pose that was drawn, foot
+IK and locks included; timed by the animation time each drawn pose stands for (physics tick + interpolation fraction).
+Per segment: worst foot slip while down (m/s), worst acceleration of the pelvis, right hand and orb (m/s²), worst angular
+acceleration of any major bone (rad/s²: a pop is a spike).
 
-`tools/run_capture.sh godot --path . res://zz/wanderer_clips_review.tscn -- --out=<json>` on a stand-in model (the
-mannequin on UmbralHumanoid with the Prop_ bones, a staff and a lantern skinned to them, exported to
-art/models/aaa/wanderer.glb for the run only and deleted after; the real model is on another branch). A CharacterRig
-(hero) driven through 49 segments at the Player's rates, the whole run rendered at 60 Hz (59.7 fps measured, 4449 frames)
-and at 144 Hz (144.0 fps, 10725 frames), vsync off, physics at 60. Per segment: the worst foot slip while down, the worst
-acceleration of the pelvis, the hands and the orb, the worst angular acceleration of any major bone (a pop is a spike).
+Corrections to round 1's numbers, which were all spoiled:
+- the scene's node had no `hollow()`, so CharacterRig took it for a preview and also ticked itself standing still every
+  rendered frame (twice the runtime: the slips, the mid-air "landing" in jump_stand, the 144 Hz excess were that);
+- round 1 timed by Godot's smoothed delta; the real clock is worse (Godot draws frames in bursts 0.1 ms apart on this
+  loaded Mac: wall frame times 0.1..70 ms), so the measure now uses the animation time instead.
 
-| Hz | segment | slip m/s | hips m/s² | hands L / R | orb | angular rad/s² (bone) |
-|---|---|---|---|---|---|---|
-| 60 | settle | 0.000  | 263.9 | 375.6 / 466.8 | 563.4 | 1088 (RightLowerArm) |
-| 60 | idle | 0.000  | 0.9 | 1.7 / 2.0 | 6.7 | 0 (Head) |
-| 60 | start_walk | 0.000  | 18.6 | 27.4 / 20.9 | 32.0 | 354 (Head) |
-| 60 | walk_run | 0.000  | 75.3 | 284.5 / 177.7 | 221.7 | 918 (RightLowerLeg) |
-| 60 | run_sprint | 3.246 (Right 0.43s) | 101.9 | 395.3 / 231.9 | 286.7 | 1117 (LeftUpperArm) |
-| 60 | sprint_run | 0.000  | 108.9 | 295.4 / 185.3 | 276.3 | 833 (LeftUpperArm) |
-| 60 | stop_run | 0.000  | 92.8 | 264.6 / 148.2 | 264.5 | 437 (LeftLowerArm) |
-| 60 | turn_spot | 0.000  | 10.6 | 30.5 / 37.9 | 42.7 | 427 (Head) |
-| 60 | still | 0.000  | 27.4 | 113.0 / 145.5 | 147.8 | 1827 (Head) |
-| 60 | start_back | 0.279 (Left 0.30s) | 120.8 | 509.5 / 568.4 | 819.9 | 3422 (LeftFoot) |
-| 60 | pivot | 0.000  | 109.4 | 462.6 / 617.1 | 1127.5 | 1757 (LeftLowerLeg) |
-| 60 | stop_2 | 0.000  | 86.7 | 219.7 / 127.3 | 218.8 | 515 (LeftLowerArm) |
-| 60 | start_left | 1.785 (Left 0.28s) | 140.2 | 316.4 / 275.1 | 450.3 | 1670 (Head) |
-| 60 | stop_3 | 0.000  | 73.8 | 253.0 / 97.6 | 213.8 | 772 (LeftUpperArm) |
-| 60 | jump_stand | 0.000  | 10540.5 | 29152.9 / 29516.3 | 32917.7 | 64876 (LeftUpperArm) |
-| 60 | run_up | 0.000  | 115.6 | 232.0 / 223.1 | 342.7 | 993 (RightUpperLeg) |
-| 60 | jump_run | 0.000  | 243.2 | 404.7 / 362.5 | 361.7 | 1048 (LeftUpperArm) |
-| 60 | stop_4 | 0.000  | 62.5 | 258.2 / 112.4 | 252.7 | 705 (RightLowerLeg) |
-| 60 | drop_hard | 1.957 (Right 0.98s) | 10107.2 | 10106.4 / 10107.2 | 10108.1 | 2450 (Prop_Staff) |
-| 60 | cast_bolt | 0.000  | 1.0 | 405.3 / 461.2 | 2484.8 | 2078 (Prop_Staff) |
-| 60 | cast_strike_a | 0.000  | 97.4 | 1099.1 / 1903.8 | 8581.4 | 4662 (Prop_Staff) |
-| 60 | cast_strike_b | 0.000  | 81.8 | 1382.7 / 1957.4 | 8264.6 | 5068 (Prop_Staff) |
-| 60 | cast_strike_c | 0.000  | 243.2 | 1675.2 / 2024.0 | 5704.7 | 4891 (RightUpperArm) |
-| 60 | cast_heavy | 0.000  | 211.1 | 1331.8 / 1525.3 | 4367.9 | 3551 (RightUpperArm) |
-| 60 | cast_parry | 0.000  | 127.1 | 1702.6 / 837.1 | 2782.6 | 4663 (LeftLowerArm) |
-| 60 | cast_nova | 0.000  | 141.9 | 341.8 / 1242.2 | 1517.0 | 4394 (RightLowerArm) |
-| 60 | cast_ward | 0.000  | 31.3 | 818.0 / 148.1 | 374.5 | 4404 (LeftLowerArm) |
-| 60 | cast_familiar | 0.000  | 1.1 | 572.9 / 141.0 | 227.4 | 2962 (LeftLowerArm) |
-| 60 | cast_greet | 0.000  | 0.9 | 305.0 / 55.1 | 53.7 | 1031 (LeftLowerArm) |
-| 60 | cast_hit | 0.000  | 167.4 | 2179.8 / 2137.5 | 6539.6 | 11440 (Prop_Staff) |
-| 60 | hit_heavy | 0.000  | 139.3 | 574.8 / 316.1 | 433.8 | 1566 (Head) |
-| 60 | lock_left | 5.934 (Left 0.27s) | 143.5 | 280.9 / 276.2 | 368.7 | 1316 (Head) |
-| 60 | lock_back | 9.286 (Right 0.73s) | 71.4 | 415.4 / 170.0 | 236.2 | 1028 (LeftLowerArm) |
-| 60 | lock_right | 0.000  | 72.7 | 303.2 / 179.3 | 228.9 | 838 (LeftUpperArm) |
-| 60 | lock_diag | 0.000  | 78.6 | 238.4 / 206.6 | 225.5 | 976 (LeftLowerLeg) |
-| 60 | lock_stop | 0.000  | 73.8 | 291.1 / 108.5 | 226.2 | 854 (LeftUpperArm) |
-| 60 | guard | 0.000  | 0.9 | 330.7 / 130.9 | 949.2 | 789 (LeftLowerArm) |
-| 60 | guard_off | 0.000  | 1.1 | 355.4 / 142.2 | 1191.8 | 741 (LeftLowerArm) |
-| 60 | roll | 17.396 (Left 0.10s) | 470.1 | 2289.6 / 2137.9 | 6697.7 | 15856 (RightUpperLeg) |
-| 60 | hop | 0.000  | 248.5 | 360.6 / 404.8 | 1631.6 | 945 (Prop_Staff) |
-| 60 | vault | 0.000  | 43.6 | 431.7 / 204.6 | 723.7 | 930 (RightLowerLeg) |
-| 60 | hang | 0.000  | 22.9 | 874.6 / 644.8 | 3830.1 | 1456 (Prop_Staff) |
-| 60 | hang_off | 0.000  | 23.8 | 1007.1 / 1012.1 | 3393.1 | 1408 (Prop_Staff) |
-| 60 | beam_walk | 2.360 (Left 1.02s) | 31.8 | 127.5 / 206.2 | 1958.6 | 932 (Prop_Staff) |
-| 60 | beam_off | 0.000  | 27.8 | 130.8 / 137.6 | 1831.2 | 884 (Prop_Staff) |
-| 60 | mount | 0.000  | 48.4 | 226.5 / 236.9 | 261.8 | 3941 (LeftUpperLeg) |
-| 60 | ride | 0.000  | 13.9 | 21.6 / 21.5 | 36.6 | 14329 (RightLowerLeg) |
-| 60 | dismount | 0.000  | 458.2 | 1326.5 / 605.1 | 4392.2 | 4459 (LeftUpperLeg) |
-| 60 | idle_long | 0.000  | 11.0 | 29.3 / 24.0 | 27.3 | 174 (LeftLowerArm) |
-| 144 | settle | 0.000  | 354394.9 | 354747.5 / 353868.4 | 353778.7 | 2278 (LeftUpperArm) |
-| 144 | idle | 0.000  | 19.2 | 711.5 / 52.5 | 103.3 | 2621 (LeftLowerArm) |
-| 144 | start_walk | 0.000  | 406.2 | 1335.4 / 475.6 | 510.9 | 3411 (LeftUpperLeg) |
-| 144 | walk_run | 3.240 (Left 0.92s) | 422.2 | 2864.3 / 706.3 | 1799.8 | 7451 (LeftLowerArm) |
-| 144 | run_sprint | 6.689 (Left 1.08s) | 713.6 | 3079.9 / 886.4 | 2665.1 | 7024 (LeftLowerArm) |
-| 144 | sprint_run | 6.669 (Right 0.02s) | 484.1 | 1143.3 / 409.4 | 1825.5 | 3502 (RightLowerLeg) |
-| 144 | stop_run | 0.000  | 204.4 | 512.0 / 407.7 | 526.5 | 1475 (LeftLowerArm) |
-| 144 | turn_spot | 0.000  | 555.0 | 1490.3 / 1881.6 | 2040.9 | 18857 (Head) |
-| 144 | still | 0.000  | 74.4 | 136.6 / 147.8 | 163.4 | 3478 (Head) |
-| 144 | start_back | 10.948 (Right 0.03s) | 451.1 | 2665.5 / 2634.2 | 3936.2 | 10958 (Head) |
-| 144 | pivot | 3.316 (Left 0.45s) | 373.5 | 2613.3 / 1914.7 | 3959.7 | 6871 (LeftLowerArm) |
-| 144 | stop_2 | 0.000  | 256.8 | 943.5 / 480.5 | 732.2 | 2557 (LeftLowerArm) |
-| 144 | start_left | 3.335 (Left 0.28s) | 500.8 | 2704.0 / 799.7 | 1910.3 | 6664 (LeftLowerArm) |
-| 144 | stop_3 | 0.000  | 415.5 | 1505.7 / 576.4 | 1201.1 | 4278 (LeftLowerArm) |
-| 144 | jump_stand | 0.000  | 664.2 | 1061.9 / 849.2 | 865.2 | 2160 (LeftUpperArm) |
-| 144 | run_up | 0.772 (Left 0.25s) | 406.5 | 1850.4 / 640.5 | 1697.9 | 4904 (LeftLowerArm) |
-| 144 | jump_run | 0.000  | 425.8 | 2544.1 / 943.9 | 1304.2 | 6449 (LeftLowerArm) |
-| 144 | stop_4 | 0.000  | 145.5 | 576.3 / 353.1 | 666.7 | 1427 (LeftUpperArm) |
-| 144 | drop_hard | 3.125 (Right 0.98s) | 36604.1 | 36596.4 / 36596.3 | 36596.6 | 5377 (Prop_Staff) |
-| 144 | cast_bolt | 0.000  | 6.8 | 1055.4 / 745.5 | 6835.3 | 5067 (Prop_Staff) |
-| 144 | cast_strike_a | 0.000  | 294.4 | 2249.9 / 4589.1 | 20233.2 | 9453 (Prop_Staff) |
-| 144 | cast_strike_b | 0.000  | 227.1 | 2090.8 / 3007.3 | 12323.4 | 7605 (LeftLowerArm) |
-| 144 | cast_strike_c | 0.000  | 547.5 | 3897.8 / 4864.5 | 15332.1 | 11592 (RightUpperArm) |
-| 144 | cast_heavy | 0.000  | 742.1 | 3693.3 / 4737.4 | 15528.9 | 11769 (RightUpperArm) |
-| 144 | cast_parry | 0.000  | 273.8 | 3668.9 / 1601.0 | 5715.5 | 9972 (LeftLowerArm) |
-| 144 | cast_nova | 0.000  | 367.6 | 1199.1 / 2910.6 | 7032.4 | 10874 (RightLowerArm) |
-| 144 | cast_ward | 0.000  | 142.0 | 2860.7 / 651.9 | 2122.8 | 12390 (LeftLowerArm) |
-| 144 | cast_familiar | 0.000  | 4.5 | 1879.8 / 312.2 | 483.3 | 4982 (LeftLowerArm) |
-| 144 | cast_greet | 0.000  | 3.9 | 1710.3 / 161.1 | 307.5 | 5573 (LeftLowerArm) |
-| 144 | cast_hit | 0.000  | 372.6 | 4562.3 / 4442.8 | 41336.6 | 36645 (Prop_Staff) |
-| 144 | hit_heavy | 0.000  | 342.3 | 1304.1 / 841.4 | 1060.5 | 3833 (Head) |
-| 144 | lock_left | 5.637 (Left 0.28s) | 354.9 | 2025.9 / 713.7 | 1766.1 | 5926 (LeftLowerArm) |
-| 144 | lock_back | 14.138 (Left 1.38s) | 249.8 | 2450.5 / 880.1 | 1351.6 | 7396 (LeftLowerArm) |
-| 144 | lock_right | 4.438 (Right 0.85s) | 348.6 | 2330.3 / 860.8 | 1654.9 | 6555 (LeftLowerArm) |
-| 144 | lock_diag | 4.791 (Left 0.23s) | 310.7 | 2208.5 / 561.4 | 1726.4 | 5814 (LeftLowerArm) |
-| 144 | lock_stop | 0.000  | 147.0 | 426.2 / 236.1 | 484.4 | 970 (LeftLowerLeg) |
-| 144 | guard | 0.000  | 4.4 | 1635.1 / 698.6 | 4229.7 | 4178 (LeftLowerArm) |
-| 144 | guard_off | 0.000  | 4.4 | 1463.5 / 674.9 | 4255.4 | 4074 (LeftLowerArm) |
-| 144 | roll | 30.910 (Left 0.10s) | 1659.8 | 4724.9 / 4414.9 | 13682.7 | 61838 (LeftFoot) |
-| 144 | hop | 0.000  | 658.7 | 1087.7 / 1284.3 | 5325.7 | 2984 (Prop_Staff) |
-| 144 | vault | 0.000  | 91.4 | 854.1 / 439.8 | 2067.4 | 1848 (LeftUpperArm) |
-| 144 | hang | 0.000  | 126.0 | 2878.6 / 2071.8 | 8900.2 | 6917 (Prop_Staff) |
-| 144 | hang_off | 0.000  | 99.4 | 2292.0 / 2286.8 | 5987.2 | 5153 (Prop_Staff) |
-| 144 | beam_walk | 7.120 (Left 0.92s) | 1102.5 | 1429.3 / 1402.0 | 5649.3 | 13388 (LeftUpperLeg) |
-| 144 | beam_off | 0.000  | 654.3 | 926.9 / 1231.3 | 5127.4 | 6733 (RightUpperLeg) |
-| 144 | mount | 0.000  | 240.1 | 2197.5 / 2043.5 | 2295.2 | 36162 (RightLowerLeg) |
-| 144 | ride | 0.000  | 157.7 | 229.7 / 219.5 | 443.0 | 65621 (RightFoot) |
-| 144 | dismount | 0.000  | 1089.6 | 3470.3 / 1768.9 | 11273.9 | 10866 (LeftUpperLeg) |
-| 144 | idle_long | 0.000  | 7.0 | 10.7 / 13.5 | 49.0 | 0 (Head) |
+With those fixed, 144 Hz reads about 1.5-3 times the 60 Hz accelerations in motion. That is what drawing a pose linearly
+between 60 Hz ticks gives (each tick's change of speed lands in one 7 ms frame), and no segment shows the 10-30 times
+of a stepped layer: the foot IK, the locks and the cast layer's weights draw between ticks. The "144 Hz" pass ran at 119
+fps (the machine was loaded); round-2 run 3 had a real 143 fps pass with the same ratios.
 
-What the run says, and what it does not:
-- It ran end to end through the real runtime with no script error: the rig took the clips, every state of the graph was
-  entered (cycles, starts, stops, turn, pivot, air, landings, casts, blows, lock-on strafes, guard, moves, overlays,
-  mount, the seat across all five gaits, idle acts).
-- At 60 Hz the steady states are calm (idle hips 0.9 m/s², idle_long 11, start_walk 19). Transitions are not: the
-  speed changes (walk_run hips 75, run_sprint 102 with a foot slip of 3.2 m/s at one frame), the lock-on direction
-  changes (lock_left slip 5.9, lock_back 9.3 m/s: the strafes' direction weights damped at 12/s while the travel swings
-  90-180 degrees at once), the roll's end (its feet planted while the body still travels 6 m/s), beam_walk (2.4).
-- Three segments carry whole-body jumps that are the script's, not the clips': settle (the pass's reset), drop_hard (the
-  body put 4.2 m up), and jump_stand at 60 Hz (hips 10540 m/s², every point alike: a whole-body displacement in one
-  frame); jump_stand at 144 Hz reads 664. Not explained by this run.
-- The 144 Hz pass reads 5-20 times the 60 Hz accelerations even in near-still segments (idle hands 711 against 1.7).
-  Per-frame finite differences at 144 Hz over a pose drawn linearly between 60 Hz ticks put each tick's change of speed
-  into one 7 ms frame, and the frame delta Godot reports is smoothed while the pose follows real time; both inflate the
-  numbers. Whether real stepping hides in them (the foot IK modifier's hips and leg offsets, the cast layer's weight
-  springs) is NOT verified: the measure needs the frames' real timestamps and a look at the 144 Hz picture, which the one
-  run allowed did not include.
+Run 4: the stand-in at the library's proportions (pelvis 0.95). Run 5: the model agent's refit wanderer (branch
+worktree-agent-a0752145dc0ec1e19, merged for the run only and aborted after; pelvis 0.96, hips ratio 1.018, toes resting
+0.9 cm off the ground against the library's 2 cm).
 
-## What was inspected at full size
+| segment | stand-in 60 Hz: slip / hips / handR / orb / ang | stand-in 144 Hz | refit wanderer 60 Hz | refit wanderer 144 Hz |
+|---|---|---|---|---|
+| settle | 0.00 / 0 / 0 / 2 / 0 | 0.00 / 317513 / 317102 / 317066 / 1887 | 0.00 / 0 / 0 / 2 / 0 | 2981.28 / 372709 / 372611 / 372473 / 7093 |
+| idle | 0.00 / 1 / 1 / 6 / 0 | 0.00 / 0 / 1 / 6 / 149 | 0.02 / 1 / 1 / 4 / 0 | 0.02 / 14 / 196 / 290 / 752 |
+| start_walk | 0.00 / 22 / 26 / 32 / 259 | 0.00 / 35 / 60 / 73 / 1569 | 1.39 / 21 / 23 / 29 / 245 | 1.76 / 36 / 40 / 57 / 446 |
+| walk_run | 0.00 / 49 / 32 / 107 / 505 | 0.00 / 83 / 81 / 178 / 951 | 2.51 / 47 / 39 / 87 / 478 | 2.59 / 68 / 63 / 141 / 849 |
+| run_sprint | 0.00 / 72 / 82 / 102 / 726 | 0.00 / 104 / 103 / 154 / 1066 | 0.90 / 96 / 205 / 575 / 14162 | 1.11 / 1020 / 956 / 676 / 14429 |
+| sprint_run | 0.00 / 64 / 74 / 108 / 542 | 0.00 / 58 / 49 / 62 / 554 | 0.50 / 58 / 65 / 112 / 497 | 0.78 / 67 / 67 / 98 / 685 |
+| stop_run | 1.30 / 86 / 72 / 158 / 567 | 2.43 / 89 / 98 / 210 / 452 | 4.17 / 80 / 58 / 147 / 497 | 2.47 / 96 / 73 / 192 / 597 |
+| turn_spot | 0.00 / 9 / 66 / 102 / 230 | 0.00 / 10 / 79 / 133 / 308 | 0.00 / 8 / 63 / 100 / 219 | 0.00 / 9 / 84 / 143 / 316 |
+| still | 0.00 / 10 / 73 / 111 / 643 | 0.00 / 11 / 84 / 127 / 742 | 0.00 / 9 / 69 / 108 / 563 | 0.00 / 10 / 84 / 132 / 687 |
+| start_back | 1.79 / 64 / 798 / 1242 / 2760 | 2.16 / 92 / 1173 / 1794 / 3814 | 6.65 / 60 / 874 / 1393 / 2727 | 13.00 / 76 / 1138 / 1778 / 3416 |
+| pivot | 8.40 / 798 / 938 / 2094 / 12473 | 9.25 / 690 / 3046 / 6864 / 7664 | 5.22 / 182 / 923 / 1956 / 2165 | 5.73 / 208 / 1138 / 2473 / 2774 |
+| stop_2 | 0.00 / 70 / 71 / 136 / 317 | 0.00 / 114 / 110 / 250 / 776 | 2.83 / 82 / 78 / 159 / 452 | 3.33 / 96 / 91 / 200 / 558 |
+| start_left | 1.71 / 66 / 282 / 455 / 900 | 1.74 / 112 / 834 / 1232 / 2485 | 6.30 / 70 / 512 / 838 / 1479 | 6.73 / 88 / 680 / 1061 / 1901 |
+| stop_3 | 2.35 / 73 / 60 / 124 / 344 | 2.47 / 134 / 113 / 233 / 850 | 2.15 / 85 / 75 / 162 / 500 | 2.22 / 101 / 88 / 206 / 673 |
+| jump_stand | 0.00 / 153 / 188 / 190 / 410 | 0.00 / 491 / 536 / 535 / 1094 | 0.00 / 258 / 290 / 296 / 651 | 0.00 / 324 / 354 / 381 / 882 |
+| run_up | 1.35 / 60 / 83 / 135 / 361 | 1.36 / 700 / 631 / 1486 / 2828 | 1.55 / 75 / 135 / 156 / 569 | 1.62 / 100 / 184 / 214 / 668 |
+| jump_run | 0.00 / 167 / 173 / 185 / 665 | 0.00 / 435 / 452 / 486 / 1145 | 0.47 / 284 / 295 / 317 / 789 | 0.51 / 357 / 370 / 397 / 923 |
+| stop_4 | 0.00 / 73 / 49 / 139 / 295 | 0.00 / 117 / 109 / 315 / 547 | 0.49 / 84 / 74 / 191 / 415 | 1.94 / 92 / 80 / 214 / 525 |
+| drop_hard | 1.12 / 7991 / 8004 / 8009 / 661 | 1.14 / 21574 / 21576 / 21577 / 3394 | 0.34 / 13355 / 13395 / 13406 / 1137 | 1.12 / 16421 / 16421 / 16422 / 1372 |
+| cast_bolt | 0.00 / 1 / 121 / 929 / 669 | 0.00 / 1 / 271 / 1907 / 1393 | 0.02 / 1 / 228 / 1295 / 932 | 0.02 / 1 / 277 / 1591 / 1067 |
+| cast_strike_a | 0.00 / 31 / 535 / 2379 / 1299 | 0.00 / 56 / 1105 / 4871 / 2985 | 0.01 / 35 / 782 / 2969 / 1824 | 0.21 / 40 / 853 / 3265 / 2321 |
+| cast_strike_b | 0.00 / 28 / 520 / 2269 / 1373 | 0.00 / 45 / 1020 / 4376 / 2715 | 0.00 / 32 / 646 / 2666 / 1883 | 0.00 / 36 / 767 / 3389 / 2155 |
+| cast_strike_c | 0.00 / 64 / 692 / 1951 / 1566 | 0.00 / 156 / 1177 / 3459 / 3445 | 0.19 / 149 / 677 / 5390 / 14394 | 0.27 / 1240 / 8443 / 28841 / 19430 |
+| cast_heavy | 0.00 / 62 / 450 / 1542 / 1340 | 0.00 / 143 / 686 / 2492 / 2783 | 0.28 / 86 / 456 / 1571 / 1820 | 0.29 / 142 / 773 / 3066 / 3317 |
+| cast_parry | 0.00 / 47 / 248 / 907 / 1385 | 0.00 / 97 / 771 / 2447 / 4371 | 0.20 / 59 / 219 / 1023 / 1940 | 0.21 / 102 / 381 / 2104 / 3552 |
+| cast_nova | 0.00 / 57 / 400 / 968 / 1747 | 0.00 / 137 / 673 / 2370 / 3174 | 0.11 / 78 / 492 / 1265 / 2055 | 0.15 / 155 / 984 / 3022 / 3714 |
+| cast_ward | 0.00 / 10 / 41 / 114 / 1312 | 0.00 / 28 / 103 / 301 / 3066 | 0.03 / 16 / 96 / 202 / 1781 | 0.05 / 30 / 200 / 482 / 3892 |
+| cast_familiar | 0.00 / 0 / 38 / 62 / 920 | 0.00 / 0 / 78 / 139 / 2077 | 0.00 / 1 / 53 / 63 / 1267 | 0.00 / 1 / 102 / 123 / 2089 |
+| cast_greet | 0.00 / 0 / 15 / 15 / 491 | 0.00 / 1 / 46 / 74 / 1622 | 0.00 / 0 / 19 / 19 / 728 | 0.00 / 1 / 51 / 74 / 1548 |
+| cast_hit | 0.00 / 56 / 743 / 5237 / 5032 | 0.00 / 109 / 1367 / 7668 / 7211 | 0.14 / 68 / 924 / 5692 / 6334 | 0.41 / 136 / 1118 / 7952 / 9471 |
+| hit_heavy | 0.00 / 45 / 91 / 130 / 451 | 0.00 / 82 / 196 / 294 / 875 | 0.09 / 58 / 182 / 222 / 590 | 0.12 / 107 / 335 / 427 / 1120 |
+| lock_left | 7.41 / 101 / 686 / 556 / 7150 | 7.37 / 532 / 897 / 1150 / 10258 | 4.88 / 152 / 191 / 368 / 16047 | 4.91 / 254 / 268 / 324 / 9168 |
+| lock_back | 5.72 / 80 / 52 / 96 / 350 | 5.86 / 116 / 138 / 119 / 674 | 6.37 / 85 / 71 / 151 / 444 | 6.36 / 106 / 88 / 190 / 525 |
+| lock_right | 6.47 / 80 / 82 / 58 / 932 | 6.78 / 90 / 93 / 82 / 1193 | 5.91 / 82 / 82 / 96 / 1021 | 6.83 / 106 / 107 / 114 / 1290 |
+| lock_diag | 0.00 / 101 / 118 / 146 / 498 | 0.00 / 146 / 176 / 222 / 958 | 6.73 / 95 / 96 / 148 / 505 | 6.76 / 121 / 124 / 192 / 590 |
+| lock_stop | 0.00 / 73 / 56 / 126 / 481 | 0.00 / 115 / 141 / 253 / 841 | 0.40 / 73 / 55 / 164 / 432 | 0.51 / 78 / 64 / 210 / 535 |
+| guard | 0.00 / 1 / 188 / 1100 / 1112 | 0.00 / 1 / 353 / 2204 / 2129 | 0.00 / 1 / 115 / 1352 / 1377 | 0.00 / 1 / 127 / 1588 / 1572 |
+| guard_off | 0.00 / 0 / 192 / 1060 / 1108 | 0.00 / 1 / 317 / 1863 / 1908 | 0.00 / 0 / 90 / 1284 / 1383 | 0.00 / 1 / 106 / 1661 / 1703 |
+| roll | 15.73 / 207 / 2105 / 8907 / 15198 | 20.02 / 1218 / 10515 / 65557 / 54891 | 8.06 / 256 / 2636 / 9836 / 18172 | 20.39 / 1360 / 20440 / 63645 / 235294 |
+| hop | 0.00 / 102 / 192 / 776 / 441 | 0.00 / 160 / 350 / 1333 / 807 | 0.23 / 99 / 134 / 683 / 445 | 0.29 / 247 / 321 / 1601 / 1039 |
+| vault | 0.00 / 11 / 81 / 259 / 393 | 0.00 / 16 / 116 / 374 / 567 | 0.02 / 11 / 59 / 215 / 338 | 0.01 / 24 / 142 / 490 / 828 |
+| hang | 0.00 / 35 / 581 / 2317 / 2004 | 0.00 / 63 / 1048 / 4516 / 3850 | 0.00 / 35 / 240 / 2430 / 2016 | 0.00 / 79 / 548 / 5583 / 4585 |
+| hang_off | 0.00 / 33 / 775 / 1911 / 1789 | 0.00 / 64 / 1443 / 3401 / 3192 | 0.40 / 33 / 523 / 1972 / 1756 | 0.39 / 80 / 1249 / 4756 / 4208 |
+| beam_walk | 0.00 / 30 / 257 / 1524 / 1110 | 0.00 / 53 / 457 / 2554 / 1944 | 3.50 / 29 / 280 / 1440 / 1109 | 3.77 / 70 / 671 / 3459 / 2668 |
+| beam_off | 0.00 / 34 / 140 / 1490 / 1055 | 0.00 / 70 / 258 / 3138 / 2297 | 4.97 / 41 / 250 / 1629 / 1178 | 6.43 / 85 / 579 / 3799 / 2692 |
+| mount | 0.00 / 19 / 263 / 297 / 4563 | 0.00 / 39 / 520 / 592 / 9863 | 0.00 / 30 / 304 / 352 / 3808 | 0.00 / 44 / 729 / 861 / 9603 |
+| ride | 0.00 / 18 / 25 / 42 / 13383 | 0.00 / 424 / 480 / 496 / 43396 | 0.00 / 15 / 22 / 44 / 16384 | 0.00 / 37 / 71 / 125 / 39572 |
+| dismount | 0.00 / 370 / 519 / 3699 / 3718 | 0.00 / 723 / 1125 / 7318 / 7368 | 0.01 / 336 / 863 / 3412 / 3293 | 0.00 / 844 / 2257 / 8941 / 8773 |
+| death | 5.40 / 64 / 177 / 251 / 20756 | 16.22 / 787 / 531 / 2420 / 17589 | 2.23 / 55 / 187 / 275 / 19558 | 3.92 / 137 / 453 / 652 / 20944 |
+| revive | 1.80 / 47 / 64 / 195 / 129 | 2.67 / 84 / 210 / 1026 / 6854 | 2.63 / 46 / 69 / 188 / 328 | 2.72 / 100 / 151 / 407 / 719 |
+| idle_long | 0.00 / 4 / 9 / 9 / 255 | 0.00 / 1 / 4 / 16 / 0 | 0.01 / 6 / 80 / 96 / 867 | 0.02 / 1 / 2 / 7 / 0 |
 
-Contact sheets at 120 x 180 px a frame (10 a row, <= 1200 px wide), side and front, every frame at 30 fps (every 2nd
-frame past 60, every 3rd past 120), the ground striped every 0.25 m and slid at the clip's speed so a planted foot
-stays on its stripe. Looked at, frame by frame: run (side, front; twice), walk (side), sprint (side; before and after the
-pelvis fit), start_l (front; twice), pivot_l (side; twice), strike_a (front, side), strike_c (side), death (side),
-move_roll (side), hang_idle (side). What they showed and what changed: the staff leaning out sideways (FK elbow hinge
-tilted by the shoulder's swing: the arms went IK), hands doubled (absolute targets summed over the base: `put`), the
-pelvis sinking to the ground in the sprint and the turned starts (unreachable stance feet: shorter stances, earlier
-push-off, the pelvis fit), the overhead slam crossing 160 degrees in 1.5 frames (the downswing now ~0.1 s), the sweep
-dipping the orb to the ground (the staff aim lag removed on the chain), the rift step flipping the staff's heading
-(re-aimed). Every other clip was judged by its numbers only.
+Read of the runs:
+- Clean on the stand-in: idle, the gait ladder (walk_run, run_sprint, sprint_run 0 slip, pelvis 49-72 m/s² at 60 Hz),
+  turns, jumps and running jumps (no one-frame jumps left: the detector reports none outside the scripted teleports),
+  every cast and blow (0 slip), the stops after a pivot, guard, hang, beam (beam_walk 2.4 -> 0), vault, mount, the seat.
+- Still slipping on the stand-in: the lock-on strafes started from standing (lock_left 7.4, lock_back 5.7, lock_right
+  6.5 m/s: with no turned starts locked on, idle blends into a strafe cycle at 4.5 m/s in ~0.15 s and the holds drag),
+  the pivot (8-9), the stops' brake (1.3-2.5), the turned starts (1.7-2.2), the roll (16-20: the body travels at roll
+  speed while the clip's feet pass close to the ground), the death collapse (5: the knees slide as he folds).
+- On the refit wanderer the same picture plus more slip in the transitions (walk_run 2.5, the starts 6-13, stop_run 4.2):
+  the library's rotations move his differently proportioned legs and feet (thigh/shin/foot lengths, the toes' height)
+  along a different path; the holds catch part of it.
+- Grips and props on the refit model (strips): the staff sits in the right fist and swings with the strikes, the lantern
+  hangs from the left hand and rides the staff in the two-handed slam; the orb light and its trail follow the staff.
+- Exit: every windowed run ends with Godot's "3 ObjectDB instances were leaked at exit" beside an engine render-thread
+  teardown error; a headless run of the same scene and quit path (refit model, death and casts included) reports no
+  leak. Not traced further.
+
+## What was inspected (frame by frame)
+
+Blender sheets (side over front, every frame at 30 fps), round 1: run, walk, sprint, start_l, pivot_l, strike_a,
+strike_c, death, move_roll, hang_idle. Round 2: run_l, run_b, stop_run_l, turn_l, cast_lance, cast_ward, cast_tether,
+cast_well, cast_step, cast_familiar, cast_bolt, parry, heavy, charge_hold, hit_heavy_f, hit_l, idle_breath, idle_warm,
+glide, mount_l. Runtime frame strips: strike_a at 144 Hz (18 consecutive frames: one continuous arc, ~10-15 degrees a
+frame at its fastest, no snap), lock_left and pivot at 60 and 144, death at 60 and 144, and on the refit model idle,
+run_sprint, strike_c, lock_left and roll. NOT inspected as sheets (numbers only): walk_l/r/b, jog and its directions,
+sprint_l/r/b, run_r, the other starts and stops, turn_r, pivot_r, strike_b, cast_nova, greet, reach, guard, heavy_wind,
+hit_f/b/r and the other heavies, death's sheet in round 2, idle, idle_tired, idle_look, idle_lantern, idle_staff,
+idle_glance, idle_shiver, idle_shake, idle_landmark, idle_stretch, hang_shimmy_l/r, steep_slide, slide_crouch, beam_idle,
+the ride loops, the air loops, jump_up, jump_run, double_jump, every landing, move_hop, move_vault_l/r, move_climb,
+move_mantle, move_wallkick.
 
 ## Owed
 
-- The 144 Hz verdict: re-measure with real timestamps (Time.get_ticks_usec) and look at the picture; find what moved
-  the whole body in jump_stand at 60 Hz.
-- Transitions in the runtime, not the clips: the lock-on direction blend (12/s) slides the feet when the stick swings;
-  the gait ladder's blend between walk (duty 0.6) and jog (0.33) slides through the walk-to-run change; the roll should
-  end in the run's stance (it ends planted while the body travels).
-- Sheets not looked at: the strafes (other than run_l's numbers), the backing cycles, stops, turns, every cast but the
-  strikes, the hits, idle acts, overlays other than hang, the seat and mount, vault, climb, mantle, wallkick.
-- On the real model (art/models/aaa/wanderer.glb, another branch): the Prop_Staff/Prop_Lantern grip offsets against these
-  rotations, the robe against the legs in the extremes (roll, slide, the slam), the stand-in's 0.95 m pelvis against his.
-- `death` is authored but nothing in the runtime plays it yet.
+- Foot targets from the library on any proportions: bake each clip's foot (ball) path, scale it by the pelvis ratio and
+  IK the model's legs onto it, so a refit body's planted feet follow the library's ground contact, not its own different
+  leg lengths (the remaining slip on the refit wanderer).
+- Lock-on starts: strafe start clips (or a start that pins both feet and lets the first step go) so standing to strafing
+  at 4.5 m/s does not drag the holds; pivot steps for large stick swings; an 8-way set (diagonal cycles) if the four
+  directions' blend still slides once the starts exist.
+- The pivot's and the roll's ground contact against the Player's real paths (both measured 8-20 m/s of slip).
+- The rest of the sheets listed above.
+- The leaked-at-exit report of the windowed runs.
+
+## Round 3 (25 Nov): where it stands
+
+Done:
+- ClipMixer now multiplies position tracks by the skeleton's motion_scale. A humanoid import stores the Hips track divided
+  by the library's pelvis height; AnimationPlayer multiplies it back and the mixer did not, so the pelvis stood ~1.0 m on
+  every model. On the refit wanderer the idle pelvis now sits 2 cm under its rest, as authored.
+- Locked-on starts (lstart_l/r/b): the planned push without the body's turn, into the strafe and backing cycles, picked
+  when locked on.
+- The review counts slip only for feet the runtime holds planted (a foot in the air, a roll's tucked legs, is not slip).
+- The model branch's glow drivers (core/player/wanderer_look.gd) are called from WandererClips by path when present.
+
+Tried and taken out: retargeting the feet from the library rig's leg (core/anim/leg_retarget.gd, removed). The library's
+and the refit's normalised leg rests do not share frames the way the FK assumed (the knee sits 4 cm apart sideways inside
+the thigh's own frame), so the library leg posed with the model's local rotations put the feet ±9.5 cm out. The right
+retarget needs the two skeletons' rest frames reconciled bone by bone (or the library's foot paths baked in its own
+space and carried as data).
+
+Measured on the refit wanderer (headless, 60 Hz, planted feet only): the gait ladder and the lock-on strafes still drag
+held feet (run_sprint 7.2 m/s at one frame, sprint_run 3.9, lock_right 7.9, lock_back 5.9), the starts (start_back 11.3,
+start_left 5.6), the stops (2.2-4.1), the pivot 5.2, beam 3.0. Casts, blows, jumps, the seat and idle hold (0.0-0.6).
+A hold whose offset is a few cm still shows a one-frame slip of several m/s: the leg cannot reach the held point (LegIK
+clamps at the leg's length near the stance's end) or the hold and the slip are judged a frame apart. Not resolved.
+
+Owed: the retarget above; the slips listed; pivot steps for big stick swings locked on; the ~60 sheets not inspected; the
+"3 ObjectDB instances leaked at exit" of windowed runs (a headless run of the same scene and exit reports none; not traced).
+Toe heights for the model agent: the refit's Toes bone (the ball joint) rests 0.9 cm off the ground against the library
+rig's 2.0 cm, its ankle 7.4 cm against 8.0 (8.1 scaled).

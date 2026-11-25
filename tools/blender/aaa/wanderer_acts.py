@@ -594,9 +594,10 @@ def roll_clip():
             loc = Vector((sx * 0.11, -(0.16 + 0.08 * (1.0 if k == "L" else 0.0)) * tuck, -0.86 + 0.44 * tuck))
             w = hp + R @ loc
             stand = Vector((sx * 0.125, 0.02, 0.08))
+            push = Vector((0.0, 6.0 * min(t, 0.07), 0.0))        # the push-off foot stays on the ground as he dives
             on = 1.0 - tuck
             if u < 0.5:
-                w = w.lerp(stand, on * (1.0 - sm(u / 0.1)))
+                w = w.lerp(stand + push, on * (1.0 - sm(u / 0.1)))
             else:
                 w = w.lerp(stand + Vector((0.0, -0.08 if k == "L" else 0.06, 0.0)), on)
             f["foot%s.o" % k] = sx * w.x - 0.1

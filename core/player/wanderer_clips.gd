@@ -5,22 +5,19 @@ extends RefCounted
 ## available() and forwards its calls (animate, cast_pose, play_move, hurt_react, jump_start ...); with no model yet it
 ## is never made and the procedural body is exactly what it was. docs/world_aaa/animation_plan.md has the design.
 ##
-## State graph (base, one at a time; every switch inertializes):
-##   LOCO  idle <-> walk/jog/run/sprint cycles, blended by speed, in four directions for the lock-on; the cycle's phase
-##         advances by ground covered / stride, so feet do not skate. Turn-in-place loops play by yaw covered.
-##   ONE   a one-shot owns the body: start (from rest, by direction), stop (by the foot that plants next), pivot (a reversal
-##         at speed), land (by impact). Cut early when movement asks (the row's `exit`), then LOCO.
-##   AIR   take-off one-shot over rise/apex/fall/far-fall loops weighted by vertical speed.
-##   MOVE  roll, hop, vault, climb, mantle, wall-kick, hard landing: the clip stretched over the move's gameplay length.
-## Layers over the base, in order: overlays by the rig's own weights (hang, steep, slide, beam, glide), the seat (ride
-## clips by the horse's gait and phase, mount by `mount`), idle acts, upper-body one-shots (casts, strikes; the legs too
-## when planted), held guard and heavy wind-up, hit reactions; then procedural nudges (lean into turn and acceleration, the
-## twist toward the aim, look-at, breath, landing dip) and last foot IK (LegIK, a SkeletonModifier3D) and cloth springs.
+## State graph (one base at a time, every switch inertialized): LOCO (cycles by speed and direction, contact-synced,
+## phase by ground covered; turn loops by yaw), ONE (start, stop, pivot, landing), AIR (take-off over the air loops), MOVE
+## (roll, hop, vault, climb, mantle, wall-kick, hard landing). Then overlays, the seat, idle acts, upper-body casts and
+## blows, held poses, procedural nudges, foot IK with foot locks (LegIK + FootLock), cloth springs. Death holds over all.
+## docs/world_aaa/animation_plan.md and docs/world_aaa/wanderer_clips.md have the design and the numbers.
 ## No class_name (project rule): const WandererClips := preload("res://core/player/wanderer_clips.gd")
 
 const Mixer := preload("res://core/anim/clip_mixer.gd")
 const LegIK := preload("res://core/anim/leg_ik.gd")
 const ClothSprings := preload("res://core/anim/cloth_springs.gd")
+const FootLock := preload("res://core/anim/foot_lock.gd")
+const GaitSync := preload("res://core/anim/gait_sync.gd")
+const WandererGear := preload("res://core/player/wanderer_gear.gd")
 const Spec := preload("res://core/player/wanderer_clip_spec.gd")
 const AaaClips := preload("res://core/enemy/aaa_clips.gd")
 const Smooth := preload("res://core/enemy/pose_smooth.gd")
@@ -29,7 +26,6 @@ const Idles := preload("res://core/player/wanderer_idles.gd")
 const MODEL_YAW := PI                 ## the glb faces +Z out of Blender; the rig faces -Z
 const HARD_LAND := 11.0               ## m/s down
 enum { S_LOCO, S_AIR, S_ONE, S_MOVE }
-const RIDE_CLIPS: Array[StringName] = [&"ride_idle", &"ride_walk", &"ride_trot", &"ride_canter", &"ride_gallop"]
 
 static var _ok := -1
 
@@ -41,6 +37,7 @@ var mx: Mixer
 var ik: LegIK
 var clips := {}
 var cloth: SpringBoneSimulator3D
+var _arch := Spec.ARCH                ## the archetype played (his own set, or the library's when his is missing)
 
 var _state := S_LOCO
 var _t := 0.0
@@ -72,12 +69,29 @@ var _dw := PackedFloat32Array([1.0, 0.0, 0.0, 0.0])
 var _dt4 := PackedFloat32Array([1.0, 0.0, 0.0, 0.0])
 var _phase := 0.0
 var _phase_prev := 0.0
+var _g_duty := PackedFloat32Array()        ## [gait * 4 + direction]: the share of a cycle a foot is down
+var _sync := false
+var _ebar := 0.0
+var _ang_f := 99.0                          ## the travel direction the strafe weights follow (rate-limited)
+const DIR_RATE := 7.0                       ## rad/s: how fast that direction may swing
+var _b_toes := PackedInt32Array([-1, -1])
+var _locks := FootLock.new()
+var _balls := PackedVector3Array([Vector3.ZERO, Vector3.ZERO])
+var _ankles := PackedVector3Array([Vector3.ZERO, Vector3.ZERO])
+var _hipj := PackedVector3Array([Vector3.ZERO, Vector3.ZERO])
+var _b_thigh := PackedInt32Array([-1, -1])
+const LOOK := "res://core/player/wanderer_look.gd"
+var look = null                             ## the model's glow drivers (when its script is in), by path: not preloaded
+var _dead := false                          ## hollowed: the collapse holds until revive()
+var _dead_t := 0.0
 var _idle_t := 0.0
 var _turn_ph := 0.0
 var _turn_w := 0.0
+var _turn_side := 1.0
 var _yaw_prev := 0.0
 var _yaw_rate := 0.0
 var _lv_prev := Vector3.ZERO
+var _acc_l := Vector3.ZERO                  ## the body-local acceleration of this tick
 var _spd_hi := 0.0
 var _still_t := 0.0
 var _speed_prev := 0.0
@@ -103,6 +117,7 @@ var _dip_v := 0.0
 var _mv: Animation
 var _mv_t := -1.0
 var _mv_len := 0.5
+var _mv_phase := -1.0
 # overlays: hang, steep, slide, beam, glide, ride
 var _ov := PackedFloat32Array([0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
 var _ov_clip: Array[Animation] = []
@@ -155,13 +170,14 @@ var _ov_in := PackedFloat32Array([0.0, 0.0, 0.0, 0.0, 0.0])
 ## True when the wanderer's model and its clip library are in the project.
 static func available() -> bool:
 	if _ok < 0:
-		_ok = 1 if ResourceLoader.exists(Spec.MODEL) and AaaClips.has(Spec.ARCH) else 0
+		_ok = 1 if ResourceLoader.exists(Spec.MODEL) and (AaaClips.has(Spec.ARCH) or AaaClips.has(Spec.LIB_ARCH)) else 0
 	return _ok == 1
 
 
 func setup(r: Variant) -> bool:
 	rig = r
-	clips = AaaClips.clips(Spec.ARCH)
+	_arch = Spec.ARCH if AaaClips.has(Spec.ARCH) else Spec.LIB_ARCH       # his own set (baked on his skeleton) when it is in
+	clips = AaaClips.clips(_arch)
 	if not Spec.missing(clips).is_empty():
 		push_warning("WandererClips: the library lacks %s" % str(Spec.missing(clips)))
 		return false
@@ -176,17 +192,20 @@ func setup(r: Variant) -> bool:
 	model.name = "AaaModel"
 	model.rotation.y = MODEL_YAW
 	rig.add_child(model)
+	if ResourceLoader.exists(LOOK):                        # the model's glow drivers and LODs (the model branch's wanderer_look.gd)
+		look = (load(LOOK) as GDScript).new()
+		look.setup(model)
 	skel = found[0] as Skeleton3D
 	mx = Mixer.new()
 	mx.setup(skel)
 	_skel_in_rig = rig.global_transform.affine_inverse() * skel.global_transform if rig.is_inside_tree() else Transform3D(Basis(Vector3.UP, MODEL_YAW), Vector3.ZERO) * skel.transform
 	var hb := skel.find_bone("Hips")
-	if hb >= 0:                                         # the library's strides are for its 1.8 m rig: scale to this body
-		_hips_k = maxf(skel.get_bone_global_rest(hb).origin.y, 0.3) / AaaClips.REFERENCE_HIPS
+	if hb >= 0:                                         # strides are metres for the skeleton they were keyed on: scale to this body
+		_hips_k = maxf(skel.get_bone_global_rest(hb).origin.y, 0.3) / AaaClips.reference_hips(_arch)
 	_bones()
 	_gaits()
 	_overlay_clips()
-	_turn_deg = maxf(float(AaaClips.clip_info(Spec.ARCH, &"turn_l").get(&"degrees", 90.0)), 10.0)
+	_turn_deg = maxf(float(AaaClips.clip_info(_arch, &"turn_l").get(&"degrees", 90.0)), 10.0)
 	_ik_setup()                                         # before the cloth: the springs see the legs where the IK put them
 	ClothSprings.attach(skel)
 	active = true
@@ -206,6 +225,10 @@ func _bones() -> void:
 	_b_head = mx.bone("Head")
 	_b_foot[0] = mx.bone("LeftFoot")
 	_b_foot[1] = mx.bone("RightFoot")
+	_b_toes = PackedInt32Array([mx.bone("LeftToes"), mx.bone("RightToes")])
+	_b_thigh = PackedInt32Array([mx.bone("LeftUpperLeg"), mx.bone("RightUpperLeg")])
+	_locks.setup(skel, _b_toes, _skel_in_rig, PackedInt32Array([_b_thigh[0], mx.bone("LeftLowerLeg"), _b_foot[0], _b_thigh[1],
+		mx.bone("RightLowerLeg"), _b_foot[1]]))                # each model's own toe height is its ground contact, its legs' reach
 	_prop_staff = mx.bone(Spec.BONE_STAFF)
 	_prop_lantern = mx.bone(Spec.BONE_LANTERN)
 	_m_upper = mx.make_mask({"Hips": 0.0, "Spine": 0.55, "Chest": 1.0, "LeftUpperLeg": 0.0, "RightUpperLeg": 0.0, "Prop_Staff": 1.0, "Prop_Lantern": 1.0})
@@ -226,20 +249,22 @@ func _gaits() -> void:
 	_gn = names.size()
 	_g_speed.resize(_gn)
 	_g_stride.resize(_gn * 4)
+	_g_duty.resize(_gn * 4)
 	_g_clip.resize(_gn * 4)
 	_gw.resize(_gn + 1)
 	_gt.resize(_gn + 1)
 	_gw[_gn] = 1.0
 	for i in _gn:
 		var fwd: Animation = clips[names[i]]
-		var info := AaaClips.clip_info(Spec.ARCH, names[i])
+		var info := AaaClips.clip_info(_arch, names[i])
 		_g_speed[i] = float(info.get(&"speed", 1.5 + 1.5 * i)) * _hips_k
 		for d in 4:
 			var nm := StringName(String(names[i]) + Spec.DIR_SUFFIX[d])
 			var a: Animation = clips.get(nm, fwd)
 			_g_clip[i * 4 + d] = a
-			var di := AaaClips.clip_info(Spec.ARCH, nm)
+			var di := AaaClips.clip_info(_arch, nm)
 			_g_stride[i * 4 + d] = float(di.get(&"stride", info.get(&"stride", 1.0))) * _hips_k
+			_g_duty[i * 4 + d] = float(di.get(&"duty", info.get(&"duty", -1.0)))
 
 
 func _overlay_clips() -> void:
@@ -318,9 +343,38 @@ func move(kind: StringName, len: float, side: float) -> void:
 	_mv = a
 	_mv_t = 0.0
 	_mv_len = maxf(len, 0.05)
+	_mv_phase = float(AaaClips.clip_info(_arch, nm).get(&"phase_out", -1.0))
 	_state = S_MOVE
 	_os = null
 	mx.inertialize(0.08)
+
+
+## Death (Player hollowed): the collapse plays once and holds on the ground until revive().
+func die() -> void:
+	if _dead or not clips.has(&"death"):
+		return
+	_dead = true
+	_dead_t = 0.0
+	_c_t = -1.0
+	_c_w = 0.0
+	_c2_clip = null
+	_h_t = -1.0
+	_act = null
+	mx.inertialize(0.06)
+
+
+## Back on his feet (the respawn has already moved him): the idle, eased in.
+func revive() -> void:
+	if not _dead:
+		return
+	_dead = false
+	_state = S_LOCO
+	_mv = null
+	_os = null
+	if ik != null:
+		ik.reset_tick()
+	_locks.clear()
+	mx.inertialize(0.15)
 
 
 func cancel() -> void:
@@ -374,6 +428,7 @@ func tick(vel: Vector3, on_floor: bool, dt: float) -> void:
 	_yaw_prev = yaw
 	_yaw_rate = lerpf(_yaw_rate, dyaw / dt, 1.0 - exp(-14.0 * dt))
 	var acc := (lv - _lv_prev) / dt
+	_acc_l = acc
 	_lv_prev = lv
 	_cool = maxf(_cool - dt, 0.0)
 	_spd_hi = maxf(speed, _spd_hi * exp(-1.6 * dt))
@@ -381,6 +436,16 @@ func tick(vel: Vector3, on_floor: bool, dt: float) -> void:
 	_still_t = _still_t + dt if speed < 0.25 else 0.0
 	var ang := atan2(lv.x, -lv.z) if speed > 0.3 else 0.0
 
+	if _dead:                                           # the collapse, held on its last frame; nothing layered over it
+		_dead_t += dt
+		mx.begin()
+		var dc: Animation = clips[&"death"]
+		mx.blend(dc, minf(_dead_t, dc.length), 1.0)
+		mx.commit(dt)
+		_sockets()
+		_ik_tick(on_floor, dt)
+		_frame = Engine.get_physics_frames()
+		return
 	_ground_events(vel, on_floor, speed, ang, dt)
 	mx.begin()
 	match _state:
@@ -389,11 +454,12 @@ func tick(vel: Vector3, on_floor: bool, dt: float) -> void:
 		S_ONE:
 			_one_shot(lv, speed, dt)
 		S_MOVE:
-			_move_tick(dt)
+			_move_tick(speed, dt)
 		_:
 			_loco(lv, speed, dyaw, dt)
 	_overlays(speed, dt)
-	_seat(dt)
+	_ov[5] = rig.ride
+	WandererGear.seat(mx, clips, rig, _t)
 	_acts(speed, on_floor, dt)
 	_upper(speed, dt)
 	_hold(dt)
@@ -413,6 +479,9 @@ func frame() -> void:
 		return
 	var live: bool = (rig.render_placed or rig.is_physics_interpolated_and_enabled()) and Engine.get_physics_frames() - _frame < 2
 	mx.apply(Engine.get_physics_interpolation_fraction() if live else 1.0)
+	if ik != null:
+		ik.interp = live        # the foot IK's tick numbers (locks, ground) drawn at the same point as the pose: a hold
+		                        # drawn a tick behind the pose it corrects slid the foot by a tick of the clip's motion
 
 
 # --- base states --------------------------------------------------------------------------------------------------------
@@ -434,7 +503,7 @@ func _ground_events(vel: Vector3, on_floor: bool, speed: float, ang: float, dt: 
 		_dip_v -= clampf(impact / 12.0, 0.0, 1.0) * (0.5 if clips.has(nm) else 1.4)
 		_jump_t = -1.0
 		if nm != &"" and clips.has(nm):
-			_begin_one(nm, 1.0, 0.07)
+			_begin_one(nm, 1.0, 0.07, dt)
 		else:
 			_state = S_LOCO
 			mx.inertialize(0.12)
@@ -451,14 +520,19 @@ func _ground_events(vel: Vector3, on_floor: bool, speed: float, ang: float, dt: 
 	if _speed_prev < 0.3 and speed >= 0.55 and _still_prev >= 0.1:
 		var sn := &"start_f"
 		if ang > 2.3 or ang < -2.3:
-			sn = &"start_b"
+			# a reversal: the clip that turns the way the facing is going round (start_b left, start_b_r right); the
+			# stick's side when the facing has not moved yet
+			var right := _yaw_rate < -0.05 if absf(_yaw_rate) > 0.05 else ang > 0.0
+			sn = &"start_b_r" if right and clips.has(&"start_b_r") and not rig.lock else &"start_b"
 		elif ang > 0.8:
 			sn = &"start_r"
 		elif ang < -0.8:
 			sn = &"start_l"
+		if rig.lock and sn != &"start_f":                  # locked on: the push without the turn, into the strafe
+			sn = StringName("l" + String(sn))
 		if clips.has(sn):
-			_begin_one(sn, 1.0, 0.05)
-			_os_phase = float(AaaClips.clip_info(Spec.ARCH, sn).get(&"phase_out", 0.0))
+			_begin_one(sn, 1.0, 0.05, dt)
+			_os_phase = float(AaaClips.clip_info(_arch, sn).get(&"phase_out", 0.0))
 			return
 	if _spd_hi > 2.4 and speed < 0.6 and _speed_prev >= 0.6:
 		var kind := &"stop_run" if _spd_hi > 5.8 else (&"stop_jog" if _spd_hi > 3.6 else &"stop_walk")
@@ -466,27 +540,31 @@ func _ground_events(vel: Vector3, on_floor: bool, speed: float, ang: float, dt: 
 		if not clips.has(foot):
 			foot = kind
 		if clips.has(foot):
-			_begin_one(foot, 1.0, 0.06)
+			_begin_one(foot, 1.0, 0.06, dt)
 			if _os_exit < 0.0:
 				_os_exit = _os.length * 0.8
 			_spd_hi = 0.0
 			return
-	if speed > 2.0 and (ang > 2.0 or ang < -2.0) and not rig.lock:
-		var pn := &"pivot_l" if ang < 0.0 else &"pivot_r"
+	# a reversal at speed: the pivot is planned from the moment the run starts to turn back (the body still going forward),
+	# which is when the push against the run is harder than any brake (the Player's brake is 14/s + 8 m/s^2)
+	var against := -_acc_l.dot(_lv_prev / speed) if speed > 0.01 else 0.0
+	var rev := speed > 2.0 and against > 14.0 * speed + 30.0
+	if (rev or (speed > 2.0 and (ang > 2.0 or ang < -2.0))) and not rig.lock:
+		var pn := &"pivot_l" if (_acc_l.x < 0.0 if rev else ang < 0.0) else &"pivot_r"
 		if clips.has(pn):
-			_begin_one(pn, 1.0, 0.05)
+			_begin_one(pn, 1.0, 0.05, dt)
 			_cool = 0.6
 
 
-func _begin_one(nm: StringName, rate: float, halflife: float) -> void:
+func _begin_one(nm: StringName, rate: float, halflife: float, dt: float) -> void:
 	_state = S_ONE
 	_os = clips[nm]
 	_os_t = 0.0
 	_os_rate = rate
-	var info := AaaClips.clip_info(Spec.ARCH, nm)
+	var info := AaaClips.clip_info(_arch, nm)
 	_os_phase = float(info.get(&"phase_out", -1.0))      # a clip that ends in a cycle (start, pivot, running landing)
 	_os_exit = float(info.get(&"exit", -1.0))
-	mx.inertialize(halflife)
+	mx.inertialize_from(halflife, _os, 0.0, dt * rate)  # the clip plays from dt this tick: its own first tick is shown
 
 
 func _one_shot(lv: Vector3, speed: float, dt: float) -> void:
@@ -530,9 +608,15 @@ func _loco(lv: Vector3, speed: float, dyaw: float, dt: float) -> void:
 		_gw[i] = lerpf(_gw[i], _gt[i], a)
 		if i < n:
 			moving += _gw[i]
-	# direction weights (front, back, left, right) from where he travels against where he faces
+	# direction weights (front, back, left, right) from where he travels against where he faces; the direction itself is
+	# turned toward the stick's at a limited rate, so a swing of the stick walks the feet round rather than swapping them
 	if speed > 0.3:
-		var ang := atan2(lv.x, -lv.z)
+		var want_ang := atan2(lv.x, -lv.z)
+		if _ang_f > 9.0:
+			_ang_f = want_ang
+		var dang := wrapf(want_ang - _ang_f, -PI, PI)
+		_ang_f = wrapf(_ang_f + clampf(dang * (1.0 - exp(-14.0 * dt)), -DIR_RATE * dt, DIR_RATE * dt), -PI, PI)
+		var ang := _ang_f
 		var c := cos(ang)
 		var s := sin(ang)
 		_dt4[0] = maxf(c, 0.0) * maxf(c, 0.0)
@@ -544,15 +628,40 @@ func _loco(lv: Vector3, speed: float, dyaw: float, dt: float) -> void:
 			_dt4[d] /= maxf(tot, 0.0001)
 	for d in 4:
 		_dw[d] = lerpf(_dw[d], _dt4[d], a)
-	# the phase: ground covered over the blended stride
+	# the phase: ground covered over the blended stride. Cycles of one class (all running, or all walking) are also synced
+	# by their foot contacts: each is sampled where its own lift-offs fall at the blend's (touchdowns are at 0 and 0.5 in
+	# every cycle), and the phase runs so the blended stance foot travels exactly at the ground speed.
 	if moving > 0.02:
 		var stride := 0.0
+		var wsum := 0.0
+		var ebar := 0.0
+		var lsum := 0.0
+		var run_c := 0
+		var walk_c := 0
 		for i in n:
 			for d in 4:
-				stride += _gw[i] * _dw[d] * _g_stride[i * 4 + d]
+				var wd0 := _gw[i] * _dw[d]
+				var k := i * 4 + d
+				stride += wd0 * _g_stride[k]
+				if wd0 < 0.01:
+					continue
+				var du := _g_duty[k]
+				if du >= 0.5:
+					walk_c += 1
+				else:
+					run_c += 1
+				wsum += wd0
+				ebar += wd0 * GaitSync.event(du)
+				lsum += wd0 * _g_stride[k] * du
 		stride /= moving
+		_sync = (run_c == 0 or walk_c == 0) and wsum > 0.0 and _g_duty[0] > 0.0
+		_ebar = ebar / maxf(wsum, 0.0001)
+		var rate := speed / maxf(stride, 0.2)
+		if _sync:
+			var dbar := _ebar if run_c > 0 else _ebar + 0.5
+			rate = speed * dbar / maxf(lsum / wsum, 0.05)
 		_phase_prev = _phase
-		_phase = fposmod(_phase + speed / maxf(stride, 0.2) * dt, 1.0)
+		_phase = fposmod(_phase + rate * dt, 1.0)
 		if speed > 0.8 and floorf(_phase * 2.0) != floorf(_phase_prev * 2.0) and _was_floor:
 			rig._footstep(speed)
 	_idle_t += dt
@@ -566,9 +675,10 @@ func _loco(lv: Vector3, speed: float, dyaw: float, dt: float) -> void:
 			if wd < 0.01:
 				continue
 			var clip := _g_clip[i * 4 + d]
-			mx.blend(clip, _phase * clip.length, wd)
+			mx.blend(clip, (GaitSync.local(_phase, _ebar, _g_duty[i * 4 + d]) if _sync else _phase) * clip.length, wd)
 	# turning on the spot: the turn loop plays by the yaw covered, the feet stepping round
-	var tl: Animation = clips.get(&"turn_l" if dyaw > 0.0 else &"turn_r") as Animation
+	_turn_side = signf(dyaw) if absf(dyaw) > 0.0001 else _turn_side     # a still frame never flips the loop's side
+	var tl: Animation = clips.get(&"turn_l" if _turn_side > 0.0 else &"turn_r") as Animation
 	var want := smoothstep(0.5, 2.0, absf(_yaw_rate)) * (1.0 - smoothstep(0.2, 0.6, speed))
 	_turn_w = lerpf(_turn_w, want if tl != null else 0.0, 1.0 - exp(-10.0 * dt))
 	if tl != null and _turn_w > 0.01:
@@ -610,13 +720,21 @@ func _air(vy: float, dt: float) -> void:
 				_tuck_t = -1.0
 
 
-func _move_tick(dt: float) -> void:
+func _move_tick(speed: float, dt: float) -> void:
 	_mv_t += dt
 	if _mv == null or _mv_t >= _mv_len:
 		_mv = null
 		_mv_t = -1.0
 		_state = S_LOCO
-		mx.inertialize(0.1)
+		if _mv_phase >= 0.0 and speed > 1.5:             # a move that ends in the run's stance hands to it in step
+			_phase = _mv_phase
+			for i in _gn + 1:
+				_gw[i] = 0.0
+			_gw[mini(2, _gn - 1)] = 1.0
+			mx.inertialize(0.06)
+			_loco(Vector3(0.0, 0.0, -speed), speed, 0.0, dt)
+			return
+		mx.inertialize(0.12)
 		mx.blend(clips[&"idle"], _idle_t, 1.0)
 		return
 	mx.blend(_mv, _mv_t / _mv_len * _mv.length, 1.0)
@@ -646,29 +764,6 @@ func _overlays(speed: float, dt: float) -> void:
 		if sh != null:
 			mx.over(sh, _ov_t, _ov[0] * absf(_shimmy))
 
-
-## The seat: the ride loops by the horse's gait (rig.ride_gait 0 idle .. 4 gallop) at the horse's own phase, the climb
-## into it by `mount` (the same clip run backwards to get down).
-func _seat(dt: float) -> void:
-	var r: float = rig.ride
-	_ov[5] = r
-	if r < 0.005:
-		return
-	var m: float = rig.mount
-	var mc: Animation = clips.get(&"mount_l") as Animation
-	if m >= 0.0 and m < 1.0 and mc != null:
-		mx.over(mc, m * mc.length, 1.0)
-		return
-	var g: float = clampf(rig.ride_gait, 0.0, 4.0)
-	var lo := int(minf(floorf(g), 3.0))
-	var f := g - float(lo)
-	var ca: Animation = clips.get(RIDE_CLIPS[lo]) as Animation
-	var cb: Animation = clips.get(RIDE_CLIPS[lo + 1]) as Animation
-	var ph: float = rig.ride_phase
-	if ca != null:
-		mx.over(ca, _t if lo == 0 else ph * ca.length, r)
-	if cb != null:
-		mx.over(cb, ph * cb.length, r * f)
 
 
 func _acts(speed: float, on_floor: bool, dt: float) -> void:
@@ -721,7 +816,7 @@ func _upper(speed: float, dt: float) -> void:
 	if _h_t >= 0.0:
 		_h_t += dt
 		var hl := _h_clip.length
-		_h_w = lerpf(_h_w, 1.0 if _h_t < hl * 0.7 else 0.0, 1.0 - exp(-(40.0 if _h_t < hl * 0.7 else 10.0) * dt))
+		_h_w = lerpf(_h_w, 1.0 if _h_t < hl * 0.7 else 0.0, 1.0 - exp(-(24.0 if _h_t < hl * 0.7 else 10.0) * dt))
 		if _h_t >= hl or (_h_t > hl * 0.7 and _h_w < 0.01):
 			_h_t = -1.0
 			_h_w = 0.0
@@ -870,13 +965,19 @@ func _ik_tick(on_floor: bool, dt: float) -> void:
 		first = false
 	_ik_hdy = lerpf(_ik_hdy, clampf(lowest, -0.35, 0.2), 1.0 - exp(-10.0 * dt))
 	ik.set_tick(_ik_hdy, _ik_dy, _ik_n)
+	if _b_toes[0] >= 0 and _b_toes[1] >= 0:             # feet held where they came down (core/anim/foot_lock.gd)
+		_balls[0] = _bone_xf(_b_toes[0]).origin
+		_balls[1] = _bone_xf(_b_toes[1]).origin
+		for j in 2:
+			_ankles[j] = _bone_xf(_b_foot[j]).origin
+			_hipj[j] = _bone_xf(_b_thigh[j]).origin
+		_locks.update(_balls, rig.global_transform, skel.global_basis, _hips_k, on and not _dead, dt, _ankles, _hipj)
+		ik.set_lock(_locks.sk)
 
 
 # --- the rig's tick -------------------------------------------------------------------------------------------------------
 
-## CharacterRig.animate on clips: the clips pose the model and place the gear's joints; what the game reads off the rig (the
-## staff orb and its light, the cast burst, the lantern's flame, the landing sound, the cast and move clocks) is kept here
-## without the procedural pose.
+## CharacterRig.animate on clips: the clips pose the model; the rig's clocks, landing sound and gear (WandererGear) run on.
 func animate(vel: Vector3, on_floor: bool, delta: float) -> void:
 	var r: Variant = rig
 	r._vy = vel.y
@@ -902,29 +1003,6 @@ func animate(vel: Vector3, on_floor: bool, delta: float) -> void:
 		if r._mv_t >= r._mv_len:
 			r._mv_t = -1.0
 	tick(vel, on_floor, delta)
-	_gear(Vector2(vel.x, vel.z).length(), delta)
-
-
-## The staff orb's life, the lantern's flame and the cast burst's clock (the procedural pose's gear lines, without the pose).
-func _gear(speed: float, delta: float) -> void:
-	var r: Variant = rig
-	if r._staff and r._orb and r._orb_light:
-		r._orb.position.y = 0.17 + sin(r._t * 2.2) * 0.015
-		r._orb.rotation.y += delta * 1.5
-		if r._tip_hist.size() >= r.TIP_HIST:
-			r._tip_hist.remove_at(0)
-		r._tip_hist.append(r._orb.global_position)
-		r._orb_light.light_energy = 1.3 + sin(r._t * 3.1) * 0.15 + (r._gesture + r._cast_glow) * 3.5 + r.charge * (4.0 + sin(r._t * 31.0) * 0.6)
-		r._orb.scale = Vector3.ONE * (1.0 + r.charge * 0.7)
-		if r._trail:
-			var run := clampf((speed - r.walk_speed * 0.85) / maxf(r.sprint_speed - r.walk_speed, 0.2), 0.0, 1.0)
-			r._trail.amount_ratio = lerpf(1.0, 0.16, run)
-			r._trail.lifetime = lerpf(1.15, 0.38, run)
-	if r._lantern_light:
-		r._lantern_light.light_energy = (1.15 + sin(r._t * 13.0) * 0.05 + sin(r._t * 7.3) * 0.035) * (1.0 + 0.4 * float(r.idle_ctx.get("dark", 0.0)))
-	if r._burst_t >= 0.0:
-		r._burst_t += delta
-		if r._burst_t > 1.1 and r._burst and r._burst_on:
-			r._burst_on = false
-			RenderRead.particles_shown(r._burst, false)
-			r._burst_t = -1.0
+	WandererGear.tick(rig, Vector2(vel.x, vel.z).length(), delta)
+	if look != null and rig._lantern_light != null:
+		look.tick(rig._lantern_light.light_energy / 1.85, rig._rune, (rig._gesture + rig._cast_glow) * 0.35 + rig.charge * 0.2)

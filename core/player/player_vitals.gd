@@ -296,6 +296,8 @@ func hollow() -> void:
 		return
 	player._hollowing = true
 	player.mount.get_down()                      # on your feet for the fade to the fire; the horse stays
+	if player._visual != null:
+		player._visual.play_death()               # the collapse (authored clips only), held until the respawn
 	player.hollow_count += 1
 	_drop_ash()
 	Travel.saved_hollows = player.hollow_count
@@ -306,6 +308,8 @@ func hollow() -> void:
 	if not player.is_inside_tree():
 		return
 	_respawn_now()
+	if player._visual != null:
+		player._visual.revive()
 	await player.get_tree().create_timer(0.4, true, true).timeout
 	if not player.is_inside_tree():
 		return

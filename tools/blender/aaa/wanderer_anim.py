@@ -537,7 +537,7 @@ def root_pivot(V, side):
         if t < 0.0:                                       # running on before it
             return 0.0, V * t, 0.0
         x = V * (-t + 2.0 * (1.0 - math.exp(-14.0 * t)) / 14.0)
-        return 0.0, x, side * 180.0 * (1.0 - math.exp(-12.0 * t))
+        return 0.0, x, side * 180.0 * (1.0 - math.exp(-15.0 * max(t - 0.05, 0.0)))     # the facing turns once the run reverses
     return traj
 
 
@@ -600,13 +600,16 @@ def cycle(kind, suffix=""):
     return _CYC[key]
 
 
-def start_clip(name, theta):
+def start_clip(name, theta, lock=False):
     """From rest into the run toward `theta` (0 ahead, 90 left, -90 right, 180 behind): the body leans into the push,
-    the head leads the turn, the near foot steps out onto the cycle's touchdown while the other pushes and follows."""
+    the head leads the turn, the near foot steps out onto the cycle's touchdown while the other pushes and follows.
+    lock: locked on, the body does not turn: into the strafe (or backing) cycle, the lean along the push, eyes ahead."""
     V = 4.5
-    cyc = cycle("run")
+    sfx = {90.0: "_l", -90.0: "_r", 180.0: "_b"}.get(theta, "") if lock else ""
+    cyc = cycle("run", sfx)
+    V = cyc.meta["speed"] if lock else V
     T = frames(0.3 if theta == 0 else 0.36)
-    traj = root_start(V, theta)
+    traj = root_start(V, theta, 0.0 if lock else 15.0)
     lead = "R" if theta < -1.0 else "L"                   # the foot that steps out toward the travel
     other = "L" if lead == "R" else "R"
     phase_out = 0.5 if lead == "R" else 0.0
@@ -618,7 +621,7 @@ def start_clip(name, theta):
     NX, NF, ny = to_world(traj, t_next, nxt[0], nxt[1])
     # the pushing foot leaves when the body has gone past it to the cycle's toe-off
     t_off = 0.12 if abs(theta) < 1 else 0.09
-    turning = abs(theta) > 1
+    turning = abs(theta) > 1 and not lock
     plants = {lead: [(-9.0, 0.02, rest[lead][0], rest[lead][1], rest[lead][4], "flat"),
                      (T, 9.0, LX, LF, land[4] + ly, "flat")],
               other: [(-9.0, t_off, rest[other][0], rest[other][1], rest[other][4], "pivot" if turning else "flat"),
@@ -629,15 +632,18 @@ def start_clip(name, theta):
     def body(t, f):
         feet.apply(t, f)
         rx_, rf, ry = traj(t)
-        lead_yaw = (theta - ry)                            # the head and chest look where the body is going
+        lead_yaw = 0.0 if lock else (theta - ry)           # the head and chest look where the body goes (locked: ahead)
         f["Head.t"] = f.get("Head.t", 0.0) + max(-70.0, min(70.0, lead_yaw * 0.55))
         f["Neck.t"] = f.get("Neck.t", 0.0) + max(-30.0, min(30.0, lead_yaw * 0.2))
         f["UpperChest.t"] = f.get("UpperChest.t", 0.0) + max(-25.0, min(25.0, lead_yaw * 0.18))
         f["Chest.t"] = f.get("Chest.t", 0.0) + max(-20.0, min(20.0, lead_yaw * 0.12))
         a = math.exp(-14.0 * (t + 0.0093))                 # the push: lean with the acceleration
-        f["Spine.p"] = f.get("Spine.p", 0.0) + 8.0 * a * sm(t / 0.05) + 2.0
-        f["Chest.p"] = f.get("Chest.p", 0.0) + 7.0 * a * sm(t / 0.05) + 2.0
-        f["hips.f"] = f.get("hips.f", 0.0) + 0.06 * sm(t / 0.12)
+        fw, lw = (c(math.radians(theta)), s(math.radians(theta))) if lock else (1.0, 0.0)
+        f["Spine.p"] = f.get("Spine.p", 0.0) + (8.0 * a * sm(t / 0.05) + 2.0) * fw
+        f["Chest.p"] = f.get("Chest.p", 0.0) + (7.0 * a * sm(t / 0.05) + 2.0) * fw
+        f["Spine.l"] = f.get("Spine.l", 0.0) + 8.0 * a * sm(t / 0.05) * lw
+        f["hips.f"] = f.get("hips.f", 0.0) + 0.06 * sm(t / 0.12) * fw
+        f["hips.x"] = f.get("hips.x", 0.0) + 0.05 * sm(t / 0.12) * lw
         f["hips.u"] = f.get("hips.u", 0.0) - 0.025 * env(t, 0.0, 0.06, 0.1, 0.25) - 0.02 * sm(t / T)
         if turning:
             f["Hips.l"] = f.get("Hips.l", 0.0) + side * 6.0 * env(t, 0.0, 0.1, 0.18, T)
@@ -969,6 +975,11 @@ def clips():
         out.append(("land_%s_run" % kind, (lambda k=kind: land_run_clip("land_%s_run" % k, k))))
     for nm, th in (("start_f", 0.0), ("start_l", 90.0), ("start_r", -90.0), ("start_b", 180.0)):
         out.append((nm, (lambda n=nm, t=th: start_clip(n, t))))
+        if th != 0.0:                                 # locked on: the same push without the turn, into the strafe
+            out.append(("l" + nm, (lambda n="l" + nm, t=th: start_clip(n, t, True))))
+    # a reversal turns whichever way the facing goes round: start_b turns left, start_b_r right (the runtime picks by the
+    # yaw it sees; a mirror turned the wrong way swings both feet round the body)
+    out.append(("start_b_r", lambda: start_clip("start_b_r", -180.0)))
     for kind in ("walk", "jog", "run"):
         for ft in ("l", "r"):
             nm = "stop_%s_%s" % (kind, ft)

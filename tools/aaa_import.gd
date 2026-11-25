@@ -17,7 +17,7 @@ func _init() -> void:
 		if f.ends_with(".glb") and "res://art/models/aaa/" + f != LIBRARY:
 			paths.append("res://art/models/aaa/" + f)
 	for p in paths:
-		_write(p, p == LIBRARY)
+		_write(p, p == LIBRARY or p.get_file().begins_with("anim_"))      # anim_*.glb: a model's own clip set
 	quit()
 
 

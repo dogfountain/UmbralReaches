@@ -22,6 +22,9 @@ class Bind:
 
 var skel: Skeleton3D
 var count := 0
+## The skeleton's motion scale: a humanoid import (BoneMap, normalised position tracks) stores the Hips' track divided by
+## the library's pelvis height and sets this to the model's; AnimationPlayer multiplies it back in, so does the mixer.
+var motion_scale := 1.0
 var index := {}                           ## bone name -> index
 var parent := PackedInt32Array()
 var rest_rot: Array[Quaternion] = []
@@ -44,6 +47,9 @@ var _pending := false
 var _hl := 0.1
 var _inert := 0.0                         ## seconds the offsets have decayed (0 = none running)
 var _inert_end := 0.0
+var _ref: Animation                       ## inertialize_from: the clip switched into, and its start and current times
+var _ref_t := 0.0
+var _ref_now := 0.0
 var _orv := PackedVector3Array()          ## rotation offset per bone as a rotation vector (axis * angle) and its velocity
 var _orv_v := PackedVector3Array()
 var _opos := PackedVector3Array()
@@ -52,6 +58,7 @@ var _opos_v := PackedVector3Array()
 
 func setup(sk: Skeleton3D) -> void:
 	skel = sk
+	motion_scale = sk.motion_scale
 	count = sk.get_bone_count()
 	parent.resize(count)
 	rest_rot.resize(count)
@@ -184,12 +191,12 @@ func blend(a: Animation, t: float, w: float, mask := NO_MASK) -> void:
 		if ws <= 0.0:
 			rot[i] = q
 			if pt >= 0:
-				pos[i] = a.position_track_interpolate(pt, t)
+				pos[i] = a.position_track_interpolate(pt, t) * motion_scale
 		else:
 			var f := bw / (ws + bw)
 			rot[i] = rot[i].slerp(q, f)
 			if pt >= 0:
-				pos[i] = pos[i].lerp(a.position_track_interpolate(pt, t), f)
+				pos[i] = pos[i].lerp(a.position_track_interpolate(pt, t) * motion_scale, f)
 		_w[i] = ws + bw
 
 
@@ -209,7 +216,7 @@ func over(a: Animation, t: float, w: float, mask := NO_MASK) -> void:
 		rot[i] = rot[i].slerp(q, minf(f, 1.0))
 		var pt := b.pos[i]
 		if pt >= 0:
-			pos[i] = pos[i].lerp(a.position_track_interpolate(pt, t), minf(f, 1.0))
+			pos[i] = pos[i].lerp(a.position_track_interpolate(pt, t) * motion_scale, minf(f, 1.0))
 
 
 ## An additive layer: what the clip does at `t` over its own pose at `ref_t` (its first frame by default) is added.
@@ -231,7 +238,7 @@ func add(a: Animation, t: float, w: float, mask := NO_MASK, ref_t := 0.0) -> voi
 			rot[i] = rot[i] * Quaternion.IDENTITY.slerp(r.inverse() * q, f)
 		var pt := b.pos[i]
 		if pt >= 0:
-			pos[i] += (a.position_track_interpolate(pt, t) - a.position_track_interpolate(pt, ref_t)) * f
+			pos[i] += (a.position_track_interpolate(pt, t) - a.position_track_interpolate(pt, ref_t)) * (f * motion_scale)
 
 
 ## Rotate a bone in its parent's space: q * local.
@@ -263,6 +270,18 @@ func rotate_global(i: int, r: Quaternion) -> void:
 func inertialize(halflife := 0.12) -> void:
 	_pending = true
 	_hl = maxf(halflife, 0.02)
+	_ref = null
+
+
+## As inertialize(), for a switch into `a` that is mixed this tick at `t_now` but starts at `t_ref` (a one-shot begun on
+## this tick plays from t = dt): the offset is measured against the pose as it would be with `a` at `t_ref`, so what the
+## clip itself does in its first tick (a planted foot held still in the world while the body turns under it) is shown,
+## not decayed away with the switch.
+func inertialize_from(halflife: float, a: Animation, t_ref: float, t_now: float) -> void:
+	inertialize(halflife)
+	_ref = a
+	_ref_t = t_ref
+	_ref_now = t_now
 
 
 func is_inertializing() -> bool:
@@ -272,8 +291,14 @@ func is_inertializing() -> bool:
 ## Finish the tick: apply the inertialization offsets and keep the pose for apply(). `dt` is the tick's length.
 func commit(dt: float) -> void:
 	if _pending and _primed:
+		var rb: Bind = _bind(_ref) if _ref != null else null
+		var tr0 := wrap_time(_ref, _ref_t) if _ref != null else 0.0
+		var tr1 := wrap_time(_ref, _ref_now) if _ref != null else 0.0
 		for i in count:
-			var q := _cur_rot[i] * rot[i].inverse()
+			var r := rot[i]
+			if rb != null and rb.rot[i] >= 0:              # this pose with the clip's own first tick taken back out
+				r = r * _ref.rotation_track_interpolate(rb.rot[i], tr1).inverse() * _ref.rotation_track_interpolate(rb.rot[i], tr0)
+			var q := _cur_rot[i] * r.inverse()
 			if q.w < 0.0:
 				q = -q
 			var s := sqrt(maxf(1.0 - q.w * q.w, 0.0))
@@ -281,8 +306,12 @@ func commit(dt: float) -> void:
 			_orv_v[i] = Vector3.ZERO
 		for k in pos_bones.size():
 			var j := pos_bones[k]
-			_opos[j] = _cur_pos[j] - pos[j]
+			var p := pos[j]
+			if rb != null and rb.pos[j] >= 0:
+				p += (_ref.position_track_interpolate(rb.pos[j], tr0) - _ref.position_track_interpolate(rb.pos[j], tr1)) * motion_scale
+			_opos[j] = _cur_pos[j] - p
 			_opos_v[j] = Vector3.ZERO
+		_ref = null
 		_inert = 0.0001
 		_inert_end = _hl * 9.0
 	_pending = false

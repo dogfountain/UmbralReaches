@@ -885,6 +885,18 @@ func jump_start() -> void:
 		wclips.jump()
 
 
+## Player calls these when the wanderer is hollowed and when he is back at the fire: the authored collapse, held until
+## the respawn (the procedural body has no death of its own: nothing changes without the clips).
+func play_death() -> void:
+	if wclips != null and wclips.active:
+		wclips.die()
+
+
+func revive() -> void:
+	if wclips != null and wclips.active:
+		wclips.revive()
+
+
 ## Player calls this on an automatic step-up: a small knee flex as the body rises.
 func step_bump(rise: float) -> void:
 	_bump = maxf(_bump, clampf(rise / 0.45, 0.0, 1.0))
