@@ -30,10 +30,17 @@ BIOMES = ["meadow", "heath", "fen", "ash", "oldforest", "crag"]
 KINDS = {"grass": 18, "tallgrass": 3, "heather": 3, "fern": 3, "reeds": 2, "cattail": 1, "shrub": 3, "bramble": 2, "gorse": 2,
          "deadbush": 2, "stump": 3, "log": 3, "roots": 1}
 GCOLS, GROWS = 4, 2
+CHEAP = True              # 25 Nov, Luke's 10x triangle order: tufts are crossed cards of the clump cells, the rest low-poly (see below)
 
 
 def gcell(c):
-    return F.cell_rect(c, GCOLS, GROWS, pad=1.5 / 1024)
+    """The UV rect of a ground atlas cell (1024 x 2048: cells 0-7 are 256 x 512 in the top half, 8-11 the 512 x 512 clump cells below)."""
+    if c < 8:
+        x0, y0, w, h = (c % 4) * 256, (c // 4) * 512, 256, 512
+    else:
+        x0, y0, w, h = ((c - 8) % 2) * 512, 1024 + ((c - 8) // 2) * 512, 512, 512
+    pad = 1.5
+    return ((x0 + pad) / 1024.0, 1.0 - (y0 + h - pad) / 2048.0, (x0 + w - pad) / 1024.0, 1.0 - (y0 + pad) / 2048.0)
 
 
 BLADE = gcell(4)
@@ -98,10 +105,50 @@ def grass_clump(mb, rng, n, hrange, wrange, cols, *, spread=0.25, lean=(0.15, 0.
               centre=V((0, 0, 0)), az=az)
 
 
+def tuft(mb, rng, cell, size, cols, *, n=4, width=1.1, spread=0.1, segs=2, lean=0.14, bend=0.10, tip=(0.55, 0.45, 0.22), tipk=0.35,
+         glow=0.0, hue=0.0, gain=1.15, alt=None):
+    """A clump as crossed cards (25 Nov, the 10x triangle order): `n` cards of a clump cell (a whole tuft of blades drawn into the
+    ground atlas, flora_cards.py clump_tex), fanned round the clump's heart `spread` m out, each leaning outward a little and
+    bending over, `segs` rows (2 tris a row). UV2.x = the wind's stiffness gradient up the card (0 at the root), UV2.y the card's
+    phase, CUSTOM0 as the blades' (occlusion up the clump, tip share, glow, hue). `alt` = (cols, share of the cards): a second colour."""
+    rect = gcell(cell)
+    u0, v0, u1, v1 = rect
+    az0 = rng.uniform(0, math.pi)
+    for k in range(n):
+        az = az0 + math.pi * k / n * (1.0 if n > 2 else 1.0) + rng.uniform(-0.12, 0.12)
+        side = V((math.cos(az), math.sin(az), 0))
+        outn = V((-side.y, side.x, 0)) * (1.0 if k % 2 == 0 else -1.0)
+        up = (V((0, 0, 1)) * math.cos(lean) + outn * math.sin(lean)).normalized()
+        base = outn * spread * rng.uniform(0.3, 1.0) + V((rng.uniform(-1, 1), rng.uniform(-1, 1), 0)) * spread * 0.3 + V((0, 0, -0.03))
+        sz = size * rng.uniform(0.86, 1.1)
+        wd = sz * width * rng.uniform(0.9, 1.1)
+        ph = rng.random()
+        pal = alt[0] if (alt is not None and k >= n - max(1, int(round(n * alt[1])))) else cols
+        colr = F.hcol(F.mixc(rng.choice(pal), rng.choice(pal), rng.random()), rng.uniform(0.85, 1.15) * TEXK * gain)
+        flip = rng.random() < 0.5
+        a0, a1 = (u1, u0) if flip else (u0, u1)
+        rows = []
+        for r in range(segs + 1):
+            t = r / segs
+            c = base + up * (sz * t) + outn * (bend * sz * t * t)
+            rows.append([(c - side * wd * 0.5, (a0, F.lerp(v0, v1, t)), t), (c + side * wd * 0.5, (a1, F.lerp(v0, v1, t)), t)])
+        for r in range(segs):
+            q = [rows[r][0], rows[r][1], rows[r + 1][1], rows[r + 1][0]]
+            idx = [mb.vert(x[0]) for x in q]
+            nrm = []
+            for x in q:
+                rad = V((x[0].x, x[0].y, 0))
+                rad = rad.normalized() if rad.length > 1e-4 else outn
+                nrm.append((rad * 0.5 + V((0, 0, 1))).normalized())
+            mb.face(idx, [x[1] for x in q], [(x[2], ph) for x in q],
+                    [(F.lerp(0.25, 1.0, x[2] ** 0.7), F.smooth(0.5, 1.0, x[2]) * tipk, glow, hue) for x in q],
+                    [F.mixc(colr, F.hcol(tip, TEXK), F.smooth(0.55, 1.0, x[2]) * tipk * 0.6) for x in q], nrm)
+
+
 def stalk_cards(mb, rng, n, hrange, cell, size, cols, *, spread=0.2, glow=0.0, hue=0.0, width=0.5):
     """Seed heads / sprays on thin stalks: a crossed pair of cards at the top of a stalk blade."""
     if LOD["far"]:
-        n = max(1, n // 3)
+        return
     rect = gcell(cell)
     for i in range(n):
         r = spread * math.sqrt(rng.random())
@@ -111,12 +158,12 @@ def stalk_cards(mb, rng, n, hrange, cell, size, cols, *, spread=0.2, glow=0.0, h
         lean = V((math.cos(a), math.sin(a), 0)) * rng.uniform(0.05, 0.2) * h
         top = root + lean + V((0, 0, h))
         col = F.hcol(rng.choice(cols), TEXK)
-        blade(mb, rng, root, h, 0.008, F.hcol((0.12, 0.1, 0.05), TEXK), lean=0.15, curl=0.02, twist=0.0, segs=3, az=a, centre=V((0, 0, 0)))
+        blade(mb, rng, root, h, 0.008, F.hcol((0.12, 0.1, 0.05), TEXK), lean=0.15, curl=0.02, twist=0.0, segs=1 if CHEAP else 3, az=a, centre=V((0, 0, 0)))
         ph = rng.random()
         up = (lean.normalized() * 0.3 + V((0, 0, 1))).normalized() if lean.length > 1e-4 else V((0, 0, 1))
         for k in range(2):
             sd = V((math.cos(a + k * 1.57 + 0.4), math.sin(a + k * 1.57 + 0.4), 0))
-            F.card(mb, top - up * size * 0.25, up, sd, size, rect, bend=0.1, segs=2, sway=(0.95, ph), flutter_phase=ph,
+            F.card(mb, top - up * size * 0.25, up, sd, size, rect, bend=0.1, segs=1 if CHEAP else 2, sway=(0.95, ph), flutter_phase=ph,
                    occl=1.0, normal_fn=lambda p: V((0, 0, 1)), tint=(1.0, 1.0, 1.0), width=width, held=0.0)
         # (card corners carry CUSTOM0 = (flutter, phase, occl, leaf): turn into the ground layout (occl, tip, glow, hue))
         for j in range(len(mb.c0) - 8, len(mb.c0)):
@@ -138,7 +185,7 @@ def frond_rosette(mb, rng, n, cell, length, cols, rise=(0.9, 1.4), droop=0.3):
         rs = rng.uniform(*rise)
         ph = rng.random()
         col = F.hcol(rng.choice(cols), rng.uniform(0.85, 1.15) * TEXK)
-        segs = 6
+        segs = 2 if CHEAP else 6
         rows = []
         for s in range(segs + 1):
             t = s / segs
@@ -154,7 +201,7 @@ def frond_rosette(mb, rng, n, cell, length, cols, rise=(0.9, 1.4), droop=0.3):
                     [col] * 4, nrm)
 
 
-def dome_cards(mb, rng, n, cell_rect, rad, sizes, *, tint_cols, leafmode=True, glow=0.0, low=0.05):
+def dome_cards(mb, rng, n, cell_rect, rad, sizes, *, tint_cols, leafmode=True, glow=0.0, low=0.05, singles=False):
     """Cards over a half-ellipsoid (heather, bushes): crossed pairs, normals out of the dome."""
     c = V((0, 0, rad.z * 0.2))
 
@@ -176,19 +223,19 @@ def dome_cards(mb, rng, n, cell_rect, rad, sizes, *, tint_cols, leafmode=True, g
         occl = F.clamp(0.3 + 0.7 * min(q.length, 1.0))
         sway = (F.clamp(0.25 + 0.75 * p.z / max(rad.z * 1.2, 0.1)), ph)
         tint = F.hcol(rng.choice(tint_cols), rng.uniform(0.85, 1.12))
-        for j in range(2):
+        for j in range(1 if singles else 2):
             ang = rng.uniform(0, math.pi) + j * math.pi / 2
             sd = (side * math.cos(ang) + s2 * math.sin(ang)).normalized()
-            F.card(mb, p - up * s * 0.25, up, sd, s, cell_rect, bend=0.12, sway=sway, flutter_phase=(ph + 0.3 * j) % 1, occl=occl,
+            F.card(mb, p - up * s * 0.25, up, sd, s, cell_rect, bend=0.12, segs=1 if singles else 2, sway=sway, flutter_phase=(ph + 0.3 * j) % 1, occl=occl,
                    normal_fn=nfn, tint=tint, flip=rng.random() < 0.5, held=0.15)
             if not leafmode:
-                for i in range(len(mb.c0) - 8, len(mb.c0)):
+                for i in range(len(mb.c0) - (4 if singles else 8), len(mb.c0)):
                     fl, fph, oc, lf = mb.c0[i]
                     mb.c0[i] = (oc, 0.0, glow, 0.0)
                     mb.w[i] = (sway[0] * (0.55 + 0.45 * fl), sway[1])
 
 
-def stems(mb, rng, n, h, r0, spread=0.5, tint=(1, 1, 1), arch=0.0):
+def stems(mb, rng, n, h, r0, spread=0.5, tint=(1, 1, 1), arch=0.0, npts=3, sides=3):
     for k in range(n):
         d = V((rng.uniform(-spread, spread), rng.uniform(-spread, spread), 1))
         if arch:
@@ -205,7 +252,10 @@ def stems(mb, rng, n, h, r0, spread=0.5, tint=(1, 1, 1), arch=0.0):
         else:
             pts = F.path(rng, V((0, 0, -0.15)), d, h * 0.75, max(0.12, h * 0.15), 0.0, 0.35)
         ph = rng.random()
-        F.sweep(mb, pts, [r0 * (1 - 0.7 * i / (len(pts) - 1)) for i in range(len(pts))], 5 if arch else 4, tile=(0.6, 0.6),
+        if CHEAP:                                                   # a few points of the same path: 2-3 segments of a 3-sided stem
+            keep = sorted({round(j * (len(pts) - 1) / (npts - 1)) for j in range(npts)})
+            pts = [pts[j] for j in keep]
+        F.sweep(mb, pts, [r0 * (1 - 0.7 * i / (len(pts) - 1)) for i in range(len(pts))], sides if CHEAP else (5 if arch else 4), tile=(0.6, 0.6),
                 weight=lambda i, n_=len(pts): 0.6 * i / (n_ - 1), phase=ph, level=2, ao=lambda p, d_, i: F.clamp(0.5 + p.z * 0.6),
                 moss=lambda p, d_, i: 0.0, tint=tint)
 
@@ -218,80 +268,82 @@ def make(kind, v, rng):
     st = None
     bark = "oak"
     if kind == "grass":
+        # 25 Nov (Luke's 10x triangle order): a clump is 4 crossed cards of the clump cells (2 rows each: 16 triangles; the far clump 2 cards,
+        # 4 triangles), where it was 16-48 blades of 3-5 rows (130-330 and 28-70 triangles); the same heights and spreads, the blades drawn
+        # into the atlas (flora_cards.py clump_tex) and the biome's colours on the vertices
         b, k = BIOMES[v // 3], v % 3
+        far = LOD["far"]
+        nc, sg, wk = (2, 1, 1.5) if far else (4, 2, 1.0)
         if b == "meadow":
-            grass_clump(g, rng, 34 + 6 * k, (0.32, 0.62) if k != 1 else (0.25, 0.45), (0.022, 0.034),
-                        [(0.035, 0.09, 0.03), (0.03, 0.08, 0.045), (0.06, 0.095, 0.025)], spread=0.32, tipk=0.35)
+            tuft(g, rng, 8, 0.62 if k != 1 else 0.45, [(0.035, 0.09, 0.03), (0.03, 0.08, 0.045), (0.06, 0.095, 0.025)], n=nc, segs=sg,
+                 width=1.15 * wk, spread=0.16, tipk=0.35)
             if k == 2:
-                stalk_cards(g, rng, 4, (0.55, 0.8), 5, 0.22, [(0.28, 0.2, 0.07), (0.25, 0.16, 0.08)])
+                stalk_cards(g, rng, 1, (0.55, 0.8), 5, 0.22, [(0.28, 0.2, 0.07), (0.25, 0.16, 0.08)])
             h = 0.65
         elif b == "heath":
-            grass_clump(g, rng, 44 + 4 * k, (0.2, 0.42), (0.01, 0.016), [(0.1, 0.085, 0.03), (0.07, 0.08, 0.03), (0.13, 0.09, 0.035)],
-                        spread=0.26, curl=(0.25, 0.55), tip=(0.3, 0.2, 0.07), tipk=0.8, segs=4)
+            tuft(g, rng, 9, 0.42, [(0.1, 0.085, 0.03), (0.07, 0.08, 0.03), (0.13, 0.09, 0.035)], n=nc, segs=sg, width=1.1 * wk, spread=0.12,
+                 tip=(0.3, 0.2, 0.07), tipk=0.8, bend=0.18)
             if k == 1:
-                stalk_cards(g, rng, 3, (0.35, 0.5), 5, 0.16, [(0.3, 0.2, 0.06)])
+                stalk_cards(g, rng, 1, (0.35, 0.5), 5, 0.16, [(0.3, 0.2, 0.06)])
             h = 0.45
         elif b == "fen":
-            grass_clump(g, rng, 22 + 4 * k, (0.45, 0.85), (0.028, 0.042), [(0.02, 0.07, 0.06), (0.03, 0.08, 0.05), (0.025, 0.065, 0.07)],
-                        spread=0.22, lean=(0.25, 0.55), curl=(0.2, 0.5), tip=(0.12, 0.13, 0.07), tipk=0.4, segs=5)
+            tuft(g, rng, 11, 0.85, [(0.02, 0.07, 0.06), (0.03, 0.08, 0.05), (0.025, 0.065, 0.07)], n=nc, segs=sg, width=0.95 * wk, spread=0.1,
+                 lean=0.2, bend=0.2, tip=(0.12, 0.13, 0.07), tipk=0.4)
             if k == 2:
-                stalk_cards(g, rng, 3, (0.5, 0.75), 6, 0.2, [(0.1, 0.075, 0.035)], glow=1.0, hue=1.0)
+                stalk_cards(g, rng, 1, (0.5, 0.75), 6, 0.2, [(0.1, 0.075, 0.035)], glow=1.0, hue=1.0)
             h = 0.85
         elif b == "ash":
-            grass_clump(g, rng, 18 + 4 * k, (0.12, 0.34), (0.014, 0.022), [(0.035, 0.03, 0.028), (0.05, 0.045, 0.04)],
-                        spread=0.3, lean=(0.2, 0.6), curl=(0.1, 0.4), cell=ASHBLADE, glow_p=0.45, hue=0.0, tip=(0.05, 0.03, 0.02), tipk=0.3)
-            if k == 2:
-                grass_clump(g, rng, 8, (0.15, 0.3), (0.014, 0.02), [(0.16, 0.07, 0.02), (0.12, 0.05, 0.02)], spread=0.25)
+            tuft(g, rng, 10, 0.34, [(0.035, 0.03, 0.028), (0.05, 0.045, 0.04)], n=nc, segs=sg, width=1.2 * wk, spread=0.14, tip=(0.05, 0.03, 0.02),
+                 tipk=0.3, glow=0.55, alt=([(0.16, 0.07, 0.02), (0.12, 0.05, 0.02)], 0.5) if k == 2 else None)
             h = 0.35
         elif b == "oldforest":
-            grass_clump(g, rng, 16 + 4 * k, (0.3, 0.52), (0.03, 0.045), [(0.012, 0.05, 0.035), (0.018, 0.06, 0.03), (0.015, 0.045, 0.045)],
-                        spread=0.3, lean=(0.35, 0.7), curl=(0.35, 0.7), tip=(0.04, 0.08, 0.06), tipk=0.3, glow_p=0.06 if k == 2 else 0.0, hue=1.0)
+            tuft(g, rng, 8, 0.52, [(0.012, 0.05, 0.035), (0.018, 0.06, 0.03), (0.015, 0.045, 0.045)], n=nc, segs=sg, width=1.1 * wk, spread=0.14,
+                 lean=0.2, bend=0.25, tip=(0.04, 0.08, 0.06), tipk=0.3)
             h = 0.5
         else:   # crag: a tight tussock of fine silver blades with straw tips
-            grass_clump(g, rng, 48 + 6 * k, (0.25, 0.5), (0.008, 0.013), [(0.07, 0.09, 0.08), (0.06, 0.08, 0.085), (0.09, 0.095, 0.07)],
-                        spread=0.12, lean=(0.05, 0.25), curl=(0.2, 0.55), tip=(0.3, 0.26, 0.15), tipk=0.7, tussock=0.25)
+            tuft(g, rng, 9, 0.5, [(0.07, 0.09, 0.08), (0.06, 0.08, 0.085), (0.09, 0.095, 0.07)], n=nc, segs=sg, width=0.8 * wk, spread=0.05,
+                 lean=0.08, bend=0.15, tip=(0.3, 0.26, 0.15), tipk=0.7)
             if k == 2:
-                stalk_cards(g, rng, 3, (0.45, 0.6), 5, 0.16, [(0.26, 0.22, 0.12)])
+                stalk_cards(g, rng, 1, (0.45, 0.6), 5, 0.16, [(0.26, 0.22, 0.12)])
             h = 0.5
         return g, "ground", None, bark, h, 0.45
     if kind == "tallgrass":
         cols = [[(0.045, 0.09, 0.03), (0.06, 0.1, 0.03)], [(0.13, 0.1, 0.035), (0.1, 0.085, 0.03)], [(0.025, 0.075, 0.06), (0.03, 0.07, 0.05)]][v]
-        grass_clump(g, rng, 30, (0.8, 1.25), (0.02, 0.032), cols, spread=0.45, lean=(0.15, 0.4), curl=(0.15, 0.4), segs=5,
-                    tip=(0.3, 0.22, 0.08), tipk=0.6)
-        stalk_cards(g, rng, 7, (1.0, 1.4), 5 if v < 2 else 6, 0.26, [(0.28, 0.2, 0.07)] if v < 2 else [(0.1, 0.075, 0.035)],
+        tuft(g, rng, 11, 1.25, cols, n=4, segs=2, width=0.95, spread=0.22, lean=0.12, bend=0.2, tip=(0.3, 0.22, 0.08), tipk=0.6)
+        stalk_cards(g, rng, 3, (1.0, 1.4), 5 if v < 2 else 6, 0.26, [(0.28, 0.2, 0.07)] if v < 2 else [(0.1, 0.075, 0.035)],
                     spread=0.4, glow=1.0 if v == 2 else 0.0, hue=1.0)
         return g, "ground", None, bark, 1.3, 0.8
     if kind == "heather":
         cell = 2 if v != 1 else 3
-        dome_cards(g, rng, 16 + 4 * v, gcell(cell), V((0.5, 0.5, 0.42)), (0.3, 0.45),
-                   tint_cols=[(1.0, 1.0, 1.0), (0.85, 0.9, 1.0), (1.1, 0.95, 1.05)], leafmode=False)
+        dome_cards(g, rng, 6 + v, gcell(cell), V((0.5, 0.5, 0.42)), (0.42, 0.62),
+                   tint_cols=[(1.0, 1.0, 1.0), (0.85, 0.9, 1.0), (1.1, 0.95, 1.05)], leafmode=False, singles=True)
         if v == 2:
-            grass_clump(g, rng, 14, (0.2, 0.38), (0.01, 0.015), [(0.1, 0.085, 0.03)], spread=0.4, tipk=0.8, tip=(0.3, 0.2, 0.07))
+            tuft(g, rng, 9, 0.38, [(0.1, 0.085, 0.03)], n=2, segs=1, width=1.2, spread=0.3, tipk=0.8, tip=(0.3, 0.2, 0.07))
         return g, "ground", None, bark, 0.5, 0.6
     if kind == "fern":
         if v == 1:
-            frond_rosette(g, rng, 9, 1, 1.0, [(1.0, 1.0, 1.0), (1.1, 0.9, 0.8)], rise=(0.8, 1.2), droop=0.35)
+            frond_rosette(g, rng, 4, 1, 1.15, [(1.0, 1.0, 1.0), (1.1, 0.9, 0.8)], rise=(0.8, 1.2), droop=0.35)
             return g, "ground", None, bark, 1.0, 1.0
-        frond_rosette(g, rng, 10 + 3 * v, 0, 0.85 if v == 0 else 1.15, [(1.0, 1.0, 1.0), (0.85, 1.0, 1.05), (1.05, 1.0, 0.85)],
+        frond_rosette(g, rng, 4 + v // 2, 0, 1.0 if v == 0 else 1.3, [(1.0, 1.0, 1.0), (0.85, 1.0, 1.05), (1.05, 1.0, 0.85)],
                       rise=(1.0, 1.45), droop=0.3)
         return g, "ground", None, bark, 1.0 if v == 0 else 1.35, 1.0
     if kind == "reeds":
-        grass_clump(g, rng, 22 + 6 * v, (1.4, 2.1), (0.03, 0.045), [(0.06, 0.08, 0.035), (0.08, 0.085, 0.035), (0.05, 0.07, 0.04)],
-                    spread=0.35, lean=(0.05, 0.2), curl=(0.05, 0.25), segs=5, tip=(0.22, 0.17, 0.08), tipk=0.6)
-        stalk_cards(g, rng, 5, (1.8, 2.3), 6, 0.3, [(0.12, 0.08, 0.04)], spread=0.3)
+        tuft(g, rng, 11, 2.0, [(0.06, 0.08, 0.035), (0.08, 0.085, 0.035), (0.05, 0.07, 0.04)], n=4, segs=2, width=0.62, spread=0.3,
+             lean=0.06, bend=0.12, tip=(0.22, 0.17, 0.08), tipk=0.6)
+        stalk_cards(g, rng, 2, (1.8, 2.3), 6, 0.3, [(0.12, 0.08, 0.04)], spread=0.3)
         return g, "ground", None, bark, 2.1, 0.7
     if kind == "cattail":
-        grass_clump(g, rng, 14, (1.2, 1.8), (0.03, 0.04), [(0.05, 0.08, 0.035)], spread=0.3, lean=(0.05, 0.2), segs=5, tipk=0.4)
-        for k in range(4):
+        tuft(g, rng, 11, 1.7, [(0.05, 0.08, 0.035)], n=3, segs=2, width=0.5, spread=0.25, lean=0.06, bend=0.1, tipk=0.4)
+        for k in range(2):
             a = rng.uniform(0, 6.28)
             root = V((math.cos(a), math.sin(a), 0)) * rng.uniform(0.05, 0.25)
             hh = rng.uniform(1.4, 1.9)
-            blade(g, rng, root, hh, 0.012, F.hcol((0.08, 0.08, 0.035), TEXK), lean=0.05, curl=0.0, twist=0.0, segs=4, az=a)
-            # the brown head: an 8-sided spindle on the blade cell's middle (its colour from the vertices)
+            blade(g, rng, root, hh, 0.012, F.hcol((0.08, 0.08, 0.035), TEXK), lean=0.05, curl=0.0, twist=0.0, segs=1, az=a)
+            # the brown head: a 3-sided spindle on the blade cell's middle (its colour from the vertices)
             ph = g.w[-1][1]
             top = root + V((math.cos(a), math.sin(a), 0)) * 0.05 * hh + V((0, 0, hh - 0.35))
             sub = F.MB()
-            F.sweep(sub, [top + V((0, 0, z)) for z in (0.0, 0.06, 0.16, 0.24, 0.28)], [0.012, 0.03, 0.032, 0.026, 0.008], 8,
+            F.sweep(sub, [top + V((0, 0, z)) for z in (0.0, 0.14, 0.28)], [0.012, 0.032, 0.008], 3,
                     tile=(0.05, 0.6), weight=lambda i: 0.95, phase=ph, level=0, tint=F.hcol((0.11, 0.06, 0.03), TEXK))
             cr = BLADE
             for i in range(len(sub.uv)):
@@ -309,65 +361,65 @@ def make(kind, v, rng):
         if kind == "stump":
             r = rng.uniform(0.35, 0.6)
             hh = rng.uniform(0.5, 1.1)
-            pts = [V((0, 0, z)) for z in (-0.5, 0.1, hh * 0.5, hh * 0.85, hh)]
-            rad = [r * 1.35, r * 1.15, r, r * 0.96, r * 0.9]
+            pts = [V((0, 0, z)) for z in (-0.5, 0.15, hh)]
+            rad = [r * 1.35, r * 1.1, r * 0.9]
             n = len(pts)
-            F.sweep(st, pts, rad, 16, tile=(1.2, 1.2), cap=True, ao=aof, moss=mossf,
+            F.sweep(st, pts, rad, 8, tile=(1.2, 1.2), cap=True, ao=aof, moss=mossf,
                     prof=lambda k, a, d_: 1.0 + 0.16 * (1 - k / (n - 1)) * max(0.0, math.cos(6 * a)) + 0.04 * math.sin(a * 3 + v) + (0.07 if k == n - 1 and math.sin(a * 5) > 0.4 else 0.0))
-            for q in range(4 + v):                                          # buttress roots, going down into the ground
+            for q in range(3):                                              # buttress roots, going down into the ground
                 a = rng.uniform(0, 6.28)
                 dv = V((math.cos(a), math.sin(a), 0))
                 length = rng.uniform(r * 1.4, r * 2.4)
                 rp = [dv * (r * 0.8 + length * t) + V((0, 0, 0.32 * (1 - t) ** 1.5 - 0.3 * t)) + V((-dv.y, dv.x, 0)) * math.sin(t * 5 + a) * 0.08
-                      for t in [j / 6 for j in range(7)]]
-                F.sweep(st, rp, [r * 0.34 * (1 - 0.8 * j / 6) for j in range(7)], 6, tile=(0.9, 0.9), ao=aof, moss=mossf)
+                      for t in (0.0, 1.0)]
+                F.sweep(st, rp, [r * 0.34, r * 0.07], 3, tile=(0.9, 0.9), ao=aof, moss=mossf)
             return g, "ground", st, bark, hh, (r * 2.0, r)
         if kind == "log":
             length = rng.uniform(4.0, 7.0)
             r = rng.uniform(0.3, 0.5)
-            pts = [V((-length * 0.5 + length * t, math.sin(t * 3.0 + v) * 0.15, r * 1.0 + math.sin(t * math.pi) * 0.06)) for t in [j / 8 for j in range(9)]]
-            rad = [r * (1.0 - 0.25 * j / 8) for j in range(9)]
-            F.sweep(st, pts, rad, 14, tile=(1.4, 1.4), cap=True, ao=aof, moss=mossf,
+            pts = [V((-length * 0.5 + length * t, math.sin(t * 3.0 + v) * 0.15, r * 1.0 + math.sin(t * math.pi) * 0.06)) for t in [j / 3 for j in range(4)]]
+            rad = [r * (1.0 - 0.25 * j / 3) for j in range(4)]
+            F.sweep(st, pts, rad, 6, tile=(1.4, 1.4), cap=True, ao=aof, moss=mossf,
                     prof=lambda k, a, d_: 1.0 + 0.07 * math.sin(a * 4 + k * 1.7 + v) + 0.04 * math.sin(a * 9 + k))
-            F.sweep(st, [pts[0], pts[0] + (pts[0] - pts[1]).normalized() * 0.01], [rad[0], rad[0]], 14, tile=(1.4, 1.4), cap=True, ao=aof, moss=mossf)
-            for k in range(3):                                              # broken branch stubs
+            F.sweep(st, [pts[0], pts[0] + (pts[0] - pts[1]).normalized() * 0.01], [rad[0], rad[0]], 6, tile=(1.4, 1.4), cap=True, ao=aof, moss=mossf)
+            for k in range(1):                                              # a broken branch stub
                 t = rng.uniform(0.2, 0.85)
                 q = F.at(pts, t)[0]
                 dv = V((rng.uniform(-0.3, 0.3), (1.0 if k % 2 == 0 else -1.0), rng.uniform(0.3, 1.0))).normalized()
-                bp = F.path(rng, q, dv, rng.uniform(0.4, 1.0), 0.3, 0.0, 0.3)
-                F.sweep(st, bp, [r * 0.25 * (1 - 0.55 * j / (len(bp) - 1)) for j in range(len(bp))], 6, tile=(0.8, 0.8), cap=True, ao=aof, moss=mossf)
+                bp = [q, q + dv * rng.uniform(0.4, 1.0)]
+                F.sweep(st, bp, [r * 0.25, r * 0.12], 3, tile=(0.8, 0.8), cap=True, ao=aof, moss=mossf)
             return g, "ground", st, bark, r * 1.1, (length * 0.5, r)
         for k in range(3):                                                  # roots: three exposed arching roots
             a = rng.uniform(0, 6.28)
             dv = V((math.cos(a), math.sin(a), 0))
             length = rng.uniform(2.0, 3.5)
             rp = [dv * length * (t - 0.5) + V((0, 0, math.sin(t * math.pi) * 0.35 - 0.2)) + V((-dv.y, dv.x, 0)) * math.sin(t * 5.0 + a) * 0.3
-                  for t in [j / 7 for j in range(8)]]
-            F.sweep(st, rp, [0.16 - 0.1 * j / 7 for j in range(8)], 7, tile=(0.8, 0.8), cap=True, ao=aof, moss=mossf)
+                  for t in (0.0, 0.5, 1.0)]
+            F.sweep(st, rp, [0.16, 0.11, 0.06], 4, tile=(0.8, 0.8), cap=True, ao=aof, moss=mossf)
         return g, "ground", st, "oak", 0.5, (1.5, 0.0)
-    # bushes: stems and leaf-atlas cards
+    # bushes: stems and leaf-atlas cards (25 Nov: 2-3 point 3-sided stems and single cards of 2 triangles, a half to a tenth of what they were)
     st = F.MB()
     if kind == "shrub":
         h = rng.uniform(1.1, 1.7)
-        stems(st, rng, 6, h, 0.035)
-        dome_cards(g, rng, 22 + 3 * v, F.cell_rect([10, 6, 0][v]), V((h * 0.85, h * 0.85, h)), (0.75, 1.05),
-                   tint_cols=[(0.85, 1.05, 0.9), (0.75, 1.0, 1.0), (1.0, 1.0, 0.85)], low=0.1)
+        stems(st, rng, 3, h, 0.04, npts=3)
+        dome_cards(g, rng, 8, F.cell_rect([10, 6, 0][v]), V((h * 0.85, h * 0.85, h)), (1.0, 1.4),
+                   tint_cols=[(0.85, 1.05, 0.9), (0.75, 1.0, 1.0), (1.0, 1.0, 0.85)], low=0.1, singles=True)
         return g, "leaf", st, "oak", h, h
     if kind == "bramble":
         h = rng.uniform(0.9, 1.3)
         w = rng.uniform(1.5, 2.2)
-        stems(st, rng, 10, w, 0.022, arch=h * 1.1 / w, tint=(1.3, 0.55, 0.75))
-        dome_cards(g, rng, 20 + 4 * v, F.cell_rect(11), V((w, w, h)), (0.8, 1.15), tint_cols=[(1, 1, 1), (0.9, 1.0, 0.95)], low=0.05)
+        stems(st, rng, 6, w, 0.024, arch=h * 1.1 / w, tint=(1.3, 0.55, 0.75), npts=4)
+        dome_cards(g, rng, 8, F.cell_rect(11), V((w, w, h)), (1.0, 1.45), tint_cols=[(1, 1, 1), (0.9, 1.0, 0.95)], low=0.05, singles=True)
         return g, "leaf", st, "oak", h, w
     if kind == "gorse":
         h = rng.uniform(0.8, 1.2)
-        stems(st, rng, 5, h, 0.03)
-        dome_cards(g, rng, 24 + 4 * v, F.cell_rect(12), V((h * 1.1, h * 1.1, h)), (0.65, 0.9), tint_cols=[(1, 1, 1), (0.95, 1.05, 0.9)], low=0.05)
+        stems(st, rng, 3, h, 0.035, npts=3)
+        dome_cards(g, rng, 6, F.cell_rect(12), V((h * 1.1, h * 1.1, h)), (0.9, 1.25), tint_cols=[(1, 1, 1), (0.95, 1.05, 0.9)], low=0.05, singles=True)
         return g, "leaf", st, "oak", h, h * 1.1
     if kind == "deadbush":
         h = rng.uniform(0.9, 1.4)
-        stems(st, rng, 6, h, 0.03, tint=(0.6, 0.58, 0.56))
-        dome_cards(g, rng, 14 + 4 * v, F.cell_rect(8), V((h * 0.9, h * 0.9, h)), (0.8, 1.2), tint_cols=[(0.55, 0.52, 0.5), (0.7, 0.66, 0.6)], low=0.1)
+        stems(st, rng, 2, h, 0.035, tint=(0.6, 0.58, 0.56), npts=3)
+        dome_cards(g, rng, 6, F.cell_rect(8), V((h * 0.9, h * 0.9, h)), (1.0, 1.5), tint_cols=[(0.55, 0.52, 0.5), (0.7, 0.66, 0.6)], low=0.1, singles=True)
         return g, "leaf", st, "dead", h, h
     raise SystemExit("unknown kind " + kind)
 

@@ -29,6 +29,16 @@ import flora_lib as F
 
 # atlas -> (size px, cols, rows, cell px w, cell px h)
 ATLASES = {"leaf": (2048, 4, 4, 512, 512), "ground": (1024, 4, 2, 256, 512)}
+# the ground atlas is 1024 x 2048: its top 1024 rows are the 4 x 2 cells of 256 x 512 (blade, ferns, heather, seed heads); below them
+# 2 x 2 clump cells of 512 x 512 (cells 8-11, 25 Nov): a whole tuft of blades on one card (flora_ground.py's grass is crossed cards
+# of these, not 200 blades). Cell c -> (x px, y px from the top, w px, h px)
+GROUND_H = 2048
+
+
+def ground_px(c):
+    if c < 8:
+        return (c % 4) * 256, (c // 4) * 512, 256, 512
+    return ((c - 8) % 2) * 512, 1024 + ((c - 8) // 2) * 512, 512, 512
 
 # leaf atlas cells (tree / bush cards). World size of a cell (m square).
 LEAF = {
@@ -40,6 +50,7 @@ LEAF = {
 GROUND = {
     0: ("fern", 0.45, 0.9), 1: ("bracken", 0.5, 1.0), 2: ("heather", 0.2, 0.4), 3: ("ling", 0.2, 0.4),
     4: ("blade", 0.3, 0.6), 5: ("panicle", 0.25, 0.5), 6: ("sedgehead", 0.2, 0.4), 7: ("ashblade", 0.3, 0.6),
+    8: ("tuft", 0.8, 0.8), 9: ("finetuft", 0.8, 0.8), 10: ("embertuft", 0.8, 0.8), 11: ("talltuft", 0.8, 0.8),
 }
 
 
@@ -419,6 +430,47 @@ def blade_tex(rb, W, H, colr, ember=False, rng=None):
             rb.quad(ps, [c] * 4, [(1.0, 1.0, g)] * 4, [(0.0, abs(a0)), (0.0, abs(a1)), (0.0, abs(a1)), (0.0, abs(a0))])
 
 
+def clump_tex(rb, rng, W, H, kind):
+    """A whole tuft seen from the side: curved, tapering blades fanning out of one root, each a strip of 6 rows with a midrib
+    (what a crossed-card clump of the game's grass shows; the Blender blades of the old 200-triangle clump, drawn into one texture).
+    kind: tuft (broad), fine (thin, many), ember (ash grass, glowing tips), tall (sparse, tall, leaning)."""
+    P = {"tuft": dict(n=30, w=(0.07, 0.11), h=(0.5, 1.0), lean=(0.0, 0.5), curl=(0.1, 0.4), col=(0.6, 0.62, 0.55)),
+         "fine": dict(n=58, w=(0.035, 0.055), h=(0.4, 0.95), lean=(0.0, 0.55), curl=(0.2, 0.55), col=(0.6, 0.6, 0.52)),
+         "ember": dict(n=26, w=(0.05, 0.08), h=(0.4, 0.95), lean=(0.0, 0.5), curl=(0.1, 0.4), col=(0.12, 0.11, 0.1)),
+         "tall": dict(n=20, w=(0.05, 0.075), h=(0.55, 1.0), lean=(0.05, 0.4), curl=(0.15, 0.45), col=(0.6, 0.62, 0.55))}[kind]
+    ember = kind == "ember"
+    by = -H * 0.5 + H * 0.01
+    n = P["n"]
+    for i in range(n):
+        f = (i + rng.random() * 0.8) / n * 2 - 1                     # root across the cell's width
+        rx = f * W * 0.36
+        hh = rng.uniform(*P["h"]) * H * (1.0 - 0.35 * abs(f))        # the middle taller
+        side = 1.0 if rx >= 0 else -1.0
+        lean = rng.uniform(*P["lean"]) * side * H * 0.3 + rng.uniform(-0.05, 0.05) * H
+        curl = rng.uniform(*P["curl"]) * H * 0.35 * (side if rng.random() < 0.7 else -side)
+        w0 = rng.uniform(*P["w"]) * W * 0.5
+        depth = rng.uniform(-0.01, 0.01) * W
+        shade = rng.uniform(0.75, 1.15)
+        rows = 6
+        pts = []
+        for r in range(rows + 1):
+            t = r / rows
+            pts.append((rx + lean * t * t + curl * t ** 3, by + hh * t, t))
+        for r in range(rows):
+            (x0, y0, t0), (x1, y1, t1) = pts[r], pts[r + 1]
+            hw0 = w0 * (1.0 - t0 ** 1.5) + 0.0015 * W
+            hw1 = w0 * (1.0 - t1 ** 1.5) + 0.0015 * W
+            tip = F.smooth(0.6, 1.0, t1)
+            base = F.smooth(0.0, 0.5, t1)
+            dry = (0.62, 0.58, 0.45) if not ember else (0.03, 0.02, 0.02)
+            c = F.mixc(tuple(k * shade * (0.45 + 0.55 * base) for k in P["col"]), dry, tip * (0.3 if not ember else 0.7))
+            g = (F.smooth(0.8, 1.0, t1) * 0.9) if ember else 0.0
+            for a0, a1 in ((-1.0, 0.0), (0.0, 1.0)):
+                ps = [Vector((x0 + a0 * hw0, y0, depth)), Vector((x0 + a1 * hw0, y0, depth)),
+                      Vector((x1 + a1 * hw1, y1, depth)), Vector((x1 + a0 * hw1, y1, depth))]
+                rb.quad(ps, [c] * 4, [(1.0, 1.0, g)] * 4, [(0.0, abs(a0)), (0.0, abs(a1)), (0.0, abs(a1)), (0.0, abs(a0))])
+
+
 def panicle(rb, rng, W, H, cols, glow=0.0, spikelet=0.025):
     base = Vector((0, -H * 0.5 + 0.005, 0))
     main = twig_path(rng, base, (0, 1, 0), H * 0.95, 14, 0.2)
@@ -500,6 +552,8 @@ def build_ground_cell(name, W, H, rng):
         blade_tex(rb, W, H, (0.6, 0.62, 0.55))
     elif name == "ashblade":
         blade_tex(rb, W, H, (0.06, 0.055, 0.05), ember=True)
+    elif name in ("tuft", "finetuft", "embertuft", "talltuft"):
+        clump_tex(rb, rng, W, H, {"tuft": "tuft", "finetuft": "fine", "embertuft": "ember", "talltuft": "tall"}[name])
     elif name == "panicle":
         panicle(rb, rng, W, H, [(0.28, 0.2, 0.07), (0.22, 0.15, 0.06), (0.3, 0.24, 0.1)])
     elif name == "sedgehead":
@@ -595,6 +649,8 @@ def pass_material(which, zlo, zhi):
 
 def render_cell(atlas, cell):
     size, cols, rows, cw, ch = ATLASES[atlas]
+    if atlas == "ground":
+        cw, ch = ground_px(cell)[2:]
     F.reset()
     sc = F.cycles(16)
     sc.cycles.filter_width = 1.2
@@ -648,10 +704,11 @@ def render_cell(atlas, cell):
 def assemble(atlas):
     size, cols, rows, cw, ch = ATLASES[atlas]
     F.reset()
-    A = np.zeros((rows * ch, cols * cw, 4), np.float32)
-    N = np.zeros((rows * ch, cols * cw, 3), np.float32)
-    T = np.zeros((rows * ch, cols * cw, 3), np.float32)
-    n = cols * rows
+    H_ = GROUND_H if atlas == "ground" else rows * ch
+    A = np.zeros((H_, cols * cw, 4), np.float32)
+    N = np.zeros((H_, cols * cw, 3), np.float32)
+    T = np.zeros((H_, cols * cw, 3), np.float32)
+    n = cols * rows if atlas != "ground" else 12
     for c in range(n):
         pa = os.path.join(F.CELLS, "%s_%02d_albedo.png" % (atlas, c))
         if not os.path.exists(pa):
@@ -673,10 +730,13 @@ def assemble(atlas):
         a2 = np.clip(a * 1.12, 0, 1)
         y0 = (c // cols) * ch
         x0 = (c % cols) * cw
-        A[y0:y0 + ch, x0:x0 + cw, :3] = rgb
-        A[y0:y0 + ch, x0:x0 + cw, 3] = a2
-        N[y0:y0 + ch, x0:x0 + cw] = nn
-        T[y0:y0 + ch, x0:x0 + cw] = tt
+        wc, hc = cw, ch
+        if atlas == "ground":
+            x0, y0, wc, hc = ground_px(c)
+        A[y0:y0 + hc, x0:x0 + wc, :3] = rgb
+        A[y0:y0 + hc, x0:x0 + wc, 3] = a2
+        N[y0:y0 + hc, x0:x0 + wc] = nn
+        T[y0:y0 + hc, x0:x0 + wc] = tt
     F.save_png(os.path.join(F.TEX, "flora_%s_albedo.png" % atlas), A, True)
     F.save_png(os.path.join(F.TEX, "flora_%s_normal.png" % atlas), N, False)
     F.save_png(os.path.join(F.TEX, "flora_%s_trans.png" % atlas), T, False)

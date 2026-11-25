@@ -22,7 +22,9 @@ const STONE_SIZES := [Vector3(0.55, 0.34, 0.48), Vector3(0.9, 0.5, 0.75)]
 ## species groups: visibility range end (0 = none: the camera far plane, 82 m, ends them),
 ## shadows, keep-off path distance (m from the path edge), clearance from sites
 const STYLE := {
-	"grass": [46.0, false, 1.0, 0.6], "tallgrass": [62.0, false, 3.0, 0.8], "flowers": [44.0, false, 3.0, 0.6],
+	# (25 Nov, the 10x triangle order is sized at the High preset, detail 2, range scale 1.12: grass 46 -> 41 and tall grass 62 -> 55
+	# reach at High what they did at Medium)
+	"grass": [41.0, false, 1.0, 0.6], "tallgrass": [55.0, false, 3.0, 0.8], "flowers": [44.0, false, 3.0, 0.6],
 	"heather": [60.0, false, 3.0, 0.6], "fern": [78.0, false, 3.0, 1.0], "shrub": [120.0, false, 3.5, 1.5],
 	"bramble": [100.0, false, 3.5, 2.0], "litter": [32.0, false, 3.0, 0.8], "moss": [34.0, false, 3.0, 0.8],
 	"mushroom": [26.0, false, 3.0, 0.8], "glowcap": [60.0, false, 3.0, 0.8], "reeds": [90.0, false, 3.0, 0.8],
