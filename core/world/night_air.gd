@@ -15,8 +15,8 @@ extends Node
 ##     the moon key's strength and colour (through Reg.light_key / light_tint, which the moon course multiplies in), the ambient's level
 ##     and tint, the fog medium (density, albedo, emission, anisotropy), a light the sky itself casts (fire sky, aurora: one shadowless
 ##     directional), the shafts' strength, the eye's exposure bias (Zone._adapt_eye reads `exposure_bias`), the fires' and lamps' response
-##     (Reg.fire_mul / lamp_flicker: Brazier and Interiors.Flicker). Until the weather publishes `light`, every field reads its clear-night
-##     identity and nothing changes. Environment terms are applied as offsets (what was added is taken off again), as Weather does.
+##     (Reg.fire_mul / lamp_flicker: Brazier and Interiors.Flicker). Until the weather publishes `light`, the same fields are derived
+##     from the kinds' weights at the camera by weather_light.gd (the design doc's table), so every kind already lights the world. Environment terms are applied as offsets (what was added is taken off again), as Weather does.
 ## Load by path (no class_name).
 
 const TickPhase := preload("res://core/util/tick_phase.gd")
@@ -25,6 +25,7 @@ const WxState := preload("res://core/weather/wx_state.gd")
 const CanopyShader := preload("res://core/world/canopy_haze.gdshader")
 const CloudShader := preload("res://core/world/cloud_shadow.gdshader")
 const FlareShader := preload("res://world/post/lens_flare.gdshader")
+const WeatherLight := preload("res://core/world/weather_light.gd")
 
 const FOREST_R := 22.0                  ## m: trees counted round the camera
 const FOREST_FULL := 60.0               ## tree shapes within FOREST_R that make a full wood (roots and limbs count too)
@@ -66,6 +67,7 @@ var _wx: Object = load("res://core/weather/wx_state.gd")
 var _log := "--air-log" in OS.get_cmdline_user_args()   ## look-dev: the forest weight twice a second
 var _cards_on := false                  ## realm_vistas.gd builds its shaft cards hidden unless the tier is Low
 const _NONE := {}
+var _derived := {}                      ## weather_light.gd's fields, reused every frame (every key rewritten, nothing allocated)
 var _warm := 4.0                        ## s the haze volume stays drawn (at no density) after load: its fog pipeline compiles behind the cover
 ## the eased light state (clear-night identity), public for the zone's eye and for debugging
 var key_mul := 1.0
@@ -275,6 +277,10 @@ func _clouds(at: Vector3, dt: float) -> void:
 func _read_light(dt: float) -> void:
 	var L: Variant = _wx.get(&"light")      # (a static var read through the script object: absent until the weather publishes it)
 	var d: Dictionary = L if L is Dictionary else _NONE
+	if not (L is Dictionary):
+		# until the weather publishes its light: the same fields from the kinds at the camera (weather_light.gd)
+		WeatherLight.derive(WxState.w, _derived, Atmosphere.MOON_COLOR, _base_aniso, CLOUD_CLEAR)
+		d = _derived
 	var k := 1.0 - exp(-4.0 * dt)
 	key_mul = lerpf(key_mul, float(d.get("key_mul", 1.0)), k)
 	key_tint = key_tint.lerp(_col(d.get("key_color", null), Color.WHITE, true), k)
@@ -287,11 +293,11 @@ func _read_light(dt: float) -> void:
 		sky_dir = sky_dir.lerp((sd as Vector3).normalized(), k).normalized()
 	fog_add = lerpf(fog_add, float(d.get("fog_density_add", 0.0)), k)
 	var fa: Variant = d.get("fog_albedo", null)
-	fog_albedo_k = lerpf(fog_albedo_k, 1.0 if fa is Color else 0.0, k)
+	fog_albedo_k = lerpf(fog_albedo_k, float(d.get("fog_albedo_w", 1.0)) if fa is Color else 0.0, k)
 	if fa is Color:
 		fog_albedo = fa
 	var fe: Variant = d.get("fog_emission", null)
-	fog_emit_k = lerpf(fog_emit_k, 1.0 if fe is Color else 0.0, k)
+	fog_emit_k = lerpf(fog_emit_k, float(d.get("fog_emission_w", 1.0)) if fe is Color else 0.0, k)
 	if fe is Color:
 		fog_emit = fe
 	var an: Variant = d.get("fog_aniso", null)
