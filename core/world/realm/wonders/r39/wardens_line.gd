@@ -20,6 +20,7 @@ const STATIONS := [-338.0, -232.0, -128.0, 124.0, 226.0, 330.0]
 const ALLOW := ["lanternwood", "kingsbarrows", "greyfell", "lastlight", "nave", "bellfall", "weirford", "sorrow", "downs"]
 const SELF := "res://core/world/realm/wonders/r39/wardens_line.gd"
 const KEEPS := ["wonder_wardens_tower.glb", "wonder_wardens_tower_b.glb", "wonder_wardens_tower_c.glb"]    ## tools/blender/wonder_towers.py: the same keep, other courses and weathering
+const RockKit := preload("res://core/world/realm/rock_kit.gd")
 const STONE := "wardens_stone.glb"      ## tools/blender/wardens_stone.py: the door stair's step module and the rubble stones
 const HI := 4.3                      ## the hall's half width
 const WALL := 0.9
@@ -274,8 +275,9 @@ func _ground_work(no: int) -> void:
 	for heap: Array in [[_w(-8.0, 0.4, -6.0), 3.4, 12], [_w(7.5, 0.4, 7.0), 3.0, 10]]:
 		for pc: Array in Dress.rubble_pieces(rng, heap[0], float(heap[1]), int(heap[2])):
 			var sz: Vector3 = pc[1]
-			var b: Basis = (pc[2] as Basis) * Basis.from_scale(sz)
-			k.model(STONE, Transform3D(b, pc[0]), 0.0, 0.0, Color(0.2, 0.2, 0.22), "Rubble%d" % (1 + rng.randi() % 5))
+			# the Blender rock library (rock_kit.gd), not wardens_stone.glb's rubble: its hewn blocks drew as flat pale boxes at night
+			# (lavender under the moon in the merged review, 25 Nov); a library boulder at the piece's exact extents, with its hull
+			RockKit.spawn(k.host, RockKit.boulder(rng.randi(), sz, "granite"), Transform3D(pc[2] as Basis, pc[0]), true)
 
 
 func _flight(lo: Vector3, hi: Vector3, width: float, base_rel := 0.3) -> void:
