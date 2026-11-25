@@ -31,6 +31,8 @@ HEARTH_A = [(1, 2), (3, 1), (5, 1), (4, 2), (3, 1), (2, 1), (1, 4)]             
 HEARTH_B = [(5, 2), (6, 1), (8, 1), (7, 1.5), (5, 0.5), (4, 1), (3, 1), (2, 2), (1, 2)]               # 12 beats: the answer
 AUREL_A = [(1, 1.5), (4, 1.5), (3, 1), (6, 2), (5, 1), (4, 1), (1, 3)]                                 # 12 beats: the tritone leap 1-4 (G sharp)
 AUREL_B = [(5, 2), (4, 1), (3, 1), (6, 2), (4, 2), (1, 4)]
+ENDING_A = [(1, 3), (3, 1), (5, 2), (6, 1), (8, 3), (7, 0.5), (8, 0.5), (5, 1)]                      # 12 beats: the hearth tune risen and resolved (long first note, a climb to the octave)
+ENDING_B = [(8, 2), (6, 2), (5, 1), (3, 1), (5, 2), (2, 1), (1, 3)]                                    # 12 beats
 PEAL_A = [(1, 1.5), (5, 1.5), (8, 2), (7, 1), (5, 1), (6, 2), (5, 3)]                                 # 12 beats
 
 # plan: (bars, root semitones above the tonic, quality). Each suite is 32 bars = eight four-bar segments.
@@ -66,9 +68,9 @@ SUITES = {
         combat_db=1.5, sac=dict(organ=(False, True, False, 58), chants=[(12, "c", "bed_mid", 56), (28, "c", "bed_mid", 54)], voice=[(5, "a", "bed_high", 48, 0), (13, "b", "bed_high", 44, 1), (27, "a", "bed_high", 46, 0)], murmur=[2, 10, 18, 26],
                  field="X..x..X...x..X..|X.....x..x.X....", snare="..o..X..o..X....|..o..X.....X.o..", shout="c", sub_db=0.0)),
     "ending": dict(
-        title="The Door Is Shut", key="D", mode="ionian", bpm=60, bars=32,
+        title="The Door Is Shut", key="D", mode="ionian", bpm=54, bars=32,
         plan=[(4, 0, "5o"), (4, 7, "M"), (4, 9, "m"), (4, 5, "M"), (4, 0, "add9"), (4, 7, "sus4"), (4, 5, "add9"), (4, 0, "5o")],
-        motifs={"a": HEARTH_A, "b": HEARTH_B},                      # the wrong note put right: the village's tune in D major
+        motifs={"a": ENDING_A, "b": ENDING_B},                      # the wrong note put right: the village's tune in D major
         entries=[(1, "a", "cello_solo", 58, 0, -1, 1.0), (9, "a", "violin_solo", 56, 0, 0, 1.0), (17, "b", "horn_ens", 56, 0, -1, 1.0), (25, "a", "horn_ens", 62, 0, -1, 1.0)],
         choir="choir_ah", choir_segs=[1, 3, 4, 5, 7], horn_segs=[0, 2, 6], string_segs=[1, 3, 5, 7], braams=[(14, 2), (30, 2)],
         bells=[(0, 7, 4), (4, 0, 4), (7, 0, 4)], celesta=[(13, 12), (19, 14), (27, 12)], glass=[(7, 12)], tick=False, drone5=False, tuba=[2, 6],

@@ -3,28 +3,28 @@
  "title": "The Hierarch",
  "key": "C#",
  "mode": "locrian",
- "bpm": 76,
+ "bpm": 52,
  "beats_per_bar": 4,
- "bars": 32,
- "bar_sec": 3.1579,
- "seconds": 101.05,
+ "bars": 24,
+ "bar_sec": 4.6154,
+ "seconds": 110.77,
  "loop": true,
  "role": "boss",
  "stems": {
   "base": "base",
   "high": "high"
  },
- "notes": 2261,
+ "notes": 649,
  "files": {
   "base": "base.ogg",
   "high": "high.ogg"
  },
  "master": {
-  "lufs_before": -2.47,
-  "gain_db": -14.53,
+  "lufs_before": -3.53,
+  "gain_db": -13.47,
   "lufs_after": -17.0,
-  "max_reduction_db": 0.55,
-  "peak_db": -1.5
+  "max_reduction_db": -0.0,
+  "peak_db": -2.02
  },
  "missing": []
 }

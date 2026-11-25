@@ -3,26 +3,26 @@
  "title": "The Salt Flats",
  "key": "D",
  "mode": "dorian",
- "bpm": 54,
- "beats_per_bar": 4,
+ "bpm": 84,
+ "beats_per_bar": 7,
  "bars": 26,
- "bar_sec": 4.4444,
- "seconds": 115.56,
+ "bar_sec": 5.0,
+ "seconds": 130.0,
  "loop": false,
  "role": "region",
  "stems": {
   "main": "region"
  },
- "notes": 229,
+ "notes": 193,
  "files": {
   "main": "main.ogg"
  },
  "master": {
-  "lufs_before": -10.75,
-  "gain_db": -20.25,
+  "lufs_before": -12.16,
+  "gain_db": -18.84,
   "lufs_after": -31.0,
   "max_reduction_db": -0.0,
-  "peak_db": -16.49
+  "peak_db": -17.08
  },
  "missing": []
 }

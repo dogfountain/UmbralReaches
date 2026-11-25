@@ -3,26 +3,26 @@
  "title": "The Downs",
  "key": "D",
  "mode": "aeolian",
- "bpm": 66,
+ "bpm": 92,
  "beats_per_bar": 4,
  "bars": 28,
- "bar_sec": 3.6364,
- "seconds": 101.82,
+ "bar_sec": 2.6087,
+ "seconds": 73.04,
  "loop": false,
  "role": "region",
  "stems": {
   "main": "region"
  },
- "notes": 281,
+ "notes": 456,
  "files": {
   "main": "main.ogg"
  },
  "master": {
-  "lufs_before": -12.44,
-  "gain_db": -18.56,
+  "lufs_before": -13.35,
+  "gain_db": -17.65,
   "lufs_after": -31.0,
   "max_reduction_db": -0.0,
-  "peak_db": -17.36
+  "peak_db": -15.56
  },
  "missing": []
 }

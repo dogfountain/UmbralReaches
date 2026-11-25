@@ -15,18 +15,18 @@
   "bed_mid": "bed",
   "bed_high": "bed"
  },
- "notes": 112,
+ "notes": 120,
  "files": {
   "bed_low": "bed_low.ogg",
   "bed_mid": "bed_mid.ogg",
   "bed_high": "bed_high.ogg"
  },
  "master": {
-  "lufs_before": -9.65,
-  "gain_db": -23.35,
+  "lufs_before": -10.88,
+  "gain_db": -22.12,
   "lufs_after": -33.0,
   "max_reduction_db": -0.0,
-  "peak_db": -20.2
+  "peak_db": -19.81
  },
  "missing": []
 }

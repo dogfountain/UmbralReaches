@@ -3,28 +3,28 @@
  "title": "The Anchoress",
  "key": "A",
  "mode": "phrygian_dom",
- "bpm": 88,
- "beats_per_bar": 4,
- "bars": 32,
- "bar_sec": 2.7273,
- "seconds": 87.27,
+ "bpm": 132,
+ "beats_per_bar": 7,
+ "bars": 28,
+ "bar_sec": 3.1818,
+ "seconds": 89.09,
  "loop": true,
  "role": "boss",
  "stems": {
   "base": "base",
   "high": "high"
  },
- "notes": 2934,
+ "notes": 1339,
  "files": {
   "base": "base.ogg",
   "high": "high.ogg"
  },
  "master": {
-  "lufs_before": -1.02,
-  "gain_db": -15.98,
+  "lufs_before": -3.05,
+  "gain_db": -13.95,
   "lufs_after": -17.0,
   "max_reduction_db": -0.0,
-  "peak_db": -1.76
+  "peak_db": -2.15
  },
  "missing": []
 }

@@ -3,28 +3,28 @@
  "title": "Thornwarden",
  "key": "E",
  "mode": "phrygian",
- "bpm": 108,
+ "bpm": 100,
  "beats_per_bar": 3,
  "bars": 40,
- "bar_sec": 1.6667,
- "seconds": 66.67,
+ "bar_sec": 1.8,
+ "seconds": 72.0,
  "loop": true,
  "role": "boss",
  "stems": {
   "base": "base",
   "high": "high"
  },
- "notes": 2635,
+ "notes": 1170,
  "files": {
   "base": "base.ogg",
   "high": "high.ogg"
  },
  "master": {
-  "lufs_before": -2.65,
-  "gain_db": -14.35,
-  "lufs_after": -17.0,
-  "max_reduction_db": -0.0,
-  "peak_db": -1.66
+  "lufs_before": -6.59,
+  "gain_db": -10.41,
+  "lufs_after": -17.01,
+  "max_reduction_db": 0.6,
+  "peak_db": -1.5
  },
  "missing": []
 }

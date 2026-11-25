@@ -3,11 +3,11 @@
  "title": "Aurel's Wrong Turn",
  "key": "D",
  "mode": "wrong",
- "bpm": 66,
+ "bpm": 58,
  "beats_per_bar": 4,
  "bars": 32,
- "bar_sec": 3.6364,
- "seconds": 116.36,
+ "bar_sec": 4.1379,
+ "seconds": 132.41,
  "loop": true,
  "role": "suite",
  "stems": {
@@ -20,7 +20,7 @@
   "aftermath": "aftermath",
   "rest": "rest"
  },
- "notes": 3514,
+ "notes": 1871,
  "files": {
   "bed_low": "bed_low.ogg",
   "bed_mid": "bed_mid.ogg",
@@ -32,11 +32,11 @@
   "rest": "rest.ogg"
  },
  "master": {
-  "lufs_before": -6.13,
-  "gain_db": -23.87,
+  "lufs_before": -8.24,
+  "gain_db": -21.76,
   "lufs_after": -30.0,
   "max_reduction_db": -0.0,
-  "peak_db": -9.66
+  "peak_db": -10.34
  },
  "missing": []
 }

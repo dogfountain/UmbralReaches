@@ -3,27 +3,27 @@
  "title": "The Ascended Warden",
  "key": "D",
  "mode": "wrong",
- "bpm": 96,
+ "bpm": 112,
  "beats_per_bar": 4,
- "bars": 32,
- "bar_sec": 2.5,
- "seconds": 80.0,
+ "bars": 40,
+ "bar_sec": 2.1429,
+ "seconds": 85.71,
  "loop": true,
  "role": "boss",
  "stems": {
   "base": "base",
   "high": "high"
  },
- "notes": 2838,
+ "notes": 2927,
  "files": {
   "base": "base.ogg",
   "high": "high.ogg"
  },
  "master": {
-  "lufs_before": -1.58,
-  "gain_db": -15.42,
-  "lufs_after": -17.02,
-  "max_reduction_db": 1.13,
+  "lufs_before": -4.01,
+  "gain_db": -12.99,
+  "lufs_after": -17.01,
+  "max_reduction_db": 0.83,
   "peak_db": -1.5
  },
  "missing": []

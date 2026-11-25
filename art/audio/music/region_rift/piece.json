@@ -3,26 +3,26 @@
  "title": "The Ashen Rift",
  "key": "D",
  "mode": "locrian",
- "bpm": 44,
+ "bpm": 40,
  "beats_per_bar": 4,
  "bars": 24,
- "bar_sec": 5.4545,
- "seconds": 130.91,
+ "bar_sec": 6.0,
+ "seconds": 144.0,
  "loop": false,
  "role": "region",
  "stems": {
   "main": "region"
  },
- "notes": 270,
+ "notes": 231,
  "files": {
   "main": "main.ogg"
  },
  "master": {
-  "lufs_before": -8.48,
-  "gain_db": -22.52,
+  "lufs_before": -11.41,
+  "gain_db": -19.59,
   "lufs_after": -31.0,
   "max_reduction_db": -0.0,
-  "peak_db": -16.87
+  "peak_db": -16.22
  },
  "missing": []
 }

@@ -3,11 +3,11 @@
  "title": "The Door Is Shut",
  "key": "D",
  "mode": "ionian",
- "bpm": 72,
+ "bpm": 54,
  "beats_per_bar": 4,
  "bars": 32,
- "bar_sec": 3.3333,
- "seconds": 106.67,
+ "bar_sec": 4.4444,
+ "seconds": 142.22,
  "loop": true,
  "role": "suite",
  "stems": {
@@ -20,7 +20,7 @@
   "aftermath": "aftermath",
   "rest": "rest"
  },
- "notes": 3381,
+ "notes": 1580,
  "files": {
   "bed_low": "bed_low.ogg",
   "bed_mid": "bed_mid.ogg",
@@ -32,11 +32,11 @@
   "rest": "rest.ogg"
  },
  "master": {
-  "lufs_before": -6.37,
-  "gain_db": -23.63,
+  "lufs_before": -8.42,
+  "gain_db": -21.58,
   "lufs_after": -30.0,
   "max_reduction_db": -0.0,
-  "peak_db": -10.75
+  "peak_db": -10.09
  },
  "missing": []
 }

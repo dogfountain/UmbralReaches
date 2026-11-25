@@ -92,6 +92,27 @@ def excerpt(d, pid):
     return st["main"], "whole stinger"
 
 
+def reel_excerpt(d, pid):
+    """The variety reel: 20 s of a piece so that the differences between pieces are easy to hear (a suite: 9 s of its bed then 11 s of its combat; a region: its
+    loudest 20 s; a boss: 20 s of base + high from a third of the way in; the others: the first 20 s)."""
+    pj, st = load_piece(d, pid)
+    bar = pj["bar_sec"]
+    role = pj["role"]
+    if role == "suite":
+        bed = sum(st[n] for n in ("bed_low", "bed_mid", "bed_high"))
+        s0 = 8 * bar
+        return xfade([seg(bed, s0, s0 + 9.5), seg(st["combat_lo"] + st["combat_hi"], 8 * bar, 8 * bar + 11.5)], 1.0), "bed 9 s, then combat 11 s"
+    if role == "region":
+        x = st["main"]
+        a = loud_window(x, 20.0)
+        return seg(x, a, a + 20.0), "loudest 20 s"
+    if role == "boss":
+        s0 = (pj["bars"] // 3) * bar
+        return seg(st["base"] + st["high"], s0, s0 + 20.0), "base + high, 20 s"
+    x = sum(st.values())
+    return x[:int(20 * SR)], "first 20 s"
+
+
 def norm_to(x, lufs=-16.0):
     g = 10 ** ((lufs - dsp.lufs(x)) / 20.0)
     y = x * g
@@ -122,6 +143,7 @@ def main():
     ap.add_argument("--ab", nargs=2, metavar=("BEFORE", "AFTER"))
     ap.add_argument("ids", nargs="*")
     ap.add_argument("--lufs", type=float, default=-16.0)
+    ap.add_argument("--reel", action="store_true", help="20 s of each piece back to back (the variety reel)")
     a = ap.parse_args()
     ids = a.ids or ORDER
     gap = np.zeros((int(1.4 * SR), 2), dtype=np.float32)
@@ -134,7 +156,7 @@ def main():
         else:
             jobs.append((pid, a.music, ""))
     for pid, d, tag in jobs:
-        x, tags = excerpt(d, pid)
+        x, tags = (reel_excerpt(d, pid) if a.reel else excerpt(d, pid))
         x = fades(norm_to(x, a.lufs))
         if a.ab:
             x = np.concatenate([click(1 if tag == "BEFORE" else 2), np.zeros((int(0.25 * SR), 2), dtype=np.float32), x])

@@ -3,26 +3,26 @@
  "title": "The Heights",
  "key": "D",
  "mode": "lydian",
- "bpm": 62,
- "beats_per_bar": 4,
+ "bpm": 58,
+ "beats_per_bar": 3,
  "bars": 28,
- "bar_sec": 3.871,
- "seconds": 108.39,
+ "bar_sec": 3.1034,
+ "seconds": 86.9,
  "loop": false,
  "role": "region",
  "stems": {
   "main": "region"
  },
- "notes": 286,
+ "notes": 221,
  "files": {
   "main": "main.ogg"
  },
  "master": {
-  "lufs_before": -11.13,
-  "gain_db": -19.87,
+  "lufs_before": -11.32,
+  "gain_db": -19.68,
   "lufs_after": -31.0,
   "max_reduction_db": -0.0,
-  "peak_db": -14.81
+  "peak_db": -15.58
  },
  "missing": []
 }
