@@ -243,6 +243,11 @@ static func _make_model() -> Node3D:
 		for nm: StringName in [&"idle", &"chase", &"reach"]:
 			if ap.has_animation(nm):
 				ap.get_animation(nm).loop_mode = Animation.LOOP_LINEAR
+		# cubic between the 30 fps keys: linear left a step in speed at every key (a 29 Hz shiver at 144 Hz in the readout)
+		for nm: StringName in ap.get_animation_list():
+			var an := ap.get_animation(nm)
+			for t in an.get_track_count():
+				an.track_set_interpolation_type(t, Animation.INTERPOLATION_CUBIC)
 	_make_presence(m, rig)
 	m.set_meta(&"rig", rig)
 	return m

@@ -319,10 +319,14 @@ func _run() -> void:
 		await _wait(s)
 		_aim(shade.global_position + Vector3(0, -0.6, 0), Vector3(7.0, -1.0, 12.0))
 		await _snap("born")
-	# the chase: the wanderer walks away; the camera rides beside the Shade
-	_walking = true
+	# the chase: the wanderer walks away (in the real night she stands on the chosen dark spot: a walk can reach a lit place,
+	# and light unmakes it); the camera rides beside the Shade
+	_walking = not world
 	for i in 5:
-		await _wait(0.7)
+		await _wait(0.7 if not world else 0.3)
+		if not is_instance_valid(shade):
+			_fail("the Shade was unmade during the chase (a light on its way?)")
+			return
 		_aim(shade.global_position + Vector3(0, -0.8, 0), Vector3(-4.0 + 2.0 * float(i), 0.2, 13.0 - float(i)))
 		await _snap("chase")
 	_walking = false
