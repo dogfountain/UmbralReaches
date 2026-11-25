@@ -41,6 +41,9 @@ var _nrm_prev := PackedVector3Array()
 var _nrm := PackedVector3Array()
 var _lk_prev := PackedVector3Array()          ## foot locks (set_lock): each end bone moved by this, skeleton space
 var _lk := PackedVector3Array()
+var _toe := PackedInt32Array()                ## set_hold: ball bone, world point and whether it is held, per chain
+var _hold_w := PackedVector3Array()
+var _hold_on := PackedByteArray()
 # idempotence: the pose the owner wrote and the pose this node left, for each bone it moves
 var _tb := PackedInt32Array()
 var _src: Array[Quaternion] = []
@@ -104,6 +107,19 @@ func set_tick(hips_dy: float, foot_dy: PackedFloat32Array, normal: PackedVector3
 
 ## Foot locks for the tick (after set_tick): chain i's end bone is carried by lock[i] (skeleton space, metres) so a foot
 ## the owner holds planted in the world stays there while the clips blend under it. Owners that never call it lock nothing.
+## Balls held on world points (after set_lock, each tick): chain i's ball bone (`toes`) is put exactly on hold[i] in
+## every drawn frame while on[i] is 1; otherwise set_lock's offset applies (a release, a step).
+func set_hold(toes: PackedInt32Array, hold: PackedVector3Array, on: PackedByteArray) -> void:
+	if _toe.size() != _n:
+		_toe.resize(_n)
+		_hold_w.resize(_n)
+		_hold_on.resize(_n)
+	for i in _n:
+		_toe[i] = toes[i]
+		_hold_w[i] = hold[i]
+		_hold_on[i] = on[i]
+
+
 func set_lock(lock: PackedVector3Array) -> void:
 	if _lk.size() != _n:
 		_lk.resize(_n)
@@ -153,7 +169,7 @@ func _process_modification() -> void:
 	for i in _n:
 		if absf(lerpf(_fdy_prev[i], _fdy[i], f)) > 0.0005:
 			any = true
-		if locked and (_lk[i].length_squared() > 0.0000001 or _lk_prev[i].length_squared() > 0.0000001):
+		if (locked and (_lk[i].length_squared() > 0.0000001 or _lk_prev[i].length_squared() > 0.0000001)) or (_hold_on.size() == _n and _hold_on[i] == 1):
 			any = true
 	if wt > 0.001 and any:
 		_solve(sk, hdy, f, wt)
@@ -165,6 +181,7 @@ func _process_modification() -> void:
 
 func _solve(sk: Skeleton3D, hdy: float, f: float, wt: float) -> void:
 	var sxf := sk.global_transform
+	var dxf := sk.get_global_transform_interpolated().affine_inverse()    # world -> skeleton, as this frame is drawn
 	var sq := sxf.basis.orthonormalized().get_rotation_quaternion()
 	var up_sk := sxf.basis.inverse() * Vector3.UP                  # one world metre up, in the skeleton's space
 	# the clip's end bone heights and orientations, before anything moves
@@ -188,7 +205,13 @@ func _solve(sk: Skeleton3D, hdy: float, f: float, wt: float) -> void:
 		var B := gl.origin
 		var C := ge2.origin
 		var T := C + up_sk * ((dy - hdy) * w) if w > 0.001 else C
-		if _lk.size() == _n:
+		if _hold_on.size() == _n and _hold_on[i] == 1 and _toe[i] >= 0:
+			# a held ball: the ankle goes wherever puts the ball on its world point in THIS drawn pose (an offset taken
+			# at the tick and drawn between ticks misses it by the foot's own turn: a foot spinning on its ball wobbled)
+			var dw := _hold_w[i] - dxf.affine_inverse() * sk.get_bone_global_pose(_toe[i]).origin
+			dw.y = 0.0                                  # along the ground only: the clip keeps the foot's height
+			T += (dxf.basis * dw) * wt
+		elif _lk.size() == _n:
 			T += _lk_prev[i].lerp(_lk[i], f) * wt
 		var to := T - A
 		var dist := to.length()

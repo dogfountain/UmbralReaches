@@ -9,8 +9,8 @@ const RIDE_CLIPS: Array[StringName] = [&"ride_idle", &"ride_walk", &"ride_trot",
 
 ## The seat: the ride loops by the horse's gait (rig.ride_gait 0 idle .. 4 gallop) at the horse's own phase, the climb into
 ## it by `mount` (the same clip run backwards to get down). `mx` is the wanderer's ClipMixer, `t` its clock.
-static func seat(mx: Variant, clips: Dictionary, r: Variant, t: float) -> void:
-	var w: float = r.ride
+static func seat(mx: Variant, clips: Dictionary, r: Variant, t: float, w: float) -> void:
+	# w: the seat's weight (the runtime eases it from r.ride)
 	if w < 0.005:
 		return
 	var m: float = r.mount

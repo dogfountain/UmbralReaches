@@ -11,10 +11,11 @@ extends RefCounted
 ## No class_name (project rule): const ClothSprings := preload("res://core/anim/cloth_springs.gd")
 
 const ClothCollide := preload("res://core/anim/cloth_collide.gd")
+const RobeCover := preload("res://core/anim/robe_cover.gd")
 
 const FAMILIES := {
 	# family: [stiffness, drag, gravity, radius, damping at the root, at the end, colliders]
-	"robe": [0.85, 0.7, 2.2, 0.04, 1.0, 0.3, ["Hips", "Spine", "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "ground"]],
+	"robe": [0.6, 0.7, 2.2, 0.04, 1.0, 0.25, ["Hips", "Spine", "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "ground"]],
 	"cloak": [0.9, 0.78, 2.4, 0.04, 1.0, 0.25, ["Hips", "Spine", "Chest", "LeftUpperArm", "RightUpperArm", "ground"]],
 	"hood": [0.8, 0.7, 1.6, 0.03, 1.0, 0.35, ["Chest", "Head", "ground"]],
 	"sleeveL": [0.7, 0.65, 1.8, 0.025, 1.0, 0.3, ["Chest", "Spine", "LeftUpperArm"]],
@@ -35,7 +36,7 @@ const LOD_STEP: Array[Dictionary] = [{}, {"robe": 2, "cloak": 2, "belt": 99}, {"
 
 ## Rebuild the cloth for another level of detail (frees the old simulator and collider modifier first; nothing accumulates).
 static func set_lod(sk: Skeleton3D, lod: int) -> SpringBoneSimulator3D:
-	for nm in ["Cloth", "ClothCollide"]:
+	for nm in ["Cloth", "ClothCollide", "RobeCover"]:
 		var old := sk.get_node_or_null(nm)
 		if old != null:
 			sk.remove_child(old)
@@ -67,6 +68,14 @@ static func attach(sk: Skeleton3D, size := 1.0, lod: int = 0) -> SpringBoneSimul
 	sb.name = "Cloth"
 	sk.add_child(sb)
 	sb.setting_count = chains.size()
+	var g0 := PackedFloat32Array()              # each chain's own gravity and drag (weather() scales them for a soaked cloth)
+	var d0 := PackedFloat32Array()
+	for ch in chains:
+		g0.append(float((ch[2] as Array)[2]))
+		d0.append(float((ch[2] as Array)[1]))
+	sb.set_meta(&"g0", g0)
+	sb.set_meta(&"d0", d0)
+	sb.set_meta(&"soak", 0.0)
 	var hips := sk.find_bone("Hips") >= 0
 	for k in chains.size():
 		var ch: Array = chains[k]
@@ -103,6 +112,12 @@ static func attach(sk: Skeleton3D, size := 1.0, lod: int = 0) -> SpringBoneSimul
 	cc.name = "ClothCollide"
 	sk.add_child(cc)                              # after the simulator: it runs after it
 	cc.call("setup", sk, ClothCollide.body_colliders(sk), soft)
+	var rc: SkeletonModifier3D = RobeCover.new()        # a long robe kept over the legs, after both (core/anim/robe_cover.gd)
+	if rc.call("setup", sk):
+		rc.name = "RobeCover"
+		sk.add_child(rc)
+	else:
+		rc.free()
 	return sb
 
 
@@ -121,12 +136,38 @@ static func _ramp(a: float, b: float) -> Curve:
 	return c
 
 
+## The weather on the chains, for a body that composes its own push (WandererClips): `force` is the world push (wind, gusts,
+## flutter, the body's own travel and changes of speed), turned into the skeleton's space; `soak` (0..1) makes soaked cloth
+## heavier and slower (gravity up to x1.7, drag up): it hangs, clings and stops fluttering. Gravity and drag are rewritten only
+## when the soak has moved.
+static func weather(sb: SpringBoneSimulator3D, force: Vector3, soak: float) -> void:
+	if sb == null:
+		return
+	var sk := sb.get_skeleton()
+	sb.external_force = sk.global_basis.orthonormalized().inverse() * force if sk != null else force
+	if not sb.has_meta(&"g0") or absf(float(sb.get_meta(&"soak", 0.0)) - soak) < 0.01:
+		return
+	sb.set_meta(&"soak", soak)
+	var g0: PackedFloat32Array = sb.get_meta(&"g0")
+	var d0: PackedFloat32Array = sb.get_meta(&"d0")
+	for k in mini(sb.setting_count, g0.size()):
+		sb.set_gravity(k, g0[k] * (1.0 + 0.7 * soak))
+		sb.set_drag(k, minf(d0[k] + 0.18 * soak, 0.95))
+
+
 ## The weather's wind on the chains (WxState.dir / strength / turbulence: the eased values the wind shader globals carry), plus
 ## the body's own motion: the cloth streams downwind and trails behind a moving body. Call each frame with the simulator
-## from attach; `k` scales the push for the body's size, `vel` is the body's world velocity (m/s), `t` a running clock.
-static func blow(sb: SpringBoneSimulator3D, wind_dir: Vector2, strength: float, turbulence: float, vel: Vector3, t: float, k := 1.0) -> void:
+## from attach; `k` scales the push for the body's size, `vel` is the body's world velocity (m/s), `t` a running clock, `acc`
+## the body's world acceleration (m/s2): the chains are simulated about the hips, so a stop does not swing them on by itself;
+## the push against the change of speed does (a stop throws the hem and the lantern forward, a start trails them).
+## `drag` is how much of the body's speed the chains feel as a head wind. The simulator takes the force in the skeleton's own
+## space (a model turned round in its rig had its hem pushed forward by a walk): it is turned there from the world.
+static func blow(sb: SpringBoneSimulator3D, wind_dir: Vector2, strength: float, turbulence: float, vel: Vector3, t: float, k := 1.0,
+		acc := Vector3.ZERO, drag := 0.22) -> void:
 	if sb == null:
 		return
 	var gust := 0.75 + 0.25 * sin(t * 0.9) + 0.15 * turbulence * sin(t * 3.7 + 1.3)
 	var w := Vector3(wind_dir.x, 0.0, wind_dir.y) * strength * gust * 2.4 * k
-	sb.external_force = w - vel * 0.22 * k
+	var f := w - vel * drag * k - acc * 0.03 * k
+	var sk := sb.get_skeleton()
+	sb.external_force = sk.global_basis.orthonormalized().inverse() * f if sk != null else f
