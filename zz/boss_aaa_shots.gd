@@ -74,7 +74,15 @@ func _ready() -> void:
 	cam.fov = 40.0
 	add_child(cam)
 	cam.current = true
+	if not Studio.KINDS.has(kind):
+		push_error("boss_aaa_shots: no kind %s" % kind)
+		get_tree().quit(1)
+		return
 	cur = (load(Studio.KINDS[kind]) as GDScript).new() as Enemy
+	if cur == null:
+		push_error("boss_aaa_shots: %s is not an Enemy" % kind)
+		get_tree().quit(1)
+		return
 	add_child(cur)
 	cur.global_position = Vector3.ZERO
 	cur.sleep()
@@ -109,6 +117,14 @@ func _start(nm: String) -> void:
 
 func _process(d: float) -> void:
 	warm += d
+	# never hangs: a missing boss or a step that never lands quits (the plan's own time plus 30 s)
+	var budget := 30.0
+	for it: Array in plan:
+		budget += float(it[1]) + 1.0
+	if cur == null or not is_instance_valid(cur) or warm > budget:
+		push_error("boss_aaa_shots: %s quit early (boss gone or over %.0f s)" % [kind, budget])
+		get_tree().quit(1)
+		return
 	var h := maxf(cur.hp_bar_y, 1.0)
 	var look := Vector3(0, h * 0.5, 0)
 	var v := Vector3.ZERO

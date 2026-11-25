@@ -19,6 +19,10 @@ func _ready() -> void:
 			kind = a.trim_prefix("--kind=")
 		elif a.begins_with("--clip="):
 			clip = a.trim_prefix("--clip=")
+	if not Studio.KINDS.has(kind):
+		push_error("boss_aaa_springs: no kind %s" % kind)
+		get_tree().quit(1)
+		return
 	cur = (load(Studio.KINDS[kind]) as GDScript).new() as Enemy
 	add_child(cur)
 	cur.sleep()
@@ -38,7 +42,11 @@ func _process(d: float) -> void:
 	if clip == "walk":
 		v = -cur.global_basis.z * cur.walk_speed * 0.5
 	cur._rig.animate(v, true, d)
-	if t < 3.0 or sb == null:
+	if sb == null or cur == null:
+		print("SPRINGS none")
+		get_tree().quit(1 if cur == null else 0)
+		return
+	if t < 3.0:
 		return
 	var worst := []
 	for k in sb.setting_count:
