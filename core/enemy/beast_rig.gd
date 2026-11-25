@@ -56,6 +56,8 @@ var _q_flinch := 0.0
 var _q_flinch_v := 0.0                            ## a critically damped spring: a blow kicks its speed, it settles without a snap
 var _sm: Smooth                                   ## mode crossfade and tick interpolation (pose_smooth.gd)
 var _sm_frame := -10
+var _drawn_f := -1.0
+var _drawn_tick := -99
 var _R := {}                                      ## the euler pose per bone, reused every tick (no allocation)
 var _q_flinch_side := 0.0
 var _q_dead := false
@@ -212,6 +214,10 @@ func _draw_bones() -> void:
 		return
 	var live := is_physics_interpolated_and_enabled() and Engine.get_physics_frames() - _sm_frame < 2
 	var f := Engine.get_physics_interpolation_fraction() if live else 1.0
+	if f == _drawn_f and _sm_frame == _drawn_tick:
+		return                                   # (the same blend of the same committed tick is already on the skeleton)
+	_drawn_f = f
+	_drawn_tick = _sm_frame
 	for i in _sm.n:
 		_q_sk.set_bone_pose_rotation(i, _sm.sample_q(i, f))
 	_q_sk.set_bone_pose_position(BB.B_ROOT, _sm.sample_v(1, f))
@@ -336,6 +342,7 @@ func _pose(dt: float, vel: Vector3) -> void:
 		_sm.raw_q[i] = Quaternion.from_euler(R.get(i, Vector3.ZERO))
 	_sm.commit(dt if dt > 0.0 else 0.0166)
 	_sm_frame = Engine.get_physics_frames()
+	_drawn_tick = -99                            # (the skeleton is set to this tick's pose below: _draw_bones draws it afresh)
 	_q_b.rotation = _sm.cur_v[0]
 	for i in _sm.n:
 		_q_sk.set_bone_pose_rotation(i, _sm.cur_q[i])
