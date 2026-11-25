@@ -94,7 +94,10 @@ func _watch() -> void:
 	# the dark comes; the wanderer stands off and watches
 	w.set("_next", 0.0)
 	w.set("_present", 99.0)               # (the first dark waits SEE_FIRST s with the post in sight: told, not waited out)
-	await _wait(2.5)
+	for _k in 15:                         # (the scan ticks once a second of physics: a loaded machine gets up to 15 s)
+		await _wait(1.0)
+		if int((w.call("info") as Dictionary).wave) >= 3:
+			break
 	inf = w.call("info")
 	ok(int(inf.wave) >= 3, "an assault comes at the post (%d hollowed)" % int(inf.wave))
 	var wave: Array = w.get("_wave")
