@@ -44,19 +44,24 @@ const GEAR := {
 }
 ## shadow proxy: these parts' outer surfaces only (the lining, trims and small gear cast nothing)
 const SHADOW_PARTS := ["coat", "mantle", "hood", "tail", "sleeve", "bell", "staff", "lantern"]
+## the coarsest LOD still holding this many indices: the moon's proxy (~2.5k triangles) and the hand lantern's (~600: a
+## silhouette is all a 4.5 m cube shadow needs)
+const SHADOW_MIN_IDX := 7500
+const LANTERN_SHADOW_MIN_IDX := 1800
 const SHADOW_SURFS := ["cloth", "staff", "wood", "grip", "glass"]
 
 static var _mats := {}
 
 
 ## parts: [[part, bone, wave Vector4], ...]; rests: rig-space rest Transform3D per bone.
-## Returns [body ArrayMesh (surfaces named cloth / gear / orb), shadow ArrayMesh].
+## Returns [body ArrayMesh (surfaces named cloth / gear / orb), the moon's shadow proxy, the lantern's coarser one].
 static func build(parts: Array, rests: Array) -> Array:
 	var key := "wanderer_body|%d|%d|%d" % [hash(var_to_str([parts, rests])), GenCache.salt(GEN_SRC), GenCache.salt(WGen.PARTS_GLB)]
 	var body := GenCache.load_mesh(key, SELF)
 	var shadow := GenCache.load_mesh(key + "|shadow", SELF)
-	if body != null and shadow != null:
-		return [body, shadow]
+	var lantern_shadow := GenCache.load_mesh(key + "|lshadow", SELF)
+	if body != null and shadow != null and lantern_shadow != null:
+		return [body, shadow, lantern_shadow]
 	var t0 := Time.get_ticks_msec()
 	var acc := {"cloth": _acc(), "gear": _acc(), "orb": _acc()}
 	var sh := _acc()
@@ -85,11 +90,13 @@ static func build(parts: Array, rests: Array) -> Array:
 		im.add_surface(Mesh.PRIMITIVE_TRIANGLES, _arrays(a, n != "orb"), [], {}, null, n, _flags())
 	im.generate_lods(25.0, 60.0, [])
 	body = im.get_mesh()
-	shadow = _shadow_mesh(sh)
+	shadow = _shadow_mesh(sh, SHADOW_MIN_IDX)
+	lantern_shadow = _shadow_mesh(sh, LANTERN_SHADOW_MIN_IDX)
 	GenCache.save_mesh(key, SELF, body)
 	GenCache.save_mesh(key + "|shadow", SELF, shadow)
+	GenCache.save_mesh(key + "|lshadow", SELF, lantern_shadow)
 	print("WANDERER body baked: %d parts, %d ms" % [parts.size(), Time.get_ticks_msec() - t0])
-	return [body, shadow]
+	return [body, shadow, lantern_shadow]
 
 
 static func _flags() -> int:
@@ -175,7 +182,7 @@ static func _arrays(a: Dictionary, tangents: bool) -> Array:
 
 ## A coarse copy of the outer cloth, staff and lantern: the coarsest LOD above ~2.5k triangles,
 ## compacted to the vertices it uses. Positions, normals and bones only.
-static func _shadow_mesh(a: Dictionary) -> ArrayMesh:
+static func _shadow_mesh(a: Dictionary, min_idx: int) -> ArrayMesh:
 	var arr := []
 	arr.resize(Mesh.ARRAY_MAX)
 	arr[Mesh.ARRAY_VERTEX] = a["P"]
@@ -189,7 +196,7 @@ static func _shadow_mesh(a: Dictionary) -> ArrayMesh:
 	var idx: PackedInt32Array = a["I"]
 	for l in im.get_surface_lod_count(0):
 		var li := im.get_surface_lod_indices(0, l)
-		if li.size() < 7500:
+		if li.size() < min_idx:
 			break
 		idx = li
 	var remap := {}

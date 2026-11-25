@@ -10,6 +10,14 @@ extends RefCounted
 ## masks) and the moon still takes its shadows: only the fire's caster mask skips it.
 const NO_FIRE_LAYER := 1 << 17                ## (not 20: the Ossuary hall's UNDER_LAYER, which the moon is told to skip)
 const FIRE_CASTERS := 0xFFFFF & ~NO_FIRE_LAYER
+## Two layers for the wanderer's two shadow proxies (character_rig.gd; both SHADOWS_ONLY, so no camera draws them): the moon
+## (and every other light) takes the ~2.5k-triangle one on layer 17, the hand lantern only the ~600-triangle one on layer 19.
+## The lantern's mask also leaves out the terrain and undergrowth, as a fire's does: its cube map was six redraws of the
+## wanderer's proxy plus the 142k-triangle ground tile (25 Nov fps pass).
+const MOON_PROXY_LAYER := 1 << 16
+const LANTERN_PROXY_LAYER := 1 << 18
+const LANTERN_CASTERS := FIRE_CASTERS & ~MOON_PROXY_LAYER
+const MOON_CASTERS := 0xFFFFF & ~LANTERN_PROXY_LAYER
 
 # [energy, range, atten] multiplied onto the authored `base` meta. Idempotent.
 const ILLUM := {
@@ -165,6 +173,7 @@ static func apply_shadows(light: Light3D) -> void:
 			# On High shadows the hand lantern casts (Luke, 25 Nov: it lights him from the side, so his body and staff must throw
 			# a shadow away from it). Its shadow map follows him and is redrawn every frame, but it reaches only 4.5 m. Low and Off: none.
 			light.shadow_enabled = shadows and Settings.shadow_quality > 1
+			light.shadow_caster_mask = LANTERN_CASTERS     # the coarse proxy and the nearby props; not the full body, ground or undergrowth
 		&"shaft":
 			# The trail is the fog cone. A shadow map on every window would re-render that cone.
 			light.shadow_enabled = false
@@ -261,6 +270,7 @@ static func _moon(moon: DirectionalLight3D) -> void:
 	# r_meadow; no seam was visible at the 7.5 m boundary under the soft (2.5 deg) moon (look_shots).
 	moon.directional_shadow_blend_splits = false
 	moon.directional_shadow_fade_start = 0.8
+	moon.shadow_caster_mask = MOON_CASTERS         # not the lantern's own coarse proxy (the moon has the finer one)
 	moon.shadow_bias = MOON_BIAS
 	moon.shadow_normal_bias = MOON_NORMAL_BIAS
 	moon.directional_shadow_max_distance = _moon_far(q)
