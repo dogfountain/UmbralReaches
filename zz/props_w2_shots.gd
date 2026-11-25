@@ -40,6 +40,14 @@ func _ready() -> void:
 		if not ResourceLoader.exists("res://art/models/props_w2/" + f):
 			push_error("W2SHOTS missing model " + f)
 			bad += 1
+	for set_name: String in ["timber", "daub", "slate", "ashlar", "iron"]:
+		var m := (load("res://core/world/props_w2/w2_models.gd") as GDScript).call("mat", "w2s_" + set_name) as ShaderMaterial
+		var tex := m.get_shader_parameter(&"albedo_tex") as Texture2D if m != null else null
+		if tex == null:
+			push_error("W2SHOTS no albedo for w2s_" + set_name)
+			bad += 1
+		elif "--parse" in args:
+			print("W2SHOTS w2s_%s albedo %s %dx%d" % [set_name, tex.resource_path.get_file(), tex.get_width(), tex.get_height()])
 	if "--parse" in args:
 		print("W2SHOTS parse %s" % ("ok" if bad == 0 else "FAILED (%d)" % bad))
 		get_tree().quit(0 if bad == 0 else 1)
@@ -90,7 +98,7 @@ func _views() -> void:
 		VIEWS.append(["way_lantern_close", Vector3(l0.x - dir.x * 2.2 + dir.z * 1.4, -99.0, l0.z - dir.z * 2.2 - dir.x * 1.4), l0 + Vector3.DOWN * 0.6, 0.0])
 	# a chest: the first in the world, closed, swinging, open
 	for c in get_tree().get_nodes_in_group("loot_chest"):
-		if String(c.get("chest_id")).begins_with("way_") and String(c.get("tier")) != "reliquary":      # a wayside chest, on open ground
+		if String(c.get("chest_id")) == "chain_span_keeper":      # the keeper's iron chest on the span's open midspan platform
 			_chest = c as Node3D
 			break
 	if _chest == null:

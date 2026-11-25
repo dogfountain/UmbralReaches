@@ -22,6 +22,7 @@ uniform float use_vcol : hint_range(0.0, 1.0) = 1.0;
 uniform float normal_k : hint_range(0.0, 2.0) = 1.0;
 uniform float metal_k : hint_range(0.0, 1.0) = 0.0;
 uniform float rough_k : hint_range(0.0, 2.0) = 1.0;
+uniform float rough_min : hint_range(0.0, 1.0) = 0.0;     // a floor under the set's roughness (a photoscan's gloss is a lit studio's, not a night's)
 uniform float porosity : hint_range(0.0, 1.0) = 0.6;     // how much the rain darkens it (stone, timber 0.6; iron, slate 0.25)
 uniform vec3 sky_fill_col : source_color = vec3(0.3, 0.32, 0.4);
 uniform float sky_fill : hint_range(0.0, 1.0) = 0.06;
@@ -40,13 +41,15 @@ void fragment() {
 	vec3 alb = texture(albedo_tex, UV).rgb * tint;
 	alb *= mix(vec3(1.0), COLOR.rgb, use_vcol);
 	vec3 orm = texture(orm_tex, UV).rgb;
-	float rough = clamp(orm.g * rough_k, 0.04, 1.0);
+	float rough = clamp(max(orm.g * rough_k, rough_min), 0.04, 1.0);
 	float metal = orm.b * metal_k;
 	float up = clamp(w_nrm.y, 0.0, 1.0);
 	// the rain: darker where it soaks in, glossy everywhere it runs, glossiest where it lies
 	float wet = wetness * (0.55 + 0.45 * up);
 	alb *= 1.0 - wet * porosity * 0.42;
-	rough = mix(rough, mix(0.32, 0.14, up), wet * 0.85);
+	// (a wet wall is darker and a little glossier, never a mirror: at 0.14 the hulls and plastered walls turned the night sky's
+	// reflection into a flat pale blue in the first in-game captures of a snowy night)
+	rough = mix(rough, max(rough * 0.6, mix(0.5, 0.3, up)), wet * 0.8);
 	// the frost: rime builds on what faces the sky and on the crests, broken by a fine mottle
 	float mott = fract(sin(dot(floor(w_pos.xz * 9.0 + w_pos.y * 3.0), vec2(12.9898, 78.233))) * 43758.5453);
 	float rime = frost * smoothstep(0.15, 0.75, up + (mott - 0.5) * 0.35) * (0.6 + 0.4 * (1.0 - orm.r));

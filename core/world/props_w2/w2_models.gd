@@ -18,11 +18,14 @@ const CLOTH := preload("res://core/world/props_w2/w2_cloth.gdshader")
 const GLOW := preload("res://core/world/props_w2/w2_glow.gdshader")
 const GLASS := preload("res://core/world/props_w2/w2_glass.gdshader")
 
-## set -> [porosity, metal_k, sky_fill, normal_k]
+## set -> [porosity, metal_k, sky_fill, normal_k, rough_min]
+## (rough_min: the photoscanned sets' gloss was a studio's: weathered planks and lime plaster read as pale glazed sheets under the
+## night sky in the first captures, so each set keeps at least a weathered surface's roughness)
 const SETS := {
-	"stone": [0.6, 0.0, 0.05, 1.0], "ashlar": [0.6, 0.0, 0.05, 1.0], "hewn": [0.6, 0.0, 0.06, 0.6], "timber": [0.65, 0.0, 0.12, 1.0],
-	"iron": [0.15, 0.35, 0.08, 0.8], "wax": [0.1, 0.0, 0.1, 0.5], "cloth": [0.8, 0.0, 0.12, 0.8], "thatch": [0.7, 0.0, 0.1, 1.0],
-	"daub": [0.7, 0.0, 0.08, 0.8], "slate": [0.3, 0.0, 0.14, 1.0],
+	"stone": [0.6, 0.0, 0.05, 1.0, 0.62], "ashlar": [0.6, 0.0, 0.05, 1.0, 0.62], "hewn": [0.6, 0.0, 0.06, 0.6, 0.6],
+	"timber": [0.65, 0.0, 0.12, 1.0, 0.7], "iron": [0.15, 0.35, 0.08, 0.8, 0.38], "wax": [0.1, 0.0, 0.1, 0.5, 0.45],
+	"cloth": [0.8, 0.0, 0.12, 0.8, 0.8], "thatch": [0.7, 0.0, 0.1, 1.0, 0.75], "daub": [0.7, 0.0, 0.08, 0.8, 0.78],
+	"slate": [0.3, 0.0, 0.14, 1.0, 0.5],
 }
 ## light kind -> [colour, energy, flicker, grain, dark glass colour]
 const GLOWS := {
@@ -64,10 +67,11 @@ static func mat(name: String) -> Material:
 			m.set_shader_parameter(&"albedo_tex", _tex(base + "albedo.png"))
 			m.set_shader_parameter(&"normal_tex", _tex(base + "normal.png"))
 			m.set_shader_parameter(&"orm_tex", _tex(base + "orm.png"))
-			var p: Array = SETS.get(rest, [0.5, 1.0 if kind == "w2b" else 0.0, 0.07, 1.0])
+			var p: Array = SETS.get(rest, [0.5, 1.0 if kind == "w2b" else 0.0, 0.07, 1.0, 0.45 if kind == "w2b" else 0.0])
 			if kind == "w2c":
 				m.set_shader_parameter(&"sky_fill", float(p[2]))
 			else:
+				m.set_shader_parameter(&"rough_min", float(p[4]))
 				m.set_shader_parameter(&"use_vcol", 0.0 if kind == "w2b" else 1.0)
 				m.set_shader_parameter(&"porosity", float(p[0]))
 				m.set_shader_parameter(&"metal_k", float(p[1]))
