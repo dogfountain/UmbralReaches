@@ -181,8 +181,10 @@ func tick(lv: Vector3, acc: Vector3, yaw_rate: float, phase: float, moving: floa
 	# --- the gait (phase-locked) ---
 	var c1 := cos(TAU * phase)
 	var arm := -cos(TAU * (phase - 0.06))                    # the arms trail the legs a little: -1 lantern arm back
-	var swing_l := deg_to_rad(7.0) * arm * gw
-	var swing_r := -deg_to_rad(6.0) * arm * gw
+	# (round 7: the clips now swing both arms, turn the shoulders and the pelvis and bob the body themselves; these are the
+	# runtime's smaller share on top, faded with the walk)
+	var swing_l := deg_to_rad(3.0) * arm * gw
+	var swing_r := -deg_to_rad(3.0) * arm * gw
 	if _ua[0] >= 0 and absf(swing_l) > 0.0001:
 		mx.rotate_global(_ua[0], _rq(Vector3.RIGHT, swing_l))
 		mx.rotate_global(_la[0], _rq(Vector3.RIGHT, absf(swing_l) * 0.25 + maxf(swing_l, 0.0) * 0.5))    # the elbow pumps forward
@@ -190,8 +192,8 @@ func tick(lv: Vector3, acc: Vector3, yaw_rate: float, phase: float, moving: floa
 		mx.rotate_global(_ua[1], _rq(Vector3.RIGHT, swing_r))
 		mx.rotate_global(_la[1], _rq(Vector3.RIGHT, maxf(swing_r, 0.0) * 0.4))
 	# shoulders turn against the pelvis (the staff shoulder comes forward with its arm), the pelvis a touch more with them
-	var tw := deg_to_rad(5.0) * cos(TAU * (phase - 0.03)) * gw
-	var pt := -deg_to_rad(2.5) * c1 * gw
+	var tw := deg_to_rad(2.0) * cos(TAU * (phase - 0.08)) * gw
+	var pt := -deg_to_rad(1.0) * c1 * gw
 	if absf(tw) > 0.0001:
 		mx.rotate_global(_spine, _rq(Vector3.UP, tw * 0.25))
 		mx.rotate_global(_chest, _rq(Vector3.UP, tw * 0.4))
@@ -205,16 +207,22 @@ func tick(lv: Vector3, acc: Vector3, yaw_rate: float, phase: float, moving: floa
 	var sroll := deg_to_rad(1.4) * sin(TAU * (phase - 0.08)) * gw
 	mx.rotate_global(_uchest, _rq(Vector3.BACK, sroll))
 	# the pelvis bob: lowest just after each foot lands, highest at mid-stance (LegIK shifts the hips, planted feet stay)
-	bob = 0.007 * -cos(TAU * 2.0 * (phase - 0.06)) * _gait * _walk * smoothstep(0.4, 1.4, speed)
+	bob = 0.003 * -cos(TAU * 2.0 * (phase - 0.06)) * _gait * _walk * smoothstep(0.4, 1.4, speed)
 	# the head: its gaze held level and a little ahead (the chest's turn and roll taken back out), a small nod after each
 	# step, and a lead into the turn
 	var nod := deg_to_rad(1.6) * sin(TAU * 2.0 * (phase - 0.14)) * g
-	var tl := _crit(_turn_look, _turn_look_v, clampf(yaw_rate * 0.16, -0.38, 0.38) * smoothstep(0.1, 0.8, speed + absf(yaw_rate) * 0.3), 6.0, dt)
+	var tl := _crit(_turn_look, _turn_look_v, clampf(yaw_rate * 0.2, -0.48, 0.48) * smoothstep(0.1, 0.8, speed + absf(yaw_rate) * 0.3), 6.0, dt)
 	_turn_look = tl.x
 	_turn_look_v = tl.y
+	# round 7: the trunk leads the turn under the head (eyes, then shoulders, then the hips the Player turns), a smaller
+	# share of the same lead down the spine
+	if absf(_turn_look) > 0.002:
+		mx.rotate_global(_spine, _rq(Vector3.UP, _turn_look * 0.1))
+		mx.rotate_global(_chest, _rq(Vector3.UP, _turn_look * 0.14))
+		mx.rotate_global(_uchest, _rq(Vector3.UP, _turn_look * 0.16))
 	var ahead := deg_to_rad(2.5) * gw                           # looks a few metres down the road
-	mx.rotate_global(_neck, _rq(Vector3.UP, -tw * 0.5 + _turn_look * 0.4) * _rq(Vector3.RIGHT, -ahead * 0.4))
-	mx.rotate_global(_head, _rq(Vector3.UP, -tw * 0.5 + _turn_look * 0.6) * _rq(Vector3.BACK, -sroll * 0.8) * _rq(Vector3.RIGHT, -ahead * 0.6 - nod))
+	mx.rotate_global(_neck, _rq(Vector3.UP, -tw * 0.5 + _turn_look * 0.3) * _rq(Vector3.RIGHT, -ahead * 0.4))
+	mx.rotate_global(_head, _rq(Vector3.UP, -tw * 0.5 + _turn_look * 0.45) * _rq(Vector3.BACK, -sroll * 0.8) * _rq(Vector3.RIGHT, -ahead * 0.6 - nod))
 
 	# --- breath ---
 	var target_rate := lerpf(0.22, 0.55, _exert) + 0.05 * moving
@@ -237,7 +245,7 @@ func tick(lv: Vector3, acc: Vector3, yaw_rate: float, phase: float, moving: floa
 	var standing := on_floor and loco > 0.5 and still_t > 0.6 and calm > 0.6
 	_still = _still + dt if standing else 0.0
 	if standing and _still > _shift_next:
-		_shift_to = (-1.0 if _shift_to > 0.0 else 1.0) * _rng.randf_range(0.014, 0.026)
+		_shift_to = (-1.0 if _shift_to > 0.0 else 1.0) * _rng.randf_range(0.018, 0.032)
 		_shift_next = _still + _rng.randf_range(4.5, 10.0)
 	if not standing:
 		_shift_to = 0.0
@@ -249,7 +257,7 @@ func tick(lv: Vector3, acc: Vector3, yaw_rate: float, phase: float, moving: floa
 		var hp: Vector3 = mx.pos[_hips]
 		hp.x -= _shift                                       # (the skeleton's x is the rig's -x)
 		mx.pos[_hips] = hp
-		var rl := _shift / 0.026 * deg_to_rad(3.2)             # the free hip drops, the chest rights it, the head stays level
+		var rl := _shift / 0.026 * deg_to_rad(4.0)             # the free hip drops, the chest rights it, the head stays level
 		mx.rotate_global(_hips, _rq(Vector3.BACK, rl))
 		for i in 2:
 			mx.rotate_global(_thigh[i], _rq(Vector3.BACK, -rl))
@@ -288,13 +296,15 @@ func tick(lv: Vector3, acc: Vector3, yaw_rate: float, phase: float, moving: floa
 	if ab.length() > 60.0:
 		ab = ab.normalized() * 60.0
 	_acc_f = _acc_f.lerp(ab, 1.0 - exp(-22.0 * dt))
-	var want := Vector2(clampf(-_acc_f.x * 0.0055, -0.14, 0.14), clampf(-_acc_f.y * 0.0065, -0.17, 0.17)) * (0.4 + 0.6 * _free)
-	var ix := spring_z(_in.x, _in_v.x, want.x, 7.5, 0.38, dt)
-	var iy := spring_z(_in.y, _in_v.y, want.y, 7.5, 0.38, dt)
+	# (round 7: a fuller, slower swing: a stop tips him on by ~10 degrees and he rocks back past upright before settling)
+	var want := Vector2(clampf(-_acc_f.x * 0.0065, -0.17, 0.17), clampf(-_acc_f.y * 0.0085, -0.22, 0.22)) * (0.4 + 0.6 * _free)
+	var ix := spring_z(_in.x, _in_v.x, want.x, 6.5, 0.32, dt)
+	var iy := spring_z(_in.y, _in_v.y, want.y, 6.5, 0.32, dt)
 	_in = Vector2(ix.x, iy.x)
 	_in_v = Vector2(ix.y, iy.y)
 	if _in.length_squared() > 0.000001:
 		var iq := _rq(Vector3.RIGHT, _in.y) * _rq(Vector3.BACK, -_in.x)      # tips toward where inertia carries him
+		mx.rotate_global(_spine, Quaternion.IDENTITY.slerp(iq, 0.2))
 		mx.rotate_global(_chest, Quaternion.IDENTITY.slerp(iq, 0.35))
 		mx.rotate_global(_uchest, Quaternion.IDENTITY.slerp(iq, 0.45))
 		mx.rotate_global(_head, Quaternion.IDENTITY.slerp(iq, 0.35))
@@ -323,7 +333,7 @@ func tick(lv: Vector3, acc: Vector3, yaw_rate: float, phase: float, moving: floa
 	if _staff >= 0:
 		# a walking staff is carried upright: the fist swings it fore and aft, the staff turns back most of the arm's swing
 		# in the fist, and its orb trails the hand (back / right: the staff's up toward +z / +x)
-		var keep := -(swing_r * 0.65)
+		var keep := -(swing_r * 0.3)
 		mx.rotate_global(_staff, _rq(Vector3.RIGHT, _st.y + keep) * _rq(Vector3.BACK, -_st.x))
 
 	# --- weather ---

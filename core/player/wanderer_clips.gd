@@ -216,6 +216,7 @@ func setup(r: Variant) -> bool:
 		look.setup(model)
 	skel = found[0] as Skeleton3D
 	mx = Mixer.new()
+	mx.cubic = true                                     # his clips: speed continuous through the 30 fps keys
 	mx.setup(skel)
 	_skel_in_rig = rig.global_transform.affine_inverse() * skel.global_transform if rig.is_inside_tree() else Transform3D(Basis(Vector3.UP, MODEL_YAW), Vector3.ZERO) * skel.transform
 	var hb := skel.find_bone("Hips")

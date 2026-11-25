@@ -25,6 +25,11 @@ var count := 0
 ## The skeleton's motion scale: a humanoid import (BoneMap, normalised position tracks) stores the Hips' track divided by
 ## the library's pelvis height and sets this to the model's; AnimationPlayer multiplies it back in, so does the mixer.
 var motion_scale := 1.0
+## Sample the clips' rotation and position tracks with cubic interpolation (set before the first blend). A glb's tracks
+## come in linear: keys 33 ms apart drawn on 60-144 Hz ticks turn each bone's speed in a corner at every key (a faint
+## stepping in a slow sway); cubic keeps the speed continuous through the keys. Sets the tracks on the Animation itself
+## (shared by every mixer that plays it: one model's clips only).
+var cubic := false
 var index := {}                           ## bone name -> index
 var parent := PackedInt32Array()
 var rest_rot: Array[Quaternion] = []
@@ -156,6 +161,8 @@ func _bind(a: Animation) -> Bind:
 		var bi: int = index.get(path.substr(path.rfind(":") + 1), -1)
 		if bi < 0:
 			continue
+		if cubic and a.track_get_key_count(t) > 2:
+			a.track_set_interpolation_type(t, Animation.INTERPOLATION_CUBIC)
 		if ty == Animation.TYPE_ROTATION_3D:
 			b.rot[bi] = t
 		else:
