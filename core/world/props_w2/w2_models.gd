@@ -105,9 +105,9 @@ static func dress_mesh(mi: MeshInstance3D) -> bool:
 	var mesh := mi.mesh
 	if mesh == null:
 		return false
-	# the mesh itself carries the dressed materials too: the wonders' batching (wonders/r39/kit_batches.gd) rebuilds a model's
-	# pieces from mesh.surface_get_material(0) and drops the node's overrides (the Salt Ship and the Chain Span drew in the
-	# glTF's plain white placeholders in the first in-game captures)
+	# the mesh itself carries the dressed materials too: mesh_chunks.gd's cached chunks of a big piece take the SOURCE mesh's
+	# materials, not the node's overrides (the Salt Ship and the Chain Span drew in the glTF's plain white placeholders from
+	# the second run on)
 	dressed(mesh)
 	for s in mesh.get_surface_count():
 		var src := mesh.surface_get_material(s)
