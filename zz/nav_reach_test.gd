@@ -64,6 +64,10 @@ func _ready() -> void:
 			gap = Vector2(end.x - b.x, end.z - b.z).length()
 		print("NAVREACH probe %s: from %s to %s ends %s gap %.1f m, %d points, closest mesh point %s" % [pr[0], a, b, end, gap, path.size(), NavigationServer3D.map_get_closest_point(map, b)])
 		ok(gap <= REACH_M, "%s (ends %.1f m short)" % [pr[0], gap])
+	for q: Vector2 in [Vector2(-107.4, 258.6), Vector2(-107.4, 262.0), Vector2(-107.0, 265.0), Vector2(-107.4, 252.0)]:     # the Oak's door, inside it, its middle, outside
+		var pa := NavAssist.path(_snap(_pt(Vector2(0, 33))), _pt(q))
+		var pe := pa[pa.size() - 1] if pa.size() > 0 else Vector3.ZERO
+		print("NAVREACH oak probe %s: ground %s, path ends %s (%.1f m), mesh point %s" % [q, _pt(q), pe, Vector2(pe.x - q.x, pe.z - q.y).length(), NavigationServer3D.map_get_closest_point(map, _pt(q))])
 	print("NAVREACH %s" % ("PASS" if fails == 0 else "FAIL %d" % fails))
 	get_tree().quit(0 if fails == 0 else 1)
 
