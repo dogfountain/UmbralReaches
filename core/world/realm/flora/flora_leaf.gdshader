@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode cull_disabled, diffuse_lambert, world_vertex_coords;     // (lambert: burley's grazing term is per light, per pixel of every card, and shows nowhere on a leaf)
+render_mode cull_disabled, diffuse_burley, world_vertex_coords;
 #include "res://core/weather/wind.gdshaderinc"
 #include "res://core/world/realm/flora/flora_lod.gdshaderinc"
 #include "res://core/weather/surface_cover.gdshaderinc"

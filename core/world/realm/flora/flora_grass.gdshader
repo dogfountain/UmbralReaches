@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode cull_disabled, diffuse_lambert, world_vertex_coords;     // (lambert: the blades are rough 0.75, burley's grazing term shows nowhere on a tuft, and it costs per light, per pixel of every card)
+render_mode cull_disabled, diffuse_burley, world_vertex_coords;
 #include "res://core/weather/wind.gdshaderinc"
 // Ground cover of the Blender flora: grass blades (real geometry), tall grass, reeds, cattails, heather, ferns and seed heads
 // (tools/blender/flora/flora_ground.py; docs/world_aaa/flora_blender.md), on the ground atlas (art/textures/flora/flora_ground_*:
