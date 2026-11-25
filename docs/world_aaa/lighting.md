@@ -153,3 +153,15 @@ the cloud quad and the flare are drawn from load (a clear night has cloud cover 
   shader is the flora agent's (owed to them: a back-lit edge term toward `moon_dir_w`).
 - **A second fire shadow.** The nearest fire casts (PCSS, eased); a second is another dual-paraboloid render of the scene for a
   shadow the bounce and haze already sell.
+
+### Look-dev (windowed captures at High, 1600 x 900, every frame read at full size)
+
+| Round | What it showed | What changed |
+|---|---|---|
+| base (master, 24 Nov) | Hearthward, the Keg, Weirford, the Spire, Lastlight, the Waiting Field, the Thornwood, the fen, a brazier: navy everywhere, walls on the moon's far side lit to half, the fire a hot disc, no haze at all | the brief |
+| r1 / r2 (key 0.96 / fill 0.14, then fill 0.22) | moonlit and shaded faces apart; the far side of Lastlight's wall went black at 0.14 | fill 0.22 |
+| v1-v3 (fog density, albedo, emission variants) | raising density only darkened (extinction); albedo 0.6 at density 0.08 proved the froxels work (a warm milk round the brazier): the near-black albedo was why nothing scattered | albedo 0.07-0.12, emission 0.07, the haze volumes round fires |
+| v4 (moon fog 1.5, albedo bump) | the Waiting Field gained layers of moonlit air between its trees; a warm halo over the brazier | adopted |
+| v5 (moon 1.2 vs grade contrast) | the key's strength read better than more S-curve | moon 1.12, ambient 0.11, contrast 1.36 |
+| f1-f3 (NightAir, flare) | the canopy haze never rose: the realm's tree bodies are FloraBody, not TreeBody; the flare read as a cartoon star | FloraBody counted; flare cut to a third |
+| f4 (canopy haze x1 / x2 / x3.5 in the Southwood and the Thornwood, eye height toward the moon) | x1 a faint glow under the crowns; x2 the moon's light in the air with columns where the canopy opens and trunks standing dark against it; x3.5 milk | CANOPY_HAZE 0.05 / 0.068 |
