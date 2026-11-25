@@ -11,6 +11,9 @@
 GUARD_RSS_GB=${GUARD_RSS_GB:-8}
 GUARD_FREE_GB=${GUARD_FREE_GB:-2.5}
 GUARD_TOTAL_GB=${GUARD_TOTAL_GB:-12}
+GUARD_WARN_S=${GUARD_WARN_S:-10}
+warn_s=0
+GUARD_HEAVY_GB=${GUARD_HEAVY_GB:-16}   # every Blender and Godot process together (two capture windows peak ~6.2 GB each at load)
 # A slot per heavy run (Mac crash 24 Nov; load avg ~100 with ten Blenders at once): at most GUARD_SLOTS guarded runs at a time
 # across every agent; a run waits for a free slot (a slot whose owner died is reclaimed). Slots live in /tmp/umbral_guard_slots.
 GUARD_SLOTS=${GUARD_SLOTS:-4}
@@ -31,12 +34,50 @@ while [ -z "$slot" ]; do
 	fi
 done
 trap 'rm -rf $slot' EXIT
+# A capture's world load comes first: a Blender run (not a Godot one) does not start while a capture window opened in the last
+# GUARD_LOAD_S seconds (its load peaks ~6.2 GB; a bake beside it held pressure at warn and the guard killed the load, 25 Nov).
+GUARD_LOAD_S=${GUARD_LOAD_S:-300}
+# (a run started by run_capture.sh holds the window itself: it never waits on its own load; GUARD_IS_CAPTURE=1)
+case "${GUARD_IS_CAPTURE:-0}:$1" in
+	1:*|*:*godot*) ;;
+	*)
+		while [ -d /tmp/umbral_capture_lock ]; do
+			owner=$(cat /tmp/umbral_capture_lock/pid 2>/dev/null)
+			[ -z "$owner" ] && break
+			kill -0 $owner 2>/dev/null || break
+			age=$(( $(date +%s) - $(stat -f %m /tmp/umbral_capture_lock) ))
+			[ $age -ge $GUARD_LOAD_S ] && break
+			sleep 5
+		done
+		;;
+esac
+# No debug run may hang (Luke, 25 Nov). Two watchdogs: a wall-clock cap, GUARD_MAX_S (Godot 1800 s, anything else 3600 s; a
+# 20-minute soak fits; raise it on the command line only for a run known to need longer), and a stall check: when the run and
+# every process under it use no CPU at all for GUARD_IDLE_S (default 180) seconds it is deadlocked (a Godot window or a bake
+# always burns CPU), so it is killed. Either prints "GUARD killed ... (ran over N s)" or "(hung: no CPU for N s)" and exits 137.
+case "$*" in
+	*godot*) GUARD_MAX_S=${GUARD_MAX_S:-1800} ;;
+	*) GUARD_MAX_S=${GUARD_MAX_S:-3600} ;;
+esac
+GUARD_IDLE_S=${GUARD_IDLE_S:-180}
+tree() {      # the run and every process under it, at any depth
+	local q=$1
+	echo $q
+	for c in $(pgrep -P $q); do tree $c; done
+}
 "$@" &
 pid=$!
 page=$(pagesize)
+started=$(date +%s)
+last_cpu=""
+idle_since=$started
 while kill -0 $pid 2>/dev/null; do
+	procs=($(tree $pid))
+	now=$(date +%s)
+	cpu=$(ps -o time= -p ${(j:,:)procs} 2>/dev/null | tr -d ' \n')
+	if [ "$cpu" != "$last_cpu" ]; then last_cpu=$cpu; idle_since=$now; fi
 	rss_kb=0
-	for p in $pid $(pgrep -P $pid); do
+	for p in $procs; do
 		r=$(ps -o rss= -p $p 2>/dev/null | tr -d ' ')
 		[ -n "$r" ] && rss_kb=$((rss_kb + r))
 	done
@@ -47,12 +88,18 @@ while kill -0 $pid 2>/dev/null; do
 	if [ $rss_kb -gt $((GUARD_RSS_GB * 1048576)) ]; then reason="resident $((rss_kb / 1024)) MB over ${GUARD_RSS_GB} GB"; fi
 	all_kb=$(ps -axo rss=,comm= | awk 'tolower($0) ~ /blender/ {s += $1} END {print s + 0}')
 	if [ $all_kb -gt $((GUARD_TOTAL_GB * 1048576)) ]; then reason="all Blender processes $((all_kb / 1024)) MB over ${GUARD_TOTAL_GB} GB (half the RAM)"; fi
-	if [ -n "$level" ] && [ "$level" -ge 2 ]; then reason="macOS memory pressure level $level"; fi
+	heavy_kb=$(ps -axo rss=,comm= | awk 'tolower($0) ~ /blender|godot/ {s += $1} END {print s + 0}')
+	if [ $heavy_kb -gt $((GUARD_HEAVY_GB * 1048576)) ]; then reason="all Blender and Godot processes $((heavy_kb / 1024)) MB over ${GUARD_HEAVY_GB} GB"; fi
+	# pressure: critical (4) kills at once; warn (2) only when it lasts GUARD_WARN_S seconds (a world load spikes it for a moment)
+	if [ -n "$level" ] && [ "$level" -ge 4 ]; then reason="macOS memory pressure critical"; fi
+	if [ -n "$level" ] && [ "$level" -ge 2 ]; then warn_s=$((warn_s + 1)); else warn_s=0; fi
+	if [ $warn_s -ge $GUARD_WARN_S ]; then reason="macOS memory pressure warn for ${warn_s} s"; fi
 	if awk -v f=$free_gb -v g=$GUARD_FREE_GB 'BEGIN {exit !(f < g)}'; then reason="free+inactive ${free_gb} GB under ${GUARD_FREE_GB} GB"; fi
+	if [ $((now - started)) -ge $GUARD_MAX_S ]; then reason="ran over ${GUARD_MAX_S} s"; fi
+	if [ $((now - idle_since)) -ge $GUARD_IDLE_S ]; then reason="hung: no CPU for $((now - idle_since)) s"; fi
 	if [ -n "$reason" ]; then
 		echo "GUARD killed $* ($reason)" >&2
-		pkill -9 -P $pid 2>/dev/null
-		kill -9 $pid 2>/dev/null
+		kill -9 ${procs[@]} 2>/dev/null
 		wait $pid 2>/dev/null
 		exit 137
 	fi

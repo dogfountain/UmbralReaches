@@ -1,12 +1,12 @@
 #!/bin/zsh
-# Run a WINDOWED Godot capture (look-dev stills, review scenes, soaks, perf tours) under the memory guard, at most two windows at a time
+# Run a WINDOWED Godot capture (look-dev stills, review scenes, soaks, perf tours) under the memory guard, one window at a time
 # across every agent (each window takes GPU memory, and GPU memory is what wired the Mac to a halt on 24 Nov). Runs go strictly in
 # arrival order: each takes a ticket in /tmp/umbral_capture_queue and waits until its ticket is the oldest live one and the window
 # lock is free; then the command runs through tools/blender/run_guarded.sh (which also takes a heavy slot). Dead waiters' tickets
 # and a dead owner's lock are reclaimed.
 #   tools/run_capture.sh godot --path . res://zz/weather_shots.tscn -- --out=<dir> ...
 # Never run windowed Godot captures any other way.
-LOCKS=(/tmp/umbral_capture_lock /tmp/umbral_capture_lock2)      # two windows at once (24 Nov: wired memory ~5 GB with two; the crash was at 23)
+LOCKS=(/tmp/umbral_capture_lock)      # one window: two world loads at once (~6.2 GB each) plus Blender bakes held memory pressure at warn for 10 s+ (25 Nov)
 LOCK=""
 QUEUE=/tmp/umbral_capture_queue
 mkdir -p $QUEUE
@@ -29,7 +29,7 @@ while true; do
 		[ -n "$LOCK" ] && break
 	fi
 	if [ $announced -eq 0 ]; then
-		echo "CAPTURE queued ($(ls $QUEUE | wc -l | tr -d ' ') in line, two Godot windows at a time)" >&2
+		echo "CAPTURE queued ($(ls $QUEUE | wc -l | tr -d ' ') in line, one Godot window at a time)" >&2
 		announced=1
 	fi
 	sleep 3
@@ -37,4 +37,4 @@ done
 echo $$ > $LOCK/pid
 rm -f $ticket
 trap 'rm -rf $LOCK' EXIT
-GUARD_RSS_GB=${GUARD_RSS_GB:-6} "$(dirname $0)/blender/run_guarded.sh" "$@"
+GUARD_IS_CAPTURE=1 GUARD_RSS_GB=${GUARD_RSS_GB:-8} "$(dirname $0)/blender/run_guarded.sh" "$@"
