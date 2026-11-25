@@ -132,6 +132,17 @@ func _views() -> void:
 			var off := Vector3(0.7, 0.0, 0.7).normalized() * float(pair[2])
 			VIEWS.append([String(pair[1]), Vector3(c3.x + off.x, -99.0, c3.z + off.z), c3 + Vector3.UP * float(pair[3]), 0.0])
 			VIEWS.append([String(pair[1]) + "_close", Vector3(c3.x - off.x * 0.35, -99.0, c3.z + off.z * 0.35), c3 + Vector3.UP * 3.0, 0.05])
+	# what the landmarks' pieces draw with once the Realm's passes are done (nodes a pass turned into bare draws are gone)
+	for hn: String in ["SaltShip", "ChainSpan"]:
+		var hh := get_tree().root.find_child(hn, true, false)
+		if hh == null:
+			continue
+		for n in hh.find_children("*", "GeometryInstance3D", true, false):
+			var gi := n as GeometryInstance3D
+			var ov := gi.material_override
+			var mi := gi as MeshInstance3D
+			var s0: Material = mi.get_active_material(0) if mi != null and mi.mesh != null else null
+			print("W2MAT %s %s override=%s active0=%s" % [hn, gi.name, ov.resource_name if ov else "-", s0.resource_name + "/" + s0.get_class() if s0 else "-"])
 	if not only.is_empty():
 		VIEWS = VIEWS.filter(func(v: Array) -> bool: return String(v[0]) in only)
 

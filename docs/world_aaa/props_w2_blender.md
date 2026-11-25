@@ -131,5 +131,9 @@ In the game (zz/props_w2_shots.tscn through tools/run_capture.sh, the real camer
   roughness is a studio's, glossy under the night sky (and the wet gloss went to 0.14). Each set now has a roughness floor
   (`rough_min` in `w2_models.gd` SETS: timber 0.7, daub 0.78, stone 0.62, slate 0.5, iron 0.38; bakes 0.45) and a wet surface
   never drops under 0.3 (0.5 on walls).
+- The Salt Ship and the Chain Span drew pure white from the second run on: their big meshes are cut into cells by
+  `core/world/mesh_chunks.gd` split(), which caches the cut chunks and, loading them, re-applies the SOURCE MESH's surface
+  materials (the glTF's white placeholders), not the node's overrides. `dress_mesh()` now dresses the mesh itself (and sets
+  `material_override` on single-material pieces), so every pass that copies, merges or caches a piece keeps its material.
 - Not ours, seen in passing: by Weirford Bridge's west end a large flat orange "glow" quad (the code's MillGlow pane on the
   mill, OssKit `glow`) hangs at head height; the mill is the r37 model and its code pane was not part of this wave.
