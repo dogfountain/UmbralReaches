@@ -20,6 +20,7 @@ const Flora := preload("res://core/world/realm/realm_flora.gd")
 const LoreDB := preload("res://core/world/realm/lore_db.gd")
 
 const BIOMES := ["meadow", "oldforest", "fen", "ash", "heath", "crag", "ruin", "glade", "salt"]
+const LANDMARKS := ["fallmtn", "drowned_tower", "moonbridge"]
 const NEW_REGIONS := ["quarry", "holds", "foundry", "moor", "orchard", "necropolis", "mere"]
 
 var main: Node
@@ -85,11 +86,15 @@ func _terrain(x: float, z: float) -> float:
 func _bounds() -> void:
 	var b := RealmLayout.BOUNDS
 	var old := Rect2(-110.0, -150.0, 220.0, 230.0)
+	# the Realm spread 1.5x about the spawn brazier (24 Nov, RealmLayout.SPREAD): the r34 Realm (x -155..155, z -150..175) is OLD_BOUNDS
+	# now (x -232.5..232.5, z -241.5..246), and the Marches' 520 x 390 (RealmReaches.MARCH_BOUNDS, kept in the unspread frame) became
+	# the Far Reaches' 740 x 548 and then 1110 x 822: 4.5x the Marches' area
+	var r34_raw := Rect2(-155.0, -150.0, 310.0, 325.0)
 	var r34 := RealmLayout.OLD_BOUNDS
-	check("OLD_BOUNDS is the r34 Realm (x -155..155, z -150..175)", r34 == Rect2(-155.0, -150.0, 310.0, 325.0))
+	check("OLD_BOUNDS is the r34 Realm spread 1.5x (x -232.5..232.5, z -241.5..246)", r34 == Rect2(-232.5, -241.5, 465.0, 487.5))
 	var m37 := RealmReaches.MARCH_BOUNDS
-	check("BOUNDS area %.0f m2 is ~2x the Marches' %.0f (1.9..2.1)" % [b.get_area(), m37.get_area()], b.get_area() / m37.get_area() > 1.9 and b.get_area() / m37.get_area() < 2.1)
-	check("the Marches' bounds hold the r34 Realm twice over (1.9..2.1)", m37.encloses(r34) and m37.get_area() / r34.get_area() > 1.9 and m37.get_area() / r34.get_area() < 2.1)
+	check("BOUNDS area %.0f m2 is ~4.5x the Marches' %.0f (a doubled Realm, spread 1.5x: 4.4..4.6)" % [b.get_area(), m37.get_area()], b.get_area() / m37.get_area() > 4.4 and b.get_area() / m37.get_area() < 4.6)
+	check("the Marches' bounds hold the r34 Realm twice over (1.9..2.1; the r34 Realm in the unspread frame)", m37.encloses(r34_raw) and m37.get_area() / r34_raw.get_area() > 1.9 and m37.get_area() / r34_raw.get_area() < 2.1)
 	check("BOUNDS holds the r34 Realm and the r33 world", b.encloses(r34) and b.encloses(old))
 	for n: String in ["SPAWN", "PLAYER_START", "SUMMIT", "SUMMIT_DAIS", "SUMMIT_WARD"]:
 		var v: Vector3 = (load("res://core/world/realm/realm_layout.gd") as GDScript).get_script_constant_map()[n]
@@ -225,6 +230,8 @@ func _roads() -> void:
 	for r: Dictionary in RealmLayout.REGIONS:
 		if String(r.id) in ["rift", "ossuary", "summit", "crags"]:
 			continue                    # reached by the Crossing / the fen door / it is the wall
+		if String(r.id) in LANDMARKS:
+			continue                    # the signature landmarks are reached over open ground, a causeway of stones, the stream (docs/world_aaa/landmarks.md)
 		if String(r.id) == "henge":
 			# west_way ends at the stair foot; the henge's own stair climbs to the raid floor's rim
 			var head: Vector3 = ThornHenge.stair_pts[3] if ThornHenge.stair_pts.size() > 3 else Vector3.INF
@@ -279,6 +286,12 @@ func _roads() -> void:
 
 func _slot_why(rid: String, kind: String, q: Vector2) -> PackedStringArray:
 	var why := PackedStringArray()
+	if rid in LANDMARKS:
+		# a signature landmark's own slot is its place: the plunge pool, the cliff cave, the island in the lake, the arch's ring
+		# (LandmarkSites sites and shaped ground), so its water, steepness and sites are the point; only its region is checked
+		if String(RealmLayout.region_at(q.x, q.y).get("id", "")) != rid:
+			why.append("in %s" % RealmLayout.region_at(q.x, q.y).get("id", "-"))
+		return why
 	# r34 places: a slot a phase-2 place or fire now stands on (or beside: its builder moved it a few
 	# metres, its stamp cut the ground) is used, not unusable
 	if kind != "camp":
@@ -468,10 +481,12 @@ func _r37() -> void:
 			var wy := Land.water_y_at(pt.x, pt.y)
 			if wy > last_y + 0.01:
 				rose += 1
+				print("LAYOUT34   the Sorrow rises at z %.0f (x %.1f): %.2f after %.2f" % [z, pt.x, wy, last_y])
 			last_y = wy
 	check("the Sorrow holds water along its run (%d samples wet), its reaches never rise downstream (%d rises)" % [wet, rose], wet >= 30 and rose == 0)
-	var weir_a := Land.water_y_at(-206.0, 52.0)
-	var weir_b := Land.water_y_at(-212.0, 70.0)
+	# (the weir is RealmLayout.RIVER_STEPS' z 80.5 step, 0.5 m; the river's centre above and below it, after the spread)
+	var weir_a := Land.water_y_at(_river_x(66.0), 66.0)
+	var weir_b := Land.water_y_at(_river_x(96.0), 96.0)
 	check("a weir step at Weirford: the reach above (%.2f) is higher than below (%.2f)" % [weir_a, weir_b], weir_a > weir_b + 0.3)
 	# Stillwater: the lake stands at LAKE_Y over a deep basin; the Spire's bluff is ~12 m above it
 	var lc := RealmLayout.LAKE_C
@@ -507,9 +522,23 @@ func _r37() -> void:
 			if String(c.name).begins_with("Canopy_"):
 				shells += 1
 		for n in rf.find_children("Flora_oak_*_fs", "MultiMeshInstance3D", true, false):
-			if (n as GeometryInstance3D).visibility_range_fade_mode == GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF:
+			# (25 Nov, e4aabc0c: a Blender tree's LODs dissolve in their shader by lod_band, the chunk's engine range only culls it: meta
+			# fade_end; the others still fade by the engine)
+			if (n as GeometryInstance3D).visibility_range_fade_mode == GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF or (n as Node).has_meta(&"fade_end"):
 				fading += 1
 	check("forests carry canopy shells (%d) and the far trees cross-fade (%d fading far oak meshes)" % [shells, fading], shells >= 40 and fading >= 3)
+
+
+## The Sorrow's centreline x at world z (the polyline of RealmLayout.RIVER.pts; the built line is within 3 m of it).
+func _river_x(z: float) -> float:
+	var rp: Array = RealmLayout.RIVER.pts
+	var x := 0.0
+	for i in rp.size() - 1:
+		var a: Vector2 = rp[i]
+		var c: Vector2 = rp[i + 1]
+		if z >= a.y and z <= c.y:
+			x = lerpf(a.x, c.x, (z - a.y) / maxf(c.y - a.y, 0.001))
+	return x
 
 
 # --- the minimap ----------------------------------------------------------------------------------

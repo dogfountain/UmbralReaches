@@ -64,7 +64,7 @@ const SLOTS := {
 		{"kind": "fire", "at": Vector2(-465.0, -115.5), "note": "fell_track's head, under the keep's crag"},
 		{"kind": "poi", "at": Vector2(-477.0, -178.5), "note": "the Broken Keep on its crag"},
 		{"kind": "poi", "at": Vector2(-421.5, -199.5), "note": "the fell shrine under the Crowns"},
-		{"kind": "camp", "at": Vector2(-505.5, -168.0), "note": "the keep's west bailey (on its terrace)"},
+		{"kind": "camp", "at": Vector2(-506.0, -167.0), "note": "the keep's west bailey (on its terrace)"},
 		{"kind": "camp", "at": Vector2(-432.0, -163.5), "note": "the scree east of the crag"}],
 	"lanternwood": [
 		{"kind": "fire", "at": Vector2(-438.0, 4.5), "note": "beside fell_track in a lit clearing"},
@@ -106,11 +106,11 @@ const SLOTS := {
 		{"kind": "fire", "at": Vector2(483.0, 127.5), "note": "bellfall_way at the crater's west lip"},
 		{"kind": "poi", "at": Vector2(525.0, 136.5), "note": "the fallen bell in its crater"},
 		{"kind": "camp", "at": Vector2(498.0, 148.5), "note": "the crater's west lip"},
-		{"kind": "camp", "at": Vector2(501.0, 171.0), "note": "the crater's south apron (outside the bell's site, 10 m+ inside BOUNDS)"}],
+		{"kind": "camp", "at": Vector2(502.0, 168.0), "note": "the crater's south apron (outside the bell's site, 10 m+ inside BOUNDS)"}],
 	"lastlight": [
 		{"kind": "fire", "at": Vector2(477.75, 66.75), "note": "the town's yard, inside the gate (off bell_track)"},
 		{"kind": "poi", "at": Vector2(483.0, 43.5), "note": "Lastlight: the inn, the lamp tower, the watch"},
-		{"kind": "poi", "at": Vector2(534.0, 77.7), "note": "the shut East Gate at the road's end (on the curtain's line)"},
+		{"kind": "poi", "at": Vector2(535.0, 82.0), "note": "the shut East Gate at the road's end (on the curtain's line)"},
 		{"kind": "camp", "at": Vector2(402.0, 7.5), "note": "under the rift's west berm, off bell_link"}],
 	"nave": [
 		{"kind": "fire", "at": Vector2(444.0, 151.5), "note": "nave_track on the mere's north shore"},
