@@ -146,4 +146,5 @@ def build_interior(pid):
     _motion(q, pid)
     q.p.meta = {"palette": "sparse interior piece; stems named like the suites' beds", "rooms": pid}
     q.p.tracks = [t for t in q.p.tracks if t.notes]
-    return conform(q.p)
+    from compose import motion as M
+    return M.deconflict(conform(q.p))

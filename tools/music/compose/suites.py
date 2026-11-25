@@ -421,5 +421,5 @@ def build_suite(sid):
     q.p.stems["combat_lo"]["gain_db"] += s.get("combat_db", 0.0)
     clear_seam(q.p, ("bed_high", "bed_mid", "aftermath"), 6.0)
     q.p.tracks = [t for t in q.p.tracks if t.notes]
-    conform(q.p)
+    M.deconflict(conform(q.p))
     return q.p

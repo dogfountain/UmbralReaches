@@ -136,7 +136,7 @@ def build_region(rid):
     _sacred(q, s)
     _motion(q, rid)
     q.p.tracks = [t for t in q.p.tracks if t.notes]
-    conform(q.p)
+    M.deconflict(conform(q.p))
     return q.p
 
 

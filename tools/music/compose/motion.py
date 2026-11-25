@@ -165,6 +165,85 @@ def riffs(q, stem_c, stem_b, hs, vel_c=88, vel_b=90, art="stac", ost_inst="cello
     return co, bo
 
 
+MOTION_NAMES = ("bass_walk", "counter", "figure", "answer", "after_line", "rest_line", "tension_travel", "after_chords", "cello_ostinato", "bass_ostinato", "arp_",
+                "trombone_stabs", "bells_high")
+_UNPITCHED = {"taiko", "war_drum", "tom_lo", "tom_hi", "gong_deep", "anvil", "brake_drum", "rumble", "cymbal_swell", "cymbal_hit", "gong_scrape", "snare", "march_snare",
+              "field_drum", "bass_drum", "tamtam", "clock_tick", "timpani", "air", "sub", "cymbal_bow", "bell_tree"}
+
+
+def _group(stem):
+    if stem.startswith("bed_") or stem in ("aftermath", "rest"):
+        return "calm"
+    if stem.startswith("combat_"):
+        return "combat"
+    if stem in ("base", "high"):
+        return "boss"
+    return stem
+
+
+def deconflict(piece):
+    """Round 7: the lines added by this module must not grind on what is under them. Every held note of a motion track (a note of about a beat or longer: the ones
+    the ear takes as a pitch) is checked, beat by beat, against the other layers of its group that sound with it (the beds together, the combat stems together, a
+    boss's base and high): if it falls a semitone or a minor ninth from any of them it is moved to the nearest tone of the piece's mode that does not (a step or a
+    third, then a fifth, then an octave), or dropped. Aurel's deliberate wrong-mode colour is the chords' own and stays; only the accidents go."""
+    from compose.dsl import MODES, TONIC
+    from compose.cine import RANGES
+    scale = {(TONIC[piece.key] + i) % 12 for i in MODES[piece.mode]}
+    by = {}                                           # (group, beat) -> [(track name, midi)]
+
+    def put(g, tn, n0, n1, m):
+        b = int(n0) if n0 == int(n0) else int(n0) + 1
+        while b + 0.5 < n1 - 0.4:
+            by.setdefault((g, b), []).append((tn, m))
+            b += 1
+    motion = []
+    for t in piece.tracks:
+        if t.instrument in _UNPITCHED:
+            continue
+        g = _group(t.stem)
+        is_m = t.name.startswith(MOTION_NAMES)
+        for n in t.notes:
+            if n[3] < 30:
+                continue
+            m = n[2] + (12 if (n[4] or t.art).partition("+")[0] == "harm" else 0)
+            if is_m:
+                motion.append((n[0], t, n))
+            else:
+                put(g, t.name, n[0], n[0] + n[1], m)
+    motion.sort(key=lambda x: x[0])
+    drop = []
+    for n0, t, n in motion:
+        g = _group(t.stem)
+        if n[1] < 0.9:
+            continue
+        harm = 12 if (n[4] or t.art).partition("+")[0] == "harm" else 0
+        lo, hi = RANGES.get(t.instrument, (0, 127))
+        lo, hi = lo + harm, hi + harm
+
+        def ok(m):
+            b = int(n0) if n0 == int(n0) else int(n0) + 1
+            while b + 0.5 < n0 + n[1] - 0.4:
+                for tn, q in by.get((g, b), []):
+                    if tn != t.name and abs(m + harm - q) in (1, 13):
+                        return False
+                b += 1
+            return True
+        m0 = n[2]
+        if not ok(m0):
+            for d in (2, -2, 3, -3, 4, -4, 5, -5, 7, -7, 9, -9, 12, -12):
+                c = m0 + d
+                if (c + harm) % 12 in scale and lo <= c + harm <= hi and ok(c):
+                    n[2] = c
+                    break
+            else:
+                drop.append((t, n))
+                continue
+        put(g, t.name, n0, n0 + n[1], n[2] + harm)
+    for t, n in drop:
+        t.notes.remove(n)
+    return piece
+
+
 def _p(q, pat):
     """A 16-step grid cut to the bar (a 3/4 bar has 12 sixteenths)."""
     return pat[: int(q.bpb * 4)]

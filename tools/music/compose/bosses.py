@@ -194,7 +194,7 @@ def build_boss(bid):
         for m in (N(q, 0, 2), N(q, 7, 2), N(q, 12, 2), N(q, 19, 2)):
             bh.add(q.beat(a), (b - a) * bpb, m, 76, "sus+swell")
     q.p.tracks = [t for t in q.p.tracks if t.notes]
-    conform(q.p)
+    M.deconflict(conform(q.p))
     return q.p
 
 

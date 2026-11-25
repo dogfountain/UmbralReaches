@@ -258,7 +258,7 @@ def clash_report(ids):
     from compose import ALL
     combos = {"bed": ["bed_low", "bed_mid", "bed_high"], "bed+tension": ["bed_low", "bed_mid", "bed_high", "tension"],
               "bed+combat": ["bed_low", "bed_mid", "bed_high", "combat_lo", "combat_hi"], "aftermath+rest": ["aftermath", "rest", "bed_low"],
-              "combat+tension": ["combat_lo", "combat_hi", "tension"]}
+              "combat+tension": ["combat_lo", "combat_hi", "tension"], "combat": ["combat_lo", "combat_hi"]}
     for pid in ids:
         p = ALL[pid]()
         if p.role != "suite":
