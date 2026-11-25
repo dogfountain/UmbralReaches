@@ -11,6 +11,7 @@ extends Wretch
 ## No class_name (project rule): EnemySpawner.KIN and Tiers.KIND_PATHS load it by path.
 
 const Variants := preload("res://core/life/encounters/variants.gd")
+const AaaGrip := preload("res://core/enemy/aaa_grip.gd")
 const GruntModel := preload("res://core/enemy/grunt_model.gd")
 const RISE_R := 14.0
 const RISE_T := 1.15
@@ -53,7 +54,10 @@ func _build() -> void:
 	name = "Pilgrim"
 	posture({"hunch": 0.18, "crouch": 0.12, "arm_reach": 0.25, "head_jut": 0.35, "limp": 0.45, "sway": 0.25, "twitch": 0.15, "splay": 0.1})
 	if _rig:
-		_rig.scale = Vector3(0.96, 1.06, 0.96)
+		if not on_aaa_body():
+			_rig.scale = Vector3(0.96, 1.06, 0.96)
+		else:
+			AaaGrip.fit(_rig, "Right", "Prop_staff")        # the fist closed round its staff, the staff kept upright
 		_rig_y = _rig.position.y
 	_tint()
 	_dress()
@@ -63,6 +67,10 @@ func _build() -> void:
 
 func _voice_pitch() -> float:
 	return 0.9
+
+
+func _aaa_kind() -> StringName:
+	return &"pilgrim"                      # robed, hooded, candle and staff on the shared skeleton (aaa_chars/pilgrim.py)
 
 
 ## Candle-gold rim on its own copy of the Wretch's body material.

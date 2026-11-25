@@ -142,6 +142,23 @@ def build(name="UmbralHumanoid", proportions=None, collection=None):
     return obj
 
 
+def add_extra(obj, name, parent, head, tail, deform=True):
+    """Adds one bone AFTER the profile's ("Prop_<socket>", "Cloth_<name>_<n>", horns): a child of `parent`, never a
+    rename or reparent of a profile bone, so the library's retarget ignores it and the game finds it by name."""
+    bpy.context.view_layer.objects.active = obj
+    mode = obj.mode
+    bpy.ops.object.mode_set(mode="EDIT")
+    eb = obj.data.edit_bones
+    b = eb.get(name) or eb.new(name)
+    b.head, b.tail = Vector(head), Vector(tail)
+    b.roll = 0.0
+    b.parent = eb[parent]
+    b.use_connect = False
+    b.use_deform = deform
+    bpy.ops.object.mode_set(mode=mode if mode != "EDIT" else "OBJECT")
+    return name
+
+
 def check(obj):
     """Every profile bone present with its profile parent; prints and returns the problems."""
     bad = []

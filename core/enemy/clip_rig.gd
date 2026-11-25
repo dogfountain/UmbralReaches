@@ -23,6 +23,7 @@ const DwarfLook := preload("res://core/npc/dwarf_look.gd")
 const VillagerBossRig := preload("res://core/enemy/villager_boss_rig.gd")
 const AaaClips := preload("res://core/enemy/aaa_clips.gd")
 const ClothSprings := preload("res://core/anim/cloth_springs.gd")
+const SHADER_2S := preload("res://core/enemy/grunt_pbr_2s.gdshader")
 ## The glowing parts of a villager-look model (eyes, flames, the reliquary): its sRGB vertex colour, bright, unlit.
 ## No instance uniforms here: a surface's own would take other slots than the flesh overlay's on the same mesh, and the
 ## overlay then read its dissolve from a slot nobody writes (the Abbot drew as a gold ghost when it held junk).
@@ -416,9 +417,19 @@ func _dress_shared(kind: StringName) -> Array[MeshInstance3D]:
 	return shaded
 
 
+## One grunt-shader material per (glb material, kind), shared by every foe of the kind: a camp spawning and losing foes all
+## night makes no new materials (each foe's variation is its instance uniforms: pulse_phase, hit_flash, glint, dissolve).
+static var _shared_mats := {}
+
+
 func _shared_shader(sm: BaseMaterial3D, kind: StringName) -> ShaderMaterial:
+	var key := "%d:%s" % [sm.get_instance_id(), kind]
+	if _shared_mats.has(key):
+		return _shared_mats[key]
 	var m := ShaderMaterial.new()
-	m.shader = GruntModel.SHADER
+	_shared_mats[key] = m
+	# two-sided cloth (the glb's double-sided gear) keeps both faces: culled, a robe's far side showed through it
+	m.shader = SHADER_2S if sm.cull_mode == BaseMaterial3D.CULL_DISABLED else GruntModel.SHADER
 	m.set_shader_parameter("albedo_tex", sm.albedo_texture)
 	m.set_shader_parameter("normal_tex", sm.normal_texture)
 	m.set_shader_parameter("orm_tex", sm.get_texture(BaseMaterial3D.TEXTURE_ROUGHNESS))

@@ -100,3 +100,39 @@ follow-through springs on cloth and Prop_ bones, the head's look).
 3. Bosses (the Bone Abbot first), then the other humanoid enemies, then the creature plans, then the wanderer moved onto
    UmbralHumanoid (art/blender/wanderer.blend is improved, never rebuilt; CharacterRig keeps its procedural layers over
    the clips).
+
+## The hollowed and the Ossuary dead on the kit (24 Nov)
+
+Gaunt, Pilgrim, Husk, Ossuant and Bulwark are specs in tools/blender/aaa_chars/ built by tools/blender/aaa_char.py like the
+Wretch. Kit helpers added for them (tools/blender/aaa/live_kit.py, additive): `ground` (stand a tall or short macro on
+z = 0; a spec sets GROUND), `hood` (a cowl and mantle shelled from the body, optionally pushed to a loose cowl, cloth-simmed
+and torn; with no face opening it is the Bulwark's great helm), `torso_band` on `trunk_profile` (linen, belts, straps that
+follow the trunk's real outline), `planks` (door-shield, two material slots), `staff`, `skull` and `skull_disp` (a skull
+drawn from the body's own MakeHuman head; the move is straight back, not along normals), `spikes`, `join`,
+`relax_edges` (rounds a tear's staircase), `smooth_weights` (long robes), `hard_plate(keep=, smooth=)`; a spec's `extra`
+may return a move (n, 3) or a (D, V) pair. aaa_char.py hooks: GROUND, gear_binders (may add Prop_ bones with
+skeleton.add_extra), after_bind, NODE_NAMES (the Bulwark's shield exports as the node Kin_shield_hand_l on bone
+Prop_shield, its socket "shield"). Strips: `tools/foe_reel.tscn -- --kind=<kind>`.
+
+Night and finish pass (24 Nov):
+- Metal: aaa_mats' forged and iron materials carry an AAA_METAL mask node (steel ~0.9, rust in the recesses lower,
+  worn edges up to 1). The kit's bake (live_kit._bake_metal) wires it to emission for one EMIT bake and packs it into
+  the ORM's blue, which the grunt shader reads as METALLIC. Forged plate is fine peening (voronoi ~230), shallow dents,
+  bright worn edges (pointiness) and rust in the recesses, not coarse hammering.
+- Skin: live_kit.high writes the point attribute "aaa_region" on the high (knuckles, brow, neck, elbows, knees, hands).
+  The skin materials scale a pore and fine-wrinkle bump by it, break up the roughness, and add faint veins and mottling,
+  all baked into the body maps.
+- Plate structure: live_kit.rolled_edge puts a rolled rim along every open edge of a plate, with rivets set in from it.
+  The Bulwark's rims are a part of their own (no subdivision), its mace a forged flanged head with a leather grip and a
+  pommel, its boots modelled (sliced along the foot) with forged toe caps.
+- Cloth: grunt_pbr_2s draws both faces; a back face is lifted (AO eased) and thin cloth takes BACKLIGHT, so a robe's
+  inside reads as cloth.
+- Review in game light: tools/foe_reel.tscn -- --kind=<kind> --night (the Realm's Environment and Moon), run through
+  tools/run_capture.sh; --close=<bone> for a fist or a face.
+- Photoscanned detail (25 Nov): aaa_mats.PHOTO puts a CC0 ambientCG set under each kind (Fabric083 cloth, Fabric030 linen,
+  Rope001, Leather037, Metal041A/055A iron, Planks037A wood, Leather008 skin pores, Plaster001 bone). Each set is
+  box-projected in object space: its height is a bump, its colour's luminance breaks up our palette, and its roughness
+  is mixed in. The images are read from a local folder (env AAA_CC0) and never committed; only the bakes are. Without
+  the folder the procedural materials stand alone.
+- hood(vdrop=, arm_cut=) hangs a mantle longer at the front and back centre than over the arms, giving a curved hem
+  instead of a flat slab over the shoulders.

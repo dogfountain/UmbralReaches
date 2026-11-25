@@ -8,6 +8,7 @@ extends Husk
 ## No class_name (project rule): the spawner preloads it.
 
 const KinLook := preload("res://core/enemy/kin_look.gd")
+const AaaGrip := preload("res://core/enemy/aaa_grip.gd")
 const SHIELD_HP := 6.0
 const GUARD_ARC := 0.55         ## dot of facing vs. the blow's source above which the shield takes it
 
@@ -34,19 +35,50 @@ func _init() -> void:
 
 func _build() -> void:
 	name = "Bulwark"
-	attach_rig()
-	posture({"hunch": 0.22, "crouch": 0.3, "arm_reach": 0.1, "head_jut": 0.3, "limp": 0.3, "sway": 0.25, "twitch": 0.15, "splay": 0.42})
-	if _rig:
-		_rig.scale = Vector3(1.12, 0.92, 1.12)
+	# its plated body on the shared skeleton (aaa_chars/bulwark.py): the door-shield is the mesh Kin_shield_hand_l, skinned
+	# to the bone Prop_shield under the left forearm (its socket "shield")
+	var aaa := _fit_aaa(&"bulwark", {"shield": "Prop_shield"})
+	if not aaa:
+		attach_rig()
+		posture({"hunch": 0.22, "crouch": 0.3, "arm_reach": 0.1, "head_jut": 0.3, "limp": 0.3, "sway": 0.25, "twitch": 0.15, "splay": 0.42})
+		if _rig:
+			_rig.scale = Vector3(1.12, 0.92, 1.12)
 	var col := get_node_or_null("Collision") as CollisionShape3D
 	if col and col.shape is CapsuleShape3D:
 		var cap := col.shape as CapsuleShape3D
 		cap.height = CAPSULE_H * 0.92
 		cap.radius = 0.42
 		col.position.y = cap.height * 0.5
-	set_flesh(KinLook.dress(self, "bulwark"))
+	if not aaa:
+		set_flesh(KinLook.dress(self, "bulwark"))
+	else:
+		# the left fist closed on the shield's grip bar; the shield kept off the helm when a clip swings it in
+		AaaGrip.fit(_rig, "Left", "Prop_shield", {"upright": 0.0, "keep_off": "Head"})
 	if _rig:
 		_shield = _rig.find_child("Kin_shield_*", true, false) as MeshInstance3D
+
+
+## Where the shield is now: its bone's socket on the shared body (a skinned mesh's own origin is the model's feet), the
+## part itself on the procedural rig.
+func _shield_at() -> Vector3:
+	var s := _rig.socket("shield") if _rig else null
+	return s.global_position if s != null else _shield.global_position
+
+
+## The shield's transform as drawn: a skinned shield's rest geometry carried by its bone's pose (the mesh node itself
+## stays at the model's origin); the part's own transform on the procedural rig.
+func _shield_xf() -> Transform3D:
+	var sk := _shield.get_node_or_null(_shield.skeleton) as Skeleton3D
+	if sk == null or _shield.skin == null:
+		return _shield.global_transform
+	var skin := _shield.skin
+	for i in skin.get_bind_count():
+		var b := skin.get_bind_bone(i)
+		if b < 0:
+			b = sk.find_bone(skin.get_bind_name(i))
+		if b >= 0 and sk.get_bone_name(b) == "Prop_shield":
+			return sk.global_transform * sk.get_bone_global_pose(b) * skin.get_bind_pose(i)
+	return _shield.global_transform
 
 
 func has_shield() -> bool:
@@ -68,7 +100,7 @@ func _absorb(dmg: float, from: Node) -> float:
 	if fwd.normalized().dot(d.normalized()) < GUARD_ARC:
 		return dmg
 	shield_hp -= dmg * (2.0 if dmg >= 3.0 else 1.0)
-	var at := _shield.global_position
+	var at := _shield_at()
 	Sfx.play_stream(Synth.get_stream("block"), at, -3.0 + minf(dmg, 3.0), 1.0 - minf(dmg, 3.0) * 0.06)
 	Vfx.burst(at, Color(2.2, 1.2, 0.5), {"count": 14, "life": 0.3, "speed": Vector2(3.0, 7.0), "size": 0.03, "gravity": -9.0, "trail": 0.05, "dir": d.normalized(), "spread": 70.0})
 	Vfx.burst(at, Color(0.3, 0.22, 0.15), {"count": 6, "life": 0.5, "speed": Vector2(1.0, 3.0), "size": 0.05, "gravity": -9.0, "additive": false})
@@ -93,10 +125,10 @@ func _break_shield(toward: Vector3) -> void:
 	if host and is_instance_valid(_shield):
 		var drop := MeshInstance3D.new()
 		drop.mesh = _shield.mesh
-		drop.material_override = _shield.material_override
+		drop.material_override = _shield.get_active_material(0)
 		drop.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		host.add_child(drop)
-		drop.global_transform = _shield.global_transform
+		drop.global_transform = _shield_xf()
 		var land := drop.global_position - toward * 0.8 + Vector3.DOWN * 1.1
 		var tw := drop.create_tween().set_parallel(true)
 		tw.tween_property(drop, "global_position", land, 0.45).set_ease(Tween.EASE_IN)
