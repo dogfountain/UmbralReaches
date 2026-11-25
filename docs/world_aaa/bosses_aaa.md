@@ -117,21 +117,30 @@ crimson thorn-berries; a tail of four braided roots on a spring chain; the heart
 its brisket (the weak point). Its own quadruped plan: four-leg IK (a planted hoof stays planted), a lateral walk and a
 transverse gallop, the rear and crash, the rake, the curl and drink, the rooting, the bloom.
 
-## Numbers (25 Nov, from the build logs)
+## Numbers (25 Nov, read from the exported glbs)
 
-Triangles of the game mesh (LOD0; Godot's importer makes the lower LODs, and a boss's meshes hold LOD0 longer: lod_bias 4):
+Triangles of the game mesh as Godot gets it (LOD0, cloth with its thickness, legs culled under the robes; Godot's importer
+makes the lower LODs, and a boss's meshes hold LOD0 longer: lod_bias 4). The brief's LOD0 budget was 40-80k: the Abbot,
+the Anchoress and the Crown are over it by 9-16% (their cloth's two shells), the Warden and the stag inside.
 
-| boss | total | body (culled under cloth) | largest parts | atlases |
-|---|---|---|---|---|
-| the Bone Abbot | 64 976 | 19 158 | tunic 6 898, cope 6 232, robe 6 076, candles 6 058, crozier 4 326 | body 2048, gear 4096 |
-| the Anchoress | 75 135 | 18 818 | cell stones 19 660, tunic 11 960, shawl 6 210, robe 6 074, chain 4 022 | body 2048, gear 4096 |
-| the Speaking Crown | 68 771 | 9 972 | stone yoke 21 712, sleeves 11 311, plates 9 676, robe 6 128, horn 3 294 | body 2048, gear 4096 |
-| the Ascended Warden | 56 992 | 19 576 | mask 10 122, tunic 9 888, robe 8 256, hood 3 384 | body 2048, gear 4096 |
+| boss | total | body (culled under cloth) | gear | largest gear parts (single shell, build log) | atlases |
+|---|---|---|---|---|---|
+| the Bone Abbot | 92 420 | 18 408 | 74 012 | tunic 6 898, cope 6 232, robe 6 076, candles 6 058, crozier 4 326 | body 2048, gear 4096 |
+| the Anchoress | 92 278 | 18 056 | 74 222 | cell stones 19 660, tunic 11 960, shawl 6 210, robe 6 074, chain 4 022, anchor 2 086 | body 2048, gear 4096 |
+| the Speaking Crown | 87 160 | 9 520 | 77 640 | stone yoke 21 712, sleeves 11 311, plates 9 676, robe 6 128, horn 3 294 | body 2048, gear 4096 |
+| the Ascended Warden | 71 748 | 18 740 | 53 008 | mask 10 122, tunic 9 888, robe 8 256, hood 3 384 | body 2048, gear 4096 |
+| the Thornwarden | 58 352 | (one mesh) | 58 352 | hide 31 518, antlers 7 578, berries 6 240, thorns 5 106, roots 3 510 | gear 4096 |
 
 Heights (body units, the old models' kept): the Abbot 1.99 (old 1.95), the Anchoress 1.79 (1.81), the Crown 2.52 (2.25: its rig
-scale went 1.1 -> 0.98 so it stands as tall in game as before), the Warden 0.2 .. 2.54 off the ground.
-Weak points as measured from the exports: the Abbot's reliquary (0, -0.02, -0.18) from UpperChest; the Anchoress's lantern
-(-0.05, -0.07, 0.01) from Cloth_lantern_0; the Crown's throat (0, 0.19, -0.09) from Head; the Warden's sun-disc on Prop_halo.
+scale went 1.1 -> 0.98 so it stands as tall in game as before), the Warden off the ground, the Thornwarden 2.17 to the antler
+tips (old 2.04). Weak points as measured from the exports: the Abbot's reliquary (0, -0.02, -0.18) from UpperChest; the
+Anchoress's lantern (-0.046, -0.073, 0.010) from Cloth_lantern_0; the Crown's throat (0, 0.19, -0.09) from Head; the Warden's
+sun-disc on Prop_halo; the Thornwarden's heart-knot (0.001, -0.219, -0.438) from Chest (wired as (0, -0.22, -0.44)).
+
+Checked on the exports (glb_wind, glb_gap, glb_track): every gear atlas wound outward but a handful of flat islands (8 of
+262 on the Abbot, 14 of 223 on the Anchoress, 4 of 113 on the Crown, 2 of 49 on the Warden, 19 of 361 on the stag); legs
+out of the robe in pose after the cull: the Anchoress 18-42 vertices (feet at the hem), the Abbot 31-71 (feet), the
+Crown 0, the Warden 0-26; every clip starts at 0 s and closes its loop with no held frame.
 
 ### Clips, frame by frame (boss_anim.analyse; body units, 30 fps; jerk is the peak outside a blow's contact frames)
 
@@ -150,7 +159,7 @@ slide is a planted foot's speed against the gear. Multiply by the rig scale x SC
 | stagger | 1.80 | 14.0 | 542 | 3317 (Prop_crozier+tip 0.07s) | 0.000 | 0.09 |
 | howl | 2.00 | 8.5 | 107 | 2629 (Prop_crozier+tip 0.50s) | 0.000 | 0.00 |
 | death | 2.60 | 1.8 | 23 | 716 (Head 1.20s) | 0.000 | 0.10 |
-| toll | 4.80 | 7.6 | 208 | 2308 (Prop_crozier+tip 2.77s) | 0.000 | 0.07 |
+| toll | 4.80 | 7.6 | 208 | 1609 (Prop_crozier+tip 3.30s; the shaking arm 5 Hz, was 7) | 0.000 | 0.04 |
 | bone_rain | 2.00 | 1.6 | 14 | 171 (LeftHand 0.17s) | 0.000 | 0.00 |
 | grave_spikes | 2.00 | 8.3 | 129 | 1217 (Prop_crozier+tip 0.93s) | 0.000 | 0.06 |
 | sweep | 2.00 | 8.9 | 144 | 2892 (LeftHand 0.90s) | 0.000 | 0.10 |
@@ -165,7 +174,7 @@ slide is a planted foot's speed against the gear. Multiply by the rig scale x SC
 | walk | 1.70 | 2.2 | 28 | 805 (RightToes 0.23s) | 0.000 | 0.11 |
 | windup | 1.00 | 8.4 | 55 | 783 (Prop_anchor+tip 0.53s) | 0.000 | 0.07 |
 | windup_hold | 1.00 | 0.2 | 2 | 10 (Prop_anchor+tip 0.53s) | 0.000 | 0.00 |
-| strike | 1.27 | 21.7 | 605 | 26647 (Prop_anchor+tip 0.10s) | 0.000 | 0.09 |
+| strike | 1.27 | 20.8 | 385 | 6245 (Prop_anchor+tip 0.13s; was 26 647: two eased-in keys restarted the swing, now one arc) | 0.000 | 0.11 |
 | stagger | 1.80 | 4.0 | 140 | 799 (Head 0.10s) | 0.000 | 0.00 |
 | howl | 2.00 | 2.1 | 47 | 1435 (LeftHand 0.87s) | 0.000 | 0.00 |
 | death | 2.80 | 1.2 | 20 | 666 (Head 0.50s) | 0.000 | 0.12 |
@@ -211,3 +220,53 @@ slide is a planted foot's speed against the gear. Multiply by the rig scale x SC
 | call | 2.60 | 1.8 | 9 | 100 (LeftHand 1.97s) | 0.000 | 0.00 |
 | judgement | 2.23 | 13.1 | 371 | 3359 (RightHand 1.07s) | 0.000 | 0.00 |
 | ascend | 2.60 | 2.9 | 39 | 1193 (LeftHand 1.37s) | 0.000 | 0.00 |
+
+#### thornwarden (quad_rig.analyse: the hooves' slide is against the gait's ground speed)
+
+| clip | s | vmax m/s | amax m/s² | jerk m/s³ (where) | seam m | slide m/s |
+|---|---|---|---|---|---|---|
+| idle | 6.40 | 0.2 | 4 | 5 (Head 3.80s) | 0.002 | 0.00 |
+| walk | 1.10 | 2.4 | 82 | 4083 (LFHoof 0.43s) | 0.000 | 0.30 |
+| run | 0.67 | 2.5 | 81 | 3775 (LFHoof 0.57s) | 0.000 | 0.07 |
+| windup | 0.70 | 1.3 | 15 | 249 (Head 0.37s) | 0.000 | 0.25 |
+| windup_hold | 1.00 | 0.1 | 1 | 12 (Head 0.73s) | 0.000 | 0.00 |
+| strike | 1.10 | 5.1 | 128 | 4636 (Head 0.10s) | 0.000 | 0.32 |
+| air | 1.00 | 0.1 | 4 | 15 (Jaw 0.07s) | 0.000 | 0.00 |
+| land | 0.70 | 8.9 | 299 | 2487 (LHHoof 0.23s) | 0.000 | 0.17 |
+| stagger | 1.60 | 5.9 | 216 | 1183 (Jaw 0.10s) | 0.000 | 0.10 |
+| howl | 2.00 | 1.4 | 28 | 878 (Jaw 0.87s) | 0.000 | 0.00 |
+| death | 2.60 | 1.9 | 48 | 1466 (LFHoof 1.60s) | 0.000 | 0.25 |
+| thornstorm | 4.33 | 11.4 | 272 | 2998 (LHHoof 3.03s) | 0.000 | 0.24 |
+| snare | 1.80 | 2.1 | 24 | 261 (Head 0.60s) | 0.000 | 0.28 |
+| mend | 3.70 | 2.1 | 10 | 78 (Head 0.70s) | 0.000 | 0.20 |
+| rooting | 2.60 | 1.6 | 33 | 978 (Head 1.37s) | 0.000 | 0.00 |
+| rooted_hold | 4.00 | 0.2 | 11 | 2 (Jaw 0.07s) | 0.000 | 0.00 |
+| bloom | 2.60 | 1.5 | 62 | 2230 (Head 0.90s) | 0.000 | 0.08 |
+
+## Review (25 Nov)
+
+Blender night turntables, close-ups and key poses of the baked game meshes (CPU Cycles) were inspected for all five;
+Godot night-studio captures (zz/boss_aaa_shots, one window through tools/run_capture.sh) for the Abbot and the
+Anchoress before the fixes above, the Anchoress again after the winding/AO/palette pass. What they showed and what came of it:
+
+- Pale, speckled robes in Godot (dark in Blender): hem dirt baked at 0.15-0.2 linear over 0.03-0.1 wool, and the gear AO
+  near black (the inward winding). Fixed: earth-dark hems, darker wool, gear wound outward and rebaked.
+- A leg through the robe's front in every idle (springs on or off): legs culled under the robes at export.
+- Bell sleeves sliding off the forearms and a flared hem closing round the feet once the springs ran: a boss's robe and
+  sleeve chains stiffer and lighter (ClipRig.BOSS_DRAPE).
+- The anchor a coiled spring of empty bands: its stones were built at half size; rebuilt.
+- Stalls at every loop seam and blows a frame late: clips slid to zero.
+
+## Owed (honest)
+
+- The Anchoress's fitted tunic reads as a bare body (the body's surface lifted: breasts, no folds); it wants a loose
+  draped tunic from the cloth sim. Her cell stones are plain bevelled boxes, and her blindfold reads as a lit visor.
+- The Abbot's cope is shot with holes (tear holes 0.4; the spec now says 0.1, the reliquary panes and candle budget are
+  changed too, all unbuilt: cloth_b -> hood -> hard -> rig -> game -> bakes from the scratch backups).
+- Faces and hands read mannequin-smooth at close range on the humanoids; the body bake carries the high's broad shapes,
+  not pores and tendons.
+- The Thornwarden reads as an ember-cracked lava stag more than a bark one: the plate cracks are regular and bright (1.5
+  in game now), moss is sparse, the roots are ribbed bands. Its walk still slides 0.3 m/s (a hoof 7 cm out of reach at
+  full stride) and its rear lifts the hind hooves 0.43 m (out of reach while rearing).
+- Godot captures of the Crown, the Warden and the Thornwarden in the night studio and the arena intros
+  (zz/boss_intro_shots) were queued behind the shared one-window capture queue.
