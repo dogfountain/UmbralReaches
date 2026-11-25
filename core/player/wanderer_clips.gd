@@ -179,6 +179,7 @@ var motion := WMotion.new()                 ## the life layers over the clips (g
 var _b_hand_r := -1
 var _vw_prev := Vector3.ZERO                ## world velocity last tick, and the world acceleration (filtered) the cloth feels
 var _aw_f := Vector3.ZERO
+var _b_lglass := PackedInt32Array([-1, -1])   ## the lantern's swinging chain (bail, foot): its light rides the glass between them
 
 
 ## True when the wanderer's model and its clip library are in the project.
@@ -226,6 +227,9 @@ func setup(r: Variant) -> bool:
 	# integrate per call, so one long frame (a load, a hitch) flung the lantern and the hem and they rang for half a second
 	skel.modifier_callback_mode_process = Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL
 	motion.setup(mx, clips)
+	_b_lglass = PackedInt32Array([skel.find_bone("Cloth_lantern_0_0"), skel.find_bone("Cloth_lantern_0_1")])
+	if rig._lantern_light != null and _b_lglass[0] >= 0 and _b_lglass[1] >= 0:
+		rig._lantern_light.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF    # placed each drawn frame
 	_b_hand_r = mx.bone("RightHand")
 	active = true
 	if rig._skel != null:
@@ -477,8 +481,10 @@ func tick(vel: Vector3, on_floor: bool, dt: float) -> void:
 		_:
 			_loco(lv, speed, dyaw, dt)
 	_overlays(speed, dt)
-	_ov[5] = rig.ride
-	WandererGear.seat(mx, clips, rig, _t)
+	# the seat eased in and out (a mount or dismount that sets ride at once snapped him out of the saddle in a frame)
+	var rw := float(rig.ride)
+	_ov[5] = lerpf(_ov[5], rw, 1.0 - exp(-10.0 * dt)) if absf(rw - _ov[5]) > 0.002 else rw
+	WandererGear.seat(mx, clips, rig, _t, _ov[5])
 	_acts(speed, on_floor, dt)
 	_upper(speed, dt)
 	_hold(dt)
@@ -507,6 +513,11 @@ func frame() -> void:
 		ik.interp = live        # the foot IK's tick numbers (locks, ground) drawn at the same point as the pose: a hold
 		                        # drawn a tick behind the pose it corrects slid the foot by a tick of the clip's motion
 	skel.advance(clampf(rig.get_process_delta_time(), 0.0, MOD_DT_MAX))
+	# the lantern's light swings with its glass (the spring chain under the bail), not with the hand: the light on the robe
+	# and the ground moves as the lantern does
+	if _b_lglass[0] >= 0 and _b_lglass[1] >= 0 and _prop_lantern >= 0 and rig._lantern_light != null:
+		var g := skel.get_bone_global_pose(_b_lglass[0]).origin.lerp(skel.get_bone_global_pose(_b_lglass[1]).origin, 0.6)
+		rig._lantern_light.position = skel.get_bone_global_pose(_prop_lantern).affine_inverse() * g
 
 
 # --- base states --------------------------------------------------------------------------------------------------------
@@ -1041,6 +1052,7 @@ func _ik_tick(on_floor: bool, dt: float) -> void:
 			_hipj[j] = _bone_xf(_b_thigh[j]).origin
 		_locks.update(_balls, rig.global_transform, skel.global_basis, _hips_k, on and not _dead, dt, _ankles, _hipj)
 		ik.set_lock(_locks.sk)
+		ik.set_hold(_b_toes, _locks.at, _locks.on)        # held balls put exactly on their points in every drawn frame
 
 
 # --- the rig's tick -------------------------------------------------------------------------------------------------------

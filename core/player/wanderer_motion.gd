@@ -217,12 +217,12 @@ func tick(lv: Vector3, acc: Vector3, yaw_rate: float, phase: float, moving: floa
 		_brate = target_rate * _rng.randf_range(0.88, 1.12)     # each breath a little different
 	var inhale := _bph / 0.42 if _bph < 0.42 else 1.0 - (_bph - 0.42) / 0.58     # in quicker than out
 	var bw := smoothstep(0.0, 1.0, inhale) * lerpf(1.0, 1.9, _exert) * lerpf(1.0, 0.75, _gait)
-	var lift := deg_to_rad(1.5) * bw
+	var lift := deg_to_rad(2.4) * bw
 	mx.rotate_global(_chest, _rq(Vector3.RIGHT, lift * 0.35))
 	mx.rotate_global(_uchest, _rq(Vector3.RIGHT, lift * 0.5))
 	mx.rotate_global(_neck, _rq(Vector3.RIGHT, -lift * 0.6))     # the gaze stays where it was
 	if _sh[0] >= 0:
-		var sh := deg_to_rad(1.8) * bw
+		var sh := deg_to_rad(3.0) * bw
 		mx.rotate_global(_sh[0], _rq(Vector3.BACK, -sh))
 		mx.rotate_global(_sh[1], _rq(Vector3.BACK, sh))
 
@@ -230,7 +230,7 @@ func tick(lv: Vector3, acc: Vector3, yaw_rate: float, phase: float, moving: floa
 	var standing := on_floor and loco > 0.5 and still_t > 0.6 and calm > 0.6
 	_still = _still + dt if standing else 0.0
 	if standing and _still > _shift_next:
-		_shift_to = (-1.0 if _shift_to > 0.0 else 1.0) * _rng.randf_range(0.009, 0.017)
+		_shift_to = (-1.0 if _shift_to > 0.0 else 1.0) * _rng.randf_range(0.014, 0.026)
 		_shift_next = _still + _rng.randf_range(4.5, 10.0)
 	if not standing:
 		_shift_to = 0.0
@@ -242,12 +242,20 @@ func tick(lv: Vector3, acc: Vector3, yaw_rate: float, phase: float, moving: floa
 		var hp: Vector3 = mx.pos[_hips]
 		hp.x -= _shift                                       # (the skeleton's x is the rig's -x)
 		mx.pos[_hips] = hp
-		var rl := _shift / 0.017 * deg_to_rad(2.2)             # the free hip drops, the chest rights it, the head stays level
+		var rl := _shift / 0.026 * deg_to_rad(3.2)             # the free hip drops, the chest rights it, the head stays level
 		mx.rotate_global(_hips, _rq(Vector3.BACK, rl))
 		for i in 2:
 			mx.rotate_global(_thigh[i], _rq(Vector3.BACK, -rl))
 		mx.rotate_global(_spine, _rq(Vector3.BACK, -rl * 0.7))
 		mx.rotate_global(_chest, _rq(Vector3.BACK, -rl * 0.4))
+	# standing never holds a frozen frame: a slow postural sway of the trunk (two incommensurate rates, under a degree)
+	var calm_k := (1.0 - _gait) * calm
+	if calm_k > 0.01:
+		var sp := deg_to_rad(0.9) * sin(_t * 0.41 + 0.3) * sin(_t * 0.173 + 1.9) * calm_k
+		var sr := deg_to_rad(0.8) * sin(_t * 0.29 + 2.2) * sin(_t * 0.131) * calm_k
+		var pq := _rq(Vector3.RIGHT, sp) * _rq(Vector3.BACK, sr)
+		mx.rotate_global(_spine, pq)
+		mx.rotate_global(_neck, pq.inverse())
 	var can_glance := not look_busy and _free > 0.7 and on_floor
 	if _gl_hold >= 0.0:
 		_gl_hold -= dt
