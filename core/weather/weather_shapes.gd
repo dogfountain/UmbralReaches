@@ -33,6 +33,7 @@ var _bounce: GPUParticles3D
 var _splash: GPUParticles3D
 var _funnel: Array[MeshInstance3D] = []
 var _funnel_mats: Array[ShaderMaterial] = []
+var _funnel_sent: Array[Dictionary] = []      ## per funnel material: the last value of each parameter sent (only a change is a call)
 var _funnel_debris: GPUParticles3D
 var _funnel_k := 0.0
 var _funnel_at := Vector2.ZERO
@@ -147,6 +148,7 @@ func _build_funnel() -> void:
 		add_child(mi)
 		_funnel.append(mi)
 		_funnel_mats.append(m)
+		_funnel_sent.append({})
 	# the wreckage whirling round the foot: boards, branches, sods, flung out and drawn in
 	var g := GPUParticles3D.new()
 	g.name = "FunnelDebris"
@@ -314,25 +316,35 @@ func _funnel_step(cam: Camera3D, delta: float) -> void:
 	var wd := WxState.dir
 	var n := _funnel.size() - 1
 	var fl := WxState.flash
+	var amb := Vector3(_air_light.r, _air_light.g, _air_light.b)
 	for i in _funnel.size():
 		var mi := _funnel[i]
 		if not mi.visible:
 			mi.visible = true
 		var m := _funnel_mats[i]
+		var sent := _funnel_sent[i]
 		if i == n:
 			mi.global_transform = Transform3D(Basis.IDENTITY.scaled(Vector3(30.0, 26.0, 30.0) * k), foot + Vector3(0, 13.0 * k, 0))
-			m.set_shader_parameter("alpha", 0.9 * _funnel_k)
+			_send(m, sent, &"alpha", 0.9 * _funnel_k)
 		else:
 			var s := 1.0 - 0.1 * float(i)
 			var h := 250.0 * (1.0 - 0.04 * float(i))
 			mi.global_transform = Transform3D(Basis.IDENTITY.scaled(Vector3(75.0 * s, h, 75.0 * s) * k), foot + Vector3(0, h * 0.5 * k, 0))
-			m.set_shader_parameter("alpha", (0.9 - 0.14 * float(i)) * _funnel_k)
-			m.set_shader_parameter("bend", 0.35 + 0.15 * WxState.strength)
-			m.set_shader_parameter("lean_dir", wd)
-		m.set_shader_parameter("clock", _clock)
-		m.set_shader_parameter("flash", fl)
-		m.set_shader_parameter("amb", Vector3(_air_light.r, _air_light.g, _air_light.b))
+			_send(m, sent, &"alpha", (0.9 - 0.14 * float(i)) * _funnel_k)
+			_send(m, sent, &"bend", 0.35 + 0.15 * WxState.strength)
+			_send(m, sent, &"lean_dir", wd)
+		m.set_shader_parameter(&"clock", _clock)
+		_send(m, sent, &"flash", fl)
+		_send(m, sent, &"amb", amb)
 	_funnel_debris.global_transform = Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * k), foot + Vector3(0, 1.0, 0))
+
+
+## A shader parameter, sent only when it changed (the funnel's layers hold most of theirs for minutes).
+static func _send(m: ShaderMaterial, sent: Dictionary, key: StringName, v: Variant) -> void:
+	if sent.get(key) == v:
+		return
+	sent[key] = v
+	m.set_shader_parameter(key, v)
 
 
 # --- the wisps ----------------------------------------------------------------------------------------------------------
