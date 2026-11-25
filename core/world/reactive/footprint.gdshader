@@ -158,8 +158,8 @@ void fragment() {
 			a = 0.95 * fill;
 			float deep = smoothstep(0.1, 0.6, snow);        // (a dusting of hail takes a shallow print, a fall a deep one)
 			rim_a = (0.3 + 0.6 * deep) * fill;
-			m = smoothstep(0.12, 0.45, m);
-		} else if (water > 0.6) {
+			m = smoothstep(0.05, 0.55, m);
+		} else if (water > 0.88) {
 			a = 0.0;                           // a puddle: the step is a splash and a ring, not a print
 			depth = 0.0;
 		} else if (ash > 0.3) {
@@ -171,7 +171,7 @@ void fragment() {
 			emis = vec3(1.0, 0.32, 0.06) * smoothstep(0.35, 0.8, m) * smoothstep(0.03, 0.4, heat) * (0.75 + 0.25 * sin(TIME * 3.0 + v_c.w * 20.0)) * 1.8;
 			m = smoothstep(0.1, 0.55, m);
 			rim_col = vec3(0.5, 0.49, 0.5);
-			rim_a = 0.7 * fill;
+			rim_a = 1.0 * fill;
 			depth = 1.0;
 			rim_h = 0.7;
 		} else if (water > 0.28) {
@@ -205,10 +205,11 @@ void fragment() {
 	// the heaped ring outside the press (in the quad's margin, where the sole's mask is zero)
 	float ring = 0.0;
 	if (rim_a > 0.0) {
-		float mm = sole(p * 0.86, shape);
-		ring = smoothstep(0.0, 0.3, mm) * (1.0 - smoothstep(0.3, 0.75, m)) * rim_a;
+		float mm = sole(p * 0.9, shape);
+		float heap_w = 0.3 + 0.7 * smoothstep(-0.2, 0.9, p.y);          // (the foot pushes snow, mud and ash out at the toe and the sides, little at the heel)
+		ring = smoothstep(0.0, 0.7, mm) * (1.0 - smoothstep(0.15, 0.6, m)) * rim_a * 0.3 * heap_w;
 		float mix_k = clamp(ring / max(ring + m * a, 0.001), 0.0, 1.0);
-		col = mix(col, rim_col, mix_k * (1.0 - core_m * 0.8));
+		col = mix(col, rim_col * 0.8, mix_k * (1.0 - core_m * 0.8));
 	}
 	ALBEDO = col;
 	ROUGHNESS = rough;

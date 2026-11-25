@@ -444,7 +444,7 @@ func _sheets(dt: float, cp: Vector3, fwd: Vector3) -> void:
 	if _sheet_t > 0.0 or float(_sheet.t) >= 0.0:
 		return
 	_sheet_t = rng.randf_range(1.2, 5.5) / env
-	var a := atan2(fwd.z, fwd.x) + (rng.randf_range(-1.0, 1.0) if rng.randf() < 0.7 else rng.randf() * TAU)
+	var a := atan2(fwd.z, fwd.x) + (rng.randf_range(-0.7, 0.7) if rng.randf() < 0.8 else rng.randf() * TAU)
 	var el := rng.randf_range(0.18, 0.7)
 	_sheet = {"t": 0.0, "gain": rng.randf_range(0.12, 0.38) * env * Access.flash(), "dir": Vector3(cos(a) * cos(el), sin(el), sin(a) * cos(el)), "len": rng.randf_range(0.35, 0.9)}
 	# a far roll some seconds later
@@ -652,8 +652,8 @@ func _streaks(dt: float, cp: Vector3, fwd: Vector3) -> void:
 	var m := _free_meteor()
 	if m.is_empty():
 		return
-	var az := atan2(fwd.z, fwd.x) + (rng.randf_range(-1.0, 1.0) if rng.randf() < 0.7 else rng.randf() * TAU)
-	var el := rng.randf_range(0.3, 1.1)
+	var az := atan2(fwd.z, fwd.x) + (rng.randf_range(-0.7, 0.7) if rng.randf() < 0.8 else rng.randf() * TAU)
+	var el := rng.randf_range(0.12, 0.8)
 	var d := Vector3(cos(az) * cos(el), sin(el), sin(az) * cos(el))
 	var tangent := d.cross(Vector3.UP).normalized() * (1.0 if rng.randf() < 0.5 else -1.0)
 	var a := d * SKY_R
@@ -670,12 +670,12 @@ func _streaks(dt: float, cp: Vector3, fwd: Vector3) -> void:
 	mi.mesh = m.mesh
 	mi.global_transform = Transform3D(Basis.IDENTITY, cp)
 	var mat: ShaderMaterial = m.mat
-	mat.set_shader_parameter("tint", Vector3(0.75, 0.88, 1.6))
+	mat.set_shader_parameter("tint", Vector3(0.9, 1.0, 1.9))
 	mat.set_shader_parameter("sky", 1.0)
 	mat.set_shader_parameter("tail", rng.randf_range(0.25, 0.45))
 	m.t = 0.0
 	m.on = true
-	m.dur = rng.randf_range(0.6, 1.4)
+	m.dur = rng.randf_range(1.0, 2.0)
 	m.land = false
 	m.dist = 99999.0
 	mi.visible = true

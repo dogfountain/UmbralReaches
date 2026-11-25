@@ -182,7 +182,7 @@ func _build_wisps() -> void:
 	_wisps.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_wisps.top_level = true
 	_wisps.visible = false
-	mm.custom_aabb = AABB(Vector3(-80, -20, -80), Vector3(160, 40, 160))
+	mm.custom_aabb = AABB(Vector3(-900, -100, -900), Vector3(1800, 400, 1800))      # (the node is top_level at the origin and its instances sit at world positions: a 160 m box round the origin culled every wisp beyond it)
 	add_child(_wisps)
 	for i in n:
 		_wisp.append({"p": Vector3.ZERO, "home": Vector2.ZERO, "seed": _rng.randf(), "b": 0.0, "on_t": _rng.randf_range(-6.0, 10.0), "gy": 0.0})
@@ -323,15 +323,15 @@ func _wisps_step(cam: Camera3D, delta: float) -> void:
 	var f := -cam.global_basis.z
 	var f2 := Vector2(f.x, f.z).normalized() if Vector2(f.x, f.z).length() > 0.01 else Vector2(1, 0)
 	if _wisp_anchor == Vector2.INF or _wisp_anchor.distance_to(c2) > 90.0:
-		_wisp_anchor = c2 + f2.rotated(_rng.randf_range(-0.4, 0.4)) * 26.0
+		_wisp_anchor = c2 + f2.rotated(_rng.randf_range(-0.4, 0.4)) * 13.0
 		_wisp_head = f2
 		for i in _wisp.size():
 			var o: Dictionary = _wisp[i]
-			o.home = Vector2(_rng.randf_range(-11.0, 11.0), _rng.randf_range(-9.0, 9.0))
+			o.home = Vector2(_rng.randf_range(-6.0, 6.0), _rng.randf_range(-5.0, 5.0))
 			o.p = Vector3(_wisp_anchor.x + (o.home as Vector2).x, 0.0, _wisp_anchor.y + (o.home as Vector2).y)
 	# lead: drift on when he is close, wait when he lags
 	var gap := _wisp_anchor.distance_to(c2)
-	var pace := clampf((24.0 - gap) / 8.0, 0.0, 1.0) * 1.6
+	var pace := clampf((16.0 - gap) / 6.0, 0.0, 1.0) * 1.2
 	_wisp_head = _wisp_head.rotated(sin(_clock * 0.05) * 0.04 * delta)
 	_wisp_anchor += _wisp_head * pace * delta
 	_wisp_tick -= delta
