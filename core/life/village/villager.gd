@@ -453,7 +453,7 @@ func _process(delta: float) -> void:
 	# A follower too (the roads' travellers walk after their leader): an escort keeps by the wanderer, inside 55 m.
 	if attend == null:
 		var cam := get_viewport().get_camera_3d()
-		if cam != null and cam.global_position.distance_squared_to(global_position) > 1600.0:
+		if cam != null and cam.global_position.distance_squared_to(global_position) > 900.0:      # (40 -> 30 m, the 144 fps order, 26 Nov)
 			_far_acc += delta
 			if (Engine.get_process_frames() + get_instance_id()) % (16 if cam.global_position.distance_squared_to(global_position) > 14400.0 else 4) != 0:
 				return
