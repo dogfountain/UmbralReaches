@@ -7,10 +7,11 @@ extends RefCounted
 ## plain stone, Brother Ansel, the pilgrims' row.
 
 const LK := preload("res://core/world/realm/lore/lore_kit.gd")
-const X0 := -87.0          ## nave west (chancel arch) outer line
-const X1 := -70.2          ## nave east wall outer face (door)
-const Z0 := 47.2           ## north wall outer face
-const Z1 := 55.6           ## south wall outer face
+## (the spread moved the chapel rigidly with its ground, RealmLayout CHAPEL_C (-72, 52) -> (-108, 61.5): -36 / +9.5; the yard below moved with it)
+const X0 := -123.0         ## nave west (chancel arch) outer line
+const X1 := -106.2         ## nave east wall outer face (door)
+const Z0 := 56.7           ## north wall outer face
+const Z1 := 65.1           ## south wall outer face
 const T := 0.8
 const H := 6.4
 const KEY := "lore_ashlar"
@@ -184,7 +185,7 @@ static func build(parent: Node) -> void:
 	L.letters(ded + Vector3(0.065, 0, 0), Vector3.RIGHT, 0.7, 4)
 	L.scrap("ch_door", Vector3(X1 + 1.3, fy, zc + 2.2))
 	L.finish()
-	L.note("Chapel of the First Kindling", Vector3(-78, fy, zc))
+	L.note("Chapel of the First Kindling", Vector3(-114, fy, zc))
 	_yard(parent)
 
 
