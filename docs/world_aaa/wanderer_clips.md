@@ -753,3 +753,87 @@ degrees either side and a low back lens at 1.15 m, all at the game's distance; a
 facing the lens counted when nothing of the coat is in front of it ("back seen", split into the trailing leg and the other), and
 from the front only what shows with coat below it on screen (through the opening, not under the hem: "front peek").
 `--chains` (round 8's robe), `--robe-diag` (the grid, offsets, worst places), `--robe-freeze`, `--robe-nopush`, `--robe-flags=`.
+
+### Numbers (zz/wanderer_clips_review.tscn headless, --fixed-fps 60, --robe=2 --robe-vis=2; before = round 8's chains, --chains)
+
+Coat skirt edges past 3% and 5% of their cut (share of edge samples); coat vertices inside the body's capsules (% of vertex samples,
+deepest mm); the legs seen from behind (frames with any / frames sampled, leg samples); the front leg through the opening (% of leg
+samples above the hem, from the front lens). Clear:
+```
+segment       | edges >3% (b > a)      | edges >5% (b > a)      | inside % / max mm (b > a) | back seen frames, samples (b > a) | front peek % (b > a)
+settle        |  11.9 >   5.1          |   9.1 >   2.1          | 0.02/48 > 0.02/48        | 13/15    144 >  0/14      0     |  3.5 > 10.2
+idle          |  14.7 >   5.6          |  11.3 >   2.3          | 0.02/49 > 0.02/49        | 22/22    174 >  0/23      0     |  1.2 >  7.3
+start_walk    |  38.5 >  19.8          |  34.8 >  13.1          | 0.03/75 > 0.08/78        | 29/31  60116 > 13/30    917     |  7.9 > 12.6
+walk_run      |  48.4 >  25.8          |  44.9 >  18.8          | 0.09/81 > 0.32/78        | 30/30  77613 > 18/31   5276     | 21.1 > 14.7
+run_sprint    |  52.8 >  28.6          |  49.6 >  22.5          | 0.10/80 > 0.68/87        | 30/30 102473 > 28/30  27627     | 29.6 > 10.8
+sprint_run    |  49.6 >  26.6          |  46.1 >  19.5          | 0.10/80 > 0.41/78        | 15/15  46998 > 10/15   3795     | 18.5 > 16.8
+stop_run      |  27.3 >  12.6          |  23.4 >   7.0          | 0.02/53 > 0.04/69        | 20/23  27102 >  6/23     90     |  4.1 > 11.3
+turn_spot     |  27.3 >  11.3          |  22.8 >   6.2          | 0.02/86 > 0.02/52        | 10/21    274 >  1/21      2     |  1.6 > 11.1
+start_back    |  45.0 >  23.7          |  41.1 >  16.7          | 0.05/79 > 0.19/81        | 22/24  43360 > 12/24   2528     | 24.7 > 15.7
+pivot         |  45.8 >  27.6          |  42.0 >  20.7          | 0.07/81 > 0.37/80        | 18/24  24005 > 18/24  15121     | 34.5 > 17.5
+stop_2        |  42.1 >  21.5          |  38.2 >  14.8          | 0.04/79 > 0.29/79        |  8/18  14105 >  6/18   5122     | 10.6 > 24.1
+jump_stand    |  35.1 >  18.0          |  31.5 >  12.9          | 0.04/77 > 0.25/77        | 12/23   1112 >  6/23     28     | 45.4 > 22.9
+run_up        |  48.1 >  25.6          |  44.5 >  19.2          | 0.08/80 > 0.39/80        | 10/15  21353 >  8/15   1977     | 33.6 > 15.0
+jump_run      |  44.6 >  23.8          |  41.0 >  18.0          | 0.07/81 > 0.41/78        | 11/21  12109 > 12/21    162     | 62.3 > 19.4
+stop_4        |  33.5 >  15.1          |  29.2 >   9.1          | 0.02/54 > 0.02/53        | 14/18   6618 >  1/18      7     | 15.9 >  9.9
+drop_hard     |  38.6 >  20.3          |  35.0 >  15.6          | 0.14/89 > 0.45/77        | 23/27  19812 > 10/27     42     | 16.7 > 20.8
+cast_strike_c |  33.4 >  14.2          |  29.3 >   8.7          | 0.11/84 > 0.19/69        | 11/17  13977 >  0/17      0     | 16.9 > 15.4
+roll          |  51.0 >  24.9          |  47.0 >  18.6          | 0.19/86 > 0.74/89        | 11/18  29136 > 12/18  16287     | 47.0 > 36.3
+walk_start    |  35.0 >  16.3          |  30.8 >   9.9          | 0.01/70 > 0.02/54        |  7/15   6430 >  1/15     12     |  4.8 > 10.2
+walk          |  39.5 >  17.2          |  35.4 >  10.7          | 0.04/81 > 0.03/65        | 27/45  28633 >  8/45    454     | 11.4 > 10.0
+walk_turn     |  39.1 >  17.1          |  34.8 >  10.6          | 0.03/78 > 0.02/53        | 21/24  26316 >  7/24    269     |  5.0 >  9.3
+walk_stop     |  31.2 >  12.8          |  26.5 >   7.3          | 0.02/73 > 0.02/53        | 17/34   3630 >  2/33     29     |  1.0 > 11.4
+walk_gale     |  42.6 >  21.2          |  39.0 >  13.6          | 0.11/85 > 0.04/86        | 36/39  32113 > 11/40   6072     | 13.6 > 10.1
+walk_rain     |  39.7 >  17.9          |  35.5 >  10.8          | 0.02/73 > 0.02/76        | 27/36  44000 >  7/36    301     | 15.4 > 11.5
+stand_gale    |  38.6 >  18.1          |  34.5 >  10.7          | 0.05/80 > 0.05/62        | 31/36  33803 >  6/36    206     | 17.2 >  8.0
+```
+Whole run, clear: edges past 3% 38.7% > 19.0%, past 5% 34.8% > 12.8%; inside 0.06% > 0.19% of samples (deepest 89 mm both: the
+thighs, in a run and a sprint); seen from behind in 475 > 203 of 621 frames (675k > 86k leg samples); front peek 15.9% > 13.8%.
+Soaked (--wx=rain over idle, walk_run, walk, stop_run): past 3% 15.9%, past 5% 9.9%, seen from behind in 25 of 67 frames.
+In a head gale (--wx=gale over every segment; the air may lift a panel by at most a quarter of its weight):
+```
+segment       | edges >3% (b > a)      | edges >5% (b > a)      | inside % / max mm (b > a) | back seen frames, samples (b > a) | front peek % (b > a)
+settle        |  31.6 >  10.5          |  27.8 >   5.3          | 0.24/83 > 0.02/48        |  1/15      7 >  0/14      0     |  4.9 >  2.8
+idle          |  35.9 >  10.9          |  31.8 >   5.6          | 0.17/83 > 0.02/50        |  3/22     45 >  0/23      0     | 11.6 >  2.3
+walk_run      |  50.1 >  26.1          |  46.7 >  19.2          | 0.12/97 > 0.30/78        | 29/31  21365 > 20/30   3696     | 46.1 > 12.7
+run_sprint    |  53.1 >  27.3          |  49.9 >  22.3          | 0.13/87 > 0.72/89        | 28/30  34313 > 30/31  76333     | 45.8 > 15.0
+stop_run      |  40.8 >  19.9          |  37.0 >  11.8          | 0.13/81 > 0.03/68        |  4/23   2718 >  5/22   1116     |  9.4 >  4.8
+pivot         |  47.8 >  25.9          |  44.0 >  20.0          | 0.08/80 > 0.31/79        | 24/24 104905 > 23/25  84621     |  0.9 >  7.3
+jump_run      |  50.1 >  25.1          |  46.9 >  19.1          | 0.14/85 > 0.47/78        | 14/21  22679 > 11/21   2155     | 49.7 > 15.3
+roll          |  57.8 >  27.3          |  54.4 >  22.6          | 0.23/87 > 0.90/86        | 16/18  49187 > 18/18  72979     | 52.2 > 20.2
+walk          |  44.9 >  25.6          |  41.1 >  18.3          | 0.09/80 > 0.12/79        | 44/45  15938 > 40/45 122739     |  9.8 >  6.9
+```
+
+The 99.9th percentile of a moving segment stays at the histogram's +60% cap: the worst 1% are the fronts' edge strips past the
+opening's edge columns (extrapolated up to a cell), the hem's front corners (vertices up to 20 cm off the grid surface) and the
+grid itself where a leg asks more cloth than the cut has (grid edges 80-150% in a run, sprint, pivot, roll).
+
+Body (60 Hz, before > after): pivot worst angular acceleration 2029 > 1410 rad/s2 and pelvis 127 > 84 m/s2 (the facing cap), slip
+0 both; jumps and landings unchanged in their peaks (jump_stand 873 > 816, jump_run 743 > 713 rad/s2: the air layer adds no pop);
+walk start's hand accelerations 71 > 44 m/s2. Hood tip's largest one-frame move 5.3 > 2.4 cm (sprint), 6.3 > 2.3 cm (hard drop).
+Stability: at 30 Hz (two steps a frame) and 144 Hz the run's numbers match 60 Hz (past 3% 19.9% and 19.6%) and the cloth resets
+only at the review's scripted 4 m drop (a roll had reset it twice at 30 Hz until the teleport test used the hips' real position).
+
+Inspected (full-size frames, night lighting): side, front and back of walk, walk to run, sprint, stop, pivot, running jump, roll,
+stop from a walk; side and back of a head gale and a cross gale; walk start; standing jump. Sheets in the round's scratch folder
+(round9_sheets) with the final report.
+
+### Not met (stated plainly)
+
+- Stretch: about a fifth of the skirt's edges still pass 3% in motion (half of round 8's) and 1% pass 60% at the fronts' edges, the
+  front hem corners and where the grid tears under a leg. The ~3% bar is met standing (idle 5.6% of edges past 3%, from the GPU
+  push round the thighs) and in stops and turns only partly.
+- Inside the body: 0.19% of coat vertex samples (0.7% in a sprint and a roll), deepest ~9 cm in the thighs: the rows next to the
+  belt (pinned) under a thigh raised in a stride, and where the cloth keeps its length over a knee. Not zero.
+- The back leg: still seen from behind in a third of frames, mostly the trailing boot under the hem at a sprint, a pivot and a roll
+  (and the low back lens). Ten times fewer leg samples than round 8, not zero.
+- Cost: ~2-3 ms a step in GDScript at 60 steps a second (~5-8 ms measured while other runs loaded the Mac). A native solver is
+  the way to make it cheap.
+- The coat's mesh still carries round 8's web faces across the opening; they are cut at runtime. The garment's own front should be
+  cut in Blender (tools/blender/aaa/wanderer_clothfix.py) so the glb is clean.
+- A head gale: the back panel streams off the legs and they are seen from behind in two thirds of frames (as many frames as round
+  8, more leg samples in a walk); the air's lift is capped at a quarter of a panel's weight. A cross gale (stand_gale) streams the
+  robe sideways and keeps the back covered (6 of 36 frames).
+- Pre-existing, not from this round (same on round 8's code): interp_audit_test (charge orb, weather_shapes.gd MultiMesh), skill_test
+  (real_fx.gd get_world_3d), the static lint, and the ratchet lint's cloth_body/cloth_collide/cloth_springs calls and
+  wanderer_clips.gd's length.
