@@ -16,7 +16,7 @@ merged (on master, not yet judged in game), running (an agent owns it), sent bac
 | Moon shafts through forest canopy: visible volumetric beams and dappled moonlight from inside any wood (Luke asked directly; master's shafts do not read) | rendering and night lighting agent | running |
 | Lens flares when looking up (moon, lightning, close fires): restrained, occluded by leaves, as AAA games do (Luke) | rendering and night lighting agent | running |
 | Weather drives the lighting: every kind produces its own lighting (docs/world_aaa/weather_lighting.md: contract WxState.light, per-kind table) | weather intensity + lighting + weather-world agents | running |
-| Terrain surfaces (CC0 photoscanned layers, height blending) | terrain surfaces agent | running |
+| Terrain surfaces (CC0 photoscanned layers, height blending) | terrain surfaces agent | sent back (22 layers built, cobbles and litter read real; moonlit slopes violet, faceted land, far field flat, crags, meadow, Medium/Low and storm checks) |
 | Weather: 20+ intense kinds, frequent, impactful; trees and grass sway with it | weather intensity agent | sent back: all 23 captured at peak; most only tint the sky (no rain streaks, snow, funnel, fog, ash, swarms) |
 | Glowing particles meaningful, not cartoonish (wisps, ghost mist, starfall, embers, fireflies, ambient motes) | weather intensity agent | running |
 | Weather transforms the world: snow covers everything, ash scorches, rain floods, prints in snow, mud and puddles, every kind leaves its mark | weather-world agent | running |
@@ -26,13 +26,13 @@ merged (on master, not yet judged in game), running (an agent owns it), sent bac
 | Water vibrant and AAA | water (merged) + lead | merged; night caustics toned down by the lead; lighting agent re-judges |
 | Streaming, LOD, no pop-in | streaming (merged) | merged; perf pass after waves |
 | Living settlements, interiors, exploration | merged | merged; exploration sites off until rebuilt in Blender |
-| Wanderer: AAA model, clothes that work and react | wanderer agent | near pass (proportions, palette, face, fabric, soft cloth colliders, LODs, glow drivers pass); last polish: hood saturation under lantern, atlas repack, turntable; merges with the clips |
+| Wanderer: AAA model, clothes that work and react | wanderer agent | PASSED lead review (25 Nov); merges with the clips (branch worktree-agent-a0752145dc0ec1e19) |
 | Player and horse animation, Destiny 2 tier, butter smooth | wanderer clips agent (round 4: clips baked onto his own skeleton); horse clips | running (139 clips; gait blends, casts, jumps, death clean; transitions on the refit model still slide 2-11 m/s: the library and his skeleton differ in rest frames, so the clips are being baked onto his rig); horse queued |
 | AAA enemies (10 kinds) | two model agents | sent back (5: metal, skin, bulwark, husk, ossuant); 5 running |
 | Bosses | bosses agent | running |
 | The four creatures (crawler, leaper, burrower, mite) | creatures wave | queued |
 | Shade: something way better | shade agent | running |
-| Every code-built model to Blender (trees, grass, all of them) | flora, rocks, props-wave-2 agents | running; the rest queued (blender_conversion.md) |
+| Every code-built model to Blender (trees, grass, all of them) | flora, rocks, props-wave-2 agents | flora: 30 trees and all ground cover built and wired, code trees deleted; sent back (gale see-through crowns, grass density, motion check, captures); rocks and props running; flowers, litter, moss, mushrooms, logs, stumps, roots still code-built; the rest queued |
 | Every existing GLB to AAA (352, 329 untextured) | waves after the above | queued (triage in blender_conversion.md) |
 | Villagers and folk, wildlife (skinned jobs) | later waves | queued |
 | RAM: never overloaded; Blender may use half (12 GB) | run_guarded.sh | in force |
