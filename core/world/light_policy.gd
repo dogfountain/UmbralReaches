@@ -107,24 +107,24 @@ static func apply_fade(light: Light3D) -> void:
 			# spread into a 3-6 m blob; at 40 x 32 / 64 x 48 the haze holds to the flame, so it takes more to read as a halo
 			light.light_volumetric_fog_energy = 0.9
 		&"hero":
-			light.distance_fade_begin = 40.0
+			light.distance_fade_begin = 34.0                 # 25 Nov fps pass: 40 -> 34 (28 lights unfaded at Hearthward)
 			light.distance_fade_shadow = 22.0
 			light.distance_fade_length = 10.0
 			light.light_volumetric_fog_energy = 1.2
 		&"shaft":
 			# a cone out of a window or a door. An omni here is a glow sphere; the spot is the trail on the ground.
-			light.distance_fade_begin = 40.0
+			light.distance_fade_begin = 30.0                 # 25 Nov fps pass: 40 -> 30 (a cone, mostly seen near)
 			light.distance_fade_shadow = 0.0
-			light.distance_fade_length = 12.0
+			light.distance_fade_length = 10.0
 			light.light_volumetric_fog_energy = 0.55      # (polish, LA6: 1.05 drew a window's cone, seen edge-on, as a hard horizontal streak across the Holds' wall)
 		&"hero_fill":
-			light.distance_fade_begin = 32.0
+			light.distance_fade_begin = 26.0                 # 25 Nov fps pass: 32 -> 26
 			light.distance_fade_shadow = 12.0
 			light.distance_fade_length = 8.0
 			light.light_volumetric_fog_energy = 0.45
 		&"lamp":
 			# a kindled lamp: comfort light, short range, never a shadow
-			light.distance_fade_begin = 26.0
+			light.distance_fade_begin = 20.0                 # 25 Nov fps pass: 26 -> 20
 			light.distance_fade_shadow = 0.0
 			light.distance_fade_length = 8.0
 			light.light_volumetric_fog_energy = 0.22
