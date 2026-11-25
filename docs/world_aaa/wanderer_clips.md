@@ -592,3 +592,78 @@ Not yet Destiny-alive (owed):
   generator; they were not reviewed in video).
 - Cloth (another owner): at a sprint and on landings the hood's tip flicks up into a bulge at the crown; the leading knee
   still shows through the closed front in the run.
+
+## Round 7 (25 Nov): the body moves the robe (Luke: "The front leg phases through the robe, it doesn't push it out of the way", "The whole robe cannot clip with the body at all", "No clipping, only the body moving the robe")
+
+Why the leg went through: RobeCover let the front panels follow a knee only 35% of the way; its clearance was taken from the
+chain line, which hangs 3-8 cm OUTSIDE the cloth it carries (the chains were placed at 1.28x the coat's radius), and was 6 cm
+for trousers 7-8 cm thick; ClothCollide's soft leg colliders sat on the skeleton's leg line, which runs up to 9 cm outside his
+modelled legs at the ankle (his trousers and boots hang at x = 0.10-0.11 m, the leg bones at 0.12-0.20). In a run a third of
+the thigh and shin vertices were drawn outside the coat, up to 42 cm out: the whole leading leg in front of the cloth.
+
+Now, every drawn frame, in this order (wind, gusts, rain weight and the body's travel act first, in the springs):
+1. **RobeCover (core/anim/robe_cover.gd, rewritten).** Every panel, the front ones included, is turned out segment by segment,
+   root first, until the legs' capsules (thighs, knees, shins, heels, feet: ClothBody's, fitted to his trousers and boots) lie
+   inside the CLOTH, by 35% of the leg's radius; the rest of the leg presses into the wool and the last layer wraps it. The
+   coat is measured once at rest: how far its inner face hangs inside each chain at each joint, which chains carry the cloth
+   at each angle round him (from its own weights: a chain carrying 40% or more at a leg's angle answers for it fully, under
+   15% not at all), and what the garment as cut would already be asked at rest (subtracted: the coat lies on the trousers at
+   rest, and without this every panel stood out). The clearance is taken across the panel, not level: a panel lifted over a
+   thigh raised to the waist lies ABOVE it (a level clearance left a sprinting thigh on top of a horizontal panel). The front
+   drapes from the knee (each joint keeps 15% of the lift above it), the back swings as one panel (85%) and also covers a heel
+   or toe up to 6 cm under its hem; no fold down a chain is sharper than 0.3 rad; a lifted panel takes its neighbours 25%
+   along. A knee tucked to the chest lifts the front over it (up to 160 degrees); while the hips spin or tumble (a pivot, a roll,
+   a hard fall: 4-9 rad/s) each panel's turn is eased toward hanging as cut (sideways too): the springs, simulated about the
+   hips, flung the coat up like a skirt in a pivot and bared both legs. Out at once (a leg is never let
+   through); back on a damped spring (7.5 rad/s, damping 0.85) carrying half the speed the leg gave it: the wool falls back
+   with weight, no snap.
+2. **The springs (core/anim/cloth_springs.gd).** The back robe chains hang 1.45x heavier: the back hem stays over a pushing-off
+   boot instead of flaring off it. The hood row is stiffer and damped to the tip, and ClothBody holds each hood-tail bone
+   within 0.35 rad of rest on a soft knee (it flicked up into a bulge at the crown at a sprint and on landings with the
+   round-7 body motion).
+3. **The body is solid to the cloth, per drawn vertex (core/anim/cloth_body.gd, core/anim/cloth_push.gdshaderinc).** The last
+   skeleton modifier writes the body's 19 capsules (thighs, shins, feet, toes, pelvis, waist, chest, neck, head, upper arms,
+   forearms, hands) into the cloth materials; the vertex shader pushes every garment vertex (coat, tunic, mantle, hood, hood
+   tail, sleeves, bell cuffs) out of them after the skinning, each capsule grown by the garment's thickness (2-4 mm): a smooth
+   maximum 12 mm wide (no crease where a contact starts; the surface continuous as a leg comes and goes), three rounds (a fold
+   caught between two capsules), the normal leaning to the capsule as far as the vertex was pushed. A vertex nearer a
+   capsule's axis than 30% of its radius is left to the bones (pushing it to the far side tore the cloth across the limb):
+   that is what RobeCover's 35% clearance is for. The capsules are fitted once per skeleton: legs, boots and gloves to their
+   skin's centre line and 90th-percentile radius (the foot's sole moved across, not tilted by the shaft; the thigh starting
+   below the hip joint, whose round end stood into the coat's waist); the torso and arms, which no body mesh covers (the
+   tunic, coat, mantle and sleeves are the outermost skin there), to the space the garments leave inside them at rest. WA_Cloth
+   is drawn by core/player/wanderer_cloth.gdshader (the glb's StandardMaterial3D written out: albedo, ORM, normal, multiplied
+   emission, the weave detail on UV2) so its vertices can move; WandererLook copies its values, drives the soak and the runes
+   there and names the garments (PUSH_PADS) and the body (BODY_MESHES); the snow pass pushes the same way; the trousers and
+   boots are the body (not pushed). Other robed models get the new RobeCover with unfitted capsules (no mesh read at spawn)
+   and no GPU push.
+
+Review scene (zz/wanderer_clips_review.gd): `--clip=n` (every n-th drawn frame, every 2nd vertex of every garment against the
+capsules: raw = where the bones put it, drawn = after the shader's push, ClothBody.push being its CPU twin; depth against the
+body's own skin, the capsule radius), `--pierce=n` (the true skin: every trouser and boot vertex against the coat as drawn,
+binned round the hips' axis: "through" = outside the coat where the coat hangs; under a lifted panel or in an opening it is
+a glimpse), `--wx=gale|rain|blizzard` (that weather over every segment), `--frames-dir`, `--cam=tq` (three-quarter front,
+facing-relative), the stretch check on the garments as drawn (`--stretch-bones`: the bones alone), strips cropped round him as
+drawn, the lens no longer interpolated (it lagged him off the strips).
+
+Measured (zz/wanderer_clips_review.tscn, headless at 60 fps of game time, `--clip=15 --pierce=5 --stretch=12`, the round-7 body
+motion; every move clear, the main moves in a gale, soaked, in a blizzard). Leg vertices drawn outside the coat where it hangs
+(thigh / shin / boot %), before (master's cloth, round-6 motion) > now:
+```
+  walk          15.5 / 14.1 /  9.3  >  0.22 / 0.06 / 0.00        pivot        28.2 / 32.8 / 31.9  >  0.32 / 0.00 / 0.00
+  walk_run      33.1 / 40.5 / 23.1  >  0.38 / 0.00 / 0.12        stop_run      4.1 /  1.5 /  0.1  >  0.00 / 0.00 / 0.00
+  run_sprint    40.5 / 44.2 / 27.4  >  0.82 / 0.81 / 0.00        jump_run     33.2 / 23.4 / 12.6  >  0.29 / 0.00 / 0.00
+  start_walk    22.1 / 26.9 / 18.5  >  0.55 / 0.32 / 0.40        cast_strike  9.8 /  1.2 /  0.0  >  0.11 / 0.00 / 0.00
+  roll          17.2 / 19.0 / 12.2  >  3.73 / 3.25 / 0.00        drop_hard    30.3 / 15.9 /  5.7  >  1.21 / 2.75 / 4.91
+```
+Garment vertices more than 1 cm inside the body's capsules as drawn: coat 0.28% (clear) to 0.43% (gale, blizzard) of samples,
+bell cuffs and right sleeve 0.25-0.43%, mantle 0.05-0.07%, tunic 0.03-0.13%, hood 0.01%, tail 0; the deepest 5-9 cm are vertices
+within 30% of a capsule's axis, which the push leaves to the bones (pushing them tore the cloth across the limb), in every
+move including standing (the hand and forearm capsules round the bell cuffs and sleeves, the thighs under the coat's front).
+Not met: zero such vertices. Also not met: the stretch. The coat has no ease: any panel turned out over a striding leg widens
+the skirt round its hem, and the cloth between the eight chains stretches (garment as drawn, thighs/knees/hem edges past 5%:
+walk 34/32/24%, run 44/44/37%, against 16/18/8% before; the 99.9th percentiles past +250%). The cure is in the garment, not the
+runtime: a fuller coat below the waist and a deeper front split (Blender, tools/blender/aaa/wanderer_clothfix.py), so a stride
+fits inside it. A gale standing still still presses the front panels through the thighs (3-4% of thigh and shin vertices,
+up to 16 cm), and the roll and a hard drop still bare and cross the legs for a few frames. The hood and mantle (item 4 of the
+round) were not touched.
