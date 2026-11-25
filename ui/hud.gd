@@ -314,7 +314,7 @@ func _process(delta: float) -> void:
 		_seen_capture = true
 	if _aim:
 		_aim.visible = not _menu_open() and not _td.is_up(&"lesson")          # no crosshair over a menu, a conversation or a lesson
-	if not _debug.visible:
+	if _debug == null or not is_instance_valid(_debug) or not _debug.visible:   # (a window resize rebuilds the HUD and frees it for a frame)
 		return
 	_debug_t += delta
 	if _debug_t < 0.25:
