@@ -185,6 +185,108 @@ def lowband_report(root, ids):
         print("%-22s %s" % (pid, " | ".join(out)))
 
 
+STEM_DB = {"bed_low": 0.0, "bed_mid": 0.0, "bed_high": 0.0, "tension": -1.0, "combat_lo": -1.0, "combat_hi": -1.0, "aftermath": 0.0, "rest": 0.0}
+
+
+def mix_levels(st, levels, db_offset=0.0):
+    """The suite's stems summed the way score_suites.gd plays them: each at STEM_DB + 20 log10(level) on top of its file level."""
+    x = None
+    for n, k in levels.items():
+        if n in st and k > 0.0008:
+            g = 10.0 ** ((STEM_DB.get(n, 0.0) + db_offset) / 20.0) * k
+            x = st[n] * g if x is None else x + st[n] * g
+    return x
+
+
+def ladder_report(root, ids):
+    """The level ladder as the director plays it (core/audio/score_director.gd): bed at the top of its 105 s breath and in its trough, bed with tension at
+    full (bed x 0.4), combat (lo alone, lo + hi), the full stack, aftermath, rest (bed_low x .8, bed_mid x .5, rest); regions at -1 dB, bosses at -9 dB
+    (boss_themes.gd DB) base alone and with high. Integrated LUFS of each sum."""
+    for pid in ids:
+        pj, st = load_piece(os.path.join(root, pid))
+        if pj["role"] == "suite":
+            bed = {"bed_low": 1.0, "bed_mid": 0.9, "bed_high": 1.0}
+            trough = {k: v * 0.18 for k, v in bed.items()}
+            combos = [("explore (breath top)", bed), ("explore (breath trough)", trough),
+                      ("bed + tension", {"bed_low": 0.4, "bed_mid": 0.36, "bed_high": 0.4, "tension": 1.0}),
+                      ("combat_lo", {"combat_lo": 1.0}), ("combat_lo + hi", {"combat_lo": 1.0, "combat_hi": 1.0}),
+                      ("full stack", {"combat_lo": 1.0, "combat_hi": 1.0, "tension": 1.0}), ("aftermath", {"aftermath": 1.0}),
+                      ("rest", {"bed_low": 0.8, "bed_mid": 0.5, "rest": 1.0})]
+            out = []
+            for name, lv in combos:
+                x = mix_levels(st, lv)
+                out.append("%s %.1f" % (name, dsp.lufs(x) if x is not None else -99))
+            print("%-10s %s" % (pid, " | ".join(out)))
+        elif pj["role"] == "boss":
+            b = mix_levels(st, {"base": 1.0}, -9.0)
+            h = mix_levels(st, {"base": 1.0, "high": 1.0}, -9.0)
+            print("%-22s boss base %.1f | base + high %.1f (at the director's -9 dB)" % (pid, dsp.lufs(b), dsp.lufs(h)))
+        elif pj["role"] == "region":
+            x = mix_levels(st, {"main": 1.0}, -1.0)
+            print("%-22s region %.1f" % (pid, dsp.lufs(x)))
+        else:
+            print("%-22s stinger %.1f" % (pid, dsp.lufs(st["main"])))
+
+
+def mudband(root, ids):
+    """200-500 Hz share of the energy, per stem group: the build-up that makes a stack of busy stems muddy."""
+    for pid in ids:
+        pj, st = load_piece(os.path.join(root, pid))
+        if pj["role"] == "suite":
+            groups = {"explore": ["bed_low", "bed_mid", "bed_high"], "combat": ["combat_lo", "combat_hi"], "ALL": list(st)}
+        elif pj["role"] == "boss":
+            groups = {"base+high": ["base", "high"]}
+        else:
+            continue
+        out = []
+        for g, names in groups.items():
+            x = sum(st[n] for n in names)
+            m = x.mean(axis=1)
+            sp = np.abs(np.fft.rfft(m)) ** 2
+            fr = np.fft.rfftfreq(m.shape[0], 1.0 / dsp.SR)
+            tot = sp[(fr >= 20)].sum()
+            out.append("%s: 200-500Hz %.0f%%, 1-4kHz %.0f%%" % (g, 100 * sp[(fr >= 200) & (fr < 500)].sum() / tot, 100 * sp[(fr >= 1000) & (fr < 4000)].sum() / tot))
+        print("%-22s %s" % (pid, " | ".join(out)))
+
+
+def clash_report(ids):
+    """Do the stems stack in key? For each stem combination the director can play, sample every beat and count the moments when two DIFFERENT stems sound
+    pitches a semitone (or a major seventh) apart. The tension stem's minor second is its job and is reported apart from the rest."""
+    from compose import ALL
+    combos = {"bed": ["bed_low", "bed_mid", "bed_high"], "bed+tension": ["bed_low", "bed_mid", "bed_high", "tension"],
+              "bed+combat": ["bed_low", "bed_mid", "bed_high", "combat_lo", "combat_hi"], "aftermath+rest": ["aftermath", "rest", "bed_low"],
+              "combat+tension": ["combat_lo", "combat_hi", "tension"]}
+    for pid in ids:
+        p = ALL[pid]()
+        if p.role != "suite":
+            continue
+        out = []
+        for cname, stems in combos.items():
+            bad = tot = 0
+            for beat in range(0, int(p.beats), 1):
+                by = {}
+                for tr in p.tracks:
+                    if tr.stem not in stems or tr.instrument in UNPITCHED or tr.instrument in ("sub",):
+                        continue
+                    for n in tr.notes:
+                        if n[0] + 0.5 <= beat + 0.5 < n[0] + n[1] - 0.4 and n[3] >= 30:
+                            by.setdefault(tr.stem, set()).add(n[2] + (12 if (n[4] or tr.art).partition("+")[0] == "harm" else 0))
+                if len(by) < 2:
+                    continue
+                tot += 1
+                names = list(by)
+                hit = False
+                for i in range(len(names)):
+                    for j in range(i + 1, len(names)):
+                        if "tension" in (names[i], names[j]):
+                            continue
+                        if any(abs(a_ - b_) in (1, 13) for a_ in by[names[i]] for b_ in by[names[j]]):
+                            hit = True
+                bad += hit
+            out.append("%s %d%%" % (cname, int(100 * bad / max(tot, 1))))
+        print("%-10s semitone clashes between stems: %s" % (pid, " | ".join(out)))
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("args", nargs="*")
@@ -193,6 +295,9 @@ def main():
     ap.add_argument("--curve", action="store_true")
     ap.add_argument("--voicing", action="store_true")
     ap.add_argument("--lowband", action="store_true")
+    ap.add_argument("--ladder", action="store_true")
+    ap.add_argument("--mud", action="store_true")
+    ap.add_argument("--clash", action="store_true")
     a = ap.parse_args()
     root = os.path.join(HERE, "..", "..", "art", "audio", "music")
     if a.args and os.path.isdir(a.args[0]) and os.path.exists(os.path.join(a.args[0], "piece.json")):
@@ -204,6 +309,15 @@ def main():
             ids = a.args
         ids = ids or sorted(x for x in os.listdir(root) if os.path.exists(os.path.join(root, x, "piece.json")))
         dirs = [os.path.join(root, i) for i in ids]
+    if a.clash:
+        clash_report([os.path.basename(d.rstrip("/")) for d in dirs])
+        return
+    if a.ladder:
+        ladder_report(os.path.dirname(dirs[0].rstrip("/")), [os.path.basename(d.rstrip("/")) for d in dirs])
+        return
+    if a.mud:
+        mudband(os.path.dirname(dirs[0].rstrip("/")), [os.path.basename(d.rstrip("/")) for d in dirs])
+        return
     if a.lowband:
         lowband_report(os.path.dirname(dirs[0].rstrip("/")), [os.path.basename(d.rstrip("/")) for d in dirs])
         return

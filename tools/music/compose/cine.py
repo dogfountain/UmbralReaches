@@ -197,7 +197,7 @@ def organ_floor(q, stem, segs, vel=64, thirty_two=True, chords=False, gain=0.0, 
     return p16
 
 
-def sparkle(q, stem, segs, vel=52, gain=0.0, every=1):
+def sparkle(q, stem, segs, vel=52, gain=0.0, every=1, air=False):
     """Brightness on top (so the dark mix is not muffled): high violin tremolo on each chord's fifth and tenth, a glockenspiel and bell glinting on the
     downbeats, a bell tree sweep now and then. Everything sits in the 2-10 kHz region where the low brass and choir have nothing."""
     vt = q.track("sparkle_trem_" + stem, "violin_ens", stem, art="trem", legato=True, gain_db=gain - 2.0, sends={"hall": 0.8})
@@ -206,11 +206,20 @@ def sparkle(q, stem, segs, vel=52, gain=0.0, every=1):
     for i, (b, n, root, qual) in enumerate(segs):
         if i % every:
             continue
-        for k in (7, 15):
+        for k in (7, 19):
             vt.add(q.beat(b), n * q.bpb + 1.0, N(q, root + k, 5), vel, "trem+swell")
         for j, k in enumerate((12, 19, 24)):
             gl.add(q.beat(b, j * 1.5), 4.0, N(q, root + k, 5), vel - 6, "hit")
         bt.add(q.beat(b, 0.0), 8.0, N(q, root + 12, 4), vel - 4, "hit")
+    if air:                       # a real air layer: a bowed suspended cymbal swelling into each new chord, a bell tree sweeping down from it
+        cb = q.track("air_cymbal_" + stem, "cymbal_bow", stem, art="hit", gain_db=gain - 4.0, sends={"hall": 0.7}, humanize={"ms": 0.0, "vel": 0})
+        tr = q.track("air_belltree_" + stem, "bell_tree", stem, art="hit", gain_db=gain - 3.0, sends={"hall": 0.8}, humanize={"ms": 10.0, "vel": 6})
+        for i, (b, n, root, qual) in enumerate(segs):
+            if i % every:
+                continue
+            end = b + n
+            cb.add(q.beat(max(b, end - 1)), q.bpb, 60, vel, "hit+swell")
+            tr.add(q.beat(b, 0.0), 4.0, 60, vel - 8, "hit")
     return vt
 
 
@@ -244,6 +253,17 @@ def conform(piece):
                 n[2] -= 12
             while n[2] < lo and n[2] + 12 <= hi:
                 n[2] += 12
+    return piece
+
+
+def clear_seam(piece, stems, beats=6.0):
+    """A loop must be continuous: nothing struck or begun in the first `beats` beats of the listed stems (so the end of the piece, ringing into its
+    start through the folded reverb, is not followed by a silence-then-strike at bar 0). Early notes are moved later by `beats`."""
+    for t in piece.tracks:
+        if t.stem in stems:
+            for n in t.notes:
+                if n[0] < beats and n[0] + beats < piece.beats - 1.0:
+                    n[0] += beats
     return piece
 
 

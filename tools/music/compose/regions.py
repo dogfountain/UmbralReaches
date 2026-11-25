@@ -13,7 +13,7 @@ cinematic one, so the world changes colour as the wanderer walks:
   heights    Bb lydian         cold clear air: high strings and glass, horn calls opening upward, a soprano choir, a timpani roll like far thunder
   salt       F# dorian         the pale flats: breath and glass over a deep sub, a violin harmonic, a taiko hit once in a long while"""
 from compose.dsl import P, invert, lift
-from compose.suites import CHANTS
+from compose import lines as L
 from compose.cine import subnote, sparkle, chant, organ_floor, sub_under, conform, N, fit, low, chord, voice, seg_chords, line, QUAL
 
 HALL = {"hall": {"rt60": 7.2, "predelay": 0.045, "damp": 0.6, "brightness": 0.4},
@@ -84,7 +84,7 @@ def _sacred(q, s):
         if False:
             pass
     for bar, key, vel, scl in sac.get("chants", []):
-        chant(q, "main", bar, CHANTS[key], vel=vel, oct_=-1, name="chant", scale=scl, send=0.9, gain=sac.get("chant_db", 0.0))
+        chant(q, "main", bar, L.get(q.p.id, key), vel=vel, oct_=-1, name="chant", scale=scl, send=0.9, gain=sac.get("chant_db", 0.0))
     for bar, vel, octv, scl in sac.get("voice", []):
         tr = mk(q, "solo_voice_%d" % bar, "voice_solo", legato=True, sends={"hall": 0.95, "chapel": 0.3}, gain_db=sac.get("voice_db", 2.0))
         line(q, tr, bar, s["tune"], vel=vel, oct_=octv, scale=scl)
@@ -92,14 +92,14 @@ def _sacred(q, s):
     for bar, beat, vel in sac.get("drum", []):
         hit(q, fd, bar, beat, 60, vel, 4.0)
     for bar, beat, midi in sac.get("subdrop", []):
-        sub_under(q, "main", [(bar, beat, midi)], vel=100, gain=sac.get("sub_db", 3.0), dur=5.0)
+        sub_under(q, "main", [(bar, beat, subnote(q, 0))], vel=100, gain=sac.get("sub_db", 3.0), dur=5.0)
 
 
 def build_region(rid):
     s = SPECS[rid]
     q = P("region_" + rid, s["title"], s["key"], s["mode"], s["bpm"], s["bars"], bpb=s["bpb"], loop=False, role="region", tail=10.0,
           spaces=dict(HALL), seed=sum(map(ord, rid)))
-    q.stem("main", "region", 0.0, True, 4.0)
+    q.stem("main", "region", 0.0, True, 4.0, mid_db=-2.5)
     q.p.meta = {"palette": s["palette"], "silence": "everything breathes in from silence and back out; single notes never closer than a few bars"}
     BUILD[rid](q, s)
     _sacred(q, s)
@@ -411,21 +411,21 @@ def _salt(q, s):
 
 
 SPECS = {
-    "thornwood": dict(title="Thornwood", key="E", mode="phrygian", bpm=60, bpb=3, bars=44, tune=[(5, 3), (6, 3), (5, 3), (4, 3), (2, 3), (1, 6)],
+    "thornwood": dict(title="Thornwood", key="D", mode="phrygian", bpm=60, bpb=3, bars=44, tune=[(5, 3), (6, 3), (5, 3), (4, 3), (2, 3), (1, 6)],
                       palette="bass pizzicati and wood knocks, men's choir on a flat second, a horn call"),
-    "fen": dict(title="The Fen", key="F#", mode="aeolian", bpm=50, bpb=4, bars=28, tune=[(3, 2), (5, 2), (4, 2), (2, 4), (3, 2), (1, 6)],
+    "fen": dict(title="The Fen", key="D", mode="aeolian", bpm=50, bpb=4, bars=28, tune=[(3, 2), (5, 2), (4, 2), (2, 4), (3, 2), (1, 6)],
                 palette="drowned bells, glass, far women's choir, a slow turning pulse"),
     "moor": dict(title="The Moor", key="A", mode="dorian", bpm=58, bpb=4, bars=30, tune=[(5, 3), (6, 1), (5, 2), (3, 2), (4, 2), (3, 1), (2, 1), (1, 5)],
                  palette="wind, a lone horn, empty fifths, a frame drum heartbeat"),
-    "downs": dict(title="The Downs", key="E", mode="aeolian", bpm=66, bpb=4, bars=28, tune=[(1, 2), (2, 1), (3, 2), (5, 3), (4, 1), (3, 2), (2, 2), (1, 3)],
+    "downs": dict(title="The Downs", key="D", mode="aeolian", bpm=66, bpb=4, bars=28, tune=[(1, 2), (2, 1), (3, 2), (5, 3), (4, 1), (3, 2), (2, 2), (1, 3)],
                   palette="horns and low strings in slow minor, timpani swells"),
-    "rift": dict(title="The Ashen Rift", key="C", mode="locrian", bpm=44, bpb=4, bars=24, tune=[(1, 4), (5, 2), (4, 6)],
+    "rift": dict(title="The Ashen Rift", key="D", mode="locrian", bpm=44, bpb=4, bars=24, tune=[(1, 4), (5, 2), (4, 6)],
                  palette="tuba, trombones, sub, choir cluster, gong and anvil, long brass swells"),
-    "ossuary": dict(title="The Ossuary", key="B", mode="phrygian", bpm=50, bpb=4, bars=28, tune=[(1, 4), (2, 2), (1, 2), (7, 4), (1, 6)],
+    "ossuary": dict(title="The Ossuary", key="D", mode="phrygian", bpm=50, bpb=4, bars=28, tune=[(1, 4), (2, 2), (1, 2), (7, 4), (1, 6)],
                     palette="pipe organ, men's choir, a tolled bell, bones, a tam-tam"),
-    "heights": dict(title="The Heights", key="Bb", mode="lydian", bpm=62, bpb=4, bars=28, tune=[(1, 3), (5, 3), (8, 6)],
+    "heights": dict(title="The Heights", key="D", mode="lydian", bpm=62, bpb=4, bars=28, tune=[(1, 3), (5, 3), (8, 6)],
                     palette="high strings and glass, horn calls, soprano choir, timpani thunder"),
-    "salt": dict(title="The Salt Flats", key="F#", mode="dorian", bpm=54, bpb=4, bars=26, tune=[(1, 3), (3, 1), (2, 2), (5, 4), (4, 2), (3, 2), (1, 4)],
+    "salt": dict(title="The Salt Flats", key="D", mode="dorian", bpm=54, bpb=4, bars=26, tune=[(1, 3), (3, 1), (2, 2), (5, 4), (4, 2), (3, 2), (1, 4)],
                  palette="breath and glass over a deep sub, a violin harmonic, a taiko hit once in a long while"),
 }
 # the gothic layer per region: organ (kind, velocity), chants (bar, chant, vel, stretch), voice (bar, vel, octave, stretch), ritual drum (bar, beat, vel),

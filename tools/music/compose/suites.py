@@ -19,7 +19,8 @@ THE THEME. One tune runs through the three acts (docs/sound_aaa/basis.md):
   the Ending     the Hearth motif in D major: the wrong note put right
 Every statement is a few bars in a bed that is mostly held notes: long silences are part of the music."""
 from compose.dsl import P, MF, MP, F, FF, PP, invert, stretch, lift
-from compose.cine import subnote, sparkle, chant, organ_floor, sub_under, conform, N, fit, low, chord, voice, seg_chords, grid, repeat_grid, hold, swell_hold, curve, line, stab, riser, QUAL
+from compose import lines as L
+from compose.cine import clear_seam, subnote, sparkle, chant, organ_floor, sub_under, conform, N, fit, low, chord, voice, seg_chords, grid, repeat_grid, hold, swell_hold, curve, line, stab, riser, QUAL
 
 HALL = {"hall": {"rt60": 6.6, "predelay": 0.04, "damp": 0.62, "brightness": 0.42},
         "chapel": {"rt60": 3.4, "predelay": 0.02, "damp": 0.5, "brightness": 0.55}}
@@ -36,7 +37,7 @@ SUITES = {
         motifs={"a": HEARTH_A, "b": HEARTH_B},
         entries=[(1, "a", "cello_solo", 58, 0, -1, 1.0), (13, "a", "horn_ens", 52, 0, -1, 1.0), (17, "b", "cello_solo", 54, 0, -1, 1.0), (25, "a", "horn_ens", 56, 0, -1, 1.0)],
         choir="choir_oo", choir_segs=[2, 3, 6, 7], horn_segs=[1, 5], string_segs=[0, 4], braams=[(14, 2), (30, 2)],
-        bells=[(0, 7, 4), (4, 0, 4), (6, 3, 4)], celesta=[(5, 12), (21, 14)], glass=[(3, 12), (7, 12)], tick=False, drone5=False, tuba=[2, 6],
+        bells=[(0, 7, 4), (4, 0, 4), (6, 7, 4)], celesta=[(5, 12), (21, 14)], glass=[(3, 12), (7, 12)], tick=False, drone5=False, tuba=[2, 6],
         folk_rest=True, hall=0.45,
         sac=dict(organ=(True, False, False, 44), chants=[(8, "a", "bed_mid", 60), (24, "b", "bed_mid", 62)], voice=[(21, "b", "bed_high", 50, 0)], murmur=[6, 22],
                  field="X.......x...x...|X...x.......x.x.", snare="..x...x...x.x.xX|..x...x...x.x.x.", shout="a", sub_db=0.0)),
@@ -46,8 +47,8 @@ SUITES = {
         motifs={"a": PEAL_A, "b": lift(PEAL_A, 2)},
         entries=[(1, "a", "tubular_bells", 62, 0, 0, 1.0), (9, "a", "cello_solo", 56, 0, -1, 1.0), (17, "b", "tubular_bells", 60, 0, 0, 1.0), (25, "a", "horn_ens", 58, 0, -1, 1.0)],
         choir="choir_ah", choir_segs=[1, 3, 5, 7], horn_segs=[0, 4, 6], string_segs=[1, 5], braams=[(6, 2), (14, 2), (22, 2), (30, 2)],
-        bells=[(0, 7, 4), (1, 0, 4), (2, 4, 4), (4, 7, 4), (5, 0, 4), (6, 3, 4)], celesta=[(11, 12)], glass=[(5, 12)], tick=False, drone5=True, tuba=[0, 2, 4, 6],
-        folk_rest=False, hall=0.55, bell_rise=True,
+        bells=[(0, 7, 4), (1, 0, 4), (2, 7, 4), (4, 7, 4), (5, 0, 4), (6, 0, 4)], celesta=[(11, 12)], glass=[(5, 12)], tick=False, drone5=True, tuba=[0, 2, 4, 6],
+        folk_rest=False, hall=0.55, bell_rise=True, combat_db=3.0,
         sac=dict(organ=(True, True, True, 60), chants=[(4, "b", "bed_mid", 66), (16, "c", "bed_mid", 66), (28, "a", "bed_mid", 66)], voice=[], murmur=[10, 26],
                  field="X.......X.......|X..x....X.o.x...", snare="....X.......X...|....X.....o.X.o.", shout="b", sub_db=1.0)),
     "aurel": dict(
@@ -58,7 +59,7 @@ SUITES = {
         choir="choir_morph", choir_segs=[1, 2, 5, 7], horn_segs=[3], string_segs=[0, 2, 4, 6], braams=[(10, 2), (26, 2)],
         bells=[(1, 6, 4), (5, 6, 4)], celesta=[(9, 14), (17, 12), (29, 11)], glass=[(1, 12), (3, 12), (5, 12), (7, 13)], tick=True, drone5=False, tuba=[1, 5],
         folk_rest=False, hall=0.55,
-        sac=dict(organ=(False, True, False, 58), chants=[(12, "c", "bed_mid", 56), (28, "c", "bed_mid", 54)], voice=[(5, "a", "bed_high", 48, 0), (13, "b", "bed_high", 44, 1), (27, "a", "bed_high", 46, 0)], murmur=[2, 10, 18, 26],
+        combat_db=1.5, sac=dict(organ=(False, True, False, 58), chants=[(12, "c", "bed_mid", 56), (28, "c", "bed_mid", 54)], voice=[(5, "a", "bed_high", 48, 0), (13, "b", "bed_high", 44, 1), (27, "a", "bed_high", 46, 0)], murmur=[2, 10, 18, 26],
                  field="X..x..X...x..X..|X.....x..x.X....", snare="..o..X..o..X....|..o..X.....X.o..", shout="c", sub_db=0.0)),
     "ending": dict(
         title="The Door Is Shut", key="D", mode="ionian", bpm=72, bars=32,
@@ -68,11 +69,11 @@ SUITES = {
         choir="choir_ah", choir_segs=[1, 3, 4, 5, 7], horn_segs=[0, 2, 6], string_segs=[1, 3, 5, 7], braams=[(14, 2), (30, 2)],
         bells=[(0, 7, 4), (4, 0, 4), (7, 0, 4)], celesta=[(13, 12), (19, 14), (27, 12)], glass=[(7, 12)], tick=False, drone5=False, tuba=[2, 6],
         folk_rest=False, hall=0.55,
-        sac=dict(organ=(True, True, True, 52), chants=[(8, "b", "bed_mid", 58), (20, "a", "bed_mid", 62)], voice=[(1, "a", "bed_high", 52, 0), (17, "b", "bed_high", 52, 0)], murmur=[14],
+        combat_db=1.0, sac=dict(organ=(True, True, True, 52), chants=[(8, "b", "bed_mid", 58), (20, "a", "bed_mid", 62)], voice=[(1, "a", "bed_high", 52, 0), (17, "b", "bed_high", 52, 0)], murmur=[14],
                  field="X...x...X...x...|X...x...X.X.X...", snare="....X.......X...|....X...o...X.xX", shout="a", sub_db=0.5)),
 }
 
-STEMS = [("bed_low", "bed", 0.0, True, 0.0), ("bed_mid", "bed", -3.0, True, 2.0), ("bed_high", "bed", -2.0, True, 5.0), ("tension", "tension", 0.0, False, 2.0),
+STEMS = [("bed_low", "bed", 0.0, True, 0.0), ("bed_mid", "bed", -1.5, True, 2.0), ("bed_high", "bed", -1.0, True, 5.0), ("tension", "tension", 0.0, False, 2.0),
          ("combat_lo", "combat_lo", 0.0, False, 1.0), ("combat_hi", "combat_hi", 1.0, False, 6.0), ("aftermath", "aftermath", 0.0, False, 4.0),
          ("rest", "rest", 5.0, False, 0.0)]
 
@@ -88,7 +89,7 @@ def _sacred(q, s, segs, T, drum):
     """The gothic layer (Taken King / Red War build style): a cathedral organ floor, plainchant in unison and organum, a solo voice over the drone,
     a murmuring choir under the tension, ritual field drum, marching snare and a sub drop under every hit, a choir shouting the tune with the horns."""
     sac, bpb, nb = s["sac"], q.bpb, s["bars"]
-    sparkle(q, "combat_hi", segs, vel=60, gain=1.0)
+    sparkle(q, "combat_hi", segs, vel=60, gain=1.0, air=True)
     sparkle(q, "bed_high", segs, vel=42, gain=-1.0, every=2)
     sparkle(q, "aftermath", segs, vel=40, gain=-1.0, every=2)
     sc = q.sc
@@ -97,13 +98,13 @@ def _sacred(q, s, segs, T, drum):
         organ_floor(q, "bed_low", segs, vel=ovel + 8, thirty_two=o32, chords=och, gain=4.0)
         organ_floor(q, "combat_lo", segs, vel=ovel + 12, thirty_two=True, chords=False, gain=3.0)
     for bar, key, stem, vel in sac["chants"]:
-        chant(q, stem, bar, CHANTS[key], vel=vel, oct_=-1, name="chant", gain=0.0)
-        chant(q, "aftermath", min(bar, nb - 6), CHANTS[key], vel=vel - 14, oct_=-1, name="chant_after", scale=1.6, gain=-1.0) if bar in (8, 16, 12) else None
+        chant(q, stem, bar, L.get(q.p.id, key), vel=vel, oct_=-1, name="chant", gain=0.0)
+        chant(q, "aftermath", min(bar, nb - 6), L.get(q.p.id, key), vel=vel - 14, oct_=-1, name="chant_after", scale=1.6, gain=-1.0) if bar in (8, 16, 12) else None
     for bar, key, stem, vel, octv in sac["voice"]:
         vs = T("voice_" + key + "_%d" % bar, "voice_solo", stem, legato=True, sends={"hall": 0.85, "chapel": 0.3}, gain_db=1.0)
-        line(q, vs, bar, s["motifs"][key], vel=vel, oct_=octv, scale=1.15)
+        line(q, vs, bar, L.LINES.get(q.p.id, {}).get("v" + key) or s["motifs"][key], vel=vel, oct_=octv, scale=1.15)
     for bar in sac["murmur"]:                       # under the tension: a low choir murmuring the chant, far off
-        chant(q, "tension", bar, CHANTS["c"], vel=44, oct_=-2, name="murmur", scale=1.4, gain=1.0, send=0.9)
+        chant(q, "tension", bar, L.get(q.p.id, "c"), vel=44, oct_=-2, name="murmur", scale=1.4, gain=1.0, send=0.9)
     # combat: ritual field drum, marching snare, the sub dropped under the hits, a choir shouting the tune with the horns
     fd = drum("field_drum", "field_drum", "combat_lo", gain_db=1.0, sends={"hall": 0.4})
     sn = drum("march_snare", "march_snare", "combat_hi", gain_db=0.0, sends={"hall": 0.3})
@@ -119,6 +120,11 @@ def _sacred(q, s, segs, T, drum):
     for bar, ln in s["braams"]:                    # every braam gets a sub drop and a bell on its landing
         j = min(len(segs) - 1, bar // 4)
         sub_under(q, "bed_mid", [(bar + ln, 0.0, subnote(q, segs[j][2]))], vel=100, gain=2.0, dur=5.0)
+
+
+# stem filters: the beds keep 1-4 kHz light (dialogue and footsteps stay clear), the busy stems lose the 200-500 Hz build-up (mud) when they stack
+SUITE_FX = {"bed_mid": {"mid_db": -4.0}, "bed_high": {"mid_db": -3.0}, "aftermath": {"mid_db": -3.0}, "tension": {"mid_db": -2.0},
+            "combat_lo": {"mud_db": -3.0}, "combat_hi": {"mud_db": -4.0}}
 
 
 def build_suite(sid):
@@ -166,8 +172,8 @@ def build_suite(sid):
     q.swell(vcl2, curve(q, nb, -16, -3, 8, 0.0, 2))
     if s["drone5"]:
         dr = T("fifth_drone", "horn_ens", "bed_low", gain_db=-8.0, legato=True)
-        for b in range(0, nb, 8):
-            dr.add(q.beat(b), 8 * bpb + 2, N(q, 7, 2), 42)
+        for b, n, root, qual in segs:                       # the fifth of whatever chord is sounding (a fixed E would grind against the F and D minor)
+            dr.add(q.beat(b), n * bpb + 2, N(q, root + 7, 2), 42)
         q.swell(dr, [(0, -12), (6, 0), (14, -6), (22, 0), (32, -12)])
     tb = T("tuba_pedal", "tuba", "bed_low", gain_db=-6.0, legato=True)
     for i in s["tuba"]:
@@ -378,6 +384,10 @@ def build_suite(sid):
         for bar in (4, 20):
             line(q, rc, bar, s["motifs"]["a"], vel=50, oct_=-1)
     _sacred(q, s, segs, T, drum)
+    for st_, fx_ in SUITE_FX.items():
+        q.p.stems[st_].update(fx_)
+    q.p.stems["combat_lo"]["gain_db"] += s.get("combat_db", 0.0)
+    clear_seam(q.p, ("bed_high", "bed_mid", "aftermath"), 6.0)
     q.p.tracks = [t for t in q.p.tracks if t.notes]
     conform(q.p)
     return q.p

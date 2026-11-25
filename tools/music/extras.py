@@ -58,6 +58,8 @@ def write_extras(root, out_dir):
         "cymbal_swell": (["susCymb1-cresc-Long_v1.wav", "susCymb1-cresc-Median_v1.wav", "susCymb1-cresc-Short_v1.wav"], 60),
         "cymbal_hit": (["susCymb1-hit_pp_rr1.wav", "susCymb1-hit_mp_rr1.wav", "susCymb1-hit_f_rr1.wav", "susCymb1-hit_fff_rr1.wav"], 60),
         "gong_scrape": (["gongscrape_pp.wav", "gongscrape_mf.wav"], 60),
+        "cymbal_bow": (["susCymb1-bow-1.wav", "susCymb1-bow-2.wav", "susCymb1-bow-3.wav", "susCymb1-bow-4.wav"], 60),
+        "bell_tree": (["BellTree_Stroke1_v1_Sum.wav", "BellTree_Stroke2_v1_Sum.wav", "BellTree_Stroke3_v1_Sum.wav", "BellTree_Stroke4_v1_Sum.wav"], 60),
     }
     for name, (files, key) in singles.items():
         have = [f for f in files if os.path.exists(os.path.join(perc, f))]

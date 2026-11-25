@@ -57,7 +57,7 @@ def _extras(sid, q):
         line(q, vs, 0, [(5, 2), (8, 1), (9, 3)], beat=0.5, vel=58, oct_=0, scale=1.0)
         sub_under(q, "main", [(0, 0.0, N(q, 0, 1) + 12)], vel=80, gain=3.0, dur=6.0)
     elif sid == "stinger_quest":
-        chant(q, "main", 0, [(1, 1), (3, 1), (5, 2)], beat=0.0, vel=70, oct_=-1, name="men", gain=0.0, scale=1.0)
+        chant(q, "main", 0, [(1, 1), (5, 1), (8, 2)], beat=0.0, vel=70, oct_=-1, name="men", gain=0.0, scale=1.0)
         sub_under(q, "main", [(0, 0.0, N(q, 0, 1) + 12)], vel=84, gain=4.0, dur=4.0)
 
 
@@ -134,7 +134,7 @@ def _stinger_act():
     q = _p("stinger_act", "A New Act", "A", "aeolian", 80, 6)
     sc = q.sc
     bl = _t(q, "peal", "tubular_bells", art="hit", sends={"hall": 0.9}, humanize={"ms": 20.0, "vel": 4}, gain_db=-1.0)
-    for k, d in enumerate([0, 7, 12, 15, 19, 24]):
+    for k, d in enumerate([0, 7, 12, 14, 19, 24]):
         bl.add(q.beat(0, 0.5 + k * 1.6), 10.0, N(q, d, 3), 54 + k * 5, "hit")
     dr = _t(q, "fifth", "horn_ens", legato=True, gain_db=-1.0)
     for m in (N(q, 0, 2), N(q, 7, 2), N(q, 12, 2)):
@@ -145,7 +145,7 @@ def _stinger_act():
     for m in (N(q, 0, 2), N(q, 7, 2)):
         tz.add(q.beat(1), 12.0, m, 70, "sus+swell")
     ch = _t(q, "choir", "choir_ah", legato=True, sends={"hall": 0.9}, gain_db=-2.0)
-    for m in (N(q, 0, 3), N(q, 7, 3), N(q, 12, 3), N(q, 15, 3)):
+    for m in (N(q, 0, 3), N(q, 7, 3), N(q, 12, 3), N(q, 19, 3)):
         ch.add(q.beat(2), 16.0, m, 56, "sus+swell")
     tp = _t(q, "roll", "timpani", art="roll", gain_db=-3.0)
     tp.add(q.beat(2, 0.0), 12.0, fit(N(q, 0, 2), 41, 50), 74, "roll+swell")
@@ -162,16 +162,16 @@ def _stinger_discovery():
     q = _p("stinger_discovery", "A Place Found", "D", "lydian", 76, 3)
     sc = q.sc
     ce = _t(q, "celesta", "celesta", art="hit", sends={"hall": 0.85}, gain_db=1.0)
-    for k, d in enumerate((4, 7, 11, 14)):
+    for k, d in enumerate((0, 7, 12, 14)):
         ce.add(q.beat(0, k * 0.75), 6.0, N(q, d, 6), 56, "hit")
     gl = _t(q, "glass", "wine_glass", legato=True, gain_db=-3.0, sends={"hall": 0.9}, attack=0.6)
-    for m in (N(q, 18, 5), N(q, 14, 5)):
+    for m in (N(q, 19, 5), N(q, 14, 5)):
         gl.add(q.beat(0, 1.0), 9.0, m, 40, "sus")
     ch = _t(q, "choir", "choir_ah", legato=True, sends={"hall": 0.9}, gain_db=-2.0)
-    for m in (N(q, 12, 3), N(q, 18, 3), N(q, 21, 3), N(q, 26, 3)):
+    for m in (N(q, 12, 3), N(q, 19, 3), N(q, 24, 3), N(q, 26, 3)):
         ch.add(q.beat(0, 1.0), 10.0, m, 50, "sus+swell")
     st = _t(q, "strings", "viola_ens", legato=True, gain_db=-3.0)
-    for m in (N(q, 0, 3), N(q, 7, 3), N(q, 11, 3)):
+    for m in (N(q, 0, 3), N(q, 7, 3), N(q, 12, 3)):
         st.add(q.beat(0), 11.0, m, 44, "sus+swell")
     sb = _t(q, "sub", "sub", legato=True, gain_db=-4.0, sends={"hall": 0.1})
     sb.add(q.beat(0), 12.0, N(q, 0, 1) + 12, 60)
@@ -184,7 +184,7 @@ def _stinger_quest():
     q = _p("stinger_quest", "A Step", "D", "dorian", 84, 2)
     sc = q.sc
     ce = _t(q, "celesta", "celesta", art="hit", sends={"hall": 0.7}, gain_db=1.0)
-    for k, d in enumerate((0, 3, 7)):
+    for k, d in enumerate((0, 7, 14)):
         ce.add(q.beat(0, k * 0.5), 5.0, N(q, d, 6), 60, "hit")
     vc = _t(q, "cello", "cello_solo", legato=True, sends={"hall": 0.7}, gain_db=-1.0)
     line(q, vc, 0, [(None, 2.0), (4, 1.0), (1, 4.0)], vel=56, oct_=-1)

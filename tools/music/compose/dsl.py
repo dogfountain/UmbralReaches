@@ -50,8 +50,8 @@ class P:
         self.rng = random.Random(seed)
         self._tr = {}
 
-    def stem(self, name, role="bed", gain_db=0.0, ref=False, air_db=0.0):
-        self.p.stems[name] = {"role": role, "gain_db": gain_db, "ref": ref, "air_db": air_db}
+    def stem(self, name, role="bed", gain_db=0.0, ref=False, air_db=0.0, **fx):
+        self.p.stems[name] = {"role": role, "gain_db": gain_db, "ref": ref, "air_db": air_db, **fx}
 
     def track(self, name, instrument, stem, **kw):
         t = Track(name=name, instrument=instrument, stem=stem, **kw)

@@ -294,6 +294,10 @@ def render_piece(piece, lib, seed=7, progress=None):
         for space, w in wet.items():
             if np.abs(w).max() > 1e-6:
                 mix = mix + dsp.fft_convolve(w, irs[space])[:n_total + tail_n]
+        if sinfo.get("mid_db"):
+            mix = dsp.eq_bell(mix, 2000.0, 0.8, float(sinfo["mid_db"]))
+        if sinfo.get("mud_db"):
+            mix = dsp.eq_bell(mix, 330.0, 0.7, float(sinfo["mud_db"]))
         if sinfo.get("air_db"):
             mix = dsp.air_shelf(mix, float(sinfo["air_db"]))
         mix *= 10.0 ** (float(sinfo.get("gain_db", 0.0)) / 20.0)

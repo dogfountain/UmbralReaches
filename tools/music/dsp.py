@@ -117,6 +117,19 @@ def air_shelf(x, db, f_lo=4500.0, f_hi=9000.0):
     return out
 
 
+def eq_bell(x, f0, octaves, db):
+    """A smooth bell in log-frequency (gaussian, `octaves` wide at one sigma) of `db` at f0 Hz: a cut keeps 1-4 kHz light under dialogue, or the
+    200-500 Hz mud out of a stack of busy stems."""
+    n = x.shape[0]
+    size = 1 << int(np.ceil(np.log2(max(n, 2))))
+    fr = np.maximum(np.fft.rfftfreq(size, 1.0 / SR), 1.0)
+    g = 10.0 ** (db * np.exp(-0.5 * (np.log2(fr / f0) / octaves) ** 2) / 20.0)
+    out = np.empty_like(x)
+    for c in range(x.shape[1]):
+        out[:, c] = np.fft.irfft(np.fft.rfft(x[:, c], size) * g, size)[:n]
+    return out
+
+
 def reverb_ir(rt60=4.0, predelay=0.03, damp=0.5, brightness=0.6, seed=1, sr=SR):
     """A synthetic hall: stereo noise whose three bands decay at their own rates (lows linger, highs go first as `damp` rises)."""
     rng = np.random.default_rng(seed)

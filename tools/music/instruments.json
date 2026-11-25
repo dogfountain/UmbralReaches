@@ -44,6 +44,8 @@
   "cymbal_swell": {"sus": "@cymbal_hit", "hit": "@cymbal_hit", "one_shot": true, "note": "a cymbal hit: played with art hit+rev it is the riser into a downbeat"},
   "cymbal_hit": {"sus": "@cymbal_hit", "hit": "@cymbal_hit", "one_shot": true},
   "gong_scrape": {"sus": "@gong_scrape", "hit": "@gong_scrape", "one_shot": true},
+  "cymbal_bow": {"sus": "@cymbal_bow", "hit": "@cymbal_bow", "one_shot": true},
+  "bell_tree":  {"sus": "@bell_tree", "hit": "@bell_tree", "one_shot": true},
   "wine_glass": {"sus": "../VCSL-1.2.2-RC/Idiophones/Friction Idiophones/Wine Glasses - Slow.sfz"},
   "timpani":    {"sus": "Timpani.sfz", "hit": "Timpani.sfz", "roll": "TimpaniRolls.sfz", "one_shot": true},
   "tubular_bells": {"sus": "TubularBells.sfz", "one_shot": true},
