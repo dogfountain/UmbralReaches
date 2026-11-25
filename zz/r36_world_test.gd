@@ -98,6 +98,8 @@ func _watch() -> void:
 		await _wait(1.0)
 		if int((w.call("info") as Dictionary).wave) >= 3:
 			break
+		if p.global_position.distance_to(w.global_position) > 30.0:      # (she fell through ground that had not loaded and was set down at home: back to the post)
+			p.teleport(w.global_position + Vector3(0, 0.5, 0) - (w.get("face") as Vector3) * 6.0)
 	inf = w.call("info")
 	ok(int(inf.wave) >= 3, "an assault comes at the post (%d hollowed; %s next %s present %s in_assault %s fallen_t %s dist %.1f)" % [int(inf.wave), w.get("id"), w.get("_next"), w.get("_present"), w.get("_in_assault"), w.get("_fallen_t"), p.global_position.distance_to(w.global_position)])
 	var wave: Array = w.get("_wave")
