@@ -207,8 +207,8 @@ static func emit(host: Node3D, items: Dictionary, stones: Dictionary, canopy: Di
 			var ch := _chunk(host, chunks, key, csize, ground)
 			var n := buf.size() / 16
 			for m: Array in meshes:
-				var f := _merge_cells(m[1], tall, st) if authored else 0
-				if f > 1:
+				if authored and MERGE_CELLS.has(m[1]):
+					var f: int = MERGE_CELLS[m[1]]
 					var sk := Vector3i(floori(float(key.x) / f), floori(float(key.y) / f), key.z)
 					var ak: String = "%s|%d|%d|%d" % [m[1], sk.x, sk.y, sk.z]
 					if not far.has(ak):
@@ -290,17 +290,6 @@ static func emit(host: Node3D, items: Dictionary, stones: Dictionary, canopy: Di
 		stones.clear()
 		canopy.clear()
 	return counts
-
-
-## Chunks per side of the merged node a Blender kind's layer goes into (0: its own chunk). The far layers of the tall kinds (MERGE_CELLS),
-## and every layer of the low plants that cast no shadow (shrubs, grass, bracken: a plant fades by its own distance in its shader, so a
-## bigger cell only culls later, and no shadow pass sees them).
-static func _merge_cells(tag: String, tall: bool, st: Array) -> int:
-	if tall:
-		return int(MERGE_CELLS.get(tag, 0))
-	if bool(st[1]):
-		return 0
-	return 2 if tag in ["c", "s", "cn", "cf"] else 0
 
 
 ## One merged far-layer node: the parts' plants (each written relative to its own chunk) rewritten relative to the cell's centre.
