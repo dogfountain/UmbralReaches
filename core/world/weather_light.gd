@@ -18,7 +18,7 @@ const KINDS := {
 		"fog_albedo": Color(0.13, 0.14, 0.17), "fire_mul": 0.75, "lamp_flicker": 0.7, "ambient_mul": 0.85},
 	"monsoon": {"key_mul": 0.05, "cloud_cover": 0.97, "cloud_speed": 3.0, "fog_density_add": 0.014, "shaft_mul": 0.1,
 		"fog_albedo": Color(0.13, 0.15, 0.17), "fire_mul": 0.7, "lamp_flicker": 0.7, "ambient_mul": 0.85},
-	"gale": {"key_mul": 0.9, "cloud_cover": 0.55, "cloud_speed": 7.0, "shaft_mul": 1.15, "fire_mul": 1.15, "lamp_flicker": 1.9},
+	"gale": {"key_mul": 0.9, "cloud_cover": 0.45, "cloud_speed": 7.0, "shaft_mul": 1.15, "fire_mul": 1.15, "lamp_flicker": 1.9},
 	"tornado": {"key_mul": 0.1, "cloud_cover": 0.9, "cloud_speed": 6.0, "fog_density_add": 0.008, "fog_albedo": Color(0.1, 0.12, 0.1),
 		"ambient_tint": Color(0.82, 1.0, 0.82), "lamp_flicker": 1.8},
 	"hailstorm": {"key_mul": 0.2, "cloud_cover": 0.85, "cloud_speed": 3.0, "fog_density_add": 0.004, "ambient_mul": 0.8,
