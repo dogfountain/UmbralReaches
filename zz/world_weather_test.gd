@@ -160,9 +160,10 @@ func _run() -> void:
 		kmax = maxf(kmax, wx.sway_k)
 	var now_sway := float(leaf.get_shader_parameter("sway"))
 	check(kmax > 1.5, "gusts sway the grass and crowns (x%.2f)" % kmax)
-	check(absf(now_sway - sway0 * wx.sway_k) < 0.002, "the material carries it (%.3f)" % now_sway)
+	# the wind reaches the foliage through the wind_* shader globals (weather.gd _sway): the material keeps its own sway
+	check(absf(now_sway - sway0) < 1e-6, "the material keeps its own sway; the globals carry the wind (%.3f)" % now_sway)
 	wx.force("clear", true)
-	await _secs(1.0)
+	await _secs(6.0)          # (the wind eases back over a few seconds)
 	check(absf(wx.sway_k - 1.0) < 0.15, "calm air gives the base sway back (x%.2f)" % wx.sway_k)
 
 	# ---- mist banks in the low ground

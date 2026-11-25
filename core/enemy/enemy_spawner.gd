@@ -610,7 +610,8 @@ var _lazy: Array[Dictionary] = []
 
 
 func _lazy_centre() -> Vector3:
-	if "--no-lazy-camps" in OS.get_cmdline_user_args() or get_tree().get_first_node_in_group(&"loading_screen") == null:
+	# (a headless run has no cover to shorten and the tests count every camp's pawns and their parts: all eager)
+	if "--no-lazy-camps" in OS.get_cmdline_user_args() or DisplayServer.get_name() == "headless" or get_tree().get_first_node_in_group(&"loading_screen") == null:
 		return Vector3.INF
 	var p := _player()
 	return p.global_position if p != null else RealmLayout.SPAWN

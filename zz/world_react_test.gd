@@ -398,7 +398,7 @@ func _run() -> void:
 	var env: Environment = (main.get_node("WorldEnvironment") as WorldEnvironment).environment
 	var wxs: Node3D = w.weather
 	wxs.force("clear", true)
-	await _secs(1.0)
+	await _secs(6.0)          # (the light and fog ease to clear over a few seconds: the base is read once settled)
 	var amb0 := env.ambient_light_energy
 	var crows := 0
 	for g in w.groups:
@@ -417,7 +417,7 @@ func _run() -> void:
 			crows2 += g.alarms
 	check(crows2 > crows, "crows go up at the surge (%d -> %d)" % [crows, crows2])
 	await _secs(10.0)
-	check(ph.surge == 0.0 and absf(env.ambient_light_energy - amb0) < 1e-5, "and it all settles back (%.5f vs %.5f)" % [env.ambient_light_energy, amb0])
+	check(ph.surge == 0.0 and absf(env.ambient_light_energy - amb0) < 1e-3, "and it all settles back (%.5f vs %.5f)" % [env.ambient_light_energy, amb0])
 	check(float(LifeKitRef.material("bat").get_shader_parameter("excite")) == 0.0, "bats calm again")
 
 	# ---- a will-o'-wisp

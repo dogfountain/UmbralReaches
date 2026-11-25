@@ -358,8 +358,9 @@ func _apply_env() -> void:
 	# only the weather's own mist, rain and fog kinds (not the roof or the room), so a clear night's stars stay clear. Free (a fog parameter).
 	var haze := clampf((-(mist * OFF_BEGIN_MIST + rain * OFF_BEGIN_RAIN) - minf(WxState.fog_depth, 0.0) * wxk) / SKY_HAZE_M, 0.0, 1.0)
 	var haze_v := clampf(WxState.fog_vol * wxk / SKY_HAZE_VOL, 0.0, 1.0)
-	_env_offset("fog_sky_affect", haze * SKY_HAZE_AFFECT, 0.01)
-	_env_offset("volumetric_fog_sky_affect", haze_v * SKY_HAZE_AFFECT, 0.01)
+	# (a tail of the eased fog under a hundredth of the haze is clear sky: the offset lands on exactly 0 and the Environment on its base)
+	_env_offset("fog_sky_affect", haze * SKY_HAZE_AFFECT if haze >= 0.01 else 0.0, 0.01)
+	_env_offset("volumetric_fog_sky_affect", haze_v * SKY_HAZE_AFFECT if haze_v >= 0.01 else 0.0, 0.01)
 	_env_offset("fog_height_density", -shut * Atmosphere.HAZE_DENSITY, 0.0002)
 	_env_offset("ambient_light_energy", flash * OFF_AMBIENT_FLASH * _flash_gain * (1.0 - _indoor) + _pulse + _indoor * INDOOR_AMBIENT, 0.0)
 	Interiors.warm_ambient(_env, _indoor, _amb)
