@@ -162,6 +162,11 @@ func _horses() -> void:
 	await _wait(0.4)
 	Travel.items["grave_ash"] = 0
 	# through the wanderer's own [E] (the sensor finds it), not a call on the horse
+	var hsense := h.get_node_or_null("InteractSense") as Area3D
+	if hsense != null:
+		print("  horse sense: at %s monitorable %s layer %d radius %s mode %d visible %s dist %.2f" % [hsense.global_position, hsense.monitorable, hsense.collision_layer, (hsense.get_child(0) as CollisionShape3D).shape, h.process_mode, h.is_visible_in_tree(), hsense.global_position.distance_to(p.global_position)])
+	else:
+		print("  horse has no InteractSense: %s" % [h.get_children()])
 	var it: Variant = p.get("_interact_target")
 	print("  horse %s at %s, wanderer at %s, near %s, can %s" % [h.name, h.global_position, p.global_position, (p.get("interaction").get("_interact_near") as Array).size(), h.call("can_interact")])
 	print("  player: physics %s, paused %s, dead %s, riding %s, busy %s, sensor overlaps %s" % [p.is_physics_processing(), get_tree().paused, p.get("dead"), p.get("riding"), p.get("_busy"), (p.get_node("InteractSensor") as Area3D).get_overlapping_areas().size()])

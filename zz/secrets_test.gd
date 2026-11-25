@@ -395,6 +395,10 @@ func _walk_pts(label: String, from: Vector3, pts: Array[Vector3], teleport := tr
 					var col := p.get_slide_collision(ci)
 					var cn: Variant = col.get_collider()
 					print("STUCK   touching %s at %s normal %s" % [p.get_path_to(cn as Node) if cn is Node else cn, col.get_position().snapped(Vector3.ONE * 0.01), col.get_normal().snapped(Vector3.ONE * 0.01)])
+				for sh in get_tree().root.find_children("*", "CollisionShape3D", true, false):
+					var csh := sh as CollisionShape3D
+					if csh.shape != null and Vector2(csh.global_position.x - p.global_position.x, csh.global_position.z - p.global_position.z).length() < 2.5 and absf(csh.global_position.y - p.global_position.y) < 3.0:
+						print("STUCK   shape %s %s at %s size %s" % [p.get_path_to(csh), csh.shape.get_class(), csh.global_position.snapped(Vector3.ONE * 0.01), (csh.shape as BoxShape3D).size if csh.shape is BoxShape3D else csh.shape.get_debug_mesh().get_aabb().size])
 				p.debug_drive(Vector3.ZERO)
 				return false
 			p.debug_drive(Vector3(d.x, 0, d.y).normalized(), false)
