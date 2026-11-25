@@ -88,6 +88,10 @@ def main():
     ap.add_argument("--region", default="region_thornwood")
     ap.add_argument("--boss", default="boss_r37_hierarch")
     ap.add_argument("--top", type=float, default=-14.0)
+    ap.add_argument("--region-secs", type=float, default=50.0)
+    ap.add_argument("--boss-secs", type=float, default=60.0)
+    ap.add_argument("--interior", default="")
+    ap.add_argument("--interior-secs", type=float, default=60.0)
     a = ap.parse_args()
     L = 150.0
 
@@ -119,9 +123,9 @@ def main():
         y[-f:] *= np.linspace(1, 0, f, dtype=np.float32)[:, None]
         return y * 10.0 ** (db / 20.0)
 
-    region = window(a.region, 50.0, -1.0)
+    region = window(a.region, a.region_secs, -1.0)
     bp, bs = load_piece(os.path.join(a.music, a.boss))
-    bn = int(60 * SR)
+    bn = int(a.boss_secs * SR)
     base = tile(bs["base"], bn)
     high = tile(bs["high"], bn)
     hk = np.clip((np.arange(bn) / SR - 20.0) / 3.0, 0.0, 1.0)[:, None].astype(np.float32)              # phase 2 at 20 s: the high stem comes in over 3 s
@@ -130,6 +134,13 @@ def main():
     gap = np.zeros((int(2.0 * SR), 2), dtype=np.float32)
     sections = [("Hearthward night: explore, tension, combat, aftermath, rest (director levels)", night), ("A region's piece: %s (-1 dB, the explore bed muted)" % a.region, region),
                 ("Boss theme: %s (-9 dB, phase 2 at +20 s)" % a.boss, boss)]
+    if a.interior:                                               # an interior piece at the director's level (calm: breath 0.8, three stems)
+        ist = load_piece(os.path.join(a.music, a.interior))[1]
+        ni = int(a.interior_secs * SR)
+        kin = 0.9 * (0.55 + 0.45 * 0.8)
+        fi = np.clip(np.arange(ni) / SR / 3.0, 0, 1)[:, None].astype(np.float32)
+        room = sum(tile(ist[k], ni) * g for k, g in (("bed_low", kin), ("bed_mid", kin * 0.9), ("bed_high", kin))) * fi
+        sections.insert(2, ("An interior: %s (calm, the room's three stems)" % a.interior, room.astype(np.float32)))
     full = np.concatenate([np.concatenate([s, gap]) for _, s in sections])
     # one constant gain: the loudest 3 s of the whole demo sits at --top LUFS short-term
     blk = int(3 * SR)

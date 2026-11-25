@@ -14,6 +14,7 @@ cinematic one, so the world changes colour as the wanderer walks:
   salt       F# dorian         the pale flats: breath and glass over a deep sub, a violin harmonic, a taiko hit once in a long while"""
 from compose.dsl import P, invert, lift
 from compose import lines as L
+from compose import motion as M
 from compose.cine import subnote, sparkle, chant, organ_floor, sub_under, conform, N, fit, low, chord, voice, seg_chords, line, QUAL
 
 HALL = {"hall": {"rt60": 7.2, "predelay": 0.045, "damp": 0.6, "brightness": 0.4},
@@ -95,6 +96,36 @@ def _sacred(q, s):
         sub_under(q, "main", [(bar, beat, subnote(q, 0))], vel=100, gain=sac.get("sub_db", 3.0), dur=5.0)
 
 
+MOTION = {   # round 6: the line that always moves, per region: (counter-line instruments by variant, bell figure instruments, bass instrument)
+    "thornwood": (("cello_solo", "viola_ens", "cello_solo", "viola_ens"), ("glockenspiel", "wine_glass"), "bass_ens"),
+    "fen": (("viola_ens", "cello_solo", "violin_solo", "viola_ens"), ("celesta", "wine_glass"), "cello_ens"),
+    "moor": (("horn_ens", "cello_solo", "horn_ens", "viola_ens"), ("tubular_bells", "celesta"), "bass_ens"),
+    "downs": (("horn_ens", "viola_ens", "cello_solo", "horn_ens"), ("glockenspiel", "celesta"), "cello_ens"),
+    "rift": (("trombone", "horn_ens", "trombone", "cello_solo"), ("tubular_bells", "wine_glass"), "tuba"),
+    "ossuary": (("cello_solo", "viola_ens", "horn_ens", "cello_solo"), ("celesta", "tubular_bells"), "bass_ens"),
+    "heights": (("violin_solo", "horn_ens", "violin_solo", "viola_ens"), ("celesta", "glockenspiel"), "cello_ens"),
+    "salt": (("violin_solo", "cello_solo", "viola_ens", "violin_solo"), ("wine_glass", "celesta"), "bass_ens"),
+}
+
+
+def _motion(q, rid):
+    """Round 6: under and over the drone something moves: the chord goes to the fifth, the fourth or the next chord every two bars, a bass walks, a counter-line
+    changes instrument with the variant, bells answer. It fades in and out with the piece (the same envelope as the drone), so the silences at the ends stay."""
+    segs = q.__dict__.get("_segs", [])
+    if not segs:
+        return
+    counters, figs, low_inst = MOTION[rid]
+    hs = M.chunks(q, segs)
+    nb = q.p.bars
+    env = env_of(nb, 0.5, floor=-36.0)
+    trs = []
+    trs.append(M.bass_walk(q, "main", hs, 2 if low_inst != "tuba" else 1, 40, -4.0, inst=low_inst))
+    trs.extend(M.counter(q, "main", hs, counters, octv=3, vel=36, gain=-5.0, per_bar=2 if q.p.bar_sec > 3.8 else 1).values())
+    trs.extend(M.figure(q, "main", hs, figs, octv=5, vel=30, gain=-7.0).values())
+    for t in trs:
+        q.swell(t, env)
+
+
 def build_region(rid):
     s = SPECS[rid]
     q = P("region_" + rid, s["title"], s["key"], s["mode"], s["bpm"], s["bars"], bpb=s["bpb"], loop=False, role="region", tail=10.0,
@@ -103,6 +134,7 @@ def build_region(rid):
     q.p.meta = {"palette": s["palette"], "silence": "everything breathes in from silence and back out; single notes never closer than a few bars"}
     BUILD[rid](q, s)
     _sacred(q, s)
+    _motion(q, rid)
     q.p.tracks = [t for t in q.p.tracks if t.notes]
     conform(q.p)
     return q.p

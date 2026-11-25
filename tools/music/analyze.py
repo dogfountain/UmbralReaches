@@ -350,7 +350,7 @@ def stasis_scan(ids, brief=False):
             if not notes:
                 continue
             notes.sort()
-            events = [0.0]
+            events = [] if p.loop else [0.0]
             prev = None
             for b0, b1, m, pitched in notes:
                 if not pitched:
@@ -360,7 +360,10 @@ def stasis_scan(ids, brief=False):
                 if state != prev:
                     events.append(b0)
                     prev = state
-            events.append(p.beats)
+            if p.loop and events:
+                events.append(events[0] + p.beats)            # a loop is a circle: the stretch across the seam counts
+            else:
+                events.append(p.beats)
             events = sorted(set(events))
             gaps = [(events[i + 1] - events[i]) * spb for i in range(len(events) - 1)]
             bad = [g for g in gaps if g > thr]

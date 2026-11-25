@@ -14,6 +14,7 @@ from compose.dsl import P, invert, stretch, lift, F, FF, MF
 from compose.cine import clear_seam, subnote, sparkle, chant, organ_floor, sub_under, conform, N, fit, low, chord, voice, seg_chords, grid, repeat_grid, hold, swell_hold, curve, line, stab, silence_gate, QUAL
 from compose.suites import HEARTH_A, HEARTH_B, PEAL_A
 from compose import lines as L
+from compose import motion as M
 
 HALL = {"hall": {"rt60": 4.6, "predelay": 0.03, "damp": 0.58, "brightness": 0.45}, "chapel": {"rt60": 2.8, "predelay": 0.02, "damp": 0.5, "brightness": 0.55}}
 WOOD = [(5, 3), (6, 3), (5, 3), (4, 3), (2, 3), (1, 6)]
@@ -164,13 +165,22 @@ def build_boss(bid):
         line(q, vs_, s["brk"][0], stretch(s["tune"], 1.2)[:5], vel=70, oct_=0)
     if s.get("high_extra"):
         s["high_extra"](q, T, drum, segs, s)
+    # motion (round 6): the harmony moves every two bars, the ostinato develops (A, A', B and a fill into each section), brass and strings carry a counter-line
+    # that changes with the section, bells answer on the high stem
+    hs = M.chunks(q, segs)
+    gone = {"cello_ostinato", "bass_ostinato", "strings_drive", "viola_drive"}
+    q.p.tracks = [t for t in q.p.tracks if t.name not in gone]
+    M.riffs(q, "base", "base", hs, vel_c=90, vel_b=92, arp_stem="high", arp_insts=("violin_ens", "viola_ens"))
+    M.counter(q, "base", hs, ("trombone", "horn_ens", "cello_solo", "horn_ens"), octv=3, vel=58, gain=-2.0, per_bar=1, name="counter_base", sends={"hall": 0.45})
+    M.counter(q, "high", hs, ("horn_ens", "violin_solo", "horn_ens", "trumpet"), octv=4, vel=70, gain=-1.0, per_bar=2, name="counter_high", sends={"hall": 0.45})
+    M.figure(q, "high", hs, ("tubular_bells", "glockenspiel", "celesta"), octv=5, vel=48, gain=-3.0, name="bells_high")
     # the breakdown: for two bars the drums and the drive drop out and only the weight stays (basses, brass, choir), then everything lands on one
     # enormous hit: a boss theme that never lets go is tiring, one that lets go and comes back is a fight
     if s.get("brk"):
         a, b = s["brk"]
         for t in q.p.tracks:
             if t.name in ("taiko", "war_drum", "cello_ostinato", "bass_ostinato", "toms", "toms_hi", "snares", "strings_drive", "viola_drive",
-                          "anvil", "brake_drum", "timpani", "cymbal", "tune_horn", "high_brass_tune", "high_trombone_tune", "rumble"):
+                          "anvil", "brake_drum", "timpani", "cymbal", "tune_horn", "high_brass_tune", "high_trombone_tune", "rumble", "arp_violin_ens", "arp_viola_ens"):
                 silence_gate(q, t, [(a, b)])
         ld_ = drum("landing", "war_drum", "base", gain_db=2.0, sends={"hall": 0.6}, humanize={"ms": 0.0, "vel": 0})
         ld_.add(q.beat(b), 5.0, 36, 118, "hit")

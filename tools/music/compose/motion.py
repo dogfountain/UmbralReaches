@@ -40,7 +40,7 @@ def chunks(q, segs, size=2):
                 r, ql = nxt[2], nxt[3]                       # anticipate the next chord
             else:
                 r, ql = root + (7, 10, 5, 7)[(v + c) % 4], "5"
-            out.append({"b": b + c * size, "n": min(size, n - c * size), "root": r, "qual": ql, "v": v, "i": i, "c": c, "last": c == k - 1})
+            out.append({"b": b + c * size, "n": (n - c * size) if c == k - 1 else size, "root": r, "qual": ql, "v": v, "i": i, "c": c, "last": c == k - 1})
     return out
 
 
@@ -54,13 +54,11 @@ def bass_walk(q, stem, hs, octv=2, vel=46, gain=-3.0, inst="bass_ens", name="bas
     tr = _tr(q, name + "_" + stem, inst, stem, legato=True, gain_db=gain, sends={"hall": 0.4})
     for h in hs:
         r, v = h["root"], h["v"]
-        seq = ((0, 7), (0, -1), (7, 5), (0, 4))[v] if h["c"] % 2 == 0 else ((7, 0), (5, 7), (0, 10), (7, 5))[v]
+        seq = ((0, 7), (0, 5), (7, 12), (0, 7))[v] if h["c"] % 2 == 0 else ((7, 0), (5, 0), (0, 7), (7, 12))[v]            # fifths, fourths and octaves: the line walks without grinding on a pad
         for k in range(h["n"]):
             semi = r + seq[k % 2]
             m = N(q, semi, octv)
             tr.add(q.beat(h["b"] + k), q.bpb + 0.5, m, vel + (4 if k == 0 else 0))
-            if v in (1, 3) and k == 1:                        # a passing note on the last beat: the line walks
-                tr.add(q.beat(h["b"] + k, q.bpb - 1.0), 1.4, step(q, semi, 1, octv), vel - 8)
     return tr
 
 

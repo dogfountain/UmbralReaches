@@ -119,12 +119,31 @@ def _cave(q):
         tr.add(q.beat(bar, beat), 6.0, N(q, semi, octv), 38 + (i % 3) * 5, "hit" if inst != "wine_glass" else "sus")
 
 
+PLANS = {"interior_hall": [(2, 8, 0, "5"), (10, 4, 8, "5"), (14, 4, 0, "5")], "interior_crypt": [(2, 8, 0, "5"), (10, 4, 1, "5"), (14, 4, 0, "5")],
+         "interior_cave": [(2, 8, 0, "5"), (10, 4, 7, "5"), (14, 4, 0, "5")]}
+MOTION = {"interior_hall": (("cello_solo", "viola_ens", "horn_ens"), ("tubular_bells", "celesta"), 36), "interior_crypt": (("cello_solo", "viola_ens"), ("wine_glass", "tubular_bells"), 32),
+          "interior_cave": (("viola_ens", "cello_solo"), ("celesta", "glockenspiel", "wine_glass"), 32)}
+
+
+def _motion(q, pid):
+    """Round 6: a line that moves in every room: the chord goes to the fifth, the fourth, the flat seventh every two bars, a bass walks, a counter-line passes between
+    instruments, soft bells answer. Nothing starts in the first two bars (a clean loop seam)."""
+    from compose import motion as M
+    counters, figs, vel = MOTION[pid]
+    hs = [h for h in M.chunks(q, PLANS[pid]) if h["b"] < q.p.bars]
+    M.bass_walk(q, "bed_low", hs, 2, 38, -4.0)
+    hs0 = [{"b": 0, "n": 2, "root": 0, "qual": "5", "v": 3, "i": 3, "c": 0, "last": False}]          # the line runs across the seam (a soft, swelling counter-line: no strike)
+    M.counter(q, "bed_mid", hs0 + hs, counters, octv=3, vel=vel, gain=-3.0, per_bar=2)
+    M.figure(q, "bed_high", hs, figs, octv=5, vel=vel - 4, gain=-3.0)
+
+
 BUILD = {"interior_hall": _hall, "interior_crypt": _crypt, "interior_cave": _cave}
 
 
 def build_interior(pid):
     q = _piece(pid)
     BUILD[pid](q)
+    _motion(q, pid)
     q.p.meta = {"palette": "sparse interior piece; stems named like the suites' beds", "rooms": pid}
     q.p.tracks = [t for t in q.p.tracks if t.notes]
     return conform(q.p)
