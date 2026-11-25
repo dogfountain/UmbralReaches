@@ -395,6 +395,20 @@ func _walk_pts(label: String, from: Vector3, pts: Array[Vector3], teleport := tr
 					var col := p.get_slide_collision(ci)
 					var cn: Variant = col.get_collider()
 					print("STUCK   touching %s at %s normal %s" % [p.get_path_to(cn as Node) if cn is Node else cn, col.get_position().snapped(Vector3.ONE * 0.01), col.get_normal().snapped(Vector3.ONE * 0.01)])
+				var sq := PhysicsShapeQueryParameters3D.new()
+				var ss := SphereShape3D.new()
+				ss.radius = 0.3
+				sq.shape = ss
+				sq.transform = Transform3D(Basis.IDENTITY, p.global_position + fwd * 0.5 + Vector3.UP * 0.3)
+				sq.exclude = [p.get_rid()]
+				for hit2: Dictionary in sp.intersect_shape(sq, 8):
+					var co: Object = hit2.collider
+					var kids := []
+					if co is Node:
+						for ch in (co as Node).get_children():
+							if ch is CollisionShape3D:
+								kids.append("%s %s@%s" % [ch.name, (ch as CollisionShape3D).shape.get_class(), (ch as Node3D).global_position.snapped(Vector3.ONE * 0.01)])
+					print("STUCK   near-body %s shape_idx %s children %s" % [p.get_path_to(co as Node) if co is Node else co, hit2.shape, kids.slice(0, 6)])
 				for sh in get_tree().root.find_children("*", "CollisionShape3D", true, false):
 					var csh := sh as CollisionShape3D
 					if csh.shape != null and Vector2(csh.global_position.x - p.global_position.x, csh.global_position.z - p.global_position.z).length() < 2.5 and absf(csh.global_position.y - p.global_position.y) < 3.0:
