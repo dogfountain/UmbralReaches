@@ -19,7 +19,7 @@ const FAMILIES := {
 	# family: [stiffness, drag, gravity, radius, damping at the root, at the end, colliders]
 	"robe": [0.6, 0.7, 2.2, 0.04, 1.0, 0.25, ["Hips", "Spine", "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "ground"]],
 	"cloak": [0.9, 0.78, 2.4, 0.04, 1.0, 0.25, ["Hips", "Spine", "Chest", "LeftUpperArm", "RightUpperArm", "ground"]],
-	"hood": [0.8, 0.7, 1.6, 0.03, 1.0, 0.35, ["Chest", "Head", "ground"]],
+	"hood": [1.6, 0.85, 2.4, 0.03, 1.0, 0.7, ["Chest", "Head", "ground"]],     # (stiff, damped to the tip: it flicked up into a bulge at the crown at a sprint and on landings; ClothBody also limits its turn)
 	"sleeveL": [0.7, 0.65, 1.8, 0.025, 1.0, 0.3, ["Chest", "Spine", "LeftUpperArm"]],
 	"sleeveR": [0.7, 0.65, 1.8, 0.025, 1.0, 0.3, ["Chest", "Spine", "RightUpperArm"]],
 	"belt": [0.6, 0.6, 2.6, 0.02, 1.0, 0.5, ["Hips", "Spine", "LeftUpperLeg", "RightUpperLeg"]],

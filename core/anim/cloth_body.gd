@@ -19,6 +19,9 @@ var _la := PackedVector3Array()
 var _lb := PackedVector3Array()
 var _r := PackedFloat32Array()
 var _names: Array[StringName] = []
+var _hood := PackedInt32Array()          ## the hood tail's bones and their rest turns (their swing is limited here)
+var _hood_rest: Array[Quaternion] = []
+const HOOD_LIM := 0.35                   ## rad
 var cap_a := PackedVector4Array()        ## this frame's capsules in the skeleton's (= the meshes') space: ends, radius, softness
 var cap_b := PackedVector4Array()
 
@@ -264,6 +267,10 @@ func setup(sk: Skeleton3D) -> bool:
 		_r.append(float(c[3]))
 	cap_a.resize(_bone.size())
 	cap_b.resize(_bone.size())
+	for i in sk.get_bone_count():
+		if String(sk.get_bone_name(i)).begins_with("Cloth_hood_"):
+			_hood.append(i)
+			_hood_rest.append(sk.get_bone_rest(i).basis.get_rotation_quaternion())
 	return not _bone.is_empty()
 
 
@@ -271,6 +278,17 @@ func _process_modification() -> void:
 	var sk := get_skeleton()
 	if sk == null:
 		return
+	# the hood's tail: its spring flicked up into a bulge at the crown at a sprint and on landings; each bone's turn from its rest
+	# is held under HOOD_LIM on a soft knee (past it only a quarter of the excess goes through: no stop, no corner)
+	for k in _hood.size():
+		var b := _hood[k]
+		var d := sk.get_bone_pose_rotation(b) * _hood_rest[k].inverse()
+		if d.w < 0.0:
+			d = -d
+		var a := d.get_angle()
+		if a > HOOD_LIM:
+			var keep := HOOD_LIM + (a - HOOD_LIM) * 0.25
+			sk.set_bone_pose_rotation(b, (Quaternion.IDENTITY.slerp(d, keep / a) * _hood_rest[k]).normalized())
 	for i in _bone.size():
 		var g := sk.get_bone_global_pose(_bone[i])
 		var a := g * _la[i]
