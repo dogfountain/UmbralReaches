@@ -182,7 +182,7 @@ func _build_wisps() -> void:
 	_wisps.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_wisps.top_level = true
 	_wisps.visible = false
-	mm.custom_aabb = AABB(Vector3(-80, -20, -80), Vector3(160, 40, 160))
+	mm.custom_aabb = AABB(Vector3(-900, -100, -900), Vector3(1800, 400, 1800))      # (the node is top_level at the origin and its instances sit at world positions: a 160 m box round the origin culled every wisp beyond it)
 	add_child(_wisps)
 	for i in n:
 		_wisp.append({"p": Vector3.ZERO, "home": Vector2.ZERO, "seed": _rng.randf(), "b": 0.0, "on_t": _rng.randf_range(-6.0, 10.0), "gy": 0.0})

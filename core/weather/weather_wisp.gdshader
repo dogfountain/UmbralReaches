@@ -6,9 +6,9 @@ render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabl
 // period. Billboarded; the MultiMesh's custom data: r = brightness 0..1 (the script fades each in and out), g = seed.
 // Inside 2.5 m of the eye it is gone (never a ball over the lens). Fogged like the land: far off a wisp is a faint point in the murk.
 
-uniform vec3 col : source_color = vec3(0.62, 0.95, 0.82);
-uniform float energy = 28.0;
-uniform float size = 0.65;
+uniform vec3 col : source_color = vec3(0.35, 1.0, 0.7);
+uniform float energy = 16.0;
+uniform float size = 1.0;
 varying float v_b;
 varying float v_seed;
 
@@ -28,7 +28,7 @@ void fragment() {
 	q.x += sin(q.y * 6.0 - t * 4.0 + v_seed * 20.0) * 0.08 * q.y;
 	float core = exp(-dot(vec2(q.x, q.y - 0.25) * vec2(9.0, 7.0), vec2(q.x, q.y - 0.25) * vec2(9.0, 7.0)));
 	float tongue = smoothstep(0.42, 0.0, abs(q.x) / max(1.0 - q.y, 0.05) * 0.55) * smoothstep(0.0, 0.2, q.y) * (1.0 - smoothstep(0.45, 0.95, q.y));
-	float halo = exp(-dot(vec2(q.x, q.y - 0.3), vec2(q.x, q.y - 0.3)) * 6.0) * 0.16;
+	float halo = exp(-dot(vec2(q.x, q.y - 0.3), vec2(q.x, q.y - 0.3)) * 5.0) * 0.4;
 	float breathe = 0.7 + 0.3 * sin(TIME * (0.8 + v_seed) + v_seed * 31.0) * sin(TIME * 2.9 + v_seed * 7.0);
 	ALBEDO = col * (core * 1.4 + tongue * 0.35 + halo) * energy * v_b * breathe;
 }
