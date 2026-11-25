@@ -18,7 +18,7 @@ const MOON_PROXY_LAYER := 1 << 16
 const LANTERN_PROXY_LAYER := 1 << 18
 ## 25 Nov (144 fps pass): the lantern throws only the wanderer's own ~600-triangle proxy. Nearby props in its cube map were
 ## ~340 shadow draws a frame (census at Fallowmere); the moon still shadows them.
-const LANTERN_CASTERS := LANTERN_PROXY_LAYER
+const LANTERN_CASTERS := FIRE_CASTERS & ~MOON_PROXY_LAYER   ## (Luke, 25 Nov, no visual costs: props shadowed by the lantern again; the terrain and undergrowth stay out, as in a fire's map)
 const MOON_CASTERS := 0xFFFFF & ~LANTERN_PROXY_LAYER
 
 # [energy, range, atten] multiplied onto the authored `base` meta. Idempotent.
@@ -34,8 +34,8 @@ const ILLUM := {
 	&"shaft": [0.68, 1.0, 1.0],                  # window/door trail; keep soft, not yard-wash
 	&"lamp": [0.85, 1.05, 1.0],                   # tavern/hearth/candles
 	&"glimmer": [1.05, 1.05, 1.4],
-	&"player_lantern": [0.70, 0.92, 1.0],        # soft personal pool, no robe wash (24 Nov lighting pass: 0.55 -> 0.66, so the lantern reads on his hands and face)
-	&"player_orb": [1.0, 0.8, 1.0],              # 26 Nov fps pass: 4.5 -> 3.6 m (a glow at his staff: fewer lit pixels and fog froxels)
+	&"player_lantern": [0.66, 1.05, 1.0],        # soft personal pool, no robe wash (24 Nov lighting pass: 0.55 -> 0.66, so the lantern reads on his hands and face)
+	&"player_orb": [1.0, 1.0, 1.0],
 	&"bounce": [0.26, 2.2, 1.2],                 # 24 Nov: the bounce of a fire or lit window (light_director.gd): faint, wide, shadowless,
 	                                             # (AAA pass: 0.16 / 1.8 / 1.4 lit nothing past the pool: walls and faces round a fire now take it)
 	                                             # x the source's energy; range x its range (>= 9 m); soft falloff (a wash, not a pool)
@@ -110,29 +110,29 @@ static func apply_fade(light: Light3D) -> void:
 			# spread into a 3-6 m blob; at 40 x 32 / 64 x 48 the haze holds to the flame, so it takes more to read as a halo
 			light.light_volumetric_fog_energy = 0.9
 		&"hero":
-			light.distance_fade_begin = 30.0                 # 26 Nov fps pass: 34 -> 30 (28 lights unfaded at Hearthward)
-			light.distance_fade_shadow = 14.0                # (a shadowed window spot re-renders its cone every frame: High only, 22 -> 14 m)
+			light.distance_fade_begin = 40.0                 # (Luke, 25 Nov: no visual costs: 40 m restored, was cut to 30)
+			light.distance_fade_shadow = 22.0
 			light.distance_fade_length = 10.0
 			light.light_volumetric_fog_energy = 1.2
 		&"shaft":
 			# a cone out of a window or a door. An omni here is a glow sphere; the spot is the trail on the ground.
-			light.distance_fade_begin = 26.0                 # 26 Nov fps pass: 30 -> 26 (a cone, mostly seen near)
+			light.distance_fade_begin = 40.0                 # (no visual costs: 40 m restored)
 			light.distance_fade_shadow = 0.0
-			light.distance_fade_length = 10.0
+			light.distance_fade_length = 12.0
 			light.light_volumetric_fog_energy = 0.55      # (polish, LA6: 1.05 drew a window's cone, seen edge-on, as a hard horizontal streak across the Holds' wall)
 		&"hero_fill":
-			light.distance_fade_begin = 22.0                 # 26 Nov fps pass: 26 -> 22
+			light.distance_fade_begin = 32.0
 			light.distance_fade_shadow = 12.0
 			light.distance_fade_length = 8.0
 			light.light_volumetric_fog_energy = 0.45
 		&"lamp":
 			# a kindled lamp: comfort light, short range, never a shadow
-			light.distance_fade_begin = 16.0                 # 26 Nov fps pass: 20 -> 16
+			light.distance_fade_begin = 26.0
 			light.distance_fade_shadow = 0.0
 			light.distance_fade_length = 8.0
 			light.light_volumetric_fog_energy = 0.22
 		&"glimmer":
-			light.distance_fade_begin = 14.0
+			light.distance_fade_begin = 16.0
 			light.distance_fade_shadow = 8.0
 			light.distance_fade_length = 6.0
 			light.light_volumetric_fog_energy = 0.28
@@ -154,7 +154,7 @@ static func apply_fade(light: Light3D) -> void:
 			# UNLIT brazier's ember, a secret's glint, a room's fill. Near the ground each one lit the froxel fog into a 3-6 m
 			# white or pink ball, the brightest thing in its view -- an unlit fire glowing brighter than a kindled one breaks
 			# "warmth is earned", and the meadow fire's pink cloud was the rejected "wide fire bloom". A breath of fog only)
-			light.light_volumetric_fog_energy = 0.0     # 26 Nov fps pass: was 0.1 (a breath nobody saw; a light with no fog energy skips the froxel pass)
+			light.light_volumetric_fog_energy = 0.1
 
 
 static func apply_shadows(light: Light3D) -> void:
@@ -176,11 +176,7 @@ static func apply_shadows(light: Light3D) -> void:
 			# On High shadows the hand lantern casts (Luke, 25 Nov: it lights him from the side, so his body and staff must throw
 			# a shadow away from it). Its shadow map follows him and is redrawn every frame, but it reaches only 4.5 m. Low and Off: none.
 			light.shadow_enabled = shadows and Settings.shadow_quality > 1
-			light.shadow_caster_mask = LANTERN_CASTERS     # only his coarse proxy (not props, the full body, ground or undergrowth)
-			if light.shadow_enabled:
-				# 26 Nov fps pass: no PCSS blocker search per lit pixel (any light_size > 0 pays it); a cheap blur instead. Range 4.5 -> 4.1 m (ILLUM)
-				(light as Light3D).light_size = 0.0
-				light.shadow_blur = 1.4
+			light.shadow_caster_mask = LANTERN_CASTERS     # his coarse proxy and the props round him (not the ground or undergrowth)
 		&"shaft":
 			# The trail is the fog cone. A shadow map on every window would re-render that cone.
 			light.shadow_enabled = false
@@ -259,7 +255,7 @@ const MOON_ATLAS := [1024, 1024, 1024]        ## by Settings.shadow_quality (0 =
 const MOON_FILTER := [1, 1, 1]                ## RenderingServer.ShadowQuality (1 very low; 2 low costs 1-2.6 ms)
 const MOON_BIAS := 0.06
 const MOON_NORMAL_BIAS := 2.5
-const MOON_FAR := [22.0, 24.0, 34.0]         ## shorter (Luke, 14 Nov; was 34 and 64 m): the far tree shadows were 0.33 ms of a fight frame
+const MOON_FAR := [22.0, 28.0, 44.0]         ## shorter (Luke, 14 Nov; was 34 and 64 m): the far tree shadows were 0.33 ms of a fight frame
 const MOON_SPLIT_1 := 0.23                   ## the near split still ends about 10 m out
 static var _atlas := 0
 static var _filter := -1
@@ -347,7 +343,7 @@ static func _under(node: Node, type_name: String) -> bool:
 ## rescale them); they get a distance fade so the clustered renderer can drop the far ones, and a
 ## shadowed omni/spot (two to six extra scene renders a frame) keeps its shadow only within
 ## REALM_SHADOW_FADE m and only on high world detail. Returns [lights, faded, shadows kept, shadows off].
-const REALM_FADE_BEGIN := 38.0
+const REALM_FADE_BEGIN := 46.0
 const REALM_SHADOW_FADE := 18.0
 
 

@@ -524,6 +524,9 @@ func _process(delta: float) -> void:
 			if not typing():
 				finish_line()
 		_animate_portrait()
+	elif _sub_t <= 0.0 and _sub_queue.is_empty():
+		_sub.visible = true                 # nothing open, nothing queued: only the subtitles' place is kept clear
+		return
 	_subtitles(delta)
 
 

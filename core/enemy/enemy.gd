@@ -844,7 +844,8 @@ func _physics_process(delta: float) -> void:
 		_hs_settle = _visual.position.length_squared() > 0.000001
 	_cache_player()
 	if boss: BossKit.keep_out(self, delta)       # the wanderer is eased out of a great one's body (boss_kit.gd)
-	_vb.tick(self, voice_family(), delta, _dist, boss, _state == IDLE or _state == CHASE or _state == RECOVER, _voice_pitch())
+	if not _vb.quiet(self, delta, _dist):       # (no breath due, no footfall possible: the arguments are not built)
+		_vb.tick(self, voice_family(), delta, _dist, boss, _state == IDLE or _state == CHASE or _state == RECOVER, _voice_pitch())
 	_poise_dmg = maxf(0.0, _poise_dmg - delta * poise / POISE_WINDOW)
 	_stagger_cd = maxf(0.0, _stagger_cd - delta)
 	_atk_cd = maxf(0.0, _atk_cd - delta)
@@ -1450,7 +1451,9 @@ func _turn_toward(dir: Vector3, delta: float) -> void:
 	# the face turns in world space: a foe inside a turned area (the Ossuary stands at OssFrame.YAW) is not off by its turn
 	# (the Bone Abbot fought 90 degrees off the wanderer, his crozier's cone with him, 21 Nov)
 	var base := (_face.get_parent() as Node3D).global_rotation.y if _face.get_parent() is Node3D else 0.0
-	_face.rotation.y = lerp_angle(_face.rotation.y, atan2(-dir.x, -dir.z) - base, 1.0 - exp(-turn_rate * delta))
+	var ry := lerp_angle(_face.rotation.y, atan2(-dir.x, -dir.z) - base, 1.0 - exp(-turn_rate * delta))
+	if ry != _face.rotation.y:                   # (already facing it: not re-sent down the body's tree)
+		_face.rotation.y = ry
 
 
 func _set_state(next: int) -> void:
@@ -1945,12 +1948,14 @@ func _flash_visual(delta: float) -> void:
 	if _glint > 0.0:
 		_glint = maxf(0.0, _glint - delta * 1.6)
 		_flesh_param(&"glint", _glint)
-	var s := 1.0 + _flash * 0.4 * preload("res://ui/access.gd").flash()
+	var s := 1.0 + (_flash * 0.4 * preload("res://ui/access.gd").flash() if _flash > 0.0 else 0.0)
 	if _state == LEAP_PREP:
 		_squash = move_toward(_squash, 0.24, delta * 0.9)    # coil: the tell before a pounce
 	else:
 		_squash = move_toward(_squash, 0.0, delta * 1.6)
-	_visual.scale = Vector3(s * (1.0 + _squash * 0.45), s * (1.0 - _squash), s * (1.0 + _squash * 0.45))
+	var sc := Vector3(s * (1.0 + _squash * 0.45), s * (1.0 - _squash), s * (1.0 + _squash * 0.45))
+	if sc != _visual.scale:                      # (a still body is not re-sent down its tree every tick)
+		_visual.scale = sc
 
 
 func _hold_post(from_home: float) -> void:

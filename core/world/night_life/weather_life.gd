@@ -124,11 +124,15 @@ func _process(delta: float) -> void:
 	Reg.flash = flash
 	Reg.haze = clampf(rain * 0.7 + mist * 0.5 + fog, 0.0, 1.0)
 	WxState.ground_frost = clampf(maxf(frost + sleet * 0.5, WxState.ice), 0.0, 1.0)
-	RenderingServer.global_shader_parameter_set("frost", WxState.ground_frost)
+	if WxState.ground_frost != _frost_sent:             # (a global written re-uploads the globals' buffer: only when it moved)
+		_frost_sent = WxState.ground_frost
+		RenderingServer.global_shader_parameter_set("frost", _frost_sent)
 	if frost > 0.5:
 		_breath(delta)
 	WxState.ground_wet = _wet
-	RenderingServer.global_shader_parameter_set("wetness", _wet)
+	if _wet != _wet_sent:
+		_wet_sent = _wet
+		RenderingServer.global_shader_parameter_set("wetness", _wet)
 	_dawn()
 	if _wet < 0.05:
 		_mm.visible = false
@@ -175,6 +179,8 @@ func _publish(rain: float, mist: float, gust: float, flash: float) -> void:
 	Reg.haze = mist
 	WxState.ground_wet = 0.0
 	WxState.ground_frost = 0.0
+	_wet_sent = 0.0
+	_frost_sent = 0.0
 	RenderingServer.global_shader_parameter_set("wetness", 0.0)
 	RenderingServer.global_shader_parameter_set("frost", 0.0)
 	Reg.vis = 1.0
@@ -212,6 +218,7 @@ func _glints() -> void:
 	var cz := floori(cp.z / CELL)
 	var n := 0
 	var rays := 4
+	var lits := 4
 	var t := Time.get_ticks_msec() * 0.001
 	var reach_cells := int(REACH / CELL) + 1
 	for ix in range(cx - reach_cells, cx + reach_cells + 1):
@@ -241,20 +248,25 @@ func _glints() -> void:
 				continue
 			var fade := 1.0 - smoothstep(REACH * 0.6, REACH, sqrt(d2))
 			var size := 0.9 + 1.6 * fposmod(h * 3.0, 1.0)
-			var col := Color(0.42, 0.56, 0.92)
-			var streak := 0.0
 			var pos := Vector3(px, y + 0.05, pz)
-			# a lit thing within 8 m of the puddle shows in it: warm, and a bright streak drawn towards the camera
-			var best := 64.0
-			for i in Reg.size():
-				if Reg.on[i] == 0 or int(Reg.kind[i]) == Reg.Kind.COLD:
-					continue
-				var q: Vector3 = Reg.pos[i]
-				var dd := (q.x - px) * (q.x - px) + (q.z - pz) * (q.z - pz)
-				if dd < best:
-					best = dd
-					col = Reg.row_colour(i)
-					streak = 1.0 - sqrt(dd) / 8.0
+			# a lit thing within 8 m of the puddle shows in it: warm, and a bright streak drawn towards the camera. The nearest lit row
+			# of a cell is kept (a puddle never moves; the rows only change when a fire is lit or put out) and looked at again every
+			# 2-4 s, a few cells a tick: it was a pass over every row of the registry for each of up to 28 puddles at 12 Hz.
+			var lit: Variant = _lit.get(cell)
+			if lit == null or t >= float(_lit_until.get(cell, 0.0)):
+				if lits > 0:
+					lits -= 1
+					lit = _nearest_lit(px, pz)
+					_lit[cell] = lit
+					_lit_until[cell] = t + 2.0 + 2.0 * fposmod(h * 5.0, 1.0)
+					if _lit.size() > 400:
+						_lit.clear()
+						_lit_until.clear()
+				elif lit == null:
+					continue                         # its turn comes in a following tick (as the ground rays do)
+			var lv: Vector4 = lit
+			var col := Color(lv.x, lv.y, lv.z)
+			var streak := lv.w
 			var shimmer := 0.65 + 0.35 * sin(t * 1.3 + h * 40.0)
 			var a := _wet * fade * (0.1 + 0.28 * streak) * shimmer * (1.0 - Reg.indoor)
 			var yaw := atan2(cp.x - px, cp.z - pz)
@@ -266,7 +278,30 @@ func _glints() -> void:
 	mm.visible_instance_count = n
 
 
-var _ys_want := {}                       ## cell -> (x, z, ref y): puddles waiting for their ground, found on the physics tick
+var _wet_sent := -1.0                    ## the "wetness" and "frost" globals as last written
+var _frost_sent := -1.0
+var _lit := {}                          ## cell -> Vector4(colour rgb, streak): the nearest lit row's reflection in its puddle
+var _lit_until := {}                     ## cell -> the clock (s) after which it is looked at again
+
+
+## The reflection a puddle at (px, pz) takes from the nearest lit row within 8 m: Vector4(colour rgb, streak), the sky's blue and no streak when none.
+func _nearest_lit(px: float, pz: float) -> Vector4:
+	var col := Color(0.42, 0.56, 0.92)
+	var streak := 0.0
+	var best := 64.0
+	for i in Reg.rows_near(Vector3(px, 0.0, pz), 8.0):
+		if Reg.on[i] == 0 or int(Reg.kind[i]) == Reg.Kind.COLD:
+			continue
+		var q: Vector3 = Reg.pos[i]
+		var dd := (q.x - px) * (q.x - px) + (q.z - pz) * (q.z - pz)
+		if dd < best:
+			best = dd
+			col = Reg.row_colour(i)
+			streak = 1.0 - sqrt(dd) / 8.0
+	return Vector4(col.r, col.g, col.b, streak)
+
+
+var _ys_want := {}                      ## cell -> (x, z, ref y): puddles waiting for their ground, found on the physics tick
 
 
 func _ys_fill() -> void:
@@ -299,7 +334,7 @@ func _drip() -> void:
 	var cp := cam.global_position
 	var pick := -1
 	var seen := 0
-	for i in Reg.size():
+	for i in Reg.rows_near(cp, 18.0):
 		var k := int(Reg.kind[i])
 		if Reg.on[i] == 0 or (k != Reg.Kind.WINDOW and k != Reg.Kind.TOWER):
 			continue
@@ -319,7 +354,7 @@ func _hiss() -> void:
 	var cp := cam.global_position
 	var best := 12.0 * 12.0
 	var at := Vector3.INF
-	for i in Reg.size():
+	for i in Reg.rows_near(cp, 12.0):
 		if Reg.on[i] == 0 or int(Reg.kind[i]) != Reg.Kind.FIRE:
 			continue
 		var d2 := cp.distance_squared_to(Reg.pos[i])

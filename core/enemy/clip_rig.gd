@@ -266,6 +266,9 @@ var _bc_pos := PackedVector3Array()
 var _bp_pos := PackedVector3Array()
 var _bone_frame := -10
 var _bone_primed := false
+var _bone_gen := 0                 ## counts the captured ticks; _drawn_gen / _drawn_f: what the skeleton was last drawn at
+var _drawn_gen := -1
+var _drawn_f := -1.0
 var _hold_forever := false                        ## the held clip after a boss move stays until the next call
 ## Authored seconds per glb second. tools/blender/vb_kit.py keys every clip at FPS = 30 (frame 1 + t * 30) in a Blender scene
 ## that exports at 24 frames a second, so each glb clip is 30/24 of the length it was keyed at (the abbot's 6 s idle is
@@ -640,6 +643,23 @@ func _capture_bones() -> void:
 			_bp_pos[i] = _bc_pos[i]
 	_bone_primed = true
 	_bone_frame = Engine.get_physics_frames()
+	_bone_gen += 1
+
+
+var _sk_cc := -1
+var _sk_mod := false
+
+
+func _has_modifier() -> bool:
+	var cc := _skeleton.get_child_count()
+	if cc != _sk_cc:
+		_sk_cc = cc
+		_sk_mod = false
+		for c in _skeleton.get_children():
+			if c is SkeletonModifier3D:
+				_sk_mod = true
+				break
+	return _sk_mod
 
 
 func _process(_delta: float) -> void:
@@ -651,6 +671,10 @@ func _process(_delta: float) -> void:
 		return
 	var live := is_physics_interpolated_and_enabled() and Engine.get_physics_frames() - _bone_frame < 2
 	var f := Engine.get_physics_interpolation_fraction() if live else 1.0
+	if f == _drawn_f and _bone_gen == _drawn_gen and not _has_modifier():
+		return                                   # (the same blend of the same two ticks is already on the skeleton; a grip's modifier works from the redrawn pose)
+	_drawn_f = f
+	_drawn_gen = _bone_gen
 	for i in _bc_rot.size():
 		_skeleton.set_bone_pose_rotation(i, _bp_rot[i].slerp(_bc_rot[i], f))
 		_skeleton.set_bone_pose_position(i, _bp_pos[i].lerp(_bc_pos[i], f))

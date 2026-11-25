@@ -99,7 +99,7 @@ func _physics_process(delta: float) -> void:
 	_heat_tick(delta)
 	for i in slots.size():
 		var s := slots[i]
-		if s.id == &"bolt" and player.has_method("melee_claims_primary") and player.melee_claims_primary():
+		if s.id == &"bolt" and Input.is_action_pressed(s.action) and player.melee_claims_primary():
 			continue                     # r31: a foe in your face takes the staff, not a bolt (StaffArts)
 		match s.trigger:
 			Skill.Trigger.PRESS:
@@ -547,7 +547,7 @@ func key_label(i: int) -> String:
 		_label_cache.clear()
 		_label_t = now
 	var pad := Settings.using_pad      # the last device in hand (Settings hears every change, menus and mouse motion included)
-	var key := "%d/%s" % [i, pad]
+	var key := i * 2 + (1 if pad else 0)       # (an int key: the hotbar asks for every slot every frame, and a formatted string was built each time)
 	if not _label_cache.has(key):
 		_label_cache[key] = action_label(slots[i].action, pad)
 	return _label_cache[key]

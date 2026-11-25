@@ -27,7 +27,7 @@ extends Node
 ## Attached by world/main.gd. Load by path (no class_name). `--no-light-director` to A/B.
 
 const TickPhase := preload("res://core/util/tick_phase.gd")
-const BUDGET := [14, 22, 24]                ## local lights kept lit, by Settings.detail (26 Nov 120 fps pass: 24 -> 22, 30 -> 24: the nearest ones carry the pool; the rest were 0.7 ms of Hearthward)
+const BUDGET := [14, 24, 36]                ## local lights kept lit, by Settings.detail
 const BUDGETED := [&"lamp", &"shaft", &"fill", &"hero_fill", &"glimmer", &"beacon", &"realm", &"river"]
 const PRIORITY := {&"beacon": 0.6, &"shaft": 0.9, &"lamp": 1.0, &"hero_fill": 1.0, &"realm": 1.0, &"fill": 1.15,
 	&"glimmer": 1.2, &"river": 1.3}          ## distance multipliers: lower = kept first
@@ -277,8 +277,11 @@ func _fire_shadow(dt: float) -> void:
 		_fire.light_size = maxf(_fire.light_size, LightingQuality.FIRE_SHADOW_SIZE[LightingQuality.tier()])
 		_fire.shadow_blur = maxf(_fire.shadow_blur, 1.4)
 		_fire.distance_fade_shadow = FIRE_SHADOW_R
-	_fire.shadow_enabled = true
-	_fire.shadow_opacity = lerpf(_fire.shadow_opacity, FIRE_SHADOW_MAX, k)
+	if not _fire.shadow_enabled:
+		_fire.shadow_enabled = true
+	var op := lerpf(_fire.shadow_opacity, FIRE_SHADOW_MAX, k)
+	if op != _fire.shadow_opacity:                       # (arrived: no light parameter written, no light re-synced, every frame after)
+		_fire.shadow_opacity = op
 
 
 func _fire_release() -> void:

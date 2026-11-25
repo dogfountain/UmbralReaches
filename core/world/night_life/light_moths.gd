@@ -161,7 +161,7 @@ func _put(i: int, sz: float, q: Vector3, c: Color) -> void:
 ## The nearest fires, windows and mysteries within range get the moths.
 func _choose(pp: Vector3) -> void:
 	var best: Array = []
-	for i in Reg.size():
+	for i in Reg.rows_near(pp, RANGE):
 		if Reg.on[i] == 0 or int(Reg.kind[i]) == Reg.Kind.COLD or int(Reg.kind[i]) == Reg.Kind.TOWER:
 			continue
 		var d2 := pp.distance_squared_to(Reg.pos[i])

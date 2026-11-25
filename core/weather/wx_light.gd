@@ -21,10 +21,21 @@ const MAX := ["cloud_cover", "cloud_speed", "wet_spec", "sparkle", "ember"]
 static var _t := {}
 static var _order: Array = []
 static var _clock := 0.0
+static var _gather := 0.0               ## time since the targets were last blended (20 Hz: the 0.8 s ease below carries them smooth)
+const GATHER_EVERY := 0.05
 
 
 static func step(dt: float) -> void:
 	_clock += dt
+	_gather += dt
+	if _t.is_empty() or _gather >= GATHER_EVERY:
+		_gather = 0.0
+		_blend_targets()
+	_ease_published(dt)
+
+
+## The kinds' light blocks blended onto the clear night (the target of the ease), 20 Hz: the weights it reads are themselves eased over 0.6 s.
+static func _blend_targets() -> void:
 	var clear: Dictionary = WxState.LIGHT_CLEAR
 	if _t.is_empty():
 		for k: String in clear:
@@ -81,22 +92,32 @@ static func step(dt: float) -> void:
 				_t[k] = maxf(float(_t[k]), lerpf(base, float(li[k]), we))
 	if (_t["sky_dir"] as Vector3).length() > 0.001:
 		_t["sky_dir"] = (_t["sky_dir"] as Vector3).normalized()
-	# ease (0.8 s) into the published state; the flash is the bolts' own envelope
+
+
+## Ease (0.8 s) into the published state every frame; the flash is the bolts' own envelope.
+static func _ease_published(dt: float) -> void:
 	var k := 1.0 - exp(-dt / 0.8)
 	var L: Dictionary = WxState.light
+	var moved := false
 	for key: String in _t:
 		var cur: Variant = L.get(key, _t[key])
 		var want: Variant = _t[key]
+		var nv: Variant
 		if cur is float:
-			L[key] = lerpf(cur, float(want), k)
+			nv = lerpf(cur, float(want), k)
 		elif cur is Color:
-			L[key] = (cur as Color).lerp(want, k)
+			nv = (cur as Color).lerp(want, k)
 		elif cur is Vector3:
-			L[key] = (cur as Vector3).lerp(want, k)
+			nv = (cur as Vector3).lerp(want, k)
 		elif cur is Vector2:
-			L[key] = (cur as Vector2).lerp(want, k)
+			nv = (cur as Vector2).lerp(want, k)
 		else:
-			L[key] = want
+			nv = want
+		if not moved and not is_same(nv, cur):
+			moved = true
+		L[key] = nv
+	if moved:
+		WxState.light_rev += 1
 	L["flash"] = WxState.flash
 	L["flash_dir"] = WxState.flash_dir
 	L["flash_color"] = WxState.flash_col

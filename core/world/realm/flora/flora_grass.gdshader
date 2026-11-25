@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode cull_disabled, diffuse_lambert, world_vertex_coords;     // (lambert: the blades are rough 0.75, burley's grazing term shows nowhere on a tuft, and it costs per light, per pixel of every card)
+render_mode cull_disabled, diffuse_burley, world_vertex_coords;
 #include "res://core/weather/wind.gdshaderinc"
 // Ground cover of the Blender flora: grass blades (real geometry), tall grass, reeds, cattails, heather, ferns and seed heads
 // (tools/blender/flora/flora_ground.py; docs/world_aaa/flora_blender.md), on the ground atlas (art/textures/flora/flora_ground_*:
@@ -73,10 +73,9 @@ void vertex() {
 		float shrink = 1.0 - smoothstep(edge - 3.0, edge, dp);
 		float grow = 1.0;
 		if (thin_from > 0.0) {
-			// (26 Nov, the 144 fps order: the ramp's front runs ahead, ^0.75, so the mid distance is already thinner; the near ring and the far end are unchanged)
-			float kept = mix(1.0, thin_keep, pow(smoothstep(min(thin_from, fe * 0.5), fe, dp), 0.75));
+			float kept = mix(1.0, thin_keep, smoothstep(min(thin_from, fe * 0.5), fe, dp));
 			shrink = min(shrink, smoothstep(1.0 - kept, 1.0 - kept + 0.08, keep));
-			grow = pow(kept, -0.43);                    // (survivors widen a little less than the share they replace: the far meadow is fewer, larger tufts, not the same pixels)
+			grow = inversesqrt(kept);
 		}
 		if (lod_swap != 0.0) {
 			// the near clump and the far clump of the same plants swap one plant at a time (each at its own distance in a 4 m band):
@@ -204,8 +203,8 @@ void fragment() {
 	AO_LIGHT_AFFECT = 0.5;
 	ROUGHNESS = rough;
 	SPECULAR = spec;
-	// (no normal map: a tuft's baked normal, bent out of its heart, is what shades it; the map's veins are below what a night shows,
-	// and it cost a texture fetch and the tangent frame in the colour pass and again in the normal-roughness prepass)
+	NORMAL_MAP = texture(normal_tex, UV).rgb;
+	NORMAL_MAP_DEPTH = 0.6 * (1.0 - 0.7 * covered);
 	float lum = dot(c, vec3(0.2126, 0.7152, 0.0722));
 	BACKLIGHT = backlight * tr.r * occ * mix(c, vec3(lum) * vec3(1.05, 1.0, 0.8), 0.3) * (1.0 - 0.85 * covered);
 	EMISSION = emis;

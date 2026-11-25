@@ -22,7 +22,10 @@ var saved_hollows := 0
 var loot_bags: Array = []
 var leaving := false               ## the game is closing: a bag the save kept is not poured on the way out
 var _bag_restore_t := 0.0
-var _to_lay: Array = []             ## bags read from the save, laid back once (not the live record)
+var _to_lay: Array = []:            ## bags read from the save, laid back once (not the live record)
+	set(v):
+		_to_lay = v
+		set_process(not v.is_empty())       # the laying timer runs only while a bag is owed
 var _wrote_ok := false             ## a write has succeeded this session: the .bak (the night before) is not copied again
 ## Per-system saved state for the living-world systems (docs/LIFE_PLAN.md): one sub-dictionary
 ## per system id ("progression", "village", "life", "secrets", "encounters"), saved in its own
@@ -311,7 +314,10 @@ func _collect_bags() -> Array:
 
 
 func _process(delta: float) -> void:
-	if _to_lay.is_empty() or _busy:
+	if _to_lay.is_empty():
+		set_process(false)
+		return
+	if _busy:
 		return
 	_bag_restore_t -= delta
 	if _bag_restore_t > 0.0:

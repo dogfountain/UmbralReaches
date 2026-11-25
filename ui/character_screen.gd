@@ -66,6 +66,7 @@ func _ready() -> void:
 	_build()
 	Settings.input_device_changed.connect(func(_pad: bool) -> void: _hint_refresh())
 	_root.visible = false
+	set_process(false)                         # only an open screen watches for someone else closing its page
 	_backdrop = CanvasLayer.new()
 	_backdrop.name = "Backdrop"
 	_backdrop.layer = 58                       # under the hosted panels (59-62), over the HUD
@@ -129,6 +130,7 @@ func open_at(top: String, page := "", from_fire := false) -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		get_tree().paused = true
 		_root.visible = true
+		set_process(true)
 		_backdrop.visible = true
 		UiSound.play(self, "tab")
 	_show(ti, _sub[ti], from_fire)
@@ -140,6 +142,7 @@ func close() -> void:
 	_open = false
 	_unhost()
 	_root.visible = false
+	set_process(false)
 	_backdrop.visible = false
 	get_tree().paused = _was_paused
 	if _was_captured and not _was_paused:

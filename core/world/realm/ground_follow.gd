@@ -13,6 +13,19 @@ const REACH := 2.5
 const GAP := 0.03
 
 
+## One chest lowered onto the floor under it (a place the stream built after the settle: realm_stream.gd). Needs the physics window.
+static func settle_chest(c: Node3D) -> bool:
+	var space := Phys.space(c)
+	if space == null:
+		return false
+	var p := c.global_position
+	var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(p + Vector3.UP * 0.35, p + Vector3.DOWN * REACH, Layers.WORLD))
+	if hit.is_empty() or p.y - (hit.position as Vector3).y <= GAP:
+		return false
+	c.global_position = Vector3(p.x, (hit.position as Vector3).y, p.z)
+	return true
+
+
 static func settle(root: Node) -> int:
 	var space := (root as Node3D).get_world_3d().direct_space_state
 	var moved := 0

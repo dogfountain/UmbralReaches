@@ -459,8 +459,8 @@ func _heart() -> void:
 	var sph := SphereMesh.new()
 	sph.radius = 2.75
 	sph.height = 5.5
-	sph.radial_segments = 16
-	sph.rings = 8
+	sph.radial_segments = 32
+	sph.rings = 16
 	corona.mesh = sph
 	corona.material_override = _glass_mat(Shaders.CORONA)
 	corona.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

@@ -96,6 +96,7 @@ func _ready() -> void:
 	add_child(_icons)
 	_build()
 	_root.visible = false
+	set_process(false)                         # it watches for the world being unpaused only while open
 
 
 func _runtime() -> GearRuntime:
@@ -355,6 +356,7 @@ func open_menu() -> void:
 	var k := get_tree().get_first_node_in_group("progression")
 	_fire = k.call("at_fire") if k and k.has_method("at_fire") else null
 	_root.visible = true
+	set_process(true)
 	_was_captured = Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	get_tree().paused = true
@@ -372,6 +374,7 @@ func close_menu() -> void:
 	if not _root.visible:
 		return
 	_root.visible = false
+	set_process(false)
 	_doll.set_active(false)
 	if hosted:
 		var cs := get_tree().get_first_node_in_group(&"character_screen")

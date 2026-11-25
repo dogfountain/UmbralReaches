@@ -242,10 +242,10 @@ static func _glow_budget(env: Environment) -> void:
 
 static func apply_quality(env: Environment, cam: Camera3D) -> void:
 	env.ssr_enabled = Settings.ssr_enabled
-	env.ssr_max_steps = 3
+	env.ssr_max_steps = 4
 	env.ssr_fade_in = 0.15
 	env.ssr_fade_out = 2.0
-	env.ssr_depth_tolerance = 0.3
+	env.ssr_depth_tolerance = 0.2
 	_glow_budget(env)
 	_fog_grid(env)
 	var attrs := cam.attributes as CameraAttributesPractical
@@ -285,7 +285,7 @@ static func _fog_grid(env: Environment) -> void:
 
 ## World detail (Settings.detail, set by the presets): how many pixels a mesh may lose before it
 ## drops a LOD level, and occlusion culling. Colours, fog and light values are untouched.
-const LOD_THRESHOLD := [4.0, 1.6, 1.3]        ## pixels; Godot's default is 1.0
+const LOD_THRESHOLD := [4.0, 1.6, 1.0]        ## pixels; Godot's default is 1.0
 
 
 static func _detail(cam: Camera3D) -> void:
@@ -583,7 +583,7 @@ const PASS_COVER_US := 24000        ## ... under the loading screen (it runs bes
 ##  - particles get a visibility range (GPU particles are simulated only while visible), except
 ##    flames, lava, embers and the other always-seen kinds
 const SPREAD_M := 48.0
-const TINY_SHADOW_M := 0.9              # (0.45, then 0.7 until the 144 fps order, 26 Nov: pieces under 0.9 m are a few pixels of moon shadow at the 30 m it reaches; a barrel or crate of the lore sites cast one in each of four splits)
+const TINY_SHADOW_M := 0.45
 const PARTICLE_END := 48.0
 
 

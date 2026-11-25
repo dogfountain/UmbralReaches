@@ -63,6 +63,8 @@ var arrivals := 0
 var _rng := RandomNumberGenerator.new()
 var _t4 := 0.0
 var _t10 := 0.0
+var _t_adv := 0.0
+var _adv := 0.0                    ## time saved up for the far parties' walk (_advance)
 var _tide := false
 var _cam := Vector3.ZERO
 
@@ -431,6 +433,28 @@ func _frame(dt: float) -> void:
 	if cam == null:
 		return
 	_cam = cam.global_position
+	# the parties off in the roads (not near: nobody sees them) move along their routes ten times a second with the time saved up:
+	# the same distance and the same waits, an arrival at most a tenth of a second later (the people near are walked by _drive)
+	_adv += dt
+	_t_adv -= dt
+	if _t_adv <= 0.0:
+		_t_adv = TickPhase.next(_t_adv, 0.1)
+		_advance(_adv)
+		_adv = 0.0
+	_t10 -= dt
+	if _t10 <= 0.0:
+		_t10 = TickPhase.next(_t10, 0.1)
+		_lamps_step()
+	_t4 -= dt
+	if _t4 <= 0.0:
+		_t4 = TickPhase.next(_t4, 0.25)
+		for p: Dictionary in parties:
+			_lod(p)
+			if bool(p.near):
+				_drive(p, 0.25)
+
+
+func _advance(dt: float) -> void:
 	var k := 1.6 if _tide else 1.0
 	for p: Dictionary in parties:
 		if bool(p.near):
@@ -444,17 +468,6 @@ func _frame(dt: float) -> void:
 				p.t = float(p.t) - dt
 				if float(p.t) <= 0.0:
 					_leave(p)
-	_t10 -= dt
-	if _t10 <= 0.0:
-		_t10 = TickPhase.next(_t10, 0.1)
-		_lamps_step()
-	_t4 -= dt
-	if _t4 <= 0.0:
-		_t4 = TickPhase.next(_t4, 0.25)
-		for p: Dictionary in parties:
-			_lod(p)
-			if bool(p.near):
-				_drive(p, 0.25)
 
 
 func _leave(p: Dictionary) -> void:

@@ -62,6 +62,7 @@ const LIGHT_CLEAR := {
 	"fire_mul": 1.0, "lamp_flicker": 1.0, "wet_spec": 0.0, "sparkle": 0.0, "ember": 0.0, "local_lights": [],
 }
 static var light := LIGHT_CLEAR.duplicate(true)
+static var light_rev := 0                ## counts the frames on which an eased field of `light` moved (wx_light.gd): a reader that eases it again can rest while it holds
 static var lit_by_director := false
 static var _locals := {}                 ## owner key -> {pos, color, energy, range}
 
@@ -128,3 +129,4 @@ static func reset() -> void:
 	shake = 0.0
 	_locals.clear()
 	light = LIGHT_CLEAR.duplicate(true)
+	light_rev += 1

@@ -31,8 +31,7 @@ const Kinds := preload("res://core/weather/weather_kinds.gd")
 const BOLT_SH := preload("res://core/weather/weather_bolt.gdshader")
 const RL := preload("res://core/world/realm/realm_land.gd")
 const Access := preload("res://ui/access.gd")
-const LifeSynth := preload("res://core/life/wildlife/life_synth.gd")
-const ScapeSynth := preload("res://core/life/wildlife/scape_synth.gd")
+const Sounds := preload("res://core/weather/weather_sounds.gd")
 const NightFx := preload("res://core/world/night_life/night_fx.gd")
 const BoltMesh := preload("res://core/weather/weather_bolt_mesh.gd")
 const WxTrees := preload("res://core/weather/weather_trees.gd")
@@ -185,9 +184,8 @@ func setup(w: Variant, d: Variant, t: int, seed_v: int) -> void:
 		p.doppler_tracking = AudioStreamPlayer3D.DOPPLER_TRACKING_DISABLED
 		add_child(p)
 		_snd.append(p)
-	# the synths build once, here (behind the loading cover), never at the first strike
-	ScapeSynth.stream("crack")
-	LifeSynth.stream("thunder")
+	# the recorded thunder loads once, here (behind the loading cover), never at the first strike
+	Sounds.warm()
 
 
 func _process(delta: float) -> void:
@@ -448,7 +446,7 @@ func _sheets(dt: float, cp: Vector3, fwd: Vector3) -> void:
 		if _roll_t < 0.0:
 			var p := _snd[_snd_i]
 			_snd_i = (_snd_i + 1) % _snd.size()
-			p.stream = LifeSynth.stream("thunder")
+			Sounds.fit(p, "far", 2400.0, rng)
 			p.pitch_scale = rng.randf_range(0.72, 0.9)
 			p.volume_db = rng.randf_range(-17.0, -13.0)
 			p.global_position = cp + _roll_dir * 25.0
@@ -587,14 +585,10 @@ func _thunder(s: Dictionary) -> void:
 	_snd_i = (_snd_i + 1) % _snd.size()
 	var dist := float(s.dist)
 	p.global_position = cp + dir * 25.0 + Vector3(0, 6, 0)
-	if bool(s.near):
-		p.stream = ScapeSynth.stream("crack")
-		p.pitch_scale = rng.randf_range(0.92, 1.05)
-		p.volume_db = lerpf(0.0, -7.0, clampf((dist - 180.0) / 470.0, 0.0, 1.0))
-	else:
-		p.stream = LifeSynth.stream("thunder")
-		p.pitch_scale = rng.randf_range(0.8, 1.02) * lerpf(1.0, 0.85, clampf((dist - 650.0) / 800.0, 0.0, 1.0))
-		p.volume_db = lerpf(-7.0, -13.0, clampf((dist - 650.0) / 800.0, 0.0, 1.0))
+	var kind := Sounds.kind_for(dist)
+	Sounds.fit(p, kind, dist, rng)
+	p.pitch_scale = Sounds.pitch_for(kind, dist, rng)
+	p.volume_db = Sounds.volume_for(kind, dist)
 	p.play()
 	if weather != null:
 		weather.thundered.emit(at)
@@ -902,7 +896,7 @@ func _booms_step(dt: float, cp: Vector3) -> void:
 			var dir := at - cp
 			dir.y = 0.0
 			p.global_position = cp + (dir.normalized() if dir.length() > 0.1 else Vector3.FORWARD) * 25.0
-			p.stream = ScapeSynth.stream("crack")
+			Sounds.fit(p, "close", maxf(dist, 120.0), rng)
 			p.pitch_scale = rng.randf_range(0.5, 0.62)
 			p.volume_db = lerpf(2.0, -9.0, clampf((dist - 40.0) / 300.0, 0.0, 1.0))
 			p.play()

@@ -101,6 +101,17 @@ static func sweep(root: Node) -> int:
 	return fixed
 
 
+## Every instance under one node (a chunk the stream built after the Realm's sweep: realm_stream.gd).
+static func sweep_under(node: Node) -> int:
+	if node == null or "--no-fade-guard" in OS.get_cmdline_user_args():
+		return 0
+	var fixed := 0
+	for n in node.find_children("*", "GeometryInstance3D", true, false):
+		if _fix(n):
+			fixed += 1
+	return fixed
+
+
 static func _fix(n: Node) -> bool:
 	var g := n as GeometryInstance3D
 	if g == null or not is_instance_valid(g) or not g.is_inside_tree():

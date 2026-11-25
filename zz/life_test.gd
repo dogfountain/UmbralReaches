@@ -287,6 +287,7 @@ func _run() -> void:
 	# ---- script time near the busiest spot (the fen)
 	await _put(player, Vector3(105.0, 0, -46.5))
 	await _secs(1.0)
+	w.profile = true
 	w.kind_us.clear()
 	w.kind_glide_us.clear()
 	var f0 := Engine.get_process_frames()

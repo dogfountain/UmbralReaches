@@ -61,6 +61,7 @@ var deeper := false
 func _ready() -> void:
 	layer = 5
 	name = "EncounterHud"
+	add_to_group(&"encounter_hud")          # (the unit frames find it by the group, not by a walk of the whole tree)
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	var font: Font = load(TITLE_FONT)
 	_sky = ColorRect.new()

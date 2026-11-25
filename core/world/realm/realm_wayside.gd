@@ -26,6 +26,8 @@ const Tables := preload("res://core/world/realm/flora_tables.gd")
 const Land := preload("res://core/world/realm/realm_land.gd")
 const PlacementLog := preload("res://core/world/realm/placement_log.gd")
 const PlacementCacheRef := preload("res://core/world/realm/placement_cache.gd")
+const FadeGuard := preload("res://core/world/fade_guard.gd")
+const GroundFollow := preload("res://core/world/realm/ground_follow.gd")
 
 const GAP_WAY := 30.0        ## along a way, the next place worth a look is never further than this
 const GAP_OPEN := 44.0       ## off the ways
@@ -971,6 +973,7 @@ static func build(holder: Node3D) -> void:
 	root.set_meta("site", "wayside")
 	holder.add_child(root)
 	var space := root.get_world_3d().direct_space_state
+	var rs := RealmStream.of(holder.get_parent())          # (realm_stream.gd: the cells far from the wake are built after the cover lifts)
 	var cells := {}
 	for v: Dictionary in plan:
 		var a: Vector3 = v.at
@@ -981,8 +984,29 @@ static func build(holder: Node3D) -> void:
 	for key: Variant in cells:
 		var vs: Array = cells[key]
 		var nm := ("Way_" + String(key)) if key is String else "Way_%d_%d" % [(key as Vector2i).x, (key as Vector2i).y]
-		Build.build(root, nm, vs, space, TALL_RANGE if key is String else VIEW_END)
 		built += vs.size()
+		if rs == null or key is String:
+			Build.build(root, nm, vs, space, TALL_RANGE if key is String else VIEW_END)      # (a lookout's tower reads from far: never late)
+			continue
+		var kinds: Array[String] = []
+		for v: Dictionary in vs:
+			if not ("way:" + String(v.kind)) in kinds:
+				kinds.append("way:" + String(v.kind))
+		var ck: Vector2i = key
+		var st := {}
+		var step := func() -> bool:
+			var sp := Phys.space(root)
+			if sp == null:
+				return false
+			if st.is_empty():
+				st["s"] = Build.begin(root, nm, vs, VIEW_END)
+			var done: bool = Build.step(st["s"], sp)
+			if done and rs.live():
+				_late_done(st["s"])
+			return done
+		RealmStream.submit(holder.get_parent(), Vector2((ck.x + 0.5) * BUILD_CELL, (ck.y + 0.5) * BUILD_CELL), BUILD_CELL * 0.71, VIEW_END * 1.5 + 30.0, step, kinds)
+	if rs != null:
+		rs.commit()
 	for v: Dictionary in plan:
 		if String(v.get("poi", "")) != "":
 			var host := Node3D.new()
@@ -998,3 +1022,13 @@ static func build(holder: Node3D) -> void:
 			host.set_meta("region", String(v.region))
 			host.set_meta("wayside", String(v.kind))
 	print("WAYSIDE built %d places in %d cells in %d ms" % [built, cells.size(), Time.get_ticks_msec() - t0])
+
+
+## A cell built after the night's settle (the stream): what the settle passes would have done to it. Its ranges, scaled as the
+## fade guard leaves them, and its chests lowered onto the floors.
+static func _late_done(s: Dictionary) -> void:
+	FadeGuard.sweep_under(s.h as Node)
+	StaticDraws.take_under(s.h as Node3D)          # (drawn without its nodes, as the night's conversion leaves the others)
+	for c: Node3D in s.chests:
+		if is_instance_valid(c):
+			GroundFollow.settle_chest(c)

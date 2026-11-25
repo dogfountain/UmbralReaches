@@ -426,9 +426,10 @@ func _process(delta: float) -> void:
 ## The director's whole frame (tests call it with a synthetic delta).
 func tick(delta: float) -> void:
 	_clock += delta
-	for k: StringName in _occ.keys():
-		if float(_occ[k].until) <= _clock:
-			_occ.erase(k)
+	if not _occ.is_empty():                      # (the key list is a new array: not built on a frame with nothing held)
+		for k: StringName in _occ.keys():
+			if float(_occ[k].until) <= _clock:
+				_occ.erase(k)
 	_poll -= delta
 	if _poll <= 0.0 and is_inside_tree():
 		_poll = 0.15
@@ -459,7 +460,7 @@ func _poll_world() -> void:
 func _toast_tick(delta: float) -> void:
 	if _toast_box == null:
 		return
-	for l in _toasts.duplicate():
+	for l in _toasts.duplicate() if not _toasts.is_empty() else _toasts:
 		if not is_instance_valid(l):
 			_toasts.erase(l)
 			continue

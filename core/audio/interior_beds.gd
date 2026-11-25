@@ -153,6 +153,9 @@ static func build(id: String) -> PackedFloat32Array:
 	return o
 
 
+var _vol_set := false                  ## the player's volume holds the current gain
+
+
 func _process(dt: float) -> void:
 	_t -= dt
 	var want := current
@@ -170,11 +173,16 @@ func _process(dt: float) -> void:
 					_player.stream = s
 					_player.play(randf() * LEN)
 	var goal := 1.0 if current != "" and _player.stream != null else 0.0
+	var was := _gain
 	_gain = move_toward(_gain, goal, dt / FADE)
 	if _gain <= 0.001:
+		_vol_set = false
 		if _player.playing:
 			_player.stop()
 		return
+	if _gain == was and _vol_set:
+		return                                  # a settled bed: the volume is already there
+	_vol_set = true
 	_player.volume_db = DB + linear_to_db(_gain)
 
 

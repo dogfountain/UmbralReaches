@@ -528,6 +528,11 @@ func _process(d: float) -> void:
 				Engine.max_fps = Settings.effective_max_fps()
 			elif a == "--uncap":
 				Engine.max_fps = 0                       # with --vsync=1: the swap chain alone paces (the game caps at the display's rate)
+			elif a.begins_with("--render-scale="):
+				Settings.render_scale = float(a.trim_prefix("--render-scale="))   # 1.0 = native rows
+			elif a.begins_with("--size="):
+				var wh := a.trim_prefix("--size=").split("x")
+				get_window().size = Vector2i(int(wh[0]), int(wh[1]))   # e.g. --size=2560x1440 (Luke's 1440p target)
 			elif a == "--native":
 				Settings.native_output = true
 		if "--fullscreen" in OS.get_cmdline_user_args():

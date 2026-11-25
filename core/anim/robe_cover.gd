@@ -67,6 +67,7 @@ var _lr := PackedFloat32Array()
 var _pts := PackedVector3Array()         ## scratch: this frame's leg points, their radius, their angle bin
 var _prad := PackedFloat32Array()
 var _pbin := PackedInt32Array()
+var _wk := PackedFloat32Array()          ## scratch: per leg point, the share of the coat the chain being solved carries there (once a chain, not once a segment)
 var _hips := -1
 var _calm := 0.0                         ## 0..1: how far the springs' swing is faded out (the hips turning fast)
 var _hq_prev := Quaternion.IDENTITY
@@ -474,6 +475,10 @@ func _step(sk: Skeleton3D, delta: float) -> void:
 		var hx := 0.0
 		var hy := 0.0
 		var ext := 0.0
+		if _wk.size() != _pts.size():
+			_wk.resize(_pts.size())
+		for k in _pts.size():
+			_wk[k] = smoothstep(W_SOME, W_FULL, _wt[c * ANG + _pbin[k]])
 		for s in bones.size():
 			var i := b0 + s
 			var gq := _gp(sk, bones[s]).basis.get_rotation_quaternion()
@@ -494,7 +499,7 @@ func _step(sk: Skeleton3D, delta: float) -> void:
 				reach += HEM_REACH * _back[c]
 			var need := -INF
 			for k in _pts.size():
-				var w := smoothstep(W_SOME, W_FULL, _wt[c * ANG + _pbin[k]])
+				var w := _wk[k]
 				if w < 0.02:
 					continue
 				var v := _pts[k] - j0

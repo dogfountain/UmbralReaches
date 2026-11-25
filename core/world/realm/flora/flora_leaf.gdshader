@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode cull_disabled, diffuse_lambert, world_vertex_coords;     // (lambert: burley's grazing term is per light, per pixel of every card, and shows nowhere on a leaf)
+render_mode cull_disabled, diffuse_burley, world_vertex_coords;
 #include "res://core/weather/wind.gdshaderinc"
 #include "res://core/world/realm/flora/flora_lod.gdshaderinc"
 #include "res://core/weather/surface_cover.gdshaderinc"
@@ -159,11 +159,8 @@ void fragment() {
 	AO_LIGHT_AFFECT = 0.6;
 	ROUGHNESS = rough;
 	SPECULAR = spec;
-	// (26 Nov, the 144 fps order: the leaf normals are invisible at night past the first LOD and on the impostor: no fetch there)
-	if (!impostor && lod_band.y <= 0.0) {
-		NORMAL_MAP = texture(normal_tex, UV).rgb;
-		NORMAL_MAP_DEPTH = normal_scale * (1.0 - 0.7 * covered);
-	}
+	NORMAL_MAP = texture(normal_tex, UV).rgb;
+	NORMAL_MAP_DEPTH = normal_scale * (1.0 - 0.7 * covered);
 	float lum = dot(c, vec3(0.2126, 0.7152, 0.0722));
 	// (snow and scorch on a leaf stop the light through it)
 	BACKLIGHT = backlight * tr.r * occ * mix(c, vec3(lum) * vec3(1.05, 1.0, 0.8), 0.35) * transmit_tint * (1.0 - 0.85 * covered);

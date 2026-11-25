@@ -659,7 +659,7 @@ func _physics_process(delta: float) -> void:
 	if _gliding and (_grounded or is_on_ceiling()):
 		evasion._end_glide()
 	_glide_k = move_toward(_glide_k, 1.0 if _gliding else 0.0, delta * (5.0 if _gliding else 7.0))
-	_visual.set("glide", _glide_k)
+	_visual.glide = _glide_k
 	if _fall_t > FALL_RESCUE_T:
 		vitals._fell_out()      # fell into the chasm (below -40 m is caught by _tick_always)
 	vitals._stuck_tick(delta, wish)

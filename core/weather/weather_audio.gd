@@ -1,13 +1,14 @@
 extends Node
 ## THE WEATHER'S SOUND (Luke, 24 Nov: each kind has "its sound bed"). One looping AudioStreamPlayer per bed of weather_synth.gd, its level the
 ## strongest of (the kind's weight at the camera x the kind's bed level), eased per frame (0.9 s), muffled to a third under a roof or indoors,
-## stopped when silent. Thunder is the lightning system's (weather_bolts.gd); rain and wind are the Weather node's beds (the director raises
+## stopped when silent. The gale's bed is the recorded wind howl (weather_sounds.gd); thunder is the lightning system's (weather_bolts.gd); rain and wind are the Weather node's beds (the director raises
 ## what they follow). The streams are built once in setup, behind the loading cover. Load by path.
 
 const TickPhase := preload("res://core/util/tick_phase.gd")
 const WxState := preload("res://core/weather/wx_state.gd")
 const Kinds := preload("res://core/weather/weather_kinds.gd")
 const Synth := preload("res://core/weather/weather_synth.gd")
+const Sounds := preload("res://core/weather/weather_sounds.gd")
 const Reg := preload("res://core/world/night_life/night_registry.gd")
 
 ## top of each bed in dB at level 1 (the AmbOut bus carries them with the other beds)
@@ -30,7 +31,7 @@ func setup(w: Variant) -> void:
 	for id: String in Synth.IDS:
 		var p := AudioStreamPlayer.new()
 		p.name = id.capitalize()
-		p.stream = Synth.stream(id)
+		p.stream = Sounds.stream("wind_howl") if id == "gale" else Synth.stream(id)       # the gale is the recorded howl (weather_sounds.gd)
 		p.bus = bus
 		p.volume_db = -80.0
 		add_child(p)

@@ -168,13 +168,35 @@ static func interval_keg(cam: Camera3D, pos: Vector3, in_keg: bool, moving := fa
 	return iv
 
 
+static var _fr_planes: Array[Plane] = []
+static var _fr_frame := -1
+static var _fr_cam := 0
+static var _fr_xf := Transform3D()
+static var _fr_fov := 0.0
+
+## Camera3D.is_position_in_frustum, with the camera's six planes kept while it stands as it did (the engine builds them
+## afresh on every call: once a frame per person who poses). Same test: no plane has the point on its outer side.
+static func _in_frustum(cam: Camera3D, p: Vector3) -> bool:
+	var f := Engine.get_process_frames()
+	if f != _fr_frame or cam.get_instance_id() != _fr_cam or cam.global_transform != _fr_xf or cam.fov != _fr_fov:
+		_fr_frame = f
+		_fr_cam = cam.get_instance_id()
+		_fr_xf = cam.global_transform
+		_fr_fov = cam.fov
+		_fr_planes.assign(cam.get_frustum())
+	for pl: Plane in _fr_planes:
+		if pl.is_point_over(p):
+			return false
+	return true
+
+
 static func interval(cam: Camera3D, pos: Vector3, moving := false) -> float:
 	if cam == null or every_frame:
 		return 0.0
 	var d := cam.global_position.distance_to(pos)
 	if d > FREEZE_R:
 		return 0.2 if moving else -1.0
-	if d > 3.0 and not cam.is_position_in_frustum(pos + Vector3.UP):
+	if d > 3.0 and not _in_frustum(cam, pos + Vector3.UP):
 		return 0.5
 	if d < 4.0:
 		return 0.0
