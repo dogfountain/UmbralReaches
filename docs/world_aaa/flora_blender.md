@@ -84,9 +84,32 @@ Authored ranges (FadeGuard pushes every one by StreamingQuality.RANGE_K, 1.5 at 
 | LOD2 (trunk and limbs, 16 % of the cards x2.1) | 64 m | 125 m | no |
 | impostor (two crossed cards, both views averaged) | 117 m | StreamingQuality.far_tree_end (190 / 230 / 280) | no |
 
-Each level starts solid 8 m inside the previous one's dither band (one dither band at a time, no hole). Past the impostors the canopy
+The hand-over is in the shaders, not the engine (`flora_lod.gdshaderinc`, `FloraAssets.ranged_lod`, `flora_emit.gd` `_batch`): each
+LOD's material copy carries `lod_band` = (fade in from, fully in at, fade out from, gone at), 8 m bands, already scaled by the range
+factor; the bark and the cards measure the tree's root to the `flora_cam` global (the main camera, written by `flora_cam.gd` under
+RealmFlora when it moves: a shadow pass, whose camera is the light, cuts the same trees as the view) and discard by an interleaved-
+gradient value per pixel: the outgoing LOD keeps the pixels at or over the hand-over's progress, the incoming one exactly the rest,
+so a pixel is never drawn twice, never empty, and nothing is blended. The MultiMesh's own range is only a coarse cull 23 m outside
+its band (`TREE_REACH`), fade off. The engine's `FADE_SELF` drew a fading LOD alpha-blended in the transparent pass, cards included:
+a crown in its band was a half-transparent ghost (see "the gale" below); FloraFight no longer touches these ranges. Past the impostors the canopy
 shells carry on (FarDetail). Ground cover and bushes fade per plant by their own distance (`fade_end` .. +6 m, staggered by hash), so the
 drawn edge is a ragged circle; their chunk is culled 17 m later (`PLANT_REACH`, a 24 m chunk's half diagonal).
+
+## The weather's cover
+
+The flora reads the weather's cover (`core/weather/surface_cover.gdshaderinc`, the weather-world branch's contract) once per vertex
+(`cover_at`, four small texture reads, nothing on a clear night) and passes the four texels to the fragment as varyings:
+- Leaves (`flora_leaf.gdshader`): `cover_bend` by the twig's sway weight (UV2.x) loads the twigs (snow bows them by up to 0.28 m at
+  the tips; a gale's track combs them), `cover_foliage` with the bent crown normal's sky share as `up`: the top of a crown whitens and
+  its underside stays dark, ash greys, char blackens and thins the cards (alpha_k), embers glow on fresh scorch; light through a
+  covered leaf drops away. The impostor takes `up` 0.6 and no bend.
+- Grass (`flora_grass.gdshader`): the snow's load lays each blade over away from its tuft's heart by 1.3x its height, which the
+  blade's length rule turns into a blade lying nearly flat (a straight blade turned down, not squashed); `cover_bend`'s gale combing
+  and rain bow on top; `cover_foliage` with the tip share (all of it once laid flat) as `up`.
+- Bark (`flora_bark.gdshader`): `cover_surface` with the baked AO and the cavity as the creases (snow on the upper sides of limbs
+  and in crotches, wet furrows, ash and char with embers); its wet replaces the lighting's own `wetness` while the cover is on.
+- Review: `zz/flora_review_shots.tscn` part `cover` sets the cover's globals straight to a peak (snow everywhere; ash with fresh
+  char) at the meadow and the Thornwood, eye and 40 m.
 
 ## Budgets
 
@@ -118,7 +141,7 @@ whatever its size.
   The grass near clump (96-332 tris) is about ten card tufts' worth of triangles and only to the swap (18 m authored); past it the far
   clump (20-70). The captures of 25 Nov (zz/flora_wind_shots, Medium, a loaded Mac whose 7-15 fps were the other agents' runs, not a
   measurement) counted, whole frame: the meadow by Hearthward 3.7 M primitives / 2 100 draws, the Thornwood 1.6 M / 830, the Hollow
-  Fen 2.2 M / 1 650. The lead's perf tour (vsync off, --loading) is the measure.
+  Fen 2.2 M / 1 650 (counts, not timings: Luke judges perf himself).
 - No per-frame allocation: meshes, materials and the ranged material copies are made once at the build (FloraAssets caches, released
   with the night by Realm.release_caches); the only per-frame work is the shaders' vertex wind. No instance uniforms (the
   instance-uniform buffer overflow, leaks_and_hygiene.md): ranges live in a material copy per kind and range, scaled by one global
@@ -136,7 +159,7 @@ whatever its size.
 - Godot: `tools/run_capture.sh godot --path . res://zz/flora_wind_shots.tscn -- --out=<dir>`: a meadow by Hearthward, the Thornwood,
   the Hollow Fen, each in the clear night's wind and then in a forced gale (two frames 0.4 s apart each), with the eased wind printed.
 
-## What could batch further (for the 120 fps gate; the lead measures on a quiet machine)
+## What could batch further (notes; Luke judges perf himself, 25 Nov: nothing measured here)
 
 The meadow by Hearthward drew ~2 100 draws and 3.7 M primitives in the 25 Nov capture (all systems). The flora's share and what would cut
 it, cheapest first:
