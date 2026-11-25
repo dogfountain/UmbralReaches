@@ -323,15 +323,15 @@ func _wisps_step(cam: Camera3D, delta: float) -> void:
 	var f := -cam.global_basis.z
 	var f2 := Vector2(f.x, f.z).normalized() if Vector2(f.x, f.z).length() > 0.01 else Vector2(1, 0)
 	if _wisp_anchor == Vector2.INF or _wisp_anchor.distance_to(c2) > 90.0:
-		_wisp_anchor = c2 + f2.rotated(_rng.randf_range(-0.4, 0.4)) * 26.0
+		_wisp_anchor = c2 + f2.rotated(_rng.randf_range(-0.4, 0.4)) * 13.0
 		_wisp_head = f2
 		for i in _wisp.size():
 			var o: Dictionary = _wisp[i]
-			o.home = Vector2(_rng.randf_range(-11.0, 11.0), _rng.randf_range(-9.0, 9.0))
+			o.home = Vector2(_rng.randf_range(-6.0, 6.0), _rng.randf_range(-5.0, 5.0))
 			o.p = Vector3(_wisp_anchor.x + (o.home as Vector2).x, 0.0, _wisp_anchor.y + (o.home as Vector2).y)
 	# lead: drift on when he is close, wait when he lags
 	var gap := _wisp_anchor.distance_to(c2)
-	var pace := clampf((24.0 - gap) / 8.0, 0.0, 1.0) * 1.6
+	var pace := clampf((16.0 - gap) / 6.0, 0.0, 1.0) * 1.2
 	_wisp_head = _wisp_head.rotated(sin(_clock * 0.05) * 0.04 * delta)
 	_wisp_anchor += _wisp_head * pace * delta
 	_wisp_tick -= delta

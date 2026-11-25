@@ -40,13 +40,13 @@ const SHOTS := {
 	"void_storm": {"p": Vector2(-224, 248), "walk": 70.0, "side": -85.0, "back": 8.0, "up": 3.0, "orbit": -8.0},        # Hierarch's gate
 	"starfall": {"p": Vector2(-344, -158), "walk": 40.0, "side": 85.0, "back": 8.0, "up": 3.0, "orbit": 8.0},         # Falling Mountain
 	"ghost_mist": {"p": Vector2(-460, 408), "walk": 160.0, "side": -85.0, "back": 8.0, "up": 3.0, "orbit": -8.0},       # Reedholm
-	"wisp_swarm": {"p": Vector2(332, 520), "walk": 240.0, "side": 85.0, "back": 8.0, "up": 3.0, "orbit": 8.0, "prefer": 1.0},          # Witch's hollow
+	"wisp_swarm": {"p": Vector2(332, 520), "walk": 240.0, "side": -85.0, "back": 9.0, "up": 5.0, "orbit": 8.0, "prefer": 1.0},          # Witch's hollow
 	"tornado": {"p": Vector2(-300, 160), "walk": 120.0, "side": -85.0, "back": 8.0, "up": 3.0, "orbit": -8.0},         # Siege line
 	"dry_lightning": {"p": Vector2(-124, 172), "walk": 300.0, "side": 85.0, "back": 8.0, "up": 3.0, "orbit": 8.0},     # Orchard heart
 	"eclipse_storm": {"p": Vector2(232, 478), "walk": 30.0, "side": -85.0, "back": 8.0, "up": 3.0, "orbit": -8.0},     # the Sleeper
 	"tremors": {"p": Vector2(-182, -162), "walk": 220.0, "side": 85.0, "back": 8.0, "up": 3.0, "orbit": 8.0},           # Quarry
 	"locust_swarm": {"p": Vector2(-226, 436), "walk": 80.0, "side": -85.0, "back": 8.0, "up": 3.0, "orbit": -8.0},     # Fallowmere
-	"monsoon": {"p": Vector2(386, 286), "walk": 200.0, "side": 85.0, "back": 8.0, "up": 3.0, "orbit": 8.0},            # the Salt Ship
+	"monsoon": {"p": Vector2(206, -46), "walk": 200.0, "side": 85.0, "back": 8.0, "up": 3.0, "orbit": 8.0},            # the Salt Ship
 }
 const SETTLE_PLACE := 150                ## frames at a new place before the weather (streaming, LODs, fades)
 const SETTLE_WX := 150                   ## frames of the forced kind (its peak, the cover run forward) before the shot
