@@ -37,6 +37,7 @@ for _s in ("l", "r"):
 STARVE = 0.55
 SKIN = 0.9
 
+LEG_COVERS = ("Tunic", "Robe")        # the game body's legs under these go at export (aaa_boss.cull_legs)
 RATIOS = {"Body": 1.0, "Tunic": 0.5, "Robe": 1.0, "Shawl": 1.0, "Hood": 1.0, "Band": 1.0, "Cell": 0.16, "Mortar": 0.3,
           "Straps": 0.35, "Chain": 0.22, "Locks": 0.4, "Ribbons": 1.0, "Anchor": 0.2, "AnchorChain": 0.3, "Lantern": 0.35,
           "Glow": 1.0, "Eyes": 0.6}

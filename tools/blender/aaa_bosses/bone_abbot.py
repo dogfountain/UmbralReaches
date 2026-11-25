@@ -43,6 +43,7 @@ SKIN = 1.1
 CLOTH = ["Tunic", "Robe", "SleeveL", "SleeveR", "Cope", "Hood", "Belt"]
 HARD = ["Crown", "Candles", "Flames", "Ribs", "Reliquary", "Glow", "Claws", "Eyes", "Teeth", "Crozier", "Lantern", "Rosary",
         "Tallies"]
+LEG_COVERS = ("Tunic", "Robe", "Cope")        # the game body's legs under these go at export (aaa_boss.cull_legs)
 RATIOS = {"Body": 1.0, "Tunic": 0.35, "Robe": 1.0, "SleeveL": 1.0, "SleeveR": 1.0, "Cope": 1.0, "Hood": 1.0, "Belt": 0.25,
           "Crown": 0.22, "Candles": 0.4, "Flames": 1.0, "Ribs": 0.35, "Reliquary": 0.3, "Glow": 1.0, "Claws": 0.5, "Eyes": 0.6,
           "Teeth": 0.5, "Crozier": 0.14, "Lantern": 0.3, "Rosary": 0.3, "Tallies": 0.3}

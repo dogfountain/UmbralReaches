@@ -68,6 +68,10 @@ def main():
         fn = getattr(spec, "stage_" + st, None)
         if fn is not None:
             fn(ctx)
+            if st == "game":
+                orient(ctx)
+        elif st == "orient":
+            orient(ctx)
         elif st == "rig":
             stage_rig(ctx)
         elif st == "game":
@@ -133,9 +137,25 @@ def stage_game(ctx):
             B.pack_uv([bpy.data.objects["G_" + q] for q in parts])     # MakeHuman's islands, only the visible ones, filling 0..1
             continue
         B.pack_uv([bpy.data.objects["G_" + q] for q in parts])
+    orient(ctx)
     tot = {p: B.tris(bpy.data.objects["G_" + p]) for p in spec.RATIOS}
     print("AAA_BOSS game tris", json.dumps(tot), "total", sum(tot.values()))
     bpy.data.scenes[0]["aaa_tris"] = json.dumps(tot)
+
+
+def orient(ctx):
+    """The gear parts' bake sources and game copies wound outward (B.orient_outward), both the same way, before any bake."""
+    spec = ctx.spec
+    for name, (parts, _) in spec.ATLAS.items():
+        if name == "body":
+            continue
+        for q in parts:
+            for nm in (spec.SOURCE.get(q, ctx.P + "_" + q), "G_" + q):
+                o = bpy.data.objects.get(nm)
+                if o is not None and o.type == "MESH":
+                    n = B.orient_outward(o)
+                    if n:
+                        print("AAA_BOSS orient %s: %d faces turned outward" % (nm, n))
 
 
 def stage_bake(ctx, which, batch=None):
@@ -341,8 +361,27 @@ def thicken_game(spec):
         gobj["thick"] = 1
 
 
+def cull_legs(ctx):
+    """(25 Nov: a stepping leg came through the robe's front in Godot, springs on or off: the robe hangs from its cloth
+    chains and does not follow a thigh) the game body's legs under a long robe are never seen at rest, so they go:
+    between the ankle and the pelvis every body face whose outward ray meets the robe within 45 cm is deleted. Where a
+    worn hole lets a ray through, the leg stays for the hole to show. Runs on the game meshes, after the bakes (the body's
+    UVs are untouched)."""
+    spec = ctx.spec
+    if not hasattr(spec, "LEG_COVERS"):
+        return
+    J = ctx.K.joints_v(ctx.P)
+    z0 = max(J["l-ankle"].z, J["r-ankle"].z) + 0.03
+    z1 = J["pelvis"].z
+
+    def keep(Pp):
+        return (Pp[:, 2] < z0) | (Pp[:, 2] > z1)
+    B.cull_hidden(bpy.data.objects["G_Body"], [bpy.data.objects["G_" + n] for n in spec.LEG_COVERS], reach=0.45, keep=keep)
+
+
 def stage_export(ctx):
     spec = ctx.spec
+    cull_legs(ctx)
     thicken_game(spec)
     for name, (parts, _) in spec.ATLAS.items():
         m = bpy.data.materials.get("%s_%s" % (ctx.boss, name)) or bpy.data.materials.new("%s_%s" % (ctx.boss, name))

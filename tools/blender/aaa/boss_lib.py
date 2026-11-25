@@ -1035,6 +1035,51 @@ def normalize_weights(o, limit=4):
 
 
 # ------------------------------------------------------------------------------------------------------- game meshes
+def orient_outward(o, tol=0.05):
+    """Every island of `o` wound outward (25 Nov: 161 of the Anchoress's 223 gear islands were wound inward, from the
+    bmesh builders, so Godot culled their outsides and drew their insides, and the AO bake, its rays sent along the
+    inward normal, came out ~0 over the whole gear atlas). An island whose signed volume about its own centre is below
+    -tol x (area x rms radius) is reversed; a flat sheet (a ribbon, a banner) is left as it is. Loop data (UVs) follow
+    their vertices. Returns the number of faces reversed."""
+    bm = bmesh.new()
+    bm.from_mesh(o.data)
+    bm.faces.ensure_lookup_table()
+    seen = np.zeros(len(bm.faces), bool)
+    flip = []
+    for f0 in bm.faces:
+        if seen[f0.index]:
+            continue
+        isl, stack = [], [f0]
+        seen[f0.index] = True
+        while stack:
+            f = stack.pop()
+            isl.append(f)
+            for v in f.verts:
+                for g in v.link_faces:
+                    if not seen[g.index]:
+                        seen[g.index] = True
+                        stack.append(g)
+        cs = np.array([f.calc_center_median() for f in isl])
+        ns = np.array([f.normal for f in isl])
+        ar = np.array([f.calc_area() for f in isl])
+        tot = ar.sum()
+        if tot < 1e-12:
+            continue
+        cen = (cs * ar[:, None]).sum(0) / tot
+        d = cs - cen
+        vol = (ar * (ns * d).sum(1)).sum() / 3.0
+        rms = math.sqrt(max((ar * (d * d).sum(1)).sum() / tot, 1e-12))
+        if vol < -tol * tot * rms:
+            flip.extend(isl)
+    if flip:
+        bmesh.ops.reverse_faces(bm, faces=flip, flip_multires=True)
+        bm.normal_update()
+        bm.to_mesh(o.data)
+        o.data.update()
+    bm.free()
+    return len(flip)
+
+
 def cull_hidden(g_body, covers, reach=0.09, keep=None):
     """Delete the game body's faces every vertex of which sits under a cover (a ray along its normal meets a cover's
     surface within `reach`): flesh under a robe is never seen and only pokes through in motion. keep(P) -> bool mask."""
