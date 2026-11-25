@@ -95,7 +95,7 @@ def excerpt(d, pid):
 def reel_excerpt(d, pid):
     """The variety reel: 20 s of a piece so that the differences between pieces are easy to hear (a suite: 9 s of its bed then 11 s of its combat; a region: its
     loudest 20 s; a boss: 20 s of base + high from a third of the way in; the others: the first 20 s)."""
-    pj, st = load_piece(d, pid)
+    pj, st = load(d, pid)
     bar = pj["bar_sec"]
     role = pj["role"]
     if role == "suite":
