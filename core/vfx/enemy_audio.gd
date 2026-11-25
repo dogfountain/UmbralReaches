@@ -337,6 +337,17 @@ class Voicebox extends RefCounted:
 	var idle_t := randf_range(1.5, 9.0)       ## seconds to its next breath or murmur
 	var stride := 0.0                          ## metres walked since the last footfall
 
+	## True (and the breath timer counted down) on the usual tick: no breath due, and no footfall possible (out of earshot or
+	## under 0.7 m/s: walk() would return the stride as it was). The caller then skips building tick()'s arguments.
+	func quiet(e: CharacterBody3D, delta: float, dist: float) -> bool:
+		if idle_t <= delta:
+			return false
+		var v := e.velocity
+		if dist <= STEP_RANGE and v.x * v.x + v.z * v.z >= 0.49:
+			return false
+		idle_t -= delta
+		return true
+
 	func tick(e: CharacterBody3D, voice_set: String, delta: float, dist: float, boss: bool, idling: bool, size: float) -> void:
 		idle_t -= delta
 		if idle_t <= 0.0:

@@ -74,6 +74,9 @@ var _skins: Array[GeometryInstance3D] = []
 var _cloths: Array[GeometryInstance3D] = []
 var _bones: Array[GeometryInstance3D] = []
 var _reach := 0.0
+var _sent_move := NAN
+var _sent_near := NAN
+var _sent_glow := NAN
 var _move := 0.0
 var _recoil_cd := 0.0
 var _tremor_t := 0.0
@@ -568,11 +571,18 @@ func _process(delta: float) -> void:
 		_reach = lerpf(_reach, _reach_goal(), 1.0 - exp(-2.5 * delta))
 		_move = lerpf(_move, clampf(_vel.length() / maxf(speed, 0.1), 0.0, 1.0), k)
 	if _tree:
-		_tree.set(&"parameters/move/blend_amount", _move)
-		_tree.set(&"parameters/near/blend_amount", smoothstep(0.0, 1.0, _reach))
+		var near_amt := smoothstep(0.0, 1.0, _reach)
+		if _move != _sent_move:                  # (the blends and the glow are sent when they change: a shade at rest sends none)
+			_sent_move = _move
+			_tree.set(&"parameters/move/blend_amount", _move)
+		if near_amt != _sent_near:
+			_sent_near = near_amt
+			_tree.set(&"parameters/near/blend_amount", near_amt)
 	var glow := 1.0 + 0.9 * _reach
-	for gi in _bones:
-		gi.set_instance_shader_parameter(&"glow", glow)
+	if glow != _sent_glow:
+		_sent_glow = glow
+		for gi in _bones:
+			gi.set_instance_shader_parameter(&"glow", glow)
 	if _eye_light and not _dying:
 		_eye_light.light_energy = (0.4 + 0.12 * sin(_t * 9.0)) * glow
 	_vel_drawn = _vel_drawn.lerp(_vel, 1.0 - exp(-10.0 * delta))

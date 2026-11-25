@@ -112,6 +112,12 @@ var _fade := 1.0
 var _was_active := true
 var life: Life
 var _pose_acc := 0.0
+const LEGS_ACTS := {"walk": 1, "idle": 1, "attend": 1, "watch": 1, "warm": 1, "look_up": 1, "mourn": 1, "read": 1, "knock": 1, "chat": 1, "draw_water": 1, "light": 1, "sell": 1, "sift": 1, "hammer": 1, "heat": 1, "quench": 1, "grind": 1, "chop": 1, "dig": 1, "lean": 1}
+const STAND_ACTS := {"idle": 1, "watch": 1, "attend": 1, "warm": 1, "look_up": 1, "read": 1, "knock": 1, "chat": 1, "sell": 1}
+var _rig_read := false
+var _old := false
+var _tool_r0 := ""
+var _tool_l0 := ""
 var _dip := 0.0                       ## knee give on a blow (hammer, axe), set by the work poses
 var _foot_push := 0.0                 ## the digger's boot on the spade (0..1)
 var _gait := [0.36, 0.88, 0.02, 0.3]
@@ -794,7 +800,12 @@ func _pose(dt: float) -> void:
 	var k: float = r.k
 	r.reset()
 	var off := 0.0
-	var old := String((data.rig as Dictionary).get("age", "")) == "old"
+	if not _rig_read:                           # (the rig's age and tools are fixed at setup: read once, not a String() each pose)
+		_rig_read = true
+		_old = String((data.rig as Dictionary).get("age", "")) == "old"
+		_tool_r0 = String((data.rig as Dictionary).get("r", ""))
+		_tool_l0 = String((data.rig as Dictionary).get("l", ""))
+	var old := _old
 	if life == null:
 		life = Life.new(hash(id))
 	life.breath_rate = lerpf(life.breath_rate, 1.7 if (state == "act" and act in WORK) else 1.0, minf(1.0, dt * 0.3))
@@ -808,8 +819,8 @@ func _pose(dt: float) -> void:
 	r.q(B_SPINE, Quaternion(Vector3.RIGHT, -stoop * 0.4))
 	r.q(B_CHEST, Quaternion(Vector3.RIGHT, -stoop * 0.6 + breath))
 	var head_pitch := stoop * 0.7
-	var tool_r := String((data.rig as Dictionary).get("r", ""))
-	var tool_l := String((data.rig as Dictionary).get("l", ""))
+	var tool_r := _tool_r0
+	var tool_l := _tool_l0
 	var arms_free := [true, true]
 	var look_target := looked_at
 	var cur := act if state == "act" else ("idle" if state != "walk" else "walk")
@@ -977,7 +988,7 @@ func _pose(dt: float) -> void:
 					head_pitch += 0.3
 				arms_free[0] = false
 	# walking legs (and arms that carry nothing in particular)
-	if cur in ["walk", "idle", "attend", "watch", "warm", "look_up", "mourn", "read", "knock", "chat", "draw_water", "light", "sell", "sift", "hammer", "heat", "quench", "grind", "chop", "dig", "lean"]:
+	if LEGS_ACTS.has(cur):
 		off += _legs_walk(k, walk_amt)
 	if arms_free[0] or arms_free[1]:
 		_arms_carry(k, tool_r, tool_l, arms_free)
@@ -997,7 +1008,7 @@ func _pose(dt: float) -> void:
 			r.arm_to("r", Vector3(0.16, 0.98 + 0.1 * bt + (0.06 * gs if free_l else 0.0), -0.3 - 0.08 * bt - (0.04 * gs if free_l else 0.0)) * k, Vector3(0.9, -0.6, 0.2), Quaternion(Vector3.FORWARD, 0.6 + 0.5 * bt) * Quaternion(Vector3.RIGHT, -0.4))
 		if free_l:
 			r.arm_to("l", Vector3(-0.16, 0.98 + 0.1 * bt - (0.06 * gs if free_r else 0.0), -0.3 - 0.08 * bt + (0.04 * gs if free_r else 0.0)) * k, Vector3(-0.9, -0.6, 0.2), Quaternion(Vector3.FORWARD, -0.6 - 0.5 * bt) * Quaternion(Vector3.RIGHT, -0.4))
-	if cur in ["idle", "watch", "attend", "warm", "look_up", "read", "knock", "chat", "sell"] and walk_amt < 0.1 and not _turn_on:
+	if STAND_ACTS.has(cur) and walk_amt < 0.1 and not _turn_on:
 		# standing is never still (villager_idle.gd): the weight from foot to foot, the look-around, and now and then a larger gesture
 		head_pitch += Idle.stand(self, k, arms_free[0] and tool_r == "", arms_free[1] and tool_l == "", breath)
 	if cur == "warm" and state == "act" and tool_l != "lantern":

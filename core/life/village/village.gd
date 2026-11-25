@@ -458,12 +458,28 @@ func _spawn_present() -> void:
 		v.call("begin", routine_for(id), true)
 
 
+var _ph_lo := 1.0
+var _ph_hi := 0.0                      ## the clock range (seconds) the cached phase name holds for: lo > hi = none yet
+var _ph_name := ""
+
+
 func _phase_name() -> String:
+	if clock >= _ph_lo and clock < _ph_hi:
+		return _ph_name                # (the phase of a cycle lasts minutes: its name is not rebuilt every frame)
 	var f := clock / CYCLE
 	var name_now := String(Cast.PHASES[0][1])
+	var lo := -INF
+	var hi := INF
 	for p: Array in Cast.PHASES:
 		if f >= float(p[0]):
 			name_now = String(p[1])
+			lo = float(p[0]) * CYCLE
+		else:
+			hi = float(p[0]) * CYCLE
+			break
+	_ph_lo = lo
+	_ph_hi = hi
+	_ph_name = name_now
 	return name_now
 
 
