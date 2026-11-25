@@ -203,8 +203,8 @@ void fragment() {
 	AO_LIGHT_AFFECT = 0.5;
 	ROUGHNESS = rough;
 	SPECULAR = spec;
-	// (no normal map: a tuft's baked normal, bent out of its heart, is what shades it; the map's veins are below what a night shows,
-	// and it cost a texture fetch and the tangent frame in the colour pass and again in the normal-roughness prepass)
+	NORMAL_MAP = texture(normal_tex, UV).rgb;
+	NORMAL_MAP_DEPTH = 0.6 * (1.0 - 0.7 * covered);
 	float lum = dot(c, vec3(0.2126, 0.7152, 0.0722));
 	BACKLIGHT = backlight * tr.r * occ * mix(c, vec3(lum) * vec3(1.05, 1.0, 0.8), 0.3) * (1.0 - 0.85 * covered);
 	EMISSION = emis;
