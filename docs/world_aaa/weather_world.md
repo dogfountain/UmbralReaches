@@ -142,7 +142,7 @@ impact lands once. (The cover's own marks in weather_bolts/weather_play are max-
 
 A clear night with nothing lying costs one uniform branch per pixel (`cover_on` is zero until something builds). The sim and probe are
 canvas passes; the master material's variants are drawn once behind the loading cover (`stream_warm.gd`), the rest are already on the
-pipeline sweep's list. Measured once at the end: see the report.
+pipeline sweep's list. Costs above are expected, not measured (Luke, 25 Nov: he judges perf himself; no perf runs this round).
 
 ## Debugging and capturing
 
