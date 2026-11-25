@@ -360,13 +360,18 @@ def _rift(q, s):
         tone(q, tb, bar, n1, [0, 7], 1, 60, "sus+swell", extra=0.0)
         tone(q, tz, bar, n1, [0, 3, 7], 2, 58, "sus+swell", extra=0.0)
         tone(q, hn, bar, n1, [6, 10, 12], 2, 54, "sus+swell", extra=0.0)
-        tone(q, tb, bar + n1, n - n1, [1, 8], 1, 64, "sus+swell", extra=0.0)
-        tone(q, tz, bar + n1, n - n1, [1, 6, 8], 2, 62, "sus+swell", extra=0.0)
-        tone(q, hn, bar + n1, n - n1, [3, 8, 13], 2, 58, "sus+swell", extra=0.0)
+        n2 = min(2, n - n1)
+        tone(q, tb, bar + n1, n2, [1, 8], 1, 64, "sus+swell", extra=0.0)
+        tone(q, tz, bar + n1, n2, [1, 6, 8], 2, 62, "sus+swell", extra=0.0)
+        tone(q, hn, bar + n1, n2, [3, 8, 13], 2, 58, "sus+swell", extra=0.0)
+        if n - n1 - n2 > 0:                                    # a fifth bar: the harmony turns again
+            tone(q, tb, bar + n1 + n2, n - n1 - n2, [0, 6], 1, 66, "sus+swell", extra=0.0)
+            tone(q, tz, bar + n1 + n2, n - n1 - n2, [0, 6, 10], 2, 64, "sus+swell", extra=0.0)
+            tone(q, hn, bar + n1 + n2, n - n1 - n2, [3, 6, 12], 2, 60, "sus+swell", extra=0.0)
         hit(q, boom, bar + n, 0.0, 36, 100, 5.0)
         hit(q, gong, bar + n, 0.0, 44, 88, 8.0)
     ch = mk(q, "choir_cluster", "choir_morph", legato=True, gain_db=-1.0, sends={"hall": 0.9})
-    for bar, n, semis in ((8, 3, [0, 1, 6, 12]), (11, 3, [1, 5, 6, 13]), (16, 3, [0, 3, 6, 13]), (19, 3, [3, 6, 10, 15]), (20, 4, [0, 6, 12, 18])):
+    for bar, n, semis in ((8, 3, [0, 1, 6, 12]), (11, 3, [1, 5, 6, 13]), (16, 2, [0, 3, 6, 13]), (18, 2, [1, 6, 8, 13]), (19, 3, [3, 6, 10, 15]), (20, 4, [0, 6, 12, 18])):
         tone(q, ch, bar, n, semis, 3, 42, "sus+swell" if bar == 20 else "sus")
     q.swell(ch, [(7, -40), (12, -2), (22, -2), (23.5, -40)])
     av = mk(q, "anvil_far", "anvil", art="hit", gain_db=-7.0, sends={"hall": 0.95}, humanize={"ms": 30.0, "vel": 6})

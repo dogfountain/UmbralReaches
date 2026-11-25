@@ -200,7 +200,7 @@ class Organ:
         while bar < b1:
             r = h.root_at(bar)
             e = bar + 1
-            while e < b1 and h.root_at(e) == r and e - bar < 2:
+            while e < b1 and h.root_at(e) == r and e - bar < (1 if self.p.bar_sec > 3.5 else 2):          # a slow bar is a long chord: it is re-struck every bar
                 e += 1
             segs.append((bar, e, r))
             bar = e

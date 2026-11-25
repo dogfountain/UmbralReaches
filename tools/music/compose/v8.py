@@ -98,6 +98,7 @@ def thin_voicings(piece):
 def articulate(piece, rng):
     """Cut long held notes into phrased strokes (see the module doc)."""
     spb = 60.0 / piece.bpm
+    long_s, stroke_s = (2.0, 1.3) if piece.role == "stinger" else (LONG_S, STROKE_S)      # a stinger is short: its held notes are cut sooner
     for t in piece.tracks:
         if t.instrument not in SUSTAINED or t.art.partition("+")[0] not in ("", "sus"):
             continue
@@ -105,10 +106,10 @@ def articulate(piece, rng):
         for n in t.notes:
             beat, dur, midi, vel, art = n
             head, _, shape = (art or t.art).partition("+")
-            if head not in ("", "sus") or dur * spb < LONG_S or shape in ("rev",):
+            if head not in ("", "sus") or dur * spb < long_s or shape in ("rev",):
                 out.append(n)
                 continue
-            k = max(2, int(round(dur * spb / STROKE_S)))
+            k = max(2, int(round(dur * spb / stroke_s)))
             cut = max(1.0, round(dur / k * 2) / 2.0)                     # strokes land on half beats
             k = max(2, int(dur // cut))
             bounds = [beat + i * cut for i in range(k)] + [beat + dur]
@@ -143,6 +144,33 @@ def articulate(piece, rng):
                     out.append([x, min(0.5, stepb), midi, int(max(8, vel * (0.9 - 0.04 * j) * rng.uniform(0.92, 1.05))), nm])
                     x += stepb * (1.0 if j % 3 != 2 else 1.5)
                     j += 1
+        t.notes = [n for n in out if n[0] < piece.beats - 0.02]
+
+
+def pulse_subs(piece):
+    """The sub drone of an interior or a stinger is the steadiest sound in them: it breathes bar by bar (each bar a swell that is let go)."""
+    if piece.role not in ("interior", "stinger"):
+        return
+    bpb = piece.beats_per_bar
+    for t in piece.tracks:
+        if t.instrument != "sub":
+            continue
+        out = []
+        for beat, dur, midi, vel, art in t.notes:
+            if piece.role == "stinger":                    # a thump that dies away, not a held sine
+                out.append([beat, dur, midi, vel, "sus+fall"])
+                continue
+            if dur < 1.5 * bpb:
+                out.append([beat, dur, midi, vel, art])
+                continue
+            x = beat
+            end = beat + dur
+            i = 0
+            while x < end - 0.5:
+                d = min(bpb, end - x)
+                out.append([x, d + (0.5 if x + d < end else 0.0), midi, int(vel * (0.8 if i % 2 else 1.0)), "sus+swell"])
+                x += bpb
+                i += 1
         t.notes = [n for n in out if n[0] < piece.beats - 0.02]
 
 
@@ -187,6 +215,7 @@ def finish(piece):
 def _common(piece, rng):
     thin_voicings(piece)
     articulate(piece, rng)
+    pulse_subs(piece)
     humanize(piece)
     short_reverb(piece)
 
