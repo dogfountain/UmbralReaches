@@ -93,7 +93,8 @@ func _watch() -> void:
 	ok(bool(inf.awake) and int(inf.men) == 3, "its three watchmen wake when you come (%s)" % inf)
 	# the dark comes; the wanderer stands off and watches
 	w.set("_next", 0.0)
-	await _wait(1.5)
+	w.set("_present", 99.0)               # (the first dark waits SEE_FIRST s with the post in sight: told, not waited out)
+	await _wait(2.5)
 	inf = w.call("info")
 	ok(int(inf.wave) >= 3, "an assault comes at the post (%d hollowed)" % int(inf.wave))
 	var wave: Array = w.get("_wave")
