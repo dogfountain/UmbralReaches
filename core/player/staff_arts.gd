@@ -197,6 +197,11 @@ func _clear(a: Vector3, b: Vector3) -> bool:
 
 # --- input -----------------------------------------------------------------------------------
 
+var _rig_sent := 0
+var _guard_sent := -1.0
+var _wind_sent := -1.0
+
+
 func _physics_process(delta: float) -> void:
 	if player == null:
 		return
@@ -216,8 +221,14 @@ func _physics_process(delta: float) -> void:
 	_tick_guard(delta)
 	var rig: Variant = player.get("_visual")
 	if rig is Object:
-		(rig as Object).set("guard", _guard_k)
-		(rig as Object).set("wind", _heavy_c if _drawing else 0.0)
+		# the rig's two plain fields, written when they change (or the rig is a new one), not by name every tick
+		var wind := _heavy_c if _drawing else 0.0
+		if _rig_sent != (rig as Object).get_instance_id() or _guard_sent != _guard_k or _wind_sent != wind:
+			_rig_sent = (rig as Object).get_instance_id()
+			_guard_sent = _guard_k
+			_wind_sent = wind
+			(rig as Object).set("guard", _guard_k)
+			(rig as Object).set("wind", wind)
 
 
 func _input_ok() -> bool:
