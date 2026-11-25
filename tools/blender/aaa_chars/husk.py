@@ -183,9 +183,11 @@ def gear(K, P):
     # the burial hood: cloth pinned at the neck, fallen onto the skull in folds, its peak drooping behind, the face
     # opening's edge held round the face
     # its mantle cut wide (flare) so the cloth sim has slack to fall over the shoulders in real folds; thick, torn
-    K.hood(P + "_Hood", P, drop=0.19, back=0.22, offset=0.012, puff=0.03, flare=0.48, point=0.08, folds=0.0, nfold=12,
-           tear=1.9, holes=0.0, seed=5.0, thickness=0.007, sim=140, loose=1.0, cowl=(1.3, 1.25, 1.3),
-           pin_band=(-0.04, 0.03), bending=0.09, pin_face=True)
+    # heavy cloth from the neck: short over the arms, long down the chest and back (vdrop: a curved hem, no slab), out
+    # over the shoulder caps (arm_cut) so it falls round them; cut wide for slack, simulated into vertical folds
+    K.hood(P + "_Hood", P, drop=0.13, back=0.16, offset=0.012, puff=0.03, flare=0.42, point=0.08, folds=0.02, nfold=9,
+           tear=2.2, holes=0.0, seed=5.0, thickness=0.006, sim=160, loose=1.0, cowl=(1.3, 1.25, 1.3),
+           pin_band=(-0.04, 0.03), bending=0.06, pin_face=True, vdrop=0.2, arm_cut=0.09)
     K.relax_edges(P + "_Hood")
     bpy.data.objects[P + "_Hood"].modifiers["solid"].offset = -1.0     # thick cloth grown inward: the bake meets its face
     M.assign(bpy.data.objects[P + "_Hood"], "worn_cloth", LINEN)
@@ -193,7 +195,8 @@ def gear(K, P):
     K.relax_edges(P + "_Kilt")
     M.assign(bpy.data.objects[P + "_Kilt"], "worn_cloth", KILT)
     K.rope_belt(P + "_Belt", P, waist - 0.012, strands=2, thick=0.007)
-    K.bandages(P + "_Wraps", P, (("elbow", "hand", 0.62, 0.98), ("knee", "ankle", 0.68, 0.96)), width=0.04, overlap=0.4, lift=0.0012, seed=4.0)
+    K.bandages(P + "_Wraps", P, (("elbow", "hand", 0.62, 0.98), ("knee", "ankle", 0.68, 0.96)), width=0.042, overlap=0.0, layer=0.0,
+              lift=0.0012, seed=4.0)                     # edge to edge, one layer: flat strips, no stepped rolls
     M.assign(bpy.data.objects[P + "_Wraps"], "worn_cloth", LINEN)
     # the spade on its back: the blade up behind the left shoulder, the handle down to the small of the back, standing
     # off it (rigid on the upper chest: it never reaches the hips or the kilt when the spine bends)

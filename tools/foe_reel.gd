@@ -33,6 +33,9 @@ var travel := 0.0                          ## metres the foe has walked (it move
 
 func _ready() -> void:
 	Travel._busy = true
+	# never hang a shared capture slot: a reel that has not finished in 15 minutes (a stalled draw, a missing model)
+	# reports it and quits with an error
+	get_tree().create_timer(900.0, true, false, true).timeout.connect(_timed_out, CONNECT_ONE_SHOT)
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--out="):
 			out = a.trim_prefix("--out=")
@@ -320,3 +323,8 @@ func _run() -> void:
 		rig.collapse()
 		await _take("death", 11, 0.0)
 	print("FOE REEL done")
+
+
+func _timed_out() -> void:
+	push_error("foe_reel: not done after 15 minutes, quitting")
+	get_tree().quit(1)

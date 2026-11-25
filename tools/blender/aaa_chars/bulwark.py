@@ -29,9 +29,10 @@ IRON = ((0.05, 0.05, 0.055), (0.24, 0.23, 0.22))
 TABARD = ((0.06, 0.035, 0.03), (0.22, 0.12, 0.08))
 TREWS = ((0.035, 0.032, 0.03), (0.13, 0.115, 0.1))
 MATERIALS = {"Belt": "leather", "Claws": "claw"}
-RATIOS = {"Body": 0.26, "Trews": 0.45, "Boots": 0.4, "Helm": 0.3, "Armour": 0.55, "Rims": 0.35, "Tabard": 0.5, "Belt": 0.5, "Cudgel": 0.6, "Shield": 1.0,
+RATIOS = {"Body": 0.24, "Trews": 0.4, "Boots": 0.35, "Helm": 0.28, "Armour": 0.5, "Rims": 0.28, "Tabard": 0.5, "Belt": 0.5, "Cudgel": 0.6, "Shield": 1.0,
           "Eyes": 0.45}
 NODE_NAMES = {"Shield": "Kin_shield_hand_l"}
+AO_SAMPLES = 12               # its gear bake is the longest of the five (a shorter one survives a busy machine)
 # the review turntable stands it in its guard (the soldier clips' idle, the left fist closed on the shield's grip): at rest
 # (the A-pose, palms down) the shield lies along the top of the forearm, as a strapped shield does with the arm out
 REVIEW_POSE = {"action": "soldier_idle", "curl": {"Left": 1.1, "Right": 0.9}}
@@ -67,7 +68,22 @@ def gear(K, P):
     for i in range(9):
         a = -0.45 + 2.0 * i / 8
         pts.append((top + Vector((0, 0.115 * math.sin(a) - 0.005, 0.115 * math.cos(a) - 0.01)), Vector((0, math.sin(a) + 0.5, math.cos(a) + 0.4))))
-    K.spikes(P + "_Crest", pts, length=0.07, r=0.01, curl=-0.01)
+    comb = []
+    for i in range(12):
+        a = -0.55 + 2.0 * i / 11
+        comb.append(top + Vector((0, 0.128 * math.sin(a) - 0.005, 0.128 * math.cos(a) - 0.01)))
+    lat = [(1, 0, 0)] * 12
+    rr = [0.008 + 0.012 * math.sin(math.pi * i / 11) for i in range(12)]
+    cm = K.tube(P + "_Crest", [(comb, rr, 0.75, lat)], segs=8)        # a low comb: a forged ridge down the crown
+    bmc = bmesh.new()
+    bmc.from_mesh(cm.data)
+    for i in range(1, 11, 2):                                       # rivets along its foot
+        for sx in (-1, 1):
+            m = bmesh.ops.create_uvsphere(bmc, u_segments=6, v_segments=4, radius=0.006)
+            for v in m["verts"]:
+                v.co = comb[i] + Vector((sx * 0.016, 0, 0)) + v.co * Vector((0.6, 1.0, 1.0))
+    bmc.to_mesh(cm.data)
+    bmc.free()
     # plate: the cuirass (its belly in lames), pauldrons, vambraces, greaves, knee cops
     cz = J["spine-2"].z
     cu = K.hard_plate(P + "_Cuirass", P, Vector((0, J["spine-2"].y, cz + 0.02)), 0.42, offset=0.03, thickness=0.012, bevel=0.003,
@@ -156,21 +172,21 @@ def gear(K, P):
     hd = (J["r-finger-3-1"] - J["r-hand"]).normalized()
     th = J["r-finger-1-4"] - palm
     th = (th - hd * th.dot(hd)).normalized()
-    a, b = palm - th * 0.13, palm + th * 0.5
+    a, b = palm - th * 0.16, palm + th * 0.7
     K.staff(P + "_Haft", a, b, r=0.017, knots=0, seed=3.0)
     haft = bpy.data.objects[P + "_Haft"]
     haft.data.materials.append(M.make("wood", ((0.07, 0.045, 0.03), (0.22, 0.15, 0.09))))
     side = th.cross(hd).normalized()
     up2 = th.cross(side).normalized()
     bm = bmesh.new()
-    head_c = b - th * 0.02
-    K._cyl(bm, head_c - th * 0.07, head_c + th * 0.06, 0.026, 0.022, 12)
+    head_c = b - th * 0.08
+    K._cyl(bm, head_c - th * 0.11, head_c + th * 0.1, 0.035, 0.03, 12)
     for k in range(7):
         ang = 2 * math.pi * k / 7
         rad = side * math.cos(ang) + up2 * math.sin(ang)
         R = Matrix((rad, rad.cross(th).normalized(), th)).transposed()
-        K._box(bm, head_c + rad * 0.042, (0.042, 0.008, 0.12), R, taper=0.35)
-    K._cyl(bm, head_c + th * 0.06, head_c + th * 0.1, 0.012, 0.001, 8)
+        K._box(bm, head_c + rad * 0.075, (0.095, 0.012, 0.2), R, taper=0.45)     # flanges to ~25 cm across
+    K._cyl(bm, head_c + th * 0.1, head_c + th * 0.16, 0.018, 0.001, 8)
     K._cyl(bm, a - th * 0.005, a - th * 0.035, 0.024, 0.016, 10)          # the pommel
     hm = K._obj(P + "_MaceHead", bm, smooth=False)
     bv = hm.modifiers.new("bevel", "BEVEL")
@@ -182,7 +198,7 @@ def gear(K, P):
     for k in range(60):                                                  # the grip wrap, a leather spiral
         t = k / 59
         ang = 2 * math.pi * 7 * t
-        gpts.append(a + th * (0.02 + 0.2 * t) + (side * math.cos(ang) + up2 * math.sin(ang)) * 0.0205)
+        gpts.append(a + th * (0.03 + 0.24 * t) + (side * math.cos(ang) + up2 * math.sin(ang)) * 0.0205)
     gw = K.tube(P + "_Grip", [(gpts, [0.0045] * 60, 0.5)], segs=6)
     gw.data.materials.append(M.make("leather", ((0.05, 0.035, 0.025), (0.17, 0.12, 0.08))))
     K.join(P + "_Cudgel", [haft, hm, gw])
