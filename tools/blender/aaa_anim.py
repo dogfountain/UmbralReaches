@@ -562,7 +562,7 @@ def main():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scn = bpy.context.scene
     scn.render.fps = L.FPS
-    scn.frame_start, scn.frame_end = 1, 300
+    scn.frame_start, scn.frame_end = 0, 300
     arm = skeleton.build()
     body = mannequin.build(arm)
     L.add_prop_bones(arm)                     # after the mannequin's weights: the props carry only the staff and lantern
