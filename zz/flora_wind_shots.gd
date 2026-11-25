@@ -3,7 +3,7 @@ extends Node
 ##   tools/run_capture.sh godot --path . res://zz/flora_wind_shots.tscn -- --out=<dir>
 ## Three places by their trees (RealmFlora.trees): a meadow by Hearthward, the Thornwood (old forest), the Hollow Fen. At each, two frames
 ## 0.4 s apart in the clear night's wind (0.2), then the director forces a gale at the camera and, once the eased wind has risen
-## (8 s), two more: <out>/<place>_calm_a.png, _calm_b.png, _gale_a.png, _gale_b.png. Prints the eased wind (WxState) each frame
+## (8 s), two more: <out>/<place>_calm_a.png, _calm_b.png, _gale_a.png, _gale_b.png, and _gale_still.png with the foliage's wind globals held at zero for a frame (what the gale's sky, light and particles do with the wind taken out). Prints the eased wind (WxState) each frame
 ## taken. Quits itself when done, or after 480 s whatever happened (a world that never finishes building ends the run).
 const WxState := preload("res://core/weather/wx_state.gd")
 const Flora := preload("res://core/world/realm/realm_flora.gd")
@@ -68,6 +68,8 @@ func _frame_step(d: float) -> void:
 				for ph in ["calm", "gale"]:
 					for f in ["a", "b"]:
 						plan.append([pl[0], ph, f])
+				# (diagnostic: the gale's sky and particles as they are, the foliage's wind globals held at zero for a frame)
+				plan.append([pl[0], "gale", "still"])
 		_next()
 		return
 	wait -= d
@@ -138,6 +140,10 @@ func _next() -> void:
 		if director != null:
 			director.call("force", "gale")
 		wait = 8.0
+	elif e[2] == "still":
+		for g: StringName in [&"wind_strength", &"wind_turbulence", &"wx_shear"]:
+			RenderingServer.global_shader_parameter_set(g, 0.0)      # (the weather writes them again when they next move)
+		wait = 0.05
 	else:
 		wait = 0.4
 

@@ -140,7 +140,11 @@ whatever its size.
 
 - Still air: the crowns read as volumes in the variants' hues (emerald birch and oak, the copper oaks crimson and gold, teal pines,
   willow curtains in the fen, the dead willow's moss), the bark sets at night, grass as blades with seed heads, bracken and ferns.
-- Gale: limbs bend down the wind and the grass lies over in travelling waves. In the first gale frames the crowns turned see-through
-  in patches: the leaf flutter displaced by NORMAL, which a depth prepass may see differently from the colour pass. Flutter now uses
-  only the card's own data and the globals; the limbs swing slower and smaller (a clear night's limb about once in 7 s, a gale's about
-  once in 2 s). Under TAA (aa_mode 3, off by default) any vertex-animated foliage smears, as Godot draws no motion vectors for it.
+- Gale: limbs bend down the wind and the grass lies over in travelling waves. The limbs now swing slower and smaller (a clear
+  night's limb about once in 7 s, a gale's about once in 2 s) and the leaf flutter runs at fixed rates on the card's own data (no
+  NORMAL, no rate that follows the eased turbulence).
+- OPEN: in the forced gale the leaf cards (and only they: bark, ground and rocks stay solid) read see-through, the crown's twigs
+  showing through its leaves. The `_gale_still` frame holds the wind globals at zero for a frame and the crowns stay see-through, so
+  it is not the flora's wind displacement; aa_mode is 0 (no TAA) in the settings the capture ran with. Still to find: what the gale
+  kind changes that an alpha-scissor material answers to (a FADE_SELF blend band on the LOD0 cards, the gale's light or veil, or the
+  depth prepass of alpha-scissor cards). The lead's capture of a gale should be read with this in mind.
