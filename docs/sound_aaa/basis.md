@@ -68,11 +68,14 @@ Stingers are cues (CueBank) that duck the music and beds through mix_director.
 
 | piece | key / mode | tempo | length | instruments (VSCO 2 CE) |
 |---|---|---|---|---|
-The score is DARK CINEMATIC (Luke, 25 Nov, "some stuff sounds medieval"): drones and pedal tones, divisi low strings, brass swells and stabs,
-deep drums (taiko from VCSL's frame drum, war drum from its bass drum, toms, gong, anvil), a synthesised sung choir (`synth.py`: formant
-vowels, vibrato, ensemble), a pure sub, sparse high colour (celesta, bells, wine glasses, violin harmonics). Harmony leans minor, phrygian and
-chromatic. The one place the modal folk colour stays is the village: Hearthward's `rest` stem (harp, cello, viola). Instrument names below
-are `instruments.json` names; pitches are written as semitones above the tonic (`compose/cine.py`).
+The score is GOTHIC AND MARTIAL, carried by a full orchestra (Luke, 25 Nov; build style of Destiny 2's Taken King and Red War, never their tunes):
+a men's choir chanting plainchant in unison and organum (Latin-like syllables), a church organ with a 16' and 32' pedal, slow low brass, tolling
+bells, ritual field drum, marching snare and timpani, mournful solo voice and strings over drones, grand swelling climaxes, modal harmony
+(aeolian, phrygian, dorian) with the occasional cluster, a heavy low end (sub drops under every hit and braam) and a lifted top (air shelf on
+the bright stems). The choir is synthesised (`synth.py`: per-singer formants, vibrato, detune, onset scatter, breath, consonants). Folk colour
+stays only in the village: Hearthward's `rest` stem (harp, cello, viola). Instrument names below are `instruments.json` names; pitches are
+written as semitones above the tonic (`compose/cine.py`; `chant`, `organ_floor`, `sub_under` are the gothic helpers). The per-piece
+descriptions below are the v2 cinematic palette; v3 adds the chant, organ floor, field drum and snare, solo voice and sub drops to each.
 
 | piece | key / mode | tempo | length | instruments |
 |---|---|---|---|---|

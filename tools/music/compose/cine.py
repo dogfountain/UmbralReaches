@@ -40,6 +40,16 @@ def low(q, semi, floor=29):
     return m
 
 
+def subnote(q, semi):
+    """The sub-bass pitch for a root: always a real 31-58 Hz fundamental (MIDI 23-34), whatever the key, so the low end is felt and not only heard."""
+    m = N(q, semi, 1)
+    while m > 34:
+        m -= 12
+    while m < 23:
+        m += 12
+    return m
+
+
 def chord(q, root, qual, octv=3, add=()):
     return [N(q, root + i, octv) for i in list(QUAL[qual]) + list(add)]
 
@@ -185,6 +195,23 @@ def organ_floor(q, stem, segs, vel=64, thirty_two=True, chords=False, gain=0.0, 
             for m in chord(q, root, "5o" if qual in ("5", "5o", "sus2", "sus4", "b2", "loc", "tri", "dim", "cl") else qual, 3):
                 ch.add(q.beat(b, 1.0), n * q.bpb - 1.0 + extra, m, vel - 22)
     return p16
+
+
+def sparkle(q, stem, segs, vel=52, gain=0.0, every=1):
+    """Brightness on top (so the dark mix is not muffled): high violin tremolo on each chord's fifth and tenth, a glockenspiel and bell glinting on the
+    downbeats, a bell tree sweep now and then. Everything sits in the 2-10 kHz region where the low brass and choir have nothing."""
+    vt = q.track("sparkle_trem_" + stem, "violin_ens", stem, art="trem", legato=True, gain_db=gain - 2.0, sends={"hall": 0.8})
+    gl = q.track("sparkle_glock_" + stem, "glockenspiel", stem, art="hit", gain_db=gain - 1.0, sends={"hall": 0.85}, humanize={"ms": 12.0, "vel": 6})
+    bt = q.track("sparkle_bells_" + stem, "tubular_bells", stem, art="hit", gain_db=gain - 3.0, sends={"hall": 0.9}, humanize={"ms": 8.0, "vel": 5})
+    for i, (b, n, root, qual) in enumerate(segs):
+        if i % every:
+            continue
+        for k in (7, 15):
+            vt.add(q.beat(b), n * q.bpb + 1.0, N(q, root + k, 5), vel, "trem+swell")
+        for j, k in enumerate((12, 19, 24)):
+            gl.add(q.beat(b, j * 1.5), 4.0, N(q, root + k, 5), vel - 6, "hit")
+        bt.add(q.beat(b, 0.0), 8.0, N(q, root + 12, 4), vel - 4, "hit")
+    return vt
 
 
 def sub_under(q, stem, bar_beats, vel=96, gain=0.0, dur=3.5):

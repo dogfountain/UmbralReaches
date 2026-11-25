@@ -19,7 +19,7 @@ THE THEME. One tune runs through the three acts (docs/sound_aaa/basis.md):
   the Ending     the Hearth motif in D major: the wrong note put right
 Every statement is a few bars in a bed that is mostly held notes: long silences are part of the music."""
 from compose.dsl import P, MF, MP, F, FF, PP, invert, stretch, lift
-from compose.cine import chant, organ_floor, sub_under, conform, N, fit, low, chord, voice, seg_chords, grid, repeat_grid, hold, swell_hold, curve, line, stab, riser, QUAL
+from compose.cine import subnote, sparkle, chant, organ_floor, sub_under, conform, N, fit, low, chord, voice, seg_chords, grid, repeat_grid, hold, swell_hold, curve, line, stab, riser, QUAL
 
 HALL = {"hall": {"rt60": 6.6, "predelay": 0.04, "damp": 0.62, "brightness": 0.42},
         "chapel": {"rt60": 3.4, "predelay": 0.02, "damp": 0.5, "brightness": 0.55}}
@@ -72,9 +72,9 @@ SUITES = {
                  field="X...x...X...x...|X...x...X.X.X...", snare="....X.......X...|....X...o...X.xX", shout="a", sub_db=0.5)),
 }
 
-STEMS = [("bed_low", "bed", 0.0, True, 0.0), ("bed_mid", "bed", 0.0, True, 2.0), ("bed_high", "bed", 0.0, True, 5.0), ("tension", "tension", -5.0, False, 2.0),
-         ("combat_lo", "combat_lo", -2.5, False, 1.0), ("combat_hi", "combat_hi", -2.0, False, 6.0), ("aftermath", "aftermath", -3.0, False, 4.0),
-         ("rest", "rest", 1.0, False, 0.0)]
+STEMS = [("bed_low", "bed", 0.0, True, 0.0), ("bed_mid", "bed", -3.0, True, 2.0), ("bed_high", "bed", -2.0, True, 5.0), ("tension", "tension", 0.0, False, 2.0),
+         ("combat_lo", "combat_lo", 0.0, False, 1.0), ("combat_hi", "combat_hi", 1.0, False, 6.0), ("aftermath", "aftermath", 0.0, False, 4.0),
+         ("rest", "rest", 5.0, False, 0.0)]
 
 
 CHANTS = {   # plainchant: syllabic, stepwise, a fifth's compass, ending on a fall to the leading tone below the tonic (degrees; (deg, beats, vel, alt))
@@ -88,10 +88,13 @@ def _sacred(q, s, segs, T, drum):
     """The gothic layer (Taken King / Red War build style): a cathedral organ floor, plainchant in unison and organum, a solo voice over the drone,
     a murmuring choir under the tension, ritual field drum, marching snare and a sub drop under every hit, a choir shouting the tune with the horns."""
     sac, bpb, nb = s["sac"], q.bpb, s["bars"]
+    sparkle(q, "combat_hi", segs, vel=60, gain=1.0)
+    sparkle(q, "bed_high", segs, vel=42, gain=-1.0, every=2)
+    sparkle(q, "aftermath", segs, vel=40, gain=-1.0, every=2)
     sc = q.sc
     o16, o32, och, ovel = sac["organ"]
     if o16 or o32:
-        organ_floor(q, "bed_low", segs, vel=ovel, thirty_two=o32, chords=och, gain=2.0)
+        organ_floor(q, "bed_low", segs, vel=ovel + 8, thirty_two=o32, chords=och, gain=4.0)
         organ_floor(q, "combat_lo", segs, vel=ovel + 12, thirty_two=True, chords=False, gain=3.0)
     for bar, key, stem, vel in sac["chants"]:
         chant(q, stem, bar, CHANTS[key], vel=vel, oct_=-1, name="chant", gain=0.0)
@@ -108,14 +111,14 @@ def _sacred(q, s, segs, T, drum):
     for b, n, root, qual in segs:
         repeat_grid(q, fd, b, n, sac["field"], 60, 100, art="hit")
         repeat_grid(q, sn, b, n, sac["snare"], 60, 96, art="hit")
-        subs.append((b, 0.0, low(q, root, 26) + (0 if low(q, root, 26) < 36 else -12)))
+        subs.append((b, 0.0, subnote(q, root)))
     sub_under(q, "combat_lo", subs, vel=110, gain=6.0 + sac["sub_db"], dur=5.0)
     motif = {"a": s["motifs"]["a"], "b": s["motifs"].get("b", s["motifs"]["a"]), "c": invert(s["motifs"]["a"], 3)}[sac["shout"]]
     for bar in (4, 12, 20, 28):
         chant(q, "combat_hi", bar, motif, vel=100, oct_=-1, name="shout", scale=0.5, gain=1.5)
     for bar, ln in s["braams"]:                    # every braam gets a sub drop and a bell on its landing
         j = min(len(segs) - 1, bar // 4)
-        sub_under(q, "bed_mid", [(bar + ln, 0.0, low(q, segs[j][2], 26))], vel=100, gain=2.0, dur=5.0)
+        sub_under(q, "bed_mid", [(bar + ln, 0.0, subnote(q, segs[j][2]))], vel=100, gain=2.0, dur=5.0)
 
 
 def build_suite(sid):
@@ -143,12 +146,12 @@ def build_suite(sid):
         return T(name, inst, stem, art="hit", **kw)
 
     # =========================================================================================== bed_low: the floor
-    sub = T("sub", "sub", "bed_low", gain_db=5.0, legato=True, sends={"hall": 0.1})
-    bass = T("basses", "bass_ens", "bed_low", legato=True, gain_db=5.0)
+    sub = T("sub", "sub", "bed_low", gain_db=11.0, legato=True, sends={"hall": 0.1})
+    bass = T("basses", "bass_ens", "bed_low", legato=True, gain_db=9.5)
     vcl = T("cellos_divisi", "cello_ens", "bed_low", legato=True, gain_db=-1.0)
     vcl2 = T("cellos_upper", "cello_ens", "bed_low", legato=True, gain_db=-5.0)
     for i, (b, n, root, qual) in enumerate(segs):
-        lo = low(q, root, 26)
+        lo = subnote(q, root)
         sub.add(q.beat(b), n * bpb + 2.0, lo, 68)
         bass.add(q.beat(b), n * bpb + 1.6, lo if lo >= 33 else lo + 12, 58)
         ivs = QUAL[qual]
@@ -248,7 +251,7 @@ def build_suite(sid):
         tv.add(q.beat(b, 4.0), 7 * bpb - 2, N(q, root + 6, 3), 34)            # and the tritone above it
         tvl.add(q.beat(b, 8.0), 6 * bpb, N(q, root + 1, 6), 30)
         tvl.add(q.beat(b, 8.0), 6 * bpb, N(q, root, 6), 28)
-        ts.add(q.beat(b), 8 * bpb + 2, low(q, root, 26), 60)
+        ts.add(q.beat(b), 8 * bpb + 2, subnote(q, root), 60)
     q.swell(tb2, curve(q, nb, -14, 0, 8, 0.0, 1))
     q.swell(tc, curve(q, nb, -16, 0, 8, 0.25, 1))
     q.swell(tvl, curve(q, nb, -18, -2, 16, 0.5, 2))
@@ -333,7 +336,7 @@ def build_suite(sid):
     q.swell(ac, [(0, -8), (4, 0), (12, -2), (20, 0), (28, -4), (32, -8)])
     asub = T("after_sub", "sub", "aftermath", legato=True, gain_db=-4.0, sends={"hall": 0.1})
     for b, n, root, qual in segs[::2]:
-        asub.add(q.beat(b), 2 * n * bpb - 2, low(q, root, 26), 56)
+        asub.add(q.beat(b), 2 * n * bpb - 2, subnote(q, root), 56)
     asolo = T("after_cello", "cello_solo", "aftermath", legato=True, sends={"hall": 0.75})
     for bar in (2, 18):
         line(q, asolo, bar, s["motifs"]["a"], vel=50, oct_=-1, scale=2.0)
@@ -367,7 +370,7 @@ def build_suite(sid):
         for b, n, root, qual in segs:
             for m in chord(q, root, "5o", 3):
                 rp.add(q.beat(b), n * bpb + 1.0, m, 34)
-            rs.add(q.beat(b), n * bpb + 1.5, low(q, root, 26), 50)
+            rs.add(q.beat(b), n * bpb + 1.5, subnote(q, root), 50)
         for i in (1, 4, 6):
             b, n, root, qual = segs[i]
             for m in voice(q, root, "5o", 3, 4):

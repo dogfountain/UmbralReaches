@@ -14,7 +14,7 @@ cinematic one, so the world changes colour as the wanderer walks:
   salt       F# dorian         the pale flats: breath and glass over a deep sub, a violin harmonic, a taiko hit once in a long while"""
 from compose.dsl import P, invert, lift
 from compose.suites import CHANTS
-from compose.cine import chant, organ_floor, sub_under, conform, N, fit, low, chord, voice, seg_chords, line, QUAL
+from compose.cine import subnote, sparkle, chant, organ_floor, sub_under, conform, N, fit, low, chord, voice, seg_chords, line, QUAL
 
 HALL = {"hall": {"rt60": 7.2, "predelay": 0.045, "damp": 0.6, "brightness": 0.4},
         "chapel": {"rt60": 3.6, "predelay": 0.02, "damp": 0.5, "brightness": 0.5}}
@@ -52,7 +52,7 @@ def foundation(q, plan, env, sub=-2.0, bass=0.0, cello=-2.0):
     c = mk(q, "cellos", "cello_ens", gain_db=cello, legato=True)
     c2 = mk(q, "cellos_colour", "cello_ens", gain_db=cello - 6.0, legato=True)
     for bar, n, root, qual in segs:
-        lo = low(q, root, 26)
+        lo = subnote(q, root)
         s.add(q.beat(bar), n * q.bpb + 2, lo, 62)
         b.add(q.beat(bar), n * q.bpb + 2, lo if lo >= 33 else lo + 12, 54)
         c.add(q.beat(bar), n * q.bpb + 2, N(q, root, 2), 50)
@@ -73,6 +73,8 @@ def tune(q, tr, bar, tokens, vel, octv, scale=1.0, art="sus"):
 def _sacred(q, s):
     """The gothic layer of a region (config s["sac"]): organ pedal floor, plainchant far off, a solo voice over the drone, ritual drums, a sub drop on each hit."""
     sac = SAC[q.p.id[len("region_"):]]
+    if q.__dict__.get("_segs"):
+        sparkle(q, "main", q._segs, vel=36, gain=-2.0, every=2)
     segs = q.__dict__.get("_segs", [])
     if sac.get("organ") and segs:
         organ_floor(q, "main", segs, vel=sac["organ"][1], thirty_two=True, chords=sac["organ"][0] == "chords", gain=sac.get("organ_db", 0.0))

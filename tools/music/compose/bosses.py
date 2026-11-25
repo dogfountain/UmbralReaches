@@ -11,7 +11,7 @@ two never drift. Each reuses the act's tune in a new coat, so a boss is part of 
   r37_anchoress     A phrygian dominant: an anvil pulse, shrieking high strings, a soprano choir, the peal's bell motif gone sharp
   r37_hierarch      C# locrian: the largest: tuba and sub, organ, a full choir, gong and taiko in a slow terrible pulse"""
 from compose.dsl import P, invert, stretch, lift, F, FF, MF
-from compose.cine import chant, organ_floor, sub_under, conform, N, fit, low, chord, voice, seg_chords, grid, repeat_grid, hold, swell_hold, curve, line, stab, silence_gate, QUAL
+from compose.cine import subnote, sparkle, chant, organ_floor, sub_under, conform, N, fit, low, chord, voice, seg_chords, grid, repeat_grid, hold, swell_hold, curve, line, stab, silence_gate, QUAL
 from compose.suites import HEARTH_A, HEARTH_B, PEAL_A, CHANTS
 
 HALL = {"hall": {"rt60": 4.6, "predelay": 0.03, "damp": 0.58, "brightness": 0.45}, "chapel": {"rt60": 2.8, "predelay": 0.02, "damp": 0.5, "brightness": 0.55}}
@@ -44,11 +44,11 @@ def build_boss(bid):
         return T(name, inst, stem, art="hit", **kw)
 
     # ============================================================================ base: the floor and the weight
-    sub = T("sub", "sub", "base", legato=True, gain_db=5.0, sends={"hall": 0.1})
-    bas = T("basses", "bass_ens", "base", legato=True, gain_db=4.0)
+    sub = T("sub", "sub", "base", legato=True, gain_db=10.0, sends={"hall": 0.1})
+    bas = T("basses", "bass_ens", "base", legato=True, gain_db=8.0)
     vcl = T("cellos", "cello_ens", "base", legato=True, gain_db=0.0)
     for b, n, root, qual in segs:
-        lo = low(q, root, 26)
+        lo = subnote(q, root)
         sub.add(q.beat(b), n * bpb + 1.5, lo, 70)
         bas.add(q.beat(b), n * bpb + 1.5, lo if lo >= 33 else lo + 12, 62)
         vcl.add(q.beat(b), n * bpb + 1.5, N(q, root, 2), 56)
@@ -56,7 +56,7 @@ def build_boss(bid):
     tk = drum("timpani", "timpani", "base", gain_db=3.0, sends={"hall": 0.4})
     wd = drum("war_drum", "war_drum", "base", gain_db=-1.0, sends={"hall": 0.3})
     ost = T("cello_ostinato", "cello_ens", "base", art="stac", gain_db=-1.0, sends={"hall": 0.2}, humanize={"ms": 3.0, "vel": 5})
-    ostb = T("bass_ostinato", "bass_ens", "base", art="stac", gain_db=4.0, sends={"hall": 0.2}, humanize={"ms": 3.0, "vel": 5})
+    ostb = T("bass_ostinato", "bass_ens", "base", art="stac", gain_db=7.0, sends={"hall": 0.2}, humanize={"ms": 3.0, "vel": 5})
     for b, n, root, qual in segs:
         r2 = N(q, root, 2)
         lo = low(q, root, 28)
@@ -67,7 +67,7 @@ def build_boss(bid):
         repeat_grid(q, wd, b, n, s["drum"], 36, 96, art="hit")
     # brass: long weighted chords that swell and are cut on the segment's hit; a stab on the lurch
     tz = T("trombones", "trombone", "base", gain_db=-1.0, sends={"hall": 0.4})
-    tb = T("tuba", "tuba", "base", gain_db=3.0, sends={"hall": 0.35})
+    tb = T("tuba", "tuba", "base", gain_db=6.0, sends={"hall": 0.35})
     hn = T("horns", "horn_ens", "base", gain_db=-2.0, sends={"hall": 0.4})
     for i, (b, n, root, qual) in enumerate(segs):
         for m in (N(q, root, 2), N(q, root + 7, 2)):
@@ -143,7 +143,9 @@ def build_boss(bid):
     # the sacred and martial layer (Taken King / Red War build style): organ pedal with its 32', plainchant in unison and organum over the ostinato, a ritual
     # field drum and marching snare, a sub drop under every segment's downbeat, a men's choir shouting the tune with the horns, a lone voice in the breakdown
     sac = s["sac"]
-    organ_floor(q, "base", segs, vel=74, thirty_two=True, chords=sac.get("chords", False), gain=3.0)
+    sparkle(q, "high", segs, vel=66, gain=1.0)
+    sparkle(q, "base", segs, vel=44, gain=-2.0, every=2)
+    organ_floor(q, "base", segs, vel=74, thirty_two=True, chords=sac.get("chords", False), gain=5.0)
     for bar, key, vel in sac["chants"]:
         chant(q, "base", bar, CHANTS[key], vel=vel, oct_=-1, name="chant", gain=1.0, scale=sac.get("chant_scale", 1.0))
     for bar in range(6, nb - 4, 8):
@@ -153,7 +155,7 @@ def build_boss(bid):
     for b, n, root, qual in segs:
         repeat_grid(q, fdr, b, n, sac["field"], 60, 104, art="hit")
         repeat_grid(q, msn, b, n, sac["msnare"], 60, 100, art="hit")
-    sub_under(q, "base", [(b, 0.0, low(q, root, 26)) for b, n, root, qual in segs], vel=112, gain=7.0, dur=bpb * 2.0)
+    sub_under(q, "base", [(b, 0.0, subnote(q, root)) for b, n, root, qual in segs], vel=112, gain=7.0, dur=bpb * 2.0)
     if s.get("brk"):
         vs_ = T("mourning_voice", "voice_solo", "base", legato=True, gain_db=3.0, sends={"hall": 0.9})
         line(q, vs_, s["brk"][0], stretch(s["tune"], 1.2)[:5], vel=70, oct_=0)
