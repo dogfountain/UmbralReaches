@@ -135,7 +135,7 @@ func _build() -> void:
 		# hide baked from the sculpt, the tail of braided roots on springs; the clips keep the old names and contact times
 		ClipRig.fit(self, model, &"thornwarden", {"pelvis": "Hips", "body": "Spine", "front": "Chest", "chest": "Chest",
 				"head": "Head", "muzzle": "Jaw", "tail": "Cloth_tail_0_3"},
-				BossKit.aaa_opts(&"thornwarden", {"walk_stride": 1.2, "run_stride": 2.2, "run_at": 0.95}))
+				BossKit.aaa_opts(&"thornwarden", {"walk_stride": 0.85, "run_stride": 1.5, "run_at": 0.95}))
 		_rig.scale = Vector3.ONE * 1.1              # 2.75 m nose to tail in body units: about 11 m at SCALE
 		weak_offset = Vector3(0.0, -0.22, -0.44)     # the heart-knot at the brisket, below and before the chest joint
 	else:

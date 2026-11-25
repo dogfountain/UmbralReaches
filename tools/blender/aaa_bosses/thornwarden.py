@@ -252,8 +252,16 @@ def stage_parts(ctx):
     tbm.free()
 
     def onto(p, d):
-        hit = tree.ray_cast(p - d * 0.4, d, 0.8)
-        return (hit[0], hit[1]) if hit[0] is not None else (p, -d)
+        """The hide where a ray from p along d meets it, or None (25 Nov: a ray 0.8 m long missed the back from 0.7 m
+        above it, and the miss left the part where the ray began: a row of hackles floating over the spine, roots hanging
+        under the belly in the air)."""
+        hit = tree.ray_cast(p - d * 1.0, d, 2.5)
+        return (hit[0], hit[1]) if hit[0] is not None else (None, None)
+
+    def near(p):
+        """The nearest hide to p (p on a limb's axis: its own surface, never the next leg's, as a ray from outside met)."""
+        loc, nrm, _, _ = tree.find_nearest(p)
+        return loc, nrm
     # --- the briar antlers: two main beams sweeping up, back and out from the skull, branching thrice, thorned
     ant = bmesh.new()
     thorns_on = []
@@ -309,11 +317,12 @@ def stage_parts(ctx):
         t = i / 45
         y = 0.62 - 1.38 * t
         z = 1.42 if y > -0.5 else 1.42 + (-0.5 - y) * 0.9
-        pos, nrm = onto(V((0, y, z + 0.3)), V((0, 0, -1)))
         for xo in (-1, 0, 1):
             if xo and rng.random() < 0.4:
                 continue
             q, nq = onto(V((xo * 0.07, y, z + 0.3)), V((-xo * 0.3, 0, -1)).normalized())
+            if q is None:
+                continue
             wither = math.exp(-((y + 0.38) / 0.25) ** 2)
             ln = (0.05 + 0.13 * wither + 0.04 * rng.random()) * (0.75 if xo else 1.0)
             thorn(q, (nq + V((0, 0.55, 0))).normalized(), ln, 0.012 + 0.01 * wither)
@@ -322,6 +331,8 @@ def stage_parts(ctx):
             a = rng.random() * 2 * math.pi
             c = V((s * 0.22, -0.4, 1.05)) + V((0, math.cos(a), math.sin(a))) * 0.14 * rng.random()
             q, nq = onto(c + V((s * 0.4, 0, 0)), V((-s, 0, 0)))
+            if q is None:
+                continue
             thorn(q, (nq + V((0, 0.4, 0.3))).normalized(), 0.04 + 0.05 * rng.random(), 0.009)
     tho = B.obj(P + "_Thorns", th)
     B.wear_mat(tho, M["thorn"])
@@ -345,7 +356,8 @@ def stage_parts(ctx):
                     side = side.normalized() if side.length > 1e-3 else V((1, 0, 0))
                     up = side.cross(d).normalized()
                     ang = ph + t * 2 * math.pi * 1.6
-                    q, nq = onto(c + (side * math.cos(ang) + up * math.sin(ang)) * 0.25, -(side * math.cos(ang) + up * math.sin(ang)))
+                    # the hide nearest a point just off the bone's axis toward this strand's side: its own leg
+                    q, nq = near(c + (side * math.cos(ang) + up * math.sin(ang)) * 0.015)
                     pts.append(q + nq * 0.008)
                     rr.append((0.011 - 0.005 * t) * (1 + 0.25 * noise.noise(q * 30.0)))
                 B.tube(rt, pts, rr, segs=7)
@@ -353,6 +365,8 @@ def stage_parts(ctx):
         x = (rng.random() - 0.5) * 0.3
         y = -0.3 + 0.7 * rng.random()
         q, nq = onto(V((x, y, 0.3)), V((0, 0, 1)))
+        if q is None:
+            continue
         ln = 0.08 + 0.14 * rng.random()
         pts = [q + V((0, 0, 0.01)), q - V((0, 0, ln * 0.5)) + V((0.02, 0.02, 0)), q - V((0, 0, ln)) + V((0.0, 0.05, 0.02))]
         B.tube(rt, pts, [0.012, 0.007, 0.002], segs=6)
@@ -566,11 +580,12 @@ def clips(ctx, rig):
                                 (3.8, d(hips=(0.01, 0, -0.02), Head=(4, 4, -2))),
                                 (5.0, d(Neck0=(-10, 0, -10), Head=(4, 0, -16))), ],
                   loop=True, post=breathe, lag=lag, meta={"loop": True})
-    walk = Q.loco("walk", b, dict(T=1.1, L=1.2, duty=0.66, lift_f=0.12, lift_h=0.1, fold_c=55.0, fold_h=40.0,
+    # (25 Nov) strides the legs reach: at 1.2 m and 2.2 m a hoof was out of reach by 0.19-0.2 m, a straight leg dragging it
+    walk = Q.loco("walk", add(b, P(hips=(0, 0, -0.05))), dict(T=1.1, L=0.85, duty=0.66, lift_f=0.12, lift_h=0.1, fold_c=55.0, fold_h=40.0,
                                    ph={"HL": 0.0, "FL": 0.25, "HR": 0.5, "FR": 0.75}, bob=0.012, sway=0.02, roll=2.0, yaw=3.0,
                                    flex=1.2, nod=3.0))
-    run = Q.loco("run", d(Neck0=(6, 0, 0), Head=(-4, 0, 0)),
-                 dict(T=0.66, L=2.2, duty=0.36, lift_f=0.22, lift_h=0.18, fold_c=80.0, fold_h=60.0,
+    run = Q.loco("run", d(hips=(0, 0, -0.08), Neck0=(6, 0, 0), Head=(-4, 0, 0)),
+                 dict(T=0.66, L=1.5, duty=0.36, lift_f=0.22, lift_h=0.18, fold_c=80.0, fold_h=60.0,
                       ph={"HL": 0.0, "HR": 0.1, "FL": 0.5, "FR": 0.6}, bob=0.04, sway=0.01, roll=1.5, yaw=2.0,
                       flex=7.0, flex_n=1, flex_ph=0.3, nod=6.0))
     crouch = d(hips=(0, 0.06, -0.12), Spine=(4, 0, 0), Neck0=(14, 0, 0), Neck1=(10, 0, 0), Head=(16, 0, 0),
@@ -614,7 +629,8 @@ def clips(ctx, rig):
                                                                  HR=(0, 0.1, 0, -40, 0))),
                                   (1.9, side, "in"), (2.2, add(side, P(Head=(4, 0, 0)))), (2.6, side)], lag=lag, meta={"loop": False})
     # --- its rites
-    rear = d(hips=(0, 0.25, 0.45), Hips=(-50, 0, 0), Spine=(-8, 0, 0), Chest=(-6, 0, 0), Neck0=(10, 0, 0), Head=(26, 0, 0),
+    rear = d(hips=(0, 0.3, 0.22), Hips=(-50, 0, 0),           # (the hind hooves stay planted: hips 0.45 up left them 0.7 m short)
+              Spine=(-8, 0, 0), Chest=(-6, 0, 0), Neck0=(10, 0, 0), Head=(26, 0, 0),
              FL=(0, -0.15, 1.05, 90, 60), FR=(0, -0.1, 0.98, 85, 60), HL=(0, -0.05, 0, -20, 0), HR=(0, -0.05, 0, -20, 0))
     rear2 = add(rear, P(Hips=(-6, 0, 0), Head=(-12, 0, 0), Jaw=(30, 0, 0), FL=(0, 0.05, 0.08, 0, 0)))
     crash = d(hips=(0, -0.1, -0.2), Hips=(10, 0, 0), Spine=(10, 0, 0), Neck0=(26, 0, 0), Head=(20, 0, 0),
@@ -639,7 +655,7 @@ def clips(ctx, rig):
                                       (2.0, add(sink, P(Neck0=(8, 0, 0)))), (2.6, sink)], lag=lag, meta={"loop": False})
     rooted_hold = Q.Clip("rooted_hold", 4.0, [(0.0, sink), (2.0, add(sink, P(Neck0=(10, 0, 0), Head=(8, 0, 0), Jaw=(8, 0, 0)))),
                                               (4.0, sink)], loop=True, post=breathe, lag=lag, meta={"loop": True})
-    arch = d(hips=(0, 0, 0.04), Spine=(-10, 0, 0), Chest=(-6, 0, 0), Neck0=(-20, 0, 0), Head=(-10, 0, 0))
+    arch = d(hips=(0, 0, -0.04), Spine=(-6, 0, 0), Chest=(-3, 0, 0), Neck0=(-22, 0, 0), Head=(-12, 0, 0))   # (fore hooves kept on the ground)
 
     def shudder(t, f):
         if 0.6 < t < 1.4:

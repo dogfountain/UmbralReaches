@@ -195,6 +195,8 @@ class Clip(L.Clip):
             if self.post:
                 self.post(t if f < nf else (0.0 if self.loop else t), flat)
             flats.append(flat)
+        if "stride" not in self.meta:
+            step_lift(flats, loop=self.loop)
         self._lag(flats)
         self.frames = flats
         self.quats, self.locs = [], []
@@ -207,6 +209,27 @@ class Clip(L.Clip):
                 if self.quats[f][b].dot(self.quats[f - 1][b]) < 0.0:
                     self.quats[f][b] = -self.quats[f][b]
         return self
+
+
+def step_lift(flats, k=0.09, cap=0.14, loop=False):
+    """(25 Nov: the strike, the rites and the landing moved a hoof's keyed place along the ground, 0.2-1.3 m/s of slide)
+    a hoof whose keyed place moves is lifted by how fast it moves (smoothed over a few frames) and set down where it
+    lands: a planted hoof (still) stays down. boss_anim.step_lift for the four legs."""
+    n = len(flats)
+    m = n - 1 if loop else n                    # a loop's last frame is its first again
+    idx = (lambda j: j % m) if loop else (lambda j: min(max(j, 0), n - 1))
+    for leg in LEGS:
+        o = [f.get(leg + ".o", 0.0) for f in flats]
+        fw = [f.get(leg + ".f", 0.0) for f in flats]
+        sp = [0.0] * n
+        for i in range(n):
+            a, b = idx(i - 1), idx(i + 1)
+            sp[i] = math.hypot(o[b] - o[a], fw[b] - fw[a]) * L.FPS / 2.0
+        for i, f in enumerate(flats):
+            w = [sp[idx(j)] for j in range(i - 3, i + 4)]
+            lift = min(cap, k * (0.6 * max(w) + 0.4 * sum(w) / len(w)))
+            if lift > 1e-4:
+                f[leg + ".u"] = f.get(leg + ".u", 0.0) + lift
 
 
 def write_action(rig, clip, tol=0.0007):
