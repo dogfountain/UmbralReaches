@@ -169,6 +169,18 @@ func _horses() -> void:
 		print("  horse sense: at %s monitorable %s layer %d radius %s mode %d visible %s dist %.2f" % [hsense.global_position, hsense.monitorable, hsense.collision_layer, (hsense.get_child(0) as CollisionShape3D).shape, h.process_mode, h.is_visible_in_tree(), hsense.global_position.distance_to(p.global_position)])
 	else:
 		print("  horse has no InteractSense: %s" % [h.get_children()])
+	var qp := PhysicsShapeQueryParameters3D.new()
+	var qs := SphereShape3D.new()
+	qs.radius = 3.2
+	qp.shape = qs
+	qp.collide_with_areas = true
+	qp.collide_with_bodies = false
+	qp.collision_mask = Layers.INTERACT
+	qp.transform = Transform3D(Basis.IDENTITY, p.global_position)
+	var sp := p.get_world_3d().direct_space_state
+	var hits := sp.intersect_shape(qp, 16)
+	var snsr := p.get_node("InteractSensor") as Area3D
+	print("  sensor probe: %d areas in 3.2 m; sensor at %s monitoring %s mask %d overlaps %d" % [hits.size(), snsr.global_position, snsr.monitoring, snsr.collision_mask, snsr.get_overlapping_areas().size()])
 	var it: Variant = p.get("_interact_target")
 	print("  horse %s at %s, wanderer at %s, near %s, can %s" % [h.name, h.global_position, p.global_position, (p.get("interaction").get("_interact_near") as Array).size(), h.call("can_interact")])
 	print("  player: physics %s, paused %s, dead %s, riding %s, busy %s, sensor overlaps %s" % [p.is_physics_processing(), get_tree().paused, p.get("dead"), p.get("riding"), p.get("_busy"), (p.get_node("InteractSensor") as Area3D).get_overlapping_areas().size()])
