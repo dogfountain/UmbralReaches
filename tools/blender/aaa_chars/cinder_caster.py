@@ -40,6 +40,11 @@ GLOW_PARTS = {"Molten": ((1.0, 0.3, 0.04), 1.2)}
 LEATHER = ("leather", ((0.05, 0.03, 0.02), (0.17, 0.1, 0.06)))
 MATERIALS = {"Breeches": ("robe", ((0.07, 0.055, 0.04), (0.13, 0.1, 0.075))), "Ties": LEATHER, "Apron": LEATHER, "Bib": LEATHER, "Straps": LEATHER, "Guards": ("leather", ((0.04, 0.025, 0.018), (0.13, 0.08, 0.05))),
              "Slag": "slag", "Goggles": "iron", "Cradle": "iron", "Ladle": "iron", "Claws": "claw"}
+# photoscanned detail over the previews (scan_mats.py): part -> (ambientCG set, tiles per metre, bump[, colour mix])
+SCAN = {"High": ("Leather008", 12.0, 0.4, 0.3), "Apron": ("Leather030", 4.0, 0.8), "Bib": ("Leather030", 4.0, 0.8),
+        "Straps": ("Leather037", 6.0, 0.6), "Guards": ("Leather037", 5.0, 0.7), "Ties": ("Leather037", 6.0, 0.5),
+        "Breeches": ("Fabric019", 5.0, 0.7), "Goggles": ("Metal041A", 8.0, 0.5), "Cradle": ("Metal055A", 5.0, 0.6),
+        "Ladle": ("Metal064", 6.0, 0.6)}
 RATIOS = {"Body": 0.35, "Apron": 0.14, "Breeches": 0.3, "Ties": 1.0, "Bib": 0.3, "Straps": 1.0, "Guards": 0.3, "Slag": 0.3, "Goggles": 1.0, "Cradle": 1.0,
           "Ladle": 1.0, "Molten": 1.0, "Claws": 0.5, "Eyes": 0.45}
 LADLE_AXIS = Vector((0.0, 1.0, 0.0))                   # the shaft runs back from the fist at rest (down when the arm rises)
