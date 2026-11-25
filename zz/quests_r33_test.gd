@@ -329,7 +329,8 @@ func _visit() -> void:
 		lamp.call("interact", player)
 		await _frames(3)
 	var keep := player.global_position
-	player.global_position = Vector3(-52.0, keep.y, -100.0)
+	var spire: Vector2 = Chains.QUESTS.spire_lamps.steps[1].to          # the Spire's place from the quest data (it moved with the 1.5x spread)
+	player.global_position = Vector3(spire.x, keep.y, spire.y)
 	await _frames(4)
 	ok(Book.step("spire_lamps") == 2, "the lamp reaches the Watchers' Spire: the vigil over it begins")
 	player.global_position = keep
@@ -360,7 +361,8 @@ func _carry() -> void:
 		p.call("interact", player)
 		await _frames(3)
 	var keep := player.global_position
-	player.global_position = Vector3(-31.0, keep.y, 4.0)
+	var shrine: Vector2 = Chains.QUESTS.coal_shrine.steps[1].to       # the shrine brazier from the quest data (it moved with the 1.5x spread)
+	player.global_position = Vector3(shrine.x, keep.y, shrine.y)
 	runner.call("check")
 	ok(Book.ready("coal_shrine"), "the coal reaches the shrine")
 	player.global_position = keep
