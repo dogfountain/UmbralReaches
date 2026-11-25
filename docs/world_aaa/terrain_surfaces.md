@@ -141,6 +141,23 @@ read at full size. What the rounds found and changed:
    grit. Rain was set with the global held each frame; the cobbles darken, but puddles did not show on the open bank (the weather's
    own writer of `wetness` may win the frame; not verified in a real storm).
 
+## Round 2 (lead review, 25 Nov): moonlit slopes, facets, far relief, crags, meadow
+
+- **Violet plastic slopes** (the downs' moon-facing faces). Ground-side causes, all fixed in the ground shader: (1) light() added a
+  full 0.04 GGX lobe of the moon's colour, and the ground's albedo is so dark that the lobe outshone the diffuse on every slope that
+  faced the moon: dry soil now keeps a fifth of it (full when wet, by roughness); (2) the cold grade was doubled by blue in the
+  heath, ash and crag tints and in three patch colours (peat, amethyst heather, sapphire scar): those lost their blue (wine-violet
+  heather, slate scar), tint 0.8/0.88/1 -> 0.86/0.9/1, saturation 1.55 -> 1.45. The moon's own colour is the lighting agent's
+  (atmosphere.gd): the ground no longer depends on it being less blue.
+- **Faceted land.** RealmLand's vertex normals were one-cell central differences: across a 2 m grid a ridge's neighbours leaned hard
+  apart and the light broke along the triangles. GridMesh.normal now blends the one- and two-cell slopes (45 / 55): smoother shading
+  on the same heights and collision (the land cache rebuilds once). The shader adds broad ~15 m undulations to the shading normal.
+  Silhouettes are geometry (the 2 m grid near, the 4 m twin past LAND_FAR_BEGIN) and are unchanged.
+- **Far relief.** Past 32 m the heaviest layer keeps its normal map at the far tiling (Medium and High; one fetch), at a light 0.35
+  that fades out by 150 m. At 0.85 (first try) the far tiling's stones and salt plates quilted whole fields into 5 m cells.
+- **Crags and meadow.** Per-layer albedo gain in the shader: turf, moss and moor turf brighter and greener, scree and cliff warmer;
+  the crag and heath tints warm; the meadow takes more moss, soil and clay patches.
+
 ## Numbers (one A/B pair, 25 Nov, High, perf tour, vsync off, uncapped, --loading; NOT VALID, to be re-measured)
 
 A = this branch with the 24 Nov ground shader swapped back in (perf_tour --shader=, the old code over the new library: the same
