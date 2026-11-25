@@ -277,8 +277,11 @@ func _fire_shadow(dt: float) -> void:
 		_fire.light_size = maxf(_fire.light_size, LightingQuality.FIRE_SHADOW_SIZE[LightingQuality.tier()])
 		_fire.shadow_blur = maxf(_fire.shadow_blur, 1.4)
 		_fire.distance_fade_shadow = FIRE_SHADOW_R
-	_fire.shadow_enabled = true
-	_fire.shadow_opacity = lerpf(_fire.shadow_opacity, FIRE_SHADOW_MAX, k)
+	if not _fire.shadow_enabled:
+		_fire.shadow_enabled = true
+	var op := lerpf(_fire.shadow_opacity, FIRE_SHADOW_MAX, k)
+	if op != _fire.shadow_opacity:                       # (arrived: no light parameter written, no light re-synced, every frame after)
+		_fire.shadow_opacity = op
 
 
 func _fire_release() -> void:
