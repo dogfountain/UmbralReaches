@@ -173,3 +173,5 @@ Luke watched the wanderer walk through all 23 kinds (zz/weather_reel.tscn) and s
   along their cores. The luminous rime (aurora, ghosts) is thin broken fronds, crystal mats and twinkling points.
 - **Locusts** are slim insects with two beating wings (the old shape drew a confetti cross); gale leaves are larger and brighter, rain streaks
   and monsoon ambient lifted, wisps 33 % larger and hotter, fire sky ambient up.
+
+**Not yet at the bar (25 Nov, after this pass):** monsoon (a flood that reads well but little rain is seen under the Salt Ship canopy), locusts (dark insect specks, the swarm still reads quietly), wisps (candle-sized by Luke's earlier brief, off screen in the reel frame), starfall (a still seldom catches a streak), mud prints (no clean capture). Reel stills are taken ~3 in-game minutes into a kind, so ash and snow are partly built there; the lighting of a still also carries a little of the kind before it.
