@@ -60,6 +60,9 @@ const INDOOR_VOL := 0.0095           ## in a room the volumetric fog is almost g
 const INDOOR_AMBIENT := 0.08         ## and a warm fill takes the place of the night's blue ambient (Interiors.FILL)
 const OFF_BEGIN_RAIN := -18.0
 const OFF_VOL_MIST := 0.004
+const SKY_HAZE_M := 36.0           ## m of fog start pulled in at which the sky is fully hazed
+const SKY_HAZE_VOL := 0.005        ## volumetric density added at which the sky is fully hazed
+const SKY_HAZE_AFFECT := 0.72      ## how much of the sky the fog takes at full (on top of the clear night's 0.18 / 0.15)
 const OFF_VOL_RAIN := 0.002
 const OFF_AMBIENT_FLASH := 0.32
 const MIST_REGIONS := [Rect2(63.0, -133.5, 99.0, 165.0), Rect2(-151.0, -96.5, 76, 110), Rect2(-100.0, 48.0, 200, 26),
@@ -103,7 +106,7 @@ var _rng := RandomNumberGenerator.new()
 var _cycle_i := 0
 var _front_t := 80.0
 var _t := 0.0
-var _applied := {"fog_depth_begin": 0.0, "volumetric_fog_density": 0.0, "ambient_light_energy": 0.0, "fog_height_density": 0.0}
+var _applied := {"fog_depth_begin": 0.0, "volumetric_fog_density": 0.0, "ambient_light_energy": 0.0, "fog_height_density": 0.0, "fog_sky_affect": 0.0, "volumetric_fog_sky_affect": 0.0}
 var _roof := false
 var _cam_was := Vector3(INF, INF, INF)
 var _roof_t := 0.11
@@ -345,6 +348,13 @@ func _apply_env() -> void:
 	# (the three were summed: under the land in a cold room it took 0.014 off a 0.011 fog. The strongest one rules, and a
 	# cold room loses its haze like a warm one: the halls and caves were full of blue murk; map audit, 18 Nov)
 	_env_offset("volumetric_fog_density", mist * OFF_VOL_MIST + rain * OFF_VOL_RAIN + WxState.fog_vol * wxk - maxf(_under * UNDER_VOL, maxf(_cold_room, _indoor) * INDOOR_VOL), 0.00002)
+	# 25 Nov (Luke: "when there's fog, the trees are grey but the sky is visible"): fog is the farthest thing, it hides the sky first.
+	# The sky takes the fog's colour (fog_sky_affect, dark at night and tied to the horizon radiance) as the weather's fog comes in:
+	# only the weather's own mist, rain and fog kinds (not the roof or the room), so a clear night's stars stay clear. Free (a fog parameter).
+	var haze := clampf((-(mist * OFF_BEGIN_MIST + rain * OFF_BEGIN_RAIN) - minf(WxState.fog_depth, 0.0) * wxk) / SKY_HAZE_M, 0.0, 1.0)
+	var haze_v := clampf(WxState.fog_vol * wxk / SKY_HAZE_VOL, 0.0, 1.0)
+	_env_offset("fog_sky_affect", haze * SKY_HAZE_AFFECT, 0.01)
+	_env_offset("volumetric_fog_sky_affect", haze_v * SKY_HAZE_AFFECT, 0.01)
 	_env_offset("fog_height_density", -shut * Atmosphere.HAZE_DENSITY, 0.0002)
 	_env_offset("ambient_light_energy", flash * OFF_AMBIENT_FLASH * _flash_gain * (1.0 - _indoor) + _pulse + _indoor * INDOOR_AMBIENT, 0.0)
 	Interiors.warm_ambient(_env, _indoor, _amb)
