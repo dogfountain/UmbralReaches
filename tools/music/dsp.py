@@ -104,6 +104,19 @@ def fft_convolve(x, ir):
     return out
 
 
+def air_shelf(x, db, f_lo=4500.0, f_hi=9000.0):
+    """A smooth high shelf: +db from f_hi up, 0 below f_lo (the 6-12 kHz lift that keeps a dark mix from sounding muffled)."""
+    n = x.shape[0]
+    size = 1 << int(np.ceil(np.log2(max(n, 2))))
+    fr = np.fft.rfftfreq(size, 1.0 / SR)
+    t = np.clip((fr - f_lo) / (f_hi - f_lo), 0.0, 1.0)
+    g = 10.0 ** (db * (t * t * (3.0 - 2.0 * t)) / 20.0)
+    out = np.empty_like(x)
+    for c in range(x.shape[1]):
+        out[:, c] = np.fft.irfft(np.fft.rfft(x[:, c], size) * g, size)[:n]
+    return out
+
+
 def reverb_ir(rt60=4.0, predelay=0.03, damp=0.5, brightness=0.6, seed=1, sr=SR):
     """A synthetic hall: stereo noise whose three bands decay at their own rates (lows linger, highs go first as `damp` rises)."""
     rng = np.random.default_rng(seed)

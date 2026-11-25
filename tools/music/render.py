@@ -218,7 +218,7 @@ def render_track(piece, track, lib, rng, n_total):
             v = int(np.clip(vel + (rng.integers(-int(hum_v), int(hum_v) + 1) if hum_v >= 1 else 0), 1, 127))
             jitter = float(np.clip(rng.normal(0, hum_ms / 2.0), -hum_ms, hum_ms)) / 1000.0 if hum_ms > 0 else 0.0
             d = dur * spb + (0.12 if i in over_r else 0.0)
-            kw = {k: spec[k] for k in ("vowels", "voices", "tilt", "voice", "vib", "width") if k in spec}
+            kw = {k: spec[k] for k in ("vowels", "voices", "tilt", "voice", "vib", "width", "breath_lvl", "cons") if k in spec}
             y = synth.KINDS[spec["synth"]](m, d, v, over_a.get(i, track.attack), over_r.get(i, track.release), seed=zlib_seed(track.name, i) % 997, **kw)
             if y is not None:
                 if shape == "swell":
@@ -294,6 +294,8 @@ def render_piece(piece, lib, seed=7, progress=None):
         for space, w in wet.items():
             if np.abs(w).max() > 1e-6:
                 mix = mix + dsp.fft_convolve(w, irs[space])[:n_total + tail_n]
+        if sinfo.get("air_db"):
+            mix = dsp.air_shelf(mix, float(sinfo["air_db"]))
         mix *= 10.0 ** (float(sinfo.get("gain_db", 0.0)) / 20.0)
         if piece.loop:
             mix = _fold(mix, n_total)

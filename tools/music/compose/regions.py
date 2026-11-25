@@ -13,7 +13,8 @@ cinematic one, so the world changes colour as the wanderer walks:
   heights    Bb lydian         cold clear air: high strings and glass, horn calls opening upward, a soprano choir, a timpani roll like far thunder
   salt       F# dorian         the pale flats: breath and glass over a deep sub, a violin harmonic, a taiko hit once in a long while"""
 from compose.dsl import P, invert, lift
-from compose.cine import conform, N, fit, low, chord, voice, seg_chords, line, QUAL
+from compose.suites import CHANTS
+from compose.cine import chant, organ_floor, sub_under, conform, N, fit, low, chord, voice, seg_chords, line, QUAL
 
 HALL = {"hall": {"rt60": 7.2, "predelay": 0.045, "damp": 0.6, "brightness": 0.4},
         "chapel": {"rt60": 3.6, "predelay": 0.02, "damp": 0.5, "brightness": 0.5}}
@@ -46,8 +47,8 @@ def env_of(nb, peak=0.5, floor=-34.0, top=-1.0, shoulder=0.18, drop=0.8):
 def foundation(q, plan, env, sub=-2.0, bass=0.0, cello=-2.0):
     """The drone: sub, double basses, divisi cellos on each segment's root (and its colour tones), breathing under `env`."""
     segs = seg_chords(q, plan)
-    s = mk(q, "sub", "sub", gain_db=sub, legato=True, sends={"hall": 0.1})
-    b = mk(q, "basses", "bass_ens", gain_db=bass, legato=True)
+    s = mk(q, "sub", "sub", gain_db=sub + 7.0, legato=True, sends={"hall": 0.1})
+    b = mk(q, "basses", "bass_ens", gain_db=bass + 5.0, legato=True)
     c = mk(q, "cellos", "cello_ens", gain_db=cello, legato=True)
     c2 = mk(q, "cellos_colour", "cello_ens", gain_db=cello - 6.0, legato=True)
     for bar, n, root, qual in segs:
@@ -59,6 +60,7 @@ def foundation(q, plan, env, sub=-2.0, bass=0.0, cello=-2.0):
         for k in QUAL[qual]:
             if k not in (0, 7, 12):
                 c2.add(q.beat(bar, 1.0), n * q.bpb, N(q, root + k, 3), 38)
+    q._segs = segs
     for tr in (s, b, c, c2):
         q.swell(tr, env)
     return segs
@@ -68,13 +70,37 @@ def tune(q, tr, bar, tokens, vel, octv, scale=1.0, art="sus"):
     return line(q, tr, bar, tokens, vel=vel, art=art, oct_=octv, scale=scale)
 
 
+def _sacred(q, s):
+    """The gothic layer of a region (config s["sac"]): organ pedal floor, plainchant far off, a solo voice over the drone, ritual drums, a sub drop on each hit."""
+    sac = SAC[q.p.id[len("region_"):]]
+    segs = q.__dict__.get("_segs", [])
+    if sac.get("organ") and segs:
+        organ_floor(q, "main", segs, vel=sac["organ"][1], thirty_two=True, chords=sac["organ"][0] == "chords", gain=sac.get("organ_db", 0.0))
+        for t_ in q.p.tracks:
+            if t_.name.startswith("organ"):
+                q.swell(t_, env_of(q.p.bars, 0.55, floor=-36.0))
+        if False:
+            pass
+    for bar, key, vel, scl in sac.get("chants", []):
+        chant(q, "main", bar, CHANTS[key], vel=vel, oct_=-1, name="chant", scale=scl, send=0.9, gain=sac.get("chant_db", 0.0))
+    for bar, vel, octv, scl in sac.get("voice", []):
+        tr = mk(q, "solo_voice_%d" % bar, "voice_solo", legato=True, sends={"hall": 0.95, "chapel": 0.3}, gain_db=sac.get("voice_db", 2.0))
+        line(q, tr, bar, s["tune"], vel=vel, oct_=octv, scale=scl)
+    fd = mk(q, "ritual_drum", "field_drum", art="hit", gain_db=sac.get("drum_db", -4.0), sends={"hall": 0.8}, humanize={"ms": 10.0, "vel": 6})
+    for bar, beat, vel in sac.get("drum", []):
+        hit(q, fd, bar, beat, 60, vel, 4.0)
+    for bar, beat, midi in sac.get("subdrop", []):
+        sub_under(q, "main", [(bar, beat, midi)], vel=100, gain=sac.get("sub_db", 3.0), dur=5.0)
+
+
 def build_region(rid):
     s = SPECS[rid]
     q = P("region_" + rid, s["title"], s["key"], s["mode"], s["bpm"], s["bars"], bpb=s["bpb"], loop=False, role="region", tail=10.0,
           spaces=dict(HALL), seed=sum(map(ord, rid)))
-    q.stem("main", "region", 0.0, True)
+    q.stem("main", "region", 0.0, True, 4.0)
     q.p.meta = {"palette": s["palette"], "silence": "everything breathes in from silence and back out; single notes never closer than a few bars"}
     BUILD[rid](q, s)
+    _sacred(q, s)
     q.p.tracks = [t for t in q.p.tracks if t.notes]
     conform(q.p)
     return q.p
@@ -399,5 +425,23 @@ SPECS = {
                     palette="high strings and glass, horn calls, soprano choir, timpani thunder"),
     "salt": dict(title="The Salt Flats", key="F#", mode="dorian", bpm=54, bpb=4, bars=26, tune=[(1, 3), (3, 1), (2, 2), (5, 4), (4, 2), (3, 2), (1, 4)],
                  palette="breath and glass over a deep sub, a violin harmonic, a taiko hit once in a long while"),
+}
+# the gothic layer per region: organ (kind, velocity), chants (bar, chant, vel, stretch), voice (bar, vel, octave, stretch), ritual drum (bar, beat, vel),
+# sub drops (bar, beat, midi)
+SAC = {
+    "thornwood": dict(organ=None, chants=[(10, "c", 46, 1.6), (26, "c", 50, 1.5)], voice=[(30, 40, 0, 1.6)], drum=[(18, 0, 64), (21, 0, 60), (24, 0, 66), (27, 0, 60), (30, 0, 66)],
+                      subdrop=[(24, 0, 36), (36, 0, 36)], chant_db=0.0, drum_db=-2.0),
+    "fen": dict(organ=None, chants=[], voice=[(7, 40, 0, 1.7), (19, 38, 0, 1.7)], drum=[], subdrop=[(9, 0, 36), (23, 0, 36)], voice_db=3.0),
+    "moor": dict(organ=None, chants=[(12, "b", 44, 1.5)], voice=[(3, 46, 0, 1.6), (19, 44, 0, 1.5)], drum=[(9, 0, 60), (11, 0, 54), (13, 0, 60), (15, 0, 54), (23, 0, 70)],
+                 subdrop=[(23, 0, 36)], drum_db=-3.0),
+    "downs": dict(organ=None, chants=[(5, "b", 54, 1.2), (17, "a", 58, 1.2)], voice=[], drum=[(20, 0, 70), (20, 2, 56), (21, 0, 70), (21, 2, 56), (22, 0, 76), (23, 0, 80)],
+                  subdrop=[(11, 0, 36), (19, 0, 36), (27, 0, 38)], drum_db=-1.0),
+    "rift": dict(organ=("16", 72), chants=[(2, "c", 66, 1.8), (10, "c", 70, 1.8), (16, "a", 70, 1.6)], voice=[], drum=[(9, 0, 80), (11, 0, 70), (17, 0, 84)],
+                 subdrop=[(8, 0, 36), (18, 0, 36), (24, 0, 36)], sub_db=6.0, organ_db=3.0, chant_db=1.5, drum_db=0.0),
+    "ossuary": dict(organ=None, chants=[(2, "c", 62, 1.6), (12, "c", 64, 1.6), (20, "a", 64, 1.6)], voice=[(16, 46, 0, 1.5)], drum=[(8, 0, 70), (16, 0, 74), (24, 0, 70)],
+                    subdrop=[(8, 0, 36), (16, 0, 36)], chant_db=1.0),
+    "heights": dict(organ=None, chants=[(14, "b", 56, 1.2)], voice=[(1, 52, 1, 1.4), (21, 52, 1, 1.4)], drum=[(21, 0, 62), (22, 0, 66), (23, 0, 74)],
+                    subdrop=[(14, 0, 36), (24, 0, 36)], voice_db=2.0),
+    "salt": dict(organ=("16", 48), chants=[], voice=[(2, 42, 0, 1.6), (14, 44, 0, 1.6)], drum=[(10, 0, 64), (18, 0, 64)], subdrop=[(10, 0, 36), (18, 0, 36)], organ_db=-2.0, voice_db=3.0),
 }
 BUILD = {"thornwood": _thornwood, "fen": _fen, "moor": _moor, "downs": _downs, "rift": _rift, "ossuary": _ossuary, "heights": _heights, "salt": _salt}

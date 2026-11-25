@@ -153,6 +153,38 @@ def voicing_report(ids, every=4):
             print("  bar %2d  %s" % (bar, " ".join(midname(m) for m in allm)))
 
 
+def lowband(x, cut=120.0):
+    """(level dBFS of the signal below `cut` Hz, level dBFS of everything, 30-60 Hz level): the low end as it is actually in the file."""
+    m = x.mean(axis=1)
+    n = m.shape[0]
+    sp = np.fft.rfft(m)
+    fr = np.fft.rfftfreq(n, 1.0 / dsp.SR)
+
+    def lvl(mask):
+        e = float((np.abs(sp[mask]) ** 2).sum()) * 2.0 / (n * n)      # Parseval: mean square of the band
+        return 10 * np.log10(max(e, 1e-14))
+    return lvl((fr >= 20) & (fr < cut)), lvl(fr >= 0), lvl((fr >= 30) & (fr < 60))
+
+
+def lowband_report(root, ids):
+    """Per piece: the summed mix of its explore stems / tension / combat / every stem: low-band level, and its share of the whole, in dB."""
+    for pid in ids:
+        pj, st = load_piece(os.path.join(root, pid))
+        groups = {}
+        if pj["role"] == "suite":
+            groups = {"explore": ["bed_low", "bed_mid", "bed_high"], "tension": ["tension"], "combat": ["combat_lo", "combat_hi"], "ALL": list(st)}
+        elif pj["role"] == "boss":
+            groups = {"base": ["base"], "base+high": ["base", "high"]}
+        else:
+            groups = {"main": list(st)}
+        out = []
+        for g, names in groups.items():
+            x = sum(st[n] for n in names if n in st)
+            lo, tot, sub = lowband(x)
+            out.append("%s: <120Hz %.1f dBFS (%.1f dB under total), 30-60Hz %.1f" % (g, lo, tot - lo, sub))
+        print("%-22s %s" % (pid, " | ".join(out)))
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("args", nargs="*")
@@ -160,6 +192,7 @@ def main():
     ap.add_argument("--spec")
     ap.add_argument("--curve", action="store_true")
     ap.add_argument("--voicing", action="store_true")
+    ap.add_argument("--lowband", action="store_true")
     a = ap.parse_args()
     root = os.path.join(HERE, "..", "..", "art", "audio", "music")
     if a.args and os.path.isdir(a.args[0]) and os.path.exists(os.path.join(a.args[0], "piece.json")):
@@ -171,6 +204,9 @@ def main():
             ids = a.args
         ids = ids or sorted(x for x in os.listdir(root) if os.path.exists(os.path.join(root, x, "piece.json")))
         dirs = [os.path.join(root, i) for i in ids]
+    if a.lowband:
+        lowband_report(os.path.dirname(dirs[0].rstrip("/")), [os.path.basename(d.rstrip("/")) for d in dirs])
+        return
     if a.voicing:
         voicing_report([os.path.basename(d.rstrip("/")) for d in dirs])
         return

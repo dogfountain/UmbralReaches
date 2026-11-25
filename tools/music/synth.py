@@ -46,9 +46,10 @@ def voice_of(midi):
     return "bass" if midi < 50 else "tenor" if midi < 62 else "alto" if midi < 74 else "soprano"
 
 
-def _formant_curve(freqs, voice, vowel, widen=1.5):
+def _formant_curve(freqs, voice, vowel, widen=1.5, fs=1.0):
     resp = np.zeros_like(freqs, dtype=np.float64)
     for fc, db, bw in FORMANTS[voice][vowel]:
+        fc = fc * fs
         resp += 10.0 ** (db / 20.0) / np.sqrt(1.0 + ((freqs - fc) / (0.5 * bw * widen)) ** 2)
     return resp
 
@@ -56,15 +57,15 @@ def _formant_curve(freqs, voice, vowel, widen=1.5):
 _tables = {}
 
 
-def _table(voice, vowel, f0, tilt, seed=3):
+def _table(voice, vowel, f0, tilt, seed=3, fs=1.0):
     """One cycle (TABLE_N + 1 samples) of the voice singing `vowel` at f0 Hz."""
-    key = (voice, vowel, round(f0, 2), round(tilt, 2))
+    key = (voice, vowel, round(f0, 2), round(tilt, 2), round(fs, 2))
     t = _tables.get(key)
     if t is not None:
         return t
     nh = int(min(TABLE_N // 2 - 1, 9500.0 / f0))
     k = np.arange(1, nh + 1)
-    amp = _formant_curve(k * f0, voice, vowel) * k ** (-tilt)
+    amp = _formant_curve(k * f0, voice, vowel, fs=fs) * k ** (-tilt)
     rng = np.random.default_rng(seed + int(f0 * 10))
     ph = rng.uniform(0, 2 * np.pi, nh)
     spec = np.zeros(TABLE_N // 2 + 1, dtype=np.complex128)
@@ -102,7 +103,7 @@ def _env(n, atk, rel_n, gate_n):
     return env
 
 
-def choir_note(midi, dur, vel, atk=-1.0, rel=-1.0, vowels=("a",), voices=6, tilt=1.25, seed=1, voice=None, vib=0.22):
+def choir_note(midi, dur, vel, atk=-1.0, rel=-1.0, vowels=("a",), voices=6, tilt=1.25, seed=1, voice=None, vib=0.22, breath_lvl=0.09, cons=""):
     """A choir chord tone. dur, atk, rel in seconds."""
     atk = 0.55 if atk < 0 else atk
     rel = 0.9 if rel < 0 else rel
@@ -126,6 +127,8 @@ def choir_note(midi, dur, vel, atk=-1.0, rel=-1.0, vowels=("a",), voices=6, tilt
         lfo = np.sin(2 * np.pi * vr * t + rng.uniform(0, 2 * np.pi))
         f = f0 * 2.0 ** (det + drift + lfo * vd * vib_in)
         phase = np.cumsum(f.astype(np.float64)) / SR
+        fs_v = round(float(rng.uniform(0.93, 1.07)), 2)                              # each singer has their own vocal tract
+        tabs = [_table(vt, vw, f0, tilt, fs=fs_v) for vw in vowels]
         if len(tabs) == 1:
             w = _lookup(tabs[0], phase)
         else:
@@ -137,20 +140,45 @@ def choir_note(midi, dur, vel, atk=-1.0, rel=-1.0, vowels=("a",), voices=6, tilt
                 if m.any():
                     ph = phase[m]
                     w[m] = _lookup(tabs[s], ph) * (1 - fr[m]) + _lookup(tabs[s + 1], ph) * fr[m]
-        pan = (v / max(voices - 1, 1) - 0.5) * 1.3
-        out[:, 0] += w * np.sqrt(0.5 * (1.0 - pan))
-        out[:, 1] += w * np.sqrt(0.5 * (1.0 + pan))
+        # singers do not enter together: each starts a few tens of ms late, and swells in at its own rate
+        d = int(rng.uniform(0.0, 0.07 if atk < 0.3 else 0.16) * SR)
+        if d:
+            w = np.concatenate([np.zeros(d, dtype=np.float32), w[:-d]])
+        # per-singer breath, shaped by the vowel, riding the loudness (more air on the attack and release)
+        nz = rng.normal(0, 1, n).astype(np.float32)
+        sp = np.fft.rfft(nz)
+        fr_hz = np.fft.rfftfreq(n, 1.0 / SR)
+        sp *= _formant_curve(fr_hz, vt, vowels[0], widen=2.5, fs=fs_v) / (1.0 + fr_hz / 2500.0) * (fr_hz / (fr_hz + 200.0)) ** 3
+        br = np.fft.irfft(sp, n).astype(np.float32)
+        br *= breath_lvl / max(float(np.sqrt(np.mean(br ** 2))), 1e-9) * (0.7 + 0.3 * _smooth_noise(n, 1.3, rng))
+        w = w + br
+        if cons:
+            w = w + _consonant(cons, n, d, rng)
+        pan = (v / max(voices - 1, 1) - 0.5) * 1.5 + rng.uniform(-0.1, 0.1)
+        out[:, 0] += w * np.sqrt(0.5 * (1.0 - np.clip(pan, -1, 1)))
+        out[:, 1] += w * np.sqrt(0.5 * (1.0 + np.clip(pan, -1, 1)))
     out /= np.sqrt(voices)
-    # a little breath, shaped like the first vowel
-    nz = rng.normal(0, 1, n).astype(np.float32)
-    spec = np.fft.rfft(nz)
-    fr_hz = np.fft.rfftfreq(n, 1.0 / SR)
-    spec *= _formant_curve(fr_hz, vt, vowels[0], widen=2.5) / (1.0 + fr_hz / 1500.0) * (fr_hz / (fr_hz + 160.0)) ** 3
-    breath = np.fft.irfft(spec, n).astype(np.float32)
-    breath *= 0.045 / max(float(np.sqrt(np.mean(breath ** 2))), 1e-9)
-    out += breath[:, None]
     env = _env(n, atk, int(rel * SR), int(dur * SR))
     return (out * env[:, None] * (vel / 127.0) ** 1.5 * 0.55).astype(np.float32)
+
+
+def _consonant(kind, n, start, rng):
+    """A syllable-onset noise burst at sample `start`: t/k a click, s a hiss, h an exhaled breath, m/n a murmur ('mmah'). Level is relative to the voice."""
+    m = int({"t": 0.035, "k": 0.05, "s": 0.12, "h": 0.14, "m": 0.10, "n": 0.09}.get(kind, 0.05) * SR)
+    m = min(m, n - start - 1)
+    if m < 32:
+        return np.zeros(n, dtype=np.float32)
+    nz = rng.normal(0, 1, m)
+    sp = np.fft.rfft(nz)
+    fr = np.fft.rfftfreq(m, 1.0 / SR)
+    lo, hi, lv = {"t": (2500, 9000, 0.9), "k": (1200, 4500, 0.9), "s": (4500, 11000, 0.55), "h": (400, 5000, 0.35), "m": (100, 700, 0.7), "n": (150, 1200, 0.6)}.get(kind, (1000, 5000, 0.5))
+    sp *= 1.0 / (1.0 + ((np.maximum(fr, 1.0) / hi) ** 4)) * (1.0 - 1.0 / (1.0 + (fr / lo) ** 4))
+    b = np.fft.irfft(sp, m)
+    b *= lv * 0.25 / max(float(np.sqrt(np.mean(b ** 2))), 1e-9)
+    ramp = np.concatenate([np.linspace(0, 1, max(2, m // 6)), np.ones(m)])[:m] * np.linspace(1, 0.0, m) ** (0.5 if kind in ("s", "h", "m", "n") else 2.0)
+    out = np.zeros(n, dtype=np.float32)
+    out[start:start + m] = (b * ramp).astype(np.float32)
+    return out
 
 
 def sub_note(midi, dur, vel, atk=-1.0, rel=-1.0, seed=1, **_):

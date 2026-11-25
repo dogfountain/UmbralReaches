@@ -7,15 +7,17 @@ One stem, not looped, with a long tail. They keep to the key of the act's suite 
   discovery  D lydian  celesta, glass and a soprano choir over held strings and a bell: a place found
   quest      D dorian  three celesta notes and a low cello and horn answer over a soft drum: one step"""
 from compose.dsl import P, MP, MF, F, stretch
-from compose.cine import conform, N, fit, low, chord, voice, line, QUAL
+from compose.cine import chant, organ_floor, sub_under, conform, N, fit, low, chord, voice, line, QUAL
 from compose.suites import HEARTH_A, PEAL_A
 
-HALL = {"hall": {"rt60": 5.4, "predelay": 0.03, "damp": 0.58, "brightness": 0.45}}
+HALL = {"hall": {"rt60": 6.0, "predelay": 0.03, "damp": 0.55, "brightness": 0.5}, "chapel": {"rt60": 3.0, "predelay": 0.02, "damp": 0.5, "brightness": 0.55}}
 
 
 def _p(pid, title, key, mode, bpm, bars):
     q = P(pid, title, key, mode, bpm, bars, loop=False, role="stinger", tail=5.0, spaces=dict(HALL), seed=sum(map(ord, pid)))
-    q.stem("main", "stinger", 0.0, True)
+    q.stem("main", "stinger", 0.0, True, 4.0)
+    global _LAST
+    _LAST = q
     return q
 
 
@@ -24,8 +26,45 @@ def _t(q, name, inst, **kw):
     return q.track(name, inst, "main", **kw)
 
 
+def _extras(sid, q):
+    """The sacred and martial layer: sub drops, organ pedal, a men's choir chanting, field drum and snare, a solo voice."""
+    sc = q.sc
+    drum = lambda n, i, g=0.0, **k: _t(q, n, i, art="hit", gain_db=g, humanize={"ms": 0.0, "vel": 0}, **k)
+    if sid == "stinger_victory":
+        sub_under(q, "main", [(0, 0.0, N(q, 0, 1) + 12)], vel=112, gain=6.0, dur=8.0)
+        chant(q, "main", 0, HEARTH_A, beat=1.0, vel=92, oct_=-1, name="men", gain=1.0, scale=1.0)
+        sn = drum("snare_roll", "march_snare", 0.0, sends={"hall": 0.3})
+        for k in range(8):
+            sn.add(q.beat(0, 3.0 + k * 0.125), 0.25, 60, 50 + k * 6, "hit")
+        drum("field", "field_drum", 1.0, sends={"hall": 0.5}).add(q.beat(0, 0.0), 4.0, 60, 110, "hit")
+        og = q.track("organ", "organ32", "main", legato=True, gain_db=0.0, sends={"hall": 0.7})
+        og.add(q.beat(0), 6 * 4, 38, 80)
+    elif sid == "stinger_defeat":
+        sub_under(q, "main", [(0, 0.0, N(q, 0, 1) + 12)], vel=118, gain=7.0, dur=10.0)
+        vs = _t(q, "voice", "voice_solo", legato=True, sends={"hall": 0.95, "chapel": 0.3}, gain_db=3.0)
+        line(q, vs, 0, [(5, 3), (3, 3), (2, 3), (1, 6)], beat=2.0, vel=62, oct_=0, scale=1.0)
+        og = q.track("organ", "organ32", "main", legato=True, gain_db=1.0, sends={"hall": 0.8})
+        og.add(q.beat(0), 5 * 4, 38, 84)
+        drum("field", "field_drum", 2.0, sends={"hall": 0.6}).add(q.beat(0, 2.0), 4.0, 60, 100, "hit")
+    elif sid == "stinger_act":
+        sub_under(q, "main", [(5, 0.0, N(q, 0, 1) + 12), (0, 0.0, N(q, 0, 1) + 12)], vel=112, gain=6.0, dur=8.0)
+        chant(q, "main", 1, [(1, 2), (5, 2), (8, 2), (7, 1), (5, 3)], beat=0.0, vel=88, oct_=-1, name="men", gain=1.0, scale=0.9)
+        og = q.track("organ", "organ32", "main", legato=True, gain_db=0.0, sends={"hall": 0.8})
+        og.add(q.beat(0), 6 * 4, N(q, 0, 2), 80)
+        drum("field", "field_drum", 1.0, sends={"hall": 0.5}).add(q.beat(5, 0.0), 4.0, 60, 112, "hit")
+    elif sid == "stinger_discovery":
+        vs = _t(q, "voice", "voice_solo", legato=True, sends={"hall": 0.95, "chapel": 0.3}, gain_db=2.0)
+        line(q, vs, 0, [(5, 2), (8, 1), (9, 3)], beat=0.5, vel=58, oct_=0, scale=1.0)
+        sub_under(q, "main", [(0, 0.0, N(q, 0, 1) + 12)], vel=80, gain=3.0, dur=6.0)
+    elif sid == "stinger_quest":
+        chant(q, "main", 0, [(1, 1), (3, 1), (5, 2)], beat=0.0, vel=70, oct_=-1, name="men", gain=0.0, scale=1.0)
+        sub_under(q, "main", [(0, 0.0, N(q, 0, 1) + 12)], vel=84, gain=4.0, dur=4.0)
+
+
 def build_stinger(sid):
-    return conform(globals()["_" + sid]())
+    globals()["_" + sid]()
+    _extras(sid, _LAST)
+    return conform(_LAST.p)
 
 
 def _stinger_victory():

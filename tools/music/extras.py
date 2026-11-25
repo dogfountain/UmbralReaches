@@ -83,7 +83,7 @@ VCSL_DIRS = [
     "Membranophones/Struck Membranophones/Frame Drum", "Membranophones/Struck Membranophones/Bass Drum 2",
     "Membranophones/Struck Membranophones/Tom 1", "Membranophones/Struck Membranophones/Tom 2",
     "Idiophones/Struck Idiophones/Gong 1", "Idiophones/Struck Idiophones/Anvil", "Idiophones/Struck Idiophones/Brake Drum",
-    "Idiophones/Friction Idiophones/Wine Glasses",
+    "Idiophones/Friction Idiophones/Wine Glasses", "Membranophones/Struck Membranophones/Snare Drum, Rope Tension", "Membranophones/Struck Membranophones/Legacy Snares/drum3_marching",
 ]
 VCSL_DEFS = {
     "taiko": ("Membranophones/Struck Membranophones/Frame Drum", [
@@ -103,6 +103,11 @@ VCSL_DEFS = {
     "anvil": ("Idiophones/Struck Idiophones/Anvil", [
         ("Anvil_Hit1_v1_rr1_Mid.wav", 0, 42, 1), ("Anvil_Hit2_v1_rr1_Mid.wav", 0, 42, 2), ("Anvil_Hit1_v2_rr1_Mid.wav", 43, 84, 1),
         ("Anvil_Hit2_v2_rr1_Mid.wav", 43, 84, 2), ("Anvil_Hit1_v3_rr1_Mid.wav", 85, 127, 1), ("Anvil_Hit3_v3_rr1_Mid.wav", 85, 127, 2)], 2, 60, 0),
+    "field_drum": ("Membranophones/Struck Membranophones/Snare Drum, Rope Tension/Low", [
+        ("RopeSnare_low_sn_Main_vl1_rr1.wav", 0, 42, 1), ("RopeSnare_low_sn_Main_vl1_rr2.wav", 0, 42, 2), ("RopeSnare_low_sn_Main_vl2_rr1.wav", 43, 84, 1),
+        ("RopeSnare_low_sn_Main_vl2_rr2.wav", 43, 84, 2), ("RopeSnare_low_sn_Main_vl3_rr1.wav", 85, 127, 1), ("RopeSnare_low_sn_Main_vl3_rr3.wav", 85, 127, 2)], 2, 60, 0),
+    "march_snare": ("Membranophones/Struck Membranophones/Legacy Snares/drum3_marching", [
+        ("snare3_pp_rr1.wav", 0, 30, 1), ("snare3_p_rr1.wav", 31, 60, 1), ("snare3_mp_rr1.wav", 61, 90, 1), ("snare3_f_rr1.wav", 91, 110, 1), ("snare3_fff_rr1.wav", 111, 127, 1)], 1, 60, 0),
     "brake_drum": ("Idiophones/Struck Idiophones/Brake Drum", [
         ("BrakeDrum1_Hammer_v1_rr1_Mid.wav", 0, 42, 1), ("BrakeDrum1_Hammer_v2_rr1_Mid.wav", 43, 84, 1), ("BrakeDrum1_Hammer_v3_rr1_Mid.wav", 85, 127, 1)], 1, 60, 100),
 }

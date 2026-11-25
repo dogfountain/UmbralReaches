@@ -79,6 +79,8 @@ def grid(q, tr, bar, pat, midi, vel=96, step=None, art="", every=1, lift=None):
 def repeat_grid(q, tr, bar0, bars, pat, midi, vel=96, step=None, art="", skip=()):
     """The same one- or few-bar grid over `bars` bars (a pattern of several bars repeats as a block)."""
     nb = len(pat.replace("|", " ").split())
+    if nb == 0:
+        return
     b = bar0
     while b < bar0 + bars:
         if (b - bar0) // nb not in skip and b + nb <= bar0 + bars:
@@ -136,11 +138,69 @@ def riser(q, bar, beat, bars, stem, gain=-4.0, hit_vel=100, space="hall"):
     cs.add(q.beat(bar, beat), bars * q.bpb - beat, 60, 70, "hit+rev")
 
 
+CHANT_SYL = ("choir_chant", "choir_chant_t", "choir_chant_s", "choir_chant_k")
+
+
+def chant(q, stem, bar, tokens, vel=70, oct_=-1, name="chant", fifth=True, gain=0.0, sylls=CHANT_SYL, send=0.75, beat=0.0, scale=1.0):
+    """Plainchant: a men's choir in unison singing Latin-like syllables (each note takes the next of `sylls`: m-o, t-a, s-e, k-o-u), doubled a
+    fifth below (organum). tokens are dsl degree tokens; notes are short and syllabic with a soft consonant onset."""
+    cache = q.__dict__.setdefault("_chant_tracks", {})
+
+    def tr(inst, tag):
+        k = (stem, name, inst, tag)
+        if k not in cache:
+            cache[k] = q.track("%s_%s_%s%s" % (name, stem, inst.replace("choir_", ""), tag), inst, stem, gain_db=gain - (3.0 if tag else 0.0), legato=False,
+                               attack=0.07, release=0.45, sends={"hall": send, "chapel": 0.35} if "chapel" in q.p.spaces else {"hall": send},
+                               humanize={"ms": 18.0, "vel": 5})
+        return cache[k]
+    t = q.beat(bar, beat)
+    i = 0
+    for tok in tokens:
+        deg, dur = tok[0], tok[1] * scale
+        v = tok[2] if len(tok) > 2 and tok[2] else vel
+        if deg is not None:
+            m = q.sc.midi(deg, tok[3] if len(tok) > 3 else 0) + 12 * oct_
+            inst = sylls[i % len(sylls)]
+            i += 1
+            tr(inst, "").add(t, max(0.4, dur * 0.92), m, v, "sus")
+            if fifth:
+                tr(inst, "_5").add(t, max(0.4, dur * 0.92), m - 7, v - 6, "sus")
+        t += dur
+    return t
+
+
+def organ_floor(q, stem, segs, vel=64, thirty_two=True, chords=False, gain=0.0, extra=1.0):
+    """The cathedral floor: a 16' organ pedal on each segment's root (and the 32' an octave under it), a 5th above it for the organum."""
+    p16 = q.track("organ_pedal_" + stem, "organ_pedal", stem, legato=True, gain_db=gain, sends={"hall": 0.8})
+    p32 = q.track("organ32_" + stem, "organ32", stem, legato=True, gain_db=gain - 1.0, sends={"hall": 0.6}) if thirty_two else None
+    ch = q.track("organ_chords_" + stem, "organ_loud", stem, legato=True, gain_db=gain - 6.0, sends={"hall": 0.9}) if chords else None
+    for b, n, root, qual in segs:
+        r = low(q, root, 36)
+        r = r if r >= 36 else r + 12
+        p16.add(q.beat(b), n * q.bpb + extra, r, vel)
+        p16.add(q.beat(b), n * q.bpb + extra, r + 7, vel - 8)
+        if p32:
+            p32.add(q.beat(b), n * q.bpb + extra, r, vel + 2)
+        if ch:
+            for m in chord(q, root, "5o" if qual in ("5", "5o", "sus2", "sus4", "b2", "loc", "tri", "dim", "cl") else qual, 3):
+                ch.add(q.beat(b, 1.0), n * q.bpb - 1.0 + extra, m, vel - 22)
+    return p16
+
+
+def sub_under(q, stem, bar_beats, vel=96, gain=0.0, dur=3.5):
+    """A sub-bass 'drop' under a hit: a sine on the chord's root held a few beats (bar_beats = [(bar, beat, midi), ...]; midi in the sub range)."""
+    tr = q.track("sub_hits_" + stem, "sub", stem, legato=False, gain_db=gain, sends={"hall": 0.1}, attack=0.01, release=1.4, humanize={"ms": 0.0, "vel": 0})
+    for bar, beat, m in bar_beats:
+        tr.add(q.beat(bar, beat), dur, m, vel, "sus")
+    return tr
+
+
 # the written range each pitched instrument is kept to (MIDI): a note outside it is moved by octaves, so an arpeggio or a voicing never asks a horn for
 # a note it cannot play or a violin for one that screams. Harmonics sound an octave above what is written, so their top is an octave lower.
 RANGES = {"horn_ens": (34, 77), "trombone": (38, 74), "tuba": (28, 62), "trumpet": (55, 82), "violin_ens": (55, 96), "viola_ens": (48, 86),
           "cello_ens": (36, 76), "cello_solo": (36, 79), "violin_solo": (55, 100), "bass_ens": (28, 60), "choir_ah": (38, 82), "choir_oo": (38, 82),
-          "choir_morph": (38, 82), "organ": (24, 96), "bassoon": (34, 75), "wine_glass": (60, 96)}
+          "choir_morph": (38, 82), "choir_men": (38, 76), "choir_chant": (38, 74), "choir_chant_t": (38, 74), "choir_chant_s": (38, 74), "choir_chant_k": (38, 74),
+          "voice_solo": (55, 84), "organ": (24, 96), "organ_loud": (36, 96), "organ_pedal": (30, 60), "organ32": (30, 60), "bassoon": (34, 75), "wine_glass": (60, 96)}
 
 
 def conform(piece):
