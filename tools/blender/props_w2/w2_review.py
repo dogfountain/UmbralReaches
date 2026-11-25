@@ -73,7 +73,7 @@ def setup_render(size, samples):
             sc.view_settings.look = 'None'
         except TypeError:
             pass
-    sc.view_settings.exposure = 0.0
+    sc.view_settings.exposure = float(arg("--exposure", "0"))     # (a sheet for people: the game's own tonemap lifts the night)
 
 
 def shoot(out, label, idx, loc, target, lens=50.0):
