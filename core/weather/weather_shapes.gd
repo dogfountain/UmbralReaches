@@ -22,8 +22,8 @@ const GHOST_SH := preload("res://core/weather/weather_ghost.gdshader")
 const WISP_SH := preload("res://core/weather/weather_wisp.gdshader")
 const MOTE_SH := preload("res://core/weather/weather_mote.gdshader")
 const FUNNEL_REAL := 360.0                ## past this a funnel is scaled about the camera (the far plane is 420 m)
-const QUAKE_DUST := {"count": 10, "life": 2.6, "speed": Vector2(0.5, 2.2), "size": 1.4, "gravity": -0.25, "spread": 70.0, "damping": 1.2, "additive": false}
-const QUAKE_DUST_COL := Color(0.42, 0.36, 0.3, 0.5)
+const QUAKE_DUST := {"count": 14, "life": 3.4, "speed": Vector2(0.8, 3.0), "size": 3.0, "gravity": -0.25, "spread": 70.0, "damping": 1.2, "additive": false}
+const QUAKE_DUST_COL := Color(0.5, 0.43, 0.35, 0.6)
 const WISP_KEYS := ["wisp0", "wisp1"]
 
 var weather: Node

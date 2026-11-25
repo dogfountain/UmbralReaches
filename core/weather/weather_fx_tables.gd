@@ -48,29 +48,29 @@ const AIR := {
 	"sleet": {"mode": 1, "pcol": Color(0.86, 0.93, 1.0, 0.7), "fall": 7.0, "slen": 0.12, "rad": 0.004, "cw0": 0.011, "ch": 0.5, "windk": 0.6, "scol": Color(0.6, 0.68, 0.8, 0.38)},
 	"hail": {"mode": 1, "pcol": Color(0.92, 0.96, 1.0, 0.6), "fall": 17.0, "slen": 0.08, "rad": 0.005, "cw0": 0.02, "ch": 1.0, "windk": 0.35, "scol": Color(0.6, 0.7, 0.72, 0.4)},
 	"snow": {"mode": 1, "pcol": Color(0.93, 0.96, 1.0, 0.9), "fall": 1.4, "slen": 0.02, "rad": 0.006, "cw0": 0.016, "ch": 0.25, "wob": 0.03, "windk": 1.0, "scol": Color(0.72, 0.78, 0.88, 0.5)},
-	"ash": {"mode": 1, "pcol": Color(0.62, 0.6, 0.58, 0.9), "fall": 0.9, "slen": 0.02, "rad": 0.008, "cw0": 0.013, "blur": 0.4, "ch": 0.25, "wob": 0.05, "windk": 0.8, "scol": Color(0.32, 0.29, 0.28, 0.45)},
+	"ash": {"mode": 1, "pcol": Color(0.62, 0.6, 0.58, 0.9), "fall": 0.9, "slen": 0.02, "rad": 0.009, "cw0": 0.01, "blur": 0.4, "ch": 0.25, "wob": 0.05, "windk": 0.8, "scol": Color(0.32, 0.29, 0.28, 0.45)},
 	"dust": {"mode": 1, "pcol": Color(0.62, 0.5, 0.35, 0.6), "fall": 1.0, "slen": 0.05, "rad": 0.0018, "cw0": 0.009, "ch": 0.25, "windk": 0.85, "scol": Color(0.55, 0.42, 0.28, 0.55)},
-	"rock_dust": {"mode": 1, "pcol": Color(0.6, 0.52, 0.42, 0.55), "fall": 0.8, "slen": 0.03, "rad": 0.003, "cw0": 0.014, "ch": 0.25, "windk": 0.3, "scol": Color(0.45, 0.36, 0.28, 0.3)},
+	"rock_dust": {"mode": 1, "pcol": Color(0.62, 0.54, 0.44, 0.6), "fall": 1.6, "slen": 0.06, "rad": 0.0035, "cw0": 0.011, "ch": 0.25, "windk": 0.3, "scol": Color(0.55, 0.45, 0.35, 0.55)},
 	"ember": {"mode": 2, "pcol": Color(1.0, 0.42, 0.12, 1.0), "glow": 4.0, "fall": -1.6, "slen": 0.07, "rad": 0.0015, "cw0": 0.045, "ch": 0.5, "wob": 0.04, "windk": 0.4, "scol": Color(0.9, 0.3, 0.08, 0.06)},
 	"cinder": {"mode": 2, "pcol": Color(1.0, 0.45, 0.14, 1.0), "glow": 4.5, "fall": 13.0, "slen": 0.3, "rad": 0.0022, "cw0": 0.035, "ch": 1.0, "windk": 0.35, "scol": Color(0.8, 0.3, 0.1, 0.12)},
 	"locust": {"mode": 3, "pcol": Color(0.34, 0.29, 0.16, 1.0), "fall": 0.4, "slen": 0.0, "rad": 0.016, "cw0": 0.008, "ch": 0.5, "wob": 0.12, "windk": 0.2, "clump": 0.5, "scol": Color(0.03, 0.028, 0.016, 0.85)},
-	"leaves": {"mode": 1, "pcol": Color(0.2, 0.17, 0.11, 0.95), "fall": 1.2, "slen": 0.0, "blur": 0.25, "rad": 0.014, "cw0": 0.045, "ch": 0.5, "wob": 0.12, "windk": 1.0, "scol": Color(0.36, 0.3, 0.22, 0.4)},
+	"leaves": {"mode": 1, "pcol": Color(0.3, 0.25, 0.15, 1.0), "fall": 1.2, "slen": 0.0, "blur": 0.25, "rad": 0.02, "cw0": 0.045, "ch": 0.5, "wob": 0.12, "windk": 1.0, "scol": Color(0.36, 0.3, 0.22, 0.4)},
 	"void_ash": {"mode": 1, "pcol": Color(0.08, 0.04, 0.1, 0.85), "fall": -0.7, "slen": 0.02, "rad": 0.0045, "cw0": 0.02, "ch": 0.25, "wob": 0.05, "windk": 0.2, "scol": Color(0.12, 0.05, 0.18, 0.35)},
 }
 ## kind -> [air profile, density, sheets]
 const KIND_AIR := {
 	"thunderstorm": ["rain", 0.9, 0.85], "torrential_rain": ["downpour", 1.0, 1.0], "monsoon": ["downpour", 1.0, 1.0],
-	"gale": ["leaves", 0.7, 0.7], "ash_storm": ["ash", 1.0, 0.9], "fire_sky": ["ember", 0.32, 0.0], "ember_hail": ["cinder", 0.45, 0.5],
+	"gale": ["leaves", 1.0, 0.8], "ash_storm": ["ash", 1.0, 0.9], "fire_sky": ["ember", 0.32, 0.0], "ember_hail": ["cinder", 0.45, 0.5],
 	"blizzard": ["snow", 1.0, 1.0], "freezing_sleet": ["sleet", 0.9, 0.7], "hailstorm": ["hail", 0.75, 0.7], "dust_storm": ["dust", 1.0, 1.0],
 	"void_storm": ["void_ash", 0.6, 0.4], "tornado": ["leaves", 0.8, 1.0], "dry_lightning": ["dust", 0.035, 0.15], "eclipse_storm": ["rain", 0.3, 0.35],
-	"tremors": ["rock_dust", 0.8, 0.35], "locust_swarm": ["locust", 1.0, 0.85],
+	"tremors": ["rock_dust", 1.0, 0.8], "locust_swarm": ["locust", 1.0, 0.85],
 }
 ## kind -> the haze in the air: col, d (extinction per m), low (hugs the ground), streak (wind-blown rolls), max (opacity cap)
 const KIND_HAZE := {
 	"thunderstorm": {"col": Color(0.19, 0.2, 0.24), "d": 0.006, "low": 0.2, "streak": 0.35, "max": 0.6},
 	"torrential_rain": {"col": Color(0.23, 0.245, 0.28), "d": 0.013, "low": 0.25, "streak": 0.45, "max": 0.75},
 	"monsoon": {"col": Color(0.23, 0.25, 0.28), "d": 0.015, "low": 0.25, "streak": 0.45, "max": 0.78},
-	"gale": {"col": Color(0.34, 0.31, 0.26), "d": 0.012, "low": 0.75, "streak": 1.0, "max": 0.6},
+	"gale": {"col": Color(0.44, 0.4, 0.34), "d": 0.02, "low": 0.8, "streak": 1.0, "max": 0.65},
 	"ash_storm": {"col": Color(0.5, 0.4, 0.37), "d": 0.018, "low": 0.0, "streak": 0.8, "max": 0.85},
 	"fire_sky": {"col": Color(0.55, 0.2, 0.07), "d": 0.003, "low": 0.0, "streak": 0.3, "max": 0.4},
 	"ember_hail": {"col": Color(0.38, 0.17, 0.08), "d": 0.008, "low": 0.0, "streak": 0.5, "max": 0.6},
@@ -79,14 +79,14 @@ const KIND_HAZE := {
 	"hailstorm": {"col": Color(0.28, 0.38, 0.38), "d": 0.008, "low": 0.2, "streak": 0.4, "max": 0.6},
 	"fog_bank": {"col": Color(0.76, 0.79, 0.85), "d": 0.024, "low": 0.85, "streak": 0.6, "max": 0.92},
 	"dust_storm": {"col": Color(0.72, 0.52, 0.3), "d": 0.026, "low": 0.3, "streak": 1.0, "max": 0.9},
-	"blood_moon": {"col": Color(0.3, 0.03, 0.03), "d": 0.002, "low": 0.5, "streak": 0.2, "max": 0.3},
+	"blood_moon": {"col": Color(0.42, 0.05, 0.04), "d": 0.006, "low": 0.7, "streak": 0.3, "max": 0.45},
 	"void_storm": {"col": Color(0.2, 0.06, 0.3), "d": 0.006, "low": 0.3, "streak": 0.6, "max": 0.5},
 	"ghost_mist": {"col": Color(0.55, 0.61, 0.63), "d": 0.024, "low": 0.9, "streak": 0.6, "max": 0.9},
 	"wisp_swarm": {"col": Color(0.24, 0.32, 0.29), "d": 0.01, "low": 0.95, "streak": 0.4, "max": 0.6},
 	"tornado": {"col": Color(0.24, 0.24, 0.23), "d": 0.01, "low": 0.4, "streak": 1.0, "max": 0.7},
 	"dry_lightning": {"col": Color(0.3, 0.24, 0.17), "d": 0.003, "low": 0.5, "streak": 0.6, "max": 0.4},
 	"eclipse_storm": {"col": Color(0.06, 0.04, 0.05), "d": 0.005, "low": 0.3, "streak": 0.4, "max": 0.5},
-	"tremors": {"col": Color(0.5, 0.42, 0.33), "d": 0.016, "low": 0.8, "streak": 0.5, "max": 0.7},
+	"tremors": {"col": Color(0.58, 0.48, 0.38), "d": 0.022, "low": 0.8, "streak": 0.6, "max": 0.75},
 	"locust_swarm": {"col": Color(0.2, 0.18, 0.1), "d": 0.004, "low": 0.5, "streak": 0.6, "max": 0.5},
 }
 ## kind -> the body of air (the FogVolume): d (density added), alb, emit, top (m it thins over), lumpy, scale (1/m), shapes

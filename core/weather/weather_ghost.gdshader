@@ -7,7 +7,7 @@ render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabl
 // (`fade`, the script's). Fogged like the land: the farther the fainter.
 
 uniform vec3 col : source_color = vec3(0.56, 0.62, 0.64);
-uniform float alpha = 0.2;
+uniform float alpha = 0.28;
 uniform float clock = 0.0;
 uniform sampler2D depth_tex : hint_depth_texture, filter_nearest, repeat_disable;
 uniform float fade = 0.0;                 // per figure (each its own material: the project's instance-uniform buffer is full)
