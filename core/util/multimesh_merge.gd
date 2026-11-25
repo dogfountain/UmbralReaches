@@ -215,7 +215,9 @@ static func _mm_material_ok(m: Material) -> bool:
 			var sh := (cur as ShaderMaterial).shader
 			if sh == null:
 				return false
-			var code := sh.code
+			var code := MeshMerge.shader_flat(sh).replace("ALPHA_SCISSOR_THRESHOLD", "").replace("ALPHA=a.a;", "") if sh.code.contains("ALPHA_SCISSOR_THRESHOLD") \
+				else MeshMerge.shader_flat(sh)                 # (includes expanded, unused branches gone: the weather's cover shaders)
+			code = code.replace("instanceuniform", "instance uniform")
 			for w: String in MM_BAD_WORDS:
 				if code.contains(w):
 					return false
