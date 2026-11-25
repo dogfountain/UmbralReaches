@@ -76,7 +76,46 @@ static func nearest_fire(p: Vector3, reach: float) -> Vector3:
 	return at
 
 
+## The rows within reach of a point, from a coarse grid over the rows' positions (kept as rows are put; rebuilt only when a row moves):
+## every row whose position lies within `r` of `p` is in the answer, with some a little farther (the caller still tests its own distance
+## and on/kind); ascending, so a loop over it visits rows in the order a loop over all of them would. The scans that ask for the rows near
+## one point (the lent lights, the moths, the banks, the sky's fires, the puddles) walked the whole registry, a few times a second each.
+const GRID := 48.0
+static var _cells := {}                   ## Vector2i -> PackedInt32Array of rows
+static var _indexed := 0
+static var _moved := false
+
+
+static func rows_near(p: Vector3, r: float) -> PackedInt32Array:
+	if _moved or _indexed > pos.size():
+		_cells.clear()
+		_indexed = 0
+		_moved = false
+	var n := pos.size()
+	while _indexed < n:
+		var q: Vector3 = pos[_indexed]
+		var c := Vector2i(floori(q.x / GRID), floori(q.z / GRID))
+		var a: PackedInt32Array = _cells.get(c, PackedInt32Array())
+		a.append(_indexed)
+		_cells[c] = a
+		_indexed += 1
+	var out := PackedInt32Array()
+	var x0 := floori((p.x - r) / GRID)
+	var x1 := floori((p.x + r) / GRID)
+	var z0 := floori((p.z - r) / GRID)
+	var z1 := floori((p.z + r) / GRID)
+	for cx in range(x0, x1 + 1):
+		for cz in range(z0, z1 + 1):
+			var bucket: Variant = _cells.get(Vector2i(cx, cz))
+			if bucket != null:
+				out.append_array(bucket as PackedInt32Array)
+	out.sort()
+	return out
+
+
 static func clear() -> void:
+	_cells.clear()
+	_indexed = 0
 	pos.clear()
 	ground.clear()
 	kind.clear()
@@ -111,6 +150,8 @@ static func put(key: String, p: Vector3, k: int, g: float, ground_y: float, has_
 		boost.append(0.0)
 		tinted.append(Color(0, 0, 0, 0))
 	else:
+		if pos[i] != p:
+			_moved = true
 		pos[i] = p
 		ground[i] = ground_y
 		kind[i] = k

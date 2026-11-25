@@ -122,7 +122,7 @@ func _process(delta: float) -> void:
 		_near_t = TickPhase.next(_near_t, 0.5)
 		_near.clear()
 		var lim := (HALF * 1.42 + 30.0) * (HALF * 1.42 + 30.0)
-		for r in Reg.size():
+		for r in Reg.rows_near(pp, HALF * 1.42 + 30.0):
 			if Reg.on[r] == 0:
 				continue
 			var q0: Vector3 = Reg.pos[r]

@@ -289,7 +289,7 @@ func _nearest_lit(px: float, pz: float) -> Vector4:
 	var col := Color(0.42, 0.56, 0.92)
 	var streak := 0.0
 	var best := 64.0
-	for i in Reg.size():
+	for i in Reg.rows_near(Vector3(px, 0.0, pz), 8.0):
 		if Reg.on[i] == 0 or int(Reg.kind[i]) == Reg.Kind.COLD:
 			continue
 		var q: Vector3 = Reg.pos[i]
@@ -334,7 +334,7 @@ func _drip() -> void:
 	var cp := cam.global_position
 	var pick := -1
 	var seen := 0
-	for i in Reg.size():
+	for i in Reg.rows_near(cp, 18.0):
 		var k := int(Reg.kind[i])
 		if Reg.on[i] == 0 or (k != Reg.Kind.WINDOW and k != Reg.Kind.TOWER):
 			continue
@@ -354,7 +354,7 @@ func _hiss() -> void:
 	var cp := cam.global_position
 	var best := 12.0 * 12.0
 	var at := Vector3.INF
-	for i in Reg.size():
+	for i in Reg.rows_near(cp, 12.0):
 		if Reg.on[i] == 0 or int(Reg.kind[i]) != Reg.Kind.FIRE:
 			continue
 		var d2 := cp.distance_squared_to(Reg.pos[i])
