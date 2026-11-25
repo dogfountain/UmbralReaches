@@ -3,7 +3,7 @@ extends Node
 ##   godot --path . res://zz/boss_intro_shots.tscn -- --id=thornwarden --out=<dir>
 ## Teleports the wanderer to just inside the arena's gate (the pull), then saves a frame at fixed
 ## seconds after the boss appears: the rise, the title, the roar, control coming back.
-const TIMES: Array[float] = [0.2, 0.9, 1.8, 2.8, 3.8, 5.0]
+var TIMES: Array[float] = [0.2, 0.9, 1.8, 2.8, 3.8, 5.0]     ## --times=a,b,c (seconds after the pull) replaces them
 var main: Node
 var p: Player
 var id := "thornwarden"
@@ -25,6 +25,10 @@ func _ready() -> void:
 			id = a.trim_prefix("--id=")
 		elif a.begins_with("--out="):
 			out = a.trim_prefix("--out=")
+		elif a.begins_with("--times="):
+			TIMES.clear()
+			for x in a.trim_prefix("--times=").split(","):
+				TIMES.append(float(x))
 	get_window().size = Vector2i(1600, 900)
 	DirAccess.make_dir_recursive_absolute(out)
 	main = load("res://world/main.tscn").instantiate()
