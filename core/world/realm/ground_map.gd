@@ -205,3 +205,7 @@ static func bind(m: ShaderMaterial) -> void:
 	m.set_shader_parameter("ground_tint", tint_tex)
 	m.set_shader_parameter("map_rect", rect)
 	m.set_shader_parameter("map_wl", Vector2(WL_LO, WL_SPAN))
+	# the White Pans' crust is analytic in the shader: its rect is the spread layout's (the uniform's default had stayed at the
+	# pre-spread pans, so since 24 Nov the crust lay over Corvin's Mere and the pans were bare)
+	var pans := RealmLayout.PANS
+	m.set_shader_parameter("salt_rect", Vector4(pans.position.x, pans.position.y, pans.end.x, pans.end.y))

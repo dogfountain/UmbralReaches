@@ -42,7 +42,7 @@ uniform vec2 map_wl = vec2(-16.0, 40.0);         // the water level's encoding i
 global uniform float frost;                      // a freezing night rimes the ground (weather_life.gd)
 global uniform float wetness;                    // the rain wets the ground (core/world/night_life/weather_life.gd)
 uniform float salt_scale = 0.2;
-uniform vec4 salt_rect = vec4(160.0, 112.0, 258.0, 240.0);     // x0 z0 x1 z1 = RealmLayout.PANS
+uniform vec4 salt_rect = vec4(240.0, 151.5, 387.0, 343.5);     // x0 z0 x1 z1 = RealmLayout.PANS (GroundMap.bind sets it from the layout)
 uniform vec3 tint = vec3(0.8, 0.88, 1.0);        // cool night grading of the authored colours
 uniform float saturation = 1.55;                 // jewel tones under the night grade (Luke, 24 Nov: "extremely vibrant but still dark fantasy")
 uniform float brightness = 0.68;                 // (Luke, 7 Nov: the ground twice as dark; 0.6 -> 0.68 when the sky's grazing sheen went, 25 Nov, so the land's mean stays)
@@ -548,7 +548,7 @@ void fragment() {
 		float soak = wetness * (0.65 + 0.35 * (1.0 - hgt));
 		col *= 1.0 - soak * 0.32;
 		rough = mix(rough, 0.24, soak * 0.8 * flat_k);
-		float pud = wetness * smoothstep(0.55, 0.8, damp * 0.55 + (1.0 - hgt) * 0.45 + (vnoise(p * 0.35) - 0.5) * 0.5 + pathv * 0.15 + shore * 0.3);
+		float pud = wetness * smoothstep(0.4, 0.62, damp * 0.6 + (1.0 - hgt) * 0.45 + (vnoise(p * 0.35) - 0.5) * 0.5 + pathv * 0.2 + shore * 0.3);
 		pud *= flat_k * (1.0 - w[7]);
 		col *= 1.0 - pud * 0.5;
 		rough = mix(rough, 0.05, pud);
