@@ -260,11 +260,17 @@ def take(t):
 
 
 def recoil(t):
+    """Flinching from light: the forearms come up over the mask and it rears back (eased in over 0.7 s, held, eased back
+    out by 1.8 s to the idle's first pose). Smootherstep segments: no velocity or acceleration step at any key (the faster
+    spline version reached 37 m/s at the claws in game)."""
     i0 = idle(0.0)
-    flinch = {**arms(64, 24, 104, 30, -0.3, 22, 20, thumb=-0.2), "spine.p": -9, "chest.p": -10, "up.p": -6,
-              "neck.p": -8, "head.p": -22, "head.t": 26, "neck.t": 12, "jaw": 20, "hips.z": 0.32, "hips.y": 0.38}
-    hold = blend(flinch, i0, 0.35)
-    return poses_spline([(0.0, i0), (0.3, flinch), (0.58, flinch), (0.88, hold), (1.25, i0)], t)
+    flinch = {**arms(60, 22, 96, 26, -0.25, 20, 18, thumb=-0.2), "spine.p": -8, "chest.p": -9, "up.p": -5,
+              "neck.p": -7, "head.p": -20, "head.t": 22, "neck.t": 10, "jaw": 18, "hips.z": 0.28, "hips.y": 0.32}
+    if t < 0.7:
+        return blend(i0, flinch, ease(0.0, 1.0, 0.0, 0.7, t))
+    if t < 1.0:
+        return dict(flinch)
+    return blend(flinch, i0, ease(0.0, 1.0, 1.0, 1.8, t))
 
 
 def unmake(t):
@@ -298,7 +304,7 @@ CLIPS = [
     Clip("chase", 2.0, chase, True, "the glide: leaned in, head level, arms trailing and stroking"),
     Clip("reach", 2.0, reach, True, "arms raised to the wanderer, fingers unfolding and grasping (blended by distance)"),
     Clip("take", 1.2, take, False, "the seize: arms open wide, snap shut, the jaw drops, it pulls in"),
-    Clip("recoil", 1.25, recoil, False, "flinching from light: rears back, forearms over the mask, settles to idle"),
+    Clip("recoil", 1.8, recoil, False, "flinching from light: rears back, forearms over the mask, settles to idle"),
     Clip("unmake", 1.4, unmake, False, "torn apart in light: arms flung wide, head thrown back, rising, shuddering"),
     Clip("emerge", 1.3, emerge, False, "born: unfolds from a curled knot of limbs into the hover"),
 ]

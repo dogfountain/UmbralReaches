@@ -3,7 +3,8 @@ extends Node3D
 ## no skeleton, a stall) quits with code 1.
 ##   godot --headless --path . res://zz/shade_review.tscn -- --dry          parse, build, check the wiring, quit
 ##   godot --headless --path . res://zz/shade_review.tscn -- --soak         8 births and unmakings: nothing may grow
-##   tools/run_capture.sh godot --path . --resolution 1280x720 res://zz/shade_review.tscn -- --out=<dir> [--world] [--motion=144]
+##   tools/run_capture.sh godot --path . --resolution 1280x720 res://zz/shade_review.tscn -- --out=<dir> [--world] [--motion=144 [--notiles]]
+## (--notiles: no strip, so no frame is grabbed: a grab stalls the GPU and its catch-up frames read as spikes at 144 Hz)
 ## Default: the review strip (born behind the wanderer, the chase, the reach, unmade in a brazier's light, a second one's take),
 ## one PNG a beat. --world plays it in the real night (world/main.tscn, a flat dark spot of the Realm) instead of the studio.
 ## --motion=HZ: every rendered frame at HZ (vsync off) is measured: the claws, the head, the mantle's, the hood tail's and a
@@ -452,7 +453,7 @@ func _sample() -> void:
 		(_log.get_or_add(nm, []) as Array).append([g.origin, dt])
 		# and in the skeleton's own space: the clips, the look and the springs alone, without its flight
 		(_log.get_or_add(nm + " (own)", []) as Array).append([sk.get_bone_global_pose(bi).origin, dt])
-	if _frame % _tile_every == 0 and _tiles.size() < 48 and DisplayServer.get_name() != "headless":
+	if _frame % _tile_every == 0 and _tiles.size() < 48 and DisplayServer.get_name() != "headless" and not OS.get_cmdline_user_args().has("--notiles"):
 		_grab_tile.call_deferred()
 
 
