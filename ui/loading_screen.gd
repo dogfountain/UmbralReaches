@@ -89,6 +89,7 @@ var _player: Node3D
 var _phase := "build"
 var _t := 0.0
 var _phase_t := 0.0
+var _phase_start_ms := 0          ## engine uptime when the phase began (LOADING_PHASE lines)
 var _shown := 0.0
 var _target := 0.0
 var _cam: Camera3D
@@ -148,6 +149,8 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_build_ui()
 	print("LOADING open")
+	print("LOADING_PHASE boot_before_cover %d" % Time.get_ticks_msec())
+	_phase_start_ms = Time.get_ticks_msec()
 
 
 func _build_ui() -> void:
@@ -281,6 +284,8 @@ func _process(delta: float) -> void:
 
 func _next(p: String) -> void:
 	print("LOADING %s -> %s at %.2f s (wall %.2f s)" % [_phase, p, _t, Time.get_ticks_msec() * 0.001])
+	print("LOADING_PHASE %s %d" % [_phase, Time.get_ticks_msec() - _phase_start_ms])
+	_phase_start_ms = Time.get_ticks_msec()
 	_phase = p
 	_phase_t = 0.0
 	if p == "warm":
@@ -714,6 +719,7 @@ func _finish() -> void:
 		_player.process_mode = Node.PROCESS_MODE_INHERIT
 		if _player.has_method("reset_physics_interpolation"):
 			_player.reset_physics_interpolation()
+	print("LOADING_PHASE total_to_playable %d" % Time.get_ticks_msec())
 	print("LOADING done at %.2f s (wall %.2f s: control)" % [_t, Time.get_ticks_msec() * 0.001])
 	queue_free()
 

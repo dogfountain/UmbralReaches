@@ -71,6 +71,13 @@ static func _mark(id: String) -> void:
 	_step += 1
 
 
+## One line per load phase for the lead's measuring: `LOADING_PHASE <name> <ms>` (a module or stage's own time) and
+## `LOADING_PHASE at:<name> <ms>` (engine uptime when it ended).
+static func phase(name: String, since_usec: int) -> void:
+	print("LOADING_PHASE %s %d" % [name, (Time.get_ticks_usec() - since_usec) / 1000])
+	print("LOADING_PHASE at:%s %d" % [name, Time.get_ticks_msec()])
+
+
 static func prof_add(key: String, since_usec: int) -> void:
 	prof[key] = int(prof.get(key, 0)) + (Time.get_ticks_usec() - since_usec)
 
@@ -177,6 +184,7 @@ static func build(root: Node) -> void:
 	await Phys.window(root.get_tree())      # (the rigs' wait ends on a drawn frame: the Keg's rays run in the physics window)
 	Tavern.build(root)
 	prof_add("stage: tavern", t)
+	phase("stage_tavern", t)
 	await _run("lore", root)
 	await _run("wonders", root)
 	t = Time.get_ticks_usec()
@@ -184,6 +192,7 @@ static func build(root: Node) -> void:
 	await Phys.frame(root.get_tree())       # let the loading screen draw this step
 	await TerrainStamp.apply(root)
 	prof_add("stage: terrain stamp", t)
+	phase("stage_terrain_stamp", t)
 	# the village's people are done before the wood grows (their threads would slow it past its budget)
 	await DwarfRig.warm_finish(DwarfRig.warm_batches.get("village", {}), root.get_tree())
 	await _run("explore", root)
@@ -194,6 +203,7 @@ static func build(root: Node) -> void:
 	await Phys.frame(root.get_tree())       # let the loading screen draw this step
 	SummitDress.dress(root)
 	prof_add("stage: summit dress", t)
+	phase("stage_summit_dress", t)
 	await _run("assets", root)
 	for id: String in ["progression", "village", "life", "secrets", "encounters"]:
 		await _run(id, root)
@@ -209,6 +219,7 @@ static func build(root: Node) -> void:
 	GroundFollow.settle(root)                    # chests stand on the floors as built and the ground as settled
 	TerrainStamp.release()                       # the build's copy of the terrain (ground_at() stops answering)
 	prof_add("stage: terrain settle", t)
+	phase("stage_terrain_settle", t)
 	await _run("nav", root)                      # after every collider is in; waits a bounded time for the bake
 	await Phys.window(root.get_tree())
 	t = Time.get_ticks_usec()
@@ -217,6 +228,7 @@ static func build(root: Node) -> void:
 		WorldLanes.own(pois)                     # the places' own batches (flames, halos, candles, yards' barrels, kerbs, footings): placed on purpose, not scatter
 	print("REALM cull ", WorldLanes.cull_scatter(root))
 	prof_add("stage: cull scatter", t)
+	phase("stage_cull_scatter", t)
 	var keys := prof.keys()
 	keys.sort_custom(func(a, b) -> bool: return int(prof[a]) > int(prof[b]))
 	for k: String in keys:
@@ -231,6 +243,7 @@ static func build(root: Node) -> void:
 	root.set_meta("realm_done", true)              # waiters (camps, tests) can key on this
 	print(PlacementCache.summary())
 	print("REALM built in %d ms" % (Time.get_ticks_msec() - t0))
+	print("LOADING_PHASE realm_build_total %d" % (Time.get_ticks_msec() - t0))
 
 
 # (The big glb scenes used to be requested on worker threads here, ahead of the places that load them. A/B on a
@@ -256,6 +269,7 @@ static func _run(id: String, root: Node) -> void:
 	var tu := Time.get_ticks_usec()
 	await s.call("build", root)
 	prof_add("module: " + id, tu)
+	phase("module_" + id, tu)
 	print("REALM %s in %d ms" % [id, Time.get_ticks_msec() - t])
 	await Phys.window(root.get_tree())          # a module may end on a drawn frame: what follows it rays the world in the physics window
 
