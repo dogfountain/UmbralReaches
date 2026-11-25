@@ -321,7 +321,7 @@ func _scan_place() -> void:
 	_tier = Danger.plate(_you) if _region != "" else ""
 	_gear = Danger.gear_note(_you) if _region != "" else ""
 	_clock = ""
-	var ck := get_tree().get_first_node_in_group(&"night_clock")
+	var ck := get_tree().get_first_node_in_group(Groups.NIGHT_CLOCK)
 	if ck and ck.has_method("clock_text"):
 		_clock = String(ck.call("clock_text"))
 	if not is_instance_valid(_moon):

@@ -19,3 +19,4 @@ const BRAZIER := "brazier"            ## every Brazier (joins in _ready): Travel
 const NO_LEDGE := "no_ledge"          ## bodies the wanderer never catches a ledge on (trees: player_traversal._try_grab)
 const CAMERA_PASS := "camera_pass"    ## bodies the camera's boom passes through (a great standing stone that dissolves near the lens: RockKit.fade_material)
 const CINE_LISTENERS := "cine_listeners"   ## figures that answer cine_cue(actor, kind, args) from Cine and TalkFrame (CineListen)
+const NIGHT_CLOCK := "night_clock"    ## the node that keeps the night's hour: clock_text() for the minimap (MoonCourse)
