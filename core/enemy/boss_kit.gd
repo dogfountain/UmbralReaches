@@ -57,7 +57,7 @@ const AUTHORED := {&"bone_abbot": "res://art/models/bosses/vb_bone_abbot.glb",
 const AAA_LOOK := {
 	&"bone_abbot": {"rim_col": Color(1.0, 0.62, 0.28), "rim_amount": 0.1, "rim_scale": 0.6, "emit_energy": 3.2, "emit_pulse": 0.18,
 		"pulse_rate": 2.6, "heat": 0.35, "normal_depth": 1.2},
-	&"thornwarden": {"rim_col": Color(1.2, 0.36, 0.08), "rim_amount": 0.08, "rim_scale": 0.5, "emit_energy": 2.8, "emit_pulse": 0.35,
+	&"thornwarden": {"rim_col": Color(1.2, 0.36, 0.08), "rim_amount": 0.08, "rim_scale": 0.5, "emit_energy": 1.5, "emit_pulse": 0.35,
 		"pulse_rate": 1.4, "heat": 0.6, "normal_depth": 1.45},
 	&"r37_anchoress": {"rim_col": Color(1.0, 0.7, 0.35), "rim_amount": 0.08, "rim_scale": 0.6, "emit_energy": 3.0, "emit_pulse": 0.15,
 		"pulse_rate": 2.2, "heat": 0.3, "normal_depth": 1.35},
