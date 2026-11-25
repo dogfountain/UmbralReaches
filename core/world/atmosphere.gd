@@ -242,10 +242,10 @@ static func _glow_budget(env: Environment) -> void:
 
 static func apply_quality(env: Environment, cam: Camera3D) -> void:
 	env.ssr_enabled = Settings.ssr_enabled
-	env.ssr_max_steps = 4
+	env.ssr_max_steps = 3
 	env.ssr_fade_in = 0.15
 	env.ssr_fade_out = 2.0
-	env.ssr_depth_tolerance = 0.2
+	env.ssr_depth_tolerance = 0.3
 	_glow_budget(env)
 	_fog_grid(env)
 	var attrs := cam.attributes as CameraAttributesPractical
