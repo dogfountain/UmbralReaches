@@ -1,18 +1,17 @@
 // THE WAVE-2 MODELS' SURFACE (docs/world_aaa/props_w2_blender.md): every Blender-authored model of wave 2 (the waystone
-// lanterns, the chests, Weirford's houses, the summit statue, the Salt Ship, the Chain Span) draws with this, so the weather
-// reaches them all the same way:
-//   wetness (project global, the rain)  porous surfaces darken, every surface turns glossy, most on what faces the sky;
-//                                       a wet roof or deck catches the fires and the moon
-//   frost (project global, a freezing night)  rime on the tops and edges: paler, colder, rougher, a faint glitter
-// Two texture paths, one shader: a tiling PBR set (r37_<set>_*) on metric box UVs with the baked vertex colour (AO x tone)
-// multiplied on, or a unique bake (props_w2/<name>_*) on UV0 with the vertex colour off.
+// lanterns, the chests, Weirford's houses, the summit statue, the Salt Ship, the Chain Span) draws with this, and the weather
+// reaches them as it reaches the ground: the shared cover (core/weather/surface_cover.gdshaderinc, docs/world_aaa/weather_world.md)
+// settles snow on the roofs, the decks and the span's walk, wets and pools the rain on what faces the sky, greys them with ash,
+// glazes them with frost and ice, scorches and the rest. The cue (where puddles and drifts gather first) is the bake's AO: the
+// creases, the eaves' undersides, the joints between planks. A clear night reads nothing (one uniform branch).
+// Two texture paths, one shader: a tiling PBR set (r37_<set>_* / w2set_<set>_*) on metric box UVs with the baked vertex colour
+// (AO x tone) multiplied on, or a unique bake (props_w2/<name>_*) on UV0 with the vertex colour off.
 // sky_fill: a cool bounce that follows the albedo's own detail on faces the moon misses (the West Marches' lesson: timber and
 // slate under 0.125 ambient crushed to pure black: a flat slab with no texture).
 shader_type spatial;
 render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_burley, specular_schlick_ggx;
 
-global uniform float wetness;
-global uniform float frost;
+#include "res://core/weather/surface_cover.gdshaderinc"
 
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -23,7 +22,8 @@ uniform float normal_k : hint_range(0.0, 2.0) = 1.0;
 uniform float metal_k : hint_range(0.0, 1.0) = 0.0;
 uniform float rough_k : hint_range(0.0, 2.0) = 1.0;
 uniform float rough_min : hint_range(0.0, 1.0) = 0.0;     // a floor under the set's roughness (a photoscan's gloss is a lit studio's, not a night's)
-uniform float porosity : hint_range(0.0, 1.0) = 0.6;     // how much the rain darkens it (stone, timber 0.6; iron, slate 0.25)
+uniform float porosity : hint_range(0.0, 1.0) = 0.6;     // how dark the rain soaks it (timber, daub 0.7-0.8; stone 0.6; iron, slate 0.4-0.5)
+uniform float cover_pool : hint_range(0.0, 1.0) = 0.25;  // how much standing water its flat tops gather (a deck, a sill, a lid)
 uniform vec3 sky_fill_col : source_color = vec3(0.3, 0.32, 0.4);
 uniform float sky_fill : hint_range(0.0, 1.0) = 0.06;
 uniform float uv_scale = 1.0;
@@ -43,28 +43,26 @@ void fragment() {
 	vec3 orm = texture(orm_tex, UV).rgb;
 	float rough = clamp(max(orm.g * rough_k, rough_min), 0.04, 1.0);
 	float metal = orm.b * metal_k;
-	float up = clamp(w_nrm.y, 0.0, 1.0);
-	// the rain: darker where it soaks in, glossy everywhere it runs, glossiest where it lies
-	float wet = wetness * (0.55 + 0.45 * up);
-	alb *= 1.0 - wet * porosity * 0.42;
-	// (a wet wall is darker and a little glossier, never a mirror: at 0.14 the hulls and plastered walls turned the night sky's
-	// reflection into a flat pale blue in the first in-game captures of a snowy night)
-	rough = mix(rough, max(rough * 0.6, mix(0.5, 0.3, up)), wet * 0.8);
-	// the frost: rime builds on what faces the sky and on the crests, broken by a fine mottle
-	float mott = fract(sin(dot(floor(w_pos.xz * 9.0 + w_pos.y * 3.0), vec2(12.9898, 78.233))) * 43758.5453);
-	float rime = frost * smoothstep(0.15, 0.75, up + (mott - 0.5) * 0.35) * (0.6 + 0.4 * (1.0 - orm.r));
-	alb = mix(alb, vec3(0.6, 0.68, 0.8), rime * 0.62);
-	rough = mix(rough, 0.62, rime * 0.7);
-	metal *= 1.0 - rime;
+	vec3 emis = vec3(0.0);
+	float nm_depth = normal_k;
+	if (cover_any()) {
+		vec3 gn = normalize(w_nrm) * (FRONT_FACING ? 1.0 : -1.0);
+		Cover c = cover_at(w_pos);
+		vec3 a0 = alb;
+		vec3 n = gn;
+		cover_surface(c, w_pos, gn, (1.0 - orm.r) * 0.9, porosity * (1.0 - metal), cover_pool, alb, rough, metal, emis, n);
+		// where the cover lies, its own normal and smoothness win over the model's normal map (cover_master.gdshader's rule)
+		float k = clamp(length(alb - a0) * 2.5, 0.0, 1.0);
+		NORMAL = normalize(mix(NORMAL, (VIEW_MATRIX * vec4(n, 0.0)).xyz, k));
+		nm_depth *= 1.0 - k;
+	}
 	ALBEDO = alb;
 	ROUGHNESS = rough;
 	METALLIC = metal;
 	AO = orm.r;
 	AO_LIGHT_AFFECT = 0.4;
 	NORMAL_MAP = texture(normal_tex, UV).rgb;
-	NORMAL_MAP_DEPTH = normal_k * (1.0 - rime * 0.6);
+	NORMAL_MAP_DEPTH = nm_depth;
 	float shade = 1.0 - clamp(dot(w_nrm, normalize(vec3(0.35, 0.7, -0.4))), 0.0, 1.0) * 0.5;
-	EMISSION = alb * sky_fill_col * sky_fill * shade * orm.r;
-	float glint = step(0.985, mott) * (0.5 + 0.5 * sin(TIME * 1.9 + mott * 50.0 + dot(VIEW, vec3(6.0))));
-	EMISSION += vec3(0.5, 0.66, 0.95) * glint * rime * 0.25;
+	EMISSION = emis + alb * sky_fill_col * sky_fill * shade * orm.r;
 }

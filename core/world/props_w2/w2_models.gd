@@ -6,7 +6,7 @@ extends RefCounted
 ##   w2b_<name>  a unique bake (art/textures/props_w2/<name>_*) on UV0
 ##   w2c_<set>   a tiling set moved by the weather's wind (w2_cloth.gdshader: vertex alpha = how free it hangs)
 ##   w2e_<kind>  a light part (w2_glow.gdshader): window, glass, flame, rune, orb, coal; driven per instance by `lit`
-## All of them read the weather's wetness and frost (w2_surface.gdshader). Nodes <x>_LOD1 / <x>_LOD2 are the model's
+## All of them read the weather's shared cover (core/weather/surface_cover.gdshaderinc: snow, rain and puddles, ash, frost). Nodes <x>_LOD1 / <x>_LOD2 are the model's
 ## decimated copies: place() hands them over by distance. <x>-colonly nodes are its collision (Godot's import makes them
 ## StaticBody3D): place() puts them on the WORLD layer and rebuilds them unscaled when the model is scaled.
 ## No class_name: preload by path.
