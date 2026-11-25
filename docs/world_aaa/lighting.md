@@ -110,10 +110,11 @@ nothing, and the 24 x 12 froxel grid is ~37 px a froxel, far coarser than any ca
 |---|---|---|---|---|
 | Moon key 1.12 (silver-blue 0.76, 0.83, 1.0), fill 0.22 (deep violet), ambient 0.11 | all | all | all | atmosphere.gd |
 | Fog albedo (0.07, 0.075, 0.12) (was 0.024, 0.04, 0.11), fog emission 0.07 (was 0.11) | (no froxel fog) | yes | yes | main.gd, atmosphere.gd |
-| Froxel grid `FOG_GRID` | 24x12 | 40x32 | 64x48 | atmosphere.gd `_fog_grid` (global, set on change) |
+| Froxel grid `FOG_GRID` | 24x12 | 48x32 | 96x64 | atmosphere.gd `_fog_grid` (global, set on change) |
+| Froxel blur `FOG_FILTER` (off: beams, not glow) | on | on | off | atmosphere.gd `_fog_grid` |
 | Fog density x `FOG_DENSITY_K` (the finer grid's tuning) | 1.0 | 1.25 | 1.35 | atmosphere.gd |
 | Moon fog energy `MOON_FOG_ENERGY` (x the weather's shaft_mul) | - | 0.9 | 1.5 | moon_course.gd |
-| Canopy haze `CANOPY_HAZE`: a FogVolume following the camera, density by trees within 22 m, wind-drifting noise | cards | 0.026 | 0.034 | night_air.gd, canopy_haze.gdshader |
+| Canopy haze `CANOPY_HAZE`: a FogVolume following the camera, density by the tree bodies (FloraBody/TreeBody) within 22 m, wind-drifting noise | cards | 0.05 | 0.068 | night_air.gd, canopy_haze.gdshader |
 | Moon shaft cards (realm_vistas.gd) | shown | hidden | hidden | the Low fallback |
 | Cloud shadows `CLOUD_SHADOWS`: a shadow-only quad 58 m up, world noise, cover/speed/dir from the weather | off | on | on | night_air.gd, cloud_shadow.gdshader |
 | Fire haze volumes `FIRE_HAZE_D` round the bounce slots' outdoor fires | 0 | 0.03 | 0.04 | light_director.gd |
@@ -121,6 +122,11 @@ nothing, and the 24 x 12 froxel grid is ~37 px a froxel, far coarser than any ca
 | Lens flare `FLARE`: halo / + starburst, 4 ghosts, streak; 12 depth taps of occlusion | off | halo | full | world/post/lens_flare.gdshader |
 | Grade: pull_lit 0.35, jewel 0.45, shadow tint deep blue-violet, contrast 1.36 / pivot 0.18; region grade relative | all | all | all | grade.gdshader, grade_material.tres, region_grade.gd |
 | The weather's light (WxState.light, eased; identity until it lands) | all | all | all | night_air.gd, moon_course.gd, zone.gd, brazier.gd, interiors.gd |
+
+Every weather kind lights the world now: until the weather intensity agent publishes WxState.light, `core/world/weather_light.gd`
+derives the same fields from the kinds' weights at the camera (WxState.w), row by row from the table in weather_lighting.md
+(strengths multiply, additions add, colours lerp by weight, cloud cover takes the most). When WxState.light lands, NightAir reads it
+instead. Lightning also leaves an afterglow: a cold sky light dying over ~1.5 s after each flash (the flash is the weather's).
 
 The weather's light, field by field: key_mul / key_color -> the moon (Reg.light_key / light_tint, multiplied in by the moon
 course); ambient_mul -> an offset on the ambient energy; ambient_tint, sky_emission, sky_tint, sky_dir -> one shadowless
@@ -165,3 +171,13 @@ the cloud quad and the flare are drawn from load (a clear night has cloud cover 
 | v5 (moon 1.2 vs grade contrast) | the key's strength read better than more S-curve | moon 1.12, ambient 0.11, contrast 1.36 |
 | f1-f3 (NightAir, flare) | the canopy haze never rose: the realm's tree bodies are FloraBody, not TreeBody; the flare read as a cartoon star | FloraBody counted; flare cut to a third |
 | f4 (canopy haze x1 / x2 / x3.5 in the Southwood and the Thornwood, eye height toward the moon) | x1 a faint glow under the crowns; x2 the moon's light in the air with columns where the canopy opens and trunks standing dark against it; x3.5 milk | CANOPY_HAZE 0.05 / 0.068 |
+
+| fin (the final round) | the Southwood toward the moon: blur on, a lit haze; blur off, shafts; blur off at 96 x 64, crisp shafts between the trunks (the headline); the Keg's floor warm; Hearthward, Lastlight, the Waiting Field, the Spire and the fen: moonlit forms by value, fires as the brightest things, layered moonlit air; the flare a soft halo, a faint six-point star and two ghosts | FOG_GRID 96 x 64 and FOG_FILTER off on High |
+
+### Performance
+
+Luke, 25 Nov: perf is not tested this round (he judges it himself later); nothing is held back for frame rate. Two partial A/B
+tours were taken before that call, both on a saturated Mac (load average 30-77, another capture window open) and both ended by
+the memory guard: master ran 13-15 fps in them, so they price nothing. The expected costs in LightingQuality's header stand
+until Luke's own run; `perf_tour --attrib --try=sdfgi,ssil,ssao` prices the rejected GI paths and the `fog grid` pair prices
+the froxel grid against 24 x 12 when wanted.
