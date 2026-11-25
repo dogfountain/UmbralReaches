@@ -277,13 +277,14 @@ void cover_surface(Cover c, vec3 wp, vec3 gn, float cue, float porous, float poo
 	// --- fresh cracks in the ground (tremors, a fire sky's heat) ---
 	float cr = c.d.g;
 	if (cr > 0.01 && flat_k > 0.01) {
-		vec2 cq = pq * 0.7 + vec2(cv_noise(pq * 0.2), cv_noise(pq * 0.2 + 9.0)) * 1.5;
+		vec2 cq = pq * 0.7 + vec2(cv_noise(pq * 0.2), cv_noise(pq * 0.2 + 9.0)) * 1.5 + (vec2(cv_noise(pq * 2.3), cv_noise(pq * 2.3 + 4.0)) - 0.5) * 0.45;      // (a jagged fracture, not a smooth contour)
 		float cv = abs(cv_noise(cq) - 0.5);
-		float crack = (1.0 - smoothstep(0.0, 0.025 + 0.02 * (1.0 - near_k), cv)) * smoothstep(0.15, 0.6, cr + (nb - 0.5) * 0.4) * flat_k;
+		float segm = smoothstep(0.32, 0.62, cv_noise(pq * 0.8 + 17.0));          // (cracks run in lengths and die out, they do not loop)
+		float crack = (1.0 - smoothstep(0.0, 0.016 + 0.014 * (1.0 - near_k), cv)) * segm * smoothstep(0.15, 0.6, cr + (nb - 0.5) * 0.4) * flat_k;
 		cv_alb *= 1.0 - crack * 0.85;
 		vec2 cg = cv_noise_grad(cq);
 		n = normalize(n + vec3(cg.x, 0.0, cg.y) * crack * 0.6 * sign(cv_noise(cq) - 0.5));
-		emis += vec3(1.0, 0.35, 0.08) * crack * smoothstep(0.15, 0.6, heat) * 1.2;
+		emis += vec3(1.0, 0.35, 0.08) * crack * (1.0 - smoothstep(0.0, 0.009, cv)) * smoothstep(0.15, 0.6, heat) * 2.0 * (0.7 + 0.3 * sin(TIME * 1.7 + n1 * 12.0));
 	}
 	// --- dust and sand: drifts in the lees with wind ripples near ---
 	float du = c.b.b;
@@ -489,10 +490,12 @@ void cover_surface(Cover c, vec3 wp, vec3 gn, float cue, float porous, float poo
 		float ghost_k = smoothstep(0.15, 0.25, hue) * (1.0 - smoothstep(0.35, 0.45, hue));
 		float spore_k = smoothstep(0.35, 0.45, hue);
 		// rime ferns (aurora, ghosts): curling lines; spores and star dust: points
-		vec2 q = xz * 1.1 + vec2(cv_noise(pq * 0.4), cv_noise(pq * 0.4 + 7.0)) * (1.5 + ghost_k * 2.0);
-		float fern = 1.0 - smoothstep(0.0, 0.05, abs(cv_noise(q) - 0.5));
+		vec2 q = xz * 1.1 + vec2(cv_noise(pq * 0.4), cv_noise(pq * 0.4 + 7.0)) * (1.5 + ghost_k * 2.0) + (vec2(cv_noise(pq * 4.3), cv_noise(pq * 4.3 + 6.0)) - 0.5) * 0.4;      // (frost grows jagged and in lengths: smooth closed loops read as neon wire)
+		float fern = (1.0 - smoothstep(0.0, 0.026, abs(cv_noise(q) - 0.5))) * smoothstep(0.3, 0.6, cv_noise(pq * 0.9 + 23.0));
+		float mat = smoothstep(0.6, 0.85, cv_noise(pq * 2.7 + 5.0) * 0.6 + cv_noise(pq * 9.0) * 0.4);      // crystal mats between the fronds
+		float tw = near_k * cv_dots(pq, 26.0, 0.07, 0.25) * (0.5 + 0.5 * sin(TIME * 2.3 + n2 * 40.0));
 		float dots = cv_dots(pq, 9.0, 0.07 + gw * 0.08, 0.2) * near_k;
-		float pat = mix(fern * (0.45 + 0.55 * up), dots, spore_k * 0.8);
+		float pat = mix(clamp(max(fern * 0.8, mat * 0.5) * (0.45 + 0.55 * up) + tw * 0.8, 0.0, 1.0), dots, spore_k * 0.8);
 		float reach = smoothstep(0.05, 0.6, gw + (nb - 0.5) * 0.4);
 		cv_alb = mix(cv_alb, cv_alb + gc * 0.08, reach * 0.6);
 		float pulse = 0.7 + 0.3 * sin(TIME * (1.0 + spore_k * 2.0) + n1 * 14.0);

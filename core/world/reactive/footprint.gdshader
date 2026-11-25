@@ -105,7 +105,11 @@ void fragment() {
 	float rim_a = 0.0;              // alpha of the heaped ring outside the press
 	vec3 rim_col = vec3(0.0);
 	if (g > 3.5 && g < 4.5 || (frost > 0.35 && g < 2.5)) {
-		col = vec3(0.02, 0.025, 0.04);        // rime: a dark crisp mark in the white
+		col = vec3(0.02, 0.025, 0.04);        // rime: a dark crisp mark in the white, the frost heaped pale round it
+		rim_col = vec3(0.72, 0.8, 0.92);
+		rim_a = 0.6;
+		depth = 1.0;
+		rim_h = 0.6;
 		a = 0.85;
 		rough = 0.55;
 		m = smoothstep(0.2, 0.55, m);
