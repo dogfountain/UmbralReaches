@@ -30,6 +30,8 @@ var hit := 0.0                    ## --hit=metres: a hit spark (Vfx.impact, big)
 var lamp := false                ## --lamp: a lantern-warm light beside the bell
 var sets: Array = []              ## --set=view:target.prop=value (look-dev A/B in one run): applied once when that view comes up, kept after
 var _set_done := {}
+var globals := {}                 ## --global=name:value (repeatable): a float shader global held each frame (e.g. wetness:0.9, frost:1)
+var global_from := 0              ## --global-from=n: the globals hold from the n-th view on (0 = all)
 
 
 func _ready() -> void:
@@ -47,6 +49,11 @@ func _ready() -> void:
 			hit = float(a.trim_prefix("--hit="))
 		elif a == "--kindle":
 			kindle = true
+		elif a.begins_with("--global="):
+			var gv := a.trim_prefix("--global=").split(":")
+			globals[gv[0]] = float(gv[1])
+		elif a.begins_with("--global-from="):
+			global_from = int(a.trim_prefix("--global-from="))
 		elif a == "--lamp":
 			lamp = true
 		elif a.begins_with("--preset="):
@@ -114,6 +121,9 @@ func _frame_step(_d: float) -> void:
 		cam.near = 0.08
 		add_child(cam)
 		cam.make_current()
+	if i >= global_from:
+		for gname: String in globals:
+			RenderingServer.global_shader_parameter_set(gname, globals[gname])
 	if i >= 0 and i < views.size():
 		_hold()
 		_apply_var()
@@ -201,8 +211,9 @@ func _apply_var() -> void:
 		var sm := (m as MeshInstance3D).material_override as ShaderMaterial
 		if sm == null and (m as MeshInstance3D).mesh != null and (m as MeshInstance3D).mesh.get_surface_count() > 0:
 			sm = (m as MeshInstance3D).get_active_material(0) as ShaderMaterial
-		if sm != null and sm.shader != null and sm.shader.resource_path.ends_with("realm_ground.gdshader"):
+		if sm != null and sm.shader != null and sm.shader.resource_path.get_file().begins_with("realm_ground") and not sm.shader.resource_path.contains("water"):
 			sm.set_shader_parameter("dbg_skip", int(v[3]))
+			sm.set_shader_parameter("dbg_view", int(v[4]) if v.size() > 4 else 0)     # (a 5th field: the ground's false-colour layer view)
 
 
 func _hold() -> void:

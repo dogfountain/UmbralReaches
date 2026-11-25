@@ -105,3 +105,36 @@ static func show(host: Node3D, out: Array[Node], c: Vector3, right: Vector3, fwd
 		host.add_child(bi)
 		bi.global_position = base + right * (float(j % 9) - 4.0) * 0.5 - fwd * 1.0 + Vector3.UP * 0.8
 		out.append(bi)
+	_ground(host, out, base + fwd * 2.0)
+
+
+## The ground's pipelines (docs/world_aaa/terrain_surfaces.md): the tier's ground shader (GroundMap.apply set it on the shared
+## material) on the terrain's own vertex format (normal, colour, uv, uv2), drawn plain and casting the moon's shadow (the near
+## tiles) and inside a dither fade (the near tile handing over to its coarse twin, FADE_SELF), so the first walk to the edge of a
+## tile's range, or the first tile over a crest, never builds one in play.
+static func _ground(host: Node3D, out: Array[Node], at: Vector3) -> void:
+	var m := load("res://art/materials/realm_ground.tres") as Material
+	if m == null:
+		return
+	var arr: Array = []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = PackedVector3Array([Vector3(-0.3, 0, -0.3), Vector3(0.3, 0, -0.3), Vector3(-0.3, 0, 0.3), Vector3(0.3, 0, 0.3)])
+	arr[Mesh.ARRAY_NORMAL] = PackedVector3Array([Vector3.UP, Vector3.UP, Vector3.UP, Vector3.UP])
+	arr[Mesh.ARRAY_COLOR] = PackedColorArray([Color(1, 0, 0, 0), Color(0, 1, 0, 0), Color(0, 0, 1, 0), Color(0, 0, 0, 1)])
+	arr[Mesh.ARRAY_TEX_UV] = PackedVector2Array([Vector2(0.5, 0.5), Vector2.ZERO, Vector2.ZERO, Vector2.ZERO])
+	arr[Mesh.ARRAY_TEX_UV2] = PackedVector2Array([Vector2(0.5, 0.5), Vector2.ZERO, Vector2.ZERO, Vector2.ZERO])
+	arr[Mesh.ARRAY_INDEX] = PackedInt32Array([0, 1, 2, 2, 1, 3])
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	for fade in 2:
+		var mi := MeshInstance3D.new()
+		mi.mesh = mesh
+		mi.material_override = m
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if fade == 0 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if fade == 1:
+			mi.visibility_range_end = 4000.0
+			mi.visibility_range_end_margin = 30.0
+			mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+		host.add_child(mi)
+		mi.global_position = at + Vector3(float(fade) * 0.7, 0.2, 0.0)
+		out.append(mi)

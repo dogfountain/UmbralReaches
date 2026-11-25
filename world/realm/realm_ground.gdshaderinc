@@ -1,0 +1,691 @@
+// Realm ground (core/world/realm/realm_land.gd), the body of realm_ground.gdshader (High), realm_ground_medium.gdshader and
+// realm_ground_low.gdshader: each defines GROUND_TIER (0 Low, 1 Medium, 2 High; LightingQuality.TERRAIN_* rows) and includes this.
+// docs/world_aaa/terrain_surfaces.md is the design.
+//
+// INPUTS
+//   vertex COLOR  r meadow  g forest loam  b fen mud  a ash      UV  x heath  y crag      UV2  x ruin paving  y worn path
+//   (the weights' sum carries `damp`: realm_land.gd scales them by 1 - 0.4 * damp; the White Pans' salt is analytic, salt_rect)
+//   ground_map / ground_tint (core/world/realm/ground_map.gd, 4 m texels): shore and the water's level, chalk, bone; each
+//   region's colour identity and the town squares (cobbles)
+//   the `wetness` and `frost` globals (weather_life.gd); the rift's scorch map (rift/scorch.gd)
+//
+// THE LIBRARY (tools/terrain_library.py: CC0 photoscans from Poly Haven and ambientCG, graded to the night; two arrays)
+//   alb: rgb albedo, a height      nrm: rg tilt (+u, +v), b roughness, a AO
+//    0 turf        1 heath straw   2 moss litter   3 wet mud      4 ash        5 scree       6 flagstones   7 path earth
+//    8 cliff strata 9 moss         10 bracken      11 stony soil  12 pebbles   13 cobbles    14 chalk soil  15 salt crust
+//   16 bone grit   17 red clay     18 basalt       19 peat        20 moor turf 21 chalk rock
+//
+// HOW A PIXEL IS MADE
+//   1 Each of the 8 biome weights is shared out over its own 2-4 layers (base soil, grass or moss, gravel or litter, peat or
+//     clay), by patch noise (15 m and 6 m, warped: never confetti, never one texture over a plain), by damp (hollows go to
+//     moss, peat and mud), by slope (mid slopes take stony soil or scree before the cliff) and by the ground map (chalk on
+//     the downs, bone grit round the Ossuary, cobbles in the towns, pebbles and mud on the shore). The worn path is a layer
+//     too (packed earth, cobbles in a town), so its edge is height-blended, not a band.
+//   2 The K heaviest of the 22 layer weights are fetched (K 2 / 3 / 4 by tier) and HEIGHT-BLENDED: each layer's height map
+//     plus its weight, the highest wins within blend_depth (stones stand out of the mud, moss fills the gaps between them).
+//   3 Tiling break-up: each layer turned by its own angle, the sample point domain-warped by a slow 20 m noise (no straight
+//     repeat lines up across a field), a second, larger far tiling crossfaded in by distance, and macro value / hue noise.
+//   4 High only: parallax occlusion on the heaviest layer within pom_far metres (6 steps), so cobbles, flagstones, pebbles
+//     and scree stand up out of the ground near the camera.
+//   5 Steep ground (> ~35 deg) is triplanar rock: the crags' strata, the ash country's basalt, the downs' white chalk.
+//   6 Colour: the region's identity tint, the biome's own, broad jewel-tone patches (rust clay, peat, ochre, teal lichen,
+//     emerald moss, amethyst heather...), all as multipliers on dark values.
+//   7 Weather: wetness darkens the porous layers, glosses them, and stands puddles in hollows; the shore is always wet; frost
+//     rimes upward faces and the high grains first.
+
+uniform sampler2DArray alb : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2DArray nrm : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D ground_map : filter_linear, repeat_disable, hint_default_black;
+uniform sampler2D ground_tint : filter_linear, repeat_disable, hint_default_black;
+uniform vec4 map_rect = vec4(0.0);               // x0 z0 1/w 1/d (GroundMap.rect); z 0 = no map (headless, or before the build)
+uniform vec2 map_wl = vec2(-16.0, 40.0);         // the water level's encoding in ground_map.g: lo, span
+global uniform float frost;                      // a freezing night rimes the ground (weather_life.gd)
+global uniform float wetness;                    // the rain wets the ground (core/world/night_life/weather_life.gd)
+uniform float salt_scale = 0.2;
+uniform vec4 salt_rect = vec4(240.0, 151.5, 387.0, 343.5);     // x0 z0 x1 z1 = RealmLayout.PANS (GroundMap.bind sets it from the layout)
+uniform vec3 tint = vec3(0.86, 0.9, 1.0);        // cool night grading of the authored colours (0.8, 0.88 doubled the blue moon on every lit slope)
+uniform float saturation = 1.45;                 // jewel tones under the night grade (Luke, 24 Nov: "extremely vibrant but still dark fantasy")
+uniform float brightness = 0.68;                 // (Luke, 7 Nov: the ground twice as dark; 0.6 -> 0.68 when the sky's grazing sheen went, 25 Nov, so the land's mean stays)
+uniform float broad_normal = 0.22;               // metre-scale lumps so open ground never reads as a smooth dune
+uniform float normal_strength = 1.0;
+uniform float slope_lo = 0.70;                   // world normal.y: all rock below
+uniform float slope_hi = 0.83;                   // all ground above (cos 34 deg)
+uniform float cliff_scale = 0.11;
+uniform vec3 rim_color = vec3(0.45, 0.72, 1.0);
+uniform float rim_strength = 0.03;               // a glow at grazing angles that the moon and albedo do not touch (0.07 washed the far fields blue)
+uniform float blend_depth = 0.2;                 // height-blend softness
+uniform float water_y = -0.9;
+uniform int dbg_skip = -1;                       // zz/free_shots --var: drop a library layer (0..21)
+uniform int dbg_view = 0;                        // look-dev: 1 paints the heaviest layer in a false colour (emission)
+uniform float cavity = 0.4;                      // crevices (the layers' AO) darken the albedo itself
+uniform float patch_hue = 0.16;                  // moss-green and slate drifts
+uniform float patch_strength = 0.65;          // the jewel-tone ground patches (basis.md), as a share of their full hue
+uniform float region_tint = 0.8;                 // each region's colour identity (ground_tint)
+uniform float far_lo = 20.0;                     // metres: layer detail starts handing over to the far tiling
+uniform float far_hi = 32.0;                     // all far beyond this
+uniform float far_scale = 0.31;                  // far tiles are ~3x larger
+uniform float warp_m = 1.4;                      // metres the tiling is pushed about by a slow noise (no repeat lines up)
+uniform float pom_depth = 0.05;                  // High: parallax depth (m) of the heaviest layer's height map
+uniform float pom_far = 10.0;                    // High: no parallax past this (m)
+uniform float lamp_gain = 4.8;                   // a fire lights the dark ground (see light())
+uniform float lamp_untint = 0.75;                // how much of the cold grade is undone for positional lights
+// The Ashen Rift's scorch (core/world/realm/rift/scorch.gd sets these): a map over scorch_rect (x0 z0 x1 z1),
+// r pale ash drift, g cooled lava flow (0 at its margin .. 1 on its spine), b heat left in it, a burn.
+uniform sampler2D scorch_tex : filter_linear, repeat_disable, hint_default_black;
+uniform vec4 scorch_rect = vec4(0.0);
+uniform vec3 scorch_ash : source_color = vec3(0.4, 0.38, 0.355);
+uniform vec3 scorch_crust : source_color = vec3(0.04, 0.038, 0.045);
+uniform vec3 scorch_heat : source_color = vec3(1.0, 0.32, 0.07);
+uniform float scorch_heat_energy = 1.7;
+
+#if GROUND_TIER >= 2
+#define GROUND_K 4
+#elif GROUND_TIER == 1
+#define GROUND_K 3
+#else
+#define GROUND_K 2
+#endif
+#define NL 22
+// The weather's surface cover (snow, puddles and flood, ash, scorch, frost, dust, litter: core/weather/surface_cover.gdshaderinc,
+// docs/world_aaa/weather_world.md). It lives on the weather-world branch until that merges: a wrapper turns it on with
+// #define GROUND_COVER before including this file. With it, the cover owns wet ground, puddles and frost (the ground's own rain and
+// rime below stand down, so nothing darkens twice) and deep snow lifts the ground (High, cover_q.x).
+#ifdef GROUND_COVER
+#include "res://core/weather/surface_cover.gdshaderinc"
+#endif
+
+vec2 rot_c(vec2 p) { return vec2(0.8 * p.x - 0.6 * p.y, 0.6 * p.x + 0.8 * p.y); }
+
+varying vec3 wpos;
+varying vec3 wnrm;
+varying vec4 w_a;
+varying vec4 w_b;
+
+void vertex() {
+	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	wnrm = normalize(MODEL_NORMAL_MATRIX * NORMAL);
+	w_a = COLOR;
+	w_b = vec4(UV, UV2);
+#ifdef GROUND_COVER
+	float cv_lift = cover_lift(wpos, wnrm);          // deep snow lifts the ground (High; surface_cover.gdshaderinc)
+	VERTEX.y += cv_lift;
+	wpos.y += cv_lift;
+#endif
+}
+
+// sin-free hash (Hoskins)
+float hash21(vec2 p) {
+	vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+	p3 += dot(p3, p3.yzx + 33.33);
+	return fract((p3.x + p3.y) * p3.z);
+}
+float vnoise(vec2 p) {
+	vec2 i = floor(p), f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(hash21(i), hash21(i + vec2(1, 0)), f.x), mix(hash21(i + vec2(0, 1)), hash21(i + vec2(1, 1)), f.x), f.y);
+}
+// gradient of vnoise (same hashes, analytic derivative of the smoothstep blend)
+vec2 vnoise_grad(vec2 p) {
+	vec2 i = floor(p), f = fract(p);
+	vec2 u = f * f * (3.0 - 2.0 * f);
+	vec2 du = 6.0 * f * (1.0 - f);
+	float a = hash21(i), b = hash21(i + vec2(1, 0)), c = hash21(i + vec2(0, 1)), d = hash21(i + vec2(1, 1));
+	float k = a - b - c + d;
+	return du * vec2(b - a + k * u.y, c - a + k * u.x);
+}
+// -grad of the metre lumps (two octaves)
+vec2 lumps_slope(vec2 p) {
+	p += vec2(0.125);
+	vec2 g1 = vnoise_grad(p * 0.45) * (0.45 * 0.65);
+	vec2 g2 = vnoise_grad(rot_c(p) * 1.1) * (1.1 * 0.35);
+	g2 = vec2(0.8 * g2.x + 0.6 * g2.y, -0.6 * g2.x + 0.8 * g2.y);     // back through rot_c
+	return -(g1 + g2);
+}
+vec2 rot(vec2 p, float a) {
+	float c = cos(a), s = sin(a);
+	return vec2(c * p.x - s * p.y, s * p.x + c * p.y);
+}
+
+// a layer's tiles per metre (its real size is 1.8-2.4 m; a little larger reads calmer at the camera's height)
+float layer_scale(int i) {
+	const float SC[NL] = float[](0.42, 0.40, 0.40, 0.36, 0.40, 0.42, 0.50, 0.45, 0.12, 0.40, 0.42, 0.42, 0.55, 0.50, 0.36,
+		0.20, 0.50, 0.40, 0.14, 0.40, 0.40, 0.14);
+	return SC[i];
+}
+// each layer's albedo gain in the shader (the library is graded dark; the turf, moss and moor turf read too plain under the
+// moon beside the soils, the scree too cold)
+vec3 layer_gain(int i) {
+	const vec3 G[NL] = vec3[](vec3(1.3, 1.32, 1.2), vec3(1.05), vec3(1.15), vec3(1.0), vec3(1.0), vec3(1.12, 1.06, 0.96), vec3(1.0),
+		vec3(1.0), vec3(1.08, 1.02, 0.96), vec3(1.25, 1.3, 1.15), vec3(1.1), vec3(1.0), vec3(1.0), vec3(1.0), vec3(0.9), vec3(1.0),
+		vec3(1.0), vec3(1.1), vec3(1.0), vec3(1.0), vec3(1.22, 1.18, 1.0), vec3(0.9));
+	return G[i];
+}
+// each layer is turned by its own angle (i * 1.3 rad): cos, sin
+vec2 layer_cs(int i) {
+	float a = float(i) * 1.3;
+	return vec2(cos(a), sin(a));
+}
+
+void fragment() {
+	// each layer's mean nrm texel (flat tilt; b roughness, a AO): what the far field uses instead of a fetch (tools/terrain_library.py prints it)
+	const vec4 NRM_MEAN[NL] = vec4[](vec4(0.5, 0.5, 0.938, 0.800), vec4(0.5, 0.5, 0.758, 0.799), vec4(0.5, 0.5, 0.932, 0.800), vec4(0.5, 0.5, 0.853, 0.800), vec4(0.5, 0.5, 0.519, 0.800), vec4(0.5, 0.5, 0.769, 0.800), vec4(0.5, 0.5, 0.833, 0.806), vec4(0.5, 0.5, 0.649, 0.800), vec4(0.5, 0.5, 0.862, 0.845), vec4(0.5, 0.5, 0.463, 0.887), vec4(0.5, 0.5, 0.740, 0.800), vec4(0.5, 0.5, 0.900, 0.800), vec4(0.5, 0.5, 0.808, 0.799), vec4(0.5, 0.5, 0.578, 0.797), vec4(0.5, 0.5, 0.544, 0.800), vec4(0.5, 0.5, 0.700, 0.800), vec4(0.5, 0.5, 0.966, 0.800), vec4(0.5, 0.5, 0.737, 0.800), vec4(0.5, 0.5, 0.742, 0.806), vec4(0.5, 0.5, 0.923, 0.800), vec4(0.5, 0.5, 0.940, 0.800), vec4(0.5, 0.5, 0.634, 0.801));
+	vec2 p = wpos.xz;
+	float cdist = length(wpos - CAMERA_POSITION_WORLD);
+	float fk = smoothstep(far_lo, far_hi, cdist);
+	float fz = smoothstep(90.0, 150.0, cdist);
+	bool near_on = fk < 0.999;
+	bool far_on = fk > 0.001;
+
+	// ---- the place: ground map (warped so its 4 m texels never show)
+	vec2 wq = p + (vec2(vnoise(p * 0.027), vnoise(p * 0.027 + vec2(17.3, 9.1))) - 0.5) * 34.0;
+	vec4 gm = vec4(0.0);
+	vec4 gt = vec4(0.5, 0.5, 0.5, 0.0);
+	if (map_rect.z > 0.0) {
+		vec2 mw = p + (vec2(vnoise(p * 0.11), vnoise(p * 0.11 + vec2(5.2, 1.3))) - 0.5) * 6.0;
+		vec2 muv = (mw - map_rect.xy) * map_rect.zw;
+		gm = texture(ground_map, muv);
+		gt = texture(ground_tint, muv);
+	}
+	float water_lv = map_rect.z > 0.0 ? map_wl.x + gm.g * map_wl.y : water_y;
+	float above = wpos.y - water_lv;
+	// the shore: the band by the water and a metre or so above its level, always wet (no map: only the fen's wet line below)
+	float shore = gm.r * (1.0 - smoothstep(0.1, 1.3, above));
+	float chalk = gm.b;
+	float bone = gm.a;
+	float town = gt.a;
+
+	// ---- the biome weights (salt analytic)
+	vec2 sq = p;
+	sq += vec2(sin(sq.y * 0.09 + 1.3) + 0.6 * sin(sq.y * 0.21 + sq.x * 0.05), sin(sq.x * 0.08 + 0.4) + 0.6 * sin(sq.x * 0.19 - sq.y * 0.06)) * 4.4;
+	vec2 sd = max(max(salt_rect.xy - sq, vec2(0.0)), sq - salt_rect.zw);
+	float sdl = length(sd);
+	float sn = sdl < 14.0 ? vnoise(sq * 0.3) : 0.5;
+	float salt_t = clamp(1.0 - sdl / 11.0 + (sn - 0.5) * 0.5 * min(sdl / 4.0, 1.0), 0.0, 1.0);
+	float w_salt = salt_t * salt_t * (3.0 - 2.0 * salt_t);
+	w_salt *= smoothstep(0.7, 0.95, w_salt);        // (r38) no salt seams on Saltmarket's paving: the crust only in the pans
+	float w_rest = w_a.r + w_b.x + w_a.g + w_a.b + w_a.a + w_b.y + w_b.z;
+	float w_k = (1.0 - w_salt) / max(w_rest, 0.001);
+	// slot order: meadow, heath, loam, mud, ash, crag, ruin, salt
+	float w[8] = float[](w_a.r * w_k, w_b.x * w_k, w_a.g * w_k, w_a.b * w_k, w_a.a * w_k, w_b.y * w_k, w_b.z * w_k, w_salt);
+	float damp = clamp((1.0 - w_rest) * 2.5, 0.0, 1.0);
+	float steep = 1.0 - smoothstep(0.84, 0.95, wnrm.y);
+	float path = clamp(w_b.w, 0.0, 1.0);
+
+	// ---- patches that share each biome out over its layers (15 m and 6 m, warped; a 30 m one picks clay or soil)
+	float pA = smoothstep(0.32, 0.68, vnoise(rot(wq, 0.3) * 0.065));
+	float pB = smoothstep(0.38, 0.72, vnoise(rot(wq, 1.7) * 0.16) * 0.7 + vnoise(p * 0.5) * 0.3);
+	float pC = vnoise(rot(wq, 2.6) * 0.03);
+
+	// Every index below is a constant (no loop or ternary picks a slot): a dynamically indexed local array spills to stack
+	// memory on the GPU. The overlays (slopes, bone, shore, path) each take a share of all that is there, so the biome
+	// weights are scaled once by what the overlays leave (keep) and each overlay by what the later ones leave.
+	float o_st = steep * 0.55 * (1.0 - w[6]) * (1.0 - w[7]);                       // mid slopes (before the cliff at 34 deg)
+	float o_bo = bone * 0.3 * pA * (1.0 - w[7]) * (1.0 - w[6]);                    // bone grit round the Ossuary and the barrows
+	float o_sh = shore * 0.85 * (1.0 - w[6] * (1.0 - town));                        // the shore (not over a ruin's paving)
+	float o_pa = smoothstep(0.12, 0.62, path + (pC - 0.5) * 0.25) * (1.0 - w[7]);    // the worn path
+	float k_pa = 1.0 - o_pa;
+	float k_sh = k_pa * (1.0 - o_sh);
+	float k_bo = k_sh * (1.0 - o_bo);
+	float keep = k_bo * (1.0 - o_st);
+	float lw[NL];
+	for (int i = 0; i < NL; i++) { lw[i] = 0.0; }
+	vec4 W8a = vec4(w[0], w[1], w[2], w[3]) * keep;
+	vec4 W8b = vec4(w[4], w[5], w[6], w[7]) * keep;
+	float f1; float f2; float f3; float fs;
+	// meadow: turf; chalk on the downs; moss in hollows; stony soil or red clay in patches
+	f1 = chalk * (0.15 + 0.4 * pA); f2 = damp * 0.65 + pB * 0.12 + 0.12 * pA; f3 = pB * 0.42 * (1.0 - damp);
+	fs = f1 + f2 + f3; if (fs > 0.85) { float k = 0.85 / fs; f1 *= k; f2 *= k; f3 *= k; fs = 0.85; }
+	float clay = smoothstep(0.5, 0.62, pC);
+	lw[0] += W8a.x * (1.0 - fs); lw[14] += W8a.x * f1; lw[9] += W8a.x * f2; lw[17] += W8a.x * f3 * clay; lw[11] += W8a.x * f3 * (1.0 - clay);
+	// heath: straw and moor turf in patches, peat in hollows, chalk on the downs or scree elsewhere
+	float chk = smoothstep(0.2, 0.4, chalk);
+	f1 = 0.55 * pA + chalk * 0.2; f2 = damp * 0.6; f3 = mix(pB * 0.18, chalk * (0.2 + 0.45 * pB), chk);
+	fs = f1 + f2 + f3; if (fs > 0.85) { float k = 0.85 / fs; f1 *= k; f2 *= k; f3 *= k; fs = 0.85; }
+	lw[1] += W8a.y * (1.0 - fs); lw[20] += W8a.y * f1; lw[19] += W8a.y * f2; lw[14] += W8a.y * f3 * chk; lw[5] += W8a.y * f3 * (1.0 - chk);
+	// old forest: moss litter, rust bracken in patches, moss in the damp, stony soil
+	f1 = 0.6 * pA; f2 = damp * 0.55 + pB * 0.12; f3 = 0.25 * pB * (1.0 - pA);
+	fs = f1 + f2 + f3; if (fs > 0.85) { float k = 0.85 / fs; f1 *= k; f2 *= k; f3 *= k; fs = 0.85; }
+	lw[2] += W8a.z * (1.0 - fs); lw[10] += W8a.z * f1; lw[9] += W8a.z * f2; lw[11] += W8a.z * f3;
+	// fen: wet mud, peat, moss on the hummocks, moor turf where it dries
+	f1 = 0.5 * pA; f2 = 0.35 * pB * (1.0 - damp); f3 = 0.4 * (1.0 - damp) * smoothstep(0.45, 0.7, pC);
+	fs = f1 + f2 + f3; if (fs > 0.85) { float k = 0.85 / fs; f1 *= k; f2 *= k; f3 *= k; fs = 0.85; }
+	lw[3] += W8a.w * (1.0 - fs); lw[19] += W8a.w * f1; lw[9] += W8a.w * f2; lw[20] += W8a.w * f3;
+	// ash country: ash, basalt breaking through, scree, burnt soil
+	f1 = 0.4 * pA; f2 = 0.25 * pB; f3 = 0.2 * smoothstep(0.5, 0.7, pC);
+	fs = f1 + f2 + f3;
+	lw[4] += W8b.x * (1.0 - fs); lw[18] += W8b.x * f1; lw[5] += W8b.x * f2; lw[11] += W8b.x * f3;
+	// crag: scree, moor turf in pockets, moss in the damp, bare bedrock slabs (chalk rock on the downs)
+	f1 = 0.5 * pA; f2 = damp * 0.5 + 0.12 * pB; f3 = 0.4 * smoothstep(0.5, 0.72, pC);
+	fs = f1 + f2 + f3; if (fs > 0.85) { float k = 0.85 / fs; f1 *= k; f2 *= k; f3 *= k; fs = 0.85; }
+	lw[5] += W8b.y * (1.0 - fs); lw[20] += W8b.y * f1; lw[9] += W8b.y * f2; lw[21] += W8b.y * f3 * chk; lw[8] += W8b.y * f3 * (1.0 - chk);
+	// paving: a ruin's flagstones, a town's cobbles; bone grit and moss in the ruins
+	f1 = town; f2 = bone * 0.3 * pB; f3 = (damp * 0.35 + 0.18 * pA) * (1.0 - town);
+	fs = f1 + f2 + f3; if (fs > 0.85) { float k = 0.85 / fs; f1 *= k; f2 *= k; f3 *= k; fs = 0.85; }
+	lw[6] += W8b.z * (1.0 - fs); lw[13] += W8b.z * f1; lw[16] += W8b.z * f2; lw[9] += W8b.z * f3;
+	// the White Pans' crust
+	lw[15] += W8b.w;
+	// overlays: stony soil in the woods, chalk on the downs, scree elsewhere on the slopes; bone grit; pebbles and mud on the
+	// shore; packed stony earth on the path (cobbles where a road runs through a town)
+	float a_st = o_st * k_bo;
+	lw[14] += a_st * chalk;
+	lw[11] += a_st * w[2] * (1.0 - chalk);
+	lw[5] += a_st * (1.0 - w[2]) * (1.0 - chalk);
+	lw[16] += o_bo * k_sh;
+	float pe = smoothstep(0.35, 0.65, pB * 0.6 + (1.0 - smoothstep(-0.2, 0.6, above)) * 0.5);
+	lw[12] += o_sh * k_pa * pe;
+	lw[3] += o_sh * k_pa * (1.0 - pe);
+	lw[7] += o_pa * (1.0 - town);
+	lw[13] += o_pa * town;
+	for (int i = 0; i < NL; i++) {
+		if (i == dbg_skip) { lw[i] = 0.0; }
+	}
+
+	// ---- the K heaviest layers (a bit mask of those taken: no write back into lw by a picked index)
+	int sel[GROUND_K];
+	float sw[GROUND_K];
+	float swt = 0.0;
+	int used = 0;
+	for (int k = 0; k < GROUND_K; k++) {
+		int bi = 0;
+		float bw = -1.0;
+		for (int i = 0; i < NL; i++) {
+			if (lw[i] > bw && (used & (1 << i)) == 0) { bw = lw[i]; bi = i; }
+		}
+		used |= 1 << bi;
+		sel[k] = bi;
+		sw[k] = max(bw, 0.0);
+		swt += sw[k];
+	}
+	for (int k = 0; k < GROUND_K; k++) { sw[k] /= max(swt, 0.0001); }
+
+	// the tiling's slow warp (shared by every layer: metres)
+	vec2 warp = (vec2(vnoise(p * 0.045 + vec2(3.1, 7.7)), vnoise(p * 0.045 + vec2(31.7, 2.3))) - 0.5) * warp_m * 2.0;
+	vec2 pq = p + warp;
+	// the sample point's screen derivatives, taken once in uniform flow: every layer fetch below is a textureGrad with these
+	// turned and scaled (a texture() inside the per-layer branches would take its derivatives in non-uniform flow)
+	vec2 dpx = dFdx(pq);
+	vec2 dpy = dFdy(pq);
+
+#if GROUND_TIER >= 2
+	// ---- parallax occlusion (High): march the heaviest layer's height along the view ray, offset every layer by the hit
+	float pom_k = (1.0 - smoothstep(pom_far * 0.55, pom_far, cdist)) * smoothstep(0.86, 0.95, wnrm.y);
+	if (pom_k > 0.01) {
+		int L0 = sel[0];
+		vec2 cs0 = layer_cs(L0);
+		float sc0 = L0 == 15 ? salt_scale : layer_scale(L0);
+		vec3 V = normalize(CAMERA_POSITION_WORLD - wpos);
+		vec2 dir = -V.xz / max(V.y, 0.3) * pom_depth * pom_k;           // metres the ray slides over the full depth
+		vec2 uv0 = vec2(cs0.x * pq.x - cs0.y * pq.y, cs0.y * pq.x + cs0.x * pq.y) * sc0;
+		vec2 ddir = vec2(cs0.x * dir.x - cs0.y * dir.y, cs0.y * dir.x + cs0.x * dir.y) * sc0;
+		vec2 gx = vec2(cs0.x * dpx.x - cs0.y * dpx.y, cs0.y * dpx.x + cs0.x * dpx.y) * sc0;
+		vec2 gy = vec2(cs0.x * dpy.x - cs0.y * dpy.y, cs0.y * dpy.x + cs0.x * dpy.y) * sc0;
+		const int STEPS = 6;
+		float dz = 1.0 / float(STEPS);
+		float ray = 0.0;
+		float hprev = 1.0 - textureGrad(alb, vec3(uv0, float(L0)), gx, gy).a;
+		float rprev = 0.0;
+		float t = 0.0;
+		for (int i = 1; i <= STEPS; i++) {
+			ray = float(i) * dz;
+			float hd = 1.0 - textureGrad(alb, vec3(uv0 + ddir * ray, float(L0)), gx, gy).a;
+			if (ray >= hd) {
+				// between the last two steps: where the ray crossed the surface
+				float a0 = hprev - rprev;
+				float a1 = ray - hd;
+				t = mix(rprev, ray, a0 / max(a0 + a1, 0.0001));
+				break;
+			}
+			hprev = hd;
+			rprev = ray;
+			t = ray;
+		}
+		pq += dir * t;
+	}
+#endif
+
+	// ---- fetch and height-blend
+	vec4 a_k[GROUND_K];
+	vec4 n_k[GROUND_K];
+	float s_k[GROUND_K];
+	float smax = -10.0;
+	for (int k = 0; k < GROUND_K; k++) {
+		int L = sel[k];
+		s_k[k] = -10.0;
+		if (sw[k] < 0.01 && k > 0) { a_k[k] = vec4(0.0); n_k[k] = vec4(0.5); continue; }
+		vec2 cs = layer_cs(L);
+		float lsc = L == 15 ? salt_scale : layer_scale(L);
+		vec2 uv = vec2(cs.x * pq.x - cs.y * pq.y, cs.y * pq.x + cs.x * pq.y) * lsc;
+		vec2 ux = vec2(cs.x * dpx.x - cs.y * dpx.y, cs.y * dpx.x + cs.x * dpx.y) * lsc;
+		vec2 uy = vec2(cs.x * dpy.x - cs.y * dpy.y, cs.y * dpy.x + cs.x * dpy.y) * lsc;
+		bool paving = L == 6 || L == 13;
+		vec4 a;
+		vec4 n;
+		if (!far_on) {
+			a = textureGrad(alb, vec3(uv, float(L)), ux, uy);
+			n = textureGrad(nrm, vec3(uv, float(L)), ux, uy);
+		} else {
+			// far: the same layer at far_scale, turned (a paving keeps its own courses: a second grid would draw two sets of joints)
+			float fs_ = paving ? 1.0 : far_scale;
+			vec2 fuv = paving ? uv : vec2(0.62 * uv.x - 0.78 * uv.y, 0.78 * uv.x + 0.62 * uv.y) * far_scale;
+			a = textureGrad(alb, vec3(fuv, float(L)), ux * fs_, uy * fs_);
+			n = NRM_MEAN[L];
+#if GROUND_TIER >= 1
+			if (k == 0) {
+				// the heaviest layer keeps its relief far off (its normal map at the far tiling): without it every slope past 32 m
+				// was a smooth plastic plane under the moon. The far tiling's own turn is taken back here, the layer's below
+				vec4 fn = textureGrad(nrm, vec3(fuv, float(L)), ux * fs_, uy * fs_);
+				vec2 ft = fn.rg * 2.0 - 1.0;
+				ft = paving ? ft : vec2(0.62 * ft.x + 0.78 * ft.y, -0.78 * ft.x + 0.62 * ft.y);
+				// at 0.85 the far tiling's large stones and salt plates turned whole fields into quilted 5 m cells under a low moon;
+				// a light relief that fades out with distance, the layer's mean roughness and AO kept
+				n = vec4(ft * (0.35 * (1.0 - fz)) * 0.5 + 0.5, NRM_MEAN[L].b, NRM_MEAN[L].a);
+			}
+#endif
+			if (near_on) {
+				a = mix(textureGrad(alb, vec3(uv, float(L)), ux, uy), a, fk);
+				n = mix(textureGrad(nrm, vec3(uv, float(L)), ux, uy), n, fk);
+			}
+		}
+		// the tilt back from the layer's turn into world x, z
+		vec2 t = n.rg * 2.0 - 1.0;
+		n.rg = vec2(t.x * cs.x + t.y * cs.y, -t.x * cs.y + t.y * cs.x) * 0.5 + 0.5;
+		a.rgb *= layer_gain(L);
+		a_k[k] = a;
+		n_k[k] = n;
+		// a paving's joints sit low in its height map: a pale neighbour won them and traced every joint white, so they take the slab's height
+		s_k[k] = (paving ? max(a.a, 0.55) : a.a) * 0.6 + sw[k] * 1.4;
+		smax = max(smax, s_k[k]);
+	}
+	vec3 col = vec3(0.0);
+	vec2 tilt = vec2(0.0);
+	float rough = 0.0;
+	float ao = 0.0;
+	float hgt = 0.0;
+	float tot = 0.0;
+	for (int k = 0; k < GROUND_K; k++) {
+		float b = max(s_k[k] - (smax - blend_depth), 0.0);
+		col += a_k[k].rgb * b;
+		tilt += (n_k[k].rg * 2.0 - 1.0) * b;
+		rough += n_k[k].b * b;
+		ao += n_k[k].a * b;
+		hgt += a_k[k].a * b;
+		tot += b;
+	}
+	if (tot > 0.0) {
+		col /= tot; tilt /= tot; rough /= tot; ao /= tot; hgt /= tot;
+	} else {
+		col = vec3(0.04); rough = 0.9; ao = 1.0; hgt = 0.5;
+	}
+	// mortar: where a paving is one of the layers, its dark joints stay dark (a pale neighbour filled them as the paving thinned)
+	for (int k = 0; k < GROUND_K; k++) {
+		if ((sel[k] == 6 || sel[k] == 13) && s_k[k] > -9.0) {
+			float joint = 1.0 - smoothstep(0.1, 0.25, a_k[k].a);
+			float jk = joint * smoothstep(0.12, 0.55, sw[k]);
+			col = mix(col, a_k[k].rgb * 0.7, jk);
+			tilt = mix(tilt, n_k[k].rg * 2.0 - 1.0, jk);
+			rough = mix(rough, n_k[k].b, jk);
+			ao = mix(ao, n_k[k].a * 0.8, jk);
+		}
+	}
+
+	// ---- the rift's scorch: charred turf, roped black basalt where the lava ran over the lip, pale ash in the lee
+	float scorch_glow = 0.0;
+	vec2 sc_sz = max(scorch_rect.zw - scorch_rect.xy, vec2(0.001));
+	vec2 sct = (p - scorch_rect.xy) / sc_sz;
+	if (scorch_rect.z > scorch_rect.x && sct.x > 0.0 && sct.y > 0.0 && sct.x < 1.0 && sct.y < 1.0) {
+		vec4 sc = texture(scorch_tex, sct);
+		float lumb = dot(col, vec3(0.299, 0.587, 0.114));
+		col = mix(col, vec3(lumb) * vec3(1.08, 0.9, 0.66), smoothstep(0.02, 0.4, sc.a) * 0.55);
+		col = mix(col, vec3(lumb) * vec3(0.5, 0.44, 0.4), smoothstep(0.45, 0.85, sc.a) * 0.8);
+		float gn = sc.g + (vnoise(p * 0.9) - 0.5) * 0.07;
+		float fl = smoothstep(0.03, 0.1, gn);
+		if (fl > 0.001) {
+			float near_k = (1.0 - smoothstep(12.0, 30.0, cdist)) * smoothstep(0.45, 0.75, vnoise(rot(p, 0.4) * 0.22));
+			float ph = gn * 90.0 + vnoise(p * 0.55) * 7.0 + vnoise(p * 1.7) * 1.5;
+			float rope = sin(ph) * near_k;
+			float gx = texture(scorch_tex, sct + vec2(0.4, 0.0) / sc_sz).g - sc.g;
+			float gz = texture(scorch_tex, sct + vec2(0.0, 0.4) / sc_sz).g - sc.g;
+			vec2 rope_t = -vec2(gx, gz) * cos(ph) * 90.0 * 0.025 * near_k;
+			vec2 tum = -vnoise_grad(rot(p, 1.9) * 0.32) * 0.32 * 1.8 - vnoise_grad(rot(p, 0.8) * 0.9) * 0.9 * 0.35;
+			float crk = abs(vnoise(rot(p, 0.7) * 2.1) * 0.75 + vnoise(rot(p, 2.2) * 5.3) * 0.25 - 0.5);
+			float seam = 1.0 - smoothstep(0.0, 0.018 + fwidth(crk) * 1.2, crk);
+			vec3 crust = scorch_crust * (0.85 + 0.3 * (rope * 0.5 + 0.5)) * (0.8 + 0.4 * vnoise(p * 3.1));
+			crust *= 1.0 - seam * 0.6;
+			col = mix(col, crust, fl);
+			tilt = mix(tilt, rope_t + tum + tilt * 0.25, fl);
+			rough = mix(rough, mix(0.74, 0.92, rope * 0.5 + 0.5), fl);
+			ao = mix(ao, mix(0.8, 1.0, rope * 0.5 + 0.5), fl);
+			float pulse = 0.7 + 0.3 * sin(TIME * 0.7 + p.x * 0.31 + p.y * 0.23);
+			seam *= smoothstep(0.3, 0.7, vnoise(rot(p, 1.4) * 0.35) + sc.b * 0.35);
+			scorch_glow = seam * fl * smoothstep(0.05, 0.6, sc.b) * pulse * smoothstep(0.86, 0.96, wnrm.y);
+		}
+		float ad = smoothstep(0.42, 0.82, sc.r + (vnoise(rot(p, 2.3) * 0.6) - 0.5) * 0.45 + (0.82 - ao) * 0.35);
+		col = mix(col, scorch_ash * (0.8 + 0.35 * vnoise(p * 1.7)), ad);
+		tilt *= 1.0 - ad * 0.7;
+		rough = mix(rough, 0.97, ad);
+		ao = mix(ao, 0.96, ad * 0.6);
+	}
+
+	// ---- colour: the biome's own, the region's identity, broad value / hue, jewel-tone patches
+	float pathv = smoothstep(0.12, 0.62, path);
+	// (25 Nov: the heath, ash and crag tints lost their blue: under a blue moon they turned every lit slope violet)
+	const vec3 BIOME_TINT[8] = vec3[](vec3(0.92, 1.08, 0.86), vec3(1.1, 0.95, 1.02), vec3(1.12, 0.94, 0.8), vec3(0.88, 0.98, 1.0),
+		vec3(1.02, 0.97, 0.98), vec3(1.08, 1.0, 0.92), vec3(1.0), vec3(1.0));
+	vec3 btint = vec3(0.0);
+	for (int i = 0; i < 8; i++) { btint += BIOME_TINT[i] * w[i]; }
+	col *= mix(vec3(1.0), btint, 1.0 - pathv);
+	col *= mix(vec3(1.0), gt.rgb * 2.0, region_tint);
+	float macro = vnoise(rot(p, 0.6) * 0.021) * 0.7 + vnoise(rot(p, 2.2) * 0.09) * 0.3;
+	float macro2 = vnoise(rot(p, 2.1) * 0.0063);
+	col *= mix(0.68, 1.3, macro) * mix(0.84, 1.14, macro2);
+	{
+		const vec3 PATCH[8] = vec3[](vec3(1.6, 0.68, 0.46),    // rust-red clay, iron-stained earth
+			vec3(0.7, 0.58, 0.62),                              // dark peat (its blue-violet read as moonlit plastic on slopes)
+			vec3(1.55, 1.18, 0.4),                              // amber and ochre dry grass
+			vec3(0.62, 1.28, 1.2),                              // teal lichen on stony ground
+			vec3(0.5, 1.4, 0.72),                               // deep emerald moss
+			vec3(1.25, 0.72, 1.2),                              // heather mats, wine-violet (the amethyst went blue under the moon)
+			vec3(1.35, 0.8, 0.5),                               // burnt-umber bracken litter
+			vec3(0.9, 1.0, 1.1));                               // cold slate-grey scar
+		float big = vnoise(rot(wq, 0.5) * 0.014) * 0.6 + vnoise(rot(wq, 1.9) * 0.033) * 0.4;
+		float med = vnoise(rot(wq, 2.4) * 0.07);
+		float sel_p = clamp((mix(big, med, 0.35) - 0.5) * 2.7 + 0.5, 0.0, 0.999) * 7.0;
+		int i0 = int(floor(sel_p));
+		vec3 pc = mix(PATCH[i0], PATCH[min(i0 + 1, 7)], smoothstep(0.3, 0.7, fract(sel_p)));
+		pc = mix(pc, mix(PATCH[1], PATCH[4], med), clamp(damp * 0.8, 0.0, 0.8));
+		float rocky = clamp(steep * 0.8 + smoothstep(6.0, 22.0, wpos.y) * 0.45, 0.0, 1.0);
+		pc = mix(pc, mix(vec3(1.25, 1.2, 1.15), PATCH[0], med), rocky * 0.5);
+		pc = mix(pc, PATCH[7], w[4] * 0.7);
+		float gate = (0.5 + 0.5 * smoothstep(0.3, 0.7, vnoise(rot(wq, 1.2) * 0.05))) * (1.0 - pathv) * (1.0 - w[6] * 0.85) * (1.0 - w[7]) * (1.0 - shore * 0.7);
+		col *= mix(vec3(1.0), pc, patch_strength * gate);
+		// small flower meadows: a hue over the patch, flecks of it near
+		float mead = smoothstep(0.74, 0.8, vnoise(rot(wq, 0.8) * 0.06)) * (1.0 - steep) * gate * (1.0 - damp * 0.6) * (w[0] + w[1]);
+		vec3 fcol = hash21(floor(wq * 0.02)) < 0.34 ? vec3(1.7, 1.7, 1.9) : (hash21(floor(wq * 0.02) + 3.0) < 0.5 ? vec3(1.9, 1.6, 0.3) : vec3(1.5, 0.7, 1.9));
+		col *= mix(vec3(1.0), mix(vec3(1.0), fcol, 0.3), mead);
+		if (fz < 0.5) {
+			float fleck = step(0.86, vnoise(p * 6.5)) * mead * (1.0 - fk);
+			col = mix(col, fcol * 0.07, fleck * 0.75);
+		}
+	}
+	// a mid-scale drift: moss-green and cold slate
+	float drift = fz > 0.95 ? 0.0 : vnoise(rot(p, 1.1) * 0.045) - vnoise(rot(p, 2.7) * 0.11) * 0.5;
+	col = mix(col, col * (drift > 0.12 ? vec3(0.78, 1.12, 0.86) : vec3(0.9, 0.97, 1.1)), smoothstep(0.08, 0.32, abs(drift)) * patch_hue * 2.5 * (1.0 - pathv * 0.6));
+
+	// ---- ground normal: the layers' tilt and broad metre lumps
+	if (near_on) {
+		tilt += lumps_slope(p) * broad_normal * (1.0 - pathv * 0.7) * (1.0 - fk);
+	}
+	// swells of a few metres at every distance (the far field has no layer normals: banks and slopes read as smooth blobs without)
+	tilt += lumps_slope(p * 0.2) * (0.2 * 1.8) * (1.0 - pathv * 0.6) * (1.0 - w[6] * 0.8);
+	// and broad undulations of ~15 m: a 2 m grid's flat triangles never read as planes under a low moon
+	tilt += lumps_slope(rot(p, 0.7) * 0.07) * (0.07 * 1.4) * (1.0 - w[6] * 0.8) * (1.0 - w[7] * 0.8);
+	vec3 gn = normalize(wnrm + vec3(tilt.x, 0.0, tilt.y) * normal_strength);
+
+	// ---- steep ground: triplanar rock (the crags' strata, basalt in the ash country, chalk on the downs)
+	float flat_k = smoothstep(slope_lo, slope_hi, wnrm.y + (macro - 0.5) * 0.08);
+	vec3 n_ws = gn;
+	if (flat_k < 0.999) {
+		float rn_ = vnoise(p * 0.08) - 0.5;
+		int CL = chalk + rn_ * 0.3 > 0.45 ? 21 : (w[4] + rn_ * 0.3 > 0.5 ? 18 : 8);
+		float csc = CL == 8 ? cliff_scale : 0.14;
+		vec3 bw = pow(abs(wnrm), vec3(4.0));
+		if (fz > 0.5) {
+			bw = step(bw.yzx, bw) * step(bw.zxy, bw);
+		}
+		bw /= (bw.x + bw.y + bw.z);
+		vec3 rc = vec3(0.0);
+		vec3 rn = vec3(0.0);
+		float rr = 0.0;
+		float ra = 0.0;
+		if (bw.x > 0.01) {
+			vec4 c = texture(alb, vec3(wpos.zy * csc, float(CL)));
+			vec4 n = near_on ? mix(texture(nrm, vec3(wpos.zy * csc, float(CL))), NRM_MEAN[CL], fk) : NRM_MEAN[CL];
+			vec2 t = n.rg * 2.0 - 1.0;
+			rc += c.rgb * bw.x; rn += vec3(0.0, t.y, t.x) * bw.x; rr += n.b * bw.x; ra += n.a * bw.x;
+		}
+		if (bw.y > 0.01) {
+			vec4 c = texture(alb, vec3(wpos.xz * csc, float(CL)));
+			vec4 n = near_on ? mix(texture(nrm, vec3(wpos.xz * csc, float(CL))), NRM_MEAN[CL], fk) : NRM_MEAN[CL];
+			vec2 t = n.rg * 2.0 - 1.0;
+			rc += c.rgb * bw.y; rn += vec3(t.x, 0.0, t.y) * bw.y; rr += n.b * bw.y; ra += n.a * bw.y;
+		}
+		if (bw.z > 0.01) {
+			vec4 c = texture(alb, vec3(wpos.xy * csc, float(CL)));
+			vec4 n = near_on ? mix(texture(nrm, vec3(wpos.xy * csc, float(CL))), NRM_MEAN[CL], fk) : NRM_MEAN[CL];
+			vec2 t = n.rg * 2.0 - 1.0;
+			rc += c.rgb * bw.z; rn += vec3(t.x, t.y, 0.0) * bw.z; rr += n.b * bw.z; ra += n.a * bw.z;
+		}
+		vec3 rock_n = normalize(wnrm + rn * normal_strength * 1.1);
+		rc *= mix(vec3(1.0), gt.rgb * 2.0, region_tint);
+		rc *= mix(0.82, 1.15, macro);
+		if (fz > 0.5) {
+			// the far walls (the Crowns at 400 m): pale ledges and dark crevice streaks keyed to height
+			float ledge = sin(wpos.y * 0.45 + vnoise(wpos.xz * 0.03) * 6.0);
+			rc *= mix(0.8, 1.18, smoothstep(-0.3, 0.7, ledge));
+		}
+		col = mix(rc, col, flat_k);
+		n_ws = normalize(mix(rock_n, gn, flat_k));
+		rough = mix(rr, rough, flat_k);
+		ao = mix(ra, ao, flat_k);
+		hgt = mix(0.5, hgt, flat_k);
+	}
+
+	// ---- water, rain and frost
+	// the shore and the ground just over the water line: wet, dark, glossy (always, rain or not)
+	float wet = max(shore, w[3] * (1.0 - smoothstep(water_lv + 0.05, water_lv + 0.55, wpos.y)));
+	col *= 1.0 - wet * 0.42;
+	rough = mix(rough, 0.2, wet * 0.75);
+	// damp ground (hollows, low ground): darker, slicker soil
+	col *= 1.0 - damp * 0.22 * flat_k;
+	rough = mix(rough, 0.36, damp * 0.4 * flat_k);
+	rough *= mix(0.9, 1.06, macro2);
+	// rain: the porous ground darkens (the low grains most), glosses, and puddles stand in hollows and ruts
+#ifdef GROUND_COVER
+	if (false) {                                    // (the cover's wet ground and puddles: below)
+#else
+	if (wetness > 0.01) {
+#endif
+		float soak = wetness * (0.65 + 0.35 * (1.0 - hgt));
+		col *= 1.0 - soak * 0.32;
+		rough = mix(rough, 0.24, soak * 0.8 * flat_k);
+		float pud = wetness * smoothstep(0.4, 0.62, damp * 0.6 + (1.0 - hgt) * 0.45 + (vnoise(p * 0.35) - 0.5) * 0.5 + pathv * 0.2 + shore * 0.3);
+		pud *= flat_k * (1.0 - w[7]);
+		col *= 1.0 - pud * 0.5;
+		rough = mix(rough, 0.05, pud);
+		n_ws = normalize(mix(n_ws, wnrm, pud));
+	}
+	// frost: rime on the upward faces and the high grains first, paler and harder
+#ifdef GROUND_COVER
+	if (false) {                                    // (the cover's frost and ice: below)
+#else
+	if (frost > 0.01) {
+#endif
+		float rime = frost * smoothstep(0.45, 0.95, n_ws.y * 0.6 + hgt * 0.5) * (1.0 - wet) ;
+		col = mix(col, vec3(0.34, 0.4, 0.5), rime * 0.55);
+		rough = mix(rough, 0.42, rime * 0.6);
+	}
+
+	// crevices and pebble gaps (the layers' baked AO) darken the albedo: dark seams, lit tops
+	col *= mix(1.0 - cavity, 1.0 + cavity * 0.25, ao);
+	float lum = dot(col, vec3(0.299, 0.587, 0.114));
+	col = mix(vec3(lum), col, saturation);
+	ALBEDO = col * tint * brightness;
+	NORMAL = normalize((VIEW_MATRIX * vec4(n_ws, 0.0)).xyz);
+	ROUGHNESS = clamp(rough, 0.04, 1.0);
+	// dry soil reflects little of the sky: at the default 0.5 every field past 15 m caught the blue-violet sky at its grazing angle
+	// and the whole land went one pale blue-grey; wet ground and puddles keep the full sheen
+	float wet_all = max(wet, wetness * flat_k);
+	SPECULAR = mix(0.18, 0.5, clamp(wet_all + (1.0 - rough) * 0.6, 0.0, 1.0));
+	AO = mix(1.0, ao, 0.85);
+	AO_LIGHT_AFFECT = 0.35;
+	float fres = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.6);
+	// the grazing rim takes the ground's own hue (a cold-blue rim over every field flattened it the same way)
+	vec3 hue = col / max(max(col.r, max(col.g, col.b)), 0.0001);
+	EMISSION = mix(rim_color, hue * vec3(0.8, 0.9, 1.0), 0.6) * rim_strength * fres * (0.4 + 0.6 * flat_k);
+	EMISSION += scorch_heat * scorch_glow * scorch_heat_energy * (1.0 - pathv);
+#ifdef GROUND_COVER
+	// ---- the weather's cover, laid in the ground's own colours and then graded as the ground is ----
+	if (cover_any()) {
+		vec3 cv_g = tint * brightness;
+		vec3 cv_a = ALBEDO / cv_g;
+		vec3 cv_0 = cv_a;
+		float cv_r = ROUGHNESS;
+		float cv_m = 0.0;
+		vec3 cv_e = EMISSION;
+		vec3 cv_n = n_ws;
+		// cue: hollows (damp), crevices (the layers' AO) and the low grains of the height blend take the water and the drifts first
+		float cv_cue = max(damp, max((1.0 - ao) * 0.6, (1.0 - hgt) * 0.5 * flat_k));
+		// porous: soil soaks dark, paving and rock less
+		float cv_por = mix(1.0, 0.6, clamp(w[6] + (1.0 - flat_k), 0.0, 1.0));
+		cover_surface(cover_at(wpos), wpos, wnrm, cv_cue, cv_por, flat_k, cv_a, cv_r, cv_m, cv_e, cv_n);
+		AO = mix(AO, 1.0, clamp(length(cv_a - cv_0) * 2.5, 0.0, 1.0));     // what lies over the ground fills its crevices
+		ALBEDO = cv_a * cv_g;
+		ROUGHNESS = clamp(cv_r, 0.02, 1.0);
+		EMISSION = cv_e;
+		NORMAL = normalize((VIEW_MATRIX * vec4(cv_n, 0.0)).xyz);
+		SPECULAR = mix(SPECULAR, 0.5, clamp((ROUGHNESS < 0.3 ? 1.0 : 0.0), 0.0, 1.0));
+	}
+#endif
+	if (dbg_view == 1) {
+		float hk = float(sel[0]);
+		EMISSION = vec3(hash21(vec2(hk, 1.0)), hash21(vec2(hk, 7.0)), hash21(vec2(hk, 13.0))) * 0.25;
+	}
+	// frost: a glitter of ice crystals on the flat ground (a hashed cell lights up; each cell wakes and sleeps with the moving eye)
+	if (frost > 0.01) {
+		vec2 fc = floor(wpos.xz * 38.0);
+		float fh = hash21(fc);
+		float glint_k = step(0.982, fh) * (0.5 + 0.5 * sin(TIME * 1.7 + fh * 40.0 + dot(VIEW, vec3(5.0))));
+		EMISSION += vec3(0.5, 0.66, 0.95) * glint_k * frost * 0.35 * flat_k * (1.0 - pathv);
+	}
+}
+
+// The engine's Burley diffuse with a gain on positional lights, and a plain GGX highlight (the ground is rough:
+// this is the wet fen and the wet flagstones catching a flame).
+void light() {
+	float NdotL = clamp(dot(NORMAL, LIGHT), 0.0, 1.0);
+	float NdotV = clamp(dot(NORMAL, VIEW), 0.0001, 1.0);
+	vec3 H = normalize(VIEW + LIGHT);
+	float LdotH = clamp(dot(LIGHT, H), 0.0, 1.0);
+	float fd90 = 0.5 + 2.0 * LdotH * LdotH * ROUGHNESS;
+	float fl = 1.0 + (fd90 - 1.0) * pow(1.0 - NdotL, 5.0);
+	float fv = 1.0 + (fd90 - 1.0) * pow(1.0 - NdotV, 5.0);
+	vec3 lc = LIGHT_COLOR;
+	if (!LIGHT_IS_DIRECTIONAL) {
+		lc *= lamp_gain * mix(vec3(1.0), vec3(1.0) / tint, lamp_untint);
+	}
+	DIFFUSE_LIGHT += lc * ATTENUATION * NdotL * fl * fv / PI;
+	float a = max(ROUGHNESS * ROUGHNESS, 0.04);
+	float NdotH = clamp(dot(NORMAL, H), 0.0, 1.0);
+	float dd = NdotH * NdotH * (a * a - 1.0) + 1.0;
+	// dry soil keeps a fifth of the lobe: the ground's albedo is so dark that a full 0.04 highlight outshone its diffuse on every
+	// moon-facing slope and read as blue plastic; wet ground (low roughness) keeps it all
+	float dry_k = mix(0.2, 1.0, 1.0 - smoothstep(0.25, 0.5, ROUGHNESS));
+	SPECULAR_LIGHT += LIGHT_COLOR * ATTENUATION * NdotL * (a * a / (PI * dd * dd)) * 0.04 * SPECULAR_AMOUNT * dry_k;
+	// wet ground after rain catches the moon (and the fires) in a broad sheen that grows with `wetness`
+	if (wetness > 0.02) {
+		float aw = 0.14;
+		float dw = NdotH * NdotH * (aw * aw - 1.0) + 1.0;
+		float sheen = aw * aw / (PI * dw * dw) * 0.028 * wetness;
+		SPECULAR_LIGHT += LIGHT_COLOR * ATTENUATION * NdotL * sheen * SPECULAR_AMOUNT * (LIGHT_IS_DIRECTIONAL ? 1.0 : 0.6);
+	}
+}
