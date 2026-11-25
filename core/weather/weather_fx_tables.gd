@@ -53,7 +53,7 @@ const AIR := {
 	"rock_dust": {"mode": 1, "pcol": Color(0.6, 0.52, 0.42, 0.55), "fall": 0.8, "slen": 0.03, "rad": 0.003, "cw0": 0.014, "ch": 0.25, "windk": 0.3, "scol": Color(0.45, 0.36, 0.28, 0.3)},
 	"ember": {"mode": 2, "pcol": Color(1.0, 0.42, 0.12, 1.0), "glow": 4.0, "fall": -1.6, "slen": 0.07, "rad": 0.0015, "cw0": 0.045, "ch": 0.5, "wob": 0.04, "windk": 0.4, "scol": Color(0.9, 0.3, 0.08, 0.06)},
 	"cinder": {"mode": 2, "pcol": Color(1.0, 0.45, 0.14, 1.0), "glow": 4.5, "fall": 13.0, "slen": 0.3, "rad": 0.0022, "cw0": 0.035, "ch": 1.0, "windk": 0.35, "scol": Color(0.8, 0.3, 0.1, 0.12)},
-	"locust": {"mode": 3, "pcol": Color(0.2, 0.17, 0.09, 0.95), "fall": 0.4, "slen": 0.0, "rad": 0.011, "cw0": 0.01, "ch": 0.5, "wob": 0.12, "windk": 0.2, "clump": 0.7, "scol": Color(0.03, 0.028, 0.016, 0.85)},
+	"locust": {"mode": 3, "pcol": Color(0.34, 0.29, 0.16, 1.0), "fall": 0.4, "slen": 0.0, "rad": 0.016, "cw0": 0.008, "ch": 0.5, "wob": 0.12, "windk": 0.2, "clump": 0.5, "scol": Color(0.03, 0.028, 0.016, 0.85)},
 	"leaves": {"mode": 1, "pcol": Color(0.2, 0.17, 0.11, 0.95), "fall": 1.2, "slen": 0.0, "blur": 0.25, "rad": 0.014, "cw0": 0.045, "ch": 0.5, "wob": 0.12, "windk": 1.0, "scol": Color(0.36, 0.3, 0.22, 0.4)},
 	"void_ash": {"mode": 1, "pcol": Color(0.08, 0.04, 0.1, 0.85), "fall": -0.7, "slen": 0.02, "rad": 0.0045, "cw0": 0.02, "ch": 0.25, "wob": 0.05, "windk": 0.2, "scol": Color(0.12, 0.05, 0.18, 0.35)},
 }
