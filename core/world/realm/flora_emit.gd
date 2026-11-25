@@ -51,6 +51,8 @@ const PROPS := {
 const FADE_BAND := 6.0                 ## realm_foliage.gdshader thins over fade_end .. fade_end + 6
 const PLANT_REACH := 17.0              ## a 24 m chunk's half diagonal: a per-plant fade's chunk is culled this much after its band
 const TREE_REACH := 23.0               ## a 32 m tree chunk's half diagonal: a Blender tree LOD's chunk is drawn this far past its band
+const IMP_CELL := 2                    ## the far impostor cards of 2 x 2 tree chunks share one batch (one draw, not four; 144 fps order, 26 Nov)
+const IMP_REACH := TREE_REACH * 2.0    ## a 64 m cell's half diagonal
 const LOD_BAND := 8.0                  ## metres a Blender tree's LOD hands over to the next across (its shader's dither)
 
 ## Undergrowth share kept and range scale per detail level (0 low, 1 medium, 2 high). Medium is the
@@ -74,7 +76,7 @@ static func _chunk(host: Node3D, chunks: Dictionary, key: Vector3i, csize: float
 	var ch: Node3D = chunks.get(key)
 	if ch == null:
 		ch = Node3D.new()
-		ch.name = "%s_%d_%d" % ["Trees" if key.z == 1 else "Chunk", key.x, key.y]
+		ch.name = "%s_%d_%d" % ["Trees" if key.z == 1 else ("Cells" if key.z == 2 else "Chunk"), key.x, key.y]
 		ch.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF     # (static: see _batch)
 		host.add_child(ch)
 		var cx := (key.x + 0.5) * csize
@@ -136,6 +138,7 @@ static func emit(host: Node3D, items: Dictionary, stones: Dictionary, canopy: Di
 	var chunks := {}                    # Vector3i(x, z, tall) -> Node3D
 	var bodies := {}                    # Vector3i -> StaticBody3D
 	var counts := Vector2i.ZERO
+	var imps := {}                      # "mesh id|cell x|cell z" -> the cell's impostor batch (_imp_add)
 	var hide_args: Array = []
 	for a in OS.get_cmdline_user_args():           # perf probes: --flora-hide=oak,grass,s,c
 		if a.begins_with("--flora-hide="):
@@ -201,6 +204,9 @@ static func emit(host: Node3D, items: Dictionary, stones: Dictionary, canopy: Di
 			var ch := _chunk(host, chunks, key, csize, ground)
 			var n := buf.size() / 16
 			for m: Array in meshes:
+				if m[1] == "im" and authored and swap:
+					_imp_add(imps, ch, buf, n, id, m, csize, ground)
+					continue
 				counts.x += 1
 				_batch(ch, buf, n, "Flora_%s_%s" % [id, m[1]], m[0], m[1], m[2], m[3], [sp, m[1], tall, m[3], n], st, swap, hide_args, authored)
 			# a tree's wood where the wanderer walks (roots, the trunk's flare, low limbs: TreeBody), every tree species,
@@ -237,6 +243,12 @@ static func emit(host: Node3D, items: Dictionary, stones: Dictionary, canopy: Di
 						cs.position = org + Vector3(0, hh * 0.5, 0)
 					body.add_child(cs)
 					counts.y += 1
+	for ik: String in imps:
+		var e: Dictionary = imps[ik]
+		var ich := _chunk(host, chunks, e.cell, TREE_CHUNK * IMP_CELL, ground)
+		counts.x += 1
+		var sp0: String = String(e.id).substr(0, String(e.id).rfind("_"))
+		_batch(ich, e.buf, int(e.n), "Flora_%s_im" % e.id, e.mesh, "im", e.m[2], e.m[3], [sp0, "im", true, e.m[3], int(e.n)], STYLE[sp0], true, hide_args, true, IMP_REACH)
 	for key: String in stones:
 		var mesh: Mesh = prop_mesh.call(key)
 		var kind := key.split("|")[0]
@@ -276,6 +288,30 @@ static func emit(host: Node3D, items: Dictionary, stones: Dictionary, canopy: Di
 	return counts
 
 
+## A tree chunk's far impostor cards, moved into the 2 x 2 chunk cell they share (their transforms are chunk-relative: rebased
+## to the cell's centre). The batches of one mesh in one cell are one draw.
+static func _imp_add(imps: Dictionary, ch: Node3D, buf: PackedFloat32Array, n: int, id: String, m: Array, csize: float, ground: Callable) -> void:
+	var kx := floori(ch.position.x / csize / IMP_CELL)
+	var kz := floori(ch.position.z / csize / IMP_CELL)
+	var cx := (kx + 0.5) * csize * IMP_CELL
+	var cz := (kz + 0.5) * csize * IMP_CELL
+	var origin := Vector3(cx, float(ground.call(cx, cz)), cz)
+	var d := ch.position - origin
+	var ik := "%d|%d|%d" % [(m[0] as Object).get_instance_id(), kx, kz]
+	var e: Dictionary = imps.get(ik, {})
+	if e.is_empty():
+		e = {"mesh": m[0], "m": m, "id": id, "buf": PackedFloat32Array(), "n": 0, "cell": Vector3i(kx, kz, 2)}
+		imps[ik] = e
+	var out := buf.duplicate()
+	for i in n:
+		var o := i * 16
+		out[o + 3] += d.x
+		out[o + 7] += d.y
+		out[o + 11] += d.z
+	(e.buf as PackedFloat32Array).append_array(out)
+	e.n = int(e.n) + n
+
+
 static func _body(ch: Node3D, bodies: Dictionary, key: Vector3i) -> StaticBody3D:
 	var body: StaticBody3D = bodies.get(key)
 	if body == null:
@@ -291,7 +327,7 @@ static func _body(ch: Node3D, bodies: Dictionary, key: Vector3i) -> StaticBody3D
 
 ## One MultiMeshInstance3D for a kind's part in a chunk: `buf` is written whole (Metal reads
 ## incremental writes back stale), kept as meta cpu_buffer for the editors (clearings, withering).
-static func _batch(ch: Node3D, buf: PackedFloat32Array, n: int, nm: String, mesh: Mesh, tag: String, rb: float, re: float, info: Array, st: Array, swap: bool, hide_args: Array, authored := false) -> MultiMeshInstance3D:
+static func _batch(ch: Node3D, buf: PackedFloat32Array, n: int, nm: String, mesh: Mesh, tag: String, rb: float, re: float, info: Array, st: Array, swap: bool, hide_args: Array, authored := false, reach := TREE_REACH) -> MultiMeshInstance3D:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = true
@@ -348,9 +384,9 @@ static func _batch(ch: Node3D, buf: PackedFloat32Array, n: int, nm: String, mesh
 		var band := Vector4(maxf(b - LOD_BAND, 0.0), b, e - (LOD_BAND if re > 0.0 else 20.0), e)
 		mmi.material_override = FloraAssets.ranged_lod(mesh.surface_get_material(0), band)
 		mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
-		mmi.visibility_range_begin = maxf(0.0, band.x - TREE_REACH)
+		mmi.visibility_range_begin = maxf(0.0, band.x - reach)
 		mmi.visibility_range_begin_margin = 0.0
-		mmi.visibility_range_end = band.w + TREE_REACH
+		mmi.visibility_range_end = band.w + reach
 		mmi.visibility_range_end_margin = 0.0
 		mmi.set_meta(&"fade_end", true)
 	elif swap:
