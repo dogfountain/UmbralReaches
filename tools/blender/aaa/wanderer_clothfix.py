@@ -417,18 +417,20 @@ def third_pass(coat):
 #   * the fronts wrap over each other, the left (+X) outside the right: each front's edge carried past the centre so they overlap
 #     by OVERLAP_TOP under the belt growing to OVERLAP_HEM at the hem (a stride opens the overlap, not the leg); the left front a
 #     little out, the right a little in, so the outer lies over the inner;
-#   * more ease from the hips down (EASE4) and deeper gathered folds (FOLD4: slack the simulation can open), the back fuller still
-#     (BACK4) and a little longer (BACK_DROP): a sprint, a pivot and a roll keep the trailing leg inside the robe.
+#   * the skirt narrower from the hips down and less flared toward the hem (EASE4, BACK4: Luke, the staff's carry must clear it),
+#     the back a little longer (BACK_DROP): the legs are covered by the overlap and the cloth moving with them.
 OPEN_Z = 0.88              # z under which the fronts are separate cloth
 OVERLAP_TOP = 0.04         # m the fronts overlap just under the belt...
 OVERLAP_HEM = 0.12         # ...and at the hem
-WRAP_OUT = 0.014           # m the outer (left) front stands out over the inner, at its edge
+WRAP_OUT = 0.035           # m the outer (left) front stands out over the inner at its edge (the inner goes in by a third of it)
 WRAP_MAX = 0.45            # rad: the most a front's edge is carried round (the rounded hem corners are left rounder)
-EASE4 = 0.05               # m more out from the hips down (full by EASE4_FULL)
+EASE4 = -0.035             # m the skirt taken IN from the hips down, more toward the hem (Luke: "make the robe circumference
+                           # smaller so it doesn't interfere much": the staff's carry clears it; the legs are covered by the
+                           # wrapped fronts and the cloth moving with them, not by width)
 EASE4_TOP = 0.92
 EASE4_FULL = 0.72
-FOLD4 = 0.012              # m deeper folds (on top of round 7's FOLD_AMP), same count
-BACK4 = 0.06               # m more out behind at the hem
+FOLD4 = 0.0                # m deeper folds (none: the narrower skirt keeps round 7's)
+BACK4 = -0.07              # m less flare behind at the hem (the back's own length is kept)
 BACK_DROP = 0.025          # m longer at the back (never under BACK_FLOOR)
 BACK_FLOOR = 0.025
 
@@ -556,7 +558,8 @@ def fullness4(ob):
     s = _smoothstep(EASE4_TOP, EASE4_FULL, z)
     behind = _smoothstep(0.2, 0.9, dy / r)
     low = _smoothstep(0.9, 0.1, z)
-    dr = EASE4 * s + FOLD4 * s * np.cos(FOLDS * th) + BACK4 * behind * low * low
+    hemw = _smoothstep(0.75, 0.1, z)
+    dr = EASE4 * s * (0.4 + 0.6 * hemw) + FOLD4 * s * np.cos(FOLDS * th) + BACK4 * behind * low * low
     co[:, 0] += dx / r * dr
     co[:, 1] += dy / r * dr
     hem = _smoothstep(0.35, 0.05, z) * behind

@@ -50,7 +50,7 @@ const DAMP_WET := 2.6
 const WIND_GAIN := 1.7                   ## the weather's wind on the panels against the air of his own travel (a gale streams the
                                          ## robe and ripples it; a run only trails it a little)
 const BACK_HEAVY := 2.0                  ## the back hem's weight against the air (the rows toward the hem, behind him)
-const OVERLAP_SEP := 0.012               ## m: the inner front kept this far under the outer where they overlap
+const OVERLAP_SEP := 0.03               ## m: the inner front kept this far under the outer where they overlap
 const LIFT_MAX := 2.5                    ## m/s2: the most the air lifts a panel (a quarter of its weight)
 const AERO := 0.3                       ## 1/s: the air on a panel's face per m/s of wind across it
 const DRIVE := 2.6                       ## 1/s: back toward the garment as cut, at the hem (stronger up toward the waist)
@@ -725,10 +725,10 @@ func _solve_edges(_k: float) -> void:
 ## pass, and never in the length's last word): a walk keeps the coat closed over the thighs, a knee raised to the waist parts it
 ## (a seam sewn there was the cloth tearing on the knee).
 ## Round 10: where the fronts wrap over each other the inner (right) front stays under the outer (left): each of the right's
-## two edge particles is kept OVERLAP_SEP inside the left's nearest particle in its row when they are at the same angle.
+## three front columns is kept OVERLAP_SEP inside the left's nearest particle in its row when they are at the same angle.
 func _overlap() -> void:
 	for r in range(_closed_rows, ROWS):
-		for j in [COLS - 1, COLS - 2]:
+		for j in [COLS - 1, COLS - 2, COLS - 3]:
 			var ij: int = r * COLS + j
 			var xj := _x[ij] - _hc
 			var aj := atan2(xj.x, xj.z)
@@ -736,7 +736,7 @@ func _overlap() -> void:
 			for k in 3:
 				var ik := r * COLS + k
 				var xk := _x[ik] - _hc
-				if absf(wrapf(atan2(xk.x, xk.z) - aj, -PI, PI)) > 0.12:
+				if absf(wrapf(atan2(xk.x, xk.z) - aj, -PI, PI)) > 0.2:
 					continue
 				var rk := Vector2(xk.x, xk.z).length()
 				var over := rj - (rk - OVERLAP_SEP)
