@@ -31,6 +31,7 @@ uniform float rough_base = 0.86;
 uniform float specular_amt = 0.4;
 uniform float cavity_strength = 0.85;
 uniform float tone_strength = 1.0;
+uniform float albedo_gain = 1.6;         // the scan tile x cavity x AO x tone lands near 0.2: lifted to the old stones' ~0.35 (in the Realm at night they read as black masses)
 uniform float moss_amount = 0.3;
 uniform float moss_bias = 0.0;            // + = moss reaches further down the flanks
 uniform vec3 moss_tint : source_color = vec3(1.0);
@@ -152,7 +153,7 @@ void fragment() {
 
 	float rough = clamp(rough_base * (0.72 + 0.4 * d1.b) + moss * 0.08 - glow * 0.3, 0.0, 1.0);
 	float spec = specular_amt * (1.0 - moss * 0.6);
-	col *= COLOR.rgb;
+	col *= COLOR.rgb * albedo_gain;
 	vec3 wx = rock_weather(col, rough, spec, nw, gn.y, cav, d1.a, wpos);
 
 	ALBEDO = col;

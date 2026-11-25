@@ -15,8 +15,8 @@ var plan := [
 	["cliffs", "edge_cliff", 4.0, 22.0, 3.0, 0.0, ""],
 	["cliffs_close", "edge_cliff", 3.0, 9.0, 0.5, 20.0, ""],
 	["boulder_close", "edge_boulder", 0.8, 4.5, 0.8, 30.0, ""],
-	["henge", "henge_stone", 3.0, 16.0, 2.0, 0.0, ""],
-	["rift_rim", "basalt_tor", 2.5, 13.0, 2.5, 0.0, ""],
+	["henge", "henge_stone", 2.5, 15.0, 2.0, 0.0, ""],
+	["rift_rim", "basalt_tor", 2.5, 15.0, 2.0, 0.0, ""],
 	["moor", Vector2(209.0, -30.0), 0.0, 10.0, 1.6, 160.0, ""],
 	["downs", Vector2(0.0, 300.0), 0.0, 10.0, 1.6, 160.0, ""],
 	["cliffs_wet", "edge_cliff", 3.0, 12.0, 1.0, 10.0, "wet"],
@@ -117,12 +117,29 @@ func _find_rocks() -> void:
 	var tor := get_tree().root.find_child("BasaltTor0", true, false) as Node3D
 	if tor != null:
 		_found["basalt_tor"] = [Vector2(tor.global_position.x, tor.global_position.z), 0.0]
+	# the henge stone and the tor: the first bearing (from its front, in eighths) with a clear line of sight to the rock
+	var space := (main as Node3D).get_world_3d().direct_space_state
+	for key: String in ["henge_stone", "basalt_tor"]:
+		if not _found.has(key):
+			continue
+		var xz: Vector2 = _found[key][0]
+		var tgt := Vector3(xz.x, _ground(xz.x, xz.y) + 2.5, xz.y)
+		for k in 8:
+			var yaw := deg_to_rad(float(_found[key][1]) + 45.0 * float(k))
+			var eye := tgt + Vector3(sin(yaw) * 15.0, 2.0, cos(yaw) * 15.0)
+			var q := PhysicsRayQueryParameters3D.create(eye, tgt)
+			var hit := space.intersect_ray(q)
+			if hit.is_empty() or (hit.position as Vector3).distance_to(tgt) < 3.0:
+				_found[key][1] = rad_to_deg(yaw)
+				break
 
 
 func _hold() -> void:
 	super._hold()
 	if cam != null and cam.attributes == null:
 		cam.attributes = CameraAttributesPractical.new()      # no depth of field: the stills judge the stone, not a focus pull
+	if cam != null and not cam.current:
+		cam.make_current()           # a place's discovery cinematic (Cine, with its own focus pull) takes the view at the henge
 	var w := wx[i] if i >= 0 and i < wx.size() else ""
 	RenderingServer.global_shader_parameter_set("wetness", 1.0 if w == "wet" else 0.0)
 	RenderingServer.global_shader_parameter_set("snow_cover", 0.85 if w == "snow" else 0.0)
