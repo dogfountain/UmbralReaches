@@ -99,7 +99,7 @@ func _physics_process(delta: float) -> void:
 	_heat_tick(delta)
 	for i in slots.size():
 		var s := slots[i]
-		if s.id == &"bolt" and player.melee_claims_primary():
+		if s.id == &"bolt" and Input.is_action_pressed(s.action) and player.melee_claims_primary():
 			continue                     # r31: a foe in your face takes the staff, not a bolt (StaffArts)
 		match s.trigger:
 			Skill.Trigger.PRESS:

@@ -19,6 +19,7 @@ extends Node
 ##              rest is paid in Breath; run dry and the guard breaks.
 ## A strike that lands holds the whole world still for a few frames (Player.hitstop).
 
+const FoeIndex := preload("res://core/enemy/foe_index.gd")
 const CastFx := preload("res://core/vfx/cast_fx.gd")
 const Combo := preload("res://core/skills/combo.gd")
 const StaffSfx := preload("res://core/vfx/staff_sfx.gd")
@@ -151,7 +152,7 @@ func _find_close(reach: float) -> Node3D:
 	var fwd := _view_flat()
 	var best: Node3D = null
 	var best_s := INF
-	for node in get_tree().get_nodes_in_group(Groups.ENEMY):
+	for node in FoeIndex.around(get_tree(), at, reach + 1.4):      # (the processing foes and the resting ones near: reach plus the widest girth; the group's own order)
 		var e := node as Enemy
 		if e == null or not e.is_alive():
 			continue
