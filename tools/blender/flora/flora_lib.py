@@ -341,10 +341,12 @@ def cell_rect(cell, cols=4, rows=4, pad=1.5 / 2048):
 
 
 def card(mb, base, up, side, size, rect, *, bend=0.12, segs=2, sway=(0.0, 0.0), flutter_phase=0.0, occl=1.0,
-         normal_fn=None, tint=(1, 1, 1), flip=False, width=1.0, leaf=1.0, held=0.0):
+         normal_fn=None, tint=(1, 1, 1), flip=False, width=1.0, leaf=1.0, held=0.0, crop=None):
     """One leaf card: its bottom centre (the pivot) at `base`, growing along `up` for `size` m, `width` x size wide along
     `side`, bent back by `bend` (fraction of the size) along its length in `segs` rows. sway = (branch weight, branch phase)
-    of the twig that holds it; the card's own flutter weight runs 0 at the pivot to 1 at its tip (held: weight at the pivot)."""
+    of the twig that holds it; the card's own flutter weight runs 0 at the pivot to 1 at its tip (held: weight at the pivot).
+    crop = (fu0, fu1, ft0, ft1) (26 Nov, the 144 fps order): the share of the cell (across, along) that holds leaf; the quad shrinks to
+    it, UVs, pivot, wind weight and bend keep the values they had there (less empty texels, the same drawn picture)."""
     up = Vector(up).normalized()
     side = Vector(side).normalized()
     nf = side.cross(up).normalized()
@@ -352,13 +354,14 @@ def card(mb, base, up, side, size, rect, *, bend=0.12, segs=2, sway=(0.0, 0.0), 
     if flip:
         u0, u1 = u1, u0
     rows = []
+    fu0, fu1, ft0, ft1 = crop if crop else (0.0, 1.0, 0.0, 1.0)
     for s in range(segs + 1):
-        t = s / segs
+        t = lerp(ft0, ft1, s / segs)
         c = Vector(base) + up * (size * t) - nf * (bend * size * t * t)
         rr = []
-        for e, uu in ((-0.5, u0), (0.5, u1)):
-            p = c + side * (size * width * e)
-            rr.append((mb.vert(p), (uu, lerp(v0, v1, t)), t, p))
+        for f in (fu0, fu1):
+            p = c + side * (size * width * (f - 0.5))
+            rr.append((mb.vert(p), (lerp(u0, u1, f), lerp(v0, v1, t)), t, p))
         rows.append(rr)
     for s in range(segs):
         q = [rows[s][0], rows[s][1], rows[s + 1][1], rows[s + 1][0]]

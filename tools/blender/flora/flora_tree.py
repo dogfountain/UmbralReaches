@@ -473,14 +473,25 @@ MAKERS = {"oak": make_oak, "birch": make_birch, "pine": make_pine, "willow": mak
 
 # 25 Nov (Luke's 10x triangle order): a quarter of the anchors, every card 2 triangles (1 row, was 2), 8-sided trunks, fewer limb rings,
 # the thin twigs left to the leaf cards: oak LOD0 10.8k -> ~1.1k triangles, LOD1 3.4k -> ~0.35k, LOD2 1.1k -> ~0.11k
-MAX_CARDS = {"oak": 150, "willow": 100, "pine": 100, "yew": 90, "birch": 100, "windtree": 70, "sapling": 40, "fruit": 50}
+MAX_CARDS = {"oak": 130, "willow": 88, "pine": 90, "yew": 80, "birch": 88, "windtree": 62, "sapling": 36, "fruit": 44}   # (26 Nov: ~12 % fewer)
 BARK_BUDGET = (650, 130, 30)
 PR = [1.0]
 STRIDE = (4, 6, 9)          # every n-th point of a limb per LOD
 
 
+# 26 Nov (the 144 fps order): the share of each leaf-atlas cell that holds leaf, (across from, across to, along from, along to),
+# measured on flora_leaf_albedo.png (alpha > 0.10, 2 % margin): a card is cut to it, so it no longer shades the empty texels
+LEAF_CROP = {0: (0.058, 0.958, 0.0, 0.991), 1: (0.042, 0.893, 0.0, 0.807), 2: (0.134, 0.907, 0.0, 0.991), 3: (0.123, 0.981, 0.0, 0.987),
+             4: (0.082, 0.913, 0.0, 0.965), 5: (0.248, 0.739, 0.0, 0.868), 6: (0.048, 0.813, 0.0, 0.827), 7: (0.226, 0.987, 0.0, 0.92),
+             8: (0.115, 0.971, 0.0, 0.877), 9: (0.175, 0.844, 0.0, 0.991), 10: (0.134, 0.932, 0.0, 0.872), 11: (0.164, 0.922, 0.0, 0.819),
+             12: (0.183, 0.801, 0.0, 0.918), 13: (0.054, 0.979, 0.0, 0.991), 14: (0.013, 0.831, 0.0, 0.788), 15: (0.195, 1.0, 0.0, 0.739)}
+CROP_BY_RECT = {F.cell_rect(c): v for c, v in LEAF_CROP.items()}
+
+
 def card1(mb, *a, **k):
     k.setdefault("segs", 1)
+    if len(a) > 4 and "crop" not in k:
+        k["crop"] = CROP_BY_RECT.get(tuple(a[4]))
     return F.card(mb, *a, **k)
 
 SIDES = {  # level -> sides per LOD

@@ -11,5 +11,5 @@ shader_parameter/albedo_tex = ExtResource("1_t")
 shader_parameter/normal_tex = ExtResource("2_t")
 shader_parameter/trans_tex = ExtResource("3_t")
 shader_parameter/tint = Color(1.75, 1.85, 1.6, 1)
-shader_parameter/thin_from = 9.0
-shader_parameter/thin_keep = 0.36
+shader_parameter/thin_from = 10.0
+shader_parameter/thin_keep = 0.28
