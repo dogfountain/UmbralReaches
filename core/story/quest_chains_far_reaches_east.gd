@@ -15,7 +15,7 @@ const ZONE := ["eastreach", "The East Reach"]
 
 ## Where a thread ends at a dungeon's entrance (see the west file's HOOKS).
 const HOOKS := {
-	"drowned_nave": {"quest": "er_ringers_candle", "step": 4, "at": Vector2(459.0, 218.5), "r": 14.0, "cond": "q:er_ringers_candle:4", "done": "qd:er_ringers_candle"},
+	"drowned_nave": {"quest": "er_ringers_candle", "step": 4, "at": RealmReaches.NAVE_DOOR, "r": 14.0, "cond": "q:er_ringers_candle:4", "done": "qd:er_ringers_candle"},
 }
 
 const QUESTS := {
@@ -43,7 +43,7 @@ const QUESTS := {
 		"alt": {"set": {5: "Tell Sister Maudlin the candle is set"}, "douse": {5: "Tell Sister Maudlin the candle is out"}},
 		"reward": {"ash": 40, "items": {"relic_fragment": 2, "ember_shard": 1}},
 		"choose": [{"set": "bell", "slot": "lantern", "rarity": 3}, {"set": "bell", "slot": "focus", "rarity": 3}, {"set": "bell", "slot": "vestment", "rarity": 3}],
-		"leaves": {"set": {"at": Vector2(457.0, 215.0), "prop": "lantern_lit"}, "douse": {"at": Vector2(508.75, 69.75), "prop": "lantern"}},
+		"leaves": {"set": {"at": RealmReaches.NAVE_DOOR + Vector2(-0.8, -1.4), "prop": "lantern_lit"}, "douse": {"at": Vector2(508.75, 69.75), "prop": "lantern"}},
 		"outcome": {
 			"set": "Maudlin heard it out on her knees, and when you had finished she put the candle's horn cup in your hand and closed your fingers on it. 'Tobin rang the lowest rope,' she said. 'He would not have stopped for a gate. He would have gone on to ring whatever there was.' She turned, on her knees, away from the east for the first time in nine winters, toward the road they had come in by. 'Tell Coyle I will not be facing it,' she said. 'Tell him I will be listening for the other way.' A candle burns on the Nave's step, and nobody has been sent to keep it.",
 			"douse": "Maudlin heard it out on her knees. When you said the candle was out, she did not move. 'Nine winters,' she said, 'I have kept a flame for them that they never asked for.' She did not light another. The horn cup stands cold on the shrine's step. 'Let them find the dark,' she said. 'They will know their way in it.' She turned, slowly, from the gate, and she was still kneeling when the lamp tower's light went white.",
@@ -111,7 +111,7 @@ const QUESTS := {
 const PICKUPS := {
 	"er_candle": {"quest": "er_ringers_candle", "step": 0, "near": Vector2(508.75, 68.75), "kind": "lantern_lit", "name": "Maudlin's candle", "verb": "Take",
 		"say": "A stub of tallow in a horn cup, the ninth of its line: Maudlin has relit it from the last every night since the Night, and the horn has gone brown as a tooth. The flame leans, steadily, away from the shut gate and toward the south."},
-	"er_door": {"quest": "er_ringers_candle", "step": 4, "near": Vector2(458.0, 216.5), "kind": "place", "name": "the Nave's west door", "verb": "Set the candle on", "conv": "er_slate",
+	"er_door": {"quest": "er_ringers_candle", "step": 4, "near": RealmReaches.NAVE_DOOR + Vector2(-0.4, -0.8), "kind": "place", "name": "the Nave's west door", "verb": "Set the candle on", "conv": "er_slate",
 		"say": "The Nave's west door."},
 	"er_halter": {"quest": "er_halter_bell", "step": 0, "near": Vector2(472.25, 82.25), "kind": "mark", "name": "the halter-bell", "verb": "Take",
 		"say": "A small brass bell on a strap of cracked leather, the name cut in it filled with nine winters of stable dust: ISOBEL R., RIDING EAST. The mare puts her nose against your sleeve as you lift it, and takes it away again, and keeps looking at the door."},

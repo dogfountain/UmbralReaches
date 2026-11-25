@@ -137,8 +137,8 @@ const PATHS := [
 	{"id": "southwood_way", "w": 1.4, "pts": [Vector2(300.0, 427.5), Vector2(354.0, 415.5), Vector2(405.0, 406.5), Vector2(450.0, 403.5), Vector2(480.0, 433.5), Vector2(486.75, 449.25)]},     # (map audit: ends at the Cairn Tower's foot, not 3 m into its stepped base)
 	# Lastlight's yard out through the north postern to the rift's forecourt (rift_rim, RealmLayout): the end of the road
 	{"id": "bell_track", "w": 1.4, "pts": [Vector2(477.0, 82.5), Vector2(456.0, 37.5), Vector2(465.0, 16.5)]},
-	{"id": "nave_track", "w": 1.4, "pts": [Vector2(435.0, 88.5), Vector2(447.0, 124.5), Vector2(468.0, 160.5), Vector2(471.0, 181.5), Vector2(450.0, 193.5)]},
-	{"id": "cairn_track", "w": 1.4, "pts": [Vector2(450.0, 193.5), Vector2(429.0, 235.5), Vector2(423.0, 283.5), Vector2(435.0, 337.5), Vector2(450.0, 403.5)]},
+	{"id": "nave_track", "w": 1.4, "pts": [Vector2(435.0, 88.5), Vector2(447.0, 124.5), Vector2(468.0, 160.5), Vector2(471.0, 181.5), NAVE_DOOR]},
+	{"id": "cairn_track", "w": 1.4, "pts": [NAVE_DOOR, Vector2(429.0, 235.5), Vector2(423.0, 283.5), Vector2(435.0, 337.5), Vector2(450.0, 403.5)]},
 	# the Anchorholds' foot round the rift's west berm to its forecourt
 	{"id": "bell_link", "w": 1.4, "pts": [Vector2(294.0, -121.5), Vector2(339.0, -133.5), Vector2(387.0, -139.5), Vector2(394.5, -94.5), Vector2(399.0, -49.5), Vector2(399.0, -13.5), Vector2(426.0, -7.5), Vector2(465.0, -10.5)]},
 	# nave_track to the eighth bell's crater under Lastlight's south wall
@@ -158,6 +158,7 @@ const KEEP_C := Vector2(-477.0, -178.5)      ## the Broken Keep's crag (a knoll 
 const CRATER_C := Vector2(525.0, 136.5)      ## the Bellfall crater (under Lastlight's south wall): floor ~5 m down, a rim 3 m up
 const CRATER_R := 13.0
 const NAVE_C := Vector2(477.0, 229.5)        ## the Drowned Nave's mere (fen pools at the fen's water line)
+const NAVE_DOOR := Vector2(450.0, 193.5)     ## the Nave's west door as the pilgrims come to it: where nave_track ends on the last dry ground before the flooded basin (the front itself stands in the water, NAVE_C + (0, -28.5))
 const NAVE_R := Vector2(30.0, 44.0)
 const TOWN_E := Vector2(483.0, 49.5)         ## Lastlight's flat
 const TOWN_F := Vector2(-240.0, 433.5)       ## Fallowmere's flat
