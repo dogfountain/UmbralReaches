@@ -116,8 +116,9 @@ whatever its size.
   squares): about three times the grass draws of before, each cheap (opaque blades, alpha only on seed heads and fronds).
 - Triangles: an oak LOD0 is 11-16k against the code oak's comparable count, but only to ~45-57 m; LOD1 to ~108 m is a quarter of it.
   The grass near clump (96-332 tris) is about ten card tufts' worth of triangles and only to the swap (18 m authored); past it the far
-  clump (20-70). The first in-game capture measured ~3.9 M primitives at the meadow (25 Nov, a loaded Mac: its 5-13 fps were the
-  other agents' runs, not a measurement); the lead's perf tour is the measure.
+  clump (20-70). The captures of 25 Nov (zz/flora_wind_shots, Medium, a loaded Mac whose 7-15 fps were the other agents' runs, not a
+  measurement) counted, whole frame: the meadow by Hearthward 3.7 M primitives / 2 100 draws, the Thornwood 1.6 M / 830, the Hollow
+  Fen 2.2 M / 1 650. The lead's perf tour (vsync off, --loading) is the measure.
 - No per-frame allocation: meshes, materials and the ranged material copies are made once at the build (FloraAssets caches, released
   with the night by Realm.release_caches); the only per-frame work is the shaders' vertex wind. No instance uniforms (the
   instance-uniform buffer overflow, leaks_and_hygiene.md): ranges live in a material copy per kind and range, scaled by one global
@@ -134,3 +135,12 @@ whatever its size.
   normals.
 - Godot: `tools/run_capture.sh godot --path . res://zz/flora_wind_shots.tscn -- --out=<dir>`: a meadow by Hearthward, the Thornwood,
   the Hollow Fen, each in the clear night's wind and then in a forced gale (two frames 0.4 s apart each), with the eased wind printed.
+
+## What the captures showed (25 Nov)
+
+- Still air: the crowns read as volumes in the variants' hues (emerald birch and oak, the copper oaks crimson and gold, teal pines,
+  willow curtains in the fen, the dead willow's moss), the bark sets at night, grass as blades with seed heads, bracken and ferns.
+- Gale: limbs bend down the wind and the grass lies over in travelling waves. In the first gale frames the crowns turned see-through
+  in patches: the leaf flutter displaced by NORMAL, which a depth prepass may see differently from the colour pass. Flutter now uses
+  only the card's own data and the globals; the limbs swing slower and smaller (a clear night's limb about once in 7 s, a gale's about
+  once in 2 s). Under TAA (aa_mode 3, off by default) any vertex-animated foliage smears, as Godot draws no motion vectors for it.
