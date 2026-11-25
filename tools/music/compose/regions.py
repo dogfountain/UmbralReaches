@@ -84,7 +84,7 @@ def _sacred(q, s):
                 q.swell(t_, env_of(q.p.bars, 0.55, floor=-36.0))
         if False:
             pass
-    for bar, key, vel, scl in sac.get("chants", []):
+    for bar, key, vel, scl in (sac.get("chants", []) if q.p.id == "region_ossuary" else []):          # round 8: the plainchant is the ossuary's
         chant(q, "main", bar, L.get(q.p.id, key), vel=vel, oct_=-1, name="chant", scale=scl, send=0.9, gain=sac.get("chant_db", 0.0))
     for bar, vel, octv, scl in sac.get("voice", []):
         tr = mk(q, "solo_voice_%d" % bar, "voice_solo", legato=True, sends={"hall": 0.95, "chapel": 0.3}, gain_db=sac.get("voice_db", 2.0))
@@ -126,6 +126,62 @@ def _motion(q, rid):
         q.swell(t, env)
 
 
+# round 8: each region's own palette and FORM. (counter-line instruments by variant, bell figures, bass instrument and articulation, octave overrides, the bars in which each
+# layer sounds: through-composed, call and response, ostinato-built ...)
+IDENT = {
+    "thornwood": dict(counters=("bassoon", "bass_clarinet", "cello_solo", "bassoon"), figs=("glockenspiel", "wine_glass"), low=("bass_ens", "pizz"), octs={"bass_clarinet": 4, "bassoon": 2},
+                      form={"walk": [(0, 44)], "counter": [(10, 44)], "figure": [(20, 40)]}),                       # through-composed: layers arrive one by one
+    "fen": dict(counters=("alto_flute", "viola_ens", "alto_flute", "cello_solo"), figs=("harp", "celesta"), low=("bass_ens", "sus"), octs={"alto_flute": 4},
+                form={"walk": [(0, 28)], "counter": [(6, 12), (16, 22)], "figure": [(3, 6), (12, 16), (22, 28)]}),    # call and response: the flute and the harp answer each other
+    "moor": dict(counters=("horn_ens", "violin_ens", "horn_ens", "viola_ens"), figs=("tubular_bells", "celesta"), low=("bass_ens", "sus"), octs={"violin_ens": 5},
+                 form={"walk": [(4, 30)], "counter": [(10, 26)], "figure": [(0, 30)]}),                              # ostinato-built: the figure never stops, the lone horn comes late
+    "downs": dict(counters=("trumpet", "horn_ens", "trombone", "horn_ens"), figs=("glockenspiel", "celesta"), low=("cello_ens", "sus"), octs={"trumpet": 4},
+                  form={"walk": [(0, 28)], "counter": [(4, 24)], "figure": [(8, 28)]}),
+    "rift": dict(counters=("trombone", "tuba", "trombone", "horn_ens"), figs=("tubular_bells", "wine_glass"), low=("tuba", "sus"), octs={"tuba": 2},
+                 form={"walk": [(0, 24)], "counter": [(6, 18)], "figure": [(12, 24)]}),
+    "ossuary": dict(counters=("cello_solo", "bassoon", "horn_ens", "cello_solo"), figs=("celesta", "tubular_bells"), low=("bass_ens", "sus"), octs={"bassoon": 2},
+                    form={"walk": [(0, 28)], "counter": [(8, 24)], "figure": [(4, 12), (18, 28)]}),
+    "heights": dict(counters=("violin_solo", "trumpet", "violin_solo", "horn_ens"), figs=("celesta", "glockenspiel"), low=("cello_ens", "sus"), octs={"violin_solo": 4, "trumpet": 4},
+                    form={"walk": [(6, 28)], "counter": [(2, 26)], "figure": [(0, 14), (18, 28)]}),
+    "salt": dict(counters=("violin_solo", "wine_glass", "viola_ens", "violin_solo"), figs=("wine_glass", "celesta"), low=("bass_ens", "sus"), octs={"violin_solo": 4, "wine_glass": 5},
+                 form={"walk": [(14, 26)], "counter": [(8, 20)], "figure": [(0, 26)]}),
+}
+
+
+def _motion2(q, rid):
+    """The line that always moves (round 6), now per region (round 8): its own instruments and its own form (the bars each layer sounds in)."""
+    segs = q.__dict__.get("_segs", [])
+    if not segs:
+        return
+    idt = IDENT[rid]
+    hs = M.chunks(q, segs)
+    nb = q.p.bars
+    env = env_of(nb, 0.5, floor=-36.0)
+    low_inst, low_art = idt["low"]
+    groups = {"walk": [M.bass_walk(q, "main", hs, 2 if low_inst != "tuba" else 1, 40, -4.0, inst=low_inst, art=low_art)],
+              "counter": list(M.counter(q, "main", hs, idt["counters"], octv=3, vel=36, gain=-5.0, per_bar=2 if q.p.bar_sec > 3.8 else 1, octs=idt["octs"]).values()),
+              "figure": list(M.figure(q, "main", hs, idt["figs"], octv=5, vel=30, gain=-7.0).values())}
+    for g, trs in groups.items():
+        wins = idt["form"][g]
+        for t in trs:
+            t.notes = [n for n in t.notes if any(a * q.bpb <= n[0] < b * q.bpb for a, b in wins)]
+            q.swell(t, env)
+    if rid == "downs":                    # the downs march: a far snare cadence and a soft timpani under it, with the brass counter-line above
+        from compose.cine import grid
+        sn = mk(q, "march_snare", "march_snare", art="hit", gain_db=-2.0, sends={"hall": 0.6}, humanize={"ms": 6.0, "vel": 6})
+        tp = mk(q, "march_timpani", "timpani", art="hit", gain_db=-4.0, sends={"hall": 0.7}, humanize={"ms": 6.0, "vel": 6})
+        for bar in range(6, 26):
+            grid(q, sn, bar, "x.x.x.x.x.x.x.xX" if bar % 4 != 3 else "xxxxxxxxXxXxXXXX", 60, 54, art="hit")
+            if bar % 2 == 0:
+                grid(q, tp, bar, "X...........x...", fit(N(q, 0, 2), 38, 50), 70, art="hit")
+        q.swell(sn, env_of(nb, 0.55, floor=-30.0))
+    if rid == "rift":                     # the rift's brass clusters are answered by anvils far down
+        from compose.cine import grid
+        av = mk(q, "anvil_far", "anvil", art="hit", gain_db=-5.0, sends={"hall": 0.9}, humanize={"ms": 20.0, "vel": 6})
+        for bar in range(4, 22, 2):
+            grid(q, av, bar, "X.....o.....X...", 60, 66, art="hit")
+
+
 def build_region(rid):
     s = SPECS[rid]
     q = P("region_" + rid, s["title"], s["key"], s["mode"], s["bpm"], s["bars"], bpb=s["bpb"], loop=False, role="region", tail=10.0,
@@ -134,7 +190,7 @@ def build_region(rid):
     q.p.meta = {"palette": s["palette"], "silence": "everything breathes in from silence and back out; single notes never closer than a few bars"}
     BUILD[rid](q, s)
     _sacred(q, s)
-    _motion(q, rid)
+    _motion2(q, rid)
     q.p.tracks = [t for t in q.p.tracks if t.notes]
     M.deconflict(conform(q.p))
     return q.p
@@ -443,21 +499,21 @@ def _salt(q, s):
 
 
 SPECS = {
-    "thornwood": dict(title="Thornwood", key="D", mode="phrygian", bpm=60, bpb=3, bars=44, tune=[(5, 3), (6, 3), (5, 3), (4, 3), (2, 3), (1, 6)],
+    "thornwood": dict(title="Thornwood", key="D", mode="phrygian", bpm=64, bpb=3, bars=44, tune=[(5, 3), (6, 3), (5, 3), (4, 3), (2, 3), (1, 6)],
                       palette="bass pizzicati and wood knocks, men's choir on a flat second, a horn call"),
-    "fen": dict(title="The Fen", key="D", mode="aeolian", bpm=50, bpb=4, bars=28, tune=[(3, 2), (5, 2), (4, 2), (2, 4), (3, 2), (1, 6)],
+    "fen": dict(title="The Fen", key="D", mode="aeolian", bpm=84, bpb=6, bars=28, tune=[(3, 2), (5, 2), (4, 2), (2, 4), (3, 2), (1, 6)],
                 palette="drowned bells, glass, far women's choir, a slow turning pulse"),
-    "moor": dict(title="The Moor", key="A", mode="dorian", bpm=58, bpb=4, bars=30, tune=[(5, 3), (6, 1), (5, 2), (3, 2), (4, 2), (3, 1), (2, 1), (1, 5)],
+    "moor": dict(title="The Moor", key="A", mode="dorian", bpm=62, bpb=5, bars=30, tune=[(5, 3), (6, 1), (5, 2), (3, 2), (4, 2), (3, 1), (2, 1), (1, 5)],
                  palette="wind, a lone horn, empty fifths, a frame drum heartbeat"),
-    "downs": dict(title="The Downs", key="D", mode="aeolian", bpm=66, bpb=4, bars=28, tune=[(1, 2), (2, 1), (3, 2), (5, 3), (4, 1), (3, 2), (2, 2), (1, 3)],
+    "downs": dict(title="The Downs", key="D", mode="aeolian", bpm=92, bpb=4, bars=28, tune=[(1, 2), (2, 1), (3, 2), (5, 3), (4, 1), (3, 2), (2, 2), (1, 3)],
                   palette="horns and low strings in slow minor, timpani swells"),
-    "rift": dict(title="The Ashen Rift", key="D", mode="locrian", bpm=44, bpb=4, bars=24, tune=[(1, 4), (5, 2), (4, 6)],
+    "rift": dict(title="The Ashen Rift", key="D", mode="locrian", bpm=40, bpb=4, bars=24, tune=[(1, 4), (5, 2), (4, 6)],
                  palette="tuba, trombones, sub, choir cluster, gong and anvil, long brass swells"),
-    "ossuary": dict(title="The Ossuary", key="D", mode="phrygian", bpm=50, bpb=4, bars=28, tune=[(1, 4), (2, 2), (1, 2), (7, 4), (1, 6)],
+    "ossuary": dict(title="The Ossuary", key="D", mode="phrygian", bpm=46, bpb=4, bars=28, tune=[(1, 4), (2, 2), (1, 2), (7, 4), (1, 6)],
                     palette="pipe organ, men's choir, a tolled bell, bones, a tam-tam"),
-    "heights": dict(title="The Heights", key="D", mode="lydian", bpm=62, bpb=4, bars=28, tune=[(1, 3), (5, 3), (8, 6)],
+    "heights": dict(title="The Heights", key="D", mode="lydian", bpm=58, bpb=3, bars=28, tune=[(1, 3), (5, 3), (8, 6)],
                     palette="high strings and glass, horn calls, soprano choir, timpani thunder"),
-    "salt": dict(title="The Salt Flats", key="D", mode="dorian", bpm=54, bpb=4, bars=26, tune=[(1, 3), (3, 1), (2, 2), (5, 4), (4, 2), (3, 2), (1, 4)],
+    "salt": dict(title="The Salt Flats", key="D", mode="dorian", bpm=84, bpb=7, bars=26, tune=[(1, 3), (3, 1), (2, 2), (5, 4), (4, 2), (3, 2), (1, 4)],
                  palette="breath and glass over a deep sub, a violin harmonic, a taiko hit once in a long while"),
 }
 # the gothic layer per region: organ (kind, velocity), chants (bar, chant, vel, stretch), voice (bar, vel, octave, stretch), ritual drum (bar, beat, vel),

@@ -50,15 +50,17 @@ def _tr(q, name, inst, stem, **kw):
 
 
 # ---------------------------------------------------------------------------------------------------------------------------------------- bass
-def bass_walk(q, stem, hs, octv=2, vel=46, gain=-3.0, inst="bass_ens", name="bass_walk"):
-    tr = _tr(q, name + "_" + stem, inst, stem, legato=True, gain_db=gain, sends={"hall": 0.4})
+def bass_walk(q, stem, hs, octv=2, vel=46, gain=-3.0, inst="bass_ens", name="bass_walk", art="sus"):
+    tr = _tr(q, name + "_" + stem, inst, stem, legato=(art == "sus"), gain_db=gain, sends={"hall": 0.4}, art=art)
     for h in hs:
         r, v = h["root"], h["v"]
         seq = ((0, 7), (0, 5), (7, 12), (0, 7))[v] if h["c"] % 2 == 0 else ((7, 0), (5, 0), (0, 7), (7, 12))[v]            # fifths, fourths and octaves: the line walks without grinding on a pad
         for k in range(h["n"]):
             semi = r + seq[k % 2]
             m = N(q, semi, octv)
-            tr.add(q.beat(h["b"] + k), q.bpb + 0.5, m, vel + (4 if k == 0 else 0))
+            tr.add(q.beat(h["b"] + k), q.bpb + 0.5, m, vel + (4 if k == 0 else 0), art)
+            if q.p.bar_sec > 3.8:                              # a slow bar (a 6/8 or a 5/4 at a walking tempo) gets a second note at its middle: the line never waits a whole bar
+                tr.add(q.beat(h["b"] + k, q.bpb / 2.0), q.bpb / 2.0 + 0.3, N(q, semi + (7 if k % 2 == 0 else 12), octv), vel - 6, art)
     return tr
 
 
@@ -66,7 +68,7 @@ def bass_walk(q, stem, hs, octv=2, vel=46, gain=-3.0, inst="bass_ens", name="bas
 CONTOURS = ((0, 1, 2, 1, 0, -1, 0, 1), (2, 1, 0, -1, 0, 1, 2, 3), (0, 2, 1, 3, 2, 1, 0, 1), (1, 0, -1, 0, 2, 1, 0, 0))
 
 
-def counter(q, stem, hs, insts, octv=3, vel=40, gain=-4.0, per_bar=2, name="counter", sends=None):
+def counter(q, stem, hs, insts, octv=3, vel=40, gain=-4.0, per_bar=2, name="counter", sends=None, octs=None):
     """A moving line: `per_bar` notes a bar through the contour of the segment's variant; the instrument rotates with the variant (insts: one per variant)."""
     trs = {}
     for h in hs:
@@ -79,7 +81,7 @@ def counter(q, stem, hs, insts, octv=3, vel=40, gain=-4.0, per_bar=2, name="coun
         beat_each = q.bpb / per_bar
         for k in range(nn):
             st = cont[k % 4] + 2
-            m = step(q, h["root"], st, octv)
+            m = step(q, h["root"], st, (octs or {}).get(inst, octv))
             trs[inst].add(q.beat(h["b"]) + k * beat_each, beat_each * 1.05, m, vel + (3 if k % per_bar == 0 else -2), "sus")
     return trs
 
@@ -166,7 +168,7 @@ def riffs(q, stem_c, stem_b, hs, vel_c=88, vel_b=90, art="stac", ost_inst="cello
 
 
 MOTION_NAMES = ("bass_walk", "counter", "figure", "answer", "after_line", "rest_line", "tension_travel", "after_chords", "cello_ostinato", "bass_ostinato", "arp_",
-                "trombone_stabs", "bells_high")
+                "trombone_stabs", "bells_high", "strings_", "after_violas", "lament_", "theme_", "trumpet_call", "answer_strings", "stabs", "arp_")
 _UNPITCHED = {"taiko", "war_drum", "tom_lo", "tom_hi", "gong_deep", "anvil", "brake_drum", "rumble", "cymbal_swell", "cymbal_hit", "gong_scrape", "snare", "march_snare",
               "field_drum", "bass_drum", "tamtam", "clock_tick", "timpani", "air", "sub", "cymbal_bow", "bell_tree"}
 
@@ -181,6 +183,45 @@ def _group(stem):
     return stem
 
 
+CHOIR_PADS = {"choir_ah", "choir_oo", "choir_morph", "choir_men"}
+GOTHIC = {"region_ossuary", "interior_hall", "interior_crypt", "boss_bone_abbot", "boss_r37_hierarch", "aurel"}     # where the chant and the men's voices still belong
+
+
+def orchestrate(piece):
+    """Round 8: the orchestra leads. (1) The synthesised choir is a background colour: no sustained pad bed anywhere (a pad that is the choir alone is removed,
+    the rest are cut to short swelling entries of at most a bar and a half and pulled down 5 dB); chant syllables stay only in the gothic places and are pulled
+    down 3 dB elsewhere. (2) The synth solo voice gives its lines to the solo cello and the horn (it was the same formant synth). (3) Any organ left outside the
+    sacred places becomes basses and tuba. Runs before the consonance pass."""
+    from compose.cine import conform, ORGAN_OK
+    pid = piece.id
+    bpb = piece.beats_per_bar
+    keep = []
+    for k, t in enumerate(piece.tracks):
+        inst = t.instrument
+        if inst in CHOIR_PADS:
+            alone = t.stem in ("bed_mid", "aftermath", "rest") or pid.startswith("region_") and pid != "region_ossuary" or pid.startswith("stinger_") and False
+            if alone:
+                continue
+            t.gain_db -= 5.0
+            for n in t.notes:
+                n[1] = min(n[1], 1.5 * bpb)
+                n[4] = "sus+swell"
+        elif inst.startswith("choir_chant"):
+            if pid not in GOTHIC:
+                t.gain_db -= 3.0
+        elif inst == "voice_solo":
+            t.instrument = "horn_ens" if (k % 2 and pid.startswith(("interior", "region_h"))) else "cello_solo"
+            t.legato = True
+        elif inst.startswith("organ") and pid not in ORGAN_OK and pid != "ending":
+            t.instrument = "bass_ens" if inst != "organ_loud" else "horn_ens"
+        keep.append(t)
+    piece.tracks = keep
+    for t in piece.tracks:                                           # the tune is for the brass, not for the choir
+        if t.name.startswith("tune_choir"):
+            t.instrument = "horn_ens"
+    return conform(piece)
+
+
 def deconflict(piece):
     """Round 7: the lines added by this module must not grind on what is under them. Every held note of a motion track (a note of about a beat or longer: the ones
     the ear takes as a pitch) is checked, beat by beat, against the other layers of its group that sound with it (the beds together, the combat stems together, a
@@ -188,6 +229,7 @@ def deconflict(piece):
     third, then a fifth, then an octave), or dropped. Aurel's deliberate wrong-mode colour is the chords' own and stays; only the accidents go."""
     from compose.dsl import MODES, TONIC
     from compose.cine import RANGES
+    orchestrate(piece)
     scale = {(TONIC[piece.key] + i) % 12 for i in MODES[piece.mode]}
     by = {}                                           # (group, beat) -> [(track name, midi)]
 

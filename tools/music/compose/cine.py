@@ -179,8 +179,46 @@ def chant(q, stem, bar, tokens, vel=70, oct_=-1, name="chant", fifth=True, gain=
     return t
 
 
+ORGAN_OK = {"region_ossuary", "boss_bone_abbot", "boss_r37_hierarch", "interior_hall", "interior_crypt"}     # round 8: the organ belongs to the sacred places only
+
+
+def orch_floor(q, stem, segs, vel=64, chords=False, gain=0.0, extra=1.0):
+    """The floor everywhere else (round 8, 'why is the whole score an organ?'): contrabasses and a tuba on each segment's root, a contrabassoon for colour, a timpani
+    roll swelling into the segment in the beds, and (when `chords`) divisi cellos and horns for the voicing: string and brass weight, not a pipe."""
+    bas = q.track("basses_floor_" + stem, "bass_ens", stem, legato=True, gain_db=gain - 1.0, sends={"hall": 0.4})
+    tub = q.track("tuba_floor_" + stem, "tuba", stem, legato=True, gain_db=gain - 2.0, sends={"hall": 0.5})
+    cbn = q.track("contrabassoon_" + stem, "bassoon", stem, legato=True, gain_db=gain - 5.0, sends={"hall": 0.6})
+    tim = q.track("timpani_roll_" + stem, "timpani", stem, art="roll", gain_db=gain - 4.0, sends={"hall": 0.6}) if stem.startswith("bed") else None
+    cel = q.track("cellos_voicing_" + stem, "cello_ens", stem, legato=True, gain_db=gain - 6.0, sends={"hall": 0.6}) if chords else None
+    hrn = q.track("horns_voicing_" + stem, "horn_ens", stem, legato=True, gain_db=gain - 7.0, sends={"hall": 0.7}) if chords else None
+    for b, n, root, qual in segs:
+        lo = low(q, root, 28)
+        bas.add(q.beat(b), n * q.bpb + extra, lo if lo >= 33 else lo + 12, vel - 6)
+        tub.add(q.beat(b), n * q.bpb + extra, lo if lo >= 29 else lo + 12, vel - 8, "sus+swell" if (b // max(n, 1)) % 2 else "sus")
+        cbn.add(q.beat(b, 1.0), n * q.bpb - 1.0, max(34, N(q, root, 2) - (12 if N(q, root, 2) - 12 >= 34 else 0)), vel - 14)
+        if tim:
+            tim.add(q.beat(b), min(n, 2) * q.bpb, fit(N(q, root, 2), 38, 50), vel - 4, "roll+swell")
+        if cel:
+            for m in chord(q, root, "5o" if qual in ("5", "5o", "sus2", "sus4", "b2", "loc", "tri", "dim", "cl") else qual, 2)[:3]:
+                cel.add(q.beat(b, 1.0), n * q.bpb - 1.0 + extra, m, vel - 22)
+            for m in (N(q, root + 7, 2), N(q, root + 12, 3)):
+                hrn.add(q.beat(b, 2.0), n * q.bpb - 2.0 + extra, m, vel - 24, "sus+swell")
+    return bas
+
+
 def organ_floor(q, stem, segs, vel=64, thirty_two=True, chords=False, gain=0.0, extra=1.0):
-    """The cathedral floor: a 16' organ pedal on each segment's root (and the 32' an octave under it), a 5th above it for the organum."""
+    """The cathedral floor: a 16' organ pedal on each segment's root (and the 32' an octave under it), a 5th above it for the organum. Only in the sacred places
+    (ORGAN_OK, and the last third of the Ending); everywhere else the same call gives the orchestral floor (orch_floor)."""
+    if q.p.id == "ending":
+        late = [sg for sg in segs if sg[0] >= 24]
+        early = [sg for sg in segs if sg[0] < 24]
+        if early:
+            orch_floor(q, stem, early, vel, chords, gain, extra)
+        segs = late
+        if not segs:
+            return None
+    elif q.p.id not in ORGAN_OK:
+        return orch_floor(q, stem, segs, vel, chords, gain, extra)
     p16 = q.track("organ_pedal_" + stem, "organ_pedal", stem, legato=True, gain_db=gain, sends={"hall": 0.8})
     p32 = q.track("organ32_" + stem, "organ32", stem, legato=True, gain_db=gain - 1.0, sends={"hall": 0.6}) if thirty_two else None
     ch = q.track("organ_chords_" + stem, "organ_loud", stem, legato=True, gain_db=gain - 6.0, sends={"hall": 0.9}) if chords else None
@@ -236,7 +274,7 @@ def sub_under(q, stem, bar_beats, vel=96, gain=0.0, dur=3.5):
 RANGES = {"horn_ens": (34, 77), "trombone": (38, 74), "tuba": (28, 62), "trumpet": (55, 82), "violin_ens": (55, 96), "viola_ens": (48, 86),
           "cello_ens": (36, 76), "cello_solo": (36, 79), "violin_solo": (55, 100), "bass_ens": (28, 60), "choir_ah": (38, 82), "choir_oo": (38, 82),
           "choir_morph": (38, 82), "choir_men": (38, 76), "choir_chant": (38, 74), "choir_chant_t": (38, 74), "choir_chant_s": (38, 74), "choir_chant_k": (38, 74),
-          "voice_solo": (55, 84), "organ": (24, 96), "organ_loud": (36, 96), "organ_pedal": (30, 60), "organ32": (30, 60), "bassoon": (34, 75), "wine_glass": (60, 96)}
+          "voice_solo": (55, 84), "organ": (24, 96), "organ_loud": (36, 96), "organ_pedal": (30, 60), "organ32": (30, 60), "bassoon": (34, 75), "wine_glass": (60, 96), "bass_clarinet": (62, 94), "alto_flute": (60, 88)}
 
 
 def conform(piece):

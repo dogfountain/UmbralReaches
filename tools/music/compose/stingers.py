@@ -37,19 +37,19 @@ def _extras(sid, q):
         for k in range(8):
             sn.add(q.beat(0, 3.0 + k * 0.125), 0.25, 60, 50 + k * 6, "hit")
         drum("field", "field_drum", 1.0, sends={"hall": 0.5}).add(q.beat(0, 0.0), 4.0, 60, 110, "hit")
-        og = q.track("organ", "organ32", "main", legato=True, gain_db=0.0, sends={"hall": 0.7})
+        og = q.track("tuba_pedal", "tuba", "main", legato=True, gain_db=0.0, sends={"hall": 0.7})
         og.add(q.beat(0), 6 * 4, 38, 80)
     elif sid == "stinger_defeat":
         sub_under(q, "main", [(0, 0.0, N(q, 0, 1) + 12)], vel=118, gain=7.0, dur=10.0)
         vs = _t(q, "voice", "voice_solo", legato=True, sends={"hall": 0.95, "chapel": 0.3}, gain_db=3.0)
         line(q, vs, 0, [(5, 3), (3, 3), (2, 3), (1, 6)], beat=2.0, vel=62, oct_=0, scale=1.0)
-        og = q.track("organ", "organ32", "main", legato=True, gain_db=1.0, sends={"hall": 0.8})
+        og = q.track("tuba_pedal", "tuba", "main", legato=True, gain_db=1.0, sends={"hall": 0.8})
         og.add(q.beat(0), 5 * 4, 38, 84)
         drum("field", "field_drum", 2.0, sends={"hall": 0.6}).add(q.beat(0, 2.0), 4.0, 60, 100, "hit")
     elif sid == "stinger_act":
         sub_under(q, "main", [(5, 0.0, N(q, 0, 1) + 12), (0, 0.0, N(q, 0, 1) + 12)], vel=112, gain=6.0, dur=8.0)
         chant(q, "main", 1, [(1, 2), (5, 2), (8, 2), (7, 1), (5, 3)], beat=0.0, vel=88, oct_=-1, name="men", gain=1.0, scale=0.9)
-        og = q.track("organ", "organ32", "main", legato=True, gain_db=0.0, sends={"hall": 0.8})
+        og = q.track("tuba_pedal", "tuba", "main", legato=True, gain_db=0.0, sends={"hall": 0.8})
         og.add(q.beat(0), 6 * 4, N(q, 0, 2), 80)
         drum("field", "field_drum", 1.0, sends={"hall": 0.5}).add(q.beat(5, 0.0), 4.0, 60, 112, "hit")
     elif sid == "stinger_discovery":
@@ -64,7 +64,8 @@ def _extras(sid, q):
 def build_stinger(sid):
     globals()["_" + sid]()
     _extras(sid, _LAST)
-    return conform(_LAST.p)
+    from compose import motion as M
+    return M.orchestrate(conform(_LAST.p))
 
 
 def _stinger_victory():

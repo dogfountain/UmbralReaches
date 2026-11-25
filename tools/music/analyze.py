@@ -372,6 +372,103 @@ def stasis_scan(ids, brief=False):
         print("%-22s %s" % (pid, " | ".join(out)))
 
 
+FAMILY = {"strings": ("violin", "viola", "cello", "bass_ens", "harp"), "brass": ("horn", "trombone", "tuba", "trumpet"), "winds": ("flute", "oboe", "bassoon", "clarinet", "bass_clar", "alto_flute"),
+          "bells": ("tubular", "glock", "celesta", "wine_glass"), "choir": ("choir", "voice"), "organ": ("organ",), "synth": ("sub", "air")}
+
+
+def _features(p, root=None):
+    spb = 60.0 / p.bpm
+    fam = {k: 0.0 for k in FAMILY}
+    fam["perc"] = 0.0
+    onsets = 0
+    for t in p.tracks:
+        d = sum(n[1] for n in t.notes) * spb
+        onsets += len(t.notes)
+        placed = False
+        for k, names in FAMILY.items():
+            if any(t.instrument.startswith(n) for n in names):
+                fam[k] += d
+                placed = True
+                break
+        if not placed:
+            fam["perc"] += sum(min(n[1], 1.0) for n in t.notes) * spb
+    tot = max(sum(fam.values()), 1e-9)
+    theme = (p.meta.get("tune") or (p.meta.get("motifs") or {}).get("a") or [])
+    degs = [tok[0] for tok in theme if tok[0] is not None]
+    ivs = tuple(b - a for a, b in zip(degs, degs[1:]))
+    rhy = tuple(round(tok[1] / max(theme[0][1], 0.5), 1) for tok in theme)
+    vec = {"bpm": p.bpm, "bpb": p.beats_per_bar, "fam": {k: v / tot for k, v in fam.items()}, "ivs": set(zip(ivs, ivs[1:])) | set((i,) for i in ivs), "rhy": set(rhy),
+           "dens": onsets / max(p.seconds, 1.0)}
+    if root:
+        try:
+            pj, st = load_piece(os.path.join(root, p.id))
+            x = sum(st.values())
+            b, cen = band_shares(x)
+            vec["spec"] = b[:5]
+        except Exception:
+            pass
+    return vec
+
+
+def _dist(a, b):
+    import math
+    d = abs(math.log2(a["bpm"] / b["bpm"])) * 1.0
+    d += 0.0 if a["bpb"] == b["bpb"] else 0.5
+    ja = len(a["ivs"] & b["ivs"]) / max(len(a["ivs"] | b["ivs"]), 1)
+    d += 1.0 - ja
+    jr = len(a["rhy"] & b["rhy"]) / max(len(a["rhy"] | b["rhy"]), 1)
+    d += 0.5 * (1.0 - jr)
+    d += sum(abs(a["fam"][k] - b["fam"][k]) for k in a["fam"])
+    d += 0.3 * abs(math.log2(max(a["dens"], 0.1) / max(b["dens"], 0.1)))
+    if "spec" in a and "spec" in b:
+        d += 2.0 * sum(abs(x - y) for x, y in zip(a["spec"], b["spec"]))
+    return d
+
+
+def distinct_report(root, ids, threshold=1.0):
+    """Round 8 ('not the same slop'): a per-piece fingerprint (tempo, meter, theme contour and rhythm, instrument-family shares, onset density, spectral band shares of the
+    rendered audio) and the distance of every piece from its nearest neighbour. A distance under `threshold` marks a near-duplicate."""
+    from compose import ALL
+    feats = {}
+    for pid in ids:
+        feats[pid] = _features(ALL[pid](), root)
+    print("%-22s %6s %4s  %-34s %-6s nearest (distance)" % ("piece", "bpm", "bpb", "instrument shares (str/brass/wind/bell/perc)", "dens"))
+    worst = (9e9, "", "")
+    for pid, f in feats.items():
+        near = min(((_dist(f, g), q) for q, g in feats.items() if q != pid))
+        fam = f["fam"]
+        print("%-22s %6.0f %4d  %2.0f/%2.0f/%2.0f/%2.0f/%2.0f%s %6.1f %s (%.2f)" % (pid, f["bpm"], f["bpb"], 100 * fam["strings"], 100 * fam["brass"], 100 * fam["winds"], 100 * fam["bells"],
+              100 * fam["perc"], " " * 12, f["dens"], near[1], near[0]))
+        if near[0] < worst[0]:
+            worst = (near[0], pid, near[1])
+    print("closest pair: %s and %s, distance %.2f (%s)" % (worst[1], worst[2], worst[0], "NEAR-DUPLICATE" if worst[0] < threshold else "distinct"))
+
+
+def usage_report(ids):
+    """Round 8 (Luke: 'why is the whole score an organ?'): how much of each piece is organ and how much is the synthesised choir, as a share of its sounding time
+    (note-seconds of pitched notes) and the track names. org = organ, pad = choir pads (sustained), chant = choir syllables, voice = the synth solo voice."""
+    from compose import ALL
+    for pid in ids:
+        p = ALL[pid]()
+        spb = 60.0 / p.bpm
+        tot = {"org": 0.0, "pad": 0.0, "chant": 0.0, "voice": 0.0, "all": 0.0}
+        for t in p.tracks:
+            if t.instrument in UNPITCHED:
+                continue
+            d = sum(n[1] for n in t.notes) * spb
+            tot["all"] += d
+            if t.instrument.startswith("organ"):
+                tot["org"] += d
+            elif t.instrument.startswith("choir_chant"):
+                tot["chant"] += d
+            elif t.instrument.startswith("choir"):
+                tot["pad"] += d
+            elif t.instrument == "voice_solo":
+                tot["voice"] += d
+        a = max(tot["all"], 1e-9)
+        print("%-22s organ %4.1f%% | choir pad %4.1f%% | chant %4.1f%% | solo voice %4.1f%%" % (pid, 100 * tot["org"] / a, 100 * tot["pad"] / a, 100 * tot["chant"] / a, 100 * tot["voice"] / a))
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("args", nargs="*")
@@ -384,6 +481,8 @@ def main():
     ap.add_argument("--mud", action="store_true")
     ap.add_argument("--clash", action="store_true")
     ap.add_argument("--stasis", action="store_true")
+    ap.add_argument("--usage", action="store_true")
+    ap.add_argument("--distinct", action="store_true")
     a = ap.parse_args()
     root = os.path.join(HERE, "..", "..", "art", "audio", "music")
     if a.args and os.path.isdir(a.args[0]) and os.path.exists(os.path.join(a.args[0], "piece.json")):
@@ -395,6 +494,12 @@ def main():
             ids = a.args
         ids = ids or sorted(x for x in os.listdir(root) if os.path.exists(os.path.join(root, x, "piece.json")))
         dirs = [os.path.join(root, i) for i in ids]
+    if a.distinct:
+        distinct_report(os.path.dirname(dirs[0].rstrip("/")), [os.path.basename(d.rstrip("/")) for d in dirs])
+        return
+    if a.usage:
+        usage_report([os.path.basename(d.rstrip("/")) for d in dirs])
+        return
     if a.stasis:
         stasis_scan([os.path.basename(d.rstrip("/")) for d in dirs])
         return
