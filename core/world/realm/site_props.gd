@@ -143,7 +143,7 @@ static func parts_indoor(file: String) -> Array:
 ## [{mesh, mat}] of a glb under art/models/props/: one per `<part>__<set>` mesh (the -colonly node is no mesh).
 static func _glb_parts(file: String, lift := true) -> Array:
 	var out: Array = []
-	var ps := Kit.scene("props/%s.glb" % file)
+	var ps := Kit.scene("props/%s.glb" % file.trim_suffix(".glb"))       # (callers name a prop with or without its extension: the yards and the hidden clues pass "x.glb")
 	if ps == null:
 		return out
 	var root := ps.instantiate()

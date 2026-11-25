@@ -116,10 +116,10 @@ func _curve() -> void:
 	for b in 3:
 		check("the curve climbs outward (ring %d -> %d: %.2f -> %.2f)" % [b, b + 1, means[b], means[b + 1]], float(means[b + 1]) > float(means[b]))
 	check("a plain pawn at the hub reads level 2", Tiers.level_for(0, Vector3(4, 0, 36), 1) == 2, str(Tiers.level_for(0, Vector3(4, 0, 36), 1)))
-	for c: Vector2 in [Vector2(-477.0, -178.5), Vector2(477.0, -166.5), Vector2(490.5, 469.5)]:
+	for c: Vector2 in [Vector2(-477.0, -178.5), Vector2(472.0, -100.0), Vector2(490.5, 469.5)]:        # (the NE corner is the endgame's, which moved rigidly with Endgame.O, not spread: the old (318, -100) is (472, -100))
 		var lv := Tiers.level_for(Tiers.base_at(Vector3(c.x, 0, c.y)), Vector3(c.x, 0, c.y), 1)
 		check("a far corner reads level 20+ (%s)" % c, lv >= 20, str(lv))
-	check("the road past the March Wall is not Hearthward's road", Tiers.base_at(Vector3(-298.0, 0, 86.5)) >= 1 and Tiers.base_at(Vector3(-96.0, 0, 75.5)) == 0)
+	check("the road past the March Wall is not Hearthward's road", Tiers.base_at(Vector3(-298.0, 0, 86.5)) >= 1 and Tiers.base_at(Vector3(100.0, 0, 77.3)) == 0)       # (the chapel's ground took the old (-96, 75.5) once the places spread; (100, 77.3) is the road's own)
 
 
 func _ambush_sites() -> void:
