@@ -23,7 +23,7 @@ const PAIRS: Array = [
 	["road to Saltmarket", Vector2(0, 33), Vector2(321.0, 124.5)],
 	["road to the Anchoress's gate (the Anchorholds)", Vector2(0, 33), Vector2(313.0, -196.5)],
 	["road to Stillwater", Vector2(0, 33), Vector2(330.0, 61.5)],     # the lake's south shore (realm_layout fire spot): the spread had put the old point (313, 1.5) in the water,
-	["road to the Grandmother Oak", Vector2(0, 33), Vector2(-107.0, 265.0)],
+	["road to the Grandmother Oak's door", Vector2(0, 33), Vector2(-107.4, 258.6)],     # the door (the hollow behind it is cut off from the mesh at its sill: foes meet her at the door)
 	["road to the Empty Plinth's approach", Vector2(0, 33), Vector2(-321.0, -112.5)],
 	["road to the plinth valley's camp", Vector2(0, 33), Vector2(-280.5, -169.5)],
 ]
@@ -64,10 +64,6 @@ func _ready() -> void:
 			gap = Vector2(end.x - b.x, end.z - b.z).length()
 		print("NAVREACH probe %s: from %s to %s ends %s gap %.1f m, %d points, closest mesh point %s" % [pr[0], a, b, end, gap, path.size(), NavigationServer3D.map_get_closest_point(map, b)])
 		ok(gap <= REACH_M, "%s (ends %.1f m short)" % [pr[0], gap])
-	for q: Vector2 in [Vector2(-107.4, 258.6), Vector2(-107.4, 262.0), Vector2(-107.0, 265.0), Vector2(-107.4, 252.0)]:     # the Oak's door, inside it, its middle, outside
-		var pa := NavAssist.path(_snap(_pt(Vector2(0, 33))), _pt(q))
-		var pe := pa[pa.size() - 1] if pa.size() > 0 else Vector3.ZERO
-		print("NAVREACH oak probe %s: ground %s, path ends %s (%.1f m), mesh point %s" % [q, _pt(q), pe, Vector2(pe.x - q.x, pe.z - q.y).length(), NavigationServer3D.map_get_closest_point(map, _pt(q))])
 	print("NAVREACH %s" % ("PASS" if fails == 0 else "FAIL %d" % fails))
 	get_tree().quit(0 if fails == 0 else 1)
 
