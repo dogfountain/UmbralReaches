@@ -12,6 +12,7 @@ extends RefCounted
 
 const ClothCollide := preload("res://core/anim/cloth_collide.gd")
 const RobeCover := preload("res://core/anim/robe_cover.gd")
+const ClothBody := preload("res://core/anim/cloth_body.gd")
 
 const FAMILIES := {
 	# family: [stiffness, drag, gravity, radius, damping at the root, at the end, colliders]
@@ -36,7 +37,7 @@ const LOD_STEP: Array[Dictionary] = [{}, {"robe": 2, "cloak": 2, "belt": 99}, {"
 
 ## Rebuild the cloth for another level of detail (frees the old simulator and collider modifier first; nothing accumulates).
 static func set_lod(sk: Skeleton3D, lod: int) -> SpringBoneSimulator3D:
-	for nm in ["Cloth", "ClothCollide", "RobeCover"]:
+	for nm in ["Cloth", "ClothCollide", "RobeCover", "ClothBody"]:
 		var old := sk.get_node_or_null(nm)
 		if old != null:
 			sk.remove_child(old)
@@ -118,6 +119,14 @@ static func attach(sk: Skeleton3D, size := 1.0, lod: int = 0) -> SpringBoneSimul
 		sk.add_child(rc)
 	else:
 		rc.free()
+	# last: the body made solid to the cloth, per drawn vertex on the GPU (core/anim/cloth_body.gd; only where the model's owner
+	# gave it pushable materials: the wanderer's, core/player/wanderer_look.gd)
+	var body: SkeletonModifier3D = ClothBody.new()
+	if body.call("setup", sk):
+		body.name = "ClothBody"
+		sk.add_child(body)
+	else:
+		body.free()
 	return sb
 
 

@@ -1,37 +1,67 @@
 extends SkeletonModifier3D
-## The robe kept over the legs (Luke, 25 Nov: "the trailing leg pokes out of the clothing mid-stride"). A long robe hangs from
-## the hips on spring chains (Cloth_robe_<k>_<seg>, core/anim/cloth_springs.gd) that meet the legs only through soft capsules
-## at the chains' own bones (core/anim/cloth_collide.gd): the skin between two chains has no collider, and a trailing shin went
-## through the back panel. Run after the springs and the soft collision, this swings each panel about its root, outward, just
-## far enough that the knee, the mid-shin and the ankle of any leg under it stay CLEAR inside it, as the pose is drawn (foot
-## IK and holds included). The springs' own state is untouched, so when the leg comes forward the panel eases back to where
-## they hold it. A soft maximum (no corner where a leg starts to touch) and an eased swing (no kick from the swing itself).
-## Built by ClothSprings.attach when the skeleton has robe chains and legs. No allocations after setup.
+## The robe moved by the legs (Luke, 25-26 Nov: "the trailing leg pokes out of the clothing mid-stride", "The front leg phases
+## through the robe, it doesn't push it out of the way", "No clipping, only the body moving the robe"). A long robe hangs from the
+## hips on spring chains (Cloth_robe_<k>_<seg>, core/anim/cloth_springs.gd); the springs meet the legs only through soft capsules
+## at the chains' own bones (core/anim/cloth_collide.gd), and the chain line hangs 3-6 cm outside the cloth it carries, so a
+## knee went through the front panel and a heel through the back. Run after the springs and the soft collision, this turns each
+## panel's segments outward, root first, just far enough that the legs' capsules (core/anim/cloth_body.gd: thighs, knees, shins,
+## heels, feet, fitted to his trousers and boots) stay inside the CLOTH: each chain's clearance is the leg's own radius plus how far
+## the coat's inner face hangs inside the chain there (measured on the coat at rest) plus a lining. Every panel does it, the
+## front ones included: a striding knee carries the front of the coat forward and up over the thigh, and the cloth below the knee
+## hangs from it (each joint keeps only part of the turn above it: wool drapes, it is not a board); a heel kicked back carries the
+## back hem out over the boot (the back chains also cover a heel or toe a little below their hem). A leg near the split between
+## two chains pushes both (the coat's own weights say which chains carry the cloth at each angle round him).
+## Out at once (the leg is never let through) on a soft maximum (no corner when a leg starts to touch); back with weight: each
+## segment's lift falls back on a damped spring carrying the speed the leg gave it (no snap). The springs' own state is untouched.
+## core/anim/cloth_body.gd then pushes every drawn vertex out of the body on the GPU (the last step): this keeps the garment's
+## shape right so that push is a few millimetres, not a tent. Built by ClothSprings.attach when the skeleton has robe chains and
+## legs. No allocations after setup.
 ## No class_name (project rule): const RobeCover := preload("res://core/anim/robe_cover.gd")
 
-const FRONT := 0.35                     ## the front panels follow a striding or lifted knee this far (the coat is closed there now)
-const BACK_ROOM := 0.07                 ## m: how far the back hem hangs out beyond its chains (wanderer_clothfix.py flared it)
-const CLEAR := 0.06                     ## m: the leg's own girth plus the robe's lining
-const SPAN := 0.2                       ## m to either side of a panel where a leg still counts as under it
-const MAX_SWING := 1.25                 ## rad (a running heel kick goes far back)
+const ClothBody := preload("res://core/anim/cloth_body.gd")
+
+const LINING := 0.012                   ## m: the cloth never closer than this to a leg's skin, as the bones draw it
+const MAX_SWING := 1.3                  ## rad: a sprinting thigh lifts the front of the coat this far at most
 const COUPLE := 0.3                     ## how far each robe bone is drawn toward its two neighbours' turn (the cloth between two
                                         ## chains is one piece: chains swinging apart stretched the skin between them)
-const FOLD := [0.55, 0.35, 0.25]         ## the share of a panel's swing at each joint down its chain (more than 1 in all: a lower
-                                        ## joint turns a shorter length)
-const BEND := 0.35                      ## rad: the sharpest fold allowed at a joint down a robe chain
-const SPREAD := 0.6                     ## a panel swung out over a leg takes its neighbours along this far
+const BEND := 0.35                      ## rad: the sharpest fold the springs' coupling allows at a joint down a robe chain
+const SPREAD := 0.6                     ## a panel lifted by a leg takes its neighbours along this far
+const KEEP_FRONT := 0.4                 ## the share of the lift above a joint the cloth below keeps: the front drapes over the knee,
+const KEEP_BACK := 0.85                 ## the back swings out over a heel nearly as one panel
+const HEM_REACH := 0.12                 ## m below its hem where a back chain still covers a heel or toe kicked up behind
+const W_FULL := 0.12                    ## a chain carrying this share of the cloth at a leg point's angle must clear it fully
+const OMEGA := 7.5                      ## rad/s: the lift falls back on this spring (heavy wool: about half a second)
+const ZETA := 0.85
+const SOFT := 0.04                      ## rad: the width of the soft maximum
 
-var _root := PackedInt32Array()          ## each chain's root bone and its first child
-var _child := PackedInt32Array()
-var _legs := PackedInt32Array()          ## knee, ankle per leg
-var _toes := PackedInt32Array()          ## the balls of the feet (a heel kicked up behind shows the boot's toe last)
-var _sw := PackedFloat32Array()          ## the swing applied last frame, per chain (eased)
 var _seg := []                           ## per chain: its bones root down (PackedInt32Array)
 var _rest_q: Array[Quaternion] = []      ## each of those bones' rest rotation, chain by chain, segment by segment
 var _q: Array[Quaternion] = []           ## scratch: their parent-space turn this frame
-var _tgt := PackedFloat32Array()         ## scratch: each chain's wanted swing
 var _split := -1                         ## the pair (k, k+1 mod n) that is the coat's front split: never coupled
+var _base := PackedInt32Array()          ## per chain: the index of its first segment in the per-segment arrays
+var _ldir := PackedVector3Array()        ## per segment: the bone's direction down the chain, in its own frame, and its length
+var _len := PackedFloat32Array()
+var _drop := PackedFloat32Array()        ## per segment: how far below the chain's root its head hangs at rest (m)
+var _inset := PackedFloat32Array()       ## per segment and at the hem (n + 1 per chain): how far the coat's inner face is inside the
+                                         ## chain line at that joint, at rest (m; negative where the cloth hangs outside it)
+var _wt := PackedFloat32Array()          ## per chain x ANG bins: the share of the coat each chain carries at that angle round him
+var _back := PackedFloat32Array()        ## per chain: how much it faces behind (0 front .. 1 back), at rest
+var _sw := PackedFloat32Array()          ## per segment: the lift applied (rad, beyond the springs' pose and the drape), its speed
+var _sv := PackedFloat32Array()
+var _tg := PackedFloat32Array()          ## scratch: per segment, the lift wanted this frame
+var _gq: Array[Quaternion] = []          ## scratch: per segment, its global turn as the springs left it
+var _lb := PackedInt32Array()            ## leg capsules: bone, both ends in its rest frame, radius
+var _la := PackedVector3Array()
+var _lz := PackedVector3Array()
+var _lr := PackedFloat32Array()
+var _pts := PackedVector3Array()         ## scratch: this frame's leg points, their radius, their angle bin
+var _prad := PackedFloat32Array()
+var _pbin := PackedInt32Array()
+var _hips := -1
+var _hips_rest_q := Quaternion.IDENTITY
 
+const ANG := 72
+const SAMPLES := {"UpperLeg": [0.3, 0.55, 0.8, 1.0], "LowerLeg": [0.0, 0.33, 0.66, 1.0], "Foot": [0.0, 0.5, 1.0], "Toes": [1.0]}
 
 ## The robe's skin without the legs (call once on the instanced model, before anything duplicates its meshes): a robe vertex
 ## weighted partly to a thigh or a shin is pulled toward the leg while the panel it hangs from swings out over it (the
@@ -154,25 +184,15 @@ func _couple(sk: Skeleton3D) -> void:
 			sk.set_bone_pose_rotation(bones[s], (d * _rest_q[base[c] + s]).normalized())
 
 
+
+
 func setup(sk: Skeleton3D) -> bool:
-	var k := 0
-	while sk.find_bone("Cloth_robe_%d_0" % k) >= 0 and sk.find_bone("Cloth_robe_%d_1" % k) >= 0:
-		_root.append(sk.find_bone("Cloth_robe_%d_0" % k))
-		_child.append(sk.find_bone("Cloth_robe_%d_1" % k))
-		k += 1
-	for s in ["Left", "Right"]:
-		var kn := sk.find_bone(s + "LowerLeg")
-		var an := sk.find_bone(s + "Foot")
-		if kn < 0 or an < 0:
-			return false
-		_legs.append(kn)
-		_legs.append(an)
-		_toes.append(sk.find_bone(s + "Toes"))
-	_sw.resize(_root.size())
-	_sw.fill(0.0)
-	_tgt.resize(_root.size())
-	var front := -INF
-	for c in _root.size():
+	_hips = sk.find_bone("Hips")
+	if _hips < 0:
+		return false
+	_hips_rest_q = sk.get_bone_global_rest(_hips).basis.get_rotation_quaternion()
+	var c := 0
+	while sk.find_bone("Cloth_robe_%d_0" % c) >= 0 and sk.find_bone("Cloth_robe_%d_1" % c) >= 0:
 		var bones := PackedInt32Array()
 		var s := 0
 		while sk.find_bone("Cloth_robe_%d_%d" % [c, s]) >= 0:
@@ -182,88 +202,305 @@ func setup(sk: Skeleton3D) -> bool:
 			_q.append(Quaternion.IDENTITY)
 			s += 1
 		_seg.append(bones)
-		# the front split: the neighbouring pair whose midpoint is furthest forward (the model faces +z)
-		var a := sk.get_bone_global_rest(_root[c]).origin
-		var b2 := sk.get_bone_global_rest(_root[(c + 1) % _root.size()]).origin
-		if (a.z + b2.z) * 0.5 > front and _root.size() > 2:
-			front = (a.z + b2.z) * 0.5
-			_split = c
-	_split = -1       # the cloth pass closed the coat's front over the thighs: the two front chains move as one piece too
-	return not _root.is_empty()
-
-
-func _process_modification() -> void:
-	var sk := get_skeleton()
-	if sk == null or _root.is_empty():
-		return
-	var pts: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]
-	for l in 2:
-		var kn := sk.get_bone_global_pose(_legs[l * 2]).origin
-		var an := sk.get_bone_global_pose(_legs[l * 2 + 1]).origin
-		pts[l * 4] = kn
-		pts[l * 4 + 1] = kn.lerp(an, 0.55)
-		pts[l * 4 + 2] = an
-		pts[l * 4 + 3] = sk.get_bone_global_pose(_toes[l]).origin if _toes[l] >= 0 else an
-	var hips := sk.find_bone("Hips")
-	var centre := sk.get_bone_global_pose(hips).origin if hips >= 0 else Vector3.ZERO
-	var e := 1.0 - exp(-30.0 * maxf(get_process_delta_time(), 0.001))
-	_couple(sk)
-	_tgt.fill(0.0)
-	for k in _root.size():
-		var g0 := sk.get_bone_global_pose(_root[k])
-		var r0 := g0.origin
-		var d := sk.get_bone_global_pose(_child[k]).origin - r0
-		var rad := Vector3(r0.x - centre.x, 0.0, r0.z - centre.z)
-		if rad.length_squared() < 0.0001 or d.length_squared() < 0.000001:
-			continue
-		rad = rad.normalized()
-		var tg := Vector3(-rad.z, 0.0, rad.x)
-		var cur := atan2(d.dot(rad), -d.y)                        # the panel's tilt outward as the springs left it
-		var need := -1.0
-		# the coat's back hangs out past its chains (the cloth pass flared it, BACK_FLARE in wanderer_clothfix.py): the chain need
-		# not reach as far there
-		var clear := CLEAR - BACK_ROOM * smoothstep(0.3, 0.8, -rad.z)
-		for p: Vector3 in pts:
-			var v := p - r0
-			var below := -v.y
-			if below < 0.2:
-				continue
-			var w := 1.0 - smoothstep(SPAN * 0.35, SPAN, absf(v.dot(tg)))
-			if w <= 0.001:
-				continue
-			need = maxf(need, (atan2(v.dot(rad) + clear, below) - cur) * w)
-		# the front panels do not open over a striding knee: the coat's front split is meant to show the leg (the
-		# model faces +z in its own space); the back and the sides cover fully
-		var front := lerpf(1.0, FRONT, smoothstep(0.2, 0.75, rad.z))
-		_tgt[k] = minf(0.5 * (need + sqrt(need * need + 0.0016)) * front, MAX_SWING)
-	var n := _root.size()
-	for k in n:
-		# a panel swung out takes its neighbours part of the way (the skin between them is not torn apart)
-		var nb := 0.0
-		if k != _split:
-			nb = maxf(nb, _tgt[(k + 1) % n])
-		if (k - 1 + n) % n != _split:
-			nb = maxf(nb, _tgt[(k - 1 + n) % n])
-		var target := maxf(_tgt[k], nb * SPREAD)
-		# out at once when a leg pushes harder (never let it through), back eased
-		_sw[k] = target if target > _sw[k] else lerpf(_sw[k], target, e)
-	for k in n:
-		var g0 := sk.get_bone_global_pose(_root[k])
-		var r0 := g0.origin
-		var rad := Vector3(r0.x - centre.x, 0.0, r0.z - centre.z)
-		if rad.length_squared() < 0.0001:
-			continue
-		rad = rad.normalized()
-		if _sw[k] < 0.002:
-			continue
-		# the swing goes down the chain (a share at each joint, root first): the panel folds out over the leg like heavy cloth,
-		# not turned as one board from the hips
-		var ax := Vector3.DOWN.cross(rad).normalized()
-		var bones: PackedInt32Array = _seg[k]
+		c += 1
+	if _seg.is_empty():
+		return false
+	# the legs: the body's capsules (fitted to his trousers and boots where the model's owner asked for the fit)
+	for cap: Array in ClothBody.capsules(sk, sk.has_meta(&"cloth_push_pads")):
+		var nm := String(cap[0])
+		for k: String in SAMPLES:
+			if nm.ends_with(k) and (nm.begins_with("Left") or nm.begins_with("Right")):
+				var bi := sk.find_bone(nm)
+				var inv := sk.get_bone_global_rest(bi).affine_inverse()
+				for t: float in SAMPLES[k]:
+					_lb.append(bi)
+					_la.append(inv * (cap[1] as Vector3))
+					_lz.append(inv * (cap[2] as Vector3))
+					_lr.append(float(cap[3]))
+					_prad.append(t)            # the point's place along its capsule
+	if _lb.is_empty():
+		return false
+	_pts.resize(_lb.size())
+	_pbin.resize(_lb.size())
+	# the chains at rest: each segment's direction and length, how far below the root it hangs
+	var o := sk.get_bone_global_rest(_hips).origin
+	for ci in _seg.size():
+		var bones: PackedInt32Array = _seg[ci]
+		_base.append(_ldir.size())
+		var top := sk.get_bone_global_rest(bones[0]).origin
 		for s in bones.size():
-			var f: float = FOLD[mini(s, FOLD.size() - 1)]
+			var b := bones[s]
+			var off: Vector3
+			if s + 1 < bones.size():
+				off = sk.get_bone_rest(bones[s + 1]).origin
+			else:
+				off = _rest_q[_ldir.size()].inverse() * sk.get_bone_rest(b).origin       # the springs' extended end (from the parent)
+			_ldir.append(off.normalized())
+			_len.append(off.length())
+			_drop.append(top.y - sk.get_bone_global_rest(b).origin.y)
+		var r0 := top - o
+		_back.append(smoothstep(0.0, 0.8, -r0.z / maxf(Vector2(r0.x, r0.z).length(), 0.001)))
+	var n := _ldir.size()
+	_sw.resize(n)
+	_sw.fill(0.0)
+	_sv.resize(n)
+	_sv.fill(0.0)
+	_tg.resize(n)
+	_gq.resize(n)
+	_geometry(sk)
+	return true
+
+
+## The coat at rest, measured once per skeleton (kept on it: a level-of-detail switch rebuilds this node): which chains carry the
+## cloth at each angle round him (the coat's own weights), and how far its inner face hangs inside each chain at each joint.
+## Without the coat mesh (or for a model whose owner did not ask for it): neighbouring chains share by angle, a 4 cm inset.
+func _geometry(sk: Skeleton3D) -> void:
+	var nc := _seg.size()
+	var o := sk.get_bone_global_rest(_hips).origin
+	var key := &"robe_cover_geo"
+	if sk.has_meta(key):
+		var geo: Array = sk.get_meta(key)
+		_wt = geo[0]
+		_inset = geo[1]
+		return
+	var phi := PackedFloat32Array()
+	for ci in nc:
+		var r0 := sk.get_bone_global_rest((_seg[ci] as PackedInt32Array)[0]).origin - o
+		phi.append(atan2(r0.x, r0.z))
+	# the joints' rest points, the hem's at the end of each chain
+	var joints: Array = []
+	for ci in nc:
+		var bones: PackedInt32Array = _seg[ci]
+		var js := PackedVector3Array()
+		for s in bones.size():
+			js.append(sk.get_bone_global_rest(bones[s]).origin)
+		var last := sk.get_bone_global_rest(bones[bones.size() - 1])
+		var i := _base[ci] + bones.size() - 1
+		js.append(last.origin + last.basis.get_rotation_quaternion() * _ldir[i] * _len[i])
+		joints.append(js)
+	_wt.resize(nc * ANG)
+	_wt.fill(0.0)
+	_inset.resize(nc * 4 + _ldir.size())
+	_inset.fill(0.04)
+	var tot := PackedFloat32Array()
+	tot.resize(ANG)
+	tot.fill(0.0)
+	var coat: MeshInstance3D = null
+	if sk.has_meta(&"cloth_push_pads"):
+		var most := 0
+		for mi: MeshInstance3D in sk.find_children("*", "MeshInstance3D", true, false):
+			if mi.skin == null or String(mi.name).contains("_LOD"):
+				continue
+			var k := 0
+			for b in mi.skin.get_bind_count():
+				if String(mi.skin.get_bind_name(b)).begins_with("Cloth_robe"):
+					k += 1
+			if String(mi.name).contains("Coat"):            # (every garment's skin lists every bone: the coat by its name first)
+				k += 100000
+			if k > most:
+				most = k
+				coat = mi
+	var inner: Array = []                   # per chain, per joint: the smallest radius of the cloth near it (plain Arrays: a
+	for ci in nc:                           # packed array taken out of an Array is a copy)
+		var a: Array = []
+		a.resize((joints[ci] as PackedVector3Array).size())
+		a.fill(INF)
+		inner.append(a)
+	if coat != null:
+		var arr := coat.mesh.surface_get_arrays(0)
+		var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+		var bo: PackedInt32Array = arr[Mesh.ARRAY_BONES]
+		var we: PackedFloat32Array = arr[Mesh.ARRAY_WEIGHTS]
+		var per := bo.size() / maxi(v.size(), 1)
+		var chain := PackedInt32Array()
+		var mt: Array[Transform3D] = []
+		for b in coat.skin.get_bind_count():
+			var bn := String(coat.skin.get_bind_name(b))
+			var bi := sk.find_bone(bn)
+			chain.append(int(bn.get_slice("_", 2)) if bn.begins_with("Cloth_robe") else -1)
+			mt.append(sk.get_bone_global_rest(bi) * coat.skin.get_bind_pose(b) if bi >= 0 else Transform3D.IDENTITY)
+		var cw := PackedFloat32Array()
+		cw.resize(nc)
+		for i in v.size():
+			var p := Vector3.ZERO
+			cw.fill(0.0)
+			var rw := 0.0
+			for k in per:
+				var w := we[i * per + k]
+				if w > 0.0:
+					p += (mt[bo[i * per + k]] * v[i]) * w
+					var ch := chain[bo[i * per + k]]
+					if ch >= 0 and ch < nc:
+						cw[ch] += w
+						rw += w
+			var d := p - o
+			var f := atan2(d.x, d.z)
+			var r := Vector2(d.x, d.z).length()
+			if rw > 0.3 and d.y < -0.1:
+				var bin := int(floor((f + PI) / TAU * ANG)) % ANG
+				for ch in nc:
+					_wt[ch * ANG + bin] += cw[ch]
+				tot[bin] += rw
+			for ch in nc:
+				if absf(angle_difference(f, phi[ch])) > 0.15:
+					continue
+				var js: PackedVector3Array = joints[ch]
+				for j in js.size():
+					if absf(p.y - js[j].y) < (0.04 if j + 1 < js.size() else 0.07):
+						inner[ch][j] = minf(inner[ch][j], r)
+	for bin in ANG:
+		var f := (float(bin) + 0.5) / ANG * TAU - PI
+		if tot[bin] < 0.5:                   # no cloth measured there: neighbouring chains share by angle
+			tot[bin] = 0.0
+			for ch in nc:
+				_wt[ch * ANG + bin] = exp(-pow(angle_difference(f, phi[ch]) / 0.5, 2.0))
+				tot[bin] += _wt[ch * ANG + bin]
+		for ch in nc:
+			_wt[ch * ANG + bin] /= maxf(tot[bin], 1e-6)
+	for ch in nc:
+		var js: PackedVector3Array = joints[ch]
+		for j in js.size():
+			var rin: float = inner[ch][j]
+			if rin < INF:
+				_inset[ch * 4 + j] = Vector2(js[j].x - o.x, js[j].z - o.z).length() - rin
+	sk.set_meta(key, [_wt, _inset])
+
+
+## The inset (m) of chain `c`'s cloth at `drop` metres below its root (linear between its joints, the hem's at the end).
+func _inset_at(c: int, drop: float) -> float:
+	var bones: PackedInt32Array = _seg[c]
+	var n := bones.size()
+	var b0 := _base[c]
+	var prev_d := 0.0
+	var prev_i := _inset[c * 4]
+	for j in range(1, n + 1):
+		var dj: float
+		if j < n:
+			dj = _drop[b0 + j]
+		else:
+			dj = _drop[b0 + n - 1] + _len[b0 + n - 1]
+		var ij := _inset[c * 4 + mini(j, 3)]
+		if drop <= dj:
+			return lerpf(prev_i, ij, clampf((drop - prev_d) / maxf(dj - prev_d, 0.001), 0.0, 1.0))
+		prev_d = dj
+		prev_i = ij
+	return prev_i
+
+
+func _process_modification_with_delta(delta: float) -> void:
+	var sk := get_skeleton()
+	if sk == null or _seg.is_empty():
+		return
+	var dt := clampf(delta, 0.0, 1.0 / 30.0)
+	_couple(sk)
+	var hp := sk.get_bone_global_pose(_hips)
+	var hq := hp.basis.get_rotation_quaternion() * _hips_rest_q.inverse()
+	var up := hq * Vector3.UP
+	var fw := hq * Vector3(0, 0, 1)               # the model faces +z in its own space
+	var rt := up.cross(fw).normalized()
+	var o := hp.origin
+	var down := -up
+	# the legs as drawn: points along each capsule, their radius, the angle round him they are at
+	for i in _lb.size():
+		var g := sk.get_bone_global_pose(_lb[i])
+		var p := (g * _la[i]).lerp(g * _lz[i], _prad[i])
+		_pts[i] = p
+		var d := p - o
+		_pbin[i] = int(floor((atan2(d.dot(rt), d.dot(fw)) + PI) / TAU * ANG)) % ANG
+	var nc := _seg.size()
+	# 1. each chain's wanted lift per segment, root down, in the chain's own plane (its radius out from him, and down him)
+	for c in nc:
+		var bones: PackedInt32Array = _seg[c]
+		var b0 := _base[c]
+		var j0 := sk.get_bone_global_pose(bones[0]).origin
+		var radv := j0 - o
+		radv -= up * radv.dot(up)
+		if radv.length_squared() < 1e-6:
+			continue
+		var rad := radv.normalized()
+		var keep := lerpf(KEEP_FRONT, KEEP_BACK, _back[c])
+		var hx := 0.0
+		var hy := 0.0
+		var ext := 0.0
+		for s in bones.size():
+			var i := b0 + s
 			var gq := sk.get_bone_global_pose(bones[s]).basis.get_rotation_quaternion()
-			var q := Quaternion(ax, _sw[k] * f) * gq
-			var par := sk.get_bone_parent(bones[s])
-			var pq := sk.get_bone_global_pose(par).basis.get_rotation_quaternion() if par >= 0 else Quaternion.IDENTITY
-			sk.set_bone_pose_rotation(bones[s], (pq.inverse() * q).normalized())
+			_gq[i] = gq
+			var dv := gq * _ldir[i]
+			var dr := dv.dot(rad)
+			var dd := dv.dot(down)
+			var cur := atan2(dr, dd)
+			var l := _len[i] * sqrt(dr * dr + dd * dd)
+			var base := cur + keep * ext
+			var reach := l * maxf(cos(base), 0.15)
+			if s == bones.size() - 1:
+				reach += HEM_REACH * _back[c]
+			var need := -INF
+			for k in _pts.size():
+				var w := clampf(_wt[c * ANG + _pbin[k]] / W_FULL, 0.0, 1.0)
+				if w < 0.02:
+					continue
+				var v := _pts[k] - j0
+				var py := v.dot(down)
+				var dy := py - hy
+				if dy < 0.01 or dy > reach:
+					continue
+				var px := v.dot(rad)
+				var tq := atan2(px + _lr[k] + _inset_at(c, py) + LINING - hx, dy)
+				need = maxf(need, (tq - base) * w)
+			var lift := 0.0
+			if need > -INF:
+				lift = minf(0.5 * (need + sqrt(need * need + SOFT * SOFT)), MAX_SWING)
+			_tg[i] = lift
+			var t := base + lift
+			hx += l * sin(t)
+			hy += l * cos(t)
+			ext = t - cur
+	# 2. a lifted panel takes its neighbours along (the skin between them is not torn apart); 3. out at once, back with weight
+	for c in nc:
+		var bones: PackedInt32Array = _seg[c]
+		var cl: int = (c - 1 + nc) % nc
+		var cr: int = (c + 1) % nc
+		for s in bones.size():
+			var i := _base[c] + s
+			var t := _tg[i]
+			if s < (_seg[cl] as PackedInt32Array).size():
+				t = maxf(t, SPREAD * _tg[_base[cl] + s])
+			if s < (_seg[cr] as PackedInt32Array).size():
+				t = maxf(t, SPREAD * _tg[_base[cr] + s])
+			if t >= _sw[i]:
+				_sv[i] = minf(0.5 * (t - _sw[i]) / maxf(dt, 0.001), 2.5) if dt > 0.0 else 0.0
+				_sw[i] = t
+			elif dt > 0.0:
+				var a := -OMEGA * OMEGA * (_sw[i] - t) - 2.0 * ZETA * OMEGA * _sv[i]
+				_sv[i] += a * dt
+				_sw[i] += _sv[i] * dt
+				if _sw[i] < t:
+					_sw[i] = t
+					_sv[i] = maxf(_sv[i], 0.0)
+	# 4. the turns, root down: each segment keeps part of the lift above it and adds its own
+	var hips_q := hp.basis.get_rotation_quaternion()
+	for c in nc:
+		var bones: PackedInt32Array = _seg[c]
+		var b0 := _base[c]
+		var any := false
+		for s in bones.size():
+			if _sw[b0 + s] > 0.0005:
+				any = true
+		if not any:
+			continue
+		var radv := sk.get_bone_global_pose(bones[0]).origin - o
+		radv -= up * radv.dot(up)
+		if radv.length_squared() < 1e-6:
+			continue
+		var ax := down.cross(radv.normalized()).normalized()
+		var keep := lerpf(KEEP_FRONT, KEEP_BACK, _back[c])
+		var par := sk.get_bone_parent(bones[0])
+		var pq := sk.get_bone_global_pose(par).basis.get_rotation_quaternion() if par >= 0 and par != _hips else hips_q
+		var e := 0.0
+		for s in bones.size():
+			var i := b0 + s
+			e = keep * e + _sw[i]
+			var nq := Quaternion(ax, e) * _gq[i]
+			sk.set_bone_pose_rotation(bones[s], (pq.inverse() * nq).normalized())
+			pq = nq

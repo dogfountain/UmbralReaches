@@ -1,0 +1,54 @@
+// The wanderer's woollens (WA_Cloth of art/models/aaa/wanderer.glb, as WandererLook drives it): the glb's StandardMaterial3D written out
+// (albedo, ORM: occlusion R, roughness G, metal B; normal map; the trims' emission, multiplied; the linen weave as a multiplied detail
+// with its own normal on UV2), so that its vertices can be pushed out of the body (core/anim/cloth_push.gdshaderinc: the body is
+// solid to the cloth, the last step of every drawn frame). WandererLook copies every value from the glb's material and keeps
+// driving the soak (albedo, roughness, specular) and the runes (emission_energy) here.
+shader_type spatial;
+render_mode blend_mix, depth_draw_opaque, cull_disabled, diffuse_burley, specular_schlick_ggx;
+
+#include "res://core/anim/cloth_push.gdshaderinc"
+
+uniform vec4 albedo : source_color = vec4(1.0);
+uniform sampler2D texture_albedo : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D texture_orm : hint_default_white, filter_linear_mipmap, repeat_enable;
+uniform float roughness : hint_range(0.0, 1.0) = 1.0;
+uniform float metallic : hint_range(0.0, 1.0) = 1.0;
+uniform float specular : hint_range(0.0, 1.0) = 0.5;
+uniform sampler2D texture_normal : hint_roughness_normal, filter_linear_mipmap, repeat_enable;
+uniform float normal_scale = 1.0;
+uniform sampler2D texture_emission : source_color, hint_default_black, filter_linear_mipmap, repeat_enable;
+uniform vec4 emission : source_color = vec4(1.0);
+uniform float emission_energy = 1.0;
+uniform float detail_on = 0.0;
+uniform sampler2D texture_detail_albedo : source_color, hint_default_white, filter_linear_mipmap, repeat_enable;
+uniform sampler2D texture_detail_normal : hint_normal, filter_linear_mipmap, repeat_enable;
+uniform vec3 uv1_scale = vec3(1.0);
+uniform vec3 uv1_offset = vec3(0.0);
+uniform vec3 uv2_scale = vec3(1.0);
+uniform vec3 uv2_offset = vec3(0.0);
+
+void vertex() {
+	UV = UV * uv1_scale.xy + uv1_offset.xy;
+	UV2 = UV2 * uv2_scale.xy + uv2_offset.xy;
+	cloth_push(VERTEX, NORMAL, TANGENT, BINORMAL);
+}
+
+void fragment() {
+	vec4 albedo_tex = texture(texture_albedo, UV);
+	ALBEDO = albedo.rgb * albedo_tex.rgb;
+	vec4 orm = texture(texture_orm, UV);
+	METALLIC = orm.b * metallic;
+	SPECULAR = specular;
+	ROUGHNESS = orm.g * roughness;
+	NORMAL_MAP = texture(texture_normal, UV).rgb;
+	NORMAL_MAP_DEPTH = normal_scale;
+	EMISSION = emission.rgb * texture(texture_emission, UV).rgb * emission_energy;
+	AO = orm.r;
+	AO_LIGHT_AFFECT = 0.0;
+	if (detail_on > 0.5) {
+		vec4 detail_tex = texture(texture_detail_albedo, UV2);
+		vec4 detail_norm_tex = texture(texture_detail_normal, UV2);
+		ALBEDO = mix(ALBEDO, ALBEDO * detail_tex.rgb, detail_tex.a);
+		NORMAL_MAP = mix(NORMAL_MAP, detail_norm_tex.rgb, detail_tex.a);
+	}
+}

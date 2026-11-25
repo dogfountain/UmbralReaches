@@ -11,6 +11,7 @@ extends Node3D
 ## failure too (exit 1; a watchdog after 200 s). Load by path.
 
 const WClips := preload("res://core/player/wanderer_clips.gd")
+const ClothBody := preload("res://core/anim/cloth_body.gd")
 
 const ACCEL := 14.0
 const DECEL := 14.0
@@ -51,7 +52,23 @@ var _st_seg := {}                 ## region -> [max stretch, max squeeze, sample
 var _st_k := 0
 var _st_bind := false                ## --stretch-ref=bind: against the garment's own cut (its bind lengths): only what grows past it
 var _st_worst := [1.0, ""]
-var _st_pairs := {}                  ## edges stretched past 10%, counted by their two vertices' main bones           ## the worst edge of the segment: ratio, and where
+var _pierce := 0                  ## --pierce=n: every n-th drawn frame, the legs' garments (thighs, shins, boots) tested against the
+                                  ## coat as drawn ("WCR PIERCE" per segment): a leg vertex outside the coat where the coat hangs is
+                                  ## drawn through the cloth; one in an opening of it (the split, a lifted hem) is a glimpse
+var _pc_coat: Array = []          ## the coat: [rest vertices, bones, weights, per, bmap, bind]
+var _pc_legs: Array = []          ## per leg garment: [same..., part (0 thigh, 1 shin, 2 boot)]
+var _pc := {}                     ## per segment: counts and the worst frame
+var _pc_k := 0
+var _clip := 0                    ## --clip=n: every n-th drawn frame, every garment's vertices (every 2nd) against the body's capsules
+                                  ## (core/anim/cloth_body.gd), raw (as the bones put them) and drawn (after the GPU push): "WCR CLIP"
+var _cl_mesh: Array = []          ## per garment: mesh record + [name, pad]
+var _cl := {}                     ## per segment: per garment [samples, raw > 1 cm, drawn > 1 cm, raw max, drawn max], worst capsule
+var _cl_k := 0
+var _cl_tot := {}                 ## the whole run: per garment the same
+var _wx := ""                     ## --wx=gale|rain|blizzard: that weather over every segment (the weather segments keep their own)
+var _proj_prev := NAN             ## where he stood on screen in the frame last drawn (the strips crop round it)
+var _frames_dir := ""       ## --frames-dir=: every strip frame also saved alone at full size (for a video)
+var _st_pairs := {}                ## edges stretched past 10%, counted by their two vertices' main bones           ## the worst edge of the segment: ratio, and where
 var _cam_yaw := NAN               ## the lens' heading, eased (a lens turned with every tick of his facing would swing)
 var _snap := {}                   ## bone name -> world position as last drawn (skeleton_updated)
 var _rest := {}
@@ -119,6 +136,14 @@ func _ready() -> void:
 			_look_y = float(a.substr(9))
 		elif a.begins_with("--stretch="):
 			_stretch = int(a.substr(10))
+		elif a.begins_with("--pierce="):
+			_pierce = int(a.substr(9))
+		elif a.begins_with("--clip="):
+			_clip = int(a.substr(7))
+		elif a.begins_with("--wx="):
+			_wx = a.substr(5)
+		elif a.begins_with("--frames-dir="):
+			_frames_dir = a.substr(13)
 		elif a == "--stretch-ref=bind":
 			_st_bind = true
 		elif a == "--no-cover":
@@ -158,6 +183,8 @@ func _ready() -> void:
 			rc.queue_free()
 	if _stretch > 0:
 		_stretch_setup()
+	if _pierce > 0 or _clip > 0:
+		_pierce_setup()
 	_build_segments()
 	skel.skeleton_updated.connect(_on_skel)                # the pose as drawn: after the modifiers (foot IK, locks)
 	_begin_pass()
@@ -217,6 +244,7 @@ func _stage() -> void:
 	cam.fov = 50.0
 	add_child(cam)
 	cam.make_current()
+	cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF     # placed every drawn frame: an interpolated lens lagged him
 
 
 # --- the run -----------------------------------------------------------------------------------------------------------
@@ -370,6 +398,15 @@ func _next() -> void:
 		_strip_imgs.clear()
 		_strip_k = 0
 	(_segs[_si][2] as Callable).call()
+	if _wx != "" and not String(_segs[_si][0]).contains("gale") and not String(_segs[_si][0]).contains("rain") \
+			and not String(_segs[_si][0]).contains("blizzard") and not String(_segs[_si][0]).contains("fog"):
+		var back := Basis(Vector3.UP, _yaw) * Vector3.BACK          # a head wind where he faces as the segment starts
+		var d := Vector2(back.x, back.z)
+		rig.wclips.wx_force = {
+			"gale": {"dir": d, "strength": 1.0, "gale": 1.0, "turbulence": 0.6, "w": {"gale": 1.0}},
+			"rain": {"dir": d, "strength": 0.6, "gale": 0.0, "turbulence": 0.4, "w": {"torrential_rain": 1.0}, "soak_set": 1.0, "snow_set": 0.0},
+			"blizzard": {"dir": d, "strength": 0.8, "gale": 0.3, "turbulence": 0.5, "w": {"blizzard": 1.0}, "snowfall": 1.0, "snow_set": 1.0},
+		}.get(_wx, {})
 
 
 func _end_pass() -> void:
@@ -377,6 +414,11 @@ func _end_pass() -> void:
 	r["fps"] = float(_frames) / maxf(_dt_sum, 0.001)
 	print("WCR PASS %d Hz: %d frames, %.1f fps measured, wall frame times %.1f..%.1f ms" % [_rates[_pass], _frames, r["fps"],
 		_wall_min * 1000.0, _wall_max * 1000.0])
+	for mn: String in _cl_tot:
+		var t: Array = _cl_tot[mn]
+		print("WCR CLIP TOTAL %3d Hz %-9s %s samples %d | raw > 1 cm %.2f%% max %.1f cm | drawn > 1 cm %d (%.3f%%) max %.2f cm" % [
+			_rates[_pass], _wx if _wx != "" else "clear", mn, t[0], 100.0 * t[1] / maxf(t[0], 1), t[3] * 100.0, t[2], 100.0 * t[2] / maxf(t[0], 1), t[4] * 100.0])
+	_cl_tot.clear()
 	_wall_min = 1.0
 	_wall_max = 0.0
 	_frames = 0
@@ -473,7 +515,7 @@ func _process(_delta: float) -> void:
 	else:
 		var fy := cxf.basis.get_euler().y
 		_cam_yaw = fy if is_nan(_cam_yaw) else lerp_angle(_cam_yaw, fy, 1.0 - exp(-2.0 * clampf(wall, 0.0, 0.1)))
-		var off: Vector3 = {"side": Vector3(1, 0, 0), "lside": Vector3(-1, 0, 0), "front": Vector3(0, 0, -1), "back": Vector3(0, 0, 1)}.get(_cam_mode, Vector3(1, 0, 0))
+		var off: Vector3 = {"side": Vector3(1, 0, 0), "lside": Vector3(-1, 0, 0), "front": Vector3(0, 0, -1), "back": Vector3(0, 0, 1), "tq": Vector3(0.7, 0, -0.72)}.get(_cam_mode, Vector3(1, 0, 0))
 		cam.global_position = cp + Basis(Vector3.UP, _cam_yaw) * off * _cam_dist + Vector3(0, _look_y - 0.5, 0)
 	cam.look_at(cp + Vector3(0, _look_y, 0))
 	_strip_frame()
@@ -737,6 +779,248 @@ func _stretch_report() -> void:
 	_st_seg.clear()
 
 
+## The skinned vertices of a mesh record ([rest vertices, bones, weights, per, bmap, bind]) under the pose `g`.
+func _skin(m: Array, g: Array[Transform3D]) -> PackedVector3Array:
+	var v: PackedVector3Array = m[0]
+	var bo: PackedInt32Array = m[1]
+	var we: PackedFloat32Array = m[2]
+	var per: int = m[3]
+	var bmap: PackedInt32Array = m[4]
+	var bind: Array = m[5]
+	var mt: Array[Transform3D] = []
+	for b in bind.size():
+		mt.append(g[bmap[b]] * (bind[b] as Transform3D) if bmap[b] >= 0 else Transform3D.IDENTITY)
+	var out := PackedVector3Array()
+	out.resize(v.size())
+	for i in v.size():
+		var p := Vector3.ZERO
+		var ws := 0.0
+		for k in per:
+			var w := we[i * per + k]
+			if w > 0.0:
+				p += (mt[bo[i * per + k]] * v[i]) * w
+				ws += w
+		out[i] = p / ws if ws > 0.0001 else v[i]
+	return out
+
+
+func _mesh_rec(mi: MeshInstance3D) -> Array:
+	var arr := mi.mesh.surface_get_arrays(0)
+	var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	var bo: PackedInt32Array = arr[Mesh.ARRAY_BONES]
+	var bmap := PackedInt32Array()
+	var bind: Array = []
+	for b in mi.skin.get_bind_count():
+		var bn := mi.skin.get_bind_name(b)
+		bmap.append(skel.find_bone(bn) if bn != &"" else mi.skin.get_bind_bone(b))
+		bind.append(mi.skin.get_bind_pose(b))
+	return [v, bo, arr[Mesh.ARRAY_WEIGHTS], bo.size() / maxi(v.size(), 1), bmap, bind]
+
+
+func _pierce_setup() -> void:
+	if not skel.has_meta(&"cloth_push_pads"):       # a build before ClothBody: its garments and body, as core/player/wanderer_look.gd names them
+		skel.set_meta(&"cloth_push_pads", {"G_Coat": 0.014, "G_Tunic": 0.006, "G_Mantle": 0.012, "G_Hood": 0.012, "G_Tail": 0.01, "G_Sleeve": 0.008, "G_Bell": 0.008})
+		skel.set_meta(&"cloth_body_meshes", PackedStringArray(["G_BodyHead", "G_Hair", "G_Thigh", "G_Shin", "G_Boot", "G_Glove"]))
+	for mi: MeshInstance3D in rig.wclips.model.find_children("*", "MeshInstance3D", true, false):
+		var nm := String(mi.name)
+		if nm.contains("LOD") or mi.skin == null or mi.mesh == null:
+			continue
+		if nm == "G_Coat":
+			_pc_coat = _mesh_rec(mi)
+		var pads: Dictionary = skel.get_meta(&"cloth_push_pads", {})
+		for k: String in pads:
+			if nm.begins_with(k):
+				_cl_mesh.append(_mesh_rec(mi) + [nm, float(pads[k])])
+		for part in 3:
+			if nm.begins_with(["G_Thigh", "G_Shin", "G_Boot"][part]):
+				_pc_legs.append(_mesh_rec(mi) + [part])
+	for c: Array in ClothBody.capsules(skel):
+		print("WCR CAPS %s r %.3f %s %s" % [c[0], c[3], c[1], c[2]])
+	if skel.has_meta(&"robe_cover_geo"):
+		print("WCR ROBE inset per chain and joint (m): ", (skel.get_meta(&"robe_cover_geo") as Array)[1])
+	print("WCR PIERCE coat %d vertices, %d leg garments" %[(_pc_coat[0] as PackedVector3Array).size() if not _pc_coat.is_empty() else 0,
+		_pc_legs.size()])
+
+
+const PC_NA := 48           ## angle bins (7.5 degrees) and height bins (2.5 cm, -1.0 .. +0.2 m about the hips)
+const PC_NH := 48
+
+
+## One drawn frame: the coat binned round the hips' own axis (its outermost radius per angle and height, its lowest point per
+## angle); each leg vertex within the coat's reach is pierced when it lies further out than the coat there (by 5 mm), a glimpse
+## when the coat has no cloth there (the split, a hem lifted off it).
+func _pierce_sample() -> void:
+	if _pc_coat.is_empty():
+		return
+	var g: Array[Transform3D] = []
+	g.resize(skel.get_bone_count())
+	for i in skel.get_bone_count():
+		g[i] = skel.get_bone_global_pose(i)
+	var hb := skel.find_bone("Hips")
+	var q := g[hb].basis.get_rotation_quaternion() * skel.get_bone_global_rest(hb).basis.get_rotation_quaternion().inverse()
+	var up := q * Vector3.UP
+	var fw := q * Vector3(0, 0, 1)
+	var rt := up.cross(fw).normalized()
+	fw = rt.cross(up).normalized()
+	var o := g[hb].origin
+	var rmax := PackedFloat32Array()
+	rmax.resize(PC_NA * PC_NH)
+	rmax.fill(-1.0)
+	var low := PackedFloat32Array()
+	low.resize(PC_NA)
+	low.fill(9.0)
+	var body := skel.get_node_or_null(^"ClothBody")
+	var coat := _skin(_pc_coat, g)
+	if body != null and not OS.get_cmdline_user_args().has("--pierce-raw"):     # the coat as drawn: pushed out of the body
+		var pad: float = (skel.get_meta(&"cloth_push_pads", {}) as Dictionary).get("G_Coat", 0.0)
+		for i in coat.size():
+			coat[i] = ClothBody.push(coat[i], pad, body.cap_a, body.cap_b)
+	for p in coat:
+		var d := p - o
+		var h := d.dot(up)
+		var x := d.dot(rt)
+		var z := d.dot(fw)
+		var a := int(floor((atan2(x, z) + PI) / TAU * PC_NA)) % PC_NA
+		var r := int(floor((h + 1.0) / 0.025))
+		if r < 0 or r >= PC_NH:
+			continue
+		var i := a * PC_NH + r
+		rmax[i] = maxf(rmax[i], sqrt(x * x + z * z))
+		low[a] = minf(low[a], h)
+	var nm: String = _segs[_si][0]
+	if not _pc.has(nm):
+		_pc[nm] = {"n": 0, "pierce": [0, 0, 0], "gap_f": [0, 0, 0], "gap_b": [0, 0, 0], "tot": [0, 0, 0], "depth": 0.0, "worst_t": 0.0,
+			"worst_n": 0, "worst_part": ""}
+	var rec: Dictionary = _pc[nm]
+	rec["n"] += 1
+	var frame_n := 0
+	for m: Array in _pc_legs:
+		var part: int = m[6]
+		for p in _skin(m, g):
+			var d := p - o
+			var h := d.dot(up)
+			var x := d.dot(rt)
+			var z := d.dot(fw)
+			var ang := atan2(x, z)
+			var a := int(floor((ang + PI) / TAU * PC_NA)) % PC_NA
+			var hem := minf(low[a], minf(low[(a + 1) % PC_NA], low[(a + PC_NA - 1) % PC_NA]))
+			if h < hem + 0.03 or h > 0.05:
+				continue                                      # below the hem (the boots walk under it) or up at the belt
+			rec["tot"][part] += 1
+			var r := int(floor((h + 1.0) / 0.025))
+			var best := -1.0
+			for da in [-1, 0, 1]:
+				for dr in [-1, 0, 1]:
+					var rr: int = r + dr
+					if rr >= 0 and rr < PC_NH:
+						best = maxf(best, rmax[((a + da + PC_NA) % PC_NA) * PC_NH + rr])
+			var rv := sqrt(x * x + z * z)
+			if best < 0.0:
+				rec["gap_f" if absf(ang) < 1.4 else "gap_b"][part] += 1
+			elif rv > best + 0.005:
+				rec["pierce"][part] += 1
+				frame_n += 1
+				if rv - best > rec["depth"]:
+					rec["depth"] = rv - best
+					rec["worst_part"] = ["thigh", "shin", "boot"][part]
+	if frame_n > rec["worst_n"]:
+		rec["worst_n"] = frame_n
+		rec["worst_t"] = _st
+
+
+## One drawn frame: every 2nd vertex of every garment against the body's capsules as ClothBody wrote them for this pose. Raw: where
+## the bones (springs, wind, RobeCover...) put it; drawn: after the push the GPU gives it (ClothBody.push, the shader's twin).
+## Depth is measured against the body's own skin (the capsule's radius), not the garment's thickness over it.
+func _clip_sample() -> void:
+	var body := skel.get_node_or_null(^"ClothBody")
+	if _cl_mesh.is_empty():
+		return
+	var ca := PackedVector4Array()
+	var cb := PackedVector4Array()
+	if body != null:
+		ca = body.cap_a
+		cb = body.cap_b
+	else:                                   # a build without ClothBody (the before): the same capsules, from the bones here
+		for c: Array in ClothBody.capsules(skel):
+			var bi := skel.find_bone(c[0])
+			var x := skel.get_bone_global_pose(bi) * skel.get_bone_global_rest(bi).affine_inverse()
+			var a: Vector3 = x * (c[1] as Vector3)
+			var b: Vector3 = x * (c[2] as Vector3)
+			ca.append(Vector4(a.x, a.y, a.z, c[3]))
+			cb.append(Vector4(b.x, b.y, b.z, ClothBody.SOFT))
+	var g: Array[Transform3D] = []
+	g.resize(skel.get_bone_count())
+	for i in skel.get_bone_count():
+		g[i] = skel.get_bone_global_pose(i)
+	var nm: String = _segs[_si][0]
+	if not _cl.has(nm):
+		_cl[nm] = {}
+	var rec: Dictionary = _cl[nm]
+	for m: Array in _cl_mesh:
+		var mn: String = m[6]
+		var pad: float = m[7]
+		if not rec.has(mn):
+			rec[mn] = [0, 0, 0, 0.0, 0.0, {}, 0]
+		var r: Array = rec[mn]
+		var pts := _skin(m, g)
+		var fr_raw := 0
+		for i in range(0, pts.size(), 2):
+			var p := pts[i]
+			var d0 := ClothBody.depth(p, ca, cb)
+			var q := ClothBody.push(p, pad, ca, cb) if d0.x > -1.0 else p
+			var d1 := ClothBody.depth(q, ca, cb)
+			r[0] += 1
+			if d0.x > 0.01:
+				r[1] += 1
+				fr_raw += 1
+				var cn: String = body.call("cap_name", int(d0.y)) if body != null else String(ClothBody.capsules(skel)[int(d0.y)][0])
+				r[5][cn] = int(r[5].get(cn, 0)) + 1
+			if d1.x > 0.01:
+				r[2] += 1
+			r[3] = maxf(r[3], d0.x)
+			r[4] = maxf(r[4], d1.x)
+		r[6] = maxi(r[6], fr_raw)
+
+
+func _clip_report() -> void:
+	var nm: String = _segs[_si][0]
+	if not _cl.has(nm):
+		return
+	var line := "WCR CLIP %3d Hz %-13s" % [_rates[_pass], nm]
+	for mn: String in _cl[nm]:
+		var r: Array = _cl[nm][mn]
+		var caps: Dictionary = r[5]
+		var ks := caps.keys()
+		ks.sort_custom(func(a, b) -> bool: return int(caps[a]) > int(caps[b]))
+		var top := ""
+		for i in mini(2, ks.size()):
+			top += "%s " % ks[i]
+		line += " | %s raw %.2f%% max %.1f cm (%s) drawn %.3f%% max %.2f cm" % [mn.substr(2), 100.0 * r[1] / maxf(r[0], 1), r[3] * 100.0,
+			top.strip_edges(), 100.0 * r[2] / maxf(r[0], 1), r[4] * 100.0]
+		if not _cl_tot.has(mn):
+			_cl_tot[mn] = [0, 0, 0, 0.0, 0.0]
+		var t: Array = _cl_tot[mn]
+		for k in 3:
+			t[k] += r[k]
+		t[3] = maxf(t[3], r[3])
+		t[4] = maxf(t[4], r[4])
+	print(line)
+	_cl.erase(nm)
+
+
+func _pierce_report() -> void:
+	var nm: String = _segs[_si][0]
+	if not _pc.has(nm):
+		return
+	var rec: Dictionary = _pc[nm]
+	var pct := func(key: String, part: int) -> float: return 100.0 * float(rec[key][part]) / maxf(float(rec["tot"][part]), 1.0)
+	print("WCR PIERCE %3d Hz %-13s frames %d | through thigh %.2f%% shin %.2f%% boot %.2f%% deepest %.1f cm (%s) worst t=%.2f (%d verts) | glimpse front thigh %.2f%% shin %.2f%% boot %.2f%% | back thigh %.2f%% shin %.2f%% boot %.2f%%" % [
+		_rates[_pass], nm, rec["n"], pct.call("pierce", 0), pct.call("pierce", 1), pct.call("pierce", 2), rec["depth"] * 100.0,
+		rec["worst_part"], rec["worst_t"], rec["worst_n"], pct.call("gap_f", 0), pct.call("gap_f", 1), pct.call("gap_f", 2),
+		pct.call("gap_b", 0), pct.call("gap_b", 1), pct.call("gap_b", 2)])
+	_pc.erase(nm)
+
+
 ## Any point of the body that moves more in one frame than its last speed carries it (by 5 cm) is a jump: named.
 func _jumps(sx: Transform3D, dt: float) -> void:
 	for k: String in ["hips", "head", "handR"]:
@@ -759,6 +1043,8 @@ func _jumps(sx: Transform3D, dt: float) -> void:
 
 ## Frame strips: --strip=<segment>,<n> saves n consecutive frames from the middle of that segment into one PNG per rate.
 func _strip_frame() -> void:
+	var cx := _proj_prev                # the frame read back is the last one drawn: crop round where he stood in it
+	_proj_prev = cam.unproject_position(rig.get_global_transform_interpolated().origin + Vector3(0, 0.9, 0)).x
 	if _strip_seg == "" or _segs[_si][0] != _strip_seg or _st < _strip_t0 or _strip_imgs.size() >= _strip_n:
 		return
 	_strip_k += 1
@@ -768,8 +1054,13 @@ func _strip_frame() -> void:
 	var w := img.get_width()
 	var h := img.get_height()
 	var cw := int(h * 0.5)
-	img = img.get_region(Rect2i(w / 2 - cw / 2, 0, cw, h))
+	var x0 := w / 2 - cw / 2
+	if not is_nan(cx):
+		x0 = clampi(int(cx * float(w) / get_viewport().get_visible_rect().size.x) - cw / 2, 0, w - cw)
+	img = img.get_region(Rect2i(x0, 0, cw, h))
 	var sw := _strip_w
+	if _frames_dir != "":
+		img.save_png("%s/%s_%d_%03d.png" % [_frames_dir, _strip_seg, _rates[_pass], _strip_imgs.size()])
 	img.resize(sw, sw * 2)
 	_strip_imgs.append(img)
 	if _strip_imgs.size() == _strip_n and _strip_dir != "":
@@ -794,6 +1085,10 @@ func _close_segment() -> void:
 		_diag()
 	if _stretch > 0:
 		_stretch_report()
+	if _pierce > 0:
+		_pierce_report()
+	if _clip > 0:
+		_clip_report()
 	var nm: String = _segs[_si][0]
 	var a: Dictionary = _m["acc"]
 	var line := "WCR %3d Hz %-12s slip %.3f m/s (%s) | acc hips %.1f head %.1f handL %.1f handR %.1f orb %.1f | ang %.0f rad/s2 (%s)" % [
@@ -814,6 +1109,14 @@ func _on_skel() -> void:
 		_st_k += 1
 		if _st_k % _stretch == 0:
 			_stretch_sample()
+	if _pierce > 0 and _si >= 0 and _si < _segs.size():
+		_pc_k += 1
+		if _pc_k % _pierce == 0:
+			_pierce_sample()
+	if _clip > 0 and _si >= 0 and _si < _segs.size():
+		_cl_k += 1
+		if _cl_k % _clip == 0:
+			_clip_sample()
 	for side: String in ["Left", "Right"]:
 		for b: String in ["Toes", "Foot"]:
 			_snap[side + b] = sx * skel.get_bone_global_pose(_bi[side + b]).origin
