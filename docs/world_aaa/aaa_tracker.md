@@ -2,7 +2,8 @@
 
 Luke: "everything else we are building is triple a, all the other stuff I asked you, dont forget". The game today rates single-A.
 Nothing here is done until the lead has judged it at full size, in the game's own light, against AAA (and motion against "butter
-smooth, Destiny 2 tier"). Frame-rate gate for all of it: High at 1080p holds a 120 mean with 1% lows >= 100 (perf tour). States:
+smooth, Destiny 2 tier"). Perf is not tested in this round (Luke, 25 Nov: "Perf doesn't need to be tested"; he judges it
+himself later): nothing is held back or sent back for frame rate; agents keep sensible budgets (LODs, no leaks, the RAM guard). States:
 merged (on master, not yet judged in game), running (an agent owns it), sent back (failed review), queued, done (judged AAA).
 
 | Ask (Luke's words, short) | Owner | State |
@@ -41,6 +42,6 @@ merged (on master, not yet judged in game), running (an agent owns it), sent bac
 | "Parameter material is null" (125-420 at night teardown, headless dummy renderer only, no script backtrace): check in the lead's windowed soak whether it occurs in a real renderer | lead | queued (soak) |
 | World build RAM peak ~6.2 GB resident (seen when captures load the night): find what peaks (land heights, flora build, mesh caches) and bring it down before shipping (Luke: RAM must not be overloaded) | lead / perf pass | queued |
 | Script time per frame: the audit's soak (busy Mac) read 55-113 ms of scripts per frame; profile on a quiet machine before the perf pass | lead | queued (quiet machine) |
-| Frame rate held (120 mean, 1% lows >= 100 on High) | every agent's A/B + final perf pass | gate in force; perf pass queued |
+| Frame rate held (120 mean, 1% lows >= 100 on High) | Luke | deferred: Luke judges perf himself later (25 Nov); no agent A/B or perf tour |
 | Final critique of the whole game (Luke: "if anything misses by the hair on your chin, send back immediately"): eleven-role panel, full size, in game light, motion frame by frame; zero tolerance | lead | after every wave lands; repeated until it finds nothing |
-| Ship: one suite, perf, push, app rebuild | lead | after the final critique passes |
+| Ship: one suite, push, app rebuild (perf left to Luke) | lead | after the final critique passes |
