@@ -1,28 +1,28 @@
 {
  "id": "region_thornwood",
  "title": "Thornwood",
- "key": "E",
+ "key": "D",
  "mode": "phrygian",
- "bpm": 60,
+ "bpm": 64,
  "beats_per_bar": 3,
  "bars": 44,
- "bar_sec": 3.0,
- "seconds": 132.0,
+ "bar_sec": 2.8125,
+ "seconds": 123.75,
  "loop": false,
  "role": "region",
  "stems": {
   "main": "region"
  },
- "notes": 55,
+ "notes": 253,
  "files": {
   "main": "main.ogg"
  },
  "master": {
-  "lufs_before": -22.71,
-  "gain_db": -8.29,
-  "lufs_after": -30.98,
+  "lufs_before": -14.55,
+  "gain_db": -16.45,
+  "lufs_after": -31.0,
   "max_reduction_db": -0.0,
-  "peak_db": -15.75
+  "peak_db": -14.67
  },
  "missing": []
 }

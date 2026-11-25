@@ -1,0 +1,32 @@
+{
+ "id": "interior_cave",
+ "title": "A Cave",
+ "key": "D",
+ "mode": "dorian",
+ "bpm": 46,
+ "beats_per_bar": 4,
+ "bars": 16,
+ "bar_sec": 5.2174,
+ "seconds": 83.48,
+ "loop": true,
+ "role": "interior",
+ "stems": {
+  "bed_low": "bed",
+  "bed_mid": "bed",
+  "bed_high": "bed"
+ },
+ "notes": 111,
+ "files": {
+  "bed_low": "bed_low.ogg",
+  "bed_mid": "bed_mid.ogg",
+  "bed_high": "bed_high.ogg"
+ },
+ "master": {
+  "lufs_before": -11.91,
+  "gain_db": -21.09,
+  "lufs_after": -33.0,
+  "max_reduction_db": -0.0,
+  "peak_db": -18.95
+ },
+ "missing": []
+}

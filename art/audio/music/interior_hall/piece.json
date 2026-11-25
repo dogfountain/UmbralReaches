@@ -1,0 +1,32 @@
+{
+ "id": "interior_hall",
+ "title": "A Stone Hall",
+ "key": "D",
+ "mode": "aeolian",
+ "bpm": 50,
+ "beats_per_bar": 4,
+ "bars": 16,
+ "bar_sec": 4.8,
+ "seconds": 76.8,
+ "loop": true,
+ "role": "interior",
+ "stems": {
+  "bed_low": "bed",
+  "bed_mid": "bed",
+  "bed_high": "bed"
+ },
+ "notes": 120,
+ "files": {
+  "bed_low": "bed_low.ogg",
+  "bed_mid": "bed_mid.ogg",
+  "bed_high": "bed_high.ogg"
+ },
+ "master": {
+  "lufs_before": -10.88,
+  "gain_db": -22.12,
+  "lufs_after": -33.0,
+  "max_reduction_db": -0.0,
+  "peak_db": -19.81
+ },
+ "missing": []
+}

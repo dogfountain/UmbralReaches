@@ -3,11 +3,11 @@
  "title": "The Peal",
  "key": "A",
  "mode": "aeolian",
- "bpm": 80,
+ "bpm": 88,
  "beats_per_bar": 4,
  "bars": 32,
- "bar_sec": 3.0,
- "seconds": 96.0,
+ "bar_sec": 2.7273,
+ "seconds": 87.27,
  "loop": true,
  "role": "suite",
  "stems": {
@@ -20,7 +20,7 @@
   "aftermath": "aftermath",
   "rest": "rest"
  },
- "notes": 1638,
+ "notes": 2158,
  "files": {
   "bed_low": "bed_low.ogg",
   "bed_mid": "bed_mid.ogg",
@@ -32,11 +32,11 @@
   "rest": "rest.ogg"
  },
  "master": {
-  "lufs_before": -17.8,
-  "gain_db": -12.2,
+  "lufs_before": -8.22,
+  "gain_db": -21.78,
   "lufs_after": -30.0,
   "max_reduction_db": -0.0,
-  "peak_db": -6.3
+  "peak_db": -9.84
  },
  "missing": []
 }

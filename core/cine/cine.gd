@@ -127,6 +127,10 @@ static func play_scene(host: Node, sc: CineScene, context := {}) -> Cine:
 	var root: Node = tree.current_scene if tree.current_scene != null else tree.root
 	root.add_child(c)
 	if not c.begin(sc, context):
+		# a scene that could not begin (no player, no follow camera: a test's bare world) has no stage and no lens: it must not run one more frame
+		# before the deferred free, or _process reaches `_stage.set_bars` and `_pcam.global_position` on Nil
+		c._done = true
+		c.set_process(false)
 		c.queue_free()
 		return null
 	return c
@@ -542,6 +546,10 @@ func _do(c: Dictionary) -> void:
 			var sd := get_tree().get_first_node_in_group(&"score_director") as ScoreDirector
 			if sd != null:
 				sd.silence(float(c.get("secs", 4.0)))
+		"music":                       # a music cue: {"do": "music", "kind": "bed" | "dread" | "grief", "secs": 12.0} (ScoreDirector.cue)
+			var sc := get_tree().get_first_node_in_group(&"score_director") as ScoreDirector
+			if sc != null:
+				sc.cue(String(c.get("kind", "bed")), float(c.get("secs", 10.0)))
 		"bell":
 			var st := get_tree().get_first_node_in_group(&"story") as StoryDirector
 			if st != null:

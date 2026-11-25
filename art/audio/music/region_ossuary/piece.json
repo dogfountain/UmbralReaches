@@ -1,28 +1,28 @@
 {
  "id": "region_ossuary",
  "title": "The Ossuary",
- "key": "B",
+ "key": "D",
  "mode": "phrygian",
- "bpm": 50,
+ "bpm": 46,
  "beats_per_bar": 4,
  "bars": 28,
- "bar_sec": 4.8,
- "seconds": 134.4,
+ "bar_sec": 5.2174,
+ "seconds": 146.09,
  "loop": false,
  "role": "region",
  "stems": {
   "main": "region"
  },
- "notes": 29,
+ "notes": 289,
  "files": {
   "main": "main.ogg"
  },
  "master": {
-  "lufs_before": -23.16,
-  "gain_db": -7.84,
-  "lufs_after": -30.99,
+  "lufs_before": -11.08,
+  "gain_db": -19.92,
+  "lufs_after": -31.0,
   "max_reduction_db": -0.0,
-  "peak_db": -17.56
+  "peak_db": -16.88
  },
  "missing": []
 }

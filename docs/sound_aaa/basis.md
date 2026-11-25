@@ -68,28 +68,39 @@ Stingers are cues (CueBank) that duck the music and beds through mix_director.
 
 | piece | key / mode | tempo | length | instruments (VSCO 2 CE) |
 |---|---|---|---|---|
-| hearthward (act 1 suite) | D dorian | 72, 4/4 | 32 bars, 107 s | basses, cellos, violas/violins, solo cello, flute, horn, harp, tubular bells, timpani, bass drum, trombone, tuba, snare, toms, trumpet, choir stand-in |
-| peal (act 2 suite) | A aeolian | 80, 4/4 | 32 bars, 96 s | as above; a fifth drone in horns; bells rising from the bottom |
-| aurel (act 3 suite) | D "wrong" (D E F G# A Bb C) | 66, 4/4 | 32 bars, 116 s | as above plus oboe, solo violin, a clock tick counting under the tension |
-| ending (the door is shut) | D ionian | 72, 4/4 | 32 bars, 107 s | as hearthward; the tune in major |
-| region_thornwood | E phrygian | 60, 3/4 | 44 bars, 132 s | basses, cellos, horn, bassoon, solo cello, pizzicato, violin harmonics, tam-tam |
-| region_fen | F# aeolian | 50, 4/4 | 28 bars, 134 s | violas, cello, celesta, solo violin harmonics, harp, glockenspiel |
-| region_moor | A dorian | 58, 4/4 | 30 bars, 124 s | cello fifths, basses, oboe, flute, harp |
-| region_downs | E aeolian | 66, 4/4 | 28 bars, 102 s | violas, basses, flute, solo cello, harp |
-| region_rift | C locrian | 44, 4/4 | 24 bars, 131 s | tuba, trombones, choir stand-in, horn, tam-tam, deep bells |
-| region_ossuary | B phrygian | 50, 4/4 | 28 bars, 134 s | organ, choir stand-in, solo cello, bassoon, tubular bells, celesta, tam-tam |
-| region_heights | Bb lydian | 62, 4/4 | 28 bars, 108 s | violin harmonics, cellos, horn calls, flute, glockenspiel, harp |
-| region_salt | F# dorian | 54, 4/4 | 26 bars, 116 s | violas, flute, solo violin harmonics, glockenspiel, harp |
-| boss_thornwarden | E phrygian | 108, 3/4 (6/8 lurch) | 40 bars, 67 s | timpani, bass drum, cello ostinato, trombone, bassoon, horns; snares, toms, violins |
-| boss_bone_abbot | B phrygian dominant | 84, 4/4 | 32 bars, 91 s | organ, basses, choir stand-in, tolling bells |
-| boss_ascended_warden | D "wrong" | 96, 4/4 | 32 bars, 80 s | cellos, trombone, trumpet, choir stand-in; the Hearth motif inverted |
-| boss_r37_anchoress | A phrygian dominant | 88, 4/4 | 32 bars, 87 s | cellos, violins, tubular bells |
-| boss_r37_hierarch | C# locrian | 76, 4/4 | 32 bars, 101 s | tuba, organ, choir stand-in, bells |
-| stinger_victory | D ionian | 72 | 6 bars, 20 s | horns, bells, harp, strings |
-| stinger_defeat | D aeolian | 60 | 5 bars, 20 s | cellos, basses, tam-tam, choir stand-in |
-| stinger_act | A aeolian | 80 | 6 bars, 18 s | bells, horn fifth, choir stand-in |
-| stinger_discovery | D lydian | 76 | 3 bars, 9.5 s | celesta, harp, violas |
-| stinger_quest | D dorian | 84 | 2 bars, 5.7 s | harp, solo cello |
+The score is GOTHIC AND MARTIAL, carried by a full orchestra (Luke, 25 Nov; build style of Destiny 2's Taken King and Red War, never their tunes):
+a men's choir chanting plainchant in unison and organum (Latin-like syllables), a church organ with a 16' and 32' pedal, slow low brass, tolling
+bells, ritual field drum, marching snare and timpani, mournful solo voice and strings over drones, grand swelling climaxes, modal harmony
+(aeolian, phrygian, dorian) with the occasional cluster, a heavy low end (sub drops under every hit and braam) and a lifted top (air shelf on
+the bright stems). The choir is synthesised (`synth.py`: per-singer formants, vibrato, detune, onset scatter, breath, consonants). Folk colour
+stays only in the village: Hearthward's `rest` stem (harp, cello, viola). Instrument names below are `instruments.json` names; pitches are
+written as semitones above the tonic (`compose/cine.py`; `chant`, `organ_floor`, `sub_under` are the gothic helpers). The per-piece
+descriptions below are the v2 cinematic palette; v3 adds the chant, organ floor, field drum and snare, solo voice and sub drops to each.
+
+| piece | key / mode | tempo | length | instruments |
+|---|---|---|---|---|
+| hearthward (act 1 suite) | D dorian | 72, 4/4 | 32 bars, 107 s | sub, basses, divisi cellos, tuba pedal, choir (oo), horns, violas, violin harmonics, brass swells (braams) cut by war drum and gong; the tune in solo cello and horn; bells, celesta, wine glass; tension: tremolo cluster, heartbeat, air; combat: taiko, war drum, bass/cello ostinato, trombone stabs, anvil, then horn motif, spiccato violins, choir, toms, cymbal risers; `rest` (village): harp, cello, viola |
+| peal (act 2 suite) | A aeolian | 80, 4/4 | 32 bars, 96 s | as above; the tune in tubular bells; a fifth drone in horns; bells rising from the bottom; E major (the wrong note) at the cadence |
+| aurel (act 3 suite) | D "wrong" (D E F G# A Bb C) | 66, 4/4 | 32 bars, 116 s | as above with a morphing choir, wine glass and violin; diminished and tritone chords; a clock tick counting under the tension |
+| ending (the door is shut) | D ionian | 72, 4/4 | 32 bars, 107 s | as above, the tune in major; the choir (ah) in most segments |
+| region_thornwood | E phrygian | 60, 3/4 | 44 bars, 132 s | sub, basses, cellos on a flat second, bass pizzicati, wood knocks (tom), far heartbeat, men's choir, horn and tuba swell with a hit, timpani roll, violin harmonics, breath |
+| region_fen | F# aeolian | 50, 4/4 | 28 bars, 134 s | sub, cellos, far women's choir (ah), violas, drowned tubular bells, wine glass, celesta tune, a deep rumble, far thunder |
+| region_moor | A dorian | 58, 4/4 | 30 bars, 124 s | wind (air), a lone horn tune, answer in cello, frame-drum heartbeat, empty fifths, a choir in the wind, distant brass |
+| region_downs | E aeolian | 66, 4/4 | 28 bars, 102 s | horns and violas in slow minor chords, timpani roll swells landing on the war drum, the tune in horn and cello, choir, bell |
+| region_rift | C locrian | 44, 4/4 | 24 bars, 131 s | tuba, trombones, horns in long swells cut by war drum and gong, choir cluster, anvil far down, rumble, cymbal swell, gong scrape |
+| region_ossuary | B phrygian | 50, 4/4 | 28 bars, 134 s | pipe organ, men's choir, tolled bell, bones (toms), gong, grave drum, the tune in cello and horn |
+| region_heights | Bb lydian | 62, 4/4 | 28 bars, 108 s | high strings, violin harmonics, horn calls, trombone and tuba swells, timpani thunder rolls, soprano choir, wine glass, celesta |
+| region_salt | F# dorian | 54, 4/4 | 26 bars, 116 s | breath (air), wine glass, deep sub, violin harmonic tune, choir (oo), a taiko hit once in a long while, bass pizzicati |
+| boss_thornwarden | E phrygian | 108, 3/4 (6/8 lurch) | 40 bars, 67 s | taiko, war drum, cello/bass ostinato on the flat second, trombones, tuba, men's choir, wood tune in horns; high: toms, violins, shouted choir, cymbal risers; a two-bar breakdown and a landing |
+| boss_bone_abbot | B phrygian dominant | 84, 4/4 | 32 bars, 91 s | pipe organ, basses, choir chanting the tune, tolling bells every second bar, slow war drum |
+| boss_ascended_warden | D "wrong" | 96, 4/4 | 32 bars, 80 s | cello/bass ostinato, trombones, horns, choir, snares; the Hearth motif inverted |
+| boss_r37_anchoress | A phrygian dominant | 88, 4/4 | 32 bars, 87 s | anvil pulse, cellos, soprano choir, bells (the peal gone sharp); high: shrieking tremolo violins, brake drum |
+| boss_r37_hierarch | C# locrian | 76, 4/4 | 32 bars, 101 s | tuba, sub, organ, full choir (morphing), gong and taiko, bells; high: choir top, rumble |
+| stinger_victory | D ionian | 72 | 6 bars, 20 s | war drum, gong, the Hearth motif in low horns over trombones, choir on D major, bells rising, celesta |
+| stinger_defeat | D aeolian | 60 | 5 bars, 20 s | war drum, gong, trombones and tuba sinking, cellos 5-4-3-2-1, men's choir dying, rumble |
+| stinger_act | A aeolian | 80 | 6 bars, 18 s | the peal in tubular bells, horn fifth, trombones, choir, timpani roll, hit and gong |
+| stinger_discovery | D lydian | 76 | 3 bars, 9.5 s | celesta, wine glass, choir (ah), violas, sub, a bell |
+| stinger_quest | D dorian | 84 | 2 bars, 5.7 s | celesta, solo cello, a horn swell, a soft war drum |
 
 22 pieces, 52 stems. The notes are plain data (`tools/music/build.py dump DIR`); `build.py list` prints the table with note counts.
 "Composed" means the motifs, modes, progressions, instrumentation, entrances and silences are written by hand in `tools/music/compose/`;
@@ -161,6 +172,13 @@ $PY tools/music/build.py manifest                                             # 
 python tools/sfx_ai/sfx_list.py --check && python tools/sfx_ai/generate.py --model ~/models/stable-audio-open-1.0 --out $SCRATCH/sao_raw
 $PY tools/sfx_ai/post.py --raw $SCRATCH/sao_raw --out $SCRATCH/sao_final --ogg
 ```
-Open items: a choir (VCSL voice SFZ) to replace the organ stand-in in `instruments.json` (`choir_ah`), a celesta likewise; then render
-and listen. Sounds the model makes are not yet wired to the cue bank (it plays synth cues today); the AI pass writes files under
+The choir is synthesised (`synth.py`: no sung-voice samples exist in the CC0 libraries) and the VCSL drums come from
+`build.py vcsl` (extracts the folders the score uses from `art/audio/_libs/VCSL-1.2.2-RC.zip`). Review tools (nobody can listen in CI):
+`analyze.py` (loudness, band shares, clipping, loop-seam test, `--notes` ranges, `--voicing` chords, `--spec` spectrograms), `probe.py`
+(level and spectrum of one note per instrument), `suite.py` (the listening suite MP3: every piece at the same loudness, with a tracklist).
+Sounds the model makes are not yet wired to the cue bank (it plays synth cues today); the AI pass writes files under
 `art/audio_ai/` and CueBank/Enemy audio pick them up in the next step.
+
+**Owed (round 9, Luke 25 Nov).** Real organ at about 30% of the whole score by stem-seconds (sacred pieces plus sections of Peal, Aurel, the Ending, a region or two, some stingers; lines, pedal, swells, registration changes, not a flat chord); the other 70% has none.
+No piece may be more than about 30% organ-like sustain (held, steady, no new onsets): `analyze.py --sustain` measures it (v7 mean 16%), `--organ` reports organ share per piece and for the whole score; phrase arcs, bow changes, humanised velocity/timing and thinner voicings still to be written.
+The loop-seam check now has a summary (`analyze.py --seam`), to be run on every render; the Rift's 30 s static harmonic stretch is still to be fixed.

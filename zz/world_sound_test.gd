@@ -112,6 +112,13 @@ func _run() -> void:
 		# the Far Reaches' own (docs/living_realm.md)
 		"lanternwood": Vector3(-330, 2, 0), "reedmere": Vector3(-330, 0, 340), "fields": Vector3(-170, 0.5, 340),
 		"bellfall": Vector3(340, 0, 104), "cairns": Vector3(330, 6, 330), "southwood": Vector3(180, 2, 340)}
+	# the Far Reaches' places are the middle of their regions' rects (the Realm was spread 1.5x: the old hand-written spots had fallen into other regions)
+	var far_region := {"lanternwood": "lanternwood", "reedmere": "reedmere", "fields": "fallow", "bellfall": "bellfall", "cairns": "cairns", "southwood": "southwood"}
+	for sc: String in far_region:
+		for r: Dictionary in RealmLayout.REGIONS:
+			if String(r.id) == String(far_region[sc]) and r.has("rect"):
+				var c: Vector2 = (r.rect as Rect2).get_center()
+				where[sc] = Vector3(c.x, float((where[sc] as Vector3).y), c.y)
 	for sc: String in where:
 		var p: Vector3 = where[sc]
 		var mix: Dictionary = AmbienceScript.mix_at(p)
@@ -226,13 +233,19 @@ func _run() -> void:
 	main.add_child(fake)
 	fake.global_position = player.global_position + Vector3(8, 0, 0)
 	await _secs(4.0)
-	check(mu.state == "danger" and mu.intensity > 0.6 and mu._pad_dark.playing, "danger: the dark pad comes in (%.2f)" % mu.intensity)
+	# the composed score (ScoreDirector, tools/music OGG stems) switches the generative layer off (`composed`): ScapeMusic still senses the state, but the pads, the
+	# heartbeat and the lyre stay silent and the director's tension layer carries the danger. Both situations are tested: what plays is whichever is in charge.
+	var comp: bool = bool(mu.get("composed"))
+	if comp:
+		check(mu.state == "danger" and not mu._pad_dark.playing, "danger (composed score): sensed, and the generative dark pad stays out of the composed score's way")
+	else:
+		check(mu.state == "danger" and mu.intensity > 0.6 and mu._pad_dark.playing, "danger: the dark pad comes in (%.2f)" % mu.intensity)
 	var pulse_seen := false
 	for i in 20:
 		await _secs(0.1)
 		if mu._pulse.playing:
 			pulse_seen = true
-	check(pulse_seen, "a heartbeat under it")
+	check(pulse_seen != comp, "a heartbeat under it (generative) or none (the composed tension layer has its own)")
 	var r0: int = mu.reliefs
 	fake.queue_free()
 	await _secs(3.0)
@@ -252,11 +265,14 @@ func _run() -> void:
 		await _secs(6.0)
 		if mu.state != "rest":
 			print("WORLD music at the brazier: %s near %s" % [mu.state, mu.near_names])
-		check(mu.state == "rest" and mu._pad_rest.playing, "by a lit brazier: rest, the warm pad (%s)" % mu.state)
+		check(mu.state == "rest" and (mu._pad_rest.playing != comp), "by a lit brazier: rest, the warm pad (generative) or the composed rest layer (%s)" % mu.state)
 	var notes0: int = mu.notes_played
 	mu._note_t = 0.0
 	await _secs(4.0)
-	check(mu.notes_played > notes0, "the lyre plays (%d notes)" % (mu.notes_played - notes0))
+	if comp:
+		check(mu.notes_played == notes0, "the lyre is silent under the composed score (%d notes)" % (mu.notes_played - notes0))
+	else:
+		check(mu.notes_played > notes0, "the lyre plays (%d notes)" % (mu.notes_played - notes0))
 
 	# ---- synthesis: deterministic, cache matches a fresh build
 	for k: String in ["drip", "twig", "chime", "pulse", "peewit"]:

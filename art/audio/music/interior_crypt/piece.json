@@ -1,0 +1,32 @@
+{
+ "id": "interior_crypt",
+ "title": "A Crypt",
+ "key": "D",
+ "mode": "phrygian",
+ "bpm": 44,
+ "beats_per_bar": 4,
+ "bars": 16,
+ "bar_sec": 5.4545,
+ "seconds": 87.27,
+ "loop": true,
+ "role": "interior",
+ "stems": {
+  "bed_low": "bed",
+  "bed_mid": "bed",
+  "bed_high": "bed"
+ },
+ "notes": 117,
+ "files": {
+  "bed_low": "bed_low.ogg",
+  "bed_mid": "bed_mid.ogg",
+  "bed_high": "bed_high.ogg"
+ },
+ "master": {
+  "lufs_before": -11.03,
+  "gain_db": -21.97,
+  "lufs_after": -33.0,
+  "max_reduction_db": -0.0,
+  "peak_db": -18.96
+ },
+ "missing": []
+}

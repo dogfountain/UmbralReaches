@@ -13,16 +13,16 @@
  "stems": {
   "main": "stinger"
  },
- "notes": 46,
+ "notes": 56,
  "files": {
   "main": "main.ogg"
  },
  "master": {
-  "lufs_before": -16.98,
-  "gain_db": -6.02,
-  "lufs_after": -23.0,
+  "lufs_before": -5.66,
+  "gain_db": -17.34,
+  "lufs_after": -22.98,
   "max_reduction_db": -0.0,
-  "peak_db": -9.09
+  "peak_db": -10.67
  },
  "missing": []
 }

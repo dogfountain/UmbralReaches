@@ -35,6 +35,13 @@ const REGION_OF := {"wood": "region_thornwood", "ring": "region_thornwood", "hol
 	"quarry": "region_heights", "foundry": "region_heights", "anchorholds": "region_heights", "fell": "region_heights", "cairns": "region_heights",
 	"bellfall": "region_heights", "arches": "region_heights", "plinth": "region_heights", "siege": "region_heights", "well": "region_heights"}
 const SUITE_OF_ACT := ["ending", "hearthward", "peal", "aurel"]
+## the composed pieces of the interiors (tools/music compose/interiors.py): the room the listener stands in (Ambience.reverb_zone) names one, and while
+## it is calm the act's suite hands over to it on a bar line (a hall: low organ and a solo voice; a crypt: a cold pedal, a men's murmur, bones; a cave: drones
+## and single drops of tone). A fight or a hostile close by sends the act's suite back at once: the war is the act's.
+const INTERIOR_PIECE := {"hall": "interior_hall", "crypt": "interior_crypt", "cave": "interior_cave"}
+## by the lit fire the bed is thinned so that rest is the quietest state of the score (bed_low and bed_mid at these fractions)
+const REST_LOW := 0.42
+const REST_MID := 0.4
 const NEAR_FAR := 45.0
 const NEAR_CLOSE := 14.0
 const SCAPE_FAMILY := {"village": "village", "chapel": "village", "heath": "village", "tavern": "village", "fields": "village", "downs": "village", "moor": "village", "salt": "village",
@@ -70,6 +77,11 @@ var _use_suite := false
 var _combat_duck_t := 0.0
 var _clock := 0.0
 var composed := false               ## the composed suite is sounding (tests, debug overlay)
+var cue_kind := ""                  ## a cutscene's music cue (cue()): "bed" | "dread" | "grief" | "" (eased in and out by _cue_k)
+var interior := ""                  ## the interior piece that has the floor ("" = the act's suite)
+var _cue_until := 0                 ## msec
+var _cue_k := 0.0
+var _interior_k := 0.0
 
 
 func _ready() -> void:
@@ -134,6 +146,16 @@ func _hit() -> void:
 	_hits.append(Time.get_ticks_msec())
 
 
+## A cutscene's music cue (cine.gd "music"): for `secs` seconds the score takes a colour, eased in and out, over what the night is doing.
+##   bed    the act's bed held at the top of its breath (a warm, full moment: the first fire, the door)
+##   dread  the tension layer brought up as if a hostile stood close (Aurel at the summit)
+##   grief  the aftermath layer (a slow choir, a falling bell) with the bed gone
+## Only the composed suite listens (the synth stems have no such colours); silence() still outranks it.
+func cue(kind: String, secs: float) -> void:
+	cue_kind = kind
+	_cue_until = Time.get_ticks_msec() + int(secs * 1000.0)
+
+
 func _refresh_act() -> void:
 	var f: Variant = Travel.story.get("flags", {})
 	if f is Dictionary and bool((f as Dictionary).get("ending_seen", false)):
@@ -175,6 +197,13 @@ func _process(dt: float) -> void:
 	hot = move_toward(hot, heat if fight and not themed else 0.0, dt / 2.0)
 	aftermath = move_toward(aftermath, 1.0 if now < _after_until and not fight and not quiet else 0.0, dt / 3.0)
 	rest = move_toward(rest, 1.0 if restful and not quiet else 0.0, dt / 4.0)
+	_cue_k = move_toward(_cue_k, 1.0 if (now < _cue_until and not quiet) else 0.0, dt / (1.5 if now < _cue_until else 3.0))
+	if _cue_k <= 0.0 and now >= _cue_until:
+		cue_kind = ""
+	if cue_kind == "dread":
+		tension = maxf(tension, 0.85 * _cue_k)
+	elif cue_kind == "grief":
+		aftermath = maxf(aftermath, _cue_k)
 	_combat_duck_t -= dt
 	if combat > 0.5 and _combat_duck_t <= 0.0:
 		var md := get_tree().get_first_node_in_group(&"mix_director") as MixDirector
@@ -213,16 +242,46 @@ func _drive_suite(dt: float, bed: float) -> void:
 	var region := String(REGION_OF.get(ambience.scape if ambience != null else "village", ""))
 	if not MusicBank.available(region):
 		region = ""
-	# the act's bed breathes: a long swell and a long hush, so it is never a wall (the regions' pieces carry their own silences)
+	# an interior (a hall, a crypt, a cave) with nothing hostile near has a piece of its own; a fight or a close foe sends the act's suite back
+	var room := String(ambience.reverb_zone) if ambience != null else ""
+	var room_id := String(INTERIOR_PIECE.get(room, ""))
+	if room_id != "" and not bool(_suites.ready_for(room_id)):
+		room_id = ""
+	var calm := combat < 0.2 and tension < 0.35 and bed > 0.2
+	_interior_k = move_toward(_interior_k, 1.0 if (room_id != "" and calm) else 0.0, dt / 2.5)
+	interior = room_id if (room_id != "" and (calm or _interior_k > 0.0 and combat < 0.2 and tension < 0.5)) else ""
+	if interior != "":
+		region = ""
+	# the act's bed breathes: a long swell and a long hush, so it is never a wall (the regions' pieces carry their own silences);
+	# a cutscene's "bed" cue holds it at the top of the breath
 	var breath := 0.18 + 0.82 * smoothstep(-0.25, 0.55, sin(_clock * TAU / 105.0))
+	if cue_kind == "bed":
+		breath = lerpf(breath, 1.0, _cue_k)
 	var explore := bed * (1.0 + rest * 0.4)
 	var region_on: bool = _suites.region_step(region, explore if region != "" else 0.0, dt)
-	var k_bed := explore * breath if region == "" else 0.0
+	var k_bed := explore * breath if (region == "" and interior == "") else 0.0
 	var rest_k := rest * quiet_k
 	var qk := quiet_k
+	if interior != "":                                           # the room's piece: its three stems, steadier than the breath (a room has no weather)
+		var k_in := explore * (0.55 + 0.45 * breath)
+		_suites.drive(interior, {"bed_low": k_in, "bed_mid": k_in * 0.9, "bed_high": k_in})
+		composed = true
+		if _motif.playing:
+			_motif.stop()
+		return
+	# the hours: the suite is thin at dusk (the middle drawn back, the melody forward), deepest at deep night (the floor up, the top sparse), and brightens
+	# toward dawn (the high bed up, the floor easing). The same night clock the synth stems read (Reg.clock; dusk, late, dawn as in _process).
+	var hc := Reg.clock
+	var h_dusk := 1.0 - smoothstep(0.1, 0.3, hc)
+	var h_late := smoothstep(0.5, 0.62, hc) * (1.0 - smoothstep(0.84, 0.92, hc))
+	var h_dawn := smoothstep(0.88, 0.97, hc)
+	var m_low := 1.0 - 0.3 * h_dusk + 0.2 * h_late - 0.25 * h_dawn
+	var m_mid := 1.0 - 0.45 * h_dusk - 0.1 * h_dawn
+	var m_high := 1.0 + 0.1 * h_dusk - 0.35 * h_late + 0.45 * h_dawn
 	_suites.drive(SUITE_OF_ACT[act], {
-		"bed_low": maxf(k_bed, rest_k * 0.8), "bed_mid": maxf(k_bed * 0.9, rest_k * 0.5), "bed_high": k_bed * (1.0 - rest * 0.6),
-		"tension": tension * qk, "combat_lo": combat * qk, "combat_hi": hot * combat * qk, "aftermath": aftermath * qk, "rest": rest_k})
+		"bed_low": maxf(k_bed * m_low, rest_k * REST_LOW), "bed_mid": maxf(k_bed * 0.9 * m_mid, rest_k * REST_MID), "bed_high": k_bed * m_high * (1.0 - rest * 0.6),
+		"tension": tension * qk, "combat_lo": combat * qk, "combat_hi": hot * combat * qk, "aftermath": aftermath * qk, "rest": rest_k},
+		String(_suites.voice_id).begins_with("interior_") and (combat > 0.05 or tension > 0.3))      # a fight in a room: the act's suite at once, not on the room's bar line
 	composed = true
 	if (region_on or _use_suite) and _motif.playing:
 		_motif.stop()
