@@ -52,8 +52,10 @@ static func merge_children(parent: Node3D) -> int:
 	return saved
 
 
-static func _eligible(mi: MeshInstance3D) -> bool:
-	if mi == null or mi.mesh == null or mi.get_script() != null or mi.get_child_count() > 0 or not mi.visible:
+static func _eligible(mi: MeshInstance3D, bodies := false) -> bool:
+	if mi == null or mi.mesh == null or mi.get_script() != null or not mi.visible:
+		return false
+	if mi.get_child_count() > 0 and not (bodies and _only_bodies(mi)):
 		return false
 	if mi.skin != null or mi.mesh.get_surface_count() < 1 or (mi.mesh.get_surface_count() > 1 and not _one_material(mi)):
 		return false
@@ -71,6 +73,33 @@ static func _eligible(mi: MeshInstance3D) -> bool:
 	if mi.has_meta(&"fade_end"):
 		return false
 	return true
+
+
+## Children that are only physics (a rock's StaticBody3D and its shape): the merge puts a plain Node3D of the mesh's name and
+## transform in its place with the bodies under it, so what stands on them or finds them by path still does.
+static func _only_bodies(mi: MeshInstance3D) -> bool:
+	for c in mi.get_children():
+		if not (c is StaticBody3D) or c.get_script() != null:
+			return false
+	return true
+
+
+## `mi` replaced by a plain Node3D with its name, place, metas and children (bodies): what the merged mesh stands in for.
+static func _hollow(mi: MeshInstance3D) -> void:
+	var par := mi.get_parent()
+	var idx := mi.get_index()
+	var ph := Node3D.new()
+	ph.name = mi.name
+	ph.transform = mi.transform
+	for m in mi.get_meta_list():
+		ph.set_meta(m, mi.get_meta(m))
+	for c in mi.get_children():
+		mi.remove_child(c)
+		ph.add_child(c)
+	par.remove_child(mi)
+	par.add_child(ph)
+	par.move_child(ph, idx)
+	mi.queue_free()
 
 
 const _OTHER := Mesh.ARRAY_FORMAT_BONES | Mesh.ARRAY_FORMAT_WEIGHTS | Mesh.ARRAY_FORMAT_CUSTOM0 | Mesh.ARRAY_FORMAT_CUSTOM1 \
@@ -467,6 +496,8 @@ static func safe_material(m: Material) -> bool:
 		if _shader_ok.has(sh):
 			return bool(_shader_ok[sh])
 		var code := _strip_world(shader_flat(sh))
+		if String(sh.resource_path).ends_with("rock_baked.gdshader"):
+			code = code.replace("MODEL_NORMAL_MATRIX*NORMAL", "W")        # (the baked normals went through the inverse transpose already)
 		var ok := true
 		for word in BAD_WORDS:
 			if code.contains(word):
@@ -606,6 +637,16 @@ static func _cell(mi: MeshInstance3D) -> float:
 		return CELL
 	return clampf(mi.visibility_range_end * CELL_K, CELL, CELL_MAX)
 const MAX_TRIS := 3000              ## a heavier mesh keeps its own draw (and its LODs)
+const MAX_TRIS_ROCK := 1500         ## the rock library's meshes carry authored LODs the merged mesh does not: only the small ones join
+
+
+static func _tri_cap(mi: MeshInstance3D) -> int:
+	var m := mat_of(mi)
+	return MAX_TRIS_ROCK if _rock_material(m) else MAX_TRIS
+
+
+static func _rock_material(m: Material) -> bool:
+	return m is ShaderMaterial and (m as ShaderMaterial).shader != null and String((m as ShaderMaterial).shader.resource_path).ends_with("rock_baked.gdshader")
 
 
 ## The world pass (Atmosphere.post_build, after ranges and shadows are final): under each of `roots`, every
@@ -644,10 +685,10 @@ static func merge_world(root: Node, roots: Array) -> Vector2i:
 		root_ids[r.get_instance_id()] = true
 		for n in r.find_children("*", "MeshInstance3D", true, false):
 			var mi := n as MeshInstance3D
-			var split := not _eligible(mi) and _splittable(mi)
-			if not (split or _eligible(mi)) or mi.get_parent() is not Node3D or not _plain_groups(mi) or mi.get_meta_list().has(&"far_detail"):
+			var split := not _eligible(mi, true) and _splittable(mi)
+			if not (split or _eligible(mi, true)) or mi.get_parent() is not Node3D or not _plain_groups(mi) or mi.get_meta_list().has(&"far_detail"):
 				continue
-			if _tris(mi.mesh) > MAX_TRIS or not mi.is_visible_in_tree():
+			if _tris(mi.mesh) > _tri_cap(mi) or not mi.is_visible_in_tree():
 				continue
 			cands[mi.get_instance_id()] = mi
 			if split:
@@ -786,6 +827,9 @@ static func merge_world(root: Node, roots: Array) -> Vector2i:
 			out.set_meta(m, first.get_meta(m))       # the fade guard's range_k / fade_orig: already applied
 		out.set_meta(&"merged", list.size())
 		for mi: MeshInstance3D in list:
+			if mi.get_child_count() > 0:
+				_hollow(mi)
+				continue
 			mi.get_parent().remove_child(mi)
 			mi.queue_free()
 		parent.add_child(out)
@@ -845,15 +889,15 @@ static func _plain_node(n: Node3D) -> bool:
 static func _why(mi: MeshInstance3D) -> String:
 	if mi.mesh == null: return "no mesh"
 	if mi.get_script() != null: return "script"
-	if mi.get_child_count() > 0: return "children"
+	if mi.get_child_count() > 0 and not _only_bodies(mi): return "children"
 	if not mi.visible: return "hidden"
 	if mi.mesh.get_surface_count() != 1 and not _one_material(mi): return "split" if _splittable(mi) else "surfaces"
 	var mat := mat_of(mi)
 	if mat == null: return "no material"
 	if not safe_material(mat): return "material " + _mat_why(mat)
 	if not _plain_groups(mi): return "groups " + str(mi.get_groups())
-	if _tris(mi.mesh) > MAX_TRIS: return "tris"
-	if not _eligible(mi): return "other"
+	if _tris(mi.mesh) > _tri_cap(mi): return "tris"
+	if not _eligible(mi, true): return "other"
 	return "ok"
 
 
