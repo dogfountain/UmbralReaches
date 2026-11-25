@@ -165,6 +165,8 @@ func _run_one(a: Vector3, b: Vector3, use_nav: bool, limit: float) -> float:
 		if not is_instance_valid(e):
 			break
 		p.global_position = b + Vector3.UP * 0.3        # the wanderer stays put (hits do not move her)
+		if use_nav and int(t * 60.0) % 300 == 0:
+			print("NAV   trace t=%.1f wretch %s state %d wish %s vel %s hp %s asleep %s lit_t %.1f" % [t, e.global_position.snapped(Vector3.ONE * 0.1), e._state, e._wish.snapped(Vector3.ONE * 0.1), e.velocity.snapped(Vector3.ONE * 0.1), e.hp, e.get("_asleep"), e._lit_t])
 		p.velocity = Vector3.ZERO
 		if Vector2(e.global_position.x - b.x, e.global_position.z - b.z).length() < 2.0:
 			got = t

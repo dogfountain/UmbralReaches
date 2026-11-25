@@ -220,6 +220,9 @@ static func _interests(root: Node) -> void:
 		var line: Variant = fen.get(walk, [])
 		if line is Array:
 			_keep_line(line as Array, KEEP_WALK)
+	var pt: Vector2 = fen.get("POSTERN_TOP", Vector2.ZERO)             # the lay brothers' stair itself, from its crest down to the fen (the walk up to the postern: a stone stood in it)
+	if pt != Vector2.ZERO:
+		_keep_line([pt, pt + (fen.get("POSTERN_DIR", Vector2(0, -1)) as Vector2).normalized() * 36.0], KEEP_WALK)
 	var cast := load("res://core/life/village/village_cast.gd") as GDScript
 	var outposts: Dictionary = cast.get_script_constant_map().get("OUTPOSTS", {}) if cast else {}
 	for id: String in outposts:

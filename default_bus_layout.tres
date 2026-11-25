@@ -1,4 +1,4 @@
-[gd_resource type="AudioBusLayout" load_steps=7 format=3]
+[gd_resource type="AudioBusLayout" format=3 uid="uid://bs0iv8nqcvuj8"]
 
 [sub_resource type="AudioEffectCompressor" id="comp_master"]
 resource_name = "Compressor"
@@ -6,12 +6,10 @@ threshold = -12.0
 ratio = 2.0
 attack_us = 25000.0
 release_ms = 320.0
-gain = 0.0
 
 [sub_resource type="AudioEffectHardLimiter" id="lim_master"]
 resource_name = "HardLimiter"
 ceiling_db = -0.5
-pre_gain_db = 0.0
 release = 0.12
 
 [sub_resource type="AudioEffectCompressor" id="comp_sfx"]
@@ -32,17 +30,11 @@ release_ms = 400.0
 resource_name = "Compressor"
 threshold = -16.0
 ratio = 2.5
+gain = 1.0
 attack_us = 8000.0
 release_ms = 180.0
-gain = 1.0
 
 [resource]
-bus/0/name = &"Master"
-bus/0/solo = false
-bus/0/mute = false
-bus/0/bypass_fx = false
-bus/0/volume_db = 0.0
-bus/0/send = &""
 bus/0/effect/0/effect = SubResource("comp_master")
 bus/0/effect/0/enabled = true
 bus/0/effect/1/effect = SubResource("lim_master")

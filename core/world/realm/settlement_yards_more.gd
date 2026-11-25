@@ -56,7 +56,7 @@ static func _well(k: WK, o: Vector3, b: Basis, v: int) -> void:
 	Dress.crate(k, o + b * Vector3(-1.5, 0.0, 1.0), 0.4, 0.5)
 
 
-const FENCES := ["yard_fence_post_rail.glb", "yard_fence_wattle.glb", "yard_fence_picket.glb"]
+const FENCES := ["yard_fence_post_rail", "yard_fence_wattle", "yard_fence_picket"]
 
 
 static func _fence(k: WK, o: Vector3, b: Basis, v: int) -> void:
@@ -110,7 +110,7 @@ static func _linen(k: WK, o: Vector3, b: Basis, v: int) -> void:
 
 
 static func _geese(k: WK, o: Vector3, b: Basis, v: int) -> void:
-	k.prop_xf("yard_hurdles.glb", Transform3D(b, o))                  # easy models: the woven hurdle ring (tools/blender/easy/fences.py)
+	k.prop_xf("yard_hurdles", Transform3D(b, o))                  # easy models: the woven hurdle ring (tools/blender/easy/fences.py)
 	k.kit.box("wood_big", o + b * Vector3(-0.8, 0.15, 0.3), Vector3(0.9, 0.3, 0.3), b, false, 0.75)
 	k.kit.box("chalk", o + b * Vector3(0.7, 0.08, -0.3), Vector3(0.8, 0.16, 0.7), b * Basis(Vector3.UP, 0.3 * float(v)), false, 0.85)
 	for i in 3 + v:                                                   # the geese: a pale body, a neck and a head

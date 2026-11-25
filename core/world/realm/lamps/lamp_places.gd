@@ -122,7 +122,7 @@ static func _specs() -> Array[Dictionary]:
 		out.append(_s(String(c[0]), "niche", float(c[1]), float(c[2]), {"free": true, "face": "road", "shift": -3.0 if String(c[0]) == "rd_cairn_92" else 1.2, "light": false}))
 	# standing lanterns along the road where it has none (the old posts: _road_lanterns)
 	# [x along the road, side, the id's number: where it stood before the spread, so a save's lit posts stay lit]
-	for p: Array in [[-349.5, 1.0, -246], [-274.0, -1.0, -176], [-198.0, 1.0, -132], [-153.0, -1.0, -110], [168.0, 1.0, 112], [201.0, -1.0, 134], [255.0, 1.0, 170], [365.0, -1.0, 244]]:
+	for p: Array in [[-349.5, 1.0, -246], [-274.0, -1.0, -176], [-198.0, 1.0, -132], [-153.0, 1.0, -110], [168.0, 1.0, 112], [201.0, -1.0, 134], [255.0, 1.0, 170], [365.0, -1.0, 244]]:     # (the long round's posts at their pins; rd_post_-110 on the south side, off Ansel's route)
 		var at: Vector2 = Road.beside(float(p[0]), float(p[1]), 3.4)
 		out.append(_s("rd_post_%d" % int(p[2]), "post", at.x, at.y, {"face": "road"}))
 	# --- the moor's cairns ----------------------------------------------------------------------------------------

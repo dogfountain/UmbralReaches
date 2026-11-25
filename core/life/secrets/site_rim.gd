@@ -286,7 +286,7 @@ static func _ledge(node: Node3D, sp: PhysicsDirectSpaceState3D) -> void:
 			for q: float in [0.0, tread]:
 				var s2 := p + Vector2(side.x, side.z) * o + Vector2(dir.x, dir.z) * q
 				hi = maxf(hi, Kit.gy(sp, s2.x, s2.y))
-		var ny := maxf(y - 0.36, hi + 0.08)
+		var ny := minf(maxf(y - 0.36, hi + 0.08), y + 0.05)       # a stair never climbs: the first step stood 0.35 m over the berm top where the ground rose across its width (secrets_test: stuck at the stair's head)
 		if Vector2(c2.x - b2.x, c2.y - b2.z).length() < 0.6 or ny <= wy + 0.05:
 			ny = maxf(ny, wy)
 		ny = maxf(ny, wy)
