@@ -9,6 +9,7 @@ const COLS := 24                         ## particles round him
 const FREE_ROWS := 10                    ## free rows from below the waist to the hem
 const ROWS := FREE_ROWS + 2              ## + the ghost row above the waist and the waist row (both pinned to the hips)
 const BAND := 0.8                        ## the waist blend, in rows above the waist: skinned above, the grid below
+const GAP_TOP := 0.72                    ## m: the clasp holds the fronts firmly above this, loosely below (the overlap parts there)
 const OPEN_TOP := 0.88                   ## m: the coat's fronts are separate cloth below this (the mesh is open down its front; the
                                          ## round-8 cut only parts the edges below ~0.62, but a sprinting knee rises to 0.75 and a
                                          ## seam sewn above it tore: the fronts part round the knee instead)
@@ -65,81 +66,49 @@ static func _grid(skel: Skeleton3D, mi: MeshInstance3D) -> Dictionary:
 	hs.resize(HB)
 	for b in HB:
 		hs[b] = (hem[(b + HB - 1) % HB] + 2.0 * hem[b] + hem[(b + 1) % HB]) * 0.25
-	# the front split: per 2 cm of height, the empty run of angle round the front centre (5 degree bins over a 6 cm window: the
-	# cloth's own vertex spacing is ~4 degrees); open where it is 10 degrees or more. Its ends are the panels' edges; the split's
-	# top is the highest open band (above it the coat is closed round him).
+	# the fronts (round 10: the coat is cut open below the belt and they wrap over each other, the left outside): each vertex's
+	# front by a race over the garment from both flanks (_side_labels), then each front's edge per 2 cm of height: the left's least
+	# angle, the right's most. They cross the centre where the fronts overlap; above the opening the columns sit evenly round.
 	const EB := 64
-	const AB := 24                        # 5-degree bins from -60 to +60
+	var split := minf(OPEN_TOP, top - 0.03)       # the fronts free of each other below this (see OPEN_TOP)
+	var label := _side_labels(v, mi.mesh.surface_get_arrays(0)[Mesh.ARRAY_INDEX], ang, split)
 	var e_l := PackedFloat32Array()
 	var e_r := PackedFloat32Array()
 	e_l.resize(EB)
 	e_r.resize(EB)
-	var split := -1.0
-	var occ := PackedByteArray()
-	for b in EB:
-		var y0 := b * 0.02 - 0.02
-		var y1 := b * 0.02 + 0.04
-		occ.resize(AB)
-		occ.fill(0)
-		var any := false
-		for i in n:
-			if v[i].y < y0 or v[i].y >= y1 or absf(ang[i]) >= PI / 3.0:
-				continue
-			occ[clampi(int(floor((ang[i] + PI / 3.0) / (TAU / 3.0) * AB)), 0, AB - 1)] = 1
-			any = true
-		e_l[b] = INF
-		e_r[b] = -INF
-		if not any or b * 0.02 > top:
+	e_l.fill(INF)
+	e_r.fill(-INF)
+	for i in n:
+		if label[i] == 0 or v[i].y >= split:
 			continue
-		var c := AB / 2                   # the empty run nearest the centre (within 6 degrees of it)
-		var s0 := -1
-		for d in [0, -1, 1]:
-			if occ[c + d] == 0:
-				s0 = c + d
-				break
-		if s0 < 0:
-			continue
-		var lo := s0
-		var hi := s0
-		while lo > 0 and occ[lo - 1] == 0:
-			lo -= 1
-		while hi < AB - 1 and occ[hi + 1] == 0:
-			hi += 1
-		if hi - lo + 1 < 2:
-			continue
-		e_r[b] = -PI / 3.0 + lo * (TAU / 3.0) / AB
-		e_l[b] = -PI / 3.0 + (hi + 1) * (TAU / 3.0) / AB
-		split = maxf(split, (b + 1) * 0.02)
-	var gap_top := split
+		var b := clampi(int(v[i].y / 0.02), 0, EB - 1)
+		if label[i] == 1:
+			e_l[b] = minf(e_l[b], ang[i])
+		else:
+			e_r[b] = maxf(e_r[b], ang[i])
 	var half := PI / COLS
-	var gl := PackedFloat32Array()        # per 2 cm: the first column's angle (left edge) and the last's (right edge)
+	var gl := PackedFloat32Array()        # per 2 cm: the first column's angle (the left front's edge) and the last's (the right's)
 	var gr := PackedFloat32Array()
 	gl.resize(EB)
 	gr.resize(EB)
 	for b in EB:
-		if e_l[b] == INF:
-			gl[b] = half
-			gr[b] = -half
-		else:
-			gl[b] = maxf(e_l[b], half)
-			gr[b] = minf(e_r[b], -half)
-	for b in range(EB - 2, -1, -1):        # (a band below the open gap with none found keeps the one above: the hem's curve)
-		if b * 0.02 < gap_top and e_l[b] == INF:
+		gl[b] = half
+		gr[b] = -half
+		if (b + 0.5) * 0.02 < split and e_l[b] != INF and e_r[b] != -INF:
+			var f := smoothstep(split, split - 0.06, (b + 0.5) * 0.02)       # (eased in under the belt: no step in the columns)
+			gl[b] = lerpf(half, e_l[b], f)
+			gr[b] = lerpf(-half, e_r[b], f)
+	for b in range(EB - 2, -1, -1):        # (a band with no front found keeps the one above: the hem's curve)
+		if (b + 0.5) * 0.02 < split and (e_l[b] == INF or e_r[b] == -INF):
 			gl[b] = gl[b + 1]
 			gr[b] = gr[b + 1]
-	# the panels below the opening's top: each vertex by the side of the gap it lies on (a real gap of 10 degrees or more there)
-	var gmid := PackedFloat32Array()
-	gmid.resize(EB)
-	for b in EB:
-		gmid[b] = (gl[b] + gr[b]) * 0.5
-	split = minf(OPEN_TOP, top - 0.03)       # the fronts free of each other below this (see OPEN_TOP)
-	var label := _side_labels(v, mi.mesh.surface_get_arrays(0)[Mesh.ARRAY_INDEX], ang, split)
+	var gap_top := GAP_TOP
 	var gl2 := gl.duplicate()
 	var gr2 := gr.duplicate()
 	for b in range(1, EB - 1):
 		gl2[b] = (gl[b - 1] + gl[b] * 2.0 + gl[b + 1]) * 0.25
 		gr2[b] = (gr[b - 1] + gr[b] * 2.0 + gr[b + 1]) * 0.25
-	var g := {"top": top, "cx": cx, "cz": cz, "hem": hs, "split": split, "gl": gl2, "gr": gr2, "gmid": gmid}
+	var g := {"top": top, "cx": cx, "cz": cz, "hem": hs, "split": split, "gl": gl2, "gr": gr2}
 	# the vertices binned by angle (5 degrees) and height (2.5 cm) for the radius queries below
 	var bins := {}
 	for i in n:
@@ -162,7 +131,7 @@ static func _grid(skel: Skeleton3D, mi: MeshInstance3D) -> Dictionary:
 			var lr2 := _edges(g, y)
 			var dth := (TAU + lr2.y - lr2.x) / (COLS - 1)
 			var dy := (top - _hem_at(g, th)) / FREE_ROWS
-			var want: int = 1 if k == 0 else (2 if k == COLS - 1 else 0)
+			var want: int = 1 if k <= 2 else (2 if k >= COLS - 3 else 0)    # (the fronts overlap: each column on its own front)
 			var rr := _radius_at(v, ang, rad, label, bins, th, y, dth * 0.5, dy * 0.5, want)
 			rest[r * COLS + k] = Vector3(cx + sin(th) * rr, y, cz + cos(th) * rr)
 		var yr := rest[r * COLS].y
@@ -278,15 +247,14 @@ static func _map(g: Dictionary, p: Vector3, label: int) -> Vector3:
 	var w := smoothstep(-BAND, 0.0, rowc - 1.0)
 	var lr := _edges(g, p.y)
 	var dth := (TAU + lr.y - lr.x) / (COLS - 1)
-	var gap := lr.x - lr.y
-	var phi := fposmod(th - lr.x + gap * 0.5, TAU) - gap * 0.5
-	var u := phi / dth
 	var split: float = g["split"]
-	if p.y < split:                     # below the belt a vertex belongs to its own front (they overlap at the opening)
-		if label == 1 and u > COLS * 0.5:
-			u = (phi - TAU) / dth
-		elif label == 2 and u < COLS * 0.5:
-			u = (phi + TAU) / dth
+	var u: float
+	if p.y < split and label == 1:            # each front measured from its own edge (they overlap: an angle is on both)
+		u = wrapf(th - lr.x, -PI, PI) / dth
+	elif p.y < split and label == 2:
+		u = (COLS - 1) + wrapf(th - lr.y, -PI, PI) / dth
+	else:
+		u = fposmod(th - lr.x + dth * 0.5, TAU) / dth - 0.5
 	return Vector3(u, rowc, w)
 
 

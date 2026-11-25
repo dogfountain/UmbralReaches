@@ -77,6 +77,9 @@ var _rb_legs: Array = []          ## per leg garment: mesh record, side (0 left,
 var _rb := {}                     ## per segment: the numbers
 var _rb_tot := {}
 var _rb_k := 0
+var _rb_wait := 0
+var _rb_block := 0
+var _rb_frames := 0
 var _rb_map := PackedVector3Array()   ## the coat's grid map (u, row, blend) per vertex
 var _rb_v := 0
 var _wx := ""                     ## --wx=gale|rain|blizzard: that weather over every segment (the weather segments keep their own)
@@ -522,6 +525,10 @@ func _physics_process(dt: float) -> void:
 func _process(_delta: float) -> void:
 	if rig == null or skel == null or _si < 0 or _si >= _segs.size():
 		return
+	if rig.wclips != null and rig.wclips.robe != null and _robe > 0:     # the cloth's main-thread cost each frame (its draw at sync)
+		_rb_wait += rig.wclips.robe.wait_us - rig.wclips.robe.block_us
+		_rb_block += rig.wclips.robe.block_us
+		_rb_frames += 1
 	# this runs BEFORE the rig writes this frame's pose (process_priority -100): the bones still hold what was drawn last
 	# frame, foot IK and locks included, and the skeleton's place is the one stored then; times are the real clock's
 	# the time base is the animation time each drawn pose stands for (physics tick + interpolation fraction): a burst of
@@ -1385,6 +1392,8 @@ func _robe_sample() -> void:
 	if _rb_coat.is_empty():
 		return
 	var t0 := Time.get_ticks_usec()
+	if rig.wclips.robe != null:
+		rig.wclips.robe.sync()                    # (its step runs on a worker until the frame is drawn: collected now)
 	var g: Array[Transform3D] = []
 	g.resize(skel.get_bone_count())
 	for i in skel.get_bone_count():
@@ -1500,6 +1509,9 @@ func _robe_sample() -> void:
 			rec["grid"] = gmax
 			rec["grid_at"] = "%s t=%.2f internal %.3f" % [gat, _st, rs.dbg_stretch]
 		rec["sim_us"] = maxi(rec["sim_us"], rs.last_us)
+		rec["solve_us"] = maxi(int(rec.get("solve_us", 0)), rs.solve_us)
+		rec["main_sum"] = int(rec.get("main_sum", 0)) + rs.last_us
+		rec["main_n"] = int(rec.get("main_n", 0)) + 1
 		rec["wind"] = maxf(float(rec.get("wind", 0.0)), (rs.wind as Vector3).length())
 		rec["sub"] = maxi(rec["sub"], rs.substeps_last)
 		rec["resets"] = rs.reset_count
@@ -1661,11 +1673,11 @@ func _robe_report() -> void:
 	var top := ""
 	for i in mini(3, ks.size()):
 		top += "%s:%d " % [ks[i], caps[ks[i]]]
-	print("WCR ROBE %3d Hz %-13s %s n %d | stretch max %+.1f%% (%s) p99 %+.1f%% p99.9 %+.1f%% >3%% %.2f%% >5%% %.2f%% | inside %d of %d max %.1f mm (%s) | back seen %d samples in %d/%d frames (back leg %d, front leg %d) worst %d at t=%.2f | front peek %.2f%% | wind %.1f | grid max %+.1f%% (%s) | sim %d us %d sub resets %d | %.0f ms/sample" % [
+	print("WCR ROBE %3d Hz %-13s %s n %d | stretch max %+.1f%% (%s) p99 %+.1f%% p99.9 %+.1f%% >3%% %.2f%% >5%% %.2f%% | inside %d of %d max %.1f mm (%s) | back seen %d samples in %d/%d frames (back leg %d, front leg %d) worst %d at t=%.2f | front peek %.2f%% | wind %.1f | grid max %+.1f%% (%s) | sim main %d us (mean %d) solve %d us %d sub resets %d | %.0f ms/sample" % [
 		_rates[_pass], nm, _wx if _wx != "" else "clear", rec["n"], (rec["max"] - 1.0) * 100.0, rec["max_at"], (p99 - 1.0) * 100.0, (p999 - 1.0) * 100.0,
 		100.0 * o3 / maxf(n, 1), 100.0 * o5 / maxf(n, 1), rec["inside"], rec["verts"], rec["inside_max"] * 1000.0, top.strip_edges(),
 		rec["back"], rec["back_frames"], rec["vis_n"], rec["back_leg"], rec["front_leg"], rec["back_worst"], rec["back_worst_t"],
-		100.0 * rec["front_peek"] / maxf(rec["front_tot"], 1), float(rec.get("wind", 0.0)), (float(rec.get("grid", 1.0)) - 1.0) * 100.0, rec.get("grid_at", ""), rec["sim_us"], rec["sub"], rec["resets"], rec["ms"] / maxf(rec["n"], 1)])
+		100.0 * rec["front_peek"] / maxf(rec["front_tot"], 1), float(rec.get("wind", 0.0)), (float(rec.get("grid", 1.0)) - 1.0) * 100.0, rec.get("grid_at", ""), rec["sim_us"], int(rec.get("main_sum", 0)) / maxi(int(rec.get("main_n", 1)), 1), rec.get("solve_us", 0), rec["sub"], rec["resets"], rec["ms"] / maxf(rec["n"], 1)])
 	if rec.has("where"):
 		var wk: Array = (rec["where"] as Dictionary).keys()
 		wk.sort_custom(func(x, y) -> bool: return int(rec["where"][x]) > int(rec["where"][y]))
@@ -1699,6 +1711,7 @@ func _robe_report() -> void:
 
 
 func _robe_total() -> void:
+	print("WCR ROBE COST main-thread draw at sync %.0f us a frame, blocked on the worker %.0f us a frame (%d frames)" % [float(_rb_wait) / maxi(_rb_frames, 1), float(_rb_block) / maxi(_rb_frames, 1), _rb_frames])
 	var t := _rb_tot
 	if not t.has("n"):
 		return

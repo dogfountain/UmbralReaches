@@ -410,6 +410,168 @@ def third_pass(coat):
         _mark(coat, "smooth3")
 
 
+# --- round 10 (lead: "fix the garment, not just the solver"): the cloth simulation (core/anim/robe_sim.gd) could only stretch the
+# skirt, bare the leg or let it in where a stride asked for more cloth than the cut had. The coat is cut for it now:
+#   * the front split truly open below the belt: the faces rounds 6 and 8 left stretched across it (and the one-face strip where
+#     the two fronts were joined) cut out of the mesh; each front found by a race over the mesh from its own flank;
+#   * the fronts wrap over each other, the left (+X) outside the right: each front's edge carried past the centre so they overlap
+#     by OVERLAP_TOP under the belt growing to OVERLAP_HEM at the hem (a stride opens the overlap, not the leg); the left front a
+#     little out, the right a little in, so the outer lies over the inner;
+#   * more ease from the hips down (EASE4) and deeper gathered folds (FOLD4: slack the simulation can open), the back fuller still
+#     (BACK4) and a little longer (BACK_DROP): a sprint, a pivot and a roll keep the trailing leg inside the robe.
+OPEN_Z = 0.88              # z under which the fronts are separate cloth
+OVERLAP_TOP = 0.04         # m the fronts overlap just under the belt...
+OVERLAP_HEM = 0.12         # ...and at the hem
+WRAP_OUT = 0.014           # m the outer (left) front stands out over the inner, at its edge
+WRAP_MAX = 0.45            # rad: the most a front's edge is carried round (the rounded hem corners are left rounder)
+EASE4 = 0.05               # m more out from the hips down (full by EASE4_FULL)
+EASE4_TOP = 0.92
+EASE4_FULL = 0.72
+FOLD4 = 0.012              # m deeper folds (on top of round 7's FOLD_AMP), same count
+BACK4 = 0.06               # m more out behind at the hem
+BACK_DROP = 0.025          # m longer at the back (never under BACK_FLOOR)
+BACK_FLOOR = 0.025
+
+
+def _front_labels(bm, mw, top):
+    """1 the left front (+X), 2 the right, 0 elsewhere: a breadth-first race from both flanks (0.3-0.7 rad round from the front
+    centre) over the mesh below `top` and within 0.7 rad of the front; faces stretched across the split (an edge over three times
+    the median there) join nothing"""
+    co = {v: mw @ v.co for v in bm.verts}
+    ang = {v: math.atan2(co[v].x, -co[v].y) for v in bm.verts}
+    near = lambda v: co[v].z < top and abs(ang[v]) < 0.7
+    ls = sorted(e.calc_length() for e in bm.edges if near(e.verts[0]) and near(e.verts[1]))
+    lim = max(0.035, 3.0 * ls[len(ls) // 2]) if ls else 0.035
+    long_face = set()
+    for f in bm.faces:
+        vs = f.verts
+        if all(near(v) for v in vs) and min(ang[v] for v in vs) < 0.0 < max(ang[v] for v in vs):
+            if max(e.calc_length() for e in f.edges) > lim:
+                long_face.add(f)
+    lab = {}
+    q = []
+    for v in bm.verts:
+        if near(v) and 0.3 < abs(ang[v]):
+            lab[v] = 1 if ang[v] > 0 else 2
+            q.append(v)
+    qi = 0
+    while qi < len(q):
+        v = q[qi]
+        qi += 1
+        for e in v.link_edges:
+            if all(f in long_face for f in e.link_faces):
+                continue
+            w = e.other_vert(v)
+            if w not in lab and near(w):
+                lab[w] = lab[v]
+                q.append(w)
+    return lab, long_face, co, ang
+
+
+def cut_front(ob):
+    if _done(ob, "cut4"):
+        print("WA clothfix: %s front already cut" % ob.name)
+        return
+    bm = bmesh.new()
+    bm.from_mesh(ob.data)
+    lab, long_face, co, ang = _front_labels(bm, ob.matrix_world, OPEN_Z)
+    dead = set(long_face)
+    for f in bm.faces:
+        ls = {lab.get(v, 0) for v in f.verts}
+        if 1 in ls and 2 in ls:
+            dead.add(f)                                     # (the strip where the two fronts were one cloth)
+    bmesh.ops.delete(bm, geom=list(dead), context="FACES_ONLY")
+    loose = [v for v in bm.verts if not v.link_faces]
+    bmesh.ops.delete(bm, geom=loose, context="VERTS")
+    bm.to_mesh(ob.data)
+    bm.free()
+    ob.data.update()
+    _mark(ob, "cut4")
+    print("WA clothfix: %s front cut open under z %.2f: %d faces removed (%d stretched across the split)" % (ob.name, OPEN_Z, len(dead), len(long_face)))
+
+
+def wrap_fronts(ob):
+    if _done(ob, "wrap4"):
+        print("WA clothfix: %s fronts already wrapped" % ob.name)
+        return
+    bm = bmesh.new()
+    bm.from_mesh(ob.data)
+    mw = ob.matrix_world
+    lab, _lf, co, ang = _front_labels(bm, mw, OPEN_Z)
+    cx, cy, _hz = _hips_xy_z()
+    # each front's edge per 2 cm of height (the left's least angle, the right's most), smoothed
+    zs = np.arange(0.0, OPEN_Z + 0.02, 0.02)
+    el = np.full(len(zs), np.nan)
+    er = np.full(len(zs), np.nan)
+    for v, l in lab.items():
+        i = int(co[v].z / 0.02)
+        if not 0 <= i < len(zs):
+            continue
+        a = math.atan2(co[v].x - cx, -(co[v].y - cy))
+        if l == 1:
+            el[i] = a if np.isnan(el[i]) else min(el[i], a)
+        else:
+            er[i] = a if np.isnan(er[i]) else max(er[i], a)
+    for arr in (el, er):
+        ok = ~np.isnan(arr)
+        arr[~ok] = np.interp(zs[~ok], zs[ok], arr[ok]) if ok.any() else 0.0
+        arr[:] = np.convolve(np.pad(arr, 2, mode="edge"), np.ones(5) / 5.0, mode="valid")
+    inv = mw.inverted()
+    moved = 0
+    for v in bm.verts:
+        p = co[v]
+        if p.z >= OPEN_Z:
+            continue
+        l = lab.get(v, 1 if ang[v] > 0 else 2)                 # (round the sides by its side: the wrap fades out there)
+        dx, dy = p.x - cx, p.y - cy
+        r = max(math.hypot(dx, dy), 1e-4)
+        a = math.atan2(dx, -dy)
+        i = min(max(int(p.z / 0.02), 0), len(zs) - 1)
+        f = float(_smoothstep(OPEN_Z, 0.15, np.array([p.z]))[0])                 # 0 at the belt .. 1 toward the hem
+        ov = OVERLAP_TOP + (OVERLAP_HEM - OVERLAP_TOP) * f
+        edge = el[i] if l == 1 else er[i]
+        goal = (-1.0 if l == 1 else 1.0) * (ov * 0.5) / r               # the edge carried past the centre by half the overlap
+        d = max(min(goal - edge, WRAP_MAX), -WRAP_MAX) * float(_smoothstep(OPEN_Z, OPEN_Z - 0.08, np.array([p.z]))[0])
+        w = float(_smoothstep(1.5, 0.0, np.array([abs(a)]))[0])          # all of it at the front, none at the sides
+        na = a + d * w
+        nr = r + (WRAP_OUT if l == 1 else -WRAP_OUT * 0.35) * w * w
+        v.co = inv @ Vector((cx + math.sin(na) * nr, cy - math.cos(na) * nr, p.z))
+        moved += 1
+    bm.to_mesh(ob.data)
+    bm.free()
+    ob.data.update()
+    _mark(ob, "wrap4")
+    print("WA clothfix: %s fronts wrapped (%d vertices; overlap %.2f under the belt to %.2f at the hem)" % (ob.name, moved, OVERLAP_TOP, OVERLAP_HEM))
+
+
+def fullness4(ob):
+    if _done(ob, "full4"):
+        print("WA clothfix: %s fullness already done" % ob.name)
+        return
+    cx, cy, _hz = _hips_xy_z()
+    co = _co(ob)
+    dx, dy, z = co[:, 0] - cx, co[:, 1] - cy, co[:, 2]
+    r = np.maximum(np.hypot(dx, dy), 1e-4)
+    th = np.arctan2(dx, -dy)
+    s = _smoothstep(EASE4_TOP, EASE4_FULL, z)
+    behind = _smoothstep(0.2, 0.9, dy / r)
+    low = _smoothstep(0.9, 0.1, z)
+    dr = EASE4 * s + FOLD4 * s * np.cos(FOLDS * th) + BACK4 * behind * low * low
+    co[:, 0] += dx / r * dr
+    co[:, 1] += dy / r * dr
+    hem = _smoothstep(0.35, 0.05, z) * behind
+    co[:, 2] = np.where(hem > 0.0, np.maximum(z - BACK_DROP * hem, np.minimum(z, BACK_FLOOR)), z)
+    _set_co(ob, co)
+    _mark(ob, "full4")
+    print("WA clothfix: %s fuller (%.2f m more ease, %.3f deeper folds, %.2f more behind, %.3f longer)" % (ob.name, EASE4, FOLD4, BACK4, BACK_DROP))
+
+
+def fourth_pass(coat):
+    cut_front(coat)
+    wrap_fronts(coat)
+    fullness4(coat)
+
+
 def run():
     coat = bpy.data.objects["G_Coat"]
     unweight_legs(coat)
@@ -421,6 +583,7 @@ def run():
             smooth_weights(ob, f, r)
     second_pass(coat, bpy.data.objects["G_Hood"], bpy.data.objects["G_Mantle"])
     third_pass(coat)
+    fourth_pass(coat)
     for name in ("G_Coat", "G_Mantle", "G_Hood"):
         uv2(bpy.data.objects[name])
     print("WA clothfix done")

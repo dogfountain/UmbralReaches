@@ -38,8 +38,9 @@ const ROWS := RobeGrid.ROWS
 const STEP := 1.0 / 60.0                 ## s: the cloth steps at a fixed 60 Hz (drawn between its last two steps in the hips' frame:
                                          ## the belt exact on the hips at any frame rate; 144 Hz frames mostly only draw)
 const MAX_SUB := 4
+const THREADED := true                   ## the step on a worker thread (false: inline, for a debugger)
 const ITER := 2                          ## constraint passes a substep
-const FINAL_PASSES := 2                  ## then the length alone, this many passes (it has the last word)
+const FINAL_PASSES := 3                  ## then the length alone, this many passes (it has the last word)
 const GRAV := 9.8
 const THICK := 0.016                     ## m: a particle keeps this clear of the body's skin (the wool and a lining)
 const MID_THICK := 0.010                 ## an edge's midpoint this clear
@@ -48,6 +49,8 @@ const DAMP := 1.2                        ## 1/s: the cloth's own damping, relati
 const DAMP_WET := 2.6
 const WIND_GAIN := 1.7                   ## the weather's wind on the panels against the air of his own travel (a gale streams the
                                          ## robe and ripples it; a run only trails it a little)
+const BACK_HEAVY := 2.0                  ## the back hem's weight against the air (the rows toward the hem, behind him)
+const OVERLAP_SEP := 0.012               ## m: the inner front kept this far under the outer where they overlap
 const LIFT_MAX := 2.5                    ## m/s2: the most the air lifts a panel (a quarter of its weight)
 const AERO := 0.3                       ## 1/s: the air on a panel's face per m/s of wind across it
 const DRIVE := 2.6                       ## 1/s: back toward the garment as cut, at the hem (stronger up toward the waist)
@@ -63,13 +66,13 @@ const COMPRESS := 0.9                    ## how much of a compression the edges 
                                          ## between its particles: a soft give buckled it into kinks the drawn coat followed)
 const THIGH_DROP := 0.35                 ## the thighs' colliders start this far down the thigh (their round top end stood out of
                                          ## the hips into the coat's waist, where the coat hangs from the belt anyway)
-const STRETCH_LIM := 0.025               ## the last pass clamps every edge to its cut length + this
+const STRETCH_LIM := 0.005               ## the last pass clamps every edge to its cut length + this
 const STAFF_COLLIDES := false
 const CLASP := 0.35                      ## of a clasp's excess taken out a pass (soft: the colliders win)
 const CLASP_SLACK := 0.02                ## m: the clasp gives this much before it pulls
 const CLASP_LOW := 0.4                  ## down the cut's own opening: looser
 const CLASP_SLACK_LOW := 0.03
-const THIGH_ROW := 3                     ## rows above this (the two just under the belt) let a thigh raised to the hip pass under
+const THIGH_ROW := 2                     ## rows above this (the two just under the belt) let a thigh raised to the hip pass under
                                          ## them: hung 6-12 cm from the belt they cannot get over it (they flung off it), and the
                                          ## GPU push (core/anim/cloth_push.gdshaderinc) lays the wool on it there
 const RESET_JUMP := 1.5                  ## m: the hips moving further than this in one drawn frame is a teleport
@@ -108,7 +111,8 @@ var _ta := PackedInt32Array()            ## bend: three particles in a row or do
 var _tb := PackedInt32Array()            ## second difference (a + c - 2b) in the hips' rest frame: the curvature kept
 var _tc := PackedInt32Array()
 var _tk := PackedVector3Array()
-var _tbk := PackedFloat32Array()         ## each bend's strength (round the rows firmer than down the columns)
+var _tbk := PackedFloat32Array()
+var _aero_k := PackedFloat32Array()      ## per particle: how much of the air it takes (the back's hem heavier)         ## each bend's strength (round the rows firmer than down the columns)
 var _tw := PackedFloat32Array()          ## 1 / (wa + wc + 4 wb)
 var _pc_p := PackedInt32Array()          ## this frame's collision candidates: particle, capsule; edge, capsule
 var _pc_c := PackedInt32Array()
@@ -158,6 +162,17 @@ var _t := 0.0
 var _acc := 0.0                          ## time not yet stepped (s)
 var _lp := PackedVector3Array()          ## the particles in the hips' rest frame before the last step and after it (drawn between)
 var _lc := PackedVector3Array()
+var _lnext := PackedVector3Array()       ## the state a step being solved writes (published to _lc by sync())
+var _task := -1                          ## the WorkerThreadPool task solving this frame's steps (-1: none out)
+var _h_draw := Transform3D.IDENTITY      ## the hips and the skeleton of the frame that task is for (drawn with them)
+var _sx_draw := Transform3D.IDENTITY
+var _hrest_o := Vector3.ZERO
+var block_us := 0                        ## of which blocked on the task (0 when it finished beside the frame)
+var wait_us := 0                         ## the main thread's wait for the task at the frame's end (the review prints it)
+var _wind_in := Vector3.ZERO
+var _turb_in := 0.0
+var _soak_in := 0.0
+var solve_us := 0                        ## the task's own time (on its worker)
 var _vel_h := Vector3.ZERO               ## the hips' world velocity (the damping is relative to it)
 var _tex: ImageTexture
 var _img: Image
@@ -195,6 +210,7 @@ func setup(skel: Skeleton3D, coats: Array, mats: Array) -> bool:
 	_xp.resize(_n)
 	_lp = _rest.duplicate()
 	_lc = _rest.duplicate()
+	_lnext = _rest.duplicate()
 	_tg.resize(_n)
 	model_x.resize(_n)
 	_colliding.resize(_n)
@@ -345,6 +361,13 @@ func _build_constraints() -> void:
 			if r > 0 and r < ROWS - 1:
 				tri.call(i - COLS, i, i + COLS)
 	_nrm.resize(_n)
+	# round 10: the air's grip per particle (the back's lower rows hang heavier: a head gale streamed the back panel off his legs)
+	_aero_k.resize(_n)
+	for i in _n:
+		var p := _rest[i] - sk.get_bone_global_rest(_hips).origin
+		var back := smoothstep(0.2, 0.85, -p.z / maxf(Vector2(p.x, p.z).length(), 0.01))
+		var f := clampf(float(i / COLS - 1) / FREE_ROWS, 0.0, 1.0)
+		_aero_k[i] = 1.0 / (1.0 + BACK_HEAVY * back * f * f)
 	for r in range(_closed_rows, ROWS):
 		var a := r * COLS
 		var b := r * COLS + COLS - 1
@@ -414,9 +437,41 @@ func reset() -> void:
 func _process_modification() -> void:
 	if not live or sk == null:
 		return
+	sync()                                      # (a step still out from a frame that was never drawn)
 	var t_us := Time.get_ticks_usec()
 	_step()
-	last_us = Time.get_ticks_usec() - t_us
+	last_us = Time.get_ticks_usec() - t_us      # (the main thread's own share: gathering the bones, launching, drawing)
+
+
+## The step runs on a WorkerThreadPool task beside the rest of the frame (round 10: 2-3 ms of GDScript on the main thread was
+## too much); it is collected just before the frame is drawn (RenderingServer.frame_pre_draw), or here when someone reads the
+## cloth before that (the review). The main thread only gathers the bones and draws.
+func sync() -> void:
+	if _task < 0:
+		return
+	var t_us := Time.get_ticks_usec()
+	WorkerThreadPool.wait_for_task_completion(_task)
+	_task = -1
+	block_us = Time.get_ticks_usec() - t_us
+	_lp = _lc
+	_lc = _lnext
+	_draw(_h_draw, _sx_draw)
+	wait_us = Time.get_ticks_usec() - t_us
+
+
+func _on_pre_draw() -> void:
+	sync()
+
+
+func _enter_tree() -> void:
+	if not RenderingServer.frame_pre_draw.is_connected(_on_pre_draw):
+		RenderingServer.frame_pre_draw.connect(_on_pre_draw)
+
+
+func _exit_tree() -> void:
+	sync()
+	if RenderingServer.frame_pre_draw.is_connected(_on_pre_draw):
+		RenderingServer.frame_pre_draw.disconnect(_on_pre_draw)
 
 
 func _step() -> void:
@@ -448,10 +503,32 @@ func _step() -> void:
 		_draw(h1, sx)
 		return
 	_acc = minf(_acc - ns * STEP, STEP * 0.999)
-	for i in _n:                                # drawn from: the last step's end state (in its hips' frame: before any carry)
-		_lp[i] = _lc[i]
+	_h_draw = h1
+	_sx_draw = sx
+	_wind_in = wind                             # (the weather as of this frame: the main thread may set it while the step runs)
+	_turb_in = turb
+	_soak_in = soak
+	_hrest_o = sk.get_bone_global_rest(_hips).origin
+	if THREADED:
+		_task = WorkerThreadPool.add_task(_solve.bind(ns, h1), false, "robe cloth")
+	else:
+		_solve(ns, h1)
+		sync_now()
+
+
+## (not threaded: the step's state published at once)
+func sync_now() -> void:
+	_lp = _lc
+	_lc = _lnext
+	_draw(_h_draw, _sx_draw)
+
+
+## The steps of one frame (on a worker thread): reads only this node's arrays and the inputs gathered for it; writes the new
+## state into _lnext (the drawn _lp / _lc are left alone until sync()).
+func _solve(ns: int, h1: Transform3D) -> void:
+	var t_us := Time.get_ticks_usec()
+	var dt := ns * STEP
 	var h := STEP
-	dt = ns * STEP                              # (the simulated time: the hips' motion since the last step is spread over it)
 	_vel_h = (h1.origin - _h0.origin) / dt
 	# the body's frame motion over this frame, a share carried (inertia scales): the rest the cloth must answer by itself
 	var dh := h1 * _h0.affine_inverse()
@@ -465,8 +542,8 @@ func _step() -> void:
 			continue
 		_x[i] = pivot + carry_q * (_x[i] - pivot) + lin
 		_xp[i] = pivot + carry_q * (_xp[i] - pivot) + lin
-	var damp := exp(-lerpf(DAMP, DAMP_WET, soak) * h)
-	var heavy := 1.0 / (1.0 + 0.9 * soak)
+	var damp := exp(-lerpf(DAMP, DAMP_WET, _soak_in) * h)
+	var heavy := 1.0 / (1.0 + 0.9 * _soak_in)
 	var t0 := Time.get_ticks_usec()
 	for i in _n:
 		_nrm[i] = _normal(i)
@@ -479,7 +556,7 @@ func _step() -> void:
 		var f := float(s + 1) / ns
 		var hf := _h0.interpolate_with(h1, f)
 		_rq = hf.basis.orthonormalized()
-		_hc = hf * sk.get_bone_global_rest(_hips).origin
+		_hc = hf * _hrest_o
 		for c in _cap_bone.size():
 			var a := _ca0[c].lerp(_ca1[c], f)
 			var b := _cb0[c].lerp(_cb1[c], f)
@@ -497,11 +574,11 @@ func _step() -> void:
 	_h0 = h1
 	var hi := h1.affine_inverse()
 	for i in _n:
-		_lc[i] = hi * _x[i]
+		_lnext[i] = hi * _x[i]
 	for c in _cap_bone.size():
 		_ca0[c] = _ca1[c]
 		_cb0[c] = _cb1[c]
-	_draw(h1, sx)
+	solve_us = Time.get_ticks_usec() - t_us
 
 
 func _reset_to(h1: Transform3D) -> void:
@@ -523,8 +600,8 @@ func _reset_to(h1: Transform3D) -> void:
 
 func _substep(h: float, damp: float, heavy: float) -> void:
 	var gacc := Vector3(0.0, -GRAV, 0.0)
-	var wn := wind.length()
-	var wdir := wind / wn if wn > 0.001 else Vector3.ZERO
+	var wn := _wind_in.length()
+	var wdir := _wind_in / wn if wn > 0.001 else Vector3.ZERO
 	var side := Vector3(-wdir.z, 0.0, wdir.x)
 	# predict: gravity, the air on each panel's face (the wind's travelling gusts and flutter), the cloth's own damping
 	for i in _n:
@@ -540,10 +617,10 @@ func _substep(h: float, damp: float, heavy: float) -> void:
 		if wn > 0.01:
 			var ph := x.dot(wdir) * 4.2 - _t * (2.0 + wn * 0.55)
 			var gust := 1.0 + 0.3 * sin(ph) + 0.18 * sin(ph * 2.3 + x.y * 5.0 + 1.3)
-			wv = wind * gust + side * (wn * turb * 0.9 * sin(ph * 1.7 + x.y * 9.0 + _t * 11.0)) \
-				+ Vector3.UP * (wn * turb * 0.45 * sin(ph * 2.9 - x.y * 7.0 + _t * 15.0)) + wdir * (wn * turb * 0.35 * sin(_t * 13.0 + x.y * 11.0))
+			wv = _wind_in * gust + side * (wn * _turb_in * 0.9 * sin(ph * 1.7 + x.y * 9.0 + _t * 11.0)) \
+				+ Vector3.UP * (wn * _turb_in * 0.45 * sin(ph * 2.9 - x.y * 7.0 + _t * 15.0)) + wdir * (wn * _turb_in * 0.35 * sin(_t * 13.0 + x.y * 11.0))
 		var rel := wv * WIND_GAIN - v
-		var af := nrm * (rel.dot(nrm) * AERO * heavy)
+		var af := nrm * (rel.dot(nrm) * AERO * heavy * _aero_k[i])
 		if af.y > LIFT_MAX:                     # the air streams the robe and ripples it; it does not lift the hem off his legs
 			af.y = LIFT_MAX                     # (a head gale had lifted the back panel and bared both legs from behind)
 		var a := gacc + af
@@ -568,6 +645,7 @@ func _substep(h: float, damp: float, heavy: float) -> void:
 	for it in ITER:
 		_solve_edges(1.0)
 		_clasp()
+		_overlap()
 		if dbg & 2 == 0 and it == 0:
 			_solve_bend()
 		if dbg & 4 == 0:
@@ -646,6 +724,30 @@ func _solve_edges(_k: float) -> void:
 ## The fronts above the cut's opening held together (a clasp, soft: only past CLASP_SLACK of its cut width, CLASP of the rest a
 ## pass, and never in the length's last word): a walk keeps the coat closed over the thighs, a knee raised to the waist parts it
 ## (a seam sewn there was the cloth tearing on the knee).
+## Round 10: where the fronts wrap over each other the inner (right) front stays under the outer (left): each of the right's
+## two edge particles is kept OVERLAP_SEP inside the left's nearest particle in its row when they are at the same angle.
+func _overlap() -> void:
+	for r in range(_closed_rows, ROWS):
+		for j in [COLS - 1, COLS - 2]:
+			var ij: int = r * COLS + j
+			var xj := _x[ij] - _hc
+			var aj := atan2(xj.x, xj.z)
+			var rj := Vector2(xj.x, xj.z).length()
+			for k in 3:
+				var ik := r * COLS + k
+				var xk := _x[ik] - _hc
+				if absf(wrapf(atan2(xk.x, xk.z) - aj, -PI, PI)) > 0.12:
+					continue
+				var rk := Vector2(xk.x, xk.z).length()
+				var over := rj - (rk - OVERLAP_SEP)
+				if over <= 0.0:
+					continue
+				var dj := Vector3(xj.x, 0.0, xj.z) / maxf(rj, 1e-4)
+				var dk := Vector3(xk.x, 0.0, xk.z) / maxf(rk, 1e-4)
+				_x[ij] -= dj * (over * 0.5 * _w[ij])
+				_x[ik] += dk * (over * 0.5 * _w[ik])
+
+
 func _clasp() -> void:
 	for k in _ca_l.size():
 		var a := _ca_a[k]
