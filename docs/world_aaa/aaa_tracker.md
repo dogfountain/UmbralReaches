@@ -47,4 +47,5 @@ merged (on master, not yet judged in game), running (an agent owns it), sent bac
 | Frame rate held (120 mean, 1% lows >= 100 on High) | Luke | deferred: Luke judges perf himself later (25 Nov); no agent A/B or perf tour |
 | Final critique of the whole game (Luke: "if anything misses by the hair on your chin, send back immediately"): eleven-role panel, full size, in game light, motion frame by frame; zero tolerance | lead | after every wave lands; repeated until it finds nothing |
 | Hail and ice cover on distant upright stone (the Stone row's slabs at ~40 m) reads as flat white cards; find the cause in surface_cover's ice/rime at distance | lead | owed (seen in the weather reel, 25 Nov) |
+| Weather polish owed after the 25 Nov rounds: wisps not yet seen in the reel (culling fixed), mud prints unconfirmed, locust swarm reads quietly (not a dark cloud), starfall streaks seldom in stills, gale trees bending unchecked, prints still faint/peanut-shaped | weather (next round) | owed |
 | Ship: one suite, push, app rebuild (perf left to Luke) | lead | after the final critique passes |
