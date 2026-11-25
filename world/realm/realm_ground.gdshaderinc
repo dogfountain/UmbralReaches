@@ -43,8 +43,8 @@ global uniform float frost;                      // a freezing night rimes the g
 global uniform float wetness;                    // the rain wets the ground (core/world/night_life/weather_life.gd)
 uniform float salt_scale = 0.2;
 uniform vec4 salt_rect = vec4(240.0, 151.5, 387.0, 343.5);     // x0 z0 x1 z1 = RealmLayout.PANS (GroundMap.bind sets it from the layout)
-uniform vec3 tint = vec3(0.8, 0.88, 1.0);        // cool night grading of the authored colours
-uniform float saturation = 1.55;                 // jewel tones under the night grade (Luke, 24 Nov: "extremely vibrant but still dark fantasy")
+uniform vec3 tint = vec3(0.86, 0.9, 1.0);        // cool night grading of the authored colours (0.8, 0.88 doubled the blue moon on every lit slope)
+uniform float saturation = 1.45;                 // jewel tones under the night grade (Luke, 24 Nov: "extremely vibrant but still dark fantasy")
 uniform float brightness = 0.68;                 // (Luke, 7 Nov: the ground twice as dark; 0.6 -> 0.68 when the sky's grazing sheen went, 25 Nov, so the land's mean stays)
 uniform float broad_normal = 0.35;               // metre-scale lumps so open ground never reads as a smooth dune
 uniform float normal_strength = 1.0;
@@ -140,6 +140,14 @@ float layer_scale(int i) {
 		0.20, 0.50, 0.40, 0.14, 0.40, 0.40, 0.14);
 	return SC[i];
 }
+// each layer's albedo gain in the shader (the library is graded dark; the turf, moss and moor turf read too plain under the
+// moon beside the soils, the scree too cold)
+vec3 layer_gain(int i) {
+	const vec3 G[NL] = vec3[](vec3(1.3, 1.32, 1.2), vec3(1.05), vec3(1.15), vec3(1.0), vec3(1.0), vec3(1.12, 1.06, 0.96), vec3(1.0),
+		vec3(1.0), vec3(1.08, 1.02, 0.96), vec3(1.25, 1.3, 1.15), vec3(1.1), vec3(1.0), vec3(1.0), vec3(1.0), vec3(0.9), vec3(1.0),
+		vec3(1.0), vec3(1.1), vec3(1.0), vec3(1.0), vec3(1.22, 1.18, 1.0), vec3(0.9));
+	return G[i];
+}
 // each layer is turned by its own angle (i * 1.3 rad): cos, sin
 vec2 layer_cs(int i) {
 	float a = float(i) * 1.3;
@@ -213,7 +221,7 @@ void fragment() {
 	vec4 W8b = vec4(w[4], w[5], w[6], w[7]) * keep;
 	float f1; float f2; float f3; float fs;
 	// meadow: turf; chalk on the downs; moss in hollows; stony soil or red clay in patches
-	f1 = chalk * (0.15 + 0.4 * pA); f2 = damp * 0.65 + pB * 0.12; f3 = pB * 0.32 * (1.0 - damp);
+	f1 = chalk * (0.15 + 0.4 * pA); f2 = damp * 0.65 + pB * 0.12 + 0.12 * pA; f3 = pB * 0.42 * (1.0 - damp);
 	fs = f1 + f2 + f3; if (fs > 0.85) { float k = 0.85 / fs; f1 *= k; f2 *= k; f3 *= k; fs = 0.85; }
 	float clay = smoothstep(0.5, 0.62, pC);
 	lw[0] += W8a.x * (1.0 - fs); lw[14] += W8a.x * f1; lw[9] += W8a.x * f2; lw[17] += W8a.x * f3 * clay; lw[11] += W8a.x * f3 * (1.0 - clay);
@@ -349,6 +357,16 @@ void fragment() {
 			vec2 fuv = paving ? uv : vec2(0.62 * uv.x - 0.78 * uv.y, 0.78 * uv.x + 0.62 * uv.y) * far_scale;
 			a = textureGrad(alb, vec3(fuv, float(L)), ux * fs_, uy * fs_);
 			n = NRM_MEAN[L];
+#if GROUND_TIER >= 1
+			if (k == 0) {
+				// the heaviest layer keeps its relief far off (its normal map at the far tiling): without it every slope past 32 m
+				// was a smooth plastic plane under the moon. The far tiling's own turn is taken back here, the layer's below
+				vec4 fn = textureGrad(nrm, vec3(fuv, float(L)), ux * fs_, uy * fs_);
+				vec2 ft = fn.rg * 2.0 - 1.0;
+				ft = paving ? ft : vec2(0.62 * ft.x + 0.78 * ft.y, -0.78 * ft.x + 0.62 * ft.y);
+				n = vec4(ft * 0.85 * 0.5 + 0.5, fn.b, fn.a);
+			}
+#endif
 			if (near_on) {
 				a = mix(textureGrad(alb, vec3(uv, float(L)), ux, uy), a, fk);
 				n = mix(textureGrad(nrm, vec3(uv, float(L)), ux, uy), n, fk);
@@ -357,6 +375,7 @@ void fragment() {
 		// the tilt back from the layer's turn into world x, z
 		vec2 t = n.rg * 2.0 - 1.0;
 		n.rg = vec2(t.x * cs.x + t.y * cs.y, -t.x * cs.y + t.y * cs.x) * 0.5 + 0.5;
+		a.rgb *= layer_gain(L);
 		a_k[k] = a;
 		n_k[k] = n;
 		// a paving's joints sit low in its height map: a pale neighbour won them and traced every joint white, so they take the slab's height
@@ -435,8 +454,9 @@ void fragment() {
 
 	// ---- colour: the biome's own, the region's identity, broad value / hue, jewel-tone patches
 	float pathv = smoothstep(0.12, 0.62, path);
-	const vec3 BIOME_TINT[8] = vec3[](vec3(0.9, 1.08, 0.86), vec3(1.08, 0.92, 1.14), vec3(1.12, 0.94, 0.8), vec3(0.86, 0.98, 1.02),
-		vec3(1.02, 0.98, 1.1), vec3(0.92, 1.0, 1.14), vec3(1.0), vec3(1.0));
+	// (25 Nov: the heath, ash and crag tints lost their blue: under a blue moon they turned every lit slope violet)
+	const vec3 BIOME_TINT[8] = vec3[](vec3(0.92, 1.08, 0.86), vec3(1.1, 0.95, 1.02), vec3(1.12, 0.94, 0.8), vec3(0.88, 0.98, 1.0),
+		vec3(1.02, 0.97, 0.98), vec3(1.08, 1.0, 0.92), vec3(1.0), vec3(1.0));
 	vec3 btint = vec3(0.0);
 	for (int i = 0; i < 8; i++) { btint += BIOME_TINT[i] * w[i]; }
 	col *= mix(vec3(1.0), btint, 1.0 - pathv);
@@ -446,13 +466,13 @@ void fragment() {
 	col *= mix(0.68, 1.3, macro) * mix(0.84, 1.14, macro2);
 	{
 		const vec3 PATCH[8] = vec3[](vec3(1.6, 0.68, 0.46),    // rust-red clay, iron-stained earth
-			vec3(0.62, 0.52, 0.8),                              // dark peat, blue-violet in the shade
+			vec3(0.7, 0.58, 0.62),                              // dark peat (its blue-violet read as moonlit plastic on slopes)
 			vec3(1.55, 1.18, 0.4),                              // amber and ochre dry grass
 			vec3(0.62, 1.28, 1.2),                              // teal lichen on stony ground
 			vec3(0.5, 1.4, 0.72),                               // deep emerald moss
-			vec3(1.22, 0.62, 1.55),                             // amethyst heather mats
+			vec3(1.25, 0.72, 1.2),                              // heather mats, wine-violet (the amethyst went blue under the moon)
 			vec3(1.35, 0.8, 0.5),                               // burnt-umber bracken litter
-			vec3(0.8, 1.0, 1.35));                              // cold sapphire-grey scar
+			vec3(0.9, 1.0, 1.1));                               // cold slate-grey scar
 		float big = vnoise(rot(wq, 0.5) * 0.014) * 0.6 + vnoise(rot(wq, 1.9) * 0.033) * 0.4;
 		float med = vnoise(rot(wq, 2.4) * 0.07);
 		float sel_p = clamp((mix(big, med, 0.35) - 0.5) * 2.7 + 0.5, 0.0, 0.999) * 7.0;
@@ -460,7 +480,7 @@ void fragment() {
 		vec3 pc = mix(PATCH[i0], PATCH[min(i0 + 1, 7)], smoothstep(0.3, 0.7, fract(sel_p)));
 		pc = mix(pc, mix(PATCH[1], PATCH[4], med), clamp(damp * 0.8, 0.0, 0.8));
 		float rocky = clamp(steep * 0.8 + smoothstep(6.0, 22.0, wpos.y) * 0.45, 0.0, 1.0);
-		pc = mix(pc, mix(vec3(1.25, 1.22, 1.42), PATCH[0], med), rocky * 0.5);
+		pc = mix(pc, mix(vec3(1.25, 1.2, 1.15), PATCH[0], med), rocky * 0.5);
 		pc = mix(pc, PATCH[7], w[4] * 0.7);
 		float gate = (0.5 + 0.5 * smoothstep(0.3, 0.7, vnoise(rot(wq, 1.2) * 0.05))) * (1.0 - pathv) * (1.0 - w[6] * 0.85) * (1.0 - w[7]) * (1.0 - shore * 0.7);
 		col *= mix(vec3(1.0), pc, patch_strength * gate);
@@ -483,6 +503,8 @@ void fragment() {
 	}
 	// swells of a few metres at every distance (the far field has no layer normals: banks and slopes read as smooth blobs without)
 	tilt += lumps_slope(p * 0.2) * (0.2 * 1.8) * (1.0 - pathv * 0.6) * (1.0 - w[6] * 0.8);
+	// and broad undulations of ~15 m: a 2 m grid's flat triangles never read as planes under a low moon
+	tilt += lumps_slope(rot(p, 0.7) * 0.07) * (0.07 * 2.4) * (1.0 - w[6] * 0.8);
 	vec3 gn = normalize(wnrm + vec3(tilt.x, 0.0, tilt.y) * normal_strength);
 
 	// ---- steep ground: triplanar rock (the crags' strata, basalt in the ash country, chalk on the downs)
@@ -610,7 +632,10 @@ void light() {
 	float a = max(ROUGHNESS * ROUGHNESS, 0.04);
 	float NdotH = clamp(dot(NORMAL, H), 0.0, 1.0);
 	float dd = NdotH * NdotH * (a * a - 1.0) + 1.0;
-	SPECULAR_LIGHT += LIGHT_COLOR * ATTENUATION * NdotL * (a * a / (PI * dd * dd)) * 0.04 * SPECULAR_AMOUNT;
+	// dry soil keeps a fifth of the lobe: the ground's albedo is so dark that a full 0.04 highlight outshone its diffuse on every
+	// moon-facing slope and read as blue plastic; wet ground (low roughness) keeps it all
+	float dry_k = mix(0.2, 1.0, 1.0 - smoothstep(0.25, 0.5, ROUGHNESS));
+	SPECULAR_LIGHT += LIGHT_COLOR * ATTENUATION * NdotL * (a * a / (PI * dd * dd)) * 0.04 * SPECULAR_AMOUNT * dry_k;
 	// wet ground after rain catches the moon (and the fires) in a broad sheen that grows with `wetness`
 	if (wetness > 0.02) {
 		float aw = 0.14;
