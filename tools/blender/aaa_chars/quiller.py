@@ -32,6 +32,10 @@ BONE = ("bone", ((0.3, 0.27, 0.22), (0.62, 0.57, 0.47)))
 MATERIALS = {"Hood": SHROUD, "Mantle": ("robe", ((0.17, 0.155, 0.135), (0.29, 0.265, 0.225))), "Loin": SHROUD,
              "Quiver": "leather", "Strap": "leather", "Quills": BONE, "Rib": BONE, "Bracer": ("leather", ((0.06, 0.04, 0.03), (0.17, 0.11, 0.07))), "Pauldron": BONE,
              "Wraps": ("robe", ((0.15, 0.14, 0.12), (0.25, 0.23, 0.195))), "Claws": "claw"}
+# photoscanned detail over the previews (scan_mats.py): part -> (ambientCG set, tiles per metre, bump[, colour mix])
+SCAN = {"High": ("Leather008", 12.0, 0.45, 0.35), "Hood": ("Fabric030", 6.0, 0.6), "Mantle": ("Fabric030", 6.0, 0.7),
+        "Loin": ("Fabric030", 6.0, 0.7), "Quiver": ("Leather030", 5.0, 0.6), "Strap": ("Leather037", 6.0, 0.5),
+        "Bracer": ("Leather037", 6.0, 0.6), "Wraps": ("Fabric030", 9.0, 0.5)}
 RATIOS = {"Body": 0.3, "Hood": 0.13, "Mantle": 0.14, "Loin": 0.14, "Quiver": 1.0, "Strap": 1.0, "Quills": 1.0, "Rib": 1.0,
           "Bracer": 1.0, "Pauldron": 1.0, "Wraps": 0.3, "Claws": 0.5, "Eyes": 0.45}
 RIB_AXIS = Vector((0.0, -1.0, 0.0))
