@@ -160,7 +160,8 @@ func _horses() -> void:
 	Travel.items["grave_ash"] = 0
 	# through the wanderer's own [E] (the sensor finds it), not a call on the horse
 	var it: Variant = p.get("_interact_target")
-	print("  horse %s at %s, wanderer at %s, near %s, can %s" % [h.name, h.global_position, p.global_position, p.get("_interact_near"), h.call("can_interact")])
+	print("  horse %s at %s, wanderer at %s, near %s, can %s" % [h.name, h.global_position, p.global_position, (p.get("interaction").get("_interact_near") as Array).size(), h.call("can_interact")])
+	print("  player: physics %s, paused %s, dead %s, riding %s, busy %s, sensor overlaps %s" % [p.is_physics_processing(), get_tree().paused, p.get("dead"), p.get("riding"), p.get("_busy"), (p.get_node("InteractSensor") as Area3D).get_overlapping_areas().size()])
 	ok(it == h, "[E] finds the horse beside you (%s)" % (str((it as Node).get_path()) + " " + str((it as Node).get_script().resource_path if (it as Node).get_script() else "") if it is Node else str(it)))
 	p.call("_try_interact")
 	ok(not bool(h.call("owned")), "no ash, no horse")
