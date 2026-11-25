@@ -261,6 +261,7 @@ static func apply_quality(env: Environment, cam: Camera3D) -> void:
 ## The froxel grid by tier (LightingQuality.FOG_GRID; global renderer state, set only when it changes) and the density that
 ## goes with it. The density is scaled by the ratio to the last tier's factor, so the weather's additive offsets on it stay.
 static var _grid := Vector2i.ZERO
+static var _filter_on := true                 ## the project's default (rendering/environment/volumetric_fog/use_filter)
 
 
 static func _fog_grid(env: Environment) -> void:
@@ -271,6 +272,10 @@ static func _fog_grid(env: Environment) -> void:
 	if g != _grid and DisplayServer.get_name() != "headless":
 		_grid = g
 		RenderingServer.environment_set_volumetric_fog_volume_size(g.x, g.y)
+	var flt := LightingQuality.fog_filter()
+	if flt != _filter_on and DisplayServer.get_name() != "headless":
+		_filter_on = flt
+		RenderingServer.environment_set_volumetric_fog_filter_active(flt)
 	var k := LightingQuality.fog_density_k()
 	var was := float(env.get_meta(&"fog_k", 1.0))
 	if not is_equal_approx(k, was) and was > 0.0:

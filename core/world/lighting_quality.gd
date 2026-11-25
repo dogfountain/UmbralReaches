@@ -10,7 +10,7 @@ extends RefCounted
 ## feature            Low      Medium    High      cost (High)   without it
 ## ENV sky ambient    0.45     0.60      0.60      0 (baked)     one flat blue-violet ambient: shaded faces all one colour
 ## ENV moon key/fill  1.12 / 0.22 / ambient 0.11 (atmosphere.gd), every tier, 0 ms: forms read by value (was 0.88 / 0.48 / 0.125)
-## AAA froxel grid    24x12    40x32     64x48     ~0.3-0.6 ms   the canopy's shadow never shows in the fog; every light a 3-6 m blob
+## AAA froxel grid    24x12    48x32     96x64 + no blur  (A/B)     the canopy's shadow never shows in the fog; every light a 3-6 m blob
 ## AAA moon in fog    off      0.9       1.5       0 (fog)       no layers of moonlit air, no beams (Low has no froxel fog)
 ## AAA canopy haze    cards    0.05      0.068     ~0.1 ms       moon shafts through the trees have no air to show in (night_air.gd)
 ## AAA cloud shadows  off      on        on        ~0.05 ms      the moonlight never moves over the land (one shadow-only quad)
@@ -83,7 +83,11 @@ const WATER_BIO := [false, true, true]        ## plankton glints in the fen, the
 ## draws the moon's shafts through the canopy and the haze round fires and windows. 24 x 12 (the 4 Nov grid) is ~37 px a froxel at
 ## 1600 wide: the canopy's shadow could never show in the fog, and every light bled into a 3-6 m blob. Low has no froxel fog
 ## (the Performance preset), so its row only matters if a player turns the fog on there.
-const FOG_GRID := [Vector2i(24, 12), Vector2i(40, 32), Vector2i(64, 48)]
+const FOG_GRID := [Vector2i(24, 12), Vector2i(48, 32), Vector2i(96, 64)]
+## The froxel fog's 3D blur (RenderingServer.environment_set_volumetric_fog_filter_active, global). Off on High: the moon's beams
+## through the canopy read as beams instead of a glow (look-dev 25 Nov, the Southwood: filter on, a lit haze; off, shafts; off at
+## 96 x 64, crisp shafts). The temporal reprojection keeps the unfiltered grid from crawling. On at Medium (its coarser grid would show).
+const FOG_FILTER := [true, true, false]
 ## The fog's density and the lights' scattering are tuned for the finer grid (a finer grid holds the same light in less volume:
 ## the haze reads darker and tighter at the same values). x the authored volumetric_fog_density.
 const FOG_DENSITY_K := [1.0, 1.25, 1.35]
@@ -147,6 +151,10 @@ static func fire_haze_d() -> float:
 
 static func fog_grid() -> Vector2i:
 	return FOG_GRID[tier()]
+
+
+static func fog_filter() -> bool:
+	return FOG_FILTER[tier()]
 
 
 static func fog_density_k() -> float:
