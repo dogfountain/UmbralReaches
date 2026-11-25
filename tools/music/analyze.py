@@ -224,6 +224,9 @@ def ladder_report(root, ids):
         elif pj["role"] == "region":
             x = mix_levels(st, {"main": 1.0}, -1.0)
             print("%-22s region %.1f" % (pid, dsp.lufs(x)))
+        elif pj["role"] == "interior":
+            k = 0.55 + 0.45 * 0.8
+            print("%-22s interior (calm, breath .8) %.1f" % (pid, dsp.lufs(mix_levels(st, {"bed_low": k, "bed_mid": k * 0.9, "bed_high": k}))))
         else:
             print("%-22s stinger %.1f" % (pid, dsp.lufs(st["main"])))
 
