@@ -249,7 +249,7 @@ func tick(lv: Vector3, acc: Vector3, yaw_rate: float, phase: float, moving: floa
 		_shift_next = _still + _rng.randf_range(4.5, 10.0)
 	if not standing:
 		_shift_to = 0.0
-		_shift_next = _still + _rng.randf_range(1.5, 4.0)
+		_shift_next = _still + _rng.randf_range(0.7, 2.0)
 	var sv := spring_z(_shift, _shift_v, _shift_to, 2.6, 0.85, dt)
 	_shift = sv.x
 	_shift_v = sv.y
@@ -325,9 +325,9 @@ func tick(lv: Vector3, acc: Vector3, yaw_rate: float, phase: float, moving: floa
 	if hl.length() > 80.0:
 		hl = hl.normalized() * 80.0
 	_hacc = _hacc.lerp(hl, 1.0 - exp(-25.0 * dt))
-	var sw := Vector2(clampf(-_hacc.x * 0.006, -0.12, 0.12), clampf(-_hacc.z * 0.006, -0.12, 0.12)) * _free
-	var sx := spring_z(_st.x, _st_v.x, sw.x, 11.0, 0.32, dt)
-	var sy := spring_z(_st.y, _st_v.y, sw.y, 11.0, 0.32, dt)
+	var sw := Vector2(clampf(-_hacc.x * 0.0042, -0.1, 0.1), clampf(-_hacc.z * 0.0042, -0.1, 0.1)) * _free      # (round 7: the arm now swings harder: a gentler drive, more damping)
+	var sx := spring_z(_st.x, _st_v.x, sw.x, 11.0, 0.45, dt)
+	var sy := spring_z(_st.y, _st_v.y, sw.y, 11.0, 0.45, dt)
 	_st = Vector2(sx.x, sy.x)
 	_st_v = Vector2(sx.y, sy.y)
 	if _staff >= 0:

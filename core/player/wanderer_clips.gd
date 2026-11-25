@@ -575,7 +575,7 @@ func _ground_events(vel: Vector3, on_floor: bool, speed: float, ang: float, dt: 
 			_begin_one(sn, 1.0, 0.05, dt)
 			_os_phase = float(AaaClips.clip_info(_arch, sn).get(&"phase_out", 0.0))
 			return
-	if _spd_hi > 2.4 and speed < 0.6 and _speed_prev >= 0.6:
+	if _spd_hi > 1.2 and speed < 0.6 and _speed_prev >= 0.6:      # (round 7: a walk stops on its feet too, was 2.4)
 		var kind := &"stop_run" if _spd_hi > 5.8 else (&"stop_jog" if _spd_hi > 3.6 else &"stop_walk")
 		var foot := StringName(String(kind) + ("_l" if _phase >= 0.5 else "_r"))     # the foot in the air plants next
 		if not clips.has(foot):
