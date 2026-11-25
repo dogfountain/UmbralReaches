@@ -202,10 +202,8 @@ func setup(scripts: Dictionary) -> void:
 		for c: Vector2 in RARES[id].spots:
 			var g := _ground(space, _over(c))
 			if g == Vector3.INF or LightGrid.is_lit(g):
-				print("RARES ", id, " spot ", c, " no ground or lit ", g)
 				continue
 			if not WorldLanes.site_at(c, 1.0).is_empty() or not SpawnRules.ok(space, g, GROUND):
-				print("RARES ", id, " spot ", c, " site ", WorldLanes.site_at(c, 1.0).get("name", "-"), " rules ", SpawnRules.assess(space, g, GROUND))
 				continue
 			# r34: a haunt it can walk a beat round (open, level enough); else the first clear one
 			if not RARES[id].has("route") and _beat(g).size() < 3:

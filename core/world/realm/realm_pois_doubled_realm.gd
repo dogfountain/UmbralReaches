@@ -1566,7 +1566,17 @@ static func _mere_landing(host: Node3D, space: PhysicsDirectSpaceState3D, s: Dic
 		k.box("lore_slates", Vector3(o.x, y0 + 4.5, o.z) + b * Vector3(sx * hx * 0.5, 0, (hz0 + hz1) * 0.5), Vector3(hx + 0.6, 0.18, hz1 - hz0 + 0.8), b * Basis(Vector3.BACK, sx * -0.5), true, 0.85)
 	# the loft over the back half, a ladder of cleats up the back wall
 	k.box("wood", Vector3(o.x, y0 + BH_LOFT, o.z) + b * Vector3(0, 0, (hz0 + 0.0) * 0.5), Vector3(hx * 2.0 - 0.5, 0.14, -hz0 - 0.2), b, true, 0.8)
-	k.stairs("wood", Vector3(o.x, y0 + 0.05, o.z) + b * Vector3(0.6, 0, 3.4), Vector3(o.x, y0 + BH_LOFT + 0.07, o.z) + b * Vector3(0.6, 0, 0.05), 0.95, 10)
+	# the ladder of cleats climbs from the ground at its foot (the bank falls away from the floor's height after the spread: a first step a
+	# metre up was out of reach), a tread to every 0.27 m
+	var loft_y := y0 + BH_LOFT + 0.07
+	var foot_lz := 3.4
+	var foot := Vector3(o.x, 0.0, o.z) + b * Vector3(0.6, 0, foot_lz)
+	var foot_y := minf(y0 + 0.05, RealmLayout.ground(space, foot.x, foot.z) + 0.05)
+	for _i in 2:                     # a longer run for a taller rise (the ramp under the treads stays under 40 degrees)
+		foot_lz = maxf(3.4, 0.05 + (loft_y - foot_y) / 0.8)
+		foot = Vector3(o.x, 0.0, o.z) + b * Vector3(0.6, 0, foot_lz)
+		foot_y = minf(y0 + 0.05, RealmLayout.ground(space, foot.x, foot.z) + 0.05)
+	k.stairs("wood", Vector3(foot.x, foot_y, foot.z), Vector3(o.x, loft_y, o.z) + b * Vector3(0.6, 0, 0.05), 0.95, maxi(10, ceili((loft_y - foot_y) / 0.27)))
 	var stand: Array[Vector3] = [Vector3(o.x, y0 + BH_LOFT + 0.07, o.z) + b * Vector3(0.6, 0, -0.4)]
 	# the lamp racks: iron frames of hooks, a crate of lamp-glass
 	for i in 2:
@@ -1590,7 +1600,7 @@ static func _mere_landing(host: Node3D, space: PhysicsDirectSpaceState3D, s: Dic
 	stand.append(loft)
 	host.set_meta("route", stand)
 	host.set_meta("walk", [true, true])
-	host.set_meta("approach", Vector3(o.x, y0, o.z) + b * Vector3(0.6, 0, 4.6))
+	host.set_meta("approach", Vector3(o.x, y0, o.z) + b * Vector3(0.6, 0, maxf(4.6, foot_lz + 1.2)))
 	host.set_meta("lever_at", Vector3(o.x, y0, o.z) + b * Vector3(-hx + 0.6, 0, -1.6))
 	_chest(host, "mere_landing", Vector3(o.x, y0 + BH_LOFT + 0.07, o.z) + b * Vector3(-1.4, 0, -2.4), float(s.yaw))
 	P._lore(host, "poi_mere_landing", Vector3(o.x, y0 + 1.2, o.z) + b * Vector3(-hx - 2.2, 0, 0.0), Vector3(o.x, y0 + 1.6, o.z) + b * Vector3(-hx - 1.4, 0, -0.1))

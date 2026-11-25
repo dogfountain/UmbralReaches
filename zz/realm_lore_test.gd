@@ -146,7 +146,21 @@ func _physics_process(d: float) -> void:
 				z += 0.5
 			x += 0.5
 		if minp < 0.3:
-			fail("site %s on a path (%.2f)" % [st.name, minp])
+			var at_p := Vector2.ZERO
+			var xx := r.position.x
+			while xx <= r.end.x + 0.01:
+				var zz := r.position.y
+				while zz <= r.end.y + 0.01:
+					if is_equal_approx(RealmLayout.path_dist(Vector2(xx, zz)), minp):
+						at_p = Vector2(xx, zz)
+					zz += 0.5
+				xx += 0.5
+			var near_path := ""
+			for pth: Dictionary in RealmLayout.PATHS:
+				for pv: Vector2 in pth.pts:
+					if pv.distance_to(at_p) < 9.0:
+						near_path = String(pth.id)
+			fail("site %s on a path (%.2f) rect %s at %s, way %s" % [st.name, minp, r, at_p, near_path])
 		if r.intersects(Rect2(9.5, 21.0, 20.0, 14.4)):
 			fail("site %s on the tavern" % st.name)
 		var cl := Vector2(clampf(0.0, r.position.x, r.end.x), clampf(33.0, r.position.y, r.end.y))
