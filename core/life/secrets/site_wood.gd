@@ -313,7 +313,7 @@ static func _cairn(root: Node, parent: Node3D, sp: PhysicsDirectSpaceState3D) ->
 		var hi := -INF
 		for o: float in [-0.7, 0.0, 0.7]:
 			hi = maxf(hi, Kit.gy(sp, p.x + o, p.y + 0.25))          # the step's middle, not the highest of its 0.5 m (on a steep bank that stood a riser too tall to climb: stuck mid-stair)
-		var ny := minf(maxf(y - 0.34, hi + 0.06), y + 0.05)       # and never above the step before
+		var ny := minf(hi + 0.05, y + 0.05)       # laid on the ground (a riser is the ground's own rise over a 0.5 m tread, never more) and never above the step before
 		steps.append([p + dir * 0.25, ny])
 		y = ny
 		p += dir * 0.5
