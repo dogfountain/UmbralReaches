@@ -9,8 +9,7 @@ extends Node
 ## low over the ground and drift; at the end the Environment and the foliage are exactly their base.
 ## Ends WORLD WEATHER PASS / WORLD WEATHER FAIL n.
 const RL := preload("res://core/world/realm/realm_land.gd")
-const ScapeSynth := preload("res://core/life/wildlife/scape_synth.gd")
-const LifeSynth := preload("res://core/life/wildlife/life_synth.gd")
+const Sounds := preload("res://core/weather/weather_sounds.gd")
 
 var t := 0.0
 var fails := 0
@@ -111,8 +110,9 @@ func _run() -> void:
 		check(heard > 0 and absf(float(heard) - want) < 160.0, "thunder %.0f m away heard after %d ms (want %.0f)" % [dist, heard, want])
 		check(bolt_seen, "a bolt and a lit cloud at %.0f m" % dist)
 		check(amb_up > 0.05, "the ground light jumps (%.3f)" % amb_up)
-		var crack: bool = wx._rumble.stream == ScapeSynth.stream("crack")
-		check(crack == (dist < 650.0), "%s at %.0f m" % ["a crack" if crack else "a long roll", dist])
+		var kind := Sounds.kind_for(dist)
+		var path: String = wx._rumble.stream.resource_path if wx._rumble.stream != null else ""
+		check(path.contains("thunder_%s_" % kind), "the %s thunder set at %.0f m (%s)" % [kind, dist, path])
 		await _secs(1.2)
 		check(not wx._bolt.visible and wx.flash == 0.0, "the flash is over after a second")
 
