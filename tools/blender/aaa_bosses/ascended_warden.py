@@ -33,7 +33,7 @@ SKIN = 0.5
 LEG_COVERS = ("Tunic", "Robe")        # the game body's legs under these go at export (aaa_boss.cull_legs)
 RATIOS = {"Body": 1.0, "Tunic": 0.5, "Robe": 1.0, "SleeveL": 1.0, "SleeveR": 1.0, "Hood": 1.0, "Mask": 0.05, "Collar": 0.3,
           "Halo": 0.25, "Disc": 0.6, "Bells": 0.3, "Key": 0.25, "Light": 1.0}
-THICK = {"Tunic": 0.004, "Robe": 0.006, "SleeveL": 0.005, "SleeveR": 0.005, "Hood": 0.006}
+THICK = {"Robe": 0.006, "SleeveL": 0.005, "SleeveR": 0.005, "Hood": 0.006}    # (the fitted tunic: its edges are under the robe and hood, one shell is enough: 10k triangles)
 ATLAS = {"body": (["Body"], 2048), "gear": ([p for p in RATIOS if p != "Body"], 4096)}
 SOURCE = {"Body": "AW_High"}
 BAKE = {"body": {"cage": 0.012, "ray": 0.04}, "gear": {"cage": 0.01, "ray": 0.04}}

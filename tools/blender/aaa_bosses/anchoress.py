@@ -41,7 +41,7 @@ LEG_COVERS = ("Tunic", "Robe")        # the game body's legs under these go at e
 RATIOS = {"Body": 1.0, "Tunic": 0.5, "Robe": 1.0, "Shawl": 1.0, "Hood": 1.0, "Band": 1.0, "Cell": 0.16, "Mortar": 0.3,
           "Straps": 0.35, "Chain": 0.22, "Locks": 0.4, "Ribbons": 1.0, "Anchor": 0.2, "AnchorChain": 0.3, "Lantern": 0.35,
           "Glow": 1.0, "Eyes": 0.6}
-THICK = {"Tunic": 0.004, "Robe": 0.005, "Shawl": 0.006, "Hood": 0.006, "Band": 0.003, "Ribbons": 0.002}
+THICK = {"Robe": 0.005, "Shawl": 0.006, "Hood": 0.006, "Band": 0.003, "Ribbons": 0.002}    # (the fitted tunic one shell: 12k triangles)
 ATLAS = {"body": (["Body"], 2048), "gear": ([p for p in RATIOS if p != "Body"], 4096)}
 SOURCE = {"Body": "AN_High"}
 BAKE = {"body": {"cage": 0.012, "ray": 0.04}, "gear": {"cage": 0.008, "ray": 0.035}}
