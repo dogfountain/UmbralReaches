@@ -10,6 +10,14 @@ with weather effects", then "all models not just those". Waves (each a Blender a
   tableaux, site props and their code variants, quest props, bells and reliquaries, secrets sites, ward seals, docks and jetties,
   climbs and deep halls, hidden-find markers, the Ossuary's box-built tiers; then the skinned jobs: villagers and folk, wildlife,
   the remaining procedural enemy bodies.
+- Easy models (25 Nov, tools/blender/easy/*.py, `zz/easy_shots.tscn`), converted and wired, the code builders deleted:
+  village lamps (post and swinging cage: `props_w2/village_lamps.glb`, village_props.gd lamps()), wayside fire rings and charcoal
+  clamps (`props/wayside_fire_ring_a-c`, `wayside_clamp`, wayside_build.gd), road and Aldo's graves (`props/wayside_grave_*`,
+  lore/road.gd, lore/scenes.gd), hidden-find clue markers (`props/hidden_clue_*`, r39/hidden_finds.gd), yard fences, pen and hurdles
+  (`props/yard_*`, settlement_yards*.gd), site clutter bucket / log / kindling / hay (`props/site_*`, site_props.gd GLB), the bounty
+  board and post (`props_w2/bounty_post.glb`, encounters/bounty_post.gd). Not yet: the small flora (flowers, moss, mushrooms,
+  stumps, roots), the yard scenes' wells / workshops / linen, quest props, roadside tableaux, trestle / goods / load cart, ward seals.
+
 ## Existing GLBs: lead triage (24 Nov, review sheets of all 352)
 
 Against the AAA bar almost nothing passes: 329 of 352 carry no texture at all (flat or vertex colour only), and the shapes read
