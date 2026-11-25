@@ -324,6 +324,10 @@ static func _cairn(root: Node, parent: Node3D, sp: PhysicsDirectSpaceState3D) ->
 		var sy: float = steps[i][1]
 		var gl := minf(Kit.gy(sp, c2.x - 0.7, c2.y), Kit.gy(sp, c2.x + 0.7, c2.y))
 		k.box("stone", Vector3(c2.x, (sy + gl - 0.5) * 0.5, c2.y), Vector3(1.4, sy - gl + 0.5, 0.53), Basis.IDENTITY, true, 0.84 if i % 2 == 0 else 0.94)
+	var dbg := PackedStringArray()
+	for st: Array in steps:
+		dbg.append("(%.1f,%.1f)%.2f/%.2f" % [(st[0] as Vector2).x, (st[0] as Vector2).y, float(st[1]), Kit.gy(sp, (st[0] as Vector2).x, (st[0] as Vector2).y)])
+	print("SECRETS cairn stair: ", " ".join(dbg))
 	# the terrace (level with the top step) and the cairn
 	ty = steps[0][1]
 	var tg := minf(Kit.gy(sp, top2.x - 1.5, top2.y - 1.5), Kit.gy(sp, top2.x + 1.5, top2.y + 1.5))

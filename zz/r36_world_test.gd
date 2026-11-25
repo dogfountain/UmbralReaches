@@ -177,8 +177,8 @@ func _horses() -> void:
 	qp.collide_with_bodies = false
 	qp.collision_mask = Layers.INTERACT
 	qp.transform = Transform3D(Basis.IDENTITY, p.global_position)
-	var sp := p.get_world_3d().direct_space_state
-	var hits := sp.intersect_shape(qp, 16)
+	var wsp := p.get_world_3d().direct_space_state
+	var hits := wsp.intersect_shape(qp, 16)
 	var snsr := p.get_node("InteractSensor") as Area3D
 	print("  sensor probe: %d areas in 3.2 m; sensor at %s monitoring %s mask %d overlaps %d" % [hits.size(), snsr.global_position, snsr.monitoring, snsr.collision_mask, snsr.get_overlapping_areas().size()])
 	var it: Variant = p.get("_interact_target")
