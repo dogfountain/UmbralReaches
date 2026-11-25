@@ -118,7 +118,7 @@ const RARES := {
 		"route": [Vector2(-328.0, -64.5), Vector2(-342.0, -37.5), Vector2(-339.0, -7.5), Vector2(-333.0, -31.5), Vector2(-328.0, -64.5)],
 		"line": "The Drowned Reeve sinks to his knees in the shallows. The tolls are paid."},
 	"moss_mason": {"title": "The Moss-Mason", "kind": "husk", "variant": "stonebound", "hp": 44, "scale": 1.45,
-		"spots": [Vector2(-312.0, -176.0), Vector2(-309.0, -166.0), Vector2(-314.0, -184.0), Vector2(-300.0, -176.0), Vector2(-304.0, -190.0)], "ash": 44, "loot": [["relic_fragment", 2]],
+		"spots": [Vector2(-312.0, -176.0), Vector2(-309.0, -166.0), Vector2(-314.0, -184.0), Vector2(-300.0, -176.0), Vector2(-304.0, -190.0), Vector2(-290.0, -160.0), Vector2(-285.0, -185.0), Vector2(-272.0, -170.0), Vector2(-295.0, -200.0), Vector2(-268.0, -152.0)], "ash": 44, "loot": [["relic_fragment", 2]],
 		"line": "The Moss-Mason sets down his chisel. The Hierarch's thumb will stay unfinished."},
 	"gate_breaker": {"title": "The Gate-Breaker", "kind": "bulwark", "hp": 36, "scale": 1.4,
 		"spots": [Vector2(-344.0, 199.5), Vector2(-344.0, 214.5), Vector2(-341.0, 185.5)], "ash": 42, "loot": [["relic_fragment", 2]],
