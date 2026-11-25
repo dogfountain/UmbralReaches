@@ -602,14 +602,16 @@ def clips(ctx, rig):
     lunge = d(hips=(0, -0.12, -0.08), Hips=(4, 0, 0), Spine=(-6, 0, 0), Neck0=(-10, 0, 0), Neck1=(-6, 0, 0), Head=(30, 0, 0),
               Jaw=(4, 0, 0), FL=(0, 0.1, 0, 0, 0), FR=(0, 0.1, 0, 0, 0))
     gore = add(lunge, P(Head=(14, 0, 0), Neck0=(6, 0, 0)))
-    strike = Q.Clip("strike", 1.1, [(0.0, coil), (0.1, lunge, "in"), (0.22, gore, "in"), (0.6, d(Neck0=(8, 0, 0))), (1.1, b)],
+    # (25 Nov) the lunge over 0.14 s, not 0.1: the head started at 8 200 m/s³
+    strike = Q.Clip("strike", 1.1, [(0.0, coil), (0.14, lunge, "in"), (0.22, gore, "in"), (0.6, d(Neck0=(8, 0, 0))), (1.1, b)],
                     lag=lag, meta={"loop": False, "contact": 0.22})
     fly = d(hips=(0, 0, 0.0), Spine=(-8, 0, 0), Neck0=(-14, 0, 0), Head=(10, 0, 0),
             FL=(0, 0.18, 0.28, 70, 40), FR=(0, 0.12, 0.26, 70, 40), HL=(0, -0.28, 0.22, -40, 30), HR=(0, -0.24, 0.2, -40, 30))
     air = Q.Clip("air", 1.0, [(0.0, fly), (0.5, add(fly, P(Neck0=(-4, 0, 0), Head=(14, 0, 0)))), (1.0, fly)], loop=True,
                  lag=lag, meta={"loop": True})
     land_p = d(hips=(0, 0.04, -0.22), Spine=(8, 0, 0), Neck0=(18, 0, 0), Head=(12, 0, 0), FL=(0, 0.05, 0, 0, 0), FR=(0, 0.05, 0, 0, 0))
-    land = Q.Clip("land", 0.7, [(0.0, fly), (0.1, land_p, "in"), (0.45, d(Neck0=(8, 0, 0))), (0.7, b)], lag=lag, meta={"loop": False})
+    land = Q.Clip("land", 0.7, [(0.0, fly), (0.1, land_p, "in"), (0.45, d(Neck0=(8, 0, 0))), (0.7, b)], lag=lag,
+                  meta={"loop": False, "contact": 0.1})
     reel = d(hips=(0.05, 0.08, -0.06), Hips=(0, 6, 8), Spine=(0, 4, 6), Neck0=(-16, 6, 18), Head=(-10, 8, 14),
              FL=(0, -0.08, 0.06, 20, 0))
     stagger = Q.Clip("stagger", 1.6, [(0.0, b), (0.12, reel, "out"), (0.6, d(hips=(0, 0, -0.08), Neck0=(24, 0, -4), Head=(20, 0, 0))),
@@ -619,8 +621,9 @@ def clips(ctx, rig):
     def howl_post(t, f):
         if 0.85 < t < 1.6:
             k = math.sin(math.pi * (t - 0.85) / 0.75)
-            f["Jaw.p"] = f.get("Jaw.p", 0.0) + 4 * k * math.sin(2 * math.pi * 11 * t)
-            f["Head.t"] = f.get("Head.t", 0.0) + 2 * k * math.sin(2 * math.pi * 6 * t)
+            # (a roar's tremor at 7 and 4 Hz: 11 Hz on 30 frames a second aliased to a jitter)
+            f["Jaw.p"] = f.get("Jaw.p", 0.0) + 4 * k * math.sin(2 * math.pi * 7 * t)
+            f["Head.t"] = f.get("Head.t", 0.0) + 2 * k * math.sin(2 * math.pi * 4 * t)
     howl = Q.Clip("howl", 2.0, [(0.0, b), (0.4, d(Neck0=(20, 0, 0), Head=(10, 0, 0))), (0.9, roar, "in"),
                                 (1.6, add(roar, P(Head=(-8, 0, 0)))), (2.0, b)], post=howl_post, lag=lag, meta={"loop": False})
     side = d(hips=(0.25, 0.0, -0.78), Hips=(0, 80, 0), Spine=(0, 4, 0), Neck0=(10, 10, 10), Head=(10, 0, 20), Jaw=(16, 0, 0),
@@ -661,7 +664,7 @@ def clips(ctx, rig):
         if 0.6 < t < 1.4:
             k = math.sin(math.pi * (t - 0.6) / 0.8)
             for bn in ("Spine", "Chest", "Neck0"):
-                f[bn + ".l"] = f.get(bn + ".l", 0.0) + 2.5 * k * math.sin(2 * math.pi * 13 * t)
+                f[bn + ".l"] = f.get(bn + ".l", 0.0) + 2.0 * k * math.sin(2 * math.pi * 6 * t)     # (13 Hz aliased on 30 fps: 11 800 m/s³)
     bloom = Q.Clip("bloom", 2.6, [(0.0, b), (0.6, arch), (1.2, arch), (1.4, d(Neck0=(-24, 0, 0), Head=(-16, 0, 0), Jaw=(30, 0, 0))),
                                   (2.6, b)], post=shudder, lag=lag, meta={"loop": False})
     return [idle, walk, run, windup, hold, strike, air, land, stagger, howl, death, thornstorm, snare, mend, rooting, rooted_hold,

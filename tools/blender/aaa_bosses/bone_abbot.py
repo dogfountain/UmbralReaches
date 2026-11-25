@@ -967,8 +967,8 @@ def clips(ctx, rig):
     def howl_post(t, f):
         if 0.6 < t < 1.5:
             k = BA.smooth01((t - 0.6) / 0.15) * (1.0 - BA.smooth01((t - 1.35) / 0.15))
-            f["Jaw.p"] = f.get("Jaw.p", 0.0) + 5.0 * k * math.sin(2 * math.pi * 9.0 * t)
-            f["Head.t"] = f.get("Head.t", 0.0) + 2.5 * k * math.sin(2 * math.pi * 6.0 * t)
+            f["Jaw.p"] = f.get("Jaw.p", 0.0) + 5.0 * k * math.sin(2 * math.pi * 6.0 * t)     # (9 Hz on 30 fps read as a jitter)
+            f["Head.t"] = f.get("Head.t", 0.0) + 2.5 * k * math.sin(2 * math.pi * 4.0 * t)
     howl = BA.Clip("howl", 2.0, [(0.0, b), (0.45, inhale), (0.65, cry), (1.45, add(cry, P(Head=(-4, 0, 0)))), (2.0, b)],
                   post=howl_post, lag=lag, meta={"loop": False})
     # death: the crozier goes first; he sinks to his knees, the count finished, and folds forward over them
@@ -991,7 +991,7 @@ def clips(ctx, rig):
     def tremble(t, f):
         if 0.7 < t < 3.4:
             k = BA.smooth01((t - 0.7) / 0.3) * (1 - BA.smooth01((t - 3.1) / 0.3))
-            f["RightUpperArm.p"] = f.get("RightUpperArm.p", 0.0) + 2.2 * k * math.sin(2 * math.pi * 7 * t)
+            f["RightUpperArm.p"] = f.get("RightUpperArm.p", 0.0) + 2.2 * k * math.sin(2 * math.pi * 5 * t)
             f["Chest.t"] = f.get("Chest.t", 0.0) + 1.2 * k * math.sin(2 * math.pi * 5 * t)
     toll = BA.Clip("toll", 4.8, [(0.0, b), (0.7, to_bell), (2.5, add(to_bell, P(Chest=(-3, 0, 0), Head=(-4, 0, 0)))), (3.3, lift),
                                 (3.62, plant, "in"), (3.9, lift, "out"), (4.1, plant, "in"), (4.8, b)],
