@@ -645,7 +645,7 @@ def export(objs, path, label, fix=True):
 
 # --- review renders in-process (the scene as built, with its real textures) -----------------------------------
 def review(label, out, views, size=(1280, 720), samples=40, warm=(), moon=0.22, world=(0.012, 0.016, 0.034), exposure=0.0, ground=None):
-    """views: [(loc, target, lens)]; warm: [(loc, energy)] point lights (a fire, a window's spill)."""
+    """views: [(loc, target, lens)]; warm: [(loc, energy[, colour])] point lights (a fire, a window's spill)."""
     preview_materials()
     os.makedirs(out, exist_ok=True)
     cycles(samples)
@@ -669,10 +669,11 @@ def review(label, out, views, size=(1280, 720), samples=40, warm=(), moon=0.22, 
     mo = bpy.data.objects.new("moon", md)
     sc.collection.objects.link(mo)
     mo.rotation_euler = (math.radians(55), 0.0, math.radians(-35))
-    for loc, e in warm:
+    for w in warm:
+        loc, e = w[0], w[1]
         d = bpy.data.lights.new("warm", "POINT")
         d.energy = e
-        d.color = (1.0, 0.58, 0.28)
+        d.color = w[2] if len(w) > 2 else (1.0, 0.58, 0.28)    # (a third item: a cold light, the summit's orb and runes)
         d.shadow_soft_size = 0.15
         o = bpy.data.objects.new("warm", d)
         sc.collection.objects.link(o)

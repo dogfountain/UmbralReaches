@@ -49,23 +49,30 @@ def field():
     F.add(E((0, -0.01, 1.74), (0.175, 0.19, 0.185)), k=0.05, tag="hood")
     F.add(RC((0, -0.06, 1.82), (0, -0.21, 1.9), 0.12, 0.035), k=0.05, tag="hood")
     F.add(RC((0, -0.21, 1.9), (0, -0.31, 1.8), 0.035, 0.012), k=0.03, tag="hood")
-    F.sub(E((0, 0.15, 1.7), (0.1, 0.135, 0.13)), k=0.02)
-    rim = [(0.118 * math.cos(t), 0.15 - 0.03 * abs(math.cos(t)), 1.71 + 0.15 * math.sin(t))
+    F.sub(E((0, 0.16, 1.7), (0.112, 0.13, 0.142)), k=0.02)
+    rim = [(0.124 * math.cos(t), 0.16 - 0.035 * abs(math.cos(t)), 1.71 + 0.155 * math.sin(t))
            for t in np.linspace(-0.45 * math.pi, 1.45 * math.pi, 15)]
     for j in range(len(rim) - 1):
-        F.add(RC(rim[j], rim[j + 1], 0.026, 0.026), k=0.03, tag="hood")
-    # the face in the hood's shadow: a lined old face, brows drawn down, deep eyes, a long hooked nose
-    F.add(E((0, 0.05, 1.69), (0.08, 0.09, 0.11)), k=0.015, tag="face")
-    F.add(RC((0, 0.146, 1.738), (0, 0.184, 1.668), 0.012, 0.02), k=0.012, tag="face")
+        F.add(RC(rim[j], rim[j + 1], 0.024, 0.024), k=0.03, tag="hood")
+    # the face, brought forward to the hood's mouth so the orb and the runes light it: a gaunt old face cut deep (heavy brow
+    # ridge, sunken eyes under it, a long hooked nose, high cheekbones over hollow cheeks), the beard pouring out of it
+    F.add(E((0, 0.08, 1.69), (0.082, 0.092, 0.112)), k=0.015, tag="face")
+    F.add(RC((0, 0.158, 1.742), (0, 0.205, 1.672), 0.016, 0.024), k=0.012, tag="face")                   # the nose
+    F.add(E((0, 0.2, 1.676), (0.022, 0.018, 0.016)), k=0.01, tag="face")                                 # its hooked tip
     for s in (-1, 1):
-        F.add(E((s * 0.03, 0.116, 1.738), (0.03, 0.012, 0.011), (0, s * 0.25, 0)), k=0.014, tag="face")   # brows
-        F.add(E((s * 0.034, 0.114, 1.719), (0.016, 0.008, 0.008)), k=0.01, tag="face")                         # the eyes under the brow
-        F.add(E((s * 0.052, 0.108, 1.688), (0.028, 0.02, 0.02)), k=0.012, tag="face")                           # cheekbones
-        F.add(E((s * 0.014, 0.167, 1.674), (0.012, 0.01, 0.009)), k=0.006, tag="face")                        # nostril wings
-        F.add(RC((s * 0.01, 0.178, 1.664), (s * 0.055, 0.168, 1.645), 0.011, 0.008), k=0.008, tag="beard")    # moustache
-        F.add(RC((s * 0.055, 0.168, 1.645), (s * 0.068, 0.155, 1.585), 0.008, 0.004), k=0.008, tag="beard")
+        F.sub(E((s * 0.036, 0.162, 1.722), (0.022, 0.016, 0.014)), k=0.012)                             # eye sockets, deep
+        F.sub(E((s * 0.002, 0.17, 1.752), (0.007, 0.012, 0.012)), k=0.006)                               # the furrow between the brows
+        F.add(E((s * 0.035, 0.146, 1.722), (0.013, 0.009, 0.009)), k=0.006, tag="face")                   # the eyes, half shut
+        # the brows: heavy, drawn down at the nose, wrapping round the face (one bar across read as a hat's brim)
+        F.add(E((s * 0.036, 0.153, 1.748), (0.023, 0.013, 0.012), (0, s * 0.3, -s * 0.4)), k=0.011, tag="face")
+        F.add(E((s * 0.045, 0.148, 1.697), (0.019, 0.013, 0.013)), k=0.012, tag="face")                    # cheekbones
+        F.sub(E((s * 0.058, 0.165, 1.662), (0.018, 0.014, 0.02)), k=0.014)                              # the hollows under them
+        F.add(E((s * 0.018, 0.192, 1.668), (0.014, 0.012, 0.011)), k=0.006, tag="face")                   # nostril wings
+        F.add(RC((s * 0.012, 0.2, 1.656), (s * 0.06, 0.185, 1.634), 0.013, 0.009), k=0.008, tag="beard")   # moustache
+        F.add(RC((s * 0.06, 0.185, 1.634), (s * 0.072, 0.17, 1.575), 0.009, 0.005), k=0.008, tag="beard")
     # the beard: broad at the jaw, long, forked at the end, lying on the chest
-    F.add(RC((0, 0.14, 1.63), (0, 0.185, 1.42), 0.075, 0.05, flat=0.55, n=(0, 1, 0)), k=0.03, tag="beard")
+    # (it starts under the nose, at the mouth: begun at the cheekbones it buried the whole face and left a brow on a pillar)
+    F.add(RC((0, 0.135, 1.6), (0, 0.19, 1.42), 0.066, 0.05, flat=0.55, n=(0, 1, 0)), k=0.025, tag="beard")
     F.add(RC((0, 0.17, 1.42), (0.02, 0.2, 1.25), 0.05, 0.02, flat=0.6, n=(0, 1, 0)), k=0.02, tag="beard")
     F.add(RC((0, 0.17, 1.42), (-0.03, 0.195, 1.27), 0.045, 0.018, flat=0.6, n=(0, 1, 0)), k=0.02, tag="beard")
     # a girdle of knotted cord, a clasp at the mantle's throat, a tome on a strap at the hip
@@ -78,9 +85,13 @@ def field():
     F.add(B((-0.25, 0.04, 0.93), (0.035, 0.085, 0.11), 0.01, (0, 0, 0.35)), k=0.015, tag="tome")
     # the staff arm (right, +x): the sleeve down to the elbow, the forearm up, a belled cuff, the fist round the staff
     sx, sy = STAFF
-    F.add(RC((0.21, 0.0, 1.48), (0.3, 0.03, 1.22), 0.085, 0.09), k=0.04, tag="sleeve")
-    F.add(RC((0.3, 0.03, 1.22), (sx, sy - 0.07, 1.34), 0.09, 0.105), k=0.03, tag="sleeve")
-    F.add(RC((0.31, 0.05, 1.2), (0.32, 0.09, 1.02), 0.075, 0.03), k=0.03, tag="sleeve")         # the sleeve's hang
+    F.add(RC((0.21, 0.0, 1.48), (0.3, 0.03, 1.22), 0.085, 0.08), k=0.04, tag="sleeve")
+    # the forearm's sleeve widening to a bell, hollowed so its mouth is open (cloth with a thickness: left solid, its end was a
+    # ball), the wrist and fist coming out of it; under the mouth the heavy cloth falls in a broad slab to a blunt point
+    F.add(RC((0.3, 0.03, 1.22), (0.33, 0.21, 1.32), 0.08, 0.11), k=0.02, tag="sleeve")
+    F.add(RC((0.31, 0.08, 1.19), (0.335, 0.19, 1.03), 0.08, 0.045, flat=0.45, n=(1, 0, 0)), k=0.03, tag="sleeve")
+    F.sub(RC((0.333, 0.227, 1.329), (0.35, 0.331, 1.387), 0.08, 0.09), k=0.008)
+    F.add(RC((0.33, 0.2, 1.32), (sx, sy - 0.01, 1.355), 0.05, 0.042), k=0.012, tag="hand")
     F.add(E((sx, sy, 1.36), (0.045, 0.048, 0.055)), k=0.01, tag="hand")
     for i in range(4):
         F.add(RC((sx + 0.035, sy - 0.03, 1.39 - 0.023 * i), (sx + 0.03, sy + 0.035, 1.385 - 0.023 * i), 0.012, 0.011), k=0.006, tag="hand")
@@ -99,11 +110,12 @@ def field():
         for j in range(3):
             F.add(RC(tuple(pts[j]), tuple(pts[j + 1]), rr[j], rr[j + 1]), k=0.006, tag="staff")
     # the casting arm (left, -x): out and forward over the stair, the sleeve falling from the forearm, the palm open
-    F.add(RC((-0.21, 0.0, 1.48), (-0.33, 0.12, 1.3), 0.085, 0.09), k=0.04, tag="sleeve")
-    F.add(RC((-0.33, 0.12, 1.3), (-0.36, 0.36, 1.39), 0.09, 0.11), k=0.03, tag="sleeve")
-    F.add(RC((-0.34, 0.2, 1.29), (-0.35, 0.27, 1.22), 0.08, 0.07, flat=0.6, n=(1, 0, 0)), k=0.05, tag="sleeve")
-    F.sub(E((-0.365, 0.4, 1.4), (0.07, 0.04, 0.07)), k=0.01)
+    F.add(RC((-0.21, 0.0, 1.48), (-0.33, 0.12, 1.3), 0.085, 0.08), k=0.04, tag="sleeve")
+    F.add(RC((-0.33, 0.12, 1.3), (-0.355, 0.33, 1.38), 0.08, 0.11), k=0.02, tag="sleeve")
+    F.add(RC((-0.335, 0.17, 1.27), (-0.35, 0.3, 1.09), 0.08, 0.045, flat=0.45, n=(1, 0, 0)), k=0.03, tag="sleeve")   # its hang
+    F.sub(RC((-0.358, 0.352, 1.388), (-0.37, 0.46, 1.43), 0.08, 0.09), k=0.008)
     px, py, pz = -0.37, 0.43, 1.41
+    F.add(RC((-0.352, 0.32, 1.378), (px, py - 0.03, pz), 0.05, 0.03), k=0.012, tag="hand")             # the wrist
     F.add(E((px, py, pz), (0.045, 0.05, 0.016), (-0.5, 0, 0)), k=0.01, tag="hand")
     for f in range(4):
         fx = px - 0.03 + 0.02 * f
@@ -128,8 +140,8 @@ def displace(V, Nn, F):
     hem = np.clip(1.0 - z / 1.3, 0.0, 1.0)
     d = (near["robe"] + near["mantle"] * 1.2) * (folds - 0.4) * (0.01 + 0.032 * hem)
     # the sleeves' folds run round the arm
-    sf = np.sin((V[:, 0] * 31.0 + V[:, 2] * 23.0) + warp * 4.0)
-    d += near["sleeve"] * sf * 0.005
+    sf = np.sin((V[:, 0] * 26.0 + V[:, 2] * 19.0 + V[:, 1] * 9.0) + warp * 4.0)
+    d += near["sleeve"] * (np.abs(sf) - 0.45) * 0.018
     # the hood: a few soft gathers
     d += near["hood"] * np.sin(ang * 7.0 + V[:, 2] * 20.0 + warp * 3.0) * 0.004
     # the beard: strands, long and wavy, running down
@@ -365,9 +377,13 @@ def stage_export():
         fc = Vector((0, 0, 4.2))
         L.review(NAME, REVIEW, [
             ((7.5, 9.5, 3.2), (0, 0, 3.6), 40), ((-6.0, 8.0, 1.0), (0, 0, 4.0), 35), ((3.0, -9.0, 4.0), (0, 0, 3.4), 40),
-            ((1.2, 3.2, 5.6), (0, 0.3, 6.0), 45), ((-1.6, 2.6, 4.4), (-0.9, 1.1, 5.4), 50), ((1.5, 3.0, 1.0), (0.4, 1.0, 0.7), 35)],
+            ((1.2, 3.2, 5.6), (0, 0.3, 6.0), 45), ((-1.6, 2.6, 4.4), (-0.9, 1.1, 5.4), 50), ((1.5, 3.0, 1.0), (0.4, 1.0, 0.7), 35),
+            ((0.7, 2.9, 6.5), (0.0, 0.42, 6.2), 70)],
             size=(1280, 720), samples=48,
-            warm=[((0.0, 2.2, 0.6), 30.0), ((0.8, 0.7, PED_H + ORB[2] * S), 0.0)], moon=0.35)
+            warm=[((0.0, 2.2, 0.6), 30.0),
+                  # the game's two cold lights (mage_statue.gd): the orb in the claw and the rune band's glow from the pedestal's front
+                  ((ORB[0] * S, ORB[1] * S, PED_H + ORB[2] * S), 60.0, (0.55, 0.7, 1.0)), ((0.0, 1.9, PED_H + 0.3), 90.0, (0.45, 0.62, 1.0))],
+            moon=0.35)
 
 
 if __name__ == "__main__":

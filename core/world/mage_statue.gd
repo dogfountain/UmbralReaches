@@ -37,11 +37,24 @@ func _build_orb() -> void:
 	_orb_light.name = "OrbLight"
 	_orb_light.light_color = Color(0.55, 0.7, 1.0)
 	_orb_light.light_energy = 1.6
-	_orb_light.omni_range = 4.5
+	_orb_light.omni_range = 6.5                  # (reaches his face in the hood's mouth, 1.3 m off: the orb lights it)
 	_orb_light.light_volumetric_fog_energy = 0.0
 	_orb_light.shadow_enabled = false
 	_orb_light.set_meta(&"light_class", "fill")
 	_orb.add_child(_orb_light)
+	# the rune band's cold glow, thrown up the robe and under the hood from the pedestal's front (the runes themselves are
+	# the model's lit grooves; this is the light they would cast)
+	var rune := OmniLight3D.new()
+	rune.name = "RuneLight"
+	rune.light_color = Color(0.45, 0.62, 1.0)
+	rune.light_energy = 1.1
+	rune.omni_range = 8.0
+	rune.omni_attenuation = 0.8
+	rune.light_volumetric_fog_energy = 0.0
+	rune.shadow_enabled = false
+	rune.set_meta(&"light_class", "fill")
+	add_child(rune)
+	rune.position = Vector3(0.0, PEDESTAL_H + 0.3, -1.9)
 	var motes := Vfx.emitter(Color(0.7, 0.9, 1.8), {"count": 26, "life": 2.2, "speed": Vector2(0.05, 0.25), "size": 0.035, "gravity": -0.25, "radius": 0.35, "swirl": 1.2, "turbulence": true})
 	_orb.add_child(motes)
 	motes.emitting = true
