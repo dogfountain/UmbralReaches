@@ -74,7 +74,7 @@ static func light(parent: Node3D, n: String, at: Vector3, col: Color, e: float, 
 	l.shadow_enabled = false
 	l.set_meta(&"light_class", &"realm")
 	l.distance_fade_enabled = true
-	l.distance_fade_begin = 32.0                 # 26 Nov 120 fps pass: 40 -> 32 (a 4 m pool is a speck past 40 m)
+	l.distance_fade_begin = 40.0
 	l.distance_fade_length = 10.0
 	parent.add_child(l)
 	l.global_position = at
