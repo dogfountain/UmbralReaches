@@ -24,7 +24,7 @@ func build(socket: Node3D) -> Node3D:
 	light.light_specular = 0.28
 	light.shadow_enabled = false
 	light.shadow_bias = 0.15
-	light.omni_shadow_mode = OmniLight3D.SHADOW_DUAL_PARABOLOID
+	light.omni_shadow_mode = OmniLight3D.SHADOW_CUBE         # (High only, light_policy.gd: dual paraboloid warps and seams right beside the light, where his body is)
 	light.set_meta("light_class", "player_lantern")
 	light.set_meta("base", {"e": 1.2, "r": 4.5, "a": 1.25})
 	light.position = Vector3(0, -0.22, 0)

@@ -162,9 +162,9 @@ static func apply_shadows(light: Light3D) -> void:
 			# rig: ~75k triangles, 11 draws); high world detail only
 			light.shadow_enabled = shadows and Settings.shadow_quality > 1 and Settings.detail >= 2
 		&"player_lantern":
-			# The lantern follows the camera, so its shadow map is redrawn every frame.
-			# Moon, windows and braziers still cast. This one does not.
-			light.shadow_enabled = false
+			# On High shadows the hand lantern casts (Luke, 25 Nov: it lights him from the side, so his body and staff must throw
+			# a shadow away from it). Its shadow map follows him and is redrawn every frame, but it reaches only 4.5 m. Low and Off: none.
+			light.shadow_enabled = shadows and Settings.shadow_quality > 1
 		&"shaft":
 			# The trail is the fog cone. A shadow map on every window would re-render that cone.
 			light.shadow_enabled = false
