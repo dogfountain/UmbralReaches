@@ -366,8 +366,9 @@ def thicken_game(spec):
 def cull_legs(ctx):
     """(25 Nov: a stepping leg came through the robe's front in Godot, springs on or off: the robe hangs from its cloth
     chains and does not follow a thigh) the game body's legs under a long robe are never seen at rest, so they go:
-    between the ankle and the pelvis every body face whose outward ray meets the robe within 45 cm is deleted. Where a
-    worn hole lets a ray through, the leg stays for the hole to show. Runs on the game meshes, after the bakes (the body's
+    between the ankle and the pelvis every body face whose outward ray meets the robe within 1.2 m is deleted (a ray
+    out through a worn hole meets the robe's far side: a leg kept for a hole to show still came through the robe in
+    motion, 28 to 68 vertices of the Anchoress's at 45 cm). Runs on the game meshes, after the bakes (the body's
     UVs are untouched)."""
     spec = ctx.spec
     if not hasattr(spec, "LEG_COVERS"):
@@ -378,7 +379,7 @@ def cull_legs(ctx):
 
     def keep(Pp):
         return (Pp[:, 2] < z0) | (Pp[:, 2] > z1)
-    B.cull_hidden(bpy.data.objects["G_Body"], [bpy.data.objects["G_" + n] for n in spec.LEG_COVERS], reach=0.45, keep=keep)
+    B.cull_hidden(bpy.data.objects["G_Body"], [bpy.data.objects["G_" + n] for n in spec.LEG_COVERS], reach=1.2, keep=keep)
 
 
 def stage_export(ctx):
