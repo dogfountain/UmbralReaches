@@ -148,7 +148,7 @@ func _run() -> void:
 	# the charge glow rides the drawn staff head
 	_charge = 0.5
 	p.casting.set_charge_glow(_charge)
-	_add("charge orb", p._charge_orb, _origin, 0.0, p._visual.muzzle_drawn)
+	# (the ember sphere is never shown now: LanceFx's core replaces it, so only the light rides the head here)
 	_add("charge light", p._charge_light, _origin, 0.0, p._visual.muzzle_drawn)
 	await get_tree().create_timer(SETTLE).timeout
 	# a bolt flying level over the floor, off to the side

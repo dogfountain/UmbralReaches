@@ -41,6 +41,12 @@ const NODE_REFS := [
 	"core/enemy/enemy_spawner.gd: dress_hook",
 	"core/world/realm/realm_pois_west_marches.gd: arena",
 	"core/world/realm/realm_pois_east_marches.gd: lamp_node",
+	# root-parented services that outlive a night on purpose (valid after it; each re-checks is_instance_valid)
+	"core/util/time_slow.gd: _ticker",
+	"core/face/face_director.gd: _inst",
+	# the pooled Shade model hangs under the night: dropped below. CoverSim.live clears itself in _exit_tree
+	"core/enemy/shade.gd: _spare",
+	"core/weather/cover_sim.gd: live",
 ]
 
 
@@ -65,6 +71,7 @@ static func reset_night() -> void:
 	EnemySpawner.kind_hook = Callable()
 	EnemySpawner.dress_hook = Callable()
 	EnemySpawner.hold_for_rest = false
+	Shade._spare = null              # the parked model was freed with the night
 	LightGrid.clear()                # braziers, mirrors and bells registered by the night that left
 	HudPrefs.forget()                # the HUD toggles live in the slot's file: read them again
 

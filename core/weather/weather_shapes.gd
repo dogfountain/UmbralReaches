@@ -175,6 +175,7 @@ func _build_wisps() -> void:
 	mm.instance_count = n
 	_wisps = MultiMeshInstance3D.new()
 	_wisps.name = "Wisps"
+	_wisps.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF   # its instances are rewritten every rendered frame
 	_wisps.multimesh = mm
 	var m := ShaderMaterial.new()
 	m.shader = WISP_SH
