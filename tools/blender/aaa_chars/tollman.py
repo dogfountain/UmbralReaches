@@ -39,6 +39,10 @@ ROBE = ("robe", ((0.12, 0.095, 0.066), (0.22, 0.175, 0.12)))
 MATERIALS = {"Robe": ROBE, "Tunic": ("robe", ((0.1, 0.08, 0.055), (0.18, 0.145, 0.1))), "Hood": ROBE,
              "Mantle": ("robe", ((0.08, 0.064, 0.045), (0.15, 0.12, 0.085))), "Belt": "rope", "Bells": "iron",
              "Bell": ("iron", ((0.035, 0.033, 0.032), (0.14, 0.13, 0.12))), "Claws": "claw"}
+# photoscanned detail over the previews (scan_mats.py): part -> (ambientCG set, tiles per metre, bump[, colour mix])
+SCAN = {"High": ("Leather008", 14.0, 0.3, 0.25), "Robe": ("Fabric083", 5.0, 0.7), "Tunic": ("Fabric083", 5.0, 0.7),
+        "Hood": ("Fabric085", 5.0, 0.6), "Mantle": ("Fabric085", 5.0, 0.7), "Belt": ("Rope001", 10.0, 0.6),
+        "Bells": ("Metal064", 8.0, 0.5), "Bell": ("Metal055A", 6.0, 0.6)}
 RATIOS = {"Body": 0.26, "Robe": 0.13, "Tunic": 0.14, "Hood": 0.11, "Mantle": 0.14, "Belt": 0.2, "Bells": 0.6,
           "Bell": 1.0, "Claws": 0.5, "Eyes": 0.45}
 NODE_NAMES = {"Bell": "Bell"}
@@ -91,7 +95,7 @@ def gear_binders(K, P):
 
 def rig_extra(K, P):
     """Prop_hand_r at the fist (the bell's pivot), on the right hand; the bell rides it."""
-    K.skirt_weights(P + "_Robe", P, hips_keep=0.25, side_w=0.08)   # one cloth on the hips and both legs, the legs leading
+    K.skirt_weights(P + "_Robe", P, hips_keep=0.15, side_w=0.045)   # one cloth on the hips and both legs, the legs leading
     g = R.grip(P)
     K.fist(P, g)
     K.add_prop_bone("Prop_hand_r", "RightHand", g, g + AXIS * 0.08)
