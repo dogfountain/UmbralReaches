@@ -29,7 +29,7 @@ const ClipRig := preload("res://core/enemy/clip_rig.gd")
 const CrownBody := preload("res://core/enemy/crown_body.gd")
 const SCALE := 3.4
 ## The AAA model's throat from the Head joint, in rig axes (-Z forward; measured from the export)
-const THROAT_AT := Vector3(0.0, 0.3, -0.18)
+const THROAT_AT := Vector3(0.0, 0.19, -0.09)
 const HP := 640
 const EDICT_TIME := 2.2
 const EDICT_R := 27.0              ## (18 Nov: x1.6 with the fight's yard; 17 before)
@@ -88,7 +88,7 @@ func _build() -> void:
 		# petals on keyed Prop_ bones (a bud at rest, flowering on the edicts), the stone bell's plates on springs
 		ClipRig.fit(self, model, &"hierarch", BossKit.AAA_SOCKETS,
 				BossKit.aaa_opts(&"r37_hierarch", {"walk_stride": 1.4, "cap": 0.86}))
-		_rig.scale = Vector3.ONE * 1.1              # 2.25 m to the horn's rim in body units: about 8.4 m at SCALE
+		_rig.scale = Vector3.ONE * 0.98             # 2.52 m to the horn's rim in body units: the old 8.4 m at SCALE
 		weak_offset = THROAT_AT                      # the glowing throat, up the horn from its root on the shoulders
 	elif model != "" and ResourceLoader.exists(model):
 		ClipRig.fit(self, model, &"hierarch", {"body": "spine", "front": "chest", "muzzle": "head"},

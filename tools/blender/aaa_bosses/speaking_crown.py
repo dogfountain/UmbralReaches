@@ -116,7 +116,7 @@ def _shell(B, P, name, keep, lift, thick):
     so = o.modifiers.new("solid", "SOLIDIFY")
     so.thickness = thick
     so.offset = 1.0
-    so.use_even_offset = True
+    so.use_even_offset = False
     __import__("aaa.live_kit", fromlist=["x"])._apply_mod(o, so)
     bv = o.modifiers.new("bv", "BEVEL")
     bv.width = min(thick * 0.3, 0.008)
@@ -134,7 +134,7 @@ def stage_hard(ctx):
     neck_z, pel_z = J["neck"].z, J["pelvis"].z
     clav_z = J["l-clavicle"].z
     # --- the stone yoke over the chest and back, carved in bands, cracked
-    yoke = _shell(B, P, P + "_Yoke", lambda c: (clav_z - 0.24 < c.z < neck_z + 0.03) and abs(c.x) < 0.24, 0.03, 0.045)
+    yoke = _shell(B, P, P + "_Yoke", lambda c: (clav_z - 0.24 < c.z < neck_z + 0.03) and abs(c.x) < 0.18, 0.03, 0.045)
     B.subdivide(yoke, 1)
     B.displace(yoke, lambda Pp, Nn: -0.006 * (np.sin(Pp[:, 2] * 70.0) > 0.85) + 0.003 * np.array([noise.noise(Vector(p) * 30.0) for p in Pp]))
     B.chip(yoke, 0.005, 16.0, seed=1.0)
