@@ -87,12 +87,15 @@ vec3 wx_tree_authored(vec3 wp, vec3 org, vec2 sway) {
 }
 
 // A leaf card's own flutter on top of its branch (the authored card weight: 0 at the pivot where it is held -> 1 at its free end, and
-// its phase): it flaps along its normal and shivers along the wind, harder in broken air.
-vec3 wx_flutter(vec3 n, float weight, float phase, float t) {
+// its phase): it flaps up and down along a direction its phase picks and shivers along the wind, harder in broken air.
+// Only the vertex's own data and the globals: never NORMAL (a depth prepass may see a different NORMAL than the colour pass, and a
+// card displaced differently in the two passes failed its depth test in patches: crowns turned to see-through ghosts in a gale).
+vec3 wx_flutter(float weight, float phase, float t) {
 	float ph = phase * 6.2832;
 	// (fixed rates: a rate that followed the eased turbulence swept the phase by TIME x its change, a burst of flicker as the wind rose)
 	float k = weight * (0.01 + 0.035 * wind_strength + 0.035 * wind_turbulence + 0.02 * wx_shear);
 	vec2 d = wx_dir();
-	return (n * sin(t * 6.1 + ph) + vec3(d.x, 0.35, d.y) * sin(t * 3.7 + ph * 1.7) * 0.5) * k;
+	vec3 flap = normalize(vec3(sin(ph * 3.1), 1.4, cos(ph * 3.1)));
+	return (flap * sin(t * 6.1 + ph) + vec3(d.x, 0.35, d.y) * sin(t * 3.7 + ph * 1.7) * 0.5) * k;
 }
 #endif

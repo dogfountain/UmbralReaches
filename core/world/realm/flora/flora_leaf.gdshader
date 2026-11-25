@@ -65,7 +65,7 @@ void vertex() {
 		vhue = clamp((ih - 0.5) * 1.6 + sin(VERTEX.x * 0.031 + 1.3) * sin(VERTEX.z * 0.027 - 0.7) * 0.6, -1.0, 1.0);
 		vec3 off = wx_tree_authored(VERTEX, org, impostor ? vec2(0.0) : UV2);
 		if (!impostor) {
-			off += wx_flutter(NORMAL, CUSTOM0.r, CUSTOM0.g, TIME);
+			off += wx_flutter(CUSTOM0.r, CUSTOM0.g, TIME);
 			vocc = CUSTOM0.b;
 			vec2 d = wx_dir();
 			float wave = sin((dot(VERTEX.xz, d) - wx_clock(0.0)) * 0.35);
