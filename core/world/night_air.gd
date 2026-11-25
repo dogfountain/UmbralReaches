@@ -37,6 +37,8 @@ const CLOUD_SIZE := 340.0
 const CLOUD_CLEAR := 0.18               ## a clear night's cover (the contract's identity is 0.2: broken thin cloud)
 const CLOUD_SPEED := 2.2                ## m/s a clear night's clouds drift
 const FLARE_GAIN := 0.55                ## the flare at the full moon's light (restrained: AAA flares are subtle)
+const FLASH_GLOW_E := 0.3               ## the sky light's energy just after a lightning flash (the afterglow, decaying)
+const FLASH_GLOW_C := Color(0.72, 0.8, 1.0)
 const AMB_TINT_E := 0.14                ## the sky light's energy for a full ambient tint (an aurora's green, a fire sky's red)
 
 var _grid := {}                         ## Vector2i cell -> count of tree shapes
@@ -59,6 +61,7 @@ var _base_albedo := Color.BLACK
 var _base_aniso := 0.0
 var _base_emit := Color.BLACK
 var _player: Node3D
+var _afterglow := 0.0                   ## 0..1: what is left of the last lightning flash's light
 var _wx: Object = load("res://core/weather/wx_state.gd")
 var _log := "--air-log" in OS.get_cmdline_user_args()   ## look-dev: the forest weight twice a second
 var _cards_on := false                  ## realm_vistas.gd builds its shaft cards hidden unless the tier is Low
@@ -203,6 +206,7 @@ func _process(dt: float) -> void:
 			for n in get_tree().get_nodes_in_group(&"moon_shaft_cards"):
 				(n as Node3D).visible = cards
 	_read_light(dt)
+	_afterglow = maxf(_afterglow * exp(-1.8 * dt), clampf(WxState.flash, 0.0, 1.0) * 0.8)
 	_canopy(at, dt)
 	_clouds(at, dt)
 	_apply_light()
@@ -337,13 +341,17 @@ func _apply_light() -> void:
 		_env.volumetric_fog_anisotropy = fog_aniso
 	# the sky's own light (a fire sky's underlight from the horizon, an aurora overhead): one shadowless directional
 	var tw := clampf(Vector3(ambient_tint.r - 1.0, ambient_tint.g - 1.0, ambient_tint.b - 1.0).length(), 0.0, 1.0) * (1.0 - Reg.indoor)
-	var se := sky_emission + AMB_TINT_E * tw
+	# lightning's afterglow: the flash itself is the weather's (weather_bolts.gd: a directional with shadows on High); after it
+	# the sky keeps a cold glow that dies over about a second and a half, the way a storm's clouds stay lit a moment
+	var ag := FLASH_GLOW_E * _afterglow * (1.0 - Reg.indoor)
+	var se := sky_emission + AMB_TINT_E * tw + ag
 	if se > 0.002:
 		if not _sky_key.visible:
 			_sky_key.visible = true
 		_sky_key.light_energy = se
-		_sky_key.light_color = sky_tint.lerp(ambient_tint, AMB_TINT_E * tw / se)
-		var dirv := sky_dir.lerp(Vector3.UP, AMB_TINT_E * tw / se).normalized()
+		var c := sky_tint.lerp(ambient_tint, AMB_TINT_E * tw / se)
+		_sky_key.light_color = c.lerp(FLASH_GLOW_C, ag / se)
+		var dirv := sky_dir.lerp(Vector3.UP, (AMB_TINT_E * tw + ag) / se).normalized()
 		_sky_key.global_basis = Basis.looking_at(-dirv, Vector3.UP if absf(dirv.y) < 0.98 else Vector3.FORWARD)
 	elif _sky_key.visible:
 		_sky_key.visible = false
