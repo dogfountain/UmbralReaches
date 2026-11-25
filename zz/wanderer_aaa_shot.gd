@@ -125,7 +125,7 @@ func _ready() -> void:
 	var lamp := OmniLight3D.new()
 	lamp.name = "Lamp"
 	lamp.light_color = Color(1.0, 0.62, 0.3)
-	lamp.light_energy = 2.2 if view == "lantern" else 0.0
+	lamp.light_energy = 1.3 if view == "lantern" else 0.0
 	lamp.omni_range = 4.5
 	lamp.shadow_enabled = true
 	add_child(lamp)
@@ -294,7 +294,7 @@ func _process(_d: float) -> void:
 		"close": Vector3(-1.3, 0.55, -1.6), "lantern": Vector3(-0.3, 0.0, -1.5), "legs": Vector3(1.0, 0.2, -1.5), "handr": Vector3(0.45, 0.28, -0.5), "handl": Vector3(-0.45, 0.28, -0.5)}[view]
 	if view == "lantern":
 		var lb := skel.find_bone("Prop_Lantern")
-		($Lamp as Node3D).global_position = skel.to_global(skel.get_bone_global_pose(lb).origin) + rig.global_transform.basis * Vector3(0.05, 0.0, -0.2)
+		($Lamp as Node3D).global_position = skel.to_global(skel.get_bone_global_pose(lb).origin) + rig.global_transform.basis * Vector3(0.05, 0.0, -0.35)
 	if view == "close" or view == "lantern":
 		c = rig.global_position + Vector3(0, 1.62, 0)
 	elif view == "legs":
