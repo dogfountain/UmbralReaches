@@ -83,14 +83,14 @@ const WATER_BIO := [false, true, true]        ## plankton glints in the fen, the
 ## draws the moon's shafts through the canopy and the haze round fires and windows. 24 x 12 (the 4 Nov grid) is ~37 px a froxel at
 ## 1600 wide: the canopy's shadow could never show in the fog, and every light bled into a 3-6 m blob. Low has no froxel fog
 ## (the Performance preset), so its row only matters if a player turns the fog on there.
-const FOG_GRID := [Vector2i(24, 12), Vector2i(48, 32), Vector2i(80, 36)]    ## (26 Nov fps pass: High 96 x 64 -> 80 x 48 -> 80 x 36, 45 % of the froxels)
+const FOG_GRID := [Vector2i(24, 12), Vector2i(48, 32), Vector2i(96, 64)]
 ## The froxel fog's 3D blur (RenderingServer.environment_set_volumetric_fog_filter_active, global). Off on High: the moon's beams
 ## through the canopy read as beams instead of a glow (look-dev 25 Nov, the Southwood: filter on, a lit haze; off, shafts; off at
 ## 96 x 64, crisp shafts). The temporal reprojection keeps the unfiltered grid from crawling. On at Medium (its coarser grid would show).
 const FOG_FILTER := [true, true, false]
 ## The fog's density and the lights' scattering are tuned for the finer grid (a finer grid holds the same light in less volume:
 ## the haze reads darker and tighter at the same values). x the authored volumetric_fog_density.
-const FOG_DENSITY_K := [1.0, 1.25, 1.3]
+const FOG_DENSITY_K := [1.0, 1.25, 1.35]
 
 # --- TERRAIN rows (docs/world_aaa/terrain_surfaces.md): the Realm ground's material. Budget over the 24 Nov ground: +0.8 ms GPU at
 # High, +0.4 ms at Medium, +0 at Low (1080p; the whole AAA pass must hold High at a 120 fps mean, 1% lows >= 100 on the perf tour).
