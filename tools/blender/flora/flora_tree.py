@@ -471,14 +471,24 @@ MAKERS = {"oak": make_oak, "birch": make_birch, "pine": make_pine, "willow": mak
 
 # --- meshes ----------------------------------------------------------------------------------------------------------
 
-MAX_CARDS = {"oak": 800, "willow": 420, "pine": 420, "yew": 380, "birch": 420, "windtree": 260, "sapling": 160, "fruit": 200}
+# 25 Nov (Luke's 10x triangle order): a quarter of the anchors, every card 2 triangles (1 row, was 2), 8-sided trunks, fewer limb rings,
+# the thin twigs left to the leaf cards: oak LOD0 10.8k -> ~1.1k triangles, LOD1 3.4k -> ~0.35k, LOD2 1.1k -> ~0.11k
+MAX_CARDS = {"oak": 150, "willow": 100, "pine": 100, "yew": 90, "birch": 100, "windtree": 70, "sapling": 40, "fruit": 50}
+BARK_BUDGET = (650, 130, 30)
+PR = [1.0]
+STRIDE = (4, 6, 9)          # every n-th point of a limb per LOD
+
+
+def card1(mb, *a, **k):
+    k.setdefault("segs", 1)
+    return F.card(mb, *a, **k)
 
 SIDES = {  # level -> sides per LOD
-    0: (16, 9, 6), 1: (8, 6, 4), 2: (5, 4, 0), 3: (3, 0, 0),
+    0: (6, 4, 3), 1: (4, 3, 3), 2: (3, 3, 0), 3: (3, 0, 0),
 }
 
 
-def bark_mesh(T, lod):
+def bark_mesh(T, lod, prune=1.0):
     mb = F.MB()
     tile = {"oak": (1.6, 1.6), "pine": (1.3, 1.3), "birch": (1.0, 1.0), "willow": (1.3, 1.3), "dead": (1.2, 1.2),
             "charred": (1.2, 1.2), "yew": (1.0, 1.0), "cypress": (0.9, 0.9)}[T.bark]
@@ -496,13 +506,16 @@ def bark_mesh(T, lod):
             continue
         r_scale = br.radii[0]
         if lod == 0:
-            sides = max(sides, min(16, int(r_scale * 18) + 6)) if lv == 0 else min(sides, max(3, int(r_scale * 40) + 3))
-        elif lod >= 1 and lv > 0 and r_scale < 0.03 * (lod + 1):
+            sides = max(sides, min(7, int(r_scale * 9) + 3)) if lv == 0 else min(sides, max(3, int(r_scale * 20) + 3))
+            if (lv >= 2 and r_scale < 0.03 * prune) or (lv == 1 and r_scale < 0.02 * prune):
+                continue                                    # (twigs: the leaf cards hold them)
+        elif lod >= 1 and lv > 0 and r_scale < 0.05 * (lod * 2 + 1) * prune:
             continue
         pts = br.pts
         radii = br.radii
-        if lod >= 1 and len(pts) > 3:
-            keep = [i for i in range(len(pts)) if i % (lod + 1) == 0 or i == len(pts) - 1]
+        if len(pts) > 3:
+            st_ = STRIDE[lod] if lv > 0 else max(1, STRIDE[lod] - 1)
+            keep = [i for i in range(len(pts)) if i % st_ == 0 or i == len(pts) - 1]
             pts = [pts[i] for i in keep]
             radii = [radii[i] for i in keep]
             idxmap = keep
@@ -554,8 +567,8 @@ def leaf_mesh(T, lod):
     # the budget: at most MAX_CARDS anchors (a big crown keeps an even share of its anchors, its cards grown to keep the cover)
     cap = MAX_CARDS.get(T.species, 520)
     share = min(1.0, cap / max(len(T.leaves), 1))
-    keep_p = (1.0, 0.45, 0.16)[lod] * share
-    grow_k = (1.0, 1.35, 2.1)[lod] * (1.0 / math.sqrt(share)) ** 0.75
+    keep_p = (1.0, 0.4, 0.15)[lod] * share
+    grow_k = (1.0, 1.4, 2.2)[lod] * (1.0 / math.sqrt(share)) ** 0.75
     rect = F.cell_rect(cfg["cell"])
     hang = cfg.get("hang", False)
     pal = T.palette
@@ -590,23 +603,23 @@ def leaf_mesh(T, lod):
         if kind == "spray":
             # pine: a flat spray along the branch and a second one crossing it upright
             side = d.cross(V((0, 0, 1))).normalized()
-            F.card(mb, p - d * s * 0.2, d, side, s, rect, bend=0.08, sway=sway, flutter_phase=ph, occl=occl, normal_fn=nfn,
+            card1(mb, p - d * s * 0.2, d, side, s, rect, bend=0.08, sway=sway, flutter_phase=ph, occl=occl, normal_fn=nfn,
                    tint=tint, width=0.95, held=0.1)
-            F.card(mb, p - d * s * 0.2, d, (V((0, 0, 1)) * 0.7 + side * 0.3).normalized(), s, rect, bend=0.06, sway=sway,
+            card1(mb, p - d * s * 0.2, d, (V((0, 0, 1)) * 0.7 + side * 0.3).normalized(), s, rect, bend=0.06, sway=sway,
                    flutter_phase=(ph + 0.37) % 1, occl=occl, normal_fn=nfn, tint=tint, width=0.7, held=0.1)
             continue
         if kind == "tuft":
             side, _ = F.ortho_frame(d)
             for k in range(2):
                 sd = side @ Matrix.Rotation(k * math.pi / 2, 3, d) if False else (side * math.cos(k * 1.57) + d.cross(side) * math.sin(k * 1.57))
-                F.card(mb, p, d, sd, s * 0.9, rect, bend=0.05, sway=sway, flutter_phase=ph, occl=1.0, normal_fn=nfn, tint=tint,
+                card1(mb, p, d, sd, s * 0.9, rect, bend=0.05, sway=sway, flutter_phase=ph, occl=1.0, normal_fn=nfn, tint=tint,
                        width=0.6, held=0.2)
             continue
         if kind == "spindle":
             wr = L[7] if len(L) > 7 else 1.0
             s2 = s * F.clamp(wr + 0.35, 0.45, 1.0)
             side = outw.cross(V((0, 0, 1))).normalized()
-            F.card(mb, p - d * s2 * 0.3, d, side, s2, rect, bend=0.1, sway=sway, flutter_phase=ph, occl=occl, normal_fn=nfn,
+            card1(mb, p - d * s2 * 0.3, d, side, s2, rect, bend=0.1, sway=sway, flutter_phase=ph, occl=occl, normal_fn=nfn,
                    tint=tint, width=0.75, held=0.15)
             continue
         if hang:
@@ -618,12 +631,12 @@ def leaf_mesh(T, lod):
                 sd = V((math.cos(ra), math.sin(ra), 0))
                 ln = s * rng.uniform(0.6, 1.2) * (0.55 + 0.6 * rr)
                 off = V((rng.uniform(-1, 1), rng.uniform(-1, 1), 0)) * s * 0.25 + outw * (0.15 + 0.5 * rr)
-                F.card(mb, p + off + V((0, 0, ln * 0.08)), V((rng.uniform(-0.12, 0.12), rng.uniform(-0.12, 0.12), -1)), sd, ln, rect,
+                card1(mb, p + off + V((0, 0, ln * 0.08)), V((rng.uniform(-0.12, 0.12), rng.uniform(-0.12, 0.12), -1)), sd, ln, rect,
                        bend=-0.06, sway=sway, flutter_phase=rng.random(), occl=occl, normal_fn=nfn, tint=tint, width=0.34, held=0.05)
             if cfg.get("dome") and k % 1 == 0 and rng.random() < 0.6:
                 up = (outw * 0.4 + V((0, 0, 0.8)) + V((rng.uniform(-0.3, 0.3), rng.uniform(-0.3, 0.3), 0))).normalized()
                 side, _ = F.ortho_frame(up)
-                F.card(mb, p - up * s * 0.1, up, side, s * 0.7, F.cell_rect(cfg.get("dome_cell", 1)), bend=0.15, sway=sway, flutter_phase=ph,
+                card1(mb, p - up * s * 0.1, up, side, s * 0.7, F.cell_rect(cfg.get("dome_cell", 1)), bend=0.15, sway=sway, flutter_phase=ph,
                        occl=occl, normal_fn=nfn, tint=hcol3(tint, 0.9), width=0.9)
             continue
         up = (d * cfg["out"] + outw * 0.3 + V((0, 0, cfg["upb"])) + V((rng.uniform(-1, 1), rng.uniform(-1, 1), rng.uniform(-1, 1))) * 0.35).normalized()
@@ -634,7 +647,7 @@ def leaf_mesh(T, lod):
         for k in range(cfg["per"]):
             a = rot + math.pi * k / cfg["per"] + rng.uniform(-0.2, 0.2)
             sd = (side * math.cos(a) + s2v * math.sin(a)).normalized()
-            F.card(mb, p - up * s * 0.12, up, sd, s, rect, bend=0.14, sway=sway, flutter_phase=(ph + 0.31 * k) % 1.0, occl=occl,
+            card1(mb, p - up * s * 0.12, up, sd, s, rect, bend=0.14, sway=sway, flutter_phase=(ph + 0.31 * k) % 1.0, occl=occl,
                    normal_fn=nfn, tint=tint, flip=rng.random() < 0.5, width=1.0, held=0.08)
     return mb
 
@@ -713,6 +726,12 @@ def build(tid):
     stats = {}
     for lod in range(3):
         bm = bark_mesh(T, lod)
+        for _ in range(12):                                 # the bark's triangle budget per LOD: thin limbs go until it holds
+            if bm.tris() <= BARK_BUDGET[lod]:
+                break
+            PR[0] *= 1.3
+            bm = bark_mesh(T, lod, PR[0])
+        PR[0] = 1.0
         ob = bm.build("LOD%d_bark" % lod, bark_mat)
         for p in ob.data.polygons:
             p.use_smooth = True
