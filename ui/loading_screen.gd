@@ -719,6 +719,9 @@ func _finish() -> void:
 		_player.process_mode = Node.PROCESS_MODE_INHERIT
 		if _player.has_method("reset_physics_interpolation"):
 			_player.reset_physics_interpolation()
+	var rs := RealmStream.of(zone)
+	if rs != null:
+		rs.start_pumping()                 # the cover is up no more: what the build left far from the wake is built a little a tick
 	print("LOADING_PHASE total_to_playable %d" % Time.get_ticks_msec())
 	print("LOADING done at %.2f s (wall %.2f s: control)" % [_t, Time.get_ticks_msec() * 0.001])
 	queue_free()

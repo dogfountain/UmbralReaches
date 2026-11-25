@@ -366,6 +366,9 @@ func _on_teleported() -> void:
 ## Teleport helper: same as setting global_position, plus no interpolation streak.
 
 func teleport(pos: Vector3, keep_velocity := false) -> void:
+	var rs := RealmStream.of(player.get_parent())
+	if rs != null and rs.pending() > 0:
+		Phys.at_tick(rs.ensure.bind(Vector2(pos.x, pos.z)))        # a far jump lands on built ground (what the stream has not yet built round the landing)
 	player.global_position = pos
 	if not keep_velocity:
 		player.velocity = Vector3.ZERO

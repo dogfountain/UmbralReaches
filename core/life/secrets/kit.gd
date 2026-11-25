@@ -107,6 +107,9 @@ static func flush_flora(root: Node) -> int:
 	var host := root.get_node_or_null("RealmFlora")
 	if host == null or discs.is_empty():
 		return 0
+	var kept: Array = host.get_meta(&"clear_discs", [])      # (chunks the stream builds later are cleared as they are made: flora_emit.gd clear_in_chunk)
+	kept.append_array(discs)
+	host.set_meta(&"clear_discs", kept)
 	var jobs: Array[Dictionary] = []          ## {mm, buf, stride, count, near, hit, n}
 	for ch in host.get_children():
 		var c3 := (ch as Node3D).position if ch is Node3D else Vector3.ZERO

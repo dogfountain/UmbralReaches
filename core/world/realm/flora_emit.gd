@@ -137,6 +137,7 @@ static func emit(host: Node3D, items: Dictionary, stones: Dictionary, canopy: Di
 	var bodies := {}                    # Vector3i -> StaticBody3D
 	var counts := Vector2i.ZERO
 	var imps := {}                      # "mesh id|cell x|cell z" -> the cell's impostor batch (_imp_add)
+	var rs := RealmStream.of(host.get_parent())       # (realm_stream.gd: the plain undergrowth far from the wake is built after the cover lifts)
 	var hide_args: Array = []
 	for a in OS.get_cmdline_user_args():           # perf probes: --flora-hide=oak,grass,s,c
 		if a.begins_with("--flora-hide="):
@@ -195,7 +196,15 @@ static func emit(host: Node3D, items: Dictionary, stones: Dictionary, canopy: Di
 			if fd.cards != null:
 				meshes.append([fd.cards, "fc", fade_end, 0.0])
 		var per: Dictionary = items[id]
+		# plain undergrowth (no collider, nothing a secret or a boss edits: no tree, log, stump, bramble) is handed to the stream
+		var late_ok := rs != null and not tall and sp != "bramble" and not TreeBody.is_tree(id) and not (float(d.r) > 0.0 and (sp == "log" or sp == "stump")) and float(st[0]) > 0.0
 		for key: Vector3i in per:
+			if late_ok:
+				var at := Vector2((key.x + 0.5) * csize, (key.y + 0.5) * csize)
+				var job := func() -> bool:
+					return _late_piece(host, chunks, ground, id, sp, st, meshes, authored, key, csize, per, hide_args)
+				RealmStream.submit(host.get_parent(), at, csize * 0.71, float(st[0]) * 1.5 + 30.0, job, "flora:" + id)
+				continue
 			# (packed arrays are shared on assignment: the editors rewrite this copy in place -- the
 			# clearings, the withering -- and the placement's own buffers stay as placed)
 			var buf: PackedFloat32Array = (per[key] as PackedFloat32Array).duplicate()
@@ -253,6 +262,12 @@ static func emit(host: Node3D, items: Dictionary, stones: Dictionary, canopy: Di
 		var pr: Array = PROPS.get(kind, ["", STONE_SIZES[0], "", 0.0, STONE_RANGE, false])
 		var per: Dictionary = stones[key]
 		for ck: Vector3i in per:
+			if rs != null and not bool(pr[5]):
+				var at := Vector2((ck.x + 0.5) * CHUNK, (ck.y + 0.5) * CHUNK)
+				var sjob := func() -> bool:
+					return _late_stone(host, chunks, ground, key, mesh, kind, pr, ck, per, hide_args)
+				RealmStream.submit(host.get_parent(), at, CHUNK * 0.71, float(pr[4]) * 1.5 + 30.0, sjob, "stone:" + key)
+				continue
 			var buf: PackedFloat32Array = per[ck]
 			var ch := _chunk(host, chunks, ck, CHUNK, ground)
 			var n := buf.size() / 16
@@ -277,13 +292,110 @@ static func emit(host: Node3D, items: Dictionary, stones: Dictionary, canopy: Di
 	if host.get_node_or_null(^"FloraCam") == null:
 		host.add_child(preload("res://core/world/realm/flora/flora_cam.gd").new())   # (flora_cam for the Blender trees' LOD hand-over)
 	_lod_ready.clear()
+	if rs != null:
+		rs.commit()                         # (the jobs near the wake and the warm tour's stops run now, the rest wait for the cover to lift)
 	if not preload("res://core/world/realm/gen_cache.gd").dev():
 		# the placement buffers (RealmFlora's: about 570,000 instances, ~37 MB) live in the MultiMeshes now; past this
-		# only the tests read them (instance_list, built_digest), and a packed game has none
-		items.clear()
-		stones.clear()
-		canopy.clear()
+		# only the tests read them (instance_list, built_digest), and a packed game has none. A stream still holds jobs that
+		# read them: they go when the last job has run.
+		if rs != null and rs.pending() > 0:
+			rs.drained.connect(func() -> void:
+				items.clear()
+				stones.clear()
+				canopy.clear(), CONNECT_ONE_SHOT)
+		else:
+			items.clear()
+			stones.clear()
+			canopy.clear()
 	return counts
+
+
+## One kind's plain undergrowth in one chunk, built by the stream: its batches, then what the passes after the build would
+## have done to them (`late`). True: the job is done in one step.
+static func _late_piece(host: Node3D, chunks: Dictionary, ground: Callable, id: String, sp: String, st: Array, meshes: Array, authored: bool, key: Vector3i, csize: float, per: Dictionary, hide_args: Array) -> bool:
+	if not is_instance_valid(host) or not host.is_inside_tree() or not per.has(key):
+		return true
+	var buf: PackedFloat32Array = (per[key] as PackedFloat32Array).duplicate()
+	var ch := _chunk(host, chunks, key, csize, ground)
+	var n := buf.size() / 16
+	var made: Array = []
+	for m: Array in meshes:
+		made.append(_batch(ch, buf, n, "Flora_%s_%s" % [id, m[1]], m[0], m[1], m[2], m[3], [sp, m[1], false, m[3], n], st, false, hide_args, authored))
+	late(host, made)
+	return true
+
+
+## A batch of stones in the turf (no collider) in one chunk, built by the stream.
+static func _late_stone(host: Node3D, chunks: Dictionary, ground: Callable, key: String, mesh: Mesh, kind: String, pr: Array, ck: Vector3i, per: Dictionary, hide_args: Array) -> bool:
+	if not is_instance_valid(host) or not host.is_inside_tree() or not per.has(ck):
+		return true
+	var buf: PackedFloat32Array = per[ck]
+	var ch := _chunk(host, chunks, ck, CHUNK, ground)
+	var n := buf.size() / 16
+	var mmi := _batch(ch, buf, n, "Flora_%s_s" % key.replace("|", "_"), mesh, "stone", 0.0, float(pr[4]), ["stone", "s", false, float(pr[4]), n], STYLE["stone"], false, hide_args)
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if kind != "cairn" else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	late(host, [mmi])
+	return true
+
+
+## What a batch built after the post-build passes must still be given: the detail level the host is at, the plants the
+## secrets cleared (`clear_discs`, kept on the host by Kit.flush_flora), and, once the night's nodes are drawn without nodes
+## (StaticDraws), the same for it. The host's `flora_serial` tells the boss fights' lists (flora_fight.gd) to collect again.
+static func late(host: Node3D, made: Array) -> void:
+	host.set_meta(&"flora_serial", int(host.get_meta(&"flora_serial", 0)) + 1)
+	var dk := int(host.get_meta(&"detail", -1))
+	if dk >= 0:
+		var d := dk % 10
+		var dr := detail_args(d, dk >= 10)
+		for n: Variant in made:
+			if n is MultiMeshInstance3D:
+				detail_one(n as MultiMeshInstance3D, d, dr.x, dr.y)
+	var discs: Array = host.get_meta(&"clear_discs", [])
+	if not discs.is_empty() and not made.is_empty():
+		clear_in_chunk((made[0] as Node).get_parent() as Node3D, discs, made)
+	if host.has_meta(&"late_draws") or host.get_node_or_null(^"Draws") != null:
+		for n: Variant in made:
+			if n is GeometryInstance3D:
+				StaticDraws.take_late(host, n as GeometryInstance3D)
+
+
+## The plants of one flora chunk node inside the discs (x, z, radius; world) cleared: `only` names the batches to look at.
+static func clear_in_chunk(ch: Node3D, discs: Array, only: Array) -> int:
+	var n := 0
+	var c3 := ch.position
+	var near: Array = []
+	for d: Vector3 in discs:
+		if Vector2(c3.x, c3.z).distance_to(Vector2(d.x, d.y)) < d.z + 34.0:
+			near.append(Vector3(d.x - c3.x, d.y - c3.z, d.z * d.z))     # chunk-local, radius squared
+	if near.is_empty():
+		return 0
+	for mmi_n in only:
+		if not (mmi_n is MultiMeshInstance3D):
+			continue
+		var mm := (mmi_n as MultiMeshInstance3D).multimesh
+		if mm == null or not mm.has_meta("cpu_buffer"):
+			continue
+		var buf: PackedFloat32Array = mm.get_meta("cpu_buffer")
+		var hit := false
+		var stride := 16 if mm.use_colors else 12
+		for i in mm.instance_count:
+			var o := i * stride
+			var lx := buf[o + 3]
+			var lz := buf[o + 11]
+			for d: Vector3 in near:
+				var dx := lx - d.x
+				var dz := lz - d.y
+				if dx * dx + dz * dz < d.z:
+					for k: int in [0, 1, 2, 4, 5, 6, 8, 9, 10]:
+						buf[o + k] = 0.0
+					buf[o + 7] -= 50.0
+					hit = true
+					n += 1
+					break
+		if hit:
+			mm.buffer = buf
+			mm.set_meta("cpu_buffer", buf)
+	return n
 
 
 ## A tree chunk's far impostor cards, moved into the 2 x 2 chunk cell they share (their transforms are chunk-relative: rebased
