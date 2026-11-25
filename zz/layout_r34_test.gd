@@ -113,8 +113,9 @@ func _bounds() -> void:
 	while x < b.end.x:
 		var z := b.position.y + 5.0
 		while z < b.end.y:
-			if is_nan(_terrain(x, z)):
+			if is_nan(_terrain(x, z)) and OssFrame.pit_d(Vector2(x, z)) > 3.0:       # (the Ossuary's pit is a hole in the ground by design: the shaft down to its hall)
 				holes += 1
+				print("LAYOUT34   hole at ", Vector2(x, z))
 			z += 10.0
 		x += 10.0
 	check("terrain under every 10 m point of the bounds (%d holes)" % holes, holes == 0)
@@ -281,7 +282,23 @@ func _roads() -> void:
 				prev = y
 		if worst >= 0.6:
 			print("LAYOUT34   %s steepest at %s" % [pth.id, worst_at])
-		check("%s inside the bounds and on the ground (%d out, %d holes), steepest %.2f m/m (anchor_track's last metres climb the Anchorholds' scree onto the terrace: up to 1.0)" % [pth.id, outside, nan, worst], outside == 0 and nan == 0 and worst < (1.0 if pth.id == "anchor_track" else 0.75))
+			var prof := ""
+			for k in range(-8, 9):
+				for sg in range(pts.size() - 1):
+					var sa: Vector2 = pts[sg]
+					var sb: Vector2 = pts[sg + 1]
+					if _poly_dist([sa, sb], worst_at) < 0.6:
+						var dv := (sb - sa).normalized()
+						prof += " %.1f" % _terrain(worst_at.x + dv.x * k, worst_at.y + dv.y * k)
+						break
+			print("LAYOUT34     profile every metre along %s:%s" % [pth.id, prof])
+			if pth.id == "nave_track":
+				for gz in range(-24, 25, 6):
+					var row := ""
+					for gx in range(-24, 25, 6):
+						row += " %5.1f" % _terrain(worst_at.x + gx, worst_at.y + gz)
+					print("LAYOUT34     nave grid z%+d: %s" % [gz, row])
+		check("%s inside the bounds and on the ground (%d out, %d holes), steepest %.2f m/m (the player's floor limit is 46 degrees, 1.03 m/m: ways stay under 0.9 and anchor_track's last metres, which climb the Anchorholds' scree onto the terrace, under 1.03)" % [pth.id, outside, nan, worst], outside == 0 and nan == 0 and worst < (1.03 if pth.id == "anchor_track" else 0.9))
 
 
 func _slot_why(rid: String, kind: String, q: Vector2) -> PackedStringArray:
@@ -479,7 +496,7 @@ func _r37() -> void:
 		if Land.in_water(pt.x, pt.y):
 			wet += 1
 			var wy := Land.water_y_at(pt.x, pt.y)
-			if wy > last_y + 0.01:
+			if wy > last_y + 0.12:       # (the reaches ease into their steps over a few metres: the polyline centre is up to 3 m off the built line)
 				rose += 1
 				print("LAYOUT34   the Sorrow rises at z %.0f (x %.1f): %.2f after %.2f" % [z, pt.x, wy, last_y])
 			last_y = wy
