@@ -18,11 +18,11 @@
   "main": "main.ogg"
  },
  "master": {
-  "lufs_before": -11.13,
-  "gain_db": -19.87,
+  "lufs_before": -11.12,
+  "gain_db": -19.88,
   "lufs_after": -31.0,
   "max_reduction_db": -0.0,
-  "peak_db": -17.95
+  "peak_db": -17.96
  },
  "missing": []
 }

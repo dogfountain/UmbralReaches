@@ -20,7 +20,7 @@
   "aftermath": "aftermath",
   "rest": "rest"
  },
- "notes": 3524,
+ "notes": 3514,
  "files": {
   "bed_low": "bed_low.ogg",
   "bed_mid": "bed_mid.ogg",
@@ -32,11 +32,11 @@
   "rest": "rest.ogg"
  },
  "master": {
-  "lufs_before": -6.1,
-  "gain_db": -23.9,
+  "lufs_before": -6.13,
+  "gain_db": -23.87,
   "lufs_after": -30.0,
   "max_reduction_db": -0.0,
-  "peak_db": -9.85
+  "peak_db": -9.66
  },
  "missing": []
 }

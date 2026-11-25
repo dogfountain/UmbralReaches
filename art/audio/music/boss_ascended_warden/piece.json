@@ -14,7 +14,7 @@
   "base": "base",
   "high": "high"
  },
- "notes": 2842,
+ "notes": 2838,
  "files": {
   "base": "base.ogg",
   "high": "high.ogg"
@@ -23,7 +23,7 @@
   "lufs_before": -1.58,
   "gain_db": -15.42,
   "lufs_after": -17.02,
-  "max_reduction_db": 1.11,
+  "max_reduction_db": 1.13,
   "peak_db": -1.5
  },
  "missing": []
