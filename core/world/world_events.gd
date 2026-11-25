@@ -76,7 +76,7 @@ func sites() -> Array[Dictionary]:
 	var space := Phys.try_space(self)                  # null outside the physics window: the heights found in it are kept
 	for n in get_tree().get_nodes_in_group("world_poi"):
 		if n.has_meta("centre") and not n.has_meta("no_surge"):        # (a landmark of the world pass is a discovery, not a ground for the Gloom: its ring is stone)
-			var c: Vector3 = n.get_meta("centre")
+			var c: Vector3 = n.get_meta("surge_at") if n.has_meta("surge_at") else n.get_meta("centre")       # (surge_at: a place whose middle is a pit, the surge rises on its rim)
 			if SpawnRules.safe_at(Vector2(c.x, c.z)) in SpawnRules.TOWNS:
 				continue                       # a town's own place (its bridge, its mill): the Gloom does not well up in a town
 			var poi := String(n.get_meta("poi", ""))

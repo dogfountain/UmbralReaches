@@ -426,8 +426,8 @@ func _dress_shared(kind: StringName) -> Array[MeshInstance3D]:
 		var worn := false
 		if mesh != null:
 			for i in mesh.get_surface_count():
-				var sm := mesh.surface_get_material(i) as BaseMaterial3D
-				if sm != null and sm.albedo_texture != null and GruntModel.KINDS.has(kind):
+				var sm := mesh.surface_get_material(i)
+				if GruntModel.KINDS.has(kind) and not _maps(sm).is_empty():
 					mi.set_surface_override_material(i, _shared_shader(sm, kind))
 					worn = true
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
@@ -444,18 +444,39 @@ func _dress_shared(kind: StringName) -> Array[MeshInstance3D]:
 static var _shared_mats := {}
 
 
-func _shared_shader(sm: BaseMaterial3D, kind: StringName) -> ShaderMaterial:
+## The maps and the cull of a glb material, empty when it has no albedo texture: a StandardMaterial3D as imported, or the cover
+## master's ShaderMaterial it became (cover_materials.gd converts a mesh's surfaces in place once one is in the tree, so every
+## foe after the first of a kind sees the converted one).
+static func _maps(sm: Material) -> Dictionary:
+	if sm is BaseMaterial3D:
+		var b := sm as BaseMaterial3D
+		if b.albedo_texture == null:
+			return {}
+		return {"albedo": b.albedo_texture, "normal": b.normal_texture, "orm": b.get_texture(BaseMaterial3D.TEXTURE_ROUGHNESS),
+			"emit": b.emission_texture, "two": b.cull_mode == BaseMaterial3D.CULL_DISABLED}
+	if sm is ShaderMaterial:
+		var w := sm as ShaderMaterial
+		var a: Variant = w.get_shader_parameter("texture_albedo")
+		if not (a is Texture2D) or w.shader == null:
+			return {}
+		return {"albedo": a, "normal": w.get_shader_parameter("texture_normal"), "orm": w.get_shader_parameter("texture_roughness"),
+			"emit": w.get_shader_parameter("texture_emission"), "two": w.shader.code.contains("cull_disabled")}
+	return {}
+
+
+func _shared_shader(sm: Material, kind: StringName) -> ShaderMaterial:
 	var key := "%d:%s" % [sm.get_instance_id(), kind]
 	if _shared_mats.has(key) and is_instance_valid(_shared_mats[key]):
 		return _shared_mats[key]
+	var mp := _maps(sm)
 	var m := ShaderMaterial.new()
 	_shared_mats[key] = m
 	# two-sided cloth (the glb's double-sided gear) keeps both faces: culled, a robe's far side showed through it
-	m.shader = SHADER_2S if sm.cull_mode == BaseMaterial3D.CULL_DISABLED else GruntModel.SHADER
-	m.set_shader_parameter("albedo_tex", sm.albedo_texture)
-	m.set_shader_parameter("normal_tex", sm.normal_texture)
-	m.set_shader_parameter("orm_tex", sm.get_texture(BaseMaterial3D.TEXTURE_ROUGHNESS))
-	m.set_shader_parameter("emit_tex", sm.emission_texture)
+	m.shader = SHADER_2S if bool(mp.two) else GruntModel.SHADER
+	m.set_shader_parameter("albedo_tex", mp.albedo)
+	m.set_shader_parameter("normal_tex", mp.normal)
+	m.set_shader_parameter("orm_tex", mp.orm)
+	m.set_shader_parameter("emit_tex", mp.emit)
 	var params: Dictionary = GruntModel.KINDS[kind][1]
 	for k: String in params:
 		m.set_shader_parameter(k, params[k])

@@ -34,7 +34,7 @@ const NEAR_END := 120.0                ## the far mesh takes over here
 const BEACONS := [
 	{"id": "arches", "title": "the Arches Beacon", "at": Vector2(60.0, 357.0), "from": Vector2(120.0, 320.5)},
 	{"id": "fallow", "title": "the Fallow Beacon", "at": Vector2(-189.0, 379.5), "from": Vector2(-223.0, 369.5)},
-	{"id": "crowns", "title": "the Crown Beacon", "at": Vector2(-402.5, -204.5), "from": Vector2(-360.0, -166.5)},
+	{"id": "crowns", "title": "the Crown Beacon", "at": Vector2(-402.5, -204.5), "from": Vector2(-360.0, -166.5), "no_surge": true},     # (it stands on the Falling Mountain's flank: no ground for the Gloom's wave)
 ]
 ## Sightlines kept free of trees: [from, toward, reach m, half width at the far end]
 const SIGHTS := [
@@ -172,6 +172,8 @@ static func _beacon(host: Node3D, b: Dictionary) -> bool:
 	root.set_meta("region", String(RealmLayout.region_at(at.x, at.z).get("id", "")))
 	root.set_meta("centre", at + Vector3(0.0, 4.0, 0.0))
 	root.set_meta("radius", 16.0)
+	if bool(b.get("no_surge", false)):
+		root.set_meta("no_surge", true)
 	for n in root.find_children("*", "MeshInstance3D", true, false):
 		var mi := n as MeshInstance3D
 		var nm := String(mi.name)

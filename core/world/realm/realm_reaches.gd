@@ -64,7 +64,7 @@ const SLOTS := {
 		{"kind": "fire", "at": Vector2(-465.0, -115.5), "note": "fell_track's head, under the keep's crag"},
 		{"kind": "poi", "at": Vector2(-477.0, -178.5), "note": "the Broken Keep on its crag"},
 		{"kind": "poi", "at": Vector2(-421.5, -199.5), "note": "the fell shrine under the Crowns"},
-		{"kind": "camp", "at": Vector2(-505.5, -168.0), "note": "the keep's west bailey (on its terrace)"},
+		{"kind": "camp", "at": Vector2(-506.0, -167.0), "note": "the keep's west bailey (on its terrace)"},
 		{"kind": "camp", "at": Vector2(-432.0, -163.5), "note": "the scree east of the crag"}],
 	"lanternwood": [
 		{"kind": "fire", "at": Vector2(-438.0, 4.5), "note": "beside fell_track in a lit clearing"},
@@ -106,11 +106,11 @@ const SLOTS := {
 		{"kind": "fire", "at": Vector2(483.0, 127.5), "note": "bellfall_way at the crater's west lip"},
 		{"kind": "poi", "at": Vector2(525.0, 136.5), "note": "the fallen bell in its crater"},
 		{"kind": "camp", "at": Vector2(498.0, 148.5), "note": "the crater's west lip"},
-		{"kind": "camp", "at": Vector2(501.0, 171.0), "note": "the crater's south apron (outside the bell's site, 10 m+ inside BOUNDS)"}],
+		{"kind": "camp", "at": Vector2(502.0, 168.0), "note": "the crater's south apron (outside the bell's site, 10 m+ inside BOUNDS)"}],
 	"lastlight": [
 		{"kind": "fire", "at": Vector2(477.75, 66.75), "note": "the town's yard, inside the gate (off bell_track)"},
 		{"kind": "poi", "at": Vector2(483.0, 43.5), "note": "Lastlight: the inn, the lamp tower, the watch"},
-		{"kind": "poi", "at": Vector2(534.0, 77.7), "note": "the shut East Gate at the road's end (on the curtain's line)"},
+		{"kind": "poi", "at": Vector2(535.0, 82.0), "note": "the shut East Gate at the road's end (on the curtain's line)"},
 		{"kind": "camp", "at": Vector2(402.0, 7.5), "note": "under the rift's west berm, off bell_link"}],
 	"nave": [
 		{"kind": "fire", "at": Vector2(444.0, 151.5), "note": "nave_track on the mere's north shore"},
@@ -137,10 +137,10 @@ const PATHS := [
 	{"id": "southwood_way", "w": 1.4, "pts": [Vector2(300.0, 427.5), Vector2(354.0, 415.5), Vector2(405.0, 406.5), Vector2(450.0, 403.5), Vector2(480.0, 433.5), Vector2(486.75, 449.25)]},     # (map audit: ends at the Cairn Tower's foot, not 3 m into its stepped base)
 	# Lastlight's yard out through the north postern to the rift's forecourt (rift_rim, RealmLayout): the end of the road
 	{"id": "bell_track", "w": 1.4, "pts": [Vector2(477.0, 82.5), Vector2(456.0, 37.5), Vector2(465.0, 16.5)]},
-	{"id": "nave_track", "w": 1.4, "pts": [Vector2(435.0, 88.5), Vector2(447.0, 124.5), Vector2(468.0, 160.5), Vector2(471.0, 181.5), NAVE_DOOR]},
+	{"id": "nave_track", "w": 1.4, "pts": [Vector2(435.0, 88.5), Vector2(447.0, 124.5), Vector2(481.0, 159.0), Vector2(475.0, 181.5), NAVE_DOOR]},     # (the turn 14 m east round a 7 m pit; ends at the nave's dry door)
 	{"id": "cairn_track", "w": 1.4, "pts": [NAVE_DOOR, Vector2(429.0, 235.5), Vector2(423.0, 283.5), Vector2(435.0, 337.5), Vector2(450.0, 403.5)]},
 	# the Anchorholds' foot round the rift's west berm to its forecourt
-	{"id": "bell_link", "w": 1.4, "pts": [Vector2(294.0, -121.5), Vector2(339.0, -133.5), Vector2(387.0, -139.5), Vector2(394.5, -94.5), Vector2(399.0, -49.5), Vector2(399.0, -13.5), Vector2(426.0, -7.5), Vector2(465.0, -10.5)]},
+	{"id": "bell_link", "w": 1.4, "pts": [Vector2(294.0, -121.5), Vector2(339.0, -133.5), Vector2(387.0, -139.5), Vector2(394.5, -94.5), Vector2(399.0, -49.5), Vector2(399.0, -13.5), Vector2(420.0, 2.0), Vector2(438.0, 6.0), Vector2(464.0, 4.0)]},     # (its last turns are the endgame's, moved rigidly with Endgame.O (+154): (266, 2) (284, 6) (310, 4) of the old Realm; the spread points ran it over the rift's west berm)
 	# nave_track to the eighth bell's crater under Lastlight's south wall
 	{"id": "bellfall_way", "w": 1.2, "pts": [Vector2(438.0, 127.5), Vector2(462.0, 127.5), Vector2(483.0, 132.0)]},
 ]

@@ -199,7 +199,7 @@ static func dir(at: Vector2, d: Vector2) -> Vector2:
 const HW := {
 	"hw_maud": {"old": Vector2(-17.0, 42.0), "at": Vector2(-20.5, 44.0), "s": 1.45, "half": Vector2(3.3, 2.5)},
 	"hw_reed": {"old": Vector2(22.0, 42.0), "at": Vector2(22.0, 42.0), "s": 1.45, "half": Vector2(3.2, 2.5)},
-	"hw_south": {"old": Vector2(-15.0, 64.0), "at": Vector2(-15.0, 66.5), "s": 1.45, "half": Vector2(3.0, 2.4)},
+	"hw_south": {"old": Vector2(-15.0, 64.0), "at": Vector2(-17.5, 69.0), "s": 1.45, "half": Vector2(3.0, 2.4)},       # (2.5 m west: necropolis_way's meander brushed its east eave at -15)
 	"hw_harrow": {"old": Vector2(-19.0, 13.0), "at": Vector2(-17.0, 11.5), "s": 1.4, "half": Vector2(3.1, 2.4)},
 	"hw_cobb": {"old": Vector2(-33.0, 37.5), "at": Vector2(-33.0, 37.5), "s": 1.4, "half": Vector2(3.5, 2.7)},
 	# Edda's forge is no cottage (nothing asks hw_scale for it): its stations and walk nodes go out about its old centre

@@ -151,7 +151,9 @@ static func _notice(L: RefCounted, id: String, site: String, cands: Array) -> vo
 	k.box("lore_beam", at + b * Vector3(0, 1.88, -0.12), Vector3(1.5, 0.1, 0.3), b, false, 0.7)
 	var face := at + b * Vector3(0, 1.45, -0.09)
 	L.page(face, b * Vector3(0, 0, -1), 0.1)
-	L.scrap(id, face + b * Vector3(0, -0.4, -0.7), face)
+	var sp := face + b * Vector3(0, -0.4, -0.7)
+	sp.y = maxf(sp.y, float((L.g_range(Rect2(sp.x - 1.5, sp.z - 1.5, 3.0, 3.0)) as Vector2).y) + 1.2)       # (the ground in front of a board can climb: the Grandmother Oak's earth heaped round its roots)
+	L.scrap(id, sp, face)
 
 
 static func _page_stone(L: RefCounted, id: String, site: String, cands: Array) -> void:

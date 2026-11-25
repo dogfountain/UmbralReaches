@@ -35,6 +35,7 @@ const Sounds := preload("res://core/weather/weather_sounds.gd")
 const NightFx := preload("res://core/world/night_life/night_fx.gd")
 const BoltMesh := preload("res://core/weather/weather_bolt_mesh.gd")
 const WxTrees := preload("res://core/weather/weather_trees.gd")
+const ImpactFx := preload("res://core/weather/weather_bolt_fx.gd")
 
 const SKY_R := BoltMesh.SKY_R
 const SOUND_MS := 343.0
@@ -44,18 +45,6 @@ const HIGH_LOOKS := 5
 const REAL_D := 300.0                        ## a strike nearer than this stands in the world (the far plane is 420 m)
 const METEOR_SLOTS := 2
 
-## the impact's bursts (Vfx pools an emitter per colour and options: these exact ones are built under the loading cover)
-const FIREBALL := {"count": 46, "life": 1.1, "speed": Vector2(5.0, 18.0), "size": 0.9, "gravity": -5.0, "spread": 75.0, "damping": 1.8}
-const FRAGMENTS := {"count": 34, "life": 2.2, "speed": Vector2(7.0, 19.0), "size": 0.16, "gravity": 9.0, "spread": 65.0, "damping": 0.25, "trail": 0.35}
-const DEBRIS := {"count": 40, "life": 2.0, "speed": Vector2(6.0, 17.0), "size": 0.35, "gravity": 9.5, "spread": 60.0, "damping": 0.3, "additive": false}
-const SMOKE := {"count": 22, "life": 7.0, "speed": Vector2(2.0, 7.0), "size": 5.0, "gravity": -1.1, "spread": 22.0, "damping": 0.7, "additive": false}
-const CORE := {"count": 8, "life": 0.55, "speed": Vector2(0.5, 3.0), "size": 3.2, "gravity": -3.0, "spread": 180.0, "damping": 2.0, "scale_var": 0.4}
-const COL_CORE := Color(3.2, 2.2, 1.2)
-const BOMB := {"count": 26, "life": 0.9, "speed": Vector2(3.0, 9.0), "size": 0.12, "gravity": 7.0, "spread": 70.0, "damping": 0.6, "trail": 0.2}
-const COL_FIRE := Color(2.6, 1.25, 0.45)
-const COL_FRAG := Color(2.4, 0.9, 0.25)
-const COL_DEBRIS := Color(0.12, 0.1, 0.08, 1.0)
-const COL_SMOKE := Color(0.16, 0.145, 0.135, 0.55)
 
 var weather: Variant                         ## the Weather node (core/life/wildlife/weather.gd)
 var director: Variant                        ## the WeatherDirector
@@ -93,7 +82,6 @@ var _warn_l := {}                           ## the warning glow's local light (o
 var _roll_t := -1.0                         ## a far roll of thunder after sheet lightning (seconds to go)
 var _roll_dir := Vector3.FORWARD
 var _queue: Array[Dictionary] = []          ## second strikes of a pair, a beat later: {t, at, col, fire} (at most four)
-var _sizes := {}                            ## burst options per size, built once
 var trees: Node                             ## struck trees: the lookup grid and the burning ones (weather_trees.gd)
 
 
@@ -379,7 +367,7 @@ func strike(at: Vector3, col: Color, opts := {}) -> Dictionary:
 		ground_impact(at, 3.0 if bool(opts.get("fire", false)) else 2.0, "lightning")
 	if real and dist < 240.0:
 		# a near strike throws up sparks and earth where it lands
-		Vfx.burst(at + Vector3(0, 0.4, 0), Color(1.6, 1.7, 2.4), BOMB)
+		Vfx.burst(at + Vector3(0, 0.4, 0), Color(1.6, 1.7, 2.4), ImpactFx.BOMB)
 	if bool(opts.get("seek", false)):
 		var player := get_tree().get_first_node_in_group(Groups.PLAYER) as Node3D if is_inside_tree() else null
 		if player != null and Vector2(player.global_position.x - at.x, player.global_position.z - at.z).length() < 3.0:
@@ -418,27 +406,6 @@ func ground_impact(pos: Vector3, radius: float, kind: String) -> void:
 
 
 # --- the flash and the light --------------------------------------------------------------------------------------
-
-## The flicker: on, off, a return stroke, a dying glow.
-static func pattern(t: float) -> float:
-	if t < 0.06:
-		return 1.0
-	if t < 0.12:
-		return 0.12
-	if t < 0.2:
-		return 0.85
-	if t < 0.9:
-		return 0.85 * exp(-(t - 0.2) * 5.0)
-	return 0.0
-
-
-## Sheet lightning: a few flickers inside the cloud over half a second.
-static func sheet_pattern(t: float, ln: float) -> float:
-	if t < 0.0 or t > ln:
-		return 0.0
-	var x := t / ln
-	return clampf(sin(x * PI) * (0.55 + 0.45 * sin(t * 47.0) * sin(t * 23.0 + 1.0)), 0.0, 1.0)
-
 
 func _sheets(dt: float, cp: Vector3, fwd: Vector3) -> void:
 	if _roll_t >= 0.0:
@@ -496,7 +463,7 @@ func _animate(dt: float, cp: Vector3) -> void:
 		if float(s.t) < 0.0:
 			continue
 		s.t = float(s.t) + dt
-		var f := pattern(float(s.t)) * float(s.gain) * acc
+		var f := ImpactFx.pattern(float(s.t)) * float(s.gain) * acc
 		(s.mat as ShaderMaterial).set_shader_parameter("flash", f if float(s.t) < 0.5 else 0.0)
 		if not bool(s.real):
 			mi.global_position = cp                  # the sky rides with the camera: the bolt keeps its direction
@@ -519,7 +486,7 @@ func _animate(dt: float, cp: Vector3) -> void:
 			near_f = f
 			near_i = i
 	# sheet lightning inside the clouds
-	var sf := sheet_pattern(float(_sheet.t), float(_sheet.len)) * float(_sheet.gain)
+	var sf := ImpactFx.sheet_pattern(float(_sheet.t), float(_sheet.len)) * float(_sheet.gain)
 	if sf > flash:
 		fdir = _sheet.dir
 		fcol = Color(0.72, 0.78, 1.0)
@@ -527,7 +494,7 @@ func _animate(dt: float, cp: Vector3) -> void:
 	# a meteor's impact
 	if float(_flash_imp.t) >= 0.0:
 		_flash_imp.t = float(_flash_imp.t) + dt
-		var fi := pattern(float(_flash_imp.t) * 0.7) * float(_flash_imp.gain) * acc
+		var fi := ImpactFx.pattern(float(_flash_imp.t) * 0.7) * float(_flash_imp.gain) * acc
 		if fi > flash:
 			fdir = ((_flash_imp.at as Vector3) + Vector3(0, 20.0, 0) - cp).normalized()
 			fcol = Color(1.0, 0.82, 0.6)
@@ -846,11 +813,11 @@ func _land(m: Dictionary, cp: Vector3) -> void:
 	var big := clampf(220.0 / dist, 0.35, 1.0)
 	_flash_imp = {"t": 0.0, "gain": clampf(260.0 / dist, 0.45, 1.0), "at": at}
 	var k := 1.0 if dist < 90.0 else (1.8 if dist < 200.0 else 2.6)          # far impacts drawn bigger, so they read (three sizes, all warmed)
-	Vfx.burst(at + Vector3(0, 1.2, 0), COL_CORE, _sized(CORE, k))          # the fireball's white-hot heart
-	Vfx.burst(at + Vector3(0, 0.6, 0), COL_FIRE, _sized(FIREBALL, k))
-	Vfx.burst(at + Vector3(0, 0.5, 0), COL_FRAG, _sized(FRAGMENTS, k))
-	Vfx.burst(at + Vector3(0, 0.4, 0), COL_DEBRIS, _sized(DEBRIS, k))
-	Vfx.burst(at + Vector3(0, 1.0, 0), COL_SMOKE, _sized(SMOKE, k))
+	Vfx.burst(at + Vector3(0, 1.2, 0), ImpactFx.COL_CORE, ImpactFx.sized(ImpactFx.CORE, k))          # the fireball's white-hot heart
+	Vfx.burst(at + Vector3(0, 0.6, 0), ImpactFx.COL_FIRE, ImpactFx.sized(ImpactFx.FIREBALL, k))
+	Vfx.burst(at + Vector3(0, 0.5, 0), ImpactFx.COL_FRAG, ImpactFx.sized(ImpactFx.FRAGMENTS, k))
+	Vfx.burst(at + Vector3(0, 0.4, 0), ImpactFx.COL_DEBRIS, ImpactFx.sized(ImpactFx.DEBRIS, k))
+	Vfx.burst(at + Vector3(0, 1.0, 0), ImpactFx.COL_SMOKE, ImpactFx.sized(ImpactFx.SMOKE, k))
 	Vfx.ring(at + Vector3(0, 0.4, 0), 14.0 * k, Color(1.8, 1.0, 0.5), 0.7, 0.9 * k, Vector3.UP, 1.4)
 	_scorch_at(at, 7.0, true)
 	_stones.append({"at": at + Vector3(0, 0.6, 0), "t": 0.0, "life": 75.0, "key": "stone%d" % (meteors % 3), "light": {}})
@@ -867,20 +834,6 @@ func _land(m: Dictionary, cp: Vector3) -> void:
 				v.take_wound(30.0, at + Vector3(0, 4, 0))
 	if weather != null:
 		weather.note_strike({"at": at, "dist": dist, "delay": dist / SOUND_MS, "near": dist < 650.0})
-
-
-## The burst's options at size k (three sizes, built once and kept: the same dictionaries every impact).
-func _sized(o: Dictionary, k: float) -> Dictionary:
-	if k == 1.0:
-		return o
-	var key := "%s:%s:%s" % [o.count, o.size, k]
-	if _sizes.has(key):
-		return _sizes[key]
-	var d := o.duplicate()
-	d.size = float(o.size) * k
-	d.speed = (o.speed as Vector2) * sqrt(k)
-	_sizes[key] = d
-	return d
 
 
 func _booms_step(dt: float, cp: Vector3) -> void:
@@ -945,7 +898,7 @@ func _bombs(dt: float, cp: Vector3, fwd: Vector3) -> void:
 	var r := rng.randf_range(10.0, 55.0)
 	var at := cp + Vector3(cos(a), 0.0, sin(a)) * r
 	at.y = RL.height_at(at.x, at.z)
-	Vfx.burst(at + Vector3(0, 0.3, 0), COL_FRAG, BOMB)
+	Vfx.burst(at + Vector3(0, 0.3, 0), ImpactFx.COL_FRAG, ImpactFx.BOMB)
 	Vfx.light(at + Vector3(0, 0.8, 0), Color(1.0, 0.5, 0.2), 3.0, 8.0, 0.5)
 	ground_impact(at, 1.0, "ember")
 
@@ -993,20 +946,20 @@ func warm(on: bool, at := Vector3.ZERO) -> void:
 			_lights[0].global_position = at
 		var deep := at - Vector3(0, 200, 0)              # out of sight under the warm-up camera
 		for k: float in [1.0, 1.8, 2.6]:
-			Vfx.burst(deep, COL_CORE, _sized(CORE, k))
-			Vfx.burst(deep, COL_FIRE, _sized(FIREBALL, k))
-			Vfx.burst(deep, COL_FRAG, _sized(FRAGMENTS, k))
-			Vfx.burst(deep, COL_DEBRIS, _sized(DEBRIS, k))
-			Vfx.burst(deep, COL_SMOKE, _sized(SMOKE, k))
-		Vfx.burst(deep, COL_FRAG, BOMB)
-		Vfx.burst(deep, Color(1.6, 1.7, 2.4), BOMB)
+			Vfx.burst(deep, ImpactFx.COL_CORE, ImpactFx.sized(ImpactFx.CORE, k))
+			Vfx.burst(deep, ImpactFx.COL_FIRE, ImpactFx.sized(ImpactFx.FIREBALL, k))
+			Vfx.burst(deep, ImpactFx.COL_FRAG, ImpactFx.sized(ImpactFx.FRAGMENTS, k))
+			Vfx.burst(deep, ImpactFx.COL_DEBRIS, ImpactFx.sized(ImpactFx.DEBRIS, k))
+			Vfx.burst(deep, ImpactFx.COL_SMOKE, ImpactFx.sized(ImpactFx.SMOKE, k))
+		Vfx.burst(deep, ImpactFx.COL_FRAG, ImpactFx.BOMB)
+		Vfx.burst(deep, Color(1.6, 1.7, 2.4), ImpactFx.BOMB)
 		Vfx.ring(deep, 14.0, Color(1.8, 1.0, 0.5), 0.2, 0.9, Vector3.UP, 1.4)
 		NightFx.burst(deep, Color(2.4, 1.1, 0.4), "arena_mark", Vector3.UP)
 		NightFx.burst(deep, Color(2.4, 1.2, 0.5), "kindle", Vector3.UP)
 		NightFx.burst(deep, Color(2.2, 0.85, 0.25), "kindle", Vector3.UP)
 		NightFx.burst(deep, Color(1.9, 0.75, 0.2), "kindle", Vector3.UP, 0.6)
-		Vfx.burst(deep, Color(2.2, 1.4, 0.6), FRAGMENTS)
-		Vfx.burst(deep, Color(0.2, 0.15, 0.1, 1.0), DEBRIS)
+		Vfx.burst(deep, Color(2.2, 1.4, 0.6), ImpactFx.FRAGMENTS)
+		Vfx.burst(deep, Color(0.2, 0.15, 0.1, 1.0), ImpactFx.DEBRIS)
 		Vfx.light(deep, Color(1.0, 0.5, 0.2), 0.01, 8.0, 0.1)
 	else:
 		for sl in _slots:

@@ -58,7 +58,8 @@ const AaaModels := preload("res://core/enemy/grunt_model.gd")
 ## The shared humanoid's joints for the sockets the fight asks for (docs/characters/aaa_pipeline.md). The family's
 ## carried things sit on Prop_ bones of its model (the sac, the Chanter's light, the Tollman's bell): aaa_point finds them.
 const AAA_SOCKETS := {"pelvis": "Hips", "body": "Spine", "chest": "UpperChest", "front": "UpperChest", "head": "Head",
-	"muzzle": "Jaw", "hand_l": "LeftHand", "hand_r": "RightHand"}
+	"muzzle": "Jaw", "hand_l": "LeftHand", "hand_r": "RightHand",
+	"shoulder_l": "LeftUpperArm", "shoulder_r": "RightUpperArm"}       # (the shoulder sockets the variants' pauldrons ride: variants.gd)
 const SAC_AT := Vector3(0.0, 0.25, -0.13)        ## the sac on the procedural rig's chest socket
 
 
