@@ -3,6 +3,7 @@ extends Node
 ## Keyboard uses physical keys (layout-independent); gamepad follows the Xbox layout.
 
 func _ready() -> void:
+	print("LOADING_PHASE autoload_ready %d" % Time.get_ticks_msec())     # engine start to here; boot_before_cover minus this is the scene instancing
 	_keys("move_forward", [KEY_W, KEY_UP])
 	_keys("move_back", [KEY_S, KEY_DOWN])
 	_keys("move_left", [KEY_A, KEY_LEFT])
