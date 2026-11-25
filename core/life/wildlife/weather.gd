@@ -23,8 +23,7 @@ signal thundered(at: Vector3)
 
 const RL := preload("res://core/world/realm/realm_land.gd")
 const Access := preload("res://ui/access.gd")
-const LifeSynth := preload("res://core/life/wildlife/life_synth.gd")
-const ScapeSynth := preload("res://core/life/wildlife/scape_synth.gd")
+const Sounds := preload("res://core/weather/weather_sounds.gd")
 const BOLT_SH := preload("res://core/life/wildlife/bolt.gdshader")
 const FLASH_SH := preload("res://core/life/wildlife/sky_flash.gdshader")
 const VEIL_SH := preload("res://core/life/wildlife/storm_veil.gdshader")
@@ -144,7 +143,10 @@ var _rumble_at := Vector3.ZERO
 var _rumble_near := false
 var _rumble_dist := 0.0
 var _rumble_emit := false
-var _beds := {}                 ## rain_open, rain_leaves, rain_roof, rain_water, wind -> AudioStreamPlayer
+var _beds := {}                 ## rain_light, rain_heavy, rain_torrential (the open ground), rain_leaves, rain_roof, rain_water, wind -> AudioStreamPlayer
+var _gust_p: AudioStreamPlayer  ## the gust swells (one-shots, played as a gust arrives)
+var _gust_slow := 0.0           ## the gust, slowly followed: a swell plays when the gust runs well above it
+var _gust_cd := 3.0
 var _rumble: AudioStreamPlayer3D
 var _cover_t := 0.21
 var _biome_t := 0.53
@@ -175,16 +177,19 @@ func setup(root: Node, seed_v: int) -> void:
 	_build_bolt()
 	if not off:
 		_build_intense(seed_v)
-	_beds["rain_open"] = _bed(LifeSynth.stream("rain"))
+	Sounds.warm()
+	for k: String in ["rain_light", "rain_heavy", "rain_torrential"]:      # the open ground: crossfaded by the rain's strength (_open_rain)
+		_beds[k] = _bed(Sounds.stream(k))
 	if not off:
-		_beds["rain_leaves"] = _bed(ScapeSynth.stream("rain_leaves"))
-		_beds["rain_roof"] = _bed(ScapeSynth.stream("rain_roof"))
-		_beds["rain_water"] = _bed(ScapeSynth.stream("rain_water"))
+		_beds["rain_leaves"] = _bed(Sounds.stream("rain_leaves"))
+		_beds["rain_roof"] = _bed(Sounds.stream("rain_roof"))
+		_beds["rain_water"] = _bed(Sounds.stream("rain_water"))
 		_grab_foliage()
-	_beds["wind"] = _bed(LifeSynth.stream("wind"))
+	_beds["wind"] = _bed(Sounds.stream("wind_bed"))
+	_gust_p = _bed(null)
+	_gust_p.name = "GustSwell"
 	_rumble = AudioStreamPlayer3D.new()
 	_rumble.name = "Thunder"
-	_rumble.stream = LifeSynth.stream("thunder")
 	_rumble.bus = _out_bus()
 	_rumble.attenuation_model = AudioStreamPlayer3D.ATTENUATION_DISABLED
 	_rumble.panning_strength = 0.6
@@ -854,14 +859,12 @@ func _play_thunder() -> void:
 	dir.y = 0.0
 	dir = dir.normalized() if dir.length() > 0.1 else Vector3.FORWARD
 	_rumble.global_position = cp + dir * 25.0 + Vector3(0, 6, 0)
-	if _rumble_near:
-		_rumble.stream = ScapeSynth.stream("crack")
-		_rumble.pitch_scale = _rng.randf_range(0.92, 1.05)
-		_rumble.volume_db = lerpf(-1.0, -7.0, clampf((_rumble_dist - 180.0) / 470.0, 0.0, 1.0))
-	else:
-		_rumble.stream = LifeSynth.stream("thunder")
-		_rumble.pitch_scale = _rng.randf_range(0.8, 1.02) * lerpf(1.0, 0.85, clampf((_rumble_dist - 650.0) / 800.0, 0.0, 1.0))
-		_rumble.volume_db = lerpf(-7.0, -13.0, clampf((_rumble_dist - 650.0) / 800.0, 0.0, 1.0))
+	# the recorded thunder: a set by distance (a flash behind the Crowns is always the far roll), a variant never twice running
+	var sd := _rumble_dist if _rumble_near else maxf(_rumble_dist, 1300.0)
+	var kind := Sounds.kind_for(sd)
+	Sounds.fit(_rumble, kind, sd, _rng)
+	_rumble.pitch_scale = Sounds.pitch_for(kind, sd, _rng)
+	_rumble.volume_db = Sounds.volume_for(kind, sd) - 0.5
 	_rumble.play()
 	last_strike["t_sound"] = Time.get_ticks_msec()
 	if _rumble_emit:
@@ -1113,13 +1116,42 @@ func _beds_step(dt: float) -> void:
 	# r29: +7..8 dB (a storm measured only 1.6 LU over a clear night: the rain was under the beds)
 	var tops := RAIN_TOPS
 	for k: String in want:
-		if not _beds.has(k):
+		if k != "rain_open" and not _beds.has(k):
 			continue
 		var g := move_toward(float(rain_mix.get(k, 0.0)), float(want[k]), dt / 2.0)
 		rain_mix[k] = g
-		_level(_beds[k], float(tops[k]), g * rain, dt)
+		if k == "rain_open":
+			_open_rain(float(tops[k]), g * rain, rain, dt)
+		else:
+			_level(_beds[k], float(tops[k]), g * rain, dt)
 	_level(_beds["wind"], -15.0, clampf(gust, 0.0, 1.3) * 0.8 + 0.08, dt)
 	(_beds["wind"] as AudioStreamPlayer).pitch_scale = 0.85 + 0.25 * clampf(gust, 0.0, 1.3)
+	_gust_swell(dt)
+
+
+## The open-ground rain is three recordings crossfaded (equal power) by the rain's strength: drizzle to about 0.25, the heavy bed through the
+## middle, the downpour from about 0.9; `g` is the rain bed's level (the surface mix x the rain), as the one synth bed's was.
+func _open_rain(top_db: float, g: float, rain: float, dt: float) -> void:
+	var t := clampf(rain, 0.0, 1.3)
+	var lo := 1.0 - smoothstep(0.2, 0.6, t)
+	var hi := smoothstep(0.6, 1.0, t)
+	var mid := maxf(0.0, 1.0 - lo - hi)
+	_level(_beds["rain_light"], top_db, g * sqrt(lo), dt)
+	_level(_beds["rain_heavy"], top_db, g * sqrt(mid), dt)
+	_level(_beds["rain_torrential"], top_db, g * sqrt(hi), dt)
+
+
+## A gust swell (a recorded one-shot) plays as a gust arrives: the gust runs well above its own slow average, with a pause between.
+func _gust_swell(dt: float) -> void:
+	_gust_slow = lerpf(_gust_slow, gust, 1.0 - exp(-dt / 6.0))
+	_gust_cd -= dt
+	if _gust_cd > 0.0 or gust - _gust_slow < 0.12 or gust < 0.45:
+		return
+	_gust_cd = _rng.randf_range(5.0, 9.0)
+	_gust_p.stream = Sounds.gust(_rng)
+	_gust_p.pitch_scale = _rng.randf_range(0.92, 1.1)
+	_gust_p.volume_db = -14.0 + linear_to_db(clampf(gust, 0.3, 1.3)) + linear_to_db(lerpf(0.3, 1.0, clampf(outdoor, 0.0, 1.0)))
+	_gust_p.play()
 
 
 static func _level(a: AudioStreamPlayer, top_db: float, g: float, _dt: float) -> void:
