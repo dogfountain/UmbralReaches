@@ -64,14 +64,6 @@ static func _put(key: String, near: Vector2, finder: Callable) -> void:
 	spots[key] = p
 
 
-## The saved line of a verb's task, for the tests: which clue keys the step wants.
-static func clue_keys(id: String, si: int) -> Array[String]:
-	var out: Array[String] = []
-	for c: Dictionary in Chains.step(id, si).get("clues", []):
-		out.append(String(c.key))
-	return out
-
-
 # --- runtime -----------------------------------------------------------------------------------------
 
 func _ready() -> void:

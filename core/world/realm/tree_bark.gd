@@ -29,13 +29,6 @@ static func style_of(sp: String, v: int) -> int:
 	return OAK
 
 
-## Sides for a trunk ring (0 = leave the caller's count: thin trunks and saplings keep theirs).
-static func trunk_sides(r: float) -> int:
-	if r < 0.15:
-		return 0
-	return clampi(roundi(r * 26.0) + 8, 10, 20)
-
-
 ## The tint a style's patches blend toward.
 static func tint(st: int) -> Color:
 	return BARE if st == DEAD else LICHEN

@@ -191,11 +191,6 @@ static func dir(at: Vector2, d: Vector2) -> Vector2:
 	return d
 
 
-static func xz3(v: Vector3) -> Vector3:
-	var q := xz(Vector2(v.x, v.z))
-	return Vector3(q.x, v.y, q.y)
-
-
 # --- Hearthward (14 Nov: the village at the spawn, same proportions as Weirford) -------------------------
 ## Its five modelled cottages grow about their own centres (lore/cottage.gd takes the factor from hw_scale; Maud's
 ## also moves, off the new market's back), and every old point of the village plan near one goes with it

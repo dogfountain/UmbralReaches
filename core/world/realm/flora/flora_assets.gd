@@ -69,15 +69,6 @@ static func files() -> Array[String]:
 	return out
 
 
-## The grass ids of a biome's set (grass_<b*3>..grass_<b*3+2>).
-static func grass_ids(biome: String) -> Array[String]:
-	var b := int(GRASS_OF.get(biome, 0))
-	var out: Array[String] = []
-	for k in 3:
-		out.append("grass_%d" % (b * 3 + k))
-	return out
-
-
 static func kind(id: String) -> Dictionary:
 	if _kinds.has(id):
 		return _kinds[id]

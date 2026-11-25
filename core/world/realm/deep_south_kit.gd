@@ -51,10 +51,6 @@ static func _load(file: String) -> Dictionary:
 	return out
 
 
-static func has_piece(file: String, piece: String) -> bool:
-	return _load(file).pieces.has(piece)
-
-
 ## Instance `piece` under `parent` at the world transform `xf`: a Node3D with a MeshInstance3D per set (`vis_end` m, 0 =
 ## never) and a StaticBody3D with the piece's collision (when `collide`). Returns the Node3D (null if the piece is missing).
 static func add(parent: Node3D, file: String, piece: String, xf: Transform3D, vis_end := 0.0, collide := true, shadow := true, batch: Variant = null) -> Node3D:

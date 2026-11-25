@@ -66,13 +66,6 @@ static func wrect(r: Rect2) -> Rect2:
 	return Rect2(Vector2(minf(a.x, b.x), minf(a.y, b.y)), (b - a).abs())
 
 
-## A local box, as the world box it covers.
-static func waabb(a: AABB) -> AABB:
-	var p := w(a.position)
-	var q := w(a.end)
-	return AABB(Vector3(minf(p.x, q.x), minf(p.y, q.y), minf(p.z, q.z)), (q - p).abs())
-
-
 ## A world yaw (rotation about +y) for a local one.
 static func wyaw(y: float) -> float:
 	return y + YAW

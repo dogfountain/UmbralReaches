@@ -82,34 +82,6 @@ func release(bolt: MagicBolt) -> void:
 		_free.append(bolt)
 
 
-func take_burst() -> GPUParticles3D:
-	for p in _bursts:
-		if is_instance_valid(p) and not p.emitting:
-			return p
-	if _bursts.size() >= FX_CAP:
-		var oldest: GPUParticles3D = _bursts.pop_front()
-		_bursts.append(oldest)
-		return oldest
-	var bang := MagicBolt.make_particles(true)
-	add_child(bang)
-	_bursts.append(bang)
-	return bang
-
-
-func take_shock() -> MeshInstance3D:
-	for s in _shocks:
-		if is_instance_valid(s) and not s.visible:
-			return s
-	if _shocks.size() >= FX_CAP:
-		var oldest: MeshInstance3D = _shocks.pop_front()
-		_shocks.append(oldest)
-		return oldest
-	var shock := MagicBolt.make_shock()
-	add_child(shock)
-	_shocks.append(shock)
-	return shock
-
-
 func _prewarm() -> void:
 	var bolt := take()
 	bolt.global_position = Vector3(0.0, -100.0, 0.0)
