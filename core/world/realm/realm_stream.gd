@@ -120,7 +120,7 @@ static func run_to_end(step: Callable) -> void:
 	var guard := 0
 	while not bool(step.call()):
 		guard += 1
-		if guard > 5000:
+		if guard > 100000:
 			push_error("RealmStream: a job never finished")
 			return
 
