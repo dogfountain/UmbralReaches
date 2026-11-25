@@ -308,7 +308,9 @@ static func _imp_add(imps: Dictionary, ch: Node3D, buf: PackedFloat32Array, n: i
 		out[o + 3] += d.x
 		out[o + 7] += d.y
 		out[o + 11] += d.z
-	(e.buf as PackedFloat32Array).append_array(out)
+	var eb: PackedFloat32Array = e.buf    # (a packed array is a value: append to the copy, then store it back)
+	eb.append_array(out)
+	e.buf = eb
 	e.n = int(e.n) + n
 
 
