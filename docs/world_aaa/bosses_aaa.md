@@ -120,12 +120,12 @@ transverse gallop, the rear and crash, the rake, the curl and drink, the rooting
 ## Numbers (25 Nov, read from the exported glbs)
 
 Triangles of the game mesh as Godot gets it (LOD0, cloth with its thickness, legs culled under the robes; Godot's importer
-makes the lower LODs, and a boss's meshes hold LOD0 longer: lod_bias 4). The brief's LOD0 budget was 40-80k: the Abbot,
-the Anchoress and the Crown are over it by 9-16% (their cloth's two shells), the Warden and the stag inside.
+makes the lower LODs, and a boss's meshes hold LOD0 longer: lod_bias 4). The brief's LOD0 budget was 40-80k: the Abbot (25%, his candles),
+the Anchoress and the Crown (9-16%, their cloth's two shells) are over it, the Warden and the stag inside.
 
 | boss | total | body (culled under cloth) | gear | largest gear parts (single shell, build log) | atlases |
 |---|---|---|---|---|---|
-| the Bone Abbot | 92 420 | 18 408 | 74 012 | tunic 6 898, cope 6 232, robe 6 076, candles 6 058, crozier 4 326 | body 2048, gear 4096 |
+| the Bone Abbot | 100 008 | 18 414 | 81 594 | candles 13 464, tunic 6 898, cope 6 236, robe 6 076, crozier 4 326 | body 2048, gear 4096 |
 | the Anchoress | 92 278 | 18 056 | 74 222 | cell stones 19 660, tunic 11 960, shawl 6 210, robe 6 074, chain 4 022, anchor 2 086 | body 2048, gear 4096 |
 | the Speaking Crown | 87 160 | 9 520 | 77 640 | stone yoke 21 712, sleeves 11 311, plates 9 676, robe 6 128, horn 3 294 | body 2048, gear 4096 |
 | the Ascended Warden | 71 748 | 18 740 | 53 008 | mask 10 122, tunic 9 888, robe 8 256, hood 3 384 | body 2048, gear 4096 |
@@ -137,9 +137,9 @@ tips (old 2.04). Weak points as measured from the exports: the Abbot's reliquary
 Anchoress's lantern (-0.046, -0.073, 0.010) from Cloth_lantern_0; the Crown's throat (0, 0.19, -0.09) from Head; the Warden's
 sun-disc on Prop_halo; the Thornwarden's heart-knot (0.001, -0.219, -0.438) from Chest (wired as (0, -0.22, -0.44)).
 
-Checked on the exports (glb_wind, glb_gap, glb_track): every gear atlas wound outward but a handful of flat islands (8 of
-262 on the Abbot, 14 of 223 on the Anchoress, 4 of 113 on the Crown, 2 of 49 on the Warden, 19 of 361 on the stag); legs
-out of the robe in pose after the cull: the Anchoress 18-42 vertices (feet at the hem), the Abbot 31-71 (feet), the
+Checked on the exports (glb_wind, glb_gap, glb_track): every gear atlas wound outward but a handful of flat islands (19 of
+275 on the Abbot, 14 of 223 on the Anchoress, 4 of 113 on the Crown, 2 of 49 on the Warden, 19 of 361 on the stag); legs
+out of the robe in pose after the cull: the Anchoress 18-42 vertices (feet at the hem), the Abbot 27-48 (feet), the
 Crown 0, the Warden 0-26; every clip starts at 0 s and closes its loop with no held frame.
 
 ### Clips, frame by frame (boss_anim.analyse; body units, 30 fps; jerk is the peak outside a blow's contact frames)
@@ -245,28 +245,43 @@ slide is a planted foot's speed against the gear. Multiply by the rig scale x SC
 
 ## Review (25 Nov)
 
-Blender night turntables, close-ups and key poses of the baked game meshes (CPU Cycles) were inspected for all five;
-Godot night-studio captures (zz/boss_aaa_shots, one window through tools/run_capture.sh) for the Abbot and the
-Anchoress before the fixes above, the Anchoress again after the winding/AO/palette pass. What they showed and what came of it:
+Blender night turntables, close-ups and key poses of the baked game meshes (CPU Cycles) were inspected for all five; Godot
+night-studio captures (zz/boss_aaa_shots through tools/run_capture.sh, one window) of all five on the final exports
+(idle, a strike, a rite, the walk), and of the Abbot and the Anchoress before the fixes. What the captures showed and what
+came of it:
 
 - Pale, speckled robes in Godot (dark in Blender): hem dirt baked at 0.15-0.2 linear over 0.03-0.1 wool, and the gear AO
   near black (the inward winding). Fixed: earth-dark hems, darker wool, gear wound outward and rebaked.
-- A leg through the robe's front in every idle (springs on or off): legs culled under the robes at export.
-- Bell sleeves sliding off the forearms and a flared hem closing round the feet once the springs ran: a boss's robe and
-  sleeve chains stiffer and lighter (ClipRig.BOSS_DRAPE).
-- The anchor a coiled spring of empty bands: its stones were built at half size; rebuilt.
+- A leg through the robe's front in every idle (springs on or off): legs culled under the robes at export; the scraps the
+  cull left floated beside the hem and were dropped.
+- Bell sleeves sliding off the forearms and a flared hem closing round the feet once the springs ran (springs_off against
+  springs_on in the Abbot's stills): a boss's robe and sleeve chains stiffer and lighter (ClipRig.BOSS_DRAPE).
+- The anchor a coiled spring of empty bands: its stones were built at half size; rebuilt, banded round their girths.
 - Stalls at every loop seam and blows a frame late: clips slid to zero.
+- The Thornwarden's hackles floating over its back and roots strung between its legs: placement rays that missed or
+  crossed to the next leg; fixed before its bakes.
+
+Grades on the final captures (honest, against the brief's AAA bar): the Abbot C+ (strongest silhouette: candle crown,
+crozier, cope; faces and hands mannequin-smooth, cope moth-eaten), the Speaking Crown C+ (the horn and its burning throat
+read; the plates read as a slatted kilt, the stone's ember cracks are uniform), the Ascended Warden C+ (halo, mask and the
+light under the hem read; the ivory robe goes grey-blue and speckled in shadow), the Anchoress C (the cell, chain and
+anchor read now; the fitted tunic reads as a bare body, the cell stones are plain boxes), the Thornwarden C- (it reads as a
+lava-cracked horse-stag: regular bright plate cracks, thin antlers, roots as ribbed bands, sparse moss).
 
 ## Owed (honest)
 
 - The Anchoress's fitted tunic reads as a bare body (the body's surface lifted: breasts, no folds); it wants a loose
   draped tunic from the cloth sim. Her cell stones are plain bevelled boxes, and her blindfold reads as a lit visor.
-- The Abbot's cope is shot with holes (tear holes 0.4; the spec now says 0.1, the reliquary panes and candle budget are
-  changed too, all unbuilt: cloth_b -> hood -> hard -> rig -> game -> bakes from the scratch backups).
+- The Abbot was rebuilt from his draped robe (cope holes 0.1, panes, candles 0.4); the cope is still moth-eaten at
+  0.1 (the noise's patches are large) and his total is now 100k triangles (candles 13k).
 - Faces and hands read mannequin-smooth at close range on the humanoids; the body bake carries the high's broad shapes,
   not pores and tendons.
 - The Thornwarden reads as an ember-cracked lava stag more than a bark one: the plate cracks are regular and bright (1.5
   in game now), moss is sparse, the roots are ribbed bands. Its walk still slides 0.3 m/s (a hoof 7 cm out of reach at
   full stride) and its rear lifts the hind hooves 0.43 m (out of reach while rearing).
-- Godot captures of the Crown, the Warden and the Thornwarden in the night studio and the arena intros
-  (zz/boss_intro_shots) were queued behind the shared one-window capture queue.
+- No arena captures (zz/boss_intro_shots loads the whole Realm; the shared one-window queue ran 1-2 hours behind): the
+  bosses were judged in the night studio only. Clips were judged by the numbers above and studio stills, not by motion
+  capture at full rate.
+- The shared humanoid clip library (art/models/aaa/anim_humanoid.glb) is keyed from Blender's frame 1 too: its clips
+  start 1/30 s late and hold a frame at each loop seam (not in this round's area; the fix is the exporter's
+  export_anim_slide_to_zero or the slide ClipRig now does for the bosses).
