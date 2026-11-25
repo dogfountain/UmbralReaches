@@ -22,9 +22,7 @@ const STONE_SIZES := [Vector3(0.55, 0.34, 0.48), Vector3(0.9, 0.5, 0.75)]
 ## species groups: visibility range end (0 = none: the camera far plane, 82 m, ends them),
 ## shadows, keep-off path distance (m from the path edge), clearance from sites
 const STYLE := {
-	# (25 Nov, the 10x triangle order was sized at High, detail 2, range x1.12 (x1.0 since 26 Nov, the 144 fps order): grass 46 -> 41 and tall grass 62 -> 55
-	# reach at High what they did at Medium)
-	"grass": [41.0, false, 1.0, 0.6], "tallgrass": [55.0, false, 3.0, 0.8], "flowers": [44.0, false, 3.0, 0.6],
+	"grass": [46.0, false, 1.0, 0.6], "tallgrass": [62.0, false, 3.0, 0.8], "flowers": [44.0, false, 3.0, 0.6],
 	"heather": [60.0, false, 3.0, 0.6], "fern": [78.0, false, 3.0, 1.0], "shrub": [120.0, false, 3.5, 1.5],
 	"bramble": [100.0, false, 3.5, 2.0], "litter": [32.0, false, 3.0, 0.8], "moss": [34.0, false, 3.0, 0.8],
 	"mushroom": [26.0, false, 3.0, 0.8], "glowcap": [60.0, false, 3.0, 0.8], "reeds": [90.0, false, 3.0, 0.8],
@@ -60,8 +58,8 @@ const LOD_BAND := 8.0                  ## metres a Blender tree's LOD hands over
 ## and pulls its ranges in by a fifth; trees keep every instance, their leaf cards stop casting.
 # (26 Nov, the 144 fps order: High drew 100 % at x1.12 and was the pixel-bound level; 90 % at x1.0 trims the far fringe, the near ring is untouched
 # because the per-plant distance thinning (grass material thin_from / thin_keep) does the real work)
-const DETAIL_DENSITY := [0.6, 1.0, 0.9]
-const DETAIL_RANGE := [0.8, 1.0, 1.0]
+const DETAIL_DENSITY := [0.6, 1.0, 1.0]
+const DETAIL_RANGE := [0.8, 1.0, 1.12]
 const FIGHT_DENSITY := 0.6             ## boss fights: share of the undergrowth drawn
 const FIGHT_RANGE := 0.5               ## boss fights: undergrowth draw range scale
 
