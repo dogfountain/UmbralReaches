@@ -28,11 +28,13 @@ const MAX_SWING := 2.8                  ## rad: the most a panel is turned out f
 const COUPLE := 0.3                     ## how far each robe bone is drawn toward its two neighbours' turn (the cloth between two
                                         ## chains is one piece: chains swinging apart stretched the skin between them)
 const BEND := 0.35                      ## rad: the sharpest fold the springs' coupling allows at a joint down a robe chain
-const SPREAD := 0.4                     ## a panel lifted by a leg takes its neighbours along this far
+const SPREAD := 0.25                    ## a panel lifted by a leg takes its neighbours along this far (the skin between is one piece)
+const FOLD_LIM := 0.3                   ## rad: the sharpest fold the drape makes at a joint down a chain
 const KEEP_FRONT := 0.15                ## the share of the lift above a joint the cloth below keeps: the front drapes over the knee,
 const KEEP_BACK := 0.85                 ## the back swings out over a heel nearly as one panel
-const HEM_REACH := 0.12                 ## m below its hem where a back chain still covers a heel or toe kicked up behind
-const W_FULL := 0.12                    ## a chain carrying this share of the cloth at a leg point's angle must clear it fully
+const HEM_REACH := 0.06                 ## m below its hem where a back chain still covers a heel or toe kicked up behind
+const W_FULL := 0.4                     ## a chain carrying this share of the cloth at a leg point's angle must clear it fully, one
+const W_SOME := 0.15                    ## carrying less than this not at all (that cloth is its neighbours'; the GPU push does the rest)
 const OMEGA := 7.5                      ## rad/s: the lift falls back on this spring (heavy wool: about half a second)
 const ZETA := 0.85
 const SOFT := 0.04                      ## rad: the width of the soft maximum
@@ -52,6 +54,9 @@ var _back := PackedFloat32Array()        ## per chain: how much it faces behind 
 var _sw := PackedFloat32Array()          ## per segment: the lift applied (rad, beyond the springs' pose and the drape), its speed
 var _sv := PackedFloat32Array()
 var _tg := PackedFloat32Array()          ## scratch: per segment, the lift wanted this frame
+var _cf := PackedFloat32Array()          ## scratch: per segment, the springs' swing taken out while the body tumbles
+var _rneed := PackedFloat32Array()       ## per segment: what the cover would ask of the garment at rest (subtracted: the cut is neutral)
+var _rest_mode := false
 var _gq: Array[Quaternion] = []          ## scratch: per segment, its global turn as the springs left it
 var _lb := PackedInt32Array()            ## leg capsules: bone, both ends in its rest frame, radius
 var _la := PackedVector3Array()
@@ -251,8 +256,15 @@ func setup(sk: Skeleton3D) -> bool:
 	_sv.resize(n)
 	_sv.fill(0.0)
 	_tg.resize(n)
+	_cf.resize(n)
+	_cf.fill(0.0)
 	_gq.resize(n)
+	_rneed.resize(n)
+	_rneed.fill(0.0)
 	_geometry(sk)
+	_rest_mode = true                    # the rest pass: what the garment as cut would be asked (see _rneed)
+	_step(sk, 0.0)
+	_rest_mode = false
 	return true
 
 
@@ -393,12 +405,21 @@ func _inset_at(c: int, drop: float) -> float:
 
 
 func _process_modification_with_delta(delta: float) -> void:
-	var sk := get_skeleton()
+	_step(get_skeleton(), delta)
+
+
+## A bone's global pose as drawn, or at rest (the rest pass of setup: what the cover would ask of the garment as it was cut).
+func _gp(sk: Skeleton3D, b: int) -> Transform3D:
+	return sk.get_bone_global_rest(b) if _rest_mode else sk.get_bone_global_pose(b)
+
+
+func _step(sk: Skeleton3D, delta: float) -> void:
 	if sk == null or _seg.is_empty():
 		return
 	var dt := clampf(delta, 0.0, 1.0 / 30.0)
-	_couple(sk)
-	var hp := sk.get_bone_global_pose(_hips)
+	if not _rest_mode:
+		_couple(sk)
+	var hp := _gp(sk, _hips)
 	var hq := hp.basis.get_rotation_quaternion() * _hips_rest_q.inverse()
 	# a tumbling body (a roll, a hard fall): the springs fling the panels anywhere round the hips (they are simulated about them),
 	# and a panel thrown up off the legs left them bare; while the hips turn fast the panels are held round him as they hang
@@ -415,7 +436,7 @@ func _process_modification_with_delta(delta: float) -> void:
 	var down := -up
 	# the legs as drawn: points along each capsule, their radius, the angle round him they are at
 	for i in _lb.size():
-		var g := sk.get_bone_global_pose(_lb[i])
+		var g := _gp(sk, _lb[i])
 		var p := (g * _la[i]).lerp(g * _lz[i], _prad[i])
 		_pts[i] = p
 		var d := p - o
@@ -425,7 +446,7 @@ func _process_modification_with_delta(delta: float) -> void:
 	for c in nc:
 		var bones: PackedInt32Array = _seg[c]
 		var b0 := _base[c]
-		var j0 := sk.get_bone_global_pose(bones[0]).origin
+		var j0 := _gp(sk, bones[0]).origin
 		var radv := j0 - o
 		radv -= up * radv.dot(up)
 		if radv.length_squared() < 1e-6:
@@ -437,20 +458,23 @@ func _process_modification_with_delta(delta: float) -> void:
 		var ext := 0.0
 		for s in bones.size():
 			var i := b0 + s
-			var gq := sk.get_bone_global_pose(bones[s]).basis.get_rotation_quaternion()
+			var gq := _gp(sk, bones[s]).basis.get_rotation_quaternion()
 			_gq[i] = gq
 			var dv := gq * _ldir[i]
 			var dr := dv.dot(rad)
 			var dd := dv.dot(down)
 			var cur := atan2(dr, dd)
 			var l := _len[i] * sqrt(dr * dr + dd * dd)
-			var base := (1.0 - _calm) * cur + keep * ext       # (a tumbling body: the panels held round him as they hang)
+			# the segment keeps part of the turn above it, never folding sharper than FOLD_LIM against it (linear skin over a
+			# sharp fold stretched like an elbow's); a tumbling body: the springs' own swing faded out (_calm)
+			_cf[i] = -_calm * cur
+			var base := cur + _cf[i] + maxf(keep * ext, ext - FOLD_LIM)
 			var reach := l * maxf(cos(base), 0.15)
 			if s == bones.size() - 1:
 				reach += HEM_REACH * _back[c]
 			var need := -INF
 			for k in _pts.size():
-				var w := clampf(_wt[c * ANG + _pbin[k]] / W_FULL, 0.0, 1.0)
+				var w := smoothstep(W_SOME, W_FULL, _wt[c * ANG + _pbin[k]])
 				if w < 0.02:
 					continue
 				var v := _pts[k] - j0
@@ -468,6 +492,12 @@ func _process_modification_with_delta(delta: float) -> void:
 					continue
 				var tq := acos(clampf(-clear / rr, -1.0, 1.0)) - atan2(dy, vx)
 				need = maxf(need, (tq - base) * w)
+			# only what a move asks beyond the garment as it hangs at rest (where the cut already lies on the trousers, that is
+			# the cut, not a leg pushing): without this every panel stood out at rest and the skirt stretched round its hem
+			if _rest_mode:
+				_rneed[i] = maxf(need, 0.0)
+			elif need > -INF:
+				need -= _rneed[i]
 			var lift := 0.0
 			if need > -INF:
 				lift = minf(0.5 * (need + sqrt(need * need + SOFT * SOFT)), maxf(MAX_SWING - base, 0.0))     # (a panel the springs threw in under a leg may come back further)
@@ -476,6 +506,8 @@ func _process_modification_with_delta(delta: float) -> void:
 			hx += l * sin(t)
 			hy += l * cos(t)
 			ext = t - cur
+	if _rest_mode:
+		return
 	# 2. a lifted panel takes its neighbours along (the skin between them is not torn apart); 3. out at once, back with weight
 	for c in nc:
 		var bones: PackedInt32Array = _seg[c]
@@ -505,7 +537,7 @@ func _process_modification_with_delta(delta: float) -> void:
 		var b0 := _base[c]
 		var any := false
 		for s in bones.size():
-			if _sw[b0 + s] > 0.0005:
+			if _sw[b0 + s] > 0.0005 or absf(_cf[b0 + s]) > 0.0005:
 				any = true
 		if not any:
 			continue
@@ -520,7 +552,7 @@ func _process_modification_with_delta(delta: float) -> void:
 		var e := 0.0
 		for s in bones.size():
 			var i := b0 + s
-			e = keep * e + _sw[i]
+			e = maxf(keep * e, e - FOLD_LIM) + _sw[i] + _cf[i]
 			var nq := Quaternion(ax, e) * _gq[i]
 			sk.set_bone_pose_rotation(bones[s], (pq.inverse() * nq).normalized())
 			pq = nq

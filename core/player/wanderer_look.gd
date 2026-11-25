@@ -39,7 +39,7 @@ const CLOTH_SHADER := "res://core/player/wanderer_cloth.gdshader"
 ## The body the capsules are fitted to (core/anim/cloth_body.gd): skin, hair, trousers, boots, gloves (not the satchel, the belt
 ## gear, the staff or the lantern, which hang off him).
 const BODY_MESHES: Array[String] = ["G_BodyHead", "G_Hair", "G_Thigh", "G_Shin", "G_Boot", "G_Glove"]
-const PUSH_PADS := {"G_Coat": 0.014, "G_Tunic": 0.006, "G_Mantle": 0.012, "G_Hood": 0.012, "G_Tail": 0.01, "G_Sleeve": 0.008, "G_Bell": 0.008}
+const PUSH_PADS := {"G_Coat": 0.004, "G_Tunic": 0.002, "G_Mantle": 0.004, "G_Hood": 0.004, "G_Tail": 0.004, "G_Sleeve": 0.003, "G_Bell": 0.003}
 var _alb_cloth := Color.WHITE                 ## the cloth's and the gear's own albedo and roughness (the weather scales them)
 var _rough_cloth := 1.0
 var _spec_cloth := 0.5

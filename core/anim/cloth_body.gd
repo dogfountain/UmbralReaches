@@ -11,8 +11,9 @@ extends SkeletonModifier3D
 ## append to later) and the garments' names in "cloth_push_pads" (mesh name prefix -> thickness); see core/player/wanderer_look.gd.
 ## No allocations after setup. No class_name (project rule): const ClothBody := preload("res://core/anim/cloth_body.gd")
 
-const SOFT := 0.02                       ## m: the width of the smooth contact (no crease where a leg starts to press)
-const PCT := 0.95
+const SOFT := 0.012                      ## m: the width of the smooth contact (no crease where a leg starts to press)
+const PCT := 0.9
+const DEEP := 0.3                        ## a vertex nearer a capsule axis than this share of its radius is left to the bones (a push there tears the cloth across the limb)
 
 var _bone := PackedInt32Array()          ## per capsule: the bone that carries it, both ends in that bone's rest frame, the radius
 var _la := PackedVector3Array()
@@ -318,7 +319,7 @@ static func push(p: Vector3, pad: float, ca: PackedVector4Array, cb: PackedVecto
 			var c := a + ab * t
 			var d := p - c
 			var l := d.length()
-			if l >= r + k or l < 1e-5:
+			if l >= r + k or l < DEEP * (r - pad):
 				continue
 			var h := maxf(k - absf(l - r), 0.0) / k
 			p = c + d / l * (maxf(l, r) + h * h * k * 0.25)

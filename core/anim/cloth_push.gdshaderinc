@@ -28,7 +28,7 @@ void cloth_push(inout vec3 v, inout vec3 n, inout vec3 tg, inout vec3 bn) {
 			vec3 c = a + ab * t;
 			vec3 d = p - c;
 			float l = length(d);
-			if (l >= r + k) {
+			if (l >= r + k || l < 0.3 * cap_a[i].w) {     // deeper than 0.3 of the radius: left to the bones (a push there would tear the cloth across the limb; ClothBody.DEEP)
 				continue;
 			}
 			vec3 dir = l > 1e-5 ? d / l : n;

@@ -681,6 +681,7 @@ const ST_REG := ["shoulders", "hips", "thighs", "knees", "hem"]
 
 
 func _stretch_sample(g: Array[Transform3D] = []) -> void:
+	var g_rest := not g.is_empty()           # (the rest check: no push)
 	if g.is_empty():
 		g.resize(skel.get_bone_count())
 		for i in skel.get_bone_count():
@@ -707,6 +708,17 @@ func _stretch_sample(g: Array[Transform3D] = []) -> void:
 					p += (mt[bo[i * per + k]] * v[i]) * w
 					ws += w
 			out[i] = p / ws if ws > 0.0001 else v[i]
+		# as drawn: the garment pushed out of the body the way the GPU does (ClothBody.push), unless --stretch-bones
+		var body := skel.get_node_or_null(^"ClothBody")
+		if body != null and not g_rest and not OS.get_cmdline_user_args().has("--stretch-bones"):
+			var pads: Dictionary = skel.get_meta(&"cloth_push_pads", {})
+			var pad := -1.0
+			for k: String in pads:
+				if String(m[0]).begins_with(k):
+					pad = pads[k]
+			if pad >= 0.0:
+				for i in out.size():
+					out[i] = ClothBody.push(out[i], pad, body.cap_a, body.cap_b)
 		var edges: PackedInt32Array = m[7]
 		var rest: PackedFloat32Array = m[8]
 		var reg: PackedByteArray = m[9]
