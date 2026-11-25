@@ -81,6 +81,10 @@ vec3 vortex(vec3 d) {
     float facing = dot(d, c);
     vec2 p = vec2(dot(d, r), dot(d, u)) / max(facing, 0.08) / vortex_size;
     float rad = length(p);
+    if (rad >= 1.15) {
+        // out past the arms' edge (m = 0, rim = 0, core = 1): the same colour as the full path, without the log, atan and five noises
+        return col_deep * intensity * sky_dim;
+    }
     float ang = atan(p.y, p.x) + twist * log(rad + 0.04) - (sky_time * spin_speed + spin_phase) * TAU;
     vec2 q = vec2(cos(ang), sin(ang)) * rad;
     float clouds = fbm(q * arm_scale + 3.0);
@@ -185,32 +189,34 @@ void sky() {
         float cir_lit = 0.25 + 3.0 * pow(max(dot(EYEDIR, md), 0.0), 8.0);
         col += vec3(0.20, 0.27, 0.40) * cir * cir_lit * 0.045 * smoothstep(0.06, 0.35, EYEDIR.y) * HALF_RES_COLOR.a;
         float mu = max(dot(EYEDIR, md), 0.0);
-        vec3 right = normalize(cross(md, vec3(0.0, 1.0, 0.0)));
-        vec3 bitan = normalize(cross(right, md));
-        vec3 off = EYEDIR - md * dot(EYEDIR, md);
-        float hx = dot(off, right);
-        float hy = dot(off, bitan);
-        float disc = smoothstep(0.99907, 0.99915, mu);   // crisp: an edge about a pixel and a half (24 Nov; was a 1.5 degree blur)
-        // the phase: the lit part of a sphere seen from the front, the light coming round it by `moon_phase`
-        float ph = moon_phase * TAU;
-        vec2 pd = vec2(hx, hy) / 0.0424;
-        vec3 sph = vec3(pd, sqrt(max(1.0 - dot(pd, pd), 0.0)));
-        float lit_part = mix(0.06, 1.0, smoothstep(-0.05, 0.05, dot(sph, vec3(sin(ph), 0.0, -cos(ph)))));
-        float bright = 0.35 + 0.65 * (0.5 - 0.5 * cos(ph));
-        disc *= lit_part * (0.82 + 0.18 * noise(pd * 3.2 + 5.0)) * (0.7 + 0.3 * sph.z);   // a little mare and limb darkening
-        float corona = pow(mu, 350.0) * 0.8 + pow(mu, 38.0) * 0.17;   // a soft halo round a crisp disc
-        float streak = exp(-abs(hx) * 48.0) * exp(-abs(hy) * 5.5) * pow(mu, 10.0);
-        float cross = exp(-abs(hx) * 6.0) * exp(-abs(hy) * 48.0) * pow(mu, 10.0);
-        // The old four "ghosts" sat at normalize(mix(md, -md, t)) = md for t < 0.5 (three of them, weights
-        // 0.264 + 0.2 + 0.136) and -md (under the horizon, faded out) for the fourth: one Gaussian at the
-        // moon is the same image without a loop of normalize/exp per full-res sky pixel.
-        float dm = length(EYEDIR - md);
-        float ghosts = exp(-dm * dm * 720.0) * 0.6;
-        // the moon and its flare toned down about 30 % (Luke, 7 Nov: the moon read too bright), with its light
-        // and halved twice more (the moon's glow washed the sky pale and the land with it)
-        col += vec3(0.72, 0.82, 1.02) * moon_tint * (disc * 0.45 + corona * 0.075 * bright) * moon_glow;
-        col += vec3(0.52, 0.68, 1.05) * moon_tint * (streak * 0.05 + cross * 0.022) * bright * moon_glow;
-        col += vec3(0.42, 0.52, 0.92) * ghosts * 0.02 * bright * moon_glow;
+        if (mu > 0.5) {   // the moon's disc, halo, streaks and ghost fall to nothing (pow 10 at 0.5 is 0.001) away from it: the sky's other pixels skip them
+            vec3 right = normalize(cross(md, vec3(0.0, 1.0, 0.0)));
+            vec3 bitan = normalize(cross(right, md));
+            vec3 off = EYEDIR - md * dot(EYEDIR, md);
+            float hx = dot(off, right);
+            float hy = dot(off, bitan);
+            float disc = smoothstep(0.99907, 0.99915, mu);   // crisp: an edge about a pixel and a half (24 Nov; was a 1.5 degree blur)
+            // the phase: the lit part of a sphere seen from the front, the light coming round it by `moon_phase`
+            float ph = moon_phase * TAU;
+            vec2 pd = vec2(hx, hy) / 0.0424;
+            vec3 sph = vec3(pd, sqrt(max(1.0 - dot(pd, pd), 0.0)));
+            float lit_part = mix(0.06, 1.0, smoothstep(-0.05, 0.05, dot(sph, vec3(sin(ph), 0.0, -cos(ph)))));
+            float bright = 0.35 + 0.65 * (0.5 - 0.5 * cos(ph));
+            disc *= lit_part * (0.82 + 0.18 * noise(pd * 3.2 + 5.0)) * (0.7 + 0.3 * sph.z);   // a little mare and limb darkening
+            float corona = pow(mu, 350.0) * 0.8 + pow(mu, 38.0) * 0.17;   // a soft halo round a crisp disc
+            float streak = exp(-abs(hx) * 48.0) * exp(-abs(hy) * 5.5) * pow(mu, 10.0);
+            float cross = exp(-abs(hx) * 6.0) * exp(-abs(hy) * 48.0) * pow(mu, 10.0);
+            // The old four "ghosts" sat at normalize(mix(md, -md, t)) = md for t < 0.5 (three of them, weights
+            // 0.264 + 0.2 + 0.136) and -md (under the horizon, faded out) for the fourth: one Gaussian at the
+            // moon is the same image without a loop of normalize/exp per full-res sky pixel.
+            float dm = length(EYEDIR - md);
+            float ghosts = exp(-dm * dm * 720.0) * 0.6;
+            // the moon and its flare toned down about 30 % (Luke, 7 Nov: the moon read too bright), with its light
+            // and halved twice more (the moon's glow washed the sky pale and the land with it)
+            col += vec3(0.72, 0.82, 1.02) * moon_tint * (disc * 0.45 + corona * 0.075 * bright) * moon_glow;
+            col += vec3(0.52, 0.68, 1.05) * moon_tint * (streak * 0.05 + cross * 0.022) * bright * moon_glow;
+            col += vec3(0.42, 0.52, 0.92) * ghosts * 0.02 * bright * moon_glow;
+        }
         // the constellations: baked once into an equirect texture (a texture fetch per sky pixel, nothing computed)
         vec2 cuv = vec2(atan(EYEDIR.x, -EYEDIR.z) / TAU + 0.5, acos(clamp(EYEDIR.y, -1.0, 1.0)) / PI);
         col += texture(constellations, cuv).rgb * const_vis * HALF_RES_COLOR.a * smoothstep(0.03, 0.2, EYEDIR.y) * (1.0 - smoothstep(0.8, 0.97, EYEDIR.y));   // (the equirect map stretches toward the zenith: the opening's lens looking straight up saw its stars as soft smeared squares)
