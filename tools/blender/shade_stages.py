@@ -182,7 +182,7 @@ def build_cloth():
         t = (4.5 - z) / 3.45
         r = 0.47 + 0.95 * t ** 1.1
         rings.append((float(z), r, r * 0.86, 0.02 + 0.16 * t))
-    robe = _garment("SH_Robe", rings, 84, -math.pi, math.pi, True, pleats=16, pleat_amp=0.06, seed=1.0)
+    robe = _garment("SH_Robe", rings, 72, -math.pi, math.pi, True, pleats=16, pleat_amp=0.06, seed=1.0)
     _sim(robe, frames=70, mass=0.45, tension=14, bending=1.2)
     _tear(robe, tails=0, hem=1.2, holes=0.0, seed=2.0)
     rc = robe.modifiers.new("collide", "COLLISION")

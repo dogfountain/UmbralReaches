@@ -411,14 +411,30 @@ def arm_parts(J, s):
     across = d3.cross(pn).normalized()
     if across.y < 0:
         across = -across
-    pp = smooth_path([wr - d3 * 0.05, wr + d3 * 0.08, kn - d3 * 0.03, kn + d3 * 0.03], 11)
+    pp = smooth_path([wr - d3 * 0.05, wr + d3 * 0.08, kn - d3 * 0.03, kn + d3 * 0.03], 16)
     pr = []
-    for i in range(11):
-        t = i / 10
+    for i in range(16):
+        t = i / 15
         w = 0.07 + 0.075 * F_s(0.0, 0.6, t)
         th = 0.05 - 0.012 * t + 0.01 * math.exp(-((t - 0.3) / 0.2) ** 2)
         pr.append((th, w))
-    v, f, u, m = tube(pp, pr, 14, up_hint=pn, cap0=True, cap1=True)
+    v, f, u, m = tube(pp, pr, 18, up_hint=pn, cap0=True, cap1=True)
+    # a bony hand, not a slab: the metacarpals ridge the back toward each knuckle, the knuckles stand up as knobs, the palm
+    # is cupped between the heel and the finger pads
+    Lp = (kn - wr).length
+    ctr = wr + d3 * (Lp * 0.5)
+    for i, q in enumerate(v):
+        rel = q - ctr
+        along = (q - wr).dot(d3)
+        acr = rel.dot(across)
+        bk = rel.dot(-pn)
+        if bk > 0:
+            ridge = sum(math.exp(-((acr - k * 0.068) / 0.016) ** 2) for k in (-1.5, -0.5, 0.5, 1.5))
+            lift = 0.011 * ridge * F_s(0.04, 0.16, along) + 0.022 * ridge * math.exp(-((along - Lp) / 0.035) ** 2)
+            v[i] = q - pn * lift
+        else:
+            cup = math.exp(-((along - Lp * 0.5) / (Lp * 0.3)) ** 2) * math.exp(-(acr / 0.07) ** 2)
+            v[i] = q - pn * (0.012 * cup)
     out.append(("palm", v, f, u, lambda P: _chain_weights(P, [s + "Hand"], J, 0.05, start=(s + "LowerArm", 0.06))))
     # fingers: long, knobbed at each of four joints, a black claw grown out of the last
     for fname in FINGERS + ("Thumb",):
@@ -441,13 +457,13 @@ def arm_parts(J, s):
             t = a / arc[-1]
             r = base_r * (1.0 - 0.5 * t)
             for jj, ja in enumerate(joints_at[:-1]):
-                r += base_r * 0.28 * math.exp(-((a - ja) / 0.018) ** 2) * (1.0 - 0.15 * jj)
+                r += base_r * 0.45 * math.exp(-((a - ja) / 0.02) ** 2) * (1.0 - 0.15 * jj)      # knuckles stand out
             if a > joints_at[-2]:                       # the claw: tapers to a point
                 k = min(max((a - joints_at[-2]) / (joints_at[-1] - joints_at[-2]), 0.0), 1.0)
                 r = base_r * 0.5 * (1 - k) ** 1.1 + 0.0015
-            rr.append((r, r * 0.88))
+            rr.append((r, r * 0.8))
         tip = path[-1] + (path[-1] - path[-2]).normalized() * 0.02
-        v, f, u, m = tube(path, rr, 8, up_hint=pn, cap0=True, cap1=True, tip1=tip)
+        v, f, u, m = tube(path, rr, 10, up_hint=pn, cap0=True, cap1=True, tip1=tip)
         out.append((fname, v, f, u, (lambda bb: (lambda P: _chain_weights(P, bb, J, 0.02, start=(s + "Hand", 0.03))))(bones)))
     return out
 

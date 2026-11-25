@@ -112,8 +112,9 @@ delay is a tween on the Shade (freed with it); no signal is left connected.
 
 ## Numbers
 
-- Triangles: LOD0 39,732 (mantle 8.2k, robe 7.6k, mask 4.2k, each arm 3.3k, crown tines 2.9k, hood 2.6k, stole 2.4k, rivets
-  1.2k, the rest under 1k each); LOD1 21,466; LOD2 10,497. 132 bones (48 UmbralHumanoid profile bones, legs left out, + 10 claw Tips + 74 Cloth_), 23
+- Triangles: LOD0 40,268 (the mantle, robe, mask and arms the largest; the robe trimmed to 72 segments, the rivets
+  1.2k; 268 over the 40k aim: the hands' knuckle and metacarpal geometry, kept for the silhouette);
+  LOD1 21,732; LOD2 10,604. 132 bones (48 UmbralHumanoid profile bones, legs left out, + 10 claw Tips + 74 Cloth_), 23
   spring chains. Height 6.3 m from the crown's tip to the frayed hem tails; arm span (rest) 4.5 m.
 - Textures: 3 sets x 2048^2 (11 PNGs, art/models/aaa/shade/), VRAM-compressed on import (normal maps as normal maps).
 - GLB: about 6 MB (meshes x3 LODs, rig, 7 clips sampled at 30 fps; no textures inside).
