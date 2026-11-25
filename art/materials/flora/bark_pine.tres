@@ -1,0 +1,12 @@
+[gd_resource type="ShaderMaterial" load_steps=5 format=3]
+
+[ext_resource type="Shader" path="res://core/world/realm/flora/flora_bark.gdshader" id="0_sh"]
+[ext_resource type="Texture2D" path="res://art/textures/flora/bark_pine_albedo.png" id="1_t"]
+[ext_resource type="Texture2D" path="res://art/textures/flora/bark_pine_normal.png" id="2_t"]
+[ext_resource type="Texture2D" path="res://art/textures/flora/bark_pine_orm.png" id="3_t"]
+
+[resource]
+shader = ExtResource("0_sh")
+shader_parameter/albedo_tex = ExtResource("1_t")
+shader_parameter/normal_tex = ExtResource("2_t")
+shader_parameter/orm_tex = ExtResource("3_t")
