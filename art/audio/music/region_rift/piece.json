@@ -1,7 +1,7 @@
 {
  "id": "region_rift",
  "title": "The Ashen Rift",
- "key": "C",
+ "key": "D",
  "mode": "locrian",
  "bpm": 44,
  "beats_per_bar": 4,
@@ -13,16 +13,16 @@
  "stems": {
   "main": "region"
  },
- "notes": 164,
+ "notes": 152,
  "files": {
   "main": "main.ogg"
  },
  "master": {
-  "lufs_before": -8.3,
-  "gain_db": -22.7,
+  "lufs_before": -8.51,
+  "gain_db": -22.49,
   "lufs_after": -31.0,
   "max_reduction_db": -0.0,
-  "peak_db": -16.96
+  "peak_db": -16.97
  },
  "missing": []
 }

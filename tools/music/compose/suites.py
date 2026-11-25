@@ -73,8 +73,8 @@ SUITES = {
                  field="X...x...X...x...|X...x...X.X.X...", snare="....X.......X...|....X...o...X.xX", shout="a", sub_db=0.5)),
 }
 
-STEMS = [("bed_low", "bed", 0.0, True, 0.0), ("bed_mid", "bed", -1.5, True, 2.0), ("bed_high", "bed", -1.0, True, 5.0), ("tension", "tension", 0.0, False, 2.0),
-         ("combat_lo", "combat_lo", 0.0, False, 1.0), ("combat_hi", "combat_hi", 1.0, False, 6.0), ("aftermath", "aftermath", 0.0, False, 4.0),
+STEMS = [("bed_low", "bed", 0.0, True, 0.0), ("bed_mid", "bed", -1.5, True, 2.0), ("bed_high", "bed", -1.0, True, 5.0), ("tension", "tension", 5.0, False, 2.0),
+         ("combat_lo", "combat_lo", 0.0, False, 1.0), ("combat_hi", "combat_hi", 1.0, False, 6.0), ("aftermath", "aftermath", 3.0, False, 4.0),
          ("rest", "rest", 5.0, False, 0.0)]
 
 

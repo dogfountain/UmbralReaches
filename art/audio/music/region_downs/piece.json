@@ -1,7 +1,7 @@
 {
  "id": "region_downs",
  "title": "The Downs",
- "key": "E",
+ "key": "D",
  "mode": "aeolian",
  "bpm": 66,
  "beats_per_bar": 4,
@@ -13,16 +13,16 @@
  "stems": {
   "main": "region"
  },
- "notes": 173,
+ "notes": 171,
  "files": {
   "main": "main.ogg"
  },
  "master": {
-  "lufs_before": -11.94,
-  "gain_db": -19.06,
+  "lufs_before": -12.5,
+  "gain_db": -18.5,
   "lufs_after": -31.0,
   "max_reduction_db": -0.0,
-  "peak_db": -17.69
+  "peak_db": -17.37
  },
  "missing": []
 }

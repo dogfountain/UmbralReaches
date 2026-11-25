@@ -1,7 +1,7 @@
 {
  "id": "region_ossuary",
  "title": "The Ossuary",
- "key": "B",
+ "key": "D",
  "mode": "phrygian",
  "bpm": 50,
  "beats_per_bar": 4,
@@ -13,16 +13,16 @@
  "stems": {
   "main": "region"
  },
- "notes": 168,
+ "notes": 166,
  "files": {
   "main": "main.ogg"
  },
  "master": {
-  "lufs_before": -9.94,
-  "gain_db": -21.06,
+  "lufs_before": -10.08,
+  "gain_db": -20.92,
   "lufs_after": -31.0,
   "max_reduction_db": -0.0,
-  "peak_db": -15.33
+  "peak_db": -16.34
  },
  "missing": []
 }
