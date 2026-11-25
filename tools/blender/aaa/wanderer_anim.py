@@ -977,6 +977,9 @@ def clips():
         out.append((nm, (lambda n=nm, t=th: start_clip(n, t))))
         if th != 0.0:                                 # locked on: the same push without the turn, into the strafe
             out.append(("l" + nm, (lambda n="l" + nm, t=th: start_clip(n, t, True))))
+    # a reversal turns whichever way the facing goes round: start_b turns left, start_b_r right (the runtime picks by the
+    # yaw it sees; a mirror turned the wrong way swings both feet round the body)
+    out.append(("start_b_r", lambda: start_clip("start_b_r", -180.0)))
     for kind in ("walk", "jog", "run"):
         for ft in ("l", "r"):
             nm = "stop_%s_%s" % (kind, ft)
