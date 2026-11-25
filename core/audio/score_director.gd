@@ -280,7 +280,8 @@ func _drive_suite(dt: float, bed: float) -> void:
 	var m_high := 1.0 + 0.1 * h_dusk - 0.35 * h_late + 0.45 * h_dawn
 	_suites.drive(SUITE_OF_ACT[act], {
 		"bed_low": maxf(k_bed * m_low, rest_k * REST_LOW), "bed_mid": maxf(k_bed * 0.9 * m_mid, rest_k * REST_MID), "bed_high": k_bed * m_high * (1.0 - rest * 0.6),
-		"tension": tension * qk, "combat_lo": combat * qk, "combat_hi": hot * combat * qk, "aftermath": aftermath * qk, "rest": rest_k})
+		"tension": tension * qk, "combat_lo": combat * qk, "combat_hi": hot * combat * qk, "aftermath": aftermath * qk, "rest": rest_k},
+		String(_suites.voice_id).begins_with("interior_") and (combat > 0.05 or tension > 0.3))      # a fight in a room: the act's suite at once, not on the room's bar line
 	composed = true
 	if (region_on or _use_suite) and _motif.playing:
 		_motif.stop()

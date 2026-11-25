@@ -70,7 +70,7 @@ static func _boss_base(id: String, ctx: Dictionary, shots: Array, extra := {}) -
 		"life": ["boss"],
 		"lights": {"rise": {"at": B(Vector3(0.0, 0.78, 0.5)), "color": Color(1.0, 0.8, 0.58), "range": clampf(h * 3.4, 12.0, 26.0)}},
 		"shots": shots,
-		"cues": _rise(len_s) + [{"t": 2.8, "do": "emit", "name": "boss_roar"}],
+		"cues": _rise(len_s) + [{"t": 2.8, "do": "emit", "name": "boss_roar"}, {"t": 0.0, "do": "music", "kind": "dread", "secs": len_s}],
 	}
 	t.merge(extra, true)
 	return t

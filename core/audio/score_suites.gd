@@ -32,6 +32,7 @@ var _region_goal := 0.0
 var _region_gap := 25.0                 ## seconds of silence before the next regional piece may begin
 var _was_region := false
 var _t := 0.0
+var _urgent := false                    ## drive(..., urgent): hand over now, fast (see drive)
 
 
 func _ready() -> void:
@@ -58,8 +59,11 @@ func ready_for(id: String) -> bool:
 
 
 ## Every frame: which suite is wanted and how loud each of its stems is (linear 0..1).
-func drive(id: String, levels: Dictionary) -> void:
+## `urgent`: a fight (or a hostile close by) wants the suite NOW: the one sounding fades out in about 0.7 s and the wanted one starts at once
+## (its stems all start together, so combat_lo enters on the new suite's first beat) instead of waiting for the next bar line.
+func drive(id: String, levels: Dictionary, urgent := false) -> void:
 	want = id
+	_urgent = urgent
 	_levels = levels
 	var loud := false
 	for k: Variant in levels.values():
@@ -110,7 +114,11 @@ func _process(dt: float) -> void:
 		_start(want)
 	elif String((cur as Dictionary)["id"]) != want:
 		# a different suite: wait for the next bar line of the one sounding, then start the new one on it
-		if _switch_at <= 0.0:
+		if _urgent:
+			_switch_at = 0.0
+			(cur as Dictionary)["goal"] = 0.0
+			_start(want)
+		elif _switch_at <= 0.0:
 			_switch_at = _t + _to_bar(cur as Dictionary)
 		elif _t >= _switch_at:
 			_switch_at = 0.0
@@ -164,7 +172,7 @@ func _start(id: String) -> void:
 func _update(dt: float) -> void:
 	for i in range(_voices.size() - 1, -1, -1):
 		var v: Dictionary = _voices[i]
-		v["k"] = move_toward(float(v["k"]), float(v["goal"]), dt / maxf(MusicBank.bar_sec(String(v["id"])), 1.0))      # a bar to cross over
+		v["k"] = move_toward(float(v["k"]), float(v["goal"]), dt / (0.7 if _urgent else maxf(MusicBank.bar_sec(String(v["id"])), 1.0)))      # a bar to cross over (0.7 s when urgent)
 		var dbs: Dictionary = v["db"]
 		for stem: String in (v["players"] as Dictionary):
 			var p: AudioStreamPlayer = v["players"][stem]

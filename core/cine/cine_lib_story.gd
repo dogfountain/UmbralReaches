@@ -100,7 +100,7 @@ static func _ending_sky(_ctx: Dictionary) -> Dictionary:
 			CineLib.shot(2.6, CineLib.P("player", Vector3(0.0, 9.2, -5.0), "door"), CineLib.P("sky", Vector3(0.0, 0.0, 0.0)), 66.0,
 				{"pos_to": CineLib.P("player", Vector3(0.45, 1.9, 1.6), "door"), "look_to": CineLib.P("player", Vector3(0.0, 1.55, 0.0)), "fov_to": 38.0, "ease": "inout"}),
 		],
-		"cues": [{"t": 0.3, "do": "silence", "secs": 9.0}, {"t": 5.6, "do": "bell", "must": true}],
+		"cues": [{"t": 0.3, "do": "silence", "secs": 9.0}, {"t": 5.6, "do": "bell", "must": true}, {"t": 9.6, "do": "music", "kind": "grief", "secs": 5.0}],
 		"subs": subs,
 	}
 

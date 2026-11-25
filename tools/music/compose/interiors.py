@@ -86,13 +86,13 @@ def _crypt(q):
             cl.add(q.beat(bar), n * q.bpb, m, 38, "sus+swell")
     from compose.cine import chant
     chant(q, "bed_mid", 6, L.get("interior_crypt", "c"), vel=40, oct_=-2, name="murmur", scale=1.7, gain=1.0, send=0.9)
-    kn = _tr(q, "bones", "tom_hi", "bed_high", art="hit", gain_db=-2.0, sends={"hall": 0.7, "chapel": 0.4}, humanize={"ms": 60.0, "vel": 8})
+    kn = _tr(q, "bones", "tom_hi", "bed_high", art="hit", gain_db=12.0, sends={"hall": 0.7, "chapel": 0.4}, humanize={"ms": 60.0, "vel": 8})
     for bar, beat in ((3, 1.5), (5, 3.0), (7, 0.5), (8, 2.0), (11, 1.0), (13, 3.5), (14, 2.0)):
-        kn.add(q.beat(bar, beat), 2.0, 64 + (bar % 3) * 2, 40 + (bar % 4) * 4, "hit")
-    gl = _tr(q, "cold_glass", "wine_glass", "bed_high", legato=True, gain_db=-4.0, sends={"hall": 0.95}, attack=1.2)
+        kn.add(q.beat(bar, beat), 2.0, 64 + (bar % 3) * 2, 62 + (bar % 4) * 4, "hit")
+    gl = _tr(q, "cold_glass", "wine_glass", "bed_high", legato=True, gain_db=8.0, sends={"hall": 0.95}, attack=1.2)
     gl.add(q.beat(4, 0), 12.0, N(q, 1, 5), 28)
     gl.add(q.beat(4, 0), 12.0, N(q, 0, 5), 26)
-    bl = _tr(q, "one_bell", "tubular_bells", "bed_high", art="hit", gain_db=-4.0, sends={"hall": 0.95, "chapel": 0.5})
+    bl = _tr(q, "one_bell", "tubular_bells", "bed_high", art="hit", gain_db=8.0, sends={"hall": 0.95, "chapel": 0.5})
     bl.add(q.beat(9, 0), 10.0, N(q, 0, 3), 50, "hit")
 
 
