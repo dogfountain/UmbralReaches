@@ -45,6 +45,8 @@ varying float vhue;
 varying float vsheen;
 varying float vocc;
 varying float v_lodd;
+varying float vcamd;               // distance to the camera and the glow's pulse, per vertex (were per pixel)
+varying float vpulse;
 varying vec3 vmul;                 // hue lean and gust sheen as one colour multiplier, per vertex (was per pixel of every card)
 varying vec4 cv_a;
 varying vec4 cv_b;
@@ -67,6 +69,8 @@ void vertex() {
 	}
 	wpos = VERTEX;
 	v_lodd = flora_lod_dist(org);
+	vcamd = 0.0;
+	vpulse = 1.0;
 	vhue = 0.0;
 	vsheen = 0.0;
 	vocc = 1.0;
@@ -89,6 +93,8 @@ void vertex() {
 		wpos = VERTEX;
 	}
 	vmul = mix(vec3(1.0), vhue > 0.0 ? vec3(1.1, 1.04, 0.8) : vec3(0.86, 1.0, 1.12), abs(vhue) * hue_var * 2.0) * (1.0 + wind_sheen * vsheen);
+	vcamd = distance(wpos, CAMERA_POSITION_WORLD);
+	vpulse = 0.85 + 0.15 * sin(TIME * 1.3 + wpos.x * 2.1 + wpos.z * 1.7);
 	Cover c = cover_at(wpos);
 	cv_a = c.a;
 	cv_b = c.b;
@@ -116,7 +122,7 @@ void fragment() {
 	vec3 tr = texture(trans_tex, UV).rgb;
 	vec3 c = t.rgb * tint * COLOR.rgb * vmul;
 	vec3 glow = t.rgb / max(max(t.r, max(t.g, t.b)), 0.02);
-	vec3 emis = glow * tr.b * glow_k * (0.85 + 0.15 * sin(TIME * 1.3 + wpos.x * 2.1 + wpos.z * 1.7));
+	vec3 emis = glow * tr.b * glow_k * vpulse;
 	float rough = roughness;
 	float alpha_k = 1.0;
 	float covered = 0.0;
@@ -136,7 +142,7 @@ void fragment() {
 	}
 	ALPHA = a0 * alpha_k;
 	ALPHA_SCISSOR_THRESHOLD = alpha_cut;
-	float cam_d = distance(wpos, CAMERA_POSITION_WORLD);
+	float cam_d = vcamd;
 	float ign = fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))));
 	if (!impostor) {
 		float nf = wpos.y > CAMERA_POSITION_WORLD.y + 1.5 ? near_fade * 2.5 : near_fade;
@@ -153,8 +159,11 @@ void fragment() {
 	AO_LIGHT_AFFECT = 0.6;
 	ROUGHNESS = rough;
 	SPECULAR = spec;
-	NORMAL_MAP = texture(normal_tex, UV).rgb;
-	NORMAL_MAP_DEPTH = normal_scale * (1.0 - 0.7 * covered);
+	// (26 Nov, the 144 fps order: the leaf normals are invisible at night past the first LOD and on the impostor: no fetch there)
+	if (!impostor && lod_band.y <= 0.0) {
+		NORMAL_MAP = texture(normal_tex, UV).rgb;
+		NORMAL_MAP_DEPTH = normal_scale * (1.0 - 0.7 * covered);
+	}
 	float lum = dot(c, vec3(0.2126, 0.7152, 0.0722));
 	// (snow and scorch on a leaf stop the light through it)
 	BACKLIGHT = backlight * tr.r * occ * mix(c, vec3(lum) * vec3(1.05, 1.0, 0.8), 0.35) * transmit_tint * (1.0 - 0.85 * covered);
