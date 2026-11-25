@@ -30,6 +30,9 @@ GLOW_PARTS = {"Light": ((0.3, 0.85, 0.16), 1.6)}
 ROBE = ("robe", ((0.06, 0.066, 0.056), (0.12, 0.13, 0.105)))
 MATERIALS = {"Robe": ROBE, "Tunic": ROBE, "Hood": ROBE, "Mantle": ("robe", ((0.05, 0.055, 0.047), (0.1, 0.108, 0.088))),
              "Belt": "rope", "Charms": "bone", "Staff": "bone", "Cage": "iron", "Claws": "claw"}
+# photoscanned detail over the previews (scan_mats.py): part -> (ambientCG set, tiles per metre, bump[, colour mix])
+SCAN = {"High": ("Leather008", 14.0, 0.3, 0.25), "Robe": ("Fabric085", 5.0, 0.7), "Tunic": ("Fabric085", 5.0, 0.7),
+        "Hood": ("Fabric085", 5.0, 0.6), "Mantle": ("Fabric083", 5.0, 0.7), "Belt": ("Rope001", 10.0, 0.6), "Cage": ("Metal041A", 8.0, 0.5)}
 RATIOS = {"Body": 0.3, "Robe": 0.13, "Tunic": 0.14, "Hood": 0.11, "Mantle": 0.14, "Belt": 0.2, "Charms": 0.6,
           "Staff": 1.0, "Cage": 1.0, "Claws": 0.5, "Eyes": 0.45, "Light": 1.0}
 
@@ -90,7 +93,7 @@ def gear_binders(K, P):
 
 def rig_extra(K, P):
     """Prop_staff (its head at the light: chanter.gd's tip and weak point) on the right hand; the staff, cage and light ride it."""
-    K.skirt_weights(P + "_Robe", P, hips_keep=0.25, side_w=0.08)   # one cloth on the hips and both legs, the legs leading
+    K.skirt_weights(P + "_Robe", P, hips_keep=0.15, side_w=0.045)   # one cloth on the hips and both legs, the legs leading
     K.fist(P, R.grip(P))
     tip = _tip(P) - _staff_axis() * 0.085
     K.add_prop_bone("Prop_staff", "RightHand", tip, tip + _staff_axis() * 0.08)
