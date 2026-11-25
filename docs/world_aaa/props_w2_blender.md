@@ -32,6 +32,13 @@ was wired in. The code builders they replace are deleted.
   - `w2_models.gd`: `place()` instances a glb, dresses it, hands `_LOD1/_LOD2` over by distance, puts its `-colonly` bodies
     on WORLD (backface-solid) and rebuilds them unscaled when the model is scaled (the scale pilot); `parts()` gives the dressed
     meshes for MultiMeshes and per-part nodes (lanterns, chest lids); `set_lit()`.
+- Photoscanned surfaces (25 Nov): CC0 sets from ambientCG (downloaded by the lead under Luke's approval; read as bake
+  sources only, never committed) become the wave's tiling sets through `tools/blender/props_w2/w2_sets.py`: timber
+  (Planks037A), daub (Plaster001), slate (Rock064), ashlar (PavingStones138), hewn (Rock063), stone (Rock058), iron
+  (Metal055A), cloth (Fabric083); 1K, value matched to the r37 set each replaces and tinted to the palette, written as
+  `art/textures/props_w2/w2set_<set>_*`. `w2_models.gd` and the Blender previews use them where they exist (the r37 sets
+  otherwise), so every house, the ship, the span and the lanterns took them without a re-export; the chests were rebaked
+  from them.
 - The four shaders are drawn behind the loading cover (`core/world/stream_warm.gd` SHADERS); everything placed at Realm build
   is drawn by the pipeline sweep there too.
 
