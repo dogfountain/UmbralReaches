@@ -115,46 +115,57 @@ static func build(root: Node) -> void:
 			info.cached = true
 			_install(root, nms, t0, key, false)
 			return
-	var done := [false]
-	# Baked on a WorkerThreadPool task this module owns (not the server's own async bake), so a quit
-	# or scene change mid-bake can wait for it: the engine crashed tearing down under a live bake.
-	_task = WorkerThreadPool.add_task(func() -> void:
-		for one: NavigationMesh in nms:
+	# Baked on WorkerThreadPool tasks this module owns (not the server's own async bake), so a quit or scene change
+	# mid-bake can wait for them: the engine crashed tearing down under a live bake. The tiles are independent (each
+	# its own NavigationMesh over the one read-only source), so BAKE_WORKERS tasks take every BAKE_WORKERS-th tile
+	# instead of one task baking them in turn (Luke, 25 Nov: the load took too long; five tiles in turn were ~12 s).
+	var tile_done: Array = []
+	tile_done.resize(nms.size())
+	tile_done.fill(false)
+	_tasks.clear()
+	var job := func(w: int) -> void:
+		var i := w
+		while i < nms.size():
 			if _stop:
 				return                              # asked to end: after the tile it was on, never marked done
-			NavigationServer3D.bake_from_source_geometry_data(one, source)
-		done[0] = true, false, "RealmNav bake")
+			NavigationServer3D.bake_from_source_geometry_data(nms[i], source)
+			tile_done[i] = true
+			i += BAKE_WORKERS
+	for w in mini(BAKE_WORKERS, nms.size()):
+		_tasks.append(WorkerThreadPool.add_task(job.bind(w), false, "RealmNav bake %d" % w))
 	root.tree_exiting.connect(_finish_task, CONNECT_ONE_SHOT)
 	var tree := root.get_tree()
-	while not done[0] and Time.get_ticks_msec() - t0 < WAIT_MS:
+	while not tile_done.all(func(b: Variant) -> bool: return b) and Time.get_ticks_msec() - t0 < WAIT_MS:
 		await Phys.frame(tree)                       # (the install's stitch rays run in the physics window)
 		if not is_instance_valid(root) or not root.is_inside_tree():
 			return                                   # the night was freed meanwhile (_finish_task has ended the bake)
-	if done[0]:
+	if tile_done.all(func(b: Variant) -> bool: return b):
 		_finish_task()
 		_install(root, nms, t0, key, true)
 	else:
 		print("REALM_NAV bake still running after %d ms: enemies keep flat steering until it lands" % WAIT_MS)
-		_land_late(root, nms, done, t0, key)
+		_land_late(root, nms, tile_done, t0, key)
 
 
-static var _task := -1
+const BAKE_WORKERS := 3                     ## tiles baked at once (each bake holds a few hundred MB of voxels: not all five together)
+static var _tasks: Array[int] = []
 static var _stop := false                    ## set by _finish_task before it waits: the bake ends after its current tile
 
 
 ## Block until a running bake is done (the night is being freed, or the game is quitting).
 static func _finish_task() -> void:
-	if _task >= 0:
+	if not _tasks.is_empty():
 		_stop = true
-		WorkerThreadPool.wait_for_task_completion(_task)
+		for t: int in _tasks:
+			WorkerThreadPool.wait_for_task_completion(t)
 		_stop = false
-		_task = -1
+		_tasks.clear()
 
 
 ## A late bake: poll on the tree's timer until it lands, then install it (build() does not wait).
-static func _land_late(root: Node, nms: Array[NavigationMesh], done: Array, t0: int, key: String) -> void:
+static func _land_late(root: Node, nms: Array[NavigationMesh], tile_done: Array, t0: int, key: String) -> void:
 	var tree := root.get_tree()
-	while not done[0]:
+	while not tile_done.all(func(b: Variant) -> bool: return b):
 		await tree.create_timer(0.5, true, false, true).timeout       # (runs while paused too, so the loop can end)
 		if not is_instance_valid(root) or not root.is_inside_tree():
 			return
@@ -163,6 +174,8 @@ static func _land_late(root: Node, nms: Array[NavigationMesh], done: Array, t0: 
 
 
 static func _fill(nm: NavigationMesh, d: Dictionary) -> bool:
+	if d.get("empty", false):
+		return true                                  # a tile with no walkable ground (stored as such, not re-baked every load)
 	var v: Variant = d.get("v")
 	var p: Variant = d.get("p")
 	if not (v is PackedVector3Array and p is Array) or (v as PackedVector3Array).is_empty():
@@ -175,15 +188,24 @@ static func _fill(nm: NavigationMesh, d: Dictionary) -> bool:
 
 
 static func _install(root: Node, nms: Array[NavigationMesh], t0: int, key: String, save: bool) -> void:
-	var empty := false
-	for one: NavigationMesh in nms:
-		empty = empty or one.get_polygon_count() == 0
-	if not is_instance_valid(root) or not root.is_inside_tree() or empty:
+	if not is_instance_valid(root) or not root.is_inside_tree():
+		return
+	var empties: Array[int] = []
+	for i in nms.size():
+		if nms[i].get_polygon_count() == 0:
+			empties.append(i)
+	print("LOADING_PHASE nav_tiles_empty %s of %d" % [empties, nms.size()])
+	if empties.size() == nms.size():
 		push_warning("RealmNav: nothing baked")
 		return
 	if save:
+		# every tile is stored, an empty one as such: a night whose tile has nothing to walk on used to refuse the whole
+		# mesh and bake again (~12 s) on every load
 		var packed: Array = []
 		for one: NavigationMesh in nms:
+			if one.get_polygon_count() == 0:
+				packed.append({"empty": true})
+				continue
 			var polys: Array = []
 			for i in one.get_polygon_count():
 				polys.append(one.get_polygon(i))
@@ -195,6 +217,8 @@ static func _install(root: Node, nms: Array[NavigationMesh], t0: int, key: Strin
 	var probes := PackedVector3Array()
 	var region: NavigationRegion3D
 	for i in nms.size():
+		if i in empties:
+			continue
 		region = NavigationRegion3D.new()
 		region.name = "NavRegion" if i == 0 else "NavRegion%d" % i
 		region.navigation_mesh = nms[i]
