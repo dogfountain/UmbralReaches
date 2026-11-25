@@ -816,11 +816,7 @@ func _tick_encounter_layout() -> void:
 	_enc_t -= get_process_delta_time()
 	if _enc_t <= 0.0 and not is_instance_valid(_enc_hud):
 		_enc_t = 1.0
-		for c in get_tree().root.find_children("*", "CanvasLayer", true, false):
-			var s: Script = c.get_script()
-			if s and String(s.resource_path).ends_with("encounter_hud.gd"):
-				_enc_hud = c as EncHud
-				break
+		_enc_hud = get_tree().get_first_node_in_group(&"encounter_hud") as EncHud      # (a walk of every node in the tree, once a second, while the director was absent)
 	if not is_instance_valid(_enc_hud):
 		return
 	# the tide line and the nightmare line move to our plate only while the frames are on
