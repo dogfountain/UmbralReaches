@@ -80,6 +80,8 @@ func setup(model: Node) -> bool:
 	gear = by_name.get("WA_Gear")
 	glass = by_name.get("WA_Glass")
 	orb = by_name.get("WA_Orb")
+	_rune_sent = -1.0                    # (new materials: the next tick writes them all)
+	_orb_sent = -1.0
 	if cloth != null:
 		_e_cloth = cloth.emission_energy_multiplier
 		_alb_cloth = cloth.albedo_color
@@ -158,16 +160,23 @@ func _push_material(model: Node) -> void:
 ## lantern_glow (1 = the resting flicker), rune_boost (0..1, casting wakes the runes), orb_boost (0..~1).
 func tick(lantern_glow: float, rune_boost: float, orb_boost: float) -> void:
 	var rune := 1.0 + rune_boost * 2.5
-	if cloth != null:
-		cloth.emission_energy_multiplier = _e_cloth * rune
-		if cloth_sm != null:
-			cloth_sm.set_shader_parameter(&"emission_energy", _e_cloth * rune)
-	if gear != null:
-		gear.emission_energy_multiplier = _e_gear * rune
+	if rune != _rune_sent:                      # (the cloth and gear glow changes only while a cast wakes the runes: not four material writes a tick at rest)
+		_rune_sent = rune
+		if cloth != null:
+			cloth.emission_energy_multiplier = _e_cloth * rune
+			if cloth_sm != null:
+				cloth_sm.set_shader_parameter(&"emission_energy", _e_cloth * rune)
+		if gear != null:
+			gear.emission_energy_multiplier = _e_gear * rune
 	if glass != null:
 		glass.emission_energy_multiplier = _e_glass * lantern_glow
-	if orb != null:
+	if orb != null and orb_boost != _orb_sent:
+		_orb_sent = orb_boost
 		orb.emission_energy_multiplier = _e_orb * (0.9 + orb_boost) / 0.9
+
+
+var _rune_sent := -1.0
+var _orb_sent := -1.0
 
 
 ## The weather on his clothes (WandererMotion's soak and snow, 0..1, eased there): soaked wool goes darker and takes a wet

@@ -67,6 +67,7 @@ static func _rec_of(e: Node) -> Dictionary:
 		recs[id] = {"e": e, "base": base, "burn": 0.0, "burn_dmg": BURN_DMG, "burn_tick": TICK, "burn_n": 0,
 			"chill": 0.0, "stacks": 0, "frozen": 0.0, "fx_burn": null, "fx_chill": null, "ice": null,
 			"slow": 0.0, "slow_f": 1.0, "mist": 0.0}
+		m.set_physics_process(true)
 	return recs[id]
 
 
@@ -248,6 +249,7 @@ static func _ensure_ice() -> void:
 
 func _ready() -> void:
 	process_physics_priority = 10
+	set_physics_process(false)                 # on while a foe is afflicted (_rec_of), off again when the last is dropped
 
 
 func _exit_tree() -> void:
@@ -257,6 +259,7 @@ func _exit_tree() -> void:
 
 func _physics_process(delta: float) -> void:
 	if _rec.is_empty():
+		set_physics_process(false)
 		return
 	_step += delta
 	if _step < 0.1:

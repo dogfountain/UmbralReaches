@@ -19,6 +19,7 @@ extends Node
 ##              rest is paid in Breath; run dry and the guard breaks.
 ## A strike that lands holds the whole world still for a few frames (Player.hitstop).
 
+const FoeIndex := preload("res://core/enemy/foe_index.gd")
 const CastFx := preload("res://core/vfx/cast_fx.gd")
 const Combo := preload("res://core/skills/combo.gd")
 const StaffSfx := preload("res://core/vfx/staff_sfx.gd")
@@ -151,7 +152,7 @@ func _find_close(reach: float) -> Node3D:
 	var fwd := _view_flat()
 	var best: Node3D = null
 	var best_s := INF
-	for node in get_tree().get_nodes_in_group(Groups.ENEMY):
+	for node in FoeIndex.around(get_tree(), at, reach + 1.4):      # (the processing foes and the resting ones near: reach plus the widest girth; the group's own order)
 		var e := node as Enemy
 		if e == null or not e.is_alive():
 			continue
@@ -197,6 +198,11 @@ func _clear(a: Vector3, b: Vector3) -> bool:
 
 # --- input -----------------------------------------------------------------------------------
 
+var _rig_sent := 0
+var _guard_sent := -1.0
+var _wind_sent := -1.0
+
+
 func _physics_process(delta: float) -> void:
 	if player == null:
 		return
@@ -216,8 +222,14 @@ func _physics_process(delta: float) -> void:
 	_tick_guard(delta)
 	var rig: Variant = player.get("_visual")
 	if rig is Object:
-		(rig as Object).set("guard", _guard_k)
-		(rig as Object).set("wind", _heavy_c if _drawing else 0.0)
+		# the rig's two plain fields, written when they change (or the rig is a new one), not by name every tick
+		var wind := _heavy_c if _drawing else 0.0
+		if _rig_sent != (rig as Object).get_instance_id() or _guard_sent != _guard_k or _wind_sent != wind:
+			_rig_sent = (rig as Object).get_instance_id()
+			_guard_sent = _guard_k
+			_wind_sent = wind
+			(rig as Object).set("guard", _guard_k)
+			(rig as Object).set("wind", wind)
 
 
 func _input_ok() -> bool:
