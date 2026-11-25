@@ -368,8 +368,11 @@ def stage_hard(ctx):
                + Vector((0, 0, 1)) * 0.017 * math.cos(2 * math.pi * k / 12) for k in range(13)]
         B.tube(ac, pts, [0.0035] * 13, segs=6, cap=False)
     base = Vector((0, 0, -L_chain - 0.03))
-    for k, (o, sz) in enumerate(((Vector((0, 0, -0.1)), Vector((0.11, 0.09, 0.075))), (Vector((0.02, 0.01, -0.22)), Vector((0.13, 0.11, 0.08))),
-                                 (Vector((-0.01, -0.01, -0.33)), Vector((0.1, 0.09, 0.06))))):
+    # (25 Nov: _stone's size is the full edge, not the half: the stones were 10 cm pebbles inside bands 27 cm across, and
+    # the anchor read as a coiled spring) three stones the bands bite into, each wider than its band
+    stones = ((Vector((0, 0, -0.1)), Vector((0.3, 0.26, 0.16))), (Vector((0.02, 0.01, -0.22)), Vector((0.34, 0.29, 0.15))),
+              (Vector((-0.01, -0.01, -0.33)), Vector((0.28, 0.24, 0.12))))
+    for k, (o, sz) in enumerate(stones):
         _stone(an, base + o, sz, Matrix.Rotation(0.3 * k, 3, "Z"), rng)
     anc = B.obj(P + "_Anchor0", an, smooth=False)
     bv = anc.modifiers.new("bv", "BEVEL")
@@ -380,9 +383,14 @@ def stage_hard(ctx):
     B.chip(anc, 0.008, 14.0, seed=7.0)
     B.wear_mat(anc, M["stone"])
     ab = bmesh.new()
-    for z in (-0.06, -0.19, -0.31):
-        pts = [base + Vector((0.135 * math.cos(a), 0.115 * math.sin(a), z)) for a in np.linspace(0, 2 * math.pi, 25)]
-        B.tube(ab, pts, [0.009] * 25, segs=6, prof=lambda k, n: 0.5 if k % 3 == 0 else 1.0)
+    for k, (o, sz) in enumerate(stones):       # a band round each stone's girth, squared to its faces (a superellipse)
+        R = Matrix.Rotation(0.3 * k, 3, "Z")
+        hx, hy = sz.x * 0.5 + 0.02, sz.y * 0.5 + 0.02         # clear of the rough-hewn faces (their corners jitter 2 cm)
+        pts = []
+        for a in np.linspace(0, 2 * math.pi, 33):
+            c, s_ = math.cos(a), math.sin(a)
+            pts.append(base + o + R @ Vector((hx * math.copysign(abs(c) ** (2 / 6), c), hy * math.copysign(abs(s_) ** (2 / 6), s_), 0.0)))
+        B.tube(ab, pts, [0.011] * 33, segs=6, prof=lambda k, n: 0.5 if k % 3 == 0 else 1.0)
     B.tube(ab, [base + Vector((0, 0, 0.0)), base + Vector((0, 0, -0.07))], [0.012, 0.012], segs=8)
     bands = B.obj(P + "_AnchorIron", ab)
     B.wear_mat(bands, M["iron"])
