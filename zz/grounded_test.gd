@@ -115,7 +115,7 @@ func _oak(space: PhysicsDirectSpaceState3D) -> void:
 		var g := _ground(space, w.x, w.z)
 		if is_nan(g) or w.y - g > OAK_ROOT_BAND:
 			continue
-		var off := Vector2(w.x + 70.0, w.z - 206.0)
+		var off := Vector2(w.x - RealmLayout.OAK_C.x, w.z - RealmLayout.OAK_C.y)
 		if off.length() < OAK_HOLLOW_R:
 			continue                          # inside the trunk: the stair's first steps stand over the floor
 		var ck := Vector2i(int(off.length() / 2.0), floori(atan2(off.x, off.y) / TAU * 24.0))
