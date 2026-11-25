@@ -1,0 +1,107 @@
+extends RefCounted
+## The AAA wanderer's materials in game (art/models/aaa/wanderer.glb): the tiled weave detail on the cloth and the old glow drivers.
+##
+## The glb carries baked, shared StandardMaterial3Ds (WA_Cloth, WA_Gear, WA_Skin, WA_Glass, WA_Orb ...). setup() duplicates the four that
+## need driving ONCE per model instance (so the imported resources are never touched and everything is freed with the model) and sets:
+##   * WA_Cloth: a fine linen weave (multiply albedo + detail normal, tiled by UV2: metres / WEAVE_TILE) over the baked woollens: the macro
+##     variation (fading, grime, folds) is baked, the thread-level detail is tiled, so it holds up at 1 m and does not alias at 5 m;
+##   * the glow drivers of the old shaders (wanderer_gear.gdshader, wanderer_orb.gdshader), as emission multipliers:
+##     rune_boost on the trims (WA_Cloth) and the staff's runes (WA_Gear), lantern_glow on the glass (WA_Glass), orb_boost on the orb (WA_Orb).
+## Level of detail: the glb carries G_<part>_LOD1 (50% of the triangles) and _LOD2 (25%) beside the full G_<part>; setup() gives each its
+## visibility range (LOD0 under D1, LOD1 D1..D2, LOD2 beyond D2, no fade, a 1.5 m margin against flicker) and update_lod() switches the
+## cloth chains (ClothSprings.set_lod: 21 chains, then 17, then 9) at the same distances, with hysteresis.
+## tick() writes four floats; no allocations. CharacterRig computes the values (character_rig.gd: lantern light energy / 1.85, _rune,
+## (_gesture + _cast_glow) * 0.35 + charge * 0.2); wanderer_clips.gd _gear() is the place to call it.
+## No class_name (project rule): const WLook := preload("res://core/player/wanderer_look.gd")
+
+const ClothSprings := preload("res://core/anim/cloth_springs.gd")
+const D1 := 12.0                       ## metres from the camera where LOD1 starts
+const D2 := 26.0                       ## and LOD2
+const UV2_TILES := 2.2
+const WEAVE := "res://art/models/aaa/wanderer_weave.png"
+const WEAVE_N := "res://art/models/aaa/wanderer_weave_n.png"
+
+var cloth: StandardMaterial3D
+var gear: StandardMaterial3D
+var glass: StandardMaterial3D
+var orb: StandardMaterial3D
+var _e_cloth := 1.0
+var _e_gear := 1.0
+var _e_glass := 1.0
+var _e_orb := 1.0
+var lod := 0
+
+
+## Duplicate and wire the materials of `model` (the instanced wanderer.glb). Returns false when none of them is found.
+func setup(model: Node) -> bool:
+	var by_name := {}
+	for mi: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+		for i in mi.mesh.get_surface_count():
+			var m := mi.get_active_material(i) as StandardMaterial3D
+			if m == null or not String(m.resource_name).begins_with("WA_"):
+				continue
+			var key := String(m.resource_name)
+			if not by_name.has(key):
+				var d := m.duplicate() as StandardMaterial3D
+				by_name[key] = d
+			mi.set_surface_override_material(i, by_name[key])
+	for mi: MeshInstance3D in model.find_children("G_*_LOD*", "MeshInstance3D", true, false):
+		var lv := 1 if String(mi.name).contains("_LOD1") else 2
+		mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
+		mi.visibility_range_begin = D1 if lv == 1 else D2
+		mi.visibility_range_begin_margin = 1.5
+		mi.visibility_range_end = D2 if lv == 1 else 0.0
+		mi.visibility_range_end_margin = 1.5
+		var base := model.find_child(String(mi.name).substr(0, String(mi.name).find("_LOD")), true, false) as MeshInstance3D
+		if base != null:
+			base.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
+			base.visibility_range_end = D1
+			base.visibility_range_end_margin = 1.5
+	cloth = by_name.get("WA_Cloth")
+	gear = by_name.get("WA_Gear")
+	glass = by_name.get("WA_Glass")
+	orb = by_name.get("WA_Orb")
+	if cloth != null:
+		_e_cloth = cloth.emission_energy_multiplier
+		if ResourceLoader.exists(WEAVE):
+			cloth.detail_enabled = true
+			cloth.detail_blend_mode = BaseMaterial3D.BLEND_MODE_MUL
+			cloth.detail_albedo = load(WEAVE) as Texture2D
+			if ResourceLoader.exists(WEAVE_N):
+				cloth.detail_normal = load(WEAVE_N) as Texture2D
+			cloth.detail_uv_layer = BaseMaterial3D.DETAIL_UV_2
+			cloth.uv2_scale = Vector3(UV2_TILES, UV2_TILES, 1.0)           # UV2 is metres / 0.30; x2.2 = a 0.136 m tile, threads of about 1 mm
+	if gear != null:
+		_e_gear = gear.emission_energy_multiplier
+	if glass != null:
+		_e_glass = glass.emission_energy_multiplier
+	if orb != null:
+		_e_orb = orb.emission_energy_multiplier
+	return not by_name.is_empty()
+
+
+## lantern_glow (1 = the resting flicker), rune_boost (0..1, casting wakes the runes), orb_boost (0..~1).
+func tick(lantern_glow: float, rune_boost: float, orb_boost: float) -> void:
+	var rune := 1.0 + rune_boost * 2.5
+	if cloth != null:
+		cloth.emission_energy_multiplier = _e_cloth * rune
+	if gear != null:
+		gear.emission_energy_multiplier = _e_gear * rune
+	if glass != null:
+		glass.emission_energy_multiplier = _e_glass * lantern_glow
+	if orb != null:
+		orb.emission_energy_multiplier = _e_orb * (0.9 + orb_boost) / 0.9
+
+
+## The cloth chains' level for the camera distance `dist` (call a few times a second); rebuilds the simulator only when the level changes.
+func update_lod(sk: Skeleton3D, dist: float) -> void:
+	var want := lod
+	if dist > D2 + 1.5:
+		want = 2
+	elif dist < D2 - 1.5 and dist > D1 + 1.5:
+		want = 1
+	elif dist < D1 - 1.5:
+		want = 0
+	if want != lod:
+		lod = want
+		ClothSprings.set_lod(sk, lod)

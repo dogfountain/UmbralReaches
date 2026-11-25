@@ -94,7 +94,9 @@ var _vy_prev := 0.0
 var _air_t := 0.0
 var _aw := PackedFloat32Array([0.0, 0.0, 1.0, 0.0, 0.0])   ## rise, apex... (see _air): rise, fall, apex, far, takeoff
 var _jump_t := -1.0
+var _jump_clip: Animation                   ## the take-off playing (jump_up, or jump_run off a run)
 var _tuck_t := -1.0
+var _hips_k := 1.0                          ## this model's pelvis height over the library's (its strides scale by it)
 var _dip := 0.0
 var _dip_v := 0.0
 # moves
@@ -178,6 +180,9 @@ func setup(r: Variant) -> bool:
 	mx = Mixer.new()
 	mx.setup(skel)
 	_skel_in_rig = rig.global_transform.affine_inverse() * skel.global_transform if rig.is_inside_tree() else Transform3D(Basis(Vector3.UP, MODEL_YAW), Vector3.ZERO) * skel.transform
+	var hb := skel.find_bone("Hips")
+	if hb >= 0:                                         # the library's strides are for its 1.8 m rig: scale to this body
+		_hips_k = maxf(skel.get_bone_global_rest(hb).origin.y, 0.3) / AaaClips.REFERENCE_HIPS
 	_bones()
 	_gaits()
 	_overlay_clips()
@@ -228,13 +233,13 @@ func _gaits() -> void:
 	for i in _gn:
 		var fwd: Animation = clips[names[i]]
 		var info := AaaClips.clip_info(Spec.ARCH, names[i])
-		_g_speed[i] = float(info.get(&"speed", 1.5 + 1.5 * i))
+		_g_speed[i] = float(info.get(&"speed", 1.5 + 1.5 * i)) * _hips_k
 		for d in 4:
 			var nm := StringName(String(names[i]) + Spec.DIR_SUFFIX[d])
 			var a: Animation = clips.get(nm, fwd)
 			_g_clip[i * 4 + d] = a
 			var di := AaaClips.clip_info(Spec.ARCH, nm)
-			_g_stride[i * 4 + d] = float(di.get(&"stride", info.get(&"stride", 1.0)))
+			_g_stride[i * 4 + d] = float(di.get(&"stride", info.get(&"stride", 1.0))) * _hips_k
 
 
 func _overlay_clips() -> void:
@@ -267,6 +272,7 @@ func _ik_setup() -> void:
 
 func jump() -> void:
 	_jump_t = 0.0
+	_jump_clip = clips.get(&"jump_run" if _lv_prev.length() > 3.0 and clips.has(&"jump_run") else &"jump_up") as Animation
 	_state = S_AIR
 	_air_t = 0.0
 	mx.inertialize(0.07)
@@ -386,7 +392,7 @@ func tick(vel: Vector3, on_floor: bool, dt: float) -> void:
 			_move_tick(dt)
 		_:
 			_loco(lv, speed, dyaw, dt)
-	_overlays(dt)
+	_overlays(speed, dt)
 	_seat(dt)
 	_acts(speed, on_floor, dt)
 	_upper(speed, dt)
@@ -477,8 +483,9 @@ func _begin_one(nm: StringName, rate: float, halflife: float) -> void:
 	_os = clips[nm]
 	_os_t = 0.0
 	_os_rate = rate
-	_os_phase = -1.0
-	_os_exit = float(AaaClips.clip_info(Spec.ARCH, nm).get(&"exit", -1.0))
+	var info := AaaClips.clip_info(Spec.ARCH, nm)
+	_os_phase = float(info.get(&"phase_out", -1.0))      # a clip that ends in a cycle (start, pivot, running landing)
+	_os_exit = float(info.get(&"exit", -1.0))
 	mx.inertialize(halflife)
 
 
@@ -584,7 +591,7 @@ func _air(vy: float, dt: float) -> void:
 	mx.blend(Spec.pick(clips, &"air_apex"), _air_t, _aw[2])
 	mx.blend(Spec.pick(clips, &"air_fall_far"), _air_t, _aw[3])
 	if _jump_t >= 0.0:
-		var ju: Animation = clips.get(&"jump_up") as Animation
+		var ju: Animation = _jump_clip
 		if ju == null:
 			_jump_t = -1.0
 		else:
@@ -617,7 +624,7 @@ func _move_tick(dt: float) -> void:
 
 # --- layers over the base -----------------------------------------------------------------------------------------------
 
-func _overlays(dt: float) -> void:
+func _overlays(speed: float, dt: float) -> void:
 	_ov_in[0] = rig.hang
 	_ov_in[1] = rig.steep
 	_ov_in[2] = rig.slide
@@ -629,7 +636,10 @@ func _overlays(dt: float) -> void:
 		_ov[k] = lerpf(_ov[k], _ov_in[k], a)
 		var clip := _ov_clip[k]
 		if clip != null and _ov[k] > 0.01:
-			mx.over(clip, _ov_t, _ov[k])
+			if k == 3:                                      # the beam: arms out over a walk that keeps walking
+				_layer(clip, fposmod(_ov_t, clip.length) / clip.length, _ov[k], 1.0 - smoothstep(0.3, 1.0, speed))
+			else:
+				mx.over(clip, _ov_t, _ov[k])
 	_shimmy = lerpf(_shimmy, float(rig.hang_shimmy), a)
 	if _ov[0] > 0.01 and absf(_shimmy) > 0.05:
 		var sh: Animation = clips.get(&"hang_shimmy_r" if _shimmy > 0.0 else &"hang_shimmy_l") as Animation

@@ -10,6 +10,8 @@ extends RefCounted
 ## Simulated about the hips (CENTER_FROM_BONE), not the world: a lunge or a roll does not fling the hem up.
 ## No class_name (project rule): const ClothSprings := preload("res://core/anim/cloth_springs.gd")
 
+const ClothCollide := preload("res://core/anim/cloth_collide.gd")
+
 const FAMILIES := {
 	# family: [stiffness, drag, gravity, radius, damping at the root, at the end, colliders]
 	"robe": [0.85, 0.7, 2.2, 0.04, 1.0, 0.3, ["Hips", "Spine", "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "ground"]],
@@ -25,18 +27,26 @@ const FAMILIES := {
 	"liripipe": [0.35, 0.45, 3.2, 0.02, 1.0, 0.4, ["Chest", "UpperChest", "Head", "ground"]],
 	"strip": [0.3, 0.4, 3.4, 0.012, 1.0, 0.5, ["Chest", "Spine", "Hips"]],
 }
-## [bone, radius, length (0: a sphere), offset along the bone]: the body the cloth must stay outside of (rig units)
-const COLLIDERS := [
-	["Hips", 0.13, 0.0, 0.08], ["Spine", 0.12, 0.16, 0.08], ["Chest", 0.14, 0.2, 0.1],
-	["LeftUpperLeg", 0.12, 0.34, 0.2], ["RightUpperLeg", 0.12, 0.34, 0.2],
-	["LeftLowerLeg", 0.09, 0.34, 0.2], ["RightLowerLeg", 0.09, 0.34, 0.2],
-	["LeftUpperArm", 0.08, 0.24, 0.14], ["RightUpperArm", 0.08, 0.24, 0.14], ["Head", 0.11, 0.0, 0.1],
-]
+## Which chains each level of detail keeps: family -> step (a chain k is kept when k % step == 0; 99 keeps only chain 0). The dropped chains stay at
+## their rest pose, so the hem panels between the kept ones simply hang: at 20-30 m nobody sees the difference, and the simulation costs a third
+## (lod 1: 17 of 21 chains on the wanderer, lod 2: 9).
+const LOD_STEP: Array[Dictionary] = [{}, {"robe": 2, "cloak": 2, "belt": 99}, {"robe": 4, "cloak": 3, "belt": 99}]
+
+
+## Rebuild the cloth for another level of detail (frees the old simulator and collider modifier first; nothing accumulates).
+static func set_lod(sk: Skeleton3D, lod: int) -> SpringBoneSimulator3D:
+	for nm in ["Cloth", "ClothCollide"]:
+		var old := sk.get_node_or_null(nm)
+		if old != null:
+			sk.remove_child(old)
+			old.free()
+	return attach(sk, 1.0, lod)
 
 
 ## Wire the chains of `sk`. Returns the simulator, or null when the model has no cloth bones. `size` scales the chains'
-## radii and the body colliders for a body bigger than the 1.8 m humanoid the rows were tuned on (the Shade: 3.3).
-static func attach(sk: Skeleton3D, size := 1.0) -> SpringBoneSimulator3D:
+## radii and the body colliders for a body bigger than the 1.8 m humanoid the rows were tuned on (the Shade: 3.3); `lod` thins
+## the chains (set_lod).
+static func attach(sk: Skeleton3D, size := 1.0, lod: int = 0) -> SpringBoneSimulator3D:
 	var chains: Array = []                      # [root bone, end bone, family row]
 	for i in sk.get_bone_count():
 		var nm := sk.get_bone_name(i)
@@ -44,6 +54,9 @@ static func attach(sk: Skeleton3D, size := 1.0) -> SpringBoneSimulator3D:
 			continue
 		var stem := nm.substr(0, nm.length() - 1)             # "Cloth_robe_3_"
 		var fam := nm.get_slice("_", 1)
+		var step: int = (LOD_STEP[clampi(lod, 0, LOD_STEP.size() - 1)] as Dictionary).get(fam, 1)
+		if int(nm.get_slice("_", 2)) % step != 0:
+			continue
 		var last := 0
 		while sk.find_bone("%s%d" % [stem, last + 1]) >= 0:
 			last += 1
@@ -71,39 +84,33 @@ static func attach(sk: Skeleton3D, size := 1.0) -> SpringBoneSimulator3D:
 		if hips:
 			sb.set_center_from(k, SpringBoneSimulator3D.CENTER_FROM_BONE)
 			sb.set_center_bone_name(k, "Hips")
-	for c: Array in COLLIDERS:
-		if sk.find_bone(c[0]) < 0:
-			continue
-		var col: SpringBoneCollision3D
-		var cr := float(c[1]) * size
-		if float(c[2]) > 0.0:
-			var cap := SpringBoneCollisionCapsule3D.new()
-			cap.set_radius(cr)
-			cap.set_height(float(c[2]) * size + 2.0 * cr)
-			col = cap
-		else:
-			var sp := SpringBoneCollisionSphere3D.new()
-			sp.set_radius(cr)
-			col = sp
-		col.name = c[0]
-		sb.add_child(col)
-		col.set_bone_name(c[0])
-		col.set_position_offset(Vector3(0.0, float(c[3]) * size, 0.0))
-	var ground := SpringBoneCollisionPlane3D.new()
-	ground.name = "ground"
-	sb.add_child(ground)
-	ground.position.y = -0.03
+	# every collider, the floor included, is soft (core/anim/cloth_collide.gd, sized to this skeleton): the engine's hard projection popped
+	var soft: Array = []
 	for k in chains.size():
 		var want: Array = (chains[k][2] as Array)[6]
-		var paths: Array[NodePath] = []
-		for nm: String in want:
-			if sb.has_node(nm):
-				paths.append(sb.get_path_to(sb.get_node(nm)))
 		sb.set_enable_all_child_collisions(k, false)
-		sb.set_collision_count(k, paths.size())
-		for i in paths.size():
-			sb.set_collision_path(k, i, paths[i])
+		sb.set_collision_count(k, 0)
+		var names: Array = []
+		var bi := sk.find_bone(chains[k][0])
+		var last := sk.find_bone(chains[k][1])
+		while bi >= 0:
+			names.append(sk.get_bone_name(bi))
+			if bi == last:
+				break
+			bi = _next(sk, bi)
+		soft.append([names, float((chains[k][2] as Array)[3]) * 0.6 * size, want])
+	var cc: SkeletonModifier3D = ClothCollide.new()
+	cc.name = "ClothCollide"
+	sk.add_child(cc)                              # after the simulator: it runs after it
+	cc.call("setup", sk, ClothCollide.body_colliders(sk), soft)
 	return sb
+
+
+## The next bone down a chain: the bone whose name continues the chain's numbering ("Cloth_robe_3_0" -> "Cloth_robe_3_1").
+static func _next(sk: Skeleton3D, bi: int) -> int:
+	var nm := sk.get_bone_name(bi)
+	var stem := nm.substr(0, nm.rfind("_") + 1)
+	return sk.find_bone("%s%d" % [stem, int(nm.substr(nm.rfind("_") + 1)) + 1])
 
 
 static func _ramp(a: float, b: float) -> Curve:
