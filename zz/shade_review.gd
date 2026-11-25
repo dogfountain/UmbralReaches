@@ -215,6 +215,11 @@ func _setup_world() -> void:
 			x.process_mode = Node.PROCESS_MODE_DISABLED
 	for e in get_tree().get_nodes_in_group(Groups.ENEMY):
 		(e as Node).queue_free()
+	var guard_v := 0                    # every vow the level is owed, sworn now: the vow panel pauses the night when it opens
+	while Vows.pending() >= 0 and guard_v < 8:
+		var tier := Vows.pending()
+		Vows.choose(tier, Vows.options(tier)[0])
+		guard_v += 1
 	await get_tree().create_timer(3.0).timeout
 	await get_tree().physics_frame
 	var space := get_world_3d().direct_space_state
