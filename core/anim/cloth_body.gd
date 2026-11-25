@@ -24,6 +24,10 @@ var _names: Array[StringName] = []
 var _hood := PackedInt32Array()          ## the hood tail's bones and their rest turns (their swing is limited here)
 var _hood_rest: Array[Quaternion] = []
 const HOOD_LIM := 0.35                   ## rad
+const HOOD_RATE := 5.0                   ## rad/s: the most a hood-tail bone turns (against its parent) in a second (round 9: its tip
+                                         ## still jumped 5-6 cm in a frame at a sprint's footfall and a hard landing: a flick)
+var _hood_q: Array[Quaternion] = []      ## each hood-tail bone's turn as last drawn
+var _hood_us := 0
 var cap_a := PackedVector4Array()        ## this frame's capsules in the skeleton's (= the meshes') space: ends, radius, softness
 var cap_b := PackedVector4Array()
 
@@ -273,6 +277,7 @@ func setup(sk: Skeleton3D) -> bool:
 		if String(sk.get_bone_name(i)).begins_with("Cloth_hood_"):
 			_hood.append(i)
 			_hood_rest.append(sk.get_bone_rest(i).basis.get_rotation_quaternion())
+			_hood_q.append(sk.get_bone_rest(i).basis.get_rotation_quaternion())
 	return not _bone.is_empty()
 
 
@@ -282,6 +287,8 @@ func _process_modification() -> void:
 		return
 	# the hood's tail: its spring flicked up into a bulge at the crown at a sprint and on landings; each bone's turn from its rest
 	# is held under HOOD_LIM on a soft knee (past it only a quarter of the excess goes through: no stop, no corner)
+	var hood_max := HOOD_RATE * clampf(get_process_delta_time(), 0.0, 0.1) if _hood_us > 0 else 0.0
+	_hood_us = 1
 	for k in _hood.size():
 		var b := _hood[k]
 		var d := sk.get_bone_pose_rotation(b) * _hood_rest[k].inverse()
@@ -291,6 +298,13 @@ func _process_modification() -> void:
 		if a > HOOD_LIM:
 			var keep := HOOD_LIM + (a - HOOD_LIM) * 0.25
 			sk.set_bone_pose_rotation(b, (Quaternion.IDENTITY.slerp(d, keep / a) * _hood_rest[k]).normalized())
+		# and no faster than HOOD_RATE from where it was drawn last frame (the spring's flick is smoothed, not cut)
+		var q := sk.get_bone_pose_rotation(b)
+		var step := _hood_q[k].angle_to(q)
+		if step > hood_max and hood_max > 0.0:
+			q = _hood_q[k].slerp(q, hood_max / step)
+			sk.set_bone_pose_rotation(b, q)
+		_hood_q[k] = q
 	for i in _bone.size():
 		var g := sk.get_bone_global_pose(_bone[i])
 		var a := g * _la[i]
