@@ -47,7 +47,7 @@ const KINDS := {
 		"shear": 1.0, "gale": 1.0, "beds": {"gale": 1.0}, "play": {"push": 5.0, "speed": 0.96}},
 	"ash_storm": {"name": "Ash storm", "slot": "air", "weight": 6.0, "home": ["rift", "foundry", "orchard"], "r": 150.0, "speed": 0.0, "life": [50.0, 110.0, 40.0],
 		"over": {"wind": 0.7, "mist": 0.5}, "pre": "ash", "pn": 1.0, "pre2": "ember_rise", "pn2": 0.3,
-		"sky": {"cover": 0.92, "a": Color(0.1, 0.07, 0.06), "b": Color(0.5, 0.28, 0.15), "glow": 0.3, "wall": 1.0},
+		"sky": {"cover": 0.92, "a": Color(0.12, 0.08, 0.07), "b": Color(0.64, 0.42, 0.3), "glow": 0.3, "wall": 1.0},
 		"light": {"col": Color(1.0, 0.5, 0.24), "e": 0.3, "key_mul": 0.3, "key_color": Color(0.85, 0.75, 0.8), "cloud_cover": 0.92, "cloud_speed": 6.0, "ambient_mul": 0.7, "ambient_tint": Color(0.85, 0.8, 0.95), "sky_emission": 0.4, "sky_tint": Color(1.0, 0.3, 0.1), "sky_dir": Vector3(0.55, 0.18, 0.35), "fog_density_add": 0.012, "fog_albedo": Color(0.75, 0.7, 0.72), "fog_emission": Color(0.02, 0.006, 0.003), "fire_mul": 1.1, "ember": 0.5}, "post": {"tint": Color(0.35, 0.2, 0.12, 0.25), "vig": 0.35},
 		"shear": 0.5, "gale": 0.6, "fogd": -36.0, "fogv": 0.004, "beds": {"ash": 1.0, "gale": 0.3},
 		"play": {"sight": 0.55, "push": 2.5}},
