@@ -181,9 +181,11 @@ func _update(dt: float) -> void:
 			if lvl * float(v["k"]) > 0.0008:
 				goal_db = float(STEM_DB.get(stem, 0.0)) + linear_to_db(lvl * float(v["k"]))
 			var now_db := float(dbs.get(stem, -80.0))
+			var was_db := now_db
 			now_db = move_toward(now_db, goal_db, SLEW_DB_S * dt)
-			dbs[stem] = now_db
-			p.volume_db = now_db
+			if now_db != was_db:                        # a settled stem sends nothing to the audio thread
+				dbs[stem] = now_db
+				p.volume_db = now_db
 		if float(v["goal"]) <= 0.0 and float(v["k"]) <= 0.0:
 			_free_voice(v)
 			_voices.remove_at(i)

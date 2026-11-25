@@ -215,6 +215,7 @@ func _process(dt: float) -> void:
 	if _use_suite:
 		_drive_suite(dt, bed)
 		return
+	_stems_off = false
 	_level("tension", tension * quiet_k)
 	_level("combat_lo", combat * quiet_k)
 	_level("combat_hi", hot * combat * quiet_k)
@@ -235,9 +236,14 @@ func _process(dt: float) -> void:
 
 
 ## The composed suite and region piece, driven by the same states the synth stems use.
+var _stems_off := false                                          ## the synth stems are stopped (the composed suite is playing)
+
+
 func _drive_suite(dt: float, bed: float) -> void:
-	for id: String in _players:                                  # the synth stems step out (their files stay cached for the fallback)
-		_level(id, 0.0)
+	if not _stems_off:
+		_stems_off = true
+		for id: String in _players:                              # the synth stems step out (their files stay cached for the fallback), once: nothing restarts them while the suite plays
+			_level(id, 0.0)
 	_clock += dt
 	var region := String(REGION_OF.get(ambience.scape if ambience != null else "village", ""))
 	if not MusicBank.available(region):
