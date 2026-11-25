@@ -73,10 +73,9 @@ void vertex() {
 		float shrink = 1.0 - smoothstep(edge - 3.0, edge, dp);
 		float grow = 1.0;
 		if (thin_from > 0.0) {
-			// (26 Nov, the 144 fps order: the ramp's front runs ahead, ^0.75, so the mid distance is already thinner; the near ring and the far end are unchanged)
-			float kept = mix(1.0, thin_keep, pow(smoothstep(min(thin_from, fe * 0.5), fe, dp), 0.75));
+			float kept = mix(1.0, thin_keep, smoothstep(min(thin_from, fe * 0.5), fe, dp));
 			shrink = min(shrink, smoothstep(1.0 - kept, 1.0 - kept + 0.08, keep));
-			grow = pow(kept, -0.43);                    // (survivors widen a little less than the share they replace: the far meadow is fewer, larger tufts, not the same pixels)
+			grow = inversesqrt(kept);
 		}
 		if (lod_swap != 0.0) {
 			// the near clump and the far clump of the same plants swap one plant at a time (each at its own distance in a 4 m band):
