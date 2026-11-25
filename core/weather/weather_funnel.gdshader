@@ -19,16 +19,18 @@ uniform float skirt = 0.0;
 uniform float bend = 0.0;                 // the top's lean (m) along lean_dir
 uniform vec2 lean_dir = vec2(1.0, 0.0);
 uniform float seed = 0.0;
+uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;   // three tiling noises (R, G, B), baked once (weather_shapes.gd funnel_noise): 16 cells across
+
+// the old per-pixel value noise cost 16 hashed lookups a fragment; one baked texture is four samples
+float tn(vec2 p, int ch) {
+	vec3 t = texture(noise_tex, p * (1.0 / 16.0)).rgb;
+	float v = ch == 0 ? t.r : (ch == 1 ? t.g : t.b);
+	return clamp((v - 0.5) * 1.35 + 0.5, 0.0, 1.0);
+}
 
 varying float v_h;
 varying float v_face;
 
-float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-float vnoise(vec2 p) {
-	vec2 i = floor(p), f = fract(p);
-	f = f * f * (3.0 - 2.0 * f);
-	return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
-}
 
 void vertex() {
 	// the mesh is a cylinder of radius 1, height 1 centred on its foot + 0.5: reshape it
@@ -57,13 +59,13 @@ void fragment() {
 	float h = v_h;
 	float face = abs(dot(normalize(NORMAL), normalize(VIEW)));
 	float swirl = UV.x * 6.2832 * 3.0 + h * (skirt > 0.5 ? 3.0 : 14.0) - clock * spin;
-	float n = vnoise(vec2(swirl * 0.5, h * 6.0 - clock * 0.5)) * 0.55 + vnoise(vec2(swirl * 1.4, h * 19.0 - clock * 1.6)) * 0.3
-		+ vnoise(vec2(swirl * 3.7, h * 41.0 - clock * 2.6)) * 0.15;
+	float n = tn(vec2(swirl * 0.5, h * 6.0 - clock * 0.5), 0) * 0.55 + tn(vec2(swirl * 1.4, h * 19.0 - clock * 1.6), 1) * 0.3
+		+ tn(vec2(swirl * 3.7, h * 41.0 - clock * 2.6), 2) * 0.15;
 	float bands = smoothstep(0.25, 0.7, n);
 	vec3 col = mix(col_a, col_b, n * (0.4 + 0.6 * h)) * (0.6 + amb * 0.6);
 	col += vec3(0.5, 0.56, 0.72) * flash * (0.15 + 0.35 * n) * (0.5 + face * 0.5);
 	// lightning inside the funnel: cells of it flicker on their own (a storm cell has a heart of light), pale green-white, strongest in the wall cloud
-	float heart = pow(vnoise(vec2(clock * 1.7 + seed * 3.0, h * 4.0 + UV.x * 3.0)), 4.0) * (0.35 + 0.65 * h);
+	float heart = pow(tn(vec2(clock * 1.7 + seed * 3.0, h * 4.0 + UV.x * 3.0), 0), 4.0) * (0.35 + 0.65 * h);
 	col += vec3(0.5, 0.72, 0.68) * heart * (0.5 + n) * 1.9;
 	col += amb * 0.35 * pow(1.0 - face, 2.0);                  // the sky behind catches its edges: the silhouette reads
 	float a;
@@ -74,6 +76,11 @@ void fragment() {
 		float foot = smoothstep(0.0, 0.015, h);
 		float top = 1.0 - smoothstep(0.85, 1.0, h);
 		a = alpha * (0.45 + 0.55 * bands) * (0.4 + 0.6 * pow(face, 0.6)) * foot * top;
+	}
+	// never a veil over the lens when the eye is in or beside a layer; and no blend for what is clear
+	a *= smoothstep(2.0, 12.0, -VERTEX.z);
+	if (a < 0.004) {
+		discard;
 	}
 	ALBEDO = col;
 	ALPHA = clamp(a, 0.0, 0.97);

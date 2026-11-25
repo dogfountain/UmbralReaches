@@ -187,7 +187,7 @@ const WX_FROST := [false, true, true]         ## frost creeping in from the scre
 const WX_KEY := [0.6, 0.85, 1.0]              ## x the weather key light's energy
 const WX_FLASH_SHADOW := [false, false, true] ## the lightning flash's directional light casts shadows
 const WX_STRIKE_LIGHTS := [0, 1, 2]           ## pooled omni lights at near bolts' feet
-const WX_FUNNEL := [2, 3, 4]                  ## nested layers of a tornado funnel
+const WX_FUNNEL := [2, 3, 3]                  ## nested layers of a tornado funnel
 
 
 static func wx_streak() -> int:
