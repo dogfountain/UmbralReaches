@@ -48,7 +48,7 @@ func _ready() -> void:
 	Settings.flush()
 	# 2. a save whose checkpoint is over nothing (outside the Realm)
 	var sv := ConfigFile.new()
-	sv.set_value("progress", "version", 1)
+	sv.set_value("progress", "version", 2)               # (format 2: a version 1 save is moved to the spread Realm on load, travel.gd _migrate_spread)
 	sv.set_value("progress", "checkpoints", {"res://world/main.tscn": Vector3(400.0, 3.0, 400.0)})
 	# a damaged bag record: entries that are not Dictionaries are dropped, a bag left empty is dropped whole
 	sv.set_value("progress", "loot_bags", [
