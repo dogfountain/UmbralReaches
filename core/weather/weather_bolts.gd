@@ -36,11 +36,10 @@ const LifeSynth := preload("res://core/life/wildlife/life_synth.gd")
 const ScapeSynth := preload("res://core/life/wildlife/scape_synth.gd")
 const NightFx := preload("res://core/world/night_life/night_fx.gd")
 const COVER_SIM := "res://core/weather/cover_sim.gd"
-const Flora := preload("res://core/world/realm/realm_flora.gd")
-const TREE_CELL := 32.0                      ## the struck-tree lookup grid (m)
-const BURNING := 3                           ## trees burning at once at most
+const BoltMesh := preload("res://core/weather/weather_bolt_mesh.gd")
+const WxTrees := preload("res://core/weather/weather_trees.gd")
 
-const SKY_R := 60.0
+const SKY_R := BoltMesh.SKY_R
 const SOUND_MS := 343.0
 const SLOTS := 3
 const SCORCHES := 6
@@ -97,10 +96,9 @@ var _roll_t := -1.0                         ## a far roll of thunder after sheet
 var _roll_dir := Vector3.FORWARD
 var _queue: Array[Dictionary] = []          ## second strikes of a pair, a beat later: {t, at, col, fire} (at most four)
 var _sizes := {}                            ## burst options per size, built once
+var _cover: Variant                          ## core/weather/cover_sim.gd when the surface cover is in the build
 var _debug := "--wx-debug" in OS.get_cmdline_user_args()   ## a WXBOLT line per strike (look-dev)
-var _tree_grid := {}                        ## Vector2i cell -> PackedInt32Array of RealmFlora.trees indices (built in slices)
-var _tree_i := 0
-var _burning: Array[Dictionary] = []        ## struck trees on fire: {top, base, h, t, life, tick, smoke, key, light}
+var trees: Node                             ## struck trees: the lookup grid and the burning ones (weather_trees.gd)
 
 
 func setup(w: Variant, d: Variant, t: int, seed_v: int) -> void:
@@ -158,7 +156,10 @@ func setup(w: Variant, d: Variant, t: int, seed_v: int) -> void:
 	_key.light_angular_distance = 0.15
 	_key.visible = false
 	add_child(_key)
-	_tex = _ring_tex()
+	_tex = BoltMesh.ring_tex()
+	trees = WxTrees.new()
+	add_child(trees)
+	trees.setup(self)
 	for i in SCORCHES:
 		var q := MeshInstance3D.new()
 		var qm := QuadMesh.new()
@@ -207,8 +208,7 @@ func _process(delta: float) -> void:
 	_booms_step(dt, cp)
 	_stones_step(dt)
 	_sheets(dt, cp, fwd)
-	_trees_index()
-	_burn_step(dt)
+	trees.step(dt)
 	_animate(dt, cp)
 	_scorches(dt)
 	_fire_step(dt)
@@ -236,9 +236,9 @@ func _auto(dt: float, cp: Vector3, fwd: Vector3) -> void:
 				continue
 			# a fire-starting bolt (dry lightning) often finds a tree: it splits, burns and smokes
 			if bool(bk.get("fire", false)) and k == 0 and rng.randf() < 0.45 and at.distance_to(cp) < 380.0:
-				var ti := tree_near(Vector2(at.x, at.z), 45.0)
+				var ti: int = trees.near(Vector2(at.x, at.z), 45.0)
 				if ti >= 0:
-					strike_tree(ti, bk.get("col", Color(1.4, 1.1, 0.8)))
+					trees.strike(ti, bk.get("col", Color(1.4, 1.1, 0.8)))
 					continue
 			strike(at, bk.get("col", Color(0.85, 0.9, 1.4)), {"fire": bool(bk.get("fire", false)), "delay": 0.0 if k == 0 else rng.randf_range(0.2, 0.7)})
 
@@ -327,7 +327,7 @@ func strike(at: Vector3, col: Color, opts := {}) -> Dictionary:
 	var real := dist < REAL_D
 	var top := Vector3(at.x, at.y + (rng.randf_range(190.0, 260.0) if real else rng.randf_range(420.0, 650.0)), at.z)
 	var mi: MeshInstance3D = slot.mi
-	_bolt_mesh(cp, at, top, dist, real, slot.mesh)
+	BoltMesh.bolt(rng.randi(), cp, at, top, dist, real, slot.mesh)
 	mi.mesh = slot.mesh
 	mi.global_transform = Transform3D(Basis.IDENTITY, cp)
 	var mat: ShaderMaterial = slot.mat
@@ -384,12 +384,12 @@ func _free_slot() -> Dictionary:
 
 ## A ground strike, announced: the Weather's `impact` signal, and the surface cover's static entry when it is in the build.
 func ground_impact(pos: Vector3, radius: float, kind: String) -> void:
-	if weather != null and weather.has_signal("impact"):
-		weather.emit_signal("impact", pos, radius, kind)
-	if ResourceLoader.exists(COVER_SIM):
-		var cs: Variant = load(COVER_SIM)
-		if cs != null and (cs as Script).has_method("impact"):
-			cs.impact(pos, radius, kind)
+	if weather != null:
+		weather.impact.emit(pos, radius, kind)
+	if _cover == null and ResourceLoader.exists(COVER_SIM):
+		_cover = load(COVER_SIM)                 # (the surface cover's static entry, once it is in the build)
+	if _cover != null:
+		_cover.impact(pos, radius, kind)
 
 
 # --- the flash and the light --------------------------------------------------------------------------------------
@@ -657,7 +657,7 @@ func _streaks(dt: float, cp: Vector3, fwd: Vector3) -> void:
 	var pts := PackedVector3Array()
 	for i in 13:
 		pts.append(a.lerp(b, float(i) / 12.0))
-	_ribbon(st, Vector3.ZERO, pts, 1.0, rng.randf_range(0.35, 0.7), 1.0, 0.1)
+	BoltMesh.ribbon(st, Vector3.ZERO, pts, 1.0, rng.randf_range(0.35, 0.7), 1.0, 0.1)
 	var mi: MeshInstance3D = m.mi
 	(m.mesh as ArrayMesh).clear_surfaces()
 	st.commit(m.mesh)
@@ -721,7 +721,7 @@ func fall_meteor(at: Vector3, warn := false, dur := -1.0) -> void:
 		pts.append(a.lerp(at, t) + Vector3(0, sin(t * PI) * 8.0, 0))
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	_ribbon(st, cp, pts, 1.0, clampf(dist * 0.012, 1.0, 4.0), 1.0, 0.0)
+	BoltMesh.ribbon(st, cp, pts, 1.0, clampf(dist * 0.012, 1.0, 4.0), 1.0, 0.0)
 	var mi: MeshInstance3D = m.mi
 	(m.mesh as ArrayMesh).clear_surfaces()
 	st.commit(m.mesh)
@@ -920,172 +920,6 @@ func _bombs(dt: float, cp: Vector3, fwd: Vector3) -> void:
 	ground_impact(at, 1.0, "ember")
 
 
-# --- struck trees ------------------------------------------------------------------------------------------------------
-
-## The lookup grid over RealmFlora.trees, built a slice per frame (1500 trees) once the Realm's flora exists: no hitch.
-func _trees_index() -> void:
-	var tr: Array = Flora.trees
-	if _tree_i >= tr.size():
-		return
-	var end := mini(_tree_i + 1500, tr.size())
-	for i in range(_tree_i, end):
-		var b: Vector3 = (tr[i] as Array)[0]
-		var c := Vector2i(floori(b.x / TREE_CELL), floori(b.z / TREE_CELL))
-		var arr: PackedInt32Array = _tree_grid.get(c, PackedInt32Array())
-		arr.append(i)
-		_tree_grid[c] = arr
-	_tree_i = end
-
-
-## The tallest tree within r of p (an index into RealmFlora.trees), -1 when none.
-func tree_near(p: Vector2, r: float) -> int:
-	var best := -1
-	var best_h := 0.0
-	var c0 := Vector2i(floori((p.x - r) / TREE_CELL), floori((p.y - r) / TREE_CELL))
-	var c1 := Vector2i(floori((p.x + r) / TREE_CELL), floori((p.y + r) / TREE_CELL))
-	var tr: Array = Flora.trees
-	for cx in range(c0.x, c1.x + 1):
-		for cz in range(c0.y, c1.y + 1):
-			var arr: Variant = _tree_grid.get(Vector2i(cx, cz))
-			if arr == null:
-				continue
-			for i: int in arr:
-				if i >= tr.size():
-					continue
-				var t: Array = tr[i]
-				var b: Vector3 = t[0]
-				if Vector2(b.x, b.z).distance_to(p) < r and float(t[3]) > best_h:
-					best_h = float(t[3])
-					best = i
-	return best
-
-
-## Lightning finds tree `i` (RealmFlora.trees): the bolt to its crown, the trunk split with a burst of splinters and sparks, then it
-## burns: flames licking up the crown, a smoke column leaning on the wind, a fire's light (a local light) for most of a minute.
-func strike_tree(i: int, col: Color) -> void:
-	var t: Array = Flora.trees[i]
-	var base: Vector3 = t[0]
-	var h := float(t[3])
-	var top := base + Vector3(0, h * 0.92, 0)
-	strike(top, col, {"fire": true})
-	Vfx.burst(base + Vector3(0, h * 0.55, 0), Color(2.2, 1.4, 0.6), FRAGMENTS)
-	Vfx.burst(base + Vector3(0, h * 0.45, 0), Color(0.2, 0.15, 0.1, 1.0), DEBRIS)
-	if _burning.size() >= BURNING:
-		WxState.set_local(String(_burning[0].key), {})
-		_burning.remove_at(0)
-	_burning.append({"top": top, "base": base, "h": h, "t": 0.0, "life": rng.randf_range(40.0, 60.0), "tick": 0.0, "smoke": 0.0, "key": "tree%d" % (strikes % 4), "light": {}})
-
-
-func _burn_step(dt: float) -> void:
-	var i := _burning.size() - 1
-	while i >= 0:
-		var b := _burning[i]
-		b.t = float(b.t) + dt
-		var life := float(b.life)
-		if float(b.t) >= life:
-			WxState.set_local(String(b.key), {})
-			_burning.remove_at(i)
-			i -= 1
-			continue
-		var k := smoothstep(0.0, 3.0, float(b.t)) * (1.0 - smoothstep(life * 0.7, life, float(b.t)))
-		var h := float(b.h)
-		var base: Vector3 = b.base
-		b.tick = float(b.tick) - dt
-		if float(b.tick) <= 0.0:
-			b.tick = 0.22
-			var y := h * rng.randf_range(0.45, 0.95)
-			var r := h * 0.12
-			NightFx.burst(base + Vector3(rng.randf_range(-r, r), y, rng.randf_range(-r, r)), Color(2.2, 0.85, 0.25), "kindle", Vector3.UP, clampf(k, 0.2, 1.0))
-		b.smoke = float(b.smoke) - dt
-		if float(b.smoke) <= 0.0:
-			b.smoke = 1.4
-			Vfx.burst(base + Vector3(0, h, 0), COL_SMOKE, SMOKE)
-		var bl: Dictionary = b.light
-		bl.pos = base + Vector3(0, h * 0.7, 0)
-		bl.color = Color(1.0, 0.5, 0.18)
-		bl.energy = 4.0 * k * (0.8 + 0.2 * sin(float(b.t) * 13.0))
-		bl.range = 14.0 + h * 0.6
-		WxState.set_local(String(b.key), bl)
-		i -= 1
-
-
-# --- the bolt's mesh ------------------------------------------------------------------------------------------------
-
-## Builds the bolt INTO `into` (the slot's own mesh, its surfaces replaced: no new mesh per strike).
-func _bolt_mesh(cp: Vector3, ground: Vector3, top: Vector3, dist: float, real: bool, into: ArrayMesh) -> void:
-	var r := RandomNumberGenerator.new()
-	r.seed = rng.randi()
-	var k := 1.0 if real else SKY_R / dist
-	var wd := clampf(dist * 0.02, 1.6, 13.0)
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var main := _path(r, top, ground, 30, 0.085)
-	_ribbon(st, cp, main, k, wd, 1.0, 0.0)
-	var nb := r.randi_range(3, 5)
-	for b in nb:
-		var i := r.randi_range(5, main.size() - 9)
-		var from: Vector3 = main[i]
-		var side := Vector3(r.randf_range(-1, 1), 0, r.randf_range(-1, 1)).normalized()
-		var ln := (top.y - ground.y) * r.randf_range(0.15, 0.38)
-		var to := from + side * ln * 0.8 + Vector3(0, -ln, 0)
-		var bp := _path(r, from, to, 12, 0.12)
-		_ribbon(st, cp, bp, k, wd * 0.55, 0.6, 0.5)
-		# twigs off the branch
-		for t in r.randi_range(1, 2):
-			var j := r.randi_range(3, bp.size() - 4)
-			var f2: Vector3 = bp[j]
-			var to2 := f2 + Vector3(r.randf_range(-1, 1), -r.randf_range(0.4, 1.0), r.randf_range(-1, 1)).normalized() * ln * 0.3
-			_ribbon(st, cp, _path(r, f2, to2, 6, 0.15), k, wd * 0.3, 0.4, 1.0)
-	into.clear_surfaces()
-	st.commit(into)
-
-
-func _path(r: RandomNumberGenerator, a: Vector3, b: Vector3, n: int, jag: float) -> PackedVector3Array:
-	var out := PackedVector3Array()
-	var ln := a.distance_to(b)
-	var o := Vector3.ZERO
-	for i in n + 1:
-		var t := float(i) / float(n)
-		if i > 0 and i < n:
-			o += Vector3(r.randf_range(-1, 1), r.randf_range(-0.3, 0.3), r.randf_range(-1, 1)) * ln * jag / sqrt(float(n))
-			o *= 0.85
-		out.append(a.lerp(b, t) + (o if i < n else Vector3.ZERO))
-	return out
-
-
-## Camera-facing ribbon through world points, relative to cp and scaled about it by k. COLOR: r = depth (0 main .. 1 twig), a = strength.
-func _ribbon(st: SurfaceTool, cp: Vector3, pts: PackedVector3Array, k: float, width: float, strength: float, depth: float) -> void:
-	for i in pts.size() - 1:
-		var a := pts[i]
-		var b := pts[i + 1]
-		var along := (b - a).normalized()
-		var view := ((a + b) * 0.5 - cp).normalized()
-		var side := along.cross(view).normalized() * width * 0.5
-		var va := [(a - side - cp) * k, (a + side - cp) * k, (b + side - cp) * k, (b - side - cp) * k]
-		var ty := float(i) / float(pts.size() - 1)
-		var ty2 := float(i + 1) / float(pts.size() - 1)
-		var uvs := [Vector2(0, ty), Vector2(1, ty), Vector2(1, ty2), Vector2(0, ty2)]
-		var col := Color(depth, 0.0, 0.0, strength)
-		for idx: int in [0, 1, 2, 0, 2, 3]:
-			st.set_color(col)
-			st.set_uv(uvs[idx])
-			st.add_vertex(va[idx])
-
-
-## A scorch: a dark ring with a soft heart (one 64 px texture shared by every mark).
-static func _ring_tex() -> ImageTexture:
-	var n := 64
-	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
-	for y in n:
-		for x in n:
-			var r := Vector2(float(x) + 0.5 - n * 0.5, float(y) + 0.5 - n * 0.5).length() / (n * 0.5)
-			var core := clampf(1.0 - r, 0.0, 1.0)
-			var ring := exp(-pow((r - 0.62) * 5.0, 2.0))
-			var a := clampf(core * 0.6 + ring * 0.6, 0.0, 1.0) * smoothstep(1.0, 0.82, r)
-			img.set_pixel(x, y, Color(1, 1, 1, a))
-	return ImageTexture.create_from_image(img)
-
-
 # --- the loading cover ---------------------------------------------------------------------------------------------
 
 ## Show a bolt (world and sky), a meteor trail, a scorch and the flash light at `at`, and fire every impact burst once (each size), so
@@ -1097,7 +931,7 @@ func warm(on: bool, at := Vector3.ZERO) -> void:
 	if on:
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		_ribbon(st, at - Vector3(0, 0, 10), PackedVector3Array([at + Vector3(0, 2, 0), at]), 1.0, 0.2, 1.0, 0.0)
+		BoltMesh.ribbon(st, at - Vector3(0, 0, 10), PackedVector3Array([at + Vector3(0, 2, 0), at]), 1.0, 0.2, 1.0, 0.0)
 		var mesh := st.commit()
 		mi.mesh = mesh
 		mi.global_transform = Transform3D(Basis.IDENTITY, at - Vector3(0, 0, 10))
