@@ -143,9 +143,15 @@ func setup(vid: String, d: Dictionary, director: Node) -> void:
 	_gait = GAITS.get(String((d.get("rig", {}) as Dictionary).get("age", "adult")), GAITS["adult"])
 
 
+## A scene or a conversation asked something of a figure (Cine.announce, TalkFrame): see CineListen.
+func cine_cue(actor: Node, kind: StringName, args: Dictionary) -> void:
+	CineListen.answer(self, actor, kind, args)
+
+
 func _ready() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF   # r36 smooth: moved in _process, drawn as set (interpolated, it judders between ticks)
 	add_to_group(Groups.INTERACTABLE)
+	CineListen.join(self)
 	add_to_group("villager")
 	var opts: Dictionary = (data.rig as Dictionary).duplicate()
 	opts["name"] = id

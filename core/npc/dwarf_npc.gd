@@ -80,9 +80,15 @@ var _home_top := 0.8
 var _home_edge := -0.4
 
 
+## A scene or a conversation asked something of a figure (Cine.announce, TalkFrame): see CineListen.
+func cine_cue(actor: Node, kind: StringName, args: Dictionary) -> void:
+	CineListen.answer(self, actor, kind, args)
+
+
 func _ready() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF   # r36 smooth: moved in _process, drawn as set (interpolated, it judders between ticks)
 	add_to_group(Groups.INTERACTABLE)
+	CineListen.join(self)
 	rig = DwarfRig.make({"seated": seated, "seed": seed_n if seed_n != 0 else hash(name), "hat": hat})
 	voice = Voice.profile("dwarf", seed_n if seed_n != 0 else hash(name))
 	# a body to bump into (the wanderer used to walk straight through a seated dwarf)
