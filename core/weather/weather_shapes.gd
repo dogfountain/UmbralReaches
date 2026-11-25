@@ -84,6 +84,38 @@ func debug_line() -> String:
 	return "funnel_k %.2f at %s" % [_funnel_k, _funnel_at]
 
 
+static var _funnel_noise: ImageTexture
+
+## The funnel's three tiling noises (R, G, B: 256 px, one cell about 16 px), baked once and shared: the funnel shader samples it instead of
+## hashing a value noise per fragment.
+static func funnel_noise() -> ImageTexture:
+	if _funnel_noise != null:
+		return _funnel_noise
+	var chans: Array[Image] = []
+	for c in 3:
+		var fn := FastNoiseLite.new()
+		fn.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+		fn.seed = 71 + c * 19
+		fn.frequency = 1.0 / 16.0
+		fn.fractal_type = FastNoiseLite.FRACTAL_NONE
+		var im := fn.get_seamless_image(256, 256, false, false, 0.1)
+		im.convert(Image.FORMAT_L8)
+		chans.append(im)
+	var rgb := PackedByteArray()
+	rgb.resize(256 * 256 * 3)
+	var d0 := chans[0].get_data()
+	var d1 := chans[1].get_data()
+	var d2 := chans[2].get_data()
+	for i in 256 * 256:
+		rgb[i * 3] = d0[i]
+		rgb[i * 3 + 1] = d1[i]
+		rgb[i * 3 + 2] = d2[i]
+	var img := Image.create_from_data(256, 256, false, Image.FORMAT_RGB8, rgb)
+	img.generate_mipmaps()
+	_funnel_noise = ImageTexture.create_from_image(img)
+	return _funnel_noise
+
+
 func _build_funnel() -> void:
 	var cyl := CylinderMesh.new()
 	cyl.top_radius = 1.0
@@ -101,6 +133,7 @@ func _build_funnel() -> void:
 		m.set_shader_parameter("spin", 1.1 + 0.6 * float(i) if not skirt else 0.6)
 		m.set_shader_parameter("skirt", 1.0 if skirt else 0.0)
 		m.set_shader_parameter("seed", float(i) * 1.7)
+		m.set_shader_parameter("noise_tex", funnel_noise())
 		m.set_shader_parameter("col_b", Vector3(0.3, 0.31, 0.3).lerp(Vector3(0.2, 0.22, 0.25), float(i) / maxf(float(n), 1.0)) if not skirt else Vector3(0.5, 0.42, 0.32))
 		m.render_priority = i
 		var mi := MeshInstance3D.new()
@@ -117,7 +150,7 @@ func _build_funnel() -> void:
 	# the wreckage whirling round the foot: boards, branches, sods, flung out and drawn in
 	var g := GPUParticles3D.new()
 	g.name = "FunnelDebris"
-	g.amount = [140, 280, 460][clampi(tier, 0, 2)]
+	g.amount = [140, 260, 380][clampi(tier, 0, 2)]
 	g.lifetime = 5.0
 	g.local_coords = true
 	g.top_level = true
