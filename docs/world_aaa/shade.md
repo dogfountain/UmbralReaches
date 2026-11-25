@@ -83,7 +83,7 @@ origin) is at z 3.4; the model is placed at y -HOVER and turned 180 degrees in g
 | chase | 2.0 s | yes | the glide: leaned in, head kept level, arms trailing and stroking in opposition |
 | reach | 2.0 s | yes | arms raised to the wanderer, fingers unfolded and grasping at air, jaw parting |
 | take | 1.2 s | no | the seize: arms open wide, snap shut, jaw drops, it lunges and pulls in |
-| recoil | 1.25 s | no | flinching from light: rears back, forearms over the mask, settles to the idle's first pose |
+| recoil | 1.8 s | no | flinching from light: rears back over 0.7 s, forearms over the mask, held, eased back to the idle's first pose |
 | unmake | 1.4 s | no | torn apart in light: arms flung wide, head thrown back, rising, no shudder (it read as popping at 60 and 144 Hz) |
 | emerge | 1.3 s | no | born: unfolds from a curled knot of limbs into the hover |
 
@@ -127,12 +127,12 @@ delay is a tween on the Shade (freed with it); no signal is left connected.
 | chase | 2.5 / 9 | 2.0 / 7 | 0.6 / 3 | none | 0.0000 |
 | reach | 1.8 / 8 | 1.4 / 4 | 0.2 / 1 | none | 0.0000 |
 | take | 13.1 / 254 | 5.5 / 97 | 8.1 / 87 | none | - |
-| recoil | 21.2 / 268 | 18.5 / 174 | 7.3 / 48 | none | - |
-| unmake | 22.6 / 283 | 15.0 / 185 | 6.0 / 46 | frame 35 (the shudder) | - |
+| recoil | 12.7 / 112 | 11.0 / 62 | 4.3 / 19 | none | - |
+| unmake | 15.7 / 88 | 10.7 / 37 | 4.0 / 12 | none | - |
 | emerge | 1.6 / 9 | 1.6 / 8 | 3.4 / 17 | frame 16 (a key, 17 m/s^2) | - |
 
-  The take, recoil and unmake are fast on purpose (a seize, a flinch, being torn apart) on a body whose claws are 3 m from
-  the shoulder; they were slowed after the first readout (recoil 37 m/s and 742 m/s^2, unmake 46 m/s and 791 m/s^2).
+  The take is fast on purpose (a seize) on a body whose claws are 3 m from the shoulder; the recoil and the unmake were
+  slowed and made C2-smooth after the first readouts (recoil 37 m/s and 742 m/s^2, unmake 46 m/s and 791 m/s^2 at first).
 - Pooling (zz/shade_review.tscn -- --soak, headless, 8 births and unmakings in a row): nodes 284 every time, objects and
   resources flat (3096..3102, 727..733), static memory 262.8..263.0 MB, the spare model present after every unmaking.
 
@@ -169,23 +169,34 @@ their normals are blended (UDN) into the baked normals. Without the folder the b
 - The Eye bones do not deform: the eyes ride the Head bone.
 - Readouts must run before any NLA track exists (a track drives the pose and the numbers are garbage).
 
-## Review captures (25 Nov)
+## Review captures (25 Nov, second round)
 
-Blender (Cycles CPU, night look; `--stage review --which turntable|close|poses|clips`, shots/aaa/shade/, not committed):
-- turntable_night.png (6 angles): the hooded, crowned silhouette with the halo reads at every angle; the mantle's nine tails
-  and moth holes show behind, the hood's tail lies down its back, the arms hang free in front of the swept-back mantle.
-- close_mask.png (from below, as the wanderer sees it): the cracked keel-browed mask deep in the hood's black, two cold
-  eyes in its sockets, violet light in the great crack, the crown's tines round the opening.
-- poses.png (reach, take, recoil, unmake, emerge, chase): every pose reads in silhouette (arms forward; the seize; forearms
-  over the mask; arms flung up; the curled knot; leaning with arms trailing).
-- close_hand.png: four-jointed fingers and dark claws read; the skin detail is in the normal map but the hand is plain at
-  this distance.
+Renders and frames for review (outside the repo, not committed):
+/private/tmp/claude-501/-Users-luke-UmbralReaches/62c6c176-8ed0-4189-bf20-cc282a66d105/scratchpad/shade_review/
+- turntable_night.png, close_mask.png, close_hand.png, close_crown.png, close_back.png, poses.png (Blender, Cycles CPU, the
+  baked sets with the ambientCG scans; the mouth lit as the eye light lights it in game)
+- motion/motion_144n.txt, motion_144.txt (+ _strip.png), motion_60.txt (+ _strip.png): zz/shade_review --motion=144n,144,60,
+  the studio night: born 14 m behind a walking wanderer, chase in the wind (0.7), a fire flares ahead of her: the Shade flinches
+  at the edge of its light, drifts in and is burnt away
+- ingame/: the real night (world/main.tscn, a road far from fires): born, chase, reach, unmade in a brazier's light, a second
+  Shade from the pool takes her
 
-Godot (zz/shade_review.tscn through tools/run_capture.sh, 1280x720, 18 frames): born (the rift and the Shade unfolding out
-of it), chase (it looms over the walking wanderer, eyes and halo bright, the cloth rim-lit), reach (arms and fingers out
-over her), unmade (a brazier flares beside her: the shards burst outward, the cloth burns away with violet edges, smoke).
-Headless: `-- --dry` (built, 132 bones, 69 meshes, 23 chains, 7 clips) and `-- --soak` (8 births, nothing grows).
+## Motion, judged per drawn frame (zz/shade_review --motion)
 
-Still owed / not verified: the cloth springs and the wind were not judged in motion (stills only); the Look modifier's
-head turn and the recoil at the edge of light were not captured; the hand close-up and the strips' pale linen are dim;
-in-hood lighting of the jaw and teeth is dark (the eye light is the only light there).
+Every rendered frame, the drawn place of the claws, the head and three cloth chain tips (in the world, and in the skeleton's
+own space: the clips, the look and the springs without the flight); speed and acceleration per frame; a spike is a frame
+over 4x the acceleration of its neighbours and over 25 m/s^2; a repeated frame stops while its neighbours move.
+
+| pass | body | claws (own) | head (own) | cloth tips (own) |
+|---|---|---|---|---|
+| 60 Hz | 6.0 m/s, 13 m/s^2, no spike | 24 m/s, 400 m/s^2, no spike | 4.9 m/s, 96 m/s^2, 2 spikes | 5-8 m/s, 81-168 m/s^2, no spike |
+| 144 Hz (117 drawn), no frame grabs | 6.0 m/s, 23 m/s^2, no spike | 25 m/s, 1070 m/s^2, no spike | 5.5 m/s, 248 m/s^2, 4 spikes in the unmake | 5-9 m/s, 204-412 m/s^2, 2-5 spikes in the unmake |
+
+The fastest motion is the unmake (arms flung up on a body whose claws are 3 m from the shoulder). Found and fixed on the way:
+a dead stop of the body when it starts dying (it drifts on, slowing and rising), the unmake's middle key (one smootherstep with
+the torn pose swelled in), the flinch cut off by the unmake (two one-shot layers), the recoil's speed (a 0.7 s rearing-back),
+linear interpolation between the 30 fps keys (a step in speed every key: cubic now), the look and the cloth push reading
+physics-rate values under a faster render. The 144 Hz pass with a strip shows huge spikes exactly every 12 frames: the frame
+grab's GPU stall, not the Shade (the pass without grabs is the readout). One repeated frame remains where the unmake fires
+(the skeleton holds for one drawn frame; 7 ms at 144 Hz).
+
