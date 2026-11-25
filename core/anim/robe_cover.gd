@@ -55,6 +55,7 @@ var _sw := PackedFloat32Array()          ## per segment: the lift applied (rad, 
 var _sv := PackedFloat32Array()
 var _tg := PackedFloat32Array()          ## scratch: per segment, the lift wanted this frame
 var _cf := PackedFloat32Array()          ## scratch: per segment, the springs' swing taken out while the body tumbles
+var _rest_gq: Array[Quaternion] = []   ## per segment: its global turn at rest (a tumbling body eases the panels toward it)
 var _rneed := PackedFloat32Array()       ## per segment: what the cover would ask of the garment at rest (subtracted: the cut is neutral)
 var _rest_mode := false
 var _gq: Array[Quaternion] = []          ## scratch: per segment, its global turn as the springs left it
@@ -260,6 +261,9 @@ func setup(sk: Skeleton3D) -> bool:
 	_cf.fill(0.0)
 	_gq.resize(n)
 	_rneed.resize(n)
+	for ci in _seg.size():
+		for b: int in _seg[ci]:
+			_rest_gq.append(sk.get_bone_global_rest(b).basis.get_rotation_quaternion())
 	_rneed.fill(0.0)
 	_geometry(sk)
 	_rest_mode = true                    # the rest pass: what the garment as cut would be asked (see _rneed)
@@ -459,6 +463,8 @@ func _step(sk: Skeleton3D, delta: float) -> void:
 		for s in bones.size():
 			var i := b0 + s
 			var gq := _gp(sk, bones[s]).basis.get_rotation_quaternion()
+			if _calm > 0.001:                # a tumbling body: the springs' swing (any way, sideways too) eased toward hanging as cut
+				gq = gq.slerp(hq * _rest_gq[i], _calm)
 			_gq[i] = gq
 			var dv := gq * _ldir[i]
 			var dr := dv.dot(rad)
@@ -466,8 +472,8 @@ func _step(sk: Skeleton3D, delta: float) -> void:
 			var cur := atan2(dr, dd)
 			var l := _len[i] * sqrt(dr * dr + dd * dd)
 			# the segment keeps part of the turn above it, never folding sharper than FOLD_LIM against it (linear skin over a
-			# sharp fold stretched like an elbow's); a tumbling body: the springs' own swing faded out (_calm)
-			_cf[i] = -_calm * cur
+			# sharp fold stretched like an elbow's)
+			_cf[i] = 0.0
 			var base := cur + _cf[i] + maxf(keep * ext, ext - FOLD_LIM)
 			var reach := l * maxf(cos(base), 0.15)
 			if s == bones.size() - 1:
@@ -537,7 +543,7 @@ func _step(sk: Skeleton3D, delta: float) -> void:
 		var b0 := _base[c]
 		var any := false
 		for s in bones.size():
-			if _sw[b0 + s] > 0.0005 or absf(_cf[b0 + s]) > 0.0005:
+			if _sw[b0 + s] > 0.0005 or _calm > 0.001:
 				any = true
 		if not any:
 			continue
