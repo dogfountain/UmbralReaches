@@ -20,13 +20,16 @@ extends SkeletonModifier3D
 
 const ClothBody := preload("res://core/anim/cloth_body.gd")
 
-const LINING := 0.012                   ## m: the cloth never closer than this to a leg's skin, as the bones draw it
-const MAX_SWING := 1.3                  ## rad: a sprinting thigh lifts the front of the coat this far at most
+const LINING := 0.005                   ## m: and a lining (the bones keep the cloth this clear of the leg's axis plus...
+const RHO := 0.35                       ## ...this share of its radius: the rest of the leg presses INTO the cloth, which the GPU push
+                                        ## (core/anim/cloth_body.gd) wraps round it: a knee outlined in the wool, not a coat held off
+                                        ## the legs like a bell
+const MAX_SWING := 2.8                  ## rad: the most a panel is turned out from hanging (a knee tucked to the chest in a roll)
 const COUPLE := 0.3                     ## how far each robe bone is drawn toward its two neighbours' turn (the cloth between two
                                         ## chains is one piece: chains swinging apart stretched the skin between them)
 const BEND := 0.35                      ## rad: the sharpest fold the springs' coupling allows at a joint down a robe chain
-const SPREAD := 0.6                     ## a panel lifted by a leg takes its neighbours along this far
-const KEEP_FRONT := 0.4                 ## the share of the lift above a joint the cloth below keeps: the front drapes over the knee,
+const SPREAD := 0.4                     ## a panel lifted by a leg takes its neighbours along this far
+const KEEP_FRONT := 0.15                ## the share of the lift above a joint the cloth below keeps: the front drapes over the knee,
 const KEEP_BACK := 0.85                 ## the back swings out over a heel nearly as one panel
 const HEM_REACH := 0.12                 ## m below its hem where a back chain still covers a heel or toe kicked up behind
 const W_FULL := 0.12                    ## a chain carrying this share of the cloth at a leg point's angle must clear it fully
@@ -58,6 +61,8 @@ var _pts := PackedVector3Array()         ## scratch: this frame's leg points, th
 var _prad := PackedFloat32Array()
 var _pbin := PackedInt32Array()
 var _hips := -1
+var _calm := 0.0                         ## 0..1: how far the springs' swing is faded out (the hips turning fast)
+var _hq_prev := Quaternion.IDENTITY
 var _hips_rest_q := Quaternion.IDENTITY
 
 const ANG := 72
@@ -395,6 +400,14 @@ func _process_modification_with_delta(delta: float) -> void:
 	_couple(sk)
 	var hp := sk.get_bone_global_pose(_hips)
 	var hq := hp.basis.get_rotation_quaternion() * _hips_rest_q.inverse()
+	# a tumbling body (a roll, a hard fall): the springs fling the panels anywhere round the hips (they are simulated about them),
+	# and a panel thrown up off the legs left them bare; while the hips turn fast the panels are held round him as they hang
+	# (the springs' swing faded out, in about 0.1 s, given back over half a second), the legs still lifting them
+	if dt > 0.0:
+		var spin := (hq * _hq_prev.inverse()).get_angle() / dt
+		var want := smoothstep(4.0, 9.0, spin)
+		_calm = lerpf(_calm, want, 1.0 - exp(-(12.0 if want > _calm else 2.2) * dt))
+	_hq_prev = hq
 	var up := hq * Vector3.UP
 	var fw := hq * Vector3(0, 0, 1)               # the model faces +z in its own space
 	var rt := up.cross(fw).normalized()
@@ -431,7 +444,7 @@ func _process_modification_with_delta(delta: float) -> void:
 			var dd := dv.dot(down)
 			var cur := atan2(dr, dd)
 			var l := _len[i] * sqrt(dr * dr + dd * dd)
-			var base := cur + keep * ext
+			var base := (1.0 - _calm) * cur + keep * ext       # (a tumbling body: the panels held round him as they hang)
 			var reach := l * maxf(cos(base), 0.15)
 			if s == bones.size() - 1:
 				reach += HEM_REACH * _back[c]
@@ -443,14 +456,21 @@ func _process_modification_with_delta(delta: float) -> void:
 				var v := _pts[k] - j0
 				var py := v.dot(down)
 				var dy := py - hy
-				if dy < 0.01 or dy > reach:
+				if dy < (-0.6 if s == 0 else 0.01) or dy > reach:     # (a thigh raised to the waist or a knee tucked to the chest in a roll)
 					continue
-				var px := v.dot(rad)
-				var tq := atan2(px + _lr[k] + _inset_at(c, py) + LINING - hx, dy)
+				var vx := v.dot(rad) - hx
+				# the point inside the panel by the clearance, measured ACROSS the panel (not level: a panel lifted over a thigh
+				# raised to the waist lies above it, its cloth hanging under the chain toward the thigh): the panel's outward
+				# normal at a turn t is (cos t, -sin t), so (vx, dy).(cos t, -sin t) <= -clear gives t >= acos(-clear / R) - phi
+				var clear := RHO * _lr[k] + _inset_at(c, py) + LINING
+				var rr := sqrt(vx * vx + dy * dy)
+				if rr <= clear + 0.005:
+					continue
+				var tq := acos(clampf(-clear / rr, -1.0, 1.0)) - atan2(dy, vx)
 				need = maxf(need, (tq - base) * w)
 			var lift := 0.0
 			if need > -INF:
-				lift = minf(0.5 * (need + sqrt(need * need + SOFT * SOFT)), MAX_SWING)
+				lift = minf(0.5 * (need + sqrt(need * need + SOFT * SOFT)), maxf(MAX_SWING - base, 0.0))     # (a panel the springs threw in under a leg may come back further)
 			_tg[i] = lift
 			var t := base + lift
 			hx += l * sin(t)

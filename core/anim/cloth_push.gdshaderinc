@@ -18,7 +18,7 @@ void cloth_push(inout vec3 v, inout vec3 n, inout vec3 tg, inout vec3 bn) {
 	vec3 p = v;
 	vec3 nacc = vec3(0.0);
 	float wacc = 0.0;
-	for (int it = 0; it < 2; it++) {
+	for (int it = 0; it < 3; it++) {           // three rounds: a fold caught between two capsules (the thighs, an arm on the chest)
 		for (int i = 0; i < cap_n; i++) {
 			vec3 a = cap_a[i].xyz;
 			vec3 ab = cap_b[i].xyz - a;

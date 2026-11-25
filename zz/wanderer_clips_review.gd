@@ -915,14 +915,21 @@ func _pierce_sample() -> void:
 					if rr >= 0 and rr < PC_NH:
 						best = maxf(best, rmax[((a + da + PC_NA) % PC_NA) * PC_NH + rr])
 			var rv := sqrt(x * x + z * z)
-			if best < 0.0:
+			var over := false                 # a panel lifted over it (cloth as far out within 15 cm above): seen from under the hem
+			if best >= 0.0 and rv > best + 0.005:
+				for dr in range(1, 7):
+					for da in [-1, 0, 1]:
+						var rr: int = r + dr
+						if rr < PC_NH and rmax[((a + da + PC_NA) % PC_NA) * PC_NH + rr] >= rv - 0.02:
+							over = true
+			if best < 0.0 or over:
 				rec["gap_f" if absf(ang) < 1.4 else "gap_b"][part] += 1
 			elif rv > best + 0.005:
 				rec["pierce"][part] += 1
 				frame_n += 1
 				if rv - best > rec["depth"]:
 					rec["depth"] = rv - best
-					rec["worst_part"] = ["thigh", "shin", "boot"][part]
+					rec["worst_part"] = "%s at h %.2f, %.0f deg, r %.2f vs coat %.2f, t=%.2f" % [["thigh", "shin", "boot"][part], h, rad_to_deg(ang), rv, best, _st]
 	if frame_n > rec["worst_n"]:
 		rec["worst_n"] = frame_n
 		rec["worst_t"] = _st
@@ -1043,8 +1050,7 @@ func _jumps(sx: Transform3D, dt: float) -> void:
 
 ## Frame strips: --strip=<segment>,<n> saves n consecutive frames from the middle of that segment into one PNG per rate.
 func _strip_frame() -> void:
-	var cx := _proj_prev                # the frame read back is the last one drawn: crop round where he stood in it
-	_proj_prev = cam.unproject_position(rig.get_global_transform_interpolated().origin + Vector3(0, 0.9, 0)).x
+	var cx := _proj_prev                # the frame read back is the last one drawn: crop round where he was drawn in it (_on_skel)
 	if _strip_seg == "" or _segs[_si][0] != _strip_seg or _st < _strip_t0 or _strip_imgs.size() >= _strip_n:
 		return
 	_strip_k += 1
@@ -1103,6 +1109,8 @@ func _close_segment() -> void:
 ## carry the clips' pose without them on some frames (the modifiers run deferred, at the end of the frame).
 func _on_skel() -> void:
 	var sx := skel.get_global_transform_interpolated()
+	if cam != null and _bi.has("Hips"):
+		_proj_prev = cam.unproject_position(sx * skel.get_bone_global_pose(_bi["Hips"]).origin).x
 	if not _pose.is_empty() and _si >= 0 and _si < _segs.size() and _pose.has(_segs[_si][0]):
 		_pose_line(sx)
 	if _stretch > 0 and _si >= 0 and _si < _segs.size():

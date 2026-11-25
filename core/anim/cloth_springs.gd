@@ -13,6 +13,7 @@ extends RefCounted
 const ClothCollide := preload("res://core/anim/cloth_collide.gd")
 const RobeCover := preload("res://core/anim/robe_cover.gd")
 const ClothBody := preload("res://core/anim/cloth_body.gd")
+const BACK_WEIGHT := 1.45                   ## the robe's back chains' gravity against the family's (the model faces +z)
 
 const FAMILIES := {
 	# family: [stiffness, drag, gravity, radius, damping at the root, at the end, colliders]
@@ -71,8 +72,15 @@ static func attach(sk: Skeleton3D, size := 1.0, lod: int = 0) -> SpringBoneSimul
 	sb.setting_count = chains.size()
 	var g0 := PackedFloat32Array()              # each chain's own gravity and drag (weather() scales them for a soaked cloth)
 	var d0 := PackedFloat32Array()
+	var hb := sk.find_bone("Hips")
 	for ch in chains:
-		g0.append(float((ch[2] as Array)[2]))
+		var g := float((ch[2] as Array)[2])
+		# the robe's back hangs heavier (Luke, 25 Nov: the boot peeked under the back hem at push-off): its hem stays down over a
+		# heel instead of flaring off it in every walk; the front and sides keep the family's weight
+		if String(ch[0]).begins_with("Cloth_robe") and hb >= 0:
+			var r0 := sk.get_bone_global_rest(sk.find_bone(ch[0])).origin - sk.get_bone_global_rest(hb).origin
+			g *= lerpf(1.0, BACK_WEIGHT, smoothstep(0.2, 0.9, -r0.z / maxf(Vector2(r0.x, r0.z).length(), 0.001)))
+		g0.append(g)
 		d0.append(float((ch[2] as Array)[1]))
 	sb.set_meta(&"g0", g0)
 	sb.set_meta(&"d0", d0)
@@ -90,7 +98,7 @@ static func attach(sk: Skeleton3D, size := 1.0, lod: int = 0) -> SpringBoneSimul
 		sb.set_stiffness(k, fam[0])
 		sb.set_stiffness_damping_curve(k, _ramp(fam[4], fam[5]))
 		sb.set_drag(k, fam[1])
-		sb.set_gravity(k, fam[2])
+		sb.set_gravity(k, g0[k])
 		if hips:
 			sb.set_center_from(k, SpringBoneSimulator3D.CENTER_FROM_BONE)
 			sb.set_center_bone_name(k, "Hips")

@@ -56,7 +56,8 @@ static func capsules(sk: Skeleton3D, fit := true) -> Array:
 	for s in ["Left", "Right"]:
 		var kn: Vector3 = P.call(s + "LowerLeg")
 		var an: Vector3 = P.call(s + "Foot")
-		defs.append([s + "UpperLeg", P.call(s + "UpperLeg"), kn, 0.19 * ul])
+		# the thigh from a little below the hip joint: its round end at the joint stood out of the hip into the coat's waist
+		defs.append([s + "UpperLeg", (P.call(s + "UpperLeg") as Vector3).lerp(kn, 0.18), kn, 0.19 * ul])
 		defs.append([s + "LowerLeg", kn, an, 0.15 * ul])
 		if has.call(s + "Toes"):
 			var ball: Vector3 = P.call(s + "Toes")
@@ -289,7 +290,7 @@ func cap_name(i: int) -> String:
 
 ## The shader's push (cloth_push.gdshaderinc) on the CPU: `p` (skeleton space) out of these capsules, for a garment `pad` thick.
 static func push(p: Vector3, pad: float, ca: PackedVector4Array, cb: PackedVector4Array) -> Vector3:
-	for it in 2:
+	for it in 3:
 		for i in ca.size():
 			var a := Vector3(ca[i].x, ca[i].y, ca[i].z)
 			var ab := Vector3(cb[i].x, cb[i].y, cb[i].z) - a
