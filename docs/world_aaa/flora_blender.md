@@ -136,6 +136,24 @@ whatever its size.
 - Godot: `tools/run_capture.sh godot --path . res://zz/flora_wind_shots.tscn -- --out=<dir>`: a meadow by Hearthward, the Thornwood,
   the Hollow Fen, each in the clear night's wind and then in a forced gale (two frames 0.4 s apart each), with the eased wind printed.
 
+## What could batch further (for the 120 fps gate; the lead measures on a quiet machine)
+
+The meadow by Hearthward drew ~2 100 draws and 3.7 M primitives in the 25 Nov capture (all systems). The flora's share and what would cut
+it, cheapest first:
+- **One MultiMesh per species per chunk** instead of one per variant: put a species' variants in one mesh (one surface per material)
+  and pick the variant per instance in the shader (INSTANCE_CUSTOM.x selects a vertex range, the others collapse) or, simpler, give
+  each variant its own chunk so a chunk holds one oak variant (the placement already limits variants per chunk). Grass alone draws
+  up to 3 variants x 2 clumps per chunk: merging the three variants of a biome set into one mesh (blades chosen by hash in the
+  shader) cuts grass draws by ~3x.
+- **Shared materials across kinds:** every tree's leaves already share one material and one atlas; the bark is one material per bark
+  kind (8). A bark texture array (8 layers, layer index in CUSTOM0.a) would let all bark share one material, so the renderer can sort
+  them into fewer pipeline changes (Godot still issues one draw per MultiMesh).
+- **Impostor ranges:** LOD2 ends at 125 m authored (~188 m pushed) and the impostor carries on to the far tree end (230 / 345 m);
+  starting the impostor at ~90 m authored would replace most LOD2 draws (16 % of the cards plus limbs) by 4 triangles a tree.
+- **Grass far clump:** the far clumps (20-70 tris) out to ~69 m are about half the grass's triangles; thin_keep 0.45 (from 0.6) now
+  drops more of them past 12 m, the near places get denser in exchange.
+- **Shadows:** only LOD0 casts; leaf cards could stop casting at Medium (their shadow is mostly lost in the moon's soft shadow).
+
 ## What the captures showed (25 Nov)
 
 - Still air: the crowns read as volumes in the variants' hues (emerald birch and oak, the copper oaks crimson and gold, teal pines,

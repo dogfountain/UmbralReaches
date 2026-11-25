@@ -1307,7 +1307,10 @@ static func _under_cell(rng: RandomNumberGenerator, items: Dictionary, out: Arra
 			continue                                   # pads only on open water
 		rate *= _under_mod(code, x, z, cov, near_spawn)
 		if code <= 3 or code == 5 or code == 6 or code == 8:
-			rate *= Detail.wild(x, z)                       # grass, flowers, heather, litter, moss: thinner in the wild between places
+			var wv := Detail.wild(x, z)
+			rate *= wv                                      # grass, flowers, heather, litter, moss: thinner in the wild between places
+			if code == 0 and _grass_sets:
+				rate *= 1.0 + 0.6 * smoothstep(0.8, 1.0, wv)    # the Blender grass is a lawn near places and ways (Luke: dense near places only)
 		var expect := rate * UCELL * UCELL
 		var n := int(expect)
 		if rng.randf() < expect - n:
@@ -1398,7 +1401,7 @@ static func _under_mod(code: int, x: float, z: float, cov: float, near_spawn: bo
 	var m := 1.0
 	match code:
 		0, 2, 3, 1:                                    # grass, flowers, heather, tallgrass
-			m *= 1.0 - 0.75 * cov
+			m *= 1.0 - (0.5 if code == 0 and _grass_sets else 0.75) * cov      # (the Blender grass keeps a woodland floor under the crowns)
 			m *= clampf(0.85 + _nv(0, 1, x, z) * 0.7, 0.35, 1.4)
 		4:                                             # fern
 			m *= 0.35 + 1.1 * cov

@@ -184,7 +184,7 @@ func _collect_draws(host: Node) -> void:
 ## its chain between ranges that do not move: pulled in, they would open a hole before the impostor).
 static func _far_tag(f: Array, n: Object) -> bool:
 	if n.has_meta(&"authored"):
-		return f[1] == "im"
+		return false                         # (the Blender trees' LODs hand over in their shaders by lod_band: a node range cut would pop)
 	return f[1] == "fs" or f[1] == "fc"
 
 

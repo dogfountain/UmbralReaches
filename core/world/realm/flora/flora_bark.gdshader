@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode diffuse_burley, world_vertex_coords;
 #include "res://core/weather/wind.gdshaderinc"
+#include "res://core/world/realm/flora/flora_lod.gdshaderinc"
 // Bark of the Blender trees and bushes (tools/blender/flora/flora_tree.py; docs/world_aaa/flora_blender.md). The mesh carries:
 //   UV       tiling bark UV (u round the stem in whole tiles, v metres along / tile)
 //   UV2      x = the branch's sway weight (0 trunk and roots -> 1 twig tips), y = the branch's phase: the wind (wx_tree_authored), the
@@ -32,6 +33,7 @@ global uniform float flora_range_k;
 
 varying float v_ao;
 varying float v_moss;
+varying float v_lodd;
 
 void vertex() {
 	vec3 org = MODEL_MATRIX[3].xyz;
@@ -43,10 +45,14 @@ void vertex() {
 	}
 	VERTEX += wx_tree_authored(VERTEX, org, UV2);
 	v_ao = CUSTOM0.r;
+	v_lodd = flora_lod_dist(org);
 	v_moss = CUSTOM0.g;
 }
 
 void fragment() {
+	if (flora_lod_cut(v_lodd, FRAGCOORD.xy)) {
+		discard;
+	}
 	float d = length(VERTEX);
 	float a = clamp((d - fade_min) / max(fade_max - fade_min, 0.001), 0.0, 1.0);
 	if (a < 1.0) {

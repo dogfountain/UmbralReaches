@@ -48,6 +48,8 @@ const PROPS := {
 
 const FADE_BAND := 6.0                 ## realm_foliage.gdshader thins over fade_end .. fade_end + 6
 const PLANT_REACH := 17.0              ## a 24 m chunk's half diagonal: a per-plant fade's chunk is culled this much after its band
+const TREE_REACH := 23.0               ## a 32 m tree chunk's half diagonal: a Blender tree LOD's chunk is drawn this far past its band
+const LOD_BAND := 8.0                  ## metres a Blender tree's LOD hands over to the next across (its shader's dither)
 
 ## Undergrowth share kept and range scale per detail level (0 low, 1 medium, 2 high). Medium is the
 ## look as built. Low keeps 60 % of the undergrowth (evenly: instance order is shuffled per chunk)
@@ -258,6 +260,8 @@ static func emit(host: Node3D, items: Dictionary, stones: Dictionary, canopy: Di
 					cs.transform = Transform3D(bas.orthonormalized(), Vector3(buf[o + 3], buf[o + 7], buf[o + 11]) + bas.y.normalized() * sz.y * sc * 0.5)
 					body.add_child(cs)
 	counts.x += FarDetail.shells(host, canopy, TREE_CHUNK, ground)
+	if host.get_node_or_null(^"FloraCam") == null:
+		host.add_child(preload("res://core/world/realm/flora/flora_cam.gd").new())   # (flora_cam for the Blender trees' LOD hand-over)
 	_lod_ready.clear()
 	if not preload("res://core/world/realm/gen_cache.gd").dev():
 		# the placement buffers (RealmFlora's: about 570,000 instances, ~37 MB) live in the MultiMeshes now; past this
@@ -327,7 +331,25 @@ static func _batch(ch: Node3D, buf: PackedFloat32Array, n: int, nm: String, mesh
 	mmi.extra_cull_margin = 1.5
 	if tag == "s" or tag == "fs":
 		mmi.lod_bias = 0.45                # trunks and branches simplify early; cards never do
-	if swap:
+	if swap and authored:
+		# A Blender tree's LOD chain dissolves IN ITS SHADER, tree by tree: each LOD keeps a pixel where an interleaved-gradient value is
+		# over its fade-out share and the next LOD keeps exactly the pixels it gives up (the same value, the same band), so the two never
+		# draw the same pixel twice nor leave one empty, and nothing is drawn blended (the engine's FADE_SELF drew a fading MultiMesh in the
+		# transparent pass: every card of a near crown went see-through when its chunk's box sat in the band). The engine range only culls
+		# the chunk, a tree chunk's half diagonal past the band, with no fade of its own (FadeGuard leaves it: meta fade_end).
+		var rk := StreamingQuality.range_k()
+		var far_end := StreamingQuality.far_tree_end() * rk
+		var b := rb * rk
+		var e := re * rk if re > 0.0 else far_end
+		var band := Vector4(maxf(b - LOD_BAND, 0.0), b, e - (LOD_BAND if re > 0.0 else 20.0), e)
+		mmi.material_override = FloraAssets.ranged_lod(mesh.surface_get_material(0), band)
+		mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
+		mmi.visibility_range_begin = maxf(0.0, band.x - TREE_REACH)
+		mmi.visibility_range_begin_margin = 0.0
+		mmi.visibility_range_end = band.w + TREE_REACH
+		mmi.visibility_range_end_margin = 0.0
+		mmi.set_meta(&"fade_end", true)
+	elif swap:
 		# Luke, 8 Nov: the near tree dissolves in over its far mesh (it switched in whole at NEAR_END while the far
 		# one dithered out). The far mesh stays solid under it from FAR_UNDER metres inside the near tree's fade and
 		# goes in one step where the near tree is already whole, so the dissolve never shows a hole (two dithers over

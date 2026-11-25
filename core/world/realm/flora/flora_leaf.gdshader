@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode cull_disabled, diffuse_burley, world_vertex_coords;
 #include "res://core/weather/wind.gdshaderinc"
+#include "res://core/world/realm/flora/flora_lod.gdshaderinc"
 // Leaf cards of the Blender trees and bushes, and their far impostors (tools/blender/flora/flora_tree.py, flora_cards.py;
 // docs/world_aaa/flora_blender.md). The atlas (art/textures/flora/flora_leaf_*) is rendered from modelled branchlets:
 //   albedo_tex  colour, alpha = coverage (soft-edged: the scissor plus alpha antialiasing keep the modelled outline)
@@ -40,6 +41,7 @@ varying vec3 wpos;
 varying float vhue;
 varying float vsheen;
 varying float vocc;
+varying float v_lodd;
 
 void vertex() {
 	vec3 org = MODEL_MATRIX[3].xyz;
@@ -56,6 +58,7 @@ void vertex() {
 		}
 	}
 	wpos = VERTEX;
+	v_lodd = flora_lod_dist(org);
 	vhue = 0.0;
 	vsheen = 0.0;
 	vocc = 1.0;
@@ -77,6 +80,9 @@ void vertex() {
 }
 
 void fragment() {
+	if (flora_lod_cut(v_lodd, FRAGCOORD.xy)) {
+		discard;
+	}
 	vec4 t = texture(albedo_tex, UV);
 	vec2 sz = vec2(textureSize(albedo_tex, 0));
 	vec2 dx = dFdx(UV * sz);

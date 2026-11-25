@@ -245,6 +245,22 @@ static func ranged(mat: Material, fade_end: float, lod_swap := 0.0) -> Material:
 	return out as Material
 
 
+## The material `mat` for one LOD of a Blender tree: `band` = (fade in from, fully in at, fade out from, gone at), metres from the
+## camera to the tree's root (flora_leaf / flora_bark .gdshader lod_band). One copy per kind and band, shared by every chunk.
+static func ranged_lod(mat: Material, band: Vector4) -> Material:
+	var sm := mat as ShaderMaterial
+	if sm == null:
+		return mat
+	var key := [mat.get_instance_id(), snappedf(band.x, 0.01), snappedf(band.y, 0.01), snappedf(band.z, 0.01), snappedf(band.w, 0.01)]
+	var out: Variant = _ranged.get(key)
+	if out == null:
+		var m := sm.duplicate() as ShaderMaterial
+		m.set_shader_parameter(&"lod_band", band)
+		_ranged[key] = m
+		out = m
+	return out as Material
+
+
 ## Every flora material with one mesh that draws it (the loading screen warms each on its real vertex format: world_warm.gd).
 static func warm_pairs() -> Array:
 	var out: Array = []
