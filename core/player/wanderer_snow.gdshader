@@ -27,9 +27,10 @@ void vertex() {
 }
 
 void fragment() {
-	float up = smoothstep(0.42, 0.85, normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz).y);   // the drawn (skinned) normal, in the world
+	float up = smoothstep(0.22, 0.7, normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz).y)
+		* smoothstep(1.1, 1.3, wp.y);     // the hood and the shoulders (the model stands on its origin): a blown hem is not a ledge   // the drawn (skinned) normal, in the world
 	float n = vnoise(wp * 9.0) * 0.6 + vnoise(wp * 23.0) * 0.4;
-	float cover = clamp(snow * 1.6 - (1.0 - up) * 1.2 - (1.0 - n) * 0.55, 0.0, 1.0);
+	float cover = clamp(snow * 1.45 - (1.0 - up) * 1.0 - (1.0 - n) * 0.65, 0.0, 1.0);
 	ALBEDO = vec3(0.80, 0.83, 0.88);
 	ROUGHNESS = 0.82;
 	SPECULAR = 0.35;
