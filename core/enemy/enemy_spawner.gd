@@ -81,7 +81,7 @@ const REALM_CAMPS: Array[Dictionary] = [
 	{"at": Vector3(-184.0, 60.0, 161.5), "kinds": ["burrower", "mite", "mite", "mite"], "probe": 0.0, "r": 1.8},     # the press-house rows
 	# The Waiting Field (tier 1): the pilgrims, buried facing the mountain, waiting. Risen Pilgrims lie
 	# under their graves until you walk among them; ossuants and chanters keep the vigil.
-	{"at": Vector3(-67.0, 60.0, 205.0), "kinds": ["pilgrim", "pilgrim", "chanter"], "probe": 0.0},  # the west tombs
+	{"at": Vector3(-64.5, 60.0, 199.5), "kinds": ["pilgrim", "pilgrim", "chanter"], "probe": 0.0},  # the west tombs (inside the Waiting Field's west edge: at -67, 205 the spread put it in the Ossuary's ground and the field fielded no chanter)
 	{"at": Vector3(-9.0, 60.0, 173.0), "kinds": ["ossuant", "pilgrim", "ossuant"], "probe": 0.0},   # the east tombs
 	{"at": Vector3(-49.0, 60.0, 199.0), "kinds": ["pilgrim", "pilgrim", "pilgrim", "pilgrim"], "probe": 0.0, "r": 3.0},   # a row of graves below the mausoleum
 	{"at": Vector3(-77.0, 60.0, 169.0), "kinds": ["chanter", "ossuant", "quiller"], "probe": 0.0},  # the field's west edge (was -36,124: 12 m from Sister Agathe's fire)
