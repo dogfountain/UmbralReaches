@@ -37,6 +37,7 @@ static var _ring: ImageTexture   ## the mark's ring, painted once
 
 func _ready() -> void:
 	player = get_parent() as Player
+	set_process(false)
 	# made now, hidden: the loading screen's pipeline sweep draws them once (pipeline_warm.gd). Made the first time an
 	# anchor came in reach, the mark compiled its own pipeline in the frame it showed (70 ms riding into Hearthward)
 	_build_mark()
@@ -128,6 +129,7 @@ func start(a: Node3D) -> bool:
 		land = a.global_position + Vector3.DOWN * 1.2 + out * 0.9
 	_to = land
 	_pulling = true
+	set_process(true)                                  # the line is drawn per frame only while hauling
 	_t = 0.0
 	_stuck = 0.0
 	_speed = maxf(Vector3(player.velocity.x, 0.0, player.velocity.z).length(), 6.0)
@@ -162,6 +164,7 @@ func finish(pop := true) -> void:
 	if not _pulling:
 		return
 	_pulling = false
+	set_process(false)
 	var out := Vector3.ZERO
 	if is_instance_valid(_anchor):
 		out = _anchor.global_position - player.global_position
@@ -178,6 +181,7 @@ func finish(pop := true) -> void:
 func cancel() -> void:
 	if _pulling:
 		_pulling = false
+		set_process(false)
 		if _line:
 			_line.visible = false
 
