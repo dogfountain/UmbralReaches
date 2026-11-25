@@ -21,10 +21,21 @@ const MAX := ["cloud_cover", "cloud_speed", "wet_spec", "sparkle", "ember"]
 static var _t := {}
 static var _order: Array = []
 static var _clock := 0.0
+static var _gather := 0.0               ## time since the targets were last blended (20 Hz: the 0.8 s ease below carries them smooth)
+const GATHER_EVERY := 0.05
 
 
 static func step(dt: float) -> void:
 	_clock += dt
+	_gather += dt
+	if _t.is_empty() or _gather >= GATHER_EVERY:
+		_gather = 0.0
+		_blend_targets()
+	_ease_published(dt)
+
+
+## The kinds' light blocks blended onto the clear night (the target of the ease), 20 Hz: the weights it reads are themselves eased over 0.6 s.
+static func _blend_targets() -> void:
 	var clear: Dictionary = WxState.LIGHT_CLEAR
 	if _t.is_empty():
 		for k: String in clear:
@@ -81,7 +92,10 @@ static func step(dt: float) -> void:
 				_t[k] = maxf(float(_t[k]), lerpf(base, float(li[k]), we))
 	if (_t["sky_dir"] as Vector3).length() > 0.001:
 		_t["sky_dir"] = (_t["sky_dir"] as Vector3).normalized()
-	# ease (0.8 s) into the published state; the flash is the bolts' own envelope
+
+
+## Ease (0.8 s) into the published state every frame; the flash is the bolts' own envelope.
+static func _ease_published(dt: float) -> void:
 	var k := 1.0 - exp(-dt / 0.8)
 	var L: Dictionary = WxState.light
 	for key: String in _t:
