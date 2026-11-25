@@ -3,15 +3,15 @@ extends Node3D
 ## no skeleton, a stall) quits with code 1.
 ##   godot --headless --path . res://zz/shade_review.tscn -- --dry          parse, build, check the wiring, quit
 ##   godot --headless --path . res://zz/shade_review.tscn -- --soak         8 births and unmakings: nothing may grow
-##   tools/run_capture.sh godot --path . --resolution 1280x720 res://zz/shade_review.tscn -- --out=<dir> [--world] [--motion=144 [--notiles]]
-## (--notiles: no strip, so no frame is grabbed: a grab stalls the GPU and its catch-up frames read as spikes at 144 Hz)
+##   tools/run_capture.sh godot --path . --resolution 1280x720 res://zz/shade_review.tscn -- --out=<dir> [--world] [--motion=144n,144,60]
+## (a pass ending in n takes no strip, so no frame is grabbed: a grab stalls the GPU and its catch-up frames read as spikes)
 ## Default: the review strip (born behind the wanderer, the chase, the reach, unmade in a brazier's light, a second one's take),
 ## one PNG a beat. --world plays it in the real night (world/main.tscn, a flat dark spot of the Realm) instead of the studio.
 ## --motion=HZ: every rendered frame at HZ (vsync off) is measured: the claws, the head, the mantle's, the hood tail's and a
 ## strip's chain tips, the body; speed and acceleration per frame, spikes (a pop) and repeated frames (a step); a strip of
 ## tiles 12 a second; the Shade chases in the wind, turns its head, flinches at the edge of a fire's light, burns away in it.
 
-const LIMIT := 120.0
+const LIMIT := 300.0
 const WxState := preload("res://core/weather/wx_state.gd")
 const TRACK := ["Head", "LeftMiddleTip", "RightIndexTip", "Cloth_mantle_4_3", "Cloth_liripipe_0_3", "Cloth_strip_1_1"]
 
@@ -34,6 +34,8 @@ var _tiles: Array[Image] = []
 var _tile_every := 1
 var _frame := 0
 var _events: Array[String] = []
+var _passes: PackedStringArray = []
+var _notiles := false
 
 
 func _ready() -> void:
@@ -46,7 +48,8 @@ func _ready() -> void:
 		elif a == "--world":
 			world = true
 		elif a.begins_with("--motion="):
-			motion_hz = int(a.trim_prefix("--motion="))
+			_passes = a.trim_prefix("--motion=").split(",", false)
+			motion_hz = int(_passes[0].trim_suffix("n"))
 		elif a.begins_with("--wind="):
 			wind = float(a.trim_prefix("--wind="))
 	DirAccess.make_dir_recursive_absolute(out)
@@ -215,29 +218,43 @@ func _setup_world() -> void:
 	await get_tree().create_timer(3.0).timeout
 	await get_tree().physics_frame
 	var space := get_world_3d().direct_space_state
+	# on a road (open ground, no thicket to hide it), mid-way along a long straight stretch, flat, with no fire within 26 m;
+	# the Shade comes down the road behind her
 	var best := Vector2(58.0, 18.0)
+	var best_d := Vector2(-1.0, 0.0)
 	var best_s := 1.0e9
-	for c: Vector2 in [Vector2(58, 18), Vector2(70, 30), Vector2(45, 60), Vector2(95, 10), Vector2(30, -10), Vector2(110, 40),
-			Vector2(20, 95), Vector2(150, 60), Vector2(-40, 30), Vector2(-100, 70), Vector2(60, 140), Vector2(-60, 110)]:
-		var lo := 1.0e9
-		var hi := -1.0e9
-		var pen := 0.0
-		for ring: float in [0.0, 10.0, 22.0]:
-			for k in (1 if ring == 0.0 else 12):
-				var q := c + Vector2(cos(TAU * float(k) / 12.0), sin(TAU * float(k) / 12.0)) * ring
-				var y := RealmLayout.ground(space, q.x, q.y)
-				lo = minf(lo, y)
-				hi = maxf(hi, y)
-				if LightGrid.is_lit(Vector3(q.x, y, q.y), true):
-					pen += 30.0
-		if hi - lo + pen < best_s:
-			best_s = hi - lo + pen
-			best = c
+	for path: Dictionary in RealmLayout.BASE_PATHS:
+		var pts: Array = path["pts"]
+		for i in range(pts.size() - 1):
+			var a2: Vector2 = RealmLayout.sp2(pts[i])
+			var b2: Vector2 = RealmLayout.sp2(pts[i + 1])
+			if a2.distance_to(b2) < 40.0:
+				continue
+			var c := (a2 + b2) * 0.5
+			var lo := 1.0e9
+			var hi := -1.0e9
+			var pen := 0.0
+			for ring: float in [0.0, 12.0, 26.0]:
+				for k in (1 if ring == 0.0 else 12):
+					var q := c + Vector2(cos(TAU * float(k) / 12.0), sin(TAU * float(k) / 12.0)) * ring
+					var y := RealmLayout.ground(space, q.x, q.y)
+					lo = minf(lo, y)
+					hi = maxf(hi, y)
+					if LightGrid.is_lit(Vector3(q.x, y, q.y), true):
+						pen += 30.0
+			if hi - lo + pen < best_s:
+				best_s = hi - lo + pen
+				best = c
+				best_d = (a2 - b2).normalized()
 	origin = Vector3(best.x, RealmLayout.ground(space, best.x, best.y), best.y)
 	print("SHADE_REVIEW world spot ", origin, " score ", snappedf(best_s, 0.01))
 	p.teleport(origin + Vector3.UP * 0.12)
 	p.velocity = Vector3.ZERO
 	p.reset_physics_interpolation()
+	await get_tree().physics_frame
+	_road = Vector3(best_d.x, 0.0, best_d.y)
+	_from = _clear_bearing(30.0)       # (rays inside a physics tick: the space is not there in a process frame)
+	print("SHADE_REVIEW world bearing ", _from)
 	_make_cam(get_tree().root)
 	await get_tree().create_timer(0.5).timeout
 
@@ -258,6 +275,8 @@ func _snap(tag: String) -> void:
 func _aim(at: Vector3, from_off: Vector3) -> void:
 	cam.global_position = at + from_off
 	cam.look_at(at, Vector3.UP)
+	if not cam.current:
+		cam.make_current()
 
 
 func _wait(s: float) -> void:
@@ -276,12 +295,37 @@ func _physics_process(delta: float) -> void:
 		p.gloom = minf(p.gloom, p.gloom_max * 0.9)       # under the cap: the wanderer never spawns a Shade of her own
 
 
+var _from := Vector3(-1.0, 0.0, 0.0)   ## the bearing a Shade comes from (the real night: one with a clear line to her)
+var _road := Vector3.ZERO              ## the real night: the road's direction behind her (tried first)
+
+
 func _spawn_shade(back: float) -> Shade:
 	var s := Shade.new()
 	(main if world else self).add_child(s)
 	s.target = p
-	s.global_position = p.global_position + Vector3(-back, Shade.HOVER, 0.0)
+	s.global_position = p.global_position + _from * back + Vector3.UP * Shade.HOVER
 	return s
+
+
+## Of sixteen bearings, the first along which the Shade sees her all the way in (its own wall test: from where it hovers to
+## her chest, at a quarter, half, three quarters and all of `back`), so it closes without rounding a wall.
+func _clear_bearing(back: float) -> Vector3:
+	var space := get_world_3d().direct_space_state
+	var chest := p.global_position + Vector3.UP * 0.9
+	for k in 17:
+		var a := PI + TAU * float(k - 1) / 16.0
+		var d := _road if k == 0 and _road != Vector3.ZERO else Vector3(cos(a), 0.0, sin(a))
+		var clear := true
+		for f: float in [0.25, 0.5, 0.75, 1.0]:
+			var at := p.global_position + d * back * f + Vector3.UP * Shade.HOVER
+			var q := PhysicsRayQueryParameters3D.create(at, chest)
+			q.collision_mask = Layers.WORLD
+			if not space.intersect_ray(q).is_empty():
+				clear = false
+				break
+		if clear:
+			return d
+	return Vector3(-1.0, 0.0, 0.0)
 
 
 # --- the runs ---------------------------------------------------------------------------------
@@ -300,7 +344,9 @@ func _run() -> void:
 	if motion_hz > 0:
 		await _motion()
 		return
-	shade = _spawn_shade(16.0)
+	shade = _spawn_shade(26.0 if world else 16.0)     # (she stands still in the real night: it starts further off)
+	if world:
+		shade.speed = 3.5               # (the review's pace, so the born, chase and reach beats come before it reaches her)
 	await get_tree().process_frame
 	if shade._skel == null or shade._tree == null:
 		_fail("the model has no skeleton or no clips")
@@ -404,22 +450,39 @@ func _soak() -> void:
 
 # --- motion: every frame measured --------------------------------------------------------------
 
+## --motion=passes: "144n,144,60" (n: no tiles, so no frame grab stalls the readout), one scenario per pass, each a fresh
+## birth from the pool, the wanderer put back where she started (one queue ticket for all of them)
 func _motion() -> void:
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	var start := p.global_position
+	for pass_s: String in _passes:
+		_notiles = pass_s.ends_with("n")
+		motion_hz = int(pass_s.trim_suffix("n"))
+		p.global_position = start
+		p.reset_physics_interpolation()
+		_log.clear()
+		_events.clear()
+		_tiles.clear()
+		_frame = 0
+		await _wait(1.0)
+		await _motion_pass("%s" % pass_s)
+
+
+func _motion_pass(tag: String) -> void:
 	Engine.max_fps = motion_hz
 	_tile_every = maxi(1, motion_hz / 12)
 	RenderingServer.frame_pre_draw.connect(_sample)
-	shade = _spawn_shade(14.0)
+	shade = _spawn_shade(30.0 if world else 14.0)      # (she stands still in the real night: it starts further off)
 	await _wait(1.4)                    # born: its emerge plays out
 	_rec = true
-	_walking = true
+	_walking = not world                # (in the real night she stands on the dark spot: a walk can reach a lit place)
 	for i in 10:                        # 1 s of the chase in the wind, the camera beside it
 		await _wait(0.1)
 		_aim(shade.global_position + Vector3(0, -0.9, 0), Vector3(-2.0, 0.4, 13.0))
 	_walking = false
 	# a fire flares ahead of the wanderer: its light reaches 3 m behind her, so the Shade's look ahead finds it first
 	# (it flinches at the edge of the light), then it drifts in and is burnt away
-	var fire := _brazier(p.global_position + Vector3(9.0, 0.0, 0.0))
+	var fire := _brazier(p.global_position - _from * 9.0)
 	var guard := 0
 	while is_instance_valid(shade) and guard < 1200:
 		await get_tree().process_frame
@@ -431,8 +494,9 @@ func _motion() -> void:
 	_rec = false
 	RenderingServer.frame_pre_draw.disconnect(_sample)
 	LightGrid.unregister(fire)
-	_readout()
-	_strip()
+	fire.queue_free()
+	_readout(tag)
+	_strip(tag)
 
 
 func _sample() -> void:
@@ -457,7 +521,7 @@ func _sample() -> void:
 		(_log.get_or_add(nm, []) as Array).append([g.origin, dt])
 		# and in the skeleton's own space: the clips, the look and the springs alone, without its flight
 		(_log.get_or_add(nm + " (own)", []) as Array).append([sk.get_bone_global_pose(bi).origin, dt])
-	if _frame % _tile_every == 0 and _tiles.size() < 48 and DisplayServer.get_name() != "headless" and not OS.get_cmdline_user_args().has("--notiles"):
+	if _frame % _tile_every == 0 and _tiles.size() < 48 and DisplayServer.get_name() != "headless" and not _notiles:
 		_grab_tile.call_deferred()
 
 
@@ -468,14 +532,14 @@ func _grab_tile() -> void:
 	_tiles.append(img)
 
 
-func _readout() -> void:
+func _readout(tag: String) -> void:
 	var lines: Array[String] = []
 	var dts: Array = []
 	for e: Array in _log.get("Body", []):
 		dts.append(float(e[1]))
 	dts.sort()
 	var med_dt: float = dts[dts.size() / 2] if not dts.is_empty() else 0.0
-	lines.append("MOTION hz=%d frames=%d dt median %.2f ms (%.0f Hz)" % [motion_hz, dts.size(), med_dt * 1000.0, 1.0 / maxf(med_dt, 1e-6)])
+	lines.append("MOTION %s hz=%d frames=%d dt median %.2f ms (%.0f Hz)" % [tag, motion_hz, dts.size(), med_dt * 1000.0, 1.0 / maxf(med_dt, 1e-6)])
 	for nm: String in _log:
 		var rows: Array = _log[nm]
 		var v: Array[float] = []
@@ -514,14 +578,14 @@ func _readout() -> void:
 		if _events[i].get_slice(" ", 0).get_slice(":", 1) != _events[i - 1].get_slice(" ", 0).get_slice(":", 1):
 			marks.append(_events[i])
 	lines.append("  events: " + ", ".join(marks))
-	var f := FileAccess.open("%s/motion_%dhz.txt" % [out, motion_hz], FileAccess.WRITE)
+	var f := FileAccess.open("%s/motion_%s.txt" % [out, tag], FileAccess.WRITE)
 	for l in lines:
 		print(l)
 		f.store_line(l)
 	f.close()
 
 
-func _strip() -> void:
+func _strip(tag: String) -> void:
 	if _tiles.is_empty():
 		return
 	var cols := 6
@@ -529,7 +593,7 @@ func _strip() -> void:
 	var sheet := Image.create(320 * cols, 180 * rows, false, _tiles[0].get_format())
 	for i in _tiles.size():
 		sheet.blit_rect(_tiles[i], Rect2i(0, 0, 320, 180), Vector2i((i % cols) * 320, (i / cols) * 180))
-	sheet.save_png("%s/motion_%dhz_strip.png" % [out, motion_hz])
+	sheet.save_png("%s/motion_%s_strip.png" % [out, tag])
 	_n += 1
 
 
