@@ -1,56 +1,71 @@
-"""The four suites: Hearthward (act 1), the Peal (act 2), Aurel's wrong turn (act 3) and the Ending. A suite is eight stems that share
-one tempo, one key and one length, so score_director can fade any of them in or out on a bar line and they stay in step:
+"""The four suites: Hearthward (act 1), the Peal (act 2), Aurel's wrong turn (act 3) and the Ending, scored DARK CINEMATIC (Luke, 25 Nov:
+'some stuff sounds medieval'): drones and pedal tones, divisi low strings, brass swells, deep drums, a sung choir, sparse high colour.
+Only the village keeps the folk colour: Hearthward's `rest` stem (by a fire, in an inn) stays modal harp, cello and viola.
 
-  bed_low  bed_mid  bed_high    the explore bed in three layers (the harmony; the pad; the melody, sparse, with silences)
-  tension                       a minor second beating under a thin tremolo, a far heartbeat (a hostile within 45 m)
-  combat_lo  combat_hi          the war: drum, low ostinato, brass stabs; then snares, a driving violin line, the motif in horns
-  aftermath                     a slow choir, the motif at half speed in one cello, a bell falling
-  rest                          by a fire: a harp, one cello, the pad
+A suite is eight stems that share one tempo, one key and one length, so score_director can fade any of them in or out on a bar line:
 
-THE THEME. One tune runs through the three acts, recurring as the game's memory (docs/sound_aaa/basis.md):
+  bed_low  bed_mid  bed_high    the explore bed in three layers: the floor (sub, basses, cellos), the middle (choir, horns, a brass swell now
+                                and then; mostly held notes and silence), the top (one solo voice with the tune, glass and bells, sparse)
+  tension                       a tremolo cluster a semitone apart, a far heartbeat, glass, breath (a hostile within 45 m)
+  combat_lo  combat_hi          the war: taiko and war drum, low-string ostinato, trombone and tuba stabs, anvil; then the tune in horns,
+                                driving violins, the choir shouting, toms, cymbal risers
+  aftermath                     a slow choir, the tune at half speed in one cello, a bell falling, the sub exhaling
+  rest                          by a fire. Hearthward: harp, one cello, a viola (the village's folk colour); the others: a hushed low pad
+
+THE THEME. One tune runs through the three acts (docs/sound_aaa/basis.md):
   Hearth motif   1 3 5 4 3 2 1 (D F A G F E D in Hearthward's dorian: warm; the village's tune)
   the Peal       the same skeleton rung out by bells, rising from the bottom (1 5 8 7 5 6 5 in A aeolian)
-  Aurel          the Hearth motif again, note for note, but in a scale whose fourth has gone sharp (G sharp): the tune with one wrong note
+  Aurel          the Hearth motif again, note for note, in a scale whose fourth has gone sharp (G sharp): the tune with one wrong note
   the Ending     the Hearth motif in D major: the wrong note put right
 Every statement is a few bars in a bed that is mostly held notes: long silences are part of the music."""
 from compose.dsl import P, MF, MP, F, FF, PP, invert, stretch, lift
+from compose.cine import N, fit, low, chord, voice, seg_chords, grid, repeat_grid, hold, swell_hold, curve, line, stab, riser, QUAL
 
-HALL = {"hall": {"rt60": 5.2, "predelay": 0.035, "damp": 0.55, "brightness": 0.6},
-        "chapel": {"rt60": 3.0, "predelay": 0.02, "damp": 0.4, "brightness": 0.7}}
+HALL = {"hall": {"rt60": 6.6, "predelay": 0.04, "damp": 0.62, "brightness": 0.42},
+        "chapel": {"rt60": 3.4, "predelay": 0.02, "damp": 0.5, "brightness": 0.55}}
 
 HEARTH_A = [(1, 2), (3, 1), (5, 1), (4, 2), (3, 1), (2, 1), (1, 4)]                                  # 12 beats
 HEARTH_B = [(5, 2), (6, 1), (8, 1), (7, 1.5), (5, 0.5), (4, 1), (3, 1), (2, 2), (1, 2)]               # 12 beats: the answer
 PEAL_A = [(1, 1.5), (5, 1.5), (8, 2), (7, 1), (5, 1), (6, 2), (5, 3)]                                 # 12 beats
 
+# plan: (bars, root semitones above the tonic, quality). Each suite is 32 bars = eight four-bar segments.
 SUITES = {
     "hearthward": dict(
-        title="Hearthward", key="D", mode="dorian", bpm=72, bars=32, chord_bars=4,
-        prog=[(1, "open"), (7, "triad"), (4, "triad"), (1, "sus2"), (3, "triad"), (7, "triad"), (4, "add9"), (5, "triad")],
+        title="Hearthward", key="D", mode="dorian", bpm=72, bars=32,
+        plan=[(4, 0, "sus2"), (4, 10, "M"), (4, 5, "M"), (4, 0, "sus2"), (4, 3, "M"), (4, 10, "M"), (4, 5, "add9"), (4, 7, "m")],
         motifs={"a": HEARTH_A, "b": HEARTH_B},
-        entries=[(1, "a", "cello_solo", MP, 0), (13, "a", "flute", MP, 0), (17, "b", "horn_ens", 52, 0), (25, "a", "cello_solo", MP, 0)],
-        bells="chime", fifth_drone=False, choir=False, tick=False),
+        entries=[(1, "a", "cello_solo", 58, 0, -1, 1.0), (13, "a", "horn_ens", 52, 0, -1, 1.0), (17, "b", "cello_solo", 54, 0, -1, 1.0), (25, "a", "horn_ens", 56, 0, -1, 1.0)],
+        choir="choir_oo", choir_segs=[2, 3, 6, 7], horn_segs=[1, 5], string_segs=[0, 4], braams=[(14, 2), (30, 2)],
+        bells=[(0, 7, 4), (4, 0, 4), (6, 3, 4)], celesta=[(5, 12), (21, 14)], glass=[(3, 12), (7, 12)], tick=False, drone5=False, tuba=[2, 6],
+        folk_rest=True, hall=0.45),
     "peal": dict(
-        title="The Peal", key="A", mode="aeolian", bpm=80, bars=32, chord_bars=4,
-        prog=[(1, "open"), (6, "triad"), (4, "triad"), (5, "sus4"), (1, "open"), (3, "triad"), (6, "add9"), (7, "triad")],
+        title="The Peal", key="A", mode="aeolian", bpm=80, bars=32,
+        plan=[(4, 0, "m"), (4, 8, "M"), (4, 5, "m"), (4, 7, "M"), (4, 0, "5o"), (4, 3, "M"), (4, 8, "add9"), (4, 10, "M")],
         motifs={"a": PEAL_A, "b": lift(PEAL_A, 2)},
-        entries=[(1, "a", "tubular_bells", MP, 0), (9, "a", "cello_solo", MP, 0), (17, "b", "tubular_bells", 56, 0), (25, "a", "violin_solo", 58, 0)],
-        bells="rise", fifth_drone=True, choir=True, tick=False),
+        entries=[(1, "a", "tubular_bells", 62, 0, 0, 1.0), (9, "a", "cello_solo", 56, 0, -1, 1.0), (17, "b", "tubular_bells", 60, 0, 0, 1.0), (25, "a", "horn_ens", 58, 0, -1, 1.0)],
+        choir="choir_ah", choir_segs=[1, 3, 5, 7], horn_segs=[0, 4, 6], string_segs=[1, 5], braams=[(6, 2), (14, 2), (22, 2), (30, 2)],
+        bells=[(0, 7, 4), (1, 0, 4), (2, 4, 4), (4, 7, 4), (5, 0, 4), (6, 3, 4)], celesta=[(11, 12)], glass=[(5, 12)], tick=False, drone5=True, tuba=[0, 2, 4, 6],
+        folk_rest=False, hall=0.55, bell_rise=True),
     "aurel": dict(
-        title="Aurel's Wrong Turn", key="D", mode="wrong", bpm=66, bars=32, chord_bars=4,
-        prog=[(1, "sus2"), (4, "triad"), (1, "power"), (6, "triad"), (3, "triad"), (4, "sus2"), (7, "triad"), (1, "cluster")],
+        title="Aurel's Wrong Turn", key="D", mode="wrong", bpm=66, bars=32,
+        plan=[(4, 0, "sus2"), (4, 6, "dim"), (4, 0, "5"), (4, 8, "M"), (4, 3, "m"), (4, 6, "tri"), (4, 10, "M"), (4, 0, "cl")],
         motifs={"a": HEARTH_A, "b": invert(HEARTH_A, 3)},          # the same tune, with its fourth gone sharp; then upside down
-        entries=[(1, "a", "cello_solo", 56, 0), (9, "b", "violin_solo", 46, 0), (19, "a", "oboe", 50, 0), (25, "b", "cello_solo", 54, 0)],
-        bells="chime", fifth_drone=True, choir=True, tick=True),
+        entries=[(1, "a", "cello_solo", 54, 0, -1, 1.0), (9, "b", "violin_solo", 46, 0, 0, 1.0), (19, "a", "horn_ens", 50, 0, -1, 1.0), (25, "b", "cello_solo", 54, 0, -1, 1.0)],
+        choir="choir_morph", choir_segs=[1, 2, 5, 7], horn_segs=[3], string_segs=[0, 2, 4, 6], braams=[(10, 2), (26, 2)],
+        bells=[(1, 6, 4), (5, 6, 4)], celesta=[(9, 14), (17, 12), (29, 11)], glass=[(1, 12), (3, 12), (5, 12), (7, 13)], tick=True, drone5=False, tuba=[1, 5],
+        folk_rest=False, hall=0.55),
     "ending": dict(
-        title="The Door Is Shut", key="D", mode="ionian", bpm=72, bars=32, chord_bars=4,
-        prog=[(1, "open"), (5, "triad"), (6, "triad"), (4, "triad"), (1, "add9"), (5, "sus4"), (4, "add9"), (1, "open")],
+        title="The Door Is Shut", key="D", mode="ionian", bpm=72, bars=32,
+        plan=[(4, 0, "5o"), (4, 7, "M"), (4, 9, "m"), (4, 5, "M"), (4, 0, "add9"), (4, 7, "sus4"), (4, 5, "add9"), (4, 0, "5o")],
         motifs={"a": HEARTH_A, "b": HEARTH_B},                      # the wrong note put right: the village's tune in D major
-        entries=[(1, "a", "cello_solo", MP, 0), (9, "a", "violin_solo", 60, 0), (17, "b", "flute", 60, 0), (25, "a", "horn_ens", 58, 0)],
-        bells="chime", fifth_drone=False, choir=True, tick=False),
+        entries=[(1, "a", "cello_solo", 58, 0, -1, 1.0), (9, "a", "violin_solo", 56, 0, 0, 1.0), (17, "b", "horn_ens", 56, 0, -1, 1.0), (25, "a", "horn_ens", 62, 0, -1, 1.0)],
+        choir="choir_ah", choir_segs=[1, 3, 4, 5, 7], horn_segs=[0, 2, 6], string_segs=[1, 3, 5, 7], braams=[(14, 2), (30, 2)],
+        bells=[(0, 7, 4), (4, 0, 4), (7, 0, 4)], celesta=[(13, 12), (19, 14), (27, 12)], glass=[(7, 12)], tick=False, drone5=False, tuba=[2, 6],
+        folk_rest=False, hall=0.55),
 }
 
-STEMS = [("bed_low", "bed", 0.0, True), ("bed_mid", "bed", -2.0, True), ("bed_high", "bed", 0.0, True), ("tension", "tension", -3.0, False),
-         ("combat_lo", "combat_lo", 1.0, False), ("combat_hi", "combat_hi", 1.0, False), ("aftermath", "aftermath", 0.0, False),
+STEMS = [("bed_low", "bed", 0.0, True), ("bed_mid", "bed", 0.0, True), ("bed_high", "bed", 0.0, True), ("tension", "tension", 0.0, False),
+         ("combat_lo", "combat_lo", 0.0, False), ("combat_hi", "combat_hi", 0.0, False), ("aftermath", "aftermath", 0.0, False),
          ("rest", "rest", 0.0, False)]
 
 
@@ -59,149 +74,256 @@ def build_suite(sid):
     q = P(sid, s["title"], s["key"], s["mode"], s["bpm"], s["bars"], role="suite", spaces=dict(HALL), seed=sum(map(ord, sid)))
     for name, role, gain, ref in STEMS:
         q.stem(name, role, gain, ref)
-    sc, bpb, cb = q.sc, q.bpb, s["chord_bars"]
-    segs = [(i * cb, cb, s["prog"][i % len(s["prog"])][0], s["prog"][i % len(s["prog"])][1]) for i in range(s["bars"] // cb)]
+    sc, bpb, nb = q.sc, q.bpb, s["bars"]
+    segs = seg_chords(q, s["plan"])
     q.p.meta = {"motifs": {k: [list(t) for t in v] for k, v in s["motifs"].items()}, "segments": [list(x) for x in segs],
-                "theme": "hearth motif 1 3 5 4 3 2 1", "silence": "melody enters on %s only" % [e[0] for e in s["entries"]]}
+                "theme": "hearth motif 1 3 5 4 3 2 1", "palette": "dark cinematic: drones, divisi low strings, brass swells, choir, deep drums",
+                "silence": "melody enters on %s only" % [e[0] for e in s["entries"]]}
     cache = {}
+    hw = s["hall"]
 
     def T(name, inst, stem, **kw):
         k = (name, inst, stem)
         if k not in cache:
-            kw.setdefault("sends", {"hall": 0.5})
+            kw.setdefault("sends", {"hall": hw})
             cache[k] = q.track(name, inst, stem, **kw)
         return cache[k]
 
-    # --- bed_low: roots in the basses, a cello pedal, the fifth drone for the acts that have one -------------------
-    bass = T("bass_roots", "bass_ens", "bed_low", gain_db=-2.0, legato=True)
-    cel = T("cello_pedal", "cello_ens", "bed_low", legato=True)
-    for b, n, root, kind in segs:
-        bass.add(q.beat(b), n * bpb + 1.6, sc.midi(root) - 24, 54)
-        cel.add(q.beat(b), n * bpb + 1.2, sc.midi(root) - 12, 50)
-    q.swell(bass, [(0, -5), (8, 0), (16, -3), (24, 0), (32, -5)])
-    if s["fifth_drone"]:
+    def drum(name, inst, stem, **kw):
+        kw.setdefault("humanize", {"ms": 5.0, "vel": 5})
+        return T(name, inst, stem, art="hit", **kw)
+
+    # =========================================================================================== bed_low: the floor
+    sub = T("sub", "sub", "bed_low", gain_db=-1.5, legato=True, sends={"hall": 0.1})
+    bass = T("basses", "bass_ens", "bed_low", legato=True, gain_db=0.0)
+    vcl = T("cellos_divisi", "cello_ens", "bed_low", legato=True, gain_db=-1.0)
+    vcl2 = T("cellos_upper", "cello_ens", "bed_low", legato=True, gain_db=-5.0)
+    for i, (b, n, root, qual) in enumerate(segs):
+        lo = low(q, root, 26)
+        sub.add(q.beat(b), n * bpb + 2.0, lo, 68)
+        bass.add(q.beat(b), n * bpb + 1.6, lo if lo >= 33 else lo + 12, 58)
+        ivs = QUAL[qual]
+        vcl.add(q.beat(b), n * bpb + 1.4, N(q, root, 2), 54)
+        vcl.add(q.beat(b), n * bpb + 1.4, N(q, root + 7, 2), 50)
+        for k in ivs[1:]:
+            if k not in (7, 12):
+                vcl2.add(q.beat(b, 1.0), n * bpb + 0.5, N(q, root + k, 3), 40)
+    q.swell(sub, curve(q, nb, -7, 0, 16, 0.0, 2))
+    q.swell(bass, curve(q, nb, -6, 0, 8, 0.25, 2))
+    q.swell(vcl, curve(q, nb, -8, 0, 12, 0.5, 2))
+    q.swell(vcl2, curve(q, nb, -16, -3, 8, 0.0, 2))
+    if s["drone5"]:
         dr = T("fifth_drone", "horn_ens", "bed_low", gain_db=-8.0, legato=True)
-        for b in range(0, s["bars"], 8):
-            dr.add(q.beat(b), 8 * bpb + 2, sc.midi(5) - 24, 40)
-        q.swell(dr, [(0, -10), (6, 0), (14, -6), (22, 0), (32, -10)])
+        for b in range(0, nb, 8):
+            dr.add(q.beat(b), 8 * bpb + 2, N(q, 7, 2), 42)
+        q.swell(dr, [(0, -12), (6, 0), (14, -6), (22, 0), (32, -12)])
+    tb = T("tuba_pedal", "tuba", "bed_low", gain_db=-6.0, legato=True)
+    for i in s["tuba"]:
+        b, n, root, qual = segs[i]
+        tb.add(q.beat(b, 2.0), n * bpb - 1.0, low(q, root, 28) + (12 if low(q, root, 28) < 28 else 0), 56, "sus+swell")
 
-    # --- bed_mid: open chords in violas and violins on alternate segments (the other segments are held-note silence) ---
-    vla = T("viola_pad", "viola_ens", "bed_mid", legato=True)
-    vln = T("violin_air", "violin_ens", "bed_mid", legato=True, gain_db=-3.0)
-    for i, (b, n, root, kind) in enumerate(segs):
-        if i % 2 == 0:
-            for m in sc.chord(root, kind, 0):
-                vla.add(q.beat(b, 0.0), n * bpb + 1.0, m, 46)
-            vln.add(q.beat(b, 2.0), n * bpb - 1.0, sc.midi(root + 4) + 12, 38)
-    if s["choir"]:
-        ch = T("choir_ah", "choir_ah", "bed_mid", legato=True, gain_db=-4.0, sends={"hall": 0.7})
-        for i, (b, n, root, kind) in enumerate(segs):
-            if i % 4 == 2:
-                for m in sc.chord(root, "open", 0):
-                    ch.add(q.beat(b), n * bpb + 1.5, m, 44)
+    # =========================================================================================== bed_mid: the middle
+    ch = T("choir", s["choir"], "bed_mid", legato=True, gain_db=-1.0, sends={"hall": 0.75})
+    for i in s["choir_segs"]:
+        b, n, root, qual = segs[i]
+        tones = voice(q, root, "m" if qual in ("m", "cl", "dim", "tri") else qual, 3, 4) if qual not in ("5", "5o") else [N(q, root, 3), N(q, root + 7, 3), N(q, root, 4)]
+        for m in tones + [N(q, root, 2)]:
+            ch.add(q.beat(b, 0.5), n * bpb + 1.5, m, 44, "sus")
+    q.swell(ch, curve(q, nb, -10, 0, 16, 0.3, 2))
+    hr = T("horns_pad", "horn_ens", "bed_mid", legato=True, gain_db=-1.0)
+    for i in s["horn_segs"]:
+        b, n, root, qual = segs[i]
+        for m in voice(q, root, qual if qual not in ("cl", "tri", "dim") else "5", 2, 3)[:3]:
+            hr.add(q.beat(b, 1.0), n * bpb, m, 46, "sus+swell")
+    vla = T("violas", "viola_ens", "bed_mid", legato=True, gain_db=-1.5)
+    vlh = T("violins_harm", "violin_ens", "bed_mid", art="harm", legato=True, gain_db=-4.0, sends={"hall": 0.8})
+    for i in s["string_segs"]:
+        b, n, root, qual = segs[i]
+        for m in chord(q, root, "m" if qual not in ("5", "5o", "sus2", "sus4") else qual, 3):
+            vla.add(q.beat(b, 0.0), n * bpb + 1.0, m, 42)
+        vlh.add(q.beat(b, 2.0), n * bpb - 1.0, N(q, root + 7, 4), 34)
+        vlh.add(q.beat(b, 2.0), n * bpb - 1.0, N(q, root + (3 if qual != "dim" else 6), 5), 30)
+    # a brass swell (a braam, softened): trombones, tuba and horns open out over two bars and are cut by a deep hit
+    bz = T("braam_trombones", "trombone", "bed_mid", gain_db=-3.0)
+    bh = T("braam_horns", "horn_ens", "bed_mid", gain_db=-3.0)
+    bt = T("braam_tuba", "tuba", "bed_mid", gain_db=-4.0)
+    bd = drum("braam_hit", "war_drum", "bed_mid", gain_db=-8.0, sends={"hall": 0.5})
+    bg = drum("braam_gong", "gong_deep", "bed_mid", gain_db=-14.0, sends={"hall": 0.7})
+    for bar, ln in s["braams"]:
+        j = min(len(segs) - 1, bar // 4)
+        root, qual = segs[j][2], segs[j][3]
+        pk = 62
+        for m in (N(q, root, 2), N(q, root + 7, 2), N(q, root, 3)):
+            bz.add(q.beat(bar), ln * bpb, m, pk, "sus+swell")
+        for m in (N(q, root + 7, 2), N(q, root + (3 if qual in ("m", "dim", "cl", "tri") else 4), 3)):
+            bh.add(q.beat(bar), ln * bpb, m, pk, "sus+swell")
+        bt.add(q.beat(bar), ln * bpb, low(q, root, 28), pk, "sus+swell")
+        bd.add(q.beat(bar + ln), 4.0, 36, 70)
+        bg.add(q.beat(bar + ln), 6.0, 48, 60)
 
-    # --- bed_high: the motif, sparse; harp drips; bells ---------------------------------------------------------
-    for bar, which, inst, vel, shift in s["entries"]:
-        tr = T("lead_" + inst, inst, "bed_high", legato=True, sends={"hall": 0.6, "chapel": 0.1})
-        q.line(tr, bar, s["motifs"][which], vel=vel, shift=shift, oct_=0 if inst in ("flute", "oboe", "violin_solo") else -1 if inst == "cello_solo" else 0)
-    harp = T("harp_drips", "harp", "bed_high", gain_db=-3.0)
-    for i, (b, n, root, kind) in enumerate(segs):
-        if i % 2 == 1:
-            tones = sc.chord(root, "triad", 1) + [sc.midi(root + 7) + 12]
-            t = q.beat(b, q.rng.choice([1.0, 1.5, 2.0]))
-            for m in tones[: q.rng.choice([3, 4])]:
-                harp.add(t, 3.0, m, 40 + q.rng.randint(-4, 4))
-                t += q.rng.choice([1.0, 1.5, 2.0])
-    bells = T("bells", "tubular_bells", "bed_high", gain_db=-6.0, sends={"hall": 0.8, "chapel": 0.3}, humanize={"ms": 25.0, "vel": 5})
-    for i, (b, n, root, kind) in enumerate(segs):
-        if s["bells"] == "rise" and i % 2 == 0:
+    # =========================================================================================== bed_high: the voice and the glass
+    for bar, which, inst, vel, shift, octv, scl in s["entries"]:
+        tr = T("lead_" + inst + "_%d" % bar, inst, "bed_high", legato=True, sends={"hall": 0.7, "chapel": 0.1}, gain_db=0.0 if inst != "tubular_bells" else -2.0)
+        art = "hit" if inst == "tubular_bells" else "sus"
+        line(q, tr, bar, s["motifs"][which], vel=vel, art=art, shift=shift, oct_=octv, scale=scl)
+    bel = T("bells", "tubular_bells", "bed_high", art="hit", gain_db=-5.0, sends={"hall": 0.85, "chapel": 0.3}, humanize={"ms": 25.0, "vel": 5})
+    for i, semi, octv in s["bells"]:
+        b, n, root, qual = segs[i]
+        if s.get("bell_rise") and i % 2 == 0:
             for k, d in enumerate([1, 5, 8, 10, 12]):                       # rung from the bottom of the peal to the top, a bar apart
-                bells.add(q.beat(b + k * 0.9 + 0.5), 4.0, sc.midi(d) - 12, 36 + k * 4)
-        elif i % 4 == 0:
-            bells.add(q.beat(b), 6.0, sc.midi(root + 4) + 12, 40)
+                bel.add(q.beat(b + k * 0.9 + 0.5), 4.0, sc.midi(d) - 12, 34 + k * 4, "hit")
+        else:
+            bel.add(q.beat(b, 0.0), 6.0, N(q, root + semi, octv), 40, "hit")
+    cel = T("celesta", "celesta", "bed_high", art="hit", gain_db=-4.0, sends={"hall": 0.9})
+    for bar, semi in s["celesta"]:
+        j = min(len(segs) - 1, bar // 4)
+        for k, iv in enumerate((0, 7, 12)[:3]):
+            m = N(q, segs[j][2] + semi % 12 + iv, 6)          # written pitch: the celesta sounds an octave under it (instruments.json)
+            cel.add(q.beat(bar, 1.5 + k * 1.5), 4.0, m if m <= 96 else m - 12, 34, "hit")
+    gl = T("glass", "wine_glass", "bed_high", gain_db=-5.0, legato=True, sends={"hall": 0.85}, attack=0.9)
+    for i, semi in s["glass"]:
+        b, n, root, qual = segs[i]
+        gl.add(q.beat(b, 1.0), n * bpb - 2.0, N(q, root + semi, 5), 30, "sus")
 
-    # --- tension ----------------------------------------------------------------------------------------------
-    tc = T("tension_cello", "cello_ens", "tension", art="trem", legato=True)
-    tv = T("tension_violin", "violin_ens", "tension", art="trem", gain_db=-3.0, legato=True)
-    hb = T("heartbeat", "bass_drum", "tension", art="hit", gain_db=-6.0, sends={"hall": 0.3})
-    for b in range(0, s["bars"], 8):
-        for m in (sc.midi(1) - 12, sc.midi(1) - 12 + 1, sc.midi(5) - 12 - 1):         # the tonic, a minor second above it, a flat fifth-ish under
-            tc.add(q.beat(b), 8 * bpb + 2.0, m, 38)
-        tv.add(q.beat(b, 2), 7 * bpb, sc.midi(1) + 24, 30)
-        tv.add(q.beat(b, 2), 7 * bpb, sc.midi(1) + 25, 28)
-    for b in range(2, s["bars"]):
-        hb.add(q.beat(b, 0), 0.5, sc.midi(1) - 24, 44)
-        hb.add(q.beat(b, 0.75), 0.5, sc.midi(1) - 24, 32)
-    q.swell(hb, [(0, -8), (16, 0), (32, -8)])
+    # =========================================================================================== tension: something is near
+    tb2 = T("tension_basses", "bass_ens", "tension", art="trem", legato=True, gain_db=-1.0)
+    tc = T("tension_cellos", "cello_ens", "tension", art="trem", legato=True, gain_db=-1.0)
+    tv = T("tension_violas", "viola_ens", "tension", art="trem", legato=True, gain_db=-2.0)
+    tvl = T("tension_violins", "violin_ens", "tension", art="trem", legato=True, gain_db=-5.0, sends={"hall": 0.8})
+    ts = T("tension_sub", "sub", "tension", legato=True, gain_db=-2.0, sends={"hall": 0.1})
+    for b in range(0, nb, 8):
+        root = segs[min(len(segs) - 1, b // 4)][2]
+        tb2.add(q.beat(b), 8 * bpb + 2, low(q, root, 28), 40)
+        tc.add(q.beat(b), 8 * bpb + 2, N(q, root, 2), 36)
+        tc.add(q.beat(b, 2.0), 7 * bpb, N(q, root + 1, 3), 36)                # a minor second against the root: it beats
+        tv.add(q.beat(b, 4.0), 7 * bpb - 2, N(q, root + 6, 3), 34)            # and the tritone above it
+        tvl.add(q.beat(b, 8.0), 6 * bpb, N(q, root + 1, 6), 30)
+        tvl.add(q.beat(b, 8.0), 6 * bpb, N(q, root, 6), 28)
+        ts.add(q.beat(b), 8 * bpb + 2, low(q, root, 26), 60)
+    q.swell(tb2, curve(q, nb, -14, 0, 8, 0.0, 1))
+    q.swell(tc, curve(q, nb, -16, 0, 8, 0.25, 1))
+    q.swell(tvl, curve(q, nb, -18, -2, 16, 0.5, 2))
+    hb = drum("heartbeat", "war_drum", "tension", gain_db=-6.0, sends={"hall": 0.35})
+    for b in range(2, nb):
+        hb.add(q.beat(b, 0), 0.5, 36, 46)
+        hb.add(q.beat(b, 0.75), 0.5, 36, 34)
+    q.swell(hb, [(0, -10), (16, 0), (32, -10)])
+    ar = T("tension_air", "air", "tension", legato=True, gain_db=-3.0, sends={"hall": 0.8})
+    wg = T("tension_glass", "wine_glass", "tension", legato=True, gain_db=-6.0, sends={"hall": 0.85}, attack=1.0)
+    rb = drum("tension_rumble", "rumble", "tension", gain_db=-8.0, sends={"hall": 0.6})
+    for b in range(4, nb, 8):
+        root = segs[min(len(segs) - 1, b // 4)][2]
+        ar.add(q.beat(b, 0), 6 * bpb, N(q, root + 6, 4), 52)
+        wg.add(q.beat(b + 2, 0), 5 * bpb, N(q, root + 1, 5), 28)
+        wg.add(q.beat(b + 2, 0), 5 * bpb, N(q, root, 5), 26)
+        rb.add(q.beat((b + 6) % nb, 0), 8.0, 36, 56)
     if s["tick"]:
-        tk = T("count", "clock_tick", "tension", art="hit", gain_db=-8.0, sends={"chapel": 0.4})
-        for b in range(s["bars"]):
+        tk = drum("count", "clock_tick", "tension", gain_db=-6.0, sends={"chapel": 0.4})
+        for b in range(nb):
             for k in range(bpb):
                 tk.add(q.beat(b, k), 0.25, 72, 40 + (14 if k == 0 else 0))
 
-    # --- combat_lo: the floor ---------------------------------------------------------------------------------
-    tim = T("timpani", "timpani", "combat_lo", art="hit", sends={"hall": 0.35})
-    kick = T("war_drum", "bass_drum", "combat_lo", art="hit", gain_db=-2.0, sends={"hall": 0.3})
-    ost = T("cello_ostinato", "cello_ens", "combat_lo", art="stac", sends={"hall": 0.25})
-    brass = T("brass_stabs", "trombone", "combat_lo", gain_db=-3.0, legato=True)
-    tuba = T("tuba_roots", "tuba", "combat_lo", gain_db=-5.0)
-    acc = [(0, 1.0), (0.5, 0.55), (1, 0.7), (1.5, 0.55), (2, 0.9), (2.5, 0.55), (3, 0.7), (3.5, 0.6)]
-    for b, n, root, kind in segs:
-        r, f5 = sc.midi(root) - 24, sc.midi(root + 4) - 24
-        for bar in range(b, b + n):
-            tim.add(q.beat(bar, 0), 0.5, r, 96)
-            tim.add(q.beat(bar, 2), 0.5, f5 if bar % 2 else r, 84)
-            kick.add(q.beat(bar, 0), 0.5, 36, 100)
-            for beat, k in acc:
-                ost.add(q.beat(bar, beat), 0.45, r + 12 + (7 if (beat == 1.5 and bar % 2) else 0), int(86 * k))
-        for m in sc.chord(root, kind if kind != "cluster" else "power", -1):
-            brass.add(q.beat(b), 3.0, m, F)
-        tuba.add(q.beat(b), n * bpb, r, 80)
+    # =========================================================================================== combat_lo: the floor of the war
+    tk1 = drum("taiko", "taiko", "combat_lo", gain_db=0.0, sends={"hall": 0.35})
+    wd = drum("war_drum", "war_drum", "combat_lo", gain_db=-1.0, sends={"hall": 0.3})
+    ost = T("cello_ostinato", "cello_ens", "combat_lo", art="stac", gain_db=-1.0, sends={"hall": 0.25}, humanize={"ms": 4.0, "vel": 5})
+    ostb = T("bass_ostinato", "bass_ens", "combat_lo", art="stac", gain_db=0.0, sends={"hall": 0.2}, humanize={"ms": 4.0, "vel": 5})
+    bz2 = T("trombone_stabs", "trombone", "combat_lo", gain_db=-1.0, legato=False)
+    tu2 = T("tuba_roots", "tuba", "combat_lo", gain_db=-2.0)
+    av = drum("anvil", "anvil", "combat_lo", gain_db=-6.0, sends={"hall": 0.4})
+    sb = T("combat_sub", "sub", "combat_lo", legato=True, gain_db=-2.0, sends={"hall": 0.1})
+    for i, (b, n, root, qual) in enumerate(segs):
+        r2 = N(q, root, 2)
+        lo = low(q, root, 28)
+        osc = [r2, r2, r2, r2 + 1, r2, r2, r2 + 3 if qual in ("m", "dim", "cl") else r2 + 5, r2]
+        osb = [lo if lo >= 33 else lo + 12]
+        repeat_grid(q, ost, b, n, "xoxoXoxoxoxoXoxo", osc, 88, art="stac")
+        repeat_grid(q, ostb, b, n, "X.o.X.o.X.o.X.o.", osb, 90, art="stac")
+        repeat_grid(q, tk1, b, n, "X..g..X.x.g.X..x|X..g..x...gxX.x.", fit(N(q, root, 3), 45, 56), 96, art="hit")
+        repeat_grid(q, wd, b, n, "X.......x...o...|X.......X.......", 36, 92, art="hit")
+        sb.add(q.beat(b), n * bpb + 1.0, lo, 74)
+        for bar in range(b, b + n, 2):
+            stab(q, bz2, bar, 0.0, 1.5, [N(q, root, 2), N(q, root + 7, 2)], 80)
+            stab(q, bz2, bar, 1.5, 0.75, [N(q, root, 2), N(q, root + 7, 2)], 70)
+            tu2.add(q.beat(bar, 0), 3.0, lo + (12 if lo < 31 else 0), 82)
+        for bar in range(b + 1, b + n, 2):
+            av.add(q.beat(bar, 2.5), 1.0, 60, 70)
+    for b in range(0, nb, 8):
+        riser(q, b + 6, 0.0, 2, "combat_lo", gain=-8.0)
+        tg = drum("combat_gong_%d" % b, "gong_deep", "combat_lo", gain_db=-10.0, sends={"hall": 0.7})
+        tg.add(q.beat(b), 6.0, 48, 78)
 
-    # --- combat_hi: the heat -----------------------------------------------------------------------------------
-    sn = T("snares", "snare", "combat_hi", art="hit", sends={"hall": 0.25})
-    tom = T("toms", "tom", "combat_hi", art="hit", gain_db=-3.0)
-    vs = T("violin_drive", "violin_ens", "combat_hi", art="stac", sends={"hall": 0.25}, gain_db=-1.0)
-    for b, n, root, kind in segs:
-        tones = sc.chord(root, "triad", 0)
-        for bar in range(b, b + n):
-            for beat, k in ((1, 1.0), (2.5, 0.65), (3, 1.0), (3.75, 0.6)):
-                sn.add(q.beat(bar, beat), 0.25, 38, int(82 * k))
-            for beat in (0.5, 1.5, 2.0, 3.5):
-                tom.add(q.beat(bar, beat), 0.25, 45 if beat < 2 else 50, 74)
-        q.arp(vs, b, n, tones + [tones[1] + 12, tones[0] + 12], step=0.25, vel=64, pattern="updown", art="stac")
-    hr = T("horn_motif", "horn_ens", "combat_hi", legato=True, sends={"hall": 0.4})
-    tp = T("trumpet_motif", "trumpet", "combat_hi", legato=True, gain_db=-3.0)
-    for bar in (4, 12, 20, 28):                                       # the tune at double speed, shouted
-        q.line(hr, bar, stretch(s["motifs"]["a"], 0.5), vel=F, oct_=-1)
-        q.line(tp, bar + 2, stretch(s["motifs"]["b"], 0.5), vel=F, oct_=0)
-    cc = T("combat_choir", "choir_ah", "combat_hi", legato=True, gain_db=-3.0, sends={"hall": 0.6})
-    for b, n, root, kind in segs:
-        for m in sc.chord(root, "open", 0):
-            cc.add(q.beat(b), n * bpb + 0.5, m, 80)
+    # =========================================================================================== combat_hi: the heat
+    hh = T("horn_motif", "horn_ens", "combat_hi", legato=True, gain_db=0.0, sends={"hall": 0.45})
+    tz = T("trombone_motif", "trombone", "combat_hi", legato=True, gain_db=-3.0, sends={"hall": 0.45})
+    vs = T("violin_drive", "violin_ens", "combat_hi", art="stac", sends={"hall": 0.25}, gain_db=0.0, humanize={"ms": 4.0, "vel": 5})
+    vo = T("viola_drive", "viola_ens", "combat_hi", art="stac", sends={"hall": 0.25}, gain_db=-2.0, humanize={"ms": 4.0, "vel": 5})
+    cc = T("combat_choir", s["choir"] if s["choir"] != "choir_oo" else "choir_ah", "combat_hi", legato=True, gain_db=-1.0, sends={"hall": 0.65})
+    tm = drum("toms", "tom_lo", "combat_hi", gain_db=-1.0, sends={"hall": 0.3})
+    th = drum("toms_hi", "tom_hi", "combat_hi", gain_db=-3.0, sends={"hall": 0.3})
+    cy = drum("cymbal", "cymbal_hit", "combat_hi", gain_db=-8.0, sends={"hall": 0.5})
+    for bar in (4, 12, 20, 28):                                       # the tune at double speed, shouted by horns and trombones
+        line(q, hh, bar, s["motifs"]["a"], vel=F + 6, oct_=-1, scale=0.5)
+        line(q, tz, bar, s["motifs"]["a"], vel=F, oct_=-2, scale=0.5)
+        line(q, hh, bar + 2, s["motifs"]["b"], vel=F + 6, oct_=-1, scale=0.5)
+    for i, (b, n, root, qual) in enumerate(segs):
+        q3 = [N(q, root + k, 4) for k in QUAL["m" if qual not in ("M", "add9", "5o", "5") else "5o"]]
+        q.arp(vs, b, n, q3 + [q3[1] + 12 if len(q3) > 1 else q3[0] + 12, q3[0] + 12], step=0.25, vel=64, pattern="updown", art="stac")
+        q.arp(vo, b, n, [m - 12 for m in q3], step=0.5, vel=58, pattern="up", art="stac")
+        for m in voice(q, root, "5o" if qual in ("5", "5o") else "m", 3, 4):
+            cc.add(q.beat(b), n * bpb + 0.5, m, 74, "sus+swell")
+        repeat_grid(q, tm, b, n, "....X.....x.X...|....X..x..x.X.xX", fit(N(q, root, 3) + 2, 44, 53), 86, art="hit")
+        repeat_grid(q, th, b, n, "..o...o.......o.|......o...o..o..", fit(N(q, root, 3) + 9, 52, 62), 74, art="hit")
+        cy.add(q.beat(b), 4.0, 60, 70)
 
-    # --- aftermath: the quiet after ----------------------------------------------------------------------------
-    ac = T("after_choir", "choir_ah", "aftermath", legato=True, sends={"hall": 0.8})
-    for b, n, root, kind in segs:
-        for m in sc.chord(root, "open", 0):
+    # =========================================================================================== aftermath: the quiet after
+    ac = T("after_choir", "choir_oo", "aftermath", legato=True, gain_db=0.0, sends={"hall": 0.85})
+    for b, n, root, qual in segs:
+        for m in voice(q, root, "5o" if qual in ("5", "5o", "sus2", "sus4") else "m", 3, 4):
             ac.add(q.beat(b), n * bpb + 2.0, m, 42)
-    q.swell(ac, [(0, -6), (4, 0), (12, -2), (20, 0), (28, -4), (32, -6)])
-    asolo = T("after_cello", "cello_solo", "aftermath", legato=True, sends={"hall": 0.7})
+    q.swell(ac, [(0, -8), (4, 0), (12, -2), (20, 0), (28, -4), (32, -8)])
+    asub = T("after_sub", "sub", "aftermath", legato=True, gain_db=-4.0, sends={"hall": 0.1})
+    for b, n, root, qual in segs[::2]:
+        asub.add(q.beat(b), 2 * n * bpb - 2, low(q, root, 26), 56)
+    asolo = T("after_cello", "cello_solo", "aftermath", legato=True, sends={"hall": 0.75})
     for bar in (2, 18):
-        q.line(asolo, bar, stretch(s["motifs"]["a"], 2.0), vel=48, oct_=-1)
-    ab = T("fall_bells", "tubular_bells", "aftermath", gain_db=-4.0, sends={"hall": 0.9, "chapel": 0.3})
-    for k, bar in enumerate(range(1, s["bars"], 2)):
-        ab.add(q.beat(bar, 0.5), 8.0, sc.midi([5, 4, 3, 2, 1, 7, 5, 3][k % 8]) + (0 if k % 8 < 5 else -12), 40)
+        line(q, asolo, bar, s["motifs"]["a"], vel=50, oct_=-1, scale=2.0)
+    ab = T("fall_bells", "tubular_bells", "aftermath", art="hit", gain_db=-4.0, sends={"hall": 0.9, "chapel": 0.3})
+    for k, bar in enumerate(range(1, nb, 2)):
+        ab.add(q.beat(bar, 0.5), 8.0, sc.midi([5, 4, 3, 2, 1, 7, 5, 3][k % 8]) + (0 if k % 8 < 5 else -12), 38, "hit")
+    avl = T("after_violas", "viola_ens", "aftermath", legato=True, gain_db=-3.0)
+    for i in (1, 5):
+        b, n, root, qual = segs[i]
+        for m in chord(q, root, "5o", 3):
+            avl.add(q.beat(b), n * bpb + 2.0, m, 36, "sus+swell")
 
-    # --- rest: the fire -----------------------------------------------------------------------------------------
-    rh = T("rest_harp", "harp", "rest", sends={"hall": 0.5})
-    for b, n, root, kind in segs:
-        q.arp(rh, b, n, sc.chord(root, "triad", 0) + [sc.midi(root + 7)], step=1.0, vel=40, pattern="updown")
-    rc = T("rest_cello", "cello_solo", "rest", legato=True)
-    for bar in (4, 20):
-        q.line(rc, bar, s["motifs"]["a"], vel=50, oct_=-1)
-    rp = T("rest_pad", "viola_ens", "rest", legato=True, gain_db=-4.0)
-    for b, n, root, kind in segs:
-        for m in sc.chord(root, "open", 0):
-            rp.add(q.beat(b), n * bpb + 1.0, m, 34)
+    # =========================================================================================== rest: by a fire
+    if s["folk_rest"]:
+        # the village, the inn: the one place the folk colour stays (modal harp, one cello, a viola)
+        rh = T("rest_harp", "harp", "rest", gain_db=-3.0, sends={"hall": 0.5})
+        for b, n, root, qual in segs:
+            q.arp(rh, b, n, sc.chord(1 + [0, 6, 3, 0, 2, 6, 3, 4][segs.index((b, n, root, qual))], "triad", 0) + [sc.midi(8)], step=1.0, vel=40, pattern="updown")
+        rc = T("rest_cello", "cello_solo", "rest", legato=True)
+        for bar in (4, 20):
+            line(q, rc, bar, s["motifs"]["a"], vel=50, oct_=-1)
+        rp = T("rest_pad", "viola_ens", "rest", legato=True, gain_db=-4.0)
+        for b, n, root, qual in segs:
+            for m in chord(q, root, "5o", 3):
+                rp.add(q.beat(b), n * bpb + 1.0, m, 34)
+    else:
+        rp = T("rest_pad", "viola_ens", "rest", legato=True, gain_db=-3.0)
+        rc = T("rest_cello", "cello_solo", "rest", legato=True)
+        rch = T("rest_choir", "choir_oo", "rest", legato=True, gain_db=-4.0, sends={"hall": 0.8})
+        rs = T("rest_sub", "sub", "rest", legato=True, gain_db=-5.0, sends={"hall": 0.1})
+        for b, n, root, qual in segs:
+            for m in chord(q, root, "5o", 3):
+                rp.add(q.beat(b), n * bpb + 1.0, m, 34)
+            rs.add(q.beat(b), n * bpb + 1.5, low(q, root, 26), 50)
+        for i in (1, 4, 6):
+            b, n, root, qual = segs[i]
+            for m in voice(q, root, "5o", 3, 4):
+                rch.add(q.beat(b), n * bpb + 1.0, m, 34)
+        for bar in (4, 20):
+            line(q, rc, bar, s["motifs"]["a"], vel=50, oct_=-1)
+    q.p.tracks = [t for t in q.p.tracks if t.notes]
     return q.p

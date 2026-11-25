@@ -6,6 +6,7 @@
   build.py manifest                      write core/audio/music_manifest.gd (what score_bank.gd may expect; needs no samples)
   build.py dump DIR                      every score as JSON (the notes as reviewable data)
   build.py extras --lib ROOT             write the SFZ for the library's loose one-shot WAVs
+  build.py vcsl [--libs DIR]             extract the VCSL folders the score uses (drums, gongs, anvil, wine glasses) from the zip next to vsco2
   build.py render [ids...] --lib ROOT --out DIR [--bars N] [--wav] [--no-ogg]
                                          render pieces (default: all) -> DIR/<id>/<stem>.ogg + DIR/<id>/piece.json
                                          --bars N renders only the first N bars (a quick listen-check); everything is mastered
@@ -82,6 +83,24 @@ def cmd_extras(args):
     print(write_extras(lib, os.path.join(os.path.abspath(lib), "_extras")))
 
 
+def cmd_vcsl(args):
+    """Extract the VCSL folders the score uses (extras.VCSL_DIRS, about 0.4 GB) from the zip, next to vsco2."""
+    import zipfile
+    from extras import VCSL_DIRS
+    libs = args.libs or os.path.join(ROOT, "art", "audio", "_libs")
+    z = os.path.join(libs, "VCSL-1.2.2-RC.zip")
+    pre = "VCSL-1.2.2-RC/"
+    want = tuple(pre + d + "/" for d in VCSL_DIRS)
+    extra = (pre + "Idiophones/Friction Idiophones/Wine Glasses - Slow.sfz",)
+    n = 0
+    with zipfile.ZipFile(z) as zf:
+        for m in zf.namelist():
+            if m.startswith(want) or m in extra:
+                zf.extract(m, libs)
+                n += 1
+    print("extracted %d files from %s into %s" % (n, z, libs))
+
+
 def truncate(p, bars):
     """The first `bars` bars only (a quick listen-check): later notes dropped, held notes cut at the end."""
     p.bars = bars
@@ -131,10 +150,11 @@ def main():
         sub.add_parser(n)
     d = sub.add_parser("dump"); d.add_argument("dir")
     e = sub.add_parser("extras"); e.add_argument("--lib"); e.add_argument("--out")
+    v = sub.add_parser("vcsl"); v.add_argument("--libs")
     r = sub.add_parser("render"); r.add_argument("ids", nargs="*"); r.add_argument("--lib"); r.add_argument("--out", required=True)
     r.add_argument("--bars", type=int, default=0); r.add_argument("--no-ogg", action="store_true"); r.add_argument("--wav", action="store_true")
     args = ap.parse_args()
-    {"check": cmd_check, "list": cmd_list, "manifest": cmd_manifest, "dump": cmd_dump, "extras": cmd_extras, "render": cmd_render}[args.cmd](args)
+    {"check": cmd_check, "list": cmd_list, "manifest": cmd_manifest, "dump": cmd_dump, "extras": cmd_extras, "vcsl": cmd_vcsl, "render": cmd_render}[args.cmd](args)
 
 
 if __name__ == "__main__":

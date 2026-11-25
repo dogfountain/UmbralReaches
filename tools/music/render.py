@@ -12,6 +12,7 @@ import os
 import numpy as np
 
 import dsp
+import synth
 from dsp import SR
 from sfz import load_sfz
 
@@ -26,6 +27,7 @@ class Library:
         self.root = root
         raw = json.load(open(mapping)) if isinstance(mapping, str) else dict(mapping)
         self.map = {k: dict(v) for k, v in raw.items() if not k.startswith("_")}
+        self.default_norm = raw.get("_norm")
         if extras_dir is not None:                       # "@name" entries -> the generated SFZ (extras.py)
             from extras import write_extras
             ex = write_extras(root, extras_dir)
@@ -36,6 +38,16 @@ class Library:
         self._inst = {}
         self._samples = {}
         self.missing = set()
+
+    def norm(self, name):
+        """[sustained RMS dBFS, hit peak dBFS] at velocity 127 for this instrument (its "norm", else the file's "_norm"); None = off."""
+        entry = self.map.get(name, {})
+        return entry["norm"] if "norm" in entry else self.default_norm
+
+    def synth(self, name):
+        """The synth spec of an instrument ({"synth": "choir", ...}) or None when it is a sampled instrument."""
+        entry = self.map.get(name)
+        return entry if entry is not None and "synth" in entry else None
 
     def instrument(self, name, art):
         entry = self.map.get(name)
@@ -48,7 +60,7 @@ class Library:
             return None, 0.0, 0, False
         key = (name, art if entry.get(art) else "sus")
         if key not in self._inst:
-            path = rel if os.path.isabs(rel) else os.path.join(self.root, rel)
+            path = rel if os.path.isabs(rel) else os.path.normpath(os.path.join(self.root, rel))
             if not os.path.exists(path):
                 self.missing.add(path)
                 return None, 0.0, 0, False
@@ -85,11 +97,43 @@ def _loop_extend(src, loop_a, loop_b, need):
     return np.concatenate([src[:b - 0], np.tile(cyc, (reps, 1))], axis=0)[:max(need, b)]
 
 
-def render_note(region, sample, midi, dur, vel, art="sus", attack=-1.0, release=-1.0, one_shot_inst=False):
-    """One note -> float32 (n, 2). `dur` in seconds (gate length); returns None when nothing is audible."""
+_LEVELS = {}
+
+
+def _norm_db(region, src, norm, is_hit):
+    """The gain (dB) that replaces the SFZ's own `volume`: it brings this sample to the instrument's target loudness, so every key
+    and velocity layer of an instrument sounds as loud as the next (the libraries' sample levels wander by 10-20 dB across a keyboard).
+    norm = [sustained RMS dBFS, hit peak dBFS] at velocity 127; None keeps the SFZ volume."""
+    if norm is None:
+        return region.volume
+    key = (region.sample, region.offset, region.end, is_hit)
+    lvl = _LEVELS.get(key)
+    if lvl is None:
+        m = src.mean(axis=1) if src.ndim > 1 else src
+        if is_hit:
+            lvl = 20.0 * np.log10(max(float(np.abs(m).max()), 1e-6))
+        else:
+            a, b = min(int(0.2 * SR), m.shape[0] // 4), min(int(3.0 * SR), m.shape[0])
+            seg = m[a:b] if b - a > 2048 else m
+            lvl = 20.0 * np.log10(max(float(np.sqrt(np.mean(seg.astype(np.float64) ** 2))), 1e-6))
+        _LEVELS[key] = lvl
+    return float(norm[1] if is_hit else norm[0]) - lvl
+
+
+def _box_lp(y, win):
+    """A moving-average low-pass (cutoff about SR / win): the darkness a swell opens out of."""
+    c = np.cumsum(np.pad(y, ((win, 0), (0, 0))), axis=0, dtype=np.float64)
+    return ((c[win:] - c[:-win]) / win).astype(np.float32)
+
+
+def render_note(region, sample, midi, dur, vel, art="sus", attack=-1.0, release=-1.0, one_shot_inst=False, shape="", norm=None):
+    """One note -> float32 (n, 2). `dur` in seconds (gate length); returns None when nothing is audible.
+    shape: "" | "swell" (the note grows from nothing and opens up to its peak at the gate) | "fall" (it dies away over its length) |
+    "rev" (a one-shot played backwards: the riser that lands on the note's end)."""
     arr, sr_s = sample
     end = int(region.end) + 1 if region.end is not None else arr.shape[0]
     src = arr[region.offset:max(region.offset + 16, min(end, arr.shape[0]))]
+    src_raw = src
     ratio = 2.0 ** ((midi - region.keycenter) / 12.0 * region.keytrack + region.tune / 1200.0) * (sr_s / SR)
     atk = region.attack if attack < 0 else attack
     rel = region.release if release < 0 else release
@@ -104,6 +148,10 @@ def render_note(region, sample, midi, dur, vel, art="sus", attack=-1.0, release=
         elif src.shape[0] < need and src.shape[0] > SR // 2:
             src = _loop_extend(src, int(src.shape[0] * 0.55), int(src.shape[0] * 0.92), need)        # no loop points: loop the sustained back half
         n_out = min(n_out, int((src.shape[0] - 1) / ratio))
+    if shape == "rev" and one_shot:
+        src = src[:max(64, min(src.shape[0], int(dur * SR * ratio)))][::-1].copy()
+        n_out = int((src.shape[0] - 1) / ratio)
+        atk = 0.004
     if n_out < 32:
         return None
     y = dsp.resample_ratio(src, ratio, n_out)
@@ -111,6 +159,16 @@ def render_note(region, sample, midi, dur, vel, art="sus", attack=-1.0, release=
     env = np.ones(n_out, dtype=np.float32)
     a_n = max(8, int(atk * SR))
     env[:a_n] = np.sin(np.linspace(0, np.pi / 2, min(a_n, n_out), dtype=np.float32)) ** 1.5
+    if shape == "rev":
+        env *= (np.arange(n_out, dtype=np.float32) / max(n_out - 1, 1)) ** 2.0
+    elif shape == "swell":
+        sw = max(64, min(n_out, int(dur * SR * 0.92)))
+        ramp = np.minimum(np.arange(n_out, dtype=np.float32) / sw, 1.0) ** 2.0
+        env *= ramp
+        k = ramp[:, None] ** 0.6
+        y = _box_lp(y, 14) * (1.0 - k) + y * k
+    elif shape == "fall":
+        env *= np.exp(-3.2 * np.arange(n_out, dtype=np.float32) / max(dur * SR, 1.0))
     if one_shot:
         f_n = min(n_out, int(0.04 * SR))
         env[n_out - f_n:] *= np.linspace(1, 0, f_n, dtype=np.float32)
@@ -120,7 +178,7 @@ def render_note(region, sample, midi, dur, vel, art="sus", attack=-1.0, release=
         if g < n_out:
             env[g:g + r_n] *= np.cos(np.linspace(0, np.pi / 2, n_out - g, dtype=np.float32)) ** 2
         env[-1] = 0.0
-    amp = (vel / 127.0) ** 1.6 * 10.0 ** (region.volume / 20.0)
+    amp = (vel / 127.0) ** 1.6 * 10.0 ** (_norm_db(region, src_raw, norm, one_shot and art != "roll") / 20.0)
     y = y * env[:, None] * amp
     l = np.sqrt(0.5 * (1.0 - region.pan)); r = np.sqrt(0.5 * (1.0 + region.pan))
     y[:, 0] *= l * np.sqrt(2.0); y[:, 1] *= r * np.sqrt(2.0)
@@ -152,8 +210,21 @@ def render_track(piece, track, lib, rng, n_total):
                 over_r[i] = 0.22
                 over_a[i + 1] = 0.16
     hum_ms = float(track.humanize.get("ms", 0.0)); hum_v = float(track.humanize.get("vel", 0))
+    spec = lib.synth(track.instrument)
     for i, (beat, dur, midi, vel, art) in enumerate(notes):
-        art = art or track.art
+        art, _, shape = (art or track.art).partition("+")
+        if spec is not None:
+            m = int(midi) + track.transpose + int(spec.get("transpose", 0))
+            v = int(np.clip(vel + (rng.integers(-int(hum_v), int(hum_v) + 1) if hum_v >= 1 else 0), 1, 127))
+            jitter = float(np.clip(rng.normal(0, hum_ms / 2.0), -hum_ms, hum_ms)) / 1000.0 if hum_ms > 0 else 0.0
+            d = dur * spb + (0.12 if i in over_r else 0.0)
+            kw = {k: spec[k] for k in ("vowels", "voices", "tilt", "voice", "vib", "width") if k in spec}
+            y = synth.KINDS[spec["synth"]](m, d, v, over_a.get(i, track.attack), over_r.get(i, track.release), seed=zlib_seed(track.name, i) % 997, **kw)
+            if y is not None:
+                if shape == "swell":
+                    y = y * (np.minimum(np.arange(y.shape[0], dtype=np.float32) / max(d * SR * 0.92, 1.0), 1.0) ** 2.0)[:, None]
+                _place(buf, y * (10.0 ** (float(spec.get("gain_db", 0.0)) / 20.0)), int(max(0.0, beat * spb + jitter) * SR))
+            continue
         if art not in inst_cache:
             inst_cache[art] = lib.instrument(track.instrument, art)
         inst, gdb, tr_st, one = inst_cache[art]
@@ -169,7 +240,9 @@ def render_track(piece, track, lib, rng, n_total):
         d = dur * spb + (0.12 if i in over_r else 0.0)
         atk = over_a.get(i, track.attack)
         rel = over_r.get(i, track.release)
-        y = render_note(region, lib.sample(region.sample), m, d, v, art, atk, rel, one)
+        y = render_note(region, lib.sample(region.sample), m, d, v, art, atk, rel, one, shape, lib.norm(track.instrument))
+        if shape == "rev" and y is not None:
+            t0 = max(0.0, t0 + d - y.shape[0] / SR)             # a riser ends on the beat after its gate: right-align it
         _place(buf, y * (10.0 ** (gdb / 20.0)) if y is not None else None, int(t0 * SR))
     if track.automation:
         pts = sorted(track.automation)

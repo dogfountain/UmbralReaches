@@ -1,0 +1,145 @@
+"""The dark cinematic vocabulary (Elden Ring, Bloodborne, Dark Souls, Destiny 2's darker cues): drones and pedal tones, divisi low
+strings, brass swells and stabs, deep drums, a sung choir, sparse high colour. Layered on dsl.P; nothing here makes sound.
+
+Pitch is written as SEMITONES ABOVE THE PIECE'S TONIC (not scale degrees), so a piece can move by a chromatic mediant or lean on a
+flat second without a mode table in the way:  N(q, 3, 2) = the minor third above the tonic, in octave 2 (C4 = octave 4).
+Chords are (root semitones, quality): QUAL below. Rhythm is written as a GRID string, one char per grid step of a bar:
+  X loud   x firm   o soft   g ghost   . rest      "X...x...X.x.x..g"   (16 steps = a 4/4 bar in sixteenths; bars separated by | or space)
+Swells: a note with art "sus+swell" grows from nothing to its peak at its end (a brass swell, a string crescendo); "sus+fall" dies away;
+a one-shot with art "hit+rev" is played backwards so it ends on the beat after it (a riser into a hit)."""
+from compose.dsl import MP, MF, F, FF, PP, P
+
+QUAL = {
+    "5": [0, 7], "5o": [0, 7, 12], "m": [0, 3, 7], "M": [0, 4, 7], "m7": [0, 3, 7, 10], "m9": [0, 3, 7, 14], "sus2": [0, 2, 7], "sus4": [0, 5, 7],
+    "b2": [0, 1, 7], "dim": [0, 3, 6], "mM7": [0, 3, 7, 11], "M7": [0, 4, 7, 11], "7": [0, 4, 7, 10], "tri": [0, 6, 12], "cl": [0, 1, 2],
+    "add9": [0, 4, 7, 14], "lyd": [0, 4, 7, 11, 14, 18], "m6": [0, 3, 7, 9], "quartal": [0, 5, 10], "m11": [0, 3, 7, 10, 17], "o": [0], "sus2o": [0, 7, 14],
+    "phr": [0, 1, 5, 7], "loc": [0, 3, 6], "m_b6": [0, 3, 7, 8], "5b9": [0, 7, 13], "aug": [0, 4, 8],
+}
+STEP = {"X": 1.0, "x": 0.78, "o": 0.55, "g": 0.32}
+
+
+def N(q, semi, octv=3):
+    """The MIDI note `semi` semitones above the tonic in octave `octv` (C4 = 60)."""
+    return q.sc.root + 12 * (octv - 4) + int(semi)
+
+
+def fit(m, lo, hi):
+    """The octave of MIDI note m that lies in [lo, hi] (a drum is tuned to the chord's root inside its own range)."""
+    while m < lo:
+        m += 12
+    while m > hi:
+        m -= 12
+    return m
+
+
+def low(q, semi, floor=29):
+    """The tonic-relative pitch as the lowest tone a bass should play: octave 1 or 2, never under `floor` (F1 = 43.7 Hz)."""
+    m = N(q, semi, 1)
+    while m < floor:
+        m += 12
+    return m
+
+
+def chord(q, root, qual, octv=3, add=()):
+    return [N(q, root + i, octv) for i in list(QUAL[qual]) + list(add)]
+
+
+def voice(q, root, qual, lo=2, top=4):
+    """An open voicing: the root in octave `lo`, the other tones spread upward alternately an octave higher, kept under octave `top` + 1."""
+    ivs = QUAL[qual]
+    out = [N(q, root + ivs[0], lo)]
+    for k, i in enumerate(ivs[1:]):
+        out.append(N(q, root + i, lo + 1 + (k % 2) * (1 if top > lo + 1 else 0)))
+    return out
+
+
+def seg_chords(q, plan):
+    """plan: [(bars, root, qual), ...] covering the piece -> [(bar, bars, root, qual)]."""
+    out, b = [], 0
+    for n, root, qual in plan:
+        out.append((b, n, root, qual))
+        b += n
+    return out
+
+
+def grid(q, tr, bar, pat, midi, vel=96, step=None, art="", every=1, lift=None):
+    """Write a rhythm grid onto track `tr` from bar `bar`. pat: bars separated by '|' (or spaces); each char one step (default a sixteenth of
+    a beat in 4/4: 16 per bar; with 3 beats a bar 12 per bar). `midi` is a note or a list cycled per hit (an ostinato's pitches)."""
+    bars = pat.replace("|", " ").split()
+    st = step or 0.25
+    k = 0
+    for bi, bs in enumerate(bars):
+        for i, ch in enumerate(bs):
+            if ch in STEP:
+                m = midi[k % len(midi)] if isinstance(midi, (list, tuple)) else midi
+                tr.add(q.beat(bar + bi * every, i * st), st * 1.6, m, int(min(127, max(1, vel * STEP[ch]))), art)
+                k += 1
+
+
+def repeat_grid(q, tr, bar0, bars, pat, midi, vel=96, step=None, art="", skip=()):
+    """The same one- or few-bar grid over `bars` bars (a pattern of several bars repeats as a block)."""
+    nb = len(pat.replace("|", " ").split())
+    b = bar0
+    while b < bar0 + bars:
+        if (b - bar0) // nb not in skip and b + nb <= bar0 + bars:
+            grid(q, tr, b, pat, midi, vel, step, art)
+        b += nb
+
+
+def hold(q, tr, bar, bars, midis, vel=MP, art="", extra=1.0, beat=0.0, stagger=0.0):
+    """Sustained chord tones from bar (+beat) for `bars` bars + extra beats (overlap into the next chord). stagger: each tone enters later."""
+    for k, m in enumerate(midis):
+        tr.add(q.beat(bar, beat) + k * stagger, bars * q.bpb + extra - beat - k * stagger, m, vel, art)
+
+
+def swell_hold(q, tr, bar, bars, midis, peak=F, beat=0.0, extra=0.0):
+    """A held chord that swells to its peak over its length (a brass or string crescendo). It ends with its gate: cut it with a hit."""
+    for m in midis:
+        tr.add(q.beat(bar, beat), bars * q.bpb - beat + extra, m, peak, "sus+swell")
+
+
+def breathe(q, tr, points):
+    """A slow volume line: points [(bar, db)]: the drone's breathing."""
+    q.swell(tr, points)
+
+
+def curve(q, bars, lo=-9.0, hi=0.0, period=8, phase=0.0, step=2):
+    """A breathing volume line over the piece: rises and falls once per `period` bars between lo and hi dB."""
+    import math
+    pts = []
+    for b in range(0, bars + 1, step):
+        pts.append((b, lo + (hi - lo) * (0.5 - 0.5 * math.cos(2 * math.pi * (b / period + phase)))))
+    return pts
+
+
+def line(q, tr, bar, tokens, beat=0.0, vel=MF, art="sus", shift=0, oct_=0, scale=1.0):
+    """The motif from `bar` (+beat), duration scaled; degree tokens as dsl.P.line. Returns the beat after its last note."""
+    t = q.beat(bar, beat)
+    for tok in tokens:
+        deg, dur = tok[0], tok[1] * scale
+        v = tok[2] if len(tok) > 2 and tok[2] else vel
+        alt = tok[3] if len(tok) > 3 else 0
+        if deg is not None:
+            tr.add(t, dur * 0.98, q.sc.midi(deg + shift, alt) + 12 * oct_, v, art)
+        t += dur
+    return t
+
+
+def stab(q, tr, bar, beat, dur, midis, vel=F, art=""):
+    for m in midis:
+        tr.add(q.beat(bar, beat), dur, m, vel, art)
+
+
+def riser(q, bar, beat, bars, stem, gain=-4.0, hit_vel=100, space="hall"):
+    """A cymbal swell that lands on bar+bars with a deep gong-and-drum hit: the cinematic 'here it comes'."""
+    cs = q.track("riser_%d" % (bar,), "cymbal_swell", stem, art="hit", gain_db=gain, sends={space: 0.5}, humanize={"ms": 0.0, "vel": 0})
+    cs.add(q.beat(bar, beat), bars * q.bpb - beat, 60, 70, "hit+rev")
+
+
+def silence_gate(q, tr, bars_off):
+    """Mute a track over [(from_bar, to_bar), ...] with a fast volume line (the silence is composed)."""
+    pts = [(0, 0.0)]
+    for a, b in sorted(bars_off):
+        pts += [(a - 0.05, 0.0), (a, -60.0), (b - 0.02, -60.0), (b + 0.4, 0.0)]
+    pts.append((q.p.bars, 0.0))
+    q.swell(tr, sorted(set(pts)))
