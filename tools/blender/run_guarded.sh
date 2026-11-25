@@ -33,7 +33,8 @@ while [ -z "$slot" ]; do
 		waited=$((waited + 5)); sleep 5
 	fi
 done
-trap 'rm -rf $slot' EXIT
+guard_t0=$(date +%s)
+trap 'rm -rf $slot; "${0:A:h:h}/reap_shader_helpers.sh" $(( $(date +%s) - guard_t0 + 5 ))' EXIT      # also closes shader helpers born during runs that have ended
 # A capture's world load comes first: a Blender run (not a Godot one) does not start while a capture window opened in the last
 # GUARD_LOAD_S seconds (its load peaks ~6.2 GB; a bake beside it held pressure at warn and the guard killed the load, 25 Nov).
 GUARD_LOAD_S=${GUARD_LOAD_S:-300}
@@ -41,12 +42,15 @@ GUARD_LOAD_S=${GUARD_LOAD_S:-300}
 case "${GUARD_IS_CAPTURE:-0}:$1" in
 	1:*|*:*godot*) ;;
 	*)
-		while [ -d /tmp/umbral_capture_lock ]; do
-			owner=$(cat /tmp/umbral_capture_lock/pid 2>/dev/null)
-			[ -z "$owner" ] && break
-			kill -0 $owner 2>/dev/null || break
-			age=$(( $(date +%s) - $(stat -f %m /tmp/umbral_capture_lock) ))
-			[ $age -ge $GUARD_LOAD_S ] && break
+		while true; do
+			loading=0
+			for w in /tmp/umbral_capture_lock /tmp/umbral_capture_lock_b; do
+				[ -d $w ] || continue
+				owner=$(cat $w/pid 2>/dev/null)
+				[ -n "$owner" ] && kill -0 $owner 2>/dev/null || continue
+				[ $(( $(date +%s) - $(stat -f %m $w) )) -lt $GUARD_LOAD_S ] && loading=1
+			done
+			[ $loading -eq 0 ] && break
 			sleep 5
 		done
 		;;
@@ -85,7 +89,9 @@ while kill -0 $pid 2>/dev/null; do
 	free_gb=$(echo "$free_pages $page" | awk '{printf "%.2f", $1 * $2 / 1073741824}')
 	level=$(sysctl -n kern.memorystatus_vm_pressure_level 2>/dev/null)     # 1 normal, 2 warn, 4 critical
 	reason=""
-	if [ $rss_kb -gt $((GUARD_RSS_GB * 1048576)) ]; then reason="resident $((rss_kb / 1024)) MB over ${GUARD_RSS_GB} GB"; fi
+	# machine-wide limits (the lines down to the free check) stop only the NEWEST guarded run, so a capture 20 minutes in is not
+	# thrown away for a bake that started a second ago; when that is not enough, the next newest goes a second later
+	newest=$(for d in $SLOTDIR/slot_*(N); do [ -f $d/pid ] && echo "$(stat -f %m $d/pid) $d"; done | sort -k1,1n -k2,2 | tail -1 | cut -d' ' -f2)
 	all_kb=$(ps -axo rss=,comm= | awk 'tolower($0) ~ /blender/ {s += $1} END {print s + 0}')
 	if [ $all_kb -gt $((GUARD_TOTAL_GB * 1048576)) ]; then reason="all Blender processes $((all_kb / 1024)) MB over ${GUARD_TOTAL_GB} GB (half the RAM)"; fi
 	heavy_kb=$(ps -axo rss=,comm= | awk 'tolower($0) ~ /blender|godot/ {s += $1} END {print s + 0}')
@@ -95,6 +101,8 @@ while kill -0 $pid 2>/dev/null; do
 	if [ -n "$level" ] && [ "$level" -ge 2 ]; then warn_s=$((warn_s + 1)); else warn_s=0; fi
 	if [ $warn_s -ge $GUARD_WARN_S ]; then reason="macOS memory pressure warn for ${warn_s} s"; fi
 	if awk -v f=$free_gb -v g=$GUARD_FREE_GB 'BEGIN {exit !(f < g)}'; then reason="free+inactive ${free_gb} GB under ${GUARD_FREE_GB} GB"; fi
+	[ -n "$reason" ] && [ -n "$newest" ] && [ "$newest" != "$slot" ] && reason=""
+	if [ $rss_kb -gt $((GUARD_RSS_GB * 1048576)) ]; then reason="resident $((rss_kb / 1024)) MB over ${GUARD_RSS_GB} GB"; fi
 	if [ $((now - started)) -ge $GUARD_MAX_S ]; then reason="ran over ${GUARD_MAX_S} s"; fi
 	if [ $((now - idle_since)) -ge $GUARD_IDLE_S ]; then reason="hung: no CPU for $((now - idle_since)) s"; fi
 	if [ -n "$reason" ]; then
