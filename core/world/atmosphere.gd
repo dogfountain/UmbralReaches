@@ -583,7 +583,7 @@ const PASS_COVER_US := 24000        ## ... under the loading screen (it runs bes
 ##  - particles get a visibility range (GPU particles are simulated only while visible), except
 ##    flames, lava, embers and the other always-seen kinds
 const SPREAD_M := 48.0
-const TINY_SHADOW_M := 0.7              # (0.45 until the 144 fps order, 26 Nov: pieces under 0.7 m are a few pixels of moon shadow at the 30 m it reaches)
+const TINY_SHADOW_M := 0.9              # (0.45, then 0.7 until the 144 fps order, 26 Nov: pieces under 0.9 m are a few pixels of moon shadow at the 30 m it reaches; a barrel or crate of the lore sites cast one in each of four splits)
 const PARTICLE_END := 48.0
 
 
