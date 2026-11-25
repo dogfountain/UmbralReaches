@@ -84,22 +84,11 @@ static func _only_bodies(mi: MeshInstance3D) -> bool:
 	return true
 
 
-## `mi` replaced by a plain Node3D with its name, place, metas and children (bodies): what the merged mesh stands in for.
+## A merged piece that has bodies under it stays as a bare node (no mesh, hidden) so they stay where they are, still named and found
+## by path; moving them would re-announce every shape (contact_ao.gd collects them as they are added).
 static func _hollow(mi: MeshInstance3D) -> void:
-	var par := mi.get_parent()
-	var idx := mi.get_index()
-	var ph := Node3D.new()
-	ph.name = mi.name
-	ph.transform = mi.transform
-	for m in mi.get_meta_list():
-		ph.set_meta(m, mi.get_meta(m))
-	for c in mi.get_children():
-		mi.remove_child(c)
-		ph.add_child(c)
-	par.remove_child(mi)
-	par.add_child(ph)
-	par.move_child(ph, idx)
-	mi.queue_free()
+	mi.visible = false
+	mi.mesh = null
 
 
 const _OTHER := Mesh.ARRAY_FORMAT_BONES | Mesh.ARRAY_FORMAT_WEIGHTS | Mesh.ARRAY_FORMAT_CUSTOM0 | Mesh.ARRAY_FORMAT_CUSTOM1 \
