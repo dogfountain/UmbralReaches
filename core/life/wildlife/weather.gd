@@ -24,6 +24,7 @@ signal thundered(at: Vector3)
 const RL := preload("res://core/world/realm/realm_land.gd")
 const Access := preload("res://ui/access.gd")
 const Sounds := preload("res://core/weather/weather_sounds.gd")
+const BoltMesh := preload("res://core/life/wildlife/bolt_mesh.gd")
 const BOLT_SH := preload("res://core/life/wildlife/bolt.gdshader")
 const FLASH_SH := preload("res://core/life/wildlife/sky_flash.gdshader")
 const VEIL_SH := preload("res://core/life/wildlife/storm_veil.gdshader")
@@ -896,59 +897,13 @@ func _cloud_flash(cp: Vector3, at: Vector3, size_k: float) -> void:
 	_sky_flash.visible = true
 
 
-## A branching bolt from cloud to ground, built as camera-facing ribbons in world space, then pulled
-## in toward the camera to SKY_R (the same directions, so it looks the same) and drawn in the sky layer.
+## A branching bolt from cloud to ground (BoltMesh: camera-facing ribbons, pulled in to SKY_R, drawn in the sky layer).
 func _build_bolt_mesh(cp: Vector3, ground: Vector3, top: Vector3, dist: float) -> void:
 	var r := RandomNumberGenerator.new()
 	r.seed = _rng.randi()
-	var k := SKY_R / dist
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var main := _bolt_path(r, top, ground, 26, 0.09)
-	_ribbon(st, cp, main, k, 9.0, 1.0)
-	for b in r.randi_range(2, 4):
-		var i := r.randi_range(4, main.size() - 8)
-		var from: Vector3 = main[i]
-		var side := Vector3(r.randf_range(-1, 1), 0, r.randf_range(-1, 1)).normalized()
-		var ln := (top.y - ground.y) * r.randf_range(0.15, 0.35)
-		var to := from + side * ln * 0.8 + Vector3(0, -ln, 0)
-		_ribbon(st, cp, _bolt_path(r, from, to, 10, 0.12), k, 5.0, 0.55)
-	_bolt.mesh = st.commit()
+	_bolt.mesh = BoltMesh.bolt(r, cp, ground, top, SKY_R / dist)
 	_bolt.global_transform = Transform3D(Basis.IDENTITY, cp)
 	_bolt.visible = true
-
-
-func _bolt_path(r: RandomNumberGenerator, a: Vector3, b: Vector3, n: int, jag: float) -> PackedVector3Array:
-	var out := PackedVector3Array()
-	var ln := a.distance_to(b)
-	var o := Vector3.ZERO
-	for i in n + 1:
-		var t := float(i) / float(n)
-		if i > 0 and i < n:
-			o += Vector3(r.randf_range(-1, 1), r.randf_range(-0.3, 0.3), r.randf_range(-1, 1)) * ln * jag / sqrt(float(n))
-			o *= 0.85
-		out.append(a.lerp(b, t) + (o if i < n else Vector3.ZERO))
-	return out
-
-
-## Camera-facing ribbon through world points; vertices relative to cp, scaled by k (UV.x 0..1 across,
-## UV.y 0 top .. 1 bottom, COLOR.a = strength).
-func _ribbon(st: SurfaceTool, cp: Vector3, pts: PackedVector3Array, k: float, width: float, strength: float) -> void:
-	for i in pts.size() - 1:
-		var a := pts[i]
-		var b := pts[i + 1]
-		var along := (b - a).normalized()
-		var view := ((a + b) * 0.5 - cp).normalized()
-		var side := along.cross(view).normalized() * width * 0.5
-		var va := [(a - side - cp) * k, (a + side - cp) * k, (b + side - cp) * k, (b - side - cp) * k]
-		var ty := float(i) / float(pts.size() - 1)
-		var ty2 := float(i + 1) / float(pts.size() - 1)
-		var uvs := [Vector2(0, ty), Vector2(1, ty), Vector2(1, ty2), Vector2(0, ty2)]
-		var col := Color(1, 1, 1, strength)
-		for idx: int in [0, 1, 2, 0, 2, 3]:
-			st.set_color(col)
-			st.set_uv(uvs[idx])
-			st.add_vertex(va[idx])
 
 
 # --- loading-screen warm-up ---------------------------------------------------------------------------
@@ -967,7 +922,7 @@ func warm(on: bool, at := Vector3.ZERO) -> void:
 			p.emitting = true
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		_ribbon(st, at - Vector3(0, 0, 10), PackedVector3Array([at + Vector3(0, 2, 0), at]), 1.0, 0.2, 1.0)
+		BoltMesh.ribbon(st, at - Vector3(0, 0, 10), PackedVector3Array([at + Vector3(0, 2, 0), at]), 1.0, 0.2, 1.0)
 		_bolt.mesh = st.commit()
 		_bolt.global_transform = Transform3D(Basis.IDENTITY, at - Vector3(0, 0, 10))
 		_bolt.visible = true
