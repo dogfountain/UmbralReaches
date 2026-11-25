@@ -150,7 +150,7 @@ func _build_funnel() -> void:
 	# the wreckage whirling round the foot: boards, branches, sods, flung out and drawn in
 	var g := GPUParticles3D.new()
 	g.name = "FunnelDebris"
-	g.amount = [140, 260, 380][clampi(tier, 0, 2)]
+	g.amount = [140, 280, 460][clampi(tier, 0, 2)]
 	g.lifetime = 5.0
 	g.local_coords = true
 	g.top_level = true
