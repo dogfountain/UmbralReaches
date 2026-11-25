@@ -29,6 +29,7 @@ void cloth_push(inout vec3 v, inout vec3 n, inout vec3 tg, inout vec3 bn, float 
 	vec3 nacc = vec3(0.0);
 	float wacc = 0.0;
 	for (int it = 0; it < 3; it++) {           // three rounds: a fold caught between two capsules (the thighs, an arm on the chest)
+		bool touched = false;                   // a round that reached no capsule leaves p as it was: the next would reach none either (same output, ~2/3 of the loop off an untouched vertex)
 		for (int i = 0; i < cap_n; i++) {
 			vec3 a = cap_a[i].xyz;
 			vec3 ab = cap_b[i].xyz - a;
@@ -49,6 +50,7 @@ void cloth_push(inout vec3 v, inout vec3 n, inout vec3 tg, inout vec3 bn, float 
 			if (fade <= 0.0 && leg <= 0.0) {
 				continue;
 			}
+			touched = true;
 			vec3 dir = l > 1e-5 ? d / l : n;
 			float h = max(k - abs(l - r), 0.0) / k;
 			float nl = max(l, r) + h * h * k * 0.25;
@@ -74,6 +76,9 @@ void cloth_push(inout vec3 v, inout vec3 n, inout vec3 tg, inout vec3 bn, float 
 			float w = clamp((nl - l) / k, 0.0, 1.0);
 			nacc += dir * w;
 			wacc = max(wacc, w);
+		}
+		if (!touched) {
+			break;
 		}
 	}
 	v = mix(v, p, pw);
