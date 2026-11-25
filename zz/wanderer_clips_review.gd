@@ -424,7 +424,8 @@ func _process(_delta: float) -> void:
 		var ball: Vector3 = sx * skel.get_bone_global_pose(bt).origin
 		var ank: Vector3 = sx * skel.get_bone_global_pose(bf).origin
 		var r: Vector2 = _rest[side]
-		var down := ball.y < r.x + 0.025 and ank.y < r.y + 0.06 and _floor and rig.ride < 0.1 and rig.hang < 0.1
+		var planted: bool = rig.wclips._locks.on[0 if side == "Left" else 1] == 1     # a foot the runtime has planted
+		var down := planted and ball.y < r.x + 0.025 and ank.y < r.y + 0.06 and _floor and rig.ride < 0.1 and rig.hang < 0.1
 		if down and _foot_prev.has(side) and bool(_foot_prev[side][1]):
 			var d2: Vector3 = ball - (_foot_prev[side][0] as Vector3)
 			var slip := Vector2(d2.x, d2.z).length() / dt
@@ -472,7 +473,16 @@ func _strip_frame() -> void:
 		print("WCR STRIP saved ", _strip_seg, " ", _rates[_pass])
 
 
+func _diag() -> void:
+	var w = rig.wclips
+	var hb: int = w.mx.bone("Hips")
+	print("WCR DIAG seg=%s motion_scale=%.4f hips_pos=%s hips_rest=%s locks=%s lock_off=%s" % [_segs[_si][0],
+		w.mx.motion_scale, w.mx.pos[hb], w.mx.rest_pos[hb], w._locks.on, w._locks.off])
+
+
 func _close_segment() -> void:
+	if OS.get_cmdline_user_args().has("--diag"):
+		_diag()
 	var nm: String = _segs[_si][0]
 	var a: Dictionary = _m["acc"]
 	var line := "WCR %3d Hz %-12s slip %.3f m/s (%s) | acc hips %.1f head %.1f handL %.1f handR %.1f orb %.1f | ang %.0f rad/s2 (%s)" % [

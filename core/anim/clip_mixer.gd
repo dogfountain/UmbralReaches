@@ -22,6 +22,9 @@ class Bind:
 
 var skel: Skeleton3D
 var count := 0
+## The skeleton's motion scale: a humanoid import (BoneMap, normalised position tracks) stores the Hips' track divided by
+## the library's pelvis height and sets this to the model's; AnimationPlayer multiplies it back in, so does the mixer.
+var motion_scale := 1.0
 var index := {}                           ## bone name -> index
 var parent := PackedInt32Array()
 var rest_rot: Array[Quaternion] = []
@@ -52,6 +55,7 @@ var _opos_v := PackedVector3Array()
 
 func setup(sk: Skeleton3D) -> void:
 	skel = sk
+	motion_scale = sk.motion_scale
 	count = sk.get_bone_count()
 	parent.resize(count)
 	rest_rot.resize(count)
@@ -184,12 +188,12 @@ func blend(a: Animation, t: float, w: float, mask := NO_MASK) -> void:
 		if ws <= 0.0:
 			rot[i] = q
 			if pt >= 0:
-				pos[i] = a.position_track_interpolate(pt, t)
+				pos[i] = a.position_track_interpolate(pt, t) * motion_scale
 		else:
 			var f := bw / (ws + bw)
 			rot[i] = rot[i].slerp(q, f)
 			if pt >= 0:
-				pos[i] = pos[i].lerp(a.position_track_interpolate(pt, t), f)
+				pos[i] = pos[i].lerp(a.position_track_interpolate(pt, t) * motion_scale, f)
 		_w[i] = ws + bw
 
 
@@ -209,7 +213,7 @@ func over(a: Animation, t: float, w: float, mask := NO_MASK) -> void:
 		rot[i] = rot[i].slerp(q, minf(f, 1.0))
 		var pt := b.pos[i]
 		if pt >= 0:
-			pos[i] = pos[i].lerp(a.position_track_interpolate(pt, t), minf(f, 1.0))
+			pos[i] = pos[i].lerp(a.position_track_interpolate(pt, t) * motion_scale, minf(f, 1.0))
 
 
 ## An additive layer: what the clip does at `t` over its own pose at `ref_t` (its first frame by default) is added.
@@ -231,7 +235,7 @@ func add(a: Animation, t: float, w: float, mask := NO_MASK, ref_t := 0.0) -> voi
 			rot[i] = rot[i] * Quaternion.IDENTITY.slerp(r.inverse() * q, f)
 		var pt := b.pos[i]
 		if pt >= 0:
-			pos[i] += (a.position_track_interpolate(pt, t) - a.position_track_interpolate(pt, ref_t)) * f
+			pos[i] += (a.position_track_interpolate(pt, t) - a.position_track_interpolate(pt, ref_t)) * (f * motion_scale)
 
 
 ## Rotate a bone in its parent's space: q * local.

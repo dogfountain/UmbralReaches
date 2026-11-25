@@ -26,7 +26,6 @@ const Idles := preload("res://core/player/wanderer_idles.gd")
 const MODEL_YAW := PI                 ## the glb faces +Z out of Blender; the rig faces -Z
 const HARD_LAND := 11.0               ## m/s down
 enum { S_LOCO, S_AIR, S_ONE, S_MOVE }
-const RIDE_CLIPS: Array[StringName] = [&"ride_idle", &"ride_walk", &"ride_trot", &"ride_canter", &"ride_gallop"]
 
 static var _ok := -1
 
@@ -77,6 +76,8 @@ const DIR_RATE := 7.0                       ## rad/s: how fast that direction ma
 var _b_toes := PackedInt32Array([-1, -1])
 var _locks := FootLock.new()
 var _balls := PackedVector3Array([Vector3.ZERO, Vector3.ZERO])
+const LOOK := "res://core/player/wanderer_look.gd"
+var look = null                             ## the model's glow drivers (when its script is in), by path: not preloaded
 var _dead := false                          ## hollowed: the collapse holds until revive()
 var _dead_t := 0.0
 var _idle_t := 0.0
@@ -185,6 +186,9 @@ func setup(r: Variant) -> bool:
 	model.name = "AaaModel"
 	model.rotation.y = MODEL_YAW
 	rig.add_child(model)
+	if ResourceLoader.exists(LOOK):                        # the model's glow drivers and LODs (the model branch's wanderer_look.gd)
+		look = (load(LOOK) as GDScript).new()
+		look.setup(model)
 	skel = found[0] as Skeleton3D
 	mx = Mixer.new()
 	mx.setup(skel)
@@ -216,8 +220,7 @@ func _bones() -> void:
 	_b_foot[0] = mx.bone("LeftFoot")
 	_b_foot[1] = mx.bone("RightFoot")
 	_b_toes = PackedInt32Array([mx.bone("LeftToes"), mx.bone("RightToes")])
-	_locks.setup(skel, _b_toes, _skel_in_rig)              # each model's own toe height is its ground contact
-	_prop_staff = mx.bone(Spec.BONE_STAFF)
+	_locks.setup(skel, _b_toes, _skel_in_rig)              # each model's own toe height is its ground contact	_prop_staff = mx.bone(Spec.BONE_STAFF)
 	_prop_lantern = mx.bone(Spec.BONE_LANTERN)
 	_m_upper = mx.make_mask({"Hips": 0.0, "Spine": 0.55, "Chest": 1.0, "LeftUpperLeg": 0.0, "RightUpperLeg": 0.0, "Prop_Staff": 1.0, "Prop_Lantern": 1.0})
 	_m_lower = mx.make_mask({"Hips": 1.0, "Spine": 0.45, "Chest": 0.0, "LeftUpperLeg": 1.0, "RightUpperLeg": 1.0})
@@ -445,7 +448,8 @@ func tick(vel: Vector3, on_floor: bool, dt: float) -> void:
 		_:
 			_loco(lv, speed, dyaw, dt)
 	_overlays(speed, dt)
-	_seat(dt)
+	_ov[5] = rig.ride
+	WandererGear.seat(mx, clips, rig, _t)
 	_acts(speed, on_floor, dt)
 	_upper(speed, dt)
 	_hold(dt)
@@ -500,7 +504,7 @@ func _ground_events(vel: Vector3, on_floor: bool, speed: float, ang: float, dt: 
 	if _state != S_LOCO or not on_floor or _cool > 0.0:
 		return
 	# starts, stops and pivots out of the locomotion
-	if _speed_prev < 0.3 and speed >= 0.55 and _still_prev >= 0.1 and not rig.lock:     # locked on: the strafes start
+	if _speed_prev < 0.3 and speed >= 0.55 and _still_prev >= 0.1:
 		var sn := &"start_f"
 		if ang > 2.3 or ang < -2.3:
 			sn = &"start_b"
@@ -508,6 +512,8 @@ func _ground_events(vel: Vector3, on_floor: bool, speed: float, ang: float, dt: 
 			sn = &"start_r"
 		elif ang < -0.8:
 			sn = &"start_l"
+		if rig.lock and sn != &"start_f":                  # locked on: the push without the turn, into the strafe
+			sn = StringName("l" + String(sn))
 		if clips.has(sn):
 			_begin_one(sn, 1.0, 0.05)
 			_os_phase = float(AaaClips.clip_info(Spec.ARCH, sn).get(&"phase_out", 0.0))
@@ -738,29 +744,6 @@ func _overlays(speed: float, dt: float) -> void:
 		if sh != null:
 			mx.over(sh, _ov_t, _ov[0] * absf(_shimmy))
 
-
-## The seat: the ride loops by the horse's gait (rig.ride_gait 0 idle .. 4 gallop) at the horse's own phase, the climb
-## into it by `mount` (the same clip run backwards to get down).
-func _seat(dt: float) -> void:
-	var r: float = rig.ride
-	_ov[5] = r
-	if r < 0.005:
-		return
-	var m: float = rig.mount
-	var mc: Animation = clips.get(&"mount_l") as Animation
-	if m >= 0.0 and m < 1.0 and mc != null:
-		mx.over(mc, m * mc.length, 1.0)
-		return
-	var g: float = clampf(rig.ride_gait, 0.0, 4.0)
-	var lo := int(minf(floorf(g), 3.0))
-	var f := g - float(lo)
-	var ca: Animation = clips.get(RIDE_CLIPS[lo]) as Animation
-	var cb: Animation = clips.get(RIDE_CLIPS[lo + 1]) as Animation
-	var ph: float = rig.ride_phase
-	if ca != null:
-		mx.over(ca, _t if lo == 0 else ph * ca.length, r)
-	if cb != null:
-		mx.over(cb, ph * cb.length, r * f)
 
 
 func _acts(speed: float, on_floor: bool, dt: float) -> void:
@@ -998,3 +981,5 @@ func animate(vel: Vector3, on_floor: bool, delta: float) -> void:
 			r._mv_t = -1.0
 	tick(vel, on_floor, delta)
 	WandererGear.tick(rig, Vector2(vel.x, vel.z).length(), delta)
+	if look != null and rig._lantern_light != null:
+		look.tick(rig._lantern_light.light_energy / 1.85, rig._rune, (rig._gesture + rig._cast_glow) * 0.35 + rig.charge * 0.2)

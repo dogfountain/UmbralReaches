@@ -4,6 +4,32 @@ extends RefCounted
 ## No class_name (project rule): const WandererGear := preload("res://core/player/wanderer_gear.gd")
 
 
+const RIDE_CLIPS: Array[StringName] = [&"ride_idle", &"ride_walk", &"ride_trot", &"ride_canter", &"ride_gallop"]
+
+
+## The seat: the ride loops by the horse's gait (rig.ride_gait 0 idle .. 4 gallop) at the horse's own phase, the climb into
+## it by `mount` (the same clip run backwards to get down). `mx` is the wanderer's ClipMixer, `t` its clock.
+static func seat(mx: Variant, clips: Dictionary, r: Variant, t: float) -> void:
+	var w: float = r.ride
+	if w < 0.005:
+		return
+	var m: float = r.mount
+	var mc: Animation = clips.get(&"mount_l") as Animation
+	if m >= 0.0 and m < 1.0 and mc != null:
+		mx.over(mc, m * mc.length, 1.0)
+		return
+	var g: float = clampf(r.ride_gait, 0.0, 4.0)
+	var lo := int(minf(floorf(g), 3.0))
+	var f := g - float(lo)
+	var ca: Animation = clips.get(RIDE_CLIPS[lo]) as Animation
+	var cb: Animation = clips.get(RIDE_CLIPS[lo + 1]) as Animation
+	var ph: float = r.ride_phase
+	if ca != null:
+		mx.over(ca, t if lo == 0 else ph * ca.length, w)
+	if cb != null:
+		mx.over(cb, ph * cb.length, w * f)
+
+
 static func tick(r: Variant, speed: float, delta: float) -> void:
 	if r._staff and r._orb and r._orb_light:
 		r._orb.position.y = 0.17 + sin(r._t * 2.2) * 0.015
