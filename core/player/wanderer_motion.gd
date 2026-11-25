@@ -23,6 +23,9 @@ const WxState := preload("res://core/weather/wx_state.gd")
 ## WxState.w kinds that make him hunch (weight at full), and those that make him hold the lantern up
 const HUNCH := {"blizzard": 1.0, "freezing_sleet": 0.9, "hailstorm": 0.95, "torrential_rain": 0.85, "monsoon": 0.9,
 	"thunderstorm": 0.6, "dust_storm": 0.75, "ash_storm": 0.65, "ember_hail": 0.75, "tornado": 0.5, "locust_swarm": 0.5}
+## kinds that soak him (weight at full); snow is WxState.snowfall
+const RAIN := {"thunderstorm": 0.85, "torrential_rain": 1.0, "monsoon": 1.0, "freezing_sleet": 0.75, "eclipse_storm": 0.4,
+	"hailstorm": 0.35}
 const LIFT := {"fog_bank": 1.0, "ghost_mist": 0.85, "eclipse_storm": 0.45, "void_storm": 0.35}
 
 var mx: Variant                       ## the wanderer's ClipMixer
@@ -75,6 +78,10 @@ var _gust := 0.0
 var _hunch := 0.0
 var _lift := 0.0
 var bob := 0.0                                ## this tick's extra hips height (m) for LegIK (planted feet stay put)
+var cloth_wind := Vector3.ZERO                ## the weather's push on his cloth this tick (world, m/s2-ish, ClothSprings.weather)
+var soak := 0.0                               ## 0..1 how wet his clothes are (minutes to soak, longer to dry)
+var snow := 0.0                               ## 0..1 snow settled on his hood and shoulders
+var _gclock := 0.0                            ## the gust field's travel (m), integrated as weather_wind.gd does for the foliage
 
 
 func setup(m: Variant, clips: Dictionary) -> void:
@@ -325,6 +332,18 @@ func tick(lv: Vector3, acc: Vector3, yaw_rate: float, phase: float, moving: floa
 	var gale: float = wx.get("gale", WxState.gale)
 	var turb: float = wx.get("turbulence", WxState.turbulence)
 	var kinds: Dictionary = wx.get("w", WxState.w)
+	# the cloth: the wind's push, its travelling gusts (the foliage's gust field: the same speed and wavelength, so a gust that
+	# runs through the trees runs through his robe the same way), and in a strong wind a flutter that a gale makes a whipping
+	var shear: float = wx.get("shear", WxState.shear)
+	_gclock = fposmod(_gclock + dt * 2.4 * (0.6 + 2.0 * wst) * (1.0 + 0.5 * shear), 100000.0)
+	var wd3 := Vector3(wdir.x, 0.0, wdir.y)
+	var crest := 0.5 + 0.5 * sin((world.origin.x * wdir.x + world.origin.z * wdir.y - _gclock) * 0.07)
+	var gk := (0.5 + 0.5 * crest + 0.5 * shear) * (1.0 + 0.8 * gale * gale)
+	var fl := wst * wst * (0.35 + turb) * (1.0 + 2.0 * gale) * 2.2
+	var side := Vector3(-wd3.z, 0.0, wd3.x)
+	var flutter := side * (sin(_t * 9.1) * 0.6 + sin(_t * 14.3 + 1.7) * 0.4) + Vector3.UP * (sin(_t * 11.7 + 0.4) * 0.5 + sin(_t * 22.9) * 0.25) \
+		+ wd3 * sin(_t * 7.3 + 2.1) * 0.5
+	cloth_wind = wd3 * (wst * 2.0 * gk) * (1.0 - 0.5 * soak) + flutter * fl * (1.0 - 0.8 * soak)
 	var push := smoothstep(0.3, 1.0, wst) * (0.55 + 0.45 * gale)
 	var wl := world.basis.orthonormalized().inverse() * Vector3(wdir.x, 0.0, wdir.y)
 	_gust = 0.6 * sin(_t * 1.7) * sin(_t * 0.63 + 1.1) + 0.4 * sin(_t * 4.3 + 0.7) * turb
@@ -344,6 +363,18 @@ func tick(lv: Vector3, acc: Vector3, yaw_rate: float, phase: float, moving: floa
 		hn = maxf(hn, float(kinds[k]) * float(HUNCH.get(k, 0.0)))
 		lf = maxf(lf, float(kinds[k]) * float(LIFT.get(k, 0.0)))
 	_hunch = lerpf(_hunch, hn * (0.5 + 0.5 * _free), 1.0 - exp(-1.5 * dt))
+	# wet and snow on his clothes: soaked in a minute or so of heavy rain, dried over a few; snow settles slowly, rain melts it
+	var rn := 0.0
+	for k: String in kinds:
+		rn = maxf(rn, float(kinds[k]) * float(RAIN.get(k, 0.0)))
+	rn = float(wx.get("soak", rn))
+	soak = clampf(soak + dt * (0.045 * rn if rn > soak else -0.006), 0.0, maxf(rn, soak))
+	var sf: float = wx.get("snowfall", maxf(WxState.snowfall, float(kinds.get("blizzard", 0.0))))
+	snow = clampf(snow + dt * (0.03 * sf - 0.004 - 0.05 * rn * (1.0 - sf)), 0.0, 1.0) if sf > 0.01 or snow > 0.0 else 0.0
+	if wx.has("soak_set"):                                    # (a review scene: soaked or snowed on at once)
+		soak = float(wx["soak_set"])
+	if wx.has("snow_set"):
+		snow = float(wx["snow_set"])
 	_lift = lerpf(_lift, lf * _free, 1.0 - exp(-2.0 * dt))
 	if _hunch > 0.002:
 		var h := _hunch

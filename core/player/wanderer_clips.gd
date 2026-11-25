@@ -986,9 +986,9 @@ func _life(vel: Vector3, lv: Vector3, acc: Vector3, speed: float, on_floor: bool
 	_aw_f = _aw_f.lerp(aw, 1.0 - exp(-18.0 * dt))
 	var sb := skel.get_node_or_null(^"Cloth") as SpringBoneSimulator3D       # (a level-of-detail switch rebuilds it)
 	if sb != null:
-		var wd: Vector2 = wx_force.get("dir", WxState.dir)
-		ClothSprings.blow(sb, wd, float(wx_force.get("strength", WxState.strength)), float(wx_force.get("turbulence", WxState.turbulence)),
-			Vector3(vel.x, 0.0, vel.z), _t, 1.0, _aw_f, 0.08)
+		ClothSprings.weather(sb, motion.cloth_wind - Vector3(vel.x, 0.0, vel.z) * 0.08 - _aw_f * 0.03, motion.soak)
+	if look != null and look.has_method(&"weather"):
+		look.weather(motion.soak, motion.snow)
 
 
 ## The rig's socket nodes (the gameplay's hand, head, chest, staff, lantern) follow their bones, in rig space.

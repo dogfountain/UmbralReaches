@@ -30,6 +30,15 @@ var _e_gear := 1.0
 var _e_glass := 1.0
 var _e_orb := 1.0
 var lod := 0
+const SNOW := "res://core/player/wanderer_snow.gdshader"
+var _alb_cloth := Color.WHITE                 ## the cloth's and the gear's own albedo and roughness (the weather scales them)
+var _rough_cloth := 1.0
+var _spec_cloth := 0.5
+var _alb_gear := Color.WHITE
+var _rough_gear := 1.0
+var _snow_mat: ShaderMaterial
+var _wet := -1.0
+var _snow := -1.0
 
 
 ## Duplicate and wire the materials of `model` (the instanced wanderer.glb). Returns false when none of them is found.
@@ -63,6 +72,9 @@ func setup(model: Node) -> bool:
 	orb = by_name.get("WA_Orb")
 	if cloth != null:
 		_e_cloth = cloth.emission_energy_multiplier
+		_alb_cloth = cloth.albedo_color
+		_rough_cloth = cloth.roughness
+		_spec_cloth = cloth.metallic_specular
 		if ResourceLoader.exists(WEAVE):
 			cloth.detail_enabled = true
 			cloth.detail_blend_mode = BaseMaterial3D.BLEND_MODE_MUL
@@ -73,6 +85,8 @@ func setup(model: Node) -> bool:
 			cloth.uv2_scale = Vector3(UV2_TILES, UV2_TILES, 1.0)           # UV2 is metres / 0.30; x2.2 = a 0.136 m tile, threads of about 1 mm
 	if gear != null:
 		_e_gear = gear.emission_energy_multiplier
+		_alb_gear = gear.albedo_color
+		_rough_gear = gear.roughness
 	if glass != null:
 		_e_glass = glass.emission_energy_multiplier
 	if orb != null:
@@ -91,6 +105,33 @@ func tick(lantern_glow: float, rune_boost: float, orb_boost: float) -> void:
 		glass.emission_energy_multiplier = _e_glass * lantern_glow
 	if orb != null:
 		orb.emission_energy_multiplier = _e_orb * (0.9 + orb_boost) / 0.9
+
+
+## The weather on his clothes (WandererMotion's soak and snow, 0..1, eased there): soaked wool goes darker and takes a wet
+## sheen (the leather a little too); snow lies pale on what faces the sky (a pass over the cloth, only while there is snow).
+## Writes only when a value moved (a few floats); the snow pass is made once, on the first snow.
+func weather(soak: float, snow: float) -> void:
+	if cloth == null:
+		return
+	if absf(soak - _wet) > 0.004:
+		_wet = soak
+		cloth.albedo_color = _alb_cloth * lerpf(1.0, 0.62, soak)
+		cloth.roughness = _rough_cloth * lerpf(1.0, 0.78, soak)
+		cloth.metallic_specular = lerpf(_spec_cloth, 0.56, soak)
+		if gear != null:
+			gear.albedo_color = _alb_gear * lerpf(1.0, 0.85, soak)
+			gear.roughness = _rough_gear * lerpf(1.0, 0.8, soak)
+	if absf(snow - _snow) > 0.004:
+		_snow = snow
+		if snow > 0.01:
+			if _snow_mat == null and ResourceLoader.exists(SNOW):
+				_snow_mat = ShaderMaterial.new()
+				_snow_mat.shader = load(SNOW) as Shader
+			if _snow_mat != null:
+				_snow_mat.set_shader_parameter(&"snow", snow)
+				cloth.next_pass = _snow_mat
+		else:
+			cloth.next_pass = null
 
 
 ## The cloth chains' level for the camera distance `dist` (call a few times a second); rebuilds the simulator only when the level changes.

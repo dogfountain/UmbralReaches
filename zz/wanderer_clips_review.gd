@@ -42,6 +42,8 @@ var _night := false               ## --night: a moon key, dark ground and sky, h
 var _pose := PackedStringArray()  ## --pose=seg,seg: every drawn frame of those segments, the body's telling numbers ("WCR POSE")
 var _hitch_ms := 0                ## --hitch=ms: a stalled frame of that length every 1.1 s (a load, a GC): nothing may ring after it
 var _hitch_t := 0.0
+var _cam_dist := 3.0              ## --cam-dist=: the side / front / back lens' distance (m)
+var _look_y := 0.95               ## --look-y=: the height it looks at (0.5: the legs and the hem)
 var _cam_yaw := NAN               ## the lens' heading, eased (a lens turned with every tick of his facing would swing)
 var _snap := {}                   ## bone name -> world position as last drawn (skeleton_updated)
 var _rest := {}
@@ -103,6 +105,10 @@ func _ready() -> void:
 			_pose = a.substr(7).split(",")
 		elif a.begins_with("--hitch="):
 			_hitch_ms = int(a.substr(8))
+		elif a.begins_with("--cam-dist="):
+			_cam_dist = float(a.substr(11))
+		elif a.begins_with("--look-y="):
+			_look_y = float(a.substr(9))
 		elif a == "--night":
 			_night = true
 		elif a.begins_with("--trace="):                     # every drawn frame of one segment: each foot's ball and hold
@@ -278,8 +284,13 @@ func _build_segments() -> void:
 		_go(1.7, rad_to_deg(_yaw)))
 	_seg("walk_blizzard", 2.4, func() -> void:
 		var back := Basis(Vector3.UP, _yaw) * Vector3.BACK
-		rig.wclips.wx_force = {"dir": Vector2(back.x, back.z), "strength": 0.8, "gale": 0.3, "turbulence": 0.5, "w": {"blizzard": 1.0}})
-	_seg("walk_fog", 2.4, func() -> void: rig.wclips.wx_force = {"dir": Vector2(0.0, 1.0), "strength": 0.05, "gale": 0.0, "turbulence": 0.05, "w": {"fog_bank": 1.0}})
+		rig.wclips.wx_force = {"dir": Vector2(back.x, back.z), "strength": 0.8, "gale": 0.3, "turbulence": 0.5, "w": {"blizzard": 1.0},
+			"snowfall": 1.0, "snow_set": 0.85})
+	_seg("walk_rain", 2.4, func() -> void:
+		var back := Basis(Vector3.UP, _yaw) * Vector3.BACK
+		rig.wclips.wx_force = {"dir": Vector2(back.x, back.z), "strength": 0.6, "gale": 0.0, "turbulence": 0.4,
+			"w": {"torrential_rain": 1.0}, "soak_set": 1.0, "snow_set": 0.0})
+	_seg("walk_fog", 2.4, func() -> void: rig.wclips.wx_force = {"dir": Vector2(0.0, 1.0), "strength": 0.05, "gale": 0.0, "turbulence": 0.05, "w": {"fog_bank": 1.0}, "soak_set": 0.0})
 	_seg("stand_fog", 2.4, func() -> void: _go(0.0, 0.0))
 	_seg("stand_gale", 2.4, func() -> void:
 		var side := Basis(Vector3.UP, _yaw) * Vector3.RIGHT          # a cross wind from his left
@@ -441,9 +452,9 @@ func _process(_delta: float) -> void:
 	else:
 		var fy := cxf.basis.get_euler().y
 		_cam_yaw = fy if is_nan(_cam_yaw) else lerp_angle(_cam_yaw, fy, 1.0 - exp(-2.0 * clampf(wall, 0.0, 0.1)))
-		var off: Vector3 = {"side": Vector3(3.0, 0.45, 0.0), "lside": Vector3(-3.0, 0.45, 0.0), "front": Vector3(0.0, 0.6, -3.6), "back": Vector3(0.0, 0.8, 3.6)}.get(_cam_mode, Vector3(3.6, 0.55, 0.0))
-		cam.global_position = cp + Basis(Vector3.UP, _cam_yaw) * off
-	cam.look_at(cp + Vector3(0, 0.95, 0))
+		var off: Vector3 = {"side": Vector3(1, 0, 0), "lside": Vector3(-1, 0, 0), "front": Vector3(0, 0, -1), "back": Vector3(0, 0, 1)}.get(_cam_mode, Vector3(1, 0, 0))
+		cam.global_position = cp + Basis(Vector3.UP, _cam_yaw) * off * _cam_dist + Vector3(0, _look_y - 0.5, 0)
+	cam.look_at(cp + Vector3(0, _look_y, 0))
 	_strip_frame()
 	_frames += 1
 	if dt <= 0.00001 or dt > 0.1:                       # the same pose drawn again (or a stall): nothing to measure
