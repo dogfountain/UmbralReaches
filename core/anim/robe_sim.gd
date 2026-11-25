@@ -51,8 +51,10 @@ const DRIVE := 2.6                       ## 1/s: back toward the garment as cut,
 const DRIVE_TOP := 14.0
 const MAXD_HEM := 0.9                    ## m: the most a hem particle may stray from the cut (the waist row: 0; a sprinting knee
                                          ## carries the front half a metre out)
-const INERTIA_LIN := 0.42                ## the share of the hips' frame motion the cloth feels (the rest it is carried by)
+const INERTIA_LIN := 0.32                ## the share of the hips' frame motion the cloth feels (the rest it is carried by)
 const INERTIA_ANG := 0.45
+const BEND_COL := 0.12                   ## down the columns: softer (the hem swings and the wind ripples it; 0.45 held a gale's
+                                         ## push to a few centimetres)
 const BEND := 0.45                       ## of a curvature error (along a row or down a column, against the cut's) taken out a pass
 const COMPRESS := 0.9                    ## how much of a compression the edges push back in one pass (the grid cannot fold
                                          ## between its particles: a soft give buckled it into kinks the drawn coat followed)
@@ -63,8 +65,8 @@ const BAND := 0.8                        ## the waist blend, in rows above the w
 const STAFF_COLLIDES := false
 const CLASP := 0.35                      ## of a clasp's excess taken out a pass (soft: the colliders win)
 const CLASP_SLACK := 0.02                ## m: the clasp gives this much before it pulls
-const CLASP_LOW := 0.12                  ## down the cut's own opening: looser
-const CLASP_SLACK_LOW := 0.06
+const CLASP_LOW := 0.4                  ## down the cut's own opening: looser
+const CLASP_SLACK_LOW := 0.03
 const OPEN_TOP := 0.88                   ## m: the coat's fronts are separate cloth below this (the mesh is open down its front; the
                                          ## round-8 cut only parts the edges below ~0.62, but a sprinting knee rises to 0.75 and a
                                          ## seam sewn above it tore: the fronts part round the knee instead)
@@ -109,6 +111,7 @@ var _ta := PackedInt32Array()            ## bend: three particles in a row or do
 var _tb := PackedInt32Array()            ## second difference (a + c - 2b) in the hips' rest frame: the curvature kept
 var _tc := PackedInt32Array()
 var _tk := PackedVector3Array()
+var _tbk := PackedFloat32Array()         ## each bend's strength (round the rows firmer than down the columns)
 var _tw := PackedFloat32Array()          ## 1 / (wa + wc + 4 wb)
 var _pc_p := PackedInt32Array()          ## this frame's collision candidates: particle, capsule; edge, capsule
 var _pc_c := PackedInt32Array()
@@ -776,7 +779,8 @@ func _build_constraints() -> void:
 		_ta.append(a)
 		_tb.append(b)
 		_tc.append(c)
-		_tk.append(_rest[a] + _rest[c] - _rest[b] * 2.0)       # (skeleton space at rest: the substep's cut turns it to the world)
+		_tk.append(_rest[a] + _rest[c] - _rest[b] * 2.0)
+		_tbk.append(BEND if absi(c - a) == 2 or absi(c - a) == COLS - 2 else BEND_COL)       # (skeleton space at rest: the substep's cut turns it to the world)
 		_tw.append(1.0 / ws)
 	for r in ROWS:
 		var seam := r < _closed_rows
@@ -1062,20 +1066,22 @@ func _substep(h: float, damp: float, heavy: float) -> void:
 		if wn > 0.01:
 			var ph := x.dot(wdir) * 4.2 - _t * (2.0 + wn * 0.55)
 			var gust := 1.0 + 0.3 * sin(ph) + 0.18 * sin(ph * 2.3 + x.y * 5.0 + 1.3)
-			wv = wind * gust + side * (wn * turb * 0.35 * sin(ph * 1.7 + x.y * 9.0 + _t * 6.0)) \
-				+ Vector3.UP * (wn * turb * 0.18 * sin(ph * 2.9 - x.y * 7.0 + _t * 9.0))
+			wv = wind * gust + side * (wn * turb * 0.9 * sin(ph * 1.7 + x.y * 9.0 + _t * 11.0)) \
+				+ Vector3.UP * (wn * turb * 0.45 * sin(ph * 2.9 - x.y * 7.0 + _t * 15.0)) + wdir * (wn * turb * 0.35 * sin(_t * 13.0 + x.y * 11.0))
 		var rel := wv * WIND_GAIN - v
 		var a := gacc + nrm * (rel.dot(nrm) * AERO * heavy)
 		v += a * h
 		_xp[i] = x
 		_x[i] = x + v * h
-	# the anim drive (toward the cut) and the leash (never further from it than its row allows)
+	# the anim drive (toward the cut) and the leash (never further from it than its row allows); the drive eases off in a wind
+	# (at full strength it held a gale's push to a few centimetres: the robe hung as a bell)
+	var calm := 1.0 / (1.0 + wn * WIND_GAIN / 8.0)
 	for i in _n:
 		if _w[i] == 0.0:
 			continue
 		var t := _tg[i]
 		var x := _x[i]
-		x = x.lerp(t, 1.0 - exp(-_drive[i] * h))
+		x = x.lerp(t, 1.0 - exp(-_drive[i] * calm * h))
 		var d := x - t
 		var md := _maxd[i]
 		if d.length_squared() > md * md:
@@ -1187,7 +1193,7 @@ func _solve_bend() -> void:
 		var a := _ta[e]
 		var b := _tb[e]
 		var c := _tc[e]
-		var err := (_x[a] + _x[c] - _x[b] * 2.0 - rq * _tk[e]) * (BEND * _tw[e])
+		var err := (_x[a] + _x[c] - _x[b] * 2.0 - rq * _tk[e]) * (_tbk[e] * _tw[e])
 		_x[a] -= err * _w[a]
 		_x[c] -= err * _w[c]
 		_x[b] += err * (2.0 * _w[b])
@@ -1281,14 +1287,17 @@ func _candidates(dt: float) -> void:
 ## always inside the skirt; `side` -1 for an arm or a hand, which are always outside it: then the rule turns round): then out
 ## round the limb on the side away from (an arm: toward) the hips' vertical axis. A knee passing between
 ## two particles, a leg striding through the split: the cloth goes over it, never to its far side (it tore the panel).
-func _out(x: Vector3, d: Vector3, l: float, r: float, ab: Vector3, side: float) -> Vector3:
+func _out(x: Vector3, d: Vector3, l: float, r: float, ab: Vector3, side: float, front := false) -> Vector3:
 	var rad := Vector3(x.x - _hc.x, 0.0, x.z - _hc.z) * side
 	var rl := rad.length()
 	if rl < 1e-5:
 		return d / l if l > 1e-6 else Vector3.UP
 	rad /= rl
 	var n := d / l if l > 1e-6 else rad
-	if l > 0.3 * r and (n.dot(rad) > -0.15 or side < 0.0):
+	# the fronts' edges (three columns either side of the opening) go over a leg, not round its side: a stride carries the coat's
+	# front on the thigh instead of slipping the thigh out through the opening (the whole leading leg showed in a sprint)
+	var need := 0.55 if front and side > 0.0 else -0.15
+	if l > 0.3 * r and (n.dot(rad) > need or side < 0.0):
 		return n
 	var ax := ab.normalized() if ab.length_squared() > 1e-10 else Vector3.UP
 	var o := rad - ax * rad.dot(ax)
@@ -1313,7 +1322,8 @@ func _collide() -> void:
 		var r := _cap_r[c] + THICK
 		if l >= r:
 			continue
-		var nrm := _out(x, d, l, r, ab, _cap_side[c])
+		var kk := i % COLS
+		var nrm := _out(x, d, l, r, ab, _cap_side[c], kk < 3 or kk > COLS - 4)
 		x = p + nrm * r
 		# friction: the cloth's slide against this capsule this substep, part of it taken back
 		var rel := (x - _xp[i]) - _cv[c]
@@ -1334,7 +1344,8 @@ func _collide() -> void:
 		var r := _cap_r[c] + MID_THICK
 		if l >= r:
 			continue
-		var nrm := _out(m, d, l, r, ab, _cap_side[c])
+		var ka := a % COLS
+		var nrm := _out(m, d, l, r, ab, _cap_side[c], ka < 3 or ka > COLS - 4)
 		var push := (ca + ab * t) + nrm * r - m
 		if push.length_squared() > 0.0016:             # (at most 4 cm a pass: the next pass and substep finish it)
 			push = push.normalized() * 0.04

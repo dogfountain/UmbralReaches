@@ -667,3 +667,89 @@ runtime: a fuller coat below the waist and a deeper front split (Blender, tools/
 fits inside it. A gale standing still still presses the front panels through the thighs (3-4% of thigh and shin vertices,
 up to 16 cm), and the roll and a hard drop still bare and cross the legs for a few frames. The hood and mantle (item 4 of the
 round) were not touched.
+
+## Round 9 (25 Nov): the robe as real cloth, and the body's owed items
+
+Why the chains failed: a mesh skinned to chains of spring bones shears and stretches between the chains, and a leg only meets
+the cloth where a chain's own bone is. After round 8, 37-53% of the skirt's edges stretched past 5% and the legs pushed through
+instead of moving the cloth. The skirt is now simulated.
+
+### The cloth (core/anim/robe_sim.gd, core/anim/robe_sim.gdshaderinc)
+
+- **A position-based cloth laid on the coat's own skirt.** At setup the coat at rest is measured: its hem height round him
+  (5-degree bins), its front opening per 2 cm of height (the angular gap at the front centre), and a grid of particles placed on
+  the garment's median surface: 24 columns round him (edge columns on the opening's edges where it is open), the belt row and a
+  ghost row above it pinned to the hips, 10 free rows down to the hem. Godot's SoftBody3D was judged and not used: it steps at
+  the physics tick only (no per-frame state for a 144 Hz frame), pins to nodes rather than a skinned belt, has no long-range
+  tethers or strain limit (the stretch this round is about), and would simulate the 9k-vertex coat itself or need the same
+  embedding anyway.
+- **Constraints**, every step (fixed 60 Hz, two passes): every grid edge and both diagonals of every cell (shear) at their cut
+  length (stretch hard, a small give in compression), a long-range tether from each particle to its column's belt point
+  (no sag can lengthen the skirt), curvature-preserving bending along rows and columns (a kink of one particle spreads instead
+  of staying), a soft clasp holding the fronts together above the cut's opening and loosely down it, a weak drive back to the
+  cut and a leash (no explosion); last, the length again (two passes): where a leg asks more cloth than the cut has (a sprinting
+  knee under the rows near the belt) the cloth keeps its length and the leg presses into it, which the GPU push wraps.
+- **The body solid.** ClothBody's fitted capsules on the thighs (from a third of the way down), shins, boots, toes, forearms and
+  hands; every particle and every row and column edge's midpoint pushed out each pass, with a little friction. Legs keep the
+  cloth outside them, arms inside (a point deep in a limb goes out on that side of it, never through to the far side: a knee
+  passing between two particles had torn the panel). The rows next to the belt meet no collider (they are pinned within 6-12 cm;
+  a thigh raised to the hip flung them). The staff's shaft is not a collider (it swings through where the coat hangs in a sprint
+  and a strike, and the cloth caught between it and a thigh tore).
+- **Forces.** Gravity; inertia scales (42% of the hips' travel and 45% of their turn felt, the rest carried; tumbling, a roll or
+  a pivot, carries the turn: the skirt does not wrap round him); air on each panel's face (it trails a run); the weather's wind
+  from WandererMotion.robe_wind (the wind's direction and strength with its travelling gust crest and a gale in it, 12 m/s at full
+  strength) with a travelling gust field and a flutter that grows with turbulence and a gale, at its own gain over the travel
+  drag; wet (WandererMotion.soak): heavier against the air, more damped.
+- **Stability.** Fixed 60 Hz steps, drawn between the last two in the hips' frame (the belt exact on the hips at any frame rate:
+  144 Hz frames mostly only draw, 30 Hz frames take two steps); reset to the cut on a teleport (the hips 1.5 m in a frame), a
+  stall past 0.25 s, or a respawn (WandererClips.revive).
+- **Drawing.** Every coat vertex below the belt (all three levels of detail) is embedded once at setup in the grid's cubic
+  B-spline surface: CUSTOM0 = (u, row, blend), CUSTOM1-3 = its rest position, normal and tangent, in a mesh rebuilt with those
+  arrays. The shader evaluates the surface as simulated and as cut, carries the vertex's offset in the surface's frame (a fold on
+  the outside of a bend tighter than the cut's flattens instead of stretching), and blends into the skinned torso above the belt.
+  The grid goes to the shader as a 24 x 24 float texture (simulated, then cut). A B-spline, not Catmull-Rom: the interpolating
+  surface turned its frame through every one-particle kink and flung 5 cm fold offsets with it. The snow pass draws the same.
+- **The coat's front cut open below the belt.** Round 6 had closed the split by moving its edges together and round 8 opened it
+  again by moving them apart, which left 185 faces stretched across the opening (0.3-0.85 m). At setup those faces are dropped
+  and each front's vertices are labelled (a breadth-first race from both flanks over the welded garment); faces the race splits
+  keep to their majority side. The fronts are free cloth below 0.88 m, clasped (softly) above the cut's own opening at ~0.62 m:
+  a walk keeps the coat closed over the thighs, a knee raised to the waist parts it. The front leg shows through the opening in a
+  run and a sprint (the cut is open; the brief allows a peek).
+- **The body's push (core/anim/cloth_push.gdshaderinc, ClothBody.push).** Still the last step for every garment. Its cut deep
+  inside a capsule (30% of the radius: left to the bones) is now a smooth fade (15-45%): a hard cut moved a vertex just outside
+  it several cm while its neighbour just inside stayed, a tear. ClothBody's thighs start a third of the way down (18% before:
+  their round top stood out of the hip and the coat bulged over it at rest). The coat takes the push from the first row under
+  the belt down.
+- **Wiring.** WandererClips sets the skeleton's meta "robe_sim" (the coat's mesh name) before ClothSprings.attach, which then
+  leaves the robe chains at rest on the hips, skips RobeCover and adds RobeSim (kept through level-of-detail switches).
+  `WandererClips.robe_sim = false` (the review's `--chains`) is round 8's robe, for the before. Other robed models (the Shade)
+  keep the chains.
+- **Cost** (not a perf test, the review's own clock, loaded Mac): ~2 ms a step in GDScript at 60 Hz (constraints ~1 ms, the
+  final length ~0.4 ms, collision candidates by row and column boxes ~0.4 ms). The step count is 60 a second at any frame rate.
+  A native solver (GDExtension or a compute shader) would take it under 0.2 ms; owed if Luke wants the headroom.
+
+### The body (WandererMotion, WandererClips, PlayerTargeting)
+
+- **In the air** (Luke: jump and fall poses held still): an air layer, every channel on its own damped spring, eased in and out by
+  weight: rising, the arms lift out and forward and the knees draw up; past the apex the arms spread, the legs reach for the
+  ground (the lead leg more), the trunk leans in and the head looks down to where he lands; a sway of the arms and a pedal of the
+  legs grow with the time aloft. A cast in the air keeps its arms.
+- **Starts** (too gentle into a walk): the start throws the weight into the first step (a kick to the inertia spring, larger the
+  faster he means to go) and the gait's own layers come in twice as fast as they leave.
+- **Stops** (a stroll stopped dead still): every stop, the stop clips' and a stroll's halting under them, sets off a settling sway
+  of the trunk over the planted feet (decaying over ~1.5 s, the arms swinging on, the head keeping its gaze) and brings the first
+  weight shift to 0.35-0.7 s after he stands (it waited 4.5-10 s).
+- **Pivot facing** (the body turned 40-70 degrees in a frame at a pivot's start): the Player's facing eases toward the travel
+  direction with its turn capped at 11 rad/s (PlayerTargeting.turn_toward; the review's stand-in uses it). On a reversal the
+  travel direction swings 180 degrees as the speed crosses zero; the cap spreads that over ~0.3 s, the pivot clip's length.
+- **Hood tip**: see the numbers below.
+
+### Review additions (zz/wanderer_clips_review.gd)
+
+`--robe=n` (every n-th drawn frame, the coat as drawn, LOD0, through the shader's CPU twin and ClothBody.push): the skirt's edges
+against their cut (max, p99, p99.9, share past 3% and 5%), every coat vertex against the body's capsules (inside past 1 mm, the
+deepest, which capsule), and every `--robe-vis`-th sample a depth raster of the coat from five lenses round him (back, back 35
+degrees either side and a low back lens at 1.15 m, all at the game's distance; and the front): every 2nd trouser and boot vertex
+facing the lens counted when nothing of the coat is in front of it ("back seen", split into the trailing leg and the other), and
+from the front only what shows with coat below it on screen (through the opening, not under the hem: "front peek").
+`--chains` (round 8's robe), `--robe-diag` (the grid, offsets, worst places), `--robe-freeze`, `--robe-nopush`, `--robe-flags=`.

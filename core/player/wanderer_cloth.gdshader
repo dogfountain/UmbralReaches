@@ -48,6 +48,12 @@ void fragment() {
 	EMISSION = emission.rgb * texture(texture_emission, UV).rgb * emission_energy;
 	AO = orm.r;
 	AO_LIGHT_AFFECT = 0.0;
+	if (!FRONT_FACING && robe_on > 0.5) {
+		// the coat's inside is its lining in its own shade: a hem lifted by a stride or the wind showed its inner face lit as
+		// bright as the outside, and the dagged edge read as torn
+		ALBEDO *= 0.42;
+		ROUGHNESS = min(ROUGHNESS + 0.15, 1.0);
+	}
 	if (detail_on > 0.5) {
 		vec4 detail_tex = texture(texture_detail_albedo, UV2);
 		vec4 detail_norm_tex = texture(texture_detail_normal, UV2);
