@@ -176,11 +176,23 @@ static func mat_of(mi: MeshInstance3D) -> Material:
 	return mi.mesh.surface_get_material(0)
 
 
-static func _key(mi: MeshInstance3D) -> String:
-	var a: Array = _arrays(mi.mesh)
+## The mesh's vertex-array presence bits (normal, tangent, colour, UV, UV2) from its surface format: no read of the arrays
+## (an ArrayMesh's come from the renderer, a wait for it with the renderer on its own thread: 91 of them at load, 22 Nov).
+static func _fmt_bits(m: Mesh) -> int:
 	var fmt := 0
+	if m is ArrayMesh:
+		var f := (m as ArrayMesh).surface_get_format(0)
+		for k in [Mesh.ARRAY_FORMAT_NORMAL, Mesh.ARRAY_FORMAT_TANGENT, Mesh.ARRAY_FORMAT_COLOR, Mesh.ARRAY_FORMAT_TEX_UV, Mesh.ARRAY_FORMAT_TEX_UV2]:
+			fmt = fmt * 2 + (1 if f & k else 0)
+		return fmt
+	var a: Array = _arrays(m)
 	for k in [Mesh.ARRAY_NORMAL, Mesh.ARRAY_TANGENT, Mesh.ARRAY_COLOR, Mesh.ARRAY_TEX_UV, Mesh.ARRAY_TEX_UV2]:
 		fmt = fmt * 2 + (1 if a[k] != null else 0)
+	return fmt
+
+
+static func _key(mi: MeshInstance3D) -> String:
+	var fmt := _fmt_bits(mi.mesh)
 	fmt = fmt * 2 + (1 if _compressed(mi.mesh) else 0)
 	return "%d|%d|%d|%d|%.3f|%.3f|%.3f|%.3f|%d|%.3f|%d|%s" % [mat_of(mi).get_instance_id(), mi.cast_shadow, mi.layers, mi.gi_mode,
 		mi.visibility_range_begin, mi.visibility_range_begin_margin, mi.visibility_range_end, mi.visibility_range_end_margin,
@@ -454,7 +466,7 @@ static func safe_material(m: Material) -> bool:
 			return false
 		if _shader_ok.has(sh):
 			return bool(_shader_ok[sh])
-		var code := _strip_world(sh.code)
+		var code := _strip_world(shader_flat(sh))
 		var ok := true
 		for word in BAD_WORDS:
 			if code.contains(word):
@@ -463,6 +475,69 @@ static func safe_material(m: Material) -> bool:
 		_shader_ok[sh] = ok
 		return ok
 	return false
+
+
+static var _flat_cache := {}
+
+
+## A shader as the compiler sees it for the purposes of the checks here: comments gone, `#include`s (ShaderInclude resources) expanded
+## once each, `#ifdef` / `#ifndef` / `#else` blocks resolved against the `#define`s (the weather's master shaders are generated per
+## state: COVER_SCISSOR, COVER_TRI_WORLD), spaces dropped. An include that cannot be loaded stays as "#include" (not safe). The
+## shaders with includes (the weather cover on every prop: 3,500+ meshes, 24 Nov) were refused wholesale before, for the text of their
+## unused branches and includes.
+static func shader_flat(sh: Shader) -> String:
+	if _flat_cache.has(sh):
+		return _flat_cache[sh]
+	var out := PackedStringArray()
+	_flatten(sh.code, {}, {}, out)
+	var flat := "\n".join(out).replace(" ", "").replace("\t", "").replace("\r", "")
+	_flat_cache[sh] = flat
+	return flat
+
+
+static var _block_comment: RegEx
+
+
+static func _flatten(code: String, defs: Dictionary, seen: Dictionary, out: PackedStringArray) -> void:
+	if _block_comment == null:
+		_block_comment = RegEx.create_from_string("/\\*[\\s\\S]*?\\*/")
+	code = _block_comment.sub(code, " ", true)
+	var stack: Array = []                         # [parent active, this branch's condition, known]
+	var active := true
+	for raw: String in code.split("\n"):
+		var ci := raw.find("//")
+		var t := (raw.substr(0, ci) if ci >= 0 else raw).replace("\t", " ").strip_edges()
+		if t.begins_with("#"):
+			var parts := t.split(" ", false)
+			var d: String = parts[0]
+			var nm: String = parts[1] if parts.size() > 1 else ""
+			if d == "#ifdef" or d == "#ifndef":
+				var cond: bool = defs.has(nm) == (d == "#ifdef")
+				stack.append([active, cond, true])
+				active = active and cond
+			elif d == "#if" or d == "#elif":
+				stack.append([active, true, false])      # (not evaluated: both branches count)
+			elif d == "#else" and not stack.is_empty():
+				var top: Array = stack.back()
+				active = bool(top[0]) and (not bool(top[1]) or not bool(top[2]))
+			elif d == "#endif" and not stack.is_empty():
+				active = bool((stack.pop_back() as Array)[0])
+			elif active and d == "#define":
+				defs[nm] = true
+			elif active and d == "#include":
+				var path := t.substr(t.find("\"") + 1)
+				path = path.substr(0, path.find("\""))
+				if seen.has(path):
+					continue
+				seen[path] = true
+				var inc: Variant = load(path) if ResourceLoader.exists(path) else null
+				if inc is ShaderInclude:
+					_flatten((inc as ShaderInclude).code, defs, seen, out)
+				else:
+					out.append("#include")
+			continue
+		if active:
+			out.append(t)
 
 
 static var _shader_ok := {}
@@ -475,7 +550,9 @@ const BAD_WORDS := ["MODEL_MATRIX", "NODE_POSITION", "INSTANCE", "instance unifo
 ## scaled: uses_model_normal() pieces are checked for that).
 static func _strip_world(code: String) -> String:
 	var c := code.replace(" ", "")
-	c = c.replace("MODEL_MATRIX*vec4(VERTEX,1.0)", "W").replace("MODEL_MATRIX*vec4(NORMAL,0.0)", "W")
+	c = c.replace("MODEL_MATRIX*vec4(VERTEX,1.0)", "W").replace("MODEL_MATRIX*vec4(NORMAL,0.0)", "W").replace("mat3(MODEL_MATRIX)*NORMAL", "W")
+	if c.contains("ALPHA_SCISSOR_THRESHOLD"):
+		c = c.replace("ALPHA_SCISSOR_THRESHOLD", "").replace("ALPHA=a.a;", "")   # (an alpha scissor draws opaque: what the standard materials allow)
 	return c.replace("instanceuniform", "instance uniform")
 
 
@@ -500,7 +577,7 @@ static func _mat_why(m: Material) -> String:
 		var sh := (m as ShaderMaterial).shader
 		if sh == null: return "shader null"
 		if (m as ShaderMaterial).next_pass != null: return "shader next_pass"
-		var code := _strip_world(sh.code)
+		var code := _strip_world(shader_flat(sh))
 		for word in BAD_WORDS:
 			if code.contains(word):
 				return "shader %s: %s" % [String(sh.resource_path).get_file(), word]
