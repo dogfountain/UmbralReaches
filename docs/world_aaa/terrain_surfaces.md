@@ -158,7 +158,24 @@ read at full size. What the rounds found and changed:
 - **Crags and meadow.** Per-layer albedo gain in the shader: turf, moss and moor turf brighter and greener, scree and cliff warmer;
   the crag and heath tints warm; the meadow takes more moss, soil and clay patches.
 
-## Numbers (one A/B pair, 25 Nov, High, perf tour, vsync off, uncapped, --loading; NOT VALID, to be re-measured)
+## The weather's surface cover (GROUND_COVER)
+
+The weather-world branch's cover (core/weather/surface_cover.gdshaderinc: snow, puddles and flood with footprints, ash and scorch,
+frost and ice, dust, litter) is wired into realm_ground.gdshaderinc behind `#define GROUND_COVER`, because the include and its
+global uniforms (project.godot: cover_tex, cover_land, cover_rect, cover_on, ...) exist only on that branch so far:
+- vertex: `cover_lift(wpos, wnrm)` raises the ground under deep snow (High: cover_q.x);
+- fragment, after the ground is made: `cover_surface(cover_at(wpos), wpos, wnrm, cue, porous, pool, ...)` in the ground's own colours
+  (ALBEDO / (tint * brightness)), then graded back; cue = max(damp, crevices, the height blend's low grains on flat ground); porous
+  1 on soil, 0.6 on paving and rock; pool = flat_k; AO fills under what lies on the ground;
+- with it on, the ground's own `wetness` darkening and puddles and its `frost` rime stand down (the cover owns them); the frost
+  glitter and the wet sheen lobe in light() stay.
+When the weather-world branch merges: realm_ground.gdshader conflicts (that branch edited the old single-file shader). Take this
+branch's realm_ground.gdshader (the High wrapper) and drop that branch's three hunks to it (the include line, the cover_lift lines in
+vertex(), the cover block at the end of fragment()): all three live in realm_ground.gdshaderinc now. Then add `#define GROUND_COVER`
+above the `#include` line in realm_ground.gdshader, realm_ground_medium.gdshader and realm_ground_low.gdshader. Untested here (the
+include cannot compile on this branch).
+
+## Numbers (one A/B pair, 25 Nov, High, perf tour, vsync off, uncapped, --loading; NOT VALID. Luke, 25 Nov: perf is not to be tested, he judges it himself)
 
 A = this branch with the 24 Nov ground shader swapped back in (perf_tour --shader=, the old code over the new library: the same
 texture fetch cost per layer), B = this branch. Both tours ran while other agents' captures and Blender bakes shared the Mac
