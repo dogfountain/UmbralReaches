@@ -74,7 +74,7 @@ vec2 cv_noise_grad(vec2 p) {
 float cv_dots(vec2 p, float cells, float fill, float r) {
 	vec2 q = p * cells;
 	vec2 c = floor(q);
-	vec2 o = vec2(0.25 + 0.5 * cv_hash(c + 1.7), 0.25 + 0.5 * cv_hash(c + 5.3));
+	vec2 o = vec2(0.15 + 0.7 * cv_hash(c + 1.7), 0.15 + 0.7 * cv_hash(c + 5.3));
 	float d = length(fract(q) - o);
 	float rr = r * (0.6 + 0.8 * cv_hash(c + 9.1));
 	return step(1.0 - fill, cv_hash(c)) * (1.0 - smoothstep(rr * 0.7, rr, d));
@@ -428,13 +428,12 @@ void cover_surface(Cover c, vec3 wp, vec3 gn, float cue, float porous, float poo
 		float thr = 0.5 + (n1 - 0.5) * 0.5;
 		float sk = smoothstep(thr - 0.12, thr + 0.12, cov);
 		if (speck > 0.01) {
-			vec2 gq = pq * 16.0;
-			vec2 gc = floor(gq);
-			float gh = cv_hash(gc);
-			float dotm = 1.0 - smoothstep(0.18, 0.32, length(fract(gq) - vec2(0.3 + 0.4 * cv_hash(gc + 3.0), 0.3 + 0.4 * cv_hash(gc + 7.0))));
-			float grains = step(gh, cov * 1.4) * dotm;
+			// two scattered lattices, turned and of other sizes, and fewer the thinner the fall (one lattice read as polka dots)
+			vec2 pr = vec2(0.8 * pq.x - 0.6 * pq.y, 0.6 * pq.x + 0.8 * pq.y);
+			float grains = max(cv_dots(pq, 11.0, clamp(cov * 0.9, 0.0, 0.7), 0.22), cv_dots(pr + 3.7, 17.0, clamp(cov * 0.7, 0.0, 0.6), 0.18));
+			grains *= 0.55 + 0.45 * n2;
 			float wash = clamp(cov * 0.9, 0.0, 0.6);
-			sk = mix(sk, mix(wash, grains, near_k), speck);
+			sk = mix(sk, mix(wash, max(wash * 0.5, grains), near_k), speck);
 		}
 		// the lip: a snow edge catches light and has a softer shadow (a thin brighter rim on the boundary)
 		float lip = smoothstep(thr - 0.12, thr, cov) * (1.0 - smoothstep(thr + 0.02, thr + 0.14, cov));
