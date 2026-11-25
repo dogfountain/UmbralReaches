@@ -86,6 +86,13 @@ uniform float scorch_heat_energy = 1.7;
 #define GROUND_K 2
 #endif
 #define NL 22
+// The weather's surface cover (snow, puddles and flood, ash, scorch, frost, dust, litter: core/weather/surface_cover.gdshaderinc,
+// docs/world_aaa/weather_world.md). It lives on the weather-world branch until that merges: a wrapper turns it on with
+// #define GROUND_COVER before including this file. With it, the cover owns wet ground, puddles and frost (the ground's own rain and
+// rime below stand down, so nothing darkens twice) and deep snow lifts the ground (High, cover_q.x).
+#ifdef GROUND_COVER
+#include "res://core/weather/surface_cover.gdshaderinc"
+#endif
 
 vec2 rot_c(vec2 p) { return vec2(0.8 * p.x - 0.6 * p.y, 0.6 * p.x + 0.8 * p.y); }
 
@@ -99,6 +106,11 @@ void vertex() {
 	wnrm = normalize(MODEL_NORMAL_MATRIX * NORMAL);
 	w_a = COLOR;
 	w_b = vec4(UV, UV2);
+#ifdef GROUND_COVER
+	float cv_lift = cover_lift(wpos, wnrm);          // deep snow lifts the ground (High; surface_cover.gdshaderinc)
+	VERTEX.y += cv_lift;
+	wpos.y += cv_lift;
+#endif
 }
 
 // sin-free hash (Hoskins)
@@ -568,7 +580,11 @@ void fragment() {
 	rough = mix(rough, 0.36, damp * 0.4 * flat_k);
 	rough *= mix(0.9, 1.06, macro2);
 	// rain: the porous ground darkens (the low grains most), glosses, and puddles stand in hollows and ruts
+#ifdef GROUND_COVER
+	if (false) {                                    // (the cover's wet ground and puddles: below)
+#else
 	if (wetness > 0.01) {
+#endif
 		float soak = wetness * (0.65 + 0.35 * (1.0 - hgt));
 		col *= 1.0 - soak * 0.32;
 		rough = mix(rough, 0.24, soak * 0.8 * flat_k);
@@ -579,7 +595,11 @@ void fragment() {
 		n_ws = normalize(mix(n_ws, wnrm, pud));
 	}
 	// frost: rime on the upward faces and the high grains first, paler and harder
+#ifdef GROUND_COVER
+	if (false) {                                    // (the cover's frost and ice: below)
+#else
 	if (frost > 0.01) {
+#endif
 		float rime = frost * smoothstep(0.45, 0.95, n_ws.y * 0.6 + hgt * 0.5) * (1.0 - wet) ;
 		col = mix(col, vec3(0.34, 0.4, 0.5), rime * 0.55);
 		rough = mix(rough, 0.42, rime * 0.6);
@@ -603,6 +623,29 @@ void fragment() {
 	vec3 hue = col / max(max(col.r, max(col.g, col.b)), 0.0001);
 	EMISSION = mix(rim_color, hue * vec3(0.8, 0.9, 1.0), 0.6) * rim_strength * fres * (0.4 + 0.6 * flat_k);
 	EMISSION += scorch_heat * scorch_glow * scorch_heat_energy * (1.0 - pathv);
+#ifdef GROUND_COVER
+	// ---- the weather's cover, laid in the ground's own colours and then graded as the ground is ----
+	if (cover_any()) {
+		vec3 cv_g = tint * brightness;
+		vec3 cv_a = ALBEDO / cv_g;
+		vec3 cv_0 = cv_a;
+		float cv_r = ROUGHNESS;
+		float cv_m = 0.0;
+		vec3 cv_e = EMISSION;
+		vec3 cv_n = n_ws;
+		// cue: hollows (damp), crevices (the layers' AO) and the low grains of the height blend take the water and the drifts first
+		float cv_cue = max(damp, max((1.0 - ao) * 0.6, (1.0 - hgt) * 0.5 * flat_k));
+		// porous: soil soaks dark, paving and rock less
+		float cv_por = mix(1.0, 0.6, clamp(w[6] + (1.0 - flat_k), 0.0, 1.0));
+		cover_surface(cover_at(wpos), wpos, wnrm, cv_cue, cv_por, flat_k, cv_a, cv_r, cv_m, cv_e, cv_n);
+		AO = mix(AO, 1.0, clamp(length(cv_a - cv_0) * 2.5, 0.0, 1.0));     // what lies over the ground fills its crevices
+		ALBEDO = cv_a * cv_g;
+		ROUGHNESS = clamp(cv_r, 0.02, 1.0);
+		EMISSION = cv_e;
+		NORMAL = normalize((VIEW_MATRIX * vec4(cv_n, 0.0)).xyz);
+		SPECULAR = mix(SPECULAR, 0.5, clamp((ROUGHNESS < 0.3 ? 1.0 : 0.0), 0.0, 1.0));
+	}
+#endif
 	if (dbg_view == 1) {
 		float hk = float(sel[0]);
 		EMISSION = vec3(hash21(vec2(hk, 1.0)), hash21(vec2(hk, 7.0)), hash21(vec2(hk, 13.0))) * 0.25;
