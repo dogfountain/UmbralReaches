@@ -17,7 +17,11 @@ extends RefCounted
 ##     `phase_out` (a start's loop phase at its end), `degrees` (a turn loop's rotation per cycle).
 ## No class_name (project rule): const Spec := preload("res://core/player/wanderer_clip_spec.gd")
 
-const ARCH := &"wanderer"
+## His own clips: the library's set baked onto the model's skeleton (tools/blender/aaa_wanderer_clips.py,
+## art/models/aaa/anim_wanderer.glb): his legs reach the library's footsteps, his fists its grips. LIB_ARCH (the library's
+## set on its own rig, retargeted by the engine) is played only when his own are missing.
+const ARCH := &"wanderer_refit"
+const LIB_ARCH := &"wanderer"
 const MODEL := "res://art/models/aaa/wanderer.glb"
 ## The runtime takes the body over only with these (a body that walks, runs and falls); the rest degrade.
 const REQUIRED: Array[StringName] = [&"idle", &"walk", &"run", &"air_fall"]
