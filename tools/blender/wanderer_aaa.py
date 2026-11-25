@@ -1467,6 +1467,12 @@ def _prop_rolls():
     bpy.ops.object.mode_set(mode="EDIT")
     for n in ("Prop_Staff", "Prop_Orb", "Prop_Lantern"):
         arm.data.edit_bones[n].roll = 0.0
+    # the toes rest 2 cm above the ground, as the library rig's do (skeleton.py): the clips' foot planting is then consistent (this model's were 0.9 cm)
+    for side in ("Left", "Right"):
+        eb = arm.data.edit_bones
+        eb[side + "Foot"].tail.z = 0.02
+        eb[side + "Toes"].head.z = 0.02
+        eb[side + "Toes"].tail.z = 0.02
     bpy.ops.object.mode_set(mode="OBJECT")
 
 
