@@ -127,6 +127,10 @@ static func play_scene(host: Node, sc: CineScene, context := {}) -> Cine:
 	var root: Node = tree.current_scene if tree.current_scene != null else tree.root
 	root.add_child(c)
 	if not c.begin(sc, context):
+		# a scene that could not begin (no player, no follow camera: a test's bare world) has no stage and no lens: it must not run one more frame
+		# before the deferred free, or _process reaches `_stage.set_bars` and `_pcam.global_position` on Nil
+		c._done = true
+		c.set_process(false)
 		c.queue_free()
 		return null
 	return c
