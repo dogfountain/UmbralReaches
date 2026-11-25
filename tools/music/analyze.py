@@ -18,7 +18,7 @@ import numpy as np  # noqa: E402
 
 import dsp  # noqa: E402
 
-BANDS = ((0, 60), (60, 250), (250, 1000), (1000, 4000), (4000, 24000))
+BANDS = ((28, 60), (60, 250), (250, 1000), (1000, 4000), (4000, 24000))
 NAMES = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 
 
@@ -32,7 +32,8 @@ def band_shares(x):
     sp = np.abs(np.fft.rfft(m[:n] * np.hanning(n))) ** 2
     fr = np.fft.rfftfreq(n, 1.0 / dsp.SR)
     tot = max(sp.sum(), 1e-20)
-    return [float(sp[(fr >= a) & (fr < b)].sum() / tot) for a, b in BANDS], float((sp * fr).sum() / tot)
+    shares = [float(sp[(fr >= a) & (fr < b)].sum() / tot) for a, b in BANDS]
+    return shares + [float(sp[fr < 28].sum() / tot)], float((sp * fr).sum() / tot)
 
 
 def short_term(x, win=3.0):
@@ -91,7 +92,7 @@ def report(d, curve=False, spec=None):
         b, cen = band_shares(x)
         st = short_term(x)
         pk = 20 * np.log10(max(float(np.abs(x).max()), 1e-9))
-        line = "  %-10s LUFS %6.1f  st %6.1f..%6.1f  peak %5.1f  sub %2.0f%% bass %2.0f%% lomid %2.0f%% mid %2.0f%% hi %2.0f%%  cen %5.0f Hz" % (
+        line = "  %-10s LUFS %6.1f  st %6.1f..%6.1f  peak %5.1f  sub %2.0f%% bass %2.0f%% lomid %2.0f%% mid %2.0f%% hi %2.0f%% infra<28Hz %.1f%%  cen %5.0f Hz" % (
             n, dsp.lufs(x), st.min() if st.size else -99, st.max() if st.size else -99, pk, *(100 * v for v in b), cen)
         if pj["loop"]:
             s1, s2, s3 = seam(x)
@@ -128,12 +129,37 @@ def notes_report(ids):
                 print("    %-24s %-13s %4d notes  %s..%s  vel %d-%d  %+.0f dB" % (t.name[:24], t.instrument, len(ms), midname(min(ms)), midname(max(ms)), min(vs), max(vs), t.gain_db))
 
 
+UNPITCHED = {"taiko", "war_drum", "tom_lo", "tom_hi", "gong_deep", "anvil", "brake_drum", "rumble", "cymbal_swell", "cymbal_hit", "gong_scrape", "snare",
+             "bass_drum", "tamtam", "clock_tick", "timpani", "air"}
+
+
+def voicing_report(ids, every=4):
+    """What actually sounds together: for each `every` bars, the pitched notes held across the first beat of that bar, lowest to highest, by stem."""
+    from compose import ALL
+    for pid in ids:
+        p = ALL[pid]()
+        print("== %s  %s %s" % (pid, p.key, p.mode))
+        for bar in range(0, p.bars, every):
+            t = (bar * p.beats_per_bar) + 2.5
+            by = {}
+            for tr in p.tracks:
+                if tr.instrument in UNPITCHED or not (tr.stem.startswith("bed_") or tr.stem in ("main", "base")):
+                    continue
+                for n in tr.notes:
+                    if n[0] <= t < n[0] + n[1] - 0.01:
+                        m = n[2] + (12 if (n[4] or tr.art).partition("+")[0] == "harm" else 0)
+                        by.setdefault(tr.stem, set()).add(m)
+            allm = sorted(set().union(*by.values())) if by else []
+            print("  bar %2d  %s" % (bar, " ".join(midname(m) for m in allm)))
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("args", nargs="*")
     ap.add_argument("--notes", action="store_true")
     ap.add_argument("--spec")
     ap.add_argument("--curve", action="store_true")
+    ap.add_argument("--voicing", action="store_true")
     a = ap.parse_args()
     root = os.path.join(HERE, "..", "..", "art", "audio", "music")
     if a.args and os.path.isdir(a.args[0]) and os.path.exists(os.path.join(a.args[0], "piece.json")):
@@ -145,6 +171,9 @@ def main():
             ids = a.args
         ids = ids or sorted(x for x in os.listdir(root) if os.path.exists(os.path.join(root, x, "piece.json")))
         dirs = [os.path.join(root, i) for i in ids]
+    if a.voicing:
+        voicing_report([os.path.basename(d.rstrip("/")) for d in dirs])
+        return
     if a.notes:
         notes_report([os.path.basename(d.rstrip("/")) for d in dirs])
         return

@@ -136,10 +136,34 @@ def riser(q, bar, beat, bars, stem, gain=-4.0, hit_vel=100, space="hall"):
     cs.add(q.beat(bar, beat), bars * q.bpb - beat, 60, 70, "hit+rev")
 
 
+# the written range each pitched instrument is kept to (MIDI): a note outside it is moved by octaves, so an arpeggio or a voicing never asks a horn for
+# a note it cannot play or a violin for one that screams. Harmonics sound an octave above what is written, so their top is an octave lower.
+RANGES = {"horn_ens": (34, 77), "trombone": (38, 74), "tuba": (28, 62), "trumpet": (55, 82), "violin_ens": (55, 96), "viola_ens": (48, 86),
+          "cello_ens": (36, 76), "cello_solo": (36, 79), "violin_solo": (55, 100), "bass_ens": (28, 60), "choir_ah": (38, 82), "choir_oo": (38, 82),
+          "choir_morph": (38, 82), "organ": (24, 96), "bassoon": (34, 75), "wine_glass": (60, 96)}
+
+
+def conform(piece):
+    """Move every note of a pitched instrument into its range by whole octaves (see RANGES). Returns the piece."""
+    for t in piece.tracks:
+        r = RANGES.get(t.instrument)
+        if not r:
+            continue
+        for n in t.notes:
+            lo, hi = r
+            if (n[4] or t.art).partition("+")[0] == "harm":
+                hi -= 12
+            while n[2] > hi and n[2] - 12 >= lo:
+                n[2] -= 12
+            while n[2] < lo and n[2] + 12 <= hi:
+                n[2] += 12
+    return piece
+
+
 def silence_gate(q, tr, bars_off):
     """Mute a track over [(from_bar, to_bar), ...] with a fast volume line (the silence is composed)."""
     pts = [(0, 0.0)]
     for a, b in sorted(bars_off):
-        pts += [(a - 0.05, 0.0), (a, -60.0), (b - 0.02, -60.0), (b + 0.4, 0.0)]
+        pts += [(a - 0.03, 0.0), (a, -60.0), (b - 0.03, -60.0), (b, 0.0)]
     pts.append((q.p.bars, 0.0))
     q.swell(tr, sorted(set(pts)))

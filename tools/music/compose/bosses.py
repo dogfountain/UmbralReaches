@@ -11,7 +11,7 @@ two never drift. Each reuses the act's tune in a new coat, so a boss is part of 
   r37_anchoress     A phrygian dominant: an anvil pulse, shrieking high strings, a soprano choir, the peal's bell motif gone sharp
   r37_hierarch      C# locrian: the largest: tuba and sub, organ, a full choir, gong and taiko in a slow terrible pulse"""
 from compose.dsl import P, invert, stretch, lift, F, FF, MF
-from compose.cine import N, fit, low, chord, voice, seg_chords, grid, repeat_grid, hold, swell_hold, curve, line, stab, QUAL
+from compose.cine import conform, N, fit, low, chord, voice, seg_chords, grid, repeat_grid, hold, swell_hold, curve, line, stab, silence_gate, QUAL
 from compose.suites import HEARTH_A, HEARTH_B, PEAL_A
 
 HALL = {"hall": {"rt60": 4.6, "predelay": 0.03, "damp": 0.58, "brightness": 0.45}, "chapel": {"rt60": 2.8, "predelay": 0.02, "damp": 0.5, "brightness": 0.55}}
@@ -29,7 +29,7 @@ def build_boss(bid):
     q = P("boss_" + bid, s["title"], s["key"], s["mode"], s["bpm"], s["bars"], bpb=s["bpb"], role="boss", tail=4.0, spaces=dict(HALL),
           seed=sum(map(ord, bid)))
     q.stem("base", "base", 0.0, True)
-    q.stem("high", "high", 0.0, False)
+    q.stem("high", "high", 3.0, False)
     q.p.meta = {"palette": s["palette"], "tune": [list(t) for t in s["tune"]]}
     sc, bpb, nb = q.sc, q.bpb, s["bars"]
     segs = seg_chords(q, s["plan"])
@@ -142,7 +142,27 @@ def build_boss(bid):
             cs.add(q.beat(b + n - 2), 2 * bpb, 60, 66, "hit+rev")
     if s.get("high_extra"):
         s["high_extra"](q, T, drum, segs, s)
+    # the breakdown: for two bars the drums and the drive drop out and only the weight stays (basses, brass, choir), then everything lands on one
+    # enormous hit: a boss theme that never lets go is tiring, one that lets go and comes back is a fight
+    if s.get("brk"):
+        a, b = s["brk"]
+        for t in q.p.tracks:
+            if t.name in ("taiko", "war_drum", "cello_ostinato", "bass_ostinato", "toms", "toms_hi", "snares", "strings_drive", "viola_drive",
+                          "anvil", "brake_drum", "cymbal", "tune_horn", "high_brass_tune", "high_trombone_tune", "rumble"):
+                silence_gate(q, t, [(a, b)])
+        ld_ = drum("landing", "war_drum", "base", gain_db=2.0, sends={"hall": 0.6}, humanize={"ms": 0.0, "vel": 0})
+        ld_.add(q.beat(b), 5.0, 36, 118, "hit")
+        lg = drum("landing_gong", "gong_deep", "base", gain_db=-3.0, sends={"hall": 0.85}, humanize={"ms": 0.0, "vel": 0})
+        lg.add(q.beat(b), 9.0, 44, 108, "hit")
+        lt = drum("landing_taiko", "taiko", "base", gain_db=0.0, humanize={"ms": 0.0, "vel": 0})
+        lt.add(q.beat(b), 5.0, fit(N(q, 0, 3), 45, 56), 120, "hit")
+        rs = T("break_riser", "cymbal_swell", "high", art="hit", gain_db=-3.0, sends={"hall": 0.6}, humanize={"ms": 0.0, "vel": 0})
+        rs.add(q.beat(a), (b - a) * bpb, 60, 80, "hit+rev")
+        bh = T("break_horns", "horn_ens", "base", gain_db=-1.0, sends={"hall": 0.6})
+        for m in (N(q, 0, 2), N(q, 7, 2), N(q, 12, 2), N(q, 19, 2)):
+            bh.add(q.beat(a), (b - a) * bpb, m, 76, "sus+swell")
     q.p.tracks = [t for t in q.p.tracks if t.notes]
+    conform(q.p)
     return q.p
 
 
@@ -169,30 +189,35 @@ def _hi_hierarch(q, T, drum, segs, s):
 SPECS = {
     "thornwarden": dict(title="Thornwarden", key="E", mode="phrygian", bpm=108, bpb=3, bars=40,
         plan=[(5, 0, "5"), (5, 1, "b2"), (5, 0, "5"), (5, 8, "M"), (5, 0, "5"), (5, 1, "b2"), (5, 0, "5"), (5, 5, "m")],
+        brk=(18, 20),
         tune=WOOD, lead="horn_ens", lead_oct=-1, hi_oct=0, choir="choir_oo", choir_hi="choir_ah", organ=False, bell=0, tune_inv=True,
         osc="X.oX.oX.oX.o", osc_b="X..o..X..o..", osc_b2=1, osc_up=7, taiko="X.....X.o.g.", drum="X.....x.....",
         toms="..o..g..o.X.", toms_hi=".g....g..o..", snare="", anvil="",
         palette="taiko and war drum on the lurch, cello and bass ostinato on the flat second, men's choir, wood tune in horns"),
     "bone_abbot": dict(title="The Bone Abbot", key="B", mode="phrygian_dom", bpm=84, bpb=4, bars=32,
         plan=[(8, 0, "5"), (8, 1, "b2"), (8, 0, "5"), (8, 10, "5")],
+        brk=(14, 16),
         tune=ABBOT, lead="choir_ah", lead_oct=0, hi_oct=0, choir="choir_oo", choir_hi="choir_ah", organ=True, bell=2, tune_inv=False,
         osc="X.o.x.o.X.o.x.o.", osc_b="X...o...X...o...", osc_b2=1, osc_up=5, taiko="X.......x..g....|X..g....x..x.g..", drum="X.......o.......|X...o...X.......",
         toms="....X.......X...|......o.X.o.....", toms_hi="..o.....o.o.....", snare="....x.......x...",  anvil="",
         palette="pipe organ and chanting choir, a bell tolled every second bar, slow war drum"),
     "ascended_warden": dict(title="The Ascended Warden", key="D", mode="wrong", bpm=96, bpb=4, bars=32,
         plan=[(8, 0, "m"), (8, 6, "tri"), (8, 0, "m"), (8, 8, "M")],
+        brk=(14, 16),
         tune=invert(HEARTH_A, 3), lead="horn_ens", lead_oct=-1, hi_oct=-1, choir="choir_ah", choir_hi="choir_ah", organ=False, bell=0, tune_inv=False,
         osc="XoxoXoxoXoxXXoxo", osc_b="X.o.X.o.X.o.X.x.", osc_b2=1, osc_up=7, taiko="X..g..x.X..g.x..|X..x..x.X.g.x.xX", drum="X.......X.......|X.......X.o.o...",
         toms="....X..x....X.xX|....X..x..x.X...", toms_hi="..o...o...o...o.", snare="....X.......X...|....X.....o.X.o.", anvil="",
         palette="driving ostinato, the Hearth tune inverted in horns, choir shouts, snares"),
     "r37_anchoress": dict(title="The Anchoress", key="A", mode="phrygian_dom", bpm=88, bpb=4, bars=32,
         plan=[(8, 0, "5"), (8, 1, "b2"), (8, 0, "5"), (8, 7, "5")],
+        brk=(22, 24),
         tune=lift(PEAL_A, 1), lead="tubular_bells", lead_oct=0, hi_oct=0, choir="choir_ah", choir_hi="choir_morph", organ=False, bell=0, tune_inv=False,
         osc="X.oXo.oXo.oX.o.o", osc_b="X..X..o.X..X..o.", osc_b2=1, osc_up=5, taiko="X..g..X.x.g.X...|X.....x.X..g..xx", drum="X.......X..o....|X.o.....X.......",
         toms="....X.....x.X...", toms_hi="..o..o....o..o..", snare="....x.......x...", anvil="X.o.X.o.X.o.X.oX",
         high_extra=_hi_anchoress, palette="anvil pulse, shrieking high strings, soprano choir, the peal's bell motif gone sharp"),
     "r37_hierarch": dict(title="The Hierarch", key="C#", mode="locrian", bpm=76, bpb=4, bars=32,
         plan=[(8, 0, "loc"), (8, 1, "5"), (8, 6, "tri"), (8, 1, "5")],
+        brk=(14, 16),
         tune=stretch(HEARTH_B, 1.0), lead="choir_morph", lead_oct=0, hi_oct=-1, choir="choir_morph", choir_hi="choir_ah", organ=True, bell=4, tune_inv=False,
         osc="X.......x.......|X...o...X.......", osc_b="X.......o.......", osc_b2=1, osc_up=6, taiko="X.......X.......|X...X...X.X.....", drum="X.......X...o...|X.......X.......",
         toms="....X.......X...", toms_hi="......o.......o.", snare="", anvil="",

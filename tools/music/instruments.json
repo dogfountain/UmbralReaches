@@ -30,7 +30,7 @@
   "anvil":      {"sus": "@anvil", "hit": "@anvil", "one_shot": true, "gain_db": 0},
   "brake_drum": {"sus": "@brake_drum", "hit": "@brake_drum", "one_shot": true, "gain_db": 0},
   "rumble":     {"sus": "@rumble", "hit": "@rumble", "one_shot": true},
-  "cymbal_swell": {"sus": "@cymbal_swell", "hit": "@cymbal_swell", "one_shot": true},
+  "cymbal_swell": {"sus": "@cymbal_hit", "hit": "@cymbal_hit", "one_shot": true, "note": "a cymbal hit: played with art hit+rev it is the riser into a downbeat"},
   "cymbal_hit": {"sus": "@cymbal_hit", "hit": "@cymbal_hit", "one_shot": true},
   "gong_scrape": {"sus": "@gong_scrape", "hit": "@gong_scrape", "one_shot": true},
   "wine_glass": {"sus": "../VCSL-1.2.2-RC/Idiophones/Friction Idiophones/Wine Glasses - Slow.sfz"},

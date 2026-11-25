@@ -7,7 +7,7 @@ One stem, not looped, with a long tail. They keep to the key of the act's suite 
   discovery  D lydian  celesta, glass and a soprano choir over held strings and a bell: a place found
   quest      D dorian  three celesta notes and a low cello and horn answer over a soft drum: one step"""
 from compose.dsl import P, MP, MF, F, stretch
-from compose.cine import N, fit, low, chord, voice, line, QUAL
+from compose.cine import conform, N, fit, low, chord, voice, line, QUAL
 from compose.suites import HEARTH_A, PEAL_A
 
 HALL = {"hall": {"rt60": 5.4, "predelay": 0.03, "damp": 0.58, "brightness": 0.45}}
@@ -25,7 +25,7 @@ def _t(q, name, inst, **kw):
 
 
 def build_stinger(sid):
-    return globals()["_" + sid]()
+    return conform(globals()["_" + sid]())
 
 
 def _stinger_victory():

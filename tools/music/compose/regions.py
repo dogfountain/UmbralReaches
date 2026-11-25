@@ -13,7 +13,7 @@ cinematic one, so the world changes colour as the wanderer walks:
   heights    Bb lydian         cold clear air: high strings and glass, horn calls opening upward, a soprano choir, a timpani roll like far thunder
   salt       F# dorian         the pale flats: breath and glass over a deep sub, a violin harmonic, a taiko hit once in a long while"""
 from compose.dsl import P, invert, lift
-from compose.cine import N, fit, low, chord, voice, seg_chords, line, QUAL
+from compose.cine import conform, N, fit, low, chord, voice, seg_chords, line, QUAL
 
 HALL = {"hall": {"rt60": 7.2, "predelay": 0.045, "damp": 0.6, "brightness": 0.4},
         "chapel": {"rt60": 3.6, "predelay": 0.02, "damp": 0.5, "brightness": 0.5}}
@@ -76,6 +76,7 @@ def build_region(rid):
     q.p.meta = {"palette": s["palette"], "silence": "everything breathes in from silence and back out; single notes never closer than a few bars"}
     BUILD[rid](q, s)
     q.p.tracks = [t for t in q.p.tracks if t.notes]
+    conform(q.p)
     return q.p
 
 

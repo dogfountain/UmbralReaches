@@ -19,7 +19,7 @@ THE THEME. One tune runs through the three acts (docs/sound_aaa/basis.md):
   the Ending     the Hearth motif in D major: the wrong note put right
 Every statement is a few bars in a bed that is mostly held notes: long silences are part of the music."""
 from compose.dsl import P, MF, MP, F, FF, PP, invert, stretch, lift
-from compose.cine import N, fit, low, chord, voice, seg_chords, grid, repeat_grid, hold, swell_hold, curve, line, stab, riser, QUAL
+from compose.cine import conform, N, fit, low, chord, voice, seg_chords, grid, repeat_grid, hold, swell_hold, curve, line, stab, riser, QUAL
 
 HALL = {"hall": {"rt60": 6.6, "predelay": 0.04, "damp": 0.62, "brightness": 0.42},
         "chapel": {"rt60": 3.4, "predelay": 0.02, "damp": 0.5, "brightness": 0.55}}
@@ -64,9 +64,9 @@ SUITES = {
         folk_rest=False, hall=0.55),
 }
 
-STEMS = [("bed_low", "bed", 0.0, True), ("bed_mid", "bed", 0.0, True), ("bed_high", "bed", 0.0, True), ("tension", "tension", 0.0, False),
-         ("combat_lo", "combat_lo", 0.0, False), ("combat_hi", "combat_hi", 0.0, False), ("aftermath", "aftermath", 0.0, False),
-         ("rest", "rest", 0.0, False)]
+STEMS = [("bed_low", "bed", 0.0, True), ("bed_mid", "bed", 0.0, True), ("bed_high", "bed", 0.0, True), ("tension", "tension", -5.0, False),
+         ("combat_lo", "combat_lo", -2.5, False), ("combat_hi", "combat_hi", -2.0, False), ("aftermath", "aftermath", -3.0, False),
+         ("rest", "rest", 1.0, False)]
 
 
 def build_suite(sid):
@@ -139,10 +139,10 @@ def build_suite(sid):
     vlh = T("violins_harm", "violin_ens", "bed_mid", art="harm", legato=True, gain_db=-4.0, sends={"hall": 0.8})
     for i in s["string_segs"]:
         b, n, root, qual = segs[i]
-        for m in chord(q, root, "m" if qual not in ("5", "5o", "sus2", "sus4") else qual, 3):
+        for m in chord(q, root, qual if qual in ("M", "5", "5o", "sus2", "sus4", "add9", "dim", "tri", "cl") else "m", 3):
             vla.add(q.beat(b, 0.0), n * bpb + 1.0, m, 42)
         vlh.add(q.beat(b, 2.0), n * bpb - 1.0, N(q, root + 7, 4), 34)
-        vlh.add(q.beat(b, 2.0), n * bpb - 1.0, N(q, root + (3 if qual != "dim" else 6), 5), 30)
+        vlh.add(q.beat(b, 2.0), n * bpb - 1.0, N(q, root + (6 if qual in ("dim", "tri") else 4 if qual in ("M", "add9") else 3), 5), 30)
     # a brass swell (a braam, softened): trombones, tuba and horns open out over two bars and are cut by a deep hit
     bz = T("braam_trombones", "trombone", "bed_mid", gain_db=-3.0)
     bh = T("braam_horns", "horn_ens", "bed_mid", gain_db=-3.0)
@@ -326,4 +326,5 @@ def build_suite(sid):
         for bar in (4, 20):
             line(q, rc, bar, s["motifs"]["a"], vel=50, oct_=-1)
     q.p.tracks = [t for t in q.p.tracks if t.notes]
+    conform(q.p)
     return q.p
