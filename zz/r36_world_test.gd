@@ -99,7 +99,7 @@ func _watch() -> void:
 		if int((w.call("info") as Dictionary).wave) >= 3:
 			break
 	inf = w.call("info")
-	ok(int(inf.wave) >= 3, "an assault comes at the post (%d hollowed)" % int(inf.wave))
+	ok(int(inf.wave) >= 3, "an assault comes at the post (%d hollowed; %s next %s present %s in_assault %s fallen_t %s dist %.1f)" % [int(inf.wave), w.get("id"), w.get("_next"), w.get("_present"), w.get("_in_assault"), w.get("_fallen_t"), p.global_position.distance_to(w.global_position)])
 	var wave: Array = w.get("_wave")
 	var hp0 := 0.0
 	for e in wave:
