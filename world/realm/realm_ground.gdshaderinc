@@ -46,7 +46,7 @@ uniform vec4 salt_rect = vec4(240.0, 151.5, 387.0, 343.5);     // x0 z0 x1 z1 = 
 uniform vec3 tint = vec3(0.86, 0.9, 1.0);        // cool night grading of the authored colours (0.8, 0.88 doubled the blue moon on every lit slope)
 uniform float saturation = 1.45;                 // jewel tones under the night grade (Luke, 24 Nov: "extremely vibrant but still dark fantasy")
 uniform float brightness = 0.68;                 // (Luke, 7 Nov: the ground twice as dark; 0.6 -> 0.68 when the sky's grazing sheen went, 25 Nov, so the land's mean stays)
-uniform float broad_normal = 0.35;               // metre-scale lumps so open ground never reads as a smooth dune
+uniform float broad_normal = 0.22;               // metre-scale lumps so open ground never reads as a smooth dune
 uniform float normal_strength = 1.0;
 uniform float slope_lo = 0.70;                   // world normal.y: all rock below
 uniform float slope_hi = 0.83;                   // all ground above (cos 34 deg)
@@ -364,7 +364,9 @@ void fragment() {
 				vec4 fn = textureGrad(nrm, vec3(fuv, float(L)), ux * fs_, uy * fs_);
 				vec2 ft = fn.rg * 2.0 - 1.0;
 				ft = paving ? ft : vec2(0.62 * ft.x + 0.78 * ft.y, -0.78 * ft.x + 0.62 * ft.y);
-				n = vec4(ft * 0.85 * 0.5 + 0.5, fn.b, fn.a);
+				// at 0.85 the far tiling's large stones and salt plates turned whole fields into quilted 5 m cells under a low moon;
+				// a light relief that fades out with distance, the layer's mean roughness and AO kept
+				n = vec4(ft * (0.35 * (1.0 - fz)) * 0.5 + 0.5, NRM_MEAN[L].b, NRM_MEAN[L].a);
 			}
 #endif
 			if (near_on) {
@@ -504,7 +506,7 @@ void fragment() {
 	// swells of a few metres at every distance (the far field has no layer normals: banks and slopes read as smooth blobs without)
 	tilt += lumps_slope(p * 0.2) * (0.2 * 1.8) * (1.0 - pathv * 0.6) * (1.0 - w[6] * 0.8);
 	// and broad undulations of ~15 m: a 2 m grid's flat triangles never read as planes under a low moon
-	tilt += lumps_slope(rot(p, 0.7) * 0.07) * (0.07 * 2.4) * (1.0 - w[6] * 0.8);
+	tilt += lumps_slope(rot(p, 0.7) * 0.07) * (0.07 * 1.4) * (1.0 - w[6] * 0.8) * (1.0 - w[7] * 0.8);
 	vec3 gn = normalize(wnrm + vec3(tilt.x, 0.0, tilt.y) * normal_strength);
 
 	// ---- steep ground: triplanar rock (the crags' strata, basalt in the ash country, chalk on the downs)
