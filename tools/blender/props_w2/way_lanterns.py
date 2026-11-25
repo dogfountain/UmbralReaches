@@ -135,6 +135,30 @@ def variant(name, lean=0.0, crack=False, broken=False, dent=False, hooded=False,
     return objs
 
 
+def wall_lantern(name, x=0.0):
+    """E: the same iron lantern hung from a wall bracket (the Weir Mill's door and loft): a back plate bolted to the wall
+    (the origin, the wall's face at y = 0, the lantern standing out toward -Y), a forged arm with a scroll under it, a hook
+    and a short chain, the cage below (its flame at -0.45 out, -0.58 down from the origin)."""
+    P = L.Parts()
+    L.box(P, IR, (0, 0.015, 0.0), (0.09, 0.03, 0.42), bevel=0.008)
+    for z in (-0.15, 0.15):
+        L.cyl(P, IR, (0, -0.0, z), (0, -0.02, z), 0.018, 0.016, seg=6)
+    L.beam(P, IR, (0, 0, 0.12), (0, -0.5, 0.12), 0.035, 0.035)
+    scroll = [Vector((0, -0.02 - 0.3 * t, 0.12 - 0.22 * math.sin(t * math.pi * 0.5))) for t in [k / 8 for k in range(9)]]
+    scroll += [Vector((0, -0.32 - 0.06 * math.sin(a), 0.0 + 0.06 * math.cos(a))) for a in [math.pi * k / 6 for k in range(1, 7)]]
+    L.tube(P, IR, scroll, [0.014] * len(scroll), sides=5, cap=False)
+    L.tube(P, IR, [Vector((0, -0.48, 0.12)), Vector((0, -0.48, 0.08)), Vector((0, -0.45, 0.04))], [0.01] * 3, sides=5)
+    for k in range(3):
+        c = Vector((0, -0.45, 0.02 - k * 0.05))
+        ring = [c + Vector((math.cos(a) * 0.012 * (k % 2), math.sin(a) * 0.012 * (1 - k % 2), 0.022 * math.sin(a + 1.57))) for a in [math.tau * q / 8 for q in range(9)]]
+        L.tube(P, IR, ring, [0.005] * 9, sides=4, cap=False)
+    cage(P, Vector((0, -0.45, -0.76)), None)
+    objs = L.finish(P, name)
+    for o in objs:
+        o.location.x = x
+    return objs
+
+
 def main():
     L.reset()
     groups = {
@@ -142,6 +166,7 @@ def main():
         "LanternB": variant("LanternB", lean=0.11, crack=True, x=1.6),
         "LanternC": variant("LanternC", broken=True, dent=True, x=3.2),
         "LanternD": variant("LanternD", hooded=True, x=4.8),
+        "WallLantern": wall_lantern("WallLantern", x=6.4),
     }
     every = [o for g in groups.values() for o in g]
     L.vertex_ao(every, samples=24, dist=0.6)
@@ -166,11 +191,14 @@ def main():
     if REVIEW:
         for i, j in enumerate(out):
             j.location.x = i * 1.6
+            if j.name == "WallLantern":
+                j.location.z = 2.3                     # (hung as on the mill's wall: its plate 2.3 m up)
         for o in lods:
             o.hide_render = True
         L.review("way_lanterns", REVIEW, [((2.4, 5.2, 1.9), (2.4, 0, 1.4), 32), ((0.9, 1.6, 2.2), (0.0, 0.0, 2.0), 45),
-                                          ((4.0, 1.4, 2.1), (3.2, 0.0, 2.05), 45), ((5.6, 1.7, 2.6), (4.8, 0, 2.1), 40)],
-                 size=(1280, 720), samples=48, warm=[((i * 1.6, 0.0, 2.08), 6.0) for i in range(4)], moon=0.3, ground=0.0)
+                                          ((4.0, 1.4, 2.1), (3.2, 0.0, 2.05), 45), ((5.6, 1.7, 2.6), (4.8, 0, 2.1), 40),
+                                          ((7.3, -1.7, 1.8), (6.4, -0.3, 1.85), 42)],
+                 size=(1280, 720), samples=48, warm=[((i * 1.6, 0.0, 2.08), 6.0) for i in range(4)] + [((6.4, -0.45, 1.72), 6.0)], moon=0.3, ground=0.0)
 
 
 if __name__ == "__main__":

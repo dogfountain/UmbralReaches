@@ -21,14 +21,23 @@ was wired in. The code builders they replace are deleted.
   - `w2c_<set>`: a tiling set moved by the weather's wind (vertex alpha = how free it hangs: 0 lashed, 1 a loose corner);
   - `w2e_<kind>`: a light part (`window`, `glass`, `flame`, `rune`, `orb`, `coal`), driven per instance by `lit`.
 - `core/world/props_w2/`:
-  - `w2_surface.gdshader`: the tiling and baked surfaces. Rain (`wetness`): porous sets darken (`porosity` per set),
-    every surface turns glossy, most what faces the sky. Frost (`frost`): rime on tops and crests, paler, rougher, a glitter.
-    A cool `sky_fill` that follows the albedo keeps shaded timber and slate from crushing to black under the moon (the lead's
-    note: a Weirford roof read as a flat black slab).
+  - The weather contract (25 Nov): every wave-2 shader reads the shared cover (`core/weather/surface_cover.gdshaderinc`,
+    docs/world_aaa/weather_world.md), not the old `wetness` / `frost` floats, so snow settles on Weirford's roofs, the Salt
+    Ship's deck and the Chain Span's walk, the rain wets and pools on them, ash greys them, frost and ice glaze them, as on
+    the ground beside them. A clear night reads nothing (one uniform branch). This needs the weather-world branch's cover
+    (its include, globals and sim) merged with or before this one.
+  - `w2_surface.gdshader`: the tiling and baked surfaces through `cover_surface()` (the cover_master pattern): `porosity`
+    per set is how dark the rain soaks it, `cover_pool` how much standing water its flat tops gather (0.25), the bake's AO is
+    the cue (creases, joints and eaves' undersides catch drifts and puddles first); where the cover lies its own normal and
+    smoothness win over the model's normal map. A cool `sky_fill` that follows the albedo keeps shaded timber and slate from
+    crushing to black under the moon (the lead's note: a Weirford roof read as a flat black slab).
   - `w2_cloth.gdshader`: sails, banners, rigging and loose lines lean, billow and flutter with `wind_dir`, `wind_strength`,
-    `wind_gust`, `wind_turbulence`, `wx_shear` (core/weather/wind.gdshaderinc); a wet sail hangs heavier.
+    `wind_gust`, `wind_turbulence`, `wx_shear` (core/weather/wind.gdshaderinc); `cover_bend()` bows their free ends under
+    snow and rain, a sail in falling rain hangs heavier, and `cover_foliage()` (cloth is a card) lays snow on what faces up,
+    darkens it wet, greys it with ash and chars it.
   - `w2_glow.gdshader` (windows, flames, runes, the orb, coals) and `w2_glass.gdshader` (see-through amber lantern glass):
-    `instance uniform lit`, a per-place flicker phase, rain-beaded gloss.
+    `instance uniform lit`, a per-place flicker phase, rain-beaded gloss (the cover's falling rain or the water lying where
+    the lamp stands, read once a lamp in the vertex stage).
   - `w2_models.gd`: `place()` instances a glb, dresses it, hands `_LOD1/_LOD2` over by distance, puts its `-colonly` bodies
     on WORLD (backface-solid) and rebuilds them unscaled when the model is scaled (the scale pilot); `parts()` gives the dressed
     meshes for MultiMeshes and per-part nodes (lanterns, chest lids); `set_lit()`.
@@ -91,8 +100,10 @@ lanterns 0.9 / 1.0 / 0.9 / 1.2k; chests 9k for all four tiers (1.1-3.3k a tier, 
 - LODs by distance on the big pieces (houses 70 / 190 m, the ship 90 / 260 m, the span 110 / 300 m, the statue 45 / 140 m);
   the last LOD never culls (they are landmarks); their glass and windows stay lit in every LOD.
 
-Note: the houses are modelled at the scale pilot's proportions (its door heights and wall heights, `ARCH`); under
-`-- --no-scale-pilot` they stand at s = 1 with those proportions (the old design heights are not modelled).
+The scale pilot is the shipping configuration: `core/world/realm/scale_pilot.gd` `on()` is true unless the game is started
+with `-- --no-scale-pilot` (a debug A/B switch only). The houses are modelled at the pilot's proportions (its door heights
+and wall heights, `ARCH`) and only fit it; that is fine. Under `--no-scale-pilot` they stand at s = 1 with those
+proportions (the old design heights are not modelled).
 
 ## Review
 
@@ -135,5 +146,8 @@ In the game (zz/props_w2_shots.tscn through tools/run_capture.sh, the real camer
   `core/world/mesh_chunks.gd` split(), which caches the cut chunks and, loading them, re-applies the SOURCE MESH's surface
   materials (the glTF's white placeholders), not the node's overrides. `dress_mesh()` now dresses the mesh itself (and sets
   `material_override` on single-material pieces), so every pass that copies, merges or caches a piece keeps its material.
-- Not ours, seen in passing: by Weirford Bridge's west end a large flat orange "glow" quad (the code's MillGlow pane on the
-  mill, OssKit `glow`) hangs at head height; the mill is the r37 model and its code pane was not part of this wave.
+- By Weirford Bridge's west end a large flat orange "glow" quad hung at head height (the code's MillGlow panes on the mill,
+  OssKit `glow`, and their MillTrail light shafts). Gone (25 Nov): the mill's south wall now carries two forged wall
+  lanterns (`WallLantern`, a fifth piece of `way_lanterns.glb`: back plate, scrolled arm, hook and chain, the iron cage and
+  amber glass of the waystone lanterns, 946 tris) either side of its door, each with a real flickering lamp (`MillLamp_*`,
+  LightPolicy fade and illumination) that lights the wall, the door and the bank.

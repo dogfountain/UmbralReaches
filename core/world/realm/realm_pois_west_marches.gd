@@ -473,16 +473,28 @@ static func _mill(host: Node3D, space: PhysicsDirectSpaceState3D) -> void:
 	var wl := RealmLayout.river_level(78.5)          # (24 Nov, the spread: Weirford moved rigidly, -98 / +20.5: the weir with it)
 	var wk := Vector3(1.0, 1.3, 1.2) if Pilot.on() else Vector3.ONE          # the weir keeps the river's width: taller posts, a deeper apron
 	Kit.place(host, "r37_weir.glb", Transform3D(Basis(Vector3.UP, 0.0), Vector3(-305.0, wl - 0.15 - 0.25 * (wk.y - 1.0), 78.5)), {"scale": wk})
-	# the mill's door faces the road: a lit window pane on the south wall and a sack-hoist's landing
-	var k := _kit()
-	k.origin = o_old
-	k.to = o_new
-	k.s = ms
-	k.box("glow", Vector3(-221.5, y + 5.0, 61.95), Vector3(0.9, 0.7, 0.05), Basis.IDENTITY, false, 1.0)
-	k.box("glow", Vector3(-218.0, y + 5.0, 61.95), Vector3(0.9, 0.7, 0.05), Basis.IDENTITY, false, 1.0)
+	# the mill's road side: two iron lanterns on wall brackets either side of the loft's hoist door, lit (way_lanterns.glb
+	# WallLantern, Blender; they replace two flat glow panes that hung on the wall like stickers), each with its light
+	var pf := Pilot.prop()
 	for mx: float in [-221.5, -218.0]:
-		Interiors.shaft(host, "MillTrail_%d" % int(mx), mp.call(Vector3(mx, y + 4.9, 62.15)), Vector3(0.0, -0.55, 1.0), Color(1.0, 0.58, 0.26), 1.1 * ms, 12.0, 18.0)
-	k.commit(host, "MillGlow")
+		var at: Vector3 = mp.call(Vector3(mx, y + 4.7, 61.95))
+		var lan := W2.place(host, "way_lanterns.glb", Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * pf), at), {"keep": "WallLantern", "name": "MillLantern_%d" % int(-mx), "lod": [60.0, 160.0]})
+		if lan == null:
+			continue
+		var l := OmniLight3D.new()
+		l.name = "MillLamp_%d" % int(-mx)
+		l.light_color = Color(1.0, 0.6, 0.3)
+		l.light_energy = 1.1
+		l.omni_range = 7.0
+		l.shadow_enabled = false
+		l.light_volumetric_fog_energy = 0.0
+		l.set_meta(&"light_class", "fill")
+		l.set_meta(&"base", {"e": 1.1, "r": 7.0, "a": 1.0})
+		host.add_child(l)
+		l.global_position = at + Vector3(0.0, -0.58, 0.45) * pf
+		LightPolicy.apply_fade(l)
+		LightPolicy.apply_illumination(l)
+		Interiors.Flicker.auto(l)                     # a flame behind glass
 	_chest(host, "weirford_loft", mp.call(Vector3(-224.5, y + 3.6, 56.0)), 0.4)
 	var lq: Vector3 = mp.call(Vector3(-217.0, y, 63.0)) + Vector3(0.0, 1.0, 0.0)
 	_lore(host, "r37w_mill", lq, lq)
