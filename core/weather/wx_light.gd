@@ -98,19 +98,26 @@ static func _blend_targets() -> void:
 static func _ease_published(dt: float) -> void:
 	var k := 1.0 - exp(-dt / 0.8)
 	var L: Dictionary = WxState.light
+	var moved := false
 	for key: String in _t:
 		var cur: Variant = L.get(key, _t[key])
 		var want: Variant = _t[key]
+		var nv: Variant
 		if cur is float:
-			L[key] = lerpf(cur, float(want), k)
+			nv = lerpf(cur, float(want), k)
 		elif cur is Color:
-			L[key] = (cur as Color).lerp(want, k)
+			nv = (cur as Color).lerp(want, k)
 		elif cur is Vector3:
-			L[key] = (cur as Vector3).lerp(want, k)
+			nv = (cur as Vector3).lerp(want, k)
 		elif cur is Vector2:
-			L[key] = (cur as Vector2).lerp(want, k)
+			nv = (cur as Vector2).lerp(want, k)
 		else:
-			L[key] = want
+			nv = want
+		if not moved and not is_same(nv, cur):
+			moved = true
+		L[key] = nv
+	if moved:
+		WxState.light_rev += 1
 	L["flash"] = WxState.flash
 	L["flash_dir"] = WxState.flash_dir
 	L["flash_color"] = WxState.flash_col

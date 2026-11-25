@@ -62,6 +62,8 @@ var _base_albedo := Color.BLACK
 var _base_aniso := 0.0
 var _base_emit := Color.BLACK
 var _player: Node3D
+var _light_rev := -1
+var _light_hot := 3.0
 var _afterglow := 0.0                   ## 0..1: what is left of the last lightning flash's light
 var _wx: Object = load("res://core/weather/wx_state.gd")
 var _log := "--air-log" in OS.get_cmdline_user_args()   ## look-dev: the forest weight twice a second
@@ -207,7 +209,13 @@ func _process(dt: float) -> void:
 			_cards_on = cards                    # (a preset change: the group is looked up only then)
 			for n in get_tree().get_nodes_in_group(&"moon_shaft_cards"):
 				(n as Node3D).visible = cards
-	_read_light(dt)
+	# the second ease of the published light (0.25 s) rests once the light has held for three seconds (WxState.light_rev counts the frames it moved)
+	if WxState.light_rev != _light_rev or not (_wx.get(&"light") is Dictionary):
+		_light_rev = WxState.light_rev
+		_light_hot = 3.0
+	if _light_hot > 0.0:
+		_light_hot -= dt
+		_read_light(dt)
 	_afterglow = maxf(_afterglow * exp(-1.8 * dt), clampf(WxState.flash, 0.0, 1.0) * 0.8)
 	_canopy(at, dt)
 	_clouds(at, dt)
