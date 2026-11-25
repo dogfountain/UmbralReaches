@@ -196,16 +196,8 @@ static func _gate(L: RefCounted, x: float, lore_id: String, site_name: String) -
 
 
 static func _cairn_grave(L: RefCounted, at: Vector3, yaw: float) -> void:
-	var cm := CreatureMesh.new(L.rng.randi())
-	cm.blob(Vector3.ZERO, Vector3(0.5, 0.18, 0.95), Basis.IDENTITY, Color(1, 1, 1), 0.0, 0.2, 0.0, 6, 10)
-	LK.organic(L.p, "lore_earth", cm.commit(), Transform3D(Basis(Vector3.UP, yaw), at + Vector3.DOWN * 0.04))
-	for i in 9:
-		var q := at + Basis(Vector3.UP, yaw) * Vector3(L.rng.randf_range(-0.35, 0.35), 0.12, L.rng.randf_range(-0.7, 0.7))
-		L.stone(L.p, q, Vector3.ONE * L.rng.randf_range(0.16, 0.3), "lore_rock", false, 0.2)
-	var b := Basis(Vector3.UP, yaw) * Basis(Vector3.BACK, L.rng.randf_range(-0.2, 0.2))
-	var head := at + Basis(Vector3.UP, yaw) * Vector3(0, 0, -0.95)
-	L.p.box("lore_beam", head + Vector3.UP * 0.4, Vector3(0.06, 1.0, 0.06), b, true, 0.6)
-	L.p.box("lore_beam", head + Vector3.UP * 0.65, Vector3(0.45, 0.05, 0.05), b, false, 0.6)
+	# easy models: a Blender mound under a fieldstone cairn, an oak stake at its head (tools/blender/easy/graves.py)
+	L.prop("wayside_grave_cairn.glb", Transform3D(Basis(Vector3.UP, yaw), at + Vector3.UP * 0.04), false)
 
 
 static func _graves_west(L: RefCounted) -> void:
@@ -225,8 +217,7 @@ static func _graves_west(L: RefCounted) -> void:
 			# the pilgrim with the stone pillow: a long low slab and a rounded stone at its head
 			var yaw := face(q, rc)
 			var b := Basis(Vector3.UP, yaw)
-			L.k.box("lore_tstone", at + Vector3.UP * 0.08 + b * Vector3(0, 0, 0.4), Vector3(0.7, 0.28, 1.9), b, true, 0.85)
-			L.stone(L.k, at + b * Vector3(0, 0.25, -0.7), Vector3(0.6, 0.38, 0.4), "lore_tstone", true, 0.1)
+			L.prop("wayside_grave_pilgrim.glb", Transform3D(b, at + Vector3.UP * 0.05), true)      # easy models: slab and pillow stone, solid
 			L.letters(at + Vector3.UP * 0.23 + b * Vector3(0, 0, 0.4), Vector3.UP, 0.4, 3)
 			L.scrap("rd_grave_stone", at + b * Vector3(0, 0.3, -1.4))
 		else:

@@ -125,19 +125,9 @@ static func _grave(L: RefCounted, g: Vector3) -> void:
 	var to_stair := Vector2(0.0 - g.x, -90.0 - g.z).normalized()
 	var yaw := atan2(to_stair.x, to_stair.y)
 	var b := Basis(Vector3.UP, yaw)
-	var mound: ArrayMesh = Kit.cached_mesh("nc_mound", func() -> ArrayMesh:
-		var cm := CreatureMesh.new(4141)
-		cm.blob(Vector3.ZERO, Vector3(0.6, 0.32, 1.15), Basis.IDENTITY, Color(1, 1, 1), 0.0, 0.25, 0.0, 6, 10)
-		return cm.commit(), false, SELF)
-	LK.organic(k, "lore_earth", mound, Transform3D(b, g + Vector3.DOWN * 0.02), false)
+	# easy models: the earthen mound, its twelve edging fieldstones and the oak sprig are one Blender model (tools/blender/easy/graves.py)
+	L.prop("wayside_grave_aldo.glb", Transform3D(b, g + Vector3.UP * 0.07), false)
 	LK.col_box(k, g + Vector3.UP * 0.1, Vector3(1.1, 0.35, 2.1), b)
-	# edged with field stones the way the Rooted edged theirs, a sprig of oak on the breast
-	for i in 12:
-		var t := float(i) / 12.0 * TAU
-		var e := g + b * Vector3(cos(t) * 0.75, 0, sin(t) * 1.3)
-		e.y = L.g(e.x, e.z)
-		L.stone(p, e, Vector3(0.26, 0.18, 0.22), "lore_rock", false, 0.3)
-	k.box("lore_leaf", g + b * Vector3(0, 0.36, 0.2), Vector3(0.3, 0.04, 0.5), b * Basis(Vector3.UP, 0.4), false, 1.3)
 	# the oak root arching over the head of it: a thick gnarled tube out of the ground and back in
 	var root: ArrayMesh = Kit.cached_mesh("nc_root", func() -> ArrayMesh:
 		var cm := CreatureMesh.new(4242)
