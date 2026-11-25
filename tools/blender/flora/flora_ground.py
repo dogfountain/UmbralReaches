@@ -28,7 +28,7 @@ from flora_lib import Vector as V
 
 BIOMES = ["meadow", "heath", "fen", "ash", "oldforest", "crag"]
 KINDS = {"grass": 18, "tallgrass": 3, "heather": 3, "fern": 3, "reeds": 2, "cattail": 1, "shrub": 3, "bramble": 2, "gorse": 2,
-         "deadbush": 2}
+         "deadbush": 2, "stump": 3, "log": 3, "roots": 1}
 GCOLS, GROWS = 4, 2
 
 
@@ -299,6 +299,52 @@ def make(kind, v, rng):
                 sub.c0[i] = (0.85, 0.0, 0.0, 0.0)
             g.merge(sub)
         return g, "ground", None, bark, 1.9, 0.6
+    # the wood on the ground (easy models, 25 Nov): stumps, fallen logs and exposed roots, bark sweeps with the moss channel on their
+    # up faces, no sway (weight 0: the wind leaves dead wood alone); META's z is the collision radius (FloraAssets reads it for these)
+    if kind in ("stump", "log", "roots"):
+        st = F.MB()
+        bark = "oak" if v == 0 else "dead"
+        mossf = lambda p, d_, i: F.clamp((d_.z - 0.2) * 1.4) * 0.8
+        aof = lambda p, d_, i: F.clamp(0.55 + p.z * 0.5)
+        if kind == "stump":
+            r = rng.uniform(0.35, 0.6)
+            hh = rng.uniform(0.5, 1.1)
+            pts = [V((0, 0, z)) for z in (-0.5, 0.1, hh * 0.5, hh * 0.85, hh)]
+            rad = [r * 1.35, r * 1.15, r, r * 0.96, r * 0.9]
+            n = len(pts)
+            F.sweep(st, pts, rad, 16, tile=(1.2, 1.2), cap=True, ao=aof, moss=mossf,
+                    prof=lambda k, a, d_: 1.0 + 0.16 * (1 - k / (n - 1)) * max(0.0, math.cos(6 * a)) + 0.04 * math.sin(a * 3 + v) + (0.07 if k == n - 1 and math.sin(a * 5) > 0.4 else 0.0))
+            for q in range(4 + v):                                          # buttress roots, going down into the ground
+                a = rng.uniform(0, 6.28)
+                dv = V((math.cos(a), math.sin(a), 0))
+                length = rng.uniform(r * 1.4, r * 2.4)
+                rp = [dv * (r * 0.8 + length * t) + V((0, 0, 0.32 * (1 - t) ** 1.5 - 0.3 * t)) + V((-dv.y, dv.x, 0)) * math.sin(t * 5 + a) * 0.08
+                      for t in [j / 6 for j in range(7)]]
+                F.sweep(st, rp, [r * 0.34 * (1 - 0.8 * j / 6) for j in range(7)], 6, tile=(0.9, 0.9), ao=aof, moss=mossf)
+            return g, "ground", st, bark, hh, (r * 2.0, r)
+        if kind == "log":
+            length = rng.uniform(4.0, 7.0)
+            r = rng.uniform(0.3, 0.5)
+            pts = [V((-length * 0.5 + length * t, math.sin(t * 3.0 + v) * 0.15, r * 1.0 + math.sin(t * math.pi) * 0.06)) for t in [j / 8 for j in range(9)]]
+            rad = [r * (1.0 - 0.25 * j / 8) for j in range(9)]
+            F.sweep(st, pts, rad, 14, tile=(1.4, 1.4), cap=True, ao=aof, moss=mossf,
+                    prof=lambda k, a, d_: 1.0 + 0.07 * math.sin(a * 4 + k * 1.7 + v) + 0.04 * math.sin(a * 9 + k))
+            F.sweep(st, [pts[0], pts[0] + (pts[0] - pts[1]).normalized() * 0.01], [rad[0], rad[0]], 14, tile=(1.4, 1.4), cap=True, ao=aof, moss=mossf)
+            for k in range(3):                                              # broken branch stubs
+                t = rng.uniform(0.2, 0.85)
+                q = F.at(pts, t)[0]
+                dv = V((rng.uniform(-0.3, 0.3), (1.0 if k % 2 == 0 else -1.0), rng.uniform(0.3, 1.0))).normalized()
+                bp = F.path(rng, q, dv, rng.uniform(0.4, 1.0), 0.3, 0.0, 0.3)
+                F.sweep(st, bp, [r * 0.25 * (1 - 0.55 * j / (len(bp) - 1)) for j in range(len(bp))], 6, tile=(0.8, 0.8), cap=True, ao=aof, moss=mossf)
+            return g, "ground", st, bark, r * 1.1, (length * 0.5, r)
+        for k in range(3):                                                  # roots: three exposed arching roots
+            a = rng.uniform(0, 6.28)
+            dv = V((math.cos(a), math.sin(a), 0))
+            length = rng.uniform(2.0, 3.5)
+            rp = [dv * length * (t - 0.5) + V((0, 0, math.sin(t * math.pi) * 0.35 - 0.2)) + V((-dv.y, dv.x, 0)) * math.sin(t * 5.0 + a) * 0.3
+                  for t in [j / 7 for j in range(8)]]
+            F.sweep(st, rp, [0.16 - 0.1 * j / 7 for j in range(8)], 7, tile=(0.8, 0.8), cap=True, ao=aof, moss=mossf)
+        return g, "ground", st, "oak", 0.5, (1.5, 0.0)
     # bushes: stems and leaf-atlas cards
     st = F.MB()
     if kind == "shrub":
@@ -338,8 +384,8 @@ def build(kind):
         if kind == "grass":
             LOD.update({"n": 1.0, "w": 1.55, "segs": 3, "spread": 1.45, "far": False})
         g, mk, st, bark, h, spread = make(kind, v, rng)
-        o = g.build(tid + "_leaf", mats[mk])
-        objs.append(o)
+        if g.f:
+            objs.append(g.build(tid + "_leaf", mats[mk]))
         stats[tid] = g.tris()
         if kind == "grass":
             spread *= LOD["spread"]
@@ -354,7 +400,10 @@ def build(kind):
                 p.use_smooth = True
             objs.append(ob)
             stats[tid] = (g.tris(), st.tris())
-        objs.append(F.empty(tid + "_META", V((0, 0, 0)), scale=(spread, h, 1.0)))
+        rcol = 1.0
+        if isinstance(spread, tuple):                                       # the wood: (spread, collision radius)
+            spread, rcol = spread
+        objs.append(F.empty(tid + "_META", V((0, 0, 0)), scale=(spread, h, rcol if kind in ("stump", "log", "roots") else 1.0)))
     F.export_glb(os.path.join(F.MODELS, "ground_%s.glb" % kind), objs)
     print("FLORA ground", kind, stats)
     F.save_blend(os.path.join(F.BLEND, "ground_%s.blend" % kind))
