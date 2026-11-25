@@ -1365,7 +1365,9 @@ def export(path, parts, anims=True):
     kw = dict(filepath=path, export_format="GLB", use_selection=True, export_skins=True, export_morph=False,
               export_apply=False, export_yup=True, export_tangents=True, export_animations=anims)
     if anims:
-        kw.update(export_animation_mode="NLA_TRACKS", export_force_sampling=True, export_frame_step=1,
+        # (slide to zero: the actions are keyed from frame 1, and without it every clip began 1/30 s late in Godot, a loop
+        # holding its first pose a frame at each seam)
+        kw.update(export_animation_mode="NLA_TRACKS", export_force_sampling=True, export_frame_step=1, export_anim_slide_to_zero=True,
                   export_optimize_animation_size=False, export_def_bones=False)
     bpy.ops.export_scene.gltf(**kw)
     print("AAA_BOSS exported", path, os.path.getsize(path) // 1024, "KB")

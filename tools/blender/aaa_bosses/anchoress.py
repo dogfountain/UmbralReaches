@@ -54,8 +54,8 @@ def mats(B):
     M = {}
     M["skin"] = B.src_mat("AN_skin", (0.2, 0.16, 0.15), (0.46, 0.4, 0.38), nscale=6, rough=(0.45, 0.7), grime=(0.03, 0.35), cc0="Leather008", cc0_scale=14, cc0_detail=0.25, bump=0.25,
                           fine=0.3, sss=0.12)
-    M["wool"] = B.src_mat("AN_wool", (0.045, 0.05, 0.065), (0.17, 0.18, 0.21), nscale=5, rough=(0.8, 0.96), cc0="Fabric085",
-                          cc0_scale=7, cc0_detail=0.75, bump=0.7, grime=(0.06, 0.32), hem=(0.4, (0.2, 0.2, 0.19)), fine=0.15)
+    M["wool"] = B.src_mat("AN_wool", (0.03, 0.036, 0.055), (0.11, 0.125, 0.165), nscale=5, rough=(0.8, 0.96), cc0="Fabric085",
+                          cc0_scale=7, cc0_detail=0.75, bump=0.7, grime=(0.06, 0.32), hem=(0.3, (0.065, 0.06, 0.055)), fine=0.15)
     M["shawl"] = B.src_mat("AN_shawl", (0.06, 0.018, 0.05), (0.2, 0.06, 0.16), nscale=4, rough=(0.75, 0.92), cc0="Fabric031",
                            cc0_scale=5, cc0_detail=0.6, bump=0.6, grime=(0.06, 0.3), band=((0.22, 0.2, 0.17), 0.0, 0.9, 22.0))
     M["linen"] = B.src_mat("AN_linen", (0.2, 0.17, 0.13), (0.45, 0.4, 0.31), nscale=8, rough=(0.8, 0.95), cc0="Fabric032",
@@ -627,13 +627,13 @@ def clips(ctx, rig):
         f["Prop_anchor.p"] = f.get("Prop_anchor.p", 0.0) + 8 * math.sin(w - 0.6)
         f["Chest.t"] = f.get("Chest.t", 0.0) + 1.5 * math.sin(w)
     hold = BA.Clip("windup_hold", 1.0, [(0.0, coil)], loop=True, post=hold_post, meta={"loop": True})
-    over = d(hips=(0, 0.04, -0.08), Spine=(10, 0, -6), Chest=(8, 0, -4), RightUpperArm=(120, -6, 0), RightLowerArm=(20, 0, 0),
-             **{"Prop_chain_0": (-40, 0, 0), "Prop_chain_1": (-60, 0, 0), "Prop_anchor": (-70, 0, 0)})
     slam = d(hips=(0, 0.14, -0.2), Spine=(28, 0, 8), Chest=(22, 0, 10), Head=(10, 0, -6), RightUpperArm=(60, -10, 0),
              RightLowerArm=(10, 0, 0), footL=(0.02, 0.32, 0, 0), footR=(0.03, -0.22, 0, -12, 0, 0, 12),
              **{"Prop_chain_0": (60, 0, 0), "Prop_chain_1": (80, 0, 0), "Prop_anchor": (85, 0, 0)})
-    strike = BA.Clip("strike", 1.25, [(0.0, coil), (0.08, over), (0.16, add(slam, P(Prop_chain_1=(-20, 0, 0))), "in"),
-                                     (0.26, slam, "in"), (0.7, add(slam, P(Spine=(4, 0, 0), Prop_anchor=(-10, 0, 0)))), (1.25, b)],
+    # one accelerating arc from the coil to the ground (25 Nov: an "over" key at 0.08 s then two eased-in keys each restarted
+    # the swing from rest, a jerk of 26 600 m/s³ at the anchor 0.1 s in)
+    strike = BA.Clip("strike", 1.25, [(0.0, coil), (0.26, slam, "in"), (0.7, add(slam, P(Spine=(4, 0, 0), Prop_anchor=(-10, 0, 0)))),
+                                     (1.25, b)],
                     lag=lag, meta={"loop": False, "contact": 0.26})
     reel = d(hips=(0.03, -0.1, -0.06), Spine=(-12, 6, 6), Chest=(-12, 8, 6), Head=(-24, 10, 10), LeftUpperArm=(-10, 30, 0))
     slump = d(hips=(0, 0.04, -0.18), Spine=(18, 0, 0), Chest=(16, 0, 0), Head=(12, 0, 0))

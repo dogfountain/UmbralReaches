@@ -61,7 +61,7 @@ def mats(B):
                           cc0_scale=7, cc0_detail=0.45, bump=0.25, grime=(0.035, 0.22), wear=(0.72, 0.66, 0.52), wear_amt=0.35,
                           fine=0.3, sss=0.03)
     M["wool"] = B.src_mat("AB_wool", (0.030, 0.022, 0.028), (0.105, 0.078, 0.080), nscale=5, rough=(0.78, 0.96), cc0="Fabric085",
-                          cc0_scale=7, cc0_detail=0.75, bump=0.7, grime=(0.06, 0.32), hem=(0.42, (0.15, 0.135, 0.12)), fine=0.15)
+                          cc0_scale=7, cc0_detail=0.75, bump=0.7, grime=(0.06, 0.32), hem=(0.35, (0.06, 0.05, 0.04)), fine=0.15)
     M["cope"] = B.src_mat("AB_cope", (0.11, 0.010, 0.020), (0.36, 0.035, 0.055), nscale=4, rough=(0.6, 0.86), cc0="Fabric031",
                           cc0_scale=5, cc0_detail=0.6, bump=0.55, grime=(0.06, 0.3), hem=(0.32, (0.075, 0.045, 0.04)),
                           band=((0.62, 0.42, 0.13), 0.85, 0.36, 40.0), fine=0.15)

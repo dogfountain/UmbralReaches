@@ -47,7 +47,7 @@ def mats(B):
     M = {}
     M["skin"] = B.src_mat("SC_skin", (0.12, 0.1, 0.1), (0.3, 0.26, 0.24), nscale=6, rough=(0.6, 0.85), grime=(0.03, 0.3))
     M["wool"] = B.src_mat("SC_wool", (0.012, 0.016, 0.055), (0.05, 0.06, 0.2), nscale=5, rough=(0.78, 0.95), cc0="Fabric085",
-                          cc0_scale=7, cc0_detail=0.7, bump=0.7, grime=(0.06, 0.3), hem=(0.35, (0.16, 0.14, 0.1)), fine=0.15)
+                          cc0_scale=7, cc0_detail=0.7, bump=0.7, grime=(0.06, 0.3), hem=(0.3, (0.06, 0.05, 0.04)), fine=0.15)
     M["stone"] = B.src_mat("SC_stone", (0.07, 0.06, 0.08), (0.30, 0.27, 0.32), nscale=3, rough=(0.62, 0.92), cc0="Rock030",
                            cc0_scale=3.5, cc0_detail=0.85, bump=1.0, bump_dist=0.006, grime=(0.05, 0.25), wear=(0.46, 0.43, 0.47),
                            wear_amt=0.6, emit=((1.0, 0.34, 0.06), 1.0), emit_mask=("crack", 3.5, 0.02), streak=0.3,

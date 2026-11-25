@@ -169,17 +169,31 @@ func _build() -> void:
 		var aaa := archetype != &"" or boss_tex != "" or (_skeleton != null and _skeleton.find_bone("Hips") >= 0)
 		clip_rate = 1.0 if aaa else _authored_rate()
 		for nm: String in _anim.get_animation_list():
+			var a := _anim.get_animation(nm)
+			# an AAA boss's clip closes a loop on its first pose at its last frame. Exported slid to zero (boss_lib.export),
+			# it is played as it comes; an older export began 1/30 s late (keyed from Blender's frame 1), so a loop held its
+			# first pose a frame at each seam and a blow landed a frame late: its keys are slid back once (the Animation is
+			# shared by every copy of the model)
+			if boss_tex != "" and not a.has_meta(&"aaa_zero"):
+				a.set_meta(&"aaa_zero", true)
+				_slide_to_zero(a)
 			if nm in ["idle", "walk", "run", "air"] or nm.ends_with("_hold"):
-				var a := _anim.get_animation(nm)
 				a.loop_mode = Animation.LOOP_LINEAR
-				# an AAA boss's loop is keyed to close on its first pose at its last frame, and the glTF export samples one
-				# frame past it (a held copy): looped as is, the seam stood still for a frame each cycle. Trimmed once (the
-				# Animation is shared by every copy of the model).
-				if boss_tex != "" and not a.has_meta(&"aaa_trim"):
-					a.set_meta(&"aaa_trim", true)
-					a.length = maxf(a.length - 1.0 / 30.0, 1.0 / 30.0)
 		_play(&"idle", 0.0)
 	_spring_cloth()
+
+
+static func _slide_to_zero(a: Animation) -> void:
+	var t0 := INF
+	for tr in a.get_track_count():
+		if a.track_get_key_count(tr) > 0:
+			t0 = minf(t0, a.track_get_key_time(tr, 0))
+	if t0 == INF or t0 < 0.001:
+		return
+	for tr in a.get_track_count():
+		for k in a.track_get_key_count(tr):            # every key moves by the same amount: their order holds
+			a.track_set_key_time(tr, k, a.track_get_key_time(tr, k) - t0)
+	a.length = maxf(a.length - t0, 1.0 / 30.0)
 
 
 ## A shared body walks the library's strides: metres a loop covers on the 1.8 m rig, scaled by this model's pelvis height.

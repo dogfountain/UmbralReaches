@@ -72,6 +72,8 @@ def main():
                 orient(ctx)
         elif st == "orient":
             orient(ctx)
+        elif st == "mats":                          # the bake sources' materials rebuilt in place from the spec (a palette change)
+            spec.mats(B)
         elif st == "rig":
             stage_rig(ctx)
         elif st == "game":
