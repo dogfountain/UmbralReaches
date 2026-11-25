@@ -18,6 +18,7 @@ const GROUPS := {
 }
 const SPACING := {"fires": 3.0, "graves": 3.2, "clues": 2.4, "fences": 7.5, "clutter": 1.1}
 const StoneProps := preload("res://core/world/realm/lore/stone_props.gd")
+const TreeGen := preload("res://core/world/realm/tree_gen.gd")
 
 var p: Player
 var main: Node
@@ -86,12 +87,12 @@ func _views() -> void:
 		if posts.size() > 0:
 			var q := (posts[0] as Node3D).global_position
 			var fwd := -(posts[0] as Node3D).global_basis.z
-			var cam := q + fwd * 4.2 + (posts[0] as Node3D).global_basis.x * 1.6
+			var cam := q + fwd * 6.0 + (posts[0] as Node3D).global_basis.x * 3.2
 			VIEWS.append(["lamp_post", Vector3(cam.x, -99.0, cam.z), q + Vector3.UP * 2.3 + fwd * 0.4, 0.0])
-			VIEWS.append(["lamp_close", Vector3(q.x + fwd.x * 1.9, -99.0, q.z + fwd.z * 1.9), q + Vector3.UP * 2.4 + fwd * 0.45, 0.0])
+			VIEWS.append(["lamp_close", Vector3(q.x + fwd.x * 3.4 + (posts[0] as Node3D).global_basis.x.x * 1.8, -99.0, q.z + fwd.z * 3.4 + (posts[0] as Node3D).global_basis.x.z * 1.8), q + Vector3.UP * 2.0, 0.1])
 			if posts.size() > 1:
 				var q2 := (posts[1] as Node3D).global_position
-				VIEWS.append(["lamp_second", Vector3(q2.x + 3.6, -99.0, q2.z + 3.6), q2 + Vector3.UP * 2.2, 0.0])
+				VIEWS.append(["lamp_second", Vector3(q2.x + 6.0, -99.0, q2.z + 2.0), q2 + Vector3.UP * 2.0, 0.0])
 	# the staged rows, laid out away from the spawn in a clear line (the spawn's open ground)
 	_stage = Node3D.new()
 	_stage.name = "EasyStage"
@@ -115,9 +116,23 @@ func _views() -> void:
 		var cx := org.x
 		var span := sp * float(files.size())
 		var dist := maxf(3.2, span * 0.62)
-		VIEWS.append([gn, Vector3(cx, -99.0, z + dist), Vector3(cx, g.call(cx, z) + 0.5, z), -0.12])
-		VIEWS.append([gn + "_close", Vector3(x0 + sp * 0.5, -99.0, z + 2.2), Vector3(x0 + sp * 0.5, g.call(x0, z) + 0.3, z), -0.22])
+		VIEWS.append([gn, Vector3(cx + span * 0.45, -99.0, z + dist + 2.0), Vector3(cx, g.call(cx, z) + 0.5, z), -0.12])
+		VIEWS.append([gn + "_close", Vector3(x0 + sp * 0.5 + 1.6, -99.0, z + 3.2), Vector3(x0 + sp * 0.5, g.call(x0, z) + 0.3, z), -0.22])
 		row += 1
+	# the Blender wood (flora_ground.py: stumps, logs, roots) through TreeGen.kind, as the flora places it
+	var wood := ["stump_0", "stump_1", "stump_2", "log_0", "log_1", "roots_0"]
+	var wz := org.z - 10.0 - 7.0 * float(row)
+	var wx0 := org.x - 4.5 * 2.2
+	for k in wood.size():
+		var kd: Dictionary = TreeGen.kind(wood[k])
+		if kd.get("solid") != null:
+			var wm := MeshInstance3D.new()
+			wm.mesh = kd.solid as Mesh
+			var xx2 := wx0 + 3.6 * float(k)
+			wm.position = Vector3(xx2, g.call(xx2, wz), wz)
+			_stage.add_child(wm)
+	VIEWS.append(["wood", Vector3(org.x + 4.0, -99.0, wz + 11.0), Vector3(org.x, g.call(org.x, wz) + 0.5, wz), -0.12])
+	VIEWS.append(["wood_close", Vector3(wx0 + 3.4, -99.0, wz + 4.5), Vector3(wx0 + 1.8, g.call(wx0, wz) + 0.4, wz), -0.2])
 	if not only.is_empty():
 		VIEWS = VIEWS.filter(func(v: Array) -> bool: return String(v[0]) in only)
 

@@ -17,6 +17,7 @@ import os
 import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "props_w2"))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from mathutils import Vector, Matrix
 import w2_lib as L
 
@@ -150,23 +151,25 @@ def join(objs, name):
 
 
 def main():
+    import easy_bake as B
     L.reset()
-    groups, cols = {}, []
+    models, cols, offs = {}, [], {}
     for i, (nm, kw) in enumerate((("LampPost_A", {}), ("LampPost_B", {"bent": True, "cracked": True}))):
         o, c = post(nm, x=i * 1.2, **kw)
-        groups[nm] = o
+        models[nm] = o
+        offs[nm] = (i * 1.2, 0, 0)
         cols.append(c)
-    groups["LampLantern_A"] = lantern("LampLantern_A", x=2.6)
-    groups["LampLantern_B"] = lantern("LampLantern_B", bent=True, dent=True, x=3.2)
-    every = [o for g in groups.values() for o in g]
-    L.vertex_ao(every, samples=24, dist=0.35)
-    out = []
-    for nm, objs in groups.items():
-        loc = objs[0].location.x
-        j = join(objs, nm)
-        j.location = (loc, 0, 0)
-        out.append(j)
-    lods = L.lods(out, ratios=(0.35,), min_tris=150)
+    models["LampLantern_A"] = lantern("LampLantern_A", x=2.6)
+    models["LampLantern_B"] = lantern("LampLantern_B", bent=True, dent=True, x=3.2)
+    offs["LampLantern_A"] = (2.6, 0, 0)
+    offs["LampLantern_B"] = (3.2, 0, 0)
+    res = B.bake_atlas(models, "lamps", size=2048, offsets=offs)
+    out = list(res.values())
+    for o in out:
+        o.location = (0, 0, 0)
+    lods = L.lods(out, ratios=(0.35, 0.12), min_tris=150)
+    for c in cols:
+        c.location.x = 0.0
     L.export(out + lods + cols, os.path.join(L.MODELS, "village_lamps.glb"), "village_lamps", fix=False)
     for j in out:
         print("VARIANT", j.name, L.tris(j), "tris")
@@ -175,6 +178,7 @@ def main():
         for o in lods + cols:
             o.hide_render = True
         for j in out:
+            j.location.x = offs[j.name][0]
             if j.name.startswith("LampLantern"):
                 j.location.z = 1.9
         L.review("village_lamps", REVIEW,

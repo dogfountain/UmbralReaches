@@ -29,12 +29,13 @@ def V(side, up, fwd):
 
 
 def stone(P, c, size, yaw, rng, bev=0.07):
-    L.box(P, ST, c, size, L.rot(yaw, rng.uniform(-0.12, 0.12), rng.uniform(-0.12, 0.12)), bevel=bev)
+    import easy_bake as B
+    B.rock(P, ST, c, size, yaw, rng.uniform(-0.12, 0.12), seed=rng.random() * 9, flat=0.5, subdiv=2 if bev > 0.05 else 1)
 
 
 def post(P, base, top, r0, r1, rng, sag=0.0):
     pts = [base.lerp(top, t) + Vector((rng.uniform(-sag, sag), rng.uniform(-sag, sag), 0)) for t in (0, 0.3, 0.65, 1.0)]
-    L.tube(P, TM, pts, [r0, (r0 + r1) / 2 * 1.05, (r0 + r1) / 2, r1], sides=7, cap=True)
+    L.tube(P, TM, pts, [r0, (r0 + r1) / 2 * 1.05, (r0 + r1) / 2, r1], sides=9, cap=True)
 
 
 def stones():
@@ -121,31 +122,31 @@ def lantern():
 
 
 def main():
+    import easy_bake as B
     L.reset()
     jobs = {"hidden_clue_stones": stones(), "hidden_clue_blaze": blaze(), "hidden_clue_ribbon": ribbon(),
             "hidden_clue_slab": slab(), "hidden_clue_lantern": lantern()}
-    built = []
+    models, offs = {}, {}
     for i, (fn, P) in enumerate(jobs.items()):
-        objs = L.finish(P, "Part")
-        for o in objs:
-            o.name = o.name.replace("__w2s_", "__")
-            o.data.name = o.name
-            o.location.x = i * 2.4
-        F.tint(objs, "__stone", (0.85, 0.85, 0.82), 0.3, 0.3, i)
-        F.tint(objs, "__cloth", (0.8, 0.78, 0.7), 0.7, 0.2, i)
-        built.append((fn, objs))
-    L.vertex_ao([o for _, g in built for o in g], samples=20, dist=0.2)
-    for i, (fn, objs) in enumerate(built):
-        for o in objs:
-            o.location.x = 0.0
-        L.export(objs, os.path.join(PROPS, fn + ".glb"), fn, fix=False)
-        print("MODEL", fn, sum(L.tris(o) for o in objs), "tris")
+        objs = L.finish(P, fn)
         for o in objs:
             o.location.x = i * 2.4
+        F.tint(objs, "w2s_stone", (0.85, 0.85, 0.82), 0.3, 0.3, i)
+        F.tint(objs, "w2s_cloth", (0.85, 0.82, 0.72), 0.6, 0.2, i)
+        models[fn] = objs
+        offs[fn] = (i * 2.4, 0, 0)
+    res = B.bake_atlas(models, "easyclues", size=2048, offsets=offs)
+    B.export_props(res, "easyclues")
     L.save_blend("hidden_clues")
     if REVIEW:
-        L.review("hidden_clues", REVIEW, [((4.8, 6.0, 2.6), (4.8, 0.0, 0.8), 38), ((2.4, 3.0, 1.6), (2.4, 0, 1.2), 45),
-                                          ((7.2, 3.0, 1.4), (7.2, 0, 0.8), 45), ((9.6, 2.6, 2.0), (9.6, -0.3, 1.5), 45)],
+        k = 0
+        for n, o in res.items():
+            if "|" not in n:
+                o.location.x = [*jobs].index(n) * 2.4
+            else:
+                o.location.x = [*jobs].index(n.split("|")[0]) * 2.4
+        L.review("hidden_clues", REVIEW, [((4.8, -6.0, 2.6), (4.8, 0.0, 0.8), 38), ((2.4, -3.0, 1.6), (2.4, 0, 1.2), 45),
+                                          ((7.2, -3.0, 1.4), (7.2, 0, 0.8), 45), ((9.6, -2.6, 2.0), (9.6, -0.3, 1.5), 45)],
                  size=(1280, 720), samples=40, warm=[((9.6, -0.32, 1.5), 3.0)], moon=3.0, ground=0.0)
 
 

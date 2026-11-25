@@ -16,6 +16,7 @@ import random
 import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "props_w2"))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from mathutils import Vector, Matrix
 import w2_lib as L
 
@@ -41,7 +42,8 @@ def tint(objs, key, rgb, k=1.0, var=0.0, seed=0):
 
 
 def stone(P, c, size, yaw, tilt=0.0, bevel=0.07):
-    L.box(P, ST, c, size, L.rot(yaw, tilt, tilt * 0.6), bevel=bevel)
+    import easy_bake as B
+    B.rock(P, ST, c, size, yaw, tilt, seed=c[0] * 7 + c[1] * 3, flat=0.6)
 
 
 def ash_bed(P, r, rng, depth=0.04, dish=0.03, spill=None):
@@ -127,9 +129,9 @@ def clamp():
     # the top ring collapses to the vent's rim: leave a hole of radius 0.11
     vent_r = 0.115
     rings[-1] = [Vector((math.cos(math.tau * k / seg) * vent_r, math.sin(math.tau * k / seg) * vent_r, 0.51)) for k in range(seg)]
-    L.ring_loft(P, "w2s_daub", rings, close_ends=False)
+    L.ring_loft(P, "w2s_earth", rings, close_ends=False)
     # the vent chimney: a short stack of turf with a charred inner wall
-    L.cyl(P, "w2s_daub", (0, 0, 0.5), (0, 0, 0.56), 0.15, 0.13, seg=14, cap=False)
+    L.cyl(P, "w2s_earth", (0, 0, 0.5), (0, 0, 0.56), 0.15, 0.13, seg=14, cap=False)
     L.cyl(P, TM, (0, 0, 0.3), (0, 0, 0.545), 0.1, 0.1, seg=12, cap=False)
     # side vents round the skirt: black mouths with a stick-ring edge
     for k in range(5):
@@ -151,46 +153,42 @@ def clamp():
 
 
 def main():
+    import easy_bake as B
     L.reset()
     jobs = {"wayside_fire_ring_a": ring("FireRing", "a", 3), "wayside_fire_ring_b": ring("FireRing", "b", 9),
             "wayside_fire_ring_c": ring("FireRing", "c", 17), "wayside_clamp": clamp()}
-    keep = []
+    models, offs = {}, {}
     for i, (fn, P) in enumerate(jobs.items()):
-        objs = L.finish(P, "Part", smooth_keys=("w2s_daub",))
-        for o in objs:                                     # `<Part>__<set>`, the lore kit's contract
-            o.name = o.name.replace("__w2s_", "__")
-            o.data.name = o.name
+        objs = L.finish(P, fn, smooth_keys=("w2s_earth",))
+        for o in objs:
             o.location.x = i * 3.4
-        # soot and char: the stones black on their faces, the timber charred, the turf damp earth
-        tint(objs, "__stone", (0.34, 0.32, 0.31), 0.7, 0.3, i)
-        tint(objs, "__timber", (0.16, 0.14, 0.13), 0.85, 0.4, i)
-        if fn == "wayside_clamp":
-            tint(objs, "__daub", (0.62, 0.5, 0.34), 0.9, 0.5, i)
-            tint(objs, "__timber", (0.5, 0.36, 0.22), 0.6, 0.3, i)
-        keep.append((fn, objs))
-    L.vertex_ao([o for _, g in keep for o in g], samples=20, dist=0.25)
-    os.makedirs(PROPS, exist_ok=True)
-    allobjs = [o for _, g in keep for o in g]
-    for fn, objs in keep:
-        for o in objs:
-            o.location.x = 0.0
-        extra = []
-        if fn == "wayside_clamp":                          # the old clamp was solid: a convex hull of the dome
-            C = L.Parts()
-            L.cyl(C, "col", (0, 0, -0.1), (0, 0, 0.5), 1.0, 0.3, seg=14)
-            hull = L.colonly(C, "Clamp")
-            hull.name = hull.data.name = "Clamp-convcolonly"
-            extra = [hull]
-            hull.hide_render = True
-        L.export(objs + extra, os.path.join(PROPS, fn + ".glb"), fn, fix=False)
-        print("MODEL", fn, sum(L.tris(o) for o in objs), "tris")
-        for o in objs:
-            o.location.x = [k for k, _ in keep].index(fn) * 3.4
+        F_tint(objs, i, fn)
+        models[fn] = objs
+        offs[fn] = (i * 3.4, 0, 0)
+    res = B.bake_atlas(models, "easyfires", size=2048, offsets=offs)
+    extras = {}
+    C = L.Parts()
+    L.cyl(C, "col", (0, 0, -0.1), (0, 0, 0.5), 1.0, 0.3, seg=14)
+    hull = L.colonly(C, "Clamp")
+    hull.name = hull.data.name = "Clamp-convcolonly"
+    extras["wayside_clamp"] = [hull]
+    B.export_props(res, "easyfires", extras)
     L.save_blend("fires")
     if REVIEW:
+        for k, (fn, o) in enumerate(res.items()):
+            o.location.x = k * 3.4
+        hull.hide_render = True
         L.review("fires", REVIEW, [((5.0, -7.5, 4.2), (5.2, 0.0, 0.2), 38), ((0.0, -2.4, 1.5), (0.0, 0, 0.1), 45),
                                    ((6.8, -2.4, 1.5), (6.8, 0, 0.3), 45), ((10.2, -4.2, 2.2), (10.2, 0.0, 0.5), 45)],
                  size=(1280, 720), samples=40, warm=[((0.0, 0.0, 0.5), 12.0), ((3.4, 0, 0.5), 12.0), ((6.8, 0, 0.5), 12.0)], moon=1.4, ground=0.0)
+
+
+def F_tint(objs, i, fn):
+    tint(objs, "w2s_stone", (0.34, 0.32, 0.31), 0.7, 0.3, i)
+    if fn == "wayside_clamp":
+        tint(objs, "w2s_timber", (0.5, 0.36, 0.22), 0.6, 0.3, i)
+    else:
+        tint(objs, "w2s_timber", (0.16, 0.14, 0.13), 0.85, 0.4, i)
 
 
 if __name__ == "__main__":

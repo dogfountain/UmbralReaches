@@ -20,7 +20,7 @@ import w2_lib as L
 import fires as F
 
 REVIEW = L.arg("--review", "")
-TM, IR, PA = "w2s_timber", "w2s_iron", "w2s_cloth"
+TM, IR, PA = "w2s_timber", "w2s_iron", "w2s_paper"
 
 
 def V(x, up, z):
@@ -92,31 +92,22 @@ def bounty_post():
 
 
 def main():
+    import easy_bake as B
     L.reset()
-    names = {"BountyBoard": board(), "BountyPost": bounty_post()}
-    groups = {}
-    for i, (nm, P) in enumerate(names.items()):
+    models = {}
+    offs = {}
+    for i, (nm, P) in enumerate({"BountyBoard": board(), "BountyPost": bounty_post()}.items()):
         objs = L.finish(P, nm)
-        F.tint(objs, "w2s_cloth", (0.8, 0.74, 0.6), 0.8, 0.2, i)
+        F.tint(objs, "w2s_paper", (0.8, 0.74, 0.6), 0.8, 0.2, i)
         for o in objs:
             o.location.x = i * 2.4
-        groups[nm] = objs
-    L.vertex_ao([o for g in groups.values() for o in g], samples=20, dist=0.2)
-    out = []
-    for nm, objs in groups.items():
-        loc = objs[0].location.x
-        bpy.ops.object.select_all(action='DESELECT')
-        for o in objs:
-            o.select_set(True)
-        bpy.context.view_layer.objects.active = objs[0]
-        bpy.ops.object.join()
-        j = bpy.context.view_layer.objects.active
-        j.name = j.data.name = nm
-        j.location = (loc, 0, 0)
-        out.append(j)
-    lods = L.lods(out, ratios=(0.4,), min_tris=200)
-    for o in out + lods:
-        o.location.x = 0.0 if o.name.startswith("BountyBoard") else 0.0
+        models[nm] = objs
+        offs[nm] = (i * 2.4, 0, 0)
+    res = B.bake_atlas(models, "bounty", size=2048, offsets=offs)
+    out = list(res.values())
+    for o in out:
+        o.location = (0, 0, 0)
+    lods = L.lods(out, ratios=(0.4, 0.15), min_tris=200)
     L.export(out + lods, os.path.join(L.MODELS, "bounty_post.glb"), "bounty_post", fix=False)
     for j in out:
         print("VARIANT", j.name, L.tris(j), "tris")

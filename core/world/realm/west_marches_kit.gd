@@ -55,11 +55,39 @@ static func prop_mat(set_name: String) -> StandardMaterial3D:
 	var key := "prop_" + set_name
 	if _mats.has(key):
 		return _mats[key]
+	if set_name.begins_with("easy"):
+		return _baked_prop_mat(set_name, key)
 	var base := mat(set_name)
 	var m := base.duplicate() as StandardMaterial3D
 	m.uv1_scale = Vector3(3, 3, 3)
 	m.normal_scale = base.normal_scale * 0.35
 	_sky_fill(m, set_name, 0.07)
+	_mats[key] = m
+	return m
+
+
+## A baked prop set (tools/blender/easy/easy_bake.py, `<Part>__easy<family>`): the family's own albedo, tangent normal and
+## ORM (AO red, roughness green, metal blue) in art/textures/props_w2/easy<family>_*.png on the model's atlas UVs. The weather cover
+## reaches it as any StandardMaterial3D (core/weather/cover_materials.gd).
+static func _baked_prop_mat(set_name: String, key: String) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	var base := T + "props_w2/%s_" % set_name
+	m.albedo_texture = load(base + "albedo.png")
+	m.vertex_color_use_as_albedo = true
+	m.normal_enabled = true
+	m.normal_texture = load(base + "normal.png")
+	var orm: Texture2D = load(base + "orm.png")
+	m.ao_enabled = true
+	m.ao_texture = orm
+	m.ao_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
+	m.roughness_texture = orm
+	m.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_GREEN
+	m.roughness = 1.0
+	m.metallic_texture = orm
+	m.metallic_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_BLUE
+	m.metallic = 1.0
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	m.resource_name = set_name
 	_mats[key] = m
 	return m
 

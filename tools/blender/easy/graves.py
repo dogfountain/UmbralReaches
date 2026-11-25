@@ -22,7 +22,7 @@ import w2_lib as L
 import fires as F
 
 REVIEW = L.arg("--review", "")
-ST, TM, EA = "w2s_stone", "w2s_timber", "w2s_daub"
+ST, TM, EA = "w2s_stone", "w2s_timber", "w2s_earth"
 PROPS = F.PROPS
 
 
@@ -56,7 +56,8 @@ IR_ = "w2s_iron"
 
 
 def fieldstone(P, c, s, rng):
-    L.box(P, ST, c, (s * rng.uniform(1.0, 1.4), s * rng.uniform(0.9, 1.2), s * rng.uniform(0.7, 1.0)), L.rot(rng.random() * 3, rng.uniform(-0.2, 0.2), rng.uniform(-0.2, 0.2)), bevel=s * 0.28)
+    import easy_bake as B
+    B.rock(P, ST, c, (s * rng.uniform(1.0, 1.4), s * rng.uniform(0.9, 1.2), s * rng.uniform(0.7, 1.0)), rng.random() * 3, rng.uniform(-0.2, 0.2), seed=rng.random() * 9, flat=0.5)
 
 
 def cairn():
@@ -109,34 +110,29 @@ def pilgrim():
 
 
 def main():
+    import easy_bake as B
     L.reset()
     jobs = {"wayside_grave_cairn": cairn(), "wayside_grave_aldo": aldo(), "wayside_grave_pilgrim": pilgrim()}
-    built = []
+    models, offs, hulls = {}, {}, {}
     for i, (fn, (P, C)) in enumerate(jobs.items()):
-        objs = L.finish(P, "Part", smooth_keys=(EA,))
+        objs = L.finish(P, fn, smooth_keys=(EA,))
         for o in objs:
-            o.name = o.name.replace("__w2s_", "__")
-            o.data.name = o.name
             o.location.x = i * 3.0
-        F.tint(objs, "__daub", (0.5, 0.4, 0.28), 0.9, 0.5, i)
-        F.tint(objs, "__stone", (0.8, 0.8, 0.78), 0.3, 0.3, i)
-        F.tint(objs, "__timber", (0.45, 0.38, 0.32), 0.6, 0.3, i)
-        hull = None
+        F.tint(objs, "w2s_stone", (0.85, 0.85, 0.82), 0.3, 0.3, i)
+        F.tint(objs, "w2s_cloth", (0.35, 0.55, 0.22), 0.9, 0.3, i)
+        models[fn] = objs
+        offs[fn] = (i * 3.0, 0, 0)
         if C is not None:
-            hull = L.colonly(C, "Grave")
-            hull.name = hull.data.name = "Grave-convcolonly"
-            hull.hide_render = True
-        built.append((fn, objs, hull))
-    L.vertex_ao([o for _, g, _ in built for o in g], samples=20, dist=0.25)
-    for i, (fn, objs, hull) in enumerate(built):
-        for o in objs:
-            o.location.x = 0.0
-        L.export(objs + ([hull] if hull else []), os.path.join(PROPS, fn + ".glb"), fn, fix=False)
-        print("MODEL", fn, sum(L.tris(o) for o in objs), "tris")
-        for o in objs:
-            o.location.x = i * 3.0
+            h = L.colonly(C, "Grave")
+            h.name = h.data.name = "Grave-convcolonly"
+            h.hide_render = True
+            hulls[fn] = [h]
+    res = B.bake_atlas(models, "easygraves", size=2048, offsets=offs)
+    B.export_props(res, "easygraves", hulls)
     L.save_blend("graves")
     if REVIEW:
+        for k, o in enumerate(res.values()):
+            o.location.x = k * 3.0
         L.review("graves", REVIEW, [((3.0, -6.0, 3.6), (3.0, 0.0, 0.2), 38), ((0.0, -3.0, 1.6), (0.0, 0.3, 0.3), 45),
                                     ((3.0, -3.0, 1.6), (3.0, 0, 0.3), 45), ((6.0, -3.0, 1.6), (6.0, 0, 0.3), 45)],
                  size=(1280, 720), samples=40, warm=[((3.0, -1.0, 1.4), 10.0)], moon=1.4, ground=0.0)

@@ -68,22 +68,28 @@ def post_rail():
     return P
 
 
+def weave_course(P, pts_fn, n, y0, phase, rng, r=0.022, per_bay=5):
+    """One withy running the length of the fence: in front of a stake, behind the next (a cosine through the stakes)."""
+    pts = []
+    for k in range(n * per_bay + 1):
+        t = k / per_bay
+        pts.append(pts_fn(t, y0 + 0.012 * math.sin(t * 2.3 + phase), 0.09 * math.cos(math.pi * (t + phase))))
+    L.tube(P, TM, pts, [r * (0.85 + 0.3 * rng.random()) if i % 6 == 3 else r for i in range(len(pts))], sides=3, cap=True)
+
+
 def wattle():
     rng = random.Random(2)
     P = L.Parts()
     for i in range(7):
         x = -3.0 + i
-        post(P, (x, 0.0), 1.2, 0.07, rng, lean=0.03 * ((i * 5) % 3 - 1), cap="none")
-    for j in range(4):                                              # withies woven in and out, a course a bay
-        y0 = 0.28 + 0.27 * j
-        for i in range(6):
-            x = -3.0 + i
-            for s in (0, 1):
-                pts = [V(x + 1.0 * t, y0 + 0.02 * math.sin(t * 6.0 + j) + 0.04 * s, 0.05 * math.sin((t + 0.5 * ((i + j) % 2)) * math.pi * 2.0)) for t in [k / 8 for k in range(9)]]
-                L.tube(P, TM, pts, [0.028 - 0.003 * s] * 9, sides=5, cap=True)
+        post(P, (x, 0.0), 1.2, 0.075, rng, lean=0.03 * ((i * 5) % 3 - 1), cap="none")
+    for j in range(4):                                              # four courses, each a pair of withies out of step
+        y0 = 0.25 + 0.26 * j
+        for ph in (0.0, 1.0):
+            weave_course(P, lambda t, y, z: V(-3.0 + t, y + 0.035 * ph, z), 6, y0, ph + 0.5 * (j % 2), rng)
     for i in range(7):                                              # twine ties at the top course
-        lash(P, V(-3.0 + i, 1.05, 0.0), 0.04)
-    L.roughen(P, TM, 0.004, 14.0, seed=3)
+        lash(P, V(-3.0 + i, 1.1, 0.0), 0.04)
+    L.roughen(P, TM, 0.003, 14.0, seed=3)
     return P
 
 
@@ -134,51 +140,52 @@ def ring_pen(n, rx, rz, h, rails, rng, gap=None, stake_w=0.12, woven=False, roug
         pts.append((math.cos(a) * rx, math.sin(a) * rz))
     for i, p in enumerate(pts):
         post(P, p, h, stake_w, rng, lean=rng.uniform(-0.02, 0.02))
-    for i in range(n):
-        p, q = pts[i], pts[(i + 1) % n]
-        for y in rails:
-            if gap is not None and i == gap and y == rails[-1]:
-                a = V(p[0], y, p[1])                                 # this top rail has come down at one end
-                b = V((p[0] + q[0]) * 0.5, y * 0.2 + 0.05, (p[1] + q[1]) * 0.5)
-                rail(P, a, b, 0.05, rng)
-                continue
-            if woven:
-                for s in (0, 1):
-                    seg = [V(p[0] + (q[0] - p[0]) * t, y + 0.03 * s, p[1] + (q[1] - p[1]) * t + 0.03 * math.sin((t + 0.5 * ((i + s) % 2)) * math.tau)) for t in [k / 6 for k in range(7)]]
-                    L.tube(P, TM, seg, [0.022] * 7, sides=5, cap=True)
-            else:
+    if woven:                                                       # withies woven in and out of the stakes, all the way round
+        per = 4
+        for j, y in enumerate(rails + (rails[-1] + 0.12, rails[0] - 0.1)):
+            for ph in (0.0, 1.0):
+                seg = []
+                for k in range(n * per + 1):
+                    t = k / per
+                    a = math.tau * t / n
+                    off = 0.05 * math.cos(math.pi * (t + ph + 0.5 * (j % 2)))
+                    seg.append(V((rx + off) * math.cos(a), y + 0.03 * ph + 0.01 * math.sin(t * 2), (rz + off) * math.sin(a)))
+                L.tube(P, TM, seg, [0.02] * len(seg), sides=3, cap=True)
+    else:
+        for i in range(n):
+            p, q = pts[i], pts[(i + 1) % n]
+            for y in rails:
+                if gap is not None and i == gap and y == rails[-1]:
+                    rail(P, V(p[0], y, p[1]), V((p[0] + q[0]) * 0.5, y * 0.2 + 0.05, (p[1] + q[1]) * 0.5), 0.05, rng)
+                    continue
                 rail(P, V(p[0], y, p[1]), V(q[0], y, q[1]), 0.05, rng)
     L.roughen(P, TM, rough, 12.0, seed=len(pts))
     return P
 
 
 def main():
+    import easy_bake as B
     L.reset()
     rng = random.Random(11)
     jobs = {"yard_fence_post_rail": post_rail(), "yard_fence_wattle": wattle(), "yard_fence_picket": picket(),
             "yard_pen": ring_pen(12, 2.0, 1.7, 1.1, (0.45, 0.85), rng, gap=5),
             "yard_hurdles": ring_pen(10, 1.8, 1.5, 0.7, (0.3, 0.5), rng, stake_w=0.07, woven=True)}
-    built = []
+    models, offs = {}, {}
     for i, (fn, P) in enumerate(jobs.items()):
-        objs = L.finish(P, "Part")
-        for o in objs:
-            o.name = o.name.replace("__w2s_", "__")
-            o.data.name = o.name
-            o.location.y = -i * 5.0
-        F.tint(objs, "__daub", (0.86, 0.83, 0.74), 0.85, 0.3, i)
-        F.tint(objs, "__timber", (0.8, 0.72, 0.62), 0.5, 0.3, i)
-        built.append((fn, objs))
-    L.vertex_ao([o for _, g in built for o in g], samples=20, dist=0.25)
-    for i, (fn, objs) in enumerate(built):
-        for o in objs:
-            o.location.y = 0.0
-        L.export(objs, os.path.join(PROPS, fn + ".glb"), fn, fix=False)
-        print("MODEL", fn, sum(L.tris(o) for o in objs), "tris")
+        objs = L.finish(P, fn)
         for o in objs:
             o.location.y = -i * 5.0
+        F.tint(objs, "w2s_daub", (0.86, 0.83, 0.74), 0.85, 0.3, i)
+        F.tint(objs, "w2s_timber", (0.9, 0.82, 0.72), 0.4, 0.3, i)
+        models[fn] = objs
+        offs[fn] = (0, -i * 5.0, 0)
+    res = B.bake_atlas(models, "easyfences", size=2048, offsets=offs)
+    B.export_props(res, "easyfences")
     L.save_blend("fences")
     if REVIEW:
-        L.review("fences", REVIEW, [((0.0, 3.2, 1.7), (0.0, -2.0, 0.6), 30), ((0.0, 1.2, 1.2), (0.0, -5.0, 0.6), 45),
+        for n, o in res.items():
+            o.location.y = -[*jobs].index(n.split("|")[0]) * 5.0
+        L.review("fences", REVIEW, [((0.0, 3.2, 1.7), (0.0, -2.0, 0.6), 30), ((0.0, -3.4, 1.2), (0.0, -5.0, 0.6), 45),
                                     ((3.0, -9.0, 1.8), (0.0, -15.0, 0.5), 40), ((-4.0, -17.0, 3.0), (0.0, -20.0, 0.4), 40)],
                  size=(1280, 720), samples=40, warm=[((0.0, 2.0, 1.4), 12.0)], moon=2.5, ground=0.0)
 
