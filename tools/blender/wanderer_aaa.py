@@ -1508,6 +1508,13 @@ def stage_export():
     K.export(OUTGLB, parts)
 
 
+def stage_clothfix():
+    """the robe made to hold up in motion: the back fuller, the front split closed over the thighs, the legs' weights off the
+    coat, smoothed weights, the mantle's collar under the hood's rim (tools/blender/aaa/wanderer_clothfix.py); then export"""
+    from aaa import wanderer_clothfix as CF
+    CF.run()
+
+
 def stage_recolor():
     """re-tint the soft goods of a finished blend (CLOTH_TINT, TUNIC_TINT) without touching geometry or UVs; then bake cloth again"""
     for part in ("Coat", "SleeveL", "SleeveR", "BellL", "BellR", "Mantle", "Hood", "Tail"):

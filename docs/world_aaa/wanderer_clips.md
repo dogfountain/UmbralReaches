@@ -429,3 +429,70 @@ Foot slip and accelerations (headless, 60/120/144 Hz, the whole review; round 4 
 layers off as on); start_back 0.45/0.73/1.01 -> 0.00, start_left 0.20/0.28/0.52 -> 0.00, pivot 0.05/0.16/0.21 -> 0.00.
 The peak accelerations move by +-30% from run to run on this machine with or without the layers (a peak over ~6000 frames
 is set by the worst frame time); see the scratchpad tables of the final review folder for the per-segment pairs.
+
+## Round 6 (25 Nov): the robe in Blender (Luke: "the back leg comes out of the robe", "the robe must not stretch")
+
+The garment itself, not only the runtime: `tools/blender/aaa/wanderer_clothfix.py`, a stage of `tools/blender/wanderer_aaa.py`
+(`--stage clothfix,export`, on art/blender/aaa_wanderer.blend's game meshes; each step marks the mesh it changed, so a
+second run skips it), then the glb exported again (the LODs rebuilt from the fixed meshes).
+- **The back fuller.** The coat's back hem goes out 18 cm behind below the waist (the sides 3 cm): a trailing leg stays inside
+  its volume through most of a push-off instead of a panel swinging out over it (a swung panel stretched the skin).
+- **The front split closed over the thighs**: the two edges brought to meet (the left 1.2 cm over the right) from the belt to
+  the knee, the split let open again toward the hem; RobeCover now lets the front panels follow a striding knee 35% of the
+  way and couples them (they move as one piece).
+- **Weights.** The legs' share moved off every coat vertex (was done at runtime; RobeCover.unweight_legs stays as a no-op
+  safety), then the weights of the coat, mantle, hood and tail smoothed over the mesh (14, 11, 10 and 3 passes in two
+  rounds, at most four bones a vertex, normalised).
+- **One hood over a mantle.** The mantle's collar drawn in and down under the hood's rim, the hood's lowest band and its
+  back let down over the mantle. (A second pull of the mantle's back opened a gap at the neck under the hood and was
+  dropped.)
+- Runtime: RobeCover spreads a panel's swing down its chain (0.55 / 0.35 / 0.25 at its joints: the back of a run folds
+  instead of holding a plane), couples bones 30% to their neighbours, keeps 6 cm over the legs (1 cm at the back, where
+  the flared hem hangs outside its chains); the robe's springs are softer (stiffness 0.85 -> 0.6); the cloth's wind push is
+  capped at 1.5; snow settles in about 5 s of heavy snowfall.
+
+Stretch, share of edges past 5% / 99.9th percentile (%), against the cloth as he stands; round 4 > this round:
+```
+  segment        shoulders                  hips                       thighs                     knees                      hem                       
+  start_walk      5.0/ 61 >  4.9/ 37        20.6/ 81 >  8.4/ 58        25.6/250 > 13.3/ 58        25.9/250 > 16.9/110        12.0/ 98 > 15.1/104        
+  walk_run        8.2/128 >  6.3/ 60        27.9/104 > 13.2/ 78        35.9/250 > 19.4/ 87        35.8/250 > 24.0/158        16.2/135 > 22.1/171        
+  run_sprint     10.0/191 >  8.8/ 85        31.5/128 > 17.7/ 92        37.7/250 > 23.9/102        39.7/250 > 27.5/166        18.7/156 > 23.5/162        
+  stop_run        4.3/ 77 >  3.2/ 47        12.2/ 76 >  5.8/ 41        17.7/193 >  8.8/ 62        17.7/250 > 11.4/106         7.9/ 92 > 10.5/129        
+  pivot           8.6/125 >  8.1/ 66        29.1/107 > 13.8/ 91        36.6/250 > 17.6/ 78        36.7/250 > 21.7/154        17.3/144 > 22.1/172        
+  jump_stand      7.6/116 >  6.0/ 61        28.1/ 97 > 11.4/ 63        39.5/250 > 15.6/ 66        39.4/250 > 22.6/131        16.8/129 > 20.6/164        
+  cast_strike_c   9.4/176 >  7.0/ 89        28.1/116 > 13.8/111        35.2/250 > 13.8/ 73        35.9/250 > 20.4/154        16.6/141 > 23.6/174        
+  roll           12.4/250 > 12.1/152        35.3/250 > 21.4/202        41.8/250 > 31.2/250        44.9/250 > 33.1/250        28.4/250 > 27.8/250        
+  idle_long       4.0/250 >  5.5/ 58         0.8/ 13 >  3.9/ 38         1.1/ 16 >  7.8/ 44         1.7/ 23 >  6.8/ 83         0.6/ 13 >  5.9/ 42        
+  walk_start      4.8/ 85 >  4.3/ 36        17.6/ 71 >  8.3/ 53        23.0/224 > 11.2/ 56        22.4/250 > 15.3/111         9.4/ 95 > 16.5/125        
+  walk            5.3/ 62 >  6.3/ 46        22.1/ 84 >  9.7/ 64        27.9/250 > 12.4/ 62        27.8/250 > 17.3/120        13.0/102 > 18.1/137        
+  walk_turn       5.1/ 61 >  6.9/ 41        21.3/ 82 >  9.3/ 61        26.9/250 > 13.8/ 57        27.6/250 > 18.3/120        13.2/106 > 18.2/139        
+  walk_stop       3.4/ 82 >  3.2/ 16         1.6/ 17 >  0.9/ 12         2.0/ 35 >  6.8/ 34         3.4/ 59 >  7.1/ 58         1.1/ 23 >  3.8/ 32        
+  walk_gale       4.9/ 59 >  6.1/ 40        20.1/ 77 > 15.0/ 69        26.4/244 > 36.4/150        25.8/250 > 34.8/224        11.7/ 99 > 22.7/171        
+  walk_rain       5.2/ 62 >  8.3/ 41        21.6/ 75 > 10.8/ 62        28.6/244 > 12.2/ 60        27.8/250 > 16.7/119        12.9/105 > 17.0/122        
+```
+Against the garment's own cut (its bind lengths; only what grows past it counts, a fold is not a stretch):
+```
+  segment        shoulders                  hips                       thighs                     knees                      hem                       
+  settle          5.6/ 36                    3.9/ 29                    1.0/ 16                    2.3/ 19                    1.1/ 21                   
+  start_walk      8.0/ 42                    8.9/ 56                    4.5/ 31                    6.6/ 35                    3.4/ 30                   
+  walk_run        5.9/ 42                   12.1/ 76                    7.5/ 46                   10.4/ 53                    7.0/ 46                   
+  run_sprint      7.3/ 60                   15.9/ 97                   10.4/ 63                   11.4/ 54                    7.5/ 42                   
+  stop_run        6.7/ 52                    7.8/ 42                    5.2/ 52                    6.7/ 44                    3.3/ 36                   
+  pivot           7.8/ 48                   12.6/ 84                    6.7/ 48                    9.1/ 51                    6.2/ 49                   
+  jump_stand      4.9/ 44                   10.6/ 62                    4.8/ 30                    9.9/ 47                    6.1/ 43                   
+  cast_strike_c   7.4/ 67                   13.1/104                    4.7/ 35                    9.2/ 52                    7.3/ 47                   
+  roll           11.1/117                   21.5/188                   29.2/250                   27.1/250                   17.6/201                   
+  idle_long       9.1/ 62                    5.9/ 45                    4.5/ 37                    5.3/ 58                    1.5/ 23                   
+  walk_start      7.8/ 46                    8.5/ 52                    5.1/ 34                    6.5/ 47                    3.5/ 26                   
+  walk            8.5/ 52                    9.5/ 59                    5.6/ 36                    7.2/ 44                    3.9/ 26                   
+  walk_turn       9.5/ 53                    9.5/ 57                    7.0/ 35                    8.6/ 39                    3.7/ 32                   
+  walk_stop       9.3/ 48                    4.6/ 27                    5.2/ 31                    6.4/ 46                    1.7/ 24                   
+  walk_gale       7.4/ 35                   14.1/ 64                   24.2/ 99                   20.0/ 87                    9.5/ 61                   
+  walk_rain      11.9/ 57                   10.8/ 63                    4.1/ 32                    6.2/ 39                    3.7/ 32                   
+```
+Where it stands: in the walk the thighs, knees and hem stay within 26-44% at the 99.9th percentile of the cut (36/44/26),
+the waist and shoulders within 52-59%: those edges are the torso's own twist and the head's turn on linear skinning (the
+pairs are Spine, Head, Shoulder and UpperChest with themselves), which smoothing does not take away; a roll and a gale
+stay worst. The 30% target is not met everywhere. The trailing boot still shows under the back hem at the peak of a
+push-off and in the sprint's heel kick (the shin is covered); a striding knee still shows through the closed front in the
+run.

@@ -9,11 +9,15 @@ extends SkeletonModifier3D
 ## Built by ClothSprings.attach when the skeleton has robe chains and legs. No allocations after setup.
 ## No class_name (project rule): const RobeCover := preload("res://core/anim/robe_cover.gd")
 
+const FRONT := 0.35                     ## the front panels follow a striding or lifted knee this far (the coat is closed there now)
+const BACK_ROOM := 0.07                 ## m: how far the back hem hangs out beyond its chains (wanderer_clothfix.py flared it)
 const CLEAR := 0.06                     ## m: the leg's own girth plus the robe's lining
 const SPAN := 0.2                       ## m to either side of a panel where a leg still counts as under it
 const MAX_SWING := 1.25                 ## rad (a running heel kick goes far back)
-const COUPLE := 0.4                     ## how far each robe bone is drawn toward its two neighbours' turn (the cloth between two
+const COUPLE := 0.3                     ## how far each robe bone is drawn toward its two neighbours' turn (the cloth between two
                                         ## chains is one piece: chains swinging apart stretched the skin between them)
+const FOLD := [0.55, 0.35, 0.25]         ## the share of a panel's swing at each joint down its chain (more than 1 in all: a lower
+                                        ## joint turns a shorter length)
 const BEND := 0.35                      ## rad: the sharpest fold allowed at a joint down a robe chain
 const SPREAD := 0.6                     ## a panel swung out over a leg takes its neighbours along this far
 
@@ -184,6 +188,7 @@ func setup(sk: Skeleton3D) -> bool:
 		if (a.z + b2.z) * 0.5 > front and _root.size() > 2:
 			front = (a.z + b2.z) * 0.5
 			_split = c
+	_split = -1       # the cloth pass closed the coat's front over the thighs: the two front chains move as one piece too
 	return not _root.is_empty()
 
 
@@ -215,6 +220,9 @@ func _process_modification() -> void:
 		var tg := Vector3(-rad.z, 0.0, rad.x)
 		var cur := atan2(d.dot(rad), -d.y)                        # the panel's tilt outward as the springs left it
 		var need := -1.0
+		# the coat's back hangs out past its chains (the cloth pass flared it, BACK_FLARE in wanderer_clothfix.py): the chain need
+		# not reach as far there
+		var clear := CLEAR - BACK_ROOM * smoothstep(0.3, 0.8, -rad.z)
 		for p: Vector3 in pts:
 			var v := p - r0
 			var below := -v.y
@@ -223,10 +231,10 @@ func _process_modification() -> void:
 			var w := 1.0 - smoothstep(SPAN * 0.35, SPAN, absf(v.dot(tg)))
 			if w <= 0.001:
 				continue
-			need = maxf(need, (atan2(v.dot(rad) + CLEAR, below) - cur) * w)
+			need = maxf(need, (atan2(v.dot(rad) + clear, below) - cur) * w)
 		# the front panels do not open over a striding knee: the coat's front split is meant to show the leg (the
 		# model faces +z in its own space); the back and the sides cover fully
-		var front := 1.0 - smoothstep(0.2, 0.75, rad.z)
+		var front := lerpf(1.0, FRONT, smoothstep(0.2, 0.75, rad.z))
 		_tgt[k] = minf(0.5 * (need + sqrt(need * need + 0.0016)) * front, MAX_SWING)
 	var n := _root.size()
 	for k in n:
@@ -248,8 +256,14 @@ func _process_modification() -> void:
 		rad = rad.normalized()
 		if _sw[k] < 0.002:
 			continue
+		# the swing goes down the chain (a share at each joint, root first): the panel folds out over the leg like heavy cloth,
+		# not turned as one board from the hips
 		var ax := Vector3.DOWN.cross(rad).normalized()
-		var q := Quaternion(ax, _sw[k]) * g0.basis.get_rotation_quaternion()
-		var par := sk.get_bone_parent(_root[k])
-		var pq := sk.get_bone_global_pose(par).basis.get_rotation_quaternion() if par >= 0 else Quaternion.IDENTITY
-		sk.set_bone_pose_rotation(_root[k], (pq.inverse() * q).normalized())
+		var bones: PackedInt32Array = _seg[k]
+		for s in bones.size():
+			var f: float = FOLD[mini(s, FOLD.size() - 1)]
+			var gq := sk.get_bone_global_pose(bones[s]).basis.get_rotation_quaternion()
+			var q := Quaternion(ax, _sw[k] * f) * gq
+			var par := sk.get_bone_parent(bones[s])
+			var pq := sk.get_bone_global_pose(par).basis.get_rotation_quaternion() if par >= 0 else Quaternion.IDENTITY
+			sk.set_bone_pose_rotation(bones[s], (pq.inverse() * q).normalized())

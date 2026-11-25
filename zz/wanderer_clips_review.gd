@@ -49,6 +49,7 @@ var _stretch := 0                 ## --stretch=n: every n-th drawn frame, the cl
 var _st_mesh: Array = []          ## [name, rest vertices, bones (4/vertex, skeleton indices), weights, bind poses per skin bind, edges]
 var _st_seg := {}                 ## region -> [max stretch, max squeeze, samples of stretch]
 var _st_k := 0
+var _st_bind := false                ## --stretch-ref=bind: against the garment's own cut (its bind lengths): only what grows past it
 var _st_worst := [1.0, ""]
 var _st_pairs := {}                  ## edges stretched past 10%, counted by their two vertices' main bones           ## the worst edge of the segment: ratio, and where
 var _cam_yaw := NAN               ## the lens' heading, eased (a lens turned with every tick of his facing would swing)
@@ -118,6 +119,8 @@ func _ready() -> void:
 			_look_y = float(a.substr(9))
 		elif a.begins_with("--stretch="):
 			_stretch = int(a.substr(10))
+		elif a == "--stretch-ref=bind":
+			_st_bind = true
 		elif a == "--no-cover":
 			pass                                       # (handled after the rig is built)
 		elif a == "--night":
@@ -300,10 +303,10 @@ func _build_segments() -> void:
 		var back := Basis(Vector3.UP, _yaw) * Vector3.BACK          # a head wind: it blows from where he walks to
 		rig.wclips.wx_force = {"dir": Vector2(back.x, back.z), "strength": 1.0, "gale": 1.0, "turbulence": 0.6, "w": {"gale": 1.0}}
 		_go(1.7, rad_to_deg(_yaw)))
-	_seg("walk_blizzard", 2.4, func() -> void:
+	_seg("walk_blizzard", 6.0, func() -> void:
 		var back := Basis(Vector3.UP, _yaw) * Vector3.BACK
 		rig.wclips.wx_force = {"dir": Vector2(back.x, back.z), "strength": 0.8, "gale": 0.3, "turbulence": 0.5, "w": {"blizzard": 1.0},
-			"snowfall": 1.0, "snow_set": 0.85})
+			"snowfall": 1.0})                                          # (snow settles by itself: ~5 s)
 	_seg("walk_rain", 2.4, func() -> void:
 		var back := Basis(Vector3.UP, _yaw) * Vector3.BACK
 		rig.wclips.wx_force = {"dir": Vector2(back.x, back.z), "strength": 0.6, "gale": 0.0, "turbulence": 0.4,
@@ -654,7 +657,7 @@ func _stretch_sample(g: Array[Transform3D] = []) -> void:
 		var reg: PackedByteArray = m[9]
 		# the reference is the cloth as he stands (the last frame of "settle", the idle): the bind pose is an A-pose, and the
 		# arms down already fold the armpits and the collar against it; what a move does is measured against standing
-		if _si >= 0 and _si < _segs.size() and _segs[_si][0] == "settle":
+		if _si >= 0 and _si < _segs.size() and _segs[_si][0] == "settle" and not _st_bind:
 			var ref: PackedFloat32Array = m[11]
 			for e in rest.size():
 				ref[e] = out[edges[e * 2]].distance_to(out[edges[e * 2 + 1]])
