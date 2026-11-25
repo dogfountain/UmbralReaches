@@ -2,6 +2,18 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://d2c23rjy33xc1"
+path.s3tc="res://.godot/imported/speaking_crown_body_orm.jpg-fb1701e3a0abc369f55f0bdabab5b88f.s3tc.ctex"
+path.etc2="res://.godot/imported/speaking_crown_body_orm.jpg-fb1701e3a0abc369f55f0bdabab5b88f.etc2.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://art/models/bosses/speaking_crown/speaking_crown_body_orm.jpg"
+dest_files=["res://.godot/imported/speaking_crown_body_orm.jpg-fb1701e3a0abc369f55f0bdabab5b88f.s3tc.ctex", "res://.godot/imported/speaking_crown_body_orm.jpg-fb1701e3a0abc369f55f0bdabab5b88f.etc2.ctex"]
 
 [params]
 

@@ -31,7 +31,7 @@ def acc(i):
 
 def mesh(name):
     for m in js["meshes"]:
-        if m["name"] == name:
+        if m["name"] == name or m["name"].startswith(name + "."):
             out = {k: [] for k in ("P", "N", "J", "W", "I")}
             base = 0
             for pr in m["primitives"]:
