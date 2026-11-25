@@ -51,6 +51,11 @@ const PROPS := {
 const FADE_BAND := 6.0                 ## realm_foliage.gdshader thins over fade_end .. fade_end + 6
 const PLANT_REACH := 17.0              ## a 24 m chunk's half diagonal: a per-plant fade's chunk is culled this much after its band
 const TREE_REACH := 23.0               ## a 32 m tree chunk's half diagonal: a Blender tree LOD's chunk is drawn this far past its band
+## Far layers drawn in larger cells (144 fps order, 26 Nov: the far grass, the impostors and the far cards were 60-175 draws a view
+## in 24/32 m chunks): chunks per side of one merged node, by tag. Only Blender kinds, whose fade is in the shader per plant; the
+## node's engine range grows by the cell's own half diagonal (the "reach" meta), so a plant is never culled before its shader fades it.
+const MERGE_CELLS := {"cf": 2, "fc": 2, "fs": 2, "im": 4}
+const MERGE_BLOCKS := 20               ## a merged buffer lists each part's plants in this many slices in turn, so a thinned count (detail) thins every part alike
 const LOD_BAND := 8.0                  ## metres a Blender tree's LOD hands over to the next across (its shader's dither)
 
 ## Undergrowth share kept and range scale per detail level (0 low, 1 medium, 2 high). Medium is the
@@ -194,6 +199,7 @@ static func emit(host: Node3D, items: Dictionary, stones: Dictionary, canopy: Di
 			if fd.cards != null:
 				meshes.append([fd.cards, "fc", fade_end, 0.0])
 		var per: Dictionary = items[id]
+		var far := {}                   # merged far layers of this kind: "tag|cell" -> {m, sk, f, parts: [[chunk position, buffer]]}
 		for key: Vector3i in per:
 			# (packed arrays are shared on assignment: the editors rewrite this copy in place -- the
 			# clearings, the withering -- and the placement's own buffers stay as placed)
@@ -201,6 +207,14 @@ static func emit(host: Node3D, items: Dictionary, stones: Dictionary, canopy: Di
 			var ch := _chunk(host, chunks, key, csize, ground)
 			var n := buf.size() / 16
 			for m: Array in meshes:
+				if authored and MERGE_CELLS.has(m[1]):
+					var f: int = MERGE_CELLS[m[1]]
+					var sk := Vector3i(floori(float(key.x) / f), floori(float(key.y) / f), key.z)
+					var ak: String = "%s|%d|%d|%d" % [m[1], sk.x, sk.y, sk.z]
+					if not far.has(ak):
+						far[ak] = {"m": m, "sk": sk, "f": f, "parts": []}
+					(far[ak].parts as Array).append([ch.position, buf])
+					continue
 				counts.x += 1
 				_batch(ch, buf, n, "Flora_%s_%s" % [id, m[1]], m[0], m[1], m[2], m[3], [sp, m[1], tall, m[3], n], st, swap, hide_args, authored)
 			# a tree's wood where the wanderer walks (roots, the trunk's flare, low limbs: TreeBody), every tree species,
@@ -237,6 +251,8 @@ static func emit(host: Node3D, items: Dictionary, stones: Dictionary, canopy: Di
 						cs.position = org + Vector3(0, hh * 0.5, 0)
 					body.add_child(cs)
 					counts.y += 1
+		for ak: String in far:
+			counts.x += _emit_far(host, far[ak], id, sp, tall, csize, st, swap, hide_args, ground)
 	for key: String in stones:
 		var mesh: Mesh = prop_mesh.call(key)
 		var kind := key.split("|")[0]
@@ -276,6 +292,40 @@ static func emit(host: Node3D, items: Dictionary, stones: Dictionary, canopy: Di
 	return counts
 
 
+## One merged far-layer node: the parts' plants (each written relative to its own chunk) rewritten relative to the cell's centre.
+static func _emit_far(host: Node3D, a: Dictionary, id: String, sp: String, tall: bool, csize: float, st: Array, swap: bool, hide_args: Array, ground: Callable) -> int:
+	var m: Array = a.m
+	var sk: Vector3i = a.sk
+	var f: int = a.f
+	var cx := (sk.x * f + f * 0.5) * csize
+	var cz := (sk.y * f + f * 0.5) * csize
+	var node := Node3D.new()
+	node.name = "Far_%s_%s_%d_%d" % [id, m[1], sk.x, sk.y]
+	node.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	node.position = Vector3(cx, ground.call(cx, cz), cz)
+	host.add_child(node)
+	var moved: Array = []               # each part's buffer with its origins moved to the node
+	for p: Array in a.parts:
+		var d: Vector3 = (p[0] as Vector3) - node.position
+		var b: PackedFloat32Array = (p[1] as PackedFloat32Array).duplicate()
+		for i in range(0, b.size(), 16):
+			b[i + 3] += d.x
+			b[i + 7] += d.y
+			b[i + 11] += d.z
+		moved.append(b)
+	var buf := PackedFloat32Array()
+	if moved.size() == 1:
+		buf = moved[0]
+	else:
+		for blk in MERGE_BLOCKS:
+			for b: PackedFloat32Array in moved:
+				var pn := b.size() / 16
+				buf.append_array(b.slice((pn * blk / MERGE_BLOCKS) * 16, (pn * (blk + 1) / MERGE_BLOCKS) * 16))
+	var n := buf.size() / 16
+	_batch(node, buf, n, "Flora_%s_%s" % [id, m[1]], m[0], m[1], m[2], m[3], [sp, m[1], tall, m[3], n], st, swap, hide_args, true, csize * f * 0.7071)
+	return 1
+
+
 static func _body(ch: Node3D, bodies: Dictionary, key: Vector3i) -> StaticBody3D:
 	var body: StaticBody3D = bodies.get(key)
 	if body == null:
@@ -291,7 +341,7 @@ static func _body(ch: Node3D, bodies: Dictionary, key: Vector3i) -> StaticBody3D
 
 ## One MultiMeshInstance3D for a kind's part in a chunk: `buf` is written whole (Metal reads
 ## incremental writes back stale), kept as meta cpu_buffer for the editors (clearings, withering).
-static func _batch(ch: Node3D, buf: PackedFloat32Array, n: int, nm: String, mesh: Mesh, tag: String, rb: float, re: float, info: Array, st: Array, swap: bool, hide_args: Array, authored := false) -> MultiMeshInstance3D:
+static func _batch(ch: Node3D, buf: PackedFloat32Array, n: int, nm: String, mesh: Mesh, tag: String, rb: float, re: float, info: Array, st: Array, swap: bool, hide_args: Array, authored := false, reach := 0.0) -> MultiMeshInstance3D:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = true
@@ -312,6 +362,8 @@ static func _batch(ch: Node3D, buf: PackedFloat32Array, n: int, nm: String, mesh
 		mmi.set_meta(&"authored", true)      # a Blender kind: its LOD chain is its own (flora_fight.gd leaves its middle LODs' ranges)
 	var sp: String = info[0]
 	var tall: bool = info[2]
+	if reach > 0.0:
+		mmi.set_meta(&"reach", reach)       # a merged far cell: its half diagonal, in place of the chunk's (TREE_REACH, PLANT_REACH)
 	if tag == "stone":
 		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mmi.extra_cull_margin = 1.0
@@ -348,9 +400,9 @@ static func _batch(ch: Node3D, buf: PackedFloat32Array, n: int, nm: String, mesh
 		var band := Vector4(maxf(b - LOD_BAND, 0.0), b, e - (LOD_BAND if re > 0.0 else 20.0), e)
 		mmi.material_override = FloraAssets.ranged_lod(mesh.surface_get_material(0), band)
 		mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
-		mmi.visibility_range_begin = maxf(0.0, band.x - TREE_REACH)
+		mmi.visibility_range_begin = maxf(0.0, band.x - (reach if reach > 0.0 else TREE_REACH))
 		mmi.visibility_range_begin_margin = 0.0
-		mmi.visibility_range_end = band.w + TREE_REACH
+		mmi.visibility_range_end = band.w + (reach if reach > 0.0 else TREE_REACH)
 		mmi.visibility_range_end_margin = 0.0
 		mmi.set_meta(&"fade_end", true)
 	elif swap:
@@ -405,13 +457,13 @@ static func _set_range(mmi: Object, tag: String, re: float) -> void:
 		# dense rectangular patches with hard borders"). The chunk is culled once its farthest corner's plants are gone: PLANT_REACH
 		# (the chunk's half diagonal) past the band. Stems and cards of a bush go together.
 		mmi.set_meta(&"fade_end", true)              # (the fade guard leaves it: the range is the shader's)
-		mmi.visibility_range_end = re + FADE_BAND + PLANT_REACH
+		mmi.visibility_range_end = re + FADE_BAND + float(mmi.get_meta(&"reach", PLANT_REACH))
 		mmi.visibility_range_end_margin = 0.0
 		mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
 		if tag == "cn":
 			var base := float(mmi.get_meta(&"plant_fade"))
 			var sw := minf(FloraAssets.GRASS_SWAP, base * 0.6) * re / maxf(base, 0.01)       # (scaled with the range, as the shader's)
-			mmi.visibility_range_end = minf(mmi.visibility_range_end, sw + 4.0 + PLANT_REACH)
+			mmi.visibility_range_end = minf(mmi.visibility_range_end, sw + 4.0 + float(mmi.get_meta(&"reach", PLANT_REACH)))
 		return                    # (the far clumps "cf" draw from the feet out, collapsed near: a begin would mark the chunk a stand-in)
 	if tag == "c":
 		mmi.set_instance_shader_parameter(&"fade_end", re)
