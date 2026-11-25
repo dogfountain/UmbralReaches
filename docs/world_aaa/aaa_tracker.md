@@ -26,8 +26,8 @@ merged (on master, not yet judged in game), running (an agent owns it), sent bac
 | Water vibrant and AAA | water (merged) + lead | merged; night caustics toned down by the lead; lighting agent re-judges |
 | Streaming, LOD, no pop-in | streaming (merged) | merged; perf pass after waves |
 | Living settlements, interiors, exploration | merged | merged; exploration sites off until rebuilt in Blender |
-| Wanderer: AAA model, clothes that work and react | wanderer agent | sent back twice (now: realistic proportions, dark palette, staff at rest, face in shadow, cloth colliders sized to the body) |
-| Player and horse animation, Destiny 2 tier, butter smooth | wanderer clips agent; horse clips | sent back (wanderer: 102 clips, steady states good; transitions slide/pop, 144 Hz unverified, sheets unseen); horse queued |
+| Wanderer: AAA model, clothes that work and react | wanderer agent | near pass (proportions, palette, face, fabric, soft cloth colliders, LODs, glow drivers pass); last polish: hood saturation under lantern, atlas repack, turntable; merges with the clips |
+| Player and horse animation, Destiny 2 tier, butter smooth | wanderer clips agent (round 4: clips baked onto his own skeleton); horse clips | running (139 clips; gait blends, casts, jumps, death clean; transitions on the refit model still slide 2-11 m/s: the library and his skeleton differ in rest frames, so the clips are being baked onto his rig); horse queued |
 | AAA enemies (10 kinds) | two model agents | sent back (5: metal, skin, bulwark, husk, ossuant); 5 running |
 | Bosses | bosses agent | running |
 | The four creatures (crawler, leaper, burrower, mite) | creatures wave | queued |
