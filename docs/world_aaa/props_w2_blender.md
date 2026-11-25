@@ -127,5 +127,9 @@ In the game (zz/props_w2_shots.tscn through tools/run_capture.sh, the real camer
 - The Salt Ship's hull showed white sliver triangles (Godot's import-time LODs collapsing the separate plank boxes into long
   slivers): the wave-2 glbs now import with `meshes/generate_lods=false` (they carry their own LODs); the salt crust blend was
   softened at the same time.
+- With the photoscanned sets the next captures showed the ship's hull and the inn's plaster as pale glazed sheets: the scans'
+  roughness is a studio's, glossy under the night sky (and the wet gloss went to 0.14). Each set now has a roughness floor
+  (`rough_min` in `w2_models.gd` SETS: timber 0.7, daub 0.78, stone 0.62, slate 0.5, iron 0.38; bakes 0.45) and a wet surface
+  never drops under 0.3 (0.5 on walls).
 - Not ours, seen in passing: by Weirford Bridge's west end a large flat orange "glow" quad (the code's MillGlow pane on the
   mill, OssKit `glow`) hangs at head height; the mill is the r37 model and its code pane was not part of this wave.

@@ -48,6 +48,17 @@ func _ready() -> void:
 			bad += 1
 		elif "--parse" in args:
 			print("W2SHOTS w2s_%s albedo %s %dx%d" % [set_name, tex.resource_path.get_file(), tex.get_width(), tex.get_height()])
+	if "--dress" in args:                     # every surface of every model: is it dressed with a wave-2 shader?
+		var W2 := load("res://core/world/props_w2/w2_models.gd") as GDScript
+		for f: String in MODELS:
+			for part: Dictionary in W2.call("parts", f, true):
+				var mesh := part.mesh as Mesh
+				for s in mesh.get_surface_count():
+					var mm := mesh.surface_get_material(s)
+					var ok := mm is ShaderMaterial
+					if not ok:
+						bad += 1
+					print("W2DRESS %s %s s%d %s %s" % [f, part.name, s, mm.resource_name if mm else "<none>", "ok" if ok else "NOT DRESSED (%s)" % (mm.get_class() if mm else "null")])
 	if "--parse" in args:
 		print("W2SHOTS parse %s" % ("ok" if bad == 0 else "FAILED (%d)" % bad))
 		get_tree().quit(0 if bad == 0 else 1)
