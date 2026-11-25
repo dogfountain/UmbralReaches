@@ -506,6 +506,10 @@ static func _flatten(code: String, defs: Dictionary, seen: Dictionary, out: Pack
 	var active := true
 	for raw: String in code.split("\n"):
 		var ci := raw.find("//")
+		var q1 := raw.find("\"")
+		if ci > q1 and q1 >= 0:                            # a "//" inside a quoted path ("res://...") is not a comment
+			var q2 := raw.find("\"", q1 + 1)
+			ci = raw.find("//", q2 + 1) if q2 >= 0 else -1
 		var t := (raw.substr(0, ci) if ci >= 0 else raw).replace("\t", " ").strip_edges()
 		if t.begins_with("#"):
 			var parts := t.split(" ", false)

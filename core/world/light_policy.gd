@@ -16,7 +16,9 @@ const FIRE_CASTERS := 0xFFFFF & ~NO_FIRE_LAYER
 ## wanderer's proxy plus the 142k-triangle ground tile (25 Nov fps pass).
 const MOON_PROXY_LAYER := 1 << 16
 const LANTERN_PROXY_LAYER := 1 << 18
-const LANTERN_CASTERS := FIRE_CASTERS & ~MOON_PROXY_LAYER
+## 25 Nov (144 fps pass): the lantern throws only the wanderer's own ~600-triangle proxy. Nearby props in its cube map were
+## ~340 shadow draws a frame (census at Fallowmere); the moon still shadows them.
+const LANTERN_CASTERS := LANTERN_PROXY_LAYER
 const MOON_CASTERS := 0xFFFFF & ~LANTERN_PROXY_LAYER
 
 # [energy, range, atten] multiplied onto the authored `base` meta. Idempotent.
@@ -174,7 +176,7 @@ static func apply_shadows(light: Light3D) -> void:
 			# On High shadows the hand lantern casts (Luke, 25 Nov: it lights him from the side, so his body and staff must throw
 			# a shadow away from it). Its shadow map follows him and is redrawn every frame, but it reaches only 4.5 m. Low and Off: none.
 			light.shadow_enabled = shadows and Settings.shadow_quality > 1
-			light.shadow_caster_mask = LANTERN_CASTERS     # the coarse proxy and the nearby props; not the full body, ground or undergrowth
+			light.shadow_caster_mask = LANTERN_CASTERS     # only his coarse proxy (not props, the full body, ground or undergrowth)
 			if light.shadow_enabled:
 				# 26 Nov fps pass: no PCSS blocker search per lit pixel (any light_size > 0 pays it); a cheap blur instead. Range 4.5 -> 4.1 m (ILLUM)
 				(light as Light3D).light_size = 0.0
