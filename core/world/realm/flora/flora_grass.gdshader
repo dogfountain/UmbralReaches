@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode cull_disabled, diffuse_burley, world_vertex_coords;
+render_mode cull_disabled, diffuse_lambert, world_vertex_coords;     // (lambert: the blades are rough 0.75, burley's grazing term shows nowhere on a tuft, and it costs per light, per pixel of every card)
 #include "res://core/weather/wind.gdshaderinc"
 // Ground cover of the Blender flora: grass blades (real geometry), tall grass, reeds, cattails, heather, ferns and seed heads
 // (tools/blender/flora/flora_ground.py; docs/world_aaa/flora_blender.md), on the ground atlas (art/textures/flora/flora_ground_*:
@@ -56,6 +56,7 @@ varying vec3 wpos;
 varying float vsheen;
 varying float vhue;
 varying vec4 vc0;
+varying vec3 vmul;                 // the plant's hue lean and the gust's sheen as one colour multiplier (per vertex: it was per pixel of every card)
 varying vec4 cv_a;
 varying vec4 cv_b;
 varying vec4 cv_c;
@@ -150,6 +151,7 @@ void vertex() {
 		VERTEX += off;
 		wpos = VERTEX;
 	}
+	vmul = mix(vec3(1.0), vhue > 0.0 ? vec3(1.1, 1.04, 0.82) : vec3(0.86, 1.0, 1.1), abs(vhue) * 0.22) * (1.0 + wind_sheen * vsheen);
 }
 
 void fragment() {
@@ -158,10 +160,13 @@ void fragment() {
 	vec2 dx = dFdx(UV * sz);
 	vec2 dy = dFdy(UV * sz);
 	float lod = max(0.0, 0.5 * log2(max(dot(dx, dx), dot(dy, dy))));
+	float a0 = clamp(t.a * (1.0 + lod * mip_boost), 0.0, 1.0);
+	bool clear = !cover_any();
+	if (clear && a0 < alpha_cut) {
+		discard;                            // (the scissor's own test, taken here: a tuft card is 70 % empty texels, and they now skip everything below)
+	}
 	vec3 tr = texture(trans_tex, UV).rgb;
-	vec3 c = t.rgb * tint * COLOR.rgb;
-	c = mix(c, c * (vhue > 0.0 ? vec3(1.1, 1.04, 0.82) : vec3(0.86, 1.0, 1.1)), abs(vhue) * 0.22);
-	c *= 1.0 + wind_sheen * vsheen;
+	vec3 c = t.rgb * tint * COLOR.rgb * vmul;
 	float g = tr.b * vc0.b;
 	vec3 emis = mix(glow_ember, glow_wisp, vc0.a) * g * glow_k * (0.8 + 0.2 * sin(TIME * 1.1 + wpos.x * 3.0 + wpos.z * 2.0));
 	float rough = roughness;
@@ -180,10 +185,8 @@ void fragment() {
 		cover_foliage(cv, wpos, up, c, alpha_k, emis, rough);
 		covered = clamp(length(c - c0) * 2.5, 0.0, 1.0);
 	}
-	ALPHA = clamp(t.a * (1.0 + lod * mip_boost), 0.0, 1.0) * alpha_k;
+	ALPHA = a0 * alpha_k;
 	ALPHA_SCISSOR_THRESHOLD = alpha_cut;
-	ALPHA_ANTIALIASING_EDGE = alpha_cut;
-	ALPHA_TEXTURE_COORDINATE = UV * sz;
 	float cam_d = distance(wpos, CAMERA_POSITION_WORLD);
 	if (cam_d < near_fade) {
 		float ign = fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))));
@@ -200,8 +203,8 @@ void fragment() {
 	AO_LIGHT_AFFECT = 0.5;
 	ROUGHNESS = rough;
 	SPECULAR = spec;
-	NORMAL_MAP = texture(normal_tex, UV).rgb;
-	NORMAL_MAP_DEPTH = 0.6 * (1.0 - 0.7 * covered);
+	// (no normal map: a tuft's baked normal, bent out of its heart, is what shades it; the map's veins are below what a night shows,
+	// and it cost a texture fetch and the tangent frame in the colour pass and again in the normal-roughness prepass)
 	float lum = dot(c, vec3(0.2126, 0.7152, 0.0722));
 	BACKLIGHT = backlight * tr.r * occ * mix(c, vec3(lum) * vec3(1.05, 1.0, 0.8), 0.3) * (1.0 - 0.85 * covered);
 	EMISSION = emis;
