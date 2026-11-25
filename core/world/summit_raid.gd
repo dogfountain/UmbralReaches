@@ -89,7 +89,7 @@ class Pylon extends Node3D:
 		var tm := TorusMesh.new()
 		tm.inner_radius = RING_R - 0.12
 		tm.outer_radius = RING_R
-		tm.rings = 48
+		tm.rings = 24         # 10x triangle cut (25 Nov): a flat additive ring, the segments do not read
 		_ring = MeshInstance3D.new()
 		_ring.mesh = tm
 		_ring.scale = Vector3(1, 0.1, 1)
@@ -101,7 +101,7 @@ class Pylon extends Node3D:
 		cm.top_radius = RING_R
 		cm.bottom_radius = RING_R
 		cm.height = 0.02
-		cm.radial_segments = 40
+		cm.radial_segments = 24
 		_fill = MeshInstance3D.new()
 		_fill.mesh = cm
 		var fm := StandardMaterial3D.new()

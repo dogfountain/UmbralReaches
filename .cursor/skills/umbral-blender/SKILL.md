@@ -72,3 +72,16 @@ glTF: `export_apply=True`, `export_yup=True`, GLB, Principled BSDF only. **Units
 Upstream skills assume Blender MCP. This project does not require it. If MCP is connected, execute in Blender. If not, write bpy under `tools/blender/` and export GLB by hand. Same topology rules either way.
 
 Setup (optional): https://github.com/arjun988/blender-skills — install uv, BlenderMCP addon, Connect in the N-panel.
+
+## Triangle budget: every model 10x lower (Luke, 25 Nov)
+
+`tools/blender/reduce_glb.py` reduces existing GLBs in place, one Blender process per family
+(`tools/blender/run_guarded.sh blender -b -P tools/blender/reduce_glb.py -- [--planar] [--factor 10] [--override NAME=f] art/models/rocks/*.glb`).
+Blender only makes the geometry (collapse decimate, small loose parts protected, original face-corner normals projected back =
+the normal bake); `glb_splice.py` then writes it into the ORIGINAL file, so skeletons, skins, clips, materials, extras and
+extensions stay as built (a Blender round trip turns bones). Gates: box extents, surface area and each material's area must
+survive or the budget rises (x2, x3.5, x6) and finally the mesh is left alone. Collision (`-colonly`, hull) meshes are never
+touched. `reduce_baseline.json` holds each mesh's original triangle count, so a second run changes nothing.
+`reduce_check.py OLD NEW` compares nodes, skins, bind matrices and clips. Build scripts: `tools/blender/run.sh` loads
+`reduce_hook.py`, which reduces inside every glTF export (UMBRAL_REDUCE=0 for full detail). The wanderer runs 4.5x (body+head
+3x), never 10x. Flora is another agent's.

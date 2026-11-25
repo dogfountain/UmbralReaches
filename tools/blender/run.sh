@@ -1,5 +1,7 @@
 #!/bin/sh
-# Run a boss build with the Metal workaround: tools/blender/run.sh boss_bone_abbot.py [-- args]
+# Run a Blender build script with the Metal workaround: tools/blender/run.sh boss_bone_abbot.py [-- args]
+# Every glTF export in the script is reduced first (UMBRAL_REDUCE=10, the default; =0 off): tools/blender/reduce_hook.py.
+# Skinned bosses: a boss_<name>.py export overwrites the animated GLB; rerun boss_humanoid_anim.py after, then reduce.
 export CYCLES_METAL_DISABLE_BINARY_ARCHIVES=1
 script="$1"; shift
-exec blender -b -P "$(dirname "$0")/$script" "$@"
+exec blender -b -P "$(dirname "$0")/reduce_hook.py" -P "$(dirname "$0")/$script" "$@"

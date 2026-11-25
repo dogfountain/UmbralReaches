@@ -737,8 +737,8 @@ func _build_flash() -> void:
 	var sm := SphereMesh.new()
 	sm.radius = SKY_R
 	sm.height = SKY_R * 2.0
-	sm.radial_segments = 24
-	sm.rings = 12
+	sm.radial_segments = 16
+	sm.rings = 8
 	_veil.mesh = sm
 	_veil.material_override = _veil_mat
 	_veil.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

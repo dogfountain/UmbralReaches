@@ -1,0 +1,319 @@
+"""Triangle reduction for the game's GLBs (Luke, 25 Nov: every model 10x fewer triangles, no visible cost).
+
+One place, three entry points:
+
+  reduce_mesh_data(obj, target, planar=False)  one mesh: planar dissolve (hard surface), collapse decimate to `target`
+                                               triangles, then the ORIGINAL face-corner normals projected back onto the
+                                               reduced mesh (this is the normal bake: the shading of the high mesh rides
+                                               the low one in the vertex normals; textured meshes keep their normal map).
+  reduce_scene(...)                            every mesh in the open scene, sharing mesh data between users.
+  install_export_hook(factor, ...)             wraps bpy.ops.export_scene.gltf so a build script's own export reduces the
+                                               selected meshes first (set UMBRAL_REDUCE=10 in the environment; see
+                                               tools/blender/run.sh). A re-export from the original sources therefore keeps
+                                               the reduction without editing the ~40 export functions.
+
+Rules (umbral-donts still wins): vertex weights, UV seams (collapse treats UV borders as boundary), vertex colours and
+materials ride through the decimate; meshes with shape keys are left alone (a Decimate cannot be applied to them).
+`baseline` (tools/blender/reduce_baseline.json) records every mesh's triangle count before its first reduction, so a second
+run over an already reduced GLB changes nothing: the target is always baseline / factor.
+"""
+import json
+import math
+import os
+
+import bpy
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+LOOP_MAPPING = "POLYINTERP_LNORPROJ"      # how the original normals are projected onto the reduced mesh
+BASELINE_PATH = os.path.join(HERE, "reduce_baseline.json")
+
+
+def tri_count(me):
+    me.calc_loop_triangles()
+    return len(me.loop_triangles)
+
+
+def load_baseline():
+    try:
+        with open(BASELINE_PATH) as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {}
+
+
+def save_baseline(b):
+    with open(BASELINE_PATH, "w") as f:
+        json.dump(b, f, indent=0, sort_keys=True)
+
+
+COLLISION_WORDS = ("hull", "_col", "col_", "-col", "collision", "ucx", "convcol", "colonly", "shape")
+
+
+def is_collision(name):
+    n = name.lower()
+    return any(w in n for w in COLLISION_WORDS)
+
+
+def target_for(base, factor, floor):
+    """Triangles a mesh that began at `base` should end with: untouched under 2 x floor (a prop of a few dozen triangles
+    saves nothing and loses its shape), otherwise base / factor but never under `floor`."""
+    if base < 2 * floor:
+        return base
+    return max(floor, int(math.ceil(base / factor)))
+
+
+def _apply_stack(src_obj, mods):
+    """Evaluate `mods` (list of (type, props)) on a temp object sharing src_obj's mesh; return the new Mesh."""
+    tmp = bpy.data.objects.new("_reduce_tmp", src_obj.data)
+    bpy.context.scene.collection.objects.link(tmp)
+    for typ, props in mods:
+        m = tmp.modifiers.new(typ, typ)
+        for k, v in props.items():
+            setattr(m, k, v)
+    dg = bpy.context.evaluated_depsgraph_get()
+    dg.update()
+    ev = tmp.evaluated_get(dg)
+    new = bpy.data.meshes.new_from_object(ev, preserve_all_data_layers=True, depsgraph=dg)
+    bpy.data.objects.remove(tmp)
+    return new
+
+
+def _island_weights(me, target):
+    """Vertex weights 1.0 for every vertex of a small loose part, so the collapse spends the budget on the big shells and
+    the bars, planks, rings and bolts keep their shape (an island of a few dozen triangles is already minimal). The
+    threshold is the largest of 300 / 120 / 60 / 24 triangles whose protected total stays under 60% of the target."""
+    import numpy as np
+    nv = len(me.vertices)
+    ne = len(me.edges)
+    ev = np.empty(ne * 2, dtype=np.int32)
+    me.edges.foreach_get("vertices", ev)
+    parent = list(range(nv))
+
+    def find(x):
+        while parent[x] != x:
+            parent[x] = parent[parent[x]]
+            x = parent[x]
+        return x
+    for a, b in zip(ev[0::2].tolist(), ev[1::2].tolist()):
+        ra, rb = find(a), find(b)
+        if ra != rb:
+            parent[ra] = rb
+    npoly = len(me.polygons)
+    lt = np.empty(npoly, dtype=np.int32)
+    ls = np.empty(npoly, dtype=np.int32)
+    me.polygons.foreach_get("loop_total", lt)
+    me.polygons.foreach_get("loop_start", ls)
+    lv = np.empty(len(me.loops), dtype=np.int32)
+    me.loops.foreach_get("vertex_index", lv)
+    first = lv[ls].tolist()
+    tris = (lt - 2).tolist()
+    size = {}
+    for v0, t in zip(first, tris):
+        r = find(v0)
+        size[r] = size.get(r, 0) + t
+    roots = [find(v) for v in range(nv)]
+    for thr in (300, 120, 60, 24):
+        prot = sum(t for t in size.values() if t <= thr)
+        if prot <= 0.6 * target:
+            break
+    else:
+        return None
+    if prot == 0:
+        return None
+    return [1.0 if size.get(r, 0) <= thr else 0.0 for r in roots]
+
+
+def _shape(me):
+    """(box lo, box hi, surface area, {material index: area}) of the vertices and faces actually in use."""
+    import numpy as np
+    nl = len(me.loops)
+    lv = np.empty(nl, dtype=np.int32)
+    me.loops.foreach_get("vertex_index", lv)
+    co = np.empty(len(me.vertices) * 3, dtype=np.float32)
+    me.vertices.foreach_get("co", co)
+    co = co.reshape(-1, 3)[np.unique(lv)] if nl else co.reshape(-1, 3)
+    ar = np.empty(len(me.polygons), dtype=np.float32)
+    me.polygons.foreach_get("area", ar)
+    mi = np.empty(len(me.polygons), dtype=np.int32)
+    me.polygons.foreach_get("material_index", mi)
+    per = {int(m): float(ar[mi == m].sum()) for m in np.unique(mi)}
+    return co.min(axis=0), co.max(axis=0), float(ar.sum()), per
+
+
+def _shape_ok(a, b, area_keep=0.7):
+    """The reduced mesh must keep the original's extents (each box side within 5% of the size, at least 4 cm), its surface
+    area (a thin post or plank island that collapses away takes its area with it) and every material that covered 2% or more
+    of the surface (at least 45% of that material's area stays)."""
+    lo0, hi0, ar0, m0 = a
+    lo1, hi1, ar1, m1 = b
+    size = max(float((hi0 - lo0).max()), 0.01)
+    tol = max(0.04, 0.05 * size)
+    if not (float(abs(lo0 - lo1).max()) <= tol and float(abs(hi0 - hi1).max()) <= tol and ar1 >= area_keep * ar0):
+        return False
+    for m, x in m0.items():
+        if x >= 0.02 * ar0 and m1.get(m, 0.0) < 0.45 * x:
+            return False
+    return True
+
+
+def _collapse(holder, cur, target, prot):
+    ratio = min(1.0, target / max(1, tri_count(cur)))
+    out = None
+    for _ in range(3):
+        mods = [("DECIMATE", dict(decimate_type='COLLAPSE', ratio=ratio, use_collapse_triangulate=True))]
+        if prot is not None:
+            wo = bpy.data.objects.new("_reduce_w", bpy.data.meshes.new_from_object(holder, preserve_all_data_layers=True))
+            bpy.context.scene.collection.objects.link(wo)
+            vg = wo.vertex_groups.new(name="_prot")
+            for vi, w in enumerate(prot):
+                if w > 0:
+                    vg.add([vi], 1.0, 'REPLACE')
+            mods[0][1].update(vertex_group="_prot", invert_vertex_group=True, vertex_group_factor=1.0)
+            cand = _apply_stack(wo, mods)
+            wm = wo.data
+            bpy.data.objects.remove(wo)
+            bpy.data.meshes.remove(wm)
+        else:
+            cand = _apply_stack(holder, mods)
+        nc = tri_count(cand)
+        if out is not None:
+            bpy.data.meshes.remove(out)
+        out = cand
+        if nc <= target * 1.25 or ratio < 0.003:
+            break
+        ratio *= max(0.3, target / nc)
+    return out
+
+
+def reduce_mesh(obj, target, planar=False, normals=True, planar_angle=1.5):
+    """Replace obj.data by a reduced copy; returns (before, after) triangles, or None when nothing was done. When the
+    result loses the original's extents the budget is raised (x2, x3.5, x6) until the box holds, so a pile or a plank is
+    never traded for the 10x; the report then shows the true figure."""
+    me = obj.data
+    n0 = tri_count(me)
+    if n0 <= target * 1.1 or me.shape_keys:
+        return None
+    src = bpy.data.objects.new("_reduce_src", me)       # the original, kept for the normal projection
+    bpy.context.scene.collection.objects.link(src)
+    shape0 = _shape(me)
+    cur = me
+    holder = obj
+    if planar:
+        new = _apply_stack(holder, [("DECIMATE", dict(decimate_type='DISSOLVE', angle_limit=math.radians(planar_angle),
+                                                      delimit={'MATERIAL', 'SEAM', 'SHARP'}, use_dissolve_boundaries=False))])
+        if tri_count(new) < n0:
+            cur = new
+        else:
+            bpy.data.meshes.remove(new)
+    if cur is not me:
+        holder = bpy.data.objects.new("_reduce_mid", cur)
+        bpy.context.scene.collection.objects.link(holder)
+    n1 = tri_count(cur)
+    out = None
+    ok = False
+    for mult in (1.0, 2.0, 3.5, 6.0):
+        t = int(target * mult)
+        if t >= n1:
+            break
+        prot = _island_weights(cur, t) if n1 > 200 else None
+        cand = _collapse(holder, cur, t, prot)
+        if out is not None:
+            bpy.data.meshes.remove(out)
+        out = cand
+        if _shape_ok(shape0, _shape(out)):
+            ok = True
+            break
+        ok = False
+    if out is None or not ok:
+        if out is not None and out is not cur:
+            bpy.data.meshes.remove(out)
+        out = None
+    if out is None:
+        out = cur
+        if out is me:
+            bpy.data.objects.remove(src)
+            return None
+    if normals:
+        mods = [("DATA_TRANSFER", dict(object=src, use_loop_data=True, data_types_loops={'CUSTOM_NORMAL'},
+                                       loop_mapping=LOOP_MAPPING, use_object_transform=False))]
+        tmp_o = bpy.data.objects.new("_reduce_out", out)
+        bpy.context.scene.collection.objects.link(tmp_o)
+        fin = _apply_stack(tmp_o, mods)
+        bpy.data.objects.remove(tmp_o)
+        if out is not cur:
+            bpy.data.meshes.remove(out)
+        out = fin
+    if holder is not obj:
+        bpy.data.objects.remove(holder)
+    bpy.data.objects.remove(src)
+    if cur is not me and cur is not out:
+        bpy.data.meshes.remove(cur)
+    name = me.name
+    obj.data = out
+    for o in bpy.data.objects:
+        if o is not obj and o.type == 'MESH' and o.data is me:
+            o.data = out
+    out.name = name + "_r"
+    if me.users == 0:
+        bpy.data.meshes.remove(me)
+    out.name = name
+    return n0, tri_count(out)
+
+
+def reduce_scene(factor=10.0, floor=40, planar=False, normals=True, baseline=None, key="", objs=None, log=print, overrides=None):
+    """Reduce every mesh object in the scene (or `objs`). `baseline` maps "key/objname" -> original triangles."""
+    done = {}
+    changed = []
+    before = after = 0
+    objs = list(objs) if objs is not None else [o for o in bpy.context.scene.objects]
+    for o in objs:
+        if o.type != 'MESH' or o.name.startswith("_reduce") or is_collision(o.name):
+            continue
+        me = o.data
+        mname = me.name
+        if mname in done:
+            continue
+        k = key + "/" + o.name
+        now = tri_count(me)
+        base = now
+        if baseline is not None:
+            base = baseline.setdefault(k, now)
+            base = max(base, now)
+        f = factor
+        for sub, ff in (overrides or {}).items():
+            if sub in o.name:
+                f = ff
+        tgt = target_for(base, f, floor)
+        r = reduce_mesh(o, tgt, planar=planar, normals=normals)
+        done[mname] = True
+        before += base
+        after += (r[1] if r else now)
+        if r:
+            changed.append(o.name)
+            log("  %s %d -> %d (target %d)" % (o.name, base, r[1], tgt))
+    return before, after, changed
+
+
+def _selected_meshes():
+    return [o for o in bpy.context.selected_objects if o.type == 'MESH']
+
+
+def install_export_hook(factor, floor=40, planar=False):
+    """Wrap bpy.ops.export_scene.gltf: reduce the selected meshes (non-destructively on a duplicate scene state is not
+    possible in a build script, so it reduces in place: the build is over by then) before the real export runs."""
+    real = bpy.ops.export_scene
+    base_gltf = real.gltf
+
+    class _Wrap:
+        def __getattr__(self, n):
+            return getattr(real, n)
+
+        def gltf(self, *a, **kw):
+            sel = kw.get("use_selection", False)
+            objs = _selected_meshes() if sel else [o for o in bpy.context.scene.objects if o.type == 'MESH']
+            skinned = any(o.find_armature() for o in objs)
+            b, a2, _ch = reduce_scene(factor, floor, planar and not skinned, True, None, "", objs)
+            print("REDUCE export", kw.get("filepath"), b, "->", a2)
+            return base_gltf(*a, **kw)
+
+    bpy.ops.export_scene = _Wrap()
