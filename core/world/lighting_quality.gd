@@ -57,7 +57,7 @@ const MOON_FOG_ENERGY := [0.0, 0.9, 1.5]      ## the moon's light_volumetric_fog
                                               ## 0.07-0.12 and the finer grid the moonlit air layers the mid-ground and the canopy's shadow shows in it)
 const GROUND_MIST := [1.0, 1.35, 1.5]         ## multiplier on the depth fog's height density (hollows and water)
 const EYE_ADAPT := [false, true, true]
-const MOON_ATLAS := [1024, 1024, 1536]    ## (25 Nov fps pass: High 2048 -> 1536, 56 % of the texels)
+const MOON_ATLAS := [1024, 1024, 1024]    ## (26 Nov fps pass: High 1536 -> 1024, 44 % of the texels; was 2048 on 25 Nov)
 const SSAO_HIGH := false                       ## (try: half-resolution, High only; see the row above)
 const BOUNCE_N := [0, 2, 4]                ## shadowless bounce omnis kept (the nearest fires and lit windows in reach)
 const BOUNCE_REACH := 28.0                 ## m: a source this far from the camera gets none
@@ -83,7 +83,7 @@ const WATER_BIO := [false, true, true]        ## plankton glints in the fen, the
 ## draws the moon's shafts through the canopy and the haze round fires and windows. 24 x 12 (the 4 Nov grid) is ~37 px a froxel at
 ## 1600 wide: the canopy's shadow could never show in the fog, and every light bled into a 3-6 m blob. Low has no froxel fog
 ## (the Performance preset), so its row only matters if a player turns the fog on there.
-const FOG_GRID := [Vector2i(24, 12), Vector2i(48, 32), Vector2i(80, 48)]    ## (25 Nov fps pass: High 96 x 64 -> 80 x 48, 62 % of the froxels)
+const FOG_GRID := [Vector2i(24, 12), Vector2i(48, 32), Vector2i(80, 36)]    ## (26 Nov fps pass: High 96 x 64 -> 80 x 48 -> 80 x 36, 45 % of the froxels)
 ## The froxel fog's 3D blur (RenderingServer.environment_set_volumetric_fog_filter_active, global). Off on High: the moon's beams
 ## through the canopy read as beams instead of a glow (look-dev 25 Nov, the Southwood: filter on, a lit haze; off, shafts; off at
 ## 96 x 64, crisp shafts). The temporal reprojection keeps the unfiltered grid from crawling. On at Medium (its coarser grid would show).
