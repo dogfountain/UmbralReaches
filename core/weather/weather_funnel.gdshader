@@ -57,30 +57,39 @@ void vertex() {
 
 void fragment() {
 	float h = v_h;
+	// early outs, before any noise fetch: the lens-side fade and the layer's own height envelope (the factors the alpha below
+	// multiplies in; each only lowers it, and the clamp is 0.97), so a pixel that cannot show never reads the noise
+	float near_k = smoothstep(2.0, 12.0, -VERTEX.z);
+	float env_k = skirt > 0.5 ? (1.0 - smoothstep(0.25, 1.0, h)) * smoothstep(0.0, 0.03, h)
+		: smoothstep(0.0, 0.015, h) * (1.0 - smoothstep(0.85, 1.0, h));
+	if (near_k * env_k * alpha < 0.004) {
+		discard;
+	}
 	float face = abs(dot(normalize(NORMAL), normalize(VIEW)));
 	float swirl = UV.x * 6.2832 * 3.0 + h * (skirt > 0.5 ? 3.0 : 14.0) - clock * spin;
 	float n = tn(vec2(swirl * 0.5, h * 6.0 - clock * 0.5), 0) * 0.55 + tn(vec2(swirl * 1.4, h * 19.0 - clock * 1.6), 1) * 0.3
 		+ tn(vec2(swirl * 3.7, h * 41.0 - clock * 2.6), 2) * 0.15;
-	float bands = smoothstep(0.25, 0.7, n);
-	vec3 col = mix(col_a, col_b, n * (0.4 + 0.6 * h)) * (0.6 + amb * 0.6);
-	col += vec3(0.5, 0.56, 0.72) * flash * (0.15 + 0.35 * n) * (0.5 + face * 0.5);
-	// lightning inside the funnel: cells of it flicker on their own (a storm cell has a heart of light), pale green-white, strongest in the wall cloud
-	float heart = pow(tn(vec2(clock * 1.7 + seed * 3.0, h * 4.0 + UV.x * 3.0), 0), 4.0) * (0.35 + 0.65 * h);
-	col += vec3(0.5, 0.72, 0.68) * heart * (0.5 + n) * 1.9;
-	col += amb * 0.35 * pow(1.0 - face, 2.0);                  // the sky behind catches its edges: the silhouette reads
 	float a;
 	if (skirt > 0.5) {
-		col = mix(col_a * 1.3, col_b * vec3(1.0, 0.92, 0.8), n) * (0.5 + amb) + vec3(0.6, 0.68, 0.9) * flash * 0.4 * n;
-		a = alpha * smoothstep(0.15, 0.75, n) * (1.0 - smoothstep(0.25, 1.0, h)) * smoothstep(0.0, 0.03, h) * (0.35 + 0.65 * face);
+		a = alpha * smoothstep(0.15, 0.75, n) * env_k * (0.35 + 0.65 * face);
 	} else {
-		float foot = smoothstep(0.0, 0.015, h);
-		float top = 1.0 - smoothstep(0.85, 1.0, h);
-		a = alpha * (0.45 + 0.55 * bands) * (0.4 + 0.6 * pow(face, 0.6)) * foot * top;
+		float bands = smoothstep(0.25, 0.7, n);
+		a = alpha * (0.45 + 0.55 * bands) * (0.4 + 0.6 * pow(face, 0.6)) * env_k;
 	}
-	// never a veil over the lens when the eye is in or beside a layer; and no blend for what is clear
-	a *= smoothstep(2.0, 12.0, -VERTEX.z);
+	a *= near_k;
 	if (a < 0.004) {
-		discard;
+		discard;                          // (clear pixels skip the lightning heart's noise fetch and the colour below)
+	}
+	vec3 col;
+	if (skirt > 0.5) {
+		col = mix(col_a * 1.3, col_b * vec3(1.0, 0.92, 0.8), n) * (0.5 + amb) + vec3(0.6, 0.68, 0.9) * flash * 0.4 * n;
+	} else {
+		col = mix(col_a, col_b, n * (0.4 + 0.6 * h)) * (0.6 + amb * 0.6);
+		col += vec3(0.5, 0.56, 0.72) * flash * (0.15 + 0.35 * n) * (0.5 + face * 0.5);
+		// lightning inside the funnel: cells of it flicker on their own (a storm cell has a heart of light), pale green-white, strongest in the wall cloud
+		float heart = pow(tn(vec2(clock * 1.7 + seed * 3.0, h * 4.0 + UV.x * 3.0), 0), 4.0) * (0.35 + 0.65 * h);
+		col += vec3(0.5, 0.72, 0.68) * heart * (0.5 + n) * 1.9;
+		col += amb * 0.35 * pow(1.0 - face, 2.0);                  // the sky behind catches its edges: the silhouette reads
 	}
 	ALBEDO = col;
 	ALPHA = clamp(a, 0.0, 0.97);
