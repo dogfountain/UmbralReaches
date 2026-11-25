@@ -1451,7 +1451,9 @@ func _turn_toward(dir: Vector3, delta: float) -> void:
 	# the face turns in world space: a foe inside a turned area (the Ossuary stands at OssFrame.YAW) is not off by its turn
 	# (the Bone Abbot fought 90 degrees off the wanderer, his crozier's cone with him, 21 Nov)
 	var base := (_face.get_parent() as Node3D).global_rotation.y if _face.get_parent() is Node3D else 0.0
-	_face.rotation.y = lerp_angle(_face.rotation.y, atan2(-dir.x, -dir.z) - base, 1.0 - exp(-turn_rate * delta))
+	var ry := lerp_angle(_face.rotation.y, atan2(-dir.x, -dir.z) - base, 1.0 - exp(-turn_rate * delta))
+	if ry != _face.rotation.y:                   # (already facing it: not re-sent down the body's tree)
+		_face.rotation.y = ry
 
 
 func _set_state(next: int) -> void:
