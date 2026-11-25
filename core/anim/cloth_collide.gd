@@ -28,6 +28,8 @@ var _len := PackedFloat32Array()
 var _thick := PackedFloat32Array()
 var _mask: Array[PackedInt32Array] = []
 var _ground := PackedByteArray()        ## 1: this bone also meets the floor
+var _c0 := PackedVector3Array()        ## scratch, a frame: each collider capsule's start and axis vector (once per capsule, not per cloth bone)
+var _cs := PackedVector3Array()
 var _x := PackedVector3Array()         ## smoothed push per cloth bone (skeleton space)
 var _v := PackedVector3Array()
 var max_pen := 0.0                     ## largest penetration seen (m) before the push, and the largest push applied: for the review scene
@@ -112,6 +114,15 @@ func _process_modification_with_delta(delta: float) -> void:
 	var dt := minf(delta, 1.0 / 20.0)
 	var e := exp(-OMEGA * dt)
 	var hp := _sk.get_bone_global_pose(_hips).origin if _hips >= 0 else Vector3.ZERO
+	var nco := _cb.size()
+	if _c0.size() != nco:
+		_c0.resize(nco)
+		_cs.resize(nco)
+	for ci in nco:
+		var cg := _sk.get_bone_global_pose(_cb[ci])
+		var cy := cg.basis.y.normalized()
+		_c0[ci] = cg.origin + cy * (_co[ci] - _ch[ci])
+		_cs[ci] = cy * (2.0 * _ch[ci])
 	for n in _bone.size():
 		var bi := _bone[n]
 		var g := _sk.get_bone_global_pose(bi)
@@ -122,10 +133,8 @@ func _process_modification_with_delta(delta: float) -> void:
 		var push := Vector3.ZERO
 		var best := 0.0
 		for ci: int in _mask[n]:
-			var cg := _sk.get_bone_global_pose(_cb[ci])
-			var cy := cg.basis.y.normalized()
-			var c0 := cg.origin + cy * (_co[ci] - _ch[ci])
-			var seg := cy * (2.0 * _ch[ci])
+			var c0 := _c0[ci]
+			var seg := _cs[ci]
 			for k in 2:
 				var p: Vector3 = tail if k == 0 else mid
 				var t := 0.0
