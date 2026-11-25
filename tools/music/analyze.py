@@ -211,7 +211,7 @@ def ladder_report(root, ids):
                       ("bed + tension", {"bed_low": 0.4, "bed_mid": 0.36, "bed_high": 0.4, "tension": 1.0}),
                       ("combat_lo", {"combat_lo": 1.0}), ("combat_lo + hi", {"combat_lo": 1.0, "combat_hi": 1.0}),
                       ("full stack", {"combat_lo": 1.0, "combat_hi": 1.0, "tension": 1.0}), ("aftermath", {"aftermath": 1.0}),
-                      ("rest", {"bed_low": 0.8, "bed_mid": 0.5, "rest": 1.0})]
+                      ("rest", {"bed_low": 0.42, "bed_mid": 0.4, "rest": 1.0})]
             out = []
             for name, lv in combos:
                 x = mix_levels(st, lv)

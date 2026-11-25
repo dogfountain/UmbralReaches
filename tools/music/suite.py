@@ -78,6 +78,9 @@ def excerpt(d, pid):
         parts.append(seg(st["rest"] + st["bed_low"] * 0.5, 8 * bar, 8 * bar + 8.0) if pid == "hearthward" else seg(st["aftermath"], 4 * bar, 4 * bar + 8.0))
         tags = "explore 0:00, tension, combat, " + ("rest (the village fire)" if pid == "hearthward" else "aftermath")
         return xfade(parts, 1.5), tags
+    if role == "interior":
+        x = st["bed_low"] + st["bed_mid"] * 0.9 + st["bed_high"]
+        return seg(x, 4.0, 44.0), "the room's three stems, 4 s to 44 s"
     if role == "region":
         x = st["main"]
         a = loud_window(x, 40.0)

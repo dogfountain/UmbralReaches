@@ -13,16 +13,16 @@
  "stems": {
   "main": "region"
  },
- "notes": 148,
+ "notes": 286,
  "files": {
   "main": "main.ogg"
  },
  "master": {
-  "lufs_before": -11.17,
-  "gain_db": -19.83,
+  "lufs_before": -11.13,
+  "gain_db": -19.87,
   "lufs_after": -31.0,
   "max_reduction_db": -0.0,
-  "peak_db": -15.07
+  "peak_db": -14.81
  },
  "missing": []
 }
