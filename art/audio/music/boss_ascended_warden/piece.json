@@ -14,17 +14,17 @@
   "base": "base",
   "high": "high"
  },
- "notes": 2927,
+ "notes": 3146,
  "files": {
   "base": "base.ogg",
   "high": "high.ogg"
  },
  "master": {
-  "lufs_before": -4.01,
-  "gain_db": -12.99,
-  "lufs_after": -17.01,
-  "max_reduction_db": 0.83,
-  "peak_db": -1.5
+  "lufs_before": -4.76,
+  "gain_db": -12.24,
+  "lufs_after": -17.0,
+  "max_reduction_db": -0.0,
+  "peak_db": -1.79
  },
  "missing": []
 }

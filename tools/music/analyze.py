@@ -553,9 +553,12 @@ def seam_report(root, ids):
     bad = 0
     for pid in ids:
         pj, st = load_piece(os.path.join(root, pid))
-        if not pj.get("loop", True) and pj.get("role") == "stinger":
+        if not pj.get("loop", True):
             continue
         for n, x in sorted(st.items()):
+            mid = np.roll(x.mean(axis=1), x.shape[0] // 2)[x.shape[0] // 2 - 4800:x.shape[0] // 2 + 4800]
+            if float(np.abs(mid).max()) < 3e-4:          # silent at the seam (under -70 dBFS): the codec's noise floor decides the ratio, nothing to hear
+                continue
             step, lvl, norm = seam(x)
             flag = step > 3.0 or lvl > norm + 1.5
             bad += flag

@@ -16,3 +16,7 @@ for _t in STINGERS:
 from compose.interiors import INTERIORS, build_interior
 for _i in INTERIORS:
     ALL[_i] = (lambda i=_i: build_interior(i))
+
+from compose import v8
+for _k in list(ALL):                                       # score v8: the articulation and organ pass after every builder
+    ALL[_k] = (lambda f=ALL[_k]: v8.finish(f()))

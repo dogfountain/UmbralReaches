@@ -221,6 +221,8 @@ def render_track(piece, track, lib, rng, n_total):
             kw = {k: spec[k] for k in ("vowels", "voices", "tilt", "voice", "vib", "width", "breath_lvl", "cons") if k in spec}
             y = synth.KINDS[spec["synth"]](m, d, v, over_a.get(i, track.attack), over_r.get(i, track.release), seed=zlib_seed(track.name, i) % 997, **kw)
             if y is not None:
+                if shape == "fall":
+                    y = y * np.exp(-3.2 * np.arange(y.shape[0], dtype=np.float32) / max(d * SR, 1.0))[:, None]
                 if shape == "swell":
                     y = y * (np.minimum(np.arange(y.shape[0], dtype=np.float32) / max(d * SR * 0.92, 1.0), 1.0) ** 2.0)[:, None]
                 _place(buf, y * (10.0 ** (float(spec.get("gain_db", 0.0)) / 20.0)), int(max(0.0, beat * spb + jitter) * SR))
@@ -270,6 +272,30 @@ def _fold(buf, n_total):
     return out
 
 
+def _seam_fix(mix):
+    """Round 9: the loop point of a stem. (1) A level step between the last and the first 50 ms is shared out: the end eases by half of it over the last 0.7 s and
+    the start by the other half over the first 0.7 s (up to 9 dB), so the two sides meet at one level. (2) A real jump (more than 2.5x a normal step) is bent away over the last 6 ms."""
+    n = mix.shape[0]
+    w = int(0.05 * SR)
+    if n < 8 * SR:
+        return mix
+
+    def lv(a):
+        return 20.0 * np.log10(max(float(np.sqrt(np.mean(a.astype(np.float64) ** 2))), 1e-7))
+    d = float(np.clip(lv(mix[:w].mean(axis=1)) - lv(mix[-w:].mean(axis=1)), -9.0, 9.0))      # measured as the mono sum, as the seam test does
+    if abs(d) > 0.8:
+        r = int(0.7 * SR)
+        up = np.linspace(0.0, 1.0, r, dtype=np.float32) ** 1.5
+        mix[-r:] *= (10.0 ** ((d * 0.5 * up) / 20.0))[:, None]               # the end meets the start half-way
+        mix[:r] *= (10.0 ** ((-d * 0.5 * (1.0 - up)) / 20.0))[:, None]
+    delta = mix[0] - mix[-1]
+    med = float(np.median(np.abs(np.diff(mix[-4800:], axis=0)))) + 1e-9
+    if float(np.abs(delta).max()) > 2.5 * med:                      # only a real jump: a bend over 6 ms (a raised cosine)
+        k = int(0.006 * SR)
+        mix[-k:] += delta[None, :] * (0.5 - 0.5 * np.cos(np.linspace(0.0, np.pi, k, dtype=np.float32)))[:, None]
+    return mix
+
+
 def render_piece(piece, lib, seed=7, progress=None):
     """-> {stem: float32 (n, 2)}. A stem whose instruments are absent from the library comes back silent and is listed in lib.missing."""
     piece.validate()
@@ -303,6 +329,8 @@ def render_piece(piece, lib, seed=7, progress=None):
         mix *= 10.0 ** (float(sinfo.get("gain_db", 0.0)) / 20.0)
         if piece.loop:
             mix = _fold(mix, n_total)
+            if not (piece.id == "hearthward" and sname == "rest"):          # Hearthward's folk rest stem stays exactly as it was
+                mix = _seam_fix(mix)
         else:
             f = min(mix.shape[0], int(1.5 * SR))
             mix[-f:] *= np.cos(np.linspace(0, np.pi / 2, f, dtype=np.float32))[:, None] ** 2
