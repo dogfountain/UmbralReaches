@@ -495,14 +495,16 @@ void fragment() {
 	EMISSION += vec3(0.5, 0.66, 0.95) * glint_k * frost * 0.35 * flat_k * (1.0 - path);
 	// ---- the weather's cover (core/weather/surface_cover.gdshaderinc: snow, puddles and flood, ash, scorch, frost, dust ... ) ----
 	if (cover_any()) {
-		vec3 cv_a = ALBEDO;
+		vec3 cv_g = tint * brightness;                    // (the cover is laid in the ground's own colours, then graded as the ground is)
+		vec3 cv_a = ALBEDO / cv_g;
+		vec3 cv_0 = cv_a;
 		float cv_r = ROUGHNESS;
 		float cv_m = 0.0;
 		vec3 cv_e = EMISSION;
 		vec3 cv_n = n_ws;
 		cover_surface(cover_at(wpos), wpos, wnrm, max(damp, (1.0 - ao) * 0.6), 1.0, 1.0, cv_a, cv_r, cv_m, cv_e, cv_n);
-		AO = mix(AO, 1.0, clamp(length(cv_a - ALBEDO) * 2.5, 0.0, 1.0));     // what lies over the ground fills its crevices
-		ALBEDO = cv_a;
+		AO = mix(AO, 1.0, clamp(length(cv_a - cv_0) * 2.5, 0.0, 1.0));     // what lies over the ground fills its crevices
+		ALBEDO = cv_a * cv_g;
 		ROUGHNESS = clamp(cv_r, 0.02, 1.0);
 		EMISSION = cv_e;
 		NORMAL = normalize((VIEW_MATRIX * vec4(cv_n, 0.0)).xyz);
