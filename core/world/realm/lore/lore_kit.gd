@@ -445,10 +445,6 @@ func finish() -> int:
 		draws += 1
 	for c in props.get_children():
 		var gi := c as GeometryInstance3D
-		if gi and String(gi.name).begins_with("PropBody"):
-			# 26 Nov 120 fps pass: the small clutter (crates, barrels, planks, rubble) throws no moon shadow (a draw into the moon's near
-			# cascade each; the contact blobs seat it on the ground). Roofs, walls and the Body kit keep theirs
-			gi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if gi and gi.visibility_range_end <= 0.0:
 			gi.visibility_range_end = PROP_RANGE
 			gi.visibility_range_end_margin = 8.0
