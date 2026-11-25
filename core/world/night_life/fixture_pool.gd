@@ -83,7 +83,7 @@ func _assign(active: int) -> void:
 		return
 	var cp := cam.global_position
 	var best: Array = []                                # [dist2, row]
-	for i in Reg.size():
+	for i in Reg.rows_near(cp, RANGE):                  # (the rows near him, from the registry's grid: not all of them)
 		if Reg.on[i] == 0 or Reg.real[i] == 1 or int(Reg.kind[i]) == Reg.Kind.COLD:
 			continue
 		var d2 := cp.distance_squared_to(Reg.pos[i])

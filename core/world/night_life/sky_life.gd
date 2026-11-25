@@ -117,7 +117,7 @@ func _fires() -> void:
 	var best := [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
 	for j in 6:
 		_fire[j] = Vector4(0, 1, 0, 0)
-	for i in Reg.size():
+	for i in Reg.rows_near(cp, FIRE_R):
 		if Reg.on[i] == 0 or int(Reg.kind[i]) != Reg.Kind.FIRE:
 			continue
 		var d: Vector3 = (Reg.pos[i] as Vector3) - cp

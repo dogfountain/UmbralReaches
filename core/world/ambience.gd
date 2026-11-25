@@ -453,6 +453,8 @@ func _make_buses() -> void:
 	_room_busy = true
 
 
+var _vol_duck := 1.0                              ## the duck and gloom the beds' levels were last set under
+var _vol_gloom := -1.0
 var _duck := 0.0                                ## dB the beds sit lower while the game is paused
 
 
@@ -465,14 +467,20 @@ func _process(delta: float) -> void:
 		_talking = get_tree().get_first_node_in_group(&"dialogue_open") != null      # the box is in it while it is up
 		_pick()
 		_music_level()
+	var vol_same := _duck == _vol_duck and gloom == _vol_gloom
+	_vol_duck = _duck
+	_vol_gloom = gloom
 	for key: String in _players:
-		var g := move_toward(float(bed_gain[key]), float(bed_want[key]), delta / FADE)
+		var g0 := float(bed_gain[key])
+		var g := move_toward(g0, float(bed_want[key]), delta / FADE)
 		bed_gain[key] = g
 		var p := _players[key] as AudioStreamPlayer
 		if g <= 0.001:
 			if p.playing:
 				p.stop()
 			continue
+		if vol_same and g == g0 and p.playing:
+			continue                       # settled: the level (gain, duck, gloom) is what it was last frame, nothing to re-send
 		p.volume_db = float(BEDS[key][1]) + linear_to_db(sin(g * PI * 0.5)) + _duck - float(GLOOM_THIN.get(key, 0.0)) * gloom      # equal-power
 		if not p.playing:
 			p.play(_rng.randf() * p.stream.get_length())

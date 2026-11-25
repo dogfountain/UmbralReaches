@@ -10,7 +10,10 @@ extends Node
 ## Cost: one Interiors.at test a frame (a loop over the registered rooms, a handful of transforms); the audit is two passes over the
 ## scene's lights (kept as they are added), at 4 s and 34 s after start.
 const Reg := preload("res://core/world/night_life/night_registry.gd")
+const TickPhase := preload("res://core/util/tick_phase.gd")
 
+var _look := 0.0
+var _want := 0.0                               ## 1 while the camera was inside a room at the last look
 var _t := 0.0
 var _audits := 0
 var _filled := {}                              ## room id -> true: a fill was made
@@ -34,9 +37,14 @@ func _process(delta: float) -> void:
 	_t += delta
 	var cam := get_viewport().get_camera_3d()
 	if cam != null and Reg.enabled:
-		var want := 1.0 if Interiors.at(cam.global_position) > 0.0 else 0.0
-		Reg.indoor = lerpf(Reg.indoor, want, 1.0 - exp(-4.0 * delta))
+		# the room test twenty times a second (a door crossed 50 ms late is under the 0.25 s ease that follows it); the ease runs every frame
+		_look -= delta
+		if _look <= 0.0:
+			_look = TickPhase.next(_look, 0.05)
+			_want = 1.0 if Interiors.at(cam.global_position) > 0.0 else 0.0
+		Reg.indoor = lerpf(Reg.indoor, _want, 1.0 - exp(-4.0 * delta))
 	else:
+		_want = 0.0
 		Reg.indoor = lerpf(Reg.indoor, 0.0, 1.0 - exp(-4.0 * delta))
 	if (_audits == 0 and _t > 4.0) or (_audits == 1 and _t > 34.0):
 		_audits += 1

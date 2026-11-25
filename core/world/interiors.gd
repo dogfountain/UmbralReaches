@@ -23,7 +23,9 @@ static func clear() -> void:
 
 ## Register (or replace) a room: `centre` and `yaw` place it, `half` is its half extents (inside the walls).
 static func add(id: String, centre: Vector3, yaw: float, half: Vector3, warm := true) -> void:
-	_rooms[id] = {"inv": Transform3D(Basis(Vector3.UP, yaw), centre).affine_inverse(), "half": half, "warm": warm}
+	# c and r2: the room's bounding sphere (any point of the box is within |half| of its centre), so at() rejects a far room in three
+	# multiplies and does the box test only for the one or two it is near
+	_rooms[id] = {"inv": Transform3D(Basis(Vector3.UP, yaw), centre).affine_inverse(), "half": half, "warm": warm, "c": centre, "r2": half.length_squared() * 1.001 + 0.001}
 
 
 ## The registered rooms (id -> {inv, half, warm}): read-only (the night's light audit looks for fixtures in each).
@@ -35,6 +37,8 @@ static func rooms() -> Dictionary:
 static func at(pos: Vector3) -> float:
 	for id: String in _rooms:
 		var r: Dictionary = _rooms[id]
+		if (r.c as Vector3).distance_squared_to(pos) > float(r.r2):
+			continue
 		var l: Vector3 = (r.inv as Transform3D) * pos
 		var h: Vector3 = r.half
 		if absf(l.x) <= h.x and absf(l.y) <= h.y and absf(l.z) <= h.z:

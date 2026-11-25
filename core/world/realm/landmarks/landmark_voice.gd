@@ -53,6 +53,8 @@ func _physics_process(delta: float) -> void:
 		if not _p.playing:
 			_p.play()
 		_occ = Occlusion.db(cam, global_position)
+	if not _p.playing:
+		return                                          # out of reach (stopped): no level or filter to ease for a silent player
 	var goal := clampf(_occ / 6.0, 0.0, 1.0)
 	_k = lerpf(_k, goal, 1.0 - exp(-delta * 2.5))
 	_p.volume_db = level_db - _occ * _k

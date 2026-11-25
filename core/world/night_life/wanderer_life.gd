@@ -90,7 +90,7 @@ func _near_fire() -> Vector3:
 	var pp := _player.global_position
 	var best := WARM_RANGE * WARM_RANGE
 	var at := Vector3.INF
-	for i in Reg.size():
+	for i in Reg.rows_near(pp, WARM_RANGE):
 		if Reg.on[i] == 0 or int(Reg.kind[i]) != Reg.Kind.FIRE:
 			continue
 		var d2 := pp.distance_squared_to(Reg.pos[i])
