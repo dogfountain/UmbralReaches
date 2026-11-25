@@ -132,6 +132,11 @@ static func _shafts(root: Node, host: Node3D) -> void:
 	var node := Node3D.new()
 	node.name = "MoonShafts"
 	host.add_child(node)
+	# 24 Nov AAA pass: on Medium and High the moon's real beams show in the froxel fog through the canopy (night_air.gd); these
+	# additive cards are the Low fallback (no froxel fog there). Hidden at build, the merge leaves them as nodes (night_air.gd
+	# shows them again if the preset drops to Low).
+	node.add_to_group(&"moon_shaft_cards")
+	node.visible = LightingQuality.tier() == 0
 	var spots: Array[Vector2] = []
 	for c: Vector2 in CLEARINGS:
 		if RealmLayout.path_dist(c) > 2.0 and WorldLanes.site_at(c, 2.0).is_empty():

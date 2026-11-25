@@ -3,6 +3,7 @@ extends Node
 ##   godot --path . res://zz/free_shots.tscn -- --out=<dir> [--tag=after] --view=name:cx:cy:cz:tx:ty:tz ...
 ##   --hit=m   a big hit spark m metres in front of the camera before each shot
 ##   --kindle   light every brazier first
+##   --preset=0|1|2   the quality preset, in memory only (the lighting tiers: LightingQuality)
 ##   --stand=name:tx:tz:ty:dist:up:yawdeg   a stand-off view: look at the world point (tx, ground + ty) from dist m back
 ##       along bearing yawdeg (0 = camera south of the point, 90 = east of it) and up m higher; the eye is pushed
 ##       outward and up until it overlaps no collider, so a landmark shot never lands inside geometry
@@ -27,6 +28,8 @@ var kindled := false
 var vars: Array = []              ## --var=dress:0|1:skip:n per view (in order): Dress_* nodes shown, realm_ground dbg_skip
 var hit := 0.0                    ## --hit=metres: a hit spark (Vfx.impact, big) goes off that far in front of the camera 3 frames before each shot
 var lamp := false                ## --lamp: a lantern-warm light beside the bell
+var sets: Array = []              ## --set=view:target.prop=value (look-dev A/B in one run): applied once when that view comes up, kept after
+var _set_done := {}
 
 
 func _ready() -> void:
@@ -46,6 +49,8 @@ func _ready() -> void:
 			kindle = true
 		elif a == "--lamp":
 			lamp = true
+		elif a.begins_with("--preset="):
+			Settings.set_preset_fields(int(a.trim_prefix("--preset=")))   # in memory only (look-dev at a tier)
 		elif a.begins_with("--bell="):
 			var g := a.trim_prefix("--bell=").split(":")
 			bell = Vector3(float(g[0]), 0.0, float(g[1]))
@@ -56,6 +61,8 @@ func _ready() -> void:
 		elif a.begins_with("--stand="):
 			var g2 := a.trim_prefix("--stand=").split(":")
 			views.append([g2[0], Vector3(float(g2[1]), float(g2[4]), float(g2[2])), Vector3(float(g2[1]), float(g2[3]), float(g2[2])), float(g2[5]), float(g2[6])])
+		elif a.begins_with("--set="):
+			sets.append(a.trim_prefix("--set="))
 		elif a.begins_with("--view="):
 			var f := a.trim_prefix("--view=").split(":")
 			views.append([f[0], Vector3(float(f[1]), float(f[2]), float(f[3])), Vector3(float(f[4]), float(f[5]), float(f[6]))])
@@ -110,6 +117,7 @@ func _frame_step(_d: float) -> void:
 	if i >= 0 and i < views.size():
 		_hold()
 		_apply_var()
+		_apply_sets()
 	if wait > 0:
 		wait -= 1
 		if hit > 0.0 and wait == 3 and i >= 0:
@@ -127,6 +135,60 @@ func _frame_step(_d: float) -> void:
 		return
 	_hold()
 	wait = SETTLE
+
+
+## --set=view:target.prop=value, target env (the WorldEnvironment's), moon, fill (NightFill), grade (the grade material), sky (its
+## material) or global (a shader global); value a float, or r,g,b for a colour / vec3. Memory only.
+func _apply_sets() -> void:
+	if _set_done.has(i):
+		return
+	_set_done[i] = true
+	for st: String in sets:
+		var view := st.get_slice(":", 0)
+		if view != String(views[i][0]):
+			continue
+		var rest := st.trim_prefix(view + ":")
+		var lhs := rest.get_slice("=", 0)
+		var raw := rest.get_slice("=", 1)
+		var tgt := lhs.get_slice(".", 0)
+		var prop := lhs.trim_prefix(tgt + ".")
+		var val: Variant = float(raw)
+		if raw.contains(","):
+			var c := raw.split(",")
+			val = Color(float(c[0]), float(c[1]), float(c[2])) if tgt != "grade" else Vector3(float(c[0]), float(c[1]), float(c[2]))
+		var obj: Object = null
+		match tgt:
+			"env":
+				obj = (main.get_node("WorldEnvironment") as WorldEnvironment).environment
+			"moon":
+				obj = main.get_node_or_null("Moon")
+			"fill":
+				obj = main.find_child("NightFill", true, false)
+			"air":
+				obj = main.find_child("NightAir", true, false)
+			"airmat":
+				var na := main.find_child("NightAir", true, false)
+				var hz := na.get_node_or_null("CanopyHaze") as FogVolume if na != null else null
+				if hz != null:
+					(hz.material as ShaderMaterial).set_shader_parameter(prop, val if not (val is Color) else Vector3(val.r, val.g, val.b))
+				continue
+			"grade":
+				var rect := main.get_node_or_null("Grade/Rect") as ColorRect
+				if rect != null and rect.material is ShaderMaterial:
+					(rect.material as ShaderMaterial).set_shader_parameter(prop, val)
+				continue
+			"rs":
+				if prop == "fog_filter":
+					RenderingServer.environment_set_volumetric_fog_filter_active(float(raw) > 0.5)
+				elif prop == "fog_grid":                 # --set=v:rs.fog_grid=96x64 (raw, not split above: no comma)
+					RenderingServer.environment_set_volumetric_fog_volume_size(int(raw.get_slice("x", 0)), int(raw.get_slice("x", 1)))
+				continue
+			"global":
+				RenderingServer.global_shader_parameter_set(StringName(prop), val)
+				continue
+		if obj != null:
+			obj.set(prop, val)
+			print("SET ", view, " ", tgt, ".", prop, " = ", val)
 
 
 func _apply_var() -> void:

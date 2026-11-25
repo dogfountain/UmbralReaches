@@ -322,8 +322,8 @@ class Flicker extends Node:
 				BREATH:
 					k = 1.0 + amt * sin(t * 0.9) * (0.7 + 0.3 * sin(t * 0.23 + 1.7))
 				WEATHER:
-					var a := amt * (1.0 + 0.9 * Reg.gust)
-					k = 1.0 - 0.08 * Reg.rain + a * (sin(t * 9.1) * 0.6 + sin(t * 23.7 + 1.3) * 0.4) + a * 0.5 * sin(t * 3.3)
+					var a := amt * (1.0 + 0.9 * Reg.gust) * Reg.lamp_flicker
+					k = (1.0 - 0.08 * Reg.rain + a * (sin(t * 9.1) * 0.6 + sin(t * 23.7 + 1.3) * 0.4) + a * 0.5 * sin(t * 3.3)) * Reg.fire_mul
 				_:
 					k = 1.0 + amt * (sin(t * 9.1) * 0.6 + sin(t * 23.7 + 1.3) * 0.4) + amt * 0.5 * sin(t * 3.3)
 			(l as Light3D).light_energy = base[i] * k

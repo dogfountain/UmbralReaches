@@ -73,6 +73,7 @@ const HAZE_TOP := 4.0            ## world y below which the ground haze thickens
 const HAZE_DENSITY := 0.03
 const FOG_BEGIN := 30.0          ## m; clear foreground, then layered depth (weather.gd OFF_BEGIN_* pulls mist/rain in)
 const FOG_END := 1000.0
+const AMBIENT_ENERGY := 0.11     ## the night's ambient (night_air.gd scales it by the weather's ambient_mul as an offset)
 
 
 static func _fog(env: Environment, fog_light: Color, vol_albedo: Color, vol_emit: Color) -> void:
@@ -98,10 +99,11 @@ static func _fog(env: Environment, fog_light: Color, vol_albedo: Color, vol_emit
 	env.fog_height_density = HAZE_DENSITY * LightingQuality.ground_mist()
 	env.volumetric_fog_enabled = true
 	# ENS night: froxels catch moon shafts and window cones without orange soup at the tavern.
-	env.volumetric_fog_density = 0.011
+	env.volumetric_fog_density = 0.011        # x LightingQuality.FOG_DENSITY_K by tier, in _fog_grid (the finer grid's tuning)
+	env.set_meta(&"fog_k", 1.0)
 	env.volumetric_fog_albedo = vol_albedo
 	env.volumetric_fog_emission = vol_emit
-	env.volumetric_fog_emission_energy = 0.11
+	env.volumetric_fog_emission_energy = 0.07   # 24 Nov AAA pass (was 0.11): less glow from nowhere, more light from the moon and the fires
 	env.volumetric_fog_anisotropy = 0.62      # 24 Nov lighting pass (was 0.55): light scatters forward, so the moon's beams through the canopy read and the haze toward the moon is brighter than away from it. Free (a fog parameter)
 	env.volumetric_fog_length = 50.0
 	env.volumetric_fog_detail_spread = 1.15
@@ -116,7 +118,7 @@ static func _fog(env: Environment, fog_light: Color, vol_albedo: Color, vol_emit
 	# flat colour; now 0.4 x that plus 0.6 x 0.125 x (0.8 x the up tint + 0.2 x the horizon band) = 0.0262, walls and
 	# undersides less (never brighter on average). Zero per-frame cost. Interiors.warm_ambient still takes the sky share to 0.
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy = 0.125
+	env.ambient_light_energy = AMBIENT_ENERGY  # 24 Nov AAA pass (was 0.125): the shade a step darker under the stronger moon key
 	env.ambient_light_sky_contribution = LightingQuality.sky_ambient()
 	env.ambient_light_color = Color(0.24, 0.22, 0.34)
 	env.tonemap_exposure = 1.0
@@ -146,10 +148,14 @@ static func _fog(env: Environment, fog_light: Color, vol_albedo: Color, vol_emit
 ## lantern's pool still reads warm against the blue. zz/light_pass: every value here A/B'd from fourteen views.
 const MOON_ELEVATION := 46.0          ## degrees above the horizon
 const MOON_BEARING := 135.0           ## where it stands: degrees east of north (north is -z)
-const MOON_ENERGY := 0.88             ## darker (Luke, "darker moon"): the land is dark, the landmarks carry the night
+const MOON_ENERGY := 1.12             ## darker (Luke, "darker moon"): the land is dark, the landmarks carry the night
+                                      ## (24 Nov AAA night pass: 0.88 -> 1.12 with the fill cut from 0.48 to 0.22 and the ambient 0.125 -> 0.11,
+                                      ## so the moon is the KEY: lit faces about 4:1 over shaded ones (was under 2:1), the shade darker than
+                                      ## before, the lit side brighter. Forms read by value, not by outline (captures: lighting.md).)
                                       ## (24 Nov lighting pass: 1.05 still lit the meadow grass evenly teal and the henge's lit braziers read as two
                                       ## orange specks with no pool on the stones; a step darker so the fires carry their ground)
-const MOON_COLOR := Color(0.66, 0.78, 1.0)
+const MOON_COLOR := Color(0.76, 0.83, 1.0)   ## 24 Nov AAA pass (was 0.66, 0.78, 1.0): silver-blue, not cyan, so local colour (rust earth,
+                                             ## moss, heather) survives in the moonlit faces; the blue lives in the shade and the fog
 const MOON_FOG := 0.22                ## its share in the volumetric fog (0.62 at the old energy: the haze takes about twice the moonlight, not 3.75 times)
 
 
@@ -175,8 +181,9 @@ static func _moon(moon: DirectionalLight3D, far_m: float) -> void:
 ## The night's fill (14 Nov, the visual pass): a weak, shadowless light from the moon's far side, low over the north-west.
 ## Looking south toward the moon every wall and trunk was a flat black cut-out (only the 0.125 ambient on it); this
 ## gives their faces form without lifting the shadows the moon casts (it casts none itself) or drawing a second moon.
-const FILL_ENERGY := 0.48             ## (24 Nov: was 0.6, 65 % of the moon it backs; form, not a second moonlight)
-const FILL_COLOR := Color(0.58, 0.64, 0.86)
+const FILL_ENERGY := 0.22             ## (24 Nov: was 0.6, then 0.48; the AAA pass: 0.22, under a quarter of the moon. At 0.48 the moon's far side
+                                      ## was lit to half the near side and every wall read flat; the fill only keeps a shaded face from black)
+const FILL_COLOR := Color(0.44, 0.42, 0.92)   ## deep blue-violet (was 0.58, 0.64, 0.86): the shade's colour, apart from the moon's silver
 const FILL_ELEVATION := 24.0
 
 
@@ -240,6 +247,7 @@ static func apply_quality(env: Environment, cam: Camera3D) -> void:
 	env.ssr_fade_out = 2.0
 	env.ssr_depth_tolerance = 0.2
 	_glow_budget(env)
+	_fog_grid(env)
 	var attrs := cam.attributes as CameraAttributesPractical
 	if attrs == null:
 		attrs = CameraAttributesPractical.new()
@@ -248,6 +256,31 @@ static func apply_quality(env: Environment, cam: Camera3D) -> void:
 	attrs.dof_blur_far_enabled = false
 	attrs.dof_blur_near_enabled = false
 	_detail(cam)
+
+
+## The froxel grid by tier (LightingQuality.FOG_GRID; global renderer state, set only when it changes) and the density that
+## goes with it. The density is scaled by the ratio to the last tier's factor, so the weather's additive offsets on it stay.
+static var _grid := Vector2i.ZERO
+static var _filter_on := true                 ## the project's default (rendering/environment/volumetric_fog/use_filter)
+
+
+static func _fog_grid(env: Environment) -> void:
+	var g := LightingQuality.fog_grid()
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--fog-grid="):                     # A/B in look-dev and perf runs (memory only): --fog-grid=64x48
+			g = Vector2i(int(a.trim_prefix("--fog-grid=").get_slice("x", 0)), int(a.trim_prefix("--fog-grid=").get_slice("x", 1)))
+	if g != _grid and DisplayServer.get_name() != "headless":
+		_grid = g
+		RenderingServer.environment_set_volumetric_fog_volume_size(g.x, g.y)
+	var flt := LightingQuality.fog_filter()
+	if flt != _filter_on and DisplayServer.get_name() != "headless":
+		_filter_on = flt
+		RenderingServer.environment_set_volumetric_fog_filter_active(flt)
+	var k := LightingQuality.fog_density_k()
+	var was := float(env.get_meta(&"fog_k", 1.0))
+	if not is_equal_approx(k, was) and was > 0.0:
+		env.volumetric_fog_density *= k / was
+		env.set_meta(&"fog_k", k)
 
 
 ## World detail (Settings.detail, set by the presets): how many pixels a mesh may lose before it

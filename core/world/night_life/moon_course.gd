@@ -13,6 +13,7 @@ extends Node
 ##   the moon returning over 20 s, the sky's colour with it, a toast.
 ## Held while a boss is engaged (the fight is its own moment), and not played at all with the Living Night off.
 
+const TickPhase := preload("res://core/util/tick_phase.gd")
 const Reg := preload("res://core/world/night_life/night_registry.gd")
 
 const ECLIPSE_AT := 0.5
@@ -40,6 +41,7 @@ var _told := 0                            ## toasts given: 1 warning, 2 totality
 
 
 func _ready() -> void:
+	_tick = TickPhase.first(self, 0.1)
 	Events.boss_engaged.connect(func(_b: Node, _t2: String) -> void: _boss = true)
 	Events.boss_slain.connect(func(_id: String) -> void: _boss = false)
 	Events.respawned.connect(func(_at: Vector3) -> void: _boss = false)
@@ -59,7 +61,7 @@ func _process(delta: float) -> void:
 	_tick -= delta
 	if _tick > 0.0:
 		return
-	_tick = 0.1
+	_tick = TickPhase.next(_tick, 0.1)
 	_apply()
 
 
@@ -110,10 +112,10 @@ func _apply() -> void:
 	var col := Atmosphere.MOON_COLOR.lerp(Color(0.8, 0.88, 1.0), 0.35 * high)
 	# a veil: the light breathes a tenth, and slow clouds take a quarter now and then
 	var veil := 1.0 - 0.08 * (0.5 + 0.5 * sin(_t * 0.09)) - 0.17 * pow(maxf(0.0, sin(_t * 0.023 + 1.7) * sin(_t * 0.061)), 2.0)
-	moon.light_energy = Atmosphere.MOON_ENERGY * veil * Reg.moon_gain * Reg.arena_dim * Reg.weather_dim * lerpf(1.0, 0.1, e)
+	moon.light_energy = Atmosphere.MOON_ENERGY * veil * Reg.moon_gain * Reg.arena_dim * Reg.weather_dim * Reg.light_key * lerpf(1.0, 0.1, e)
 	_last = moon.light_energy
-	moon.light_color = col.lerp(COPPER, e)
-	moon.light_volumetric_fog_energy = LightingQuality.moon_fog(Atmosphere.MOON_FOG) * lerpf(1.0, 0.2, e)
+	moon.light_color = (col * Reg.light_tint).lerp(COPPER, e)
+	moon.light_volumetric_fog_energy = LightingQuality.moon_fog(Atmosphere.MOON_FOG) * Reg.shaft_mul * lerpf(1.0, 0.2, e)
 	if fill != null and is_instance_valid(fill):
 		var fb := deg_to_rad(bearing + 180.0)
 		var fe := deg_to_rad(Atmosphere.FILL_ELEVATION)

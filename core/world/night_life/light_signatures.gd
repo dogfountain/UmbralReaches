@@ -15,6 +15,7 @@ extends Node3D
 ## surging rows' boost, and a few uniforms a frame. It wrote every card from GDScript 16 times a second (Living Night
 ## costs, 21 Nov). A handful of ground raycasts at start.
 
+const TickPhase := preload("res://core/util/tick_phase.gd")
 const Reg := preload("res://core/world/night_life/night_registry.gd")
 
 const CARD_SHADER := preload("res://core/world/night_life/signature_card.gdshader")
@@ -55,6 +56,7 @@ static var _pool_tex: ImageTexture
 
 
 func _ready() -> void:
+	_tick = TickPhase.first(self, TICK)
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	top_level = true
 	global_transform = Transform3D.IDENTITY
@@ -129,7 +131,7 @@ func _process(delta: float) -> void:
 	_tick -= delta
 	if _tick > 0.0:
 		return
-	_tick = TICK
+	_tick = TickPhase.next(_tick, TICK)
 	var sig := hash([Reg.on, Reg.kind, Reg.gain, Reg.pos, Reg.ground, Reg.real])
 	if sig != _sig:
 		_sig = sig

@@ -9,7 +9,11 @@ extends Node
 const TickPhase := preload("res://core/util/tick_phase.gd")
 const Reg := preload("res://core/world/night_life/night_registry.gd")
 
-## biome -> [shadow tint, mid tint, saturation]
+## biome -> [shadow tint, mid tint, saturation]. 24 Nov AAA pass: RELATIVE to the grade's own base (grade_material.tres): the tints are
+## blended in by REGION_MIX and the saturation is a factor over BASE_SAT (the rows were written against a 1.55 base). They used to replace
+## the base outright, so the material's own grade never reached the screen in any region with a biome, and every region was navy.
+const REGION_MIX := 0.35
+const BASE_SAT := 1.55
 const BIOME := {
 	"oldforest": [Vector3(0.06, 0.04, 0.22), Vector3(0.24, 0.36, 0.96), 1.7],      # amethyst-teal shade
 	"fen": [Vector3(0.0, 0.07, 0.19), Vector3(0.12, 0.44, 0.84), 1.7],             # deep teal
@@ -100,9 +104,9 @@ func _choose() -> void:
 	var biome := String(r.get("biome", ""))
 	if BIOME.has(biome):
 		var row: Array = BIOME[biome]
-		_goal_shadow = row[0]
-		_goal_mid = row[1]
-		_goal_sat = float(row[2])
+		_goal_shadow = _base_shadow.lerp(row[0], REGION_MIX)
+		_goal_mid = _base_mid.lerp(row[1], REGION_MIX)
+		_goal_sat = _base_sat * float(row[2]) / BASE_SAT
 	# the grey before the morning: the mid tint warms a little
 	var dawn := maxf(smoothstep(0.88, 1.0, Reg.clock), smoothstep(0.08, 0.0, Reg.clock))
 	_goal_mid = _goal_mid.lerp(Vector3(0.30, 0.38, 0.82), 0.4 * dawn)

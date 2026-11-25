@@ -180,6 +180,8 @@ func _process(delta: float) -> void:
 const EYE_ROOM := 0.9
 const EYE_IN_RATE := 0.35            ## per second down into a room (about 0.3 s)
 const EYE_OUT_RATE := 0.025          ## per second back out (about 4 s)
+var _night_air: Node = null           ## core/world/night_air.gd (the weather's exposure bias)
+var _night_air_tries := 0
 
 
 func _adapt_eye(delta: float) -> void:
@@ -192,10 +194,15 @@ func _adapt_eye(delta: float) -> void:
 	if _eye_t <= 0.0:
 		_eye_t = 0.25
 		_eye_in = Interiors.at(_player.global_position) if _player != null and _player.is_inside_tree() else 0.0
-	var want := lerpf(1.0, EYE_ROOM, _eye_in)
+	# the weather's eye (WxState.light.exposure_bias through NightAir, in stops): an eclipse darker, a whiteout brighter; never above 1.15
+	var bias := float(_night_air.get("exposure_bias")) if _night_air != null and is_instance_valid(_night_air) else 0.0
+	if _night_air == null and _night_air_tries < 10 and Engine.get_process_frames() % 120 == 0:
+		_night_air_tries += 1                 # (looked for ten times over the load, then never: --no-light-director has none)
+		_night_air = get_tree().root.find_child("NightAir", true, false)
+	var want := minf(lerpf(1.0, EYE_ROOM, _eye_in) * pow(2.0, bias), 1.15)
 	var next := move_toward(_eye, want, (EYE_IN_RATE if want < _eye else EYE_OUT_RATE) * delta)
 	if not is_equal_approx(next, _eye):
-		_eye = minf(next, 1.0)
+		_eye = minf(next, 1.15)
 		_env.tonemap_exposure = _eye
 
 
