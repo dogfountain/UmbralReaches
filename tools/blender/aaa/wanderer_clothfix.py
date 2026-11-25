@@ -14,9 +14,12 @@ rebuilds the LODs from them). Idempotent: each mesh carries the version it was f
   * the mantle's collar drawn in under the hood's rim, and the rim let down over it: one hood over a shoulder cape;
   * UV2 (the weave's metric box projection) rebuilt where the shape moved.
 """
+import math
+
 import bmesh
 import bpy
 import numpy as np
+from mathutils import Vector
 
 VERSION = 1
 BACK_FLARE = 0.13          # m the coat's back hem goes out (Blender: +Y is behind him)
@@ -253,6 +256,160 @@ def second_pass(coat, hood, mantle):
             _mark(ob, "smooth2")
 
 
+# --- round 7 (26 Nov): ease and more chains (lead: "the coat balloons into a wide bell ... the body moves the robe like heavy
+# wool, not by inflating it"). The coat had no ease: a stride could only be covered by turning whole panels out, and the skirt
+# stretched round its hem. Now it is cut like a long travelling coat: fuller below the waist with soft gathered folds, the
+# front split open again from mid-thigh, and sixteen shorter chains of four segments round the skirt (eight of three before),
+# each hanging ON the cloth, so a panel folds and swings locally over a knee instead of the skirt flaring.
+EASE = 0.075               # m out at the knee and below (front and sides; the back already hangs out 18 cm)
+EASE_TOP = 0.93            # z where the ease starts, and where it is full
+EASE_FULL = 0.5
+FOLDS = 14                 # gathered folds round the skirt, their depth (m)
+FOLD_AMP = 0.011
+SPLIT_FROM = 0.80          # z: the front split opens again from here down (it was closed down to the knee)
+SPLIT_GAP = 0.035          # m each edge steps back from the centre at the hem
+N_CHAINS = 16
+CHAIN_DROPS = [0.02, 0.22, 0.42, 0.62]     # m below the hip joint for the chain joints (the hem the last tail)
+CHAIN_SIGMA = 0.24         # rad: how far round a chain's share of the cloth reaches
+
+
+def _hips_xy_z():
+    arm = bpy.data.objects["UmbralHumanoid"]
+    h = arm.matrix_world @ arm.data.bones["Hips"].head_local
+    return h.x, h.y, h.z
+
+
+def ease_and_folds(ob):
+    if _done(ob, "ease"):
+        print("WA clothfix: %s ease already done" % ob.name)
+        return
+    cx, cy, _hz = _hips_xy_z()
+    co = _co(ob)
+    dx, dy, z = co[:, 0] - cx, co[:, 1] - cy, co[:, 2]
+    r = np.maximum(np.hypot(dx, dy), 1e-4)
+    th = np.arctan2(dx, -dy)                                          # 0 in front (-Y), + toward +X
+    s = _smoothstep(EASE_TOP, EASE_FULL, z)
+    behind = _smoothstep(0.3, 0.9, dy / r)                            # (+Y is behind him)
+    dr = EASE * s * (1.0 - 0.6 * behind) + FOLD_AMP * s * np.cos(FOLDS * th)
+    co[:, 0] += dx / r * dr
+    co[:, 1] += dy / r * dr
+    # the front split open again below mid-thigh: each edge's band steps back to its own side
+    front = _smoothstep(-0.25, -0.6, dy / r)             # the front third
+    near = 1.0 - _smoothstep(0.05, 0.35, np.abs(th))                  # within ~20 degrees of the split
+    open_ = _smoothstep(SPLIT_FROM, SPLIT_FROM - 0.3, z)
+    co[:, 0] += np.sign(dx) * SPLIT_GAP * open_ * near * front
+    _set_co(ob, co)
+    _mark(ob, "ease")
+    print("WA clothfix: %s eased (%.3f m at the knee), %d folds, the split open from z %.2f" % (ob.name, EASE, FOLDS, SPLIT_FROM))
+
+
+def _chain_points(co, cx, cy, th, zs):
+    """points ON the cloth (the mean of the shell's two faces) at angle th round the hips' axis and heights zs; the last at the
+    hem (the cloth's lowest at that angle)"""
+    dx, dy = co[:, 0] - cx, co[:, 1] - cy
+    ang = np.arctan2(dx, -dy)
+    d = np.abs((ang - th + math.pi) % (2 * math.pi) - math.pi)
+    sel = co[d < 0.16]
+    if len(sel) < 10:
+        sel = co[np.argsort(d)[:60]]
+    pts = []
+    for i, zq in enumerate(zs):
+        if i == len(zs) - 1:
+            zq = sel[:, 2].min() + 0.03
+        band = sel[np.abs(sel[:, 2] - zq) < 0.04]
+        if len(band) == 0:
+            band = sel[np.argsort(np.abs(sel[:, 2] - zq))[:8]]
+        rr = np.hypot(band[:, 0] - cx, band[:, 1] - cy).mean()
+        pts.append(Vector((cx + math.sin(th) * rr, cy - math.cos(th) * rr, zq)))
+    return pts
+
+
+def rechain(coat):
+    """the robe's chains rebuilt: N_CHAINS round the skirt, four segments each, on the cloth; the coat's robe weight (whatever
+    share of each vertex the old chains carried) given to the new ones by angle (never across the front split) and height"""
+    if _done(coat, "chains16"):
+        print("WA clothfix: chains already rebuilt")
+        return
+    arm = bpy.data.objects["UmbralHumanoid"]
+    cx, cy, hz = _hips_xy_z()
+    co = _co(coat)
+    ths = [((k + 0.5) / N_CHAINS) * 2 * math.pi for k in range(N_CHAINS)]
+    ths = [t if t <= math.pi else t - 2 * math.pi for t in ths]
+    zs = [hz - d for d in CHAIN_DROPS] + [0.0]
+    chains = [_chain_points(co, cx, cy, th, zs) for th in ths]
+    bpy.context.view_layer.objects.active = arm
+    bpy.ops.object.mode_set(mode="EDIT")
+    eb = arm.data.edit_bones
+    for b in [b for b in eb if b.name.startswith("Cloth_robe_")]:
+        eb.remove(b)
+    names = []
+    inv = arm.matrix_world.inverted()
+    for k, pts in enumerate(chains):
+        prev = eb["Hips"]
+        row = []
+        for i in range(len(pts) - 1):
+            b = eb.new("Cloth_robe_%d_%d" % (k, i))
+            b.head, b.tail = inv @ pts[i], inv @ pts[i + 1]
+            b.parent = prev
+            b.use_connect = i > 0
+            b.use_deform = True
+            prev = b
+            row.append(b.name)
+        names.append(row)
+    bpy.ops.object.mode_set(mode="OBJECT")
+    # weights: each vertex's old robe share, by angle (Gaussian, the split's sides kept apart) and by height (hat functions)
+    mids = [(zs[i] + zs[i + 1]) * 0.5 for i in range(len(zs) - 1)]
+    mids[-1] = min(mids[-1], zs[-2] - 0.12)
+    for ob in [o for o in bpy.data.objects if o.type == "MESH" and "_LOD" not in o.name and any(g.name.startswith("Cloth_robe_") for g in o.vertex_groups)]:
+        old = [g for g in ob.vertex_groups if g.name.startswith("Cloth_robe_")]
+        oi = {g.index for g in old}
+        share = np.zeros(len(ob.data.vertices))
+        for v in ob.data.vertices:
+            share[v.index] = sum(g.weight for g in v.groups if g.group in oi)
+        for g in old:
+            ob.vertex_groups.remove(g)
+        groups = [[ob.vertex_groups.new(name=n) for n in row] for row in names]
+        oc = _co(ob)
+        dx, dy, z = oc[:, 0] - cx, oc[:, 1] - cy, oc[:, 2]
+        ang = np.arctan2(dx, -dy)
+        for vi in np.nonzero(share > 1e-4)[0]:
+            a = ang[vi]
+            gw = np.array([math.exp(-(((a - t + math.pi) % (2 * math.pi) - math.pi) / CHAIN_SIGMA) ** 2) for t in ths])
+            if abs(a) < 0.5:                                          # by the front split: its own side's chains only
+                side = np.array([1.0 if (t > 0) == (a > 0) else 0.0 for t in ths])
+                gw = gw * side
+            gw /= max(gw.sum(), 1e-6)
+            zz = z[vi]
+            hw = np.zeros(len(mids))
+            if zz >= mids[0]:
+                hw[0] = 1.0
+            elif zz <= mids[-1]:
+                hw[-1] = 1.0
+            else:
+                for i in range(len(mids) - 1):
+                    if mids[i] >= zz >= mids[i + 1]:
+                        u = (mids[i] - zz) / (mids[i] - mids[i + 1])
+                        hw[i], hw[i + 1] = 1 - u, u
+            for k in range(N_CHAINS):
+                if gw[k] < 0.02:
+                    continue
+                for i in range(len(mids)):
+                    w = share[vi] * gw[k] * hw[i]
+                    if w > 0.004:
+                        groups[k][i].add([int(vi)], float(w), "ADD")
+        print("WA clothfix: %s re-skinned to %d chains (%d vertices carried by the robe)" % (ob.name, N_CHAINS, int((share > 1e-4).sum())))
+    _mark(coat, "chains16")
+
+
+def third_pass(coat):
+    ease_and_folds(coat)
+    rechain(coat)
+    if not _done(coat, "smooth3"):
+        coat["clothfix_smooth"] = 0
+        smooth_weights(coat, 0.5, 6)
+        _mark(coat, "smooth3")
+
+
 def run():
     coat = bpy.data.objects["G_Coat"]
     unweight_legs(coat)
@@ -263,6 +420,7 @@ def run():
         if ob is not None:
             smooth_weights(ob, f, r)
     second_pass(coat, bpy.data.objects["G_Hood"], bpy.data.objects["G_Mantle"])
+    third_pass(coat)
     for name in ("G_Coat", "G_Mantle", "G_Hood"):
         uv2(bpy.data.objects[name])
     print("WA clothfix done")

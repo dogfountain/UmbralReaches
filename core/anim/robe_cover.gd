@@ -28,7 +28,8 @@ const MAX_SWING := 2.8                  ## rad: the most a panel is turned out f
 const COUPLE := 0.3                     ## how far each robe bone is drawn toward its two neighbours' turn (the cloth between two
                                         ## chains is one piece: chains swinging apart stretched the skin between them)
 const BEND := 0.35                      ## rad: the sharpest fold the springs' coupling allows at a joint down a robe chain
-const SPREAD := 0.25                    ## a panel lifted by a leg takes its neighbours along this far (the skin between is one piece)
+const SPREAD := 1.0                     ## the neighbours' share in a chain's lift (a smooth field round the skirt, see step 2)
+const OWN := 0.8                        ## a chain never lifts less than this of what its own legs ask (the GPU push does the rest)
 const FOLD_LIM := 0.3                   ## rad: the sharpest fold the drape makes at a joint down a chain
 const KEEP_FRONT := 0.15                ## the share of the lift above a joint the cloth below keeps: the front drapes over the knee,
 const KEEP_BACK := 0.85                 ## the back swings out over a heel nearly as one panel
@@ -72,6 +73,7 @@ var _hq_prev := Quaternion.IDENTITY
 var _hips_rest_q := Quaternion.IDENTITY
 
 const ANG := 72
+const IST := 8                           ## stride of _inset per chain (its joints and the hem)
 const SAMPLES := {"UpperLeg": [0.3, 0.55, 0.8, 1.0], "LowerLeg": [0.0, 0.33, 0.66, 1.0], "Foot": [0.0, 0.5, 1.0], "Toes": [1.0]}
 
 ## The robe's skin without the legs (call once on the instanced model, before anything duplicates its meshes): a robe vertex
@@ -260,6 +262,18 @@ func setup(sk: Skeleton3D) -> bool:
 	_cf.resize(n)
 	_cf.fill(0.0)
 	_gq.resize(n)
+	# the front split (a coat of twelve or more chains is cut open there, its two sides skinned apart): the neighbouring pair
+	# straddling the front, never coupled nor sharing a lift
+	_split = -1
+	if _seg.size() >= 12:
+		var best := -INF
+		var hz := sk.get_bone_global_rest(_hips).origin
+		for ci in _seg.size():
+			var a := sk.get_bone_global_rest((_seg[ci] as PackedInt32Array)[0]).origin - hz
+			var b := sk.get_bone_global_rest((_seg[(ci + 1) % _seg.size()] as PackedInt32Array)[0]).origin - hz
+			if signf(a.x) != signf(b.x) and a.z + b.z > best:
+				best = a.z + b.z
+				_split = ci
 	_rneed.resize(n)
 	for ci in _seg.size():
 		for b: int in _seg[ci]:
@@ -301,7 +315,7 @@ func _geometry(sk: Skeleton3D) -> void:
 		joints.append(js)
 	_wt.resize(nc * ANG)
 	_wt.fill(0.0)
-	_inset.resize(nc * 4 + _ldir.size())
+	_inset.resize(nc * IST)
 	_inset.fill(0.04)
 	var tot := PackedFloat32Array()
 	tot.resize(ANG)
@@ -383,7 +397,7 @@ func _geometry(sk: Skeleton3D) -> void:
 		for j in js.size():
 			var rin: float = inner[ch][j]
 			if rin < INF:
-				_inset[ch * 4 + j] = Vector2(js[j].x - o.x, js[j].z - o.z).length() - rin
+				_inset[ch * IST + j] = Vector2(js[j].x - o.x, js[j].z - o.z).length() - rin
 	sk.set_meta(key, [_wt, _inset])
 
 
@@ -393,14 +407,14 @@ func _inset_at(c: int, drop: float) -> float:
 	var n := bones.size()
 	var b0 := _base[c]
 	var prev_d := 0.0
-	var prev_i := _inset[c * 4]
+	var prev_i := _inset[c * IST]
 	for j in range(1, n + 1):
 		var dj: float
 		if j < n:
 			dj = _drop[b0 + j]
 		else:
 			dj = _drop[b0 + n - 1] + _len[b0 + n - 1]
-		var ij := _inset[c * 4 + mini(j, 3)]
+		var ij := _inset[c * IST + mini(j, IST - 1)]
 		if drop <= dj:
 			return lerpf(prev_i, ij, clampf((drop - prev_d) / maxf(dj - prev_d, 0.001), 0.0, 1.0))
 		prev_d = dj
@@ -521,11 +535,11 @@ func _step(sk: Skeleton3D, delta: float) -> void:
 		var cr: int = (c + 1) % nc
 		for s in bones.size():
 			var i := _base[c] + s
-			var t := _tg[i]
-			if s < (_seg[cl] as PackedInt32Array).size():
-				t = maxf(t, SPREAD * _tg[_base[cl] + s])
-			if s < (_seg[cr] as PackedInt32Array).size():
-				t = maxf(t, SPREAD * _tg[_base[cr] + s])
+			# the lift shared smoothly with the neighbouring chains (one piece of cloth: a lone lifted chain sheared the skin
+			# between them), never across the front split, and never below OWN of what this chain's own legs ask
+			var tl := _tg[_base[cl] + s] if s < (_seg[cl] as PackedInt32Array).size() and cl != _split else _tg[i]
+			var tr := _tg[_base[cr] + s] if s < (_seg[cr] as PackedInt32Array).size() and c != _split else _tg[i]
+			var t := maxf(OWN * _tg[i], 0.5 * _tg[i] + SPREAD * 0.5 * (tl + tr))
 			if t >= _sw[i]:
 				_sv[i] = minf(0.5 * (t - _sw[i]) / maxf(dt, 0.001), 2.5) if dt > 0.0 else 0.0
 				_sw[i] = t
