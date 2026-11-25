@@ -960,7 +960,7 @@ func _pierce_sample() -> void:
 		rec["worst_t"] = _st
 
 
-## One drawn frame: every 2nd vertex of every garment against the body's capsules as ClothBody wrote them for this pose. Raw: where
+## One drawn frame: every 3rd vertex of every garment against the body's capsules as ClothBody wrote them for this pose. Raw: where
 ## the bones (springs, wind, RobeCover...) put it; drawn: after the push the GPU gives it (ClothBody.push, the shader's twin).
 ## Depth is measured against the body's own skin (the capsule's radius), not the garment's thickness over it.
 func _clip_sample() -> void:
@@ -996,7 +996,7 @@ func _clip_sample() -> void:
 		var r: Array = rec[mn]
 		var pts := _skin(m, g)
 		var fr_raw := 0
-		for i in range(0, pts.size(), 2):
+		for i in range(0, pts.size(), 3):
 			var p := pts[i]
 			var d0 := ClothBody.depth(p, ca, cb)
 			var q := ClothBody.push(p, pad, ca, cb) if d0.x > -1.0 else p
