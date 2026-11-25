@@ -179,6 +179,13 @@ The choir is synthesised (`synth.py`: no sung-voice samples exist in the CC0 lib
 Sounds the model makes are not yet wired to the cue bank (it plays synth cues today); the AI pass writes files under
 `art/audio_ai/` and CueBank/Enemy audio pick them up in the next step.
 
-**Owed (round 9, Luke 25 Nov).** Real organ at about 30% of the whole score by stem-seconds (sacred pieces plus sections of Peal, Aurel, the Ending, a region or two, some stingers; lines, pedal, swells, registration changes, not a flat chord); the other 70% has none.
-No piece may be more than about 30% organ-like sustain (held, steady, no new onsets): `analyze.py --sustain` measures it (v7 mean 16%), `--organ` reports organ share per piece and for the whole score; phrase arcs, bow changes, humanised velocity/timing and thinner voicings still to be written.
-The loop-seam check now has a summary (`analyze.py --seam`), to be run on every render; the Rift's 30 s static harmonic stretch is still to be fixed.
+**Round 9, score v8 (Luke 25 Nov).** Two asks done in `tools/music/compose/v8.py` (a finishing pass every piece goes through after its builder; Hearthward is left as it was) and `compose/organ.py`:
+- *Organ in about 30% of the whole score* (`analyze.py --organ`: share of stem-seconds with an organ note sounding). The old flat organ tracks are removed; PLANS in v8.py write real organ onto the
+  sections of Aurel, Peal and the Ending, the Ossuary, Rift and Heights regions, the Bone Abbot and Hierarch, three stingers (act, victory, defeat) and the hall and crypt: pedal lines (root, fifth, approach tone),
+  three-voice chorales that move by the smallest steps and are lifted before each phrase end, manual melodies in four-bar arches, box swells, a hard-played `drive` under fights; registration changes
+  (soft = quiet organ + 16', mid = loud organ, full = + mixture an octave up and the 32', tutti = + a second manual and 4' pedal) are changes of track, phrase hairpins are a volume line on each track.
+  Everything else (Hearthward, Thornwood, Fen, Moor, Downs, Salt, Thornwarden, Ascended Warden, Anchoress, the cave, discovery, quest) has no organ.
+- *Organ-like sustain capped* (`analyze.py --sustain`): long held string, brass and wind notes are cut into 2 to 3 s bow strokes and breaths on a phrase arc (swell in, decay out, new onset at each change); the
+  longest end in spiccato, pizzicato or staccato figures; chords of four or more notes are thinned to three; velocity humanised about 10% and timing 16 to 24 ms; combat and boss music sends 45% less to the hall.
+- *Rift*: the chord moved every six bars, and the three swells stood on one pitch set for 30 s; the plan now moves every two bars and each swell and the choir cluster change half-way (`--stasis`: H0/12s).
+- *Seams*: `render._seam_fix` shares a level step across the loop point out over 0.7 s each side and bends away a real jump over the last 6 ms; `analyze.py --seam` now skips the pieces that do not loop (regions end in silence by design).
