@@ -44,23 +44,27 @@ const MID_THICK := 0.010                 ## an edge's midpoint this clear
 const FRICTION := 0.1                   ## of the slide along a leg it is touching, taken away each substep
 const DAMP := 1.2                        ## 1/s: the cloth's own damping, relative to the hips' travel
 const DAMP_WET := 2.6
-const AERO := 0.42                       ## 1/s: the air on a panel's face per m/s of wind across it
-const DRIVE := 1.4                       ## 1/s: back toward the garment as cut, at the hem (stronger up toward the waist)
+const WIND_GAIN := 2.2                   ## the weather's wind on the panels against the air of his own travel (a gale streams the
+                                         ## robe and ripples it; a run only trails it a little)
+const AERO := 0.3                       ## 1/s: the air on a panel's face per m/s of wind across it
+const DRIVE := 2.6                       ## 1/s: back toward the garment as cut, at the hem (stronger up toward the waist)
 const DRIVE_TOP := 14.0
 const MAXD_HEM := 0.9                    ## m: the most a hem particle may stray from the cut (the waist row: 0; a sprinting knee
                                          ## carries the front half a metre out)
-const INERTIA_LIN := 0.55                ## the share of the hips' frame motion the cloth feels (the rest it is carried by)
+const INERTIA_LIN := 0.42                ## the share of the hips' frame motion the cloth feels (the rest it is carried by)
 const INERTIA_ANG := 0.45
 const BEND := 0.45                       ## of a curvature error (along a row or down a column, against the cut's) taken out a pass
 const COMPRESS := 0.9                    ## how much of a compression the edges push back in one pass (the grid cannot fold
                                          ## between its particles: a soft give buckled it into kinks the drawn coat followed)
-const THIGH_DROP := 0.5                 ## the thighs' colliders start this far down the thigh (their round top end stood out of
+const THIGH_DROP := 0.35                 ## the thighs' colliders start this far down the thigh (their round top end stood out of
                                          ## the hips into the coat's waist, where the coat hangs from the belt anyway)
 const STRETCH_LIM := 0.025               ## the last pass clamps every edge to its cut length + this
 const BAND := 0.8                        ## the waist blend, in rows above the waist: skinned above, the grid below
 const STAFF_COLLIDES := false
 const CLASP := 0.35                      ## of a clasp's excess taken out a pass (soft: the colliders win)
 const CLASP_SLACK := 0.02                ## m: the clasp gives this much before it pulls
+const CLASP_LOW := 0.12                  ## down the cut's own opening: looser
+const CLASP_SLACK_LOW := 0.06
 const OPEN_TOP := 0.88                   ## m: the coat's fronts are separate cloth below this (the mesh is open down its front; the
                                          ## round-8 cut only parts the edges below ~0.62, but a sprinting knee rises to 0.75 and a
                                          ## seam sewn above it tore: the fronts part round the knee instead)
@@ -127,7 +131,8 @@ var _hc := Vector3.ZERO                  ## this substep's hips in the world (th
 var _gap_top := 0.0                      ## m: where the cut's own opening starts (the fronts are clasped above it, softly)
 var _ca_a := PackedInt32Array()          ## the clasp: the two fronts' edge particles above the cut's opening, held together softly
 var _ca_b := PackedInt32Array()
-var _ca_l := PackedFloat32Array()
+var _ca_l := PackedFloat32Array()          ## (the cut width plus the slack)
+var _ca_k := PackedFloat32Array()
 var _closed_rows := 0                    ## rows above the split's top: the seam between the last column and the first is sewn
 var _cap_bone := PackedInt32Array()      ## the colliders: bone, ends in the bone's rest frame, radius
 var _cap_la := PackedVector3Array()
@@ -835,10 +840,14 @@ func _build_constraints() -> void:
 	for r in range(_closed_rows, ROWS):
 		var a := r * COLS
 		var b := r * COLS + COLS - 1
-		if _rest[a].y > _gap_top and _w[a] + _w[b] > 0.0:
+		if _w[a] + _w[b] > 0.0:
+			# above the cut's opening firmly; down the opening (the cut parts there) loosely: the fronts hang together over a
+			# walk's knee and only a stride wide enough parts them far
+			var low := _rest[a].y <= _gap_top
 			_ca_a.append(a)
 			_ca_b.append(b)
-			_ca_l.append(_rest[a].distance_to(_rest[b]))
+			_ca_l.append(_rest[a].distance_to(_rest[b]) + (CLASP_SLACK_LOW if low else CLASP_SLACK))
+			_ca_k.append(CLASP_LOW if low else CLASP)
 
 
 ## The colliders: ClothBody's capsules (fitted to his trousers, boots and gloves) on the bones a skirt can meet, and the staff.
@@ -1055,7 +1064,7 @@ func _substep(h: float, damp: float, heavy: float) -> void:
 			var gust := 1.0 + 0.3 * sin(ph) + 0.18 * sin(ph * 2.3 + x.y * 5.0 + 1.3)
 			wv = wind * gust + side * (wn * turb * 0.35 * sin(ph * 1.7 + x.y * 9.0 + _t * 6.0)) \
 				+ Vector3.UP * (wn * turb * 0.18 * sin(ph * 2.9 - x.y * 7.0 + _t * 9.0))
-		var rel := wv - v
+		var rel := wv * WIND_GAIN - v
 		var a := gacc + nrm * (rel.dot(nrm) * AERO * heavy)
 		v += a * h
 		_xp[i] = x
@@ -1160,12 +1169,12 @@ func _clasp() -> void:
 		var b := _ca_b[k]
 		var d := _x[b] - _x[a]
 		var l := d.length()
-		var lim := _ca_l[k] + CLASP_SLACK
+		var lim := _ca_l[k]
 		if l <= lim:
 			continue
 		var wa := _w[a]
 		var wb := _w[b]
-		var s := (l - lim) / (l * (wa + wb)) * CLASP
+		var s := (l - lim) / (l * (wa + wb)) * _ca_k[k]
 		_x[a] += d * (s * wa)
 		_x[b] -= d * (s * wb)
 
@@ -1535,7 +1544,7 @@ static func mesh_map(mi: MeshInstance3D) -> Array:
 
 ## How much of the body's push a coat vertex takes (the shader's robe_push_weight): `m` its map (u, row, blend).
 static func push_weight(m: Vector3) -> float:
-	return smoothstep(1.6, 2.8, m.y) if m.z > 0.0 else 1.0
+	return smoothstep(0.9, 1.9, m.y) if m.z > 0.0 else 1.0
 
 
 ## The grid's particles as last drawn in the skeleton's space and their cut (the review's strips and numbers).

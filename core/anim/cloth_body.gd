@@ -61,8 +61,8 @@ static func capsules(sk: Skeleton3D, fit := true) -> Array:
 	for s in ["Left", "Right"]:
 		var kn: Vector3 = P.call(s + "LowerLeg")
 		var an: Vector3 = P.call(s + "Foot")
-		# the thigh from a little below the hip joint: its round end at the joint stood out of the hip into the coat's waist
-		defs.append([s + "UpperLeg", (P.call(s + "UpperLeg") as Vector3).lerp(kn, 0.18), kn, 0.19 * ul])
+		# the thigh from a third of the way down (round 9; 18% before): its round end at the joint stood out of the hip into the coat's waist, and over it the coat bulged
+		defs.append([s + "UpperLeg", (P.call(s + "UpperLeg") as Vector3).lerp(kn, 0.35), kn, 0.19 * ul])
 		defs.append([s + "LowerLeg", kn, an, 0.15 * ul])
 		if has.call(s + "Toes"):
 			var ball: Vector3 = P.call(s + "Toes")
