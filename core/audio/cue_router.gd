@@ -22,6 +22,7 @@ const ScoreDirector := preload("res://core/audio/score_director.gd")
 const CombatState := preload("res://core/skills/combat_state.gd")
 const RealmLand := preload("res://core/world/realm/realm_land.gd")
 const Danger := preload("res://core/life/encounters/danger.gd")
+const TickPhase := preload("res://core/util/tick_phase.gd")
 
 const FOG_SCAPES := ["fen", "tally", "mere", "reedmere", "stillwater", "nave", "sorrow"]
 const MAIN_BOSSES := ["thornwarden", "bone_abbot", "ascended_warden"]
@@ -52,6 +53,7 @@ var _rng := RandomNumberGenerator.new()
 
 
 func _ready() -> void:
+	_tick = TickPhase.first(self, 0.25)       # its own frame, apart from the other audio ticks
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_rng.seed = 8821
 	Events.combat_damage.connect(_on_damage)
@@ -267,7 +269,7 @@ func _process(dt: float) -> void:
 	_tick -= dt
 	if _tick > 0.0:
 		return
-	_tick = 0.25
+	_tick = TickPhase.next(_tick, 0.25)
 	_poll_boss()
 	_poll_fight()
 	_poll_eclipse()
