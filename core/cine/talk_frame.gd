@@ -114,7 +114,7 @@ func _start() -> void:
 	var look := CineActor._hook(_npc, &"look_at")
 	if look.is_valid():
 		look.call(_player, _player.global_position, 6.0)
-	get_tree().call_group(&"cine_listeners", &"cine_cue", _npc, &"look_at", {"target": _player})
+	get_tree().call_group(Groups.CINE_LISTENERS, &"cine_cue", _npc, &"look_at", {"target": _player})
 
 
 ## A node of the conversation is showing. A new line is the NPC's: back to the speaker's shot (a cut, if the reverse was up).

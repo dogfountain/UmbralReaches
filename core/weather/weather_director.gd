@@ -96,13 +96,6 @@ func force(id: String, at := Vector2.INF) -> Dictionary:
 	return ev
 
 
-func active_ids() -> Array:
-	var out := []
-	for e in events:
-		out.append(e.id)
-	return out
-
-
 func _make(id: String, c: Vector2, vel: Vector2) -> Dictionary:
 	var life: Array = Kinds.f(id, "life", [40.0, 90.0, 40.0])
 	return {"id": id, "c": c, "vel": vel, "t": 0.0, "r": float(Kinds.f(id, "r", 0.0)), "life": life,

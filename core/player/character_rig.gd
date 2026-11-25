@@ -1412,10 +1412,7 @@ func _footstep(speed := 0.0) -> void:
 		StaffSfx.play("tap", global_position + global_basis.x * -0.35, -15.0, 1.0, 0.06)
 	if hero and run > 0.55 and _foot[0] is Node3D:
 		# a scuff of dust from the planting foot at a run (pooled burst, same key every time)
-		var fl := (_foot[0] as Node3D).global_position
-		var fr := (_foot[1] as Node3D).global_position
-		var at := fl if fl.y < fr.y else fr
-		Vfx.burst(at + Vector3.UP * 0.04, Color(0.17, 0.16, 0.18, 0.4), {"count": 6, "life": 0.45, "speed": Vector2(0.3, 0.9), "size": 0.13, "gravity": -0.3, "dir": Vector3.UP, "spread": 70.0, "additive": false, "radius": 0.08})
+		Foley.scuff(_foot[0] as Node3D, _foot[1] as Node3D)
 
 
 ## pitch x, extra dB y, per surface

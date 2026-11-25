@@ -40,7 +40,27 @@ var _eclipse := 0.0                       ## 0 none .. 1 totality
 var _told := 0                            ## toasts given: 1 warning, 2 totality, 3 return
 
 
+## The night's hour in the game's voice (the minimap's tab reads it from the group `night_clock`): Reg.clock 0 is dusk, 1 the
+## grey before dawn.
+func clock_text() -> String:
+	if not Reg.enabled:
+		return ""
+	var c := Reg.clock
+	if _eclipse > 0.5:
+		return "The moon is out"
+	if c < 0.12:
+		return "Dusk"
+	if c < 0.35:
+		return "First dark"
+	if c < 0.65:
+		return "Deep night"
+	if c < 0.88:
+		return "The small hours"
+	return "Grey before dawn"
+
+
 func _ready() -> void:
+	add_to_group(Groups.NIGHT_CLOCK)
 	_tick = TickPhase.first(self, 0.1)
 	Events.boss_engaged.connect(func(_b: Node, _t2: String) -> void: _boss = true)
 	Events.boss_slain.connect(func(_id: String) -> void: _boss = false)

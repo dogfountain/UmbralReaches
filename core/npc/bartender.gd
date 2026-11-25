@@ -55,9 +55,15 @@ var _armed := false              ## the feet are stepping out to the stride's fi
 var _spd := 0.0                  ## 0..1 of the walking pace
 
 
+## A scene or a conversation asked something of a figure (Cine.announce, TalkFrame): see CineListen.
+func cine_cue(actor: Node, kind: StringName, args: Dictionary) -> void:
+	CineListen.answer(self, actor, kind, args)
+
+
 func _ready() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF   # r36 smooth: moved in _process, drawn as set (interpolated, it judders between ticks)
 	add_to_group(Groups.INTERACTABLE)
+	CineListen.join(self)
 	add_to_group("keep")
 	rig = DwarfRig.make({"seated": false, "seed": 5150, "apron": true, "hat": "bare", "rag": true})
 	add_child(rig)

@@ -206,10 +206,6 @@ static func wx_chunk() -> int:
 	return WX_CHUNK[tier()]
 
 
-static func wx_lens() -> float:
-	return WX_LENS[tier()]
-
-
 static func wx_frost() -> bool:
 	return WX_FROST[tier()]
 

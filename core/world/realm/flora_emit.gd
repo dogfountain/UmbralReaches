@@ -467,3 +467,19 @@ static func detail_one(mmi: Object, d: int, dens: float, rng: float) -> void:
 			_set_range(mmi, String(f[1]), re * rng)
 	elif f[1] == "c" or f[1] == "fc":
 		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if d == 0 else (f[5] as int)
+
+
+## The shared mesh of a stone or prop in the turf, from its key "kind|style|variant" (realm_flora.gd _place_prop).
+static func rock_mesh(key: String) -> Mesh:
+	var parts := key.split("|")
+	var kind := parts[0]
+	var v := int(parts[2])
+	if kind.begins_with("stone"):
+		return RockKit.boulder(v, STONE_SIZES[int(kind.substr(5))], parts[1])
+	var pr: Array = PROPS[kind]
+	match String(pr[0]):
+		"slab":
+			return RockKit.slab(v, pr[1], parts[1], 0.3 if kind == "headstone" else 0.0, kind == "headstone")
+		"cairn":
+			return RockKit.cairn(v, pr[1], parts[1])
+	return RockKit.boulder(v + 5, pr[1], parts[1])
