@@ -27,7 +27,7 @@ extends Node
 ## Attached by world/main.gd. Load by path (no class_name). `--no-light-director` to A/B.
 
 const TickPhase := preload("res://core/util/tick_phase.gd")
-const BUDGET := [14, 24, 30]                ## local lights kept lit, by Settings.detail
+const BUDGET := [14, 22, 24]                ## local lights kept lit, by Settings.detail (26 Nov 120 fps pass: 24 -> 22, 30 -> 24: the nearest ones carry the pool; the rest were 0.7 ms of Hearthward)
 const BUDGETED := [&"lamp", &"shaft", &"fill", &"hero_fill", &"glimmer", &"beacon", &"realm", &"river"]
 const PRIORITY := {&"beacon": 0.6, &"shaft": 0.9, &"lamp": 1.0, &"hero_fill": 1.0, &"realm": 1.0, &"fill": 1.15,
 	&"glimmer": 1.2, &"river": 1.3}          ## distance multipliers: lower = kept first

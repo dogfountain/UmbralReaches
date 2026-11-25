@@ -116,8 +116,12 @@ void fragment() {
     hsv.y = min(hsv.y * mix(saturation, warm_saturation, warm) * (1.0 - 0.24 * green_k) * (1.0 + jw * (1.0 - 0.5 * green_k)), 1.0);
     vec3 kept = hsv2rgb(vec3(hsv.x, hsv.y, hsv.z));
     float hp = hue_pull * mix(1.0, pull_lit, smoothstep(0.08, 0.34, hsv.z));
-    vec3 pulled = hsv2rgb(vec3(fract((h + dh * hp) / 360.0), hsv.y, hsv.z));
-    col = mix(kept, pulled, k);
+    // (26 Nov 120 fps pass: inside the band, or where the pull is fully off, the pulled colour is the kept one: skip its conversion)
+    col = kept;
+    if (dh != 0.0 && k > 0.0) {
+        vec3 pulled = hsv2rgb(vec3(fract((h + dh * hp) / 360.0), hsv.y, hsv.z));
+        col = mix(kept, pulled, k);
+    }
 
     float l = dot(col, vec3(0.2126, 0.7152, 0.0722));
     vec3 tint = mix(shadow_tint, mid_tint, smoothstep(0.0, 0.32, l));
@@ -152,17 +156,21 @@ void fragment() {
     col *= 1.0 - smoothstep(vig_in, 0.88 - 0.1 * gw, distance(SCREEN_UV, vec2(0.5))) * vig_k;
     // Gloom: a violet fringe from the frame. The centre stays clear, so a boss you are reading
     // does not disappear into the clock. Past half a bar the fringe breathes, once a second.
-    float edge = smoothstep(0.42, 1.02, length(SCREEN_UV - vec2(0.5)) * (1.05 + gloom * 0.45));
-    float gv = edge * gloom;
-    float breath = 0.82 + 0.18 * sin(TIME * 1.7) * smoothstep(0.45, 0.7, gloom);
-    vec3 fringe = col * vec3(0.62, 0.4, 1.05);
-    col = mix(col, fringe, gv * 0.85 * breath);
-    col *= 1.0 - gv * 0.18;
+    if (gloom > 0.001) {
+        float edge = smoothstep(0.42, 1.02, length(SCREEN_UV - vec2(0.5)) * (1.05 + gloom * 0.45));
+        float gv = edge * gloom;
+        float breath = 0.82 + 0.18 * sin(TIME * 1.7) * smoothstep(0.45, 0.7, gloom);
+        vec3 fringe = col * vec3(0.62, 0.4, 1.05);
+        col = mix(col, fringe, gv * 0.85 * breath);
+        col *= 1.0 - gv * 0.18;
+    }
     // Hurt: a blood-violet bite from the frame edge, biased toward the attacker
-    vec2 hd = SCREEN_UV - vec2(0.5);
-    float side = length(hurt_dir) > 0.01 ? clamp(dot(normalize(hd + 1e-4), normalize(hurt_dir)) * 0.5 + 0.5, 0.0, 1.0) : 1.0;
-    float hv = smoothstep(0.25, 0.75, length(hd) * 1.25) * hurt * (0.35 + 0.65 * side * side);
-    col = mix(col, vec3(0.55, 0.04, 0.16), hv * 0.5);   // r39: capped (was 0.75), the ground telegraphs must stay readable through a hit
+    if (hurt > 0.001) {
+        vec2 hd = SCREEN_UV - vec2(0.5);
+        float side = length(hurt_dir) > 0.01 ? clamp(dot(normalize(hd + 1e-4), normalize(hurt_dir)) * 0.5 + 0.5, 0.0, 1.0) : 1.0;
+        float hv = smoothstep(0.25, 0.75, length(hd) * 1.25) * hurt * (0.35 + 0.65 * side * side);
+        col = mix(col, vec3(0.55, 0.04, 0.16), hv * 0.5);   // r39: capped (was 0.75), the ground telegraphs must stay readable through a hit
+    }
     uint seed = uint(fract(TIME * 17.0) * 65536.0);
     col += (grain_hash(uvec2(FRAGCOORD.xy), seed) - 0.5) * grain;
     COLOR = vec4(col, 1.0);

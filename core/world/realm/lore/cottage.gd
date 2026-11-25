@@ -220,12 +220,17 @@ static func _build_modelled(L: RefCounted, site_name: String, key: String, w: fl
 		# every window of a lit cottage: its warm shaft on the ground and its glow on the wall round it
 		var wins: Array = [[Vector3(-hw + w * 0.72, 1.4, -hd + 0.25), Vector3.BACK], [Vector3(hw - w * 0.3, 1.4, hd - 0.25), Vector3.FORWARD],
 			[Vector3(hw - w * 0.7, 1.4, hd - 0.25), Vector3.FORWARD], [Vector3(-hw + 0.25, 1.4, 0.0), Vector3.RIGHT]]
-		for wn: Array in wins:
+		# 26 Nov 120 fps pass: the two windows on the front wall are one wider shaft and one glow between them (four spots and four
+		# omnis a lit cottage -> three and three)
+		var fwd: Vector3 = ((wins[1][0] as Vector3) + (wins[2][0] as Vector3)) * 0.5
+		var wins2: Array = [wins[0], [fwd, Vector3.FORWARD, true], wins[3]]
+		for wn: Array in wins2:
 			var pc: Vector3 = wn[0]
 			var inward: Vector3 = wn[1]
+			var both: bool = wn.size() > 2
 			var mouth: Vector3 = xf * (pc - inward * 0.2)
-			Interiors.shaft(L.holder, "CotTrail_%d_%d" % [int(mouth.x * 4.0), int(mouth.z * 4.0)], mouth, bas * (-inward) + Vector3(0.0, -0.55, 0.0), Color(1.0, 0.58, 0.24), 0.85, 9.5, 20.0)
-			L.light("CotGlow_%d_%d" % [int(mouth.x * 4.0), int(mouth.z * 4.0)], xf * (pc - inward * 0.6), Color(1.0, 0.58, 0.26), 0.42, 3.6)
+			Interiors.shaft(L.holder, "CotTrail_%d_%d" % [int(mouth.x * 4.0), int(mouth.z * 4.0)], mouth, bas * (-inward) + Vector3(0.0, -0.55, 0.0), Color(1.0, 0.58, 0.24), 1.3 if both else 0.85, 9.5, 28.0 if both else 20.0)
+			L.light("CotGlow_%d_%d" % [int(mouth.x * 4.0), int(mouth.z * 4.0)], xf * (pc - inward * 0.6), Color(1.0, 0.58, 0.26), 0.6 if both else 0.42, 4.3 if both else 3.6)
 		var top := 2.6 + d * 0.5 * 0.95 + (1.55 if roof != "slate" else 1.05)
 		var smoke := Vfx.emitter(Color(0.32, 0.32, 0.36, 0.35), {"count": 10, "life": 4.5, "speed": Vector2(0.25, 0.5), "size": 0.55, "gravity": -0.12, "radius": 0.1, "additive": false, "spread": 12.0})
 		if smoke:
