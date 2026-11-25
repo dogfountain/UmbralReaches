@@ -12,12 +12,15 @@ extends RefCounted
 
 const ClothCollide := preload("res://core/anim/cloth_collide.gd")
 const RobeCover := preload("res://core/anim/robe_cover.gd")
+const ClothBody := preload("res://core/anim/cloth_body.gd")
+const RobeSim := preload("res://core/anim/robe_sim.gd")
+const BACK_WEIGHT := 1.45                   ## the robe's back chains' gravity against the family's (the model faces +z)
 
 const FAMILIES := {
 	# family: [stiffness, drag, gravity, radius, damping at the root, at the end, colliders]
 	"robe": [0.6, 0.7, 2.2, 0.04, 1.0, 0.25, ["Hips", "Spine", "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "ground"]],
 	"cloak": [0.9, 0.78, 2.4, 0.04, 1.0, 0.25, ["Hips", "Spine", "Chest", "LeftUpperArm", "RightUpperArm", "ground"]],
-	"hood": [0.8, 0.7, 1.6, 0.03, 1.0, 0.35, ["Chest", "Head", "ground"]],
+	"hood": [1.6, 0.85, 2.4, 0.03, 1.0, 0.7, ["Chest", "Head", "ground"]],     # (stiff, damped to the tip: it flicked up into a bulge at the crown at a sprint and on landings; ClothBody also limits its turn)
 	"sleeveL": [0.7, 0.65, 1.8, 0.025, 1.0, 0.3, ["Chest", "Spine", "LeftUpperArm"]],
 	"sleeveR": [0.7, 0.65, 1.8, 0.025, 1.0, 0.3, ["Chest", "Spine", "RightUpperArm"]],
 	"belt": [0.6, 0.6, 2.6, 0.02, 1.0, 0.5, ["Hips", "Spine", "LeftUpperLeg", "RightUpperLeg"]],
@@ -36,7 +39,7 @@ const LOD_STEP: Array[Dictionary] = [{}, {"robe": 2, "cloak": 2, "belt": 99}, {"
 
 ## Rebuild the cloth for another level of detail (frees the old simulator and collider modifier first; nothing accumulates).
 static func set_lod(sk: Skeleton3D, lod: int) -> SpringBoneSimulator3D:
-	for nm in ["Cloth", "ClothCollide", "RobeCover"]:
+	for nm in ["Cloth", "ClothCollide", "RobeCover", "ClothBody"]:
 		var old := sk.get_node_or_null(nm)
 		if old != null:
 			sk.remove_child(old)
@@ -49,12 +52,17 @@ static func set_lod(sk: Skeleton3D, lod: int) -> SpringBoneSimulator3D:
 ## the chains (set_lod).
 static func attach(sk: Skeleton3D, size := 1.0, lod: int = 0) -> SpringBoneSimulator3D:
 	var chains: Array = []                      # [root bone, end bone, family row]
+	# a skeleton whose owner asked for the robe as real cloth (meta "robe_sim": the coat's mesh name, core/player/wanderer_look.gd):
+	# its robe chains are left at rest on the hips and core/anim/robe_sim.gd draws the skirt instead (no RobeCover)
+	var robe_sim: bool = sk.has_meta(&"robe_sim")
 	for i in sk.get_bone_count():
 		var nm := sk.get_bone_name(i)
 		if not nm.begins_with("Cloth_") or not nm.ends_with("_0"):
 			continue
 		var stem := nm.substr(0, nm.length() - 1)             # "Cloth_robe_3_"
 		var fam := nm.get_slice("_", 1)
+		if robe_sim and fam == "robe":
+			continue
 		var step: int = (LOD_STEP[clampi(lod, 0, LOD_STEP.size() - 1)] as Dictionary).get(fam, 1)
 		if int(nm.get_slice("_", 2)) % step != 0:
 			continue
@@ -70,8 +78,15 @@ static func attach(sk: Skeleton3D, size := 1.0, lod: int = 0) -> SpringBoneSimul
 	sb.setting_count = chains.size()
 	var g0 := PackedFloat32Array()              # each chain's own gravity and drag (weather() scales them for a soaked cloth)
 	var d0 := PackedFloat32Array()
+	var hb := sk.find_bone("Hips")
 	for ch in chains:
-		g0.append(float((ch[2] as Array)[2]))
+		var g := float((ch[2] as Array)[2])
+		# the robe's back hangs heavier (Luke, 25 Nov: the boot peeked under the back hem at push-off): its hem stays down over a
+		# heel instead of flaring off it in every walk; the front and sides keep the family's weight
+		if String(ch[0]).begins_with("Cloth_robe") and hb >= 0:
+			var r0 := sk.get_bone_global_rest(sk.find_bone(ch[0])).origin - sk.get_bone_global_rest(hb).origin
+			g *= lerpf(1.0, BACK_WEIGHT, smoothstep(0.2, 0.9, -r0.z / maxf(Vector2(r0.x, r0.z).length(), 0.001)))
+		g0.append(g)
 		d0.append(float((ch[2] as Array)[1]))
 	sb.set_meta(&"g0", g0)
 	sb.set_meta(&"d0", d0)
@@ -89,7 +104,7 @@ static func attach(sk: Skeleton3D, size := 1.0, lod: int = 0) -> SpringBoneSimul
 		sb.set_stiffness(k, fam[0])
 		sb.set_stiffness_damping_curve(k, _ramp(fam[4], fam[5]))
 		sb.set_drag(k, fam[1])
-		sb.set_gravity(k, fam[2])
+		sb.set_gravity(k, g0[k])
 		if hips:
 			sb.set_center_from(k, SpringBoneSimulator3D.CENTER_FROM_BONE)
 			sb.set_center_bone_name(k, "Hips")
@@ -108,16 +123,41 @@ static func attach(sk: Skeleton3D, size := 1.0, lod: int = 0) -> SpringBoneSimul
 				break
 			bi = _next(sk, bi)
 		soft.append([names, float((chains[k][2] as Array)[3]) * 0.6 * size, want])
-	var cc: SkeletonModifier3D = ClothCollide.new()
+	var cc := ClothCollide.new()
 	cc.name = "ClothCollide"
 	sk.add_child(cc)                              # after the simulator: it runs after it
-	cc.call("setup", sk, ClothCollide.body_colliders(sk), soft)
-	var rc: SkeletonModifier3D = RobeCover.new()        # a long robe kept over the legs, after both (core/anim/robe_cover.gd)
-	if rc.call("setup", sk):
-		rc.name = "RobeCover"
-		sk.add_child(rc)
+	cc.setup(sk, ClothCollide.body_colliders(sk), soft)
+	if robe_sim:
+		# the skirt as cloth (core/anim/robe_sim.gd): built once per skeleton, kept through level-of-detail switches (set_lod
+		# frees the springs' nodes, not this: its particles would snap back to the cut)
+		if sk.get_node_or_null(^"RobeSim") == null:
+			var rs := RobeSim.new()
+			var coats: Array = []
+			var coat := String(sk.get_meta(&"robe_sim"))
+			for suffix in ["", "_LOD1", "_LOD2"]:
+				var mi := sk.get_node_or_null(NodePath(coat + suffix)) as MeshInstance3D
+				if mi != null:
+					coats.append(mi)
+			rs.name = "RobeSim"
+			if rs.setup(sk, coats, sk.get_meta(&"cloth_push_mats", [])):
+				sk.add_child(rs)
+			else:
+				rs.free()
 	else:
-		rc.free()
+		var rc := RobeCover.new()        # a long robe kept over the legs, after both (core/anim/robe_cover.gd)
+		if rc.setup(sk):
+			rc.name = "RobeCover"
+			sk.add_child(rc)
+		else:
+			rc.free()
+	# last: the body made solid to the cloth, per drawn vertex on the GPU (core/anim/cloth_body.gd; only where the model's owner
+	# gave it pushable materials: the wanderer's, core/player/wanderer_look.gd)
+	var body := ClothBody.new()
+	if body.setup(sk):
+		body.name = "ClothBody"
+		sk.add_child(body)
+	else:
+		body.free()
 	return sb
 
 

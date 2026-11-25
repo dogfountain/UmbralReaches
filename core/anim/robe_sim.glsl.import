@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://bwg44uvmiias6"
+path="res://.godot/imported/robe_sim.glsl-42aaea9d8e349219a94a45c4d5135d24.res"
+
+[deps]
+
+source_file="res://core/anim/robe_sim.glsl"
+dest_files=["res://.godot/imported/robe_sim.glsl-42aaea9d8e349219a94a45c4d5135d24.res"]
+
+[params]
+

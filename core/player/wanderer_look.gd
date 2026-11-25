@@ -21,7 +21,8 @@ const UV2_TILES := 2.2
 const WEAVE := "res://art/models/aaa/wanderer_weave.png"
 const WEAVE_N := "res://art/models/aaa/wanderer_weave_n.png"
 
-var cloth: StandardMaterial3D
+var cloth: StandardMaterial3D                 ## the glb's WA_Cloth, duplicated: the values (the meshes draw cloth_sm, its shader twin)
+var cloth_sm: ShaderMaterial                  ## WA_Cloth as core/player/wanderer_cloth.gdshader: the garments pushed out of the body
 var gear: StandardMaterial3D
 var glass: StandardMaterial3D
 var orb: StandardMaterial3D
@@ -31,12 +32,21 @@ var _e_glass := 1.0
 var _e_orb := 1.0
 var lod := 0
 const SNOW := "res://core/player/wanderer_snow.gdshader"
+const CLOTH_SHADER := "res://core/player/wanderer_cloth.gdshader"
+## The garments the body pushes (core/anim/cloth_body.gd, core/anim/cloth_push.gdshaderinc) and each one's thickness over what is
+## under it (m): the coat over the tunic, the mantle and the hood over the coat, the sleeves and their bell cuffs over the arms.
+## The trousers (G_Thigh, G_Shin) are the body here: they are not pushed, they push.
+## The body the capsules are fitted to (core/anim/cloth_body.gd): skin, hair, trousers, boots, gloves (not the satchel, the belt
+## gear, the staff or the lantern, which hang off him).
+const BODY_MESHES: Array[String] = ["G_BodyHead", "G_Hair", "G_Thigh", "G_Shin", "G_Boot", "G_Glove"]
+const PUSH_PADS := {"G_Coat": 0.004, "G_Tunic": 0.002, "G_Mantle": 0.004, "G_Hood": 0.004, "G_Tail": 0.004, "G_Sleeve": 0.003, "G_Bell": 0.003}
 var _alb_cloth := Color.WHITE                 ## the cloth's and the gear's own albedo and roughness (the weather scales them)
 var _rough_cloth := 1.0
 var _spec_cloth := 0.5
 var _alb_gear := Color.WHITE
 var _rough_gear := 1.0
 var _snow_mat: ShaderMaterial
+var _push_mats: Array = []                    ## the materials core/anim/cloth_body.gd writes the body's capsules into (skeleton meta)
 var _wet := -1.0
 var _snow := -1.0
 
@@ -83,6 +93,7 @@ func setup(model: Node) -> bool:
 				cloth.detail_normal = load(WEAVE_N) as Texture2D
 			cloth.detail_uv_layer = BaseMaterial3D.DETAIL_UV_2
 			cloth.uv2_scale = Vector3(UV2_TILES, UV2_TILES, 1.0)           # UV2 is metres / 0.30; x2.2 = a 0.136 m tile, threads of about 1 mm
+		_push_material(model)
 	if gear != null:
 		_e_gear = gear.emission_energy_multiplier
 		_alb_gear = gear.albedo_color
@@ -94,11 +105,63 @@ func setup(model: Node) -> bool:
 	return not by_name.is_empty()
 
 
+## WA_Cloth as a ShaderMaterial (core/player/wanderer_cloth.gdshader: the same textures and values) on every surface that drew it,
+## each garment given its thickness (PUSH_PADS, an instance parameter; the trousers none) and the material handed to the skeleton
+## (meta "cloth_push_mats"), where core/anim/cloth_body.gd writes the body's capsules into it every drawn frame.
+func _push_material(model: Node) -> void:
+	if not ResourceLoader.exists(CLOTH_SHADER):
+		return
+	var found := model.find_children("*", "Skeleton3D", true, false)
+	if found.is_empty():
+		return
+	var sk := found[0] as Skeleton3D
+	cloth_sm = ShaderMaterial.new()
+	cloth_sm.shader = load(CLOTH_SHADER) as Shader
+	var c := cloth
+	cloth_sm.set_shader_parameter(&"albedo", c.albedo_color)
+	cloth_sm.set_shader_parameter(&"texture_albedo", c.albedo_texture)
+	cloth_sm.set_shader_parameter(&"texture_orm", c.roughness_texture)       # one ORM: occlusion R, roughness G, metal B
+	cloth_sm.set_shader_parameter(&"roughness", c.roughness)
+	cloth_sm.set_shader_parameter(&"metallic", c.metallic)
+	cloth_sm.set_shader_parameter(&"specular", c.metallic_specular)
+	cloth_sm.set_shader_parameter(&"texture_normal", c.normal_texture)
+	cloth_sm.set_shader_parameter(&"normal_scale", c.normal_scale)
+	cloth_sm.set_shader_parameter(&"texture_emission", c.emission_texture)
+	cloth_sm.set_shader_parameter(&"emission", c.emission)
+	cloth_sm.set_shader_parameter(&"emission_energy", c.emission_energy_multiplier)
+	cloth_sm.set_shader_parameter(&"detail_on", 1.0 if c.detail_enabled else 0.0)
+	cloth_sm.set_shader_parameter(&"texture_detail_albedo", c.detail_albedo)
+	cloth_sm.set_shader_parameter(&"texture_detail_normal", c.detail_normal)
+	cloth_sm.set_shader_parameter(&"uv1_scale", c.uv1_scale)
+	cloth_sm.set_shader_parameter(&"uv1_offset", c.uv1_offset)
+	cloth_sm.set_shader_parameter(&"uv2_scale", c.uv2_scale)
+	cloth_sm.set_shader_parameter(&"uv2_offset", c.uv2_offset)
+	for mi: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+		var used := false
+		for i in mi.mesh.get_surface_count():
+			if mi.get_surface_override_material(i) == cloth:
+				mi.set_surface_override_material(i, cloth_sm)
+				used = true
+		if not used:
+			continue
+		var pad := -1.0
+		for k: String in PUSH_PADS:
+			if String(mi.name).begins_with(k):
+				pad = PUSH_PADS[k]
+		mi.set_instance_shader_parameter(&"push_pad", pad)
+	_push_mats.append(cloth_sm)
+	sk.set_meta(&"cloth_push_pads", PUSH_PADS)
+	sk.set_meta(&"cloth_body_meshes", PackedStringArray(BODY_MESHES))
+	sk.set_meta(&"cloth_push_mats", _push_mats)
+
+
 ## lantern_glow (1 = the resting flicker), rune_boost (0..1, casting wakes the runes), orb_boost (0..~1).
 func tick(lantern_glow: float, rune_boost: float, orb_boost: float) -> void:
 	var rune := 1.0 + rune_boost * 2.5
 	if cloth != null:
 		cloth.emission_energy_multiplier = _e_cloth * rune
+		if cloth_sm != null:
+			cloth_sm.set_shader_parameter(&"emission_energy", _e_cloth * rune)
 	if gear != null:
 		gear.emission_energy_multiplier = _e_gear * rune
 	if glass != null:
@@ -118,6 +181,10 @@ func weather(soak: float, snow: float) -> void:
 		cloth.albedo_color = _alb_cloth * lerpf(1.0, 0.62, soak)
 		cloth.roughness = _rough_cloth * lerpf(1.0, 0.78, soak)
 		cloth.metallic_specular = lerpf(_spec_cloth, 0.56, soak)
+		if cloth_sm != null:
+			cloth_sm.set_shader_parameter(&"albedo", cloth.albedo_color)
+			cloth_sm.set_shader_parameter(&"roughness", cloth.roughness)
+			cloth_sm.set_shader_parameter(&"specular", cloth.metallic_specular)
 		if gear != null:
 			gear.albedo_color = _alb_gear * lerpf(1.0, 0.85, soak)
 			gear.roughness = _rough_gear * lerpf(1.0, 0.8, soak)
@@ -127,11 +194,16 @@ func weather(soak: float, snow: float) -> void:
 			if _snow_mat == null and ResourceLoader.exists(SNOW):
 				_snow_mat = ShaderMaterial.new()
 				_snow_mat.shader = load(SNOW) as Shader
+				_push_mats.append(_snow_mat)              # the snow lies on the cloth as drawn: pushed out of the body too
 			if _snow_mat != null:
 				_snow_mat.set_shader_parameter(&"snow", snow)
 				cloth.next_pass = _snow_mat
+				if cloth_sm != null:
+					cloth_sm.next_pass = _snow_mat
 		else:
 			cloth.next_pass = null
+			if cloth_sm != null:
+				cloth_sm.next_pass = null
 
 
 ## The cloth chains' level for the camera distance `dist` (call a few times a second); rebuilds the simulator only when the level changes.

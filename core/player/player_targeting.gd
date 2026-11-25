@@ -336,12 +336,23 @@ func _facing(delta: float, horiz: Vector3, sprint_held: bool) -> void:
 		var free_run := spd > 2.2 and (not locked or (sprint_held and spd > player.walk_speed * 1.05))
 		var diff := angle_difference(move_yaw, aim_yaw)
 		if free_run and absf(diff) < 1.9:
-			player._visual.rotation.y = lerp_angle(player._visual.rotation.y, move_yaw, 1.0 - exp(-lerpf(15.0, 9.0, player._run_blend) * delta))
+			player._visual.rotation.y = turn_toward(player._visual.rotation.y, move_yaw, lerpf(15.0, 9.0, player._run_blend), delta)
 			want_twist = clampf(angle_difference(player._visual.rotation.y, aim_yaw), -1.15, 1.15)
 		else:
 			player._visual.rotation.y = lerp_angle(player._visual.rotation.y, aim_yaw, 1.0 - exp(-14.0 * delta))
 	elif spd > 0.2:
 		var rate := lerpf(15.0, 9.0, player._run_blend)
-		player._visual.rotation.y = lerp_angle(player._visual.rotation.y, atan2(-horiz.x, -horiz.z), 1.0 - exp(-rate * delta))
+		player._visual.rotation.y = turn_toward(player._visual.rotation.y, atan2(-horiz.x, -horiz.z), rate, delta)
 	_twist = lerpf(_twist, want_twist, 1.0 - exp(-10.0 * delta))
 	player._visual.twist = _twist
+
+
+const FACE_MAX := 11.0                  ## rad/s: the most the body's facing turns toward where he travels (a reversal swung the
+                                        ## travel direction 180 degrees as the speed crossed zero, and the facing's ease turned the
+                                        ## body 40-70 degrees in a frame at the start of a pivot; the pivot clip takes ~0.3 s)
+
+
+## The facing eased toward `to` at `rate` (1/s) with its turn capped at FACE_MAX (the review's stand-in uses the same).
+static func turn_toward(from: float, to: float, rate: float, delta: float) -> float:
+	var step := angle_difference(from, to) * (1.0 - exp(-rate * delta))
+	return from + clampf(step, -FACE_MAX * delta, FACE_MAX * delta)

@@ -592,3 +592,388 @@ Not yet Destiny-alive (owed):
   generator; they were not reviewed in video).
 - Cloth (another owner): at a sprint and on landings the hood's tip flicks up into a bulge at the crown; the leading knee
   still shows through the closed front in the run.
+
+## Round 7 (25 Nov): the body moves the robe (Luke: "The front leg phases through the robe, it doesn't push it out of the way", "The whole robe cannot clip with the body at all", "No clipping, only the body moving the robe")
+
+Why the leg went through: RobeCover let the front panels follow a knee only 35% of the way; its clearance was taken from the
+chain line, which hangs 3-8 cm OUTSIDE the cloth it carries (the chains were placed at 1.28x the coat's radius), and was 6 cm
+for trousers 7-8 cm thick; ClothCollide's soft leg colliders sat on the skeleton's leg line, which runs up to 9 cm outside his
+modelled legs at the ankle (his trousers and boots hang at x = 0.10-0.11 m, the leg bones at 0.12-0.20). In a run a third of
+the thigh and shin vertices were drawn outside the coat, up to 42 cm out: the whole leading leg in front of the cloth.
+
+Now, every drawn frame, in this order (wind, gusts, rain weight and the body's travel act first, in the springs):
+1. **RobeCover (core/anim/robe_cover.gd, rewritten).** Every panel, the front ones included, is turned out segment by segment,
+   root first, until the legs' capsules (thighs, knees, shins, heels, feet: ClothBody's, fitted to his trousers and boots) lie
+   inside the CLOTH, by 35% of the leg's radius; the rest of the leg presses into the wool and the last layer wraps it. The
+   coat is measured once at rest: how far its inner face hangs inside each chain at each joint, which chains carry the cloth
+   at each angle round him (from its own weights: a chain carrying 40% or more at a leg's angle answers for it fully, under
+   15% not at all), and what the garment as cut would already be asked at rest (subtracted: the coat lies on the trousers at
+   rest, and without this every panel stood out). The clearance is taken across the panel, not level: a panel lifted over a
+   thigh raised to the waist lies ABOVE it (a level clearance left a sprinting thigh on top of a horizontal panel). The front
+   drapes from the knee (each joint keeps 15% of the lift above it), the back swings as one panel (85%) and also covers a heel
+   or toe up to 6 cm under its hem; no fold down a chain is sharper than 0.3 rad; a lifted panel takes its neighbours 25%
+   along. A knee tucked to the chest lifts the front over it (up to 160 degrees); while the hips spin or tumble (a pivot, a roll,
+   a hard fall: 4-9 rad/s) each panel's turn is eased toward hanging as cut (sideways too): the springs, simulated about the
+   hips, flung the coat up like a skirt in a pivot and bared both legs. Out at once (a leg is never let
+   through); back on a damped spring (7.5 rad/s, damping 0.85) carrying half the speed the leg gave it: the wool falls back
+   with weight, no snap.
+2. **The springs (core/anim/cloth_springs.gd).** The back robe chains hang 1.45x heavier: the back hem stays over a pushing-off
+   boot instead of flaring off it. The hood row is stiffer and damped to the tip, and ClothBody holds each hood-tail bone
+   within 0.35 rad of rest on a soft knee (it flicked up into a bulge at the crown at a sprint and on landings with the
+   round-7 body motion).
+3. **The body is solid to the cloth, per drawn vertex (core/anim/cloth_body.gd, core/anim/cloth_push.gdshaderinc).** The last
+   skeleton modifier writes the body's 19 capsules (thighs, shins, feet, toes, pelvis, waist, chest, neck, head, upper arms,
+   forearms, hands) into the cloth materials; the vertex shader pushes every garment vertex (coat, tunic, mantle, hood, hood
+   tail, sleeves, bell cuffs) out of them after the skinning, each capsule grown by the garment's thickness (2-4 mm): a smooth
+   maximum 12 mm wide (no crease where a contact starts; the surface continuous as a leg comes and goes), three rounds (a fold
+   caught between two capsules), the normal leaning to the capsule as far as the vertex was pushed. A vertex nearer a
+   capsule's axis than 30% of its radius is left to the bones (pushing it to the far side tore the cloth across the limb):
+   that is what RobeCover's 35% clearance is for. The capsules are fitted once per skeleton: legs, boots and gloves to their
+   skin's centre line and 90th-percentile radius (the foot's sole moved across, not tilted by the shaft; the thigh starting
+   below the hip joint, whose round end stood into the coat's waist); the torso and arms, which no body mesh covers (the
+   tunic, coat, mantle and sleeves are the outermost skin there), to the space the garments leave inside them at rest. WA_Cloth
+   is drawn by core/player/wanderer_cloth.gdshader (the glb's StandardMaterial3D written out: albedo, ORM, normal, multiplied
+   emission, the weave detail on UV2) so its vertices can move; WandererLook copies its values, drives the soak and the runes
+   there and names the garments (PUSH_PADS) and the body (BODY_MESHES); the snow pass pushes the same way; the trousers and
+   boots are the body (not pushed). Other robed models get the new RobeCover with unfitted capsules (no mesh read at spawn)
+   and no GPU push.
+
+Review scene (zz/wanderer_clips_review.gd): `--clip=n` (every n-th drawn frame, every 2nd vertex of every garment against the
+capsules: raw = where the bones put it, drawn = after the shader's push, ClothBody.push being its CPU twin; depth against the
+body's own skin, the capsule radius), `--pierce=n` (the true skin: every trouser and boot vertex against the coat as drawn,
+binned round the hips' axis: "through" = outside the coat where the coat hangs; under a lifted panel or in an opening it is
+a glimpse), `--wx=gale|rain|blizzard` (that weather over every segment), `--frames-dir`, `--cam=tq` (three-quarter front,
+facing-relative), the stretch check on the garments as drawn (`--stretch-bones`: the bones alone), strips cropped round him as
+drawn, the lens no longer interpolated (it lagged him off the strips).
+
+Measured (zz/wanderer_clips_review.tscn, headless at 60 fps of game time, `--clip=15 --pierce=5 --stretch=12`, the round-7 body
+motion; every move clear, the main moves in a gale, soaked, in a blizzard). Leg vertices drawn outside the coat where it hangs
+(thigh / shin / boot %), before (master's cloth, round-6 motion) > now:
+```
+  walk          15.5 / 14.1 /  9.3  >  0.22 / 0.06 / 0.00        pivot        28.2 / 32.8 / 31.9  >  0.32 / 0.00 / 0.00
+  walk_run      33.1 / 40.5 / 23.1  >  0.38 / 0.00 / 0.12        stop_run      4.1 /  1.5 /  0.1  >  0.00 / 0.00 / 0.00
+  run_sprint    40.5 / 44.2 / 27.4  >  0.82 / 0.81 / 0.00        jump_run     33.2 / 23.4 / 12.6  >  0.29 / 0.00 / 0.00
+  start_walk    22.1 / 26.9 / 18.5  >  0.55 / 0.32 / 0.40        cast_strike  9.8 /  1.2 /  0.0  >  0.11 / 0.00 / 0.00
+  roll          17.2 / 19.0 / 12.2  >  3.73 / 3.25 / 0.00        drop_hard    30.3 / 15.9 /  5.7  >  1.21 / 2.75 / 4.91
+```
+Garment vertices more than 1 cm inside the body's capsules as drawn: coat 0.28% (clear) to 0.43% (gale, blizzard) of samples,
+bell cuffs and right sleeve 0.25-0.43%, mantle 0.05-0.07%, tunic 0.03-0.13%, hood 0.01%, tail 0; the deepest 5-9 cm are vertices
+within 30% of a capsule's axis, which the push leaves to the bones (pushing them tore the cloth across the limb), in every
+move including standing (the hand and forearm capsules round the bell cuffs and sleeves, the thighs under the coat's front).
+Not met: zero such vertices. Also not met: the stretch. The coat has no ease: any panel turned out over a striding leg widens
+the skirt round its hem, and the cloth between the eight chains stretches (garment as drawn, thighs/knees/hem edges past 5%:
+walk 34/32/24%, run 44/44/37%, against 16/18/8% before; the 99.9th percentiles past +250%). The cure is in the garment, not the
+runtime: a fuller coat below the waist and a deeper front split (Blender, tools/blender/aaa/wanderer_clothfix.py), so a stride
+fits inside it. A gale standing still still presses the front panels through the thighs (3-4% of thigh and shin vertices,
+up to 16 cm), and the roll and a hard drop still bare and cross the legs for a few frames. The hood and mantle (item 4 of the
+round) were not touched.
+
+## Round 9 (25 Nov): the robe as real cloth, and the body's owed items
+
+Why the chains failed: a mesh skinned to chains of spring bones shears and stretches between the chains, and a leg only meets
+the cloth where a chain's own bone is. After round 8, 37-53% of the skirt's edges stretched past 5% and the legs pushed through
+instead of moving the cloth. The skirt is now simulated.
+
+### The cloth (core/anim/robe_sim.gd, core/anim/robe_sim.gdshaderinc)
+
+- **A position-based cloth laid on the coat's own skirt.** At setup the coat at rest is measured: its hem height round him
+  (5-degree bins), its front opening per 2 cm of height (the angular gap at the front centre), and a grid of particles placed on
+  the garment's median surface: 24 columns round him (edge columns on the opening's edges where it is open), the belt row and a
+  ghost row above it pinned to the hips, 10 free rows down to the hem. Godot's SoftBody3D was judged and not used: it steps at
+  the physics tick only (no per-frame state for a 144 Hz frame), pins to nodes rather than a skinned belt, has no long-range
+  tethers or strain limit (the stretch this round is about), and would simulate the 9k-vertex coat itself or need the same
+  embedding anyway.
+- **Constraints**, every step (fixed 60 Hz, two passes): every grid edge and both diagonals of every cell (shear) at their cut
+  length (stretch hard, a small give in compression), a long-range tether from each particle to its column's belt point
+  (no sag can lengthen the skirt), curvature-preserving bending along rows and columns (a kink of one particle spreads instead
+  of staying), a soft clasp holding the fronts together above the cut's opening and loosely down it, a weak drive back to the
+  cut and a leash (no explosion); last, the length again (two passes): where a leg asks more cloth than the cut has (a sprinting
+  knee under the rows near the belt) the cloth keeps its length and the leg presses into it, which the GPU push wraps.
+- **The body solid.** ClothBody's fitted capsules on the thighs (from a third of the way down), shins, boots, toes, forearms and
+  hands; every particle and every row and column edge's midpoint pushed out each pass, with a little friction. Legs keep the
+  cloth outside them, arms inside (a point deep in a limb goes out on that side of it, never through to the far side: a knee
+  passing between two particles had torn the panel). The rows next to the belt meet no collider (they are pinned within 6-12 cm;
+  a thigh raised to the hip flung them). The staff's shaft is not a collider (it swings through where the coat hangs in a sprint
+  and a strike, and the cloth caught between it and a thigh tore).
+- **Forces.** Gravity; inertia scales (42% of the hips' travel and 45% of their turn felt, the rest carried; tumbling, a roll or
+  a pivot, carries the turn: the skirt does not wrap round him); air on each panel's face (it trails a run); the weather's wind
+  from WandererMotion.robe_wind (the wind's direction and strength with its travelling gust crest and a gale in it, 12 m/s at full
+  strength) with a travelling gust field and a flutter that grows with turbulence and a gale, at its own gain over the travel
+  drag; wet (WandererMotion.soak): heavier against the air, more damped.
+- **Stability.** Fixed 60 Hz steps, drawn between the last two in the hips' frame (the belt exact on the hips at any frame rate:
+  144 Hz frames mostly only draw, 30 Hz frames take two steps); reset to the cut on a teleport (the hips 1.5 m in a frame), a
+  stall past 0.25 s, or a respawn (WandererClips.revive).
+- **Drawing.** Every coat vertex below the belt (all three levels of detail) is embedded once at setup in the grid's cubic
+  B-spline surface: CUSTOM0 = (u, row, blend), CUSTOM1-3 = its rest position, normal and tangent, in a mesh rebuilt with those
+  arrays. The shader evaluates the surface as simulated and as cut, carries the vertex's offset in the surface's frame (a fold on
+  the outside of a bend tighter than the cut's flattens instead of stretching), and blends into the skinned torso above the belt.
+  The grid goes to the shader as a 24 x 24 float texture (simulated, then cut). A B-spline, not Catmull-Rom: the interpolating
+  surface turned its frame through every one-particle kink and flung 5 cm fold offsets with it. The snow pass draws the same.
+- **The coat's front cut open below the belt.** Round 6 had closed the split by moving its edges together and round 8 opened it
+  again by moving them apart, which left 185 faces stretched across the opening (0.3-0.85 m). At setup those faces are dropped
+  and each front's vertices are labelled (a breadth-first race from both flanks over the welded garment); faces the race splits
+  keep to their majority side. The fronts are free cloth below 0.88 m, clasped (softly) above the cut's own opening at ~0.62 m:
+  a walk keeps the coat closed over the thighs, a knee raised to the waist parts it. The front leg shows through the opening in a
+  run and a sprint (the cut is open; the brief allows a peek).
+- **The body's push (core/anim/cloth_push.gdshaderinc, ClothBody.push).** Still the last step for every garment. Its cut deep
+  inside a capsule (30% of the radius: left to the bones) is now a smooth fade (15-45%): a hard cut moved a vertex just outside
+  it several cm while its neighbour just inside stayed, a tear. ClothBody's thighs start a third of the way down (18% before:
+  their round top stood out of the hip and the coat bulged over it at rest). The coat takes the push from the first row under
+  the belt down.
+- **Wiring.** WandererClips sets the skeleton's meta "robe_sim" (the coat's mesh name) before ClothSprings.attach, which then
+  leaves the robe chains at rest on the hips, skips RobeCover and adds RobeSim (kept through level-of-detail switches).
+  `WandererClips.robe_sim = false` (the review's `--chains`) is round 8's robe, for the before. Other robed models (the Shade)
+  keep the chains.
+- **Cost** (not a perf test, the review's own clock, loaded Mac): ~2 ms a step in GDScript at 60 Hz (constraints ~1 ms, the
+  final length ~0.4 ms, collision candidates by row and column boxes ~0.4 ms). The step count is 60 a second at any frame rate.
+  A native solver (GDExtension or a compute shader) would take it under 0.2 ms; owed if Luke wants the headroom.
+
+### The body (WandererMotion, WandererClips, PlayerTargeting)
+
+- **In the air** (Luke: jump and fall poses held still): an air layer, every channel on its own damped spring, eased in and out by
+  weight: rising, the arms lift out and forward and the knees draw up; past the apex the arms spread, the legs reach for the
+  ground (the lead leg more), the trunk leans in and the head looks down to where he lands; a sway of the arms and a pedal of the
+  legs grow with the time aloft. A cast in the air keeps its arms.
+- **Starts** (too gentle into a walk): the start throws the weight into the first step (a kick to the inertia spring, larger the
+  faster he means to go) and the gait's own layers come in twice as fast as they leave.
+- **Stops** (a stroll stopped dead still): every stop, the stop clips' and a stroll's halting under them, sets off a settling sway
+  of the trunk over the planted feet (decaying over ~1.5 s, the arms swinging on, the head keeping its gaze) and brings the first
+  weight shift to 0.35-0.7 s after he stands (it waited 4.5-10 s).
+- **Pivot facing** (the body turned 40-70 degrees in a frame at a pivot's start): the Player's facing eases toward the travel
+  direction with its turn capped at 11 rad/s (PlayerTargeting.turn_toward; the review's stand-in uses it). On a reversal the
+  travel direction swings 180 degrees as the speed crosses zero; the cap spreads that over ~0.3 s, the pivot clip's length.
+- **Hood tip**: see the numbers below.
+
+### Review additions (zz/wanderer_clips_review.gd)
+
+`--robe=n` (every n-th drawn frame, the coat as drawn, LOD0, through the shader's CPU twin and ClothBody.push): the skirt's edges
+against their cut (max, p99, p99.9, share past 3% and 5%), every coat vertex against the body's capsules (inside past 1 mm, the
+deepest, which capsule), and every `--robe-vis`-th sample a depth raster of the coat from five lenses round him (back, back 35
+degrees either side and a low back lens at 1.15 m, all at the game's distance; and the front): every 2nd trouser and boot vertex
+facing the lens counted when nothing of the coat is in front of it ("back seen", split into the trailing leg and the other), and
+from the front only what shows with coat below it on screen (through the opening, not under the hem: "front peek").
+`--chains` (round 8's robe), `--robe-diag` (the grid, offsets, worst places), `--robe-freeze`, `--robe-nopush`, `--robe-flags=`.
+
+### Numbers (zz/wanderer_clips_review.tscn headless, --fixed-fps 60, --robe=2 --robe-vis=2; before = round 8's chains, --chains)
+
+Coat skirt edges past 3% and 5% of their cut (share of edge samples); coat vertices inside the body's capsules (% of vertex samples,
+deepest mm); the legs seen from behind (frames with any / frames sampled, leg samples); the front leg through the opening (% of leg
+samples above the hem, from the front lens). Clear:
+```
+segment       | edges >3% (b > a)      | edges >5% (b > a)      | inside % / max mm (b > a) | back seen frames, samples (b > a) | front peek % (b > a)
+settle        |  11.9 >   5.1          |   9.1 >   2.1          | 0.02/48 > 0.02/48        | 13/15    144 >  0/14      0     |  3.5 > 10.2
+idle          |  14.7 >   5.6          |  11.3 >   2.3          | 0.02/49 > 0.02/49        | 22/22    174 >  0/23      0     |  1.2 >  7.3
+start_walk    |  38.5 >  19.8          |  34.8 >  13.1          | 0.03/75 > 0.08/78        | 29/31  60116 > 13/30    917     |  7.9 > 12.6
+walk_run      |  48.4 >  25.8          |  44.9 >  18.8          | 0.09/81 > 0.32/78        | 30/30  77613 > 18/31   5276     | 21.1 > 14.7
+run_sprint    |  52.8 >  28.6          |  49.6 >  22.5          | 0.10/80 > 0.68/87        | 30/30 102473 > 28/30  27627     | 29.6 > 10.8
+sprint_run    |  49.6 >  26.6          |  46.1 >  19.5          | 0.10/80 > 0.41/78        | 15/15  46998 > 10/15   3795     | 18.5 > 16.8
+stop_run      |  27.3 >  12.6          |  23.4 >   7.0          | 0.02/53 > 0.04/69        | 20/23  27102 >  6/23     90     |  4.1 > 11.3
+turn_spot     |  27.3 >  11.3          |  22.8 >   6.2          | 0.02/86 > 0.02/52        | 10/21    274 >  1/21      2     |  1.6 > 11.1
+start_back    |  45.0 >  23.7          |  41.1 >  16.7          | 0.05/79 > 0.19/81        | 22/24  43360 > 12/24   2528     | 24.7 > 15.7
+pivot         |  45.8 >  27.6          |  42.0 >  20.7          | 0.07/81 > 0.37/80        | 18/24  24005 > 18/24  15121     | 34.5 > 17.5
+stop_2        |  42.1 >  21.5          |  38.2 >  14.8          | 0.04/79 > 0.29/79        |  8/18  14105 >  6/18   5122     | 10.6 > 24.1
+jump_stand    |  35.1 >  18.0          |  31.5 >  12.9          | 0.04/77 > 0.25/77        | 12/23   1112 >  6/23     28     | 45.4 > 22.9
+run_up        |  48.1 >  25.6          |  44.5 >  19.2          | 0.08/80 > 0.39/80        | 10/15  21353 >  8/15   1977     | 33.6 > 15.0
+jump_run      |  44.6 >  23.8          |  41.0 >  18.0          | 0.07/81 > 0.41/78        | 11/21  12109 > 12/21    162     | 62.3 > 19.4
+stop_4        |  33.5 >  15.1          |  29.2 >   9.1          | 0.02/54 > 0.02/53        | 14/18   6618 >  1/18      7     | 15.9 >  9.9
+drop_hard     |  38.6 >  20.3          |  35.0 >  15.6          | 0.14/89 > 0.45/77        | 23/27  19812 > 10/27     42     | 16.7 > 20.8
+cast_strike_c |  33.4 >  14.2          |  29.3 >   8.7          | 0.11/84 > 0.19/69        | 11/17  13977 >  0/17      0     | 16.9 > 15.4
+roll          |  51.0 >  24.9          |  47.0 >  18.6          | 0.19/86 > 0.74/89        | 11/18  29136 > 12/18  16287     | 47.0 > 36.3
+walk_start    |  35.0 >  16.3          |  30.8 >   9.9          | 0.01/70 > 0.02/54        |  7/15   6430 >  1/15     12     |  4.8 > 10.2
+walk          |  39.5 >  17.2          |  35.4 >  10.7          | 0.04/81 > 0.03/65        | 27/45  28633 >  8/45    454     | 11.4 > 10.0
+walk_turn     |  39.1 >  17.1          |  34.8 >  10.6          | 0.03/78 > 0.02/53        | 21/24  26316 >  7/24    269     |  5.0 >  9.3
+walk_stop     |  31.2 >  12.8          |  26.5 >   7.3          | 0.02/73 > 0.02/53        | 17/34   3630 >  2/33     29     |  1.0 > 11.4
+walk_gale     |  42.6 >  21.2          |  39.0 >  13.6          | 0.11/85 > 0.04/86        | 36/39  32113 > 11/40   6072     | 13.6 > 10.1
+walk_rain     |  39.7 >  17.9          |  35.5 >  10.8          | 0.02/73 > 0.02/76        | 27/36  44000 >  7/36    301     | 15.4 > 11.5
+stand_gale    |  38.6 >  18.1          |  34.5 >  10.7          | 0.05/80 > 0.05/62        | 31/36  33803 >  6/36    206     | 17.2 >  8.0
+```
+Whole run, clear: edges past 3% 38.7% > 19.0%, past 5% 34.8% > 12.8%; inside 0.06% > 0.19% of samples (deepest 89 mm both: the
+thighs, in a run and a sprint); seen from behind in 475 > 203 of 621 frames (675k > 86k leg samples); front peek 15.9% > 13.8%.
+Soaked (--wx=rain over idle, walk_run, walk, stop_run): past 3% 15.9%, past 5% 9.9%, seen from behind in 25 of 67 frames.
+In a head gale (--wx=gale over every segment; the air may lift a panel by at most a quarter of its weight):
+```
+segment       | edges >3% (b > a)      | edges >5% (b > a)      | inside % / max mm (b > a) | back seen frames, samples (b > a) | front peek % (b > a)
+settle        |  31.6 >  10.5          |  27.8 >   5.3          | 0.24/83 > 0.02/48        |  1/15      7 >  0/14      0     |  4.9 >  2.8
+idle          |  35.9 >  10.9          |  31.8 >   5.6          | 0.17/83 > 0.02/50        |  3/22     45 >  0/23      0     | 11.6 >  2.3
+walk_run      |  50.1 >  26.1          |  46.7 >  19.2          | 0.12/97 > 0.30/78        | 29/31  21365 > 20/30   3696     | 46.1 > 12.7
+run_sprint    |  53.1 >  27.3          |  49.9 >  22.3          | 0.13/87 > 0.72/89        | 28/30  34313 > 30/31  76333     | 45.8 > 15.0
+stop_run      |  40.8 >  19.9          |  37.0 >  11.8          | 0.13/81 > 0.03/68        |  4/23   2718 >  5/22   1116     |  9.4 >  4.8
+pivot         |  47.8 >  25.9          |  44.0 >  20.0          | 0.08/80 > 0.31/79        | 24/24 104905 > 23/25  84621     |  0.9 >  7.3
+jump_run      |  50.1 >  25.1          |  46.9 >  19.1          | 0.14/85 > 0.47/78        | 14/21  22679 > 11/21   2155     | 49.7 > 15.3
+roll          |  57.8 >  27.3          |  54.4 >  22.6          | 0.23/87 > 0.90/86        | 16/18  49187 > 18/18  72979     | 52.2 > 20.2
+walk          |  44.9 >  25.6          |  41.1 >  18.3          | 0.09/80 > 0.12/79        | 44/45  15938 > 40/45 122739     |  9.8 >  6.9
+```
+
+The 99.9th percentile of a moving segment stays at the histogram's +60% cap: the worst 1% are the fronts' edge strips past the
+opening's edge columns (extrapolated up to a cell), the hem's front corners (vertices up to 20 cm off the grid surface) and the
+grid itself where a leg asks more cloth than the cut has (grid edges 80-150% in a run, sprint, pivot, roll).
+
+Body (60 Hz, before > after): pivot worst angular acceleration 2029 > 1410 rad/s2 and pelvis 127 > 84 m/s2 (the facing cap), slip
+0 both; jumps and landings unchanged in their peaks (jump_stand 873 > 816, jump_run 743 > 713 rad/s2: the air layer adds no pop);
+walk start's hand accelerations 71 > 44 m/s2. Hood tip's largest one-frame move 5.3 > 2.4 cm (sprint), 6.3 > 2.3 cm (hard drop).
+Stability: at 30 Hz (two steps a frame) and 144 Hz the run's numbers match 60 Hz (past 3% 19.9% and 19.6%) and the cloth resets
+only at the review's scripted 4 m drop (a roll had reset it twice at 30 Hz until the teleport test used the hips' real position).
+
+Inspected (full-size frames, night lighting): side, front and back of walk, walk to run, sprint, stop, pivot, running jump, roll,
+stop from a walk; side and back of a head gale and a cross gale; walk start; standing jump. Sheets in the round's scratch folder
+(round9_sheets) with the final report.
+
+### Not met (stated plainly)
+
+- Stretch: about a fifth of the skirt's edges still pass 3% in motion (half of round 8's) and 1% pass 60% at the fronts' edges, the
+  front hem corners and where the grid tears under a leg. The ~3% bar is met standing (idle 5.6% of edges past 3%, from the GPU
+  push round the thighs) and in stops and turns only partly.
+- Inside the body: 0.19% of coat vertex samples (0.7% in a sprint and a roll), deepest ~9 cm in the thighs: the rows next to the
+  belt (pinned) under a thigh raised in a stride, and where the cloth keeps its length over a knee. Not zero.
+- The back leg: still seen from behind in a third of frames, mostly the trailing boot under the hem at a sprint, a pivot and a roll
+  (and the low back lens). Ten times fewer leg samples than round 8, not zero.
+- Cost: ~2-3 ms a step in GDScript at 60 steps a second (~5-8 ms measured while other runs loaded the Mac). A native solver is
+  the way to make it cheap.
+- The coat's mesh still carries round 8's web faces across the opening; they are cut at runtime. The garment's own front should be
+  cut in Blender (tools/blender/aaa/wanderer_clothfix.py) so the glb is clean.
+- A head gale: the back panel streams off the legs and they are seen from behind in two thirds of frames (as many frames as round
+  8, more leg samples in a walk); the air's lift is capped at a quarter of a panel's weight. A cross gale (stand_gale) streams the
+  robe sideways and keeps the back covered (6 of 36 frames).
+- Pre-existing, not from this round (same on round 8's code): interp_audit_test (charge orb, weather_shapes.gd MultiMesh), skill_test
+  (real_fx.gd get_world_3d), the static lint, and the ratchet lint's cloth_body/cloth_collide/cloth_springs calls and
+  wanderer_clips.gd's length (the lint fixed in round 10).
+
+## Round 10: the coat re-cut, the narrow cut, the cloth on the GPU
+
+### The coat (tools/blender/aaa/wanderer_clothfix.py, fourth pass on art/blender/aaa_wanderer.blend)
+
+- **The front cut open in the mesh.** The 185 faces stretched across the split below the belt and the strip that joined the fronts
+  (249 faces) are gone from the garment itself; the runtime no longer drops any.
+- **Wrap-over fronts.** The left front lies outside the right: the overlap grows from 4 cm under the belt to 12 cm at the hem,
+  the outer front 3.5 cm out, the inner one in. The cloth keeps the inner front 3 cm under the outer where they overlap (each of
+  the right front's three edge columns against the left's nearest, at the same angle round him).
+- **The back 2.5 cm longer**, its lower rows heavier against the air (a head gale had streamed the back panel off his legs).
+- **Narrow, not full (Luke: "Make the robe circumference smaller so it doesn't interfere much"; "I'm happy with the narrowest
+  cut").** The first re-cut added 5 cm of ease from the hips down and a 6 cm fuller back; the cut that ships takes the skirt in
+  3.5 cm from the hips (more toward the hem) with 7 cm less flare behind, no deeper folds. The trade-off, measured on the CPU
+  solver with everything else equal (walk_run, clear): the full cut hid the legs from behind in all but a few frames (849 leg
+  samples seen), the narrow one shows the trailing boot under the back hem in more than half of a stride's frames (17,360 in 17
+  of 30); stretch is the same either way (~19% of edges past 3%).
+- **The staff is not a collider** (Luke: "don't care about making the staff known to the robe"); the narrower skirt clears its
+  carry.
+
+### The solver on the GPU (core/anim/robe_sim.glsl, hosted by core/anim/robe_sim.gd)
+
+Luke: the cloth under 0.3 ms of CPU a frame. The same position-based solver (every constraint, force and rule of round 9 and the
+round-10 additions) now runs as a compute shader on the main RenderingDevice: one workgroup, one invocation per particle (24 x 12),
+the particles in shared memory for the frame's substeps. Per-particle stages (predict with gravity, air and wind; the drive and
+leash; the tethers; every capsule of the body; the ground) run on all invocations at once; the constraints that join particles
+(the edges, the bends, the clasps, the fronts' overlap) run in colour batches (greedy colouring at setup: no two constraints of a
+colour share a free particle, so each batch is a Gauss-Seidel step as on the CPU), a barrier between batches. Every particle
+meets every capsule (the CPU's per-frame candidate boxes are gone). The shader writes the particles as drawn this frame (between
+the last two steps, in the skeleton's space) straight into the RGBA32F texture the cloth shaders already read (a Texture2DRD bound
+as robe_tex): no readback. The CPU gathers the hips and the twelve capsules, packs one 1.9 KB buffer and queues the dispatch with
+RenderingServer.call_on_render_thread (the project runs a separate render thread). Every tunable stays in robe_sim.gd and goes to
+the shader in that buffer and the constraint header. Without a RenderingDevice (headless, the Compatibility renderer) WandererClips
+does not ask for the cloth and the robe keeps round 8's chains. The review reads the particles back (sync(), a stall, review only)
+and takes the dispatch's GPU time from RenderingDevice timestamps.
+
+**Cost** (the review's own clocks, windowed, --fixed-fps 60, `--robe=100000` so no readback; CPU per rendered frame):
+```
+                                   main thread   render thread   CPU a frame
+round 9  (GDScript, inline)        ~2-3 ms a step on the main thread
+round 10 (GDScript, worker task)   29-34 us      -               + 2.7-3.4 ms a step on a worker (the main thread blocked
+                                                                   0.97-3.0 ms a frame waiting for it in the headless runs)
+round 10 (GPU), sprint, clear      24.3 us       12.1 us         36.5 us
+round 10 (GPU), gale walk + sprint 23.7 us       10.2 us         34.0 us
+round 10 (GPU), all 25 moves       23.8 us        9.8 us         33.6 us   (2486 frames)
+round 10 (GPU), 9 moves in a gale  22.9 us        9.8 us         32.7 us
+```
+The bar (under 0.3 ms of CPU a frame) is met about nine times over. The dispatch's own GPU time was not measured (the
+RenderingDevice timestamps came back empty in the review and the readout was taken out).
+
+### Numbers
+
+zz/wanderer_clips_review.tscn windowed (tools/run_capture.sh), --fixed-fps 60, --robe=2 --robe-vis=2; round 8 and 9 as in the
+round-9 tables (headless, the CPU solver). The GPU solver matches the CPU one on the same narrow cut (run_sprint inside 0.70% vs
+0.68%, edges past 3% 25.7% vs 24.6%). Clear:
+```
+segment       | edges >3% (r8 > r9 > r10)  | edges >5% (r8 > r9 > r10)  | inside % / max mm (r9 > r10) | back seen frames, samples (r9 > r10)  | front peek % (r8 > r9 > r10)
+settle        |  11.9 >   5.1 >   8.3      |   9.1 >   2.1 >   4.0      | 0.02/48 > 0.02/48        |     0/14       0 >  0/14      0    |   3.5 >  10.2 >   7.0
+idle          |  14.7 >   5.6 >   9.0      |  11.3 >   2.3 >   4.5      | 0.02/49 > 0.02/49        |     0/23       0 >  0/23      0    |   1.2 >   7.3 >   6.0
+start_walk    |  38.5 >  19.8 >  18.8      |  34.8 >  13.1 >  12.4      | 0.08/78 > 0.07/77        |    13/30     917 > 17/30   1745    |   7.9 >  12.6 >   8.8
+walk_run      |  48.4 >  25.8 >  25.3      |  44.9 >  18.8 >  18.8      | 0.32/78 > 0.32/86        |    18/31    5276 > 18/31  18739    |  21.1 >  14.7 >   9.9
+run_sprint    |  52.8 >  28.6 >  25.7      |  49.6 >  22.5 >  20.3      | 0.68/87 > 0.70/82        |    28/30   27627 > 29/30  42997    |  29.6 >  10.8 >  10.1
+sprint_run    |  49.6 >  26.6 >  25.7      |  46.1 >  19.5 >  19.2      | 0.41/78 > 0.42/86        |    10/15    3795 > 11/15  13372    |  18.5 >  16.8 >  12.5
+stop_run      |  27.3 >  12.6 >  15.6      |  23.4 >   7.0 >   9.2      | 0.04/69 > 0.04/79        |     6/23      90 >  6/23    726    |   4.1 >  11.3 >   9.9
+turn_spot     |  27.3 >  11.3 >  13.3      |  22.8 >   6.2 >   7.3      | 0.02/52 > 0.02/52        |     1/21       2 >  1/21      7    |   1.6 >  11.1 >   9.2
+start_back    |  45.0 >  23.7 >  25.4      |  41.1 >  16.7 >  19.3      | 0.19/81 > 0.24/84        |    12/24    2528 > 18/24  35316    |  24.7 >  15.7 >  14.6
+pivot         |  45.8 >  27.6 >  24.1      |  42.0 >  20.7 >  17.6      | 0.37/80 > 0.37/85        |    18/24   15121 > 15/24  20880    |  34.5 >  17.5 >  11.0
+stop_2        |  42.1 >  21.5 >  24.2      |  38.2 >  14.8 >  17.5      | 0.29/79 > 0.35/81        |     6/18    5122 > 12/18  20955    |  10.6 >  24.1 >  10.4
+jump_stand    |  35.1 >  18.0 >  16.6      |  31.5 >  12.9 >  11.6      | 0.25/77 > 0.24/77        |     6/23      28 >  7/23     70    |  45.4 >  22.9 >  16.0
+run_up        |  48.1 >  25.6 >  24.2      |  44.5 >  19.2 >  18.5      | 0.39/80 > 0.41/80        |     8/15    1977 >  9/15   4598    |  33.6 >  15.0 >  12.8
+jump_run      |  44.6 >  23.8 >  21.5      |  41.0 >  18.0 >  16.6      | 0.41/78 > 0.43/77        |    12/21     162 > 13/21  10882    |  62.3 >  19.4 >  23.6
+stop_4        |  33.5 >  15.1 >  18.1      |  29.2 >   9.1 >  11.8      | 0.02/53 > 0.03/62        |     1/18       7 >  5/18    917    |  15.9 >   9.9 >  10.8
+drop_hard     |  38.6 >  20.3 >  19.8      |  35.0 >  15.6 >  15.0      | 0.45/77 > 0.48/85        |    10/27      42 > 14/27   6112    |  16.7 >  20.8 >  19.7
+cast_strike_c |  33.4 >  14.2 >  14.8      |  29.3 >   8.7 >   8.9      | 0.19/69 > 0.19/58        |     0/17       0 >  0/17      0    |  16.9 >  15.4 >   8.2
+roll          |  51.0 >  24.9 >  23.8      |  47.0 >  18.6 >  17.8      | 0.74/89 > 0.78/86        |    12/18   16287 > 12/18  13609    |  47.0 >  36.3 >  35.5
+walk_start    |  35.0 >  16.3 >  17.5      |  30.8 >   9.9 >  10.9      | 0.02/54 > 0.01/86        |     1/15      12 >  2/15     15    |   4.8 >  10.2 >   5.9
+walk          |  39.5 >  17.2 >  19.6      |  35.4 >  10.7 >  12.7      | 0.03/65 > 0.04/82        |     8/45     454 > 16/45   4327    |  11.4 >  10.0 >   7.1
+walk_turn     |  39.1 >  17.1 >  19.6      |  34.8 >  10.6 >  13.1      | 0.02/53 > 0.03/80        |     7/24     269 > 16/24   1636    |   5.0 >   9.3 >   5.7
+walk_stop     |  31.2 >  12.8 >  15.7      |  26.5 >   7.3 >   9.2      | 0.02/53 > 0.02/79        |     2/33      29 >  5/33     64    |   1.0 >  11.4 >   7.8
+walk_gale     |  42.6 >  21.2 >  21.9      |  39.0 >  13.6 >  14.9      | 0.04/86 > 0.05/84        |    11/40    6072 > 20/40  24769    |  13.6 >  10.1 >  10.4
+walk_rain     |  39.7 >  17.9 >  20.2      |  35.5 >  10.8 >  13.6      | 0.02/76 > 0.03/84        |     7/36     301 > 19/36  25465    |  15.4 >  11.5 >   6.0
+stand_gale    |  38.6 >  18.1 >  23.4      |  34.5 >  10.7 >  17.7      | 0.05/62 > 0.11/79        |     6/36     206 > 35/36 155116    |  17.2 >   8.0 >   4.4
+```
+Whole run, clear (round 8 > 9 > 10): edges past 3% 38.7% > 19.0% > 20.0%, past 5% 34.8% > 12.8% > 13.9%; inside 0.06% > 0.19% >
+0.20% of vertex samples (deepest 86 mm, the thighs); seen from behind in 475 > 203 > 300 of 621 frames (675k > 86k > 402k leg
+samples); front peek 15.9% > 13.8% > 10.7%.
+Head gale (--wx=gale):
+```
+segment       | edges >3% (r8 > r9 > r10)  | edges >5% (r8 > r9 > r10)  | inside % / max mm (r9 > r10) | back seen frames, samples (r9 > r10)  | front peek % (r8 > r9 > r10)
+settle        |  31.6 >  10.5 >  12.0      |  27.8 >   5.3 >   6.0      | 0.02/48 > 0.02/48        |     0/14       0 >  0/14      0    |   4.9 >   2.8 >   3.2
+idle          |  35.9 >  10.9 >  12.6      |  31.8 >   5.6 >   6.6      | 0.02/50 > 0.02/50        |     0/23       0 >  0/23      0    |  11.6 >   2.3 >   4.9
+walk_run      |  50.1 >  26.1 >  24.5      |  46.7 >  19.2 >  18.6      | 0.30/78 > 0.33/87        |    20/30    3696 > 22/30  34688    |  46.1 >  12.7 >   9.9
+run_sprint    |  53.1 >  27.3 >  25.3      |  49.9 >  22.3 >  20.8      | 0.72/89 > 0.75/80        |    30/31   76333 > 31/31 110749    |  45.8 >  15.0 >   9.2
+stop_run      |  40.8 >  19.9 >  20.0      |  37.0 >  11.8 >  14.6      | 0.03/68 > 0.07/79        |     5/22    1116 > 22/22 129226    |   9.4 >   4.8 >   2.5
+pivot         |  47.8 >  25.9 >  25.5      |  44.0 >  20.0 >  20.2      | 0.31/79 > 0.33/86        |    23/25   84621 > 25/25 128005    |   0.9 >   7.3 >   9.0
+jump_run      |  50.1 >  25.1 >  23.9      |  46.9 >  19.1 >  19.2      | 0.47/78 > 0.52/80        |    11/21    2155 > 21/21 120954    |  49.7 >  15.3 >   4.8
+roll          |  57.8 >  27.3 >  25.8      |  54.4 >  22.6 >  21.4      | 0.90/86 > 0.89/90        |    18/18   72979 > 18/18  83455    |  52.2 >  20.2 >  20.8
+walk          |  44.9 >  25.6 >  24.9      |  41.1 >  18.3 >  17.8      | 0.12/79 > 0.12/84        |    40/45  122739 > 37/45  75305    |   9.8 >   6.9 >   8.8
+```
+Gale, whole run: edges past 3% 22.4%, past 5% 16.8%; inside 0.33% (deepest 90 mm); seen from behind in 176 of 229 frames (682k
+leg samples); front peek 8.0%.
+
+### Inspected
+
+Full-size frames, night lighting, the GPU solver, every frame of: side, front and back of walk, walk to run, sprint, pivot,
+running jump, roll; back of a head-gale walk and a cross-gale stand. Also LOD1 (16 m) and LOD2 (30 m) of a sprint and a blizzard
+walk (the snow pass): the skirt draws in all three levels and under the snow. Side: the skirt covers the legs through a
+sprint and a walk to run (the trailing boot under the hem at the stride's end). Back: covered in a walk and a pivot, the
+trailing boot under the back hem in a sprint and a walk to run (the narrow cut), the back panel streaming in a head gale.
+Front: the fronts part over the leading leg in a sprint and a running jump, and the knees show in the roll's crouch. Sheets in
+the round's scratch folder (round10_sheets) with the final report.
+
+### Lint
+
+The ratchet lint passes for the round's files: ClothBody and ClothCollide read bone rests through a static helper instead of
+string-called lambdas, ClothSprings calls its preloaded modifiers' setup() typed, WandererClips's procedural layers, life layers
+and foot IK moved unchanged to core/player/wanderer_layers.gd (static, on the WandererClips; 974 lines left, the weather call
+without has_method), and robe_sim.gd is 810 lines with the solver in the shader.
+
+### Not met (stated plainly)
+
+- Stretch: 20.0% of the skirt's edges pass 3% clear (13.9% past 5%), the same as round 9 (19.0%); the 99.9th percentile stays at the
+  +60% cap (the fronts' edge strips, the hem's front corners, the grid under a striding knee).
+- Inside the body: 0.20% of coat vertex samples clear (0.70% in a sprint, 0.78% in a roll), 0.33% in a gale; deepest 86-90 mm in
+  the thighs. Not zero.
+- The back leg: seen from behind in 300 of 621 frames clear (round 9: 203), 402k leg samples (round 9: 86k): the narrow cut Luke
+  chose shows the trailing boot under the back hem in a sprint, a walk to run, a start backwards and a stop. In a cross gale
+  (stand_gale) the robe streams sideways and the legs show to the back lenses in 35 of 36 frames; in a head gale in 176 of 229.
+- The front: the cut's centre looks ragged in a walk and a run seen from the front (dark lining and the green tunic between the
+  fronts, the fronts' edges torn-looking); the fronts part over the leading leg in a sprint and a running jump.
+- The dispatch's GPU time is not measured.
+- Not run (Luke runs one full suite after the merge): any zz test or --quick.
+
+## Round 11, stopped
+
+- Fixed: the front's shredding. The runtime no longer cuts out 51 real coat faces as "webs". The skirt is simulated closed (RobeGrid.SEWN), so the wrapped fronts ride one surface at their own depths and no longer slide apart, swap layers or tear on label splits.
+- Fixed: the chest. G_Tunic is trimmed under the coat in Blender (2,103 of 2,200 faces), so the layers are body < tunic < coat < mantle. The coat's hidden inner front is trimmed too (125 faces). From the review (walk_run, run_sprint, pivot, walk): front peek ~10% > 1-4%, coat inside the legs 0.3-0.7% > 0.01-0.02%, back-leg samples below round 10 in all four.
+- Fixed: the push reaches the belt, lifts a vertex deep in a leg out along the coat's normal, keeps the coat's layers apart, and a raised thigh's capsule reaches its hip. In the cloth: the thighs 3 cm larger, the back hem driven harder.
+- Owed: the raised knee's wrap still breaks through beside the skirt's front in early sprint frames (2 of 6 front frames). The fixes that covered it (every forward column over the knee, larger shins) took the back's cloth forward.
+- Owed: small green facing pieces beside the front trims (they show in the unsimulated mesh at rest too), dark specks in a walk, and skirt stretch past 3% up from ~20% to ~24-26%. No final full measure or sheet set was taken.

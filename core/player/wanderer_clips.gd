@@ -24,7 +24,9 @@ const Smooth := preload("res://core/enemy/pose_smooth.gd")
 const Idles := preload("res://core/player/wanderer_idles.gd")
 const WMotion := preload("res://core/player/wanderer_motion.gd")
 const RobeCover := preload("res://core/anim/robe_cover.gd")
+const RobeSim := preload("res://core/anim/robe_sim.gd")
 const WxState := preload("res://core/weather/wx_state.gd")
+const Layers := preload("res://core/player/wanderer_layers.gd")
 
 const MODEL_YAW := PI                 ## the glb faces +Z out of Blender; the rig faces -Z
 const HARD_LAND := 11.0               ## m/s down
@@ -176,6 +178,9 @@ var _ov_in := PackedFloat32Array([0.0, 0.0, 0.0, 0.0, 0.0])
 ## {dir: Vector2, strength, gale, turbulence, w: {kind: weight}} (empty: WxState).
 var wx_force := {}
 static var unweight_legs := true            ## (a review may keep the glb's own robe weights to compare: --leg-weights)
+static var robe_sim := true                 ## the coat's skirt as real cloth (core/anim/robe_sim.gd); false: the round-8 robe chains
+                                            ## and RobeCover (a review's --chains, the before)
+var robe: RobeSim = null                    ## the skirt's cloth, when the model carries it
 var life := true                            ## the life layers on (a review may switch them off to compare)
 var motion := WMotion.new()                 ## the life layers over the clips (gait, breath, weight, inertia, staff, weather)
 var _b_hand_r := -1
@@ -208,7 +213,9 @@ func setup(r: Variant) -> bool:
 		return false
 	model.name = "AaaModel"
 	model.rotation.y = MODEL_YAW
-	if unweight_legs:                                      # the robe hangs from its chains, not from the legs (robe_cover.gd)
+	# the skirt as cloth steps on the GPU: without a RenderingDevice (headless, the Compatibility renderer) round 8's robe chains
+	var sim := robe_sim and RenderingServer.get_rendering_device() != null
+	if unweight_legs and not sim:                          # the robe hangs from its chains, not from the legs (robe_cover.gd)
 		RobeCover.unweight_legs(model, PackedStringArray(["G_Coat"]))
 	rig.add_child(model)
 	if ResourceLoader.exists(LOOK):                        # the model's glow drivers and LODs (the model branch's wanderer_look.gd)
@@ -227,7 +234,10 @@ func setup(r: Variant) -> bool:
 	_overlay_clips()
 	_turn_deg = maxf(float(AaaClips.clip_info(_arch, &"turn_l").get(&"degrees", 90.0)), 10.0)
 	_ik_setup()                                         # before the cloth: the springs see the legs where the IK put them
+	if sim and skel.has_meta(&"cloth_push_mats") and skel.get_node_or_null(^"G_Coat") != null:
+		skel.set_meta(&"robe_sim", "G_Coat")             # the skirt as cloth (ClothSprings.attach builds core/anim/robe_sim.gd)
 	cloth = ClothSprings.attach(skel)
+	robe = skel.get_node_or_null(^"RobeSim") as RobeSim
 	# the modifiers (foot IK, cloth springs, soft collision) are stepped by frame() with the frame's time capped: the springs
 	# integrate per call, so one long frame (a load, a hitch) flung the lantern and the hem and they rang for half a second
 	skel.modifier_callback_mode_process = Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL
@@ -402,6 +412,8 @@ func revive() -> void:
 	if ik != null:
 		ik.reset_tick()
 	_locks.clear()
+	if robe != null:                                    # the respawn moved him: the skirt starts again as cut
+		robe.reset()
 	mx.inertialize(0.15)
 
 
@@ -471,7 +483,7 @@ func tick(vel: Vector3, on_floor: bool, dt: float) -> void:
 		mx.blend(dc, minf(_dead_t, dc.length), 1.0)
 		mx.commit(dt)
 		_sockets()
-		_ik_tick(on_floor, dt)
+		Layers.ik_tick(self, on_floor, dt)
 		_frame = Engine.get_physics_frames()
 		return
 	_ground_events(vel, on_floor, speed, ang, dt)
@@ -493,15 +505,15 @@ func tick(vel: Vector3, on_floor: bool, dt: float) -> void:
 	_acts(speed, on_floor, dt)
 	_upper(speed, dt)
 	_hold(dt)
-	_procedural(lv, acc, speed, dt)
+	Layers.procedural(self, lv, acc, speed, dt)
 	if life:
-		_life(vel, lv, acc, speed, on_floor, dt)
+		Layers.life(self, vel, lv, acc, speed, on_floor, dt)
 	else:
 		motion.bob = 0.0
-		mx.rotate_global(_b_chest, _rq(Vector3.RIGHT, -sin(_t * 1.55) * 0.008))     # (the breath before the layers)
+		mx.rotate_global(_b_chest, Layers.rq(Vector3.RIGHT, -sin(_t * 1.55) * 0.008))     # (the breath before the layers)
 	mx.commit(dt)
 	_sockets()
-	_ik_tick(on_floor, dt)
+	Layers.ik_tick(self, on_floor, dt)
 	_speed_prev = speed
 	_vy_prev = vel.y
 	_was_floor = on_floor
@@ -517,6 +529,8 @@ func frame() -> void:
 	if ik != null:
 		ik.interp = live        # the foot IK's tick numbers (locks, ground) drawn at the same point as the pose: a hold
 		                        # drawn a tick behind the pose it corrects slid the foot by a tick of the clip's motion
+	if robe != null:                                    # the skirt's cloth steps the frame's real time (it substeps; a stall
+		robe.step_dt = rig.get_process_delta_time()          # past 0.25 s resets it to the cut)
 	skel.advance(clampf(rig.get_process_delta_time(), 0.0, MOD_DT_MAX))
 	# the lantern's light swings with its glass (the spring chain under the bail), not with the hand: the light on the robe
 	# and the ground moves as the lantern does
@@ -574,6 +588,7 @@ func _ground_events(vel: Vector3, on_floor: bool, speed: float, ang: float, dt: 
 		if clips.has(sn):
 			_begin_one(sn, 1.0, 0.05, dt)
 			_os_phase = float(AaaClips.clip_info(_arch, sn).get(&"phase_out", 0.0))
+			motion.start_kick(speed)                    # (round 9: the weight thrown into the first step)
 			return
 	if _spd_hi > 1.2 and speed < 0.6 and _speed_prev >= 0.6:      # (round 7: a walk stops on its feet too, was 2.4)
 		var kind := &"stop_run" if _spd_hi > 5.8 else (&"stop_jog" if _spd_hi > 3.6 else &"stop_walk")
@@ -584,8 +599,11 @@ func _ground_events(vel: Vector3, on_floor: bool, speed: float, ang: float, dt: 
 			_begin_one(foot, 1.0, 0.06, dt)
 			if _os_exit < 0.0:
 				_os_exit = _os.length * 0.8
+			motion.stop_kick(_spd_hi)                   # (round 9: he settles over the planted feet, and shifts his weight soon)
 			_spd_hi = 0.0
 			return
+	if speed < 0.25 and _speed_prev >= 0.25 and _spd_hi > 0.5:     # a stroll halting under the stop clips' speed
+		motion.stop_kick(_spd_hi)
 	# a reversal at speed: the pivot is planned from the moment the run starts to turn back (the body still going forward),
 	# which is when the push against the run is harder than any brake (the Player's brake is 14/s + 8 m/s^2)
 	var against := -_acc_l.dot(_lv_prev / speed) if speed > 0.01 else 0.0
@@ -808,7 +826,6 @@ func _overlays(speed: float, dt: float) -> void:
 			mx.over(sh, _ov_t, _ov[0] * absf(_shimmy))
 
 
-
 func _acts(speed: float, on_floor: bool, dt: float) -> void:
 	# idle acts: after a while standing, one of the ten (chosen by the night round him) plays over the body
 	var still: bool = on_floor and speed < 0.2 and _c_t < 0.0 and rig.hang < 0.01 and rig.ride < 0.01 and not rig.lock and _state == S_LOCO
@@ -899,102 +916,6 @@ func _hold(dt: float) -> void:
 
 # --- procedural layers ----------------------------------------------------------------------------------------------------
 
-## A rotation in the rig's axes (x right, y up, -z forward) as one in the skeleton's (the model is turned round).
-static func _rq(axis: Vector3, angle: float) -> Quaternion:
-	return Quaternion(Vector3(-axis.x, axis.y, -axis.z), angle)
-
-
-func _procedural(lv: Vector3, acc: Vector3, speed: float, dt: float) -> void:
-	# lean: into a turn (roll to the inside), into acceleration (forward), back when braking
-	var run := clampf((speed - 3.0) / 4.5, 0.0, 1.0)
-	var roll_t := clampf(_yaw_rate * speed * 0.014, -0.16, 0.16)
-	var pitch_t := clampf(-acc.z * 0.012, -0.12, 0.2) + run * 0.05
-	var sx := Smooth.spring(_lean.x, _lean_v.x, roll_t, 8.0, dt)
-	var sy := Smooth.spring(_lean.y, _lean_v.y, pitch_t, 7.0, dt)
-	_lean = Vector2(sx.x, sy.x)
-	_lean_v = Vector2(sx.y, sy.y)
-	var lean_q := _rq(Vector3.BACK, _lean.x) * _rq(Vector3.RIGHT, -_lean.y)
-	mx.rotate_global(_b_hips, Quaternion.IDENTITY.slerp(lean_q, 0.2))
-	mx.rotate_global(_b_spine, Quaternion.IDENTITY.slerp(lean_q, 0.35))
-	mx.rotate_global(_b_chest, Quaternion.IDENTITY.slerp(lean_q, 0.45))
-	# a hit's kick (on top of the authored reaction): the torso and head rock off the blow on a spring
-	var kx := Smooth.spring(_kick.x, _kick_v.x, 0.0, 14.0, dt)
-	var ky := Smooth.spring(_kick.y, _kick_v.y, 0.0, 14.0, dt)
-	_kick = Vector2(kx.x, ky.x)
-	_kick_v = Vector2(kx.y, ky.y)
-	if _kick.length_squared() > 0.00001:
-		var kq := _rq(Vector3.RIGHT, _kick.x * 0.05) * _rq(Vector3.BACK, -_kick.y * 0.05)
-		mx.rotate_global(_b_chest, kq)
-		mx.rotate_global(_b_head, kq)
-	# the upper body turned toward the aim (twist: + left), hips holding the run
-	var tw := Smooth.spring(_twist, _twist_v, float(rig.twist), 12.0, dt)
-	_twist = tw.x
-	_twist_v = tw.y
-	if absf(_twist) > 0.002:
-		mx.rotate_global(_b_spine, _rq(Vector3.UP, _twist * 0.3))
-		mx.rotate_global(_b_chest, _rq(Vector3.UP, _twist * 0.4))
-		mx.rotate_global(_b_uchest, _rq(Vector3.UP, _twist * 0.2))
-	# look-at: the head leads the eyes' target, within what a neck allows
-	var want := Vector2.ZERO
-	var tp: Vector3 = rig.look_at_point
-	if tp == Vector3.INF:
-		tp = rig.idle_ctx.get("look", Vector3.INF)
-	if tp != Vector3.INF and rig._head != null:
-		var d: Vector3 = rig.global_basis.orthonormalized().inverse() * (tp - rig._head.global_position)
-		var yw := atan2(-d.x, -d.z)
-		if absf(yw) < 1.7:
-			want = Vector2(clampf(yw - _twist * 0.9, -1.0, 1.0), clampf(atan2(d.y, Vector2(d.x, d.z).length()), -0.55, 0.55))
-	var ly := Smooth.spring(_look.x, _look_v.x, want.x, 9.0, dt)
-	var lp := Smooth.spring(_look.y, _look_v.y, want.y, 9.0, dt)
-	_look = Vector2(ly.x, lp.x)
-	_look_v = Vector2(ly.y, lp.y)
-	if _look.length_squared() > 0.00001:
-		mx.rotate_global(_b_uchest, _rq(Vector3.UP, _look.x * 0.12))
-		mx.rotate_global(_b_neck, _rq(Vector3.UP, _look.x * 0.3) * _rq(Vector3.RIGHT, _look.y * 0.35))
-		mx.rotate_global(_b_head, _rq(Vector3.UP, _look.x * 0.45) * _rq(Vector3.RIGHT, _look.y * 0.55))
-	# the body's weight on a landing (a spring on the hips' height); the breath is WandererMotion's
-	var ds := Smooth.spring(_dip, _dip_v, 0.0, 15.0, dt)
-	_dip = ds.x
-	_dip_v = ds.y
-	if _b_hips >= 0 and absf(_dip) > 0.0005:
-		var hp := mx.pos[_b_hips]
-		hp.y += _dip * 0.2
-		mx.pos[_b_hips] = hp
-
-
-## The life layers (core/player/wanderer_motion.gd) over everything mixed so far, and the cloth's feel of the body's motion
-## and the weather's wind.
-func _life(vel: Vector3, lv: Vector3, acc: Vector3, speed: float, on_floor: bool, dt: float) -> void:
-	var moving := 0.0
-	for i in _gn:
-		moving += _gw[i]
-	moving *= _dw[0]                                      # the gait layers are a forward walk's (the strafes and backing keep theirs)
-	var taken := maxf(maxf(_c_w, _c2_w), maxf(_h_w, maxf(_guard_w, maxf(_wind_w, _charge_w))))
-	taken = maxf(taken, float(rig.ride))
-	for k in 5:
-		taken = maxf(taken, _ov[k])
-	if _state == S_AIR or _state == S_MOVE or _dead:
-		taken = 1.0
-	var calm := 1.0 - clampf(taken, 0.0, 1.0)              # (an idle act leaves him his legs)
-	taken = maxf(taken, _act_w * 0.85)
-	var busy: bool = rig.look_at_point != Vector3.INF or rig.idle_ctx.get("look", Vector3.INF) != Vector3.INF
-	var hand := _bone_xf(_b_hand_r).origin if _b_hand_r >= 0 else Vector3.ZERO
-	motion.tick(lv, acc, _yaw_rate, _phase, moving, 1.0 if _state == S_LOCO else 0.0, 1.0 - clampf(taken, 0.0, 1.0), calm, _still_t,
-		on_floor, rig.global_transform, hand, busy, wx_force, dt)
-	# the cloth is simulated about the hips (a lunge does not fling it): the body's travel and its changes of speed reach
-	# it as a force (the hem trails a walk, swings on past a stop), with the weather's wind
-	var aw := (vel - _vw_prev) / dt
-	_vw_prev = vel
-	aw.y = 0.0
-	if aw.length() > 60.0:
-		aw = aw.normalized() * 60.0
-	_aw_f = _aw_f.lerp(aw, 1.0 - exp(-18.0 * dt))
-	var sb := skel.get_node_or_null(^"Cloth") as SpringBoneSimulator3D       # (a level-of-detail switch rebuilds it)
-	if sb != null:
-		ClothSprings.weather(sb, motion.cloth_wind - Vector3(vel.x, 0.0, vel.z) * 0.08 - _aw_f * 0.03, motion.soak)
-	if look != null and look.has_method(&"weather"):
-		look.weather(motion.soak, motion.snow)
-
 
 ## The rig's socket nodes (the gameplay's hand, head, chest, staff, lantern) follow their bones, in rig space.
 func _sockets() -> void:
@@ -1018,46 +939,6 @@ func _bone_xf(i: int) -> Transform3D:
 
 
 # --- feet ------------------------------------------------------------------------------------------------------------------
-
-## Probe the ground under each foot (two rays a tick, as the procedural gait does) and hand the offsets to the IK.
-func _ik_tick(on_floor: bool, dt: float) -> void:
-	if ik == null:
-		return
-	var legs_free: bool = rig.hang < 0.05 and rig.steep < 0.3 and rig.slide < 0.5 and rig.ride < 0.3 and _state != S_MOVE
-	var on := on_floor and legs_free and _state != S_AIR
-	var origin: Vector3 = rig.global_position
-	ik.plane_y = origin.y
-	var space: PhysicsDirectSpaceState3D = Phys.try_space(rig) if on else null
-	var a := 1.0 - exp(-16.0 * dt)
-	var lowest := 0.0
-	var first := true
-	for i in 2:
-		var dy := 0.0
-		var n := Vector3.UP
-		if space != null:
-			var bx := _bone_xf(_b_foot[i]).origin
-			var p: Vector3 = rig.global_transform * bx
-			_ray.from = Vector3(p.x, origin.y + 0.7, p.z)
-			_ray.to = Vector3(p.x, origin.y - 0.9, p.z)
-			var hit := space.intersect_ray(_ray)
-			if not hit.is_empty() and (hit.normal as Vector3).y >= 0.5:
-				dy = clampf((hit.position as Vector3).y - origin.y, -0.45, 0.45)
-				n = hit.normal
-		_ik_dy[i] = lerpf(_ik_dy[i], dy, a)
-		_ik_n[i] = _ik_n[i].lerp(n, a).normalized()
-		lowest = _ik_dy[i] if first else minf(lowest, _ik_dy[i])
-		first = false
-	_ik_hdy = lerpf(_ik_hdy, clampf(lowest, -0.35, 0.2), 1.0 - exp(-10.0 * dt))
-	ik.set_tick(_ik_hdy + motion.bob, _ik_dy, _ik_n)    # (the gait's pelvis bob: planted feet stay put)
-	if _b_toes[0] >= 0 and _b_toes[1] >= 0:             # feet held where they came down (core/anim/foot_lock.gd)
-		_balls[0] = _bone_xf(_b_toes[0]).origin
-		_balls[1] = _bone_xf(_b_toes[1]).origin
-		for j in 2:
-			_ankles[j] = _bone_xf(_b_foot[j]).origin
-			_hipj[j] = _bone_xf(_b_thigh[j]).origin
-		_locks.update(_balls, rig.global_transform, skel.global_basis, _hips_k, on and not _dead, dt, _ankles, _hipj)
-		ik.set_lock(_locks.sk)
-		ik.set_hold(_b_toes, _locks.at, _locks.on)        # held balls put exactly on their points in every drawn frame
 
 
 # --- the rig's tick -------------------------------------------------------------------------------------------------------

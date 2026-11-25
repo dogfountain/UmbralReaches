@@ -14,9 +14,12 @@ rebuilds the LODs from them). Idempotent: each mesh carries the version it was f
   * the mantle's collar drawn in under the hood's rim, and the rim let down over it: one hood over a shoulder cape;
   * UV2 (the weave's metric box projection) rebuilt where the shape moved.
 """
+import math
+
 import bmesh
 import bpy
 import numpy as np
+from mathutils import Vector
 
 VERSION = 1
 BACK_FLARE = 0.13          # m the coat's back hem goes out (Blender: +Y is behind him)
@@ -253,6 +256,415 @@ def second_pass(coat, hood, mantle):
             _mark(ob, "smooth2")
 
 
+# --- round 7 (26 Nov): ease and more chains (lead: "the coat balloons into a wide bell ... the body moves the robe like heavy
+# wool, not by inflating it"). The coat had no ease: a stride could only be covered by turning whole panels out, and the skirt
+# stretched round its hem. Now it is cut like a long travelling coat: fuller below the waist with soft gathered folds, the
+# front split open again from mid-thigh, and sixteen shorter chains of four segments round the skirt (eight of three before),
+# each hanging ON the cloth, so a panel folds and swings locally over a knee instead of the skirt flaring.
+EASE = 0.075               # m out at the knee and below (front and sides; the back already hangs out 18 cm)
+EASE_TOP = 0.93            # z where the ease starts, and where it is full
+EASE_FULL = 0.5
+FOLDS = 14                 # gathered folds round the skirt, their depth (m)
+FOLD_AMP = 0.011
+SPLIT_FROM = 0.80          # z: the front split opens again from here down (it was closed down to the knee)
+SPLIT_GAP = 0.035          # m each edge steps back from the centre at the hem
+N_CHAINS = 16
+CHAIN_DROPS = [0.02, 0.22, 0.42, 0.62]     # m below the hip joint for the chain joints (the hem the last tail)
+CHAIN_SIGMA = 0.24         # rad: how far round a chain's share of the cloth reaches
+
+
+def _hips_xy_z():
+    arm = bpy.data.objects["UmbralHumanoid"]
+    h = arm.matrix_world @ arm.data.bones["Hips"].head_local
+    return h.x, h.y, h.z
+
+
+def ease_and_folds(ob):
+    if _done(ob, "ease"):
+        print("WA clothfix: %s ease already done" % ob.name)
+        return
+    cx, cy, _hz = _hips_xy_z()
+    co = _co(ob)
+    dx, dy, z = co[:, 0] - cx, co[:, 1] - cy, co[:, 2]
+    r = np.maximum(np.hypot(dx, dy), 1e-4)
+    th = np.arctan2(dx, -dy)                                          # 0 in front (-Y), + toward +X
+    s = _smoothstep(EASE_TOP, EASE_FULL, z)
+    behind = _smoothstep(0.3, 0.9, dy / r)                            # (+Y is behind him)
+    dr = EASE * s * (1.0 - 0.6 * behind) + FOLD_AMP * s * np.cos(FOLDS * th)
+    co[:, 0] += dx / r * dr
+    co[:, 1] += dy / r * dr
+    # the front split open again below mid-thigh: each edge's band steps back to its own side
+    front = _smoothstep(-0.25, -0.6, dy / r)             # the front third
+    near = 1.0 - _smoothstep(0.05, 0.35, np.abs(th))                  # within ~20 degrees of the split
+    open_ = _smoothstep(SPLIT_FROM, SPLIT_FROM - 0.3, z)
+    co[:, 0] += np.sign(dx) * SPLIT_GAP * open_ * near * front
+    _set_co(ob, co)
+    _mark(ob, "ease")
+    print("WA clothfix: %s eased (%.3f m at the knee), %d folds, the split open from z %.2f" % (ob.name, EASE, FOLDS, SPLIT_FROM))
+
+
+def _chain_points(co, cx, cy, th, zs):
+    """points ON the cloth (the mean of the shell's two faces) at angle th round the hips' axis and heights zs; the last at the
+    hem (the cloth's lowest at that angle)"""
+    dx, dy = co[:, 0] - cx, co[:, 1] - cy
+    ang = np.arctan2(dx, -dy)
+    d = np.abs((ang - th + math.pi) % (2 * math.pi) - math.pi)
+    sel = co[d < 0.16]
+    if len(sel) < 10:
+        sel = co[np.argsort(d)[:60]]
+    pts = []
+    for i, zq in enumerate(zs):
+        if i == len(zs) - 1:
+            zq = sel[:, 2].min() + 0.03
+        band = sel[np.abs(sel[:, 2] - zq) < 0.04]
+        if len(band) == 0:
+            band = sel[np.argsort(np.abs(sel[:, 2] - zq))[:8]]
+        rr = np.hypot(band[:, 0] - cx, band[:, 1] - cy).mean()
+        pts.append(Vector((cx + math.sin(th) * rr, cy - math.cos(th) * rr, zq)))
+    return pts
+
+
+def rechain(coat):
+    """the robe's chains rebuilt: N_CHAINS round the skirt, four segments each, on the cloth; the coat's robe weight (whatever
+    share of each vertex the old chains carried) given to the new ones by angle (never across the front split) and height"""
+    if _done(coat, "chains16"):
+        print("WA clothfix: chains already rebuilt")
+        return
+    arm = bpy.data.objects["UmbralHumanoid"]
+    cx, cy, hz = _hips_xy_z()
+    co = _co(coat)
+    ths = [((k + 0.5) / N_CHAINS) * 2 * math.pi for k in range(N_CHAINS)]
+    ths = [t if t <= math.pi else t - 2 * math.pi for t in ths]
+    zs = [hz - d for d in CHAIN_DROPS] + [0.0]
+    chains = [_chain_points(co, cx, cy, th, zs) for th in ths]
+    bpy.context.view_layer.objects.active = arm
+    bpy.ops.object.mode_set(mode="EDIT")
+    eb = arm.data.edit_bones
+    for b in [b for b in eb if b.name.startswith("Cloth_robe_")]:
+        eb.remove(b)
+    names = []
+    inv = arm.matrix_world.inverted()
+    for k, pts in enumerate(chains):
+        prev = eb["Hips"]
+        row = []
+        for i in range(len(pts) - 1):
+            b = eb.new("Cloth_robe_%d_%d" % (k, i))
+            b.head, b.tail = inv @ pts[i], inv @ pts[i + 1]
+            b.parent = prev
+            b.use_connect = i > 0
+            b.use_deform = True
+            prev = b
+            row.append(b.name)
+        names.append(row)
+    bpy.ops.object.mode_set(mode="OBJECT")
+    # weights: each vertex's old robe share, by angle (Gaussian, the split's sides kept apart) and by height (hat functions)
+    mids = [(zs[i] + zs[i + 1]) * 0.5 for i in range(len(zs) - 1)]
+    mids[-1] = min(mids[-1], zs[-2] - 0.12)
+    for ob in [o for o in bpy.data.objects if o.type == "MESH" and "_LOD" not in o.name and any(g.name.startswith("Cloth_robe_") for g in o.vertex_groups)]:
+        old = [g for g in ob.vertex_groups if g.name.startswith("Cloth_robe_")]
+        oi = {g.index for g in old}
+        share = np.zeros(len(ob.data.vertices))
+        for v in ob.data.vertices:
+            share[v.index] = sum(g.weight for g in v.groups if g.group in oi)
+        for g in old:
+            ob.vertex_groups.remove(g)
+        groups = [[ob.vertex_groups.new(name=n) for n in row] for row in names]
+        oc = _co(ob)
+        dx, dy, z = oc[:, 0] - cx, oc[:, 1] - cy, oc[:, 2]
+        ang = np.arctan2(dx, -dy)
+        for vi in np.nonzero(share > 1e-4)[0]:
+            a = ang[vi]
+            gw = np.array([math.exp(-(((a - t + math.pi) % (2 * math.pi) - math.pi) / CHAIN_SIGMA) ** 2) for t in ths])
+            if abs(a) < 0.5:                                          # by the front split: its own side's chains only
+                side = np.array([1.0 if (t > 0) == (a > 0) else 0.0 for t in ths])
+                gw = gw * side
+            gw /= max(gw.sum(), 1e-6)
+            zz = z[vi]
+            hw = np.zeros(len(mids))
+            if zz >= mids[0]:
+                hw[0] = 1.0
+            elif zz <= mids[-1]:
+                hw[-1] = 1.0
+            else:
+                for i in range(len(mids) - 1):
+                    if mids[i] >= zz >= mids[i + 1]:
+                        u = (mids[i] - zz) / (mids[i] - mids[i + 1])
+                        hw[i], hw[i + 1] = 1 - u, u
+            for k in range(N_CHAINS):
+                if gw[k] < 0.02:
+                    continue
+                for i in range(len(mids)):
+                    w = share[vi] * gw[k] * hw[i]
+                    if w > 0.004:
+                        groups[k][i].add([int(vi)], float(w), "ADD")
+        print("WA clothfix: %s re-skinned to %d chains (%d vertices carried by the robe)" % (ob.name, N_CHAINS, int((share > 1e-4).sum())))
+    _mark(coat, "chains16")
+
+
+def third_pass(coat):
+    ease_and_folds(coat)
+    rechain(coat)
+    if not _done(coat, "smooth3"):
+        coat["clothfix_smooth"] = 0
+        smooth_weights(coat, 0.5, 6)
+        _mark(coat, "smooth3")
+
+
+# --- round 10 (lead: "fix the garment, not just the solver"): the cloth simulation (core/anim/robe_sim.gd) could only stretch the
+# skirt, bare the leg or let it in where a stride asked for more cloth than the cut had. The coat is cut for it now:
+#   * the front split truly open below the belt: the faces rounds 6 and 8 left stretched across it (and the one-face strip where
+#     the two fronts were joined) cut out of the mesh; each front found by a race over the mesh from its own flank;
+#   * the fronts wrap over each other, the left (+X) outside the right: each front's edge carried past the centre so they overlap
+#     by OVERLAP_TOP under the belt growing to OVERLAP_HEM at the hem (a stride opens the overlap, not the leg); the left front a
+#     little out, the right a little in, so the outer lies over the inner;
+#   * the skirt narrower from the hips down and less flared toward the hem (EASE4, BACK4: Luke, the staff's carry must clear it),
+#     the back a little longer (BACK_DROP): the legs are covered by the overlap and the cloth moving with them.
+OPEN_Z = 0.88              # z under which the fronts are separate cloth
+OVERLAP_TOP = 0.04         # m the fronts overlap just under the belt...
+OVERLAP_HEM = 0.12         # ...and at the hem
+WRAP_OUT = 0.035           # m the outer (left) front stands out over the inner at its edge (the inner goes in by a third of it)
+WRAP_MAX = 0.45            # rad: the most a front's edge is carried round (the rounded hem corners are left rounder)
+EASE4 = -0.035             # m the skirt taken IN from the hips down, more toward the hem (Luke: "make the robe circumference
+                           # smaller so it doesn't interfere much": the staff's carry clears it; the legs are covered by the
+                           # wrapped fronts and the cloth moving with them, not by width)
+EASE4_TOP = 0.92
+EASE4_FULL = 0.72
+FOLD4 = 0.0                # m deeper folds (none: the narrower skirt keeps round 7's)
+BACK4 = -0.07              # m less flare behind at the hem (the back's own length is kept)
+BACK_DROP = 0.025          # m longer at the back (never under BACK_FLOOR)
+BACK_FLOOR = 0.025
+
+
+def _front_labels(bm, mw, top):
+    """1 the left front (+X), 2 the right, 0 elsewhere: a breadth-first race from both flanks (0.3-0.7 rad round from the front
+    centre) over the mesh below `top` and within 0.7 rad of the front; faces stretched across the split (an edge over three times
+    the median there) join nothing"""
+    co = {v: mw @ v.co for v in bm.verts}
+    ang = {v: math.atan2(co[v].x, -co[v].y) for v in bm.verts}
+    near = lambda v: co[v].z < top and abs(ang[v]) < 0.7
+    ls = sorted(e.calc_length() for e in bm.edges if near(e.verts[0]) and near(e.verts[1]))
+    lim = max(0.035, 3.0 * ls[len(ls) // 2]) if ls else 0.035
+    long_face = set()
+    for f in bm.faces:
+        vs = f.verts
+        if all(near(v) for v in vs) and min(ang[v] for v in vs) < 0.0 < max(ang[v] for v in vs):
+            if max(e.calc_length() for e in f.edges) > lim:
+                long_face.add(f)
+    lab = {}
+    q = []
+    for v in bm.verts:
+        if near(v) and 0.3 < abs(ang[v]):
+            lab[v] = 1 if ang[v] > 0 else 2
+            q.append(v)
+    qi = 0
+    while qi < len(q):
+        v = q[qi]
+        qi += 1
+        for e in v.link_edges:
+            if all(f in long_face for f in e.link_faces):
+                continue
+            w = e.other_vert(v)
+            if w not in lab and near(w):
+                lab[w] = lab[v]
+                q.append(w)
+    return lab, long_face, co, ang
+
+
+def cut_front(ob):
+    if _done(ob, "cut4"):
+        print("WA clothfix: %s front already cut" % ob.name)
+        return
+    bm = bmesh.new()
+    bm.from_mesh(ob.data)
+    lab, long_face, co, ang = _front_labels(bm, ob.matrix_world, OPEN_Z)
+    dead = set(long_face)
+    for f in bm.faces:
+        ls = {lab.get(v, 0) for v in f.verts}
+        if 1 in ls and 2 in ls:
+            dead.add(f)                                     # (the strip where the two fronts were one cloth)
+    bmesh.ops.delete(bm, geom=list(dead), context="FACES_ONLY")
+    loose = [v for v in bm.verts if not v.link_faces]
+    bmesh.ops.delete(bm, geom=loose, context="VERTS")
+    bm.to_mesh(ob.data)
+    bm.free()
+    ob.data.update()
+    _mark(ob, "cut4")
+    print("WA clothfix: %s front cut open under z %.2f: %d faces removed (%d stretched across the split)" % (ob.name, OPEN_Z, len(dead), len(long_face)))
+
+
+def wrap_fronts(ob):
+    if _done(ob, "wrap4"):
+        print("WA clothfix: %s fronts already wrapped" % ob.name)
+        return
+    bm = bmesh.new()
+    bm.from_mesh(ob.data)
+    mw = ob.matrix_world
+    lab, _lf, co, ang = _front_labels(bm, mw, OPEN_Z)
+    cx, cy, _hz = _hips_xy_z()
+    # each front's edge per 2 cm of height (the left's least angle, the right's most), smoothed
+    zs = np.arange(0.0, OPEN_Z + 0.02, 0.02)
+    el = np.full(len(zs), np.nan)
+    er = np.full(len(zs), np.nan)
+    for v, l in lab.items():
+        i = int(co[v].z / 0.02)
+        if not 0 <= i < len(zs):
+            continue
+        a = math.atan2(co[v].x - cx, -(co[v].y - cy))
+        if l == 1:
+            el[i] = a if np.isnan(el[i]) else min(el[i], a)
+        else:
+            er[i] = a if np.isnan(er[i]) else max(er[i], a)
+    for arr in (el, er):
+        ok = ~np.isnan(arr)
+        arr[~ok] = np.interp(zs[~ok], zs[ok], arr[ok]) if ok.any() else 0.0
+        arr[:] = np.convolve(np.pad(arr, 2, mode="edge"), np.ones(5) / 5.0, mode="valid")
+    inv = mw.inverted()
+    moved = 0
+    for v in bm.verts:
+        p = co[v]
+        if p.z >= OPEN_Z:
+            continue
+        l = lab.get(v, 1 if ang[v] > 0 else 2)                 # (round the sides by its side: the wrap fades out there)
+        dx, dy = p.x - cx, p.y - cy
+        r = max(math.hypot(dx, dy), 1e-4)
+        a = math.atan2(dx, -dy)
+        i = min(max(int(p.z / 0.02), 0), len(zs) - 1)
+        f = float(_smoothstep(OPEN_Z, 0.15, np.array([p.z]))[0])                 # 0 at the belt .. 1 toward the hem
+        ov = OVERLAP_TOP + (OVERLAP_HEM - OVERLAP_TOP) * f
+        edge = el[i] if l == 1 else er[i]
+        goal = (-1.0 if l == 1 else 1.0) * (ov * 0.5) / r               # the edge carried past the centre by half the overlap
+        d = max(min(goal - edge, WRAP_MAX), -WRAP_MAX) * float(_smoothstep(OPEN_Z, OPEN_Z - 0.08, np.array([p.z]))[0])
+        w = float(_smoothstep(1.5, 0.0, np.array([abs(a)]))[0])          # all of it at the front, none at the sides
+        na = a + d * w
+        nr = r + (WRAP_OUT if l == 1 else -WRAP_OUT * 0.35) * w * w
+        v.co = inv @ Vector((cx + math.sin(na) * nr, cy - math.cos(na) * nr, p.z))
+        moved += 1
+    bm.to_mesh(ob.data)
+    bm.free()
+    ob.data.update()
+    _mark(ob, "wrap4")
+    print("WA clothfix: %s fronts wrapped (%d vertices; overlap %.2f under the belt to %.2f at the hem)" % (ob.name, moved, OVERLAP_TOP, OVERLAP_HEM))
+
+
+def fullness4(ob):
+    if _done(ob, "full4"):
+        print("WA clothfix: %s fullness already done" % ob.name)
+        return
+    cx, cy, _hz = _hips_xy_z()
+    co = _co(ob)
+    dx, dy, z = co[:, 0] - cx, co[:, 1] - cy, co[:, 2]
+    r = np.maximum(np.hypot(dx, dy), 1e-4)
+    th = np.arctan2(dx, -dy)
+    s = _smoothstep(EASE4_TOP, EASE4_FULL, z)
+    behind = _smoothstep(0.2, 0.9, dy / r)
+    low = _smoothstep(0.9, 0.1, z)
+    hemw = _smoothstep(0.75, 0.1, z)
+    dr = EASE4 * s * (0.4 + 0.6 * hemw) + FOLD4 * s * np.cos(FOLDS * th) + BACK4 * behind * low * low
+    co[:, 0] += dx / r * dr
+    co[:, 1] += dy / r * dr
+    hem = _smoothstep(0.35, 0.05, z) * behind
+    co[:, 2] = np.where(hem > 0.0, np.maximum(z - BACK_DROP * hem, np.minimum(z, BACK_FLOOR)), z)
+    _set_co(ob, co)
+    _mark(ob, "full4")
+    print("WA clothfix: %s fuller (%.2f m more ease, %.3f deeper folds, %.2f more behind, %.3f longer)" % (ob.name, EASE4, FOLD4, BACK4, BACK_DROP))
+
+
+def fourth_pass(coat):
+    cut_front(coat)
+    wrap_fronts(coat)
+    fullness4(coat)
+
+
+# fifth pass (round 11, Luke: "Why is it going through the body? Chest."): the tunic sat outside the coat at the chest, the waist
+# and the sides (its quilt and ragged hem drawn over the coat's own closed front). The layers are body < tunic < coat < mantle:
+# wherever the coat is, the tunic is under it and never seen, so those faces go; what is left fills the coat's own gaps (the
+# collar under the mantle, the top of the front's opening).
+TRIM_ZB = 0.02             # m: the coat's cover binned by height...
+TRIM_AB = math.radians(6)  # ...and round him (a tunic face counts as covered when the coat has a vertex in its bin or a neighbour)
+
+
+def trim_tunic(tunic, coat):
+    if _done(tunic, "trim5"):
+        print("WA clothfix: %s already trimmed" % tunic.name)
+        return
+    cx, cy, _hz = _hips_xy_z()
+    key = lambda p: (int(p.z / TRIM_ZB), int((math.atan2(p.x - cx, -(p.y - cy)) + math.pi) / TRIM_AB))
+    cov = set()
+    mw = coat.matrix_world
+    for v in coat.data.vertices:
+        cov.add(key(mw @ v.co))
+    bm = bmesh.new()
+    bm.from_mesh(tunic.data)
+    mt = tunic.matrix_world
+    dead = []
+    for f in bm.faces:
+        k = key(mt @ f.calc_center_median())
+        if any((k[0] + dz, k[1] + da) in cov for dz in (-1, 0, 1) for da in (-1, 0, 1)):
+            dead.append(f)
+    n0 = len(bm.faces)
+    bmesh.ops.delete(bm, geom=dead, context="FACES_ONLY")
+    loose = [v for v in bm.verts if not v.link_faces]
+    bmesh.ops.delete(bm, geom=loose, context="VERTS")
+    bm.to_mesh(tunic.data)
+    bm.free()
+    tunic.data.update()
+    _mark(tunic, "trim5")
+    print("WA clothfix: %s trimmed under the coat: %d of %d faces removed" % (tunic.name, len(dead), n0))
+
+
+# and the coat's own under-layer at the front (round 11): where the fronts wrap over each other the inner front lies 4-5 cm under
+# the outer one, and its edge and facing came through it wherever the two layers bent differently (the green strip down the front).
+# The front is sewn closed in the simulation (core/anim/robe_grid.gd SEWN), so the inner front's overlapped strip is never seen: a
+# face goes only where the outer cloth covers every corner of it (its angle's bin and the bins above and below have cloth UNDER_GAP
+# further out; the first try took the deepest of any neighbouring bin and cut holes beside the front trims).
+UNDER_ANG = 0.7            # rad round from the front centre where under-layer faces are looked for
+UNDER_AB = math.radians(3)
+UNDER_GAP = 0.012          # m: covered when the outermost cloth of its bin and the bins above and below is this much further out
+
+
+def trim_under(coat):
+    if _done(coat, "under5"):
+        print("WA clothfix: %s under-layer already trimmed" % coat.name)
+        return
+    cx, cy, _hz = _hips_xy_z()
+    mw = coat.matrix_world
+    bm = bmesh.new()
+    bm.from_mesh(coat.data)
+    polar = lambda p: (math.atan2(p.x - cx, -(p.y - cy)), math.hypot(p.x - cx, p.y - cy))
+    key = lambda p, a: (int(p.z / TRIM_ZB), int((a + math.pi) / UNDER_AB))
+    outer = {}
+    for v in bm.verts:
+        p = mw @ v.co
+        a, r = polar(p)
+        if p.z < OPEN_Z + 0.04 and abs(a) < UNDER_ANG + 0.1:
+            k = key(p, a)
+            outer[k] = max(outer.get(k, 0.0), r)
+    dead = []
+    for f in bm.faces:
+        vs = [mw @ v.co for v in f.verts]
+        ok = True
+        for p in vs:
+            a, r = polar(p)
+            if p.z >= OPEN_Z or abs(a) >= UNDER_ANG:
+                ok = False
+                break
+            k = key(p, a)
+            if min(outer.get((k[0] + dz, k[1]), 0.0) for dz in (-1, 0, 1)) < r + UNDER_GAP:
+                ok = False
+                break
+        if ok:
+            dead.append(f)
+    n0 = len(bm.faces)
+    bmesh.ops.delete(bm, geom=dead, context="FACES_ONLY")
+    loose = [v for v in bm.verts if not v.link_faces]
+    bmesh.ops.delete(bm, geom=loose, context="VERTS")
+    bm.to_mesh(coat.data)
+    bm.free()
+    coat.data.update()
+    _mark(coat, "under5")
+    print("WA clothfix: %s under-layer at the front trimmed: %d of %d faces" % (coat.name, len(dead), n0))
+
+
 def run():
     coat = bpy.data.objects["G_Coat"]
     unweight_legs(coat)
@@ -263,6 +675,10 @@ def run():
         if ob is not None:
             smooth_weights(ob, f, r)
     second_pass(coat, bpy.data.objects["G_Hood"], bpy.data.objects["G_Mantle"])
+    third_pass(coat)
+    fourth_pass(coat)
+    trim_tunic(bpy.data.objects["G_Tunic"], coat)
+    trim_under(coat)
     for name in ("G_Coat", "G_Mantle", "G_Hood"):
         uv2(bpy.data.objects[name])
     print("WA clothfix done")
