@@ -274,6 +274,34 @@ static func take_late(part: Node, g: GeometryInstance3D) -> bool:
 	return true
 
 
+## Every fit mesh and batch under `top` (a chunk the stream built after the night's conversion) drawn by one holder on `top`,
+## its nodes freed, as convert_world would have done. `top` stands still, at the world's origin or where its instances were
+## made (the holder takes the transforms as they are). Returns how many were taken.
+static func take_under(top: Node3D) -> int:
+	var holder: StaticDraws = null
+	var n := 0
+	for c in top.find_children("*", "GeometryInstance3D", true, false):
+		var g := c as GeometryInstance3D
+		if g == null or (g.get_class() != "MeshInstance3D" and g.get_class() != "MultiMeshInstance3D") or not g.is_visible_in_tree() or _unfit(g) != "":
+			continue
+		var inst := false
+		for m in _materials(g):
+			if _has_inst(m):
+				inst = true
+				break
+		if inst:
+			continue
+		if holder == null:
+			holder = StaticDraws.new()
+			top.add_child(holder)
+		FadeGuard._fix(g)
+		holder.take(g, {})
+		g.get_parent().remove_child(g)
+		g.free()
+		n += 1
+	return n
+
+
 ## What the pipeline sweep needs of each instance (pipeline_warm.gd `_consider_draw`).
 func sweep_records() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []

@@ -20,83 +20,130 @@ const LOD_TRIS := 4000                ## (Atmosphere's post-build pass would cut
 ## Build the planned places `vs` under one holder (a chunk of the map) and draw them as few meshes as their
 ## materials allow; everything fades out by `view_end` from the chunk's middle. Returns the holder.
 static func build(parent: Node3D, name: String, vs: Array, space: PhysicsDirectSpaceState3D, view_end: float) -> Node3D:
+	var st := begin(parent, name, vs, view_end)
+	while not step(st, space):
+		pass
+	return st.h
+
+
+## The same build as a job the stream (realm_stream.gd) runs a step at a time: `begin` makes the holder and the state, `step`
+## does one piece of the work (one place, then each commit in turn) and returns true when the chunk is whole. The chunk's
+## meshes arrive in the last steps (the places' pieces are held in the kit until then), so nothing half-built is drawn.
+static func begin(parent: Node3D, name: String, vs: Array, view_end: float) -> Dictionary:
 	var L: RefCounted = LK.begin(parent, name, int((vs[0] as Dictionary).seed))
-	var h: Node3D = L.holder
 	var props_kit: OssKit = L.p
 	L.p = L.k                               # the small pieces go into the one kit (a draw per material, not two)
-	var clutter := {}                       # site-props key -> [Transform3D]
-	for v: Dictionary in vs:
-		var rng := RandomNumberGenerator.new()
-		rng.seed = int(v.seed) + 7
-		L.rng = rng
-		var spots: Array[Vector3] = []          # where a box may stand
-		for e: Dictionary in v.geo:
-			_piece(L, e, v.xf as Transform3D, rng, clutter, spots, v, space)
-		if String(v.get("box", "")) != "" and not spots.is_empty():
-			var c: Node3D = Chest.new()
-			c.name = "Chest_" + String(v.box)
-			c.set("chest_id", String(v.box))
-			c.set("tier", String(v.get("box_tier", "wood")))
-			c.set("loot", (v.get("loot", {"grave_ash": 6}) as Dictionary).duplicate())
-			h.add_child(c)
-			c.global_transform = Transform3D(Basis(Vector3.UP, float(v.yaw) + rng.randf_range(-0.4, 0.4)), spots[0])
-	L.p = props_kit                         # (left empty: finish commits nothing for it)
-	# the stone and prop models: one mesh per material set for the chunk, with LODs
-	var pm := PropModels.new()
-	for it: Array in L._props:
-		pm.add(String(it[0]), it[1] as Transform3D, String(it[2]) if it.size() > 2 else "")      # (a kit's part: placed by "kit" below)
-	L._props.clear()
-	var merged: Array[MeshInstance3D] = pm.commit(h, "Models", true, true)
-	# the RockKit stones and the site props' clutter: merged by material
-	var by_mat := {}                        # Material -> [SurfaceTool, shadows (the stones; the clutter is small)]
-	for mesh: Mesh in L._rocks:
-		for e: Array in L._rocks[mesh]:
-			_merge(by_mat, mesh, e[0] as Transform3D, true)
-	L._rocks.clear()
-	for key: String in clutter:
-		var d := Props.get_prop(key)
-		if d.is_empty():
-			continue
-		var parts: Array = (d.variants as Array)[0] if d.has("variants") else [{"mesh": d.mesh, "mat": d.mat}]
-		var meshes: Array = []
-		for part: Dictionary in parts:
-			meshes.append(part.mesh)
-		var fpts := GroundSeat.parts_points("wc:" + key, meshes)
-		var gfn := GroundSeat.fast_fn()
-		for xf: Transform3D in clutter[key]:
-			var sxf := GroundSeat.seat_pts(gfn, fpts, xf, 0.5)      # the prop's footing on the ground, one transform for all its parts
-			for part: Dictionary in parts:
-				_merge(by_mat, part.mesh as Mesh, sxf, false, part.mat as Material)
-	var n := 0
-	for m: Material in by_mat:
-		var mi := MeshInstance3D.new()
-		mi.name = "Merged%d" % n
-		mi.mesh = (by_mat[m][0] as SurfaceTool).commit()          # (low-poly stones and clutter: no LOD chain worth its build time)
-		mi.material_override = m
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if bool(by_mat[m][1]) else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		if not bool(by_mat[m][1]):
-			mi.set_meta(&"small", true)
-		h.add_child(mi)
-		merged.append(mi)
-		n += 1
-	L.finish()
-	# every mesh fades out by the chunk's range (the size rule would draw a chunk-wide mesh to the horizon): the big masses
-	# (walls, towers, stones, the stone models) at view_end, the small things (timber, iron, cloth, clutter, carvings) at
-	# SMALL_K of it, where they cannot be read at night anyway: a chunk farther off costs only its few big draws
-	for g in h.find_children("*", "GeometryInstance3D", true, false):
-		var gi := g as GeometryInstance3D
-		if _in_interactable(gi, h):
-			continue                         # a box, a writing's glint: their own look
-		var end := view_end * (SMALL_K if _small(gi) else 1.0)
-		gi.visibility_range_end = end
-		gi.visibility_range_end_margin = end * 0.15
-		gi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
-		gi.add_to_group(Groups.CULL_SKIP)
-		gi.set_meta("site_owned", true)
-		if gi is MeshInstance3D:
-			gi.set_meta("chunked", true)      # a chunk already: Atmosphere's post-build pass leaves it whole (cutting cost draws and load)
-			_lods(gi as MeshInstance3D)
-	return h
+	(L.holder as Node3D).visible = false
+	return {"L": L, "h": L.holder, "props_kit": props_kit, "vs": vs, "view_end": view_end, "stage": 0, "i": 0, "clutter": {},
+		"by_mat": {}, "geoms": [], "gi": 0, "chests": []}
+
+
+static func step(st: Dictionary, space: PhysicsDirectSpaceState3D) -> bool:
+	var L: RefCounted = st.L
+	var h: Node3D = st.h
+	match int(st.stage):
+		0:
+			var vs: Array = st.vs
+			var v: Dictionary = vs[int(st.i)]
+			L.space = space                         # (the window's own: a stream's step runs ticks after begin)
+			var rng := RandomNumberGenerator.new()
+			rng.seed = int(v.seed) + 7
+			L.rng = rng
+			var spots: Array[Vector3] = []          # where a box may stand
+			for e: Dictionary in v.geo:
+				_piece(L, e, v.xf as Transform3D, rng, st.clutter, spots, v, space)
+			if String(v.get("box", "")) != "" and not spots.is_empty():
+				var c: Node3D = Chest.new()
+				c.name = "Chest_" + String(v.box)
+				c.set("chest_id", String(v.box))
+				c.set("tier", String(v.get("box_tier", "wood")))
+				c.set("loot", (v.get("loot", {"grave_ash": 6}) as Dictionary).duplicate())
+				h.add_child(c)
+				c.global_transform = Transform3D(Basis(Vector3.UP, float(v.yaw) + rng.randf_range(-0.4, 0.4)), spots[0])
+				(st.chests as Array).append(c)
+			st.i = int(st.i) + 1
+			if int(st.i) >= vs.size():
+				st.stage = 1
+		1:
+			L.p = st.props_kit                      # (left empty: finish commits nothing for it)
+			# the stone and prop models: one mesh per material set for the chunk, with LODs
+			var pm := PropModels.new()
+			for it: Array in L._props:
+				pm.add(String(it[0]), it[1] as Transform3D, String(it[2]) if it.size() > 2 else "")      # (a kit's part: placed by "kit" below)
+			L._props.clear()
+			pm.commit(h, "Models", true, true)
+			st.stage = 2
+		2:
+			# the RockKit stones: merged by material
+			var by_mat: Dictionary = st.by_mat      # Material -> [SurfaceTool, shadows (the stones; the clutter is small)]
+			for mesh: Mesh in L._rocks:
+				for e: Array in L._rocks[mesh]:
+					_merge(by_mat, mesh, e[0] as Transform3D, true)
+			L._rocks.clear()
+			st.stage = 3
+		3:
+			# the site props' clutter: merged by material
+			var by_mat: Dictionary = st.by_mat
+			var clutter: Dictionary = st.clutter
+			for key: String in clutter:
+				var d := Props.get_prop(key)
+				if d.is_empty():
+					continue
+				var parts: Array = (d.variants as Array)[0] if d.has("variants") else [{"mesh": d.mesh, "mat": d.mat}]
+				var meshes: Array = []
+				for part: Dictionary in parts:
+					meshes.append(part.mesh)
+				var fpts := GroundSeat.parts_points("wc:" + key, meshes)
+				var gfn := GroundSeat.fast_fn()
+				for xf: Transform3D in clutter[key]:
+					var sxf := GroundSeat.seat_pts(gfn, fpts, xf, 0.5)      # the prop's footing on the ground, one transform for all its parts
+					for part: Dictionary in parts:
+						_merge(by_mat, part.mesh as Mesh, sxf, false, part.mat as Material)
+			st.stage = 4
+		4:
+			var by_mat: Dictionary = st.by_mat
+			var n := 0
+			for m: Material in by_mat:
+				var mi := MeshInstance3D.new()
+				mi.name = "Merged%d" % n
+				mi.mesh = (by_mat[m][0] as SurfaceTool).commit()          # (low-poly stones and clutter: no LOD chain worth its build time)
+				mi.material_override = m
+				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if bool(by_mat[m][1]) else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				if not bool(by_mat[m][1]):
+					mi.set_meta(&"small", true)
+				h.add_child(mi)
+				n += 1
+			st.stage = 5
+		5:
+			L.finish()
+			st.geoms = h.find_children("*", "GeometryInstance3D", true, false)
+			st.stage = 6
+		6:
+			# every mesh fades out by the chunk's range (the size rule would draw a chunk-wide mesh to the horizon): the big masses
+			# (walls, towers, stones, the stone models) at view_end, the small things (timber, iron, cloth, clutter, carvings) at
+			# SMALL_K of it, where they cannot be read at night anyway: a chunk farther off costs only its few big draws
+			var geoms: Array = st.geoms
+			var gi_n := int(st.gi)
+			if gi_n >= geoms.size():
+				h.visible = true
+				return true
+			var gi := geoms[gi_n] as GeometryInstance3D
+			st.gi = gi_n + 1
+			if is_instance_valid(gi) and not _in_interactable(gi, h):      # (a box, a writing's glint: their own look)
+				var end := float(st.view_end) * (SMALL_K if _small(gi) else 1.0)
+				gi.visibility_range_end = end
+				gi.visibility_range_end_margin = end * 0.15
+				gi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+				gi.add_to_group(Groups.CULL_SKIP)
+				gi.set_meta("site_owned", true)
+				if gi is MeshInstance3D:
+					gi.set_meta("chunked", true)      # a chunk already: Atmosphere's post-build pass leaves it whole (cutting cost draws and load)
+					_lods(gi as MeshInstance3D)
+			if int(st.gi) >= geoms.size():
+				h.visible = true                  # (hidden until every range is set: a late chunk never shows whole at any distance)
+				return true
+			return false
+	return false
 
 
 ## A heavy merged mesh (the chunk's stones, its kit surfaces) given LOD levels, cached on disk by content (GenCache):

@@ -31,6 +31,7 @@ const LOOK_CHECKS := 24                     ## jobs looked at in a cell before i
 static var force_on := false                ## a test turns the stream on in a headless run before it builds the night
 
 var rings: Array = []                       ## [Vector2 centre, radius]
+var _seq := 0                               ## numbers the jobs
 var _held: Array = []                       ## submitted since the last commit: Dictionaries {pos, r, view, step, kind}
 var _cells := {}                            ## Vector2i -> Array of jobs
 var _order: Array = []                      ## the non-empty cells, nearest the wanderer first
@@ -103,12 +104,13 @@ static func _tour_stops() -> Array:
 ## Hand over a piece of the build. Without a stream it runs now, to its end. Otherwise it is held for `commit`.
 ## `pos`/`r`: where it stands and its reach; `view`: how far from the camera any of it can be seen (it waits while the
 ## camera sees that place inside this); `kind`: a material family (one job of each kind is built behind the cover).
-static func submit(root: Node, pos: Vector2, r: float, view: float, step: Callable, kind := "") -> void:
+static func submit(root: Node, pos: Vector2, r: float, view: float, step: Callable, kind: Variant = "") -> void:
 	var s := of(root)
 	if s == null:
 		run_to_end(step)
 		return
-	s._held.append({"pos": pos, "r": r, "view": view, "step": step, "kind": kind})
+	s._held.append({"pos": pos, "r": r, "view": view, "step": step, "kind": kind, "id": s._seq})
+	s._seq += 1
 
 
 ## Run a stepped job to its end.
@@ -121,7 +123,8 @@ static func run_to_end(step: Callable) -> void:
 			return
 
 
-## The builder is done: the jobs the rings cover (and the first of each kind) run now, the rest are queued.
+## The builder is done: the jobs the rings cover (and, for every kind they leave out, the one nearest the wake) run now,
+## the rest are queued.
 func commit() -> void:
 	var covered := {}
 	var rest: Array = []
@@ -129,29 +132,34 @@ func commit() -> void:
 	for j: Dictionary in _held:
 		if _in_ring(j):
 			now.append(j)
-			if String(j.kind) != "":
-				covered[j.kind] = true
+			for k: String in _kinds_of(j):
+				covered[k] = true
 		else:
 			rest.append(j)
 	_kinds_ring += covered.size()
-	var first := {}                         # kind -> the job of it nearest the wanderer's wake
 	var at: Vector2 = (rings[0] as Array)[0] if not rings.is_empty() else Vector2.ZERO
+	var near: Array = rest.duplicate()
+	near.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return (a.pos as Vector2).distance_squared_to(at) < (b.pos as Vector2).distance_squared_to(at))
+	var picked := {}                        # instance of a job -> true
+	for j: Dictionary in near:              # (nearest first: a job that brings a kind nothing before it did)
+		var fresh := false
+		for k: String in _kinds_of(j):
+			if not covered.has(k):
+				covered[k] = true
+				fresh = true
+				_kinds_extra += 1
+		if fresh:
+			picked[j.get("id")] = true
+			now.append(j)
+	var queued: Array = []
 	for j: Dictionary in rest:
-		var k := String(j.kind)
-		if k == "" or covered.has(k):
-			continue
-		if not first.has(k) or (j.pos as Vector2).distance_to(at) < ((first[k] as Dictionary).pos as Vector2).distance_to(at):
-			first[k] = j
-	for k: String in first:
-		var j: Dictionary = first[k]
-		rest.erase(j)
-		now.append(j)
-		_kinds_extra += 1
+		if not picked.has(j.get("id")):
+			queued.append(j)
 	_held.clear()
 	for j: Dictionary in now:
 		run_to_end(j.step)
 		_eager += 1
-	for j: Dictionary in rest:
+	for j: Dictionary in queued:
 		var key := Vector2i(floori((j.pos as Vector2).x / CELL), floori((j.pos as Vector2).y / CELL))
 		if not _cells.has(key):
 			_cells[key] = []
@@ -161,11 +169,28 @@ func commit() -> void:
 	_dirty = true
 
 
+static func _kinds_of(j: Dictionary) -> Array[String]:
+	var out: Array[String] = []
+	var k: Variant = j.kind
+	if k is String:
+		if k != "":
+			out.append(k)
+	elif k is Array:
+		for e: Variant in k:
+			out.append(String(e))
+	return out
+
+
 func _in_ring(j: Dictionary) -> bool:
 	for rg: Array in rings:
 		if (j.pos as Vector2).distance_to(rg[0] as Vector2) - float(j.r) <= float(rg[1]):
 			return true
 	return false
+
+
+## True once the cover has lifted: a job that runs now meets the wanderer's frames.
+func live() -> bool:
+	return _started
 
 
 ## Jobs queued and not yet built.
