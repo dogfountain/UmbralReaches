@@ -137,7 +137,7 @@ func _build() -> void:
 				"head": "Head", "muzzle": "Jaw", "tail": "Cloth_tail_0_3"},
 				BossKit.aaa_opts(&"thornwarden", {"walk_stride": 0.85, "run_stride": 1.5, "run_at": 0.95}))
 		_rig.scale = Vector3.ONE * 1.1              # 2.75 m nose to tail in body units: about 11 m at SCALE
-		weak_offset = Vector3(0.0, -0.22, -0.44)     # the heart-knot at the brisket, below and before the chest joint
+		weak_offset = Vector3(0.0, -0.22, -0.44)     # the heart-knot at the brisket, as measured from the export (0.001, -0.219, -0.438)
 	else:
 		var _r: CharacterRig = BeastRig.fit(self, ThornBody, {"scale": 1.25, "walk_stride": 0.9, "run_stride": 1.9, "run_at": 0.95})
 	var col := get_node_or_null("Collision") as CollisionShape3D

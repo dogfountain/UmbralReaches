@@ -2,6 +2,18 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://4yuy1m6bgs6t"
+path.s3tc="res://.godot/imported/thornwarden_gear_albedo.jpg-df7c64560d95173d2adcc06c97b0b78f.s3tc.ctex"
+path.etc2="res://.godot/imported/thornwarden_gear_albedo.jpg-df7c64560d95173d2adcc06c97b0b78f.etc2.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://art/models/bosses/thornwarden/thornwarden_gear_albedo.jpg"
+dest_files=["res://.godot/imported/thornwarden_gear_albedo.jpg-df7c64560d95173d2adcc06c97b0b78f.s3tc.ctex", "res://.godot/imported/thornwarden_gear_albedo.jpg-df7c64560d95173d2adcc06c97b0b78f.etc2.ctex"]
 
 [params]
 

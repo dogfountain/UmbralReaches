@@ -2,6 +2,18 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://bjiy3au7ndn1x"
+path.s3tc="res://.godot/imported/thornwarden_gear_orm.jpg-7c0d5d4f636fdfafe88c0bba9705eb5f.s3tc.ctex"
+path.etc2="res://.godot/imported/thornwarden_gear_orm.jpg-7c0d5d4f636fdfafe88c0bba9705eb5f.etc2.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://art/models/bosses/thornwarden/thornwarden_gear_orm.jpg"
+dest_files=["res://.godot/imported/thornwarden_gear_orm.jpg-7c0d5d4f636fdfafe88c0bba9705eb5f.s3tc.ctex", "res://.godot/imported/thornwarden_gear_orm.jpg-7c0d5d4f636fdfafe88c0bba9705eb5f.etc2.ctex"]
 
 [params]
 
