@@ -71,6 +71,7 @@ static var _n_fine: FastNoiseLite
 static var _n_patch: FastNoiseLite
 const Zones := preload("res://core/world/realm/dress_zones.gd")
 const GridMesh := preload("res://core/world/realm/grid_mesh.gd")
+const SiegeFlags := preload("res://core/world/realm/siege_flags.gd")
 static var _n_gully: FastNoiseLite
 static var _n_step: FastNoiseLite
 static var _wear_g := PackedFloat32Array()     ## path wear per grid vertex
@@ -602,22 +603,6 @@ static func ground_digest() -> String:
 
 # -------------------------------------------------------------------------------------- meshes
 
-## How much of the flagstone ground stays at (x, z): 1 outside the Siege Lines and on the pads round the siege tower
-## and the three trebuchets, falling to 0 over 8 m off them (their pads are levelled by realm_pois_west_marches.gd).
-const SIEGE_RECT := Rect2(-262.0, 100.0, 108.0, 150.0)
-const SIEGE_PADS := [[Vector2(-172.0, 128.0), 11.0], [Vector2(-230.0, 118.0), 10.0], [Vector2(-196.0, 113.0), 10.0], [Vector2(-185.0, 116.0), 10.0]]
-
-
-static func _siege_flags(x: float, z: float) -> float:
-	var p := Vector2(x, z)
-	if not SIEGE_RECT.has_point(p):
-		return 1.0
-	var best := 0.0
-	for pad: Array in SIEGE_PADS:
-		best = maxf(best, 1.0 - smoothstep(float(pad[1]), float(pad[1]) + 8.0, p.distance_to(pad[0])))
-	return best
-
-
 ## Vertex splat for one point: COLOR, UV, UV2.
 static func _splat(x: float, z: float, h: float, nrm_y: float, ring: bool, damp := 0.0) -> Array:
 	var bw: PackedFloat32Array
@@ -634,7 +619,7 @@ static func _splat(x: float, z: float, h: float, nrm_y: float, ring: bool, damp 
 		bw[0] += ruin * (1.0 - patch) * 0.6
 		bw[4] += ruin * (1.0 - patch) * 0.4
 		# the Siege Lines are trampled earth and heath, not a paved court: flags only round the tower and the trebuchets
-		var keep := _siege_flags(x, z)
+		var keep := SiegeFlags.keep(x, z)
 		if keep < 1.0:
 			var drop := bw[6] * (1.0 - keep)
 			bw[6] -= drop
@@ -683,9 +668,6 @@ static func _damp(i: int, j: int, h: float) -> float:
 		sum += _h[clampi(j + o.y, 0, GNZ - 1) * GNX + clampi(i + o.x, 0, GNX - 1)]
 	var cup := smoothstep(0.06, 0.4, sum * 0.125 - h)
 	return maxf(cup, (1.0 - smoothstep(WATER_Y + 0.1, WATER_Y + 0.9, h)) * 0.8)
-
-
-
 
 
 ## The terrain's per-vertex normals and splat, [nrms, cols, uv, uv2] (cached by land_cache.gd: the biome blend is the cost).
