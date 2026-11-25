@@ -22,10 +22,10 @@ const TALL := ["oak", "birch", "pine", "willow", "snag", "fruit", "cypress", "ye
 ## grass_<b * 3 + k>: the biome sets (flora_ground.py BIOMES); a biome not here grows the nearest set
 const GRASS_BIOMES := ["meadow", "heath", "fen", "ash", "oldforest", "crag"]
 const GRASS_OF := {"meadow": 0, "glade": 0, "ruin": 0, "heath": 1, "fen": 2, "ash": 3, "oldforest": 4, "crag": 5, "salt": 5}
-## LOD ranges (authored metres; FadeGuard pushes them out by StreamingQuality.RANGE_K): LOD0 to the kind's fade_end (26-33),
+## LOD ranges (authored metres; FadeGuard pushes them out by StreamingQuality.RANGE_K): LOD0 to the kind's fade_end (30-38),
 ## LOD1 to LOD1_END, LOD2 to LOD2_END, the impostor to the far tree end (the canopy shell carries on past it)
-const LOD1_END := 66.0
-const LOD2_END := 115.0
+const LOD1_END := 72.0
+const LOD2_END := 125.0
 ## the grass's near clump gives way to its far clump plant by plant from this distance (staggered over 4 m by each plant's hash)
 const GRASS_SWAP := 18.0
 
@@ -124,7 +124,7 @@ static func _tree(id: String) -> Dictionary:
 		d.spread = s.x
 		d.h = s.y
 		d.r = s.z
-	d.fade_end = clampf(22.0 + float(d.spread) * 1.1, 26.0, 33.0)       # (26 Nov, the 144 fps order: was 26 + 1.2 x, 30-38 m, then 24 + 1.1 x; LOD1 holds fewer, larger cards over the same crown, leaf cards cut to their filled area)
+	d.fade_end = clampf(26.0 + float(d.spread) * 1.2, 30.0, 38.0)
 	for m: Variant in [d.solid, d.cards]:
 		if m != null:
 			d.tris = int(d.tris) + _tris(m as Mesh)
