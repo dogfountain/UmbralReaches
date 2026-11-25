@@ -285,7 +285,7 @@ static func _fog_grid(env: Environment) -> void:
 
 ## World detail (Settings.detail, set by the presets): how many pixels a mesh may lose before it
 ## drops a LOD level, and occlusion culling. Colours, fog and light values are untouched.
-const LOD_THRESHOLD := [4.0, 1.6, 1.0]        ## pixels; Godot's default is 1.0
+const LOD_THRESHOLD := [4.0, 1.6, 1.3]        ## pixels; Godot's default is 1.0
 
 
 static func _detail(cam: Camera3D) -> void:

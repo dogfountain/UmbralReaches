@@ -108,7 +108,7 @@ static func apply_fade(light: Light3D) -> void:
 			light.light_volumetric_fog_energy = 0.9
 		&"hero":
 			light.distance_fade_begin = 34.0                 # 25 Nov fps pass: 40 -> 34 (28 lights unfaded at Hearthward)
-			light.distance_fade_shadow = 22.0
+			light.distance_fade_shadow = 14.0                # (a shadowed window spot re-renders its cone every frame: High only, 22 -> 14 m)
 			light.distance_fade_length = 10.0
 			light.light_volumetric_fog_energy = 1.2
 		&"shaft":
@@ -252,7 +252,7 @@ const MOON_ATLAS := [1024, 1024, 1024]        ## by Settings.shadow_quality (0 =
 const MOON_FILTER := [1, 1, 1]                ## RenderingServer.ShadowQuality (1 very low; 2 low costs 1-2.6 ms)
 const MOON_BIAS := 0.06
 const MOON_NORMAL_BIAS := 2.5
-const MOON_FAR := [22.0, 24.0, 44.0]         ## shorter (Luke, 14 Nov; was 34 and 64 m): the far tree shadows were 0.33 ms of a fight frame
+const MOON_FAR := [22.0, 24.0, 38.0]         ## shorter (Luke, 14 Nov; was 34 and 64 m): the far tree shadows were 0.33 ms of a fight frame
 const MOON_SPLIT_1 := 0.23                   ## the near split still ends about 10 m out
 static var _atlas := 0
 static var _filter := -1
