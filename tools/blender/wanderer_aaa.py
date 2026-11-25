@@ -828,9 +828,9 @@ POSES = {
 # ------------------------------------------------------------------------------------------------------------- materials
 TEX = os.path.join(ROOT, "art", "blender", "wanderer", "tex")
 # soft goods: part -> (material key, tint). The game's old surface names stay the slot names; each part gets its own palette copy.
-CLOTH_TINT = {
-    "Coat": (0.17, 0.026, 0.03), "SleeveL": (0.17, 0.026, 0.03), "SleeveR": (0.17, 0.026, 0.03), "BellL": (0.14, 0.021, 0.026),
-    "BellR": (0.14, 0.021, 0.026), "Mantle": (0.085, 0.019, 0.03), "Hood": (0.105, 0.017, 0.022), "Tail": (0.105, 0.017, 0.022),
+CLOTH_TINT = {          # deep oxblood: a step less red and less bright than pass 4 (warm lantern light made it orange), a touch of blue in the shadow
+    "Coat": (0.115, 0.017, 0.027), "SleeveL": (0.115, 0.017, 0.027), "SleeveR": (0.115, 0.017, 0.027), "BellL": (0.095, 0.014, 0.024),
+    "BellR": (0.095, 0.014, 0.024), "Mantle": (0.065, 0.016, 0.030), "Hood": (0.070, 0.012, 0.020), "Tail": (0.070, 0.012, 0.020),
 }
 TUNIC_TINT = (0.014, 0.05, 0.044)            # a dark teal-green under the oxblood robe
 LINING_TINT = (0.035, 0.009, 0.012)
@@ -1326,7 +1326,7 @@ def stage_game():
         ratios[part] = min(1.0, BUDGET[part] / max(t, 1))
         print("WA tris %-13s %6d -> %6d" % (part, t, min(t, BUDGET[part])))
     K.game(P, ratios)
-    _uv(CLOTH_G, 1.50, 0.5)
+    _uv(CLOTH_G, 1.50, 1.0)
     for part in CLOTH_G:
         me = bpy.data.objects["G_" + part].data
         lv = np.empty(len(me.loops), np.int32)
@@ -1337,7 +1337,7 @@ def stage_game():
         uv2.data.foreach_set("uv", u.ravel())
         me.uv_layers.active_index = 0
         me.uv_layers[0].active_render = True
-    _uv(GEAR_G, 1.35, 0.3)
+    _uv(GEAR_G, 1.35, 1.0)
     _uv(["OrbCore", "LanternGlass", "Eyes", "Irises", "Glints"], 1.2, 0.0)
     for part in ["BodyHead"]:
         g = bpy.data.objects["G_" + part]
@@ -1345,6 +1345,7 @@ def stage_game():
     print("WA total game tris", sum(_tris(bpy.data.objects["G_" + p]) for p in ratios))
 
 
+UV_MARGIN = 0.0008                   # island margin (fraction of the sheet): 0.003 packed the cloth atlas at 35% coverage, this one at 63% (the bake's own 8 px dilation fills the gaps)
 WEAVE_TILE = 0.30                    # metres per tile of the detail weave (the game tiles wanderer_weave.png at this size)
 
 
@@ -1386,9 +1387,9 @@ def _uv(parts, angle, area_weight):
     bpy.context.view_layer.objects.active = objs[0]
     bpy.ops.object.mode_set(mode="EDIT")
     bpy.ops.mesh.select_all(action="SELECT")
-    bpy.ops.uv.smart_project(angle_limit=angle, island_margin=0.003, area_weight=area_weight, scale_to_bounds=False)
+    bpy.ops.uv.smart_project(angle_limit=angle, island_margin=UV_MARGIN, area_weight=area_weight, scale_to_bounds=False)
     bpy.ops.uv.average_islands_scale()
-    bpy.ops.uv.pack_islands(margin=0.003, rotate=True)
+    bpy.ops.uv.pack_islands(margin=UV_MARGIN, rotate=True)
     bpy.ops.object.mode_set(mode="OBJECT")
 
 
