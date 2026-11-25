@@ -85,6 +85,7 @@ const TF_TOP := 92.0               ## under the compass
 const ICON := 30.0
 const SOFT_HOLD := 7.0             ## seconds the last foe you hurt stays your target
 const SOFT_RANGE := 40.0
+const FoeIndex := preload("res://core/enemy/foe_index.gd")
 
 var _font: Font
 var _body: Font
@@ -405,9 +406,22 @@ func _rescan() -> void:
 
 ## Enemy health bars in the world are off unless the HUD setting is on; the locked-on target and the boss
 ## keep theirs (the bar is a render layer toggle: some enemies hide and show the bar themselves).
+const BAR_NEAR := 120.0
+var _bars_sig: Array = []
+var _bars_full_t := -10.0
+
+
 func _sync_bars() -> void:
 	var on := HudPrefs.enemy_plates
-	for e in get_tree().get_nodes_in_group(Groups.ENEMY):
+	var n_foes := get_tree().get_node_count_in_group(Groups.ENEMY)
+	var sig := [on, _target, _boss, n_foes]
+	var all := sig != _bars_sig or _t - _bars_full_t > 2.0
+	if all:
+		_bars_sig = sig
+		_bars_full_t = _t
+	# a full sweep when the plates setting, the target, the boss or the foe count changed, and every two seconds; between,
+	# only the foes that can be near (a far foe's bar is not on screen: the next full sweep sets it)
+	for e in get_tree().get_nodes_in_group(Groups.ENEMY) if all else FoeIndex.around(get_tree(), _player.global_position, BAR_NEAR):
 		var bar := e.get_node_or_null("HealthBar") as VisualInstance3D
 		if bar == null:
 			continue
@@ -529,7 +543,7 @@ func _status_col(id: String, harmful: bool) -> Color:
 func _scan_hurt() -> void:
 	var seen := {}
 	var here := _player.global_position
-	for e in get_tree().get_nodes_in_group(Groups.ENEMY):
+	for e in FoeIndex.around(get_tree(), here, SOFT_RANGE):       # (the foes that can be in range: ~370 in the Realm, not all of them four times a second)
 		var e3 := e as Node3D
 		if e3 == null or not ("hp" in e3):
 			continue
@@ -816,11 +830,7 @@ func _tick_encounter_layout() -> void:
 	_enc_t -= get_process_delta_time()
 	if _enc_t <= 0.0 and not is_instance_valid(_enc_hud):
 		_enc_t = 1.0
-		for c in get_tree().root.find_children("*", "CanvasLayer", true, false):
-			var s: Script = c.get_script()
-			if s and String(s.resource_path).ends_with("encounter_hud.gd"):
-				_enc_hud = c as EncHud
-				break
+		_enc_hud = get_tree().get_first_node_in_group(&"encounter_hud") as EncHud      # (a walk of every node in the tree, once a second, while the director was absent)
 	if not is_instance_valid(_enc_hud):
 		return
 	# the tide line and the nightmare line move to our plate only while the frames are on

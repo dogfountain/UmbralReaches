@@ -547,7 +547,7 @@ func key_label(i: int) -> String:
 		_label_cache.clear()
 		_label_t = now
 	var pad := Settings.using_pad      # the last device in hand (Settings hears every change, menus and mouse motion included)
-	var key := "%d/%s" % [i, pad]
+	var key := i * 2 + (1 if pad else 0)       # (an int key: the hotbar asks for every slot every frame, and a formatted string was built each time)
 	if not _label_cache.has(key):
 		_label_cache[key] = action_label(slots[i].action, pad)
 	return _label_cache[key]

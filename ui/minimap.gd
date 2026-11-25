@@ -37,6 +37,7 @@ const MARGIN := 30.0
 const RANGES := [55.0, 120.0]            ## metres from centre to rim
 const PPM := 2.0                         ## painted map pixels per metre
 const ENEMY_NEAR := 40.0
+const FoeIndex := preload("res://core/enemy/foe_index.gd")
 const CHEST_NEAR := 45.0
 const ACTION := "minimap"                ## N (M is the whole map: ui/world_map.gd)
 const Land := preload("res://core/world/realm/realm_land.gd")
@@ -253,7 +254,7 @@ func _rescan() -> void:
 	for b in get_tree().get_nodes_in_group(&"landmark_beacon"):
 		if is_instance_valid(b) and "anchor" in b:
 			_marks.append({"pos": b.get("anchor"), "kind": "beacon", "col": _beacon_col(b)})
-	for e in get_tree().get_nodes_in_group(Groups.ENEMY):
+	for e in FoeIndex.around(get_tree(), _you, ENEMY_NEAR):      # (the foes that can be near, in the group's order: not all ~370 twice a second)
 		var e3 := e as Node3D
 		if e3 == null or e3.global_position.distance_to(_you) > ENEMY_NEAR or (e3 as Node).has_meta(&"boss_id"):
 			continue

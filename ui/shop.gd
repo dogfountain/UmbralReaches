@@ -74,6 +74,7 @@ func _ready() -> void:
 			_refresh_hint())
 	_voice_p = Voice.speaker2d(self)
 	_panel.visible = false
+	set_process(false)                         # the merchant types her line only while the shop is open
 
 
 func _label(size: int, col: Color, font := false) -> Label:
@@ -244,6 +245,7 @@ func open(merchant: String, npc: Node3D = null) -> void:
 	_refresh()
 	_panel.visible = true
 	_open = true
+	set_process(true)
 	_was_captured = Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_paused_it = not get_tree().paused
@@ -264,6 +266,7 @@ func close() -> void:
 	if not _open:
 		return
 	_open = false
+	set_process(false)
 	UiSound.play(self, "back")
 	_panel.visible = false
 	if _paused_it:

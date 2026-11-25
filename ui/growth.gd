@@ -115,6 +115,7 @@ func _ready() -> void:
 	_body_font = sf
 	_build()
 	_root.visible = false
+	set_process(false)                         # the ash count and card flashes run only while open
 	_chime = AudioStreamPlayer.new()
 	_chime.stream = load("res://art/audio/ward_chime.wav")
 	_chime.volume_db = -6.0
@@ -368,6 +369,7 @@ func open_menu(_from_fire := false, tab := "") -> void:
 			_tab = i
 	_ash_shown = float(Travel.count("grave_ash"))
 	_root.visible = true
+	set_process(true)
 	_was_captured = Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	get_tree().paused = true
@@ -379,6 +381,7 @@ func close_menu() -> void:
 	if not _root.visible:
 		return
 	_root.visible = false
+	set_process(false)
 	_confirm = ""
 	if hosted:
 		var cs := get_tree().get_first_node_in_group(&"character_screen")
