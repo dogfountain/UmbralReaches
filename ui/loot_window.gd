@@ -47,6 +47,7 @@ func _ready() -> void:
 	_font = UIType.body()
 	_build()
 	_root.visible = false
+	set_process(false)                         # it follows the bag and the wanderer only while open
 
 
 func _build() -> void:
@@ -134,6 +135,7 @@ func open_bag(b: Node3D) -> void:
 	_rebuild()
 	if not _root.visible:
 		_root.visible = true
+		set_process(true)
 		_was_captured = Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		_paused_it = not get_tree().paused       # the bag pauses the night, and gives it back only if it was the one to
@@ -153,6 +155,7 @@ func close() -> void:
 	if not _root.visible:
 		return
 	_root.visible = false
+	set_process(false)
 	_tip.visible = false
 	_unhide_labels()
 	bag = null
