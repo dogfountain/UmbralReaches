@@ -37,7 +37,7 @@ const SHOTS := {
 	"void_storm": {"p": Vector2(-224, 248), "walk": 70.0, "side": -85.0, "back": 8.0, "up": 3.0, "orbit": -8.0},        # Hierarch's gate
 	"starfall": {"p": Vector2(-344, -158), "walk": 40.0, "side": 85.0, "back": 8.0, "up": 3.0, "orbit": 8.0},         # Falling Mountain
 	"ghost_mist": {"p": Vector2(-460, 408), "walk": 160.0, "side": -85.0, "back": 8.0, "up": 3.0, "orbit": -8.0},       # Reedholm
-	"wisp_swarm": {"p": Vector2(332, 520), "walk": 240.0, "side": 85.0, "back": 8.0, "up": 3.0, "orbit": 8.0},          # Witch's hollow
+	"wisp_swarm": {"p": Vector2(332, 520), "walk": 240.0, "side": 85.0, "back": 8.0, "up": 3.0, "orbit": 8.0, "prefer": 1.0},          # Witch's hollow
 	"tornado": {"p": Vector2(-300, 160), "walk": 120.0, "side": -85.0, "back": 8.0, "up": 3.0, "orbit": -8.0},         # Siege line
 	"dry_lightning": {"p": Vector2(-124, 172), "walk": 300.0, "side": 85.0, "back": 8.0, "up": 3.0, "orbit": 8.0},     # Orchard heart
 	"eclipse_storm": {"p": Vector2(232, 478), "walk": 30.0, "side": -85.0, "back": 8.0, "up": 3.0, "orbit": -8.0},     # the Sleeper
@@ -110,6 +110,10 @@ func _run() -> void:
 		await get_tree().process_frame
 	p = get_tree().get_first_node_in_group(Groups.PLAYER) as Player
 	_swear_vows()
+	# HUD never on screen: every overlay hidden the moment it appears (a weather notice or a toast that popped up between the
+	# once-a-second sweeps showed for up to a second in take 1), and re-hidden every frame in _process
+	get_tree().node_added.connect(_on_node_added)
+	_clear()
 	cam = Camera3D.new()
 	cam.name = "ReelCam"
 	cam.fov = CAM_FOV
@@ -284,7 +288,7 @@ func _plan(row: Dictionary) -> void:
 					continue
 				good += 1
 				var open := _open_sky(space, s0, sg * float(row.side))
-				var score := open * 100.0 - absf(s0 - near)
+				var score := open * 100.0 - absf(s0 - near) + (60.0 if sg == float(row.get("prefer", 0.0)) else 0.0)
 				if score > best_score:
 					best_score = score
 					pick = [pts, s0, sg]
@@ -454,6 +458,25 @@ func _cam_from(c: Vector3, h: Vector3, side_deg: float) -> Vector3:
 	return from
 
 
+var _layers: Array[CanvasLayer] = []
+
+
+func _on_node_added(n: Node) -> void:
+	if n is CanvasLayer and String(n.name) != "Grade":
+		(n as CanvasLayer).visible = false
+		_layers.append(n as CanvasLayer)
+	elif n is Label3D:
+		(n as Label3D).visible = false
+
+
+func _process(_dt: float) -> void:
+	for l in _layers:
+		if is_instance_valid(l) and l.visible:
+			l.visible = false
+	if p != null and p._aim_ring != null and p._aim_ring.visible:
+		p._aim_ring.visible = false        # the spell aim circle on the ground reads as HUD
+
+
 ## Every vow the level is owed, sworn now: the vow panel pauses the night when it opens, and a paused night froze him in
 ## place while the reel's lens kept going (the first planned stills: he stood still, facing the lens). Then never paused.
 func _swear_vows() -> void:
@@ -472,6 +495,8 @@ func _clear() -> void:
 	for c in get_tree().root.find_children("*", "CanvasLayer", true, false):
 		if String(c.name) != "Grade":
 			(c as CanvasLayer).visible = false
+			if not (c as CanvasLayer) in _layers:
+				_layers.append(c as CanvasLayer)
 	for l in get_tree().root.find_children("*", "Label3D", true, false):
 		(l as Label3D).visible = false
 	for e in get_tree().get_nodes_in_group(Groups.ENEMY):
