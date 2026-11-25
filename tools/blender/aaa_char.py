@@ -27,6 +27,7 @@ A spec module defines:
     after_bind(K, P)  after the binding (smooth a long robe's weights)
     REVIEW_POSE       {"action": a clip of art/blender/aaa_anim.blend, "curl": {"Left"/"Right": radians}}: the review
                       turntable in that pose with those fists closed (a character whose props only read posed)
+    AO_SAMPLES        the AO pass's samples (32 by default): fewer makes a long bake shorter on a busy machine
     GEAR_CAGE, GEAR_RAY  the gear bake's cage and ray reach (0.008 / 0.03): longer for deeply folded simulated cloth
     NODE_NAMES        part -> exported node name the game looks up (the Bulwark's "Kin_shield_<socket>")
 """
@@ -97,11 +98,12 @@ def main():
             gear_parts = [p for p in spec.RATIOS if p != "Body"]
             K.uv_gear([p for p in gear_parts if p != "Eyes"] + (["Eyes"] if "Eyes" in gear_parts else []))
         if st == "bake":
-            K.bake(tex, kind, [(P + "_High", "G_Body")], getattr(spec, "BODY_TEX", 2048))
+            K.bake(tex, kind, [(P + "_High", "G_Body")], getattr(spec, "BODY_TEX", 2048), ao_samples=getattr(spec, "AO_SAMPLES", None))
             gear_parts = [p for p in spec.RATIOS if p not in ("Body", "Eyes")]
             if gear_parts:
                 K.bake(tex, kind + "_gear", [(P + "_" + p, "G_" + p) for p in gear_parts], getattr(spec, "GEAR_TEX", 1024),
-                       cage=getattr(spec, "GEAR_CAGE", 0.008), ray=getattr(spec, "GEAR_RAY", 0.03))
+                       cage=getattr(spec, "GEAR_CAGE", 0.008), ray=getattr(spec, "GEAR_RAY", 0.03),
+                       ao_samples=getattr(spec, "AO_SAMPLES", None))
         if st == "export":
             mb = K.game_material(P + "_SkinGame", tex, kind)
             mg = K.game_material(P + "_GearGame", tex, kind + "_gear", double=True)

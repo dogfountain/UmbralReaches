@@ -129,3 +129,10 @@ Night and finish pass (24 Nov):
   inside reads as cloth.
 - Review in game light: tools/foe_reel.tscn -- --kind=<kind> --night (the Realm's Environment and Moon), run through
   tools/run_capture.sh; --close=<bone> for a fist or a face.
+- Photoscanned detail (25 Nov): aaa_mats.PHOTO puts a CC0 ambientCG set under each kind (Fabric083 cloth, Fabric030 linen,
+  Rope001, Leather037, Metal041A/055A iron, Planks037A wood, Leather008 skin pores, Plaster001 bone). Each set is
+  box-projected in object space: its height is a bump, its colour's luminance breaks up our palette, and its roughness
+  is mixed in. The images are read from a local folder (env AAA_CC0) and never committed; only the bakes are. Without
+  the folder the procedural materials stand alone.
+- hood(vdrop=, arm_cut=) hangs a mantle longer at the front and back centre than over the arms, giving a curved hem
+  instead of a flat slab over the shoulders.

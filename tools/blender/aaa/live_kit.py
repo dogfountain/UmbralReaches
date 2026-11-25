@@ -474,7 +474,7 @@ def _tear_hem(bm, tear, seed, holes=0.0, top=None):
 
 def hood(name, prefix, drop=0.2, back=0.08, offset=0.014, puff=0.035, flare=0.25, face=(0.062, 0.1), point=0.05,
          folds=0.01, nfold=9, tear=1.0, holes=0.0, smooth=24, arm_cut=0.05, seed=0.0, thickness=0.005, loose=1.0,
-         cowl=(1.05, 1.08, 1.1), sim=0, pin_z=0.0, pin_band=None, bending=0.05, pin_face=False):
+         cowl=(1.05, 1.08, 1.1), sim=0, pin_z=0.0, pin_band=None, bending=0.05, pin_face=False, vdrop=0.0):
     """A hood falling into a mantle over the shoulders (pilgrim's cowl, the Gaunt's shroud): the body's own surface from the
     crown down to `drop` below the neck (`back` further down behind; arms cut off past the shoulder), smoothed of the ears
     and face under it, lifted off it (`puff` more over the crown, `flare` metres out per metre below the neck), a point
@@ -495,6 +495,8 @@ def hood(name, prefix, drop=0.2, back=0.08, offset=0.014, puff=0.035, flare=0.25
 
     def keep(c):
         zc = neck.z - drop - (back if c.y > neck.y else back * max(0.0, 1.0 + (c.y - neck.y) / 0.08))
+        if vdrop:                       # longer at the front and back centre than over the arms: a curved, hanging hem
+            zc -= vdrop * math.cos(math.atan2(c.x, -(c.y - neck.y))) ** 2
         if c.z < zc:
             return False
         lim = sh_x + arm_cut if c.z > J["l-shoulder"].z - 0.03 else sh_x * 0.92
@@ -1381,7 +1383,7 @@ PASSES = (("normal", dict(type="NORMAL", normal_space="TANGENT"), 1, True),
           ("rough", dict(type="ROUGHNESS"), 1, True))
 
 
-def bake(out_dir, stem, pairs, size, cage=0.012, ray=0.04):
+def bake(out_dir, stem, pairs, size, cage=0.012, ray=0.04, ao_samples=None):
     """Selected-to-active CPU bakes of every (source, target G_) pair into one image per pass:
     <out_dir>/<stem>_<pass>.png, then <stem>_orm.png (R AO, G rough, B metal 0)."""
     scn = bpy.context.scene
@@ -1400,7 +1402,7 @@ def bake(out_dir, stem, pairs, size, cage=0.012, ray=0.04):
             bpy.data.images.remove(im)
         im = bpy.data.images.new("BK_" + stem + "_" + pas, size, size, alpha=False, is_data=data)
         mat = _bake_target("BKM_" + stem + "_" + pas, im)
-        scn.cycles.samples = samples
+        scn.cycles.samples = ao_samples if (ao_samples and pas == "ao") else samples   # fewer: a shorter bake
         for i, (src, tgt) in enumerate(pairs):
             go = bpy.data.objects[tgt]
             go.data.materials.clear()
