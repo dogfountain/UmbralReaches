@@ -299,3 +299,31 @@ move_mantle, move_wallkick.
 - The pivot's and the roll's ground contact against the Player's real paths (both measured 8-20 m/s of slip).
 - The rest of the sheets listed above.
 - The leaked-at-exit report of the windowed runs.
+
+## Round 3 (25 Nov): where it stands
+
+Done:
+- ClipMixer now multiplies position tracks by the skeleton's motion_scale. A humanoid import stores the Hips track divided
+  by the library's pelvis height; AnimationPlayer multiplies it back and the mixer did not, so the pelvis stood ~1.0 m on
+  every model. On the refit wanderer the idle pelvis now sits 2 cm under its rest, as authored.
+- Locked-on starts (lstart_l/r/b): the planned push without the body's turn, into the strafe and backing cycles, picked
+  when locked on.
+- The review counts slip only for feet the runtime holds planted (a foot in the air, a roll's tucked legs, is not slip).
+- The model branch's glow drivers (core/player/wanderer_look.gd) are called from WandererClips by path when present.
+
+Tried and taken out: retargeting the feet from the library rig's leg (core/anim/leg_retarget.gd, removed). The library's
+and the refit's normalised leg rests do not share frames the way the FK assumed (the knee sits 4 cm apart sideways inside
+the thigh's own frame), so the library leg posed with the model's local rotations put the feet ±9.5 cm out. The right
+retarget needs the two skeletons' rest frames reconciled bone by bone (or the library's foot paths baked in its own
+space and carried as data).
+
+Measured on the refit wanderer (headless, 60 Hz, planted feet only): the gait ladder and the lock-on strafes still drag
+held feet (run_sprint 7.2 m/s at one frame, sprint_run 3.9, lock_right 7.9, lock_back 5.9), the starts (start_back 11.3,
+start_left 5.6), the stops (2.2-4.1), the pivot 5.2, beam 3.0. Casts, blows, jumps, the seat and idle hold (0.0-0.6).
+A hold whose offset is a few cm still shows a one-frame slip of several m/s: the leg cannot reach the held point (LegIK
+clamps at the leg's length near the stance's end) or the hold and the slip are judged a frame apart. Not resolved.
+
+Owed: the retarget above; the slips listed; pivot steps for big stick swings locked on; the ~60 sheets not inspected; the
+"3 ObjectDB instances leaked at exit" of windowed runs (a headless run of the same scene and exit reports none; not traced).
+Toe heights for the model agent: the refit's Toes bone (the ball joint) rests 0.9 cm off the ground against the library
+rig's 2.0 cm, its ankle 7.4 cm against 8.0 (8.1 scaled).
