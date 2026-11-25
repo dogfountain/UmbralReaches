@@ -194,6 +194,8 @@ func _trees(space: PhysicsDirectSpaceState3D) -> void:
 				var g := _ground(space, w.x, w.z)
 				if not is_nan(g):
 					worst = maxf(worst, w.y - g)
+			if worst > TREE_WORST:
+				print("GROUNDED   %s tree hangs %.2f m at %s (scale %.2f)" % [kind, worst, xf.origin, xf.basis.get_scale().x])
 			if not per.has(kind):
 				per[kind] = []
 			per[kind].append(worst)
