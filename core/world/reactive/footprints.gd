@@ -139,7 +139,7 @@ func lay(p: Vector3, yaw: float, shape: int, wet: float, frost: float, scale := 
 	var i := _next_p
 	_next_p = (_next_p + 1) % mini(ReactiveQuality.prints(), MAX_PRINTS)
 	var mm := _pm.multimesh
-	mm.set_instance_transform(i, Transform3D(b, Vector3(p.x, y + 0.025, p.z)))
+	mm.set_instance_transform(i, Transform3D(b, Vector3(p.x, y + 0.04, p.z)))      # (4 cm: the drawn terrain sits a little over height_at between its vertices)
 	mm.set_instance_custom_data(i, Color(float(shape + 10 * g), now, life, fposmod(p.x * 0.37 + p.z * 0.11, 1.0)))
 	laid += 1
 	return g

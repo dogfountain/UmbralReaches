@@ -29,6 +29,9 @@ void vertex() {
 	v_cam_d = distance(w, CAMERA_POSITION_WORLD);
 	// the ground under deep snow is lifted (High): the print lies on the snow, a little pressed in
 	float lift = cover_lift(MODEL_MATRIX[3].xyz, vec3(0.0, 1.0, 0.0));
+	// + clearance on lifted snow: the ground's lift is sampled at its vertices (and noised) and the print's only at its centre,
+	// so a print 2.5 cm over the ground sank under the snow between them (the weather reel, 25 Nov: 96 prints laid, none seen)
+	lift += 0.06 * smoothstep(0.0, 0.02, lift);
 	VERTEX.y += lift / max(length(MODEL_MATRIX[1].xyz), 0.001);
 }
 

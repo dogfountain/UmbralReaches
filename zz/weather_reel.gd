@@ -12,6 +12,9 @@ extends Node
 
 const RealmLand := preload("res://core/world/realm/realm_land.gd")
 const RealmLayout := preload("res://core/world/realm/realm_layout.gd")
+const Flora := preload("res://core/world/realm/realm_flora.gd")
+## plants tall enough to block the lens (RealmFlora.instance_list kind ids); grass, flowers, moss and litter never block
+const TALL_PLANTS := ["bush", "shrub", "thicket", "bramble", "briar", "gorse", "holly", "hedge", "fern", "reed", "sapling", "tree", "willow", "thorn"]
 const LOOK_AHEAD := 3.0                  ## m along the path the walker steers for
 const PATH_SEARCH := 120.0               ## m from a shot's place to look for a path
 const CoverSim := preload("res://core/weather/cover_sim.gd")
@@ -29,7 +32,7 @@ const SHOTS := {
 	"ember_hail": {"p": Vector2(-86, -155), "walk": 140.0, "side": -85.0, "back": 8.0, "up": 3.0, "orbit": -8.0},       # Charcoal burners
 	"blizzard": {"p": Vector2(312, -206), "walk": 10.0, "side": 85.0, "back": 8.0, "up": 3.0, "orbit": 8.0},           # Anchorholds
 	"freezing_sleet": {"p": Vector2(-414, -192), "walk": 250.0, "side": -85.0, "back": 8.0, "up": 3.0, "orbit": -8.0},   # Fell shrine
-	"hailstorm": {"p": Vector2(-440, 182), "walk": 100.0, "side": 85.0, "back": 8.0, "up": 3.0, "orbit": 8.0},        # Stone row
+	"hailstorm": {"p": Vector2(206, -46), "walk": 100.0, "side": 85.0, "back": 8.0, "up": 3.0, "orbit": 8.0},        # Moor tor (the Stone row's ice-glazed slabs read as white cards at 40 m: owed in the weather cover)
 	"fog_bank": {"p": Vector2(126, 158), "walk": 210.0, "side": -85.0, "back": 8.0, "up": 3.0, "orbit": -8.0},           # Mere chapel
 	"dust_storm": {"p": Vector2(338, 228), "walk": 280.0, "side": 85.0, "back": 8.0, "up": 3.0, "orbit": 8.0},         # Saltworks
 	"blood_moon": {"p": Vector2(-50, 180), "walk": 330.0, "side": -85.0, "back": 8.0, "up": 3.0, "orbit": -8.0},       # Necropolis ranks
@@ -59,6 +62,7 @@ var _cut: Array = []
 var _path: Array = []                    ## the walked polyline (Vector2 points, in walking order)
 var _s := 0.0                            ## his distance along it
 var _sign := 1.0                         ## which side of the path the lens stands on
+var _plants: Array = []                  ## [Vector2 at, radius] of tall plants near this shot (no collision: the rays cannot see them)
 var _cam_c := Vector3.ZERO               ## the eased point the lens follows
 const CAM_BACK := 5.0                    ## m from him
 const CAM_UP := 1.8                      ## m up
@@ -261,6 +265,7 @@ func _path_len(pts: Array) -> float:
 ## The start that passes route and lens, open overhead first, nearest the landmark, wins; its direction and side are used.
 func _plan(row: Dictionary) -> void:
 	var space := cam.get_world_3d().direct_space_state
+	_collect_plants(_path_point(_near_s), PLAN_REACH + 20.0)
 	var fwd: Array = _path
 	var rev: Array = _path.duplicate()
 	rev.reverse()
@@ -269,6 +274,8 @@ func _plan(row: Dictionary) -> void:
 	var pick := [fwd, _near_s, 1.0]
 	var tried := 0
 	var good := 0
+	var best_part := -INF
+	var part_pick: Array = []
 	for dir_i in 2:
 		var pts: Array = fwd if dir_i == 0 else rev
 		var near := _near_s if dir_i == 0 else total - _near_s
@@ -285,6 +292,11 @@ func _plan(row: Dictionary) -> void:
 			for sg: float in [1.0, -1.0]:
 				var lens := _lens_clear(space, s0, sg * float(row.side))
 				if lens < 1.0:
+					# no clean start yet: keep the most-clear one (dense woods and fens may have none at all)
+					var part := lens * 100.0 - absf(s0 - near) * 0.2
+					if part > best_part:
+						best_part = part
+						part_pick = [pts, s0, sg]
 					continue
 				good += 1
 				var open := _open_sky(space, s0, sg * float(row.side))
@@ -292,6 +304,9 @@ func _plan(row: Dictionary) -> void:
 				if score > best_score:
 					best_score = score
 					pick = [pts, s0, sg]
+	if best_score == -INF and not part_pick.is_empty():
+		pick = part_pick
+		print("REEL plan: no fully clean start; the most-clear one (%.0f%% of steps)" % (best_part + 0.0))
 	_path = pick[0]
 	_s0 = float(pick[1])
 	_s = _s0
@@ -329,7 +344,9 @@ func _route_clear(space: PhysicsDirectSpaceState3D, s0: float) -> bool:
 	return true
 
 
-## The share (0..1) of the walk's steps at which the lens (on side_deg) sees his chest clear, both ways along the line.
+## The share (0..1) of the walk's steps at which the lens (on side_deg) sees all of him: his head, chest, hips and feet clear
+## both ways along each line (posts, pillars and planks in front of his legs failed the chest-only check: take 2), and no tall
+## plant at the lens or across a line (bushes have no collision: the wisp shot's lens stood in one).
 func _lens_clear(space: PhysicsDirectSpaceState3D, s0: float, side_deg: float) -> float:
 	var ok := 0
 	var n := 0
@@ -339,16 +356,55 @@ func _lens_clear(space: PhysicsDirectSpaceState3D, s0: float, side_deg: float) -
 		var c := Vector3(q.x, _ground(q), q.y)
 		var h := _heading_at(s0 + d)
 		var from := _cam_from(c, h, side_deg)
-		var chest := c + Vector3.UP * 1.1
-		var r1 := PhysicsRayQueryParameters3D.create(from, chest)
-		r1.exclude = [p.get_rid()]
-		var r2 := PhysicsRayQueryParameters3D.create(chest, from)
-		r2.exclude = [p.get_rid()]
-		if space.intersect_ray(r1).is_empty() and space.intersect_ray(r2).is_empty():
+		var clear := not _plant_in_way(Vector2(from.x, from.z), q)
+		for hgt: float in [1.7, 1.1, 0.8, 0.3]:
+			if not clear:
+				break
+			var at := c + Vector3.UP * hgt
+			var r1 := PhysicsRayQueryParameters3D.create(from, at)
+			r1.exclude = [p.get_rid()]
+			var r2 := PhysicsRayQueryParameters3D.create(at, from)
+			r2.exclude = [p.get_rid()]
+			clear = space.intersect_ray(r1).is_empty() and space.intersect_ray(r2).is_empty()
+		if clear:
 			ok += 1
 		n += 1
 		d += 1.0
 	return float(ok) / float(maxi(n, 1))
+
+
+## Trees (RealmFlora.trees: crowns a third of their height across) and tall undergrowth (instance_list) near `at`.
+func _collect_plants(at: Vector2, r: float) -> void:
+	_plants.clear()
+	for t: Array in Flora.trees:
+		var b: Vector3 = t[0]
+		if Vector2(b.x, b.z).distance_to(at) < r:
+			_plants.append([Vector2(b.x, b.z), maxf(1.0, float(t[3]) * 0.33)])
+	for it: Array in Flora.instance_list():
+		var pos: Vector3 = it[1]
+		if absf(pos.x - at.x) > r or absf(pos.z - at.y) > r:
+			continue
+		var nm := String(it[0]).to_lower()
+		for k: String in TALL_PLANTS:
+			if nm.contains(k):
+				_plants.append([Vector2(pos.x, pos.z), 1.0])
+				break
+
+
+## A tall plant at the lens (within its radius + 0.6 m) or across the line from the lens to him (sampled every 0.5 m).
+func _plant_in_way(lens: Vector2, him: Vector2) -> bool:
+	var len := lens.distance_to(him)
+	for pl: Array in _plants:
+		var c: Vector2 = pl[0]
+		var r: float = pl[1]
+		if c.distance_to(lens) < r + 0.6:
+			return true
+		var t := 0.0
+		while t < len - 0.8:                  # (not the last 0.8 m: the plants at his own feet are his path's verge)
+			if lens.lerp(him, t / len).distance_to(c) < r * 0.8:
+				return true
+			t += 0.5
+	return false
 
 
 func _open_sky(space: PhysicsDirectSpaceState3D, s0: float, side_deg: float) -> float:
