@@ -3,8 +3,8 @@
   tools/blender/run_guarded.sh blender -b -P tools/blender/rocks/rocks.py -- --family boulders --stage build
   stages: build   base forms + live sculpt stacks (the HIGH), LOD0 decimated from the high, atlas unwrap, LOD1/2, convex
                   hull -> art/blender/rocks/<family>.blend
-          bake    CPU Cycles, high -> LOD0, one atlas per family: normal, AO, masks (cavity, moss, lichen), tone
-                  -> art/models/rocks/<family>_n.png (RG normal, B tone), <family>_m.png (R AO, G cavity, B moss, A lichen)
+          bake    CPU Cycles, high -> LOD0, one atlas per family: normal, AO, masks (cavity, moss), tone
+                  -> art/models/rocks/<family>_n.png (RG normal, B tone), <family>_m.png (R AO, G cavity, B moss)
           export  LOD0/1/2 + hull per variant -> art/models/rocks/<family>.glb, metadata -> <family>.json
           render  night turntable lineup + an in-context shot (CPU Cycles, <= 1280 px) -> --out DIR
   tools/blender/run_guarded.sh blender -b -P tools/blender/rocks/rocks.py -- --stage tiles   (tileable surfaces)
@@ -303,7 +303,8 @@ def maprange(nt, x, a, b, c=0.0, d=1.0, smooth=True):
 
 
 def mask_material(scale):
-    """Emission material on the highs: R cavity (pointiness), G moss macro mask, B lichen colonies."""
+    """Emission material on the highs: R cavity (pointiness), G moss macro mask. (Lichen is procedural in the game's shader:
+    baked colonies read as polka dots, so the channel was dropped, 25 Nov.)"""
     m = bpy.data.materials.new("RK_masks")
     m.use_nodes = True
     nt = m.node_tree
@@ -322,24 +323,9 @@ def mask_material(scale):
     moss = maprange(nt, up, 0.38, 0.82)
     crev = math_node(nt, "MULTIPLY", maprange(nt, cav, 0.45, 0.15), maprange(nt, sep.outputs["Z"], -0.3, 0.3))
     moss = math_node(nt, "MAXIMUM", moss, math_node(nt, "MULTIPLY", crev, 0.6))
-    # lichen: round colonies (voronoi F1 under a radius), patchy, on exposed faces and flanks
-    wnz = N(nt, "ShaderNodeTexNoise", in_Scale=6.0 / scale, in_Detail=2.0)
-    L(nt, tc.outputs["Object"], wnz.inputs["Vector"])
-    vmix = N(nt, "ShaderNodeMix", data_type="VECTOR")
-    vmix.inputs["Factor"].default_value = 0.08
-    L(nt, tc.outputs["Object"], vmix.inputs[4])
-    L(nt, wnz.outputs["Color"], vmix.inputs[5])
-    vor = N(nt, "ShaderNodeTexVoronoi", feature="F1", in_Scale=16.0 / scale, in_Randomness=1.0)
-    L(nt, vmix.outputs[1], vor.inputs["Vector"])
-    spot = maprange(nt, vor.outputs["Distance"], 0.34, 0.16)
-    patch = N(nt, "ShaderNodeTexNoise", in_Scale=0.9 / scale, in_Detail=2.0)
-    L(nt, tc.outputs["Object"], patch.inputs["Vector"])
-    lich = math_node(nt, "MULTIPLY", spot, maprange(nt, patch.outputs["Fac"], 0.5, 0.62))
-    lich = math_node(nt, "MULTIPLY", lich, maprange(nt, cav, 0.35, 0.6))
     cc = N(nt, "ShaderNodeCombineColor")
     L(nt, cav, cc.inputs[0])
     L(nt, moss, cc.inputs[1])
-    L(nt, lich, cc.inputs[2])
     L(nt, cc.outputs[0], em.inputs["Color"])
     return m
 
@@ -459,13 +445,12 @@ def stage_bake(fam):
     n[..., 0:2] = px["normal"][..., 0:2]
     n[..., 2] = px["tone"][..., 0]
     n[..., 3] = 1.0
-    m = np.zeros((size, size, 4), np.float32)
+    m = np.ones((size, size, 4), np.float32)          # RGB only: no alpha (it imports as DXT1, half the memory of BPTC)
     m[..., 0] = px["ao"][..., 0]
     m[..., 1] = px["mask"][..., 0]
     m[..., 2] = px["mask"][..., 1]
-    m[..., 3] = px["mask"][..., 2]
     os.makedirs(OUT, exist_ok=True)
-    for stem, arr, alpha in (("_n", n, False), ("_m", m, True)):
+    for stem, arr, alpha in (("_n", n, False), ("_m", m, False)):
         im = bpy.data.images.new(fam + stem, size, size, alpha=alpha, is_data=True)
         im.alpha_mode = "CHANNEL_PACKED"
         im.pixels.foreach_set(arr.ravel())

@@ -25,7 +25,7 @@ STYLES = {
     "chalk": ("chalk", (1.0, 0.98, 0.95), 0.35, 0.5),
 }
 MOSS = (0.10, 0.30, 0.07)
-LICHEN = (0.55, 0.62, 0.42)
+LICHEN = (0.28, 0.42, 0.38)
 
 
 def _img(path, data):
@@ -84,7 +84,7 @@ def clay():
 
 def game_material(fam, style):
     """The game look in Cycles: tileable surface box-projected in object space, the family atlas (normal + tone,
-    AO + cavity + moss + lichen) on UV0, moss by the macro mask and the up-facing, lichen colonies, AO."""
+    AO + cavity + moss) on UV0, moss by the macro mask and the up-facing, lichen colonies, AO."""
     nm = "RV_%s_%s" % (fam, style)
     m = bpy.data.materials.get(nm)
     if m:
@@ -156,12 +156,19 @@ def game_material(fam, style):
         nt.links.new(am.outputs["Color"], smk.inputs[0])
         ao, cav = smk.outputs[0], smk.outputs[1]
         mossm = smk.outputs[2]
-        lich = am.outputs["Alpha"]
         tone = sn.outputs[2]
         col = mix(col, mth("MULTIPLY", tone, 1.05), 1.0, "MULTIPLY")
         # cavity: grime in the cracks, worn pale arrises
         col = mix(col, mth("ADD", mth("MULTIPLY", cav, 0.7), 0.6), 1.0, "MULTIPLY")
-        col = mix(col, LICHEN, mth("MULTIPLY", lich, lich_amt))
+        # lichen: world patches, as the game draws them (procedural; the bake carries none)
+        ln = nt.nodes.new("ShaderNodeTexNoise")
+        ln.inputs["Scale"].default_value = 2.3
+        ln.inputs["Detail"].default_value = 3.0
+        nt.links.new(tc.outputs["Object"], ln.inputs["Vector"])
+        lich = mth("MULTIPLY", mth("MULTIPLY", mth("SUBTRACT", mth("MULTIPLY", ln.outputs["Fac"], 12.5), 7.6), 1.0),
+                   lich_amt)
+        lich = mth("MINIMUM", mth("MAXIMUM", lich, 0.0), 0.85)
+        col = mix(col, LICHEN, lich)
         up = mth("ADD", sepn.outputs["Z"], -0.35)
         mf = mth("MAXIMUM", mth("MULTIPLY", mossm, moss_amt), mth("MULTIPLY", mth("MULTIPLY", up, 1.6), moss_amt * 0.5))
         mf = mth("MINIMUM", mf, 1.0)

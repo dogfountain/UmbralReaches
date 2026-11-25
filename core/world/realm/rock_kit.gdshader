@@ -10,8 +10,6 @@ shader_type spatial;
 // threshold 1.15, so an ember crack peaks just over it and nothing else glows).
 render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_burley, specular_schlick_ggx;
 
-#include "res://core/world/realm/rock_weather.gdshaderinc"
-
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D rough_tex : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -117,18 +115,14 @@ void fragment() {
 	float glow = crack * region * ember;
 	col = mix(col, vec3(0.03, 0.02, 0.02), glow * 0.8);
 
-	vec3 albv = col * (0.45 + 0.55 * cav);
-	float rghv = clamp(rough_base * (0.7 + 0.45 * rgh) + moss * 0.08 - glow * 0.3, 0.0, 1.0);
-	float specv = specular_amt * (1.0 - moss * 0.6);
-	vec3 wx = rock_weather(albv, rghv, specv, nw, n.y, mix(0.2, 0.6, cav), rgh, wpos);
-	ALBEDO = albv;
+	ALBEDO = col * (0.45 + 0.55 * cav);
 	AO = cav;
 	AO_LIGHT_AFFECT = 0.4;
-	ROUGHNESS = rghv;
-	SPECULAR = specv;
+	ROUGHNESS = clamp(rough_base * (0.7 + 0.45 * rgh) + moss * 0.08 - glow * 0.3, 0.0, 1.0);
+	SPECULAR = specular_amt * (1.0 - moss * 0.6);
 	NORMAL = normalize((VIEW_MATRIX * vec4(nw, 0.0)).xyz);
 	RIM = rim_amount * (1.0 - moss * 0.5);
 	RIM_TINT = rim_tint_amt;
 	float flick = 0.82 + 0.18 * sin(TIME * 1.3 + wpos.x * 1.7 + wpos.z * 1.1);
-	EMISSION = ember_color * ember_energy * glow * glow * flick + wx;   // r37: glow^2 keeps the heat in the crack middles, edges stay dark crust
+	EMISSION = ember_color * ember_energy * glow * glow * flick;   // r37: glow^2 keeps the heat in the crack middles, edges stay dark crust
 }

@@ -1,10 +1,11 @@
 extends Node3D
 ## The rock library in a night studio (docs/world_aaa/rocks_blender.md): no Realm, a short window. Per family present, its
-## variants in a row for each style; close-ups; two boulders under each weather (dry, wet, frost, snow, ash). Quits itself
+## variants in a row for each style; close-ups; two boulders under each weather at its peak (dry, wet, frost, snow, ash, an ash storm: zz/cover_peak.gd). Quits itself
 ## after the last still, or on a time limit.
 ##   tools/run_capture.sh godot --path . res://zz/rock_studio.tscn -- --out=<dir> [--only=boulders,cliffs]
 ## Parse check first: godot --headless --path . --check-only --script res://zz/rock_studio.gd
 const RockKit := preload("res://core/world/realm/rock_kit.gd")
+const CoverPeak := preload("res://zz/cover_peak.gd")
 const STYLES := {"stones": ["granite", "mossy", "chalk"], "boulders": ["granite", "mossy", "ash"], "slabs": ["granite", "mossy"],
 	"cliffs": ["granite", "mossy", "ash"], "basalt": ["basalt"], "cairns": ["granite", "mossy"]}
 
@@ -43,7 +44,7 @@ func _ready() -> void:
 			shots.append(["%s_%s" % [fam, st], _row.bind(fam, st), Vector3(0.25, 0.45, 1.0), 1.0, ""])
 		shots.append(["%s_close" % fam, _close.bind(fam), Vector3(0.6, 0.35, 1.0), 1.0, ""])
 	if only.is_empty() or only.has("weather"):
-		for w: String in ["dry", "wet", "frost", "snow", "ash"]:
+		for w: String in ["dry", "wet", "frost", "snow", "ash", "ash_storm"]:
 			shots.append(["weather_%s" % w, _weather_set, Vector3(0.3, 0.5, 1.0), 1.0, w])
 
 
@@ -108,10 +109,6 @@ func _process(_d: float) -> void:
 	add_child(holder)
 	var s: Array = shots[step]
 	var w := String(s[4])
-	RenderingServer.global_shader_parameter_set("wetness", 1.0 if w == "wet" else 0.0)
-	RenderingServer.global_shader_parameter_set("frost", 1.0 if w == "frost" else 0.0)
-	RenderingServer.global_shader_parameter_set("snow_cover", 0.85 if w == "snow" else 0.0)
-	RenderingServer.global_shader_parameter_set("ash_cover", 0.85 if w == "ash" else 0.0)
 	var box: AABB = (s[1] as Callable).call()
 	var c := box.get_center()
 	var r := maxf(box.size.length() * 0.5, 0.5)
@@ -119,6 +116,7 @@ func _process(_d: float) -> void:
 	var dist := r / tan(deg_to_rad(cam.fov * 0.5)) * 0.62 * float(s[3])
 	cam.global_position = c + dir * dist
 	cam.look_at(c, Vector3.UP)
+	CoverPeak.apply(w, cam.global_position)            # the world's cover at its peak (dry: none)
 	(get_node("Fire") as OmniLight3D).global_position = c + Vector3(-r * 0.9, r * 0.5, r * 0.8)
 	(get_node("Fire") as OmniLight3D).omni_range = r * 3.0
 	wait = 12

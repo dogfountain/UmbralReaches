@@ -5,6 +5,7 @@ extends "res://zz/free_shots.gd"
 ##   godot --path . res://zz/rock_shots.tscn -- --out=<dir> [--tag=a] [--only=cliffs,henge]
 ## Check it parses first:  godot --headless --path . --check-only --script res://zz/rock_shots.gd
 const RockKit := preload("res://core/world/realm/rock_kit.gd")
+const CoverPeak := preload("res://zz/cover_peak.gd")
 const LIMIT_S := 420.0
 
 ## name, look-at (an xz, or a placed rock found once the night is built: edge_cliff = the border cliff nearest a way, so the
@@ -22,6 +23,8 @@ var plan := [
 	["cliffs_wet", "edge_cliff", 3.0, 12.0, 1.0, 10.0, "wet"],
 	["cliffs_snow", "edge_cliff", 3.0, 12.0, 1.0, 10.0, "snow"],
 	["cliffs_ash", "edge_cliff", 3.0, 12.0, 1.0, 10.0, "ash"],
+	["cliffs_ash_storm", "edge_cliff", 3.0, 12.0, 1.0, 10.0, "ash_storm"],
+	["cliffs_frost", "edge_cliff", 3.0, 12.0, 1.0, 10.0, "frost"],
 ]
 var _found := {}                   ## key -> [xz, front yaw deg]
 var wx: Array[String] = []
@@ -141,7 +144,5 @@ func _hold() -> void:
 	if cam != null and not cam.current:
 		cam.make_current()           # a place's discovery cinematic (Cine, with its own focus pull) takes the view at the henge
 	var w := wx[i] if i >= 0 and i < wx.size() else ""
-	RenderingServer.global_shader_parameter_set("wetness", 1.0 if w == "wet" else 0.0)
-	RenderingServer.global_shader_parameter_set("snow_cover", 0.85 if w == "snow" else 0.0)
-	RenderingServer.global_shader_parameter_set("ash_cover", 0.85 if w == "ash" else 0.0)
-	RenderingServer.global_shader_parameter_set("frost", 0.0)
+	if cam != null:
+		CoverPeak.apply(w, cam.global_position)          # the world's cover at its peak (dry: none)

@@ -1,5 +1,6 @@
 """The rock library's Godot import settings (run after an import has written the .import files, then import again):
-  atlases and tiles: VRAM compressed, high quality (BPTC: the packed normal/mask channels stay clean; DXT1 blocks them),
+  atlases and tiles: VRAM compressed, high quality (BPTC: the packed normal channels stay clean; DXT1 blocks them), except the
+  soft RGB masks (<family>_m: AO, cavity, moss), which take DXT1 at half the memory,
   mipmaps, no normal-map auto-detection (the shader unpacks RG itself), no 3D detection;
   GLBs: no importer LODs and no shadow meshes (the library authors its own LOD0/1/2; rock_kit.gd builds the meshes).
     python3 tools/blender/rocks/import_settings.py"""
@@ -24,9 +25,11 @@ def patch(path, kv):
     return 0
 
 
+# the masks (AO, cavity, moss: soft, RGB) take DXT1: 4 bits a texel, half of BPTC's 8
+MASK = dict(TEX, **{"compress/high_quality": "false"})
 n = 0
 for p in glob.glob(os.path.join(ROOT, "art/models/rocks/*.png.import")) + glob.glob(os.path.join(ROOT, "art/textures/rocks/*.png.import")):
-    n += patch(p, TEX)
+    n += patch(p, MASK if p.endswith("_m.png.import") else TEX)
 for p in glob.glob(os.path.join(ROOT, "art/models/rocks/*.glb.import")):
     n += patch(p, GLB)
 print("import settings changed in", n, "files")

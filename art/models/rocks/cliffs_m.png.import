@@ -3,8 +3,8 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c8l5nffqmuuo4"
-path.bptc="res://.godot/imported/cliffs_m.png-d178f1663cc54810dd4c4762e2fe592f.bptc.ctex"
-path.astc="res://.godot/imported/cliffs_m.png-d178f1663cc54810dd4c4762e2fe592f.astc.ctex"
+path.s3tc="res://.godot/imported/cliffs_m.png-d178f1663cc54810dd4c4762e2fe592f.s3tc.ctex"
+path.etc2="res://.godot/imported/cliffs_m.png-d178f1663cc54810dd4c4762e2fe592f.etc2.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
@@ -13,12 +13,12 @@ metadata={
 [deps]
 
 source_file="res://art/models/rocks/cliffs_m.png"
-dest_files=["res://.godot/imported/cliffs_m.png-d178f1663cc54810dd4c4762e2fe592f.bptc.ctex", "res://.godot/imported/cliffs_m.png-d178f1663cc54810dd4c4762e2fe592f.astc.ctex"]
+dest_files=["res://.godot/imported/cliffs_m.png-d178f1663cc54810dd4c4762e2fe592f.s3tc.ctex", "res://.godot/imported/cliffs_m.png-d178f1663cc54810dd4c4762e2fe592f.etc2.ctex"]
 
 [params]
 
 compress/mode=2
-compress/high_quality=true
+compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

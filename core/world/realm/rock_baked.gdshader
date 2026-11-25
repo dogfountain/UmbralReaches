@@ -3,15 +3,16 @@ shader_type spatial;
 // Every variant is sculpted high in Blender and baked into its family's atlas (UV0):
 //   atlas_n  RG tangent normal (the sculpt), B macro tone (strata bands, water-stain streaks; 1 neutral)
 //   atlas_m  R ambient occlusion (ground contact included), G cavity (0 crevice .. 0.5 flat .. 1 arris), B moss macro mask
-//            (where moss lives on this stone: tops, ledges, sheltered crevices), A lichen colonies (unused: the lichen is
-//            procedural, the baked dots read as polka dots)
+//            (where moss lives on this stone: tops, ledges, sheltered crevices). (The lichen is procedural: baked colonies read
+//            as polka dots.)
 // over a seamless 2 m tile of the stone (tile_albedo, tile_detail: RG normal, B roughness, A height), world triplanar so
 // instances never share a patch. The style (granite, mossy, basalt, ash, chalk) is only these uniforms (rock_kit.gd STYLE).
-// Moss: the baked mask where the stone stands as modelled, plus whatever faces up in the world. Weather: rock_weather.gdshaderinc.
+// Moss: the baked mask where the stone stands as modelled, plus whatever faces up in the world. Weather: the world's one cover layer,
+// core/weather/surface_cover.gdshaderinc (snow, water, ash, frost, char, embers per point; nothing on a clear night).
 // The MultiMesh instance colour (COLOR) tints. Emission is capped (an ember crack peaks just over the glow threshold).
 render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_burley, specular_schlick_ggx;
 
-#include "res://core/world/realm/rock_weather.gdshaderinc"
+#include "res://core/weather/surface_cover.gdshaderinc"
 
 uniform sampler2D atlas_n : filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D atlas_m : filter_linear_mipmap_anisotropic, repeat_disable;
@@ -154,11 +155,16 @@ void fragment() {
 	float rough = clamp(rough_base * (0.72 + 0.4 * d1.b) + moss * 0.08 - glow * 0.3, 0.0, 1.0);
 	float spec = specular_amt * (1.0 - moss * 0.6);
 	col *= COLOR.rgb * albedo_gain;
-	vec3 wx = rock_weather(col, rough, spec, nw, gn.y, cav, d1.a, wpos);
+	vec3 wx = vec3(0.0);
+	if (cover_any()) {
+		// the weather's cover: cue (how cupped) from the cavity, stone soaks a little, a flat top holds a little water
+		float metal = 0.0;
+		cover_surface(cover_at(wpos), wpos, gn, 1.0 - cav, 0.6, 0.25, col, rough, metal, wx, nw);
+	}
 
 	ALBEDO = col;
 	AO = am.r;
-	AO_LIGHT_AFFECT = 0.35;
+	AO_LIGHT_AFFECT = 0.15;                 // (0.35 left the moon-averted faces near ink: the ambient reaches the stone)
 	ROUGHNESS = rough;
 	SPECULAR = spec;
 	NORMAL = normalize((VIEW_MATRIX * vec4(nw, 0.0)).xyz);

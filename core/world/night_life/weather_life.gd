@@ -30,9 +30,6 @@ var env: Environment
 var _weather: Variant
 var _tick := 0.0
 var _wet := 0.0
-var _snow := 0.0                           ## snow settled on what faces up (the "snow_cover" global: rocks, rock_weather.gdshaderinc)
-var _ash := 0.0                            ## ash settled the same way ("ash_cover")
-var _cover_sent := Vector2(-1.0, -1.0)
 var _mm: MultiMeshInstance3D
 var _glint_t := 0.0
 var _drip_t := 0.0
@@ -132,13 +129,6 @@ func _process(delta: float) -> void:
 		_breath(delta)
 	WxState.ground_wet = _wet
 	RenderingServer.global_shader_parameter_set("wetness", _wet)
-	# snow and ash settle over a minute and a half while they fall and go over several minutes (the blizzard's snow, the
-	# rift's ash storms and ember hail): the stones' tops whiten or grey
-	var snow_t := clampf(WxState.get_w("blizzard") + WxState.get_w("freezing_sleet") * 0.35, 0.0, 1.0)
-	var ash_t := clampf(WxState.get_w("ash_storm") + WxState.get_w("ember_hail") * 0.4, 0.0, 1.0)
-	_snow = move_toward(_snow, snow_t, delta / (90.0 if snow_t > _snow else 400.0))
-	_ash = move_toward(_ash, ash_t, delta / (90.0 if ash_t > _ash else 400.0))
-	_send_cover()
 	_dawn()
 	if _wet < 0.05:
 		_mm.visible = false
@@ -178,15 +168,6 @@ func _breath(delta: float) -> void:
 			NightFx.burst((f as Node3D).global_position + Vector3(0.0, 1.55, 0.0), Color(0.8, 0.85, 0.95, 0.35), "breath", -(f as Node3D).global_basis.z)
 
 
-func _send_cover() -> void:
-	var c := Vector2(_snow, _ash)
-	if c.distance_squared_to(_cover_sent) < 0.00001:
-		return
-	_cover_sent = c
-	RenderingServer.global_shader_parameter_set("snow_cover", _snow)
-	RenderingServer.global_shader_parameter_set("ash_cover", _ash)
-
-
 func _publish(rain: float, mist: float, gust: float, flash: float) -> void:
 	Reg.rain = rain
 	Reg.gust = gust
@@ -196,9 +177,6 @@ func _publish(rain: float, mist: float, gust: float, flash: float) -> void:
 	WxState.ground_frost = 0.0
 	RenderingServer.global_shader_parameter_set("wetness", 0.0)
 	RenderingServer.global_shader_parameter_set("frost", 0.0)
-	_snow = 0.0
-	_ash = 0.0
-	_send_cover()
 	Reg.vis = 1.0
 	Reg.weather_dim = 1.0
 	for fxn: String in FRONT_FX:
