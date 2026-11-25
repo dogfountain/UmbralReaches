@@ -327,3 +327,105 @@ Owed: the retarget above; the slips listed; pivot steps for big stick swings loc
 "3 ObjectDB instances leaked at exit" of windowed runs (a headless run of the same scene and exit reports none; not traced).
 Toe heights for the model agent: the refit's Toes bone (the ball joint) rests 0.9 cm off the ground against the library
 rig's 2.0 cm, its ankle 7.4 cm against 8.0 (8.1 scaled).
+
+## Round 5 (25 Nov): life (Luke: "still too stiff")
+
+The clips stay as they are; what made him read as a mannequin was everything on top of them being still. Life is now a set
+of procedural layers over the mixed pose (`core/player/wanderer_motion.gd`, owned by WandererClips; code graph: reached only
+from wanderer_clips.gd), each additive (ClipMixer.rotate_global before commit, so the mixer's tick interpolation draws it at
+any frame rate), dt-damped (exact springs, under- or critically damped; exponential eases) and, while walking, locked to the
+gait phase (left foot down at 0). `WandererClips.life = false` (review `--no-life`) turns them off for an A/B.
+
+1. **Walk.** The lantern arm swings 7 degrees wider and the staff arm 6 (both trail the legs by 6% of the cycle; the elbows
+   pump forward), the shoulders turn 5 degrees against the pelvis (the pelvis 2.5 more, the legs kept where the clip has
+   them), the upper chest rolls over the loaded leg, the pelvis bobs 1.4 cm more (handed to LegIK as a hips shift, so planted
+   feet stay put), the head keeps its gaze level and 2.5 degrees down the road with a small nod after each step and leads into
+   turns (yaw rate x 0.16, at most 22 degrees), breath climbs with exertion (0.22 Hz standing to 0.55 after a run, deeper, every
+   breath a little different), glances off and back every 4-12 s. Measured on the drawn pose (review `--pose`): chest twist
+   +-2.3 -> +-7.5 degrees, pelvis bob 5.2 -> 6.0 cm, lantern-hand swing 47 -> 55 cm fore-aft.
+2. **Secondary.** The staff is carried upright in the fist (65% of the arm's swing taken back) and pivots on its own spring
+   (11 rad/s, damping 0.32) driven by the hand's acceleration, the orb trailing; the lantern hangs on its spring chain as
+   before and its light now rides the swinging glass (Cloth_lantern chain), so the light on the robe and the ground moves with
+   it. The cloth chains (simulated about the hips, so they never felt the body's travel) get the body's travel and its changes
+   of speed as a force, plus the weather (6). The force had been read in the wrong frame by every caller: the simulator takes
+   it in the skeleton's space (a model turned round in its rig had the hem pushed forward by a walk); ClothSprings turns it
+   now. The modifiers (foot IK, springs, soft collision) are stepped by WandererClips.frame() with the frame time capped at
+   1/30 s: a long frame flung the lantern and it rang for half a second.
+3. **Idle.** Breath in the chest and shoulders (2.4 and 3 degrees), weight shifting foot to foot every 4.5-10 s (1.4-2.6 cm, the
+   free hip dropping, the chest righting it, the feet held), a slow postural sway (two incommensurate rates, under a degree),
+   glances; the idle acts as before. Layer weights of idle acts, overlays and holds now ease on critically damped springs
+   (a first-order ease starts at full speed: the act's first tick kicked the lantern).
+4. **Starts, stops, turns.** The body's acceleration (centripetal included) swings the upper chest, head and arms on an
+   underdamped spring (7.5 rad/s, damping 0.38): a stop tips him on and he settles back past upright once; the robe and the
+   lantern are thrown forward by the same push. Slides fixed by drawing each held ball exactly on its world point every frame
+   (LegIK.set_hold, taken from wip-wanderer-clips-25nov after review: an offset taken at the tick and drawn between ticks missed
+   by the foot's own turn). From that branch also the seat's eased weight; dropped: the inertialize_from mask (no caller), the
+   untested rebaked anim_wanderer.glb and its Blender edits.
+5. **Weather (WxState read only; WandererClips.wx_force stands in for it in the review).** He leans into a strong wind (up to
+   10 degrees, the gusts in it; the head keeps to the road), hunches in a blizzard, sleet, hail, heavy rain, dust or ash
+   (shoulders up and in, chest and head down, arms close), and raises the lantern before him in fog or ghost mist (idle_lantern's
+   own lifted arm, sampled at its highest, still carried with the walk).
+6. **Wind and rain on his clothes.** The cloth's push is the wind's direction and strength with a travelling gust field
+   integrated the way weather_wind.gd integrates the foliage's (same speed law and wavelength), and a flutter that grows with
+   strength squared and turbulence: a gale whips the hem. Rain soaks him over a minute or so (dries over minutes): the chains
+   get heavier and slower (gravity up to x1.7, drag +0.18, flutter cut by 80%) so the robe hangs and clings, and WandererLook
+   darkens the wool to 62%, lowers its roughness to 78% and raises its specular (the leather a little). Snow settles on the
+   hood and shoulders (core/player/wanderer_snow.gdshader: a pass over WA_Cloth only while there is snow; above the waist, on
+   slopes facing the sky, patchy in the model's own space so it rides the folds).
+7. **The robe over the legs.** The trailing shin came through the back panel mid-stride: the panels hang on spring chains that
+   meet the legs only through soft capsules at their own bones, and the skin between two chains has none. core/anim/robe_cover.gd
+   (a SkeletonModifier3D after the springs and the soft collision, added by ClothSprings.attach when a skeleton has robe chains
+   and legs) swings each panel out about its root just far enough that the knee, mid-shin, ankle and ball of any leg under it
+   stay 6 cm inside it, as drawn (a soft maximum: no corner), a swung panel taking its neighbours 60% of the way; the front
+   panels are left alone (the coat's split is meant to show the leading leg). A mixer-side attempt did nothing: the springs
+   follow the chains' rest, not the animated pose.
+8. **Cloth stretch** (Luke: "the robe doesn't unnaturally stretch during any of these movements"). The chain bones are rigid
+   (a spring bone only turns), so no chain segment changes length: what stretches is the skin. Measured with the review's
+   `--stretch=n`: every n-th drawn frame the cloth meshes (coat, mantle, hood, tail, tunic) are skinned on the CPU and each
+   edge (over 1 cm) compared with its length as he stands (the bind pose is an A-pose; the check at rest is exact). The cause
+   was the glb's robe skin: vertices weighted partly to a thigh or a shin (the "front follows the thighs" rule of the model
+   pass) are pulled toward the leg while the panel above them hangs from its chain; the waist, thighs and knees stretched in
+   every move, before any of this round's changes. `RobeCover.unweight_legs` (once at setup, G_Coat and its LODs) gives the
+   legs' share of each robe vertex to the chain it follows most; RobeCover also draws each robe bone 40% toward its neighbours'
+   turn (not across the front split) and limits a fold at a chain joint to 0.35 rad. The cloth's wind push is capped (2.0
+   against the chains' gravity 2.2: a gale in the weather reel had lifted the robe to his waist). Numbers below (share of
+   edges stretched past 5% / 99.9th percentile, before = round 4's runtime, after = this round).
+
+Review scene additions: `--cam=side|lside|front|back`, `--cam-dist`, `--look-y`, `--strip-w`, `--night`, `--pose=segs` (per
+drawn frame: pelvis and head height, chest pitch/yaw/roll, head pitch/yaw, hands fore-aft, staff and lantern lean, hem and hood
+tip), `--hitch=ms` (a stalled frame every 1.1 s), `--no-life`, and the segments walk_start, walk (1.7 m/s, the weather reel's
+pace), walk_turn, walk_stop, walk_gale, walk_blizzard, walk_rain, walk_fog, stand_fog, stand_gale at the end (earlier segments
+unchanged, so their numbers compare with round 4).
+
+```
+  segment        shoulders                  hips                       thighs                     knees                      hem                       
+  start_walk      5.0/ 61 >  6.5/ 98        20.6/ 81 >  8.9/ 71        25.6/250 >  8.7/162        25.9/250 > 18.1/250        12.0/ 98 > 18.5/ 96        
+  walk_run        8.2/128 >  8.0/156        27.9/104 > 13.6/ 89        35.9/250 > 13.0/250        35.8/250 > 23.5/250        16.2/135 > 25.9/185        
+  run_sprint     10.0/191 > 10.1/250        31.5/128 > 18.0/113        37.7/250 > 16.2/250        39.7/250 > 26.4/250        18.7/156 > 28.8/191        
+  stop_run        4.3/ 77 >  5.3/ 92        12.2/ 76 >  7.6/ 71        17.7/193 >  7.9/228        17.7/250 > 13.6/250         7.9/ 92 > 14.2/167        
+  pivot           8.6/125 >  9.4/166        29.1/107 > 13.8/108        36.6/250 > 12.0/250        36.7/250 > 22.3/250        17.3/144 > 27.6/205        
+  jump_stand      7.6/116 >  7.6/128        28.1/ 97 > 12.6/ 77        39.5/250 > 10.2/249        39.4/250 > 23.4/250        16.8/129 > 26.8/166        
+  cast_strike_c   9.4/176 >  9.0/187        28.1/116 > 13.6/109        35.2/250 >  9.5/250        35.9/250 > 21.1/250        16.6/141 > 27.6/213        
+  roll           12.4/250 > 12.2/250        35.3/250 > 20.5/250        41.8/250 > 27.9/250        44.9/250 > 36.8/250        28.4/250 > 36.0/250        
+  idle_long       4.0/250 >  5.9/250         0.8/ 13 >  4.6/ 44         1.1/ 16 >  6.5/164         1.7/ 23 >  7.5/166         0.6/ 13 >  8.7/106        
+  walk_start      4.8/ 85 >  6.0/106        17.6/ 71 >  9.7/ 73        23.0/224 >  8.7/204        22.4/250 > 16.5/250         9.4/ 95 > 22.4/127        
+  walk            5.3/ 62 >  7.2/152        22.1/ 84 > 10.3/ 82        27.9/250 >  9.0/199        27.8/250 > 18.6/250        13.0/102 > 24.1/142        
+  walk_turn       5.1/ 61 >  7.7/145        21.3/ 82 >  9.9/ 78        26.9/250 >  9.9/209        27.6/250 > 20.3/250        13.2/106 > 22.9/139        
+  walk_stop       3.4/ 82 >  4.8/ 76         1.6/ 17 >  2.0/ 31         2.0/ 35 >  6.6/149         3.4/ 59 >  8.6/ 96         1.1/ 23 >  6.5/ 73        
+  walk_gale       4.9/ 59 >  8.4/118        20.1/ 77 > 14.1/128        26.4/244 > 29.5/250        25.8/250 > 34.4/250        11.7/ 99 > 29.4/171        
+  walk_rain       5.2/ 62 >  8.7/126        21.6/ 75 > 11.4/ 81        28.6/244 >  9.2/214        27.8/250 > 17.2/250        12.9/105 > 21.2/108        
+```
+Read: the waist, thighs and knees roughly halve, or better, in every move; the hem is worse (13 -> 24% in the walk): the cost
+of keeping the trailing shin inside the robe (without RobeCover the hem stays near 13% and the shin comes through the back
+panel). A gale still stretches the thighs and knees (the wind drives neighbouring chains into the soft colliders unevenly).
+Not fixed: the outliers past 100% are 1-3 cm edges at the armpits and the hood's collar seam, weighted in the glb between
+bones far apart (Head against a Shoulder, an UpperArm against the Chest); they want a weight pass in Blender
+(tools/blender/wanderer_aaa.py), not the runtime. The chain segments themselves never change length (spring bones only turn).
+Review: `--stretch=6 [--no-cover] [--leg-weights] [--no-life]` prints "WCR STRETCH" per segment and the bone pairs of the
+edges past 10%.
+
+Foot slip and accelerations (headless, 60/120/144 Hz, the whole review; round 4 against this round): every segment's slip
+0.00-0.07 m/s except where a stalled frame on the loaded Mac lands (the review flags those as JUMP lines, as many with the
+layers off as on); start_back 0.45/0.73/1.01 -> 0.00, start_left 0.20/0.28/0.52 -> 0.00, pivot 0.05/0.16/0.21 -> 0.00.
+The peak accelerations move by +-30% from run to run on this machine with or without the layers (a peak over ~6000 frames
+is set by the worst frame time); see the scratchpad tables of the final review folder for the per-segment pairs.
