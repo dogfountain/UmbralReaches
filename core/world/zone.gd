@@ -386,6 +386,8 @@ func _apply_render_scale() -> void:
 	var want := Settings.render_scale
 	if want <= 0.0:
 		want = 1.0
+	else:
+		cap_scale = 1.0          # a chosen scale is the scale: "100%" is native rows (Luke, 25 Nov: 1440p true); the row cap is Auto's
 	# (r29, agent E) below 1:1 (the 960-row cap at 1080) the upscale is FSR 1 with its least RCAS
 	# sharpening: bilinear at 8/9 left a 9-px grid of soft and sharp rows and columns over the whole
 	# frame (gradient energy 1.5-1.9x apart, zz/perf_lines --scaling=), which crawled as lines under
