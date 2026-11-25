@@ -1,12 +1,31 @@
 #!/bin/zsh
-# Run a WINDOWED Godot capture (look-dev stills, review scenes, soaks, perf tours) under the memory guard, one window at a time
-# across every agent (each window takes GPU memory, and GPU memory is what wired the Mac to a halt on 24 Nov). Runs go strictly in
-# arrival order: each takes a ticket in /tmp/umbral_capture_queue and waits until its ticket is the oldest live one and the window
-# lock is free; then the command runs through tools/blender/run_guarded.sh (which also takes a heavy slot). Dead waiters' tickets
-# and a dead owner's lock are reclaimed.
+# Run a WINDOWED Godot capture (look-dev stills, review scenes, soaks, perf tours) under the memory guard. Runs go strictly in
+# arrival order: each takes a ticket in /tmp/umbral_capture_queue and waits until its ticket is the oldest live one and a window
+# is free; then the command runs through tools/blender/run_guarded.sh (which also takes a heavy slot). Dead waiters' tickets and
+# a dead owner's window are reclaimed.
 #   tools/run_capture.sh godot --path . res://zz/weather_shots.tscn -- --out=<dir> ...
 # Never run windowed Godot captures any other way.
-LOCKS=(/tmp/umbral_capture_lock)      # one window: two world loads at once (~6.2 GB each) plus Blender bakes held memory pressure at warn for 10 s+ (25 Nov)
+# Two windows (Luke, 25 Nov: "if ram stays under 20gb it's fine"). The second window opens only when
+#   - RAM in use (Activity Monitor's Memory Used: app + wired + compressed) plus one world load's peak (CAPTURE_PEAK_GB, 6.5)
+#     stays under CAPTURE_RAM_GB (20),
+#   - the other window has finished its world load (open for GUARD_LOAD_S, 300 s): two loads never overlap,
+#   - neither run is a perf tour or soak: those run alone, so their frame times are clean (CAPTURE_ALONE=1 forces it).
+# On 25 Nov two windows plus a bake held memory pressure at warn and the guard killed the loads; the RAM rule is what stops that.
+WINDOWS=(/tmp/umbral_capture_lock /tmp/umbral_capture_lock_b)
+CAPTURE_RAM_GB=${CAPTURE_RAM_GB:-20}
+CAPTURE_PEAK_GB=${CAPTURE_PEAK_GB:-6.5}
+GUARD_LOAD_S=${GUARD_LOAD_S:-300}
+case "$*" in *perf_tour*|*soak*) CAPTURE_ALONE=1 ;; esac
+CAPTURE_ALONE=${CAPTURE_ALONE:-0}
+used_gb() {
+	vm_stat | awk -v p=$(pagesize) '/Anonymous pages/ {gsub("\\.","",$3); a=$3} /Pages purgeable/ {gsub("\\.","",$3); u=$3}
+		/Pages wired down/ {gsub("\\.","",$4); w=$4} /occupied by compressor/ {gsub("\\.","",$5); c=$5}
+		END {printf "%.2f", (a - u + w + c) * p / 1073741824}'
+}
+live() {      # the window is held by a live run
+	local owner=$(cat $1/pid 2>/dev/null)
+	[ -n "$owner" ] && kill -0 $owner 2>/dev/null
+}
 LOCK=""
 QUEUE=/tmp/umbral_capture_queue
 mkdir -p $QUEUE
@@ -19,22 +38,38 @@ while true; do
 		owner=$(cat $t 2>/dev/null)
 		if [ -n "$owner" ] && ! kill -0 $owner 2>/dev/null; then rm -f $t; fi
 	done
+	for w in $WINDOWS; do
+		[ -d $w ] && ! live $w && [ $(( $(date +%s) - $(stat -f %m $w) )) -ge 10 ] && rm -rf $w
+	done
 	first=$(ls $QUEUE | sort | head -1)
 	if [ "$QUEUE/$first" = "$ticket" ]; then
-		for l in $LOCKS; do
-			owner=$(cat $l/pid 2>/dev/null)
-			if [ -n "$owner" ] && ! kill -0 $owner 2>/dev/null; then rm -rf $l; fi
-			if mkdir $l 2>/dev/null; then LOCK=$l; break; fi
-		done
+		held=()
+		for w in $WINDOWS; do [ -d $w ] && held+=($w); done
+		ok=1
+		if [ ${#held} -gt 0 ]; then
+			[ $CAPTURE_ALONE -eq 1 ] && ok=0
+			for h in $held; do
+				[ -f $h/alone ] && ok=0
+				[ $(( $(date +%s) - $(stat -f %m $h) )) -lt $GUARD_LOAD_S ] && ok=0
+			done
+			awk -v u=$(used_gb) -v p=$CAPTURE_PEAK_GB -v m=$CAPTURE_RAM_GB 'BEGIN {exit !(u + p > m)}' && ok=0
+		fi
+		if [ $ok -eq 1 ]; then
+			for w in $WINDOWS; do
+				if mkdir $w 2>/dev/null; then LOCK=$w; break; fi
+			done
+		fi
 		[ -n "$LOCK" ] && break
 	fi
 	if [ $announced -eq 0 ]; then
-		echo "CAPTURE queued ($(ls $QUEUE | wc -l | tr -d ' ') in line, one Godot window at a time)" >&2
+		echo "CAPTURE queued ($(ls $QUEUE | wc -l | tr -d ' ') in line; a second window opens only while RAM stays under ${CAPTURE_RAM_GB} GB)" >&2
 		announced=1
 	fi
 	sleep 3
 done
 echo $$ > $LOCK/pid
+[ $CAPTURE_ALONE -eq 1 ] && touch $LOCK/alone
+touch $LOCK      # the window's age (load priority, staggered loads) counts from now
 rm -f $ticket
 trap 'rm -rf $LOCK' EXIT
-GUARD_RSS_GB=${GUARD_RSS_GB:-8} "$(dirname $0)/blender/run_guarded.sh" "$@"
+GUARD_IS_CAPTURE=1 GUARD_RSS_GB=${GUARD_RSS_GB:-8} "$(dirname $0)/blender/run_guarded.sh" "$@"
