@@ -332,20 +332,24 @@ def analyse(rig, clip, extra=("Head", "Hips", "Chest", "Jaw"), contact_h=0.03):
         arm.pose.bones[b].rotation_quaternion = (1, 0, 0, 0)
     arm.pose.bones["Hips"].location = (0, 0, 0)
     rep = {"clip": clip.name, "len": round(clip.length, 3)}
-    worst = 0.0
+    cts = clip.meta.get("contact", [])
+    cts = cts if isinstance(cts, list) else [cts]
+    worst = (0.0, "", 0.0)
     for b, pts in tr.items():
         n = len(pts)
         ext = ([pts[-2]] + pts + [pts[1]]) if clip.loop else ([pts[0]] + pts + [pts[-1]])
         v = [(ext[i + 2] - ext[i]) / (2 * dt) for i in range(n)]
         a = [(ext[i + 2] - 2 * ext[i + 1] + ext[i]) / (dt * dt) for i in range(n)]
-        da = [(a[i + 1] - a[i]).length for i in range(n - 1)]
-        med = sorted(da)[len(da) // 2] if da else 0.0
-        pop = (max(da) / max(med, 0.5)) if da else 0.0
-        worst = max(worst, pop)
-        rep[b] = {"vmax": round(max(x.length for x in v), 2), "amax": round(max(x.length for x in a), 1), "pop": round(pop, 1)}
+        jerk = [((a[i + 1] - a[i]).length / dt, i) for i in range(n - 1)
+                if 1 < i < n - 3 and not any(abs(i * dt - c) <= 3.5 * dt for c in cts)]
+        jm = max(jerk) if jerk else (0.0, 0)
+        rep[b] = {"vmax": round(max(x.length for x in v), 2), "amax": round(max(x.length for x in a), 1), "jerk": round(jm[0])}
+        if jm[0] > worst[0]:
+            worst = (jm[0], b, jm[1] * dt)
         if clip.loop:
             rep[b]["seam"] = round((pts[-1] - pts[0]).length, 4)
-    rep["pop"] = round(worst, 1)
+    rep["jerk"] = round(worst[0])
+    rep["jerk_at"] = "%s %.2fs" % (worst[1], worst[2])
     speed = clip.meta.get("speed", 0.0)
     slide = 0.0
     for b in HOOVES:

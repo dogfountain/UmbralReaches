@@ -422,6 +422,9 @@ func _dress_boss() -> Array[MeshInstance3D]:
 			mi.set_surface_override_material(i, _boss_mat(set_))
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		mi.set_instance_shader_parameter(&"pulse_phase", phase)
+		# the importer's automatic LODs simplify a garment's two thin shells and its tattered hem badly (holes in a robe at
+		# fight distance); a boss holds its full mesh much longer and only drops detail far off
+		mi.lod_bias = 4.0
 	return _meshes
 
 

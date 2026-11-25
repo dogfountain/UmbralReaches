@@ -464,6 +464,8 @@ def stage_game(ctx):
     for o in list(coll.objects):
         bpy.data.objects.remove(o, do_unlink=True)
     src = {"Body": P + "_Base"}
+    for part in RATIOS:                       # UVs on the built parts, before decimation (see aaa_boss.stage_game)
+        B.unwrap(bpy.data.objects[src.get(part, P + "_" + part)])
     for part, ratio in RATIOS.items():
         s = bpy.data.objects[src.get(part, P + "_" + part)]
         g = s.copy()
@@ -494,7 +496,7 @@ def stage_game(ctx):
     _chain(B, bpy.data.objects["G_Tail"], arm, ["Cloth_tail_0_%d" % i for i in range(4)])
     for nm in RATIOS:
         B.normalize_weights(bpy.data.objects["G_" + nm])
-    K.uv_gear(list(RATIOS.keys()))
+    B.pack_uv([bpy.data.objects["G_" + p] for p in RATIOS])
     tot = {p: B.tris(bpy.data.objects["G_" + p]) for p in RATIOS}
     print("AAA_BOSS game tris", tot, "total", sum(tot.values()))
 
