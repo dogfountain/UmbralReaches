@@ -22,8 +22,8 @@ const PROFILES := {
 		"len": 0.0, "width": 0.045, "shape": 2.0, "spin": 7.0, "self": 0.6, "near": 6.0},
 	"rock_dust": {"pool": "flake", "col": Color(0.52, 0.44, 0.35, 0.5), "size": Vector2(0.6, 1.3), "vel": Vector2(0.3, 1.0), "dir": Vector3(0, -1, 0), "grav": Vector3(0, -0.6, 0), "turb": 0.6, "windk": 0.3, "life": 5.0, "yoff": 4.0, "fwd": 2.0, "box": Vector3(11, 4, 11), "spread": 40.0,
 		"len": 0.05, "width": 0.0018, "shape": 1.0, "self": 1.2},
-	"locust": {"pool": "flake", "col": Color(0.4, 0.33, 0.18, 1.0), "size": Vector2(0.9, 1.3), "vel": Vector2(3.0, 6.0), "dir": Vector3(0, 0.2, 0), "grav": Vector3(0, 0, 0), "turb": 3.5, "windk": 0.3, "life": 3.0, "yoff": 1.6, "fwd": 2.0, "box": Vector3(10, 2.5, 10), "spread": 180.0,
-		"len": 0.0, "width": 0.022, "shape": 3.0, "self": 1.1, "near": 2.0},
+	"locust": {"pool": "flake", "col": Color(0.15, 0.12, 0.07, 1.0), "size": Vector2(1.1, 1.6), "vel": Vector2(3.0, 6.0), "dir": Vector3(0, 0.2, 0), "grav": Vector3(0, 0, 0), "turb": 3.5, "windk": 0.3, "life": 3.0, "yoff": 1.6, "fwd": 2.0, "box": Vector3(10, 2.5, 10), "spread": 180.0,
+		"len": 0.0, "width": 0.03, "shape": 3.0, "self": 0.5, "near": 2.0},
 	"void_ash": {"pool": "flake", "col": Color(0.07, 0.035, 0.09, 0.9), "size": Vector2(0.6, 1.4), "vel": Vector2(0.5, 1.4), "dir": Vector3(0, 1, 0), "grav": Vector3(0, 0.35, 0), "turb": 1.6, "windk": 0.2, "life": 5.0, "yoff": -1.0, "fwd": 2.0, "box": Vector3(12, 3, 12), "spread": 40.0,
 		"len": 0.03, "width": 0.005, "shape": 1.0, "self": 0.5},
 	# additive: sparks that make their own light (heat = how far past white the core burns)
@@ -53,8 +53,8 @@ const AIR := {
 	"rock_dust": {"mode": 1, "pcol": Color(0.62, 0.54, 0.44, 0.6), "fall": 0.7, "slen": 0.015, "blur": 0.3, "rad": 0.0035, "cw0": 0.011, "ch": 0.25, "windk": 0.3, "scol": Color(0.55, 0.45, 0.35, 0.55)},
 	"ember": {"mode": 2, "pcol": Color(1.0, 0.42, 0.12, 1.0), "glow": 4.0, "fall": -1.6, "slen": 0.07, "rad": 0.0015, "cw0": 0.045, "ch": 0.5, "wob": 0.04, "windk": 0.4, "scol": Color(0.9, 0.3, 0.08, 0.06)},
 	"cinder": {"mode": 2, "pcol": Color(1.0, 0.45, 0.14, 1.0), "glow": 4.5, "fall": 13.0, "slen": 0.3, "rad": 0.0022, "cw0": 0.035, "ch": 1.0, "windk": 0.35, "scol": Color(0.8, 0.3, 0.1, 0.12)},
-	"locust": {"mode": 3, "pcol": Color(0.55, 0.46, 0.26, 1.0), "fall": 0.4, "slen": 0.0, "blur": 0.2, "rad": 0.03, "cw0": 0.011, "ch": 0.5, "wob": 0.12, "windk": 0.2, "clump": 0.8, "scol": Color(0.03, 0.028, 0.016, 0.85)},
-	"leaves": {"mode": 1, "pcol": Color(0.34, 0.27, 0.15, 1.0), "fall": 1.2, "slen": 0.0, "blur": 0.25, "rad": 0.024, "cw0": 0.04, "ch": 0.5, "wob": 0.12, "windk": 1.0, "scol": Color(0.36, 0.3, 0.22, 0.4)},
+	"locust": {"mode": 3, "pcol": Color(0.2, 0.16, 0.09, 1.0), "fall": 0.4, "slen": 0.0, "blur": 0.2, "rad": 0.03, "cw0": 0.011, "ch": 0.5, "wob": 0.12, "windk": 0.2, "clump": 0.8, "scol": Color(0.03, 0.028, 0.016, 0.85)},
+	"leaves": {"mode": 1, "pcol": Color(0.3, 0.25, 0.15, 1.0), "fall": 1.2, "slen": 0.0, "blur": 0.25, "rad": 0.02, "cw0": 0.045, "ch": 0.5, "wob": 0.12, "windk": 1.0, "scol": Color(0.36, 0.3, 0.22, 0.4)},
 	"void_ash": {"mode": 1, "pcol": Color(0.08, 0.04, 0.1, 0.85), "fall": -0.7, "slen": 0.02, "rad": 0.0045, "cw0": 0.02, "ch": 0.25, "wob": 0.05, "windk": 0.2, "scol": Color(0.12, 0.05, 0.18, 0.35)},
 }
 ## kind -> [air profile, density, sheets]
@@ -68,8 +68,8 @@ const KIND_AIR := {
 ## kind -> the haze in the air: col, d (extinction per m), low (hugs the ground), streak (wind-blown rolls), max (opacity cap)
 const KIND_HAZE := {
 	"thunderstorm": {"col": Color(0.19, 0.2, 0.24), "d": 0.006, "low": 0.2, "streak": 0.35, "max": 0.6},
-	"torrential_rain": {"col": Color(0.23, 0.245, 0.28), "d": 0.013, "low": 0.25, "streak": 0.45, "max": 0.75},
-	"monsoon": {"col": Color(0.23, 0.25, 0.28), "d": 0.015, "low": 0.25, "streak": 0.45, "max": 0.78},
+	"torrential_rain": {"col": Color(0.32, 0.35, 0.41), "d": 0.013, "low": 0.25, "streak": 0.45, "max": 0.75},
+	"monsoon": {"col": Color(0.34, 0.38, 0.44), "d": 0.017, "low": 0.25, "streak": 0.45, "max": 0.78},
 	"gale": {"col": Color(0.52, 0.48, 0.42), "d": 0.03, "low": 0.8, "streak": 1.0, "max": 0.7},
 	"ash_storm": {"col": Color(0.58, 0.57, 0.6), "d": 0.022, "low": 0.0, "streak": 0.8, "max": 0.82},
 	"fire_sky": {"col": Color(0.55, 0.2, 0.07), "d": 0.003, "low": 0.0, "streak": 0.3, "max": 0.4},

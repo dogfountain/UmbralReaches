@@ -309,10 +309,10 @@ void cover_surface(Cover c, vec3 wp, vec3 gn, float cue, float porous, float poo
 		float ak = smoothstep(0.05, 0.6, ash * (0.35 + 0.65 * up) + (n1 - 0.5) * 0.3);
 		// (a mid grey, not pale: under a cold light a pale fall reads as snow; the ground's own scorch shows through in blotches, the
 		// hollows hold it darker and deeper, and a wind-sorted grain gives it a sheen of coarse and fine drifts)
-		vec3 ash_c = mix(vec3(0.3, 0.29, 0.282), vec3(0.12, 0.114, 0.11), clamp(cue * 0.9 + n2 * 0.35 + (1.0 - up) * 0.2, 0.0, 1.0));
+		vec3 ash_c = mix(vec3(0.22, 0.212, 0.205), vec3(0.09, 0.085, 0.082), clamp(cue * 0.9 + n2 * 0.35 + (1.0 - up) * 0.2, 0.0, 1.0));
 		ash_c *= 0.7 + 0.5 * nb;
-		float scorch = smoothstep(0.52, 0.78, cv_noise(pq * 0.37 + 11.0) * 0.7 + cv_noise(pq * 1.9 + 3.0) * 0.3);
-		ash_c = mix(ash_c, vec3(0.028, 0.025, 0.024), scorch * 0.75 * (0.5 + 0.5 * up));
+		float scorch = smoothstep(0.46, 0.7, cv_noise(pq * 0.37 + 11.0) * 0.7 + cv_noise(pq * 1.9 + 3.0) * 0.3);
+		ash_c = mix(ash_c, vec3(0.028, 0.025, 0.024), scorch * 0.9 * (0.5 + 0.5 * up));
 		float cfleck = cv_dots(pq, 7.0, 0.12, 0.2) * smoothstep(0.3, 0.55, cv_noise(pq * 31.0)) * (1.0 - smoothstep(6.0, 18.0, cam_d));      // (ragged chunks of charcoal, not round holes)
 		ash_c = mix(ash_c, vec3(0.02, 0.018, 0.017), cfleck * 0.8);
 		cv_alb = mix(cv_alb, ash_c, ak * 0.92);
