@@ -36,8 +36,8 @@ void fragment() {
 		float edge = smoothstep(0.62 - frost * 0.32, 0.95, rad * 1.5 + (n - 0.5) * 0.35);
 		float fern = abs(fract(vnoise(uv * 120.0) * 3.0 + n * 4.0) - 0.5) * 2.0;
 		float crystal = smoothstep(0.55, 0.75, n) * edge + smoothstep(0.15, 0.0, fern) * edge * 0.6;
-		col.rgb += vec3(0.75, 0.88, 1.0) * (edge * 0.5 + crystal * 0.5);
-		col.a += clamp(edge * 0.55 + crystal * 0.3, 0.0, 0.85) * frost;
+		col.rgb += vec3(0.75, 0.88, 1.0) * (edge * 0.3 + crystal * 0.7);
+		col.a += clamp(edge * 0.2 + crystal * 0.55, 0.0, 0.85) * frost;          // sharp feathers of ice, only a breath of haze
 	}
 
 	COLOR = vec4(clamp(col.rgb, 0.0, 1.5), clamp(col.a, 0.0, 0.9));

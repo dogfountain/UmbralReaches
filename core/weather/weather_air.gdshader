@@ -98,7 +98,7 @@ void fragment() {
 	float th = atan(dot(rd.xz, r2), dot(rd.xz, f2));
 	float hl = max(length(rd.xz), 0.04);
 	float pxa = 2.0 / (PROJECTION_MATRIX[1][1] * VIEWPORT_SIZE.y);     // radians per pixel
-	vec3 lit = amb + flash_col * flash * 1.3;
+	vec3 lit = amb + flash_col * flash * 0.6;
 
 	vec3 C = vec3(0.0);
 	float T = 1.0;
