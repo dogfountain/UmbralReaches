@@ -48,6 +48,7 @@ const DAMP := 1.2                        ## 1/s: the cloth's own damping, relati
 const DAMP_WET := 2.6
 const WIND_GAIN := 1.7                   ## the weather's wind on the panels against the air of his own travel (a gale streams the
                                          ## robe and ripples it; a run only trails it a little)
+const LIFT_MAX := 2.5                    ## m/s2: the most the air lifts a panel (a quarter of its weight)
 const AERO := 0.3                       ## 1/s: the air on a panel's face per m/s of wind across it
 const DRIVE := 2.6                       ## 1/s: back toward the garment as cut, at the hem (stronger up toward the waist)
 const DRIVE_TOP := 14.0
@@ -542,7 +543,10 @@ func _substep(h: float, damp: float, heavy: float) -> void:
 			wv = wind * gust + side * (wn * turb * 0.9 * sin(ph * 1.7 + x.y * 9.0 + _t * 11.0)) \
 				+ Vector3.UP * (wn * turb * 0.45 * sin(ph * 2.9 - x.y * 7.0 + _t * 15.0)) + wdir * (wn * turb * 0.35 * sin(_t * 13.0 + x.y * 11.0))
 		var rel := wv * WIND_GAIN - v
-		var a := gacc + nrm * (rel.dot(nrm) * AERO * heavy)
+		var af := nrm * (rel.dot(nrm) * AERO * heavy)
+		if af.y > LIFT_MAX:                     # the air streams the robe and ripples it; it does not lift the hem off his legs
+			af.y = LIFT_MAX                     # (a head gale had lifted the back panel and bared both legs from behind)
+		var a := gacc + af
 		v += a * h
 		_xp[i] = x
 		_x[i] = x + v * h
