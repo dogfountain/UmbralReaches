@@ -29,6 +29,7 @@ var _rings := 0
 var _run_t := 0.0
 var tolls := 0                     ## completed tolls (tests read it)
 var _bell: Node3D
+var _swing_axis := Vector3.BACK              ## the axis the bell rocks on while it tolls (its node's own)
 static var _mat: ShaderMaterial
 static var _bell_mesh: Mesh
 static var _bell_mat: Material
@@ -58,6 +59,9 @@ func voice_family() -> String:
 
 func _build() -> void:
 	name = "Tollman"
+	if fit_aaa(&"tollman"):
+		_hang_bell()
+		return
 	attach_rig()
 	posture({"hunch": 0.5, "crouch": 0.2, "arm_reach": 0.2, "head_jut": 0.7, "sway": 0.6, "twitch": 0.25, "splay": 0.08})
 	if _rig:
@@ -90,6 +94,47 @@ func _build() -> void:
 		bell.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		hand.add_child(bell)
 		_bell = bell
+
+
+## The shared-skeleton model's hand-bell (tools/blender/aaa_chars/tollman.py: the mesh "Bell", weighted to Prop_hand_r)
+## hung from the fist as a node of its own, so it swings: "Bell" under the hand socket, pivot at the fist, the mesh under it.
+func _hang_bell() -> void:
+	var src := _rig.find_child("Bell", true, false) as MeshInstance3D
+	var hand := _rig.socket("hand_r")
+	var sk := aaa_skeleton()
+	if src == null or hand == null or sk == null or sk.find_bone("Prop_hand_r") < 0:
+		return
+	var xf := aaa_xform("hand_r", "Prop_hand_r")
+	var pivot := Node3D.new()
+	pivot.name = "Bell"
+	pivot.position = aaa_point("hand_r", "Prop_hand_r")
+	hand.add_child(pivot)
+	var mi := MeshInstance3D.new()
+	mi.name = "BellMesh"
+	mi.mesh = src.mesh
+	mi.transform = Transform3D(Basis(), -pivot.position) * xf
+	for i in src.get_surface_override_material_count():
+		mi.set_surface_override_material(i, src.get_surface_override_material(i))
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	pivot.add_child(mi)
+	if src.get_surface_override_material_count() > 0 and src.get_surface_override_material(0) is ShaderMaterial:
+		mi.set_instance_shader_parameter(&"pulse_phase", randf() * TAU)
+	var flesh: Array[MeshInstance3D] = []
+	for m in _flesh:
+		if m != src:
+			flesh.append(m)
+	if mi.get_surface_override_material(0) is ShaderMaterial:
+		flesh.append(mi)
+	set_flesh(flesh)
+	src.get_parent().remove_child(src)
+	src.queue_free()
+	_bell = pivot
+	# it rocks across its own hanging line, about the fist
+	var hang := (xf.basis * Vector3(0.0, 0.0, -1.0)).normalized()             # the bell's axis (Blender +Y in the glb's space)
+	_swing_axis = hang.cross(Vector3.UP).normalized() if absf(hang.dot(Vector3.UP)) < 0.95 else Vector3.RIGHT
+	var mid := aaa_point("hand_r", "Prop_hand_r", src.mesh.get_aabb().get_center())
+	if mid != Vector3.INF:
+		weak_offset = mid
 
 
 func _bell_at() -> Vector3:
@@ -262,6 +307,6 @@ func take_hit(dmg: float, from: Node = null) -> void:
 func _physics_process(delta: float) -> void:
 	super._physics_process(delta)
 	if is_instance_valid(_bell) and _state == SPECIAL and _act == &"toll":
-		_bell.rotation.z = sin(_state_t * 14.0) * 0.6
+		_bell.basis = Basis(_swing_axis, sin(_state_t * 14.0) * 0.6)
 	elif is_instance_valid(_bell):
-		_bell.rotation.z = 0.0
+		_bell.basis = Basis()

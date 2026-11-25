@@ -136,3 +136,14 @@ Night and finish pass (24 Nov):
   the folder the procedural materials stand alone.
 - hood(vdrop=, arm_cut=) hangs a mantle longer at the front and back centre than over the arms, giving a curved hem
   instead of a flat slab over the shoulders.
+
+## Kit reconcile owed (25 Nov)
+
+The Husk and Spitter family agents grew the shared kit in parallel. The merge kept the Husk agent's kit
+(`live_kit.py`, `skeleton.py`, `aaa_char.py`, `aaa_chars/aaa_mats.py`) whole. The Spitter family's specs
+(`aaa_chars/spitter.py`, `quiller.py`, `cinder_caster.py`, `chanter.py`, `tollman.py`) were written against its own kit,
+which named things differently: `skeleton.add_bone` (here `add_extra`), `live_kit.export(path, parts, extra=...)` (here
+`names=`), `live_kit.bake(..., emit=True)` with `EMIT_PASS` (here `ao_samples=`), plus its own material helpers. Their
+GLBs in `art/models/aaa/` are built and shipped; before any of the five is rebuilt, port its spec to this kit (or add
+those calls here). The Spitter branch's own kit is the second parent of the commit "Merge the Spitter family enemies":
+`git show <that merge>^2:tools/blender/aaa/live_kit.py` (likewise for the other three files).

@@ -53,13 +53,59 @@ func _on_nova_near() -> void:
 	_shaken_t = 0.0
 
 
+const AaaClipRig := preload("res://core/enemy/clip_rig.gd")
+const AaaModels := preload("res://core/enemy/grunt_model.gd")
+## The shared humanoid's joints for the sockets the fight asks for (docs/characters/aaa_pipeline.md). The family's
+## carried things sit on Prop_ bones of its model (the sac, the Chanter's light, the Tollman's bell): aaa_point finds them.
+const AAA_SOCKETS := {"pelvis": "Hips", "body": "Spine", "chest": "UpperChest", "front": "UpperChest", "head": "Head",
+	"muzzle": "Jaw", "hand_l": "LeftHand", "hand_r": "RightHand"}
+const SAC_AT := Vector3(0.0, 0.25, -0.13)        ## the sac on the procedural rig's chest socket
+
+
+## Puts the kind on its shared-skeleton model (tools/blender/aaa_chars/<kind>.py) when it has one: true when it did.
+func fit_aaa(kind: StringName) -> bool:
+	var model := AaaModels.aaa_model(kind)
+	if model == "":
+		return false
+	AaaClipRig.fit(self, model, kind, AAA_SOCKETS, {"archetype": AaaModels.aaa_archetype(kind), "keep_look": true})
+	return true
+
+
+## The shared-skeleton model's skeleton, null on a procedural rig.
+func aaa_skeleton() -> Skeleton3D:
+	return (_rig as AaaClipRig).model_skeleton() if _rig is AaaClipRig else null
+
+
+## Where a bone of a shared-skeleton model (a Prop_ bone, an eye) is, in `sock`'s space as the rig stands now; Vector3.INF
+## when the rig has no such socket or bone (the procedural rigs). `rest_point` (in the model's rest space) is a point riding
+## that bone instead of its joint: the centre of a prop's mesh.
+func aaa_point(sock: String, bone: String, rest_point := Vector3.INF) -> Vector3:
+	var sk := aaa_skeleton()
+	if _rig == null or _rig.socket(sock) == null or sk == null or sk.find_bone(bone) < 0:
+		return Vector3.INF
+	return aaa_xform(sock, bone) * (rest_point if rest_point != Vector3.INF else sk.get_bone_global_rest(sk.find_bone(bone)).origin)
+
+
+## The map from the model's rest space (where its meshes are bound) into `sock`'s space, for what rides `bone` as the rig
+## stands now: the identity transform when there is no such socket or bone.
+func aaa_xform(sock: String, bone: String) -> Transform3D:
+	var at := _rig.socket(sock) if _rig else null
+	var sk := aaa_skeleton()
+	if at == null or sk == null or sk.find_bone(bone) < 0:
+		return Transform3D()
+	var i := sk.find_bone(bone)
+	return at.transform.affine_inverse() * _rig.global_transform.affine_inverse() * sk.global_transform \
+			* sk.get_bone_global_pose(i) * sk.get_bone_global_rest(i).affine_inverse()
+
+
 func _build() -> void:
 	name = "Spitter"
-	attach_rig()
-	posture({"hunch": 0.5, "crouch": 0.6, "arm_reach": 0.5, "head_jut": 1.0, "sway": 0.7, "twitch": 0.6, "splay": 0.45})
-	if _rig:
-		_rig.scale = Vector3(0.86, 0.94, 0.86)
-	set_flesh(EnemyBody.dress(_rig, _kind(&"spitter")))
+	if not fit_aaa(_kind(&"spitter")):
+		attach_rig()
+		posture({"hunch": 0.5, "crouch": 0.6, "arm_reach": 0.5, "head_jut": 1.0, "sway": 0.7, "twitch": 0.6, "splay": 0.45})
+		if _rig:
+			_rig.scale = Vector3(0.86, 0.94, 0.86)
+		set_flesh(EnemyBody.dress(_rig, _kind(&"spitter")))
 	var chest: Node3D = _rig.socket("chest") if _rig else null
 	if chest:
 		if _sac_mesh == null:
@@ -75,7 +121,8 @@ func _build() -> void:
 		_sac = MeshInstance3D.new()
 		_sac.name = "Sac"
 		_sac.mesh = _sac_mesh
-		_sac.position = Vector3(0.0, 0.25, -0.13)
+		var at := aaa_point("chest", "Prop_sac")         # a modelled throat cradle holds it (its Prop_sac bone)
+		_sac.position = at if at != Vector3.INF else SAC_AT
 		_sac.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		chest.add_child(_sac)
 		_weak = _sac                             # r31: the swollen sac is its weak point

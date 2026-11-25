@@ -6,6 +6,7 @@ extends Node3D
 ##       [--night]        the Realm's own night (world/main.tscn's Environment and Moon) on a dark floor, not the studio light
 ##       [--close=LeftHand] the cameras close on that bone (a fist on its grip, a face in its hood)
 ## Without --model the Wretch's own body is used (art/models/aaa/wretch.glb), or the plain mannequin until that exists.
+## --kind=<kind> spawns another foe (core/enemy/<kind>.gd: the spitter, quiller, chanter...) on its own model and archetype.
 ## Tiles are 1/30 s apart (the strike's contact, STRIKE_AT, is the 7th tile) except the loops and the long clips, which are
 ## spread over their length; the names say which.
 
@@ -17,7 +18,8 @@ const SIZE := Vector2i(300, 400)
 const TILES := 10
 const DT := 1.0 / 60.0
 
-var foe: Wretch
+var foe: Enemy
+var kind := "wretch"
 var rig: Node3D
 var out := "shots/aaa/anim"
 var only := PackedStringArray()
@@ -106,6 +108,7 @@ func _stage() -> void:
 		add_child(sv)
 		var cam := Camera3D.new()
 		cam.fov = 34.0
+		cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF   # it jumps with the hand-stepped foe: no lag
 		sv.add_child(cam)
 		cam.current = true
 		views.append(sv)
@@ -164,7 +167,8 @@ func _stage_night() -> void:
 
 
 func _spawn() -> void:
-	foe = Wretch.new()
+	foe = Wretch.new() if kind == "wretch" else (load("res://core/enemy/%s.gd" % kind) as GDScript).new() as Enemy
+	foe.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF   # the reel steps the rig by hand: draw the tick it is on
 	add_child(foe)
 	foe.set_physics_process(false)
 	foe.set_process(false)
