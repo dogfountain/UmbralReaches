@@ -425,7 +425,7 @@ func _sync_bars() -> void:
 		var bar := e.get_node_or_null("HealthBar") as VisualInstance3D
 		if bar == null:
 			continue
-		var want := on or e == _target or e == _boss
+		var want: bool = on or e == _target or e == _boss
 		var layers := 1 if want else 0
 		if bar.layers != layers:
 			bar.layers = layers
