@@ -51,12 +51,33 @@ case "${GUARD_IS_CAPTURE:-0}:$1" in
 		done
 		;;
 esac
+# No debug run may hang (Luke, 25 Nov). Two watchdogs: a wall-clock cap, GUARD_MAX_S (Godot 1800 s, anything else 3600 s; a
+# 20-minute soak fits; raise it on the command line only for a run known to need longer), and a stall check: when the run and
+# every process under it use no CPU at all for GUARD_IDLE_S (default 180) seconds it is deadlocked (a Godot window or a bake
+# always burns CPU), so it is killed. Either prints "GUARD killed ... (ran over N s)" or "(hung: no CPU for N s)" and exits 137.
+case "$*" in
+	*godot*) GUARD_MAX_S=${GUARD_MAX_S:-1800} ;;
+	*) GUARD_MAX_S=${GUARD_MAX_S:-3600} ;;
+esac
+GUARD_IDLE_S=${GUARD_IDLE_S:-180}
+tree() {      # the run and every process under it, at any depth
+	local q=$1
+	echo $q
+	for c in $(pgrep -P $q); do tree $c; done
+}
 "$@" &
 pid=$!
 page=$(pagesize)
+started=$(date +%s)
+last_cpu=""
+idle_since=$started
 while kill -0 $pid 2>/dev/null; do
+	procs=($(tree $pid))
+	now=$(date +%s)
+	cpu=$(ps -o time= -p ${(j:,:)procs} 2>/dev/null | tr -d ' \n')
+	if [ "$cpu" != "$last_cpu" ]; then last_cpu=$cpu; idle_since=$now; fi
 	rss_kb=0
-	for p in $pid $(pgrep -P $pid); do
+	for p in $procs; do
 		r=$(ps -o rss= -p $p 2>/dev/null | tr -d ' ')
 		[ -n "$r" ] && rss_kb=$((rss_kb + r))
 	done
@@ -74,10 +95,11 @@ while kill -0 $pid 2>/dev/null; do
 	if [ -n "$level" ] && [ "$level" -ge 2 ]; then warn_s=$((warn_s + 1)); else warn_s=0; fi
 	if [ $warn_s -ge $GUARD_WARN_S ]; then reason="macOS memory pressure warn for ${warn_s} s"; fi
 	if awk -v f=$free_gb -v g=$GUARD_FREE_GB 'BEGIN {exit !(f < g)}'; then reason="free+inactive ${free_gb} GB under ${GUARD_FREE_GB} GB"; fi
+	if [ $((now - started)) -ge $GUARD_MAX_S ]; then reason="ran over ${GUARD_MAX_S} s"; fi
+	if [ $((now - idle_since)) -ge $GUARD_IDLE_S ]; then reason="hung: no CPU for $((now - idle_since)) s"; fi
 	if [ -n "$reason" ]; then
 		echo "GUARD killed $* ($reason)" >&2
-		pkill -9 -P $pid 2>/dev/null
-		kill -9 $pid 2>/dev/null
+		kill -9 ${procs[@]} 2>/dev/null
 		wait $pid 2>/dev/null
 		exit 137
 	fi
