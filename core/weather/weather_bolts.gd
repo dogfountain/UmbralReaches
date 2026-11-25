@@ -21,13 +21,12 @@ extends Node
 ##             cooling stone glowing in the crater (a local light, for a minute). Mostly far; now and then close, and then fair: a rising
 ##             glow and a marked spot 2.6 s ahead, and it hurts only within 4.5 m.
 ##   BOMBS     the ember hail's bigger embers striking near: a burst of fire and sparks, a small burn.
-##   IMPACTS   every ground strike is announced: the Weather's `impact(pos, radius, kind)` signal and, when the surface cover runs,
-##             cover_sim.gd's static impact() (the crater, scorch and cracks are the surface cover's).
-## Cost: nothing when no storm is on; a strike builds one small mesh (about 600 vertices); an impact a few pooled bursts. All nodes are
-## made once; every burst's emitter is built under the loading cover (warm).
+##   IMPACTS   every ground strike goes to CoverSim.impact(pos, radius, kind): the crater, scorch and cracks are the surface cover's.
+## Cost: nothing when no storm is on; pooled meshes, lights and bursts, all made once and warmed under the loading cover.
 
 const TickPhase := preload("res://core/util/tick_phase.gd")
 const WxState := preload("res://core/weather/wx_state.gd")
+const CoverSim := preload("res://core/weather/cover_sim.gd")
 const Kinds := preload("res://core/weather/weather_kinds.gd")
 const BOLT_SH := preload("res://core/weather/weather_bolt.gdshader")
 const RL := preload("res://core/world/realm/realm_land.gd")
@@ -35,7 +34,6 @@ const Access := preload("res://ui/access.gd")
 const LifeSynth := preload("res://core/life/wildlife/life_synth.gd")
 const ScapeSynth := preload("res://core/life/wildlife/scape_synth.gd")
 const NightFx := preload("res://core/world/night_life/night_fx.gd")
-const COVER_SIM := "res://core/weather/cover_sim.gd"
 const BoltMesh := preload("res://core/weather/weather_bolt_mesh.gd")
 const WxTrees := preload("res://core/weather/weather_trees.gd")
 
@@ -96,8 +94,6 @@ var _roll_t := -1.0                         ## a far roll of thunder after sheet
 var _roll_dir := Vector3.FORWARD
 var _queue: Array[Dictionary] = []          ## second strikes of a pair, a beat later: {t, at, col, fire} (at most four)
 var _sizes := {}                            ## burst options per size, built once
-var _cover: Variant                          ## core/weather/cover_sim.gd when the surface cover is in the build
-var _debug := "--wx-debug" in OS.get_cmdline_user_args()   ## a WXBOLT line per strike (look-dev)
 var trees: Node                             ## struck trees: the lookup grid and the burning ones (weather_trees.gd)
 
 
@@ -345,8 +341,6 @@ func strike(at: Vector3, col: Color, opts := {}) -> Dictionary:
 	slot.kind = 1 if bool(opts.get("fire", false)) else 0
 	mi.visible = true
 	strikes += 1
-	if _debug:
-		print("WXBOLT strike at %s dist %.0f real %s gain %.2f" % [at, dist, real, float(slot.gain)])
 	var high := WxState.strike_risk > 0.0 and at.y > cp.y + 3.0
 	last = {"at": at, "dist": dist, "delay": float(slot.snd), "near": slot.near, "high": high}
 	if weather != null:
@@ -372,6 +366,14 @@ func strike(at: Vector3, col: Color, opts := {}) -> Dictionary:
 	return last
 
 
+## A grass fire at `at` with no bolt (ember hail's spots: core/weather/cover_sim.gd): it spreads over 20-30 s and burns out to a black ring.
+func grass_fire(at: Vector3) -> void:
+	fires.append({"pos": at, "t": 0.0, "life": rng.randf_range(20.0, 30.0), "rate": rng.randf_range(0.2, 0.34)})
+	if fires.size() > 6:
+		fires.remove_at(0)
+	CoverSim.mark(Vector2(at.x, at.z), 1.5, {"char": 1.0, "heat": 1.0})
+
+
 func _free_slot() -> Dictionary:
 	var best: Dictionary = _slots[0]
 	for s in _slots:
@@ -382,14 +384,9 @@ func _free_slot() -> Dictionary:
 	return best
 
 
-## A ground strike, announced: the Weather's `impact` signal, and the surface cover's static entry when it is in the build.
+## A ground strike, announced to the surface cover (its crater, scorch and cracks: CoverSim.impact).
 func ground_impact(pos: Vector3, radius: float, kind: String) -> void:
-	if weather != null:
-		weather.impact.emit(pos, radius, kind)
-	if _cover == null and ResourceLoader.exists(COVER_SIM):
-		_cover = load(COVER_SIM)                 # (the surface cover's static entry, once it is in the build)
-	if _cover != null:
-		_cover.impact(pos, radius, kind)
+	CoverSim.impact(pos, radius, kind)
 
 
 # --- the flash and the light --------------------------------------------------------------------------------------
@@ -576,6 +573,8 @@ func _thunder(s: Dictionary) -> void:
 # --- scorch and fire -----------------------------------------------------------------------------------------------
 
 func _scorch_at(pos: Vector3, size: float, fire: bool) -> void:
+	# the scar stays on the world long after the decal fades (core/weather/cover_sim.gd): black, with embers while it is fresh
+	CoverSim.mark(Vector2(pos.x, pos.z), size * 0.75, {"char": 1.0, "heat": 1.0, "cracks": 0.4, "ash": 0.2})
 	var s := _scorch[_scorch_i]
 	_scorch_i = (_scorch_i + 1) % SCORCHES
 	s.t = 0.0
@@ -616,18 +615,25 @@ func _fire_step(dt: float) -> void:
 		var f := fires[i]
 		f.t = float(f.t) + 0.45
 		var fade := 1.0 - smoothstep(float(f.life) * 0.7, float(f.life), float(f.t))
+		# a grass fire SPREADS: its front runs out over the dry ground and leaves a black ring behind (the cover map keeps it)
+		var fr := 1.8 + float(f.t) * float(f.get("rate", 0.3))
+		var p0: Vector3 = f.pos
+		CoverSim.mark(Vector2(p0.x, p0.z), fr, {"char": 1.0, "heat": 0.85 * fade, "ash": 0.35})
 		if float(f.t) >= float(f.life):
 			WxState.set_local(String(f.get("key", "")), {})
 			fires.remove_at(i)
 		elif rng.randf() < fade:
-			var p: Vector3 = f.pos
-			NightFx.burst(p + Vector3(rng.randf_range(-1.8, 1.8), 0.2, rng.randf_range(-1.8, 1.8)), Color(1.9, 0.75, 0.2), "kindle", Vector3.UP, 0.6)
+			for _j in 2:
+				var a := rng.randf() * TAU
+				var q := p0 + Vector3(cos(a), 0.0, sin(a)) * fr * rng.randf_range(0.75, 1.0)
+				q.y = RL.height_at(q.x, q.z)
+				NightFx.burst(q + Vector3(0, 0.2, 0), Color(1.9, 0.75, 0.2), "kindle", Vector3.UP, 0.6)
 			if f.has("light"):
 				var fl: Dictionary = f.light
-				fl.pos = p + Vector3(0, 1.0, 0)
+				fl.pos = p0 + Vector3(0, 1.0, 0)
 				fl.color = Color(1.0, 0.55, 0.22)
 				fl.energy = 2.2 * fade
-				fl.range = 10.0
+				fl.range = 10.0 + fr
 				WxState.set_local(String(f.key), fl)
 		i -= 1
 

@@ -102,7 +102,7 @@ static func dress(e: Node, variant: String) -> void:
 				# a modelled body (its own shader, not the procedural body's) keeps its material and takes only the variant's rim:
 				# flesh.gdshader lights its ember eyes by UV2.x, which on a modelled body is its second UV set over the whole
 				# skin, so a Scarred, Ironclad, Tide-born or Deeper foe burned as one orange shape (Luke, 22 Nov: "fix glowing enemies")
-				var own := (mi as MeshInstance3D).material_override as ShaderMaterial
+				var own := own_material(mi as MeshInstance3D)
 				if keep or (own != null and own.shader != mat.shader):
 					_tint_rim(mi as MeshInstance3D, variant)
 				else:
@@ -131,8 +131,16 @@ static func dress(e: Node, variant: String) -> void:
 
 ## r34: a regional variant keeps the body's own (modelled) material; only its rim takes the variant's
 ## colour (one shared copy per source material).
+## A modelled body's own material: its override, or (a shared-skeleton body keeps its glb's surfaces, one per mesh) the
+## surface's.
+static func own_material(mi: MeshInstance3D) -> ShaderMaterial:
+	if mi.material_override != null or mi.get_surface_override_material_count() == 0:
+		return mi.material_override as ShaderMaterial
+	return mi.get_surface_override_material(0) as ShaderMaterial
+
+
 static func _tint_rim(mi: MeshInstance3D, variant: String) -> void:
-	var src := mi.material_override as ShaderMaterial
+	var src := own_material(mi)
 	if src == null:
 		return
 	var key := "%s/%d" % [variant, src.get_instance_id()]

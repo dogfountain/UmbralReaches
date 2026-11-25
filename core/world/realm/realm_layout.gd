@@ -657,6 +657,12 @@ static var _rv_s := PackedFloat32Array()         ## arc length at each sample
 ## Build the river's samples (call once, on the main thread, before any threaded height pass).
 static func prepare() -> void:
 	LQ.prepare()                                   # the frozen land's own river (the land reads it: _land)
+	# both road indexes now, on the main thread: built lazily inside the threaded height pass, two threads could build the same
+	# static index at once (an "Out of bounds get index" in path_index_q during a land-cache rebuild, 25 Nov)
+	if not PathIndex.built:
+		PathIndex.build(PATHS, BOUNDS)
+	if not LQ.PathIndex.built:
+		LQ.PathIndex.build(LQ.PATHS, LQ.BOUNDS)
 	if not _rv.is_empty():
 		return
 	var pts: Array = RIVER.pts

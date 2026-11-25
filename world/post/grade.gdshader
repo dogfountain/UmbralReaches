@@ -6,6 +6,10 @@ uniform float sharpen_clamp = 0.11;   // caps halos
 uniform float band_lo = 200.0;        // degrees
 uniform float band_hi = 270.0;        // 290 -> 270: amethyst and magenta keep their hue (Luke, 24 Nov: extremely vibrant)
 uniform float hue_pull = 0.28;
+uniform float pull_lit = 1.0;          // share of the hue pull kept at moonlit values (V > ~0.3); the darks keep all of it. < 1: the shade
+                                       // goes blue (night vision, the Purkinje shift) while lit faces keep their local colour (24 Nov AAA pass)
+uniform float jewel = 0.0;             // extra saturation at dark-to-mid values (V ~0.05-0.4) on coloured pixels: jewel tones in a dark frame
+uniform float jewel_min_s = 0.22;      // ... only where the colour is already there (S above this): grey stays grey, noise stays quiet
 uniform float warm_protect = 1.0;
 uniform float warm_min_v = 0.12;       // warm hues below this brightness are not protected
 uniform float green_lo = 155.0;        // greens/teals from here to 200 deg keep their hue
@@ -108,9 +112,11 @@ void fragment() {
     float k = (1.0 - warm * warm_protect) * (1.0 - teal) * (1.0 - violet);
     // plain greens keep less of the saturation push: grass and leaf are a mood, not the brightest colour in the frame
     float green_k = smoothstep(70.0, 100.0, h) * (1.0 - smoothstep(150.0, 170.0, h));
-    hsv.y = min(hsv.y * mix(saturation, warm_saturation, warm) * (1.0 - 0.24 * green_k), 1.0);
+    float jw = jewel * smoothstep(0.035, 0.12, hsv.z) * (1.0 - smoothstep(0.32, 0.62, hsv.z)) * smoothstep(jewel_min_s, jewel_min_s + 0.2, hsv.y);
+    hsv.y = min(hsv.y * mix(saturation, warm_saturation, warm) * (1.0 - 0.24 * green_k) * (1.0 + jw * (1.0 - 0.5 * green_k)), 1.0);
     vec3 kept = hsv2rgb(vec3(hsv.x, hsv.y, hsv.z));
-    vec3 pulled = hsv2rgb(vec3(fract((h + dh * hue_pull) / 360.0), hsv.y, hsv.z));
+    float hp = hue_pull * mix(1.0, pull_lit, smoothstep(0.08, 0.34, hsv.z));
+    vec3 pulled = hsv2rgb(vec3(fract((h + dh * hp) / 360.0), hsv.y, hsv.z));
     col = mix(kept, pulled, k);
 
     float l = dot(col, vec3(0.2126, 0.7152, 0.0722));

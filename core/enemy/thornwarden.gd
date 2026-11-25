@@ -125,11 +125,19 @@ func _build() -> void:
 	# tail, and the heart-knot of woven roots glowing at its breast (the weak point); its own moves keyed in Blender. The
 	# code-built body (thorn_body.gd on the beast rig) stays as the fallback.
 	var model: String = BossKit.AUTHORED.get(&"thornwarden", "")
-	if model != "" and ResourceLoader.exists(model):
+	if model != "" and ResourceLoader.exists(model) and not BossKit.is_aaa(&"thornwarden"):
 		ClipRig.fit(self, model, &"thornwarden", {"body": "spine", "front": "chest", "muzzle": "jaw", "tail": "tail_3"},
 				{"walk_stride": 1.2, "run_stride": 2.2, "run_at": 0.95, "villager_look": true})
 		_rig.scale = Vector3.ONE * 1.1              # 2.6 m nose to tail in body units: about 11 m at SCALE
 		weak_offset = Vector3(0.0, -0.22, -0.36)     # the heart-knot under the neck, before the chest joint
+	elif model != "" and ResourceLoader.exists(model):
+		# (25 Nov, AAA: tools/blender/aaa_bosses/thornwarden.py) a quadruped plan (tools/blender/aaa/quad_rig.py), a bark
+		# hide baked from the sculpt, the tail of braided roots on springs; the clips keep the old names and contact times
+		ClipRig.fit(self, model, &"thornwarden", {"pelvis": "Hips", "body": "Spine", "front": "Chest", "chest": "Chest",
+				"head": "Head", "muzzle": "Jaw", "tail": "Cloth_tail_0_3"},
+				BossKit.aaa_opts(&"thornwarden", {"walk_stride": 0.85, "run_stride": 1.5, "run_at": 0.95}))
+		_rig.scale = Vector3.ONE * 1.1              # 2.75 m nose to tail in body units: about 11 m at SCALE
+		weak_offset = Vector3(0.0, -0.22, -0.44)     # the heart-knot at the brisket, as measured from the export (0.001, -0.219, -0.438)
 	else:
 		var _r: CharacterRig = BeastRig.fit(self, ThornBody, {"scale": 1.25, "walk_stride": 0.9, "run_stride": 1.9, "run_at": 0.95})
 	var col := get_node_or_null("Collision") as CollisionShape3D

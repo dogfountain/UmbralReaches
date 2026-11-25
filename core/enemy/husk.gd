@@ -25,6 +25,12 @@ var _slam_at := Vector3.INF
 var _puff_at := 0.0
 var _lane: MeshInstance3D
 
+const AaaClipRig := preload("res://core/enemy/clip_rig.gd")
+const AaaModels := preload("res://core/enemy/grunt_model.gd")
+## The shared humanoid's joints for the sockets the fight asks for (the chest carries the ember-knot weak point).
+const AAA_SOCKETS := {"pelvis": "Hips", "body": "Spine", "chest": "UpperChest", "front": "UpperChest", "head": "Head",
+	"muzzle": "Jaw", "hand_l": "LeftHand", "hand_r": "RightHand"}
+
 
 func _init() -> void:
 	max_hp = 10
@@ -55,16 +61,34 @@ func voice_family() -> String:
 
 func _build() -> void:
 	name = "Husk"
-	attach_rig()
-	posture({"hunch": 0.3, "crouch": 0.2, "arm_reach": 0.2, "head_jut": 0.4, "limp": 0.7, "sway": 0.4, "twitch": 0.2, "splay": 0.32})
-	if _rig:
-		_rig.scale = Vector3(1.08, 0.86, 1.08)
+	if not _fit_aaa(&"husk"):
+		attach_rig()
+		posture({"hunch": 0.3, "crouch": 0.2, "arm_reach": 0.2, "head_jut": 0.4, "limp": 0.7, "sway": 0.4, "twitch": 0.2, "splay": 0.32})
+		if _rig:
+			_rig.scale = Vector3(1.08, 0.86, 1.08)
+		set_flesh(EnemyBody.dress(_rig, _kind(&"husk")))
 	var col := get_node_or_null("Collision") as CollisionShape3D
 	if col and col.shape is CapsuleShape3D:
 		var cap := col.shape as CapsuleShape3D
 		cap.height = CAPSULE_H * 0.86
 		col.position.y = cap.height * 0.5
-	set_flesh(EnemyBody.dress(_rig, _kind(&"husk")))
+
+
+## The kind's shared-skeleton body (docs/characters/aaa_pipeline.md) on ClipRig, when its model exists: its own modelled
+## proportions (no rig scale), the library's clips for its archetype, its baked look. False: the procedural rig and body.
+func _fit_aaa(kind: StringName, more := {}) -> bool:
+	var model := AaaModels.aaa_model(kind)
+	if model == "":
+		return false
+	var socks := AAA_SOCKETS.duplicate()
+	socks.merge(more, true)
+	AaaClipRig.fit(self, model, _kind(kind), socks, {"archetype": AaaModels.aaa_archetype(kind), "keep_look": true})
+	return true
+
+
+## True when the body is a shared-skeleton model on ClipRig.
+func on_aaa_body() -> bool:
+	return _rig != null and _rig.get_script() == AaaClipRig
 
 
 func _try_special(d: float) -> bool:

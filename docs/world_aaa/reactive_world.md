@@ -63,7 +63,9 @@ by `reactive_world.gd`, which keeps up to 16 "slots": the wanderer (or the horse
 
 ## Shader globals
 
-Defined here: `trample_tex` (sampler2D), `trample_on`, `ripple_ev` (sampler2D), `ripple_n`, `ripple_now`. Read, defined by the weather
+Defined here: `trample_tex` (sampler2D), `trample_on`, `ripple_ev` (sampler2D), `ripple_n`, `ripple_now`. The trample field's A channel is the trodden TRAIL in snow, ash and mud (written per slot, `TRAIL`; fills back in over
+4 minutes, one while snow falls): the weather cover (docs/world_aaa/weather_world.md) presses its snow down along it. Prints read the
+cover where they lie (snow, mud, puddle, ash with embers, dust; footprint.gdshader), and a step into a puddle rings and splashes. Read, defined by the weather
 agent: `wind_dir`, `wind_strength` (the cloth); `wetness`, `frost` (the prints). `push_pos` unchanged.
 
 ## Smoothness (Luke's rule)

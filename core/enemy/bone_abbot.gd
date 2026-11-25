@@ -41,6 +41,7 @@ const Hall := preload("res://world/areas/ossuary/oss_hall.gd")   ## the pit hall
 const QuestBook := preload("res://core/story/quest_book.gd")
 
 const SCALE := 2.6               ## r34: 1.8 -> 2.6 for a 45 m hall
+const RELIQUARY_AT := Vector3(0.0, -0.02, -0.18)    ## the AAA reliquary from UpperChest, rig axes (measured)
 const HP := 620                  ## r34: 160 -> 620 (~4.5-5.5 min at ~3.5 dps of uptime; the overworld raids: 600 and 760)
 const REQUIEM_EVERY := 11.0
 const CAGE_EVERY := 8.0
@@ -149,17 +150,19 @@ func _absorb(dmg: float, from: Node) -> float:
 
 func _build() -> void:
 	name = "BoneAbbot"
-	# (18 Nov, Luke: the bosses "look bad and are static"; "all models in the game should be blender") modelled and
-	# animated in Blender (tools/blender/vb_bone_abbot.py) in the villagers' style to his own design: hunched under a
-	# horned hood ringed with bone tines, ember eyes in a void, a ribcage torn open on a burning reliquary, a wine
-	# mantle set with candles, skeletal claws, a vertebra crozier with a lantern in its crook; a move of his own for
-	# each rite. The code-built body (abbot_body.gd on the villager rig) stays as the fallback.
+	# 25 Nov, AAA (tools/blender/aaa_bosses/bone_abbot.py, docs/world_aaa/bosses_aaa.md): UmbralHumanoid, baked textures,
+	# cloth on springs, the crozier on its own bone, the old clips' names and contact times. The 18 Nov villager-look model
+	# (tools/blender/vb_bone_abbot.py) until the set is in; the code-built body (abbot_body.gd) the last fallback.
 	var rig: CharacterRig
 	var model: String = BossKit.AUTHORED.get(&"bone_abbot", "")     # tools/blender/vb_bone_abbot.py: skeleton, mesh, clips
-	if model != "" and ResourceLoader.exists(model):
+	if model != "" and ResourceLoader.exists(model) and not BossKit.is_aaa(&"bone_abbot"):
 		rig = ClipRig.fit(self, model, &"bone_abbot", {"body": "spine", "front": "chest", "muzzle": "head"},
 				{"walk_stride": 1.5, "villager_look": true})
 		weak_offset = Vector3(0.0, -0.05, -0.2)        # the reliquary in the torn breast, a hand before the chest joint
+	elif model != "" and ResourceLoader.exists(model):
+		rig = ClipRig.fit(self, model, &"bone_abbot", BossKit.AAA_SOCKETS.merged({"crozier": "Prop_crozier"}),
+				BossKit.aaa_opts(&"bone_abbot", {"walk_stride": 1.2}))
+		weak_offset = RELIQUARY_AT                    # the reliquary in the torn breast, before the upper chest joint
 	else:
 		rig = VillagerBossRig.new()
 		rig.set("body_script", AbbotBody)
@@ -191,7 +194,7 @@ func _build() -> void:
 		l.omni_range = 5.0
 		l.shadow_enabled = false
 		chest.add_child(l)
-		l.position = Vector3.ZERO if lamp != null else Vector3(0.0, -0.05, -0.28)
+		l.position = Vector3.ZERO if lamp != null else (weak_offset + Vector3(0.0, 0.0, -0.08))
 
 
 ## One of his own moves when the model has it (the clip of that name), else the shared pose `fallback` (with `arg`).

@@ -13,8 +13,9 @@ const FIRE_CASTERS := 0xFFFFF & ~NO_FIRE_LAYER
 
 # [energy, range, atten] multiplied onto the authored `base` meta. Idempotent.
 const ILLUM := {
-	&"beacon": [1.0, 1.3, 0.9],                  # braziers: warm pool, not orange flood (24 Nov: 0.85 / 1.15 left a lit henge
-	                                             # brazier a speck with no light on its stones under the moon)
+	&"beacon": [1.0, 1.4, 0.78],                 # braziers: warm pool, not orange flood (24 Nov: 0.85 / 1.15 left a lit henge
+	                                             # brazier a speck with no light on its stones under the moon; the AAA pass: range 1.3 -> 1.4,
+	                                             # attenuation 0.9 -> 0.78, so the pool holds its warmth to its edge instead of a hot disc)
 	&"fill": [1.35, 1.2, 1.0],
 	&"lava": [1.18, 1.12, 1.0],
 	&"river": [1.08, 1.05, 1.15],
@@ -24,7 +25,8 @@ const ILLUM := {
 	&"lamp": [0.85, 1.05, 1.0],                   # tavern/hearth/candles
 	&"glimmer": [1.05, 1.05, 1.4],
 	&"player_lantern": [0.66, 1.05, 1.0],        # soft personal pool, no robe wash (24 Nov lighting pass: 0.55 -> 0.66, so the lantern reads on his hands and face)
-	&"bounce": [0.16, 1.8, 1.4],                 # 24 Nov: the bounce of a fire or lit window (light_director.gd): faint, wide, shadowless,
+	&"bounce": [0.26, 2.2, 1.2],                 # 24 Nov: the bounce of a fire or lit window (light_director.gd): faint, wide, shadowless,
+	                                             # (AAA pass: 0.16 / 1.8 / 1.4 lit nothing past the pool: walls and faces round a fire now take it)
 	                                             # x the source's energy; range x its range (>= 9 m); soft falloff (a wash, not a pool)
 	# the table is the one place a light's brightness is scaled (Luke, 9 Nov: multipliers had stacked in builders)
 	&"kept_lamp": [0.7, 1.0, 1.0],              # a lamp the wanderer kindles on the roads (lamp.gd: was * 0.48 / * 0.9 there)
@@ -93,7 +95,9 @@ static func apply_fade(light: Light3D) -> void:
 			light.distance_fade_begin = 52.0
 			light.distance_fade_shadow = 22.0
 			light.distance_fade_length = 12.0
-			light.light_volumetric_fog_energy = 0.45
+			# 24 Nov AAA pass: 0.45 -> 0.9 with the finer froxel grid (LightingQuality.FOG_GRID): on the 24 x 12 grid 0.45 already
+			# spread into a 3-6 m blob; at 40 x 32 / 64 x 48 the haze holds to the flame, so it takes more to read as a halo
+			light.light_volumetric_fog_energy = 0.9
 		&"hero":
 			light.distance_fade_begin = 40.0
 			light.distance_fade_shadow = 22.0
@@ -125,7 +129,7 @@ static func apply_fade(light: Light3D) -> void:
 			light.distance_fade_begin = 78.0
 			light.distance_fade_shadow = 40.0
 			light.distance_fade_length = 18.0
-			light.light_volumetric_fog_energy = 2.9
+			light.light_volumetric_fog_energy = 1.4      # (24 Nov AAA pass: 2.9 -> 1.4: the fog's red albedo is three times what it was)
 		&"river":
 			light.distance_fade_begin = 28.0
 			light.distance_fade_shadow = 12.0

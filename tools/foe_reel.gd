@@ -2,22 +2,32 @@ extends Node3D
 ## Frame strips of a foe on the shared animation library, in the game's own Wretch with the game's ClipRig: every clip across
 ## one PNG, from the side and from the front three-quarter, the foe really travelling on a striped floor so skating shows.
 ##   godot --path . --resolution 900x700 res://tools/foe_reel.tscn -- --out=shots/aaa/anim [--only=idle,walk] [--model=res://art/models/aaa/mannequin_wretch.glb]
+##       [--kind=gaunt]   another humanoid kind's shared body (its GruntModel.AAA glb unless --model) on its own archetype
+##       [--night]        the Realm's own night (world/main.tscn's Environment and Moon) on a dark floor, not the studio light
+##       [--close=LeftHand] the cameras close on that bone (a fist on its grip, a face in its hood)
 ## Without --model the Wretch's own body is used (art/models/aaa/wretch.glb), or the plain mannequin until that exists.
+## --kind=<kind> spawns another foe (core/enemy/<kind>.gd: the spitter, quiller, chanter...) on its own model and archetype.
 ## Tiles are 1/30 s apart (the strike's contact, STRIKE_AT, is the 7th tile) except the loops and the long clips, which are
 ## spread over their length; the names say which.
 
 const ClipRig := preload("res://core/enemy/clip_rig.gd")
 const AaaClips := preload("res://core/enemy/aaa_clips.gd")
+const GruntModel := preload("res://core/enemy/grunt_model.gd")
 const MANNEQUIN := "res://art/models/aaa/mannequin_wretch.glb"
 const SIZE := Vector2i(300, 400)
 const TILES := 10
 const DT := 1.0 / 60.0
 
-var foe: Wretch
+var foe: Enemy
+var kind := "wretch"
 var rig: Node3D
 var out := "shots/aaa/anim"
 var only := PackedStringArray()
 var model := ""
+var kind := &""                            ## --kind: the body and archetype of that kind (the Wretch's otherwise)
+var arch := &"shambler"
+var night := false
+var close := ""
 var cams: Array[Camera3D] = []
 var views: Array[SubViewport] = []
 var travel := 0.0                          ## metres the foe has walked (it moves for real)
@@ -25,6 +35,9 @@ var travel := 0.0                          ## metres the foe has walked (it move
 
 func _ready() -> void:
 	Travel._busy = true
+	# never hang a shared capture slot: a reel that has not finished in 15 minutes (a stalled draw, a missing model)
+	# reports it and quits with an error
+	get_tree().create_timer(900.0, true, false, true).timeout.connect(_timed_out, CONNECT_ONE_SHOT)
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--out="):
 			out = a.trim_prefix("--out=")
@@ -32,6 +45,12 @@ func _ready() -> void:
 			only = a.trim_prefix("--only=").split(",", false)
 		elif a.begins_with("--model="):
 			model = a.trim_prefix("--model=")
+		elif a.begins_with("--kind="):
+			kind = StringName(a.trim_prefix("--kind="))
+		elif a == "--night":
+			night = true
+		elif a.begins_with("--close="):
+			close = a.trim_prefix("--close=")
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(out) if out.begins_with("res://") else out)
 	_stage()
 	await get_tree().process_frame
@@ -42,6 +61,9 @@ func _ready() -> void:
 
 
 func _stage() -> void:
+	if night:
+		_stage_night()
+		return
 	var we := WorldEnvironment.new()
 	var e := Environment.new()
 	e.background_mode = Environment.BG_COLOR
@@ -86,6 +108,58 @@ func _stage() -> void:
 		add_child(sv)
 		var cam := Camera3D.new()
 		cam.fov = 34.0
+		cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF   # it jumps with the hand-stepped foe: no lag
+		sv.add_child(cam)
+		cam.current = true
+		views.append(sv)
+		cams.append(cam)
+
+
+## The game's night: the Realm's Environment resource and its Moon (colour, energy, angle) read off world/main.tscn's scene
+## state, nothing instanced from it; a dark floor with the metre lines dimmed.
+func _stage_night() -> void:
+	var st := (load("res://world/main.tscn") as PackedScene).get_state()
+	var env: Environment = null
+	var moon := DirectionalLight3D.new()
+	for i in st.get_node_count():
+		var nm := String(st.get_node_name(i))
+		if nm != "WorldEnvironment" and nm != "Moon":
+			continue
+		for k in st.get_node_property_count(i):
+			var prop := String(st.get_node_property_name(i, k))
+			var val: Variant = st.get_node_property_value(i, k)
+			if nm == "WorldEnvironment" and prop == "environment":
+				env = val as Environment
+			elif nm == "Moon" and prop in ["transform", "light_color", "light_energy", "shadow_enabled"]:
+				moon.set(prop, val)
+	var we := WorldEnvironment.new()
+	we.environment = env.duplicate() if env != null else Environment.new()
+	we.environment.volumetric_fog_enabled = false
+	add_child(we)
+	add_child(moon)
+	var ground := MeshInstance3D.new()
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(300, 300)
+	ground.mesh = pm
+	var im := Image.create(128, 128, true, Image.FORMAT_RGB8)
+	im.fill(Color(0.035, 0.035, 0.04))
+	for k in 128:
+		for w in 3:
+			im.set_pixel(k, w, Color(0.09, 0.085, 0.07))
+	im.generate_mipmaps()
+	var gm := StandardMaterial3D.new()
+	gm.albedo_texture = ImageTexture.create_from_image(im)
+	gm.uv1_triplanar = true
+	gm.roughness = 0.95
+	ground.material_override = gm
+	add_child(ground)
+	for i in 2:
+		var sv := SubViewport.new()
+		sv.size = SIZE
+		sv.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+		add_child(sv)
+		var cam := Camera3D.new()
+		cam.fov = 34.0
 		sv.add_child(cam)
 		cam.current = true
 		views.append(sv)
@@ -93,12 +167,25 @@ func _stage() -> void:
 
 
 func _spawn() -> void:
-	foe = Wretch.new()
+	foe = Wretch.new() if kind == "wretch" else (load("res://core/enemy/%s.gd" % kind) as GDScript).new() as Enemy
+	foe.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF   # the reel steps the rig by hand: draw the tick it is on
 	add_child(foe)
 	foe.set_physics_process(false)
 	foe.set_process(false)
 	rig = foe._rig
-	if not (rig is ClipRig):
+	if kind != &"":
+		arch = GruntModel.aaa_archetype(kind)
+		var path := model if model != "" else GruntModel.aaa_model(kind)
+		foe._rig.queue_free()
+		foe._rig = null
+		ClipRig.fit(foe, path, kind, Wretch.AAA_SOCKETS, {"archetype": arch, "keep_look": true})
+		rig = foe._rig
+		var grip: Variant = load("res://core/enemy/aaa_grip.gd")
+		if kind == &"pilgrim":
+			grip.fit(rig, "Right", "Prop_staff")
+		elif kind == &"bulwark":
+			grip.fit(rig, "Left", "Prop_shield", {"upright": 0.0, "keep_off": "Head"})
+	elif not (rig is ClipRig):
 		var path := model if model != "" else MANNEQUIN
 		foe._rig.queue_free()
 		foe._rig = null
@@ -112,11 +199,35 @@ func _spawn() -> void:
 func _cam(c: float, h: float) -> void:
 	# camera 0 from the foe's left, camera 1 from the front three-quarter; both track the foe
 	var at := Vector3(0.0, h, foe.position.z)
+	if close != "" and _close_node() != null:
+		var b := _close_node().global_position
+		cams[0].look_at_from_position(b + Vector3(-0.9, 0.15, 0.0), b)
+		cams[1].look_at_from_position(b + Vector3(0.45, 0.2, -0.75), b)
+		return
 	cams[0].look_at_from_position(at + Vector3(-5.2, 0.15, -c * 0.0), at)
 	cams[1].look_at_from_position(at + Vector3(3.0, 0.5, -4.2), at)
 
 
 ## Step the foe `n` ticks, walking `speed` m/s (0: standing).
+var _close_at: Node3D
+
+
+## A marker on the bone `close` names, placed each step (the cameras look at it).
+func _close_node() -> Node3D:
+	var sks := rig.find_children("*", "Skeleton3D", true, false)
+	if sks.is_empty():
+		return null
+	var sk := sks[0] as Skeleton3D
+	var bi := sk.find_bone(close)
+	if bi < 0:
+		return null
+	if _close_at == null:
+		_close_at = Node3D.new()
+		add_child(_close_at)
+	_close_at.global_position = sk.global_transform * sk.get_bone_global_pose(bi).origin
+	return _close_at
+
+
 func _step(n: int, speed: float, on_floor := true) -> void:
 	for i in n:
 		foe.position.z -= speed * DT
@@ -157,10 +268,10 @@ func _want(n: String) -> bool:
 
 
 func _run() -> void:
-	var k: float = rig.walk_stride / maxf(float(AaaClips.clip_info(&"shambler", &"walk").get(&"stride", 1.0)), 0.01)
-	var walk_v := float(AaaClips.clip_info(&"shambler", &"walk").get(&"speed", 1.0)) * k
-	var run_v := float(AaaClips.clip_info(&"shambler", &"run").get(&"speed", 3.0)) * k
-	var sprint_v := float(AaaClips.clip_info(&"shambler", &"sprint").get(&"speed", 6.0)) * k
+	var k: float = rig.walk_stride / maxf(float(AaaClips.clip_info(arch, &"walk").get(&"stride", 1.0)), 0.01)
+	var walk_v := float(AaaClips.clip_info(arch, &"walk").get(&"speed", 1.0)) * k
+	var run_v := float(AaaClips.clip_info(arch, &"run").get(&"speed", 3.0)) * k
+	var sprint_v := float(AaaClips.clip_info(arch, &"sprint").get(&"speed", 6.0)) * k
 	_cam(0.0, 1.0)
 	_step(30, 0.0)
 	if _want("idle"):
@@ -216,3 +327,8 @@ func _run() -> void:
 		rig.collapse()
 		await _take("death", 11, 0.0)
 	print("FOE REEL done")
+
+
+func _timed_out() -> void:
+	push_error("foe_reel: not done after 15 minutes, quitting")
+	get_tree().quit(1)

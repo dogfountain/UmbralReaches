@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_disabled, diffuse_burley, specular_disabled, world_vertex_coords;
+#include "res://core/weather/surface_cover.gdshaderinc"   // the weather's cover: snow, flood, ash, scorch ... (docs/world_aaa/weather_world.md)
 // Alpha-cut foliage card. Two sway sources: a coordinated wave that sweeps the whole field along
 // wind_dir (the Ghost-of-Tsushima "wind reveals the field" look) with local per-blade jitter
 // layered inside it, and a global push_pos -- broadcast every physics frame by the player -- that
@@ -74,6 +75,7 @@ void vertex() {
 	vec3 tr = trample_at(wpos.xz, CAMERA_POSITION_WORLD);
 	offset += vec3(tr.x * trample_lean, -tr.z * 0.3, tr.y * trample_lean) * sway;
 
+	offset += cover_bend(wpos, sway, wind_n);         // snow bows it, rain bends it, a gale lays it flat (surface_cover)
 	VERTEX += offset;
 }
 
@@ -93,4 +95,17 @@ void fragment() {
 	// thin tips pass more light than the held root, and it comes through a touch yellower
 	BACKLIGHT = vec3(backlight) * ALBEDO * (1.3 - UV.y * 0.7) * vec3(1.0, 1.08, 0.8);
 	EMISSION = rim_color * rim_strength * pow(1.0 - clamp(abs(dot(NORMAL, VIEW)), 0.0, 1.0), 2.0) * ALBEDO * 4.0;
+	// ---- the weather's cover (core/weather/surface_cover.gdshaderinc) ----
+	if (cover_any()) {
+		vec3 cv_a = ALBEDO;
+		float cv_k = 1.0;
+		vec3 cv_e = EMISSION;
+		float cv_r = ROUGHNESS;
+		cover_foliage(cover_at(wpos), wpos, clamp(1.0 - UV.y, 0.0, 1.0), cv_a, cv_k, cv_e, cv_r);
+		ALBEDO = cv_a;
+		ALPHA *= cv_k;
+		EMISSION = cv_e;
+		ROUGHNESS = cv_r;
+		BACKLIGHT *= cv_k;
+	}
 }

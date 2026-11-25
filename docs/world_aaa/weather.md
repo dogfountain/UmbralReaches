@@ -115,7 +115,7 @@ The second pass (24 Nov, after the lead's 23-kind review sent the first back: "n
   `WxState.flash`, `flash_dir`, `flash_col`. Meteors (starfall): streaks with a burning head and a tail that burns out, and now and then one that comes down in
   view: a moving light as it falls, a flash, a fireball, a shockwave ring, debris and burning fragments, a smoke column, a boom and a jolt of the view by distance,
   a cooling stone glowing for a minute; close ones are telegraphed 2.6 s ahead and hurt only within 4.5 m. The ember hail's bigger embers burst where they land.
-  Every ground strike calls `ground_impact(pos, radius, kind)`: the Weather's `impact` signal and the surface cover's `cover_sim.gd` static `impact()`.
+  Every ground strike calls `ground_impact(pos, radius, kind)` -> `CoverSim.impact()` (the surface cover's crater, scorch and cracks).
   Bolt and meteor meshes are pooled (rebuilt into the slot's own ArrayMesh), bursts are fixed option sets warmed at load.
 - **Files:** `weather_fx.gd` (the air, the pools, the body, the sky, the lens, the key; its tables in `weather_fx_tables.gd`), `weather_shapes.gd` (the funnel, wisps, figures, tremor, the hail's bounce), `weather_bolts.gd` (bolts, sheets, meteors, bombs, impacts; meshes in `weather_bolt_mesh.gd`, struck trees in `weather_trees.gd`), `wx_light.gd` (the light contract).
 - **The funnel** (`weather_funnel.gdshader`): nested open cones bent in the vertex step into a rope at the foot flaring to the wall cloud, leaning with the wind,

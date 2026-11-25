@@ -9,6 +9,7 @@ shader_type spatial;
 // Night palette: cold blue-grey stone under moonlight. Emission is capped (glow budget: HDR
 // threshold 1.15, so an ember crack peaks just over it and nothing else glows).
 render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_burley, specular_schlick_ggx;
+#include "res://core/weather/surface_cover.gdshaderinc"   // the weather's cover: snow, flood, ash, scorch ... (docs/world_aaa/weather_world.md)
 
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -125,4 +126,17 @@ void fragment() {
 	RIM_TINT = rim_tint_amt;
 	float flick = 0.82 + 0.18 * sin(TIME * 1.3 + wpos.x * 1.7 + wpos.z * 1.1);
 	EMISSION = ember_color * ember_energy * glow * glow * flick;   // r37: glow^2 keeps the heat in the crack middles, edges stay dark crust
+	// ---- the weather's cover (core/weather/surface_cover.gdshaderinc): snow caps, wet dark stone, ash, rime, scorch ----
+	if (cover_any()) {
+		vec3 cv_a = ALBEDO;
+		float cv_r = ROUGHNESS;
+		float cv_m = 0.0;
+		vec3 cv_e = EMISSION;
+		vec3 cv_n = nw;
+		cover_surface(cover_at(wpos), wpos, n, 1.0 - cav, 0.6, 0.25, cv_a, cv_r, cv_m, cv_e, cv_n);
+		ALBEDO = cv_a;
+		ROUGHNESS = cv_r;
+		EMISSION = cv_e;
+		NORMAL = normalize((VIEW_MATRIX * vec4(cv_n, 0.0)).xyz);
+	}
 }

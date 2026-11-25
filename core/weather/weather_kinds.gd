@@ -162,6 +162,48 @@ const KINDS := {
 		"play": {"sight": 0.62, "fire": 0.6, "speed": 0.9}},
 }
 
+## WHAT EACH KIND LEAVES ON THE WORLD (Luke, 24 Nov: "with a blizzard, snow should be covering everywhere ... ash burning the ground ... rain
+## flooding allowing for footsteps in the puddles"; "add other things for the other effects"). Read by the cover simulation
+## (core/weather/cover_sim.gd), which builds each channel toward these targets under the kind's body while it holds and lets them melt, dry,
+## wash and grow back after (docs/world_aaa/weather_world.md has the table and the timings). Channels (0..1 at the kind's peak):
+##   snow   depth of lying snow (hail lies as a thin white scatter)       water  damp .. puddles in hollows .. flooding on low ground and banks
+##   ash    grey ash fall                                                ice    frost and ice glaze (dark rime when `drain` rides with it)
+##   char   burnt ground (0.3 browned, 1 black)                          heat   fresh embers and smouldering spots (cools in seconds)
+##   dust   sand and dust in lees and hollows                            litter blown leaves, twigs, shredded leaves, rubble grit
+##   blood  crimson dew, bloodied moss, red puddles                      void   violet corruption veins and dead grey patches
+##   glow   luminous rime, spores, star dust (colour: `hue`)             strip  vegetation eaten or scoured away (grows back over nights)
+##   cracks fresh cracks in the ground                                   drain  colour drained out of the land (the eclipse)
+##   flat   grass laid flat in streaks along the wind
+##   hue    the glow's colour: 0.1 aurora (green to violet), 0.3 ghost teal, 0.5 wisp green, 0.7 starlight
+##   spread water's reach onto open flats (a monsoon floods the fields, a shower only fills the hollows)
+##   core   {r, ...channels}: a narrow body at the centre too (the tornado's track)
+##   spots  {kind: per minute}: marks laid at random inside the body near the wanderer ("burn" ember holes, "fire" grass fires, "cinder")
+const COVER := {
+	"thunderstorm": {"water": 0.85, "litter": 0.35, "flat": 0.25, "spread": 0.25},
+	"torrential_rain": {"water": 1.0, "litter": 0.15, "flat": 0.15, "spread": 0.5},
+	"gale": {"litter": 0.85, "flat": 0.95, "dust": 0.15},
+	"ash_storm": {"ash": 1.0, "dust": 0.1, "char": 0.12},
+	"fire_sky": {"char": 0.36, "heat": 0.25, "cracks": 0.55, "spots": {"cinder": 10.0}},
+	"ember_hail": {"char": 0.5, "heat": 0.3, "ash": 0.3, "spots": {"burn": 14.0, "fire": 1.6}},
+	"blizzard": {"snow": 1.0, "ice": 0.55},
+	"freezing_sleet": {"ice": 1.0, "water": 0.5, "snow": 0.12},
+	"hailstorm": {"snow": 0.3, "water": 0.55, "litter": 0.6, "strip": 0.12},
+	"fog_bank": {"water": 0.36},
+	"dust_storm": {"dust": 1.0, "flat": 0.3, "strip": 0.08},
+	"blood_moon": {"blood": 1.0},
+	"aurora_storm": {"glow": 0.7, "hue": 0.1, "ice": 0.18},
+	"void_storm": {"void": 1.0, "drain": 0.22},
+	"starfall": {"glow": 0.35, "hue": 0.7},
+	"ghost_mist": {"glow": 0.6, "hue": 0.3, "ice": 0.25},
+	"wisp_swarm": {"glow": 0.75, "hue": 0.5, "water": 0.25},
+	"tornado": {"flat": 0.55, "litter": 0.5, "water": 0.3, "core": {"r": 24.0, "strip": 1.0, "flat": 1.0, "litter": 1.0, "dust": 0.6, "cracks": 0.35}},
+	"dry_lightning": {"dust": 0.25, "char": 0.08, "spots": {"fire": 0.6}},
+	"eclipse_storm": {"drain": 1.0, "ice": 0.5, "water": 0.3},
+	"tremors": {"dust": 0.5, "cracks": 0.75, "litter": 0.25},
+	"locust_swarm": {"strip": 1.0, "litter": 0.3},
+	"monsoon": {"water": 1.0, "litter": 0.2, "spread": 1.0},
+}
+
 const IDS := ["thunderstorm", "torrential_rain", "gale", "ash_storm", "fire_sky", "ember_hail", "blizzard", "freezing_sleet", "hailstorm", "fog_bank", "dust_storm", "blood_moon", "aurora_storm", "void_storm", "starfall", "ghost_mist", "wisp_swarm", "tornado", "dry_lightning", "eclipse_storm", "tremors", "locust_swarm", "monsoon"]
 
 static var _centres := {}

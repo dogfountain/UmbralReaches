@@ -20,7 +20,6 @@ extends Node3D
 
 const TickPhase := preload("res://core/util/tick_phase.gd")
 signal thundered(at: Vector3)
-signal impact(pos: Vector3, radius: float, kind: String)   ## the weather struck the ground (weather_bolts.gd: "meteor", "lightning", "rock", "ember"); radius m
 
 const RL := preload("res://core/world/realm/realm_land.gd")
 const Access := preload("res://ui/access.gd")
@@ -218,6 +217,7 @@ func _build_intense(seed_v: int) -> void:
 	wx_play = WxPlay.new()
 	add_child(wx_play)
 	wx_play.setup(self, director, wx_bolts)
+	preload("res://core/weather/cover_sim.gd").build(self, director, seed_v)       # what it LEAVES on the world: snow, flood, ash, scorch (weather_world.md)
 
 
 ## The lightning system tells the Weather of each strike (its tests and the old `last_strike` readers keep working).

@@ -3,7 +3,7 @@
 "start converting all models created with code to blender models, so they work better, are easier to upgrade, and work better
 with weather effects", then "all models not just those". Waves (each a Blender agent under run_guarded.sh, 12 GB for all Blender):
 - Flora: trees, grass, reeds, heather, ferns, bushes with authored wind channels (running).
-- Wave 1: rocks, cliffs, outcrops, standing stones and henge slabs, basalt columns (RockKit) (running).
+- Wave 1: rocks, cliffs, outcrops, standing stones and henge slabs, basalt columns (RockKit): done, the Blender rock library (docs/world_aaa/rocks_blender.md).
 - Wave 2: waystone lanterns, chests, Weirford's houses, the summit mage statue, the Salt Ship, the Chain Span (running).
 - Next: settlement yards, the doubled-Realm and r31 set pieces, the chapel / barrows / road furniture, wayside builds, roadside
   tableaux, site props and their code variants, quest props, bells and reliquaries, secrets sites, ward seals, docks and jetties,
@@ -63,7 +63,7 @@ None of the families below has a glb-or-fallback switch. They are code-only. The
 
 ---
 
-## 1. Rocks and cliffs (all RockKit, all code-built, none has a glb)
+## 1. Rocks and cliffs (converted 25 Nov: every family below now draws the Blender rock library, docs/world_aaa/rocks_blender.md)
 
 | Family | Files / builders | Depicts | Instances in Realm | Collision | Prefers glb? | Priority |
 |---|---|---|---|---|---|---|

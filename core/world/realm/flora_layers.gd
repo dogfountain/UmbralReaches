@@ -154,7 +154,7 @@ static func _put(layer: String, sp: String, x: float, z: float, near := 0.0, s :
 	if list.is_empty():
 		return false
 	var code := int(F.KCODE.get(sp, 99))
-	var id: String = F._variant(list, x, z, F.CHUNK, 1, _rng, hash(list[0]))
+	var id: String = F._grass_id(F._bidx(x, z), x, z, _rng) if sp == "grass" and F._grass_sets else F._variant(list, x, z, F.CHUNK, 1, _rng, hash(list[0]))     # (the Blender grass: the biome's own set)
 	var nrm := Vector3(_gnx[k], _gn[k], _gnz[k]).normalized()
 	var xf: Transform3D = F._plant_xf(_rng, code, Vector3(x, y, z), nrm)
 	if s != 1.0:

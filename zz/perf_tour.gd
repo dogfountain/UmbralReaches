@@ -1301,6 +1301,29 @@ func _features() -> Array:
 	var env: Environment = (main.get_node("WorldEnvironment") as WorldEnvironment).environment
 	var moon := main.get_node_or_null("Moon") as DirectionalLight3D
 	var out: Array = []
+	# --try=sdfgi,ssil,ssao: switch these on first (cheapest settings the docs give) so the pairs below price them (24 Nov AAA night pass)
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--try="):
+			var tries := a.trim_prefix("--try=").split(",")
+			if "sdfgi" in tries:
+				env.sdfgi_enabled = true
+				env.sdfgi_cascades = 4
+				env.sdfgi_y_scale = Environment.SDFGI_Y_SCALE_50_PERCENT
+				env.sdfgi_min_cell_size = 0.4
+				RenderingServer.environment_set_sdfgi_ray_count(RenderingServer.ENV_SDFGI_RAY_COUNT_16)
+			if "ssil" in tries:
+				env.ssil_enabled = true
+				RenderingServer.environment_set_ssil_quality(RenderingServer.ENV_SSIL_QUALITY_VERY_LOW, true, 0.5, 4, 50.0, 300.0)
+			if "ssao" in tries:
+				env.ssao_enabled = true
+				RenderingServer.environment_set_ssao_quality(RenderingServer.ENV_SSAO_QUALITY_VERY_LOW, true, 0.5, 2, 50.0, 300.0)
+	if env.volumetric_fog_enabled:
+		var g := LightingQuality.fog_grid()
+		out.append(["fog grid %dx%d (vs 24x12)" % [g.x, g.y], func(on: bool) -> void:
+			RenderingServer.environment_set_volumetric_fog_volume_size(g.x if on else 24, g.y if on else 12)])
+	for prop: String in ["ssil_enabled"]:
+		if bool(env.get(prop)):
+			out.append([prop.trim_suffix("_enabled"), func(on: bool) -> void: env.set(prop, on)])
 	# only what is on now (restoring sets it back as it was)
 	for prop: String in ["volumetric_fog_enabled", "ssao_enabled", "glow_enabled", "ssr_enabled", "sdfgi_enabled"]:
 		if bool(env.get(prop)):

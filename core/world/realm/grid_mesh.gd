@@ -3,15 +3,26 @@ extends RefCounted
 ##   const GridMesh := preload("res://core/world/realm/grid_mesh.gd")
 
 
-## The normal at grid vertex (i, j) of heights `hs` (nx x nz, `step` apart), from its neighbours.
+## The normal at grid vertex (i, j) of heights `hs` (nx x nz, `step` apart), from its neighbours: the slope over one cell each side
+## blended with the slope over two (25 Nov, terrain surfaces: with the one-cell slope alone a ridge's neighbours leaned hard apart and
+## the lighting broke along the triangles, so the downs' hills read as flat planes with creases under the moon). Heights and
+## collision are not touched; only the shading normal is smoother.
 static func normal(hs: PackedFloat32Array, nx: int, nz: int, step: float, i: int, j: int) -> Vector3:
-	var hl := hs[j * nx + maxi(i - 1, 0)]
-	var hr := hs[j * nx + mini(i + 1, nx - 1)]
-	var hd := hs[maxi(j - 1, 0) * nx + i]
-	var hu := hs[mini(j + 1, nz - 1) * nx + i]
-	var sx := step * float(mini(i + 1, nx - 1) - maxi(i - 1, 0))
-	var sz := step * float(mini(j + 1, nz - 1) - maxi(j - 1, 0))
-	return Vector3(-(hr - hl) / sx, 1.0, -(hu - hd) / sz).normalized()
+	var g1 := _slope(hs, nx, nz, step, i, j, 1)
+	var g2 := _slope(hs, nx, nz, step, i, j, 2)
+	var g := g1 * 0.45 + g2 * 0.55
+	return Vector3(-g.x, 1.0, -g.y).normalized()
+
+
+## dh/dx, dh/dz at (i, j) by central differences `r` cells each side (clamped at the grid's edge).
+static func _slope(hs: PackedFloat32Array, nx: int, nz: int, step: float, i: int, j: int, r: int) -> Vector2:
+	var il := maxi(i - r, 0)
+	var ir := mini(i + r, nx - 1)
+	var jd := maxi(j - r, 0)
+	var ju := mini(j + r, nz - 1)
+	var sx := step * float(maxi(ir - il, 1))
+	var sz := step * float(maxi(ju - jd, 1))
+	return Vector2((hs[j * nx + ir] - hs[j * nx + il]) / sx, (hs[ju * nx + i] - hs[jd * nx + i]) / sz)
 
 
 ## Two clockwise-from-above triangles per accepted cell (Godot's front face), same diagonal everywhere:

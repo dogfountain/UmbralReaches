@@ -15,6 +15,7 @@ extends RefCounted
 
 const GenCache := preload("res://core/world/realm/gen_cache.gd")
 const Zones := preload("res://core/world/realm/dress_zones.gd")
+const FloraAssets := preload("res://core/world/realm/flora/flora_assets.gd")
 
 const SELF := "res://core/world/realm/realm_flora.gd"       ## the generator whose edits retire an entry
 const KEY := "flora|placement|v1"
@@ -25,7 +26,7 @@ const READS := [
 	"res://core/world/realm/dress_zones.gd", "res://core/world/realm/realm_layout.gd", "res://core/world/realm/realm_land.gd",
 	"res://core/world/world_lanes.gd", "res://core/life/village/village_cast.gd", "res://core/world/realm/flora_emit.gd", "res://core/world/realm/flora_tables.gd",
 	"res://core/world/realm/scale_pilot.gd", "res://core/world/realm/rift/scorch.gd", "res://core/world/realm/flora_layers.gd", "res://core/world/realm/flora_palette.gd", "res://core/world/realm/flora_signature.gd", "res://core/world/realm/ground_detail.gd",
-	"res://core/world/realm/realm_wayside.gd", "res://core/world/realm/wayside_themes.gd", "res://core/world/realm/wayside_kit.gd", "res://core/life/village/village_reach_towns.gd",
+	"res://core/world/realm/realm_wayside.gd", "res://core/world/realm/flora/flora_assets.gd", "res://core/world/realm/wayside_themes.gd", "res://core/world/realm/wayside_kit.gd", "res://core/life/village/village_reach_towns.gd",
 ]
 
 
@@ -42,6 +43,8 @@ static func fingerprint(root: Node) -> String:
 		Zones.lanes(), arenas, RealmLayout.PATHS, RealmLayout.REGIONS, RealmLayout.BOUNDS, RealmLayout.OLD_BOUNDS]
 	for p: String in READS:
 		parts.append(GenCache.salt(p))
+	for p: String in FloraAssets.files():
+		parts.append(GenCache.salt(p))              # the Blender flora's GLBs: a remodelled tree's size moves the placement
 	# the tree-free rounds the places asked for (a new one left a cached layout's oaks standing in Saltmarket's yard)
 	parts.append((load(SELF) as GDScript).get("tree_clear"))
 	var ctx := HashingContext.new()

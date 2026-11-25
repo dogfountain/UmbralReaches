@@ -23,17 +23,21 @@ func _init() -> void:
 
 func _build() -> void:
 	name = "Ossuant"
-	attach_rig()
-	posture({"hunch": 0.2, "crouch": 0.2, "arm_reach": 0.3, "head_jut": 0.4, "limp": 0.2, "sway": 0.35, "twitch": 0.3, "splay": 0.3})
+	var aaa := _fit_aaa(&"ossuant")             # its bone-armoured body on the shared skeleton (aaa_chars/ossuant.py)
+	if not aaa:
+		attach_rig()
+		posture({"hunch": 0.2, "crouch": 0.2, "arm_reach": 0.3, "head_jut": 0.4, "limp": 0.2, "sway": 0.35, "twitch": 0.3, "splay": 0.3})
 	if _rig:
-		_rig.scale = Vector3(1.04, 0.94, 1.04)
+		if not aaa:
+			_rig.scale = Vector3(1.04, 0.94, 1.04)
 		_rig_xf = _rig.transform
 	var col := get_node_or_null("Collision") as CollisionShape3D
 	if col and col.shape is CapsuleShape3D:
 		var cap := col.shape as CapsuleShape3D
 		cap.height = CAPSULE_H * 0.92
 		col.position.y = cap.height * 0.5
-	set_flesh(EnemyBody.dress(_rig, _kind(&"ossuant")))
+	if not aaa:
+		set_flesh(EnemyBody.dress(_rig, _kind(&"ossuant")))
 
 
 func _hit_sound() -> String:

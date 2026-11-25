@@ -25,6 +25,8 @@ var _job := -1                      ## next item of the change under way (-1: no
 var _job_on := false
 var _job_args := Vector2.ONE        ## Emit.detail_args for the change under way
 var _job_d := 2
+var _rk := -1.0                     ## the Blender flora's range scale now (flora_range_k), eased toward _rk_to over about a second
+var _rk_to := 1.0
 
 
 func _ready() -> void:
@@ -72,8 +74,15 @@ func _process(_dt: float) -> void:
 		_prep_step()
 	if _job >= 0:
 		_job_step()
+	var easing := _rk >= 0.0 and absf(_rk - _rk_to) > 0.002
+	if easing:
+		# the Blender undergrowth's ranges follow one eased global (their shaders thin plant by plant): no step, nothing pops
+		_rk = lerpf(_rk, _rk_to, 1.0 - exp(-_dt / 0.6))
+		if absf(_rk - _rk_to) <= 0.002:
+			_rk = _rk_to
+		Emit.set_range_k(_rk)
 	if _boss == null:
-		if _job < 0 and _prep.is_empty() and _prep_draws.is_empty():
+		if _job < 0 and _prep.is_empty() and _prep_draws.is_empty() and not easing:
 			set_process(false)
 		return
 	var p := get_tree().get_first_node_in_group(Groups.PLAYER) as Node3D
@@ -102,6 +111,9 @@ func thin(on: bool) -> void:
 	_job_on = on
 	_job_d = d
 	_job_args = Emit.detail_args(d, on)
+	if _rk < 0.0:
+		_rk = Emit.detail_args(d, not on).y      # (where the global stands: apply_detail set it for the other state)
+	_rk_to = _job_args.y
 	_job = 0
 	set_process(true)                    # the first slice is the next frame's, not the pull's
 
@@ -151,7 +163,7 @@ func _collect(host: Node) -> void:
 		_seen[n.get_instance_id()] = true
 		_mmis.append(n)
 		var f: Array = n.get_meta(&"flora", [])
-		if f.size() > 1 and (f[1] == "fs" or f[1] == "fc") and (n as GeometryInstance3D).visibility_range_end > 0.0:
+		if f.size() > 1 and _far_tag(f, n) and (n as GeometryInstance3D).visibility_range_end > 0.0:
 			_far.append([n, (n as GeometryInstance3D).visibility_range_end])
 	for n in host.find_children("Canopy_*", "MeshInstance3D", true, false):
 		if _seen.has(n.get_instance_id()):
@@ -168,6 +180,14 @@ func _collect_draws(host: Node) -> void:
 		_collect_draw(dw)
 
 
+## The far meshes a fight pulls in: the code trees' @far meshes and cards, a Blender tree's impostor (its LOD1 and LOD2 sit inside
+## its chain between ranges that do not move: pulled in, they would open a hole before the impostor).
+static func _far_tag(f: Array, n: Object) -> bool:
+	if n.has_meta(&"authored"):
+		return false                         # (the Blender trees' LODs hand over in their shaders by lod_band: a node range cut would pop)
+	return f[1] == "fs" or f[1] == "fc"
+
+
 func _collect_draw(dw: Object) -> void:
 	if dw == null or _seen.has(dw.get_instance_id()):
 		return
@@ -176,7 +196,7 @@ func _collect_draw(dw: Object) -> void:
 		_seen[dw.get_instance_id()] = true
 		_mmis.append(dw)
 		var f: Array = dw.get_meta(&"flora", [])
-		if f.size() > 1 and (f[1] == "fs" or f[1] == "fc") and float(dw.visibility_range_end) > 0.0:
+		if f.size() > 1 and _far_tag(f, dw) and float(dw.visibility_range_end) > 0.0:
 			_far.append([dw, dw.visibility_range_end])
 	elif nm.begins_with("Canopy_") and dw.multimesh == null:
 		_seen[dw.get_instance_id()] = true
@@ -198,7 +218,7 @@ func _collect_in(n0: Node) -> void:
 			_seen[n.get_instance_id()] = true
 			_mmis.append(n)
 			var f: Array = n.get_meta(&"flora", [])
-			if f.size() > 1 and (f[1] == "fs" or f[1] == "fc") and (n as GeometryInstance3D).visibility_range_end > 0.0:
+			if f.size() > 1 and _far_tag(f, n) and (n as GeometryInstance3D).visibility_range_end > 0.0:
 				_far.append([n, (n as GeometryInstance3D).visibility_range_end])
 		elif n is MeshInstance3D and String(n.name).begins_with("Canopy_"):
 			_seen[n.get_instance_id()] = true

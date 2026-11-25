@@ -22,6 +22,8 @@ const BossLook := preload("res://core/enemy/boss_look.gd")
 const DwarfLook := preload("res://core/npc/dwarf_look.gd")
 const VillagerBossRig := preload("res://core/enemy/villager_boss_rig.gd")
 const AaaClips := preload("res://core/enemy/aaa_clips.gd")
+const ClothSprings := preload("res://core/anim/cloth_springs.gd")
+const SHADER_2S := preload("res://core/enemy/grunt_pbr_2s.gdshader")
 ## The glowing parts of a villager-look model (eyes, flames, the reliquary): its sRGB vertex colour, bright, unlit.
 ## No instance uniforms here: a surface's own would take other slots than the flesh overlay's on the same mesh, and the
 ## overlay then read its dissolve from a slot nobody writes (the Abbot drew as a gold ghost when it held junk).
@@ -58,6 +60,11 @@ var archetype := &""
 var sprint_at := 99999.0
 ## A shared body's model faces +Z out of Blender (the humanoid faces -Y there): turned to the rigs' -Z by `fit`.
 var keep_look := false                 ## the glb's own materials stay (a shared body is baked and textured in Blender)
+## An AAA boss (tools/blender/aaa_boss.py, docs/world_aaa/bosses_aaa.md): its glb carries geometry, skin and clips only; each
+## surface's material is named "<boss>_<set>" and wears the baked set "<boss_tex>_<set>_{albedo,normal,orm,emit}" in the
+## grunts' PBR shader (hit flash, glint, dissolve), with `look` as that shader's parameters (rim, pulse, heat...).
+var boss_tex := ""
+var look := {}
 
 var _model: Node3D
 var _skeleton: Skeleton3D
@@ -90,6 +97,8 @@ static func fit(e: Node, scene: String, kind: StringName, bones: Dictionary, opt
 	rig.set("villager_look", bool(opts.get("villager_look", false)))
 	rig.set("archetype", StringName(opts.get("archetype", &"")))
 	rig.set("keep_look", bool(opts.get("keep_look", false)))
+	rig.set("boss_tex", String(opts.get("boss_tex", "")))
+	rig.set("look", opts.get("look", {}))
 	rig.set("model_yaw", float(opts.get("model_yaw", PI if StringName(opts.get("archetype", &"")) != &"" else 0.0)))
 	var en: Variant = e
 	en.attach_rig(rig)
@@ -155,14 +164,55 @@ func _build() -> void:
 	if archetype != &"" and _skeleton != null and AaaClips.has(archetype):
 		_anim = AaaClips.install(_model, archetype)
 		_set_library_strides()
+		_find_grip()
 	if _anim != null:
 		_anim.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
-		clip_rate = 1.0 if archetype != &"" else _authored_rate()
+		# an UmbralHumanoid model (a "Hips" bone) or an AAA boss is keyed and exported at 30 frames a second: no stretch
+		var aaa := archetype != &"" or boss_tex != "" or (_skeleton != null and _skeleton.find_bone("Hips") >= 0)
+		clip_rate = 1.0 if aaa else _authored_rate()
 		for nm: String in _anim.get_animation_list():
+			var a := _anim.get_animation(nm)
+			# an AAA boss's clip closes a loop on its first pose at its last frame. Exported slid to zero (boss_lib.export),
+			# it is played as it comes; an older export began 1/30 s late (keyed from Blender's frame 1), so a loop held its
+			# first pose a frame at each seam and a blow landed a frame late: its keys are slid back once (the Animation is
+			# shared by every copy of the model)
+			if boss_tex != "" and not a.has_meta(&"aaa_zero"):
+				a.set_meta(&"aaa_zero", true)
+				_slide_to_zero(a)
 			if nm in ["idle", "walk", "run", "air"] or nm.ends_with("_hold"):
-				_anim.get_animation(nm).loop_mode = Animation.LOOP_LINEAR
+				a.loop_mode = Animation.LOOP_LINEAR
 		_play(&"idle", 0.0)
 	_spring_cloth()
+
+
+static func _slide_to_zero(a: Animation) -> void:
+	var t0 := INF
+	for tr in a.get_track_count():
+		if a.track_get_key_count(tr) > 0:
+			t0 = minf(t0, a.track_get_key_time(tr, 0))
+	if t0 == INF or t0 < 0.001:
+		return
+	for tr in a.get_track_count():
+		for k in a.track_get_key_count(tr):            # every key moves by the same amount: their order holds
+			a.track_set_key_time(tr, k, a.track_get_key_time(tr, k) - t0)
+	a.length = maxf(a.length - t0, 1.0 / 30.0)
+
+## A shared body carrying a prop in a hand (a Prop_ bone on that hand: tools/blender/aaa/live_kit.fist modelled the
+## fingers closed round it as their rest) keeps that hand's fingers at rest whatever the clips' hand curl says, so the
+## staff, the bell or the ladle never floats in an open hand.
+func _find_grip() -> void:
+	for side: String in ["Left", "Right"]:
+		var hand := _skeleton.find_bone(side + "Hand")
+		var holds := false
+		for i in _skeleton.get_bone_count():
+			if _skeleton.get_bone_parent(i) == hand and _skeleton.get_bone_name(i).begins_with("Prop_"):
+				holds = true
+		if not holds:
+			continue
+		for i in _skeleton.get_bone_count():
+			var nm := _skeleton.get_bone_name(i)
+			if nm.begins_with(side) and (nm.contains("Thumb") or nm.contains("Index") or nm.contains("Middle") or nm.contains("Ring") or nm.contains("Little")):
+				_grip.append(i)
 
 
 ## A shared body walks the library's strides: metres a loop covers on the 1.8 m rig, scaled by this model's pelvis height.
@@ -225,10 +275,15 @@ var clip_rate := 1.0
 var _last_strike := -10.0
 var _chained := false
 var _tell_left := 0.0                             ## a shared body's held tell lets go this long after the telegraph (a feint is never struck)
+var _grip := PackedInt32Array()                   ## finger bones closed round a carried prop: held at their rest (the modelled grip)
 
 
 func _spring_cloth() -> void:
 	if _skeleton == null:
+		return
+	if boss_tex != "":
+		_springs = ClothSprings.attach(_skeleton)       # "Cloth_<family>_<k>_<seg>" chains (core/anim/cloth_springs.gd)
+		_boss_skirts()
 		return
 	var chains: Array = []                 # [root name, end name, family row]
 	for fam: Array in CLOTH_FAMILIES:
@@ -299,6 +354,35 @@ func _spring_cloth() -> void:
 	_springs = sb
 
 
+## A boss's long skirt starts round the thighs: the shared rows' thigh capsules (sized for a man's kilt) held its chains'
+## first joints inside them and shoved half the robe up into the body. Its chains meet only the shins and the ground.
+## (25 Nov) A boss's robe and bell sleeves were draped in Blender's cloth sim, flare and fall already in their rest: the
+## shared rows' gravity (2.2, 1.8) pulled each chain plumb, so a flared hem closed in round the feet (a stepping foot
+## stood outside it) and a bell sleeve slid off the forearm. Stiffer, lighter: the drape holds and still swings.
+const BOSS_DRAPE := {"Cloth_robe": [1.6, 0.8], "Cloth_sleeve": [1.4, 0.7]}     # stiffness, gravity
+
+
+func _boss_skirts() -> void:
+	if _springs == null:
+		return
+	for k in _springs.setting_count:
+		var root := String(_springs.get_root_bone_name(k))
+		for fam: String in BOSS_DRAPE:
+			if root.begins_with(fam):
+				_springs.set_stiffness(k, BOSS_DRAPE[fam][0])
+				_springs.set_gravity(k, BOSS_DRAPE[fam][1])
+		if not root.begins_with("Cloth_robe"):
+			continue
+		var keep: Array[NodePath] = []
+		for i in _springs.get_collision_count(k):
+			var path := _springs.get_collision_path(k, i)
+			if not String(path).contains("UpperLeg"):
+				keep.append(path)
+		_springs.set_collision_count(k, keep.size())
+		for i in keep.size():
+			_springs.set_collision_path(k, i, keep[i])
+
+
 ## A curve from `a` at the root of a chain to `b` at its end (a damping curve multiplies a setting along the chain).
 static func _ramp(a: float, b: float) -> Curve:
 	var c := Curve.new()
@@ -310,6 +394,8 @@ static func _ramp(a: float, b: float) -> Curve:
 
 ## The skinned meshes wearing the kind's material (flash, glint, dissolve): what Enemy.set_flesh wants.
 func dress(kind: StringName) -> Array[MeshInstance3D]:
+	if boss_tex != "":
+		return _dress_boss()
 	if villager_look:
 		return _dress_villager()
 	if keep_look:
@@ -350,9 +436,19 @@ func _dress_shared(kind: StringName) -> Array[MeshInstance3D]:
 	return shaded
 
 
+## One grunt-shader material per (glb material, kind), shared by every foe of the kind: a camp spawning and losing foes all
+## night makes no new materials (each foe's variation is its instance uniforms: pulse_phase, hit_flash, glint, dissolve).
+static var _shared_mats := {}
+
+
 func _shared_shader(sm: BaseMaterial3D, kind: StringName) -> ShaderMaterial:
+	var key := "%d:%s" % [sm.get_instance_id(), kind]
+	if _shared_mats.has(key) and is_instance_valid(_shared_mats[key]):
+		return _shared_mats[key]
 	var m := ShaderMaterial.new()
-	m.shader = GruntModel.SHADER
+	_shared_mats[key] = m
+	# two-sided cloth (the glb's double-sided gear) keeps both faces: culled, a robe's far side showed through it
+	m.shader = SHADER_2S if sm.cull_mode == BaseMaterial3D.CULL_DISABLED else GruntModel.SHADER
 	m.set_shader_parameter("albedo_tex", sm.albedo_texture)
 	m.set_shader_parameter("normal_tex", sm.normal_texture)
 	m.set_shader_parameter("orm_tex", sm.get_texture(BaseMaterial3D.TEXTURE_ROUGHNESS))
@@ -360,6 +456,48 @@ func _shared_shader(sm: BaseMaterial3D, kind: StringName) -> ShaderMaterial:
 	var params: Dictionary = GruntModel.KINDS[kind][1]
 	for k: String in params:
 		m.set_shader_parameter(k, params[k])
+	return m
+
+
+## The boss's baked sets in the grunts' PBR shader, one material per set shared by every copy (the loading screen's warm
+## copy compiles the very pipeline the fight draws with).
+static var _boss_mats := {}
+
+
+func _dress_boss() -> Array[MeshInstance3D]:
+	var phase := randf() * TAU
+	for mi in _meshes:
+		var mesh := mi.mesh
+		if mesh == null:
+			continue
+		for i in mesh.get_surface_count():
+			var sm := mesh.surface_get_material(i)
+			var nm: String = sm.resource_name if sm != null else ""
+			var set_ := nm.get_slice("_", nm.get_slice_count("_") - 1) if nm != "" else "body"
+			mi.set_surface_override_material(i, _boss_mat(set_))
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		mi.set_instance_shader_parameter(&"pulse_phase", phase)
+		# the importer's automatic LODs simplify a garment's two thin shells and its tattered hem badly (holes in a robe at
+		# fight distance); a boss holds its full mesh much longer and only drops detail far off
+		mi.lod_bias = 4.0
+	return _meshes
+
+
+func _boss_mat(set_: String) -> ShaderMaterial:
+	var key := boss_tex + "_" + set_
+	if _boss_mats.has(key):
+		return _boss_mats[key]
+	var m := ShaderMaterial.new()
+	m.shader = GruntModel.SHADER
+	for map: String in ["albedo", "normal", "orm", "emit"]:
+		for ext: String in [".jpg", ".png"]:
+			var path := "%s_%s%s" % [key, map, ext]
+			if ResourceLoader.exists(path):
+				m.set_shader_parameter(map + "_tex", load(path))
+				break
+	for k: String in look:
+		m.set_shader_parameter(k, look[k])
+	_boss_mats[key] = m
 	return m
 
 
@@ -404,6 +542,11 @@ func boss_move(nm: StringName, dur := 0.0, then := &"") -> bool:
 	_play(nm, 0.2, l / d)
 	_lock_t = d
 	return true
+
+
+## The model's skeleton (a carried prop on a Prop_ bone is found through it), null until built.
+func model_skeleton() -> Skeleton3D:
+	return _skeleton
 
 
 func has_clip(nm: StringName) -> bool:
@@ -470,6 +613,8 @@ func animate(vel: Vector3, on_floor: bool, delta: float) -> void:
 			elif _state != &"windup_hold":
 				_locomote(vel, on_floor)
 	_anim.advance(delta * clip_rate)
+	for i in _grip:
+		_skeleton.set_bone_pose_rotation(i, _skeleton.get_bone_rest(i).basis.get_rotation_quaternion())
 	_capture_bones()
 	_place_sockets()
 

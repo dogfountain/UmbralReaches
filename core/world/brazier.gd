@@ -332,4 +332,4 @@ func _process(delta: float) -> void:
 	if src != _kind_src:
 		_kind_src = src
 		_kind_mult = LightPolicy.energy_mult(StringName(str(src)))
-	_light.light_energy = _energy * _kind_mult * flicker
+	_light.light_energy = _energy * _kind_mult * (1.0 + (flicker - 1.0) * NightReg.lamp_flicker) * (NightReg.fire_mul if lit else 1.0)

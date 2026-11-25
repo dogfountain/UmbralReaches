@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_burley, specular_schlick_ggx, ambient_light_disabled;
+#include "res://core/weather/surface_cover.gdshaderinc"   // the weather's cover: snow, flood, ash, scorch ... (docs/world_aaa/weather_world.md)
 // Hollow Fen pools (core/world/realm/realm_land.gd): black, still, peaty water. Edges fade into the
 // mud by water depth (depth texture), slow wind ripples move the highlights.
 //
@@ -202,6 +203,9 @@ vec3 night_sky(vec3 r) {
 
 void vertex() {
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	float cv_rise = cover_water_rise(wpos);         // a flood lifts the water over its banks (surface_cover.gdshaderinc)
+	VERTEX.y += cv_rise;
+	wpos.y += cv_rise;
 }
 
 void fragment() {
@@ -335,6 +339,20 @@ void fragment() {
 	}
 	EMISSION += fcol * foam * 0.30;                            // moonlit foam, crisp, under the glow threshold
 	ALPHA = max(ALPHA, foam * 0.97);
+	// ---- the weather's cover on the water (core/weather/surface_cover.gdshaderinc): ice from the shore, snow on it, ash film, blood ----
+	if (cover_any()) {
+		vec3 cv_a = ALBEDO;
+		vec3 cv_e = EMISSION;
+		float cv_al = ALPHA;
+		float cv_r = ROUGHNESS;
+		vec3 cv_n = n;
+		cover_water(cover_at(wpos), wpos, thick, cv_a, cv_e, cv_al, cv_r, cv_n);
+		ALBEDO = cv_a;
+		EMISSION = cv_e;
+		ALPHA = cv_al;
+		ROUGHNESS = cv_r;
+		NORMAL = normalize((VIEW_MATRIX * vec4(cv_n, 0.0)).xyz);
+	}
 }
 
 // 24 Nov lighting pass: the moon's glint path and fire reflections. The engine's own GGX highlight at roughness 0.08 is a pinpoint

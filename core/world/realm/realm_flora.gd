@@ -16,6 +16,7 @@ extends RefCounted
 
 const Footing := preload("res://core/world/footing.gd")
 const TreeGen := preload("res://core/world/realm/tree_gen.gd")
+const FloraAssets := preload("res://core/world/realm/flora/flora_assets.gd")
 const Land := preload("res://core/world/realm/realm_land.gd")
 const RockKit := preload("res://core/world/realm/rock_kit.gd")
 const MarchesLooks := preload("res://core/world/realm/flora_looks_marches.gd")
@@ -1144,6 +1145,8 @@ static func _place_under(_rng: RandomNumberGenerator, items: Dictionary) -> void
 		_list_hash[sp] = hash(ids[sp][0]) if not (ids[sp] as Array).is_empty() else 0
 	_under_kinds = kinds
 	_under_ids = ids
+	_grass_sets = FloraAssets.has("grass")
+	_gset_cache.clear()
 	_soft_on = not r30 and not Zones.off()
 	_nm.resize(9)
 	_ukind.clear()
@@ -1175,6 +1178,7 @@ static func _place_under(_rng: RandomNumberGenerator, items: Dictionary) -> void
 				_under_cell(rng2, items, out, kinds, x2, z2)
 			x2 += UCELL
 	_lap("under_cells")
+	_gset_cache.clear()                           # (only the placement reads it: not kept past it)
 	for e: Array in out:
 		if bool(e[3]) and _intrudes((e[1] as Transform3D) * mesh_aabb(e[0]), 0.3):
 			continue
@@ -1222,6 +1226,29 @@ static func _intrudes(b: AABB, pad: float) -> bool:
 	return false
 
 static var spreads := {}               ## species -> widest variant footprint radius (m)
+static var _grass_sets := false        ## the grass is the Blender biome sets (FloraAssets)
+static var _gset_cache := {}           ## biome cell -> PackedFloat32Array of the six sets' cumulative weights
+
+
+static func _grass_id(bc: int, px: float, pz: float, rng: RandomNumberGenerator) -> String:
+	var cw: PackedFloat32Array = _gset_cache.get(bc, PackedFloat32Array())
+	if cw.is_empty():
+		cw.resize(6)
+		var w: Dictionary = _bw[bc]
+		for b: String in w:
+			cw[int(FloraAssets.GRASS_OF.get(b, 0))] += float(w[b])
+		var acc := 0.0
+		for i in 6:
+			acc += cw[i]
+			cw[i] = acc
+		for i in 6:
+			cw[i] /= maxf(acc, 0.0001)
+		_gset_cache[bc] = cw
+	var hv := Zones.h01(px * 1.37 + 3.1, pz * 1.37 - 5.9)
+	var gi := 0
+	while gi < 5 and hv > cw[gi]:
+		gi += 1
+	return "grass_%d" % (gi * 3 + rng.randi() % 3)
 
 
 ## Kind codes for the undergrowth's hot loops (an int match instead of string compares).
@@ -1239,7 +1266,9 @@ static func _under_cell(rng: RandomNumberGenerator, items: Dictionary, out: Arra
 	var k := _idx(x + UCELL * 0.5, z + UCELL * 0.5)
 	if (_sd[k] < 0.3 and _soft[k] <= 0.0) or _pd[k] < 0.0:
 		return
-	var bc := _bidx(x, z)
+	# the biome cells are 4 m squares: read the one under a point jittered up to 2.6 m, so a change of rate or look between
+	# neighbouring cells is a ragged, blended edge instead of a ruled square (lead, 24 Nov: grass "in dense rectangular patches")
+	var bc := _bidx(x + (Zones.h01(x, z) - 0.5) * 5.2, z + (Zones.h01(z + 31.7, x - 7.3) - 0.5) * 5.2)
 	var cov := cover_at(x, z)
 	var y := _gy[k]
 	var shore := y < WATER_Y + 0.3 and y > WATER_Y - 0.35
@@ -1278,7 +1307,10 @@ static func _under_cell(rng: RandomNumberGenerator, items: Dictionary, out: Arra
 			continue                                   # pads only on open water
 		rate *= _under_mod(code, x, z, cov, near_spawn)
 		if code <= 3 or code == 5 or code == 6 or code == 8:
-			rate *= Detail.wild(x, z)                       # grass, flowers, heather, litter, moss: thinner in the wild between places
+			var wv := Detail.wild(x, z)
+			rate *= wv                                      # grass, flowers, heather, litter, moss: thinner in the wild between places
+			if code == 0 and _grass_sets:
+				rate *= 1.0 + 0.6 * smoothstep(0.8, 1.0, wv)    # the Blender grass is a lawn near places and ways (Luke: dense near places only)
 		var expect := rate * UCELL * UCELL
 		var n := int(expect)
 		if rng.randf() < expect - n:
@@ -1327,7 +1359,13 @@ static func _under_cell(rng: RandomNumberGenerator, items: Dictionary, out: Arra
 			if gnv[kk] < 0.6 and code != 6 and code != 17:
 				continue
 			var nrm := Vector3(_gnx[kk], gnv[kk], _gnz[kk]).normalized() if code != 17 else Vector3.UP
-			var id: String = _variant(list, px, pz, CHUNK, 1, rng, lh)
+			var id: String
+			if code == 0 and _grass_sets:
+				# Blender grass by biome (FloraAssets.GRASS_OF): the set picked by the biome weights at the plant (a hash, so borders
+				# blend), all three of its variants in every chunk (one variant per chunk drew each chunk as its own square)
+				id = _grass_id(bc, px, pz, rng)
+			else:
+				id = _variant(list, px, pz, CHUNK, 1, rng, lh)
 			var xf := _plant_xf(rng, code, Vector3(px, gy, pz), nrm)
 			var gk := Pilot.under(sp)
 			if gk != 1.0:
@@ -1363,7 +1401,7 @@ static func _under_mod(code: int, x: float, z: float, cov: float, near_spawn: bo
 	var m := 1.0
 	match code:
 		0, 2, 3, 1:                                    # grass, flowers, heather, tallgrass
-			m *= 1.0 - 0.75 * cov
+			m *= 1.0 - (0.5 if code == 0 and _grass_sets else 0.75) * cov      # (the Blender grass keeps a woodland floor under the crowns)
 			m *= clampf(0.85 + _nv(0, 1, x, z) * 0.7, 0.35, 1.4)
 		4:                                             # fern
 			m *= 0.35 + 1.1 * cov
@@ -1611,8 +1649,18 @@ static func _place_stones(rng: RandomNumberGenerator) -> Dictionary:
 	return out
 
 
+## The Southern Downs: chalk breaks through the turf there, so the granite scatter is chalk (rock_kit.gd STYLE; basis.md's
+## colour identity: "silver grass, chalk white, standing stones under starlight").
+static func _downs_rect() -> Rect2:
+	for r: Dictionary in RealmLayout.REGIONS:
+		if String(r.get("id", "")) == "downs" and r.has("rect"):
+			return r.rect
+	return Rect2()
+
+
 static func _stone_pass(rng: RandomNumberGenerator, out: Dictionary, old: bool) -> void:
 	var b := RealmLayout.OLD_BOUNDS if old else RealmLayout.BOUNDS
+	var downs := _downs_rect()
 	var z := b.position.y
 	while z < b.end.y:
 		var x := b.position.x
@@ -1652,6 +1700,8 @@ static func _stone_pass(rng: RandomNumberGenerator, out: Dictionary, old: bool) 
 						bw = float(w[bio])
 						best = bio
 				var style := String(STONE_STYLE.get(best, "granite")) if lstyle == "" else lstyle
+				if style == "granite" and downs.has_point(Vector2(px, pz)):
+					style = "chalk"
 				var si := 0 if rng.randf() < 0.78 else 1
 				# one rock variant per chunk and style (each variant is a draw call per chunk)
 				var key := "stone%d|%s|%d" % [si, style, absi(hash(Vector2i(floori(px / CHUNK), floori(pz / CHUNK)))) % 4]

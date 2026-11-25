@@ -99,8 +99,9 @@ const _STATIC_CACHES := {
 	"res://core/world/mage_statue.gd": ["_figure", "_pedestal", "_runes", "_mats"],
 	"res://core/world/gothic.gd": ["_gobo"],
 	"res://core/world/realm/realm_assets.gd": ["_mats", "_meshes"],
-	"res://core/world/realm/rock_kit.gd": ["_meshes", "_mats", "_shapes"],
+	"res://core/world/realm/rock_kit.gd": ["_meshes", "_mats", "_shapes", "_lib", "_hull_of", "_fam_of", "_fades"],
 	"res://core/world/realm/tree_gen.gd": ["_cache"],
+	"res://core/world/realm/flora/flora_assets.gd": ["_kinds", "_ground_read", "_mats", "_ranged"],
 	"res://core/world/mesh_chunks.gd": ["_lod_cache"],
 	"res://core/world/realm/gen_cache.gd": ["_shapes", "_primed"],
 	"res://core/world/far_detail.gd": ["_shell_mat", "_far_mat"],
@@ -117,6 +118,7 @@ const _STATIC_CACHES := {
 	"res://core/world/realm/realm_pois_west_reach.gd": ["_mats"],
 	"res://core/world/realm/realm_pois_deep_south.gd": ["_sw_mats"],
 	"res://core/world/realm/ground_seat.gd": ["_file_pts", "_mesh_pts"],
+	"res://core/world/realm/ground_map.gd": ["map_tex", "tint_tex"],
 	# --- exit leaks: lazily made engine objects that statics kept past the night (the renderer closes first) ---
 	"res://core/enemy/enemy.gd": ["_hp_bar_mesh"],
 	"res://core/enemy/spit_orb.gd": ["_flare_mesh"],
@@ -221,6 +223,7 @@ static func build(root: Node) -> void:
 		print("REALM_PROF %7.1f ms  %s" % [float(prof[k]) / 1000.0, k])
 	progress = 1.0
 	print("FADE_GUARD %d ranged meshes pushed out and faded after the build" % FadeGuard.sweep(root))
+	preload("res://core/world/realm/ground_map.gd").apply(root)       # the ground shader's place maps (shore, chalk, bone, towns, tints) and its tier
 	preload("res://core/world/realm/terrain_tiles.gd").attach(root)   # the terrain drawn and moon-shadowed in culled tiles
 	print("PLACEMENT %d skipped" % PlacementLog.entries.size())
 	for b: Node in root.get_tree().get_nodes_in_group(Groups.BRAZIER):

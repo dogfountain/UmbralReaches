@@ -9,9 +9,10 @@ extends Node3D
 const RL := preload("res://core/world/realm/realm_land.gd")
 const PrintShader := preload("res://core/world/reactive/footprint.gdshader")
 const PuffShader := preload("res://core/world/reactive/puff.gdshader")
+const TickPhase := preload("res://core/util/tick_phase.gd")
 
 enum Shape { BOOT_L, BOOT_R, HOOF }
-enum Ground { EARTH, MUD, ASH, SALT, RIME, STONE }
+enum Ground { EARTH, MUD, ASH, SALT, RIME, STONE, SNOW, GHOST }
 
 const MAX_PRINTS := 128
 const MAX_PUFFS := 36
@@ -36,6 +37,7 @@ func _init() -> void:
 	_pmat = _pm.material_override as ShaderMaterial
 	_fm = _pool(PuffShader, MAX_PUFFS, false)
 	_fmat = _fm.material_override as ShaderMaterial
+	_t = TickPhase.first(self, 0.1)                # (its clock's own phase: not on the frame other systems tick)
 
 
 func _pool(sh: Shader, n: int, flat: bool) -> MultiMeshInstance3D:
@@ -71,9 +73,25 @@ func step(dt: float) -> void:
 	_t -= dt
 	if _t > 0.0:
 		return
-	_t = 0.1
+	_t = TickPhase.next(_t, 0.1)
 	_pmat.set_shader_parameter("now", now)
 	_fmat.set_shader_parameter("now", now)
+
+
+## The ground the weather's cover makes of what lies under the wanderer (WxState.underfoot, core/weather/cover_sim.gd): -1 none.
+## (The print's shader reads the cover itself wherever it is laid; this only lets a print be laid on stone under snow or ash, and
+## picks the puff.)
+static func cover_ground(underfoot: String) -> int:
+	match underfoot:
+		"snow":
+			return Ground.SNOW
+		"ash":
+			return Ground.ASH
+		"mud", "puddle":
+			return Ground.MUD
+		"ice":
+			return Ground.RIME
+	return -1
 
 
 ## The ground a print would be pressed in at (x, z): a Ground value.
@@ -101,13 +119,14 @@ static func ground_at(x: float, z: float, frost: float) -> int:
 
 ## Lay a print at p (on the terrain), the walker heading `yaw` (Tracks' convention: forward = (-sin, 0, -cos)).
 ## Returns the ground it was pressed in (STONE: nothing was laid), so the caller can raise the right puff.
-func lay(p: Vector3, yaw: float, shape: int, wet: float, frost: float, scale := 1.0) -> int:
-	var g := ground_at(p.x, p.z, frost)
+func lay(p: Vector3, yaw: float, shape: int, wet: float, frost: float, scale := 1.0, cover := -1) -> int:
+	var g := ground_at(p.x, p.z, frost) if cover < 0 else cover
 	if g == Ground.STONE:
 		return g
 	var life := ReactiveQuality.print_life()
 	life *= (1.0 + 0.6 * wet) * (1.0 + 0.4 * frost)
 	life *= 1.5 if g == Ground.MUD else (0.7 if g == Ground.EARTH and wet < 0.3 else 1.0)
+	life *= 2.2 if g == Ground.SNOW else 1.0                     # a trail in snow stays (it fills back in while snow falls: the shader)
 	var y := RL.height_at(p.x, p.z)
 	var gx := RL.height_at(p.x + 0.4, p.z) - RL.height_at(p.x - 0.4, p.z)
 	var gz := RL.height_at(p.x, p.z + 0.4) - RL.height_at(p.x, p.z - 0.4)
@@ -124,6 +143,19 @@ func lay(p: Vector3, yaw: float, shape: int, wet: float, frost: float, scale := 
 	mm.set_instance_custom_data(i, Color(float(shape + 10 * g), now, life, fposmod(p.x * 0.37 + p.z * 0.11, 1.0)))
 	laid += 1
 	return g
+
+
+## A ghost's print (a ghost mist walks its own trail near the wanderer: core/weather/cover_sim.gd): pale light, no press.
+func lay_ghost(p: Vector3, yaw: float, left: bool) -> void:
+	var y := RL.height_at(p.x, p.z)
+	var fwd := Vector3(-sin(yaw), 0, -cos(yaw))
+	var right := Vector3.UP.cross(-fwd).normalized()
+	var b := Basis(right * 0.14, Vector3.UP, fwd * 0.14 * 1.6)
+	var i := _next_p
+	_next_p = (_next_p + 1) % mini(ReactiveQuality.prints(), MAX_PRINTS)
+	_pm.multimesh.set_instance_transform(i, Transform3D(b, Vector3(p.x, y + 0.03, p.z)))
+	_pm.multimesh.set_instance_custom_data(i, Color(float((0 if left else 1) + 10 * Ground.GHOST), now, 14.0, fposmod(p.x * 0.37 + p.z * 0.11, 1.0)))
+	laid += 1
 
 
 ## A puff at p: kind 0 dust, 1 mud spray, 2 ash, 3 salt, 4 splash. size in metres, life in seconds.
@@ -149,4 +181,6 @@ static func puff_for(g: int, wet: float) -> int:
 			return 0
 		Ground.EARTH:
 			return 0 if wet < 0.45 else -1
+		Ground.SNOW:
+			return 5
 	return -1

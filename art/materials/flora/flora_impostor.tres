@@ -1,0 +1,17 @@
+[gd_resource type="ShaderMaterial" load_steps=5 format=3]
+
+[ext_resource type="Shader" path="res://core/world/realm/flora/flora_leaf.gdshader" id="0_sh"]
+[ext_resource type="Texture2D" path="res://art/textures/flora/flora_impostor_albedo.png" id="1_t"]
+[ext_resource type="Texture2D" path="res://art/textures/flora/flora_impostor_normal.png" id="2_t"]
+[ext_resource type="Texture2D" path="res://art/textures/flora/flora_impostor_trans.png" id="3_t"]
+
+[resource]
+shader = ExtResource("0_sh")
+shader_parameter/albedo_tex = ExtResource("1_t")
+shader_parameter/normal_tex = ExtResource("2_t")
+shader_parameter/trans_tex = ExtResource("3_t")
+shader_parameter/impostor = true
+shader_parameter/mip_boost = 0.15
+shader_parameter/backlight = 0.5
+shader_parameter/normal_scale = 1.0
+shader_parameter/occl_k = 0.0

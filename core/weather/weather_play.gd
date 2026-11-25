@@ -17,6 +17,7 @@ const WxState := preload("res://core/weather/wx_state.gd")
 const Kinds := preload("res://core/weather/weather_kinds.gd")
 const NightFx := preload("res://core/world/night_life/night_fx.gd")
 const RL := preload("res://core/world/realm/realm_land.gd")
+const CoverSim := preload("res://core/weather/cover_sim.gd")
 
 var weather: Variant
 var director: Variant
@@ -142,8 +143,9 @@ func _rock_step(delta: float, p: Node3D) -> void:
 			var at: Vector3 = r.at
 			NightFx.burst(at + Vector3(0, 0.3, 0), Color(0.6, 0.45, 0.32, 0.9), "kill", Vector3.UP)
 			NightFx.burst(at + Vector3(0, 0.2, 0), Color(0.4, 0.36, 0.32, 0.55), "dust", Vector3.UP)
-			if bolts != null:
-				bolts.ground_impact(at, 1.2, "rock")
+			# it stays where it fell: a rock in a crater of cracks and dust (the cover map; weather_litter.gd keeps the stone)
+			CoverSim.mark(Vector2(at.x, at.z), 4.5, {"cracks": 1.0, "dust": 0.8, "litter": 0.6})
+			CoverSim.leave("rock", at)
 			var pp := p.global_position
 			if Vector2(pp.x - at.x, pp.z - at.z).length() < 2.5 and absf(pp.y - at.y) < 3.0:
 				var v: Variant = p.get("vitals")

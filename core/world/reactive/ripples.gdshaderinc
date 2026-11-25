@@ -2,6 +2,8 @@
 // x, z (world), born (the reactive clock, `ripple_now`), amplitude (m of surface height at the crest, 0 = free slot).
 // Each ring is a short wave packet running out at 1.5 m/s: sharp at any distance from the camera (no texture to blur) and
 // as cheap as the live rings are few. `ripple_at(p)` returns (d height / d x, d height / d z, height) summed over the rings.
+#ifndef UMBRAL_RIPPLES_INC
+#define UMBRAL_RIPPLES_INC
 global uniform sampler2D ripple_ev;
 global uniform float ripple_n;
 global uniform float ripple_now;
@@ -37,3 +39,4 @@ vec3 ripple_at(vec2 p) {
 	}
 	return acc;
 }
+#endif
