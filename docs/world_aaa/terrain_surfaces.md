@@ -116,3 +116,53 @@ water_q: a preset change takes effect on the next build). stream_warm.gd draws t
 loading cover, so no ground pipeline is built in play.
 Budget (Luke): High +0.8 ms at 1080p over the 24 Nov ground, Medium +0.4, Low +0; and the whole AAA pass holds High at a 120 fps mean
 with 1% lows >= 100 on the perf tour.
+
+## Look-dev (night captures, High, Luke's settings; zz/vista_shots via tools/run_capture.sh)
+
+Each round shot Hearthward's green from the road, Weirford's bank, the fen, the meadow (60, 120), the Waiting Field, Thornwood,
+a crag slope under the Crowns (z -195), the rift rim, the salt pans, the southern downs and a high view over Hearthward, and was
+read at full size. What the rounds found and changed:
+
+1. First light on the library: the materials read at last (cobbles, scree, pebbles, leaf litter, the rift's red grit, slabs of
+   bedrock on the crags), but past ~15 m every field went one pale blue-grey. Not the textures: dry ground at the engine's default
+   specular reflected the blue-violet sky at its grazing angle, and the rim light (0.07, a fixed cold blue) added to it. Dry soil's
+   specular went to 0.18 (wet ground and puddles keep 0.5) and the rim to 0.03 in the ground's own hue: the Thornwood floor came up
+   moss-green and rust under the trees, the downs in patches of rust clay, ochre, heather and moss. The ground's brightness went
+   0.6 -> 0.68 to keep the land's mean where it was without the sheen.
+2. The jewel-tone patches at 0.8 made the downs' dunes read as blue light, not ground: 0.65.
+3. The crags read one moonlit blue: their region tint went warmer (ochre turf, grey-violet stone) and more moor turf fills their
+   pockets. Still the bluest place in the Realm under the moon.
+4. A bug the captures found: the White Pans' crust is analytic in the shader and its rect (salt_rect) had stayed at the pre-spread
+   pans, so since the 1.5x spread the crust lay over Corvin's Mere and the pans were bare earth. GroundMap.bind now sets it from
+   RealmLayout.PANS.
+5. Rain (free_shots --global=wetness:0.9): the cobbles darken and gloss; puddles were too rare on open ground (threshold lowered).
+6. Final round (r10): the pans show their cracked crust under the moon; the Thornwood floor moss-green and rust; the downs in
+   rust, ochre, moss and heather patches; the crags' scree and bedrock slabs; cobbles at Hearthward and Weirford; the rift's red
+   grit. Rain was set with the global held each frame; the cobbles darken, but puddles did not show on the open bank (the weather's
+   own writer of `wetness` may win the frame; not verified in a real storm).
+
+## Numbers (one A/B pair, 25 Nov, High, perf tour, vsync off, uncapped, --loading; NOT VALID, to be re-measured)
+
+A = this branch with the 24 Nov ground shader swapped back in (perf_tour --shader=, the old code over the new library: the same
+texture fetch cost per layer), B = this branch. Both tours ran while other agents' captures and Blender bakes shared the Mac
+(load average 12-41 before, 14-27 after) and two capture windows shared the GPU: every point of both tours sat pinned at
+~16 fps (render-cpu ~57 ms a frame, the window throttled), so the pair cannot separate a fraction of a millisecond.
+
+| | mean fps (36 points) | mean 1% low |
+|---|---|---|
+| A (old ground) | 15.94 | 12.39 |
+| B (new ground) | 15.84 | 11.75 |
+
+B's path phase was cut by the memory guard (macOS pressure from the other runs); A's path TOTAL was 14.9 fps, 1% low 10.3.
+What the design costs by construction: High fetches 4 layers x 2 (the old shader fetched every layer above 2 % weight, up to 8 x 2,
+plus the salt pair) plus 6 parallax fetches inside 10 m and 2 small ground-map fetches; Medium 3 x 2 + 2; Low 2 x 2 + 2 (fewer than
+the old shader on mixed ground). The lead's quiet-machine pair decides the gate (High: 120 fps mean, 1% lows >= 100).
+GroundMap's build: ~0.6 s of worker threads behind the loading cover under that load (rows 0.56-0.61 s).
+
+## Still owed
+
+- The quiet-machine A/B pair against the High gate (above), and a Medium and Low look check (only High was captured).
+- Rain and frost in a real storm (weather_life's own `wetness` / `frost`): puddles not seen in the forced-global shot.
+- The crags stay the bluest ground under the moon; the meadow at (60, 120) reads dark and plain under its willows.
+- The far field (past 32 m) is albedo only: the swells and patches carry it, but a distant slope is still smoother than near.
+- A per-tile stochastic (hex) tiling was not done: the warp, turns and the far scale hide the repeat in every capture so far.
