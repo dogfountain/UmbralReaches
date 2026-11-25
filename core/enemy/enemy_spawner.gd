@@ -299,8 +299,16 @@ func _plant() -> void:
 			_slots.append(slot)
 	PlacementCacheRef.lap("camps plant", t_plant)
 	var t_spawn := Time.get_ticks_usec()
+	var lazy_n := 0
+	var near_c := _lazy_centre()
 	for slot in _slots:
+		if _is_lazy(slot, near_c):
+			slot["lazy"] = true                  # raised when the wanderer comes within LAZY_R (_lazy_step), not under the cover
+			_lazy.append(slot)
+			lazy_n += 1
+			continue
 		_spawn(slot)
+	print("LOADING_PHASE camps_lazy %d of %d slots left for the play" % [lazy_n, _slots.size()])
 	PlacementCacheRef.lap("camps spawn", t_spawn)
 	if _realm:
 		_settle.call_deferred()            # the rares and a second look at every slot once the Realm's ground is final
@@ -592,10 +600,54 @@ const PASS := 0.5
 const SHOWS := 4
 var _cursor := 0
 
+## Far camps are raised in play (Luke, 25 Nov, the load took too long: all ~340 pawns built under the cover were ~3.5 s). Only under
+## the loading cover, and not seal guards or strict slots (the minimap, the seals' counts and the Crossing read them at once): a slot
+## farther than LAZY_EAGER_R from where the wanderer starts waits as data (slot.lazy, pawn null) until the wanderer is within
+## LAZY_R of it (past the bodies' draw range, so nothing rises in view), nearest first, one a frame. --no-lazy-camps: none.
+const LAZY_EAGER_R := 220.0
+const LAZY_R := 150.0
+var _lazy: Array[Dictionary] = []
+
+
+func _lazy_centre() -> Vector3:
+	if "--no-lazy-camps" in OS.get_cmdline_user_args() or get_tree().get_first_node_in_group(&"loading_screen") == null:
+		return Vector3.INF
+	var p := _player()
+	return p.global_position if p != null else RealmLayout.SPAWN
+
+
+func _is_lazy(slot: Dictionary, centre: Vector3) -> bool:
+	if centre == Vector3.INF or bool(slot.get("strict", false)) or String(slot.get("seal", "")) != "":
+		return false
+	return (slot.at as Vector3).distance_to(centre) > LAZY_EAGER_R
+
+
+func _lazy_step() -> void:
+	if _lazy.is_empty() or get_tree().get_first_node_in_group(&"loading_screen") != null:
+		return
+	var player := _player()
+	if player == null:
+		return
+	var pp := player.global_position
+	var best := -1
+	var bd := LAZY_R * LAZY_R
+	for i in _lazy.size():
+		var d2 := pp.distance_squared_to(_lazy[i].at)
+		if d2 < bd:
+			bd = d2
+			best = i
+	if best < 0:
+		return
+	var slot: Dictionary = _lazy[best]
+	_lazy.remove_at(best)
+	if bool(slot.get("lazy", false)):               # (a rest's refill may have raised it already)
+		_spawn(slot)
+
 
 func _process(delta: float) -> void:
 	if not _refill_q.is_empty():
 		_refill_step()
+	_lazy_step()
 	var n := _slots.size()
 	if n == 0:
 		return
@@ -612,6 +664,9 @@ func _process(delta: float) -> void:
 		var slot: Dictionary = _slots[_cursor]
 		var pawn: Variant = slot.pawn
 		if not is_instance_valid(pawn):
+			if slot.get("lazy", false):
+				_cursor += 1                          # not raised yet: nothing died, nothing to respawn
+				continue
 			# freed (killed and dissolved): `pawn is Enemy` on a freed object is a script error
 			if not slot.get("sealed_dead", false) and not slot.pending:
 				_schedule(slot, _respawn_delay(slot))
@@ -717,6 +772,7 @@ func _prebuild(slot: Dictionary) -> void:
 
 
 func _spawn(slot: Dictionary) -> void:
+	slot.erase("lazy")
 	var ahead: Variant = slot.get("ready")
 	slot.erase("ready")
 	var pawn: Node = ahead as Node if is_instance_valid(ahead) else _make_pawn(slot)
