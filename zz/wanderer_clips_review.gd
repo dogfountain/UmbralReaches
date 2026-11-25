@@ -44,6 +44,13 @@ var _hitch_ms := 0                ## --hitch=ms: a stalled frame of that length 
 var _hitch_t := 0.0
 var _cam_dist := 3.0              ## --cam-dist=: the side / front / back lens' distance (m)
 var _look_y := 0.95               ## --look-y=: the height it looks at (0.5: the legs and the hem)
+var _stretch := 0                 ## --stretch=n: every n-th drawn frame, the cloth meshes skinned on the CPU and each edge's length
+                                  ## against its rest ("WCR STRETCH" per segment: worst and 99th-percentile stretch and squeeze by region)
+var _st_mesh: Array = []          ## [name, rest vertices, bones (4/vertex, skeleton indices), weights, bind poses per skin bind, edges]
+var _st_seg := {}                 ## region -> [max stretch, max squeeze, samples of stretch]
+var _st_k := 0
+var _st_worst := [1.0, ""]
+var _st_pairs := {}                  ## edges stretched past 10%, counted by their two vertices' main bones           ## the worst edge of the segment: ratio, and where
 var _cam_yaw := NAN               ## the lens' heading, eased (a lens turned with every tick of his facing would swing)
 var _snap := {}                   ## bone name -> world position as last drawn (skeleton_updated)
 var _rest := {}
@@ -109,6 +116,10 @@ func _ready() -> void:
 			_cam_dist = float(a.substr(11))
 		elif a.begins_with("--look-y="):
 			_look_y = float(a.substr(9))
+		elif a.begins_with("--stretch="):
+			_stretch = int(a.substr(10))
+		elif a == "--no-cover":
+			pass                                       # (handled after the rig is built)
 		elif a == "--night":
 			_night = true
 		elif a.begins_with("--trace="):                     # every drawn frame of one segment: each foot's ball and hold
@@ -119,6 +130,7 @@ func _ready() -> void:
 		return
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	_stage()
+	WClips.unweight_legs = not OS.get_cmdline_user_args().has("--leg-weights")
 	rig = CharacterRig.new()
 	rig.hero = true
 	add_child(rig)
@@ -137,6 +149,12 @@ func _ready() -> void:
 		if _bi[b] < 0 and b != "Prop_Orb" and b != "Prop_Staff":
 			_fail("the model has no bone " + b)
 			return
+	if OS.get_cmdline_user_args().has("--no-cover"):      # the robe without RobeCover (the before of the leg-cover fix)
+		var rc := skel.get_node_or_null(^"RobeCover")
+		if rc != null:
+			rc.queue_free()
+	if _stretch > 0:
+		_stretch_setup()
 	_build_segments()
 	skel.skeleton_updated.connect(_on_skel)                # the pose as drawn: after the modifiers (foot IK, locks)
 	_begin_pass()
@@ -548,6 +566,174 @@ func _pose_line(sx: Transform3D) -> void:
 		-((P.call("Cloth_hood_0_2") as Vector3) - (P.call("Head") as Vector3)).z * 100.0])
 
 
+## The cloth meshes (coat, mantle, hood, tail, tunic: LOD0) with their skin, read once.
+func _stretch_setup() -> void:
+	for mi: MeshInstance3D in rig.wclips.model.find_children("*", "MeshInstance3D", true, false):
+		var nm := String(mi.name)
+		if nm.contains("LOD") or not (nm.contains("Coat") or nm.contains("Mantle") or nm.contains("Hood") or nm.contains("Tail") or nm.contains("Tunic")):
+			continue
+		var sk := mi.skin
+		if sk == null or mi.mesh == null:
+			continue
+		var arr := mi.mesh.surface_get_arrays(0)
+		var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+		var bo: PackedInt32Array = arr[Mesh.ARRAY_BONES]
+		var we: PackedFloat32Array = arr[Mesh.ARRAY_WEIGHTS]
+		var ix: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
+		var per := bo.size() / maxi(v.size(), 1)
+		var bmap := PackedInt32Array()
+		var bind: Array[Transform3D] = []
+		for b in sk.get_bind_count():
+			var bn := sk.get_bind_name(b)
+			bmap.append(skel.find_bone(bn) if bn != &"" else sk.get_bind_bone(b))
+			bind.append(sk.get_bind_pose(b))
+		var seen := {}
+		var edges := PackedInt32Array()
+		var rest := PackedFloat32Array()
+		var reg := PackedByteArray()
+		for t in range(0, ix.size(), 3):
+			for e in 3:
+				var a := ix[t + e]
+				var c := ix[t + (e + 1) % 3]
+				var key := mini(a, c) * 1000000 + maxi(a, c)
+				if seen.has(key):
+					continue
+				seen[key] = true
+				var l := v[a].distance_to(v[c])
+				if l < 0.01:                     # (a few-mm edge between two near-coincident vertices says nothing of the cloth)
+					continue
+				edges.append(a)
+				edges.append(c)
+				rest.append(l)
+				var y := (v[a].y + v[c].y) * 0.5
+				reg.append(0 if y > 1.3 else (1 if y > 0.85 else (2 if y > 0.55 else (3 if y > 0.3 else 4))))
+		_st_mesh.append([nm, v, bo, we, per, bmap, bind, edges, rest, reg, mi, rest.duplicate()])
+		print("WCR STRETCH mesh %s: %d vertices, %d edges, %d weights a vertex" % [nm, v.size(), rest.size(), per])
+	# the check of the CPU skinning itself: at the skeleton's rest every edge must come out at its rest length
+	var g0: Array[Transform3D] = []
+	for i in skel.get_bone_count():
+		g0.append(skel.get_bone_global_rest(i))
+	_stretch_sample(g0)
+	for key: String in _st_seg:
+		print("WCR STRETCH rest check %s: %.4f .. %.4f" % [key, _st_seg[key][1], _st_seg[key][0]])
+	_st_seg.clear()
+
+
+const ST_REG := ["shoulders", "hips", "thighs", "knees", "hem"]
+
+
+func _stretch_sample(g: Array[Transform3D] = []) -> void:
+	if g.is_empty():
+		g.resize(skel.get_bone_count())
+		for i in skel.get_bone_count():
+			g[i] = skel.get_bone_global_pose(i)
+	for m: Array in _st_mesh:
+		var v: PackedVector3Array = m[1]
+		var bo: PackedInt32Array = m[2]
+		var we: PackedFloat32Array = m[3]
+		var per: int = m[4]
+		var bmap: PackedInt32Array = m[5]
+		var bind: Array[Transform3D] = m[6]
+		var mi: MeshInstance3D = m[10]
+		var mt: Array[Transform3D] = []
+		for b in bind.size():
+			mt.append(g[bmap[b]] * bind[b] if bmap[b] >= 0 else Transform3D.IDENTITY)
+		var out := PackedVector3Array()
+		out.resize(v.size())
+		for i in v.size():
+			var p := Vector3.ZERO
+			var ws := 0.0
+			for k in per:
+				var w := we[i * per + k]
+				if w > 0.0:
+					p += (mt[bo[i * per + k]] * v[i]) * w
+					ws += w
+			out[i] = p / ws if ws > 0.0001 else v[i]
+		var edges: PackedInt32Array = m[7]
+		var rest: PackedFloat32Array = m[8]
+		var reg: PackedByteArray = m[9]
+		# the reference is the cloth as he stands (the last frame of "settle", the idle): the bind pose is an A-pose, and the
+		# arms down already fold the armpits and the collar against it; what a move does is measured against standing
+		if _si >= 0 and _si < _segs.size() and _segs[_si][0] == "settle":
+			var ref: PackedFloat32Array = m[11]
+			for e in rest.size():
+				ref[e] = out[edges[e * 2]].distance_to(out[edges[e * 2 + 1]])
+			m[11] = ref
+			continue
+		rest = m[11]
+		for e in rest.size():
+			var r := out[edges[e * 2]].distance_to(out[edges[e * 2 + 1]]) / maxf(rest[e], 0.001)
+			var key: String = ST_REG[reg[e]]
+			if not _st_seg.has(key):
+				var h: Array = []
+				h.resize(600)
+				h.fill(0)
+				_st_seg[key] = [1.0, 1.0, h]           # max, min, a histogram of the ratio (0.5 .. 3.5 by 0.005)
+			var rec: Array = _st_seg[key]
+			if r > _st_worst[0]:
+				var a := edges[e * 2]
+				var c := edges[e * 2 + 1]
+				var bn := func(i: int) -> String:
+					var t := ""
+					for k in per:
+						if we[i * per + k] > 0.01:
+							t += "%s:%.2f " % [skel.get_bone_name(bmap[bo[i * per + k]]), we[i * per + k]]
+					return t
+				_st_worst = [r, "%s rest %s-%s (%.3f m) | %s| %s" % [m[0], v[a], v[c], rest[e], bn.call(a), bn.call(c)]]
+			rec[0] = maxf(rec[0], r)
+			rec[1] = minf(rec[1], r)
+			var hist: Array = rec[2]
+			hist[clampi(int((r - 0.5) / 0.005), 0, 599)] += 1
+			if r > 1.1:
+				var pa := ""
+				for vi in [edges[e * 2], edges[e * 2 + 1]]:
+					var bk := 0
+					for k in per:
+						if we[vi * per + k] > we[vi * per + bk]:
+							bk = k
+					pa += skel.get_bone_name(bmap[bo[vi * per + bk]]) + "/"
+				_st_pairs[pa] = int(_st_pairs.get(pa, 0)) + 1
+
+
+func _stretch_report() -> void:
+	var line := "WCR STRETCH %3d Hz %-13s" % [_rates[_pass], _segs[_si][0]]
+	for key: String in ST_REG:
+		if not _st_seg.has(key):
+			continue
+		var rec: Array = _st_seg[key]
+		var hist: Array = rec[2]
+		var n := 0
+		for c in hist:
+			n += int(c)
+		var p999 := 1.0
+		var p001 := 1.0
+		var over := 0
+		var acc := 0
+		for i in hist.size():
+			var c: int = hist[i]
+			var r := 0.5 + (float(i) + 0.5) * 0.005
+			if acc < n * 0.001 and acc + c >= n * 0.001:
+				p001 = r
+			if acc < n * 0.999 and acc + c >= n * 0.999:
+				p999 = r
+			if r > 1.05:
+				over += c
+			acc += c
+		line += " | %s max %+.0f%% p99.9 %+.1f%% >5%% %.2f%% squeeze p0.1 %+.1f%% min %+.0f%%" % [key, (rec[0] - 1.0) * 100.0, (p999 - 1.0) * 100.0,
+			100.0 * over / maxf(n, 1), (p001 - 1.0) * 100.0, (rec[1] - 1.0) * 100.0]
+	print(line)
+	print("WCR STRETCH worst %+.0f%% %s" % [(_st_worst[0] - 1.0) * 100.0, _st_worst[1]])
+	_st_worst = [1.0, ""]
+	var ks := _st_pairs.keys()
+	ks.sort_custom(func(a, b) -> bool: return int(_st_pairs[a]) > int(_st_pairs[b]))
+	var top := ""
+	for i in mini(6, ks.size()):
+		top += "%s %d  " % [ks[i], _st_pairs[ks[i]]]
+	print("WCR STRETCH pairs >10%%: %s" % top)
+	_st_pairs.clear()
+	_st_seg.clear()
+
+
 ## Any point of the body that moves more in one frame than its last speed carries it (by 5 cm) is a jump: named.
 func _jumps(sx: Transform3D, dt: float) -> void:
 	for k: String in ["hips", "head", "handR"]:
@@ -603,6 +789,8 @@ func _diag() -> void:
 func _close_segment() -> void:
 	if OS.get_cmdline_user_args().has("--diag"):
 		_diag()
+	if _stretch > 0:
+		_stretch_report()
 	var nm: String = _segs[_si][0]
 	var a: Dictionary = _m["acc"]
 	var line := "WCR %3d Hz %-12s slip %.3f m/s (%s) | acc hips %.1f head %.1f handL %.1f handR %.1f orb %.1f | ang %.0f rad/s2 (%s)" % [
@@ -619,6 +807,10 @@ func _on_skel() -> void:
 	var sx := skel.get_global_transform_interpolated()
 	if not _pose.is_empty() and _si >= 0 and _si < _segs.size() and _pose.has(_segs[_si][0]):
 		_pose_line(sx)
+	if _stretch > 0 and _si >= 0 and _si < _segs.size():
+		_st_k += 1
+		if _st_k % _stretch == 0:
+			_stretch_sample()
 	for side: String in ["Left", "Right"]:
 		for b: String in ["Toes", "Foot"]:
 			_snap[side + b] = sx * skel.get_bone_global_pose(_bi[side + b]).origin

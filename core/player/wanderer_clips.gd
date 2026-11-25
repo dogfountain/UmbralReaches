@@ -23,6 +23,7 @@ const AaaClips := preload("res://core/enemy/aaa_clips.gd")
 const Smooth := preload("res://core/enemy/pose_smooth.gd")
 const Idles := preload("res://core/player/wanderer_idles.gd")
 const WMotion := preload("res://core/player/wanderer_motion.gd")
+const RobeCover := preload("res://core/anim/robe_cover.gd")
 const WxState := preload("res://core/weather/wx_state.gd")
 
 const MODEL_YAW := PI                 ## the glb faces +Z out of Blender; the rig faces -Z
@@ -174,6 +175,7 @@ var _ov_in := PackedFloat32Array([0.0, 0.0, 0.0, 0.0, 0.0])
 ## The weather on him, read from WxState each tick (never written); a review scene may stand in for it with
 ## {dir: Vector2, strength, gale, turbulence, w: {kind: weight}} (empty: WxState).
 var wx_force := {}
+static var unweight_legs := true            ## (a review may keep the glb's own robe weights to compare: --leg-weights)
 var life := true                            ## the life layers on (a review may switch them off to compare)
 var motion := WMotion.new()                 ## the life layers over the clips (gait, breath, weight, inertia, staff, weather)
 var _b_hand_r := -1
@@ -206,6 +208,8 @@ func setup(r: Variant) -> bool:
 		return false
 	model.name = "AaaModel"
 	model.rotation.y = MODEL_YAW
+	if unweight_legs:                                      # the robe hangs from its chains, not from the legs (robe_cover.gd)
+		RobeCover.unweight_legs(model, PackedStringArray(["G_Coat"]))
 	rig.add_child(model)
 	if ResourceLoader.exists(LOOK):                        # the model's glow drivers and LODs (the model branch's wanderer_look.gd)
 		look = (load(LOOK) as GDScript).new()

@@ -338,12 +338,14 @@ func tick(lv: Vector3, acc: Vector3, yaw_rate: float, phase: float, moving: floa
 	_gclock = fposmod(_gclock + dt * 2.4 * (0.6 + 2.0 * wst) * (1.0 + 0.5 * shear), 100000.0)
 	var wd3 := Vector3(wdir.x, 0.0, wdir.y)
 	var crest := 0.5 + 0.5 * sin((world.origin.x * wdir.x + world.origin.z * wdir.y - _gclock) * 0.07)
-	var gk := (0.5 + 0.5 * crest + 0.5 * shear) * (1.0 + 0.8 * gale * gale)
-	var fl := wst * wst * (0.35 + turb) * (1.0 + 2.0 * gale) * 2.2
+	var gk := (0.6 + 0.4 * crest + 0.4 * shear) * (1.0 + 0.5 * gale * gale)
+	var fl := wst * wst * (0.25 + turb) * (1.0 + gale) * 0.6
 	var side := Vector3(-wd3.z, 0.0, wd3.x)
-	var flutter := side * (sin(_t * 9.1) * 0.6 + sin(_t * 14.3 + 1.7) * 0.4) + Vector3.UP * (sin(_t * 11.7 + 0.4) * 0.5 + sin(_t * 22.9) * 0.25) \
+	var flutter := side * (sin(_t * 9.1) * 0.6 + sin(_t * 14.3 + 1.7) * 0.4) + Vector3.UP * (sin(_t * 11.7 + 0.4) * 0.2 + sin(_t * 22.9) * 0.1) \
 		+ wd3 * sin(_t * 7.3 + 2.1) * 0.5
-	cloth_wind = wd3 * (wst * 1.7 * gk) * (1.0 - 0.5 * soak) + flutter * fl * (1.0 - 0.8 * soak)
+	cloth_wind = wd3 * (wst * 1.25 * gk) * (1.0 - 0.5 * soak) + flutter * fl * (1.0 - 0.8 * soak)
+	if cloth_wind.length() > 2.0:                 # the hem streams at most ~40 degrees (the chains' gravity is 2.2): a gale
+		cloth_wind = cloth_wind.normalized() * 2.0  # in the weather reel lifted the robe to his waist
 	var push := smoothstep(0.3, 1.0, wst) * (0.55 + 0.45 * gale)
 	var wl := world.basis.orthonormalized().inverse() * Vector3(wdir.x, 0.0, wdir.y)
 	_gust = 0.6 * sin(_t * 1.7) * sin(_t * 0.63 + 1.1) + 0.4 * sin(_t * 4.3 + 0.7) * turb
