@@ -241,6 +241,8 @@ static func _out_bus() -> StringName:
 
 ## Jump to a front (tests, debug). instant = no easing.
 func force(id: String, instant := false) -> void:
+	if id == "clear" and director != null:
+		director.clear_events()           # a clear night has no intense weather in it either (an aurora's lifted ambient would otherwise stay)
 	front = id
 	_front_t = 150.0
 	if instant:
