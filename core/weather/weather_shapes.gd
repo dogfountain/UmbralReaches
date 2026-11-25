@@ -101,7 +101,7 @@ func _build_funnel() -> void:
 		m.set_shader_parameter("spin", 1.1 + 0.6 * float(i) if not skirt else 0.6)
 		m.set_shader_parameter("skirt", 1.0 if skirt else 0.0)
 		m.set_shader_parameter("seed", float(i) * 1.7)
-		m.set_shader_parameter("col_b", Vector3(0.46, 0.47, 0.45).lerp(Vector3(0.32, 0.34, 0.37), float(i) / maxf(float(n), 1.0)) if not skirt else Vector3(0.5, 0.42, 0.32))
+		m.set_shader_parameter("col_b", Vector3(0.3, 0.31, 0.3).lerp(Vector3(0.2, 0.22, 0.25), float(i) / maxf(float(n), 1.0)) if not skirt else Vector3(0.5, 0.42, 0.32))
 		m.render_priority = i
 		var mi := MeshInstance3D.new()
 		mi.name = "FunnelSkirt" if skirt else "Funnel%d" % i

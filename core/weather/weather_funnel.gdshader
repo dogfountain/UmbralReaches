@@ -60,7 +60,7 @@ void fragment() {
 	float n = vnoise(vec2(swirl * 0.5, h * 6.0 - clock * 0.5)) * 0.55 + vnoise(vec2(swirl * 1.4, h * 19.0 - clock * 1.6)) * 0.3
 		+ vnoise(vec2(swirl * 3.7, h * 41.0 - clock * 2.6)) * 0.15;
 	float bands = smoothstep(0.25, 0.7, n);
-	vec3 col = mix(col_a, col_b, n * (0.4 + 0.6 * h)) * (0.9 + amb * 1.0);
+	vec3 col = mix(col_a, col_b, n * (0.4 + 0.6 * h)) * (0.6 + amb * 0.6);
 	col += vec3(0.5, 0.56, 0.72) * flash * (0.15 + 0.35 * n) * (0.5 + face * 0.5);
 	// lightning inside the funnel: cells of it flicker on their own (a storm cell has a heart of light), pale green-white, strongest in the wall cloud
 	float heart = pow(vnoise(vec2(clock * 1.7 + seed * 3.0, h * 4.0 + UV.x * 3.0)), 4.0) * (0.35 + 0.65 * h);

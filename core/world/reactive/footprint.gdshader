@@ -68,7 +68,7 @@ float sole(vec2 p, float shape) {
 		float ball = ell(q, vec2(0.0, 0.42), vec2(0.6, 0.55));
 		float toe = ell(q, vec2(-0.04 * side, 0.82), vec2(0.34, 0.2));
 		float heel = ell(q, vec2(0.0, -0.64), vec2(0.4, 0.3));
-		float arch = ell(q, vec2(0.08 * side, -0.12), vec2(0.4, 0.42));      // the arch: narrower than the ball, on the outer edge
+		float arch = ell(q, vec2(0.08 * side, -0.12), vec2(0.33, 0.38));      // the arch: narrower than the ball, on the outer edge
 		m = max(max(max(ball, toe), heel), arch);
 	}
 	return clamp(m, 0.0, 1.0);
@@ -198,6 +198,8 @@ void fragment() {
 		vec3 nw = v_up - v_ax * fx * depth * 0.5 + v_az * fy * depth * 0.5;
 		NORMAL = normalize((VIEW_MATRIX * vec4(normalize(nw), 0.0)).xyz);
 	}
+	// tread: lugs across the sole, close up only
+	m *= mix(1.0, 0.72 + 0.28 * step(0.45, fract((p.y * PSCALE + 0.3) * 6.0)), (1.0 - smoothstep(4.0, 9.0, v_cam_d)) * step(shape, 1.5));
 	float core_m = smoothstep(0.35, 0.85, m);
 	col *= 1.0 - ao * smoothstep(0.1, 0.5, m) * (1.0 - smoothstep(0.5, 0.9, m));
 	// the heaped ring outside the press (in the quad's margin, where the sole's mask is zero)

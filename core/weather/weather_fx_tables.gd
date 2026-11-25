@@ -9,7 +9,7 @@ const PROFILES := {
 	"rain": {"pool": "streak", "col": Color(0.72, 0.8, 0.92, 0.55), "size": Vector2(0.85, 1.15), "vel": Vector2(9.0, 11.0), "dir": Vector3(0, -1, 0), "grav": Vector3(0, -4, 0), "turb": 0.0, "windk": 0.35, "life": 1.7, "yoff": 9.0, "fwd": 5.0, "box": Vector3(13, 0.5, 13), "spread": 2.0,
 		"len": 0.45, "width": 0.0013, "shape": 0.0, "self": 1.2},
 	"downpour": {"pool": "streak", "col": Color(0.78, 0.86, 0.98, 0.85), "size": Vector2(0.9, 1.25), "vel": Vector2(11.0, 13.0), "dir": Vector3(0, -1, 0), "grav": Vector3(0, -6, 0), "turb": 0.0, "windk": 0.45, "life": 1.45, "yoff": 10.0, "fwd": 5.0, "box": Vector3(14, 0.5, 14), "spread": 2.0,
-		"len": 0.62, "width": 0.0018, "shape": 0.0, "self": 2.2},
+		"len": 0.62, "width": 0.0026, "shape": 0.0, "self": 2.2},
 	"sleet": {"pool": "streak", "col": Color(0.86, 0.93, 1.0, 0.7), "size": Vector2(0.8, 1.2), "vel": Vector2(7.0, 9.0), "dir": Vector3(0, -1, 0), "grav": Vector3(0, -3, 0), "turb": 0.5, "windk": 0.6, "life": 1.9, "yoff": 9.0, "fwd": 5.0, "box": Vector3(13, 0.5, 13), "spread": 4.0,
 		"len": 0.26, "width": 0.0028, "shape": 0.0, "self": 1.8},
 	"snow": {"pool": "flake", "col": Color(0.95, 0.97, 1.0, 0.92), "size": Vector2(0.6, 1.4), "vel": Vector2(1.0, 2.2), "dir": Vector3(0, -1, 0), "grav": Vector3(0, -0.3, 0), "turb": 1.4, "windk": 1.1, "life": 5.0, "yoff": 5.0, "fwd": 3.0, "box": Vector3(12, 5, 12), "spread": 20.0,
@@ -44,7 +44,7 @@ const POOLS := ["streak", "flake", "glow", "chunk"]
 ## scol (the far curtains' colour, a = opacity), glow (mode 2's heat), clump.
 const AIR := {
 	"rain": {"mode": 0, "pcol": Color(0.7, 0.74, 0.8, 0.5), "fall": 9.0, "slen": 0.4, "rad": 0.0035, "cw0": 0.011, "ch": 1.0, "windk": 0.35, "scol": Color(0.42, 0.48, 0.6, 0.34)},
-	"downpour": {"mode": 0, "pcol": Color(0.78, 0.84, 0.92, 0.9), "fall": 11.0, "slen": 0.6, "rad": 0.0035, "cw0": 0.01, "ch": 1.0, "windk": 0.45, "scol": Color(0.5, 0.57, 0.7, 0.62)},
+	"downpour": {"mode": 0, "pcol": Color(0.78, 0.84, 0.92, 0.9), "fall": 11.0, "slen": 0.6, "rad": 0.005, "cw0": 0.01, "ch": 1.0, "windk": 0.45, "scol": Color(0.5, 0.57, 0.7, 0.62)},
 	"sleet": {"mode": 1, "pcol": Color(0.86, 0.93, 1.0, 0.7), "fall": 7.0, "slen": 0.12, "rad": 0.004, "cw0": 0.011, "ch": 0.5, "windk": 0.6, "scol": Color(0.6, 0.68, 0.8, 0.38)},
 	"hail": {"mode": 1, "pcol": Color(0.92, 0.96, 1.0, 0.6), "fall": 17.0, "slen": 0.08, "rad": 0.005, "cw0": 0.02, "ch": 1.0, "windk": 0.35, "scol": Color(0.6, 0.7, 0.72, 0.4)},
 	"snow": {"mode": 1, "pcol": Color(0.93, 0.96, 1.0, 0.9), "fall": 1.4, "slen": 0.02, "rad": 0.006, "cw0": 0.016, "ch": 0.25, "wob": 0.03, "windk": 1.0, "scol": Color(0.72, 0.78, 0.88, 0.5)},
@@ -54,7 +54,7 @@ const AIR := {
 	"ember": {"mode": 2, "pcol": Color(1.0, 0.42, 0.12, 1.0), "glow": 4.0, "fall": -1.6, "slen": 0.07, "rad": 0.0015, "cw0": 0.045, "ch": 0.5, "wob": 0.04, "windk": 0.4, "scol": Color(0.9, 0.3, 0.08, 0.06)},
 	"cinder": {"mode": 2, "pcol": Color(1.0, 0.45, 0.14, 1.0), "glow": 4.5, "fall": 13.0, "slen": 0.3, "rad": 0.0022, "cw0": 0.035, "ch": 1.0, "windk": 0.35, "scol": Color(0.8, 0.3, 0.1, 0.12)},
 	"locust": {"mode": 3, "pcol": Color(0.55, 0.46, 0.26, 1.0), "fall": 0.4, "slen": 0.0, "blur": 0.2, "rad": 0.03, "cw0": 0.011, "ch": 0.5, "wob": 0.12, "windk": 0.2, "clump": 0.8, "scol": Color(0.03, 0.028, 0.016, 0.85)},
-	"leaves": {"mode": 1, "pcol": Color(0.7, 0.5, 0.24, 1.0), "fall": 1.2, "slen": 0.0, "blur": 0.25, "rad": 0.05, "cw0": 0.032, "ch": 0.5, "wob": 0.12, "windk": 1.0, "scol": Color(0.36, 0.3, 0.22, 0.4)},
+	"leaves": {"mode": 1, "pcol": Color(0.34, 0.27, 0.15, 1.0), "fall": 1.2, "slen": 0.0, "blur": 0.25, "rad": 0.024, "cw0": 0.04, "ch": 0.5, "wob": 0.12, "windk": 1.0, "scol": Color(0.36, 0.3, 0.22, 0.4)},
 	"void_ash": {"mode": 1, "pcol": Color(0.08, 0.04, 0.1, 0.85), "fall": -0.7, "slen": 0.02, "rad": 0.0045, "cw0": 0.02, "ch": 0.25, "wob": 0.05, "windk": 0.2, "scol": Color(0.12, 0.05, 0.18, 0.35)},
 }
 ## kind -> [air profile, density, sheets]
