@@ -140,7 +140,7 @@ static func build(root: Node) -> void:
 	host.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF       # static: no interpolation (flora_emit.gd _batch)
 	root.add_child(host)
 	host.add_child((load("res://core/world/realm/flora_fight.gd") as GDScript).new())
-	var stats := Emit.emit(host, _final_items, _final_stones, _canopy, Callable(ground_y), Callable(_prop_mesh))
+	var stats := Emit.emit(host, _final_items, _final_stones, _canopy, Callable(ground_y), Callable(Emit.rock_mesh))
 	_lap("emit")
 	build_ms = Time.get_ticks_msec() - t0
 	gen_ms = (int(Realm.prof.get("gen: trees", 0)) + int(Realm.prof.get("gen: rockkit", 0)) - g0) / 1000
@@ -1765,21 +1765,6 @@ static func _place_prop(rng: RandomNumberGenerator, out: Dictionary, kind: Strin
 			continue
 		_push(out, key, CHUNK, 0, xf, _tint(rng, 0.1))
 		placed[kind] = int(placed.get(kind, 0)) + 1
-
-
-static func _prop_mesh(key: String) -> Mesh:
-	var parts := key.split("|")
-	var kind := parts[0]
-	var v := int(parts[2])
-	if kind.begins_with("stone"):
-		return RockKit.boulder(v, STONE_SIZES[int(kind.substr(5))], parts[1])
-	var pr: Array = PROPS[kind]
-	match String(pr[0]):
-		"slab":
-			return RockKit.slab(v, pr[1], parts[1], 0.3 if kind == "headstone" else 0.0, kind == "headstone")
-		"cairn":
-			return RockKit.cairn(v, pr[1], parts[1])
-	return RockKit.boulder(v + 5, pr[1], parts[1])
 
 
 # --- world detail (Settings.detail via Atmosphere) ---------------------------------------------------
