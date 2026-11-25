@@ -33,7 +33,8 @@ while [ -z "$slot" ]; do
 		waited=$((waited + 5)); sleep 5
 	fi
 done
-trap 'rm -rf $slot' EXIT
+guard_t0=$(date +%s)
+trap 'rm -rf $slot; "${0:A:h:h}/reap_shader_helpers.sh" $(( $(date +%s) - guard_t0 + 5 ))' EXIT      # also closes shader helpers born during runs that have ended
 # A capture's world load comes first: a Blender run (not a Godot one) does not start while a capture window opened in the last
 # GUARD_LOAD_S seconds (its load peaks ~6.2 GB; a bake beside it held pressure at warn and the guard killed the load, 25 Nov).
 GUARD_LOAD_S=${GUARD_LOAD_S:-300}
