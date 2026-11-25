@@ -69,6 +69,17 @@ vec2 cv_noise_grad(vec2 p) {
 	return du * vec2(b - a + k * u.y, c - a + k * u.x);
 }
 
+// Round dots scattered on a grid of `cells` a metre: a share `fill` of the cells holds one, of radius `r` (of a cell). Never a square:
+// a hashed cell stepped straight drew a checkerboard of square flecks.
+float cv_dots(vec2 p, float cells, float fill, float r) {
+	vec2 q = p * cells;
+	vec2 c = floor(q);
+	vec2 o = vec2(0.25 + 0.5 * cv_hash(c + 1.7), 0.25 + 0.5 * cv_hash(c + 5.3));
+	float d = length(fract(q) - o);
+	float rr = r * (0.6 + 0.8 * cv_hash(c + 9.1));
+	return step(1.0 - fill, cv_hash(c)) * (1.0 - smoothstep(rr * 0.7, rr, d));
+}
+
 bool cover_any() {
 	return cover_on.x + cover_on.y + cover_on.z + cover_on.w > 0.5;
 }
@@ -297,7 +308,7 @@ void cover_surface(Cover c, vec3 wp, vec3 gn, float cue, float porous, float poo
 		float ak = smoothstep(0.05, 0.6, ash * (0.35 + 0.65 * up) + (n1 - 0.5) * 0.3);
 		vec3 ash_c = mix(vec3(0.2, 0.185, 0.17), vec3(0.075, 0.07, 0.068), clamp(cue * 0.9 + n2 * 0.35 + (1.0 - up) * 0.2, 0.0, 1.0));
 		ash_c *= 0.75 + 0.4 * nb;
-		float cfleck = step(0.8, cv_hash(floor(pq * 11.0))) * near_k;
+		float cfleck = cv_dots(pq, 7.0, 0.22, 0.16) * (1.0 - smoothstep(6.0, 18.0, cam_d));
 		ash_c = mix(ash_c, vec3(0.02, 0.018, 0.017), cfleck * 0.8);
 		alb = mix(alb, ash_c, ak * 0.92);
 		rough = mix(rough, 0.97, ak);
@@ -395,7 +406,7 @@ void cover_surface(Cover c, vec3 wp, vec3 gn, float cue, float porous, float poo
 		float ik = smoothstep(0.03, 0.5, ice);
 		rough = mix(rough, 0.12, ik * 0.75);
 		float rime = smoothstep(0.45, 0.9, ice * (0.4 + 0.6 * up) + (n2 - 0.5) * 0.5) * (1.0 - smoothstep(0.4, 0.8, wet) * 0.6);
-		float rime_f = step(0.55, cv_hash(floor(pq * 22.0)) + ice * 0.25) * near_k;      // the crystals, close up
+		float rime_f = cv_dots(pq, 18.0, 0.35 + ice * 0.3, 0.3) * near_k;               // the crystals, close up
 		vec3 rime_c = mix(vec3(0.5, 0.57, 0.66), vec3(0.1, 0.09, 0.13), smoothstep(0.2, 0.7, drain));
 		alb = mix(alb, alb * vec3(0.72, 0.8, 0.95), ik * 0.6);                        // the glaze: darker, cold, glossy
 		alb = mix(alb, rime_c, rime * mix(0.3, 0.55, rime_f));
@@ -476,7 +487,7 @@ void cover_surface(Cover c, vec3 wp, vec3 gn, float cue, float porous, float poo
 		// rime ferns (aurora, ghosts): curling lines; spores and star dust: points
 		vec2 q = xz * 1.1 + vec2(cv_noise(pq * 0.4), cv_noise(pq * 0.4 + 7.0)) * (1.5 + ghost_k * 2.0);
 		float fern = 1.0 - smoothstep(0.0, 0.05, abs(cv_noise(q) - 0.5));
-		float dots = step(0.93 - gw * 0.06, cv_hash(floor(pq * 9.0))) * near_k;
+		float dots = cv_dots(pq, 9.0, 0.07 + gw * 0.08, 0.2) * near_k;
 		float pat = mix(fern * (0.45 + 0.55 * up), dots, spore_k * 0.8);
 		float reach = smoothstep(0.05, 0.6, gw + (nb - 0.5) * 0.4);
 		alb = mix(alb, alb + gc * 0.08, reach * 0.6);
@@ -568,7 +579,7 @@ void cover_foliage(Cover c, vec3 wp, float up, inout vec3 alb, inout float alpha
 	float gw = c.c.b;
 	if (gw > 0.01) {
 		vec3 gc = cover_glow_col(c.d.r, xz);
-		float sp = step(0.9 - gw * 0.08, cv_hash(floor(wp.xz * 14.0 + wp.y * 9.0)));
+		float sp = cv_dots(wp.xz + vec2(wp.y * 0.7), 14.0, 0.1 + gw * 0.08, 0.25);
 		emis += gc * (sp * 0.6 + 0.04) * gw * (0.7 + 0.3 * sin(TIME * 1.7 + n1 * 12.0));
 	}
 }
@@ -672,7 +683,7 @@ void cover_water(Cover c, vec3 wp, float thick, inout vec3 alb, inout vec3 emis,
 	rough = mix(rough, 0.8, ash);
 	emis *= 1.0 - ash * 0.7;
 	alpha = mix(alpha, 1.0, ash * 0.8);
-	float lit = c.b.a * step(0.86, cv_hash(floor(xz * 3.0))) * (1.0 - ik);
+	float lit = c.b.a * cv_dots(xz, 3.0, 0.14, 0.22) * (1.0 - ik);
 	alb = mix(alb, vec3(0.3, 0.13, 0.04), lit);
 	alpha = mix(alpha, 1.0, lit);
 	// blood
@@ -682,7 +693,7 @@ void cover_water(Cover c, vec3 wp, float thick, inout vec3 alb, inout vec3 emis,
 	// spores and star rime afloat
 	float gw = c.c.b;
 	if (gw > 0.01) {
-		float sp = step(0.94, cv_hash(floor(xz * 6.0 + TIME * 0.05)));
+		float sp = cv_dots(xz + vec2(TIME * 0.05), 6.0, 0.06, 0.2);
 		emis += cover_glow_col(c.d.r, xz) * sp * gw * 0.5;
 	}
 	// a lightning flash in the water
