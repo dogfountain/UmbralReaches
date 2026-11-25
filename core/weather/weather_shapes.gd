@@ -101,7 +101,7 @@ func _build_funnel() -> void:
 		m.set_shader_parameter("spin", 1.1 + 0.6 * float(i) if not skirt else 0.6)
 		m.set_shader_parameter("skirt", 1.0 if skirt else 0.0)
 		m.set_shader_parameter("seed", float(i) * 1.7)
-		m.set_shader_parameter("col_b", Vector3(0.2, 0.19, 0.18).lerp(Vector3(0.13, 0.14, 0.16), float(i) / maxf(float(n), 1.0)) if not skirt else Vector3(0.42, 0.35, 0.26))
+		m.set_shader_parameter("col_b", Vector3(0.34, 0.33, 0.31).lerp(Vector3(0.24, 0.25, 0.27), float(i) / maxf(float(n), 1.0)) if not skirt else Vector3(0.42, 0.35, 0.26))
 		m.render_priority = i
 		var mi := MeshInstance3D.new()
 		mi.name = "FunnelSkirt" if skirt else "Funnel%d" % i
@@ -379,8 +379,8 @@ func _wisps_step(cam: Camera3D, delta: float) -> void:
 			var wl: Dictionary = _wisp_l[j]
 			wl.pos = o2.p
 			wl.color = Color(0.55, 0.95, 0.82)
-			wl.energy = 0.45 * float(o2.b)
-			wl.range = 4.0
+			wl.energy = 0.9 * float(o2.b)
+			wl.range = 6.0
 			WxState.set_local(WISP_KEYS[j], wl)
 		else:
 			WxState.set_local(WISP_KEYS[j], {})

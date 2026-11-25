@@ -7,8 +7,8 @@ render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabl
 // Inside 2.5 m of the eye it is gone (never a ball over the lens). Fogged like the land: far off a wisp is a faint point in the murk.
 
 uniform vec3 col : source_color = vec3(0.62, 0.95, 0.82);
-uniform float energy = 9.0;
-uniform float size = 0.22;
+uniform float energy = 14.0;
+uniform float size = 0.3;
 varying float v_b;
 varying float v_seed;
 

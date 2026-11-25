@@ -140,6 +140,11 @@ void fragment() {
 				continue;
 			}
 			float n = texture(noise, vec2(xs * 0.045, ys * 0.0021)).r * 0.6 + texture(noise, vec2(xs * 0.11 + 0.3, ys * 0.006)).r * 0.4;
+			if (mode == 3) {
+				// a swarm far off is a living cloud, not a curtain: blotches that boil and drift
+				n = texture(noise, vec2(xs * 0.012 + clock * 0.015, (p.y - travel) * 0.02 + clock * 0.01)).r * 0.7
+					+ texture(noise, vec2(xs * 0.04 - clock * 0.03, p.y * 0.06)).r * 0.3;
+			}
 			float streak = smoothstep(0.42, 0.85, n);
 			float band = smoothstep(0.32, 0.72, texture(noise, vec2((yaw + th) * 0.55 + clock * 0.012 + float(i) * 0.37, 0.21 + clock * 0.004)).r);
 			float hgt = 1.0 - smoothstep(30.0, 150.0, p.y - hground);
