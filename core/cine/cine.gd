@@ -572,7 +572,7 @@ func _do(c: Dictionary) -> void:
 
 func announce(actor: Node, kind: StringName, args: Dictionary) -> void:
 	actor_cue.emit(actor, kind, args)
-	get_tree().call_group(&"cine_listeners", &"cine_cue", actor, kind, args)
+	get_tree().call_group(Groups.CINE_LISTENERS, &"cine_cue", actor, kind, args)
 
 
 func add_task(t: Dictionary) -> void:

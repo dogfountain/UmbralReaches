@@ -593,3 +593,11 @@ static func _seam(x: PackedFloat32Array, fade: float, rate: int) -> PackedFloat3
 		var k := float(i) / nf
 		y[i] = x[i] * sin(k * PI * 0.5) + x[n + i] * cos(k * PI * 0.5)
 	return y
+
+
+## A scuff of dust from whichever of the two feet is planted (the lower), at a run (moved from character_rig.gd _footstep).
+static func scuff(foot_a: Node3D, foot_b: Node3D) -> void:
+	var fl := foot_a.global_position
+	var fr := foot_b.global_position
+	var at := fl if fl.y < fr.y else fr
+	Vfx.burst(at + Vector3.UP * 0.04, Color(0.17, 0.16, 0.18, 0.4), {"count": 6, "life": 0.45, "speed": Vector2(0.3, 0.9), "size": 0.13, "gravity": -0.3, "dir": Vector3.UP, "spread": 70.0, "additive": false, "radius": 0.08})

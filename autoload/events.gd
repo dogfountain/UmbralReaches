@@ -38,5 +38,4 @@ signal status_changed(target: Node, id: StringName, stacks: int, time_left: floa
 signal proc_triggered(id: StringName, reason: StringName)
 signal cast_started(id: StringName, total: float)
 signal cast_stopped(id: StringName, reason: StringName)    ## &"done" | &"moved" | &"interrupted" | &"cancel"
-signal spell_queued(id: StringName)
 signal target_changed(target: Node)                        ## null = cleared

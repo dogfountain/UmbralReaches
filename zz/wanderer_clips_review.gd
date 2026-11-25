@@ -68,7 +68,13 @@ var _cl_tot := {}                 ## the whole run: per garment the same
 var _wx := ""                     ## --wx=gale|rain|blizzard: that weather over every segment (the weather segments keep their own)
 var _proj_prev := NAN             ## where he stood on screen in the frame last drawn (the strips crop round it)
 var _frames_dir := ""       ## --frames-dir=: every strip frame also saved alone at full size (for a video)
-var _st_pairs := {}                ## edges stretched past 10%, counted by their two vertices' main bones           ## the worst edge of the segment: ratio, and where
+var _st_pairs := {}                  ## edges stretched past 10%, counted by their two vertices' main bones           ## the worst edge of the segment: ratio, and where
+var _vid_dir := ""               ## --vid=DIR: every drawn frame of the --vid-segs segments saved as DIR/<seg>/<n>.png (run with
+                                  ## Godot's --fixed-fps 30 so the frames are consecutive in game time: a 30 fps video)
+var _vid_segs := PackedStringArray()
+var _vid_n := 0
+var _vid_seg := ""
+var _vid_yaw := NAN               ## the side lens' heading eased by game time (the wall clock is not the game's under --fixed-fps)
 var _cam_yaw := NAN               ## the lens' heading, eased (a lens turned with every tick of his facing would swing)
 var _snap := {}                   ## bone name -> world position as last drawn (skeleton_updated)
 var _rest := {}
@@ -150,6 +156,12 @@ func _ready() -> void:
 			pass                                       # (handled after the rig is built)
 		elif a == "--night":
 			_night = true
+		elif a.begins_with("--vid="):
+			_vid_dir = a.substr(6)
+		elif a.begins_with("--vid-segs="):
+			_vid_segs = a.substr(11).split(",")
+			if _vid_segs.has("idle_10"):
+				_vid_idle.call_deferred()
 		elif a.begins_with("--trace="):                     # every drawn frame of one segment: each foot's ball and hold
 			_trace = a.substr(8)
 	get_tree().create_timer(600.0, true, false, true).timeout.connect(_fail.bind("watchdog: the review ran past 600 s"))
@@ -519,6 +531,7 @@ func _process(_delta: float) -> void:
 		cam.global_position = cp + Basis(Vector3.UP, _cam_yaw) * off * _cam_dist + Vector3(0, _look_y - 0.5, 0)
 	cam.look_at(cp + Vector3(0, _look_y, 0))
 	_strip_frame()
+	_vid_frame(_delta)
 	_frames += 1
 	if dt <= 0.00001 or dt > 0.1:                       # the same pose drawn again (or a stall): nothing to measure
 		return
@@ -1046,6 +1059,34 @@ func _jumps(sx: Transform3D, dt: float) -> void:
 				print("WCR JUMPDIAG state=%d os=%s hips_pos=%s hips_rot=%s root_rot=%s skel_hips=%s" % [w._state,
 					w._os.resource_name if w._os != null else "-", w.mx.pos[hb], w.mx.rot[hb], w.mx.rot[0],
 					skel.get_bone_pose_position(hb)])
+
+
+## Video frames: the frame last drawn (this runs before the rig poses the next), one PNG per drawn frame of each listed
+## segment, numbered from 0 within the segment.
+func _vid_frame(delta: float) -> void:
+	if _vid_dir == "":
+		return
+	if _cam_mode != "q34":                               # the side lens eased by game time, set for the next frame
+		var cxf := rig.get_global_transform_interpolated()
+		var fy := cxf.basis.get_euler().y
+		_vid_yaw = fy if is_nan(_vid_yaw) else lerp_angle(_vid_yaw, fy, 1.0 - exp(-2.0 * delta))
+		var off: Vector3 = {"side": Vector3(1, 0, 0), "lside": Vector3(-1, 0, 0), "front": Vector3(0, 0, -1), "back": Vector3(0, 0, 1)}.get(_cam_mode, Vector3(1, 0, 0))
+		cam.global_position = cxf.origin + Basis(Vector3.UP, _vid_yaw) * off * _cam_dist + Vector3(0, _look_y - 0.5, 0)
+		cam.look_at(cxf.origin + Vector3(0, _look_y, 0))
+	var nm: String = _segs[_si][0]
+	if not _vid_segs.has(nm):
+		return
+	if nm != _vid_seg:
+		_vid_seg = nm
+		_vid_n = 0
+		DirAccess.make_dir_recursive_absolute("%s/%s" % [_vid_dir, nm])
+	get_viewport().get_texture().get_image().save_jpg("%s/%s/%04d.jpg" % [_vid_dir, nm, _vid_n], 0.9)
+	_vid_n += 1
+
+
+## --vid-segs=...,idle_10: ten seconds standing at the end of the run (appended once the segments are built).
+func _vid_idle() -> void:
+	_segs.append(["idle_10", 10.0, func() -> void: _go(0.0, 0.0)])
 
 
 ## Frame strips: --strip=<segment>,<n> saves n consecutive frames from the middle of that segment into one PNG per rate.

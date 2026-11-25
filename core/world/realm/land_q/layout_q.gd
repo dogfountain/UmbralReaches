@@ -15,8 +15,8 @@ const PathIndex := preload("res://core/world/realm/land_q/path_index_q.gd")
 
 ## doubled again (docs/r37_expansion.md), then again (docs/far_reaches.md: the Far Reaches round the Marches,
 ## RealmReaches). The old Realm (x -155..155, z -150..175) is OLD_BOUNDS; the Marches' RealmReachesQ.MARCH_BOUNDS.
-const BOUNDS := Rect2(-370.0, -150.0, 740.0, 548.0)        ## playable xz (x -370..370, z -150..398); r37: 520 x 390, r34: 310 x 325
-const OLD_BOUNDS := Rect2(-155.0, -150.0, 310.0, 325.0)    ## the r34 Realm, inside the March Wall
+const BOUNDS := Rect2(-370.0, -150.0, 740.0, 548.0)        ## playable xz (x -370..370, z -150..398); 520 x 390 before the Far Reaches, 310 x 325 before that
+const OLD_BOUNDS := Rect2(-155.0, -150.0, 310.0, 325.0)    ## the first Realm, inside the March Wall
 const OUTER := Rect2(-462.0, -240.0, 924.0, 732.0)         ## terrain extent incl. the horizon ring (4 m lattice)
 const LAVA_Y := -15.5                                       ## the Ashen Rift's lava sheet (LavaWorks; the burn round it: rift/scorch.gd)
 
@@ -48,7 +48,7 @@ const SUMMIT := Vector3(0.0, 24.5, -83.5) + Vector3(310.0, 0.0, 0.0)      ## sum
 const SUMMIT_DAIS := Vector3(0.0, 27.35, -103.9) + Vector3(310.0, 0.0, 0.0) ## Ascended Warden's fighting dais (r 14)
 const SUMMIT_WARD := Vector3(0.0, 25.2, -70.9) + Vector3(310.0, 0.0, 0.0) ## where the crossing arrives; the summit seal
 
-## r34 layout: raid-sized boss floors (WoW raid rooms: 55-65 m across). RealmLand levels (or, at the
+## Layout: raid-sized boss floors (WoW raid rooms: 55-65 m across). RealmLand levels (or, at the
 ## summit, clears) the ground; RealmBosses registers each as a level terrace site "raid_<id>" so the
 ## flora, lore and rocks keep out. The boss agents build the rooms on them; nothing else may.
 ##   c      centre xz          r      floor radius (m)       y   floor height
@@ -80,8 +80,8 @@ const RAIDS := [
 
 ## Regions: [id, name, centre xz, radius or rect, biome, lore one-liner]. Biomes drive flora,
 ## ground material and props. Radii are soft (RealmLand blends 15-25 m between biomes).
-## r34 layout: "tier" is the suggested encounter tier (core/life/encounters/tiers.gd REGION_BASE) and
-## "purpose" what the place is for (docs/r34/layout.md); the seven r34 regions fill the new ground.
+## Layout: "tier" is the suggested encounter tier (core/life/encounters/tiers.gd REGION_BASE) and
+## "purpose" what the place is for (the layout notes under docs); the seven later regions fill the new ground.
 const REGIONS := [
 	{"id": "hearth", "name": "Hearthward", "c": Vector2(6, 38), "r": 34.0, "blobs": [{"c": Vector2(-170, -80), "r": 16.0}], "biome": "meadow", "tier": 0,
 		"lore": "The last kindled village: the Kindled Keg, the spawn brazier, cottages gone quiet."},
@@ -107,7 +107,7 @@ const REGIONS := [
 		"lore": "The mountain wall the sky turns inward over; the world's northern edge."},
 	{"id": "glade", "name": "The Glimmer Glade", "c": Vector2(-28, 32), "r": 16.0, "biome": "glade", "tier": 0,
 		"lore": "Bioluminescent clearing between the village and the Thornwood; a shrine to the lost."},
-	# --- r34: the new ground --------------------------------------------------------------------
+	# --- the new ground --------------------------------------------------------------------
 	{"id": "quarry", "name": "The Saints' Quarry", "rect": Rect2(-155, -130, 50, 62), "biome": "crag", "tier": 2,
 		"purpose": "terraced pit cut into the Crowns' foot: vertical exploration, a camp on the benches, stone and ore",
 		"lore": "Where the Order cut four thousand steps for the Stair, bench by bench into the mountain."},
@@ -191,12 +191,12 @@ const WELL_R := 20.0                          ## the rim radius; the floor pool 
 ## the March Wall: the old Realm's west and east boundary, from the Crowns' foot (z -112) to the south
 ## edge. It follows the land: one polyline (x, z; z ascending) per side that swings out onto knolls and
 ## ridges and back, straight only where the road crosses (the gates, x +-155). The line itself is
-## RealmMarch (wall_x); MARCH_WALL_X is the old Realm's nominal edge (OLD_BOUNDS), where the r34 downs' rise fades out.
+## RealmMarch (wall_x); MARCH_WALL_X is the old Realm's nominal edge (OLD_BOUNDS), where the downs' rise fades out.
 const MARCH_WALL_X := 155.0
 const MARCH_GATES := [Vector2(-155, 67), Vector2(155, 68)]
 
 
-## r34 layout: suggested slots for phase 2 in the new ground (docs/r34/layout.md): a fire (an Ember Road
+## Layout: suggested slots for phase 2 in the new ground (the layout notes under docs): a fire (an Ember Road
 ## stop), places of interest, camps. Checked by zz/layout_r34_test (inside the region, on dry walkable
 ## ground off the ways and sites; "poi_wet" may stand in water). Builders may move a slot a few metres.
 const SLOTS := {
@@ -304,7 +304,7 @@ const SLOTS := {
 
 ## The walked network: polylines (xz) with a half width. RealmLand carves/levels them and keeps
 ## flora off; RealmLore lines them with waystones; enemies patrol near, never on, them.
-## r34 layout: the road runs on to the new edges (gates at x +-145); five new ways reach the new
+## Layout: the road runs on to the new edges (gates at x +-145); five new ways reach the new
 ## regions, and the south track joins the three southern places into a loop with the road. (No way
 ## crosses the Hollow Fen to the moor: every line tried there moved the fen's dressed places -- the
 ## belfry, the drowned graves, the barrow stones. The moor and the Pits are reached from the road.)
@@ -334,7 +334,7 @@ const BASE_PATHS := [
 	# (map audit, 18 Nov: it left the road on the Sorrow's west bank and waded 1.1-1.3 m down the river's bend for 15 m;
 	# it leaves Weirford's bridge on the east bank now)
 	{"id": "siege_track", "w": 1.4, "pts": [Vector2(-202, 66), Vector2(-209, 84), Vector2(-210, 98), Vector2(-206, 105), Vector2(-203, 118), Vector2(-192, 132), Vector2(-181, 146), Vector2(-182.5, 159.06), Vector2(-177, 175), Vector2(-179, 190)]},
-	{"id": "spire_track", "w": 1.4, "pts": [Vector2(212, 74), Vector2(214, 52), Vector2(226, 30), Vector2(238, 29), Vector2(243, 27)]},   # (r39 zone fit: the track ends at the foot of the Spire's stair on the south spur, it ended under the cliff)
+	{"id": "spire_track", "w": 1.4, "pts": [Vector2(212, 74), Vector2(214, 52), Vector2(226, 30), Vector2(238, 29), Vector2(243, 27)]},   # (zone fit: the track ends at the foot of the Spire's stair on the south spur, it ended under the cliff)
 	{"id": "anchor_track", "w": 1.4, "pts": [Vector2(180, 70), Vector2(174, 40), Vector2(172, 0), Vector2(178, -40), Vector2(196, -70), Vector2(204, -84), Vector2(205, -102), Vector2(206, -108)]},
 	{"id": "salt_track", "w": 1.4, "pts": [Vector2(212, 74), Vector2(212, 108), Vector2(212, 186), Vector2(196, 212)]},        # the Brine Road: straight from Saltmarket to the pump tower (realm_pois_east_works.gd), so it is not in MEANDER_IDS
 	{"id": "downs_track", "w": 1.4, "pts": [Vector2(-179, 190), Vector2(-150, 196), Vector2(-110, 190), Vector2(-44, 192), Vector2(0, 190), Vector2(44, 192), Vector2(110, 186), Vector2(160, 200), Vector2(196, 212)]},
@@ -390,9 +390,9 @@ const CROSSING_FOOT := Vector3(0.0, 0.6, -8.0) + Vector3(310.0, 0.0, 0.0)
 const CROSSING_HEAD := SUMMIT_WARD
 
 ## Boss / landmark anchors (centre on the ground; y from the terrain).
-## r34: the henge moved 14 m west and 6 m north onto a broader hill so its raid floor (RAIDS "henge",
+## The henge moved 14 m west and 6 m north onto a broader hill so its raid floor (RAIDS "henge",
 ## r 31) clears the Glimmer Glade and west_way; the stair foot moved with it.
-const HENGE_C := Vector2(-86.0, -24.0)                     ## ThornHenge.C xz (r33: (-72, -18))
+const HENGE_C := Vector2(-86.0, -24.0)                     ## ThornHenge.C xz (was -72, -18)
 const HENGE_STAIR_FOOT := Vector2(-34.7, 0.5)              ## end of west_way (18 Nov: out with the 1.6x raid floor, on the flight's old line)
 const CHAPEL_C := Vector2(-72.0, 52.0)
 const GLADE_C := Vector2(-28.0, 32.0)                     ## (18 Nov: from (-38, 8), which the henge's 1.6x floor and skirt took)
@@ -400,12 +400,12 @@ const BARROWS_C := Vector2(78.0, -42.0)
 const OSSUARY_GATE := Vector3(-40.0, 5.2, 147.5)          ## the Pilgrims' Landing: where the lane ends and the stone bridge begins (OssFrame.LANDING)
 
 
-## r34: inside the streamed crypt or its reserved pit hall.
+## Inside the streamed crypt or its reserved pit hall.
 static func in_ossuary(p: Vector3) -> bool:
 	return OSSUARY.has_point(p) or OSSUARY_HALL.has_point(p)
 
 
-## r34: the raid footprint record for a boss arena id ("henge", "summit"), or {}.
+## The raid footprint record for a boss arena id ("henge", "summit"), or {}.
 static func raid(id: String) -> Dictionary:
 	for r: Dictionary in RAIDS:
 		if r.id == id:
@@ -419,7 +419,7 @@ static func raid(id: String) -> Dictionary:
 ## - Hollow Fen: low, -1.5 .. 0, with pools below the water line (-0.9)
 ## - the Ashen Rift: the kept chasm (old baked terrain) down to below the lava
 ## - the summit crag under the summit platform, and the Crowns rising to ~45 at the north edge
-## - r34: the Lanternless Moor's high heath and tor, the Founder's Pits' bench and slag heaps, the
+## - the Lanternless Moor's high heath and tor, the Founder's Pits' bench and slag heaps, the
 ##   Saints' Quarry's benches cut into the Crowns' foot (post_detail), Corvin's Mere's basin, the
 ##   Waiting Field's slope, the Cinder Orchard's shelf, the southern downs and low rims at the edges
 ## - outside BOUNDS the ground climbs into a horizon ring of hills so the edge is never seen
@@ -440,28 +440,28 @@ static func macro_dry(x: float, z: float) -> float:
 	h += 5.0 * _bump(p, HENGE_C, 56.0)
 	# Hollow Fen hollow
 	h -= 1.8 * _rect_w(p + (_warp(p) + _mwarp(p)) * smoothstep(52.0, 72.0, x), Rect2(40, -80, 70, 115), 18.0)      # (its west edge, the postern's crest, stays put)
-	# r34: the Lanternless Moor (high swelling heath, a tor near its middle)
+	# the Lanternless Moor (high swelling heath, a tor near its middle)
 	var mo := _rect_w(p, Rect2(124, -66, 31, 106), 14.0)     # its rise ends by x 110: the Barrow Field's secrets keep their ground
 	h += mo * (4.5 + 1.8 * sin(z * 0.045 + 1.3) * cos(x * 0.05))
 	h += 7.0 * _bump(p, Vector2(141, -24), 17.0)
-	# r34: the Founder's Pits (a bench at the Crowns' foot, three slag heaps)
+	# the Founder's Pits (a bench at the Crowns' foot, three slag heaps)
 	var fo := _rect_w(p, Rect2(108, -112, 47, 46), 14.0)
 	h = lerpf(h, 3.0, fo * 0.8)
 	h += 4.5 * _bump(p, Vector2(121, -84), 9.0) + 3.5 * _bump(p, Vector2(145, -99), 8.0) + 3.0 * _bump(p, Vector2(141, -75), 7.0)
-	# r34: Corvin's Mere (a broad shallow basin: pools fill it below the water line)
+	# Corvin's Mere (a broad shallow basin: pools fill it below the water line)
 	var me := _rect_w(p + _warp(p), Rect2(64, 90, 86, 62), 16.0)
 	# meres between hummocks and causeway banks, not one lake (wildlife's frogs keep to a pool's shore)
 	var mf := sin(x * 0.11 + 0.5) * sin(z * 0.13 - 0.3) + 0.6 * sin(x * 0.067 - z * 0.083 + 1.1) + 0.4 * sin((x + z) * 0.19)
 	h -= me * (0.7 + 1.1 * mf)
-	# r34: the Waiting Field (graves on a slope rising south, facing the mountain)
+	# the Waiting Field (graves on a slope rising south, facing the mountain)
 	var ne := _rect_w(p + _warp(p), Rect2(-44, 98, 86, 58), 16.0)
 	h += ne * clampf((z - 100.0) / 55.0, 0.0, 1.0) * 5.0
-	# r34: the Cinder Orchard (a gentle shelf)
+	# the Cinder Orchard (a gentle shelf)
 	var oc := _rect_w(p + _warp(p), Rect2(-150, 90, 82, 62), 16.0)
 	h = lerpf(h, 1.4 + 0.8 * sin(x * 0.05) * cos(z * 0.04), oc * 0.6)
-	# r34: the Saints' Quarry's hill: a spur of the Crowns that quarry_cut benches down into a pit
+	# the Saints' Quarry's hill: a spur of the Crowns that quarry_cut benches down into a pit
 	h += 11.0 * _bump(p, QUARRY_C, 46.0)
-	# r34: the Rooted Holds (a hollow clearing in the west wood)
+	# the Rooted Holds (a hollow clearing in the west wood)
 	h = lerpf(h, 2.5, 1.0 - smoothstep(18.0, 30.0, p.distance_to(Vector2(-165, 12))))      # the Rooted Holds' hollow, flat to 18 m (moved west onto hillier ground, 18 Nov)      # the Rooted Holds' hollow (moved west, 18 Nov: wider and flatter, its new ground is hillier)
 	# hearth basin and the road plain: pulled flat towards 0 / 0.5
 	var hearth := _bump(p, Vector2(6, 38), 40.0)
@@ -500,13 +500,13 @@ static func macro_dry(x: float, z: float) -> float:
 	return post_detail(x, z, h)
 
 
-## r34: shapes that must survive the detail noise (RealmLand calls this after its noise, and again after
+## Shapes that must survive the detail noise (RealmLand calls this after its noise, and again after
 ## the kept core's old heights): the Saints' Quarry's benches and the raid floors.
 static func post_detail(x: float, z: float, h: float) -> float:
 	return raid_shape(x, z, marches_detail(x, z, quarry_cut(x, z, h)))
 
 
-## r34: the Saints' Quarry: benches 6 m wide and 3.2 m high cut down into whatever stands higher,
+## The Saints' Quarry: benches 6 m wide and 3.2 m high cut down into whatever stands higher,
 ## round a floor at y 1 (an ellipse, longer east-west), so the Crowns' foot is stepped like a stair
 ## that was never finished. Ground already lower is left alone.
 const QUARRY_C := Vector2(-127.0, -104.0)
@@ -796,7 +796,7 @@ static func water_level_at(x: float, z: float) -> float:
 	return NAN
 
 
-## r34: the raid floors (RAIDS): "level" pulls the ground to y inside r and blends back over `fall`;
+## The raid floors (RAIDS): "level" pulls the ground to y inside r and blends back over `fall`;
 ## "clear" only cuts it down to y - 0.8 inside r + 2 (the summit's deck stands over the chasm).
 ## Distance from a raid's centre on the scale of its depth `r`: an elliptical floor ("rx", its east-west half) is
 ## squeezed to a circle of radius r.

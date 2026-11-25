@@ -62,16 +62,6 @@ static func try_space(n: Node) -> PhysicsDirectSpaceState3D:
 	return w.direct_space_state if w != null else null
 
 
-## The same for a World3D in hand.
-static func space_of(w: World3D) -> PhysicsDirectSpaceState3D:
-	if w == null:
-		return null
-	if not open():
-		_trace()
-		return null
-	return w.direct_space_state
-
-
 static var _traced := {}
 static var _trace_on := -1
 

@@ -202,16 +202,12 @@ static func _reaches(step: String, node: Node) -> void:
 
 ## Each place faces where the player comes from.
 static func _yaw_for(id: String, q: Vector2) -> float:
-	var to := Vector2.ZERO
+	var to := Vector2(RealmLayout.SPAWN.x, RealmLayout.SPAWN.z) - q          # by default the place looks back at the spawn
 	match id:
 		"belfry":
 			to = _nearest_on_path("east_way", q) - q          # the causeway comes from east_way
 		"almonry":
 			to = Vector2(q.x - 4.0, q.y - 14.0) - q            # the door looks back at the village
-		"spire":
-			to = Vector2(RealmLayout.SPAWN.x, RealmLayout.SPAWN.z) - q
-		_:
-			to = Vector2(RealmLayout.SPAWN.x, RealmLayout.SPAWN.z) - q
 	return atan2(to.x, to.y)
 
 
@@ -1000,7 +996,3 @@ static func _spire(host: Node3D, space: PhysicsDirectSpaceState3D, s: Dictionary
 	_ring_plants(items, space, rng, "grass", o, h + 1.2, 8.0, 60)
 	_ring_plants(items, space, rng, "moss", o, h + 0.8, 4.5, 16)
 	_plants(host, items)
-
-
-# --- discovery ---------------------------------------------------------------------------------
-# r33: the r31 Watch (a zone_entered title card per place) became realm_discovery.gd's subzones.

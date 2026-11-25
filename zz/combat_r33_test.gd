@@ -61,7 +61,7 @@ func _ready() -> void:
 		if enc:
 			enc.process_mode = Node.PROCESS_MODE_DISABLED
 		p.set("_shade_lock", 9999.0)
-		for sig: String in ["combat_damage", "status_changed", "proc_triggered", "cast_started", "cast_stopped", "spell_queued", "target_changed", "skill_cast"]:
+		for sig: String in ["combat_damage", "status_changed", "proc_triggered", "cast_started", "cast_stopped", "target_changed", "skill_cast"]:
 			_events[sig] = []
 			Events.connect(sig, _rec.bind(sig))
 		_keep = book.slots.duplicate()
@@ -210,7 +210,7 @@ func _s_gcd_queue() -> void:
 	ok(book.gcd_left() == 0.0 and not book.on_gcd(2), "there is no shared global cooldown")
 	ok(absf(book.cooldown_left(2) - 4.0) < 0.05 and book.cooldown_total(2) == 4.0, "only its own recovery (%.2f / %.2f)" % [book.cooldown_left(2), book.cooldown_total(2)])
 	ok(not book.press(3) and b.n == 0, "a second spell inside the cast lock is refused, not queued")
-	ok(book.queued_slot() == -1 and _count("spell_queued", &"t_b") == 0, "nothing is queued")
+	ok(book.queued_slot() == -1, "nothing is queued")
 	book.cancel_lock()
 	ok(book.press(3) and b.n == 1, "a roll cancels the cast lock: the next spell goes off at once")
 	await _ticks(int(ceil(SkillBook.LOCK * 60.0)) + 3)

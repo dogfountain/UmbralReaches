@@ -102,25 +102,34 @@ BASE = add(P(hips=(0.0, 0.0, -0.018), Hips=(2, 0, 0), Spine=(1, 0, 0), Chest=(2,
 # locomotion: one generator for every cycle and direction
 # ---------------------------------------------------------------------------------------------------------------------
 # T cycle (s), L stride (m per cycle), duty (share of the cycle a foot is down), ctr (the stance's centre ahead of the hip),
-# lift (swing height), drop (pelvis under standing), bounce (its rise and fall), sway (pelvis over the stance foot), roll
-# (pelvis tilt), pt (pelvis twist), ct (the chest's counter-twist), lean (torso pitch), heel / toe (heel-strike and toe-off
-# foot pitch), turn (the hips' yaw toward a sideways travel); arms: aL (the lantern arm's swing), fL / kL (its elbow and the
-# elbow's pump with the swing), r0 / aR / fR (the staff arm's carry, swing, elbow), sp / sa (the staff's tilt forward and
-# its rock with the stride)
+# lift (swing height), drop (pelvis under standing: soft knees), bounce (its rise and fall), sway (pelvis over the stance
+# foot), roll (pelvis list: the swing side's hip drops as the stance leg takes the weight), pt (pelvis twist), sh (the
+# shoulders' twist in the world, against the pelvis), lean (torso pitch), pk (the chest's dip at each footfall), heel / toe
+# (heel-strike and toe-off foot pitch), turn (the hips' yaw toward a sideways travel); arms: aL (the lantern arm's swing),
+# fL / kL (its elbow and the elbow's follow-through), r0 / aR / fR / kR (the staff arm's carry, swing, elbow,
+# follow-through), sp / sa (the staff's tilt forward and its rock with the arm).
+# Round 7 (Luke, 25 Nov: "extremely stiff"): the pelvis turns, lists and shifts over the planted foot and drops into each
+# footfall on soft knees, the shoulders counter-turn in the world with a lag up the spine, the trunk rights the pelvis' list
+# in a soft C, the head is steadied against the trunk a beat late (not locked to it), both arms swing from the shoulder
+# with the elbows following through and the shoulder girdle riding with them, the staff rocks with its arm, the lean grows
+# with speed. The walk is a longer, slower stride (1.45 m in 0.97 s: a traveller's pace, not a shuffle).
 GAIT = {
-    "walk": dict(T=frames(0.867), L=1.3, duty=0.6, ctr=-0.03, lift=0.085, drop=0.015, bounce=0.03, sway=0.024, roll=3.0,
-                 pt=6.0, ct=7.0, lean=1.5, heel=16.0, toe=26.0, run=False, turn=45.0,
-                 aL=17.0, fL=16.0, kL=14.0, r0=8.0, aR=6.0, fR=60.0, sp=9.0, sa=3.0),
-    "jog": dict(T=frames(0.733), L=2.2, duty=0.33, ctr=-0.05, lift=0.15, drop=0.03, bounce=0.04, sway=0.02, roll=3.0,
-                pt=8.0, ct=10.0, lean=6.0, heel=9.0, toe=32.0, run=True, turn=52.0, m0=0.2, m1=0.85,
-                aL=30.0, fL=62.0, kL=22.0, r0=2.0, aR=10.0, fR=68.0, sp=18.0, sa=3.0),
-    "run": dict(T=frames(0.667), L=3.0, duty=0.28, ctr=-0.05, lift=0.2, drop=0.04, bounce=0.05, sway=0.016, roll=2.5,
-                pt=10.0, ct=12.0, lean=9.0, heel=7.0, toe=40.0, run=True, turn=58.0, m0=0.15, m1=0.8,
-                aL=40.0, fL=74.0, kL=24.0, r0=-4.0, aR=12.0, fR=72.0, sp=26.0, sa=3.5),
-    "sprint": dict(T=frames(0.533), L=4.0, duty=0.21, ctr=-0.03, lift=0.26, drop=0.05, bounce=0.06, sway=0.012, roll=2.0,
-                   pt=12.0, ct=14.0, lean=15.0, heel=5.0, toe=40.0, run=True, turn=64.0, m0=0.1, m1=0.75,
-                   aL=54.0, fL=84.0, kL=24.0, r0=-10.0, aR=16.0, fR=74.0, sp=34.0, sa=4.0),
+    "walk": dict(T=frames(0.967), L=1.45, duty=0.6, ctr=-0.03, lift=0.09, drop=0.03, bounce=0.026, sway=0.034,
+                 roll=5.5, pt=9.0, sh=5.5, lean=3.0, pk=1.4, heel=18.0, toe=28.0, run=False, turn=45.0,
+                 aL=21.0, fL=18.0, kL=18.0, r0=9.0, aR=12.0, fR=58.0, kR=8.0, sp=8.0, sa=7.0),
+    "jog": dict(T=frames(0.733), L=2.2, duty=0.33, ctr=-0.05, lift=0.15, drop=0.045, bounce=0.045, sway=0.024,
+                roll=4.5, pt=11.0, sh=8.0, lean=8.0, pk=2.2, heel=9.0, toe=32.0, run=True, turn=52.0, m0=0.2, m1=0.85,
+                aL=32.0, fL=64.0, kL=24.0, r0=3.0, aR=16.0, fR=70.0, kR=10.0, sp=16.0, sa=8.0),
+    "run": dict(T=frames(0.667), L=3.0, duty=0.28, ctr=-0.05, lift=0.2, drop=0.055, bounce=0.056, sway=0.02, roll=4.0,
+                pt=13.0, sh=10.0, lean=12.0, pk=3.0, heel=7.0, toe=40.0, run=True, turn=58.0, m0=0.15, m1=0.8,
+                aL=42.0, fL=76.0, kL=26.0, r0=-3.0, aR=20.0, fR=74.0, kR=10.0, sp=24.0, sa=10.0),
+    "sprint": dict(T=frames(0.533), L=4.0, duty=0.21, ctr=-0.03, lift=0.26, drop=0.06, bounce=0.062, sway=0.014,
+                   roll=3.5, pt=14.0, sh=12.0, lean=16.0, pk=3.5, heel=5.0, toe=40.0, run=True, turn=64.0, m0=0.1,
+                   m1=0.75, aL=56.0, fL=86.0, kL=26.0, r0=-8.0, aR=24.0, fR=76.0, kR=12.0, sp=32.0, sa=12.0),
 }
+# the overlap up the body, as a share of the cycle each part trails the pelvis: the spine's twist segment by segment, the
+# arms after the legs, the elbows after their upper arms, the staff after its fist
+LAG = {"spine": 0.025, "chest": 0.05, "uchest": 0.075, "arm": 0.05, "elbow": 0.11, "staff": 0.1}
 DIRS = {"": (0.0, 1.0), "_b": (0.0, -1.0), "_l": (1.0, 0.0), "_r": (-1.0, 0.0)}      # (to the left, forward) of travel
 
 
@@ -193,40 +202,62 @@ def gait_post(G, dv):
 
     def post(t, f):
         ph = (t / T) % 1.0
-        c1 = c(PI2 * ph)
-        cs = c(PI2 * (ph - D * 0.5))
+        def cy(lag):
+            return c(PI2 * (ph - lag))
+        c1 = cy(0.0)
+        wph = D * (0.5 if run else 0.22)                   # the weight over the left foot: early in a walk's stance
+        cs = cy(wph)
         if run:
+            # lowest at mid-stance (the knee taking the landing), up through the push into the flight
             bounce = G["bounce"] * 0.5 * (1.0 - c(2 * PI2 * (ph - D * 0.5)))
         else:
-            bounce = -G["bounce"] * 0.5 * (1.0 - c(2 * PI2 * (ph - bph)))
+            # the inverted pendulum: lowest just after each heel strike (the knee giving), highest at mid-stance; the drop
+            # into the loading quicker than the rise (a skewed wave)
+            w = 2 * PI2 * (ph - bph)
+            bounce = -G["bounce"] * 0.5 * (1.0 - c(w + 0.35 * s(w)))
         g = f.get
         f["hips.u"] = g("hips.u", 0.0) - G["drop"] + bounce
-        f["hips.x"] = g("hips.x", 0.0) + G["sway"] * cs
+        f["hips.x"] = g("hips.x", 0.0) + G["sway"] * cy(D * 0.45)      # the body over the foot by its mid-stance
         f["Hips.t"] = g("Hips.t", 0.0) - G["pt"] * c1 * bk + turn
         f["Hips.l"] = g("Hips.l", 0.0) + G["roll"] * cs
         twist = -turn                            # spine, chest, upper chest and neck bring the shoulders back square
-        f["Spine.t"] = g("Spine.t", 0.0) + G["ct"] * 0.35 * c1 * bk + twist * 0.3
-        f["Chest.t"] = g("Chest.t", 0.0) + G["ct"] * 0.45 * c1 * bk + twist * 0.35
-        f["UpperChest.t"] = g("UpperChest.t", 0.0) + G["ct"] * 0.35 * c1 * bk + twist * 0.25
-        f["Neck.t"] = g("Neck.t", 0.0) + twist * 0.1
-        f["Chest.l"] = g("Chest.l", 0.0) - 0.6 * G["roll"] * cs
-        f["Head.t"] = g("Head.t", 0.0) - 0.55 * G["ct"] * c1 * bk
-        f["Head.l"] = g("Head.l", 0.0) - 0.7 * G["roll"] * cs
-        f["Head.p"] = g("Head.p", 0.0) + 1.2 * s(PI2 * 2 * (ph - bph))
+        # the shoulders turn against the pelvis, each segment up the spine a little later than the one below (overlap):
+        # the chain undoes the pelvis' turn and carries the shoulders `sh` past square
+        chain = G["pt"] + G["sh"]
+        f["Spine.t"] = g("Spine.t", 0.0) + chain * 0.3 * cy(LAG["spine"]) * bk + twist * 0.3
+        f["Chest.t"] = g("Chest.t", 0.0) + chain * 0.4 * cy(LAG["chest"]) * bk + twist * 0.35
+        f["UpperChest.t"] = g("UpperChest.t", 0.0) + chain * 0.3 * cy(LAG["uchest"]) * bk + twist * 0.25
+        # the trunk rights the pelvis' list in a soft C, a beat late
+        csl = cy(wph + LAG["chest"])
+        f["Spine.l"] = g("Spine.l", 0.0) - 0.45 * G["roll"] * csl
+        f["Chest.l"] = g("Chest.l", 0.0) - 0.5 * G["roll"] * csl
+        # the head steadied: it takes back most of the shoulders' turn, later still (carried, then caught)
+        hy = -G["sh"] * cy(LAG["uchest"] + 0.06) * bk
+        f["Neck.t"] = g("Neck.t", 0.0) + twist * 0.1 + 0.3 * hy
+        f["Head.t"] = g("Head.t", 0.0) + 0.5 * hy
+        f["Head.l"] = g("Head.l", 0.0) - 0.1 * G["roll"] * cy(wph + 0.12)
         lean = G["lean"] * (-0.4 if back else 1.0) * (1.0 - 0.3 * abs(lat))
-        f["Spine.p"] = g("Spine.p", 0.0) + lean * 0.35
-        f["Chest.p"] = g("Chest.p", 0.0) + lean * 0.4 + 0.7 * s(PI2 * 2 * ph)
-        f["UpperChest.p"] = g("UpperChest.p", 0.0) + lean * 0.25
-        f["Head.p"] += -lean * 0.75
-        f["hips.f"] = g("hips.f", 0.0) + 0.01 * lean
-        # arms: the lantern arm swings against the left leg (back when the left foot strikes), pumping at speed; the staff
-        # arm carries, a shorter swing; the staff keeps its tilt, rocking a little with the stride
-        ac = -c(PI2 * (ph - 0.03)) * bk
-        f.update(arm("L", 6.0 + G["aL"] * ac, G["fL"] + G["kL"] * (0.5 + 0.5 * ac), 0.1 + (0.03 if run else 0.0)))
-        f.update(arm("R", G["r0"] - G["aR"] * ac, G["fR"] + 6.0 * (0.5 - 0.5 * ac), 0.06))
-        f.update(staff(G["sp"] + G["sa"] * s(PI2 * (ph - 0.1)) * bk, -3.0))
-        f["LeftShoulder.p"] = g("LeftShoulder.p", 0.0) + 0.1 * G["aL"] * ac
-        f["RightShoulder.p"] = g("RightShoulder.p", 0.0) - 0.1 * G["aR"] * ac
+        # each footfall: the chest dips forward a little as the weight lands and comes back up; the head counters it late
+        kick = G["pk"] * s(2 * PI2 * (ph - (0.03 if not run else D * 0.25)))
+        f["Spine.p"] = g("Spine.p", 0.0) + lean * 0.35 + 0.3 * kick
+        f["Chest.p"] = g("Chest.p", 0.0) + lean * 0.4 + 0.5 * kick
+        f["UpperChest.p"] = g("UpperChest.p", 0.0) + lean * 0.25 + 0.2 * kick
+        f["Head.p"] = g("Head.p", 0.0) - lean * 0.5 - 0.75 * G["pk"] * s(2 * PI2 * (ph - 0.09))
+        f["hips.f"] = g("hips.f", 0.0) + 0.012 * lean
+        f["Hips.p"] = g("Hips.p", 0.0) + lean * 0.3                    # the lean from the hips too, not the spine alone
+        # arms: each swings from the shoulder against its leg (the lantern arm back when the left foot strikes), a beat
+        # behind the legs; the elbow follows through after its upper arm (still bending as the arm turns back), the shoulder
+        # girdle rides with the swing; the staff rocks in the fist after its hand (the top forward as the fist comes forward)
+        ac = -cy(LAG["arm"]) * bk
+        ae = -cy(LAG["elbow"]) * bk
+        f.update(arm("L", 6.0 + G["aL"] * ac, G["fL"] + G["kL"] * (0.5 + 0.5 * ae), 0.1 + (0.03 if run else 0.0)))
+        # the staff arm swings forward fully and back only part way (the staff's weight in the fist; a fist taken far
+        # behind the hip turned the solved upper arm over on itself)
+        rs = -G["aR"] * ac * (0.725 - 0.275 * ac)          # +aR forward, -0.45 aR back, smooth through the middle
+        f.update(arm("R", G["r0"] + rs, G["fR"] + G["kR"] * (0.5 - 0.5 * ae), 0.06 + 0.012 * ae))
+        f.update(staff(G["sp"] - G["sa"] * cy(LAG["staff"]) * bk, -3.0))
+        f["LeftShoulder.p"] = g("LeftShoulder.p", 0.0) + 0.16 * G["aL"] * ac
+        f["RightShoulder.p"] = g("RightShoulder.p", 0.0) - 0.16 * G["aR"] * ac
         # feet: each runs along the travel from a neutral under the (yawed) hips; a pitched foot rolls about its heel or
         # ball, so the contact point, not the ankle, is what holds still on the ground
         yaw = turn * 0.9
@@ -359,7 +390,7 @@ def loco(name, kind, suffix):
         G["L"] *= 0.88
         G["T"] = frames(G["T"] * 0.88)
     post, sink = fit_pelvis(gait_post(G, dv), BASE, G["T"])
-    lag = {"Head": 6.5, "Neck": 8.0, "armL": 7.0, "armR": 9.0, "staffA": 6.0}
+    lag = {"Head": 5.0, "Neck": 6.0, "armL": 5.5, "armR": 6.0, "staffA": 4.5}
     meta = {"loop": True, "stride": round(G["L"], 4), "cycle": G["T"], "speed": round(G["L"] / G["T"], 4),
             "duty": round(G["duty"], 4), "travel": (dv[0], -dv[1])}
     clip = L.Clip(name, G["T"], [(0.0, BASE)], loop=True, post=post, lag=lag, meta=meta)
@@ -376,20 +407,22 @@ def idle_clip():
     b = BASE
 
     def br(k, shift, glance, extra=None):
-        d = P(UpperChest=(-1.8 * k, 0, 0), Chest=(-1.0 * k, 0, 0), Spine=(-0.4 * k, -shift * 40.0, 0),
-              LeftShoulder=(0, 1.4 * k, 0), RightShoulder=(0, 1.2 * k, 0), Head=(0.6 * k, 0, glance),
-              Neck=(0, 0, glance * 0.25), hips=(shift, 0, -0.004 * abs(shift) / 0.025), Hips=(0, -shift * 55.0, 0))
+        # round 7: a real contrapposto (the hips out over the loaded leg, the free hip dropped so its knee eases, the
+        # trunk and shoulders tilting back against it, the head righting last), a fuller breath in the chest
+        d = P(UpperChest=(-2.6 * k, shift * 45.0, 0), Chest=(-1.4 * k, -shift * 20.0, 0), Spine=(-0.5 * k, -shift * 75.0, 0),
+              LeftShoulder=(0, 2.0 * k, 0), RightShoulder=(0, 1.7 * k, 0), Head=(0.9 * k, shift * 40.0, glance),
+              Neck=(0, 0, glance * 0.25), hips=(shift, 0, -0.008 * abs(shift) / 0.025), Hips=(0, -shift * 95.0, 0))
         d["armL.u"] = 0.006 * k
         d["armR.u"] = 0.008 * k
         return add(b, d, extra or {})
 
     regrip = {"armR.f": 0.015, "armR.u": 0.012, "staffA.p": 3.0, "staffA.y": 2.0}
     keys = [(0.0, br(0.0, 0.0, 0.0)),
-            (1.4, br(1.0, -0.022, 4.0)),
-            (2.3, br(0.4, -0.016, 9.0)),
-            (3.1, br(-0.15, 0.0, 6.0, regrip)),
-            (4.4, br(1.0, 0.018, -3.0)),
-            (5.2, br(0.35, 0.01, -1.0)),
+            (1.4, br(1.0, -0.034, 4.0)),
+            (2.3, br(0.4, -0.03, 9.0)),
+            (3.1, br(-0.15, -0.006, 6.0, regrip)),
+            (4.4, br(1.0, 0.03, -3.0)),
+            (5.2, br(0.35, 0.024, -1.0)),
             ]
     lag = {"Head": 2.8, "Neck": 3.2, "armL": 3.0, "armR": 3.4, "staffA": 3.0}
     return L.Clip("idle", 6.0, keys, loop=True, lag=lag, meta={"loop": True})
@@ -697,6 +730,15 @@ def stop_clip(name, kind, foot):
         f["Spine.p"] = f.get("Spine.p", 0.0) - 5.0 * k * env(t, 0.0, t_plant, t_plant + 0.02, t_plant + 0.15) + 6.0 * k * catch
         f["Chest.p"] = f.get("Chest.p", 0.0) - 4.0 * k * env(t, 0.0, t_plant, t_plant + 0.02, t_plant + 0.15) + 7.0 * k * catch
         f["Head.p"] = f.get("Head.p", 0.0) - 4.0 * k * catch
+        # round 7: the trunk does not stop with the feet: once both are down it rocks on past upright and back and settles
+        # (a decaying swing), the head a beat behind it, the free arm carried on with it
+        if t > t_set:
+            u = t - t_set
+            osc = (1.0 - math.exp(-u * 30.0)) * math.exp(-u * 5.5) * s(PI2 * u / 0.5)
+            f["Spine.p"] += 3.0 * (0.4 + k) * osc
+            f["Chest.p"] += 3.5 * (0.4 + k) * osc
+            f["hips.f"] += 0.012 * (0.4 + k) * osc
+            f["Head.p"] -= 2.0 * (0.4 + k) * s(PI2 * (u - 0.06) / 0.5) * math.exp(-u * 5.5) * (1.0 - math.exp(-u * 30.0))
         sx = 1.0 if foot == "L" else -1.0
         f["Hips.t"] = f.get("Hips.t", 0.0) + sx * 5.0 * k * env(t, 0.0, t_plant, t_set, T)
         # the arms carried on by the momentum, then back
@@ -707,7 +749,7 @@ def stop_clip(name, kind, foot):
     post = out_of_cycle(body, cyc, ph_in, 0.14)
     del G
     return L.Clip(name, T, [(0.0, BASE)], post=post,
-                  lag={"Head": 6.0, "Neck": 7.0, "armL": 6.0, "armR": 7.0, "staffA": 5.0},
+                  lag={"Head": 4.5, "Neck": 5.5, "armL": 4.5, "armR": 5.0, "staffA": 4.0},
                   meta={"loop": False, "exit": round(T * 0.55, 4)})
 
 
@@ -791,11 +833,18 @@ def turn_clip(name, side):
             X, F = rot2(rest[k][0], rest[k][1], ang)
             pitch = -6.0 * s(math.pi * ((p - D) / (1.0 - D))) if p >= D else 0.0
             set_foot(f, k, X, F, up, pitch, rest[k][4] + ang)
-        f["Head.t"] = f.get("Head.t", 0.0) + side * 14.0
-        f["Neck.t"] = f.get("Neck.t", 0.0) + side * 5.0
-        f["UpperChest.t"] = f.get("UpperChest.t", 0.0) + side * 5.0
-        f["hips.u"] = f.get("hips.u", 0.0) - 0.012 - 0.006 * c(2 * PI2 * ph)
-        f["hips.x"] = f.get("hips.x", 0.0) + 0.012 * c(PI2 * ph) * side
+        # round 7: the turn is led from the eyes down: head, shoulders, then the hips ahead of the feet; the weight goes
+        # over each planted foot in turn (the pelvis listing off the lifted one), the knees soft
+        f["Head.t"] = f.get("Head.t", 0.0) + side * 20.0
+        f["Neck.t"] = f.get("Neck.t", 0.0) + side * 8.0
+        f["UpperChest.t"] = f.get("UpperChest.t", 0.0) + side * 8.0
+        f["Chest.t"] = f.get("Chest.t", 0.0) + side * 5.0
+        f["Hips.t"] = f.get("Hips.t", 0.0) + side * 6.0
+        f["hips.u"] = f.get("hips.u", 0.0) - 0.022 - 0.01 * c(2 * PI2 * ph)
+        f["hips.x"] = f.get("hips.x", 0.0) + 0.024 * c(PI2 * ph) * side
+        f["Hips.l"] = f.get("Hips.l", 0.0) + 3.0 * c(PI2 * ph) * side
+        f["Spine.l"] = f.get("Spine.l", 0.0) - 2.0 * c(PI2 * (ph - 0.06)) * side
+        f["Spine.p"] = f.get("Spine.p", 0.0) + 2.0
 
     clip = L.Clip(name, T, [(0.0, BASE)], loop=True, post=post, lag={"Head": 5.0, "armL": 5.0, "armR": 6.0},
                   meta={"loop": True, "degrees": deg})
@@ -880,17 +929,22 @@ def land_clip(name, kind):
     touch = put(b, P(hips=(0, 0.0, 0.01), Spine=(-1, 0, 0), Chest=(-2, 0, 0), Head=(3, 0, 0)),
                 arm("L", 30, 30, 0.26, 0.04), arm("R", 26, 56, 0.14), staff(5, -9), {"wristL.p": -12.0})
     if kind == "light":
-        low = put(b, P(hips=(0, 0.02, -0.07), Hips=(6, 0, 0), Spine=(5, 0, 0), Chest=(3, 0, 0), Head=(-4, 0, 0)),
-                  arm("L", 14, 34, 0.14), arm("R", 16, 62, 0.08), staff(10, -4))
-        keys = [(0.0, touch), (0.08, low, "out"), (0.18, mix(low, b, 0.6)), (0.34, b)]
-        return L.Clip(name, 0.34, keys, lag={"Head": 7.0, "armL": 7.0, "armR": 8.0, "staffA": 6.0, "hips": 10.0, "Hips": 11.0, "Spine": 12.0},
+        # round 7: the knees really take it (12 cm), the trunk folding over them, the arms carried on down, and a small
+        # rebound past the stand before it settles
+        low = put(b, P(hips=(0, 0.03, -0.12), Hips=(9, 0, 0), Spine=(7, 0, 0), Chest=(5, 0, 0), UpperChest=(2, 0, 0),
+                       Head=(-7, 0, 0)),
+                  arm("L", 20, 40, 0.18), arm("R", 20, 64, 0.1), staff(14, -5))
+        over = add(b, P(hips=(0, -0.005, 0.008), Spine=(-1.5, 0, 0), Chest=(-1.0, 0, 0), Head=(1.5, 0, 0)))
+        keys = [(0.0, touch), (0.09, low, "out"), (0.2, mix(low, b, 0.55)), (0.32, over), (0.44, b)]
+        return L.Clip(name, 0.44, keys, lag={"Head": 7.0, "armL": 7.0, "armR": 8.0, "staffA": 6.0, "hips": 10.0, "Hips": 11.0, "Spine": 12.0},
                       meta={"loop": False, "exit": 0.1})
     if kind == "soft":
-        low = put(b, P(hips=(0, 0.06, -0.2), Hips=(14, 0, 0), Spine=(10, 0, 0), Chest=(6, 0, 0), UpperChest=(2, 0, 0),
-                       Head=(-12, 0, 0)),
-                  arm("L", 24, 40, 0.2), arm("R", 24, 60, 0.12), staff(18, -6))
-        keys = [(0.0, touch), (0.11, low, "out"), (0.24, mix(low, b, 0.45)), (0.5, b)]
-        return L.Clip(name, 0.5, keys, lag={"Head": 6.0, "armL": 6.0, "armR": 7.0, "staffA": 5.0, "hips": 9.0, "Hips": 10.0, "Spine": 11.0},
+        low = put(b, P(hips=(0, 0.07, -0.25), Hips=(17, 0, 0), Spine=(12, 0, 0), Chest=(7, 0, 0), UpperChest=(3, 0, 0),
+                       Head=(-15, 0, 0)),
+                  arm("L", 28, 44, 0.24), arm("R", 28, 62, 0.14), staff(20, -6))
+        over = add(b, P(hips=(0, -0.008, 0.01), Spine=(-2, 0, 0), Chest=(-1.5, 0, 0), Head=(2, 0, 0)))
+        keys = [(0.0, touch), (0.12, low, "out"), (0.26, mix(low, b, 0.45)), (0.4, over), (0.56, b)]
+        return L.Clip(name, 0.56, keys, lag={"Head": 6.0, "armL": 6.0, "armR": 7.0, "staffA": 5.0, "hips": 9.0, "Hips": 10.0, "Spine": 11.0},
                       meta={"loop": False, "exit": 0.2})
     # hard: down on the right knee, the lantern's knuckles to the ground, the staff's butt planted out to the side
     deep = put(b, P(hips=(0.02, 0.08, -0.42), Hips=(24, 0, 0), Spine=(14, 0, 0), Chest=(8, 0, 0), UpperChest=(4, 0, 0),

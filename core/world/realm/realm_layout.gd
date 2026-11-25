@@ -41,11 +41,6 @@ static func sp3(v: Vector3) -> Vector3:
 	return Vector3(q.x, v.y, q.y)
 
 
-static func unsp3(v: Vector3) -> Vector3:
-	var q := unsp2(Vector2(v.x, v.z))
-	return Vector3(q.x, v.y, q.y)
-
-
 ## Where a point of the old (pre-spread) Realm stands now: inside a place's frame it moved rigidly with the place, anywhere else
 ## it spread (the rule tools/spread_coords.py applied to the authored numbers; Travel maps an old save's points with it).
 static func moved3(p: Vector3) -> Vector3:

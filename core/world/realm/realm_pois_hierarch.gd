@@ -85,12 +85,6 @@ static func palm_pos(slot := 0) -> Vector3:
 	return Vector3(hx.x, PALM_Y, hx.y) + b * Vector3(0.0, 0.0, -0.9 - 0.35 * float(slot))
 
 
-## A point in the statue's own frame (x along the body, z lateral, as the model's Godot axes) in the world xz.
-static func local_xz(x: float, z: float) -> Vector2:
-	var w := Basis(Vector3.UP, body_yaw()) * Vector3(x, 0.0, z)
-	return HEAD_C + Vector2(w.x, w.z)
-
-
 static func _chest(host: Node3D, id: String, at: Vector3, yaw: float) -> Node3D:
 	var c: Node3D = Chest.new()
 	c.name = "Chest_" + id

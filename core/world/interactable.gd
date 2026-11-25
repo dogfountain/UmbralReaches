@@ -34,7 +34,7 @@ func interact(_by: Node) -> void:
 ## bells), &"talk" (nothing magical: the NPC answers in its own voice), &"use" (a plain reach of the
 ## hand). Anything with an npc_life (`life`) is a person. Override for magic.
 func interact_feel() -> StringName:
-	return &"talk" if get("life") != null or is_in_group("npc") else &"use"
+	return &"talk" if get("life") != null else &"use"
 
 
 ## True for someone who stands behind a counter: the sight test (a wall between you) does not apply to them.

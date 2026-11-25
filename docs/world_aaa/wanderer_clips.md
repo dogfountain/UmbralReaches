@@ -496,3 +496,99 @@ pairs are Spine, Head, Shoulder and UpperChest with themselves), which smoothing
 stay worst. The 30% target is not met everywhere. The trailing boot still shows under the back hem at the peak of a
 push-off and in the sprint's heel kick (the shin is covered); a striding knee still shows through the closed front in the
 run.
+
+## Round 7 (25 Nov): the body (Luke: "extremely stiff")
+
+Diagnosis (the clips' numbers in tools/blender/aaa/wanderer_anim.py, frame sheets of every move at 30 fps, the review's
+`--pose`): the legs were right, everything above them was a block.
+- The shoulders turned +-2 degrees in the world in a walk: the spine's counter-twist (ct 7 over three segments) undid the
+  pelvis' 6 and little more; the head was turned back against the chest exactly, so the head and shoulders read as one
+  block riding the legs.
+- Every channel a pure sine in phase with the legs (the arms 0.03 of a cycle behind); the follow-through springs at
+  6.5-9 Hz against a 1.2-1.9 Hz gait (about 10 degrees of phase: no overlap you could see).
+- The staff arm swung 6 degrees (walk) to 16 (sprint) and the runtime then took 65% of that back to hold the staff upright:
+  the right fist and the staff were frozen in front of the chest in every gait.
+- The pelvis listed 3 degrees and swayed 2.4 cm (a walk wants about 5 and 3.5), knees nearly straight (drop 1.5 cm);
+  lean 1.5 / 6 / 9 / 15 degrees from the spine alone (the run, the gait seen most, read upright); a short quick walk
+  (1.3 m in 0.87 s: 138 steps a minute).
+- The idle's weight shift 2.2 cm with a 1.2 degree hip; stops halted the trunk with the feet; turning on the spot was a
+  column rotating (head 14 degrees ahead, nothing else); landings dipped 7 cm.
+- The runtime layers (round 5) were timid and walk-only, the clips linear between 30 fps keys.
+
+What changed:
+- **Cycles** (`GAIT`, `LAG`, `gait_post`): per speed (walk / jog / run / sprint) pelvis twist 9 / 11 / 13 / 14, list 5.5 /
+  4.5 / 4 / 3.5 timed at the loading (not mid-stance), sway 3.4 / 2.4 / 2 / 1.4 cm over the foot by its mid-stance, softer
+  knees (drop 3-6 cm), the walk's bounce a skewed wave (quick drop into each heel strike, slower vault); the shoulders turn
+  5.5 / 8 / 10 / 12 degrees past square in the world, each spine segment later than the one below (2.5 / 5 / 7.5% of a
+  cycle); the trunk rights the list in a C a beat late; the head takes back 80% of the shoulders' turn 6% later still;
+  the chest dips at each footfall (1.4-3.5 degrees); lean 3 / 8 / 12 / 16 with 30% of it at the hips; both arms swing from
+  the shoulder (lantern arm 21-56 degrees; the staff arm 12-24 forward and 45% of that back, a smooth asymmetric swing),
+  5% behind the legs, the elbows following through 11% behind, the shoulder girdle riding with the swing, the staff
+  rocking 7-12 degrees 10% behind its fist, its top going back as the fist comes forward (a rigid grip turns the staff with
+  the arm: rocked the other way, the solved forearm and upper arm twisted 2-3 times as far, up to 145 degrees in a sprint,
+  found by baking each cycle and reading every arm bone's turn per frame); follow-through springs 4.5-6 Hz. The walk is
+  1.45 m in 0.97 s.
+- **Idle**: a contrapposto (hips 3.4 cm over the loaded leg, 3 degrees of list, the spine, chest and head righting it),
+  fuller breath. **Stops**: the trunk rocks on past upright and back and settles (a decaying swing after both feet are
+  down, the head a beat behind), softer follow-through. **Turn in place**: head 20, shoulders 13, hips 6 degrees ahead of the
+  feet, the weight over each planted foot, knees soft. **Landings**: 12 cm (light) and 25 cm (soft) with a rebound past
+  standing.
+- **Runtime**: `ClipMixer.cubic` (his tracks sampled cubic: a bone's speed no longer turns a corner at every 30 fps key);
+  WandererMotion's walk extras cut to the runtime's share now the clips carry the motion (arms 3, shoulders 2, pelvis 1
+  degree, bob 3 mm); the staff no longer held upright against its arm (30% taken back, was 65%); the inertia swing fuller
+  and slower (gains +20-30%, 6.5 rad/s, damping 0.32, the spine in it too): a stop tips him on and he rocks back past
+  upright; turns are led by the trunk under the head (spine / chest / upper chest 10 / 14 / 16% of the lead, head lead up
+  to 27 degrees); idle weight shifts 1.8-3.2 cm with 4 degrees of list.
+- Review: `--vid=DIR --vid-segs=a,b,idle_10` saves every drawn frame of those segments (run under Godot's `--fixed-fps 30`:
+  consecutive frames of game time, a 30 fps video); `idle_10` appends ten seconds standing.
+
+Numbers (headless review, the whole run at 60 / 120 / 144 Hz, round 6 > round 7; per rate: worst planted-foot slip m/s,
+pelvis and staff-hand acceleration m/s2, worst angular acceleration of any major bone rad/s2):
+```
+  segment     60 Hz                                        120 Hz                                       144 Hz                                      
+  start_walk  0.00>0.02  25> 22  33> 35  248> 257          0.03>0.01  32> 33  22> 50  343> 507          0.04>0.05  42> 57  52> 84  767> 609         
+  walk_run    0.00>0.01  44> 56  41> 56  454> 402          0.00>0.00  71> 95  94>117 1034> 760          0.00>0.00 117> 94 155>124 1375>1584         
+  run_sprint  0.00>0.00  58> 73  59> 91  592> 580          0.00>0.00  83>112 114>146  999> 969          0.00>0.00 159>187 221>213 1744>1575         
+  sprint_run  0.00>0.00  49> 57  57> 83  531> 389          0.00>0.00  66> 83  58>134  655> 802          0.00>0.00 134>116 102>191 1085>1371         
+  stop_run    0.00>0.02  87> 70  77> 66  642> 391          0.06>0.04 120>128 126>122  721> 636          0.04>0.05 146>171 152>152  928>1136         
+  turn_spot   0.02>0.02   8>  8  59> 51  219> 221          0.05>0.04  10> 16  99> 96  435> 395          0.06>0.07  18> 30 201>101  650> 621         
+  still       0.02>0.00  10> 15  67> 66  584> 496          0.05>0.03   9> 18  84> 91  372> 398          0.03>0.04  18> 38 130>123  500> 555         
+  start_back  0.00>0.00  84>107 749>656 2312>1964          0.00>0.00 113>150 1065>1358 3403>3931        0.01>0.00 194>226 2119>1455 6790>4079       
+  pivot       0.01>0.00 212>170 940>838 2244>1975          0.00>0.00 237>327 1304>1632 3287>3611        0.00>0.00 596>348 3246>1974 7348>4301       
+  stop_2      0.01>0.02  80> 79  72> 72  467> 278          0.01>0.05 100>158  95>141  586> 529          0.01>0.06 169>249 182>234  912> 850         
+  jump_stand  0.01>0.02 272>222 281>229  870> 685          0.03>0.04 292>490 302>507 1002>1496          0.04>0.05 890>446 917>462 1926>1886         
+  jump_run    0.00>0.01 305>266 335>276  625> 585          0.00>0.00 381>573 417>594  856>1378          0.01>0.00 526>762 573>794 1326>1806         
+  stop_4      0.02>0.02  79> 69  74> 62  510> 317          0.03>0.04  89>154  88>119  550> 613          0.06>0.06 232>147 230>137 2369> 673         
+  idle_long   0.00>0.00   1>  4   5>  3  119> 122          0.01>0.00   1>  1   9>  3  153> 141          0.00>0.00   2>  1   3>  5    0> 214         
+  walk_start  0.00>0.00  23> 22  17> 24  242> 251          0.00>0.01  25> 35  22> 40  348> 332          0.00>0.04  40> 43  42> 54  616> 577         
+  walk        0.01>0.02   9> 17  17> 20  265> 258          0.01>0.04  13> 29  22> 37  427> 354          0.06>0.05  28> 58  39> 72  962> 593         
+  walk_turn   0.00>0.01  35> 34  74> 91  278> 254          0.01>0.03  39> 46  86>112  390> 888          0.01>0.04  53> 74 112>178  686> 665         
+  walk_stop   0.00>0.00  31> 37  13> 36  208> 265          0.04>0.03  44> 74  16> 78  259> 456          0.04>0.01  98> 84  40>103  429> 956         
+  worst slip after: turn_spot 144 Hz 0.070, stop_4 144 Hz 0.059, stand_fog 144 Hz 0.058, settle 144 Hz 0.058, revive 144 Hz 0.058
+  worst slip before: cast_hit 144 Hz 0.073, cast_familiar 144 Hz 0.065, turn_spot 144 Hz 0.064, walk 144 Hz 0.063, cast_strike_b 144 Hz 0.063
+```
+Read: slip stays within 0.07 m/s everywhere (worst turn_spot 0.070 at 144 Hz; round 6's worst 0.073); the accelerations
+grow where the body now really moves (the walk's pelvis 9 > 17, the run's hand 41 > 56 at 60 Hz) while the worst angular
+accelerations stay level or fall (stops 642 > 391, stop_4 510 > 317, the sprint 592 > 580 at 60 Hz): more motion, no new
+pops. 120 / 144 Hz peaks move +-30-50% from run to run on this machine (frame-time bursts), as before.
+The drawn pose (`--pose`, 60 Hz, range over the cycle): walk shoulders' turn 15.7 > 16.4 degrees and the staff 11.7 > 18.8,
+the run's chest turn 8.4 > 23.7, chest pitch 2.9 > 7.5, staff hand 21 > 27 cm; the sprint's chest turn 8.5 > 30.6, staff
+hand 28 > 40 cm, lantern 33 > 39 degrees. Open: the review reads 8.6 cm of pelvis travel in the 1.7 m/s walk (round 6:
+6.1) where the clip's own pelvis moves 3.1 cm; the rest comes from the runtime (the foot IK's sink at the stance's end, as
+round 3 noted). It does not read as a bob in the videos; not traced.
+
+Inspected (consecutive 30 fps frames, side / three-quarter / front, before and after): walk, walk to run, run to sprint,
+sprint to run, stop from a run, stop from a walk, turn on the spot, a turn while walking, start from standing (forward and
+back), pivot, standing jump and landing, running jump and landing, ten seconds standing. Videos and side-by-side
+comparisons: the scratchpad's anim_body/final folder (`<move>_<view>_{before,after,compare}.mp4`).
+
+Not yet Destiny-alive (owed):
+- In the air he holds a pose (the air loops drift between two keys): no reach for the ground, no arm balance through
+  the arc; the take-off has no crouch (the jump fires on the press, by design).
+- Starts are 0.3 s pushes planned for the run; starting into a walk uses the same push (reads gentle, not wrong).
+- Stops from a stroll settle quickly; the last half second standing reads still until the first weight shift.
+- The pivot's first frames turn the body ~70 degrees a frame (the Player's facing rate on a reversal, not the clip).
+- Strafes, backing, casts, blows, acts and moves keep round 6's motion (the strafes and backing take the new cycle
+  generator; they were not reviewed in video).
+- Cloth (another owner): at a sprint and on landings the hood's tip flicks up into a bulge at the crown; the leading knee
+  still shows through the closed front in the run.

@@ -30,7 +30,6 @@ extends Node
 ##   status_changed(target, id, stacks, time_left)       applied / refreshed / stacked / expired (stacks 0)
 ##   proc_triggered(id, reason)                          &"surge" lit (reason &"crit" | &"parry" | &"dodge" | &"riposte")
 ##   cast_started(id, total) / cast_stopped(id, reason)  reason &"done" | &"moved" | &"interrupted" | &"cancel"
-##   spell_queued(id)                                     legacy, no longer emitted (no spell queue)
 ##   target_changed(target)                               null = cleared
 ##   skill_cast(id) (existing)                            a spell went off
 ##
