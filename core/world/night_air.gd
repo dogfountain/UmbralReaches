@@ -226,9 +226,9 @@ func _lens() -> void:
 	if _flare.visible != on:
 		_flare.visible = on
 	if on:
-		_flare_mat.set_shader_parameter("gain", g)
-		_flare_mat.set_shader_parameter("level", lv)
-		_flare_mat.set_shader_parameter("tint", _moon.light_color)
+		_flare_mat.set_shader_parameter(&"gain", g)
+		_flare_mat.set_shader_parameter(&"level", lv)
+		_flare_mat.set_shader_parameter(&"tint", _moon.light_color)
 
 
 # --- 1 canopy haze ------------------------------------------------------------------------------------------
@@ -249,8 +249,8 @@ func _canopy(at: Vector3, dt: float) -> void:
 	_haze.global_position = Vector3(at.x, ground - BOX_DROP + BOX.y * 0.5, at.z)
 	var wind := WxState.dir * (0.6 + 2.4 * WxState.strength)
 	_drift += Vector3(wind.x, 0.06, wind.y) * dt
-	_haze_mat.set_shader_parameter("density", d)
-	_haze_mat.set_shader_parameter("drift", _drift)
+	_haze_mat.set_shader_parameter(&"density", d)
+	_haze_mat.set_shader_parameter(&"drift", _drift)
 
 
 # --- 2 cloud shadows -------------------------------------------------------------------------------------------
@@ -264,8 +264,8 @@ func _clouds(at: Vector3, dt: float) -> void:
 	_cloud_off += cloud_dir.normalized() * cloud_speed * dt
 	# the quad moves with the camera in whole metres; the pattern is in world space, so it never swims
 	_cloud.global_position = Vector3(roundf(at.x), at.y + CLOUD_UP, roundf(at.z))
-	_cloud_mat.set_shader_parameter("cover", clampf(cloud_cover, 0.0, 0.97))
-	_cloud_mat.set_shader_parameter("offset", _cloud_off)
+	_cloud_mat.set_shader_parameter(&"cover", clampf(cloud_cover, 0.0, 0.97))
+	_cloud_mat.set_shader_parameter(&"offset", _cloud_off)
 
 
 # --- 3 the weather's light ---------------------------------------------------------------------------------------
