@@ -1,16 +1,27 @@
 shader_type spatial;
 render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
-// A tornado's funnel (weather_fx.gd), drawn in the sky layer like the bolts: the node is scaled about the camera so the funnel keeps its
-// direction and shape at the far plane's reach, and the vertex step pushes it to the far end of the depth range. A few nested layers
-// (tier-scaled) turn at different speeds: a spiral of dust and cloud, wide and torn at the top, a thin whipping rope at the foot.
-// UV.x round the funnel, UV.y 0 top .. 1 foot.
+// A tornado (weather_fx.gd): nested open cones standing on the land at the storm's foot, in the world (real depth: the hills in front
+// hide it, the land behind does not), scaled about the camera only past the far plane's reach. Each layer is bent in the vertex step
+// into a funnel's curve (a thin whipping rope at the foot flaring into the wall cloud) that leans with the wind and snakes; the fragment
+// step winds spiral bands of torn cloud up it, turning at its own speed, thicker where the view passes through more of the funnel
+// (the facing ratio), dark against the sky and lit through by lightning. `skirt` turns a layer into the debris cloud boiling round the
+// foot: a low flared ring of dust and wreckage, densest at the ground.
+// UV.x round the cone, UV.y 0 top .. 1 foot.
 
-uniform vec3 col_a : source_color = vec3(0.08, 0.09, 0.12);
-uniform vec3 col_b : source_color = vec3(0.45, 0.42, 0.38);
-uniform float alpha = 0.5;
+uniform vec3 col_a : source_color = vec3(0.05, 0.055, 0.06);
+uniform vec3 col_b : source_color = vec3(0.32, 0.31, 0.3);
+uniform vec3 amb : source_color = vec3(0.25, 0.3, 0.4);
+uniform float alpha = 0.8;
 uniform float spin = 1.5;
 uniform float clock = 0.0;
 uniform float flash = 0.0;
+uniform float skirt = 0.0;
+uniform float bend = 0.0;                 // the top's lean (m) along lean_dir
+uniform vec2 lean_dir = vec2(1.0, 0.0);
+uniform float seed = 0.0;
+
+varying float v_h;
+varying float v_face;
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float vnoise(vec2 p) {
@@ -20,19 +31,47 @@ float vnoise(vec2 p) {
 }
 
 void vertex() {
-	POSITION = PROJECTION_MATRIX * (MODELVIEW_MATRIX * vec4(VERTEX, 1.0));
-	POSITION.z = POSITION.w * 0.000001;
+	// the mesh is a cylinder of radius 1, height 1 centred on its foot + 0.5: reshape it
+	float h = clamp(VERTEX.y + 0.5, 0.0, 1.0);        // 0 foot .. 1 top
+	v_h = h;
+	vec2 dir = normalize(VERTEX.xz + vec2(1e-5, 0.0));
+	float r;
+	if (skirt > 0.5) {
+		r = mix(1.0, 0.55, h) + 0.12 * sin(UV.x * 6.2832 * 3.0 + clock * 0.7 + seed);
+	} else {
+		// a rope at the foot, a slow trumpet flare, the wall cloud's wide lip at the top
+		r = 0.07 + 0.22 * h + 0.6 * pow(h, 4.0);           // a cone: a stout foot, widening, flaring into the wall cloud
+		r *= 1.0 + 0.1 * sin(h * 17.0 - clock * 2.4 + seed) + 0.06 * sin(UV.x * 6.2832 * 2.0 + h * 9.0 - clock * spin);
+	}
+	vec3 v = vec3(dir.x * r, h, dir.y * r);
+	if (skirt < 0.5) {
+		// the column snakes and leans: the foot wanders, the top trails the wind
+		float s = sin(h * 4.0 - clock * 0.9 + seed) * 0.06 * (1.0 - h) + sin(h * 2.3 + clock * 0.4) * 0.03;
+		v.xz += vec2(s, cos(h * 3.3 - clock * 0.7 + seed) * 0.05 * (1.0 - h));
+		v.xz += lean_dir * bend * h * h;
+	}
+	VERTEX = v - vec3(0.0, 0.5, 0.0);
 }
 
 void fragment() {
-	float h = 1.0 - UV.y;                               // 0 at the foot, 1 at the top
-	float swirl = UV.x * 6.2832 * 3.0 + h * 11.0 - clock * spin;
-	float n = vnoise(vec2(swirl * 0.35, h * 5.0 - clock * 0.6)) * 0.6 + vnoise(vec2(swirl * 0.9, h * 13.0 - clock * 1.4)) * 0.4;
-	float rope = smoothstep(0.1, 0.55, n);
-	vec3 col = mix(col_a, col_b, n * (0.5 + 0.5 * h));
-	col += vec3(0.5, 0.6, 1.0) * flash * 0.5 * n;
-	float foot = smoothstep(0.0, 0.08, h);
-	float top = smoothstep(1.0, 0.82, h);
+	float h = v_h;
+	float face = abs(dot(normalize(NORMAL), normalize(VIEW)));
+	float swirl = UV.x * 6.2832 * 3.0 + h * (skirt > 0.5 ? 3.0 : 14.0) - clock * spin;
+	float n = vnoise(vec2(swirl * 0.5, h * 6.0 - clock * 0.5)) * 0.55 + vnoise(vec2(swirl * 1.4, h * 19.0 - clock * 1.6)) * 0.3
+		+ vnoise(vec2(swirl * 3.7, h * 41.0 - clock * 2.6)) * 0.15;
+	float bands = smoothstep(0.25, 0.7, n);
+	vec3 col = mix(col_a, col_b, n * (0.35 + 0.65 * h)) * (0.35 + amb * 0.6);
+	col += vec3(0.5, 0.56, 0.72) * flash * (0.15 + 0.35 * n) * (0.5 + face * 0.5);
+	col += amb * 0.35 * pow(1.0 - face, 2.0);                  // the sky behind catches its edges: the silhouette reads
+	float a;
+	if (skirt > 0.5) {
+		col = mix(col_a * 1.3, col_b * vec3(1.0, 0.92, 0.8), n) * (0.5 + amb) + vec3(0.6, 0.68, 0.9) * flash * 0.4 * n;
+		a = alpha * smoothstep(0.15, 0.75, n) * (1.0 - smoothstep(0.25, 1.0, h)) * smoothstep(0.0, 0.03, h) * (0.35 + 0.65 * face);
+	} else {
+		float foot = smoothstep(0.0, 0.015, h);
+		float top = 1.0 - smoothstep(0.85, 1.0, h);
+		a = alpha * (0.25 + 0.75 * bands) * (0.3 + 0.7 * pow(face, 0.7)) * foot * top;
+	}
 	ALBEDO = col;
-	ALPHA = alpha * rope * foot * top;
+	ALPHA = clamp(a, 0.0, 0.97);
 }

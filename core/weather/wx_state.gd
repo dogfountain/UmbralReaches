@@ -15,6 +15,10 @@ static var turbulence := 0.1             ## the eased wind_turbulence 0..1
 static var shear := 0.0                  ## 0..1 a wind shear sweeping the land now (the foliage's wx_shear)
 static var gale := 0.0                   ## 0..1 the wind at its hardest (the foliage's wx_wind.z)
 static var flash := 0.0                  ## 0..1 lightning's light, this frame (Access.flash applied): the sky, the key light and the ambient follow it
+static var flash_dir := Vector3(0.0, 0.5, -1.0)   ## unit vector from the camera TOWARD this frame's flash (a bolt, sheet lightning, a meteor)
+static var flash_col := Color(0.8, 0.86, 1.0)     ## its colour
+static var funnel := Vector3.INF         ## a tornado's foot (world), INF when none stands
+static var shake := 0.0                  ## the last tremor jolt's strength 0..1 (weather_fx)
 static var lightning_active := false     ## a thunder kind holds the camera: the old front's strikes stand down (one lightning system)
 static var wet := 0.0                    ## 0..1 the sky's wish for the ground: rain, hail melt, fog drip (weather_life eases the ground to it)
 static var ice := 0.0                    ## 0..1 the sky's wish for frost and glaze
@@ -40,6 +44,48 @@ static var dim := 1.0                    ## x the moon's light (an eclipse storm
 static var fog_depth := 0.0              ## m added to the depth fog's start (negative = nearer), eased (Weather._apply_env reads it)
 static var fog_vol := 0.0                ## volumetric fog density added, eased
 static var strike_risk := 0.0            ## 0..1 how likely a strike seeks the high ground near the wanderer
+
+# THE LIGHT (docs/world_aaa/weather_lighting.md, the contract): what the weather asks of the lighting this frame, blended over the kinds
+# at the camera by their weight and eased (wx_light.gd, every frame). The lighting system (atmosphere.gd, light_director.gd) renders it;
+# the surfaces (surface_cover) read wet_spec, sparkle and flash. Clear night = these identity values. Colours named *_tint / *_color /
+# fog_albedo are MULTIPLIERS on the lighting's own (white = unchanged); fog_emission and sky_tint are added light; fog_aniso is added to
+# the base anisotropy; cloud_speed is m/s of the cloud shadows; sky_dir and flash_dir point FROM the camera TOWARD the light;
+# ember 0..1 is hot embers falling and landing (ember hail, ash storm, fire sky: the surfaces' ember glow; not in the lighting doc's table).
+# local_lights: [{pos, color, energy, range}] short-lived real lights the weather wants (wisps, a meteor's head and its glowing stone,
+# a burning struck tree); the LightDirector's budget decides which it renders. Set `lit_by_director` true once the lighting renders
+# this contract: the weather's own stand-in lights (weather_fx's key and fallback omnis, the bolts' flash key) then stand down.
+const LIGHT_CLEAR := {
+	"key_mul": 1.0, "key_color": Color(1, 1, 1), "cloud_cover": 0.2, "cloud_speed": 1.5, "cloud_dir": Vector2(0.8, 0.6),
+	"ambient_mul": 1.0, "ambient_tint": Color(1, 1, 1), "sky_emission": 0.0, "sky_tint": Color(0, 0, 0), "sky_dir": Vector3(0, 1, 0),
+	"fog_density_add": 0.0, "fog_albedo": Color(1, 1, 1), "fog_emission": Color(0, 0, 0), "fog_aniso": 0.0, "shaft_mul": 1.0,
+	"flash": 0.0, "flash_dir": Vector3(0, 0.5, -1), "flash_color": Color(0.8, 0.86, 1.0), "exposure_bias": 0.0,
+	"fire_mul": 1.0, "lamp_flicker": 1.0, "wet_spec": 0.0, "sparkle": 0.0, "ember": 0.0, "local_lights": [],
+}
+static var light := LIGHT_CLEAR.duplicate(true)
+static var lit_by_director := false
+static var _locals := {}                 ## owner key -> {pos, color, energy, range}
+
+
+## A short-lived real light the weather wants (key: who owns it). An empty dictionary takes it away. Owners keep ONE dictionary per light
+## and change its fields in place each frame: the published list is rebuilt only when a light comes or goes (no per-frame allocation).
+static func set_local(key: String, info: Dictionary) -> void:
+	if info.is_empty():
+		if _locals.has(key):
+			_locals.erase(key)
+			_rebuild_locals()
+		return
+	if _locals.has(key) and is_same(_locals[key], info):
+		return
+	_locals[key] = info
+	_rebuild_locals()
+
+
+static func _rebuild_locals() -> void:
+	var arr: Array = light.get("local_lights", [])
+	arr.clear()
+	for k: String in _locals:
+		arr.append(_locals[k])
+	light["local_lights"] = arr
 
 
 static func get_w(id: String) -> float:
@@ -78,3 +124,7 @@ static func reset() -> void:
 	dim = 1.0
 	fog_depth = 0.0
 	fog_vol = 0.0
+	funnel = Vector3.INF
+	shake = 0.0
+	_locals.clear()
+	light = LIGHT_CLEAR.duplicate(true)

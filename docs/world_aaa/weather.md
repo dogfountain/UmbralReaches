@@ -92,36 +92,69 @@ somewhere, while a night still contains clear stretches (a slot rests 20-75 s, a
 
 ## Systems
 
-- **Sky** (`weather_sky.gdshader`, one sphere in the sky layer, premultiplied): cloud deck, fire sky, aurora curtains, blood sky, void veins, the storm wall toward the
-  nearest approaching body (ragged edge, distant lightning flickering inside it), lightning's light. Blended from every kind present, eased.
-- **Particles** (`weather_fx.gd`): four pools (streak, flake, glow, chunk) follow the camera; each takes the profile of the strongest kind that wants it (18 profiles),
-  fades out, swaps and fades in. A profile change never pops. Pools are sized by tier and only an `amount_ratio` moves.
-- **Lightning** (`weather_bolts.gd`): a real branching ribbon mesh (main stroke, 3 to 5 branches, twigs), flicker (on, off, return stroke, glow), the flash directional light (shadows at
-  High), a pooled omni at near bolts' feet, thunder at distance / 343 m/s (crack near, roll far; the `thundered` signal on arrival so the animals still react), strikes on the highest of five
-  looks, scorch rings, grass fires, the telegraphed strike on an exposed wanderer.
-- **Lens** (`weather_post.gdshader`): rain drops sliding down the glass, frost creeping from the edges, a veil and vignette in the weather's colour; alpha only, no screen copy.
-- **Light** (the weather key): one shadowless directional light, the weather's colour; fire sky lights from below.
-- **Ground:** the lighting system's `wetness` and `frost` globals follow `WxState.wet` / `ice`; the far cards and moon follow fog and `dim`; the depth and volumetric fog offsets follow `WxState.fog_depth` / `fog_vol`.
-- **Sound** (`weather_synth.gd`, `weather_audio.gd`): 15 procedural looping beds, built once behind the loading cover, level eased 0.9 s, a third of their level indoors.
-- **Smoothness rule (Luke):** every published value is exponentially eased per frame; the wind globals are written each frame they move; a particle profile swap fades; the sky, light and lens ease 0.9 to 1.5 s.
+The second pass (24 Nov, after the lead's 23-kind review sent the first back: "no rain streaks at all", "the lens drops read as soft white blobs",
+"no funnel", "no fog volume", "giant out-of-focus orbs") rebuilt the air, the particles, the lens, the funnel and the lights:
 
-## Tiers and cost (the WEATHER rows in `core/world/lighting_quality.gd`)
+- **The air** (`weather_air.gdshader`, ONE full-screen pass, `weather_fx.gd` drives it): depth layers round the camera (3/4/5 cylinders by tier at 1.6, 3.2, 6.4,
+  12.8, 25.6 m, each intersected analytically along the view ray and skipped behind the scene's depth) holding fields of drops that fall in a frame of their own
+  (so every drop moves at its real speed and slants with the crosswind seen on screen), stretched along their motion, width clamped to a pixel with the alpha
+  scaled down; two far CURTAIN layers of streaked noise (rain, snow, ash, dust sheets over the land, swept round in bands, lit by every flash); the HAZE between
+  the layers (whiteout, dust wall, rain mist, ash murk, ground-hugging fog), integrated per segment with wind-streaked noise. Modes: streak (rain, sleet, hail),
+  flake (snow, ash, grit, void ash), glow (embers rising, cinders falling), insect (locusts in drifting clumps). Profiles: `AIR` and `KIND_AIR` in weather_fx.gd;
+  haze per kind `KIND_HAZE`. One draw, no screen copy.
+- **The near particles** (`weather_fx.gd` pools; `weather_mote.gdshaderinc`, `weather_mote.gdshader` lit, `weather_mote_add.gdshader` additive): four pools
+  (streak, flake, glow, chunk) for the drops you pass through, each particle a quad stretched along its velocity and turned to the eye (millimetre widths,
+  pixel-clamped, gone within 0.5 m of the lens): rain and sleet streaks LIT by every lamp and fire (and from behind), snowflakes and ash flecks, grit, tumbling
+  leaves (gale, tornado), locusts with beating wings, void ash rising, real sparks (embers rise, flicker and die by age), hailstones, falling cinders. 15 profiles.
+- **The body of air** (`weather_fog.gdshader`, one FogVolume riding with the camera inside the volumetric fog, so lamps and fires light it): fog banks rolling low
+  (fog bank, wisp swarm), the blizzard whiteout, the dust storm's brown wall, ash murk, rain mist, tremor dust, the ghost mist with tall pale shapes drifting in it.
+  `KIND_FOG`; its density is tiered (0.6/0.85/1.0).
+- **Sky** (`weather_sky.gdshader`): as before, and lightning's light inside the deck now comes from the flash's direction (`flash_dir`).
+- **Lightning and what falls** (`weather_bolts.gd`): near strikes (within 300 m) stand in the world with real depth from the cloud base to the ground, far ones in
+  the sky layer; strikes favour the view and a tornado's foot; sheet lightning flickers inside the clouds between strikes (with a far roll); every flash publishes
+  `WxState.flash`, `flash_dir`, `flash_col`. Meteors (starfall): streaks with a burning head and a tail that burns out, and now and then one that comes down in
+  view: a moving light as it falls, a flash, a fireball, a shockwave ring, debris and burning fragments, a smoke column, a boom and a jolt of the view by distance,
+  a cooling stone glowing for a minute; close ones are telegraphed 2.6 s ahead and hurt only within 4.5 m. The ember hail's bigger embers burst where they land.
+  Every ground strike calls `ground_impact(pos, radius, kind)` -> `CoverSim.impact()` (the surface cover's crater, scorch and cracks).
+  Bolt and meteor meshes are pooled (rebuilt into the slot's own ArrayMesh), bursts are fixed option sets warmed at load.
+- **Files:** `weather_fx.gd` (the air, the pools, the body, the sky, the lens, the key; its tables in `weather_fx_tables.gd`), `weather_shapes.gd` (the funnel, wisps, figures, tremor, the hail's bounce), `weather_bolts.gd` (bolts, sheets, meteors, bombs, impacts; meshes in `weather_bolt_mesh.gd`, struck trees in `weather_trees.gd`), `wx_light.gd` (the light contract).
+- **The funnel** (`weather_funnel.gdshader`): nested open cones bent in the vertex step into a rope at the foot flaring to the wall cloud, leaning with the wind,
+  spiral bands of torn cloud turning up it, standing in the world (real depth) within 360 m, scaled about the camera beyond; a debris skirt boiling round the foot;
+  a ring of wreckage whirling (GPU particles, orbit velocity). Lightning favours it.
+- **Wisps** (`weather_wisp.gdshader`, wisp swarm): a few small cold flames low over the ground that drift, hesitate, go out and kindle again, and LEAD: the group
+  moves on along its heading when the wanderer comes within 16 m and waits when he lags. Their light: the two nearest through `WxState` local lights.
+- **Figures** (`weather_ghost.gdshader`, ghost mist): pale hooded shapes, barely there, standing 14-34 m off in the mist, there and gone.
+- **Tremors**: a jolt every few seconds (the camera's own kick, Access-scaled), dust trickling from roofs and rock round the wanderer (downward rays find what
+  stands over the ground), fine grit in the air, dust where a rock lands.
+- **Lens** (`weather_post.gdshader`: tint, frost with sharper crystals, vignette; `weather_lens.gdshader` at High only: small sharp drops that refract the frame,
+  a few running down with a wet trail; it reads the screen, so it is drawn only while there is rain on the glass).
+- **The light contract** (`wx_light.gd` -> `WxState.light`, docs/world_aaa/weather_lighting.md): each kind's `light` block blended by weight, eased 0.8 s; the flash
+  fields and local lights live. The weather's own key light, flash key and two fallback omnis stand down once the lighting sets `WxState.lit_by_director`.
+- **Ground:** the lighting system's `wetness` and `frost` globals follow `WxState.wet` / `ice`; the depth and volumetric fog offsets follow `WxState.fog_depth` / `fog_vol`.
+- **Sound** (`weather_synth.gd`, `weather_audio.gd`): 15 procedural looping beds, built once behind the loading cover, level eased 0.9 s.
+- **Ambient glows** (Luke: "meaningful and not cartoonish"): the village's floating wisp orbs and coloured mote swarm are gone (glimmers.gd); fireflies are
+  pin-points of warm yellow-green that flash for a third of a second every five to nine seconds, six to ten to a cluster, and go down in any intense weather.
+- **Smoothness rule (Luke):** every published value is exponentially eased per frame; a particle or air profile swap fades out and in.
 
-Separate from the lighting budget, only while an intense weather holds the camera (a clear night costs 0): at most +0.9 ms GPU at High, +0.5 ms at Medium, +0.15 ms at Low (expected; measured once at the end).
+## Tiers and cost
+
+Separate from the lighting budget, only while an intense weather holds the camera (a clear night costs 0).
 
 | | Low | Medium | High |
 |---|---|---|---|
-| streak / flake / glow / chunk pools | 900 / 260 / 140 / 80 | 1600 / 480 / 240 / 150 | 2600 / 800 / 380 / 240 |
-| lens drops | off (tint, vignette stay) | half | full |
+| streak / flake / glow / chunk pools (lighting_quality.gd WX rows) | 900 / 260 / 140 / 80 | 1600 / 480 / 240 / 150 | 2600 / 800 / 380 / 240 |
+| air drop layers (+ 2 curtains) | 3 | 4 | 5 |
+| body of air density share | 0.6 | 0.85 | 1.0 |
+| lens drops (screen read) | off | off | on |
 | frost at the screen edge | off | on | on |
-| key light energy | 0.6 | 0.85 | 1.0 |
 | flash light shadows | off | off | on |
-| pooled strike omni lights | 0 | 1 | 2 |
-| funnel layers | 2 | 3 | 4 |
-| wind shaders | on | on | on (shader math) |
+| funnel layers (+ skirt) | 2 | 3 | 4 |
+| funnel debris | 90 | 180 | 300 |
+| wisps / figures | 5 / 2 | 8 / 4 | 11 / 5 |
 
-Everything is pooled and built once; the shaders and pipelines are drawn once behind the loading cover (`Weather.warm`, called by the loading screen's warm-up): all four pools, the sky,
-the lens, a funnel layer, a bolt, a scorch, the flash light, and each burst colour the weather throws; the bark shader is warmed with the other bark materials by `world_warm.gd`.
+Everything is pooled and built once; the shaders and pipelines are drawn once behind the loading cover (`Weather.warm`): the four pools, the air, the body,
+the sky, both lens rects, the funnel and its debris, the wisps, a figure, the tremor dust, a bolt in both layers, a meteor, a scorch, the flash light, and every
+impact burst at each of its three sizes.
 
 ## Debugging and what to capture
 

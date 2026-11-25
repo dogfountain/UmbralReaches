@@ -12,6 +12,7 @@ extends Node
 ## Under a roof (the Weather's `outdoor`), indoors and underground none of it reaches him. Cost: a timer step four times a second, a physics hook
 ## only while a tornado is near. Load by path.
 
+const TickPhase := preload("res://core/util/tick_phase.gd")
 const WxState := preload("res://core/weather/wx_state.gd")
 const Kinds := preload("res://core/weather/weather_kinds.gd")
 const NightFx := preload("res://core/world/night_life/night_fx.gd")
@@ -31,6 +32,7 @@ var _pull := Vector3.ZERO              ## m/s the funnel asks of the wanderer no
 
 
 func setup(w: Variant, d: Variant, b: Variant) -> void:
+	_fire_t = TickPhase.first(self, 1.1)
 	name = "WeatherPlay"
 	weather = w
 	director = d
@@ -89,7 +91,7 @@ func _process(delta: float) -> void:
 	if bolts != null:
 		_fire_t -= dt
 		if _fire_t <= 0.0:
-			_fire_t = 1.1
+			_fire_t = TickPhase.next(_fire_t, 1.1)
 			for f: Dictionary in bolts.fires:
 				var fp: Vector3 = f.pos
 				if Vector2(fp.x - pos.x, fp.z - pos.z).length() < 2.4 and absf(fp.y - pos.y) < 3.0:
@@ -140,6 +142,7 @@ func _rock_step(delta: float, p: Node3D) -> void:
 		if float(r.t) <= 0.0:
 			var at: Vector3 = r.at
 			NightFx.burst(at + Vector3(0, 0.3, 0), Color(0.6, 0.45, 0.32, 0.9), "kill", Vector3.UP)
+			NightFx.burst(at + Vector3(0, 0.2, 0), Color(0.4, 0.36, 0.32, 0.55), "dust", Vector3.UP)
 			# it stays where it fell: a rock in a crater of cracks and dust (the cover map; weather_litter.gd keeps the stone)
 			CoverSim.mark(Vector2(at.x, at.z), 4.5, {"cracks": 1.0, "dust": 0.8, "litter": 0.6})
 			CoverSim.leave("rock", at)
@@ -159,5 +162,5 @@ func _rock_step(delta: float, p: Node3D) -> void:
 func warm(on: bool, at := Vector3.ZERO) -> void:
 	if not on:
 		return
-	for c: Array in [[Color(0.55, 0.42, 0.3, 0.7), "scar"], [Color(0.6, 0.45, 0.32, 0.9), "kill"], [Color(2.0, 0.8, 0.2), "hurt"], [Color(0.9, 0.95, 1.2), "shaken"]]:
+	for c: Array in [[Color(0.55, 0.42, 0.3, 0.7), "scar"], [Color(0.6, 0.45, 0.32, 0.9), "kill"], [Color(2.0, 0.8, 0.2), "hurt"], [Color(0.9, 0.95, 1.2), "shaken"], [Color(0.4, 0.36, 0.32, 0.55), "dust"]]:
 		NightFx.burst(at, c[0], String(c[1]), Vector3.UP)

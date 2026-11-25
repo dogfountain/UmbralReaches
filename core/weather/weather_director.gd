@@ -14,6 +14,7 @@ extends Node
 const Kinds := preload("res://core/weather/weather_kinds.gd")
 const WxState := preload("res://core/weather/wx_state.gd")
 const Reg := preload("res://core/world/night_life/night_registry.gd")
+const WxLight := preload("res://core/weather/wx_light.gd")
 
 signal began(id: String)
 signal ended(id: String)
@@ -60,6 +61,7 @@ func _exit_tree() -> void:
 
 func _process(delta: float) -> void:
 	_ease(delta)
+	WxLight.step(delta)
 	_acc += delta
 	if _acc < TICK:
 		return
@@ -82,6 +84,13 @@ func force(id: String, at := Vector2.INF) -> Dictionary:
 	if at == Vector2.INF:
 		ev.t = float(ev.life[0])                  # skip the ease in
 		ev.follow = true                          # a forced event rides with the camera and holds its peak (renders, the trailer, debugging)
+		if bool(Kinds.f(id, "funnel", false)):
+			# a funnel over the camera is no view: it stands 230 m ahead, the storm round it still over you
+			var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
+			var f := -cam.global_basis.z if cam != null else Vector3(0, 0, -1)
+			var f2 := Vector2(f.x, f.z).normalized() if Vector2(f.x, f.z).length() > 0.01 else Vector2(0, -1)
+			var r2 := Vector2(-f2.y, f2.x)
+			ev.foff = (f2 * cos(0.38) + r2 * sin(0.38)) * 230.0          # a little right of the view's centre
 	events.append(ev)
 	began.emit(id)
 	return ev

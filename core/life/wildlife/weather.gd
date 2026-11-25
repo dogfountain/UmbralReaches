@@ -418,7 +418,7 @@ func _build_rain() -> void:
 func _build_splash() -> void:
 	_splash = GPUParticles3D.new()
 	_splash.name = "RainSplash"
-	_splash.amount = 420
+	_splash.amount = 640                  # 24 Nov: a downpour boils on the ground
 	_splash.lifetime = 0.28
 	_splash.local_coords = false
 	_splash.visibility_aabb = AABB(Vector3(-16, -8, -16), Vector3(32, 16, 32))
@@ -1010,12 +1010,12 @@ func _follow(cam: Camera3D, dt: float) -> void:
 	_veil_step(cp, dt)
 	_rain.global_position = cp + fwd * 7.0 + Vector3(0, 10, 0)
 	var rr := float(state.rain) * outdoor
-	if _rain.amount_ratio != rr:
-		_rain.amount_ratio = rr
-	if _rain.emitting != (rr > 0.01):
-		_rain.emitting = rr > 0.01
-	# a material write is a material update: only while there is rain to steer, and only once the
-	# slant has changed enough to see
+	var dz := rr * (1.0 - clampf(WxState.active * 1.6, 0.0, 1.0))      # the intense weather draws its own rain (weather_fx.gd): no double rain
+	if _rain.amount_ratio != dz:
+		_rain.amount_ratio = dz
+	if _rain.emitting != (dz > 0.01):
+		_rain.emitting = dz > 0.01
+	# a material write is a material update: only while there is rain to steer, and only once the slant has changed enough to see
 	if _rain.emitting:
 		var rd := Vector3(wind_dir.x * gust * 0.25, -1, wind_dir.z * gust * 0.25)
 		if rd.distance_squared_to(_rain_dir) > 0.0004:

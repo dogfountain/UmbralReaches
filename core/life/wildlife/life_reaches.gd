@@ -133,7 +133,7 @@ static func _hand_placed(dir: Node3D) -> void:
 		var s: Vector2 = FIREFLIES[i]
 		if not _clear(s, 16.0, 5.0):
 			continue
-		var n := 12 + (i % 3) * 4
+		var n := 6 + (i % 3) * 2                     # 24 Nov: a few to a cluster, not a cloud of green
 		var mmi := LifeKit.group("firefly", n)
 		mmi.name = "FirefliesR"
 		for k in n:
@@ -772,7 +772,7 @@ static func _fireflies(dir: Node3D, reg: Dictionary, rng: RandomNumberGenerator,
 				spaced = false
 		if not spaced:
 			continue
-		var cnt := 12 + (made % 3) * 4
+		var cnt := 6 + (made % 3) * 2
 		var mmi := LifeKit.group("firefly", cnt)
 		mmi.name = "FirefliesR"
 		for k in cnt:

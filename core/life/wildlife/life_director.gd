@@ -144,7 +144,8 @@ func near_enemies() -> Array[Vector3]:
 	return _enemies
 
 
-const LifeThin := preload("res://core/life/wildlife/life_thin.gd")       ## 22 Nov: 20 % less life (KEEP, the thinning rule)
+const LifeThin := preload("res://core/life/wildlife/life_thin.gd")
+const WxState := preload("res://core/weather/wx_state.gd")       ## 22 Nov: 20 % less life (KEEP, the thinning rule)
 var _thin := LifeThin.new()
 func _add_group(g: Node3D) -> void:
 	var n: int = g.positions().size()
@@ -640,7 +641,7 @@ func _place_fireflies() -> void:
 		spots.append(Vector3(q.x, 0.0, q.y))
 	var i := 0
 	for s in spots:
-		var n := maxi(1, roundi(float(12 + (i % 3) * 3) * LifeThin.KEEP))        # 22 Nov: 20 % less life
+		var n := maxi(1, roundi(float(6 + (i % 3) * 2) * LifeThin.KEEP))         # 22 Nov: 20 % less life; 24 Nov: a few to a cluster, not a cloud
 		var mmi := LifeKit.group("firefly", n)
 		mmi.name = "Fireflies"
 		for k in n:
@@ -997,8 +998,8 @@ func _weather_uniforms() -> void:
 		return
 	_wx_t = TickPhase.next(_wx_t, 0.25)
 	var wx: Dictionary = weather.state
-	var rain := float(wx.rain)
-	var wind := float(weather.gust)
+	var rain := maxf(float(wx.rain), WxState.wet)
+	var wind := maxf(float(weather.gust), WxState.gale + WxState.active * 0.6)   # the intense weather sends them down too (24 Nov)
 	var key := "%.2f %.2f %s" % [rain, wind, tide]
 	if _wx_last.get("k", "") == key:
 		return

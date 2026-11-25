@@ -1,21 +1,30 @@
 extends Node
-## THE LIGHTNING SYSTEM (Luke, 24 Nov: "forked lightning bolts in the sky (a real branching mesh), the land lit for a frame with sharp shadows,
-## thunder delayed by the bolt's distance, occasional strikes on high ground that scorch it"). ONE system for every weather that throws
-## lightning (thunderstorm, hail, monsoon, tornado, void, eclipse, dry lightning) and the starfall's streaks:
-##   BOLTS     a pool of three slots. A strike builds a branching ribbon mesh (a main stroke, three to five branches, each with its own twigs) in
-##             the sky layer, drawn with weather_bolt.gdshader in the weather's colour (white-blue, violet, copper, dry gold). The flash flickers:
-##             on, off, a return stroke, a dying glow, the strike's gain falling with its distance.
-##   LIGHT     the land lit for the flash: a pooled omni at the foot of a near strike (two in the pool), and ONE directional "flash" light from the
-##             strike's side (sharp shadows at High, none below), plus WxState.flash for the sky, the ambient and the old Reg.flash cards.
-##   THUNDER   arrives after the flash by distance / 343 m/s (scaled by the director's time scale): a sharp crack near, a long roll far
-##             (the existing synths), the Weather's `thundered` signal on arrival so the animals react as they always did.
-##   STRIKES   a strike seeks HIGH ground: of five points near the storm's pick the highest wins; it scorches it (a dark ring that fades over a
-##             minute, an ember rim) and, for dry lightning, starts a grass fire (embers, glow, a hazard the wanderer can see and avoid).
-##             If the wanderer stands exposed on a rise in a storm, a strike may come for him: the air whines and sparks gather at the spot
-##             1.4 s before it, and it hurts only if he is still within 3 m (step off the rise or under a roof: fair, readable).
-##   STREAKS   the starfall: a falling star's ribbon across the sky, now and then a crater glowing where it landed.
-## Cost: nothing when no storm is on; a strike builds one small mesh (about 600 vertices) and sets a light or two. All nodes are made once.
+## THE LIGHTNING SYSTEM AND WHAT FALLS FROM THE SKY (Luke, 24 Nov: "forked lightning bolts in the sky (a real branching mesh), the land lit for
+## a frame with sharp shadows, thunder delayed by the bolt's distance, occasional strikes on high ground that scorch it"; "for things like
+## meteors they can visibly strike the ground and produce explosion here and there"). ONE system for every weather that throws lightning
+## (thunderstorm, hail, monsoon, tornado, void, eclipse, dry lightning), the starfall's meteors and the ember hail's falling bombs:
+##   BOLTS     a pool of three slots. A strike builds a branching ribbon mesh (a main stroke, three to five branches, each with its own twigs)
+##             drawn with weather_bolt.gdshader in the weather's colour. A NEAR strike (within 300 m) stands in the world with real depth from
+##             the cloud base to the ground (the trees in front hide it, the land behind does not); a far one is drawn in the sky layer.
+##             Strikes favour the view (most land where you look) and a tornado's foot. The flash flickers: on, off, a return stroke, a
+##             dying glow, its gain falling with distance.
+##   SHEETS    sheet lightning inside the clouds between strikes: a flicker that lights the deck from within toward one side, a far roll.
+##   LIGHT     WxState.flash / flash_dir / flash_col every frame (the sky, the air, the lighting's contract read them), a pooled omni at the
+##             foot of a near strike, and the "flash" directional light from the strike's side (sharp shadows at High), which stands down
+##             when the lighting system renders the contract (WxState.lit_by_director).
+##   THUNDER   arrives after the flash by distance / 343 m/s: a sharp crack near, a long roll far, the Weather's `thundered` signal.
+##   STRIKES   a strike seeks HIGH ground (of five looks near its pick the highest); it scorches it and, for dry lightning, starts a grass
+##             fire. If the wanderer stands exposed on a rise in a storm, a strike may come for him, telegraphed 1.4 s ahead.
+##   METEORS   the starfall: streaks across the sky (a burning head, a tail that burns out) and now and then one that comes DOWN in view:
+##             its head lights the land as it passes (a moving light), it strikes with a blinding flash, a fireball, a shockwave ring, debris
+##             and burning fragments thrown out, a smoke column drifting on the wind, a boom by distance, a jolt of the view by distance, a
+##             cooling stone glowing in the crater (a local light, for a minute). Mostly far; now and then close, and then fair: a rising
+##             glow and a marked spot 2.6 s ahead, and it hurts only within 4.5 m.
+##   BOMBS     the ember hail's bigger embers striking near: a burst of fire and sparks, a small burn.
+##   IMPACTS   every ground strike goes to CoverSim.impact(pos, radius, kind): the crater, scorch and cracks are the surface cover's.
+## Cost: nothing when no storm is on; pooled meshes, lights and bursts, all made once and warmed under the loading cover.
 
+const TickPhase := preload("res://core/util/tick_phase.gd")
 const WxState := preload("res://core/weather/wx_state.gd")
 const CoverSim := preload("res://core/weather/cover_sim.gd")
 const Kinds := preload("res://core/weather/weather_kinds.gd")
@@ -25,12 +34,29 @@ const Access := preload("res://ui/access.gd")
 const LifeSynth := preload("res://core/life/wildlife/life_synth.gd")
 const ScapeSynth := preload("res://core/life/wildlife/scape_synth.gd")
 const NightFx := preload("res://core/world/night_life/night_fx.gd")
+const BoltMesh := preload("res://core/weather/weather_bolt_mesh.gd")
+const WxTrees := preload("res://core/weather/weather_trees.gd")
 
-const SKY_R := 60.0
+const SKY_R := BoltMesh.SKY_R
 const SOUND_MS := 343.0
 const SLOTS := 3
 const SCORCHES := 6
 const HIGH_LOOKS := 5
+const REAL_D := 300.0                        ## a strike nearer than this stands in the world (the far plane is 420 m)
+const METEOR_SLOTS := 2
+
+## the impact's bursts (Vfx pools an emitter per colour and options: these exact ones are built under the loading cover)
+const FIREBALL := {"count": 46, "life": 1.1, "speed": Vector2(5.0, 18.0), "size": 0.9, "gravity": -5.0, "spread": 75.0, "damping": 1.8}
+const FRAGMENTS := {"count": 34, "life": 2.2, "speed": Vector2(7.0, 19.0), "size": 0.16, "gravity": 9.0, "spread": 65.0, "damping": 0.25, "trail": 0.35}
+const DEBRIS := {"count": 40, "life": 2.0, "speed": Vector2(6.0, 17.0), "size": 0.35, "gravity": 9.5, "spread": 60.0, "damping": 0.3, "additive": false}
+const SMOKE := {"count": 22, "life": 7.0, "speed": Vector2(2.0, 7.0), "size": 5.0, "gravity": -1.1, "spread": 22.0, "damping": 0.7, "additive": false}
+const CORE := {"count": 8, "life": 0.55, "speed": Vector2(0.5, 3.0), "size": 3.2, "gravity": -3.0, "spread": 180.0, "damping": 2.0, "scale_var": 0.4}
+const COL_CORE := Color(3.2, 2.2, 1.2)
+const BOMB := {"count": 26, "life": 0.9, "speed": Vector2(3.0, 9.0), "size": 0.12, "gravity": 7.0, "spread": 70.0, "damping": 0.6, "trail": 0.2}
+const COL_FIRE := Color(2.6, 1.25, 0.45)
+const COL_FRAG := Color(2.4, 0.9, 0.25)
+const COL_DEBRIS := Color(0.12, 0.1, 0.08, 1.0)
+const COL_SMOKE := Color(0.16, 0.145, 0.135, 0.55)
 
 var weather: Variant                         ## the Weather node (core/life/wildlife/weather.gd)
 var director: Variant                        ## the WeatherDirector
@@ -38,6 +64,8 @@ var tier := 1
 var rng := RandomNumberGenerator.new()
 var fires: Array[Dictionary] = []           ## live grass fires: {pos, t, life} (the play seat reads them)
 var strikes := 0                            ## all strikes so far
+var meteors := 0                            ## meteors that came down
+var landed_ms := 0                          ## when the last one struck (Time.get_ticks_msec)
 var last := {}                              ## the last strike: {at, dist, delay, near, high}
 
 var _slots: Array[Dictionary] = []
@@ -50,9 +78,23 @@ var _snd_i := 0
 var _pend: Array[Dictionary] = []           ## strikes called for the wanderer: {t, at}
 var _auto_t := 0.0
 var _streak_t := 4.0
+var _fall_t := 8.0                          ## the next meteor to come down
+var _bomb_t := 3.0
 var _fire_t := 0.0
+var _sheet_t := 3.0
+var _sheet := {"t": -1.0, "gain": 0.0, "dir": Vector3.UP, "len": 0.5}
+var _met: Array[Dictionary] = []            ## meteor slots: {mi, mat, t, dur, a, b, at, land, near, dist, warned}
+var _booms: Array[Dictionary] = []          ## impacts whose sound and shock are still on their way: {t, at, dist, big}
+var _stones: Array[Dictionary] = []         ## cooling stones: {at, t, life, key}
+var _flash_imp := {"t": -1.0, "gain": 0.0, "at": Vector3.ZERO}
 var _tex: ImageTexture
 var _warming := false
+var _warn_l := {}                           ## the warning glow's local light (one dictionary, reused)
+var _roll_t := -1.0                         ## a far roll of thunder after sheet lightning (seconds to go)
+var _roll_dir := Vector3.FORWARD
+var _queue: Array[Dictionary] = []          ## second strikes of a pair, a beat later: {t, at, col, fire} (at most four)
+var _sizes := {}                            ## burst options per size, built once
+var trees: Node                             ## struck trees: the lookup grid and the burning ones (weather_trees.gd)
 
 
 func setup(w: Variant, d: Variant, t: int, seed_v: int) -> void:
@@ -61,6 +103,8 @@ func setup(w: Variant, d: Variant, t: int, seed_v: int) -> void:
 	director = d
 	tier = t
 	rng.seed = seed_v + 99
+	_auto_t = TickPhase.first(self, 0.25)           # each periodic tick on its own frame phase (core/util/tick_phase.gd)
+	_fire_t = TickPhase.first(self, 0.45)
 	for i in SLOTS:
 		var mat := ShaderMaterial.new()
 		mat.shader = BOLT_SH
@@ -69,9 +113,26 @@ func setup(w: Variant, d: Variant, t: int, seed_v: int) -> void:
 		mi.material_override = mat
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mi.extra_cull_margin = 16384.0
+		mi.top_level = true
 		mi.visible = false
 		add_child(mi)
-		_slots.append({"mi": mi, "mat": mat, "t": -1.0, "gain": 1.0, "dist": 0.0, "at": Vector3.ZERO, "snd": -1.0, "near": false, "kind": 0})
+		var bm := ArrayMesh.new()
+		mi.mesh = bm
+		_slots.append({"mi": mi, "mat": mat, "mesh": bm, "t": -1.0, "gain": 1.0, "dist": 0.0, "at": Vector3.ZERO, "snd": -1.0, "near": false, "kind": 0, "real": false})
+	for i in METEOR_SLOTS:
+		var mat2 := ShaderMaterial.new()
+		mat2.shader = BOLT_SH
+		var mi2 := MeshInstance3D.new()
+		mi2.name = "Meteor%d" % i
+		mi2.material_override = mat2
+		mi2.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi2.extra_cull_margin = 16384.0
+		mi2.top_level = true
+		mi2.visible = false
+		add_child(mi2)
+		var mm := ArrayMesh.new()
+		mi2.mesh = mm
+		_met.append({"mi": mi2, "mat": mat2, "mesh": mm, "light": {}, "t": -1.0, "dur": 2.0, "a": Vector3.ZERO, "b": Vector3.ZERO, "at": Vector3.ZERO, "land": false, "near": false, "dist": 0.0, "warned": false})
 	for i in LightingQuality.WX_STRIKE_LIGHTS[clampi(t, 0, 2)]:
 		var l := OmniLight3D.new()
 		l.name = "StrikeLight%d" % i
@@ -91,7 +152,10 @@ func setup(w: Variant, d: Variant, t: int, seed_v: int) -> void:
 	_key.light_angular_distance = 0.15
 	_key.visible = false
 	add_child(_key)
-	_tex = _ring_tex()
+	_tex = BoltMesh.ring_tex()
+	trees = WxTrees.new()
+	add_child(trees)
+	trees.setup(self)
 	for i in SCORCHES:
 		var q := MeshInstance3D.new()
 		var qm := QuadMesh.new()
@@ -111,7 +175,7 @@ func setup(w: Variant, d: Variant, t: int, seed_v: int) -> void:
 		q.top_level = true
 		add_child(q)
 		_scorch.append({"mi": q, "mat": m, "t": -1.0, "life": 60.0, "pos": Vector3.ZERO, "fire": false})
-	for i in 2:
+	for i in 3:
 		var p := AudioStreamPlayer3D.new()
 		p.name = "Thunder%d" % i
 		p.bus = &"AmbOut" if AudioServer.get_bus_index("AmbOut") >= 0 else &"Ambience"
@@ -126,14 +190,21 @@ func setup(w: Variant, d: Variant, t: int, seed_v: int) -> void:
 
 
 func _process(delta: float) -> void:
-	if director == null:
+	if director == null or _warming:
 		return
 	var dt := delta
 	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
 	var cp := cam.global_position if cam != null else Vector3.ZERO
-	_auto(dt, cp)
+	var fwd := -cam.global_basis.z if cam != null else Vector3.FORWARD
+	_auto(dt, cp, fwd)
 	_pending(dt)
-	_streaks(dt, cp)
+	_streaks(dt, cp, fwd)
+	_meteors_step(dt, cp)
+	_bombs(dt, cp, fwd)
+	_booms_step(dt, cp)
+	_stones_step(dt)
+	_sheets(dt, cp, fwd)
+	trees.step(dt)
 	_animate(dt, cp)
 	_scorches(dt)
 	_fire_step(dt)
@@ -141,11 +212,11 @@ func _process(delta: float) -> void:
 
 # --- calling strikes ---------------------------------------------------------------------------------------------
 
-func _auto(dt: float, cp: Vector3) -> void:
+func _auto(dt: float, cp: Vector3, fwd: Vector3) -> void:
 	_auto_t -= dt
 	if _auto_t > 0.0:
 		return
-	_auto_t = 0.25
+	_auto_t = TickPhase.next(_auto_t, 0.25)
 	var sp: float = director.get("speed")
 	for e: Dictionary in director.bolt_events():
 		var bk: Dictionary = Kinds.f(e.id, "bolt", {})
@@ -156,29 +227,41 @@ func _auto(dt: float, cp: Vector3) -> void:
 		e.bolt_t = (60.0 / maxf(rate, 0.5)) * rng.randf_range(0.35, 1.7)
 		var n := 1 + (1 if rng.randf() < 0.22 else 0)       # now and then a pair, a beat apart
 		for k in n:
-			var at := _pick(e, cp, bk)
-			if at != Vector3.INF:
-				strike(at, bk.get("col", Color(0.85, 0.9, 1.4)), {"fire": bool(bk.get("fire", false)), "delay": 0.0 if k == 0 else rng.randf_range(0.2, 0.7)})
+			var at := _pick(e, cp, fwd, bk)
+			if at == Vector3.INF:
+				continue
+			# a fire-starting bolt (dry lightning) often finds a tree: it splits, burns and smokes
+			if bool(bk.get("fire", false)) and k == 0 and rng.randf() < 0.45 and at.distance_to(cp) < 380.0:
+				var ti: int = trees.near(Vector2(at.x, at.z), 45.0)
+				if ti >= 0:
+					trees.strike(ti, bk.get("col", Color(1.4, 1.1, 0.8)))
+					continue
+			strike(at, bk.get("col", Color(0.85, 0.9, 1.4)), {"fire": bool(bk.get("fire", false)), "delay": 0.0 if k == 0 else rng.randf_range(0.2, 0.7)})
 
 
-## Where this storm's next strike lands: in its body, on the highest of five looks; near the wanderer when he is under it; and for the
-## exposed wanderer on a rise, now and then at him (telegraphed).
-func _pick(e: Dictionary, cp: Vector3, bk: Dictionary) -> Vector3:
+## Where this storm's next strike lands: in its body, on the highest of five looks; near the wanderer when he is under it, mostly in the
+## half of the land he is looking at (lightning seen is half the drama); round a tornado's foot; and for the exposed wanderer on a rise,
+## now and then at him (telegraphed).
+func _pick(e: Dictionary, cp: Vector3, fwd: Vector3, bk: Dictionary) -> Vector3:
 	var c := Vector2(cp.x, cp.z)
+	var fa := atan2(fwd.z, fwd.x)
 	var r: float = e.r
 	var body: Vector2 = e.c
 	var base := c
-	if r > 0.0:
+	if WxState.funnel != Vector3.INF and bool(Kinds.f(e.id, "funnel", false)) and rng.randf() < 0.45:
+		var af := rng.randf() * TAU
+		base = Vector2(WxState.funnel.x, WxState.funnel.z) + Vector2(cos(af), sin(af)) * rng.randf_range(15.0, 70.0)
+	elif r > 0.0:
 		var under := c.distance_to(body) < r * 1.05
-		if under and rng.randf() < 0.55:
-			var a := rng.randf() * TAU
-			base = c + Vector2(cos(a), sin(a)) * rng.randf_range(35.0, 190.0)       # a strike you can see land
+		if under and rng.randf() < 0.6:
+			var a := fa + rng.randf_range(-0.9, 0.9) if rng.randf() < 0.7 else rng.randf() * TAU
+			base = c + Vector2(cos(a), sin(a)) * rng.randf_range(45.0, 260.0)       # a strike you can see land
 		else:
 			var a2 := rng.randf() * TAU
 			base = body + Vector2(cos(a2), sin(a2)) * r * sqrt(rng.randf()) * 0.95
 	else:
-		var a3 := rng.randf() * TAU
-		base = c + Vector2(cos(a3), sin(a3)) * rng.randf_range(200.0, 1100.0)
+		var a3 := fa + rng.randf_range(-1.0, 1.0) if rng.randf() < 0.65 else rng.randf() * TAU
+		base = c + Vector2(cos(a3), sin(a3)) * rng.randf_range(150.0, 1100.0)
 	var ob := RealmLayout.OUTER.grow(-8.0)
 	base = Vector2(clampf(base.x, ob.position.x, ob.end.x), clampf(base.y, ob.position.y, ob.end.y))
 	# the wanderer on a rise, in the open, under this storm: the sky may come for him
@@ -230,22 +313,29 @@ func _pending(dt: float) -> void:
 func strike(at: Vector3, col: Color, opts := {}) -> Dictionary:
 	var dl := float(opts.get("delay", 0.0))
 	if dl > 0.0:
-		get_tree().create_timer(dl).timeout.connect(func() -> void: strike(at, col, {"fire": opts.get("fire", false), "seek": opts.get("seek", false)}))
+		if _queue.size() < 4:
+			_queue.append({"t": dl, "at": at, "col": col, "fire": bool(opts.get("fire", false))})
 		return {}
 	var slot := _free_slot()
 	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
 	var cp := cam.global_position if cam != null else Vector3.ZERO
 	var dist := maxf(Vector2(at.x - cp.x, at.z - cp.z).length(), 25.0)
-	var top := Vector3(at.x, at.y + rng.randf_range(420.0, 650.0), at.z)
+	var real := dist < REAL_D
+	var top := Vector3(at.x, at.y + (rng.randf_range(190.0, 260.0) if real else rng.randf_range(420.0, 650.0)), at.z)
 	var mi: MeshInstance3D = slot.mi
-	mi.mesh = _bolt_mesh(cp, at, top, dist)
+	BoltMesh.bolt(rng.randi(), cp, at, top, dist, real, slot.mesh)
+	mi.mesh = slot.mesh
 	mi.global_transform = Transform3D(Basis.IDENTITY, cp)
 	var mat: ShaderMaterial = slot.mat
 	mat.set_shader_parameter("tint", Vector3(col.r, col.g, col.b))
+	mat.set_shader_parameter("sky", 0.0 if real else 1.0)
+	mat.set_shader_parameter("head", -1.0)
 	slot.t = 0.0
 	slot.gain = clampf(260.0 / dist, 0.3, 1.25)
 	slot.dist = dist
 	slot.at = at
+	slot.real = real
+	slot.col = col
 	slot.snd = dist / SOUND_MS / maxf(float(director.get("speed")), 1.0)
 	slot.near = dist < 650.0
 	slot.kind = 1 if bool(opts.get("fire", false)) else 0
@@ -258,6 +348,10 @@ func strike(at: Vector3, col: Color, opts := {}) -> Dictionary:
 	# the foot of the bolt scorches the ground (near ones; far ones are too far to see their mark), and may light the grass
 	if dist < 700.0:
 		_scorch_at(at, 7.0 if bool(opts.get("fire", false)) else 4.5, bool(opts.get("fire", false)))
+		ground_impact(at, 3.0 if bool(opts.get("fire", false)) else 2.0, "lightning")
+	if real and dist < 240.0:
+		# a near strike throws up sparks and earth where it lands
+		Vfx.burst(at + Vector3(0, 0.4, 0), Color(1.6, 1.7, 2.4), BOMB)
 	if bool(opts.get("seek", false)):
 		var player := get_tree().get_first_node_in_group(Groups.PLAYER) as Node3D if is_inside_tree() else null
 		if player != null and Vector2(player.global_position.x - at.x, player.global_position.z - at.z).length() < 3.0:
@@ -265,8 +359,9 @@ func strike(at: Vector3, col: Color, opts := {}) -> Dictionary:
 			if v != null:
 				v.take_wound(32.0, at + Vector3(0, 6, 0))
 	if bool(opts.get("fire", false)) and rng.randf() < 0.65 and dist < 700.0:
-		fires.append({"pos": at, "t": 0.0, "life": rng.randf_range(22.0, 34.0)})
+		fires.append({"pos": at, "t": 0.0, "life": rng.randf_range(22.0, 34.0), "key": "fire%d" % (strikes % 5), "light": {}})
 		if fires.size() > 4:
+			WxState.set_local(String(fires[0].key), {})
 			fires.remove_at(0)
 	return last
 
@@ -289,6 +384,11 @@ func _free_slot() -> Dictionary:
 	return best
 
 
+## A ground strike, announced to the surface cover (its crater, scorch and cracks: CoverSim.impact).
+func ground_impact(pos: Vector3, radius: float, kind: String) -> void:
+	CoverSim.impact(pos, radius, kind)
+
+
 # --- the flash and the light --------------------------------------------------------------------------------------
 
 ## The flicker: on, off, a return stroke, a dying glow.
@@ -304,12 +404,63 @@ static func pattern(t: float) -> float:
 	return 0.0
 
 
+## Sheet lightning: a few flickers inside the cloud over half a second.
+static func sheet_pattern(t: float, ln: float) -> float:
+	if t < 0.0 or t > ln:
+		return 0.0
+	var x := t / ln
+	return clampf(sin(x * PI) * (0.55 + 0.45 * sin(t * 47.0) * sin(t * 23.0 + 1.0)), 0.0, 1.0)
+
+
+func _sheets(dt: float, cp: Vector3, fwd: Vector3) -> void:
+	if _roll_t >= 0.0:
+		_roll_t -= dt
+		if _roll_t < 0.0:
+			var p := _snd[_snd_i]
+			_snd_i = (_snd_i + 1) % _snd.size()
+			p.stream = LifeSynth.stream("thunder")
+			p.pitch_scale = rng.randf_range(0.72, 0.9)
+			p.volume_db = rng.randf_range(-17.0, -13.0)
+			p.global_position = cp + _roll_dir * 25.0
+			p.play()
+	var i := _queue.size() - 1
+	while i >= 0:
+		var q := _queue[i]
+		q.t = float(q.t) - dt
+		if float(q.t) <= 0.0:
+			_queue.remove_at(i)
+			strike(q.at, q.col, {"fire": q.fire})
+		i -= 1
+	var env := 0.0
+	for e: Dictionary in director.bolt_events():
+		env = maxf(env, float(e.env) * maxf(float(e.s), 0.35))
+	if float(_sheet.t) >= 0.0:
+		_sheet.t = float(_sheet.t) + dt
+		if float(_sheet.t) > float(_sheet.len):
+			_sheet.t = -1.0
+	if env < 0.2:
+		return
+	_sheet_t -= dt
+	if _sheet_t > 0.0 or float(_sheet.t) >= 0.0:
+		return
+	_sheet_t = rng.randf_range(1.2, 5.5) / env
+	var a := atan2(fwd.z, fwd.x) + (rng.randf_range(-1.0, 1.0) if rng.randf() < 0.7 else rng.randf() * TAU)
+	var el := rng.randf_range(0.18, 0.7)
+	_sheet = {"t": 0.0, "gain": rng.randf_range(0.12, 0.38) * env * Access.flash(), "dir": Vector3(cos(a) * cos(el), sin(el), sin(a) * cos(el)), "len": rng.randf_range(0.35, 0.9)}
+	# a far roll some seconds later
+	if _roll_t < 0.0:
+		_roll_t = rng.randf_range(2.5, 7.0)
+		_roll_dir = _sheet.dir
+
+
 func _animate(dt: float, cp: Vector3) -> void:
 	var flash := 0.0
 	var near_i := -1
 	var near_f := 0.0
 	var side := Vector3.ZERO
 	var side_f := 0.0
+	var fcol := Color(0.8, 0.86, 1.0)
+	var fdir := WxState.flash_dir
 	var acc := Access.flash()
 	for i in _slots.size():
 		var s := _slots[i]
@@ -319,7 +470,8 @@ func _animate(dt: float, cp: Vector3) -> void:
 		s.t = float(s.t) + dt
 		var f := pattern(float(s.t)) * float(s.gain) * acc
 		(s.mat as ShaderMaterial).set_shader_parameter("flash", f if float(s.t) < 0.5 else 0.0)
-		mi.global_position = cp                      # the sky rides with the camera: the bolt keeps its direction
+		if not bool(s.real):
+			mi.global_position = cp                  # the sky rides with the camera: the bolt keeps its direction
 		if float(s.snd) >= 0.0:
 			s.snd = float(s.snd) - dt
 			if float(s.snd) < 0.0:
@@ -332,27 +484,62 @@ func _animate(dt: float, cp: Vector3) -> void:
 		if f > side_f:
 			side_f = f
 			side = (s.at as Vector3)
+			var c: Color = s.get("col", fcol)
+			fcol = Color(0.55, 0.62, 0.8).lerp(Color(minf(c.r, 1.0), minf(c.g, 1.0), minf(c.b, 1.0)), 0.5) + Color(0.3, 0.3, 0.3)
+			fdir = ((s.at as Vector3) + Vector3(0, 140.0, 0) - cp).normalized()
 		if float(s.dist) < 230.0 and f > near_f:
 			near_f = f
 			near_i = i
+	# sheet lightning inside the clouds
+	var sf := sheet_pattern(float(_sheet.t), float(_sheet.len)) * float(_sheet.gain)
+	if sf > flash:
+		fdir = _sheet.dir
+		fcol = Color(0.72, 0.78, 1.0)
+	flash = maxf(flash, sf)
+	# a meteor's impact
+	if float(_flash_imp.t) >= 0.0:
+		_flash_imp.t = float(_flash_imp.t) + dt
+		var fi := pattern(float(_flash_imp.t) * 0.7) * float(_flash_imp.gain) * acc
+		if fi > flash:
+			fdir = ((_flash_imp.at as Vector3) + Vector3(0, 20.0, 0) - cp).normalized()
+			fcol = Color(1.0, 0.82, 0.6)
+			side = _flash_imp.at
+			side_f = maxf(side_f, fi)
+		flash = maxf(flash, fi)
+		if float(_flash_imp.t) > 1.3:
+			_flash_imp.t = -1.0
+	# a meteor's head passing over: a moving light
+	for m in _met:
+		if float(m.t) >= 0.0 and bool(m.land):
+			var hf := 0.12 * clampf(200.0 / maxf(float(m.dist), 1.0), 0.3, 1.0) * acc
+			if hf > flash:
+				var hp := (m.a as Vector3).lerp(m.b, clampf(float(m.t) / float(m.dur), 0.0, 1.0))
+				fdir = (hp - cp).normalized()
+				fcol = Color(1.0, 0.85, 0.65)
+				side = hp
+				side_f = maxf(side_f, hf)
+			flash = maxf(flash, hf)
 	WxState.flash = minf(flash, 1.0)
+	WxState.flash_dir = fdir
+	WxState.flash_col = fcol
 	for l in _lights:
 		l.light_energy = 0.0
 		l.visible = false
-	if near_i >= 0 and not _lights.is_empty():
+	var own := not WxState.lit_by_director
+	if own and near_i >= 0 and not _lights.is_empty():
 		var l := _lights[0]
 		l.global_position = (_slots[near_i].at as Vector3) + Vector3(0, 9.0, 0)
 		l.light_energy = 22.0 * near_f
 		l.light_color = Color(0.72, 0.8, 1.0)
 		l.visible = true
-	if side_f > 0.02:
+	if own and side_f > 0.02:
 		var toward := cp - side
-		toward.y = 0.0
 		var to := toward.normalized() if toward.length() > 0.5 else Vector3.FORWARD
+		to.y = minf(to.y, -0.35)
 		_key.visible = true
-		_key.light_energy = 0.9 * side_f
-		_key.light_color = Color(0.72, 0.8, 1.0)
-		_key.global_basis = Basis.looking_at(Vector3(to.x, -0.55, to.z).normalized(), Vector3.UP)
+		_key.light_energy = 2.2 * side_f
+		_key.light_color = fcol
+		_key.global_basis = Basis.looking_at(to.normalized(), Vector3.UP if absf(to.normalized().y) < 0.95 else Vector3.RIGHT)
 		_key.global_position = cp
 	else:
 		_key.light_energy = 0.0
@@ -422,7 +609,7 @@ func _fire_step(dt: float) -> void:
 	_fire_t -= dt
 	if _fire_t > 0.0:
 		return
-	_fire_t = 0.45
+	_fire_t = TickPhase.next(_fire_t, 0.45)
 	var i := fires.size() - 1
 	while i >= 0:
 		var f := fires[i]
@@ -433,6 +620,7 @@ func _fire_step(dt: float) -> void:
 		var p0: Vector3 = f.pos
 		CoverSim.mark(Vector2(p0.x, p0.z), fr, {"char": 1.0, "heat": 0.85 * fade, "ash": 0.35})
 		if float(f.t) >= float(f.life):
+			WxState.set_local(String(f.get("key", "")), {})
 			fires.remove_at(i)
 		elif rng.randf() < fade:
 			for _j in 2:
@@ -440,12 +628,20 @@ func _fire_step(dt: float) -> void:
 				var q := p0 + Vector3(cos(a), 0.0, sin(a)) * fr * rng.randf_range(0.75, 1.0)
 				q.y = RL.height_at(q.x, q.z)
 				NightFx.burst(q + Vector3(0, 0.2, 0), Color(1.9, 0.75, 0.2), "kindle", Vector3.UP, 0.6)
+			if f.has("light"):
+				var fl: Dictionary = f.light
+				fl.pos = p0 + Vector3(0, 1.0, 0)
+				fl.color = Color(1.0, 0.55, 0.22)
+				fl.energy = 2.2 * fade
+				fl.range = 10.0 + fr
+				WxState.set_local(String(f.key), fl)
 		i -= 1
 
 
-# --- starfall --------------------------------------------------------------------------------------------------------
+# --- starfall: streaks and meteors ---------------------------------------------------------------------------------------
 
-func _streaks(dt: float, cp: Vector3) -> void:
+## Streaks across the sky: a burning head that runs along its path with a tail behind it, then burns out (sky layer).
+func _streaks(dt: float, cp: Vector3, fwd: Vector3) -> void:
 	var w := WxState.get_w("starfall")
 	if w < 0.05:
 		return
@@ -453,117 +649,287 @@ func _streaks(dt: float, cp: Vector3) -> void:
 	if _streak_t > 0.0:
 		return
 	_streak_t = 60.0 / (float(Kinds.f("starfall", "streaks", 30.0)) * w) * rng.randf_range(0.4, 1.6)
-	var slot := _free_slot()
-	var az := rng.randf() * TAU
-	var el := rng.randf_range(0.35, 1.2)
+	var m := _free_meteor()
+	if m.is_empty():
+		return
+	var az := atan2(fwd.z, fwd.x) + (rng.randf_range(-1.0, 1.0) if rng.randf() < 0.7 else rng.randf() * TAU)
+	var el := rng.randf_range(0.3, 1.1)
 	var d := Vector3(cos(az) * cos(el), sin(el), sin(az) * cos(el))
 	var tangent := d.cross(Vector3.UP).normalized() * (1.0 if rng.randf() < 0.5 else -1.0)
-	var a := cp + d * SKY_R
-	var b := a + (tangent * rng.randf_range(10.0, 26.0) + Vector3(0, -rng.randf_range(4.0, 14.0), 0))
+	var a := d * SKY_R
+	var b := a + (tangent * rng.randf_range(10.0, 30.0) + Vector3(0, -rng.randf_range(5.0, 16.0), 0))
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var pts := PackedVector3Array()
-	for i in 7:
-		pts.append(a.lerp(b, float(i) / 6.0))
-	_ribbon(st, cp, pts, 1.0, 0.55, 1.0, 0.1)
-	(slot.mi as MeshInstance3D).mesh = st.commit()
-	(slot.mi as MeshInstance3D).global_transform = Transform3D(Basis.IDENTITY, cp)
-	(slot.mat as ShaderMaterial).set_shader_parameter("tint", Vector3(0.7, 0.85, 1.6))
-	slot.t = 0.0
-	slot.gain = 0.9
-	slot.dist = 99999.0
-	slot.snd = -1.0
-	slot.near = false
-	(slot.mi as MeshInstance3D).visible = true
-	# now and then one lands: a crater glowing on the far ground
-	if rng.randf() < 0.18:
-		var ang := rng.randf() * TAU
-		var pos := cp + Vector3(cos(ang), 0.0, sin(ang)) * rng.randf_range(60.0, 260.0)
-		pos.y = RL.height_at(pos.x, pos.z)
-		_scorch_at(pos, 5.0, true)
-		# a star lands: a crater of shards glowing white-blue that cool over the night (the cover's star rime; weather_litter.gd's shards)
-		CoverSim.mark(Vector2(pos.x, pos.z), 7.0, {"glow": 1.0, "hue": 0.7, "char": 0.7, "cracks": 1.0})
-		CoverSim.leave("crater", pos)
+	for i in 13:
+		pts.append(a.lerp(b, float(i) / 12.0))
+	BoltMesh.ribbon(st, Vector3.ZERO, pts, 1.0, rng.randf_range(0.35, 0.7), 1.0, 0.1)
+	var mi: MeshInstance3D = m.mi
+	(m.mesh as ArrayMesh).clear_surfaces()
+	st.commit(m.mesh)
+	mi.mesh = m.mesh
+	mi.global_transform = Transform3D(Basis.IDENTITY, cp)
+	var mat: ShaderMaterial = m.mat
+	mat.set_shader_parameter("tint", Vector3(0.75, 0.88, 1.6))
+	mat.set_shader_parameter("sky", 1.0)
+	mat.set_shader_parameter("tail", rng.randf_range(0.25, 0.45))
+	m.t = 0.0
+	m.on = true
+	m.dur = rng.randf_range(0.6, 1.4)
+	m.land = false
+	m.dist = 99999.0
+	mi.visible = true
 
 
-# --- the bolt's mesh ------------------------------------------------------------------------------------------------
+func _free_meteor() -> Dictionary:
+	for m in _met:
+		if not bool(m.get("on", false)):
+			return m
+	return {}
 
-func _bolt_mesh(cp: Vector3, ground: Vector3, top: Vector3, dist: float) -> ArrayMesh:
-	var r := RandomNumberGenerator.new()
-	r.seed = rng.randi()
-	var k := SKY_R / dist
-	var wd := clampf(dist * 0.016, 1.6, 13.0)
+
+## Now and then a meteor comes DOWN in view (starfall): mostly 120-330 m off, sometimes close (then telegraphed).
+func _falls(cp: Vector3, fwd: Vector3) -> void:
+	var m := _free_meteor()
+	if m.is_empty():
+		return
+	var fa := atan2(fwd.z, fwd.x) + rng.randf_range(-0.6, 0.6)
+	var near := rng.randf() < 0.12
+	var player := get_tree().get_first_node_in_group(Groups.PLAYER) as Node3D if is_inside_tree() else null
+	var dist := rng.randf_range(35.0, 70.0) if near else rng.randf_range(120.0, 320.0)
+	var at := cp + Vector3(cos(fa), 0.0, sin(fa)) * dist
+	if near and player != null:
+		var pp := player.global_position
+		var a2 := rng.randf() * TAU
+		at = pp + Vector3(cos(a2), 0.0, sin(a2)) * rng.randf_range(6.0, 22.0)
+	var ob := RealmLayout.OUTER.grow(-10.0)
+	at.x = clampf(at.x, ob.position.x, ob.end.x)
+	at.z = clampf(at.z, ob.position.y, ob.end.y)
+	at.y = RL.height_at(at.x, at.z)
+	fall_meteor(at, near)
+
+
+## A meteor coming down on `at` (world, on the ground). `warn`: a fair warning at the spot first (close to the wanderer).
+func fall_meteor(at: Vector3, warn := false, dur := -1.0) -> void:
+	var m := _free_meteor()
+	if m.is_empty():
+		return
+	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
+	var cp := cam.global_position if cam != null else Vector3.ZERO
+	var dist := maxf(Vector2(at.x - cp.x, at.z - cp.z).length(), 10.0)
+	# it comes in steep across the view from high up, from the side away from the camera
+	var side := Vector3(-(at.z - cp.z), 0.0, at.x - cp.x).normalized() * (1.0 if rng.randf() < 0.5 else -1.0)
+	var away := Vector3(at.x - cp.x, 0.0, at.z - cp.z).normalized()
+	var a := at + side * rng.randf_range(80.0, 130.0) + away * rng.randf_range(10.0, 50.0) + Vector3(0, rng.randf_range(150.0, 200.0), 0)
+	var pts := PackedVector3Array()
+	for i in 25:
+		var t := float(i) / 24.0
+		pts.append(a.lerp(at, t) + Vector3(0, sin(t * PI) * 8.0, 0))
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var main := _path(r, top, ground, 30, 0.085)
-	_ribbon(st, cp, main, k, wd, 1.0, 0.0)
-	var nb := r.randi_range(3, 5)
-	for b in nb:
-		var i := r.randi_range(5, main.size() - 9)
-		var from: Vector3 = main[i]
-		var side := Vector3(r.randf_range(-1, 1), 0, r.randf_range(-1, 1)).normalized()
-		var ln := (top.y - ground.y) * r.randf_range(0.15, 0.38)
-		var to := from + side * ln * 0.8 + Vector3(0, -ln, 0)
-		var bp := _path(r, from, to, 12, 0.12)
-		_ribbon(st, cp, bp, k, wd * 0.55, 0.6, 0.5)
-		# twigs off the branch
-		for t in r.randi_range(1, 2):
-			var j := r.randi_range(3, bp.size() - 4)
-			var f2: Vector3 = bp[j]
-			var to2 := f2 + Vector3(r.randf_range(-1, 1), -r.randf_range(0.4, 1.0), r.randf_range(-1, 1)).normalized() * ln * 0.3
-			_ribbon(st, cp, _path(r, f2, to2, 6, 0.15), k, wd * 0.3, 0.4, 1.0)
-	return st.commit()
+	BoltMesh.ribbon(st, cp, pts, 1.0, clampf(dist * 0.012, 1.0, 4.0), 1.0, 0.0)
+	var mi: MeshInstance3D = m.mi
+	(m.mesh as ArrayMesh).clear_surfaces()
+	st.commit(m.mesh)
+	mi.mesh = m.mesh
+	mi.global_transform = Transform3D(Basis.IDENTITY, cp)
+	var mat: ShaderMaterial = m.mat
+	mat.set_shader_parameter("tint", Vector3(1.6, 0.75, 0.3))
+	mat.set_shader_parameter("sky", 0.0)
+	mat.set_shader_parameter("tail", 0.35)
+	m.a = a
+	m.b = at
+	m.at = at
+	m.land = true
+	m.near = warn
+	m.dist = dist
+	m.warned = false
+	m.dur = dur if dur > 0.0 else rng.randf_range(1.6, 2.4)
+	m.t = -2.6 if warn else 0.0                  # a warned fall waits at the spot first
+	m.on = true
+	if warn:
+		NightFx.burst(at + Vector3(0, 0.3, 0), Color(2.4, 1.1, 0.4), "arena_mark", Vector3.UP)
+		WxState.set_local("warn", {"pos": at + Vector3(0, 1.0, 0), "color": Color(1.0, 0.55, 0.25), "energy": 1.5, "range": 9.0})
+	mi.visible = not warn
+	meteors += 1
 
 
-func _path(r: RandomNumberGenerator, a: Vector3, b: Vector3, n: int, jag: float) -> PackedVector3Array:
-	var out := PackedVector3Array()
-	var ln := a.distance_to(b)
-	var o := Vector3.ZERO
-	for i in n + 1:
-		var t := float(i) / float(n)
-		if i > 0 and i < n:
-			o += Vector3(r.randf_range(-1, 1), r.randf_range(-0.3, 0.3), r.randf_range(-1, 1)) * ln * jag / sqrt(float(n))
-			o *= 0.85
-		out.append(a.lerp(b, t) + (o if i < n else Vector3.ZERO))
-	return out
+func _meteors_step(dt: float, cp: Vector3) -> void:
+	var w := WxState.get_w("starfall")
+	if w > 0.3:
+		_fall_t -= dt
+		if _fall_t <= 0.0:
+			_fall_t = rng.randf_range(10.0, 24.0) / w
+			var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
+			if cam != null:
+				_falls(cp, -cam.global_basis.z)
+	var acc := Access.flash()
+	for m in _met:
+		var mi: MeshInstance3D = m.mi
+		if not bool(m.get("on", false)):
+			continue
+		var t0 := float(m.t)
+		m.t = t0 + dt
+		var t := float(m.t)
+		if bool(m.land) and bool(m.near) and t < 0.0:
+			# the warning: a rising glow at the spot
+			_warn_l.pos = (m.at as Vector3) + Vector3(0, 1.0, 0)
+			_warn_l.color = Color(1.0, 0.55, 0.25)
+			_warn_l.energy = 1.5 + (2.6 + t) * 2.0
+			_warn_l.range = 9.0
+			WxState.set_local("warn", _warn_l)
+			if t > -1.0 and not bool(m.warned):
+				m.warned = true
+				NightFx.burst((m.at as Vector3) + Vector3(0, 1.0, 0), Color(2.4, 1.2, 0.5), "kindle", Vector3.UP)
+			continue
+		if t >= 0.0 and t0 < 0.0:
+			mi.visible = true
+			WxState.set_local("warn", {})
+		var dur := float(m.dur)
+		var head := clampf(t / dur, 0.0, 1.0)
+		if not bool(m.land):
+			mi.global_position = cp                  # a streak in the sky layer rides with the camera
+		var mat: ShaderMaterial = m.mat
+		mat.set_shader_parameter("head", head + (0.0 if bool(m.land) else t / dur * 0.25))
+		var burn := 1.0 if bool(m.land) else (1.0 - smoothstep(0.75, 1.15, t / dur))
+		mat.set_shader_parameter("flash", burn * acc * (1.6 if bool(m.land) else 1.0))
+		if bool(m.land):
+			var hp := (m.a as Vector3).lerp(m.b, head)
+			var ml: Dictionary = m.light
+			ml.pos = hp
+			ml.color = Color(1.0, 0.78, 0.5)
+			ml.energy = 7.0
+			ml.range = 70.0
+			WxState.set_local("meteor", ml)
+			if t >= dur:
+				_land(m, cp)
+				m.t = -1.0
+				m.on = false
+				mi.visible = false
+				WxState.set_local("meteor", {})
+		elif t > dur * 1.3:
+			m.t = -1.0
+			m.on = false
+			mi.visible = false
 
 
-## Camera-facing ribbon through world points, scaled about the camera by k. COLOR: r = depth (0 main .. 1 twig), a = strength.
-func _ribbon(st: SurfaceTool, cp: Vector3, pts: PackedVector3Array, k: float, width: float, strength: float, depth: float) -> void:
-	for i in pts.size() - 1:
-		var a := pts[i]
-		var b := pts[i + 1]
-		var along := (b - a).normalized()
-		var view := ((a + b) * 0.5 - cp).normalized()
-		var side := along.cross(view).normalized() * width * 0.5
-		var va := [(a - side - cp) * k, (a + side - cp) * k, (b + side - cp) * k, (b - side - cp) * k]
-		var ty := float(i) / float(pts.size() - 1)
-		var ty2 := float(i + 1) / float(pts.size() - 1)
-		var uvs := [Vector2(0, ty), Vector2(1, ty), Vector2(1, ty2), Vector2(0, ty2)]
-		var col := Color(depth, 0.0, 0.0, strength)
-		for idx: int in [0, 1, 2, 0, 2, 3]:
-			st.set_color(col)
-			st.set_uv(uvs[idx])
-			st.add_vertex(va[idx])
+## The strike of a meteor: flash, fireball, shockwave, debris and burning fragments, a smoke column, a stone left glowing; the boom and the
+## jolt come by distance.
+func _land(m: Dictionary, cp: Vector3) -> void:
+	var at: Vector3 = m.at
+	landed_ms = Time.get_ticks_msec()
+	var dist := maxf(at.distance_to(cp), 5.0)
+	var big := clampf(220.0 / dist, 0.35, 1.0)
+	_flash_imp = {"t": 0.0, "gain": clampf(260.0 / dist, 0.45, 1.0), "at": at}
+	var k := 1.0 if dist < 90.0 else (1.8 if dist < 200.0 else 2.6)          # far impacts drawn bigger, so they read (three sizes, all warmed)
+	Vfx.burst(at + Vector3(0, 1.2, 0), COL_CORE, _sized(CORE, k))          # the fireball's white-hot heart
+	Vfx.burst(at + Vector3(0, 0.6, 0), COL_FIRE, _sized(FIREBALL, k))
+	Vfx.burst(at + Vector3(0, 0.5, 0), COL_FRAG, _sized(FRAGMENTS, k))
+	Vfx.burst(at + Vector3(0, 0.4, 0), COL_DEBRIS, _sized(DEBRIS, k))
+	Vfx.burst(at + Vector3(0, 1.0, 0), COL_SMOKE, _sized(SMOKE, k))
+	Vfx.ring(at + Vector3(0, 0.4, 0), 14.0 * k, Color(1.8, 1.0, 0.5), 0.7, 0.9 * k, Vector3.UP, 1.4)
+	_scorch_at(at, 7.0, true)
+	_stones.append({"at": at + Vector3(0, 0.6, 0), "t": 0.0, "life": 75.0, "key": "stone%d" % (meteors % 3), "light": {}})
+	if _stones.size() > 3:
+		WxState.set_local(String(_stones[0].key), {})
+		_stones.remove_at(0)
+	ground_impact(at, 6.0, "meteor")
+	_booms.append({"t": dist / SOUND_MS, "at": at, "dist": dist, "big": big})
+	if bool(m.near):
+		var player := get_tree().get_first_node_in_group(Groups.PLAYER) as Node3D if is_inside_tree() else null
+		if player != null and player.global_position.distance_to(at) < 4.5:
+			var v: Variant = player.get("vitals")
+			if v != null:
+				v.take_wound(30.0, at + Vector3(0, 4, 0))
+	if weather != null:
+		weather.note_strike({"at": at, "dist": dist, "delay": dist / SOUND_MS, "near": dist < 650.0})
 
 
-## A scorch: a dark ring with a soft heart (one 64 px texture shared by every mark).
-static func _ring_tex() -> ImageTexture:
-	var n := 64
-	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
-	for y in n:
-		for x in n:
-			var r := Vector2(float(x) + 0.5 - n * 0.5, float(y) + 0.5 - n * 0.5).length() / (n * 0.5)
-			var core := clampf(1.0 - r, 0.0, 1.0)
-			var ring := exp(-pow((r - 0.62) * 5.0, 2.0))
-			var a := clampf(core * 0.6 + ring * 0.6, 0.0, 1.0) * smoothstep(1.0, 0.82, r)
-			img.set_pixel(x, y, Color(1, 1, 1, a))
-	return ImageTexture.create_from_image(img)
+## The burst's options at size k (three sizes, built once and kept: the same dictionaries every impact).
+func _sized(o: Dictionary, k: float) -> Dictionary:
+	if k == 1.0:
+		return o
+	var key := "%s:%s:%s" % [o.count, o.size, k]
+	if _sizes.has(key):
+		return _sizes[key]
+	var d := o.duplicate()
+	d.size = float(o.size) * k
+	d.speed = (o.speed as Vector2) * sqrt(k)
+	_sizes[key] = d
+	return d
+
+
+func _booms_step(dt: float, cp: Vector3) -> void:
+	var i := _booms.size() - 1
+	while i >= 0:
+		var b := _booms[i]
+		b.t = float(b.t) - dt
+		if float(b.t) <= 0.0:
+			var at: Vector3 = b.at
+			var dist := float(b.dist)
+			var p := _snd[_snd_i]
+			_snd_i = (_snd_i + 1) % _snd.size()
+			var dir := at - cp
+			dir.y = 0.0
+			p.global_position = cp + (dir.normalized() if dir.length() > 0.1 else Vector3.FORWARD) * 25.0
+			p.stream = ScapeSynth.stream("crack")
+			p.pitch_scale = rng.randf_range(0.5, 0.62)
+			p.volume_db = lerpf(2.0, -9.0, clampf((dist - 40.0) / 300.0, 0.0, 1.0))
+			p.play()
+			var player := get_tree().get_first_node_in_group(Groups.PLAYER) if is_inside_tree() else null
+			if player != null:
+				var cc: Variant = player.get("camera_ctl")
+				if cc != null:
+					cc.kick_dir(clampf(70.0 / dist, 0.08, 1.0), (cp - at).normalized())
+			if weather != null:
+				weather.thundered.emit(at)
+			_booms.remove_at(i)
+		i -= 1
+
+
+## The stones a meteor leaves: glowing in the crater, cooling over a minute (a local light, through the lighting's budget).
+func _stones_step(dt: float) -> void:
+	var i := _stones.size() - 1
+	while i >= 0:
+		var s := _stones[i]
+		s.t = float(s.t) + dt
+		var k := float(s.t) / float(s.life)
+		if k >= 1.0:
+			WxState.set_local(String(s.key), {})
+			_stones.remove_at(i)
+		else:
+			var heat := exp(-k * 3.0)
+			var sl: Dictionary = s.light
+			sl.pos = s.at
+			sl.color = Color(1.0, 0.45 + 0.2 * heat, 0.18)
+			sl.energy = 3.5 * heat
+			sl.range = 6.0 + 6.0 * heat
+			WxState.set_local(String(s.key), sl)
+		i -= 1
+
+
+## The ember hail's bigger embers striking near: a burst of fire and sparks where they land, a small burn.
+func _bombs(dt: float, cp: Vector3, fwd: Vector3) -> void:
+	var w := WxState.get_w("ember_hail")
+	if w < 0.3:
+		return
+	_bomb_t -= dt
+	if _bomb_t > 0.0:
+		return
+	_bomb_t = rng.randf_range(1.5, 4.0) / w
+	var a := atan2(fwd.z, fwd.x) + rng.randf_range(-0.8, 0.8)
+	var r := rng.randf_range(10.0, 55.0)
+	var at := cp + Vector3(cos(a), 0.0, sin(a)) * r
+	at.y = RL.height_at(at.x, at.z)
+	Vfx.burst(at + Vector3(0, 0.3, 0), COL_FRAG, BOMB)
+	Vfx.light(at + Vector3(0, 0.8, 0), Color(1.0, 0.5, 0.2), 3.0, 8.0, 0.5)
+	ground_impact(at, 1.0, "ember")
 
 
 # --- the loading cover ---------------------------------------------------------------------------------------------
 
-## Show a bolt, a scorch and the flash light at `at` so their shaders and pipelines compile under the loading screen; warm(false) hides them.
+## Show a bolt (world and sky), a meteor trail, a scorch and the flash light at `at`, and fire every impact burst once (each size), so
+## their shaders, pipelines and pooled emitters exist before play; warm(false) hides them.
 func warm(on: bool, at := Vector3.ZERO) -> void:
 	_warming = on
 	var s: Dictionary = _slots[0]
@@ -571,11 +937,25 @@ func warm(on: bool, at := Vector3.ZERO) -> void:
 	if on:
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		_ribbon(st, at - Vector3(0, 0, 10), PackedVector3Array([at + Vector3(0, 2, 0), at]), 1.0, 0.2, 1.0, 0.0)
-		mi.mesh = st.commit()
+		BoltMesh.ribbon(st, at - Vector3(0, 0, 10), PackedVector3Array([at + Vector3(0, 2, 0), at]), 1.0, 0.2, 1.0, 0.0)
+		var mesh := st.commit()
+		mi.mesh = mesh
 		mi.global_transform = Transform3D(Basis.IDENTITY, at - Vector3(0, 0, 10))
 		(s.mat as ShaderMaterial).set_shader_parameter("flash", 0.01)
+		(s.mat as ShaderMaterial).set_shader_parameter("sky", 0.0)
 		mi.visible = true
+		var s1: Dictionary = _slots[1]
+		(s1.mi as MeshInstance3D).mesh = mesh
+		(s1.mi as MeshInstance3D).global_transform = Transform3D(Basis.IDENTITY, at - Vector3(0, 0, 10))
+		(s1.mat as ShaderMaterial).set_shader_parameter("flash", 0.01)
+		(s1.mat as ShaderMaterial).set_shader_parameter("sky", 1.0)
+		(s1.mi as MeshInstance3D).visible = true
+		var m0: Dictionary = _met[0]
+		(m0.mi as MeshInstance3D).mesh = mesh
+		(m0.mi as MeshInstance3D).global_transform = Transform3D(Basis.IDENTITY, at - Vector3(0, 0, 10))
+		(m0.mat as ShaderMaterial).set_shader_parameter("head", 0.5)
+		(m0.mat as ShaderMaterial).set_shader_parameter("flash", 0.01)
+		(m0.mi as MeshInstance3D).visible = true
 		var sc: Dictionary = _scorch[0]
 		(sc.mi as MeshInstance3D).global_position = at
 		(sc.mi as MeshInstance3D).visible = true
@@ -587,9 +967,31 @@ func warm(on: bool, at := Vector3.ZERO) -> void:
 			_lights[0].visible = true
 			_lights[0].light_energy = 0.001
 			_lights[0].global_position = at
+		var deep := at - Vector3(0, 200, 0)              # out of sight under the warm-up camera
+		for k: float in [1.0, 1.8, 2.6]:
+			Vfx.burst(deep, COL_CORE, _sized(CORE, k))
+			Vfx.burst(deep, COL_FIRE, _sized(FIREBALL, k))
+			Vfx.burst(deep, COL_FRAG, _sized(FRAGMENTS, k))
+			Vfx.burst(deep, COL_DEBRIS, _sized(DEBRIS, k))
+			Vfx.burst(deep, COL_SMOKE, _sized(SMOKE, k))
+		Vfx.burst(deep, COL_FRAG, BOMB)
+		Vfx.burst(deep, Color(1.6, 1.7, 2.4), BOMB)
+		Vfx.ring(deep, 14.0, Color(1.8, 1.0, 0.5), 0.2, 0.9, Vector3.UP, 1.4)
+		NightFx.burst(deep, Color(2.4, 1.1, 0.4), "arena_mark", Vector3.UP)
+		NightFx.burst(deep, Color(2.4, 1.2, 0.5), "kindle", Vector3.UP)
+		NightFx.burst(deep, Color(2.2, 0.85, 0.25), "kindle", Vector3.UP)
+		NightFx.burst(deep, Color(1.9, 0.75, 0.2), "kindle", Vector3.UP, 0.6)
+		Vfx.burst(deep, Color(2.2, 1.4, 0.6), FRAGMENTS)
+		Vfx.burst(deep, Color(0.2, 0.15, 0.1, 1.0), DEBRIS)
+		Vfx.light(deep, Color(1.0, 0.5, 0.2), 0.01, 8.0, 0.1)
 	else:
-		if float(s.t) < 0.0:
-			mi.visible = false
+		for sl in _slots:
+			if float(sl.t) < 0.0:
+				(sl.mi as MeshInstance3D).visible = false
+		for m in _met:
+			if float(m.t) < 0.0:
+				(m.mi as MeshInstance3D).visible = false
+			(m.mat as ShaderMaterial).set_shader_parameter("head", -1.0)
 		(_scorch[0].mi as MeshInstance3D).visible = float(_scorch[0].t) >= 0.0
 		_key.visible = false
 		_key.light_energy = 0.0

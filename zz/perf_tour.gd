@@ -53,6 +53,7 @@ extends Node
 ##                                   with its foes awake, each town ridden into, looked round and left; frames over 16 ms named
 ##   --defer-probe[ --defer-ms=8]    (with --hitches) name what ran in a slow frame's deferred flush: each redraw's _draw,
 ##                                   each skeleton's update (zz/defer_probe.gd)
+##   --wx-cycle=clear,thunderstorm,blizzard   points: every point once per weather kind (forced at its peak, 3 s to fade in)
 ##   --early                         start measuring the moment the Realm is built (no 6 s settle):
 ##                                   shows what a player meets right after the load
 ## Exact pacing setups (applied when the cover lifts): --fullscreen, --vsync=1 (0 off, 1 on, 2 mailbox), --cap=N (-1 the
@@ -238,6 +239,13 @@ func _ready() -> void:
 				hitch_ms = float(a.get_slice("=", 1))
 		elif a == "--census":
 			census = true
+		elif a.begins_with("--wx-cycle="):
+			# every point once per weather (weather intensity A/B: clear, a thunderstorm, a blizzard ...): "clear" forces none
+			var cyc := []
+			for k: String in a.trim_prefix("--wx-cycle=").split(","):
+				for e: Array in points:
+					cyc.append([String(e[0]) + "@" + k, e[1], e[2], k])
+			points = cyc
 			do_path = false
 		elif a.begins_with("--reps="):
 			a_reps = maxi(1, int(a.trim_prefix("--reps=")))
@@ -941,8 +949,24 @@ func _next_point() -> void:
 			_finish()
 		return
 	settle = SETTLE
+	if (points[i] as Array).size() > 3:
+		_wx_force(String(points[i][3]))
+		settle = SETTLE + 3.0                    # the forced weather fades in (pools, air, body) before the window
 	_hold()
 	p.set_view(float(points[i][2]), -0.08)
+
+
+## --wx-cycle: the director's events cleared and `kind` forced over the camera at its peak ("clear": none).
+func _wx_force(kind: String) -> void:
+	for n in get_tree().root.find_children("*", "Node3D", true, false):
+		var s: Script = n.get_script()
+		if s != null and s.resource_path == "res://core/life/wildlife/weather.gd":
+			var d: Variant = n.get("director")
+			if d != null:
+				(d.events as Array).clear()
+				if kind != "clear":
+					d.force(kind)
+			return
 
 
 ## --pan: swing the view +-10 deg about the point's yaw, peak speed `pan` deg/s.
