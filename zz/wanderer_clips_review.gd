@@ -35,6 +35,8 @@ var _strip_t0 := 0.0
 var _strip_every := 1
 var _strip_k := 0
 var _strip_specs := {}
+var _trace := ""
+var _snap := {}                   ## bone name -> world position as last drawn (skeleton_updated)
 var _rest := {}
 var _last_us := 0
 var _tp_shown := 0.0
@@ -86,6 +88,8 @@ func _ready() -> void:
 			_strip_specs[parts[0]] = parts                 # segment, frames, seconds into it, every n-th frame (repeatable)
 		elif a.begins_with("--strip-dir="):
 			_strip_dir = a.substr(12)
+		elif a.begins_with("--trace="):                     # every drawn frame of one segment: each foot's ball and hold
+			_trace = a.substr(8)
 	get_tree().create_timer(320.0, true, false, true).timeout.connect(_fail.bind("watchdog: the review ran past 320 s"))
 	if not WClips.available():
 		_fail("WandererClips.available() is false: no art/models/aaa/wanderer.glb or no \"wanderer\" archetype in the library")
@@ -110,6 +114,7 @@ func _ready() -> void:
 			_fail("the model has no bone " + b)
 			return
 	_build_segments()
+	skel.skeleton_updated.connect(_on_skel)                # the pose as drawn: after the modifiers (foot IK, locks)
 	_begin_pass()
 
 
@@ -421,11 +426,21 @@ func _process(_delta: float) -> void:
 	for side: String in ["Left", "Right"]:
 		var bt: int = _bi[side + "Toes"]
 		var bf: int = _bi[side + "Foot"]
-		var ball: Vector3 = sx * skel.get_bone_global_pose(bt).origin
-		var ank: Vector3 = sx * skel.get_bone_global_pose(bf).origin
+		var ball: Vector3 = _snap[side + "Toes"] if _snap.has(side + "Toes") else sx * skel.get_bone_global_pose(bt).origin
+		var ank: Vector3 = _snap[side + "Foot"] if _snap.has(side + "Foot") else sx * skel.get_bone_global_pose(bf).origin
 		var r: Vector2 = _rest[side]
-		var planted: bool = rig.wclips._locks.on[0 if side == "Left" else 1] == 1     # a foot the runtime has planted
+		# a foot the runtime held planted when this pose was drawn (the lock state now is a tick later than the pose)
+		var planted: bool = _snap.get(side + "On", rig.wclips._locks.on[0 if side == "Left" else 1] == 1)
 		var down := planted and ball.y < r.x + 0.025 and ank.y < r.y + 0.06 and _floor and rig.ride < 0.1 and rig.hang < 0.1
+		if _trace != "" and _segs[_si][0] == _trace:
+			var li := 0 if side == "Left" else 1
+			var lk = rig.wclips._locks
+			print("WCR TRACE t=%.3f %s ball=(%.3f %.3f %.3f) planted=%d down=%s off=(%.3f %.3f %.3f) step=%.2f state=%d os=%s yaw=%.1f yr=%.2f r=%.3f clip=(%.3f %.3f %.3f) at=(%.3f %.3f)" % [
+				_st, side, ball.x, ball.y, ball.z, lk.on[li], down, lk.off[li].x, lk.off[li].y, lk.off[li].z, lk.step_t[li],
+				rig.wclips._state, rig.wclips._os.resource_name if rig.wclips._os != null else "-", rad_to_deg(_yaw), rig.wclips._yaw_rate, lk.ratio[li], lk.seen[li].x, lk.seen[li].y, lk.seen[li].z, lk.at[li].x, lk.at[li].z])
+			var ca: Vector3 = rig.global_transform * rig.wclips._bone_xf(rig.wclips._b_foot[li]).origin
+			print("WCR TRACE2 %s drawn_ankle=(%.3f %.3f %.3f) clip_ankle+off=(%.3f %.3f %.3f) ikw=%.2f" % [side, ank.x, ank.y, ank.z,
+				ca.x + lk.off[li].x, ca.y + lk.off[li].y, ca.z + lk.off[li].z, rig.wclips.ik.get_influence()])
 		if down and _foot_prev.has(side) and bool(_foot_prev[side][1]):
 			var d2: Vector3 = ball - (_foot_prev[side][0] as Vector3)
 			var slip := Vector2(d2.x, d2.z).length() / dt
@@ -447,6 +462,12 @@ func _jumps(sx: Transform3D, dt: float) -> void:
 		if d > expect + 0.05 and _m["frames"] > 3:
 			print("WCR JUMP %d Hz %s t=%.3f %s moved %.3f m (expected %.3f) rig_y=%.3f phys=%d frac=%.2f" % [_rates[_pass],
 				_segs[_si][0], _st, k, d, expect, _pos.y, Engine.get_physics_frames(), Engine.get_physics_interpolation_fraction()])
+			if k == "hips" and OS.get_cmdline_user_args().has("--diag"):
+				var w = rig.wclips
+				var hb: int = w.mx.bone("Hips")
+				print("WCR JUMPDIAG state=%d os=%s hips_pos=%s hips_rot=%s root_rot=%s skel_hips=%s" % [w._state,
+					w._os.resource_name if w._os != null else "-", w.mx.pos[hb], w.mx.rot[hb], w.mx.rot[0],
+					skel.get_bone_pose_position(hb)])
 
 
 ## Frame strips: --strip=<segment>,<n> saves n consecutive frames from the middle of that segment into one PNG per rate.
@@ -491,3 +512,13 @@ func _close_segment() -> void:
 	print(line)
 	(_report[_pass]["segments"] as Array).append({"name": nm, "slip": _m["slip"], "slip_at": _m["slip_at"], "acc": a,
 		"ang": _m["ang"], "ang_bone": _m["ang_bone"], "frames": _m["frames"]})
+
+
+## The feet as drawn, read when the skeleton has run its modifiers (foot IK and holds, cloth): read in _process the bones
+## carry the clips' pose without them on some frames (the modifiers run deferred, at the end of the frame).
+func _on_skel() -> void:
+	var sx := skel.get_global_transform_interpolated()
+	for side: String in ["Left", "Right"]:
+		for b: String in ["Toes", "Foot"]:
+			_snap[side + b] = sx * skel.get_bone_global_pose(_bi[side + b]).origin
+		_snap[side + "On"] = rig.wclips._locks.on[0 if side == "Left" else 1] == 1
