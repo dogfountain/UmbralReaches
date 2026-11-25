@@ -5,6 +5,7 @@ shader_type spatial;
 render_mode blend_mix, depth_draw_never, cull_back, diffuse_burley, specular_schlick_ggx;
 
 #include "res://core/anim/cloth_push.gdshaderinc"
+#include "res://core/anim/robe_sim.gdshaderinc"
 
 uniform float snow : hint_range(0.0, 1.0) = 0.0;
 
@@ -24,6 +25,7 @@ float vnoise(vec3 p) {
 }
 
 void vertex() {
+	robe_embed(VERTEX, NORMAL, TANGENT, BINORMAL, CUSTOM0, CUSTOM1, CUSTOM2, CUSTOM3);   // the skirt where its simulation put it
 	cloth_push(VERTEX, NORMAL, TANGENT, BINORMAL);     // on the cloth exactly as it is drawn (pushed out of the body)
 	VERTEX += NORMAL * 0.005;   // a hair outside the cloth it lies on (a coplanar pass fails the depth test)
 	wp = VERTEX;                // the model's own space: the patches ride the body, they do not swim as he walks or turns

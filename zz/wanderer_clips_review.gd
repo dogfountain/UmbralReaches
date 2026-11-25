@@ -65,6 +65,15 @@ var _cl_mesh: Array = []          ## per garment: mesh record + [name, pad]
 var _cl := {}                     ## per segment: per garment [samples, raw > 1 cm, drawn > 1 cm, raw max, drawn max], worst capsule
 var _cl_k := 0
 var _cl_tot := {}                 ## the whole run: per garment the same
+var _robe := 0                    ## --robe=n: every n-th drawn frame, the coat as drawn: the skirt's stretch against its cut, its
+                                  ## vertices inside the body's capsules, the legs seen from behind and through the front split
+var _robe_vis := 1                ## --robe-vis=n: the visibility (a depth raster per lens) on every n-th of those samples
+var _rb_coat: Array = []          ## the coat: mesh record, cut positions, skirt edges (a, b, cut), triangles, embed records, blends
+var _rb_legs: Array = []          ## per leg garment: mesh record, side (0 left, 1 right), part (0 thigh, 1 shin, 2 boot)
+var _rb := {}                     ## per segment: the numbers
+var _rb_tot := {}
+var _rb_k := 0
+var _rb_v := 0
 var _wx := ""                     ## --wx=gale|rain|blizzard: that weather over every segment (the weather segments keep their own)
 var _proj_prev := NAN             ## where he stood on screen in the frame last drawn (the strips crop round it)
 var _frames_dir := ""       ## --frames-dir=: every strip frame also saved alone at full size (for a video)
@@ -148,6 +157,10 @@ func _ready() -> void:
 			_clip = int(a.substr(7))
 		elif a.begins_with("--wx="):
 			_wx = a.substr(5)
+		elif a.begins_with("--robe="):
+			_robe = int(a.substr(7))
+		elif a.begins_with("--robe-vis="):
+			_robe_vis = maxi(int(a.substr(11)), 1)
 		elif a.begins_with("--frames-dir="):
 			_frames_dir = a.substr(13)
 		elif a == "--stretch-ref=bind":
@@ -171,6 +184,7 @@ func _ready() -> void:
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	_stage()
 	WClips.unweight_legs = not OS.get_cmdline_user_args().has("--leg-weights")
+	WClips.robe_sim = not OS.get_cmdline_user_args().has("--chains")      # --chains: round 8's robe chains and RobeCover (the before)
 	rig = CharacterRig.new()
 	rig.hero = true
 	add_child(rig)
@@ -197,6 +211,13 @@ func _ready() -> void:
 		_stretch_setup()
 	if _pierce > 0 or _clip > 0:
 		_pierce_setup()
+	if _robe > 0:
+		_robe_setup()
+	for a2 in OS.get_cmdline_user_args():
+		if a2.begins_with("--robe-flags=") and rig.wclips.robe != null:
+			rig.wclips.robe.dbg = int(a2.substr(13))
+	if OS.get_cmdline_user_args().has("--robe-freeze") and rig.wclips.robe != null:
+		rig.wclips.robe.enabled = false                 # the skirt held as cut on the hips (the embedding's own check)
 	_build_segments()
 	skel.skeleton_updated.connect(_on_skel)                # the pose as drawn: after the modifiers (foot IK, locks)
 	_begin_pass()
@@ -431,6 +452,8 @@ func _end_pass() -> void:
 		print("WCR CLIP TOTAL %3d Hz %-9s %s samples %d | raw > 1 cm %.2f%% max %.1f cm | drawn > 1 cm %d (%.3f%%) max %.2f cm" % [
 			_rates[_pass], _wx if _wx != "" else "clear", mn, t[0], 100.0 * t[1] / maxf(t[0], 1), t[3] * 100.0, t[2], 100.0 * t[2] / maxf(t[0], 1), t[4] * 100.0])
 	_cl_tot.clear()
+	if _robe > 0:
+		_robe_total()
 	_wall_min = 1.0
 	_wall_max = 0.0
 	_frames = 0
@@ -1148,6 +1171,8 @@ func _close_segment() -> void:
 		_pierce_report()
 	if _clip > 0:
 		_clip_report()
+	if _robe > 0:
+		_robe_report()
 	var nm: String = _segs[_si][0]
 	var a: Dictionary = _m["acc"]
 	var line := "WCR %3d Hz %-12s slip %.3f m/s (%s) | acc hips %.1f head %.1f handL %.1f handR %.1f orb %.1f | ang %.0f rad/s2 (%s)" % [
@@ -1178,7 +1203,498 @@ func _on_skel() -> void:
 		_cl_k += 1
 		if _cl_k % _clip == 0:
 			_clip_sample()
+	if _robe > 0 and _si >= 0 and _si < _segs.size():
+		_rb_k += 1
+		if _rb_k % _robe == 0:
+			_robe_sample()
 	for side: String in ["Left", "Right"]:
 		for b: String in ["Toes", "Foot"]:
 			_snap[side + b] = sx * skel.get_bone_global_pose(_bi[side + b]).origin
 		_snap[side + "On"] = rig.wclips._locks.on[0 if side == "Left" else 1] == 1
+
+
+
+# --- the robe as drawn (--robe=n) -----------------------------------------------------------------------------------------
+
+const RB_HIST := 400                 ## stretch histogram: ratio 0.8 .. 1.6 by 0.002
+const RB_W := 200                    ## the visibility raster: pixels (1.2 cm at the lens' target)
+const RB_H := 170
+const RB_PX := 0.012
+## The lenses: [name, yaw from his back (deg; 180 = in front of him), height (m), distance (m)]. "back*" judge the back leg (must
+## never show), "front" the split.
+const RB_CAMS := [["back", 0.0, 1.9, 3.6], ["back_l", 35.0, 1.9, 3.6], ["back_r", -35.0, 1.9, 3.6], ["back_low", 0.0, 1.15, 3.2],
+	["front", 180.0, 1.7, 3.4]]
+
+
+func _robe_setup() -> void:
+	var mi := rig.wclips.model.find_child("G_Coat", true, false) as MeshInstance3D
+	if mi == null:
+		push_warning("WCR ROBE no G_Coat")
+		_robe = 0
+		return
+	var rec := _mesh_rec(mi)
+	var g0: Array[Transform3D] = []
+	for i in skel.get_bone_count():
+		g0.append(skel.get_bone_global_rest(i))
+	var cut := _skin(rec, g0)
+	var ix: PackedInt32Array = mi.mesh.surface_get_arrays(0)[Mesh.ARRAY_INDEX]
+	var top := skel.get_bone_global_rest(skel.find_bone("Hips")).origin.y - 0.02
+	var seen := {}
+	var ea := PackedInt32Array()
+	var eb := PackedInt32Array()
+	var el := PackedFloat32Array()
+	for t in range(0, ix.size(), 3):
+		for e in 3:
+			var a := ix[t + e]
+			var c := ix[t + (e + 1) % 3]
+			var key := mini(a, c) * 100000 + maxi(a, c)
+			if seen.has(key):
+				continue
+			seen[key] = true
+			if cut[a].y > top or cut[c].y > top:
+				continue
+			var l := cut[a].distance_to(cut[c])
+			if l < 0.005:
+				continue
+			ea.append(a)
+			eb.append(c)
+			el.append(l)
+	var recs: Array = []
+	var blend := PackedFloat32Array()
+	blend.resize(cut.size())
+	var rs = rig.wclips.robe
+	var n_emb := 0
+	if rs != null:
+		var mm: Array = rs.mesh_map(mi)
+		if not mm.is_empty():
+			var mp: PackedVector3Array = mm[0]
+			var rp: PackedVector3Array = mm[1]
+			recs.resize(mp.size())
+			for i in mp.size():
+				blend[i] = mp[i].z
+				if mp[i].z > 0.0:
+					recs[i] = rs.embed_weights(mp[i], rp[i])
+					n_emb += 1
+	_rb_coat = [rec, cut, ea, eb, el, ix, recs, blend]
+	if rs != null and OS.get_cmdline_user_args().has("--robe-diag"):
+		var ol: Array = []
+		var us: Array = []
+		var rws: Array = []
+		var mp2: PackedVector3Array = rs.mesh_map(mi)[0]
+		for i in recs.size():
+			if recs[i] != null:
+				ol.append(((recs[i] as Array)[2] as Vector3).length())
+				us.append(mp2[i].x)
+				rws.append(mp2[i].y)
+		var big: Array = []
+		for i in recs.size():
+			if recs[i] != null and ((recs[i] as Array)[2] as Vector3).length() > 0.12:
+				big.append(i)
+		var labs: PackedByteArray = (mi.mesh.get_meta(&"robe_map") as Array)[1]
+		for k in mini(big.size(), 14):
+			var i: int = big[k * big.size() / mini(big.size(), 14)]
+			print("WCR ROBE BIG off %.3f rest %s ang %.1f lab %d u %.2f row %.2f" % [((recs[i] as Array)[2] as Vector3).length(), cut[i],
+				rad_to_deg(atan2(cut[i].x, cut[i].z - 0.0056)), labs[i], mp2[i].x, mp2[i].y])
+		print("WCR ROBE BIG count %d" % big.size())
+		ol.sort()
+		us.sort()
+		rws.sort()
+		print("WCR ROBE DIAG offset p50 %.3f p90 %.3f p99 %.3f max %.3f | u %.2f..%.2f | row %.2f..%.2f | closed rows %d split %s" % [ol[ol.size() / 2],
+			ol[int(ol.size() * 0.9)], ol[int(ol.size() * 0.99)], ol[-1], us[0], us[-1], rws[0], rws[-1], rs.closed_rows(), str(rs.get(&"_closed_rows"))])
+		var gp: PackedVector3Array = rs.grid_points(false)
+		for r in rs.rows():
+			var line := "WCR ROBE GRID row %d:" % r
+			for k in range(0, rs.cols(), 3):
+				var p: Vector3 = gp[r * rs.cols() + k]
+				line += " (%.2f %.2f %.2f)" % [p.x, p.y, p.z]
+			print(line)
+		# a rigid turn of every particle about the hips must turn the drawn coat rigidly: its edges keep their lengths
+		var keep: PackedVector3Array = rs.model_x.duplicate()
+		var q := Basis(Vector3(0.3, 1, 0.2).normalized(), 0.5)
+		var o := skel.get_bone_global_rest(skel.find_bone("Hips")).origin
+		for i in rs.model_x.size():
+			rs.model_x[i] = o + q * (gp[i] - o)
+		var worst := 0.0
+		for e in el.size():
+			var pa: Vector3 = rs.embed_fast(recs[ea[e]]) if recs[ea[e]] != null else o + q * (cut[ea[e]] - o)
+			var pb: Vector3 = rs.embed_fast(recs[eb[e]]) if recs[eb[e]] != null else o + q * (cut[eb[e]] - o)
+			if blend[ea[e]] < 1.0 or blend[eb[e]] < 1.0:
+				continue
+			worst = maxf(worst, absf(pa.distance_to(pb) / el[e] - 1.0))
+		print("WCR ROBE DIAG rigid turn: worst edge change %.4f" % worst)
+		rs.model_x = keep
+	for m2: MeshInstance3D in rig.wclips.model.find_children("*", "MeshInstance3D", true, false):
+		var nm := String(m2.name)
+		if nm.contains("LOD") or m2.skin == null:
+			continue
+		for part in 3:
+			if nm.begins_with(["G_Thigh", "G_Shin", "G_Boot"][part]):
+				_rb_legs.append([_mesh_rec(m2), 0 if nm.ends_with("L") else 1, part])
+	print("WCR ROBE coat %d vertices, %d skirt edges, %d triangles, %s, %d leg garments" % [cut.size(), el.size(), ix.size() / 3,
+		("robe sim (%d embedded)" % n_emb) if rs != null else "robe chains (round 8)", _rb_legs.size()])
+
+
+## The coat as drawn this frame (skeleton space): skinned, on its cloth (the shader's twin), pushed out of the body.
+func _robe_coat(g: Array[Transform3D]) -> PackedVector3Array:
+	var pts := _skin(_rb_coat[0], g)
+	var rs = rig.wclips.robe
+	var recs: Array = _rb_coat[6]
+	var blend: PackedFloat32Array = _rb_coat[7]
+	if rs != null and not recs.is_empty():
+		for i in pts.size():
+			if blend[i] > 0.0:
+				pts[i] = pts[i].lerp(rs.embed_fast(recs[i]), blend[i])
+	var body := skel.get_node_or_null(^"ClothBody")
+	if body != null and not OS.get_cmdline_user_args().has("--robe-nopush"):
+		var ca: PackedVector4Array = body.cap_a
+		var cb: PackedVector4Array = body.cap_b
+		var pad: float = (skel.get_meta(&"cloth_push_pads", {}) as Dictionary).get("G_Coat", 0.004)
+		# (a quick reject per capsule: most of the coat is nowhere near most of the body)
+		var cc := PackedVector3Array()
+		var cr := PackedFloat32Array()
+		for c in ca.size():
+			var a := Vector3(ca[c].x, ca[c].y, ca[c].z)
+			var b := Vector3(cb[c].x, cb[c].y, cb[c].z)
+			cc.append((a + b) * 0.5)
+			var rr := a.distance_to(b) * 0.5 + ca[c].w + pad + cb[c].w + 0.01
+			cr.append(rr * rr)
+		var sub_a := PackedVector4Array()
+		var sub_b := PackedVector4Array()
+		for i in pts.size():
+			var p := pts[i]
+			sub_a.clear()
+			sub_b.clear()
+			for c in ca.size():
+				if p.distance_squared_to(cc[c]) < cr[c]:
+					sub_a.append(ca[c])
+					sub_b.append(cb[c])
+			if not sub_a.is_empty():
+				pts[i] = ClothBody.push(p, pad, sub_a, sub_b)
+	return pts
+
+
+func _robe_sample() -> void:
+	if _rb_coat.is_empty():
+		return
+	var t0 := Time.get_ticks_usec()
+	var g: Array[Transform3D] = []
+	g.resize(skel.get_bone_count())
+	for i in skel.get_bone_count():
+		g[i] = skel.get_bone_global_pose(i)
+	var coat := _robe_coat(g)
+	var nm: String = _segs[_si][0]
+	if not _rb.has(nm):
+		var h := PackedInt32Array()
+		h.resize(RB_HIST)
+		_rb[nm] = {"n": 0, "hist": h, "max": 1.0, "max_at": "", "inside": 0, "inside_max": 0.0, "inside_cap": {}, "verts": 0,
+			"vis_n": 0, "back": 0, "back_frames": 0, "back_worst": 0, "back_worst_t": 0.0, "back_leg": 0, "front_leg": 0,
+			"front_peek": 0, "front_tot": 0, "ms": 0.0, "sim_us": 0, "sub": 0, "resets": 0}
+	var rec: Dictionary = _rb[nm]
+	rec["n"] += 1
+	# stretch of the skirt as drawn against its cut
+	var ea: PackedInt32Array = _rb_coat[2]
+	var eb: PackedInt32Array = _rb_coat[3]
+	var el: PackedFloat32Array = _rb_coat[4]
+	var hist: PackedInt32Array = rec["hist"]
+	var mpd: PackedVector3Array = PackedVector3Array()
+	if OS.get_cmdline_user_args().has("--robe-diag") and rig.wclips.robe != null:
+		mpd = rig.wclips.robe.mesh_map(rig.wclips.model.find_child("G_Coat", true, false))[0]
+		if not rec.has("where"):
+			rec["where"] = {}
+	for e in el.size():
+		var r := coat[ea[e]].distance_to(coat[eb[e]]) / el[e]
+		hist[clampi(int((r - 0.8) / 0.002), 0, RB_HIST - 1)] += 1
+		if not mpd.is_empty() and r > 1.05:
+			var m0 := mpd[ea[e]]
+			var key := "row%d %s" % [int(m0.y), "edge" if (m0.x < 1.0 or m0.x > 22.0) else ("band" if m0.z < 1.0 else "in")]
+			rec["where"][key] = int(rec["where"].get(key, 0)) + 1
+		if r > rec["max"]:
+			rec["max"] = r
+			var mm := ""
+			var rs0 = rig.wclips.robe
+			if rs0 != null and (_rb_coat[6] as Array).size() > ea[e] and (_rb_coat[6] as Array)[ea[e]] != null:
+				var mp0: PackedVector3Array = rs0.mesh_map(rig.wclips.model.find_child("G_Coat", true, false))[0]
+				mm = " u %.2f row %.2f b %.2f / u %.2f row %.2f" % [mp0[ea[e]].x, mp0[ea[e]].y, mp0[ea[e]].z, mp0[eb[e]].x, mp0[eb[e]].y]
+			rec["max_at"] = "t=%.2f y %.2f%s" % [_st, (_rb_coat[1] as PackedVector3Array)[ea[e]].y, mm]
+	rec["hist"] = hist
+	# inside the body: every vertex of the coat as drawn against the body's own skin (the capsules' radii)
+	var body := skel.get_node_or_null(^"ClothBody")
+	if body != null:
+		var ca: PackedVector4Array = body.cap_a
+		var cb: PackedVector4Array = body.cap_b
+		for p in coat:
+			var d := ClothBody.depth(p, ca, cb)
+			rec["verts"] += 1
+			if d.x > 0.001:
+				rec["inside"] += 1
+				rec["inside_max"] = maxf(rec["inside_max"], d.x)
+				var cn: String = body.call("cap_name", int(d.y))
+				rec["inside_cap"][cn] = int(rec["inside_cap"].get(cn, 0)) + 1
+	_rb_v += 1
+	if _rb_v % _robe_vis == 0:
+		_robe_vis_sample(g, coat, rec)
+	var rs = rig.wclips.robe
+	if rs != null and OS.get_cmdline_user_args().has("--robe-diag") and rec["n"] % 10 == 1:
+		# how far each particle is from the cut carried by the hips, per row (cm), and the row's worst second difference (a kink)
+		var hb := skel.find_bone("Hips")
+		var hx := g[hb] * skel.get_bone_global_rest(hb).affine_inverse()
+		var gp0: PackedVector3Array = rs.grid_points(true)
+		var gr0: PackedVector3Array = rs.grid_points(false)
+		var line := "WCR ROBE DEV %s t=%.2f" % [nm, _st]
+		for r in rs.rows():
+			var dmax := 0.0
+			var kmax := 0.0
+			for k in rs.cols():
+				var i: int = r * rs.cols() + k
+				dmax = maxf(dmax, gp0[i].distance_to(hx * gr0[i]))
+				if k > 0 and k < rs.cols() - 1:
+					var dd: Vector3 = (gp0[i - 1] + gp0[i + 1] - gp0[i] * 2.0) - (hx.basis * (gr0[i - 1] + gr0[i + 1] - gr0[i] * 2.0))
+					kmax = maxf(kmax, dd.length())
+			line += " | r%d %.1f/%.1f" % [r, dmax * 100.0, kmax * 100.0]
+		print(line)
+	if rs != null:
+		var ge: Array = rs.edges()
+		var gp: PackedVector3Array = rs.grid_points(true)
+		var gmax := 1.0
+		var gat := ""
+		for e in (ge[2] as PackedFloat32Array).size():
+			var ia: int = (ge[0] as PackedInt32Array)[e]
+			var ib: int = (ge[1] as PackedInt32Array)[e]
+			var gr := gp[ia].distance_to(gp[ib]) / (ge[2] as PackedFloat32Array)[e]
+			if gr > gmax:
+				gmax = gr
+				gat = "r%d c%d - r%d c%d" % [ia / rs.cols(), ia % rs.cols(), ib / rs.cols(), ib % rs.cols()]
+		if gmax > maxf(1.25, float(rec.get("dumped", 0.0)) + 0.1) and OS.get_cmdline_user_args().has("--robe-diag"):
+			rec["dumped"] = gmax
+			var cl: Array = rs.colliders()
+			var sxi := skel.get_global_transform_interpolated()
+			for k in [ -1, 0, 1, 2]:
+				pass
+			for part in gat.split(" - "):
+				var rr := int(part.get_slice(" ", 0).substr(1))
+				var cc := int(part.get_slice(" ", 1).substr(1))
+				var i: int = rr * rs.cols() + cc
+				var wp: Vector3 = sxi * gp[i]
+				var near := ""
+				for c in (cl[2] as PackedFloat32Array).size():
+					var a2: Vector3 = (cl[0] as PackedVector3Array)[c]
+					var b2: Vector3 = (cl[1] as PackedVector3Array)[c]
+					var ab2 := b2 - a2
+					var dd := wp.distance_to(a2 + ab2 * clampf((wp - a2).dot(ab2) / maxf(ab2.length_squared(), 1e-9), 0.0, 1.0)) - (cl[2] as PackedFloat32Array)[c]
+					if dd < 0.08:
+						near += "%s %.3f " % [skel.get_bone_name((cl[3] as PackedInt32Array)[c]), dd]
+				print("WCR ROBE DUMP t=%.2f r%d c%d model %s rest %s | %s" % [_st, rr, cc, gp[i], rs.grid_points(false)[i], near])
+				if rr >= 1:
+					var iu: int = i - rs.cols()
+					print("WCR ROBE DUMP   above r%d c%d model %s rest %s | d %.4f rest %.4f" % [rr - 1, cc, gp[iu], rs.grid_points(false)[iu],
+						gp[i].distance_to(gp[iu]), rs.grid_points(false)[i].distance_to(rs.grid_points(false)[iu])])
+		if gmax > float(rec.get("grid", 1.0)):
+			rec["grid"] = gmax
+			rec["grid_at"] = "%s t=%.2f internal %.3f" % [gat, _st, rs.dbg_stretch]
+		rec["sim_us"] = maxi(rec["sim_us"], rs.last_us)
+		rec["sub"] = maxi(rec["sub"], rs.substeps_last)
+		rec["resets"] = rs.reset_count
+	rec["ms"] += float(Time.get_ticks_usec() - t0) / 1000.0
+
+
+## The legs as the player's lens would see them past the coat: every 2nd leg vertex facing the lens, against a depth raster of
+## the coat as drawn. From behind (four lenses) any leg vertex seen counts (the back leg must never show through or below the
+## robe); from the front, only what shows with coat below it (through the split, not under the hem) counts as a peek.
+func _robe_vis_sample(g: Array[Transform3D], coat: PackedVector3Array, rec: Dictionary) -> void:
+	var hb := skel.find_bone("Hips")
+	var hq := g[hb].basis.get_rotation_quaternion() * skel.get_bone_global_rest(hb).basis.get_rotation_quaternion().inverse()
+	var fw := hq * Vector3(0, 0, 1)
+	fw.y = 0.0
+	fw = fw.normalized() if fw.length() > 0.01 else Vector3(0, 0, 1)
+	var hips := g[hb].origin
+	var ground := minf(g[skel.find_bone("LeftToes")].origin.y, g[skel.find_bone("RightToes")].origin.y) - 0.03
+	# which leg trails: its ball further back along his facing
+	var zl := (g[skel.find_bone("LeftToes")].origin - hips).dot(fw)
+	var zr := (g[skel.find_bone("RightToes")].origin - hips).dot(fw)
+	var back_side := 0 if zl < zr else 1
+	var legs: Array = []                         # [point, outward, side, part]
+	var axis := {0: ["UpperLeg", "LowerLeg"], 1: ["LowerLeg", "Foot"], 2: ["Foot", "Toes"]}
+	for m: Array in _rb_legs:
+		var side: int = m[1]
+		var part: int = m[2]
+		var sn := "Left" if side == 0 else "Right"
+		var a := g[skel.find_bone(sn + String(axis[part][0]))].origin
+		var b := g[skel.find_bone(sn + String(axis[part][1]))].origin
+		var pts := _skin(m[0], g)
+		for i in range(0, pts.size(), 2):
+			var p := pts[i]
+			if p.y < ground + 0.005:
+				continue
+			var ab := b - a
+			var t := clampf((p - a).dot(ab) / maxf(ab.length_squared(), 1e-8), 0.0, 1.0)
+			legs.append([p, (p - (a + ab * t)).normalized(), side, part])
+	var tris: PackedInt32Array = _rb_coat[5]
+	rec["vis_n"] += 1
+	var back_frame := 0
+	for cam_def: Array in RB_CAMS:
+		var yaw := deg_to_rad(float(cam_def[1]))
+		var dir := Basis(Vector3.UP, yaw) * (-fw)          # from him toward the lens
+		var target := Vector3(hips.x, hips.y - 0.15, hips.z)
+		var cam_p := Vector3(hips.x, hips.y - 0.95 + float(cam_def[2]), hips.z) + dir * float(cam_def[3])
+		var f := (target - cam_p).normalized()
+		var rgt := f.cross(Vector3.UP).normalized()
+		var up := rgt.cross(f)
+		var sc := cam_p.distance_to(target) / RB_PX
+		var depth := PackedFloat32Array()
+		depth.resize(RB_W * RB_H)
+		depth.fill(INF)
+		var px := PackedVector3Array()
+		px.resize(coat.size())
+		for i in coat.size():
+			var d := coat[i] - cam_p
+			var z := d.dot(f)
+			px[i] = Vector3(d.dot(rgt) / z * sc + RB_W * 0.5, -d.dot(up) / z * sc + RB_H * 0.5, z)
+		for t in range(0, tris.size(), 3):
+			var p0 := px[tris[t]]
+			var p1 := px[tris[t + 1]]
+			var p2 := px[tris[t + 2]]
+			var x0 := maxi(int(ceil(minf(p0.x, minf(p1.x, p2.x)) - 0.5)), 0)
+			var x1 := mini(int(floor(maxf(p0.x, maxf(p1.x, p2.x)) - 0.5)), RB_W - 1)
+			var y0 := maxi(int(ceil(minf(p0.y, minf(p1.y, p2.y)) - 0.5)), 0)
+			var y1 := mini(int(floor(maxf(p0.y, maxf(p1.y, p2.y)) - 0.5)), RB_H - 1)
+			if x0 > x1 or y0 > y1:
+				continue
+			var area := (p1.x - p0.x) * (p2.y - p0.y) - (p2.x - p0.x) * (p1.y - p0.y)
+			if absf(area) < 1e-9:
+				continue
+			var ia := 1.0 / area
+			for yy in range(y0, y1 + 1):
+				var cy := yy + 0.5
+				for xx in range(x0, x1 + 1):
+					var cx := xx + 0.5
+					var w0 := ((p1.x - cx) * (p2.y - cy) - (p2.x - cx) * (p1.y - cy)) * ia
+					var w1 := ((p2.x - cx) * (p0.y - cy) - (p0.x - cx) * (p2.y - cy)) * ia
+					var w2 := 1.0 - w0 - w1
+					if w0 < -0.001 or w1 < -0.001 or w2 < -0.001:
+						continue
+					var z := w0 * p0.z + w1 * p1.z + w2 * p2.z
+					var k := yy * RB_W + xx
+					if z < depth[k]:
+						depth[k] = z
+		var seen := 0
+		var seen_back := 0
+		var front_ok := 0
+		for L: Array in legs:
+			var p: Vector3 = L[0]
+			var d := p - cam_p
+			var z := d.dot(f)
+			if (L[1] as Vector3).dot(-d) <= 0.0:
+				continue                                # the far side of the leg (it hides itself)
+			var xx := int(d.dot(rgt) / z * sc + RB_W * 0.5)
+			var yy := int(-d.dot(up) / z * sc + RB_H * 0.5)
+			if xx < 0 or yy < 0 or xx >= RB_W or yy >= RB_H:
+				continue
+			var vis := depth[yy * RB_W + xx] > z + 0.015
+			if cam_def[0] == "front":
+				# through the split: coat below it on screen (under the hem the boots are meant to show)
+				var cov := false
+				for dy in range(1, 12):
+					var y2 := yy + dy
+					if y2 < RB_H and depth[y2 * RB_W + xx] < INF:
+						cov = true
+				if not cov:
+					continue
+				front_ok += 1
+				if vis:
+					seen += 1
+			elif vis:
+				seen += 1
+				if int(L[2]) == back_side:
+					seen_back += 1
+		if cam_def[0] == "front":
+			rec["front_peek"] += seen
+			rec["front_tot"] += front_ok
+		else:
+			rec["back"] += seen
+			rec["back_leg"] += seen_back
+			rec["front_leg"] += seen - seen_back
+			back_frame += seen
+	if back_frame > 0:
+		rec["back_frames"] += 1
+		if back_frame > rec["back_worst"]:
+			rec["back_worst"] = back_frame
+			rec["back_worst_t"] = _st
+
+
+func _robe_report() -> void:
+	var nm: String = _segs[_si][0]
+	if not _rb.has(nm):
+		return
+	var rec: Dictionary = _rb[nm]
+	var hist: PackedInt32Array = rec["hist"]
+	var n := 0
+	for c in hist:
+		n += c
+	var acc := 0
+	var p99 := 1.0
+	var p999 := 1.0
+	var o3 := 0
+	var o5 := 0
+	for i in RB_HIST:
+		var r := 0.8 + (i + 0.5) * 0.002
+		if acc < n * 0.99 and acc + hist[i] >= n * 0.99:
+			p99 = r
+		if acc < n * 0.999 and acc + hist[i] >= n * 0.999:
+			p999 = r
+		if r > 1.03:
+			o3 += hist[i]
+		if r > 1.05:
+			o5 += hist[i]
+		acc += hist[i]
+	var caps: Dictionary = rec["inside_cap"]
+	var ks := caps.keys()
+	ks.sort_custom(func(a, b) -> bool: return int(caps[a]) > int(caps[b]))
+	var top := ""
+	for i in mini(3, ks.size()):
+		top += "%s:%d " % [ks[i], caps[ks[i]]]
+	print("WCR ROBE %3d Hz %-13s %s n %d | stretch max %+.1f%% (%s) p99 %+.1f%% p99.9 %+.1f%% >3%% %.2f%% >5%% %.2f%% | inside %d of %d max %.1f mm (%s) | back seen %d samples in %d/%d frames (back leg %d, front leg %d) worst %d at t=%.2f | front peek %.2f%% | grid max %+.1f%% (%s) | sim %d us %d sub resets %d | %.0f ms/sample" % [
+		_rates[_pass], nm, _wx if _wx != "" else "clear", rec["n"], (rec["max"] - 1.0) * 100.0, rec["max_at"], (p99 - 1.0) * 100.0, (p999 - 1.0) * 100.0,
+		100.0 * o3 / maxf(n, 1), 100.0 * o5 / maxf(n, 1), rec["inside"], rec["verts"], rec["inside_max"] * 1000.0, top.strip_edges(),
+		rec["back"], rec["back_frames"], rec["vis_n"], rec["back_leg"], rec["front_leg"], rec["back_worst"], rec["back_worst_t"],
+		100.0 * rec["front_peek"] / maxf(rec["front_tot"], 1), (float(rec.get("grid", 1.0)) - 1.0) * 100.0, rec.get("grid_at", ""), rec["sim_us"], rec["sub"], rec["resets"], rec["ms"] / maxf(rec["n"], 1)])
+	if rec.has("where"):
+		var wk: Array = (rec["where"] as Dictionary).keys()
+		wk.sort_custom(func(x, y) -> bool: return int(rec["where"][x]) > int(rec["where"][y]))
+		var line := "WCR ROBE WHERE %s:" % nm
+		for k in mini(12, wk.size()):
+			line += " %s=%d" % [wk[k], rec["where"][wk[k]]]
+		print(line)
+	if not _rb_tot.has("n"):
+		_rb_tot = {"n": 0, "max": 1.0, "max_seg": "", "o3": 0, "o5": 0, "edges": 0, "inside": 0, "verts": 0, "inside_max": 0.0, "back": 0,
+			"back_frames": 0, "vis_n": 0, "peek": 0, "peek_tot": 0, "p999": 1.0, "p999_seg": ""}
+	var t := _rb_tot
+	t["n"] += rec["n"]
+	if rec["max"] > t["max"]:
+		t["max"] = rec["max"]
+		t["max_seg"] = nm
+	if p999 > t["p999"]:
+		t["p999"] = p999
+		t["p999_seg"] = nm
+	t["o3"] += o3
+	t["o5"] += o5
+	t["edges"] += n
+	t["inside"] += rec["inside"]
+	t["verts"] += rec["verts"]
+	t["inside_max"] = maxf(t["inside_max"], rec["inside_max"])
+	t["back"] += rec["back"]
+	t["back_frames"] += rec["back_frames"]
+	t["vis_n"] += rec["vis_n"]
+	t["peek"] += rec["front_peek"]
+	t["peek_tot"] += rec["front_tot"]
+	_rb.erase(nm)
+
+
+func _robe_total() -> void:
+	var t := _rb_tot
+	if not t.has("n"):
+		return
+	print("WCR ROBE TOTAL %3d Hz %s samples %d | stretch max %+.1f%% (%s) worst p99.9 %+.1f%% (%s) >3%% %.2f%% >5%% %.2f%% | inside %d of %d (max %.1f mm) | back seen %d samples in %d of %d frames | front peek %.2f%%" % [
+		_rates[_pass], _wx if _wx != "" else "clear", t["n"], (t["max"] - 1.0) * 100.0, t["max_seg"], (t["p999"] - 1.0) * 100.0, t["p999_seg"],
+		100.0 * t["o3"] / maxf(t["edges"], 1), 100.0 * t["o5"] / maxf(t["edges"], 1), t["inside"], t["verts"], t["inside_max"] * 1000.0,
+		t["back"], t["back_frames"], t["vis_n"], 100.0 * t["peek"] / maxf(t["peek_tot"], 1)])
+	_rb_tot = {}

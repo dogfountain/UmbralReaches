@@ -28,12 +28,20 @@ void cloth_push(inout vec3 v, inout vec3 n, inout vec3 tg, inout vec3 bn) {
 			vec3 c = a + ab * t;
 			vec3 d = p - c;
 			float l = length(d);
-			if (l >= r + k || l < 0.3 * cap_a[i].w) {     // deeper than 0.3 of the radius: left to the bones (a push there would tear the cloth across the limb; ClothBody.DEEP)
+			if (l >= r + k) {
+				continue;
+			}
+			// deep inside (nearer the axis than DEEP of the radius) the push fades out smoothly: pushing a vertex there to the
+			// far side tore the cloth across the limb, and a hard cut at that depth tore it between neighbours either side of it
+			// (a vertex just outside it moved centimetres, one just inside not at all); ClothBody.DEEP / DEEP_FADE
+			float fade = smoothstep(0.15 * cap_a[i].w, 0.45 * cap_a[i].w, l);
+			if (fade <= 0.0) {
 				continue;
 			}
 			vec3 dir = l > 1e-5 ? d / l : n;
 			float h = max(k - abs(l - r), 0.0) / k;
 			float nl = max(l, r) + h * h * k * 0.25;
+			nl = mix(l, nl, fade);
 			p = c + dir * nl;
 			float w = clamp((nl - l) / k, 0.0, 1.0);
 			nacc += dir * w;

@@ -13,6 +13,7 @@ extends RefCounted
 const ClothCollide := preload("res://core/anim/cloth_collide.gd")
 const RobeCover := preload("res://core/anim/robe_cover.gd")
 const ClothBody := preload("res://core/anim/cloth_body.gd")
+const RobeSim := preload("res://core/anim/robe_sim.gd")
 const BACK_WEIGHT := 1.45                   ## the robe's back chains' gravity against the family's (the model faces +z)
 
 const FAMILIES := {
@@ -51,12 +52,17 @@ static func set_lod(sk: Skeleton3D, lod: int) -> SpringBoneSimulator3D:
 ## the chains (set_lod).
 static func attach(sk: Skeleton3D, size := 1.0, lod: int = 0) -> SpringBoneSimulator3D:
 	var chains: Array = []                      # [root bone, end bone, family row]
+	# a skeleton whose owner asked for the robe as real cloth (meta "robe_sim": the coat's mesh name, core/player/wanderer_look.gd):
+	# its robe chains are left at rest on the hips and core/anim/robe_sim.gd draws the skirt instead (no RobeCover)
+	var robe_sim: bool = sk.has_meta(&"robe_sim")
 	for i in sk.get_bone_count():
 		var nm := sk.get_bone_name(i)
 		if not nm.begins_with("Cloth_") or not nm.ends_with("_0"):
 			continue
 		var stem := nm.substr(0, nm.length() - 1)             # "Cloth_robe_3_"
 		var fam := nm.get_slice("_", 1)
+		if robe_sim and fam == "robe":
+			continue
 		var step: int = (LOD_STEP[clampi(lod, 0, LOD_STEP.size() - 1)] as Dictionary).get(fam, 1)
 		if int(nm.get_slice("_", 2)) % step != 0:
 			continue
@@ -121,12 +127,29 @@ static func attach(sk: Skeleton3D, size := 1.0, lod: int = 0) -> SpringBoneSimul
 	cc.name = "ClothCollide"
 	sk.add_child(cc)                              # after the simulator: it runs after it
 	cc.call("setup", sk, ClothCollide.body_colliders(sk), soft)
-	var rc: SkeletonModifier3D = RobeCover.new()        # a long robe kept over the legs, after both (core/anim/robe_cover.gd)
-	if rc.call("setup", sk):
-		rc.name = "RobeCover"
-		sk.add_child(rc)
+	if robe_sim:
+		# the skirt as cloth (core/anim/robe_sim.gd): built once per skeleton, kept through level-of-detail switches (set_lod
+		# frees the springs' nodes, not this: its particles would snap back to the cut)
+		if sk.get_node_or_null(^"RobeSim") == null:
+			var rs: SkeletonModifier3D = RobeSim.new()
+			var coats: Array = []
+			var coat := String(sk.get_meta(&"robe_sim"))
+			for suffix in ["", "_LOD1", "_LOD2"]:
+				var mi := sk.get_node_or_null(NodePath(coat + suffix)) as MeshInstance3D
+				if mi != null:
+					coats.append(mi)
+			rs.name = "RobeSim"
+			if rs.call("setup", sk, coats, sk.get_meta(&"cloth_push_mats", [])):
+				sk.add_child(rs)
+			else:
+				rs.free()
 	else:
-		rc.free()
+		var rc: SkeletonModifier3D = RobeCover.new()        # a long robe kept over the legs, after both (core/anim/robe_cover.gd)
+		if rc.call("setup", sk):
+			rc.name = "RobeCover"
+			sk.add_child(rc)
+		else:
+			rc.free()
 	# last: the body made solid to the cloth, per drawn vertex on the GPU (core/anim/cloth_body.gd; only where the model's owner
 	# gave it pushable materials: the wanderer's, core/player/wanderer_look.gd)
 	var body: SkeletonModifier3D = ClothBody.new()

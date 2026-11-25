@@ -176,6 +176,9 @@ var _ov_in := PackedFloat32Array([0.0, 0.0, 0.0, 0.0, 0.0])
 ## {dir: Vector2, strength, gale, turbulence, w: {kind: weight}} (empty: WxState).
 var wx_force := {}
 static var unweight_legs := true            ## (a review may keep the glb's own robe weights to compare: --leg-weights)
+static var robe_sim := true                 ## the coat's skirt as real cloth (core/anim/robe_sim.gd); false: the round-8 robe chains
+                                            ## and RobeCover (a review's --chains, the before)
+var robe: SkeletonModifier3D = null         ## the skirt's cloth (RobeSim), when the model carries it
 var life := true                            ## the life layers on (a review may switch them off to compare)
 var motion := WMotion.new()                 ## the life layers over the clips (gait, breath, weight, inertia, staff, weather)
 var _b_hand_r := -1
@@ -208,7 +211,7 @@ func setup(r: Variant) -> bool:
 		return false
 	model.name = "AaaModel"
 	model.rotation.y = MODEL_YAW
-	if unweight_legs:                                      # the robe hangs from its chains, not from the legs (robe_cover.gd)
+	if unweight_legs and not robe_sim:                     # the robe hangs from its chains, not from the legs (robe_cover.gd)
 		RobeCover.unweight_legs(model, PackedStringArray(["G_Coat"]))
 	rig.add_child(model)
 	if ResourceLoader.exists(LOOK):                        # the model's glow drivers and LODs (the model branch's wanderer_look.gd)
@@ -227,7 +230,10 @@ func setup(r: Variant) -> bool:
 	_overlay_clips()
 	_turn_deg = maxf(float(AaaClips.clip_info(_arch, &"turn_l").get(&"degrees", 90.0)), 10.0)
 	_ik_setup()                                         # before the cloth: the springs see the legs where the IK put them
+	if robe_sim and skel.has_meta(&"cloth_push_mats") and skel.get_node_or_null(^"G_Coat") != null:
+		skel.set_meta(&"robe_sim", "G_Coat")             # the skirt as cloth (ClothSprings.attach builds core/anim/robe_sim.gd)
 	cloth = ClothSprings.attach(skel)
+	robe = skel.get_node_or_null(^"RobeSim") as SkeletonModifier3D
 	# the modifiers (foot IK, cloth springs, soft collision) are stepped by frame() with the frame's time capped: the springs
 	# integrate per call, so one long frame (a load, a hitch) flung the lantern and the hem and they rang for half a second
 	skel.modifier_callback_mode_process = Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL
@@ -402,6 +408,8 @@ func revive() -> void:
 	if ik != null:
 		ik.reset_tick()
 	_locks.clear()
+	if robe != null:                                    # the respawn moved him: the skirt starts again as cut
+		robe.call(&"reset")
 	mx.inertialize(0.15)
 
 
@@ -517,6 +525,8 @@ func frame() -> void:
 	if ik != null:
 		ik.interp = live        # the foot IK's tick numbers (locks, ground) drawn at the same point as the pose: a hold
 		                        # drawn a tick behind the pose it corrects slid the foot by a tick of the clip's motion
+	if robe != null:                                    # the skirt's cloth steps the frame's real time (it substeps; a stall
+		robe.set(&"step_dt", rig.get_process_delta_time())   # past 0.25 s resets it to the cut)
 	skel.advance(clampf(rig.get_process_delta_time(), 0.0, MOD_DT_MAX))
 	# the lantern's light swings with its glass (the spring chain under the bail), not with the hand: the light on the robe
 	# and the ground moves as the lantern does
@@ -992,6 +1002,10 @@ func _life(vel: Vector3, lv: Vector3, acc: Vector3, speed: float, on_floor: bool
 	var sb := skel.get_node_or_null(^"Cloth") as SpringBoneSimulator3D       # (a level-of-detail switch rebuilds it)
 	if sb != null:
 		ClothSprings.weather(sb, motion.cloth_wind - Vector3(vel.x, 0.0, vel.z) * 0.08 - _aw_f * 0.03, motion.soak)
+	if robe != null:                                    # the skirt feels the weather's wind and the wet itself (its own air)
+		robe.set(&"wind", motion.robe_wind)
+		robe.set(&"turb", motion.robe_turb)
+		robe.set(&"soak", motion.soak)
 	if look != null and look.has_method(&"weather"):
 		look.weather(motion.soak, motion.snow)
 

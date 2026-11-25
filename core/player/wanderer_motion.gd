@@ -79,6 +79,10 @@ var _hunch := 0.0
 var _lift := 0.0
 var bob := 0.0                                ## this tick's extra hips height (m) for LegIK (planted feet stay put)
 var cloth_wind := Vector3.ZERO                ## the weather's push on his cloth this tick (world, m/s2-ish, ClothSprings.weather)
+var robe_wind := Vector3.ZERO                 ## the wind itself where he stands (world, m/s, its travelling gust crest and a gale in it):
+                                              ## the skirt's cloth (core/anim/robe_sim.gd) takes it on each panel's face
+var robe_turb := 0.0                          ## its turbulence (0..1: the flutter a gale whips the hem with)
+const ROBE_WIND := 12.0                       ## m/s of wind at the weather's full strength (a gale's gusts reach ~25)
 var soak := 0.0                               ## 0..1 how wet his clothes are (minutes to soak, longer to dry)
 var snow := 0.0                               ## 0..1 snow settled on his hood and shoulders (about 5 s of heavy snowfall covers them)
 var _gclock := 0.0                            ## the gust field's travel (m), integrated as weather_wind.gd does for the foliage
@@ -354,6 +358,8 @@ func tick(lv: Vector3, acc: Vector3, yaw_rate: float, phase: float, moving: floa
 	var flutter := side * (sin(_t * 9.1) * 0.6 + sin(_t * 14.3 + 1.7) * 0.4) + Vector3.UP * (sin(_t * 11.7 + 0.4) * 0.2 + sin(_t * 22.9) * 0.1) \
 		+ wd3 * sin(_t * 7.3 + 2.1) * 0.5
 	cloth_wind = wd3 * (wst * 1.25 * gk) * (1.0 - 0.5 * soak) + flutter * fl * (1.0 - 0.8 * soak)
+	robe_wind = wd3 * (wst * ROBE_WIND * gk)
+	robe_turb = clampf(turb * (0.5 + 0.5 * gale) + 0.2 * gale, 0.0, 1.0)
 	if cloth_wind.length() > 1.5:                 # the hem streams at most ~35 degrees (the chains' gravity is 2.2): a gale
 		cloth_wind = cloth_wind.normalized() * 1.5  # in the weather reel lifted the robe to his waist
 	var push := smoothstep(0.3, 1.0, wst) * (0.55 + 0.45 * gale)
