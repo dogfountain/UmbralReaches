@@ -140,7 +140,7 @@ const PATHS := [
 	{"id": "nave_track", "w": 1.4, "pts": [Vector2(435.0, 88.5), Vector2(447.0, 124.5), Vector2(468.0, 160.5), Vector2(471.0, 181.5), Vector2(450.0, 193.5)]},
 	{"id": "cairn_track", "w": 1.4, "pts": [Vector2(450.0, 193.5), Vector2(429.0, 235.5), Vector2(423.0, 283.5), Vector2(435.0, 337.5), Vector2(450.0, 403.5)]},
 	# the Anchorholds' foot round the rift's west berm to its forecourt
-	{"id": "bell_link", "w": 1.4, "pts": [Vector2(294.0, -121.5), Vector2(339.0, -133.5), Vector2(387.0, -139.5), Vector2(394.5, -94.5), Vector2(399.0, -49.5), Vector2(399.0, -13.5), Vector2(426.0, -7.5), Vector2(465.0, -10.5)]},
+	{"id": "bell_link", "w": 1.4, "pts": [Vector2(294.0, -121.5), Vector2(339.0, -133.5), Vector2(387.0, -139.5), Vector2(394.5, -94.5), Vector2(399.0, -49.5), Vector2(399.0, -13.5), Vector2(420.0, 2.0), Vector2(438.0, 6.0), Vector2(464.0, 4.0)]},     # (its last turns are the endgame's, moved rigidly with Endgame.O (+154): (266, 2) (284, 6) (310, 4) of the old Realm; the spread points ran it over the rift's west berm)
 	# nave_track to the eighth bell's crater under Lastlight's south wall
 	{"id": "bellfall_way", "w": 1.2, "pts": [Vector2(438.0, 127.5), Vector2(462.0, 127.5), Vector2(483.0, 132.0)]},
 ]
