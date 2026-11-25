@@ -81,6 +81,10 @@ static func _terrain(space: PhysicsDirectSpaceState3D, x: float, z: float) -> fl
 ## The lowest and highest ground under a piece (a 5 x 5 grid over its turned footprint).
 static func _under(space: PhysicsDirectSpaceState3D, kind: String, at: Vector2, yaw: float) -> Vector2:
 	var rc: Rect2 = (Plan.KIND[kind] as Dictionary).rect
+	if kind == "LL_WallTower":
+		rc = rc.grow(4.0)          # the curtain's cuts on either side shoulder into the corner: the tower stands as low as they leave it
+	elif kind == "LL_Wall":
+		rc = rc.grow(2.0)          # (and the tower's cut shoulders into the wall's end)
 	var lo := INF
 	var hi := -INF
 	for i in 5:
@@ -549,7 +553,7 @@ const LAMPS := [
 	{"id": "rh_jetty_a", "look": "post", "x": -478.6, "z": 433.5, "top": true, "wet": true, "kept": true, "face": PI * 0.5},
 	{"id": "rh_jetty_b", "look": "post", "x": -483.6, "z": 433.7, "top": true, "wet": true, "kept": true, "face": -PI * 0.5},
 	{"id": "rh_jetty_c", "look": "post", "x": -483.6, "z": 442.5, "top": true, "wet": true, "kept": true, "face": -PI * 0.5},
-	{"id": "rh_ford_post", "look": "post", "x": -453.0, "z": 433.9, "wet": true, "face": "road"},
+	{"id": "rh_ford_post", "look": "post", "x": -453.0, "z": 437.5, "wet": true, "face": "road"},
 	{"id": "rh_hall_lamp", "look": "post", "x": -463.0, "z": 405.5, "top": true, "wet": true, "face": -PI * 0.5},
 	{"id": "rh_house_lamp", "look": "post", "x": -463.2, "z": 421.1, "top": true, "wet": true, "face": -PI * 0.5},
 	{"id": "rh_long_lamp", "look": "post", "x": -460.0, "z": 389.5, "top": true, "wet": true, "face": -PI * 0.5},
@@ -564,12 +568,12 @@ const LAMPS := [
 	{"id": "ll_gate_w_n", "look": "hang", "x": 446.65, "z": 77.25, "mode": "wall", "dir": Vector2(1, 0), "h": 3.8},
 	{"id": "ll_gate_w_s", "look": "hang", "x": 446.65, "z": 84.25, "mode": "wall", "dir": Vector2(1, 0), "h": 3.8},
 	{"id": "ll_east_n", "look": "post", "x": 508.85, "z": 70.45, "kept": true, "face": -PI * 0.5},
-	{"id": "ll_east_s", "look": "post", "x": 508.85, "z": 77.65, "kept": true, "face": -PI * 0.5},
+	{"id": "ll_east_s", "look": "post", "x": 508.85, "z": 83.0, "kept": true, "face": -PI * 0.5},
 	{"id": "ll_inn_l", "look": "hang", "x": 483.85, "z": 60.05, "mode": "wall", "dir": Vector2(0, -1), "h": 2.6},
 	{"id": "ll_inn_r", "look": "hang", "x": 490.85, "z": 60.05, "mode": "wall", "dir": Vector2(0, -1), "h": 2.6},
 	{"id": "ll_tower_door", "look": "hang", "x": 504.25, "z": 61.05, "mode": "wall", "dir": Vector2(0, -1), "h": 3.0},
 	{"id": "ll_watch_cresset", "look": "cresset", "x": 493.05, "z": 85.05, "top": true, "kept": true, "face": 0.0},
-	{"id": "ll_stable_lamp", "look": "post", "x": 478.05, "z": 81.45, "face": "road"},
+	{"id": "ll_stable_lamp", "look": "post", "x": 478.05, "z": 77.5, "face": "road"},
 ]
 
 

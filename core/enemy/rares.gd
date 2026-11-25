@@ -199,7 +199,13 @@ func setup(scripts: Dictionary) -> void:
 	var space := get_world_3d().direct_space_state
 	for id: String in RARES:
 		var fallback := Vector3.INF
-		for c: Vector2 in RARES[id].spots:
+		var cands: Array[Vector2] = []
+		cands.assign(RARES[id].spots)
+		# (a haunt the world has since built over, e.g. a plinth's site: the rings round its first spot, 6 to 30 m out)
+		for ring: float in [6.0, 10.0, 14.0, 18.0, 24.0, 30.0]:
+			for k in 8:
+				cands.append((RARES[id].spots[0] as Vector2) + Vector2(cos(TAU * float(k) / 8.0), sin(TAU * float(k) / 8.0)) * ring)
+		for c: Vector2 in cands:
 			var g := _ground(space, _over(c))
 			if g == Vector3.INF or LightGrid.is_lit(g):
 				continue
