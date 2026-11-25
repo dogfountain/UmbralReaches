@@ -1,0 +1,611 @@
+extends RefCounted
+## The robe's garment, measured (core/anim/robe_sim.gd's static half): the coat at rest gives the cloth its grid (particles on its
+## median surface, its hem round him, the front opening's edges, which front each vertex belongs to), its colliders' staff line,
+## and the embedded coat meshes the shader draws on the grid; and the B-spline maths the shader and its CPU twin share.
+## Everything here is built once per mesh resource (static caches) and allocates only then.
+## No class_name (project rule): const RobeGrid := preload("res://core/anim/robe_grid.gd")
+
+const COLS := 24                         ## particles round him
+const FREE_ROWS := 10                    ## free rows from below the waist to the hem
+const ROWS := FREE_ROWS + 2              ## + the ghost row above the waist and the waist row (both pinned to the hips)
+const BAND := 0.8                        ## the waist blend, in rows above the waist: skinned above, the grid below
+const OPEN_TOP := 0.88                   ## m: the coat's fronts are separate cloth below this (the mesh is open down its front; the
+                                         ## round-8 cut only parts the edges below ~0.62, but a sprinting knee rises to 0.75 and a
+                                         ## seam sewn above it tore: the fronts part round the knee instead)
+
+static var _embed_cache := {}            ## mesh resource id -> the embedded ArrayMesh (built once per process)
+static var _grid_cache := {}             ## coat mesh resource id -> the grid (rest particles, hem, split ...)
+
+
+## The garment's grid, measured on the coat at rest (cached per mesh): rest particles (skeleton space), the hem height round him,
+## the split's top and the panels' edges, the waist height. Empty when the coat has no skirt below the hips.
+static func _grid(skel: Skeleton3D, mi: MeshInstance3D) -> Dictionary:
+	var key := mi.mesh.get_instance_id()
+	if _grid_cache.has(key):
+		return _grid_cache[key]
+	var pts := _rest_points(skel, mi)
+	var v: PackedVector3Array = pts[0]
+	var hr: Vector3 = skel.get_bone_global_rest(skel.find_bone("Hips")).origin
+	var top := hr.y - 0.02
+	var r0 := skel.find_bone("Cloth_robe_0_0")
+	if r0 >= 0:
+		top = minf(top, skel.get_bone_global_rest(r0).origin.y - 0.005)
+	var cx := hr.x
+	var cz := hr.z
+	var n := v.size()
+	var ang := PackedFloat32Array()
+	var rad := PackedFloat32Array()
+	ang.resize(n)
+	rad.resize(n)
+	for i in n:
+		ang[i] = atan2(v[i].x - cx, v[i].z - cz)
+		rad[i] = Vector2(v[i].x - cx, v[i].z - cz).length()
+	# the hem round him (72 bins of 5 degrees: the lowest cloth), the split's gap bridged, smoothed
+	const HB := 72
+	var hem := PackedFloat32Array()
+	hem.resize(HB)
+	hem.fill(INF)
+	for i in n:
+		if v[i].y < top:
+			var b := int(floor((ang[i] + PI) / TAU * HB)) % HB
+			hem[b] = minf(hem[b], v[i].y)
+	for pass_i in HB:
+		var done := true
+		for b in HB:
+			if hem[b] == INF:
+				var a := hem[(b + HB - 1) % HB]
+				var c := hem[(b + 1) % HB]
+				if a != INF or c != INF:
+					hem[b] = a if c == INF else (c if a == INF else (a + c) * 0.5)
+				else:
+					done = false
+		if done:
+			break
+	var hs := PackedFloat32Array()
+	hs.resize(HB)
+	for b in HB:
+		hs[b] = (hem[(b + HB - 1) % HB] + 2.0 * hem[b] + hem[(b + 1) % HB]) * 0.25
+	# the front split: per 2 cm of height, the empty run of angle round the front centre (5 degree bins over a 6 cm window: the
+	# cloth's own vertex spacing is ~4 degrees); open where it is 10 degrees or more. Its ends are the panels' edges; the split's
+	# top is the highest open band (above it the coat is closed round him).
+	const EB := 64
+	const AB := 24                        # 5-degree bins from -60 to +60
+	var e_l := PackedFloat32Array()
+	var e_r := PackedFloat32Array()
+	e_l.resize(EB)
+	e_r.resize(EB)
+	var split := -1.0
+	var occ := PackedByteArray()
+	for b in EB:
+		var y0 := b * 0.02 - 0.02
+		var y1 := b * 0.02 + 0.04
+		occ.resize(AB)
+		occ.fill(0)
+		var any := false
+		for i in n:
+			if v[i].y < y0 or v[i].y >= y1 or absf(ang[i]) >= PI / 3.0:
+				continue
+			occ[clampi(int(floor((ang[i] + PI / 3.0) / (TAU / 3.0) * AB)), 0, AB - 1)] = 1
+			any = true
+		e_l[b] = INF
+		e_r[b] = -INF
+		if not any or b * 0.02 > top:
+			continue
+		var c := AB / 2                   # the empty run nearest the centre (within 6 degrees of it)
+		var s0 := -1
+		for d in [0, -1, 1]:
+			if occ[c + d] == 0:
+				s0 = c + d
+				break
+		if s0 < 0:
+			continue
+		var lo := s0
+		var hi := s0
+		while lo > 0 and occ[lo - 1] == 0:
+			lo -= 1
+		while hi < AB - 1 and occ[hi + 1] == 0:
+			hi += 1
+		if hi - lo + 1 < 2:
+			continue
+		e_r[b] = -PI / 3.0 + lo * (TAU / 3.0) / AB
+		e_l[b] = -PI / 3.0 + (hi + 1) * (TAU / 3.0) / AB
+		split = maxf(split, (b + 1) * 0.02)
+	var gap_top := split
+	var half := PI / COLS
+	var gl := PackedFloat32Array()        # per 2 cm: the first column's angle (left edge) and the last's (right edge)
+	var gr := PackedFloat32Array()
+	gl.resize(EB)
+	gr.resize(EB)
+	for b in EB:
+		if e_l[b] == INF:
+			gl[b] = half
+			gr[b] = -half
+		else:
+			gl[b] = maxf(e_l[b], half)
+			gr[b] = minf(e_r[b], -half)
+	for b in range(EB - 2, -1, -1):        # (a band below the open gap with none found keeps the one above: the hem's curve)
+		if b * 0.02 < gap_top and e_l[b] == INF:
+			gl[b] = gl[b + 1]
+			gr[b] = gr[b + 1]
+	# the panels below the opening's top: each vertex by the side of the gap it lies on (a real gap of 10 degrees or more there)
+	var gmid := PackedFloat32Array()
+	gmid.resize(EB)
+	for b in EB:
+		gmid[b] = (gl[b] + gr[b]) * 0.5
+	split = minf(OPEN_TOP, top - 0.03)       # the fronts free of each other below this (see OPEN_TOP)
+	var label := _side_labels(v, mi.mesh.surface_get_arrays(0)[Mesh.ARRAY_INDEX], ang, split)
+	var gl2 := gl.duplicate()
+	var gr2 := gr.duplicate()
+	for b in range(1, EB - 1):
+		gl2[b] = (gl[b - 1] + gl[b] * 2.0 + gl[b + 1]) * 0.25
+		gr2[b] = (gr[b - 1] + gr[b] * 2.0 + gr[b + 1]) * 0.25
+	var g := {"top": top, "cx": cx, "cz": cz, "hem": hs, "split": split, "gl": gl2, "gr": gr2, "gmid": gmid}
+	# the vertices binned by angle (5 degrees) and height (2.5 cm) for the radius queries below
+	var bins := {}
+	for i in n:
+		var bk := (int(floor((ang[i] + PI) / TAU * 72.0)) % 72) * 1000 + clampi(int(floor(v[i].y / 0.025)), 0, 999)
+		if not bins.has(bk):
+			bins[bk] = []                  # (plain Arrays: a packed array held in a Dictionary is appended as a copy)
+		(bins[bk] as Array).append(i)
+	# the particles: column k at the left edge + k steps round the back to the right edge, row r at its share down to the hem
+	var rest := PackedVector3Array()
+	rest.resize(COLS * ROWS)
+	var closed := ROWS
+	for r in ROWS:
+		for k in COLS:
+			var y := top
+			var th := 0.0
+			for it in 4:
+				var lr := _edges(g, y)
+				th = lr.x + k * (TAU + lr.y - lr.x) / (COLS - 1)
+				y = top - (float(r - 1) / FREE_ROWS) * (top - _hem_at(g, th))
+			var lr2 := _edges(g, y)
+			var dth := (TAU + lr2.y - lr2.x) / (COLS - 1)
+			var dy := (top - _hem_at(g, th)) / FREE_ROWS
+			var want: int = 1 if k == 0 else (2 if k == COLS - 1 else 0)
+			var rr := _radius_at(v, ang, rad, label, bins, th, y, dth * 0.5, dy * 0.5, want)
+			rest[r * COLS + k] = Vector3(cx + sin(th) * rr, y, cz + cos(th) * rr)
+		var yr := rest[r * COLS].y
+		if r >= 2 and yr < split and closed == ROWS:
+			closed = r
+	g["rest"] = rest
+	g["closed"] = closed
+	g["gap_top"] = gap_top
+	g["label"] = label
+	_grid_cache[key] = g
+	return g
+
+
+## The coat's vertices at the skeleton's rest (skinned on the CPU: the bind space may differ from the rest).
+static func _rest_points(skel: Skeleton3D, mi: MeshInstance3D) -> Array:
+	var arr := mi.mesh.surface_get_arrays(0)
+	var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	var nn: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
+	var tt: PackedFloat32Array = arr[Mesh.ARRAY_TANGENT] if arr[Mesh.ARRAY_TANGENT] != null else PackedFloat32Array()
+	var bo: PackedInt32Array = arr[Mesh.ARRAY_BONES]
+	var we: PackedFloat32Array = arr[Mesh.ARRAY_WEIGHTS]
+	var per := bo.size() / maxi(v.size(), 1)
+	var mt: Array[Transform3D] = []
+	for b in mi.skin.get_bind_count():
+		var bn := mi.skin.get_bind_name(b)
+		var bi := skel.find_bone(bn) if bn != &"" else mi.skin.get_bind_bone(b)
+		mt.append(skel.get_bone_global_rest(bi) * mi.skin.get_bind_pose(b) if bi >= 0 else Transform3D.IDENTITY)
+	var out := PackedVector3Array()
+	var on := PackedVector3Array()
+	var ot := PackedFloat32Array()
+	out.resize(v.size())
+	on.resize(v.size())
+	ot.resize(v.size() * 4)
+	for i in v.size():
+		var p := Vector3.ZERO
+		var q := Vector3.ZERO
+		var t := Vector3.ZERO
+		var ws := 0.0
+		var t0 := Vector3(tt[i * 4], tt[i * 4 + 1], tt[i * 4 + 2]) if tt.size() > 0 else Vector3.RIGHT
+		for k in per:
+			var w := we[i * per + k]
+			if w > 0.0:
+				var m := mt[bo[i * per + k]]
+				p += (m * v[i]) * w
+				q += (m.basis * nn[i]) * w
+				t += (m.basis * t0) * w
+				ws += w
+		out[i] = p / ws if ws > 0.0001 else v[i]
+		on[i] = q.normalized() if q.length_squared() > 1e-10 else nn[i]
+		t = t.normalized() if t.length_squared() > 1e-10 else t0
+		ot[i * 4] = t.x
+		ot[i * 4 + 1] = t.y
+		ot[i * 4 + 2] = t.z
+		ot[i * 4 + 3] = tt[i * 4 + 3] if tt.size() > 0 else 1.0
+	return [out, on, ot]
+
+
+static func _hem_at(g: Dictionary, th: float) -> float:
+	var hs: PackedFloat32Array = g["hem"]
+	var f := fposmod(th + PI, TAU) / TAU * hs.size() - 0.5
+	var b := int(floor(f))
+	var t := f - b
+	return lerpf(hs[posmod(b, hs.size())], hs[posmod(b + 1, hs.size())], t)
+
+
+## The first and last column's angles at height y (x: the left panel's edge, y: the right's; ±PI/COLS where the coat is closed).
+static func _edges(g: Dictionary, y: float) -> Vector2:
+	var gl: PackedFloat32Array = g["gl"]
+	var gr: PackedFloat32Array = g["gr"]
+	var f := clampf(y / 0.02 - 0.5, 0.0, gl.size() - 1.001)
+	var b := int(f)
+	var t := f - b
+	return Vector2(lerpf(gl[b], gl[b + 1], t), lerpf(gr[b], gr[b + 1], t))
+
+
+static func _radius_at(v: PackedVector3Array, ang: PackedFloat32Array, rad: PackedFloat32Array, label: PackedByteArray,
+		bins: Dictionary, th: float, y: float, wa: float, wy: float, want: int) -> float:
+	for grow_i in 4:
+		var rs: Array = []
+		var k := float(1 << grow_i)
+		var a0 := int(floor((th - wa * k + PI) / TAU * 72.0))
+		var a1 := int(floor((th + wa * k + PI) / TAU * 72.0))
+		var y0 := maxi(int(floor((y - wy * k) / 0.025)), 0)
+		var y1 := int(floor((y + wy * k) / 0.025))
+		for ab in range(a0, a1 + 1):
+			for yb in range(y0, y1 + 1):
+				var bk := posmod(ab, 72) * 1000 + mini(yb, 999)
+				if not bins.has(bk):
+					continue
+				for i: int in (bins[bk] as Array):
+					if absf(v[i].y - y) > wy * k:
+						continue
+					if absf(wrapf(ang[i] - th, -PI, PI)) > wa * k:
+						continue
+					if want != 0 and label.size() > 0 and label[i] != 0 and label[i] != want:
+						continue
+					rs.append(rad[i])
+		if rs.size() >= 6:
+			rs.sort()
+			return rs[rs.size() / 2]
+	return 0.25
+
+
+## The grid's map of one vertex at rest: [u (columns), row coordinate, blend (0 skinned .. 1 the grid)].
+static func _map(g: Dictionary, p: Vector3, label: int) -> Vector3:
+	var top: float = g["top"]
+	var cx: float = g["cx"]
+	var cz: float = g["cz"]
+	var th := atan2(p.x - cx, p.z - cz)
+	var hem := _hem_at(g, th)
+	var vv := (top - p.y) / maxf(top - hem, 0.05)
+	var rowc := 1.0 + vv * FREE_ROWS
+	var w := smoothstep(-BAND, 0.0, rowc - 1.0)
+	var lr := _edges(g, p.y)
+	var dth := (TAU + lr.y - lr.x) / (COLS - 1)
+	var gap := lr.x - lr.y
+	var phi := fposmod(th - lr.x + gap * 0.5, TAU) - gap * 0.5
+	var u := phi / dth
+	var split: float = g["split"]
+	if p.y < split:                     # below the belt a vertex belongs to its own front (they overlap at the opening)
+		if label == 1 and u > COLS * 0.5:
+			u = (phi - TAU) / dth
+		elif label == 2 and u < COLS * 0.5:
+			u = (phi + TAU) / dth
+	return Vector3(u, rowc, w)
+
+
+## The coat's mesh with its grid map in CUSTOM0 (u, row, blend), its rest position (CUSTOM1), normal (CUSTOM2), tangent
+## (CUSTOM3): what the shader needs to draw it on the grid. Built once per mesh resource.
+static func _embedded(mi: MeshInstance3D, g: Dictionary) -> ArrayMesh:
+	var key := mi.mesh.get_instance_id()
+	if _embed_cache.has(key):
+		return _embed_cache[key]
+	if mi.mesh.get_surface_count() != 1:
+		return null
+	var skel := mi.get_parent() as Skeleton3D
+	if skel == null:
+		return null
+	var pts := _rest_points(skel, mi)
+	var v: PackedVector3Array = pts[0]
+	var nn: PackedVector3Array = pts[1]
+	var tt: PackedFloat32Array = pts[2]
+	var cut := _cut_front(mi.mesh.surface_get_arrays(0), v, g)
+	var arr: Array = cut[0]
+	var labels: PackedByteArray = cut[1]
+	for vi: int in (cut[2] as PackedInt32Array):     # the copies made at the cut: the same rest point, normal, tangent
+		v.append(v[vi])
+		nn.append(nn[vi])
+		for k in 4:
+			tt.append(tt[vi * 4 + k])
+	var c0 := PackedFloat32Array()
+	var c1 := PackedFloat32Array()
+	var c2 := PackedFloat32Array()
+	var c3 := PackedFloat32Array()
+	c0.resize(v.size() * 4)
+	c1.resize(v.size() * 4)
+	c2.resize(v.size() * 4)
+	c3.resize(v.size() * 4)
+	for i in v.size():
+		var m := _map(g, v[i], labels[i])
+		c0[i * 4] = m.x
+		c0[i * 4 + 1] = m.y
+		c0[i * 4 + 2] = m.z
+		c1[i * 4] = v[i].x
+		c1[i * 4 + 1] = v[i].y
+		c1[i * 4 + 2] = v[i].z
+		c2[i * 4] = nn[i].x
+		c2[i * 4 + 1] = nn[i].y
+		c2[i * 4 + 2] = nn[i].z
+		for k in 4:
+			c3[i * 4 + k] = tt[i * 4 + k]
+	arr[Mesh.ARRAY_CUSTOM0] = c0
+	arr[Mesh.ARRAY_CUSTOM1] = c1
+	arr[Mesh.ARRAY_CUSTOM2] = c2
+	arr[Mesh.ARRAY_CUSTOM3] = c3
+	var fmt := (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) | (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT) \
+		| (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM2_SHIFT) | (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM3_SHIFT)
+	if mi.mesh.surface_get_format(0) & Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS:
+		fmt |= Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS
+	var am := ArrayMesh.new()
+	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, fmt)
+	am.surface_set_material(0, mi.mesh.surface_get_material(0))
+	am.resource_name = mi.mesh.resource_name
+	# the drawn coat reaches out where the cloth flies (a gale, a roll): culled by a box that holds it
+	var bb := mi.mesh.get_aabb()
+	am.custom_aabb = bb.grow(0.6)
+	_embed_cache[key] = am
+	am.set_meta(&"robe_map", [c0, labels])
+	return am
+
+
+## Which front each vertex belongs to below `top` (1 the left, +x; 2 the right; 0 elsewhere). Away from the opening (more than
+## 0.3 rad round) by its side; near it by a breadth-first race over the garment welded by position (its seams split vertices),
+## from both flanks at once, confined to the front below `top`: each edge vertex is reached first from its own side (crossing to
+## the other front costs a face more), where the fronts overlap too. Round 6 had closed the split and round 8 opened it again
+## by moving the edges apart, which left long faces stretched across it: _cut_front drops those and splits the rest.
+static func _side_labels(v: PackedVector3Array, ix: PackedInt32Array, ang: PackedFloat32Array, top: float) -> PackedByteArray:
+	var n := v.size()
+	var out := PackedByteArray()
+	out.resize(n)
+	var weld := PackedInt32Array()
+	weld.resize(n)
+	var at := {}
+	for i in n:
+		var k := Vector3i(roundi(v[i].x * 2000.0), roundi(v[i].y * 2000.0), roundi(v[i].z * 2000.0))
+		if at.has(k):
+			weld[i] = at[k]
+		else:
+			at[k] = i
+			weld[i] = i
+	var near := func(i: int) -> bool: return v[i].y < top and absf(ang[i]) < 0.7
+	var nb := {}
+	var lim := _web_edge(v, ix, ang, top)
+	for t in range(0, ix.size(), 3):
+		if _is_web(v, ix, ang, top, t, lim):
+			continue                         # (a face stretched over the opening joins nothing)
+		for e in 3:
+			var a := weld[ix[t + e]]
+			var b := weld[ix[t + (e + 1) % 3]]
+			if a == b or not near.call(a) or not near.call(b):
+				continue
+			if not nb.has(a):
+				nb[a] = []
+			if not nb.has(b):
+				nb[b] = []
+			(nb[a] as Array).append(b)
+			(nb[b] as Array).append(a)
+	var lab := PackedByteArray()
+	lab.resize(n)
+	var q := PackedInt32Array()
+	for i in n:
+		if weld[i] == i and near.call(i) and absf(ang[i]) > 0.3:
+			lab[i] = 1 if ang[i] > 0.0 else 2
+			q.append(i)
+	var qi := 0
+	while qi < q.size():
+		var a := q[qi]
+		qi += 1
+		if not nb.has(a):
+			continue
+		for b: int in (nb[a] as Array):
+			if lab[b] == 0:
+				lab[b] = lab[a]
+				q.append(b)
+	for i in n:
+		if v[i].y >= top or absf(ang[i]) >= 1.2:
+			continue
+		var l := lab[weld[i]]
+		out[i] = l if l != 0 else (1 if ang[i] > 0.0 else 2)
+	return out
+
+
+## The edge length past which a face across the front's centre is a web over the opening: 2.5 times the garment's median edge
+## there (a level of detail's faces are larger), at least 3.5 cm.
+static func _web_edge(v: PackedVector3Array, ix: PackedInt32Array, ang: PackedFloat32Array, top: float) -> float:
+	var ls: Array = []
+	for t in range(0, ix.size(), 3):
+		var a := ix[t]
+		if v[a].y < top and absf(ang[a]) < 0.8:
+			ls.append(v[a].distance_to(v[ix[t + 1]]))
+	if ls.is_empty():
+		return 0.035
+	ls.sort()
+	return maxf(0.035, 2.5 * float(ls[ls.size() / 2]))
+
+
+static func _is_web(v: PackedVector3Array, ix: PackedInt32Array, ang: PackedFloat32Array, top: float, t: int, lim: float) -> bool:
+	var lo := 9.0
+	var hi := -9.0
+	var mx := 0.0
+	for e in 3:
+		var a := ix[t + e]
+		if v[a].y >= top or absf(ang[a]) > 0.9:
+			return false
+		lo = minf(lo, ang[a])
+		hi = maxf(hi, ang[a])
+		mx = maxf(mx, v[a].distance_to(v[ix[t + (e + 1) % 3]]))
+	return lo < 0.0 and hi > 0.0 and mx > lim
+
+
+## The coat's two fronts made free of each other below the belt: the web faces over the opening dropped, and a face whose
+## corners the race gave to both sides kept whole on the side most of it belongs to (its other corners copied onto that side).
+## Returns the arrays (extra vertices appended) and each vertex's panel.
+static func _cut_front(arr: Array, v: PackedVector3Array, g: Dictionary) -> Array:
+	var ix: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
+	var n := v.size()
+	var ang := PackedFloat32Array()
+	ang.resize(n)
+	for i in n:
+		ang[i] = atan2(v[i].x - float(g["cx"]), v[i].z - float(g["cz"]))
+	var top: float = g["split"]                # (the opening's top: above it the fronts are sewn in the simulation)
+	var lab := _side_labels(v, ix, ang, top)
+	var lim := _web_edge(v, ix, ang, top)
+	var out := PackedInt32Array()
+	var extra := PackedInt32Array()          # source vertex of each copy
+	var extra_lab := PackedByteArray()
+	var copy := {}                           # (source * 4 + side) -> new index
+	for t in range(0, ix.size(), 3):
+		if _is_web(v, ix, ang, top, t, lim):
+			continue
+		var l0 := lab[ix[t]]
+		var l1 := lab[ix[t + 1]]
+		var l2 := lab[ix[t + 2]]
+		var mixed := (l0 == 1 or l1 == 1 or l2 == 1) and (l0 == 2 or l1 == 2 or l2 == 2)
+		if not mixed:
+			out.append(ix[t])
+			out.append(ix[t + 1])
+			out.append(ix[t + 2])
+			continue
+		var c1 := int(l0 == 1) + int(l1 == 1) + int(l2 == 1)
+		var c2 := int(l0 == 2) + int(l1 == 2) + int(l2 == 2)
+		var side := 1 if c1 >= c2 else 2
+		for e in 3:
+			var vi := ix[t + e]
+			if lab[vi] == side or lab[vi] == 0:
+				out.append(vi)
+				continue
+			var key := vi * 4 + side
+			if not copy.has(key):
+				copy[key] = n + extra.size()
+				extra.append(vi)
+				extra_lab.append(side)
+			out.append(copy[key])
+	for k in Mesh.ARRAY_MAX:
+		if k == Mesh.ARRAY_INDEX or arr[k] == null:
+			continue
+		var src = arr[k]
+		var per := 0
+		if src is PackedVector3Array or src is PackedVector2Array or src is PackedColorArray:
+			per = 1
+		elif src is PackedFloat32Array or src is PackedInt32Array or src is PackedByteArray:
+			per = src.size() / n
+		if per == 0:
+			continue
+		var dst = src.duplicate()
+		for vi in extra:
+			if per == 1:
+				dst.append(src[vi])
+			else:
+				for j in per:
+					dst.append(src[vi * per + j])
+		arr[k] = dst
+	arr[Mesh.ARRAY_INDEX] = out
+	var labels := lab.duplicate()
+	labels.append_array(extra_lab)
+	return [arr, labels, extra]
+
+
+## The staff's shaft below the grip (the G_Staff mesh, skinned to Prop_Staff): [bone, low end, grip, radius] at rest; empty without.
+static func _staff_line(skel: Skeleton3D) -> Array:
+	var bi := skel.find_bone("Prop_Staff")
+	if bi < 0:
+		return []
+	var mi: MeshInstance3D = null
+	for c in skel.get_children():
+		if c is MeshInstance3D and String(c.name) == "G_Staff":
+			mi = c
+	if mi == null:
+		return []
+	var v: PackedVector3Array = _rest_points(skel, mi)[0]
+	var lo := Vector3(0, INF, 0)
+	for p in v:
+		if p.y < lo.y:
+			lo = p
+	var grip := skel.get_bone_global_rest(bi).origin
+	# the shaft: the vertices within 3 cm of the line from its foot to the grip, their centre line
+	var dir := (grip - lo).normalized()
+	var acc := Vector3.ZERO
+	var cnt := 0
+	for p in v:
+		var t := (p - lo).dot(dir)
+		if t < 0.1 or t > (grip - lo).length():
+			continue
+		var d := (p - lo) - dir * t
+		if d.length() < 0.04:
+			acc += d
+			cnt += 1
+	var off := acc / cnt if cnt > 0 else Vector3.ZERO
+	return [bi, lo + off + dir * 0.02, grip + off - dir * 0.05, 0.022]
+
+
+## The uniform cubic B-spline's weights at t and their derivatives (the surface is the grid's B-spline: C2, it smooths a kink of
+## one particle instead of turning the coat's frame through it, which flung the vertices far off the grid).
+static func _cr(t: float) -> Array:
+	var t2 := t * t
+	var t3 := t2 * t
+	var u := 1.0 - t
+	return [Vector4(u * u * u / 6.0, (3.0 * t3 - 6.0 * t2 + 4.0) / 6.0, (-3.0 * t3 + 3.0 * t2 + 3.0 * t + 1.0) / 6.0, t3 / 6.0),
+		Vector4(-u * u * 0.5, (3.0 * t2 - 4.0 * t) * 0.5, (-3.0 * t2 + 2.0 * t + 1.0) * 0.5, t2 * 0.5),
+		Vector4(u, 3.0 * t - 2.0, 1.0 - 3.0 * t, t)]
+
+
+static func _frame(su: Vector3, sv: Vector3) -> Basis:
+	var t := su.normalized()
+	var n := su.cross(sv).normalized()
+	return Basis(t, n.cross(t), n)
+
+
+static func _wsum(a: Dictionary, ka: float, b: Dictionary, kb: float) -> Dictionary:
+	var o := {}
+	for i: int in a:
+		o[i] = float(o.get(i, 0.0)) + float(a[i]) * ka
+	for i: int in b:
+		o[i] = float(o.get(i, 0.0)) + float(b[i]) * kb
+	return o
+
+
+## The surface's curvature along the row and down the column at a point ([point, d/du, d/drow, d2/du2, d2/drow2], its normal).
+static func _curv(sd: Array, n: Vector3) -> Vector2:
+	var su: Vector3 = sd[1]
+	var sv: Vector3 = sd[2]
+	return Vector2((sd[3] as Vector3).dot(n) / maxf(su.length_squared(), 1e-8), (sd[4] as Vector3).dot(n) / maxf(sv.length_squared(), 1e-8))
+
+
+## How much of a vertex's offset off the surface `o_n` it keeps where the surface bends tighter than it did as cut (k0 -> k1, per
+## direction): a fold's crest on the outside of a bend would grow by s = (1 + k1 o_n) / (1 + k0 o_n); real wool flattens the fold
+## there instead: the offset is divided by the larger s (smooth in the bend: neighbours keep together; the shader's robe_flatten).
+static func flatten(o_n: float, k0: Vector2, k1: Vector2) -> float:
+	var g := 1.0
+	for d in 2:
+		var s := maxf(1.0 + k1[d] * o_n, 0.2) / maxf(1.0 + k0[d] * o_n, 0.2)
+		g = minf(g, 1.0 / s)
+	return g
+
+
+## The embedded coat mesh's map (CUSTOM0 as Vector3s) for the review: [u, row, blend] per vertex of `mi`'s mesh, and its rest points.
+static func mesh_map(mi: MeshInstance3D) -> Array:
+	if mi.mesh == null or not mi.mesh.has_meta(&"robe_map"):
+		return []
+	var c0: PackedFloat32Array = (mi.mesh.get_meta(&"robe_map") as Array)[0]
+	var m := PackedVector3Array()
+	m.resize(c0.size() / 4)
+	for i in m.size():
+		m[i] = Vector3(c0[i * 4], c0[i * 4 + 1], c0[i * 4 + 2])
+	var arr := mi.mesh.surface_get_arrays(0)
+	var c1: PackedFloat32Array = arr[Mesh.ARRAY_CUSTOM1]
+	var rest := PackedVector3Array()
+	rest.resize(m.size())
+	for i in m.size():
+		rest[i] = Vector3(c1[i * 4], c1[i * 4 + 1], c1[i * 4 + 2])
+	return [m, rest]
+
+
+## How much of the body's push a coat vertex takes (the shader's robe_push_weight): `m` its map (u, row, blend).
+static func push_weight(m: Vector3) -> float:
+	return smoothstep(0.9, 1.9, m.y) if m.z > 0.0 else 1.0

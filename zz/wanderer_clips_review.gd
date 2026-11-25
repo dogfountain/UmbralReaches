@@ -15,6 +15,7 @@ extends Node3D
 
 const WClips := preload("res://core/player/wanderer_clips.gd")
 const ClothBody := preload("res://core/anim/cloth_body.gd")
+const RobeGrid := preload("res://core/anim/robe_grid.gd")
 
 const ACCEL := 14.0
 const DECEL := 14.0
@@ -1269,7 +1270,7 @@ func _robe_setup() -> void:
 	var rs = rig.wclips.robe
 	var n_emb := 0
 	if rs != null:
-		var mm: Array = rs.mesh_map(mi)
+		var mm: Array = RobeGrid.mesh_map(mi)
 		if not mm.is_empty():
 			var mp: PackedVector3Array = mm[0]
 			var rp: PackedVector3Array = mm[1]
@@ -1281,12 +1282,12 @@ func _robe_setup() -> void:
 					n_emb += 1
 	_rb_coat = [rec, cut, ea, eb, el, ix, recs, blend]
 	if rs != null:
-		_rb_map = rs.mesh_map(mi)[0]
+		_rb_map = RobeGrid.mesh_map(mi)[0]
 	if rs != null and OS.get_cmdline_user_args().has("--robe-diag"):
 		var ol: Array = []
 		var us: Array = []
 		var rws: Array = []
-		var mp2: PackedVector3Array = rs.mesh_map(mi)[0]
+		var mp2: PackedVector3Array = RobeGrid.mesh_map(mi)[0]
 		for i in recs.size():
 			if recs[i] != null:
 				ol.append(((recs[i] as Array)[2] as Vector3).length())
@@ -1375,7 +1376,7 @@ func _robe_coat(g: Array[Transform3D]) -> PackedVector3Array:
 					sub_a.append(ca[c])
 					sub_b.append(cb[c])
 			if not sub_a.is_empty():
-				var pw: float = rs.push_weight(_rb_map[i]) if rs != null and not _rb_map.is_empty() else 1.0
+				var pw: float = RobeGrid.push_weight(_rb_map[i]) if rs != null and not _rb_map.is_empty() else 1.0
 				pts[i] = p.lerp(ClothBody.push(p, pad, sub_a, sub_b), pw)
 	return pts
 
@@ -1405,7 +1406,7 @@ func _robe_sample() -> void:
 	var hist: PackedInt32Array = rec["hist"]
 	var mpd: PackedVector3Array = PackedVector3Array()
 	if OS.get_cmdline_user_args().has("--robe-diag") and rig.wclips.robe != null:
-		mpd = rig.wclips.robe.mesh_map(rig.wclips.model.find_child("G_Coat", true, false))[0]
+		mpd = RobeGrid.mesh_map(rig.wclips.model.find_child("G_Coat", true, false))[0]
 		if not rec.has("where"):
 			rec["where"] = {}
 	for e in el.size():
@@ -1420,7 +1421,7 @@ func _robe_sample() -> void:
 			var mm := ""
 			var rs0 = rig.wclips.robe
 			if rs0 != null and (_rb_coat[6] as Array).size() > ea[e] and (_rb_coat[6] as Array)[ea[e]] != null:
-				var mp0: PackedVector3Array = rs0.mesh_map(rig.wclips.model.find_child("G_Coat", true, false))[0]
+				var mp0: PackedVector3Array = RobeGrid.mesh_map(rig.wclips.model.find_child("G_Coat", true, false))[0]
 				mm = " u %.2f row %.2f b %.2f / u %.2f row %.2f" % [mp0[ea[e]].x, mp0[ea[e]].y, mp0[ea[e]].z, mp0[eb[e]].x, mp0[eb[e]].y]
 			rec["max_at"] = "t=%.2f y %.2f%s" % [_st, (_rb_coat[1] as PackedVector3Array)[ea[e]].y, mm]
 	rec["hist"] = hist

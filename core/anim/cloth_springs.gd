@@ -131,7 +131,7 @@ static func attach(sk: Skeleton3D, size := 1.0, lod: int = 0) -> SpringBoneSimul
 		# the skirt as cloth (core/anim/robe_sim.gd): built once per skeleton, kept through level-of-detail switches (set_lod
 		# frees the springs' nodes, not this: its particles would snap back to the cut)
 		if sk.get_node_or_null(^"RobeSim") == null:
-			var rs: SkeletonModifier3D = RobeSim.new()
+			var rs := RobeSim.new()
 			var coats: Array = []
 			var coat := String(sk.get_meta(&"robe_sim"))
 			for suffix in ["", "_LOD1", "_LOD2"]:
@@ -139,7 +139,7 @@ static func attach(sk: Skeleton3D, size := 1.0, lod: int = 0) -> SpringBoneSimul
 				if mi != null:
 					coats.append(mi)
 			rs.name = "RobeSim"
-			if rs.call("setup", sk, coats, sk.get_meta(&"cloth_push_mats", [])):
+			if rs.setup(sk, coats, sk.get_meta(&"cloth_push_mats", [])):
 				sk.add_child(rs)
 			else:
 				rs.free()
