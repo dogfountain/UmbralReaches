@@ -52,6 +52,7 @@ func update(balls: PackedVector3Array, rig_xf: Transform3D, skel_basis: Basis, k
 	for i in 2:
 		var h := (balls[i].y - rest[i]) / k + 0.02         # over its own rest, on the clips' scale (rest 0.02)
 		var w := rig_xf * balls[i]
+		var w_prev := seen[i] if seen[i] != Vector3.ZERO else w
 		seen[i] = w
 		if step_t[i] >= 0.0:
 			if allowed:
@@ -68,7 +69,9 @@ func update(balls: PackedVector3Array, rig_xf: Transform3D, skel_basis: Basis, k
 			step_t[i] = -1.0
 		if allowed and on[i] == 0 and h < ON:
 			on[i] = 1
-			at[i] = w + off[i]                       # held where it shows now (a release still running carries on)
+			# held where it was drawn at the last tick (a release still running carries on): the frames drawn between that
+			# tick and this one show the foot there, not still closing the last few mm of its swing (at 120 or 144 Hz)
+			at[i] = w_prev + off[i]
 			at[i].y = w.y
 		elif on[i] == 1 and (not allowed or h > OFF):
 			on[i] = 0
