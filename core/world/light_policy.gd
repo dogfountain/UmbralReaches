@@ -10,6 +10,14 @@ extends RefCounted
 ## masks) and the moon still takes its shadows: only the fire's caster mask skips it.
 const NO_FIRE_LAYER := 1 << 17                ## (not 20: the Ossuary hall's UNDER_LAYER, which the moon is told to skip)
 const FIRE_CASTERS := 0xFFFFF & ~NO_FIRE_LAYER
+## Two layers for the wanderer's two shadow proxies (character_rig.gd; both SHADOWS_ONLY, so no camera draws them): the moon
+## (and every other light) takes the ~2.5k-triangle one on layer 17, the hand lantern only the ~600-triangle one on layer 19.
+## The lantern's mask also leaves out the terrain and undergrowth, as a fire's does: its cube map was six redraws of the
+## wanderer's proxy plus the 142k-triangle ground tile (25 Nov fps pass).
+const MOON_PROXY_LAYER := 1 << 16
+const LANTERN_PROXY_LAYER := 1 << 18
+const LANTERN_CASTERS := FIRE_CASTERS & ~MOON_PROXY_LAYER
+const MOON_CASTERS := 0xFFFFF & ~LANTERN_PROXY_LAYER
 
 # [energy, range, atten] multiplied onto the authored `base` meta. Idempotent.
 const ILLUM := {
@@ -99,24 +107,24 @@ static func apply_fade(light: Light3D) -> void:
 			# spread into a 3-6 m blob; at 40 x 32 / 64 x 48 the haze holds to the flame, so it takes more to read as a halo
 			light.light_volumetric_fog_energy = 0.9
 		&"hero":
-			light.distance_fade_begin = 40.0
-			light.distance_fade_shadow = 22.0
+			light.distance_fade_begin = 34.0                 # 25 Nov fps pass: 40 -> 34 (28 lights unfaded at Hearthward)
+			light.distance_fade_shadow = 14.0                # (a shadowed window spot re-renders its cone every frame: High only, 22 -> 14 m)
 			light.distance_fade_length = 10.0
 			light.light_volumetric_fog_energy = 1.2
 		&"shaft":
 			# a cone out of a window or a door. An omni here is a glow sphere; the spot is the trail on the ground.
-			light.distance_fade_begin = 40.0
+			light.distance_fade_begin = 30.0                 # 25 Nov fps pass: 40 -> 30 (a cone, mostly seen near)
 			light.distance_fade_shadow = 0.0
-			light.distance_fade_length = 12.0
+			light.distance_fade_length = 10.0
 			light.light_volumetric_fog_energy = 0.55      # (polish, LA6: 1.05 drew a window's cone, seen edge-on, as a hard horizontal streak across the Holds' wall)
 		&"hero_fill":
-			light.distance_fade_begin = 32.0
+			light.distance_fade_begin = 26.0                 # 25 Nov fps pass: 32 -> 26
 			light.distance_fade_shadow = 12.0
 			light.distance_fade_length = 8.0
 			light.light_volumetric_fog_energy = 0.45
 		&"lamp":
 			# a kindled lamp: comfort light, short range, never a shadow
-			light.distance_fade_begin = 26.0
+			light.distance_fade_begin = 20.0                 # 25 Nov fps pass: 26 -> 20
 			light.distance_fade_shadow = 0.0
 			light.distance_fade_length = 8.0
 			light.light_volumetric_fog_energy = 0.22
@@ -165,6 +173,7 @@ static func apply_shadows(light: Light3D) -> void:
 			# On High shadows the hand lantern casts (Luke, 25 Nov: it lights him from the side, so his body and staff must throw
 			# a shadow away from it). Its shadow map follows him and is redrawn every frame, but it reaches only 4.5 m. Low and Off: none.
 			light.shadow_enabled = shadows and Settings.shadow_quality > 1
+			light.shadow_caster_mask = LANTERN_CASTERS     # the coarse proxy and the nearby props; not the full body, ground or undergrowth
 		&"shaft":
 			# The trail is the fog cone. A shadow map on every window would re-render that cone.
 			light.shadow_enabled = false
@@ -243,7 +252,7 @@ const MOON_ATLAS := [1024, 1024, 1024]        ## by Settings.shadow_quality (0 =
 const MOON_FILTER := [1, 1, 1]                ## RenderingServer.ShadowQuality (1 very low; 2 low costs 1-2.6 ms)
 const MOON_BIAS := 0.06
 const MOON_NORMAL_BIAS := 2.5
-const MOON_FAR := [22.0, 28.0, 44.0]         ## shorter (Luke, 14 Nov; was 34 and 64 m): the far tree shadows were 0.33 ms of a fight frame
+const MOON_FAR := [22.0, 24.0, 38.0]         ## shorter (Luke, 14 Nov; was 34 and 64 m): the far tree shadows were 0.33 ms of a fight frame
 const MOON_SPLIT_1 := 0.23                   ## the near split still ends about 10 m out
 static var _atlas := 0
 static var _filter := -1
@@ -261,6 +270,7 @@ static func _moon(moon: DirectionalLight3D) -> void:
 	# r_meadow; no seam was visible at the 7.5 m boundary under the soft (2.5 deg) moon (look_shots).
 	moon.directional_shadow_blend_splits = false
 	moon.directional_shadow_fade_start = 0.8
+	moon.shadow_caster_mask = MOON_CASTERS         # not the lantern's own coarse proxy (the moon has the finer one)
 	moon.shadow_bias = MOON_BIAS
 	moon.shadow_normal_bias = MOON_NORMAL_BIAS
 	moon.directional_shadow_max_distance = _moon_far(q)

@@ -344,8 +344,18 @@ func _bake_body() -> void:
 	shadow.skin = skin
 	shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 	shadow.extra_cull_margin = 1.0
+	shadow.layers = LightPolicy.MOON_PROXY_LAYER    # the moon's proxy: the hand lantern's shadow leaves it out (light_policy.gd)
 	_skel.add_child(shadow)
 	shadow.skeleton = NodePath("..")
+	var lshadow := MeshInstance3D.new()           # ~600 triangles, seen only by the hand lantern's shadow map
+	lshadow.name = "LanternShadowProxy"
+	lshadow.mesh = meshes[2]
+	lshadow.skin = skin
+	lshadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	lshadow.extra_cull_margin = 1.0
+	lshadow.layers = LightPolicy.LANTERN_PROXY_LAYER
+	_skel.add_child(lshadow)
+	lshadow.skeleton = NodePath("..")
 	_cloth.clear()
 	_cloth.append(_body_mi)
 	_bone_prev.clear()

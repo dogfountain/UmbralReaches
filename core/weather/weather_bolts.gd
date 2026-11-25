@@ -77,6 +77,7 @@ var _snd: Array[AudioStreamPlayer3D] = []
 var _snd_i := 0
 var _pend: Array[Dictionary] = []           ## strikes called for the wanderer: {t, at}
 var _auto_t := 0.0
+var _storm := false                         ## a bolt-throwing weather is on (checked every 0.25 s)
 var _streak_t := 4.0
 var _fall_t := 8.0                          ## the next meteor to come down
 var _bomb_t := 3.0
@@ -193,6 +194,13 @@ func _process(delta: float) -> void:
 	if director == null or _warming:
 		return
 	var dt := delta
+	if not _active():
+		# 25 Nov fps pass: clear weather was 0.42 ms a frame (a camera lookup, ten steps over empty pools and the bolt-event scan).
+		# Nothing is live: only the storm check (every 0.25 s) and the tree grid's build run.
+		if _auto_t > 0.0 and _storm == false:
+			_auto_t -= dt
+			trees.step(dt)
+			return
 	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
 	var cp := cam.global_position if cam != null else Vector3.ZERO
 	var fwd := -cam.global_basis.z if cam != null else Vector3.FORWARD
@@ -210,6 +218,27 @@ func _process(delta: float) -> void:
 	_fire_step(dt)
 
 
+## Anything of this system on the go: a bolt, a sheet, a roll, a queued strike, a meteor, a boom, a cooling stone, a scorch, a fire, a
+## burning tree, a starfall or ember hail, or a storm (the 0.25 s check in _auto).
+func _active() -> bool:
+	if _storm or not _pend.is_empty() or not _queue.is_empty() or not _booms.is_empty() or not _stones.is_empty() or not fires.is_empty():
+		return true
+	if _roll_t >= 0.0 or float(_sheet.t) >= 0.0 or float(_flash_imp.t) >= 0.0 or not trees._burning.is_empty():
+		return true
+	if WxState.get_w("starfall") >= 0.05 or WxState.get_w("ember_hail") >= 0.05:
+		return true
+	for sl in _slots:
+		if float(sl.t) >= 0.0:
+			return true
+	for m in _met:
+		if float(m.t) >= 0.0 or bool(m.get("on", false)):
+			return true
+	for sc in _scorch:
+		if float(sc.t) >= 0.0:
+			return true
+	return false
+
+
 # --- calling strikes ---------------------------------------------------------------------------------------------
 
 func _auto(dt: float, cp: Vector3, fwd: Vector3) -> void:
@@ -217,6 +246,7 @@ func _auto(dt: float, cp: Vector3, fwd: Vector3) -> void:
 	if _auto_t > 0.0:
 		return
 	_auto_t = TickPhase.next(_auto_t, 0.25)
+	_storm = not director.bolt_events().is_empty()
 	var sp: float = director.get("speed")
 	for e: Dictionary in director.bolt_events():
 		var bk: Dictionary = Kinds.f(e.id, "bolt", {})
