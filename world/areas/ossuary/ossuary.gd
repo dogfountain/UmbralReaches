@@ -114,7 +114,17 @@ func build() -> void:
 	print("OSSUARY props bones=%d rejected_for_clipping=%d" % [k.bone_count(), k.rejected])
 
 
-func _physics_process(_d: float) -> void:
+var _card_t := 0.0
+
+
+func _physics_process(d: float) -> void:
+	if _announced:
+		set_physics_process(false)                      # the card has been given (once a run): nothing left to look for
+		return
+	_card_t -= d
+	if _card_t > 0.0:
+		return
+	_card_t = 0.2                                       # five looks a second: the card is a quarter-second late at most
 	var p := get_tree().get_first_node_in_group(Groups.PLAYER) as Node3D
 	announce_if_inside(p, BOUNDS)
 	announce_if_inside(p, OssHall.BOX)                  # the pit hall is the Ossuary's second box (local)
