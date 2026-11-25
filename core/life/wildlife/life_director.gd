@@ -46,6 +46,7 @@ var bats: Array[MultiMeshInstance3D] = []
 var rats: Node3D                         ## the Ossuary's rats (built while the crypt is loaded)
 var signs: Node3D                        ## life_signs.gd
 var counts := {}                         ## kind -> creatures placed (tests, report)
+var profile := false                     ## per-kind tick timing (kind_us): off in play, the perf tests switch it on
 var kind_us := {}                        ## accumulated tick time per kind (profiling)
 var perf_us := 0.0                       ## mean script time per frame (µs), this node + weather
 var perf_p50 := 0.0                      ## its median, 90th percentile and worst over the same 120 frames
@@ -796,12 +797,13 @@ func _process(dt: float) -> void:
 		if is_instance_valid(groups[_pre]) and not (groups[_pre] as Node).has_meta(&"fade_set"):
 			_fade_group(groups[_pre], _gr[_pre] - FADE_PAD)
 		_pre += 1
-	_kacc.fill(0.0)
-	_kgl.fill(0.0)
+	if profile:
+		_kacc.fill(0.0)
+		_kgl.fill(0.0)
 	for k in _act:
 		var g: Node3D = groups[k]
 		var d := _gc[k].distance_to(cp)
-		var tg := Time.get_ticks_usec()
+		var tg := Time.get_ticks_usec() if profile else 0
 		# How often a group's logic runs (limbs and wings animate on the GPU either way):
 		#   in view, within 16 m     10 Hz idle, 15 Hz on the move (herds 30, a pool 10 unless you are on
 		#                            its bank), and between ticks it glides: redrawn every frame from
@@ -847,9 +849,10 @@ func _process(dt: float) -> void:
 			# steps and shuffles stepped at 20 Hz read as lag (Luke, 7 Nov: "deer are very laggy")
 			if glide and inview and (d <= NEAR_R or (moving and d < 70.0) or (g.cheap_glide and d < 60.0) or (_herd[k] == 1 and d < 60.0)):
 				g.glide(acc, interval)
-				var gu := float(Time.get_ticks_usec() - tg)
-				_kacc[_kid[k]] += gu
-				_kgl[_kid[k]] += gu
+				if profile:
+					var gu := float(Time.get_ticks_usec() - tg)
+					_kacc[_kid[k]] += gu
+					_kgl[_kid[k]] += gu
 			continue
 		# keep the phase (r30): the next tick is due one interval after this one was due, not one
 		# interval after this frame, so a 1/30 s interval at 120 fps is 4 frames every time (resetting
@@ -865,13 +868,15 @@ func _process(dt: float) -> void:
 				rem = 0.0
 		_acc[k] = rem
 		g.tick(step, ctx)
-		_kacc[_kid[k]] += float(Time.get_ticks_usec() - tg)
-	for i in _kacc.size():
-		if _kacc[i] > 0.0:
-			var kn: String = _knames[i]
-			kind_us[kn] = float(kind_us.get(kn, 0.0)) + _kacc[i]
-			if _kgl[i] > 0.0:
-				kind_glide_us[kn] = float(kind_glide_us.get(kn, 0.0)) + _kgl[i]
+		if profile:
+			_kacc[_kid[k]] += float(Time.get_ticks_usec() - tg)
+	if profile:
+		for i in _kacc.size():
+			if _kacc[i] > 0.0:
+				var kn: String = _knames[i]
+				kind_us[kn] = float(kind_us.get(kn, 0.0)) + _kacc[i]
+				if _kgl[i] > 0.0:
+					kind_glide_us[kn] = float(kind_glide_us.get(kn, 0.0)) + _kgl[i]
 	_weather_uniforms()
 	_rescan(dt)
 	if tracks != null:

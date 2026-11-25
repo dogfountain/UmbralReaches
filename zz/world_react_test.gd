@@ -498,6 +498,7 @@ func _run() -> void:
 	# ---- script time
 	await _put(Vector3(70, 0, -20))
 	await _secs(1.0)
+	w.profile = true
 	w.kind_us.clear()
 	w.kind_glide_us.clear()
 	var f0 := Engine.get_process_frames()
