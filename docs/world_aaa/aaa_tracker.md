@@ -32,7 +32,7 @@ merged (on master, not yet judged in game), running (an agent owns it), sent bac
 | Bosses | bosses agent | running |
 | The four creatures (crawler, leaper, burrower, mite) | creatures wave | queued |
 | Shade: something way better | shade agent | running |
-| Every code-built model to Blender (trees, grass, all of them) | flora, rocks, props-wave-2 agents | flora: 30 trees and all ground cover built and wired, code trees deleted; sent back (gale see-through crowns, grass density, motion check, captures); rocks and props running; flowers, litter, moss, mushrooms, logs, stumps, roots still code-built; the rest queued |
+| Every code-built model to Blender (trees, grass, all of them) | flora, rocks, props-wave-2 agents | flora: 30 trees and all ground cover built and wired, code trees deleted; sent back (gale see-through crowns, grass density, motion check, captures); rocks (50 variants, 6 families) sent back 25 Nov (ash barely shows, one shared weather include, dark shadow faces, perf A/B, exit 1, review sheet); wave 2 props (mage, lanterns, chests, Weirford houses, Salt Ship, Chain Span) sent back 25 Nov (mage face and sleeve, chest-open and lantern frames, villager nav, MillGlow quad, perf A/B, review sheet); flowers, litter, moss, mushrooms, logs, stumps, roots still code-built; the rest queued |
 | Every existing GLB to AAA (352, 329 untextured) | waves after the above | queued (triage in blender_conversion.md) |
 | Villagers and folk, wildlife (skinned jobs) | later waves | queued |
 | RAM: never overloaded; Blender may use half (12 GB) | run_guarded.sh | in force |
