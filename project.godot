@@ -181,6 +181,54 @@ ripple_now={
 "type": "float",
 "value": 0.0
 }
+cover_tex={
+"type": "sampler2D",
+"value": "res://core/world/reactive/blank.png"
+}
+cover_land={
+"type": "sampler2D",
+"value": "res://core/world/reactive/blank.png"
+}
+cover_rect={
+"type": "vec4",
+"value": Vector4(-568, -256, 0.000879507, 0.00117371)
+}
+cover_on={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+cover_fall={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+cover_q={
+"type": "vec4",
+"value": Vector4(0, 1, 1, 1)
+}
+cover_light={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+cover_eye={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+cover_rooms0={
+"type": "mat4",
+"value": Projection(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+}
+cover_rooms1={
+"type": "mat4",
+"value": Projection(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+}
+cover_rooms2={
+"type": "mat4",
+"value": Projection(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+}
+cover_detail={
+"type": "sampler2DArray",
+"value": "res://core/weather/cover_detail.png"
+}
 wetness={
 "type": "float",
 "value": 0.0

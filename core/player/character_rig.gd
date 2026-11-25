@@ -1431,6 +1431,10 @@ func _surface() -> StringName:
 	elif on_terrain:
 		var biome := RealmLayout.biome_at(gp.x, gp.z)
 		_surf = &"stone" if biome == "crag" else (StringName(biome) if biome in ["fen", "ash", "salt"] else (&"road" if RealmLayout.path_dist(Vector2(gp.x, gp.z)) < 0.4 else &"grass"))
+		# what the weather left under his feet sounds instead (core/weather/cover_sim.gd): a crunch of snow, a splash, mud, ash, ice
+		var wx_under := String(_wx_state().get(&"underfoot")) if hero else ""
+		if wx_under != "":
+			_surf = {"snow": &"salt", "puddle": &"water", "mud": &"fen", "ash": &"ash", "ice": &"stone", "dust": &"road"}.get(wx_under, _surf)
 	else:
 		var nm := String((hit.collider as Node).name).to_lower() if hit.collider is Node else ""
 		_surf = &"wood" if (nm.contains("board") or nm.contains("deck") or nm.contains("floor") or nm.contains("dock") or nm.contains("bridge") or nm.contains("plank")) else &"stone"
@@ -1438,6 +1442,13 @@ func _surface() -> StringName:
 
 
 var _land_gd: GDScript              ## instance, not static: no engine resource outlives the tree at exit
+var _wx_gd: GDScript
+
+
+func _wx_state() -> GDScript:
+	if _wx_gd == null:
+		_wx_gd = load("res://core/weather/wx_state.gd")
+	return _wx_gd
 
 
 func _land_script() -> GDScript:

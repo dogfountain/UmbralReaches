@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_disabled, diffuse_burley, specular_disabled, world_vertex_coords;
+#include "res://core/weather/surface_cover.gdshaderinc"   // the weather's cover: snow, flood, ash, scorch ... (docs/world_aaa/weather_world.md)
 #include "res://core/weather/wind.gdshaderinc"
 // Realm foliage cards (tree crowns, undergrowth, ground cover) on one atlas
 // (art/textures/realm_foliage_atlas.png, tools/gen_realm_foliage.gd). Built by tree_gen.gd:
@@ -155,6 +156,7 @@ void vertex() {
 			off += vec3(tr.x * trample_lean, -tr.z * 0.28, tr.y * trample_lean) * w;
 			// ---- end reactive ----
 		}
+		off += cover_bend(VERTEX, w, wd) * (ground ? 1.0 : 0.35);      // snow bows it, rain bends it, a gale lays it flat (surface_cover)
 		VERTEX += off;
 	}
 }
@@ -235,4 +237,18 @@ void fragment() {
 	vec3 thin = mix(ALBEDO, vec3(dot(ALBEDO, vec3(0.2126, 0.7152, 0.0722))) * vec3(1.05, 1.0, 0.8), (ground ? 0.2 : transmit_desat));
 	BACKLIGHT = backlight * mix(0.6, 1.3, tip) * transmit_tint * thin;
 	EMISSION = rim_color * rim_strength * pow(1.0 - clamp(abs(dot(NORMAL, VIEW)), 0.0, 1.0), 2.0) * ALBEDO * 3.0;
+	// ---- the weather's cover (core/weather/surface_cover.gdshaderinc): snow on what faces up, scorched, eaten, frosted, dewed ----
+	if (cover_any()) {
+		vec3 cv_a = ALBEDO;
+		float cv_k = 1.0;
+		vec3 cv_e = EMISSION;
+		float cv_r = ROUGHNESS;
+		float cv_up = ground ? clamp(UV2.x, 0.0, 1.0) : clamp(normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz).y * 0.5 + 0.5, 0.0, 1.0);
+		cover_foliage(cover_at(wpos), wpos, cv_up, cv_a, cv_k, cv_e, cv_r);
+		ALBEDO = cv_a;
+		ALPHA *= cv_k;
+		EMISSION = cv_e;
+		ROUGHNESS = cv_r;
+		BACKLIGHT *= cv_k;
+	}
 }

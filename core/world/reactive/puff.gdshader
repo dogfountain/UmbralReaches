@@ -1,7 +1,7 @@
 shader_type spatial;
 render_mode blend_mix, depth_draw_never, cull_disabled, shadows_disabled, diffuse_burley, specular_disabled;
 // Dust, ash, salt, mud-spray and water-splash puffs at a footfall (core/world/reactive/footprints.gd): a pool of camera-facing
-// quads that swell, drift up and fade. INSTANCE_CUSTOM: x kind (0 dust, 1 mud spray, 2 ash, 3 salt, 4 splash),
+// quads that swell, drift up and fade. INSTANCE_CUSTOM: x kind (0 dust, 1 mud spray, 2 ash, 3 salt, 4 splash, 5 snow),
 // y born (reactive clock), z life (s), w size (m). The origin is the instance's position; scale comes from `w`.
 
 uniform float now = 0.0;
@@ -14,10 +14,10 @@ void vertex() {
 	v_t = clamp(age / max(c.z, 0.05), 0.0, 1.0);
 	v_k = c.x;
 	float sz = c.w * (0.35 + 0.9 * sqrt(v_t));
-	if (v_k > 3.5) {
+	if (v_k > 3.5 && v_k < 4.5) {
 		sz = c.w * (0.25 + 0.6 * v_t);                     // a splash stays small and quick
 	}
-	vec3 o = MODEL_MATRIX[3].xyz + vec3(0.0, (v_k > 3.5 ? 0.35 : 0.18) * sqrt(v_t) * c.w * 3.0, 0.0);
+	vec3 o = MODEL_MATRIX[3].xyz + vec3(0.0, (v_k > 3.5 && v_k < 4.5 ? 0.35 : 0.18) * sqrt(v_t) * c.w * 3.0, 0.0);
 	vec3 right = INV_VIEW_MATRIX[0].xyz;
 	vec3 up = INV_VIEW_MATRIX[1].xyz;
 	vec3 w = o + (right * VERTEX.x + up * VERTEX.y) * sz;
@@ -45,9 +45,12 @@ void fragment() {
 	} else if (v_k > 2.5 && v_k < 3.5) {
 		col = vec3(0.2, 0.22, 0.25);                  // salt
 		a = 0.3;
-	} else if (v_k > 3.5) {
+	} else if (v_k > 3.5 && v_k < 4.5) {
 		col = vec3(0.3, 0.38, 0.5);                   // splash: a pale catch of sky
 		a = 0.55;
+	} else if (v_k > 4.5) {
+		col = vec3(0.62, 0.68, 0.8);                  // snow kicked up (the weather's cover)
+		a = 0.45;
 	}
 	NORMAL = VIEW;
 	ALBEDO = col;

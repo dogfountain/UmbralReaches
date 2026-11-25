@@ -510,12 +510,13 @@ func _physics_process(delta: float) -> void:
 		velocity.x = horiz.x
 		velocity.z = horiz.z
 	else:
-		var target := wish * (sprint_speed if sprint else walk_speed) * _book.move_scale() * (float(_arts.move_scale()) if _arts != null else 1.0) * WxState.speed
+		var target := wish * (sprint_speed if sprint else walk_speed) * _book.move_scale() * (float(_arts.move_scale()) if _arts != null else 1.0) * WxState.speed * WxState.ground_speed     # (deep snow and flood under him: core/weather/cover_sim.gd)
 		var cur := Vector3(velocity.x, 0.0, velocity.z)
 		if not _grounded:
 			cur = locomotion.air_redirect(cur, delta)
 		if _grounded:
 			target *= locomotion._slope_scale(target) * (1.0 - _land_slow)
+			target += WxState.slip                   # ice on a slope is slick: a small push down it (core/weather/cover_sim.gd)
 			if RealmLand.in_water(global_position.x, global_position.z):
 				target *= 0.8                        # a pool is a drag on foot (not a swim)
 			if _beam_k > 0.3:

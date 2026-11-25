@@ -20,6 +20,14 @@ static var wet := 0.0                    ## 0..1 the sky's wish for the ground: 
 static var ice := 0.0                    ## 0..1 the sky's wish for frost and glaze
 static var ground_wet := 0.0             ## 0..1 the ground's wetness now (weather_life eases it; the "wetness" shader global carries the same)
 static var ground_frost := 0.0           ## 0..1 the ground's frost now (the "frost" shader global carries the same)
+# what the weather has LEFT on the world (core/weather/cover_sim.gd: the cover map; docs/world_aaa/weather_world.md)
+static var snowfall := 0.0               ## 0..1 snow falling at the camera now (prints fill, the trodden trail fills faster)
+static var ashfall := 0.0                ## 0..1 ash falling at the camera now (prints in ash are hidden sooner)
+static var here := PackedFloat32Array()  ## the 16 cover channels under the wanderer (surface_cover.gdshaderinc order), read back twice a second
+static var underfoot := ""               ## what lies under his feet: "", "snow", "puddle", "ice", "ash", "mud", "dust"
+static var ground_speed := 1.0           ## x his ground speed from what he wades through (deep snow, flood): 0.85..1
+static var heard := 1.0                  ## x how far the foes hear him come (puddles and mud splash louder, snow and ash muffle): 0.8..1.25
+static var slip := Vector3.ZERO          ## m/s down a slope while he stands on ice
 
 # gameplay (readable and fair: each is a smooth multiplier of something the world already shows: fog you can see, wind you can hear)
 static var sight := 1.0                  ## x the foes' chase range (fog, blizzard, ash shorten it, a blood moon lengthens it)
@@ -36,6 +44,17 @@ static var strike_risk := 0.0            ## 0..1 how likely a strike seeks the h
 
 static func get_w(id: String) -> float:
 	return float(w.get(id, 0.0))
+
+
+## What lies under the wanderer, back to bare ground.
+static func reset_ground() -> void:
+	snowfall = 0.0
+	ashfall = 0.0
+	here = PackedFloat32Array()
+	underfoot = ""
+	ground_speed = 1.0
+	heard = 1.0
+	slip = Vector3.ZERO
 
 
 static func reset() -> void:

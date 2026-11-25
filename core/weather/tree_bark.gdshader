@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode diffuse_burley, world_vertex_coords;
+#include "res://core/weather/surface_cover.gdshaderinc"   // the weather's cover: snow, flood, ash, scorch ... (docs/world_aaa/weather_world.md)
 #include "res://core/weather/wind.gdshaderinc"
 // Tree trunks and branches that move with the weather (Luke, 24 Nov). The realm_foliage_bark_*.tres materials used to be
 // StandardMaterial3D, which cannot read the wind; this is the same look (albedo and normal texture, vertex colour as albedo,
@@ -43,4 +44,20 @@ void fragment() {
 	NORMAL_MAP_DEPTH = normal_scale;
 	RIM = rim;
 	RIM_TINT = rim_tint;
+	// ---- the weather's cover (core/weather/surface_cover.gdshaderinc): snow along the tops of the boughs, wet dark bark, scorch, frost ----
+	if (cover_any()) {
+		vec3 cv_w = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+		vec3 cv_g = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
+		vec3 cv_a = ALBEDO;
+		float cv_r = ROUGHNESS;
+		float cv_m = 0.0;
+		vec3 cv_e = vec3(0.0);
+		vec3 cv_n = cv_g;
+		cover_surface(cover_at(cv_w), cv_w, cv_g, 0.3, 1.0, 0.0, cv_a, cv_r, cv_m, cv_e, cv_n);
+		float cv_k = clamp(length(cv_a - ALBEDO) * 2.5, 0.0, 1.0);
+		ALBEDO = cv_a;
+		ROUGHNESS = cv_r;
+		EMISSION = cv_e;
+		NORMAL_MAP_DEPTH *= 1.0 - cv_k;
+	}
 }

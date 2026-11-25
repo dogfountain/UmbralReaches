@@ -17,6 +17,7 @@ extends Node
 ## Cost: nothing when no storm is on; a strike builds one small mesh (about 600 vertices) and sets a light or two. All nodes are made once.
 
 const WxState := preload("res://core/weather/wx_state.gd")
+const CoverSim := preload("res://core/weather/cover_sim.gd")
 const Kinds := preload("res://core/weather/weather_kinds.gd")
 const BOLT_SH := preload("res://core/weather/weather_bolt.gdshader")
 const RL := preload("res://core/world/realm/realm_land.gd")
@@ -270,6 +271,14 @@ func strike(at: Vector3, col: Color, opts := {}) -> Dictionary:
 	return last
 
 
+## A grass fire at `at` with no bolt (ember hail's spots: core/weather/cover_sim.gd): it spreads over 20-30 s and burns out to a black ring.
+func grass_fire(at: Vector3) -> void:
+	fires.append({"pos": at, "t": 0.0, "life": rng.randf_range(20.0, 30.0), "rate": rng.randf_range(0.2, 0.34)})
+	if fires.size() > 6:
+		fires.remove_at(0)
+	CoverSim.mark(Vector2(at.x, at.z), 1.5, {"char": 1.0, "heat": 1.0})
+
+
 func _free_slot() -> Dictionary:
 	var best: Dictionary = _slots[0]
 	for s in _slots:
@@ -377,6 +386,8 @@ func _thunder(s: Dictionary) -> void:
 # --- scorch and fire -----------------------------------------------------------------------------------------------
 
 func _scorch_at(pos: Vector3, size: float, fire: bool) -> void:
+	# the scar stays on the world long after the decal fades (core/weather/cover_sim.gd): black, with embers while it is fresh
+	CoverSim.mark(Vector2(pos.x, pos.z), size * 0.75, {"char": 1.0, "heat": 1.0, "cracks": 0.4, "ash": 0.2})
 	var s := _scorch[_scorch_i]
 	_scorch_i = (_scorch_i + 1) % SCORCHES
 	s.t = 0.0
@@ -417,11 +428,18 @@ func _fire_step(dt: float) -> void:
 		var f := fires[i]
 		f.t = float(f.t) + 0.45
 		var fade := 1.0 - smoothstep(float(f.life) * 0.7, float(f.life), float(f.t))
+		# a grass fire SPREADS: its front runs out over the dry ground and leaves a black ring behind (the cover map keeps it)
+		var fr := 1.8 + float(f.t) * float(f.get("rate", 0.3))
+		var p0: Vector3 = f.pos
+		CoverSim.mark(Vector2(p0.x, p0.z), fr, {"char": 1.0, "heat": 0.85 * fade, "ash": 0.35})
 		if float(f.t) >= float(f.life):
 			fires.remove_at(i)
 		elif rng.randf() < fade:
-			var p: Vector3 = f.pos
-			NightFx.burst(p + Vector3(rng.randf_range(-1.8, 1.8), 0.2, rng.randf_range(-1.8, 1.8)), Color(1.9, 0.75, 0.2), "kindle", Vector3.UP, 0.6)
+			for _j in 2:
+				var a := rng.randf() * TAU
+				var q := p0 + Vector3(cos(a), 0.0, sin(a)) * fr * rng.randf_range(0.75, 1.0)
+				q.y = RL.height_at(q.x, q.z)
+				NightFx.burst(q + Vector3(0, 0.2, 0), Color(1.9, 0.75, 0.2), "kindle", Vector3.UP, 0.6)
 		i -= 1
 
 
@@ -463,6 +481,9 @@ func _streaks(dt: float, cp: Vector3) -> void:
 		var pos := cp + Vector3(cos(ang), 0.0, sin(ang)) * rng.randf_range(60.0, 260.0)
 		pos.y = RL.height_at(pos.x, pos.z)
 		_scorch_at(pos, 5.0, true)
+		# a star lands: a crater of shards glowing white-blue that cool over the night (the cover's star rime; weather_litter.gd's shards)
+		CoverSim.mark(Vector2(pos.x, pos.z), 7.0, {"glow": 1.0, "hue": 0.7, "char": 0.7, "cracks": 1.0})
+		CoverSim.leave("crater", pos)
 
 
 # --- the bolt's mesh ------------------------------------------------------------------------------------------------

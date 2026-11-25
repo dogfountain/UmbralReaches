@@ -11,6 +11,7 @@ extends RefCounted
 ## The nodes are returned for the loading screen to free with its other warm-up nodes. Static; load by path.
 ## The list is a list of paths: zz/night_life_test.tscn (or any later check) compares it with the project's .gdshader files.
 
+const CoverMats := preload("res://core/weather/cover_materials.gd")
 const SHADERS := [
 	"res://core/life/wildlife/bolt.gdshader", "res://core/life/wildlife/sky_flash.gdshader", "res://core/life/wildlife/storm_veil.gdshader",
 	"res://core/life/wildlife/meteor.gdshader", "res://core/life/wildlife/surge_sky.gdshader", "res://world/wisp.gdshader",
@@ -92,3 +93,15 @@ static func show(host: Node3D, out: Array[Node], c: Vector3, right: Vector3, fwd
 	gp.global_position = c + fwd * 5.0 + Vector3.UP * 1.5
 	gp.emitting = true
 	out.append(gp)
+	# the weather cover's master world material (core/weather/cover_materials.gd): every render-state variant made so far and the common
+	# ones, on a mesh (shadow-casting) so a prop streamed in later never compiles one mid-play
+	var cm: Array[Material] = CoverMats.warm_materials()
+	for j in cm.size():
+		var box := BoxMesh.new()
+		box.size = Vector3(0.2, 0.2, 0.2)
+		var bi := MeshInstance3D.new()
+		bi.mesh = box
+		bi.material_override = cm[j] as Material
+		host.add_child(bi)
+		bi.global_position = base + right * (float(j % 9) - 4.0) * 0.5 - fwd * 1.0 + Vector3.UP * 0.8
+		out.append(bi)

@@ -13,6 +13,9 @@ const SimShader := preload("res://core/world/reactive/trample_sim.gdshader")
 
 const LEAN_TAU := 4.5          ## s: the push eases off (the grass springs back)
 const FLAT_TAU := 16.0         ## s: the treading lingers a little longer
+const TRAIL_TAU := 240.0       ## s: a trail trodden in snow, ash or mud fills back in (A); a quarter of it while snow is falling
+const WxState := preload("res://core/weather/wx_state.gd")
+const RdMirror := preload("res://core/util/rd_mirror.gd")
 
 var seg := PackedVector4Array()
 var prm := PackedVector4Array()
@@ -24,6 +27,7 @@ var _px := 0
 var _flip := 0
 var _acc := 0.0
 var _on := false
+var _mirror: RefCounted = null
 
 
 func _init() -> void:
@@ -34,9 +38,14 @@ func _init() -> void:
 
 func _exit_tree() -> void:
 	RenderingServer.global_shader_parameter_set("trample_on", 0.0)
+	if _mirror != null:
+		_mirror.release()
 
 
 func _build(px: int) -> void:
+	if _mirror != null:
+		_mirror.release()                         # (its texture is the old size)
+		_mirror = null
 	for v in _vp:
 		v.queue_free()
 	_vp.clear()
@@ -89,11 +98,16 @@ func tick(dt: float, cam_xz: Vector2) -> void:
 	m.set_shader_parameter("cam_xz", cam_xz)
 	m.set_shader_parameter("keep_lean", exp(-_acc / LEAN_TAU))
 	m.set_shader_parameter("keep_flat", exp(-_acc / FLAT_TAU))
+	m.set_shader_parameter("keep_trail", exp(-_acc / (TRAIL_TAU * lerpf(1.0, 0.25, clampf(WxState.snowfall, 0.0, 1.0)))))
 	m.set_shader_parameter("seg", seg)
 	m.set_shader_parameter("prm", prm)
 	_vp[_flip].render_target_update_mode = SubViewport.UPDATE_ONCE
-	# the picture published is the one drawn this step (the sub-viewports render before the main one)
-	RenderingServer.global_shader_parameter_set("trample_tex", _vp[_flip].get_texture())
+	# (the global is set once and the last step's picture copied into it: a texture global set every frame re-queued every grass
+	# material each frame; docs/world_aaa/leaks_and_hygiene.md)
+	if _mirror == null:
+		_mirror = RdMirror.new("trample_tex")
+	if steps > 0:
+		_mirror.sync(_vp[1 - _flip].get_texture())
 	_set_on(true)
 	_flip = 1 - _flip
 	_acc = 0.0
