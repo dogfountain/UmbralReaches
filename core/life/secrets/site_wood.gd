@@ -317,7 +317,7 @@ static func _cairn(root: Node, parent: Node3D, sp: PhysicsDirectSpaceState3D) ->
 		steps.append([p + dir * 0.25, ny])
 		y = ny
 		p += dir * 0.5
-		if y - Kit.gy(sp, p.x, p.y) < 0.1 and i > 4:
+		if i > 4 and absf(Kit.gy(sp, p.x, p.y) - Kit.gy(sp, p.x, p.y + 0.5)) < 0.08:       # the mountain's foot: the ground has levelled
 			break
 	for i in steps.size():
 		var c2: Vector2 = steps[i][0]
