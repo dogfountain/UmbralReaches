@@ -348,7 +348,7 @@ def _downs(q, s):
 
 def _rift(q, s):
     nb, bpb = s["bars"], q.bpb
-    plan = [(2, 0, "loc"), (2, 1, "5"), (2, 0, "loc"), (2, 6, "tri"), (2, 0, "loc"), (2, 1, "5"), (2, 3, "5"), (2, 6, "tri"), (2, 0, "loc"), (2, 1, "5"), (2, 6, "tri"), (2, 0, "5")]    # round 9: the chord moves every two bars (it sat on one for 30 s)
+    plan = [(2, 0, "loc"), (2, 1, "5"), (2, 0, "loc"), (2, 6, "tri"), (2, 0, "loc"), (2, 1, "5"), (2, 3, "5"), (2, 6, "tri"), (1, 0, "loc"), (1, 3, "5"), (2, 1, "5"), (2, 6, "tri"), (2, 0, "5")]    # round 9: the chord moves every two bars (it sat on one for 30 s); 26 Nov: bars 16-17 split (bars 17-19 held one harmony 18 s, the score's longest in a region)
     segs = foundation(q, plan, env_of(nb, 0.5, floor=-30), sub=0.0, bass=1.0)
     tb = mk(q, "tuba", "tuba", legato=True, gain_db=0.0, sends={"hall": 0.7})
     tz = mk(q, "trombones", "trombone", legato=True, gain_db=-1.0, sends={"hall": 0.7})
