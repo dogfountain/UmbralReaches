@@ -18,6 +18,11 @@ const ROBE_WRAP := 0.025                 ## m the simulated skirt keeps further 
 const THIGH_TOP := 0.08                  ## a raised thigh's capsule starts this far down it (round 11)
 const THIGH_RAISE := Vector2(0.55, 1.1)  ## rad from its rest direction (with the hips): at rest 35% down, fully raised THIGH_TOP
 const DEEP_FADE := Vector2(0.15, 0.45)   ## the push fades in over this share of the radius (a hard cut at DEEP tore the cloth between neighbours)
+const FIT_MIN := 150                     ## body points a capsule needs to be fitted to the body's own mesh
+const AREA_STEP := 0.03                  ## m: a leg capsule short of FIT_MIN vertices is fitted on samples this far apart over its
+                                         ## triangles, each weighted by its area (26 Nov: the wanderer's 4x reduction left the thighs'
+                                         ## trousers 71-74 vertices; the thighs fell back to the bone's line, 4-5 cm outside the trousers
+                                         ## at the knee, and the raised inner knee came through the robe's front)
 
 var _bone := PackedInt32Array()          ## per capsule: the bone that carries it, both ends in that bone's rest frame, the radius
 var _la := PackedVector3Array()
@@ -111,9 +116,13 @@ static func _fit(sk: Skeleton3D, defs: Array) -> Array:
 	var body_names: PackedStringArray = sk.get_meta(&"cloth_body_meshes", PackedStringArray())   # the body's own meshes (all when unset)
 	var pts: Array = []                  # per capsule: body points (plain Arrays: a packed array taken out of an Array is a copy)
 	var inner: Array = []                # per capsule: the garments' distance less their thickness
+	var apts: Array = []                 # per leg capsule: area samples over the body's triangles, and their weights (m2)
+	var aw: Array = []
 	for d in defs:
 		pts.append([])
 		inner.append([])
+		apts.append([])
+		aw.append([])
 	var by_bone := {}
 	for i in defs.size():
 		var bi := sk.find_bone(defs[i][0])
@@ -123,6 +132,11 @@ static func _fit(sk: Skeleton3D, defs: Array) -> Array:
 	var g0: Array[Transform3D] = []
 	for i in sk.get_bone_count():
 		g0.append(sk.get_bone_global_rest(i))
+	var legs := {}                       # leg bone -> its capsule (the legs carry one each)
+	for i in defs.size():
+		var dn := String(defs[i][0])
+		if (dn.ends_with("UpperLeg") or dn.ends_with("LowerLeg")) and sk.find_bone(dn) >= 0:
+			legs[sk.find_bone(dn)] = i
 	for mi: MeshInstance3D in sk.find_children("*", "MeshInstance3D", true, false):
 		var nm := String(mi.name)
 		var pad := -1.0
@@ -152,6 +166,11 @@ static func _fit(sk: Skeleton3D, defs: Array) -> Array:
 			var bi := sk.find_bone(bn) if bn != &"" else mi.skin.get_bind_bone(b)
 			bmap.append(bi)
 			mt.append(g0[bi] * mi.skin.get_bind_pose(b) if bi >= 0 else Transform3D.IDENTITY)
+		var vp := PackedVector3Array()       # (a body mesh: every vertex at rest and its main bone, for the area samples)
+		var vb := PackedInt32Array()
+		if pad < 0.0:
+			vp.resize(v.size())
+			vb.resize(v.size())
 		for i in range(0, v.size(), 1 if pad < 0.0 else 2):
 			var p := Vector3.ZERO
 			var top := -1
@@ -163,6 +182,9 @@ static func _fit(sk: Skeleton3D, defs: Array) -> Array:
 					if w > tw:
 						tw = w
 						top = bmap[bo[i * per + k]]
+			if pad < 0.0:
+				vp[i] = p
+				vb[i] = top
 			if pad >= 0.0:                   # a garment: the capsule it hangs nearest
 				var bc := -1
 				var bd := INF
@@ -189,6 +211,8 @@ static func _fit(sk: Skeleton3D, defs: Array) -> Array:
 					best = ci
 			if best >= 0:
 				(pts[best] as Array).append(p)
+		if pad < 0.0 and arr[Mesh.ARRAY_INDEX] != null:
+			_area_samples(vp, vb, arr[Mesh.ARRAY_INDEX], legs, apts, aw)
 	var out: Array = []
 	var foot_shift := {}
 	for i in defs.size():
@@ -196,7 +220,11 @@ static func _fit(sk: Skeleton3D, defs: Array) -> Array:
 		var b: Vector3 = defs[i][2]
 		var r: float = defs[i][3]
 		var ps: Array = pts[i]
+		var pw: Array = []                  # (the samples' weights: empty, each point counts once)
 		var nm := String(defs[i][0])
+		if ps.size() < FIT_MIN and (apts[i] as Array).size() >= FIT_MIN:
+			ps = apts[i]                     # a leg whose mesh is too sparse to count: its surface, by area
+			pw = aw[i]
 		if nm.ends_with("Toes") and foot_shift.has(nm.trim_suffix("Toes")):
 			a += foot_shift[nm.trim_suffix("Toes")]           # the toes go where the boot is (as the foot did)
 			b += foot_shift[nm.trim_suffix("Toes")]
@@ -219,26 +247,30 @@ static func _fit(sk: Skeleton3D, defs: Array) -> Array:
 				b += off
 				foot_shift[nm.trim_suffix("Foot")] = off
 				ps = low
-		if ps.size() >= 50 and (nm.ends_with("Foot") or (pts[i] as Array).size() >= 150):
+		if ps.size() >= 50 and (nm.ends_with("Foot") or ps.size() >= FIT_MIN):
 			# the skin's centre line: the mean offset from the axis over each half of the span, the line through both
 			var ab := b - a if not nm.ends_with("Foot") else Vector3.ZERO
 			var l2 := maxf(ab.length_squared(), 1e-8)
 			var c := [Vector3.ZERO, Vector3.ZERO]
 			var tt := [0.0, 0.0]
 			var n := [0, 0]
-			for p: Vector3 in ps:
+			var sw := [0.0, 0.0]
+			for j in ps.size():
+				var p: Vector3 = ps[j]
 				var t := (p - a).dot(ab) / l2
 				if t < 0.05 or t > 0.95:
 					continue
 				var h := 0 if t < 0.5 else 1
-				c[h] += p - ab * t
-				tt[h] += t
+				var wj: float = pw[j] if not pw.is_empty() else 1.0
+				c[h] += (p - ab * t) * wj
+				tt[h] += t * wj
 				n[h] += 1
+				sw[h] += wj
 			if n[0] > 20 and n[1] > 20:
-				var t0: float = tt[0] / n[0]
-				var t1: float = tt[1] / n[1]
-				var p0: Vector3 = (c[0] as Vector3) / n[0] + ab * t0
-				var p1: Vector3 = (c[1] as Vector3) / n[1] + ab * t1
+				var t0: float = tt[0] / sw[0]
+				var t1: float = tt[1] / sw[1]
+				var p0: Vector3 = (c[0] as Vector3) / sw[0] + ab * t0
+				var p1: Vector3 = (c[1] as Vector3) / sw[1] + ab * t1
 				var dir := (p1 - p0) / maxf(t1 - t0, 0.05)
 				a = p0 - dir * t0
 				b = a + dir
@@ -247,15 +279,27 @@ static func _fit(sk: Skeleton3D, defs: Array) -> Array:
 			var heel := Vector3.INF
 			ab = b - a
 			l2 = maxf(ab.length_squared(), 1e-8)
-			for p: Vector3 in ps:
+			for j in ps.size():
+				var p: Vector3 = ps[j]
 				var t := (p - a).dot(ab) / l2
 				if t > 0.08 and t < 0.92:
-					ds.append(p.distance_to(a + ab * t))
+					ds.append(Vector2(p.distance_to(a + ab * t), pw[j] if not pw.is_empty() else 1.0))
 				if String(defs[i][0]).ends_with("Foot") and (heel == Vector3.INF or p.dot(fw) < heel.dot(fw)):
 					heel = p
-			if ds.size() >= 20:
+			if ds.size() >= 20 and pw.is_empty():
 				ds.sort()
-				r = ds[int(PCT * (ds.size() - 1))]
+				r = ds[int(PCT * (ds.size() - 1))].x
+			elif ds.size() >= 20:
+				ds.sort()                        # (by distance: the radius under which PCT of the samples' area lies)
+				var tot := 0.0
+				for e: Vector2 in ds:
+					tot += e.y
+				var run := 0.0
+				for e: Vector2 in ds:
+					run += e.y
+					r = e.x
+					if run >= PCT * tot:
+						break
 			if heel != Vector3.INF:             # the foot's capsule reaches back to the heel (its rounded end on the boot's heel)
 				var back := (a - heel).dot(fw) - r
 				if back > 0.0:
@@ -266,6 +310,41 @@ static func _fit(sk: Skeleton3D, defs: Array) -> Array:
 			r = clampf(ds[int(0.02 * (ds.size() - 1))], 0.5 * r, r)
 		out.append([defs[i][0], a, b, r])
 	return out
+
+
+## Area samples of a body mesh's triangles that touch a leg (`legs`: bone -> its capsule): the centres of the triangle's n x n
+## sub-triangles (edges about AREA_STEP), each given to the bone of its nearest corner and weighted by its area (appended to `apts`
+## and `aw` per capsule).
+static func _area_samples(vp: PackedVector3Array, vb: PackedInt32Array, ix: PackedInt32Array, legs: Dictionary, apts: Array,
+		aw: Array) -> void:
+	for t in range(0, ix.size() - 2, 3):
+		var i0 := ix[t]
+		var i1 := ix[t + 1]
+		var i2 := ix[t + 2]
+		if not (legs.has(vb[i0]) or legs.has(vb[i1]) or legs.has(vb[i2])):
+			continue
+		var a := vp[i0]
+		var e1 := vp[i1] - a
+		var e2 := vp[i2] - a
+		var n := maxi(ceili(maxf(maxf(e1.length(), e2.length()), (e2 - e1).length()) / AREA_STEP), 1)
+		var w := 0.5 * e1.cross(e2).length() / float(n * n)
+		if w <= 0.0:
+			continue
+		for u0 in n:
+			for v0 in n - u0:
+				for flip in 2:                   # (the upright sub-triangle at (u0, v0), then the inverted one beside it)
+					if flip == 1 and u0 + v0 >= n - 1:
+						continue
+					var f := (2.0 if flip == 1 else 1.0) / 3.0
+					var u := (u0 + f) / n
+					var v := (v0 + f) / n
+					var b0 := 1.0 - u - v
+					var bone := vb[i0] if b0 >= u and b0 >= v else (vb[i1] if u >= v else vb[i2])
+					if not legs.has(bone):
+						continue
+					var ci: int = legs[bone]
+					(apts[ci] as Array).append(a + e1 * u + e2 * v)
+					(aw[ci] as Array).append(w)
 
 
 func setup(sk: Skeleton3D) -> bool:
@@ -366,21 +445,24 @@ static func push(p: Vector3, pad: float, ca: PackedVector4Array, cb: PackedVecto
 			var l := d.length()
 			if l >= r + k:
 				continue
-			var fade := smoothstep(DEEP_FADE.x * ca[i].w, DEEP_FADE.y * ca[i].w, l)     # (the shader's smooth fade deep inside)
-			if fade <= 0.0 and not leg:
-				continue
 			var h := maxf(k - absf(l - r), 0.0) / k
-			var dir := d / l if l > 1e-5 else nrm
-			var q := c + dir * lerpf(l, maxf(l, r) + h * h * k * 0.25, fade)
-			if leg and fade < 1.0:
-				var tn := 0.0                    # (marched along the normal out of the capsule, its side or its end, as the shader)
+			var q: Vector3
+			if leg:                              # (the coat: always along its surface's normal, marched out, as the shader; round 12)
+				var tn := 0.0
 				for j in 6:
 					var qq := p + nrm * tn
 					var dq := qq.distance_to(a + ab * clampf((qq - a).dot(ab) / maxf(ab.length_squared(), 1e-8), 0.0, 1.0))
 					if dq >= r:
 						break
 					tn += r - dq + 0.002
-				q = (p + nrm * tn).lerp(q, fade)
+				tn = minf(tn, r + k)
+				q = p + nrm * (tn + (k * 0.25 if l < r else h * h * k * 0.25))
+			else:
+				var fade := smoothstep(DEEP_FADE.x * ca[i].w, DEEP_FADE.y * ca[i].w, l)     # (the shader's smooth fade deep inside)
+				if fade <= 0.0:
+					continue
+				var dir := d / l if l > 1e-5 else nrm
+				q = c + dir * lerpf(l, maxf(l, r) + h * h * k * 0.25, fade)
 			p = q
 	return p
 

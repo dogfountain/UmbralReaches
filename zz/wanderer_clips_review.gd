@@ -210,6 +210,9 @@ func _ready() -> void:
 		_rest[side] = Vector2((x * skel.get_bone_global_rest(skel.find_bone(side + "Toes"))).origin.y,
 			(x * skel.get_bone_global_rest(skel.find_bone(side + "Foot"))).origin.y)
 	print("WCR REST ball/ankle heights ", _rest, " hips_k ", rig.wclips._hips_k)
+	for c: Array in ClothBody.capsules(skel):              # the body's leg capsules as fitted (skeleton space, rest)
+		if String(c[0]).ends_with("Leg"):
+			print("WCR CAP %s a %s b %s r %.4f" % [c[0], c[1], c[2], c[3]])
 	for b: String in BONES + POINTS.values() + ["LeftToes", "RightToes"]:
 		_bi[b] = skel.find_bone(b)
 		if _bi[b] < 0 and b != "Prop_Orb" and b != "Prop_Staff":
@@ -259,6 +262,21 @@ func _fail(why: String) -> void:
 	get_tree().quit(1)
 
 
+const STAIR_X := 40.0                ## --segs=stairs: the flight's line (well aside of the run, which heads -z from the origin), its
+const STAIR_Z0 := -1.6               ## first riser (m, along -z), each riser, each tread, its steps
+const STAIR_RISE := 0.2
+const STAIR_TREAD := 0.32
+const STAIR_N := 14
+
+
+## The stairs' height under a point (the flight of --segs=stairs).
+func _stair_h(p: Vector3) -> float:
+	var d := STAIR_Z0 - p.z
+	if d < 0.0 or absf(p.x - STAIR_X) > 1.2:
+		return 0.0
+	return mini(int(d / STAIR_TREAD) + 1, STAIR_N) * STAIR_RISE
+
+
 func _stage() -> void:
 	var ground := StaticBody3D.new()
 	var col := CollisionShape3D.new()
@@ -276,6 +294,23 @@ func _stage() -> void:
 	mi.material_override = mat
 	ground.add_child(mi)
 	add_child(ground)
+	if _only.has("stairs"):                            # --segs=stairs: a flight straight ahead of the settle's facing (-z)
+		for k in STAIR_N:
+			var sb := StaticBody3D.new()
+			var sc := CollisionShape3D.new()
+			var bx := BoxShape3D.new()
+			var deep := STAIR_TREAD if k < STAIR_N - 1 else 12.0
+			bx.size = Vector3(2.4, (k + 1) * STAIR_RISE, deep)
+			sc.shape = bx
+			sb.add_child(sc)
+			var sm := MeshInstance3D.new()
+			var bm := BoxMesh.new()
+			bm.size = bx.size
+			sm.mesh = bm
+			sm.material_override = mat
+			sb.add_child(sm)
+			sb.position = Vector3(STAIR_X, (k + 1) * STAIR_RISE * 0.5, STAIR_Z0 - k * STAIR_TREAD - deep * 0.5)
+			add_child(sb)
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-50, 30, 0)
 	if _night:                                         # a pale moon from behind, the lantern the warm key
@@ -360,6 +395,17 @@ func _build_segments() -> void:
 		_vel = Basis(Vector3.UP, _yaw) * Vector3(0, 0, -6.0)
 		rig.play_move(&"roll", 0.55))
 	_seg("hop", 1.0, func() -> void: rig.play_move(&"hop", 0.36))
+	_seg("mantle", 1.0, func() -> void: rig.play_move(&"mantle", 0.6))
+	if _only.has("stairs"):                             # (only asked for: it needs the flight _stage builds for it)
+		_seg("stairs", 2.6, func() -> void:
+			_pos = Vector3(STAIR_X, 0.0, 0.0)              # (to the flight's foot, standing, facing up it)
+			_vel = Vector3.ZERO
+			_yaw = 0.0
+			_cam_yaw = NAN
+			rig.global_position = _pos
+			rig.rotation.y = 0.0
+			rig.reset_physics_interpolation()
+			_go(4.5, 0.0))
 	_seg("vault", 1.0, func() -> void: rig.play_move(&"vault", 0.45, 1.0))
 	_seg("hang", 1.6, func() -> void: rig.hang = 1.0)
 	_seg("hang_off", 0.8, func() -> void: rig.hang = 0.0)
@@ -511,6 +557,8 @@ func _physics_process(dt: float) -> void:
 		_vy -= GRAV * dt
 	_vel = Vector3(hv.x, _vy if not _floor else 0.0, hv.z)
 	_pos += _vel * dt
+	if _segs[_si][0] == "stairs":                       # up the flight: the body steps up each riser, eased as the Player's skin
+		_pos.y = lerpf(_pos.y, _stair_h(_pos), 1.0 - exp(-14.0 * dt))
 	if not _floor and _pos.y <= 0.0:
 		_pos.y = 0.0
 		_floor = true
