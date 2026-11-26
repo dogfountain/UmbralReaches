@@ -3,6 +3,7 @@ extends RefCounted
 ## (Atmosphere.post_build). Load by path (no class_name): const MultiMeshMerge := preload("res://core/util/multimesh_merge.gd")
 
 const MeshMerge := preload("res://core/util/mesh_merge.gd")
+const PostCache := preload("res://core/world/post_cache.gd")
 
 ## Metas a batch may carry and still merge (the render passes' and the build's own notes, done with by now).
 const MM_METAS := {&"site_owned": true, &"range_k": true, &"fade_orig": true, &"chunked": true}
@@ -17,6 +18,19 @@ const MM_METAS := {&"site_owned": true, &"range_k": true, &"fade_orig": true, &"
 ## box, a visible count of its own, a meta the game reads. Spread over frames. Returns [batches before, after].
 static func merge(root: Node, roots: Array) -> Vector2i:
 	var tree := root.get_tree()
+	if PostCache.active:
+		var plan := PostCache.load_plan("multimesh")
+		if plan.is_empty():
+			PostCache.note("multimesh", "miss")
+		else:
+			var tr := Time.get_ticks_usec()
+			var got: Variant = await _replay(root, plan)
+			if got is Vector2i:
+				PostCache.note("multimesh", "hit")
+				PostCache.ms["multimesh replay"] = (Time.get_ticks_usec() - tr) / 1000
+				return got
+			PostCache.note("multimesh", "refused")
+	var recording := PostCache.active
 	var slice := Time.get_ticks_usec()
 	var cands := {}
 	var root_ids := {}
@@ -30,6 +44,9 @@ static func merge(root: Node, roots: Array) -> Vector2i:
 				cands[n.get_instance_id()] = n
 	if cands.size() < 2:
 		return Vector2i(cands.size(), cands.size())
+	var ip0 := {}                                     # recording: where every candidate and the containers above one stand now
+	if recording:
+		PostCache.snapshot(cands, root, ip0)
 	var held := {}
 	await tree.process_frame
 	await MeshMerge._drop_held(tree.root, cands, held)
@@ -89,6 +106,7 @@ static func merge(root: Node, roots: Array) -> Vector2i:
 		if not groups.has(key):
 			groups[key] = [anchor]
 		groups[key].append(mmi)
+	var rec_groups: Array = []
 	var before := 0
 	var after := 0
 	for key: String in groups:
@@ -147,44 +165,114 @@ static func merge(root: Node, roots: Array) -> Vector2i:
 				for j in range(12, stride):
 					buf[w + j] = b[o + j]
 				w += stride
-		var out_mm := MultiMesh.new()
-		out_mm.transform_format = MultiMesh.TRANSFORM_3D
-		out_mm.use_colors = src.use_colors
-		out_mm.use_custom_data = src.use_custom_data
-		out_mm.mesh = src.mesh
-		out_mm.instance_count = count
-		out_mm.buffer = buf
-		out_mm.set_meta("cpu_buffer", buf)              # (what reads it later reads this, not the renderer)
-		var out := MultiMeshInstance3D.new()
-		out.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF   # static: interpolating a MultiMesh makes its add wait on the GPU (umbral-donts)
-		out.name = MeshMerge._plural(String(first.name))
-		out.multimesh = out_mm
-		out.transform = origin
-		out.material_override = first.material_override
-		out.material_overlay = first.material_overlay
-		out.cast_shadow = first.cast_shadow
-		out.layers = first.layers
-		out.gi_mode = first.gi_mode
-		out.lod_bias = first.lod_bias
-		out.visibility_range_begin = first.visibility_range_begin
-		out.visibility_range_begin_margin = first.visibility_range_begin_margin
-		out.visibility_range_end = first.visibility_range_end
-		out.visibility_range_end_margin = first.visibility_range_end_margin
-		out.visibility_range_fade_mode = first.visibility_range_fade_mode
-		out.extra_cull_margin = first.extra_cull_margin
-		out.ignore_occlusion_culling = first.ignore_occlusion_culling
-		out.transparency = first.transparency
-		for m in first.get_meta_list():
-			out.set_meta(m, first.get_meta(m))       # the fade guard's range_k / fade_orig: already applied
-		out.set_meta(&"merged", list.size())
-		for g in first.get_groups():
-			out.add_to_group(g)
-		for m: MultiMeshInstance3D in list:
-			m.get_parent().remove_child(m)
-			m.queue_free()
-		parent.add_child(out)
+		if recording and ip0.has(parent.get_instance_id()):
+			var mp: Array = []
+			var sg: Array = []
+			for m: MultiMeshInstance3D in list:
+				mp.append(ip0.get(m.get_instance_id(), PackedInt32Array()))
+				sg.append(sig(m))
+			rec_groups.append({"a": ip0[parent.get_instance_id()], "m": mp, "sg": sg, "o": ctr, "buf": buf, "count": count})
+		_emit(first, parent, list, origin, count, buf)
 		after += 1
+	if recording:
+		PostCache.save_plan("multimesh", {"grp": rec_groups, "ret": Vector2i(before, after)})
 	return Vector2i(before, after)
+
+
+
+## The merged batch of `list` under `parent`: `first`'s material, ranges, flags, groups and metas, `buf` its instances (`count` of them).
+## The batches it is made of go.
+static func _emit(first: MultiMeshInstance3D, parent: Node3D, list: Array, origin: Transform3D, count: int, buf: PackedFloat32Array) -> void:
+	var src := first.multimesh
+	var out_mm := MultiMesh.new()
+	out_mm.transform_format = MultiMesh.TRANSFORM_3D
+	out_mm.use_colors = src.use_colors
+	out_mm.use_custom_data = src.use_custom_data
+	out_mm.mesh = src.mesh
+	out_mm.instance_count = count
+	out_mm.buffer = buf
+	out_mm.set_meta("cpu_buffer", buf)              # (what reads it later reads this, not the renderer)
+	var out := MultiMeshInstance3D.new()
+	out.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF   # static: interpolating a MultiMesh makes its add wait on the GPU (umbral-donts)
+	out.name = MeshMerge._plural(String(first.name))
+	out.multimesh = out_mm
+	out.transform = origin
+	out.material_override = first.material_override
+	out.material_overlay = first.material_overlay
+	out.cast_shadow = first.cast_shadow
+	out.layers = first.layers
+	out.gi_mode = first.gi_mode
+	out.lod_bias = first.lod_bias
+	out.visibility_range_begin = first.visibility_range_begin
+	out.visibility_range_begin_margin = first.visibility_range_begin_margin
+	out.visibility_range_end = first.visibility_range_end
+	out.visibility_range_end_margin = first.visibility_range_end_margin
+	out.visibility_range_fade_mode = first.visibility_range_fade_mode
+	out.extra_cull_margin = first.extra_cull_margin
+	out.ignore_occlusion_culling = first.ignore_occlusion_culling
+	out.transparency = first.transparency
+	for m in first.get_meta_list():
+		out.set_meta(m, first.get_meta(m))       # the fade guard's range_k / fade_orig: already applied
+	out.set_meta(&"merged", list.size())
+	for g in first.get_groups():
+		out.add_to_group(g)
+	for m: MultiMeshInstance3D in list:
+		m.get_parent().remove_child(m)
+		m.queue_free()
+	parent.add_child(out)
+
+
+## A batch's cheap identity for a plan's check: its instances, mesh and vertex format.
+static func sig(m: MultiMeshInstance3D) -> int:
+	var mm := m.multimesh
+	return hash([mm.instance_count, PostCache.mesh_sig(mm.mesh), mm.use_colors, mm.use_custom_data, m.get_class()])
+
+
+
+## The pass again from a stored plan (post_cache.gd; mesh_merge.gd _replay): each stored group's batches found by their place and
+## checked, merged into the stored instances. A group any of whose batches does not fit is left as it is.
+static func _replay(root: Node, plan: Dictionary) -> Variant:
+	var tree := root.get_tree()
+	var grp: Array = plan["grp"]
+	var found: Array = []
+	var skipped := 0
+	for g: Dictionary in grp:
+		var anchor := PostCache.resolve(root, g["a"]) as Node3D
+		var ok := anchor != null and anchor.is_inside_tree()
+		var mem: Array = []
+		var sgs: Array = g["sg"]
+		var ips: Array = g["m"]
+		for k in ips.size():
+			if not ok:
+				break
+			var m := PostCache.resolve(root, ips[k]) as MultiMeshInstance3D
+			if m == null or not _mm_fit(m) or sig(m) != int(sgs[k]):
+				ok = false
+				break
+			mem.append(m)
+		if not ok:
+			skipped += 1
+			found.append(null)
+		else:
+			found.append([anchor, mem])
+	if skipped > int(grp.size() * PostCache.MAX_BAD):
+		print("MULTIMESH replay refused: %d of %d groups do not fit" % [skipped, grp.size()])
+		return null
+	var slice := Time.get_ticks_usec()
+	for gi in grp.size():
+		if found[gi] == null:
+			continue
+		if Time.get_ticks_usec() - slice > MeshMerge._replay_slice(tree):
+			await tree.process_frame
+			slice = Time.get_ticks_usec()
+		var g: Dictionary = grp[gi]
+		var anchor := (found[gi] as Array)[0] as Node3D
+		var mem: Array = (found[gi] as Array)[1]
+		if not is_instance_valid(anchor) or not anchor.is_inside_tree() or mem.any(func(m: Variant) -> bool: return not is_instance_valid(m) or not (m as Node).is_inside_tree()):
+			continue
+		_emit(mem[0] as MultiMeshInstance3D, anchor, mem, Transform3D(Basis.IDENTITY, g["o"]), int(g["count"]), g["buf"])
+	return plan["ret"]
+
 
 
 static func _mm_fit(mmi: MultiMeshInstance3D) -> bool:

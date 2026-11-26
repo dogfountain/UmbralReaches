@@ -8,6 +8,7 @@ extends RefCounted
 ## no material_override, a hidden child, or a group of one.
 ## Load by path (no class_name): const MeshMerge := preload("res://core/util/mesh_merge.gd")
 const MergeShader := preload("res://core/util/merge_shader.gd")
+const PostCache := preload("res://core/world/post_cache.gd")
 
 
 ## Merge `parent`'s eligible children. Returns the draws saved.
@@ -133,6 +134,10 @@ static var _split_of := {}              ## that surface's mesh -> its key in _sp
 
 ## `mi` as one sibling a surface (same place, ranges, flags, metas and groups), drawing that surface's material as its
 ## override; `mi` is freed. The pieces are what merge_world groups by material.
+static func _replay() -> Variant:
+	return load("res://core/util/merge_replay.gd")      # (by path: it preloads this)
+
+
 static func _split_surfaces(mi: MeshInstance3D) -> Array[MeshInstance3D]:
 	var am := mi.mesh as ArrayMesh
 	var par := mi.get_parent()
@@ -142,33 +147,11 @@ static func _split_surfaces(mi: MeshInstance3D) -> Array[MeshInstance3D]:
 		var sm: ArrayMesh = _split_cache.get(key)
 		if sm == null:
 			var arrays := _surf(am, si)
-			var fmt := am.surface_get_format(si)
-			var keep := (fmt & Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES) != 0 and (arrays[Mesh.ARRAY_NORMAL] != null) == (arrays[Mesh.ARRAY_TANGENT] != null)
-			sm = ArrayMesh.new()
-			sm.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES if keep else 0)
+			sm = _replay().surface_copy(am, si, arrays)
 			_split_cache[key] = sm
 			_split_of[sm] = key
 			_surf_cache[sm] = {0: arrays}                 # (its arrays are these: not read back from the renderer)
-		var p := MeshInstance3D.new()
-		p.name = "%s_s%d" % [mi.name, si]
-		p.mesh = sm
-		p.material_override = _surface_mat(mi, si)
-		p.transform = mi.transform
-		p.cast_shadow = mi.cast_shadow
-		p.layers = mi.layers
-		p.gi_mode = mi.gi_mode
-		p.lod_bias = mi.lod_bias
-		p.visibility_range_begin = mi.visibility_range_begin
-		p.visibility_range_begin_margin = mi.visibility_range_begin_margin
-		p.visibility_range_end = mi.visibility_range_end
-		p.visibility_range_end_margin = mi.visibility_range_end_margin
-		p.visibility_range_fade_mode = mi.visibility_range_fade_mode
-		p.extra_cull_margin = mi.extra_cull_margin
-		p.ignore_occlusion_culling = mi.ignore_occlusion_culling
-		for m in mi.get_meta_list():
-			p.set_meta(m, mi.get_meta(m))           # (FadeGuard's range_k: its ranges are already the guard's)
-		for g in mi.get_groups():
-			p.add_to_group(g)
+		var p: MeshInstance3D = _replay().piece(mi, si, sm)
 		par.add_child(p)
 		out.append(p)
 	par.remove_child(mi)
@@ -317,11 +300,16 @@ static func _plural(n: String) -> String:
 
 ## One ArrayMesh from single-surface meshes in `parent`'s space.
 static func bake(list: Array, parent: Node3D, origin := Transform3D.IDENTITY) -> ArrayMesh:
+	return _replay().mesh_of(bake_pieces(list, parent, origin))
+
+
+## `list` baked into `parent`'s space moved by `origin`: [arrays, flags] ([] when the pieces' formats differ).
+static func bake_pieces(list: Array, parent: Node3D, origin: Transform3D) -> Array:
 	var parts: Array = []
 	var inv := origin.affine_inverse()
 	for mi: MeshInstance3D in list:
 		parts.append([mi.mesh, inv * (mi.transform if mi.get_parent() == parent else parent.global_transform.affine_inverse() * mi.global_transform)])
-	return bake_parts(parts)
+	return bake_arrays(parts)
 
 
 ## A mesh's vertex format as the merge keys it (normals, tangents, colours, UV, UV2, compressed), or -1 when a merged copy
@@ -388,12 +376,7 @@ static func forget() -> void:
 ## transform, in the vertex format of the first (null when the pieces' formats differ). Positions go through the transform,
 ## normals through its inverse transpose, tangents through its basis: the pixels are the instances' own.
 static func bake_parts(parts: Array) -> ArrayMesh:
-	var baked := bake_arrays(parts)
-	if baked.is_empty():
-		return null
-	var m := ArrayMesh.new()
-	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, baked[0], [], {}, int(baked[1]))
-	return m
+	return _replay().mesh_of(bake_arrays(parts))
 
 
 ## The arrays and format flags `bake_parts` makes its mesh from ([arrays, flags]; [] when the pieces' formats differ).
@@ -616,6 +599,11 @@ static func _evict(meshes: Array, last_use: Dictionary, gi: int) -> void:
 				_split_of.erase(m)
 
 
+## A stored plan's replay: the loading screen's frames are ~75 ms whatever they hold, so a pause after 24 ms of work spent most of the pass waiting.
+static func _replay_slice(tree: SceneTree) -> int:
+	return 60000 if tree.get_first_node_in_group(&"loading_screen") != null else SLICE_US
+
+
 ## The slice a frame's work may take: big under the loading screen (its frames are hidden), small in play.
 static func _slice(tree: SceneTree) -> int:
 	return SLICE_COVER_US if tree.get_first_node_in_group(&"loading_screen") != null else SLICE_US
@@ -623,6 +611,11 @@ static func _slice(tree: SceneTree) -> int:
 
 static func merge_world(root: Node, roots: Array) -> Vector2i:
 	var tree := root.get_tree()
+	if PostCache.active:
+		var done: Variant = await _replay().attempt(root)       # a stored plan of this night (post_cache.gd)
+		if done is Vector2i:
+			return done
+	var recording := PostCache.active            # a miss stores what it does (post_cache.gd)
 	var slice := Time.get_ticks_usec()
 	var cands := {}
 	var multi := {}                                   # candidates of several surfaces: split into one mesh a surface
@@ -655,6 +648,10 @@ static func merge_world(root: Node, roots: Array) -> Vector2i:
 	if cands.is_empty():
 		return Vector2i.ZERO
 	var n0 := cands.size()
+	# recording: where every candidate and every container above one stands now, before the pass awaits or changes anything
+	var ip0 := {}
+	if recording:
+		PostCache.snapshot(cands, root, ip0)
 	var held := {}
 	await tree.process_frame
 	await _drop_held(root.get_tree().root, cands, held)
@@ -675,6 +672,10 @@ static func merge_world(root: Node, roots: Array) -> Vector2i:
 	if "--merge-why" in OS.get_cmdline_user_args():
 		print("MERGE held by scripts: %d of %d" % [n0 - cands.size(), n0])
 	var n_split := 0
+	var src_rec: Array = []                           # recording: the split sources, in order
+	var piece_of := {}                                # recording: piece id -> Vector2i(source, surface)
+	var sm_arrays := {}                               # recording: a piece's mesh -> its arrays
+	var mesh_ix := {}                                 # recording: source mesh id -> its number
 	var sk := 0
 	while sk < split_ids.size():
 		var batch_meshes := {}
@@ -695,8 +696,16 @@ static func merge_world(root: Node, roots: Array) -> Vector2i:
 				continue
 			var mi := c as MeshInstance3D
 			cands.erase(id)
-			for piece in _split_surfaces(mi):
-				cands[piece.get_instance_id()] = piece
+			if recording:
+				var sk_i := PostCache.note_source(src_rec, mesh_ix, ip0.get(id, PackedInt32Array()), mi)
+				var made := _split_surfaces(mi)
+				for si in made.size():
+					cands[made[si].get_instance_id()] = made[si]
+					piece_of[made[si].get_instance_id()] = Vector2i(sk_i, si)
+					sm_arrays[made[si].mesh] = (_surf_cache.get(made[si].mesh, {}) as Dictionary).get(0)
+			else:
+				for piece in _split_surfaces(mi):
+					cands[piece.get_instance_id()] = piece
 			n_split += 1
 		for m: Variant in batch_meshes:
 			_surf_cache.erase(m)
@@ -748,6 +757,8 @@ static func merge_world(root: Node, roots: Array) -> Vector2i:
 		for k: Variant in top.slice(0, 14):
 			parts.append("%s %d" % [k, stops[k]])
 		print("MERGE ceiling (no anchors): %d candidates -> %d draws; groups by anchor: %d; climbs stop at: %s" % [cands.size(), free_keys.size(), groups.size(), ", ".join(parts)])
+	var gdesc: Dictionary = PostCache.describe_groups(groups, ip0, piece_of) if recording else {}   # recording: group key -> [anchor's place, members' places and checks]
+	var rec_groups: Array = []                        # recording: the groups that baked, in order
 	var before := 0
 	var after := 0
 	var climbed := 0
@@ -811,31 +822,17 @@ static func merge_world(root: Node, roots: Array) -> Vector2i:
 		ctr /= float(list.size())
 		var origin := Transform3D(Basis.IDENTITY, ctr)
 		var tb := Time.get_ticks_usec()
-		var mesh := bake(list, parent, origin)
+		var baked := bake_pieces(list, parent, origin)
+		var mesh: ArrayMesh = _replay().mesh_of(baked)
 		t_bake += Time.get_ticks_usec() - tb
 		if mesh == null:
 			after += list.size()
 			continue
 		var first := list[0] as MeshInstance3D
-		var out := MeshInstance3D.new()
-		out.name = _plural(String(first.name))
-		out.mesh = mesh
-		out.transform = origin
-		out.material_override = mat_of(first)
-		out.cast_shadow = first.cast_shadow
-		out.layers = first.layers
-		out.gi_mode = first.gi_mode
-		out.lod_bias = first.lod_bias
-		out.visibility_range_begin = first.visibility_range_begin
-		out.visibility_range_begin_margin = first.visibility_range_begin_margin
-		out.visibility_range_end = first.visibility_range_end
-		out.visibility_range_end_margin = first.visibility_range_end_margin
-		out.visibility_range_fade_mode = first.visibility_range_fade_mode
-		out.extra_cull_margin = first.extra_cull_margin
-		out.ignore_occlusion_culling = first.ignore_occlusion_culling
-		for m in first.get_meta_list():
-			out.set_meta(m, first.get_meta(m))       # the fade guard's range_k / fade_orig: already applied
-		out.set_meta(&"merged", list.size())
+		var out: MeshInstance3D = load("res://core/util/merge_replay.gd").make_out(first, _plural(String(first.name)), mat_of(first), mesh, origin, list.size())
+		if recording and gdesc.has(key):
+			var gd: Array = gdesc[key]
+			rec_groups.append({"a": gd[0], "m": gd[1], "sg": gd[2], "o": ctr, "arr": baked[0], "fl": baked[1]})
 		for mi: MeshInstance3D in list:
 			if mi.get_child_count() > 0:
 				_hollow(mi)
@@ -849,6 +846,9 @@ static func merge_world(root: Node, roots: Array) -> Vector2i:
 		print("MERGE across parents: %d meshes joined a group under an ancestor" % climbed)
 	# the pass's caches go with it: every merged piece's vertex arrays, keyed by the piece's Mesh, were kept for the
 	# whole night (a copy nothing reads again, and meshes held past the renderer at quit); merge_children refills them
+	if recording:
+		var lo := PostCache.leftover_pieces(piece_of, src_rec, sm_arrays)      # the pieces still standing (a piece alone in its group stays a node)
+		PostCache.save_plan("merge", {"src": src_rec, "grp": rec_groups, "lo": lo[0], "lo_arr": lo[1], "ret": Vector2i(before, after)})
 	_arr_cache.clear()
 	_shader_ok.clear()
 	_split_cache.clear()

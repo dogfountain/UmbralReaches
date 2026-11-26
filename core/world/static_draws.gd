@@ -27,6 +27,7 @@ extends Node3D
 
 const MeshMerge := preload("res://core/util/mesh_merge.gd")
 const FadeGuard := preload("res://core/world/fade_guard.gd")
+const PostCache := preload("res://core/world/post_cache.gd")
 
 ## Names some system looks up in play (find_child / get_node by path): never converted or freed.
 const RUNTIME_NAMES := {&"FenWater": true, &"Brambles": true, &"Terrain": true, &"TerrainBody": true, &"Surface": true,
@@ -49,6 +50,8 @@ const STATIC_REFS := [["res://core/life/secrets/state.gd", "host"], ["res://core
 	["res://core/world/realm/realm_pois_west_marches.gd", "arena"], ["res://core/world/realm/realm_pois_east_marches.gd", "lamp_node"]]
 const SLICE_US := 2000
 const SLICE_COVER_US := 20000           ## under the loading screen
+const SLICE_REPLAY_US := 60000          ## a stored plan's replay under it (each pause is a whole loading frame, ~75 ms: 20 ms slices spent most of the pass waiting)
+const NO_HELD := {}
 
 
 ## One instance the holder draws: a proxy with the node's properties the game changes in play.
@@ -343,6 +346,10 @@ static func draws_in(host: Node, pattern := "*") -> Array[Draw]:
 
 # --- the conversion ----------------------------------------------------------------------------------------------
 
+static func _replay_slice(tree: SceneTree) -> int:
+	return SLICE_REPLAY_US if tree.get_first_node_in_group(&"loading_screen") != null else SLICE_US
+
+
 static func _slice(tree: SceneTree) -> int:
 	return SLICE_COVER_US if tree.get_first_node_in_group(&"loading_screen") != null else SLICE_US
 
@@ -358,6 +365,20 @@ static func convert_world(root: Node) -> Vector3i:
 	await tree.process_frame                       # (the dress is made in the frame the camps settle)
 	if not is_instance_valid(root):
 		return Vector3i.ZERO
+	if PostCache.active:
+		var plan := PostCache.load_plan("static")
+		if plan.is_empty():
+			PostCache.note("static", "miss")
+		else:
+			var tr := Time.get_ticks_usec()
+			var got: Variant = await _replay(root, plan)
+			if got is Vector3i:
+				PostCache.note("static", "hit")
+				PostCache.ms["static replay"] = (Time.get_ticks_usec() - tr) / 1000
+				return got
+			PostCache.note("static", "refused")
+	var recording := PostCache.active              # a miss stores what it does (post_cache.gd)
+	var det: Array = []                            # recording: the meshes whose bodies were hung beside them, where they stood
 	var slice := Time.get_ticks_usec()
 	var tp := [Time.get_ticks_usec(), 0, 0, 0, 0]  # the pass's own timers: [start, walk, held, params, take] (the STATIC_DRAWS line)
 	var cands := {}                                # instance id -> GeometryInstance3D
@@ -400,6 +421,8 @@ static func convert_world(root: Node) -> Vector3i:
 				continue
 			var w := _unfit(c as GeometryInstance3D)
 			if w == "children" and _bodies_only(c):
+				if recording:
+					det.append(PostCache.ipath(c, root))
 				detached += _detach(c)
 				w = _unfit(c as GeometryInstance3D)
 			if w != "":
@@ -409,6 +432,9 @@ static func convert_world(root: Node) -> Vector3i:
 				continue
 			cands[c.get_instance_id()] = c
 	var n0 := cands.size()
+	var ip0 := {}                                  # recording: where every candidate and every container above one stands now
+	if recording:
+		PostCache.snapshot(cands, root, ip0)
 	tp[1] = Time.get_ticks_usec() - int(tp[0])
 	tp[0] = Time.get_ticks_usec()
 	why["(collision bodies moved out from under their meshes)"] = detached
@@ -444,6 +470,9 @@ static func convert_world(root: Node) -> Vector3i:
 	var done := 0
 	var n_spent := 0
 	var root_id := root.get_instance_id()
+	var takes: Array = []                          # recording: what was drawn without its node, in order
+	var spent_rec: Array = []
+	var freed_rec: Array = []
 	for id: int in cands.keys():
 		if Time.get_ticks_usec() - slice > _slice(tree):
 			await tree.process_frame
@@ -456,6 +485,8 @@ static func convert_world(root: Node) -> Vector3i:
 		var g := c as GeometryInstance3D
 		if spent.has(id):
 			if _anchor(g, root_id, held) != null:      # (held by nothing above it either)
+				if recording and ip0.has(id):
+					spent_rec.append(ip0[id])
 				var sp_par := g.get_parent()
 				sp_par.remove_child(g)
 				g.free()
@@ -479,6 +510,8 @@ static func convert_world(root: Node) -> Vector3i:
 			anchor.add_child(h)
 			holders[anchor.get_instance_id()] = h
 		var t_take := Time.get_ticks_usec()
+		if recording and ip0.has(id):
+			takes.append([ip0[id], PostCache.geom_sig(g), g.global_transform.origin])
 		h.take(g, params as Dictionary)
 		var par := g.get_parent()
 		par.remove_child(g)
@@ -499,6 +532,8 @@ static func convert_world(root: Node) -> Vector3i:
 				or nd.get_parent().get_instance_id() == root_id:
 			continue
 		var up := nd.get_parent()
+		if recording and ip0.has(nd.get_instance_id()):
+			freed_rec.append(ip0[nd.get_instance_id()])
 		up.remove_child(nd)
 		nd.free()
 		freed += 1
@@ -513,6 +548,131 @@ static func convert_world(root: Node) -> Vector3i:
 		parts_txt.append("%s %d" % [k, why[k]])
 	print("STATIC_DRAWS left as nodes: ", ", ".join(parts_txt))
 	print("STATIC_DRAWS own time: candidate walk %.0f ms, held scans %.0f ms, instance uniforms %.0f ms, taking %.0f ms" % [int(tp[1]) / 1000.0, int(tp[2]) / 1000.0, int(tp[3]) / 1000.0, int(tp[4]) / 1000.0])
+	if recording:
+		PostCache.save_plan("static", {"det": det, "tk": takes, "sp": spent_rec, "fr": freed_rec, "ret": Vector3i(done, holders.size(), freed)})
+	return Vector3i(done, holders.size(), freed)
+
+
+## The conversion again from a stored plan (post_cache.gd; mesh_merge.gd _replay): the nodes it took are found by their place and
+## checked (the same fitness test, the same mesh, the same spot) before anything changes, the bodies are hung beside their
+## meshes, and each node goes to a holder under its parent as it did. What a script holds is not scanned for: the plan's key names
+## the code. Null: it does not fit this tree and the pass runs in full.
+static func _replay(root: Node, plan: Dictionary) -> Variant:
+	var tree := root.get_tree()
+	var root_id := root.get_instance_id()
+	var tk: Array = plan["tk"]
+	var nodes: Array = []                          # per take: its node, null when it does not fit
+	var bad := 0
+	var rt := [Time.get_ticks_usec(), 0, 0, 0, 0, 0, 0]       # replay's own timers: start, resolve, prefetch, take, free, why-not counters
+	var why_bad := {}
+	for e: Array in tk:
+		var g := PostCache.resolve(root, e[0]) as GeometryInstance3D
+		var unfit := _unfit(g) if g != null else ""
+		if unfit == "children" and g.get_script() == null and _bodies_only(g):
+			unfit = ""                                 # (its bodies are hung beside it below, as the pass did before it took it)
+		if g == null or (g.get_class() != "MeshInstance3D" and g.get_class() != "MultiMeshInstance3D") or not g.is_inside_tree() \
+				or unfit != "" or PostCache.geom_sig(g) != int(e[1]) or (g.global_transform.origin - (e[2] as Vector3)).length_squared() > 0.0001:
+			if g != null and g.get_script() != null:
+				print("STATIC_DRAWS replay refused: a take is scripted now")
+				return null
+			var wk := ("unresolved in " + String(root.get_child(int((e[0] as PackedInt32Array)[0])).name) if (e[0] as PackedInt32Array).size() > 0 and int((e[0] as PackedInt32Array)[0]) < root.get_child_count() else "unresolved") if g == null else ("class" if (g.get_class() != "MeshInstance3D" and g.get_class() != "MultiMeshInstance3D") else \
+				("not in tree" if not g.is_inside_tree() else (("unfit " + _unfit(g)) if _unfit(g) != "" else ("sig" if PostCache.geom_sig(g) != int(e[1]) else "moved"))))
+			why_bad[wk] = int(why_bad.get(wk, 0)) + 1
+			nodes.append(null)
+			bad += 1
+			continue
+		nodes.append(g)
+	if bad > int(tk.size() * PostCache.MAX_BAD):
+		print("STATIC_DRAWS replay refused: %d of %d takes do not fit" % [bad, tk.size()])
+		return null
+	var dets: Array = []
+	for ip: PackedInt32Array in plan["det"]:
+		var m := PostCache.resolve(root, ip)
+		if m == null or not _bodies_only(m):
+			print("STATIC_DRAWS replay refused: a mesh with bodies does not fit")
+			return null
+		dets.append(m)
+	var spents: Array = []
+	for ip: PackedInt32Array in plan["sp"]:
+		var g := PostCache.resolve(root, ip) as GeometryInstance3D
+		if g != null and g.get_script() == null and g.get_child_count() == 0 and g.has_meta(&"chunked") and (g.get_class() == "MeshInstance3D" or g.get_class() == "MultiMeshInstance3D"):
+			spents.append(g)
+	var conts: Array = []
+	for ip: PackedInt32Array in plan["fr"]:
+		var n := PostCache.resolve(root, ip)
+		if n != null and _plain(n, {}):
+			conts.append(n)
+	rt[1] = Time.get_ticks_usec() - int(rt[0])
+	rt[0] = Time.get_ticks_usec()
+	for m: Node in dets:
+		_detach(m)
+	var cands := {}
+	for g: Variant in nodes:
+		if g != null:
+			cands[(g as Node).get_instance_id()] = g
+	await tree.process_frame
+	var pre: Dictionary = await _prefetch_params(tree, cands)
+	if not is_instance_valid(root):
+		return Vector3i.ZERO
+	rt[2] = Time.get_ticks_usec() - int(rt[0])
+	rt[0] = Time.get_ticks_usec()
+	var slice := Time.get_ticks_usec()
+	var holders := {}
+	var done := 0
+	var why_skip := {}
+	for g: Variant in spents:
+		if is_instance_valid(g) and (g as Node).is_inside_tree() and _anchor(g as Node, root_id, NO_HELD) != null:
+			var sp_par := (g as Node).get_parent()
+			sp_par.remove_child(g as Node)
+			(g as Node).free()
+	for k in nodes.size():
+		if nodes[k] == null:
+			continue
+		if Time.get_ticks_usec() - slice > _replay_slice(tree):
+			await tree.process_frame
+			slice = Time.get_ticks_usec()
+			if not is_instance_valid(root):
+				return Vector3i.ZERO
+		var g := nodes[k] as GeometryInstance3D
+		if not is_instance_valid(g) or not g.is_inside_tree() or g.is_queued_for_deletion() or not g.is_visible_in_tree():
+			why_skip["gone or hidden"] = int(why_skip.get("gone or hidden", 0)) + 1
+			continue
+		var anchor := _anchor(g, root_id, NO_HELD)
+		if anchor == null:
+			why_skip["no anchor"] = int(why_skip.get("no anchor", 0)) + 1
+			continue
+		FadeGuard._fix(g)
+		var id := g.get_instance_id()
+		var params: Variant = pre[id] if pre.has(id) else _params(g)
+		if params == null:
+			why_skip["params"] = int(why_skip.get("params", 0)) + 1
+			continue
+		var h: StaticDraws = holders.get(anchor.get_instance_id())
+		if h == null:
+			h = StaticDraws.new()
+			anchor.add_child(h)
+			holders[anchor.get_instance_id()] = h
+		var t_tk := Time.get_ticks_usec()
+		h.take(g, params as Dictionary)
+		rt[4] = int(rt[4]) + Time.get_ticks_usec() - t_tk
+		t_tk = Time.get_ticks_usec()
+		g.get_parent().remove_child(g)
+		g.free()
+		rt[5] = int(rt[5]) + Time.get_ticks_usec() - t_tk
+		done += 1
+	rt[3] = Time.get_ticks_usec() - int(rt[0])
+	print("STATIC_DRAWS replay: resolve+check %.0f ms, detach+prefetch %.0f ms, takes loop %.0f ms of which take() %.0f ms, free %.0f ms; unfit by: %s; skipped: %s" % [
+		int(rt[1]) / 1000.0, int(rt[2]) / 1000.0, int(rt[3]) / 1000.0, int(rt[4]) / 1000.0, int(rt[5]) / 1000.0, why_bad, why_skip])
+	var freed := 0
+	for n: Variant in conts:
+		if is_instance_valid(n) and (n as Node).get_child_count() == 0 and (n as Node).get_parent() != null and not holders.has((n as Node).get_instance_id()):
+			var up := (n as Node).get_parent()
+			up.remove_child(n as Node)
+			(n as Node).free()
+			freed += 1
+	var fg := root.get_node_or_null("FadeGuard") as FadeGuard
+	if fg != null:
+		fg.purge()
 	return Vector3i(done, holders.size(), freed)
 
 

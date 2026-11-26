@@ -343,17 +343,42 @@ static func note_crowns(canopy: Dictionary, key: Vector3i, list: Array, h: float
 
 ## A canopy shell for every collected chunk (key x, z in chunk units); returns how many were made. The shells' arrays are
 ## made all at once on the worker pool (pure arithmetic over the crowns); the nodes are added here, in the canopy's order.
+## `shell_fp` (set by RealmFlora.build from the placement's fingerprint: the crowns and the ground heights are that entry's) names a
+## second entry in the GenCache that keeps the finished arrays: a warm boot reads them instead of making them (1.0 s of the build).
+## Empty (a test calling the emit): made every time. `--no-shell-cache`: off.
+static var shell_fp := ""
+static var shell_read := true            ## false when the placement was just scattered (its entry is new: never read what an older ground made)
+const SELF := "res://core/world/far_detail.gd"
+const SHELL_KEY := "flora|shells|v1"
+const GenCache := preload("res://core/world/realm/gen_cache.gd")
+
+
 static func shells(host: Node3D, canopy: Dictionary, chunk: float, ground: Callable) -> int:
 	var keys := canopy.keys()
 	var out: Array = []
 	out.resize(keys.size())
-	var one := func(i: int) -> void:
-		var key: Vector3i = keys[i]
-		var cx := (key.x + 0.5) * chunk
-		var cz := (key.y + 0.5) * chunk
-		out[i] = shell_arrays(Vector3(cx, ground.call(cx, cz), cz), chunk * 0.5 + 2.0, canopy[key], ground)
-	var task := WorkerThreadPool.add_group_task(one, keys.size(), -1, true, "canopy shells")
-	WorkerThreadPool.wait_for_group_task_completion(task)
+	var fp := _store_fp(chunk, keys.size(), canopy)
+	var stored := _load_store(fp) if shell_read else {}
+	var todo: Array = []
+	for i in keys.size():
+		if stored.has(keys[i]):
+			out[i] = stored[keys[i]]
+		else:
+			todo.append(i)
+	if not todo.is_empty():
+		var one := func(t: int) -> void:
+			var i: int = todo[t]
+			var key: Vector3i = keys[i]
+			var cx := (key.x + 0.5) * chunk
+			var cz := (key.y + 0.5) * chunk
+			out[i] = shell_arrays(Vector3(cx, ground.call(cx, cz), cz), chunk * 0.5 + 2.0, canopy[key], ground)
+		var task := WorkerThreadPool.add_group_task(one, todo.size(), -1, true, "canopy shells")
+		WorkerThreadPool.wait_for_group_task_completion(task)
+		if fp != "":
+			var all := {}
+			for i in keys.size():
+				all[keys[i]] = out[i]
+			_save_store(fp, all)
 	var made := 0
 	for i in keys.size():
 		var key: Vector3i = keys[i]
@@ -362,6 +387,40 @@ static func shells(host: Node3D, canopy: Dictionary, chunk: float, ground: Calla
 		if shell_node(host, Vector3(cx, ground.call(cx, cz), cz), out[i], "Canopy_%d_%d" % [key.x, key.y]) != null:
 			made += 1
 	return made
+
+
+## The store's fingerprint: the placement's, this script's source and the shell's own constants ("" when nothing names a placement).
+static func _store_fp(chunk: float, n: int, canopy: Dictionary) -> String:
+	if shell_fp == "" or "--no-shell-cache" in OS.get_cmdline_user_args():
+		return ""
+	var ctx := HashingContext.new()
+	ctx.start(HashingContext.HASH_SHA256)
+	ctx.update(var_to_bytes([shell_fp, GenCache.salt(SELF), chunk, SHELL_CELL, n, canopy.hash()]))
+	return ctx.finish().hex_encode()
+
+
+## The stored arrays (key -> arrays) for `fp`, or {}.
+static func _load_store(fp: String) -> Dictionary:
+	if fp == "":
+		return {}
+	for packed: Variant in GenCache.load_vars(SHELL_KEY, SELF):
+		if not (packed is Dictionary) or String((packed as Dictionary).get("fp", "")) != fp:
+			continue
+		var pd := packed as Dictionary
+		if not (pd.get("z") is PackedByteArray and pd.has("n")):
+			continue
+		var bytes := (pd["z"] as PackedByteArray).decompress(int(pd["n"]), FileAccess.COMPRESSION_ZSTD)
+		if bytes.is_empty():
+			continue
+		var v: Variant = bytes_to_var(bytes)
+		if v is Dictionary:
+			return v
+	return {}
+
+
+static func _save_store(fp: String, all: Dictionary) -> void:
+	var bytes := var_to_bytes(all)
+	GenCache.save_var(SHELL_KEY, SELF, {"fp": fp, "n": bytes.size(), "z": bytes.compress(FileAccess.COMPRESSION_ZSTD)})
 
 
 ## Release the shared materials (RealmFlora / Realm.release_caches: no engine resource outlives the tree).
