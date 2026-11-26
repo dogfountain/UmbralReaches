@@ -110,6 +110,8 @@ var _soft: OmniLight3D            ## on the warm camera every other frame of the
 var _fx_frames := -1
 var _combat_shown := false
 var _sounds_done := false
+var _last_stage := ""
+var _post_ready_seen := false
 var _foley_done := false           ## every footfall, hoof, cloth and horse take is built (a few a frame in settle)
 var _steady := 0
 var _paces: Array[float] = []      ## the last frame times in "steady"
@@ -222,6 +224,9 @@ func _process(delta: float) -> void:
 	match _phase:
 		"build":
 			_stage.text = Realm.stage if Realm.stage != "" else "Gathering the night"
+			if Realm.stage != _last_stage:
+				_last_stage = Realm.stage
+				print("LOADING_HEAP %d MB peak %d MB at %.1f s before: %s" % [OS.get_static_memory_usage() >> 20, OS.get_static_memory_peak_usage() >> 20, Time.get_ticks_msec() * 0.001, Realm.stage])
 			_hint.text = ""
 			_target = Realm.progress * BUILD_SHARE
 			if zone.has_meta("realm_done"):
@@ -230,17 +235,26 @@ func _process(delta: float) -> void:
 			if _phase_t == 0.0 or not _sounds_done:
 				_sounds_done = true
 				# the staff's sounds and the combat sounds are synthesised (or read from cache) here
+				var ts := Time.get_ticks_msec()
 				(load("res://core/vfx/staff_sfx.gd") as GDScript).call("prewarm")
 				(load("res://core/vfx/synth.gd") as GDScript).call("prewarm")
+				print("LOADING_PHASE settle_sounds %d" % (Time.get_ticks_msec() - ts))
 			_stage.text = "Settling the night"
 			_target = BUILD_SHARE + 0.04
 			if _grounds.is_empty():
 				Phys.at_tick(_ground_views)        # the tour's views stood on the ground by ray, on a physics tick (its own thread)
 			if not _cine_warm:
 				_cine_warm = true
+				var tc := Time.get_ticks_msec()
 				CineWarm.run(self)       # scripts, depth-of-field passes, the stage's furniture: no cutscene is first-time
+				print("LOADING_PHASE settle_cine %d" % (Time.get_ticks_msec() - tc))
 			if not _foley_done:
 				_foley_done = Foley.prewarm(FOLEY_PER_FRAME)       # spread over frames: the screen keeps animating
+				if _foley_done:
+					print("LOADING_PHASE at:settle_foley_done %d (phase %d)" % [Time.get_ticks_msec(), Time.get_ticks_msec() - _phase_start_ms])
+			if zone.has_meta("post_ready") and not _post_ready_seen:
+				_post_ready_seen = true
+				print("LOADING_PHASE at:settle_post_ready %d (phase %d)" % [Time.get_ticks_msec(), Time.get_ticks_msec() - _phase_start_ms])
 			# (the render pass and the merge go on beside the tour: "post_done" is waited for in "steady")
 			if (zone.has_meta("post_ready") and _foley_done) or _phase_t > 8.0:
 				_next("warm")
@@ -284,7 +298,7 @@ func _process(delta: float) -> void:
 
 func _next(p: String) -> void:
 	print("LOADING %s -> %s at %.2f s (wall %.2f s)" % [_phase, p, _t, Time.get_ticks_msec() * 0.001])
-	print("LOADING_PHASE %s %d" % [_phase, Time.get_ticks_msec() - _phase_start_ms])
+	print("LOADING_PHASE %s %d (heap %d MB, peak %d MB)" % [_phase, Time.get_ticks_msec() - _phase_start_ms, OS.get_static_memory_usage() >> 20, OS.get_static_memory_peak_usage() >> 20])
 	_phase_start_ms = Time.get_ticks_msec()
 	_phase = p
 	_phase_t = 0.0

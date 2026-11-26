@@ -98,16 +98,24 @@ static func build(root: Node) -> void:
 	var seals := root.get_tree().get_nodes_in_group(&"ward_seal")
 	for sn in seals:
 		(sn as WardSeal).nav_pass(true)
-	NavigationServer3D.parse_source_geometry_data(nm, source, root)
+	# The warm path never parses: parsing 34,000 colliders into source geometry and hashing it is what keyed the cache, and it
+	# held ~2 GB of the load's peak (heap 2.9 -> 4.8 GB, measured headless 26 Nov). The key is the colliders' own description
+	# (_collider_key); a miss, or a shape it cannot describe, parses as before and the bake stores under the same key.
+	var tail := "|%s|tiles|%s" % [[CELL, CELL_H, AGENT_RADIUS, AGENT_HEIGHT, MAX_CLIMB, MAX_SLOPE, 24.0, 0.4], tiles()]
+	var qk := _collider_key(root)
+	var key := "navq|" + qk + tail
+	var hit: Variant = GenCache.load_var(key, SELF) if qk != "" else null
+	if hit == null:
+		NavigationServer3D.parse_source_geometry_data(nm, source, root)
 	for sn in seals:
 		(sn as WardSeal).nav_pass(false)
 	info.parse_ms = Time.get_ticks_msec() - t0
-	if not source.has_data():
+	if hit == null and not source.has_data():
 		push_warning("RealmNav: no collision geometry parsed")
 		return
-	var key := "nav|%d|%d|%s" % [hash(source.get_vertices()), hash(source.get_indices()), [CELL, CELL_H, AGENT_RADIUS, AGENT_HEIGHT, MAX_CLIMB, MAX_SLOPE, 24.0, 0.4]]
-	key += "|tiles|%s" % [tiles()]
-	var hit: Variant = GenCache.load_var(key, SELF)
+	if qk == "":
+		key = "nav|%d|%d|%s" % [hash(source.get_vertices()), hash(source.get_indices()), [CELL, CELL_H, AGENT_RADIUS, AGENT_HEIGHT, MAX_CLIMB, MAX_SLOPE, 24.0, 0.4]] + "|tiles|%s" % [tiles()]
+		hit = GenCache.load_var(key, SELF)
 	if hit is Array and (hit as Array).size() == nms.size():
 		var all := true
 		for i in nms.size():
@@ -291,3 +299,51 @@ static func _stitch(root: Node) -> void:
 			_links.append(l)
 	info.links = _links.size()
 
+
+
+## A description of every static collider the nav parse would read, as a SHA-256: for each CollisionObject3D on the world layer
+## and each of its enabled shapes, the class, the shape's own numbers (a mesh shape's faces or points by their bytes) and where it
+## stands. "" when something is not described here (the caller then parses and keys on the parsed geometry).
+static func _collider_key(root: Node) -> String:
+	var ctx := HashingContext.new()
+	ctx.start(HashingContext.HASH_SHA256)
+	var nums := PackedFloat32Array()
+	for n: Node in root.find_children("*", "CollisionObject3D", true, false):
+		var co := n as CollisionObject3D
+		if co.collision_layer & Layers.WORLD == 0:
+			continue
+		for c: Node in co.get_children():
+			var cp := c as CollisionPolygon3D
+			if cp != null:
+				return ""                                  # (extruded polygons: left to the parse)
+			var cs := c as CollisionShape3D
+			if cs == null or cs.disabled or cs.shape == null:
+				continue
+			var sh := cs.shape
+			var t := cs.global_transform
+			nums.append_array([float(co.collision_layer), t.basis.x.x, t.basis.x.y, t.basis.x.z, t.basis.y.x, t.basis.y.y, t.basis.y.z,
+				t.basis.z.x, t.basis.z.y, t.basis.z.z, t.origin.x, t.origin.y, t.origin.z])
+			if sh is BoxShape3D:
+				var b := sh as BoxShape3D
+				nums.append_array([1.0, b.size.x, b.size.y, b.size.z])
+			elif sh is CylinderShape3D:
+				var cy := sh as CylinderShape3D
+				nums.append_array([2.0, cy.radius, cy.height])
+			elif sh is CapsuleShape3D:
+				var ca := sh as CapsuleShape3D
+				nums.append_array([3.0, ca.radius, ca.height])
+			elif sh is SphereShape3D:
+				nums.append_array([4.0, (sh as SphereShape3D).radius])
+			elif sh is ConvexPolygonShape3D:
+				nums.append(5.0)
+				ctx.update((sh as ConvexPolygonShape3D).points.to_byte_array())
+			elif sh is ConcavePolygonShape3D:
+				nums.append(6.0)
+				ctx.update((sh as ConcavePolygonShape3D).get_faces().to_byte_array())
+			else:
+				return ""
+			if nums.size() > 65536:
+				ctx.update(nums.to_byte_array())
+				nums.clear()
+	ctx.update(nums.to_byte_array())
+	return ctx.finish().hex_encode()
