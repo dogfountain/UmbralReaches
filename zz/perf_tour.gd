@@ -1443,6 +1443,17 @@ func _features() -> Array:
 			for k in other.size():
 				if is_instance_valid(other[k]):
 					other[k].cast_shadow = keep_cs[k] if on else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF])
+		# the terrain and the player apart, and every caster at once: with none the moon's map is drawn empty but still sampled,
+		# so "moon shadow" minus "shadow: every caster" is the per-pixel sampling, the rest the drawing of the casters
+		for grp: Array in [["terrain", func(g: Object) -> bool: return String(g.name).begins_with("Terrain")],
+				["player", func(g: Object) -> bool: return g is Node and main.get_node("Player").is_ancestor_of(g as Node)],
+				["every caster", func(_g: Object) -> bool: return true]]:
+			var gs: Array = casters.filter(grp[1])
+			var keep: Array = gs.map(func(g: Object) -> int: return int(g.cast_shadow))
+			out.append(["shadow: %s (%d)" % [grp[0], gs.size()], func(on: bool) -> void:
+				for k in gs.size():
+					if is_instance_valid(gs[k]):
+						gs[k].cast_shadow = keep[k] if on else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF])
 	var shown := func(n: Node) -> bool: return (n as Node3D).is_visible_in_tree()
 	var omnis := (main.find_children("*", "OmniLight3D", true, false) + main.find_children("*", "SpotLight3D", true, false)).filter(shown)
 	out.append(["point/spot lights (%d)" % omnis.size(), func(on: bool) -> void:
