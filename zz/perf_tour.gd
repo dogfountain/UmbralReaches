@@ -1414,6 +1414,16 @@ func _features() -> Array:
 				out.append(["%s (%d)" % [grp[0], ls.size()], func(on: bool) -> void:
 					for l in ls:
 						(l as Light3D).visible = on])
+	# the player's lights one by one, and the lantern's shadow and its soft (PCSS) size apart from its light
+	var pl_node := main.get_node_or_null("Player")
+	if pl_node:
+		for l: Light3D in pl_node.find_children("*", "Light3D", true, false).filter(shown):
+			var lt := l
+			out.append(["player light %s (shadow %s)" % [lt.name, lt.shadow_enabled], func(on: bool) -> void: lt.visible = on])
+			if lt.shadow_enabled:
+				out.append(["player light %s shadow" % lt.name, func(on: bool) -> void: lt.shadow_enabled = on])
+				var ls0 := lt.light_size
+				out.append(["player light %s soft size %.2f (vs 0)" % [lt.name, ls0], func(on: bool) -> void: lt.light_size = ls0 if on else 0.0])
 	var grade := main.get_node_or_null("Grade") as CanvasLayer
 	if grade:
 		out.append(["grade", func(on: bool) -> void: grade.visible = on])
