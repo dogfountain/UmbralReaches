@@ -15,9 +15,10 @@ const float ROBE_WRAP = 0.025;
 instance uniform float push_pad = -1.0;     // the garment's thickness over the body (m); below 0: not pushed (the body's own garments)
 
 // `pw` scales the push (1: all of it; the coat's rows next to the belt take less: robe_sim.gdshaderinc robe_push_weight).
-// `deep_out` 1 (the coat, robe_deep_out): a vertex deep inside a leg leaves it along the cloth's own outward normal instead of
-// staying with the bones (round 11: a sprint's thigh raised into the coat's hips stood out through it as a block; the coat's
-// normal faces away from the legs, so it goes over the limb, never to its far side), and keeps ROBE_WRAP more off it.
+// `deep_out` 1 (the coat, robe_deep_out): a vertex inside a leg leaves it along the cloth's own outward normal (round 11 did this
+// deep inside only: a sprint's thigh raised into the coat's hips stood out through it as a block; round 12 everywhere: the radial
+// push parted the fronts round a leg; the coat's normal faces away from the legs, so it goes over the limb, never to its far
+// side), and keeps ROBE_WRAP more off it.
 // `layer` (the coat, robe_layer): the vertex's depth off the simulated surface, kept off a leg too (the outer front stays outside the
 // inner one where both are pushed).
 // `out_n`: which way is out of a leg for this vertex (the coat: its surface's outward normal, robe_embed; else its own normal).
@@ -43,22 +44,16 @@ void cloth_push(inout vec3 v, inout vec3 n, inout vec3 tg, inout vec3 bn, float 
 			if (l >= r + k) {
 				continue;
 			}
-			// deep inside (nearer the axis than DEEP of the radius) the push fades out smoothly: pushing a vertex there to the
-			// far side tore the cloth across the limb, and a hard cut at that depth tore it between neighbours either side of it
-			// (a vertex just outside it moved centimetres, one just inside not at all); ClothBody.DEEP / DEEP_FADE
-			float fade = smoothstep(0.15 * cap_a[i].w, 0.45 * cap_a[i].w, l);
-			if (fade <= 0.0 && leg <= 0.0) {
-				continue;
-			}
-			touched = true;
-			vec3 dir = l > 1e-5 ? d / l : n;
 			float h = max(k - abs(l - r), 0.0) / k;
-			float nl = max(l, r) + h * h * k * 0.25;
-			nl = mix(l, nl, fade);
-			vec3 q = c + dir * nl;
-			if (leg > 0.0 && fade < 1.0) {
-				// out along the cloth's normal: marched to where the ray p + n t leaves the capsule (its side or its round end:
-				// a raised thigh points along the coat's normal)
+			vec3 q;
+			vec3 dir;
+			if (leg > 0.0) {
+				// the simulated coat leaves a leg along its own surface's outward normal, always (round 12): marched to where the
+				// ray p + n t leaves the capsule (its side or its round end), then the smooth contact. Pushed radially, each vertex
+				// went to its own side of the limb: over a knee or a shin under the coat's front the two wrapped fronts, their
+				// trims and lining parted round it (the split at the centre line, the leg through it) and the triangles between
+				// neighbours pushed different ways tore into shards. Along the surface's normal neighbours move together: the
+				// cloth tents over the leg, always outward (the legs are inside the robe)
 				float tn = 0.0;
 				for (int j = 0; j < 6; j++) {
 					vec3 qq = p + out_n * tn;
@@ -69,9 +64,23 @@ void cloth_push(inout vec3 v, inout vec3 n, inout vec3 tg, inout vec3 bn, float 
 					}
 					tn += r - dq + 0.002;
 				}
-				q = mix(p + out_n * tn, q, fade);
+				tn = min(tn, r + k);                    // (a normal grazing the limb's side: no further than across it)
+				q = p + out_n * (tn + (l < r ? k * 0.25 : h * h * k * 0.25));
+				dir = out_n;
+			} else {
+				// deep inside (nearer the axis than DEEP of the radius) the push fades out smoothly: pushing a vertex there to the
+				// far side tore the cloth across the limb, and a hard cut at that depth tore it between neighbours either side of
+				// it (a vertex just outside it moved centimetres, one just inside not at all); ClothBody.DEEP / DEEP_FADE
+				float fade = smoothstep(0.15 * cap_a[i].w, 0.45 * cap_a[i].w, l);
+				if (fade <= 0.0) {
+					continue;
+				}
+				dir = l > 1e-5 ? d / l : n;
+				float nr = max(l, r) + h * h * k * 0.25;
+				q = c + dir * mix(l, nr, fade);
 			}
-			nl = length(q - c);
+			touched = true;
+			float nl = length(q - c);
 			p = q;
 			float w = clamp((nl - l) / k, 0.0, 1.0);
 			nacc += dir * w;

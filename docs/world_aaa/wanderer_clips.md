@@ -977,3 +977,48 @@ without has_method), and robe_sim.gd is 810 lines with the solver in the shader.
 - Fixed: the push reaches the belt, lifts a vertex deep in a leg out along the coat's normal, keeps the coat's layers apart, and a raised thigh's capsule reaches its hip. In the cloth: the thighs 3 cm larger, the back hem driven harder.
 - Owed: the raised knee's wrap still breaks through beside the skirt's front in early sprint frames (2 of 6 front frames). The fixes that covered it (every forward column over the knee, larger shins) took the back's cloth forward.
 - Owed: small green facing pieces beside the front trims (they show in the unsimulated mesh at rest too), dark specks in a walk, and skirt stretch past 3% up from ~20% to ~24-26%. No final full measure or sheet set was taken.
+
+## Round 12 (26 Nov): the front of the robe over a raised knee
+
+Luke: the knee and thigh came through the front of the robe in a run, a sprint, a step up and a jump, and the centre line split.
+Two causes, both found in captures (zz/wanderer_clips_review.tscn, front and front three-quarter lenses, every 3rd frame of a
+sprint, a run, a standing and a running jump, a mantle and a new stair flight: `--segs=stairs` builds a 14-step flight aside of
+the run; `--segs=mantle` plays the mantle move):
+
+- **The thighs lost their fit (regression of the 4x reduction, b40d310d).** ClothBody fits each leg capsule to the trousers only
+  when the bone carries 150 vertices; G_ThighL/R went from 395 to 108 vertices (71-74 on the thigh's bone), so since the
+  reduction both thighs fell back to the bone's line: the knee end 4-5 cm outside the trousers, the inner knee uncovered (the
+  cloth simulation's colliders and every garment's push use the same capsules). A leg capsule short of vertices is now fitted on
+  area samples of its triangles (3 cm, each weighted by its area): thigh r 0.076 m on the trousers' own line (pre-reduction fit
+  0.078; the bone fallback 0.0795 on the bone). Shins, feet, hands and head keep their vertex fit unchanged (`WCR CAP` lines print
+  the leg capsules).
+- **The coat's push parted the fronts round a leg.** The skirt's simulation lets a leg press into it where the narrow cut has no
+  more cloth (the length has the last word), and the GPU push then put each coat vertex on the leg's surface along the capsule's
+  radius: over a knee or shin under the front the two wrapped fronts, their trims and lining went to opposite sides of the
+  limb (the split at the centre line, the leg shown through it) and the triangles between vertices pushed different ways tore
+  into shards. The coat now always leaves a leg along its simulated surface's outward normal (cloth_push.gdshaderinc, and the
+  CPU twin ClothBody.push): neighbours move together, the cloth tents over the knee, never to the limb's far side. The other
+  garments and the coat against the arms, hips and torso keep the radial push.
+
+Numbers (the review's `--robe=2 --robe-vis=2`, windowed, 60 Hz; before = master 762fc2a3, after = this round; "front peek" = leg
+samples seen through the coat from the front lens):
+```
+segment     front peek % (b > a)   back seen samples (b > a)   edges >3% (b > a)
+walk_run      1.28 > 1.11            6395 >   348                 25.5 > 27.3
+run_sprint    5.16 > 1.03            5909 >  2461                 25.8 > 28.4
+jump_stand    2.30 > 0.58            2196 >    83                 23.9 > 25.2
+run_up        2.80 > 3.17            4029 >  6583                 26.0 > 28.3
+jump_run      1.79 > 0.10             912 >   112                 23.8 > 25.2
+mantle        4.37 > 2.37            2924 >  1028                 22.8 > 24.3
+stairs        7.99 > 2.86            8000 >  1334                 25.2 > 28.3
+walk          3.96 > 0.67            1439 >   508                 23.9 > 25.2
+whole run     3.53 > 1.21           31804 > 12457                 22.6 > 23.6
+```
+Tried and dropped: the simulation's colliders after the length (the body's last word: grid edges stretched 400-600%, the back
+leg seen five times as often; tested together with a change to the front columns' way round a raised thigh, which was dropped
+with it, unmeasured on its own). Note: robe_sim.glsl is an imported RDShaderFile: a run without `--import` keeps the old SPIR-V.
+
+Owed (not this round): the reduced coat (2,989 vertices, side and back triangles 12-19 cm median, up to 47-63 cm) draws the
+skirt faceted; the pre-reduction coat (8,967) tented smoothly over the knee in the same code (spliced in for a test, not
+shipped: the triangle budget is Luke's call). The dark specks and the green facing bits beside the front trims are in the coat as
+cut (they show with the cloth frozen and with no push at all).
