@@ -59,7 +59,9 @@ const LOD_BAND := 8.0                  ## metres a Blender tree's LOD hands over
 # (26 Nov, the 144 fps order: High drew 100 % at x1.12 and was the pixel-bound level; 90 % at x1.0 trims the far fringe, the near ring is untouched
 # because the per-plant distance thinning (grass material thin_from / thin_keep) does the real work)
 const DETAIL_DENSITY := [0.6, 1.0, 1.0]
-const DETAIL_RANGE := [0.8, 1.0, 1.12]
+# (26 Nov, Luke: "flora distance can drop ... slightly": every level x0.8. At native 1440 Cinematic the undergrowth's
+# range was worth 0.60 ms at x0.65 (perf_tour --attrib, Fallowmere); the per-plant fade at the edge stays, so no line shows)
+const DETAIL_RANGE := [0.64, 0.8, 0.9]
 const FIGHT_DENSITY := 0.6             ## boss fights: share of the undergrowth drawn
 const FIGHT_RANGE := 0.5               ## boss fights: undergrowth draw range scale
 
