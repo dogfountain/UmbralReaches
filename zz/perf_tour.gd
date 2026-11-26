@@ -30,6 +30,9 @@ extends Node
 ##   --nodes                         once, at the start of play: the night's nodes by class and part, what processes
 ##                                   (zz/node_census.gd)
 ##   --shots=/abs/dir                points: the frame at each window's end saved as <view>.png (A/B two builds' looks)
+##   --ab-shader=res://a.gdshader=/abs/b.gdshader   (with --attrib) the project's shader against b's code in paired windows
+##   --wx=KIND                       (with --attrib) force that weather over the camera for the whole run
+##   --draw=N                        Viewport.debug_draw mode (1 unshaded, 3 overdraw), with --shots for the picture
 ##   --casters                       per view, the shadow casters within 40 m by size, and the heaviest
 ##   --pan=40                        points (and attrib) swing the view +-10 deg at up to 40 deg/s, like a
 ##                                   player looking about: motion blur and streaming work as in play
@@ -512,6 +515,9 @@ func _process(d: float) -> void:
 		else:
 			get_window().size = Vector2i(1600, 1000)       # (was unconditional: --luke ran at 1600x1000)
 		_tune_moon()
+		for a in OS.get_cmdline_user_args():
+			if a.begins_with("--draw="):
+				get_viewport().debug_draw = int(a.trim_prefix("--draw=")) as Viewport.DebugDraw       # 1 unshaded, 3 overdraw ...
 		# exact setups: --screen=1 --fullscreen --vsync=1 --cap=120 (cap -1 = Settings' own pacing)
 		for a in OS.get_cmdline_user_args():
 			if a.begins_with("--screen="):
@@ -1297,6 +1303,10 @@ func _attrib_next_point() -> void:
 	a_on = 0.0
 	a_off = 0.0
 	settle = SETTLE
+	for a in OS.get_cmdline_user_args():             # --wx=tornado: that weather forced over the camera for the whole attrib run
+		if a.begins_with("--wx="):
+			_wx_force(a.trim_prefix("--wx="))
+			settle = SETTLE + 4.0
 	acc = {}
 	ft = PackedFloat32Array()
 	print("ATTRIB at %s" % points[i][0])
@@ -1306,6 +1316,19 @@ func _features() -> Array:
 	var env: Environment = (main.get_node("WorldEnvironment") as WorldEnvironment).environment
 	var moon := main.get_node_or_null("Moon") as DirectionalLight3D
 	var out: Array = []
+	# --ab-shader=res://a.gdshader=/abs/variant.gdshader: a paired feature "ab shader <a>": on = the shader as the project has it, off = the
+	# variant's code (swapped in memory, 3 s to recompile before each window). The printed cost is what the project's version costs over the variant's.
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--ab-shader="):
+			var parts := a.trim_prefix("--ab-shader=").split("=")
+			var sh := load(parts[0]) as Shader
+			var orig := sh.code if sh != null else ""
+			var alt := FileAccess.get_file_as_string(parts[1])
+			if sh != null and alt != "":
+				_held.append(sh)
+				out.append(["ab shader " + String(parts[0]).get_file(), func(on: bool) -> void:
+					sh.code = orig if on else alt
+					settle = 3.0])
 	# --try=sdfgi,ssil,ssao: switch these on first (cheapest settings the docs give) so the pairs below price them (24 Nov AAA night pass)
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--try="):
