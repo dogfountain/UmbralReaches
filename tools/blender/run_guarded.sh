@@ -60,7 +60,7 @@ case "${GUARD_IS_CAPTURE:-0}:$1" in
 				[ -d $w ] || continue
 				owner=$(cat $w/pid 2>/dev/null)
 				[ -n "$owner" ] && kill -0 $owner 2>/dev/null || continue
-				[ $(( $(date +%s) - $(stat -f %m $w) )) -lt $GUARD_LOAD_S ] && loading=1
+				loading=1      # (the whole capture, not only its load: a bake beside a tour got the tour killed, 26 Nov)
 			done
 			[ $loading -eq 0 ] && break
 			sleep 5

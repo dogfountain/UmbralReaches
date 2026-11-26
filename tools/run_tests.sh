@@ -98,6 +98,20 @@ run_one() {
 	# --render-thread safe: the game draws on its own render thread (project.godot), but headless that thread drives the dummy
 	# renderer, which crashed in the engine under the suite's load (1 run in 16, 22 Nov: a notification sent to /root from
 	# off the main thread mid-build; five windowed loads on Metal never did). The tests check the game, not that path.
+	# A windowed capture holds the Mac's memory: a world test (~5 GB) beside it got the capture killed by the memory guard, run
+	# after run (26 Nov). Wait for a live capture window first; the quick tier builds no world and goes on.
+	if [ -z "$QUICK" ]; then
+		local w owner
+		while true; do
+			local held=0
+			for w in /tmp/umbral_capture_lock /tmp/umbral_capture_lock_b; do
+				owner=$(cat $w/pid 2>/dev/null)
+				[ -n "$owner" ] && kill -0 "$owner" 2>/dev/null && held=1
+			done
+			[ $held -eq 0 ] && break
+			sleep 3
+		done
+	fi
 	env HOME="$home" ${save_env[@]+"${save_env[@]}"} "$GODOT" --headless --render-thread safe --path "$ROOT" "res://$scene" > "$log" 2>&1 &
 	pid=$!
 	while kill -0 "$pid" 2>/dev/null; do

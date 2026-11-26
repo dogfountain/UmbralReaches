@@ -1457,6 +1457,13 @@ func _features() -> Array:
 				out.append(["%s (%d)" % [grp[0], ls.size()], func(on: bool) -> void:
 					for l in ls:
 						(l as Light3D).visible = on])
+	# the Umbral engine's far-split cache (godot-src patch, 26 Nov): the moon's last split drawn every frame (on) against every N frames
+	# (off): the cost printed is what redrawing it every frame costs. A stock engine has no such setting and the pair reads ~0.
+	const FAR_KEY := "rendering/lights_and_shadows/directional_shadow/far_split_update_interval"
+	if ProjectSettings.has_setting(FAR_KEY):
+		for nf: int in [2, 3]:
+			var n := nf
+			out.append(["moon far split every frame (vs every %d)" % n, func(on: bool) -> void: ProjectSettings.set_setting(FAR_KEY, 1 if on else n)])
 	# the player's lights one by one, and the lantern's shadow and its soft (PCSS) size apart from its light
 	var pl_node := main.get_node_or_null("Player")
 	if pl_node:

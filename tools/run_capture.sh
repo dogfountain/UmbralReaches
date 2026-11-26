@@ -54,6 +54,8 @@ while true; do
 			done
 			awk -v u=$(used_gb) -v p=$CAPTURE_PEAK_GB -v m=$CAPTURE_RAM_GB 'BEGIN {exit !(u + p > m)}' && ok=0
 		fi
+		# a headless world test (tools/run_tests.sh, ~5 GB) running now: wait for it (26 Nov: side by side the guard killed the capture)
+		pgrep -f -- "--headless --render-thread safe --path" > /dev/null && ok=0
 		if [ $ok -eq 1 ]; then
 			for w in $WINDOWS; do
 				if mkdir $w 2>/dev/null; then LOCK=$w; break; fi
@@ -72,4 +74,8 @@ echo $$ > $LOCK/pid
 touch $LOCK      # the window's age (load priority, staggered loads) counts from now
 rm -f $ticket
 trap 'rm -rf $LOCK' EXIT
+# Each checkout's captures keep their own world cache (26 Nov: a worktree with other flora and master shared user://realm_cache,
+# so each run made the other's cold: ~80 s builds that peaked higher and were killed). An explicit UMBRAL_CACHE_DIR still wins.
+export UMBRAL_CACHE_DIR="${UMBRAL_CACHE_DIR-$(pwd -P)/.godot/realm_cache_capture}"
+mkdir -p "$UMBRAL_CACHE_DIR"
 GUARD_IS_CAPTURE=1 GUARD_RSS_GB=${GUARD_RSS_GB:-8} "$(dirname $0)/blender/run_guarded.sh" "$@"

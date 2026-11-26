@@ -38,8 +38,19 @@ follows generator edits (RockKit, TreeGen, flora, lore, ...), prune the stale en
 
 ```sh
 HOME=/private/tmp/claude-501/bake_home godot --headless --path /Users/luke/UmbralReaches res://zz/storage_cache.tscn -- --prune
+# the game's night: WINDOWED, with the loading screen, so the Realm streams (RealmStream) as it does in play. The placement
+# cache keys on `--stream` and the far wayside cells' generators run after the cover, so a headless bake alone leaves every
+# shipped launch cold (150+ s on the first start after an update): bake_cache drains the stream before it quits.
+tools/run_capture.sh godot --path /Users/luke/UmbralReaches res://zz/bake_cache.tscn -- --bake-cache --loading
+# the tests' night (everything built where it stands): optional, for a pack that is also run headless
 HOME=/private/tmp/claude-501/bake_home godot --headless --path /Users/luke/UmbralReaches res://zz/realm_walks.tscn -- --bake-cache --save-dir=/private/tmp/claude-501/bake_saves
 ```
+
+The export ships what the bake wrote: the `export_filter="all_resources"` presets take every `.res` under `art/realm_cache/`, and
+`include_filter` adds its `.bin` entries and `_salts.bin` (the folder is gitignored: it exists only on the machine that baked it, and
+the pack ships whatever it holds, stale or not; bake after the LAST code change, since the placement entries key on every script
+under `core/world`, `core/life`, `core/enemy` and the Ossuary). Check a baked pack's first launch: `LOADING` should print
+`PCACHE { ... "hit" ... }` for all four passes and `FLORA cached`, never `miss`.
 
 Any scene that builds the Realm (and streams the Ossuary) bakes what it builds; `storage_cache`
 (no flag) reports what is left stale or duplicated. The bake holds the land (heights and the meshes' splat:
