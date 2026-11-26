@@ -1475,6 +1475,15 @@ func _features() -> Array:
 		for nf: int in [2, 3]:
 			var n := nf
 			out.append(["moon far split every frame (vs every %d)" % n, func(on: bool) -> void: ProjectSettings.set_setting(FAR_KEY, 1 if on else n)])
+	# the weather's parts one by one (core/weather: WeatherShapes' funnel, debris, wisps; WeatherFx's particle pools, sky, lens, veil, air,
+	# fog body, local lights): with --wx=tornado (or any kind) "wx:" prices what the forced weather draws, part by part
+	for host_name: String in ["WeatherShapes", "WeatherFx"]:
+		for host: Node in main.find_children(host_name, "", true, false):
+			for c: Node in host.get_children():
+				if not ("visible" in c) or not bool(c.get("visible")):
+					continue
+				var part := c
+				out.append(["wx: %s/%s" % [host_name, part.name], func(on: bool) -> void: part.set("visible", on)])
 	# the player's lights one by one, and the lantern's shadow and its soft (PCSS) size apart from its light
 	var pl_node := main.get_node_or_null("Player")
 	if pl_node:
