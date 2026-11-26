@@ -118,8 +118,7 @@ static func ground(at: Vector3, fallback := -10000.0) -> float:
 	var h := host()
 	if h == null:
 		return fallback
-	var world := Phys.world_of(h)      # the host is a plain Node: ask its viewport's world
-	var space: PhysicsDirectSpaceState3D = world.direct_space_state if world != null else null
+	var space := Phys.space(h)         # (the host is a plain Node: its viewport's world; null outside the physics window, as the Jolt server refuses the state in a rendered frame: the fallback)
 	if space == null:
 		return fallback
 	var hit: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.6, at + Vector3.DOWN * 3.0, Layers.WORLD))

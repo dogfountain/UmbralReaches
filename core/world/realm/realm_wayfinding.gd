@@ -235,6 +235,18 @@ static func _glow_on(b: Node) -> bool:
 
 # --- the world's edges -------------------------------------------------------------------------
 
+## The rise of the ground under a face's foot (half-width `hw` along the edge, 3 m deep).
+static func _foot_span(space: PhysicsDirectSpaceState3D, c: Vector2, along: Vector2, inward: Vector2, hw: float) -> float:
+	var lo := INF
+	var hi := -INF
+	for u: float in [-hw, 0.0, hw]:
+		for v: float in [0.0, 3.0]:
+			var gs := RealmLayout.ground(space, c.x + along.x * u + inward.x * v, c.y + along.y * u + inward.y * v)
+			lo = minf(lo, gs)
+			hi = maxf(hi, gs)
+	return hi - lo
+
+
 static func edges(holder: Node3D, space: PhysicsDirectSpaceState3D) -> int:
 	var host := Node3D.new()
 	host.name = "EdgeRocks"
@@ -274,18 +286,16 @@ static func edges(holder: Node3D, space: PhysicsDirectSpaceState3D) -> int:
 				continue
 			# a face is a fixed slab 15 m wide: on a bank that climbs more than 4 m across its foot it hangs over the low side
 			# (grounded_test: five faces on the east edge's scarp at z -146..-158 hung 0.5-6.8 m)
-			var lo := INF
-			var hi := -INF
-			for u: float in [-7.5, 0.0, 7.5]:
-				for v: float in [0.0, 3.0]:
-					var gs := RealmLayout.ground(space, c.x + along.x * u + inward.x * v, c.y + along.y * u + inward.y * v)
-					lo = minf(lo, gs)
-					hi = maxf(hi, gs)
-			if hi - lo > 4.0:
+			var half := _foot_span(space, c, along, inward, 7.5) > 4.0
+			if half and _foot_span(space, c, along, inward, 3.75) > 4.0:
 				continue
+			# on a scarp a half-width face seated into the slope (its foot spans half as far) stands where the full slab
+			# was refused: layout_r34_test found four gaps in the wall of rock
 			# two cliff sizes x four variants per style (RockKit caches one mesh per key: a handful of
 			# shared meshes, varied by yaw and scale, not 60 one-offs)
 			var size: Vector3 = CLIFF_SIZES[rng.randi() % CLIFF_SIZES.size()]
+			if half:
+				size *= 0.5
 			var mesh := RockKit.cliff(rng.randi_range(0, 3), size, style)
 			var yaw := atan2(inward.x, inward.y) + rng.randf_range(-0.18, 0.18)
 			var s := rng.randf_range(0.9, 1.15)

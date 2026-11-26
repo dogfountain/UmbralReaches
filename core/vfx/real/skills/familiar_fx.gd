@@ -34,15 +34,12 @@ static func _pop(feet: Vector3, at: Vector3) -> void:
 	RealFx.decal(feet, Vector3.UP, &"crack", 1.2, 5.0, EL, 0.6)
 
 
-## Dress a freshly added Bound Shade: hide its old additive aura and sprite trail, give it an ember stream (the first two) and start
+## Dress a freshly added Bound Shade: hide its old additive aura (the sprite trail is gone from BoundShade), give it an ember stream (the first two) and start
 ## its breathing loop. `n` is the shade's index in the cast.
 static func dress(s: BoundShade, n: int) -> void:
 	var vis := s._vis
 	if vis != null and vis.get_child_count() > 1:
 		(vis.get_child(1) as Node3D).visible = false          # the soft additive aura quad
-	var trail: Node3D = s._trail
-	if trail != null:
-		trail.visible = false
 	if n < 2:
 		RealFx.stream(s, EL, {"life": 0.7, "size": Vector2(0.015, 0.03), "speed": Vector2(0.05, 0.3), "lift": 0.3, "energy": 1.5})
 	RealFx.later(0.1 + 0.11 * float(n), func() -> void: _tick(s, n, 0))

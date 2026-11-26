@@ -53,7 +53,7 @@ const LOOKS := {
 		"tint": Color(0.92, 0.88, 0.7), "props": {"cairn": 0.006}, "stone_mul": 1.6, "style": "granite"},
 	"orchard": {"tree_mul": {"oak": 0.0, "birch": 0.1, "pine": 0.0, "sapling": 0.0, "snag": 0.6}, "rows": "fruit",
 		"under_mul": {"heather": 0.3},
-		"under_add": {"grass": 0.62, "tallgrass": 0.08, "ashdrift": 0.14, "cinders": 0.006, "stump": 0.004, "log": 0.0015, "litter": 0.03},
+		"under_add": {"grass": 0.85, "tallgrass": 0.08, "ashdrift": 0.14, "cinders": 0.006, "stump": 0.004, "log": 0.0015, "litter": 0.03},
 		"tint": Color(0.62, 0.6, 0.56)},
 	"necropolis": {"tree_mul": {"oak": 0.15, "birch": 0.4, "pine": 0.2, "sapling": 0.2, "snag": 0.6}, "tree_add": {"yew": 0.3}, "rows": "cypress",
 		"under_mul": {"grass": 1.65, "tallgrass": 2.0, "flowers": 0.5, "heather": 0.4, "moss": 1.8, "shrub": 0.4, "bramble": 1.4},   # mid-band against heath (2.15 / 2.6 sat on the ceiling: 2.9-3.8 /m2 as the yews' cover fell)

@@ -860,7 +860,7 @@ func strike_near(dist := -1.0, yaw := INF) -> void:
 	_flash_t = 0.0
 	_rumble_at = at
 	_rumble_dist = dist
-	_rumble_near = dist < 650.0
+	_rumble_near = true                           # a placed strike keeps its true distance; only the flash behind the Crowns is forced to the far roll
 	_rumble_emit = true
 	_rumble_t = dist / SOUND_MS / maxf(speed, 1.0)
 	last_strike = {"at": at, "dist": dist, "delay": _rumble_t, "t_flash": Time.get_ticks_msec(), "t_sound": -1, "near": true}
