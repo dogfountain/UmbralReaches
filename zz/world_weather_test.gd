@@ -154,6 +154,7 @@ func _run() -> void:
 
 	# ---- wind in the foliage
 	wx.force("gusts", true)
+	wx._t = 1.0            # the gust's phase is the weather's clock (sin(0.41 t) x sin(0.137 t + 1)): start it before its crest, not wherever the load left it (a slow run saw 1.50)
 	var kmax := 0.0
 	for i in 40:
 		await _secs(0.25)
