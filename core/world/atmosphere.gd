@@ -73,6 +73,7 @@ const HAZE_TOP := 4.0            ## world y below which the ground haze thickens
 const HAZE_DENSITY := 0.03
 const FOG_BEGIN := 30.0          ## m; clear foreground, then layered depth (weather.gd OFF_BEGIN_* pulls mist/rain in)
 const FOG_END := 1000.0
+const VOL_SKY_AFFECT := 1.0       ## the sky takes the volumetric haze as the far land does (weather.gd adds only up to 1)
 const AMBIENT_ENERGY := 0.11     ## the night's ambient (night_air.gd scales it by the weather's ambient_mul as an offset)
 
 
@@ -107,7 +108,9 @@ static func _fog(env: Environment, fog_light: Color, vol_albedo: Color, vol_emit
 	env.volumetric_fog_anisotropy = 0.62      # 24 Nov lighting pass (was 0.55): light scatters forward, so the moon's beams through the canopy read and the haze toward the moon is brighter than away from it. Free (a fog parameter)
 	env.volumetric_fog_length = 50.0
 	env.volumetric_fog_detail_spread = 1.15
-	env.volumetric_fog_sky_affect = 0.15
+	# Luke, 26 Nov: "everything in the distance grey, not just the trees". The froxels' last slice greys all land past
+	# volumetric_fog_length alike, so the sky takes the same veil (it was 0.15: grey trees against a clear starry sky).
+	env.volumetric_fog_sky_affect = VOL_SKY_AFFECT
 	env.volumetric_fog_ambient_inject = 0.06
 	# COLOR ambient, not SKY: the vortex cubemap is lilac-navy and was greying every midtone.
 	# Slightly lifted so moonlit ground still reads after warm lights were dialed down.

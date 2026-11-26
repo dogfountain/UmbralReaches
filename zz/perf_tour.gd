@@ -965,6 +965,49 @@ func _next_point() -> void:
 		settle = SETTLE + 3.0                    # the forced weather fades in (pools, air, body) before the window
 	_hold()
 	p.set_view(float(points[i][2]), -0.08)
+	_look_overrides()
+
+
+## Stills A/B of the look (with --shots): `--env=fog_aerial_perspective:0,fog_density:0.5` sets WorldEnvironment properties,
+## `--imp=backlight:0` sets parameters on the far trees' impostor materials (flora_leaf.gdshader with impostor on), before the window.
+func _look_overrides() -> void:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--plights=") or a.begins_with("--omni="):
+			# --plights: the player's own lights; --omni: every positional light in the world
+			var under: Node = main.get_node_or_null("Player") if a.begins_with("--plights=") else main
+			var ls: Array = under.find_children("*", "Light3D", true, false).filter(func(l: Node) -> bool: return l is not DirectionalLight3D) if under else []
+			for kv in a.get_slice("=", 1).split(","):
+				var pr := kv.split(":")
+				for l: Light3D in ls:
+					l.set(pr[0], float(pr[1]))
+			print("LOOK %d lights: %s" % [ls.size(), a])
+		elif a.begins_with("--moon="):
+			for l in main.find_children("*", "DirectionalLight3D", true, false):
+				for kv in a.trim_prefix("--moon=").split(","):
+					var pr := kv.split(":")
+					print("LOOK moon %s %s: %s -> %s" % [l.name, pr[0], l.get(pr[0]), pr[1]])
+					l.set(pr[0], float(pr[1]))
+		elif a.begins_with("--env="):
+			var env: Environment = (main.get_node("WorldEnvironment") as WorldEnvironment).environment
+			print("LOOK env was: volumetric_fog_density %.4f, fog_density %.3f" % [env.volumetric_fog_density, env.fog_density])
+			for kv in a.trim_prefix("--env=").split(","):
+				var pr := kv.split(":")
+				env.set(pr[0], float(pr[1]))
+				print("LOOK env %s = %s" % [pr[0], pr[1]])
+		elif a.begins_with("--imp="):
+			var mats := {}
+			for n in main.find_children("*", "GeometryInstance3D", true, false):
+				var m := (n as GeometryInstance3D).material_override as ShaderMaterial
+				if m == null and n is MultiMeshInstance3D and (n as MultiMeshInstance3D).multimesh != null and (n as MultiMeshInstance3D).multimesh.mesh != null \
+						and (n as MultiMeshInstance3D).multimesh.mesh.get_surface_count() > 0:
+					m = (n as MultiMeshInstance3D).multimesh.mesh.surface_get_material(0) as ShaderMaterial
+				if m != null and m.shader != null and String(m.shader.resource_path).ends_with("flora_leaf.gdshader") and bool(m.get_shader_parameter("impostor")):
+					mats[m] = true
+			for kv in a.trim_prefix("--imp=").split(","):
+				var pr := kv.split(":")
+				for m: ShaderMaterial in mats.keys():
+					m.set_shader_parameter(pr[0], float(pr[1]))
+			print("LOOK impostor materials %d: %s" % [mats.size(), a.trim_prefix("--imp=")])
 
 
 ## --wx-cycle: the director's events cleared and `kind` forced over the camera at its peak ("clear": none).
