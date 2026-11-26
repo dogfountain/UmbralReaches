@@ -105,77 +105,6 @@ def grass_clump(mb, rng, n, hrange, wrange, cols, *, spread=0.25, lean=(0.15, 0.
               centre=V((0, 0, 0)), az=az)
 
 
-# --- 26 Nov (the 144 fps order): the grass as solid blades ------------------------------------------------------------------
-# Today's tuft is 4 crossed cards of a clump cell (a painted bunch of ~30 blades, 70 % empty texels, flora_grass.gdshader discards
-# them): on a tile-based GPU a discard switches hidden-surface removal off for the whole draw, so every layer of grass behind
-# another is shaded (1.0 ms of 2.1 at Fallowmere, native 1440 Cinematic). Here a clump is real blades: each a tapering strip
-# (root pair of vertices, one more pair part-way, a point at the tip), opaque, on the blade cell (a grey ramp, the biome's colour
-# on the vertices), so the shader (flora_blades.gdshader) never discards.
-BLADES = {"near": 10, "far": 4}            # blades a clump of the near / far mesh
-
-
-def blade_solid(mb, rng, root, height, width, colr, *, lean=0.2, curl=0.2, twist=0.3, rows=(0.0, 0.5), cell=BLADE, phase=None,
-                glow=0.0, hue=0.0, tip=(0.55, 0.45, 0.22), tipk=0.4, centre=None, az=None):
-    """One opaque blade from `root`: rows of vertex pairs at the t's in `rows` (the first is the root), a single vertex at t = 1."""
-    az = rng.uniform(0, 2 * math.pi) if az is None else az
-    out = V((math.cos(az), math.sin(az), 0))
-    sd0 = V((-out.y, out.x, 0))
-    ph = rng.random() if phase is None else phase
-    u0, v0, u1, v1 = cell
-    c = centre if centre is not None else root
-    verts = []
-    for t in list(rows) + [1.0]:
-        p = root + out * (lean * height * t * t + curl * height * t ** 3) + V((0, 0, height * (t - curl * 0.6 * t ** 3)))
-        tw = twist * t
-        sd = sd0 * math.cos(tw) + V((0, 0, 1)).cross(sd0) * math.sin(tw)
-        uv_v = F.lerp(v0, v1, t)
-        radial = V((p.x - c.x, p.y - c.y, 0))
-        radial = radial.normalized() if radial.length > 1e-4 else out
-        nrm = (radial * 0.55 + V((0, 0, 1))).normalized()
-        data = ((t, ph), (F.lerp(0.25, 1.0, t ** 0.7), F.smooth(0.5, 1.0, t) * tipk, glow, hue),
-                F.hcol(F.mixc(colr, tip, F.smooth(0.55, 1.0, t) * tipk * 0.6), 0.45 + 0.55 * F.smooth(0.0, 0.5, t)), nrm)   # (the painted clump's roots were dark: x0.45 at the root)
-        if t < 1.0:
-            w = width * (1.0 - t ** 2.2)
-            verts.append([(mb.vert(p - sd * w * 0.5), (u0, uv_v)) + data, (mb.vert(p + sd * w * 0.5), (u1, uv_v)) + data])
-        else:
-            verts.append([(mb.vert(p), ((u0 + u1) * 0.5, uv_v)) + data])
-    for s in range(len(verts) - 1):
-        a, b = verts[s], verts[s + 1]
-        q = [a[0], a[1], b[1], b[0]] if len(b) == 2 else [a[0], a[1], b[0]]
-        mb.face([x[0] for x in q], [x[1] for x in q], [x[2] for x in q], [x[3] for x in q], [x[4] for x in q], [x[5] for x in q])
-
-
-def tuft_blades(mb, rng, size, cols, *, far=False, width=1.1, spread=0.1, lean=0.14, bend=0.10, tip=(0.55, 0.45, 0.22), tipk=0.35,
-                glow=0.0, gain=1.15, alt=None, bcell=BLADE, n=None, hue=0.0):
-    """A clump of real blades (`tuft`'s arguments: the same size, colours, spread, tips, glow and alt palette). The near mesh's blades are
-    two-row strips, the far mesh's a single triangle each and wider (nothing past ~18 m shows a curve)."""
-    n = n or (BLADES["far"] if far else BLADES["near"])
-    reach = max(spread * 1.5, size * 0.32)               # the roots over the clump's heart, like the painted bunch's width
-    rows = (0.0,) if far else (0.0, 0.5)
-    for i in range(n):
-        r = reach * math.sqrt((i + rng.random() * 0.8) / n)
-        a = rng.uniform(0, 2 * math.pi)
-        root = V((math.cos(a) * r, math.sin(a) * r, -0.03))
-        h = size * rng.uniform(0.45, 1.0) * (1.0 - 0.3 * r / reach)
-        pal = alt[0] if (alt is not None and i >= n - max(1, int(round(n * alt[1])))) else cols
-        colr = F.hcol(F.mixc(rng.choice(pal), rng.choice(pal), rng.random()), rng.uniform(0.7, 1.2) * TEXK * gain)
-        w = size * rng.uniform(0.18, 0.27) * width * (2.0 if far else 1.0)
-        blade_solid(mb, rng, root, h, w, colr, lean=rng.uniform(0.1, 0.45) + bend * 0.8, curl=rng.uniform(0.1, 0.4), twist=rng.uniform(-0.5, 0.5),
-                    rows=rows, cell=bcell, glow=glow, hue=hue, tip=F.hcol(tip, TEXK), tipk=tipk, centre=V((0, 0, 0)),
-                    az=a + rng.uniform(-0.5, 0.5))
-
-
-SEED_HULLS = {}
-
-
-def seed_hull(cell):
-    """The seed-head cell's opaque hull (alpha_hull of the ground atlas), measured once."""
-    if cell not in SEED_HULLS:
-        x0, y0, w, h = (cell % 4) * 256, (cell // 4) * 512, 256, 512
-        SEED_HULLS[cell] = F.alpha_hull(os.path.join(F.TEX, "flora_ground_albedo.png"), x0, y0, w, h, nmax=8)
-    return SEED_HULLS[cell]
-
-
 TOP_EMPTY = {8: 0.23, 9: 0.31, 10: 0.29, 11: 0.08}      # share of a clump cell, from its top, with no blade in it (less a margin)
 
 
@@ -239,14 +168,12 @@ def stalk_cards(mb, rng, n, hrange, cell, size, cols, *, spread=0.2, glow=0.0, h
         blade(mb, rng, root, h, 0.008, F.hcol((0.12, 0.1, 0.05), TEXK), lean=0.15, curl=0.02, twist=0.0, segs=1 if CHEAP else 3, az=a, centre=V((0, 0, 0)))
         ph = rng.random()
         up = (lean.normalized() * 0.3 + V((0, 0, 1))).normalized() if lean.length > 1e-4 else V((0, 0, 1))
-        c0 = len(mb.c0)
-        hull = seed_hull(cell)                  # (26 Nov: the head's cards are cut to their opaque texels' hull, 8 corners)
         for k in range(2):
             sd = V((math.cos(a + k * 1.57 + 0.4), math.sin(a + k * 1.57 + 0.4), 0))
             F.card(mb, top - up * size * 0.25, up, sd, size, rect, bend=0.1, segs=1 if CHEAP else 2, sway=(0.95, ph), flutter_phase=ph,
-                   occl=1.0, normal_fn=lambda p: V((0, 0, 1)), tint=(1.0, 1.0, 1.0), width=width, held=0.0, hull=hull)
+                   occl=1.0, normal_fn=lambda p: V((0, 0, 1)), tint=(1.0, 1.0, 1.0), width=width, held=0.0)
         # (card corners carry CUSTOM0 = (flutter, phase, occl, leaf): turn into the ground layout (occl, tip, glow, hue))
-        for j in range(c0, len(mb.c0)):
+        for j in range(len(mb.c0) - 8, len(mb.c0)):
             fl, fph, oc, lf = mb.c0[j]
             mb.c0[j] = (1.0, 0.0, glow, hue)
             mb.col[j] = col
@@ -356,33 +283,33 @@ def make(kind, v, rng):
         far = LOD["far"]
         nc, sg, wk = (2, 1, 1.5) if far else (4, 2, 1.0)
         if b == "meadow":
-            tuft_blades(g, rng, 0.62 if k != 1 else 0.45, [(0.035, 0.09, 0.03), (0.03, 0.08, 0.045), (0.06, 0.095, 0.025)], far=far,
-                 width=1.15, spread=0.16, tipk=0.35)
+            tuft(g, rng, 8, 0.62 if k != 1 else 0.45, [(0.035, 0.09, 0.03), (0.03, 0.08, 0.045), (0.06, 0.095, 0.025)], n=nc, segs=sg,
+                 width=1.15 * wk, spread=0.16, tipk=0.35)
             if k == 2:
                 stalk_cards(g, rng, 1, (0.55, 0.8), 5, 0.22, [(0.28, 0.2, 0.07), (0.25, 0.16, 0.08)])
             h = 0.65
         elif b == "heath":
-            tuft_blades(g, rng, 0.42, [(0.1, 0.085, 0.03), (0.07, 0.08, 0.03), (0.13, 0.09, 0.035)], far=far, width=1.1, spread=0.12,
+            tuft(g, rng, 9, 0.42, [(0.1, 0.085, 0.03), (0.07, 0.08, 0.03), (0.13, 0.09, 0.035)], n=nc, segs=sg, width=1.1 * wk, spread=0.12,
                  tip=(0.3, 0.2, 0.07), tipk=0.8, bend=0.18)
             if k == 1:
                 stalk_cards(g, rng, 1, (0.35, 0.5), 5, 0.16, [(0.3, 0.2, 0.06)])
             h = 0.45
         elif b == "fen":
-            tuft_blades(g, rng, 0.85, [(0.02, 0.07, 0.06), (0.03, 0.08, 0.05), (0.025, 0.065, 0.07)], far=far, width=0.95, spread=0.1,
+            tuft(g, rng, 11, 0.85, [(0.02, 0.07, 0.06), (0.03, 0.08, 0.05), (0.025, 0.065, 0.07)], n=nc, segs=sg, width=0.95 * wk, spread=0.1,
                  lean=0.2, bend=0.2, tip=(0.12, 0.13, 0.07), tipk=0.4)
             if k == 2:
                 stalk_cards(g, rng, 1, (0.5, 0.75), 6, 0.2, [(0.1, 0.075, 0.035)], glow=1.0, hue=1.0)
             h = 0.85
         elif b == "ash":
-            tuft_blades(g, rng, 0.34, [(0.035, 0.03, 0.028), (0.05, 0.045, 0.04)], far=far, width=1.2, spread=0.14, tip=(0.05, 0.03, 0.02),
-                 tipk=0.3, glow=0.55, bcell=ASHBLADE, alt=([(0.16, 0.07, 0.02), (0.12, 0.05, 0.02)], 0.5) if k == 2 else None)
+            tuft(g, rng, 10, 0.34, [(0.035, 0.03, 0.028), (0.05, 0.045, 0.04)], n=nc, segs=sg, width=1.2 * wk, spread=0.14, tip=(0.05, 0.03, 0.02),
+                 tipk=0.3, glow=0.55, alt=([(0.16, 0.07, 0.02), (0.12, 0.05, 0.02)], 0.5) if k == 2 else None)
             h = 0.35
         elif b == "oldforest":
-            tuft_blades(g, rng, 0.52, [(0.012, 0.05, 0.035), (0.018, 0.06, 0.03), (0.015, 0.045, 0.045)], far=far, width=1.1, spread=0.14,
+            tuft(g, rng, 8, 0.52, [(0.012, 0.05, 0.035), (0.018, 0.06, 0.03), (0.015, 0.045, 0.045)], n=nc, segs=sg, width=1.1 * wk, spread=0.14,
                  lean=0.2, bend=0.25, tip=(0.04, 0.08, 0.06), tipk=0.3)
             h = 0.5
         else:   # crag: a tight tussock of fine silver blades with straw tips
-            tuft_blades(g, rng, 0.5, [(0.07, 0.09, 0.08), (0.06, 0.08, 0.085), (0.09, 0.095, 0.07)], far=far, width=0.8, spread=0.05,
+            tuft(g, rng, 9, 0.5, [(0.07, 0.09, 0.08), (0.06, 0.08, 0.085), (0.09, 0.095, 0.07)], n=nc, segs=sg, width=0.8 * wk, spread=0.05,
                  lean=0.08, bend=0.15, tip=(0.3, 0.26, 0.15), tipk=0.7)
             if k == 2:
                 stalk_cards(g, rng, 1, (0.45, 0.6), 5, 0.16, [(0.26, 0.22, 0.12)])
@@ -508,7 +435,6 @@ def make(kind, v, rng):
 def build(kind):
     F.reset()
     mats = {"ground": F.card_material("flora_ground", "flora_ground", glow=(1.0, 0.45, 0.12)),
-            "blades": F.card_material("flora_blades", "flora_ground", glow=(1.0, 0.45, 0.12)),       # the grass's solid blades (flora_blades.gdshader)
             "leaf": F.card_material("flora_leaf", "flora_leaf", glow=(0.45, 1.0, 0.85))}
     objs = []
     stats = {}
@@ -518,8 +444,6 @@ def build(kind):
         if kind == "grass":
             LOD.update({"n": 1.0, "w": 1.55, "segs": 3, "spread": 1.45, "far": False})
         g, mk, st, bark, h, spread = make(kind, v, rng)
-        if kind == "grass":
-            mk = "blades"
         if g.f:
             objs.append(g.build(tid + "_leaf", mats[mk]))
         stats[tid] = g.tris()
@@ -527,7 +451,7 @@ def build(kind):
             spread *= LOD["spread"]
             LOD.update({"n": 0.3, "w": 3.0, "segs": 2, "spread": 1.45, "far": True})
             gf = make(kind, v, random.Random(F_hash(tid)))[0]
-            objs.append(gf.build(tid + "_far", mats["blades"]))
+            objs.append(gf.build(tid + "_far", mats[mk]))
             stats[tid] = (g.tris(), gf.tris())
             LOD.update({"n": 1.0, "w": 1.0, "segs": 0, "spread": 1.0, "far": False})
         if st is not None and st.f:
