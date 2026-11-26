@@ -113,23 +113,40 @@ static func merge(root: Node, roots: Array) -> Vector2i:
 		var origin := Transform3D(Basis.IDENTITY, ctr)
 		var to_out := (parent.global_transform * origin).affine_inverse()
 		var stride := 12 + (4 if src.use_colors else 0) + (4 if src.use_custom_data else 0)
-		var buf := PackedFloat32Array()
+		var srcs: Array = []                            # [buffer, instances, the batch's place in the merged one]
 		var count := 0
 		for m: MultiMeshInstance3D in list:
 			var mm := m.multimesh
 			var b: PackedFloat32Array = mm.get_meta("cpu_buffer") if mm.has_meta("cpu_buffer") \
 				else (bufs[m.get_instance_id()] if bufs.has(m.get_instance_id()) else mm.buffer)
-			var rel := to_out * m.global_transform
 			var n := mini(mm.instance_count, b.size() / stride)
-			for i in n:
+			srcs.append([b, n, to_out * m.global_transform])
+			count += n
+		var buf := PackedFloat32Array()
+		buf.resize(count * stride)                      # (filled in place: no growing, no temporary arrays a transform)
+		var w := 0
+		for sr: Array in srcs:
+			var b: PackedFloat32Array = sr[0]
+			var rel: Transform3D = sr[2]
+			for i in int(sr[1]):
 				var o := i * stride
 				var xf := rel * Transform3D(Basis(Vector3(b[o], b[o + 4], b[o + 8]), Vector3(b[o + 1], b[o + 5], b[o + 9]),
 					Vector3(b[o + 2], b[o + 6], b[o + 10])), Vector3(b[o + 3], b[o + 7], b[o + 11]))
-				buf.append_array(PackedFloat32Array([xf.basis.x.x, xf.basis.y.x, xf.basis.z.x, xf.origin.x,
-					xf.basis.x.y, xf.basis.y.y, xf.basis.z.y, xf.origin.y, xf.basis.x.z, xf.basis.y.z, xf.basis.z.z, xf.origin.z]))
-				if stride > 12:
-					buf.append_array(b.slice(o + 12, o + stride))
-			count += n
+				buf[w] = xf.basis.x.x
+				buf[w + 1] = xf.basis.y.x
+				buf[w + 2] = xf.basis.z.x
+				buf[w + 3] = xf.origin.x
+				buf[w + 4] = xf.basis.x.y
+				buf[w + 5] = xf.basis.y.y
+				buf[w + 6] = xf.basis.z.y
+				buf[w + 7] = xf.origin.y
+				buf[w + 8] = xf.basis.x.z
+				buf[w + 9] = xf.basis.y.z
+				buf[w + 10] = xf.basis.z.z
+				buf[w + 11] = xf.origin.z
+				for j in range(12, stride):
+					buf[w + j] = b[o + j]
+				w += stride
 		var out_mm := MultiMesh.new()
 		out_mm.transform_format = MultiMesh.TRANSFORM_3D
 		out_mm.use_colors = src.use_colors

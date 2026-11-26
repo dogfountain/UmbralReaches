@@ -7,6 +7,7 @@ extends RefCounted
 ## Left alone: children with a script, children of their own, a skeleton, instance shader parameters,
 ## no material_override, a hidden child, or a group of one.
 ## Load by path (no class_name): const MeshMerge := preload("res://core/util/mesh_merge.gd")
+const MergeShader := preload("res://core/util/merge_shader.gd")
 
 
 ## Merge `parent`'s eligible children. Returns the draws saved.
@@ -127,6 +128,7 @@ static func _surface_mat(mi: MeshInstance3D, si: int) -> Material:
 
 
 static var _split_cache := {}           ## "mesh id|surface" -> that surface alone (shared by every copy of the prop)
+static var _split_of := {}              ## that surface's mesh -> its key in _split_cache
 
 
 ## `mi` as one sibling a surface (same place, ranges, flags, metas and groups), drawing that surface's material as its
@@ -145,6 +147,7 @@ static func _split_surfaces(mi: MeshInstance3D) -> Array[MeshInstance3D]:
 			sm = ArrayMesh.new()
 			sm.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES if keep else 0)
 			_split_cache[key] = sm
+			_split_of[sm] = key
 			_surf_cache[sm] = {0: arrays}                 # (its arrays are these: not read back from the renderer)
 		var p := MeshInstance3D.new()
 		p.name = "%s_s%d" % [mi.name, si]
@@ -377,6 +380,7 @@ static func with_lods(m: ArrayMesh) -> ArrayMesh:
 static func forget() -> void:
 	_arr_cache.clear()
 	_split_cache.clear()
+	_split_of.clear()
 	_surf_cache.clear()
 
 
@@ -384,6 +388,16 @@ static func forget() -> void:
 ## transform, in the vertex format of the first (null when the pieces' formats differ). Positions go through the transform,
 ## normals through its inverse transpose, tangents through its basis: the pixels are the instances' own.
 static func bake_parts(parts: Array) -> ArrayMesh:
+	var baked := bake_arrays(parts)
+	if baked.is_empty():
+		return null
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, baked[0], [], {}, int(baked[1]))
+	return m
+
+
+## The arrays and format flags `bake_parts` makes its mesh from ([arrays, flags]; [] when the pieces' formats differ).
+static func bake_arrays(parts: Array) -> Array:
 	var pos := PackedVector3Array()
 	var nrm := PackedVector3Array()
 	var tan := PackedFloat32Array()
@@ -393,7 +407,7 @@ static func bake_parts(parts: Array) -> ArrayMesh:
 	var idx := PackedInt32Array()
 	var first: Array = _arrays((parts[0] as Array)[0] as Mesh)
 	if first.size() < Mesh.ARRAY_MAX:
-		return null
+		return []
 	var has_n: bool = first[Mesh.ARRAY_NORMAL] != null
 	var has_t: bool = first[Mesh.ARRAY_TANGENT] != null
 	var has_c: bool = first[Mesh.ARRAY_COLOR] != null
@@ -402,24 +416,31 @@ static func bake_parts(parts: Array) -> ArrayMesh:
 	for pt: Array in parts:
 		var a: Array = _arrays(pt[0] as Mesh)
 		if a.size() < Mesh.ARRAY_MAX or a[Mesh.ARRAY_VERTEX] == null:
-			return null
+			return []
 		var xf: Transform3D = pt[1]
 		var nb := xf.basis.inverse().transposed()
 		var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
 		if (a[Mesh.ARRAY_NORMAL] != null) != has_n or (a[Mesh.ARRAY_TANGENT] != null) != has_t or (a[Mesh.ARRAY_COLOR] != null) != has_c \
 				or (a[Mesh.ARRAY_TEX_UV] != null) != has_uv or (a[Mesh.ARRAY_TEX_UV2] != null) != has_uv2:
-			return null
+			return []
 		var base := pos.size()
-		for p in v:
-			pos.append(xf * p)
+		pos.append_array(xf * v)                        # (Transform3D * PackedVector3Array: each vertex through xform, as one by one)
 		if has_n:
-			for n: Vector3 in a[Mesh.ARRAY_NORMAL]:
-				nrm.append((nb * n).normalized())
+			var nn: PackedVector3Array = Transform3D(nb, Vector3.ZERO) * (a[Mesh.ARRAY_NORMAL] as PackedVector3Array)
+			for k in nn.size():
+				nn[k] = nn[k].normalized()
+			nrm.append_array(nn)
 		if has_t:
 			var t: PackedFloat32Array = a[Mesh.ARRAY_TANGENT]
+			var sgn := 1.0 if xf.basis.determinant() >= 0.0 else -1.0
+			var to := tan.size()
+			tan.resize(to + t.size())
 			for k in range(0, t.size(), 4):
 				var tv := (xf.basis * Vector3(t[k], t[k + 1], t[k + 2])).normalized()
-				tan.append_array([tv.x, tv.y, tv.z, t[k + 3] * (1.0 if xf.basis.determinant() >= 0.0 else -1.0)])
+				tan[to + k] = tv.x
+				tan[to + k + 1] = tv.y
+				tan[to + k + 2] = tv.z
+				tan[to + k + 3] = t[k + 3] * sgn
 		if has_c:
 			col.append_array(a[Mesh.ARRAY_COLOR])
 		if has_uv:
@@ -428,19 +449,26 @@ static func bake_parts(parts: Array) -> ArrayMesh:
 			uv2.append_array(a[Mesh.ARRAY_TEX_UV2])
 		var ix: Variant = a[Mesh.ARRAY_INDEX]
 		var flip := xf.basis.determinant() < 0.0
+		var io := idx.size()
 		if ix == null:
-			for k in range(0, v.size(), 3):
-				if flip:
-					idx.append_array([base + k, base + k + 2, base + k + 1])
-				else:
-					idx.append_array([base + k, base + k + 1, base + k + 2])
+			var nv := v.size() / 3 * 3
+			idx.resize(io + nv)
+			for k in range(0, nv, 3):
+				idx[io + k] = base + k
+				idx[io + k + 1] = base + k + (2 if flip else 1)
+				idx[io + k + 2] = base + k + (1 if flip else 2)
 		else:
 			var ii: PackedInt32Array = ix
-			for k in range(0, ii.size(), 3):
-				if flip:
-					idx.append_array([base + ii[k], base + ii[k + 2], base + ii[k + 1]])
-				else:
-					idx.append_array([base + ii[k], base + ii[k + 1], base + ii[k + 2]])
+			var ni := ii.size() / 3 * 3
+			idx.resize(io + ni)
+			if flip:
+				for k in range(0, ni, 3):
+					idx[io + k] = base + ii[k]
+					idx[io + k + 1] = base + ii[k + 2]
+					idx[io + k + 2] = base + ii[k + 1]
+			else:
+				for k in ni:
+					idx[io + k] = base + ii[k]
 	var arr := []
 	arr.resize(Mesh.ARRAY_MAX)
 	arr[Mesh.ARRAY_VERTEX] = pos
@@ -455,10 +483,8 @@ static func bake_parts(parts: Array) -> ArrayMesh:
 	if has_uv2:
 		arr[Mesh.ARRAY_TEX_UV2] = uv2
 	arr[Mesh.ARRAY_INDEX] = idx
-	var m := ArrayMesh.new()
 	var flags := Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES if _compressed((parts[0] as Array)[0] as Mesh) and has_n == has_t else 0
-	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, flags)
-	return m
+	return [arr, flags]
 
 
 ## A material whose look does not depend on the instance: opaque (sorted transparency would reorder), no
@@ -484,11 +510,11 @@ static func safe_material(m: Material) -> bool:
 			return false
 		if _shader_ok.has(sh):
 			return bool(_shader_ok[sh])
-		var code := _strip_world(shader_flat(sh))
+		var code := MergeShader.strip_world(MergeShader.flat(sh))
 		if String(sh.resource_path).ends_with("rock_baked.gdshader"):
 			code = code.replace("MODEL_NORMAL_MATRIX*NORMAL", "W")        # (the baked normals went through the inverse transpose already)
 		var ok := true
-		for word in BAD_WORDS:
+		for word in MergeShader.BAD_WORDS:
 			if code.contains(word):
 				ok = false
 				break
@@ -497,87 +523,11 @@ static func safe_material(m: Material) -> bool:
 	return false
 
 
-static var _flat_cache := {}
-
-
-## A shader as the compiler sees it for the purposes of the checks here: comments gone, `#include`s (ShaderInclude resources) expanded
-## once each, `#ifdef` / `#ifndef` / `#else` blocks resolved against the `#define`s (the weather's master shaders are generated per
-## state: COVER_SCISSOR, COVER_TRI_WORLD), spaces dropped. An include that cannot be loaded stays as "#include" (not safe). The
-## shaders with includes (the weather cover on every prop: 3,500+ meshes, 24 Nov) were refused wholesale before, for the text of their
-## unused branches and includes.
-static func shader_flat(sh: Shader) -> String:
-	if _flat_cache.has(sh):
-		return _flat_cache[sh]
-	var out := PackedStringArray()
-	_flatten(sh.code, {}, {}, out)
-	var flat := "\n".join(out).replace(" ", "").replace("\t", "").replace("\r", "")
-	_flat_cache[sh] = flat
-	return flat
-
-
-static var _block_comment: RegEx
-
-
-static func _flatten(code: String, defs: Dictionary, seen: Dictionary, out: PackedStringArray) -> void:
-	if _block_comment == null:
-		_block_comment = RegEx.create_from_string("/\\*[\\s\\S]*?\\*/")
-	code = _block_comment.sub(code, " ", true)
-	var stack: Array = []                         # [parent active, this branch's condition, known]
-	var active := true
-	for raw: String in code.split("\n"):
-		var ci := raw.find("//")
-		var q1 := raw.find("\"")
-		if ci > q1 and q1 >= 0:                            # a "//" inside a quoted path ("res://...") is not a comment
-			var q2 := raw.find("\"", q1 + 1)
-			ci = raw.find("//", q2 + 1) if q2 >= 0 else -1
-		var t := (raw.substr(0, ci) if ci >= 0 else raw).replace("\t", " ").strip_edges()
-		if t.begins_with("#"):
-			var parts := t.split(" ", false)
-			var d: String = parts[0]
-			var nm: String = parts[1] if parts.size() > 1 else ""
-			if d == "#ifdef" or d == "#ifndef":
-				var cond: bool = defs.has(nm) == (d == "#ifdef")
-				stack.append([active, cond, true])
-				active = active and cond
-			elif d == "#if" or d == "#elif":
-				stack.append([active, true, false])      # (not evaluated: both branches count)
-			elif d == "#else" and not stack.is_empty():
-				var top: Array = stack.back()
-				active = bool(top[0]) and (not bool(top[1]) or not bool(top[2]))
-			elif d == "#endif" and not stack.is_empty():
-				active = bool((stack.pop_back() as Array)[0])
-			elif active and d == "#define":
-				defs[nm] = true
-			elif active and d == "#include":
-				var path := t.substr(t.find("\"") + 1)
-				path = path.substr(0, path.find("\""))
-				if seen.has(path):
-					continue
-				seen[path] = true
-				var inc: Variant = load(path) if ResourceLoader.exists(path) else null
-				if inc is ShaderInclude:
-					_flatten((inc as ShaderInclude).code, defs, seen, out)
-				else:
-					out.append("#include")
-			continue
-		if active:
-			out.append(t)
-
-
 static var _shader_ok := {}
-const BAD_WORDS := ["MODEL_MATRIX", "NODE_POSITION", "INSTANCE", "instance uniform", "ALPHA", "MODELVIEW", "MODEL_NORMAL",
-	"OBJECT", "#include", "skip_vertex_transform", "world_vertex_coords"]
 
-
-## A shader's code without the world-space transforms of the vertex and normal (MODEL_MATRIX * vec4(VERTEX, 1.0),
-## MODEL_MATRIX * vec4(NORMAL, 0.0)): a merged mesh gives the same world values (its pieces are uniformly
-## scaled: uses_model_normal() pieces are checked for that).
-static func _strip_world(code: String) -> String:
-	var c := code.replace(" ", "")
-	c = c.replace("MODEL_MATRIX*vec4(VERTEX,1.0)", "W").replace("MODEL_MATRIX*vec4(NORMAL,0.0)", "W").replace("mat3(MODEL_MATRIX)*NORMAL", "W")
-	if c.contains("ALPHA_SCISSOR_THRESHOLD"):
-		c = c.replace("ALPHA_SCISSOR_THRESHOLD", "").replace("ALPHA=a.a;", "")   # (an alpha scissor draws opaque: what the standard materials allow)
-	return c.replace("instanceuniform", "instance uniform")
+## (the reading of shaders is core/util/merge_shader.gd)
+static func shader_flat(sh: Shader) -> String:
+	return MergeShader.flat(sh)
 
 
 ## Does the shader take the normal through MODEL_MATRIX (right only under uniform scale)?
@@ -586,27 +536,6 @@ static func uses_model_normal(m: Material) -> bool:
 		and (m as ShaderMaterial).shader.code.replace(" ", "").contains("MODEL_MATRIX*vec4(NORMAL,0.0)")
 
 
-static func _mat_why(m: Material) -> String:
-	if m is BaseMaterial3D:
-		var b := m as BaseMaterial3D
-		if b.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED and b.transparency != BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR: return "std transparency %d" % b.transparency
-		if b.billboard_mode != BaseMaterial3D.BILLBOARD_DISABLED: return "std billboard"
-		if b.grow: return "std grow"
-		if b.proximity_fade_enabled: return "std proximity"
-		if (b.uv1_triplanar and not b.uv1_world_triplanar) or (b.uv2_triplanar and not b.uv2_world_triplanar): return "std triplanar"
-		if b.distance_fade_mode != BaseMaterial3D.DISTANCE_FADE_DISABLED: return "std distance fade %d" % b.distance_fade_mode
-		if b.next_pass != null: return "std next_pass"
-		return "std ?"
-	if m is ShaderMaterial:
-		var sh := (m as ShaderMaterial).shader
-		if sh == null: return "shader null"
-		if (m as ShaderMaterial).next_pass != null: return "shader next_pass"
-		var code := _strip_world(shader_flat(sh))
-		for word in BAD_WORDS:
-			if code.contains(word):
-				return "shader %s: %s" % [String(sh.resource_path).get_file(), word]
-		return "shader ?"
-	return m.get_class()
 const CELL := 6.0                   ## ranged pieces merge within a cell this size: each still fades within ~4 m of where it did
 const CELL_FAR := 64.0              ## pieces with no range (never fade): only frustum culling coarsens (24 m until the
                                     ## fps pass: Weirford's, the South Marches' and Hearthward's far pieces stood one a cell)
@@ -654,6 +583,37 @@ static func _rock_material(m: Material) -> bool:
 ## frame's share (SLICE_US) is spent. Callers await it.
 const SLICE_US := 2000
 const SLICE_COVER_US := 24000         ## under the loading screen
+const BATCH_VERTS := 300000           ## vertices of arrays read ahead at once (a batch of groups; the rest wait their turn)
+
+
+## `--merge-batch=N` sets the read-ahead's size (the A/B: a huge N reads every piece's arrays at once, as the pass once did).
+static func _batch_verts() -> int:
+	for a: String in OS.get_cmdline_user_args():
+		if a.begins_with("--merge-batch="):
+			return int(a.get_slice("=", 1))
+	return BATCH_VERTS
+
+
+## The vertices of a mesh's surfaces (from the format's counts, not its arrays).
+static func _verts(m: Mesh) -> int:
+	var am := m as ArrayMesh
+	if am == null:
+		return 100                                 # (a primitive: read on the CPU, small)
+	var n := 0
+	for si in am.get_surface_count():
+		n += am.surface_get_array_len(si)
+	return n
+
+
+## Drop the arrays kept for `meshes` that no later group bakes (and the split copy a surface was cut into).
+static func _evict(meshes: Array, last_use: Dictionary, gi: int) -> void:
+	for m: Mesh in meshes:
+		if int(last_use.get(m, -1)) <= gi:
+			_surf_cache.erase(m)
+			_arr_cache.erase(m)
+			if _split_of.has(m):
+				_split_cache.erase(_split_of[m])
+				_split_of.erase(m)
 
 
 ## The slice a frame's work may take: big under the loading screen (its frames are hidden), small in play.
@@ -705,25 +665,47 @@ static func merge_world(root: Node, roots: Array) -> Vector2i:
 		if not is_instance_valid(c) or not (c as Node).is_inside_tree() or (c as Node).get_parent() == null:
 			cands.erase(id)                           # (freed or taken out while the pass waited a frame)
 	_drop_animated(root, roots, cands, held)
-	var meshes := {}
-	for id: int in cands:
-		meshes[(cands[id] as MeshInstance3D).mesh] = true
-	await prefetch(tree, meshes.keys())
-	for id: int in cands.keys():
-		var c: Variant = cands[id]
-		if not is_instance_valid(c) or not (c as Node).is_inside_tree() or (c as Node).get_parent() == null:
-			cands.erase(id)                           # (freed or taken out while the renderer answered)
+	# a prop of several surfaces is cut into one mesh a surface from its surfaces' arrays: read ahead a batch of props at a time (the
+	# source's arrays are not needed again once its first copy is cut: _split_cache), then dropped
+	var batch_cap := _batch_verts()
+	var split_ids: Array = []
+	for id: int in multi:
+		if cands.has(id) and is_instance_valid(cands[id]):
+			split_ids.append(id)
 	if "--merge-why" in OS.get_cmdline_user_args():
 		print("MERGE held by scripts: %d of %d" % [n0 - cands.size(), n0])
 	var n_split := 0
-	for id: int in multi:
-		if not cands.has(id):
-			continue                                  # (held, animated or freed: left whole)
-		var mi := cands[id] as MeshInstance3D
-		cands.erase(id)
-		for piece in _split_surfaces(mi):
-			cands[piece.get_instance_id()] = piece
-		n_split += 1
+	var sk := 0
+	while sk < split_ids.size():
+		var batch_meshes := {}
+		var verts := 0
+		var ek := sk
+		while ek < split_ids.size() and (verts < batch_cap or ek == sk):
+			var sm_src: Mesh = (cands[split_ids[ek]] as MeshInstance3D).mesh
+			if not batch_meshes.has(sm_src) and not _surf_cache.has(sm_src):
+				verts += _verts(sm_src)
+			batch_meshes[sm_src] = true
+			ek += 1
+		await prefetch(tree, batch_meshes.keys())
+		for k in range(sk, ek):
+			var id: int = split_ids[k]
+			var c: Variant = cands.get(id)
+			if c == null or not is_instance_valid(c) or not (c as Node).is_inside_tree() or (c as Node).get_parent() == null:
+				cands.erase(id)                       # (freed or taken out while the renderer answered)
+				continue
+			var mi := c as MeshInstance3D
+			cands.erase(id)
+			for piece in _split_surfaces(mi):
+				cands[piece.get_instance_id()] = piece
+			n_split += 1
+		for m: Variant in batch_meshes:
+			_surf_cache.erase(m)
+			_arr_cache.erase(m)
+		sk = ek
+	for id: int in cands.keys():
+		var c: Variant = cands[id]
+		if not is_instance_valid(c) or not (c as Node).is_inside_tree() or (c as Node).get_parent() == null:
+			cands.erase(id)
 	if "--merge-why" in OS.get_cmdline_user_args():
 		print("MERGE split %d props of several surfaces into one mesh a surface" % n_split)
 	var across := not ("--merge-per-parent" in OS.get_cmdline_user_args())   # A/B: the old per-parent grouping
@@ -769,13 +751,50 @@ static func merge_world(root: Node, roots: Array) -> Vector2i:
 	var before := 0
 	var after := 0
 	var climbed := 0
-	for key: String in groups:
+	# the pieces' arrays are read ahead a batch of groups at a time and dropped with the last group that bakes them (a piece
+	# shared by many groups stays until its last): the whole Realm's arrays were held at once (the load's memory peak, 26 Nov)
+	var order: Array = groups.keys()
+	var last_use := {}                                # Mesh -> index of the last group that bakes it
+	var group_meshes: Array = []
+	for gi in order.size():
+		var seen := {}
+		var members: Array = groups[order[gi]]
+		for k in range(1, members.size()):
+			var gm: Mesh = (members[k] as MeshInstance3D).mesh
+			seen[gm] = true
+			last_use[gm] = gi
+		group_meshes.append(seen.keys())
+	var ready := 0                                    # groups before this have their arrays read ahead
+	var t_read := 0
+	var t_bake := 0
+	var n_batches := 0
+	for gi in order.size():
+		var key: String = order[gi]
+		if gi > 0:
+			_evict(group_meshes[gi - 1], last_use, gi - 1)
+			group_meshes[gi - 1] = null
+		if gi >= ready:
+			var want := {}
+			var verts := 0
+			ready = gi
+			while ready < order.size() and (verts < batch_cap or ready == gi):
+				for gm: Mesh in group_meshes[ready]:
+					if not want.has(gm) and not _surf_cache.has(gm) and not _arr_cache.has(gm):
+						verts += _verts(gm)
+						want[gm] = true
+				ready += 1
+			var tr := Time.get_ticks_usec()
+			await prefetch(tree, want.keys())
+			t_read += Time.get_ticks_usec() - tr
+			n_batches += 1
+			slice = Time.get_ticks_usec()
 		if Time.get_ticks_usec() - slice > _slice(tree):
 			await tree.process_frame
 			slice = Time.get_ticks_usec()
 		var list: Array = (groups[key] as Array).slice(1)
-		var parent := (groups[key] as Array)[0] as Node3D
-		if not is_instance_valid(parent) or not parent.is_inside_tree() or list.any(func(m: Variant) -> bool: return not is_instance_valid(m) or not (m as Node).is_inside_tree()):
+		var anchor_ref: Variant = (groups[key] as Array)[0]
+		var parent: Node3D = anchor_ref as Node3D if is_instance_valid(anchor_ref) else null     # (freed while the renderer answered: a cast of it errors)
+		if parent == null or not parent.is_inside_tree() or list.any(func(m: Variant) -> bool: return not is_instance_valid(m) or not (m as Node).is_inside_tree()):
 			before += list.size()
 			after += list.size()
 			continue                                  # (a frame passed: something freed or moved a piece of this group)
@@ -791,7 +810,9 @@ static func merge_world(root: Node, roots: Array) -> Vector2i:
 				climbed += 1
 		ctr /= float(list.size())
 		var origin := Transform3D(Basis.IDENTITY, ctr)
+		var tb := Time.get_ticks_usec()
 		var mesh := bake(list, parent, origin)
+		t_bake += Time.get_ticks_usec() - tb
 		if mesh == null:
 			after += list.size()
 			continue
@@ -823,6 +844,7 @@ static func merge_world(root: Node, roots: Array) -> Vector2i:
 			mi.queue_free()
 		parent.add_child(out)
 		after += 1
+	print("MERGE read ahead in %d batches (%.1f ms waiting on the renderer), baked in %.1f ms" % [n_batches, t_read / 1000.0, t_bake / 1000.0])
 	if "--merge-why" in OS.get_cmdline_user_args():
 		print("MERGE across parents: %d meshes joined a group under an ancestor" % climbed)
 	# the pass's caches go with it: every merged piece's vertex arrays, keyed by the piece's Mesh, were kept for the
@@ -830,6 +852,7 @@ static func merge_world(root: Node, roots: Array) -> Vector2i:
 	_arr_cache.clear()
 	_shader_ok.clear()
 	_split_cache.clear()
+	_split_of.clear()
 	_surf_cache.clear()                               # (and the read-ahead: prefetch)
 	return Vector2i(before, after)
 
@@ -883,7 +906,7 @@ static func _why(mi: MeshInstance3D) -> String:
 	if mi.mesh.get_surface_count() != 1 and not _one_material(mi): return "split" if _splittable(mi) else "surfaces"
 	var mat := mat_of(mi)
 	if mat == null: return "no material"
-	if not safe_material(mat): return "material " + _mat_why(mat)
+	if not safe_material(mat): return "material " + MergeShader.why(mat)
 	if not _plain_groups(mi): return "groups " + str(mi.get_groups())
 	if _tris(mi.mesh) > _tri_cap(mi): return "tris"
 	if not _eligible(mi, true): return "other"

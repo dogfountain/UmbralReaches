@@ -359,6 +359,7 @@ static func convert_world(root: Node) -> Vector3i:
 	if not is_instance_valid(root):
 		return Vector3i.ZERO
 	var slice := Time.get_ticks_usec()
+	var tp := [Time.get_ticks_usec(), 0, 0, 0, 0]  # the pass's own timers: [start, walk, held, params, take] (the STATIC_DRAWS line)
 	var cands := {}                                # instance id -> GeometryInstance3D
 	var spent := {}                                # instance id -> true: a hidden original cut into cells (freed, not drawn)
 	var detached := 0
@@ -408,6 +409,8 @@ static func convert_world(root: Node) -> Vector3i:
 				continue
 			cands[c.get_instance_id()] = c
 	var n0 := cands.size()
+	tp[1] = Time.get_ticks_usec() - int(tp[0])
+	tp[0] = Time.get_ticks_usec()
 	why["(collision bodies moved out from under their meshes)"] = detached
 	# what a script holds (its variables, two levels deep) or a static keeps stays a node, and so does what lies under it
 	var held := {}
@@ -428,8 +431,11 @@ static func convert_world(root: Node) -> Vector3i:
 			names.append(String((part as Node).name))
 	MeshMerge._drop_animated(root, names, cands, held)
 	why["held by a script"] = n0 - cands.size()
+	tp[2] = Time.get_ticks_usec() - int(tp[0])
+	tp[0] = Time.get_ticks_usec()
 	await tree.process_frame
 	var pre: Dictionary = await _prefetch_params(tree, cands)
+	tp[3] = Time.get_ticks_usec() - int(tp[0])
 	if not is_instance_valid(root):
 		return Vector3i.ZERO
 	slice = Time.get_ticks_usec()
@@ -472,10 +478,12 @@ static func convert_world(root: Node) -> Vector3i:
 			h = StaticDraws.new()
 			anchor.add_child(h)
 			holders[anchor.get_instance_id()] = h
+		var t_take := Time.get_ticks_usec()
 		h.take(g, params as Dictionary)
 		var par := g.get_parent()
 		par.remove_child(g)
 		g.free()
+		tp[4] = int(tp[4]) + Time.get_ticks_usec() - t_take
 		if par != anchor:
 			emptied[par.get_instance_id()] = par
 		done += 1
@@ -504,6 +512,7 @@ static func convert_world(root: Node) -> Vector3i:
 	for k: String in why:
 		parts_txt.append("%s %d" % [k, why[k]])
 	print("STATIC_DRAWS left as nodes: ", ", ".join(parts_txt))
+	print("STATIC_DRAWS own time: candidate walk %.0f ms, held scans %.0f ms, instance uniforms %.0f ms, taking %.0f ms" % [int(tp[1]) / 1000.0, int(tp[2]) / 1000.0, int(tp[3]) / 1000.0, int(tp[4]) / 1000.0])
 	return Vector3i(done, holders.size(), freed)
 
 
