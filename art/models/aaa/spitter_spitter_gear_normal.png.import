@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cklcjla3wd34u"
-path="res://.godot/imported/spitter_spitter_gear_normal.png-1b7031a07a614474c471fd76cf9eea70.ctex"
+path.bptc="res://.godot/imported/spitter_spitter_gear_normal.png-1b7031a07a614474c471fd76cf9eea70.bptc.ctex"
+path.astc="res://.godot/imported/spitter_spitter_gear_normal.png-1b7031a07a614474c471fd76cf9eea70.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "51b7a51aba205b651b47d48e39cff9f0"
@@ -14,12 +16,12 @@ generator_parameters={
 [deps]
 
 source_file="res://art/models/aaa/spitter_spitter_gear_normal.png"
-dest_files=["res://.godot/imported/spitter_spitter_gear_normal.png-1b7031a07a614474c471fd76cf9eea70.ctex"]
+dest_files=["res://.godot/imported/spitter_spitter_gear_normal.png-1b7031a07a614474c471fd76cf9eea70.bptc.ctex", "res://.godot/imported/spitter_spitter_gear_normal.png-1b7031a07a614474c471fd76cf9eea70.astc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

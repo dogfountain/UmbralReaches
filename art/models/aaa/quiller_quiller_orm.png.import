@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bsl1sb1rpcn0a"
-path="res://.godot/imported/quiller_quiller_orm.png-47c75ec7f4b603ab9adce46062e00127.ctex"
+path.bptc="res://.godot/imported/quiller_quiller_orm.png-47c75ec7f4b603ab9adce46062e00127.bptc.ctex"
+path.astc="res://.godot/imported/quiller_quiller_orm.png-47c75ec7f4b603ab9adce46062e00127.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "b585780967bafff14ea7a96198d39fb6"
@@ -14,12 +16,12 @@ generator_parameters={
 [deps]
 
 source_file="res://art/models/aaa/quiller_quiller_orm.png"
-dest_files=["res://.godot/imported/quiller_quiller_orm.png-47c75ec7f4b603ab9adce46062e00127.ctex"]
+dest_files=["res://.godot/imported/quiller_quiller_orm.png-47c75ec7f4b603ab9adce46062e00127.bptc.ctex", "res://.godot/imported/quiller_quiller_orm.png-47c75ec7f4b603ab9adce46062e00127.astc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

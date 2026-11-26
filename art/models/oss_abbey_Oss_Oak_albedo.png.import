@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://d1w2lotpltpnn"
-path="res://.godot/imported/oss_abbey_Oss_Oak_albedo.png-04d5be68d19d1b4da67e2bb93bcb13ff.ctex"
+path.bptc="res://.godot/imported/oss_abbey_Oss_Oak_albedo.png-04d5be68d19d1b4da67e2bb93bcb13ff.bptc.ctex"
+path.astc="res://.godot/imported/oss_abbey_Oss_Oak_albedo.png-04d5be68d19d1b4da67e2bb93bcb13ff.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "97f5df276a29ca49770a7987a1b5425a"
@@ -14,12 +16,12 @@ generator_parameters={
 [deps]
 
 source_file="res://art/models/oss_abbey_Oss_Oak_albedo.png"
-dest_files=["res://.godot/imported/oss_abbey_Oss_Oak_albedo.png-04d5be68d19d1b4da67e2bb93bcb13ff.ctex"]
+dest_files=["res://.godot/imported/oss_abbey_Oss_Oak_albedo.png-04d5be68d19d1b4da67e2bb93bcb13ff.bptc.ctex", "res://.godot/imported/oss_abbey_Oss_Oak_albedo.png-04d5be68d19d1b4da67e2bb93bcb13ff.astc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

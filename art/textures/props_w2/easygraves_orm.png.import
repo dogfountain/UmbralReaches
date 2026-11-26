@@ -3,20 +3,22 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cyvyn3idngi4q"
-path="res://.godot/imported/easygraves_orm.png-808ec30c30b79c8fd5f44ded973ffcae.ctex"
+path.bptc="res://.godot/imported/easygraves_orm.png-808ec30c30b79c8fd5f44ded973ffcae.bptc.ctex"
+path.astc="res://.godot/imported/easygraves_orm.png-808ec30c30b79c8fd5f44ded973ffcae.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://art/textures/props_w2/easygraves_orm.png"
-dest_files=["res://.godot/imported/easygraves_orm.png-808ec30c30b79c8fd5f44ded973ffcae.ctex"]
+dest_files=["res://.godot/imported/easygraves_orm.png-808ec30c30b79c8fd5f44ded973ffcae.bptc.ctex", "res://.godot/imported/easygraves_orm.png-808ec30c30b79c8fd5f44ded973ffcae.astc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

@@ -3,20 +3,22 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://da2rs1hvbx76w"
-path="res://.godot/imported/easyclutter_albedo.png-a0afb0e5c657e412b255c21d63f900ae.ctex"
+path.bptc="res://.godot/imported/easyclutter_albedo.png-a0afb0e5c657e412b255c21d63f900ae.bptc.ctex"
+path.astc="res://.godot/imported/easyclutter_albedo.png-a0afb0e5c657e412b255c21d63f900ae.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://art/textures/props_w2/easyclutter_albedo.png"
-dest_files=["res://.godot/imported/easyclutter_albedo.png-a0afb0e5c657e412b255c21d63f900ae.ctex"]
+dest_files=["res://.godot/imported/easyclutter_albedo.png-a0afb0e5c657e412b255c21d63f900ae.bptc.ctex", "res://.godot/imported/easyclutter_albedo.png-a0afb0e5c657e412b255c21d63f900ae.astc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

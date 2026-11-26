@@ -3,20 +3,22 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dpnde6otxfppv"
-path="res://.godot/imported/lamps_orm.png-48c2c5e5e7fec375e19f6f6a81c6c2c6.ctex"
+path.bptc="res://.godot/imported/lamps_orm.png-48c2c5e5e7fec375e19f6f6a81c6c2c6.bptc.ctex"
+path.astc="res://.godot/imported/lamps_orm.png-48c2c5e5e7fec375e19f6f6a81c6c2c6.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://art/textures/props_w2/lamps_orm.png"
-dest_files=["res://.godot/imported/lamps_orm.png-48c2c5e5e7fec375e19f6f6a81c6c2c6.ctex"]
+dest_files=["res://.godot/imported/lamps_orm.png-48c2c5e5e7fec375e19f6f6a81c6c2c6.bptc.ctex", "res://.godot/imported/lamps_orm.png-48c2c5e5e7fec375e19f6f6a81c6c2c6.astc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

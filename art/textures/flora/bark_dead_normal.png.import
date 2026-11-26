@@ -3,20 +3,22 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dnv8rea4y51yj"
-path="res://.godot/imported/bark_dead_normal.png-34ea1242b8f8e010ecc3d1dcf759b6e4.ctex"
+path.bptc="res://.godot/imported/bark_dead_normal.png-34ea1242b8f8e010ecc3d1dcf759b6e4.bptc.ctex"
+path.astc="res://.godot/imported/bark_dead_normal.png-34ea1242b8f8e010ecc3d1dcf759b6e4.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://art/textures/flora/bark_dead_normal.png"
-dest_files=["res://.godot/imported/bark_dead_normal.png-34ea1242b8f8e010ecc3d1dcf759b6e4.ctex"]
+dest_files=["res://.godot/imported/bark_dead_normal.png-34ea1242b8f8e010ecc3d1dcf759b6e4.bptc.ctex", "res://.godot/imported/bark_dead_normal.png-34ea1242b8f8e010ecc3d1dcf759b6e4.astc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

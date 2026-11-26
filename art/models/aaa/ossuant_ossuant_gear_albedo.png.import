@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c1r6jv0q35y7s"
-path="res://.godot/imported/ossuant_ossuant_gear_albedo.png-5df06011c4a8293a0349ae8f6a71095d.ctex"
+path.bptc="res://.godot/imported/ossuant_ossuant_gear_albedo.png-5df06011c4a8293a0349ae8f6a71095d.bptc.ctex"
+path.astc="res://.godot/imported/ossuant_ossuant_gear_albedo.png-5df06011c4a8293a0349ae8f6a71095d.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "b5ef7f4802c997be25cc4a8c760baadc"
@@ -14,12 +16,12 @@ generator_parameters={
 [deps]
 
 source_file="res://art/models/aaa/ossuant_ossuant_gear_albedo.png"
-dest_files=["res://.godot/imported/ossuant_ossuant_gear_albedo.png-5df06011c4a8293a0349ae8f6a71095d.ctex"]
+dest_files=["res://.godot/imported/ossuant_ossuant_gear_albedo.png-5df06011c4a8293a0349ae8f6a71095d.bptc.ctex", "res://.godot/imported/ossuant_ossuant_gear_albedo.png-5df06011c4a8293a0349ae8f6a71095d.astc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dyll83r1biu4s"
-path="res://.godot/imported/pilgrim_pilgrim_orm.png-708d6de74e4fc3ac666153c52172054e.ctex"
+path.bptc="res://.godot/imported/pilgrim_pilgrim_orm.png-708d6de74e4fc3ac666153c52172054e.bptc.ctex"
+path.astc="res://.godot/imported/pilgrim_pilgrim_orm.png-708d6de74e4fc3ac666153c52172054e.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "5e56a3ed0b6a03986988a0a05f62b030"
@@ -14,12 +16,12 @@ generator_parameters={
 [deps]
 
 source_file="res://art/models/aaa/pilgrim_pilgrim_orm.png"
-dest_files=["res://.godot/imported/pilgrim_pilgrim_orm.png-708d6de74e4fc3ac666153c52172054e.ctex"]
+dest_files=["res://.godot/imported/pilgrim_pilgrim_orm.png-708d6de74e4fc3ac666153c52172054e.bptc.ctex", "res://.godot/imported/pilgrim_pilgrim_orm.png-708d6de74e4fc3ac666153c52172054e.astc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

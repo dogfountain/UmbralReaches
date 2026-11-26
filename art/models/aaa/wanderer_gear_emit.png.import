@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dk7u06kmf1r7p"
-path="res://.godot/imported/wanderer_gear_emit.png-b1b6bc3e8da3073aaef251c7554d796f.ctex"
+path.bptc="res://.godot/imported/wanderer_gear_emit.png-b1b6bc3e8da3073aaef251c7554d796f.bptc.ctex"
+path.astc="res://.godot/imported/wanderer_gear_emit.png-b1b6bc3e8da3073aaef251c7554d796f.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "31491fec82edd5f324c63b20df04f22f"
@@ -14,12 +16,12 @@ generator_parameters={
 [deps]
 
 source_file="res://art/models/aaa/wanderer_gear_emit.png"
-dest_files=["res://.godot/imported/wanderer_gear_emit.png-b1b6bc3e8da3073aaef251c7554d796f.ctex"]
+dest_files=["res://.godot/imported/wanderer_gear_emit.png-b1b6bc3e8da3073aaef251c7554d796f.bptc.ctex", "res://.godot/imported/wanderer_gear_emit.png-b1b6bc3e8da3073aaef251c7554d796f.astc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

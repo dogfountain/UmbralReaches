@@ -3,20 +3,22 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://di5pjuiqi2o87"
-path="res://.godot/imported/bark_dead_albedo.png-52ef81ab9d4e5185fdaba0b37ebedcfe.ctex"
+path.bptc="res://.godot/imported/bark_dead_albedo.png-52ef81ab9d4e5185fdaba0b37ebedcfe.bptc.ctex"
+path.astc="res://.godot/imported/bark_dead_albedo.png-52ef81ab9d4e5185fdaba0b37ebedcfe.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://art/textures/flora/bark_dead_albedo.png"
-dest_files=["res://.godot/imported/bark_dead_albedo.png-52ef81ab9d4e5185fdaba0b37ebedcfe.ctex"]
+dest_files=["res://.godot/imported/bark_dead_albedo.png-52ef81ab9d4e5185fdaba0b37ebedcfe.bptc.ctex", "res://.godot/imported/bark_dead_albedo.png-52ef81ab9d4e5185fdaba0b37ebedcfe.astc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
