@@ -54,6 +54,22 @@ def is_collision(name):
     return any(w in n for w in COLLISION_WORDS)
 
 
+# Meshes the reduction never touches, by file (the key reduce_glb.py uses, relative to art/models) and object name; a name also
+# keeps its _LOD1/_LOD2 twins, whose budget is their build's own. The export hook (run.sh, key "") keeps them in every file.
+# G_Coat (Luke, 26 Nov): the wanderer's robe is simulated cloth; reduced 4.5x its skirt's triangles ran 12-19 cm (up to 63) and
+# the cloth drew faceted. Its levels come from tools/blender/wanderer_aaa.py stage_lods (LOD_RATIOS_PART).
+KEEP = {"aaa/wanderer.glb": ("G_Coat",)}
+
+
+def kept(key, name):
+    for f, names in KEEP.items():
+        if key in ("", f):
+            for n in names:
+                if name == n or name.startswith(n + "_LOD"):
+                    return True
+    return False
+
+
 def target_for(base, factor, floor):
     """Triangles a mesh that began at `base` should end with: untouched under 2 x floor (a prop of a few dozen triangles
     saves nothing and loses its shape), otherwise base / factor but never under `floor`."""
@@ -272,6 +288,9 @@ def reduce_scene(factor=10.0, floor=40, planar=False, normals=True, baseline=Non
         me = o.data
         mname = me.name
         if mname in done:
+            continue
+        if kept(key, o.name):
+            log("  %s kept at full detail (reduce_lib.KEEP)" % o.name)
             continue
         k = key + "/" + o.name
         now = tri_count(me)

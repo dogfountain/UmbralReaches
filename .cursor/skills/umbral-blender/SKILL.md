@@ -84,4 +84,5 @@ survive or the budget rises (x2, x3.5, x6) and finally the mesh is left alone. C
 touched. `reduce_baseline.json` holds each mesh's original triangle count, so a second run changes nothing.
 `reduce_check.py OLD NEW` compares nodes, skins, bind matrices and clips. Build scripts: `tools/blender/run.sh` loads
 `reduce_hook.py`, which reduces inside every glTF export (UMBRAL_REDUCE=0 for full detail). The wanderer runs 4.5x (body+head
-3x), never 10x. Flora is another agent's.
+3x), never 10x, except his coat: G_Coat and its LODs are never reduced (`reduce_lib.KEEP`; Luke, 26 Nov: the reduced cloth drew
+faceted). They ship from `wanderer_aaa.py --stage clothfix,coat`, spliced into the glb. Flora is another agent's.

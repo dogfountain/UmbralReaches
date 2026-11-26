@@ -20,6 +20,10 @@ const GAP_TOP := 0.72                    ## m: the clasp holds the fronts firmly
 const OPEN_TOP := 0.88                   ## m: the coat's fronts are separate cloth below this (the mesh is open down its front; the
                                          ## round-8 cut only parts the edges below ~0.62, but a sprinting knee rises to 0.75 and a
                                          ## seam sewn above it tore: the fronts part round the knee instead)
+const RADIUS_PCT := 0.9                  ## a particle's rest radius: this share of the coat's vertices round it lie nearer him. Round
+                                         ## 13: the median put the grid between the coat's layers (the lining 0.6-2 cm in, the modesty
+                                         ## panel deeper), nearer the legs than the cloth that is seen; the full-detail coat then
+                                         ## showed a leg through its front more often (review front peek 1.58%; at 0.9: 1.13%)
 
 static var _embed_cache := {}            ## mesh resource id -> the embedded ArrayMesh (built once per process)
 static var _grid_cache := {}             ## coat mesh resource id -> the grid (rest particles, hem, split ...)
@@ -238,7 +242,7 @@ static func _radius_at(v: PackedVector3Array, ang: PackedFloat32Array, rad: Pack
 					rs.append(rad[i])
 		if rs.size() >= 6:
 			rs.sort()
-			return rs[rs.size() / 2]
+			return rs[mini(int(rs.size() * RADIUS_PCT), rs.size() - 1)]
 	return 0.25
 
 
