@@ -492,8 +492,7 @@ static func _perch_auto(host: Node3D, space: PhysicsDirectSpaceState3D, at: Vect
 		var a := a0 + TAU * float(i) / 8.0
 		var f := Vector3(sin(a), 0, cos(a))
 		var g := RealmLayout.ground(space, at.x + f.x * PERCH_LOOK, at.z + f.z * PERCH_LOOK)
-		var near := RealmLayout.ground(space, at.x + f.x * PERCH_LOOK * 0.67, at.z + f.z * PERCH_LOOK * 0.67)       # the first stretch of the glide must fall too (world_poi_test looks 6 m out)
-		var drop := at.y - maxf(maxf(g, near), WATER)
+		var drop := at.y - maxf(g, WATER)
 		if drop > best_drop + (0.4 if i > 0 else 0.0):
 			best_drop = drop
 			best = f

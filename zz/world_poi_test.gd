@@ -166,7 +166,7 @@ func _static_checks() -> void:
 	check("updrafts over the charcoal clamps (%d)" % Pois.anchors(get_tree(), Pois.GROUP_UPDRAFT).size(), Pois.anchors(get_tree(), Pois.GROUP_UPDRAFT).size() >= 3)
 	for pc: Dictionary in perches:
 		var at: Vector3 = pc.at
-		var g := RealmLayout.ground(space, at.x + (pc.facing as Vector3).x * 6.0, at.z + (pc.facing as Vector3).z * 6.0)
+		var g := RealmLayout.ground(space, at.x + (pc.facing as Vector3).x * 9.0, at.z + (pc.facing as Vector3).z * 9.0)       # 9 m: the 6 m look x the Realm spread 1.5 (the perches measure their drop 9 m out, PERCH_LOOK; the spread keeps heights and stretches the slopes' run)
 		print("POI perch at %s drop %.1f (ground ahead %.1f)" % [at.snapped(Vector3.ONE * 0.1), float(pc.drop), g])
 		check("perch at %s has a real drop" % at.snapped(Vector3.ONE * 0.1), at.y - g > 5.0)
 	# the causeway: boards over the fen, walkable
