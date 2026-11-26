@@ -111,7 +111,7 @@ def grass_clump(mb, rng, n, hrange, wrange, cols, *, spread=0.25, lean=(0.15, 0.
 # another is shaded (1.0 ms of 2.1 at Fallowmere, native 1440 Cinematic). Here a clump is real blades: each a tapering strip
 # (root pair of vertices, one more pair part-way, a point at the tip), opaque, on the blade cell (a grey ramp, the biome's colour
 # on the vertices), so the shader (flora_blades.gdshader) never discards.
-BLADES = {"near": 12, "far": 4}            # blades a clump of the near / far mesh
+BLADES = {"near": 10, "far": 4}            # blades a clump of the near / far mesh
 
 
 def blade_solid(mb, rng, root, height, width, colr, *, lean=0.2, curl=0.2, twist=0.3, rows=(0.0, 0.5), cell=BLADE, phase=None,
@@ -133,7 +133,7 @@ def blade_solid(mb, rng, root, height, width, colr, *, lean=0.2, curl=0.2, twist
         radial = radial.normalized() if radial.length > 1e-4 else out
         nrm = (radial * 0.55 + V((0, 0, 1))).normalized()
         data = ((t, ph), (F.lerp(0.25, 1.0, t ** 0.7), F.smooth(0.5, 1.0, t) * tipk, glow, hue),
-                F.mixc(colr, tip, F.smooth(0.55, 1.0, t) * tipk * 0.6), nrm)
+                F.hcol(F.mixc(colr, tip, F.smooth(0.55, 1.0, t) * tipk * 0.6), 0.45 + 0.55 * F.smooth(0.0, 0.5, t)), nrm)   # (the painted clump's roots were dark: x0.45 at the root)
         if t < 1.0:
             w = width * (1.0 - t ** 2.2)
             verts.append([(mb.vert(p - sd * w * 0.5), (u0, uv_v)) + data, (mb.vert(p + sd * w * 0.5), (u1, uv_v)) + data])
@@ -150,17 +150,17 @@ def tuft_blades(mb, rng, size, cols, *, far=False, width=1.1, spread=0.1, lean=0
     """A clump of real blades (`tuft`'s arguments: the same size, colours, spread, tips, glow and alt palette). The near mesh's blades are
     two-row strips, the far mesh's a single triangle each and wider (nothing past ~18 m shows a curve)."""
     n = n or (BLADES["far"] if far else BLADES["near"])
-    reach = max(spread * 1.5, size * 0.28)               # the roots over the clump's heart, like the painted bunch's width
+    reach = max(spread * 1.5, size * 0.32)               # the roots over the clump's heart, like the painted bunch's width
     rows = (0.0,) if far else (0.0, 0.5)
     for i in range(n):
         r = reach * math.sqrt((i + rng.random() * 0.8) / n)
         a = rng.uniform(0, 2 * math.pi)
         root = V((math.cos(a) * r, math.sin(a) * r, -0.03))
-        h = size * rng.uniform(0.55, 1.05) * (1.0 - 0.3 * r / reach)
+        h = size * rng.uniform(0.45, 1.0) * (1.0 - 0.3 * r / reach)
         pal = alt[0] if (alt is not None and i >= n - max(1, int(round(n * alt[1])))) else cols
-        colr = F.hcol(F.mixc(rng.choice(pal), rng.choice(pal), rng.random()), rng.uniform(0.85, 1.15) * TEXK * gain)
-        w = size * rng.uniform(0.1, 0.15) * width * (2.0 if far else 1.0)
-        blade_solid(mb, rng, root, h, w, colr, lean=rng.uniform(0.05, 0.3) + bend * 0.8, curl=rng.uniform(0.05, 0.3), twist=rng.uniform(-0.5, 0.5),
+        colr = F.hcol(F.mixc(rng.choice(pal), rng.choice(pal), rng.random()), rng.uniform(0.7, 1.2) * TEXK * gain)
+        w = size * rng.uniform(0.18, 0.27) * width * (2.0 if far else 1.0)
+        blade_solid(mb, rng, root, h, w, colr, lean=rng.uniform(0.1, 0.45) + bend * 0.8, curl=rng.uniform(0.1, 0.4), twist=rng.uniform(-0.5, 0.5),
                     rows=rows, cell=bcell, glow=glow, hue=hue, tip=F.hcol(tip, TEXK), tipk=tipk, centre=V((0, 0, 0)),
                     az=a + rng.uniform(-0.5, 0.5))
 

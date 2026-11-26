@@ -29,6 +29,13 @@ const LOD2_END := 125.0
 ## the grass's near clump gives way to its far clump plant by plant from this distance (staggered over 4 m by each plant's hash)
 const GRASS_SWAP := 18.0
 
+## 26 Nov (the flora GPU order): the meshes' bounds as they were before the leaf cards were trimmed to their alpha hulls and the grass
+## became blades (tools/flora_footprints.gd, from the pre-trim GLBs). Tree placement reads bounds (realm_flora.gd mesh_aabb, _clash), so
+## it reads these (FloraAssets.aabb), and the layout is the one the quads made.
+const FOOTPRINTS := "res://art/models/flora/footprints.json"
+static var _foot := {}
+static var _foot_read := false
+
 static var _kinds := {}
 static var _has := {}
 static var _mats := {}
@@ -92,6 +99,29 @@ static func kind(id: String) -> Dictionary:
 	return d
 
 
+## The recorded footprint of the mesh node `name` of the model file `file` (no extension), stamped on the mesh.
+static func _stamp(m: Mesh, file: String, name: String) -> void:
+	if m == null:
+		return
+	if not _foot_read:
+		_foot_read = true
+		var txt := FileAccess.get_file_as_string(FOOTPRINTS)
+		var parsed: Variant = JSON.parse_string(txt) if txt != "" else null
+		if parsed is Dictionary:
+			_foot = parsed
+	var v: Variant = _foot.get("%s/%s" % [file, name])
+	if v is Array and (v as Array).size() == 6:
+		var a: Array = v
+		m.set_meta(&"footprint", AABB(Vector3(a[0], a[1], a[2]), Vector3(a[3], a[4], a[5])))
+
+
+## A mesh's bounds for PLACEMENT: the recorded pre-trim footprint when it has one, else its own.
+static func aabb(m: Mesh) -> AABB:
+	if m != null and m.has_meta(&"footprint"):
+		return m.get_meta(&"footprint") as AABB
+	return m.get_aabb()
+
+
 static func _tree(id: String) -> Dictionary:
 	var sp := id.substr(0, id.rfind("_"))
 	var ps := load(DIR + id + ".glb") as PackedScene
@@ -105,6 +135,7 @@ static func _tree(id: String) -> Dictionary:
 	for n in root.find_children("*", "MeshInstance3D", true, false):
 		var mi := n as MeshInstance3D
 		meshes[String(mi.name)] = _dress(mi.mesh)
+		_stamp(mi.mesh, id, String(mi.name))
 	d.solid = meshes.get("LOD0_bark")
 	d.cards = meshes.get("LOD0_leaf")
 	d.lods = [[meshes.get("LOD1_bark"), meshes.get("LOD1_leaf")], [meshes.get("LOD2_bark"), meshes.get("LOD2_leaf")]]
@@ -153,10 +184,13 @@ static func _ground(id: String, sp: String) -> Dictionary:
 		var bark := root.find_child(vid + "_bark", true, false) as MeshInstance3D
 		if leaf != null:
 			d.cards = _dress(leaf.mesh)
+			_stamp(leaf.mesh, "ground_" + sp, String(leaf.name))
 		var far := root.find_child(vid + "_far", true, false) as MeshInstance3D
 		if far != null:
+			_stamp(far.mesh, "ground_" + sp, String(far.name))
 			d.far = _dress(far.mesh)                  # the grass's far clump: flora_emit swaps to it per plant past GRASS_SWAP
 		if bark != null:
+			_stamp(bark.mesh, "ground_" + sp, String(bark.name))
 			d.solid = _dress(bark.mesh)
 		var meta := root.find_child(vid + "_META", true, false) as Node3D
 		if meta != null:

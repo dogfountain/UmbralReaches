@@ -848,7 +848,7 @@ def simplify_cover(poly, nmax, lo=0.0, hi=1.0):
             x = _line_x(p0, a, b, p3)
             if x is None or not (lo - 1e-9 <= x[0] <= hi + 1e-9 and lo - 1e-9 <= x[1] <= hi + 1e-9):
                 continue
-            add = _cross(a, x, b) * -0.5            # (the triangle a, x, b is outside the edge a-b: clockwise from the inside)
+            add = _cross(a, x, b) * 0.5             # (the triangle a, x, b lies outside the edge a-b, to its right: positive area)
             if add < -1e-9:
                 continue
             if best is None or add < best[0]:
