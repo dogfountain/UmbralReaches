@@ -1,3 +1,4 @@
+lamps/cell_7
 lamps/cell_8
 lamps/ledge_0
 lamps/wf_bank_e
