@@ -149,8 +149,20 @@ Each phase ends **playable** and is checked against the Godot reference (stills 
 - memory under 3 GB;
 - Mac app build and signing for Luke's own use.
 
-Rough total: **5-8 months** of agent-heavy work to full parity, with something playable at the end of phase 1 and the world
-explorable at the end of phases 2-3. These are estimates, not measurements.
+**Pace (corrected 26 Nov, Luke: "I built this game in 3 weeks"):** the original game, design included, took about 3 weeks with
+agents. A port is translation against a finished spec with every asset in hand, so plan on about **2-4 weeks** to a fully
+playable port, with the phases run as parallel agent workstreams rather than in sequence. Rough guide:
+- days 1-3: phases 0-1 (foundations, the wanderer at Fallowmere);
+- week 1-2: the Realm, atmosphere and weather in parallel;
+- week 2-3: gameplay, UI and audio in parallel;
+- then look-and-feel parity polish and perf.
+
+The real bottlenecks are:
+- the engine gaps (custom volumetric fog, SSR, the robe compute cloth, flora instancing): a few days each;
+- tuning the look and the feel side by side, which needs Luke's eyes;
+- machine throughput (at most two heavy runs at once).
+
+The phase durations below are the old sequential estimates; read them as relative size only.
 
 ## 5. How the agents work there
 
