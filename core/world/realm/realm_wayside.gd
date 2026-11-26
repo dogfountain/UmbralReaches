@@ -223,9 +223,8 @@ static func _interests(root: Node) -> void:
 	var pt: Vector2 = fen.get("POSTERN_TOP", Vector2.ZERO)             # the lay brothers' stair itself, from its crest down to the fen (the walk up to the postern: a stone stood in it)
 	if pt != Vector2.ZERO:
 		_keep_line([pt, pt + (fen.get("POSTERN_DIR", Vector2(0, -1)) as Vector2).normalized() * 36.0], KEEP_WALK)
-	var cairn: Variant = (load("res://core/life/secrets/site_wood.gd") as GDScript).get_script_constant_map().get("CAIRN")        # Hobb's cairn stair (secrets build after this plan: a piece stood in it)
-	if cairn is Vector2:
-		_keep_line([cairn, (cairn as Vector2) + Vector2(0.0, 14.0)], KEEP_WALK)
+	var cairn: Vector2 = (load("res://core/life/secrets/site_wood.gd") as GDScript).get_script_constant_map().get("CAIRN", Vector2.ZERO)
+	if cairn != Vector2.ZERO: _keep_line([cairn, cairn + Vector2(0.0, 14.0)], KEEP_WALK)        # Hobb's cairn stair (secrets build after this plan: a piece stood in it)
 	var cast := load("res://core/life/village/village_cast.gd") as GDScript
 	var outposts: Dictionary = cast.get_script_constant_map().get("OUTPOSTS", {}) if cast else {}
 	for id: String in outposts:
