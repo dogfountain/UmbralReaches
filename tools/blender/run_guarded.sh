@@ -82,13 +82,13 @@ case "${GUARD_IS_CAPTURE:-0}:$1" in
 esac
 # No debug run may hang (Luke, 25 Nov). Two watchdogs: a wall-clock cap, GUARD_MAX_S (Godot 1800 s, anything else 3600 s; a
 # 20-minute soak fits; raise it on the command line only for a run known to need longer), and a stall check: when the run and
-# every process under it use no CPU at all for GUARD_IDLE_S (default 180) seconds it is deadlocked (a Godot window or a bake
+# every process under it use under GUARD_IDLE_PCT (5 %) of one core for GUARD_IDLE_S (default 120) seconds it is deadlocked (a Godot window or a bake
 # always burns CPU), so it is killed. Either prints "GUARD killed ... (ran over N s)" or "(hung: no CPU for N s)" and exits 137.
 case "$*" in
 	*godot*) GUARD_MAX_S=${GUARD_MAX_S:-1800} ;;
 	*) GUARD_MAX_S=${GUARD_MAX_S:-3600} ;;
 esac
-GUARD_IDLE_S=${GUARD_IDLE_S:-180}
+GUARD_IDLE_S=${GUARD_IDLE_S:-120}
 tree() {      # the run and every process under it, at any depth
 	local q=$1
 	echo $q
@@ -98,13 +98,20 @@ tree() {      # the run and every process under it, at any depth
 pid=$!
 page=$(pagesize)
 started=$(date +%s)
-last_cpu=""
+win_t=$started
+win_cpu=0
 idle_since=$started
+GUARD_IDLE_PCT=${GUARD_IDLE_PCT:-5}      ## under this share of one core over 10 s windows, for GUARD_IDLE_S, is a hang
 while kill -0 $pid 2>/dev/null; do
 	procs=($(tree $pid))
 	now=$(date +%s)
-	cpu=$(ps -o time= -p ${(j:,:)procs} 2>/dev/null | tr -d ' \n')
-	if [ "$cpu" != "$last_cpu" ]; then last_cpu=$cpu; idle_since=$now; fi
+	# CPU seconds of the run and everything under it; a 10 s window under GUARD_IDLE_PCT of one core counts as idle (26 Nov: a
+	# cache-loading capture hung at 1-2 % CPU with a grey window, which the old any-tick-counts check never caught)
+	cpu_s=$(ps -o time= -p ${(j:,:)procs} 2>/dev/null | awk -F: '{ t = 0; for (i = 1; i <= NF; i++) t = t * 60 + $i; s += t } END { printf "%.2f", s }')
+	if [ $((now - win_t)) -ge 10 ]; then
+		if awk -v a=$cpu_s -v b=$win_cpu -v d=$((now - win_t)) -v p=$GUARD_IDLE_PCT 'BEGIN {exit !((a - b) > d * p / 100.0)}'; then idle_since=$now; fi
+		win_t=$now; win_cpu=$cpu_s
+	fi
 	rss_kb=0
 	for p in $procs; do
 		r=$(ps -o rss= -p $p 2>/dev/null | tr -d ' ')
@@ -129,7 +136,7 @@ while kill -0 $pid 2>/dev/null; do
 	[ -n "$reason" ] && [ -n "$newest" ] && [ "$newest" != "$slot" ] && reason=""
 	if [ $rss_kb -gt $((GUARD_RSS_GB * 1048576)) ]; then reason="resident $((rss_kb / 1024)) MB over ${GUARD_RSS_GB} GB"; fi
 	if [ $((now - started)) -ge $GUARD_MAX_S ]; then reason="ran over ${GUARD_MAX_S} s"; fi
-	if [ $((now - idle_since)) -ge $GUARD_IDLE_S ]; then reason="hung: no CPU for $((now - idle_since)) s"; fi
+	if [ $((now - idle_since)) -ge $GUARD_IDLE_S ]; then reason="hung: under ${GUARD_IDLE_PCT} % CPU for $((now - idle_since)) s"; fi
 	if [ -n "$reason" ]; then
 		echo "GUARD killed $* ($reason)" >&2
 		# asked to quit first (SIGTERM, up to 3 s) so the GPU driver and Metal tear the process down cleanly: on 25-26 Nov wired
