@@ -75,7 +75,7 @@ static func _mark(id: String) -> void:
 ## `LOADING_PHASE at:<name> <ms>` (engine uptime when it ended).
 static func phase(name: String, since_usec: int) -> void:
 	print("LOADING_PHASE %s %d" % [name, (Time.get_ticks_usec() - since_usec) / 1000])
-	print("LOADING_PHASE at:%s %d" % [name, Time.get_ticks_msec()])
+	print("LOADING_PHASE at:%s %d (heap %d MB, peak %d MB)" % [name, Time.get_ticks_msec(), OS.get_static_memory_usage() >> 20, OS.get_static_memory_peak_usage() >> 20])
 
 
 static func prof_add(key: String, since_usec: int) -> void:
