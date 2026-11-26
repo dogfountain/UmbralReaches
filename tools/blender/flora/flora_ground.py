@@ -234,7 +234,8 @@ def dome_cards(mb, rng, n, cell_rect, rad, sizes, *, tint_cols, leafmode=True, g
             ang = rng.uniform(0, math.pi) + j * math.pi / 2
             sd = (side * math.cos(ang) + s2 * math.sin(ang)).normalized()
             F.card(mb, p - up * s * 0.25, up, sd, s, cell_rect, bend=0.12, segs=1 if singles else 2, sway=sway, flutter_phase=(ph + 0.3 * j) % 1, occl=occl,
-                   normal_fn=nfn, tint=tint, flip=rng.random() < 0.5, held=0.15)
+                   normal_fn=nfn, tint=tint, flip=rng.random() < 0.5, held=0.15,
+                   hull=F.leaf_hull(cell_rect, 6) if (singles and leafmode) else None)       # (a bush's card: the leaf cell's hull, 26 Nov)
             if not leafmode:
                 for i in range(len(mb.c0) - (4 if singles else 8), len(mb.c0)):
                     fl, fph, oc, lf = mb.c0[i]

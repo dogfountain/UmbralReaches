@@ -896,7 +896,7 @@ static func mesh_aabb(id: String) -> AABB:
 		var d: Dictionary = TreeGen.kind(kid)
 		for key: String in ["solid", "cards"]:
 			if d[key] != null:
-				var b: AABB = (d[key] as Mesh).get_aabb()
+				var b: AABB = FloraAssets.aabb(d[key] as Mesh)
 				out = b if first else out.merge(b)
 				first = false
 	_aabbs[id] = out
@@ -957,7 +957,7 @@ static func _clash(space: PhysicsDirectSpaceState3D, id: String, xf: Transform3D
 		for kid: String in ([id, id + "@far"] if id.substr(0, id.rfind("_")) in TreeGen.FAR else [id]):
 			var kd: Dictionary = TreeGen.kind(kid)
 			if kd.cards != null:
-				var cb: AABB = (kd.cards as Mesh).get_aabb()
+				var cb: AABB = FloraAssets.aabb(kd.cards as Mesh)
 				var cc := xf * Vector3(cb.get_center().x, cb.position.y, cb.get_center().z)
 				boxes.append(AABB(Vector3(cc.x - hw, cc.y, cc.z - hw), Vector3(hw * 2.0, 2.6 * sc, hw * 2.0)))
 		var fr := Rect2(full.position.x, full.position.z, full.size.x, full.size.z)

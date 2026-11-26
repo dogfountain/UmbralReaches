@@ -100,6 +100,12 @@ func _check(main: Node) -> void:
 			if worst == "": worst = "%s floats %.2f at %s" % [tr[1], gap, b]
 	if floating > 0: bad.append("%d trunks float" % floating)
 	print("FLORA_CHECK trees %d, instances %d, max trunk gap %.2f, build %d ms" % [Flora.trees.size(), Flora.instance_list().size(), max_gap, Flora.build_ms])
+	# the tree layout as one hash (26 Nov, flora GPU order): the same trees in the same places as master's, whatever the card meshes are
+	var th: Array = []
+	for tr: Array in Flora.trees:
+		th.append("%s|%.2f|%.2f|%.2f|%.3f|%.3f" % [tr[1], (tr[0] as Vector3).x, (tr[0] as Vector3).y, (tr[0] as Vector3).z, float(tr[2]), float(tr[3])])
+	th.sort()
+	print("FLORA_CHECK treehash %s (%d trees)" % ["\n".join(th).sha256_text().substr(0, 16), th.size()])
 	if Flora.build_ms > 4000: bad.append("build %d ms > 4000" % Flora.build_ms)
 	if worst != "": print("FLORA_CHECK first offender: ", worst)
 	print("FLORA_CHECK ", "PASS" if bad.is_empty() else "FAIL " + ", ".join(bad))
