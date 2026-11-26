@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://nh8imracfvhd"
-path="res://.godot/imported/chanter_chanter_gear_albedo.png-ed8d11a4858f4134deab5d9a09b759f1.ctex"
+path.bptc="res://.godot/imported/chanter_chanter_gear_albedo.png-ed8d11a4858f4134deab5d9a09b759f1.bptc.ctex"
+path.astc="res://.godot/imported/chanter_chanter_gear_albedo.png-ed8d11a4858f4134deab5d9a09b759f1.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "79fb8d48744abe3e589b0fe37e044a1f"
@@ -14,12 +16,12 @@ generator_parameters={
 [deps]
 
 source_file="res://art/models/aaa/chanter_chanter_gear_albedo.png"
-dest_files=["res://.godot/imported/chanter_chanter_gear_albedo.png-ed8d11a4858f4134deab5d9a09b759f1.ctex"]
+dest_files=["res://.godot/imported/chanter_chanter_gear_albedo.png-ed8d11a4858f4134deab5d9a09b759f1.bptc.ctex", "res://.godot/imported/chanter_chanter_gear_albedo.png-ed8d11a4858f4134deab5d9a09b759f1.astc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

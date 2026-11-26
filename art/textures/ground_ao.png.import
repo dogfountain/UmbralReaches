@@ -3,20 +3,22 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c4liby1br2xn7"
-path="res://.godot/imported/ground_ao.png-4ca4ff722251e5c8865484b9c10f10ed.ctex"
+path.bptc="res://.godot/imported/ground_ao.png-4ca4ff722251e5c8865484b9c10f10ed.bptc.ctex"
+path.astc="res://.godot/imported/ground_ao.png-4ca4ff722251e5c8865484b9c10f10ed.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://art/textures/ground_ao.png"
-dest_files=["res://.godot/imported/ground_ao.png-4ca4ff722251e5c8865484b9c10f10ed.ctex"]
+dest_files=["res://.godot/imported/ground_ao.png-4ca4ff722251e5c8865484b9c10f10ed.bptc.ctex", "res://.godot/imported/ground_ao.png-4ca4ff722251e5c8865484b9c10f10ed.astc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

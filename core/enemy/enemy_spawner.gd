@@ -36,7 +36,7 @@ const REALM_CAMPS: Array[Dictionary] = [
 	# r31: a Tollman rides with it (kill it before it rings, or the Thornwood comes) and a Gaunt darts
 	{"at": Vector3(-228.0, 60.0, -73.5), "kinds": ["bulwark", "chanter", "gaunt", "wretch", "tollman"], "probe": 0.0, "r": 3.0},   # Thornwood deep, between west_track and the henge (18 Nov: -126,-32 was on the 1.6x raid floor; -176,-36 stood on the West March Wall once it bent out past the Holds)
 	{"at": Vector3(-147.0, 60.0, -0.5), "kinds": ["leaper", "husk"], "probe": 0.0},                 # Thornwood west (18 Nov: -84,22 was on the 1.6x raid floor; -90,46 by the woodcutter's walk, -80,56 on the road, -74,32 and -70,40 crowd the -66,24 camp and the west yard)
-	{"at": Vector3(-143.5, 60.0, -156.5), "kinds": ["mite", "mite", "mite", "mite", "mite"], "probe": 0.0, "r": 1.6},   # Thornwood under the Crowns: a swarm nest (18 Nov: off the 1.6x raid floor)
+	{"at": Vector3(-143.5, 60.0, -167.5), "kinds": ["mite", "mite", "mite", "mite", "mite"], "probe": 0.0, "r": 1.6},   # Thornwood under the Crowns: a swarm nest (18 Nov: off the 1.6x raid floor)
 	{"at": Vector3(-109.0, 60.0, -4.5), "kinds": ["wretch", "spitter"], "probe": 0.0},              # Thornwood's village edge, back in the trees (47 m from the green and 5 m off west_way, it held the walk out of the village)
 	{"at": Vector3(141.0, 60.0, -31.5), "kinds": ["ossuant", "wretch"], "probe": 0.0},              # Hollow Fen east
 	{"at": Vector3(129.0, 60.0, -129.0), "kinds": ["burrower", "spitter", "burrower"], "probe": 0.0},    # Hollow Fen north: the soft ground (r30: 10 m+ inside the bounds, off the barrows)
@@ -45,12 +45,12 @@ const REALM_CAMPS: Array[Dictionary] = [
 	# r29: east_way had no camp within 18 m of it in 83 m (zz critA density: 3.6 foes / 100 m against
 	# 19 on west_way); a small pack on its first stretch, 9 m off the path
 	{"at": Vector3(64.5, 60.0, -25.5), "kinds": ["wretch", "crawler", "spitter", "tollman"], "probe": 0.0},     # east_way, past the rift's shoulder
-	{"at": Vector3(138.0, 60.0, -71.5), "kinds": ["ossuant", "ossuant", "quiller"], "probe": 0.0},              # Barrow Field (r29: was at -50, inside secrets_barrow: skipped; r30: 10 m+ inside the bounds)
-	{"at": Vector3(90.0, 60.0, -118.5), "kinds": ["bulwark", "quiller", "wretch"], "probe": 0.0},   # above fen_descent
+	{"at": Vector3(142.0, 60.0, -71.5), "kinds": ["ossuant", "ossuant", "quiller"], "probe": 0.0},              # Barrow Field (r29: was at -50, inside secrets_barrow: skipped; r30: 10 m+ inside the bounds)
+	{"at": Vector3(103.0, 60.0, -112.0), "kinds": ["bulwark", "quiller", "wretch"], "probe": 0.0},   # above fen_descent
 	{"at": Vector3(-90.0, 60.0, 100.5), "kinds": ["husk", "gaunt"], "probe": 0.0},                 # Pilgrims' Road west, 10 m+ off the road
 	{"at": Vector3(-126.0, 60.0, 115.5), "kinds": ["burrower", "wretch"], "probe": 0.0},             # south of the road beyond the chapel, at the orchard's edge (it lay 47 m from the green, on the road out of the village)
 	{"at": Vector3(120.0, 60.0, 57.0), "kinds": ["chanter", "husk", "crawler"], "probe": 0.0},      # Pilgrims' Road east, back from the road (it stood 4.7 m off it)
-	{"at": Vector3(-35.0, 60.0, -10.0) + Endgame.O, "kinds": ["quiller", "leaper"], "probe": 0.0},             # rift rim west (r31 merge: off the secret bridge's landing at -23.5,-5.3, where a pounce threw you into the rift; r34 enemies: was -38,6, 7 m from the Shrine fire: in its light)
+	{"at": Vector3(-35.0, 60.0, -18.0) + Endgame.O, "kinds": ["quiller", "leaper"], "probe": 0.0},             # rift rim west (r31 merge: off the secret bridge's landing at -23.5,-5.3, where a pounce threw you into the rift; r34 enemies: was -38,6, 7 m from the Shrine fire: in its light)
 	{"at": Vector3(46.0, 60.0, -10.0) + Endgame.O, "kinds": ["wretch", "crawler"], "probe": 0.0},              # rift rim east, on the flat past its east berm (the rim went east with the rift: Endgame; its old ledge is a slope there)
 	# --- r34 enemies: the new ground at the old density (docs/r34/layout.md: ~4 camps per 10,000 m²,
 	# ~1 foe per 1,000 m²), each region its own roster and a reason. Every camp: 10 m+ inside BOUNDS,
@@ -81,7 +81,7 @@ const REALM_CAMPS: Array[Dictionary] = [
 	{"at": Vector3(-184.0, 60.0, 161.5), "kinds": ["burrower", "mite", "mite", "mite"], "probe": 0.0, "r": 1.8},     # the press-house rows
 	# The Waiting Field (tier 1): the pilgrims, buried facing the mountain, waiting. Risen Pilgrims lie
 	# under their graves until you walk among them; ossuants and chanters keep the vigil.
-	{"at": Vector3(-67.0, 60.0, 205.0), "kinds": ["pilgrim", "pilgrim", "chanter"], "probe": 0.0},  # the west tombs
+	{"at": Vector3(-64.5, 60.0, 199.5), "kinds": ["pilgrim", "pilgrim", "chanter"], "probe": 0.0},  # the west tombs (inside the Waiting Field's west edge: at -67, 205 the spread put it in the Ossuary's ground and the field fielded no chanter)
 	{"at": Vector3(-9.0, 60.0, 173.0), "kinds": ["ossuant", "pilgrim", "ossuant"], "probe": 0.0},   # the east tombs
 	{"at": Vector3(-49.0, 60.0, 199.0), "kinds": ["pilgrim", "pilgrim", "pilgrim", "pilgrim"], "probe": 0.0, "r": 3.0},   # a row of graves below the mausoleum
 	{"at": Vector3(-77.0, 60.0, 169.0), "kinds": ["chanter", "ossuant", "quiller"], "probe": 0.0},  # the field's west edge (was -36,124: 12 m from Sister Agathe's fire)

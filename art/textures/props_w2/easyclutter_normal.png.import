@@ -3,20 +3,22 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://vjbsbthl0f1l"
-path="res://.godot/imported/easyclutter_normal.png-d5eab5e3e7b7406e3bdd1bda51e374cc.ctex"
+path.bptc="res://.godot/imported/easyclutter_normal.png-d5eab5e3e7b7406e3bdd1bda51e374cc.bptc.ctex"
+path.astc="res://.godot/imported/easyclutter_normal.png-d5eab5e3e7b7406e3bdd1bda51e374cc.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://art/textures/props_w2/easyclutter_normal.png"
-dest_files=["res://.godot/imported/easyclutter_normal.png-d5eab5e3e7b7406e3bdd1bda51e374cc.ctex"]
+dest_files=["res://.godot/imported/easyclutter_normal.png-d5eab5e3e7b7406e3bdd1bda51e374cc.bptc.ctex", "res://.godot/imported/easyclutter_normal.png-d5eab5e3e7b7406e3bdd1bda51e374cc.astc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

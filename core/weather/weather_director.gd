@@ -96,6 +96,13 @@ func force(id: String, at := Vector2.INF) -> Dictionary:
 	return ev
 
 
+## End every live event at once (the weather's own "clear": tests and debugging) and hold the next roll off for `gap` seconds.
+## Their weights ease to nothing over WxState's own ease, so no light, fog or sky is left of them.
+func clear_events(gap := 240.0) -> void:
+	events.clear()
+	_gap = maxf(_gap, gap)
+
+
 func _make(id: String, c: Vector2, vel: Vector2) -> Dictionary:
 	var life: Array = Kinds.f(id, "life", [40.0, 90.0, 40.0])
 	return {"id": id, "c": c, "vel": vel, "t": 0.0, "r": float(Kinds.f(id, "r", 0.0)), "life": life,

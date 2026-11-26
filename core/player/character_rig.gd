@@ -338,31 +338,23 @@ func _bake_body() -> void:
 	_body_mi.skeleton = NodePath("..")
 	for si in _body_mi.mesh.get_surface_count():
 		_body_mi.set_surface_override_material(si, WBody.material(_body_mi.mesh.surface_get_name(si)))
-	var shadow := MeshInstance3D.new()
-	shadow.name = "ShadowProxy"
-	shadow.mesh = meshes[1]
-	shadow.skin = skin
-	shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
-	shadow.extra_cull_margin = 1.0
-	shadow.layers = LightPolicy.MOON_PROXY_LAYER    # the moon's proxy: the hand lantern's shadow leaves it out (light_policy.gd)
-	_skel.add_child(shadow)
-	shadow.skeleton = NodePath("..")
-	var lshadow := MeshInstance3D.new()           # ~600 triangles, seen only by the hand lantern's shadow map
-	lshadow.name = "LanternShadowProxy"
-	lshadow.mesh = meshes[2]
-	lshadow.skin = skin
-	lshadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
-	lshadow.extra_cull_margin = 1.0
-	lshadow.layers = LightPolicy.LANTERN_PROXY_LAYER
-	_skel.add_child(lshadow)
-	lshadow.skeleton = NodePath("..")
-	_cloth.clear()
-	_cloth.append(_body_mi)
-	_bone_prev.clear()
-	_bone_cur.clear()
-	for i in _drivers.size():
-		_bone_prev.append(rests[i])
-		_bone_cur.append(rests[i])
+	_shadow_proxy("ShadowProxy", meshes[1], skin, LightPolicy.MOON_PROXY_LAYER)       # the moon's proxy: the hand lantern's shadow leaves it out (light_policy.gd)
+	_shadow_proxy("LanternShadowProxy", meshes[2], skin, LightPolicy.LANTERN_PROXY_LAYER)       # ~600 triangles, seen only by the hand lantern's shadow map
+	_cloth.assign([_body_mi])
+	_bone_prev.assign(rests)
+	_bone_cur.assign(rests)
+
+
+func _shadow_proxy(nm: String, mesh: Mesh, skin: Skin, layers: int) -> void:
+	var mi := MeshInstance3D.new()
+	mi.name = nm
+	mi.mesh = mesh
+	mi.skin = skin
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	mi.extra_cull_margin = 1.0
+	mi.layers = layers
+	_skel.add_child(mi)
+	mi.skeleton = NodePath("..")
 
 
 ## Transform of a node under this rig, relative to the rig (no tree needed).

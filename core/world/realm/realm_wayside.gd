@@ -28,6 +28,7 @@ const PlacementLog := preload("res://core/world/realm/placement_log.gd")
 const PlacementCacheRef := preload("res://core/world/realm/placement_cache.gd")
 const FadeGuard := preload("res://core/world/fade_guard.gd")
 const GroundFollow := preload("res://core/world/realm/ground_follow.gd")
+const Names := preload("res://core/world/realm/wayside_names.gd")
 
 const GAP_WAY := 30.0        ## along a way, the next place worth a look is never further than this
 const GAP_OPEN := 44.0       ## off the ways
@@ -219,6 +220,11 @@ static func _interests(root: Node) -> void:
 		var line: Variant = fen.get(walk, [])
 		if line is Array:
 			_keep_line(line as Array, KEEP_WALK)
+	var pt: Vector2 = fen.get("POSTERN_TOP", Vector2.ZERO)             # the lay brothers' stair itself, from its crest down to the fen (the walk up to the postern: a stone stood in it)
+	if pt != Vector2.ZERO:
+		_keep_line([pt, pt + (fen.get("POSTERN_DIR", Vector2(0, -1)) as Vector2).normalized() * 36.0], KEEP_WALK)
+	var cairn: Vector2 = (load("res://core/life/secrets/site_wood.gd") as GDScript).get_script_constant_map().get("CAIRN", Vector2.ZERO)
+	if cairn != Vector2.ZERO: _keep_line([cairn, cairn + Vector2(0.0, 14.0)], KEEP_WALK)        # Hobb's cairn stair (secrets build after this plan: a piece stood in it)
 	var cast := load("res://core/life/village/village_cast.gd") as GDScript
 	var outposts: Dictionary = cast.get_script_constant_map().get("OUTPOSTS", {}) if cast else {}
 	for id: String in outposts:
@@ -596,12 +602,6 @@ static func _shore_yaw(q: Vector2) -> float:
 	return atan2(-dirv.x, -dirv.y)
 
 
-static func _ctx(q: Vector2) -> String:
-	if RealmLayout.path_dist(q) < 16.0:
-		return "way"
-	return "wood" if RealmLayout.biome_at(q.x, q.y) == "oldforest" else "open"
-
-
 # --- the passes ------------------------------------------------------------------------------------
 
 ## A lookout on each region's most prominent rise (one per region, where one stands clear of the rest).
@@ -742,7 +742,7 @@ static func _open() -> void:
 		if region == "":
 			continue
 		rejects["open gaps"] = int(rejects.get("open gaps", 0)) + 1
-		var ctx := _ctx(q)
+		var ctx := Names.ctx(q)
 		var qs: Array = [q]
 		for r: float in [4.0, 8.0, 12.0]:
 			for i in 6:
@@ -779,7 +779,7 @@ static func _dress() -> void:
 		if region == "":
 			continue
 		rejects["dress tries"] = int(rejects.get("dress tries", 0)) + 1
-		var ctx := _ctx(q)
+		var ctx := Names.ctx(q)
 		var kinds: Array[String] = []
 		for kind: String in _kinds_for(region, q, ctx if ctx != "wood" else "open"):
 			if bool(Themes.KINDS[kind].get("dress", false)) and kinds.size() < 2:
@@ -826,9 +826,9 @@ static func _assign() -> void:
 			best["name"] = String(e.name)
 			best["line"] = String(e.line)
 			best["poi"] = "way_" + String(e.id)
-			_give_lore(best, String(e.lore))
+			Names.give_lore(best, String(e.lore))
 			if bool(e.get("box", false)):
-				_give_box(best, "way_" + String(e.id), boxes)
+				Names.give_box(best, "way_" + String(e.id), boxes)
 	# one more box in each themed region that has none yet, on a place that can hold one
 	for region: String in Themes.REGIONS:
 		var want := 2 if region in RealmReaches.IDS else 1
@@ -836,19 +836,19 @@ static func _assign() -> void:
 			if int(boxes.get(region, 0)) >= want:
 				break
 			if v.region == region and String(v.get("box", "")) == "" and bool(Themes.KINDS[v.kind].get("cache", false)):
-				_give_box(v, "way_%s_%s" % [region, v.id], boxes)
+				Names.give_box(v, "way_%s_%s" % [region, v.id], boxes)
 	for region: String in Themes.LORE:
 		for e: Array in Themes.LORE[region]:
 			var done := false
 			for v: Dictionary in plan:
 				if v.region == region and String(v.get("lore", "")) == "" and String(v.kind) in (e[1] as Array):
-					_give_lore(v, String(e[0]))
+					Names.give_lore(v, String(e[0]))
 					done = true
 					break
 			if not done:
 				var f := _force(region, ["milestone"])
 				if not f.is_empty():
-					_give_lore(f, String(e[0]))
+					Names.give_lore(f, String(e[0]))
 
 
 ## A place of one of `kinds` in `region` where the passes left none: the open ground nearest the region's ways. A
@@ -919,40 +919,6 @@ static func _force_spots(rd: Dictionary, stage: int) -> Array:
 	# (a region with no room for the kind gives up soon; the last stage looks deeper in, past the ways' busy
 	# verges: 19 Nov, the downs' 150 nearest spots all had a place on them and the Lost Fold went unbuilt)
 	return qs.slice(0, 150 if stage < 3 else 450)
-
-
-## Give a place its writing: its own carrier piece if it has one of the right kind, else a carrier beside it.
-static func _give_lore(v: Dictionary, id: String) -> void:
-	if id == "":
-		return
-	v["lore"] = id
-	for e: Dictionary in v.geo:
-		if e.t == "lore":
-			if e.c != "waystone":
-				var lp := (v.xf as Transform3D) * Vector3((e.p as Vector2).x, 0.0, (e.p as Vector2).y)
-				(v.feet as Array).append(Rect2(Vector2(lp.x, lp.z) - Vector2(0.75, 0.75), Vector2(1.5, 1.5)))
-			return
-	var c := "page"
-	if String(v.kind) in ["stones", "circle", "barrow", "cairns", "bones", "debris", "lookout"]:
-		c = "rune"
-	elif String(v.kind) in ["fold", "farm"]:
-		c = "notice"
-	elif String(v.kind) in ["well", "blocks"]:
-		c = "tablet"
-	var r := float(v.r)
-	var q := Vector2(r * 0.45, -r * 0.8)
-	(v.geo as Array).append({"t": "lore", "c": c, "p": q})
-	var p := (v.xf as Transform3D) * Vector3(q.x, 0.0, q.y)
-	(v.feet as Array).append(Rect2(Vector2(p.x, p.z) - Vector2(0.7, 0.7), Vector2(1.4, 1.4)))
-
-
-static func _give_box(v: Dictionary, id: String, boxes: Dictionary) -> void:
-	v["box"] = id
-	var tier := "iron" if v.kind == "lookout" else "wood"
-	v["box_tier"] = tier
-	var loot: Array = Themes.LOOT[tier]
-	v["loot"] = loot[absi(hash(id)) % loot.size()]
-	boxes[v.region] = int(boxes.get(v.region, 0)) + 1
 
 
 # --- build ------------------------------------------------------------------------------------------

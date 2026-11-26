@@ -208,6 +208,11 @@ func _fight() -> void:
 	check("both grilles shut on the pull", _shut(a.gate) and _shut(a.gates[0]))
 	check("%d HP, phase I" % BoneAbbot.HP, b.max_hp == BoneAbbot.HP and b.phase == 1)
 	await _secs(2.5)
+	# the pull's ward (the boss reels for a few seconds, nothing new starts: bone_abbot.gd _ward_t) runs out first
+	for i in 900:
+		if float(b.get("_ward_t")) <= 0.0:
+			break
+		await get_tree().physics_frame
 	# phase I: a cast, then the Tolling forced
 	b.set("_toll_t", 0.0)
 	b.set("_busy", 0.0)
@@ -260,6 +265,11 @@ func _fight() -> void:
 	check("the Tallies broken: he rises into phase II", int(b.get("_inter")) == 2 and b.phase == 2 and b.is_in_group(Groups.ENEMY))
 	check("unfed: no heal", b.hp <= hp0 + 0.5)
 	await _secs(2.0)
+	# (a Tolling begun on the rise holds the hall for its time; the hymn follows it)
+	for i in 900:
+		if (b.call("_choir") as Array).size() >= 2:
+			break
+		await get_tree().physics_frame
 	var choir: Array = b.call("_choir")
 	check("the Choir of the Count takes up the hymn", choir.size() == 2, str(choir.size()))
 	await _frames(3)

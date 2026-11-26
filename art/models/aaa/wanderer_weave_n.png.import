@@ -3,20 +3,22 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://kop2imgfrit6"
-path="res://.godot/imported/wanderer_weave_n.png-2e471ef3c12e60396209226ec836d113.ctex"
+path.bptc="res://.godot/imported/wanderer_weave_n.png-2e471ef3c12e60396209226ec836d113.bptc.ctex"
+path.astc="res://.godot/imported/wanderer_weave_n.png-2e471ef3c12e60396209226ec836d113.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://art/models/aaa/wanderer_weave_n.png"
-dest_files=["res://.godot/imported/wanderer_weave_n.png-2e471ef3c12e60396209226ec836d113.ctex"]
+dest_files=["res://.godot/imported/wanderer_weave_n.png-2e471ef3c12e60396209226ec836d113.bptc.ctex", "res://.godot/imported/wanderer_weave_n.png-2e471ef3c12e60396209226ec836d113.astc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

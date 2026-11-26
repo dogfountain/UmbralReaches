@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dkpi3cgux25ff"
-path="res://.godot/imported/wanderer_cloth_albedo.png-0c8bd2a0ce584ea9c7c04cfa806777bf.ctex"
+path.bptc="res://.godot/imported/wanderer_cloth_albedo.png-0c8bd2a0ce584ea9c7c04cfa806777bf.bptc.ctex"
+path.astc="res://.godot/imported/wanderer_cloth_albedo.png-0c8bd2a0ce584ea9c7c04cfa806777bf.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "ac034a049b82841f554658cd1e7eca2f"
@@ -14,12 +16,12 @@ generator_parameters={
 [deps]
 
 source_file="res://art/models/aaa/wanderer_cloth_albedo.png"
-dest_files=["res://.godot/imported/wanderer_cloth_albedo.png-0c8bd2a0ce584ea9c7c04cfa806777bf.ctex"]
+dest_files=["res://.godot/imported/wanderer_cloth_albedo.png-0c8bd2a0ce584ea9c7c04cfa806777bf.bptc.ctex", "res://.godot/imported/wanderer_cloth_albedo.png-0c8bd2a0ce584ea9c7c04cfa806777bf.astc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

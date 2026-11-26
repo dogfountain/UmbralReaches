@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://spbkt8e3bpi1"
-path="res://.godot/imported/gaunt_gaunt_gear_albedo.png-18f73e463335f812ece5a8e7a5e9f4f6.ctex"
+path.bptc="res://.godot/imported/gaunt_gaunt_gear_albedo.png-18f73e463335f812ece5a8e7a5e9f4f6.bptc.ctex"
+path.astc="res://.godot/imported/gaunt_gaunt_gear_albedo.png-18f73e463335f812ece5a8e7a5e9f4f6.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "39d1495830d2048906371b99fa98d288"
@@ -14,12 +16,12 @@ generator_parameters={
 [deps]
 
 source_file="res://art/models/aaa/gaunt_gaunt_gear_albedo.png"
-dest_files=["res://.godot/imported/gaunt_gaunt_gear_albedo.png-18f73e463335f812ece5a8e7a5e9f4f6.ctex"]
+dest_files=["res://.godot/imported/gaunt_gaunt_gear_albedo.png-18f73e463335f812ece5a8e7a5e9f4f6.bptc.ctex", "res://.godot/imported/gaunt_gaunt_gear_albedo.png-18f73e463335f812ece5a8e7a5e9f4f6.astc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

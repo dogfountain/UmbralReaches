@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c8u58dbar8s53"
-path="res://.godot/imported/wretch_wretch_gear_albedo.png-14ca9d0bf9799c6c37e55f7647a0542c.ctex"
+path.bptc="res://.godot/imported/wretch_wretch_gear_albedo.png-14ca9d0bf9799c6c37e55f7647a0542c.bptc.ctex"
+path.astc="res://.godot/imported/wretch_wretch_gear_albedo.png-14ca9d0bf9799c6c37e55f7647a0542c.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "23d0f09886c5a385b6b9bf501711ae20"
@@ -14,12 +16,12 @@ generator_parameters={
 [deps]
 
 source_file="res://art/models/aaa/wretch_wretch_gear_albedo.png"
-dest_files=["res://.godot/imported/wretch_wretch_gear_albedo.png-14ca9d0bf9799c6c37e55f7647a0542c.ctex"]
+dest_files=["res://.godot/imported/wretch_wretch_gear_albedo.png-14ca9d0bf9799c6c37e55f7647a0542c.bptc.ctex", "res://.godot/imported/wretch_wretch_gear_albedo.png-14ca9d0bf9799c6c37e55f7647a0542c.astc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

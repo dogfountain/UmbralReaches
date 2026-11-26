@@ -92,7 +92,10 @@ func _run_boss_and_aim() -> void:
 		for dist: float in [5.0, 8.0, 12.0]:
 			var e: Enemy = s.new()
 			p.get_parent().add_child(e)
-			e.global_position = Vector3(base.x + dist, gy + 0.1, base.z)
+			var fq := PhysicsRayQueryParameters3D.create(Vector3(base.x + dist, gy + 30.0, base.z), Vector3(base.x + dist, gy - 30.0, base.z), Layers.WORLD)
+			var fh := p.get_world_3d().direct_space_state.intersect_ray(fq)
+			var fy: float = (fh.position as Vector3).y if fh else gy          # the foe stands on the ground at its own distance (the ground off the Henge's terrace rises and falls by metres: the 12 m foe stood 2.7 m inside it)
+			e.global_position = Vector3(base.x + dist, fy + 0.1, base.z)
 			await get_tree().physics_frame
 			await get_tree().physics_frame
 			var muzzle := p.global_position + Vector3.UP * 1.4

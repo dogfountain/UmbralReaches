@@ -97,9 +97,14 @@ func _run() -> void:
 		wx.strike_near(dist, 0.0)
 		var ls: Dictionary = wx.last_strike
 		var t0: int = ls.t_flash
-		await _frames(2)
-		var bolt_seen: bool = wx._bolt.visible and wx._sky_flash.visible
-		var amb_up := env.ambient_light_energy - float(base.ambient_light_energy)
+		# the crest of the flash, not one frame of it: a far strike (gain 0.3 at 1029 m) flickers (0.06-0.12 s dips) and a loaded run's
+		# second frame lands anywhere in the first 0.2 s
+		var bolt_seen := false
+		var amb_up := 0.0
+		for fr in 24:
+			await Phys.frame(get_tree())
+			bolt_seen = bolt_seen or (wx._bolt.visible and wx._sky_flash.visible)
+			amb_up = maxf(amb_up, env.ambient_light_energy - float(base.ambient_light_energy))
 		var heard := -1
 		for i in 600:
 			await Phys.frame(get_tree())
@@ -154,6 +159,7 @@ func _run() -> void:
 
 	# ---- wind in the foliage
 	wx.force("gusts", true)
+	wx._t = 1.0            # the gust's phase is the weather's clock (sin(0.41 t) x sin(0.137 t + 1)): start it before its crest, not wherever the load left it (a slow run saw 1.50)
 	var kmax := 0.0
 	for i in 40:
 		await _secs(0.25)

@@ -420,7 +420,14 @@ static func _build(fam: String, t: Dictionary, turn: bool, size: Vector3, style:
 	var k := (sc.x + sc.y + sc.z) / 3.0
 	var err: Vector2 = t.err
 	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {err.x * k: lods[1], err.y * k: lods[2]})
+	# a LOD with as many indices as LOD0 is refused by the server (an error a rock); a variant too small to simplify keeps fewer LODs
+	var lod_dict := {}
+	var n0: int = (lods[0] as PackedInt32Array).size()
+	if (lods[1] as PackedInt32Array).size() < n0:
+		lod_dict[err.x * k] = lods[1]
+	if (lods[2] as PackedInt32Array).size() < n0:
+		lod_dict[err.y * k] = lods[2]
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], lod_dict)
 	mesh.surface_set_material(0, lib_material(fam, style))
 	mesh.resource_name = key
 	_meshes[key] = mesh

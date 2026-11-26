@@ -377,11 +377,11 @@ const SLOTS := {
 		{"kind": "poi", "at": Vector2(-321.0, -172.5), "note": "the empty plinth, his feet still on it"},
 		{"kind": "camp", "at": Vector2(-280.5, -169.5), "note": "the valley floor, east of the plinth"}],
 	"siege": [
-		{"kind": "fire", "at": Vector2(-317.0, 114.5), "note": "beside siege_track outside the palisade gate"},
+		{"kind": "fire", "at": Vector2(-322.0, 119.0), "note": "beside siege_track outside the palisade gate"},
 		{"kind": "poi", "at": Vector2(-309.0, 205.5), "note": "the fallen Hierarch: the skull, the Speaking Crown's room"},
 		{"kind": "poi", "at": Vector2(-335.0, 251.5), "note": "the statue's hand, palm up"},
 		{"kind": "poi", "at": Vector2(-275.0, 185.5), "note": "the siege tower"},
-		{"kind": "poi", "at": Vector2(-297.33, 144.5), "note": "the trebuchet line behind the palisade"},
+		{"kind": "poi", "at": Vector2(-297.0, 151.0), "note": "the trebuchet line behind the palisade"},
 		{"kind": "camp", "at": Vector2(-343.0, 225.5), "note": "the west strip between the river and the skull"},
 		{"kind": "camp", "at": Vector2(-360.0, 310.5), "note": "the south rings"}],
 	"stillwater": [
@@ -415,7 +415,7 @@ const SLOTS := {
 		{"kind": "fire", "at": Vector2(-183.5, -151.5), "note": "the pit's mouth, beside west_track's end"},
 		{"kind": "poi", "at": Vector2(-191.5, -172.5), "note": "the pit floor: unfinished steps, a crane, squared blocks"},
 		{"kind": "poi", "at": Vector2(-207.5, -186.5), "note": "a high bench under the west wall: the cutters' shelter"},
-		{"kind": "camp", "at": Vector2(-173.5, -168.5), "note": "the east benches"},
+		{"kind": "camp", "at": Vector2(-175.0, -169.0), "note": "the east benches"},
 		{"kind": "camp", "at": Vector2(-202.5, -157.5), "note": "the west benches"}],
 	"holds": [
 		# (18 Nov: the Holds moved 31 m west, off the henge hill's 1.6x skirt)
@@ -453,7 +453,7 @@ const SLOTS := {
 		{"kind": "poi", "at": Vector2(198.0, 169.5), "note": "Corvin's landing: a boat-house on the east bank"},
 		{"kind": "camp", "at": Vector2(205.5, 136.5), "note": "the east bank"},
 		{"kind": "camp", "at": Vector2(177.0, 199.5), "note": "the south bank"}],
-	"ossuary": [{"kind": "poi", "at": Vector2(-90.0, 201.5), "note": "the Lantern of the Dead"}, {"kind": "poi", "at": Vector2(-109.0, 220.0), "note": "the sorting ground"}, {"kind": "camp", "at": Vector2(-93.5, 179.0), "note": "the bearers (they walk the hollow way)"}, {"kind": "camp", "at": Vector2(-97.0, 198.0), "note": "the choir under the lantern"}, {"kind": "camp", "at": Vector2(-108.0, 230.0), "note": "the sorters on the west rim"}],   # its own ground (ossuary_ground.gd)
+	"ossuary": [{"kind": "poi", "at": Vector2(-90.0, 201.5), "note": "the Lantern of the Dead"}, {"kind": "poi", "at": Vector2(-109.0, 220.0), "note": "the sorting ground"}, {"kind": "camp", "at": Vector2(-93.5, 179.0), "note": "the bearers (they walk the hollow way)"}, {"kind": "camp", "at": Vector2(-97.0, 197.0), "note": "the choir under the lantern"}, {"kind": "camp", "at": Vector2(-107.0, 231.0), "note": "the sorters on the west rim"}],   # its own ground (ossuary_ground.gd)
 	"road": [
 		{"kind": "camp", "at": Vector2(-192.0, 94.5), "note": "the West Gate's approach"},
 		{"kind": "camp", "at": Vector2(196.5, 70.5), "note": "the East Gate's approach"}],

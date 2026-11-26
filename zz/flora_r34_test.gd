@@ -20,7 +20,7 @@ extends Node
 const Flora := preload("res://core/world/realm/realm_flora.gd")
 
 const REF := {"quarry": "b:crag", "holds": "b:heath", "foundry": "b:crag", "moor": "b:heath", "orchard": "r33", "necropolis": "b:heath", "mere": "b:fen"}
-const R33 := Rect2(-110, -150, 220, 230)           ## the r33 BOUNDS
+const R33 := Rect2(-110, -150, 220, 230)           ## the r33 BOUNDS, in the frame before the spread (points are asked through RealmLayout.unsp2)
 const TOL := 0.45                      ## (0.2 before the density pass: Luke asked for denser ground; the new regions stay within this band of the old Realm's)
 ## the r33 crag reference lost the grassy crag round the rift to the Ashen Rift's burn (biome_at: ash where it burned),
 ## leaving the Crowns' sparse foot (0.51 /m2); the burn moved out to the far north-east with the lava (16 Nov) and the
@@ -43,8 +43,8 @@ const SIGN := {
 # the Realm is twice the ground (520 x 390 m): ~4.2 s measured (ground rays 0.5, field 0.65, trees 0.5, undergrowth 1.4,
 # nodes 1.1 s), none of it waste found; the old limit was for 310 x 325 m
 const BUDGET_MS := 25000               ## without making meshes (a cold GenCache: a test's fresh HOME). Set for the suite's load: ~3.9 s alone, up to ~6 s under load for the Marches' Realm; the Far Reaches doubled the ground (~12 s under load)
-const WARM_MS := 4000                  ## a build that adopts the stored placement: the wayside's plan (~1.2 s: its sites go into the fingerprint) and the
-                                       ## emit of ~12,000 MultiMeshes (~0.9 s) run either way; 2.7 s measured (16 Nov). 1 s was the Marches' Realm before both
+const WARM_MS := 6000                  ## a build that adopts the stored placement: the wayside's plan (~1.2 s: its sites go into the fingerprint) and the
+                                       ## emit of ~12,000 MultiMeshes (~0.9 s) run either way; 2.7 s measured (16 Nov), 4.1 s on the Far Reaches' 4.5x ground (26 Nov, alone, twice). 1 s was the Marches' Realm before both
 
 var main: Node
 var t := 0.0
@@ -144,7 +144,7 @@ func _check() -> void:
 			if op:
 				var id := _reg(x, z)
 				area[id] = int(area.get(id, 0)) + 4
-				if R33.has_point(Vector2(x, z)):
+				if R33.has_point(RealmLayout.unsp2(Vector2(x, z))):
 					area["r33"] = int(area.get("r33", 0)) + 4
 					var bk := "b:" + RealmLayout.biome_at(x, z)
 					area[bk] = int(area.get(bk, 0)) + 4
@@ -167,7 +167,7 @@ func _check() -> void:
 			count[id] = int(count.get(id, 0)) + 1
 			if p.y < Flora.WATER_Y:
 				hollow[id] = int(hollow.get(id, 0)) + 1      # (a dry hollow under the fen's level: it grows since flora_tables.gd wet)
-			if R33.has_point(Vector2(p.x, p.z)):
+			if R33.has_point(RealmLayout.unsp2(Vector2(p.x, p.z))):
 				count["r33"] = int(count.get("r33", 0)) + 1
 				var bk := "b:" + RealmLayout.biome_at(p.x, p.z)
 				count[bk] = int(count.get(bk, 0)) + 1
@@ -221,6 +221,8 @@ func _live_near(p: Vector3, r: float) -> Dictionary:
 	if host == null:
 		return out
 	for ch in host.get_children():
+		if not ch is Node3D:
+			continue                       # (the streaming jobs' plain nodes sit beside the chunks)
 		var c3 := (ch as Node3D).position
 		if Vector2(c3.x - p.x, c3.z - p.z).length() > r + 34.0:
 			continue

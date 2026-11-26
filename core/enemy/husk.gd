@@ -29,7 +29,8 @@ const AaaClipRig := preload("res://core/enemy/clip_rig.gd")
 const AaaModels := preload("res://core/enemy/grunt_model.gd")
 ## The shared humanoid's joints for the sockets the fight asks for (the chest carries the ember-knot weak point).
 const AAA_SOCKETS := {"pelvis": "Hips", "body": "Spine", "chest": "UpperChest", "front": "UpperChest", "head": "Head",
-	"muzzle": "Jaw", "hand_l": "LeftHand", "hand_r": "RightHand"}
+	"muzzle": "Jaw", "hand_l": "LeftHand", "hand_r": "RightHand",
+	"shoulder_l": "LeftUpperArm", "shoulder_r": "RightUpperArm"}       # (the shoulder sockets the variants' pauldrons ride: variants.gd)
 
 
 func _init() -> void:

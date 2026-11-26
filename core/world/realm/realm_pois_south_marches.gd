@@ -788,6 +788,7 @@ static func _well(host: Node3D, space: PhysicsDirectSpaceState3D) -> void:
 	var floor_y := RealmLayout.ground(space, wc.x, wc.y)
 	var depth := rim_y - floor_y
 	var h := _poi(host, "r37s_well", Vector3(wc.x, rim_y, wc.y), R + 10.0)
+	h.set_meta("surge_at", Vector3(wc.x + R + 13.0, rim_y, wc.y))        # the Gloom rises on the downs by the rim: the pit's walls are too steep for a wave to stand on
 	well = {"rim_y": rim_y, "floor_y": floor_y, "depth": depth}
 	if depth < 7.0:
 		print("R37S well: the pit is not there yet (rim %.1f, floor %.1f): no ledge built" % [rim_y, floor_y])

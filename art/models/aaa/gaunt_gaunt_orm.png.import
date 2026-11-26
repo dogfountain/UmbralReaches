@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dfv8iqfmtseqx"
-path="res://.godot/imported/gaunt_gaunt_orm.png-6ae3de0b424fada581f80f372f3b3d7c.ctex"
+path.bptc="res://.godot/imported/gaunt_gaunt_orm.png-6ae3de0b424fada581f80f372f3b3d7c.bptc.ctex"
+path.astc="res://.godot/imported/gaunt_gaunt_orm.png-6ae3de0b424fada581f80f372f3b3d7c.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "3c6a3e579588fc87a69fd5e005ccb56d"
@@ -14,12 +16,12 @@ generator_parameters={
 [deps]
 
 source_file="res://art/models/aaa/gaunt_gaunt_orm.png"
-dest_files=["res://.godot/imported/gaunt_gaunt_orm.png-6ae3de0b424fada581f80f372f3b3d7c.ctex"]
+dest_files=["res://.godot/imported/gaunt_gaunt_orm.png-6ae3de0b424fada581f80f372f3b3d7c.bptc.ctex", "res://.godot/imported/gaunt_gaunt_orm.png-6ae3de0b424fada581f80f372f3b3d7c.astc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

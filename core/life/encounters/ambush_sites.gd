@@ -244,6 +244,29 @@ static func rise_spots(at: Vector3, dir: Vector2, ground: Callable, fair: Callab
 	return out
 
 
+## Where a laid ambush stands: its own point, or (when it has no fair rise spots there, as a causeway through water has not after
+## the Realm's spread) the point within 30 m of it and within 6 m of a way with the most.
+static func fixed_spot(f: Dictionary, ground: Callable, fair: Callable) -> Vector2:
+	var c: Vector2 = f.at
+	var best := c
+	var best_n := -1
+	for dx in range(-30, 31, 6):
+		for dz in range(-30, 31, 6):
+			var q := c + Vector2(float(dx), float(dz))
+			if RealmLayout.path_dist(q) > 6.0:
+				continue
+			var g: Vector3 = ground.call(Vector3(q.x, 0, q.y), 90.0)
+			if g == Vector3.INF:
+				continue
+			var n := rise_spots(g, f.dir, ground, fair).size()
+			if n > best_n:
+				best_n = n
+				best = q
+		if best_n >= 6:
+			break
+	return best
+
+
 ## The region's ambushers: its pool's lurkers (wretches and crawlers when it has none).
 static func kinds(pool: Array) -> Array:
 	var out: Array = []

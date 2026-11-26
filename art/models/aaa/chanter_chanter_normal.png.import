@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bq4bk587vns3h"
-path="res://.godot/imported/chanter_chanter_normal.png-c58a3b01275ed927f64d2521dd965ef2.ctex"
+path.bptc="res://.godot/imported/chanter_chanter_normal.png-c58a3b01275ed927f64d2521dd965ef2.bptc.ctex"
+path.astc="res://.godot/imported/chanter_chanter_normal.png-c58a3b01275ed927f64d2521dd965ef2.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "609da56035f053999c6dd11ac2204722"
@@ -14,12 +16,12 @@ generator_parameters={
 [deps]
 
 source_file="res://art/models/aaa/chanter_chanter_normal.png"
-dest_files=["res://.godot/imported/chanter_chanter_normal.png-c58a3b01275ed927f64d2521dd965ef2.ctex"]
+dest_files=["res://.godot/imported/chanter_chanter_normal.png-c58a3b01275ed927f64d2521dd965ef2.bptc.ctex", "res://.godot/imported/chanter_chanter_normal.png-c58a3b01275ed927f64d2521dd965ef2.astc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

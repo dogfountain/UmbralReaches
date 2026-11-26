@@ -93,9 +93,15 @@ func _watch() -> void:
 	ok(bool(inf.awake) and int(inf.men) == 3, "its three watchmen wake when you come (%s)" % inf)
 	# the dark comes; the wanderer stands off and watches
 	w.set("_next", 0.0)
-	await _wait(1.5)
+	w.set("_present", 99.0)               # (the first dark waits SEE_FIRST s with the post in sight: told, not waited out)
+	for _k in 15:                         # (the scan ticks once a second of physics: a loaded machine gets up to 15 s)
+		await _wait(1.0)
+		if int((w.call("info") as Dictionary).wave) >= 3:
+			break
+		if p.global_position.distance_to(w.global_position) > 30.0:      # (she fell through ground that had not loaded and was set down at home: back to the post)
+			p.teleport(w.global_position + Vector3(0, 0.5, 0) - (w.get("face") as Vector3) * 6.0)
 	inf = w.call("info")
-	ok(int(inf.wave) >= 3, "an assault comes at the post (%d hollowed)" % int(inf.wave))
+	ok(int(inf.wave) >= 3, "an assault comes at the post (%d hollowed; %s next %s present %s in_assault %s fallen_t %s dist %.1f)" % [int(inf.wave), w.get("id"), w.get("_next"), w.get("_present"), w.get("_in_assault"), w.get("_fallen_t"), p.global_position.distance_to(w.global_position)])
 	var wave: Array = w.get("_wave")
 	var hp0 := 0.0
 	for e in wave:
@@ -154,11 +160,37 @@ func _horses() -> void:
 	if hs.is_empty():
 		return
 	var h: Node3D = hs[0]
-	p.teleport(h.global_position + Vector3(1.5, 0.5, 0.0))
-	await _wait(0.4)
+	var stand := h.global_position + Vector3(1.5, 0.5, 0.0)
+	p.teleport(stand)
+	for k in 12:                          # (a sensor sees an area when one of them moves: a wanderer set down and left still is not noticed, as a standing wanderer is not by a horse that stays: she steps)
+		await get_tree().physics_frame
+		p.teleport(stand + Vector3(0.04 * float(k % 2), 0.0, 0.0), true)
+	for k in 40:                          # the sensor's overlaps come with physics steps: a loaded machine gets up to 10 s
+		await _wait(0.25)
+		if p.get("_interact_target") == h:
+			break
 	Travel.items["grave_ash"] = 0
 	# through the wanderer's own [E] (the sensor finds it), not a call on the horse
+	var hsense := h.get_node_or_null("InteractSense") as Area3D
+	if hsense != null:
+		print("  horse sense: at %s monitorable %s layer %d radius %s mode %d visible %s dist %.2f" % [hsense.global_position, hsense.monitorable, hsense.collision_layer, (hsense.get_child(0) as CollisionShape3D).shape, h.process_mode, h.is_visible_in_tree(), hsense.global_position.distance_to(p.global_position)])
+	else:
+		print("  horse has no InteractSense: %s" % [h.get_children()])
+	var qp := PhysicsShapeQueryParameters3D.new()
+	var qs := SphereShape3D.new()
+	qs.radius = 3.2
+	qp.shape = qs
+	qp.collide_with_areas = true
+	qp.collide_with_bodies = false
+	qp.collision_mask = Layers.INTERACT
+	qp.transform = Transform3D(Basis.IDENTITY, p.global_position)
+	var wsp := p.get_world_3d().direct_space_state
+	var hits := wsp.intersect_shape(qp, 16)
+	var snsr := p.get_node("InteractSensor") as Area3D
+	print("  sensor probe: %d areas in 3.2 m; sensor at %s monitoring %s mask %d overlaps %d" % [hits.size(), snsr.global_position, snsr.monitoring, snsr.collision_mask, snsr.get_overlapping_areas().size()])
 	var it: Variant = p.get("_interact_target")
+	print("  horse %s at %s, wanderer at %s, near %s, can %s" % [h.name, h.global_position, p.global_position, (p.get("interaction").get("_interact_near") as Array).size(), h.call("can_interact")])
+	print("  player: physics %s, paused %s, dead %s, riding %s, busy %s, sensor overlaps %s" % [p.is_physics_processing(), get_tree().paused, p.get("dead"), p.get("riding"), p.get("_busy"), (p.get_node("InteractSensor") as Area3D).get_overlapping_areas().size()])
 	ok(it == h, "[E] finds the horse beside you (%s)" % (str((it as Node).get_path()) + " " + str((it as Node).get_script().resource_path if (it as Node).get_script() else "") if it is Node else str(it)))
 	p.call("_try_interact")
 	ok(not bool(h.call("owned")), "no ash, no horse")

@@ -9,6 +9,10 @@ extends Node
 const LoreDB := preload("res://core/world/realm/lore_db.gd")
 const CodexStore := preload("res://core/world/realm/lore/codex_store.gd")
 const TEST_PATH := "user://codex_test.cfg"
+## Entries the signature landmarks place on their Blender models (drowned_tower.gd _inside, moonbridge.gd, falling_mountain.gd _cave):
+## id -> the model file whose absence leaves them out.
+const LANDMARK_GATED := {"dt_stair": "drowned_tower.glb", "dt_lamp": "drowned_tower.glb", "dt_causeway": "drowned_tower.glb",
+	"mb_crest": "moonbridge.glb", "fm_shrine": "falling_mountain.glb"}
 const READ := ["jn_1", "jn_3", "jn_7", "hw_maud_2", "tw_song_1", "br_tally_4", "rd_way_12", "ch_hearth", "gl_shoe", "rim_bell", "fen_rite", "tw_axe"]
 var t := 0.0
 var fails := 0
@@ -70,6 +74,8 @@ func _process(d: float) -> void:
 		if id.begins_with("poi_") and not pois_built:
 			continue
 		if not scraps.has(id):
+			if LANDMARK_GATED.has(id) and not ResourceLoader.exists("res://art/models/landmarks/" + String(LANDMARK_GATED[id])):
+				continue       # its builder places it on the landmark's own model: none until that model is authored (landmark_kit.gd)
 			fail("entry %s not placed in the world" % id)
 	# --- reading ---------------------------------------------------------------------------------
 	for id: String in READ:

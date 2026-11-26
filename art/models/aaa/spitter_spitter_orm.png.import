@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cq4x2ahslrwu1"
-path="res://.godot/imported/spitter_spitter_orm.png-c483735ce5d0e609909b127e9d94366d.ctex"
+path.bptc="res://.godot/imported/spitter_spitter_orm.png-c483735ce5d0e609909b127e9d94366d.bptc.ctex"
+path.astc="res://.godot/imported/spitter_spitter_orm.png-c483735ce5d0e609909b127e9d94366d.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "4eaa70dbae3b28cf1ee8f360f1bfc646"
@@ -14,12 +16,12 @@ generator_parameters={
 [deps]
 
 source_file="res://art/models/aaa/spitter_spitter_orm.png"
-dest_files=["res://.godot/imported/spitter_spitter_orm.png-c483735ce5d0e609909b127e9d94366d.ctex"]
+dest_files=["res://.godot/imported/spitter_spitter_orm.png-c483735ce5d0e609909b127e9d94366d.bptc.ctex", "res://.godot/imported/spitter_spitter_orm.png-c483735ce5d0e609909b127e9d94366d.astc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

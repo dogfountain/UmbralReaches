@@ -312,9 +312,8 @@ static func _cairn(root: Node, parent: Node3D, sp: PhysicsDirectSpaceState3D) ->
 	for i in 40:
 		var hi := -INF
 		for o: float in [-0.7, 0.0, 0.7]:
-			for q: float in [0.0, 0.25, 0.5]:
-				hi = maxf(hi, Kit.gy(sp, p.x + o, p.y + q))
-		var ny := maxf(y - 0.34, hi + 0.06)
+			hi = maxf(hi, Kit.gy(sp, p.x + o, p.y + 0.25))          # the step's middle, not the highest of its 0.5 m (on a steep bank that stood a riser too tall to climb: stuck mid-stair)
+		var ny := minf(maxf(y - 0.34, hi + 0.06), y + 0.05)       # down from the terrace by at most a stair's riser, following the ground, never above the step before
 		steps.append([p + dir * 0.25, ny])
 		y = ny
 		p += dir * 0.5
@@ -324,7 +323,21 @@ static func _cairn(root: Node, parent: Node3D, sp: PhysicsDirectSpaceState3D) ->
 		var c2: Vector2 = steps[i][0]
 		var sy: float = steps[i][1]
 		var gl := minf(Kit.gy(sp, c2.x - 0.7, c2.y), Kit.gy(sp, c2.x + 0.7, c2.y))
-		k.box("stone", Vector3(c2.x, (sy + gl - 0.5) * 0.5, c2.y), Vector3(1.4, sy - gl + 0.5, 0.53), Basis.IDENTITY, true, 0.84 if i % 2 == 0 else 0.94)
+		k.box("stone", Vector3(c2.x, (sy + gl - 0.5) * 0.5, c2.y), Vector3(1.4, sy - gl + 0.5, 0.53), Basis.IDENTITY, false, 0.84 if i % 2 == 0 else 0.94)     # (drawn, not collided: the steps lie 5 cm over the ground and the wanderer walks the ground itself; a trimesh of 0.12-0.2 m risers caught her capsule mid-stair)
+	# the way up is one smooth ramp under the drawn steps (a trimesh of small uneven risers caught the capsule, and the steps near the top
+	# climb the berm's steep part): a slab from the first step's top to the last one's
+	if steps.size() >= 2:
+		var s0: Array = steps[0]
+		var s1: Array = steps[steps.size() - 1]
+		var a3 := Vector3((s0[0] as Vector2).x, float(s0[1]), (s0[0] as Vector2).y)
+		var b3 := Vector3((s1[0] as Vector2).x, float(s1[1]), (s1[0] as Vector2).y)
+		var along := b3 - a3
+		var rb := Basis.looking_at(-along.normalized(), Vector3.UP)          # (+z runs down the stair)
+		Kit.box_body(node, (a3 + b3) * 0.5 - rb.y * 0.3, Vector3(1.5, 0.6, along.length() + 0.6), rb)
+	var dbg := PackedStringArray()
+	for st: Array in steps:
+		dbg.append("(%.1f,%.1f)%.2f/%.2f" % [(st[0] as Vector2).x, (st[0] as Vector2).y, float(st[1]), Kit.gy(sp, (st[0] as Vector2).x, (st[0] as Vector2).y)])
+	print("SECRETS cairn stair: ", " ".join(dbg))
 	# the terrace (level with the top step) and the cairn
 	ty = steps[0][1]
 	var tg := minf(Kit.gy(sp, top2.x - 1.5, top2.y - 1.5), Kit.gy(sp, top2.x + 1.5, top2.y + 1.5))

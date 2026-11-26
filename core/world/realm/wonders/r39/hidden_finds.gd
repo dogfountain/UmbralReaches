@@ -183,7 +183,7 @@ func _build(root: Node, i: int, c: Array[Vector2], rng: RandomNumberGenerator) -
 ## One clue at `o` pointing along `to` (a unit XZ direction): five kinds, each a Blender model (tools/blender/easy/hidden_clues.py)
 ## whose pointing way is its +Z: a cairn laid as an arrow, a blaze post with a pale pennant, a ribbon on a stake, a scratched slab
 ## with a chevron, a caged lantern on a stake.
-const CLUES := ["hidden_clue_stones.glb", "hidden_clue_blaze.glb", "hidden_clue_ribbon.glb", "hidden_clue_slab.glb", "hidden_clue_lantern.glb"]
+const CLUES := ["hidden_clue_stones", "hidden_clue_blaze", "hidden_clue_ribbon", "hidden_clue_slab", "hidden_clue_lantern"]
 
 
 func _clue(k, kind: int, o: Vector3, to: Vector3, _rng: RandomNumberGenerator) -> void:

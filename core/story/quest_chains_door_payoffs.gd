@@ -62,7 +62,7 @@ const QUESTS := {
 		"where": "Sister Maudlin, at Lastlight's shrine",
 		"text": "The door you decided is not finished with you. It has had a night to answer, and it has answered. Go back at dusk, keep the light through one more watch, read what it left, and carry what you will to Maudlin.",
 		"steps": [
-			{"kind": "vigil", "at": Vector2(459.0, 218.5), "r": 9.0, "time": 45.0, "gloom": 0.5, "label": "The Drowned Nave's west step", "noun": "door", "prop": "lantern_lit",
+			{"kind": "vigil", "at": RealmReaches.NAVE_DOOR, "r": 9.0, "time": 45.0, "gloom": 0.5, "label": "The Drowned Nave's west step", "noun": "door", "prop": "lantern_lit",
 				"waves": [{"at": 10.0, "kinds": ["husk"], "n": 2, "say": "The threshold remembers what you chose, and the dark leans in to see how it holds."}, {"at": 28.0, "kinds": ["gaunt"], "n": 2, "say": "Something on the far side of the door has noticed the quiet, and is considering it."}],
 				"held": "The night passes at the door without accident. Something has been laid on the step in the dark.", "away": "Go back to the door. A watch is kept at the place it was set.",
 				"text": "Keep one more watch at The Drowned Nave's west step ({t} s)"},
@@ -84,7 +84,7 @@ const PICKUPS := {
 		"say": "What the door left."},
 	"ds_door_witch_after_place": {"quest": "ds_door_witch_after", "step": 1, "near": Vector2(338.2, 525.3), "kind": "place", "name": "what the door left", "verb": "Read", "conv": "story_ds_door_witch_after",
 		"say": "What the door left."},
-	"er_door_nave_after_place": {"quest": "er_door_nave_after", "step": 1, "near": Vector2(460.2, 219.3), "kind": "place", "name": "what the door left", "verb": "Read", "conv": "story_er_door_nave_after",
+	"er_door_nave_after_place": {"quest": "er_door_nave_after", "step": 1, "near": RealmReaches.NAVE_DOOR + Vector2(0.5, 0.3), "kind": "place", "name": "what the door left", "verb": "Read", "conv": "story_er_door_nave_after",
 		"say": "What the door left."},
 }
 

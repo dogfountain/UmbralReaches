@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://duguu0v8ym10d"
-path="res://.godot/imported/pilgrim_pilgrim_gear_orm.png-48dc468fda64b43595fadb0cfe5c1ef4.ctex"
+path.bptc="res://.godot/imported/pilgrim_pilgrim_gear_orm.png-48dc468fda64b43595fadb0cfe5c1ef4.bptc.ctex"
+path.astc="res://.godot/imported/pilgrim_pilgrim_gear_orm.png-48dc468fda64b43595fadb0cfe5c1ef4.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "50a6e31bc79b6b36f38736a4f37fc0d0"
@@ -14,12 +16,12 @@ generator_parameters={
 [deps]
 
 source_file="res://art/models/aaa/pilgrim_pilgrim_gear_orm.png"
-dest_files=["res://.godot/imported/pilgrim_pilgrim_gear_orm.png-48dc468fda64b43595fadb0cfe5c1ef4.ctex"]
+dest_files=["res://.godot/imported/pilgrim_pilgrim_gear_orm.png-48dc468fda64b43595fadb0cfe5c1ef4.bptc.ctex", "res://.godot/imported/pilgrim_pilgrim_gear_orm.png-48dc468fda64b43595fadb0cfe5c1ef4.astc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

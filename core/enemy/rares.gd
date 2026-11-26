@@ -53,7 +53,7 @@ const RARES := {
 		"spots": [Vector2(-199.5, -180.5), Vector2(-193.5, -188.5), Vector2(-187.5, -178.5)], "ash": 42, "loot": [["relic_fragment", 2]],
 		"line": "Brother Chisel sets down his last stone. The step is finished."},
 	"clapper": {"title": "Clapper, the Bell-Tongue", "kind": "cinder", "hp": 22, "scale": 1.35,
-		"spots": [Vector2(190.0, -157.5), Vector2(215.5, -165.0), Vector2(184.0, -151.5)], "ash": 40, "loot": [["relic_fragment", 2]],
+		"spots": [Vector2(190.0, -157.5), Vector2(215.5, -165.0), Vector2(184.0, -151.5), Vector2(172.0, -150.0), Vector2(205.0, -148.0), Vector2(176.0, -168.0), Vector2(200.0, -176.0), Vector2(160.0, -160.0), Vector2(224.0, -150.0)], "ash": 40, "loot": [["relic_fragment", 2]],
 		"line": "Clapper cracks like a bell poured too cold."},
 	"hennet": {"title": "Gorse-Wife Hennet", "kind": "gaunt", "hp": 24, "scale": 1.3,
 		"spots": [Vector2(212.5, -13.5), Vector2(216.5, -7.5)], "ash": 36, "loot": [["relic_fragment", 1]],
@@ -118,7 +118,7 @@ const RARES := {
 		"route": [Vector2(-328.0, -64.5), Vector2(-342.0, -37.5), Vector2(-339.0, -7.5), Vector2(-333.0, -31.5), Vector2(-328.0, -64.5)],
 		"line": "The Drowned Reeve sinks to his knees in the shallows. The tolls are paid."},
 	"moss_mason": {"title": "The Moss-Mason", "kind": "husk", "variant": "stonebound", "hp": 44, "scale": 1.45,
-		"spots": [Vector2(-339.0, -164.5), Vector2(-360.0, -166.5), Vector2(-333.0, -158.5)], "ash": 44, "loot": [["relic_fragment", 2]],
+		"spots": [Vector2(-312.0, -176.0), Vector2(-309.0, -166.0), Vector2(-314.0, -184.0), Vector2(-300.0, -176.0), Vector2(-304.0, -190.0), Vector2(-290.0, -160.0), Vector2(-285.0, -185.0), Vector2(-272.0, -170.0), Vector2(-295.0, -200.0), Vector2(-268.0, -152.0)], "ash": 44, "loot": [["relic_fragment", 2]],
 		"line": "The Moss-Mason sets down his chisel. The Hierarch's thumb will stay unfinished."},
 	"gate_breaker": {"title": "The Gate-Breaker", "kind": "bulwark", "hp": 36, "scale": 1.4,
 		"spots": [Vector2(-344.0, 199.5), Vector2(-344.0, 214.5), Vector2(-341.0, 185.5)], "ash": 42, "loot": [["relic_fragment", 2]],
@@ -199,7 +199,13 @@ func setup(scripts: Dictionary) -> void:
 	var space := get_world_3d().direct_space_state
 	for id: String in RARES:
 		var fallback := Vector3.INF
-		for c: Vector2 in RARES[id].spots:
+		var cands: Array[Vector2] = []
+		cands.assign(RARES[id].spots)
+		# (a haunt the world has since built over, e.g. a plinth's site: the rings round its first spot, 6 to 30 m out)
+		for ring: float in [6.0, 10.0, 14.0, 18.0, 24.0, 30.0]:
+			for k in 8:
+				cands.append((RARES[id].spots[0] as Vector2) + Vector2(cos(TAU * float(k) / 8.0), sin(TAU * float(k) / 8.0)) * ring)
+		for c: Vector2 in cands:
 			var g := _ground(space, _over(c))
 			if g == Vector3.INF or LightGrid.is_lit(g):
 				continue

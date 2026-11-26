@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dp3a80fkbyhb7"
-path="res://.godot/imported/husk_husk_orm.png-92d32ed49a35728b6967de8453f72d98.ctex"
+path.bptc="res://.godot/imported/husk_husk_orm.png-92d32ed49a35728b6967de8453f72d98.bptc.ctex"
+path.astc="res://.godot/imported/husk_husk_orm.png-92d32ed49a35728b6967de8453f72d98.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "92bc984d6729a12a04777ec92fd147a9"
@@ -14,12 +16,12 @@ generator_parameters={
 [deps]
 
 source_file="res://art/models/aaa/husk_husk_orm.png"
-dest_files=["res://.godot/imported/husk_husk_orm.png-92d32ed49a35728b6967de8453f72d98.ctex"]
+dest_files=["res://.godot/imported/husk_husk_orm.png-92d32ed49a35728b6967de8453f72d98.bptc.ctex", "res://.godot/imported/husk_husk_orm.png-92d32ed49a35728b6967de8453f72d98.astc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

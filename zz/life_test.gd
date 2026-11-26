@@ -268,10 +268,6 @@ func _run() -> void:
 	for k: String in base:
 		var v := float(env.get(k))
 		var want := float(base[k])
-		if k == "ambient_light_energy":
-			var na := main.find_child("NightAir", true, false)       # (the night's own ambient offset by the weather's light, NightAir: not the Weather's)
-			if na != null:
-				want += Atmosphere.AMBIENT_ENERGY * (float(na.get("ambient_mul")) - 1.0)
 		check(absf(v - want) < 1e-3, "env %s back to base (%.6f vs %.6f)" % [k, v, want])
 	check([env.glow_intensity, env.glow_bloom, env.glow_hdr_threshold] == glow0, "glow untouched")
 	check(wx.bank_count() >= 6, "mist banks built (%d)" % wx.bank_count())

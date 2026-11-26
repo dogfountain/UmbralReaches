@@ -23,8 +23,11 @@ const Tiers := preload("res://core/life/encounters/tiers.gd")
 const Guardians := preload("res://core/life/encounters/guardians.gd")
 
 const NEW_REGIONS := ["quarry", "holds", "foundry", "moor", "orchard", "necropolis", "mere"]
-const CAMPS_PER_10K := 4.2          ## r33: 21 camps over 50,600 m²
-const FOES_PER_1K := 1.1            ## r33: ~55 camp foes over 50,600 m²
+## r33: 21 camps and ~55 camp foes over 50,600 m². The Realm spread 1.5x (24 Nov, "the same amount of everything" over 2.25x the
+## ground): the same counts over SPREAD_AREA x the area, so each density divides by it.
+const SPREAD_AREA := 2.25
+const CAMPS_PER_10K := 4.2 / SPREAD_AREA
+const FOES_PER_1K := 1.1 / SPREAD_AREA
 ## what each region's roster must show (kind keys or "@variant")
 const ROSTER := {
 	"quarry": ["leaper", "@stonebound"], "foundry": ["cinder", "bulwark"], "moor": ["gaunt"],
@@ -206,7 +209,7 @@ func _density(sp: Node) -> void:
 			continue
 		check("%s at the r33 camp density" % rid, c >= maxi(1, floori(want_c * 0.7)) and float(c) <= ceilf(want_c * 1.7) + 1.0, "%d camps for %.1f" % [c, want_c])
 		# 22 Nov: the world keeps EnemySpawner.KEEP of its foes (Luke: "Remove 40% of the enemies"): the floor scales, the ceiling not
-		check("%s at the r33 foe density" % rid, float(f) >= want_f * 0.7 * EnemySpawner.KEEP and float(f) <= want_f * 3.2, "%d foes for %.1f" % [f, want_f])
+		check("%s at the r33 foe density" % rid, float(f) >= roundf(want_f * 0.7 * EnemySpawner.KEEP) and float(f) <= want_f * 3.2, "%d foes for %.1f" % [f, want_f])
 		var miss: Array[String] = []
 		for k: String in ROSTER.get(rid, []):
 			if not (has.get(rid, {}) as Dictionary).has(k):

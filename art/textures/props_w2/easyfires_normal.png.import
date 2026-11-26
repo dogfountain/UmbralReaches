@@ -3,20 +3,22 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dx05awj5dlxd1"
-path="res://.godot/imported/easyfires_normal.png-61e04c2148b639db8f1d6ddae7ef7e0d.ctex"
+path.bptc="res://.godot/imported/easyfires_normal.png-61e04c2148b639db8f1d6ddae7ef7e0d.bptc.ctex"
+path.astc="res://.godot/imported/easyfires_normal.png-61e04c2148b639db8f1d6ddae7ef7e0d.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://art/textures/props_w2/easyfires_normal.png"
-dest_files=["res://.godot/imported/easyfires_normal.png-61e04c2148b639db8f1d6ddae7ef7e0d.ctex"]
+dest_files=["res://.godot/imported/easyfires_normal.png-61e04c2148b639db8f1d6ddae7ef7e0d.bptc.ctex", "res://.godot/imported/easyfires_normal.png-61e04c2148b639db8f1d6ddae7ef7e0d.astc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

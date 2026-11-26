@@ -22,8 +22,8 @@ const PAIRS: Array = [
 	["road to the Hierarch's gate (the Siege Lines)", Vector2(0, 33), Vector2(-285.5, 216.56)],
 	["road to Saltmarket", Vector2(0, 33), Vector2(321.0, 124.5)],
 	["road to the Anchoress's gate (the Anchorholds)", Vector2(0, 33), Vector2(313.0, -196.5)],
-	["road to Stillwater", Vector2(0, 33), Vector2(313.0, 1.5)],
-	["road to the Grandmother Oak", Vector2(0, 33), Vector2(-107.0, 265.0)],
+	["road to Stillwater", Vector2(0, 33), Vector2(330.0, 61.5)],     # the lake's south shore (realm_layout fire spot): the spread had put the old point (313, 1.5) in the water,
+	["road to the Grandmother Oak's door", Vector2(0, 33), Vector2(-107.4, 258.6)],     # the door (the hollow behind it is cut off from the mesh at its sill: foes meet her at the door)
 	["road to the Empty Plinth's approach", Vector2(0, 33), Vector2(-321.0, -112.5)],
 	["road to the plinth valley's camp", Vector2(0, 33), Vector2(-280.5, -169.5)],
 ]

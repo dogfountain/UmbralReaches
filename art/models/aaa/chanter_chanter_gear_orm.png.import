@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dmnqgyb44fyn8"
-path="res://.godot/imported/chanter_chanter_gear_orm.png-0bc33574bc4a2c9fe29d66a0d68b9ede.ctex"
+path.bptc="res://.godot/imported/chanter_chanter_gear_orm.png-0bc33574bc4a2c9fe29d66a0d68b9ede.bptc.ctex"
+path.astc="res://.godot/imported/chanter_chanter_gear_orm.png-0bc33574bc4a2c9fe29d66a0d68b9ede.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "533c34d4ba72acc3976d0d1b3692d549"
@@ -14,12 +16,12 @@ generator_parameters={
 [deps]
 
 source_file="res://art/models/aaa/chanter_chanter_gear_orm.png"
-dest_files=["res://.godot/imported/chanter_chanter_gear_orm.png-0bc33574bc4a2c9fe29d66a0d68b9ede.ctex"]
+dest_files=["res://.godot/imported/chanter_chanter_gear_orm.png-0bc33574bc4a2c9fe29d66a0d68b9ede.bptc.ctex", "res://.godot/imported/chanter_chanter_gear_orm.png-0bc33574bc4a2c9fe29d66a0d68b9ede.astc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

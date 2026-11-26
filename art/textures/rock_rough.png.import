@@ -3,20 +3,22 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://d1jced0mfbayi"
-path="res://.godot/imported/rock_rough.png-bb930d3d44331b6b3be76231aed1bc56.ctex"
+path.bptc="res://.godot/imported/rock_rough.png-bb930d3d44331b6b3be76231aed1bc56.bptc.ctex"
+path.astc="res://.godot/imported/rock_rough.png-bb930d3d44331b6b3be76231aed1bc56.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://art/textures/rock_rough.png"
-dest_files=["res://.godot/imported/rock_rough.png-bb930d3d44331b6b3be76231aed1bc56.ctex"]
+dest_files=["res://.godot/imported/rock_rough.png-bb930d3d44331b6b3be76231aed1bc56.bptc.ctex", "res://.godot/imported/rock_rough.png-bb930d3d44331b6b3be76231aed1bc56.astc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

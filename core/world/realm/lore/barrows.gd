@@ -101,7 +101,7 @@ static func _barrow(L: RefCounted, c: Vector2, ln: float, wd: float, ht: float, 
 	# find dry, clear ground near the planned centre (the fen pools move with the land's noise)
 	var found := false
 	var r := Rect2()
-	for ring in 6:
+	for ring in 14:                                 # (up to 39 m out: the spread fen's pools are wider than the 15 m the old field needed)
 		for k2 in maxi(1, ring * 6):
 			var a := TAU * float(k2) / float(maxi(1, ring * 6))
 			var cc := c + Vector2(cos(a), sin(a)) * float(ring) * 3.0

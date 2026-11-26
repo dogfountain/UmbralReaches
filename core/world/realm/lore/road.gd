@@ -74,11 +74,17 @@ static func build(parent: Node) -> void:
 	var ways := [[-88.0, -1.0, "rd_way_12"], [-56.0, 1.0, "rd_way_9"], [-27.0, -1.0, "rd_way_6"], [-16.0, 1.0, "rd_way_3"],
 		[64.0, -1.0, "rd_way_e8"], [88.0, 1.0, "rd_way_e11"]]
 	for w: Array in ways:
-		var q := beside(ox(float(w[0])), float(w[1]))
-		var at: Vector3 = L.gv(q.x, q.y)
-		if not L.spot("rd_" + String(w[2]), at, 0.9, 0.2):
+		# the waystone's own side first, then along the verge (a stone beside Hearthward's gate may not fit where the road runs by a
+		# yard), then the other side
+		var cands: Array = []
+		for sd: float in [float(w[1]), -float(w[1])]:
+			for dx: float in [0.0, 2.5, -2.5, 5.0, -5.0]:
+				cands.append(beside(ox(float(w[0])) + dx, sd))
+		var at: Vector3 = L.spot_any("rd_" + String(w[2]), cands, 0.9, 0.2, 2.0)
+		if at == Vector3.INF:
 			continue
-		var rc: Vector2 = road_at(ox(float(w[0])))[0]
+		var q := Vector2(at.x, at.z)
+		var rc: Vector2 = road_at(q.x)[0]
 		var fp: Vector3 = L.waystone(at, face(q, rc), 1.55)
 		L.scrap(String(w[2]), fp, fp + Vector3.UP * 0.25)
 	# plain milestones between them (no text: rhythm)

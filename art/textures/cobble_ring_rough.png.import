@@ -3,20 +3,22 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cigr76biyp5a0"
-path="res://.godot/imported/cobble_ring_rough.png-bc321d9baaf26b0a9e1994e46effcccd.ctex"
+path.bptc="res://.godot/imported/cobble_ring_rough.png-bc321d9baaf26b0a9e1994e46effcccd.bptc.ctex"
+path.astc="res://.godot/imported/cobble_ring_rough.png-bc321d9baaf26b0a9e1994e46effcccd.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://art/textures/cobble_ring_rough.png"
-dest_files=["res://.godot/imported/cobble_ring_rough.png-bc321d9baaf26b0a9e1994e46effcccd.ctex"]
+dest_files=["res://.godot/imported/cobble_ring_rough.png-bc321d9baaf26b0a9e1994e46effcccd.bptc.ctex", "res://.godot/imported/cobble_ring_rough.png-bc321d9baaf26b0a9e1994e46effcccd.astc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

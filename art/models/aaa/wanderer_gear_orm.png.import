@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://clx0hpttj5rc3"
-path="res://.godot/imported/wanderer_gear_orm.png-87046a4eae2c1d3d4dca59b4a46e5fdf.ctex"
+path.bptc="res://.godot/imported/wanderer_gear_orm.png-87046a4eae2c1d3d4dca59b4a46e5fdf.bptc.ctex"
+path.astc="res://.godot/imported/wanderer_gear_orm.png-87046a4eae2c1d3d4dca59b4a46e5fdf.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "2a0afa23efc3c2b9421da68cfa6a3c99"
@@ -14,12 +16,12 @@ generator_parameters={
 [deps]
 
 source_file="res://art/models/aaa/wanderer_gear_orm.png"
-dest_files=["res://.godot/imported/wanderer_gear_orm.png-87046a4eae2c1d3d4dca59b4a46e5fdf.ctex"]
+dest_files=["res://.godot/imported/wanderer_gear_orm.png-87046a4eae2c1d3d4dca59b4a46e5fdf.bptc.ctex", "res://.godot/imported/wanderer_gear_orm.png-87046a4eae2c1d3d4dca59b4a46e5fdf.astc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

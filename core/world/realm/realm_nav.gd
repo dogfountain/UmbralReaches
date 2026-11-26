@@ -36,6 +36,7 @@ static var info := {}
 ## server joins them where their polygons overlap.
 const SPLIT_Z := 112.5
 const SOUTH_Z := 352.5
+const NORTH_Z := -70.5               ## the middle's north half stood past one bake's 65,535 vertices at the 1.5x spread and baked empty (24 Nov): split again
 const REACH_X := 393.0
 const SEAM := 3.0
 
@@ -50,7 +51,7 @@ static func tiles() -> Array[AABB]:
 	for xi in xs.size():
 		var x0: float = xs[xi][0]
 		var x1: float = xs[xi][1]
-		var zs := [[a.position.z, a.end.z]] if xi != 1 else [[a.position.z, SPLIT_Z + SEAM], [SPLIT_Z - SEAM, SOUTH_Z + SEAM], [SOUTH_Z - SEAM, a.end.z]]
+		var zs := [[a.position.z, a.end.z]] if xi != 1 else [[a.position.z, NORTH_Z + SEAM], [NORTH_Z - SEAM, SPLIT_Z + SEAM], [SPLIT_Z - SEAM, SOUTH_Z + SEAM], [SOUTH_Z - SEAM, a.end.z]]
 		for zz: Array in zs:
 			out.append(AABB(Vector3(x0, y0, float(zz[0])), Vector3(x1 - x0, hy, float(zz[1]) - float(zz[0]))))
 	return out
@@ -194,7 +195,7 @@ static func _install(root: Node, nms: Array[NavigationMesh], t0: int, key: Strin
 	for i in nms.size():
 		if nms[i].get_polygon_count() == 0:
 			empties.append(i)
-	print("LOADING_PHASE nav_tiles_empty %s of %d" % [empties, nms.size()])
+	print("LOADING_PHASE nav_tiles_empty %s of %d (vertices %s)" % [empties, nms.size(), nms.map(func(n: NavigationMesh) -> int: return n.vertices.size())])
 	if empties.size() == nms.size():
 		push_warning("RealmNav: nothing baked")
 		return
@@ -267,7 +268,7 @@ static func _stitch(root: Node) -> void:
 	var lines: Array = []                            # [from, to, across]
 	for sx: float in [-REACH_X, REACH_X]:
 		lines.append([Vector2(sx, a.position.z), Vector2(sx, a.end.z), Vector2(1.0, 0.0)])
-	for sz: float in [SPLIT_Z, SOUTH_Z]:
+	for sz: float in [NORTH_Z, SPLIT_Z, SOUTH_Z]:
 		lines.append([Vector2(-REACH_X, sz), Vector2(REACH_X, sz), Vector2(0.0, 1.0)])
 	for ln: Array in lines:
 		var p0: Vector2 = ln[0]

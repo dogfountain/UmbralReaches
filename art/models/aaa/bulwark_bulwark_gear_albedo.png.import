@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://yy1w7enafdul"
-path="res://.godot/imported/bulwark_bulwark_gear_albedo.png-dd8adc82c65c2b302c5ae9f96ca440b3.ctex"
+path.bptc="res://.godot/imported/bulwark_bulwark_gear_albedo.png-dd8adc82c65c2b302c5ae9f96ca440b3.bptc.ctex"
+path.astc="res://.godot/imported/bulwark_bulwark_gear_albedo.png-dd8adc82c65c2b302c5ae9f96ca440b3.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "c8704d57ec35ed87d99deeb597ace1ee"
@@ -14,12 +16,12 @@ generator_parameters={
 [deps]
 
 source_file="res://art/models/aaa/bulwark_bulwark_gear_albedo.png"
-dest_files=["res://.godot/imported/bulwark_bulwark_gear_albedo.png-dd8adc82c65c2b302c5ae9f96ca440b3.ctex"]
+dest_files=["res://.godot/imported/bulwark_bulwark_gear_albedo.png-dd8adc82c65c2b302c5ae9f96ca440b3.bptc.ctex", "res://.godot/imported/bulwark_bulwark_gear_albedo.png-dd8adc82c65c2b302c5ae9f96ca440b3.astc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

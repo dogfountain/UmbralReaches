@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://d15nyqdegm63r"
-path="res://.godot/imported/quiller_quiller_gear_albedo.png-05c2d93c65839f03632d7919c6f4d223.ctex"
+path.bptc="res://.godot/imported/quiller_quiller_gear_albedo.png-05c2d93c65839f03632d7919c6f4d223.bptc.ctex"
+path.astc="res://.godot/imported/quiller_quiller_gear_albedo.png-05c2d93c65839f03632d7919c6f4d223.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "4813bf6ac40c8090b67cf5ec34de3c6b"
@@ -14,12 +16,12 @@ generator_parameters={
 [deps]
 
 source_file="res://art/models/aaa/quiller_quiller_gear_albedo.png"
-dest_files=["res://.godot/imported/quiller_quiller_gear_albedo.png-05c2d93c65839f03632d7919c6f4d223.ctex"]
+dest_files=["res://.godot/imported/quiller_quiller_gear_albedo.png-05c2d93c65839f03632d7919c6f4d223.bptc.ctex", "res://.godot/imported/quiller_quiller_gear_albedo.png-05c2d93c65839f03632d7919c6f4d223.astc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

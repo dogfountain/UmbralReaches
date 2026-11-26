@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://byxe8vpvpycpk"
-path="res://.godot/imported/spitter_spitter_gear_albedo.png-f4146f98c9f242350e6f6cd5929b07bc.ctex"
+path.bptc="res://.godot/imported/spitter_spitter_gear_albedo.png-f4146f98c9f242350e6f6cd5929b07bc.bptc.ctex"
+path.astc="res://.godot/imported/spitter_spitter_gear_albedo.png-f4146f98c9f242350e6f6cd5929b07bc.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "54751aa5fbeee1537db618b636c02d21"
@@ -14,12 +16,12 @@ generator_parameters={
 [deps]
 
 source_file="res://art/models/aaa/spitter_spitter_gear_albedo.png"
-dest_files=["res://.godot/imported/spitter_spitter_gear_albedo.png-f4146f98c9f242350e6f6cd5929b07bc.ctex"]
+dest_files=["res://.godot/imported/spitter_spitter_gear_albedo.png-f4146f98c9f242350e6f6cd5929b07bc.bptc.ctex", "res://.godot/imported/spitter_spitter_gear_albedo.png-f4146f98c9f242350e6f6cd5929b07bc.astc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

@@ -134,7 +134,7 @@ func _process(delta: float) -> void:
 	_tick -= delta
 	if _tick <= 0.0:
 		_tick = TickPhase.next(_tick, TICK)
-		_refresh()
+		Phys.at_tick(_refresh)                  # (it places folk on the ground by ray: inside the physics window, physics on its own thread)
 	_wake_one()
 	if _alarm_end > 0.0:
 		_alarm_end -= delta

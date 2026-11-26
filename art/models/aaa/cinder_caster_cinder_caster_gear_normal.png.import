@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b01d4nknvdehs"
-path="res://.godot/imported/cinder_caster_cinder_caster_gear_normal.png-83b4b7a61a57e9fab51c3db16558e695.ctex"
+path.bptc="res://.godot/imported/cinder_caster_cinder_caster_gear_normal.png-83b4b7a61a57e9fab51c3db16558e695.bptc.ctex"
+path.astc="res://.godot/imported/cinder_caster_cinder_caster_gear_normal.png-83b4b7a61a57e9fab51c3db16558e695.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "28afcbe58306bb741f6d38a68811a358"
@@ -14,12 +16,12 @@ generator_parameters={
 [deps]
 
 source_file="res://art/models/aaa/cinder_caster_cinder_caster_gear_normal.png"
-dest_files=["res://.godot/imported/cinder_caster_cinder_caster_gear_normal.png-83b4b7a61a57e9fab51c3db16558e695.ctex"]
+dest_files=["res://.godot/imported/cinder_caster_cinder_caster_gear_normal.png-83b4b7a61a57e9fab51c3db16558e695.bptc.ctex", "res://.godot/imported/cinder_caster_cinder_caster_gear_normal.png-83b4b7a61a57e9fab51c3db16558e695.astc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

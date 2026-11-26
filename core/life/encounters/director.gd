@@ -436,7 +436,7 @@ func _plan_ambushes() -> void:
 				keep_off.append(Vector2((q as Vector3).x, (q as Vector3).z))
 	ambushes = AmbushSites.plan_stored(_space, keep_off, _ground_at, spot_ok)
 	for f: Dictionary in FIXED_AMBUSHES:
-		var c: Vector2 = f.at
+		var c := AmbushSites.fixed_spot(f, _ground_at, spot_ok)
 		var g := _ground_at(Vector3(c.x, 0, c.y), 90.0)
 		if g == Vector3.INF:
 			push_warning("Encounters: no ground for the fixed ambush on %s" % f.path)

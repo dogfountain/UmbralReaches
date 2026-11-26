@@ -46,7 +46,7 @@ const QUESTS := {
 		"text": "Agathe has told herself for nine winters that the pilgrims who left their staves at the Pilgrims' Landing were turned back at the bridge, and went home. The staves are still leaning there. She wants them carried up to the head of the ranks, and set in the ground, and counted. She cannot make the walk down the lane.",
 		"steps": [
 			{"kind": "gather", "of": 3, "text": "Gather the pilgrims' staves from the south track, the lane's turn, and the Landing's rail ({n}/{of})"},
-			{"kind": "slay", "of": 4, "region": "necropolis", "label": "Risen at the Landing", "at": Vector2(-77.0, 199.0),
+			{"kind": "slay", "of": 4, "region": "necropolis,ossuary", "label": "Risen at the Landing", "at": Vector2(-77.0, 199.0),
 				"text": "Put back what rises at the Landing as you leave it ({n}/{of})"},
 			{"kind": "place", "text": "Set the staves in the ground at the head of the ranks"},
 			{"kind": "turnin", "who": "agathe", "text": "Tell Agathe the staves are counted"},

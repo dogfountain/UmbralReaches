@@ -3,20 +3,22 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bfpn0btp8vfr1"
-path="res://.godot/imported/bark_cypress_orm.png-28adcfbd6a704826c65291a17653affc.ctex"
+path.bptc="res://.godot/imported/bark_cypress_orm.png-28adcfbd6a704826c65291a17653affc.bptc.ctex"
+path.astc="res://.godot/imported/bark_cypress_orm.png-28adcfbd6a704826c65291a17653affc.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://art/textures/flora/bark_cypress_orm.png"
-dest_files=["res://.godot/imported/bark_cypress_orm.png-28adcfbd6a704826c65291a17653affc.ctex"]
+dest_files=["res://.godot/imported/bark_cypress_orm.png-28adcfbd6a704826c65291a17653affc.bptc.ctex", "res://.godot/imported/bark_cypress_orm.png-28adcfbd6a704826c65291a17653affc.astc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
