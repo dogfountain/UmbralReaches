@@ -187,8 +187,6 @@ static func _lookouts(root: Node, host: Node3D) -> void:
 		var seat := q - f * 2.6 + Vector2(f.y, -f.x) * 1.4
 		pm.add("bench.glb", Transform3D(b, Vector3(seat.x, Kit.low(sp, seat, 0.8) - 0.05, seat.y)))
 		var drop := y - RealmLayout.ground(sp, q.x + f.x * 8.0, q.y + f.y * 8.0)
-		# the ground 6 m past the perch itself (the same look as world_poi_test's "real drop"), so an uphill hump there refuses it
-		drop = minf(drop, y + 0.3 - RealmLayout.ground(sp, q.x + f.x * 7.2, q.y + f.y * 7.2) - 0.2)
 		if drop > 5.5:                                  # a perch only where the ground really falls away below it
 			P._perch(host, Vector3(q.x + f.x * 1.2, y + 0.3, q.y + f.y * 1.2), Vector3(f.x, 0.0, f.y), drop)
 		lookouts_at.append(Vector3(q.x, y, q.y))
