@@ -45,6 +45,19 @@ while [ -z "$slot" ]; do
 		waited=$((waited + 5)); sleep 5
 	fi
 done
+# Wired memory (GPU and kernel, never swapped) the Mac holds with no guarded run open: on 26 Nov it had leaked to 14.7 GB
+# (2.6 GB after a restart) and every capture died at its load. Logged at each start; when it is over GUARD_WIRED_GB with no other
+# guarded run live, the run is refused with the fix (a restart) instead of being started to be killed.
+GUARD_WIRED_GB=${GUARD_WIRED_GB:-11}
+wired_gb=$(vm_stat | awk -v p=$(pagesize) '/wired down/ {gsub("\\.","",$4); print $4 * p / 1073741824}')
+others=0
+for d in $SLOTDIR/slot_*(N); do [ "$d" = "$slot" ] && continue; o=$(cat $d/pid 2>/dev/null); [ -n "$o" ] && kill -0 $o 2>/dev/null && others=1; done
+printf "GUARD start: wired %.1f GB%s\n" $wired_gb "$([ $others -eq 1 ] && echo ' (other runs live)')" >&2
+if [ $others -eq 0 ] && awk -v w=$wired_gb -v g=$GUARD_WIRED_GB 'BEGIN {exit !(w > g)}'; then
+	printf "GUARD refused: the Mac holds %.1f GB of wired memory with no run open (over %s GB; a leak only a restart frees). Restart the Mac, then run again.\n" $wired_gb $GUARD_WIRED_GB >&2
+	rm -rf $slot
+	exit 3
+fi
 guard_t0=$(date +%s)
 trap 'rm -rf $slot; "${0:A:h:h}/reap_shader_helpers.sh" $(( $(date +%s) - guard_t0 + 5 ))' EXIT      # also closes shader helpers born during runs that have ended
 # A capture's world load comes first: a Blender run (not a Godot one) does not start while a capture window opened in the last
@@ -119,6 +132,16 @@ while kill -0 $pid 2>/dev/null; do
 	if [ $((now - idle_since)) -ge $GUARD_IDLE_S ]; then reason="hung: no CPU for $((now - idle_since)) s"; fi
 	if [ -n "$reason" ]; then
 		echo "GUARD killed $* ($reason)" >&2
+		# asked to quit first (SIGTERM, up to 3 s) so the GPU driver and Metal tear the process down cleanly: on 25-26 Nov wired
+		# memory crept from ~10 to 14.7 GB over dozens of instant kills and only a restart gave it back. Critical pressure and a
+		# hang still go at once.
+		case "$reason" in
+			*critical*|hung*) ;;
+			*)
+				kill -TERM ${procs[@]} 2>/dev/null
+				for _ in 1 2 3 4 5 6; do kill -0 $pid 2>/dev/null || break; sleep 0.5; done
+				;;
+		esac
 		kill -9 ${procs[@]} 2>/dev/null
 		wait $pid 2>/dev/null
 		exit 137
