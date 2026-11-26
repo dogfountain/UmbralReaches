@@ -53,14 +53,8 @@ uniform float thin_from = 16.0;
 uniform float thin_keep = 0.6;
 
 varying vec3 wpos;
-varying float vsheen;
-varying float vhue;
-varying vec4 vc0;
+varying vec3 vc0;                  // CUSTOM0 r (occlusion), b (glow on), a (glow hue): the unused g is not carried
 varying vec3 vmul;                 // the plant's hue lean and the gust's sheen as one colour multiplier (per vertex: it was per pixel of every card)
-varying vec4 cv_a;
-varying vec4 cv_b;
-varying vec4 cv_c;
-varying vec4 cv_d;
 
 void vertex() {
 	vec3 org = MODEL_MATRIX[3].xyz;
@@ -93,15 +87,11 @@ void vertex() {
 		}
 	}
 	wpos = VERTEX;
-	vsheen = 0.0;
-	vhue = 0.0;
-	vc0 = CUSTOM0;
+	float vsheen = 0.0;
+	float vhue = 0.0;
+	vc0 = CUSTOM0.rba;
 	// (the cover where the blade stands: one read per vertex, before the wind moves it)
 	Cover cvr = cover_at(VERTEX);
-	cv_a = cvr.a;
-	cv_b = cvr.b;
-	cv_c = cvr.c;
-	cv_d = cvr.d;
 	if (!collapsed) {
 		float ih = fract(sin(dot(org.xz, vec2(41.37, 289.11))) * 15731.743);
 		vhue = clamp((ih - 0.5) * 1.4 + sin(VERTEX.x * 0.071 + 1.3) * sin(VERTEX.z * 0.053 - 0.7) * 0.6, -1.0, 1.0);
@@ -162,26 +152,24 @@ void fragment() {
 	float lod = max(0.0, 0.5 * log2(max(dot(dx, dx), dot(dy, dy))));
 	float a0 = clamp(t.a * (1.0 + lod * mip_boost), 0.0, 1.0);
 	bool clear = !cover_any();
-	if (clear && a0 < alpha_cut) {
+	if (a0 < alpha_cut) {
 		discard;                            // (the scissor's own test, taken here: a tuft card is 70 % empty texels, and they now skip everything below)
 	}
 	vec3 tr = texture(trans_tex, UV).rgb;
 	vec3 c = t.rgb * tint * COLOR.rgb * vmul;
-	float g = tr.b * vc0.b;
-	vec3 emis = mix(glow_ember, glow_wisp, vc0.a) * g * glow_k * (0.8 + 0.2 * sin(TIME * 1.1 + wpos.x * 3.0 + wpos.z * 2.0));
+	vec3 emis = vec3(0.0);
+	if (vc0.y > 0.0) {
+		emis = mix(glow_ember, glow_wisp, vc0.z) * (tr.b * vc0.y) * glow_k * (0.8 + 0.2 * sin(TIME * 1.1 + wpos.x * 3.0 + wpos.z * 2.0));
+	}
 	float rough = roughness;
 	float alpha_k = 1.0;
 	float covered = 0.0;
 	if (cover_any()) {
-		Cover cv;
-		cv.a = cv_a;
-		cv.b = cv_b;
-		cv.c = cv_c;
-		cv.d = cv_d;
+		Cover cv = cover_at(wpos);
 		cv.gy = -1000.0;
 		vec3 c0 = c;
 		// the tips face the sky most; a blade the snow laid flat faces it all along
-		float up = clamp(mix(0.35, 1.0, UV2.x) + smoothstep(0.1, 0.9, cv_a.r) * 0.5, 0.0, 1.0);
+		float up = clamp(mix(0.35, 1.0, UV2.x) + smoothstep(0.1, 0.9, cv.a.r) * 0.5, 0.0, 1.0);
 		cover_foliage(cv, wpos, up, c, alpha_k, emis, rough);
 		covered = clamp(length(c - c0) * 2.5, 0.0, 1.0);
 	}
@@ -197,7 +185,7 @@ void fragment() {
 	if (!FRONT_FACING) {
 		NORMAL = -NORMAL;
 	}
-	float occ = mix(1.0 - occl_k, 1.0, vc0.r);
+	float occ = mix(1.0 - occl_k, 1.0, vc0.x);
 	ALBEDO = c;
 	AO = occ;
 	AO_LIGHT_AFFECT = 0.5;
