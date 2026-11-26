@@ -68,6 +68,21 @@ static func prewarm(count := -1) -> bool:
 	return _warm_i >= total
 
 
+## The same by time: builds takes for `budget_us` microseconds of this frame (at least one), so a warm cache (a read each)
+## is done in a few frames and a cold one (a synth each) still never freezes one. True when every take is cached.
+static func prewarm_for(budget_us: int) -> bool:
+	var t0 := Time.get_ticks_usec()
+	var kinds := prewarm_kinds()
+	var total := kinds.size() * VARIANTS
+	while _warm_i < total:
+		@warning_ignore("integer_division")
+		stream(kinds[_warm_i / VARIANTS], _warm_i % VARIANTS)
+		_warm_i += 1
+		if Time.get_ticks_usec() - t0 > budget_us:
+			break
+	return _warm_i >= total
+
+
 # --- playing -----------------------------------------------------------------------------------------
 
 ## The next take of a kind, round-robin from a random start (never the same take twice running).

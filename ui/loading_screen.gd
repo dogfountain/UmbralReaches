@@ -50,7 +50,7 @@ const NightWarm := preload("res://core/world/night_life/night_warm.gd")
 const LootWarm := preload("res://ui/loot_warm.gd")
 const PipelineWarm := preload("res://core/world/pipeline_warm.gd")
 const Foley := preload("res://core/vfx/foley.gd")
-const FOLEY_PER_FRAME := 3
+const FOLEY_BUDGET_US := 8000        # a frame's share of the foley takes (3 a frame took 2.6 s of a warm load for 75 cached reads)
 const PauseScope := preload("res://core/world/pause_scope.gd")
 const WarmAttackKit := preload("res://core/enemy/attack_kit.gd")
 const WarmBossKit := preload("res://core/enemy/boss_kit.gd")
@@ -89,6 +89,7 @@ var _player: Node3D
 var _phase := "build"
 var _t := 0.0
 var _phase_t := 0.0
+var _phase_start_frame := 0
 var _phase_start_ms := 0          ## engine uptime when the phase began (LOADING_PHASE lines)
 var _shown := 0.0
 var _target := 0.0
@@ -150,9 +151,29 @@ func _ready() -> void:
 	layer = 120
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_build_ui()
+	# the cover hides the world and the build needs frames to pass, not to be drawn (a drawn frame of the half-built night cost ~40 ms
+	# of the 26 s): the 3D scene is not rendered until the build is done. `--cover-3d`: render it under the cover (A/B).
+	if not ("--cover-3d" in OS.get_cmdline_user_args()):
+		get_viewport().disable_3d = true
+		_cover_3d_off = true
 	print("LOADING open")
 	print("LOADING_PHASE boot_before_cover %d" % Time.get_ticks_msec())
 	_phase_start_ms = Time.get_ticks_msec()
+
+
+var _cover_3d_off := false           ## the viewport's 3D is off until the build is done
+
+
+func _show_3d() -> void:
+	if _cover_3d_off:
+		_cover_3d_off = false
+		var vp := get_viewport()
+		if vp != null:
+			vp.disable_3d = false
+
+
+func _exit_tree() -> void:
+	_show_3d()
 
 
 func _build_ui() -> void:
@@ -249,7 +270,7 @@ func _process(delta: float) -> void:
 				CineWarm.run(self)       # scripts, depth-of-field passes, the stage's furniture: no cutscene is first-time
 				print("LOADING_PHASE settle_cine %d" % (Time.get_ticks_msec() - tc))
 			if not _foley_done:
-				_foley_done = Foley.prewarm(FOLEY_PER_FRAME)       # spread over frames: the screen keeps animating
+				_foley_done = Foley.prewarm_for(FOLEY_BUDGET_US)       # spread over frames by time: the screen keeps animating
 				if _foley_done:
 					print("LOADING_PHASE at:settle_foley_done %d (phase %d)" % [Time.get_ticks_msec(), Time.get_ticks_msec() - _phase_start_ms])
 			if zone.has_meta("post_ready") and not _post_ready_seen:
@@ -298,11 +319,19 @@ func _process(delta: float) -> void:
 
 func _next(p: String) -> void:
 	print("LOADING %s -> %s at %.2f s (wall %.2f s)" % [_phase, p, _t, Time.get_ticks_msec() * 0.001])
-	print("LOADING_PHASE %s %d (heap %d MB, peak %d MB)" % [_phase, Time.get_ticks_msec() - _phase_start_ms, OS.get_static_memory_usage() >> 20, OS.get_static_memory_peak_usage() >> 20])
+	print("LOADING_PHASE %s %d (heap %d MB, peak %d MB, %d frames)" % [_phase, Time.get_ticks_msec() - _phase_start_ms, OS.get_static_memory_usage() >> 20, OS.get_static_memory_peak_usage() >> 20,
+		Engine.get_process_frames() - _phase_start_frame])
+	_phase_start_frame = Engine.get_process_frames()
+	if "--load-mem" in OS.get_cmdline_user_args():
+		print("LOADING_MEM at the end of %s: heap %d MB, render buffers %d MB, textures %d MB, video %d MB" % [_phase, OS.get_static_memory_usage() >> 20,
+			int(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_BUFFER_MEM_USED)) >> 20, int(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED)) >> 20,
+			int(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED)) >> 20])
 	_phase_start_ms = Time.get_ticks_msec()
 	_phase = p
 	_phase_t = 0.0
-	if p == "warm":
+	if p == "settle":
+		_show_3d()                        # the build is done: the post-build passes and the tour need the drawn frames
+	elif p == "warm":
 		_start_tour()
 	elif p == "panels":
 		_end_tour(true)                   # the warm camera stays for the sweep
@@ -727,6 +756,7 @@ func _end_tour(keep_cam := false) -> void:
 
 
 func _finish() -> void:
+	_show_3d()
 	remove_from_group(&"loading_screen")
 	_phase = "done"
 	if is_instance_valid(_player):
