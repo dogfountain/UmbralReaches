@@ -665,6 +665,280 @@ def trim_under(coat):
     print("WA clothfix: %s under-layer at the front trimmed: %d of %d faces" % (coat.name, len(dead), n0))
 
 
+# sixth pass (round 13, Luke: the dark specks and the green bits beside the front trims). Measured on the coat at rest (every face
+# ray-cast from 576 lenses round him): the coat is several layers, and three of them came through the outer cloth:
+#   * the coat's own tunic panel (the old coat's quilted front under its opening; 4,221 faces, teal in the atlas), an under-skirt
+#     2.8 cm under the outer cloth from the hem trim to the belt, front and sides: 530 of its faces were seen as teal shards beside
+#     the trims (the green bits) and 376 from behind (drawn darkened as the inside: the dark specks). The fronts are wrapped and
+#     sewn closed (round 10-11): faces lying over the cloth go, and so do those under the cloth at the sides (never seen); under
+#     the fronts (UNDER_ANG round the centre) the covered panel stays as a modesty layer (a stride that parts the fronts shows it,
+#     not the legs: taken out, the review's front peek rose 1.21% -> 1.58%), pushed PANEL_GAP under the lining; what no cloth
+#     covers fills the gaps between the fronts' trims. All of it takes the lining's colour (2,784 removed, 1,143 + 296 kept);
+#   * the coat's lining (2,642 faces facing in, 1 cm under the outer cloth): where the two layers' facets cross (the decimation
+#     to the game budget, the wrap and fold passes moved them by different amounts) the lining's back showed through (red faces
+#     seen from behind): each lining vertex is put LINING_GAP under the cloth over it;
+#   * loose two-triangle pieces down the front centre below the belt (left by the round-10 cut and the round-11 trim) and the
+#     reversed twins of the placket's fill quads above it (a front face and a back face on the same corners): gone.
+# (The black triangles beside the placket at the chest were the tunic's leftovers lying over the coat: tunic_over_coat.)
+LINING_GAP = 0.015         # m: the lining under the cloth over it (6 mm still came through in a sprint: the shader carries each
+                           # layer at its depth in the bent cloth's frame, and a tight bend closes the gap)
+LINING_MAX = 0.035         # m: the most a lining vertex is moved in all
+LINING_POKE = 0.010        # m: a lining vertex with outer cloth this close INWARD of it is through the cloth (or on it)
+PANEL_GAP = 0.012          # m: the modesty panel under the cloth and lining over it
+PANEL_POKE = 0.04          # m: a panel corner with cloth facing out this close inward of it lies over the cloth
+COVER = 0.08               # m: how far out the cloth over an under-layer is looked for
+ORPHAN = 4                 # faces: a piece this small is a leftover, not a garment part
+
+
+def _albedo_classes(bm, mw):
+    """per face: 'teal' (the tunic fabric), 'black' (near-black texels: the trims' ground, the hem's turned lining) or 'cloth', from the
+    baked cloth atlas"""
+    import os
+    root = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", ".."))
+    img = bpy.data.images.load(os.path.join(root, "art", "blender", "textures", "aaa_wanderer", "cloth_albedo.png"), check_existing=True)
+    w, h = img.size
+    px = np.array(img.pixels[:], np.float32).reshape(h, w, 4)
+    uvl = bm.loops.layers.uv[0]
+    out = []
+    for f in bm.faces:
+        uvs = [l[uvl].uv for l in f.loops]
+        cu = (sum(u.x for u in uvs) / len(uvs), sum(u.y for u in uvs) / len(uvs))
+        cs = [px[min(max(int(v * h), 0), h - 1), min(max(int(u * w), 0), w - 1), :3] for u, v in [(u.x, u.y) for u in uvs] + [cu, cu]]
+        r, g, b = np.mean(cs, 0)
+        out.append("teal" if g > r * 1.05 and g > 0.02 else ("black" if max(r, g, b) < 0.03 else "cloth"))
+    return out
+
+
+def _components(bm):
+    comp = [-1] * len(bm.faces)
+    n = 0
+    for f in bm.faces:
+        if comp[f.index] >= 0:
+            continue
+        st = [f]
+        comp[f.index] = n
+        while st:
+            g = st.pop()
+            for e in g.edges:
+                for k in e.link_faces:
+                    if comp[k.index] < 0:
+                        comp[k.index] = n
+                        st.append(k)
+        n += 1
+    return comp, n
+
+
+def clean_layers(ob, force=False):
+    """force: run again on a copy that carries the mark (a level of detail decimated from the cleaned coat: its facets moved)"""
+    from mathutils.bvhtree import BVHTree
+    if _done(ob, "layers6") and not force:
+        print("WA clothfix: %s layers already cleaned" % ob.name)
+        return
+    cx, cy, _hz = _hips_xy_z()
+    mw = ob.matrix_world
+    inv = mw.inverted()
+    bm = bmesh.new()
+    bm.from_mesh(ob.data)
+    bm.faces.ensure_lookup_table()
+    bm.verts.ensure_lookup_table()
+    W = [mw @ v.co for v in bm.verts]
+    radial = lambda p: Vector((math.sin(math.atan2(p.x - cx, -(p.y - cy))), -math.cos(math.atan2(p.x - cx, -(p.y - cy))), 0.0))
+    fcls = _albedo_classes(bm, mw)
+    comp, nc = _components(bm)
+    size = [0] * nc
+    teal = [0] * nc
+    inward = [0] * nc
+    for f in bm.faces:
+        c = comp[f.index]
+        size[c] += 1
+        teal[c] += fcls[f.index] == "teal"
+        p = mw @ f.calc_center_median()
+        inward[c] += (mw.to_3x3() @ f.normal).dot(radial(p)) < 0.0
+    zc = [0.0] * nc
+    for f in bm.faces:
+        zc[comp[f.index]] += (mw @ f.calc_center_median()).z / size[comp[f.index]]
+    # a small piece is a leftover below the belt; above it the placket's fill is quads of its own (kept), less their reversed twins
+    kind = ["orphan" if size[c] <= ORPHAN and (zc[c] < OPEN_Z or inward[c] * 2 > size[c]) else ("panel" if teal[c] > 0.5 * size[c] else ("lining" if inward[c] > 0.8 * size[c] else "cloth"))
+            for c in range(nc)]
+    fk = [kind[comp[f.index]] for f in bm.faces]
+    print("WA clothfix: %s pieces: %s" % (ob.name, {k: (sum(1 for c in range(nc) if kind[c] == k), sum(size[c] for c in range(nc) if kind[c] == k))
+                                                    for k in ("cloth", "lining", "panel", "orphan")}))
+
+    def tree(kinds):
+        polys = [[v.index for v in f.verts] for f in bm.faces if fk[f.index] in kinds]
+        return BVHTree.FromPolygons(W, polys) if polys else None
+
+    # the panel: a face lying over the cloth (a corner with cloth facing out just inward of it) goes; one with cloth (or lining) over
+    # every corner goes at the sides and stays under the fronts (the modesty layer, pushed under below); the rest fills the gaps
+    # between the fronts' trims. What stays takes the lining's colour (a UV inside the nearest lining face), not the tunic's teal
+    over = tree(("cloth", "lining"))
+    cloth = tree(("cloth",))
+    dead = [f for f in bm.faces if fk[f.index] == "orphan"]
+    n_orph = len(dead)
+    n_panel = 0
+    keep = []
+    modest = []
+    for f in bm.faces:
+        if fk[f.index] != "panel":
+            continue
+        if any(_outward_hit(cloth.ray_cast(W[v.index], -radial(W[v.index]), PANEL_POKE), radial(W[v.index]))[0] is not None for v in f.verts):
+            dead.append(f)
+            n_panel += 1
+        elif all(over.ray_cast(W[v.index], radial(W[v.index]), COVER)[0] is not None for v in f.verts):
+            c = mw @ f.calc_center_median()
+            if abs(math.atan2(c.x - cx, -(c.y - cy))) < UNDER_ANG:
+                modest.append(f)
+            else:
+                dead.append(f)
+                n_panel += 1
+        else:
+            keep.append(f)
+    lin = [f for f in bm.faces if fk[f.index] == "lining"]
+    if lin and (keep or modest):
+        from mathutils.kdtree import KDTree
+        kd = KDTree(len(lin))
+        for i, f in enumerate(lin):
+            kd.insert(mw @ f.calc_center_median(), i)
+        kd.balance()
+        uvl = bm.loops.layers.uv[0]
+        for f in keep + modest:
+            src = lin[kd.find(mw @ f.calc_center_median())[1]]
+            us = [l[uvl].uv for l in src.loops]
+            cu = Vector((sum(u.x for u in us) / len(us), sum(u.y for u in us) / len(us)))
+            for l in f.loops:
+                l[uvl].uv = cu
+    # the lining past the cloth's edges (the front opening's edges, below the hem): a lining face no cloth lies over (its middle and
+    # two of its corners) is seen from outside as the coat's back: it goes
+    n_lin = 0
+    for f in bm.faces:
+        if fk[f.index] != "lining":
+            continue
+        c = sum((W[v.index] for v in f.verts), Vector()) / len(f.verts)
+        if cloth.ray_cast(c, radial(c), COVER)[0] is None and \
+                sum(cloth.ray_cast(W[v.index], radial(W[v.index]), COVER)[0] is None for v in f.verts) >= 2:
+            dead.append(f)
+            n_lin += 1
+    print("WA clothfix: %s tunic panel: %d faces under the cloth at the sides or through it removed, %d kept under the fronts (a modesty "
+          "layer), %d in the fronts' gaps (both in the lining's colour); %d lining faces past the cloth's edges removed" % (
+              ob.name, n_panel, len(modest), len(keep), n_lin))
+    # the lining under the cloth: each vertex LINING_GAP under the outer cloth over it (or pushed back in where it is through it);
+    # the modesty panel the same under the cloth and the lining
+    moved, worst = _push_under(ob, bm, W, inv, radial, [f for f in bm.faces if fk[f.index] == "lining"], tree(("cloth",)), LINING_GAP, LINING_POKE, "lining")
+    if modest:
+        m2, w2 = _push_under(ob, bm, W, inv, radial, modest, tree(("cloth", "lining")), PANEL_GAP, LINING_POKE, "modesty panel")
+        moved += m2
+        worst = max(worst, w2)
+    n0 = len(bm.faces)
+    bmesh.ops.delete(bm, geom=dead, context="FACES_ONLY")
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
+    bm.to_mesh(ob.data)
+    bm.free()
+    ob.data.update()
+    _mark(ob, "layers6")
+    print("WA clothfix: %s layers cleaned: %d of %d faces removed (%d covered tunic panel, %d loose pieces), %d lining vertex moves "
+          "(most %.1f mm); %d faces left" % (ob.name, len(dead), n0, n_panel, n_orph, moved, worst * 1000, len(ob.data.polygons)))
+
+
+TUNIC_OUT = 0.06           # m: a tunic face with coat this close INWARD of a corner lies over the coat
+
+
+def tunic_over_coat(tunic, coat):
+    """round 13: what trim_tunic left of the tunic (97 faces) was meant to fill the coat's gaps, but 2 cm-wide pieces of it lay OUTSIDE
+    the coat at the chest beside the placket (the quilted teal diamonds over the trims; drawn black in an unlit render): a tunic
+    face with any coat cloth within TUNIC_OUT inward of a corner goes"""
+    from mathutils.bvhtree import BVHTree
+    if _done(tunic, "out6"):
+        print("WA clothfix: %s already off the coat's outside" % tunic.name)
+        return
+    cx, cy, _hz = _hips_xy_z()
+    radial = lambda p: Vector((math.sin(math.atan2(p.x - cx, -(p.y - cy))), -math.cos(math.atan2(p.x - cx, -(p.y - cy))), 0.0))
+    cw = [coat.matrix_world @ v.co for v in coat.data.vertices]
+    tree = BVHTree.FromPolygons(cw, [list(p.vertices) for p in coat.data.polygons])
+    bm = bmesh.new()
+    bm.from_mesh(tunic.data)
+    mt = tunic.matrix_world
+    dead = []
+    for f in bm.faces:
+        for v in f.verts:
+            p = mt @ v.co
+            if tree.ray_cast(p, -radial(p), TUNIC_OUT)[0] is not None:
+                dead.append(f)
+                break
+    n0 = len(bm.faces)
+    bmesh.ops.delete(bm, geom=dead, context="FACES_ONLY")
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
+    bm.to_mesh(tunic.data)
+    bm.free()
+    tunic.data.update()
+    _mark(tunic, "out6")
+    print("WA clothfix: %s faces over the coat removed: %d of %d" % (tunic.name, len(dead), n0))
+
+
+def _outward_hit(hit, r):
+    """a cloth face found inward of a lining point counts only when it faces out (the point is outside it); the hem's turned edge
+    faces in"""
+    return hit if hit[0] is not None and hit[1].dot(r) > 0.3 else (None, None, None, None)
+
+
+def _push_under(ob, bm, W, inv, radial, faces, tree, gap, poke, what):
+    """the vertices of `faces` moved in along the radial until `tree`'s cloth over them is `gap` further out (or pushed back in where
+    they are through it), at most LINING_MAX in all; each push spread to its neighbours in the set (a face between a pushed and an
+    unpushed vertex must not cross the cloth either), twice over; three rounds"""
+    vs = sorted({v.index for f in faces for v in f.verts})
+    inset = set(vs)
+    moved = 0
+    worst = 0.0
+    pushed = {}
+    for it in range(3):
+        need = {}
+        for i in vs:
+            p = W[i]
+            r = radial(p)
+            t_out = tree.ray_cast(p, r, COVER)
+            t_in = _outward_hit(tree.ray_cast(p, -r, poke), r)
+            d = 0.0
+            if t_out[0] is not None and t_out[3] < gap:
+                d = gap - t_out[3]
+            if t_in[0] is not None:
+                d = max(d, t_in[3] + gap)
+            if d > 0.0:
+                need[i] = d
+        for f in faces:                                          # the faces' middles too
+            p = sum((W[v.index] for v in f.verts), Vector()) / len(f.verts)
+            r = radial(p)
+            t_in = _outward_hit(tree.ray_cast(p, -r, poke), r)
+            t_out = tree.ray_cast(p, r, COVER)
+            d = t_in[3] + gap if t_in[0] is not None else (gap - t_out[3] if t_out[0] is not None and t_out[3] < gap else 0.0)
+            for v in f.verts:
+                if d > need.get(v.index, 0.0):
+                    need[v.index] = d
+        if not need:
+            break
+        for k in range(2):
+            grow = {}
+            for i, d in need.items():
+                for e in bm.verts[i].link_edges:
+                    j = e.other_vert(bm.verts[i]).index
+                    if j in inset and 0.6 * d > max(need.get(j, 0.0), grow.get(j, 0.0)):
+                        grow[j] = 0.6 * d
+            for j, d in grow.items():
+                need[j] = max(need.get(j, 0.0), d)
+        for i in list(need):
+            d = min(need[i], LINING_MAX - pushed.get(i, 0.0))
+            if d <= 1e-5:
+                del need[i]
+                continue
+            pushed[i] = pushed.get(i, 0.0) + d
+            W[i] = W[i] - radial(W[i]) * d
+            bm.verts[i].co = inv @ W[i]
+            worst = max(worst, d)
+        if not need:
+            break
+        moved += len(need)
+        print("WA clothfix: %s %s pass %d: %d vertices pushed under the cloth (most %.1f mm)" % (ob.name, what, it + 1, len(need), max(need.values()) * 1000))
+    return moved, worst
+
+
 def run():
     coat = bpy.data.objects["G_Coat"]
     unweight_legs(coat)
@@ -679,6 +953,8 @@ def run():
     fourth_pass(coat)
     trim_tunic(bpy.data.objects["G_Tunic"], coat)
     trim_under(coat)
+    clean_layers(coat)
+    tunic_over_coat(bpy.data.objects["G_Tunic"], coat)
     for name in ("G_Coat", "G_Mantle", "G_Hood"):
         uv2(bpy.data.objects[name])
     print("WA clothfix done")

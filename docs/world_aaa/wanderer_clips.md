@@ -1022,3 +1022,76 @@ Owed (not this round): the reduced coat (2,989 vertices, side and back triangles
 skirt faceted; the pre-reduction coat (8,967) tented smoothly over the knee in the same code (spliced in for a test, not
 shipped: the triangle budget is Luke's call). The dark specks and the green facing bits beside the front trims are in the coat as
 cut (they show with the cloth frozen and with no push at all).
+
+## Round 13 (26 Nov): the full-detail coat back, the specks and green bits found
+
+Luke approved both: the coat at full detail (the 4x reduction, b40d310d, had left G_Coat 2,989 vertices with 12-19 cm side and
+back triangles, so the simulated skirt drew faceted), and the dark specks and green bits beside the front trims fixed at the source.
+
+**The cause of the specks and the green bits (art/blender/aaa_wanderer.blend, measured at rest: every coat face ray-cast from 576
+lenses round him, renders with back faces flagged).** The game coat is several separate layers, and three came through the outer
+cloth (and one more garment lay over it):
+- the coat's own tunic panel (4,223 faces, the old coat's quilted under-skirt, teal in the atlas), 2.8 cm under the cloth from the
+  hem trim to the belt, front and sides: 530 of its faces were seen from outside as teal shards beside the trims (the green bits)
+  and 376 from behind (the game draws a back face as the coat's inside, x0.42: the dark specks);
+- the lining (2,642 faces facing in, 1 cm under the cloth): where the two layers' facets cross (the decimation to the game budget,
+  the round 7-10 wrap and fold passes moved them by different amounts) its back showed through;
+- 85 faces in loose two-triangle pieces down the front centre (left by the round-10 cut and the round-11 trim; the placket's
+  reversed twins among them);
+- the tunic's leftover pieces (round 11 trim_tunic) lying OVER the coat at the chest beside the placket (the black triangles).
+Not the cause: winding (2 inconsistent edges), doubles (2 face pairs, in the loose pieces), UVs (no degenerate islands).
+
+**The fix (tools/blender/aaa/wanderer_clothfix.py, sixth pass: clean_layers, tunic_over_coat).** Panel faces lying over the cloth
+go; covered ones go at the sides (never seen) and stay under the fronts as a modesty layer (a stride that parts the fronts shows
+it, not the legs: without it the review's front peek rose to 1.58%), pushed 1.2 cm under the lining; the ones in the gaps between
+the fronts' trims stay; every kept panel face takes the lining's colour (no teal). The lining is pushed 1.5 cm under the cloth
+over it (6 mm still came through in a sprint) and lining past the cloth's edges goes. Loose pieces go. Tunic faces with coat
+within 6 cm inward of a corner go (21 of 97). Each LOD is cleaned again after its decimation.
+
+**Shipping the coat.** `tools/blender/run_guarded.sh blender -b --python tools/blender/wanderer_aaa.py -- --stage clothfix,coat`:
+the coat (and the tunic) with its own LODs exported with the rig and spliced into art/models/aaa/wanderer.glb (glb_splice), so
+every other mesh keeps the 4.5x reduction; the stage checks the inverse binds match the shipped skin (0 difference). The reduction
+keeps the coat at full detail from now on (reduce_lib.KEEP, both reduce_glb.py and the run.sh export hook). The coat's LODs have
+their own ratios (wanderer_aaa.LOD_RATIOS_PART: 25% and 12.5%). The blend's atlases now load relative to it (they pointed into a
+deleted worktree).
+
+```
+                 vertices (glb)   triangles
+G_Coat           2,989 > 7,925    2,584 > 8,755   (pre-reduction 8,967 / 11,625; the hidden panel at the sides is gone)
+G_Coat_LOD1      1,812 > 2,972    1,292 > 2,180
+G_Coat_LOD2      1,072 > 1,767      646 > 1,086
+G_Tunic            164 >   162       80 >    76
+wanderer.glb    37,050 > 43,797  27,099 > 34,580
+```
+
+**The grid (core/anim/robe_grid.gd RADIUS_PCT 0.9).** A particle's rest radius was the median of the coat's vertices round it: with
+the layers in the full coat that put the cloth's grid between them, nearer the legs than the cloth that is seen. It is the 90th
+percentile now (the outer cloth). Column count (24) and pins are as they were: the grid is measured from the coat's vertices, so
+the new ones embed (4,912 embedded).
+
+Numbers (`--robe=2 --robe-vis=2`, windowed, 60 Hz; before = master 790e0df0):
+```
+segment     front peek % (b > a)   back seen samples (b > a)   edges >3% (b > a)
+walk_run      1.11 > 0.54            348 >  248                  27.3 > 27.7
+run_sprint    1.03 > 0.69           2461 >  626                  28.4 > 30.1
+jump_stand    0.58 > 0.49             83 >    3                  25.2 > 26.4
+run_up        3.17 > 4.68           6583 >  872                  28.3 > 29.8
+jump_run      0.10 > 0.38            112 >   16                  25.2 > 25.8
+mantle        2.37 > 1.61           1028 > 2331                  24.3 > 26.4
+stairs        2.86 > 2.44           1334 >  435                  28.3 > 28.6
+walk          0.67 > 0.80            508 >  570                  25.2 > 25.7
+whole run     1.21 > 1.13          12457 > 5101                  23.6 > 24.4
+```
+Cloth cost unchanged (CPU 25.6 us a frame). Coat vertices inside the body 0.010% > 0.019% of samples (deepest 60 > 88 mm, stairs).
+The front peek is chaotic between nearby settings (the same coat at percentile 0.85 / 0.8 gave sprint 0.75 / 3.85): read one
+segment's change with that in mind.
+
+Inspected (full size, front and three-quarter): idle, run, sprint, stairs, standing and running jump, mantle; a strip of 24
+consecutive sprint-start frames (continuous, no pops). At rest the coat shows no teal and no flagged back face beside the trims.
+In motion the skirt draws smooth, the green bits are gone, and far fewer dark specks remain.
+
+Owed: a few small dark specks still in motion (the lining, 1.5 cm under, crossing the cloth in tight bends: the upper left skirt in
+a sprint, a running jump); the running jump's front peek 0.10 > 0.38% and run_up 3.17 > 4.68%; the front hem trim's zigzag where
+the round-10 wrap carried the trims (geometry, not this round); the LODs not seen in game at 12 and 26 m (built and cleaned the
+same way). Tried and dropped: no lining at all (specks gone, front peek 1.41%, sprint 2.20%), the lining's weights copied from the
+cloth (no visible change), a thicker cloth (THICK 0.024: front peek 2.39%).

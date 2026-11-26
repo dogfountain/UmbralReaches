@@ -1429,15 +1429,20 @@ def _game_mat(name, stem, double, emit=True):
 LOD_PARTS = ["Coat", "Mantle", "Hood", "Tunic", "BellL", "BellR", "SleeveL", "SleeveR", "BootL", "BootR", "GloveL", "GloveR", "Gear", "Staff",
              "BodyHead", "Hair", "LanternFrame", "OrbRings"]
 LOD_RATIOS = {"LOD1": 0.5, "LOD2": 0.25}
+# the coat's own levels (Luke, 26 Nov): its full detail ships (the reduction keeps it: reduce_lib.KEEP) and its far levels are
+# what the 4.5x cut left it near (LOD1 ~ the old reduced LOD0, LOD2 half of it); each level gets the coat's own clean-up
+LOD_RATIOS_PART = {"Coat": {"LOD1": 0.25, "LOD2": 0.125}}
 
 
-def stage_lods():
+def stage_lods(parts=None):
     """G_<part>_LOD1 (50% of the triangles) and _LOD2 (25%): decimated copies, same weights, UVs and materials; the game shows them by distance
-    (WandererLook sets their visibility ranges and the cloth chains' level of detail)."""
+    (WandererLook sets their visibility ranges and the cloth chains' level of detail). The coat: its own ratios, and its layers cleaned
+    again on each level (wanderer_clothfix.clean_layers: the decimation moves the cloth's and the lining's facets apart differently)."""
+    from aaa import wanderer_clothfix as CF
     out = {}
-    for part in LOD_PARTS:
+    for part in parts or LOD_PARTS:
         base = bpy.data.objects["G_" + part]
-        for tag, ratio in LOD_RATIOS.items():
+        for tag, ratio in LOD_RATIOS_PART.get(part, LOD_RATIOS).items():
             nm = "G_%s_%s" % (part, tag)
             old = bpy.data.objects.get(nm)
             if old:
@@ -1455,6 +1460,8 @@ def stage_lods():
             dec.ratio = ratio
             dec.use_collapse_triangulate = True
             K._apply_mod(g, dec)
+            if part == "Coat":
+                CF.clean_layers(g, force=True)
             out[nm] = _tris(g)
     print("WA lods", out)
 
@@ -1506,6 +1513,55 @@ def stage_export():
         g.hide_render = False
     os.makedirs(os.path.dirname(OUTGLB), exist_ok=True)
     K.export(OUTGLB, parts)
+
+
+def stage_coat():
+    """the coat alone into the shipped glb (round 13, Luke: the full-detail coat back): G_Coat and its own levels (and the tunic that
+    clothfix trims to it) exported with the rig and spliced into art/models/aaa/wanderer.glb (tools/blender/glb_splice.py), so every
+    other mesh stays as the 4.5x reduction left it. The reduction keeps the coat (reduce_lib.KEEP). Run after clothfix:
+    tools/blender/run_guarded.sh blender -b --python tools/blender/wanderer_aaa.py -- --stage clothfix,coat"""
+    import tempfile
+    import glb_splice
+    for im in bpy.data.images:                        # (the blend's atlases pointed into a deleted worktree: relative to the blend)
+        if "/art/blender/textures/" in im.filepath:
+            im.filepath = "//textures/" + im.filepath.split("/art/blender/textures/")[1]
+    _prop_rolls()
+    stage_lods(["Coat", "Tunic"])                     # (the tunic: what clothfix trims of it follows the coat)
+    cloth = _game_mat("WA_Cloth", "cloth", True)
+    names = ["%s%s" % (p, t) for p in ("Coat", "Tunic") for t in [""] + ["_" + x for x in LOD_RATIOS_PART.get(p, LOD_RATIOS)]]
+    for p in names:
+        g = bpy.data.objects["G_" + p]
+        g.data.materials.clear()
+        g.data.materials.append(cloth)
+        g.hide_render = False
+    tmp = os.path.join(tempfile.gettempdir(), "wanderer_coat_%d.glb" % os.getpid())
+    K.export(tmp, names)
+    with open(OUTGLB, "rb") as f:
+        old = f.read()
+    with open(tmp, "rb") as f:
+        new = f.read()
+    # the splice keeps the shipped skin (its inverse binds): the new coat's must be the same, joint by joint
+    jo, bo = glb_splice.parse(old)
+    jn, bn = glb_splice.parse(new)
+
+    def binds(j, b):
+        sk = j["skins"][0]
+        m = glb_splice.acc_values(j, b, sk["inverseBindMatrices"])
+        return {j["nodes"][ni]["name"]: m[k * 16:k * 16 + 16] for k, ni in enumerate(sk["joints"])}
+    b_old, b_new = binds(jo, bo), binds(jn, bn)
+    worst = max(max(abs(x - y) for x, y in zip(b_old[k], v)) for k, v in b_new.items() if k in b_old)
+    print("WA coat: inverse binds differ by at most %.2e" % worst)
+    if worst > 1e-3:
+        raise SystemExit("WA coat: the rig's binds differ from the shipped glb's")
+    glb, report = glb_splice.splice(old, new, only={"G_" + p for p in names})
+    os.remove(tmp)
+    for r in report:
+        print("WA coat splice:", r)
+    if report:
+        raise SystemExit("WA coat: the splice kept the old coat (see above)")
+    with open(OUTGLB, "wb") as f:
+        f.write(glb)
+    print("WA coat spliced", {p: _tris(bpy.data.objects["G_" + p]) for p in names})
 
 
 def stage_clothfix():
