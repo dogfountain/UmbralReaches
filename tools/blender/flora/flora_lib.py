@@ -341,16 +341,37 @@ def cell_rect(cell, cols=4, rows=4, pad=1.5 / 2048):
 
 
 def card(mb, base, up, side, size, rect, *, bend=0.12, segs=2, sway=(0.0, 0.0), flutter_phase=0.0, occl=1.0,
-         normal_fn=None, tint=(1, 1, 1), flip=False, width=1.0, leaf=1.0, held=0.0, crop=None):
+         normal_fn=None, tint=(1, 1, 1), flip=False, width=1.0, leaf=1.0, held=0.0, crop=None, hull=None):
     """One leaf card: its bottom centre (the pivot) at `base`, growing along `up` for `size` m, `width` x size wide along
     `side`, bent back by `bend` (fraction of the size) along its length in `segs` rows. sway = (branch weight, branch phase)
     of the twig that holds it; the card's own flutter weight runs 0 at the pivot to 1 at its tip (held: weight at the pivot).
     crop = (fu0, fu1, ft0, ft1) (26 Nov, the 144 fps order): the share of the cell (across, along) that holds leaf; the quad shrinks to
-    it, UVs, pivot, wind weight and bend keep the values they had there (less empty texels, the same drawn picture)."""
+    it, UVs, pivot, wind weight and bend keep the values they had there (less empty texels, the same drawn picture).
+    hull = [(f, t), ...] (the cell's own fractions, counter-clockwise: alpha_hull): ONE flat polygon cut to the opaque texels' hull in
+    place of the quad (segs is 1: a flat card); positions, UVs and per-corner data are the quad's, read at the hull's corners."""
     up = Vector(up).normalized()
     side = Vector(side).normalized()
     nf = side.cross(up).normalized()
     u0, v0, u1, v1 = rect
+    if hull is not None:
+        ring = []
+        tlo = min(t for _, t in hull)
+        thi = max(t for _, t in hull)
+
+        def at_t(tt):
+            return Vector(base) + up * (size * tt) - nf * (bend * size * tt * tt)
+        ca, cb = at_t(tlo), at_t(thi)                 # (the quad's own plane: its chord from the first row to the last)
+        for g, t in hull:
+            f = 1.0 - g if flip else g
+            c = ca + (cb - ca) * ((t - tlo) / max(thi - tlo, 1e-6))
+            p = c + side * (size * width * (f - 0.5))
+            ring.append((mb.vert(p), (lerp(u0, u1, g), lerp(v0, v1, t)), t, p))
+        if flip:
+            ring.reverse()                      # (the mirror turns the polygon's winding: keep it facing as the quad did)
+        mb.face([x[0] for x in ring], [x[1] for x in ring], [sway] * len(ring),
+                [(lerp(held, 1.0, x[2]), flutter_phase, occl, leaf) for x in ring], [tint] * len(ring),
+                [normal_fn(x[3]) if normal_fn else nf for x in ring])
+        return
     if flip:
         u0, u1 = u1, u0
     rows = []
@@ -765,3 +786,116 @@ def closeup(out_png, loc, target, res=(1280, 720), lens=45, samples=64):
 def save_blend(path):
     bpy.ops.wm.save_as_mainfile(filepath=path, compress=True)
     print("FLORA saved", os.path.relpath(path, ROOT))
+
+
+# --- alpha hulls (26 Nov, the 144 fps order) ---------------------------------------------------------------------
+# A card is a quad on an atlas cell and most of the cell's texels are empty (the shader discards them, after shading them as far as
+# the discard: on a tile-based GPU every card behind another is shaded). `alpha_hull` cuts a card to a convex polygon round the
+# cell's opaque texels instead: the same texels (and UVs) draw, the empty corners no longer rasterise.
+
+_PNG_CACHE = {}
+
+
+def _alpha_of(png):
+    if png not in _PNG_CACHE:
+        _PNG_CACHE[png] = load_png(png)[:, :, 3]
+    return _PNG_CACHE[png]
+
+
+def _cross(o, a, b):
+    return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
+
+
+def convex_hull(pts):
+    pts = sorted(set(pts))
+    if len(pts) <= 2:
+        return pts
+    lo = []
+    for p in pts:
+        while len(lo) >= 2 and _cross(lo[-2], lo[-1], p) <= 0:
+            lo.pop()
+        lo.append(p)
+    up = []
+    for p in reversed(pts):
+        while len(up) >= 2 and _cross(up[-2], up[-1], p) <= 0:
+            up.pop()
+        up.append(p)
+    return lo[:-1] + up[:-1]                      # counter-clockwise (y up)
+
+
+def _line_x(a, b, c, d):
+    """Intersection of line a-b with line c-d (None when parallel)."""
+    r = (b[0] - a[0], b[1] - a[1])
+    s = (d[0] - c[0], d[1] - c[1])
+    den = r[0] * s[1] - r[1] * s[0]
+    if abs(den) < 1e-12:
+        return None
+    t = ((c[0] - a[0]) * s[1] - (c[1] - a[1]) * s[0]) / den
+    return (a[0] + r[0] * t, a[1] + r[1] * t)
+
+
+def simplify_cover(poly, nmax, lo=0.0, hi=1.0):
+    """A counter-clockwise convex polygon cut to `nmax` vertices without losing any of its area: the edge whose removal adds the
+    least area is dropped and its two neighbours extended to meet (the result stays inside [lo, hi]^2: a card never reads past
+    its cell)."""
+    poly = list(poly)
+    while len(poly) > nmax:
+        best = None
+        n = len(poly)
+        for i in range(n):
+            a, b = poly[i], poly[(i + 1) % n]
+            p0, p3 = poly[(i - 1) % n], poly[(i + 2) % n]
+            x = _line_x(p0, a, b, p3)
+            if x is None or not (lo - 1e-9 <= x[0] <= hi + 1e-9 and lo - 1e-9 <= x[1] <= hi + 1e-9):
+                continue
+            add = _cross(a, x, b) * -0.5            # (the triangle a, x, b is outside the edge a-b: clockwise from the inside)
+            if add < -1e-9:
+                continue
+            if best is None or add < best[0]:
+                best = (add, i, x)
+        if best is None:                           # no clean extension: drop the vertex that carries the least area
+            i = min(range(n), key=lambda k: abs(_cross(poly[(k - 1) % n], poly[k], poly[(k + 1) % n])))
+            poly.pop(i)
+        else:
+            _, i, x = best
+            j = (i + 1) % n
+            poly[i] = x
+            poly.pop(j)
+    return poly
+
+
+def alpha_hull(png, x0, y0, w, h, *, thr=0.08, pad=2, nmax=8):
+    """The convex hull of a cell's opaque texels (alpha > thr, grown by `pad` texels), at most `nmax` vertices, as (f, t) pairs in
+    the cell: f 0 -> 1 across (the image's left to right), t 0 -> 1 up (the image's bottom to top: a card's pivot is t = 0)."""
+    a = _alpha_of(png)[y0:y0 + h, x0:x0 + w]
+    ys, xs = np.nonzero(a > thr)
+    if len(xs) == 0:
+        return [(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)]
+    pts = []
+    for y in np.unique(ys):
+        row = xs[ys == y]
+        for yy in (y - pad, y + 1 + pad):
+            pts.append((float(max(row.min() - pad, 0)), float(min(max(yy, 0), h))))
+            pts.append((float(min(row.max() + 1 + pad, w)), float(min(max(yy, 0), h))))
+    hull = convex_hull([(x / w, 1.0 - y / h) for x, y in pts])
+    return simplify_cover(hull, nmax)
+
+
+def poly_area(p):
+    return 0.5 * abs(sum(p[i][0] * p[(i + 1) % len(p)][1] - p[(i + 1) % len(p)][0] * p[i][1] for i in range(len(p))))
+
+
+_LEAF_HULLS = {}
+
+
+def leaf_hull(rect, nmax=6):
+    """The alpha hull of the leaf-atlas cell (4 x 4 cells of 512 px, flora_cards.py) whose UV rect (cell_rect) is `rect`; None for any other rect."""
+    key = (tuple(rect), nmax)
+    if key not in _LEAF_HULLS:
+        hull = None
+        for cell in range(ATLAS_N * ATLAS_N):
+            if cell_rect(cell) == tuple(rect):
+                hull = alpha_hull(os.path.join(TEX, "flora_leaf_albedo.png"), (cell % 4) * 512, (cell // 4) * 512, 512, 512, nmax=nmax)
+                break
+        _LEAF_HULLS[key] = hull
+    return _LEAF_HULLS[key]

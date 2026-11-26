@@ -36,6 +36,10 @@ uniform vec3 rim_color = vec3(0.4, 0.68, 1.0);
 uniform float wind_sheen = 0.1;          // the gust's crest turns the leaves' paler sides up
 uniform float near_fade = 1.1;           // cards inside this many metres of the camera dither out (more overhead)
 uniform bool impostor = false;
+// the card's reach into the shadow maps (metres from the main camera to the tree's root): full to shadow_end - shadow_fall, none at shadow_end.
+// The moon's map ends at 44 m on Cinematic and its shadows fade from 80 % of that, a fine card's shadow is under a texel past ~35 m.
+uniform float shadow_end = 40.0;
+uniform float shadow_fall = 8.0;
 // undergrowth thinning (bushes: flora_emit.gd) and a crown's own dithered distance fade (0 = off)
 uniform float fade_end = 0.0;                  // (per material: FloraAssets.ranged; scaled by the eased global below)
 global uniform float flora_range_k;
@@ -65,6 +69,17 @@ void vertex() {
 			VERTEX = org;
 		} else {
 			VERTEX = org + (VERTEX - org) * shrink;
+		}
+	}
+	if (IN_SHADOW_PASS && !impostor && !collapsed) {
+		// 26 Nov (the 144 fps order): a card far from the camera stops casting into a shadow map (shrunk to its tree's root over the last
+		// shadow_fall metres: nothing is rasterised, and the moon's shadow has faded to under a texel by then; the trunks still cast)
+		float sk = 1.0 - smoothstep(shadow_end - shadow_fall, shadow_end, flora_lod_dist(org));
+		if (sk <= 0.001) {
+			collapsed = true;
+			VERTEX = org;
+		} else {
+			VERTEX = org + (VERTEX - org) * sk;
 		}
 	}
 	wpos = VERTEX;

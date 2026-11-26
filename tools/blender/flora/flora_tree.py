@@ -488,8 +488,20 @@ LEAF_CROP = {0: (0.058, 0.958, 0.0, 0.991), 1: (0.042, 0.893, 0.0, 0.807), 2: (0
 CROP_BY_RECT = {F.cell_rect(c): v for c, v in LEAF_CROP.items()}
 
 
+HULL_VERTS = 6                  # 26 Nov (the 144 fps order): a leaf card is ONE polygon, the convex hull of its cell's opaque texels, <= 6 corners
+
+
+def leaf_hull(rect):
+    return F.leaf_hull(rect, HULL_VERTS)
+
+
 def card1(mb, *a, **k):
     k.setdefault("segs", 1)
+    if len(a) > 4 and "crop" not in k and k["segs"] == 1:
+        hull = leaf_hull(a[4])
+        if hull is not None:
+            k["hull"] = hull
+            return F.card(mb, *a, **k)
     if len(a) > 4 and "crop" not in k:
         k["crop"] = CROP_BY_RECT.get(tuple(a[4]))
     return F.card(mb, *a, **k)
