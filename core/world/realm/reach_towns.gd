@@ -573,7 +573,7 @@ const LAMPS := [
 	{"id": "ll_inn_r", "look": "hang", "x": 490.85, "z": 60.05, "mode": "wall", "dir": Vector2(0, -1), "h": 2.6},
 	{"id": "ll_tower_door", "look": "hang", "x": 504.25, "z": 61.05, "mode": "wall", "dir": Vector2(0, -1), "h": 3.0},
 	{"id": "ll_watch_cresset", "look": "cresset", "x": 493.05, "z": 85.05, "top": true, "kept": true, "face": 0.0},
-	{"id": "ll_stable_lamp", "look": "post", "x": 478.05, "z": 77.5, "face": "road"},
+	{"id": "ll_stable_lamp", "look": "post", "x": 478.05, "z": 78.9, "face": "road"},
 ]
 
 
