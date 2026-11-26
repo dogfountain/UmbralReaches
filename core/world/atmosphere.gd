@@ -530,6 +530,7 @@ static func post_build(root: Node) -> void:
 	if not ("--no-merge" in OS.get_cmdline_user_args()):
 		var tm := Time.get_ticks_usec()
 		var roots := merge_roots(root)
+		PostCache.begin(root, roots)                        # (the passes' stored results: core/world/post_cache.gd)
 		var mg: Vector2i = await MeshMerge.merge_world(root, roots)
 		if not is_instance_valid(root):
 			return
@@ -552,6 +553,7 @@ static func post_build(root: Node) -> void:
 			sd.x, sd.y, sd.z, (Time.get_ticks_usec() - ts) / 1000.0])
 		_mem_line("after the static draws")
 	# the scenery's still looping particles stop their per-frame notifications: nothing of them moves (particle_still.gd)
+	PostCache.finish()
 	print("ATMOS particle still: %d looping systems without per-frame notifications" % ParticleStill.apply(root))
 	root.set_meta("post_done", true)                # the loading screen waits for this
 
@@ -570,6 +572,7 @@ static func _mem_line(stage: String) -> void:
 
 
 const MeshMerge := preload("res://core/util/mesh_merge.gd")
+const PostCache := preload("res://core/world/post_cache.gd")
 const ParticleStill := preload("res://core/world/particle_still.gd")
 const MultiMeshMerge := preload("res://core/util/multimesh_merge.gd")
 const MERGE_ROOTS := ["RealmPois", "RealmRift", "RealmLore", "ThornHenge", "SummitAltar", "Area_ossuary", "Secrets",

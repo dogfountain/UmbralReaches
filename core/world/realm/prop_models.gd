@@ -12,7 +12,10 @@ const StoneProps := preload("res://core/world/realm/lore/stone_props.gd")
 const WestKit := preload("res://core/world/realm/west_marches_kit.gd")
 
 var big := false                 ## building-size texel density (WestKit.mat) instead of the props' finer one
-var _st := {}                    ## set -> SurfaceTool
+var _calls := {}                 ## set -> [[file, part, part number, placed xf, part mesh], ...] (appended at commit: see there)
+const SELF := "res://core/world/realm/prop_models.gd"
+const GenCache := preload("res://core/world/realm/gen_cache.gd")
+const SCRIPTS := ["res://core/world/realm/lore/stone_props.gd", "res://core/world/realm/prop_weather.gd", "res://world/areas/ossuary/oss_kit.gd"]
 
 
 ## The box of a whole model (every part): a builder scales a crate or a barrel to the size it wants.
@@ -38,32 +41,71 @@ func add(file: String, xf: Transform3D, part := "") -> void:
 	if part == "":
 		xf = GroundSeat.seat_file(GroundSeat.fast_fn(), file, xf, 0.5)      # a whole model's footing on the ground (a part is placed by its builder, in a set)
 	var found := false
+	var pi := -1
 	for p: Dictionary in (StoneProps.info(file).parts as Array):
+		pi += 1
 		if part != "" and String(p.name) != part:
 			continue
 		found = true
 		var key := String(p.set)
-		if not _st.has(key):
-			var st := SurfaceTool.new()
-			st.begin(Mesh.PRIMITIVE_TRIANGLES)
-			_st[key] = st
-		(_st[key] as SurfaceTool).append_from(p.mesh as Mesh, 0, xf)
+		if not _calls.has(key):
+			_calls[key] = []
+		(_calls[key] as Array).append([file, String(p.name), pi, xf, p.mesh])
 	if not found:
 		push_warning("PropModels: no part %s in %s" % [part, file])
 
 
 ## One MeshInstance3D per set under `parent` (named `<node_name>_<set>`). `lods` gives each mesh a LOD chain (a
 ## building seen from across a valley draws a fraction of its triangles). Returns them.
+## The parts are joined here (SurfaceTool.append_from, ~0.4 ms a part: 1.0 s for the wayside's 2,300), or read from the GenCache:
+## a set's mesh is a function of its parts' files (their bytes), where each was placed and the scripts that weather and simplify
+## it, all in the key (`--no-prop-cache`: off).
 func commit(parent: Node3D, node_name: String, shadows := true, lods := false) -> Array[MeshInstance3D]:
 	var out: Array[MeshInstance3D] = []
-	for key: String in _st:
+	for key: String in _calls:
+		var calls: Array = _calls[key]
 		var mi := MeshInstance3D.new()
 		mi.name = "%s_%s" % [node_name, key]
-		var m := (_st[key] as SurfaceTool).commit()
-		mi.mesh = OssKit.with_lods(m) if lods else m
+		var ck := _cache_key(key, calls, lods)
+		var m: ArrayMesh = GenCache.load_mesh(ck, SELF) if ck != "" else null
+		if m == null:
+			var st := SurfaceTool.new()
+			st.begin(Mesh.PRIMITIVE_TRIANGLES)
+			for c: Array in calls:
+				st.append_from(c[4] as Mesh, 0, c[3] as Transform3D)
+			m = st.commit()
+			if lods:
+				m = OssKit.with_lods(m)
+			if ck != "" and m != null:
+				var bare := m.duplicate() as ArrayMesh
+				for si in bare.get_surface_count():
+					bare.surface_set_material(si, null)           # (the material is the node's override below)
+				GenCache.save_mesh(ck, SELF, bare)
+		mi.mesh = m
 		mi.material_override = WestKit.lit_mat(key) if big else StoneProps.mat(key)
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		parent.add_child(mi)
 		out.append(mi)
-	_st.clear()
+	_calls.clear()
 	return out
+
+
+func _cache_key(set_key: String, calls: Array, lods: bool) -> String:
+	if "--no-prop-cache" in OS.get_cmdline_user_args() or not GenCache.enabled:
+		return ""
+	var ctx := HashingContext.new()
+	ctx.start(HashingContext.HASH_SHA256)
+	var files := {}
+	var recs: Array = []
+	for c: Array in calls:
+		files[c[0]] = true
+		recs.append([c[0], c[1], c[2], c[3]])
+	var salts: Array = [GenCache.salt(SELF)]
+	for sp: String in SCRIPTS:
+		salts.append(GenCache.salt(sp))
+	var names: Array = files.keys()
+	names.sort()
+	for f: String in names:
+		salts.append([f, GenCache.salt(StoneProps.DIR + f)])      # (the glb's bytes)
+	ctx.update(var_to_bytes([set_key, lods, salts, recs]))
+	return "prop_models|" + ctx.finish().hex_encode()
