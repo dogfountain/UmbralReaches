@@ -67,6 +67,16 @@ happens when writing is cheap and looking is not.
 
 - **F1. Loading rebuilds the world every boot.** About 28 build steps run in script on the main thread; 6 places in `core/world/realm` hand work to other cores; meshes come from a cache (23 load sites) but the nodes are made again through 381 `add_child` sites. `DECISIONS.md` (26 Nov) records 26 s warm.
 - **F2. Memory.** The same entry: a 2.4 GB heap after the build, 1.3 GB of it flora in 5.7 million allocations, plus 2.3 GB of video memory. `tools/run_tests.sh` notes about 5 GB a world test.
+- **F2c. The build's heap, step by step, on GitHub's runner (27 Nov; headless, 2 cores, 7 GB, nothing in the generator cache).**
+  The `tests` workflow now builds the night once and prints every step's time and heap. First reading: 1,084 MB after the
+  terrain stamp; the village's people (worker threads, cold) +219 MB in 48 s; **flora +961 MB in 165 s**; the summit's dress
+  and whatever the frame after flora settles **+374 MB in 3.8 s**; "assets" (wayfinding) +337 MB in 7.4 s; everything after
+  that under 60 MB a step; **3,143 MB at the terrain settle, 418 s in, and then the process aborts (exit 134)**, on both tests
+  tried. So no world test can pass on that runner yet, and the abort's cause is not read. A cold build is the worst case (the
+  Mac's warm build was 2.4 GB), but the order of the steps is the same.
+- **F2d. The scatter's scratch was kept all night on a first boot** (normals and keep-out grids, a Dictionary per 4 m cell,
+  per-cell arrays, `flora_layers`' handle on the unfinished buffers). Let go after the placement is stored (branch); a warm
+  boot never made it.
 - **F2a. Where the video memory is (counted from the `.import` files, 27 Nov).** Every texture is VRAM-compressed with mipmaps, so
   nothing is wasted by format. The size is resolution: 753 compressed textures, 1,521 megapixels, 20 of them 4K and 181 2K. By
   folder: `art/models/bosses` 403 MP (36 files), `art/models/aaa` 346 MP (91), `art/textures/props_w2` 138 MP (60), flora 50 MP.
