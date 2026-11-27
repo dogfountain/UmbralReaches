@@ -430,7 +430,7 @@ func _frame(delta: float) -> void:
 		roll = lerpf(roll, float(s.roll_to), e)
 	_lens(roll, float(s.get("shake", DRIFT)))
 	if _dof:
-		_focus(s, e, _sp)
+		_focus(s, e, _sp, delta)
 
 
 ## The lens follows the authored pose through a critically damped spring: position, look point and field of view.
@@ -471,20 +471,23 @@ func _lens(roll: float, drift: float) -> void:
 
 
 ## Depth of field focused on a point (pulled to `focus_to`): the far side blurs past it, the near side before it.
-func _focus(s: Dictionary, e: float, cam_pos: Vector3) -> void:
+## The eases are per second (they were per frame: 0.2 of the way and 0.004 a frame, so a focus pulled half as fast at 60 fps
+## as at 120; the rates below are those at 120).
+func _focus(s: Dictionary, e: float, cam_pos: Vector3, dt: float) -> void:
 	var amt := float(s.get("dof", 0.0))
+	var pull := 1.0 - exp(-26.8 * dt)
 	if amt <= 0.0 or not s.has("focus"):
-		_attrs.dof_blur_amount = move_toward(_attrs.dof_blur_amount, 0.0, 0.004)
+		_attrs.dof_blur_amount = move_toward(_attrs.dof_blur_amount, 0.0, 0.48 * dt)
 		return
 	var fp := rig.eval(s.focus)
 	if s.has("focus_to"):
 		fp = fp.lerp(rig.eval(s.focus_to), e)
 	var d := maxf(cam_pos.distance_to(fp), 0.5)
-	_attrs.dof_blur_far_distance = lerpf(_attrs.dof_blur_far_distance, d * 1.12, 0.2)       # the pull itself is smoothed: a focus never jumps
+	_attrs.dof_blur_far_distance = lerpf(_attrs.dof_blur_far_distance, d * 1.12, pull)       # the pull itself is smoothed: a focus never jumps
 	_attrs.dof_blur_far_transition = d * 0.9
-	_attrs.dof_blur_near_distance = lerpf(_attrs.dof_blur_near_distance, d * 0.88, 0.2)
+	_attrs.dof_blur_near_distance = lerpf(_attrs.dof_blur_near_distance, d * 0.88, pull)
 	_attrs.dof_blur_near_transition = d * 0.55
-	_attrs.dof_blur_amount = move_toward(_attrs.dof_blur_amount, 0.03 + 0.1 * amt, 0.004)
+	_attrs.dof_blur_amount = move_toward(_attrs.dof_blur_amount, 0.03 + 0.1 * amt, 0.48 * dt)
 
 
 ## The hand-back: the same spring, its target the follow camera. True once the lens has arrived (position, direction, field of view).
