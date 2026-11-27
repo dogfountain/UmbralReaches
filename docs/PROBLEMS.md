@@ -162,12 +162,22 @@ was already gone; it now fails on that. Not run: it is a world test.
 `Player.skills_locked()` stops the SkillBook's whole tick during a mantle, hang, climb, vault or roll, so no spell is read then. The
 change made for it was taken out again.
 
-Noted, not changed: cooldowns and grace windows are on the wall clock (`Time.get_ticks_msec` in `player_vitals.gd`: hurt grace, the
+Noted, not changed:
+- **Rain is said to shrink a fire's sanctuary and does not.** `WxState.fire_reach` ("x a fire's sanctuary radius") is read in one
+  place, `Brazier.lit_at`, which only decides whether standing in a fire makes it the checkpoint. The sanctuary itself (`LightGrid`:
+  the Gloom's drain, the mending, the foes' keep-out) uses the full radius. In heavy rain (0.5) you can stand in the light, be
+  rested by it, and not have it remember you. Either wire the reach into `LightGrid` or drop it: a design call.
+- **Grave ash is spent in nine places by writing `Travel.items["grave_ash"]` directly** (`quest_book.gd` pay, `village_state.gd`,
+  `vendor.gd`, `fire_road.gd`, `horse.gd`, `ember_trace.gd`, `kindling.gd`, `hearth.gd`, `world_map_travel.gd`). Only the vendor emits
+  `item_gained` for it; two clamp at zero, seven do not. There is `Travel.give` and no `Travel.take`.
+- **The buyback shelf is described as "this night" and is never cleared**: it only rolls off at its cap (`core/items/vendor.gd`).
+- Cooldowns and grace windows are on the wall clock (`Time.get_ticks_msec` in `player_vitals.gd`: hurt grace, the
 kill chain, the riposte), so they shrink in game terms during slow motion, and a test run with `TEST_FIXED_FPS` does not see them
 as the game does.
 
-**Read in full so far: 19 of 912 shipping scripts** (`autoload/`; `core/player`: `player`, `player_vitals`, `stamina`, `player_interaction`,
-`player_mount`, `player_evasion`, `player_casting`, `player_locomotion`, `player_targeting`, `player_traversal`, `staff_arts`, `grapple`, `ash_mound`, `bolt_pool`), plus the
+**Read in full so far: 27 of 912 shipping scripts** (`autoload/`; `core/player`: `player`, `player_vitals`, `stamina`, `player_interaction`,
+`player_mount`, `player_evasion`, `player_casting`, `player_locomotion`, `player_targeting`, `player_traversal`, `staff_arts`, `grapple`, `ash_mound`, `bolt_pool`; `core/skills`: `skill_book`, `combat_state`; `core/items`: `loot_bag`, `vendor`;
+`village_shop`, `brazier` (first 260 lines), `state_migrate`, `quest_book`), plus the
 parts named at the top. Every other file has only been
 scanned by pattern. The next folders by size of risk: `core/player` (35 scripts), `core/skills`, `core/enemy` (66), `core/story` (78).
 
