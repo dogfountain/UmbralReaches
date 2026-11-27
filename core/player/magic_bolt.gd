@@ -11,10 +11,8 @@ const HIT_DMG := 1.0
 const FLARE_SHADER := preload("res://world/flare.gdshader")
 const Access := preload("res://ui/access.gd")
 const MOTE := preload("res://art/materials/rift_mote_particle.tres")
-const IMPACT_SFX := preload("res://art/audio/bolt_impact.wav")
 const HEAT_SHADER := preload("res://world/vfx/heat_distort.gdshader")
 const SHELL_SHADER := preload("res://world/vfx/shell.gdshader")
-const LANCE_IMPACT := "res://art/audio/lance_impact.wav"
 const CombatState := preload("res://core/skills/combat_state.gd")   # r33 combat
 const StaffSfx := preload("res://core/vfx/staff_sfx.gd")
 const Afflict := preload("res://core/skills/afflict.gd")
@@ -75,7 +73,6 @@ var _hurt: Area3D
 var _hurt_shape: SphereShape3D
 var _hit_ids: Dictionary = {}
 var _pooled := false
-var _sfx: AudioStreamPlayer3D
 var _excepted: Array[PhysicsBody3D] = []
 var _streak: BoltStreak
 var _hist := PackedVector3Array()
@@ -586,7 +583,6 @@ func _light_slot() -> bool:
 
 static func release_shared() -> void:
 	_core_mats.clear()
-	_shock_mats.clear()
 	_streak_mat = null
 	_heat_mesh = null
 	_heat_mat = null
@@ -716,10 +712,6 @@ static func make_shock() -> MeshInstance3D:
 	shock.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	shock.visible = false
 	return shock
-
-
-## The impact dome in the core's colour (the Hollow Core's is the shared violet one).
-static var _shock_mats := {}
 
 
 ## Staff core materials (glow core, additive aura), made once per core.
@@ -873,22 +865,10 @@ func _kindle_wells(at: Vector3) -> void:
 			wn.call("ignite")
 
 
-## One player per bolt, made once. The old version added a new AudioStreamPlayer3D on every
-## explosion and never freed it, so pooled bolts piled up players.
 func _play_impact() -> void:
 	if heavy:
 		return                                    # the Lance's blast plays in _impact_fx
 	StaffSfx.play("bolt_hit", global_position, 1.0 if empowered else -2.0, 0.85 if empowered else 1.0)
-	return
-	@warning_ignore("unreachable_code")
-	if _sfx == null:
-		_sfx = AudioStreamPlayer3D.new()
-		_sfx.bus = &"SFX"
-		_sfx.stream = IMPACT_SFX
-		_sfx.max_distance = 24.0
-		add_child(_sfx)
-	_sfx.pitch_scale = randf_range(0.85, 1.12) * (0.8 if heavy else 1.0)
-	_sfx.play()
 
 
 static func _particle_mat(burst: bool) -> ParticleProcessMaterial:
