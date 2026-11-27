@@ -257,6 +257,9 @@ const MOON_BIAS := 0.06
 const MOON_NORMAL_BIAS := 2.5
 const MOON_FAR := [22.0, 28.0, 44.0]         ## shorter (Luke, 14 Nov; was 34 and 64 m): the far tree shadows were 0.33 ms of a fight frame
 const MOON_SPLIT_1 := 0.23                   ## the near split still ends about 10 m out
+## A crown 7 m up throws its shadow about 7 m along the ground under the 40-49 degree moon: a tree this far past the reach can
+## still shade ground inside it, so its leaves stay in the map that far (they shrink out over the last 4 m of it).
+const LEAF_SHADOW_PAST := 8.0
 static var _atlas := 0
 static var _filter := -1
 
@@ -277,6 +280,8 @@ static func _moon(moon: DirectionalLight3D) -> void:
 	moon.shadow_bias = MOON_BIAS
 	moon.shadow_normal_bias = MOON_NORMAL_BIAS
 	moon.directional_shadow_max_distance = _moon_far(q)
+	# the leaf cards leave the shadow maps a crown's throw past the moon's reach (flora_leaf.gdshader), whatever the reach is
+	RenderingServer.global_shader_parameter_set(&"flora_shadow_end", _moon_far(q) + LEAF_SHADOW_PAST)
 	if q > 1:
 		moon.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 		moon.directional_shadow_split_1 = MOON_SPLIT_1

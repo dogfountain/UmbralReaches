@@ -265,6 +265,10 @@ flora_cam={
 "type": "vec3",
 "value": Vector3(0, 0, 0)
 }
+flora_shadow_end={
+"type": "float",
+"value": 52.0
+}
 moon_dir_w={
 "type": "vec3",
 "value": Vector3(0, 1, 0)

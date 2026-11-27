@@ -2,6 +2,7 @@ shader_type spatial;
 // Soft halo round a lit village lamp (village system): a camera-facing quad, additive, faint;
 // stays well under the glow threshold on its own (it reads as light in the damp air, not bloom).
 render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled;
+#include "res://core/vfx/additive_fog.gdshaderinc"
 
 instance uniform float lit = 0.0;
 instance uniform float seed = 0.0;
@@ -18,5 +19,7 @@ void fragment() {
 	float a = pow(clamp(1.0 - d, 0.0, 1.0), 2.2);
 	float t = TIME * 5.0 + seed * 11.0;
 	float flick = 0.9 + 0.1 * sin(t);
-	ALBEDO = tint * a * strength * lit * flick;
+	vec4 o = add_rgba(tint * a * strength * lit * flick);      // (the fade is in ALPHA: additive_fog.gdshaderinc)
+	ALBEDO = o.rgb;
+	ALPHA = o.a;
 }

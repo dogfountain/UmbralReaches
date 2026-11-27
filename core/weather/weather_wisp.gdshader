@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled, skip_vertex_transform;
+#include "res://core/vfx/additive_fog.gdshaderinc"
 // WILL-O'-THE-WISPS (weather_fx.gd; Luke: "faint will-o'-the-wisp lights low over the fen that drift, hesitate and lead somewhere, few and
 // small, their light touching the reeds and water"). Each is a pale cold flame the size of a candle's: a hot pin-point core, a small
 // tongue that licks upward and gutters, the faintest bloom round it (no big halo: bloom picks only the core). It breathes on its own slow
@@ -30,5 +31,7 @@ void fragment() {
 	float tongue = smoothstep(0.42, 0.0, abs(q.x) / max(1.0 - q.y, 0.05) * 0.55) * smoothstep(0.0, 0.2, q.y) * (1.0 - smoothstep(0.45, 0.95, q.y));
 	float halo = exp(-dot(vec2(q.x, q.y - 0.3), vec2(q.x, q.y - 0.3)) * 5.0) * 0.4;
 	float breathe = 0.7 + 0.3 * sin(TIME * (0.8 + v_seed) + v_seed * 31.0) * sin(TIME * 2.9 + v_seed * 7.0);
-	ALBEDO = col * (core * 1.4 + tongue * 0.35 + halo) * energy * v_b * breathe;
+	vec4 o = add_rgba(col * (core * 1.4 + tongue * 0.35 + halo) * energy * v_b * breathe);      // (the fade is in ALPHA: additive_fog.gdshaderinc)
+	ALBEDO = o.rgb;
+	ALPHA = o.a;
 }

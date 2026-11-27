@@ -36,10 +36,13 @@ uniform vec3 rim_color = vec3(0.4, 0.68, 1.0);
 uniform float wind_sheen = 0.1;          // the gust's crest turns the leaves' paler sides up
 uniform float near_fade = 1.1;           // cards inside this many metres of the camera dither out (more overhead)
 uniform bool impostor = false;
-// the card's reach into the shadow maps (metres from the main camera to the tree's root): full to shadow_end - shadow_fall, none at shadow_end.
-// The moon's map ends at 44 m on Cinematic and its shadows fade from 80 % of that, a fine card's shadow is under a texel past ~35 m.
-uniform float shadow_end = 40.0;
-uniform float shadow_fall = 8.0;
+// the card's reach into the shadow maps (metres from the main camera to the tree's root): full to flora_shadow_end - shadow_fall,
+// none at flora_shadow_end. The global is the moon's own reach plus a crown's throw (LightPolicy._moon), so a crown leaves the map
+// only once the moon's shadow has faded to nothing there. It was a fixed 40 / 8: a crown shrank to its root between 32 and 40 m
+// while the moon's shadow was still whole to 35 m (44 m reach, fading from 80 %), so a tree's shadow grew out of its trunk as the
+// wanderer came near instead of fading in (Luke, 27 Nov: "trees only did shadows for a short distance and didn't fade, but jumped").
+global uniform float flora_shadow_end;
+uniform float shadow_fall = 4.0;
 // undergrowth thinning (bushes: flora_emit.gd) and a crown's own dithered distance fade (0 = off)
 uniform float fade_end = 0.0;                  // (per material: FloraAssets.ranged; scaled by the eased global below)
 global uniform float flora_range_k;
@@ -73,8 +76,8 @@ void vertex() {
 	}
 	if (IN_SHADOW_PASS && !impostor && !collapsed) {
 		// 26 Nov (the 144 fps order): a card far from the camera stops casting into a shadow map (shrunk to its tree's root over the last
-		// shadow_fall metres: nothing is rasterised, and the moon's shadow has faded to under a texel by then; the trunks still cast)
-		float sk = 1.0 - smoothstep(shadow_end - shadow_fall, shadow_end, flora_lod_dist(org));
+		// shadow_fall metres: nothing is rasterised; the trunks still cast). Past the moon's reach, where its shadow is gone (see above).
+		float sk = 1.0 - smoothstep(flora_shadow_end - shadow_fall, flora_shadow_end, flora_lod_dist(org));
 		if (sk <= 0.001) {
 			collapsed = true;
 			VERTEX = org;

@@ -368,9 +368,9 @@ static func _batch(ch: Node3D, buf: PackedFloat32Array, n: int, nm: String, mesh
 		return mmi
 	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if bool(st[1]) else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if tag == "fs" or tag == "fc" or tag == "s1" or tag == "c1" or tag == "im":
-		# far trees start 38 m from their chunk centre; moon shadows fade out from ~23 m
-		# and end at 30 m (LightPolicy), so a far tree's shadow is never seen, but it was
-		# drawn into both shadow splits every frame (a Blender tree's LOD1, LOD2 and impostor alike)
+		# the far LODs cast nothing: LOD0 hands over at its kind's fade_end x RANGE_K (36 m at the nearest, on Low; 45 m on
+		# Medium), at or past where the moon's shadow ends (LightPolicy.MOON_FAR: 28 m on Low shadows, 44 m on High), and
+		# they were drawn into both shadow splits every frame (a Blender tree's LOD1, LOD2 and impostor alike)
 		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for h: PackedStringArray in hide_args:
 		if sp in h or tag in h:

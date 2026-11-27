@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, blend_add, shadows_disabled;
+#include "res://core/vfx/additive_fog.gdshaderinc"
 // The Drowned Tower's window on the black water: a long streak (UV.y runs away from the tower) broken into
 // wobbling bars, amber over sapphire, thinning with distance. A flat card laid on the lake.
 
@@ -22,5 +23,7 @@ void fragment() {
 	float cut = step(0.32, ns(vec2(along * 26.0, TIME * 0.35 + 3.0)));
 	float fade = smoothstep(0.0, 0.06, along) * (1.0 - smoothstep(0.35, 1.0, along));
 	float a = bar * (0.35 + 0.65 * cut) * fade * strength;
-	ALBEDO = amber * a;
+	vec4 o = add_rgba(amber * a);      // (the fade is in ALPHA: additive_fog.gdshaderinc)
+	ALBEDO = o.rgb;
+	ALPHA = o.a;
 }

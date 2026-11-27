@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, blend_add, shadows_disabled;
+#include "res://core/vfx/additive_fog.gdshaderinc"
 // The Moonbridge's beam: `mode` 0 a slanted shaft of moonlight through the arch (UV.y up the shaft), 1 the lit
 // ground where it lands (UV the disc: a pale lake of light with the ring's shadows cut into it). Silver-violet.
 
@@ -29,5 +30,7 @@ void fragment() {
 		float mott = 0.75 + 0.25 * ns(c * 5.0 + vec2(TIME * 0.04, 0.0));
 		a = body * body * mott * 0.30;
 	}
-	ALBEDO = tint * a * strength;
+	vec4 o = add_rgba(tint * a * strength);      // (the fade is in ALPHA: additive_fog.gdshaderinc)
+	ALBEDO = o.rgb;
+	ALPHA = o.a;
 }
