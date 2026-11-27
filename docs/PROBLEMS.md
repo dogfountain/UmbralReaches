@@ -145,6 +145,13 @@ V1 two-sided materials; the loading cover's 25 s hold (V3); `Travel.go` clears t
 before the load; `use_slot` resets the backup flag; the cinematics' focus pull is per second; twelve uncalled functions and ten
 unused variables removed; CI caching (T1); `./ur`, `PLUGINS.md`, the lint hook; the README's boss list.
 
+Found by reading `autoload/` in full (five files) and fixed with tests in `zz/rebind_test.gd`: **saved key bindings were lost at every
+boot when two keys had been swapped** or when a binding later in the file freed a key an earlier one took (`InputSetup.apply_overrides`
+judged each against the defaults, one at a time); "Reset to defaults" left the living-night switch as the player had set it.
+
+**Read in full so far: 5 of 912 shipping scripts** (`autoload/`), plus the parts named at the top. Every other file has only been
+scanned by pattern. The next folders by size of risk: `core/player` (35 scripts), `core/skills`, `core/enemy` (66), `core/story` (78).
+
 ## 13. The order to do it in
 
 1. Look at the branch on the Mac: the two Ossuary stills, a hitch log, a wood with the long shadow reach. Merge what holds.

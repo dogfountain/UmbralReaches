@@ -214,7 +214,8 @@ func live_label(action: String, pad := false, fallback := "") -> String:
 
 
 ## "" if `ev` may be bound to `action`; else why not (the message the Controls page shows).
-func refusal(action: String, ev: InputEvent) -> String:
+## `giving_up`: "action|slot" keys whose present first event is about to be replaced (apply_overrides): not a clash.
+func refusal(action: String, ev: InputEvent, giving_up := {}) -> String:
 	var d := event_to(ev)
 	if d.is_empty():
 		return "That cannot be bound."
@@ -226,6 +227,9 @@ func refusal(action: String, ev: InputEvent) -> String:
 			continue
 		for e in InputMap.action_get_events(other):
 			if _same(e, ev):
+				var es := slot_of(e)
+				if giving_up.has(other + "|" + es) and _same(e, first_event(other, es)):
+					continue
 				return "%s is already %s." % [event_name(ev), String(r[0])]
 	if ev is InputEventJoypadButton and int(d.c) in MENU_PAD and not _default_has(action, ev):
 		return "%s pages and moves inside the menus." % event_name(ev)
@@ -299,14 +303,36 @@ func _replace(action: String, slot: String, ev: InputEvent) -> void:
 
 
 ## Lay the player's saved bindings over the defaults (boot, after Settings has read settings.cfg).
+## The saved set is judged as a whole, not one at a time against the defaults: a swapped pair (sprint on Ctrl, slide on Shift)
+## was refused both ways, each still holding the other's key as its default, and a key freed by a binding later in the file was
+## "already" its old action's. Both went back to the defaults at every boot while settings.cfg still held them.
 func apply_overrides(b: Dictionary) -> void:
-	for action: String in b:
-		if not InputMap.has_action(action) or not (b[action] is Dictionary):
+	var want: Array = []                               # [action, slot, event]
+	for action: Variant in b:
+		if not (action is String) or not InputMap.has_action(action) or not (b[action] is Dictionary):
 			continue
 		for slot: String in ["key", "pad"]:
 			var ev := event_from((b[action] as Dictionary).get(slot))
-			if ev != null and slot_of(ev) == slot and refusal(action, ev) == "":
-				_replace(action, slot, ev)
+			if ev != null and slot_of(ev) == slot:
+				want.append([String(action), slot, ev])
+	# drop what cannot stand, until nothing more drops: one that is refused keeps its default, which may refuse another
+	var dropped := true
+	while dropped:
+		dropped = false
+		var leaving := {}
+		for w: Array in want:
+			leaving[String(w[0]) + "|" + String(w[1])] = true
+		for i in want.size():
+			var w: Array = want[i]
+			var ok := refusal(w[0], w[2], leaving) == ""
+			for j in i:                                # the first to ask for a key has it
+				ok = ok and not _same((want[j] as Array)[2], w[2])
+			if not ok:
+				want.remove_at(i)
+				dropped = true
+				break
+	for w: Array in want:
+		_replace(w[0], w[1], w[2])
 
 
 ## Every rebindable action back to what InputSetup defined; the saved bindings are cleared.

@@ -305,6 +305,7 @@ func reset_defaults() -> void:
 	impact_scale = 1.0
 	rumble = 1.0
 	invert_y = false
+	night_life = true                    # (no preset sets it: Reset left the living night as the player had switched it)
 	text_scale = 1.0
 	master_volume = 0.9
 	sfx_volume = 0.85

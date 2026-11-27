@@ -68,6 +68,18 @@ func _model() -> void:
 	_ok(_first_key("jump") == KEY_B and _first_key("move_forward") == KEY_Z, "bindings read back from settings.cfg and applied (jump %d)" % _first_key("jump"))
 	_ok(_first_key("skill_nova") == KEY_Q and _first_key("dodge") == KEY_V, "a reserved key and a wrong-typed entry in the file are ignored")
 	InputSetup.reset_bindings()
+	# the saved set is read as a whole: a swapped pair, a key freed by a later entry, and a partner that is refused
+	InputSetup.apply_overrides({"sprint": {"key": {"t": "key", "c": int(KEY_CTRL)}}, "slide": {"key": {"t": "key", "c": int(KEY_SHIFT)}}})
+	_ok(_first_key("sprint") == KEY_CTRL and _first_key("slide") == KEY_SHIFT and _clashes().is_empty(), "a swapped pair (sprint and slide) survives the boot %s" % [_clashes()])
+	InputSetup.reset_bindings()
+	InputSetup.apply_overrides({"skill_nova": {"key": {"t": "key", "c": int(KEY_SPACE)}}, "jump": {"key": {"t": "key", "c": int(KEY_B)}}})
+	_ok(_first_key("skill_nova") == KEY_SPACE and _first_key("jump") == KEY_B and _clashes().is_empty(), "a key freed by a later entry is free for an earlier one %s" % [_clashes()])
+	InputSetup.reset_bindings()
+	InputSetup.apply_overrides({"skill_nova": {"key": {"t": "key", "c": int(KEY_SPACE)}}, "jump": {"key": {"t": "key", "c": int(KEY_J)}}})
+	_ok(_first_key("jump") == KEY_SPACE and _first_key("skill_nova") == KEY_Q and _clashes().is_empty(), "jump refused (J is the Journal's) keeps Space, so nova does not take it %s" % [_clashes()])
+	InputSetup.apply_overrides({"sprint": {"key": {"t": "key", "c": int(KEY_B)}}, "slide": {"key": {"t": "key", "c": int(KEY_B)}}})
+	_ok(_first_key("sprint") == KEY_B and _first_key("slide") == KEY_CTRL and _clashes().is_empty(), "two entries asking for one key: the first has it %s" % [_clashes()])
+	InputSetup.reset_bindings()
 
 
 func _menu() -> void:
