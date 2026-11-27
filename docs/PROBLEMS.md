@@ -149,7 +149,21 @@ Found by reading `autoload/` in full (five files) and fixed with tests in `zz/re
 boot when two keys had been swapped** or when a binding later in the file freed a key an earlier one took (`InputSetup.apply_overrides`
 judged each against the defaults, one at a time); "Reset to defaults" left the living-night switch as the player had set it.
 
-**Read in full so far: 5 of 912 shipping scripts** (`autoload/`), plus the parts named at the top. Every other file has only been
+Found by reading `core/player` and fixed, **no test yet** (a real `Player` only exists in the world tests): **hollowed while hanging
+from a ledge, the body still answered the keys**: `_tick_hang` reads jump, slide and dodge itself, so a press during the collapse
+climbed it up or kicked it off the wall.
+
+**A claim withdrawn (27 Nov):** "a Rift Step cast mid-mantle or mid-climb is dragged back". The path does not exist in play:
+`Player.skills_locked()` stops the SkillBook's whole tick during a mantle, hang, climb, vault or roll, so no spell is read then. The
+change made for it was taken out again.
+
+Noted, not changed: cooldowns and grace windows are on the wall clock (`Time.get_ticks_msec` in `player_vitals.gd`: hurt grace, the
+kill chain, the riposte), so they shrink in game terms during slow motion, and a test run with `TEST_FIXED_FPS` does not see them
+as the game does.
+
+**Read in full so far: 16 of 912 shipping scripts** (`autoload/`; `core/player`: `player`, `player_vitals`, `stamina`, `player_interaction`,
+`player_mount`, `player_evasion`, `player_casting`, `player_locomotion`, `player_targeting`, `player_traversal`, `staff_arts`), plus the
+parts named at the top. Every other file has only been
 scanned by pattern. The next folders by size of risk: `core/player` (35 scripts), `core/skills`, `core/enemy` (66), `core/story` (78).
 
 ## 13. The order to do it in

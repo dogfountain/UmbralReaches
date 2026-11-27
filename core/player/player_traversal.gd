@@ -144,7 +144,7 @@ func _tick_hang(delta: float, wish: Vector3) -> void:
 	var along := _hang_n.cross(Vector3.UP).normalized()
 	var lat := wish.dot(along) if wish.length_squared() > 0.04 else 0.0
 	var into := wish.dot(-_hang_n) if wish.length_squared() > 0.04 else 0.0
-	var ready := _hang_t > 0.18
+	var ready := _hang_t > 0.18 and not player._hollowing      # (hollowed on the ledge: the hang read the keys itself, and a jump climbed the body up while it collapsed)
 	if not ready and Input.is_action_just_pressed("jump"):
 		_hang_jump_buf = true                        # pressed during the catch: it is not lost
 	if ready and (Input.is_action_just_pressed("jump") or _hang_jump_buf):
