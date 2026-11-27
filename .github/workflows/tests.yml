@@ -108,6 +108,24 @@ jobs:
           echo "tests took $(( $(date +%s) - start )) s"
           exit $rc
 
+      # A trial (27 Nov): can this runner (2 cores, 7 GB) build the Realm headless at all? Two world tests, one at a time, on
+      # the real clock. It never fails the job; its lines say what happened. If it holds, more of the 65 world tests can follow.
+      - name: World tests (trial, two of them)
+        continue-on-error: true
+        timeout-minutes: 45
+        env:
+          GODOT: godot
+          JOBS: "1"
+          TEST_TIMEOUT: "1200"
+          KEEP_LOGS: "1"
+          SCRATCH: ${{ runner.temp }}
+        run: |
+          free -g | sed -n 2p
+          start=$(date +%s)
+          rc=0; tools/run_tests.sh r30_design encounters || rc=$?
+          echo "world trial took $(( $(date +%s) - start )) s, failing: $rc"
+          grep -h "LOADING_PHASE\|BOOT \|RUNNER TIMEOUT\|Killed" "$SCRATCH"/umbral_tests.*/logs/r30_design_test.log | tail -n 30 || true
+
       - name: Upload test logs
         if: failure()
         uses: actions/upload-artifact@v4
