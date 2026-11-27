@@ -80,7 +80,7 @@ static var _slot := -1            ## the save slot the sold list belongs to
 
 
 static func _restock(tree: SceneTree) -> void:
-	var v := tree.root.find_child("Village", true, false) if tree else null
+	var v := tree.get_first_node_in_group(&"village_root") if tree else null      # (by group, not a walk of the tree by name)
 	var n := int(v.get("nights")) if v else 0
 	if n != _night or _slot != Travel.slot:
 		_night = n
@@ -161,7 +161,7 @@ static func buy(who: String, id: String, tree: SceneTree) -> Dictionary:
 					if a.begins_with("v:"):
 						VState.set_flag(a.trim_prefix("v:"))
 				say = String(w.get("say", say))
-				var v := tree.root.find_child("Village", true, false) if tree else null
+				var v := tree.get_first_node_in_group(&"village_root") if tree else null
 				if v and v.has_method("refresh"):
 					Phys.at_tick(Callable(v, &"refresh").bind(true))     # (a restoration's rays run on the physics tick)
 		if row.has("item"):

@@ -779,7 +779,7 @@ func _task_pins() -> Array:
 	var spots: Dictionary = QWorld.spots
 	var quests: Dictionary = QChains.QUESTS
 	var pickups: Dictionary = QChains.PICKUPS
-	var village := get_tree().root.find_child("Village", true, false)
+	var village := get_tree().get_first_node_in_group(&"village_root")           # (by group, not a walk of the tree by name)
 	var people: Dictionary = village.get("villagers") if village and village.get("villagers") is Dictionary else {}
 	var keep := get_tree().get_first_node_in_group("keep") as Node3D
 	for id: String in QChains.ORDER:

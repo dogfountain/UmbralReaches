@@ -83,6 +83,7 @@ static func build(root: Node) -> void:
 		return
 	var v := new()
 	v.name = "Village"
+	v.add_to_group(&"village_root")           # found by group: a search of the tree by name walked ~100,000 nodes to reach it
 	v.set_meta("site", "village")
 	root.add_child(v)
 	await v._build()

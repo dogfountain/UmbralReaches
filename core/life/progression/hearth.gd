@@ -392,7 +392,9 @@ func service_why(id: String) -> String:
 
 ## The village's night count (Village.nights): a night-ward lasts until it turns over.
 func _night() -> int:
-	var v := get_tree().root.find_child("Village", true, false) if get_tree() else null
+	# by group: this is asked every half second while a night-ward burns, and the search by name walked the whole tree
+	# (the flora's ~75,000 nodes stand before the Village) each time
+	var v := get_tree().get_first_node_in_group(&"village_root") if get_tree() else null
 	return int(v.get("nights")) if v else 0
 
 
