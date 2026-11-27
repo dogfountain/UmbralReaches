@@ -16,7 +16,7 @@ extends RefCounted
 ## PROP_K (x)           0.8     1.0      1.15     the size-class ends of FarDetail.generic_range: clutter 70, small props 130, props 240 m
 ## RANGE_K (x)          1.2     1.5      1.6      FadeGuard: every authored range is pushed out this far (1.5 was Luke's 7 Nov "show sooner")
 ## FAR_CAP (m)          340     400      400      FadeGuard: no range past this (the camera's far plane is FarDetail.VIEW_FAR 420)
-## SHADOWS              (not here: LightPolicy.MOON_FAR 44 m at every tier, the atlas by LightingQuality.MOON_ATLAS)
+## SHADOWS              (not here: LightPolicy.MOON_FAR 22 / 28 / 44 m by Settings.shadow_quality, the atlas by LightingQuality.MOON_ATLAS)
 ##
 ## Why these numbers: at 1110 m across the camera still sees VIEW_FAR 420 m and the fog has taken the world by then, so the spread
 ## does not lengthen what is drawn; it lowers the density in it. The ranges stay what the 14 Nov hill test set (woods bare

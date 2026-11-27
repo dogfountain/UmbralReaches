@@ -55,6 +55,9 @@ const EASE_S := 25.0
 ## Environment offsets at full strength (added on top of whatever the base is)
 const OFF_BEGIN_MIST := -26.0      ## m: depth fog starts nearer in mist and rain
 const UNDER_BEGIN := 45.0           ## underground the depth fog starts past the pit hall's far wall
+## (both are sized to the fog's density at tier factor 1, Atmosphere.VOL_DENSITY 0.011, and are scaled by the tier's factor where
+## they are used: since the 24 Nov grid pass the fog is x1.25 at Medium and x1.35 at High, and a room took the same 0.0095 off
+## 0.0149 as off 0.011: three and a half times the haze it was meant to keep)
 const UNDER_VOL := 0.007            ## and the volumetric fog thins to a trace (candle shafts still read)
 const INDOOR_VOL := 0.0095           ## in a room the volumetric fog is almost gone (the candle shafts and the hearth smoke are lit by their own lights)
 const INDOOR_AMBIENT := 0.08         ## and a warm fill takes the place of the night's blue ambient (Interiors.FILL)
@@ -355,7 +358,7 @@ func _apply_env() -> void:
 	_env_offset("fog_depth_begin", mist * OFF_BEGIN_MIST + rain * OFF_BEGIN_RAIN + WxState.fog_depth * wxk + (_under + _cold_room) * UNDER_BEGIN + _indoor * UNDER_BEGIN, 0.05)
 	# (the three were summed: under the land in a cold room it took 0.014 off a 0.011 fog. The strongest one rules, and a
 	# cold room loses its haze like a warm one: the halls and caves were full of blue murk; map audit, 18 Nov)
-	_env_offset("volumetric_fog_density", mist * OFF_VOL_MIST + rain * OFF_VOL_RAIN + WxState.fog_vol * wxk - maxf(_under * UNDER_VOL, maxf(_cold_room, _indoor) * INDOOR_VOL), 0.00002)
+	_env_offset("volumetric_fog_density", mist * OFF_VOL_MIST + rain * OFF_VOL_RAIN + WxState.fog_vol * wxk - maxf(_under * UNDER_VOL, maxf(_cold_room, _indoor) * INDOOR_VOL) * LightingQuality.fog_density_k(), 0.00002)
 	# 25 Nov (Luke: "when there's fog, the trees are grey but the sky is visible"): fog is the farthest thing, it hides the sky first.
 	# The sky takes the fog's colour (fog_sky_affect, dark at night and tied to the horizon radiance) as the weather's fog comes in:
 	# only the weather's own mist, rain and fog kinds (not the roof or the room), so a clear night's stars stay clear. Free (a fog parameter).
@@ -364,7 +367,7 @@ func _apply_env() -> void:
 	# (a tail of the eased fog under a hundredth of the haze is clear sky: the offset lands on exactly 0 and the Environment on its base)
 	_env_offset("fog_sky_affect", haze * SKY_HAZE_AFFECT if haze >= 0.01 else 0.0, 0.01)
 	_env_offset("volumetric_fog_sky_affect", minf(haze_v * SKY_HAZE_AFFECT, 1.0 - Atmosphere.VOL_SKY_AFFECT) if haze_v * SKY_HAZE_AFFECT >= 0.01 else 0.0, 0.01)       # (at most a whole sky: the clear night's base already gives it the far land's veil)
-	_env_offset("fog_height_density", -shut * Atmosphere.HAZE_DENSITY, 0.0002)
+	_env_offset("fog_height_density", -shut * Atmosphere.HAZE_DENSITY * LightingQuality.ground_mist(), 0.0002)
 	_env_offset("ambient_light_energy", flash * OFF_AMBIENT_FLASH * _flash_gain * (1.0 - _indoor) + _pulse + _indoor * INDOOR_AMBIENT, 0.0)
 	Interiors.warm_ambient(_env, _indoor, _amb)
 

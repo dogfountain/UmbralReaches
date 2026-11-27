@@ -74,6 +74,7 @@ const HAZE_DENSITY := 0.03
 const FOG_BEGIN := 30.0          ## m; clear foreground, then layered depth (weather.gd OFF_BEGIN_* pulls mist/rain in)
 const FOG_END := 1000.0
 const VOL_SKY_AFFECT := 1.0       ## the sky takes the volumetric haze as the far land does (weather.gd adds only up to 1)
+const VOL_DENSITY := 0.011       ## the froxel fog's own density at tier factor 1 (weather.gd's room and cave offsets are sized to it)
 const AMBIENT_ENERGY := 0.11     ## the night's ambient (night_air.gd scales it by the weather's ambient_mul as an offset)
 
 
@@ -98,9 +99,10 @@ static func _fog(env: Environment, fog_light: Color, vol_albedo: Color, vol_emit
 	env.fog_height = HAZE_TOP
 	# 24 Nov lighting pass: the mist in the hollows and over water, a tier up (LightingQuality.GROUND_MIST; depth fog, free)
 	env.fog_height_density = HAZE_DENSITY * LightingQuality.ground_mist()
+	env.set_meta(&"mist_k", LightingQuality.ground_mist())
 	env.volumetric_fog_enabled = true
 	# ENS night: froxels catch moon shafts and window cones without orange soup at the tavern.
-	env.volumetric_fog_density = 0.011        # x LightingQuality.FOG_DENSITY_K by tier, in _fog_grid (the finer grid's tuning)
+	env.volumetric_fog_density = VOL_DENSITY  # x LightingQuality.FOG_DENSITY_K by tier, in _fog_grid (the finer grid's tuning)
 	env.set_meta(&"fog_k", 1.0)
 	env.volumetric_fog_albedo = vol_albedo
 	env.volumetric_fog_emission = vol_emit
@@ -281,9 +283,18 @@ static func _fog_grid(env: Environment) -> void:
 		RenderingServer.environment_set_volumetric_fog_filter_active(flt)
 	var k := LightingQuality.fog_density_k()
 	var was := float(env.get_meta(&"fog_k", 1.0))
-	if not is_equal_approx(k, was) and was > 0.0:
-		env.volumetric_fog_density *= k / was
+	if not is_equal_approx(k, was):
+		# the night's own share moves, as an amount: the weather and the night air keep theirs on this property as offsets
+		# (weather.gd, night_air.gd) and take off exactly what they put on. Multiplying the sum scaled their share too, and
+		# a preset changed in mist or in a room left the difference on the fog for the rest of the night.
+		env.volumetric_fog_density += VOL_DENSITY * (k - was)
 		env.set_meta(&"fog_k", k)
+	# the ground mist's tier row, live as the fog's is (it was set at boot only: a preset changed in play kept the old mist)
+	var gm := LightingQuality.ground_mist()
+	var gm_was := float(env.get_meta(&"mist_k", gm))
+	if not is_equal_approx(gm, gm_was):
+		env.fog_height_density += HAZE_DENSITY * (gm - gm_was)
+		env.set_meta(&"mist_k", gm)
 
 
 ## World detail (Settings.detail, set by the presets): how many pixels a mesh may lose before it
