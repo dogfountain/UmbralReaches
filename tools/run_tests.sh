@@ -115,8 +115,13 @@ run_one() {
 	# TEST_FIXED_FPS=60: the game steps a fixed 1/60 s a frame and no longer waits for the clock, so a test's own waits (a 9 s
 	# fade, a 10 s ending) take as long as their frames take to compute, not 9 and 10 seconds. Off unless set: a test that
 	# waits on something outside the frame loop (a worker thread, a file) by a timer could then be too early.
+	# Two tests measure the real clock against frames and are left on it: interp_audit (frames drawn per physics tick must be 2;
+	# a fixed step makes it 1) and ui_r33 (it counts redraws that the HUD spaces by the wall clock). Both failed with it on.
 	local fixed=()
-	[ -n "${TEST_FIXED_FPS:-}" ] && fixed=(--fixed-fps "$TEST_FIXED_FPS")
+	case "$scene" in
+		*interp_audit_test.tscn|*ui_r33_test.tscn) ;;
+		*) [ -n "${TEST_FIXED_FPS:-}" ] && fixed=(--fixed-fps "$TEST_FIXED_FPS") ;;
+	esac
 	env HOME="$home" ${save_env[@]+"${save_env[@]}"} "$GODOT" --headless ${fixed[@]+"${fixed[@]}"} --render-thread safe --path "$ROOT" "res://$scene" > "$log" 2>&1 &
 	pid=$!
 	local ticks=0
