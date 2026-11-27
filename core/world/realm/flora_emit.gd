@@ -139,6 +139,7 @@ static func emit(host: Node3D, items: Dictionary, stones: Dictionary, canopy: Di
 	var bodies := {}                    # Vector3i -> StaticBody3D
 	var counts := Vector2i.ZERO
 	var imps := {}                      # "mesh id|cell x|cell z" -> the cell's impostor batch (_imp_add)
+	var tally := {}                     # "species/part" -> [batches, plants] (printed: where the MultiMeshes go)
 	var hide_args: Array = []
 	for a in OS.get_cmdline_user_args():           # perf probes: --flora-hide=oak,grass,s,c
 		if a.begins_with("--flora-hide="):
@@ -208,6 +209,9 @@ static func emit(host: Node3D, items: Dictionary, stones: Dictionary, canopy: Di
 					_imp_add(imps, ch, buf, n, id, m, csize, ground)
 					continue
 				counts.x += 1
+				var tk := sp + "/" + String(m[1])
+				var te: Array = tally.get(tk, [0, 0])
+				tally[tk] = [int(te[0]) + 1, int(te[1]) + n]
 				_batch(ch, buf, n, "Flora_%s_%s" % [id, m[1]], m[0], m[1], m[2], m[3], [sp, m[1], tall, m[3], n], st, swap, hide_args, authored)
 			# a tree's wood where the wanderer walks (roots, the trunk's flare, low limbs: TreeBody), every tree species,
 			# saplings too (only the trunk's core cylinder below was solid: the roots and limbs round it walked through)
@@ -270,6 +274,12 @@ static func emit(host: Node3D, items: Dictionary, stones: Dictionary, canopy: Di
 					cs.shape = TreeBody.box(Vector3(sz.x * (0.75 if kind == "cairn" else 0.95), sz.y, sz.z * (0.75 if kind == "cairn" else 0.95)) * sc)
 					cs.transform = Transform3D(bas.orthonormalized(), Vector3(buf[o + 3], buf[o + 7], buf[o + 11]) + bas.y.normalized() * sz.y * sc * 0.5)
 					body.add_child(cs)
+	var tkeys := tally.keys()
+	tkeys.sort_custom(func(a: String, b: String) -> bool: return int(tally[a][0]) > int(tally[b][0]))
+	var tline := ""
+	for k: String in tkeys.slice(0, 40):
+		tline += "%s %d/%d  " % [k, tally[k][0], tally[k][1]]
+	print("FLORA batches (species/part batches/plants, most first; %d chunks, %d kind ids): %s" % [chunks.size(), items.size(), tline])
 	counts.x += FarDetail.shells(host, canopy, TREE_CHUNK, ground)
 	if host.get_node_or_null(^"FloraCam") == null:
 		host.add_child(preload("res://core/world/realm/flora/flora_cam.gd").new())   # (flora_cam for the Blender trees' LOD hand-over)

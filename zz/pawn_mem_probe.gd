@@ -6,7 +6,7 @@ extends Node3D
 ## Prints PAWNMEM lines; never fails (a measurement).
 
 const KINDS := ["wretch", "husk", "crawler", "leaper", "spitter", "ossuant", "bulwark", "chanter", "burrower", "mite", "gaunt",
-	"quiller", "tollman", "pilgrim", "cinder_caster"]
+	"quiller", "tollman", "pilgrim", "cinder_caster", "wretch"]     # (the wretch again, last: the first kind built gave back half)
 
 
 func _ready() -> void:
