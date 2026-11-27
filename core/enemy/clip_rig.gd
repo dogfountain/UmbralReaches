@@ -485,7 +485,7 @@ func _shared_shader(sm: Material, kind: StringName) -> ShaderMaterial:
 
 ## The boss's baked sets in the grunts' PBR shader, one material per set shared by every copy (the loading screen's warm
 ## copy compiles the very pipeline the fight draws with).
-static var _boss_mats := {}
+static var _boss_mats := {}              ## "<boss_tex>_<set>" -> WeakRef of its ShaderMaterial (_boss_mat)
 
 
 func _dress_boss() -> Array[MeshInstance3D]:
@@ -508,9 +508,14 @@ func _dress_boss() -> Array[MeshInstance3D]:
 
 
 func _boss_mat(set_: String) -> ShaderMaterial:
+	# Held weakly: the material (and through it the boss's baked set, 2K and 4K maps: 36 textures for the five, about half a
+	# gigabyte of video memory) lives while a rig wears it and goes with the last one. The cache held every set for the whole
+	# night from the loading screen's warm-up on, for great ones met once each. A boss's maps are asked for again on a worker
+	# as its arena is approached (BossKit.warm, stage 0), before it is staged.
 	var key := boss_tex + "_" + set_
-	if _boss_mats.has(key):
-		return _boss_mats[key]
+	var held: Variant = (_boss_mats.get(key) as WeakRef).get_ref() if _boss_mats.has(key) else null
+	if held is ShaderMaterial:
+		return held
 	var m := ShaderMaterial.new()
 	m.shader = GruntModel.SHADER
 	for map: String in ["albedo", "normal", "orm", "emit"]:
@@ -521,7 +526,7 @@ func _boss_mat(set_: String) -> ShaderMaterial:
 				break
 	for k: String in look:
 		m.set_shader_parameter(k, look[k])
-	_boss_mats[key] = m
+	_boss_mats[key] = weakref(m)
 	return m
 
 

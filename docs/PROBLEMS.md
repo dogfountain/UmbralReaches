@@ -67,6 +67,19 @@ happens when writing is cheap and looking is not.
 
 - **F1. Loading rebuilds the world every boot.** About 28 build steps run in script on the main thread; 6 places in `core/world/realm` hand work to other cores; meshes come from a cache (23 load sites) but the nodes are made again through 381 `add_child` sites. `DECISIONS.md` (26 Nov) records 26 s warm.
 - **F2. Memory.** The same entry: a 2.4 GB heap after the build, 1.3 GB of it flora in 5.7 million allocations, plus 2.3 GB of video memory. `tools/run_tests.sh` notes about 5 GB a world test.
+- **F2a. Where the video memory is (counted from the `.import` files, 27 Nov).** Every texture is VRAM-compressed with mipmaps, so
+  nothing is wasted by format. The size is resolution: 753 compressed textures, 1,521 megapixels, 20 of them 4K and 181 2K. By
+  folder: `art/models/bosses` 403 MP (36 files), `art/models/aaa` 346 MP (91), `art/textures/props_w2` 138 MP (60), flora 50 MP.
+  At a byte a pixel plus mips that is about 2 GB if all of it is resident, which is the 2.3 GB the load pass measured.
+  **The five great ones' baked sets alone are about a quarter of it and were resident all night**: `ClipRig._boss_mats` was a
+  static cache and the loading screen's warm-up builds every boss. Held weakly now (branch): a set lives while a rig wears it;
+  `BossKit.warm` already asks for a boss's maps on a worker as its arena is approached. Not measured. The warm-up's own peak,
+  where the memory guard kills, is unchanged: all five are still shown there.
+- **F2b. One collision shape per trunk.** `flora_emit.gd` made a new `CylinderShape3D` / `BoxShape3D` for every trunk, log,
+  stump and cairn (a resource and a physics-server shape each). Shared by size now (branch), as `TreeBody`'s capsules already
+  were. Still one `CollisionShape3D` node per collider: `night_air`, `contact_ao` (which also keeps every one in a list) and
+  the wildlife read those nodes, so removing them means giving those three the trunk list as data. That is the larger part of
+  the flora's 5.7 million allocations and is not done.
 - **F3. Draw calls.** The same log: 2,200 to 2,700 draws in the heavy views, 102 to 119 fps where the target is 120.
 - **F4. Shader warm-up is a hand-kept list.** `ui/loading_screen.gd` spawns each foe, elite, look and spell once (`_show_combat`, `_show_elites`, `_show_r28`, `_cast_every_spell`). Content added to the game and not to that list compiles in play.
 - **F5. About 100 always-on scripts.** 216 scripts have a tick function and 127 never switch it off. The ones read are timer-throttled; the fixed cost is still there every frame.
