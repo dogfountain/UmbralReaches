@@ -26,7 +26,7 @@ happens when writing is cheap and looking is not.
 | V1 | **Holes in the models.** The models are open pieces whose glTF materials are `doubleSided` (all 538 materials in `art/models/props`, `props_w2`, `r37*.glb`, `ossuary_kit.glb`). The game discards those materials and redrew the geometry with its own, which culled back faces: `WestKit.mat()` (and `prop_mat`, `lit_mat`, `StoneProps.mat`, `PropModels.commit`), `OssKit.commit()` for the modelled `#m` surfaces, `w2_surface.gdshader`, `w2_glow.gdshader`. | Fix written on `harden/27-nov` (two-sided). **Not seen in the game.** Check the `oss_hall` and `oss_lantern` stills and one landmark; measure the frame cost. |
 | V2 | **Holes that fix will not close.** Flipped faces in 16 model files and zero-area faces in 32 (tables in section 9): Blender source defects. Distant props also fade by dither (`FarDetail`, `Atmosphere._cull_geometry`), which looks like holes inside the fade band. | Open. |
 | V3 | **Hitches for about 30 s after the loading screen.** Two causes are in the code and neither is measured: the cover's last phase lifted after 12 s whatever was still running (`ui/loading_screen.gd` "steady"; the phases before it are capped at 8 s and 20 s), and `RealmStream.start_pumping()` begins building the far wayside on the main thread the moment the cover lifts (1.2 ms a tick, a step cannot be cut short). | The 12 s cap now holds to 25 s while work runs (branch). The stream is untouched. Needs `--hitch-log`. |
-| V4 | **Shadows under trees: light beside a tree, black under it, a switch with no fade in the wood.** Not diagnosed. What the code sets: the moon's shadow reaches only 22 / 28 / 44 m by quality and fades over its last fifth (`LightPolicy.MOON_FAR`), at opacity 0.97, SSAO off, ambient near 0.125, a 1024 map at the lowest filter, split blending off. The wood's darkness is a separate fog box that follows the camera, its density eased over about 3 s by the tree count (`night_air.gd`): a time ease, not a place, which is one way to get a switch. | Open. Walk a wood with `--moon-far=120` and with `air.canopy_k=0`. |
+| V4 | **Shadows under trees: "trees only did shadows for a short distance and didn't fade, but jumped too fast" (Luke, 27 Nov).** Cause found and measured: the leaf cards left the moon's shadow map at a fixed 32 to 40 m by shrinking to the tree's root (`flora_leaf.gdshader`, 26 Nov, the 144 fps order), while the moon's shadow reaches 44 m and is whole to 35 m. A crown 34 m off cast half its shadow and one 36 m off none (`zz/leaf_shadow_probe`, lavapipe), so a tree's shadow grew out of its trunk as the wanderer walked up. | Fixed on `harden/27-nov`: the leaves' reach is the moon's own plus a crown's throw (`LightPolicy.LEAF_SHADOW_PAST`, the global `flora_shadow_end`); the probe shows whole shadows to 46 m. Not seen in the game. The cost (leaf cards of trees 40 to 52 m off in the far shadow split) is not measured on Luke's GPU. The reach itself is still 44 m (28 m on Performance): `--moon-far=` to try longer. |
 
 ## 2. The project
 
@@ -281,6 +281,16 @@ as the game does.
 `core/util`: `state_migrate`, `time_slow`; `village_shop`), plus the parts named at the top. Every other file has only been scanned by pattern. Nothing
 was found in `player_camera`, `zone`, `fire_road`, `days`, `skill_nova`, `skill_tether`, `acts`, `reach_state`, `quest_runner`, `camp_rite`,
 `time_slow`, `gear_drop`, `gather_node`, `brazier`, the encounter director.
+
+**Additive cards in fog (27 Nov, found and fixed).** The engine mixes the fog's colour into a surface before an additive blend, so an
+additive card that fades by colour with alpha left at 1 adds the fog's colour over its whole quad. Five shaders did: `lamp_halo` (a lit
+square round every village lamp in mist, and one where an unlit lamp draws nothing), `weather_wisp` (a square per faded wisp),
+`moon_beam`, `window_streak`, `ward_veil`. Their fade is in ALPHA now (`core/vfx/additive_fog.gdshaderinc`); clear air is unchanged.
+`zz/additive_fog_probe` (lavapipe): 5 of 7 cards lit their full quad in fog before, none after. The additive StandardMaterial3Ds built in
+code (35 places) were read: their textures fade by alpha, so they were never affected.
+
+**GitHub Actions minutes (27 Nov).** 1,803 of the month's 2,000 were used, most of them by this branch's pushes (10 to 14 minutes a
+run). Pushes carry `[skip ci]` until the count resets on 1 Dec; the quick tests and the lavapipe probes run in the cloud session.
 
 **The graphics settings pass (27 Nov).** Every row was read against where it is applied; a real driver (lavapipe) now runs in a
 cloud session for small scenes, so two of these were seen and not only read.
