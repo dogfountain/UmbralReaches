@@ -722,18 +722,6 @@ static func make_shock() -> MeshInstance3D:
 static var _shock_mats := {}
 
 
-static func _shock_for(c: String) -> ShaderMaterial:
-	if c == "" or not CORE_LOOK.has(c):
-		return _shock_mat
-	if not _shock_mats.has(c):
-		var m := ShaderMaterial.new()
-		m.shader = SHELL_SHADER
-		var col: Color = CORE_LOOK[c][5]
-		m.set_shader_parameter("color", Color(col.r, col.g, col.b) * 0.6)
-		_shock_mats[c] = m
-	return _shock_mats[c]
-
-
 ## Staff core materials (glow core, additive aura), made once per core.
 static func _core_mat(c: String) -> Array:
 	if _core_mats.has(c):

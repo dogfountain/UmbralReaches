@@ -64,6 +64,11 @@ commits only under Luke's identity, never a `Co-Authored-By` or "Generated with"
   its last fifth (`LightPolicy.MOON_FAR`, `fade_start` 0.8), at opacity 0.97 with SSAO off and ambient near 0.125, on a 1024 map
   at the lowest filter with split blending off; the forest's darkness is a separate haze that follows the tree count
   (`night_air.gd`, eased at 0.35/s). A walk into a wood with `--moon-far=120` would show whether the "switch" is the shadow's reach.
+- **Also changed, from reading the code (tests not yet run on them):** `Travel.go` clears the light zones after the new night takes
+  over, not before the load (a failed load left the old night with no safe light); `use_slot` resets `_wrote_ok` (a slot's `.bak`
+  is its own); the cinematics' focus pull is per second, not per frame; the loading cover holds to 25 s while the post-build pass
+  or the lava's map is still at work (12 s before, busy or not); twelve functions nothing called are gone (239 lines; a sweep of
+  every shipping script found no unreferenced script except `core/face/face_rig.gd`, which is waiting for its models).
 - **CI has run no test since 25 Nov**: the import step alone passes the job's 15 minutes (runs cancelled). `.github/workflows/tests.yml`
   now caches the LFS objects and `.godot` and allows 60 minutes; not yet run on GitHub.
 - **Test time**: picking tests by `tools/code_graph.py impact` does not help (a UI leaf reaches 83 of 95 tests, because 65 tests each

@@ -40,6 +40,9 @@ other files. Briefs for agents carry this rule.
 
 ## Everyday commands
 
+`./ur` is the one front door (`./ur help`): `./ur import`, `./ur quick`, `./ur test [names]`, `./ur lint`, `./ur graph impact <file>`,
+`./ur play`, `./ur pack <app>`, and any `tools/<name>.sh` as `./ur <name>`. It runs the scripts below; nothing is copied into it.
+
 ```sh
 godot --headless --path . --import --quit
 tools/run_tests.sh --quick  # the world-free tier (tools/fast_tests.txt), ~30 s: run on every change

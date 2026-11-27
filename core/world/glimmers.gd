@@ -79,46 +79,6 @@ func _light_existing_caps() -> void:
 		placed += 1
 
 
-func _scatter_buds() -> void:
-	var hits := _points(4)
-	if hits.is_empty():
-		return
-	var mesh: ArrayMesh = _mush.build(0, 1.2, 0, Color("#2BD99A"))
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.use_colors = true
-	mm.use_custom_data = true
-	mm.mesh = mesh
-	mm.instance_count = hits.size()
-	var box := AABB(hits[0], Vector3.ZERO)
-	for i in hits.size():
-		var p: Vector3 = hits[i]
-		var sc := _rng.randf_range(0.7, 1.35)
-		var xf := Transform3D(Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3.ONE * sc), p)
-		mm.set_instance_transform(i, xf)
-		var col := _palette(i)
-		mm.set_instance_color(i, Color(clampf(col.r * 0.22, 0.1, 0.82), clampf(col.g * 0.22, 0.08, 0.7), clampf(col.b * 0.22, 0.08, 0.8)))
-		mm.set_instance_custom_data(i, Color(col.r, col.g, col.b, 0.38))      # cap under the threshold; only the spots clear it
-		box = box.expand(p)
-		if i % 4 == 0:
-			_omni(p + Vector3(0.0, 0.85, 0.0), col, 1.35, 5.5)
-	mm.custom_aabb = box.grow(3.0)
-	var mmi := MultiMeshInstance3D.new()
-	mmi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF   # never moves (umbral-donts: Static MultiMeshes)
-	mmi.name = "GlowBuds"
-	mmi.multimesh = mm
-	var mat := ShaderMaterial.new()
-	mat.shader = _cap_shader
-	mat.set_shader_parameter("glow", 2.6)
-	mat.set_shader_parameter("stem_color", Color(0.55, 0.72, 0.62))
-	mmi.material_override = mat
-	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	mmi.visibility_range_end = 32.0
-	mmi.visibility_range_end_margin = 6.0
-	mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
-	add_child(mmi)
-
-
 func _scatter_shards() -> void:
 	var hits := _points(18)
 	if hits.is_empty():

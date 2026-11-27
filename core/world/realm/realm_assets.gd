@@ -112,13 +112,6 @@ static func _menhir(model: Node, seed_v: int, at: Vector3) -> void:
 	_hide(model, ["StoneBite", "StoneCarve", "StoneFootChip", "StoneShoulder", "MossSkirt", "Lichen"])
 
 
-static func _dress_stone(model: Node) -> void:
-	for mi in model.find_children("*", "MeshInstance3D", true, false):
-		var m := mi as MeshInstance3D
-		if String(m.name) != "Mark":
-			m.material_override = WestKit.prop_mat("stone")
-
-
 static func _lantern(model: Node) -> void:
 	for mi in model.find_children("*", "MeshInstance3D", true, false):
 		var m := mi as MeshInstance3D

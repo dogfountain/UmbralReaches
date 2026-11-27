@@ -120,21 +120,6 @@ func make_mask(weights: Dictionary) -> PackedFloat32Array:
 	return m
 
 
-## A mask with every bone but those named (and their descendants) at 1.
-func make_mask_except(names: Array) -> PackedFloat32Array:
-	var m := PackedFloat32Array()
-	m.resize(count)
-	for i in count:
-		var nm := skel.get_bone_name(i)
-		if names.has(nm):
-			m[i] = 0.0
-		elif parent[i] >= 0:
-			m[i] = m[parent[i]]
-		else:
-			m[i] = 1.0
-	return m
-
-
 static func wrap_time(a: Animation, t: float) -> float:
 	var l := a.length
 	if l <= 0.0001:
@@ -289,10 +274,6 @@ func inertialize_from(halflife: float, a: Animation, t_ref: float, t_now: float)
 	_ref = a
 	_ref_t = t_ref
 	_ref_now = t_now
-
-
-func is_inertializing() -> bool:
-	return _inert > 0.0 or _pending
 
 
 ## Finish the tick: apply the inertialization offsets and keep the pose for apply(). `dt` is the tick's length.

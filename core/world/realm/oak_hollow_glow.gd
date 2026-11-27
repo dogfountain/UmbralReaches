@@ -26,11 +26,6 @@ static func _sway(y: float) -> Vector3:
 	return Vector3(1.3 * sin(y * 0.11 + 0.4) + 0.02 * y, 0.0, 1.1 * cos(y * 0.09 + 1.1))
 
 
-static func _r_in(y: float) -> float:
-	var ro := 6.2 - 1.0 * (y / 5.0) if y < 5.0 else 5.2 - 0.7 * ((y - 5.0) / 33.0)
-	return ro - (1.25 + 0.15 * sin(y * 0.35))
-
-
 ## `xf` is the oak's transform (local y 0 = the floor). Adds the glow to `host`.
 static func build(host: Node3D, xf: Transform3D) -> void:
 	var centre: Vector3 = xf * (_sway(0.0) + Vector3(0.0, 0.7, 0.0))
@@ -42,85 +37,6 @@ static func build(host: Node3D, xf: Transform3D) -> void:
 	shaft.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
 	_light(host, shaft, xf * (_sway(38.0) + Vector3(0.0, 38.0, 0.0)), Color(0.5, 0.62, 0.95), 0.9, 44.0)
 	_motes(host, xf * (_sway(3.0) + Vector3(0.0, 3.0, 0.0)))
-
-
-static func _instances(host: Node3D, mesh: Mesh, tfs: Array[Transform3D], nm: String) -> void:
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.mesh = mesh
-	mm.instance_count = tfs.size()
-	for i in tfs.size():
-		mm.set_instance_transform(i, tfs[i])
-	var mmi := MultiMeshInstance3D.new()
-	mmi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF   # never moves (umbral-donts: Static MultiMeshes)
-	mmi.name = nm
-	mmi.multimesh = mm
-	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	mmi.visibility_range_end = 70.0
-	mmi.add_to_group(Groups.CULL_SKIP)
-	host.add_child(mmi)
-	mmi.global_transform = Transform3D.IDENTITY          # the instances are world transforms
-
-
-## A clump of little domed caps (a hemisphere over a dark gilled underside), on stems from the soil (floor) or
-## stacked as brackets on a stem-less shelf (wall). One mesh, three surfaces: stems, caps (a soft rim glow), gills.
-static func _clump(seed: int, shelf: bool) -> ArrayMesh:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = seed * 131
-	var stem_m := StandardMaterial3D.new()
-	stem_m.albedo_color = Color(0.5, 0.58, 0.52)
-	stem_m.roughness = 0.9
-	var cap_m := ShaderMaterial.new()
-	var sh := Shader.new()
-	sh.code = SHADER
-	cap_m.shader = sh
-	cap_m.set_shader_parameter("glow", CAP_GLOW)
-	cap_m.set_shader_parameter("energy", 0.9)
-	var gill_m := StandardMaterial3D.new()
-	gill_m.albedo_color = Color(0.03, 0.05, 0.045)
-	gill_m.roughness = 1.0
-	gill_m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	var out := ArrayMesh.new()
-	var sts: Array[SurfaceTool] = []
-	for m: Material in [stem_m, cap_m, gill_m]:
-		var st := SurfaceTool.new()
-		st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		st.set_material(m)
-		sts.append(st)
-	for k in rng.randi_range(5, 7):
-		var h := 0.0 if shelf else rng.randf_range(0.12, 0.3)
-		var r := rng.randf_range(0.07, 0.13) * (1.5 if shelf else 1.0)
-		var at := Vector3(rng.randf_range(-0.22, 0.22), 0.0, rng.randf_range(-0.22, 0.22))
-		if shelf:
-			at.y = rng.randf_range(0.0, 0.1) * 0.0
-		var lean := Basis(Vector3.RIGHT, rng.randf_range(-0.2, 0.2)) * Basis(Vector3.FORWARD, rng.randf_range(-0.2, 0.2))
-		var top := at + lean * Vector3(0, h, 0)
-		if not shelf:
-			var cyl := CylinderMesh.new()
-			cyl.top_radius = 0.012
-			cyl.bottom_radius = 0.022
-			cyl.height = h + 0.1
-			cyl.radial_segments = 5
-			cyl.rings = 1
-			sts[0].append_from(cyl, 0, Transform3D(lean, at + lean * Vector3(0, h * 0.5 - 0.04, 0)))
-		var cap := SphereMesh.new()
-		cap.radius = r
-		cap.height = r * (0.7 if shelf else 1.0)
-		cap.is_hemisphere = true
-		cap.radial_segments = 10
-		cap.rings = 4
-		sts[1].append_from(cap, 0, Transform3D(lean, top))
-		var gill := CylinderMesh.new()
-		gill.top_radius = r * 0.98
-		gill.bottom_radius = r * 0.98
-		gill.height = 0.004
-		gill.radial_segments = 10
-		gill.rings = 1
-		sts[2].append_from(gill, 0, Transform3D(lean, top))
-	for st in sts:
-		st.generate_normals()
-		st.commit(out)
-	return out
 
 
 static func _light(host: Node3D, l: Light3D, at: Vector3, col: Color, e: float, r: float) -> void:

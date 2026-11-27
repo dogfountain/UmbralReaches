@@ -467,39 +467,6 @@ static func _cut_front(arr: Array, v: PackedVector3Array, g: Dictionary) -> Arra
 	return [arr, labels, extra, webs, mixes, mix_y]
 
 
-## The staff's shaft below the grip (the G_Staff mesh, skinned to Prop_Staff): [bone, low end, grip, radius] at rest; empty without.
-static func _staff_line(skel: Skeleton3D) -> Array:
-	var bi := skel.find_bone("Prop_Staff")
-	if bi < 0:
-		return []
-	var mi: MeshInstance3D = null
-	for c in skel.get_children():
-		if c is MeshInstance3D and String(c.name) == "G_Staff":
-			mi = c
-	if mi == null:
-		return []
-	var v: PackedVector3Array = _rest_points(skel, mi)[0]
-	var lo := Vector3(0, INF, 0)
-	for p in v:
-		if p.y < lo.y:
-			lo = p
-	var grip := skel.get_bone_global_rest(bi).origin
-	# the shaft: the vertices within 3 cm of the line from its foot to the grip, their centre line
-	var dir := (grip - lo).normalized()
-	var acc := Vector3.ZERO
-	var cnt := 0
-	for p in v:
-		var t := (p - lo).dot(dir)
-		if t < 0.1 or t > (grip - lo).length():
-			continue
-		var d := (p - lo) - dir * t
-		if d.length() < 0.04:
-			acc += d
-			cnt += 1
-	var off := acc / cnt if cnt > 0 else Vector3.ZERO
-	return [bi, lo + off + dir * 0.02, grip + off - dir * 0.05, 0.022]
-
-
 ## The uniform cubic B-spline's weights at t and their derivatives (the surface is the grid's B-spline: C2, it smooths a kink of
 ## one particle instead of turning the coat's frame through it, which flung the vertices far off the grid).
 static func _cr(t: float) -> Array:

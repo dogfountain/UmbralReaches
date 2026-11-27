@@ -257,15 +257,6 @@ func _bind(m: ShaderMaterial) -> void:
 	m.set_shader_parameter(&"robe_closed", _closed_rows)
 
 
-## Another material drawing the coat (WandererLook's snow pass, made on the first snow).
-func add_material(m: ShaderMaterial) -> void:
-	if m == null or _mats.has(m):
-		return
-	_mats.append(m)
-	if _tex != null:
-		_bind(m)
-
-
 ## The constraints, packed for the shader: per particle its rest, inverse mass, leash, drive, air and tether length; the edges,
 ## the bends and the clasps, the edges and the bends each sorted into colours (greedy: no two of a colour share a free particle).
 func _build_constraints() -> bool:
