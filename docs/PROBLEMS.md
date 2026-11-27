@@ -68,15 +68,22 @@ happens when writing is cheap and looking is not.
 - **F1. Loading rebuilds the world every boot.** About 28 build steps run in script on the main thread; 6 places in `core/world/realm` hand work to other cores; meshes come from a cache (23 load sites) but the nodes are made again through 381 `add_child` sites. `DECISIONS.md` (26 Nov) records 26 s warm.
 - **F2. Memory.** The same entry: a 2.4 GB heap after the build, 1.3 GB of it flora in 5.7 million allocations, plus 2.3 GB of video memory. `tools/run_tests.sh` notes about 5 GB a world test.
 - **F2c. The build's heap, step by step, on GitHub's runner (27 Nov; headless, 2 cores, 7 GB, nothing in the generator cache).**
-  The `tests` workflow now builds the night once and prints every step's time and heap. First reading: 1,084 MB after the
-  terrain stamp; the village's people (worker threads, cold) +219 MB in 48 s; **flora +961 MB in 165 s**; the summit's dress
-  and whatever the frame after flora settles **+374 MB in 3.8 s**; "assets" (wayfinding) +337 MB in 7.4 s; everything after
-  that under 60 MB a step; **3,143 MB at the terrain settle, 418 s in, and then the process aborts (exit 134)**, on both tests
-  tried. So no world test can pass on that runner yet, and the abort's cause is not read. A cold build is the worst case (the
-  Mac's warm build was 2.4 GB), but the order of the steps is the same.
-- **F2d. The scatter's scratch was kept all night on a first boot** (normals and keep-out grids, a Dictionary per 4 m cell,
-  per-cell arrays, `flora_layers`' handle on the unfinished buffers). Let go after the placement is stored (branch); a warm
-  boot never made it.
+  The `tests` workflow builds the night once (`r30_design_test`) and prints every step's time and heap. Three readings agree to
+  a few MB: 543 MB after the land; 1,075 after the terrain stamp; the village's people (worker threads, cold) +228 MB;
+  **flora +954 MB**; the next 4 s (the summit's dress, and the camps' 190 pawns, which are raised in that window: their heap
+  is printed on its own from the next run) **+374 MB**; "assets" (wayfinding) +337 MB in 7.4 s; under 60 MB a step after that;
+  **3,132 MB at the terrain settle**. The world there is 109,917 nodes: **47,263 MultiMeshes for 1.9 million plants (1.6 million
+  of them grass: about 40 plants a batch)** and 27,626 flora colliders. A cold build is the worst case (the Mac's warm build was
+  2.4 GB); the order of the steps is the same.
+- **F2d. Done, measured: the scatter's scratch was kept all night on a first boot** (normals and keep-out grids, a Dictionary
+  per 4 m cell, per-cell arrays, `flora_layers`' handle on the unfinished buffers). Let go once the placement is stored: the
+  heap after flora went 2,259 -> 2,165 MB and the build's end 3,132 -> 3,038 MB, peak 3,256 -> 3,162 (**-94 MB**, same runner,
+  same test). A warm boot never made it, so this is the first boot's gain only.
+- **T6. A world test passes on GitHub's runner, and the engine then aborts on the way out about half the time.**
+  `r30_design_test` printed its final PASS in all runs read (450 s and 357 s for the whole build and test, cold); in two of
+  three the process then ended with exit 134 (an abort during quit, after the last check, with a 3 GB world to tear down), and
+  `run_tests.sh` rightly counts that as a failure. Until the abort is found, world tests on the runner are a measurement, not
+  a gate. The clean exit printed "21 ObjectDB instances were leaked at exit" and "1 resources still in use".
 - **F2a. Where the video memory is (counted from the `.import` files, 27 Nov).** Every texture is VRAM-compressed with mipmaps, so
   nothing is wasted by format. The size is resolution: 753 compressed textures, 1,521 megapixels, 20 of them 4K and 181 2K. By
   folder: `art/models/bosses` 403 MP (36 files), `art/models/aaa` 346 MP (91), `art/textures/props_w2` 138 MP (60), flora 50 MP.
