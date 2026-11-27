@@ -37,6 +37,7 @@ const PITY_STEP := 0.004
 var rng := RandomNumberGenerator.new()
 var _lantern_base := {}                ## LanternLight instance id -> [colour, energy]
 var _look_key := "?"
+var _lantern: OmniLight3D                ## the wanderer's lantern light (apply_look)
 var _scan := 0.0
 
 
@@ -477,7 +478,9 @@ func apply_look() -> void:
 	var p := get_tree().get_first_node_in_group(Groups.PLAYER) as Node
 	if p == null:
 		return
-	var light := p.find_child("LanternLight", true, false) as OmniLight3D
+	if not is_instance_valid(_lantern):          # looked for once: this runs every 0.6 s, and the search walked the wanderer's whole rig
+		_lantern = p.find_child("LanternLight", true, false) as OmniLight3D
+	var light := _lantern
 	if light == null:
 		return
 	var st := state()
