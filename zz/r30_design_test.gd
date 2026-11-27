@@ -144,6 +144,7 @@ func _physics_process(_d: float) -> void:
 				check("an ash mound marks the spot", mounds.size() == 1 and int((mounds[0] as Node).get("amount")) == 7)
 			if t - t0 == 200:
 				var mounds := get_tree().get_nodes_in_group(&"ash_mound")
+				check("the heap is still there after the fall (the collapse on top of it does not take it back)", mounds.size() == 1, str(mounds.size()))
 				if mounds.size() == 1:
 					var before := Travel.count("grave_ash")
 					(mounds[0] as Node).call("take")

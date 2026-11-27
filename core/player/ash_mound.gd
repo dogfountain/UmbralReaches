@@ -11,6 +11,7 @@ var _t := 0.0
 var _light: OmniLight3D
 var _heap: MeshInstance3D
 var _taken := false
+var _armed := false               ## the wanderer has stood out of reach since it was laid
 
 
 func _ready() -> void:
@@ -54,7 +55,12 @@ func _physics_process(delta: float) -> void:
 	if p == null:
 		return
 	var d := p.global_position - global_position
-	if absf(d.y) < 2.0 and Vector2(d.x, d.z).length() < REACH:
+	var near := absf(d.y) < 2.0 and Vector2(d.x, d.z).length() < REACH
+	# it is laid under the feet of the wanderer who fell, who lies there for the collapse: taken on its first tick, the
+	# ash came straight back and a hollowing cost nothing. It can be taken once they have been away from it.
+	if not _armed:
+		_armed = not near
+	elif near:
 		take()
 
 

@@ -153,6 +153,11 @@ Found by reading `core/player` and fixed, **no test yet** (a real `Player` only 
 from a ledge, the body still answered the keys**: `_tick_hang` reads jump, slide and dodge itself, so a press during the collapse
 climbed it up or kicked it off the wall.
 
+**The ash a hollowing costs came straight back** (`core/player/ash_mound.gd`): the heap is laid under the wanderer who fell, and its
+own tick took it up for whoever stood within 1.8 m, which was the wanderer, still lying there for the collapse. Dying on the ground
+cost nothing. The heap now waits until the wanderer has been away from it. `zz/r30_design_test.gd` skipped its check when the heap
+was already gone; it now fails on that. Not run: it is a world test.
+
 **A claim withdrawn (27 Nov):** "a Rift Step cast mid-mantle or mid-climb is dragged back". The path does not exist in play:
 `Player.skills_locked()` stops the SkillBook's whole tick during a mantle, hang, climb, vault or roll, so no spell is read then. The
 change made for it was taken out again.
@@ -161,8 +166,8 @@ Noted, not changed: cooldowns and grace windows are on the wall clock (`Time.get
 kill chain, the riposte), so they shrink in game terms during slow motion, and a test run with `TEST_FIXED_FPS` does not see them
 as the game does.
 
-**Read in full so far: 16 of 912 shipping scripts** (`autoload/`; `core/player`: `player`, `player_vitals`, `stamina`, `player_interaction`,
-`player_mount`, `player_evasion`, `player_casting`, `player_locomotion`, `player_targeting`, `player_traversal`, `staff_arts`), plus the
+**Read in full so far: 19 of 912 shipping scripts** (`autoload/`; `core/player`: `player`, `player_vitals`, `stamina`, `player_interaction`,
+`player_mount`, `player_evasion`, `player_casting`, `player_locomotion`, `player_targeting`, `player_traversal`, `staff_arts`, `grapple`, `ash_mound`, `bolt_pool`), plus the
 parts named at the top. Every other file has only been
 scanned by pattern. The next folders by size of risk: `core/player` (35 scripts), `core/skills`, `core/enemy` (66), `core/story` (78).
 
