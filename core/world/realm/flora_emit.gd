@@ -227,18 +227,15 @@ static func emit(host: Node3D, items: Dictionary, stones: Dictionary, canopy: Di
 					var org := Vector3(buf[o + 3], buf[o + 7], buf[o + 11])
 					var cs := CollisionShape3D.new()
 					if sp == "log":
-						var bx := BoxShape3D.new()
-						bx.size = Vector3(float(d.spread) * 2.0 * sc, solid_r * 1.6 * sc, solid_r * 1.6 * sc)
-						cs.shape = bx
+						cs.shape = TreeBody.box(Vector3(float(d.spread) * 2.0 * sc, solid_r * 1.6 * sc, solid_r * 1.6 * sc))     # shared by size (tree_body.gd)
 						var bas := _basis_at(buf, o)
 						cs.transform = Transform3D(bas.orthonormalized(), org + bas.y.normalized() * solid_r * 0.55 * sc)
 					else:
-						var cy := CylinderShape3D.new()
 						# (its flat top is in the hands' reach from a jump: the body is in Groups.NO_LEDGE, so it is never
 						# caught as a ledge. Kept short: the wildlife's ground rays would land birds on a taller one.)
-						var hh := 3.5 if sp != "stump" else float(d.h) * sc
-						cy.radius = solid_r * sc * (0.95 if sp != "stump" else 1.0)
-						cy.height = hh
+						# One shape per size, not per trunk (tree_body.gd): the radius to the centimetre, the height to 5 cm.
+						var cy := TreeBody.cylinder(solid_r * sc * (0.95 if sp != "stump" else 1.0), 3.5 if sp != "stump" else float(d.h) * sc)
+						var hh := cy.height
 						cs.shape = cy
 						cs.position = org + Vector3(0, hh * 0.5, 0)
 					body.add_child(cs)
@@ -270,9 +267,7 @@ static func emit(host: Node3D, items: Dictionary, stones: Dictionary, canopy: Di
 					var bas := _basis_at(buf, o)
 					var sc := bas.get_scale().x
 					var cs := CollisionShape3D.new()
-					var bx := BoxShape3D.new()
-					bx.size = Vector3(sz.x * (0.75 if kind == "cairn" else 0.95), sz.y, sz.z * (0.75 if kind == "cairn" else 0.95)) * sc
-					cs.shape = bx
+					cs.shape = TreeBody.box(Vector3(sz.x * (0.75 if kind == "cairn" else 0.95), sz.y, sz.z * (0.75 if kind == "cairn" else 0.95)) * sc)
 					cs.transform = Transform3D(bas.orthonormalized(), Vector3(buf[o + 3], buf[o + 7], buf[o + 11]) + bas.y.normalized() * sz.y * sc * 0.5)
 					body.add_child(cs)
 	counts.x += FarDetail.shells(host, canopy, TREE_CHUNK, ground)

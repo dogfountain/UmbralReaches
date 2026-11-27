@@ -643,6 +643,11 @@ func _lazy_step() -> void:
 			best = i
 	if best < 0:
 		return
+	# on a frame with room, a few frames after the last build (Staging.claim, as the respawns' prebuild): a camp coming inside
+	# LAZY_R was raised one pawn a frame on consecutive frames (1.4-7 ms each) whatever the frame had to spare. At 150 m nothing
+	# of it is in view, so waiting costs nothing; inside the bodies' draw range it is raised at once.
+	if bd > 130.0 * 130.0 and not Staging.OFF and not Staging.claim(self):
+		return
 	var slot: Dictionary = _lazy[best]
 	_lazy.remove_at(best)
 	if bool(slot.get("lazy", false)):               # (a rest's refill may have raised it already)

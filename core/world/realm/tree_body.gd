@@ -9,6 +9,8 @@ const Y_LOW := 0.4
 const Y_HIGH := 2.9
 
 static var _shapes := {}                    ## Vector2i(radius cm, height 5 cm) -> CapsuleShape3D
+static var _cyls := {}                      ## Vector2i(radius cm, height 5 cm) -> CylinderShape3D
+static var _boxes := {}                     ## Vector3i(size, 5 cm) -> BoxShape3D
 
 
 ## A static body for trees under `host` (world layer, never a ledge), or the one already there by that name.
@@ -74,4 +76,28 @@ static func _capsule(r: float, h: float) -> CapsuleShape3D:
 		s.radius = maxf(float(key.x) / 100.0, 0.02)
 		s.height = maxf(float(key.y) / 20.0, s.radius * 2.0)
 		_shapes[key] = s
+	return s
+
+
+## A trunk's or a stump's cylinder, shared by size (to the centimetre of radius, 5 cm of height). The flora made a new shape for
+## every trunk in the Realm: one resource and one physics-server shape each, tens of thousands that differ by a tree's scale.
+static func cylinder(r: float, h: float) -> CylinderShape3D:
+	var key := Vector2i(roundi(r * 100.0), roundi(h * 20.0))
+	var s: CylinderShape3D = _cyls.get(key)
+	if s == null:
+		s = CylinderShape3D.new()
+		s.radius = maxf(float(key.x) / 100.0, 0.02)
+		s.height = maxf(float(key.y) / 20.0, 0.05)
+		_cyls[key] = s
+	return s
+
+
+## A log's or a cut stone's box, shared by size (to 5 cm a side).
+static func box(size: Vector3) -> BoxShape3D:
+	var key := Vector3i(roundi(size.x * 20.0), roundi(size.y * 20.0), roundi(size.z * 20.0))
+	var s: BoxShape3D = _boxes.get(key)
+	if s == null:
+		s = BoxShape3D.new()
+		s.size = Vector3(maxf(float(key.x) / 20.0, 0.05), maxf(float(key.y) / 20.0, 0.05), maxf(float(key.z) / 20.0, 0.05))
+		_boxes[key] = s
 	return s
