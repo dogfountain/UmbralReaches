@@ -75,18 +75,23 @@ happens when writing is cheap and looking is not.
   **3,132 MB at the terrain settle**. The world there is 109,917 nodes: **47,263 MultiMeshes for 1.9 million plants (1.6 million
   of them grass: about 40 plants a batch)** and 27,626 flora colliders. A cold build is the worst case (the Mac's warm build was
   2.4 GB); the order of the steps is the same.
-- **F2e. A foe is 1.6 MB of heap.** Measured on the runner: the camps' 190 pawns took the heap from 2,140 to 2,440 MB (the
-  first four, with their kinds' shared assets, 75 MB). In the windowed game the far camps are raised in play, so the build
-  holds fewer, but every one raised stays: about 340 slots is over half a gigabyte when all are up. Which part of a pawn it is
-  (the skeleton, the spring bones, the skin's driver, the plate) is not known; `zz/pawn_mem_probe` builds ten of each kind
-  with no world and prints the cost of one, and runs in the measured build.
+- **F2e. A foe is about 0.2 MB; its kind is 21 to 39 MB (measured, `zz/pawn_mem_probe` on the runner).** The camps' 190 pawns
+  took the build's heap from 2,140 to 2,440 MB, which read as 1.6 MB a pawn. It is not: ten of each kind built with no world
+  cost 121 KB each (the four-legged kinds, 30 nodes) to 180-206 KB (the two-legged, 31-40 nodes), all given back when freed.
+  The first of a kind costs 3 MB (crawler, leaper, burrower, mite), 21-23 MB (wretch, spitter, gaunt) or 33-39 MB (the other
+  eight): the kind's model and its texture set, which a headless run keeps on the heap and the windowed game sends to video
+  memory. So the 300 MB was fifteen kinds' textures, the same megapixels as F2a, and pawns are not where the memory is.
+  One oddity: the nine wretches (the first kind built) gave back 89 of their 183 KB each; every later kind gave back all of
+  it. Either first-use pools shared by all foes or something kept per wretch; not separated.
+- **F2f. Wayfinding's +360 MB is the places.** By part on the runner: the lanterns +1 MB, the edge rocks +13 MB, the glows,
+  way-posts, tower and `realm_pois` +360 MB. Headless that is again mostly the places' models and textures (`props_w2`).
 - **F2d. Done, measured: the scatter's scratch was kept all night on a first boot** (normals and keep-out grids, a Dictionary
   per 4 m cell, per-cell arrays, `flora_layers`' handle on the unfinished buffers). Let go once the placement is stored: the
   heap after flora went 2,259 -> 2,165 MB and the build's end 3,132 -> 3,038 MB, peak 3,256 -> 3,162 (**-94 MB**, same runner,
   same test). A warm boot never made it, so this is the first boot's gain only.
 - **T6. A world test passes on GitHub's runner, and the engine then aborts on the way out about half the time.**
-  `r30_design_test` printed its final PASS in all runs read (450 s and 357 s for the whole build and test, cold); in two of
-  three the process then ended with exit 134 (an abort during quit, after the last check, with a 3 GB world to tear down), and
+  `r30_design_test` printed its final PASS in all five runs read (356 to 455 s for the whole build and test, cold); in three
+  of them the process then ended with exit 134 (an abort during quit, after the last check, with a 3 GB world to tear down), and
   `run_tests.sh` rightly counts that as a failure. Until the abort is found, world tests on the runner are a measurement, not
   a gate. The clean exit printed "21 ObjectDB instances were leaked at exit" and "1 resources still in use".
 - **F2a. Where the video memory is (counted from the `.import` files, 27 Nov).** Every texture is VRAM-compressed with mipmaps, so
