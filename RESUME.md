@@ -43,6 +43,32 @@ commits only under Luke's identity, never a `Co-Authored-By` or "Generated with"
 - Hitches: `core/debug/perf_watch.gd` has `--hitch-log` (each frame over 18 ms, split into physics / idle scripts / pre-draw /
   draw). Not measured yet.
 
+## Found on 27 Nov, second session (read from the code; NOT yet seen in the running game)
+
+- **Problem 2, the holes: a cause is in the code, and a fix is written but unseen.** The game throws away the models' own glTF
+  materials and redraws their geometry with its own tiling materials, and those cull back faces: `WestKit.mat()` (and `prop_mat`,
+  `lit_mat`, which copy it; `StoneProps.mat` and `PropModels.commit` draw with them), `OssKit.commit()` for the modelled parts
+  `append_mesh()` puts in a kit surface (the masonry modules of `ossuary_kit.glb`: the Abbot's hall), and
+  `w2_surface.gdshader` / `w2_glow.gdshader` (`cull_back`). All 538 materials in `art/models/props`, `props_w2`, `r37*.glb` and
+  `ossuary_kit.glb` say `doubleSided`. The fix draws them two-sided: `WestKit.OPEN_CULL`, `OssKit.open_mat()` for the `#m`
+  surfaces only (the kit's own closed boxes keep their material), `cull_disabled` in the two shaders.
+  Still to do on the Mac: the same two stills as above (`oss_hall`, `oss_lantern`) before and after; a landmark outside; the frame
+  cost (two-sided draws shade more: `perf_tour --attrib`, and the macOS build has no depth pre-pass); `tools/run_tests.sh`.
+  Only the parser has seen the two scripts and Godot has loaded the two shaders; nothing was run in a built world.
+- **Problem 3, the hitches: two places to measure first** (`--hitch-log`). (1) `ui/loading_screen.gd` "steady" lifts the cover after
+  12 s whatever is still running, so its `_phase_t < 25.0` wait for `post_done` can never be reached; the phases before it are
+  capped at 8 s and 20 s the same way. (2) `RealmStream.start_pumping()` begins building the far wayside on the main thread the
+  moment the cover lifts (1.2 ms a tick; a step cannot be cut short; `STREAM drained` prints its worst step and its overruns).
+  Nothing changed here: the caps are deliberate and need the hitch log before they move.
+- **Problem 1, the shadows: not diagnosed.** What the code sets: the moon's shadow reaches 22 / 28 / 44 m by quality and fades over
+  its last fifth (`LightPolicy.MOON_FAR`, `fade_start` 0.8), at opacity 0.97 with SSAO off and ambient near 0.125, on a 1024 map
+  at the lowest filter with split blending off; the forest's darkness is a separate haze that follows the tree count
+  (`night_air.gd`, eased at 0.35/s). A walk into a wood with `--moon-far=120` would show whether the "switch" is the shadow's reach.
+- **CI has run no test since 25 Nov**: the import step alone passes the job's 15 minutes (runs cancelled). `.github/workflows/tests.yml`
+  now caches the LFS objects and `.godot` and allows 60 minutes; not yet run on GitHub.
+- **Test time**: picking tests by `tools/code_graph.py impact` does not help (a UI leaf reaches 83 of 95 tests, because 65 tests each
+  boot the whole night). The time is in those 65 boots; one process that boots the night once and runs them in turn is the fix.
+
 ## How to continue
 
 Run the diagnosis again: one investigator per problem, each reproducing it in the real game (windowed, `HOME=$(mktemp -d)`,

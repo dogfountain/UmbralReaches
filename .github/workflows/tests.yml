@@ -9,13 +9,33 @@ on:
 jobs:
   fast-tests:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 60               # a cold import of the art is long; with the caches below a run is minutes
     env:
       GODOT_VERSION: 4.7.2-stable
     steps:
+      # The LFS objects and the import (.godot) are cached: without them every push downloaded 3.4 GB of art and imported
+      # all of it, and from 25 Nov that alone ran past the job's 15 minutes, so no test ran (27 Nov).
       - uses: actions/checkout@v4
+
+      - name: List LFS objects
+        run: git lfs ls-files -l | cut -d' ' -f1 | sort > .lfs-ids
+
+      - name: Cache LFS objects
+        uses: actions/cache@v4
         with:
-          lfs: true
+          path: .git/lfs
+          key: lfs-${{ hashFiles('.lfs-ids') }}
+          restore-keys: lfs-
+
+      - name: Pull LFS objects
+        run: git lfs pull
+
+      - name: Cache the import
+        uses: actions/cache@v4
+        with:
+          path: .godot
+          key: godot-import-${{ env.GODOT_VERSION }}-${{ hashFiles('.lfs-ids', '**/*.import', 'project.godot') }}
+          restore-keys: godot-import-${{ env.GODOT_VERSION }}-
 
       - name: Cache Godot download
         id: godot-cache

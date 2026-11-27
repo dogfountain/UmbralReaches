@@ -15,6 +15,10 @@ Follow official Godot practice, not Unity/Unreal:
 
 Cursor rules in `.cursor/rules/` are binding. Current truth: `ARCHITECTURE.md`. Learned playbook lives in `.cursor/skills/` (`umbral-pack`, `umbral-donts`, `umbral-nights`, `umbral-culling`, `umbral-player`, `umbral-pipeline`, `umbral-blender`). Blender modeling copies (`blender-modeler`, `godot-export`, …) are MIT from [arjun988/blender-skills](https://github.com/arjun988/blender-skills); `umbral-donts` still wins.
 
+Claude Code reads the same playbook: `.claude/skills` is a link to `.cursor/skills` (one copy; on Windows it needs git's `core.symlinks`).
+`.claude/settings.json` asks for the [ponytail](https://github.com/DietrichGebert/ponytail) plugin (less code, reuse first) and runs
+`tools/hooks/gd_lint.sh` after every edit of a shipping script, so a ratchet-lint rise is reported at the edit, not at the next test run.
+
 **Commits come only from Luke:** never add a `Co-Authored-By:` line (Claude, Cursor or any AI) or a "Generated with" footer to a commit message or PR.
 
 ## Code graph: use it before every change
