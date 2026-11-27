@@ -99,9 +99,9 @@ happens when writing is cheap and looking is not.
   folder: `art/models/bosses` 403 MP (36 files), `art/models/aaa` 346 MP (91), `art/textures/props_w2` 138 MP (60), flora 50 MP.
   At a byte a pixel plus mips that is about 2 GB if all of it is resident, which is the 2.3 GB the load pass measured.
   **The five great ones' baked sets alone are about a quarter of it and were resident all night**: `ClipRig._boss_mats` was a
-  static cache and the loading screen's warm-up builds every boss. Held weakly now (branch): a set lives while a rig wears it;
-  `BossKit.warm` already asks for a boss's maps on a worker as its arena is approached. Not measured. The warm-up's own peak,
-  where the memory guard kills, is unchanged: all five are still shown there.
+  static cache and the loading screen's warm-up builds every boss. Holding them weakly (a set lives while a rig wears it) was
+  written and **taken out again the same day**: the maps would then reach the video card on the approach to an arena, a hitch,
+  and Luke's order is no hitches at all. It stays an option only with a measured, hitch-free upload (in slices, under a fade).
 - **F2b. One collision shape per trunk.** `flora_emit.gd` made a new `CylinderShape3D` / `BoxShape3D` for every trunk, log,
   stump and cairn (a resource and a physics-server shape each). Shared by size now (branch), as `TreeBody`'s capsules already
   were. Still one `CollisionShape3D` node per collider: `night_air`, `contact_ao` (which also keeps every one in a list) and
