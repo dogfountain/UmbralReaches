@@ -178,6 +178,9 @@ No test (a world test would be needed):
 - **An arena gate could shut invisible.** `WardSeal.release()` runs a 1.2 s lift that ends by hiding the barrier; `close()` inside
   that time (walk out of a fight and straight back in: `BossArena` holds at radius + 6 m and resumes at the radius) started a second
   tween and the first one's last step hid a gate that was shut. One tween at a time now.
+- **A Risen Pilgrim struck in its grave slid at the wanderer while still buried.** The blow sets it chasing (`Enemy._provoke`), and
+  the chase steers every physics tick; the Pilgrim's own think only zeroes the wish ten times a second. For the 1.15 s of the
+  rise it travelled at walking pace sunk to the shoulders. It now does not steer until it is up (`pilgrim.gd _chases_directly`).
 - A wandering Umbral Well (the Ash Seed) walked the whole foe group every physics tick; it asks `FoeIndex` now. Every other
   whole-group scan of `Groups.ENEMY` in a `_process` or `_physics_process` (nine files) is behind a timer of 0.25 s or more: checked.
 - `MagicBolt`: an unreachable impact player after a `return`, its variable and three unused names, removed.

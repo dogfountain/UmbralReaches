@@ -193,6 +193,12 @@ func _physics_process(delta: float) -> void:
 	super._physics_process(delta)
 
 
+## In the grave or climbing out of it, it does not walk: a blow on a dormant one sets it chasing (Enemy._provoke), and the
+## chase steered it at the wanderer every tick while it was still sunk to the shoulders.
+func _chases_directly() -> bool:
+	return not dormant
+
+
 func alerted(by: Node) -> void:
 	if dormant:
 		if _p != null and _dist <= RISE_R:          # a grave you have left stays in the ground
