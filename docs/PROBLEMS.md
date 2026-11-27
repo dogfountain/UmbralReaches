@@ -81,8 +81,8 @@ happens when writing is cheap and looking is not.
   The first of a kind costs 3 MB (crawler, leaper, burrower, mite), 21-23 MB (wretch, spitter, gaunt) or 33-39 MB (the other
   eight): the kind's model and its texture set, which a headless run keeps on the heap and the windowed game sends to video
   memory. So the 300 MB was fifteen kinds' textures, the same megapixels as F2a, and pawns are not where the memory is.
-  One oddity: the nine wretches (the first kind built) gave back 89 of their 183 KB each; every later kind gave back all of
-  it. Either first-use pools shared by all foes or something kept per wretch; not separated.
+  The nine wretches built first gave back 89 of their 183 KB each; built again last they gave back all 175: first-use pools
+  shared by every foe, not a leak.
 - **F2f. Wayfinding's +360 MB is the places.** By part on the runner: the lanterns +1 MB, the edge rocks +13 MB, the glows,
   way-posts, tower and `realm_pois` +360 MB. Headless that is again mostly the places' models and textures (`props_w2`).
 - **F2d. Done, measured: the scatter's scratch was kept all night on a first boot** (normals and keep-out grids, a Dictionary
@@ -107,6 +107,16 @@ happens when writing is cheap and looking is not.
   were. Still one `CollisionShape3D` node per collider: `night_air`, `contact_ao` (which also keeps every one in a list) and
   the wildlife read those nodes, so removing them means giving those three the trunk list as data. That is the larger part of
   the flora's 5.7 million allocations and is not done.
+- **F2g. Where the flora's batches go (counted on the runner).** 2,635 chunks, 90 kind ids, 47,263 MultiMeshes. Grass is 8,292
+  batches twice over (its near clump and its far clump are two meshes on the same 1,613,001 plants: 16,584 batches, 195 plants
+  each); then tall grass 1,620, shrubs 1,376 x 2 (stems and cards), flowers 1,193, heather 1,149, litter 1,145, moss 1,048,
+  fern 1,045. Each is a different mesh in a 24 m chunk, so none can share a draw as built; fewer batches means bigger chunks
+  or fewer variants, which changes the fade and the look. Not changed.
+- **H1. Done: a search of the whole tree every half second.** While a night-ward burned, `hearth.gd` asked
+  `root.find_child("Village")` twice a second; the shop asked at every restock and purchase, the journal at every map draw. The
+  Village is added after the flora, so each search walked about 100,000 nodes before it found it. It is found by group now.
+  Every other whole-tree search outside the build was read: the rest run once, are cached, or (the Weather) are already held to
+  one try in twenty seconds. Not measured on the Mac; the cost of one such walk there is not known.
 - **F3. Draw calls.** The same log: 2,200 to 2,700 draws in the heavy views, 102 to 119 fps where the target is 120.
 - **F4. Shader warm-up is a hand-kept list.** `ui/loading_screen.gd` spawns each foe, elite, look and spell once (`_show_combat`, `_show_elites`, `_show_r28`, `_cast_every_spell`). Content added to the game and not to that list compiles in play.
 - **F5. About 100 always-on scripts.** 216 scripts have a tick function and 127 never switch it off. The ones read are timer-throttled; the fixed cost is still there every frame.
