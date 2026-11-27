@@ -179,6 +179,24 @@ static func _tri(m: StandardMaterial3D, tex: String, scale: float, tint: Color) 
 	m.vertex_color_use_as_albedo = true      # contact AO + per-block tint baked by box()
 
 
+## `key`'s material drawn two-sided, for the modelled parts append_mesh() puts in a kit surface (key + "#m": the masonry
+## modules of art/models/ossuary_kit.glb, PropModels.kit_add). Those are open pieces whose own glTF material is doubleSided;
+## under the kit's back-face-culled material each one was a hole from behind (the Abbot's hall's hollow pillars, 27 Nov).
+## The kit's own boxes are closed and keep mat(). A material that is not a BaseMaterial3D (the shaders) is returned as it is.
+static func open_mat(key: String) -> Material:
+	var okey := key + "#open"
+	if _mats.has(okey):
+		return _mats[okey]
+	var base := mat(key)
+	var out: Material = base
+	if base is BaseMaterial3D and (base as BaseMaterial3D).cull_mode != BaseMaterial3D.CULL_DISABLED:
+		var twin := base.duplicate() as BaseMaterial3D
+		twin.cull_mode = BaseMaterial3D.CULL_DISABLED
+		out = twin
+	_mats[okey] = out
+	return out
+
+
 # --- primitive writers ----------------------------------------------------------------------
 
 func _tool(key: String) -> SurfaceTool:
@@ -827,7 +845,7 @@ func commit(parent: Node3D, body_name := "Body") -> int:
 		var mi := MeshInstance3D.new()
 		mi.name = "Mesh_" + key.replace("#", "_")
 		mi.mesh = st.commit()
-		mi.material_override = mat(key.split("#")[0])
+		mi.material_override = open_mat(key.split("#")[0]) if key.ends_with("#m") else mat(key.split("#")[0])
 		parent.add_child(mi)
 		draws += 1
 	Atmosphere.kit_occluder(parent, solids)    # walls/piers/floors hide what is behind them (occlusion culling)

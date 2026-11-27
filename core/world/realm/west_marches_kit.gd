@@ -21,6 +21,13 @@ static func release() -> void:
 
 ## The tiling PBR material of a set ("stone", "ashlar", "hewn", "timber", "iron", "wax", "cloth", "thatch", "daub", "slate").
 ## "hewn" is the dressed grain of modelled masonry (each stone geometry): a gentler normal, as the beacons use it.
+## The models these sets dress are built from OPEN pieces (walls, panels, kit parts: docs/model_check_2026-11-27.md) and their
+## glTF materials say doubleSided. A set drawn with back-face culling showed every open piece as a see-through hole from
+## behind (Luke, 27 Nov: "transparent holes in most models"), so a set is drawn two-sided like the material it replaces.
+## prop_mat() and lit_mat() copy this one, so they follow.
+const OPEN_CULL := BaseMaterial3D.CULL_DISABLED
+
+
 static func mat(set_name: String) -> StandardMaterial3D:
 	if _mats.has(set_name):
 		return _mats[set_name]
@@ -46,6 +53,7 @@ static func mat(set_name: String) -> StandardMaterial3D:
 		m.metallic_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_BLUE
 		m.metallic = 0.4          # (1.0: a metal has nothing to reflect in the night, so every modelled hoop, hinge and post drew black: the polish pass, 20 Nov)
 	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	m.cull_mode = OPEN_CULL
 	_mats[set_name] = m
 	return m
 
@@ -87,6 +95,7 @@ static func _baked_prop_mat(set_name: String, key: String) -> StandardMaterial3D
 	m.metallic_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_BLUE
 	m.metallic = 1.0
 	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	m.cull_mode = OPEN_CULL
 	m.resource_name = set_name
 	_mats[key] = m
 	return m

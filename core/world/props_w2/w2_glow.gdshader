@@ -4,7 +4,8 @@
 // like a flame behind it (its own phase from where it stands, so a row of lanterns never pulses together). Dark glass keeps
 // a faint sheen of the sky (it is still glass); the rain beads it (the shared cover's rain, core/weather/surface_cover.gdshaderinc: glossier).
 shader_type spatial;
-render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_burley, specular_schlick_ggx;
+// cull_disabled: the wave-2 models are open pieces with doubleSided glTF materials; culled, each was a hole from behind (27 Nov)
+render_mode blend_mix, depth_draw_opaque, cull_disabled, diffuse_burley, specular_schlick_ggx;
 
 #include "res://core/weather/surface_cover.gdshaderinc"
 
