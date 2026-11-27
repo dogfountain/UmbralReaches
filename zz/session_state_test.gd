@@ -48,6 +48,12 @@ func _ready() -> void:
 	night.free()
 	EnemySpawner._seal_kills.erase("t_other")
 	EnemySpawner._seal_camps.erase("t_seal")
+	# a foe put to sleep gives its attack token back (two are held at most: one asleep mid-tell kept its own for good)
+	var foe := Wretch.new()
+	Enemy._tokens[foe.get_instance_id()] = foe.token_pool
+	foe.sleep()
+	ok(not Enemy._tokens.has(foe.get_instance_id()), "a sleeping foe holds no attack token")
+	foe.free()
 	print("SESSION STATE %s" % ("PASS" if fails == 0 else "FAIL %d" % fails))
 	get_tree().quit(0 if fails == 0 else 1)
 

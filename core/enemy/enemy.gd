@@ -614,6 +614,8 @@ func sleep() -> void:
 	if process_mode != Node.PROCESS_MODE_DISABLED:
 		cancel_moves()                           # a tell in the air dies with the body
 		_finish_cast(false, false)
+		_release_token()                         # and its turn to attack goes back: a foe left mid-tell (a fire's road, a waking at
+		                                         # the checkpoint) slept holding one of the two, and no other foe could wind up
 	EnemyRest.sleep(self, _hp_bar, _pips)       # processing off, drawn to REST_DRAW (enemy_rest.gd)
 
 
