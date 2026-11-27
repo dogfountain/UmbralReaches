@@ -1,0 +1,155 @@
+# Problems (the one list)
+
+Last written 27 Nov 2026. This file replaces `docs/CODE_REVIEW.md` (10 Nov) and `docs/model_check_2026-11-27.md`, and carries
+the open problems that were in `RESUME.md`. Every count below was taken from the tree on 27 Nov, not copied from an older review.
+Add a problem here; strike it here when it is fixed and seen fixed. Do not start a second list.
+
+**How this was made, and what it cannot say.** Every shipping script (`autoload/ core/ ui/ world/`: 912 scripts, about 239,000
+lines) was scanned by pattern; the save, light, player, enemy tick, loading, streaming, lighting and prop-material code was read.
+**The game was not run.** Nothing here is a judgement of how it plays, looks or sounds; where a problem needs the running game to
+confirm, it says so. `docs/THE_NIGHT.md` (697 headings, 945 KB, written 6 Nov before the Realm doubled) was not merged: nobody has
+checked which of its sheets still hold. `docs/ARCH_REVIEW.md` and `docs/progression_critique.md` stay as records of work done;
+what is still open in them is lifted into this file.
+
+## The verdict
+
+The code is written line by line with care and the project as a whole is out of control. In 25 days (first commit 2 Nov) it took
+3,264 commits and grew to 239,000 lines of shipping script, with three visible defects open, no test run on GitHub for the last
+three days of it, and a design that its own pillars say should not exist at this size. The game cannot be opened in the editor,
+cannot be measured without a 5 GB boot, and cannot be shipped as it is packed. None of that is a bug in a function. It is what
+happens when writing is cheap and looking is not.
+
+## 1. What Luke sees (open)
+
+| # | Problem | State |
+|---|---|---|
+| V1 | **Holes in the models.** The models are open pieces whose glTF materials are `doubleSided` (all 538 materials in `art/models/props`, `props_w2`, `r37*.glb`, `ossuary_kit.glb`). The game discards those materials and redrew the geometry with its own, which culled back faces: `WestKit.mat()` (and `prop_mat`, `lit_mat`, `StoneProps.mat`, `PropModels.commit`), `OssKit.commit()` for the modelled `#m` surfaces, `w2_surface.gdshader`, `w2_glow.gdshader`. | Fix written on `harden/27-nov` (two-sided). **Not seen in the game.** Check the `oss_hall` and `oss_lantern` stills and one landmark; measure the frame cost. |
+| V2 | **Holes that fix will not close.** Flipped faces in 16 model files and zero-area faces in 32 (tables in section 9): Blender source defects. Distant props also fade by dither (`FarDetail`, `Atmosphere._cull_geometry`), which looks like holes inside the fade band. | Open. |
+| V3 | **Hitches for about 30 s after the loading screen.** Two causes are in the code and neither is measured: the cover's last phase lifted after 12 s whatever was still running (`ui/loading_screen.gd` "steady"; the phases before it are capped at 8 s and 20 s), and `RealmStream.start_pumping()` begins building the far wayside on the main thread the moment the cover lifts (1.2 ms a tick, a step cannot be cut short). | The 12 s cap now holds to 25 s while work runs (branch). The stream is untouched. Needs `--hitch-log`. |
+| V4 | **Shadows under trees: light beside a tree, black under it, a switch with no fade in the wood.** Not diagnosed. What the code sets: the moon's shadow reaches only 22 / 28 / 44 m by quality and fades over its last fifth (`LightPolicy.MOON_FAR`), at opacity 0.97, SSAO off, ambient near 0.125, a 1024 map at the lowest filter, split blending off. The wood's darkness is a separate fog box that follows the camera, its density eased over about 3 s by the tree count (`night_air.gd`): a time ease, not a place, which is one way to get a switch. | Open. Walk a wood with `--moon-far=120` and with `air.canopy_k=0`. |
+
+## 2. The project
+
+- **P1. Scope against the pillars.** Pillar 4 is "small and finished beats big and promised" and "Not this game" lists an open world and an MMO treadmill. The game is a 740 x 548 m Realm, five bosses, about 170 tasks in 32 quest-data files (5,616 lines), factions, dailies, item level, gear sets, rested XP, a Kindling tree, a horse, weather, wildlife. `PILLARS.md` records the tension and nothing resolves it.
+- **P2. Pace outruns looking.** 99 commits on 25 and 26 Nov alone. Shipping script count doubled in 17 days (465 on 10 Nov, 912 now). Static variables went from 861 to 1,067 in three days. Nobody can have read this.
+- **P3. Nothing is verified between writing and master.** One branch (`master`), every commit straight to it. On 24 Nov the lint failed on GitHub and work went on.
+- **P4. Commit messages are unreadable.** Subjects average 293 characters over the last 100 commits, the longest 1,915. `git log --oneline` is a wall.
+- **P5. The engine was nearly abandoned mid-flight.** `docs/unity_port/PLAN.md` (26 Nov) planned a Unity port; `RESUME.md` (27 Nov) froze it. A second repository (`UmbralReachesUnity`) holds unbuilt, untested work. Decide once and delete the loser.
+- **P6. "AAA" is a word in file names, not a state.** `docs/world_aaa/`, `skills_aaa/`, `sound_aaa/`, `art/models/aaa/`, `tools/blender/aaa*`. The open list in section 1 is the measure.
+
+## 3. Design, as far as the code shows it
+
+- **D1. Two clocks for the same progress.** `core/world/night/reach_state.gd` `act()` counts 1 to 5 and drives how hard the dark presses; `core/story/acts.gd` `stage()` counts 0 to 6 and gates tasks and bosses. Both read the same bosses, flags and tasks, separately. One will drift.
+- **D2. The last boss skips two bosses.** `acts.gd` says "each great one waits for the one before it" and `progression_critique.md` says the same; `BOSSES["ascended_warden"].after` is `["thornwarden", "bone_abbot"]`. Bosses 3 and 4 (the Anchoress, the Speaking Crown) are not required. Either the comment or the gate is wrong. Luke's call.
+- **D3. The documents disagree about the game.** `README.md` named three bosses (five exist; corrected on the branch). `progression_critique.md` names `core/story/progression.gd`, which does not exist (it is `acts.gd`). `project.godot` still describes the game as "Stair of Ascension".
+- **D4. Content is thin by its own account.** `progression_critique.md`: "content is thin: nothing cut". The answer so far has been more systems, not deeper ones.
+- **D5. Not judged here:** combat feel, pacing, readability of the night, the story. Those need play.
+
+## 4. Architecture
+
+- **A1. The world is code.** 912 scripts against 3 scenes and 3 resources in shipping folders; 10,177 hand-typed `Vector2`/`Vector3` literals in `core/world/realm`, `core/life` and `core/story`. No place can be opened in the editor. The house rule says "new content is a scene or a Resource"; it is not followed.
+- **A2. It cannot become scenes as it stands.** The world code never sets a node's `owner`, nothing packs a scene, 73 signal hookups are inline functions (a scene does not save them), and a headless bake wipes MultiMesh data (`umbral-pipeline`). A conversion is a place-by-place job on the Mac.
+- **A3. Global state.** 1,065 `static var` in shipping code, 261 of them dictionaries. The lint only lists the ones typed Node or Callable; a `Variant` static that holds a node passes it (`core/face/face_bus.gd` `_talker`, `core/world/night_life/night_registry.gd` `_wx`).
+- **A4. Stringly typed seams.** 528 string `.call("…")` / `call_deferred("…")`, 231 `has_method`. 159 scripts carry "No class_name (project rule)", so files reach each other by path and by name. A rename breaks at run time.
+- **A5. Constants read by built name.** `get_script_constant_map()` in 21 files (`reach_towns.gd`, `realm_pois_east_works.gd`, `dress_zones.gd`, `site_dress.gd`, `lamp_places.gd`, `quest_chains.gd`, `ui/loading_screen.gd`, `ui/hotbar.gd` among them). No tool can say a constant is unused. 96 constants are named nowhere and cannot safely be deleted.
+- **A6. The player has no state machine.** `Player._physics_process` is 250 lines with seven early-return states, each of which must remember `_tick_always()` itself. All seven do today.
+- **A7. A frozen copy of the world's layout ships.** `core/world/realm/land_q/` (6 files, `layout_q.gd` 989 lines) is the layout as it stood before the 1.5x spread; the terrain still reads it through an un-spread mapping. Two sources of truth for where the land is.
+- **A8. Files parked at the line cap.** 14 shipping scripts over 1,000 lines, 24 more between 950 and 1,000, and overflow files named `_more`, `_rest`, `_extra`, `_deepen_b`, `_deepen_c`. The lint's 1,000-line rule is being met by cutting, not by design. 37 functions are over 150 lines, 232 over 80.
+- **A9. History in the names.** 851 comments carry a round tag ("r36:"); files are named for rounds and expansions (`realm_pois_doubled_realm.gd`, `quest_chains_west_marches.gd`, `props_w2`, `r39/`). Finding a place means knowing when it was added.
+- **A10. Rules that are not kept.** "Find things with groups, not `get_parent()`": 302 `get_parent()` and 329 `find_child`/`find_children` calls; 159 group lookups still pass a string, 471 use `Groups.*`.
+- **A11. Culling by node name.** `Atmosphere._cull_geometry` decides a mesh's range from name prefixes ("spore", "cap", "fern", "grass", "pebble"). A rename changes what is drawn.
+- **A12. `Travel` is four things.** Scene travel, the save and its slots, the inventory, and boss reward rules, in one autoload (`autoload/travel.gd`, 771 lines).
+- **A13. Signals are connected and left.** 506 `connect`, 8 `disconnect`. Safe while every listener dies with the night.
+- **A14. A dormant module ships.** `core/face/face_rig.gd` (622 lines) is referenced by nothing; `face_data.gd` holds constants for it. It waits for models that are not there.
+- **A15. Not Godot's way, by choice:** the UI is one scene and 20 of 69 UI scripts paint in `_draw`; `@export` in 22 files; no text through `tr()` (untranslatable).
+
+## 5. Performance (from the code and the log's own numbers; nothing measured in this pass)
+
+- **F1. Loading rebuilds the world every boot.** About 28 build steps run in script on the main thread; 6 places in `core/world/realm` hand work to other cores; meshes come from a cache (23 load sites) but the nodes are made again through 381 `add_child` sites. `DECISIONS.md` (26 Nov) records 26 s warm.
+- **F2. Memory.** The same entry: a 2.4 GB heap after the build, 1.3 GB of it flora in 5.7 million allocations, plus 2.3 GB of video memory. `tools/run_tests.sh` notes about 5 GB a world test.
+- **F3. Draw calls.** The same log: 2,200 to 2,700 draws in the heavy views, 102 to 119 fps where the target is 120.
+- **F4. Shader warm-up is a hand-kept list.** `ui/loading_screen.gd` spawns each foe, elite, look and spell once (`_show_combat`, `_show_elites`, `_show_r28`, `_cast_every_spell`). Content added to the game and not to that list compiles in play.
+- **F5. About 100 always-on scripts.** 216 scripts have a tick function and 127 never switch it off. The ones read are timer-throttled; the fixed cost is still there every frame.
+- **F6. The shadow budget is paid for with the picture** (V4).
+- **Struck:** "eight effects scan every foe every frame" (the 10 Nov review, repeated in this session): they tick every 0.25 s or once. Not a cost.
+
+## 6. Tests and CI
+
+- **T1. No test has run on GitHub since 24 Nov.** The import step alone passed the job's 15 minutes; six runs cancelled. The branch caches the LFS objects and the import and allows 120 minutes. Not yet seen green.
+- **T2. CI never ran the game.** 30 of 95 tests (the world-free tier): saves, quests, audio, UI. No combat, movement, foe or world test runs there.
+- **T3. 65 tests each boot the whole night** (30 to 170 s and about 5 GB each). Picking tests by `code_graph.py impact` does not help: one UI leaf reaches 83 of 95. The fix is one process that boots the night once and runs them in turn.
+- **T4. `zz/` is a drawer.** 96 test scripts among 311 scripts: probes, shot scenes, trailers and benches share the folder.
+- **T5. Tests cannot see.** Every open problem in section 1 is visual or a matter of timing. No test would have caught any of them.
+
+## 7. Debug code in the shipped game
+
+- **S1.** 149 distinct command-line flags are read in 79 shipping files (157 reads): `--no-wonders`, `--immortal`, `--fight-bench`, `--no-occlusion`, and so on. Each is a branch a player's build carries and a test never exercises both ways.
+- **S2.** 415 `print` calls in shipping code; `core/debug/` is 2,489 lines and is exported.
+- **S3.** `core/util/mac_helpers.gd` kills macOS system helper processes by name when the game quits. It works round an OS quirk; it is also a game sending SIGKILL to processes it did not start.
+
+## 8. Shipping
+
+- **H1. The Mac build is a workaround.** `tools/pack_mac.sh` puts a Linux `.pck` inside an existing `.app` and signs it ad hoc. Not notarised; it will not open on another Mac without the user overriding Gatekeeper.
+- **H2. No licence file.** `assets/provenance.csv` lists 10 files; `art/` holds 2,471. `tools/sfx_ai/` generates sound with Stable Audio Open, whose licence has commercial terms: check before selling.
+- **H3. Saves are `ConfigFile`s,** which can build objects while parsing. Fine for a local save; do not load a save from someone else. A text filter is not the fix (a system may store anything in `Travel.systems`).
+- **H4.** Version `0.1.0`; the project description is stale (D3).
+
+## 9. Art source defects (Blender 4.5.17, all 453 GLBs, 27 Nov)
+
+Rerun: `tools/blender/check_models.py` and `tools/blender/glb_materials.py`. 0 import errors, 0 inside-out closed meshes, 0
+mirrored objects, 0 duplicate faces. Open edges in 439 of 453 files: by design, which is why V1 mattered.
+
+**Flipped faces (edges between faces wound opposite ways):** `wanderer_gen_parts.glb` 544, `r37e_spire.glb` 16, `props/lamp_niche.glb` 9,
+`props_w2/weirford_watch_hut.glb` 8, `weirford_inn.glb` 8, `weirford_cot_b.glb` 8, `weirford_cot_a.glb` 8, `props/lamp_hang.glb` 5,
+`weirford_stables.glb` 4, `weirford_smithy.glb` 4, `props/lamp_pane.glb` 4, `wonder_hollow_king.glb` 3, `props/lamp_post.glb` 3,
+`wonder_cave_0.glb` 2, `gothic_bay.glb` 2, `aaa/quiller.glb` 1.
+
+**Zero-area faces:** `grunt_gaunt.glb` 758, `grunt_ossuant.glb` 716, `upward_falls.glb` 586, `vista_bell.glb` 352, `grunt_bulwark.glb` 294,
+`grunt_cinder_caster.glb` 142, `grunt_crawler.glb` 128, `grunt_mite.glb` 120, `grunt_wretch.glb` 104, `grunt_pilgrim.glb` 92,
+`wanderer_gen_parts.glb` 92, `grunt_leaper.glb` 88, `grunt_burrower.glb` 88, `grunt_tollman.glb` 70, `grunt_spitter.glb` 68,
+`grunt_chanter.glb` 68, `props/lamp_niche.glb` 51, `grunt_quiller.glb` 48, `grunt_husk.glb` 48, `orchard_mother_tree.glb` 40,
+`props/ember_post.glb` 32, `props/lamp_post.glb` 31, `props/lamp_pane.glb` 31, `props/lamp_hang.glb` 31, `props/lamp_cresset.glb` 29,
+`props/chandelier.glb` 16, `wanderer_parts.glb` 13, `reach_s_castellum.glb` 12, `staff.glb` 8, `reach_s_arches.glb` 8,
+`props/lore_headstone_cross.glb` 8, `wonder_cave_2.glb` 1.
+
+**Non-manifold edges:** `wonder_hollow_king.glb` 122, `wonder_sleeper.glb` 67, `wonder_cave_0.glb` 23, `wonder_cave_6.glb` 18,
+`wonder_cave_3.glb` 17, `wonder_cave_1.glb` 15, `wonder_cave_5.glb` 12, `wonder_cave_4.glb` 12, `wonder_cave_2.glb` 8, `props/ss_oak.glb` 2,
+`r37_statue.glb` 1, `r37_plinth.glb` 1, `wanderer_gen_parts.glb` 1.
+
+**Single-sided materials (closed bodies: correct as they are):** the twelve `aaa/*.glb` skins, `wanderer_parts.glb`,
+`wanderer_gen_parts.glb`, `import/stone_step_platform.glb`, `toad.glb`.
+
+**From `ARCH_REVIEW.md`, still open:** Hearthward's forge lean-to is the old size beside buildings scaled 1.4x.
+
+## 10. Docs and repository
+
+- **R1.** 99 Markdown files, 2.5 MB. `THE_NIGHT.md` alone is 945 KB. `DECISIONS.md` has 53 lines over 300 characters: a log nobody can scan.
+- **R2.** 3.4 GB of LFS objects in 2,713 files; a fresh checkout and import took CI past 40 minutes.
+- **R3.** Godot imports `assets/provenance.csv` as four translation files (`assets/*.translation`): junk in the tree.
+- **R4.** Two agent rule sets (`.cursor/rules`, `AGENTS.md`) plus 28 skills, most of them generic Blender skills. Now one skills folder, linked (`PLUGINS.md`).
+
+## 11. What is good (keep it)
+
+- The save: temp file and rename, a backup, a format version, unknown keys kept, every value type-checked on load.
+- Every function is typed (9,895). No TODO or FIXME. World generation uses seeded random numbers.
+- Enemies skip ticks when far and idle, think at a set rate, and find neighbours through a spatial index. `LightGrid` is binned.
+- File opens are checked; no crash was found from an empty lookup or an unchecked cast; the two static signal hookups disconnect themselves.
+- Five autoloads, a signal bus, groups, named input actions, Jolt with physics interpolation.
+- The test runner (isolated HOME per test, a watchdog, fails on any script error) and the ratchet lint.
+- Settings a player needs are there: rebinding, a text scale, subtitle styles, a colour-blind palette.
+- From `ARCH_REVIEW.md`: the chapel ruin's silhouette, Hearthward's axis to the stair, Weirford's quay, the salt crystals and the Star Crater.
+
+## 12. Changed on `harden/27-nov` (pull request 1), none of it seen in the game
+
+V1 two-sided materials; the loading cover's 25 s hold (V3); `Travel.go` clears the light zones after the new night takes over, not
+before the load; `use_slot` resets the backup flag; the cinematics' focus pull is per second; twelve uncalled functions and ten
+unused variables removed; CI caching (T1); `./ur`, `PLUGINS.md`, the lint hook; the README's boss list.
+
+## 13. The order to do it in
+
+1. Look at the branch on the Mac: the two Ossuary stills, a hitch log, a wood with the long shadow reach. Merge what holds.
+2. Get CI green and keep it green; nothing goes to master past a red run.
+3. Stop adding. Decide D2 and P5. Cut what Pillar 4 would cut, or rewrite the pillars to say what the game is.
+4. One process for the world tests (T3).
+5. One place as a scene, on the Mac, as a trial (A2).
+6. Then the long work: the two clocks (D1), the flags (S1), the statics (A3), the typing (A4).

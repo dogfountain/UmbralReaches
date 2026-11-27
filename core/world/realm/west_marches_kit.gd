@@ -21,7 +21,7 @@ static func release() -> void:
 
 ## The tiling PBR material of a set ("stone", "ashlar", "hewn", "timber", "iron", "wax", "cloth", "thatch", "daub", "slate").
 ## "hewn" is the dressed grain of modelled masonry (each stone geometry): a gentler normal, as the beacons use it.
-## The models these sets dress are built from OPEN pieces (walls, panels, kit parts: docs/model_check_2026-11-27.md) and their
+## The models these sets dress are built from OPEN pieces (walls, panels, kit parts: docs/PROBLEMS.md section 9) and their
 ## glTF materials say doubleSided. A set drawn with back-face culling showed every open piece as a see-through hole from
 ## behind (Luke, 27 Nov: "transparent holes in most models"), so a set is drawn two-sided like the material it replaces.
 ## prop_mat() and lit_mat() copy this one, so they follow.

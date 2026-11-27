@@ -1,6 +1,6 @@
 # Agent setup: plugins, skills, hooks, commands
 
-For a code agent (Claude Code, Cursor) opening this repo. The house rules are `AGENTS.md`; the current work is `RESUME.md`. This file
+For a code agent (Claude Code, Cursor) opening this repo. The house rules are `AGENTS.md`; the current work is `RESUME.md`; every known problem is `docs/PROBLEMS.md` (the one list). This file
 is only how the tooling is wired and what counts as checked.
 
 ## Plugins
@@ -39,8 +39,8 @@ runs the ratchet lint (about a second) and reports a rise back at once. It never
 
 ## Traps the tools do not catch
 
-- Constants are looked up by built name (`get_script_constant_map()`: `reach_towns.gd`, `realm_pois_east_works.gd`, `dress_zones.gd`,
-  `site_dress.gd`, `lamp_places.gd`, `realm_wayside.gd`, `flora_tables.gd`, `realm_stream.gd`). A constant no code names may still be read.
+- Constants are looked up by built name (`get_script_constant_map()` in 21 files: `grep -rl get_script_constant_map core ui`).
+  A constant no code names may still be read.
 - The models' own glTF materials are replaced in code (`WestKit.mat`, `OssKit.mat`, `w2_models.gd`). A replacement must keep the
   model's sides (`doubleSided`), or open pieces show as holes.
 - A save's state is whatever the systems put in `Travel.systems`: do not filter a save file by its text.
