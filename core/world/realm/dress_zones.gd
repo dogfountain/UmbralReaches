@@ -58,7 +58,6 @@ static func squares() -> Array:
 static var _off := -1                  ## --no-site-dress: the world as it was (before / after shots, perf A/B)
 
 static var _lanes: Array = []          ## [[a, b, bbox Rect2]] every lane segment
-static var _squares: Array = []        ## SQUARES with the Hearthward walk inside
 static var _inited := false
 
 

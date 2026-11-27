@@ -40,7 +40,6 @@ var _t := 0.0
 var _raw := {}
 var _raw_w := {}
 var _wn := Vector2(0.8, 0.6)
-var _last_rest := 0.0
 
 
 func setup(w: Node, seed_v: int) -> void:

@@ -43,7 +43,6 @@ var _note_t := 6.0
 var _phrase: Array = []           ## pending [delay, semitone, voice] notes
 var _walk := 4
 var _pulse_t := 0.0
-var _danger_was := false
 var _boss: Node = null
 var _braziers: Array = []
 var _scan_t := 0.0

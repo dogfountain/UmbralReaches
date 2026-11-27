@@ -30,7 +30,6 @@ var slot_id := ""                   ## a socket's gear slot
 var caption := ""                   ## under a socket
 var tex: Texture2D                  ## the piece's icon
 var ghost := ""                     ## the glyph an empty socket shows
-var ghost_tint := Med.BONE_FAINT
 var rim := Color.WHITE              ## override for the rim (minis: the item's tint)
 var ref_id := ""                    ## a mini's item id (charm, relic, core)
 var is_new := false

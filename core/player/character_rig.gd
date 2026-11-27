@@ -137,7 +137,6 @@ var _cast_kind := &""
 var _cast_t := -1.0
 var _cast_len := 0.4
 var _hit := 0.0                    ## hit react 0..1, decays
-var _hit_dir := Vector2.ZERO       ## where the hit came from, body-local (x right, y forward)
 var _shuffle := 0.0                ## turning in place: the feet step round
 var _run := 0.0                    ## 0 walk .. 1 sprint, smoothed (carry pose)
 var _staff_off := Vector3.ZERO     ## pose offsets for the staff (pitch, yaw, roll)

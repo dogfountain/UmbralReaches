@@ -62,7 +62,6 @@ var _act_t := 0.0
 var _act_len := 3.0
 var _look := Vector2.ZERO
 var _look_to := Vector2.ZERO
-var _cue_wait := 0.0
 var _acc := 0.0
 var _player: Node3D
 var _trip := ""                  ## "" seated, rise, out, bar, back, sit

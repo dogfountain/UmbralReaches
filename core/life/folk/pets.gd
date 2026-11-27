@@ -34,7 +34,6 @@ var _built := false
 var _wait := 0.0
 var _scan := 0.0
 var _foe := Vector3.INF
-var _foe_t := 0.0
 var _gy_t := 0.0
 var _hidden_all := false
 

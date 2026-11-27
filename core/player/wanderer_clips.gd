@@ -168,7 +168,6 @@ var _tuck := 0.0
 var _ik_dy := PackedFloat32Array([0.0, 0.0])
 var _ik_n := PackedVector3Array([Vector3.UP, Vector3.UP])
 var _ik_hdy := 0.0
-var _ik_w := 0.0
 var _ik_excl: Array[RID] = []
 var _ray := PhysicsRayQueryParameters3D.new()
 var _turn_deg := 90.0

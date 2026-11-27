@@ -14,7 +14,6 @@ extends Node3D
 var _rng := RandomNumberGenerator.new()
 var _t := 0.0
 var _pulses: Array[Dictionary] = []
-var _mush = preload("res://core/util/mushroom_mesh.gd")
 var _cap_shader: Shader
 
 

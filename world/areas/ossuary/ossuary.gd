@@ -289,7 +289,6 @@ func _stair_down(k: OssKit, lo: Vector3, hi: Vector3) -> void:
 
 static var _plate: ArrayMesh
 static var _ribs: Array[ArrayMesh] = []
-static var _great_rib: ArrayMesh
 
 
 ## One fused vertebral plate of the bridge deck: crown flush with the walking surface (y 0),
