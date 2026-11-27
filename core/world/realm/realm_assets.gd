@@ -34,7 +34,7 @@ static func build(root: Node) -> void:
 	if not _watching and root.is_inside_tree():
 		_watching = true
 		root.get_tree().node_added.connect(_on_node_added)
-	print("REALM assets: upgraded %d props %s in %d ms" % [n, str(_counts), Time.get_ticks_msec() - t0])
+	print("REALM assets: upgraded %d props %s in %d ms (heap %d MB)" % [n, str(_counts), Time.get_ticks_msec() - t0, OS.get_static_memory_usage() >> 20])
 	# r30 world pass: lanterns on the spokes, cold glints over unlit fires, rock at the world's edges
 	var wf := load("res://core/world/realm/realm_wayfinding.gd") as GDScript
 	if wf and wf.can_instantiate():

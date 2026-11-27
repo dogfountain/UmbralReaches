@@ -46,10 +46,13 @@ static func build(root: Node) -> void:
 	holder.name = "RealmWayfinding"
 	root.add_child(holder)
 	var space := holder.get_world_3d().direct_space_state
+	var h0 := OS.get_static_memory_usage() >> 20
 	var nl := lanterns(holder, space)
 	var t1 := Time.get_ticks_msec()
+	var h1 := OS.get_static_memory_usage() >> 20
 	var ne := edges(holder, space)
 	var t2 := Time.get_ticks_msec()
+	var h2 := OS.get_static_memory_usage() >> 20
 	var ng := cold_glows(root)
 	var ns := Signposts.build(holder, space)
 	var tower := climb_tower(holder, space)
@@ -59,6 +62,9 @@ static func build(root: Node) -> void:
 	var pois := load("res://core/world/realm/realm_pois.gd") as GDScript
 	if pois and pois.can_instantiate():
 		pois.call("build", root)
+	# (the heap by part: this module was +337 MB in the build's step lines and nothing said which part)
+	print("REALM wayfinding heap: %d MB at its start, %d after the lanterns, %d after the edge rocks, %d at its end (the glows, way-posts, tower and the places)" % [
+		h0, h1, h2, OS.get_static_memory_usage() >> 20])
 	print("REALM wayfinding: %d lanterns (%d ms), %d edge rocks (%d ms), %d cold glows, %d way-posts, watchtower at %s (%d ms total)" % [nl, t1 - t0, ne, t2 - t1, ng, ns, tower, Time.get_ticks_msec() - t0])
 
 
