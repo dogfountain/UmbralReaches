@@ -886,6 +886,7 @@ func _physics_process(delta: float) -> void:
 		else:
 			_leash_check()
 			if not _evading:
+				_tick_lit()
 				_think()
 	if _state == WINDUP and _state_t >= _cur_windup and _exact_windup() and _dist <= strike_range + 2.0:
 		_set_state(STRIKE)                       # on the frame the red fills, not up to a think later
@@ -1154,13 +1155,19 @@ func _aim_at_player() -> void:
 		_wish *= 0.45
 
 
-func _think() -> void:
-	_update_separation()
-	_update_detour()
+## How long the wanderer has sheltered in light, counted before every kind's think. It was counted inside this file's _think,
+## which the Spitter, the Chanter and the Tollman replace without calling: for them it stayed 0, and the Spitter's own rules
+## that read it ("no new spit at someone sheltering in light", giving up on a ward) never came true.
+func _tick_lit() -> void:
 	if _p != null and not _on_threat and LightGrid.is_lit(_p.global_position, _wardproof()):
 		_lit_t += 1.0 / think_hz
 	else:
 		_lit_t = 0.0
+
+
+func _think() -> void:
+	_update_separation()
+	_update_detour()
 	if _p == null and not _on_threat:
 		_hold_post(_home_planar())
 		return

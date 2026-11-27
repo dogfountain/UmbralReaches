@@ -181,6 +181,13 @@ No test (a world test would be needed):
 - **A Risen Pilgrim struck in its grave slid at the wanderer while still buried.** The blow sets it chasing (`Enemy._provoke`), and
   the chase steers every physics tick; the Pilgrim's own think only zeroes the wish ten times a second. For the 1.15 s of the
   rise it travelled at walking pace sunk to the shoulders. It now does not steer until it is up (`pilgrim.gd _chases_directly`).
+- **Spitters, Chanters and Tollmen never knew the wanderer was sheltering in light.** The seconds in light (`_lit_t`) were counted
+  inside `Enemy._think`, which those three replace without calling it (and the Cinder Caster, the Quiller, the Brood Mother and
+  two elites stand on the Spitter). For all of them it stayed 0: the Spitter's "no new spit at someone sheltering in light"
+  (`can_cast`) and its giving up on a ward never came true, so a spitter went on spitting into a fire's light for as long as it
+  had a line. The count is now made before every kind's think (`Enemy._tick_lit`). With it the Spitter also keeps the calm it is
+  given and does not wake on a sheltering wanderer, or it would have given up and chased again ten times a second. **A change of
+  behaviour in the wanderer's favour, as the code already described it; not seen in play.**
 - A wandering Umbral Well (the Ash Seed) walked the whole foe group every physics tick; it asks `FoeIndex` now. Every other
   whole-group scan of `Groups.ENEMY` in a `_process` or `_physics_process` (nine files) is behind a timer of 0.25 s or more: checked.
 - `MagicBolt`: an unreachable impact player after a `return`, its variable and three unused names, removed.

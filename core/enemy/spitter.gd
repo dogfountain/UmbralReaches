@@ -195,7 +195,11 @@ func _think() -> void:
 	var from_home := _home_planar()
 	match _state:
 		IDLE:
-			if _dist <= chase_range:
+			# the calm it was given is kept (as the Tollman and the Chanter keep theirs), and one sheltering in light is left be:
+			# a Spitter that gives up on a wanderer in a ward (below) would chase again on the next think and give up on the one
+			# after, ten times a second, each turn a bark and a call to its pack
+			_calm_t = maxf(0.0, _calm_t - step)
+			if _dist <= chase_range and _calm_t <= 0.0 and _lit_t <= 2.5:
 				_set_state(CHASE)
 			else:
 				_hold_post(from_home)
