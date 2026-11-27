@@ -303,6 +303,7 @@ func _plant() -> void:
 			_slots.append(slot)
 	PlacementCacheRef.lap("camps plant", t_plant)
 	var t_spawn := Time.get_ticks_usec()
+	var heap0 := OS.get_static_memory_usage()
 	var lazy_n := 0
 	var near_c := _lazy_centre()
 	for slot in _slots:
@@ -313,6 +314,8 @@ func _plant() -> void:
 			continue
 		_spawn(slot)
 	print("LOADING_PHASE camps_lazy %d of %d slots left for the play" % [lazy_n, _slots.size()])
+	# (the heap either side of the pawns: the build's step lines fold the camps into whichever stage was running)
+	print("LOADING_PHASE camps_spawned %d pawns, heap %d MB before, %d MB after" % [_slots.size() - lazy_n, heap0 >> 20, OS.get_static_memory_usage() >> 20])
 	PlacementCacheRef.lap("camps spawn", t_spawn)
 	if _realm:
 		_settle.call_deferred()            # the rares and a second look at every slot once the Realm's ground is final
