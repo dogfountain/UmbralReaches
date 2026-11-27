@@ -158,6 +158,25 @@ own tick took it up for whoever stood within 1.8 m, which was the wanderer, stil
 cost nothing. The heap now waits until the wanderer has been away from it. `zz/r30_design_test.gd` skipped its check when the heap
 was already gone; it now fails on that. Not run: it is a world test.
 
+Found by reading `core/enemy`, `core/world` and `core/skills`, each with a check in `zz/session_state_test.gd` (run here, passes):
+- **A foe put to sleep mid-tell kept its attack token.** There are two melee tokens (`Enemy.MAX_ATTACKERS`); `Enemy.sleep()` took
+  back the tell and the cast and not the token, and `_held()` only drops the dead and the freed. With both held by sleepers no other
+  foe could wind up until one of them woke. It needs the wanderer carried out of sleep range inside a tell (a fire's road, a waking
+  at the checkpoint), so it is rare; when it happens every melee foe only circles.
+- **A foe that fell as the wanderer was carried off stayed a corpse for good.** The spawner put the dying body to sleep, its death
+  tween is bound to the node and stopped, the slot raised a new pawn and nothing ever woke the old one. A falling foe is no longer slept.
+- **A seal's kill count outlived the guards it counted.** `EnemySpawner._seal_kills` is static and was cleared only by the Deeper
+  Night; guards are planted afresh on every build. After a trip through another scene, or another save in the same run, the old
+  kills still counted and a seal opened with guards standing. A seeding now starts its own seals again.
+
+No test (a world test would be needed):
+- **An arena gate could shut invisible.** `WardSeal.release()` runs a 1.2 s lift that ends by hiding the barrier; `close()` inside
+  that time (walk out of a fight and straight back in: `BossArena` holds at radius + 6 m and resumes at the radius) started a second
+  tween and the first one's last step hid a gate that was shut. One tween at a time now.
+- A wandering Umbral Well (the Ash Seed) walked the whole foe group every physics tick; it asks `FoeIndex` now. Every other
+  whole-group scan of `Groups.ENEMY` in a `_process` or `_physics_process` (nine files) is behind a timer of 0.25 s or more: checked.
+- `MagicBolt`: an unreachable impact player after a `return`, its variable and three unused names, removed.
+
 **A claim withdrawn (27 Nov):** "a Rift Step cast mid-mantle or mid-climb is dragged back". The path does not exist in play:
 `Player.skills_locked()` stops the SkillBook's whole tick during a mantle, hang, climb, vault or roll, so no spell is read then. The
 change made for it was taken out again.
@@ -171,15 +190,31 @@ Noted, not changed:
   `vendor.gd`, `fire_road.gd`, `horse.gd`, `ember_trace.gd`, `kindling.gd`, `hearth.gd`, `world_map_travel.gd`). Only the vendor emits
   `item_gained` for it; two clamp at zero, seven do not. There is `Travel.give` and no `Travel.take`.
 - **The buyback shelf is described as "this night" and is never cleared**: it only rolls off at its cap (`core/items/vendor.gd`).
+- **A boss's cast that waited behind another is not taken back with the rest.** `BossKit.cast` runs the second cast's `done` on a
+  bare timer when the bar is busy; `cancel_moves()` (a phase change, a held fight) does not reach it, so its landing can come a beat
+  into the next phase or with the wanderer outside the arena. Not changed: some `done`s move the fight on (the Abbot's `_sink`), and
+  dropping one blind could leave a boss stuck. It needs each of the 42 casts read against the fights' own tests.
+- **A frozen foe can still strike.** Rime sets `walk_speed` to 2 % (`afflict.gd`); the wind-up and the blow do not read it, so a foe
+  frozen inside its reach hits as usual. A design call (freeze as a root, or as a stun).
+- `bolt_impact.wav` and `lance_impact.wav` are referenced by no script or scene any more (only `tools/refine_sfx.py`).
+- **Stills cannot be drawn on GitHub's runner.** The `stills` workflow got as far as the game: lavapipe is found (`llvmpipe`), the
+  import is fine, and the runner was shut down about five minutes into the build. It has 7 GB (`free -g` in the log); the same build
+  passes headless, where no texture is held. A picture needs a scene that does not build the Realm, or a bigger runner.
 - Cooldowns and grace windows are on the wall clock (`Time.get_ticks_msec` in `player_vitals.gd`: hurt grace, the
 kill chain, the riposte), so they shrink in game terms during slow motion, and a test run with `TEST_FIXED_FPS` does not see them
 as the game does.
 
-**Read in full so far: 27 of 912 shipping scripts** (`autoload/`; `core/player`: `player`, `player_vitals`, `stamina`, `player_interaction`,
-`player_mount`, `player_evasion`, `player_casting`, `player_locomotion`, `player_targeting`, `player_traversal`, `staff_arts`, `grapple`, `ash_mound`, `bolt_pool`; `core/skills`: `skill_book`, `combat_state`; `core/items`: `loot_bag`, `vendor`;
-`village_shop`, `brazier` (first 260 lines), `state_migrate`, `quest_book`), plus the
-parts named at the top. Every other file has only been
-scanned by pattern. The next folders by size of risk: `core/player` (35 scripts), `core/skills`, `core/enemy` (66), `core/story` (78).
+**Read in full so far: 40 of 912 shipping scripts** (`autoload/`; `core/player`: `player`, `player_vitals`, `stamina`,
+`player_interaction`, `player_mount`, `player_evasion`, `player_casting`, `player_locomotion`, `player_targeting`, `player_traversal`,
+`player_camera`, `staff_arts`, `grapple`, `ash_mound`, `bolt_pool`, `magic_bolt`; `core/skills`: `skill_book`, `combat_state`, `afflict`,
+`skill_nova`, `skill_tether`, `umbral_well`; `core/enemy`: `enemy`, `enemy_spawner`, `enemy_rest`, `foe_index`, `boss_kit`; `core/world`:
+`boss_arena`, `ward_seal`, `zone`, `fire_road`, `brazier` (first 260 lines); `core/items`: `loot_bag`, `vendor`; `village_shop`,
+`state_migrate`, `quest_book`, `days`), plus the parts named at the top. Every other file has only been scanned by pattern. Nothing
+was found in `player_camera`, `zone`, `fire_road`, `days`, `skill_nova`, `skill_tether`.
+
+**The world-free tests do run in a cloud session** (found 27 Nov): the scripts' class cache is enough, about 10 s a test. 25 of the 30
+quick tests pass there; `enemy_audio`, `foley`, `horse_slide`, `guide` and `night_life` fail only on sounds, models and textures that
+were never imported there. So a script fix with a quick test is checked before it is pushed; a world test still needs GitHub or the Mac.
 
 ## 13. The order to do it in
 

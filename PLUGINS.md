@@ -34,8 +34,9 @@ runs the ratchet lint (about a second) and reports a rise back at once. It never
 - A script change: `./ur quick` passed. A change to anything a world test reaches: `./ur test` passed.
 - A change you can see (a material, a light, a model, the HUD): a still from the running game, looked at. Tests do not see pictures.
 - A performance change: a paired measurement (`perf_tour`, `--hitch-log`), before and after, on the same machine.
-- A cloud session cannot run the game (no GPU, too little memory, the import takes hours): it can read, lint, parse and push a branch
-  for the tests on GitHub. Say which of the above was done and which was not; never write "fixed" for something not seen.
+- A cloud session cannot run the game (no GPU, too little memory, the import takes hours). It can read, lint and parse, run the
+  world-free tests that need no imported sound, model or texture (25 of the 30 quick ones, ~10 s each:
+  `godot --headless --path . res://zz/<name>_test.tscn`), and push a branch for the rest on GitHub. Say which of the above was done and which was not; never write "fixed" for something not seen.
 
 ## Traps the tools do not catch
 
