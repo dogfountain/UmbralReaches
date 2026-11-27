@@ -126,7 +126,7 @@ jobs:
           rc=0; tools/run_tests.sh r30_design || rc=$?
           echo "world build took $(( $(date +%s) - start )) s, failing: $rc"
           log=$(ls "$SCRATCH"/umbral_tests.*/logs/r30_design_test.log | tail -n 1)
-          grep -h "LOADING_PHASE\|^BOOT \|^FLORA \|^STREAM \|RUNNER TIMEOUT" "$log" || true
+          grep -h "LOADING_PHASE\|^BOOT \|^FLORA \|^STREAM \|^REALM_PROF\|^REALM \|^FADE_GUARD\|^PERF_SPIKE\|RUNNER TIMEOUT" "$log" | cut -c1-400 || true
           echo "---- the log's end"
           grep -v "^$" "$log" | tail -n 40 | cut -c1-300
 
