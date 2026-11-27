@@ -134,6 +134,7 @@ static func build(root: Node) -> void:
 		Cache.save(fp, {"items": _final_items, "stones": _final_stones, "canopy": _canopy, "trees": trees, "placed": placed, "rejects": rejects,
 			"gy": _gy, "cover": _cover, "sp": Cache.sparse(_gy, _gn, _ok, _nx, _nz)})
 		_lap("cache save")
+		_release_scratch()
 	var t4 := Time.get_ticks_msec()
 	var host := Node3D.new()
 	host.name = "RealmFlora"
@@ -162,6 +163,30 @@ static func build(root: Node) -> void:
 			print("FLORA site %-24s %s floor %.1f" % [st.name, st.rect, st.floor_y])
 		for l: Array in WorldLanes.extra_lanes:
 			print("FLORA lane ", l[0], " w ", l[2])
+
+
+## The scatter's working fields let go once the placement is stored: the normals and keep-out distances on the 1 m grid, the
+## biome weights (a Dictionary per 4 m cell), the looks, rates and kinds per undergrowth cell (an Array or two each), and the
+## layers' own handles on them and on the unfinished buffers (flora_layers.gd). A first boot (nothing in the cache) kept all of
+## it for the whole night; a boot that reads the placement back never makes it, and nothing after the scatter reads it
+## (ground_y and cover_at read _gy and _cover, which stay).
+static func _release_scratch() -> void:
+	_gn = PackedFloat32Array()
+	_gnx = PackedFloat32Array()
+	_gnz = PackedFloat32Array()
+	_ok = PackedByteArray()
+	_pd = PackedFloat32Array()
+	_sd = PackedFloat32Array()
+	_soft = PackedFloat32Array()
+	_bw = []
+	_lk = []
+	_rc = []
+	_tc = PackedColorArray()
+	_fw = PackedFloat32Array()
+	_ck = []
+	_last_buf = null
+	_last_store = {}
+	preload("res://core/world/realm/flora_layers.gd").release()
 
 
 ## The scatter proper: the ground, keep-outs, biomes, then trees, undergrowth and stones into

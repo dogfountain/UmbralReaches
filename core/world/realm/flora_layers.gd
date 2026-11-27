@@ -56,6 +56,18 @@ static func plan(root: Node, tree_clear: Array) -> void:
 	Wayside.plan_now(root, tree_clear)
 
 
+## The scatter is stored: this file's handles on its fields and on the unfinished buffers go (RealmFlora._release_scratch).
+static func release() -> void:
+	_items = {}
+	_gy = PackedFloat32Array()
+	_gn = PackedFloat32Array()
+	_gnx = PackedFloat32Array()
+	_gnz = PackedFloat32Array()
+	_ok = PackedByteArray()
+	_pd = PackedFloat32Array()
+	_sd = PackedFloat32Array()
+
+
 ## RealmFlora._scatter, after the undergrowth and the stones: the layers into `items` (kind -> chunk -> Buf), then the
 ## wayside's ground cleared of whatever grew on it (`stones` too). `flora` is realm_flora.gd. The places' sites are kept out
 ## of the scatter's keep-out field (realm_flora.gd _keepout), so the scatter is the one the world has without them: no
