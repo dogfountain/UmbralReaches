@@ -201,10 +201,9 @@ static func _bake_bodies(root: Node3D, unscaled: Transform3D) -> void:
 				continue
 			var src := cs.shape as ConcavePolygonShape3D
 			var gx := cs.global_transform
-			var faces := src.get_faces()
 			var flip := gx.basis.determinant() < 0.0
-			for i in faces.size():
-				faces[i] = unscaled.affine_inverse() * (gx * faces[i])
+			# (one native pass over the array: the loop in script was a call a vertex for every scaled model placed)
+			var faces: PackedVector3Array = (unscaled.affine_inverse() * gx) * src.get_faces()
 			if flip:
 				for i in range(0, faces.size() - 2, 3):
 					var t := faces[i + 1]
