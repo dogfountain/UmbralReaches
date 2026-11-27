@@ -131,7 +131,6 @@ func go(path: String, at: Vector3, facing: float, player: Node) -> void:
 	await tw.finished
 
 	var keep_mouse := Input.mouse_mode
-	LightGrid.clear()
 	var packed := await _threaded_scene(path)
 	if packed == null:
 		_fail_open("missing packed scene %s" % path)
@@ -145,6 +144,9 @@ func go(path: String, at: Vector3, facing: float, player: Node) -> void:
 		Input.mouse_mode = keep_mouse
 		return
 
+	# only now: cleared before the load, a load that failed left the wanderer in the old night with no safe light at all
+	# (every lit fire still burning, none of them a refuge). The night that arrives registers its own after this.
+	LightGrid.clear()
 	var arrived := await _wait_for_new_scene(old_scene, 30.0)
 	if not arrived:
 		_fail_open("timeout waiting for %s" % path)
@@ -558,6 +560,7 @@ func use_slot(n: int, fresh := false) -> void:
 	SAVE_PATH = SaveDir.path("savegame.cfg")
 	_reset_progress()
 	erased = false
+	_wrote_ok = false                    # this slot's .bak is its own night before: a write in another slot does not stand for it
 	hollow_count = 0
 	pending = false
 	returning = false
