@@ -75,7 +75,12 @@ happens when writing is cheap and looking is not.
 
 ## 6. Tests and CI
 
-- **T1. No test has run on GitHub since 24 Nov.** The import step alone passed the job's 15 minutes; six runs cancelled. The branch caches the LFS objects and the import and allows 120 minutes. Not yet seen green.
+- **T1. Done, measured (27 Nov).** No test had run on GitHub since 24 Nov: the import alone passed the job's 15 minutes. With the
+  LFS objects and the import cached, the import step takes **33 s** (27 to 47 minutes cold, measured on four runs) and the quick
+  tier is green: ALL 30 PASS on three runs. The tier itself takes 161 to 223 s on the 2-core runner and most of that is thirty
+  engine starts of 6 to 9 s; a fixed step (`TEST_FIXED_FPS`) took `opening_test` from 55 s to 8-11 s and `story_test` from 32 s to
+  19-29 s and no more than that off the whole. `interp_audit` and `ui_r33` measure the real clock and stay on it. The next gain is
+  one process for many tests (T3), not a faster frame.
 - **T2. CI never ran the game.** 30 of 95 tests (the world-free tier): saves, quests, audio, UI. No combat, movement, foe or world test runs there.
 - **T3. 65 tests each boot the whole night** (30 to 170 s and about 5 GB each). Picking tests by `code_graph.py impact` does not help: one UI leaf reaches 83 of 95. The fix is one process that boots the night once and runs them in turn.
 - **T4. `zz/` is a drawer.** 96 test scripts among 311 scripts: probes, shot scenes, trailers and benches share the folder.
@@ -194,6 +199,9 @@ Noted, not changed:
   bare timer when the bar is busy; `cancel_moves()` (a phase change, a held fight) does not reach it, so its landing can come a beat
   into the next phase or with the wanderer outside the arena. Not changed: some `done`s move the fight on (the Abbot's `_sink`), and
   dropping one blind could leave a boss stuck. It needs each of the 42 casts read against the fights' own tests.
+- **A full satchel burns a unique.** `GearRuntime.store` salvages whatever arrives when the bag holds 30, a great one's named
+  first-kill piece or a legend included, and `boss_drops` is already marked, so it cannot drop again. A design call (leave the
+  bag on the ground, or let uniques in over the cap); the gear panel's own limits were not read.
 - **A frozen foe can still strike.** Rime sets `walk_speed` to 2 % (`afflict.gd`); the wind-up and the blow do not read it, so a foe
   frozen inside its reach hits as usual. A design call (freeze as a root, or as a stun).
 - `bolt_impact.wav` and `lance_impact.wav` are referenced by no script or scene any more (only `tools/refine_sfx.py`).
@@ -204,13 +212,15 @@ Noted, not changed:
 kill chain, the riposte), so they shrink in game terms during slow motion, and a test run with `TEST_FIXED_FPS` does not see them
 as the game does.
 
-**Read in full so far: 40 of 912 shipping scripts** (`autoload/`; `core/player`: `player`, `player_vitals`, `stamina`,
+**Read in full so far: 50 of 912 shipping scripts** (`autoload/`; `core/player`: `player`, `player_vitals`, `stamina`,
 `player_interaction`, `player_mount`, `player_evasion`, `player_casting`, `player_locomotion`, `player_targeting`, `player_traversal`,
 `player_camera`, `staff_arts`, `grapple`, `ash_mound`, `bolt_pool`, `magic_bolt`; `core/skills`: `skill_book`, `combat_state`, `afflict`,
 `skill_nova`, `skill_tether`, `umbral_well`; `core/enemy`: `enemy`, `enemy_spawner`, `enemy_rest`, `foe_index`, `boss_kit`; `core/world`:
-`boss_arena`, `ward_seal`, `zone`, `fire_road`, `brazier` (first 260 lines); `core/items`: `loot_bag`, `vendor`; `village_shop`,
-`state_migrate`, `quest_book`, `days`), plus the parts named at the top. Every other file has only been scanned by pattern. Nothing
-was found in `player_camera`, `zone`, `fire_road`, `days`, `skill_nova`, `skill_tether`.
+`boss_arena`, `ward_seal`, `zone`, `fire_road`, `brazier`, `camp_rite`, `night/reach_state`; `core/items`: `loot_bag`, `vendor`,
+`gear_runtime`, `gear_drop`, `gather_node`; `core/story`: `quest_book`, `quest_runner`, `acts`, `days`; `core/life/encounters/director`;
+`core/util`: `state_migrate`, `time_slow`; `village_shop`), plus the parts named at the top. Every other file has only been scanned by pattern. Nothing
+was found in `player_camera`, `zone`, `fire_road`, `days`, `skill_nova`, `skill_tether`, `acts`, `reach_state`, `quest_runner`, `camp_rite`,
+`time_slow`, `gear_drop`, `gather_node`, `brazier`, the encounter director.
 
 **The world-free tests do run in a cloud session** (found 27 Nov): the scripts' class cache is enough, about 10 s a test. 25 of the 30
 quick tests pass there; `enemy_audio`, `foley`, `horse_slide`, `guide` and `night_life` fail only on sounds, models and textures that
