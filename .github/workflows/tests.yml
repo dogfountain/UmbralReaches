@@ -98,10 +98,15 @@ jobs:
       - name: Lint and fast tests
         env:
           GODOT: godot
-          JOBS: "2"
+          TEST_FIXED_FPS: "60"      # the tests' own waits run at the speed of their frames (tools/run_tests.sh)
           TESTS_FILE: tools/fast_tests.txt
           SCRATCH: ${{ runner.temp }}
-        run: tools/run_tests.sh
+        run: |
+          echo "cores: $(nproc)"
+          start=$(date +%s)
+          rc=0; tools/run_tests.sh || rc=$?
+          echo "tests took $(( $(date +%s) - start )) s"
+          exit $rc
 
       - name: Upload test logs
         if: failure()

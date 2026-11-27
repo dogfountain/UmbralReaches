@@ -112,8 +112,14 @@ run_one() {
 			sleep 3
 		done
 	fi
-	env HOME="$home" ${save_env[@]+"${save_env[@]}"} "$GODOT" --headless --render-thread safe --path "$ROOT" "res://$scene" > "$log" 2>&1 &
+	# TEST_FIXED_FPS=60: the game steps a fixed 1/60 s a frame and no longer waits for the clock, so a test's own waits (a 9 s
+	# fade, a 10 s ending) take as long as their frames take to compute, not 9 and 10 seconds. Off unless set: a test that
+	# waits on something outside the frame loop (a worker thread, a file) by a timer could then be too early.
+	local fixed=()
+	[ -n "${TEST_FIXED_FPS:-}" ] && fixed=(--fixed-fps "$TEST_FIXED_FPS")
+	env HOME="$home" ${save_env[@]+"${save_env[@]}"} "$GODOT" --headless ${fixed[@]+"${fixed[@]}"} --render-thread safe --path "$ROOT" "res://$scene" > "$log" 2>&1 &
 	pid=$!
+	local ticks=0
 	while kill -0 "$pid" 2>/dev/null; do
 		if [ "$waited" -ge "$TEST_TIMEOUT" ]; then
 			kill -TERM "$pid" 2>/dev/null; sleep 2; kill -KILL "$pid" 2>/dev/null
@@ -122,7 +128,7 @@ run_one() {
 			wait "$pid" 2>/dev/null
 			return
 		fi
-		sleep 1; waited=$((waited + 1))
+		sleep 0.2; ticks=$((ticks + 1)); waited=$((ticks / 5))      # (looked at five times a second: a whole second's poll held every finished test up to a second)
 	done
 	wait "$pid"; rc=$?
 	if grep -qE "$BAD_RE" "$log"; then
