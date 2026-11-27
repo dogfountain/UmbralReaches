@@ -10,7 +10,7 @@ Read `docs/PILLARS.md` first, then `AGENTS.md` and `ARCHITECTURE.md`. Decisions 
 - **Gloom is the dark's clock.** Away from light it rises; at the top a shade forms and hunts you. Light you made or reached (braziers, fires, bells you have rung) is the only rest.
 - **Wounds are your health.** Take too many and you are Hollowed back to your last kindled fire; fires and the Kindling are where you recover.
 - **Spells are taught by the story.** Bolt, lance, nova, ward, step and the rest come from people and places, not a skill tree; you choose which four you carry.
-- **Three bosses.** The Thornwarden (Thorn Henge), the Bone Abbot (the Ossuary) and the Ascended Warden (the Summit). Solo fights, each with its own composed theme.
+- **Five bosses, met in order** (`core/story/acts.gd` BOSSES). The Thornwarden (Thorn Henge), the Bone Abbot (the Ossuary), the Anchoress (the East Marches), the Speaking Crown (the Fallen Hierarch, the West Marches) and the Ascended Warden (the Summit). Solo fights, each with its own composed theme.
 - **Acts I to III.** Act I: the two keepers. Act II: the founders' peal, gathered from the far countries' bells. Act III: the Warden and what is left on the latch. Quests, factions (the Rooted, the Kindlers, the road folk), the Kindled Watch on the roads, roaming events and the Gloom tide push the night along.
 - **Character.** Gear with item level and sets, charms, relics, rested XP, and a Kindling tree spent with grave ash.
 
