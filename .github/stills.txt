@@ -1,0 +1,1 @@
+--stand=oss_hall:-80:230:2:20:4:90 --stand=oss_lantern:-90:201.5:3:14:4:200

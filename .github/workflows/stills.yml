@@ -1,0 +1,88 @@
+name: stills
+
+# Stills from the real night, drawn on the runner's CPU (Mesa lavapipe under Xvfb): slow, but a picture where there is no GPU.
+# Runs only when the request changes: .github/stills.txt holds the free_shots arguments (zz/free_shots.gd), one line.
+on:
+  pull_request:
+    branches: [master]
+    paths: ['.github/stills.txt', '.github/workflows/stills.yml']
+
+concurrency:
+  group: stills-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  stills:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      GODOT_VERSION: 4.7.2-stable
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: List LFS objects
+        run: git lfs ls-files -l | cut -d' ' -f1 | sort > .lfs-ids
+
+      - name: Restore LFS objects
+        uses: actions/cache/restore@v4
+        with:
+          path: .git/lfs
+          key: lfs-${{ hashFiles('.lfs-ids') }}
+          restore-keys: lfs-
+
+      - name: Pull LFS objects
+        run: git lfs pull
+
+      - name: Restore the import
+        uses: actions/cache/restore@v4
+        with:
+          path: .godot
+          key: godot-import-v2-${{ env.GODOT_VERSION }}-${{ hashFiles('.lfs-ids', '**/*.import', 'project.godot') }}
+          restore-keys: godot-import-v2-${{ env.GODOT_VERSION }}-
+
+      - name: Cache Godot download
+        id: godot-cache
+        uses: actions/cache@v4
+        with:
+          path: godot_dl
+          key: godot-${{ env.GODOT_VERSION }}-linux-x86_64
+
+      - name: Download Godot
+        if: steps.godot-cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p godot_dl
+          curl -fsSL -o godot_dl/godot.zip \
+            "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip"
+
+      - name: Install Godot, Xvfb and the software Vulkan driver
+        run: |
+          mkdir -p "$HOME/godot_bin"
+          unzip -o -q godot_dl/godot.zip -d "$HOME/godot_bin"
+          mv "$HOME/godot_bin/Godot_v${GODOT_VERSION}_linux.x86_64" "$HOME/godot_bin/godot"
+          chmod +x "$HOME/godot_bin/godot"
+          echo "$HOME/godot_bin" >> "$GITHUB_PATH"
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb mesa-vulkan-drivers libvulkan1 vulkan-tools
+
+      - name: Import project
+        run: godot --headless --path . --import --quit > "$RUNNER_TEMP/import.log" 2>&1 || true
+
+      - name: Take the stills
+        run: |
+          mkdir -p "$RUNNER_TEMP/stills"
+          free -g | sed -n 2p
+          xvfb-run -a -s "-screen 0 1280x720x24" vulkaninfo --summary 2>/dev/null | grep -E 'deviceName|deviceType' || true
+          # HOME is a scratch folder (no saves, no settings); the game quits itself after the last view; 40 minutes at most
+          HOME="$RUNNER_TEMP/home" timeout 2400 xvfb-run -a -s "-screen 0 1280x720x24" \
+            godot --path . --rendering-driver vulkan --audio-driver Dummy --resolution 1280x720 res://zz/free_shots.tscn -- \
+            --out="$RUNNER_TEMP/stills" --preset=0 $(cat .github/stills.txt) > "$RUNNER_TEMP/stills/run.log" 2>&1 || echo "godot ended with $?"
+          tail -n 40 "$RUNNER_TEMP/stills/run.log"
+          ls -la "$RUNNER_TEMP/stills"
+
+      - name: Upload the stills
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: stills
+          path: ${{ runner.temp }}/stills
+          if-no-files-found: warn

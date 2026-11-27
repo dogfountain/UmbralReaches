@@ -25,8 +25,8 @@ jobs:
       - name: List LFS objects
         run: git lfs ls-files -l | cut -d' ' -f1 | sort > .lfs-ids
 
-      # (each cache is saved as soon as it is made, not at the job's end: a run whose tests fail or time out still leaves
-      # the next run its download and its import)
+      # (each cache is saved as soon as it is made, not at the job's end: a run whose tests fail still leaves the next run
+      # its download and its import)
       - name: Restore LFS objects
         id: lfs-cache
         uses: actions/cache/restore@v4
@@ -50,8 +50,8 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: .godot
-          key: godot-import-${{ env.GODOT_VERSION }}-${{ hashFiles('.lfs-ids', '**/*.import', 'project.godot') }}
-          restore-keys: godot-import-${{ env.GODOT_VERSION }}-
+          key: godot-import-v2-${{ env.GODOT_VERSION }}-${{ hashFiles('.lfs-ids', '**/*.import', 'project.godot') }}
+          restore-keys: godot-import-v2-${{ env.GODOT_VERSION }}-
 
       - name: Cache Godot download
         id: godot-cache
@@ -76,6 +76,7 @@ jobs:
           echo "$HOME/godot_bin" >> "$GITHUB_PATH"
 
       - name: Import project
+        id: import
         run: |
           godot --version
           godot --headless --path . --import --quit > "$RUNNER_TEMP/import.log" 2>&1 || true
@@ -85,12 +86,14 @@ jobs:
             exit 1
           fi
 
+      # only a finished import is saved: a run cancelled mid-import saved 107 MB of one under the full key (27 Nov), and
+      # every run after it restored that and imported everything again (v2: that key is left behind)
       - name: Save the import
-        if: always() && steps.import-cache.outputs.cache-hit != 'true'
+        if: steps.import.outcome == 'success' && steps.import-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
         with:
           path: .godot
-          key: godot-import-${{ env.GODOT_VERSION }}-${{ hashFiles('.lfs-ids', '**/*.import', 'project.godot') }}
+          key: godot-import-v2-${{ env.GODOT_VERSION }}-${{ hashFiles('.lfs-ids', '**/*.import', 'project.godot') }}
 
       - name: Lint and fast tests
         env:
