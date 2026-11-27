@@ -29,6 +29,7 @@ var _marks: Array[MeshInstance3D] = []          ## one per bell the door wants, 
 var _poll := 0.0
 var _nav_layer := 0                             ## the barrier's layers while the nav bake has it lifted
 var _spoken_at := -1                            ## the bell count the door last spoke for
+var _tw: Tween                                  ## the barrier's one running move: a new one ends the last (a lift still running hid a gate that had just shut)
 
 
 static func make(host: Node3D, id: String, at: Vector3, facing: Vector3, w: float, h: float, look_kind: String, label: String, bosses: Array[String] = []) -> WardSeal:
@@ -189,7 +190,7 @@ func _refresh(animate: bool) -> void:
 			Sfx.play("res://art/audio/ward_chime.wav", global_position + Vector3.UP, 2.0)
 			SpellFx.rift_in(global_position)
 			Events.toast.emit("%s is broken." % title)
-			var tw := create_tween()
+			var tw := _move()
 			tw.tween_property(_vis, "position:y", -size.y - 0.4 if look == "bone" else 0.0, 1.6).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 			tw.parallel().tween_property(_vis, "scale", Vector3(1.0, 0.02, 1.0) if look != "bone" else Vector3.ONE, 1.6)
 			tw.tween_callback(func() -> void: _vis.visible = false)
@@ -199,6 +200,14 @@ func _refresh(animate: bool) -> void:
 			_vis.visible = false
 			if _light:
 				_light.visible = false
+
+
+## The barrier's next move: whatever was still running is ended first.
+func _move() -> Tween:
+	if _tw != null and _tw.is_valid():
+		_tw.kill()
+	_tw = create_tween()
+	return _tw
 
 
 func _build_look() -> void:
@@ -290,7 +299,7 @@ func close() -> void:
 	_body.process_mode = Node.PROCESS_MODE_INHERIT
 	_body.collision_layer = Layers.WORLD | Layers.PROPS
 	_vis.visible = true
-	var tw := create_tween()
+	var tw := _move()
 	if look == "bone":
 		_vis.scale = Vector3.ONE
 		_vis.position.y = -size.y - 0.4
@@ -317,6 +326,7 @@ func reopen() -> void:
 	_refresh(true)                  # opens it only if its camps and bosses now allow it
 	if _open:
 		return
+	_move().kill()                  # a lift still running would hide it again
 	_body.process_mode = Node.PROCESS_MODE_INHERIT
 	_body.collision_layer = Layers.WORLD | Layers.PROPS
 	_vis.visible = true
@@ -328,7 +338,7 @@ func reopen() -> void:
 func release() -> void:
 	_body.collision_layer = 0
 	_body.process_mode = Node.PROCESS_MODE_DISABLED
-	var tw := create_tween()
+	var tw := _move()
 	tw.tween_property(_vis, "position:y", -size.y - 0.4 if look == "bone" else 0.0, 1.2)
 	tw.tween_callback(func() -> void: _vis.visible = false)
 	if _light:
