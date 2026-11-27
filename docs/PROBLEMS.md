@@ -282,6 +282,24 @@ as the game does.
 was found in `player_camera`, `zone`, `fire_road`, `days`, `skill_nova`, `skill_tether`, `acts`, `reach_state`, `quest_runner`, `camp_rite`,
 `time_slow`, `gear_drop`, `gather_node`, `brazier`, the encounter director.
 
+**The graphics settings pass (27 Nov).** Every row was read against where it is applied; a real driver (lavapipe) now runs in a
+cloud session for small scenes, so two of these were seen and not only read.
+
+| What | Was | Now |
+|---|---|---|
+| Screen reflections (Cinematic, or the checkbox) | `ssr_max_steps = 4`. On a test floor the picture and the floor's brightness were the same as with reflections off: a sliver a few pixels tall under each box. The setting did next to nothing. | 32 steps: 98% of what the engine's default 64 gives on that floor. Its cost on Luke's GPU is not measured (`fight_bench` has an "SSR off" toggle for it). |
+| Volumetric fog density by preset | The preset's factor multiplied the whole density, the weather's and the night air's offsets with it; a preset changed in mist or indoors left the difference on the fog for the night. | The night's own share moves as an amount. `zz/fog_tier_test`. |
+| Room and cave fog | The cuts (0.0095 / 0.007) were sized to a density of 0.011; at Medium and High (0.0138 / 0.0149) a room kept 0.004 to 0.005 where 0.0015 was meant. | Scaled by the tier's factor. **This changes a look Luke has had since 24 Nov: rooms and caves are clearer at Medium and High.** |
+| Ground mist and sky ambient rows | Set when the night was built; a preset changed in play kept the old ones until the next load. | Follow the preset. |
+| Weather exposure on Low | The eye adaptation's switch returned before the weather's exposure was read: no eclipse storm, void storm or whiteout exposure on Low. | Low has no room adaptation and keeps the weather's. |
+| All 135 shaders | Never compiled outside Luke's Mac. | `zz/shader_check` compiles each on a real driver: 135 clean. |
+
+Read and left alone, with the reason: SSAO is off by Luke's word (14 Nov). Draw distances (`StreamingQuality`, `FadeGuard`) are baked
+into the meshes when the Realm is built, so a preset changed in play moves fog, shadows and effects at once and distances at the next
+load; the menu does not say so. Shadow fade is the last fifth of the reach (35 to 44 m at High). The moon's shafts are its shadow map in
+the fog, so they stop where the shadow does (22 / 28 / 44 m) while the fog runs to 50 m: past the reach the fog is lit and unshadowed.
+That, and V4, are one number (`MOON_FAR`); `--moon-far=120` shows it and what it costs.
+
 **The world-free tests do run in a cloud session** (found 27 Nov): the scripts' class cache is enough, about 10 s a test. 25 of the 30
 quick tests pass there; `enemy_audio`, `foley`, `horse_slide`, `guide` and `night_life` fail only on sounds, models and textures that
 were never imported there. So a script fix with a quick test is checked before it is pushed; a world test still needs GitHub or the Mac.

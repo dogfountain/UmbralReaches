@@ -185,15 +185,15 @@ var _night_air_tries := 0
 
 
 func _adapt_eye(delta: float) -> void:
+	# Low has no room adaptation, but it keeps the weather's eye: this returned before the bias was read, so on Low an
+	# eclipse storm, a void storm and a whiteout came without their exposure (-0.3, -0.2, +0.15 stops; 27 Nov).
 	if not LightingQuality.eye_adapt():
-		if _eye < 1.0:
-			_eye = 1.0
-			_env.tonemap_exposure = 1.0
-		return
-	_eye_t -= delta
-	if _eye_t <= 0.0:
-		_eye_t = 0.25
-		_eye_in = Interiors.at(_player.global_position) if _player != null and _player.is_inside_tree() else 0.0
+		_eye_in = 0.0
+	else:
+		_eye_t -= delta
+		if _eye_t <= 0.0:
+			_eye_t = 0.25
+			_eye_in = Interiors.at(_player.global_position) if _player != null and _player.is_inside_tree() else 0.0
 	# the weather's eye (WxState.light.exposure_bias through NightAir, in stops): an eclipse darker, a whiteout brighter; never above 1.15
 	var bias := float(_night_air.get("exposure_bias")) if _night_air != null and is_instance_valid(_night_air) else 0.0
 	if _night_air == null and _night_air_tries < 10 and Engine.get_process_frames() % 120 == 0:

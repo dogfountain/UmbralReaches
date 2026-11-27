@@ -247,12 +247,20 @@ static func _glow_budget(env: Environment) -> void:
 
 static func apply_quality(env: Environment, cam: Camera3D) -> void:
 	env.ssr_enabled = Settings.ssr_enabled
-	env.ssr_max_steps = 4
+	# 32 steps (was 4, set under the old marcher). The engine's SSR since 4.6 traces a depth pyramid, and at 4 steps the
+	# ray ends a few pixels from where it starts: on a test floor (lavapipe, 27 Nov) 4 steps drew a sliver under each
+	# box and the floor's mean brightness was the same as with SSR off; 24 steps gave 98% of what the engine's default 64
+	# gives, 16 gave banded halves. Only where the player has reflections on (Cinematic, or the checkbox).
+	env.ssr_max_steps = 32
 	env.ssr_fade_in = 0.15
 	env.ssr_fade_out = 2.0
 	env.ssr_depth_tolerance = 0.2
 	_glow_budget(env)
 	_fog_grid(env)
+	# the sky's share of the ambient is a tier row too (set at boot only until 27 Nov). Outdoors it is the row; in a room
+	# Interiors.warm_ambient holds it under the fire's bounce and eases back to the row on the way out.
+	if env.ambient_light_sky_contribution >= minf(LightingQuality.SKY_AMBIENT[0], LightingQuality.SKY_AMBIENT[2]) - 0.001:
+		env.ambient_light_sky_contribution = LightingQuality.sky_ambient()
 	var attrs := cam.attributes as CameraAttributesPractical
 	if attrs == null:
 		attrs = CameraAttributesPractical.new()

@@ -56,7 +56,7 @@ static func warm_ambient(env: Environment, indoor: float, keep: Dictionary) -> v
 	if indoor == 0.0 and env.ambient_light_color.is_equal_approx(col):
 		return
 	env.ambient_light_color = col.lerp(FILL, indoor)
-	env.ambient_light_sky_contribution = lerpf(float(keep.sky), 0.0, indoor)
+	env.ambient_light_sky_contribution = lerpf(LightingQuality.sky_ambient(), 0.0, indoor)   # (the tier's own, read live: `keep.sky` was the boot preset's)
 
 
 ## A warm light that flickers. `host` owns it; `shadow` gives it a soft shadow (keep these to a few).
