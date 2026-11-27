@@ -108,11 +108,12 @@ jobs:
           echo "tests took $(( $(date +%s) - start )) s"
           exit $rc
 
-      # A trial (27 Nov): can this runner (2 cores, 7 GB) build the Realm headless at all? Two world tests, one at a time, on
-      # the real clock. It never fails the job; its lines say what happened. If it holds, more of the 65 world tests can follow.
-      - name: World tests (trial, two of them)
+      # A measurement (27 Nov), not a gate: one world test on this runner (2 cores, 7 GB), headless. The first try built the Realm
+      # to a 3.1 GB heap in 418 s and then aborted (exit 134). This prints every build step's time and heap and the end of the
+      # log, so the memory of each step can be read here after a change. It never fails the job.
+      - name: World build, measured (one test)
         continue-on-error: true
-        timeout-minutes: 45
+        timeout-minutes: 30
         env:
           GODOT: godot
           JOBS: "1"
@@ -120,11 +121,14 @@ jobs:
           KEEP_LOGS: "1"
           SCRATCH: ${{ runner.temp }}
         run: |
-          free -g | sed -n 2p
+          free -m | sed -n 2p
           start=$(date +%s)
-          rc=0; tools/run_tests.sh r30_design encounters || rc=$?
-          echo "world trial took $(( $(date +%s) - start )) s, failing: $rc"
-          grep -h "LOADING_PHASE\|BOOT \|RUNNER TIMEOUT\|Killed" "$SCRATCH"/umbral_tests.*/logs/r30_design_test.log | tail -n 30 || true
+          rc=0; tools/run_tests.sh r30_design || rc=$?
+          echo "world build took $(( $(date +%s) - start )) s, failing: $rc"
+          log=$(ls "$SCRATCH"/umbral_tests.*/logs/r30_design_test.log | tail -n 1)
+          grep -h "LOADING_PHASE\|^BOOT \|^FLORA \|^STREAM \|RUNNER TIMEOUT" "$log" || true
+          echo "---- the log's end"
+          grep -v "^$" "$log" | tail -n 40 | cut -c1-300
 
       - name: Upload test logs
         if: failure()
