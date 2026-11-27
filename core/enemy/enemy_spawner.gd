@@ -189,12 +189,16 @@ static func seal_total(id: String) -> int:
 static func _seed(root: Node, camps: Array) -> void:
 	if root == null or root.get_node_or_null("EnemySpawner") != null:
 		return
+	var fresh := {}                      # the seals this seeding guards
 	for c: Dictionary in camps:
 		var sid := String(c.get("seal", ""))
 		if sid == "":
 			continue
-		if not _seal_camps.has(sid):
+		if not fresh.has(sid):
+			fresh[sid] = true
 			_seal_camps[sid] = {}
+			_seal_kills.erase(sid)       # its guards are all planted again, so the count starts again with them (the kills of the last
+			                             # build, or of another save in the same run, opened a seal with its guards still standing)
 		_seal_camps[sid][str(c.at)] = (c.kinds as Array).size()
 	var n := new()
 	n.name = "EnemySpawner"
