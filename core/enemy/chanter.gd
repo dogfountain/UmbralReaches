@@ -166,7 +166,7 @@ func _on_state(next: int) -> void:
 func _pick_ally() -> bool:
 	_ally = null
 	var best := 81.0
-	for node in get_tree().get_nodes_in_group(Groups.ENEMY):
+	for node in FoeIndex.around(get_tree(), global_position, 9.0):     # (a lone Chanter asked every think: the foes within its 9 m, not all ~370)
 		var e := node as Enemy
 		if e == null or e == self or not e.is_alive() or e.boss or e.role == &"support" or e._shroud_t > 0.5:
 			continue
