@@ -75,6 +75,11 @@ happens when writing is cheap and looking is not.
   **3,132 MB at the terrain settle**. The world there is 109,917 nodes: **47,263 MultiMeshes for 1.9 million plants (1.6 million
   of them grass: about 40 plants a batch)** and 27,626 flora colliders. A cold build is the worst case (the Mac's warm build was
   2.4 GB); the order of the steps is the same.
+- **F2e. A foe is 1.6 MB of heap.** Measured on the runner: the camps' 190 pawns took the heap from 2,140 to 2,440 MB (the
+  first four, with their kinds' shared assets, 75 MB). In the windowed game the far camps are raised in play, so the build
+  holds fewer, but every one raised stays: about 340 slots is over half a gigabyte when all are up. Which part of a pawn it is
+  (the skeleton, the spring bones, the skin's driver, the plate) is not known; `zz/pawn_mem_probe` builds ten of each kind
+  with no world and prints the cost of one, and runs in the measured build.
 - **F2d. Done, measured: the scatter's scratch was kept all night on a first boot** (normals and keep-out grids, a Dictionary
   per 4 m cell, per-cell arrays, `flora_layers`' handle on the unfinished buffers). Let go once the placement is stored: the
   heap after flora went 2,259 -> 2,165 MB and the build's end 3,132 -> 3,038 MB, peak 3,256 -> 3,162 (**-94 MB**, same runner,
