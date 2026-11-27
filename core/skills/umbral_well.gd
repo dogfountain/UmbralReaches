@@ -235,7 +235,7 @@ static func _chest(e: Node3D) -> Vector3:
 func _wander(delta: float) -> void:
 	var best: Node3D = null
 	var bd := radius * 2.0
-	for node in get_tree().get_nodes_in_group(Groups.ENEMY):
+	for node in FoeIndex.around(get_tree(), global_position, bd):      # (every tick: the foes that can be that near, not all ~370)
 		var e := node as Node3D
 		if e == null or (e.has_method("is_alive") and not e.call("is_alive")):
 			continue
