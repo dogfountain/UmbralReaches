@@ -2,10 +2,13 @@ name: stills
 
 # Stills from the real night, drawn on the runner's CPU (Mesa lavapipe under Xvfb): slow, but a picture where there is no GPU.
 # Runs only when the request changes: .github/stills.txt holds the free_shots arguments (zz/free_shots.gd), one line.
+# On a push that itself changes the request (a pull request's path filter looks at the whole request's diff, so every later push
+# ran it again). As it stands it cannot finish: the runner has 7 GB and is shut down about five minutes into the Realm's build
+# (docs/PROBLEMS.md, section 12). Kept for a bigger runner or a scene that builds less.
 on:
-  pull_request:
-    branches: [master]
-    paths: ['.github/stills.txt', '.github/workflows/stills.yml']
+  push:
+    branches-ignore: [master]
+    paths: ['.github/stills.txt']
 
 concurrency:
   group: stills-${{ github.ref }}
