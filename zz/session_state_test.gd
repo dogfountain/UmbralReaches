@@ -53,6 +53,10 @@ func _ready() -> void:
 	Enemy._tokens[foe.get_instance_id()] = foe.token_pool
 	foe.sleep()
 	ok(not Enemy._tokens.has(foe.get_instance_id()), "a sleeping foe holds no attack token")
+	foe.process_mode = Node.PROCESS_MODE_INHERIT
+	foe._state = Enemy.DEAD
+	foe.sleep()
+	ok(foe.process_mode != Node.PROCESS_MODE_DISABLED, "a falling foe is not put to sleep (its burning away would stop)")
 	foe.free()
 	print("SESSION STATE %s" % ("PASS" if fails == 0 else "FAIL %d" % fails))
 	get_tree().quit(0 if fails == 0 else 1)

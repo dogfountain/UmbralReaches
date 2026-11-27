@@ -611,6 +611,8 @@ func wake() -> void:
 
 
 func sleep() -> void:
+	if _state == DEAD:
+		return                                   # a falling body burns away on its own clock: asleep, its tween stopped and the corpse stayed for good
 	if process_mode != Node.PROCESS_MODE_DISABLED:
 		cancel_moves()                           # a tell in the air dies with the body
 		_finish_cast(false, false)
