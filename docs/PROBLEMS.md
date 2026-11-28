@@ -435,7 +435,10 @@ Strips from `zz/wanderer_clips_review` on lavapipe (the real runtime, the GPU cl
   from 4.4 to 5.5 s when the blizzard follows `walk_start` alone, so it is not the snow settling; the body's pose numbers show an
   ordinary walk through it (`--pose`, headless). **Cause not found.** Not a reset (the reset needs a 1.5 m jump or a 0.25 s frame).
 - **Small dark triangles on the dress (Luke: "small transparent triangles that sometimes pop up on the dress, and when the lamp
-  goes inside the dress it seems to light those up").** NOT FIXED. Seen in a close front strip of a calm walk
+  goes inside the dress it seems to light those up").** MOSTLY FIXED (28 Nov, afternoon): the coat's 2.5 cm clearance off the
+  thighs (`ROBE_WRAP`) turned the triangles over in a walk; it now follows his pace (`robe_wrap_k` from `RobeSim`: -2 cm standing
+  and walking, the full 2.5 cm from a run). Seen: the close walk strip has one small pit left of the five; the side sprint strip
+  matches the old one (legs covered). The history below is how it was found. Seen in a close front strip of a calm walk
   (`--cam=front --cam-dist=1.25 --look-y=0.55 --strip-w=500 --strip=walk,6,1.0,5`): dark pits in the coat's front panels at thigh
   height, up to about 7 cm across, the same in every run. Narrowed by experiment (each a 5 minute run):
   they are in `G_Coat` itself (still there with the thighs, shins, tunic, gear, satchel, sleeves, bells, mantle and gloves

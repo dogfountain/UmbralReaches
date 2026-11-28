@@ -110,6 +110,8 @@ var sk: Skeleton3D
 var step_dt := 0.0                       ## the drawn frame's time, set by the owner before each skel.advance() (WandererClips.frame)
 var wind := Vector3.ZERO                 ## world m/s: the weather's wind with its gusts (WandererMotion.robe_wind)
 var turb := 0.0                          ## 0..1 the wind's turbulence (the flutter)
+var _wrap_k := 0.0                       ## the coat's clearance off the legs, by pace (0 walk .. 1 run)
+var _wrap_sent := -1.0
 var soak := 0.0                          ## 0..1 how wet the wool is
 var live := false                        ## set up and stepping
 var enabled := true                      ## (a review may freeze it: the cut, rigid on the hips)
@@ -594,6 +596,13 @@ func _pack_step(ns: int, h1: Transform3D) -> void:
 	_put4(F_PIVOT, _h0.origin.x, _h0.origin.y, _h0.origin.z, float(ns))
 	_put4(F_LIN, lin.x, lin.y, lin.z, 1.0)
 	_put4(F_VEL, vel_h.x, vel_h.y, vel_h.z, STEP)
+	# the coat's clearance off the legs by his pace (cloth_push.gdshaderinc robe_wrap_k): tight at a walk, full from a run
+	var sp := Vector2(vel_h.x, vel_h.z).length()
+	_wrap_k = lerpf(_wrap_k, smoothstep(2.2, 3.8, sp), 1.0 - exp(-maxf(dt, 0.0) * (8.0 if sp > 2.2 else 2.0)))
+	if absf(_wrap_k - _wrap_sent) > 0.02 or (_wrap_k < 0.001 and _wrap_sent != 0.0) or (_wrap_k > 0.999 and _wrap_sent != 1.0):
+		_wrap_sent = 0.0 if _wrap_k < 0.001 else (1.0 if _wrap_k > 0.999 else _wrap_k)
+		for m in _mats:
+			(m as ShaderMaterial).set_shader_parameter(&"robe_wrap_k", _wrap_sent)
 	_put4(F_WIND, wind.x, wind.y, wind.z, turb)
 	var calm := 1.0 / (1.0 + wind.length() * WIND_GAIN / 8.0)      # the drive eases off in a wind (it held a gale's push)
 	_put4(F_MISC, exp(-lerpf(DAMP, DAMP_WET, soak) * STEP), 1.0 / (1.0 + 0.9 * soak), calm, _t)

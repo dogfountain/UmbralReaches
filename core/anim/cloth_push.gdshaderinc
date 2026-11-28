@@ -12,6 +12,12 @@ uniform int cap_n = 0;
 // the simulated skirt keeps this much more off a limb (m): the capsules are fitted to the trousers' inner surface and the knee's
 // wrap stood out of them through the coat (round 11; ClothBody.ROBE_WRAP on the CPU)
 const float ROBE_WRAP = 0.025;
+// (28 Nov; Luke: "small transparent triangles that sometimes pop up on the dress"): the clearance above folded a few triangles of
+// the coat's thin shell inside out over the thighs in a WALK (the dark pits; none with no push, nearly none at -0.02). A sprint's
+// thigh needs all of it (at -0.02 it came through the skirt's front). So the coat's clearance follows his pace: RobeSim sets
+// `robe_wrap_k` (0 standing and walking, 1 from a run), and every other garment keeps the default.
+const float ROBE_WRAP_WALK = -0.02;
+uniform float robe_wrap_k = 1.0;
 instance uniform float push_pad = -1.0;     // the garment's thickness over the body (m); below 0: not pushed (the body's own garments)
 
 // `pw` scales the push (1: all of it; the coat's rows next to the belt take less: robe_sim.gdshaderinc robe_push_weight).
@@ -35,7 +41,7 @@ void cloth_push(inout vec3 v, inout vec3 n, inout vec3 tg, inout vec3 bn, float 
 			vec3 a = cap_a[i].xyz;
 			vec3 ab = cap_b[i].xyz - a;
 			float leg = cap_b[i].w < 0.0 ? deep_out : 0.0;     // (the coat's deep push and wrap are for the legs only)
-			float r = cap_a[i].w + push_pad + leg * (ROBE_WRAP + clamp(layer, -0.015, 0.05));
+			float r = cap_a[i].w + push_pad + leg * (mix(ROBE_WRAP_WALK, ROBE_WRAP, robe_wrap_k) + clamp(layer, -0.015, 0.05));
 			float k = abs(cap_b[i].w);
 			float t = clamp(dot(p - a, ab) / max(dot(ab, ab), 1e-8), 0.0, 1.0);
 			vec3 c = a + ab * t;
