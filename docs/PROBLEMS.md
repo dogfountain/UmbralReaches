@@ -309,8 +309,10 @@ blizzard 0.5, a dust storm amber, blended by the kinds' weights) and the publish
 fixed time step were still being taken when this was written; the particles in the first set (several seconds of game time a
 frame on the software renderer) say nothing about density.
 Still open beside it: `WxState.lit_by_director` is never set, so the weather's stand-in key light still shines on top of the
-moon that `night_air` already tints; and the sky's `volumetric_fog_sky_affect` is still the 26 Nov 1.0 (a workaround for the grey
-veil: 0.15 before it).
+moon that `night_air` already tints; and two kinds dim the moon twice (`play.dim` through `Reg.weather_dim` and `light.key_mul` through
+`Reg.light_key`: the eclipse storm 0.55 x 0.34, the blood moon 0.9 x 1.6).
+The sky's `volumetric_fog_sky_affect` is back at 0.15 (it was raised to 1.0 on 26 Nov so the sky took the grey veil too; with the
+veil dark again that only halved the stars on the presets with the fog: `Atmosphere.VOL_SKY_AFFECT`, one number, stills of both).
 
 **Physics on its own thread can stop the game for good: an engine race in Godot 4.7.2, fixed upstream after it (28 Nov, seen 3
 times in 4 boots in a cloud session, the cause read in the engine's source).** The game went to sleep during the build or just
@@ -336,13 +338,16 @@ to this session than to the Mac. Nothing in the project's own code can close the
 3. leave it on and let `worker_pool/max_threads` follow the machine (`-1`) so small CPUs are less oversubscribed: narrower, not closed.
 The tests' abort at quit on the 2-core runners (T6) has not been tried against this yet.
 
-**Two rains (27 Nov, found; changed, not seen in the game).** The slow front's rain (drizzle, storm, sleet) had a renderer of its
+**Two rains (27 Nov, found and changed; seen side by side on the studio scene, not in the Realm).** The slow front's rain (drizzle, storm, sleet) had a renderer of its
 own in `weather.gd` (`DrizzleStreaks`: 1,600 unlit quads in a box 7 m ahead of the camera, none inside 2 m, no depth layers, no far
 curtains, sleet drawn as rain), and the 23 intense kinds have `weather_fx.gd` (lit streaks round the eye, the full-screen air pass with
 its depth layers and curtains). A drizzle and a thunderstorm were two looks, cross-faded. The front's rain is now a candidate in
 `weather_fx._targets()` like any kind's (`FRONT_NEAR` / `FRONT_AIR` / `FRONT_SHEETS`: 0.4 / 0.36 / 0.3 of a storm's, more with thunder);
-`DrizzleStreaks` stays only for `--scape-off`. The densities are set by reading, not by eye. It also means a plain drizzle now pays
-the air pass (one full-screen pass), which until now only the intense kinds did.
+`DrizzleStreaks` stays only for `--scape-off`. On `zz/atmos_studio --front=old` against `--front=rain` (lavapipe, a 1/20 s step): the
+old drizzle is a few short upright dashes near the lens; the new one is slanted rain in depth across the frame, the near streaks long
+and the far ones fine. It reads as steady rain more than as a drizzle: `FRONT_NEAR` and `FRONT_AIR` are the two numbers to lower if
+Luke wants it thinner. It also means a plain drizzle now pays the air pass (one full-screen pass), which until now only the intense
+kinds did.
 
 **The robe, measured (28 Nov; nothing changed).** `zz/wanderer_clips_review` on the real cloth (the GPU step runs on lavapipe),
 60 Hz, side lens, nine moves. As drawn, in the strips: the skirt hangs, trails in a run, swings in a turn and covers the legs; it
