@@ -19,6 +19,50 @@ float vnoise(vec2 p) {
 	return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
 }
 
+vec2 hash2(vec2 p) {
+	vec3 p3 = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
+	p3 += dot(p3, p3.yzx + 33.33);
+	return fract((p3.xx + p3.yz) * p3.zy);
+}
+
+// ice plates (cells): xy = from the plate's heart to here (cell units), z = distance to its seam (0 on the seam), w = the plate's own
+// random. `per` > 0 wraps the cells in x (the angle round the screen: no seam where it meets itself).
+vec4 plates(vec2 p, float per) {
+	vec2 i = floor(p), f = fract(p);
+	float d1 = 8.0, d2 = 8.0, id = 0.0;
+	vec2 to = vec2(0.0);
+	for (int y = -1; y <= 1; y++) {
+		for (int x = -1; x <= 1; x++) {
+			vec2 g = vec2(float(x), float(y));
+			vec2 cell = i + g;
+			if (per > 0.5) {
+				cell.x = mod(cell.x, per);
+			}
+			vec2 o = hash2(cell);
+			vec2 r = g + o - f;
+			float d = dot(r, r);
+			if (d < d1) {
+				d2 = d1;
+				d1 = d;
+				to = -r;
+				id = fract(o.x * 7.31 + o.y * 3.17);
+			} else if (d < d2) {
+				d2 = d;
+			}
+		}
+	}
+	return vec4(to, sqrt(d2) - sqrt(d1), id);
+}
+
+// one feather of ice in its plate: a spine along its growth (y, toward the middle of the screen) and barbs swept back from it
+float feather(vec4 pl, float barbs) {
+	float lx = abs(pl.x);
+	float spine = 1.0 - smoothstep(0.0, 0.03, lx);
+	float v = abs(fract((pl.y + lx * 1.4) * barbs + pl.w * 5.0) - 0.5) * 2.0;
+	float barb = smoothstep(0.62, 0.96, v) * (1.0 - smoothstep(0.06, 0.55, lx));
+	return max(spine * 0.9, barb);
+}
+
 void fragment() {
 	vec2 uv = UV;
 	vec2 c = uv - 0.5;
@@ -30,14 +74,36 @@ void fragment() {
 	col.rgb += tint.rgb * tint.a * (0.35 + v);
 	col.a += tint.a * 0.5 + v * 0.55;
 
-	// frost creeping in from the edges, its crystals jagged
+	// FROST creeping in from the edges (28 Nov: it was thresholded value noise, which read as cotton wool on the glass, not ice). Ice on
+	// glass grows as FEATHERS: each a plate that freezes whole when the front reaches it (a stepped, faceted front, never a soft
+	// gradient), with a spine along its growth toward the middle of the screen and barbs swept back from it; a finer set fills between.
+	// The plates are laid in the screen's own angle and radius, so every feather points inward. The front's reach is ragged (stretches
+	// of an edge stay clear, the corners freeze first) and grows with `frost`. Past the front nothing is drawn: the middle pays one test.
 	if (frost > 0.002) {
-		float n = vnoise(uv * 14.0) * 0.5 + vnoise(uv * 33.0 + 7.0) * 0.3 + vnoise(uv * 71.0) * 0.2;
-		float edge = smoothstep(0.62 - frost * 0.32, 0.95, rad * 1.5 + (n - 0.5) * 0.35);
-		float fern = abs(fract(vnoise(uv * 120.0) * 3.0 + n * 4.0) - 0.5) * 2.0;
-		float crystal = smoothstep(0.55, 0.75, n) * edge + smoothstep(0.15, 0.0, fern) * edge * 0.6;
-		col.rgb += vec3(0.75, 0.88, 1.0) * (edge * 0.3 + crystal * 0.7);
-		col.a += clamp(edge * 0.2 + crystal * 0.55, 0.0, 0.85) * frost;          // sharp feathers of ice, only a breath of haze
+		vec2 p = vec2(uv.x * aspect, uv.y);
+		vec2 e2 = min(uv, 1.0 - uv) * vec2(aspect, 1.0);
+		float inward = -log(exp(-e2.x * 9.0) + exp(-e2.y * 9.0)) / 9.0;      // from the nearest edge, deeper in the corners (screen heights)
+		float n = vnoise(p * 2.6 + 3.0) * 0.65 + vnoise(p * 9.0 + 7.0) * 0.35;
+		float reach = frost * (0.012 + 0.42 * n * n * n);
+		float g = 1.0 - inward / max(reach, 0.0001);                          // 1 at the screen's edge, 0 at the front
+		if (g > 0.0) {
+			vec2 cc = (uv - 0.5) * vec2(aspect, 1.0);
+			float wob = vnoise(p * 3.3) - 0.5;
+			vec2 q = vec2(atan(cc.y, cc.x) / 6.2831853 + 0.5, length(cc));
+			vec4 a = plates(vec2(q.x * 88.0 + wob * 1.6, q.y * 6.5 + wob * 0.8), 88.0);
+			vec4 b = plates(vec2(q.x * 212.0 - wob * 3.0, q.y * 15.0 + 2.7), 212.0);
+			float born = smoothstep(0.0, 0.2, g - a.w * 0.55);                // a feather freezes whole, each at its own moment
+			float born_b = smoothstep(0.0, 0.2, g - 0.25 - b.w * 0.5);
+			float fa = feather(a, 7.0);
+			float fb = feather(b, 5.0);
+			float seam = 1.0 - smoothstep(0.0, 0.04, a.z);
+			float glint = step(0.9, b.w) * (1.0 - smoothstep(0.0, 0.16, length(b.xy)));   // a crystal face catching the light
+			float lit = 0.3 + 0.7 * fract(a.w * 13.7);                        // each feather catches the light differently
+			float ice = born * (0.04 + 0.08 * a.w + fa * 0.6 * lit + seam * 0.12) + born_b * (fb * 0.28 * (0.4 + 0.6 * b.w) + glint * 0.55);
+			ice *= 0.35 + 0.65 * smoothstep(0.0, 0.7, g);                     // thin at the front, thick at the rim
+			col.rgb += vec3(0.72, 0.87, 1.0) * clamp(0.3 + ice * 1.2, 0.0, 1.2);
+			col.a += clamp(ice, 0.0, 0.8) * (0.55 + 0.45 * frost);
+		}
 	}
 
 	COLOR = vec4(clamp(col.rgb, 0.0, 1.5), clamp(col.a, 0.0, 0.9));
