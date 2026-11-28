@@ -104,7 +104,7 @@ func _run() -> void:
 			var y := _ground(x, z)
 			if absf(TerrainStamp.delta_at(x, z)) > 0.001:
 				stamped += 1           # a later site stamp (the tavern's cut reaches x ~5.4) owns this point
-				y = Land.height_at(x, z)
+				y = preload("res://core/world/land_as_built.gd").design_height_at(x, z)
 			if is_nan(y) or absf(y) > 0.05:
 				if worst == 0.0:
 					print("LAND spawn (%.1f,%.1f) y %s hits %s" % [x, z, y, _hits(x, z)])

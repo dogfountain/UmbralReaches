@@ -333,7 +333,9 @@ func _bounds_check(w: Node3D, when: String) -> void:
 			continue
 		for p: Vector3 in g.positions():
 			var inside := RealmLayout.BOUNDS.has_point(Vector2(p.x, p.z)) if g.kind != "elk" else RealmLayout.OUTER.has_point(Vector2(p.x, p.z))
-			if not inside or RL.in_water(p.x, p.z):
+			# (in water by more than a bank seat's own 5 cm: RealmLand.in_water answers from the ground as built since 28 Nov
+			# (core/world/land_as_built.gd), and a frog's seat may stand that far under the water's level: life_director.gd)
+			if not inside or (RL.in_water(p.x, p.z) and p.y < RL.water_y_at(p.x, p.z) - 0.06):
 				bad += 1
 				if bad < 6:
 					print("LIFE stray %s at %s (in water %s)" % [g.kind, p, RL.in_water(p.x, p.z)])

@@ -390,6 +390,27 @@ That, and V4, are one number (`MOON_FAR`); `--moon-far=120` shows it and what it
 quick tests pass there; `enemy_audio`, `foley`, `horse_slide`, `guide` and `night_life` fail only on sounds, models and textures that
 were never imported there. So a script fix with a quick test is checked before it is pushed; a world test still needs GitHub or the Mac.
 
+**The world answering the wanderer (28 Nov, second round).** Luke: "make sure the world can interact with the visual correctly".
+
+| What | Was | Now |
+|---|---|---|
+| **The ground the game asks for is not the ground that is drawn** | `TerrainStamp` moves the terrain under sites, mounds and settled floors after `RealmLand`'s height grid is made, and `RealmLand.height_at` went on answering the ground as designed. Measured on the full build (`zz/stamp_probe`): 9,168 of the grid's 242,963 vertices moved by more than 0.4 m, 5,776 by more than 0.9 m, 2,270 by more than 2.5 m, up to 18 m, in 322 places (every site). 60 calls in the wildlife, 28 in the weather, the footprints, the trample test, the moths, the fog banks and the contact shadows ask `height_at` while the game runs. By the code: a footprint is laid at `height_at + 4 cm` (under raised ground, in the air over lowered ground), and the trample and print tests need the walker within 0.9 m / 0.4 m of it, so neither ran where the ground rose more than that. Found from the map audit: `downs_track` by the Grandmother Oak reported terrain 1.7 to 4 m over "the way's ground". | `TerrainStamp.release()` hands the build's change to `core/world/land_as_built.gd`, which replaces the grid: once the Realm is built `height_at` is the terrain (within 0.15 m of the collider on 3,985 of 4,000 moved spots, worst 0.47 m). Nothing changes while the Realm builds. `RealmLand.in_water` compares the same height with the water's level, so it follows too: ground a site cut below the water is wet, ground raised out of it is dry (two of 126 frogs' bank seats stand 3 cm under the water by the built ground; `zz/life_test` now allows a seat its own 5 cm). `world_react`, `life`, `world_weather` and `grounded` pass with it. **Not seen in the game**: walk onto a site's raised or cut ground (the oak's mound at (-107, 265) is the plainest) and look for prints and parted grass. |
+| Things seated while the Realm builds | The wildlife's signs and anything else that asks `height_at` between the stamp and the end of the build are still seated on the designed ground at sites. | Open. Baking after `TerrainStamp.apply` as well would fix it and move every such placement at a site: a build change to make on the Mac with the map audit beside it. |
+| Frost on the lens (blizzard, freezing sleet) | Thresholded value noise: white cotton-wool blobs round the screen (`zz/lens_probe` still). | Feathers of ice: plates that freeze whole as the front reaches them, a spine toward the middle of the screen, barbs swept back, a ragged reach that takes the corners first. Seen on lavapipe at 1280 x 720. |
+| The trample field and the wading rings | Only headless tests, which never draw. | `zz/trample_probe` and `zz/ripple_probe` on a real driver: the signed lean either side of a path, the flattening, the trail, the copy the grass reads (within 0.004 of the sim), a ring on the Realm's water after a second pool was made and released. Both pass; nothing was wrong. |
+| All 24 weather kinds after the fog's medium changed | Three seen. | Each drawn at full weight in `zz/atmos_studio` (the game's own renderer on plain shapes): every one is distinct and none is blown out or black. Density at play speed in the Realm is still not judged. |
+
+The map audit probe (`zz/map_audit_probe`, the r39 baseline: 176 blocked way samples, 10 wet, 28 lights in the air) run again on this
+branch: 128 blocked, 4 wet, 28 lights, 0 holes. The blocked samples are gates, a statue's head and town bodies over the way (the
+probe counts anything solid above it) and the oak's mound above; none is new ground in the way.
+
+Seen in the first stills of a wood (Thornwood, High, lavapipe at 1600 x 900) and left alone: the moon's soft shadow is filtered at
+"very low" (`MOON_FILTER`, Luke's 1 to 2.6 ms saving), so its wide penumbra is dithered, and the grade's sharpen (1.85 with
+anti-aliasing off) makes the dither plain on near ferns; this is the likeliest thing a player would call holes in foliage up close.
+Cards inside 1.1 m of the camera (2.75 m overhead) also dither out by design. The rust bracken (palette 1.5, 0.84, 0.46) reads as
+embers under a moonlit clearing: its peak is 244 of 255 in red, the same luminance as the green fern beside it (the palette is
+luminance-matched), so it is a colour choice, not a lighting fault.
+
 ## 13. The order to do it in
 
 1. Look at the branch on the Mac: the two Ossuary stills, a hitch log, a wood with the long shadow reach. Merge what holds.

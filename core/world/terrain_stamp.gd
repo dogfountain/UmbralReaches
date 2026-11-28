@@ -42,6 +42,11 @@ static func ground_at(x: float, z: float) -> float:
 ## The Realm is built: drop the build's copies. ground_at() stops answering (the Ossuary cuts its crypt's door
 ## out of the terrain after this, which the grid would not see); delta_at() and settle_delta_at() go on.
 static func release() -> void:
+	# the land's own height answers follow the ground as built from here on (land_as_built.gd: the reactive world, the weather and
+	# the wildlife ask RealmLand.height_at while the game runs, and it knew nothing of what was moved here)
+	if _dh_grid != null and _dh_grid.exact and not _dh.is_empty() and is_instance_valid(instance_from_id(_dh_owner)):
+		var built: GDScript = load("res://core/world/land_as_built.gd")
+		print("TERRAIN_STAMP the land's heights took %d moved vertices" % int(built.take(_dh, _dh_grid.x0, _dh_grid.z0, _dh_grid.step, _dh_grid.nx, _dh_grid.nz, _dh_owner)))
 	_arrays = []
 	_arrays_id = 0
 	if _dh_grid != null:
