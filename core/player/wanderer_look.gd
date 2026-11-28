@@ -100,6 +100,9 @@ func setup(model: Node) -> bool:
 		_e_gear = gear.emission_energy_multiplier
 		_alb_gear = gear.albedo_color
 		_rough_gear = gear.roughness
+		# leather and wood do not mirror the sky (28 Nov: the baldric across his chest read as a grey band at the glb's 0.5); metal
+		# takes its shine from its albedo, not from this, so the buckles and iron keep theirs
+		gear.metallic_specular = minf(gear.metallic_specular, 0.18)
 	if glass != null:
 		_e_glass = glass.emission_energy_multiplier
 	if orb != null:
