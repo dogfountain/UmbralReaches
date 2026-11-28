@@ -435,13 +435,25 @@ Strips from `zz/wanderer_clips_review` on lavapipe (the real runtime, the GPU cl
   from 4.4 to 5.5 s when the blizzard follows `walk_start` alone, so it is not the snow settling; the body's pose numbers show an
   ordinary walk through it (`--pose`, headless). **Cause not found.** Not a reset (the reset needs a 1.5 m jump or a 0.25 s frame).
 - **Small dark triangles on the dress (Luke: "small transparent triangles that sometimes pop up on the dress, and when the lamp
-  goes inside the dress it seems to light those up").** Seen in the side strips: small dark patches on the FRONT of the skirt at
-  thigh height in several frames of a walk, where the two fronts overlap (the outer lies about 5 cm over the inner). Open. Tried
-  and taken out again: shading a back-facing triangle as the outside when the cloth's smooth normal faces the eye (the patches
-  were still there, so they are not single triangles turned over). By the code, the lantern is not a collider for the cloth (the
-  legs are; the staff is left out by Luke's own rule), so it can swing inside the skirt and light whatever shows through a gap.
-  Next: a close strip of the front (the review's `--cam-dist` only applies to `side`, `front` and `back`), then the overlap's
-  depth and the push off the thigh (`cloth_push.gdshaderinc`, `robe_sim.gdshaderinc` line 114).
+  goes inside the dress it seems to light those up").** NOT FIXED. Seen in a close front strip of a calm walk
+  (`--cam=front --cam-dist=1.25 --look-y=0.55 --strip-w=500 --strip=walk,6,1.0,5`): dark pits in the coat's front panels at thigh
+  height, up to about 7 cm across, the same in every run. Narrowed by experiment (each a 5 minute run):
+  they are in `G_Coat` itself (still there with the thighs, shins, tunic, gear, satchel, sleeves, bells, mantle and gloves
+  hidden: `--hide=`); they come from the push out of the body (none with `--no-push`); they are geometry, not shading (still
+  there with the push's normal bend off). Four changes to `cloth_push.gdshaderinc` did not remove them and were taken out again:
+  shading a turned-over triangle as the outside; mirroring a normal that points into the limb; one push for every layer at a
+  place; letting a limb outside the coat pass. Edits to that file do take effect (an offset moved the coat). Next: colour each
+  vertex by how far the push moved it, to see which vertices make a pit. By the code, the lantern is not a collider for the cloth,
+  so it can swing inside the skirt.
+- **Should the skirt have its vertical opening?** The open front with two overlapping fronts is where most of the robe's special
+  cases live (which front a vertex belongs to, the overlap's gap, the clasp and the sewing from belt to knee, each layer's depth,
+  past rounds' z-fighting strips, cut faces and fronts parting round a leg), and the simulation already sews it shut (`SEWN`), so
+  the cost is carried for an opening that hardly opens. Closing it in Blender (one tube, the trim kept as a band) would remove
+  that class. It would not by itself remove the pits above: they are not at the opening's edge. Luke's call (a model change).
+- **The animation, measured** (`zz/wanderer_clips_review`, headless, 60 Hz, 62 segments): planted feet slip at most 0.032 m/s
+  (`stop_2`); the walk's worst angular acceleration is 313 rad/s2. Three segments stand far out and have not been looked at in
+  frames: `roll` (head 3,518 m/s2, right hand 4,119, the orb 13,036: at 60 Hz that is a jump of the order of a metre in one
+  frame), `death` (left foot 22,148 rad/s2), `cast_nova` (orb 4,097 m/s2).
 - The review's stretch measure reports single edges at +1,100 to +1,700 % for a frame (`walk_start` t = 0.50, `stand_fog` t = 0):
   not looked into (one degenerate edge or a real spike).
 
