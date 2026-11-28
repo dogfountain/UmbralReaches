@@ -132,13 +132,25 @@ void fragment() {
 	// a card seen edge-on thins away (no streaks)
 	vec3 fn = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
 	float edge = smoothstep(0.05, 0.3, abs(dot(fn, VIEW)));
-	float a0 = clamp(t.a * (1.0 + lod * mip_boost), 0.0, 1.0) * (impostor ? 1.0 : edge);
+	// the hanging moss (atlas cell 9, flora_cards.py "hangmoss": the dead willows' strands). Its strands are a few texels wide, so
+	// each mip spreads them into a thin grey veil over the whole strand envelope, and mip_boost then filled that veil solid: from
+	// ~25 m every curtain was a pale flat panel with a straight bottom edge (Luke, 28 Nov). It keeps a fifth of the boost, and its
+	// free end (the cell's top) is cut ragged per strand column so a curtain ends in tails, not a hem.
+	vec2 cl = UV * 4.0;
+	bool moss = !impostor && floor(cl) == vec2(1.0, 2.0);
+	float a0 = clamp(t.a * (1.0 + lod * mip_boost * (moss ? 0.2 : 1.0)), 0.0, 1.0) * (impostor ? 1.0 : edge);
+	if (moss) {
+		vec2 cf = fract(cl);
+		float col = floor(cf.x * 40.0);
+		float n = fract(sin(col * 12.9898 + floor(COLOR.r * 97.0)) * 43758.5453);
+		a0 *= smoothstep(0.0, 0.12, cf.y - 0.06 - n * n * 0.38);
+	}
 	bool clear = !cover_any();
 	if (clear && a0 < alpha_cut) {
 		discard;                            // (the scissor's own test, taken first: the empty texels of a card skip every fetch and the cover below)
 	}
 	vec3 tr = texture(trans_tex, UV).rgb;
-	vec3 c = t.rgb * tint * COLOR.rgb * vmul;
+	vec3 c = t.rgb * tint * COLOR.rgb * vmul * (moss ? 0.62 : 1.0);   // (the moss was the palest thing in the fen at night)
 	vec3 glow = t.rgb / max(max(t.r, max(t.g, t.b)), 0.02);
 	vec3 emis = glow * tr.b * glow_k * vpulse;
 	float rough = roughness;
