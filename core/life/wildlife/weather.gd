@@ -984,7 +984,9 @@ func _follow(cam: Camera3D, dt: float) -> void:
 	_veil_step(cp, dt)
 	_rain.global_position = cp + fwd * 7.0 + Vector3(0, 10, 0)
 	var rr := float(state.rain) * outdoor
-	var dz := rr * (1.0 - clampf(WxState.active * 1.6, 0.0, 1.0))      # the intense weather draws its own rain (weather_fx.gd): no double rain
+	# 27 Nov: the front's rain is drawn by the weather's renderer (weather_fx.gd _targets: the same streaks, depth layers and far
+	# curtains as a storm's, lighter). These streaks are what is left for --scape-off, which builds no renderer.
+	var dz := rr if wx_fx == null else 0.0
 	if _rain.amount_ratio != dz:
 		_rain.amount_ratio = dz
 	if _rain.emitting != (dz > 0.01):

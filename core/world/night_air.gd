@@ -61,6 +61,8 @@ var _applied := {}                      ## env property -> the offset this node 
 var _base_albedo := Color.BLACK
 var _base_aniso := 0.0
 var _base_emit := Color.BLACK
+var _alb_held := false                  ## the weather's albedo / emission is on the Environment now (_apply_light)
+var _emit_held := false
 var _player: Node3D
 var _light_rev := -1
 var _light_hot := 3.0
@@ -282,16 +284,27 @@ func _clouds(at: Vector3, dt: float) -> void:
 
 ## The weather's published light, if it publishes one (a static `light` Dictionary on WxState): every field eased toward its
 ## value (WxState eases already; this second ease only guards against a step), each one's clear-night identity when absent.
+##
+## 27 Nov: THE PUBLISHED LIGHT IS READ AS ITS CONTRACT SAYS (wx_state.gd LIGHT_CLEAR: key_color and fog_albedo are MULTIPLIERS on
+## the night's own, white = unchanged; fog_emission is light ADDED; fog_aniso is ADDED to the night's; cloud_speed is m/s). It was
+## read as this file's own table reads (weather_light.gd: the moon's colour itself, the fog's albedo itself, the anisotropy itself, a
+## factor on the drift), and WxState.light is there from the first frame, so that table never ran. On every CLEAR night the
+## identity therefore set the fog's albedo to white (the night's is 0.07, 0.075, 0.12: a dozen times the moonlight scattered into
+## the air), its emission to none, its anisotropy to 0 and the moon's colour to white: a pale grey veil over the land, the far
+## mountains and, since the 26 Nov sky_affect, the sky (Luke, 25 to 27 Nov: "the trees are grey", "everything in the distance
+## grey", "should the mountains be so grey in the distance?"; a still of the Realm with these values read off the Environment:
+## docs/PROBLEMS.md).
 func _read_light(dt: float) -> void:
 	var L: Variant = _wx.get(&"light")      # (a static var read through the script object: absent until the weather publishes it)
-	var d: Dictionary = L if L is Dictionary else _NONE
-	if not (L is Dictionary):
+	var pub := L is Dictionary
+	var d: Dictionary = L if pub else _NONE
+	if not pub:
 		# until the weather publishes its light: the same fields from the kinds at the camera (weather_light.gd)
 		WeatherLight.derive(WxState.w, _derived, Atmosphere.MOON_COLOR, _base_aniso, CLOUD_CLEAR)
 		d = _derived
 	var k := 1.0 - exp(-4.0 * dt)
 	key_mul = lerpf(key_mul, float(d.get("key_mul", 1.0)), k)
-	key_tint = key_tint.lerp(_col(d.get("key_color", null), Color.WHITE, true), k)
+	key_tint = key_tint.lerp(_col(d.get("key_color", null), Color.WHITE, not pub), k)
 	ambient_mul = lerpf(ambient_mul, float(d.get("ambient_mul", 1.0)), k)
 	ambient_tint = ambient_tint.lerp(_col(d.get("ambient_tint", null), Color.WHITE, false), k)
 	sky_emission = lerpf(sky_emission, float(d.get("sky_emission", 0.0)), k)
@@ -301,19 +314,31 @@ func _read_light(dt: float) -> void:
 		sky_dir = sky_dir.lerp((sd as Vector3).normalized(), k).normalized()
 	fog_add = lerpf(fog_add, float(d.get("fog_density_add", 0.0)), k)
 	var fa: Variant = d.get("fog_albedo", null)
-	fog_albedo_k = lerpf(fog_albedo_k, float(d.get("fog_albedo_w", 1.0)) if fa is Color else 0.0, k)
-	if fa is Color:
-		fog_albedo = fa
 	var fe: Variant = d.get("fog_emission", null)
-	fog_emit_k = lerpf(fog_emit_k, float(d.get("fog_emission_w", 1.0)) if fe is Color else 0.0, k)
-	if fe is Color:
-		fog_emit = fe
 	var an: Variant = d.get("fog_aniso", null)
-	fog_aniso = lerpf(fog_aniso if fog_aniso >= 0.0 else _base_aniso, float(an) if an != null else _base_aniso, k)
+	if pub:
+		# the contract: the albedo a multiplier on the night's own, the emission added to it (the kinds give it as the light it
+		# adds: the Environment's emission is colour x its energy, so the colour takes it over that energy), the anisotropy added
+		if fa is Color:
+			fog_albedo = Color(_base_albedo.r * (fa as Color).r, _base_albedo.g * (fa as Color).g, _base_albedo.b * (fa as Color).b)
+		if fe is Color:
+			var ee := maxf(_env.volumetric_fog_emission_energy, 0.001) if _env != null else 1.0
+			fog_emit = Color(_base_emit.r + (fe as Color).r / ee, _base_emit.g + (fe as Color).g / ee, _base_emit.b + (fe as Color).b / ee)
+		fog_albedo_k = lerpf(fog_albedo_k, 1.0 if fa is Color else 0.0, k)
+		fog_emit_k = lerpf(fog_emit_k, 1.0 if fe is Color else 0.0, k)
+		fog_aniso = lerpf(fog_aniso if fog_aniso >= 0.0 else _base_aniso, clampf(_base_aniso + (float(an) if an != null else 0.0), -0.9, 0.9), k)
+	else:
+		fog_albedo_k = lerpf(fog_albedo_k, float(d.get("fog_albedo_w", 1.0)) if fa is Color else 0.0, k)
+		if fa is Color:
+			fog_albedo = fa
+		fog_emit_k = lerpf(fog_emit_k, float(d.get("fog_emission_w", 1.0)) if fe is Color else 0.0, k)
+		if fe is Color:
+			fog_emit = fe
+		fog_aniso = lerpf(fog_aniso if fog_aniso >= 0.0 else _base_aniso, float(an) if an != null else _base_aniso, k)
 	shaft_mul = lerpf(shaft_mul, float(d.get("shaft_mul", 1.0)), k)
 	exposure_bias = lerpf(exposure_bias, float(d.get("exposure_bias", 0.0)), k)
 	cloud_cover = lerpf(cloud_cover, float(d.get("cloud_cover", CLOUD_CLEAR)), k)
-	cloud_speed = lerpf(cloud_speed, float(d.get("cloud_speed", 1.0)) * CLOUD_SPEED, k)
+	cloud_speed = lerpf(cloud_speed, float(d.get("cloud_speed", 1.5)) if pub else float(d.get("cloud_speed", 1.0)) * CLOUD_SPEED, k)   # (published: m/s)
 	var cd: Variant = d.get("cloud_dir", null)
 	var want_dir: Vector2 = cd if cd is Vector2 and (cd as Vector2).length() > 0.01 else WxState.dir
 	cloud_dir = cloud_dir.lerp(want_dir.normalized(), k)
@@ -347,10 +372,21 @@ func _apply_light() -> void:
 	_offset("ambient_light_energy", Atmosphere.AMBIENT_ENERGY * (ambient_mul - 1.0))
 	# the medium
 	_offset("volumetric_fog_density", fog_add)
-	if fog_albedo_k > 0.001 or not _env.volumetric_fog_albedo.is_equal_approx(_base_albedo):
-		_env.volumetric_fog_albedo = _base_albedo.lerp(fog_albedo, fog_albedo_k)
-	if fog_emit_k > 0.001 or not _env.volumetric_fog_emission.is_equal_approx(_base_emit):
-		_env.volumetric_fog_emission = _base_emit.lerp(fog_emit, fog_emit_k)
+	# (written only while the weather has a say in them, and once more to hand them back: on a clear night these are the
+	# night's own and another system's to move. It restored the base every frame the Environment differed from it, which
+	# undid the boss arenas' own colour in the air, arena_light.gd, the frame after it was set)
+	var alb := _base_albedo.lerp(fog_albedo, fog_albedo_k)
+	var alb_on := not alb.is_equal_approx(_base_albedo)
+	if alb_on or _alb_held:
+		_alb_held = alb_on
+		if not _env.volumetric_fog_albedo.is_equal_approx(alb):
+			_env.volumetric_fog_albedo = alb
+	var emi := _base_emit.lerp(fog_emit, fog_emit_k)
+	var emi_on := not emi.is_equal_approx(_base_emit)
+	if emi_on or _emit_held:
+		_emit_held = emi_on
+		if not _env.volumetric_fog_emission.is_equal_approx(emi):
+			_env.volumetric_fog_emission = emi
 	if absf(_env.volumetric_fog_anisotropy - fog_aniso) > 0.002:
 		_env.volumetric_fog_anisotropy = fog_aniso
 	# the sky's own light (a fire sky's underlight from the horizon, an aurora overhead): one shadowless directional

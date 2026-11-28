@@ -12,6 +12,9 @@ extends Node
 const Footing := preload("res://core/world/footing.gd")
 const QuestProps := preload("res://core/story/quest_props.gd")
 const SETTLE := 60
+var settle := SETTLE              ## --settle=frames held on a view before its still (a software renderer draws a frame in seconds)
+var boot_wait := 600              ## --wait=frames after the Realm is built before the first view
+var env_dump := false             ## --env: with each still, the Environment's fog, ambient and exposure, the moon's light and the sky's globals
 var p: Player
 var main: Node
 var views: Array = []
@@ -43,6 +46,12 @@ func _ready() -> void:
 			out = a.trim_prefix("--out=")
 		elif a.begins_with("--tag="):
 			tag = a.trim_prefix("--tag=")
+		elif a.begins_with("--settle="):
+			settle = int(a.trim_prefix("--settle="))
+		elif a.begins_with("--wait="):
+			boot_wait = int(a.trim_prefix("--wait="))
+		elif a == "--env":
+			env_dump = true
 		elif a.begins_with("--var="):
 			vars.append(a.trim_prefix("--var=").split(":"))
 		elif a.begins_with("--hit="):
@@ -92,7 +101,7 @@ func _frame_step(_d: float) -> void:
 	if p == null:
 		p = get_tree().get_first_node_in_group(Groups.PLAYER) as Player
 		return
-	if not main.has_meta("realm_done") or t < 600:
+	if not main.has_meta("realm_done") or t < boot_wait:
 		return
 	(p.get_node("Visual") as Node3D).visible = false
 	for n in get_tree().get_nodes_in_group(Groups.ENEMY):
@@ -138,13 +147,15 @@ func _frame_step(_d: float) -> void:
 		var path := out.path_join("%s_%s.png" % [views[i][0], tag])
 		get_viewport().get_texture().get_image().save_png(path)
 		print("FREESHOT ", path)
+		if env_dump:
+			_env_dump(String(views[i][0]))
 	i += 1
 	if i >= views.size():
 		print("FREESHOTS done")
 		get_tree().quit()
 		return
 	_hold()
-	wait = SETTLE
+	wait = settle
 
 
 ## --set=view:target.prop=value, target env (the WorldEnvironment's), moon, fill (NightFill), grade (the grade material), sky (its
@@ -251,3 +262,22 @@ func _hold() -> void:
 	p.global_position = Vector3(a.x, eye.y + 0.5, a.z)
 	p.velocity = Vector3.ZERO
 	p.reset_physics_interpolation()
+
+
+## --env: what the frame's air was when the still was taken (the night's systems move these all night).
+func _env_dump(view: String) -> void:
+	var e := (main.get_node("WorldEnvironment") as WorldEnvironment).environment
+	var moon := main.get_node_or_null("Moon") as DirectionalLight3D
+	print("ENVDUMP %s fog: colour %s x %.2f, density %.3f, begin %.1f end %.0f curve %.2f, aerial %.2f, sky_affect %.2f, sun_scatter %.2f, height %.1f x %.4f" % [view,
+		e.fog_light_color, e.fog_light_energy, e.fog_density, e.fog_depth_begin, e.fog_depth_end, e.fog_depth_curve, e.fog_aerial_perspective, e.fog_sky_affect, e.fog_sun_scatter,
+		e.fog_height, e.fog_height_density])
+	print("ENVDUMP %s volumetric: on %s density %.4f albedo %s emission %s x %.2f, length %.0f, aniso %.2f, sky_affect %.2f, inject %.2f" % [view, e.volumetric_fog_enabled,
+		e.volumetric_fog_density, e.volumetric_fog_albedo, e.volumetric_fog_emission, e.volumetric_fog_emission_energy, e.volumetric_fog_length, e.volumetric_fog_anisotropy,
+		e.volumetric_fog_sky_affect, e.volumetric_fog_ambient_inject])
+	print("ENVDUMP %s light: ambient %s x %.3f (sky share %.2f), exposure %.2f, glow %s x %.2f; moon %s x %.2f (fog x %.2f)" % [view, e.ambient_light_color, e.ambient_light_energy,
+		e.ambient_light_sky_contribution, e.tonemap_exposure, e.glow_enabled, e.glow_intensity, moon.light_color if moon != null else Color.BLACK,
+		moon.light_energy if moon != null else 0.0, moon.light_volumetric_fog_energy if moon != null else 0.0])
+	var gl := ""
+	for g: String in ["sky_dim", "sky_dawn", "sky_cloud_cover", "sky_moon_glow", "sky_aurora", "wetness", "frost", "wind_strength"]:
+		gl += "%s %s  " % [g, str(RenderingServer.global_shader_parameter_get(g))]
+	print("ENVDUMP %s globals: %s" % [view, gl])

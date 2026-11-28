@@ -289,6 +289,42 @@ square round every village lamp in mist, and one where an unlit lamp draws nothi
 `zz/additive_fog_probe` (lavapipe): 5 of 7 cards lit their full quad in fog before, none after. The additive StandardMaterial3Ds built in
 code (35 places) were read: their textures fade by alpha, so they were never affected.
 
+**The grey night (28 Nov, found, fixed, seen in real frames).** Luke, 25 to 27 Nov: "the trees are grey", "everything in the
+distance grey", "should the mountains be so grey in the distance?". The weather publishes its light as a contract
+(`WxState.light`, `wx_light.gd`): on a clear night the identity, where `key_color` and `fog_albedo` are multipliers of 1,
+`fog_emission` and `fog_aniso` are additions of 0. `night_air.gd` read those four as the values themselves (as its own older
+table, `weather_light.gd`, gives them), and `WxState.light` exists from the first frame, so that table never ran. So on every
+clear night the froxel fog's albedo was white (the night's own is 0.07, 0.075, 0.12), its emission none, its anisotropy 0, the
+moon's colour white, and the cloud shadows drifted at 3.3 m/s for 1.5: a pale grey veil over the land, the mountains and (since the
+26 Nov `volumetric_fog_sky_affect = 1`) the sky. Read off the running game's Environment (`zz/free_shots --env`, the land and the
+wonders built, lavapipe): albedo (1, 1, 1), emission (0, 0, 0), anisotropy 0.00, moon (1.006, 1.007, 1.0). With the fix:
+(0.07, 0.075, 0.12), (0.118, 0.29, 0.627), 0.62, (0.76, 0.84, 1.0), and the frame is a night again (stills kept by Luke).
+`night_air.gd` now reads the contract as written, and writes the fog's albedo and emission only while the weather has a say in
+them (it restored the base every frame, which also undid the boss arenas' colour in the air, `arena_light.gd`).
+`zz/night_light_test` (quick tier): 11 checks fail without the fix.
+What this changes besides the clear night: every weather kind's fog. Their `fog_albedo` values (0.5 to 1.1) were being used as
+the fog's whole colour (near white); they now tint the night's dark fog as the contract says, and a fog bank's or a blizzard's
+paleness comes from the weather's own body of air and its haze pass. Not yet looked at kind by kind.
+Still open beside it: `WxState.lit_by_director` is never set, so the weather's stand-in key light still shines on top of the
+moon that `night_air` already tints; and the sky's `volumetric_fog_sky_affect` is still the 26 Nov 1.0 (a workaround for the grey
+veil: 0.15 before it).
+
+**Physics on its own thread stops the game here (28 Nov, seen 3 times in 4 boots, the cause not found).** On the software
+renderer in a cloud session (2 cores, frames of several seconds) the game went to sleep for good, during the build or just after
+it: the main thread waiting on a condition inside a physics-server call made from `CollisionObject3D` code, the physics server's
+loop asleep in the worker pool's yield, every other thread idle. With `physics/3d/run_on_separate_thread=false` (a local
+`override.cfg`) the same boot ran through twice and took its stills. The render thread is not part of it (it happened with
+`--render-thread safe` too). Nothing here says it happens at Luke's frame rates, and the cloud run's timing is its own; but it is
+a full stop, not a hitch, and the setting to try if the game ever freezes is that one.
+
+**Two rains (27 Nov, found; changed, not seen in the game).** The slow front's rain (drizzle, storm, sleet) had a renderer of its
+own in `weather.gd` (`DrizzleStreaks`: 1,600 unlit quads in a box 7 m ahead of the camera, none inside 2 m, no depth layers, no far
+curtains, sleet drawn as rain), and the 23 intense kinds have `weather_fx.gd` (lit streaks round the eye, the full-screen air pass with
+its depth layers and curtains). A drizzle and a thunderstorm were two looks, cross-faded. The front's rain is now a candidate in
+`weather_fx._targets()` like any kind's (`FRONT_NEAR` / `FRONT_AIR` / `FRONT_SHEETS`: 0.4 / 0.36 / 0.3 of a storm's, more with thunder);
+`DrizzleStreaks` stays only for `--scape-off`. The densities are set by reading, not by eye. It also means a plain drizzle now pays
+the air pass (one full-screen pass), which until now only the intense kinds did.
+
 **GitHub Actions minutes (27 Nov).** 1,803 of the month's 2,000 were used, most of them by this branch's pushes (10 to 14 minutes a
 run). Pushes carry `[skip ci]` until the count resets on 1 Dec; the quick tests and the lavapipe probes run in the cloud session.
 

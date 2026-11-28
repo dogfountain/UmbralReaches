@@ -29,3 +29,4 @@ static_draws
 acts
 cover
 fog_tier
+night_light

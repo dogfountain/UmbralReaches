@@ -61,6 +61,17 @@ const LENS_ON := [false, true, true]
 var weather: Variant
 var director: Variant
 var tier := 1
+## THE SLOW FRONT'S RAIN (weather.gd CYCLE: drizzle, storm, sleet), drawn by this renderer like a storm's, lighter (27 Nov; Luke:
+## "consistent particles, sometimes as a layer on the screen, like rain"). It had a pool of its own in weather.gd (DrizzleStreaks: 1600
+## unlit quads in a box ahead of the camera, none inside 2 m, no depth layers, no far curtains, sleet drawn as rain), so a drizzle and
+## a thunderstorm looked like two games' weather and the hand-over between them was a cross-fade of two looks. The densities are the
+## share of a full storm's: near streaks, the air's drop layers, the far curtains; a front with thunder in it takes FRONT_STORM more.
+const FRONT_NEAR := 0.4
+const FRONT_AIR := 0.36
+const FRONT_SHEETS := 0.3
+const FRONT_STORM := 0.3
+var front_rain := -1.0           ## a review scene's hold on the front's rain 0..1 (no Weather node); under 0 the node's own is read
+var front_kind := ""             ## ... and its kind: "rain" or "sleet"
 
 var _pools := {}                 ## pool name -> {node, pm, mat, cur, ratio, base_dir, windk, yoff, fwd, dir_sent}
 var _sky: MeshInstance3D
@@ -427,6 +438,29 @@ func _targets() -> void:
 				var tc: Color = po.tint
 				tint += Vector4(tc.r, tc.g, tc.b, tc.a) * we
 				tint_sum += we
+	# the slow front underneath: a candidate like any kind's (the strongest ask of a pool and of the air wins, so a storm's own
+	# rain takes over from it without a second layer)
+	var fr := front_rain
+	var fk := front_kind
+	var th := 0.0
+	if fr < 0.0:
+		fr = 0.0
+		if weather != null:
+			var st: Dictionary = weather.state
+			fr = float(st.get("rain", 0.0))
+			th = float(st.get("thunder", 0.0))
+			fk = "sleet" if String(weather.front) == "sleet" else "rain"
+	if fr > 0.01:
+		var fid := "sleet" if fk == "sleet" else "rain"
+		var fd := fr * (FRONT_NEAR + FRONT_STORM * th)
+		if fd > float((_dens["streak"] as Dictionary).dens):
+			_dens["streak"] = {"id": fid, "dens": fd}
+		var fa := fr * (FRONT_AIR + FRONT_STORM * th)
+		if fa > air_best:
+			air_best = fa
+			air_id = fid
+			air_d = fa
+			air_s = fr * (FRONT_SHEETS + FRONT_STORM * th)
 	if sky_sum > 0.001:
 		ca /= sky_sum
 		cb /= sky_sum

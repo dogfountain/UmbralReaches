@@ -3,6 +3,9 @@ extends Node3D
 ## sets them (Atmosphere.apply with main.gd's arguments), over a flat land with cone "trees" at 12-120 m and three rings of cone
 ## "mountains" at 160, 260 and 390 m. For judging what distance does to colour without building the Realm.
 ##   xvfb-run -a godot --path . --rendering-driver vulkan --audio-driver Dummy res://zz/atmos_studio.tscn -- [--tier=0|1|2] [--out=/tmp/atmos]
+##       [--wx=kind[:weight]  an intense weather kind held at the camera, drawn by the game's own renderer (core/weather/weather_fx.gd:
+##        the air pass, the pools, the body of air, the sky layer) with the kind's fog offsets and light; --front=rain|sleet the slow
+##        front's rain instead]  [--hold=frames]
 ##       [--set=prop:value,...  Environment properties set after the apply; r/g/b for a colour;
 ##        sky.<uniform> for the sky material; lights:0 for the ambient alone]  [--tag=name]
 ## Writes <out>/<tag>_north.png (the moon behind the camera) and <out>/<tag>_moon.png (toward the moon), and prints, for the north
@@ -11,6 +14,12 @@ var out := "/tmp/atmos"
 var tag := "base"
 var sets := {}                      ## property -> float or Color
 var tier := 1
+var wx := ""
+var wx_w := 1.0
+var front := ""
+var hold := 24
+const WxState := preload("res://core/weather/wx_state.gd")
+const Kinds := preload("res://core/weather/weather_kinds.gd")
 
 
 func _ready() -> void:
@@ -21,6 +30,14 @@ func _ready() -> void:
 			tag = a.trim_prefix("--tag=")
 		elif a.begins_with("--tier="):
 			tier = int(a.trim_prefix("--tier="))
+		elif a.begins_with("--wx="):
+			wx = a.trim_prefix("--wx=").get_slice(":", 0)
+			if ":" in a.trim_prefix("--wx="):
+				wx_w = float(a.trim_prefix("--wx=").get_slice(":", 1))
+		elif a.begins_with("--front="):
+			front = a.trim_prefix("--front=")
+		elif a.begins_with("--hold="):
+			hold = int(a.trim_prefix("--hold="))
 		elif a.begins_with("--set="):
 			for kv in a.trim_prefix("--set=").split(","):
 				var v := kv.get_slice(":", 1)
@@ -72,10 +89,11 @@ func _ready() -> void:
 	layer.add_child(rect)
 	add_child(layer)
 	layer.visible = Settings.grade_enabled
+	_weather(env)
 	# north: -z, the moon (south-east) behind the camera's right shoulder; then toward the moon
 	for view: Array in [["north", 0.0], ["moon", -135.0]]:
 		cam.rotation_degrees = Vector3(4.0, float(view[1]), 0.0)
-		for f in 24:
+		for f in hold:
 			await get_tree().process_frame
 		var img := get_viewport().get_texture().get_image()
 		img.save_png("%s/%s_%s.png" % [out, tag, view[0]])
@@ -127,3 +145,69 @@ func _cone(r: float, h: float) -> CylinderMesh:
 	c.height = h
 	c.radial_segments = 12
 	return c
+
+
+## The weather's renderer and light on this scene, as the Weather node would drive them (core/life/wildlife/weather.gd is the Realm's:
+## its fog offsets are put on the Environment here by the same formulas).
+func _weather(env: Environment) -> void:
+	if wx == "" and front == "":
+		return
+	var air: Node = (load("res://core/world/night_air.gd") as GDScript).new()
+	add_child(air)
+	var fx: Node = (load("res://core/weather/weather_fx.gd") as GDScript).new()
+	add_child(fx)
+	fx.call("setup", null, null, tier)
+	if wx != "":
+		WxState.w = {wx: wx_w}
+		WxState.active = wx_w
+		WxState.dominant = wx
+		var fogd := float(Kinds.f(wx, "fogd", 0.0)) * wx_w
+		var fogv := float(Kinds.f(wx, "fogv", 0.0)) * wx_w
+		WxState.fog_depth = fogd
+		WxState.fog_vol = fogv
+		env.fog_depth_begin += fogd
+		env.volumetric_fog_density += fogv
+		env.fog_sky_affect += clampf(-fogd / 36.0, 0.0, 1.0) * 0.72
+		print("ATMOS wx %s x%.2f: fog begin %.0f m, volumetric %.4f" % [wx, wx_w, env.fog_depth_begin, env.volumetric_fog_density])
+	if front == "old":
+		_old_drizzle()                                # the rain the slow front had before 27 Nov (weather.gd DrizzleStreaks), for a before
+	elif front != "":
+		fx.set("front_rain", 1.0)
+		fx.set("front_kind", front)
+	if front != "":
+		env.fog_depth_begin += -18.0 - 26.0 * 0.45        # a drizzle front: rain 1, mist 0.45 (weather.gd FRONTS, OFF_BEGIN_*)
+		env.volumetric_fog_density += 0.002 + 0.004 * 0.45
+
+
+func _old_drizzle() -> void:
+	var g := GPUParticles3D.new()
+	g.amount = 1600
+	g.lifetime = 1.3
+	g.local_coords = false
+	g.visibility_aabb = AABB(Vector3(-24, -24, -24), Vector3(48, 40, 48))
+	var pm := ParticleProcessMaterial.new()
+	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	pm.emission_box_extents = Vector3(17, 0.5, 17)
+	pm.direction = Vector3(0, -1, 0)
+	pm.spread = 3.0
+	pm.initial_velocity_min = 10.0
+	pm.initial_velocity_max = 12.5
+	pm.gravity = Vector3(0, -3, 0)
+	pm.scale_min = 0.7
+	pm.scale_max = 1.2
+	g.process_material = pm
+	var q := QuadMesh.new()
+	q.size = Vector2(0.009, 0.5)
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.albedo_color = Color(0.5, 0.62, 0.8, 0.15)
+	m.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
+	m.distance_fade_min_distance = 2.2
+	m.distance_fade_max_distance = 7.0
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y
+	m.billboard_keep_scale = true
+	q.material = m
+	g.draw_pass_1 = q
+	add_child(g)
+	g.position = Vector3(0, 11.7, -7)                # 7 m ahead of the north view, 10 m over the eye
