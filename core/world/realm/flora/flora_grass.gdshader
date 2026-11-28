@@ -160,8 +160,9 @@ void fragment() {
 	// IN THE GROUND'S TONE (28 Nov; Luke: "should the flora and grass be so saturated if the ground isn't?"). The undergrowth is
 	// lit as the ground is (its normals bent up), so what set it apart was its own colour: lime textures under region multipliers
 	// up to 1.9 (the fen's flowers), an albedo past 1 in places. At Hearthward by night the ground plants came out three times
-	// the path's brightness and brighter than a fire-lit wall: neon on mud. Less saturated by a sixth and at about two fifths of the light (at four fifths and three fifths they still stood out bright against the ground in the night stills) (the ground a little more saturated: realm_ground.gdshaderinc), and no
-	// albedo past 0.75 (a region's colour still shows: the drifts keep their hue)
+	// the path's brightness and brighter than a fire-lit wall: neon on mud. Less saturated by a sixth and at about two fifths of the light (at four fifths
+	// and three fifths they still stood out against the ground in the night stills; the ground a little more saturated:
+	// realm_ground.gdshaderinc), and no albedo past 0.45 (a region's colour still shows: the drifts keep their hue)
 	float c_lum = dot(c, vec3(0.2126, 0.7152, 0.0722));
 	c = min(mix(vec3(c_lum), c, 0.82) * 0.42, vec3(0.45));
 	vec3 emis = vec3(0.0);
