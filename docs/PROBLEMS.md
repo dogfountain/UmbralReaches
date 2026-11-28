@@ -303,8 +303,11 @@ wonders built, lavapipe): albedo (1, 1, 1), emission (0, 0, 0), anisotropy 0.00,
 them (it restored the base every frame, which also undid the boss arenas' colour in the air, `arena_light.gd`).
 `zz/night_light_test` (quick tier): 11 checks fail without the fix.
 What this changes besides the clear night: every weather kind's fog. Their `fog_albedo` values (0.5 to 1.1) were being used as
-the fog's whole colour (near white); they now tint the night's dark fog as the contract says, and a fog bank's or a blizzard's
-paleness comes from the weather's own body of air and its haze pass. Not yet looked at kind by kind.
+the fog's whole colour (near white). Read as pure tints on the night's near-black air a fog bank was only a darker night (a still
+of it), so under a weather the medium is the lighting side's own value for that kind (`weather_light.gd`: a fog bank 0.3, a
+blizzard 0.5, a dust storm amber, blended by the kinds' weights) and the published value tints it. Stills of the kinds at a small
+fixed time step were still being taken when this was written; the particles in the first set (several seconds of game time a
+frame on the software renderer) say nothing about density.
 Still open beside it: `WxState.lit_by_director` is never set, so the weather's stand-in key light still shines on top of the
 moon that `night_air` already tints; and the sky's `volumetric_fog_sky_affect` is still the 26 Nov 1.0 (a workaround for the grey
 veil: 0.15 before it).
@@ -332,6 +335,29 @@ to this session than to the Mac. Nothing in the project's own code can close the
    measured here);
 3. leave it on and let `worker_pool/max_threads` follow the machine (`-1`) so small CPUs are less oversubscribed: narrower, not closed.
 The tests' abort at quit on the 2-core runners (T6) has not been tried against this yet.
+
+**Two rains (27 Nov, found; changed, not seen in the game).** The slow front's rain (drizzle, storm, sleet) had a renderer of its
+own in `weather.gd` (`DrizzleStreaks`: 1,600 unlit quads in a box 7 m ahead of the camera, none inside 2 m, no depth layers, no far
+curtains, sleet drawn as rain), and the 23 intense kinds have `weather_fx.gd` (lit streaks round the eye, the full-screen air pass with
+its depth layers and curtains). A drizzle and a thunderstorm were two looks, cross-faded. The front's rain is now a candidate in
+`weather_fx._targets()` like any kind's (`FRONT_NEAR` / `FRONT_AIR` / `FRONT_SHEETS`: 0.4 / 0.36 / 0.3 of a storm's, more with thunder);
+`DrizzleStreaks` stays only for `--scape-off`. The densities are set by reading, not by eye. It also means a plain drizzle now pays
+the air pass (one full-screen pass), which until now only the intense kinds did.
+
+**The robe, measured (28 Nov; nothing changed).** `zz/wanderer_clips_review` on the real cloth (the GPU step runs on lavapipe),
+60 Hz, side lens, nine moves. As drawn, in the strips: the skirt hangs, trails in a run, swings in a turn and covers the legs; it
+reads as heavy wool, not as the bell of the first passes. By the tool's own numbers the open item is the one round 13 left owed:
+
+| move | skirt edges stretched past 3% | 99th percentile | the worst edge | leg seen through the front |
+|---|---|---|---|---|
+| standing | 5 to 7% | +17 to +24% | +55 to +64% | 0 to 0.2% |
+| start, walk into run, run into sprint, pivot | 23 to 31% | +60% (the measure's cap) | 14 to 38 times its length | 0.8 to 3.5% |
+| stop, turn on the spot | 14 to 15% | +40 to +50% | 5 to 11 times | 1.3 to 2.2% |
+
+The cloth's own grid holds its lengths (its worst edge +2.4 to +3.3%): the stretch is in how the coat's vertices ride the grid, and
+the worst edge is always the same pair near the hem (grid column 12, rows 9.4), which points at one place in the embedding and
+not at the solver. The `--pierce` measure reports legs "through" the coat on 14 to 49% of samples in motion: it skins the coat on
+the CPU by its bones and so no longer describes the simulated coat (it predates round 9); do not read it.
 
 **GitHub Actions minutes (27 Nov).** 1,803 of the month's 2,000 were used, most of them by this branch's pushes (10 to 14 minutes a
 run). Pushes carry `[skip ci]` until the count resets on 1 Dec; the quick tests and the lavapipe probes run in the cloud session.
