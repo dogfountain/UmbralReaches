@@ -164,7 +164,7 @@ void fragment() {
 	// and three fifths they still stood out against the ground in the night stills; the ground a little more saturated:
 	// realm_ground.gdshaderinc), and no albedo past 0.45 (a region's colour still shows: the drifts keep their hue)
 	float c_lum = dot(c, vec3(0.2126, 0.7152, 0.0722));
-	c = min(mix(vec3(c_lum), c, 0.82) * 0.42, vec3(0.45));
+	c = min(mix(vec3(c_lum), c, 0.82) * 0.48, vec3(0.45));   // (0.42 until 28 Nov; the ground came up by a third the same day: Luke, "grass a little more")
 	vec3 emis = vec3(0.0);
 	if (vc0.y > 0.0) {
 		emis = mix(glow_ember, glow_wisp, vc0.z) * (tr.b * vc0.y) * glow_k * (0.8 + 0.2 * sin(TIME * 1.1 + wpos.x * 3.0 + wpos.z * 2.0));

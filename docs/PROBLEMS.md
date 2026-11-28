@@ -469,6 +469,15 @@ Strips from `zz/wanderer_clips_review` on lavapipe (the real runtime, the GPU cl
   walk into a run it stays outside in all 12 frames. (3) The cloak and sleeve chains a little freer and the chains' wind cap
   1.5 -> 2.2: in a standing gale the change is small (the mantle is a short shoulder cape); a sprint still keeps the legs covered.
   Quick tier, enemies_r34 and boss tests pass.
+- **The night's plants and ground, 28 Nov evening.** Fixed and seen in stills: the fen's glowing blossoms burned to white
+  blobs (flora_leaf glow_k 2.2 -> 0.7); the dead willows' hanging moss drew as pale flat panels from ~25 m (its thin strands'
+  mips filled solid by mip_boost: a fifth of the boost there, ragged ends, 0.62 of the colour). The ground brightened to match
+  the plants (Luke: "make the textures brighter so they match flora, and grass a little more"): realm_ground brightness
+  0.68 -> 1.6, normal 1.0 -> 1.2, cavity 0.4 -> 0.5; the undergrowth 0.42 -> 0.48. Hearthward by night: path (17,20,29) ->
+  (30,30,26), plants (28,41,42) -> (35,47,41). NOT fixed: the fen's water tufts read pale grey (about twice the water's
+  brightness). An unlit still shows their albedo is pale straw (~0.1); the albedo cap, the weather cover and the light through
+  the blades were each tried and none moved them (p95 61 -> 61 -> 61). Also seen, not touched: the wood's fallen logs and
+  stumps are the palest things in their stills; the bracken is a strong orange.
 - **The animation, measured** (`zz/wanderer_clips_review`, headless, 60 Hz, 62 segments): planted feet slip at most 0.032 m/s
   (`stop_2`); the walk's worst angular acceleration is 313 rad/s2. Three segments stand far out and have not been looked at in
   frames: `roll` (head 3,518 m/s2, right hand 4,119, the orb 13,036: at 60 Hz that is a jump of the order of a metre in one
