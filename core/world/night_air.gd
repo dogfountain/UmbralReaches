@@ -317,16 +317,22 @@ func _read_light(dt: float) -> void:
 	var fe: Variant = d.get("fog_emission", null)
 	var an: Variant = d.get("fog_aniso", null)
 	if pub:
-		# the contract: the albedo a multiplier on the night's own, the emission added to it (the kinds give it as the light it
-		# adds: the Environment's emission is colour x its energy, so the colour takes it over that energy), the anisotropy added
+		# the contract: the albedo a multiplier on the lighting's own, the emission added to it (the kinds give it as the light it
+		# adds: the Environment's emission is colour x its energy, so the colour takes it over that energy), the anisotropy added.
+		# "The lighting's own" medium is the night's on a clear night and, under a weather, what this side's table gives that kind
+		# (weather_light.gd: a fog bank's air pale 0.3, a blizzard's 0.5, a dust storm's amber; blended by the kinds' weights at the
+		# camera): the published multipliers are tints near 1, and on the night's near-black air alone a fog bank was only a darker
+		# night (a still of it, 28 Nov).
+		WeatherLight.derive(WxState.w, _derived, Atmosphere.MOON_COLOR, _base_aniso, CLOUD_CLEAR)
+		var med := _base_albedo.lerp(_derived["fog_albedo"], float(_derived["fog_albedo_w"]))
 		if fa is Color:
-			fog_albedo = Color(_base_albedo.r * (fa as Color).r, _base_albedo.g * (fa as Color).g, _base_albedo.b * (fa as Color).b)
+			fog_albedo = Color(med.r * (fa as Color).r, med.g * (fa as Color).g, med.b * (fa as Color).b)
 		if fe is Color:
 			var ee := maxf(_env.volumetric_fog_emission_energy, 0.001) if _env != null else 1.0
 			fog_emit = Color(_base_emit.r + (fe as Color).r / ee, _base_emit.g + (fe as Color).g / ee, _base_emit.b + (fe as Color).b / ee)
 		fog_albedo_k = lerpf(fog_albedo_k, 1.0 if fa is Color else 0.0, k)
 		fog_emit_k = lerpf(fog_emit_k, 1.0 if fe is Color else 0.0, k)
-		fog_aniso = lerpf(fog_aniso if fog_aniso >= 0.0 else _base_aniso, clampf(_base_aniso + (float(an) if an != null else 0.0), -0.9, 0.9), k)
+		fog_aniso = lerpf(fog_aniso if fog_aniso >= 0.0 else _base_aniso, clampf(float(_derived["fog_aniso"]) + (float(an) if an != null else 0.0), -0.9, 0.9), k)
 	else:
 		fog_albedo_k = lerpf(fog_albedo_k, float(d.get("fog_albedo_w", 1.0)) if fa is Color else 0.0, k)
 		if fa is Color:

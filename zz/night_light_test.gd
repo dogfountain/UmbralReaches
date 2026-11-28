@@ -52,6 +52,14 @@ func _ready() -> void:
 	ok(absf(env.volumetric_fog_emission.b - (emi.b + 0.007 / 0.07)) < 0.01 and absf(env.volumetric_fog_emission.r - emi.r) < 0.01, "a kind's emission is added as light (%s)" % env.volumetric_fog_emission)
 	t = Reg.light_tint
 	ok(absf(t.r - 1.0) < 0.02 and absf(t.g - 0.5) < 0.02, "a kind's key colour multiplies the moon's (tint %s)" % t)
+	# under a fog bank the medium is this side's own for that kind (weather_light.gd), tinted by what is published
+	WxState.light = WxState.LIGHT_CLEAR.duplicate(true)
+	WxState.w = {"fog_bank": 1.0}
+	WxState.light_rev += 1
+	await _secs(2.6)
+	var fb: Color = (load("res://core/world/weather_light.gd") as GDScript).get_script_constant_map()["KINDS"]["fog_bank"]["fog_albedo"]
+	ok(absf(env.volumetric_fog_albedo.r - fb.r) < 0.01 and absf(env.volumetric_fog_albedo.b - fb.b) < 0.01, "a fog bank's air is the pale medium of its kind (%s, want %s)" % [env.volumetric_fog_albedo, fb])
+	WxState.w = {}
 	# and back: the clear night's own again
 	WxState.light = WxState.LIGHT_CLEAR.duplicate(true)
 	WxState.light_rev += 1
