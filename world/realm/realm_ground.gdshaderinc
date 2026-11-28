@@ -44,7 +44,7 @@ global uniform float wetness;                    // the rain wets the ground (co
 uniform float salt_scale = 0.2;
 uniform vec4 salt_rect = vec4(240.0, 151.5, 387.0, 343.5);     // x0 z0 x1 z1 = RealmLayout.PANS (GroundMap.bind sets it from the layout)
 uniform vec3 tint = vec3(0.86, 0.9, 1.0);        // cool night grading of the authored colours (0.8, 0.88 doubled the blue moon on every lit slope)
-uniform float saturation = 1.45;                 // jewel tones under the night grade (Luke, 24 Nov: "extremely vibrant but still dark fantasy")
+uniform float saturation = 1.65;                 // jewel tones under the night grade (Luke, 24 Nov: "extremely vibrant but still dark fantasy"); 1.45 -> 1.65 (28 Nov, Luke: the ground a little more saturated, the undergrowth a little less, so they match: flora_grass.gdshader)
 uniform float brightness = 0.68;                 // (Luke, 7 Nov: the ground twice as dark; 0.6 -> 0.68 when the sky's grazing sheen went, 25 Nov, so the land's mean stays)
 uniform float broad_normal = 0.22;               // metre-scale lumps so open ground never reads as a smooth dune
 uniform float normal_strength = 1.0;
