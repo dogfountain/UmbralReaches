@@ -309,21 +309,29 @@ Still open beside it: `WxState.lit_by_director` is never set, so the weather's s
 moon that `night_air` already tints; and the sky's `volumetric_fog_sky_affect` is still the 26 Nov 1.0 (a workaround for the grey
 veil: 0.15 before it).
 
-**Physics on its own thread stops the game here (28 Nov, seen 3 times in 4 boots, the cause not found).** On the software
-renderer in a cloud session (2 cores, frames of several seconds) the game went to sleep for good, during the build or just after
-it: the main thread waiting on a condition inside a physics-server call made from `CollisionObject3D` code, the physics server's
-loop asleep in the worker pool's yield, every other thread idle. With `physics/3d/run_on_separate_thread=false` (a local
-`override.cfg`) the same boot ran through twice and took its stills. The render thread is not part of it (it happened with
-`--render-thread safe` too). Nothing here says it happens at Luke's frame rates, and the cloud run's timing is its own; but it is
-a full stop, not a hitch, and the setting to try if the game ever freezes is that one.
-
-**Two rains (27 Nov, found; changed, not seen in the game).** The slow front's rain (drizzle, storm, sleet) had a renderer of its
-own in `weather.gd` (`DrizzleStreaks`: 1,600 unlit quads in a box 7 m ahead of the camera, none inside 2 m, no depth layers, no far
-curtains, sleet drawn as rain), and the 23 intense kinds have `weather_fx.gd` (lit streaks round the eye, the full-screen air pass with
-its depth layers and curtains). A drizzle and a thunderstorm were two looks, cross-faded. The front's rain is now a candidate in
-`weather_fx._targets()` like any kind's (`FRONT_NEAR` / `FRONT_AIR` / `FRONT_SHEETS`: 0.4 / 0.36 / 0.3 of a storm's, more with thunder);
-`DrizzleStreaks` stays only for `--scape-off`. The densities are set by reading, not by eye. It also means a plain drizzle now pays
-the air pass (one full-screen pass), which until now only the intense kinds did.
+**Physics on its own thread can stop the game for good: an engine race in Godot 4.7.2, fixed upstream after it (28 Nov, seen 3
+times in 4 boots in a cloud session, the cause read in the engine's source).** The game went to sleep during the build or just
+after it: the main thread waiting on a condition inside a physics-server call made from `CollisionObject3D` code, the physics
+server's loop asleep in the worker pool's yield, every other thread idle. With `physics/3d/run_on_separate_thread=false` (a local,
+untracked `override.cfg`) the same boot ran through every time and took its stills. The render thread is not part of it (it
+happened with `--render-thread safe` too).
+The race, from `core/templates/command_queue_mt.h` and `servers/physics_3d/physics_server_3d_wrap_mt.cpp` at tag 4.7.2-stable:
+between `sync()` and `end_sync()` (the physics window) `doing_sync` is set, wrapped calls from the main thread run directly after
+`flush_if_pending()`, and the server's loop will not flush (`if (!doing_sync.is_set())`). In `_flush()`, when the server thread
+is still inside the tail of its own flush (`flush_read_ptr != 0`), the main thread does `lock.temp_unlock(); sync();`. In the gap
+between that unlock and `sync()` taking the lock again the server thread can finish, clear the queue and go back to its yield;
+the main thread then pushes its sync marker to a server that will not flush while `doing_sync` is set, and waits for ever.
+Upstream `master` has replaced those two lines with `_sync_internal(lock)`, which pushes the marker without letting go of the
+lock: the same hole, closed.
+It needs the server thread kept off the CPU for an instant right after it wakes the main thread, so it needs more runnable
+threads than cores: here 2 cores, the software renderer on both and `worker_pool/max_threads=8`. Luke's Mac has 12 cores and has
+shown no freeze. A player's 4-core PC under load (the 8 worker threads all busy, the render thread, the physics thread) is nearer
+to this session than to the Mac. Nothing in the project's own code can close the window. The choices, Luke's to make:
+1. leave it and take the engine's next patch release when it carries the fix;
+2. `physics/3d/run_on_separate_thread=false` now (the race is gone; the physics step goes back on the main thread, cost not
+   measured here);
+3. leave it on and let `worker_pool/max_threads` follow the machine (`-1`) so small CPUs are less oversubscribed: narrower, not closed.
+The tests' abort at quit on the 2-core runners (T6) has not been tried against this yet.
 
 **GitHub Actions minutes (27 Nov).** 1,803 of the month's 2,000 were used, most of them by this branch's pushes (10 to 14 minutes a
 run). Pushes carry `[skip ci]` until the count resets on 1 Dec; the quick tests and the lavapipe probes run in the cloud session.
