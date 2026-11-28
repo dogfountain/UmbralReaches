@@ -4,10 +4,18 @@ render_mode unshaded, blend_premul_alpha, depth_draw_never, depth_test_disabled,
 // that draws everything that falls or blows through the air beyond arm's length, in DEPTH LAYERS instead of brute particle counts:
 //   DROP LAYERS   `layers` cylinders round the camera (radius r0, 2 r0, 4 r0 ...). Each is intersected analytically along the view ray and
 //                 holds a field of drops: rain and sleet streaks stretched along their motion, snow and ash flakes, glowing embers, hail,
-//                 insects. A drop's place is a hash of its cell in a frame that FALLS with the drops (travel, wrapped by the script) and
-//                 slants with the crosswind seen on screen (slant = crosswind / fall), so every drop moves with real speed and the field
-//                 never repeats. Layers behind the scene's depth are skipped (soft over 8 %), so rain stops at walls and roofs.
-//                 Width is clamped to a pixel with the alpha scaled down (energy kept): far drops thin to a veil, never alias.
+//                 insects. THE FIELD STANDS IN THE WORLD (28 Nov; Luke: "it feels attached to the screen instead of actual rain"): a
+//                 drop's place is a hash of its cell in WORLD metres (across: the world's own metres along the tangent of its part of
+//                 the sky, sixteen parts round the compass, each layer's lattice turned so no two seams line up and drops fading out
+//                 at a seam; up: world height in a frame that FALLS with the drops, `travel`). So a step sideways slides the near
+//                 layer far across the view and the far one hardly at all (parallax), a run sends the near rain streaming past, and
+//                 turning or tilting the view moves nothing. Before, across was the ANGLE round the camera: the whole field walked with
+//                 the wanderer. The wind slants and carries each part of the sky by its own share (`wdrift`): looked at across the
+//                 wind the rain leans, looked at along it the rain falls straight. Layers behind the scene's depth are skipped (soft
+//                 over 8 %), so rain stops at walls and roofs. Width is clamped to a pixel with the alpha scaled down (energy kept):
+//                 far drops thin to a veil, never alias. NO TWO DROPS ALIKE (Luke: "it looks cartoonish"): each has its own length,
+//                 size, lean and brightness (many faint, a few bright), a soft round profile, and near the eye it is out of focus:
+//                 wide and faint, never a hard bar across the view.
 //   SHEETS        two far layers of streaked noise: the curtains of rain (or snow, ash, dust) hanging over the land, swept round by the
 //                 wind in bands, lit by every flash.
 //   HAZE          the air between the layers, integrated per segment with wind-streaked noise: the whiteout of a blizzard, the dust wall,
@@ -26,7 +34,8 @@ uniform vec4 pcol : source_color = vec4(0.6, 0.7, 0.85, 0.35);
 uniform float glow_e = 0.0;               // mode 2: how hot an ember burns (bloom)
 uniform float travel = 0.0;               // metres the drops have fallen (script, wrapped at 256 m)
 uniform float fall_sign = 1.0;            // 1 falls, -1 rises (embers)
-uniform float slant = 0.0;                // crosswind on screen / fall speed
+uniform vec2 wdrift = vec2(0.0);          // the wind's push on the drops, world xz (m/s): it slants and carries them
+uniform float fall_speed = 9.0;           // m/s the field falls at (what `travel` is the sum of)
 uniform float slen = 0.5;                 // the trail along the motion (m): the motion blur
 uniform float rad = 0.0025;               // half-width (m)
 uniform float cw0 = 0.02;                 // cell width (radians round the camera)
@@ -35,7 +44,7 @@ uniform float wob = 0.0;                  // flakes wander (m)
 uniform float sheets = 0.0;               // the far curtains 0..1
 uniform vec4 scol : source_color = vec4(0.5, 0.56, 0.66, 0.3);
 uniform float clump = 0.0;                // a swarm: drops gather in drifting clouds
-uniform float yaw = 0.0;                  // the camera's unwrapped yaw (rad): the field stays put when the view turns
+uniform float yaw = 0.0;                  // the camera's unwrapped yaw (rad): the far curtains stay put when the view turns
 uniform vec3 amb : source_color = vec3(0.3, 0.35, 0.45);
 uniform float flash = 0.0;
 uniform float haze_gain = 2.0;            // the murk glows with the light it scatters (moon, sky, lamps): pale, never a black veil
@@ -50,6 +59,9 @@ uniform float hlow = 0.0;                 // 0 everywhere .. 1 hugs the ground (
 uniform float hstreak = 0.0;              // wind-blown streaks and rolls in it
 uniform vec2 hwind = vec2(0.0);           // xz m/s
 uniform float hground = 0.0;              // world y of the ground under the camera
+
+const float SECTORS = 16.0;               // the parts of the sky a drop layer is cut in (each has its own world axis)
+const float SECT_W = 0.39269908;          // TAU / SECTORS
 
 float h12(vec2 p) {
 	vec3 p3 = fract(vec3(p.xyx) * 0.1031);
@@ -103,9 +115,9 @@ void fragment() {
 	vec3 C = vec3(0.0);
 	float T = 1.0;
 	float prev = 0.0;
-	float sl = sqrt(1.0 + slant * slant);
-	float ly = slen / sl * fall_sign;                  // the trail's height (above a falling drop, below a rising one)
-	vec2 tail = vec2(-slant * ly, ly);
+	float az = atan(rd.z, rd.x);                       // the ray's own bearing in the world
+	float fsp = max(fall_speed, 0.01);
+	float cslant = clamp(dot(wdrift, r2) / fsp, -3.0, 3.0);      // (the far curtains: the crosswind as the camera faces it)
 
 	int nl = layers + 2;
 	for (int i = 0; i < 9; i++) {
@@ -131,14 +143,13 @@ void fragment() {
 		}
 		float occ = smoothstep(0.0, 0.08 * t + 0.3, sd - t);
 		vec3 p = ro + rd * t;
-		float u = R * (yaw + th);
-		float vr = p.y - ro.y;
-		float xs = u + slant * vr;
-		float ys = p.y + travel;
 		if (sheet) {
 			if (sheets <= 0.001 || dens <= 0.001) {
 				continue;
 			}
+			// (a curtain a hundred metres off: the angle round the camera is its place, a step does not move it)
+			float xs = R * (yaw + th) + cslant * (p.y - ro.y);
+			float ys = p.y + travel;
 			float n = texture(noise, vec2(xs * 0.045, ys * 0.0021)).r * 0.6 + texture(noise, vec2(xs * 0.11 + 0.3, ys * 0.006)).r * 0.4;
 			if (mode == 3) {
 				// a swarm far off is a living cloud, not a curtain: blotches that boil and drift
@@ -161,19 +172,37 @@ void fragment() {
 		if (dens <= 0.001) {
 			continue;
 		}
+		// this part of the sky's own world axis (its tangent at the part's middle): the drops stand along it in the world's metres
+		float so = float(i) * 0.37 * SECT_W;
+		float sk = floor((az - so) / SECT_W + 0.5);
+		float azk = sk * SECT_W + so;
+		float sfade = 1.0 - smoothstep(0.75, 1.0, abs(az - azk) / (0.5 * SECT_W));
+		if (sfade <= 0.001) {
+			continue;
+		}
+		vec2 ax = vec2(-sin(azk), cos(azk));
+		sk = mod(sk, SECTORS);
+		float slant = clamp(dot(wdrift, ax) / fsp, -3.0, 3.0);
+		float sl = sqrt(1.0 + slant * slant);
+		float xs = dot(p.xz, ax) + slant * p.y;
+		float ys = p.y + travel;
+		// near the eye a drop is out of focus: wider and fainter by as much (a camera in rain shows no hard lines at arm's length)
+		float nearf = clamp(1.0 - (t - 1.2) / 5.0, 0.0, 1.0);
+		float blur = 1.0 + 2.5 * nearf * nearf;
 		// in the falling frame a drop's trail has no width (x' is constant along the motion): a cell must hold only the drop's
 		// own sheared width and its wander, so with a hard slant (a blizzard) the cells widen instead of losing their drops
 		float wob_l = min(wob, 0.02 * R);
-		float mx = rad * sl + wob_l;
+		float mx = rad * 1.5 * blur * sl + wob_l;          // (the largest drop's)
 		float cw = max(cw0 * R, mx * 3.0);
 		float cx = floor(xs / cw);
-		float stag = h12(vec2(cx, float(i) * 7.13));
+		float stag = h12(vec2(cx, float(i) * 7.13 + sk * 1.91));
 		float yy = ys / ch + stag;
-		vec2 cell = vec2(cx, floor(yy));
-		float hh = h12(cell + float(i) * 17.31);
+		// (rows wrap every 256 m, as `travel` does: the field is the same field when the script's sum wraps)
+		vec2 cell = vec2(cx, mod(floor(yy), 256.0 / ch));
+		float hh = h12(cell + float(i) * 17.31 + sk * 5.77);
 		float dk = dens;
 		if (clump > 0.001) {
-			float m = texture(noise, vec2(u * 0.012 + clock * 0.02, p.y * 0.03 - clock * 0.015)).r;
+			float m = texture(noise, vec2(xs * 0.012 + clock * 0.02, p.y * 0.03 - clock * 0.015)).r;
 			dk *= mix(1.0, smoothstep(0.38, 0.7, m) * 1.7, clump);
 		}
 		if (hh > dk) {
@@ -181,9 +210,14 @@ void fragment() {
 		}
 		float h2 = h12(cell * 1.37 + 4.1);
 		float h3 = h12(cell * 0.71 + 9.7);
+		float h4 = fract((h2 + h3) * 5.37);
+		// its own length (a streak's: 0.55 to 1.45 of the kind's) and its own lean, a degree or two off its neighbours'
+		float ly = slen * (mode == 0 ? 0.55 + 0.9 * h4 : 1.0) / sl * fall_sign;
+		ly = clamp(ly, -max(ch - 3.0 * rad, 0.0), max(ch - 3.0 * rad, 0.0));
+		vec2 tail = vec2(-slant * ly + (h2 - 0.5) * 0.07 * abs(ly), ly);
 		float lx = mx + h2 * max(cw - 2.0 * mx, 0.0);
-		float my = rad + max(ly, 0.0);
-		float my2 = rad + max(-ly, 0.0);
+		float my = rad * 1.5 + max(ly, 0.0);
+		float my2 = rad * 1.5 + max(-ly, 0.0);
 		float lyh = my2 + h3 * max(ch - my - my2, 0.0);
 		vec2 d = vec2(fract(xs / cw) * cw - lx, fract(yy) * ch - lyh);
 		if (wob_l > 0.0) {
@@ -194,20 +228,24 @@ void fragment() {
 		float q;
 		float dist = seg(duv, tail, q);
 		float pw = t * pxa;
-		float w = rad;
-		float we = max(w, pw * 0.7);
-		float a = smoothstep(we * 1.25, we * 0.2, dist) * (w / we) * occ;
+		float w = rad * (mode == 0 ? 0.8 + 0.4 * h4 : 0.6 + 0.9 * h4);      // flakes come in sizes
+		float we = max(w * blur, pw * 0.7);
+		float g = dist / we;
+		if (g > 1.7) {
+			continue;
+		}
+		float a = exp(-1.8 * g * g) * (w / we) * occ * sfade;      // a soft round profile, its light kept when it is spread
 		if (a <= 0.001) {
 			continue;
 		}
 		if (mode == 0) {
 			a *= smoothstep(0.0, 0.2, q) * smoothstep(1.0, 0.7, q) * 0.85 + 0.15 * (1.0 - q);
 			a *= mix(0.75, 1.0, smoothstep(1.5, 4.0, t));          // a drop at arm's length is a faint blur, not a bar across the view
-			a *= pcol.a * (0.55 + 0.45 * h2);
+			a = min(a * pcol.a * (0.3 + 1.4 * h2 * h2), 1.0);      // many faint, a few bright (the mean is what it was)
 			C += T * a * pcol.rgb * lit * drop_gain;
 			T *= 1.0 - a;
 		} else if (mode == 1) {
-			a *= pcol.a * mix(1.0, 1.0 - q, 0.6) * (0.6 + 0.4 * h3);
+			a = min(a * pcol.a * mix(1.0, 1.0 - q, 0.6) * (0.4 + 0.8 * h3), 1.0);
 			C += T * a * pcol.rgb * lit * drop_gain;
 			T *= 1.0 - a;
 		} else if (mode == 2) {

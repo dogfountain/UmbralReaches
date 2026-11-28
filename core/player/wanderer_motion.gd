@@ -354,14 +354,17 @@ func tick(lv: Vector3, acc: Vector3, yaw_rate: float, phase: float, moving: floa
 		mx.rotate_global(_staff, _rq(Vector3.RIGHT, _st.y + keep) * _rq(Vector3.BACK, -_st.x))
 
 	# --- weather ---
+	# under a roof, in a room or underground none of it reaches him (28 Nov: the wind, the gale's flutter, the lean into it, the
+	# hunch and the soaking all read the open sky's weather, so his robe streamed and he was drenched inside the Keg in a storm)
+	var open: float = 1.0 - clampf(float(wx.get("shelter", WxState.shelter)), 0.0, 1.0)
 	var wdir: Vector2 = wx.get("dir", WxState.dir)
-	var wst: float = wx.get("strength", WxState.strength)
-	var gale: float = wx.get("gale", WxState.gale)
-	var turb: float = wx.get("turbulence", WxState.turbulence)
+	var wst: float = float(wx.get("strength", WxState.strength)) * open
+	var gale: float = float(wx.get("gale", WxState.gale)) * open
+	var turb: float = float(wx.get("turbulence", WxState.turbulence)) * open
 	var kinds: Dictionary = wx.get("w", WxState.w)
 	# the cloth: the wind's push, its travelling gusts (the foliage's gust field: the same speed and wavelength, so a gust that
 	# runs through the trees runs through his robe the same way), and in a strong wind a flutter that a gale makes a whipping
-	var shear: float = wx.get("shear", WxState.shear)
+	var shear: float = float(wx.get("shear", WxState.shear)) * open
 	_gclock = fposmod(_gclock + dt * 2.4 * (0.6 + 2.0 * wst) * (1.0 + 0.5 * shear), 100000.0)
 	var wd3 := Vector3(wdir.x, 0.0, wdir.y)
 	var crest := 0.5 + 0.5 * sin((world.origin.x * wdir.x + world.origin.z * wdir.y - _gclock) * 0.07)
@@ -393,14 +396,15 @@ func tick(lv: Vector3, acc: Vector3, yaw_rate: float, phase: float, moving: floa
 	for k: String in kinds:
 		hn = maxf(hn, float(kinds[k]) * float(HUNCH.get(k, 0.0)))
 		lf = maxf(lf, float(kinds[k]) * float(LIFT.get(k, 0.0)))
-	_hunch = lerpf(_hunch, hn * (0.5 + 0.5 * _free), 1.0 - exp(-1.5 * dt))
+	_hunch = lerpf(_hunch, hn * open * (0.5 + 0.5 * _free), 1.0 - exp(-1.5 * dt))
 	# wet and snow on his clothes: soaked in a minute or so of heavy rain, dried over a few; snow settles slowly, rain melts it
 	var rn := 0.0
 	for k: String in kinds:
 		rn = maxf(rn, float(kinds[k]) * float(RAIN.get(k, 0.0)))
+	rn = maxf(rn, 0.6 * WxState.front_rain) * open            # (the slow front's ordinary rain wets him too; a roof keeps him dry)
 	rn = float(wx.get("soak", rn))
 	soak = clampf(soak + dt * (0.045 * rn if rn > soak else -0.006), 0.0, maxf(rn, soak))
-	var sf: float = wx.get("snowfall", maxf(WxState.snowfall, float(kinds.get("blizzard", 0.0))))
+	var sf: float = wx.get("snowfall", maxf(WxState.snowfall, float(kinds.get("blizzard", 0.0))) * open)
 	snow = clampf(snow + dt * (0.2 * sf - 0.004 - 0.05 * rn * (1.0 - sf)), 0.0, maxf(sf, snow)) if sf > 0.01 or snow > 0.0 else 0.0
 	if wx.has("soak_set"):                                    # (a review scene: soaked or snowed on at once)
 		soak = float(wx["soak_set"])

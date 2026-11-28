@@ -352,6 +352,8 @@ func _apply_env() -> void:
 	if _env == null:
 		return
 	var shut := clampf(_under + _indoor + _cold_room, 0.0, 1.0)       # roofed or walled in: no weather, no ground haze
+	WxState.shelter = shut                                             # (the wanderer's robe, lean and soaking read it: wanderer_motion.gd)
+	WxState.front_rain = float(state.rain)
 	var mist := float(state.mist) * (1.0 - shut)
 	var rain := float(state.rain) * (1.0 - shut)
 	var wxk := 1.0 - shut

@@ -3,6 +3,9 @@ render_mode blend_mix;
 // RAIN ON THE LENS, done subtly (weather_fx.gd; the lead's review: "the lens drops read as soft white blobs smeared over the frame").
 // Small SHARP droplets that refract the frame behind them (each is a tiny lens: the world seen through it upside down and shrunk, a thin
 // dark rim, one pin-point highlight), a few bigger drops that gather and run down leaving a thin wet trail, beads that bead up and dry.
+// A FEW drops (28 Nov; Luke: "it feels attached to the screen instead of actual rain"): a downpour put about two thousand beads on the
+// glass, each with a white pin-point: a screen of dots fixed to the view. A wet lens holds a hundred or so in a monsoon, forty in a
+// thunderstorm, and their highlight is half what it was; two or three drops run.
 // Reads the screen (one copy of the frame), so it is drawn only while there is rain on the glass and only at High
 // (Medium and Low draw no lens drops). `lens` 0 clear .. 1 a downpour; `clock` the script's seconds.
 uniform sampler2D screen_tex : hint_screen_texture, filter_linear_mipmap;
@@ -47,8 +50,8 @@ void fragment() {
 	if (lens <= 0.002) {
 		COLOR = vec4(0.0);
 	} else {
-		vec4 b = beads(uv, 46.0, 0.0022, 0.0055, lens * 0.55, clock);
-		vec4 b2 = beads(uv + vec2(0.31, 0.17), 22.0, 0.004, 0.009, lens * 0.32, clock * 0.8);
+		vec4 b = beads(uv, 46.0, 0.0022, 0.0055, lens * 0.015, clock);
+		vec4 b2 = beads(uv + vec2(0.31, 0.17), 22.0, 0.004, 0.009, lens * 0.05, clock * 0.8);
 		if (b2.z > b.z) {
 			b = b2;
 		}
@@ -58,7 +61,7 @@ void fragment() {
 		float ch = h12(vec2(cx, 91.0));
 		float run = 0.0;
 		vec2 roff = vec2(0.0);
-		if (ch < lens * 0.45) {
+		if (ch < lens * 0.2) {
 			float sp = 0.07 + 0.08 * h12(vec2(cx, 3.0));
 			float head = fract(clock * sp + ch * 7.0) * 1.3 - 0.15;
 			float xw = (fract(uv.x * cols) - 0.5 - 0.15 * sin(uv.y * 23.0 + ch * 9.0)) / cols * aspect;
@@ -77,7 +80,7 @@ void fragment() {
 		// a thin dark rim and a pin-point highlight
 		float rim = cover * (1.0 - cover) * 2.6;
 		col *= 1.0 - rim * 0.45;
-		col += vec3(0.9, 0.95, 1.0) * b.w * 0.55;
+		col += vec3(0.9, 0.95, 1.0) * b.w * 0.28;
 		COLOR = vec4(col, clamp(cover + b.w, 0.0, 1.0));
 	}
 }

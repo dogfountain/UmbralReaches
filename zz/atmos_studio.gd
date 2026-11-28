@@ -5,7 +5,8 @@ extends Node3D
 ##   xvfb-run -a godot --path . --rendering-driver vulkan --audio-driver Dummy res://zz/atmos_studio.tscn -- [--tier=0|1|2] [--out=/tmp/atmos]
 ##       [--wx=kind[:weight]  an intense weather kind held at the camera, drawn by the game's own renderer (core/weather/weather_fx.gd:
 ##        the air pass, the pools, the body of air, the sky layer) with the kind's fog offsets and light; --front=rain|sleet the slow
-##        front's rain instead]  [--hold=frames]
+##        front's rain instead]  [--hold=frames]  [--shift=metres --turn=degrees  the north view again from a step to the right and
+##        turned right with time held: <tag>_north_hold, _north_shift, _north_turn]
 ##       [--set=prop:value,...  Environment properties set after the apply; r/g/b for a colour;
 ##        sky.<uniform> for the sky material; lights:0 for the ambient alone]  [--tag=name]
 ## Writes <out>/<tag>_north.png (the moon behind the camera) and <out>/<tag>_moon.png (toward the moon), and prints, for the north
@@ -18,6 +19,8 @@ var wx := ""
 var wx_w := 1.0
 var front := ""
 var hold := 24
+var shift := 0.0                    ## --shift=metres: a second north still from a step to the right, time held
+var turn := 0.0                     ## --turn=degrees: and one with the view turned right, time held
 const WxState := preload("res://core/weather/wx_state.gd")
 const Kinds := preload("res://core/weather/weather_kinds.gd")
 
@@ -38,6 +41,10 @@ func _ready() -> void:
 			front = a.trim_prefix("--front=")
 		elif a.begins_with("--hold="):
 			hold = int(a.trim_prefix("--hold="))
+		elif a.begins_with("--shift="):
+			shift = float(a.trim_prefix("--shift="))
+		elif a.begins_with("--turn="):
+			turn = float(a.trim_prefix("--turn="))
 		elif a.begins_with("--set="):
 			for kv in a.trim_prefix("--set=").split(","):
 				var v := kv.get_slice(":", 1)
@@ -99,6 +106,26 @@ func _ready() -> void:
 		img.save_png("%s/%s_%s.png" % [out, tag, view[0]])
 		if view[0] == "north":
 			_report(img, cam)
+			if shift != 0.0 or turn != 0.0:
+				# the same instant from a step to the right, then with the view turned (time held: only the camera differs).
+				# A field that stands in the world slides its near drops far and its far ones hardly; a turn moves them as it moves the land.
+				Engine.time_scale = 0.0
+				for f in 3:
+					await get_tree().process_frame
+				get_viewport().get_texture().get_image().save_png("%s/%s_north_hold.png" % [out, tag])
+				if shift != 0.0:
+					cam.position.x += shift
+					for f in 3:
+						await get_tree().process_frame
+					get_viewport().get_texture().get_image().save_png("%s/%s_north_shift.png" % [out, tag])
+					cam.position.x -= shift
+				if turn != 0.0:
+					cam.rotation_degrees.y -= turn
+					for f in 3:
+						await get_tree().process_frame
+					get_viewport().get_texture().get_image().save_png("%s/%s_north_turn.png" % [out, tag])
+					cam.rotation_degrees.y += turn
+				Engine.time_scale = 1.0
 	get_tree().quit()
 
 

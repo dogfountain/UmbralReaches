@@ -25,6 +25,8 @@ static var ice := 0.0                    ## 0..1 the sky's wish for frost and gl
 static var ground_wet := 0.0             ## 0..1 the ground's wetness now (weather_life eases it; the "wetness" shader global carries the same)
 static var ground_frost := 0.0           ## 0..1 the ground's frost now (the "frost" shader global carries the same)
 # what the weather has LEFT on the world (core/weather/cover_sim.gd: the cover map; docs/world_aaa/weather_world.md)
+static var shelter := 0.0                ## 0..1 the camera is roofed or walled in (a room, a crypt, underground: Weather's own `shut`): no wind, rain or snow reaches the wanderer
+static var front_rain := 0.0             ## 0..1 the slow front's ordinary rain (Weather.state.rain): it wets him too, more slowly than a downpour
 static var snowfall := 0.0               ## 0..1 snow falling at the camera now (prints fill, the trodden trail fills faster)
 static var ashfall := 0.0                ## 0..1 ash falling at the camera now (prints in ash are hidden sooner)
 static var here := PackedFloat32Array()  ## the 16 cover channels under the wanderer (surface_cover.gdshaderinc order), read back twice a second
@@ -106,6 +108,8 @@ static func reset_ground() -> void:
 
 static func reset() -> void:
 	w.clear()
+	shelter = 0.0
+	front_rain = 0.0
 	active = 0.0
 	dominant = ""
 	wind = Vector2.ZERO
