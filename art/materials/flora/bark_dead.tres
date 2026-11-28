@@ -11,3 +11,4 @@ shader_parameter/albedo_tex = ExtResource("1_t")
 shader_parameter/normal_tex = ExtResource("2_t")
 shader_parameter/orm_tex = ExtResource("3_t")
 shader_parameter/moss_k = 0.6
+shader_parameter/tint = Color(0.82, 0.82, 0.82, 1)

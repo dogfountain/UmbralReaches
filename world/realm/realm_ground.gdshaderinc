@@ -67,7 +67,7 @@ uniform float far_scale = 0.31;                  // far tiles are ~3x larger
 uniform float warp_m = 1.4;                      // metres the tiling is pushed about by a slow noise (no repeat lines up)
 uniform float pom_depth = 0.05;                  // High: parallax depth (m) of the heaviest layer's height map
 uniform float pom_far = 10.0;                    // High: no parallax past this (m)
-uniform float lamp_gain = 4.8;                   // a fire lights the dark ground (see light())
+uniform float lamp_gain = 2.8;                   // a fire lights the dark ground (see light()); 4.8 until 28 Nov, when the ground came up 2.35x: the lawns by the lamps went lime, the cobbles by the fire hot orange
 uniform float lamp_untint = 0.75;                // how much of the cold grade is undone for positional lights
 // The Ashen Rift's scorch (core/world/realm/rift/scorch.gd sets these): a map over scorch_rect (x0 z0 x1 z1),
 // r pale ash drift, g cooled lava flow (0 at its margin .. 1 on its spine), b heat left in it, a burn.

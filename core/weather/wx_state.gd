@@ -27,6 +27,7 @@ static var ground_frost := 0.0           ## 0..1 the ground's frost now (the "fr
 # what the weather has LEFT on the world (core/weather/cover_sim.gd: the cover map; docs/world_aaa/weather_world.md)
 static var shelter := 0.0                ## 0..1 the camera is roofed or walled in (a room, a crypt, underground: Weather's own `shut`): no wind, rain or snow reaches the wanderer
 static var front_rain := 0.0             ## 0..1 the slow front's ordinary rain (Weather.state.rain): it wets him too, more slowly than a downpour
+static var forest := 0.0                 ## 0..1 how wooded the camera's surroundings are (NightAir counts the trees twice a second): calm-night leaf fall, canopy haze
 static var snowfall := 0.0               ## 0..1 snow falling at the camera now (prints fill, the trodden trail fills faster)
 static var ashfall := 0.0                ## 0..1 ash falling at the camera now (prints in ash are hidden sooner)
 static var here := PackedFloat32Array()  ## the 16 cover channels under the wanderer (surface_cover.gdshaderinc order), read back twice a second
@@ -65,7 +66,10 @@ const LIGHT_CLEAR := {
 }
 static var light := LIGHT_CLEAR.duplicate(true)
 static var light_rev := 0                ## counts the frames on which an eased field of `light` moved (wx_light.gd): a reader that eases it again can rest while it holds
-static var lit_by_director := false
+static var lit_by_director := false      ## (still false, 28 Nov: no lighting system renders `local_lights` or the flash yet: weather_fx's two
+                                         ## fallback omnis and the bolts' flash light carry them)
+static var key_by_air := false           ## NightAir renders the contract's key, ambient and sky light (set while it runs): weather_fx's own
+                                         ## stand-in key stands down (28 Nov: both lit a fire sky, aurora or blood moon at once)
 static var _locals := {}                 ## owner key -> {pos, color, energy, range}
 
 

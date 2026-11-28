@@ -24,9 +24,13 @@ extends Node
 ##     the air bright enough to carry its light.
 ##   5 CONTACT: contact_ao.gd's pooled blob decals (trunks, rocks, the wanderer and folk), attached from here.
 ##   6 MOON global: `moon_dir_w` (toward the moon, world) for the characters' moon-side rim, set when it moves.
+##   8 CALM AO (28 Nov): SSAO and SSIL eased in on High while no foe is awake near the wanderer (core/world/calm_ao.gd).
+##   7 PANES (28 Nov): the nearest lit windows (shaft lights kept by the budget) each get a pooled AreaLight3D in the pane
+##     (core/world/pane_glow.gd; Godot 4.7): the glowing rectangle lights the sill, the wall and a face that comes near.
 ## Attached by world/main.gd. Load by path (no class_name). `--no-light-director` to A/B.
 
 const TickPhase := preload("res://core/util/tick_phase.gd")
+const PaneGlow := preload("res://core/world/pane_glow.gd")   ## 7 PANES (28 Nov): the nearest lit windows' soft area light
 const BUDGET := [14, 24, 36]                ## local lights kept lit, by Settings.detail
 const BUDGETED := [&"lamp", &"shaft", &"fill", &"hero_fill", &"glimmer", &"beacon", &"realm", &"river"]
 const PRIORITY := {&"beacon": 0.6, &"shaft": 0.9, &"lamp": 1.0, &"hero_fill": 1.0, &"realm": 1.0, &"fill": 1.15,
@@ -67,6 +71,7 @@ var _bwant := PackedFloat32Array()          ## slot -> 0 or 1
 var _bwork: Array = []                      ## scratch: the sources picked this pass
 var _bactive := 0
 var _bholder: Node3D = null
+var _panes: PaneGlow = null
 var _moon: DirectionalLight3D = null
 var _moon_last := Vector3.ZERO
 var _moon_n := 0
@@ -88,6 +93,9 @@ func _ready() -> void:
 	for n in get_tree().root.find_children("*", "Light3D", true, false):
 		_on_added(n)
 	_build_bounce()
+	_panes = PaneGlow.new()
+	_panes.build(self)
+	add_child((load("res://core/world/calm_ao.gd") as GDScript).new())    # 8 SSAO + SSIL on High while no fight is on (calm_ao.gd)
 	(load("res://core/world/contact_ao.gd") as GDScript).new().attach_to(self)
 	add_child((load("res://core/world/night_air.gd") as GDScript).new() as Node)     # canopy haze, cloud shadows, the weather's light
 
@@ -151,6 +159,8 @@ func _process(dt: float) -> void:
 		_fire_shadow(dt)
 	if _bactive > 0:
 		_bounce_ease(dt)
+	if _panes != null and _panes.active > 0:
+		_panes.step(dt)
 
 
 ## Rank the lights in reach; mark the nearest BUDGET kept and the rest cut; find the nearest lit brazier.
@@ -203,6 +213,8 @@ func _budget(at: Vector3) -> void:
 	if bool(_cut.get(_best, false)):
 		_best = null
 	_bounce_pick(cand, keep)
+	if _panes != null:
+		_panes.pick(cand, keep, _cut)
 	_moon_n += 1
 	if _moon_n >= MOON_TICKS:
 		_moon_n = 0

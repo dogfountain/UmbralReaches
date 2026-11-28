@@ -97,6 +97,7 @@ var cloud_dir := Vector2(0.8, 0.6)
 
 func _ready() -> void:
 	name = "NightAir"
+	WxState.key_by_air = true                # (this node renders the weather's key, ambient and sky light: weather_fx's stand-in stands down)
 	_t = TickPhase.first(self, 0.5)
 	get_tree().node_added.connect(_on_added)
 	for n in get_tree().root.find_children("*", "CollisionShape3D", true, false):
@@ -205,6 +206,7 @@ func _process(dt: float) -> void:
 		if _log:
 			print("NIGHTAIR trees %.0f forest %.2f haze %.4f cells %d" % [tn, _forest, _haze_mat.get_shader_parameter("density"), _grid.size()])
 	_forest = move_toward(_forest, _forest_goal, dt * 0.35)
+	WxState.forest = _forest
 	if ticked:
 		var cards := LightingQuality.tier() == 0 or not Settings.fog_enabled
 		if cards != _cards_on:
@@ -424,6 +426,8 @@ func _offset(prop: String, want: float) -> void:
 
 
 func _exit_tree() -> void:
+	WxState.key_by_air = false
+	WxState.forest = 0.0
 	if get_tree().node_added.is_connected(_on_added):
 		get_tree().node_added.disconnect(_on_added)
 	Reg.light_key = 1.0

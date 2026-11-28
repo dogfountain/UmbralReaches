@@ -469,6 +469,33 @@ Strips from `zz/wanderer_clips_review` on lavapipe (the real runtime, the GPU cl
   walk into a run it stays outside in all 12 frames. (3) The cloak and sleeve chains a little freer and the chains' wind cap
   1.5 -> 2.2: in a standing gale the change is small (the mantle is a short shoulder cape); a sprint still keeps the legs covered.
   Quick tier, enemies_r34 and boss tests pass.
+- **The air, the windows, the leaves and the shade between things (29 Nov; Luke: "fix all except 3 ... polish all the systems
+  around this topic ... critique them if things are not fully connected").** Done and seen:
+  (1) THE AIR ANSWERS THE BODY (`core/weather/air_push.gd`): ReactiveWorld feeds the wanderer's (or his horse's) place and velocity
+  every frame; Vfx.ring (radius >= 1.2 m), Vfx.scorch and a big Vfx.impact throw a blast. Shader globals air_body / air_vel /
+  air_blast / air_blast_k. The air pass (weather_air.gdshader) looks each drop layer up where its drops came from, thins them in
+  the body and a blast's heart; rain and hail swerve a quarter as far as flakes, ash and embers (push_k). The near GPU pools
+  carry render layer 16 and two GPUParticlesAttractorSphere3D (body: -6 - 2.2 x speed; blast: -60 x strength) push them. Seen in
+  zz/atmos_studio `--body=6` (frozen air, without / with / 0.15 s after a 3 m blast): flakes clear off the body and are thrown by
+  the blast; a first try bent the rain into arcs over his head (now a capsule, rain at 0.25). Spell, fire and ward particles
+  are NOT on layer 16 on purpose (the body attractor sits on the wanderer: his own charge swirl would be blown off him).
+  (2) WINDOW LIGHT (`core/world/pane_glow.gd`, LightDirector part 7): the nearest lit window shafts (budget-kept, 26 m) each get a
+  pooled AreaLight3D in the pane, facing out level, 0 / 2 / 4 by tier. At Hearthward 4 found (WindowTrail_118/148, UpperTrail_136,
+  DoorTrail; `--pane-log`); A/B `--no-panes`: the ground and a figure under the windows +3..6 of 255 at gain 1.6, so 3.0 now.
+  (3) LEAVES ON A CALM NIGHT: a fifth near pool, `leaf`, profile leaf_fall (tumbling cards from canopy height, ten-second fall),
+  its amount from WxState.forest (NightAir's tree count, now published), fewer in snow, none in a gale (the flake pool's debris
+  then). Seen in zz/atmos_studio `--forest=1`. Rain, snow and hail are thinned 45 % under a full wood (CANOPY_SHELTER).
+  (4) CALM AO (`core/world/calm_ao.gd`, LightDirector part 8): SSAO + SSIL eased in on High while Stamina.in_fight() is false,
+  out in a fight. A/B `--no-calm-ao`: the eaves, sills and log joints darken. Its cost on Luke's PC is not measured.
+  (5) Connections fixed: weather_fx's stand-in key light and NightAir's sky light BOTH lit a fire sky, aurora, blood moon (the
+  contract's `lit_by_director` was never set, so the stand-in never stood down): `WxState.key_by_air` now. The dead bark (snags,
+  fallen logs, stumps) at 0.65 of its colour: it was three times the oak's albedo and the palest thing in the wood (log 80 -> 57
+  blue, stump 100 -> 65). The ground's lamp gain 4.8 -> 2.8 now the ground is 2.35x brighter (the lawns under lamps went lime).
+  NOT connected still: WxState `local_lights` and the lightning flash are drawn by weather_fx's two fallback omnis and the bolts'
+  own lights, outside the LightDirector's budget (`lit_by_director` stays false); moths, fireflies and glimmers (MultiMesh) and
+  fire embers ignore the air push; the grass is parted by two inputs (player.gd push_pos and the trample field); pale blue
+  flecks on the lawns at Hearthward (flat litter or stones catching the sky) stand out more now the turf is brighter: not looked
+  at yet.
 - **The night's plants and ground, 28 Nov evening.** Fixed and seen in stills: the fen's glowing blossoms burned to white
   blobs (flora_leaf glow_k 2.2 -> 0.7); the dead willows' hanging moss drew as pale flat panels from ~25 m (its thin strands'
   mips filled solid by mip_boost: a fifth of the boost there, ragged ends, 0.62 of the colour). The ground brightened to match

@@ -22,6 +22,10 @@ var hold := 24
 var shift := 0.0                    ## --shift=metres: a second north still from a step to the right, time held
 var turn := 0.0                     ## --turn=degrees: and one with the view turned right, time held
 const WxState := preload("res://core/weather/wx_state.gd")
+const AirPush := preload("res://core/weather/air_push.gd")
+var forest := -1.0                  ## --forest=0..1: hold WxState.forest (the calm-night leaf fall under trees) with the weather renderer up
+var body_spd := -1.0                ## --body=m/s: a stand-in wanderer 3.5 m ahead crossing the view; stills of the same frozen instant
+                                    ## without him (_north_air0), with him (_north_air1) and 0.15 s after a 3 m blast beside him (_north_blast)
 const Kinds := preload("res://core/weather/weather_kinds.gd")
 
 
@@ -41,6 +45,10 @@ func _ready() -> void:
 			front = a.trim_prefix("--front=")
 		elif a.begins_with("--hold="):
 			hold = int(a.trim_prefix("--hold="))
+		elif a.begins_with("--forest="):
+			forest = float(a.trim_prefix("--forest="))
+		elif a.begins_with("--body="):
+			body_spd = float(a.trim_prefix("--body="))
 		elif a.begins_with("--shift="):
 			shift = float(a.trim_prefix("--shift="))
 		elif a.begins_with("--turn="):
@@ -106,6 +114,30 @@ func _ready() -> void:
 		img.save_png("%s/%s_%s.png" % [out, tag, view[0]])
 		if view[0] == "north":
 			_report(img, cam)
+			if body_spd >= 0.0:
+				var at := Vector3(0.0, 1.0, -3.5)
+				_mesh(_capsule(), at, Color(0.05, 0.05, 0.06))
+				Engine.time_scale = 0.0
+				# (the near pools are GPU particles: their clock does not stop, so they are hidden and the frozen air pass alone compared)
+				for g in get_tree().root.find_children("Wx*", "GPUParticles3D", true, false):
+					(g as GPUParticles3D).visible = false
+				var wfx := get_tree().root.find_child("WeatherFx", true, false)
+				if wfx != null:
+					wfx.set(&"_warming", true)        # (its _process stands still: the air's uniforms hold; the shader globals still reach it)
+				AirPush.step(0.016, at, Vector3.ZERO, false)
+				for f in 3:
+					await get_tree().process_frame
+				get_viewport().get_texture().get_image().save_png("%s/%s_north_air0.png" % [out, tag])
+				AirPush.step(0.016, at, Vector3(body_spd, 0.0, 0.0), true)
+				for f in 3:
+					await get_tree().process_frame
+				get_viewport().get_texture().get_image().save_png("%s/%s_north_air1.png" % [out, tag])
+				AirPush.blast(at + Vector3(1.2, -0.6, -0.8), 3.0, 1.0)
+				AirPush.step(0.15, at, Vector3(body_spd, 0.0, 0.0), true)
+				for f in 3:
+					await get_tree().process_frame
+				get_viewport().get_texture().get_image().save_png("%s/%s_north_blast.png" % [out, tag])
+				Engine.time_scale = 1.0
 			if shift != 0.0 or turn != 0.0:
 				# the same instant from a step to the right, then with the view turned (time held: only the camera differs).
 				# A field that stands in the world slides its near drops far and its far ones hardly; a turn moves them as it moves the land.
@@ -159,6 +191,13 @@ func _mesh(m: Mesh, at: Vector3, col: Color) -> void:
 	add_child(mi)
 
 
+func _capsule() -> CapsuleMesh:
+	var c := CapsuleMesh.new()
+	c.radius = 0.3
+	c.height = 1.8
+	return c
+
+
 func _plane(s: float) -> PlaneMesh:
 	var p := PlaneMesh.new()
 	p.size = Vector2(s, s)
@@ -176,8 +215,15 @@ func _cone(r: float, h: float) -> CylinderMesh:
 
 ## The weather's renderer and light on this scene, as the Weather node would drive them (core/life/wildlife/weather.gd is the Realm's:
 ## its fog offsets are put on the Environment here by the same formulas).
+func _process(_dt: float) -> void:
+	if forest >= 0.0:
+		WxState.forest = forest                 # (process_priority 100: after NightAir, which counts no TreeBody here)
+
+
 func _weather(env: Environment) -> void:
-	if wx == "" and front == "":
+	if forest >= 0.0:
+		process_priority = 100
+	if wx == "" and front == "" and forest < 0.0:
 		return
 	var air: Node = (load("res://core/world/night_air.gd") as GDScript).new()
 	add_child(air)

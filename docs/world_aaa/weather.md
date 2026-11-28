@@ -95,6 +95,11 @@ somewhere, while a night still contains clear stretches (a slot rests 20-75 s, a
 The second pass (24 Nov, after the lead's 23-kind review sent the first back: "no rain streaks at all", "the lens drops read as soft white blobs",
 "no funnel", "no fog volume", "giant out-of-focus orbs") rebuilt the air, the particles, the lens, the funnel and the lights:
 
+- **29 Nov additions.** The air parts round the wanderer and is thrown by spell blasts (`air_push.gd`, see reactive_world.md "The air");
+  a fifth near pool, `leaf`, drops tumbling leaves from canopy height on any night under trees (WxState.forest from NightAir's tree
+  count; fewer in snow, none in a gale); under a full wood the rain, snow and hail are thinned 45 % (CANOPY_SHELTER); NightAir sets
+  `WxState.key_by_air` and the renderer's own stand-in key light stands down (both lit the sky kinds before). Still owed: the
+  weather's `local_lights` and the lightning flash are lit by this renderer's own fallbacks, outside the LightDirector's budget.
 - **The air** (`weather_air.gdshader`, ONE full-screen pass, `weather_fx.gd` drives it): depth layers round the camera (3/4/5 cylinders by tier at 1.6, 3.2, 6.4,
   12.8, 25.6 m, each intersected analytically along the view ray and skipped behind the scene's depth) holding fields of drops that fall in a frame of their own
   (so every drop moves at its real speed and slants with the crosswind seen on screen), stretched along their motion, width clamped to a pixel with the alpha

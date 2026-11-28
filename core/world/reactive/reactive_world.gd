@@ -18,6 +18,7 @@ const FootprintsScript := preload("res://core/world/reactive/footprints.gd")
 const RipplesScript := preload("res://core/world/reactive/ripples.gd")
 const WxState := preload("res://core/weather/wx_state.gd")
 const TickPhase := preload("res://core/util/tick_phase.gd")
+const AirPush := preload("res://core/weather/air_push.gd")
 
 const MAXN := 16
 enum { PLAYER, HORSE, FOE }
@@ -48,6 +49,8 @@ var _n := 0
 var _wet := 0.0
 var _frost := 0.0
 var _player: Node3D = null
+var _air_last := Vector3.INF                   ## the primary pusher's last place (the air's own velocity, eased: AirPush)
+var _air_vel := Vector3.ZERO
 
 
 static func attach(root: Node) -> void:
@@ -83,6 +86,9 @@ func _ready() -> void:
 func _exit_tree() -> void:
 	if rings != null:
 		rings.release()
+	AirPush.reset()
+	RenderingServer.global_shader_parameter_set(&"air_body", Vector4(0.0, -500.0, 0.0, 0.0))
+	RenderingServer.global_shader_parameter_set(&"air_blast_k", 0.0)
 
 
 func _process(dt: float) -> void:
@@ -99,9 +105,29 @@ func _process(dt: float) -> void:
 		_wind_t = TickPhase.next(_wind_t, WIND_EVERY)
 		_wind(WIND_EVERY)
 	_slots(dt, cam.global_position)
+	_air(dt)
 	sim.tick(dt, Vector2(cam.global_position.x, cam.global_position.z))
 	prints.step(dt)
 	rings.step(dt)
+
+
+# --- the air round the wanderer (core/weather/air_push.gd: the rain, snow and embers part round him) -------------------
+
+func _air(dt: float) -> void:
+	var nd: Node3D = _node[0] if _node.size() > 0 else null
+	var on := nd != null and is_instance_valid(nd) and nd.is_inside_tree() and WxState.shelter < 0.5
+	if not on:
+		_air_last = Vector3.INF
+		_air_vel = Vector3.ZERO
+		AirPush.step(dt, Vector3(0.0, -500.0, 0.0), Vector3.ZERO, false)
+		return
+	var p := nd.global_position
+	if _air_last != Vector3.INF and p.distance_squared_to(_air_last) < 25.0:
+		_air_vel = _air_vel.lerp((p - _air_last) / dt, minf(dt * 10.0, 1.0))
+	else:
+		_air_vel = Vector3.ZERO                # (a teleport or the first frame: no streak of wind across the map)
+	_air_last = p
+	AirPush.step(dt, p + Vector3(0.0, 1.3 if int(_kind[0]) == HORSE else 1.0, 0.0), _air_vel, true)
 
 
 # --- who is near ------------------------------------------------------------------------------------

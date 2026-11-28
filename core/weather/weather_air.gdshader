@@ -60,6 +60,41 @@ uniform float hstreak = 0.0;              // wind-blown streaks and rolls in it
 uniform vec2 hwind = vec2(0.0);           // xz m/s
 uniform float hground = 0.0;              // world y of the ground under the camera
 
+// THE AIR ANSWERS THE BODY (core/weather/air_push.gd; 28 Nov): the wanderer's body holds the drops aside, wider the faster he goes,
+// and drags a wake; a spell blast throws a ring of air out. Each drop layer is looked up where its drops CAME from (p - the push),
+// so the field stretches open round him instead of drops passing through him, and inside the body or a blast's heart it thins.
+global uniform vec4 air_body;             // centre xyz, reach (m; 0 none)
+global uniform vec4 air_vel;              // velocity xyz, speed
+global uniform vec4 air_blast;            // centre xyz, the front's radius now
+global uniform float air_blast_k;         // its strength now (0 none)
+uniform float push_k = 1.0;               // how far this kind swerves (weather_fx.gd: rain and hail 0.25, they are heavy; flakes, ash, embers 1)
+
+vec3 air_disp(vec3 p, out float core) {
+	vec3 d = vec3(0.0);
+	core = 0.0;
+	if (air_body.w > 0.0) {
+		vec3 r = p - air_body.xyz;
+		r.y = max(abs(r.y) - 0.75, 0.0);      // a body is a capsule: as tall as he is, then a reach above his head and below his feet
+		float R = air_body.w;
+		float k = exp(-dot(r, r) / (R * R));
+		vec2 o = r.xz / max(length(r.xz), 0.08);
+		d.xz += o * k * R * (0.3 + 0.04 * min(air_vel.w, 10.0)) * push_k;
+		d += air_vel.xyz * k * 0.07 * push_k; // the wake: what he passes is dragged after him (0.7 m at a 10 m/s dash)
+		core = max(core, k * smoothstep(0.3, 3.0, air_vel.w + 0.6) * mix(0.6, 1.0, push_k));
+	}
+	if (air_blast_k > 0.001) {
+		vec3 r = p - air_blast.xyz;
+		float dist = length(r);
+		float front = air_blast.w;
+		float wdt = front * 0.35 + 0.5;
+		float band = exp(-(dist - front) * (dist - front) / (wdt * wdt));
+		float inside = 1.0 - smoothstep(0.0, front, dist);
+		d += r / max(dist, 0.08) * air_blast_k * (band * 1.2 + inside * 0.6) * push_k;
+		core = max(core, air_blast_k * inside);
+	}
+	return d;
+}
+
 const float SECTORS = 16.0;               // the parts of the sky a drop layer is cut in (each has its own world axis)
 const float SECT_W = 0.39269908;          // TAU / SECTORS
 
@@ -184,6 +219,8 @@ void fragment() {
 		sk = mod(sk, SECTORS);
 		float slant = clamp(dot(wdrift, ax) / fsp, -3.0, 3.0);
 		float sl = sqrt(1.0 + slant * slant);
+		float acore;
+		p -= air_disp(p, acore);
 		float xs = dot(p.xz, ax) + slant * p.y;
 		float ys = p.y + travel;
 		// near the eye a drop is out of focus: wider and fainter by as much (a camera in rain shows no hard lines at arm's length)
@@ -200,7 +237,7 @@ void fragment() {
 		// (rows wrap every 256 m, as `travel` does: the field is the same field when the script's sum wraps)
 		vec2 cell = vec2(cx, mod(floor(yy), 256.0 / ch));
 		float hh = h12(cell + float(i) * 17.31 + sk * 5.77);
-		float dk = dens;
+		float dk = dens * (1.0 - 0.85 * acore);
 		if (clump > 0.001) {
 			float m = texture(noise, vec2(xs * 0.012 + clock * 0.02, p.y * 0.03 - clock * 0.015)).r;
 			dk *= mix(1.0, smoothstep(0.38, 0.7, m) * 1.7, clump);

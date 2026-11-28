@@ -39,6 +39,11 @@ const MOTE_SH := preload("res://core/weather/weather_mote.gdshader")
 const MOTE_ADD_SH := preload("res://core/weather/weather_mote_add.gdshader")
 const FOG_SH := preload("res://core/weather/weather_fog.gdshader")
 const RL := preload("res://core/world/realm/realm_land.gd")
+const AirPush := preload("res://core/weather/air_push.gd")
+const LEAF_COUNT := [36, 64, 96]         ## the calm-night leaf pool's size by tier (ten-second leaves: ~10 on screen at Medium under a full wood)
+const CANOPY_SHELTER := 0.45           ## the share of the rain, snow and hail a full wood's crowns catch before it reaches the eye
+const LEAF_DENS := 0.85                 ## its amount_ratio under a full wood on a still night
+const AIR_PUSH_LAYER := 1 << 15         ## render layer 16: only the near weather pools feel the air attractors (spell and fire particles keep their own paths)
 
 const SKY_R := 60.0
 const WIND_MS := 16.0                     ## m/s of a full gale (WxState.strength 1)
@@ -74,6 +79,9 @@ var front_rain := -1.0           ## a review scene's hold on the front's rain 0.
 var front_kind := ""             ## ... and its kind: "rain" or "sleet"
 
 var _pools := {}                 ## pool name -> {node, pm, mat, cur, ratio, base_dir, windk, yoff, fwd, dir_sent}
+var _att_body: GPUParticlesAttractorSphere3D     ## the wanderer's body in the near pools' air (AirPush): flakes and drops swerve round him
+var _att_blast: GPUParticlesAttractorSphere3D    ## the live blast (AirPush.blast): throws them out
+var _blast_q: Array = []
 var _sky: MeshInstance3D
 var _sky_mat: ShaderMaterial
 var _sky_cache := {}
@@ -142,9 +150,11 @@ func setup(w: Variant, d: Variant, t: int) -> void:
 	tier = t
 	_tick = TickPhase.first(self, 0.1)              # each periodic tick on its own frame phase (core/util/tick_phase.gd)
 	_ground_t = TickPhase.first(self, 0.25)
-	var counts := {"streak": LightingQuality.wx_streak(), "flake": LightingQuality.wx_flake(), "glow": LightingQuality.wx_glow(), "chunk": LightingQuality.wx_chunk()}
+	var counts := {"streak": LightingQuality.wx_streak(), "flake": LightingQuality.wx_flake(), "glow": LightingQuality.wx_glow(), "chunk": LightingQuality.wx_chunk(),
+		"leaf": LEAF_COUNT[clampi(t, 0, 2)]}
 	for p: String in POOLS:
 		_build_pool(p, int(counts[p]))
+	_build_attractors()
 	_build_sky()
 	_build_key()
 	_build_post()
@@ -166,9 +176,50 @@ func setup(w: Variant, d: Variant, t: int) -> void:
 
 # --- building --------------------------------------------------------------------------------------------------
 
+## The air's two attractors (core/weather/air_push.gd), on render layer 16 only: the near pools carry that layer.
+func _build_attractors() -> void:
+	_att_body = GPUParticlesAttractorSphere3D.new()
+	_att_body.name = "AirBody"
+	_att_body.cull_mask = AIR_PUSH_LAYER
+	_att_body.radius = 1.0
+	_att_body.strength = 0.0
+	_att_body.attenuation = 1.4
+	_att_body.directionality = 0.0
+	add_child(_att_body)
+	_att_blast = GPUParticlesAttractorSphere3D.new()
+	_att_blast.name = "AirBlast"
+	_att_blast.cull_mask = AIR_PUSH_LAYER
+	_att_blast.radius = 1.0
+	_att_blast.strength = 0.0
+	_att_blast.attenuation = 0.8
+	add_child(_att_blast)
+
+
+## Every frame: the attractors stand where AirPush says. A body pushes out (negative strength) harder the faster it moves; a blast
+## pushes out hard and dies with its front.
+func _attractors_step() -> void:
+	if _att_body == null:
+		return
+	var b := AirPush.body()
+	if b.w > 0.0:
+		var v := AirPush.velocity()
+		_att_body.global_position = Vector3(b.x, b.y, b.z)
+		_att_body.radius = b.w * 2.2
+		_att_body.strength = -(6.0 + 2.2 * minf(v.w, 10.0))
+	elif _att_body.strength != 0.0:
+		_att_body.strength = 0.0
+	if AirPush.live_blast(_blast_q):
+		_att_blast.global_position = _blast_q[0]
+		_att_blast.radius = float(_blast_q[1]) + 1.5
+		_att_blast.strength = -60.0 * float(_blast_q[2])
+	elif _att_blast.strength != 0.0:
+		_att_blast.strength = 0.0
+
+
 func _build_pool(pool: String, amount: int) -> void:
 	var g := GPUParticles3D.new()
 	g.name = "Wx" + pool.capitalize()
+	g.layers = 1 | AIR_PUSH_LAYER
 	g.amount = amount
 	g.lifetime = 4.0
 	g.local_coords = false
@@ -320,6 +371,7 @@ func _process(delta: float) -> void:
 	var roof := float(weather.get("outdoor")) if weather != null else 1.0
 	_out = lerpf(_out, roof * (1.0 - Reg.indoor), 1.0 - exp(-delta / 0.6))
 	_pools_step(cam, delta)
+	_attractors_step()
 	_air_step(cam, delta)
 	_fog_step(cam, delta)
 	_sky_step(cam, delta)
@@ -347,6 +399,11 @@ func _targets() -> void:
 	_dens.clear()
 	for p: String in POOLS:
 		_dens[p] = {"id": "", "dens": 0.0}
+	# the calm night's leaves under trees (no weather kind asks for them): fewer in snow, none in a gale (the flake pool's debris
+	# carries the leaves then), none indoors (_out)
+	var lf := WxState.forest * LEAF_DENS * (1.0 - 0.75 * WxState.snowfall) * (1.0 - smoothstep(0.5, 0.9, WxState.gale))
+	if lf > 0.02:
+		_dens["leaf"] = {"id": "leaf_fall", "dens": lf}
 	var sky_sum := 0.0
 	var ca := Vector3.ZERO
 	var cb := Vector3.ZERO
@@ -513,6 +570,8 @@ func _pools_step(cam: Camera3D, delta: float) -> void:
 		var g: GPUParticles3D = pl.node
 		var want_id := String(want.id)
 		var dens := float(want.dens) * _out
+		if p == "streak" or p == "flake" or p == "chunk":
+			dens *= 1.0 - CANOPY_SHELTER * WxState.forest       # (the crowns catch rain, snow and hail; the leaves are the wood's own)
 		var cur := String(pl.cur)
 		# a profile change: fade the pool out, swap while it is empty, fade in
 		var goal := dens
@@ -646,6 +705,7 @@ func _air_step(cam: Camera3D, delta: float) -> void:
 	var pr: Dictionary = AIR[_air_cur]
 	if not c.has("mode"):
 		_s(m, c, "mode", int(pr.mode))
+		_s(m, c, "push_k", float(pr.get("push", 0.25 if int(pr.mode) == 0 else 1.0)))   # (rain and hail are heavy: they barely swerve)
 		_s(m, c, "pcol", pr.pcol)
 		_s(m, c, "scol", pr.get("scol", Color(0.5, 0.55, 0.65, 0.3)))
 		_s(m, c, "rad", float(pr.rad))
@@ -668,7 +728,8 @@ func _air_step(cam: Camera3D, delta: float) -> void:
 	_s(m, c, "wdrift", wd)
 	_s(m, c, "fall_speed", af)
 	_s(m, c, "slen", slen)
-	_s(m, c, "dens", _air_k)
+	# under a wood's canopy what falls from above is thinned (WxState.forest, NightAir's tree count): the crowns catch it
+	_s(m, c, "dens", _air_k * ((1.0 - CANOPY_SHELTER * WxState.forest) if fall > 0.0 else 1.0))
 	_s(m, c, "sheets", _air_sheet)
 
 
@@ -751,7 +812,7 @@ func _sky_step(cam: Camera3D, delta: float) -> void:
 		_s(_sky_mat, _sky_cache, "drift", _drift)
 		_s(_sky_mat, _sky_cache, "clock", _clock)
 	# the key light: the weather's colour on the land, eased (the lighting system takes it over once it renders WxState.light)
-	_light_e = lerpf(_light_e, 0.0 if WxState.lit_by_director else _light_t, k)
+	_light_e = lerpf(_light_e, 0.0 if WxState.lit_by_director or WxState.key_by_air else _light_t, k)
 	var lv := _light_e > 0.004
 	if _key.visible != lv:
 		_key.visible = lv

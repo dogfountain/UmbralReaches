@@ -73,3 +73,13 @@ agent: `wind_dir`, `wind_strength` (the cloth); `wetness`, `frost` (the prints).
 Spring-back and decay are exp(-dt / tau) (rate-independent); the field steps every frame at every tier (no stepping to
 interpolate); the torus never scrolls (no resample, no pop); rings and puffs ease in and out; flag turn is eased; footprints fade
 in over 0.08 s. A footprint pool wrap can retire a print still visible (128 prints at about one a metre: 100+ m of trail).
+
+## The air (29 Nov)
+
+`core/weather/air_push.gd` is the one place that says where the air is being pushed. ReactiveWorld hands it the primary
+pusher (the wanderer or his horse) every frame; `Vfx.ring`, `Vfx.scorch` and a big `Vfx.impact` add blasts. It publishes
+`air_body`, `air_vel`, `air_blast`, `air_blast_k` (project shader globals). Readers: `weather_air.gdshader` (the drop layers
+are looked up where their drops came from, so the field opens round the body and is thrown by a blast; rain swerves a quarter
+as far as snow, ash and embers) and WeatherFx's near pools through two particle attractors on render layer 16. Anything else
+that should feel it (fire embers, motes) can read the globals or join layer 16; spell particles must not (the body attractor
+sits on the wanderer). Studio check: `zz/atmos_studio.tscn -- --wx=blizzard --body=6`.

@@ -10,6 +10,7 @@ extends RefCounted
 const ShotLight := preload("res://core/vfx/shot_light.gd")
 const Access := preload("res://ui/access.gd")
 const RING_SHADER := preload("res://world/vfx/ring_wave.gdshader")
+const AirPush := preload("res://core/weather/air_push.gd")       ## a shock ring, a scorch, a heavy hit throws the air (rain, snow, embers) out
 
 static var _dot: GradientTexture2D
 static var _scorch_tex: GradientTexture2D
@@ -404,6 +405,8 @@ static func ring(at: Vector3, radius: float, color: Color, time := 0.45, width :
 	var h := host()
 	if h == null:
 		return
+	if radius >= 1.2:
+		AirPush.blast(at, radius, clampf(0.45 + 0.12 * radius, 0.5, 1.2) * minf(energy, 1.5))
 	if _ring_mesh == null:
 		_ring_mesh = PlaneMesh.new()
 		_ring_mesh.size = Vector2(2.0, 2.0)
@@ -579,6 +582,7 @@ static func scorch(at: Vector3, radius: float, glow: Color, time := 2.5) -> void
 	var h := host()
 	if h == null:
 		return
+	AirPush.blast(at, maxf(radius * 1.4, 1.5), 0.9)
 	if _scorch_tex == null:
 		var g := Gradient.new()
 		g.set_color(0, Color(0, 0, 0, 0.95))
@@ -682,6 +686,8 @@ static func impact(at: Vector3, color: Color, dir := Vector3.ZERO, big := false)
 	var h := host()
 	if h == null:
 		return
+	if big:
+		AirPush.blast(at, 2.4, 0.7)
 	var d := dir.normalized() if dir.length_squared() > 0.01 else Vector3.UP
 	var spread := 55.0 if dir.length_squared() > 0.01 else 180.0
 	# sparks: keyed on a quantised direction so the preset count stays bounded (Vfx caches per opts)
