@@ -1,7 +1,7 @@
 extends Control
 ## The weather's screen layer on its own (core/weather/weather_post.gdshader: frost at the screen's edges, tint, vignette) over a
 ## night-blue backdrop with a few bright points, at the frost values given: one still each.
-##   xvfb-run -a godot --path . --rendering-driver vulkan --audio-driver Dummy --resolution 1280x720 res://zz/lens_probe.tscn -- [--out=/tmp/lens] [--frost=0.4,0.8,1.0] [--tag=a]
+##   xvfb-run -a godot --path . --rendering-driver vulkan --audio-driver Dummy --resolution 1280x720 res://zz/lens_probe.tscn -- [--out=/tmp/lens] [--frost=0.4,0.8,1.0] [--tag=a] [--blizzard]
 var out := "/tmp/lens"
 var tag := "a"
 var vals: Array = [0.4, 0.8, 1.0]
@@ -45,6 +45,9 @@ void fragment() {
 	r.material = mat
 	add_child(r)
 	mat.set_shader_parameter("frost", float(vals[0]))
+	if "--blizzard" in OS.get_cmdline_user_args():       # the blizzard's own tint and vignette under the ice (weather_kinds.gd "post")
+		mat.set_shader_parameter("tint", Color(0.7, 0.8, 1.0, 0.18))
+		mat.set_shader_parameter("vig", 0.3)
 
 
 func _process(_dt: float) -> void:

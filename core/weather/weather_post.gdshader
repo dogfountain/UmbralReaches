@@ -84,7 +84,7 @@ void fragment() {
 		vec2 e2 = min(uv, 1.0 - uv) * vec2(aspect, 1.0);
 		float inward = -log(exp(-e2.x * 9.0) + exp(-e2.y * 9.0)) / 9.0;      // from the nearest edge, deeper in the corners (screen heights)
 		float n = vnoise(p * 2.6 + 3.0) * 0.65 + vnoise(p * 9.0 + 7.0) * 0.35;
-		float reach = frost * (0.012 + 0.42 * n * n * n);
+		float reach = frost * (0.012 + 0.42 * n * n * n) * (0.3 + 1.5 * vnoise(p * 7.3 + 11.0));    // ragged: no clean frame
 		float g = 1.0 - inward / max(reach, 0.0001);                          // 1 at the screen's edge, 0 at the front
 		if (g > 0.0) {
 			vec2 cc = (uv - 0.5) * vec2(aspect, 1.0);
@@ -101,8 +101,13 @@ void fragment() {
 			float lit = 0.3 + 0.7 * fract(a.w * 13.7);                        // each feather catches the light differently
 			float ice = born * (0.04 + 0.08 * a.w + fa * 0.6 * lit + seam * 0.12) + born_b * (fb * 0.28 * (0.4 + 0.6 * b.w) + glint * 0.55);
 			ice *= 0.35 + 0.65 * smoothstep(0.0, 0.7, g);                     // thin at the front, thick at the rim
-			col.rgb += vec3(0.72, 0.87, 1.0) * clamp(0.3 + ice * 1.2, 0.0, 1.2);
-			col.a += clamp(ice, 0.0, 0.8) * (0.55 + 0.45 * frost);
+			// the ice lies OVER the tint and the vignette (28 Nov: it was added to their colour whole, so wherever the weather also
+			// tinted the frame the front showed as a hard line, a rounded window round the screen: seen in the Realm's blizzard)
+			float ia = clamp(ice, 0.0, 0.8) * (0.55 + 0.45 * frost);
+			vec3 ic = vec3(0.72, 0.87, 1.0) * clamp(0.3 + ice * 1.2, 0.0, 1.2);
+			float oa = ia + col.a * (1.0 - ia);
+			col.rgb = (ic * ia + col.rgb * col.a * (1.0 - ia)) / max(oa, 0.0001);
+			col.a = oa;
 		}
 	}
 
