@@ -411,6 +411,22 @@ were never imported there. So a script fix with a quick test is checked before i
 | The robe under a roof | The robe's wind, its flutter, his lean into the wind, his hunch and his soaking read the open sky's weather with no thought for shelter: inside the Keg in a storm his robe streamed and he was drenched. Ordinary front rain never wetted him at all (only the intense kinds did). | The weather publishes its own "roofed or walled in" (`WxState.shelter`) and the front's rain (`WxState.front_rain`); `wanderer_motion.gd` scales all of it by the open sky. By the code; not seen. |
 | Weather on ground a site cut down | `Weather._roofed` calls the camera underground when it is 4 m under `RealmLand.height_at`, which was the designed ground: standing in the open on ground a site had cut more than 4 m down (the Greyfell keep, the Arches, the Pans, Fallowmere: up to 16 m) shut the weather and the ground haze off. | Follows the ground as built (the fix above this table's). |
 
+**The robe in the weather, seen (28 Nov; Luke: "does the wind constantly blow the clothing back and forth like real life?").**
+Strips from `zz/wanderer_clips_review` on lavapipe (the real runtime, the GPU cloth), `--cam=side` and `--cam=back`:
+
+- Rain darkens the cloth and it hangs limper; a blizzard lays snow on the hood and shoulders and he hunches into it. Both as meant.
+- **A standing gale hardly moves the skirt.** `stand_gale` (strength 1, gale 1, a cross wind), six frames over 0.7 s from behind: the
+  skirt hangs even on both sides and barely changes. The wind does reach the solver (11.9 m/s in that segment, the review's own
+  `WCR ROBE ... wind`), and `robe_sim.glsl` pulses it every 1 to 3 s with a flutter on top, so what holds the cloth is its drive
+  toward the cut and its leash, not a missing wind. Most of the motion in the walking strips is the walk's. Open: this was capped
+  on purpose once ("a gale in the weather reel lifted the robe to his waist"), so it wants tuning against frames, not a bigger number.
+- **The skirt rides up to the hips for about 0.2 s** in `walk_blizzard` at 4.8 to 4.95 s when it follows `walk_start, walk,
+  walk_gale` (seen in two runs at the same moment: both legs bare, the skirt bunched at the hips, then it falls back). Not seen
+  from 4.4 to 5.5 s when the blizzard follows `walk_start` alone, so it is not the snow settling; the body's pose numbers show an
+  ordinary walk through it (`--pose`, headless). **Cause not found.** Not a reset (the reset needs a 1.5 m jump or a 0.25 s frame).
+- The review's stretch measure reports single edges at +1,100 to +1,700 % for a frame (`walk_start` t = 0.50, `stand_fog` t = 0):
+  not looked into (one degenerate edge or a real spike).
+
 The map audit probe (`zz/map_audit_probe`, the r39 baseline: 176 blocked way samples, 10 wet, 28 lights in the air) run again on this
 branch: 128 blocked, 4 wet, 28 lights, 0 holes. The blocked samples are gates, a statue's head and town bodies over the way (the
 probe counts anything solid above it) and the oak's mound above; none is new ground in the way.
