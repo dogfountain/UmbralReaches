@@ -61,6 +61,7 @@ const WIND_GAIN := 1.7                   ## the weather's wind on the panels aga
 const BACK_HEAVY := 2.0                  ## the back hem's weight against the air (the rows toward the hem, behind him)
 const OVERLAP_SEP := 0.03                ## m: the inner front kept this far under the outer where they overlap
 const LIFT_MAX := 2.5                    ## m/s2: the most the air lifts a panel (a quarter of its weight)
+const FLAP := 0.05                       ## m/s2 per (m/s)^2 of wind: the ripples that run down the wind and make the cloth beat (robe_sim.glsl)
 const AERO := 0.3                        ## 1/s: the air on a panel's face per m/s of wind across it
 const DRIVE := 2.6                       ## 1/s: back toward the garment as cut, at the hem (stronger up toward the waist)
 const DRIVE_TOP := 14.0
@@ -238,7 +239,7 @@ func setup(skel: Skeleton3D, coats: Array, mats: Array) -> bool:
 	_fb.resize(F_SIZE * 4)
 	_put4(F_TUNE, THICK, MID_THICK, FRICTION, WIND_GAIN)
 	_put4(F_TUNE + 1, LIFT_MAX, AERO, COMPRESS, STRETCH_LIM)
-	_put4(F_TUNE + 2, OVERLAP_SEP, GRAV, 0.0, 0.0)
+	_put4(F_TUNE + 2, OVERLAP_SEP, GRAV, FLAP, 0.0)
 	_mats = mats                          # (the skeleton's "cloth_push_mats": WandererLook appends its snow pass to it later)
 	for m: ShaderMaterial in _mats:
 		_bind(m)

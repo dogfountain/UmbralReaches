@@ -136,6 +136,7 @@ void main() {
 		float COMPRESS = t1.z;
 		float STRETCH_LIM = t1.w;
 		float OVERLAP_SEP = t2.x;
+		float FLAP = t2.z;
 		vec4 prm = pt.prm[i];
 		float w = prm.x;
 		float maxd = prm.y;
@@ -190,6 +191,28 @@ void main() {
 			mat3 rq = mat3(fr.f[F_RQ + s * 3].xyz, fr.f[F_RQ + s * 3 + 1].xyz, fr.f[F_RQ + s * 3 + 2].xyz);
 			vec3 hc = fr.f[F_HC + s].xyz;
 			t += h;
+			if (wn > 0.5 && w > 0.0) {
+				// THE WIND'S OWN SHAPE (28 Nov; Luke's goal: a shirt flying in the wind). The drive back to the cut is a spring of
+				// stiffness drive / h: it held a full gale's push to a few centimetres (a standing gale moved the hem 2 cm in the
+				// frames), and letting it go instead (the drive by the wind's square) shredded the skirt on a walk into a gale. So
+				// the CUT ITSELF goes with the wind: the skirt's target leans downwind, more toward the hem and more on the lee
+				// side (the windward side lies on the legs: the colliders see to that), swells and sinks as a slow billow runs down
+				// the wind (about once a second), and ripples faster on top. The cloth is still driven to one whole shape, so it
+				// cannot tear; its own dynamics and the flapping force below add the rest.
+				float fl = clamp(tlen / 0.95, 0.0, 1.0);
+				float wk = smoothstep(1.5, 16.0, wn);
+				vec3 ro = tg - hc;
+				ro.y = 0.0;
+				float rl = length(ro);
+				vec3 no = rl > 1e-4 ? ro / rl : vec3(0.0);
+				float lee = 0.5 + 0.5 * dot(no, wdir);
+				float ph = dot(tg, wdir) * 3.0 + fl * 2.5 - t * (4.5 + wn * 0.2);
+				float bil = sin(ph) * 0.65 + sin(ph * 1.7 + dot(tg, side) * 4.0 + 0.8) * 0.35;
+				float rp = dot(tg, wdir) * 8.0 + fl * 5.0 - t * (9.0 + wn * 0.5);
+				float rip = sin(rp) * 0.6 + sin(rp * 1.9 + dot(tg, side) * 9.0) * 0.4;
+				float lean = wk * pow(fl, 1.5) * (0.36 + 0.15 * bil) * (0.15 + 0.85 * lee);      // (the windward side hardly: pressed further into the legs it rode up a knee)
+				tg += wdir * lean + vec3(0.0, lean * 0.15, 0.0) + no * (wk * fl * (0.25 + 0.75 * lee) * (0.3 + turb) * (0.07 * bil + 0.045 * rip));
+			}
 			if (i < ncap) {                    // the colliders this substep, swept between the drawn frames
 				vec4 a0 = fr.f[F_CAP + i * 4];
 				vec4 b0 = fr.f[F_CAP + i * 4 + 1];
@@ -221,6 +244,15 @@ void main() {
 				}
 				vec3 rel = wv * WIND_GAIN - v;
 				vec3 af = nrm * (dot(rel, nrm) * AERO * heavy * prm.w);
+				if (wn > 0.5) {
+					// THE FLAPPING (28 Nov; Luke's goal: a shirt flying in the wind): ripples about 0.7 m long that run down the wind
+					// across the cloth at 2 to 3 Hz, each panel thrown along its own normal, harder with the wind's square and its
+					// turbulence. The steady push above only leans the skirt; this is what makes it beat.
+					float wq = min(wn, 16.0);
+					float fp = dot(x, wdir) * 9.0 + x.y * 5.0 - t * (7.0 + wn * 0.7);
+					float flap = sin(fp) * 0.6 + sin(fp * 1.83 + dot(x, side) * 7.0 + 1.1) * 0.4;
+					af += nrm * (wq * wq * FLAP * flap * (0.35 + turb) * heavy * prm.w);
+				}
 				af.y = min(af.y, LIFT_MAX);
 				v += (gacc + af) * h;
 				xpi = x;
@@ -315,7 +347,7 @@ void main() {
 								ivec4 tb = cn.c[e];
 								ivec4 tk = cn.c[e + 1];
 								vec3 kk = vec3(intBitsToFloat(tk.x), intBitsToFloat(tk.y), intBitsToFloat(tk.z));
-								vec3 err = (X[tb.x] + X[tb.z] - X[tb.y] * 2.0 - rq * kk) * intBitsToFloat(tb.w);
+								vec3 err = (X[tb.x] + X[tb.z] - X[tb.y] * 2.0 - rq * kk) * (intBitsToFloat(tb.w) * mix(0.7, 1.0, calm));      // (a little softer in a wind: it ripples)
 								if (SW[tb.x] > 0.0) {
 									X[tb.x] -= err * SW[tb.x];
 								}

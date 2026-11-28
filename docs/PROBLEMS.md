@@ -415,7 +415,17 @@ were never imported there. So a script fix with a quick test is checked before i
 Strips from `zz/wanderer_clips_review` on lavapipe (the real runtime, the GPU cloth), `--cam=side` and `--cam=back`:
 
 - Rain darkens the cloth and it hangs limper; a blizzard lays snow on the hood and shoulders and he hunches into it. Both as meant.
-- **A standing gale hardly moves the skirt.** `stand_gale` (strength 1, gale 1, a cross wind), six frames over 0.7 s from behind: the
+- **The wind's own shape (28 Nov, later the same day; Luke's goal: a shirt flying in the wind).** The cause of the still skirt is
+  the drive back to the cut: in the solver it is a spring of stiffness drive / step, which holds a full gale's push to 5 to 14 cm
+  at the hem. Letting it go (the drive by the wind's square, softer bending, a strong flapping force) SHREDDED the skirt on a walk
+  into a gale (seen; thrown away, never pushed). What is pushed: the skirt's TARGET leans downwind (0.36 m at the lee hem in a
+  gale, 15 % of that on the windward side), swells and sinks as a billow runs down the wind about once a second, and ripples faster
+  on top; plus a small flapping force (`FLAP`). The cloth is still driven to one whole shape. Seen on lavapipe: 18 frames of a walk
+  into a gale with these values, the skirt whole and the legs covered in each, streaming behind him; with the first values (45 %
+  windward) 18 frames of the blizzard walk across the moment the skirt used to ride up (it does not), and 12 of a standing gale
+  from behind (it leans to the lee and its outline changes each frame). Not seen: the final values standing or in the blizzard,
+  motion at speed, any of it on the Mac. `robe_sim.glsl` is an imported resource: the editor or the pack step must reimport it.
+- **A standing gale hardly moved the skirt (before the change above).** `stand_gale` (strength 1, gale 1, a cross wind), six frames over 0.7 s from behind: the
   skirt hangs even on both sides and barely changes. The wind does reach the solver (11.9 m/s in that segment, the review's own
   `WCR ROBE ... wind`), and `robe_sim.glsl` pulses it every 1 to 3 s with a flutter on top, so what holds the cloth is its drive
   toward the cut and its leash, not a missing wind. Most of the motion in the walking strips is the walk's. Open: this was capped
