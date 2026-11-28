@@ -442,9 +442,17 @@ Strips from `zz/wanderer_clips_review` on lavapipe (the real runtime, the GPU cl
   hidden: `--hide=`); they come from the push out of the body (none with `--no-push`); they are geometry, not shading (still
   there with the push's normal bend off). Four changes to `cloth_push.gdshaderinc` did not remove them and were taken out again:
   shading a turned-over triangle as the outside; mirroring a normal that points into the limb; one push for every layer at a
-  place; letting a limb outside the coat pass. Edits to that file do take effect (an offset moved the coat). Next: colour each
-  vertex by how far the push moved it, to see which vertices make a pit. By the code, the lantern is not a collider for the cloth,
-  so it can swing inside the skirt.
+  place; letting a limb outside the coat pass. Edits to that file do take effect (an offset moved the coat). A debug view that
+  coloured the coat by facing, push and depth found every pit is a BACK face in the patch pushed out over a thigh, the same with
+  the simulation frozen to its cut: the push turns a few triangles over. Making the push distance continuous between neighbours
+  did not remove them; discarding the inner skin's back faces left holes (the body behind); shading a back face with the
+  simulated surface's outward normal left them dark. G_Coat in `art/blender/aaa_wanderer.blend`: 5,317 vertices, 8,755 faces,
+  1,811 open edges (two-sided layers and many pieces after six clothfix passes: cut4, wrap4, layers6). By the code, the lantern
+  is not a collider for the cloth, so it can swing inside the skirt.
+- **Closing the opening (Luke asked for it, 28 Nov).** Not done. It means re-sewing the two cut fronts of that mesh in Blender
+  (`tools/blender/aaa/wanderer_clothfix.py` passes 4 to 6 cut them, wrapped the outer over the inner and layered them) and then
+  the game's coat grid (`core/anim/robe_grid.gd` labels each front, `_cut_front`) and the overlap depth code written for a closed
+  tube. Blender 5.2 runs here as a Python module (`/home/claude/bpyenv`, not in the repo); the shipped coat came from 4.5.
 - **Should the skirt have its vertical opening?** The open front with two overlapping fronts is where most of the robe's special
   cases live (which front a vertex belongs to, the overlap's gap, the clasp and the sewing from belt to knee, each layer's depth,
   past rounds' z-fighting strips, cut faces and fronts parting round a leg), and the simulation already sews it shut (`SEWN`), so
