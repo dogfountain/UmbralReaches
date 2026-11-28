@@ -476,6 +476,25 @@ func _build_colliders() -> void:
 		_cap_la.append(inv * ca)
 		_cap_lb.append(inv * (c[2] as Vector3))
 		_cap_r.append(float(c[3]) + float(LEG_PAD.get(String(c[0]).trim_prefix("Left").trim_prefix("Right"), 0.0)))
+	# the lantern (28 Nov; Luke: "when the lamp goes inside the dress it seems to light those up"): it hangs from the left hand on a
+	# swinging chain bone and was no collider, so it swung into the skirt and lit the cloth from inside. Its body, the glass and
+	# frame (G_LanternFrame: 0.69 to 1.05 m up, 0.14 m across at rest), is one more capsule, outside like a hand
+	for lb in ["Cloth_lantern_0_1", "Prop_Lantern"]:
+		var li := sk.find_bone(lb)
+		if li < 0 or _cap_bone.size() >= MAXC:
+			continue
+		var lr := sk.get_bone_global_rest(li)
+		var top := Vector3(lr.origin.x, minf(lr.origin.y + 0.16, 1.0), lr.origin.z)
+		var bot := Vector3(lr.origin.x, top.y - 0.26, lr.origin.z)
+		var linv := lr.affine_inverse()
+		_cap_up.append(Vector3.ZERO)
+		_cap_dir.append(Vector3.ZERO)
+		_cap_bone.append(li)
+		_cap_side.append(-1.0)
+		_cap_la.append(linv * top)
+		_cap_lb.append(linv * bot)
+		_cap_r.append(0.07)
+		break
 	var nc := _cap_bone.size()
 	_ca0.resize(nc)                       # (each by name: a packed array put in an Array is a copy)
 	_cb0.resize(nc)

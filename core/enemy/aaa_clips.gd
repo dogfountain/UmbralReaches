@@ -60,11 +60,64 @@ static func clips(archetype: StringName) -> Dictionary:
 			var nm := StringName(String(full).substr(pre.length()))
 			var a := ap.get_animation(full)
 			_keep_proportions(a)
+			_despike(a)
 			a.loop_mode = Animation.LOOP_LINEAR if bool(clip_info(archetype, nm).get(&"loop", false)) else Animation.LOOP_NONE
 			out[nm] = a
 		inst.free()
 	_clips[archetype] = out
 	return out
+
+
+## A bone that turns more than SPIKE_DEG between two keys, where the keys either side of that stretch (up to SPIKE_RUN keys)
+## are within SPIKE_SPAN of each other, is a glitch in the bake, not motion: those keys are laid on the turn between their
+## neighbours. (28 Nov: the wanderer's roll ended with the hips swinging 103, 152 and 83 degrees over three keys while the keys
+## either side are 25 degrees apart: a pop of the whole body for two frames as he rose; the review's worst head, hand and orb
+## accelerations of any move; a run of them at a clip's very end that never comes back is held at the last good key.) A real fast turn (the roll's own spin: 46 to 58 degrees a key) has its neighbours far apart too.
+const SPIKE_DEG := 70.0
+const SPIKE_SPAN := 45.0
+const SPIKE_RUN := 3
+
+
+static func _despike(a: Animation) -> int:
+	var fixed := 0
+	for ti in a.get_track_count():
+		if a.track_get_type(ti) != Animation.TYPE_ROTATION_3D:
+			continue
+		var n := a.track_get_key_count(ti)
+		var k := 1
+		while k < n - 1:
+			var q0: Quaternion = a.track_get_key_value(ti, k - 1)
+			var q1: Quaternion = a.track_get_key_value(ti, k)
+			if rad_to_deg(q0.angle_to(q1)) <= SPIKE_DEG:
+				k += 1
+				continue
+			var done := false
+			for run in range(1, SPIKE_RUN + 1):
+				var e := k + run              # the key after the run
+				if e >= n:
+					break
+				var qe: Quaternion = a.track_get_key_value(ti, e)
+				if rad_to_deg(q0.angle_to(qe)) > SPIKE_SPAN:
+					continue
+				var t0 := a.track_get_key_time(ti, k - 1)
+				var te := a.track_get_key_time(ti, e)
+				for j in range(k, e):
+					var f := (a.track_get_key_time(ti, j) - t0) / maxf(te - t0, 1e-6)
+					a.track_set_key_value(ti, j, q0.slerp(qe, f))
+					fixed += 1
+				k = e
+				done = true
+				break
+			if not done and k >= n - SPIKE_RUN:
+				# a broken TAIL (no key after it comes back): the last keys held at the last good one (the roll's last three
+				# keys threw the right arm 106 to 169 degrees a key and never returned; the move hands to the run or idle after)
+				for j in range(k, n):
+					a.track_set_key_value(ti, j, q0)
+					fixed += 1
+				k = n
+			elif not done:
+				k += 1
+	return fixed
 
 
 ## Only the pelvis' position animates. The library's other bones carry their own rest lengths in position tracks; played

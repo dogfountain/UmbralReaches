@@ -461,6 +461,14 @@ Strips from `zz/wanderer_clips_review` on lavapipe (the real runtime, the GPU cl
   past rounds' z-fighting strips, cut faces and fronts parting round a leg), and the simulation already sews it shut (`SEWN`), so
   the cost is carried for an opening that hardly opens. Closing it in Blender (one tube, the trim kept as a band) would remove
   that class. It would not by itself remove the pits above: they are not at the opening's edge. Luke's call (a model change).
+- **28 Nov afternoon, fixed:** (1) the roll's last three keys were broken in the bake (the hips swung 103, 152, 83 degrees a
+  key, the right arm 106 to 169): every character's clips are now cleaned at load (`AaaClips._despike`: a stretch of keys over
+  70 degrees a key whose neighbours are within 45 is laid on the turn between them; a broken tail is held at its last good key).
+  Roll: head 3,518 -> 490 m/s2, right hand 4,119 -> 709, orb 13,036 -> 1,656; nova orb 4,097 -> 2,016; the death's foot spike
+  (22,148 rad/s2) is unchanged and not seen in its strip. (2) The lantern's body is a collider for the skirt (RobeSim): in a
+  walk into a run it stays outside in all 12 frames. (3) The cloak and sleeve chains a little freer and the chains' wind cap
+  1.5 -> 2.2: in a standing gale the change is small (the mantle is a short shoulder cape); a sprint still keeps the legs covered.
+  Quick tier, enemies_r34 and boss tests pass.
 - **The animation, measured** (`zz/wanderer_clips_review`, headless, 60 Hz, 62 segments): planted feet slip at most 0.032 m/s
   (`stop_2`); the walk's worst angular acceleration is 313 rad/s2. Three segments stand far out and have not been looked at in
   frames: `roll` (head 3,518 m/s2, right hand 4,119, the orb 13,036: at 60 Hz that is a jump of the order of a metre in one
