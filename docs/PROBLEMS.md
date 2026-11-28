@@ -354,9 +354,10 @@ reads as heavy wool, not as the bell of the first passes. By the tool's own numb
 | start, walk into run, run into sprint, pivot | 23 to 31% | +60% (the measure's cap) | 14 to 38 times its length | 0.8 to 3.5% |
 | stop, turn on the spot | 14 to 15% | +40 to +50% | 5 to 11 times | 1.3 to 2.2% |
 
-The cloth's own grid holds its lengths (its worst edge +2.4 to +3.3%): the stretch is in how the coat's vertices ride the grid, and
-the worst edge is always the same pair near the hem (grid column 12, rows 9.4), which points at one place in the embedding and
-not at the solver. The `--pierce` measure reports legs "through" the coat on 14 to 49% of samples in motion: it skins the coat on
+The cloth's own grid holds its lengths (its worst edge +2.4 to +3.3% standing): the stretch is in how the coat's vertices ride the
+grid. The worst edge of each move is in one of two places: under the belt at the front closure, where the grid's column count wraps
+(columns -0.4 / 23.3, 23.5 / 23.1, 0.0 / -0.3, rows 1.3 to 1.9: walk into run, run into sprint, the running jump, and standing),
+or near the hem at rows 9.0 to 9.4 (columns 8 to 14: the start, sprint into run, the stop, the pivot). Those two are where to look. The `--pierce` measure reports legs "through" the coat on 14 to 49% of samples in motion: it skins the coat on
 the CPU by its bones and so no longer describes the simulated coat (it predates round 9); do not read it.
 
 **GitHub Actions minutes (27 Nov).** 1,803 of the month's 2,000 were used, most of them by this branch's pushes (10 to 14 minutes a
