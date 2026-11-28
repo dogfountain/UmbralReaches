@@ -44,9 +44,10 @@ void fragment() {
 	METALLIC = orm.b * metallic;
 	// wool scatters, it does not mirror (28 Nov; Luke: "why is there a piece of the chest grey"): at the glb's specular (0.5, a
 	// plastic's) the mantle's shoulders and every surface turned up to the sky caught it as grey-white blotches (the specular off
-	// showed the cloth's own colour there; a roughness floor did not, the sheen was the Fresnel at a glance). A third of it; the
+	// showed the cloth's own colour there; a roughness floor did not, the sheen was the Fresnel at a glance). An eighth of it (a third
+	// still left a grey cast on the shoulders); the
 	// soak (WandererLook drives `specular` up to 0.56) still gives wet wool its dull sheen
-	SPECULAR = specular * 0.35;
+	SPECULAR = specular * 0.12;
 	ROUGHNESS = orm.g * roughness;
 	NORMAL_MAP = texture(texture_normal, UV).rgb;
 	NORMAL_MAP_DEPTH = normal_scale;
