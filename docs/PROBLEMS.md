@@ -434,6 +434,14 @@ Strips from `zz/wanderer_clips_review` on lavapipe (the real runtime, the GPU cl
   walk_gale` (seen in two runs at the same moment: both legs bare, the skirt bunched at the hips, then it falls back). Not seen
   from 4.4 to 5.5 s when the blizzard follows `walk_start` alone, so it is not the snow settling; the body's pose numbers show an
   ordinary walk through it (`--pose`, headless). **Cause not found.** Not a reset (the reset needs a 1.5 m jump or a 0.25 s frame).
+- **Small dark triangles on the dress (Luke: "small transparent triangles that sometimes pop up on the dress, and when the lamp
+  goes inside the dress it seems to light those up").** Seen in the side strips: small dark patches on the FRONT of the skirt at
+  thigh height in several frames of a walk, where the two fronts overlap (the outer lies about 5 cm over the inner). Open. Tried
+  and taken out again: shading a back-facing triangle as the outside when the cloth's smooth normal faces the eye (the patches
+  were still there, so they are not single triangles turned over). By the code, the lantern is not a collider for the cloth (the
+  legs are; the staff is left out by Luke's own rule), so it can swing inside the skirt and light whatever shows through a gap.
+  Next: a close strip of the front (the review's `--cam-dist` only applies to `side`, `front` and `back`), then the overlap's
+  depth and the push off the thigh (`cloth_push.gdshaderinc`, `robe_sim.gdshaderinc` line 114).
 - The review's stretch measure reports single edges at +1,100 to +1,700 % for a frame (`walk_start` t = 0.50, `stand_fog` t = 0):
   not looked into (one degenerate edge or a real spike).
 
