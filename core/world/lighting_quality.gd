@@ -33,6 +33,9 @@ extends RefCounted
 ## WATER rain rings, wind, storm chop  off rings 1 layer  2 layers     ~0.03 ms  calm water in rain and wind
 ## WATER bioluminescent glints         off       on      on          ~0.02 ms  no plankton motes in fen and falls' pool
 ## WATER fall churn (plunge pool)      rings     +foam   +bubbles     ~0.02 ms  the pool is flat water under the foam card
+## WATER scene reflection (SSR)        off       12 steps 20 + 4 refine  ~the water's own cost again (water.md)  the water mirrors the sky only:
+##                                                                     no tower, window or tree in it (realm_water_ssr.gdshader; Low draws
+##                                                                     realm_water.gdshader, which never reads the screen)
 ## Water total, High ~0.2 ms, Medium ~0.12 ms (full-screen worst case, expected); river / pool pixels only, nothing per frame
 ## LOCAL water glint, wet sheen, moon-side rim: shader math, every tier, ~0 ms (no tier: each is a few ALU on pixels that exist)
 ## WEATHER rows (Luke, 24 Nov: weather triple A, 20+ intense kinds; docs/world_aaa/weather.md). Costs are while an intense weather holds the camera (a clear

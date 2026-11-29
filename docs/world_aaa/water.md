@@ -81,6 +81,34 @@ Nothing exceeds emission 0.55 so fires and windows remain the brightest things.
 These are carried by `water_tint.gd` (this pass: Stillwater, Ossuary, Rift changed) plus the shader's saturation of that hue; the swatch is the region's tint (hue only: the shader
 normalises it to full saturation and keeps the value dark).
 
+## Reflections (29 Nov)
+
+Luke, 29 Nov: "are the water effects good?", then "go ahead" on reflections, a colour pass and contact foam, and "we want really vibrant
+water". The water mirrored only the analytic night sky: the engine's screen-space reflections skip blended surfaces, and the water is
+blended, so the Drowned Tower, its lit window, the trees and the Sky Chain's bastion stood over water that showed none of them.
+
+- `world/realm/realm_water.gdshaderinc` is the body; `realm_water.gdshader` (Low) and `realm_water_ssr.gdshader` (`#define WATER_SSR`:
+  Medium, High) wrap it. `water_flow.gd` swaps the variant by tier (parameters carried over): reading the screen costs a copy of it each
+  frame whether a branch uses it or not, so Low draws the shader that never asks and runs as before.
+- The reflected ray is marched in view space over the opaque scene (the depth and colour the blended pass can read): 12 geometric steps
+  to 90 m on Medium, 20 and a 4-step refine on High. Where it passes behind a surface the colour there is the reflection, tinted with
+  the water's own hue as the sky term is (untinted, the mirrored trees greyed the lake); where it meets nothing, leaves the screen or
+  the view is steep (fresnel under a tenth), the analytic sky stays. Ripples bend the ray, so a lit window breaks into strokes.
+- Tried and dropped: taking the real sky off the screen where the ray runs off to it. Ripples at a grazing look throw its vanishing
+  point on and off the screen pixel to pixel, and the two skies blotched the water.
+- Screen-space limits: only what is on screen can be mirrored (a window above the top of the view has no reflection), and the
+  reflection fades at the screen's edges and past 54-90 m.
+- The Drowned Tower's painted window streak (`WindowOnWater`, a 5.5 x 30 m card laid along the window's facing, wherever the eye) is
+  drawn on Low only: on Medium and High the window is in the water for real.
+- Colour pass: tried (a third off the body and the shallows) and undone the same day on Luke's word; the values above stand.
+- Contact line: a thin pale line where anything stands in still water (stair feet, pillars, the island), on every tier.
+
+Cost, measured on the bench `zz/water_ssr_probe.gd` (a tower and a lit window over a pool filling half a 1600x900 frame) on the cloud
+machine's software renderer, not a GPU: the reflection adds 55-80 ms to a 75-95 ms frame (+58 to +89 %) at Medium and High, about doubling
+what the water's own pixels cost. Not yet measured on Luke's Mac: `perf_tour.tscn -- --only=r37_lake,r37_river,t_reedholm
+--attrib=r37_lake,r37_river,t_reedholm --feat=ab --ab-shader=res://world/realm/realm_water_ssr.gdshader=<a copy of realm_water.gdshader>`
+prices it there (the cloud machine cannot: a frame of the whole Realm takes ~10 s of software GPU time).
+
 ## Tiers (expected cost, High at 1080p, full-screen worst case, vsync off; measured once at the end)
 
 | Feature | Low | Medium | High | Cost (High) |
@@ -91,6 +119,7 @@ normalises it to full saturation and keeps the value dark).
 | Wind (1 / 2 octaves), rain rings | wind 1 octave, no rings | wind 2, rings x1 | wind 2, rings x2 | ~0.03 ms |
 | Plankton glints | off | on | on | ~0.02 ms |
 | Plunge churn | rings | + boil foam | + bubbles | ~0.02 ms |
+| Scene reflection (SSR, 29 Nov) | off (the shader without it) | 12 steps | 20 steps + 4 refine | about the water's own cost again (bench, software renderer) |
 
 Total ~0.2 ms High, ~0.12 ms Medium, ~0.06 ms Low, on water pixels only; far water (> 60-120 m) skips the ripple and flow detail (the existing `rk` gate).
 The flow map: 117 x ~230 RGBA8 (~100 KB), baked once at load (~15k nearest-point reads).

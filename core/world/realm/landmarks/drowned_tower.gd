@@ -92,6 +92,13 @@ func _light(host: Node3D, xf: Transform3D) -> void:
 	var mid := Vector3(win.x, RealmLayout.LAKE_Y + 0.08, win.z) + n * 17.0
 	var mi := LM.card(host, "WindowOnWater", pm, mat, mid, 260.0)
 	mi.rotation.y = atan2(n.x, n.z)
+	# a painted stand-in for the window's reflection: it lies along the window's facing wherever the eye is. Where the water
+	# mirrors the scene itself (Medium and High: realm_water_ssr.gdshader, 29 Nov) the window is in the water for real, and
+	# the card is a second reflection pointing the wrong way: drawn on Low only.
+	mi.visible = LightingQuality.water_q() == 0
+	Settings.changed.connect(func() -> void:
+		if is_instance_valid(mi):
+			mi.visible = LightingQuality.water_q() == 0)
 	# the plane's V runs along local +Z (away from the tower) and its centre is 17 m out, so V=0 is 2 m in front of the tower's foot
 
 

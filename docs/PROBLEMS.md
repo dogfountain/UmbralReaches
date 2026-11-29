@@ -522,6 +522,16 @@ Strips from `zz/wanderer_clips_review` on lavapipe (the real runtime, the GPU cl
   passed: its realm build takes 260-285 s here, close to that limit; the rerun passed). `placement_test` prints PLACEMENT TEST PASS and then the process
   aborts (EXIT_134) while the realm's nav mesh bakes on its thread (realm_nav.gd:140) as the test quits: the same with the old
   anchor model and with this round's scripts stashed, so not this change; HEAD itself not tried, the abort not looked into.
+- **Water reflections (29 Nov; Luke: "are the water effects good?" ... "go ahead" ... "we want really vibrant water").** The water
+  mirrored only an analytic sky (the engine's SSR skips blended surfaces): no tower, window, tree or wall showed in it. Now on Medium
+  and High it mirrors the opaque scene by a screen-space march (realm_water_ssr.gdshader; Low draws the old shader and never reads the
+  screen), tinted with each water's own colour so it stays vibrant; a thin contact line where things stand in still water; the Drowned
+  Tower's painted window streak is Low-only. Seen on a bench (zz/water_ssr_probe.gd) and in stills of the lake, the fen and the river.
+  OPEN: the cost on a GPU. On the cloud machine's software renderer the reflection about doubles the water's own cost (+58..89 % of a
+  water-filled bench frame); on Luke's Mac it is unmeasured (docs/world_aaa/water.md has the perf_tour A/B command). Screen-space
+  limits: only what is on screen reflects. At night most of what stands by the water is dark, so in play the change is quiet: dark
+  shapes rippling in the colour, lit windows as broken strokes. Lint, the quick tier and world_weather_test pass (the latter failed once
+  on "rain sounds on leaves" (rain_leaves 0.28) and passed on the rerun: a flaky audio check, not the water).
 - **The air, the windows, the leaves and the shade between things (29 Nov; Luke: "fix all except 3 ... polish all the systems
   around this topic ... critique them if things are not fully connected").** Done and seen:
   (1) THE AIR ANSWERS THE BODY (`core/weather/air_push.gd`): ReactiveWorld feeds the wanderer's (or his horse's) place and velocity

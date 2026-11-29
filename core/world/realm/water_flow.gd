@@ -9,6 +9,8 @@ extends RefCounted
 ## probes read RealmLand.in_water (loaded by path), so it must run after the pool grid is set. No class_name: preload by path. Nothing per frame:
 ## everything else is shader maths. The tier (LightingQuality.water_q) is a uniform, refreshed when Settings changes.
 
+const BASE_SHADER := "res://world/realm/realm_water.gdshader"          ## Low: no reflection of the scene
+const SSR_SHADER := "res://world/realm/realm_water_ssr.gdshader"       ## Medium, High: the scene mirrored (screen-space)
 const CELL := 3.0
 const BLOCK := 12.0
 const NEAR := 30.0                               ## m: a texel farther than this from the line stays empty
@@ -47,6 +49,18 @@ static func apply_tier(mat: Material) -> void:
 
 
 static func _tier(sm: ShaderMaterial) -> void:
+	# the scene's reflection (Medium and High) is its own variant of the shader: reading the screen costs a copy of it each frame
+	# whether or not a branch uses it, so Low draws the shader that never asks (realm_water.gdshader). Parameters carry over.
+	var want := SSR_SHADER if LightingQuality.water_q() >= 1 else BASE_SHADER
+	var cur := sm.shader
+	if cur != null and String(cur.resource_path) in [BASE_SHADER, SSR_SHADER] and String(cur.resource_path) != want:
+		var keep := {}
+		for u: Dictionary in cur.get_shader_uniform_list():
+			keep[String(u.name)] = sm.get_shader_parameter(String(u.name))
+		sm.shader = load(want) as Shader
+		for k: String in keep:
+			if keep[k] != null:
+				sm.set_shader_parameter(k, keep[k])
 	sm.set_shader_parameter("water_q", LightingQuality.water_q())
 	sm.set_shader_parameter("bio_on", 1.0 if LightingQuality.WATER_BIO[LightingQuality.tier()] else 0.0)
 
