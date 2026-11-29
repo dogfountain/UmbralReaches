@@ -51,8 +51,10 @@ GROW = {
 }
 
 
-def ground(x, z):
-    """Probed ground at (x, z) (bilinear on the table; clamps outside)."""
+def ground_plan(x, z):
+    """The hill the stair was planned on (bilinear on GROW; clamps outside). That hill is gone (the land was rebuilt and the
+    site is a flat pond at -1.3), but the stair, the door and the geometry record (sky_chain_chain.json) keep this plan; every
+    wall's foot stands on ground() instead."""
     zs = sorted(GROW.keys())
     z = max(zs[0], min(zs[-1], z))
     i = max(0, min(len(zs) - 2, bisect_right(zs, z) - 1))
@@ -64,6 +66,45 @@ def ground(x, z):
     def row(r):
         return GROW[r][j] * (1 - u) + GROW[r][j + 1] * u
     return row(zs[i]) * (1 - t) + row(zs[i + 1]) * t
+
+
+# the land as built today (zz/free_shots --ground-grid=anchor:42:-152:108:-116:2, RealmLand.height_at, 29 Nov): x 42..108,
+# z -152..-116, every 2 m. The walls' feet go 0.6-0.8 under it (Luke, 29 Nov: "no transparency below"; they were cut to the old
+# hill and stood 1-10 m over this)
+LAND_X0, LAND_Z0, LAND_STEP = 42.0, -152.0, 2.0
+LAND = [
+    [-0.5, -0.6, -0.7, -0.7, -0.8, -0.8, -0.8, -0.8, -0.8, -0.8, -0.8, -0.8, -0.8, -0.8, -0.8, -0.8, -0.8, -0.8, -0.8, -0.8, -0.7, -0.7, -0.6, -0.5, -0.4, -0.3, -0.1, -0.1, 0.1, 0.2, 0.2, 0.2, 0.2, 0.0],   # z -152.0
+    [-0.4, -0.6, -0.7, -0.8, -0.8, -0.8, -0.8, -0.8, -0.8, -0.8, -0.8, -0.8, -0.8, -0.8, -0.8, -0.8, -0.8, -0.8, -0.8, -0.8, -0.8, -0.8, -0.7, -0.6, -0.5, -0.3, -0.1, -0.1, 0.1, 0.2, 0.2, 0.1, 0.0, -0.1],   # z -150.0
+    [-0.5, -0.6, -0.8, -0.8, -0.8, -0.8, -0.8, -0.8, -0.8, -0.8, -0.8, -0.8, -0.8, -0.8, -0.8, -0.8, -0.8, -0.8, -0.8, -0.8, -0.8, -0.9, -0.9, -0.8, -0.6, -0.3, -0.2, -0.2, -0.1, 0.0, 0.1, -0.1, -0.2, -0.4],   # z -148.0
+    [-0.6, -0.7, -0.8, -0.8, -0.8, -0.8, -0.8, -0.8, -0.8, -0.9, -0.9, -0.9, -0.9, -0.9, -0.9, -0.8, -0.8, -0.8, -0.9, -0.9, -1.1, -1.1, -1.1, -1.0, -0.7, -0.5, -0.4, -0.4, -0.3, -0.2, -0.1, -0.2, -0.4, -0.6],   # z -146.0
+    [-0.7, -0.7, -0.8, -0.8, -0.8, -0.8, -0.8, -0.9, -1.0, -1.1, -1.2, -1.2, -1.2, -1.2, -1.1, -1.1, -1.1, -1.1, -1.1, -1.1, -1.2, -1.2, -1.2, -1.1, -0.9, -0.8, -0.7, -0.7, -0.6, -0.5, -0.4, -0.4, -0.5, -0.7],   # z -144.0
+    [-0.7, -0.8, -0.8, -0.8, -0.8, -0.8, -0.8, -1.0, -1.2, -1.4, -1.4, -1.4, -1.3, -1.3, -1.3, -1.3, -1.3, -1.3, -1.3, -1.2, -1.3, -1.2, -1.2, -1.1, -1.1, -1.0, -0.8, -0.7, -0.7, -0.7, -0.6, -0.6, -0.6, -0.8],   # z -142.0
+    [-0.7, -0.8, -0.8, -0.8, -0.8, -0.8, -1.0, -1.3, -1.4, -1.4, -1.4, -1.4, -1.4, -1.3, -1.3, -1.4, -1.4, -1.3, -1.3, -1.3, -1.3, -1.2, -1.2, -1.1, -1.1, -1.1, -0.9, -0.8, -0.9, -0.8, -0.8, -0.7, -0.8, -0.9],   # z -140.0
+    [-0.7, -0.8, -0.8, -0.8, -0.8, -1.0, -1.3, -1.4, -1.4, -1.4, -1.4, -1.4, -1.3, -1.3, -1.3, -1.4, -1.4, -1.4, -1.3, -1.3, -1.2, -1.3, -1.2, -1.2, -1.2, -1.2, -1.0, -0.9, -1.0, -1.0, -0.9, -0.9, -0.9, -1.0],   # z -138.0
+    [-0.7, -0.8, -0.8, -0.8, -1.0, -1.2, -1.3, -1.4, -1.4, -1.4, -1.4, -1.4, -1.3, -1.3, -1.3, -1.4, -1.4, -1.4, -1.3, -1.3, -1.3, -1.3, -1.3, -1.3, -1.2, -1.2, -1.1, -1.0, -1.0, -1.0, -0.9, -1.0, -1.0, -1.0],   # z -136.0
+    [-0.7, -0.8, -0.8, -0.9, -1.2, -1.3, -1.3, -1.4, -1.4, -1.4, -1.3, -1.3, -1.3, -1.3, -1.3, -1.3, -1.3, -1.3, -1.3, -1.3, -1.3, -1.3, -1.3, -1.3, -1.3, -1.3, -1.2, -1.1, -1.0, -1.0, -1.0, -1.0, -1.1, -1.0],   # z -134.0
+    [-0.6, -0.7, -0.8, -1.0, -1.2, -1.3, -1.3, -1.3, -1.3, -1.3, -1.3, -1.3, -1.2, -1.3, -1.3, -1.3, -1.3, -1.3, -1.3, -1.3, -1.3, -1.3, -1.3, -1.3, -1.3, -1.3, -1.3, -1.2, -1.0, -1.0, -1.0, -1.0, -1.0, -1.0],   # z -132.0
+    [-0.5, -0.7, -0.8, -1.0, -1.2, -1.2, -1.2, -1.3, -1.3, -1.3, -1.3, -1.3, -1.3, -1.3, -1.3, -1.3, -1.3, -1.3, -1.3, -1.3, -1.3, -1.3, -1.3, -1.3, -1.3, -1.3, -1.3, -1.2, -1.2, -1.1, -1.0, -1.0, -1.0, -0.9],   # z -130.0
+    [-0.4, -0.6, -0.7, -0.9, -1.1, -1.2, -1.2, -1.3, -1.3, -1.3, -1.3, -1.3, -1.2, -1.3, -1.3, -1.3, -1.3, -1.3, -1.3, -1.3, -1.3, -1.3, -1.3, -1.2, -1.3, -1.3, -1.3, -1.2, -1.2, -1.1, -1.0, -1.0, -1.0, -1.0],   # z -128.0
+    [-0.4, -0.6, -0.7, -0.9, -1.1, -1.2, -1.3, -1.3, -1.3, -1.3, -1.3, -1.3, -1.2, -1.2, -1.2, -1.3, -1.3, -1.3, -1.3, -1.3, -1.3, -1.3, -1.3, -1.3, -1.2, -1.3, -1.3, -1.3, -1.2, -1.2, -1.0, -1.1, -1.0, -1.0],   # z -126.0
+    [-0.4, -0.5, -0.8, -0.9, -1.1, -1.2, -1.3, -1.3, -1.3, -1.3, -1.3, -1.3, -1.3, -1.2, -1.2, -1.3, -1.2, -1.2, -1.3, -1.3, -1.3, -1.3, -1.3, -1.3, -1.2, -1.2, -1.2, -1.3, -1.2, -1.1, -1.0, -1.1, -0.9, -1.0],   # z -124.0
+    [-0.3, -0.5, -0.7, -0.8, -1.0, -1.1, -1.2, -1.3, -1.3, -1.3, -1.3, -1.3, -1.2, -1.2, -1.3, -1.2, -1.2, -1.2, -1.3, -1.3, -1.3, -1.3, -1.2, -1.2, -1.2, -1.2, -1.3, -1.2, -1.2, -1.2, -1.2, -1.1, -1.0, -0.9],   # z -122.0
+    [-0.2, -0.5, -0.7, -0.8, -0.9, -1.1, -1.2, -1.3, -1.3, -1.2, -1.2, -1.2, -1.3, -1.2, -1.2, -1.2, -1.2, -1.3, -1.2, -1.3, -1.2, -1.2, -1.2, -1.2, -1.2, -1.3, -1.3, -1.2, -1.2, -1.2, -1.1, -1.1, -1.1, -1.0],   # z -120.0
+    [-0.2, -0.5, -0.7, -0.8, -0.8, -1.1, -1.2, -1.3, -1.3, -1.3, -1.3, -1.2, -1.2, -1.2, -1.2, -1.2, -1.2, -1.2, -1.2, -1.2, -1.2, -1.2, -1.2, -1.2, -1.2, -1.2, -1.2, -1.1, -1.1, -1.1, -1.0, -1.1, -1.1, -1.1],   # z -118.0
+    [-0.2, -0.5, -0.7, -0.8, -0.8, -0.9, -1.1, -1.3, -1.3, -1.3, -1.3, -1.3, -1.3, -1.3, -1.2, -1.2, -1.2, -1.2, -1.2, -1.1, -1.2, -1.2, -1.2, -1.2, -1.1, -1.1, -1.1, -1.0, -1.0, -1.1, -1.0, -1.0, -1.1, -1.1],   # z -116.0
+]
+
+
+def ground(x, z):
+    """Today's land at (x, z) (bilinear on LAND; clamps outside)."""
+    fx = (max(LAND_X0, min(LAND_X0 + LAND_STEP * (len(LAND[0]) - 1), x)) - LAND_X0) / LAND_STEP
+    fz = (max(LAND_Z0, min(LAND_Z0 + LAND_STEP * (len(LAND) - 1), z)) - LAND_Z0) / LAND_STEP
+    i = min(int(fx), len(LAND[0]) - 2)
+    j = min(int(fz), len(LAND) - 2)
+    u, t = fx - i, fz - j
+    a = LAND[j][i] * (1 - u) + LAND[j][i + 1] * u
+    b = LAND[j + 1][i] * (1 - u) + LAND[j + 1][i + 1] * u
+    return a * (1 - t) + b * t
 
 
 # --- noise and small helpers -------------------------------------------------------------------------
@@ -98,7 +139,7 @@ def plan_stair():
                 if n3 < 8 or n3 > 40:
                     continue
                 xs = XT - n_all * RUN - LAND1 - LAND2
-                y0 = ground(xs, -126.6) + 0.15
+                y0 = ground_plan(xs, -126.6) + 0.15
                 rise = (DECK - y0) / n_all
                 if rise > RISE_MAX or rise < 0.17:
                     continue
@@ -119,7 +160,7 @@ def plan_stair():
                     for i in range(m + 1):
                         xx = sg["x0"] + (sg["x1"] - sg["x0"]) * i / m
                         yy = sg["y0"] + (sg["y1"] - sg["y0"]) * i / m
-                        worst = min(worst, yy - ground(xx, -126.7))
+                        worst = min(worst, yy - ground_plan(xx, -126.7))
                 score = worst - 0.02 * n_all - 0.01 * abs(n1 - 22) - 0.01 * abs(n2 - 28)
                 if best is None or score > best[0]:
                     best = (score, xs, y0, rise, segs, n_all, worst)
@@ -555,9 +596,13 @@ def build_drum(P):
 
 
 def build_mooring_wall(P):
-    """The living rock behind the capstan: the cut face of the bay, hewn, with the ring's boss, pin and wedges."""
+    """The living rock behind the capstan: the cut face of the bay, hewn, with the ring's boss, pin and wedges. The face goes on
+    down to the ground under the court (its north wall: until 29 Nov it stopped at the deck and the old hill closed the rest;
+    the hill is gone, and the hollow under the court showed from the north). The crag behind it is the game's own cliff
+    modules (sky_chain.gd _crag), not modelled here."""
     wall(P, "stone", Vector((0, 0, ZN - 0.2)), Vector((1, 0, 0)), Vector((0, 1, 0)), Vector((0, 0, 1)),
-         XS, X1, DECK - 0.4, lambda U: DECK + 14.0 + 3.0 * fbm(Vector((U * 0.12, 3, 1)), 2), None, cell=0.45, rough=1.4)
+         XS, X1, lambda U: ground(U, ZN - 0.2) - 0.8, lambda U: DECK + 14.0 + 3.0 * fbm(Vector((U * 0.12, 3, 1)), 2), None,
+         cell=0.45, rough=1.4, vlo_fine=lambda U: DECK - 0.6)
     xr = DC[0] + drum_r(Y_A) + 0.12
     # the boss: a huge hewn block the ring's pin is driven through
     bev_box(P, "stone", (xr, RING_CY + 0.4, ZN + 0.9), (6.4, 6.2, 2.6), bevel=0.0, rough=0.35, cuts=7)
@@ -801,7 +846,7 @@ def build_anchor():
     xr = DC[0] + drum_r(Y_A) + 0.12
     cour_d = Coursing(7, XS - 2, X1 + 2, ZN - 2, ZS + 2, hmin=2.6, hmax=3.6, wmin=2.8, wmax=4.4)
     wall(P, "ashlar", Vector((0, DECK, 0)), Vector((1, 0, 0)), Vector((0, 0, 1)), Vector((0, 1, 0)),
-         XS, X1, ZN, ZW, cour_d, cell=0.45, rough=0.7, skew=deck_extra(xr))
+         XS, X1, ZN - 1.8, ZW, cour_d, cell=0.45, rough=0.7, skew=deck_extra(xr))      # (from ZN - 1.8: on under the hewn face)
     wall(P, "ashlar", Vector((0, DECK, 0)), Vector((1, 0, 0)), Vector((0, 0, 1)), Vector((0, 1, 0)),
          XT, X1, ZW, ZS - 0.9, cour_d, cell=0.45, rough=0.7)
     bev_box(P, "ashlar", ((XS + XT) / 2, DECK + 0.5, ZW - 0.3), (XT - XS, 1.0, 0.5), bevel=0.05, seg=2)
@@ -820,12 +865,19 @@ def build_anchor():
     # the foot of the stair: four lower treads so the first is not a wall to the road (the ground there is a metre under it)
     for k in range(1, FOOT_STEPS + 1):
         top = Y0 + RISE * (1 - k)
-        bev_box(P, "ashlar", (XS - k * RUN + RUN / 2, top - 0.35, (zin + zout) / 2), (RUN + 0.02, 0.7, zout - zin), bevel=0.03, seg=1)
+        xc = XS - k * RUN + RUN / 2
+        g = min(ground(xc, zin), ground(xc, zout)) - 0.4          # solid down into the ground: no step stands on air
+        bev_box(P, "ashlar", (xc, (top + g) / 2, (zin + zout) / 2), (RUN + 0.02, top - g, zout - zin), bevel=0.03, seg=1)
+    # the stair's west end, under its first tread and the parapet: walled down into the ground (open until 29 Nov: from the
+    # road the void under the whole flight showed between its walls)
+    cour_e = Coursing(9, ZW - 2, ZS + 2, BASE_Y - 1, Y0 + 3, hmin=0.9, hmax=1.6, wmin=1.4, wmax=3.2)
+    wall(P, "ashlar", Vector((XS, 0, 0)), Vector((0, 0, 1)), Vector((0, 1, 0)), Vector((-1, 0, 0)),
+         ZW - 0.05, ZS, lambda U: ground(XS, U) - 0.8, lambda U: (Y0 - 0.06) if U < zout else (top_s(XS) - 0.05), cour_e, cell=0.34, rough=1.2)
     # --- the cheeks: the bay's west and east sides, hewn rock ---------------------------------------------------------
     wall(P, "stone", Vector((XS, 0, 0)), Vector((0, 0, 1)), Vector((0, 1, 0)), Vector((-1, 0, 0)),
-         ZN, ZW, lambda U: ground(XS, U) - 0.8, DECK + 0.1, None, cell=0.45, rough=1.2)
+         ZN - 1.2, ZW, lambda U: ground(XS, U) - 0.8, DECK + 0.1, None, cell=0.45, rough=1.2)
     wall(P, "stone", Vector((X1, 0, 0)), Vector((0, 0, -1)), Vector((0, 1, 0)), Vector((1, 0, 0)),
-         -ZS, -ZN, lambda U: ground(X1, -U) - 0.8, DECK + 0.1, None, cell=0.45, rough=1.2)
+         -ZS, -(ZN - 1.2), lambda U: ground(X1, -U) - 0.8, DECK + 0.1, None, cell=0.45, rough=1.2)
     build_mooring_wall(P)
     build_drum(P)
     build_lodge(P)
@@ -837,7 +889,8 @@ def build_anchor():
 # links: forged iron
 # --------------------------------------------------------------------------------------------
 LINK_LO, LINK_W, LINK_D = 5.6, 3.8, 0.78
-FOOT_STEPS = 4
+# the foot's lower treads, down to today's ground (4 until 29 Nov, on the old hill: the lowest stood 2.4 m over the pond)
+FOOT_STEPS = max(4, int(math.ceil((Y0 - (ground(XS - 3.0, (ZW + 0.4 + ZS - 0.9) / 2) + 0.12)) / RISE)))
 
 
 def sweep_link(bm, lo, wo, d, arc_n, str_n, ring_n, seed, M=None, hammer=0.0, weld=0.0, variant=0):

@@ -21,7 +21,12 @@ extends RefCounted
 const WestKit := preload("res://core/world/realm/west_marches_kit.gd")
 const FAR_SHADER := preload("res://core/world/realm/wonders/sky_chain/far_links.gdshader")
 const CLOTH_SHADER := preload("res://core/world/realm/wonders/sky_chain/cloth.gdshader")
+const RockKit := preload("res://core/world/realm/rock_kit.gd")
+const RealmLand := preload("res://core/world/realm/realm_land.gd")
 const ANCHOR := "wonders/sky_chain_anchor.glb"
+const ROCK_TOP := 38.0                 ## the crown of the crag the bay is cut into (_crag)
+const ROCK_SIDE := 9.0                 ## how far it reaches past the cheeks, east and west
+const ROCK_DEEP := 23.0                ## and back north from the court's north edge
 const LINKS := "res://art/models/wonders/sky_chain_link.glb"
 const FRAMES := "res://art/models/wonders/sky_chain_chain.json"
 const PROBE_LAYER := 1 << 30           ## stand-in bodies' physics layer while the wonder is placed
@@ -66,6 +71,7 @@ func _build(root: Node) -> void:
 	await root.get_tree().physics_frame
 	_audit_footprint()
 	_model()
+	_crag()
 	_collision()
 	_chain()
 	_offerings()
@@ -89,6 +95,9 @@ func _sites() -> void:
 	var deck: float = geo.deck
 	# the bay: the hill behind is cut back to the court (a sheer quarried face)
 	WorldLanes.register_site("sky_chain", Rect2(xs, float(geo.zn), float(geo.x1) - xs + 0.4, float(geo.zw) - float(geo.zn)), deck, deck - 0.3, true)
+	# the crag the bay is cut into (_crag, 29 Nov: the land under the site is a flat pond now, and the bastion stood alone
+	# with an open hollow under its court): kept clear of other things; its floor over any ground, so it cuts nothing
+	WorldLanes.register_site("sky_chain_rock", Rect2(xs - ROCK_SIDE, float(geo.zn) - ROCK_DEEP, float(geo.x1) - xs + ROCK_SIDE * 2.0, ROCK_DEEP - 0.3), ROCK_TOP, ROCK_TOP)
 	# the stair: each flight is a corridor the ground is cut away under (it never pokes through a tread)
 	var zmid := (float(geo.zw) + float(geo.zs)) * 0.5 - 0.25
 	var i := 0
@@ -98,6 +107,8 @@ func _sites() -> void:
 	WorldLanes.register_flight("sky_chain_landing", Vector3(float(geo.xt), deck, zmid), Vector3(float(geo.x1), deck, zmid), 2.2)
 	# the approach and the front, kept clear of flora and dress, never cut
 	WorldLanes.register_site("sky_chain_court", Rect2(xs - 8.0, float(geo.zs) + 0.5, float(geo.x1) - xs + 12.0, 12.0), 0.0, 90.0)
+	var foot := float(geo.foot_steps) * float(geo.run) + 0.6       # the foot's treads, out over the pond (kept clear, never cut)
+	WorldLanes.register_site("sky_chain_foot", Rect2(xs - foot, float(geo.zw), foot, float(geo.zs) - float(geo.zw)), 0.0, 90.0)
 	for p: Vector2 in [Vector2(xs, float(geo.zs)), Vector2(float(geo.xt), float(geo.zs)), Vector2(float(geo.x1), float(geo.zw)), Vector2(xs + 15.0, float(geo.zs) + 10.0)]:
 		var pd := RealmLayout.path_dist(p)
 		if pd < 6.0:
@@ -187,8 +198,12 @@ func _audit_footprint() -> void:
 	var xs: float = geo.xs
 	var deck: float = geo.deck
 	_check("bay", Vector3(xs, deck - 6.0, float(geo.zn)), Vector3(float(geo.x1), deck + 14.0, float(geo.zs)), 0.0)
-	_check("stair foot", Vector3(xs - 3.0, 0.0, float(geo.zs) - 1.0), Vector3(xs + 8.0, 12.0, float(geo.zs) + 6.0), 0.0)
+	var foot := float(geo.foot_steps) * float(geo.run) + 1.0      # (16 treads since 29 Nov: down to the pond's floor)
+	_check("stair foot", Vector3(xs - foot, -1.0, float(geo.zs) - 1.0), Vector3(xs + 8.0, 12.0, float(geo.zs) + 6.0), 0.0)
 	_check("ribs", Vector3(xs, -1.0, float(geo.zs)), Vector3(float(geo.x1), 14.0, float(geo.zs) + 6.0), 0.0)
+	var zn: float = geo.zn
+	var x1: float = geo.x1
+	_check("crag", Vector3(xs - ROCK_SIDE, 0.5, zn - ROCK_DEEP), Vector3(x1 + ROCK_SIDE, ROCK_TOP, zn - 0.6), 0.0)
 
 
 # --- the model -----------------------------------------------------------------------------------------------
@@ -231,6 +246,81 @@ func _model() -> void:
 		mi.mesh = MeshChunks.with_lods(mi.mesh)
 		mi.add_to_group(Groups.CULL_SKIP)
 	report.append("anchor model placed")
+
+
+# --- the crag ------------------------------------------------------------------------------------------------
+
+## The crag the bay is cut into (29 Nov, Luke: "no transparency below"): the land under the site is a flat pond now, and the
+## bastion stood alone, its court a hollow seen through from the north. The Realm's own sculpted cliff modules (RockKit.cliff:
+## front +Z, base at y 0 with a buried skirt, convex collision, LODs) set as a stepped spur: two faces behind the hewn face
+## rising over it, two above them facing north, two lower faces north from the pond, and two tiers down each side; boulders
+## at the foot. (A first try modelled the crag as one fused mass, rift_lib.rock_mass at 900 triangles: it read as crumpled foil.)
+## Each: [centre x, base y, centre z, width, height, depth, facing (deg: 0 south, 90 east, 180 north, -90 west), seed].
+func _crag_pieces() -> Array:
+	var xs: float = geo.xs
+	var x1: float = geo.x1
+	var zn: float = geo.zn
+	var deck: float = geo.deck
+	var xc := (xs + x1) * 0.5
+	return [
+		[xs + 8.5, deck + 7.0, zn - 5.1, 18.5, 15.5, 9.0, 4.0, 1],          # behind the hewn face, rising over it (front at zn - 0.6)
+		[x1 - 8.5, deck + 4.0, zn - 5.1, 18.5, 13.5, 9.0, -7.0, 2],         # (the west head the higher: a first set was two equal towers)
+		[xc - 7.5, deck + 1.0, zn - 5.5, 20.0, 21.0, 7.0, 190.0, 3],        # the same heads seen from the north, overlapping
+		[xc + 8.5, deck - 2.0, zn - 5.0, 20.0, 18.5, 7.0, 171.0, 4],
+		[xc - 10.0, -1.6, zn - 10.5, 21.0, 21.0, 11.0, 195.0, 5],           # the low faces, out of the pond, stepping down east
+		[xc + 10.0, -1.6, zn - 11.0, 22.0, 15.0, 11.0, 168.0, 6],
+		[xc + 1.0, -1.6, zn - 16.5, 14.0, 9.5, 8.0, 184.0, 11],             # a buttress in front of them
+		[xs - 1.0, -1.6, zn - 8.2, 16.5, 18.0, 8.0, -93.0, 7],              # the west side, two tiers
+		[xs + 2.0, 15.0, zn - 7.0, 14.8, 17.0, 7.0, -86.0, 8],              # (to zn + 0.4: over the hewn face's end, a bulge at the bay's corner)
+		[x1 + 1.0, -1.6, zn - 8.2, 16.5, 15.0, 8.0, 97.0, 9],               # the east side
+		[x1 - 2.0, 13.0, zn - 7.0, 14.8, 13.0, 7.0, 89.0, 10],
+	]
+
+
+func _crag() -> void:
+	var node := Node3D.new()
+	node.name = "Crag"
+	host.add_child(node)
+	var n := 0
+	for p: Array in _crag_pieces():
+		var mesh := RockKit.cliff(int(p[7]), Vector3(float(p[3]), float(p[4]), float(p[5])), "granite")
+		var at := Vector3(float(p[0]), float(p[1]), float(p[2]))
+		var mi := RockKit.spawn(node, mesh, Transform3D(Basis(Vector3.UP, deg_to_rad(float(p[6]))), at))
+		mi.material_override = _lifted(mesh)
+		mi.add_to_group(Groups.CULL_SKIP)                 # a landmark: drawn as far as the anchor is
+		n += 1
+	# boulders at the foot, where the faces meet the pond
+	var xs: float = geo.xs
+	var x1: float = geo.x1
+	var zn: float = geo.zn
+	for b: Array in [[xs - 6.0, zn - 3.0, 4.2, 11], [(xs + x1) * 0.5 - 14.0, zn - 19.0, 3.4, 12], [x1 + 5.5, zn - 15.0, 3.8, 13],
+			[(xs + x1) * 0.5 + 14.0, zn - 20.0, 2.8, 14]]:
+		var r := float(b[2])
+		var bm := RockKit.boulder(int(b[3]), Vector3(r * 1.3, r, r * 1.1), "granite")
+		var bx := float(b[0])
+		var bz := float(b[1])
+		var bxf := Transform3D(Basis(Vector3.UP, float(b[3]) * 1.7), Vector3(bx, RealmLand.height_at(bx, bz) - 0.3, bz))   # (the land: a ray would meet the cliffs)
+		var bi := RockKit.spawn(node, bm, bxf)
+		bi.material_override = _lifted(bm)
+		bi.add_to_group(Groups.CULL_SKIP)
+		n += 1
+	report.append("crag: %d pieces" % n)
+
+
+var _lift := {}
+
+
+## A library rock's own material, lifted to sit with the bastion's stone (drawn 1.4-1.5x its albedo): at the library's
+## gain the crag read black beside the court (stills, 29 Nov).
+func _lifted(mesh: Mesh) -> Material:
+	var m := mesh.surface_get_material(0)
+	if _lift.has(m):
+		return _lift[m]
+	var d := (m as ShaderMaterial).duplicate() as ShaderMaterial
+	var g: Variant = d.get_shader_parameter("albedo_gain")
+	d.set_shader_parameter("albedo_gain", (1.6 if g == null else float(g)) * 1.5)
+	_lift[m] = d
+	return d
 
 
 # --- collision ---------------------------------------------------------------------------------------------------

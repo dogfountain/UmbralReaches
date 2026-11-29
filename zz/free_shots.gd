@@ -9,6 +9,9 @@ extends Node
 ##       outward and up until it overlaps no collider, so a landmark shot never lands inside geometry
 ##   --backface-audit   single-sided meshes' back faces drawn magenta (an invisible triangle in the game); --landmarks adds four
 ##       views round each named landmark (zz/backface_audit.gd). Count the magenta in the stills. --no-flora hides the woods.
+##   --ground-audit   every static mesh's foot against the land: the air under things (zz/ground_audit.gd -> <out>/ground_audit.txt)
+##   --ground-grid=name:x0:z0:x1:z1:step   the land's height on a grid (RealmLand.height_at) -> <out>/grid_<name>.txt, for a model
+##                    built in world coordinates against the ground (tools/blender/wonder_sky_chain.py's GROW)
 ## cx,cz / tx,tz are world xz; cy / ty are metres over the ground there (eye and look-at). Prints each
 ## view's ground heights and the terrain under the look-at point.
 const Footing := preload("res://core/world/footing.gd")
@@ -17,6 +20,8 @@ const SETTLE := 60
 var audit := false                  ## --backface-audit: back faces of single-sided meshes drawn magenta (zz/backface_audit.gd)
 var audit_landmarks := false
 var audited := false
+var ground_audit := false           ## --ground-audit: every static mesh's foot against the land (zz/ground_audit.gd), once, before the views
+var ground_grids: Array[String] = []  ## --ground-grid=name:x0:z0:x1:z1:step
 var no_flora := false               ## --no-flora: hide the Realm's flora (a landmark seen without the wood in front of it)        ## --landmarks: add four views round every wonder (with --backface-audit, the invisible-triangle tour)
 var settle := SETTLE              ## --settle=frames held on a view before its still (a software renderer draws a frame in seconds)
 var boot_wait := 600              ## --wait=frames after the Realm is built before the first view
@@ -62,6 +67,10 @@ func _ready() -> void:
 			audit_landmarks = true
 		elif a == "--no-flora":
 			no_flora = true
+		elif a == "--ground-audit":
+			ground_audit = true
+		elif a.begins_with("--ground-grid="):
+			ground_grids.append(a.get_slice("=", 1))
 		elif a == "--env":
 			env_dump = true
 		elif a.begins_with("--var="):
@@ -120,6 +129,12 @@ func _frame_step(_d: float) -> void:
 		var fl := get_tree().root.find_child("RealmFlora", true, false) as Node3D
 		if fl != null and fl.visible:
 			fl.visible = false
+	if ground_audit:
+		ground_audit = false
+		load("res://zz/ground_audit.gd").run(get_tree(), out.path_join("ground_audit.txt"))
+	for g in ground_grids:
+		load("res://zz/ground_audit.gd").grid(g, out)
+	ground_grids.clear()
 	if (audit or audit_landmarks) and not audited:
 		audited = true
 		var BA := load("res://zz/backface_audit.gd")

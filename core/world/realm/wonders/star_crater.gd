@@ -140,7 +140,11 @@ func _profile(x: float, z: float) -> float:
 func _surface(x: float, z: float) -> float:
 	var r := Vector2(x, z).distance_to(C)
 	var k := smoothstep(14.0, 19.0, r)
-	var base := lerpf(g0 + 0.06, _ground(x, z, g0) + 0.12, k)
+	# the skirt runs on under the ground (29 Nov, Luke: "no transparency below"): it was laid 0.12 m over the ground and the
+	# shader's ragged edge cut it anywhere from r 14 to 26, so where the cut came in close the rim stood as a glass lip up to
+	# 1.6 m over the salt with the ground showing under it. Now the skirt meets the ground by r ~21 and goes 0.4 m under, and
+	# the edge is cut further out (GLASS), so what is seen is the glass running into the ground.
+	var base := lerpf(g0 + 0.06, _ground(x, z, g0) - 0.4, k)
 	return base + _profile(x, z)
 
 

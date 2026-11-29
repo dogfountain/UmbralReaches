@@ -39,8 +39,8 @@ void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 void fragment() {
 	vec2 q = wp.xz;
 	float rr = length(q - centre.xz);
-	float edge = rr + (fbm(q * 0.31) - 0.5) * 9.0 + (vnoise(q * 1.7) - 0.5) * 1.6;
-	ALPHA = 1.0 - smoothstep(19.0, 20.5, edge);
+	float edge = rr + (fbm(q * 0.31) - 0.5) * 3.0 + (vnoise(q * 1.7) - 0.5) * 1.0;   // (+-9 until 29 Nov: cut the rim itself, a lip in the air)
+	ALPHA = 1.0 - smoothstep(22.6, 23.6, edge);                                     // past where the skirt has gone under the ground
 	ALPHA_SCISSOR_THRESHOLD = 0.5;
 	vec4 big = vor(q * 0.17);
 	vec4 mid = vor(q * 0.55 + 7.0);

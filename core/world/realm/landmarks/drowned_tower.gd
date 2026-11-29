@@ -32,13 +32,16 @@ const Sound := preload("res://core/world/realm/landmarks/landmark_sound.gd")
 const Inscription := preload("res://core/world/realm/lore/inscription.gd")
 const STREAK := "res://core/world/realm/landmarks/window_streak.gdshader"
 
-const WINDOW := Vector3(2.9, 21.6, 2.9)
+# (29 Nov: the model is built, tools/blender/landmark_drowned_tower.py; these are its TOWER_POINTS after the 4-degree lean east:
+# the window's centre, the lamp under the ceiling, the chest by the wall, the table's top, the second landing, in model space)
+const WINDOW := Vector3(3.66, 21.4, 2.16)
 const WINDOW_N := Vector3(0.7071, 0.0, 0.7071)
-const LAMP := Vector3(0.0, 22.4, 0.0)
-const CHEST := Vector3(-1.9, 20.8, -1.4)
-const TABLE_PAGE := Vector3(1.2, 21.7, -1.0)
-const STAIR_PAGE := Vector3(-2.4, 10.9, 0.4)
+const LAMP := Vector3(1.56, 22.35, 0.0)
+const CHEST := Vector3(-0.03, 20.85, 1.34)
+const TABLE_PAGE := Vector3(2.71, 21.48, -1.0)
+const STAIR_PAGE := Vector3(-0.34, 10.95, 2.02)
 const AMBER := Color(1.0, 0.6, 0.2)
+const SHORE_R := 13.5                  ## where the island's rock meets the water on the south: the steps down it end here, the causeway begins
 
 
 static func build(root: Node) -> void:
@@ -70,7 +73,7 @@ func _run(root: Node) -> void:
 
 ## The stepping stones from the island's south shore to the lake's.
 func _causeway(host: Node3D) -> void:
-	var a := Vector3(LandmarkSites.ISLE.x, RealmLayout.LAKE_Y, LandmarkSites.ISLE.y + LandmarkSites.ISLE_R)
+	var a := Vector3(LandmarkSites.ISLE.x, RealmLayout.LAKE_Y, LandmarkSites.ISLE.y + SHORE_R)
 	var b := Vector2(LandmarkSites.CAUSEWAY_FROM.x, LandmarkSites.CAUSEWAY_FROM.y)
 	var d := b - Vector2(a.x, a.z)
 	LM.place(host, "drowned_causeway", Transform3D(Basis(Vector3.UP, atan2(d.x, d.y)), a), 170.0)
@@ -103,7 +106,7 @@ func _inside(k: WK, xf: Transform3D) -> void:
 	# the find in the lit room (the stair is the climb): an iron chest
 	k.chest("drowned_tower_chest", "iron", xf * CHEST, 0.0, {"grave_ash": 22, "grave_iron": 3, "relic_fragment": 1})
 	# the causeway's first stone says how to cross it
-	var first := Vector3(LandmarkSites.ISLE.x - 0.4, RealmLayout.LAKE_Y + 0.9, LandmarkSites.ISLE.y + LandmarkSites.ISLE_R + 1.0)
+	var first := Vector3(LandmarkSites.ISLE.x - 0.4, RealmLayout.LAKE_Y + 0.9, LandmarkSites.ISLE.y + SHORE_R + 1.0)
 	var c := Inscription.make("dt_causeway")
 	c.position = first
 	host.add_child(c)

@@ -482,9 +482,46 @@ Strips from `zz/wanderer_clips_review` on lavapipe (the real runtime, the GPU cl
   fell from ~140,000 px to ~2,000 over the 62 views, scattered single slivers (the Ossuary's slate, folk, beam ends).
   NOT fixed: the TERRAIN shows ~40,000 px of back faces as thin strips along ridges and site edges (TerrainTile_* near and
   _far): in the shaded stills the ground behind them draws and nothing is missing, so they are folded or overlapping strips,
-  not holes; not looked into. The three signature landmarks have no model yet: art/models/landmarks/falling_mountain.glb,
-  drowned_tower.glb, moonbridge.glb (and the causeway, ring and hermit camp) are "not authored yet, skipped" in the build log:
-  the Falling Mountain, the Drowned Tower and the Moonbridge are their land, water and lights only.
+  not holes; not looked into. Two signature landmarks have no model yet: art/models/landmarks/falling_mountain.glb and
+  moonbridge.glb (and the ring and hermit camp) are "not authored yet, skipped" in the build log: the Falling Mountain and the
+  Moonbridge are their land, water and lights only. The DROWNED TOWER has one since 29 Nov (tools/blender/landmark_drowned_tower.py:
+  drowned_tower.glb + _far + drowned_causeway.glb; the island, a leaning tower with a 212-tread stair, the room, the roof, the causeway).
+- **Things that did not reach the ground (29 Nov; Luke: "look at the bottom of the crystals and the bottom of the structure of the
+  chain going into the sky, do they plant into the ground properly? ... make sure theres no transparency below. Check also for
+  other buildings").** Tool: `zz/free_shots.tscn -- --ground-audit` (zz/ground_audit.gd -> <out>/ground_audit.txt): every static
+  mesh's foot (its vertices within 0.35 m of its lowest point) against RealmLand.height_at, air over 0.12 m listed; and
+  `--ground-grid=name:x0:z0:x1:z1:step` writes the land's height on a grid. Noisy by nature: 868 of 3,102 meshes flagged on the
+  first pass, most of them rightly over the land (bridges and spans, things on tables and shelves, iron on walls, stepping stones on
+  their pillars, enemies' gear); only stills decide. Its first version skipped every node with "Sky" in its path, the Sky Chain
+  included (now whole names). Found and fixed, seen in stills (`--no-flora`):
+  (1) THE SKY CHAIN'S ANCHOR was modelled in world coordinates against a hill probed when it was built (ground rising 0 -> 12 m
+  north). That hill is gone: the land under the site is a flat pond, -0.4..-1.4. The west and east cheeks stood on the old hill
+  line, 1-10 m over the pond; under the court there was an open hollow, seen straight through from the north and the east (the
+  bay's back was a single 14 m sheet of hewn stone with nothing behind it); and the stair's four foot treads ended 2.4 m over the
+  pond, so it could not be climbed from the ground. Now every wall's foot stands 0.6-0.8 m into today's land (a LAND table from
+  --ground-grid in wonder_sky_chain.py; the stair keeps its old plan, so the door, the treads and sky_chain_chain.json do not move
+  but for foot_steps 4 -> 16, solid treads down into the pond's floor); the stair's open west end is walled; the hewn face behind
+  the capstan runs down to the ground (the court's north wall); and the bay is cut into a crag of the Realm's own sculpted cliff
+  modules (sky_chain.gd _crag: RockKit.cliff, 11 faces stepped down north and east, 4 boulders, convex collision, LODs, the
+  library's granite at 1.5x albedo to sit with the bastion's stone; site "sky_chain_rock" keeps the scatter out; the clearance
+  check boxes it and found nothing in the way). A first crag modelled as one fused mass (rift_lib.rock_mass, 900 triangles after
+  the 10x cut) was planted but read as crumpled foil (Luke: not correct looking); at root -4 its rolled slabs had also lifted
+  1,240 m2 of underside 1-2 m off the land, which the audit cannot see (it only tests the band near a mesh's lowest point).
+  In play the forest stands round the crag and hides most of it below the court.
+  (2) THE STAR CRATER'S GLASS: the skirt lay 0.12 m over the salt and its ragged edge was cut anywhere from r 14 to 26, so where
+  the cut came in close the rim stood as a see-through lip up to 1.6 m over the ground, the salt and the crystals' feet showing
+  under it. The skirt now goes 0.4 m under the ground by r ~21 and the edge is cut at r 22.6-23.6. The crystals themselves were
+  planted already: the great shards 3.2 m into the glass, the rays 0.4 m into the salt, every ridge plate 1.2-4 m under it.
+  (3) THE DROWNED TOWER (new): the flag path ran on 2 m over the island's falling rock; it is three flags on the top and 13 steps
+  cut down the south face to the water, where the causeway now starts (13.5 m out, not 14.6 over open water); the causeway's
+  pillars go to 7.2 m under the water (were 4).
+  Looked at and left: the climb towers (their plinth runs down to the lowest ground), the cave mouths (rock arches over a stair
+  trench), the Moonbridge's landing (a light card), the river bridges and the Chain Span (spans). NOT looked at in stills: the
+  summit's ExtendedDais (48 m over RealmLand: a deck over the chasm on piers, summit_dress.gd, ground the summit's own).
+  Tests: lint, the quick tier (32) and world_r30_test pass (once after the crag it ran out the runner's 300 s with its checks
+  passed: its realm build takes 260-285 s here, close to that limit; the rerun passed). `placement_test` prints PLACEMENT TEST PASS and then the process
+  aborts (EXIT_134) while the realm's nav mesh bakes on its thread (realm_nav.gd:140) as the test quits: the same with the old
+  anchor model and with this round's scripts stashed, so not this change; HEAD itself not tried, the abort not looked into.
 - **The air, the windows, the leaves and the shade between things (29 Nov; Luke: "fix all except 3 ... polish all the systems
   around this topic ... critique them if things are not fully connected").** Done and seen:
   (1) THE AIR ANSWERS THE BODY (`core/weather/air_push.gd`): ReactiveWorld feeds the wanderer's (or his horse's) place and velocity
