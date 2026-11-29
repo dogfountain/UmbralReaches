@@ -88,7 +88,7 @@ void fragment() {
 ## face the star lit by it, the star and the moon caught as glints; fractures frosted, walking tops rippled glass
 ## with the star shimmering in them.
 const CRYSTAL := """shader_type spatial;
-render_mode cull_back, specular_disabled;
+render_mode cull_disabled, specular_disabled;      // (cull_back until 29 Nov: the shards' facets are open at their seams and the far meshes' LODs fold, so the sky showed through slivers of them; a crystal may show its inside)
 uniform vec3 heart = vec3(0.0);
 uniform vec3 moon = vec3(0.3, 0.75, 0.4);
 uniform float strength = 1.0;

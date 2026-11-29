@@ -206,6 +206,10 @@ func _model() -> void:
 		m.albedo_color = Color(1.5, 1.5, 1.55) if set_name == "ashlar" else Color(1.4, 1.34, 1.25)
 		m.rim_enabled = false
 		m.emission_enabled = false
+		# both sides drawn (29 Nov, the invisible-triangle tour: zz/free_shots --backface-audit --landmarks): the bay's cut rock and
+		# the lodge are height-field panels authored to be seen from the deck; from the north and the east their backs were culled
+		# and the capstan showed straight through a wall of stone
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED
 		bright[set_name] = m
 	var im := WestKit.mat("iron").duplicate() as StandardMaterial3D
 	im.albedo_color = Color(1.5, 1.5, 1.55)
@@ -215,6 +219,7 @@ func _model() -> void:
 	var dark := StandardMaterial3D.new()
 	dark.albedo_color = Color(0.025, 0.025, 0.03)
 	dark.roughness = 1.0
+	dark.cull_mode = BaseMaterial3D.CULL_DISABLED
 	for n in root3d.find_children("*", "MeshInstance3D", true, false):
 		var mi := n as MeshInstance3D
 		if String(mi.name).contains("__dark"):

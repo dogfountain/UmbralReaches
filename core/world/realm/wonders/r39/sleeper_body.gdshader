@@ -5,7 +5,7 @@
 // faces, the molten rock in it glows in the lake's own ramp and crawls slowly, and a dim rim of heat lies on the crust beside it.
 // force_lava = 1: the whole surface is molten (the furnace's gem and the flue's mouth in sleeper_hearths.glb).
 shader_type spatial;
-render_mode diffuse_burley;
+render_mode diffuse_burley, cull_disabled;   // (both sides, 29 Nov: the sculpt has a few open seams on its back; the sky showed through slivers of them)
 
 #include "res://world/zones/lava_look.gdshaderinc"
 

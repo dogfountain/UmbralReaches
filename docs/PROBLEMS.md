@@ -469,6 +469,22 @@ Strips from `zz/wanderer_clips_review` on lavapipe (the real runtime, the GPU cl
   walk into a run it stays outside in all 12 frames. (3) The cloak and sleeve chains a little freer and the chains' wind cap
   1.5 -> 2.2: in a standing gale the change is small (the mantle is a short shoulder cape); a sprint still keeps the legs covered.
   Quick tier, enemies_r34 and boss tests pass.
+- **Invisible triangles on the landmarks (29 Nov; Luke: "go through stills of all the landmarks to ensure no invis triangles").**
+  Tool: `zz/free_shots.tscn -- --backface-audit --landmarks` (zz/backface_audit.gd): 62 views round the twelve named landmarks
+  (the six Wardens' towers and the three Titan Gates each their own stand), the flora hidden, every single-sided opaque mesh
+  drawn grey with a second pass that paints its BACK faces magenta only where no front face stands nearer (pushed 0.3 % back, so
+  a two-sided banner's twin hides them), the mesh's id in the magenta (<out>/backface_ids.txt maps it). A first version without
+  the depth test flagged every two-sided banner (coplanar twins): those were false. Found and fixed (seen in shaded stills,
+  `--no-flora`): the SKY CHAIN's anchor (its bay rock and lodge are height-field panels authored to be seen from the deck; from
+  the north and east the capstan showed straight through a wall of stone: 127,000 magenta px) now draws both sides; the STAR
+  CRATER's crystals (open facet seams, the far meshes' folded LODs: ~6,500 px) cull nothing; the SLEEPER's body and the HOLLOW
+  KING's bark (a few open seams and folded branch tips) draw both sides (the King's own bark copy). After: landmark back faces
+  fell from ~140,000 px to ~2,000 over the 62 views, scattered single slivers (the Ossuary's slate, folk, beam ends).
+  NOT fixed: the TERRAIN shows ~40,000 px of back faces as thin strips along ridges and site edges (TerrainTile_* near and
+  _far): in the shaded stills the ground behind them draws and nothing is missing, so they are folded or overlapping strips,
+  not holes; not looked into. The three signature landmarks have no model yet: art/models/landmarks/falling_mountain.glb,
+  drowned_tower.glb, moonbridge.glb (and the causeway, ring and hermit camp) are "not authored yet, skipped" in the build log:
+  the Falling Mountain, the Drowned Tower and the Moonbridge are their land, water and lights only.
 - **The air, the windows, the leaves and the shade between things (29 Nov; Luke: "fix all except 3 ... polish all the systems
   around this topic ... critique them if things are not fully connected").** Done and seen:
   (1) THE AIR ANSWERS THE BODY (`core/weather/air_push.gd`): ReactiveWorld feeds the wanderer's (or his horse's) place and velocity

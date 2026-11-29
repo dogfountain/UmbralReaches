@@ -7,11 +7,17 @@ extends Node
 ##   --stand=name:tx:tz:ty:dist:up:yawdeg   a stand-off view: look at the world point (tx, ground + ty) from dist m back
 ##       along bearing yawdeg (0 = camera south of the point, 90 = east of it) and up m higher; the eye is pushed
 ##       outward and up until it overlaps no collider, so a landmark shot never lands inside geometry
+##   --backface-audit   single-sided meshes' back faces drawn magenta (an invisible triangle in the game); --landmarks adds four
+##       views round each named landmark (zz/backface_audit.gd). Count the magenta in the stills. --no-flora hides the woods.
 ## cx,cz / tx,tz are world xz; cy / ty are metres over the ground there (eye and look-at). Prints each
 ## view's ground heights and the terrain under the look-at point.
 const Footing := preload("res://core/world/footing.gd")
 const QuestProps := preload("res://core/story/quest_props.gd")
 const SETTLE := 60
+var audit := false                  ## --backface-audit: back faces of single-sided meshes drawn magenta (zz/backface_audit.gd)
+var audit_landmarks := false
+var audited := false
+var no_flora := false               ## --no-flora: hide the Realm's flora (a landmark seen without the wood in front of it)        ## --landmarks: add four views round every wonder (with --backface-audit, the invisible-triangle tour)
 var settle := SETTLE              ## --settle=frames held on a view before its still (a software renderer draws a frame in seconds)
 var boot_wait := 600              ## --wait=frames after the Realm is built before the first view
 var env_dump := false             ## --env: with each still, the Environment's fog, ambient and exposure, the moon's light and the sky's globals
@@ -50,6 +56,12 @@ func _ready() -> void:
 			settle = int(a.trim_prefix("--settle="))
 		elif a.begins_with("--wait="):
 			boot_wait = int(a.trim_prefix("--wait="))
+		elif a == "--backface-audit":
+			audit = true
+		elif a == "--landmarks":
+			audit_landmarks = true
+		elif a == "--no-flora":
+			no_flora = true
 		elif a == "--env":
 			env_dump = true
 		elif a.begins_with("--var="):
@@ -104,6 +116,18 @@ func _frame_step(_d: float) -> void:
 	if not main.has_meta("realm_done") or t < boot_wait:
 		return
 	(p.get_node("Visual") as Node3D).visible = false
+	if no_flora:
+		var fl := get_tree().root.find_child("RealmFlora", true, false) as Node3D
+		if fl != null and fl.visible:
+			fl.visible = false
+	if (audit or audit_landmarks) and not audited:
+		audited = true
+		var BA := load("res://zz/backface_audit.gd")
+		if audit:
+			BA.apply(get_tree())
+			BA.plain(get_tree())
+		if audit_landmarks:
+			views.append_array(BA.landmark_views())
 	for n in get_tree().get_nodes_in_group(Groups.ENEMY):
 		(n as Node).queue_free()
 	for c in get_tree().root.find_children("*", "CanvasLayer", true, false):
@@ -150,7 +174,11 @@ func _frame_step(_d: float) -> void:
 		if env_dump:
 			_env_dump(String(views[i][0]))
 	i += 1
+	if audit:
+		load("res://zz/backface_audit.gd").plain(get_tree())     # (the night's systems put the grade and fog back)
 	if i >= views.size():
+		if audit:
+			load("res://zz/backface_audit.gd").dump(out.path_join("backface_ids.txt"))
 		print("FREESHOTS done")
 		get_tree().quit()
 		return

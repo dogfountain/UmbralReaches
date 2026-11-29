@@ -283,7 +283,19 @@ func _skin(root: Node3D) -> void:
 	for n in root.find_children("*", "MeshInstance3D", true, false):
 		var mi := n as MeshInstance3D
 		if String(mi.name).contains("__bark"):
-			mi.material_override = OssKit.mat("bark")
+			mi.material_override = _bark2()
+
+
+## The sculpt's bark, both sides drawn (29 Nov, the invisible-triangle tour): a few branch tips are folded and open at their
+## seams, and the sky showed through slivers of them. Its own copy, so the realm's other bark keeps culling its backs.
+static var _bark_two: StandardMaterial3D = null
+
+
+static func _bark2() -> StandardMaterial3D:
+	if _bark_two == null:
+		_bark_two = (OssKit.mat("bark") as StandardMaterial3D).duplicate() as StandardMaterial3D
+		_bark_two.cull_mode = BaseMaterial3D.CULL_DISABLED
+	return _bark_two
 
 
 func _glass(root: Node3D) -> void:
