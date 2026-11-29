@@ -54,9 +54,30 @@ static func _stage(h: Node3D, nm: String, pts: Array, widths: Array, top_foam: f
 	h.add_child(mi)
 
 
+static func _veil(h: Node3D, nm: String, pts: Array, widths: Array, top_foam: float) -> void:
+	var p2: Array = []
+	var w2: Array = []
+	for i in pts.size():
+		var t := float(i) / float(pts.size() - 1)
+		p2.append((pts[i] as Vector3) + Vector3(0.0, 0.0, 0.3 + 0.35 * t))      # off the curtain, more so as it falls
+		w2.append(float(widths[i]) * 0.78)
+	var mi := MeshInstance3D.new()
+	mi.name = nm
+	mi.mesh = LM.ribbon(p2, w2)
+	mi.material_override = LM.shader_mat(SHEET, {"len": LM.ribbon_len(p2), "top_foam": top_foam, "speed": 12.5 if top_foam < 0.5 else 14.0, "gain": 0.5})
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.extra_cull_margin = 8.0
+	mi.add_to_group(Groups.CULL_SKIP)
+	h.add_child(mi)
+
+
 static func _curtains(h: Node3D, _xf: Transform3D) -> void:
 	_stage(h, "Stage1", STAGE1, STAGE1_W, 0.0)
 	_stage(h, "Stage2", STAGE2, STAGE2_W, 1.0)
+	# a thinner veil a little in front of each, falling faster: the fall reads as a body of water with depth, not one painted
+	# sheet (29 Nov, the water review: "the falls is one flat streaked sheet")
+	_veil(h, "Stage1Veil", STAGE1, STAGE1_W, 0.0)
+	_veil(h, "Stage2Veil", STAGE2, STAGE2_W, 1.0)
 	# the ledge's own splash: a flat skin of foam where stage 1 lands and stage 2 spreads
 	var pm := PlaneMesh.new()
 	pm.size = Vector2(11.0, 3.4)

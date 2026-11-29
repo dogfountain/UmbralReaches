@@ -27,10 +27,11 @@ const LM := preload("res://core/world/realm/landmarks/landmark_kit.gd")
 const Sound := preload("res://core/world/realm/landmarks/landmark_sound.gd")
 const Inscription := preload("res://core/world/realm/lore/inscription.gd")
 const BEAM := "res://core/world/realm/landmarks/moon_beam.gdshader"
+const RockKit := preload("res://core/world/realm/rock_kit.gd")
 
 const APERTURE := Vector3(0.0, 21.0, 0.0)
 const CREST_TOP := Vector3(0.0, 31.2, 0.0)           ## the tablet on the highest block
-const CHEST := Vector3(5.5, 29.8, 0.6)
+const CHEST := Vector3(5.5, 29.39, 0.6)          ## the hollow's floor (tools/blender/landmark_moonbridge.py prints it: the crest is humped)
 const MOON_DIR := Vector3(0.0, -0.85, 0.52)          ## the beam's way: down and south (the moon keeps this key: it does not follow the sky)
 const SILVER := Color(0.62, 0.56, 1.0)
 
@@ -58,7 +59,10 @@ func _run(root: Node) -> void:
 	host.set_meta("centre", ring)
 	host.set_meta("radius", 34.0)
 	host.set_meta("no_surge", true)
-	LM.place(host, "moonbridge", xf, 260.0)
+	var arch := LM.place(host, "moonbridge", xf, 260.0)
+	if arch != null:                                  # the arch is natural rock (RockKit's granite, triplanar: the model has no UVs)
+		for n in arch.find_children("*__rock*", "MeshInstance3D", true, false):
+			(n as MeshInstance3D).material_override = rock_mat()
 	LM.place(host, "moonbridge_ring", Transform3D(Basis.IDENTITY, ring), 170.0)
 	_beam(host, xf * APERTURE, ring, dir, drop)
 	LM.fog(host, "VioletFog", ring + Vector3(0.0, 5.0, 0.0), Vector3(34.0, 14.0, 34.0), Color(0.30, 0.20, 0.52), Color(0.05, 0.025, 0.10), 0.04)
@@ -74,6 +78,16 @@ func _run(root: Node) -> void:
 		k.chest("moonbridge_crest_chest", "iron", xf * CHEST, PI, {"grave_ash": 20, "grave_iron": 3, "relic_fragment": 1})
 	k.commit(0.0)
 	print("WONDER moonbridge: arch %s, ring %s, beam %.1f m" % [base, ring, drop])
+
+
+## RockKit's granite lifted 2x: at 1.3x the arch read as a black cut-out on the moonlit downs (stills 29 Nov: its faces 3-8 of 255
+## against the land's 14-44; the Sky Chain's crag needed the same, sky_chain.gd _lifted).
+static func rock_mat() -> Material:
+	var m := (RockKit.material("granite") as ShaderMaterial).duplicate() as ShaderMaterial
+	for p: String in ["tint", "tint_alt"]:
+		var c: Color = m.get_shader_parameter(p)
+		m.set_shader_parameter(p, Color(c.r * 2.0, c.g * 1.98, c.b * 1.92))
+	return m
 
 
 ## The shaft: two crossed cards along the beam from above the arch to the ring, the lit ground where it lands, a soft spot.

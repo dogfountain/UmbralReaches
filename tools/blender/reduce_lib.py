@@ -60,6 +60,14 @@ def is_collision(name):
 # the cloth drew faceted. Its levels come from tools/blender/wanderer_aaa.py stage_lods (LOD_RATIOS_PART).
 KEEP = {"aaa/wanderer.glb": ("G_Coat",)}
 
+# Models drawn with a WORLD-TRIPLANAR material (OssKit's stone): the projected normals of a fine relief (a frieze, mouldings, treads)
+# leaned up to 90 degrees off the reduced faces, and the triplanar blend follows the vertex normal, so the stone smeared in long
+# streaks down those faces (29 Nov, the Sky Chain's frieze and stair: 21 % of the ashlar's corners more than 60 degrees off their
+# face). These keep the reduced mesh's own normals, sharp past NORMALS_ANGLE (the texture's normal map carries the detail instead).
+NORMALS_BY_ANGLE = ("wonders/sky_chain_anchor.glb", "landmarks/moonbridge.glb", "landmarks/moonbridge_far.glb",
+                    "landmarks/falling_mountain.glb", "landmarks/falling_mountain_far.glb")
+NORMALS_ANGLE = 40.0
+
 
 def kept(key, name):
     for f, names in KEEP.items():
@@ -249,6 +257,10 @@ def reduce_mesh(obj, target, planar=False, normals=True, planar_angle=1.5):
         if out is me:
             bpy.data.objects.remove(src)
             return None
+    if not normals:
+        for p in out.polygons:
+            p.use_smooth = True
+        out.set_sharp_from_angle(angle=math.radians(NORMALS_ANGLE))
     if normals:
         mods = [("DATA_TRANSFER", dict(object=src, use_loop_data=True, data_types_loops={'CUSTOM_NORMAL'},
                                        loop_mapping=LOOP_MAPPING, use_object_transform=False))]
@@ -331,7 +343,9 @@ def install_export_hook(factor, floor=40, planar=False):
             sel = kw.get("use_selection", False)
             objs = _selected_meshes() if sel else [o for o in bpy.context.scene.objects if o.type == 'MESH']
             skinned = any(o.find_armature() for o in objs)
-            b, a2, _ch = reduce_scene(factor, floor, planar and not skinned, True, None, "", objs)
+            path = str(kw.get("filepath", "")).replace("\\", "/")
+            by_angle = any(path.endswith(k) for k in NORMALS_BY_ANGLE)
+            b, a2, _ch = reduce_scene(factor, floor, planar and not skinned, not by_angle, None, "", objs)
             print("REDUCE export", kw.get("filepath"), b, "->", a2)
             return base_gltf(*a, **kw)
 

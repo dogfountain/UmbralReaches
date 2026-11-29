@@ -9,6 +9,7 @@ extends Node
 ##       outward and up until it overlaps no collider, so a landmark shot never lands inside geometry
 ##   --backface-audit   single-sided meshes' back faces drawn magenta (an invisible triangle in the game); --landmarks adds four
 ##       views round each named landmark (zz/backface_audit.gd). Count the magenta in the stills. --no-flora hides the woods.
+##   --hide=part   hide every mesh whose name holds `part` (repeatable): e.g. --hide=_far with --backface-audit
 ##   --ground-audit   every static mesh's foot against the land: the air under things (zz/ground_audit.gd -> <out>/ground_audit.txt)
 ##   --ground-grid=name:x0:z0:x1:z1:step   the land's height on a grid (RealmLand.height_at) -> <out>/grid_<name>.txt, for a model
 ##                    built in world coordinates against the ground (tools/blender/wonder_sky_chain.py's GROW)
@@ -25,6 +26,7 @@ var ground_grids: Array[String] = []  ## --ground-grid=name:x0:z0:x1:z1:step
 var no_flora := false               ## --no-flora: hide the Realm's flora (a landmark seen without the wood in front of it)        ## --landmarks: add four views round every wonder (with --backface-audit, the invisible-triangle tour)
 var settle := SETTLE              ## --settle=frames held on a view before its still (a software renderer draws a frame in seconds)
 var boot_wait := 600              ## --wait=frames after the Realm is built before the first view
+var hide_names: Array[String] = []  ## --hide=part: meshes whose name holds `part` are hidden on every view (an audit's suspect)
 var env_dump := false             ## --env: with each still, the Environment's fog, ambient and exposure, the moon's light and the sky's globals
 var p: Player
 var main: Node
@@ -73,6 +75,8 @@ func _ready() -> void:
 			ground_grids.append(a.get_slice("=", 1))
 		elif a == "--env":
 			env_dump = true
+		elif a.begins_with("--hide="):
+			hide_names.append(a.get_slice("=", 1))
 		elif a.begins_with("--var="):
 			vars.append(a.trim_prefix("--var=").split(":"))
 		elif a.begins_with("--hit="):
@@ -176,6 +180,9 @@ func _frame_step(_d: float) -> void:
 		_hold()
 		_apply_var()
 		_apply_sets()
+		for part: String in hide_names:                 # every frame: streamed tiles come and go
+			for n in get_tree().root.find_children("*" + part + "*", "MeshInstance3D", true, false):
+				(n as MeshInstance3D).visible = false
 	if wait > 0:
 		wait -= 1
 		if hit > 0.0 and wait == 3 and i >= 0:

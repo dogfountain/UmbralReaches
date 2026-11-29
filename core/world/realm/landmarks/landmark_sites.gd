@@ -29,7 +29,9 @@ const POOL_C := Vector2(-350.0, -152.0)       ## the plunge pool's middle (the m
 const POOL_R := 13.0
 const POOL_Y := 0.6                           ## its surface: the river's head level (RealmLayout.RIVER_L0)
 const POOL_BED := -1.4
-const CLIFF_END_BACK := 20.0                  ## the cliff mass's near end lies this far behind the pool's middle, along fall_dir()
+const CLIFF_END_BACK := 34.0                  ## the cliff mass's near end lies this far behind the pool's middle, along fall_dir()
+## (was 20: the land's ridge then stood 25-40 m high at 16-20 m behind the pool, in front of the model's faces (z -12.4 .. -24.6) and
+## over the water curtains, so the fall showed only at its foot (stills, 29 Nov). At 34 the land is under the model's faces everywhere.)
 const CLIFF_ADD := 40.0
 ## The river's first points, pool to the old river: the pool's outlet at its south rim, then round the keep's west
 ## and the camp's south (the Greyfell's west bailey camp stands at about (-337, -101) before the Reaches spread).
@@ -105,8 +107,8 @@ static func _seg_dist(p: Vector2, a: Vector2, b: Vector2) -> float:
 ## The land the landmarks add, AFTER RealmLayout's stretched land (kind 3, the final shape), in real coordinates:
 ## `h` is what the land says at (x, z), the result what it should. Each shape is local (zero beyond its reach), so the
 ## frames the layout already keeps are untouched and nothing here costs outside its disc.
-##   the mountain  a steep cone at the summit and a long cliff mass running from it to the fall's head (a plateau
-##                 CLIFF_ADD high that drops over 12 m on the pool's side); the model's own cliff face covers it
+##   the mountain  a steep cone at the summit and a long cliff mass running from it to behind the fall's head (a plateau
+##                 CLIFF_ADD high that drops over 12 m on the pool's side, inside the model: its own cliff faces stand in front)
 ##   the pool      a round bowl to POOL_BED, its rim easing up over 5 m (only ever lowers: the river's outlet stays open)
 ##   the isle      a rock island lifted to ISLE_TOP in the lake, its slope reaching the lake bed over 8 m
 ##   the crest     the downs lifted into a broad crest under the arch

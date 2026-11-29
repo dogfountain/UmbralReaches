@@ -300,6 +300,7 @@ void fragment() {
 	float fspd = fl.b * 3.0;
 	float fast = smoothstep(1.35, 2.3, fspd) * rv;
 	float flow_foam = 0.0;
+	float streak = 0.0;                                       // the flowing pattern's crests (river only): a moving sheen
 	vec3 ch = vec3(0.0);
 	if (rk > 0.0) {
 		vec2 slope = vec2(0.0);
@@ -317,6 +318,7 @@ void fragment() {
 			}
 			vec3 fw = flow_layer(p, fdir, fspd, t);
 			slope += fw.xy * rv * 0.9;
+			streak = fw.z * rv;
 			float wild = clamp(max(fast, max(bank * 0.6, eddy * 0.7)), 0.0, 1.0);   // where the water is white
 			float thr = mix(0.32, 0.03, wild);
 			flow_foam = smoothstep(thr, thr + 0.1, fw.z) * clamp(wild + 0.1, 0.0, 1.0) * smoothstep(0.0, 0.25, rv);
@@ -418,6 +420,9 @@ void fragment() {
 	ALBEDO = mix(ALBEDO, fcol * 0.5, foam);
 	EMISSION += sat * 0.02 * k * (1.0 - foam);                 // sapphire / teal body: the deeps are coloured, not black
 	EMISSION += sat * shallow * 0.03 * (1.0 - foam);           // clear shallows falling off to the dark (24 Nov review: 0.085 glowed cartoon cyan at night)
+	// the river carries its teal and shows its flow from a distance: a body glow on the current and a sheen along the moving
+	// crests (29 Nov, the water review: past a few metres the Sorrow read as a dark strip, its flow and foam only up close)
+	EMISSION += sat * rv * (0.04 + 0.08 * smoothstep(0.05, 0.35, streak)) * (1.0 - foam);   // (0.016 + 0.035 first: no visible change)
 	if (rk > 0.0 && shallow > 0.01) {
 		float cs = caustic(p, t) * caustic_gain * shallow;
 		EMISSION += mix(caustic_col, sat, 0.4) * cs * 0.07 * (1.0 - foam);   // (review: 0.30 drew bright cyan nets over every pool)

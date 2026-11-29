@@ -521,7 +521,8 @@ Strips from `zz/wanderer_clips_review` on lavapipe (the real runtime, the GPU cl
   Tests: lint, the quick tier (32) and world_r30_test pass (once after the crag it ran out the runner's 300 s with its checks
   passed: its realm build takes 260-285 s here, close to that limit; the rerun passed). `placement_test` prints PLACEMENT TEST PASS and then the process
   aborts (EXIT_134) while the realm's nav mesh bakes on its thread (realm_nav.gd:140) as the test quits: the same with the old
-  anchor model and with this round's scripts stashed, so not this change; HEAD itself not tried, the abort not looked into.
+  anchor model and with this round's scripts stashed, so not this change; HEAD itself not tried. Looked into later the same day
+  (below, "the crash on quit"): one cause found, NOT fixed.
 - **Water reflections (29 Nov; Luke: "are the water effects good?" ... "go ahead" ... "we want really vibrant water").** The water
   mirrored only an analytic sky (the engine's SSR skips blended surfaces): no tower, window, tree or wall showed in it. Now on Medium
   and High it mirrors the opaque scene by a screen-space march (realm_water_ssr.gdshader; Low draws the old shader and never reads the
@@ -532,6 +533,60 @@ Strips from `zz/wanderer_clips_review` on lavapipe (the real runtime, the GPU cl
   limits: only what is on screen reflects. At night most of what stands by the water is dark, so in play the change is quiet: dark
   shapes rippling in the colour, lit windows as broken strokes. Lint, the quick tier and world_weather_test pass (the latter failed once
   on "rain sounds on leaves" (rain_leaves 0.28) and passed on the rerun: a flaky audio check, not the water).
+- **Six from the critique (29 Nov; Luke: "okay do all").**
+  (1) THE CRASH ON QUIT (placement_test's EXIT_134, after PLACEMENT TEST PASS): a SIGSEGV on the main thread locking a mutex at
+  an address 0x1c0 (a null object's member) during shutdown (gdb; the binary has no symbols, so no names). Waiting out the nav
+  bake still crashed; quitting 150 s after the build did not, so something still in flight is torn down under it. One such:
+  AudioPrefetch's threaded loads; `core/vfx/audio_prefetch.gd` now collects every load it asked for in `_exit_tree`, and the
+  test then passed once under the runner and once under gdb. NOT FIXED: the two runs after it (runner and gdb, end of the day)
+  crashed the same way. Other work in flight at a quit: threaded loads in music_bank, lantern_ward, boss_kit, grunt_model,
+  enemy_body; WorkerThreadPool tasks in gloom_drone, score_stems, cue_bank, landmark_voices, interior_beds, bell_voice,
+  disk_hygiene, lava_works, nav_assist, quest_trail (realm_nav's bake waits for its own on tree_exiting). Next: a Godot build
+  with symbols, or quit with each of those held off in turn.
+  (2) THE LAWNS' NEON LIME (realm_ground.gdshaderinc): the flat 1.65 saturation drove the lawns' blue under zero, (60, 113, 1) on
+  screen at Reedholm. Now a vibrance: each colour takes the boost only while its weakest channel stays at 0.1 of its luminance.
+  Same view before / after: the lawn's greens went from mean saturation 0.79 (77 % of them over 0.6, hue 102 deg) to 0.37 (0.1 %,
+  hue 144); a floor of 0.2 rendered the same (0.35), so the floor is not what holds it: the lawn's own colour is near full
+  saturation already and takes little or no boost. A greener lawn now is a palette change, not this knob. NOT done: the pale blue
+  flecks in the lawns and the pale reed tufts (not identified).
+  (3) THE SKY CHAIN'S STREAKS: the anchor's reduced mesh carried normals projected from the full one, 20.7 % of its corners more
+  than 60 deg off their own faces; the triplanar stone stretched along them (the frieze, the stair). The reduce now shades this
+  file by angle (tools/blender/reduce_lib.py NORMALS_BY_ANGLE, 40 deg): 0 % off, the streaks gone in the court still. The cheeks,
+  the face behind the capstan and the ribs' blocks (the "stone" set) are drawn in the Realm's rock texture, not the abbey's coursed
+  ashlar; the drum and its caps moved to the ashlar set so they stay coursed. Left: the bastion's walls are the abbey's ashlar
+  (OssKit's stone, the Crossing's), small courses for a 17 m wall; they read as brickwork from the court.
+  (4) RIVERS AT A DISTANCE AND THE FALLS (realm_water.gdshaderinc, fall_water.gd): a river glows a little along its flow streaks
+  (0.04 + 0.08 of its colour; 0.016 + 0.035 first showed nothing; this value NOT yet seen in a still); each fall's stage has a
+  second, faster veil 0.3-0.65 m off its curtain. The FALLING MOUNTAIN's curtains were hidden: the land's ridge stood 25-40 m high
+  16-20 m behind the pool, in front of where the cliff should be, and only the foot's splash showed (stills). The ridge now starts
+  34 m back (landmark_sites.gd CLIFF_END_BACK, was 20), under the model: both stages show full height against the cliff (stills
+  fm_front, fm_path, fm_close).
+  (5) THE TWO UNMODELLED LANDMARKS. The MOONBRIDGE (tools/blender/landmark_moonbridge.py): a natural arch on the downs' crest, a broad
+  west pier with a flat top under a crag, a slender east leg, a humped crest walk with the chest's hollow and the tablet's block,
+  the beam's tunnel; five flights of 20 climb ROUND the pier on ledges of rock with a low kerb, each on its own face; the ring of
+  nine stones (one carved) on a paved disc. A first build cut a switchback into the pier: the channels and lips broke the reduced
+  rock into shards (studio shots, `zz/asset_shot.tscn -- --what=lm_moonbridge`). THE FALLING MOUNTAIN's cliff
+  (tools/blender/landmark_falling_mountain.py): the lower wall leaning 18 deg behind the lower fall, the shelf at 23 with a grotto
+  behind the upper fall's foot (the walk behind the water), the upper wall leaning 11 deg to a V cleft at the lip (45) and
+  shoulders to 62; four terraces of rock east of the water with a flight along each riser (the path up from the pool's east bank);
+  a flight west along the upper wall, a stair cut into the rock and a passage to the lookout cave (floor 33) beside the upper fall;
+  glowing moss on the terraces and the shelf. Both drawn with RockKit's triplanar rock (granite lifted 2x for the arch: at 1.3x it
+  read black on the moonlit downs, 3-8 of 255 against the land's 14-44; mossy lifted 1.25x for the cliff), shaded by angle, 10x
+  reduced (3,367 and 5,352 triangles), collision for every walk. The cave's shrine, chest and candle moved to the cave as built
+  (falling_mountain.gd CAVE_*); the hermit camp model is still not authored.
+  (6) THE TERRAIN'S MAGENTA STRIPS (the invisible-triangle tour, above): they are the land's near/far pairing. The same three
+  stands again with `--no-far-land` (every tile full detail at every distance, no _far twins, no cross-fade; terrain_tiles.gd):
+  terrain back-face pixels moonbridge_130 11,444 -> 0, drowned_tower_040 13,985 -> 0, chain_span_220 4,934 -> 0 (per mesh, from
+  the audit's id colours; the earlier stills were a full build, these land + wonders only). The audit's back pass hides behind
+  any twin face, so these are pixels where neither the near tile nor its far twin drew a front face: the band where one hands over
+  to the other (and the far tile's coarser surface under the near one). NOT checked: whether a player sees it (the shaded stills of
+  those views showed ground there; a dithered speck band at the hand-over distance is what it would be). Next: the same view
+  shaded, far land on and off, differenced.
+  Tests: lint and the quick tier (32) pass; world_r30_test passes (285 s); placement_test prints PLACEMENT TEST PASS, then aborts
+  on quit as in (1). Not run: the full suite.
+  Also seen, not looked into: a rainbow band across the downs' ground north of the Moonbridge (mb_north, purple to cyan to green
+  to orange, straight-edged, on the land); nothing in the code is a rainbow (grep): perhaps the aurora in the land's sky
+  reflection.
 - **The air, the windows, the leaves and the shade between things (29 Nov; Luke: "fix all except 3 ... polish all the systems
   around this topic ... critique them if things are not fully connected").** Done and seen:
   (1) THE AIR ANSWERS THE BODY (`core/weather/air_push.gd`): ReactiveWorld feeds the wanderer's (or his horse's) place and velocity

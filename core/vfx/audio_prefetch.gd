@@ -66,6 +66,17 @@ func _ready() -> void:
 			_sfx.append(ONE_SHOTS + f)
 
 
+## Quitting with threaded loads still in flight crashed the engine in its teardown (29 Nov: placement_test, which quits as soon
+## as the Realm is built, aborted every run while this was mid-way; it exited cleanly when it quit 150 s later): collect what was
+## asked and not yet taken before the node goes (each load_threaded_get waits for its file; at most IN_FLIGHT small takes).
+func _exit_tree() -> void:
+	while _i < _asked:
+		var p := _path(_i)
+		if ResourceLoader.load_threaded_get_status(p) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+			ResourceLoader.load_threaded_get(p)
+		_i += 1
+
+
 func _path(k: int) -> String:
 	return _enemy[k] if k < _enemy.size() else _sfx[k - _enemy.size()]
 

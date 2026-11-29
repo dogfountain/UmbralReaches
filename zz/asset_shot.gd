@@ -4,6 +4,7 @@ extends Node3D
 ##   godot --path . res://zz/asset_shot.tscn -- --what=rockkit        RockKit gallery (+ tri counts)
 ##   godot --path . res://zz/asset_shot.tscn -- --what=menhir         before (left) | after (right)
 ##   godot --path . res://zz/asset_shot.tscn -- --what=all            every prop + the gallery
+##   godot --path . res://zz/asset_shot.tscn -- --what=lm_moonbridge  a landmark model as the game dresses it
 ##   add --studio for neutral grey light. Output: shots/asset_<what>_<view>.png
 ## Props: menhir cairn rune_slab twisted_root fallen_branch lantern stone_frame mirror_frame rock_a rock_b
 ## Sheets: godot --headless -s zz/tile.gd -- shots/asset_sheet.png 2 900 shots/asset_*_0.png
@@ -110,6 +111,8 @@ func _run() -> void:
 		add_child(subject)
 		if nm.begins_with("rockkit"):
 			_gallery(nm == "rockkit_close")
+		elif nm.begins_with("lm_"):
+			_landmark(nm.trim_prefix("lm_"))
 		else:
 			_before_after(nm)
 		var bb := _bounds(subject)
@@ -122,6 +125,9 @@ func _run() -> void:
 			[c + Vector3(0.25, 0.32, 1.0).normalized() * dist, c],
 			[c + Vector3(-0.55, 0.55, 0.75).normalized() * dist * (0.7 if nm.begins_with("rockkit") else 0.9), c],
 		]
+		if nm.begins_with("lm_"):                     # the far side, and a closer look at it
+			views.append([c + Vector3(-0.35, 0.3, -1.0).normalized() * dist * 0.95, c])
+			views.append([c + Vector3(-0.3, 0.05, -1.0).normalized() * dist * 0.5 + Vector3(-6.0, -4.0, 0.0), c + Vector3(-8.0, -4.0, 0.0)])
 		for vi_ in views.size():
 			var v: Array = views[vi_]
 			cam.global_position = v[0]
@@ -136,6 +142,24 @@ func _run() -> void:
 		await RenderRead.drawn()
 	print("ASSET_SHOT done")
 	get_tree().quit()
+
+
+## A landmark model as the game dresses it: collision hidden, "__rock" parts on the wonder's rock material
+## (--what=lm_moonbridge).
+func _landmark(lm: String) -> void:
+	var m := (load("res://art/models/landmarks/%s.glb" % lm) as PackedScene).instantiate() as Node3D
+	subject.add_child(m)
+	var rock: Material = null
+	var src := "res://core/world/realm/landmarks/%s.gd" % lm
+	if ResourceLoader.exists(src):
+		var sc := load(src) as Script
+		if sc.get_script_method_list().any(func(d: Dictionary) -> bool: return d.name == "rock_mat"):
+			rock = sc.call("rock_mat")
+	for n in m.find_children("*", "Node3D", true, false):
+		if String(n.name).contains("colonly"):
+			n.visible = false
+		elif n is MeshInstance3D and String(n.name).contains("__rock") and rock != null:
+			(n as MeshInstance3D).material_override = rock
 
 
 ## Old GLB on the left, the same GLB after RealmAssets.upgrade() on the right.

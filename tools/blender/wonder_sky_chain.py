@@ -570,12 +570,12 @@ def drum_disp(th, y):
 def build_drum(P):
     ys = [DECK - 1.2 + i * 0.4 for i in range(int((HEAD_Y - DECK + 1.2) / 0.4) + 1)]
     ys.append(HEAD_Y)
-    lathe(P, "stone", DC[0], DC[1], ys, drum_r, 52, drum_disp, True, lambda th, y: helix_depth(th, y))
+    lathe(P, "ashlar", DC[0], DC[1], ys, drum_r, 52, drum_disp, True, lambda th, y: helix_depth(th, y))   # (coursed: "stone" is hewn rock in the game since 29 Nov)
     # a rim of socket-holes' stubs: eight capstan bars' sockets (stone lugs) on the head
     for k in range(8):
         a = math.tau * k / 8
         r = 4.3
-        bev_box(P, "stone", (DC[0] + r * math.cos(a), HEAD_Y + 0.18, DC[1] + r * math.sin(a)), (1.1, 0.4, 0.85), bevel=0.08, seg=2, yaw=-a, rough=0.12, cuts=1)
+        bev_box(P, "ashlar", (DC[0] + r * math.cos(a), HEAD_Y + 0.18, DC[1] + r * math.sin(a)), (1.1, 0.4, 0.85), bevel=0.08, seg=2, yaw=-a, rough=0.12, cuts=1)
     bev_box(P, "iron", (DC[0], HEAD_Y + 0.3, DC[1]), (1.6, 0.25, 1.6), bevel=0.05, seg=2, yaw=0.4)
     # iron: the foot band, the head band (with a bright worn lip), straps up the body, rivets
     annulus(P, "iron", DC[0], DC[1], drum_r(DECK + 1.9) - 0.5, drum_r(DECK + 1.9) + 0.16, DECK + 1.6, DECK + 2.3)

@@ -221,6 +221,14 @@ func _model() -> void:
 		m.albedo_color = Color(1.5, 1.5, 1.55) if set_name == "ashlar" else Color(1.4, 1.34, 1.25)
 		m.rim_enabled = false
 		m.emission_enabled = false
+		if set_name == "stone":
+			# the hewn rock (the cheeks, the face behind the capstan, the ribs' blocks) in the Realm's rock, not the abbey's coursed
+			# ashlar: drawn in that it read as brickwork on cut rock (29 Nov). World-triplanar as the ashlar is, at the rock's scale.
+			m.albedo_texture = load("res://art/textures/rockkit_albedo.png")
+			m.normal_texture = load("res://art/textures/rockkit_normal.png")
+			m.roughness_texture = load("res://art/textures/rockkit_rough.png")
+			m.uv1_scale = Vector3.ONE * 0.32
+			m.albedo_color = Color(1.55, 1.5, 1.42)
 		# both sides drawn (29 Nov, the invisible-triangle tour: zz/free_shots --backface-audit --landmarks): the bay's cut rock and
 		# the lodge are height-field panels authored to be seen from the deck; from the north and the east their backs were culled
 		# and the capstan showed straight through a wall of stone

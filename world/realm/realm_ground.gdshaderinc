@@ -608,7 +608,13 @@ void fragment() {
 	// crevices and pebble gaps (the layers' baked AO) darken the albedo: dark seams, lit tops
 	col *= mix(1.0 - cavity, 1.0 + cavity * 0.25, ao);
 	float lum = dot(col, vec3(0.299, 0.587, 0.114));
-	col = mix(vec3(lum), col, saturation);
+	// vibrance, not a flat saturation: a muted colour takes the whole boost, one already strong only what keeps its weakest channel
+	// at VIB_FLOOR of its luminance (29 Nov: at 1.65 flat, the lawns' yellow-green drove blue under zero and clipped to a neon lime,
+	// (60, 113, 1) on screen at Reedholm, and the ochre drifts to a hot amber; the moss, peat, heather and slate stay as rich as they were)
+	const float VIB_FLOOR = 0.1;                     // (0.2 first: the lawns went sage-grey; their colour is nearly all the boost)
+	float cmin = min(col.r, min(col.g, col.b));
+	float s_cap = lum * (1.0 - VIB_FLOOR) / max(lum - cmin, 1e-5);
+	col = mix(vec3(lum), col, clamp(min(saturation, s_cap), 1.0, saturation));
 	ALBEDO = col * tint * brightness;
 	NORMAL = normalize((VIEW_MATRIX * vec4(n_ws, 0.0)).xyz);
 	ROUGHNESS = clamp(rough, 0.04, 1.0);

@@ -33,6 +33,8 @@ Speed: the measured width of the water (probed by `RealmLand.in_water` every 6 m
 block "WATER AAA") advects a stretched noise pattern along the flow in two phases (2.6 s cycle, half a cycle apart, triangle cross-fade, variance-compensated),
 so there is no pop and no seam. The old standing ripple is reduced to 25% on the river. Eddies (High): along the banks a static noise mask reverses the flow to 45%
 and the stream meanders by up to 0.45 rad; foam gathers there. `RealmLayout` is only read (its `_rv` samples for the tangent).
+At a distance (29 Nov) the river glows a little along its flow streaks (`EMISSION += sat * rv * (0.04 + 0.08 * streak)`, held off
+under foam), so a river reads as moving water past the range where its ripples resolve. (0.016 + 0.035 first: no change in stills.)
 
 ### Foam
 - Flow streaks: a threshold on the flowing streak noise; the threshold falls (more foam) with speed (narrows, weir drop), nearness to the bank and eddy mask.
@@ -49,6 +51,9 @@ emission 0.30. Wet dark banks: the water's shore alpha ramp and the ground shade
 `fall_water.gd` hands the pool shader a `churn` (world x, z, radius 10 m, gain): outward rings, an outward-thrown boil (white water), rising bubbles (High), plus plankton
 everywhere (`bio_floor`), a forced luminous turquoise tint, stronger shore foam and wind. The fall's own sheet/foam shaders and particles are unchanged. The weir's
 spill is the baked speed at each drop (white streaks and a fast flow). The Upward Falls' own shaders (`wonders/upward_falls/*`) are not touched.
+Each stage of the Falling Mountain's fall has a second, faster veil (`fall_water.gd _veil`: 0.3-0.65 m off the curtain, 0.78 of its
+width, speed 12.5 / 14, gain 0.5), so the sheet has depth. Its cliff is a model since 29 Nov (tools/blender/landmark_falling_mountain.py),
+the faces 0.5 m behind the curtains; the land's ridge was moved back under it (it stood in front of the curtains).
 
 ### Weather
 Wind ripples: two octaves advected along `wind_dir`, amplitude by `wind_strength`; storm chop (a long, strong swell) above 0.55. They read the
