@@ -3,7 +3,8 @@ extends Node
 ## grade and HUD, by a scripted wanderer, recorded as frame strips and a hit log.
 ##
 ##   godot --path . res://zz/combat_strip.tscn -- --out=<dir> --fights=<f1>;<f2>... [--bot=fight] [--secs=10]
-##        [--every=6] [--at=x,z] [--yaw=deg] [--perf] [--full=hits]
+##        [--every=6] [--at=x,z] [--yaw=deg] [--perf] [--full=hits] [--tuned]
+## --tuned: Acts.force = 1, so a boss is tuned to its place in the order as in the game (core/story/acts.gd tune)
 ## A fight is "name=spec", spec is a set name from SETS, or kinds joined by "+" (each kind[@dist[@bearing]]),
 ## or "boss:<id>" (fought in its own arena: thornwarden bone_abbot ascended_warden anchoress hierarch).
 ## --bot: stand (takes everything, locked on), dodge (stands, steps out of red), fight (kites with bolts, lances,
@@ -12,6 +13,7 @@ extends Node
 ## Output: <out>/<fight>_sNN.jpg contact sheets (12 cells, frame number and time in each), <out>/<fight>_full_*.jpg
 ## (full size frames on a hurt, a kill and a telegraph's first frame with --full=hits), <out>/<fight>.log (every
 ## telegraph, state change, hit, hurt and frame spike), and <out>/summary.txt.
+const ActsGate := preload("res://core/story/acts.gd")      # (--tuned)
 const SETS := {
 	"pack": "wretch@5.5@-20+husk@6.5@15+crawler@4.5@40+spitter@9@-45+wretch@6@60",
 	"warband": "bulwark@5.5@0+chanter@10@8+wretch@6@-50+wretch@6@55+mite@4.5@25+mite@4.8@30+mite@4.2@35",
@@ -110,6 +112,8 @@ func _ready() -> void:
 			"--at": at2 = Vector2(float(v.get_slice(",", 0)), float(v.get_slice(",", 1)))
 			"--yaw": yaw = deg_to_rad(float(v))
 			"--perf": perf = true
+			"--tuned":                   # fight the shipped great ones (the acts' gates and tuning on: a zz/ harness has them off; EN-11)
+				ActsGate.force = 1
 			"--full":
 				full_hits = v == "hits" or v == "hurts"
 				full_tells = v == "hits"

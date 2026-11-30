@@ -78,7 +78,8 @@ func _count() -> void:
 	for v: Node in get_tree().get_nodes_in_group("villager"):
 		_add(per, _region((v as Node3D).global_position), "villagers", 1)
 	for v: Node in get_tree().get_nodes_in_group(&"wayfarer"):
-		_add(per, _region((v as Node3D).global_position), "wayfarers", 1)
+		if v is Node3D:                       # (the story's map-trail node core/story/wayfarer.gd is in the group too, a plain Node: fix_03_npcs.md)
+			_add(per, _region((v as Node3D).global_position), "wayfarers", 1)
 	for n: Node in get_tree().get_nodes_in_group(&"life_census"):
 		var info: Dictionary = n.call("census")
 		for reg: String in info:

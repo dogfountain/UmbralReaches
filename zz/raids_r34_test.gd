@@ -210,6 +210,11 @@ func _henge() -> void:
 		return
 	check("henge: the raid door shuts behind you", _shut(seal) and Player.boss_fight_active(get_tree()))
 	check("henge: the boss is raid-sized", b._rig != null and b._rig.scale.x >= 2.5 and b.max_hp >= 500, "x%.1f, %d hp" % [b._rig.scale.x if b._rig else 0.0, b.max_hp])
+	# 30 Nov (CAM-29, fix_05_enemies.md "Needs from others"): on a first pull the name card waits for the intro scene's hand-back
+	var tc := Time.get_ticks_msec()
+	while Cine.scene_up() and Time.get_ticks_msec() - tc < 15000:
+		await get_tree().process_frame
+	await _frames(2)
 	check("henge: the pull is announced (a boss title)", arena.get_node_or_null("BossTitle") != null or arena.last_emote != "", arena.last_emote)
 	await _secs(2.6)
 	# r35: its own theme (boss_themes.gd), rendered on a thread on the first pull
@@ -262,7 +267,15 @@ func _henge() -> void:
 	var grown_before := int(room.call("grown_count"))
 	var hp_before := b.hp
 	var held_b := b
-	_tp(_ground(C.x + gout.x * (arena.radius + 12.0), C.z + gout.z * (arena.radius + 12.0)))
+	# 30 Nov (fix_05_enemies.md "Needs from others"): standing in a kindled fire's light now resets a held fight
+	# (BossArena._tick_rest), so the walk-out spot is one out of any fire's light
+	var hold_at := _ground(C.x + gout.x * (arena.radius + 12.0), C.z + gout.z * (arena.radius + 12.0))
+	for turn: float in [PI * 0.5, -PI * 0.5, PI]:
+		if not LightGrid.is_fire(hold_at):
+			break
+		var gd := Vector2(gout.x, gout.z).rotated(turn)
+		hold_at = _ground(C.x + gd.x * (arena.radius + 12.0), C.z + gd.y * (arena.radius + 12.0))
+	_tp(hold_at)
 	await _frames(20)
 	check("henge: leaving holds the fight (not a reset)", is_instance_valid(held_b) and held_b.is_alive() and arena.is_held() and held_b.process_mode == Node.PROCESS_MODE_DISABLED and not _shut(seal) and not Player.boss_fight_active(get_tree()))
 	await _secs(1.5)
@@ -281,7 +294,7 @@ func _henge() -> void:
 	check("henge: every knot burned, it tears free into phase II", not b.rooted and b.phase == 2 and int(room.call("knots_left")) == 0)
 	await _secs(2.0)
 	check("henge: the knots' bays wither", int(room.call("grown_count")) <= grown_before, "%d of %d" % [int(room.call("grown_count")), grown_before])
-	# phase II: the Thornspeaker. r35: the held fight kept its earlier adds (a walk-out no longer frees
+	# phase II: the Briarlings. r35: the held fight kept its earlier adds (a walk-out no longer frees
 	# them), and add waves are capped at five alive: clear them so this wave is the one measured
 	for e in get_tree().get_nodes_in_group(Groups.ENEMY):
 		if (e as Node).get_meta(&"summoned_by", "") == "thornwarden":
@@ -291,17 +304,20 @@ func _henge() -> void:
 	b._broken_t = 0.0
 	b.call("_call_stones")
 	await _frames(3)
-	check("henge: Call of the Stones brings a Thornspeaker", int(b.call("speakers")) == 1)
+	# 30 Nov (EN-8, fix_05_enemies.md "Needs from others": raids_r34_test.gd:284-305): the Thornspeaker and `speakers()` are
+	# gone; Call of the Stones raises Briarlings, and nothing halves the Thornwarden's damage while they live
+	var briars := 0
+	for e in get_tree().get_nodes_in_group(Groups.ENEMY):
+		if (e as Node).get_meta(&"summoned_by", "") == "thornwarden" and String((e as Node).get_meta(&"display_name", "")) == "Briarling":
+			briars += 1
+	check("henge: Call of the Stones raises Briarlings", briars >= 1, "%d" % briars)
 	var h0 := b.hp
 	b.take_hit(4.0, null)
-	check("henge: while it sings the Thornwarden takes half", absf((h0 - b.hp) - 2.0) < 0.05, "%.2f" % (h0 - b.hp))
+	check("henge: with Briarlings up, a 4.0 blow takes 4.0", absf((h0 - b.hp) - 4.0) < 0.05, "%.2f" % (h0 - b.hp))
 	for e in get_tree().get_nodes_in_group(Groups.ENEMY):
 		if (e as Node).get_meta(&"summoned_by", "") == "thornwarden":
 			(e as Enemy).take_hit(999.0)
 	await _frames(3)
-	h0 = b.hp
-	b.take_hit(4.0, null)
-	check("henge: the speaker dead, full damage again", absf((h0 - b.hp) - 4.0) < 0.05, "%.2f" % (h0 - b.hp))
 	# phase III: the Last Bloom
 	_to_hp(b, 0.35)
 	await _frames(4)

@@ -132,15 +132,16 @@ func _bag_and_stats() -> void:
 	st.worn["focus"] = 900
 	GearRuntime.store(GearDB.make(rng, {"rarity": 2, "set": "bell", "slot": "girdle"}))
 	m = DB.mods({})
-	ok(int(m.lash_every) == 2, "4 worn: the Lash every 2nd bolt")
+	ok(float(m.lash_power) >= 1.4 and float(m.get("peal_reach", 0.0)) >= 2.0, "4 worn: the Lash +20%% again (%.2f) and the Peal 2 m further" % m.lash_power)      # the four no longer makes it every 2nd bolt (gear_db.gd:117; SYS-1 sets' fours, fix_11_systems.md "Tests to run": gear_test)
 	ok(float(m.cd) < 1.0, "4 worn: spells recover sooner (cd %.3f)" % m.cd)
+	var reach4 := float(m.get("peal_reach", 0.0))
 	# a legend
 	var leg := GearDB.make(rng, {"legend": "sunk_shroud", "uid": 901})
 	GearRuntime.store(leg)
 	st.worn["vestment"] = 901
 	m = DB.mods({})
 	ok(bool(m.bramble), "Shroud of the Sunk: the Ward roots in brambles")
-	ok(GearStats.set_counts(st).get("bell", 0) == 3 and int(m.lash_every) == 3, "swapping a set piece out drops the 4-piece bonus")
+	ok(GearStats.set_counts(st).get("bell", 0) == 3 and reach4 - float(m.get("peal_reach", 0.0)) > 1.99, "swapping a set piece out drops the 4-piece bonus")      # (the four's 2 m of Peal reach goes; a vestment rolls no reach affix, gear_db.gd:78)
 	ok(not GearStats.summary(st).is_empty(), "summary: %s" % ", ".join(GearStats.summary(st)))
 	# a full bag salvages
 	while (st.bag as Array).size() < GearDB.BAG_CAP:
@@ -173,6 +174,7 @@ func _working() -> void:
 	ok(String(rt.call("upgrade", uid, true)) == "" and int(p.level) == 1, "raised to +1")
 	ok(Travel.count("grave_ash") == 100 - int(c.ash) and Travel.count("ember_shard") == 100 - int(c.shards), "it cost %d ash, %d shards" % [c.ash, c.shards])
 	ok(absf(float(GearDB.base_value(p)[1])) > absf(before), "the base stat grew (%.3f -> %.3f)" % [before, GearDB.base_value(p)[1]])
+	Travel.items["grave_ash"] = 200                     # the raise to +4 costs 116 now (6 + 6(lv+1) + 4r, gear_db.gd:316; SYS-1, fix_11_systems.md "Tests to run": gear_test)
 	for i in 6:
 		rt.call("upgrade", uid, true)
 	ok(int(p.level) == GearDB.max_level(p), "it stops at +%d" % GearDB.max_level(p))
@@ -238,7 +240,7 @@ func _world() -> void:
 		main.queue_free()
 		return
 	ok(p.skills().slots[0].get_script() != BoltSkill, "nothing worn: stock skills")
-	var gmax := p.gloom_max
+	var wmax := p.wounds_max
 	var light := p.find_child("LanternLight", true, false) as OmniLight3D
 	var col0 := light.light_color if light else Color.BLACK
 	var v := GearDB.make(rng, {"rarity": 3, "slot": "vestment"})
@@ -246,7 +248,7 @@ func _world() -> void:
 	var glass := GearDB.make(rng, {"legend": "unlit_lamp"})
 	GearRuntime.store(glass)
 	await get_tree().create_timer(0.8).timeout
-	ok(p.gloom_max > gmax, "a vestment raises the Gloom held (%.0f -> %.0f)" % [gmax, p.gloom_max])
+	ok(p.wounds_max > wmax, "a vestment raises the Wounds held (%.0f -> %.0f)" % [wmax, p.wounds_max])      # its base is Wounds now (gear_db.gd:45 wounds_add; fix_11_systems.md: gear_test)
 	ok(p.skills().slots[0].get_script() == BoltSkill, "worn gear: the hotbar runs the tuned skills")
 	ok(bool(DB.live.get("jar", false)), "the Unlit Lamp's legend is live")
 	ok(light != null and light.light_color != col0, "the lantern's light takes the Umbral glass (%s -> %s)" % [col0, light.light_color if light else ""])

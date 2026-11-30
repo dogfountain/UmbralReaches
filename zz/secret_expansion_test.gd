@@ -178,7 +178,7 @@ func _deep_run(deep: Node) -> void:
 	var ash := Travel.count("grave_ash")
 	f = Travel.count("relic_fragment")
 	_use(_touch(deep, "Cache_deep_hoard"))
-	check("the Abbot's coffer: 2 fragments, 60 ash", Travel.count("relic_fragment") == f + 2 and Travel.count("grave_ash") == ash + 60)
+	check("the Abbot's coffer: 2 fragments, 24 ash", Travel.count("relic_fragment") == f + 2 and Travel.count("grave_ash") == ash + 24)      # 24 ash (and 2 shards) now, was 60 (pages.gd:163, SYS-1; fix_11_systems.md "Tests to run")
 	check("the count is ended (beacon in the belfry)", State.has("open", "count_ended") and (deep.find_child("CountEnded", true, false) as Node3D).visible)
 	sh = sh
 	# the Weighing Floor: across the risen bridge, the fight, the cage
@@ -214,7 +214,7 @@ func _deep_run(deep: Node) -> void:
 				e.call("take_hit", 60.0, p)
 		await get_tree().physics_frame
 	await _secs(1.5)
-	check("the Weighing is won and remembered (+%d ash)" % (Travel.count("grave_ash") - ash), State.has("elites", "sexton") and Travel.count("grave_ash") >= ash + 30)
+	check("the Weighing is won and remembered (+%d ash)" % (Travel.count("grave_ash") - ash), State.has("elites", "sexton") and Travel.count("grave_ash") >= ash + 12)      # deep_sexton pays 12 now, was 30 (pages.gd:162, SYS-1)
 	check("both grilles open after the fight", (deep.get("_grille_n") as StaticBody3D).collision_layer == 0 and (deep.get("_grille_s") as StaticBody3D).collision_layer == 0)
 	_cull = true
 	# the cage: the top rope refuses until the pin is knocked out below

@@ -127,9 +127,16 @@ func _run() -> void:
 	_ok(cs.call("showing") == ["wanderer", "relics"], "the Satchel's attune opens Wanderer / Relics (%s)" % str(cs.call("showing")))
 	cs.call("close")
 	await _frames(2)
-	codex.call("open_book", 4)
+	# 30 Nov (UI-11, fix_10_ui.md "Needs from others": char_screen_test.gd:130-132): the Journal's map page is gone
+	# (open_book(4) opens the world map now); the Journal at Places, and the Count tab, instead
+	cs.call("open_at", "count")
 	await _frames(2)
-	_ok(cs.call("showing") == ["journal", "map"], "the Journal at its map page opens Journal / Map (%s)" % str(cs.call("showing")))
+	_ok(cs.call("showing") == ["count", "count"], "the Count tab opens at The Count (%s)" % str(cs.call("showing")))
+	cs.call("close")
+	await _frames(2)
+	codex.call("open_book", 3)
+	await _frames(2)
+	_ok(cs.call("showing") == ["journal", "places"], "the Journal at its places page opens Journal / Places (%s)" % str(cs.call("showing")))
 	# a page closed by itself closes the screen
 	codex.call("close_book")
 	await _frames(3)

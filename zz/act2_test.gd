@@ -155,12 +155,12 @@ func _act3() -> void:
 	ok(Chains.gather_keys("names_under", 0).size() == 9, "nine far fires give a name, any six will do")
 	Travel.story = {}
 	Travel.bosses_slain["ascended_warden"] = true
-	ok(Reach.act() == 4, "act 4 after the Warden")
+	ok(Reach.act() == 6, "past the fifth act after the Warden")      # five acts now, 6 = the door shut (acts.gd act(); fix_01_story.md "Tests to run": act2_test)
 	for id: String in ["the_latch", "still_climbing", "names_under"]:
 		Book.start(id)
 	Book.choose("the_latch", "latched")
 	for id: String in ["the_latch", "still_climbing", "names_under"]:
 		Book.complete(id)
-	ok(Reach.act() == 5 and Reach.pressure() < 1.0, "a latched door: act 5, and the dark presses less (%.1f)" % Reach.pressure())
+	ok(Reach.act() == 6 and Reach.pressure() < 1.0, "a latched door: the dark presses less (%.1f)" % Reach.pressure())
 	Book.choose("the_latch", "open")
-	ok(Reach.homecoming() and Reach.pressure() == 1.0, "a door on the latch: the ones above come home")
+	ok(Reach.homecoming() and is_equal_approx(Reach.pressure(), 0.9), "a door on the latch: the ones above come home (%.1f)" % Reach.pressure())      # 0.9 on the latch (reach_state.gd:100; fix_01_story.md)

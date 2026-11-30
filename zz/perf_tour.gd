@@ -1407,7 +1407,7 @@ func _features() -> Array:
 		# r29 (LightPolicy._moon) against the r28 setup it replaced: 1024 atlas, very low filter,
 		# 30 m, near split 0.1, bias 0.035 / 1.8
 		var r29 := [moon.directional_shadow_max_distance, moon.directional_shadow_split_1, moon.shadow_bias, moon.shadow_normal_bias]
-		var r29_atlas: int = LightPolicy.MOON_ATLAS[clampi(Settings.shadow_quality, 0, 2)]
+		var r29_atlas: int = LightingQuality.moon_atlas()          # (30 Nov: the atlas the tier really uses; LightPolicy.MOON_ATLAS is gone, fix_08_visuals.md)
 		var r29_filter: int = LightPolicy.MOON_FILTER[clampi(Settings.shadow_quality, 0, 2)]
 		out.append(["moon r29 setup (vs r28)", func(on: bool) -> void:
 			RenderingServer.directional_shadow_atlas_set_size(r29_atlas if on else 1024, true)

@@ -75,7 +75,7 @@ func _run_boss_and_aim() -> void:
 	w.take_hit(40.0, p)
 	check("rooted: the blow does no damage", is_equal_approx(w.hp, hp0))
 	check("rooted: ward_hint set for the boss bar", String(w.get_meta(&"ward_hint", "")) != "")
-	check("rooted: the warded cue fired (text, emote, spark stamped)", w.has_meta(&"ward_pop") and w.has_meta(&"ward_emote") and w.has_meta(&"deflect_ms"))
+	check("rooted: the warded cue fired (text, spark stamped)", w.has_meta(&"ward_pop") and w.has_meta(&"deflect_ms"))      # warded_hit no longer emotes (EN-12; fix_05_enemies.md "Needs from others": combat_qa_test.gd:78)
 	w._end_rooting(0)
 	check("rooted ended: ward_hint cleared", not w.has_meta(&"ward_hint"))
 	w._ward_t = 0.0

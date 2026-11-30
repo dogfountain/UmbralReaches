@@ -6,12 +6,11 @@ extends Node
 ## --mode=navoff turns the navigation server off just before quitting, physoff the physics server (which one holds
 ## the exit up); free frees the night first and times the frames after; watch prints the nav map's iteration each
 ## second (a map still joining on a worker holds the exit: 23 s after an early quit until edge connections went off).
-const Stems := preload("res://core/audio/score_stems.gd")
-const Cues := preload("res://core/audio/cue_bank.gd")
-const Landmarks := preload("res://core/audio/landmark_voices.gd")
-const Interiors := preload("res://core/audio/interior_beds.gd")
-const Bell := preload("res://core/story/bell_voice.gd")
-const Drone := preload("res://core/world/gloom_drone.gd")
+## "QUIT_PROBE still owed" lists what TaskLedger (core/util/task_ledger.gd) holds at the quit: every pool task and threaded
+## load the game started through it and has not waited for (30 Nov: it read each script's own `_task` before, and
+## RealmNav's had become `_tasks`, so this stopped compiling; nor did it know lava_works, quest_trail, nav_assist or boss_themes).
+## A node whose `_task` id the ledger does not hold (a site that still calls WorkerThreadPool itself) is named after it.
+const TaskLedger := preload("res://core/util/task_ledger.gd")
 
 var main: Node
 var mode := ""
@@ -54,15 +53,13 @@ func _process(delta: float) -> void:
 		NavigationServer3D.set_active(false)
 	elif mode == "physoff":
 		PhysicsServer3D.set_active(false)
-	var live := []
-	for pair: Array in [["score_stems", Stems._task], ["cue_bank", Cues._task], ["landmark_beds", Landmarks._task], ["interior_beds", Interiors._task], ["bell_voice", Bell._task], ["gloom_drone", Drone._task], ["realm_nav", RealmNav._task]]:
-		if int(pair[1]) >= 0 and not WorkerThreadPool.is_task_completed(int(pair[1])):
-			live.append(pair[0])
+	print("QUIT_PROBE still owed: ", TaskLedger.owed())
+	var outside := []
 	for n: Node in get_tree().root.find_children("*", "", true, false):
 		var v: Variant = n
-		if "_task" in n and typeof(v._task) == TYPE_INT and int(v._task) >= 0 and not WorkerThreadPool.is_task_completed(int(v._task)):
-			live.append("%s (%s)" % [n.name, n.get_script().resource_path.get_file()])
-	print("QUIT_PROBE tasks still running: ", live)
+		if "_task" in n and typeof(v._task) == TYPE_INT and int(v._task) >= 0 and not TaskLedger.owes(int(v._task)):
+			outside.append("%s (%s, id %d)" % [n.name, n.get_script().resource_path.get_file(), int(v._task)])
+	print("QUIT_PROBE nodes holding a task id outside the ledger (waited already, or a site not on the ledger yet): ", outside)
 	print("QUIT_PROBE quit at %.3f (mode '%s', realm built at %.1f s)" % [Time.get_unix_time_from_system(), mode, done_t])
 	Travel.leaving = true
 	get_tree().quit()

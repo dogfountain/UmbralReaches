@@ -137,8 +137,8 @@ func _run() -> void:
 
 	print("-- the Hearthfire")
 	VState.kindled_override = 0
-	ok(String(h.call("why_not_raise", true)).contains("kindled"), "tier I wants a valley fire kindled: %s" % h.call("why_not_raise", true))
-	VState.kindled_override = 1
+	ok(String(h.call("why_not_raise", true)).contains("kindled"), "tier I wants fires kindled: %s" % h.call("why_not_raise", true))
+	VState.kindled_override = 3                         # 30 Nov SYS-9: the tiers need 3 / 8 / 15 / 25 fires lit anywhere (hearth_db.gd TIERS; fix_11_systems.md "Tests to run": hearth_test)
 	ok(String(h.call("why_not_raise", false)).begins_with("Only at Hearthward"), "only at Hearthward's fire")
 	ok(not VState.flag("svc_smith"), "Hild's forge is shut")
 	var talk_hild: Array = (TalkDB.CONV.hild.nodes.hub as Dictionary).choices
@@ -204,8 +204,8 @@ func _run() -> void:
 	ok(not bool(DB.live.get("rested", false)), "and it wears off")
 
 	print("-- Brannoc's bells")
-	Travel.bosses_slain = {"thornwarden": true}
-	VState.kindled_override = 3
+	Travel.bosses_slain = {"thornwarden": true, "bone_abbot": true}      # Blazing wants two great ones down (SYS-9)
+	VState.kindled_override = 15                         # ... and fifteen fires (SYS-9)
 	Travel.give("relic_fragment", 4, false)
 	Travel.give("grave_ash", 200, false)
 	ok(String(h.call("raise", true)) == "" and String(h.call("raise", true)) == "", "Roaring, then Blazing")
@@ -216,11 +216,8 @@ func _run() -> void:
 	if other:
 		other.kindle_quiet()
 		await get_tree().physics_frame
-		var targets: Array = h.call("walk_targets", home)
-		ok(targets.has(other), "the bells list %s (%d fires)" % [HearthRT.fire_name(other), targets.size()])
-		ok(String(h.call("walk", home, other)) == "", "rang and walked")
-		ok(p.global_position.distance_to(other.global_position) < 4.0, "the wanderer stands by %s" % other.name)
-		ok(p.checkpoint is Vector3 and (p.checkpoint as Vector3).distance_to(other.spawn_point()) < 1.0, "and it remembers you")
+		# (30 Nov SYS-7: the bells' own walk between fires is gone -- `walk_targets` / `walk`; they waive the Ember Road's toll
+		# instead. fix_11_systems.md "Tests to run": hearth_test)
 		h.call("apply_reach")
 		ok(other.light_radius > 11.0 + 2.9, "that fire reaches further too (%.1f m)" % other.light_radius)
 

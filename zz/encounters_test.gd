@@ -91,8 +91,13 @@ func _tiers() -> void:
 	check("tier: Hearthward 0 on a fresh night", Tiers.tier_at(hearth) == 0, str(Tiers.tier_at(hearth)))
 	check("tier: Rift 4 (the far north-east)", Tiers.tier_at(rift) == 4, str(Tiers.tier_at(rift)))
 	check("tier: fen 1", Tiers.tier_at(fen) == 1)
+	# 30 Nov (SYS-2/EN-7, fix_11_systems.md "Tests to run": encounters_test): depth is regional now; a felled great one
+	# deepens its own country (Tiers.BOSS_COUNTRY), not Hearthward or the Rift
+	var henge := Vector3(RealmLayout.HENGE_C.x, 0, RealmLayout.HENGE_C.y)
+	var henge0 := Tiers.tier_at(henge)
 	Travel.bosses_slain["thornwarden"] = true
-	check("tier: a felled boss deepens the night", Tiers.tier_at(hearth) == 1 and Tiers.tier_at(rift) == 5)
+	check("tier: a felled boss deepens its own country", Tiers.tier_at(henge) > henge0 and Tiers.tier_at(hearth) == 0 and Tiers.tier_at(rift) == 4,
+		"henge %d -> %d, hearth %d, rift %d" % [henge0, Tiers.tier_at(henge), Tiers.tier_at(hearth), Tiers.tier_at(rift)])
 	Travel.bosses_slain["bone_abbot"] = true
 	var w := (load("res://core/enemy/wretch.gd") as GDScript).new() as Enemy
 	var base_hp := w.max_hp
@@ -440,7 +445,7 @@ func _ng() -> void:
 		if (a as BossArena).slain():
 			arenas_clear = false
 	check("ng: every arena will fight again", arenas_clear)
-	check("ng: the night is two tiers deeper", Tiers.tier_at(Vector3(0, 0, 40)) == 2)
+	check("ng: the night is two tiers deeper than night one's end", Tiers.tier_at(Vector3(0, 0, 40)) == 3, str(Tiers.tier_at(Vector3(0, 0, 40))))      # the Warden's +1 and the cycle's +2 (tiers.gd night_depth; fix_11_systems.md)
 	check("ng: the Faceless Penitent walks", "penitent" in Elites.ids(1))
 	check("ng: hud marks the Deeper Night", bool(d.get("hud").get("deeper")))
 	# bosses come back harder

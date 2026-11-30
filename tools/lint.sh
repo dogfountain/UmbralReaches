@@ -33,9 +33,45 @@ current() {
 	done
 }
 
+# Periodic ticks (umbral-donts "Periodic ticks"; perf audit PERF-9, 30 Nov): a timer counted down by the frame time that, once
+# at or under 0, is set back to a positive number or CONST (`t -= delta` / `if t <= 0.0:` / `t = 0.5`) drops each tick's
+# overshoot, so such timers drift onto one frame; the reset is `t = TickPhase.next(t, P)` (core/util/tick_phase.gd). Counted
+# per file (the test within 6 lines of the countdown, the reset within 4 of the test) in a ratchet of its own,
+# tools/lint_tick_baseline.txt ("path count", rewritten by --update): a file may not exceed its count, one not listed has none.
+TBASE="$ROOT/tools/lint_tick_baseline.txt"
+ticks() {
+	cd "$ROOT" || exit 2
+	find core ui world autoload -name '*.gd' 2>/dev/null | LC_ALL=C sort | xargs awk '
+		FNR == 1 { split("", dec); split("", tst) }
+		{
+			line = $0
+			sub(/[ \t]*#.*$/, "", line)
+			if (line ~ /^[ \t]*(self\.)?[A-Za-z_][A-Za-z0-9_]*[ \t]*-=[ \t]*(delta|dt|_dt|d|_d|step|frame_dt|real_dt|rdt)[ \t]*$/) {
+				v = line; sub(/^[ \t]*(self\.)?/, "", v); sub(/[ \t]*-=.*$/, "", v); dec[v] = FNR; next
+			}
+			if (line ~ /^[ \t]*if[ \t]+(self\.)?[A-Za-z_][A-Za-z0-9_]*[ \t]*<=?[ \t]*0(\.0)?[ \t]*(and .*)?:[ \t]*$/) {
+				v = line; sub(/^[ \t]*if[ \t]+(self\.)?/, "", v); sub(/[ \t]*<.*$/, "", v)
+				if ((v in dec) && FNR - dec[v] <= 6) tst[v] = FNR
+				next
+			}
+			if (line ~ /^[ \t]*(self\.)?[A-Za-z_][A-Za-z0-9_]*[ \t]*=[ \t]*[^= \t]/) {
+				v = line; sub(/^[ \t]*(self\.)?/, "", v); sub(/[ \t]*=.*$/, "", v)
+				if ((v in tst) && FNR - tst[v] <= 4) {
+					r = line; sub(/^[^=]*=[ \t]*/, "", r); sub(/[ \t]+$/, "", r)
+					if (r !~ /TickPhase/ && ((r ~ /^[0-9]*\.?[0-9]+$/ && r + 0 > 0) || r ~ /^[A-Z][A-Z0-9_]*([ \t]*[*\/][ \t]*[0-9.]+)?$/ || r ~ /^[0-9.]+[ \t]*\/[ \t]*[0-9.]+$/))
+						n[FILENAME]++
+					delete tst[v]
+				}
+			}
+		}
+		END { for (f in n) printf "%s %d\n", f, n[f] }
+	' | LC_ALL=C sort
+}
+
 if [ "${1:-}" = "--update" ]; then
 	current > "$BASE"
-	echo "lint: baseline rewritten ($(wc -l < "$BASE" | tr -d ' ') files)"
+	ticks > "$TBASE"
+	echo "lint: baseline rewritten ($(wc -l < "$BASE" | tr -d ' ') files; tick resets in $(wc -l < "$TBASE" | tr -d ' '))"
 	exit 0
 fi
 [ -f "$BASE" ] || { echo "lint: no baseline (run tools/lint.sh --update)"; exit 1; }
@@ -48,6 +84,25 @@ fast="$(cd "$ROOT" && grep -rnE 'create_timer\(([^,()]|\([^()]*\))*,[^,()]*,[[:s
 if [ -n "$fast" ]; then
 	echo "$fast" | sed 's/^/LINT physics timer ignoring the time scale (runs fast under slow frames; Phys.secs): /'
 	hard_bad=1
+fi
+
+tick_bad=0
+if [ -f "$TBASE" ]; then
+	ticks | awk -v base="$TBASE" '
+		BEGIN { while ((getline l < base) > 0) { split(l, a, " "); B[a[1]] = a[2] } }
+		{
+			t += $2; seen[$1] = 1; allow = ($1 in B) ? B[$1] : 0
+			if ($2 > allow) { printf "LINT %s: periodic tick reset to a constant %d > baseline %d (reset with TickPhase.next)\n", $1, $2, allow; bad = 1 }
+			else if ($2 < allow) lower++
+		}
+		END {
+			for (f in B) if (!(f in seen)) lower++
+			printf "lint: tick_resets=%d%s\n", t, (lower > 0 ? " (below baseline in " lower " file(s): --update to tighten)" : "")
+			exit bad
+		}' || tick_bad=1
+else
+	echo "lint: no tick baseline (run tools/lint.sh --update)"
+	tick_bad=1
 fi
 
 current | awk -v base="$BASE" -v grow="$GROW" '
@@ -80,4 +135,5 @@ current | awk -v base="$BASE" -v grow="$GROW" '
 	}'
 rc=$?
 [ "${hard_bad:-0}" = 1 ] && rc=1
+[ "$tick_bad" = 1 ] && rc=1
 exit $rc

@@ -444,7 +444,7 @@ func _s_ward() -> void:
 	ok(aura != null and bool(aura.get("pulse")) and bool(aura.get("kindred")), "Ward I + II: the aura pulses and kindles")
 	await _wait(2.3)
 	ok(aura != null and int(aura.get("pulses")) >= 1, "Ward I: it pulsed (%d)" % (int(aura.get("pulses")) if aura else -1))
-	ok(book.boost_until > Time.get_ticks_msec() * 0.001, "Ward II: standing in its light speeds the other spells")
+	ok(book.boost_until > book.player.now(), "Ward II: standing in its light speeds the other spells")      # boost_until is on the game clock now (fix_11_systems.md "Follow-ups": skill_book.gd:96 + ward_aura.gd:53 moved together)
 	book._cd.fill(2.0)
 	await _wait(0.5)
 	ok(book.cooldown_left(0) < 2.0 - 0.5 * 1.2 and book.cooldown_left(3) > 2.0 - 0.5 * 1.1, "Ward II: other slots recover 30%% faster, the ward itself does not (%.2f / %.2f)" % [book.cooldown_left(0), book.cooldown_left(3)])
@@ -589,6 +589,7 @@ func _s_cores() -> void:
 	for i in 4:
 		await get_tree().physics_frame
 	Travel.give("relic_fragment", 4, false)
+	Travel.give("grave_ash", 105, false)                  # the two cores' ash (Prism 45 + Lodestar 60): the loadout's 200 no longer covers the spells and the cores too (SYS-1 prices; fix_11_systems.md "Tests to run": skill_test _s_loadout/cores)
 	ok(String(k.call("forge", "core_prism", false)) != "", "forging needs a fire")
 	ok(String(k.call("forge", "core_prism", true)) == "" and Travel.count("core_prism") == 1 and Travel.count("relic_fragment") == 2, "Prism Core forged (2 fragments)")
 	ok(DB.core_of(Travel.system_state("progression")) == "core_prism", "and set in the orb")
@@ -797,7 +798,7 @@ func _s_variants() -> void:
 	await _aim_at(a)
 	_cast(&"peal")
 	await _wait(0.1)
-	ok(absf((60.0 - a.hp) - 2.0) < 0.6, "Toll: one stroke, twice as hard (%.1f)" % (60.0 - a.hp))
+	ok(absf((60.0 - a.hp) - 5.0) < 1.5, "Toll: one stroke, twice as hard (%.1f)" % (60.0 - a.hp))      # SkillPeal.DMG 1.0 -> 2.5, so 2.5 x 2 (fix_04_wanderer.md "Tests to run": skill_test.gd:800 Peal toll 2.0 -> 5.0; the margin scaled with it)
 	Travel.relics["mason"] = &"carillon"
 	behind.hp = 60.0
 	_cast(&"peal")

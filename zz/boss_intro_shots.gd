@@ -2,8 +2,10 @@ extends Node
 ## The boss rising, through the real player camera and HUD (windowed; headless cannot render).
 ##   godot --path . res://zz/boss_intro_shots.tscn -- --id=thornwarden --out=<dir>
 ## Teleports the wanderer to just inside the arena's gate (the pull), then saves a frame at fixed
-## seconds after the boss appears: the rise, the title, the roar, control coming back.
-var TIMES: Array[float] = [0.2, 0.9, 1.8, 2.8, 3.8, 5.0]     ## --times=a,b,c (seconds after the pull) replaces them
+## seconds after the boss appears: the rise, the title, the roar, control coming back. A first-time scene (Cine.boss_intro)
+## runs ~7.2 s of shots and a ~1.1 s hand-back, then the name card (30 Nov: camera audit CAM-12, CAM-29): the frames run past
+## all of it, and each logs whether the scene and the card are up.
+var TIMES: Array[float] = [0.2, 0.9, 1.8, 2.8, 3.8, 5.0, 6.2, 7.2, 8.0, 8.8, 9.6, 10.6]     ## --times=a,b,c (seconds after the pull) replaces them
 var main: Node
 var p: Player
 var id := "thornwarden"
@@ -88,7 +90,7 @@ func _frame_step(delta: float) -> void:
 	t += delta
 	if ti < TIMES.size() and t >= TIMES[ti]:
 		get_viewport().get_texture().get_image().save_png(out.path_join("%s_%d.png" % [id, ti]))
-		print("BSHOT frame ", ti, " yaw ", p._yaw)
+		print("BSHOT frame ", ti, " t %.1f yaw %.2f scene %s card %s" % [t, p._yaw, Cine.scene_up(), arena.get_node_or_null("BossTitle") != null])
 		_sight()
 		ti += 1
 	if ti >= TIMES.size():

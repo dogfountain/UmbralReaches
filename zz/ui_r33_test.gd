@@ -61,6 +61,13 @@ class FakeBoss extends Node3D:
 		return [0.66, 0.33]
 
 
+## 30 Nov (UI audit, fix_10_ui.md): the XP strip reads only the Hearth's xp_info() now (ui/xp_bar.gd _read), not the player's
+## properties: the stand-in Hearth below carries the same numbers the player's did.
+class FakeHearth extends Node:
+	func xp_info() -> Dictionary:
+		return {"level": 4, "into": 340.0, "need": 900.0, "frac": 340.0 / 900.0, "rested_frac": 0.5, "capped": false, "last_gain": 0, "last_why": ""}
+
+
 class FakePlayer extends Node3D:
 	var gloom := 40.0
 	var gloom_max := 100.0
@@ -147,6 +154,9 @@ func _ready() -> void:
 	var p := FakePlayer.new()
 	p.add_to_group(Groups.PLAYER)
 	add_child(p)
+	var fh := FakeHearth.new()
+	fh.add_to_group(&"hearth")
+	add_child(fh)
 	var foe := FakeFoe.new()
 	foe.add_to_group(Groups.ENEMY)
 	foe.set_meta(&"enc_tier", 2)

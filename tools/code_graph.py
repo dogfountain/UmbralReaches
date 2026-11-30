@@ -47,7 +47,8 @@ RE_SIGNAL = re.compile(r"^signal\s+(\w+)", re.M)
 RE_EMIT = re.compile(r"\b(?:(\w+)\.)?(\w+)\.emit\(")
 RE_EMIT_OLD = re.compile(r'emit_signal\(\s*&?"(\w+)"')
 RE_CONNECT = re.compile(r"\b(?:(\w+)\.)?(\w+)\.connect\(")
-RE_GROUP_ARG = r'\(\s*(?:&?"([\w/]+)"|Groups\.(\w+))'
+# a group named by a string, a Groups.CONST, another script's CONST (Lamp.GROUP, an alias's) or the file's own CONST (GROUP, SID)
+RE_GROUP_ARG = r'\(\s*(?:&?"([\w/]+)"|Groups\.(\w+)|([A-Za-z_]\w*)\.([A-Z][A-Z0-9_]*)\b|([A-Z][A-Z0-9_]*)\b)(?!\s*[\.(\[])'
 RE_ADD_GROUP = re.compile(r"add_to_group" + RE_GROUP_ARG)
 RE_GET_GROUP = re.compile(r"(?:get_nodes_in_group|get_first_node_in_group|call_group|call_group_flags\([^,]+,|get_node_count_in_group)" + RE_GROUP_ARG)
 RE_IS_GROUP = re.compile(r"is_in_group" + RE_GROUP_ARG)
@@ -114,6 +115,7 @@ def build():
     classes = {}            # class_name -> file
     autoloads = {}          # name -> file
     groups_const = {}       # Groups.CONST -> group name
+    file_consts = {}        # file -> {CONST: "string"}: a group named by a file-local const (30 Nov, perf audit PERF-17)
     sources = {}
     proj = open(os.path.join(ROOT, "project.godot"), encoding="utf-8").read()
     for m in re.finditer(r'^(\w+)="\*?(res://[^"]+)"', proj.split("[autoload]", 1)[1].split("\n[", 1)[0] if "[autoload]" in proj else "", re.M):
@@ -130,14 +132,23 @@ def build():
             m = RE_CLASS.search(code)
             if m:
                 classes[m.group(1)] = r
+            fc = {g.group(1): g.group(2) for g in RE_GROUPS_CONST.finditer(code)}
+            if fc:
+                file_consts[r] = fc
             if r.endswith("core/util/groups.gd"):
-                for g in RE_GROUPS_CONST.finditer(code):
-                    groups_const[g.group(1)] = g.group(2)
+                groups_const.update(fc)
     for name, f in autoloads.items():
         classes.setdefault(name, f)
 
-    def grp(m):
-        return m.group(1) if m.group(1) else groups_const.get(m.group(2), "Groups." + m.group(2))
+    def grp(m, r, aliases):
+        if m.group(1):
+            return m.group(1)
+        if m.group(2):
+            return groups_const.get(m.group(2), "Groups." + m.group(2))
+        if m.group(3):                  # Other.CONST: a class_name, an autoload or this file's preload alias
+            f = aliases.get(m.group(3)) or classes.get(m.group(3))
+            return file_consts.get(f, {}).get(m.group(4), "%s.%s" % (m.group(3), m.group(4)))
+        return file_consts.get(r, {}).get(m.group(5), m.group(5))
 
     edges = []              # [from, to, kind, detail]
     signals = defaultdict(lambda: {"declared": [], "emit": [], "connect": []})
@@ -204,11 +215,11 @@ def build():
                 key = "Events.%s" % m.group(2) if m.group(1) == "Events" else m.group(2)
             signals[key]["connect"].append("%s:%d" % (r, line_of(m.start())))
         for m in RE_ADD_GROUP.finditer(code):
-            groups[grp(m)]["add"].append("%s:%d" % (r, line_of(m.start())))
+            groups[grp(m, r, aliases)]["add"].append("%s:%d" % (r, line_of(m.start())))
         for m in RE_GET_GROUP.finditer(code):
-            groups[grp(m)]["lookup"].append("%s:%d" % (r, line_of(m.start())))
+            groups[grp(m, r, aliases)]["lookup"].append("%s:%d" % (r, line_of(m.start())))
         for m in RE_IS_GROUP.finditer(code):
-            groups[grp(m)]["test"].append("%s:%d" % (r, line_of(m.start())))
+            groups[grp(m, r, aliases)]["test"].append("%s:%d" % (r, line_of(m.start())))
         # class and alias uses: Class.func(...) / Alias.func(...), and bare class mentions (types, is, as, new())
         used = set()
         for m in RE_CALL.finditer(code):

@@ -30,3 +30,7 @@ acts
 cover
 fog_tier
 night_light
+talk_frame
+cine_lib
+weather_audio_fix
+water_walk

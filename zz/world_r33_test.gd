@@ -153,6 +153,9 @@ func _physics_process(_d: float) -> void:
 				_road_tries += 1
 				wait = 2
 				return
+			# 30 Nov (SYS-1, fix_11_systems.md "Tests to run": world_r33_test): the road refuses a hand that cannot pay its toll
+			# (the toll grows 4 % with what is carried, fire_road.gd:248: twice it and 10 more always covers it)
+			Travel.give("grave_ash", FireRoad.toll(shrine.global_position.distance_to(landing.global_position)) * 2 + 10, false)
 			flight = FireRoad.travel(shrine, landing)
 			check("the flight starts", flight != null)
 			if flight == null:

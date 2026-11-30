@@ -263,7 +263,7 @@ func _reach() -> void:
 	ok(ReachState.act() == 1, "act 1 to begin with")
 	Travel.bosses_slain["thornwarden"] = true
 	Travel.bosses_slain["bone_abbot"] = true
-	ok(ReachState.act() == 2 and ReachState.pressure() > 1.0, "act 2 once both keepers fall; the dark presses harder")
+	ok(ReachState.act() == 3 and ReachState.pressure() > 1.0, "act 3 once both keepers fall; the dark presses harder")      # five acts: both keepers = Act III (acts.gd act(); fix_01_story.md "Tests to run": r36_world_test)
 	Book.start("bell_holds")
 	Book.choose("bell_holds", "rung")
 	ok(ReachState.quiet("holds"), "a rung bell quiets its country")

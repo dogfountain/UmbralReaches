@@ -53,7 +53,7 @@ teardown (quit, or the Deeper Night rebuilding in-process)
 | `core/vfx/` | Static FX helpers: `Vfx`, `Sfx` (voice pool), `SpellFx`, `Synth`/`StaffSfx` (procedural audio), hit text. They parent to `current_scene`. Creatures: `EnemyAudio` plays the takes rendered by `tools/gen_enemy_sfx.py` (`enemy_bank.gd` is generated): per voice set idle/alert/windup/attack/hurt/stagger/die, footfalls by body type and ground, hit materials, the wanderer's parry/block/dodge; it picks without repeats, spaces cries per creature and per set, caps the pool and ranks by priority. Buses: enemy voices -> `Voices` (gentle compressor) -> `SFX` (the place's reverb, `Ambience.PLACES`/`ROOMS`) -> `Master` (soft compressor, hard limiter). |
 | `core/util/` | `Groups`, `Layers`, `ProcMesh`, `save_dir.gd` (the `--save-dir` seam), `mesh_merge.gd` (props merged per material), `multimesh_merge.gd` (batches of one prop merged by cell), `mesh_stamp.gd` (copies of a few modelled meshes stamped into one mesh at build time: the briar wall). |
 | `core/debug/` | Boot diagnostics, perf watch, deep-dive recorder. |
-| `ui/` | HUD, settings menu, loading screen, `character_screen.gd` (r35/r36: one key, four tabs: gear, charms, relics, staff), Satchel, Kindling (`growth.gd`), Journal (`codex.gd`), quest log, dialogue, shop, hotbar, hints. |
+| `ui/` | HUD, the pause menu and Settings (`settings_menu.gd` hosting `pause_menu.gd`, five tabs: Display, Graphics, Audio, Controls with `settings_bindings.gd`, Interface with `settings_interface.gd`; `calibrate.gd` the brightness card), loading screen, `character_screen.gd` (one key, five tabs: Wanderer, Kindling, Pack, Journal, Count), Satchel, Kindling (`growth.gd`), Journal (`codex.gd`), quest log, the Count (`tally_panel.gd`), dialogue, shop, hotbar, hints (`hints.gd`: one lesson per system), glyphs (`key_cap.gd`: the pad family in hand), Text Scale for menus (`menu_zoom.gd`). |
 | `world/` | `main.tscn` / `main.gd` (the night), `areas/ossuary/` (streamed Ossuary: built in its own local coordinates, the node carries the frame in `oss_frame.gd` (a quarter turn under the Waiting Field); `oss_world.gd` places kit nodes by local numbers), `zones/ascension/` (baked meshes), `lab/` (light lab). |
 | `zz/` | Tests (`*_test.tscn`), probes, shot generators. Not shipped. |
 | `tools/` | Bakers, texture/audio generators, `run_tests.sh`. Not shipped. |
@@ -79,7 +79,8 @@ the player and the place by navigation-mesh legs (asynchronous queries) or strai
 ways do not help; it is rebuilt only when the step, the place, or the wanderer's position changes by a lot (at most
 every 1.5 s, never per frame). Marks every ~13 m and at turns, the next four within ~46 m, six pooled `Decal`s, seated once,
 faded in as you near them and out once passed; none in a fight, a lock-on, talk, narration, a menu or the opening.
-There is no setting for it. **The guide** (`core/story/guide.gd`, story flag `guide` set by the staged opening; off for older saves,
+Settings > Interface > Guidance Marks (HudPrefs.markers: Full / Compass Only / Off) hides the waypoint; the trail is to follow it
+(docs/quest_trail.md). **The guide** (`core/story/guide.gd`, story flag `guide` set by the staged opening; off for older saves,
 after the act, or with Settings > Interface > Guidance off) now only teaches: the next step's banner, the first
 controls on painted key caps, Hearthward's people calling out and pointing the way (`villager_point.gd`) and answering
 "Which way?". Its `story_step()` (the spine objective and its place) is always resolved: it is the place of the story's way.
@@ -114,7 +115,8 @@ Who creates UI today (there is no single UI root): `main.tscn` (HUD, SettingsMen
 | File | Owner | Holds |
 | --- | --- | --- |
 | `slot_N/savegame.cfg` (N = 1..3; + `.bak`, atomic `.tmp` rename; an old root `savegame.cfg` migrates into slot 1) | `Travel` | progress, kindles, checkpoints, items, bosses, seals, `story`, `systems` (per-system sections: progression, village, secrets, …) |
-| `settings.cfg` | `Settings` | graphics, display, audio, camera |
+| `settings.cfg` | `Settings` | graphics, display (brightness, pause when unfocused), audio, camera (cinematics, talk_camera), interface scale, bindings |
+| `hud.cfg` | `HudPrefs` (`ui/hud_prefs.gd`) | the player's HUD and comfort choices (per player, not per slot): unit frames, guidance marks, crosshair, opacity, minimap tracking, access |
 | `codex.cfg` | `CodexStore` (static) | Journal read state |
 | `user://realm_cache/`, `res://art/realm_cache/` | `GenCache` | procedural meshes/shapes; only `-- --bake-cache` writes `res://`. The shipped cache is baked with `godot --headless --path . res://zz/bake_cache.tscn -- --bake-cache`, which loads the night, waits for the Realm and quits (`zz/bake_cache.gd`). `art/realm_cache/` is gitignored. |
 

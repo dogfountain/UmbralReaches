@@ -62,7 +62,7 @@ func _rest(h: Node) -> void:
 	Travel.items["grave_ash"] = 500
 	ok(hrt.why_not_tithe("rest", true).contains("draws"), "a banked fire takes no tithe: %s" % hrt.why_not_tithe("rest", true))
 	Travel.system_state("hearth")["tier"] = 1
-	ok(hrt.why_not_tithe("rest", false).begins_with("Only at Hearthward"), "not away from the green")
+	ok(hrt.why_not_tithe("rest", false) == "Only at a kindled fire.", "not away from a fire: %s" % hrt.why_not_tithe("rest", false))      # paid at any kindled fire now (SYS-9; fix_11_systems.md "Tests to run": hearth_tithe_test:65)
 	Travel.items["grave_ash"] = 10
 	ok(hrt.why_not_tithe("rest", true).begins_with("Needs"), "not without the ash: %s" % hrt.why_not_tithe("rest", true))
 	Travel.items["grave_ash"] = 500

@@ -294,7 +294,7 @@ func _chain(rid: String) -> void:
 		var bag0 := (GearStats.state().bag as Array).size()
 		var ash0 := Travel.count("grave_ash")
 		ok(Book.turn_in(id, 0 if not pieces.is_empty() else -1) and Book.done(id), "%s handed in" % id)
-		ok(Travel.count("grave_ash") == ash0 + int((qd.get("reward", {}) as Dictionary).get("ash", 0)), "%s paid its ash" % id)
+		ok(Travel.count("grave_ash") == ash0 + ItemDB.scaled_ash(int((qd.get("reward", {}) as Dictionary).get("ash", 0)), "quest"), "%s paid its ash" % id)      # at the task share, SYS-1 (fix_01_story.md: quests_r34_test:297)
 		if not pieces.is_empty():
 			ok((GearStats.state().bag as Array).size() == bag0 + 1, "%s: the chosen piece is in the gear bag" % id)
 		await _frames(1)

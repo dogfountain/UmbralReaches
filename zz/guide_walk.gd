@@ -349,8 +349,6 @@ func _drive() -> void:
 			Travel.seals_broken[String(m[1])] = true
 		else:
 			Travel.bosses_slain[String(m[1])] = true
-		if story:
-			story.emit_signal("objectives_changed")
 		await _wait(1.2)
 		var t3 := _guide_target()
 		if t3 != Vector3.INF:

@@ -51,8 +51,11 @@ Sources: [Steam: Destiny 2 waypoints](https://steamcommunity.com/app/1085660/dis
   over), behind the camera or off the screen (the compass carries the bearing), and none at all in a fight, a
   conversation, narration, a menu, the loading screen or the staged opening. The dark is still the clock: the mark
   tells you the way, not that you are safe.
-- **Always in place.** No setting turns it off (Luke). Settings > Interface > Guidance now only covers the first act's
-  lessons, the "Next" banners and Hearthward's people pointing the way.
+- **In place by default.** Settings > Interface > Guidance Marks (30 Nov, UI audit UI-10: Luke's decision kept the marks; the
+  critique was the missing off switch): Full (the waypoint and this trail), Compass Only (the objective's mark on the compass
+  alone), Off. `ui/waypoint.gd` obeys it (`HudPrefs.marks_in_world()`); this trail obeys it once `quest_trail.gd _quiet()` reads
+  the same switch (asked of the story seat in /home/claude/audit_reports/fix_10_ui.md). Settings > Interface > Guidance covers
+  the first act's lessons, the "Next" banners and Hearthward's people pointing the way.
 - **One way of guiding.** The guide's waypoint, compass mark, map pin and pinned objective (core/story/guide.gd) were
   a second system beside the tasks'. Now the guide only says what the story's step is and where; the tracker
   (core/story/quest_track.gd) decides what is followed, and the waypoint, the compass, the objective line and the trail

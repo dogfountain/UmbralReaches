@@ -273,6 +273,9 @@ func _apply_var() -> void:
 		if sm == null and (m as MeshInstance3D).mesh != null and (m as MeshInstance3D).mesh.get_surface_count() > 0:
 			sm = (m as MeshInstance3D).get_active_material(0) as ShaderMaterial
 		if sm != null and sm.shader != null and sm.shader.resource_path.get_file().begins_with("realm_ground") and not sm.shader.resource_path.contains("water"):
+			# (30 Nov, LL-39: dbg_skip / dbg_view live only in the debug copy of the ground shader now; fix_08_visuals.md)
+			if not sm.shader.resource_path.ends_with("realm_ground_debug.gdshader"):
+				sm.shader = load("res://world/realm/realm_ground_debug.gdshader") as Shader
 			sm.set_shader_parameter("dbg_skip", int(v[3]))
 			sm.set_shader_parameter("dbg_view", int(v[4]) if v.size() > 4 else 0)     # (a 5th field: the ground's false-colour layer view)
 

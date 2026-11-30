@@ -2,7 +2,7 @@
 
 Godot **4.7.2** Forward+ prototype. Playable night: the Realm round Hearthward, booted from `world/main.tscn`.
 
-**Phase: the Far Reaches (Luke, 15 Nov): the Realm doubled again to 740 x 548 m, existing systems only, in-house assets. Read `docs/PILLARS.md`, `docs/r37_expansion.md` and `docs/far_reaches.md` first.** Decisions are logged in `docs/DECISIONS.md`. **Every known problem is in `docs/PROBLEMS.md`: the one list. Add to it; do not start another.** How the agent tooling is wired (plugins, skills, the hook, `./ur`, what counts as checked): `PLUGINS.md`.
+**Phase: the Far Reaches (Luke, 15 Nov): the Realm doubled again to 740 x 548 m (spread on 24 Nov to 1110 x 822 m: `core/world/realm/realm_layout.gd` BOUNDS), existing systems only, in-house assets. Read `docs/PILLARS.md`, `docs/r37_expansion.md` and `docs/far_reaches.md` first.** Decisions are logged in `docs/DECISIONS.md`. **Every known problem is in `docs/PROBLEMS.md`: the one list. Add to it; do not start another.** How the agent tooling is wired (plugins, skills, the hook, `./ur`, what counts as checked): `PLUGINS.md`.
 
 ## How this project is built
 

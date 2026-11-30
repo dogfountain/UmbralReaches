@@ -106,7 +106,7 @@ func _run() -> void:
 		var a := Travel.count("grave_ash")
 		(node.find_child("Cache_bells", true, false) as Node).call("interact", p)
 		(node.find_child("Cache_bells", true, false) as Node).call("interact", p)
-		check("Founder's coffer gives 30 ash once (%d)" % (Travel.count("grave_ash") - a), Travel.count("grave_ash") - a == 30)
+		check("Founder's coffer gives 12 ash once (%d)" % (Travel.count("grave_ash") - a), Travel.count("grave_ash") - a == 12)      # 12 ash and the Clapper now (was 30; fix_11_systems.md "Tests to run": secrets_test:109)
 	if _want("spill"):
 		var s2 := State.site("spill")
 		check("walk down the hidden stair, behind the spill (walk y %.2f)" % SiteRim.walk_y, await _walk(s2, 1.0))
@@ -269,7 +269,7 @@ func _run() -> void:
 					e.call("take_hit", 50.0, p)
 				await get_tree().physics_frame
 			await _frames(30)
-			check("elite put down, remembered, paid", State.has("elites", String(spec.id)) and Travel.count("grave_ash") >= a2 + 15)
+			check("elite put down, remembered, paid", State.has("elites", String(spec.id)) and Travel.count("grave_ash") >= a2 + 10)      # an elite guardian pays 10 now (was >= 15; fix_11_systems.md: secrets_test:272)
 			var again := false
 			for i in 60:
 				await get_tree().physics_frame

@@ -249,7 +249,7 @@ func _marks_and_accept() -> void:
 	ok(Book.done("thorn_door"), "handed in")
 	var bag: Array = GearStats.state().bag
 	ok(bag.size() == bag0 + 1 and String((bag.back() as Dictionary).get("name", "")) == want, "the chosen piece (%s) is in the gear bag" % want)
-	ok(Travel.count("grave_ash") == ash0 + 15, "and the ash (+15)")
+	ok(Travel.count("grave_ash") == ash0 + ItemDB.scaled_ash(15, "quest"), "and the ash (15 at the task share)")      # SYS-1 0.35 (fix_01_story.md "Tests to run": quests_r33_test:252)
 	_refresh()
 	ok(markers.call("mark_of", wyck) == "available", "Wyck has the next of his chain (%s)" % markers.call("mark_of", wyck))
 
@@ -273,7 +273,9 @@ func _collect_and_daily() -> void:
 	ok(Book.turn_in("hearth_ash", -1) and Book.done("hearth_ash"), "handed in (no gear on this one)")
 	ok(not Giver.available("hearth_ash", get_tree()), "done for today")
 	Book.day_override = "2099-01-01"
+	var shrine_set := _chain_done("coal_shrine")      # 30 Nov: Fennick's daily follows his coal (avail qd:coal_shrine; fix_01_story.md "chained offers")
 	ok(Giver.available("hearth_ash", get_tree()) and Book.accept("hearth_ash") and int(Book.q("hearth_ash").get("c", 0)) == 1, "back the next day (handed in once before)")
+	_chain_undo("coal_shrine", shrine_set)
 	Book.drop("hearth_ash")
 	Book.day_override = ""
 	Runner.chance_override = 0.0
@@ -282,6 +284,20 @@ func _collect_and_daily() -> void:
 	ok(int(Book.q("hearth_ash").get("n", 0)) == 0, "a drop that does not fall does not count")
 	Book.drop("hearth_ash")
 	Runner.chance_override = -1.0
+
+
+## A chain's earlier task marked handed in for one offer check (true when this set it), and taken back after.
+func _chain_done(id: String) -> bool:
+	var qs: Dictionary = Book.st().quests
+	if qs.has(id):
+		return false
+	qs[id] = {"d": true}
+	return true
+
+
+func _chain_undo(id: String, was_set: bool) -> void:
+	if was_set:
+		(Book.st().quests as Dictionary).erase(id)
 
 
 # --- slay by kind and region -----------------------------------------------------------------------
@@ -306,7 +322,9 @@ func _slay_region() -> void:
 func _visit() -> void:
 	print("visit, and a lit lamp carried (lantern_walk)")
 	VState.kindled_override = 1
-	ok(Giver.available("spire_lamps", get_tree()), "the Spire's lamp is offered once a brazier burns")
+	var shrine_set := _chain_done("coal_shrine")      # 30 Nov: the Spire's lamp follows the coal (avail qd:coal_shrine; fix_01_story.md: quests_r33_test:309)
+	ok(Giver.available("spire_lamps", get_tree()), "the Spire's lamp is offered once a brazier burns and the coal is carried")
+	_chain_undo("coal_shrine", shrine_set)
 	Book.accept("spire_lamps")
 	var quests: Node = village.get("quests")
 	await _frames(3)

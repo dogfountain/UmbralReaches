@@ -200,7 +200,7 @@ func _s_strikes() -> void:
 	ok(arts.call("request_strike", false), "a close strike starts")
 	ok(p.skills_locked(), "no spells while the staff swings")
 	await _secs(0.3)
-	ok(absf(hp0 - w.hp - 1.2) < 0.05, "the sweep lands 1.2 (%.2f)" % (hp0 - w.hp))
+	ok(absf(hp0 - w.hp - 1.5) < 0.05, "the sweep lands 1.5 (%.2f)" % (hp0 - w.hp))      # StaffArts.CHAIN[0][1] 1.2 -> 1.5 on purpose (fix_04_wanderer.md "Tests to run": combat_r31_test.gd:203)
 	ok(w.marks >= 1, "and leaves an Umbral Mark")
 	ok(absf(b0 - float(st.get("breath")) - Stamina.STRIKE) < 2.0, "a strike costs Breath")
 	ok(Vector2(w.global_position.x - p.global_position.x, w.global_position.z - p.global_position.z).length() < 1.9, "the strike stepped in to it")

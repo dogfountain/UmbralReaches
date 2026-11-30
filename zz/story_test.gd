@@ -110,7 +110,12 @@ func _quests() -> void:
 	for b: String in Chains.BELLS.slice(0, Chains.BELLS_NEEDED):   # the bell(s) answered, as play records them
 		Book.start(b)
 		Book.choose(b, "rung")
-	ok(_ids(ws) == ["summit_seal"], "a bell -> the summit ward  %s" % [_ids(ws)])
+	# 30 Nov (fix_01_story.md "Tests to run": story_test): after a bell, the Anchoress, then the Crown, then the summit ward
+	ok(_ids(ws) == ["anchoress"], "a bell -> the Anchoress  %s" % [_ids(ws)])
+	ws.bosses["r37_anchoress"] = true
+	ok(_ids(ws) == ["crown"], "the Anchoress down -> the Speaking Crown  %s" % [_ids(ws)])
+	ws.bosses["r37_hierarch"] = true
+	ok(_ids(ws) == ["summit_seal"], "the Crown silenced -> the summit ward  %s" % [_ids(ws)])
 	ws.seals["summit"] = true
 	ok(_ids(ws) == ["warden"], "summit ward open  %s" % [_ids(ws)])
 	ws.bosses["ascended_warden"] = true
@@ -118,7 +123,9 @@ func _quests() -> void:
 	for b: String in Chains.BELLS.slice(0, Chains.BELLS_NEEDED):   # the four test bells: not tracked tasks later on
 		Book.drop(b)
 	ws.flags["ending_told"] = true
-	ok(_ids(ws).is_empty(), "ending told: nothing left  %s" % [_ids(ws)])
+	ok(_ids(ws) == ["walk"], "ending told: the keep's one favour, the Long Walk  %s" % [_ids(ws)])      # (fix_01: after ending_told, walk)
+	ws.flags["credits_told"] = true
+	ok(_ids(ws).is_empty(), "the verdict told: nothing left  %s" % [_ids(ws)])
 	# out of order: the Abbot first, before ever meeting the keep
 	var ws2 := {"flags": {}, "kindled": 0, "seals": {"oss_gallery": true}, "bosses": {"bone_abbot": true}, "items": {}}
 	ok(_ids(ws2) == ["arrive"], "unmet keep hides the rest")
@@ -153,9 +160,10 @@ func _dialogue_data() -> void:
 	var nx: Array = DialogueDB.node("keep", "next").get("say_if", [])
 	var crossing := false
 	for row: Variant in nx:
-		if row is Array and String(row[1]).begins_with("Across the Crossing"):
+		if row is Array and String(row[1]).begins_with("The door heard your bell"):
 			crossing = true
-	ok(crossing, "what now: the Crossing line is still there for after the peal is told")
+	# 30 Nov (the five acts, fix_01_story.md "The five acts"): after the peal the keep points at the Anchoress, not the Crossing
+	ok(crossing, "what now: the Anchoress line is there for after the peal is told")
 	won.bosses["ascended_warden"] = true
 	won.flags["ending_told"] = true
 	ok(not DialogueDB.text_of(DialogueDB.node("keep", "next"), won).contains("Aurel's at the top"), "what now: nobody is sent up a finished Stair")
@@ -240,7 +248,8 @@ func _flow() -> void:
 		if not ui.typing() and ui.choice_count() > 0:
 			ui.chosen.emit(0)
 	ok(story.flag("ending_told") and story.flag("ending_card"), "ending told; title card shown")
-	ok(story.objectives().is_empty(), "no objectives left")
+	ids = story.objectives().map(func(o: Dictionary) -> String: return String(o.id))
+	ok(ids == ["walk"], "only the Long Walk left %s" % [ids])      # (fix_01_story.md: after ending_told, walk; quest_db.gd "walk")
 	ok(Travel.story.has("flags") and (Travel.story.flags as Dictionary).has("met_keep"), "flags live in Travel.story")
 	await get_tree().create_timer(10.2).timeout   # the ending waits out the 9 s sky spin (sheet 240)
 	ok(story.flag("ending_seen"), "ending narration fired")

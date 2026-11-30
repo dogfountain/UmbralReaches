@@ -100,6 +100,15 @@ func _load_world() -> void:
 	print("  world up in %d ms" % (Time.get_ticks_msec() - t0))
 
 
+## Charm spots that lie in the open (`at`) and are not found yet: what Kindling lays (kindling.gd:659-662).
+func _open_spots() -> int:
+	var n := 0
+	for id: String in DB.CHARM_SPOTS:
+		if (DB.CHARM_SPOTS[id] as Dictionary).has("at") and Travel.count(id) == 0:
+			n += 1
+	return n
+
+
 func _kill(at: Vector3, n: int) -> void:
 	for i in n:
 		var d := Node3D.new()
@@ -136,7 +145,7 @@ func _run() -> void:
 			charms += 1
 			var c := n as Node3D
 			ok(absf(c.global_position.y - (load("res://core/world/realm/realm_land.gd") as GDScript).call("height_at", c.global_position.x, c.global_position.z)) < 2.6, "%s lies on the ground at %s" % [n.name, c.global_position.snapped(Vector3.ONE * 0.1)])
-	ok(charms == DB.CHARM_SPOTS.size(), "all %d charms laid in the world (%d)" % [DB.CHARM_SPOTS.size(), charms])
+	ok(charms == _open_spots(), "every charm that lies in the open is laid (%d of %d)" % [charms, _open_spots()])      # 30 Nov: only spots with `at` lie in the open (Maud's candle); the rest are hidden places' rewards (kindling.gd:659-662; fix_11_systems.md "Tests to run": progression_test)
 	var base_max := p.gloom_max
 	var base_range := p.step_range
 	ok(p.skills().slots[0].get_script() != BoltSkill, "nothing owned: the stock skills are untouched")
@@ -145,6 +154,10 @@ func _run() -> void:
 	_kill(p.global_position + Vector3(0, 0, 60), 30)
 	await Phys.frame(get_tree())
 	ok(Travel.count("grave_ash") == 30, "30 kills -> 30 grave ash (%d)" % Travel.count("grave_ash"))
+	# 30 Nov (SYS-1, fix_11_systems.md "Tests to run": progression_test prices): Hearth-Warmth I 15, Rift Bolt I 20, the first
+	# oath 30, Kindled Will I 25 (upgrade_db.gd). 55 more ash keeps this walk's shape: everything below affordable, and 20
+	# left after the oath, too few for Kindled Will
+	Travel.give("grave_ash", 55, false)
 
 	print("-- at the fire")
 	var b := _fire()
@@ -174,7 +187,7 @@ func _run() -> void:
 	g.set("_sel", idx)
 	g.call("act")
 	ok(DB.rank(Travel.system_state("progression"), "warmth") == 1, "Hearth-Warmth I kindled from the menu")
-	ok(Travel.count("grave_ash") == 24, "it cost 6 ash (%d left)" % Travel.count("grave_ash"))
+	ok(Travel.count("grave_ash") == 70, "it cost 15 ash (%d left)" % Travel.count("grave_ash"))
 	ok(is_equal_approx(p.gloom_max, base_max + 15.0), "Gloom capacity %.0f -> %.0f" % [base_max, p.gloom_max])
 	g.call("close_menu")
 	ok(not get_tree().paused and not g.call("is_open"), "the Kindling closes and unpauses")
@@ -182,21 +195,21 @@ func _run() -> void:
 	print("-- spells, gates, oaths")
 	ok(String(k.call("buy", "bolt", true)) == "", "Rift Bolt I kindled")
 	ok(p.skills().slots[0].get_script() == BoltSkill, "the hotbar's Rift Bolt is now the ranked one")
-	ok(Travel.count("grave_ash") == 16, "8 ash (%d left)" % Travel.count("grave_ash"))
+	ok(Travel.count("grave_ash") == 50, "20 ash (%d left)" % Travel.count("grave_ash"))
 	var why := String(k.call("buy", "bolt", true))
 	ok(why.contains("fallen") and DB.rank(Travel.system_state("progression"), "bolt") == 1, "rank II waits for a boss: \"%s\"" % why)
 	why = String(k.call("buy", "warmth", false))
-	ok(why != "" and Travel.count("grave_ash") == 16, "nothing is bought away from a fire: \"%s\"" % why)
+	ok(why != "" and Travel.count("grave_ash") == 50, "nothing is bought away from a fire: \"%s\"" % why)
 	why = String(k.call("buy", "deep", true))
 	ok(why.contains("Bone Reliquary"), "a rite needs its relic: \"%s\"" % why)
-	ok(String(k.call("swear", 1, "b", true)) == "", "swore the Oath of the Hollow (12 ash)")
-	ok(Travel.count("grave_ash") == 4, "4 ash left (%d)" % Travel.count("grave_ash"))
+	ok(String(k.call("swear", 1, "b", true)) == "", "swore the Oath of the Hollow (30 ash)")
+	ok(Travel.count("grave_ash") == 20, "20 ash left (%d)" % Travel.count("grave_ash"))
 	ok(String(k.call("swear", 1, "a", true)) == "Sworn.", "the other vow of the tier is closed")
 	p.wounds = 50.0
 	_kill(p.global_position + Vector3(2, 0, 0), 1)
 	await Phys.frame(get_tree())
 	ok(p.wounds <= 50.0 - 6.0 - 4.0 + 0.01, "a kill under the Hollow oath mends 10 Wounds, not 6 (%.1f)" % p.wounds)
-	ok(String(k.call("buy", "will", true)).contains("grave ash"), "too poor for Kindled Will (10)")
+	ok(String(k.call("buy", "will", true)).contains("grave ash"), "too poor for Kindled Will (25)")
 
 	print("-- behaviour of the ranks (save edited directly)")
 	Travel.bosses_slain = {"thornwarden": true, "bone_abbot": true}
@@ -319,7 +332,7 @@ func _run() -> void:
 
 	print("-- persist and reload")
 	Travel.give("grave_ash", 40, false)
-	ok(String(k.call("buy", "will", true)) == "", "Kindled Will I (10)")
+	ok(String(k.call("buy", "will", true)) == "", "Kindled Will I (25)")
 	var want_ranks: Dictionary = (st.ranks as Dictionary).duplicate()
 	var want_ash := Travel.count("grave_ash")
 	Travel.set("_busy", false)
@@ -329,7 +342,7 @@ func _run() -> void:
 	ok(cfg.load(Travel.SAVE_PATH) == OK, "save file written")
 	var sys: Dictionary = cfg.get_value("systems", "state", {})
 	ok(sys.has("progression") and (sys.progression.ranks as Dictionary) == want_ranks, "ranks in [systems] progression: %s" % str(sys.get("progression", {}).get("ranks", {})))
-	ok(int(sys.get("progression", {}).get("spent", 0)) == 6 + 8 + 12 + 10, "ash spent recorded (%d)" % int(sys.get("progression", {}).get("spent", 0)))
+	ok(int(sys.get("progression", {}).get("spent", 0)) == 15 + 20 + 30 + 25, "ash spent recorded (%d)" % int(sys.get("progression", {}).get("spent", 0)))
 	# forget everything, read the save back, rebuild the Realm
 	Travel.systems = {}
 	Travel.items = {}
@@ -352,7 +365,7 @@ func _run() -> void:
 	for n in k.get_children():
 		if String(n.name).begins_with("Charm_"):
 			laid += 1
-	ok(laid == DB.CHARM_SPOTS.size() - 3, "charms already found are not laid again (%d left in the world)" % laid)
+	ok(laid == _open_spots(), "charms already found are not laid again (%d left in the world, %d expected)" % [laid, _open_spots()])      # (only the unfound open spots: see the first count)
 
 
 ## The Remembrance's level bonus on spell power (kindling.gd: +1.5 % a level since the combat pass, 19 Nov)

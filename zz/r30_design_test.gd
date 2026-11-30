@@ -74,10 +74,13 @@ func _physics_process(_d: float) -> void:
 				check("bosses ignore a ward", not LightGrid.is_lit(p.global_position, true))
 			if t - t0 == 10 + 60 * 3:
 				var drained := g0 - p.gloom
-				check("ward drains ~4/s, not 12", drained > 9.0 and drained < 14.0, "%.1f in 3 s" % drained)
+				# 30 Nov SYS-4 (fix_04_wanderer.md "Asked by other fixers"): a cast drains at most LanternWard.drain_cap(p) (about 9 at
+				# a 24 s recovery), so 3 s at 4/s stops at that cap
+				var cap := LanternWard.drain_cap(p)
+				check("ward drains ~4/s, not 12", drained > minf(9.0, cap - 1.0) and drained < minf(14.0, cap + 0.5), "%.1f in 3 s (cap %.1f)" % [drained, cap])
 			if t - t0 == 10 + 60 * 7:
 				var drained := g0 - p.gloom
-				check("ward drain capped at 25 a cast", drained <= LanternWard.DRAIN_CAP + 0.5, "%.1f" % drained)
+				check("ward drain capped a cast", drained <= LanternWard.drain_cap(p) + 0.5, "%.1f" % drained)      # (was DRAIN_CAP 25: SYS-4, above)
 				if is_instance_valid(ward):
 					ward.queue_free()
 				phase = 2
@@ -101,10 +104,16 @@ func _physics_process(_d: float) -> void:
 				shade.take_hit(1.0, null)
 				check("a second bolt passes through too", is_instance_valid(shade) and not shade._dying)
 				check("it closes between walk and sprint", shade.speed > p.walk_speed and shade.speed < p.sprint_speed, "%.1f m/s" % shade.speed)
-				shade.take_hit(1.0, p)               # even the wanderer's own spell: nothing
-				check("a spell from the wanderer does not unmake it", is_instance_valid(shade) and not shade._dying)
-				shade.unmake_by_light()              # before it reaches the wanderer (6 m/s from 8 m)
-				check("only light unmakes it", shade._dying)
+				# 30 Nov (WAN-5, fix_05_enemies.md "Needs from others": r30_design_test.gd:104-105): the Player as `from` is the
+				# Nova (Shade.take_hit): it scatters the shade for a breath now; only light ends the threat
+				shade.take_hit(1.0, p)
+				check("the Nova (the wanderer as the striker) scatters it", shade._dying)
+				var fresh := Shade.new()             # light, on a fresh shade
+				m.add_child(fresh)
+				fresh.target = p
+				fresh.global_position = p.global_position + Vector3(8.0, Shade.HOVER, 0.0)
+				fresh.unmake_by_light()              # before it reaches the wanderer (6 m/s from 8 m)
+				check("light unmakes it", fresh._dying)
 			if t - t0 == 70 + 120:
 				phase = 3
 				t0 = t
