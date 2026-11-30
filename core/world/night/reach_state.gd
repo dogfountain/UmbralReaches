@@ -2,9 +2,10 @@ extends Node
 ## r36 the night progresses (docs/critique/r36_plan.md, step 6): one place that reads what the
 ## wanderer has done and changes the Realm to match. Built with the watch (realm only); refreshes on
 ## every quest change, kill of a great one and seal, never per frame.
-##   act       1 before both seals' bosses fall, 2 while the peal is gathered, 3 once it is answered
-##             (Brannoc's task done), 4 after the Warden. The dark presses harder from act to act:
-##             roaming events come sooner and stronger, watch assaults are bigger (pressure()).
+##   act       the night's five acts, one a great one (core/story/acts.gd Acts.act): 1 the Thorn Door, 2 the Crypt's
+##             Crown, 3 the Vow, 4 the Voice, 5 the Door; 6 once the Warden is down. The dark presses harder from act
+##             to act (roaming events come sooner and stronger, watch assaults are bigger: pressure()), and eases once
+##             the door is shut ("It no longer pulls"), more or less by what was done with the latch.
 ##   quiet     a far country whose bell was rung where it hung: its camps come back three times
 ##             slower, and the bell stands lit on its frame (a mirror light: no rest, but the
 ##             hollowed keep off it), a place to breathe
@@ -18,6 +19,7 @@ extends Node
 const Chains := preload("res://core/story/quest_chains.gd")
 const Book := preload("res://core/story/quest_book.gd")
 const QProps := preload("res://core/story/quest_props.gd")
+const Acts := preload("res://core/story/acts.gd")
 
 const FACTIONS := {
 	"rooted": {"name": "the Rooted", "zones": ["holds", "thornwood"], "bells": ["bell_holds"],
@@ -82,28 +84,24 @@ func _ready() -> void:
 	Phys.deferred(refresh)
 
 
+## The act under way: 1..5, 6 once the door is shut (a Deeper Night clears the Warden: the acts start over).
 static func act() -> int:
-	if Book.done("names_under") and Travel.bosses_slain.has("ascended_warden"):
-		return 5                         # (a Deeper Night clears the Warden: the act starts over)
-	if Travel.bosses_slain.has("ascended_warden"):
-		return 4
-	if Book.done("founders_peal"):
-		return 3
-	if Travel.bosses_slain.has("thornwarden") and Travel.bosses_slain.has("bone_abbot"):
-		return 2
-	return 1
+	return Acts.act()
 
 
-## How hard the dark presses: 1.0 in act 1, more after.
+## How hard the dark presses: 1.0 in the first act, more each act after, and less than the first once the door is shut:
+## a latched door quiets the dark most; one left on the latch keeps the roads a little busier (the ones coming home).
+const PRESSURE := [1.0, 1.1, 1.25, 1.35, 1.5]
+
+
 static func pressure() -> float:
 	var a := act()
-	if a == 5:
-		# Act III's end: a latched door quiets the dark; one left on the latch keeps the roads busy
-		return {"latched": 0.6, "broken": 0.8}.get(Book.pick("the_latch"), 1.0)
-	return [1.0, 1.0, 1.3, 1.5, 1.2][a]
+	if a >= 6:
+		return {"latched": 0.6, "broken": 0.7, "open": 0.9}.get(Book.pick("the_latch"), 0.8)
+	return float(PRESSURE[clampi(a, 1, PRESSURE.size()) - 1])
 
 
-## r36 Act III: the door left on the latch: the ones above come home (roam_events favours the
+## The door left on the latch: the ones above come home (roam_events favours the
 ## living pilgrim, who now walks down the road rather than up).
 static func homecoming() -> bool:
 	return Book.pick("the_latch") == "open"
@@ -173,15 +171,19 @@ func refresh() -> void:
 	var ann: Dictionary = st.announced
 	# acts
 	var a := act()
-	var akey := "act_%d" % a
+	var akey := "acts_%d" % a                    # (acts_: the five acts' keys; the old act_ keys counted three)
 	if a >= 2 and not ann.has(akey):
 		ann[akey] = true
-		Events.toast.emit(String({2: "The dark knows two of its keepers are gone. It comes looking.",
-			3: "Bells ring in the far countries. Up at the summit, something listens.",
-			4: "The sky has stopped turning. The dark is slower now, and sullen.",
-			5: {"latched": "The door is latched. The dark in the valley has nothing behind it now; it thins.",
-				"broken": "No door. The valley's dark is only night now, and night ends.",
-				}.get(Book.pick("the_latch"), "Lights on the road at night: people coming down from the Stair. Some of them alive.")}.get(a, "")))
+		Events.toast.emit(String({2: "The wood forgets you. South, under the Waiting Field, something is still counting.",
+			3: "Both keepers are down, and the dark knows it. It comes looking.",
+			4: "The prayer on the Crowns' face has stopped. Out in the Siege Lines, a voice goes on reading.",
+			5: "The voice in the skull is quiet. Past Lastlight, at the top of what was the Stair, one man holds the door alone.",
+			6: "The sky has stopped turning. The dark is slower now, and sullen."}.get(a, "")))
+	if a >= 6 and Book.done("the_latch") and not ann.has("latch"):
+		ann["latch"] = true
+		Events.toast.emit(String({"latched": "The door is latched. The dark in the valley has nothing behind it now; it thins.",
+			"broken": "No door. The valley's dark is only night now, and night ends.",
+			}.get(Book.pick("the_latch"), "Lights on the road at night: people coming down from the Stair. Some of them alive.")))
 	# bells rung where they hung: the bell stands lit
 	for b: String in BELL_REGION:
 		if Book.pick(b) == "rung" and not _lit.has(b):

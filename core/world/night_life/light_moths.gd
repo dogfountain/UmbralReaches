@@ -7,6 +7,7 @@ extends Node3D
 
 const Land := preload("res://core/world/realm/realm_land.gd")
 const Reg := preload("res://core/world/night_life/night_registry.gd")
+const TickPhase := preload("res://core/util/tick_phase.gd")
 
 const SRC_N := 5
 const PER_SRC := 7
@@ -84,7 +85,7 @@ func _process(delta: float) -> void:
 	_calm = _calm + delta if speed < 0.6 else maxf(0.0, _calm - delta * 3.0)
 	_pick -= delta
 	if _pick <= 0.0:
-		_pick = 0.5
+		_pick = TickPhase.next(_pick, 0.5)
 		_choose(pp)
 	var mm := _mm.multimesh
 	var n := 0

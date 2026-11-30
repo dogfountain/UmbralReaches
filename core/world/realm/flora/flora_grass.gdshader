@@ -17,6 +17,7 @@ render_mode cull_disabled, diffuse_burley, world_vertex_coords;
 // flat, ash greys them, char scorches them black and thins them.
 global uniform vec3 push_pos;
 #include "res://core/weather/surface_cover.gdshaderinc"     // (brings the trample field)
+#include "res://core/world/realm/flora/flora_hash.gdshaderinc"
 uniform float trample_lean = 0.55;
 
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
@@ -55,13 +56,19 @@ uniform float thin_keep = 0.6;
 varying vec3 wpos;
 varying vec3 vc0;                  // CUSTOM0 r (occlusion), b (glow on), a (glow hue): the unused g is not carried
 varying vec3 vmul;                 // the plant's hue lean and the gust's sheen as one colour multiplier (per vertex: it was per pixel of every card)
+// the weather's cover where the blade stands, read once per vertex and passed down (30 Nov, the visuals audit LL-48: the fragment read
+// it again per pixel, texture fetches and all, on the densest overdraw in the game; flora_leaf and flora_bark already pass it so)
+varying vec4 cv_a;
+varying vec4 cv_b;
+varying vec4 cv_c;
+varying vec4 cv_d;
 
 void vertex() {
 	vec3 org = MODEL_MATRIX[3].xyz;
 	bool collapsed = false;
 	if (fade_end > 0.0) {
 		float fe = fade_end * flora_range_k;
-		float keep = fract(sin(dot(org.xz, vec2(12.9898, 78.233))) * 43758.5453);
+		float keep = flora_keep(org.xz);
 		float dp = distance(org, CAMERA_POSITION_WORLD);
 		float edge = fe + 1.5 + keep * 4.5;
 		float shrink = 1.0 - smoothstep(edge - 3.0, edge, dp);
@@ -90,10 +97,18 @@ void vertex() {
 	float vsheen = 0.0;
 	float vhue = 0.0;
 	vc0 = CUSTOM0.rba;
-	// (the cover where the blade stands: one read per vertex, before the wind moves it)
-	Cover cvr = cover_at(VERTEX);
+	cv_a = vec4(0.0);
+	cv_b = vec4(0.0);
+	cv_c = vec4(0.0);
+	cv_d = vec4(0.0);
 	if (!collapsed) {
-		float ih = fract(sin(dot(org.xz, vec2(41.37, 289.11))) * 15731.743);
+		// (the cover where the blade stands: one read per vertex, before the wind moves it; a collapsed plant no longer pays it)
+		Cover cvr = cover_at(VERTEX);
+		cv_a = cvr.a;
+		cv_b = cvr.b;
+		cv_c = cvr.c;
+		cv_d = cvr.d;
+		float ih = flora_lean(org.xz);
 		vhue = clamp((ih - 0.5) * 1.4 + sin(VERTEX.x * 0.071 + 1.3) * sin(VERTEX.z * 0.053 - 0.7) * 0.6, -1.0, 1.0);
 		float s = clamp(UV2.x, 0.0, 1.0);
 		float w = s * s;                                        // a blade bends from the root: its tip moves most
@@ -145,17 +160,20 @@ void vertex() {
 }
 
 void fragment() {
-	vec4 t = texture(albedo_tex, UV);
+	// (30 Nov, the visuals audit LL-49: the derivatives are taken before the first discard and every later read uses them:
+	// an implicit-derivative fetch after a discard is undefined once a lane of the 2x2 quad is gone)
+	vec2 uv_dx = dFdx(UV);
+	vec2 uv_dy = dFdy(UV);
+	vec4 t = textureGrad(albedo_tex, UV, uv_dx, uv_dy);
 	vec2 sz = vec2(textureSize(albedo_tex, 0));
-	vec2 dx = dFdx(UV * sz);
-	vec2 dy = dFdy(UV * sz);
+	vec2 dx = uv_dx * sz;
+	vec2 dy = uv_dy * sz;
 	float lod = max(0.0, 0.5 * log2(max(dot(dx, dx), dot(dy, dy))));
 	float a0 = clamp(t.a * (1.0 + lod * mip_boost), 0.0, 1.0);
-	bool clear = !cover_any();
 	if (a0 < alpha_cut) {
 		discard;                            // (the scissor's own test, taken here: a tuft card is 70 % empty texels, and they now skip everything below)
 	}
-	vec3 tr = texture(trans_tex, UV).rgb;
+	vec3 tr = textureGrad(trans_tex, UV, uv_dx, uv_dy).rgb;
 	vec3 c = t.rgb * tint * COLOR.rgb * vmul;
 	// IN THE GROUND'S TONE (28 Nov; Luke: "should the flora and grass be so saturated if the ground isn't?"). The undergrowth is
 	// lit as the ground is (its normals bent up), so what set it apart was its own colour: lime textures under region multipliers
@@ -173,7 +191,11 @@ void fragment() {
 	float alpha_k = 1.0;
 	float covered = 0.0;
 	if (cover_any()) {
-		Cover cv = cover_at(wpos);
+		Cover cv;
+		cv.a = cv_a;
+		cv.b = cv_b;
+		cv.c = cv_c;
+		cv.d = cv_d;
 		cv.gy = -1000.0;
 		vec3 c0 = c;
 		// the tips face the sky most; a blade the snow laid flat faces it all along
@@ -199,7 +221,7 @@ void fragment() {
 	AO_LIGHT_AFFECT = 0.5;
 	ROUGHNESS = rough;
 	SPECULAR = spec;
-	NORMAL_MAP = texture(normal_tex, UV).rgb;
+	NORMAL_MAP = textureGrad(normal_tex, UV, uv_dx, uv_dy).rgb;
 	NORMAL_MAP_DEPTH = 0.6 * (1.0 - 0.7 * covered);
 	float lum = dot(c, vec3(0.2126, 0.7152, 0.0722));
 	BACKLIGHT = backlight * tr.r * occ * mix(c, vec3(lum) * vec3(1.05, 1.0, 0.8), 0.3) * (1.0 - 0.85 * covered);

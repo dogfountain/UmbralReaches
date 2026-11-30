@@ -64,6 +64,13 @@ static func begin(b: Brazier, p: Player) -> void:
 	r.start(b, p)
 
 
+## The road's reasons, in the camp's words, by FireRoad.blocked_code (30 Nov: matched by sentence prefix, so a parcel
+## or a race read "The fires will not carry it").
+const CAMP_BLOCKED := {"flight": "You cannot sit down now.", "nobody": "You cannot sit down now.",
+	"hunted": "Something hunts you. You cannot make camp with it near.", "boss": "You cannot make camp in a warden's fight.",
+	"parcel": "The parcel will not wait while you sleep. Deliver it first.", "race": "You are in a race. Finish it first."}
+
+
 func start(b: Brazier, p: Player) -> void:
 	if _on:
 		return
@@ -71,18 +78,13 @@ func start(b: Brazier, p: Player) -> void:
 	if p.riding != null:
 		why = "Get down from the horse to sit by the fire."
 	else:
-		why = FireRoad.blocked_reason(get_tree())
-		if why.begins_with("You are already"):
-			why = "You cannot sit down now."
-		elif why.begins_with("Something hunts"):
-			why = "Something hunts you. You cannot make camp with it near."
-		elif why.begins_with("The fires"):
-			why = "You cannot make camp in a warden's fight."
+		why = String(CAMP_BLOCKED.get(FireRoad.blocked_code(get_tree()), ""))
 	if why != "":
 		Events.toast.emit(why)
 		return
 	_pcam = p.get_node_or_null("CameraRig/Pitch/SpringArm/Camera") as Camera3D
 	if _pcam == null:
+		Events.toast.emit("You cannot sit down here.")        # (30 Nov: the press did nothing at all)
 		return
 	_fire = b
 	_player = p
@@ -95,13 +97,14 @@ func start(b: Brazier, p: Player) -> void:
 	p.process_mode = Node.PROCESS_MODE_DISABLED
 	_cam = Camera3D.new()
 	_cam.name = "CampCam"
-	_cam.fov = Settings.fov * 0.92
+	_cam.fov = CAMP_FOV                          # (30 Nov, CAM-17: was Settings.fov * 0.92, so the slider reframed the rite)
 	_cam.far = _pcam.far
 	_cam.attributes = _pcam.attributes
 	_cam.environment = _pcam.environment
 	get_tree().current_scene.add_child(_cam)
 	_cam.global_transform = _pcam.global_transform
 	_cam.current = true
+	_dip(self, 0.45)                             # (30 Nov, CAM-21: the lens jumped to the fire's circle on the first frame)
 	_hud = get_tree().get_first_node_in_group(&"hud") as CanvasLayer
 	if _hud != null:
 		_hud.visible = false
@@ -109,6 +112,29 @@ func start(b: Brazier, p: Player) -> void:
 	_bars()
 	set_process(true)
 	set_process_unhandled_input(true)
+
+
+## A cut through black: black at once (the cut sits under it), then the picture fades back up over `secs`. The layer
+## frees itself when the fade is done, so the camp's end can dip after the camp's own layers are gone.
+const CAMP_FOV := 50.0                         ## the rite's lens, vertical degrees, whatever the gameplay slider says
+const DIP_LAYER := 67
+
+
+static func _dip(host: Node, secs: float) -> void:
+	if host == null or not host.is_inside_tree():
+		return
+	var l := CanvasLayer.new()
+	l.layer = DIP_LAYER
+	l.process_mode = Node.PROCESS_MODE_ALWAYS
+	var r := ColorRect.new()
+	r.color = Color(0, 0, 0, 1)
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	r.set_anchors_preset(Control.PRESET_FULL_RECT)
+	l.add_child(r)
+	host.get_tree().current_scene.add_child(l)
+	var tw := l.create_tween()
+	tw.tween_property(r, "color:a", 0.0, secs)
+	tw.tween_callback(l.queue_free)
 
 
 func _bars() -> void:
@@ -149,8 +175,7 @@ func _process(delta: float) -> void:
 	_poll -= delta
 	if _poll <= 0.0:
 		_poll = TickPhase.next(_poll, 0.4)
-		var why := FireRoad.blocked_reason(get_tree())
-		if why.begins_with("Something hunts"):
+		if FireRoad.blocked_code(get_tree()) == "hunted":
 			_end(false, "Something stirs. The camp breaks.")
 			return
 	_lines()
@@ -185,8 +210,10 @@ func _lines() -> void:
 		var nk := int(d.get("night_kills", 0))
 		var total := Tally.total()
 		var line := "The Count stands at %d. The Bearers will want the names." % total if total > 0 else "Nothing is counted yet. The Bearers can wait."
-		if nk > 0:
-			line = "%d put down since the last fire: %s, and %d more behind them. %s" % [nk, Tally.latest(1)[0], maxi(0, nk - 1), line]
+		if nk > 1:
+			line = "%d put down since the last fire: %s, and %d more behind them. %s" % [nk, Tally.latest(1)[0], nk - 1, line]
+		elif nk == 1:                              # (30 Nov, CAM-30 note: it read "and 0 more behind them")
+			line = "One put down since the last fire: %s. %s" % [Tally.latest(1)[0], line]
 		ui.narrate([line])
 	elif _beat == 2 and _t >= 8.3:
 		_beat = 3
@@ -247,6 +274,7 @@ func _end(rested: bool, why: String) -> void:
 		Events.player_hurt.disconnect(_on_hurt)
 	if is_instance_valid(_pcam):
 		_pcam.current = true
+		_dip(self, 0.35 if rested else 0.2)       # back to the follow lens through black (shorter when a blow broke it)
 	if is_instance_valid(_cam):
 		_cam.queue_free()
 	if _hud != null and is_instance_valid(_hud):
@@ -270,7 +298,11 @@ func _end(rested: bool, why: String) -> void:
 func _rest() -> void:
 	_player.add_gloom(-_player.gloom_max)
 	_player.mend(_player.wounds_max)
-	_fire.remember(_player)
+	# (30 Nov: a camp posted up to four toasts at once, and the last said "Rested." though a camp gives no Rested (only
+	# home does; the Fireside Lore vow adds it), with the keyboard's key shown on a pad. One line now.)
+	var said := PackedStringArray(["Whole again."])
+	if _fire.remember(_player, true):
+		said.append("The fire will remember you.")
 	var d := Tally.data()
 	d["camps"] = int(d.get("camps", 0)) + 1
 	d["night_kills"] = 0
@@ -279,10 +311,13 @@ func _rest() -> void:
 		vows.on_camp()
 	var turned := Days.advance()
 	if turned:
-		Events.toast.emit("Night %d. The ledger's daily work is open again." % (Days.current() + 1))
+		said.append("Night %d: the ledger's daily work is open again." % (Days.current() + 1))
 		var np := NightPanel.panel(get_tree())
 		if np != null:
 			np.show_summary.call_deferred()
-	Events.toast.emit("Rested. Press [%s] to read the Count." % InputSetup.live_label("interact", false, "E"))
+	said.append("Press [%s] to read the Count." % InputSetup.live_label("interact", Settings.using_pad, "E"))
+	Events.toast.emit("  ".join(said))
 	TallyPanel.arm_after_camp(get_tree())
+	if Vows.pending() >= 0:                        # a vow that waits is sworn by the fire (30 Nov: no more two-minute nags)
+		(func() -> void: Vows.offer(get_tree())).call_deferred()
 	Travel.save_soon()

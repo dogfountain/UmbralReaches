@@ -4,7 +4,7 @@ extends RefCounted
 ## its story in the dressing.
 ##
 ## The build measures the gaps itself: a 20 m grid over the playable ground, each cell's distance to the nearest destination
-## (a region's centre, a world_poi host, any registered site 8 m or wider; not the waymarks). While a cell lies more than GAP
+## (a region's centre, a world_poi host, any registered site 20 m or wider (:194); not the waymarks). While a cell lies more than GAP
 ## from every destination, the emptiest one gets a site: a kind weighted by its biome and by how few of that kind stand yet,
 ## on flat dry clear ground (the nearest fit within 30 m of the cell), facing the nearest way. Nothing is a coordinate: spots
 ## come from the layout, the regions and the ground.
@@ -20,6 +20,9 @@ extends RefCounted
 ## through EnemySpawner (core/enemy/realm_camps_explore.gd) or an elite that wakes when the wanderer comes within range
 ## (an Area3D, no per-frame work; SecretsKit.spawn_elite, marked in the secrets state). Built after the stamp, before the
 ## waymarks (a site is a pull for them, and they lay breadcrumbs to it). `-- --no-explore` turns it off. No class_name.
+## The chests hold ash, materials and relic fragments, never a bell keeper's relic (30 Nov, SYS-5: four of the seven keepers'
+## relics lay in these chests, placed from the first minute with no act gate, so a keeper's trophy came from a farm cellar
+## and its own fall gave nothing; each such slot is a relic fragment now).
 
 const LK := preload("res://core/world/realm/lore/lore_kit.gd")
 const LoreIndex := preload("res://core/world/realm/lore/lore_index.gd")
@@ -522,7 +525,7 @@ static func _chantry(d: Dictionary) -> void:
 	_box(d, "lore_tstone", -2.2, 0.0, -8.9, Vector3(0.5, 2.2, 1.2))              # the west wall has the door: a 1.4 m gap at z -7.6
 	_box(d, "lore_tstone", -2.2, 0.0, -6.7, Vector3(0.5, 2.2, 0.4))
 	_box(d, "lore_tstone", 0.0, 2.2, -8.0, Vector3(5.0, 0.4, 3.6))
-	_chest(d, "vault", "iron", _p(d, 0.0, -9.0), 0.0, {"grave_ash": 14, "relic_fragment": 1, "mason_mark": 1})
+	_chest(d, "vault", "iron", _p(d, 0.0, -9.0), 0.0, {"grave_ash": 14, "relic_fragment": 2})
 	_light(d, _p(d, 0.0, -8.0) + Vector3.UP * 1.3, Color(1.0, 0.8, 0.45), 1.0, 5.0, Reg.Kind.MYSTERY, 0.55)
 	var dead: Array = Texts.DEAD
 	for i in 3:                                                      # the graves of the choir, outside the west wall
@@ -552,7 +555,7 @@ static func _camp_site(d: Dictionary) -> void:
 	var L: RefCounted = d.L
 	L.scatter("lore_flag_b.glb", Transform3D(Basis(Vector3.UP, float(d.yaw)), _p(d, 0.0, -4.5)))
 	_light(d, _p(d, 0.0, 0.0) + Vector3.UP * 0.6, AMBER.lerp(d.glow, 0.4), 1.3, 9.0, Reg.Kind.FIRE, 0.75)
-	_chest(d, "hoard", "iron", _p(d, 3.2, -4.2), 0.2, {"grave_ash": 12, "grave_iron": 3, "hair_rope": 1})
+	_chest(d, "hoard", "iron", _p(d, 3.2, -4.2), 0.2, {"grave_ash": 12, "grave_iron": 3, "relic_fragment": 1})
 	_page(d, _p(d, -0.6, -3.4) + Vector3.UP * 0.7)
 	_pack(d, 1.5, _roster(d, 4), 3.2)
 	if rng.randf() < 0.5:
@@ -606,7 +609,7 @@ static func _barrow(d: Dictionary) -> void:
 		done[0] = true
 		SecretsKit.play("grind", ws, -3.0)
 		SState.toast("Something gives, deep in the mound.")
-		_chest(self_d, "niche", "iron", chest_at, 0.0, {"grave_ash": 14, "relic_fragment": 1, "ferry_coin": 1})
+		_chest(self_d, "niche", "iron", chest_at, 0.0, {"grave_ash": 14, "relic_fragment": 2})
 		_light(self_d, chest_at + Vector3.UP * 1.0, COLD, 1.0, 6.0, Reg.Kind.COLD, 0.6, false)
 	SecretsKit.touch(host, ws, "Press the worn stone", open_cairn, 2.0)
 	if p1.size() > 1:
@@ -649,7 +652,7 @@ static func _stones(d: Dictionary) -> void:
 					state.done = true
 					SState.toast("The circle wakes. The ground opens its hand.")
 					SecretsKit.play("hum", centre, -3.0)
-					_chest(self_d, "ring", "reliquary", centre, chest_yaw, {"grave_ash": 18, "relic_fragment": 2, "ash_seed": 1})
+					_chest(self_d, "ring", "reliquary", centre, chest_yaw, {"grave_ash": 18, "relic_fragment": 3})
 			else:
 				state.next = 1
 				SecretsKit.play("thud", tp, -6.0, 0.8)
@@ -672,7 +675,7 @@ static func _wreck(d: Dictionary) -> void:
 	_glb(d, "sack_open.glb", -3.6, -2.6, 0.2, 1.0, false)
 	_glb(d, "sig_lantern_pole.glb", -4.6, -3.6, 0.0, 1.2, true)
 	_light(d, _p(d, -4.6, -3.6) + Vector3.UP * 3.0, CYAN.lerp(Color.WHITE, 0.15), 1.2, 9.0, Reg.Kind.MYSTERY, 0.85)
-	_chest(d, "lee", "iron", _p(d, 3.8, 4.4), 0.7, {"grave_ash": 10, "ferry_coin": 2, "grave_iron": 1})
+	_chest(d, "lee", "iron", _p(d, 3.8, 4.4), 0.7, {"grave_ash": 10, "relic_fragment": 1, "grave_iron": 1})
 	_page(d, _p(d, 0.0, 4.2) + Vector3.UP * 0.7)
 	_pack(d, 7.0, ["husk@drowned", "wretch@drowned", "spitter"], 2.8)
 
@@ -693,7 +696,7 @@ static func _farm(d: Dictionary) -> void:
 	_glb(d, "sig_wreath_stake.glb", -2.0, 6.5, 0.0, 1.0, false)
 	L.headstone(_p(d, -2.0, 7.2), float(d.yaw) + PI, 1, 0.6, Vector2.ZERO, "lore_tstone", true)
 	_box(d, "wood_big", 1.2, 0.0, 0.8, Vector3(1.8, 0.1, 1.2), 0.2, false)       # the cellar hatch's boards
-	_chest(d, "cellar", "wood", _p(d, 1.2, 0.8), 0.2, {"grave_ash": 8, "ash_seed": 1, "hair_rope": 1})
+	_chest(d, "cellar", "wood", _p(d, 1.2, 0.8), 0.2, {"grave_ash": 8, "relic_fragment": 2})
 	_light(d, _p(d, 0.0, 3.0) + Vector3.UP * 1.5, Color(0.7, 0.95, 1.0), 0.7, 6.0, Reg.Kind.MYSTERY, 0.65)       # the ghost's doorway light
 	for i in 3:
 		_page(d, _p(d, -1.6 + 1.6 * float(i), -2.6 + 0.8 * float(i % 2)) + Vector3.UP * 0.6, "letter" if i == 0 else "plaque")
@@ -770,7 +773,7 @@ static func _battlefield(d: Dictionary) -> void:
 	L.cart(_p(d, -8.0, -9.0), float(d.yaw) + 0.4, true, "sacks")
 	L.cairn(L.p, _p(d, 0.0, -9.5), 1.0)
 	_box(d, "lore_tstone", 0.0, 0.0, -10.5, Vector3(1.6, 1.4, 1.0))
-	_chest(d, "commander", "iron", _p(d, 1.6, -9.6), 0.0, {"grave_ash": 12, "grave_iron": 3, "mason_mark": 1})
+	_chest(d, "commander", "iron", _p(d, 1.6, -9.6), 0.0, {"grave_ash": 12, "grave_iron": 3, "relic_fragment": 1})
 	_page(d, _p(d, 0.0, -9.8) + Vector3.UP * 1.0, "plaque")
 	_page(d, _p(d, -4.0, 7.4) + Vector3.UP * 0.8, "plaque")
 	for sx: float in [-10.0, 10.0]:

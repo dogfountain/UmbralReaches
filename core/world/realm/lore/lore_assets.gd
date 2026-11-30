@@ -589,7 +589,9 @@ void fragment() {
 	vec3 moss_col = mix(vec3(0.2, 0.26, 0.11), vec3(0.34, 0.39, 0.16), fine);
 	// rain streaks down the sides, pale lichen crusts
 	float side = 1.0 - up;
-	float st = texture(noise_tex, vec2((wpos.x + wpos.z) * 1.7, wpos.y * 0.09)).r;
+	// (30 Nov, the tour's TOUR-5: (x + z) * 1.7 across and y * 0.09 down, a 19:1 stretch, drew the chapel's piers as vertical bars;
+	// across the face's own width (sideuv.x, the courses' u) at 4:1, the streaks read as runs)
+	float st = texture(noise_tex, vec2(sideuv.x * 0.8, wpos.y * 0.2)).r;
 	float lichen = smoothstep(0.66, 0.9, texture(noise_tex, wpos.xz * 1.9 + wpos.zy * 1.3).r) * side * streaks;
 	// chipped edges: within a few cm of a block's corner the stone is darker and rougher
 	float corner_d = length(vec2(min(fract(cu), 1.0 - fract(cu)) * blk_w, min(fract(sideuv.y / course_h), 1.0 - fract(sideuv.y / course_h)) * course_h));

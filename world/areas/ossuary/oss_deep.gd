@@ -17,7 +17,7 @@ extends Node3D
 ##   THE WEIGHING FLOOR (y -2): a round mini-arena under the gallery; the Sexton (an elite
 ##     ossuant) and two wretches rise when you step on it. Put him down and the walk to
 ##   THE COUNTERWEIGHT CAGE opens: knock its pin out and it carries you up to the niche
-##     gallery's west arcade, where a grille lifts: the shortcut from the fen door to the depths.
+##     gallery's west arcade, where a grille lifts: the shortcut between the gallery and the depths.
 ##   Opening the hoard ends the count: a cold flame burns in the abbey tower's lantern for good,
 ##   seen across the valley, and the bell tolls once.
 ## State lives in the secrets' save (Travel.system_state("secrets")): groups open/solved/looted/

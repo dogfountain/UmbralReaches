@@ -4,13 +4,18 @@ extends RefCounted
 ##            following the ground 4 cm over it (alpha-blended, no depth write), kept out of the towns' paved squares
 ##   puddles  irregular glassy pools in the dips beside the ways (the ground lower than its surroundings): mirror-dark
 ##            albedo, near-zero roughness, so the moon and the fires show in them
-## Triangles: about 6,000 ruts and 2,500 puddles in the whole Realm; 80 m to 110 m visibility ranges with a dither fade
-## (a rut 2 m wide is nothing past that); 2 draws per cell in view. No collision, no lights, nothing runs per frame.
+## Triangles: each rut segment (1.5 m) is three quads, six triangles: the 6,478 segments of the build log are about 39,000
+## triangles, the puddles a few thousand more; 80 m to 110 m visibility ranges with a dither fade (a rut 2 m wide is nothing past
+## that), so a view draws a few cells' worth; 2 draws per cell in view. No collision, no lights, nothing runs per frame.
 ## No class_name: load by path.
 
 const WK := preload("res://core/world/realm/wonders/r39/wonder_kit.gd")
 const Land := preload("res://core/world/realm/realm_land.gd")
-const TOWNS := [[Vector2(6.0, 38.0), 36.0], [Vector2(-469.0, 415.5), 32.0], [Vector2(-233.0, 429.5), 36.0], [Vector2(483.75, 64.75), 42.0], [Vector2(-205.0, 66.0), 28.0]]
+## The paved squares the ruts stop at: [centre, radius]. Tighter than WK.TOWNS' keep-outs on purpose (a cart's tracks run up to the
+## gate, and the keep-outs reach over the approaches and yards). (30 Nov, the assets audit: the fifth row was Weirford at its OLD
+## figures (-205, 66), so the spread Weirford's square was rutted and a patch of open road 100 m east of it was not.)
+const TOWNS := [[Vector2(6.0, 38.0), 36.0], [Vector2(-469.0, 415.5), 32.0], [Vector2(-233.0, 429.5), 36.0], [Vector2(483.75, 64.75), 42.0],
+	[Vector2(WK.WEIRFORD_YARD.x, WK.WEIRFORD_YARD.y), 28.0]]
 
 
 static func build(root: Node) -> void:
@@ -128,12 +133,16 @@ func _rut_mesh(segs: Array) -> ArrayMesh:
 		var a0 := 0.15 + 0.27 * float(absi(hash(Vector2i(roundi(c0.x * 2.0), roundi(c0.y * 2.0)))) % 100) / 100.0
 		var a1 := 0.15 + 0.27 * float(absi(hash(Vector2i(roundi(c1.x * 2.0), roundi(c1.y * 2.0)))) % 100) / 100.0
 		var i := v.size()
+		# on a crest the ground between the two samples stands over the straight strip: lift the whole segment by that (30 Nov, the
+		# assets audit: the strip's middle dipped under convex ground and, drawn without a depth write, blinked along every crest)
+		var cm := (c0 + c1) * 0.5
+		var bulge := maxf(0.0, WK.h(cm.x, cm.y) - (WK.h(c0.x, c0.y) + WK.h(c1.x, c1.y)) * 0.5)
 		# across: soft edge, core, core, soft edge (four rows; the edges at alpha 0)
 		for e: Array in [[c0, a0], [c1, a1]]:
 			var c: Vector2 = e[0]
 			for k: float in [-1.0, -0.35, 0.35, 1.0]:
 				var q := c + n * k
-				v.append(Vector3(q.x, WK.h(q.x, q.y) + 0.04, q.y))
+				v.append(Vector3(q.x, WK.h(q.x, q.y) + 0.04 + bulge, q.y))
 				col.append(Color(1.0, 1.0, 1.0, float(e[1]) if absf(k) < 0.5 else 0.0))
 		for q in 3:
 			idx.append_array([i + q, i + q + 1, i + 5 + q, i + q, i + 5 + q, i + 4 + q])

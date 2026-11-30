@@ -91,7 +91,7 @@ const TEXTS := {
 	"rd_way_6": {"region": "road", "kind": "waystone", "title": "Waystone",
 		"text": "VI miles. Here the Order washed the pilgrims' feet, so they would ascend clean."},
 	"rd_way_3": {"region": "road", "kind": "waystone", "title": "Waystone",
-		"text": "III miles. Hearthward: last bread, last bed, last fire before the Stair."},
+		"text": "III miles. Hearthward: last village of the west road. Bread, a bed, a fire; then the long road east to the Stair."},
 	"rd_way_e8": {"region": "road", "kind": "waystone", "title": "Waystone",
 		"text": "From the eastern marches, VIII miles. The fen road is closed. Do not ask why."},
 	"rd_way_e11": {"region": "road", "kind": "waystone", "title": "Waystone",
@@ -131,7 +131,7 @@ const TEXTS := {
 	"jn_8": {"region": "fen", "kind": "page", "title": "Wenna's journal, viii", "series": "wenna", "part": 8,
 		"text": "I found her stone. Her name, and three stones laid on it as the Abbot ordered. The heart-stone was rolled off. The mud beside it has footprints, going north."},
 	"jn_9": {"region": "fen", "kind": "page", "title": "Wenna's journal, ix", "series": "wenna", "part": 9,
-		"text": "The door under the abbey stands open, and something below is counting in Mother's voice. I have one candle. Keep a fire for me. W."},
+		"text": "The footprints go into the black water and do not come out. Under it something is counting in Mother's voice, the way the abbey counts. I have one candle. Keep a fire for me. W."},
 
 	# --- The Glimmer Glade ------------------------------------------------------------------------
 	"gl_shrine": {"region": "glade", "kind": "plaque", "title": "Shrine of the Lost",
@@ -506,9 +506,9 @@ const REGION_ORDER := ["hearth", "road", "chapel", "glade", "thornwood", "henge"
 	"stillwater", "anchorholds", "saltmarket", "saltpans"]
 const PLACE_INFO := {
 	"hearth": {"name": "Hearthward", "line": "the last kindled village",
-		"text": "The road's last village before the Stair. Its fires were carried home from the chapel in pots and hands; the Kindled Keg keeps the last of them. Most cottages have gone quiet."},
+		"text": "The last village of the west road, where the pilgrims slept one more night before the long road east to the Stair. Its fires were carried home from the chapel in pots and hands; the Kindled Keg keeps the last of them. Most cottages have gone quiet."},
 	"road": {"name": "The Pilgrims' Road", "line": "twelve miles of the faithful, walking",
-		"text": "The paved way the pilgrims walked in from the West and East Gates, waystones counting down the miles to the Stair. Lined now with those who sat down and did not get up."},
+		"text": "The paved way the pilgrims walked east across the valley, from the West Gate past Hearthward and out by the East Gate to the Stair, waystones counting down the miles. Lined now with those who sat down and did not get up."},
 	"chapel": {"name": "Chapel of the First Kindling", "line": "where the dark stopped at the door",
 		"text": "Raised as the Chapel of the Open Sky, a house for washing pilgrims. Edda laid her coals on its altar and the gloom would not come in. Roofless, its saints defaced; the hearth still warm."},
 	"glade": {"name": "The Glimmer Glade", "line": "the light the sky did not swallow",
@@ -525,7 +525,7 @@ const PLACE_INFO := {
 	"rift": {"name": "The Ashen Rift", "line": "where the Stair stood",
 		"text": "Beyond Lastlight, where the pilgrims' road turned to the mountain: four thousand blessed steps, and then the wound. The Stair broke on the Night and the lava rose in it. By the threshold it has cooled to a black crust; under the summit it still runs. The Crossing is what the pilgrims cut after: a stair down, a road over the crust, a stair up the crag."},
 	"summit": {"name": "Summit of Ascension", "line": "the door, held open",
-		"text": "The Order's cathedral of the Open Sky, and the dais where Hierarch Aurel opened the door. He is still there."},
+		"text": "The Order's cathedral of the Open Sky, and the dais where the Hierarch opened the door. Something is still there, holding it."},
 	"crags": {"name": "The Crowns", "line": "the rim the sky drains over",
 		"text": "The mountain wall at the valley's north edge. The sky turns inward over it, slowly, like water round a drain."},
 	# r34 layout: the new ground (RealmLayout.REGIONS; docs/r34/layout.md)
@@ -582,8 +582,8 @@ const PLACE_INFO := {
 		"text": "The Order's aqueduct strides across a dry valley on arches taller than a bell tower, carrying the Crowns' snow south to the fields. It has been dry since the Night. One span is down, and the valley under it is not empty."},
 	"southwood": {"name": "The Southwood", "line": "their stacks still smoke",
 		"text": "A dark wood of hollies and old oaks at the south edge. The charcoal burners stayed when the town went north; their stacks still smoke on nights without wind. The witch in the hollow will tell you why, for a price."},
-	"bellfall": {"name": "The Bellfall", "line": "the eighth bell",
-		"text": "The Founder cast seven bells for the Stair. The eighth was cast in the sky on the Night, and the sky let it fall. It lies cracked in the crater it made, half sunk in scorched rock, and it has not stopped ringing; you just cannot hear it."},
+	"bellfall": {"name": "The Bellfall", "line": "the Order's own bell",
+		"text": "Not the Founder's, and not her son's. The Order hung this one over the summit on the Night, to ring the faithful through the door, and the sky took it up and let it fall. It lies cracked in the crater it made, half sunk in scorched rock, and it has not stopped ringing; you just cannot hear it."},
 	"lastlight": {"name": "Lastlight", "line": "the last lamp before the mountain",
 		"text": "The walled waystation at the road's east end, the last lamp the pilgrims saw before the road turned to the mountain. Its east gate has been shut since the Night. The innkeeper keeps the lamp tower lit, and counts who comes in."},
 	"nave": {"name": "The Drowned Nave", "line": "they built the floor last",

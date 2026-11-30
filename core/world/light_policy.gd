@@ -21,9 +21,16 @@ const LANTERN_PROXY_LAYER := 1 << 18
 const LANTERN_CASTERS := FIRE_CASTERS & ~MOON_PROXY_LAYER   ## (Luke, 25 Nov, no visual costs: props shadowed by the lantern again; the terrain and undergrowth stay out, as in a fire's map)
 const MOON_CASTERS := 0xFFFFF & ~LANTERN_PROXY_LAYER
 
+## 30 Nov (the visuals audit LL-35): the ground took every local light at 2.8x (realm_ground.gdshaderinc `lamp_gain`) and everything
+## else at 1x, so a fire's pool read on the cobbles while the wall and the people beside it stayed dark. The outdoor fires and lamps
+## (beacon, village, kept_lamp, and the Realm's own warm lights in realm_pass) are lifted by WARM_LIFT for every surface and the
+## ground's gain comes down by the same factor (2.8 -> 2.24): their pool on the ground is as it was, walls, props, folk and the
+## wanderer near them take a quarter more. Their haze is divided by it, so the air round a fire is as it was.
+const WARM_LIFT := 1.25
+
 # [energy, range, atten] multiplied onto the authored `base` meta. Idempotent.
 const ILLUM := {
-	&"beacon": [1.0, 1.4, 0.78],                 # braziers: warm pool, not orange flood (24 Nov: 0.85 / 1.15 left a lit henge
+	&"beacon": [1.0 * WARM_LIFT, 1.4, 0.78],     # braziers: warm pool, not orange flood (24 Nov: 0.85 / 1.15 left a lit henge
 	                                             # brazier a speck with no light on its stones under the moon; the AAA pass: range 1.3 -> 1.4,
 	                                             # attenuation 0.9 -> 0.78, so the pool holds its warmth to its edge instead of a hot disc)
 	&"fill": [1.35, 1.2, 1.0],
@@ -40,8 +47,8 @@ const ILLUM := {
 	                                             # (AAA pass: 0.16 / 1.8 / 1.4 lit nothing past the pool: walls and faces round a fire now take it)
 	                                             # x the source's energy; range x its range (>= 9 m); soft falloff (a wash, not a pool)
 	# the table is the one place a light's brightness is scaled (Luke, 9 Nov: multipliers had stacked in builders)
-	&"kept_lamp": [0.7, 1.0, 1.0],              # a lamp the wanderer kindles on the roads (lamp.gd: was * 0.48 / * 0.9 there)
-	&"village": [1.3, 1.1, 1.0],                # cottage, camp and window lights in the villages (village_props.gd)
+	&"kept_lamp": [0.7 * WARM_LIFT, 1.0, 1.0],  # a lamp the wanderer kindles on the roads (lamp.gd: was * 0.48 / * 0.9 there)
+	&"village": [1.3 * WARM_LIFT, 1.1, 1.0],    # cottage, camp and window lights in the villages (village_props.gd)
 }
 
 
@@ -108,7 +115,8 @@ static func apply_fade(light: Light3D) -> void:
 			light.distance_fade_length = 12.0
 			# 24 Nov AAA pass: 0.45 -> 0.9 with the finer froxel grid (LightingQuality.FOG_GRID): on the 24 x 12 grid 0.45 already
 			# spread into a 3-6 m blob; at 40 x 32 / 64 x 48 the haze holds to the flame, so it takes more to read as a halo
-			light.light_volumetric_fog_energy = 0.9
+			# (30 Nov: / WARM_LIFT, the halo as it was under the lifted energy)
+			light.light_volumetric_fog_energy = 0.9 / WARM_LIFT
 		&"hero":
 			light.distance_fade_begin = 40.0                 # (Luke, 25 Nov: no visual costs: 40 m restored, was cut to 30)
 			light.distance_fade_shadow = 22.0
@@ -165,8 +173,8 @@ static func apply_shadows(light: Light3D) -> void:
 	var shadows := Settings.shadow_quality > 0
 	match kind:
 		&"beacon":
-			# A lit brazier is a dual-paraboloid shadow, two full scene renders.
-			# The flame still lights the ground. The moon carries the shadow.
+			# A lit brazier's own policy is no shadow; the LightDirector gives the one nearest fire a shadow on High shadows (its
+			# cost line is in light_director.gd's budget pass: one dual-paraboloid map, two scene renders round the fire).
 			light.shadow_enabled = false
 		&"hero":
 			# a shadowed spot re-renders everything in its cone every frame (the stair-era window
@@ -249,9 +257,10 @@ static func apply_illumination(light: Light3D) -> void:
 ## Tried and left out for the frame budget (perf_tour --attrib --reps=6 and hub A/B, 4x pixels):
 ## 4096 (+1.1-2.3 ms more), soft filter Low 2 (+1.0-2.6 ms; it clears the fine penumbra grain), four
 ## splits (+355 shadow draws, +560k primitives), a 34 m reach (+34 shadow draws at the hub).
-## a 2048 atlas (+0.22-0.31 ms, and more on Windows GPUs; crisper contacts: MOON_ATLAS[2] = 2048 if wanted),
-const MOON_ATLAS := [1024, 1024, 1024]        ## by Settings.shadow_quality (0 = off). Luke, 9 Nov: 2048 and an 86 m
-                                              ## reach (a Cursor look pass) took a Windows build from 144 to ~90 fps
+## a 2048 atlas (+0.22-0.31 ms, and more on Windows GPUs; crisper contacts: LightingQuality.moon_atlas() sets it by tier).
+## Luke, 9 Nov: 2048 and an 86 m reach (a Cursor look pass) took a Windows build from 144 to ~90 fps.
+const OFF_ATLAS := 1024                       ## the atlas with the moon's shadow off (30 Nov, the visuals audit VIS-8: this was a
+                                              ## by-quality row [1024 x3] of which only the "off" entry was ever read)
 const MOON_FILTER := [1, 1, 1]                ## RenderingServer.ShadowQuality (1 very low; 2 low costs 1-2.6 ms)
 const MOON_BIAS := 0.06
 const MOON_NORMAL_BIAS := 2.5
@@ -295,11 +304,13 @@ static func _moon(moon: DirectionalLight3D) -> void:
 		moon.set_meta(&"angular", ang)
 	elif not moon.has_meta(&"angular"):
 		moon.set_meta(&"angular", 0.55)
-	moon.light_angular_distance = 0.0 if Settings.detail <= 0 else float(moon.get_meta(&"angular"))
+	# (30 Nov, the visuals audit VIS-5: with no anti-aliasing (Luke's choice, the default) the soft moon's blocker search renders
+	# as salt-and-pepper dither and costs 0.6-0.8 ms at 4x pixels; Balanced without AA draws it hard. Cinematic keeps it soft; any
+	# AA method or FSR 2 brings it back on Balanced.)
+	var hard := Settings.detail <= 0 or (LightingQuality.tier() == 1 and Settings.aa_mode == 0)
+	moon.light_angular_distance = 0.0 if hard else float(moon.get_meta(&"angular"))
 
 
-## The directional atlas and soft filter are global renderer state: set only when they change
-## (a new atlas size reallocates it). Headless runs have no shadow maps to size.
 ## MOON_FAR, or `--moon-far=` (A/B in perf runs).
 static func _moon_far(q: int) -> float:
 	for a in OS.get_cmdline_user_args():
@@ -308,12 +319,14 @@ static func _moon_far(q: int) -> float:
 	return MOON_FAR[q]
 
 
+## The directional atlas and soft filter are global renderer state: set only when they change
+## (a new atlas size reallocates it). Headless runs have no shadow maps to size.
 static func _moon_maps(q: int) -> void:
 	if DisplayServer.get_name() == "headless":
 		return
 	# 24 Nov lighting pass: High (Cinematic) takes a 2048 atlas for crisper contact edges and canopy shadows on the ground (+0.25 ms,
 	# measured 9 Nov: +0.22-0.31); Low and Medium stay 1024 (the 9 Nov Windows drop was 2048 with an 86 m reach: the reach stays 44 m)
-	var size: int = LightingQuality.moon_atlas() if q > 0 else int(MOON_ATLAS[q])
+	var size: int = LightingQuality.moon_atlas() if q > 0 else OFF_ATLAS
 	if size != _atlas:
 		_atlas = size
 		RenderingServer.directional_shadow_atlas_set_size(size, true)
@@ -372,6 +385,13 @@ static func realm_pass(root: Node) -> Array:
 				faded += 1
 			continue
 		light.set_meta(&"light_class", &"realm")
+		# the Realm's warm lights (camp and hearth fires, lanterns, braziers its modules light) take WARM_LIFT as the table's fires do
+		# (the ground's gain came down by it); once, and their haze divided by it. A light a script re-drives from its own base
+		# goes back to that base, which only leaves its pool on the ground a fifth dimmer than before.
+		if light.light_color.r > light.light_color.b * 1.25 and not light.has_meta(&"warm_lift"):
+			light.set_meta(&"warm_lift", true)
+			light.light_energy *= WARM_LIFT
+			light.light_volumetric_fog_energy /= WARM_LIFT
 		if not light.distance_fade_enabled:
 			light.distance_fade_enabled = true
 			light.distance_fade_begin = REALM_FADE_BEGIN
@@ -387,4 +407,8 @@ static func realm_pass(root: Node) -> Array:
 				kept += 1
 			else:
 				off += 1
+	# the zone's light cache (what apply_all walks on every Shadows or preset change) was taken before the Realm's lights existed:
+	# hand it the full list this pass already walked (30 Nov, the visuals audit LL-17)
+	if root is Zone:
+		(root as Zone).set_cached_lights(lights)
 	return [lights.size(), faded, kept, off]

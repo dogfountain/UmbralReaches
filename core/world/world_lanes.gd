@@ -186,19 +186,6 @@ static func _index_sites() -> void:
 		_site_n += 1
 
 
-static func _on_runtime_lane(p: Vector2, reach: float) -> bool:
-	for l: Array in extra_lanes:
-		var pts: Array = l[1]
-		for k in pts.size() - 1:
-			var a: Vector2 = pts[k]
-			var b: Vector2 = pts[k + 1]
-			var ab := b - a
-			var t := clampf((p - a).dot(ab) / maxf(ab.length_squared(), 0.0001), 0.0, 1.0)
-			if p.distance_to(a + ab * t) < float(l[2]) + reach:
-				return true
-	return false
-
-
 ## Mark `node` and every MultiMesh under it as placed on purpose: cull_scatter keeps them even inside a site.
 ## Returns how many MultiMeshes were marked. Never call it on the flora: the flora is what the cull is for.
 static func own(node: Node) -> int:
@@ -332,7 +319,7 @@ static func _site_bounds(s: Dictionary) -> Rect2:
 
 
 ## cull_scatter's exact test against one cell's candidates: the same as site_at(p, reach) non-empty
-## or _on_runtime_lane(p, reach).
+## or within `reach` of a runtime lane (extra_lanes).
 static func _hits(cand: Array, segs: Array, p: Vector2, reach: float) -> bool:
 	for j: int in cand[0]:
 		if not is_nan(site_floor(sites[j], p, reach)):

@@ -5,8 +5,12 @@ extends Node3D
 ## areas have built) driving the shader's crust shelf and contact rim, rising embers, and two
 ## lava falls poured down the steepest chasm walls. Reuses the existing glow lights (no new ones).
 
+const TaskLedger := preload("res://core/util/task_ledger.gd")
+const GenCache := preload("res://core/world/realm/gen_cache.gd")
+const SELF := "res://core/world/lava_works.gd"
 const REACH := 7.0          ## metres over which the bank fades into open river
 const CELL := 0.5            ## bank map resolution (1 m showed as a stair-stepped rim)
+const BOX_MAX := 4096        ## colliders the lava box's query lists at most (a fuller box is always mapped again in full)
 
 var _surface: MeshInstance3D
 var _mat: ShaderMaterial
@@ -15,7 +19,17 @@ var _size := Vector2.ONE
 var _y := -15.5
 var _last_solid := PackedByteArray()
 var _slice := 0
-const SLICE_US := 2500          ## bank mapping work per frame (perf: the second map was a 24 ms frame)
+## Bank mapping work per frame: in play, and under the loading screen where nothing is played (the second map was a 24 ms
+## frame; then 2.5 ms a frame in play was 30 % of a 120 fps frame, for seconds after the cover lifted: perf audit PERF-5, 30 Nov).
+const SLICE_US := 1000
+const SLICE_COVER_US := 15000
+var _realm := false             ## under the Realm: the first map waits for every collider of the build (_map_banks_run)
+var _seen: Variant = null       ## the static colliders in the lava's box as the last map saw them (_colliders_in_box)
+var _boxes := {}                ## collider id -> its world box, for those that came after the first map (a later map's cells)
+var _task := -1                 ## the distance field's worker task (TaskLedger)
+var _again := false             ## a check was asked for while a map ran (run once it lands)
+var _unsteady := 0              ## maps in a row whose box changed while their rays ran (each asks for one more, twice at most)
+var _checks_set := false
 var _cx := 0.0                  ## the chasm's centreline x (the sheet's middle: the endgame stands Endgame.O east of where it was baked)
 
 
@@ -23,7 +37,7 @@ var _cx := 0.0                  ## the chasm's centreline x (the sheet's middle:
 func _yield_if_spent() -> bool:
 	# under the loading screen nothing is played: the map may take 15 ms a frame
 	var covered := get_tree().get_first_node_in_group(&"loading_screen") != null
-	if Time.get_ticks_usec() - _slice < (SLICE_US * 6 if covered else SLICE_US):
+	if Time.get_ticks_usec() - _slice < (SLICE_COVER_US if covered else SLICE_US):
 		return false
 	await Phys.frame(get_tree())             # (the rays carry on in the physics window: physics runs on its own thread)
 	_slice = Time.get_ticks_usec()
@@ -59,6 +73,7 @@ func _ready() -> void:
 	_mat.set_shader_parameter("bank_size", _size)
 	_embers()
 	if Realm.module_on("rift") and ResourceLoader.exists(RIFT):
+		_realm = true
 		_realm_setup()
 		return
 	# streamed areas (the Ossuary's piers) build over the first seconds: map the banks twice
@@ -89,8 +104,7 @@ func _realm_setup() -> void:
 	await get_tree().create_timer(1.0, false, true).timeout
 	if not is_instance_valid(self) or not is_inside_tree():
 		return
-	_map_banks()
-	get_tree().create_timer(8.0, false, true).timeout.connect(_map_banks)
+	_map_banks()                            # (it waits for the build's colliders; the checks after it are set when it lands)
 	await get_tree().create_timer(0.5, false, true).timeout
 	if not is_instance_valid(self) or not is_inside_tree():
 		return
@@ -230,27 +244,83 @@ var mapping := 0
 
 
 func _map_banks() -> void:
+	if mapping > 0:
+		_again = true                        # one map at a time (two cast the same rays twice): check again once it lands
+		return
 	mapping += 1
 	await _map_banks_run()
 	mapping -= 1
+	if not is_inside_tree():
+		return
+	if _realm and not _checks_set:
+		_checks_set = true
+		_set_checks()
+	if _again:
+		_again = false
+		_map_banks()
+
+
+## After the first map (perf audit PERF-5, 30 Nov): the colliders in the lava's box are looked at again 8 s later and when the
+## Realm's stream has built its last piece. Each look is one shape query; rays are cast only if a collider came, went or moved,
+## and only over that collider's cells where it can be bounded. (Every second pass re-cast all 47,840 cells to find the same
+## banks: "LAVA banks unchanged 184x260 (4612 ms of rays)", in play at 2.5 ms a frame.)
+func _set_checks() -> void:
+	get_tree().create_timer(8.0, false, true).timeout.connect(_map_banks)
+	var root := get_parent()
+	var rs := RealmStream.of(root)
+	if rs != null and not root.has_meta(&"realm_streamed"):
+		rs.drained.connect(_map_banks, CONNECT_ONE_SHOT)
 
 
 func _map_banks_run() -> void:
 	var t0 := Time.get_ticks_usec()
-	_slice = Time.get_ticks_usec()
-	var space := get_world_3d().direct_space_state
+	var root := get_parent()
 	var w := int(_size.x / CELL)
 	var h := int(_size.y / CELL)
-	var solid := PackedByteArray()
-	solid.resize(w * h)
+	var first := _last_solid.size() != w * h
+	var key := ""
+	if _realm and first:
+		# Under the Realm the first map waits until every collider of the build is in: the nav's stage has started (its key
+		# describes every WORLD collider, and keys this map in GenCache, so a warm boot casts no ray) or the build is done (a
+		# night without the nav). It ran mid-build before, on a box still filling, which is why a second pass was needed.
+		while is_inside_tree() and not root.has_meta("realm_done") and not _nav_keyed(root):
+			await get_tree().process_frame
+		if not is_inside_tree():
+			return
+		if _nav_keyed(root):
+			key = "lava|%s|%s" % [RealmNav.info.key, [w, h, CELL, REACH, _origin, _y]]
+	await Phys.window(get_tree())            # (the box query and the rays: physics runs on its own thread)
+	if not is_inside_tree():
+		return
+	_slice = Time.get_ticks_usec()
+	var space := get_world_3d().direct_space_state
+	var seen: Variant = _colliders_in_box(space)
+	var cells := Rect2i(0, 0, w, h)
+	if not first:
+		if seen != null and seen == _seen:
+			print("LAVA banks unchanged: the same %d colliders in the box, no rays" % (seen as Dictionary).size())
+			return
+		cells = _changed_cells(seen, w, h)
+	elif key != "":
+		var hit: Variant = GenCache.load_var(key, SELF)
+		if hit is Dictionary and (hit as Dictionary).get("solid") is PackedByteArray and (hit as Dictionary).get("field") is PackedByteArray \
+				and ((hit as Dictionary).solid as PackedByteArray).size() == w * h and ((hit as Dictionary).field as PackedByteArray).size() == w * h:
+			_last_solid = (hit as Dictionary).solid
+			_seen = seen
+			_install_field((hit as Dictionary).field, w, h)
+			print("LAVA banks %dx%d from the cache in %d ms" % [w, h, (Time.get_ticks_usec() - t0) / 1000])
+			return
+	var solid := _last_solid.duplicate() if not first else PackedByteArray()
+	if first:
+		solid.resize(w * h)
 	var q := PhysicsRayQueryParameters3D.new()
 	q.collision_mask = Layers.WORLD
-	for j in h:
+	for j in range(cells.position.y, cells.end.y):
 		if await _yield_if_spent():          # a few ms a frame: the map is not urgent, play is
 			if not is_inside_tree():
 				return                        # the night was freed while the map waited a frame
 			space = get_world_3d().direct_space_state
-		for i in w:
+		for i in range(cells.position.x, cells.end.x):
 			var x := _origin.x + (float(i) + 0.5) * CELL
 			var z := _origin.y + (float(j) + 0.5) * CELL
 			q.from = Vector3(x, _y + 6.0, z)
@@ -267,23 +337,173 @@ func _map_banks_run() -> void:
 				if not under.is_empty() and (under.position as Vector3).y > _y + 0.8:
 					bank = false
 			solid[j * w + i] = 1 if bank else 0
+	# the box as the rays end: a collider that came while they ran (the stream builds in play) is looked at by another check
+	var after: Variant = _colliders_in_box(get_world_3d().direct_space_state)
+	var steady: bool = seen != null and after == seen
+	_unsteady = 0 if steady else _unsteady + 1
+	if not steady and _unsteady <= 2:
+		_again = true                         # (twice at most: a box that never settles must not be mapped for ever)
+	_seen = seen
 	if solid == _last_solid:
-		# the re-map for streamed pieces (the Ossuary's piers) usually finds the same shore
-		print("LAVA banks unchanged %dx%d (%d ms of rays)" % [w, h, (Time.get_ticks_usec() - t0) / 1000])
+		print("LAVA banks unchanged %dx%d (%d of %d cells cast in %d ms)" % [w, h, cells.get_area(), w * h, (Time.get_ticks_usec() - t0) / 1000])
 		return
 	_last_solid = solid
 	# the distance field is plain data: it is worked out on a worker thread while the frames go on (it was sliced over
-	# ~20 frames of the main thread)
+	# ~20 frames of the main thread). Through the ledger, as a static method, and waited for in _exit_tree as well: the
+	# coroutine below was its only waiter, and a night freed during its await never waited (perf audit PERF-1, 30 Nov).
 	var out: Array = [null]
-	var task := WorkerThreadPool.add_task(func() -> void: out[0] = _bank_field(solid, w, h), false, "lava banks")
-	while not WorkerThreadPool.is_task_completed(task):
+	_task = TaskLedger.add(_bank_field_into.bind(solid, w, h, out), "lava banks")
+	while not TaskLedger.done(_task):
 		await get_tree().process_frame
-	WorkerThreadPool.wait_for_task_completion(task)
+		if not is_inside_tree():
+			return                            # (_exit_tree has waited for it)
+	TaskLedger.wait(_task)
+	_task = -1
 	if not is_inside_tree():
 		return
-	var img := Image.create_from_data(w, h, false, Image.FORMAT_L8, out[0] as PackedByteArray)
+	_install_field(out[0] as PackedByteArray, w, h)
+	if first and key != "" and steady:
+		GenCache.save_var(key, SELF, {"solid": solid, "field": out[0]})
+	print("LAVA banks mapped %dx%d in %d ms (%d of %d cells cast)" % [w, h, (Time.get_ticks_usec() - t0) / 1000, cells.get_area(), w * h])
+
+
+func _exit_tree() -> void:
+	TaskLedger.wait(_task)
+	_task = -1
+
+
+func _install_field(px: PackedByteArray, w: int, h: int) -> void:
+	var img := Image.create_from_data(w, h, false, Image.FORMAT_L8, px)
 	_mat.set_shader_parameter("bank_tex", ImageTexture.create_from_image(img))
-	print("LAVA banks mapped %dx%d in %d ms" % [w, h, (Time.get_ticks_usec() - t0) / 1000])
+
+
+## The nav's stage has started for this night (RealmNav.info is a static: a night built before this one left its own key).
+static func _nav_keyed(root: Node) -> bool:
+	return int(RealmNav.info.get("root", 0)) == root.get_instance_id() and RealmNav.info.has("key")
+
+
+## Every static collider (not a moving deck) on the world layer that the map's rays can reach, as collider id -> what it is
+## (layer, where it stands, each shape and where): the same answer means the same banks. Null when the box holds more
+## than BOX_MAX shapes (then every check maps).
+func _colliders_in_box(space: PhysicsDirectSpaceState3D) -> Variant:
+	var box := BoxShape3D.new()
+	box.size = Vector3(_size.x, 6.3, _size.y)          # the rays' reach: from 6 m over the surface to 0.02 m under it
+	var qp := PhysicsShapeQueryParameters3D.new()
+	qp.shape = box
+	qp.transform = Transform3D(Basis(), Vector3(_origin.x + _size.x * 0.5, _y + 3.0, _origin.y + _size.y * 0.5))
+	qp.collision_mask = Layers.WORLD
+	var hits := space.intersect_shape(qp, BOX_MAX)
+	if hits.size() >= BOX_MAX:
+		return null
+	var out := {}
+	for hit: Dictionary in hits:
+		var co := hit.get("collider") as CollisionObject3D
+		if co == null or not (co is StaticBody3D) or co is AnimatableBody3D:
+			continue
+		var id := co.get_instance_id()
+		if out.has(id):
+			continue
+		var shapes := []
+		for c: Node in co.get_children():
+			if c is CollisionShape3D:
+				var cs := c as CollisionShape3D
+				shapes.append([cs.shape.get_instance_id() if cs.shape != null else 0, cs.transform, cs.disabled])
+			elif c is CollisionPolygon3D:
+				var cp := c as CollisionPolygon3D
+				shapes.append([cp.polygon, cp.depth, cp.transform, cp.disabled])
+		out[id] = [co.collision_layer, co.global_transform, shapes]
+	return out
+
+
+## The cells to cast again after the box changed: over every collider that came, went or moved, where each can be bounded
+## (one present at the first map, or of a shape not bounded here, means all of them).
+func _changed_cells(seen: Variant, w: int, h: int) -> Rect2i:
+	var all := Rect2i(0, 0, w, h)
+	if seen == null or _seen == null:
+		return all
+	var was: Dictionary = _seen
+	var now: Dictionary = seen
+	var box := AABB()
+	var any := false
+	for id: int in now:
+		if was.has(id) and was[id] == now[id]:
+			continue
+		if was.has(id):
+			if not _boxes.has(id):
+				return all                    # moved, and where it stood is not known
+			box = box.merge(_boxes[id]) if any else _boxes[id]
+			any = true
+		var b := _collider_box(instance_from_id(id) as CollisionObject3D)
+		if b.size == Vector3.ZERO:
+			return all
+		_boxes[id] = b
+		box = box.merge(b) if any else b
+		any = true
+	for id: int in was:
+		if now.has(id):
+			continue
+		if not _boxes.has(id):
+			return all
+		box = box.merge(_boxes[id]) if any else _boxes[id]
+		any = true
+		_boxes.erase(id)
+	if not any:
+		return all
+	var i0 := clampi(floori((box.position.x - _origin.x) / CELL) - 1, 0, w)
+	var i1 := clampi(ceili((box.end.x - _origin.x) / CELL) + 1, 0, w)
+	var j0 := clampi(floori((box.position.z - _origin.y) / CELL) - 1, 0, h)
+	var j1 := clampi(ceili((box.end.z - _origin.y) / CELL) + 1, 0, h)
+	return Rect2i(i0, j0, i1 - i0, j1 - j0)
+
+
+## A collider's shapes in the world, or an empty box when one cannot be bounded here.
+static func _collider_box(co: CollisionObject3D) -> AABB:
+	if co == null:
+		return AABB()
+	var out := AABB()
+	var any := false
+	for c: Node in co.get_children():
+		if c is CollisionPolygon3D:
+			return AABB()
+		var cs := c as CollisionShape3D
+		if cs == null or cs.disabled or cs.shape == null:
+			continue
+		var b := _shape_box(cs.shape)
+		if b.size == Vector3.ZERO:
+			return AABB()
+		b = cs.global_transform * b
+		out = out.merge(b) if any else b
+		any = true
+	return out
+
+
+## A shape's own box; empty for a shape not bounded here (a big trimesh: the terrain is never one that came later).
+static func _shape_box(sh: Shape3D) -> AABB:
+	if sh is BoxShape3D:
+		var s := (sh as BoxShape3D).size
+		return AABB(-s * 0.5, s)
+	if sh is SphereShape3D:
+		var r := (sh as SphereShape3D).radius
+		return AABB(Vector3.ONE * -r, Vector3.ONE * 2.0 * r)
+	if sh is CapsuleShape3D or sh is CylinderShape3D:
+		var r: float = sh.get("radius")
+		var ht: float = sh.get("height")
+		return AABB(Vector3(-r, -ht * 0.5, -r), Vector3(r * 2.0, ht, r * 2.0))
+	var pts := PackedVector3Array()
+	if sh is ConvexPolygonShape3D:
+		pts = (sh as ConvexPolygonShape3D).points
+	elif sh is ConcavePolygonShape3D:
+		pts = (sh as ConcavePolygonShape3D).get_faces()
+	if pts.is_empty() or pts.size() > 60000:
+		return AABB()
+	var b := AABB(pts[0], Vector3.ZERO)
+	for p: Vector3 in pts:
+		b = b.expand(p)
+	return b.grow(0.01)
+
+
+static func _bank_field_into(solid: PackedByteArray, w: int, h: int, out: Array) -> void:
+	out[0] = _bank_field(solid, w, h)
 
 
 ## The banks' distance field: a two-pass chamfer distance transform over the solid cells, normalised to REACH, as bytes

@@ -12,7 +12,7 @@ extends Node3D
 ##     dark in the Ascension and burns white-gold in the Hierarch's last phase.
 ## Room API (BossArena / AscendedWarden): room_begin(boss), room_reset(), room_won(), snuff_all(),
 ## light_all(), lit_count(), pylon_points(lit_only), in_light(p), gale_shelter(from, p), star(at, boss),
-## edge_points(), set_mood(m).
+## set_mood(m).
 
 const _Glow := preload("res://core/world/realm/unkindled_glow.gd")
 const _Self := preload("res://core/world/summit_raid.gd")
@@ -129,7 +129,7 @@ class Pylon extends Node3D:
 			if on:
 				Vfx.burst(at, Color(2.2, 1.7, 0.9), {"count": 50, "life": 0.8, "speed": Vector2(2.0, 6.0), "size": 0.06, "gravity": -3.0})
 				Vfx.ring(global_position + Vector3.UP * 0.1, RING_R, Color(2.0, 1.6, 0.8), 0.6, 0.1, Vector3.UP, 1.5)
-				Sfx.play("res://art/audio/ward_chime.wav", at, 0.0, 1.2)
+				Sfx.chime("boss", at, 0.0, 1.2)
 			else:
 				Vfx.burst(at, Color(0.1, 0.1, 0.14, 0.8), {"count": 30, "life": 1.2, "speed": Vector2(0.4, 1.6), "size": 0.4, "gravity": 0.6, "additive": false, "turbulence": true})
 
@@ -342,14 +342,6 @@ func gale_shelter(from: Vector3, pos: Vector3) -> bool:
 		if (a + ab * t).distance_to(c) < 1.6 and t > 0.4:
 			return true
 	return false
-
-
-## The edge centres (world, on the deck rim) the Gale blows toward.
-func edge_points() -> Array[Vector3]:
-	var out: Array[Vector3] = []
-	for deg: float in EDGE_ANGLES:
-		out.append(_at(deg, R))
-	return out
 
 
 ## A falling star at `at` (moved out of any lit ring first): a disc fills, then the star strikes.

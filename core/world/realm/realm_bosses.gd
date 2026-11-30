@@ -17,7 +17,7 @@ const BRAZIERS := {
 	"StairFoot": [Vector2(-7.5, -19.5), Vector2(-2.5, -19.5)],        # the meadow fire, at north_lane's end (the first act's first fire; the Crossing has its own)
 	"Shrine": [Vector2(-74.0, -24.5), Vector2(-79.0, -19.9)],          # the Glimmer Glade, beside west_way
 	"Landing": [Vector2(126.0, -70.5), Vector2(120.0, -74.5)],       # the Barrow Field, where fen_descent starts
-	"Threshold": [Vector2(75.9, -102.75), Vector2(80.9, -101.85)],     # on the fen, where fen_descent ends (the Ossuary's fen door was above it until the Ossuary moved; the fire stays: a checkpoint, off fen_descent) (was (47, -55), half a metre off the Lay Brothers' Stair's foot: the climb glanced off it; it faces east so the ember post stands south of the brazier, off the path)
+	"Threshold": [Vector2(75.9, -102.75), Vector2(80.9, -101.85)],     # on the fen, where fen_descent ends: the fen's own fire by the Sinking Ground and the Lay Brothers' Stair's foot (the Ossuary's fen door stood above it until the Ossuary moved), a checkpoint, off fen_descent (was (47, -55), half a metre off the Lay Brothers' Stair's foot: the climb glanced off it; it faces east so the ember post stands south of the brazier, off the path)
 }
 ## r34 places (docs/r34/places.md): one fire for each new region (RealmLayout.SLOTS "fire"), so the
 ## Ember Road and the checkpoints keep the same spacing over the doubled ground. Copies of a valley

@@ -4,6 +4,7 @@ extends RefCounted
 ## rings and foam where it comes down on the river, the spray going up and the fine rain coming back, and the
 ## two cold lights. All of it is shader and GPU particles: nothing here runs per frame.
 
+const LM := preload("res://core/world/realm/landmarks/landmark_kit.gd")
 const RISE := preload("res://core/world/realm/wonders/upward_falls/rise.gdshader")
 const FLOW := preload("res://core/world/realm/wonders/upward_falls/flow.gdshader")
 const POOL := preload("res://core/world/realm/wonders/upward_falls/pool.gdshader")
@@ -12,7 +13,6 @@ const HEIGHT := 100.0                         ## the sheet's height over the bas
 const LEAN := Vector3(7.0, 0.0, 20.0)        ## where its top has drifted to (the spray is carried south, over the pool)
 const COLD := Color(0.52, 0.76, 1.0)
 
-static var _soft: Texture2D = null
 
 
 static func _mat(sh: Shader, params := {}) -> ShaderMaterial:
@@ -139,76 +139,8 @@ static func pool(host: Node3D, at: Vector3, size: Vector2, rain_c: Vector2, wall
 
 # --- particles ----------------------------------------------------------------------------------------
 
-static func _soft_tex() -> Texture2D:
-	if _soft == null:
-		var g := Gradient.new()
-		g.set_color(0, Color(1, 1, 1, 1))
-		g.set_color(1, Color(1, 1, 1, 0))
-		var t := GradientTexture2D.new()
-		t.gradient = g
-		t.fill = GradientTexture2D.FILL_RADIAL
-		t.fill_from = Vector2(0.5, 0.5)
-		t.fill_to = Vector2(1.0, 0.5)
-		t.width = 64
-		t.height = 64
-		_soft = t
-	return _soft
-
-
-static func _pmat(col: Color, soft: bool) -> StandardMaterial3D:
-	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-	m.particles_anim_h_frames = 1
-	m.particles_anim_v_frames = 1
-	m.vertex_color_use_as_albedo = true
-	m.albedo_color = col
-	m.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
-	m.distance_fade_min_distance = 1.5
-	m.distance_fade_max_distance = 4.5
-	if soft:
-		m.albedo_texture = _soft_tex()
-	return m
-
-
-static func _ramp(a: float, peak: float) -> GradientTexture1D:
-	var g := Gradient.new()
-	g.offsets = PackedFloat32Array([0.0, 0.12, 0.7, 1.0])
-	g.colors = PackedColorArray([Color(1, 1, 1, 0), Color(1, 1, 1, peak), Color(1, 1, 1, peak * a), Color(1, 1, 1, 0)])
-	var t := GradientTexture1D.new()
-	t.gradient = g
-	return t
-
-
-static func _emitter(nm: String, parent: Node3D, at: Vector3, amount: int, life: float, pm: ParticleProcessMaterial, mesh: Mesh, aabb: AABB, range_end := 0.0) -> GPUParticles3D:
-	var p := GPUParticles3D.new()
-	p.name = nm
-	p.amount = amount
-	p.lifetime = life
-	p.preprocess = life
-	p.explosiveness = 0.0
-	p.local_coords = false
-	p.visibility_aabb = aabb
-	p.process_material = pm
-	p.draw_pass_1 = mesh
-	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	if range_end > 0.0:
-		p.visibility_range_end = range_end
-		p.visibility_range_end_margin = range_end * 0.1
-		p.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
-	parent.add_child(p)
-	p.global_position = at
-	p.emitting = true
-	return p
-
-
-static func _quad(size: Vector2, col: Color, soft := true) -> QuadMesh:
-	var q := QuadMesh.new()
-	q.size = size
-	q.material = _pmat(col, soft)
-	return q
+## (30 Nov, the assets audit: the soft texture, the particle quad, the ramp and the emitter were a second copy of landmark_kit.gd's;
+## the kit's own are used now: LM.quad, LM.ramp, LM.emit.)
 
 
 static func particles(host: Node3D, basin: Vector3, rain_c: Vector3, pool_c: Vector3) -> void:
@@ -223,8 +155,8 @@ static func particles(host: Node3D, basin: Vector3, rain_c: Vector3, pool_c: Vec
 	up.gravity = Vector3(0.5, 3.4, 1.5)
 	up.scale_min = 0.5
 	up.scale_max = 1.5
-	up.color_ramp = _ramp(0.7, 0.9)
-	_emitter("Spray", host, basin, 240, 3.6, up, _quad(Vector2(0.17, 0.17), Color(0.8, 0.94, 1.0, 1.0)), AABB(Vector3(-12, -4, -10), Vector3(44, 92, 50)), 260.0)
+	up.color_ramp = LM.ramp(0.7, 0.9)
+	LM.emit(host, "Spray", basin, 240, 3.6, up, LM.quad(Vector2(0.17, 0.17), Color(0.8, 0.94, 1.0, 1.0)), AABB(Vector3(-12, -4, -10), Vector3(44, 92, 50)), 260.0)
 	# the churn on the basin itself
 	var jet := ParticleProcessMaterial.new()
 	jet.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_RING
@@ -239,8 +171,8 @@ static func particles(host: Node3D, basin: Vector3, rain_c: Vector3, pool_c: Vec
 	jet.gravity = Vector3(0, -6.0, 0)
 	jet.scale_min = 0.5
 	jet.scale_max = 1.2
-	jet.color_ramp = _ramp(0.6, 1.0)
-	_emitter("BasinSpray", host, basin + Vector3.UP * 0.3, 110, 1.3, jet, _quad(Vector2(0.14, 0.14), Color(0.85, 0.96, 1.0, 1.0)), AABB(Vector3(-6, -2, -6), Vector3(12, 10, 12)), 120.0)
+	jet.color_ramp = LM.ramp(0.6, 1.0)
+	LM.emit(host, "BasinSpray", basin + Vector3.UP * 0.3, 110, 1.3, jet, LM.quad(Vector2(0.14, 0.14), Color(0.85, 0.96, 1.0, 1.0)), AABB(Vector3(-6, -2, -6), Vector3(12, 10, 12)), 120.0)
 	# the fine rain that comes back, as streaks
 	var rain := ParticleProcessMaterial.new()
 	rain.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
@@ -251,8 +183,8 @@ static func particles(host: Node3D, basin: Vector3, rain_c: Vector3, pool_c: Vec
 	rain.initial_velocity_max = 2.0
 	rain.gravity = Vector3(0.5, -9.8, 1.0)
 	rain.particle_flag_align_y = true
-	rain.color_ramp = _ramp(0.9, 0.55)
-	_emitter("Rain", host, rain_c, 560, 3.0, rain, _quad(Vector2(0.022, 0.85), Color(0.7, 0.88, 1.0, 1.0), false), AABB(Vector3(-14, -48, -12), Vector3(30, 52, 26)), 150.0)
+	rain.color_ramp = LM.ramp(0.9, 0.55)
+	LM.emit(host, "Rain", rain_c, 560, 3.0, rain, LM.quad(Vector2(0.022, 0.85), Color(0.7, 0.88, 1.0, 1.0), false), AABB(Vector3(-14, -48, -12), Vector3(30, 52, 26)), 150.0)
 	# mist lying on the pool
 	var mist := ParticleProcessMaterial.new()
 	mist.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
@@ -264,14 +196,14 @@ static func particles(host: Node3D, basin: Vector3, rain_c: Vector3, pool_c: Vec
 	mist.gravity = Vector3(0.1, 0.05, 0.25)
 	mist.scale_min = 0.8
 	mist.scale_max = 1.8
-	mist.color_ramp = _ramp(0.8, 0.045)
-	_emitter("Mist", host, pool_c, 46, 7.0, mist, _quad(Vector2(3.6, 3.6), Color(0.6, 0.78, 0.95, 1.0)), AABB(Vector3(-10, -2, -10), Vector3(20, 10, 20)), 170.0)
+	mist.color_ramp = LM.ramp(0.8, 0.045)
+	LM.emit(host, "Mist", pool_c, 46, 7.0, mist, LM.quad(Vector2(3.6, 3.6), Color(0.6, 0.78, 0.95, 1.0)), AABB(Vector3(-10, -2, -10), Vector3(20, 10, 20)), 170.0)
 
 
 static func lights(host: Node3D, deck: Vector3, pool_c: Vector3) -> void:
-	for spec: Array in [[deck + Vector3(0.0, 4.5, 1.2), 3.4, 30.0], [pool_c + Vector3(0.0, 3.0, 0.0), 3.2, 19.0]]:
+	for spec: Array in [[deck + Vector3(0.0, 4.5, 1.2), 3.4, 30.0, "CoolLight"], [pool_c + Vector3(0.0, 3.0, 0.0), 3.2, 19.0, "PoolLight"]]:
 		var l := OmniLight3D.new()
-		l.name = "CoolLight"
+		l.name = String(spec[3])
 		l.light_color = COLD
 		l.light_energy = float(spec[1])
 		l.omni_range = float(spec[2])

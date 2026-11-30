@@ -8,8 +8,10 @@ extends RefCounted
 ##                      keeper's quarters (bed, desk, the log), the sluice vault (reliquary chest), a hidden dry store
 ##   witchs_cellar      the Hollow-Witch's root cellar in the Southwood: root-walled rooms hung with herbs and jars, a herb
 ##                      store, a bedroom, the sanctum (a cauldron fire, an altar, a reliquary chest), a hidden nook
-##   nave_crypt         the Drowned Nave's crypt: knee-deep water through a pillared hall, a sunken altar, half-sunk tombs,
-##                      a pale light well, the crypt of the unfinished (a reliquary chest), a dry reliquary
+##   nave_crypt         the Drowned Nave's crypt: knee-deep water through a pillared hall and its west chapel, a sunken altar,
+##                      half-sunk tombs, a pale light well, the dry vestry, the crypt of the unfinished (a reliquary chest on a dais
+##                      over shin-deep water), a dry reliquary
+## Where a room's water stops at a doorway, a stone sill closes it (_sill: the water meets stone, not the air over a dry floor).
 ## Each room is lit by a few unshadowed lamps and fires (the kit's light cap applies), has collision floors, walls and
 ## ceilings (a ceiling slab under the hill, so the ground above is never seen through), and its doorways are 2.6 x 3.4 m.
 ## Every complex sets group `deep_hall` and metadata the story seat can hang a payoff on: `reward_at` (the reward chest's
@@ -33,6 +35,10 @@ const SPECS := [
 	{"id": "nave_crypt", "title": "The Nave's Crypt", "line": "what the flood did not reach", "region": "nave", "theme": "flooded",
 		"cand": [Vector2(450.0, 268.5), Vector2(510.0, 283.5), Vector2(448.0, 159.5)]},
 ]
+
+const CISTERN_Y := 0.3                 ## the Castellum Cisterns' water over the hall's floor
+const NAVE_Y := 0.55                   ## the Nave's Crypt: the hall and the west chapel (knee-deep)
+const NAVE_END_Y := 0.3                ## ... the end room (its daises, 0.4, stand over it)
 
 var _ids: Array = []
 
@@ -151,6 +157,42 @@ func _rooms(d, hall_h: float, hidden := true) -> void:
 	d.room(-7.0, 7.0, 30.8, 44.0, 6.4, {"gaps_right": [38.0] if hidden else []})
 	if hidden:
 		d.room(7.8, 14.0, 34.0, 42.0, 3.8, {"no_left": true})
+	# (30 Nov) the sides no room() laid: a room has a front wall only with "front", and the next room's back wall is only as wide as
+	# that room. So the side rooms were open along their whole front (9 x 4.6 m, v 11.2..12), the hall's front corners (u 4.8..6.8)
+	# and the strip over the antechamber's ceiling (y 5.3..hall_h), the end room's front corners and the hidden room's front stood
+	# open on the dark under the hill
+	d.wall_u(8.0, -6.8, -4.8, [], hall_h)
+	d.wall_u(8.0, 4.8, 6.8, [], hall_h)
+	d.bays(d.wall, -4.8, 4.8, 8.0, 8.8, 5.3, hall_h, 0.96, true)       # (from the antechamber's ceiling slab's top: 4.4 + 0.9)
+	d.wall_u(11.2, -15.8, -6.8, [], 4.6)
+	d.wall_u(11.2, 6.8, 15.8, [], 4.6)
+	d.wall_u(30.0, -7.8, -6.8, [], 6.4)
+	d.wall_u(30.0, 6.8, 7.8, [], 6.4)
+	if hidden:
+		d.wall_u(33.2, 7.8, 14.8, [], 3.8)
+
+
+## (30 Nov, MAP-2: the water's edge hung 0.45-0.7 m in the air over every dry doorway floor) A sill across the doorway centred on `g` in
+## a wall at depth `at` (the wall spans at..at + T): `along_u` for a wall running along u (wall_u: a front or back wall), else along v
+## (wall_v: a side wall). It runs 4 cm past both faces of the wall, so a water sheet that stops at the face ends inside the stone.
+## `step_a` / `step_b` (0: none): a step's top on the wall's low (-) and high (+) side, where the sill is more than a step
+## (Metrics.STEP_MAX) over the floor there.
+func _sill(d, along_u: bool, at: float, g: float, top: float, step_a := 0.0, step_b := 0.0) -> void:
+	var hw: float = DK.DOOR_W * 0.5
+	var a0 := at - 0.04
+	var a1 := at + DK.T + 0.04
+	_sill_box(d, along_u, a0, a1, g - hw, g + hw, top)
+	if step_a > 0.0:
+		_sill_box(d, along_u, a0 - 0.6, a0, g - hw, g + hw, step_a)
+	if step_b > 0.0:
+		_sill_box(d, along_u, a1, a1 + 0.6, g - hw, g + hw, step_b)
+
+
+func _sill_box(d, along_u: bool, a0: float, a1: float, c0: float, c1: float, top: float) -> void:
+	if along_u:
+		d.blk(d.trim, c0, c1, a0, a1, -0.1, top, 0.86)
+	else:
+		d.blk(d.trim, a0, a1, c0, c1, -0.1, top, 0.86)
 
 
 func _end_chest(d, tier: String, id: String, loot: Dictionary) -> void:
@@ -233,14 +275,22 @@ func _cistern(d, spec: Dictionary) -> void:
 	d.k.kit.box("iron", d.p(-3.2, 0.4, 1.5), Vector3(0.7, 0.8, 0.7), d.basis(), true, 0.7)
 	d.lamp(0.0, 3.4, 4.0, 1.0, 9.0)
 	d.k.chest("cc_ante", "wood", d.p(3.0, 0.1, 6.8), 0.0, {"grave_ash": 8, "grave_iron": 1})
-	d.water(-6.0, 6.0, 8.8, 30.0, 0.7)
+	# (30 Nov, MAP-2) the water 0.3 (it was 0.7: the walk's two end boards, 0.4, lay 0.3 under it and the next two, 0.68, 0.02 under), so
+	# every board stands proud: 0.1 at the ends, 0.38 the next, 0.65 the middle. Sills at its four doorways (the front one runs on to the
+	# first board)
+	d.water(-6.0, 6.0, 8.8, 30.0, CISTERN_Y)
+	_sill(d, true, 8.0, 0.0, CISTERN_Y + 0.05, 0.0, CISTERN_Y + 0.05)
+	_sill(d, true, 30.0, 0.0, CISTERN_Y + 0.05)
+	_sill(d, false, -6.8, 16.0, CISTERN_Y + 0.05)
+	_sill(d, false, 6.0, 16.0, CISTERN_Y + 0.05)
 	for i in 4:
 		for s: float in [-1.0, 1.0]:
 			d.column(s * 4.0, 12.0 + 5.0 * float(i), 6.4, 0.55)
 	# the plank walk down the middle: boards on piles above the water
 	for i in 11:
 		var v := 9.2 + 2.0 * float(i)
-		# the walk steps up from the floor and down again (connection check: its first board stood 0.95 m over the floor, more than a step)
+		# the walk steps up from the floor and down again (connection check: its first board stood 0.95 m over the floor, more than a step;
+		# the end boards, 0.4, stand 0.1 over the water: CISTERN_Y)
 		var top := 0.95 if i >= 2 and i <= 8 else (0.4 if i == 0 or i == 10 else 0.68)
 		d.blk("wood_big", -1.1, 1.1, v, v + 1.9, 0.0 if top < 0.9 else 0.78, top, 0.8)
 		if i % 3 == 0:
@@ -343,14 +393,21 @@ func _flooded(d, spec: Dictionary) -> void:
 	d.k.kit.box("iron", d.p(3.2, 0.4, 1.5), Vector3(0.7, 0.8, 0.7), d.basis(), true, 0.7)
 	d.lamp(0.0, 3.4, 4.0, 1.0, 9.0)
 	d.k.chest("nc_ante", "wood", d.p(-3.0, 0.1, 7.0), 0.0, {"grave_ash": 8, "grave_iron": 1})
-	d.water(-15.0, 15.0, 8.8, 30.0, 0.55)
-	d.water(-7.0, 7.0, 30.8, 44.0, 0.45)
+	# (30 Nov, MAP-2) the hall's water takes in the west chapel (the drowned one) and stops at the hall's east wall: the vestry is dry (the
+	# sheet ran u -15..15 and drowned it and its chest). The end room's is 0.3 (it was 0.45: both daises, 0.4, lay 0.05 under it).
+	# Sills where the water stops at a doorway: the hall's is 0.55, so its sills (0.6) have a step each side
+	d.water(-15.0, 6.0, 8.8, 30.0, NAVE_Y)
+	d.water(-7.0, 7.0, 30.8, 44.0, NAVE_END_Y)
+	_sill(d, true, 8.0, 0.0, NAVE_Y + 0.05, 0.3, 0.3)                      # the antechamber's door (dry side, drowned side)
+	_sill(d, true, 30.0, 0.0, NAVE_Y + 0.05, 0.3, NAVE_END_Y + 0.06)      # the end room's (the hall's step under its water, the end room's over)
+	_sill(d, false, 6.0, 16.0, NAVE_Y + 0.05, 0.3, 0.3)                    # the vestry's
+	_sill(d, false, 7.0, 38.0, NAVE_END_Y + 0.05)                          # the hidden room's, off the end room
 	for i in 4:
 		for s: float in [-1.0, 1.0]:
 			d.column(s * 3.4, 12.0 + 5.0 * float(i), 6.4, 0.6)
 	# the sunken altar mid-hall, half-sunk tombs in the bays, drowned banners, a pale light well of glass
 	d.blk(d.trim, -2.5, 2.5, 19.0, 23.0, 0.0, 0.4, 0.9)
-	d.blk(d.wall, -1.2, 1.2, 20.0, 22.0, 0.9, 1.6, 0.95)
+	d.blk(d.wall, -1.2, 1.2, 20.0, 22.0, 0.4, 1.6, 0.95)      # (30 Nov: its body began at 0.9 and floated 0.5 m over its step)
 	d.k.kit.candle_cluster(d.p(0.0, 1.6, 21.0), 5, 0.25, rng)
 	for i in 4:
 		d.sarcophagus(-4.9, 12.0 + 5.0 * float(i), 0.0, 0.0 if i != 3 else 0.6, d.wall)
@@ -375,8 +432,8 @@ func _flooded(d, spec: Dictionary) -> void:
 	Dress.rubble(d.k, d.p(0.0, 0.0, 27.0), 3.0, 12, d.wall)
 	# the side rooms: west a drowned chapel (an altar, kneelers), east the vestry (chests, vestments on rails)
 	d.k.kit.box(d.trim, d.p(-11.0, 0.5, 16.5), Vector3(2.4, 1.0, 1.2), d.basis(), true, 0.9)
-	for i in 4:
-		d.k.kit.box("wood_big", d.p(-11.0, 0.25, 13.5 + 0.0), Vector3(0.4, 0.5, 0.5), d.basis(), false, 0.7)
+	for i in 4:                                    # four kneelers in a row before the altar (30 Nov: all four stood in one spot)
+		d.k.kit.box("wood_big", d.p(-12.2 + 0.8 * float(i), 0.25, 14.4), Vector3(0.4, 0.5, 0.5), Basis(Vector3.UP, 0.06 * (float(i) - 1.5)) * d.basis(), false, 0.7)
 	d.lamp(-11.0, 2.8, 16.5, 0.9, 7.0)
 	d.k.kit.box("wood_big", d.p(11.0, 0.6, 20.0), Vector3(3.0, 1.2, 0.8), d.basis(), true, 0.8)
 	d.k.beam("wood_big", d.p(8.0, 3.2, 13.0), d.p(14.0, 3.2, 13.0), 0.1, 0.1, false, 0.7)

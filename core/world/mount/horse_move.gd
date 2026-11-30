@@ -127,9 +127,18 @@ func shoulder(foes: Array[Enemy], at: Vector3, fwd: Vector3, speed: float, sc: f
 		var id := e.get_instance_id()
 		if now - int(_shoved.get(id, -9999)) < int(SHOVE_GAP * 1000.0):
 			continue
+		if _shoved.size() > 24:
+			_prune(now)
 		_shoved[id] = now
 		var away := right * (signf(lat) if absf(lat) > 0.05 else side)
 		e.shove((away * 0.85 + fwd * 0.5).normalized() * (3.2 + speed * 0.4))
+
+
+## Forget the pushes older than the gap (30 Nov: the table only grew, one entry for every grunt shouldered in a session).
+func _prune(now: int) -> void:
+	for k: Variant in _shoved.keys():
+		if now - int(_shoved[k]) >= int(SHOVE_GAP * 1000.0):
+			_shoved.erase(k)
 
 
 ## Called each driven tick: `driven` (the rider asks to go), `at` where the horse is. True when a whole window

@@ -145,4 +145,4 @@ static func attune(id: String) -> void:
 	Events.toast.emit(line)
 	var p := (Engine.get_main_loop() as SceneTree).get_first_node_in_group(Groups.PLAYER) as Node3D
 	if p:
-		Sfx.play("res://art/audio/ward_chime.wav", p.global_position, -2.0)
+		Sfx.chime("loot", p.global_position, -2.0)

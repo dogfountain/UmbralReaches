@@ -8,10 +8,11 @@ extends RefCounted
 ##     in the south face opens on the hollow (a round hall inside, a fire, a chest, seats of root)
 ##   - the roots: eight buttresses running out and down; the houses stand between them (four, each walk-in: planked
 ##     walls, a pitched roof, a door, lit windows, a lamp; one holds a chest)
-##   - the stair: 30 short flights wind round the trunk from the door to a deck in the fork (railed, 30 m up);
+##   - the stair: 28 short flights (three 0.36 m steps each) wind round the trunk from the door to a deck in the fork (railed,
+##     30.5 m up);
 ##     the deck is ringed with a rail, carries a cresset fire and a chest, and looks over the whole Southwood
 ##   - the crown: nine limbs, forked and drooping, hung with lanterns (lit glass on iron wire)
-## One site (WK.find_any in the Southwood), levelled by a terrace so the houses stand flat.
+## One fixed site in the Southwood (SITE, WK.place_first reads its relief), levelled by a terrace so the houses stand flat.
 ## Modelled (22 Nov): the trunk, roots and crown are ONE sculpt (art/models/wonder_hollow_king.glb, tools/blender/wonder_hollow_king.py:
 ## fissured bark, buttress roots gripping the terrace, the hollow and its door, the forked crown, its own HollowKing-colonly); the root
 ## houses, stair flights with their rails, landings, the deck's boards, the cresset and the lanterns are props (tools/blender/
@@ -25,8 +26,24 @@ const LitGlass := preload("res://core/world/lit_glass.gd")
 const BODY := "wonder_hollow_king.glb"
 const RUN := 4.6                        ## the stair flight model's run (hk_flight_*.glb)
 
-const CANDS := [Vector2(254.5, 488.5), Vector2(195.0, 511.5), Vector2(321.0, 508.5), Vector2(225.0, 429.5), Vector2(354.0, 457.5)]
+const SITE := Vector2(321.0, 508.5)     ## where it stands: in the Southwood (a fixed spot, its ground levelled by a terrace)
 const RAD := 26.0
+const STAIR_N := 28                     ## the flights round the trunk
+const STAIR_RISE := 1.08                ## each flight's rise (three 0.36 m steps)
+const DECK_Y := 0.3 + STAIR_N * STAIR_RISE      ## the deck in the fork: the stair's last height (30.54 m)
+const ARRIVE := Vector2(100.0, 160.0)   ## the bearings (degrees) where the stair arrives on the deck: no boards, no strands there
+## The sculpt's bark where the six cracks run: [angle (rad), height, surface radius] at six points each, measured from
+## wonder_hollow_king.glb (a ray from outside to the bark mesh; rerun the measure if the sculpt changes)
+const CRACKS := [
+	[Vector3(0.0, 6.0, 7.47), Vector3(0.059, 7.2, 7.3), Vector3(0.013, 8.4, 6.79), Vector3(0.107, 9.6, 6.65), Vector3(0.061, 10.8, 6.14), Vector3(0.12, 12.0, 6.03)],
+	[Vector3(1.05, 9.0, 6.22), Vector3(1.109, 10.2, 6.23), Vector3(1.063, 11.4, 5.43), Vector3(1.157, 12.6, 5.43), Vector3(1.111, 13.8, 5.67), Vector3(1.17, 15.0, 5.33)],
+	[Vector3(2.1, 12.0, 5.88), Vector3(2.159, 13.2, 5.76), Vector3(2.113, 14.4, 5.64), Vector3(2.207, 15.6, 5.54), Vector3(2.161, 16.8, 5.39), Vector3(2.22, 18.0, 4.87)],
+	[Vector3(3.15, 15.0, 5.7), Vector3(3.209, 16.2, 5.59), Vector3(3.163, 17.4, 5.53), Vector3(3.257, 18.6, 5.61), Vector3(3.211, 19.8, 5.65), Vector3(3.27, 21.0, 5.66)],
+	[Vector3(4.2, 18.0, 5.2), Vector3(4.259, 19.2, 5.05), Vector3(4.213, 20.4, 5.74), Vector3(4.307, 21.6, 4.79), Vector3(4.261, 22.8, 4.96), Vector3(4.32, 24.0, 5.15)],
+	[Vector3(5.25, 21.0, 5.18), Vector3(5.309, 22.2, 4.77), Vector3(5.263, 23.4, 4.64), Vector3(5.357, 24.6, 4.37), Vector3(5.311, 25.8, 4.84), Vector3(5.37, 27.0, 4.49)],
+]
+## The bark's radius under the fungus brackets (five columns at 0.8 + 1.1 i rad, three heights 4 + 5 j + i m each), measured likewise.
+const FUNGUS_R := [[7.92, 6.97, 5.18], [8.8, 6.33, 5.69], [8.0, 5.88, 5.68], [7.99, 5.74, 5.53], [7.83, 5.15, 5.43]]
 const SELF := "res://core/world/realm/wonders/r39/hollow_king.gd"
 const DOOR := 0.0                       ## the doorway's bearing (+x)
 ## the trunk's profile: [height, radius]
@@ -56,7 +73,7 @@ func _p(ang: float, rad: float, y: float) -> Vector3:
 
 
 func _run(root: Node) -> void:
-	var f := WK.place_first([Vector2(321.0, 508.5)], Vector2(RAD, RAD), [0.0], 6.0, true)      # fixed: in the Southwood at (214, 350)
+	var f := WK.place_first([SITE], Vector2(RAD, RAD), [0.0], 6.0, true)      # fixed: in the Southwood (its yaws and relief are only read)
 	c = f.pos
 	gy = lerpf(float(f.lo), float(f.hi), 0.5)
 	WorldLanes.register_terrace("wonder_hollow_king", c, RAD, gy)
@@ -73,7 +90,8 @@ func _run(root: Node) -> void:
 	_skin(k.model(BODY, Transform3D(Basis.IDENTITY, Vector3(c.x, gy, c.y))))
 	_models()                                                                # (outside the cached part: the models are placed on every build)
 	var n: int = k.commit()
-	var hp: Array[Vector3] = [_p(0.0, 0.0, 0.0) + Vector3(-5.5, 0.2, -5.5), _p(0.0, 0.0, 0.0) + Vector3(5.5, 8.0, 5.5)]
+	# the hall's reverb box reaches its inner shell (6.1 m: _trunk), so the sound does not open up half a metre short of the wall
+	var hp: Array[Vector3] = [_p(0.0, 0.0, 0.0) + Vector3(-6.1, 0.2, -6.1), _p(0.0, 0.0, 0.0) + Vector3(6.1, 8.0, 6.1)]
 	WK.acoustic(hp, "cave", "hollow")
 	k.beacon(_p(0.0, 0.0, 42.0), Color(1.0, 0.7, 0.4), 1.6, 12.0, 400.0)
 	print("WONDER hollow_king at %s ground %.1f: %d meshes, %d fires, %d lights, %d chests" % [c, gy, n, k.fires, k.lights, k.chests])
@@ -179,10 +197,10 @@ func _flights() -> Array:
 	var th0 := PI * 0.25
 	var y := 0.3
 	var dth := PI / 6.0
-	for i in 28:
+	for i in STAIR_N:
 		var a0 := th0 + dth * float(i)
 		var a1 := a0 + dth
-		var y1 := y + 1.08
+		var y1 := y + STAIR_RISE
 		var p0 := _p(a0, _r(y) + 2.3, y)
 		var p1 := _p(a1, _r(y1) + 2.3, y1)
 		var dir := Vector3(p1.x - p0.x, 0.0, p1.z - p0.z).normalized()
@@ -194,7 +212,7 @@ func _flights() -> Array:
 
 
 func _stair() -> void:
-	var y := 0.3 + 28.0 * 1.08
+	var y := DECK_Y
 	# the flights, landings and rails are models (_models); the kit keeps their colliders (the smooth ramp under each flight, the landing, the rail beams)
 	k.kit.visual = false
 	for f: Dictionary in _flights():
@@ -217,7 +235,7 @@ func _stair() -> void:
 	for i in 12:
 		var a := TAU * float(i) / 12.0
 		var deg := fposmod(rad_to_deg(a), 360.0)
-		if deg > 100.0 and deg < 160.0:
+		if deg > ARRIVE.x and deg < ARRIVE.y:
 			continue                              # the stair arrives here: the boards start where it ends
 		k.kit.box("wood_big", _p(a, rd + 1.5, dy - 0.15), Vector3(5.6, 0.3, 3.4), Basis(Vector3.UP, -a - PI * 0.5), true, 0.92)
 	var cx := _p(PI * 0.5, rd + 1.5, dy)
@@ -250,12 +268,12 @@ func _models() -> void:
 		_prop("hk_landing.glb", Transform3D(Basis(Vector3.UP, -(float(f.a0) + float(f.a1)) * 0.5), p1))
 		if int(f.i) % 4 == 3:
 			_prop("hk_lantern.glb", Transform3D(Basis.IDENTITY.scaled(Vector3(0.8, 0.8, 0.8)), p1 + out_s * 1.4 + Vector3.UP * 1.25))
-	var dy := 0.3 + 28.0 * 1.08
+	var dy := DECK_Y
 	var rd := _r(dy)
 	for i in 12:
 		var a := TAU * float(i) / 12.0
 		var deg := fposmod(rad_to_deg(a), 360.0)
-		if deg > 100.0 and deg < 160.0:
+		if deg > ARRIVE.x and deg < ARRIVE.y:
 			continue
 		_prop("hk_deck.glb", Transform3D(Basis(Vector3.UP, -a - PI * 0.5), _p(a, rd + 1.5, dy - 0.15)))
 	_prop("hk_cresset.glb", Transform3D(Basis.IDENTITY, _p(PI * 0.5, rd + 1.5, dy)))
@@ -326,7 +344,7 @@ func _dress() -> void:
 	# ropes from the stair's lamps to the root houses, and strands under the crown deck and the limbs
 	for i in 12:
 		var a := TAU * float(i) / 12.0
-		if fposmod(rad_to_deg(a), 360.0) > 100.0 and fposmod(rad_to_deg(a), 360.0) < 160.0:
+		if fposmod(rad_to_deg(a), 360.0) > ARRIVE.x and fposmod(rad_to_deg(a), 360.0) < ARRIVE.y:
 			continue
 		Dress.strands(k, _p(a - 0.15, 7.6, 30.2), _p(a + 0.15, 7.6, 30.2), 3, 3.2)
 	for i in 9:
@@ -337,11 +355,20 @@ func _dress() -> void:
 		var m1 := _p(a, r0 + 7.0, h0 + 7.0 + 2.0 * float(i % 2))
 		var m2 := _p(a + 0.15, r0 + 15.0 + 3.0 * float(i % 3), h0 + 12.0 + 3.0 * float(i % 2))
 		Dress.strands(k, m1.lerp(m2, 0.1), m1.lerp(m2, 0.9), 6, 4.5)
-	for i in 6:
-		var a := float(i) * 1.05
-		Dress.crack(k, _p(a, 7.1, 6.0 + 3.0 * float(i)), _p(a + 0.12, 7.2, 12.0 + 3.0 * float(i)), 0.13)
+	# the cracks and the bracket fungus sit ON the sculpt's bark: CRACKS and FUNGUS_R are its surface, measured from the model (30 Nov,
+	# the assets audit: laid at 7.0-7.2 m from the axis, where the bark is 4.4-8.8 m, they hung up to 2.5 m in the air or sank in it)
+	for cr: Array in CRACKS:
+		var pts: Array = []
+		var nrms: Array = []
+		for q: Vector3 in cr:
+			var out := Vector3(cos(q.x), 0.0, sin(q.x))
+			pts.append(_p(q.x, q.z + 0.02, q.y))
+			nrms.append(out)
+		Dress.streak(k, pts, nrms, 0.2)
 	for i in 5:
 		var a := 0.8 + float(i) * 1.1
 		for j in 3:
-			var p := _p(a, 7.0 - 0.3 * float(j), 4.0 + 5.0 * float(j) + float(i))
-			k.kit.box("chalk", p, Vector3(1.0 - 0.15 * float(j), 0.14, 0.7), Basis(Vector3.UP, -a), false, 0.85)      # bracket fungus on the trunk
+			var w := 1.0 - 0.15 * float(j)
+			# a bracket's width runs out from the bark (its local x is radial): its inner 0.2 m in the bark, the rest standing proud
+			var p := _p(a, float((FUNGUS_R[i] as Array)[j]) + w * 0.5 - 0.2, 4.0 + 5.0 * float(j) + float(i))
+			k.kit.box("chalk", p, Vector3(w, 0.14, 0.7), Basis(Vector3.UP, -a), false, 0.85)      # bracket fungus on the trunk

@@ -9,7 +9,7 @@ extends Node
 ##            `area` kind: it never spends the discovery budget), at most once per REVISIT_GAP a place
 ##            (Luke, 22 Nov: "it should only pop up once when first discovered, then a smaller banner").
 ##   subzone  named spots inside the regions (SUBZONES below, plus every r31 point of interest in
-##            the "world_poi" group and the Watchtower): the Kindled Keg, the Crossing, the Fen Door,
+##            the "world_poi" group and the Watchtower): the Kindled Keg, the Crossing, the Sinking Ground,
 ##            the Drowned Belfry, the Almonry... A smaller name under the region's; the first visit
 ##            is a discovery too: Events.region_discovered("sub_<id>", "subzone").
 ## Discovery state: regions in CodexStore (codex.cfg, shared with the Journal), subzones in
@@ -38,7 +38,7 @@ const ARM_AT := 6.5                      ## the night's own title card first
 const SUBZONES := {
 	"keg": {"name": "The Kindled Keg", "line": "the last warm room on the road", "rect": Rect2(10.0, 25.6, 16.0, 9.2)},
 	"crossing": {"name": "The Crossing", "line": "the cinder way to the ward", "seg": [Vector2(-5.0, -9.0) + Endgame.O2, Vector2(-5.0, -64.0) + Endgame.O2], "r": 15.0},
-	"fen_door": {"name": "The Fen Door", "line": "the Abbot's back stair", "c": Vector2(54.0, -115.5), "r": 8.0},
+	"fen_door": {"name": "The Sinking Ground", "line": "where the crypt's overflow went under three stones", "c": Vector2(78.0, -101.0), "r": 9.0},    # (the fen fire at the end of fen_descent; the Ossuary's back door that stood here went with it, south under the Waiting Field)
 	"well": {"name": "Hearth Well", "line": "water drawn for the first fire", "c": Vector2(-10.0, 48.0), "r": 6.0},
 	"stair_foot": {"name": "The Stair-foot", "line": "where the pilgrims took off their shoes", "c": Vector2(-3.0, 0.0) + Endgame.O2, "r": 7.0},    # (the far north-east: Endgame)
 }
@@ -52,6 +52,7 @@ var _clock := 0.0
 var _last_named := {}                    ## id -> _clock when its name was last shown
 var _spots: Array[Dictionary] = []       ## runtime subzones: {id, name, line, c (Vector2), r} or seg/rect
 var _spots_t := 0.0
+var _by_id := {}                          ## id -> its spot (SUBZONES and _spots), built on the first `_spot` after _spots changes (MAP-28)
 var _last_any := -1000.0                 ## _clock when any place was last named
 var _hold: Array[Dictionary] = []        ## banners waiting for the text director's lane: {method, name, line, fresh}
 
@@ -102,11 +103,21 @@ func visit(at: Vector3) -> bool:
 	return changed
 
 
-## Region under xz with hysteresis (the Journal's r30 rule, kept): the most specific place wins; a new
+## A point well inside the Ossuary's region (its rect's middle), for the pit hall that runs out under the downs: walking the
+## Abbot's hall names the Ossuary, as the area card does, not the Waiting Field or the downs above it.
+static func ossuary_point() -> Vector2:
+	for rd: Dictionary in RealmLayout.REGIONS:
+		if String(rd.id) == "ossuary" and rd.has("rect"):
+			return (rd.rect as Rect2).get_center()
+	return Vector2(-50.0, 227.5)
+
+
+## Region under xz with hysteresis (the Journal's rule, kept): the most specific place wins; a new
 ## one must be clearly entered (plateau weight >= 0.6) and the current clearly left (< 0.3).
 func region_for(at: Vector3) -> String:
 	if RealmLayout.OSSUARY_HALL.has_point(at):
-		at = Vector3(-8.0, at.y, 168.0)      # the pit hall under the downs is the Ossuary's (a point in its region)
+		var oc := ossuary_point()
+		at = Vector3(oc.x, at.y, oc.y)        # the pit hall under the downs is the Ossuary's (the middle of its region, read from it)
 	var best := ""
 	var best_w := 0.0
 	var cur_w := 0.0
@@ -274,6 +285,7 @@ func _music() -> Node:
 
 func _collect_spots() -> void:
 	_spots.clear()
+	_by_id.clear()
 	for n in get_tree().get_nodes_in_group("world_poi"):
 		if not n.has_meta("centre"):
 			continue
@@ -306,10 +318,10 @@ func _all_spots() -> Array[Dictionary]:
 
 
 func _spot(id: String) -> Dictionary:
-	for s in _all_spots():
-		if String(s.id) == id:
-			return s
-	return {}
+	if _by_id.is_empty():                     # (it copied every SUBZONE into a new list for each look-up)
+		for s in _all_spots():
+			_by_id[String(s.id)] = s
+	return _by_id.get(id, {})
 
 
 static func _inside(s: Dictionary, q: Vector2, k: float) -> bool:

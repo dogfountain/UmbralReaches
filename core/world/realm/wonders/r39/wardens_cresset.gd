@@ -41,7 +41,8 @@ func can_interact() -> bool:
 
 
 func interact_text() -> String:
-	return "[%s]  Light the beacon (%d of %d)" % [Interactable.prompt_key(), tower_no, total]
+	# (30 Nov, the assets audit: "(3 of 6)" was this tower's number, read as progress the wanderer did not have)
+	return "[%s]  Light the beacon of tower %d  (%d of %d lit)" % [Interactable.prompt_key(), tower_no, lit_count(), total]
 
 
 func interact_feel() -> StringName:
@@ -57,19 +58,37 @@ func interact(_by: Node) -> void:
 	Sfx.play("res://art/audio/ward_chime.wav", global_position, -4.0)
 	Vfx.burst(global_position + Vector3.UP * 0.6, Color(2.0, 1.2, 0.5), {"count": 40, "life": 1.4, "speed": Vector2(0.6, 2.2), "size": 0.05, "gravity": -0.8, "radius": 0.5})
 	var n := lit_count()
-	if n >= total:
-		var done := state()
-		if not done.has("paid"):
-			done["paid"] = true
-			Travel.give("grave_ash", 40, false, false)
-			Travel.give("grave_iron", 5, false, false)
-			Travel.give("relic_fragment", 3, false, false)
-			Events.toast.emit("The last beacon takes. The Line is lit from end to end, and the Wardens' cache is in your satchel.")
-		else:
-			Events.toast.emit("The Line burns again.")
-	else:
-		Events.toast.emit("The beacon catches. %d of %d towers lit; the next stands %s." % [n, total, "to the east" if tower_no < 4 else "farther along the road"])
+	var done := state()
+	if n >= total and not done.has("paid"):
+		done["paid"] = true
+		Travel.give("grave_ash", 40, false, false)
+		Travel.give("grave_iron", 5, false, false)
+		Travel.give("relic_fragment", 3, false, false)
+		Events.toast.emit("The last beacon takes. The Line is lit from end to end, and the Wardens' cache is in your satchel.")
+	elif n < total:
+		Events.toast.emit("The beacon catches. %d of %d towers lit; %s." % [n, total, _next_dark()])
 	Travel.save_soon()
+
+
+## Where the nearest tower still dark stands, in words (30 Nov, the assets audit: it said "to the east" by this tower's number,
+## pointing back at towers already lit when the wanderer went west to east out of order).
+func _next_dark() -> String:
+	var lit: Dictionary = state().lit
+	var best: Node3D = null
+	var best_d := INF
+	for n in get_tree().get_nodes_in_group(Groups.INTERACTABLE):
+		var c := n as Node3D
+		if c == null or c == self or c.get_script() != get_script() or lit.has(String(c.get("tower_id"))):
+			continue
+		var d := c.global_position.distance_to(global_position)
+		if d < best_d:
+			best_d = d
+			best = c
+	if best == null:
+		return "the next is farther along the road"
+	var off := best.global_position - global_position
+	var way := ("east" if off.x > 0.0 else "west") if absf(off.x) >= absf(off.z) else ("south" if off.z > 0.0 else "north")
+	return "the nearest dark one stands %d m to the %s" % [snappedi(roundi(best_d), 10), way]
 
 
 func _apply() -> void:

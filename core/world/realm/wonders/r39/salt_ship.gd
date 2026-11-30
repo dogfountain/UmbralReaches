@@ -8,14 +8,15 @@ extends RefCounted
 ## with the hatch open on the hold (a stair, a floor, casks), the stern castle with its lit windows, the mainmast with its yard,
 ## a torn sail and rigging that move in the weather's wind, the foremast snapped off, salt drifts, timber shores, the plank
 ## gangway up to the breach, the anchor cable run out to an anchor in the salt. Its collision is the old builder's solids.
-## Here: where it lies (WK.place_first on the Pans' eastern shore), the flats levelled under it, its fire, lamps and chests.
+## Here: where it lies (a fixed spot on the Pans' eastern shore, SITE: WK.place_first picks its heading of four and reads the
+## relief), the flats levelled under it, its fire, lamps and chests.
 ## From the road: a pale ship on the white flats with a fire at the stern. The model's frame is the old builder's (_w below,
 ## before the heel and trim), so every point here still lands on its deck.
 
 const WK := preload("res://core/world/realm/wonders/r39/wonder_kit.gd")
 const W2 := preload("res://core/world/props_w2/w2_models.gd")
 
-const CANDS := [Vector2(320.0, 263.5), Vector2(294.0, 304.5), Vector2(338.0, 237.5), Vector2(359.0, 309.5), Vector2(277.0, 232.5)]
+const SITE := Vector2(396.0, 277.5)
 const HALF := Vector2(14.0, 28.0)
 const N := 22
 const HALF_LEN := 22.0
@@ -37,8 +38,10 @@ static func _gun(s: float) -> float:
 	return 5.8 + (3.0 * s * s if s < 0.0 else 2.2 * s * s)
 
 
+## The hull's plan: tools/blender/props_w2/salt_ship.py ww() exactly (the keel's seating reads it): change both (30 Nov, ART-13: a finer
+## entry and run, 2.0 / 1.7, were 3.2 / 2.4, a barge's plan).
 static func _ww(s: float) -> float:
-	var e := 3.2 if s < 0.0 else 2.4
+	var e := 2.0 if s < 0.0 else 1.7
 	return 5.4 * pow(maxf(0.0, 1.0 - pow(absf(s), e)), 0.55)
 
 
@@ -56,11 +59,11 @@ func _yd(s: float) -> float:
 
 
 func _run(root: Node) -> void:
-	# fixed: on the pans' eastern shore at (264, 196), bow to the north. (map audit, 18 Nov: it stood at (232, 170) inside
+	# fixed: on the pans' eastern shore at SITE, bow to the north. (map audit, 18 Nov, before the Realm was spread: it stood inside
 	# the East Marches salt-works -- the works' derrick through its hull, the shed's roof through its deck, a salt heap in its hold,
 	# salt_track under its keel. The flats west of the works are the star crater's and the ways'; east of them, between
 	# the works and cairn_track, the shore is open)
-	var f := WK.place_first([Vector2(396.0, 277.5)], HALF, [0.0, PI, 0.12, -0.12], 3.0, true)
+	var f := WK.place_first([SITE], HALF, [0.0, PI, 0.12, -0.12], 3.0, true)
 	var yaw := float(f.yaw)
 	var mid: Vector2 = f.pos
 	# the ship's z axis lies along the footprint's long side

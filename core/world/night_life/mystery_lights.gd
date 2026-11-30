@@ -10,6 +10,7 @@ extends Node
 const Reg := preload("res://core/world/night_life/night_registry.gd")
 const NightFx := preload("res://core/world/night_life/night_fx.gd")
 const State := preload("res://core/life/secrets/state.gd")
+const TickPhase := preload("res://core/util/tick_phase.gd")
 
 const POLL := 3.0
 const MOTE_RANGE := 70.0
@@ -25,11 +26,11 @@ func _process(delta: float) -> void:
 		return
 	_poll -= delta
 	if _poll <= 0.0:
-		_poll = POLL
+		_poll = TickPhase.next(_poll, POLL)
 		_sync()
 	_mote -= delta
 	if _mote <= 0.0:
-		_mote = 2.6
+		_mote = TickPhase.next(_mote, 2.6)
 		_motes()
 
 

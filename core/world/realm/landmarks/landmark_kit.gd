@@ -3,8 +3,8 @@ extends RefCounted
 ## the engine does not give it:
 ##   place()    a Blender model (art/models/landmarks/<name>.glb, its collision as `-colonly` nodes, set names
 ##              `<part>__<set>`: west_marches_kit.gd's convention) with its far silhouette (<name>_far.glb, meshes at the
-##              file's root, vertex colour carrying the colour identity), dressed a shade lighter and cooler with a rim;
-##              returns null and does nothing when the file is not there yet (the models are authored later)
+##              file's root, vertex colour carrying the colour identity), dressed at the landmarks' one EXPOSURE with a moon rim;
+##              returns null (and warns) when the file is not there
 ##   light()    one unshadowed light with a distance fade, classed for LightPolicy
 ##   voice()    a looping 3D sound with occlusion (landmark_voice.gd)
 ##   emit()     a GPU particle emitter (quad, additive, soft)
@@ -12,7 +12,14 @@ extends RefCounted
 
 const WestKit := preload("res://core/world/realm/west_marches_kit.gd")
 const Voice := preload("res://core/world/realm/landmarks/landmark_voice.gd")
+const RockKit := preload("res://core/world/realm/rock_kit.gd")
 const DIR := "landmarks/"
+## The landmarks' ONE lift for their dressed sets (masonry, timber, iron): the night grade swallows dressed stone, and every landmark
+## answers it with this same number and RIM, not a private factor each (30 Nov, the assets audit: x1.18-1.36 here, x1.25-1.6 at the
+## Upward Falls, x1.5-2.3 at the Sky Chain, x2 on the Moonbridge's rock, so no two landmarks were the same stone under one moon).
+## The library's rock (RockKit: the cliffs and arches) takes no lift at all: it is the stone of every boulder beside it.
+const EXPOSURE := 1.4
+const RIM := 0.7
 
 static var _soft: Texture2D = null
 
@@ -22,16 +29,17 @@ static func has_model(file: String) -> bool:
 
 
 ## `xf` is the model's world frame. `near_end` is where the near model hands over to the far one. `tint` multiplies each set's
-## albedo (the night grade swallows dressed stone: the landmarks stand a shade lighter and cooler), `rim` adds a rim light.
-static func place(host: Node3D, name: String, xf: Transform3D, near_end := 170.0, tint := Color(1.18, 1.22, 1.36), rim := 0.7) -> Node3D:
+## albedo (EXPOSURE), `rim` adds a rim light (RIM).
+static func place(host: Node3D, name: String, xf: Transform3D, near_end := 170.0, tint := Color(EXPOSURE, EXPOSURE, EXPOSURE), rim := RIM) -> Node3D:
 	if not has_model(name + ".glb"):
-		print("LANDMARK %s: art/models/%s%s.glb not authored yet, skipped" % [host.name, DIR, name])
+		# (a warning, not a print: a missing model passed every test silently, which is how hermit_camp stayed missing)
+		push_warning("LANDMARK %s: art/models/%s%s.glb is missing, skipped" % [host.name, DIR, name])
 		return null
 	var near := WestKit.place(host, DIR + name + ".glb", xf)
 	if near == null:
 		return null
 	near.name = "Model_" + name
-	_dress(near, tint, rim)
+	dress(near, tint, rim)
 	if has_model(name + "_far.glb"):
 		var ps := WestKit.scene(DIR + name + "_far.glb")
 		if ps != null:
@@ -45,14 +53,29 @@ static func place(host: Node3D, name: String, xf: Transform3D, near_end := 170.0
 	return near
 
 
-static func _dress(root: Node3D, tint: Color, rim: float) -> void:
+## The hero rock of a landmark model (its `*__rock*` meshes: the Moonbridge's arch, the Falling Mountain's cliff) drawn as the rock
+## library is drawn (rock_baked.gdshader over the model's own baked atlas `atlas`, res path without _n.png / _m.png:
+## tools/blender/hero_rock_lib.py) in `style`, so it is the same stone as every outcrop and boulder beside it, with no albedo lift
+## (30 Nov, the assets audit ART-1/ART-5: the old triplanar RockKit stone lifted 1.25x and 2x). A model built before the atlas
+## (no UVs) falls back to RockKit's triplanar stone in the same style, unlifted. `extra`: rock_baked uniforms over the style's.
+static func hero_rock(model: Node3D, atlas: String, style: String, extra := {}) -> void:
+	var m: Material = RockKit.atlas_material(atlas, style, extra)
+	if m == null:
+		m = RockKit.material(style)
+	for n in model.find_children("*__rock*", "MeshInstance3D", true, false):
+		(n as MeshInstance3D).material_override = m
+
+
+## Every dressed set under `root` lifted by `tint` with a rim, one copy per source material (keyed by the material itself: a name key
+## cut at its first "_" made every `w2s_*` set one material).
+static func dress(root: Node3D, tint := Color(EXPOSURE, EXPOSURE, EXPOSURE), rim := RIM) -> void:
 	var lit := {}
 	for n in root.find_children("*", "MeshInstance3D", true, false):
 		var mi := n as MeshInstance3D
 		var m := mi.material_override as StandardMaterial3D
 		if m == null:
 			continue
-		var key := String(mi.name).get_slice("__", 1).get_slice(".", 0).get_slice("_", 0)
+		var key: StandardMaterial3D = m
 		if not lit.has(key):
 			var d := m.duplicate() as StandardMaterial3D
 			d.albedo_color = Color(m.albedo_color.r * tint.r, m.albedo_color.g * tint.g, m.albedo_color.b * tint.b, m.albedo_color.a)
@@ -167,7 +190,8 @@ static func emit(parent: Node3D, nm: String, at: Vector3, amount: int, life: flo
 	return p
 
 
-## A flat disc/plane card with a shader material (shadows off, never culled by the cull pass).
+## A flat disc/plane card with a shader material (shadows off, never culled by the cull pass). `at` is a WORLD point (the card keeps
+## its parent's rotation): a caller in a local frame passes `frame * local`.
 static func card(parent: Node3D, nm: String, mesh: Mesh, mat: Material, at: Vector3, visible_end := 0.0) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.name = nm

@@ -8,10 +8,11 @@ extends RefCounted
 ##   slab      a leaning slab over a hollow, the chest under it
 ##   shore     a chest on the stones at the water's edge, a rope and a stake
 ##   ledge     a low cairn platform with a chest and a weathered banner
-## Tiers cycle wood, wood, iron, iron, reliquary (every 8th); loot grows with the walk. Each is a kit (clues and find together,
-## faded at 130 m), a discovery centred on the find (so the banner and the world events read it), group `hidden_find`
-## with `find_at`. Placement: a road point, a side and a bend; every clue and the find on flat dry unclaimed ground (WK.span,
-## WK.taken). Build-time only. No class_name.
+## Tiers cycle by TIERS (wood, wood, iron, iron, iron, wood, iron, reliquary: every 8th a reliquary); loot grows with the walk.
+## The buried mound, the hollow stump and the ledge are modelled (props/hidden_find_<kind>.glb, tools/blender/easy/hidden_clues.py)
+## where the file is there, else the kit's blocks. Each is a kit (clues and find together, faded at 130 m), a discovery centred on
+## the find (so the banner and the world events read it), group `hidden_find` with `find_at`. Placement: a road point, a side
+## and a bend; every clue and the find on flat dry unclaimed ground (WK.span, WK.site_hit). Build-time only. No class_name.
 
 const WK := preload("res://core/world/realm/wonders/r39/wonder_kit.gd")
 const Dress := preload("res://core/world/realm/wonders/r39/wonder_dress.gd")
@@ -21,7 +22,6 @@ const COUNT := 32
 const SELF := "res://core/world/realm/wonders/r39/hidden_finds.gd"
 const TIERS := ["wood", "wood", "iron", "iron", "iron", "wood", "iron", "reliquary"]
 
-var _ids: Array = []
 var _found: Array[Vector2] = []
 
 
@@ -31,8 +31,6 @@ static func build(root: Node) -> void:
 
 
 func _run(root: Node) -> void:
-	for reg: Dictionary in RealmLayout.REGIONS:
-		_ids.append(String(reg.id))
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 3232
 	# the search is stored (wonder_plan.gd): a warm boot builds the finds the last one picked, trail by trail
@@ -119,7 +117,7 @@ func _g(q: Vector2) -> Vector3:
 	return Vector3(q.x, WK.h(q.x, q.y), q.y)
 
 
-func _build(root: Node, i: int, c: Array[Vector2], rng: RandomNumberGenerator) -> void:
+func _build(root: Node, i: int, c: Array[Vector2], _rng: RandomNumberGenerator) -> void:
 	var k := WK.new()
 	k.setup(root, "Find%d" % i, 7800 + i)
 	var reg := WK.region_at(c[3])
@@ -139,7 +137,9 @@ func _build(root: Node, i: int, c: Array[Vector2], rng: RandomNumberGenerator) -
 		loot["relic_fragment"] = 1
 	var kind := i % 5
 	var at := o
-	var cached := k.cached(WK.fp(SELF, [c, i, WK.tsig(c[3], 4.0)]))
+	var model := "hidden_find_%s" % ["mound", "stump", "", "", "ledge"][kind]
+	var modelled := kind in [0, 1, 4] and ResourceLoader.exists("res://art/models/props/%s.glb" % model)
+	var cached := k.cached(WK.fp(SELF, [c, i, WK.tsig(c[3], 4.0), modelled]))      # (a find modelled later rebuilds its kit)
 	match kind:
 		0: at = o + Vector3.UP * 0.25
 		1: at = o + Vector3.UP * 0.95
@@ -149,7 +149,16 @@ func _build(root: Node, i: int, c: Array[Vector2], rng: RandomNumberGenerator) -
 	if not cached:
 		for j in 3:
 			var to := (c[j + 1] - c[j]).normalized()
-			_clue(k, (i + j) % 5, _g(c[j]), Vector3(to.x, 0.0, to.y), rng)
+			_clue(k, (i + j) % 5, _g(c[j]), Vector3(to.x, 0.0, to.y))
+		if modelled:
+			# the find as a model (its +Z the trail's way); the ledge keeps the kit's solid under the chest (visual off)
+			k.prop_xf(model, Transform3D(b, o))
+			if kind == 4:
+				k.kit.visual = false
+				k.kit.box("stone_big", o + Vector3.UP * 0.6, Vector3(2.2, 1.2, 1.6), b, true, 0.82)
+				k.kit.visual = true
+				Dress.banner(k, o + b * Vector3(-0.9, 2.4, 0.0), b * Vector3(1.0, 0.0, 0.0), 1.4, 1.8, b * Vector3(0.0, 0.0, 1.0))
+			kind = -1                                           # (the blocks below are the fallback)
 		match kind:
 			0:
 				k.kit.box("dark", o + Vector3.UP * 0.12, Vector3(2.4, 0.3, 1.6), b, false, 0.55)
@@ -167,7 +176,7 @@ func _build(root: Node, i: int, c: Array[Vector2], rng: RandomNumberGenerator) -
 				k.kit.box("cave", o + Vector3.UP * 0.1, Vector3(2.0, 0.3, 1.6), b, false, 0.8)
 				k.tube("wood_big", o + b * Vector3(1.3, 0.0, 0.0), o + b * Vector3(1.3, 1.1, 0.0), 0.05, 0.05, 4, false, 0.7)
 				Dress.rope(k, o + b * Vector3(1.3, 1.0, 0.0), o + b * Vector3(0.2, 0.3, 0.2), 0.2, 0.03)
-			_:
+			4:
 				for s in 4:
 					k.kit.box("stone_big", o + Vector3.UP * (0.18 + 0.32 * float(s)), Vector3(2.4 - 0.3 * float(s), 0.32, 1.8 - 0.2 * float(s)), Basis(Vector3.UP, yaw + 0.2 * float(s)), true, 0.82)
 				Dress.banner(k, o + b * Vector3(-0.9, 2.4, 0.0), b * Vector3(1.0, 0.0, 0.0), 1.4, 1.8, b * Vector3(0.0, 0.0, 1.0))
@@ -186,6 +195,6 @@ func _build(root: Node, i: int, c: Array[Vector2], rng: RandomNumberGenerator) -
 const CLUES := ["hidden_clue_stones", "hidden_clue_blaze", "hidden_clue_ribbon", "hidden_clue_slab", "hidden_clue_lantern"]
 
 
-func _clue(k, kind: int, o: Vector3, to: Vector3, _rng: RandomNumberGenerator) -> void:
+func _clue(k, kind: int, o: Vector3, to: Vector3) -> void:
 	o.y = minf(o.y, WK.h(o.x + to.x * 0.5, o.z + to.z * 0.5)) - 0.2      # set into the ground, down to its downhill side (grounding check)
 	k.prop_xf(CLUES[kind % CLUES.size()], Transform3D(Basis(Vector3.UP, atan2(to.x, to.z)), o + Vector3.UP * 0.2))

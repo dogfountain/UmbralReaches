@@ -11,18 +11,21 @@ extends RefCounted
 ##               (top 1.8 m east of the base); drowned masonry: weed-stained, collapsed courses on the lake side, one broken
 ##               balcony at y 14; a cracked conical roof left on the top room, a hole in the roof's west side
 ##   the door    at (0, 0.2, 4.0) facing +Z, 1.6 x 2.4 m, no door leaf (it floats in the lake, 2 m out)
-##   the stair   spiral round a 1.2 m newel inside, inner radius 2.6 m, 212 steps rising anticlockwise from the door to the lit room;
-##               landings at y 5.2, 10.4 (a recess for a page at (-2.4, 10.4, 0.4)) and 15.6; the stair is 1.3 m wide with no rail
+##   the stair   spiral round a 1.2 m newel inside, inner radius 2.6 m, rising anticlockwise from the door to the lit room (its
+##               tread count and riser: tools/blender/landmark_drowned_tower.py); landings at y 5.2, 10.4 (the page's recess: STAIR_PAGE,
+##               model space after the lean) and 15.6; the stair is 1.3 m wide with no rail
 ##   the lit room  floor y 20.8, radius 3 m, ceiling 5 m; a table at (1.2, 20.8, -1.0) with a chair turned to the window, a chest
 ##               alcove at (-1.9, 20.8, -1.4), a lamp bracket at (0, 22.4, 0); a hearth cold
-##   the window  ONE: centre (2.9, 21.6, 2.9) (the SE face, so the Spire to the east and Saltmarket to the south both see it), 1.1 m wide
+##   the window  ONE: centre WINDOW (3.66, 21.4, 2.16 after the lean; the SE face, so the Spire to the east and Saltmarket to the south
+##               both see it), 1.1 m wide
 ##               x 1.8 m high, outward normal (0.707, 0, 0.707); the glass part is named `window__glow` (amber emissive, <= 1.1)
 ##   collision   `drowned_tower-colonly`: the island top, the floor, every stair tread and landing, the room floor, the walls (coarse)
 ##   the far mesh  drowned_tower_far.glb: tower and island as ~400 triangles, vertex colour, flat in the file, same origin
-## THE CAUSEWAY MODEL drowned_causeway.glb: origin at the island's south shore point (322, y -0.9, 7), local +Z toward the lake's south
-##   shore, 37 m long: thirty-odd stepping stones 1.6-2.4 m across with 0.9-1.3 m gaps (a jump, never a swim), tops at +0.35 m over the
-##   lake (y -0.55), set on pillars to -4 m; four stones fallen away leave 2 m gaps (the long jumps); a mooring post and a half-sunk
-##   punt at the island end. Collision per stone (`-colonly`), tops walkable.
+## THE CAUSEWAY MODEL drowned_causeway.glb: origin where the island's rock meets the water on the south (ISLE.y + SHORE_R: z 11.5),
+##   on the lake's line (y -0.9), local +Z toward CAUSEWAY_FROM on the lake's south shore, about 33 m away: thirty-odd stepping
+##   stones 1.6-2.4 m across with 0.9-1.3 m gaps (a jump, never a swim), tops at +0.35 m over the lake (y -0.55), set on pillars
+##   reaching 7.2 m down; four stones fallen away leave 2 m gaps (the long jumps); a mooring post and a half-sunk punt at the island
+##   end. Collision per stone (`-colonly`), tops walkable.
 ## Sound: the lap of water on stone. Light: the window's spill (a light classed hero_fill: LightPolicy fades and dims it), the lamp
 ## inside, and the far card (LightSignatures reads the poi host's `centre`).
 
@@ -96,10 +99,21 @@ func _light(host: Node3D, xf: Transform3D) -> void:
 	# mirrors the scene itself (Medium and High: realm_water_ssr.gdshader, 29 Nov) the window is in the water for real, and
 	# the card is a second reflection pointing the wrong way: drawn on Low only.
 	mi.visible = LightingQuality.water_q() == 0
-	Settings.changed.connect(func() -> void:
-		if is_instance_valid(mi):
-			mi.visible = LightingQuality.water_q() == 0)
+	# (30 Nov, the assets audit: a lambda on Settings.changed kept this builder alive and one more connection on the autoload per
+	# Realm build; a node on the card owns the connection now, so it goes with the card)
+	var f := StreakFollow.new()
+	f.name = "LowOnly"
+	mi.add_child(f)
 	# the plane's V runs along local +Z (away from the tower) and its centre is 17 m out, so V=0 is 2 m in front of the tower's foot
+
+
+## Shows its parent (the painted streak) only on Low water, following the setting; connected on the node, so it dies with the card.
+class StreakFollow extends Node:
+	func _ready() -> void:
+		Settings.changed.connect(_follow)
+
+	func _follow() -> void:
+		(get_parent() as Node3D).visible = LightingQuality.water_q() == 0
 
 
 func _inside(k: WK, xf: Transform3D) -> void:

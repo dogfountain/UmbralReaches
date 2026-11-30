@@ -45,8 +45,8 @@ const REGIONS := [
 		"lore": "The charcoal burners stayed when the town went north. Their stacks still smoke on nights without wind."},
 	# --- the East Reach (beyond the Pans and the Anchorholds) ----------------------------------------------
 	{"id": "bellfall", "name": "The Bellfall", "rect": Rect2(306, 84, 64, 38), "biome": "crag", "tier": 3,
-		"purpose": "a crater in the fields under Lastlight's south wall where the eighth bell came down: the bell, cracked, half sunk in scorched rock (the Crowns' east corner is the Stair's: Endgame)",
-		"lore": "The Founder cast seven bells for the Stair. The eighth was cast in the sky, and the sky let it fall."},
+		"purpose": "a crater in the fields under Lastlight's south wall where the Order's own bell came down: the bell, cracked, half sunk in scorched rock (the Crowns' east corner is the Stair's: Endgame)",
+		"lore": "Not the Founder's. The Order hung its own bell over the summit on the Night, and the sky let it fall."},
 	{"id": "lastlight", "name": "Lastlight", "rect": Rect2(260, -40, 110, 136), "biome": "meadow", "tier": 2,
 		"purpose": "the walled waystation at the road's east end: a gate that stays shut, an inn, a watch, travellers",
 		"lore": "The last lamp the pilgrims saw before the road turned to the mountain. Lastlight still lights it."},
@@ -145,7 +145,7 @@ const PATHS := [
 	{"id": "cairn_track", "w": 1.4, "pts": [Vector2(300, 140), Vector2(286, 168), Vector2(282, 200), Vector2(290, 236), Vector2(300, 280)]},
 	# the Anchorholds' foot round the rift's west berm to its forecourt
 	{"id": "bell_link", "w": 1.4, "pts": [Vector2(196, -70), Vector2(226, -78), Vector2(258, -82), Vector2(263, -52), Vector2(266, -22), Vector2(266, 2), Vector2(284, 6), Vector2(310, 4)]},
-	# nave_track to the eighth bell's crater under Lastlight's south wall
+	# nave_track to the Bellfall's crater (the Order's bell) under Lastlight's south wall
 	{"id": "bellfall_way", "w": 1.2, "pts": [Vector2(292, 96), Vector2(308, 96), Vector2(322, 99)]},
 ]
 

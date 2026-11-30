@@ -8,10 +8,11 @@ const CueBank := preload("res://core/audio/cue_bank.gd")
 ## Loot (coordinated with the equipment pass, core/items):
 ##   - `loot`: ItemDB ids -> amount. Ids ItemDB does not know are skipped (so a table can name items
 ##     another system adds later without breaking).
-##   - gear: the Gear runtime (group "gear", core/items/gear_runtime.gd). If it has
-##     `roll_chest(tier, chest_id) -> Dictionary` that decides the piece; otherwise
-##     `roll_drop(GEAR_SRC[tier])` (iron and reliquary chests always hold a piece, a wooden one
-##     sometimes). The piece is laid as a shaft of light in front of the chest.
+##   - grave ash pays ItemDB.scaled_ash(n, "chest") of the table's n (30 Nov, the systems pass: chests paid their tables' ash in full).
+##   - gear: the Gear runtime (group "gear", core/items/gear_runtime.gd) decides the piece with
+##     `roll_chest(tier, chest_id) -> Dictionary` (its sources are LootDB.CHEST_SRC; this file's own GEAR_SRC fallback, which
+##     disagreed with it on the reliquary and was never reached, went on 30 Nov). The piece is laid as a shaft of light in front
+##     of the chest.
 ## Tiers: "wood" (a burner's box), "iron" (iron-banded), "reliquary" (a stone ossuary chest): Blender models
 ## (tools/blender/props_w2/chests.py), dressed with the weather (w2_models.gd).
 
@@ -21,7 +22,6 @@ const FILE := "chests.glb"
 const DIMS := {"wood": [0.95, 0.5, 0.6, 0.16], "iron": [1.05, 0.56, 0.64, 0.2], "reliquary": [1.2, 0.6, 0.7, 0.24]}
 const SID := "world_pois"
 const GROUP := "loot_chest"
-const GEAR_SRC := {"wood": "tough", "iron": "elite", "reliquary": "elite"}
 const TIER_NAME := {"wood": "the box", "iron": "the chest", "reliquary": "the reliquary chest"}
 
 var chest_id := ""
@@ -130,6 +130,8 @@ func open() -> Array[String]:
 		if not ItemDB.DEFS.has(id):
 			continue
 		var n := int(loot[id])
+		if id == "grave_ash":
+			n = ItemDB.scaled_ash(n, "chest")
 		Travel.give(id, n, false, false)
 		got.append("%s%s" % [String(ItemDB.def(id).name), (" x%d" % n) if n > 1 else ""])
 	var piece := _gear_piece()
@@ -138,7 +140,7 @@ func open() -> Array[String]:
 	var told := ", ".join(got) if not got.is_empty() else ("what it held is in the bag" if not piece.is_empty() else "empty, long since")
 	Events.toast.emit("Opened %s: %s." % [TIER_NAME.get(tier, "the chest"), told])
 	if is_inside_tree():
-		Sfx.play("res://art/audio/ward_chime.wav", global_position, -8.0)
+		Sfx.chime("loot", global_position, -8.0)      # its own chime (WX-16)
 		CueBank.play_at("chest_open", global_position + Vector3.UP * 0.4, 0.0)       # the lid's creak, the knock, a glint of bell
 		var tw := create_tween()
 		tw.tween_property(_lid, "rotation:x", -1.95, 0.55).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
@@ -159,8 +161,6 @@ func _gear_piece() -> Dictionary:
 	var piece: Dictionary = {}
 	if gear.has_method("roll_chest"):
 		piece = gear.call("roll_chest", tier, chest_id)
-	elif gear.has_method("roll_drop"):
-		piece = gear.call("roll_drop", String(GEAR_SRC.get(tier, "tough")))
 	if piece.is_empty():
 		return {}
 	var at := global_position + global_basis.z * 1.3

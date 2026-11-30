@@ -10,12 +10,21 @@ extends RefCounted
 ## (chain_span_toll.glb, set on the ground). Its collision is the old builder's solids (deck, platform, piers, caps, lintels,
 ## stairs as ramps, brazier, bench). Here: where it stands, its four fires and the keeper's, its lamps and chests.
 ## Reads from afar as four fires in a row and a line of lanterns hung across the dark.
+## The gulf (30 Nov, the assets audit: it crossed gently rolling ground, a bridge over nothing): a ravine cut under it across the
+## span, GULF_DEPTH under the lower pier's ground and about 20 m wide at the lip, its walls dressed with the rock library's cliff
+## modules, a few fallen blocks on its floor and a cold mist in it. Each arm runs deep for a while and then climbs to the surface
+## (a walkable way out), and stops short of every way it would cut. It is WorldLanes flights (the terrain stamp cuts them).
 
 const WK := preload("res://core/world/realm/wonders/r39/wonder_kit.gd")
 const W2 := preload("res://core/world/props_w2/w2_models.gd")
 
 const LEN := 56.0
 const SAG := 2.4
+const RockKit := preload("res://core/world/realm/rock_kit.gd")
+const LM := preload("res://core/world/realm/landmarks/landmark_kit.gd")
+const GULF_DEPTH := 11.0                 ## the gulf's floor under the lower pier's ground
+const GULF_HALF := 6.0                   ## the floor's half width (the stamp's 4 m falloff makes the walls: ~20 m at the lip)
+const GULF_ARMS := [[0.12, 16.0, 44.0], [-0.1, 16.0, 34.0]]     ## [bend (rad) off square, deep run, full run] west and east
 
 var k: WK
 var a := Vector3.ZERO                    ## the deck's west end (world, y = deck level)
@@ -30,7 +39,7 @@ static func build(root: Node) -> void:
 
 
 func _run(root: Node) -> void:
-	var best := {"pos": Vector2(-495.0, 13.5), "ang": 1.2}          # fixed: the first crossing, in the Lanternwood at (-330, 20)
+	var best := {"pos": Vector2(-495.0, 13.5), "ang": 1.2}          # fixed: in the Lanternwood (the spread Realm's figures)
 	var c: Vector2 = best.pos
 	var ang := float(best.ang)
 	var dv := Vector2(cos(ang), sin(ang))
@@ -45,11 +54,13 @@ func _run(root: Node) -> void:
 	var reg := WK.region_at(c)
 	k.poi("chain_span", "The Chain Span", "the keeper lit the midspan lamp for travellers, and is still there", reg if reg != "" else "greyfell")
 	WK.reserve("wonder_chain_span", c, Vector2(LEN * 0.5 + 12.0, 8.0), ang, minf(WK.h(pa.x, pa.y), WK.h(pb.x, pb.y)) - 8.0, yd + 12.0)
+	var gulf := _gulf(c, minf(WK.h(pa.x, pa.y), WK.h(pb.x, pb.y)) - GULF_DEPTH)
 	_fires()
 	var tb := a - d * 7.5 + sd * 6.5
 	var tg := WK.h(tb.x, tb.z)
 	k.lamp(Vector3(tb.x, tg + 2.2, tb.z), Color(1.0, 0.66, 0.36), 1.2, 7.0)
 	k.chest("chain_span_toll", "wood", Vector3(tb.x, tg + 0.36, tb.z) + d * 0.9, atan2(-d.x, -d.z), {"grave_ash": 8, "grave_iron": 1})
+	_gulf_dress(gulf)
 	var n: int = k.commit()
 	var frame := Basis(-sd, Vector3.UP, d)
 	var m := W2.place(k.host, "chain_span.glb", Transform3D(frame, a), {"name": "Model_chain_span", "lod": [110.0, 300.0]})
@@ -59,6 +70,76 @@ func _run(root: Node) -> void:
 		k.host.set_meta("no_surge", true)
 		k.host.set_meta("radius", 34.0)
 	print("WONDER chain_span at %s deck %.1f: model %s, %d meshes, %d fires, %d lights, %d chests" % [c, yd, m != null, n, k.fires, k.lights, k.chests])
+
+
+## The ravine's flights (WorldLanes: the stamp cuts the ground to them): per arm a deep run at `floor_y` and a climb to the ground at its
+## end, the arm shortened while any of it would come within 16 m of a way. Returns [[from, to (Vector3, floors)]...] for the dressing.
+func _gulf(c: Vector2, floor_y: float) -> Array:
+	var segs: Array = []
+	for ai in GULF_ARMS.size():
+		var arm: Array = GULF_ARMS[ai]
+		var u := Vector2(sd.x, sd.z).rotated(float(arm[0])) * (1.0 if ai == 0 else -1.0)
+		var deep := float(arm[1])
+		var full := float(arm[2])
+		while full > deep + 8.0:
+			var clear := true
+			for q in 8:
+				if RealmLayout.path_dist(c + u * (deep + (full - deep) * float(q + 1) / 8.0)) < GULF_HALF + 10.0:
+					clear = false
+					break
+			if clear:
+				break
+			full -= 4.0
+		var m := c + u * deep
+		var e := c + u * full
+		var a3 := Vector3(c.x, floor_y, c.y)
+		var m3 := Vector3(m.x, floor_y, m.y)
+		var e3 := Vector3(e.x, WK.h(e.x, e.y) + 0.2, e.y)
+		WorldLanes.register_flight("chain_span_gulf_%d_deep" % ai, a3, m3, GULF_HALF)
+		WorldLanes.register_flight("chain_span_gulf_%d_climb" % ai, m3, e3, GULF_HALF)
+		segs.append([a3, m3])
+		segs.append([m3, e3])
+	return segs
+
+
+## The gulf's walls: cliff modules (the library's own: rock_baked) along both sides of every segment, faces turned in, from the floor to
+## the lip; fallen blocks on its floor; a cold mist low in it.
+func _gulf_dress(segs: Array) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7313
+	var made := 0
+	for sg: Array in segs:
+		var a3: Vector3 = sg[0]
+		var b3: Vector3 = sg[1]
+		var run := Vector2(b3.x - a3.x, b3.z - a3.z)
+		var ln := run.length()
+		var u := run / maxf(ln, 0.001)
+		var n := int(ceilf(ln / 7.0))
+		for i in n:
+			var t := (float(i) + 0.5) / float(n)
+			var fl := lerpf(a3.y, b3.y, t)
+			for sg2: float in [-1.0, 1.0]:
+				var side := Vector2(-u.y, u.x) * sg2
+				var p := Vector2(a3.x, a3.z) + run * t + side * (GULF_HALF + 1.6 + rng.randf_range(-0.6, 0.6))
+				var lip := WK.h(p.x + side.x * 4.0, p.y + side.y * 4.0)        # the ground beyond the wall (the uncut lip)
+				var ht := lip - fl + 0.8
+				if ht < 2.0:
+					continue                                                      # the climb's last metres: no wall to dress
+				var face := -side                                                 # into the gulf
+				var b := Basis(Vector3.UP, atan2(face.x, face.y) + rng.randf_range(-0.18, 0.18))
+				var mesh := RockKit.cliff(made + i, Vector3(rng.randf_range(7.5, 9.5), ht, 3.6), "granite")
+				RockKit.spawn(k.host, mesh, Transform3D(b, Vector3(p.x, fl - 0.6, p.y)), true)
+				made += 1
+		if a3.y == b3.y:
+			for j in 3:
+				var q := Vector2(a3.x, a3.z) + run * rng.randf() + Vector2(-u.y, u.x) * rng.randf_range(-GULF_HALF + 1.0, GULF_HALF - 1.0)
+				var sz := Vector3(rng.randf_range(1.6, 3.2), rng.randf_range(1.0, 2.2), rng.randf_range(1.4, 2.8))
+				RockKit.spawn(k.host, RockKit.boulder(rng.randi(), sz, "granite"), Transform3D(Basis(Vector3.UP, rng.randf() * TAU), Vector3(q.x, a3.y - 0.3, q.y)), true)
+	if not segs.is_empty():
+		var f0: Vector3 = (segs[0] as Array)[0]
+		var mist := LM.fog(k.host, "GulfMist", f0 + Vector3.UP * 3.0, Vector3(GULF_HALF * 2.6, 6.0, 60.0), Color(0.16, 0.2, 0.26), Color(0.0, 0.01, 0.02), 0.05)
+		mist.global_basis = Basis(Vector3.UP, atan2(sd.x, sd.z))          # (its long axis along the gulf)
+	print("WONDER chain_span gulf: %d wall modules" % made)
 
 
 ## Deck point at fraction t along the span, `lat` across, `up` above the deck line (sagging).

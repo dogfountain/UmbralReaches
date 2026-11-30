@@ -56,6 +56,7 @@ func _ready() -> void:
 		return
 	_tex = _bake()
 	_mat.set_shader_parameter("constellations", _tex)
+	_set_stars()
 
 
 func _process(delta: float) -> void:
@@ -163,7 +164,44 @@ func _reset() -> void:
 	Reg.moon_gain = 1.0
 
 
-## The constellations as stars and faint lines in a 512 x 256 equirect (azimuth across, polar angle down): built once.
+## The constellations' stars, drawn by the sky shader itself (30 Nov, the visuals audit VIS-10 / the tour's TOUR-11): in the 512 x 256
+## equirect a star was a 0.7 degree texel, a 12-pixel soft square on screen. Each shape's centre and reach (const_shape: direction,
+## cos of its radius), its stars (const_star: direction, magnitude) and where they sit in that list (const_span: first, count).
+## Written once, beside the texture (a sky uniform written re-bakes the radiance: this is the same one frame as before).
+func _set_stars() -> void:
+	var shapes := PackedVector4Array()
+	var stars := PackedVector4Array()
+	var spans := PackedVector2Array()
+	for shape: Array in SHAPES:
+		var c_az: float = shape[1]
+		var c_el: float = shape[2]
+		var pts: Array = shape[3]
+		var first := stars.size()
+		var reach := 0.0
+		var centre := _dir(c_az, c_el)
+		for i in pts.size():
+			var p: Array = pts[i]
+			var el := c_el + float(p[1])
+			var az := c_az + float(p[0]) / maxf(cos(deg_to_rad(el)), 0.2)
+			var d := _dir(az, el)
+			reach = maxf(reach, centre.angle_to(d))
+			stars.append(Vector4(d.x, d.y, d.z, 1.0 if i % 3 == 0 else 0.7))
+		spans.append(Vector2(first, pts.size()))
+		shapes.append(Vector4(centre.x, centre.y, centre.z, cos(reach + deg_to_rad(1.5))))
+	_mat.set_shader_parameter("const_shape", shapes)
+	_mat.set_shader_parameter("const_star", stars)
+	_mat.set_shader_parameter("const_span", spans)
+
+
+## Azimuth (degrees, 0 = north, growing east) and elevation to the direction the sky shader's EYEDIR has there: its equirect reads
+## atan(x, -z) as the azimuth and acos(y) as the polar angle (vortex.gdshader).
+static func _dir(az: float, el: float) -> Vector3:
+	var a := deg_to_rad(az)
+	var e := deg_to_rad(el)
+	return Vector3(cos(e) * sin(a), sin(e), -cos(e) * cos(a))
+
+
+## The constellations' faint lines in a 512 x 256 equirect (azimuth across, polar angle down): built once. (The stars: _set_stars.)
 func _bake() -> ImageTexture:
 	var w := 512
 	var h := 256
@@ -180,8 +218,6 @@ func _bake() -> ImageTexture:
 			px.append(_uv(az, el, w, h))
 		for ln: Array in shape[4]:
 			_line(img, px[int(ln[0])], px[int(ln[1])], Color(0.28, 0.4, 0.62, 0.0))
-		for i in px.size():
-			_star(img, px[i], 1.0 if i % 3 == 0 else 0.7)
 	return ImageTexture.create_from_image(img)
 
 
@@ -191,19 +227,6 @@ static func _uv(az: float, el: float, w: int, h: int) -> Vector2:
 	var u := a / 360.0 + 0.5
 	var v := (90.0 - el) / 180.0
 	return Vector2(u * float(w), v * float(h))
-
-
-static func _star(img: Image, p: Vector2, mag: float) -> void:
-	for dy in range(-1, 2):
-		for dx in range(-1, 2):
-			var x := int(p.x) + dx
-			var y := int(p.y) + dy
-			if x < 0 or y < 0 or x >= img.get_width() or y >= img.get_height():
-				continue
-			var f := 1.0 if (dx == 0 and dy == 0) else 0.3
-			var c := img.get_pixel(x, y)
-			var v := minf(1.0, c.r + f * mag)
-			img.set_pixel(x, y, Color(v * 0.9, v * 0.95, v, 1.0))
 
 
 static func _line(img: Image, a: Vector2, b: Vector2, col: Color) -> void:

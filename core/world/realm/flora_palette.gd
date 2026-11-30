@@ -27,9 +27,12 @@ const FLECK := 6.0
 
 ## biome -> {group: [base, accent, lo]}; a missing group is left alone (white).
 const HEATH_G := {
-	G_GRASS: [Color(1.1, 1.0, 0.74), Color(0.92, 1.02, 1.08), 0.6],       # ochre grass, silver in clumps
+	# (30 Nov, the tour's TOUR-10: the heath's tufts read as confetti, pale yellow, cyan and violet side by side) each group's accent in its
+	# own base's hue family: the grass's clumps pale straw (were a cool silver), the flowers the heather's violet (were white, gold in
+	# drifts); the heather's violet swathes and the gorse's yellow stands stay (Luke, 24 Nov: each plant its own colour)
+	G_GRASS: [Color(1.1, 1.0, 0.74), Color(1.14, 1.06, 0.86), 0.6],       # ochre grass, pale straw in clumps
 	G_HEATHER: [Color(1.12, 0.78, 1.32), Color(1.5, 0.62, 1.2), 0.62],     # violet heather, magenta swathes
-	G_FLOWERS: [Color(1.0, 1.0, 1.0), Color(1.6, 1.5, 0.6), 0.7],
+	G_FLOWERS: [Color(1.1, 0.9, 1.15), Color(1.3, 0.78, 1.3), 0.7],       # pale violet, the heather's family
 	G_GORSE: [Color(1.5, 1.35, 0.5), Color(1.9, 1.6, 0.3), 0.6],
 }
 const BIOME := {

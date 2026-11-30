@@ -11,6 +11,7 @@ extends Node
 ## scene's lights (kept as they are added), at 4 s and 34 s after start.
 const Reg := preload("res://core/world/night_life/night_registry.gd")
 const TickPhase := preload("res://core/util/tick_phase.gd")
+const NodeHooks := preload("res://core/util/node_hooks.gd")
 
 var _look := 0.0
 var _want := 0.0                               ## 1 while the camera was inside a room at the last look
@@ -27,7 +28,7 @@ func _ready() -> void:
 	if root != null:
 		_lights.append_array(root.find_children("*", "OmniLight3D", true, false))
 		_lights.append_array(root.find_children("*", "SpotLight3D", true, false))
-	get_tree().node_added.connect(func(n: Node) -> void:
+	NodeHooks.watch(self, &"Light3D", func(n: Node) -> void:      # (one node_added hook for the tree, perf audit PERF-8)
 		if n is OmniLight3D or n is SpotLight3D:
 			_lights.append(n)
 			n.tree_exiting.connect(func() -> void: _lights.erase(n), CONNECT_ONE_SHOT))

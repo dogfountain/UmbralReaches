@@ -21,6 +21,10 @@ const Move := preload("res://core/world/mount/horse_move.gd")
 const HorseBond := preload("res://core/world/mount/horse_bond.gd")
 const Paddock := preload("res://core/world/mount/horse_paddock.gd")   ## a horse at its post strolls the paddock
 const HorseLate := preload("res://core/world/mount/horse_late.gd")
+const Care := preload("res://core/world/mount/horse_care.gd")       ## the tack's work and the shy (30 Nov)
+const Call := preload("res://core/world/mount/horse_call.gd")       ## the run to a whistle
+const TickPhase := preload("res://core/util/tick_phase.gd")
+var care := Care.new()
 @onready var late := HorseLate.new(self)    ## its rays for rendered frames (physics runs on its own thread)
 var _wd := {}
 
@@ -31,12 +35,13 @@ const GATHER_T := 0.11               ## the crouch before the push-off
 const JUMP_CD := 0.35                ## after a landing
 const SINK := 0.075                  ## the pelvis sits this far into the saddle (the barrel and stirrups rise by as much in the rider's frame)
 const JUMP_BUFFER := 0.2             ## a press just before landing still leaps
-const AIR_MAX := 2.5                 ## s: a leap that never finds ground is set down where it began
+const AIR_MAX := 2.5                 ## s: a leap that never finds ground is set down where it began (the take-off point, x, y and z)
 
 var breed := "palfrey"
 var at_post := true              ## standing at its hitching post (for sale until owned)
 var rider: Node3D = null
 var rival := false               ## a race rival (horse_race_field.gd): driven by the race, not a horse to buy or ride
+var kept := ""                   ## someone else's horse (Burl's mare at Lastlight): stands and strolls its stall, never for sale or to ride
 var speed := 0.0
 var _rig: Node3D
 var _speed_prev := 0.0
@@ -79,6 +84,7 @@ var _air := false
 var _vy := 0.0
 var _air_t := 0.0
 var _air_y0 := 0.0
+var _air_from := Vector3.ZERO        ## where a leap, hop or fall began: one that never finds ground is set back here (30 Nov: x, y and z)
 var _land := 0.0                     ## 1 at touchdown, easing to 0: the squat
 var _jump_cd := 0.0
 var _jump_buf := 0.0
@@ -107,10 +113,13 @@ func _ready() -> void:
 	_yaw = global_basis.get_euler().y
 	_write(NAN, 0.0)
 	set_physics_process(false)                  # only while it runs to a whistle
+	Events.gloom_tide.connect(func(on: bool) -> void:
+		if on and rider != null:
+			care.shy(self, float(_d.get("heft", 1.0))))
 
 
 func can_interact() -> bool:
-	return true
+	return kept == ""
 
 
 func interact_text() -> String:
@@ -118,8 +127,15 @@ func interact_text() -> String:
 	if rider != null:
 		return "[%s]  Get down" % k
 	if not owned():
-		return "[%s]  Buy the %s  (%d grave ash: trots %d, gallops %d m/s; you sprint 7)" % [k, String(_d.name), int(_d.cost), roundi(float(_d.trot)), roundi(float(_d.gallop))]
+		return "[%s]  Buy the %s  (%d grave ash: trots %d, gallops %d m/s; you sprint %s)" % [k, String(_d.name), int(_d.cost), roundi(float(_d.trot)), roundi(float(_d.gallop)), sprint_words(get_tree())]
 	return "[%s]  Ride %s  (%s, %s)" % [k, HorseBond.name_of(breed), String(_d.name), HorseBond.title(breed)]
+
+
+## The wanderer's sprint as the buy prompt and the stable panel say it, read from the Player (30 Nov: both said "7"; it is 7.5,
+## player.gd sprint_speed). "" when there is no wanderer to read.
+static func sprint_words(tree: SceneTree) -> String:
+	var p := tree.get_first_node_in_group(Groups.PLAYER) as Player if tree != null else null
+	return String.num(p.sprint_speed, 1) if p != null else ""
 
 
 func interact_reach() -> float:
@@ -152,7 +168,7 @@ func interact(by: Node) -> void:
 
 
 func owned() -> bool:
-	return (state().owned as Array).has(breed)
+	return kept == "" and (state().owned as Array).has(breed)
 
 
 static func state() -> Dictionary:
@@ -162,6 +178,33 @@ static func state() -> Dictionary:
 	if not st.has("ride"):
 		st["ride"] = ""
 	return st
+
+
+## A rider who is not the wanderer (the race's rivals: horse_race_field.gd), a child of the drawn rig (it goes where the saddle
+## goes), its hips `drop` above its origin set on the saddle's top.
+var _seated: Node3D
+
+
+func seat_rider(rig: Node3D, drop: float) -> void:
+	if _rig == null:
+		return
+	_seated = rig
+	_rig.add_child(rig)
+	rig.position = Vector3(0.0, float(_d.seat) - drop, -0.04 * _scale())
+
+
+func seated_rider() -> Node3D:
+	return _seated if is_instance_valid(_seated) else null
+
+
+func stride_phase() -> float:                # (radians, unwrapped: a seated rider's bounce follows it)
+	return _phase
+
+
+## Turn the horse to `yaw` from outside (the stables, the paddock): the node and the heading drive() keeps, together.
+func face(yaw: float) -> void:
+	rotation.y = yaw
+	_yaw = global_rotation.y
 
 
 func mount(p: Player) -> void:
@@ -175,7 +218,11 @@ func mount(p: Player) -> void:
 	at_post = false
 	state()["ride"] = breed
 	p.riding = self
-	Sfx.play("res://art/audio/ward_chime.wav", global_position, -14.0, 0.6)
+	# (30 Nov, B1.1) the heading from the node, which the paddock, the stables and the whistle turn: drive() writes it from the first tick
+	_yaw = global_rotation.y
+	care.seated()
+	Sfx.chime("mount", global_position + Vector3.UP * 1.3 * _scale(), 0.0, pow(float(_d.get("heft", 1.0)), -0.2))   # the saddle's leather and the bit (cue_bank
+	# "mount_saddle", the weather and audio seat's WX-16: it played the ward chime, a spell's sound)
 
 
 ## Get down. `animated` (the interact key): the horse is let come to a walk, then the climb runs backwards (the leg
@@ -255,6 +302,7 @@ func _launch() -> void:
 	_air = true
 	_air_t = 0.0
 	_air_y0 = global_position.y
+	_air_from = global_position
 	_gather = 0.0
 	if speed > float(_d.trot):
 		speed = minf(speed + 0.8, float(_d.gallop) * 1.05)       # the leap carries forward
@@ -280,7 +328,11 @@ func _vertical(dt: float, ground_y: float) -> void:
 	var ny := global_position.y + _vy * dt
 	if (_vy <= 0.0 and ny <= ground_y) or _air_t > AIR_MAX:
 		var impact := clampf(-_vy / 7.0, 0.0, 1.0)
-		global_position.y = ground_y if _air_t <= AIR_MAX else _air_y0
+		if _air_t <= AIR_MAX:
+			global_position.y = ground_y
+		else:
+			global_position = _air_from                    # never found ground: back where it left it
+			reset_physics_interpolation()
 		_air = false
 		_vy = 0.0
 		_jump_cd = JUMP_CD
@@ -359,6 +411,9 @@ func drive(p: Player, wish: Vector3, sprint: bool, dt: float) -> void:
 		if up > 0:
 			Events.toast.emit(HorseBond.saying(breed))
 			CueBank.play_at("horse_bond", global_position + Vector3.UP * 1.4, 0.0)        # a warm nicker and one soft bell: it knows you better
+	if rider != null:
+		# the tack's work, and a shy at a foe close or the tide: no faster than a walk for a moment (horse_care.gd)
+		want = minf(want, care.tick(self, p, breed, float(_d.walk), float(_d.trot), float(_d.get("heft", 1.0)), dt))
 	var wading := RealmLand.in_water(global_position.x, global_position.z)
 	if wading and not bool(_d.get("wade", false)):
 		want = minf(want, float(_d.walk))
@@ -382,7 +437,8 @@ func drive(p: Player, wish: Vector3, sprint: bool, dt: float) -> void:
 	if bool(_d.get("trample", false)) and speed > 6.0:
 		_trample(fwd)
 	global_basis = Basis(Vector3.UP, _yaw)
-	_head = lerpf(_head, 0.0, 1.0 - exp(-4.0 * dt))
+	# the head: up and tossed while it shies (the rig reads a negative graze as the neck raised), else easing level
+	_head = lerpf(_head, care.toss(), 1.0 - exp(-(9.0 if care.spook > 0.0 else 4.0) * dt))
 	_accel = Vector2((speed - _speed_prev) / maxf(dt, 0.001), speed * _turn_v)
 	_speed_prev = speed
 	_hooves(dt)
@@ -433,8 +489,8 @@ func drive(p: Player, wish: Vector3, sprint: bool, dt: float) -> void:
 		vis.set("ride_roll", _rs.z)
 		vis.set("ride_bob", _rv.x)
 	if vis and _vis == null:
-		# facing where the horse faces, in WORLD space: the player node itself turns with the camera,
-		# so a local yaw sat the rider sideways
+		# facing where the horse faces, in WORLD space (the Visual's own yaw: the Player root never turns, its basis
+		# is the identity, world/main.tscn; the camera rig is top-level)
 		var cur := vis.global_rotation.y
 		vis.global_rotation.y = lerp_angle(cur, _yaw, 1.0 - exp(-12.0 * dt))
 		_vis_yaw = vis.global_rotation.y
@@ -545,6 +601,7 @@ func _go(skip: Array[RID], fwd: Vector3, w: Vector3, want: float, sc: float, dt:
 			_air = true
 			_air_t = 0.0
 			_air_y0 = global_position.y
+			_air_from = global_position
 			_mv.hop_cd = 0.3
 	var next := global_position + dir * speed * dt
 	var g := _ground(next)
@@ -556,6 +613,7 @@ func _go(skip: Array[RID], fwd: Vector3, w: Vector3, want: float, sc: float, dt:
 		_vy = 0.0
 		_air_t = 0.0
 		_air_y0 = g.y
+		_air_from = Vector3(global_position.x, g.y, global_position.z)
 	global_position = Vector3(next.x, _follow_y(g.y, dt), next.z)
 	_phase += TAU * _rig.freq(speed) * dt            # unwrapped: a wrap would swing the legs back a frame
 
@@ -649,10 +707,8 @@ func _ride_follow(dt: float, ph: float) -> void:
 	var prev: float = _back if _back < INF else raw
 	_back = lerpf(prev, raw, 1.0 - exp(-dt / (0.004 if raw > prev else 0.012))) if _back < INF else raw
 	var back_v := clampf((_back - prev) / dt, -6.0, 6.0)
-	# the seat rides the whole back (it took 92 % and the horse out-bounced its rider), its quick ripples
-	# (the legs' reach) taken out; the seat reads the back through horse_rig.seat_dy (a stiff spring)
-	# the seat rides the whole back (it took 92 % and the horse out-bounced its rider), its quick ripples
-	# (the legs' reach) taken out, a hand's breadth clear of the floor below so the two never fight
+	# the seat rides the whole back (it took 92 % and the horse out-bounced its rider), its quick ripples (the legs' reach)
+	# taken out, a hand's breadth clear of the floor below so the two never fight (it reads the back through horse_rig.seat_dy)
 	t.x = _back + 0.012 + (t.x - raw * 0.85)
 	for _i in n:
 		_rv += ((t - _rs) * Vector3(450.0, 45.0, 60.0) - _rv * Vector3(38.0, 7.0, 8.0)) * d      # the seat sits the back it is on: stiff (the back is smooth now)
@@ -792,7 +848,7 @@ func _hooves(dt: float) -> void:
 		steps = _rig.footfalls(_phase_prev, _phase, speed)
 	if not steps.is_empty():
 		if _surf_age <= 0.0:
-			_surf_age = 0.25
+			_surf_age = TickPhase.next(_surf_age, 0.25)
 			Phys.at_tick(late.read_surface)           # (its ray on the physics tick; single-threaded, at once)
 	var fwd := -global_basis.z
 	var side := global_basis.x
@@ -870,6 +926,9 @@ func _trample(fwd: Vector3) -> void:
 			var now := Time.get_ticks_msec()
 			if now - int(_trampled.get(id, -9999)) < 1000:
 				continue                                   # once a second per body: bodies fly and live
+			for k: Variant in (_trampled.keys() if _trampled.size() > 16 else []):     # (30 Nov: the table only grew)
+				if now - int(_trampled[k]) >= 1000:
+					_trampled.erase(k)
 			_trampled[id] = now
 			e.take_hit(1.0, rider)
 			e.shove((fwd + d.normalized()).normalized() * 9.0)
@@ -919,66 +978,15 @@ func _stop_call() -> void:
 	_stuck_t = 0.0
 
 
+## The run to a whistle, on the physics tick (horse_call.gd: kept out of this file, which the lint holds under 1000 lines).
 func _physics_process(dt: float) -> void:
-	if _call_who == null:
-		return
-	if rider != null or not is_instance_valid(_call_who):
-		_stop_call()
-		return
-	_space = get_world_3d().direct_space_state
-	_call_t += dt
-	var to := _call_who.global_position - global_position
-	to.y = 0.0
-	var dist := to.length()
-	if dist < CALL_STOP:
-		_stop_call()                       # it slows to a halt on the speed's own decay (the standing branch of _process)
-		return
-	if _call_t > CALL_GIVE_UP or _stuck_t > 1.6:
-		_arrive_beside()
-		return
-	var dir := to / dist
-	var base := global_position + Vector3.UP * 0.9
-	var pick := dir
-	var free := false
-	for turn: float in [0.0, 0.6, -0.6, 1.2, -1.2]:
-		var d := dir.rotated(Vector3.UP, turn)
-		var hit := _space.intersect_ray(PhysicsRayQueryParameters3D.create(base, base + d * 2.4, Layers.WORLD))
-		if hit.is_empty():
-			pick = d
-			free = true
-			break
-	_stuck_t = 0.0 if free else _stuck_t + dt
-	var wading := RealmLand.in_water(global_position.x, global_position.z) and not bool(_d.get("wade", false))
-	var top := float(_d.gallop) * HorseBond.mult(breed)
-	var want := minf(top, float(_d.walk)) if wading else (top if dist > 14.0 else float(_d.trot))
-	if not free:
-		want = 0.0
-	speed = move_toward(speed, want, 7.0 * dt)
-	_yaw = lerp_angle(_yaw, atan2(-pick.x, -pick.z), 1.0 - exp(-7.0 * dt))
-	var fwd := Vector3(-sin(_yaw), 0.0, -cos(_yaw))
-	var np := global_position + fwd * speed * dt
-	var g := _ground(np)
-	if g.y - global_position.y > float(_d.climb) + 0.5:
-		_stuck_t += dt                      # a wall of earth: it does not climb it
-		np = global_position
-	np.y = lerpf(global_position.y, g.y, 1.0 - exp(-14.0 * dt))
-	global_position = np
-	global_basis = Basis(Vector3.UP, _yaw)
-	_phase_prev = _phase
-	_phase += TAU * _rig.freq(speed) * dt
-	_accel = Vector2((speed - _speed_prev) / maxf(dt, 0.001), 0.0)
-	_speed_prev = speed
-	_hooves(dt)
+	Call.run(self, dt)
 
 
-## Gave up on the way: stand beside the wanderer, as the first whistle did.
-func _arrive_beside() -> void:
-	var who := _call_who
-	_stop_call()
-	if who == null:
-		return
-	var back := -who.global_basis.z
-	back.y = 0.0
-	var to := who.global_position - back.normalized() * 3.0
-	global_position = _ground(to)
-	speed = 0.0
+func _arrive_beside() -> void:              # (gave up on the way: horse_call.gd)
+	Call.give_up(self)
+
+
+## Set down beside `who`, facing her, on ground it fits, out of view where it can be (horse_call.gd). False when none will do.
+func land_beside(who: Node3D) -> bool:
+	return Call.land(self, who)

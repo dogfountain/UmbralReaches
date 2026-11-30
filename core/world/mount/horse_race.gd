@@ -12,6 +12,10 @@ extends Node
 ## Cost: nothing at all with no race (processing is off). During a race: the rivals' arithmetic per frame, five short rays each
 ## fifteen times a second, a ten-Hz check of gates, a label four times a second. No lights, no allocation per frame.
 ## A child of the story director.
+## (30 Nov, B1.3) The race is staged, not only narrated: each rival carries a rider (horse_race_field.gd), posed eight times
+## a second while near; the line's place and the finish are shared (`line_at`, `line_yaw`, `cheer_until`) so Hearthward's
+## folk walk out to watch from behind the line and cheer you home (folk_stage.gd), and Fennick comes to the rail with his
+## lantern (village.gd: his "race" routine). The herald's words say only what is there.
 
 const Data := preload("res://core/world/mount/horse_race_data.gd")
 const Field := preload("res://core/world/mount/horse_race_field.gd")
@@ -24,10 +28,12 @@ const Tally := preload("res://core/story/tally.gd")
 const RealmLand := preload("res://core/world/realm/realm_land.gd")
 const UiSound := preload("res://ui/ui_sound.gd")
 const RaceVoice := preload("res://core/audio/race_voice.gd")
-
-signal finished(course: String, place: int, secs: float)
+const TickPhase := preload("res://core/util/tick_phase.gd")
 
 static var _live := false
+static var line_at := Vector3.INF          ## the start line while a race is on (the folk and Fennick come to watch), else INF
+static var line_yaw := 0.0                 ## facing the first gate from the line
+static var cheer_until := 0                ## msec: the watchers cheer until then (the wanderer crossed the line)
 
 var _phase := ""                 ## "" | "line" | "run" | "after"
 var _course := ""
@@ -174,6 +180,7 @@ func begin(id: String) -> String:
 	_phase = "line"
 	_live = true
 	_line_up(p)
+	line_at = _start
 	_marks_update()
 	Events.toast.emit("%s. %s" % [String(Data.COURSES[id].name), String(Data.HERALD[randi() % Data.HERALD.size()])])
 	RaceVoice.begin(self)                                   # the start bell and the green's murmur
@@ -197,8 +204,10 @@ func _ground(at: Vector3) -> Variant:
 	return hit.position if not hit.is_empty() else null
 
 
-## The gates of a course from the line: an ellipse laid on the ground, each point kept on dry, level-enough ground (pulled toward
-## the centre a few times if it is not, dropped if it still is not). The last point is the line itself. Empty when too few remain.
+## The gates of a course from the line: an ellipse laid on the ground, each point kept on dry ground no more than 22 m above or
+## below the line (pulled toward the centre a few times if it is not, dropped if it still is not; the course runs over the
+## country's hills, so "level" is the land's, not a flat track, and nothing tests for a house or a trunk on the gate itself:
+## a gate is a 10 m ring, passed round anything in it). The last point is the line itself. Empty when too few remain.
 func _lay(id: String, s: Vector3) -> Array[Vector3]:
 	var d: Dictionary = Data.COURSES[id]
 	for flip: int in [0, 1]:
@@ -240,10 +249,13 @@ func _line_up(_p: Player) -> void:
 	var to := _pts[0] - _start
 	to.y = 0.0
 	var yaw := atan2(-to.x, -to.z)
+	line_yaw = yaw
 	var side := Vector3(cos(yaw), 0.0, -sin(yaw))
 	var back := Vector3(sin(yaw), 0.0, cos(yaw))
-	var pool_r := range(Data.RIDERS.size())
-	pool_r.shuffle()
+	var pool_m: Array = Data.RIDERS_M.duplicate()
+	pool_m.shuffle()
+	var pool_f: Array = Data.RIDERS_F.duplicate()
+	pool_f.shuffle()
 	var pool_h := range(Data.MOUNTS.size())
 	pool_h.shuffle()
 	var pace := float(Data.COURSES[_course].pace)
@@ -252,7 +264,8 @@ func _line_up(_p: Player) -> void:
 		var g: Variant = _ground(at)
 		Field.wake(_rh[i], g as Vector3 if g != null else at, yaw)
 		_rs.append(Rival.start(_rh[i], pace * float(Data.FIELD[i])))
-		_names.append("%s on %s" % [String(Data.RIDERS[pool_r[i]]), String(Data.MOUNTS[pool_h[i]])])
+		var pool: Array = pool_f if String(_rh[i].get_meta(&"rider_sex", "m")) == "f" else pool_m     # the name fits the rider in the saddle
+		_names.append("%s on %s" % [String(pool.pop_back()), String(Data.MOUNTS[pool_h[i]])])
 	_stop_rivals(true)
 
 
@@ -292,8 +305,15 @@ func _process(delta: float) -> void:
 	if p.process_mode == Node.PROCESS_MODE_DISABLED:
 		_end("The race is called off.")                 # a camp, a scene: the player is not free
 		return
+	_pose_t -= delta
+	var pose_now := _pose_t <= 0.0
+	if pose_now:
+		_pose_t = 0.125
 	for i in _rh.size():
-		Rival.move(_rh[i], _rs[i], delta, _near_h(_rh[i]))
+		var near := _near_h(_rh[i])
+		Rival.move(_rh[i], _rs[i], delta, near)
+		if pose_now and near:
+			Field.pose_rider(_rh[i], clampf(float(_rh[i].get("speed")) / 13.0, 0.0, 1.0), (_rh[i] as Horse).stride_phase())
 	_steer -= delta
 	if _steer <= 0.0:
 		_steer = Rival.STEER_DT
@@ -309,12 +329,15 @@ func _process(delta: float) -> void:
 			_after += delta
 	_check -= delta
 	if _check <= 0.0:
-		_check = 0.1
+		_check = TickPhase.next(_check, 0.1)
 		_check_player(p)
 	_hud -= delta
 	if _hud <= 0.0:
-		_hud = 0.25
+		_hud = TickPhase.next(_hud, 0.25)
 		_show(p)
+
+
+var _pose_t := 0.0             ## the riders are posed eight times a second while near (horse_race_field.gd pose_rider)
 
 
 func _near_h(h: Node3D) -> bool:
@@ -450,7 +473,7 @@ func _finish() -> void:
 	_after = 0.0
 	_clear_marks()
 	_reward(place, secs)
-	finished.emit(_course, place, secs)
+	cheer_until = Time.get_ticks_msec() + (9000 if place == 0 else 5000)      # the watchers at the line cheer you home
 
 
 func _reward(place: int, secs: float) -> void:
@@ -537,6 +560,7 @@ func _clear_marks() -> void:
 func _end(why: String) -> void:
 	_live = false
 	_phase = ""
+	line_at = Vector3.INF
 	set_process(false)
 	_clear_marks()
 	_label.visible = false

@@ -246,7 +246,7 @@ func _spawn_wave() -> void:
 		return
 	wave += 1
 	_wave_t = WAVE_GAP
-	var tier := clampi(Tiers.tier_at(at) + 1, 0, Tiers.TIERS.size() - 1)
+	var tier := clampi(Tiers.tier_at(at) + 1, 0, Tiers.top())          # night one stops at its own top, as the director does (fix_11_systems.md, EN-7)
 	var want := 1 + wave + (1 if tier >= 3 else 0)
 	var enc := get_parent().get_node_or_null("Encounters") if get_parent() else null
 	if enc and enc.has_method("room"):

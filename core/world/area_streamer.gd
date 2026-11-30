@@ -2,12 +2,14 @@ class_name AreaStreamer
 extends Node
 ## Loads areas near the player, frees them far away. An area is a script (an Area subclass)
 ## or a PackedScene path. Hysteresis (load_r < unload_r) stops a player on the boundary from
-## thrashing; `y_max` lets an area under the hub (the Ember Rift) stay out until you descend.
+## thrashing; `y_max` keeps an area out until the player is below that height (no area uses it now: the Ossuary, the one
+## streamed area, moved from under the old rift to the Waiting Field on 14 Nov).
 ## Respawns into a not-yet-loaded area load it synchronously before the body can fall.
 
 const TICK := 0.25
 
-## {id, source: String (res path to .gd or .tscn), anchor: Vector3, load_r, unload_r, y_max}
+## {id, source: String (res path to .gd or .tscn), anchor: Vector3, load_r, unload_r, y_max, keep}
+## keep: once loaded it stays (never unloaded); when every area is kept and loaded the 4 Hz look stops (respawns still sync).
 var table: Array[Dictionary] = []
 var _live: Dictionary = {}       # id -> Area
 var _t := 0.0
@@ -37,6 +39,15 @@ func _process(delta: float) -> void:
 	var p := _player()
 	if p:
 		_sync(p.global_position, false)
+		if _all_kept():
+			set_process(false)                       # every area loaded for good: nothing left to stream at 4 Hz (perf audit PERF-15)
+
+
+func _all_kept() -> bool:
+	for e in table:
+		if not bool(e.get("keep", false)) or live(String(e.id)) == null:
+			return false
+	return true
 
 
 func live(id: String) -> Area:
@@ -53,7 +64,7 @@ func _sync(pos: Vector3, force: bool) -> void:
 		var a := live(id)
 		if a == null and not _failed.has(id) and (want or (force and d < float(e.load_r) * 1.2)):
 			_load(e, force)
-		elif a != null and d > float(e.unload_r):
+		elif a != null and d > float(e.unload_r) and not bool(e.get("keep", false)):
 			_live.erase(id)
 			a.queue_free()
 

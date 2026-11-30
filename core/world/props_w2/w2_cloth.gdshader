@@ -18,6 +18,9 @@ uniform float normal_k : hint_range(0.0, 2.0) = 0.8;
 uniform float sway : hint_range(0.0, 3.0) = 1.0;          // metres of travel at a free corner in a gale
 uniform vec3 sky_fill_col : source_color = vec3(0.3, 0.32, 0.4);
 uniform float sky_fill : hint_range(0.0, 1.0) = 0.08;
+global uniform vec3 moon_dir_w;          // toward the moon (light_director.gd)
+global uniform float sky_moon_glow;      // 1, 0.08 in an eclipse (sky_life.gd)
+global uniform float sky_cloud_cover;    // 0..1 the night's cloud (sky_life.gd)
 
 varying vec3 w_nrm;
 varying vec3 w_pos;
@@ -59,5 +62,10 @@ void fragment() {
 	NORMAL_MAP = texture(normal_tex, UV).rgb;
 	NORMAL_MAP_DEPTH = normal_k;
 	BACKLIGHT = alb * 0.35;
-	EMISSION = emis + alb * sky_fill_col * sky_fill;
+	// the fill as w2_surface's (30 Nov, the visuals audit LL-62): strongest where the moon does not reach (moon_dir_w, which follows
+	// the moon's course), scaled by the sky's light (half in an eclipse or under a black overcast). A two-sided card: its lit side.
+	vec3 fn = w_nrm * (FRONT_FACING ? 1.0 : -1.0);
+	float shade = 1.0 - clamp(dot(fn, normalize(moon_dir_w)), 0.0, 1.0) * 0.5;
+	float sky_k = mix(0.5, 1.0, sky_moon_glow * (1.0 - 0.6 * sky_cloud_cover));
+	EMISSION = emis + alb * sky_fill_col * sky_fill * shade * sky_k;
 }

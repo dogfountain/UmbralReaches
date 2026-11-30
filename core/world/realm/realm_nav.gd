@@ -13,17 +13,19 @@ extends RefCounted
 ##   server refuses to merge the region's edges.
 
 const GenCache := preload("res://core/world/realm/gen_cache.gd")
+const TaskLedger := preload("res://core/util/task_ledger.gd")
 const SELF := "res://core/world/realm/realm_nav.gd"
 const CELL := 0.5
 const CELL_H := 0.125                     ## binary-exact, so MAX_CLIMB is a whole number of these (the bake floors the climb to voxels and warned at 0.65 / 0.2)
 const AGENT_RADIUS := 0.5
-const AGENT_HEIGHT := 1.8
+const AGENT_HEIGHT := 1.875                ## 15 cells of CELL_H: the bake ceils the height to whole cells (1.8 baked as 1.875 and warned once a tile, 30 Nov)
 const MAX_CLIMB := 0.625                  ## with a 0.5 m cell the ledge filter drops ramps steeper than atan(climb / cell): 0.4 lost every 27 degree stair (the fen and Counting stairs)
 const MAX_SLOPE := 40.0
 const WAIT_MS := 20000                    ## the loading screen never waits longer than this (twice the ground, was 12 s)
 const AREA := AABB(Vector3(-567.0, -60.0, -253.5), Vector3(1134.0, 105.0, 846.0))     ## BOUNDS + 12 m (was x -272..272, z -160..252); nothing walks above y 45 (the probe point used to land on a Crowns peak island, which the map took ~27 s to answer for)
 
-## Last build's numbers (read by zz/nav_test).
+## Last build's numbers (read by zz/nav_test). "key" is the cache key (every WORLD collider described), set as soon as it
+## is known, before the bake: LavaWorks keys its bank map on it.
 static var info := {}
 
 
@@ -80,7 +82,7 @@ static func _settings(tile := AABB()) -> NavigationMesh:
 
 static func build(root: Node) -> void:
 	var t0 := Time.get_ticks_msec()
-	info = {"polys": 0, "verts": 0, "ms": 0, "cached": false, "parse_ms": 0, "ready": false}
+	info = {"polys": 0, "verts": 0, "ms": 0, "cached": false, "parse_ms": 0, "ready": false, "root": root.get_instance_id()}
 	var map: RID = root.get_world_3d().navigation_map
 	NavigationServer3D.map_set_cell_size(map, CELL)
 	NavigationServer3D.map_set_cell_height(map, CELL_H)
@@ -121,6 +123,7 @@ static func build(root: Node) -> void:
 		for i in nms.size():
 			all = all and (hit as Array)[i] is Dictionary and _fill(nms[i], (hit as Array)[i] as Dictionary)
 		if all:
+			info.key = key
 			info.cached = true
 			_install(root, nms, t0, key, false)
 			return
@@ -128,21 +131,22 @@ static func build(root: Node) -> void:
 	# mid-bake can wait for them: the engine crashed tearing down under a live bake. The tiles are independent (each
 	# its own NavigationMesh over the one read-only source), so BAKE_WORKERS tasks take every BAKE_WORKERS-th tile
 	# instead of one task baking them in turn (Luke, 25 Nov: the load took too long; five tiles in turn were ~12 s).
+	info.key = key
 	var tile_done: Array = []
 	tile_done.resize(nms.size())
 	tile_done.fill(false)
-	_tasks.clear()
-	var job := func(w: int) -> void:
-		var i := w
-		while i < nms.size():
-			if _stop:
-				return                              # asked to end: after the tile it was on, never marked done
-			NavigationServer3D.bake_from_source_geometry_data(nms[i], source)
-			tile_done[i] = true
-			i += BAKE_WORKERS
-	for w in mini(BAKE_WORKERS, nms.size()):
-		_tasks.append(WorkerThreadPool.add_task(job.bind(w), false, "RealmNav bake %d" % w))
-	root.tree_exiting.connect(_finish_task, CONNECT_ONE_SHOT)
+	_finish_task()                                   # a bake still running from an earlier build ends first (its ids were dropped here)
+	# (30 Nov, perf audit) The drain is connected before the tasks start: signals run in connection order, so it sets the stop
+	# flag before anything else waits for them. High priority (PERF-4): every task was low priority and the pool ran 2 of
+	# them at a time, so the bake queued behind the boot's six audio syntheses and the cover waited its whole WAIT_MS. A
+	# static method, not a lambda (PERF-1): a lambda holds this script in the pool until the task is waited for.
+	if not root.tree_exiting.is_connected(_finish_task):
+		root.tree_exiting.connect(_finish_task, CONNECT_ONE_SHOT)
+	# as many as leave the render and physics servers' threads and one for FrameJobs' per-frame group (a late bake runs
+	# on into play; the pool is the machine's size, project.godot): 3 from 6 cores up, 1 on 4
+	var workers := mini(clampi(OS.get_processor_count() - 3, 1, BAKE_WORKERS), nms.size())
+	for w in workers:
+		_tasks.append(TaskLedger.add(_bake_tiles.bind(w, workers, nms, source, tile_done), "RealmNav bake %d" % w, true))
 	var tree := root.get_tree()
 	while not tile_done.all(func(b: Variant) -> bool: return b) and Time.get_ticks_msec() - t0 < WAIT_MS:
 		await Phys.frame(tree)                       # (the install's stitch rays run in the physics window)
@@ -156,9 +160,20 @@ static func build(root: Node) -> void:
 		_land_late(root, nms, tile_done, t0, key)
 
 
-const BAKE_WORKERS := 3                     ## tiles baked at once (each bake holds a few hundred MB of voxels: not all five together)
+const BAKE_WORKERS := 3                     ## tiles baked at once at most (each bake holds a few hundred MB of voxels: not all five together)
 static var _tasks: Array[int] = []
 static var _stop := false                    ## set by _finish_task before it waits: the bake ends after its current tile
+
+
+## One worker's share of the bake: every `stride`-th tile from `w` (the tiles are independent, the source is read only).
+static func _bake_tiles(w: int, stride: int, nms: Array[NavigationMesh], source: NavigationMeshSourceGeometryData3D, tile_done: Array) -> void:
+	var i := w
+	while i < nms.size():
+		if _stop:
+			return                                  # asked to end: after the tile it was on, never marked done
+		NavigationServer3D.bake_from_source_geometry_data(nms[i], source)
+		tile_done[i] = true
+		i += stride
 
 
 ## Block until a running bake is done (the night is being freed, or the game is quitting).
@@ -166,7 +181,7 @@ static func _finish_task() -> void:
 	if not _tasks.is_empty():
 		_stop = true
 		for t: int in _tasks:
-			WorkerThreadPool.wait_for_task_completion(t)
+			TaskLedger.wait(t)
 		_stop = false
 		_tasks.clear()
 
@@ -178,6 +193,11 @@ static func _land_late(root: Node, nms: Array[NavigationMesh], tile_done: Array,
 		await tree.create_timer(0.5, true, false, true).timeout       # (runs while paused too, so the loop can end)
 		if not is_instance_valid(root) or not root.is_inside_tree():
 			return
+	# the install's seam stitch rays the ground: inside the physics window (an idle timer resumes outside it, where a
+	# threaded physics server refuses the space state and the seams went unlinked: PERF-7, 30 Nov)
+	await Phys.window(tree)
+	if not is_instance_valid(root) or not root.is_inside_tree():
+		return
 	_finish_task()
 	_install(root, nms, t0, key, true)
 

@@ -1,22 +1,21 @@
 extends RefCounted
-## THE HERMIT CACHES (the world pass: reasons to leave the road): sixteen small places, 45-130 m off every way, each marked
-## by a pole 7 m tall with a lit lantern at its head (a warm star over the heath that nobody put on a map) and
-## holding a chest. Three kinds, rotated round the Realm:
+## THE HERMIT CACHES (the world pass: reasons to leave the road): sixteen small places, 12 m or more off every way and 45 m
+## apart, each marked by a pole 7 m tall with a lit lantern at its head (a warm star over the heath that nobody put on a map:
+## its glass and a halo stay lit to the horizon while the place itself fades at 150 m) and holding a chest. Three kinds,
+## rotated round the Realm:
 ##   - the lean-to camp: a plank shelter against a stone, a bedroll, a cold hearth ring with a small fire, a chest
 ##   - the cell: a four-walled stone cell with a door and a slit window lit from within, an altar slab, a chest
 ##   - the stone ring: five menhirs round a fire with a capstone table, a chest under it
 ## Chests are iron tier (they roll gear) and hold ash, iron and now and then a relic fragment: worth the walk.
-## Each place is its own kit (it culls on its own; its meshes fade out at 200 m), reserves its ground and is a
-## discovery (world_poi). Found by sampling open, flat, dry ground that touches no way, town or site (WK.taken).
+## Each place is its own kit (it culls on its own; its meshes fade out at 150 m, its lantern does not), reserves its ground and
+## is a discovery (world_poi). Found by sampling open, flat, dry ground clear of the ways, the towns, the settled regions and
+## every site (_ok).
 
 const WK := preload("res://core/world/realm/wonders/r39/wonder_kit.gd")
 const Dress := preload("res://core/world/realm/wonders/r39/wonder_dress.gd")
 const Plan := preload("res://core/world/realm/wonders/r39/wonder_plan.gd")
 const COUNT := 16
 const SELF := "res://core/world/realm/wonders/r39/hermit_caches.gd"
-
-static var _ids: Array = []
-
 
 static func build(root: Node) -> void:
 	var w := new()
@@ -63,7 +62,8 @@ func _run(root: Node) -> void:
 	Plan.save_plan(pk, SELF, {"spots": picks, "log": line})
 
 
-## Cheap clearance: in the Realm, 40 m or more from the nearest way, 60 m from another cache, clear of every site.
+## Cheap clearance: in the Realm, 12 m or more from the nearest way, 45 m from another cache, out of the towns and the settled
+## regions, clear of every site.
 func _ok(c: Vector2, t: Dictionary) -> bool:
 	if WK.in_town(c, 20.0):
 		return WK.rej(t, "town")
@@ -109,6 +109,7 @@ func _cache(root: Node, i: int, p: Vector2, level: float) -> void:
 		k.kit.visual = true
 		k.kit.lantern(pole + rx * -1.1 + Vector3.UP * 6.35, Vector3(0.36, 0.5, 0.36), b)
 		k.lamp(pole + rx * -1.1 + Vector3.UP * 6.3, Color(1.0, 0.68, 0.38), 1.6, 12.0)
+		k.glow(pole + rx * -1.1 + Vector3.UP * 6.35, 0.9)      # the star seen from the road (a halo, unranged with the glass)
 		var loot := {"grave_ash": 10 + i, "grave_iron": 1 + (i % 2)}
 		if i % 4 == 3:
 			loot["relic_fragment"] = 1
@@ -158,6 +159,6 @@ func _cache(root: Node, i: int, p: Vector2, level: float) -> void:
 		Dress.rope(k, pole + Vector3.UP * 5.0, c + rx * 0.5 + rz * -2.4 + Vector3.UP * 2.2, 0.7, 0.05)
 		Dress.strands(k, pole + Vector3.UP * 6.8, pole + Vector3.UP * 6.8 + rx * -1.1, 3, 1.2)
 		if kind != 0:
-			Dress.camp(k, c + rx * 2.2 + rz * 4.2, yaw, false)
+			Dress.camp(k, c + rx * 2.2 + rz * 4.2, yaw, false, kind == 1)       # (the stone ring has its own hearth: no second ring beside it)
 	k.model(["hermit_leanto.glb", "hermit_cell.glb", "hermit_ring.glb"][kind], Transform3D(b, c))
 	k.commit(150.0)

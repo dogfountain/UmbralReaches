@@ -84,6 +84,10 @@ void fragment() {
 	a *= smoothstep(1.2, 5.0, v_dist);                         // never a wall across the eyes
 	a *= 1.0 - smoothstep(370.0, 430.0, v_dist);
 	a *= 1.0 + 1.4 * v_far;
+	// placed in depth (30 Nov, the visuals audit LL-57: drawn outside the fog, wider and more opaque far off, it never receded): it
+	// keeps half of what the depth fog would take (atmosphere.gd FOG_BEGIN 30, FOG_END 520, FOG_CURVE 0.8), so it stays a beacon
+	// but one at 400 m reads farther than one at 80 m
+	a *= 1.0 - 0.5 * pow(clamp((v_dist - 30.0) / 490.0, 0.0, 1.0), 0.8);
 	ALBEDO = col * (1.0 + 0.25 * v_far);
 	ALPHA = clamp(a * strength, 0.0, 0.92);
 }

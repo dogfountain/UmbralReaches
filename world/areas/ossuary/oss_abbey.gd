@@ -2,7 +2,7 @@ extends RefCounted
 ## THE CHARNEL ABBEY (the redesign, Luke 21 Nov: "the ossuary makes no sense and has no presence"). The Order of the Count's
 ## church stands on the quarry's south bank, behind its lip, and is the Ossuary's skyline: a buttressed north wall of
 ## eight bays with two tiers of lit lancets, a slate roof, a gable end with the great rose and the charnel door, stair
-## turrets, and the bell tower (46 m: belfry, lantern and spire, every pane lit). It reads from the field, the roads and
+## turrets, and the bell tower (48 m, Data.TOWER.top: belfry, lantern and spire, every pane lit). It reads from the field, the roads and
 ## the downs at night as the one great lit building in the south; the tiers (ossuary.gd) hang below it in the pit, and its
 ## buttresses and its tally (over the Counting Door's bay) belong to the same work.
 ##
@@ -187,6 +187,7 @@ static func build(area: Node3D) -> void:
 	shapes.append([Vector3(FRONT_X, last - 2.0, z_end), Vector3(FRONT_X + depth, last + wall_h + 1.0, z_end + T)])
 	var th := depth * 0.5
 	shapes.append([Vector3(FRONT_X + depth * 0.5 - th - 1.3, tower_base - FOUNDATION, TOWER_Z - th - 1.3), Vector3(FRONT_X + depth * 0.5 + th + 1.3, tower_base + 3.2, TOWER_Z + th + 1.3)])
+	# the tower's shaft to 30 m: no walk reaches higher, and the belfry, the lantern and the spire over it lay no collision (30 Nov: as it was; said here)
 	shapes.append([Vector3(FRONT_X + depth * 0.5 - th - 0.4, tower_base, TOWER_Z - th - 0.4), Vector3(FRONT_X + depth * 0.5 + th + 0.4, tower_base + 30.0, TOWER_Z + th + 0.4)])
 	for xf: Transform3D in lists["AbbeyTurret"]:
 		shapes.append([xf.origin + Vector3(-1.9, -1.0, -1.9), xf.origin + Vector3(1.9, 20.0, 1.9)])
@@ -208,6 +209,12 @@ static func build(area: Node3D) -> void:
 	for c in host.get_children():
 		if c is GeometryInstance3D:
 			(c as GeometryInstance3D).add_to_group(Groups.CULL_SKIP)
+	# (30 Nov, the world audit's MAP-8) the charnel door on the gable (Data.GABLE: 2.8 m wide, facing local -z) answers a hand: barred
+	# from within, the vigil's lamps the reason the church is lit (oss_abbey_door.gd). Opening a nave behind it is a design call (Needs).
+	var door: Node3D = load("res://world/areas/ossuary/oss_abbey_door.gd").new()
+	door.name = "CharnelDoor"
+	host.add_child(door)
+	door.position = Vector3(FRONT_X + depth * 0.5, last + 1.2, z_end - 0.9)
 	built = true
 	rects = [footprint()]
 	var wr := OssFrame.wrect(footprint(1.0))

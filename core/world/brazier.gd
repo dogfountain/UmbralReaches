@@ -82,7 +82,7 @@ func _ready() -> void:
 	_crackle.max_distance = 22.0
 	add_child(_crackle)
 	if lit:
-		_crackle.play()
+		_crackle.play(_loop_start())
 
 
 ## Hearthward's fire is the Realm's home: it reads from afar as a warm point (the landmark beacon's glow), like every landmark's.
@@ -99,7 +99,7 @@ func _far_glow() -> void:
 
 
 func can_interact() -> bool:
-	return not lit                         # lit: the fire's FireSpot speaks for it ("Rest · Kindling")
+	return not lit                         # lit: the fire's FireSpot speaks for it ("Claim the fire · Kindling")
 
 
 ## Already the wanderer's checkpoint (FireSpot then offers "Tend the fire", not "Rest").
@@ -133,10 +133,8 @@ func interact(by: Node) -> void:
 	else:
 		push_warning("Brazier %s: kindled by %s, which is not a Player: no checkpoint saved" % [name, by])
 	Events.brazier_kindled.emit(self)
-	# the valley's four have names in the keep's mouth (r30 story); any other is just a brazier
-	var named: String = {"StairFoot": "The meadow fire", "Shrine": "The glade's fire", "Landing": "The Barrow Field fire",
-		"Threshold": "The fen fire"}.get(String(name), "")
-	Events.toast.emit(("%s burns. Stand in it; the dark leaves slowly." % named) if named != "" else "Brazier kindled. Stand in the fire. The dark leaves slowly.")
+	# every fire by its one name (display_name: FIRE_NAMES, else its place's); 30 Nov: a second table named only four
+	Events.toast.emit("%s burns. Stand in it; the dark leaves slowly." % display_name())
 
 
 ## r33: what the Ember Road and the map call this fire.
@@ -152,7 +150,7 @@ func display_name() -> String:
 ## Make this fire the wanderer's respawn (a rest here, r30). The checkpoint used to move only on
 ## the first kindle, so a death went back to the last fire LIT, not the last fire rested at.
 ## Says so once per change; returns true when it moved.
-func remember(by: Node) -> bool:
+func remember(by: Node, quiet := false) -> bool:
 	if not lit or by == null:
 		return false
 	var pl := by as Player
@@ -163,7 +161,8 @@ func remember(by: Node) -> bool:
 	if pl.checkpoint.distance_to(at) < 1.0:
 		return false
 	pl.set_checkpoint(at)
-	Events.toast.emit("The fire will remember you.")
+	if not quiet:                                # (the camp says it in its own line)
+		Events.toast.emit("The fire will remember you.")
 	return true
 
 
@@ -196,13 +195,50 @@ func set_reach(r: float) -> void:
 		LightGrid.register(self, light_radius)
 		var b: Variant = _light.get_meta(&"base", {})
 		if b is Dictionary:
-			(b as Dictionary)["r"] = lit_range
+			(b as Dictionary)["r"] = lit_range * POOL_PAST     # (30 Nov, LL-32: 1.0 here and 1.25 at the kindle: one rule now)
 			_light.set_meta(&"base", b)
 			LightPolicy.apply_fade(_light)
 			LightPolicy.apply_illumination(_light)
 
 
 ## The authored range that, after the beacon class widens it, ends exactly where the sanctuary ends.
+## Where in the crackle's loop a fire starts (WX-11, 30 Nov: every fire started at 0, so fires side by side crackled in step).
+func _loop_start() -> float:
+	var len_s := _crackle.stream.get_length() if _crackle != null and _crackle.stream != null else 0.0
+	return randf() * len_s if len_s > 0.1 else 0.0
+
+
+## The light's range over the pool's (LL-32, verified 30 Nov: the visible light reaches 1.25 x the sanctuary once the beacon
+## policy's x1.4 is divided out, where an omni light's falloff leaves the bright edge at about the sanctuary's own; the audit's
+## 15.4 m against 11 was from before _set_lit used _pool_range, and set_reach dropped the 1.25, now it keeps it).
+const POOL_PAST := 1.25
+## A lit fire in rain hisses (WX-22): the rain bed on the fire, pitched up, as loud as the rain at the camera is heavy.
+const HISS := preload("res://art/audio/weather/rain_water.ogg")
+var _hiss: AudioStreamPlayer3D
+
+
+func _hiss_tick() -> void:
+	var want := 0.0
+	if lit and not _far:
+		want = clampf(maxf(WxState.wet, WxState.front_rain) * (1.0 - WxState.shelter), 0.0, 1.0)
+	if want < 0.05:
+		if _hiss != null and _hiss.playing:
+			_hiss.stop()
+		return
+	if _hiss == null:
+		_hiss = AudioStreamPlayer3D.new()
+		_hiss.name = "RainHiss"
+		_hiss.bus = &"Ambience"
+		_hiss.stream = HISS
+		_hiss.pitch_scale = 1.7
+		_hiss.max_distance = 12.0
+		_hiss.position = Vector3.UP * 0.8
+		add_child(_hiss)
+	_hiss.volume_db = linear_to_db(want) - 10.0
+	if not _hiss.playing:
+		_hiss.play(randf() * HISS.get_length())
+
+
 func _pool_range() -> float:
 	return light_radius / float((LightPolicy.ILLUM[&"beacon"] as Array)[1])
 
@@ -261,7 +297,7 @@ func _set_lit(on: bool, animate: bool) -> void:
 	var target_energy := lit_energy if on else 0.25
 	_light.set_meta(&"base", {
 		"e": target_energy,
-		"r": _pool_range() * 1.25 if on else 2.5,      # the glow reaches a little past the sanctuary's edge
+		"r": _pool_range() * POOL_PAST if on else 2.5,      # the glow reaches a little past the sanctuary's edge
 		"a": 1.0,
 	})
 	LightPolicy.apply_fade(_light)
@@ -282,7 +318,7 @@ func _set_lit(on: bool, animate: bool) -> void:
 	if _crackle:
 		if on:
 			_crackle.volume_db = -30.0 if animate else 0.0
-			_crackle.play()
+			_crackle.play(_loop_start())
 			if animate:
 				# kindled in front of you (not a fire already burning when the night loads): the fire catches with a
 				# whoosh (the staff's fire roar, pitched down, prewarmed) and the crackle swells in over ~0.8 s
@@ -317,10 +353,11 @@ func _process(delta: float) -> void:
 	# a second); the class multiplier is looked up only when the class meta changes
 	_far_t -= delta
 	if _far_t <= 0.0:
-		_far_t = 0.5
+		_far_t = TickPhase.next(_far_t, 0.5)     # (30 Nov: "= 0.5" put every fire back on one phase, umbral-donts)
 		var cam := get_viewport().get_camera_3d()
 		var gone := _light.distance_fade_begin + _light.distance_fade_length + 6.0
 		_far = cam != null and _light.distance_fade_enabled and cam.global_position.distance_squared_to(_light.global_position) > gone * gone
+		_hiss_tick()
 	if _far:
 		_nap(_far_t)
 		return

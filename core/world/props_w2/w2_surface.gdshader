@@ -13,6 +13,9 @@ shader_type spatial;
 render_mode blend_mix, depth_draw_opaque, cull_disabled, diffuse_burley, specular_schlick_ggx;
 
 #include "res://core/weather/surface_cover.gdshaderinc"
+global uniform vec3 moon_dir_w;          // toward the moon (light_director.gd)
+global uniform float sky_moon_glow;      // 1, 0.08 in an eclipse (sky_life.gd)
+global uniform float sky_cloud_cover;    // 0..1 the night's cloud (sky_life.gd)
 
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -64,6 +67,11 @@ void fragment() {
 	AO_LIGHT_AFFECT = 0.4;
 	NORMAL_MAP = texture(normal_tex, UV).rgb;
 	NORMAL_MAP_DEPTH = nm_depth;
-	float shade = 1.0 - clamp(dot(w_nrm, normalize(vec3(0.35, 0.7, -0.4))), 0.0, 1.0) * 0.5;
-	EMISSION = emis + alb * sky_fill_col * sky_fill * shade * orm.r;
+	// the fill is strongest where the moon does not reach. (30 Nov, the visuals audit LL-62: this read a hard-coded moon (0.35, 0.7,
+	// -0.4); the night's moon is toward (0.49, 0.72, +0.49) at bearing 135 deg, so with z flipped the fill landed on the south faces the
+	// moon already lit and was weakest on the north faces in its shade. Now moon_dir_w, which also follows the moon's course.) The
+	// fill is emission, so it is scaled by the sky's light: half in an eclipse or under a black overcast (Pillar 2).
+	float shade = 1.0 - clamp(dot(w_nrm, normalize(moon_dir_w)), 0.0, 1.0) * 0.5;
+	float sky_k = mix(0.5, 1.0, sky_moon_glow * (1.0 - 0.6 * sky_cloud_cover));
+	EMISSION = emis + alb * sky_fill_col * sky_fill * shade * orm.r * sky_k;
 }

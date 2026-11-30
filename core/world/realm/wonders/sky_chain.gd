@@ -22,6 +22,7 @@ const WestKit := preload("res://core/world/realm/west_marches_kit.gd")
 const FAR_SHADER := preload("res://core/world/realm/wonders/sky_chain/far_links.gdshader")
 const CLOTH_SHADER := preload("res://core/world/realm/wonders/sky_chain/cloth.gdshader")
 const RockKit := preload("res://core/world/realm/rock_kit.gd")
+const LM := preload("res://core/world/realm/landmarks/landmark_kit.gd")
 const RealmLand := preload("res://core/world/realm/realm_land.gd")
 const ANCHOR := "wonders/sky_chain_anchor.glb"
 const ROCK_TOP := 38.0                 ## the crown of the crag the bay is cut into (_crag)
@@ -218,7 +219,7 @@ func _model() -> void:
 	var bright := {}
 	for set_name: String in ["ashlar", "stone"]:
 		var m := OssKit.mat("stone").duplicate() as StandardMaterial3D
-		m.albedo_color = Color(1.5, 1.5, 1.55) if set_name == "ashlar" else Color(1.4, 1.34, 1.25)
+		m.albedo_color = Color(LM.EXPOSURE, LM.EXPOSURE, LM.EXPOSURE)      # (the landmarks' one lift, LM.EXPOSURE: it was 1.5 / 1.55 here)
 		m.rim_enabled = false
 		m.emission_enabled = false
 		if set_name == "stone":
@@ -228,14 +229,13 @@ func _model() -> void:
 			m.normal_texture = load("res://art/textures/rockkit_normal.png")
 			m.roughness_texture = load("res://art/textures/rockkit_rough.png")
 			m.uv1_scale = Vector3.ONE * 0.32
-			m.albedo_color = Color(1.55, 1.5, 1.42)
 		# both sides drawn (29 Nov, the invisible-triangle tour: zz/free_shots --backface-audit --landmarks): the bay's cut rock and
 		# the lodge are height-field panels authored to be seen from the deck; from the north and the east their backs were culled
 		# and the capstan showed straight through a wall of stone
 		m.cull_mode = BaseMaterial3D.CULL_DISABLED
 		bright[set_name] = m
 	var im := WestKit.mat("iron").duplicate() as StandardMaterial3D
-	im.albedo_color = Color(1.5, 1.5, 1.55)
+	im.albedo_color = Color(LM.EXPOSURE, LM.EXPOSURE, LM.EXPOSURE)
 	im.metallic = 0.4
 	bright["iron"] = im
 	_bright = bright
@@ -290,13 +290,16 @@ func _crag() -> void:
 	node.name = "Crag"
 	host.add_child(node)
 	var n := 0
+	var mid := Vector3.ZERO
 	for p: Array in _crag_pieces():
 		var mesh := RockKit.cliff(int(p[7]), Vector3(float(p[3]), float(p[4]), float(p[5])), "granite")
 		var at := Vector3(float(p[0]), float(p[1]), float(p[2]))
 		var mi := RockKit.spawn(node, mesh, Transform3D(Basis(Vector3.UP, deg_to_rad(float(p[6]))), at))
-		mi.material_override = _lifted(mesh)
 		mi.add_to_group(Groups.CULL_SKIP)                 # a landmark: drawn as far as the anchor is
+		mid += at + Vector3.UP * float(p[4]) * 0.5
 		n += 1
+	if n > 0:
+		_crag_fill(mid / float(n))
 	# boulders at the foot, where the faces meet the pond
 	var xs: float = geo.xs
 	var x1: float = geo.x1
@@ -309,26 +312,17 @@ func _crag() -> void:
 		var bz := float(b[1])
 		var bxf := Transform3D(Basis(Vector3.UP, float(b[3]) * 1.7), Vector3(bx, RealmLand.height_at(bx, bz) - 0.3, bz))   # (the land: a ray would meet the cliffs)
 		var bi := RockKit.spawn(node, bm, bxf)
-		bi.material_override = _lifted(bm)
 		bi.add_to_group(Groups.CULL_SKIP)
 		n += 1
 	report.append("crag: %d pieces" % n)
 
 
-var _lift := {}
-
-
-## A library rock's own material, lifted to sit with the bastion's stone (drawn 1.4-1.5x its albedo): at the library's
-## gain the crag read black beside the court (stills, 29 Nov).
-func _lifted(mesh: Mesh) -> Material:
-	var m := mesh.surface_get_material(0)
-	if _lift.has(m):
-		return _lift[m]
-	var d := (m as ShaderMaterial).duplicate() as ShaderMaterial
-	var g: Variant = d.get_shader_parameter("albedo_gain")
-	d.set_shader_parameter("albedo_gain", (1.6 if g == null else float(g)) * 1.5)
-	_lift[m] = d
-	return d
+## (30 Nov, the assets audit: the crag's library rock was drawn at 1.5 times the library's gain, 2.4 in all, a stone of its own; it is
+## the library's own now, the stone of every boulder in the Realm, lit by the bay's fill (_crag_fill) and its rim.)
+## The crag's faces lifted by light, not by albedo: one cool, wide, unshadowed fill in front of them (south, over the court), classed
+## hero_fill so LightPolicy fades and dims it with the others.
+func _crag_fill(c: Vector3) -> void:
+	LM.light(host, "CragFill", c + Vector3(0.0, 4.0, 16.0), Color(0.62, 0.68, 0.92), 1.4, 46.0, &"hero_fill", 170.0, 40.0)
 
 
 # --- collision ---------------------------------------------------------------------------------------------------
@@ -460,7 +454,7 @@ func _chain() -> void:
 	# the near links: the house iron (the cages' and lanterns' set) over the rust vertex colours, a little less metal so the night
 	# has something to light, a thin rim; the far ones keep the vortex-lit shader
 	var iron := WestKit.mat("iron").duplicate() as StandardMaterial3D
-	iron.albedo_color = Color(2.3, 2.3, 2.3)
+	iron.albedo_color = Color(LM.EXPOSURE, LM.EXPOSURE, LM.EXPOSURE)       # (the landmarks' one lift: it was 2.3 here)
 	iron.metallic = 0.2
 	iron.roughness = 0.75
 	iron.rim_enabled = true
@@ -493,7 +487,7 @@ func _chain() -> void:
 			_check("link %d" % k, xf.origin - Vector3.ONE * 2.2, xf.origin + Vector3.ONE * 2.2, 0.0)
 	var far := ShaderMaterial.new()
 	far.shader = FAR_SHADER
-	far.set_shader_parameter("rim_gain", 4.0)
+	far.set_shader_parameter("rim_gain", 2.0)                     # (4.0 drew a hard violet halo where the mid links' rust ended)
 	far.set_shader_parameter("iron", Color(0.34, 0.33, 0.37))
 	var counts: Array[String] = []
 	# the first links are merged into one mesh each (a multimesh this small keeps an empty box in the engine and is culled
@@ -512,7 +506,7 @@ func _chain() -> void:
 		var mi := MeshInstance3D.new()
 		mi.name = part[0]
 		mi.mesh = st.commit()
-		mi.material_override = iron
+		mi.material_override = iron if bool(part[2]) else far      # the mid links take the sky's colour by height (far_links.gdshader)
 		if not bool(part[2]):
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mi.add_to_group(Groups.CULL_SKIP)

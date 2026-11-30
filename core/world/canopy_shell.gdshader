@@ -26,7 +26,10 @@ void vertex() {
 
 void fragment() {
 	float a = vn(wpos * vec3(0.55, 0.9, 0.55));
-	float b = vn(wpos * 1.7 + 11.0);
+	// the finer octave (a 0.6 m grain) is under 2-4 pixels from the shell's 150 m onward and sparkled in motion (30 Nov, the visuals
+	// audit LL-31): it fades to its mean with distance, and is not computed past 200 m
+	float fine = 1.0 - smoothstep(110.0, 200.0, length(VERTEX));
+	float b = fine > 0.0 ? mix(0.5, vn(wpos * 1.7 + 11.0), fine) : 0.5;
 	float m = 0.68 + 0.6 * (0.62 * a + 0.38 * b);
 	ALBEDO = COLOR.rgb * m;
 	vec3 tilt = vec3(a - 0.5, 0.0, b - 0.5) * 0.9;

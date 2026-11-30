@@ -22,6 +22,8 @@ const FOOT_REACH := 14.0
 const FOOT_SIZE := {"player": 1.5, "villager": 1.3, "enemy": 2.0}
 
 const RealmLand := preload("res://core/world/realm/realm_land.gd")
+const NodeHooks := preload("res://core/util/node_hooks.gd")
+const TickPhase := preload("res://core/util/tick_phase.gd")
 
 static var _tex: GradientTexture2D
 
@@ -58,7 +60,7 @@ func _ready() -> void:
 	for i in foot_n:
 		_foot.append(_decal())
 		_f_src.append(null)
-	get_tree().node_added.connect(_on_added)
+	NodeHooks.watch(self, &"CollisionShape3D", _on_added)      # one node_added hook for the tree (perf audit PERF-8)
 	for n in get_tree().root.find_children("*", "CollisionShape3D", true, false):
 		_on_added(n)
 
@@ -242,7 +244,7 @@ func _feet(at: Vector3, t: int, dt: float) -> void:
 	var n: int = LightingQuality.CONTACT_CHAR_N[t]
 	_f_t -= dt
 	if _f_t <= 0.0:
-		_f_t = FOOT_REFRESH
+		_f_t = TickPhase.next(_f_t, FOOT_REFRESH)
 		_refresh_feet(at, n)
 	for i in n:
 		var src: Variant = _f_src[i]

@@ -15,7 +15,9 @@ extends Node
 
 const RISE := 0.34                    ## severity per second going up
 const LIFT := 0.2                     ## and going down: the dark leaves slower than it came
-const FOG_END_LOSS := 0.72            ## the share of the depth fog's reach lost at full severity
+const FOG_END_LOSS := 0.62            ## the share of the depth fog's reach lost at full severity (30 Nov: 0.72 -> 0.62 with the night's new
+                                      ## fog ramp, atmosphere.gd: end 1000 -> 520, curve 0.48 -> 0.8. Full Gloom still hazes 100 m to ~0.41,
+                                      ## as it did; 0.72 on the new ramp would have been 0.64 there)
 const FOG_COLD := Color(0.16, 0.2, 0.33)
 const LANTERN_E := 1.15               ## the wanderer's lantern at rest (the rig's own number)
 const LANTERN_R := 4.7
@@ -106,5 +108,7 @@ func _lantern_guttering() -> void:
 	var dip := smoothstep(0.55, 0.95, sin(_t * 3.1) * sin(_t * 1.07 + 0.4) * 0.5 + 0.5)   # now and then it nearly goes
 	var e := LANTERN_E * (1.0 - 0.38 * s) * (1.0 - 0.22 * mid * gutter - 0.5 * hard * dip)
 	e *= 1.0 + 0.05 * sin(_t * 13.0) * (0.3 + s)
-	_lantern.light_energy = maxf(e, 0.12)
+	# (30 Nov, the wanderer fix WAN-15 through the visuals fixer: the gear's brightening of the lantern is a factor the gear code puts
+	# on the light as meta `gear_energy`, multiplied in here, so the guttering and the gear never overwrite each other)
+	_lantern.light_energy = maxf(e, 0.12) * float(_lantern.get_meta(&"gear_energy", 1.0))
 	_lantern.omni_range = LANTERN_R * (1.0 - 0.5 * s) * (1.0 - 0.12 * hard * dip)

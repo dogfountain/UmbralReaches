@@ -45,7 +45,6 @@ const KEEP_FIRE := 12.0
 const KEEP_OUTPOST := 11.0
 const KEEP_SLOT := {"poi": 19.0, "poi_wet": 17.0, "camp": 14.0, "fire": 12.0}
 const KEEP_WALK := 3.5       ## a place keeps this far off a patrol round or a walked path (the tests walk them)
-const WATER := -0.9
 const SAME_NEAR := 110.0     ## the same kind twice inside this reads as copied
 const CELL := 32.0
 
@@ -341,9 +340,10 @@ static func _fits(kind: String, q: Vector2, yaw: float) -> float:
 	var gy := float(c[0])
 	if gy < RealmLayout.LAVA_Y + 6.0:
 		return _no("lava")
+	var wy := Land.water_y_at(q.x, q.y)      # (30 Nov, the tour's probe: the water's own level; on a flat -0.9, 4 Reedmere shore places sat 0.23-0.29 m under its -0.5)
 	if bool(d.get("sunk", false)):
 		# a ruin sunk in a mere: its middle in open water, a wading depth or more
-		return gy if Land.in_water(q.x, q.y) and gy < WATER - 0.4 and gy > WATER - 3.0 else _no("not sunk")
+		return gy if Land.in_water(q.x, q.y) and gy < wy - 0.4 and gy > wy - 3.0 else _no("not sunk")
 	var lo := gy
 	var hi := gy
 	var wet := bool(d.get("wet", false))
@@ -358,15 +358,15 @@ static func _fits(kind: String, q: Vector2, yaw: float) -> float:
 		return _no("uneven")
 	if wet:
 		# a shore: dry under the landward end, open water a few metres out in front (local -z)
-		if gy < WATER + 0.05 or gy > WATER + 0.9:
+		if gy < wy + 0.05 or gy > wy + 0.9:
 			return _no("no shore")
 		var front := Vector2(-sin(yaw), -cos(yaw))
 		for k: float in [4.5, 6.5]:
 			var w := q + front * k
-			if not Land.in_water(w.x, w.y) or float(_ground(w)[0]) > WATER - 0.15:
+			if not Land.in_water(w.x, w.y) or float(_ground(w)[0]) > Land.water_y_at(w.x, w.y) - 0.15:
 				return _no("no water ahead")
 		return gy
-	if (lo < WATER + 0.3 and Tables.wet(q.x, q.y)) or Land.in_water(q.x, q.y):
+	if (lo < wy + 0.3 and Tables.wet(q.x, q.y)) or Land.in_water(q.x, q.y):
 		return _no("water")
 	# nothing standing there already (a rock, a wall, a wonder) above knee height, nor overhead (a gate's vault, an arch)
 	var sq := PhysicsShapeQueryParameters3D.new()

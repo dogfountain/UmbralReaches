@@ -127,9 +127,9 @@ func _run(host: Node3D, camps: Array) -> void:
 	MeshMerge.forget()                            # (the bake's copies of the props' arrays: nothing reads them again)
 	if not is_instance_valid(root):
 		return
-	# each kit's batch was ranged FLAME_END (FadeGuard: x RANGE_K, at most FAR_CAP) with a FLAME_BAND fade from its own box's centre;
+	# each kit's batch was ranged FLAME_END (FadeGuard: x RANGE_K, at most StreamingQuality.far_cap(): Low 340, LL-29) with a FLAME_BAND fade from its own box's centre;
 	# each card keeps exactly that range in its shader
-	_fire_batches = KitBatches.batch_ranged_fires(root, fires, minf(FLAME_END * FadeGuard._range_k(), FadeGuard.FAR_CAP), FLAME_BAND)
+	_fire_batches = KitBatches.batch_ranged_fires(root, fires, minf(FLAME_END * FadeGuard._range_k(), StreamingQuality.far_cap()), FLAME_BAND)
 	last = "%d camps dressed (%d skipped, %d of them with no ground for a fire), %d props (%d dropped for want of ground), %d fires in %d kits, %d prop draws, %d fire batches, %d ms" % [done, _skipped, _bare, _props, _dropped, _fires, _kits.size(), _prop_draws, _fire_batches, Time.get_ticks_msec() - t0]
 	print("CAMP_DRESS ", last)
 

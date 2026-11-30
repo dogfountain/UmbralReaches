@@ -19,6 +19,15 @@ const WestKit := preload("res://core/world/realm/west_marches_kit.gd")
 const MeshMerge := preload("res://core/util/mesh_merge.gd")
 
 const FIRE_COL := Color(1.0, 0.6, 0.28)
+## A kit key whose blocks are drawn in the modelled masonry's own hewn stone (hewn_tri()): kit blocks that stand beside a model (a
+## tower's plinth and outer flight) read as the model's courses, not as the abbey ashlar of the kit's other keys.
+const HEWN := "hewn_big"
+const HEWN_TILE := 1.9                 ## metres a tile of the hewn grain (tools/blender/masonry_lib.py UV_TILE, rift_lib's "hewn")
+const TILE_COLOSSAL := 3.8             ## the colossal tier's tile: twice a house's courses (the Sleeper, a titan's work)
+## The one riser of the kit's VISIBLE stairs (30 Nov, the assets audit: the landmarks' risers ran 0.097-0.40 m, knee height at 0.36
+## on a 1.8 m wanderer; a stair reads as a stair and the camera rides it steady at about 0.22). Collision is a smooth ramp either way,
+## so the flights the models draw (their colliders only, visual off) keep the models' own step counts.
+const RISER := 0.22
 
 var kit := OssKit.new()
 var host: Node3D
@@ -33,6 +42,7 @@ var _lrec: Array = []                   ## recorded lights [pos, colour, energy,
 var _crec: Array = []                   ## recorded chests [id, tier, at, yaw, loot]
 var _wrec: Array = []                   ## recorded water planes [centre, yaw, size, visibility]
 var _prec: Array = []                   ## modelled props [glb file under art/models/props, Transform3D]: one MultiMesh per part at commit
+var _far_parts: Array = []              ## the models' own far silhouettes [Mesh, host-local Transform3D] (model()), for far() / commit()
 static var _prop_box := {}              ## glb file -> its parts' merged AABB
 var _key := ""                          ## the GenCache key of this kit's geometry (cached())
 var _loaded := false
@@ -96,6 +106,23 @@ static func grid(seed_n: int, step: float, margin: float) -> Array[Vector2]:
 	return out
 
 
+## The unit vector from `c` to the nearest point of any way (RealmLayout.PATHS) within `reach` metres, or Vector2.ZERO when none
+## is that near: the side a tower's door or stair turns to.
+static func way_dir(c: Vector2, reach := 160.0) -> Vector2:
+	var best := Vector2.ZERO
+	var best_d := INF
+	for sg: Array in RealmLayout.path_segs_near(Rect2(c - Vector2(reach, reach), Vector2(reach, reach) * 2.0), 0.0):
+		var a: Vector2 = sg[0]
+		var ab: Vector2 = (sg[1] as Vector2) - a
+		var t := clampf((c - a).dot(ab) / maxf(ab.length_squared(), 0.0001), 0.0, 1.0)
+		var q := a + ab * t
+		var d := q.distance_squared_to(c)
+		if d < best_d and d > 0.0001:
+			best_d = d
+			best = (q - c).normalized()
+	return best
+
+
 ## Count one rejection reason in `t`; `rejected` turns the tally into the summary every family prints ("site 12, slope 4, ...").
 static func rej(t: Dictionary, why: String) -> bool:
 	t[why] = int(t.get(why, 0)) + 1
@@ -137,37 +164,19 @@ static func span(c: Vector2, half: Vector2, yaw: float) -> Vector2:
 	return Vector2(lo, hi)
 
 
-## True when a yawed rectangle touches something that is already there: a town, another region's ground (not the
-## regions in `allow`), a registered site, a way. The big places keep to open country between things.
-static func taken(c: Vector2, half: Vector2, yaw: float, allow: Array, margin: float) -> bool:
-	var r := maxf(half.x, half.y) + margin
-	var box := Rect2(c - Vector2(r, r), Vector2(r, r) * 2.0)
-	for t: Vector3 in [Vector3(-469.0, 415.5, 42.0), Vector3(-233.0, 429.5, 46.0), Vector3(483.75, 64.75, 54.0), Vector3(6.0, 38.0, 50.0)]:
-		if Vector2(t.x, t.y).distance_to(c) < t.z + r:
-			return true
-	for reg: Dictionary in RealmLayout.REGIONS:
-		if String(reg.id) in allow:
-			continue
-		if reg.has("c"):
-			if (reg.c as Vector2).distance_to(c) < float(reg.r) + r:
-				return true
-		elif reg.has("rect") and (reg.rect as Rect2).grow(-4.0).intersects(box):
-			return true
-	if site_hit(box, margin):
-		return true
-	var ex := Vector2(cos(yaw), sin(yaw))
-	var ez := Vector2(-sin(yaw), cos(yaw))
-	for i in range(-2, 3):
-		for j in range(-2, 3):
-			var p := c + ex * (half.x * float(i) / 2.0) + ez * (half.y * float(j) / 2.0)
-			if RealmLayout.path_dist(p) < margin * 0.5 + 3.0:
-				return true
-	return false
+## The four towns' keep-outs as (x, z, radius): Reedholm, Fallowmere and Lastlight (ReachTownsPlan.TOWNS' middles, their ground's
+## reach plus 12-14 m of yards and approaches) and Hearthward. One table (30 Nov, the assets audit: the same four circles were typed
+## out three times in this file); ground_marks.gd keeps tighter circles of its own on purpose (its ruts run up to the gates).
+const TOWNS := [Vector3(-469.0, 415.5, 42.0), Vector3(-233.0, 429.5, 46.0), Vector3(483.75, 64.75, 54.0), Vector3(6.0, 38.0, 50.0)]
+## Saltmarket's and Weirford's yards with their walk lanes (x, z, radius): wider than the regions' own discs (RealmLayout.REGIONS:
+## Saltmarket (321, 124.5) r 27, Weirford (-303, 86.5) r 39), centred on the yards. Read by wardens_line.gd too.
+const SALTMARKET_YARD := Vector3(324.0, 129.5, 55.0)
+const WEIRFORD_YARD := Vector3(-294.0, 90.5, 45.0)
 
 
 ## Inside (or within `pad` of) one of the four towns' circles (Reedholm, Fallowmere, Lastlight, Hearthward)?
 static func in_town(c: Vector2, pad := 6.0) -> bool:
-	for t: Vector3 in [Vector3(-469.0, 415.5, 42.0), Vector3(-233.0, 429.5, 46.0), Vector3(483.75, 64.75, 54.0), Vector3(6.0, 38.0, 50.0)]:
+	for t: Vector3 in TOWNS:
 		if Vector2(t.x, t.y).distance_to(c) < t.z + pad:
 			return true
 	return false
@@ -207,6 +216,10 @@ static func near_walk(p: Vector2, r: float) -> bool:
 
 
 static var _prot_fp := ""
+## The camps' tables, listed (30 Nov, the assets audit: they were found with DirAccess.get_files_at("res://core/enemy") and a ".gd"
+## test, but a packed build (script_export_mode 2) lists its scripts as .gdc / .gd.remap, so in the game Luke plays no camp was
+## protected and the shipped placement digest never matched the tested one). zz/camp_tables_test checks the list is whole.
+const CAMP_TABLES := ["res://core/enemy/realm_camps_explore.gd", "res://core/enemy/realm_camps_reaches.gd"]
 
 
 ## The reserved places as one digest, for the placement caches (wonder_plan.gd): the keep-outs and the villagers' ways decide where a family may stand.
@@ -235,20 +248,19 @@ static func protect() -> void:
 		if String(reg.id) in ["orchard", "necropolis", "ossuary", "bellfall"] and reg.has("rect"):
 			var rr: Rect2 = reg.rect
 			_prot(rr.get_center(), rr.size.length() * 0.5)
-	for tw: Vector3 in [Vector3(-469.0, 415.5, 42.0), Vector3(-233.0, 429.5, 46.0), Vector3(483.75, 64.75, 54.0), Vector3(6.0, 38.0, 50.0)]:
+	for tw: Vector3 in TOWNS:
 		_prot(Vector2(tw.x, tw.y), tw.z)          # the four towns whole (their walk graphs, graves and yards are not all in the site list)
-	for fn: String in DirAccess.get_files_at("res://core/enemy"):             # the camps' tables
-		if fn.begins_with("realm_camps") and fn.ends_with(".gd"):
-			var cm: Dictionary = (load("res://core/enemy/" + fn) as GDScript).get_script_constant_map()
-			for ck: String in cm:
-				if cm[ck] is Array:
-					for ce: Variant in (cm[ck] as Array):
-						if ce is Dictionary and (ce as Dictionary).has("at"):
-							var cat: Variant = (ce as Dictionary).get("at")
-							if cat is Vector3:
-								_prot(Vector2((cat as Vector3).x, (cat as Vector3).z), 24.0)
-							elif cat is Vector2:
-								_prot(cat as Vector2, 24.0)
+	for path: String in CAMP_TABLES:             # the camps' tables
+		var cm: Dictionary = (load(path) as GDScript).get_script_constant_map()
+		for ck: String in cm:
+			if cm[ck] is Array:
+				for ce: Variant in (cm[ck] as Array):
+					if ce is Dictionary and (ce as Dictionary).has("at"):
+						var cat: Variant = (ce as Dictionary).get("at")
+						if cat is Vector3:
+							_prot(Vector2((cat as Vector3).x, (cat as Vector3).z), 24.0)
+						elif cat is Vector2:
+							_prot(cat as Vector2, 24.0)
 	var vt: Dictionary = (load("res://core/life/village/village_reach_towns.gd") as GDScript).get_script_constant_map()
 	if vt.get("NODES") is Dictionary and vt.get("EDGES") is Array:               # the villagers' stops and the ways between them
 		var nodes: Dictionary = vt.get("NODES")
@@ -263,8 +275,8 @@ static func protect() -> void:
 				for st in range(1, 6):
 					_prot((ea as Vector2).lerp(eb as Vector2, float(st) / 6.0), 5.0)
 					_walk.append((ea as Vector2).lerp(eb as Vector2, float(st) / 6.0))
-	_prot(Vector2(324.0, 129.5), 55.0)         # Saltmarket's yard and its walk lanes
-	_prot(Vector2(-294.0, 90.5), 45.0)        # Weirford
+	_prot(Vector2(SALTMARKET_YARD.x, SALTMARKET_YARD.y), SALTMARKET_YARD.z)         # Saltmarket's yard and its walk lanes
+	_prot(Vector2(WEIRFORD_YARD.x, WEIRFORD_YARD.y), WEIRFORD_YARD.z)              # Weirford
 	for xs: Vector2 in [Vector2(108.0, 289.5), Vector2(-108.0, 61.5), Vector2(117.0, -79.5)]:     # world-event grounds (a surge needs open ground round them)
 		_prot(xs, 20.0)
 	var evx: Variant = (load("res://core/world/realm/realm_pois_doubled_realm.gd") as GDScript).get_script_constant_map().get("EXTRA", {})
@@ -320,6 +332,8 @@ static func site_hit(box: Rect2, margin: float, prot := true) -> bool:
 ## The hero landmarks' placement (the first-merge behaviour): the first of the candidates (and yaws) that is dry, flat enough and off the ways and
 ## the registered sites, else the least bad; `ignore_sites` evaluates a fixed spot's yaws on relief, water and ways alone. Never searches; the reserved
 ## places of `protect()` do not count (the small things move for the heroes, not the other way round).
+## Returns {pos, yaw, lo, hi, bad, site}: a site hit is scored in `bad`; `site` stays false for the callers that still read it
+## (caves.gd rejects on it, and turning it true would move every cave already placed; the search returned it false since the merge).
 static func place_first(cands: Array, half: Vector2, yaws: Array, rel := 6.0, ignore_sites := false) -> Dictionary:
 	var best := {}
 	var best_s := INF
@@ -353,106 +367,6 @@ static func place_first(cands: Array, half: Vector2, yaws: Array, rel := 6.0, ig
 			if bad == 0 and not ignore_sites:
 				return best
 	return best
-
-
-## BOUNDED placement: the first of at most `cands.size() x yaws.size()` spots (25 height samples each) that is dry, within
-## `rel` metres of relief, off the ways and clear of every registered site; else the least bad of them. Never searches, never
-## returns empty: {pos: Vector2, yaw: float, lo: float, hi: float, bad: int} (bad = 0 for a clean spot).
-static func place(cands: Array, half: Vector2, yaws: Array, rel := 6.0, path_m := 4.0) -> Dictionary:
-	var best := {}
-	var best_s := INF
-	var all: Array = cands.duplicate()
-	var widened := false
-	var i := 0
-	while i < all.size():
-		var c: Vector2 = all[i]
-		i += 1
-		for yv: Variant in yaws:
-			var yaw := float(yv)
-			var ex := Vector2(cos(yaw), sin(yaw))
-			var ez := Vector2(-sin(yaw), cos(yaw))
-			var lo := INF
-			var hi := -INF
-			var wetn := 0
-			var pathn := 0
-			for ii in range(-2, 3):
-				for j in range(-2, 3):
-					var p := c + ex * (half.x * float(ii) / 2.0) + ez * (half.y * float(j) / 2.0)
-					var y := h(p.x, p.y)
-					lo = minf(lo, y)
-					hi = maxf(hi, y)
-					if wet(p.x, p.y) or not RealmLayout.BOUNDS.grow(-8.0).has_point(p):
-						wetn += 1
-					if RealmLayout.path_dist(p) < path_m:
-						pathn += 1
-			# sites and reserved places are tested under the footprint's own 25 samples (a box round its longest half-extent
-			# called the whole south "taken" for a footprint like the Sleeper's)
-			var sitebad := 0
-			var sb := half * 0.3
-			for ii in range(-2, 3):
-				if sitebad > 0:
-					break
-				for j in range(-2, 3):
-					var sp := c + ex * (half.x * float(ii) / 2.0) + ez * (half.y * float(j) / 2.0)
-					if site_hit(Rect2(sp - sb, sb * 2.0), 6.0):
-						sitebad = 1
-						break
-			var bad := wetn * 4 + pathn * 3 + sitebad * 6 + (1 if hi - lo > rel else 0)
-			var sc := float(bad) * 100.0 + (hi - lo)
-			if sc < best_s:
-				best_s = sc
-				best = {"pos": c, "yaw": yaw, "lo": lo, "hi": hi, "bad": bad, "site": sitebad == 1}
-			if bad == 0:
-				return best
-		if i >= all.size() and not widened:
-			# every listed spot is taken: widen, in rings round the first two (at most 2 x 5 x 12 = 120 more spots), never an open search
-			widened = true
-			for k in mini(2, cands.size()):
-				var c0: Vector2 = cands[k]
-				for rad: float in [24.0, 48.0, 72.0, 100.0, 130.0]:
-					for q in 12:
-						var a := TAU * float(q) / 12.0 + rad * 0.1
-						all.append(c0 + Vector2(cos(a), sin(a)) * rad)
-	return best
-
-
-## The best open spot for a yawed rectangle near one of `cands`: searched in rings round each, the flattest wins
-## (relief within `max_rel` metres). Returns {pos: Vector2, yaw: float, lo: float, hi: float} or {}.
-static func find(cands: Array, half: Vector2, yaws: Array, allow: Array, margin := 8.0, max_rel := 4.0, reach := 70.0) -> Dictionary:
-	var best := {}
-	var best_s := INF
-	for cv: Variant in cands:
-		var c0: Vector2 = cv
-		var rad := 0.0
-		while rad <= reach:
-			var n := 1 if rad == 0.0 else 8
-			for k in n:
-				var a := TAU * float(k) / float(n) + rad * 0.13
-				var c := c0 + Vector2(cos(a), sin(a)) * rad
-				for yv: Variant in yaws:
-					var yaw := float(yv)
-					var sp := span(c, half, yaw)
-					if sp.x == INF or sp.y - sp.x > max_rel:
-						continue
-					var s := (sp.y - sp.x) + rad * 0.04
-					if s >= best_s or taken(c, half, yaw, allow, margin):
-						continue
-					best_s = s
-					best = {"pos": c, "yaw": yaw, "lo": sp.x, "hi": sp.y}
-			rad += 10.0
-		if not best.is_empty() and best_s < max_rel * 0.6:
-			break
-	return best
-
-
-## find() again with the constraints eased pass by pass (a landmark must stand somewhere): {} only if the whole Far Reaches
-## has no room for it.
-static func find_any(cands: Array, half: Vector2, yaws: Array, allow: Array, rel := 4.0) -> Dictionary:
-	for pass_i in 4:
-		var f := find(cands, half, yaws, allow, [8.0, 6.0, 4.0, 2.0][pass_i], rel * [1.0, 1.6, 2.4, 3.4][pass_i], [70.0, 110.0, 150.0, 220.0][pass_i])
-		if not f.is_empty():
-			return f
-	return {}
 
 
 ## Reserve a yawed rectangle: the flora, the wayside and everything planned later keep off it; the ground is not cut.
@@ -607,6 +521,14 @@ func fire(at: Vector3, s := 1.0, energy := 2.2, light := true, own := false) -> 
 	return made
 
 
+## A soft warm halo with no flame (a lantern's glow seen from afar): one more instance of the kit's halo batch, unranged like a fire's.
+func glow(at: Vector3, s := 1.0) -> void:
+	var key := roundi(s * 10.0)
+	if not _hl.has(key):
+		_hl[key] = []
+	(_hl[key] as Array).append(Transform3D(Basis.IDENTITY, at))
+
+
 ## One unshadowed light under the host, within the wonders' light cap (null past it). Tagged for the light policy.
 func _light(pos: Vector3, col: Color, energy: float, rng_m: float, att: float, fade_b: float, fade_l: float) -> OmniLight3D:
 	var wp := host.global_transform * pos if host.is_inside_tree() else pos
@@ -639,7 +561,7 @@ func _light(pos: Vector3, col: Color, energy: float, rng_m: float, att: float, f
 	return l
 
 
-## A small lantern light with no flame card (a lit window's spill, a hung lamp). Fades out past 45 m.
+## A small lantern light with no flame card (a lit window's spill, a hung lamp). Fades from 38 m over 14 m: gone at 52 m.
 func lamp(at: Vector3, col := Color(1.0, 0.7, 0.4), energy := 1.0, rng_m := 6.0, own := false) -> OmniLight3D:
 	if own:
 		return _light(at, col, energy, rng_m, 1.4, 38.0, 14.0)
@@ -662,17 +584,13 @@ func beacon(at: Vector3, col: Color, radius := 1.0, ceiling := 9.0, reach := 0.0
 	return Wayfinding.beacon(host, at, "", col, 0.0, radius, ceiling, true, reach)
 
 
-## Commit the kit's meshes under the host. `range_end` > 0 gives every mesh of the host (and its flame cards) a dither-faded
-## visibility range of that many metres: the small places (caches, towers) vanish like the wayside's props do; the
-## colossal landmarks pass 0 and are never culled by range.
-## Beyond `near_end` metres the kit's meshes stop and a ~12-triangle hull of their bounds (FarDetail.hull, tapered towards the
-## top by `taper`) carries the silhouette to the horizon: a landmark's whole mass costs a hull's few triangles far away, so
-## the near detail (relief, ornament) is free at distance. The flame cards, halos and lit glass stay (a fire is still a fire
-## from afar); the lights and beacons are separate nodes. Call after commit().
 ## The structure's look as a modelled glb (art/models/<file>, Blender: Luke's asset bar, 18 Nov), standing at `xf` (world)
 ## under the kit's host, its sets dressed as the West Marches' models are (their tiling PBR sets). The kit's own boxes for it are
-## laid with `kit.visual` off, so the collision, stair ramps and solids are the kit's as before. With `far_end` > 0 the
-## model (and the kit's own meshes) hand over to a matte hull of the model's box from that distance.
+## laid with `kit.visual` off, so the collision, stair ramps and solids are the kit's as before.
+## The file's own far silhouette (its `<part>__far` nodes, authored with the model: tools/blender/wonder_towers.py) is kept, not
+## drawn here: far() and commit(range_end) hand the near model over to it (30 Nov, the assets audit: it was deleted at load and a
+## 10-triangle box hull stood for it, so the Wardens' towers drew as navy cubes on the horizon and the climb towers had nothing).
+## With `far_end` > 0 the hand-over is made at that distance here (the file's far mesh, else a matte hull of the model's box).
 func model(file: String, xf: Transform3D, far_end := 0.0, taper := 0.0, col := Color(0.2, 0.2, 0.22), pick := "") -> Node3D:
 	var root := WestKit.place(host, file, xf, {"pick": pick} if pick != "" else {})
 	if root == null:
@@ -680,37 +598,73 @@ func model(file: String, xf: Transform3D, far_end := 0.0, taper := 0.0, col := C
 	root.name = "Model_" + file.get_file().get_basename()
 	var box := AABB()
 	var first := true
+	var own_far: Array = []
 	for n in root.find_children("*", "MeshInstance3D", true, false):
 		var mi := n as MeshInstance3D
 		if String(mi.name).ends_with("__far") or String(mi.name).contains("__far."):
-			mi.get_parent().remove_child(mi)            # the file's own silhouette: the kit's hull stands for it
+			if mi.mesh != null:
+				own_far.append([mi.mesh, host.global_transform.affine_inverse() * mi.global_transform])
+			mi.get_parent().remove_child(mi)
 			mi.free()
 			continue
 		var b := (host.global_transform.affine_inverse() * mi.global_transform) * mi.get_aabb()
 		box = b if first else box.merge(b)
 		first = false
-	if far_end > 0.0 and not first:
+	if far_end > 0.0 and not own_far.is_empty():
+		_register_far(own_far, far_end)
+	elif far_end > 0.0 and not first:
 		FarDetail.register(host, FarDetail.hull(box, taper, col), Transform3D.IDENTITY, far_end)
+	else:
+		_far_parts.append_array(own_far)
 	return root
 
 
+## The models' own far silhouettes under the host, drawn from `near_end` out (the first fades the host's near meshes there; the far
+## material is the near model's hewn set, so the hand-over keeps the stone's colour and grain instead of a flat slate box).
+func _register_far(parts: Array, near_end: float) -> void:
+	for i in parts.size():
+		var fm := FarDetail.register(host, parts[i][0] as Mesh, parts[i][1] as Transform3D, near_end, WestKit.mat("hewn"), i == 0)
+		fm.name = "FarModel"
+
+
+## Beyond `near_end` metres the kit's meshes stop and a far silhouette carries the landmark to the horizon: the models' own far
+## meshes when they have them (model()), else a ~12-triangle hull of the kit's bounds (FarDetail.hull, tapered towards the top by
+## `taper`): a landmark's whole mass costs a few triangles far away, so the near detail (relief, ornament) is free at distance.
+## The flame cards, halos and lit glass stay (a fire is still a fire from afar); the lights and beacons are separate nodes.
+## Call after commit().
 func far(near_end := 150.0, taper := 0.0, col := Color(0.16, 0.17, 0.2)) -> void:
-	var box := AABB()
-	var first := true
+	if not _far_parts.is_empty():
+		_register_far(_far_parts, near_end)
+		_far_parts.clear()
+	else:
+		var box := AABB()
+		var first := true
+		for ch in host.get_children():
+			var mi := ch as MeshInstance3D
+			if mi != null and (String(mi.name).begins_with("Mesh_") or mi.has_meta(&"model_part")) and String(mi.name) != "Mesh_glow":
+				var a := mi.transform * mi.get_aabb()
+				box = a if first else box.merge(a)
+				first = false
+		if first:
+			return
+		FarDetail.register(host, FarDetail.hull(box, taper, col), Transform3D.IDENTITY, near_end)
+	_fires_unranged()
+
+
+## A fire is a fire from afar: the flame cards, the halos, the lit glass and the lights keep no range of their own (the camera's
+## far plane ends them), whatever the walls do.
+func _fires_unranged() -> void:
 	for ch in host.get_children():
-		var mi := ch as MeshInstance3D
-		if mi != null and (String(mi.name).begins_with("Mesh_") or mi.has_meta(&"model_part")) and String(mi.name) != "Mesh_glow":
-			var a := mi.transform * mi.get_aabb()
-			box = a if first else box.merge(a)
-			first = false
-	if first:
-		return
-	FarDetail.register(host, FarDetail.hull(box, taper, col), Transform3D.IDENTITY, near_end)
-	for ch in host.get_children():
-		if String(ch.name).begins_with("Flames") or String(ch.name).begins_with("FireHalos") or String(ch.name) == "Mesh_glow" or ch is OmniLight3D:
+		if _is_fire(ch):
 			var gi := ch as GeometryInstance3D
 			if gi != null:
 				gi.visibility_range_end = 0.0
+				gi.visibility_range_end_margin = 0.0
+
+
+static func _is_fire(ch: Node) -> bool:
+	var nm := String(ch.name)
+	return nm.begins_with("Flames") or nm.begins_with("FireHalos") or nm == "Mesh_glow" or ch is OmniLight3D
 
 
 ## The modelled glbs under the host (model()) become plain meshes of the host, merged by material (MeshMerge: one draw a
@@ -738,6 +692,11 @@ func _merge_models() -> void:
 			ch.set_meta(&"model_part", true)            # (the merged ones carry no meta of their pieces)
 
 
+## Commit the kit's meshes under the host. `range_end` > 0 gives every mesh of the host a dither-faded visibility range of that
+## many metres: the small places (caches, towers) fade like the wayside's props do, and where a model brought its own far
+## silhouette (model()) that carries on from there to the horizon. The fires, halos and lit glass keep no range (a fire is still a
+## fire from afar: the climb towers' and the caches' fires went out at 150 m with their walls). The colossal landmarks pass 0 and
+## are never culled by range.
 func commit(range_end := 0.0) -> int:
 	if not is_instance_valid(host):
 		return 0                                # its night was freed before this kit's frame came (camp dress spreads its kits)
@@ -745,6 +704,9 @@ func commit(range_end := 0.0) -> int:
 		_save()
 	_merge_models()
 	var n := kit.commit(host, host.name + "Body")
+	for ch in host.get_children():
+		if String(ch.name).begins_with("Mesh_" + HEWN):
+			(ch as MeshInstance3D).material_override = hewn_tri()
 	n += _commit_props()
 	# flames and halos: one MultiMesh each (per halo size) for the whole kit
 	if not _fl.is_empty():
@@ -752,6 +714,7 @@ func commit(range_end := 0.0) -> int:
 			_fire_mesh = QuadMesh.new()
 			_fire_mesh.size = Vector2(0.075, 0.17)
 		var fm := OssKit.multimesh(_fire_mesh, _fl, OssKit.mat("flame"), false)
+		fm.multimesh.set_meta("cpu_buffer", xf_buffer(_fl))
 		fm.name = "Flames"
 		host.add_child(fm)
 		n += 1
@@ -759,6 +722,7 @@ func commit(range_end := 0.0) -> int:
 		var hq := QuadMesh.new()
 		hq.size = Vector2(5.0, 5.0) * (float(key) / 10.0)
 		var hm := OssKit.multimesh(hq, _hl[key], OssKit.mat("halo"), false)
+		hm.multimesh.set_meta("cpu_buffer", xf_buffer(_hl[key] as Array))
 		hm.name = "FireHalos"
 		host.add_child(hm)
 		n += 1
@@ -799,20 +763,27 @@ func commit(range_end := 0.0) -> int:
 			host.set_meta("radius", clampf(bb.size.length() * 0.35, 8.0, 40.0))
 	if range_end > 0.0:
 		for ch in host.get_children():
-			if not (ch is MeshInstance3D or ch is MultiMeshInstance3D):
+			if not (ch is MeshInstance3D or ch is MultiMeshInstance3D) or ch.has_meta(&"far_detail") or _is_fire(ch):
 				continue
 			var gi := ch as GeometryInstance3D
 			gi.visibility_range_end = range_end
 			gi.visibility_range_end_margin = range_end * 0.1
 			gi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+		if not _far_parts.is_empty():
+			for i in _far_parts.size():
+				var fm := FarDetail.register(host, _far_parts[i][0] as Mesh, _far_parts[i][1] as Transform3D, range_end, WestKit.mat("hewn"), false)
+				fm.name = "FarModel"
+				fm.visibility_range_begin_margin = range_end * 0.1          # (the near walls' own fade: the two cross over one band)
+			_far_parts.clear()
 	WorldLanes.own(host)                  # every batch of a wonder (its flames, halos, candles, props) is placed on purpose: the scatter cull inside its site must leave them
 	return n
 
 
 ## A modelled prop (art/models/props/<file>.glb, the yards' and squares' own crates and barrels) standing at `at`, turned
 ## `yaw`, scaled so its width (or its height, `by_height`) is `size`. Drawn with the kit's other props of that file as
-## one MultiMesh per part; no collider (as the box crates had none).
-func prop(file: String, at: Vector3, yaw: float, size: float, by_height := false) -> void:
+## one MultiMesh per part; no collider (as the box crates had none). Returns the seated transform (a fire set in a cresset's bowl
+## follows it), or an identity transform when the file has no parts.
+func prop(file: String, at: Vector3, yaw: float, size: float, by_height := false) -> Transform3D:
 	if not _prop_box.has(file):
 		var box := AABB()
 		var ps: Array = Props.parts(file)
@@ -823,17 +794,20 @@ func prop(file: String, at: Vector3, yaw: float, size: float, by_height := false
 	var bx: AABB = _prop_box[file]
 	var ext := bx.size.y if by_height else maxf(bx.size.x, bx.size.z)
 	if ext <= 0.001:
-		return
+		return Transform3D.IDENTITY
 	var sc := size / ext
 	var foot := Vector3(bx.get_center().x, bx.position.y, bx.get_center().z)
 	var pxf := Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3(sc, sc, sc)), at) * Transform3D(Basis.IDENTITY, -foot)
-	_prec.append([file, _seat(file, pxf)])      # the footing on the ground, not one sample of it
+	var seated := _seat(file, pxf)
+	_prec.append([file, seated])      # the footing on the ground, not one sample of it
+	return seated
 
 
 ## A modelled prop (art/models/props/<file>.glb) at `xf` as it was authored (no fit to a size): the regions' signature props,
-## modelled to the kit's own measures (tools/blender/signature_props.py), so they stand where the kit's colliders do.
-func prop_xf(file: String, xf: Transform3D) -> void:
-	_prec.append([file, _seat(file, xf)])
+## modelled to the kit's own measures (tools/blender/signature_props.py), so they stand where the kit's colliders do. `seat` false
+## leaves it exactly at `xf` (a boat afloat: seated, it would sink to the bed).
+func prop_xf(file: String, xf: Transform3D, seat := true) -> void:
+	_prec.append([file, _seat(file, xf) if seat else xf])
 
 
 ## A modelled prop's transform with its footing on the ground (grounding): never lowered more than a slope's worth.
@@ -858,8 +832,9 @@ func _commit_props() -> int:
 			mm.transform_format = MultiMesh.TRANSFORM_3D
 			mm.mesh = pd.mesh
 			mm.instance_count = xfs.size()
-			for i in xfs.size():
-				mm.set_instance_transform(i, xfs[i] as Transform3D)
+			var buf := xf_buffer(xfs)
+			mm.buffer = buf
+			mm.set_meta("cpu_buffer", buf)     # (kit_batches and the cull passes read this, not the renderer: ARCHITECTURE.md's rule)
 			var mmi := MultiMeshInstance3D.new()
 			mmi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF   # static: interpolating a MultiMesh makes its add wait on the GPU (zz/stream_probe.gd)
 			mmi.name = "Prop_" + file
@@ -871,6 +846,52 @@ func _commit_props() -> int:
 			host.add_child(mmi)
 			n += 1
 	return n
+
+
+## A MultiMesh's TRANSFORM_3D buffer for `xfs` (12 floats an instance, rows of the 3x4 matrix), built on the CPU: the builder keeps
+## it as meta `cpu_buffer`, so nothing reads the transforms back from the renderer later (30 Nov, the assets audit: kit_batches.gd
+## read `mm.buffer` for every seated prop batch, a render-thread sync each).
+static func xf_buffer(xfs: Array) -> PackedFloat32Array:
+	var buf := PackedFloat32Array()
+	buf.resize(xfs.size() * 12)
+	for i in xfs.size():
+		var t: Transform3D = xfs[i]
+		var o := i * 12
+		buf[o] = t.basis.x.x
+		buf[o + 1] = t.basis.y.x
+		buf[o + 2] = t.basis.z.x
+		buf[o + 3] = t.origin.x
+		buf[o + 4] = t.basis.x.y
+		buf[o + 5] = t.basis.y.y
+		buf[o + 6] = t.basis.z.y
+		buf[o + 7] = t.origin.y
+		buf[o + 8] = t.basis.x.z
+		buf[o + 9] = t.basis.y.z
+		buf[o + 10] = t.basis.z.z
+		buf[o + 11] = t.origin.z
+	return buf
+
+
+static var _hewn: StandardMaterial3D
+
+
+## The hewn set (WestKit.mat("hewn"): the models' dressed masonry) laid world-triplanar at the models' own tile, for kit boxes
+## (they carry no UVs). The kit's shade rides the vertex colour as on the models.
+static func hewn_tri() -> StandardMaterial3D:
+	if _hewn == null:
+		_hewn = WestKit.mat("hewn").duplicate() as StandardMaterial3D
+		_hewn.uv1_triplanar = true
+		_hewn.uv1_world_triplanar = true
+		_hewn.uv1_triplanar_sharpness = 4.0
+		_hewn.uv1_scale = Vector3.ONE / HEWN_TILE
+	return _hewn
+
+
+## Drop this file's engine resources with the night (realm.gd release_caches lists these statics: see the assets fixer's log).
+static func release() -> void:
+	_hewn = null
+	_wmat = null
+	_prop_box.clear()
 
 
 static var _wmat: StandardMaterial3D
@@ -910,7 +931,11 @@ static func tsig(c: Vector2, r: float) -> String:
 
 ## The cache key for a builder: its script path, the placement it was given (anything that changes the picture) and the sources.
 static func fp(builder: String, params: Variant) -> String:
-	var sal := "%d_%d_%d_%d" % [GenCache.salt(builder), GenCache.salt(KIT_PATH), GenCache.salt("res://world/areas/ossuary/oss_kit.gd"), GenCache.salt("res://core/world/realm/wonders/r39/wonder_dress.gd")]
+	# (30 Nov, the assets audit: the seated props' transforms are stored in the kit (_prec), so the seating rule and the prop boxes'
+	# sources are in the key too, or a changed rule kept the old transforms on a warm build and props floated or sank)
+	var sal := "%d_%d_%d_%d_%d_%d" % [GenCache.salt(builder), GenCache.salt(KIT_PATH), GenCache.salt("res://world/areas/ossuary/oss_kit.gd"),
+		GenCache.salt("res://core/world/realm/wonders/r39/wonder_dress.gd"), GenCache.salt("res://core/world/realm/site_props.gd"),
+		GenCache.salt("res://core/world/realm/ground_seat.gd")]
 	return "wk|%s|%s|%s" % [builder.get_file().get_basename(), sal, str(params).md5_text()]
 
 

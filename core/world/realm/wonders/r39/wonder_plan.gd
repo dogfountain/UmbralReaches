@@ -21,6 +21,14 @@ const READS := [
 	"res://core/world/realm/realm_reaches.gd", "res://core/world/world_lanes.gd", "res://world/areas/ossuary/oss_frame.gd",
 ]
 
+## Switches that change only drawing, sound or run-time behaviour, never what a search reads: they stay out of the key (30 Nov, the
+## assets audit: every --no-* switch entered it, so a test run with --no-occlusion missed every family's cache and searched again).
+## A switch not listed here enters the key (safe: a miss, never a stale hit).
+const DRAW_ONLY := ["--no-title", "--no-occluders", "--no-occlusion", "--no-fade-guard", "--no-particles", "--no-particle-still",
+	"--no-cover-save", "--no-loading", "--no-light-director", "--no-fire-shadow", "--no-frame-jobs", "--no-static-draws", "--no-merge",
+	"--no-ambience", "--no-glide", "--no-fight-thin", "--no-cast", "--no-opening", "--no-post-cache", "--no-shell-cache",
+	"--no-prop-cache", "--no-placement-cache", "--no-cover-mat", "--no-panes"]
+
 static var _world_fp := ""             ## the ground and the layout's tables, hashed once per Realm build
 
 
@@ -43,7 +51,7 @@ static func _world() -> String:
 static func key(family: String, own: String, scripts: Array = []) -> String:
 	var flags: Array = []
 	for a: String in OS.get_cmdline_user_args():
-		if a.begins_with("--no-") and a != "--no-title":
+		if a.begins_with("--no-") and not DRAW_ONLY.has(a.get_slice("=", 0)):
 			flags.append(a)
 	var ctx := HashingContext.new()
 	ctx.start(HashingContext.HASH_SHA256)

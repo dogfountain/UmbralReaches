@@ -187,7 +187,7 @@ func _refresh(animate: bool) -> void:
 		_body.collision_layer = 0
 		_body.process_mode = Node.PROCESS_MODE_DISABLED
 		if animate:
-			Sfx.play("res://art/audio/ward_chime.wav", global_position + Vector3.UP, 2.0)
+			Sfx.chime("seal", global_position + Vector3.UP, 2.0)
 			SpellFx.rift_in(global_position)
 			Events.toast.emit("%s is broken." % title)
 			var tw := _move()
@@ -310,7 +310,7 @@ func close() -> void:
 		_vis.scale = Vector3(1.0, 0.02, 1.0)
 		tw.tween_property(_vis, "scale", Vector3.ONE, 0.6).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		SpellFx.rift_in(global_position)
-	Sfx.play("res://art/audio/ward_chime.wav", global_position + Vector3.UP, 0.0)
+	Sfx.chime("seal", global_position + Vector3.UP, 0.0)
 	if _light:
 		_light.visible = true
 		_light.light_energy = 0.6

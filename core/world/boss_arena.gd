@@ -6,6 +6,7 @@ extends Node3D
 ## persists (Travel.bosses_slain). Fall (hollowed) and the arena resets: boss gone, gate open.
 
 const BossThemes := preload("res://core/life/wildlife/boss_themes.gd")
+const TickPhase := preload("res://core/util/tick_phase.gd")
 
 @export var boss_id := ""
 @export var title := "Boss"
@@ -25,7 +26,8 @@ const BossThemes := preload("res://core/life/wildlife/boss_themes.gd")
 ## The bar's name from a phase on (phase -> name): the Warden's bar names him at phase III.
 var phase_titles: Dictionary = {}
 ## When the wardens' bosses are missing, what each one is called in the "Nothing answers" line.
-const HOLDS := {"thornwarden": "The Ring's heart", "bone_abbot": "The crypt's crown"}
+const HOLDS := {"thornwarden": "The Ring's heart", "bone_abbot": "The crypt's crown", "r37_anchoress": "The cliff's vow",
+	"r37_hierarch": "The skull's voice"}       ## (only the keepers are required today: the other two for any arena that asks)
 const LEAVE := 6.0          ## run this far past the edge and the fight is held (r35: it used to reset)
 ## false: the boss is built in the pull's frame as it was before (zz/perf_tour.gd --bosses --no-stage measures that)
 static var staging := true
@@ -47,6 +49,7 @@ var _emote_layer: CanvasLayer           ## its own layer: the r33 unit frames hi
 var intro_turn := false                ## BossFrame: he rises with his back to the wanderer and turns to him inside the title's time
 var frame_look := 0.7                  ## BossFrame: the share of his height the intro view aims at (higher seats him lower, under the name card)
 var _emote_t := 0.0
+var _title_due := false                 ## the name card is still to show (held while the boss's first-time scene plays)
 var _emote_wait: Array = []             ## [text, colour] held back while the title card is up
 
 var _boss: Enemy
@@ -99,6 +102,113 @@ class BossBar extends Control:
 			draw_line(Vector2(x, -4), Vector2(x, h + 4), Color(0.95, 0.85, 1.0, 0.9), 2.0)
 			draw_colored_polygon(PackedVector2Array([Vector2(x - 5, -6), Vector2(x + 5, -6), Vector2(x, 1)]), Color(0.95, 0.85, 1.0, 0.9))
 		draw_rect(Rect2(0, 0, w, h), Color(0.5, 0.35, 0.7).lerp(Color(1.6, 1.0, 2.0), fl), false, 1.0 + fl * 2.0)
+
+
+## (30 Nov: audit EN-4) A ward round the whole floor, for an arena with no wall to shut: the Anchoress's terrace (open at
+## both ends, its scree skirt walkable in places) and the Speaking Crown's yard (its earthwork a low bank). Walk-outs held
+## those two fights while the wanderer mended at a fire. A ring of the seals' light veils (ward_veil.gdshader, the
+## summit ward's look) rises with the fight and lifts after it, like any BossArena gate (close / reopen / release). Built
+## at its first close, when the wanderer stands in the room and the ground under the rim is loaded: one body, one mesh.
+class RingWard extends Node3D:
+	const VEIL := preload("res://core/world/ward_veil.gdshader")
+	const SEG := 4.5            ## metres of rim per veil panel (a seal's own width) and per box of the wall
+	const VEIL_H := 5.5         ## the veil's height over the ground under it
+	const WALL_UP := 7.0        ## the wall's top over the higher end of its panel: no hop or Rift Step over it
+	const WALL_DOWN := 1.5      ## and its foot under the lower end, so a dip in the rim leaves no gap to slip under
+	var margin := 2.0           ## metres outside the arena's radius, on the floor's own scale (the boss is drawn back at +0.5; LEAVE is 6)
+	var tint := Color(0.5, 0.3, 1.0)
+	var _body: StaticBody3D
+	var _vis: MeshInstance3D
+	var _tw: Tween
+
+	func close() -> void:
+		if _body == null:
+			_build()
+		_body.collision_layer = Layers.WORLD | Layers.PROPS
+		_body.process_mode = Node.PROCESS_MODE_INHERIT
+		_vis.visible = true
+		_vis.scale = Vector3(1.0, 0.02, 1.0)
+		_move().tween_property(_vis, "scale", Vector3.ONE, 0.8).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		var p := get_tree().get_first_node_in_group(Groups.PLAYER) as Node3D
+		Sfx.chime("boss", (p.global_position if p != null else global_position) + Vector3.UP, 0.0)
+
+	func reopen() -> void:
+		release()
+
+	func release() -> void:
+		if _body == null:
+			return
+		_body.collision_layer = 0
+		_body.process_mode = Node.PROCESS_MODE_DISABLED
+		var tw := _move()
+		tw.tween_property(_vis, "scale", Vector3(1.0, 0.02, 1.0), 1.0)
+		tw.tween_callback(func() -> void: _vis.visible = false)
+
+	func _move() -> Tween:
+		if _tw != null and _tw.is_valid():
+			_tw.kill()
+		_tw = create_tween()
+		return _tw
+
+	func _build() -> void:
+		var a := get_parent() as BossArena
+		var r := (a.radius if a != null else 10.0) + margin
+		var ds := a.depth_scale if a != null else 1.0
+		var n := maxi(16, ceili(TAU * r * sqrt((1.0 + ds * ds) * 0.5) / SEG))
+		var space := get_world_3d().direct_space_state
+		var pts: Array[Vector3] = []                   # the rim, local to the arena, each at the ground under it
+		for i in n:
+			var ang := TAU * float(i) / float(n)
+			var q := Vector3(cos(ang) * r, 0.0, sin(ang) * r * ds)
+			var w := global_position + q
+			var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(w + Vector3.UP * WALL_UP, w + Vector3.DOWN * 12.0, Layers.WORLD))
+			q.y = clampf((hit.position as Vector3).y - global_position.y, -10.0, WALL_UP - 1.0) if not hit.is_empty() else 0.0
+			pts.append(q)
+		_body = StaticBody3D.new()
+		_body.collision_mask = 0
+		add_child(_body)
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for i in n:
+			var p0 := pts[i]
+			var p1 := pts[(i + 1) % n]
+			var lo := minf(p0.y, p1.y) - WALL_DOWN
+			var hi := maxf(p0.y, p1.y) + WALL_UP
+			var flat := Vector3(p1.x - p0.x, 0.0, p1.z - p0.z)
+			var cs := CollisionShape3D.new()
+			var bs := BoxShape3D.new()
+			bs.size = Vector3(flat.length() + 0.6, hi - lo, 0.6)
+			cs.shape = bs
+			cs.transform = Transform3D(Basis(Vector3.UP, atan2(-flat.z, flat.x)), Vector3((p0.x + p1.x) * 0.5, (lo + hi) * 0.5, (p0.z + p1.z) * 0.5))
+			_body.add_child(cs)
+			var b0 := p0 + Vector3.DOWN * 0.4
+			var b1 := p1 + Vector3.DOWN * 0.4
+			var t0 := b0 + Vector3.UP * VEIL_H
+			var t1 := b1 + Vector3.UP * VEIL_H
+			for v: Array in [[b0, Vector2(0, 1)], [b1, Vector2(1, 1)], [t1, Vector2(1, 0)], [b0, Vector2(0, 1)], [t1, Vector2(1, 0)], [t0, Vector2(0, 0)]]:
+				st.set_uv(v[1] as Vector2)
+				st.add_vertex(v[0] as Vector3)
+		_vis = MeshInstance3D.new()
+		_vis.mesh = st.commit()
+		_vis.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+		_vis.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var m := ShaderMaterial.new()
+		m.shader = VEIL
+		m.set_shader_parameter(&"tint", Color(tint.r, tint.g, tint.b))
+		_vis.material_override = m
+		_vis.visible = false
+		add_child(_vis)
+
+
+## Shut the whole floor while the fight runs (RingWard), for a room with no mouth of its own to gate. `tint` is the veil's.
+func enclose(tint: Color) -> void:
+	var w := RingWard.new()
+	w.name = "RingWard"
+	w.tint = tint
+	add_child(w)
+	gates.append(w)
+
+
 var _warned := false
 var _warned_bells := -1
 const QuestBookScript := preload("res://core/story/quest_book.gd")
@@ -158,6 +268,10 @@ func slain() -> bool:
 
 
 func _physics_process(_d: float) -> void:
+	if not _active and _emote_layer != null:
+		_tick_emote(_d)                          # the last words, fading after the kill (_on_killed keeps them)
+		if _emote_t <= 0.0 or not is_instance_valid(_emote_lbl):
+			_hide_bar()
 	if _active:
 		_tick_emote(_d)
 		if is_instance_valid(_boss):
@@ -196,6 +310,8 @@ func _physics_process(_d: float) -> void:
 			var pd := pl.global_position - global_position
 			if Vector2(pd.x, pd.z).length() > radius + LEAVE or pd.y < -6.0:
 				_hold_fight()                    # r35: a walk-out pauses the fight; it no longer resets it
+		return
+	if _held and _tick_rest(_d):
 		return
 	if slain():
 		return
@@ -339,9 +455,9 @@ func _named() -> String:
 
 ## r34 raids: the boss's emote line (BossKit.emote): large, warm, under the cast bar, for 5 s.
 func emote(text: String, col := Color(1.0, 0.82, 0.45)) -> void:
-	# one message at a time: while the name card is up the line waits, and plays after it has faded
+	# one message at a time: while the name card is up (or still to come after the scene) the line waits, and plays after it
 	last_emote = text                        # what was announced, from the moment it is asked for (the card only delays showing it)
-	if get_node_or_null("BossTitle") != null:
+	if _title_due or get_node_or_null("BossTitle") != null:
 		_emote_wait = [text, col]
 		return
 	if _emote_lbl == null or not is_instance_valid(_emote_lbl):
@@ -354,7 +470,9 @@ func emote(text: String, col := Color(1.0, 0.82, 0.45)) -> void:
 
 
 func _tick_emote(d: float) -> void:
-	if not _emote_wait.is_empty() and get_node_or_null("BossTitle") == null:
+	if _title_due and not Cine.scene_up():
+		_show_title()                           # the scene has handed back (or was skipped): the card now
+	if not _emote_wait.is_empty() and not _title_due and get_node_or_null("BossTitle") == null:
 		var w := _emote_wait
 		_emote_wait = []
 		emote(String(w[0]), w[1] as Color)
@@ -420,11 +538,17 @@ func _begin() -> void:
 	_boss.set_meta(&"boss_id", boss_id)
 	_boss.set_meta(&"display_name", title)      # r33: Enemy.display_name() for the HUD
 	Acts.tune(_boss, boss_id)                   # its place in the order: the first great one is a first fight
+	var gw := Acts.gear_warning(boss_id)        # under-dressed for it: said once (the gear warns, it does not lock; fix_01_story.md, SYS-11)
+	if gw != "" and not _gear_warned:
+		_gear_warned = true
+		Events.toast.emit(gw)
 	for g in _all_gates():
 		if g.has_method("close"):
 			g.call("close")
 	_show_bar()
-	BossTitle.show_for(self, title, subtitle)       # first: the boss's own emote (on_engaged) waits for the card to fade
+	# the name card: now (BossFrame's rise), or as the boss's first-time scene hands back, never over the scene's shots (30 Nov:
+	# camera audit CAM-29); the boss's own emote (on_engaged) waits for the card either way
+	_title_due = true
 	if room != null and is_instance_valid(room) and room.has_method("room_begin"):
 		room.call("room_begin", _boss)
 	if _boss.has_method("on_engaged"):
@@ -434,7 +558,9 @@ func _begin() -> void:
 	# (BossFrame) for the beat he rises; the hud's zone card waited out the fight and then drew late
 	if not Cine.boss_intro(self, _boss):        # the first time per save a scene frames the rise (core/cine); every later one is the old view
 		BossFrame.start(self, _boss, frame_look, intro_turn)
-	Sfx.play("res://art/audio/ward_chime.wav", boss_at, 4.0)
+	if not Cine.scene_up():
+		_show_title()
+	Sfx.chime("boss", boss_at, 4.0)
 	SpellFx.rift_in(boss_at)
 	var ms := float(Time.get_ticks_usec() - t0) / 1000.0
 	print("BOSSPULL %s %.1f ms (%s)" % [boss_id, ms, "staged" if was_staged else "built in the pull"])
@@ -443,11 +569,14 @@ func _begin() -> void:
 func _on_killed(e: Node) -> void:
 	if (not _active and not _held) or e != _boss:
 		return
+	_title_due = false
 	if _held:
 		_held = false                       # slain while held (a bolt in flight): finish the fight properly
 		_freeze(false)
 	_active = false
-	_hide_bar()
+	# the death line (each _die emotes before Enemy._die emits this, in the same tick) stays up its 5 s: freeing its layer
+	# here deleted it before a frame was drawn, so no one ever read a great one's last words (30 Nov: audit EN-2)
+	_hide_bar(true)
 	_open_gates()
 	if room != null and is_instance_valid(room) and room.has_method("room_won"):
 		room.call("room_won")
@@ -468,6 +597,7 @@ func _reset() -> void:
 	_active = false
 	_held = false
 	_warned = false
+	_title_due = false
 	_freeze(false)
 	if is_instance_valid(_boss):
 		_boss.queue_free()
@@ -489,11 +619,33 @@ func _reset() -> void:
 
 var _warmed := false                   ## BossKit.warm has run for this arena
 var _held := false                     ## walked out mid-fight: boss, adds and room frozen as they were
+var _gear_warned := false              ## Acts.gear_warning toasted once (a great one woken under-dressed)
 var _held_modes: Dictionary = {}       ## node instance id -> its process_mode before the hold
 
 
 func is_held() -> bool:
 	return _held
+
+
+var _rest_t := -1.0                    ## the held fight's rest check (TickPhase), half a second
+
+## (30 Nov: audit EN-4) A held fight is a pause, not a rest stop: a wanderer who mends at a fire (stands in a kindled
+## fire's light, LightGrid.is_fire: the rest test) while it is held comes back to a great one gathered whole. The
+## fight starts over as after a hollowing (_reset: the boss is staged afresh at full health and phase I, its adds and
+## room put back). Every arena, gated or not: a fall off a terrace is a walk-out too. True when it reset.
+func _tick_rest(d: float) -> bool:
+	if _rest_t < 0.0:
+		_rest_t = TickPhase.first(self, 0.5)
+	_rest_t -= d
+	if _rest_t > 0.0:
+		return false
+	_rest_t = TickPhase.next(_rest_t, 0.5)
+	var pl := get_tree().get_first_node_in_group(Groups.PLAYER) as Node3D
+	if pl == null or not LightGrid.is_fire(pl.global_position):
+		return false
+	Events.toast.emit("%s is whole again. The dark rested while you did." % title)
+	_reset()
+	return true
 
 
 func _hold_fight() -> void:
@@ -503,7 +655,7 @@ func _hold_fight() -> void:
 	_held = true
 	if is_instance_valid(_boss):
 		_boss.cancel_moves()                     # what was in the air is taken back (it landed on a wanderer outside the fight)
-		_boss._finish_cast(true, false)          # and its bar with it: it starts fresh when the fight resumes
+		_boss._finish_cast(false, false)         # and its bar with it (ended, not broken): it starts fresh when the fight resumes
 	_freeze(true)
 	_hide_bar()
 	_open_gates()
@@ -575,6 +727,8 @@ func _ward_tag(warded: bool) -> String:
 
 
 func _show_bar() -> void:
+	if is_instance_valid(_emote_layer):
+		_emote_layer.queue_free()                   # last words still fading from a fight just ended
 	_bar_layer = CanvasLayer.new()
 	_bar_layer.layer = 40
 	add_child(_bar_layer)
@@ -646,15 +800,22 @@ func _tick_cast() -> void:
 	_cast_bar.queue_redraw()
 
 
-func _hide_bar() -> void:
+func _hide_bar(keep_words := false) -> void:
 	if is_instance_valid(_bar_layer):
 		_bar_layer.queue_free()
 	_bar_layer = null
+	if keep_words and _emote_t > 0.0 and is_instance_valid(_emote_lbl):
+		return                  # (30 Nov: audit EN-2) a great one's last words outlive its bar; _physics_process frees them when read
 	if is_instance_valid(_emote_layer):
 		_emote_layer.queue_free()
 	_emote_layer = null
 	_emote_lbl = null
 	_emote_t = 0.0
+
+
+func _show_title() -> void:
+	_title_due = false
+	BossTitle.show_for(self, title, subtitle)
 
 
 ## Audit hook: the arena floor must be walkable and flat enough, the boss spawn clear.

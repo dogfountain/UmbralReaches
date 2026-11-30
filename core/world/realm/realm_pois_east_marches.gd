@@ -815,6 +815,9 @@ static func _anchorholds(holder: Node3D, space: PhysicsDirectSpaceState3D) -> vo
 	var script := load(ANCHORESS) as GDScript
 	var arena := BossArena.make(host, "r37_anchoress", "The Anchoress", C, float(raid.get("rx", raid.r)) - 1.0, script, C + _toward(C, raid.gate) * 7.0 + Vector3(0, 0.1, 0))   # rises on the entry axis
 	arena.depth_scale = float(raid.r) / float(raid.get("rx", raid.r))      # (18 Nov) the terrace an ellipse along the cliff
+	# (30 Nov: audit EN-4) the terrace is open at both ends and its skirt walkable in places, so no single mouth can be
+	# gated: a ring of veils in her lantern's amber shuts the whole floor while she fights (BossArena.RingWard)
+	arena.enclose(Color(0.85, 0.5, 0.2))
 	arena.room = room
 	arena.ceiling = 10.0
 	arena.max_rise = 2.6

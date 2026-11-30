@@ -15,14 +15,16 @@ float ns(vec2 p) {
 }
 
 void fragment() {
-	float across = abs(UV.x - 0.5) * 2.0;
 	float along = UV.y;
 	float wob = (ns(vec2(along * 14.0, TIME * 0.8)) - 0.5) * 0.35;
 	float w = (1.0 - along * 0.55) * (0.5 + 0.5 * ns(vec2(along * 9.0, TIME * 0.5)));
-	float bar = smoothstep(w, w * 0.2, abs((UV.x - 0.5) * 2.0 + wob));
+	float bar = 1.0 - smoothstep(w * 0.2, w, abs((UV.x - 0.5) * 2.0 + wob));      // (reversed smoothstep edges are undefined in GLSL)
 	float cut = step(0.32, ns(vec2(along * 26.0, TIME * 0.35 + 3.0)));
 	float fade = smoothstep(0.0, 0.06, along) * (1.0 - smoothstep(0.35, 1.0, along));
-	float a = bar * (0.35 + 0.65 * cut) * fade * strength;
+	// the water's ripples break it across as well as along (30 Nov, the visuals audit VIS-13: on Low, the only tier that draws it, it
+	// read as an opaque orange ribbon): small swells running out from the tower open and close it
+	float rip = 0.45 + 0.55 * smoothstep(0.25, 0.75, ns(vec2(UV.x * 7.0 + TIME * 0.2, along * 48.0 - TIME * 1.6)));
+	float a = bar * (0.35 + 0.65 * cut) * rip * fade * strength;
 	vec4 o = add_rgba(amber * a);      // (the fade is in ALPHA: additive_fog.gdshaderinc)
 	ALBEDO = o.rgb;
 	ALPHA = o.a;

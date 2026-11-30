@@ -70,6 +70,8 @@ static var lights := 0
 static var ms := 0
 
 static var _places: Array = []               ## [name, Vector2, region id] the named places
+static var _fires: Array[Vector2] = []        ## the fires' and the camps' slots (RealmLayout.SLOTS): what a lamp, a warning or a dead
+static var _camps: Array[Vector2] = []        ## camp stands for (_pick)
 static var _samples: Array = []              ## [Vector2, path index] every way sampled, for the breadcrumbs
 static var _n := 0
 static var _last_kind := {}
@@ -95,6 +97,7 @@ static func build(root: Node) -> void:
 		return
 	var L: RefCounted = LK.begin(root, "Waymarks", 24117)
 	_collect_places()
+	_collect_slots()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 24118
 	var paths: Array = RealmLayout.PATHS
@@ -134,6 +137,46 @@ static func _nearest_place(p: Vector2, skip_within := 0.0) -> Array:
 			bd = d
 			best = pl
 	return best
+
+
+static func _collect_slots() -> void:
+	_fires.clear()
+	_camps.clear()
+	for region: String in RealmLayout.SLOTS:
+		for sl: Dictionary in RealmLayout.SLOTS[region]:
+			match String(sl.get("kind", "")):
+				"fire":
+					_fires.append(sl.at as Vector2)
+				"camp":
+					_camps.append(sl.at as Vector2)
+
+
+static func _near(list: Array[Vector2], c: Vector2, r: float) -> bool:
+	for q in list:
+		if q.distance_squared_to(c) < r * r:
+			return true
+	return false
+
+
+## The way crosses into another region within 45 m of arc length `s` (either way along it): a waystone's place.
+static func _border(pts: Array, s: float, total: float) -> bool:
+	var a: Vector2 = LK.along(pts, s)[0]
+	var here := String(RealmLayout.region_at(a.x, a.y).get("id", ""))
+	for ds: float in [-45.0, 45.0]:
+		var b: Vector2 = LK.along(pts, clampf(s + ds, 0.0, total))[0]
+		if String(RealmLayout.region_at(b.x, b.y).get("id", "")) != here:
+			return true
+	return false
+
+
+## "PLACE, south-east, about N paces": the wind a place lies in from `at` and the paces to it (a pace about three quarters of a metre).
+static func _bearing(nm: String, place: Vector2, at: Vector3) -> String:
+	var d := place - Vector2(at.x, at.z)
+	return "%s, %s, about %d paces" % [nm, _wind(d), int(snappedf(maxf(d.length(), 10.0) * 1.3, 10.0))]
+
+
+static func _wind(d: Vector2) -> String:
+	return ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"][int(roundf(fposmod(rad_to_deg(atan2(d.x, -d.y)), 360.0) / 45.0)) % 8]
 
 
 static func _pulled(c: Vector2) -> bool:
@@ -194,7 +237,7 @@ static func _try(L: RefCounted, rng: RandomNumberGenerator, pts: Array, hw: floa
 		var t: Vector2 = a[1]
 		var nrm := Vector2(-t.y, t.x)
 		var biome := RealmLayout.biome_at(c.x, c.y)
-		var kind := _pick(rng, biome, count == 0 or count % 3 == 2)
+		var kind := _pick(rng, biome, count == 0 or _border(pts, s2, total), c)
 		var half: float = float((KINDS[kind] as Array)[0])
 		for side: float in [side0, -side0]:
 			for ofs: float in [hw + half + 1.6, hw + half + 3.6, hw + half + 6.5]:
@@ -213,14 +256,22 @@ static func _try(L: RefCounted, rng: RandomNumberGenerator, pts: Array, hw: floa
 	return false
 
 
-static func _pick(rng: RandomNumberGenerator, biome: String, want_stone: bool) -> String:
+## (30 Nov, the world audit's MAP-5: the marks went up by quota, a waystone every third, a warning post anywhere) A kind for a
+## reason: a waystone at a way's start and where the way crosses into another place (it names what is ahead, _border); a
+## warning post where a camp is near, hardly elsewhere; lamps toward a fire; a dead camp not beside a live fire; graves by the
+## fights. The biome's own leaning (BIOME) stays.
+static func _pick(rng: RandomNumberGenerator, biome: String, want_stone: bool, c := Vector2.INF) -> String:
 	if want_stone:
 		return "waystone"
 	var fac: Dictionary = BIOME.get(biome, {})
+	var camp := c != Vector2.INF and _near(_camps, c, 70.0)
+	var fire := c != Vector2.INF and _near(_fires, c, 80.0)
+	var ctx := {"warning": 3.0 if camp else 0.25, "grave": 1.5 if camp else 1.0, "lamp": 2.0 if fire else 0.6, "camp": 0.4 if fire else 1.0,
+		"waystone": 0.3}
 	var tot := 0.0
 	var w := {}
 	for k: String in KINDS:
-		var x := float((KINDS[k] as Array)[1]) * float(fac.get(k, 1.0))
+		var x := float((KINDS[k] as Array)[1]) * float(fac.get(k, 1.0)) * float(ctx.get(k, 1.0))
 		w[k] = x
 		tot += x
 	var r := rng.randf() * tot
@@ -272,22 +323,23 @@ static func _text(L: RefCounted, at: Vector3, id: String, kind: String, title: S
 	L.scrap(id, mark, mark + Vector3.UP * 0.2)
 
 
-static func _build(L: RefCounted, rng: RandomNumberGenerator, kind: String, at: Vector3, road: Vector2, tng: Vector2, pts: Array, s: float, total: float, pid: String, biome: String) -> void:
+static func _build(L: RefCounted, rng: RandomNumberGenerator, kind: String, at: Vector3, road: Vector2, tng: Vector2, pts: Array, _s: float, _total: float, pid: String, biome: String) -> void:
 	var yaw := Road.face(Vector2(at.x, at.z), road)
 	var id := "wm_%s_%d" % [kind, _n]
 	var glow: Color = GLOW.get(biome, AMBER)
 	match kind:
 		"waystone":
 			var fp: Vector3 = L.waystone(at, yaw, 1.55)
+			# (30 Nov, MAP-26) each place with the wind it lies in from the stone and the paces to it, not "on" and "behind": the stone
+			# is turned to the road, not along it, so "on" was wrong for anyone walking the way against its authored order, and the
+			# paces were the way's length left, not the distance to the place named
 			var ahead := _nearest_place(pts[pts.size() - 1] as Vector2)
 			var behind := _nearest_place(pts[0] as Vector2)
-			var left := (total - s) * 1.3          # paces: a pace is about three quarters of a metre
-			var pace := int(snappedf(left, 10.0))
 			var body := ""
 			if not ahead.is_empty():
-				body = "%s, %d paces on. " % [String(ahead[0]).to_upper(), pace]
+				body = "%s. " % _bearing(String(ahead[0]).to_upper(), ahead[1] as Vector2, at)
 			if not behind.is_empty() and behind != ahead:
-				body += "Behind: %s, %d paces. " % [String(behind[0]), int(snappedf(s * 1.3, 10.0))]
+				body += "%s. " % _bearing(String(behind[0]), behind[1] as Vector2, at)
 			body += Texts.scratch(rng)
 			_text(L, at, id, "waystone", "A waystone", body, fp)
 		"shrine":
@@ -348,7 +400,7 @@ static func _build(L: RefCounted, rng: RandomNumberGenerator, kind: String, at: 
 			_glb(L, "fingerpost.glb", at, yaw, 1.0, rng.randf_range(0.28, 0.4), true)
 			_glb(L, "fingerpost_arm.glb", _pt(L, _off(at, yaw, 0.9, -0.8)), yaw + rng.randf_range(-0.8, 0.8), 1.0, 0.0, false)
 			var nxt := _nearest_place(pts[pts.size() - 1] as Vector2)
-			var where := String(nxt[0]) if not nxt.is_empty() else "the next place"
+			var where := ("%s, to the %s" % [String(nxt[0]), _wind(nxt[1] as Vector2 - Vector2(at.x, at.z))]) if not nxt.is_empty() else "the next place"
 			_text(L, at, id, "notice", "A broken signpost", Texts.sign(rng, where), at + Vector3.UP * 0.9)
 		"hut":
 			var w := rng.randf_range(4.0, 5.0)

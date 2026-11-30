@@ -10,10 +10,15 @@ extends Node3D
 
 const Kit := preload("res://core/life/secrets/kit.gd")
 const State := preload("res://core/life/secrets/state.gd")
+const TickPhase := preload("res://core/util/tick_phase.gd")
 const DECK := Vector3(2.4, 0.3, 2.4)
 const SPEED := 2.2                      ## m/s at full travel
+## the counterweight's chain, from the deck's centre: west of the guide rails (x -1.45 +- 0.07), on the deck's axis under the
+## pulley beam's west end. (30 Nov, MAP-28: it hung at (-1.75, -0.7), and its 0.7 m stone, x -2.1..-1.4, z -1.05..-0.35, rode
+## through the north-west rail, x -1.52..-1.38, z -1.02..-0.88, for the whole travel)
+const WEIGHT_OFF := Vector2(-2.1, 0.0)
 
-var bottom := Vector3.ZERO              ## deck top at the low stop (world)
+var bottom := Vector3.ZERO              ## deck top at the low stop (local: the Ossuary's frame, as the lift is built in it)
 var top_y := 8.4
 var unlocked: Callable                  ## () -> bool
 var on_unlock: Callable                 ## the bottom rope's first pull (when allowed): () -> void
@@ -50,7 +55,7 @@ func _physics_process(delta: float) -> void:
 		_place()
 		_creak_t -= delta
 		if _creak_t <= 0.0:
-			_creak_t = 1.6
+			_creak_t = TickPhase.next(_creak_t, 1.6)
 			Kit.play("creak", deck.global_position, -12.0, randf_range(0.8, 1.1))
 		if not moving():
 			Kit.play("clank", deck.global_position, -3.0, 0.7)
@@ -60,7 +65,7 @@ func _place() -> void:
 	var y := lerpf(bottom.y, top_y, smoothstep(0.0, 1.0, _u))
 	deck.position = Vector3(bottom.x, y, bottom.z)
 	if _weight:
-		_weight.position = Vector3(bottom.x - 1.75, lerpf(top_y + 1.0, bottom.y + 1.2, smoothstep(0.0, 1.0, _u)), bottom.z - 0.7)
+		_weight.position = Vector3(bottom.x + WEIGHT_OFF.x, lerpf(top_y + 1.0, bottom.y + 1.2, smoothstep(0.0, 1.0, _u)), bottom.z + WEIGHT_OFF.y)
 	var top := top_y + 3.4
 	for i in _chains.size():
 		var ch := _chains[i]
@@ -71,7 +76,7 @@ func _place() -> void:
 			a = Vector3(bottom.x + s, top, bottom.z)
 			b = Vector3(bottom.x + s, y + 1.9, bottom.z)
 		else:
-			a = Vector3(bottom.x - 1.75, top, bottom.z - 0.7)
+			a = Vector3(bottom.x + WEIGHT_OFF.x, top, bottom.z + WEIGHT_OFF.y)
 			b = _weight.position + Vector3.UP * 0.6
 		ch.position = (a + b) * 0.5
 		ch.basis = Basis.IDENTITY.scaled(Vector3(1.0, maxf(a.distance_to(b), 0.05), 1.0))
@@ -110,7 +115,7 @@ func _build() -> void:
 	for k in 5:
 		dk.skull(Vector3(-0.8 + 0.4 * float(k), 1.82, 1.12), 0.0, 1.0, k % 2, 0.2)
 	dk.box("glow", Vector3(-0.9, 1.75, 0.9), Vector3(0.16, 0.24, 0.16), Basis.IDENTITY, false, 0.6)
-	dk.commit(deck, "CageSkinUnused")
+	dk.commit(deck, "CageSkinUnused")        # (the kits here lay no solids, so commit() makes no body and the name goes unused: the colliders are _col's)
 	_col(deck, Vector3(0, -DECK.y * 0.5, 0), DECK)
 	_col(deck, Vector3(-1.12, 0.55, 0), Vector3(0.12, 1.1, DECK.z))
 	_col(deck, Vector3(0, 0.55, 1.12), Vector3(DECK.x, 1.1, 0.12))
@@ -125,8 +130,8 @@ func _build() -> void:
 		var gx := bottom.x - 1.45
 		var gz := bottom.z + s * 0.95
 		gk.box("iron", Vector3(gx, (bottom.y - 1.2 + top) * 0.5, gz), Vector3(0.14, top - bottom.y + 1.2, 0.14), Basis.IDENTITY, false)
-		_col(guides, Vector3(gx, (bottom.y - 1.2 + top) * 0.5, gz), Vector3(0.14, top - bottom.y + 1.2, 0.14), true)
-	gk.box("iron", Vector3(bottom.x - 0.4, top, bottom.z), Vector3(3.2, 0.3, 0.4), Basis.IDENTITY, false)
+		_col(guides, Vector3(gx, (bottom.y - 1.2 + top) * 0.5, gz), Vector3(0.14, top - bottom.y + 1.2, 0.14))
+	gk.box("iron", Vector3(bottom.x - 0.6, top, bottom.z), Vector3(3.6, 0.3, 0.4), Basis.IDENTITY, false)      # the pulley beam: x -2.4..+1.2 (the weight's chain hangs from its west end)
 	var cyl := CylinderMesh.new()
 	cyl.top_radius = 0.32
 	cyl.bottom_radius = 0.32
@@ -204,9 +209,9 @@ func rope(parent: Node, at: Vector3, is_top: bool) -> Node3D:
 			return "Pull the bell-rope" if is_top else "Knock out the counterweight pin"
 		return "" if at_top == is_top else "Call the cage")
 	# the rope itself: a frayed line from a bracket, a bronze handbell at its foot
-	var rope_mi := _mi(parent as Node3D, at + Vector3(0, 0.9, 0), Vector3(0.04, 1.8, 0.04), Kit.mat("rope"), true)
+	var rope_mi := _mi(parent as Node3D, at + Vector3(0, 0.9, 0), Vector3(0.04, 1.8, 0.04), Kit.mat("rope"))
 	rope_mi.name = "RopeLine"
-	_mi(parent as Node3D, at + Vector3(0, 1.85, 0.15), Vector3(0.06, 0.06, 0.4), OssKit.mat("iron"), true)
+	_mi(parent as Node3D, at + Vector3(0, 1.85, 0.15), Vector3(0.06, 0.06, 0.4), OssKit.mat("iron"))
 	return t
 
 
@@ -214,7 +219,7 @@ func _is_unlocked() -> bool:
 	return unlocked.is_valid() and bool(unlocked.call())
 
 
-func _mi(parent: Node3D, at: Vector3, size: Vector3, m: Material, _world := false) -> MeshInstance3D:
+func _mi(parent: Node3D, at: Vector3, size: Vector3, m: Material) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	var b := BoxMesh.new()
 	b.size = size
@@ -225,7 +230,7 @@ func _mi(parent: Node3D, at: Vector3, size: Vector3, m: Material, _world := fals
 	return mi
 
 
-func _col(body: CollisionObject3D, at: Vector3, size: Vector3, _world := false) -> void:
+func _col(body: CollisionObject3D, at: Vector3, size: Vector3) -> void:
 	var cs := CollisionShape3D.new()
 	var bs := BoxShape3D.new()
 	bs.size = size

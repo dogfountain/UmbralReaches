@@ -24,7 +24,9 @@ extends RefCounted
 ##
 ## Caching: one mesh per (variant, quarter turn, style, size bucket ~12 % steps): calls with the same key return the SAME
 ## ArrayMesh (shared buffers, instancing-friendly). For scatter use a few sizes and vary yaw and scale per instance.
-## Budgets (LOD0): scatter stones 260-440 tris, boulders 1.8-3.8k, slabs 1.2-3.4k, cliff modules 7.5-11.5k, cairns ~1.5k.
+## Budgets (LOD0 as shipped, after the 25 Nov 10x pass; measured from art/models/rocks/*.glb, 30 Nov): scatter stones 40-44 tris,
+## boulders 180-380, slabs 120-340, cliff modules 750-1,150, cairns ~150. The hero landmarks' rock is not the library's: it carries
+## its own atlas (atlas_material; tools/blender/hero_rock_lib.py, 18-22k).
 
 const SHADER := preload("res://core/world/realm/rock_kit.gdshader")
 const BAKED := preload("res://core/world/realm/rock_baked.gdshader")
@@ -100,8 +102,6 @@ static func cairn(seed: int, size: Vector3, style: String) -> ArrayMesh:
 ## (the rift's rocks). Library meshes carry their own material.
 static func material(style: String) -> Material:
 	style = _style(style)
-	if style == "chalk":
-		style = "granite"
 	if _mats.has(style):
 		return _mats[style]
 	var m := ShaderMaterial.new()
@@ -115,22 +115,53 @@ static func material(style: String) -> Material:
 	m.set_shader_parameter("moss_tex", load(T + "ground_albedo.png"))
 	m.set_shader_parameter("moss_normal", load(T + "ground_normal.png"))
 	m.set_shader_parameter("detail_normal", load(T + "micro_normal.png"))
+	# (30 Nov, the visuals audit VIS-2 / LL-56: the old stone's tints leaned blue, x1.6 in the shader, one more cool push on the night:
+	# near-neutral greys now, the moon and the grade bring the cool)
 	match style:
 		"granite":
-			_p(m, {"tint": Color(0.6, 0.64, 0.74), "tint_alt": Color(0.5, 0.52, 0.58), "lichen": 0.45,
+			_p(m, {"tint": Color(0.62, 0.63, 0.66), "tint_alt": Color(0.52, 0.52, 0.54), "lichen": 0.45,
 				"moss_amount": 0.18, "moss_bias": -0.12, "rough_base": 0.84, "vcol_lichen": 1.0})
 		"mossy":
-			_p(m, {"tint": Color(0.52, 0.58, 0.64), "tint_alt": Color(0.44, 0.48, 0.52), "lichen": 0.6,
+			_p(m, {"tint": Color(0.56, 0.58, 0.58), "tint_alt": Color(0.47, 0.48, 0.48), "lichen": 0.6,
 				"moss_amount": 1.0, "moss_bias": 0.05, "rough_base": 0.88, "vcol_lichen": 1.0})
 		"basalt":
-			_p(m, {"tint": Color(0.36, 0.38, 0.46), "tint_alt": Color(0.28, 0.29, 0.34), "lichen": 0.15,
+			_p(m, {"tint": Color(0.37, 0.38, 0.42), "tint_alt": Color(0.28, 0.29, 0.31), "lichen": 0.15,
 				"moss_amount": 0.1, "moss_bias": -0.2, "rough_base": 0.72, "specular_amt": 0.45,
 				"normal_strength": 0.9, "tex_scale": 0.42})
 		"ash":
 			_p(m, {"tint": Color(0.36, 0.34, 0.36), "tint_alt": Color(0.24, 0.22, 0.23), "lichen": 0.0,
 				"moss_amount": 0.0, "rough_base": 0.9, "ember": 1.0, "soot": 0.55, "rim_amount": 0.18,
 				"tex_scale": 0.38})
+		"chalk":
+			# (30 Nov, the assets audit: chalk fell back to the granite here although the downs are chalk country) pale, ochre lichen
+			_p(m, {"tint": Color(0.78, 0.78, 0.76), "tint_alt": Color(0.66, 0.64, 0.6), "lichen": 0.5, "lichen_tint": Color(0.62, 0.52, 0.24),
+				"moss_amount": 0.25, "moss_bias": -0.1, "rough_base": 0.9, "vcol_lichen": 1.0})
 	_mats[style] = m
+	return m
+
+
+## The library's look (rock_baked.gdshader) for a hero mesh baked to an atlas of its OWN (`atlas` = its path without the _n.png /
+## _m.png suffix: the same packing as a family's, tools/blender/rocks/rocks.py bake), in a style: the Falling Mountain's cliff and the
+## Moonbridge's arch are the same stone as the outcrops and boulders round them. `extra`: uniforms over the style's (rim_amount ...).
+static func atlas_material(atlas: String, style: String, extra := {}) -> Material:
+	style = _style(style)
+	var key := "atlas|%s|%s|%s" % [atlas, style, str(extra)]
+	if _mats.has(key):
+		return _mats[key]
+	if not ResourceLoader.exists(atlas + "_n.png"):
+		return null
+	var m := ShaderMaterial.new()
+	m.shader = BAKED
+	m.set_shader_parameter("atlas_n", load(atlas + "_n.png"))
+	m.set_shader_parameter("atlas_m", load(atlas + "_m.png"))
+	var st: Array = STYLE[style]
+	m.set_shader_parameter("tile_albedo", load(TILES + "rk_%s_albedo.png" % st[0]))
+	m.set_shader_parameter("tile_detail", load(TILES + "rk_%s_detail.png" % st[0]))
+	m.set_shader_parameter("moss_albedo", load(TILES + "rk_moss_albedo.png"))
+	m.set_shader_parameter("moss_detail", load(TILES + "rk_moss_detail.png"))
+	_p(m, st[1])
+	_p(m, extra)
+	_mats[key] = m
 	return m
 
 
@@ -183,15 +214,23 @@ static var _fades := {}
 static func _fade_shader(src: Shader) -> Shader:
 	if _fades.has(src):
 		return _fades[src]
+	# the dither goes in at the head of fragment(): found by pattern, not by exact text (30 Nov, the assets audit: a replace of
+	# "void fragment() {" became a silent no-op the day the shader was reformatted, and the henge's stones blocked the camera again)
+	var re := RegEx.create_from_string("void\\s+fragment\\s*\\(\\s*\\)\\s*\\{")
+	var hit := re.search(src.code)
+	if hit == null:
+		push_error("RockKit: no fragment() in %s: the camera fade is off" % src.resource_path)
+		_fades[src] = src
+		return src
 	var sh := Shader.new()
-	sh.code = src.code.replace("void fragment() {", """void fragment() {
+	sh.code = src.code.left(hit.get_end()) + """
 	{
 		float cam_k = smoothstep(1.2, 3.5, length(VERTEX));
 		float ign = fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))));
 		if (ign > cam_k) {
 			discard;
 		}
-	}""")
+	}""" + src.code.substr(hit.get_end())
 	_fades[src] = sh
 	return sh
 
@@ -420,13 +459,16 @@ static func _build(fam: String, t: Dictionary, turn: bool, size: Vector3, style:
 	var k := (sc.x + sc.y + sc.z) / 3.0
 	var err: Vector2 = t.err
 	var mesh := ArrayMesh.new()
-	# a LOD with as many indices as LOD0 is refused by the server (an error a rock); a variant too small to simplify keeps fewer LODs
+	# a LOD with as many indices as LOD0 is refused by the server (an error a rock); a variant too small to simplify keeps fewer LODs.
+	# Each LOD must also be smaller than the last one kept (30 Nov, the assets audit: basalt columns_01-03 and cairns 02-03 shipped a
+	# LOD2 larger than their LOD1, and it was kept: more triangles at the far LOD than the middle one)
 	var lod_dict := {}
-	var n0: int = (lods[0] as PackedInt32Array).size()
-	if (lods[1] as PackedInt32Array).size() < n0:
-		lod_dict[err.x * k] = lods[1]
-	if (lods[2] as PackedInt32Array).size() < n0:
-		lod_dict[err.y * k] = lods[2]
+	var last: int = (lods[0] as PackedInt32Array).size()
+	for li in [1, 2]:
+		var nl: int = (lods[li] as PackedInt32Array).size()
+		if nl < last:
+			lod_dict[(err.x if li == 1 else err.y) * k] = lods[li]
+			last = nl
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], lod_dict)
 	mesh.surface_set_material(0, lib_material(fam, style))
 	mesh.resource_name = key

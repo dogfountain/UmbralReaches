@@ -128,7 +128,39 @@ static func shaft(host: Node3D, n: String, at_world: Vector3, out_dir: Vector3, 
 	# (Luke, 9 Nov: no fog volume and no rim / spill omnis per pane: four lights and a fog box on every
 	# window of the village cost the frame. The spot's own volumetric energy draws the cone.)
 	Flicker.on(l, l.light_energy, 0.06)        # (the energy after apply_illumination)
+	if gobo:
+		if l.is_inside_tree():
+			_gobo_watch(l)
+		else:
+			l.tree_entered.connect(_gobo_watch.bind(l), CONNECT_ONE_SHOT)
 	return l
+
+
+## (30 Nov, the tour's TOUR-7: an orange leaded lattice hung on the dark front of the next house in Hearthward's square) The
+## pane gobo is cast with no shadow, so it lands on whatever stands in the cone. Once the street's walls are in the world (a
+## moment after the light enters it), the cone's middle and its three upper and side edges are cast out to its range: a wall
+## in any of them (a surface whose normal is mostly level, past the window's own sill) drops the gobo. The warm cone stays.
+static func _gobo_watch(l: SpotLight3D) -> void:
+	if l.is_inside_tree():
+		l.get_tree().create_timer(0.6).timeout.connect(_gobo_check.bind(l), CONNECT_ONE_SHOT)
+
+
+static func _gobo_check(l: SpotLight3D) -> void:
+	if not is_instance_valid(l) or not l.is_inside_tree() or l.light_projector == null:
+		return
+	var space := l.get_world_3d().direct_space_state
+	var o := l.global_position
+	var b := l.global_basis.orthonormalized()
+	var a := deg_to_rad(l.spot_angle)
+	var axis := -b.z
+	for d: Vector3 in [axis, axis.rotated(b.x, a), axis.rotated(b.y, a), axis.rotated(b.y, -a)]:
+		var q := PhysicsRayQueryParameters3D.create(o + d * 0.3, o + d * l.spot_range, Layers.WORLD)
+		var hit := space.intersect_ray(q)
+		if hit.is_empty():
+			continue
+		if absf((hit.normal as Vector3).y) < 0.6 and o.distance_to(hit.position as Vector3) > 0.8:
+			l.light_projector = null
+			return
 
 
 ## The window light for a lit pane inside a model (a glTF house whose `window_glass` surface is lit): every

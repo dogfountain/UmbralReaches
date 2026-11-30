@@ -1,5 +1,6 @@
 extends RefCounted
-## THE WARDENS' LINE (the world pass): six beacon towers a hundred metres apart along the Pilgrims' Road, west to east. Lore:
+## THE WARDENS' LINE (the world pass): six beacon towers along the Pilgrims' Road, west to east, about a hundred metres apart
+## (stations 106, 104, 252, 102 and 104 m apart: the long gap is Hearthward's, where the town's own lamps kept the road). Lore:
 ## the Order's wardens kept the road lit tower to tower, so no pilgrim walked a night in the dark; when the wardens
 ## were gone the fires went out one by one and the line went dark from the west. The wanderer can light it again.
 ## Each tower is a stout 10 m keep, 12 m to the roof, built of the Order's big masonry:
@@ -8,18 +9,25 @@ extends RefCounted
 ##   - on the roof (a crenellated deck): a cresset that is COLD until the wanderer lights it (E; wardens_cresset.gd):
 ##     the flame, the warm lights and the far beacon come on, for good (saved); a cold pilot glow shows until then
 ##   - lighting all six pays out once (ash, iron, relic fragments) and is told in a toast
-## Placed by WK.find on the flattest open ground 30-45 m north or south of the road at each station; every tower
-## reserves its ground. Built once; the unlit tower costs a few meshes and one pilot light that fades with distance.
+## Placed by WK.place_first on the first open spot of fixed rows (z 26, 104, 14, 116, 60) at each station, then shifted along the
+## line; each door turns to the nearest way (WK.way_dir) and every tower terraces its ground. Three keeps in turn (wonder_towers.py:
+## kept whole; sooted with a broken crown; mossed under a timber hoard), so no two neighbours share an outline. Built once; the unlit
+## tower costs a few meshes and one pilot light that fades with distance; past 150 m its own far silhouette stands for it.
 
 const WK := preload("res://core/world/realm/wonders/r39/wonder_kit.gd")
 const Cresset := preload("res://core/world/realm/wonders/r39/wardens_cresset.gd")
 const Dress := preload("res://core/world/realm/wonders/r39/wonder_dress.gd")
 const Plan := preload("res://core/world/realm/wonders/r39/wonder_plan.gd")
+const LM := preload("res://core/world/realm/landmarks/landmark_kit.gd")
 
 const STATIONS := [-338.0, -232.0, -128.0, 124.0, 226.0, 330.0]
 const ALLOW := ["lanternwood", "kingsbarrows", "greyfell", "lastlight", "nave", "bellfall", "weirford", "sorrow", "downs"]
 const SELF := "res://core/world/realm/wonders/r39/wardens_line.gd"
-const KEEPS := ["wonder_wardens_tower.glb", "wonder_wardens_tower_b.glb", "wonder_wardens_tower_c.glb"]    ## tools/blender/wonder_towers.py: the same keep, other courses and weathering
+const KEEPS := ["wonder_wardens_tower.glb", "wonder_wardens_tower_b.glb", "wonder_wardens_tower_c.glb"]    ## tools/blender/wonder_towers.py: one keep in three states (whole; a broken crown; a timber hoard)
+## The places no tower may stand on: Saltmarket's and Weirford's yards (WK's), and the Bellfall's works ground.
+const SALT_KEEP := 48.0
+const WEIR_KEEP := 42.0
+const BELLFALL_WORKS := Rect2(465.25, 95.25, 64.0, 38.0)
 const RockKit := preload("res://core/world/realm/rock_kit.gd")
 const STONE := "wardens_stone.glb"      ## tools/blender/wardens_stone.py: the door stair's step module and the rubble stones
 const HI := 4.3                      ## the hall's half width
@@ -53,7 +61,8 @@ func _cands(x: float) -> Array:
 	for dx: float in [0.0, 14.0, -14.0, 28.0, -28.0, 44.0, -44.0]:
 		for z: float in [26.0, 104.0, 14.0, 116.0, 60.0]:
 			var c := Vector2(x + dx, z)
-			if (dx != 0.0 and RealmLayout.path_dist(c) < 14.0) or WK.in_town(c, 8.0) or c.distance_to(Vector2(324.0, 129.5)) < 48.0 or c.distance_to(Vector2(-294.0, 90.5)) < 42.0 or Rect2(465.25, 95.25, 64.0, 38.0).grow(14.0).has_point(c):
+			if (dx != 0.0 and RealmLayout.path_dist(c) < 14.0) or WK.in_town(c, 8.0) or c.distance_to(Vector2(WK.SALTMARKET_YARD.x, WK.SALTMARKET_YARD.y)) < SALT_KEEP \
+					or c.distance_to(Vector2(WK.WEIRFORD_YARD.x, WK.WEIRFORD_YARD.y)) < WEIR_KEEP or BELLFALL_WORKS.grow(14.0).has_point(c):
 				continue
 			# (map audit, 18 Nov: tower 4 stood IN the East March Wall at (152, 104), its room full of the wall's courses;
 			# tower 3 against the West Wall's own tower at (-142, 104); towers 5 and 6 20 m apart at the Nave. The line keeps
@@ -113,8 +122,13 @@ func _run(root: Node) -> void:
 
 
 func _tower(no: int, c: Vector2, glo: float, ghi: float) -> void:
-	var to_road := Vector2(0.0, signf(62.0 - c.y))
-	var a := atan2(to_road.y, -to_road.x)                     # local -x faces the road
+	# local -x (the door) faces the nearest way (30 Nov, the assets audit: it assumed the road ran straight along z 62 at every
+	# station, so the door faced north or south only, and all six keeps stood square to the map)
+	var to_road := WK.way_dir(c)
+	if to_road == Vector2.ZERO:
+		to_road = Vector2(0.0, signf(62.0 - c.y))
+	var a := atan2(to_road.y, -to_road.x)
+	var v := (no - 1) % KEEPS.size()
 	rot = Basis(Vector3.UP, a)
 	mid = Vector3(c.x, 0.0, c.y)
 	y0 = ghi + 0.25
@@ -149,14 +163,18 @@ func _tower(no: int, c: Vector2, glo: float, ghi: float) -> void:
 		_blk("stone_big", -2.5, HI, -HI, HI, dk - 0.7, dk, 0.94)
 		_blk("stone_big", -HI, -2.5, -HI, -2.5, dk - 0.7, dk, 0.94)
 		# the parapet merlons on the wall tops, corner posts
+		# (the broken crown, KEEPS[1]: its +z wall has lost its merlons and the +x +z corner post stands one course high, as the model
+		# has them: no solid where nothing is drawn)
 		for s: float in [-1.0, 1.0]:
 			for q in 5:
 				var t := -3.9 + 1.95 * float(q)
-				_blk("stone_big", t - 0.7, t + 0.7, s * (HI + WALL * 0.5) - 0.45, s * (HI + WALL * 0.5) + 0.45, top, top + 1.1, 0.98)
+				if not (v == 1 and s > 0.0):
+					_blk("stone_big", t - 0.7, t + 0.7, s * (HI + WALL * 0.5) - 0.45, s * (HI + WALL * 0.5) + 0.45, top, top + 1.1, 0.98)
 				_blk("stone_big", s * (HI + WALL * 0.5) - 0.45, s * (HI + WALL * 0.5) + 0.45, t - 0.7, t + 0.7, top, top + 1.1, 0.98)
 		for sx: float in [-1.0, 1.0]:
 			for sz: float in [-1.0, 1.0]:
-				_blk("stone_big", sx * (HI + WALL * 0.5) - 0.7, sx * (HI + WALL * 0.5) + 0.7, sz * (HI + WALL * 0.5) - 0.7, sz * (HI + WALL * 0.5) + 0.7, top, top + 1.8, 0.9)
+				var post := 0.6 if (v == 1 and sx > 0.0 and sz > 0.0) else 1.8
+				_blk("stone_big", sx * (HI + WALL * 0.5) - 0.7, sx * (HI + WALL * 0.5) + 0.7, sz * (HI + WALL * 0.5) - 0.7, sz * (HI + WALL * 0.5) + 0.7, top, top + post, 0.9)
 		k.kit.visual = true
 		# windows: lit slits on all four faces at two heights, a lamp in the hall, a fire by the door
 		var ex := rot * Vector3(1.0, 0.0, 0.0)
@@ -173,10 +191,15 @@ func _tower(no: int, c: Vector2, glo: float, ghi: float) -> void:
 		var hl := _w(-0.7, fl + 0.2, -2.2)
 		k.kit.lantern(hl, Vector3(0.26, 0.36, 0.26), rot)
 		k.lamp(hl + Vector3.UP * 0.25, Color(1.0, 0.66, 0.36), 1.1, 9.0)
-		k.fire(_w(-HI - WALL - 1.3, 0.7, 2.6), 0.55, 1.5, false)
-		k.kit.box("iron", _w(-HI - WALL - 1.3, 0.3, 2.6), Vector3(0.7, 0.6, 0.7), rot, true, 0.7)
-		k.kit.box("iron", _w(-HI - WALL - 1.3, 0.3, -1.0), Vector3(0.7, 0.6, 0.7), rot, true, 0.7)
-		k.fire(_w(-HI - WALL - 1.3, 0.7, -1.0), 0.55, 1.5, false)
+		# the two door cressets: the modelled iron cresset (props/lamp_cresset.glb, its bowl's stone top 1.02 m up) seated on the ground,
+		# its fire in the bowl, a solid of the kit's for its collider (30 Nov, the assets audit: they were 0.7 m iron cubes)
+		for cz: float in [2.6, -1.0]:
+			var cx := k.prop("lamp_cresset", _w(-HI - WALL - 1.3, 0.0, cz), a, 1.13, true)
+			var bowl := cx * Vector3(0.0, 1.02, 0.0)
+			k.fire(bowl, 0.55, 1.5, false)
+			k.kit.visual = false
+			k.kit.box("iron", cx.origin + Vector3.UP * 0.55, Vector3(0.5, 1.1, 0.5), rot, true, 0.7)
+			k.kit.visual = true
 		# the stair outside the door, from the ground up to the sill: the kit lays its ramp and the parapet cheeks' solids (visual off); the
 		# steps, skirts and cheeks drawn are wardens_stone.glb's, one per step, placed below (_ground_work)
 		var st := _door_stair()
@@ -205,26 +228,22 @@ func _tower(no: int, c: Vector2, glo: float, ghi: float) -> void:
 		k.kit.box("iron", cc0 + Vector3.UP * 0.5, Vector3(1.6, 1.0, 1.6), rot, true, 0.7)
 		k.kit.visual = true
 		_dress(no)
-	k.model(KEEPS[(no - 1) % KEEPS.size()], Transform3D(rot, mid + Vector3(0.0, y0, 0.0)))
-	_ground_work(no)     # (three weatherings of the one keep: kept, sooted from the beacon, mossed)
+	# (three states of the one keep: kept, sooted with a broken crown, mossed under a timber hoard; the soot is the old beacon's, burned
+	# for centuries before the Line went dark, so it is there whether or not the wanderer has lit this one again)
+	k.model(KEEPS[v], Transform3D(rot, mid + Vector3(0.0, y0, 0.0)))
+	_ground_work(no)
 	# the cresset's own nodes (never cached: they are toggled and saved by the player's lighting)
 	var cc := _w(0.0, dk, 0.0)
 	var flames: Array[Node3D] = k.fire(cc + Vector3.UP * 1.1, 2.8, 4.6, true, true)
 	var pilot: OmniLight3D = k.lamp(cc + Vector3.UP * 1.6, Color(0.55, 0.75, 1.0), 0.8, 8.0, true)
+	# the cold pilot: a soft blue glow card over the basin, turned to the eye (30 Nov, the assets audit: an unshaded 8-sided sphere,
+	# a faceted blue ball on six roofs along the road)
 	var pg := MeshInstance3D.new()
-	var sm := SphereMesh.new()
-	sm.radius = 0.22
-	sm.height = 0.44
-	sm.radial_segments = 8
-	sm.rings = 4
-	pg.mesh = sm
-	var gm := StandardMaterial3D.new()
-	gm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	gm.albedo_color = Color(0.55, 0.78, 1.0)
-	gm.emission_enabled = true
-	gm.emission = Color(0.5, 0.75, 1.0)
-	gm.emission_energy_multiplier = 0.9
-	pg.material_override = gm
+	pg.name = "PilotGlow"
+	var qm := QuadMesh.new()
+	qm.size = Vector2(1.1, 1.1)
+	pg.mesh = qm
+	pg.material_override = _pilot_mat()
 	pg.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	k.host.add_child(pg)
 	pg.position = cc + Vector3.UP * 1.4
@@ -240,6 +259,24 @@ func _tower(no: int, c: Vector2, glo: float, ghi: float) -> void:
 	cr.set("beacon_parent", k.host)
 	k.host.add_child(cr)
 	cr.position = cc + Vector3.UP * 1.0
+
+
+static var _pilot: StandardMaterial3D
+
+
+## The pilot's glow: additive, unshaded, a radial falloff, under the glow threshold (a pale blue that never blooms).
+static func _pilot_mat() -> StandardMaterial3D:
+	if _pilot == null:
+		_pilot = StandardMaterial3D.new()
+		_pilot.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_pilot.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_pilot.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		_pilot.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+		_pilot.albedo_texture = LM.soft_tex()
+		_pilot.albedo_color = Color(0.5, 0.72, 1.0, 0.85)
+		_pilot.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+		_pilot.disable_receive_shadows = true
+	return _pilot
 
 
 ## The door stair's numbers (the same on a cached boot: it reads the ground, nothing else): lo (the foot, set under the cut ground), hi (the

@@ -4,19 +4,21 @@ extends Node
 ##   1 CANOPY HAZE: moon shafts through the trees. The beams are the moon's own shadow map in the froxel fog (Hillaire, Frostbite 2015;
 ##     Wronski, AC4 2014): the canopy's real gaps, moving as its leaves move in the wind. What this adds is AIR for them to show in, only
 ##     where trees stand: one box FogVolume (canopy_haze.gdshader) follows the camera, its density eased by how many trees stand within
-##     FOREST_R m (a 16 m grid of every TreeBody shape's position, counted twice a second), its noise drifting on the wind. Open land stays
+##     FOREST_R m (a 16 m grid of every TreeBody and FloraBody shape's position, counted twice a second), its noise drifting on the wind. Open land stays
 ##     clear. Mist and drizzle thicken it; the weather's shaft_mul scales it.
 ##   2 CLOUD SHADOWS: a shadow-only quad high over the camera, its holes cut by drifting world noise (cloud_shadow.gdshader): moonlight and
 ##     shadow sweep across the land and through the fog with the weather's cloud cover, speed and direction (RDR2's cloud map, Ghost of
-##     Yotei's light-space cloud shadows). Within the moon's shadow reach (LightPolicy.MOON_FAR), which is where the eye is.
+##     Yotei's light-space cloud shadows). Within the moon's shadow reach (LightPolicy.MOON_FAR), which is where the eye is. The noise
+##     is fixed to a reference height (CLOUD_REF_Y), not the quad's: the shadows on the ground stay put as the camera climbs.
 ##   4 THE MOON'S LENS FLARE (world/post/lens_flare.gdshader): halo, starburst, ghosts and a streak, occluded by depth round the moon,
 ##     scaled by the moon's light now (an eclipse or a storm takes it). LightingQuality.FLARE: off / halo / full.
 ##   3 THE WEATHER'S LIGHT: WxState.light (core/weather/wx_state.gd, the weather intensity agent's contract) rendered every frame, eased:
 ##     the moon key's strength and colour (through Reg.light_key / light_tint, which the moon course multiplies in), the ambient's level
 ##     and tint, the fog medium (density, albedo, emission, anisotropy), a light the sky itself casts (fire sky, aurora: one shadowless
 ##     directional), the shafts' strength, the eye's exposure bias (Zone._adapt_eye reads `exposure_bias`), the fires' and lamps' response
-##     (Reg.fire_mul / lamp_flicker: Brazier and Interiors.Flicker). Until the weather publishes `light`, the same fields are derived
-##     from the kinds' weights at the camera by weather_light.gd (the design doc's table), so every kind already lights the world. Environment terms are applied as offsets (what was added is taken off again), as Weather does.
+##     (Reg.fire_mul / lamp_flicker: Brazier and Interiors.Flicker). WxState.light is the contract and is there from the first frame
+##     (wx_state.gd); weather_light.gd's table gives the medium it multiplies. Environment terms are applied as offsets (what was added
+##     is taken off again), as Weather does.
 ## Load by path (no class_name).
 
 const TickPhase := preload("res://core/util/tick_phase.gd")
@@ -26,6 +28,7 @@ const CanopyShader := preload("res://core/world/canopy_haze.gdshader")
 const CloudShader := preload("res://core/world/cloud_shadow.gdshader")
 const FlareShader := preload("res://world/post/lens_flare.gdshader")
 const WeatherLight := preload("res://core/world/weather_light.gd")
+const NodeHooks := preload("res://core/util/node_hooks.gd")
 
 const FOREST_R := 22.0                  ## m: trees counted round the camera
 const FOREST_FULL := 60.0               ## tree shapes within FOREST_R that make a full wood (roots and limbs count too)
@@ -34,9 +37,10 @@ const CELL_CAP := 200                   ## tree shapes a cell counts at most
 const BOX := Vector3(76.0, 28.0, 76.0)  ## the canopy haze box (m); its froxels are only those inside the fog's reach
 const BOX_DROP := 2.0                   ## m the box's floor sits under the camera's ground
 const CLOUD_UP := 58.0                  ## m over the camera
+const CLOUD_REF_Y := 0.0                ## world height the cloud noise is pinned to (see _clouds)
 const CLOUD_SIZE := 340.0
-const CLOUD_CLEAR := 0.18               ## a clear night's cover (the contract's identity is 0.2: broken thin cloud)
-const CLOUD_SPEED := 2.2                ## m/s a clear night's clouds drift
+const CLOUD_CLEAR := 0.2                ## a clear night's cover: the contract's identity (wx_state.gd LIGHT_CLEAR; this said 0.18, never used)
+const CLOUD_SPEED := 1.5                ## m/s a clear night's clouds drift: the contract's identity (this said 2.2, read only by a dead branch)
 const FLARE_GAIN := 0.55                ## the flare at the full moon's light (restrained: AAA flares are subtle)
 const FLASH_GLOW_E := 0.3               ## the sky light's energy just after a lightning flash (the afterglow, decaying)
 const FLASH_GLOW_C := Color(0.72, 0.8, 1.0)
@@ -51,6 +55,11 @@ var _haze_mat: ShaderMaterial
 var _drift := Vector3.ZERO
 var _cloud: MeshInstance3D
 var _cloud_mat: ShaderMaterial
+## The ground's own far cloud shadows (realm_ground.gdshaderinc `cloud_far_*`, 30 Nov, the visuals audit VIS-4): past the moon's
+## shadow reach the quad's shadow is gone, so the ground evaluates the same noise itself. Shared material (RealmLand loads it).
+const GROUND_MAT := "res://art/materials/realm_ground.tres"
+var _ground_mat: ShaderMaterial
+var _ground_cover := -1.0
 var _cloud_off := Vector2.ZERO
 var _sky_key: DirectionalLight3D
 var _flare: MeshInstance3D
@@ -65,12 +74,13 @@ var _alb_held := false                  ## the weather's albedo / emission is on
 var _emit_held := false
 var _player: Node3D
 var _light_rev := -1
+var _flare_last := Vector3(-1.0, -1.0, -1.0)   ## gain, level, tint's red last written to the flare (written only on change)
+var _flare_tint := Color.BLACK
 var _light_hot := 3.0
 var _afterglow := 0.0                   ## 0..1: what is left of the last lightning flash's light
 var _wx: Object = load("res://core/weather/wx_state.gd")
 var _log := "--air-log" in OS.get_cmdline_user_args()   ## look-dev: the forest weight twice a second
 var _cards_on := false                  ## realm_vistas.gd builds its shaft cards hidden unless the tier is Low
-const _NONE := {}
 var _derived := {}                      ## weather_light.gd's fields, reused every frame (every key rewritten, nothing allocated)
 var _warm := 4.0                        ## s the haze volume stays drawn (at no density) after load: its fog pipeline compiles behind the cover
 ## the eased light state (clear-night identity), public for the zone's eye and for debugging
@@ -99,7 +109,7 @@ func _ready() -> void:
 	name = "NightAir"
 	WxState.key_by_air = true                # (this node renders the weather's key, ambient and sky light: weather_fx's stand-in stands down)
 	_t = TickPhase.first(self, 0.5)
-	get_tree().node_added.connect(_on_added)
+	NodeHooks.watch(self, &"CollisionShape3D", _on_added)      # one node_added hook for the tree (perf audit PERF-8)
 	for n in get_tree().root.find_children("*", "CollisionShape3D", true, false):
 		_on_added(n)
 	_haze = FogVolume.new()
@@ -214,7 +224,7 @@ func _process(dt: float) -> void:
 			for n in get_tree().get_nodes_in_group(&"moon_shaft_cards"):
 				(n as Node3D).visible = cards
 	# the second ease of the published light (0.25 s) rests once the light has held for three seconds (WxState.light_rev counts the frames it moved)
-	if WxState.light_rev != _light_rev or not (_wx.get(&"light") is Dictionary):
+	if WxState.light_rev != _light_rev:
 		_light_rev = WxState.light_rev
 		_light_hot = 3.0
 	if _light_hot > 0.0:
@@ -232,7 +242,7 @@ func _process(dt: float) -> void:
 func _lens() -> void:
 	var lv := LightingQuality.flare()
 	if _moon == null or not is_instance_valid(_moon):
-		_moon = get_tree().root.find_child("Moon", true, false) as DirectionalLight3D
+		_find_moon()
 	var g := 0.0
 	if lv > 0 and _moon != null and _moon.visible and _moon.global_basis.z.y > -0.05:
 		g = clampf(_moon.light_energy / Atmosphere.MOON_ENERGY, 0.0, 1.6) * FLARE_GAIN * (1.0 - Reg.indoor)
@@ -240,9 +250,23 @@ func _lens() -> void:
 	if _flare.visible != on:
 		_flare.visible = on
 	if on:
-		_flare_mat.set_shader_parameter(&"gain", g)
-		_flare_mat.set_shader_parameter(&"level", lv)
-		_flare_mat.set_shader_parameter(&"tint", _moon.light_color)
+		# (written when they change: three material writes every frame before, LL-24)
+		if absf(g - _flare_last.x) > 0.002 or float(lv) != _flare_last.y:
+			_flare_last = Vector3(g, float(lv), 0.0)
+			_flare_mat.set_shader_parameter(&"gain", g)
+			_flare_mat.set_shader_parameter(&"level", lv)
+		if not _moon.light_color.is_equal_approx(_flare_tint):
+			_flare_tint = _moon.light_color
+			_flare_mat.set_shader_parameter(&"tint", _flare_tint)
+
+
+## The zone's own Moon: this node's parent is the LightDirector, a child of the zone (by path; it was a find_child over the whole
+## tree every frame while missing). Headless probes without a zone keep the old search.
+func _find_moon() -> void:
+	var zone: Node = get_parent().get_parent() if get_parent() != null else null
+	_moon = zone.get_node_or_null(^"Moon") as DirectionalLight3D if zone != null else null
+	if _moon == null and Engine.get_process_frames() % 60 == 0:
+		_moon = get_tree().root.find_child("Moon", true, false) as DirectionalLight3D
 
 
 # --- 1 canopy haze ------------------------------------------------------------------------------------------
@@ -273,13 +297,43 @@ func _clouds(at: Vector3, dt: float) -> void:
 	var on := LightingQuality.cloud_shadows() and Settings.shadow_quality > 0 and cloud_cover > 0.01 and key_mul > 0.05
 	if _cloud.visible != on:
 		_cloud.visible = on
+	if _ground_mat == null:
+		_ground_mat = load(GROUND_MAT) as ShaderMaterial
 	if not on:
+		if _ground_cover != 0.0 and _ground_mat != null:
+			_ground_cover = 0.0
+			_ground_mat.set_shader_parameter(&"cloud_far_cover", 0.0)
 		return
 	_cloud_off += cloud_dir.normalized() * cloud_speed * dt
-	# the quad moves with the camera in whole metres; the pattern is in world space, so it never swims
-	_cloud.global_position = Vector3(roundf(at.x), at.y + CLOUD_UP, roundf(at.z))
+	if _ground_mat != null:
+		# the far land reads the same field pinned at CLOUD_REF_Y (the ground shader projects along moon_dir_w itself)
+		var gc := clampf(cloud_cover, 0.0, 0.97)
+		if absf(gc - _ground_cover) > 0.002:
+			_ground_cover = gc
+			_ground_mat.set_shader_parameter(&"cloud_far_cover", gc)
+		_ground_mat.set_shader_parameter(&"cloud_far_drift", _cloud_off)
+	# the quad moves with the camera in whole metres; the pattern is in world space, so it never swims as he walks
+	var qy := at.y + CLOUD_UP
+	_cloud.global_position = Vector3(roundf(at.x), qy, roundf(at.z))
 	_cloud_mat.set_shader_parameter(&"cover", clampf(cloud_cover, 0.0, 0.97))
-	_cloud_mat.set_shader_parameter(&"offset", _cloud_off)
+	# ... nor as he climbs (30 Nov, the visuals audit LL-22): the quad rides at the camera's height, and its shadow lands on the
+	# ground along the moon, so a pattern fixed in x, z slid over the land a metre for every metre climbed (the moon at 46 deg). The
+	# noise is read as if the quad stood at CLOUD_REF_Y: a ground point then takes noise(its x, z + (CLOUD_REF_Y - its height) x the
+	# moon's slope - drift), whatever the camera's height. (cloud_shadow.gdshader reads noise(wpos.xz - offset) on the quad.)
+	_cloud_mat.set_shader_parameter(&"offset", _cloud_off + cloud_slide(qy))
+
+
+## How far (x, z) to shift the cloud noise read at height `y` so that it lands on the ground as if read at CLOUD_REF_Y: the moon's
+## horizontal run per metre of height (toward the moon) times the height above the reference. Zero with no moon or one near the horizon.
+func cloud_slide(y: float) -> Vector2:
+	if _moon == null or not is_instance_valid(_moon):
+		_find_moon()
+		if _moon == null:
+			return Vector2.ZERO
+	var d := _moon.global_basis.z
+	if d.y < 0.08:
+		return Vector2.ZERO
+	return Vector2(d.x, d.z) / d.y * (y - CLOUD_REF_Y)
 
 
 # --- 3 the weather's light ---------------------------------------------------------------------------------------
@@ -297,16 +351,12 @@ func _clouds(at: Vector3, dt: float) -> void:
 ## grey", "should the mountains be so grey in the distance?"; a still of the Realm with these values read off the Environment:
 ## docs/PROBLEMS.md).
 func _read_light(dt: float) -> void:
-	var L: Variant = _wx.get(&"light")      # (a static var read through the script object: absent until the weather publishes it)
-	var pub := L is Dictionary
-	var d: Dictionary = L if pub else _NONE
-	if not pub:
-		# until the weather publishes its light: the same fields from the kinds at the camera (weather_light.gd)
-		WeatherLight.derive(WxState.w, _derived, Atmosphere.MOON_COLOR, _base_aniso, CLOUD_CLEAR)
-		d = _derived
+	# (30 Nov, the visuals audit LL-23: WxState.light is a Dictionary from the first frame (wx_state.gd), so the "not yet published"
+	# path that read weather_light.gd's table in its place, and its CLOUD_SPEED / CLOUD_CLEAR, never ran: removed)
+	var d: Dictionary = WxState.light
 	var k := 1.0 - exp(-4.0 * dt)
 	key_mul = lerpf(key_mul, float(d.get("key_mul", 1.0)), k)
-	key_tint = key_tint.lerp(_col(d.get("key_color", null), Color.WHITE, not pub), k)
+	key_tint = key_tint.lerp(_col(d.get("key_color", null), Color.WHITE, false), k)
 	ambient_mul = lerpf(ambient_mul, float(d.get("ambient_mul", 1.0)), k)
 	ambient_tint = ambient_tint.lerp(_col(d.get("ambient_tint", null), Color.WHITE, false), k)
 	sky_emission = lerpf(sky_emission, float(d.get("sky_emission", 0.0)), k)
@@ -318,35 +368,26 @@ func _read_light(dt: float) -> void:
 	var fa: Variant = d.get("fog_albedo", null)
 	var fe: Variant = d.get("fog_emission", null)
 	var an: Variant = d.get("fog_aniso", null)
-	if pub:
-		# the contract: the albedo a multiplier on the lighting's own, the emission added to it (the kinds give it as the light it
-		# adds: the Environment's emission is colour x its energy, so the colour takes it over that energy), the anisotropy added.
-		# "The lighting's own" medium is the night's on a clear night and, under a weather, what this side's table gives that kind
-		# (weather_light.gd: a fog bank's air pale 0.3, a blizzard's 0.5, a dust storm's amber; blended by the kinds' weights at the
-		# camera): the published multipliers are tints near 1, and on the night's near-black air alone a fog bank was only a darker
-		# night (a still of it, 28 Nov).
-		WeatherLight.derive(WxState.w, _derived, Atmosphere.MOON_COLOR, _base_aniso, CLOUD_CLEAR)
-		var med := _base_albedo.lerp(_derived["fog_albedo"], float(_derived["fog_albedo_w"]))
-		if fa is Color:
-			fog_albedo = Color(med.r * (fa as Color).r, med.g * (fa as Color).g, med.b * (fa as Color).b)
-		if fe is Color:
-			var ee := maxf(_env.volumetric_fog_emission_energy, 0.001) if _env != null else 1.0
-			fog_emit = Color(_base_emit.r + (fe as Color).r / ee, _base_emit.g + (fe as Color).g / ee, _base_emit.b + (fe as Color).b / ee)
-		fog_albedo_k = lerpf(fog_albedo_k, 1.0 if fa is Color else 0.0, k)
-		fog_emit_k = lerpf(fog_emit_k, 1.0 if fe is Color else 0.0, k)
-		fog_aniso = lerpf(fog_aniso if fog_aniso >= 0.0 else _base_aniso, clampf(float(_derived["fog_aniso"]) + (float(an) if an != null else 0.0), -0.9, 0.9), k)
-	else:
-		fog_albedo_k = lerpf(fog_albedo_k, float(d.get("fog_albedo_w", 1.0)) if fa is Color else 0.0, k)
-		if fa is Color:
-			fog_albedo = fa
-		fog_emit_k = lerpf(fog_emit_k, float(d.get("fog_emission_w", 1.0)) if fe is Color else 0.0, k)
-		if fe is Color:
-			fog_emit = fe
-		fog_aniso = lerpf(fog_aniso if fog_aniso >= 0.0 else _base_aniso, float(an) if an != null else _base_aniso, k)
+	# the contract: the albedo a multiplier on the lighting's own, the emission added to it (the kinds give it as the light it
+	# adds: the Environment's emission is colour x its energy, so the colour takes it over that energy), the anisotropy added.
+	# "The lighting's own" medium is the night's on a clear night and, under a weather, what this side's table gives that kind
+	# (weather_light.gd: a fog bank's air pale 0.3, a blizzard's 0.5, a dust storm's amber; blended by the kinds' weights at the
+	# camera): the published multipliers are tints near 1, and on the night's near-black air alone a fog bank was only a darker
+	# night (a still of it, 28 Nov).
+	WeatherLight.derive(WxState.w, _derived, Atmosphere.MOON_COLOR, _base_aniso, CLOUD_CLEAR)
+	var med := _base_albedo.lerp(_derived["fog_albedo"], float(_derived["fog_albedo_w"]))
+	if fa is Color:
+		fog_albedo = Color(med.r * (fa as Color).r, med.g * (fa as Color).g, med.b * (fa as Color).b)
+	if fe is Color:
+		var ee := maxf(_env.volumetric_fog_emission_energy, 0.001) if _env != null else 1.0
+		fog_emit = Color(_base_emit.r + (fe as Color).r / ee, _base_emit.g + (fe as Color).g / ee, _base_emit.b + (fe as Color).b / ee)
+	fog_albedo_k = lerpf(fog_albedo_k, 1.0 if fa is Color else 0.0, k)
+	fog_emit_k = lerpf(fog_emit_k, 1.0 if fe is Color else 0.0, k)
+	fog_aniso = lerpf(fog_aniso if fog_aniso >= 0.0 else _base_aniso, clampf(float(_derived["fog_aniso"]) + (float(an) if an != null else 0.0), -0.9, 0.9), k)
 	shaft_mul = lerpf(shaft_mul, float(d.get("shaft_mul", 1.0)), k)
 	exposure_bias = lerpf(exposure_bias, float(d.get("exposure_bias", 0.0)), k)
 	cloud_cover = lerpf(cloud_cover, float(d.get("cloud_cover", CLOUD_CLEAR)), k)
-	cloud_speed = lerpf(cloud_speed, float(d.get("cloud_speed", 1.5)) if pub else float(d.get("cloud_speed", 1.0)) * CLOUD_SPEED, k)   # (published: m/s)
+	cloud_speed = lerpf(cloud_speed, float(d.get("cloud_speed", CLOUD_SPEED)), k)   # (m/s)
 	var cd: Variant = d.get("cloud_dir", null)
 	var want_dir: Vector2 = cd if cd is Vector2 and (cd as Vector2).length() > 0.01 else WxState.dir
 	cloud_dir = cloud_dir.lerp(want_dir.normalized(), k)
@@ -428,8 +469,7 @@ func _offset(prop: String, want: float) -> void:
 func _exit_tree() -> void:
 	WxState.key_by_air = false
 	WxState.forest = 0.0
-	if get_tree().node_added.is_connected(_on_added):
-		get_tree().node_added.disconnect(_on_added)
+	NodeHooks.unwatch(self)
 	Reg.light_key = 1.0
 	Reg.light_tint = Color.WHITE
 	Reg.shaft_mul = 1.0

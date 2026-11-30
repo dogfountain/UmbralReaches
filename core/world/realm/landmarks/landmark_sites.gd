@@ -33,6 +33,7 @@ const CLIFF_END_BACK := 34.0                  ## the cliff mass's near end lies 
 ## (was 20: the land's ridge then stood 25-40 m high at 16-20 m behind the pool, in front of the model's faces (z -12.4 .. -24.6) and
 ## over the water curtains, so the fall showed only at its foot (stills, 29 Nov). At 34 the land is under the model's faces everywhere.)
 const CLIFF_ADD := 40.0
+const CAVE_AT := Vector2(-366.1, -176.1)      ## the lookout cave's middle (falling_mountain.gd's CAVE_* in the fall's frame, as built)
 ## The river's first points, pool to the old river: the pool's outlet at its south rim, then round the keep's west
 ## and the camp's south (the Greyfell's west bailey camp stands at about (-337, -101) before the Reaches spread).
 const RIVER_HEAD := [Vector2(-352.0, -139.0), Vector2(-356.0, -124.0), Vector2(-352.0, -107.0), Vector2(-338.0, -91.0), Vector2(-326.0, -86.0)]
@@ -51,22 +52,24 @@ const REGIONS := [
 	{"id": "fallmtn", "name": "The Falling Mountain", "c": Vector2(-350.0, -176.0), "r": 40.0, "biome": "crag", "tier": 2,
 		"purpose": "a signature landmark (docs/world_aaa/landmarks.md): a peak at the Crowns' west end, the Sorrow born from a two-stage fall into a plunge pool; a ledge path behind the water to a lookout cave with a shrine and a chest; a hermit's camp on the pool's bank",
 		"lore": "The Sorrow does not rise from a spring. It falls from a cleft the mountain keeps, grey with ash, and the pool at its foot has never been still."},
-	{"id": "drowned_tower", "name": "The Drowned Tower", "c": Vector2(322.0, -2.0), "r": 24.0, "biome": "fen", "tier": 2,
+	{"id": "drowned_tower", "name": "The Drowned Tower", "c": ISLE, "r": 24.0, "biome": "fen", "tier": 2,
 		"purpose": "a signature landmark: a leaning tower on a rock island in Stillwater, one window lit at night; a causeway of stepping stones, a spiral stair, a lit room with a find and a page",
 		"lore": "The lamplighters' first watch. When the lake rose, its keeper stayed. Someone still trims the lamp."},
-	{"id": "moonbridge", "name": "The Moonbridge", "c": Vector2(0.0, 326.0), "r": 36.0, "biome": "heath", "tier": 2,
+	{"id": "moonbridge", "name": "The Moonbridge", "c": ARCH_C, "r": 36.0, "biome": "heath", "tier": 2,
 		"purpose": "a signature landmark: a natural rock arch on the downs' south crest, moonlight through it onto a ring of standing stones; a stair up its back and a walk along its crest to a find and a view",
 		"lore": "The wind cut it, the shepherds say, and the moon keeps the key. On the right night the stones remember what they were for."},
 ]
 
 const SLOTS := {
 	"fallmtn": [
-		{"kind": "poi", "at": Vector2(-350.0, -152.0), "note": "the plunge pool: the fall, the hermit's camp on its west bank, the ledge path's foot"},
-		{"kind": "poi", "at": Vector2(-358.0, -190.0), "note": "the lookout cave behind the fall (shrine, chest), 33 m up"}],
+		{"kind": "poi", "at": POOL_C, "note": "the plunge pool: the fall, the hermit's camp on its west bank, the ledge path's foot"},
+		# (30 Nov, the assets audit: the slot was (-358, -190) after the cave moved to the model, 15 m off it; the cave's middle as
+		# built is fall_xf() * (-11.5, 33, -26.6) = (-366.1, -176.1))
+		{"kind": "poi", "at": CAVE_AT, "note": "the lookout cave behind the fall (shrine, chest), 33 m up"}],
 	"drowned_tower": [
-		{"kind": "poi_wet", "at": Vector2(322.0, -2.0), "note": "the Drowned Tower on its island: the door, the spiral stair, the lit room"}],
+		{"kind": "poi_wet", "at": ISLE, "note": "the Drowned Tower on its island: the door, the spiral stair, the lit room"}],
 	"moonbridge": [
-		{"kind": "poi", "at": Vector2(0.0, 326.0), "note": "the Moonbridge's foot: the ring of standing stones under the arch, the stair up its back"}],
+		{"kind": "poi", "at": ARCH_C, "note": "the Moonbridge's foot: the ring of standing stones under the arch, the stair up its back"}],
 }
 
 ## Viewpoints a landmark must be seen from: [from, to, count, landmark id]. A few small clearings along each line (tree_clear),
@@ -167,6 +170,8 @@ static func head_shape(x: float, z: float, h: float) -> float:
 static func prepare(which: String) -> void:
 	match which:
 		"fall":
+			# (the two rects reach further toward the cliff than out over the pool: x +-30 / +-24 and z -30..+26 / -24..+16 round centres
+			# 10 m and 26 m toward the cliff along fall_dir(): the pool's banks, then the face, the shelf and the cave behind the fall)
 			var d := fall_dir()
 			WorldLanes.register_site("fall_pool", Rect2(POOL_C + d * 10.0 - Vector2(30.0, 30.0), Vector2(60.0, 56.0)), 0.6, 80.0)
 			WorldLanes.register_site("fall_face", Rect2(POOL_C + d * 26.0 - Vector2(24.0, 24.0), Vector2(48.0, 40.0)), 0.6, 160.0)

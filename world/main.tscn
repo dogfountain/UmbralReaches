@@ -2,7 +2,6 @@
 
 [ext_resource type="Script" path="res://world/main.gd" id="1_pk0e4"]
 [ext_resource type="Environment" path="res://world/zones/ascension/environment.tres" id="2_oypec"]
-[ext_resource type="Material" path="res://art/materials/terrain.tres" id="3_m3fen"]
 [ext_resource type="ArrayMesh" path="res://world/zones/ascension/terrain_mesh.res" id="4_u2g0j"]
 [ext_resource type="Shape3D" path="res://world/zones/ascension/terrain_shape.res" id="5_nt7of"]
 [ext_resource type="Material" path="res://art/materials/stone.tres" id="6_umvl8"]
@@ -417,7 +416,7 @@ directional_shadow_max_distance = 60.0
 [node name="Zone" type="Node3D" parent="." unique_id=1030490283]
 
 [node name="Terrain" type="MeshInstance3D" parent="Zone" unique_id=1513496230]
-material_override = ExtResource("3_m3fen")
+visible = false
 mesh = ExtResource("4_u2g0j")
 
 [node name="TerrainBody" type="StaticBody3D" parent="Zone" unique_id=1777529055]
@@ -758,14 +757,15 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.55, 0)
 [node name="Pitch" type="Node3D" parent="Player/CameraRig" unique_id=1671197470]
 
 [node name="SpringArm" type="SpringArm3D" parent="Player/CameraRig/Pitch" unique_id=454005728]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.5, 0, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.95, 0, 0)
 shape = SubResource("SphereShape3D_ddr8p")
-spring_length = 4.4
+spring_length = 3.7
 margin = 0.25
 
 [node name="Camera" type="Camera3D" parent="Player/CameraRig/Pitch/SpringArm" unique_id=1909450099]
+h_offset = 0.12
 current = true
-fov = 58.0
+fov = 54.0
 far = 900.0
 
 [node name="Grade" type="CanvasLayer" parent="." unique_id=1394081733]

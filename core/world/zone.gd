@@ -12,10 +12,11 @@ extends Node3D
 
 var _gloom_target := 0.0
 var _gloom_vis := 0.0
-var _eye := 1.0                      ## the eye's exposure: dips in a firelit room, recovers in the night (never above 1)
+var _eye := 1.0                      ## the eye's exposure: dips in a firelit room, recovers in the night (never above 1.15: the weather's bias)
 var _eye_t := 0.0
 var _eye_in := 0.0
 const LoadingScreen := preload("res://ui/loading_screen.gd")
+const TickPhase := preload("res://core/util/tick_phase.gd")
 const QUICK_SCALES := [0.0, 1.0, 0.85, 0.7, 0.5]
 var _quick_scale_step := 0
 var _lights: Array[Light3D] = []
@@ -25,6 +26,7 @@ var _boot_t0 := 0
 
 func _ready() -> void:
 	_boot_t0 = Time.get_ticks_usec()
+	_eye_t = TickPhase.first(self, 0.25)
 	# cover the build and the shader warm-up (ui/loading_screen.gd; skipped under zz/ harnesses)
 	LoadingScreen.open(self)
 	var gw := GlyphWarm.new()        # every glyph in its font cache before text draws it (ui/glyph_warm.gd: the render thread)
@@ -175,13 +177,13 @@ func _process(delta: float) -> void:
 
 ## Eye adaptation (24 Nov lighting pass; LightingQuality.EYE_ADAPT, Medium and High, free): in a warm room the exposure eases down a
 ## tenth (the eye takes the fire, the frame does not blow out), and stepping back out it recovers slowly (about 4 s) so the night
-## first reads a little darker and then opens. Clamped to 1.0: the night never brightens itself. A plain script ease instead of
-## the camera's auto exposure, whose mapping can lift a dark night. Interiors.at is a few box tests, read four times a second.
+## first reads a little darker and then opens. The room never brightens the night (the room's want is at most 1.0); only the
+## weather's bias may lift it, and never above 1.15 (a whiteout). A plain script ease instead of the camera's auto exposure, whose
+## mapping can lift a dark night. Interiors.at is a few box tests, read four times a second (a TickPhase tick: umbral-donts).
 const EYE_ROOM := 0.9
 const EYE_IN_RATE := 0.35            ## per second down into a room (about 0.3 s)
 const EYE_OUT_RATE := 0.025          ## per second back out (about 4 s)
-var _night_air: Node = null           ## core/world/night_air.gd (the weather's exposure bias)
-var _night_air_tries := 0
+var _night_air: Node = null           ## core/world/night_air.gd (the weather's exposure bias): LightDirector's child, looked up by path
 
 
 func _adapt_eye(delta: float) -> void:
@@ -192,13 +194,14 @@ func _adapt_eye(delta: float) -> void:
 	else:
 		_eye_t -= delta
 		if _eye_t <= 0.0:
-			_eye_t = 0.25
+			_eye_t = TickPhase.next(_eye_t, 0.25)
 			_eye_in = Interiors.at(_player.global_position) if _player != null and _player.is_inside_tree() else 0.0
 	# the weather's eye (WxState.light.exposure_bias through NightAir, in stops): an eclipse darker, a whiteout brighter; never above 1.15
 	var bias := float(_night_air.get("exposure_bias")) if _night_air != null and is_instance_valid(_night_air) else 0.0
-	if _night_air == null and _night_air_tries < 10 and Engine.get_process_frames() % 120 == 0:
-		_night_air_tries += 1                 # (looked for ten times over the load, then never: --no-light-director has none)
-		_night_air = get_tree().root.find_child("NightAir", true, false)
+	if _night_air == null and Engine.get_process_frames() % 120 == 0:
+		# (30 Nov: by path, LightDirector's own child (light_director.gd adds it), not a find_child over the whole tree, which ran up to
+		# ten times over ~110k nodes; --no-light-director has none, and the path costs nothing)
+		_night_air = get_node_or_null(^"LightDirector/NightAir")
 	var want := minf(lerpf(1.0, EYE_ROOM, _eye_in) * pow(2.0, bias), 1.15)
 	var next := move_toward(_eye, want, (EYE_IN_RATE if want < _eye else EYE_OUT_RATE) * delta)
 	if not is_equal_approx(next, _eye):
@@ -210,7 +213,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("toggle_grade"):
 		Settings.grade_enabled = not Settings.grade_enabled
 		Settings.apply()
-	elif event.is_action_pressed("render_scale"):
+	elif event.is_action_pressed("render_scale") and (OS.has_feature("editor") or "--dev" in OS.get_cmdline_user_args()):      # F4: a dev key, as F8 (UI-19; world/main.gd _dev_keys)
 		_quick_scale_step = (_quick_scale_step + 1) % QUICK_SCALES.size()
 		Settings.render_scale = QUICK_SCALES[_quick_scale_step]
 		Settings.apply()
@@ -297,6 +300,16 @@ func refresh_lights() -> void:
 			_lights.append(light)
 
 
+## The whole night's lights after the Realm's build (LightPolicy.realm_pass hands over the list it already walked). The cache was
+## taken once at finish_zone_setup, before the Realm modules added their ~477 lights, so a Shadows or preset change in play never
+## reached them (30 Nov, the visuals audit LL-17).
+func set_cached_lights(list: Array) -> void:
+	_lights.clear()
+	for node: Variant in list:
+		if node is Light3D and is_instance_valid(node):
+			_lights.append(node as Light3D)
+
+
 func _on_window_resized() -> void:
 	_apply_output()
 	_apply_render_scale()
@@ -365,19 +378,27 @@ func output_height() -> int:
 	return w.size.y
 
 
-const GRADE_SHARPEN := 1.85                 ## grade.gdshader's default `sharpen`
+## The grade's unsharp mask as its material authors it (world/post/grade_material.tres), read once. (30 Nov: this was a const 1.85
+## that overwrote the material's 1.15 on every settings apply, so the material's value never reached the screen and the speckle of
+## the dithered shadows and fades was sharpened half again: the visuals audit, VIS-5.)
+var _sharpen_base := -1.0
 
 
-## Anti-aliasing on the root viewport (Settings.aa_mode): one method at a time.
+## Anti-aliasing on the root viewport (Settings.aa_mode): one method at a time. TAA below 1:1 is FSR 2 (_apply_render_scale):
+## the temporal resolve and the upscale in one pass.
 func _apply_aa() -> void:
 	var vp := get_viewport()
 	var m := Settings.aa_mode
 	vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if m == 1 else (Viewport.SCREEN_SPACE_AA_SMAA if m == 2 else Viewport.SCREEN_SPACE_AA_DISABLED)
-	vp.use_taa = m == 3
+	vp.use_taa = m == 3 and vp.scaling_3d_mode != Viewport.SCALING_3D_MODE_FSR2     # (FSR 2 is its own temporal AA)
 	vp.msaa_3d = Viewport.MSAA_2X if m == 4 else (Viewport.MSAA_4X if m == 5 else Viewport.MSAA_DISABLED)
+	# a temporal resolve is on (TAA, or FSR 2 below 1:1: both only for aa_mode 3): the flora dithers may vary per frame (LL-52)
+	RenderingServer.global_shader_parameter_set(&"taa_on", 1.0 if m == 3 else 0.0)
 	# the grade's unsharp mask eases off when an AA method already crisps the edges (no soft-and-sharp stack)
 	if _grade_mat != null:
-		_grade_mat.set_shader_parameter("sharpen", GRADE_SHARPEN * (0.5 if m != 0 else 1.0))
+		if _sharpen_base < 0.0:
+			_sharpen_base = float(_grade_mat.get_shader_parameter("sharpen"))
+		_grade_mat.set_shader_parameter("sharpen", _sharpen_base * (0.5 if m != 0 else 1.0))
 
 
 func _apply_render_scale() -> void:
@@ -396,6 +417,12 @@ func _apply_render_scale() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--scale-k="):
 			s *= float(a.trim_prefix("--scale-k="))         # A/B in perf runs (measurement only)
-	vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if s < 0.999 else Viewport.SCALING_3D_MODE_BILINEAR
+	# 30 Nov (the visuals audit, VIS-5): with TAA chosen, below 1:1 the upscale is FSR 2: the temporal resolve and the upscale in one
+	# pass, at the same internal rows (the 960-row cap is unchanged: it only changes how those rows reach the screen). The night's
+	# dither (the soft moon penumbra, FADE_SELF hand-overs, the leaf fades, cloud edges) is resolved over frames instead of sharpened
+	# into speckle. At 1:1 TAA stays TAA (FSR 2 there would be TAA at a higher cost).
+	var fsr2 := Settings.aa_mode == 3 and s < 0.999
+	vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR2 if fsr2 else (Viewport.SCALING_3D_MODE_FSR if s < 0.999 else Viewport.SCALING_3D_MODE_BILINEAR)
 	vp.fsr_sharpness = 2.0
 	vp.scaling_3d_scale = s
+	vp.use_taa = Settings.aa_mode == 3 and not fsr2

@@ -41,8 +41,8 @@ const REGIONS := [
 		"lore": "The charcoal burners stayed when the town went north. Their stacks still smoke on nights without wind."},
 	# --- the East Reach (beyond the Pans and the Anchorholds) ----------------------------------------------
 	{"id": "bellfall", "name": "The Bellfall", "rect": Rect2(459.0, 109.5, 96.0, 57.0), "biome": "crag", "tier": 3,
-		"purpose": "a crater in the fields under Lastlight's south wall where the eighth bell came down: the bell, cracked, half sunk in scorched rock (the Crowns' east corner is the Stair's: Endgame)",
-		"lore": "The Founder cast seven bells for the Stair. The eighth was cast in the sky, and the sky let it fall."},
+		"purpose": "a crater in the fields under Lastlight's south wall where the Order's own bell came down: the bell, cracked, half sunk in scorched rock (the Crowns' east corner is the Stair's: Endgame)",
+		"lore": "Not the Founder's. The Order hung its own bell over the summit on the Night, and the sky let it fall."},
 	{"id": "lastlight", "name": "Lastlight", "rect": Rect2(390.0, -76.5, 165.0, 204.0), "biome": "meadow", "tier": 2,
 		"purpose": "the walled waystation at the road's east end: a gate that stays shut, an inn, a watch, travellers",
 		"lore": "The last lamp the pilgrims saw before the road turned to the mountain. Lastlight still lights it."},
@@ -141,8 +141,8 @@ const PATHS := [
 	{"id": "cairn_track", "w": 1.4, "pts": [NAVE_DOOR, Vector2(429.0, 235.5), Vector2(423.0, 283.5), Vector2(435.0, 337.5), Vector2(450.0, 403.5)]},
 	# the Anchorholds' foot round the rift's west berm to its forecourt
 	{"id": "bell_link", "w": 1.4, "pts": [Vector2(294.0, -121.5), Vector2(339.0, -133.5), Vector2(387.0, -139.5), Vector2(394.5, -94.5), Vector2(399.0, -49.5), Vector2(399.0, -13.5), Vector2(420.0, 2.0), Vector2(438.0, 6.0), Vector2(464.0, 4.0)]},     # (its last turns are the endgame's, moved rigidly with Endgame.O (+154): (266, 2) (284, 6) (310, 4) of the old Realm; the spread points ran it over the rift's west berm)
-	# nave_track to the eighth bell's crater under Lastlight's south wall
-	{"id": "bellfall_way", "w": 1.2, "pts": [Vector2(438.0, 127.5), Vector2(462.0, 127.5), Vector2(483.0, 132.0)]},
+	# nave_track to the Bellfall's crater (the Order's bell) under Lastlight's south wall
+	{"id": "bellfall_way", "w": 1.2, "pts": [Vector2(447.0, 124.5), Vector2(462.0, 127.5), Vector2(483.0, 132.0)]},     # (30 Nov, MAP-12: it began at (438, 127.5), 9.5 m off nave_track's turn, which moved 14 m east round the pit: it starts on that vertex now)
 ]
 
 ## These ways wander between their vertices (RealmLayout.MEANDER_IDS' schema: metres of swing).

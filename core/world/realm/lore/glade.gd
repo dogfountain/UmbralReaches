@@ -5,8 +5,10 @@ extends RefCounted
 ## A cold light for the glimmers and the warm candles.
 
 const LK := preload("res://core/world/realm/lore/lore_kit.gd")
-const C := Vector2(-36.6, 32.1)          ## (map audit, 18 Nov: into the Glade (RealmLayout.GLADE_C), its birch-ringed clearing; at
-                                        ## (-45.5, 17.5) it stood on the henge hill's 1.6x skirt under a Titan warden)
+const C := Vector2(-43.0, 30.5)          ## (map audit, 18 Nov: into the Glade (RealmLayout.GLADE_C), its birch-ringed clearing; at
+                                        ## (-45.5, 17.5) it stood on the henge hill's 1.6x skirt under a Titan warden. 30 Nov, the tour's
+                                        ## TOUR-4: at (-36.6, 32.1) the burned cottage hw_cobb (lore/hearthward.gd, 1.4x by scale_pilot.gd)
+                                        ## ran its south wall 0.7 m from the ring's middle; here its site keeps 1 m off the cottage's)
 const HALF := 4.2
 
 

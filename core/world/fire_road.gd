@@ -13,6 +13,7 @@ const Flight := preload("res://core/world/fire_flight.gd")
 const Danger := preload("res://core/life/encounters/danger.gd")
 const UIType := preload("res://ui/type.gd")
 const FoeIndex := preload("res://core/enemy/foe_index.gd")
+const HearthDB := preload("res://core/life/progression/hearth_db.gd")
 const FIGHT_R := 18.0                    ## Stamina.FIGHT_R: an awake foe this close and the road is shut
 const INK := Color(0.93, 0.88, 0.8)
 const QUIET := Color(0.6, 0.55, 0.62)
@@ -56,20 +57,31 @@ static func fires(tree: SceneTree, at: Vector3) -> Array[Brazier]:
 	return out
 
 
+const BLOCKED := {"boss": "The fires will not carry you out of a warden's fight.", "parcel": "You carry a parcel. The fires will not carry it.",
+	"race": "You are in a race. The fires will wait.", "flight": "You are already on the road.", "nobody": "No one to carry.",
+	"hunted": "Something hunts you. Break off the fight first."}
+
+
 ## Why the road is shut right now ("" = open): a boss fight anywhere, a flight already under way,
 ## or a foe awake and close (the Stamina's rule).
 static func blocked_reason(tree: SceneTree) -> String:
+	return String(BLOCKED.get(blocked_code(tree), ""))
+
+
+## The same as a code (30 Nov: the camp re-worded the sentences by matching their first words, so a new or reworded one
+## broke it silently): "" open, boss, parcel, race, flight, nobody, hunted.
+static func blocked_code(tree: SceneTree) -> String:
 	if Player.boss_fight_active(tree):
-		return "The fires will not carry you out of a warden's fight."
+		return "boss"
 	if Courier.active():
-		return "You carry a parcel. The fires will not carry it."
+		return "parcel"
 	if HorseRace.active():
-		return "You are in a race. The fires will wait."
+		return "race"
 	if tree.get_first_node_in_group(Flight.GROUP) != null:
-		return "You are already on the road."
+		return "flight"
 	var p := tree.get_first_node_in_group(Groups.PLAYER) as Node3D
 	if p == null:
-		return "No one to carry."
+		return "nobody"
 	var at := p.global_position
 	# the awake foes and the resting ones near (FoeIndex: the same foes in the same order as the whole group, which was a
 	# walk of every foe in the Realm each time the HUD or the vows asked, a few times a second)
@@ -78,7 +90,7 @@ static func blocked_reason(tree: SceneTree) -> String:
 		if e == null or not e.is_inside_tree() or e.is_queued_for_deletion() or not e.is_alive() or e._state == Enemy.IDLE:
 			continue
 		if e.global_position.distance_squared_to(at) < FIGHT_R * FIGHT_R:
-			return "Something hunts you. Break off the fight first."
+			return "hunted"
 	return ""
 
 
@@ -91,6 +103,10 @@ static func travel(a: Brazier, b: Brazier) -> Node:
 	var why := blocked_reason(tree)
 	if why != "":
 		Events.toast.emit(why)
+		return null
+	var n := toll(a.global_position.distance_to(b.global_position))
+	if Travel.count("grave_ash") < n:                # (30 Nov, SYS-1: an empty hand rode free; the road wants its toll)
+		Events.toast.emit("The road wants %d grave ash to carry you there (you carry %d)." % [n, Travel.count("grave_ash")])
 		return null
 	var p := tree.get_first_node_in_group(Groups.PLAYER) as Player
 	if p == null:
@@ -216,12 +232,20 @@ static func region_name(b: Brazier) -> String:
 	return String(RealmLayout.region_at(b.global_position.x, b.global_position.z).get("name", ""))
 
 
-## What the road asks of a wanderer: a grave ash a sixty metres (1 to 15), never more than she carries; the vow of the Ember Road
-## waives it. A fire that asks and finds an empty hand carries her anyway.
+## What the road asks of a wanderer: a grave ash every TOLL_M metres (TOLL_MIN to TOLL_MAX) and TOLL_SHARE of what she carries;
+## Brannoc's bells, hung at the Hearthfire III, waive it (SYS-7: they were a second, free road). A hand that cannot pay the
+## distance's part is refused (travel()). (30 Nov, SYS-1: it was 1 a 60 m, at most 15, never more than she carried, so it
+## was free when empty and a rounding error when full; and the Ember Road's vow waived it without saying so.)
+const TOLL_M := 40.0
+const TOLL_MIN := 2
+const TOLL_MAX := 20
+const TOLL_SHARE := 0.04
+
+
 static func toll(dist: float) -> int:
-	if Vows.has("emberroad"):
+	if HearthDB.bells_hung(Travel.system_state("hearth")):
 		return 0
-	return mini(clampi(roundi(dist / 60.0), 1, 15), Travel.count("grave_ash"))
+	return clampi(roundi(dist / TOLL_M), TOLL_MIN, TOLL_MAX) + roundi(float(Travel.count("grave_ash")) * TOLL_SHARE)
 
 
 func _go(b: Brazier) -> void:
@@ -229,7 +253,8 @@ func _go(b: Brazier) -> void:
 	var n := toll(a.global_position.distance_to(b.global_position))
 	close()
 	if travel(a, b) != null and n > 0:
-		Travel.items["grave_ash"] = Travel.count("grave_ash") - n
+		Travel.items["grave_ash"] = maxi(0, Travel.count("grave_ash") - n)
+		Events.item_gained.emit("grave_ash", -n, Travel.count("grave_ash"))
 		Events.toast.emit("The road keeps %d grave ash." % n)
 
 

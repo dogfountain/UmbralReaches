@@ -125,7 +125,8 @@ void fragment() {
 	// crustose lichen: irregular patches grown together from smaller ones, on the exposed faces and arrises (not in the
 	// crevices, not under moss), world space so no two stones share a patch. (The atlas's A lichen dots read as polka dots
 	// at full size: unused.)
-	float ln = vnoise(wpos * 2.3) * 0.55 + vnoise(wpos * 6.1) * 0.3 + vnoise(wpos * 15.0) * 0.15;
+	// the finest lichen octave (6.7 cm) is under a pixel past ~15 m and sparkled in motion: near only (30 Nov, the visuals audit LL-54)
+	float ln = vnoise(wpos * 2.3) * 0.55 + vnoise(wpos * 6.1) * 0.3 + (near > 0.0 ? mix(0.5, vnoise(wpos * 15.0), near) : 0.5) * 0.15;
 	float lich = smoothstep(0.6, 0.68, ln + (macro - 0.5) * 0.3) * smoothstep(0.4, 0.62, cav) * lichen_amount;
 	vec3 lc = mix(lichen_tint, lichen_tint * vec3(1.5, 1.2, 0.55), smoothstep(0.55, 0.8, vnoise(wpos * 0.9)));   // some go ochre
 	col = mix(col, lc * (0.7 + 0.5 * d1.a), clamp(lich, 0.0, 1.0) * 0.85);

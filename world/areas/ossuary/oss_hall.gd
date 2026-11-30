@@ -1,20 +1,20 @@
 extends Node3D
-## THE PIT HALL (r34 crypt; docs/r34/raid_crypt.md): the Bone Abbot's raid room, dug down from the
-## charnel pit into the layout's OSSUARY_HALL reserve (local x 26..82, y -38..-6, z -124..-68; RealmLayout
-## holds the world box: the Ossuary's frame, OssFrame, stands it under the Southern Downs).
+## THE PIT HALL (r34 crypt): the Bone Abbot's raid room, dug down from the charnel pit into the layout's
+## OSSUARY_HALL reserve (BOX: local x 30.2..119.8, y -38..-6, z -124.8..-35.2; RealmLayout holds the world box:
+## the Ossuary's frame, OssFrame, stands it under the Southern Downs).
 ## Every number in here is LOCAL (the Ossuary's own coordinates); what the world asks about (the boss,
 ## the tests, a body's position) goes through wat() / WC and floor_under() (world in, local inside).
 ## Built by the Ossuary after its own tiers, in the Ossuary's stone. No class_name: loaded by path.
 ##
 ##   CHARNEL PIT (y 4.2) ── the east gap ── the Counting Door in the bank (Ossuary: facade + cut)
 ##     └ THE COUNTING STAIR (CountingStair, always drawn): a scissor stair of eight flights in a shaft
-##       under the bank (x 29.4..36.6, z -97.2..-87.6), 36 m down; a slit at the fifth landing looks
-##       into the hall from under its vault
+##       under the bank (walls x 29.2..36.4, z -97.2..-82.2), 36 m down; a tally of the flights carved
+##       on every landing, and at the fifth a grilled charnel niche (the first of the Uncounted)
 ##         └ the raid door: a corridor through the hall's west-south-west wall, two bone grilles that
 ##           shut on the pull (the outer at the wall, the inner at the floor's edge)
-##   THE PIT HALL (PitHall, drawn only while you are in the crypt): a 16-sided charnel rotunda, 45 m
-##     wall to wall and 23 m to the oculus. Floor (y -32): an inner disc (r 10) and eight sectors
-##     (r 10..18.5) over THE UNCOUNTED DEEP (y -37.5); the sectors can fall (the Abbot's third rite).
+##   THE PIT HALL (PitHall, drawn only from the stair's shaft and the hall: HALL_SEEN, SHAFT_SEEN): a 24-sided
+##     charnel rotunda, 72 m wall to wall and 23 m to the oculus. Floor (y -32): an inner disc (r 16) and eight
+##     sectors (r 16..29.6) over THE UNCOUNTED DEEP (y -37.5); the sectors can fall (the Abbot's third rite).
 ##     Round it two tiers of bone galleries (skull walls, femur stacks, candles) and the wall's niche
 ##     rows; three side chapels on the diagonals (NE, SE, NW) hold the Tallies' plinths; four bells
 ##     hang over the galleries (N, E, S, W); the great ossuary mound (r 3.6, 5.6 m) in the middle.
@@ -23,6 +23,8 @@ extends Node3D
 
 const OssHallSafety := preload("res://world/areas/ossuary/oss_hall_safety.gd")
 const Kit := preload("res://core/life/secrets/kit.gd")
+const BoneMeshes := preload("res://world/areas/ossuary/oss_bone_meshes.gd")   ## the hall's bell mesh and bronze (moved there: the lint's line ceiling)
+const TickPhase := preload("res://core/util/tick_phase.gd")
 const Bays := preload("res://core/world/realm/wonders/r39/dungeon_kit.gd")      ## (its module(): the modular masonry, tools/blender/ossuary_kit.py)
 
 ## (18 Nov, Luke: the arenas 1.6x, the world reshaped round them) every radius x1.6, the centre moved 16 m south and 19 m
@@ -43,6 +45,7 @@ const TIER_A := Vector3(29.6, 32.8, -30.4)     ## inner r, outer r, top y
 const TIER_B := Vector3(32.8, 36.0, -27.6)
 const RAIL_H := 1.1                            ## bone balustrade on tier A's lip (2.7 m from the floor)
 const DEEP_Y := -37.5
+const SECTOR_MID := (INNER_R + FLOOR_R) * 0.5  ## 22.8: the falling stone's middle (its slabs, its dust and grind)
 const SECTORS := 8                             ## sector k spans 45k +- 22.5 degrees
 const KEEP := 4                                ## the door's tongue (180 deg: the door comes in at ~186) never falls
 const FALL_III := [0, 2, 5, 7]                 ## phase III: "The Floor Remembers"
@@ -77,7 +80,10 @@ const ZN_OUT := -96.6                          ## north landings' far edge
 const SHAFT_T := 0.6
 const ROOF_Y := 8.3
 const DOOR_Z := -84.0                          ## both shaft doors (west at the top, east at the foot), mid south landing
-const GLIMPSE_Z := -95.4                       ## the slit at the fifth landing
+const GLIMPSE_Z := -95.4                       ## the slit at the fifth landing (a grilled charnel niche: _squint_niche)
+## the hall is drawn while the player or the camera is in the hall's box grown 2 m, or in the shaft (2 m round its walls) under the pit
+const HALL_SEEN := AABB(Vector3(28.2, -40.0, -126.8), Vector3(93.6, 36.0, 93.6))
+const SHAFT_SEEN := AABB(Vector3(SX0 - SHAFT_T - 2.0, FLOOR_Y - 2.0, ZN_OUT - SHAFT_T - 2.0), Vector3(SX1 - SX0 + 2.0 * SHAFT_T + 4.0, TOP_Y - 1.0 - FLOOR_Y + 2.0, ZS_OUT - ZN_OUT + 2.0 * SHAFT_T + 4.0))
 
 var area: Node3D
 var arena: Node                                ## the Abbot's BossArena (set by the Ossuary)
@@ -275,10 +281,35 @@ func _stair(k: OssKit) -> void:
 	_shaft_wall(k, SX1, wx1, [[DOOR_Z, FLOOR_Y, 2.4, 2.9], [GLIMPSE_Z, _flight_y(5) + 0.85, 1.3, 1.1]])
 	k.block("dark", Vector3(wx0, ROOF_Y, ZN_OUT - SHAFT_T), Vector3(wx1, ROOF_Y + 0.5, ZS_OUT + SHAFT_T), true, 0.7)
 	k.block("floor", Vector3(SX0, FLOOR_Y - 0.6, ZS_OUT), Vector3(SX1, FLOOR_Y, ZN_OUT), true)
-	# the slit's bone grille (the hall is 14 m below it: look, do not leap)
+	# the slit's bone grille
 	for j in 4:
 		k.box("iron", Vector3(SX1 + SHAFT_T * 0.5, _flight_y(5) + 1.4, GLIMPSE_Z - 0.45 + 0.3 * float(j)), Vector3(0.06, 1.4, 0.06))
 	k.box("iron", Vector3(SX1 + SHAFT_T * 0.5, _flight_y(5) + 1.5, GLIMPSE_Z), Vector3(0.06, 0.06, 1.3))
+	_squint_niche(k)
+
+
+## (30 Nov, MAP-18) Behind the fifth landing's slit, a charnel niche (skulls on two shelves, a candle). The slit faced the corner
+## of two of the hall's 24 sides (202 deg), 4.75 m short of the wall, and no opening (kit or modelled shell) was ever cut: unbuilt dark.
+func _squint_niche(k: OssKit) -> void:
+	var rng := RandomNumberGenerator.new()      # its own: the hall's dressing keeps its _rng sequence
+	rng.seed = 34018
+	var sill := _flight_y(5) + 0.85
+	var x0 := SX1 + SHAFT_T                     # the shaft wall's outer face
+	var x1 := x0 + 0.62                         # the niche's back
+	var z0 := GLIMPSE_Z - 0.85
+	var z1 := GLIMPSE_Z + 0.85
+	k.block("stone", Vector3(x0, sill - 0.4, z0), Vector3(x1 + 0.2, sill, z1), true, 0.82)              # its floor: the slit's sill carried back
+	k.block("stone", Vector3(x0, sill + 1.7, z0), Vector3(x1 + 0.2, sill + 2.1, z1), true, 0.82)        # its roof, over the arch's point
+	for s: float in [-1.0, 1.0]:                                                                      # its cheeks
+		var zc := GLIMPSE_Z + s * 0.775
+		k.block("stone", Vector3(x0, sill, zc - 0.075), Vector3(x1 + 0.2, sill + 1.7, zc + 0.075), true, 0.85)
+	k.block("dark", Vector3(x1, sill, z0), Vector3(x1 + 0.2, sill + 1.7, z1), true, 0.7)               # the back: dark, the skulls read against it
+	k.box("stone", Vector3((x0 + x1) * 0.5 + 0.05, sill + 0.56, GLIMPSE_Z), Vector3(x1 - x0 - 0.1, 0.06, 1.38), Basis.IDENTITY, true, 0.9)   # the upper shelf
+	for row in 2:
+		for j in 3:
+			var at := Vector3(x0 + 0.34 + rng.randf_range(-0.03, 0.03), sill + 0.01 + 0.59 * float(row), GLIMPSE_Z - 0.4 + 0.4 * float(j))
+			k.skull(at, PI * 0.5 + rng.randf_range(-0.25, 0.25), 0.95)                                 # facing the landing (-x)
+	k.candle_cluster(Vector3(x0 + 0.12, sill, GLIMPSE_Z + 0.5), 2, 0.06, rng)
 
 
 ## A shaft wall (x0..x1) from the foot to the roof, along z ZS_OUT..ZN_OUT, with doorways:
@@ -487,8 +518,8 @@ func _walls(k: OssKit) -> void:
 		inward.y = 0.0
 		inward = inward.normalized()
 		var ops: Array = []
-		# openings through this side (the door, a chapel arch, the slit from the stair); one that
-		# straddles a corner of the 16-gon (the raid door) cuts both sides back and gets a lintel
+		# openings through this side (the door, a chapel arch); one that straddles a corner of the
+		# 24-gon (the raid door) cuts both sides back and gets a lintel
 		var clip0 := 0.0
 		var clip1 := length
 		for o: Array in _openings():
@@ -516,10 +547,7 @@ func _walls(k: OssKit) -> void:
 			a = a + along * clip0
 			b = a + along * (clip1 - clip0)
 			length = clip1 - clip0
-		var glimpse := Vector3(SX1 + SHAFT_T + 0.6, FLOOR_Y, GLIMPSE_Z)
-		var tg := (glimpse - a).dot(along)
-		if absf(Vector2(glimpse.x - C.x, glimpse.z - C.z).angle_to(Vector2((a + b).x * 0.5 - C.x, (a + b).z * 0.5 - C.z))) < deg_to_rad(11.25) and tg > 0.5 and tg < length - 0.5:
-			ops.append({"at": tg, "w": 1.3, "spring": _flight_y(5) + 1.95 - FLOOR_Y, "sill": _flight_y(5) + 0.85 - FLOOR_Y, "k": 0.75})
+		# (30 Nov, MAP-18) no opening for the stair's slit: its 16-gon test never passed on the 24-gon; it is a niche now (_squint_niche)
 		# the niche rows above the galleries (skull niches; no niche across an opening)
 		if ops.is_empty() or (ops.size() == 1 and float(ops[0].w) < 2.0):
 			for j in 3:
@@ -620,7 +648,7 @@ func _door_way(k: OssKit) -> void:
 	var lin := at(da, TIER_A.x + 0.4, FLOOR_Y + 4.2)
 	k.box("stone", lin, Vector3(w + 1.6, 0.7, 0.9), bas, true, 0.9)
 	for j in 11:
-		var p := lin + side * (-1.5 + 0.3 * float(j)) - radial * -0.48 + Vector3.UP * 0.36
+		var p := lin + side * (-1.5 + 0.3 * float(j)) + radial * 0.48 + Vector3.UP * 0.36
 		(k.skulls[j % 2] as Array).append(Transform3D(Basis(Vector3.UP, atan2(radial.x, radial.z) + PI), p))
 	for s: float in [-1.0, 1.0]:
 		k.candle_cluster(p_in - radial * 1.0 + side * (s * (w * 0.5 - 0.3)), 6, 0.25, _rng)
@@ -628,7 +656,7 @@ func _door_way(k: OssKit) -> void:
 		k.candelabrum(p_in + radial * 1.4 + side * (s * 2.6), 1.8, _rng)
 
 
-## The vault: sixteen ribs from the wall's cornice to the oculus, dark webs between them, the
+## The vault: twenty-four ribs from the wall's cornice to the oculus, dark webs between them, the
 ## oculus ring and the corona (an iron wheel of candles hung on chains over the mound).
 func _vault(k: OssKit) -> void:
 	var steps := 9
@@ -810,7 +838,8 @@ func _sector(k: OssKit, i: int) -> void:
 	var a0 := deg_to_rad(45.0 * float(i) - 22.5)
 	var a1 := deg_to_rad(45.0 * float(i) + 22.5)
 	var na := 6
-	var radii := [INNER_R, 13.0, 16.0, FLOOR_R]
+	# (30 Nov, MAP-17) the old hall's 13 and 16 x1.6: left unscaled, a band r 13..16 lay twice over the inner disc and fell with the sector
+	var radii := [INNER_R, 20.8, 25.6, FLOOR_R]
 	var th := 1.0
 	for j in na:
 		var b0 := lerpf(a0, a1, float(j) / float(na))
@@ -833,11 +862,11 @@ func _sector(k: OssKit, i: int) -> void:
 		# the seam between sectors: a dark joint the eye can follow (where it will break)
 		k.box("dark", C + d * ((INNER_R + FLOOR_R) * 0.5) + Vector3.UP * 0.006, Vector3(FLOOR_R - INNER_R, 0.012, 0.09), Basis(Vector3.UP, -e), false, 0.6)
 	Bays.flag_annulus(k, C, INNER_R + 1.0, FLOOR_R - 1.0, a0, a1)
-	# grave slabs set in the floor, numbered with tally strokes (the Abbot's count)
+	# grave slabs set in the floor, numbered with tally strokes (the Abbot's count): on the falling stone (30 Nov: were on the safe disc)
 	var am := (a0 + a1) * 0.5
 	for g in 3:
 		var ga := am + (float(g) - 1.0) * 0.26
-		var gr := 14.2 + (0.9 if g == 1 else 0.0)
+		var gr := SECTOR_MID - 0.7 + (1.4 if g == 1 else 0.0)
 		var gp := C + Vector3(cos(ga) * gr, 0.012, sin(ga) * gr)
 		var gb := Basis(Vector3.UP, -ga)
 		k.box("stone", gp, Vector3(2.0, 0.024, 1.0), gb, false, 0.72)
@@ -854,10 +883,10 @@ func collapse(i: int, warn: float) -> bool:
 	marked[i] = true                                 # the stone stands through the shake; floor_under() flips when it goes
 	var n := sectors[i]
 	var am := deg_to_rad(45.0 * float(i))
-	var mid := OssFrame.w(C + Vector3(cos(am) * 14.2, 0.1, sin(am) * 14.2))      # (the effects are the world's)
-	# the paint is the slice that will drop: a wedge from the hall's centre out to the floor's edge
+	var mid := OssFrame.w(C + Vector3(cos(am) * SECTOR_MID, 0.1, sin(am) * SECTOR_MID))      # (the effects are the world's: the dust and the grind rise from the falling stone's middle, not the safe disc; 30 Nov, MAP-17)
+	# the paint is the slice that will drop: from the inner disc's edge out (30 Nov: the safe disc was painted red too)
 	var dir := OssFrame.wd(Vector3(cos(am), 0.0, sin(am)))
-	SpellFx.danger(WC, warn, {"radius": FLOOR_R, "half_angle": deg_to_rad(22.5), "yaw": atan2(-dir.x, -dir.z), "color": BossKit.BONE})
+	SpellFx.danger(WC, warn, {"radius": FLOOR_R, "half_angle": deg_to_rad(22.5), "yaw": atan2(-dir.x, -dir.z), "color": BossKit.BONE, "holes": [[WC, INNER_R]]})
 	Sfx.play_stream(BossKit.Synth.get_stream("stagger"), mid, 4.0, 0.35)
 	Kit.play("grind", mid, 4.0, 0.6)
 	var home: Vector3 = n.get_meta("home", Vector3.ZERO)
@@ -934,42 +963,8 @@ func _deep_light(on: bool) -> void:
 
 # --- bells -------------------------------------------------------------------------------------------
 
-static var _bell_mesh: ArrayMesh
-static var _bronze: StandardMaterial3D
-
-
-static func bell_mesh() -> ArrayMesh:
-	if _bell_mesh == null:
-		# a lathe: crown, shoulder, waist, the flared lip (radius, y) from the top
-		var prof := [Vector2(0.0, 0.0), Vector2(0.42, 0.0), Vector2(0.55, -0.12), Vector2(0.62, -0.5), Vector2(0.66, -0.95), Vector2(0.8, -1.35), Vector2(1.05, -1.62), Vector2(1.12, -1.72), Vector2(0.98, -1.74), Vector2(0.88, -1.6)]
-		var st := SurfaceTool.new()
-		st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		var n := 20
-		for i in prof.size() - 1:
-			var p0: Vector2 = prof[i]
-			var p1: Vector2 = prof[i + 1]
-			for j in n:
-				var a0 := TAU * float(j) / float(n)
-				var a1 := TAU * float(j + 1) / float(n)
-				var v := [Vector3(cos(a0) * p0.x, p0.y, sin(a0) * p0.x), Vector3(cos(a1) * p0.x, p0.y, sin(a1) * p0.x), Vector3(cos(a1) * p1.x, p1.y, sin(a1) * p1.x), Vector3(cos(a0) * p1.x, p1.y, sin(a0) * p1.x)]
-				var nrm := ((v[1] as Vector3) - (v[0] as Vector3)).cross((v[3] as Vector3) - (v[0] as Vector3)).normalized()
-				if nrm == Vector3.ZERO:
-					nrm = Vector3.UP
-				for q: int in [0, 2, 1, 0, 3, 2]:
-					st.set_normal(-nrm)
-					st.add_vertex(v[q])
-		st.generate_normals()
-		_bell_mesh = st.commit()
-		_bronze = StandardMaterial3D.new()
-		_bronze.albedo_color = Color(0.36, 0.26, 0.15)
-		_bronze.metallic = 0.85
-		_bronze.roughness = 0.42
-		_bronze.cull_mode = BaseMaterial3D.CULL_DISABLED
-	return _bell_mesh
-
-
 func _bells() -> void:
-	var mesh := bell_mesh()
+	var mesh := BoneMeshes.hall_bell()
 	var iron := OssKit.mat("iron")
 	for bd: float in BELLS:
 		var a := deg_to_rad(bd)
@@ -981,7 +976,7 @@ func _bells() -> void:
 		pivot.set_meta("deg", bd)
 		var mi := MeshInstance3D.new()
 		mi.mesh = mesh
-		mi.material_override = _bronze
+		mi.material_override = BoneMeshes.hall_bronze()
 		mi.position = Vector3(0, -0.15, 0)
 		pivot.add_child(mi)
 		# the clapper and the yoke (a beam out from the wall on two brackets)
@@ -1044,11 +1039,34 @@ func _lights() -> void:
 	for j in sockets.size():
 		_omni(hall, "Tally%d" % j, sockets[j] + Vector3.UP * 1.8, GRAVE, 1.8, 5.0)
 	_omni(hall, "Door", at(door_ang(), WALL_R - 0.5, FLOOR_Y + 3.2), GOLD, 3.0, 5.5)
+	_oculus_well()
 	for i in 4:
 		var a := 45.0 + 90.0 * float(i)
 		var l := _omni(hall, "Deep%d" % i, at(a, 22.4, DEEP_Y + 1.2), GRAVE, 3.0, 12.0)
 		deep_lights.append(l)
 		l.visible = false
+
+
+## (30 Nov, MAP-15) The oculus was capped by a dark slab (the shell's daub) and let in nothing: a grave-light well now, the cap's
+## underside faint (under the glow threshold) and one cold lamp in the throat on the ring and the ribs' heads.
+func _oculus_well() -> void:
+	var disc := MeshInstance3D.new()
+	disc.name = "OculusWell"
+	var pm := PlaneMesh.new()
+	pm.size = Vector2.ONE * (OCULUS_R * 2.0 - 0.6)
+	pm.flip_faces = true                         # faces down, into the hall
+	disc.mesh = pm
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(0.05, 0.06, 0.055)
+	m.emission_enabled = true
+	m.emission = GRAVE
+	m.emission_energy_multiplier = 0.45
+	m.roughness = 0.9
+	disc.material_override = m
+	disc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	hall.add_child(disc)
+	disc.position = Vector3(C.x, VAULT_TOP + 1.4, C.z)     # just under the cap (its underside is at VAULT_TOP + 1.45)
+	_omni(hall, "OculusLamp", Vector3(C.x, VAULT_TOP + 0.6, C.z), GRAVE, 1.4, 8.0)
 
 
 ## `att`: the falloff (1 is the policy's; a hall this size wants a flatter one for its big lamps).
@@ -1114,7 +1132,7 @@ func _on_caught(body: Node3D) -> void:
 		p.add_wounds(18.0)                       # r35: the push-back wounds (Gloom is the dark's alone)
 		Events.player_hurt.emit(18.0, body.global_position)
 		SpellFx.rift_in(back)
-		HitText.pop(back + Vector3.UP * 2.2, "the dead push you back up: the plate steps", GRAVE, true)
+		HitText.pop(back + Vector3.UP * 2.2, "The dead push you back onto the stone.", GRAVE, true)       # (30 Nov: was "the dead push you back up: the plate steps")
 	elif body is Enemy:
 		var e := body as Enemy
 		if e.boss:
@@ -1142,7 +1160,7 @@ func _ambience() -> void:
 
 
 ## Buried stone takes no moonlight (the moon's shadow reaches ~25 m; the hall is 30 m under the
-## fen): its meshes go on render layer 20, which the moon is told to skip. The lamps light all layers.
+## Southern Downs): its meshes go on render layer 20, which the moon is told to skip. The lamps light all layers.
 func _underground() -> void:
 	for gi in hall.find_children("*", "GeometryInstance3D", true, false):
 		(gi as GeometryInstance3D).layers = UNDER_LAYER
@@ -1177,7 +1195,7 @@ func _physics_process(delta: float) -> void:
 		return
 	_vis_t -= delta
 	if _vis_t <= 0.0:
-		_vis_t = 0.3
+		_vis_t = TickPhase.next(_vis_t, 0.3)
 		var p := get_tree().get_first_node_in_group(Groups.PLAYER) as Node3D
 		var cam := get_viewport().get_camera_3d()
 		var want := false
@@ -1185,9 +1203,9 @@ func _physics_process(delta: float) -> void:
 			if q == null:
 				continue
 			var lq := OssFrame.l(q.global_position)         # (local: the hall's own frame)
-			# the crypt and the whole hall: x to the hall's box (it stopped at x 86 from before the hall grew 1.6x and moved,
-			# so in its east third, the NE and SE chapels, the whole hall went undrawn round the wanderer: 19 Nov)
-			if lq.x > 2.0 and lq.x < BOX.end.x + 2.0 and lq.z > -128.0 and lq.z < -20.0 and lq.y < 11.0:
+			# the hall's whole box (19 Nov: its east third went undrawn) and the stair's shaft (30 Nov, MAP-20: the gate was the whole
+			# lower Ossuary, y < 11: the hall's ~500 draws were on through the gallery's and the pit's fights, 36 m over it)
+			if HALL_SEEN.has_point(lq) or SHAFT_SEEN.has_point(lq):
 				want = true
 		if hall.visible != want:
 			hall.visible = want
@@ -1195,6 +1213,6 @@ func _physics_process(delta: float) -> void:
 	# the floor comes back whenever no fight holds it (a reset, the kill, a Hollowing)
 	_restore_t -= delta
 	if _restore_t <= 0.0:
-		_restore_t = 0.5
+		_restore_t = TickPhase.next(_restore_t, 0.5)
 		if fallen_count() > 0 and (arena == null or not bool(arena.get("_active"))):
 			restore()

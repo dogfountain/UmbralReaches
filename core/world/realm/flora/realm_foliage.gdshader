@@ -9,12 +9,13 @@ render_mode cull_disabled, diffuse_burley, specular_disabled, world_vertex_coord
 //   UV2.y  flutter phase 0..1 (per card)
 //   COLOR  baked tint * crown/clump occlusion; multiplied by the MultiMesh instance colour
 //   NORMAL baked "volume" normals (out of the crown / up out of a tuft), kept on both faces
-// `ground` cards also part around push_pos (the player's feet) like world/zones/foliage.gdshader.
+// `ground` cards also part around push_pos (the player's feet) (the old world/zones/foliage.gdshader did the same; deleted 30 Nov, unreferenced).
 
 global uniform vec3 push_pos;
 
 // ---- reactive: trample field (core/world/reactive; separate from the wind block) ----
 #include "res://core/world/reactive/trample.gdshaderinc"
+#include "res://core/world/realm/flora/flora_hash.gdshaderinc"
 uniform float trample_lean = 0.55;     // metres a ground card's free end leans along the trodden way
 // ---- end reactive ----
 
@@ -33,7 +34,13 @@ uniform float push_radius = 1.5;
 uniform float push_strength = 0.75;
 uniform float backlight = 0.5;
 uniform float rim_strength = 0.12;
-uniform vec3 rim_color = vec3(0.4, 0.68, 1.0);
+// The rim is the leaf's own colour on the moon's side (30 Nov, the visuals audit VIS-2 (8)): it was a fixed blue (0.4, 0.68, 1.0)
+// fresnel from every side, so crowns in moon shade glowed blue at their edges. Now neutral, at that blue's luminance (0.64), gated
+// by moon_dir_w as the characters' cl_moon_side is (core/vfx/char_look.gdshaderinc), and fading as the moon sets or dims.
+uniform vec3 rim_color = vec3(0.64);
+global uniform vec3 moon_dir_w;      // toward the moon (light_director.gd)
+global uniform float sky_moon_glow;  // 1, 0.08 in an eclipse (sky_life.gd)
+global uniform float sky_cloud_cover; // 0..1 the night's cloud (sky_life.gd)
 uniform float roughness = 0.82;
 uniform float near_fade = 1.1;         // metres from the camera inside which cards dither out (0 = off); 1.6 filled a canopy interior with a coarse stipple (seen under the moor's oak)
 // Distance thinning (realm_flora.gd sets it per undergrowth MultiMesh): while the chunk's origin
@@ -86,7 +93,7 @@ void vertex() {
 		// Distance thinning first, so a collapsed plant skips all the wind work below (whole
 		// instances branch together: the GPU runs that test coherently).
 		vec3 org = MODEL_MATRIX[3].xyz;
-		float keep = fract(sin(dot(org.xz, vec2(12.9898, 78.233))) * 43758.5453);
+		float keep = flora_keep(org.xz);
 		float dchunk = distance(NODE_POSITION_WORLD, CAMERA_POSITION_WORLD);
 		// each plant shrinks away over 3 m instead of vanishing in one frame (Luke, 7 Nov: foliage popped): its own edge
 		// is staggered through the 6 m band by its hash, and every edge falls inside the band, so all are gone by the
@@ -118,7 +125,7 @@ void vertex() {
 	if (!collapsed) {
 		wpos = VERTEX;
 		vec2 o = MODEL_MATRIX[3].xz;
-		float ih = fract(sin(dot(o, vec2(41.37, 289.11))) * 15731.743);
+		float ih = flora_lean(o);
 		float wpatch = sin(VERTEX.x * 0.071 + 1.3) * sin(VERTEX.z * 0.053 - 0.7);
 		vhue = clamp((ih - 0.5) * 1.4 + wpatch * 0.6, -1.0, 1.0);
 		float w = UV2.x;
@@ -236,7 +243,10 @@ void fragment() {
 	ROUGHNESS = roughness;
 	vec3 thin = mix(ALBEDO, vec3(dot(ALBEDO, vec3(0.2126, 0.7152, 0.0722))) * vec3(1.05, 1.0, 0.8), (ground ? 0.2 : transmit_desat));
 	BACKLIGHT = backlight * mix(0.6, 1.3, tip) * transmit_tint * thin;
-	EMISSION = rim_color * rim_strength * pow(1.0 - clamp(abs(dot(NORMAL, VIEW)), 0.0, 1.0), 2.0) * ALBEDO * 3.0;
+	vec3 md = (VIEW_MATRIX * vec4(normalize(moon_dir_w), 0.0)).xyz;
+	float moon_side = smoothstep(-0.05, 0.55, dot(NORMAL, md)) * smoothstep(-0.05, 0.3, moon_dir_w.y) * sky_moon_glow * (1.0 - 0.7 * sky_cloud_cover)
+		* edge;   // (and not on a card seen edge-on: the cyan "comet" streaks of the tour, TOUR-9, sat on those)
+	EMISSION = rim_color * rim_strength * pow(1.0 - clamp(abs(dot(NORMAL, VIEW)), 0.0, 1.0), 2.0) * ALBEDO * 3.0 * moon_side;
 	// ---- the weather's cover (core/weather/surface_cover.gdshaderinc): snow on what faces up, scorched, eaten, frosted, dewed ----
 	if (cover_any()) {
 		vec3 cv_a = ALBEDO;

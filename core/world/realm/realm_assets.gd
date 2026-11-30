@@ -11,6 +11,7 @@ extends RefCounted
 
 const RockKit := preload("res://core/world/realm/rock_kit.gd")
 const WestKit := preload("res://core/world/realm/west_marches_kit.gd")
+const NodeHooks := preload("res://core/util/node_hooks.gd")
 const T := "res://art/textures/"
 const M := "res://art/models/"
 
@@ -24,16 +25,15 @@ const KINDS := {
 static var _mats := {}
 static var _meshes := {}
 static var _counts := {}
-static var _watching := false
 
 
 static func build(root: Node) -> void:
 	var t0 := Time.get_ticks_msec()
 	material_pass()
 	var n := upgrade_tree(root)
-	if not _watching and root.is_inside_tree():
-		_watching = true
-		root.get_tree().node_added.connect(_on_node_added)
+	if root.is_inside_tree() and not root.has_meta(&"assets_watch"):      # one watch per night, ended with it (perf audit PERF-8: a static
+		root.set_meta(&"assets_watch", true)                              # flag never reset kept a second night from watching at all)
+		NodeHooks.watch(root, &"Node3D", _on_node_added, true)
 	print("REALM assets: upgraded %d props %s in %d ms (heap %d MB)" % [n, str(_counts), Time.get_ticks_msec() - t0, OS.get_static_memory_usage() >> 20])
 	# r30 world pass: lanterns on the spokes, cold glints over unlit fires, rock at the world's edges
 	var wf := load("res://core/world/realm/realm_wayfinding.gd") as GDScript

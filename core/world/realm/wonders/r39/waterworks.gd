@@ -1,9 +1,9 @@
 extends RefCounted
 ## WATER (the world pass): what the Realm's water was missing at its edges.
-##   docks     nine jetties at the shores of the lake (the White Pans' water), the Reedmere's meres and the Drowned Nave's mere:
-##             a plank deck on piles running out over the water, rail posts, a bollard and a rope, a moored rowboat with an oar,
-##             a lantern post (glass + a light under the cap), crates, a net draped on a frame, shore stones (and a chest
-##             in the boat on every third)
+##   docks     up to ten jetties at Stillwater's lake (the Drowned Tower's: its brief's moored punt), the White Pans' water, the
+##             Reedmere's meres and the Drowned Nave's mere: a plank deck on piles running out over the water, rail posts, a
+##             bollard and a rope, a moored rowboat (props/sig_boat_hull.glb) with an oar, a lantern post (glass + a light under
+##             the cap), crates, a net draped on a frame, shore stones (and a chest in the boat on every third)
 ##   bridges   three plank foot-bridges over the Sorrow where no way crosses it: deck on stone piers, rails, a lamp, abutments
 ##             that meet the banks
 ##   fords     two ford marks where the river is shallowest: lines of stepping stones, a staff-post with a lantern
@@ -16,9 +16,20 @@ const WK := preload("res://core/world/realm/wonders/r39/wonder_kit.gd")
 const Dress := preload("res://core/world/realm/wonders/r39/wonder_dress.gd")
 const Land := preload("res://core/world/realm/realm_land.gd")
 
-const SHORES := [Rect2(276.0, 167.5, 92, 150), Rect2(-528.0, 370.5, 150, 160), Rect2(429.0, 184.5, 90, 90)]
+const PANS_WATER := Rect2(276.0, 167.5, 92, 150)       ## the White Pans' water (inside the saltpans region)
+## The shores searched for docks: [rect, docks wanted, tries]. (30 Nov, the assets audit: three fixed rects missed Stillwater's lake
+## altogether, so the one lake with a signature landmark had no dock, and random points rarely hit the narrow shore band: 4 of 9.)
+static func shores() -> Array:
+	var lake := Rect2(RealmLayout.LAKE_C - RealmLayout.LAKE_R - Vector2(10.0, 10.0), (RealmLayout.LAKE_R + Vector2(10.0, 10.0)) * 2.0)
+	return [[lake, 3, 700], [PANS_WATER, 2, 500], [_region_rect("reedmere", Rect2(-528.0, 370.5, 150, 160)), 3, 700],
+		[_region_rect("nave", Rect2(429.0, 184.5, 90, 90)), 2, 600]]
 
-var _ids: Array = []
+
+static func _region_rect(id: String, fallback: Rect2) -> Rect2:
+	for reg: Dictionary in RealmLayout.REGIONS:
+		if String(reg.id) == id and reg.has("rect"):
+			return reg.rect as Rect2
+	return fallback
 
 
 static func build(root: Node) -> void:
@@ -27,16 +38,15 @@ static func build(root: Node) -> void:
 
 
 func _run(root: Node) -> void:
-	for reg: Dictionary in RealmLayout.REGIONS:
-		_ids.append(String(reg.id))
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 6161
 	var docks := 0
 	var placed: Array[Vector2] = []
-	for r: Rect2 in SHORES:
+	for sh: Array in shores():
+		var r: Rect2 = sh[0]
 		var got := 0
 		var tries := 0
-		while got < 3 and tries < 260:
+		while got < int(sh[1]) and tries < int(sh[2]):
 			tries += 1
 			var p := Vector2(rng.randf_range(r.position.x, r.end.x), rng.randf_range(r.position.y, r.end.y))
 			var dirv := _shore(p)
@@ -46,6 +56,9 @@ func _run(root: Node) -> void:
 			for q: Vector2 in placed:
 				if q.distance_to(p) < 40.0:
 					near = true
+			# never on the Drowned Tower's island or at its causeway's foot (the wonders may build it after this)
+			if p.distance_to(LandmarkSites.ISLE) < LandmarkSites.ISLE_R + 16.0 or p.distance_to(LandmarkSites.CAUSEWAY_FROM) < 18.0:
+				continue
 			if near or RealmLayout.path_dist(p) < 6.0 or WK.site_hit(Rect2(p - Vector2(7.0, 7.0), Vector2(14.0, 14.0)), 2.0):
 				continue
 			placed.append(p)
@@ -89,14 +102,14 @@ func _dock(root: Node, i: int, p: Vector2, d: Vector2, rng: RandomNumberGenerato
 			var c := o + d3 * v
 			k.kit.box("wood_big", Vector3(c.x, deck, c.z), Vector3(2.4, 0.14, 1.0), b, true, 0.7 + 0.2 * k.rng.randf())
 		var gy := WK.h(p.x, p.y)
-		k.kit.box("wood_big", Vector3(o.x + d3.x * 0.0, (gy + deck) * 0.5, o.z + d3.z * 0.0), Vector3(2.4, maxf(deck - gy, 0.3), 1.4), b, true, 0.7)
+		k.kit.box("wood_big", Vector3(o.x, (gy + deck) * 0.5, o.z), Vector3(2.4, maxf(deck - gy, 0.3), 1.4), b, true, 0.7)
 		for j in 5:
 			var v := 1.2 + 2.4 * float(j)
 			for sgn: float in [-1.0, 1.0]:
 				var c := o + d3 * v + s3 * (sgn * 1.05)
 				var bed := WK.h(c.x, c.z) - 0.6
 				k.tube("wood_big", Vector3(c.x, bed, c.z), Vector3(c.x, deck + (0.9 if sgn > 0.0 else 0.35), c.z), 0.12, 0.11, 6, true, 0.65)
-			if sgn_rail(j):
+			if _railed(j):
 				var c1 := o + d3 * v + s3 * 1.05
 				var c2 := o + d3 * (v + 2.4) + s3 * 1.05
 				k.beam("wood_big", Vector3(c1.x, deck + 0.8, c1.z), Vector3(c2.x, deck + 0.8, c2.z), 0.08, 0.08, false, 0.7)
@@ -115,17 +128,13 @@ func _dock(root: Node, i: int, p: Vector2, d: Vector2, rng: RandomNumberGenerato
 		k.tube("wood_big", Vector3(nf2.x, WK.h(nf2.x, nf2.z) - 0.4, nf2.z), Vector3(nf2.x, WK.h(nf2.x, nf2.z) + 2.2, nf2.z), 0.07, 0.07, 4, false, 0.65)
 		Dress.rope(k, Vector3(nf.x, WK.h(nf.x, nf.z) + 2.1, nf.z), Vector3(nf2.x, WK.h(nf2.x, nf2.z) + 2.1, nf2.z), 0.4, 0.03)
 		Dress.strands(k, Vector3(nf.x, WK.h(nf.x, nf.z) + 2.05, nf.z), Vector3(nf2.x, WK.h(nf2.x, nf2.z) + 2.05, nf2.z), 9, 1.5, "wood_big")
-		# the boat alongside: a shallow hull of planks on the water, an oar, a lantern
+		# the boat alongside, moored: the modelled rowboat (props/sig_boat_hull.glb, 4.1 m, keel 0.09 m under its origin's plane) afloat,
+		# drawing 0.3 m, a little turned off the deck's line; an oar across it (30 Nov, the assets audit: five plank boxes)
 		var bc := o + d3 * 6.0 - s3 * 2.4
-		for j in 5:
-			var w := 0.55 - 0.1 * absf(float(j) - 2.0)
-			var cc := bc + d3 * (float(j) * 0.8 - 1.6)
-			k.kit.box("wood_big", Vector3(cc.x, wl + 0.05, cc.z), Vector3(w * 2.0, 0.12, 0.75), b, false, 0.65)
-			for sgn: float in [-1.0, 1.0]:
-				k.kit.box("wood_big", Vector3(cc.x, wl + 0.3, cc.z) + s3 * (sgn * w), Vector3(0.07, 0.5, 0.75), b * Basis(Vector3.FORWARD, sgn * 0.3), false, 0.6)
-		k.beam("wood_big", Vector3(bc.x, wl + 0.5, bc.z) - s3 * 0.5, Vector3(bc.x, wl + 0.15, bc.z) + d3 * 1.8 + s3 * 0.5, 0.06, 0.04, false, 0.6)
+		k.prop_xf("sig_boat_hull", Transform3D(b * Basis(Vector3.UP, 0.06), Vector3(bc.x, wl - 0.3, bc.z)), false)
+		k.beam("wood_big", Vector3(bc.x, wl + 0.75, bc.z) - s3 * 0.5, Vector3(bc.x, wl + 0.45, bc.z) + d3 * 1.8 + s3 * 0.5, 0.06, 0.04, false, 0.6)
 		if i % 3 == 0:
-			k.chest("dock_boat_%d" % i, "wood", Vector3(bc.x, wl + 0.2, bc.z), atan2(d3.x, d3.z), {"grave_ash": 8, "grave_iron": 1})
+			k.chest("dock_boat_%d" % i, "wood", Vector3(bc.x, wl + 0.05, bc.z), atan2(d3.x, d3.z), {"grave_ash": 8, "grave_iron": 1})
 		# shore stones, half in the water, round the root of the dock
 		for j in 7:
 			var q := o - d3 * k.rng.randf_range(-1.0, 2.0) + s3 * k.rng.randf_range(-4.5, 4.5)
@@ -133,7 +142,8 @@ func _dock(root: Node, i: int, p: Vector2, d: Vector2, rng: RandomNumberGenerato
 	k.commit(150.0)
 
 
-func sgn_rail(j: int) -> bool:
+## The deck's rail runs between the first four pile pairs (not past the last).
+func _railed(j: int) -> bool:
 	return j < 4
 
 

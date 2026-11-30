@@ -78,7 +78,9 @@ static func hum() -> AudioStreamWAV:
 static func lap() -> AudioStreamWAV:
 	if _cache.has("lap"):
 		return _cache.lap
-	var n := 88200
+	# 9.6 s: both slaps' periods (3.2 s and 4.8 s) divide it, so the rhythm runs on through the seam (30 Nov, the assets audit: 3.1 and
+	# 4.3 s in a 4 s loop restarted the rhythm at the seam every 4 s, which the cross-fade blurred but did not hide)
+	var n := 211680
 	var fade := 5000
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 41103
@@ -91,7 +93,7 @@ static func lap() -> AudioStreamWAV:
 		a += (w - a) * 0.09
 		b += (a - b) * 0.3
 		var t := float(i) / 22050.0
-		var slap := pow(maxf(0.0, sin(t * TAU / 3.1 + 0.6)), 6.0) * 0.6 + pow(maxf(0.0, sin(t * TAU / 4.3 + 2.0)), 8.0) * 0.45
+		var slap := pow(maxf(0.0, sin(t * TAU / 3.2 + 0.6)), 6.0) * 0.6 + pow(maxf(0.0, sin(t * TAU / 4.8 + 2.0)), 8.0) * 0.45
 		raw[i] = b * (0.18 + slap)
 	_cache["lap"] = _wav(raw, n, fade, 22050, 8000.0)
 	return _cache.lap

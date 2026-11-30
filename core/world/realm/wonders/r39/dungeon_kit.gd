@@ -4,7 +4,7 @@ extends RefCounted
 ## its own floor, walls and ceiling slab, so the hill above is never seen through). Local frame: `u` across, `v` along the
 ## way in (v = 0 where the stair arrives), `y` up from the floor. One OssKit per complex (a handful of meshes), with
 ## collision from the same faces; lights are unshadowed with distance fades; chests are loot_chest.gd.
-## Build-time only; the complex is faded out beyond 200 m.
+## Build-time only; the complex is faded out by its caller's range (the halls 120 m, the caves 110 m).
 ## No class_name: preload by path.
 
 const WK := preload("res://core/world/realm/wonders/r39/wonder_kit.gd")
@@ -60,8 +60,8 @@ func blk(key: String, u0: float, u1: float, v0: float, v1: float, y0: float, y1:
 ## surface key, so they cache and draw with the rest of the complex. Without the file the plain boxes draw.
 const MODULES := "res://art/models/ossuary_kit.glb"
 static var _mods := {}
-const MASONRY := ["stone_big", "brick_big", "chalk"]
-const ROOTS := ["bark"]                                                     ## the witch's cellar: root walls (RootBayA/B)      ## the keys that are dressed masonry (the undercroft, the cisterns, the nave crypt)
+const MASONRY := ["stone_big", "brick_big", "chalk"]                      ## the keys that are dressed masonry (the undercroft, the cisterns, the nave crypt)
+const ROOTS := ["bark"]                                                     ## the witch's cellar: root walls (RootBayA/B)
 
 
 static func module(n: String) -> ArrayMesh:
@@ -219,6 +219,8 @@ func bays(key: String, u0: float, u1: float, v0: float, v1: float, y0: float, y1
 ## A floor slab's visible face as worn flags (the slab is the kit's, collision only).
 func flags(key: String, u0: float, u1: float, v0: float, v1: float, y_top: float) -> void:
 	var m := module("FloorFlag")
+	if m == null:
+		return                                   # (no module file: the slab's own box face shows)
 	var nu := maxi(1, roundi((u1 - u0) / 2.0))
 	var nv := maxi(1, roundi((v1 - v0) / 2.0))
 	var su := (u1 - u0) / float(nu) / 2.0
@@ -351,10 +353,9 @@ func water(u0: float, u1: float, v0: float, v1: float, y: float) -> void:
 ## The stair from the surface down to the floor, with walls up each side to the ground.
 func stair(width := 3.2) -> void:
 	var top := o
-	var bot := p(0.0, 0.0, 0.0) - fwd * 0.0
-	bot = Vector3(o.x + fwd.x * run, yf, o.z + fwd.z * run)
+	var bot := Vector3(o.x + fwd.x * run, yf, o.z + fwd.z * run)
 	var rise := top.y - yf
-	var steps := maxi(8, int(ceilf(rise / 0.4)))
+	var steps := maxi(8, int(ceilf(rise / WK.RISER)))           # (the one riser: 0.4 m was knee height)
 	k.kit.stairs(wall, top, bot, width, steps, yf - 0.6)
 	forecourt(width)
 	kerb()
@@ -440,7 +441,7 @@ func forecourt(width := 3.2) -> void:
 	fq = o + out * t
 	gy = WK.h(fq.x, fq.z)
 	var foot := Vector3(fq.x, minf(gy, o.y - (t - court) * 0.55) - 0.1, fq.z)
-	var steps := maxi(2, int(ceilf((o.y - foot.y) / 0.3)))
+	var steps := maxi(2, int(ceilf((o.y - foot.y) / WK.RISER)))
 	k.kit.stairs(wall, foot, Vector3(tp.x, o.y, tp.z), w, steps, foot.y - 1.2)
 
 

@@ -1,6 +1,6 @@
 extends Node
 ## The Realm's terrain drawn in tiles (perf critique, 16 Nov). RealmLand builds Zone/Terrain as ONE mesh over the
-## whole 740 x 548 m Realm (a 2 m grid, ~200k triangles): one mesh cannot be culled in part, so every frame the
+## whole Realm (1110 x 822 m since the 24 Nov spread, RealmLayout.BOUNDS; terrain to RealmLayout.OUTER; a 2 m grid): one mesh cannot be culled in part, so every frame the
 ## main pass drew all of it and the moon's shadow drew it again for each of its two splits, though the moon's
 ## shadow reaches only tens of metres (perf_tour census: Zone ~450-600k shadow primitives at every view, ~160-270k
 ## in the main pass). Here the same vertices are cut into TILE x TILE m tiles that draw and cast the moon shadow;
@@ -12,7 +12,7 @@ extends Node
 ## Any later edit of its mesh (clear_surfaces + add_surface_from_arrays, e.g. the Ossuary's counting-door cut after
 ## the build) emits the mesh's `changed`, and the tiles are cut again from the new arrays (once a frame at most).
 ##
-## FAR LAND (Luke, 24 Nov: the Realm spread 1.5x, 569 x 427 cells, ~2x the triangles; "no pop-in, no stutter"): a tile with all its
+## FAR LAND (Luke, 24 Nov: the Realm spread 1.5x, ~2x the triangles; the cell counts follow RealmLand's grid; "no pop-in, no stutter"): a tile with all its
 ## cells also gets a COARSE TWIN on every second grid vertex (a 4 m grid, a quarter of the triangles, the same heights where the
 ## vertices coincide, so the land's shape is not touched, only its sampling). The 2 m tile ends at StreamingQuality.land_far_begin()
 ## (150 m at Medium) and the twin begins there, both with a dither fade (FADE_SELF over FAR_BAND), so the swap is never a pop. Beyond
@@ -124,7 +124,18 @@ func _cut() -> void:
 			var bh := mini(TILE_CELLS, nz - 1 - j0) + 1
 			_tile(tl, tj, i0, j0, bw, bh, nx, list, verts, nrm, col, uv, uv2)
 	terrain.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	terrain.layers = 0                                       # drawn by the tiles; still in the tree for its readers
+	if terrain.layers != 0:
+		# Drawn by the tiles; still in the tree for its readers. The render instance is hidden while its layers go to 0, then
+		# shown again (perf audit PERF-3, 30 Nov). By now the whole-Realm terrain is paired with every light in the Realm, and
+		# in Forward+ a layer change does not unpair geometry from lights (renderer_scene_cull.cpp instance_set_layer_mask):
+		# each light freed later then kept a stale pair, the engine's "BUG, indexing did not unpair geometries from light"
+		# twice a light (664 lines at every quit), and the terrain kept pointers to freed lights. Hidden, it unpairs while its
+		# old layers still match the lights' masks; shown with layers 0, it pairs with no light. Only the render instance is
+		# toggled, not `visible`: that would hide its TerrainOccluder child (atmosphere.gd) for good, and the occlusion with it.
+		var ri := terrain.get_instance()
+		RenderingServer.instance_set_visible(ri, false)
+		terrain.layers = 0
+		RenderingServer.instance_set_visible(ri, terrain.is_visible_in_tree())
 
 
 func _tile(tl: int, tj: int, i0: int, j0: int, bw: int, bh: int, nx: int, list: PackedInt32Array,
@@ -210,6 +221,7 @@ func _tile(tl: int, tj: int, i0: int, j0: int, bw: int, bh: int, nx: int, list: 
 	fi.gi_mode = terrain.gi_mode
 	fi.extra_cull_margin = terrain.extra_cull_margin
 	fi.ignore_occlusion_culling = terrain.ignore_occlusion_culling
+	fi.lod_bias = terrain.lod_bias                            # (as the near tile: LL-27)
 	fi.position = origin
 	fi.visibility_range_begin = begin
 	fi.visibility_range_begin_margin = FAR_BAND

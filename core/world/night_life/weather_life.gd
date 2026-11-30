@@ -140,7 +140,7 @@ func _process(delta: float) -> void:
 	_mm.visible = true
 	_glint_t -= delta
 	if _glint_t <= 0.0:
-		_glint_t = 1.0 / 12.0
+		_glint_t = TickPhase.next(_glint_t, 1.0 / 12.0)
 		_glints()
 	_drip_t -= delta
 	if _drip_t <= 0.0:

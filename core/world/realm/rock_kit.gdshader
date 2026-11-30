@@ -19,8 +19,8 @@ uniform sampler2D moss_tex : source_color, filter_linear_mipmap_anisotropic, rep
 uniform sampler2D moss_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D detail_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 
-uniform vec3 tint : source_color = vec3(0.55, 0.6, 0.72);
-uniform vec3 tint_alt : source_color = vec3(0.46, 0.5, 0.6);   // macro variation partner
+uniform vec3 tint : source_color = vec3(0.6, 0.61, 0.64);        // (30 Nov, VIS-2: was (0.55, 0.6, 0.72) x 1.6, one more cool push)
+uniform vec3 tint_alt : source_color = vec3(0.5, 0.51, 0.53);   // macro variation partner
 uniform float tex_scale = 0.32;          // texture repeats per metre
 uniform float detail_scale = 2.2;
 uniform float normal_strength : hint_range(0.0, 3.0) = 1.15;
@@ -51,7 +51,7 @@ varying vec3 wnrm;
 
 void vertex() {
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	wnrm = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	wnrm = normalize(MODEL_NORMAL_MATRIX * NORMAL);       // (30 Nov, LL-55: MODEL_MATRIX bent it under a non-uniform scale)
 }
 
 vec3 tri_w(vec3 n) {
@@ -93,20 +93,30 @@ void fragment() {
 	col *= COLOR.a;                                       // strata bands baked by RockKit (1 on meshes without them)
 
 	vec3 nw = tri_normal(normal_tex, p, n, w, normal_strength);
-	nw = tri_normal(detail_normal, wpos * detail_scale, nw, w, detail_strength);
+	// the detail normal near only, as rock_baked does (30 Nov, the visuals audit LL-53: fetched at every distance)
+	float near = 1.0 - smoothstep(18.0, 30.0, length(VERTEX));
+	if (near > 0.0) {
+		nw = tri_normal(detail_normal, wpos * detail_scale, nw, w, detail_strength * near);
+	}
 
 	float cav = mix(1.0, COLOR.r, cavity_strength);
 
 	// moss: world-up faces (noise-broken edge) plus the mesh's own moss caps
-	float mn = texture(moss_tex, wpos.xz * moss_scale * 0.37).g;
-	float up = n.y + moss_bias + (mn - 0.45) * 0.7 + (msk.b - 0.5) * 0.3;
-	float moss = smoothstep(0.42, 0.72, up) * moss_amount;
-	moss = clamp(max(moss, (1.0 - COLOR.g) * min(moss_amount + 0.5, 1.0)), 0.0, 1.0);
-	vec3 mt = texture(moss_tex, wpos.xz * moss_scale).rgb;
-	vec3 mcol = mix(vec3(dot(mt, vec3(0.3, 0.5, 0.2))), mt, 0.45) * moss_tint * 1.3;
-	col = mix(col, mcol, moss);
-	vec3 mnrm = tri_normal(moss_normal, wpos * moss_scale, n, w, 0.8);
-	nw = normalize(mix(nw, mnrm, moss * 0.85));
+	// (gated as rock_baked gates it, 30 Nov, LL-53: two moss albedo and three moss normal fetches a pixel whatever moss_amount was)
+	float moss = (1.0 - COLOR.g) * min(moss_amount + 0.5, 1.0);
+	if (moss_amount > 0.0) {
+		float mn = texture(moss_tex, wpos.xz * moss_scale * 0.37).g;
+		float up = n.y + moss_bias + (mn - 0.45) * 0.7 + (msk.b - 0.5) * 0.3;
+		moss = max(moss, smoothstep(0.42, 0.72, up) * moss_amount);
+	}
+	moss = clamp(moss, 0.0, 1.0);
+	if (moss > 0.0) {
+		vec3 mt = texture(moss_tex, wpos.xz * moss_scale).rgb;
+		vec3 mcol = mix(vec3(dot(mt, vec3(0.3, 0.5, 0.2))), mt, 0.45) * moss_tint * 1.3;
+		col = mix(col, mcol, moss);
+		vec3 mnrm = tri_normal(moss_normal, wpos * moss_scale, n, w, 0.8);
+		nw = normalize(mix(nw, mnrm, moss * 0.85));
+	}
 
 	// ash: soot and ember cracks
 	float crack = smoothstep(0.55, 0.95, msk.r);
@@ -118,7 +128,7 @@ void fragment() {
 
 	ALBEDO = col * (0.45 + 0.55 * cav);
 	AO = cav;
-	AO_LIGHT_AFFECT = 0.4;
+	AO_LIGHT_AFFECT = 0.15;                               // (LL-56: the rocks' one share, rock_baked's; the cavity is in the albedo too)
 	ROUGHNESS = clamp(rough_base * (0.7 + 0.45 * rgh) + moss * 0.08 - glow * 0.3, 0.0, 1.0);
 	SPECULAR = specular_amt * (1.0 - moss * 0.6);
 	NORMAL = normalize((VIEW_MATRIX * vec4(nw, 0.0)).xyz);

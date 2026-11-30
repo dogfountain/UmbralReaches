@@ -10,10 +10,12 @@ const TITLES := ["Strange", "Known", "Trusted", "Bonded"]
 const NAMES := ["Brindle", "Ember", "Hob", "Tansy", "Rook", "Nettle", "Cinder", "Moss", "Pilgrim", "Dapple", "Wick", "Marrow", "Sorrel", "Bracken", "Lark", "Soot"]
 const SAYINGS := [
 	"",
-	"%s knows your step now and lifts her head when you whistle.",
+	"%s knows your step now and lifts {its} head when you whistle.",
 	"%s answers the whistle from further off, and stops where you stop.",
 	"%s would carry you to the summit's foot and stand there. You are bonded.",
 ]
+## The geldings (30 Nov: every horse was "her", the black pit draught included); the rest are mares.
+const GELDINGS := ["draught", "weir_cob"]
 
 
 static func _st() -> Dictionary:
@@ -190,4 +192,4 @@ static func add(breed: String, m: float) -> int:
 
 static func saying(breed: String) -> String:
 	var l := level(breed)
-	return String(SAYINGS[l]) % name_of(breed) if l > 0 else ""
+	return (String(SAYINGS[l]) % name_of(breed)).replace("{its}", "his" if breed in GELDINGS else "her") if l > 0 else ""

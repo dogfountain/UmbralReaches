@@ -10,22 +10,27 @@ extends RefCounted
 ## feature            Low      Medium    High      cost (High)   without it
 ## ENV sky ambient    0.45     0.60      0.60      0 (baked)     one flat blue-violet ambient: shaded faces all one colour
 ## ENV moon key/fill  1.12 / 0.22 / ambient 0.11 (atmosphere.gd), every tier, 0 ms: forms read by value (was 0.88 / 0.48 / 0.125)
-## AAA froxel grid    24x12    48x32     96x64 + no blur  (A/B)     the canopy's shadow never shows in the fog; every light a 3-6 m blob
+## AAA froxel grid    24x12    48x32     96x64 + no blur  unmeasured  the canopy's shadow never shows in the fog; every light a 3-6 m blob
+##                    (24 x 12 is 0.23-0.35 ms at 4x pixels, fps_pass.md; 96 x 64 is ~21x its froxels: price it with perf_tour --attrib)
 ## AAA moon in fog    off      0.9       1.5       0 (fog)       no layers of moonlit air, no beams (Low has no froxel fog)
 ## AAA canopy haze    cards    0.05      0.068     ~0.1 ms       moon shafts through the trees have no air to show in (night_air.gd)
 ## AAA cloud shadows  off      on        on        ~0.05 ms      the moonlight never moves over the land (one shadow-only quad)
 ## AAA fire haze vol. 0        0.03      0.04      ~0.05 ms      fires light no halo of smoke and air (light_director.gd haze slots)
 ## AAA lens flare     off      halo      full      ~0.05 ms      no flare looking up at the moon (world/post/lens_flare.gdshader)
-## AAA grade          jewel 0.45, pull_lit 0.35, contrast 1.36 (grade_material.tres), every tier, 0 ms: the darks go blue, lit colour stays
+## AAA grade          pull_lit 0.35, crush 0.012, contrast 1.15 about 0.12 (grade_material.tres, 30 Nov), every tier, 0 ms: the darks go blue,
+##                    lit colour stays, the shade keeps its detail (jewel off: the 24 Nov values never loaded until 30 Nov, see the material)
 ## ENV ground mist    1.0      1.35      1.5       0 (depth fog) a thinner haze in the hollows and over water
 ## ENV eye adapt      off      on        on        0 (script)    the night keeps one exposure in and out of a firelit room (+ the weather's bias)
 ## ENV AgX contrast   1.3      1.3       1.3       0 (curve)     (always on: the tone curve is free)
 ## ENV moon atlas     1024     1024      2048      +0.25 ms      softer, blockier contact edges of the moon's shadows
-## ENV SSAO / SSIL / SDFGI   off      off       off      priced in lighting.md: over the gate's headroom, rejected
+## ENV SSAO / SSIL / SDFGI   off      off       off      priced in lighting.md: over the gate's headroom, rejected (calm_ao.gd runs SSAO
+##                                                     + SSIL only with --calm-ao, an A/B: 30 Nov, the visuals audit VIS-3)
 ## LOCAL BOUNCE lights         0         2         4         ~0.15 ms     a fire lights a spot, not the people and walls round it
 ## LOCAL CONTACT blobs         2         12        24        ~0.08 ms     props and trunks float; the wanderer has no foot shadow at 2+
 ## LOCAL CONTACT_R (m)         10        16        20        --           (reach of the pool)
 ## LOCAL FIRE_SHADOW_SIZE      0         0.18      0.32      ~0.03 ms     the one fire shadow stays, but hard-edged (High shadows only)
+##                                                         (the softness only: the shadow map itself is the LightDirector's one fire shadow,
+##                                                         its cost line in light_director.gd's budget pass)
 ## LOCAL FIRE_HAZE (fog e.)    0         0.3       0.5       ~0.05 ms     camp and hearth fires lit no haze (as before)
 ## WATER flow normals + streak foam  1 octave  2 oct   2 oct + eddies  ~0.10 ms  rivers standing still, no foam streaks (the pre-24 Nov look)
 ## WATER caustics (shallow beds)       1 layer   2 layer 2 layer      ~0.04 ms  no light patterns on shallow beds
@@ -46,7 +51,9 @@ extends RefCounted
 ## WEATHER flake pool  260      480       800       ~0.12 ms      snow, ash, dust, leaves and wraiths sparser
 ## WEATHER glow pool   140      240       380       ~0.08 ms      embers, wisps, void motes and aurora motes sparser
 ## WEATHER chunk pool  80       150       240       ~0.05 ms      hail, ember hail and falling rock sparser
-## WEATHER lens        off      0.5       1.0       ~0.10 ms      no rain drops on the lens (an alpha-only overlay: no screen copy)
+## WEATHER lens        off      on        on        ~0.10 ms      no rain drops on the lens (core/weather/weather_lens.gdshader reads the screen
+##                                                                   with a mip chain: a screen copy and its mips each frame it draws; weather_fx.gd's
+##                                                                   own LENS_ON gates it, 30 Nov: this row said "alpha-only, no screen copy")
 ## WEATHER frost edge  off      on        on        ~0.04 ms      no frost creeping in at the screen's edge
 ## WEATHER tint/vig    on       on        on        ~0.02 ms      (always on: ash brown, blood red, void violet at low alpha)
 ## WEATHER key light   0.6      0.85      1.0       ~0.05 ms      the weather's colour on the land: one shadowless directional light
@@ -61,7 +68,6 @@ const MOON_FOG_ENERGY := [0.0, 0.9, 1.5]      ## the moon's light_volumetric_fog
 const GROUND_MIST := [1.0, 1.35, 1.5]         ## multiplier on the depth fog's height density (hollows and water)
 const EYE_ADAPT := [false, true, true]
 const MOON_ATLAS := [1024, 1024, 2048]
-const SSAO_HIGH := false                       ## (try: half-resolution, High only; see the row above)
 const BOUNCE_N := [0, 2, 4]                ## shadowless bounce omnis kept (the nearest fires and lit windows in reach)
 const BOUNCE_REACH := 28.0                 ## m: a source this far from the camera gets none
 const CONTACT_N := [2, 12, 24]             ## pooled contact-occlusion decals (the first is always the wanderer's foot shadow)
@@ -185,7 +191,6 @@ const WX_STREAK := [900, 1600, 2600]          ## GPU particles in the rain / sle
 const WX_FLAKE := [260, 480, 800]             ## snow, ash, dust, leaves, wraiths
 const WX_GLOW := [140, 240, 380]              ## embers, wisps, void and aurora motes (additive)
 const WX_CHUNK := [80, 150, 240]              ## hail, ember hail, falling rock
-const WX_LENS := [0.0, 0.5, 1.0]              ## share of the lens drops the screen overlay draws
 const WX_FROST := [false, true, true]         ## frost creeping in from the screen edges
 const WX_KEY := [0.6, 0.85, 1.0]              ## x the weather key light's energy
 const WX_FLASH_SHADOW := [false, false, true] ## the lightning flash's directional light casts shadows

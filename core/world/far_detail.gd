@@ -7,26 +7,28 @@ extends RefCounted
 ##   - everything else the Realm builds gets a visibility range with a DITHER FADE by its size (generic_range): small
 ##     clutter ends 70-130 m out, props 240 m, landmarks (>= 14 m) never end. Nothing is a hard cut.
 ##   - grass and small clutter keep their own short ranges and thin out (RealmFlora)
-## For a landmark's own far mesh (a ~100-300 triangle silhouette of a tower, a wall, a statue):
-##     var far := FarDetail.hull(aabb)                                   # or your own Mesh
-##     FarDetail.register(host_node, far, xf, 90.0)                      # drawn from 90 m out to the horizon
+## For a landmark's own far mesh: author it with the model (a ~100-300 triangle silhouette of a tower, a wall, a statue, in its
+## own stone: a `<part>__far` node or a `<name>_far.glb`, as tools/blender/wonder_towers.py and the landmark builders do) and
+## register that mesh:
+##     FarDetail.register(host_node, far_mesh, xf, 90.0, material)       # drawn from 90 m out to the horizon
+## FarDetail.hull(aabb) (a 10-triangle box of one flat colour) is the last resort for a model that has none: a row of them reads
+## as the same slate cube whatever it stands for (30 Nov, the assets audit: the Wardens' towers on the horizon).
 ## register() also fades the host's own meshes out at the same distance (cross-fade), so the near model stops where
 ## the far mesh starts. Anything you register stays loaded to the horizon (group cull_skip: nothing re-ranges it).
 
-## FAR_TREE_END, FAR_CARD_END and CANOPY_BEGIN below are the Medium tier; the ones used are StreamingQuality's by tier.
-const VIEW_FAR := 420.0                  ## camera far plane (m); the fog has swallowed the world by then
-const FAR_TREE_END := 230.0              ## the @far tree meshes end here (the canopy shell carries on)
-const FAR_CARD_END := 190.0              ## far leaf cards end here (85 until 14 Nov: from a hill the woods between 85 and 200 m were bare
-                                         ## black branches, Luke: "trees and foliage should be much more prevalent when looking down from a hill")
-const CANOPY_BEGIN := 150.0             ## a forest chunk's canopy shell fades in from here (under the far cards' last 40 m: no leafless band)
+## (The far ranges by tier are StreamingQuality's: far_tree_end, far_card_end, canopy_begin. 30 Nov, the visuals audit LL-29: three
+## Medium-tier copies here were read by nothing.)
+const VIEW_FAR := 420.0                  ## camera far plane (m); the depth fog (atmosphere.gd FOG_END 520, FOG_CURVE 0.8) is most of the
+                                         ## way in by then, not whole (LL-30: "swallowed" it was not)
 const SHELL_CELL := 2.0
 
 static var _shell_mat: ShaderMaterial
 static var _far_mat: StandardMaterial3D
 
 
-## A low-poly far mesh for a landmark: its AABB as a box, tapered towards the top (`taper` 0 = a box, 1 = a point
-## at the top: a tower or a roofed hall), the base sunk 0.5 m. Dark and matte: fog and the grade colour it.
+## A low-poly far mesh for a landmark that has no authored one: its AABB as a box, tapered towards the top (`taper` 0 = a box,
+## 1 = a point at the top: a tower or a roofed hall), the base sunk 0.5 m. Dark and matte: fog and the grade colour it; pass the
+## stone's own `color` so a far keep and a far ship are not the same slate.
 static func hull(box: AABB, taper := 0.0, color := Color(0.16, 0.17, 0.2)) -> ArrayMesh:
 	var p := box.position
 	var s := box.size
@@ -156,7 +158,7 @@ static func generic_range(gi: GeometryInstance3D, extent: float) -> bool:
 ## only the cells under its own crown (a broadleaf is a lumpy ellipsoid with a ragged rim, a conifer a narrow cone
 ## with a spire at the top), so the silhouette reads as individual crowns and the cost follows the tree count, not
 ## the cell count. Dark, matte, a little moon on the crown tops and a shaded foot: the fog gives it depth.
-## Drawn from CANOPY_BEGIN to the horizon, fading in as the individual trees fade out.
+## Drawn from StreamingQuality.canopy_begin() to the horizon, fading in as the individual trees fade out.
 static func canopy_shell(host: Node3D, c: Vector3, half: float, trees: Array, ground: Callable, nm: String) -> MeshInstance3D:
 	return shell_node(host, c, shell_arrays(c, half, trees, ground), nm)
 
@@ -245,12 +247,15 @@ static func shell_arrays(c: Vector3, half: float, trees: Array, ground: Callable
 		for i in n:
 			var k := j * n + i
 			verts[k] = Vector3(x0 + float(i) * SHELL_CELL - c.x, tops[k] - c.y, z0 + float(j) * SHELL_CELL - c.z)
-			var up := clampf((tops[k] - gys[k]) / 16.0, 0.0, 1.0)          # height over the ground: the foot sits in shade, the tops catch the moon
+			var up := clampf((tops[k] - gys[k]) / 16.0, 0.0, 1.0)          # height over the ground: the foot sits in shade (an occlusion term)
 			var gx := x0 + float(i) * SHELL_CELL
 			var gz := z0 + float(j) * SHELL_CELL
 			var mott := 0.72 + 0.56 * _vnoise(gx * 0.9, gz * 0.9)           # leaf masses: lighter and darker lumps a few metres across
-			var base := Color(0.03, 0.05, 0.05).lerp(Color(0.09, 0.15, 0.13), shade[k])
-			base = base.lerp(Color(0.15, 0.24, 0.21), up * up * 0.5 + spire[k] * 0.12)
+			# (30 Nov, the visuals audit LL-31 / VIS-2: a teal ramp to (0.15, 0.24, 0.21) "where the tops catch the moon", a fixed key over the
+			# shader's real one, and one more cool push. Now the crowns' own olive-green value, only darker at the foot: the moon, the
+			# weather and the eclipse light the shell as they light everything else, through its lit material.)
+			var base := Color(0.035, 0.045, 0.03).lerp(Color(0.09, 0.12, 0.075), shade[k])
+			base = base.lerp(Color(0.11, 0.14, 0.09), up * up * 0.3 + spire[k] * 0.1)
 			cols[k] = Color(base.r * mott, base.g * mott, base.b * mott)
 	var idx := PackedInt32Array()
 	for j in n - 1:

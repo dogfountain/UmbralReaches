@@ -28,8 +28,8 @@ const COVERED := {
 	"fog_banks.gd": "material on a MultiMesh (show)",
 	"weather_life.gd": "material on a MultiMesh (show); its drip and steam bursts are night_fx presets",
 	"vfx_library.gd": "column_material on a quad (show); every burst is a night_fx preset",
-	"folk_stage.gd": "log_material, net_material and iron_material (show)",
-	"pets.gd": "the dog and cat creature materials, one instance each (show)",
+	"folk_stage.gd": "log_material, net_material, iron_material, coal_material and flame_material (show)",
+	"pets.gd": "the dog and cat creature materials, one instance each (show); the hen, goat and pig likewise (settle_stock.gd)",
 	"world_warm.gd": "the world kits, rock styles, water, bark and foliage materials (show)",
 	"fire_bats.gd": "the bat orbit material, one instance (show)",
 	"night_fx.gd": "every preset in every colour (show)",
@@ -92,9 +92,19 @@ static func show(host: Node3D, c: Vector3, right: Vector3, fwd: Vector3) -> Arra
 	host.add_child(anvil)
 	anvil.global_position = c + up * 0.5 - right * 6.2
 	out.append(anvil)
+	# the smiths' forge fire (NPC fixer, 30 Nov): its coal bed and a flame card (fix_03_npcs.md "Needs from others")
+	for fm: Material in [Stage.coal_material(), Stage.flame_material()]:
+		var fq := MeshInstance3D.new()
+		var qm := QuadMesh.new()
+		qm.size = Vector2(0.4, 0.4)
+		fq.mesh = qm
+		fq.material_override = fm
+		host.add_child(fq)
+		fq.global_position = c + up * 0.5 - right * (7.0 + 0.6 * float(out.size() % 2))
+		out.append(fq)
 	# a dog or a cat (the fox body) and a bat: each creature group with one instance
 	var at := 0.0
-	for kind: String in ["dog", "cat", "fox", "bat"]:
+	for kind: String in ["dog", "cat", "fox", "bat", "hen", "goat", "pig"]:      # (+ the farm stock's own bodies, NPC-6)
 		var g := Kit.group(kind, 1)
 		g.multimesh.custom_aabb = AABB(Vector3(-50, -10, -50), Vector3(100, 40, 100))
 		host.add_child(g)

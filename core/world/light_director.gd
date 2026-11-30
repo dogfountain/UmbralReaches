@@ -24,12 +24,17 @@ extends Node
 ##     the air bright enough to carry its light.
 ##   5 CONTACT: contact_ao.gd's pooled blob decals (trunks, rocks, the wanderer and folk), attached from here.
 ##   6 MOON global: `moon_dir_w` (toward the moon, world) for the characters' moon-side rim, set when it moves.
-##   8 CALM AO (28 Nov): SSAO and SSIL eased in on High while no foe is awake near the wanderer (core/world/calm_ao.gd).
+##   8 CALM AO (28 Nov): SSAO and SSIL eased in on High while no foe is awake near the wanderer (core/world/calm_ao.gd). OFF since
+##     30 Nov (the visuals audit, VIS-3): Luke cut SSAO on 14 Nov, SSIL is +2.8-5.6 ms, either one brings back the macOS depth
+##     pre-pass (DECISIONS.md, 16 Nov), the shading changed with combat, and most of what it added sat under the grade's black crush.
+##     `--calm-ao` attaches it for a Mac A/B that prices it; nothing else does.
 ##   7 PANES (28 Nov): the nearest lit windows (shaft lights kept by the budget) each get a pooled AreaLight3D in the pane
 ##     (core/world/pane_glow.gd; Godot 4.7): the glowing rectangle lights the sill, the wall and a face that comes near.
 ## Attached by world/main.gd. Load by path (no class_name). `--no-light-director` to A/B.
 
 const TickPhase := preload("res://core/util/tick_phase.gd")
+const RL := preload("res://core/world/realm/realm_land.gd")     ## the ground's height under a fire (the bounce sits on it)
+const NodeHooks := preload("res://core/util/node_hooks.gd")
 const PaneGlow := preload("res://core/world/pane_glow.gd")   ## 7 PANES (28 Nov): the nearest lit windows' soft area light
 const BUDGET := [14, 24, 36]                ## local lights kept lit, by Settings.detail
 const BUDGETED := [&"lamp", &"shaft", &"fill", &"hero_fill", &"glimmer", &"beacon", &"realm", &"river"]
@@ -76,6 +81,8 @@ var _moon: DirectionalLight3D = null
 var _moon_last := Vector3.ZERO
 var _moon_n := 0
 var _fire_prev := {}                        ## the fire light -> [light_size, shadow_blur] before it cast (restored when it stops)
+var _hazed_fires: Array = []                ## camp / hearth fires given the tier's FIRE_HAZE (set again on a preset change)
+var _bpos := PackedVector3Array()           ## slot -> where its source stood when the bounce was placed
 
 
 static func attach(root: Node) -> void:
@@ -89,13 +96,15 @@ static func attach(root: Node) -> void:
 
 func _ready() -> void:
 	_t = TickPhase.first(self, TICK)
-	get_tree().node_added.connect(_on_added)
+	NodeHooks.watch(self, &"Light3D", _on_added)      # one node_added hook for the tree (perf audit PERF-8)
+	Settings.changed.connect(_on_settings, CONNECT_DEFERRED)     # (deferred: after the zone's own settings pass, which this node beats to the signal)
 	for n in get_tree().root.find_children("*", "Light3D", true, false):
 		_on_added(n)
 	_build_bounce()
 	_panes = PaneGlow.new()
 	_panes.build(self)
-	add_child((load("res://core/world/calm_ao.gd") as GDScript).new())    # 8 SSAO + SSIL on High while no fight is on (calm_ao.gd)
+	if "--calm-ao" in OS.get_cmdline_user_args():
+		add_child((load("res://core/world/calm_ao.gd") as GDScript).new())    # 8 SSAO + SSIL on High out of fights: an A/B only (see the header)
 	(load("res://core/world/contact_ao.gd") as GDScript).new().attach_to(self)
 	add_child((load("res://core/world/night_air.gd") as GDScript).new() as Node)     # canopy haze, cloud shadows, the weather's light
 
@@ -120,6 +129,7 @@ func _govern_later(w: WeakRef) -> void:
 		# 24 Nov: a camp / hearth fire lights a faint haze halo (Interiors.light zeroed every lamp's: a floating sphere near the
 		# camera); LightingQuality.FIRE_HAZE by tier, well under a beacon's 0.45, so no 3-6 m "pink ball"
 		l.light_volumetric_fog_energy = LightingQuality.FIRE_HAZE[LightingQuality.tier()]
+		_hazed_fires.append(l)
 	if not (kind == &"hero" and l.shadow_enabled):
 		LightPolicy.apply_shadows(l)            # one shadow policy for every light
 	if kind in BUDGETED and not _under_enemy(l):
@@ -129,6 +139,22 @@ func _govern_later(w: WeakRef) -> void:
 		# read black: 19 Nov, the visual pass)
 		_prio[l] = float(l.get_meta(&"ld_prio", PRIORITY.get(kind, 1.0)))
 		_lights.append(l)
+
+
+## A preset change in play (30 Nov, the visuals audit LL-18): the tier's rows that were set once when a light was governed follow it.
+## It runs deferred, after the zone's settings pass (LightPolicy.apply_all: main.gd attaches this node before Zone._ready connects),
+## so the class's own fog energy that pass writes on a camp fire is replaced by the tier's FIRE_HAZE here, and the casting fire's
+## contact softness follows the tier.
+func _on_settings() -> void:
+	var fh: float = LightingQuality.FIRE_HAZE[LightingQuality.tier()]
+	var keep: Array = []
+	for v: Variant in _hazed_fires:
+		if is_instance_valid(v):
+			(v as Light3D).light_volumetric_fog_energy = fh
+			keep.append(v)
+	_hazed_fires = keep
+	if _fire != null and is_instance_valid(_fire) and _fire_prev.has(_fire):
+		_fire.light_size = maxf(float(_fire_prev[_fire][0]), LightingQuality.FIRE_SHADOW_SIZE[LightingQuality.tier()])
 
 
 ## A boss's or a foe's own light (its telegraph, its lantern) is part of the fight: never budgeted.
@@ -194,7 +220,10 @@ func _budget(at: Vector3) -> void:
 		if is_instance_valid(c[1]):                 # (freed since it was measured)
 			cand.append(c)
 	_cand.clear()
-	var fire_on := Settings.shadow_quality > 1 and not _no_fire   # (shadows High at any detail: one map, ~0.1 ms)
+	# (shadows High at any detail: one dual-paraboloid map, two hemisphere renders of what is round the fire: 128 draws and 186k
+	# triangles at the spawn in the fps pass, never timed. The one cost line for it: LightPolicy's beacon row and
+	# LightingQuality.FIRE_SHADOW_SIZE point here)
+	var fire_on := Settings.shadow_quality > 1 and not _no_fire
 	var bd := FIRE_SHADOW_R
 	_best = null
 	cand.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) < float(b[0]))
@@ -343,6 +372,7 @@ func _build_bounce() -> void:
 		_bholder.add_child(fv)
 		_haze.append(fv)
 		_hazed.append(0)
+		_bpos.append(Vector3.ZERO)
 		_bsrc.append(null)
 		_bk.append(0.0)
 		_bwant.append(0.0)
@@ -406,11 +436,22 @@ func _bounce_setup(i: int, src: Light3D) -> void:
 		r = (src as SpotLight3D).spot_range
 	var m := LightPolicy.illum(&"bounce")
 	l.omni_range = maxf(r * m.y, 9.0)
-	l.global_position = src.global_position + Vector3(0.0, -0.4, 0.0)   # from the ground below the flame
+	_bpos[i] = src.global_position
+	l.global_position = _bounce_at(src.global_position)
 	l.visible = true
 	_hazed[i] = 1 if _is_fire(src) and Interiors.at(src.global_position) <= 0.0 and LightingQuality.fire_haze_d() > 0.0 else 0
 	_haze[i].visible = _hazed[i] == 1
 	_haze[i].global_position = src.global_position + HAZE_LIFT
+
+
+## Where a source's bounce sits: on the ground under it, a little up (30 Nov, the visuals audit LL-21: "from the ground below the
+## flame" was 0.4 m under the flame light, mid-air under a brazier's metre-high bowl). Never more than 0.9 m under the source (a hearth
+## on a floor over the terrain, a window high in a wall), and 0.4 m under it where the terrain is over the source (a crypt, a cave).
+static func _bounce_at(src: Vector3) -> Vector3:
+	var g := RL.height_at(src.x, src.z)
+	if g > src.y - 0.2:
+		return src + Vector3(0.0, -0.4, 0.0)
+	return Vector3(src.x, maxf(g + 0.3, src.y - 0.9), src.z)
 
 
 ## Ease each slot's weight and follow its source's energy (at most BOUNCE_N[2] lights a frame; no allocation).
@@ -432,10 +473,13 @@ func _bounce_ease(dt: float) -> void:
 			continue
 		var ks := k * k * (3.0 - 2.0 * k)
 		if alive:
-			l.global_position = (src as Light3D).global_position + Vector3(0.0, -0.4, 0.0)
+			var sp := (src as Light3D).global_position
+			if sp.distance_squared_to(_bpos[i]) > 0.0025:      # (only a source that moved: fires and windows stand still)
+				_bpos[i] = sp
+				l.global_position = _bounce_at(sp)
+				if _hazed[i] == 1:
+					_haze[i].global_position = sp + HAZE_LIFT
 			l.light_energy = (src as Light3D).light_energy * LightPolicy.energy_mult(&"bounce") * ks
-			if _hazed[i] == 1:
-				_haze[i].global_position = (src as Light3D).global_position + HAZE_LIFT
 		if _hazed[i] == 1:
 			var hd := LightingQuality.fire_haze_d() * ks
 			var fm := _haze[i].material as FogMaterial
@@ -447,7 +491,8 @@ func _bounce_ease(dt: float) -> void:
 ## when it moved (every ~1 s). Below the horizon its y is negative and the rim shader turns itself off.
 func _moon_global() -> void:
 	if _moon == null or not is_instance_valid(_moon):
-		_moon = get_tree().root.find_child("Moon", true, false) as DirectionalLight3D
+		# (30 Nov, LL-15: the zone's own $Moon, by path; it was a find_child over the whole tree once a second while it was missing)
+		_moon = get_parent().get_node_or_null(^"Moon") as DirectionalLight3D if get_parent() != null else null
 		if _moon == null:
 			return
 	var d := _moon.global_basis.z

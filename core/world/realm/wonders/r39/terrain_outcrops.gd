@@ -2,15 +2,18 @@ extends RefCounted
 ## THE OUTCROPS (the world pass): where the benches (terrain_benches.gd) and the land's own scarps rise steeply, strata
 ## of stone break the slope: stratified cliff faces (RockKit.cliff: cached, LOD'd, convex collision) 5-9 m wide and
 ## 3-6 m high, turned to face down the hill, stood along the steep ground of the Far Reaches (outside the old Marches).
-## Up to 90, found on a 12 m jittered grid where the slope is 21-50 degrees, dry, 14 m off every way and outside every
-## registered site; style by the region's biome (ash, mossy in the woods and fens, granite elsewhere). Each keeps the
-## trees off (RealmFlora.tree_clear) and fades out at 170 m. A few sizes only, so the meshes are shared (and cached on disk).
+## Up to MAX, the steepest cells of a 14 m jittered grid over the whole Realm (RealmLayout.BOUNDS) where the slope is 0.2-1.4
+## (11-54 degrees), dry, 12 m off every way, 12 m apart and outside every registered site; style by the region's biome (ash,
+## mossy in the woods and fens, granite elsewhere). Each face sits on the lowest ground under its footprint and fades out at
+## 150 m. A few sizes and eight variants, picked apart by place, so the meshes are shared (and cached on disk).
+## (30 Nov, the assets audit: the grid was the old Realm's x -346..360, z -138..390, so the spread Far Reaches, where the
+## Falling Mountain, the Sleeper and the Hollow King stand, never got a scarp face.)
 
 const WK := preload("res://core/world/realm/wonders/r39/wonder_kit.gd")
 const RockKit := preload("res://core/world/realm/rock_kit.gd")
 const Plan := preload("res://core/world/realm/wonders/r39/wonder_plan.gd")
 const SELF := "res://core/world/realm/wonders/r39/terrain_outcrops.gd"
-const MAX := 90
+const MAX := 150
 const SIZES := [Vector3(6.0, 3.6, 2.4), Vector3(7.5, 4.8, 2.8), Vector3(9.0, 6.0, 3.2), Vector3(5.0, 3.0, 2.0)]
 
 
@@ -46,9 +49,17 @@ func _run(root: Node) -> void:
 		var reg2 := WK.region_at(p)
 		var bio: String = String(biome.get(reg2, ""))
 		var style := "ash" if bio == "ash" else ("mossy" if bio in ["oldforest", "fen"] else "granite")
-		var sz: Vector3 = SIZES[placed % SIZES.size()]
-		var mesh := RockKit.cliff(placed % 8, sz, style)
-		var xf := Transform3D(Basis(Vector3.UP, atan2(down.x, down.y)), Vector3(p.x, WK.h(p.x, p.y) - 0.5, p.y))
+		# size and variant picked apart (by place): 4 x 8 faces, not the 8 a shared index gave
+		var hv := absi(hash(Vector2i(roundi(p.x), roundi(p.y))))
+		var sz: Vector3 = SIZES[hv % SIZES.size()]
+		var mesh := RockKit.cliff((hv >> 4) % 8, sz, style)
+		var b := Basis(Vector3.UP, atan2(down.x, down.y))
+		# the face's foot on the LOWEST ground under its footprint (on a 1.4 slope a centre sample left the downhill edge 1.7 m up)
+		var low := WK.h(p.x, p.y)
+		for q: Vector3 in [Vector3(-0.5, 0.0, 0.5), Vector3(0.5, 0.0, 0.5), Vector3(-0.5, 0.0, -0.5), Vector3(0.5, 0.0, -0.5), Vector3(0.0, 0.0, 0.5)]:
+			var g := b * Vector3(q.x * sz.x, 0.0, q.z * sz.z)
+			low = minf(low, WK.h(p.x + g.x, p.y + g.z))
+		var xf := Transform3D(b, Vector3(p.x, low - 0.3, p.y))
 		_add(host, mesh, xf, groups)
 		placed += 1
 	for mesh: Mesh in groups:
@@ -67,15 +78,17 @@ func _run(root: Node) -> void:
 ## The steepest dry cells of the Far Reaches, 12 m apart and off every way and site: fills `picks` with [slope, point, dx, dz]; returns how many steep cells there were.
 func _search(rng: RandomNumberGenerator, picks: Array) -> int:
 	var mb := RealmReaches.MARCH_BOUNDS
-	# one pass over a 14 m grid of the Far Reaches (about 2,000 cells, four height reads each): the steepest MAX cells, 12 m apart
+	var bd := RealmLayout.BOUNDS.grow(-12.0)
+	# one pass over a 14 m grid of the whole Realm (about 4,600 cells, four height reads each, the old valley and the Marches
+	# skipped): the steepest MAX cells, 12 m apart
 	var cand: Array = []
-	var gz := -138.0
-	while gz < 390.0:
-		var gx := -360.0
-		while gx < 360.0:
+	var gz := bd.position.y
+	while gz < bd.end.y:
+		var gx := bd.position.x - 14.0
+		while gx < bd.end.x - 14.0:
 			gx += 14.0
 			var p := Vector2(gx + rng.randf() * 10.0, gz + rng.randf() * 10.0)
-			if mb.has_point(p) or not RealmLayout.BOUNDS.grow(-12.0).has_point(p) or WK.wet(p.x, p.y) or Rect2(-24, -118, 48, 106).grow(70.0).has_point(p) or WK.in_town(p, 30.0) or RealmLayout.OLD_BOUNDS.grow(10.0).has_point(p):
+			if mb.has_point(p) or not bd.has_point(p) or WK.wet(p.x, p.y) or WK.in_town(p, 30.0) or RealmLayout.OLD_BOUNDS.grow(10.0).has_point(p):
 				continue
 			var gxv := (WK.h(p.x + 4.0, p.y) - WK.h(p.x - 4.0, p.y)) / 8.0
 			var gzv := (WK.h(p.x, p.y + 4.0) - WK.h(p.x, p.y - 4.0)) / 8.0

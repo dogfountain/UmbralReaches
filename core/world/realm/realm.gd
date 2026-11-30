@@ -17,6 +17,7 @@ const GroundFollow := preload("res://core/world/realm/ground_follow.gd")
 const FadeGuard := preload("res://core/world/fade_guard.gd")
 const PlacementLog := preload("res://core/world/realm/placement_log.gd")
 const PlacementCache := preload("res://core/world/realm/placement_cache.gd")
+const DiskHygiene := preload("res://core/util/disk_hygiene.gd")
 
 const MODULES := {
 	"land": "res://core/world/realm/realm_land.gd",
@@ -51,6 +52,7 @@ static func module_on(id: String) -> bool:
 ## Build-time profile: accumulated microseconds per key (stages and shared generators), printed
 ## at the end of build. Cheap enough to leave on.
 static var prof := {}
+static var prof_own := {}     ## stage -> usec of its own synchronous calls (prof's wall time spans its awaits, and other coroutines' work done in them: the camps' 52 s spawn showed as the terrain stamp's; perf audit PERF-6, 30 Nov)
 ## Build progress for the loading screen (ui/loading_screen.gd): 0..1 and the step now running.
 static var progress := 0.0
 static var stage := ""
@@ -82,6 +84,10 @@ static func prof_add(key: String, since_usec: int) -> void:
 	prof[key] = int(prof.get(key, 0)) + (Time.get_ticks_usec() - since_usec)
 
 
+static func own_add(key: String, since_usec: int) -> void:
+	prof_own[key] = int(prof_own.get(key, 0)) + (Time.get_ticks_usec() - since_usec)
+
+
 ## Forget what the last build registered (called when its night is torn down: world/main.gd
 ## _exit_tree). The Deeper Night rebuilds the Realm in the same process (Travel.go to the same
 ## scene), and the site registry is static: the first build's sites stayed, so the second build's
@@ -94,6 +100,7 @@ static func reset_registries() -> void:
 	WorldLanes.clear_cache()
 	RealmStream.active = false
 	prof.clear()
+	prof_own.clear()
 	progress = 0.0
 	stage = ""
 	_step = 0
@@ -161,6 +168,7 @@ static func build(root: Node) -> void:
 	PlacementLog.reset()
 	PlacementCache.reset()
 	prof.clear()
+	prof_own.clear()
 	_step = 0
 	progress = 0.0
 	var t0 := Time.get_ticks_msec()
@@ -184,7 +192,9 @@ static func build(root: Node) -> void:
 	await Phys.frame(root.get_tree())       # let the loading screen draw this step
 	await Tavern.prewarm_rigs(root)
 	await Phys.window(root.get_tree())      # (the rigs' wait ends on a drawn frame: the Keg's rays run in the physics window)
+	var w := Time.get_ticks_usec()
 	Tavern.build(root)
+	own_add("stage: tavern", w)
 	prof_add("stage: tavern", t)
 	phase("stage_tavern", t)
 	await _run("lore", root)
@@ -203,7 +213,9 @@ static func build(root: Node) -> void:
 	t = Time.get_ticks_usec()
 	_mark("summit")
 	await Phys.frame(root.get_tree())       # let the loading screen draw this step
+	w = Time.get_ticks_usec()
 	SummitDress.dress(root)
+	own_add("stage: summit dress", w)
 	prof_add("stage: summit dress", t)
 	phase("stage_summit_dress", t)
 	await _run("assets", root)
@@ -215,11 +227,13 @@ static func build(root: Node) -> void:
 	t = Time.get_ticks_usec()
 	await TerrainStamp.settle(root)              # the ground yields to the floors as built (after every building and its dress, before the nav)
 	await Phys.window(root.get_tree())
+	w = Time.get_ticks_usec()
 	FinalSeat.settle(root)                       # props that stood on the ground before the settle moved it
 	var wk: Variant = load("res://core/world/realm/wonders/r39/kit_batches.gd")        # (by path: no preload cycle through the kits)
 	print("WONDER_KIT seated props baked by material: %d draws fewer; far fires gathered by cell: %d batches fewer" % [wk.merge_seated(root), wk.merge_far_fires(root)])
 	GroundFollow.settle(root)                    # chests stand on the floors as built and the ground as settled
 	TerrainStamp.release()                       # the build's copy of the terrain (ground_at() stops answering)
+	own_add("stage: terrain settle", w)
 	prof_add("stage: terrain settle", t)
 	phase("stage_terrain_settle", t)
 	await _run("nav", root)                      # after every collider is in; waits a bounded time for the bake
@@ -229,12 +243,13 @@ static func build(root: Node) -> void:
 	if pois != null:
 		WorldLanes.own(pois)                     # the places' own batches (flames, halos, candles, yards' barrels, kerbs, footings): placed on purpose, not scatter
 	print("REALM cull ", WorldLanes.cull_scatter(root))
+	own_add("stage: cull scatter", t)
 	prof_add("stage: cull scatter", t)
 	phase("stage_cull_scatter", t)
 	var keys := prof.keys()
 	keys.sort_custom(func(a, b) -> bool: return int(prof[a]) > int(prof[b]))
 	for k: String in keys:
-		print("REALM_PROF %7.1f ms  %s" % [float(prof[k]) / 1000.0, k])
+		print("REALM_PROF %7.1f ms  %s  %s" % [float(prof[k]) / 1000.0, k, ("(own %.1f ms; the rest is its awaits, where other work ran)" % (float(prof_own[k]) / 1000.0)) if prof_own.has(k) else "(wall, across its awaits)"])
 	progress = 1.0
 	print("FADE_GUARD %d ranged meshes pushed out and faded after the build" % FadeGuard.sweep(root))
 	preload("res://core/world/realm/ground_map.gd").apply(root)       # the ground shader's place maps (shore, chalk, bone, towns, tints) and its tier
@@ -243,6 +258,10 @@ static func build(root: Node) -> void:
 	for b: Node in root.get_tree().get_nodes_in_group(Groups.BRAZIER):
 		(b as Brazier).spawn_point()               # found on the ground as built, in the physics window: kept for a call outside it
 	root.set_meta("realm_done", true)              # waiters (camps, tests) can key on this
+	Atmosphere.post_build(root)                    # the post-build performance pass (terrain occluder, flora detail, merges): the build's own, not a debug node's (perf audit PERF-10)
+	DiskHygiene.start()
+	if not root.tree_exiting.is_connected(DiskHygiene.wait):
+		root.tree_exiting.connect(DiskHygiene.wait, CONNECT_ONE_SHOT)
 	print(PlacementCache.summary())
 	print("REALM built in %d ms" % (Time.get_ticks_msec() - t0))
 	print("LOADING_PHASE realm_build_total %d" % (Time.get_ticks_msec() - t0))

@@ -171,12 +171,15 @@ static func statue(host: Node3D, space: PhysicsDirectSpaceState3D) -> BossArena:
 	# out to the inner earthwork: 20 -> 32 m, the besiegers' rotting engines its cover. The colossus cannot grow (the river is
 	# 44 m west of the skull, the March Wall 50 m east, his body fills the south), so the yard is the room's new ground. It
 	# still wakes at the skull (pull_radius 20): siege_track runs through the yard. No seal on the mouth: it would shut
-	# you in the skull, and the yard has its breaches.
+	# you in the skull. (30 Nov: audit EN-4) The yard's earthwork is a low bank, open at four breaches, so a walk-out held
+	# the fight while the wanderer mended at the SiegeFire: a ring of veils (BossArena.RingWard) now shuts the whole yard
+	# while he speaks, in his beacon's pale blue.
 	room.set("centre", c)
 	room.set("radius", 32.0)
 	var spawn := c + Vector3(out.x, 0.0, out.y) * 4.5 + Vector3.UP * 0.1   # rises on the entry axis, in sight of the mouth (was behind the centre, 26 m off)
 	var ar: BossArena = BossArena.make(host, "r37_hierarch", "The Speaking Crown", c, 32.0, HierarchVoice, spawn)
 	ar.pull_radius = 20.0
+	ar.enclose(Color(0.5, 0.6, 0.85))
 	ar.room = room
 	ar.ceiling = 26.0
 	ar.subtitle = "the Hierarch's voice, kept in his head"

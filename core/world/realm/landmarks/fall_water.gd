@@ -15,7 +15,7 @@ const SHEET := "res://core/world/realm/landmarks/fall_sheet.gdshader"
 const FOAM := "res://core/world/realm/landmarks/fall_foam.gdshader"
 const REALM_WATER := "res://world/realm/realm_water.gdshader"
 
-const POOL_R := 13.0
+const POOL_R := LandmarkSites.POOL_R
 const CHURN_R := 10.0                          ## m: the boil under the fall's foot (realm_water's plunge churn)
 ## The curtains' centrelines (local), top to bottom, with their widths. The model's cliff face stands 0.3 to 0.6 m behind them.
 const STAGE1 := [Vector3(0.0, 45.0, -24.0), Vector3(0.0, 40.0, -23.2), Vector3(0.0, 34.0, -22.0), Vector3(0.0, 28.0, -20.8), Vector3(0.0, 23.2, -19.8)]
@@ -39,6 +39,7 @@ static func build(host: Node3D, xf: Transform3D) -> Node3D:
 	_spray(h, xf)
 	_lights(h, xf)
 	_fog(h, xf)
+	# heard to 230 m (the brief asks 150: the roar carries past the ridge that hides the foot, so the ear finds the fall before the eye)
 	LM.voice(host, "FallRoar", xf * Vector3(0.0, 12.0, -14.0), Sound.roar(), -3.0, 20.0, 230.0)
 	return h
 
@@ -47,7 +48,8 @@ static func _stage(h: Node3D, nm: String, pts: Array, widths: Array, top_foam: f
 	var mi := MeshInstance3D.new()
 	mi.name = nm
 	mi.mesh = LM.ribbon(pts, widths)
-	mi.material_override = LM.shader_mat(SHEET, {"len": LM.ribbon_len(pts), "top_foam": top_foam, "speed": 9.5 if top_foam < 0.5 else 11.0})
+	# foot_foam 1 on both stages: stage 1's foot is the ledge, stage 2's the pool (said here, not left to the shader's default)
+	mi.material_override = LM.shader_mat(SHEET, {"len": LM.ribbon_len(pts), "top_foam": top_foam, "foot_foam": 1.0, "speed": 9.5 if top_foam < 0.5 else 11.0})
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.extra_cull_margin = 8.0
 	mi.add_to_group(Groups.CULL_SKIP)
@@ -64,14 +66,16 @@ static func _veil(h: Node3D, nm: String, pts: Array, widths: Array, top_foam: fl
 	var mi := MeshInstance3D.new()
 	mi.name = nm
 	mi.mesh = LM.ribbon(p2, w2)
-	mi.material_override = LM.shader_mat(SHEET, {"len": LM.ribbon_len(p2), "top_foam": top_foam, "speed": 12.5 if top_foam < 0.5 else 14.0, "gain": 0.5})
+	var vm := LM.shader_mat(SHEET, {"len": LM.ribbon_len(p2), "top_foam": top_foam, "foot_foam": 1.0, "speed": 12.5 if top_foam < 0.5 else 14.0, "gain": 0.5})
+	vm.render_priority = 1                 # (always over its sheet: two blended ribbons sorted by centre swapped order as the eye moved)
+	mi.material_override = vm
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.extra_cull_margin = 8.0
 	mi.add_to_group(Groups.CULL_SKIP)
 	h.add_child(mi)
 
 
-static func _curtains(h: Node3D, _xf: Transform3D) -> void:
+static func _curtains(h: Node3D, xf: Transform3D) -> void:
 	_stage(h, "Stage1", STAGE1, STAGE1_W, 0.0)
 	_stage(h, "Stage2", STAGE2, STAGE2_W, 1.0)
 	# a thinner veil a little in front of each, falling faster: the fall reads as a body of water with depth, not one painted
@@ -81,8 +85,7 @@ static func _curtains(h: Node3D, _xf: Transform3D) -> void:
 	# the ledge's own splash: a flat skin of foam where stage 1 lands and stage 2 spreads
 	var pm := PlaneMesh.new()
 	pm.size = Vector2(11.0, 3.4)
-	var sp := LM.card(h, "LedgeSplash", pm, LM.shader_mat(FOAM, {"impact": Vector2(0.0, 0.0), "gain": 0.6}), Vector3.ZERO, 200.0)
-	sp.position = Vector3(0.0, 23.0, -19.2)
+	LM.card(h, "LedgeSplash", pm, LM.shader_mat(FOAM, {"impact": Vector2(0.0, 0.0), "gain": 0.6}), xf * Vector3(0.0, 23.0, -19.2), 200.0)
 
 
 static func _pool(h: Node3D, xf: Transform3D) -> void:
@@ -96,14 +99,14 @@ static func _pool(h: Node3D, xf: Transform3D) -> void:
 		"tint_force": Vector4(0.0, 0.62, 0.66, 1.0), "churn": Vector4(xf_foot.x, xf_foot.z, CHURN_R, 1.0), "bio_floor": 1.0,
 		"shore_foam": 1.0, "caustic_gain": 1.3, "wind_strength": 0.5})
 	preload("res://core/world/realm/water_flow.gd").apply_tier(wm)
-	var wi := LM.card(h, "PlungePool", water, wm, Vector3.ZERO)
-	wi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# (30 Nov, the assets audit: card() takes a WORLD point, and Vector3.ZERO put this 36 m plane, its churn, caustics and glints at
+	# the world's origin instead of on the pool)
+	LM.card(h, "PlungePool", water, wm, xf.origin)
 	# the white on it
 	var fm := PlaneMesh.new()
 	fm.size = Vector2((POOL_R + 1.0) * 2.0, (POOL_R + 1.0) * 2.0)
 	var imp := Vector2(FOOT.x, FOOT.z) / (POOL_R + 1.0)
-	var fi := LM.card(h, "PoolFoam", fm, LM.shader_mat(FOAM, {"impact": imp}), Vector3.ZERO, 230.0)
-	fi.position = Vector3(0.0, 0.05, 0.0)
+	LM.card(h, "PoolFoam", fm, LM.shader_mat(FOAM, {"impact": imp}), xf * Vector3(0.0, 0.05, 0.0), 230.0)
 
 
 static func _spray(h: Node3D, xf: Transform3D) -> void:

@@ -19,7 +19,7 @@ void fragment() {
 	float a;
 	if (mode == 0) {
 		float across = sin(UV.x * 3.14159);
-		float along = smoothstep(0.0, 0.2, UV.y) * smoothstep(1.0, 0.5, UV.y);
+		float along = smoothstep(0.0, 0.2, UV.y) * (1.0 - smoothstep(0.5, 1.0, UV.y));      // (was smoothstep(1.0, 0.5, ..): reversed edges are undefined in GLSL)
 		float facing = abs(dot(NORMAL, VIEW));
 		float dust = 0.7 + 0.3 * ns(vec2(UV.x * 7.0, UV.y * 3.0 - TIME * 0.06));
 		a = across * across * along * (0.35 + 0.65 * facing) * dust * 0.16;

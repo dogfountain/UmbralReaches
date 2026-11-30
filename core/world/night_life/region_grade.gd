@@ -2,9 +2,12 @@ extends Node
 ## A GRADE THAT KNOWS WHERE IT IS (subtle). The night's colour grade (world/post/grade.gdshader) is one tint for the whole Realm; this
 ## eases three of its terms (the shadow tint, the mid tint and the saturation) toward a small offset by the biome of the region the
 ## wanderer stands in (RealmLayout.region_at, twice a second, eased at 0.5 per second so a walk from the heath into the wood is
-## a minute-long drift, never a change): the old forest an amethyst-teal shade (saturations raised 24 Nov: jewel colour, the value crush untouched), the fen a teal-blue and a little paler, ruins cooler and
-## stonier, the ash and the foundry warmer and greyer, the crags colder, the glade a touch more alive. The last tenth of the night warms
-## the mid tint a little toward the grey before morning. Never brighter: the shadow tint's value is not raised, only its hue.
+## a minute-long drift, never a change). 30 Nov (the visuals audit, VIS-2): every biome's mid tint was blue-dominant (blue 0.8-1.0), so
+## "regional identity" only moved between blues; the regions now carry their own hue in the mid-tones: the moor and the ash country a
+## warm ochre, the glade green, the old forest moss, the fen teal, and blue only on the crags and the ruins. The shade stays the night's
+## (the shadow tints are the blue-violets they were: blue is kept for the shade and the sky). Each mid tint has the luminance of the
+## base's (~0.5), so a region changes hue, never brightness. The last tenth of the night warms the mid tint a little toward the grey
+## before morning. Never brighter: the shadow tint's value is not raised, only its hue.
 ## Cost: three uniform writes ten times a second while it is easing, none when it has arrived. Settings.night_life off eases back to the base.
 const TickPhase := preload("res://core/util/tick_phase.gd")
 const Reg := preload("res://core/world/night_life/night_registry.gd")
@@ -15,19 +18,19 @@ const Reg := preload("res://core/world/night_life/night_registry.gd")
 const REGION_MIX := 0.35
 const BASE_SAT := 1.55
 const BIOME := {
-	"oldforest": [Vector3(0.06, 0.04, 0.22), Vector3(0.24, 0.36, 0.96), 1.7],      # amethyst-teal shade
-	"fen": [Vector3(0.0, 0.07, 0.19), Vector3(0.12, 0.44, 0.84), 1.7],             # deep teal
-	"ruin": [Vector3(0.04, 0.04, 0.24), Vector3(0.26, 0.32, 1.0), 1.55],
-	"ash": [Vector3(0.09, 0.03, 0.17), Vector3(0.4, 0.3, 0.8), 1.5],               # ember and violet-black, not grey
-	"crag": [Vector3(0.02, 0.04, 0.25), Vector3(0.22, 0.37, 1.0), 1.6],
-	"glade": [Vector3(0.0, 0.07, 0.21), Vector3(0.14, 0.46, 1.0), 1.85],
-	"heath": [Vector3(0.05, 0.03, 0.22), Vector3(0.26, 0.34, 1.0), 1.7],           # violet moor and downs
+	"oldforest": [Vector3(0.06, 0.04, 0.22), Vector3(0.40, 0.55, 0.52), 1.7],      # amethyst shade, moss mid-tones (was a blue 0.24, 0.36, 0.96)
+	"fen": [Vector3(0.0, 0.07, 0.19), Vector3(0.36, 0.54, 0.60), 1.7],             # deep teal (was 0.12, 0.44, 0.84)
+	"ruin": [Vector3(0.04, 0.04, 0.24), Vector3(0.48, 0.50, 0.66), 1.55],          # cold stone: one of the two blue regions
+	"ash": [Vector3(0.09, 0.03, 0.17), Vector3(0.60, 0.48, 0.42), 1.5],            # ember and violet-black shade, warm grey-ochre mid-tones
+	"crag": [Vector3(0.02, 0.04, 0.25), Vector3(0.42, 0.48, 0.72), 1.6],           # cold heights: the other blue region
+	"glade": [Vector3(0.0, 0.07, 0.21), Vector3(0.42, 0.58, 0.44), 1.85],          # green (was 0.14, 0.46, 1.0)
+	"heath": [Vector3(0.05, 0.03, 0.22), Vector3(0.62, 0.50, 0.38), 1.7],          # moor and downs: violet shade, warm ochre mid-tones
 }
 
 var _mat: ShaderMaterial
-var _base_shadow := Vector3(0.02, 0.04, 0.22)
-var _base_mid := Vector3(0.22, 0.36, 1.0)
-var _base_sat := 1.55
+var _base_shadow := Vector3(0.08, 0.05, 0.2)     ## (fallbacks = grade.gdshader's defaults = grade_material.tres: one set, 30 Nov)
+var _base_mid := Vector3(0.55, 0.48, 0.62)
+var _base_sat := 1.38
 var _shadow := Vector3.ZERO
 var _mid := Vector3.ZERO
 var _sat := 0.0
@@ -107,6 +110,7 @@ func _choose() -> void:
 		_goal_shadow = _base_shadow.lerp(row[0], REGION_MIX)
 		_goal_mid = _base_mid.lerp(row[1], REGION_MIX)
 		_goal_sat = _base_sat * float(row[2]) / BASE_SAT
-	# the grey before the morning: the mid tint warms a little
+	# the grey before the morning: the mid tint warms a little (30 Nov: toward a warm grey; the old (0.30, 0.38, 0.82) was bluer than
+	# the base it was meant to warm)
 	var dawn := maxf(smoothstep(0.88, 1.0, Reg.clock), smoothstep(0.08, 0.0, Reg.clock))
-	_goal_mid = _goal_mid.lerp(Vector3(0.30, 0.38, 0.82), 0.4 * dawn)
+	_goal_mid = _goal_mid.lerp(Vector3(0.60, 0.53, 0.50), 0.4 * dawn)

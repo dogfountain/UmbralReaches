@@ -5,11 +5,11 @@ extends RefCounted
 ## mid-ground grey. Visibility ranges for open scenes, occlusion for trunks/ruins,
 ## light distance fade so off-screen lamps drop.
 ##
-## Image pipeline, measured r35 (zz/lane_a_bench: paired A/B windows, medians, --stress=2):
-## - Volumetric froxels stay 24 x 12 (project.godot). 48 x 24 costs ~0-0.7 ms but changes the look:
-##   the coarse grid is what spreads brazier and lantern light into warm haze (the Crossing lost its
-##   warm pools) and fills the summit backdrop with glowing blue; finer reads cooler and darker.
-## - SSIL: +2.8 to +5.6 ms. SSAO quality Low (vs Very Low): +0.5 to +1.5 ms, no visible gain. Both off.
+## Image pipeline (zz/lane_a_bench: paired A/B windows, medians, --stress=2):
+## - Volumetric froxels by tier since the 24 Nov AAA pass (LightingQuality.FOG_GRID: 24 x 12 / 48 x 32 / 96 x 64, the blur off on
+##   High; set in _fog_grid). Only 24 x 12 is priced (0.23-0.35 ms at 4x pixels); the finer grids are unmeasured.
+## - SSIL: +2.8 to +5.6 ms. SSAO quality Low (vs Very Low): +0.5 to +1.5 ms, no visible gain. Both off (Luke cut SSAO on 14 Nov;
+##   docs/DECISIONS.md, 16 Nov: either one also brings the macOS depth pre-pass back). calm_ao.gd turns them on only with --calm-ao.
 ## - Viewport debanding: free, but the grade's grain already dithers; no banding to fix (grade on or off).
 
 
@@ -25,7 +25,6 @@ static func apply(root: Node, env: Environment, cam: Camera3D, moon: Directional
 	_occluders(root)
 	_aim_sky_moon(env, moon)
 	_swirl_vortex(env)
-	_sky_flare(root, moon)
 	_thin_particles(root)
 	SurfaceDetail.apply()
 	apply_quality(env, cam)
@@ -56,6 +55,7 @@ static func apply_zone_settings(root: Node, env: Environment, cam: Camera3D, moo
 	set_fog(env, Settings.fog_enabled)
 	apply_quality(env, cam)
 	env.ssao_enabled = false                     # out of the game (Luke, 14 Nov): 0.6 ms of a fight frame, barely seen at night
+	env.ssil_enabled = false                     # (and SSIL, +2.8-5.6 ms: either one also brings back the macOS depth pre-pass, DECISIONS.md 16 Nov)
 	env.glow_enabled = Settings.glow_enabled
 	LightPolicy.apply_all(root, moon)
 	_flora_detail(root)
@@ -72,7 +72,9 @@ static func set_fog(env: Environment, on: bool) -> void:
 const HAZE_TOP := 4.0            ## world y below which the ground haze thickens (Realm ground sits about 0)
 const HAZE_DENSITY := 0.03
 const FOG_BEGIN := 30.0          ## m; clear foreground, then layered depth (weather.gd OFF_BEGIN_* pulls mist/rain in)
-const FOG_END := 1000.0
+const FOG_END := 520.0           ## (30 Nov: was 1000; see _fog)
+const FOG_CURVE := 0.8           ## (30 Nov: was 0.48)
+const FOG_AIR := Color(0.32, 0.38, 0.52)   ## the depth haze's own light: moonlit air, silver-blue (30 Nov, VIS-6; was the dusk ink 0.28, 0.34, 0.52 at 0.28)
 ## How much of the froxel fog's veil the clear night's sky takes (weather.gd adds the rest, up to 1, as a weather's fog comes in).
 ## It was 1.0 from 26 Nov to 28 Nov: the veil was grey then (the fog's albedo read as white, night_air.gd) and grey land under a
 ## clear sky was worse than both grey. The veil is the night's dark blue again, and at 1.0 it only halved the stars and the sky's
@@ -84,19 +86,26 @@ const AMBIENT_ENERGY := 0.11     ## the night's ambient (night_air.gd scales it 
 
 static func _fog(env: Environment, fog_light: Color, vol_albedo: Color, vol_emit: Color) -> void:
 	env.fog_enabled = true
-	# Soft dusk ink in the distance — was 55% silvered blue and read as grey-navy over the land.
-	env.fog_light_color = fog_light.lerp(Color(0.28, 0.34, 0.52), 0.28)
-	env.fog_light_energy = 0.74
+	# 30 Nov (the visuals audit, VIS-6: "distance has no value structure, the fog is the colour of the land"): the depth haze is a
+	# moonlit air a step lighter and less saturated than the land, so ridges stack lighter with distance (a night's aerial
+	# perspective). The fog's own light now takes 40 % of its colour (was 22 %: the sky's blue horizon band took the rest), in a
+	# silver-blue instead of the dusk ink: the fog's colour comes out ~(0.13, 0.175, 0.32) away from the vortex, blue over red
+	# 2.45 (was 3.2) and about 30 % lighter (the arithmetic: fix_08_visuals.md).
+	env.fog_light_color = fog_light.lerp(FOG_AIR, 0.7)
+	env.fog_light_energy = 0.8
 	env.fog_sun_scatter = 0.22                 # the moon side of the haze is the brighter
 	# Depth fog, not exponential: the near ~40 m stays clear (roofs, trunks and the player read dark and
 	# crisp), then haze builds with distance into near / mid / far layers. fog_density is the ceiling.
 	# The weather's mist pulls fog_depth_begin in (weather.gd), as it used to add to the density.
+	# (30 Nov: end 1000 -> 520 and curve 0.48 -> 0.8. The engine eases the ramp with a smoothstep, so 0.48 over 1000 m was 5 % at
+	# 60 m, 12 % at 100 m, 40 % at 300 m and only 55 % at the 420 m far plane: a near-flat veil with nothing swallowed. Now 2 %, 9 %,
+	# 58 % and 82 %: the near ground clearer, the far ridges layered. The froxel fog ends at 50 m, so the two no longer overlap.)
 	env.fog_mode = Environment.FOG_MODE_DEPTH
 	env.fog_density = 0.9
 	env.fog_depth_begin = FOG_BEGIN
 	env.fog_depth_end = FOG_END
-	env.fog_depth_curve = 0.48
-	env.fog_aerial_perspective = 0.78         # far land takes the sky's horizon colour, which falls off with height (vortex.gdshader)
+	env.fog_depth_curve = FOG_CURVE
+	env.fog_aerial_perspective = 0.6          # far land takes the sky's horizon colour, which falls off with height (vortex.gdshader); 0.78 -> 0.6 (30 Nov)
 	env.fog_sky_affect = 0.18
 	# ENS art pass (docs/enshrouded/art.md): low ground haze that pools in hollows (the fen, the
 	# rift floor) and thins on high ground. Plain depth fog, so it costs nothing per froxel.
@@ -175,8 +184,8 @@ static func _moon(moon: DirectionalLight3D, far_m: float) -> void:
 	moon.global_basis = Basis.looking_at(-to_moon, Vector3.UP)
 	moon.light_color = MOON_COLOR
 	moon.light_energy = MOON_ENERGY
-	# 24 Nov lighting pass: the fog share by tier (LightingQuality.MOON_FOG_ENERGY): Medium 0.30, High 0.34, so the beams through
-	# canopies and ruins show against the dark haze (0.22 before). The fog is off at Low anyway. Free (fog parameter).
+	# 24 Nov lighting pass: the fog share by tier (LightingQuality.MOON_FOG_ENERGY: Medium 0.9, High 1.5 since the AAA pass), so the
+	# beams through canopies and ruins show against the dark haze (MOON_FOG 0.22 when a tier has none). Free (fog parameter).
 	moon.light_volumetric_fog_energy = LightingQuality.moon_fog(MOON_FOG)
 	moon.light_angular_distance = 0.42
 	moon.shadow_opacity = maxf(moon.shadow_opacity, 0.97)
@@ -191,7 +200,9 @@ static func _moon(moon: DirectionalLight3D, far_m: float) -> void:
 ## gives their faces form without lifting the shadows the moon casts (it casts none itself) or drawing a second moon.
 const FILL_ENERGY := 0.22             ## (24 Nov: was 0.6, then 0.48; the AAA pass: 0.22, under a quarter of the moon. At 0.48 the moon's far side
                                       ## was lit to half the near side and every wall read flat; the fill only keeps a shaded face from black)
-const FILL_COLOR := Color(0.44, 0.42, 0.92)   ## deep blue-violet (was 0.58, 0.64, 0.86): the shade's colour, apart from the moon's silver
+const FILL_COLOR := Color(0.432, 0.455, 0.589)  ## a neutral cool (30 Nov, the visuals audit VIS-2; was a deep blue-violet 0.44, 0.42, 0.92, one of
+                                               ## nine things pushing the night blue): the shade keeps its own colour. The same luminance
+                                               ## (0.46), so shaded faces keep the value the 24 Nov look-dev gave them; blue over red 1.36 (was 2.1)
 const FILL_ELEVATION := 24.0
 
 
@@ -930,25 +941,3 @@ static func _aim_sky_moon(env: Environment, moon: DirectionalLight3D) -> void:
 	if mat == null:
 		return
 	mat.set_shader_parameter("moon_dir", moon.global_basis.z)
-
-
-static func _sky_flare(root: Node, moon: DirectionalLight3D) -> void:
-	if moon == null:
-		return
-	var flare := root.get_node_or_null("SkyFlare") as MeshInstance3D
-	if flare == null:
-		flare = MeshInstance3D.new()
-		flare.name = "SkyFlare"
-		flare.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		var q := QuadMesh.new()
-		var mat := ShaderMaterial.new()
-		mat.shader = load("res://world/sky_flare.gdshader")
-		mat.set_shader_parameter("color", Color(0.1, 0.135, 0.195, 1.0))     # a sixth of its old 0.58, 0.78, 1.12: the moon's flare washed the sky
-		q.material = mat
-		flare.mesh = q
-		root.add_child(flare)
-		flare.set_script(load("res://world/sky_flare.gd"))
-		flare.set("moon", moon)
-	if flare.mesh is QuadMesh:
-		(flare.mesh as QuadMesh).size = Vector2(8.0, 8.0)
-

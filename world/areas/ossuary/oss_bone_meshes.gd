@@ -110,3 +110,44 @@ static func build_candle(h: float, seed_n: int) -> ArrayMesh:
 			PackedFloat32Array([0.011, 0.009, 0.007]), 4, old, 0.0, 0.0)
 	cm.tube(PackedVector3Array([Vector3(0, h, 0), Vector3(0.004, h + 0.028, 0)]), PackedFloat32Array([0.003, 0.002]), 3, Color(0.04, 0.03, 0.03))
 	return cm.commit()
+
+
+static var _bell_mesh: ArrayMesh
+static var _bronze: StandardMaterial3D
+
+
+## The hall's bells (oss_hall.gd _bells): a lathed bronze bell, and its bronze. (Moved from oss_hall.gd, 30 Nov.)
+static func hall_bell() -> ArrayMesh:
+	if _bell_mesh == null:
+		# a lathe: crown, shoulder, waist, the flared lip (radius, y) from the top
+		var prof := [Vector2(0.0, 0.0), Vector2(0.42, 0.0), Vector2(0.55, -0.12), Vector2(0.62, -0.5), Vector2(0.66, -0.95), Vector2(0.8, -1.35), Vector2(1.05, -1.62), Vector2(1.12, -1.72), Vector2(0.98, -1.74), Vector2(0.88, -1.6)]
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var n := 20
+		for i in prof.size() - 1:
+			var p0: Vector2 = prof[i]
+			var p1: Vector2 = prof[i + 1]
+			for j in n:
+				var a0 := TAU * float(j) / float(n)
+				var a1 := TAU * float(j + 1) / float(n)
+				var v := [Vector3(cos(a0) * p0.x, p0.y, sin(a0) * p0.x), Vector3(cos(a1) * p0.x, p0.y, sin(a1) * p0.x), Vector3(cos(a1) * p1.x, p1.y, sin(a1) * p1.x), Vector3(cos(a0) * p1.x, p1.y, sin(a0) * p1.x)]
+				var nrm := ((v[1] as Vector3) - (v[0] as Vector3)).cross((v[3] as Vector3) - (v[0] as Vector3)).normalized()
+				if nrm == Vector3.ZERO:
+					nrm = Vector3.UP
+				for q: int in [0, 2, 1, 0, 3, 2]:
+					st.set_normal(-nrm)
+					st.add_vertex(v[q])
+		st.generate_normals()
+		_bell_mesh = st.commit()
+		_bronze = StandardMaterial3D.new()
+		_bronze.albedo_color = Color(0.36, 0.26, 0.15)
+		_bronze.metallic = 0.85
+		_bronze.roughness = 0.42
+		_bronze.cull_mode = BaseMaterial3D.CULL_DISABLED
+	return _bell_mesh
+
+
+static func hall_bronze() -> StandardMaterial3D:
+	if _bronze == null:
+		hall_bell()
+	return _bronze

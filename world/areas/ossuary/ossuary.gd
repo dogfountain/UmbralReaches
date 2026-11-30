@@ -1,6 +1,6 @@
 class_name Ossuary
 extends Area
-## The Ossuary: the Waiting Field's charnel house (docs/ZONE_PLAN.md §2.1; relocated , Luke 14 Nov: it
+## The Ossuary: the Waiting Field's charnel house (relocated, Luke 14 Nov: it
 ## hung on the rift's east wall beside the stair boss; "all bosses are on the top of the map"). A candlelit
 ## burial monastery stepping down the wall of a QUARRIED BONE PIT cut into the field's south slope, the
 ## tiers hanging on masonry piers over a dark still pool. The pit is cut by the terrain
@@ -19,16 +19,16 @@ extends Area
 ##                   counterweight cage back up to the gallery's west arcade
 ##                 └ the Counting Door in the east bank ─ THE COUNTING STAIR, eight flights down under
 ##                   the bank ─ the raid door ─ THE PIT HALL (oss_hall.gd, y -32): the Bone Abbot's raid
-##                   room (docs//raid_crypt.md), under the Southern Downs
+##                   room, under the Southern Downs
 
 const HALL_Y := 12.6
 const GAL_Y := 8.4
 const PIT_Y := 4.2
 const PIT_C := Vector3(16.0, PIT_Y, -86.0)
 const PIT_R := 11.0               ## widened from 8 m: the crypt is the Bone Abbot's arena
-const LAVA_Y := OssFrame.FLOOR_Y + 0.1   ## the pit's bed: the piers' feet (it was the chasm's lava)
+const BED_Y := OssFrame.FLOOR_Y + 0.1    ## the pit's bed under the still pool: the piers' feet (30 Nov: was LAVA_Y, from the chasm's lava before the 14 Nov move)
 const PIT_WALL := 1.3           ## parapet height round the pit (was 0.8, vaultable into the pool)
-const PLINTH_A := 2.05          ## spitter plinths, off the entry (1.0 rad), lift (π) and chapel (-π/2) lanes
+const PLINTH_A := 2.05          ## the bearers' candle plinths (they carried the pit's spitters until its camps went), off the entry, Count door and chapel lanes
 const PLINTH_B := 5.55
 const OssDeep := preload("res://world/areas/ossuary/oss_deep.gd")
 const Bays := preload("res://core/world/realm/wonders/r39/dungeon_kit.gd")      ## (bay_box(): the modular coursed masonry, tools/blender/ossuary_kit.py)
@@ -136,12 +136,12 @@ func _physics_process(d: float) -> void:
 ## 4 m lengths, a corbel capital) under every floor, so the tiers read as carried on one structure. Collision is the old
 ## three blocks (footing, shaft, cap).
 func _pier(k: OssKit, x: float, z: float, top: float, w := 1.6) -> void:
-	var mid_y := lerpf(LAVA_Y, top, 0.45)
+	var mid_y := lerpf(BED_Y, top, 0.45)
 	var wl := w * 1.3
-	k.collider(Vector3(x, (LAVA_Y + mid_y) * 0.5, z), Vector3(wl, mid_y - LAVA_Y, wl))
+	k.collider(Vector3(x, (BED_Y + mid_y) * 0.5, z), Vector3(wl, mid_y - BED_Y, wl))
 	k.collider(Vector3(x, (mid_y + top - 0.6) * 0.5, z), Vector3(w, top - 0.6 - mid_y, w))
 	k.collider(Vector3(x, top - 0.65, z), Vector3(w * 1.4, 0.5, w * 1.4))
-	OssAbbey.pier(k, Vector3(x, LAVA_Y, z), top, w)
+	OssAbbey.pier(k, Vector3(x, BED_Y, z), top, w)
 
 
 ## Relieving arches between piers along a substructure face (x = const), under a floor at `fy`.
@@ -328,9 +328,9 @@ func _bridge(k: OssKit) -> void:
 	var x0 := BRIDGE_X0
 	var x1 := 18.0
 	var mid := (x0 + x1) * 0.5
-	k._ramp_faces(Vector3(mid, y - 0.25, z), Vector3(x1 - x0, 0.5, 3.2), Basis.IDENTITY)
+	k.col_box(Vector3(mid, y - 0.25, z), Vector3(x1 - x0, 0.5, 3.2), Basis.IDENTITY)
 	for s: float in [-1.0, 1.0]:
-		k._ramp_faces(Vector3(mid, y + 0.55, z + s * 1.7), Vector3(x1 - x0, 1.1, 0.3), Basis.IDENTITY)
+		k.col_box(Vector3(mid, y + 0.55, z + s * 1.7), Vector3(x1 - x0, 1.1, 0.3), Basis.IDENTITY)
 	var span := OssAbbey.part("OssBridgeSpan")
 	var piers: Array[float] = [0.5, 7.0, 13.5]
 	var edges: Array[float] = [x0, 0.5, 7.0, 13.5, x1]
@@ -388,7 +388,7 @@ func _gate_hall(k: OssKit) -> void:
 	var h := 7.0
 	var t := 0.8
 	k.block("floor", Vector3(x0, y - 0.6, z0), Vector3(x1, y, z1))
-	# substructure: corner + mid piers into the lava, a corbel band under the floor
+	# substructure: corner + mid piers down to the pool's bed, a corbel band under the floor
 	for p: Vector2 in [Vector2(x0, z0), Vector2(x0, z1), Vector2(x0, -31.0), Vector2(24.0, z0), Vector2(24.0, z1)]:
 		_pier(k, p.x, p.y, y - 0.6, 2.2)
 	k.block("stone", Vector3(x0 - 0.3, y - 1.4, z0 - 0.3), Vector3(x1, y - 0.6, z1 + 0.3), true, 0.8)
@@ -410,7 +410,7 @@ func _gate_hall(k: OssKit) -> void:
 	for i in 6:
 		niches.append({"at": 1.6 + 2.15 * float(i), "w": 1.2, "spring": 1.9, "sill": 1.0, "niche": true, "k": 0.7})
 	_wall(k, "plaster", Vector3(x1, y, z0), Vector3(x1, y, z1), h, t, niches, Vector3.RIGHT)
-	# buttresses on the chasm side
+	# buttresses on the pool side
 	for z: float in [z1 + 0.3, -31.0 + 2.6, z0 - 0.3]:
 		k.box("stone", Vector3(x0 - 0.7, y + h * 0.42, z), Vector3(1.4, h * 0.84, 1.0), Basis.IDENTITY)
 		k.box("stone", Vector3(x0 - 0.45, y + h * 0.9, z), Vector3(0.9, h * 0.25, 0.8), Basis(Vector3.FORWARD, -0.35))
@@ -427,7 +427,8 @@ func _gate_hall(k: OssKit) -> void:
 	_undercroft(k, x0 - 0.2, [z0, -31.0, z1], y, 2.2)
 	for p: Vector2 in [Vector2(x0 - 0.5, z1 + 0.3), Vector2(x0 - 0.5, -28.4), Vector2(x1 - 0.4, z1 + 0.3)]:
 		k.pinnacle("stone", Vector3(p.x, y + h, p.y), 0.8, 2.6, 2.4)
-	# bell tower on the north-west corner: the landmark you see from the sanctuary
+	# bell tower on the north-west corner: the gate hall's own belfry over the bridge (the Charnel Abbey's 48 m tower is
+	# the landmark seen from afar now, oss_abbey.gd)
 	# (outside the hall, north of its NW corner, on its own pier: it used to stand inside the hall
 	#  by the door and snagged anyone turning for the north stair)
 	var tc := Vector3(18.0, y, -39.6)
@@ -476,7 +477,7 @@ func _gallery(k: OssKit) -> void:
 	for z: float in [z0, -59.0, z1]:
 		_pier(k, x0, z, y - 0.6, 2.2)
 		_pier(k, 23.0, z, y - 0.6, 2.0)
-	# west: open arcade over the chasm, waist-high sill so the view stays open
+	# west: open arcade over the pool, waist-high sill so the view stays open
 	var arcade: Array = []
 	for i in 5:
 		if i == 3:       # the Sexton's cage arrives here (oss_deep.gd): a door, grilled until opened
@@ -587,21 +588,21 @@ func _pit(k: OssKit) -> void:
 		k.quad("stone", c + dn, p1 + dn, p0 + dn, c + dn, Vector3.DOWN)
 		var out := (Vector3(cos(a0), 0, sin(a0)) + Vector3(cos(a1), 0, sin(a1))).normalized()
 		k.quad("stone", p0, p1, p1 + dn, p0 + dn, out)
-	# drum and corbels underneath, down into the lava: only where the Lower Count (oss_deep.gd)
+	# drum and corbels underneath, down to the pool's bed: only where the Lower Count (oss_deep.gd)
 	# leaves room. Its turning drum, spindle and arms take the middle; three piers carry the rest.
 	for i in 12:
 		var a := TAU * float(i) / 12.0
 		var p := c + Vector3(cos(a), 0, sin(a)) * 4.8
 		if OssDeep.clear(Vector2(p.x, p.z), 1.5):
-			k.box("stone", Vector3(p.x, (LAVA_Y + c.y - thick) * 0.5, p.z), Vector3(2.0, c.y - thick - LAVA_Y, 2.0), Basis(Vector3.UP, a))
+			k.box("stone", Vector3(p.x, (BED_Y + c.y - thick) * 0.5, p.z), Vector3(2.0, c.y - thick - BED_Y, 2.0), Basis(Vector3.UP, a))
 		var q := c + Vector3(cos(a), 0, sin(a)) * 8.8
 		if OssDeep.clear(Vector2(q.x, q.z), 1.0):
 			k.box("stone", q + Vector3.UP * (-thick - 1.2), Vector3(4.0, 2.4, 1.0), Basis(Vector3.UP, -a).orthonormalized() * Basis(Vector3.FORWARD, 0.0), false, 0.8)
 	for sp: Vector2 in [Vector2(9.5, -79.5), Vector2(24.0, -91.0), Vector2(13.2, -95.5)]:
 		_pier(k, sp.x, sp.y, c.y - thick, 2.0)
 	# parapet ring with gaps: entry (towards the stair foot) and chapel (north). r30: the west "lift"
-	# gap opened onto a 7 m drop over lava with no lift in it (the lift stands at 225 deg, r 4.2): closed.
-	# 1.3 m high (above the vault reach, VAULT_MAX 1.25): the lava edge is a wall you see, not one you
+	# gap opened onto a 7 m drop over the pool with no lift in it (the lift stands at 225 deg, r 4.2): closed.
+	# 1.3 m high (above the vault reach, VAULT_MAX 1.25): the pit's edge is a wall you see, not one you
 	# vault into while dodging.
 	var gaps := [_ang_to(Vector3(21.0, 0, -78.0)), -PI * 0.5, _ang_to(Vector3(COUNT_DOOR_X, 0, OssHall.DOOR_Z))]   # r34: the Counting Door (east)
 	for i in n:
@@ -617,10 +618,10 @@ func _pit(k: OssKit) -> void:
 		var p0 := c + Vector3(cos(a0), 0, sin(a0)) * (PIT_R - 0.25)
 		var p1 := c + Vector3(cos(a1), 0, sin(a1)) * (PIT_R - 0.25)
 		k.parapet("stone", p0, p1, PIT_WALL, 0.4)
-	# broken colonnade, bone mounds, spitter plinths
+	# broken colonnade, bone mounds, the bearers' candle plinths
 	for i in 12:
 		var a := TAU * float(i) / 12.0 + 0.2
-		var in_gap := false                      # keep the entry, chapel and lift lanes clear
+		var in_gap := false                      # keep the entry, chapel and Count door lanes clear
 		for g: float in gaps:
 			if absf(angle_difference(a, g)) < 0.32:
 				in_gap = true
@@ -720,7 +721,7 @@ func _lights() -> void:
 	_omni("GalleryB", Vector3(22.25, GAL_Y + 3.6, -63.0), Color(1.0, 0.58, 0.28), 1.3, 9.0, false)
 	_omni("PitCandles", PIT_C + Vector3(0, 3.6, 0), Color(1.0, 0.6, 0.3), 2.6, 18.0, false)   # unshadowed: fights here re-rendered its cube map every frame
 	_omni("Chapel", Vector3(16.0, PIT_Y + 3.0, -104.0), Color(1.0, 0.64, 0.36), 1.3, 8.0, false)     # (map audit: was violet, and flooded the bone chapel magenta; its candles' gold now)
-	_omni("BridgeUnder", Vector3(8.0, HALL_Y - 4.0, -34.0), Color(0.55, 0.7, 1.0), 1.0, 12.0, false)      # the pool's cold glint under the bridge
+	_omni("BridgeUnder", Vector3(8.0, OssFrame.POOL_Y + 2.0, -34.0), Color(0.55, 0.7, 1.0), 1.0, 6.0, false)      # the pool's cold glint under the bridge (30 Nov, MAP-19: it hung at y 8.6 with a 12 m reach and lit the bridge's underside, 24.6 m over the water)
 	_omni("Landing", Vector3(-7.0, HALL_Y + 3.4, -34.0), Color(1.0, 0.6, 0.3), 1.5, 11.0, false)
 
 
@@ -741,9 +742,9 @@ func _omni(n: String, at: Vector3, col: Color, e: float, r: float, shadow: bool)
 		l.shadow_enabled = false
 
 
-## The still pool in the pit: where the chasm had lava. A dark, glassy sheet over the bed (the terrain's own
-## water is the shore's; this is the pit's: it takes the candle-light of the tiers), and a kill box under the
-## bridge, as the lava had: the pool throws you back to the last ground you stood on.
+## The still pool in the pit (where the chasm had lava before the 14 Nov move): a dark, glassy sheet over the bed (the pit's
+## only water: it takes the candle-light of the tiers), and a kill box under the bridge: the pool throws you back to the
+## last ground you stood on.
 func _pool() -> void:
 	var holder := Node3D.new()
 	holder.name = "Pool"
@@ -758,14 +759,15 @@ func _pool() -> void:
 	kill.add_child(cs)
 	holder.add_child(kill)
 	kill.position = Vector3(8.0, OssFrame.POOL_Y - 2.4, -66.0)      # (Lava lifts its shape 1.2 m: the top face stands just under the surface)
-	# the pool's face: the Realm floods the pit with its open-water sheet, which takes the vortex sky and read from the
-	# Count door and the tiers as a pale void at the quarry's foot (the map audit's F27). Black still water lies over it, a
-	# few centimetres up: the candles' light glints on it, the sky does not.
+	# the pool's face: black still water at the pool's level, the candles' light glints on it, the sky does not. It is the pit's
+	# only water: the Realm's own open-water sheet (FenWater) is taken out under it once the Realm is in (_count_cut), because
+	# that sheet takes the vortex sky (the pale void of the map audit's F27) and a flood lifts it 0.38 m through this face.
+	# (30 Nov, Luke: "water covers a step on the way to the bone abbot on the stairs") the face was one plane over the pit
+	# grown 7 m, and so ran through the Counting Stair's shaft at -15.96: from step 8 of the fifth flight down every tread
+	# and landing stood under black water. It is laid now as quads round the shaft (OssPool.face_rects()): no water in the shaft.
 	var face := MeshInstance3D.new()
 	face.name = "PoolFace"
-	var pm := PlaneMesh.new()
-	pm.size = Vector2(OssFrame.PIT_X1_HALL - OssFrame.PIT_X0 + 14.0, OssFrame.PIT_Z1 - OssFrame.PIT_Z0 + 14.0)       # the Realm's sheet reaches 4 m past the pit's rim and a cell more: the face covers all of it (polish, 20 Nov: the pale strip beside the Count door)
-	face.mesh = pm
+	face.mesh = OssPool.face_mesh()
 	var wm := StandardMaterial3D.new()
 	wm.albedo_color = Color(0.012, 0.016, 0.02)
 	wm.roughness = 0.3
@@ -773,7 +775,12 @@ func _pool() -> void:
 	face.material_override = wm
 	face.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	holder.add_child(face)
-	face.position = Vector3((OssFrame.PIT_X0 + OssFrame.PIT_X1_HALL) * 0.5, OssFrame.POOL_Y + 0.04, (OssFrame.PIT_Z0 + OssFrame.PIT_Z1) * 0.5)
+
+
+
+## The pool's face as local xz rects (OssPool.face_rects(): round the Counting Stair's shaft). zz/audit/tour_probe.gd reads this name.
+static func pool_rects() -> Array[Rect2]:
+	return OssPool.face_rects()
 
 
 func _spawns() -> void:
@@ -913,7 +920,11 @@ func _count_cut() -> void:
 	if not hole.is_empty():
 		skirt = _count_skirt(host, space, hole[0] as AABB, z0, z1, crest)
 	_count_bank(host, crest)
-	print("OSSUARY counting door cut: face to y %.1f, %d ground triangles lifted, the face carried %.1f m past the shaft" % [crest, n, skirt])
+	# (30 Nov) the PoolFace is the pit's water: the Realm's sheet under it only did harm. Its cell over the pit's east foot
+	# reached 0.2 m into the stair's lane A (x 29.8..30.0) at the pool's level, and in a flood the water shader lifts it
+	# through the black face across the whole pit (the pale void of the map audit's F27 came back with the rain)
+	var wet := punch_terrain(root, OssFrame.wrect(OssPool.footprint()), [], "FenWater")
+	print("OSSUARY counting door cut: face to y %.1f, %d ground triangles lifted, the face carried %.1f m past the shaft; %d water triangles taken from under the pool" % [crest, n, skirt, wet])
 
 
 ## The bank's face between the shaft's south end and the gallery: from the Count door, looking down the Counting Stair,
@@ -924,7 +935,7 @@ func _count_bank(host: Node3D, crest: float) -> void:
 	var rk := load("res://core/world/realm/rock_kit.gd")
 	var wb := Basis(Vector3(0.0, 0.0, 1.0), Vector3.UP, Vector3(-1.0, 0.0, 0.0))      # width along local z, depth into the bank
 	var zs := [-79.2, -74.4, -69.6]
-	var y := LAVA_Y - 1.0
+	var y := BED_Y - 1.0
 	var row := 0
 	while y < crest:
 		var hgt := minf(8.4, crest + 0.6 - y)
@@ -1004,11 +1015,13 @@ func _abbey() -> void:
 		OssAbbey.build(self)
 
 
-## r34 crypt: take the terrain triangles whose centres lie in `r` out of Zone/Terrain and its body.
-static func punch_terrain(root: Node, r: Rect2, hole: Array = []) -> int:
+## r34 crypt: take the terrain triangles whose centres lie in `r` (world xz) out of Zone/Terrain and its body. With `mesh_name`
+## another of the Realm's single-surface meshes (30 Nov: "FenWater", the open-water sheet) loses its triangles there; only the
+## terrain has a body.
+static func punch_terrain(root: Node, r: Rect2, hole: Array = [], mesh_name := "Terrain") -> int:
 	var n := 0
 	var box := AABB()
-	var terrain := root.find_child("Terrain", true, false) as MeshInstance3D
+	var terrain := root.find_child(mesh_name, true, false) as MeshInstance3D
 	if terrain and terrain.mesh is ArrayMesh:
 		var m := terrain.mesh as ArrayMesh
 		var arrays := m.surface_get_arrays(0)
@@ -1033,6 +1046,8 @@ static func punch_terrain(root: Node, r: Rect2, hole: Array = []) -> int:
 				if mat:
 					m.surface_set_material(0, mat)
 				hole.append(box)
+	if mesh_name != "Terrain":
+		return n
 	var body := root.find_child("TerrainBody", true, false) as StaticBody3D
 	if body:
 		for cs in body.find_children("*", "CollisionShape3D", true, false):

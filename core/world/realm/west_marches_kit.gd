@@ -1,10 +1,9 @@
 extends RefCounted
 ## West Marches: placing the in-house landmark models (tools/blender/r37_west.py) in the world.
-## Each glb is a set of mesh nodes named `<part>__<set>` (set = stone / ashlar / timber / iron / wax), a
-## `<asset>-colonly` collision node (Godot makes it a StaticBody3D with trimesh shape), and sometimes a
-## node that moves (the mill's wheel). The meshes carry metric box UVs and baked vertex tone; the
-## tiling PBR sets art/textures/r37_<set>_{albedo,normal,orm}.png (tools/blender/r37_west_textures.py)
-## dress them here. Load by path (no class_name).
+## Each glb is a set of mesh nodes named `<part>__<set>` (set = stone / ashlar / hewn / timber / iron / wax / cloth / thatch /
+## daub / slate), a `<asset>-colonly` collision node (Godot makes it a StaticBody3D with trimesh shape), and sometimes a node that
+## moves (the mill's wheel). The meshes carry metric box UVs and baked vertex tone; the tiling PBR sets
+## art/textures/r37_<set>_{albedo,normal,orm}.png (tools/blender/r37_west_textures.py) dress them here. Load by path (no class_name).
 
 const T := "res://art/textures/"
 const M := "res://art/models/"
@@ -116,12 +115,13 @@ static func lit_mat(set_name: String) -> StandardMaterial3D:
 ## Timber and slate props (the village gate's underside, the forge's posts and lean-to, hitching rails) crushed to
 ## black on their shaded faces under the moon (ambient is 0.125, and a lifted albedo multiplies almost nothing there): a
 ## cool sky-bounce fill that follows the texture's own detail, on prop sets only (the buildings' mat() and the global
-## ambient stay as they were).
+## ambient stay as they were). (30 Nov, the assets audit: it was a WARM brown, Color(0.3, 0.21, 0.15), so every timber and slate
+## prop glowed faintly like embers in the wood, against the comment and "nothing glows for free"; the night sky's blue now.)
 static func _sky_fill(m: StandardMaterial3D, set_name: String, energy: float) -> void:
 	if set_name != "timber" and set_name != "slate":
 		return
 	m.emission_enabled = true
-	m.emission = Color(0.3, 0.21, 0.15)
+	m.emission = Color(0.14, 0.17, 0.24)
 	m.emission_energy_multiplier = energy
 	m.emission_texture = m.albedo_texture
 
@@ -139,14 +139,13 @@ static func scene(file: String) -> PackedScene:
 static func place(parent: Node3D, file: String, xf: Transform3D, opts := {}) -> Node3D:
 	var ps := scene(file)
 	if ps == null:
-		push_warning("r37_west_kit: no %s" % file)
+		push_warning("west_marches_kit: no %s" % file)
 		return null
 	var root := ps.instantiate() as Node3D
 	parent.add_child(root)
-	root.global_transform = xf
 	var sc: Vector3 = opts.get("scale", Vector3.ONE)
+	root.global_transform = xf if sc.is_equal_approx(Vector3.ONE) else Transform3D(xf.basis * Basis.from_scale(sc), xf.origin)
 	if not sc.is_equal_approx(Vector3.ONE):
-		root.global_transform = Transform3D(xf.basis * Basis.from_scale(sc), xf.origin)
 		_bake_bodies(root, xf)
 	if opts.has("shift"):                       # a variant modelled apart in the file: bring it to the root
 		root.global_position -= root.global_basis * (opts.shift as Vector3)

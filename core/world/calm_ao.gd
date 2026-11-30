@@ -5,7 +5,10 @@ extends Node
 ## post meets a fence, roots meet a trunk read flat. On the High tier, and only while no foe is awake near the wanderer
 ## (Stamina.in_fight(), checked four times a second), Godot's SSAO (and SSIL: the fire's and the windows' light carried a step
 ## onto what faces them) eases in over ~1.5 s; a fight eases them out again so the fight frame keeps its 0.6 ms. Medium and Low
-## never run them. `--no-calm-ao` to A/B. Attached by LightDirector. Load by path (no class_name).
+## never run them. Attached by LightDirector only with `--calm-ao` (30 Nov, the visuals audit VIS-3: off in the shipped game, Luke's
+## 14 Nov cut of SSAO honoured; this stays as the A/B that prices it on the Mac). While it runs it owns the SSAO/SSIL switch and
+## knobs: Atmosphere.apply_zone_settings turns both off on every settings apply and this turns them on again the next frame.
+## Load by path (no class_name).
 
 const LightingQuality := preload("res://core/world/lighting_quality.gd")
 const TickPhase := preload("res://core/util/tick_phase.gd")
@@ -20,7 +23,6 @@ var _player: Player = null
 var _t := 0.0
 var _want := 0.0
 var _k := 0.0
-var _off := "--no-calm-ao" in OS.get_cmdline_user_args()
 
 
 func _ready() -> void:
@@ -29,8 +31,6 @@ func _ready() -> void:
 
 
 func _process(dt: float) -> void:
-	if _off:
-		return
 	_t -= dt
 	if _t <= 0.0:
 		_t = TickPhase.next(_t, CHECK)

@@ -70,14 +70,15 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	_t += delta
 	_bk = move_toward(_bk, 1.0 if _boss else 0.0, delta * 0.5)
-	if Reg.enabled:
-		# the clock waits just before the eclipse while a boss is fought: the eclipse is its own moment
-		var start := ECLIPSE_AT - APPROACH
-		var hold := _boss and not eclipse_done and Reg.clock > start - 0.004 and Reg.clock < start
-		if not hold:
-			Reg.clock += delta / Reg.NIGHT_LEN
-		if Reg.clock >= 1.0:
-			Reg.clock -= 1.0
+	# the night's hours run whether or not the Living Night is on (NPC-5, fix_03_npcs.md "Needs from others": with it off the
+	# towns' routines and the clock stopped). The clock waits just before the eclipse while a boss is fought: the eclipse is
+	# its own moment
+	var start := ECLIPSE_AT - APPROACH
+	var hold := _boss and not eclipse_done and Reg.clock > start - 0.004 and Reg.clock < start
+	if not hold:
+		Reg.clock += delta / Reg.NIGHT_LEN
+	if Reg.clock >= 1.0:
+		Reg.clock -= 1.0
 	_tick -= delta
 	if _tick > 0.0:
 		return

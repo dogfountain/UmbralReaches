@@ -3,6 +3,7 @@ render_mode diffuse_burley, world_vertex_coords;
 #include "res://core/weather/wind.gdshaderinc"
 #include "res://core/world/realm/flora/flora_lod.gdshaderinc"
 #include "res://core/weather/surface_cover.gdshaderinc"
+#include "res://core/world/realm/flora/flora_hash.gdshaderinc"
 // Bark of the Blender trees and bushes (tools/blender/flora/flora_tree.py; docs/world_aaa/flora_blender.md). The mesh carries:
 //   UV       tiling bark UV (u round the stem in whole tiles, v metres along / tile)
 //   UV2      x = the branch's sway weight (0 trunk and roots -> 1 twig tips), y = the branch's phase: the wind (wx_tree_authored), the
@@ -47,7 +48,7 @@ varying vec4 cv_d;
 void vertex() {
 	vec3 org = MODEL_MATRIX[3].xyz;
 	if (fade_end > 0.0) {
-		float keep = fract(sin(dot(org.xz, vec2(12.9898, 78.233))) * 43758.5453);
+		float keep = flora_keep(org.xz);
 		float edge = fade_end * flora_range_k + 3.0 + keep * 3.0;
 		float shrink = 1.0 - smoothstep(edge - 3.0, edge, distance(org, CAMERA_POSITION_WORLD));
 		VERTEX = org + (VERTEX - org) * shrink;
@@ -66,6 +67,10 @@ void vertex() {
 }
 
 void fragment() {
+	// (30 Nov, the visuals audit LL-49: the UV derivatives are taken before the discards and the textures read with them: an
+	// implicit-derivative fetch after a discard is undefined once a lane of the 2x2 quad is gone)
+	vec2 uv_dx = dFdx(UV);
+	vec2 uv_dy = dFdy(UV);
 	if (flora_lod_cut(v_lodd, FRAGCOORD.xy)) {
 		discard;
 	}
@@ -77,8 +82,8 @@ void fragment() {
 			discard;
 		}
 	}
-	vec4 t = texture(albedo_tex, UV);
-	vec3 orm = texture(orm_tex, UV).rgb;
+	vec4 t = textureGrad(albedo_tex, UV, uv_dx, uv_dy);
+	vec3 orm = textureGrad(orm_tex, UV, uv_dx, uv_dy).rgb;
 	vec3 c = t.rgb * tint * COLOR.rgb;
 	float ao = orm.r * mix(0.35, 1.0, v_ao);
 	// moss sits in the furrows first, then over the ridges where the mesh says it grows (up-facing, the foot)
@@ -118,7 +123,7 @@ void fragment() {
 	ROUGHNESS = rough;
 	METALLIC = met;
 	SPECULAR = spec;
-	NORMAL_MAP = texture(normal_tex, UV).rgb;
+	NORMAL_MAP = textureGrad(normal_tex, UV, uv_dx, uv_dy).rgb;
 	NORMAL_MAP_DEPTH = nm_depth;
 	RIM = rim;
 	RIM_TINT = rim_tint;

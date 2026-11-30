@@ -3,6 +3,7 @@ render_mode cull_disabled, diffuse_burley, world_vertex_coords;
 #include "res://core/weather/wind.gdshaderinc"
 #include "res://core/world/realm/flora/flora_lod.gdshaderinc"
 #include "res://core/weather/surface_cover.gdshaderinc"
+#include "res://core/world/realm/flora/flora_hash.gdshaderinc"
 // Leaf cards of the Blender trees and bushes, and their far impostors (tools/blender/flora/flora_tree.py, flora_cards.py;
 // docs/world_aaa/flora_blender.md). The atlas (art/textures/flora/flora_leaf_*) is rendered from modelled branchlets:
 //   albedo_tex  colour, alpha = coverage (soft-edged: the scissor plus alpha antialiasing keep the modelled outline)
@@ -32,7 +33,12 @@ uniform float occl_k = 0.62;             // crown and branchlet occlusion depth
 uniform float hue_var = 0.12;            // a broad painterly lean per plant (warm / cool), on top of the authored cluster colour
 uniform float glow_k = 0.7;              // emission of the glow mask (in the albedo's own hue); 2.2 until 28 Nov: the fen's glowing blossoms burned to white blobs under the night exposure and bloom
 uniform float rim_strength = 0.12;
-uniform vec3 rim_color = vec3(0.4, 0.68, 1.0);
+// the rim is the leaf's own colour on the moon's side (30 Nov, the visuals audit VIS-2 (8); the same as realm_foliage.gdshader):
+// it was a fixed blue (0.4, 0.68, 1.0) fresnel from every side. Neutral at that blue's luminance, gated by moon_dir_w.
+uniform vec3 rim_color = vec3(0.64);
+global uniform vec3 moon_dir_w;
+global uniform float sky_moon_glow;
+global uniform float sky_cloud_cover;
 uniform float wind_sheen = 0.1;          // the gust's crest turns the leaves' paler sides up
 uniform float near_fade = 1.1;           // cards inside this many metres of the camera dither out (more overhead)
 uniform bool impostor = false;
@@ -64,7 +70,7 @@ void vertex() {
 	vec3 org = MODEL_MATRIX[3].xyz;
 	bool collapsed = false;
 	if (fade_end > 0.0) {
-		float keep = fract(sin(dot(org.xz, vec2(12.9898, 78.233))) * 43758.5453);
+		float keep = flora_keep(org.xz);
 		float edge = fade_end * flora_range_k + 3.0 + keep * 3.0;
 		float shrink = 1.0 - smoothstep(edge - 3.0, edge, distance(org, CAMERA_POSITION_WORLD));
 		if (shrink <= 0.001) {
@@ -94,7 +100,7 @@ void vertex() {
 	vocc = 1.0;
 	if (!collapsed) {
 		vec2 o = org.xz;
-		float ih = fract(sin(dot(o, vec2(41.37, 289.11))) * 15731.743);
+		float ih = flora_lean(o);
 		vhue = clamp((ih - 0.5) * 1.6 + sin(VERTEX.x * 0.031 + 1.3) * sin(VERTEX.z * 0.027 - 0.7) * 0.6, -1.0, 1.0);
 		vec3 off = wx_tree_authored(VERTEX, org, impostor ? vec2(0.0) : UV2);
 		if (!impostor) {
@@ -121,16 +127,21 @@ void vertex() {
 }
 
 void fragment() {
+	// (30 Nov, the visuals audit LL-49: every derivative is taken here, before the first discard, and the textures are read with
+	// them (textureGrad): an implicit-derivative fetch after a discard is undefined once a lane of the 2x2 quad is gone, and in the
+	// LOD hand-over bands half the pixels are discarded by design. Same fetches as before, nothing read for a cut pixel.)
+	vec2 uv_dx = dFdx(UV);
+	vec2 uv_dy = dFdy(UV);
+	vec3 fn = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
 	if (flora_lod_cut(v_lodd, FRAGCOORD.xy)) {
 		discard;
 	}
-	vec4 t = texture(albedo_tex, UV);
+	vec4 t = textureGrad(albedo_tex, UV, uv_dx, uv_dy);
 	vec2 sz = vec2(textureSize(albedo_tex, 0));
-	vec2 dx = dFdx(UV * sz);
-	vec2 dy = dFdy(UV * sz);
+	vec2 dx = uv_dx * sz;
+	vec2 dy = uv_dy * sz;
 	float lod = max(0.0, 0.5 * log2(max(dot(dx, dx), dot(dy, dy))));
 	// a card seen edge-on thins away (no streaks)
-	vec3 fn = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
 	float edge = smoothstep(0.05, 0.3, abs(dot(fn, VIEW)));
 	// the hanging moss (atlas cell 9, flora_cards.py "hangmoss": the dead willows' strands). Its strands are a few texels wide, so
 	// each mip spreads them into a thin grey veil over the whole strand envelope, and mip_boost then filled that veil solid: from
@@ -149,7 +160,7 @@ void fragment() {
 	if (clear && a0 < alpha_cut) {
 		discard;                            // (the scissor's own test, taken first: the empty texels of a card skip every fetch and the cover below)
 	}
-	vec3 tr = texture(trans_tex, UV).rgb;
+	vec3 tr = textureGrad(trans_tex, UV, uv_dx, uv_dy).rgb;
 	vec3 c = t.rgb * tint * COLOR.rgb * vmul * (moss ? 0.62 : 1.0);   // (the moss was the palest thing in the fen at night)
 	vec3 glow = t.rgb / max(max(t.r, max(t.g, t.b)), 0.02);
 	vec3 emis = glow * tr.b * glow_k * vpulse;
@@ -189,10 +200,13 @@ void fragment() {
 	AO_LIGHT_AFFECT = 0.6;
 	ROUGHNESS = rough;
 	SPECULAR = spec;
-	NORMAL_MAP = texture(normal_tex, UV).rgb;
+	NORMAL_MAP = textureGrad(normal_tex, UV, uv_dx, uv_dy).rgb;
 	NORMAL_MAP_DEPTH = normal_scale * (1.0 - 0.7 * covered);
 	float lum = dot(c, vec3(0.2126, 0.7152, 0.0722));
 	// (snow and scorch on a leaf stop the light through it)
 	BACKLIGHT = backlight * tr.r * occ * mix(c, vec3(lum) * vec3(1.05, 1.0, 0.8), 0.35) * transmit_tint * (1.0 - 0.85 * covered);
-	EMISSION = emis + rim_color * rim_strength * pow(1.0 - clamp(abs(dot(NORMAL, VIEW)), 0.0, 1.0), 2.0) * c * 3.0;
+	vec3 md = (VIEW_MATRIX * vec4(normalize(moon_dir_w), 0.0)).xyz;
+	float moon_side = smoothstep(-0.05, 0.55, dot(NORMAL, md)) * smoothstep(-0.05, 0.3, moon_dir_w.y) * sky_moon_glow * (1.0 - 0.7 * sky_cloud_cover)
+		* edge;   // (and not on a card seen edge-on: the cyan "comet" streaks of the tour, TOUR-9, sat on those)
+	EMISSION = emis + rim_color * rim_strength * pow(1.0 - clamp(abs(dot(NORMAL, VIEW)), 0.0, 1.0), 2.0) * c * 3.0 * moon_side;
 }

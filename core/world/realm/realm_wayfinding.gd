@@ -1,13 +1,13 @@
 extends RefCounted
-## r30 world-builder pass (docs/critique/r30/world_builder.md), run from RealmAssets.build after the
+## r30 world-builder pass (its critique doc is gone), run from RealmAssets.build after the
 ## stamp, the flora and the summit dress:
-##   lanterns()   waystone lanterns (Blender: props_w2/way_lanterns.glb) along the three spokes (west_way, east_way, fen_descent): warm,
-##                small, unshadowed; 0 lamps lit 134 m of east_way and fen_descent at night
+##   lanterns()   waystone lanterns (Blender: props_w2/way_lanterns.glb) along the lantern roads (LANTERN_PATHS: the old valley's
+##                spokes, the tracks to the Far Reaches' places and the story's road to the Ossuary): warm, small, unshadowed
 ##   cold_glows() a pale coal glint over every unlit brazier (core/world/realm/unkindled_glow.gd)
 ##   edges()      the world's edges: a band of RockKit cliffs just inside BOUNDS on the open south,
 ##                west and east sides, so the invisible wall (RealmLand._bounds) stands behind real
-##                rock instead of on flat ground; and a rockfall across the Pilgrims' Road beyond
-##                each of its two broken gates (the road ran on through them into the wall)
+##                rock instead of on flat ground; and a rockfall across the Pilgrims' Road at each of its
+##                ends (x -549 and 549: it ran on into the wall)
 ##   climb_tower() a ruined watchtower by the green: a jump-and-grab climb to a vista (zz/world_r30_test)
 ##   beacon()     landmark markers for the compass and map, each with a faint far glow on the place
 ##                itself (the henge here, the summit from SummitDress): core/world/realm/landmark_beacon.gd
@@ -21,17 +21,21 @@ const Starlit := preload("res://core/world/realm/rift/starlit_stone.gd")
 const Footing := preload("res://core/world/footing.gd")
 const Signposts := preload("res://core/world/realm/signposts.gd")
 const W2Models := preload("res://core/world/props_w2/w2_models.gd")
+const NodeHooks := preload("res://core/util/node_hooks.gd")
 const LANTERN_GLB := "way_lanterns.glb"
 const LANTERN_CELL := 96.0              ## metres: one MultiMesh per variant per cell (culled and faded by cell)
 const LANTERN_NEAR := 70.0              ## the full model to here, its 40% copy (glass and flame still lit) to LANTERN_FAR
 const LANTERN_FAR := 420.0
 
+## (30 Nov, MAP-25) necropolis_way, the story's road from Hearthward to the Waiting Field and the Ossuary, had none: the best-lit
+## road was fen_descent, which led to the Ossuary's old fen door. The descent keeps its lanterns: it ends at the fen's fire, by the
+## Sinking Ground and the foot of the Lay Brothers' Stair (realm_discovery.gd, core/life/secrets/site_fen.gd).
 const LANTERN_PATHS := [
-	"west_way", "east_way", "fen_descent", "oss_lane",      # (oss_lane is the Ossuary's: a lantern at the Pilgrims' Landing)
+	"west_way", "east_way", "fen_descent", "oss_lane", "necropolis_way",      # (oss_lane is the Ossuary's: a lantern at the Pilgrims' Landing)
 	"west_track", "weir_track", "spire_track", "anchor_track", "salt_track", "downs_track",
 ]
 const LANTERN_STEP := 26.0              ## metres between lanterns along a path (Luke, 9 Nov: 18 m on nine roads put
-                                        ## a light and a solid plinth every few strides; 26 m on all nine)
+                                        ## a light and a solid plinth every few strides; 26 m on every lantern road)
 const EDGE_STEP := 10.0                 ## cliff spacing along an edge
 const EDGE_INSET := 1.4                 ## cliff centre this far inside BOUNDS (their backs touch the wall)
 const CLIFF_SIZES := [Vector3(12.0, 8.5, 4.5), Vector3(11.0, 6.5, 4.5)]
@@ -213,9 +217,11 @@ static func cold_glows(root: Node) -> int:
 	for b in root.get_tree().get_nodes_in_group(Groups.BRAZIER):
 		if _glow_on(b as Node):
 			n += 1
-	var tree := root.get_tree()
-	if not tree.node_added.is_connected(_on_node_added):
-		tree.node_added.connect(_on_node_added)       # the Ossuary's fire and the summit fire come later
+	# the Ossuary's fire and the summit fire come later: one watch per night, ended with it (NodeHooks: it outlived the night as
+	# a static node_added hook; perf audit PERF-8)
+	if root.is_inside_tree() and not root.has_meta(&"wayfinding_watch"):
+		root.set_meta(&"wayfinding_watch", true)
+		NodeHooks.watch(root, Brazier, _on_node_added)
 	return n
 
 
@@ -261,9 +267,9 @@ static func edges(holder: Node3D, space: PhysicsDirectSpaceState3D) -> int:
 	var count := 0
 	# [start, end, inward normal, style]
 	var runs := [
-		[Vector2(bd.position.x, bd.end.y), Vector2(bd.end.x, bd.end.y), Vector2(0, -1), "granite"],          # south: the road plain
-		[Vector2(bd.position.x, bd.position.y + 40.0), Vector2(bd.position.x, bd.end.y), Vector2(1, 0), "mossy"],   # west: the Thornwood
-		[Vector2(bd.end.x, bd.position.y + 40.0), Vector2(bd.end.x, bd.end.y), Vector2(-1, 0), "mossy"],       # east: the fen
+		[Vector2(bd.position.x, bd.end.y), Vector2(bd.end.x, bd.end.y), Vector2(0, -1), "granite"],          # south: the Reedmere, Fallowmere, the Long Arches, the Southwood, the Cairns
+		[Vector2(bd.position.x, bd.position.y + 40.0), Vector2(bd.position.x, bd.end.y), Vector2(1, 0), "mossy"],   # west: the Greyfell, the Lanternwood, the Kings' Barrows, the Reedmere
+		[Vector2(bd.end.x, bd.position.y + 40.0), Vector2(bd.end.x, bd.end.y), Vector2(-1, 0), "mossy"],       # east: Lastlight, the Bellfall, the Drowned Nave, the Cairns
 	]
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 30330
@@ -328,8 +334,8 @@ static func edges(holder: Node3D, space: PhysicsDirectSpaceState3D) -> int:
 	return count
 
 
-## The Pilgrims' Road ran on through its two broken gates (x +-100) for 10 m into the invisible wall.
-## A rockfall now buries it just past each gate: the road vanishes under the slide.
+## The Pilgrims' Road ran on at both its ends (x -549 and 549, RealmLayout's "road") into the invisible wall.
+## A rockfall now buries it at each end: the road vanishes under the slide.
 static func _road_falls(host: Node3D, space: PhysicsDirectSpaceState3D, rng: RandomNumberGenerator) -> int:
 	var n := 0
 	var gf := Footing.terrain_fn(space)
@@ -431,7 +437,7 @@ static func beacon(parent: Node3D, at: Vector3, boss_id: String, col: Color, _he
 
 # --- a climb for a vista -----------------------------------------------------------------------
 
-const TOWER_AT := Vector2(19.0, 10.4)        ## by the Keg, on the rift's south shoulder: open sky, off the paths
+const TOWER_AT := Vector2(19.0, 10.4)        ## by the Keg: open sky, off the paths (30 Nov: the rift whose shoulder this was is 464 m east now)
 const TOWER_SITE := 4.7                      ## half size of its reserved site (tower + plinth + rubble)
 const TOWER_HALF := 2.5                      ## a 5 x 5 m masonry stump
 const TOWER_TOP := 8.1                       ## the last block (6.8) + 1.3: a grab onto the top
@@ -440,7 +446,7 @@ const STEP_RISE := 1.7                       ## each buttress block: above the v
 ## The ruined watchtower (r30: "nothing to climb for a vista"): a solid masonry stump by the green
 ## with four broken buttress blocks stepping up one face, each 1.7 m above the last (too high to
 ## vault, a jump-and-grab), then a turn to the wall and a last grab onto a parapeted top 8.1 m up that
-## looks over the green, the rift and east_way.
+## looks over the green and east_way.
 ## Its ground is reserved by reserve_tower() (RealmBosses, before the stamp and the flora), so the
 ## stamp levels it and nothing grows or is placed there. Returns its centre.
 static func climb_tower(holder: Node3D, space: PhysicsDirectSpaceState3D) -> Vector3:

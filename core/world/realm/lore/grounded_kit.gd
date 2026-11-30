@@ -63,6 +63,12 @@ func box(key: String, c: Vector3, size: Vector3, b := Basis.IDENTITY, solid := t
 	elif ground.is_valid() and size.y > 0.05 and size.x < MAX_SPAN and size.z < MAX_SPAN and b.y.y <= 0.95 and b.y.y > 0.3 and not _slender(key):
 		_skirt_tilted(key, c, size, b, shade)
 	var fam := _family(key) if blocks and visual else ""
+	# (30 Nov, the tour's TOUR-8: the shed by Hearthward's gate) a wood PANEL (thin, under 0.25 m, and its middle side over 0.6 m: a
+	# wall of boards, a door, a floor) is no plank: drawn as one, the model's split, tapered ends became a ragged top with a black gap
+	# under the roof
+	var thin := minf(size.x, minf(size.y, size.z))
+	if fam == "wood" and thin < 0.25 and size.x + size.y + size.z - maxf(size.x, maxf(size.y, size.z)) - thin > 0.6:
+		fam = ""
 	if fam != "" and minf(size.x, minf(size.y, size.z)) > (0.14 if fam == "stone" else 0.07):
 		_bx.append([c, size + Vector3.ONE * grow, b, key, fam])         # (drawn the grown size: two blocks that meet flush never share a face plane)
 		visual = false
@@ -76,6 +82,19 @@ func box(key: String, c: Vector3, size: Vector3, b := Basis.IDENTITY, solid := t
 		super.box(key, c, size + Vector3.ONE * grow, b, false, shade)    # the drawn block, grown
 	else:
 		super.box(key, c, size + Vector3.ONE * grow, b, solid, shade)
+
+
+## The unit model's scale and turn for a box of `size`: a plank (ss_plank_*: lofted along its own y, split and tapered at y +-0.5,
+## tools/blender/secret_sites.py plank()) is turned so its length runs along the box's longest side, the split ends at a beam's
+## ends (30 Nov: a horizontal beam had them on its top and bottom faces); a block is scaled as it stands.
+static func _along(fam: String, size: Vector3) -> Basis:
+	if fam != "wood" or (size.y >= size.x and size.y >= size.z):
+		return Basis.from_scale(size)
+	if size.x >= size.z:
+		# model y -> the box's x (model x -> its -y): det +1
+		return Basis(Vector3(0, -1, 0), Vector3(1, 0, 0), Vector3(0, 0, 1)) * Basis.from_scale(Vector3(size.y, size.x, size.z))
+	# model y -> the box's -z (model z -> its y): det +1
+	return Basis(Vector3(1, 0, 0), Vector3(0, 0, -1), Vector3(0, 1, 0)) * Basis.from_scale(Vector3(size.x, size.z, size.y))
 
 
 ## Which model family draws a box of this material: dressed / rough stone, or timber (the lore kit's own keys included); "" stays a box.
@@ -138,7 +157,7 @@ func commit(parent: Node3D, body_name := "Body") -> int:
 		return n
 	var groups := {}                  # "family|tint" -> [[xf], [xf], [xf]] by model variant
 	for it: Array in _bx:
-		var bs: Basis = (it[2] as Basis).orthonormalized() * Basis.from_scale(it[1] as Vector3)
+		var bs: Basis = (it[2] as Basis).orthonormalized() * _along(String(it[4]), it[1] as Vector3)
 		var gk := "%s|%s" % [it[4], (_tint(String(it[3]))).to_html(false)]
 		if not groups.has(gk):
 			groups[gk] = [[], [], []]

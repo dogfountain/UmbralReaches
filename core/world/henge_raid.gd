@@ -54,9 +54,10 @@ const BRIAR_START := 46.4
 const BRIAR_MIN := 22.0
 const BRIAR_STEP := 14.0
 const BRIAR_SHRINK := 4.9
-const BRIAR_GLOOM := 5.0                ## Gloom per half second outside the briars
+const BRIAR_WOUNDS := 5.0               ## Wounds per half second outside the briars (it was named Gloom: 30 Nov, audit EN-17)
 const EMBER := Color(1.0, 0.46, 0.2)
 const GenCache := preload("res://core/world/realm/gen_cache.gd")
+const TickPhase := preload("res://core/util/tick_phase.gd")
 const SELF_PATH := "res://core/world/henge_raid.gd"
 const SAP := Color(0.8, 1.0, 0.4)
 const BLOOD := Color(1.0, 0.22, 0.1)
@@ -862,11 +863,11 @@ func _physics_process(delta: float) -> void:
 			tw.tween_property(_briar_band, "scale", Vector3(briars_r, 2.2, briars_r), 1.0).set_ease(Tween.EASE_OUT)
 	_briar_tick -= delta
 	if _briar_tick <= 0.0:
-		_briar_tick = 0.5
+		_briar_tick = TickPhase.next(_briar_tick, 0.5)
 		var p := get_tree().get_first_node_in_group(Groups.PLAYER) as Player
 		if p:
 			var d := p.global_position - C
 			if Vector2(d.x, d.z).length() > briars_r and absf(d.y) < 6.0:
 				var mult := (_boss as Enemy).dmg_mult if _boss is Enemy else 1.0
-				p.take_wound(BRIAR_GLOOM * mult, C + d.normalized() * (briars_r + 2.0))
+				p.take_wound(BRIAR_WOUNDS * mult, C + d.normalized() * (briars_r + 2.0))
 				HitText.pop(p.global_position + Vector3.UP * 2.2, "briars", Color(1.0, 0.4, 0.25))

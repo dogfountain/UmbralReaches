@@ -8,8 +8,10 @@ extends Node3D
 ##   rig = HorseRig.new(); rig.setup("palfrey", DB.BREEDS["palfrey"]); add_child(rig)
 ##   rig.pose(phase, speed, graze, dt)      (phase in radians, one stride per TAU)
 ##   rig.freq(speed)                         (strides per second at a speed: advance the phase by TAU * it)
+## (30 Nov: the authored-clip animator horse_clips.gd is gone, and its five `clip != null` branches with it: it needed
+## art/models/horse_clips.glb, core/world/mount/horse_clip_data.gd and tools/blender/horse_anim.py, none of which ever
+## existed, so it could never switch on. The file is kept outside the project in audit_reports/removed_by_fix03/.)
 
-const HClips := preload("res://core/world/mount/horse_clips.gd")
 const LEGS := ["fl", "fr", "hl", "hr"]
 ## leg phase offsets (fraction of a stride) in LEGS order, duty (stance share),
 ## lift (m), and the stride length (m) of each gait. The sweep of a stance is stride x duty (so the planted hoof
@@ -25,7 +27,6 @@ const BONES := ["root", "hips", "barrel", "chest", "neck1", "neck2", "neck3", "h
 static var _mats := {}
 
 var breed := ""
-var clip: HClips                       ## the authored gait library on this horse (horse_clips.gd); null until art/models/horse_clips.glb exists
 var ik_on := false                     ## hoof IK probes the ground: set by horse.gd while ridden or near the camera
 ## West marches: a breed that wears another breed's textures (the Weir Cob: the garron's, dyed dun in material())
 const TEX_ALIAS := {"weir_cob": "garron"}
@@ -121,10 +122,6 @@ func setup(b: String, d: Dictionary) -> void:
 		var line := fp - hip
 		var side := signf((knee - hip).z * line.y - (knee - hip).y * line.z)
 		_legs[l] = {"up": up, "low": low, "fet": fet, "hip": hip, "knee": knee, "fet_p": fp, "l1": (knee - hip).length(), "l2": (fp - knee).length(), "side": side}
-	if HClips.available():
-		var hc := HClips.new()
-		if hc.setup(self):
-			clip = hc
 
 
 static func material(b: String) -> StandardMaterial3D:
@@ -172,8 +169,6 @@ static func _find(n: Node, cls: String) -> Node:
 
 ## Strides per second at `speed` (the gait's stride length grows with speed; at a standstill nothing).
 func freq(speed: float) -> float:
-	if clip != null:
-		return clip.freq(speed)
 	var g := _blend(speed)
 	return speed / maxf(float(g.stride) * size, 0.5)
 
@@ -182,8 +177,6 @@ func freq(speed: float) -> float:
 ## the instant each leg's stance begins in pose(). Four beats at the walk, two at the trot, the gallop's
 ## hind-hind-fore-fore with the suspension as the silence between strides. horse.gd times the hoofbeats off it.
 func footfalls(ph0: float, ph1: float, speed: float) -> Array[int]:
-	if clip != null:
-		return clip.footfalls(ph0, ph1, speed)
 	var out: Array[int] = []
 	if speed < 0.6 or ph1 <= ph0:
 		return out
@@ -221,8 +214,6 @@ func _blend(speed: float) -> Dictionary:
 
 ## 0 standing .. 4 gallop, the gait as a number (the rider's seat clips blend by it).
 func gait_index(speed: float) -> float:
-	if clip != null:
-		return clip.gait_index(speed)
 	if speed < 0.3:
 		return 0.0
 	if speed <= walk_s:
@@ -235,9 +226,6 @@ func gait_index(speed: float) -> float:
 ## Pose the skeleton: stride phase `ph` (radians), the horse's `speed`, head `graze` (0 up .. 0.7 down), `dt`.
 func pose(ph: float, speed: float, graze: float, dt: float, accel := Vector2.ZERO) -> void:
 	if skel == null:
-		return
-	if clip != null:
-		clip.pose(ph, speed, graze, dt, accel)
 		return
 	_t += dt
 	var k := clampf(speed / gallop_s, 0.0, 1.0)

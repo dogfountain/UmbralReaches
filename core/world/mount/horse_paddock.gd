@@ -14,7 +14,12 @@ const SLEEP_R := 40.0
 
 static func step(h: Variant, wd: Dictionary, dt: float) -> void:
 	var node := h as Node3D
-	var live: bool = h.rider == null and not h.owned() and h.at_post and not h._air and float(h._land) <= 0.0 and float(h._gather) <= 0.0
+	# (30 Nov) whether it is owned is read once a second, not every frame (it walks the save's stable state)
+	wd["own_t"] = float(wd.get("own_t", 0.0)) - dt
+	if float(wd.own_t) <= 0.0:
+		wd["own_t"] = 1.0
+		wd["owned"] = h.owned()
+	var live: bool = h.rider == null and not bool(wd.owned) and h.at_post and not h._air and float(h._land) <= 0.0 and float(h._gather) <= 0.0
 	if not live:
 		if bool(wd.get("off", false)):
 			wd["off"] = false
@@ -36,7 +41,10 @@ static func step(h: Variant, wd: Dictionary, dt: float) -> void:
 		node.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	var home: Vector3 = wd.home
 	var pos := node.global_position
-	var player := node.get_tree().get_first_node_in_group(Groups.PLAYER) as Node3D
+	var player: Node3D = wd.get("player") as Node3D if is_instance_valid(wd.get("player")) else null
+	if player == null:
+		player = node.get_tree().get_first_node_in_group(Groups.PLAYER) as Node3D      # (found once and kept, not looked up every frame)
+		wd["player"] = player
 	var buyer := player != null and player.global_position.distance_to(pos) < NEAR_BUYER
 	var want := 0.0
 	var yaw_goal := node.global_rotation.y
@@ -45,7 +53,7 @@ static func step(h: Variant, wd: Dictionary, dt: float) -> void:
 		var to := player.global_position - pos
 		yaw_goal = atan2(-to.x, -to.z)
 		wd["wait"] = maxf(float(wd.get("wait", 0.0)), 2.0)
-		node.global_rotation.y = lerp_angle(node.global_rotation.y, yaw_goal, 1.0 - exp(-2.0 * dt))
+		h.face(lerp_angle(node.global_rotation.y, yaw_goal, 1.0 - exp(-2.0 * dt)))     # (the node and drive()'s heading together: B1.1)
 	elif bool(wd.get("picking", false)):
 		pass                                    # (physics on its own thread: the next point is picked on the tick; it stands)
 	elif float(wd.get("wait", 0.0)) > 0.0:
@@ -62,7 +70,7 @@ static func step(h: Variant, wd: Dictionary, dt: float) -> void:
 		else:
 			yaw_goal = atan2(-to2.x, -to2.y)
 			var diff := absf(angle_difference(node.global_rotation.y, yaw_goal))
-			node.global_rotation.y = lerp_angle(node.global_rotation.y, yaw_goal, 1.0 - exp(-2.6 * dt))
+			h.face(lerp_angle(node.global_rotation.y, yaw_goal, 1.0 - exp(-2.6 * dt)))
 			want = WALK * smoothstep(0.0, 1.2, d) * (1.0 - smoothstep(0.35, 0.9, diff))
 			# a fence or a wall ahead: think again
 			wd["ray"] = float(wd.get("ray", 0.0)) - dt

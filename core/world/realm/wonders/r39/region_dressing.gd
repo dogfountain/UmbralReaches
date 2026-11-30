@@ -18,7 +18,7 @@ extends RefCounted
 ## boxes and prisms), drawn as one MultiMesh per part per cell (WK.prop_xf); the kit still lays its blocks with its visual
 ## off (OssKit.visual), so the colliders are as before, and keeps the lit and moving parts visible (lanterns, glow caps
 ## and candles, banners, ropes, the hung strands, the nave's glass). Placement:
-## flat, dry, unclaimed ground (WK.span / WK.taken), 9 m off every way, 4-40 props per region by area. Build-time only.
+## flat, dry, unclaimed ground (WK.span / WK.site_hit), 9 m off every way, 6-30 props per region (one per 700 m2). Build-time only.
 ## No class_name.
 
 const SELF := "res://core/world/realm/wonders/r39/region_dressing.gd"
@@ -54,9 +54,6 @@ static func build(root: Node) -> void:
 
 
 func _run(root: Node) -> void:
-	var ids: Array = []
-	for reg: Dictionary in RealmLayout.REGIONS:
-		ids.append(String(reg.id))
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 5150
 	# the props' spots are searched once and stored (wonder_plan.gd): a warm boot builds the cells the last search filled
@@ -209,8 +206,7 @@ func _prop(k, kind: String, o: Vector3, yaw: float) -> void:
 			k.beam("iron", o + b * Vector3(0.0, 0.0, -1.0), o + b * Vector3(0.0, 0.5, -0.6), 0.08, 0.08, false, 0.55)
 			k.beam("wood_big", o + b * Vector3(-0.1, 0.8, 1.2), o + b * Vector3(-0.5, 1.2, 1.9), 0.06, 0.06, false, 0.7)
 		"trough":
-			k.kit.box("wood_big", o + Vector3.UP * 0.4, Vector3(2.0, 0.5, 0.7), b, false, 0.75)
-			k.kit.box("glow", o + Vector3.UP * 0.62, Vector3(1.7, 0.02, 0.45), b, false, 0.25)
+			k.kit.box("wood_big", o + Vector3.UP * 0.4, Vector3(2.0, 0.5, 0.7), b, false, 0.75)      # (the trough model's own water stands in it)
 		"fallen_arch":
 			for i in 5:
 				var a3 := PI * float(i) / 4.0

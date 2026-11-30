@@ -29,8 +29,6 @@ const ROUTES := {
 const SPEED := 9.0                       ## the pace the par times are worked at (m/s over the straight distance, with a quarter added for roads)
 const MAX_S := 1500.0
 
-signal finished(route: String, seconds: float, medal: String)
-
 var _label: Label
 var _layer: CanvasLayer
 var _tick := 0.0
@@ -245,5 +243,4 @@ func _deliver(id: String) -> void:
 	set_process(false)
 	Events.toast.emit("%s delivered in %s (%s)%s. +%d grave ash%s." % [route_name(id), fmt(secs), medal, ", a best" if record and medal != "late" else "", ash, (", +%d ember shard%s" % [shard, "" if shard == 1 else "s"]) if shard > 0 else ""])
 	Chronicle.write("courier:" + id, "road", "%s was carried the whole way." % route_name(id))
-	Travel.save_soon()
-	finished.emit(id, secs, medal)
+	Travel.save_soon()                       # (30 Nov: a `finished` signal was emitted here that nothing, tests included, listened to)

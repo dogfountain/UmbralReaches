@@ -1,5 +1,5 @@
 extends RefCounted
-## THE STAR-FALL CRATER (the White Pans, south-east of Saltmarket). Lore: the night the sky began to turn, a
+## THE STAR-FALL CRATER (the White Pans, south-west of Saltmarket: +z is south). Lore: the night the sky began to turn, a
 ## star came down on the salt. It did not burst. It struck once, fused the pans to glass for sixty paces and
 ## stayed, hanging a few fathoms over its own grave, turning as the sky turns. The Order's surveyors called it a
 ## Wound and measured it; the salt-workers call it the Lamp and keep their rakes out of its rays.
@@ -17,6 +17,7 @@ extends RefCounted
 
 const Wayfinding := preload("res://core/world/realm/realm_wayfinding.gd")
 const Shaders := preload("res://core/world/realm/wonders/star_crater/crater_shaders.gd")
+const LM := preload("res://core/world/realm/landmarks/landmark_kit.gd")
 
 const C := Vector2(267.0, 202.5)       ## the crater's centre (xz): flat salt between the hills and the salt track
 const FLOOR_R := 8.0                   ## the glass floor
@@ -195,9 +196,7 @@ func _glass() -> int:
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 	var sm := ShaderMaterial.new()
-	var sh := Shader.new()
-	sh.code = Shaders.GLASS
-	sm.shader = sh
+	sm.shader = Shaders.GLASS
 	sm.set_shader_parameter("centre", Vector3(C.x, g0, C.y))
 	sm.set_shader_parameter("crust_tex", load(CRUST_TEX))
 	sm.set_shader_parameter("heart", heart)
@@ -284,8 +283,18 @@ func _hull(file: String, node: String, sy := 1.0) -> ConvexPolygonShape3D:
 	var n := root.find_child(node, true, false) if root != null else null
 	if n == null:
 		return null
-	var body := root.get_child(n.get_index() + 1) as StaticBody3D
+	# its body: the StaticBody3D sibling named after it (the -colonly node), else the next sibling (30 Nov, the assets audit: only "the
+	# next child" was tried, so an import that reordered the nodes dropped the piece's collision without a word)
+	var body: StaticBody3D = null
+	var base := node.get_slice("__", 0)
+	for c in n.get_parent().get_children():
+		if c is StaticBody3D and String(c.name).begins_with(base):
+			body = c as StaticBody3D
+			break
+	if body == null and n.get_index() + 1 < n.get_parent().get_child_count():
+		body = n.get_parent().get_child(n.get_index() + 1) as StaticBody3D
 	if body == null:
+		push_warning("star_crater: no collision body for %s in %s" % [node, file])
 		return null
 	var cs := body.get_child(0) as CollisionShape3D
 	var faces := (cs.shape as ConcavePolygonShape3D).get_faces()
@@ -302,15 +311,13 @@ func _hull(file: String, node: String, sy := 1.0) -> ConvexPolygonShape3D:
 	return sh
 
 
-func _glass_mat(shader_code: String, strength := 1.0) -> ShaderMaterial:
+func _glass_mat(shader: Shader, strength := 1.0) -> ShaderMaterial:
 	var sm := ShaderMaterial.new()
-	var sh := Shader.new()
-	sh.code = shader_code
-	sm.shader = sh
+	sm.shader = shader
 	sm.set_shader_parameter("heart", heart)
 	sm.set_shader_parameter("strength", strength)
 	sm.set_shader_parameter("moon", moon)
-	if shader_code == Shaders.CRYSTAL:
+	if shader == Shaders.CRYSTAL:
 		sm.set_shader_parameter("crust_tex", load(CRUST_TEX))
 	return sm
 
@@ -476,10 +483,8 @@ func _heart() -> void:
 	var q := QuadMesh.new()
 	q.size = Vector2(64.0, 64.0)
 	halo.mesh = q
-	var hs := Shader.new()
-	hs.code = Shaders.HALO
 	var hmat := ShaderMaterial.new()
-	hmat.shader = hs
+	hmat.shader = Shaders.HALO
 	halo.material_override = hmat
 	halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	halo.extra_cull_margin = 20.0
@@ -526,10 +531,10 @@ func _rays() -> void:
 func _lights() -> void:
 	# [where, colour, energy, range, fog]: a realm light keeps its own settings, and at full fog energy the star lit the
 	# froxels round it into a white fog ball that washed out everything seen near it (the halo is the glow from afar)
-	var specs := [[heart, Color(1.0, 0.86, 0.66), 3.2, 52.0, 0.12], [Vector3(C.x, g0 + 1.8, C.y), Color(0.45, 0.62, 1.0), 1.1, 15.0, 0.05]]
+	var specs := [[heart, Color(1.0, 0.86, 0.66), 3.2, 52.0, 0.12, "StarLight"], [Vector3(C.x, g0 + 1.8, C.y), Color(0.45, 0.62, 1.0), 1.1, 15.0, 0.05, "GlassLight"]]
 	for sp: Array in specs:
 		var l := OmniLight3D.new()
-		l.name = "StarLight"
+		l.name = String(sp[5])
 		l.light_color = sp[1]
 		l.light_energy = sp[2]
 		l.omni_range = sp[3]
@@ -590,15 +595,9 @@ func _hum() -> void:
 	wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
 	wav.loop_begin = 0
 	wav.loop_end = n
-	var snd := AudioStreamPlayer3D.new()
-	snd.name = "StarHum"
-	snd.stream = wav
-	snd.volume_db = -9.0
-	snd.unit_size = 14.0
-	snd.max_distance = 110.0
-	snd.autoplay = true
-	host.add_child(snd)
-	snd.global_position = heart
+	# a landmark's voice (landmark_voice.gd): stopped out of reach and occluded by what stands between, as the other landmarks'
+	# (30 Nov, the assets audit: an autoplay player that ran the whole night wherever the listener was)
+	LM.voice(host, "StarHum", heart, wav, -9.0, 14.0, 110.0)
 
 
 # --- clearance ----------------------------------------------------------------------------------------

@@ -2,7 +2,7 @@ extends RefCounted
 ## The East Reach's landmarks (docs/far_reaches.md; RealmPois REACH_POIS: reserve() before the stamp and the flora,
 ## build() after), placed by ground ray. Lastlight and its East Gate are the towns' (reach_towns*.gd).
 ##
-##   bellfall   the eighth bell (tools/blender/vista_bell.py): fallen on its side in the
+##   bellfall   the Order's own bell (tools/blender/vista_bell.py): fallen on its side in the
 ##              crater at RealmReaches.CRATER_C (under Lastlight's south wall), a third sunk, its mouth toward the south lip;
 ##              the lip's shards thrown across the floor, fallen rock heaped round it, thin smoke still rising from the
 ##              impact's cracks (each crack drawn on the floor, glowing with the Ashen Rift's fire under it: the rift
@@ -24,7 +24,7 @@ const SecretKit := preload("res://core/life/secrets/kit.gd")
 const RiftFeatures := preload("res://core/world/realm/rift/features.gd")     ## (its molten seam shader, for the impact's cracks)
 
 const BELL := "vista_bell.glb"
-const SCALE := 1.25                          ## the model is 12.6 m across the mouth: the eighth bell is ~16
+const SCALE := 1.25                          ## the model is 12.6 m across the mouth: the Order's bell is ~16
 const BELL_FAR := "res://art/models/vista_bell_far.glb"
 const NAVE := "res://art/models/reach_e_nave.glb"
 const Land := preload("res://core/world/realm/realm_land.gd")

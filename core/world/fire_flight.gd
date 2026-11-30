@@ -83,7 +83,7 @@ func start(p: Player, a: Brazier, b: Brazier) -> void:
 	Vfx.burst(p.global_position + Vector3.UP * 0.9, EMBER, {"count": 46, "life": 1.1, "speed": Vector2(0.6, 2.6), "size": 0.07,
 		"gravity": 2.6, "spread": 70.0, "dir": Vector3.UP, "radius": 0.45, "turbulence": true})
 	Vfx.light(p.global_position + Vector3.UP, Color(1.0, 0.55, 0.25), 3.0, 7.0, 0.6)
-	Sfx.play("res://art/audio/ward_chime.wav", p.global_position, -6.0, 0.7)
+	Sfx.chime("fire", p.global_position, -6.0, 0.7)
 	var mount := p.riding as HorseScript
 	if mount != null:
 		mount.dismount()                 # you arrive on your feet; the horse stays where it stood
@@ -125,7 +125,9 @@ func _process(delta: float) -> void:
 	else:
 		_cam.global_position = eye
 	if _fade:
-		_fade.color.a = smoothstep(0.86, 1.0, t) * 0.8
+		var k := smoothstep(0.86, 1.0, t)                 # ember-dark deepening to full black at the cut: the teleport lands under black (CAM-29; it was 80 %)
+		_fade.color = Color(0.12, 0.04, 0.02).lerp(Color.BLACK, k)
+		_fade.color.a = k
 	if t >= 1.0:
 		_finish()
 
@@ -148,7 +150,7 @@ func _finish() -> void:
 			to_fire.remember(player)
 		Vfx.burst(_land_at + Vector3.UP * 0.9, EMBER, {"count": 46, "life": 1.0, "speed": Vector2(0.4, 2.0), "size": 0.07,
 			"gravity": -1.2, "spread": 80.0, "dir": Vector3.UP, "radius": 0.6, "turbulence": true})
-		Sfx.play("res://art/audio/ward_chime.wav", _land_at, -6.0, 0.9)
+		Sfx.chime("fire", _land_at, -6.0, 0.9)
 	if from_fire and to_fire and is_instance_valid(from_fire) and is_instance_valid(to_fire):
 		Events.fire_travelled.emit(String(from_fire.name), String(to_fire.name))
 	if _wisp:

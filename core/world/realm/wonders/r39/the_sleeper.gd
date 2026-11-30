@@ -7,7 +7,7 @@ extends RefCounted
 ## round a furnace on a dais (a chest beside it); two flights climb inside the chest to a hole in the roof; the roof
 ## is a deck with oculi; the neck leads up steps to the head, the right arm lies out across the heather as a 34 m
 ## bridge to the open hand (a bonfire in a basin, a second chest, the fingers curled round it).
-## Placed by WK.find_any in the Kings' Barrows (or the Arches): nothing else is moved.
+## It lies at a fixed spot (SITE, in the Kings' Barrows: WK.place_first picks the yaw and reads the relief): nothing else is moved.
 ## Its BODY is one sculpt (art/models/wonder_sleeper.glb, tools/blender/wonder_sleeper.py; Luke, 22 Nov: "The sleeper looks so
 ## ugly and if the orange is suppose to be lava it's terrible"): a signed-distance colossus with the hollow hall, the wound, the
 ## slits, the decks, the elbow's and the chin's steps, the flue and the crown carved in it; its collision is its own decimated
@@ -21,7 +21,7 @@ const WestKit := preload("res://core/world/realm/west_marches_kit.gd")
 const BODY_SHADER := preload("res://core/world/realm/wonders/r39/sleeper_body.gdshader")
 const Dress := preload("res://core/world/realm/wonders/r39/wonder_dress.gd")
 
-const CANDS := [Vector2(225.0, 490.5), Vector2(-150.0, 496.5), Vector2(-442.0, 177.5), Vector2(254.5, 470.5)]
+const SITE := Vector2(225.0, 490.5)
 const SELF := "res://core/world/realm/wonders/r39/the_sleeper.gd"
 const HALF := Vector2(37.0, 49.0)               ## the footprint's half extents in the body's frame (x across with the arm, z along)
 const CEN := Vector2(18.0, 5.0)                 ## where that footprint's middle lies in the body's frame
@@ -64,14 +64,16 @@ func _slab(key: String, x0: float, x1: float, z0: float, z1: float, y_lo: float,
 	k.kit.box(key, c, Vector3(x1 - x0, y_hi - y_lo, z1 - z0), Basis(Vector3.UP, yaw), true, shade)
 
 
+## A flight from a to b: the kit's own steps at WK.RISER where it draws them (`visual` on), the sculpt's carved steps' count (0.36 m)
+## where the kit lays only the collider under them.
 func _flight(key: String, a: Vector3, b: Vector3, width: float, base: float) -> void:
 	var rise := absf(b.y - a.y)
-	var steps := maxi(3, int(ceilf(rise / 0.36)))
+	var steps := maxi(3, int(ceilf(rise / (WK.RISER if k.kit.visual else 0.36))))
 	k.kit.stairs(key, a, b, width, steps, y0 + base)
 
 
 func _run(root: Node) -> void:
-	var f := WK.place_first([Vector2(225.0, 490.5)], HALF, [0.0, PI * 0.5, PI, PI * 1.5], 9.0, true)      # fixed: it lies at (150, 338)
+	var f := WK.place_first([SITE], HALF, [0.0, PI * 0.5, PI, PI * 1.5], 9.0, true)      # fixed: its yaws and relief are only read
 	var fy := float(f.yaw)
 	yaw = -fy                                      # the footprint's x axis is (cos, sin) in (x, z): a turn about +y by -yaw
 	rot = Basis(Vector3.UP, yaw)
@@ -81,7 +83,8 @@ func _run(root: Node) -> void:
 	y0 = float(f.hi) + 0.4
 	k = WK.new()
 	k.setup(root, "TheSleeper", 3901)
-	k.poi("sleeper", "The Sleeper", "it lay down to sleep, and its heart never went out", WK.region_at(mid) if WK.region_at(mid) != "" else "kingsbarrows")
+	var reg := WK.region_at(mid)
+	k.poi("sleeper", "The Sleeper", "it lay down to sleep, and its heart never went out", reg if reg != "" else "kingsbarrows")
 	WK.reserve("wonder_sleeper", mid, HALF, fy, float(f.lo), float(f.hi) + 16.0)
 	if not k.cached(WK.fp(SELF, [mid, fy, y0, WK.tsig(mid, 60.0)])):
 		_torso()
@@ -137,8 +140,8 @@ func _torso() -> void:
 	# the wound's sill, and the stair up to it from the ground east of the flank
 	_seg("floor", 9.0, 11.0, 6.0, 11.0, fl, 0.9)
 	var g0 := WK.h(_p(20.0, 0.0, 8.5).x, _p(20.0, 0.0, 8.5).z)
-	var steps := maxi(3, int(ceilf((y0 + fl - g0 + 0.2) / 0.36)))
-	var run := float(steps) * 0.95
+	var steps := maxi(3, int(ceilf((y0 + fl - g0 + 0.2) / WK.RISER)))
+	var run := float(steps) * 0.55
 	var lo_s := _p(11.0 + run, 0.0, 8.5)
 	var g1 := WK.h(lo_s.x, lo_s.z)
 	k.kit.stairs("stone_big", Vector3(lo_s.x, g1 - 0.2, lo_s.z), _p(11.0, fl, 8.5), 3.2, steps, g1 - 1.5)
@@ -173,6 +176,7 @@ static func _mat(molten: bool) -> ShaderMaterial:
 			m.set_shader_parameter("normal_tex", hewn.normal_texture)
 			m.set_shader_parameter("orm_tex", hewn.ao_texture)
 			m.set_shader_parameter("force_lava", float(i))
+			m.set_shader_parameter("tile", WK.TILE_COLOSSAL)      # (the colossal tier's courses, from the one table; it fell to the shader's 4 m)
 			if i == 0:
 				_body_mat = m
 			else:

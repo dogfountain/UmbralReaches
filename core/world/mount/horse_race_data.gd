@@ -22,36 +22,42 @@ const PLACE_PAY := [1.0, 0.6, 0.35, 0.15]             ## the purse, by place
 const GATE_R := 10.0                                  ## a gate is passed within this many metres
 const SPEED_GOLD := 12.0                              ## the gold time is the course's length at this speed (and a few seconds)
 
-const RIDERS := ["Edda Marl", "Tobias Reed", "Wenna Foy", "Hob Sallow", "Maren Coyle", "Fitch the Carter", "Joss Harrow", "Ansel Thorn",
-	"Brannoc's nephew", "Old Gwen", "Tamsin Vail", "Corvin Ashby", "Mabel Wade", "Orrin Fallow", "the Ringer's girl", "Sedge"]
+## The riders' names, by the sex of the body in the saddle (horse_race_field.gd RIDER_LOOKS). (30 Nov: the pool had "Edda Marl":
+## Edda is Hild's dead grandmother, the tongs quest's, and Marl is Dorrit's surname at Weirford; Sedge, Coyle, Reed, Wade, Harrow and
+## Vail are living people's names elsewhere. None of the valley's own names here.)
+const RIDERS_M := ["Tobias Brack", "Hob Teller", "Fitch the Carter", "Joss Meddow", "Ansel Thorn", "Brannoc's nephew", "Corvin Shale", "Orrin Fallow",
+	"Wat Pennick's boy", "Davey Lusk"]
+const RIDERS_F := ["Wenna Foy", "Maren Holt", "Old Gwen", "Tamsin Rook", "Mabel Crane", "the Ringer's girl", "Kit Ashdown", "Bryony Vane"]
 const MOUNTS := ["Candle", "Biscuit", "Thistle", "Marrow", "Pennywhistle", "Bellows", "Saltwick", "Ragwort", "Duster", "Kettle",
 	"Lantern", "Tinder", "Harebell", "Gorse", "Mutton", "Ladle"]
 ## The breeds the rivals wear (the models stand ready behind the loading screen: horse_race_field.gd).
 const BREEDS := ["garron", "fenpony", "draught"]
 
+## (30 Nov, B1.3) Only what the world stages: the three riders in their saddles, the folk who walk out to stand behind the line,
+## Fennick at the rail with his lantern. (It told of the Keg emptying, a child on the pump, Hild out of the forge: none of it
+## happened.)
 const HERALD := [
-	"Fennick walks the line with his lantern held low.",
+	"Fennick comes to the rail with his lantern held low.",
 	"Fennick counts the horses twice, as if one might have been added.",
-	"The Keg has emptied onto the green. Someone is taking bets in grave ash.",
-	"A child sits on the pump handle to see better and is told to get down.",
-	"Fennick says the old words: round the gates, in order, and no man cuts a corner he cannot name.",
+	"Folk come out to stand behind the line. Someone is taking bets in grave ash.",
+	"Fennick says the old words: round the gates, in order, and no rider cuts a corner they cannot name.",
 	"The riders tighten girths and say nothing. The horses say a great deal.",
-	"Fennick lifts the lantern. The green goes quiet, which it has not done all night.",
-	"Hild has come out of the forge to watch. She is not betting. She is, of course, betting.",
+	"Fennick lifts the lantern. The folk behind the line go quiet, which they have not done all night.",
+	"The children behind the line are told to stand back, and do not.",
 ]
 const SET := ["Ready.", "Hold.", "Hold it.", "Now."]
 const WON := [
 	"Hearthward cheers, and some of it is relief. Fennick presses the purse into your hand.",
 	"First across, with a length to spare. The Keg pours one more than it should.",
-	"You take the line with the whole green on its feet. Somebody has begun a song.",
+	"You take the line with the watchers behind it shouting. Somebody has begun a song.",
 	"The lantern drops and you are through it first. Fennick says, quietly, that he had hoped.",
-	"A clean win. The other riders walk their horses in a ring and look at the ground.",
-	"First home. The old women at the pump nod once, which is the most they give.",
+	"A clean win. The other riders are still out on the course, and will hear of it.",
+	"First home. The old women behind the line nod once, which is the most they give.",
 ]
 const PLACED := [
 	"Second, and close enough to feel it. Fennick pays what the second place is owed.",
 	"Third across. The horse blows hard and does not regret it. Neither do you.",
-	"Fourth, and still on your feet. The green applauds the finish, which is kind.",
+	"Fourth, and still on your feet. The watchers applaud the finish, which is kind.",
 ]
 const LATE := [
 	"The field is long gone by the time you cross. Fennick hands you the small purse and a cloth for the horse.",

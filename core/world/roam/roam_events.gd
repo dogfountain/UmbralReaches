@@ -12,6 +12,7 @@ const VillagerScript := preload("res://core/life/village/villager.gd")
 const ReachState := preload("res://core/world/night/reach_state.gd")
 const SpawnRules := preload("res://core/life/encounters/spawn_rules.gd")
 const Director := preload("res://core/life/encounters/director.gd")
+const TickPhase := preload("res://core/util/tick_phase.gd")
 
 const FIRST := 150.0             ## seconds before the first event of a night
 const EVERY := Vector2(200.0, 360.0)
@@ -224,7 +225,7 @@ func _tick_tear(delta: float) -> void:
 		return
 	_spawn_t -= delta
 	if _spawn_t <= 0.0 and _foes.size() < 3 and _done_n + _foes.size() < _need:
-		_spawn_t = 3.5
+		_spawn_t = TickPhase.next(_spawn_t, 3.5)
 		var e: Enemy = _make(Crawler if _rng.randf() < 0.5 else Leaper)
 		e.set_meta(&"roam", kind)
 		get_parent().add_child(e)

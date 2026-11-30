@@ -28,6 +28,9 @@ const UiSoundLib := preload("res://ui/ui_sound.gd")
 const Foley := preload("res://core/vfx/foley.gd")
 const GloomDrone := preload("res://core/world/gloom_drone.gd")
 const AcousticZones := preload("res://core/audio/acoustic_zones.gd")
+const WxState := preload("res://core/weather/wx_state.gd")
+## spot calls that are birds (the weather's "birds" law hushes them: WxState.life)
+const BIRDS := ["life:owl", "life:owl2", "life:crow", "life:heron", "nightjar", "peewit", "bittern"]
 
 ## dB each bed gives up at full Gloom (core/world/gloom_world.gd): the small living sounds go first
 const GLOOM_THIN := {"crickets": 17.0, "meadow": 13.0, "leaves": 8.0, "murmur": 14.0, "fen": 6.0, "night": 2.5}
@@ -36,10 +39,13 @@ const GLOOM_DRONE_DB := [-52.0, -19.0]    ## the drone's level at the first sign
 const FADE := 2.5                 ## seconds for a bed to come fully in or out
 const BASE_DB := -6.0
 const OUT_BUS := &"AmbOut"        ## outdoor layers: muffled indoors, sends to Ambience
-## Ducking, dB: the music sits lower under a paused menu and lower again under a conversation (the beds have
-## their own pause duck, `_duck`); the Ambience bus (spots, rooms) goes down with a conversation. Tweened.
-const DUCK_PAUSE := {&"Music": -5.0, &"Ambience": 0.0}
-const DUCK_TALK := {&"Music": -4.0, &"Ambience": -3.0}
+## Ducking, dB: the beds have their own pause duck (`_duck`). A conversation and a paused menu are the mix's priorities now
+## (mix_director.gd asks "dialogue" and "menu" of mix_priorities.gd: Music -10 / Ambience -7 under a conversation, -4 / -6 under a
+## menu; 30 Nov, WX-23: the table was never asked and a conversation took only 4 dB off the music); these stages stay at 0 so the two
+## never stack. Tweened.
+const DUCK_PAUSE := {&"Music": 0.0, &"Ambience": 0.0}
+const DUCK_TALK := {&"Music": 0.0, &"Ambience": 0.0}
+const PAUSE_BEDS_DB := -4.0               ## the beds' own step down under a paused menu (with the menu's -6 on the bus: -10)
 const DUCKED_BUSES: Array[String] = ["Music", "Ambience"]
 const DUCK_RATE := 12.0               ## dB a second
 const MUSIC_BUS := &"Music"       ## the generative music (scape_music.gd): its own level, no room reverb
@@ -125,7 +131,8 @@ const REGION_SCAPE := {"hearth": "village", "chapel": "chapel", "road": "heath",
 ## sound "life:x" plays LifeSynth's x; height: metres above the ground, or "lava" (down on the lava)
 const SPOTS := {
 	"village": [10.0, 22.0, 22.0, 50.0, [["bell_far", 0.25, 6.0], ["life:owl2", 0.3, 5.0], ["vixen", 0.2, 0.3], ["twig", 0.1, 0.2], ["creak", 0.15, 2.0]]],
-	"heath": [7.0, 16.0, 18.0, 45.0, [["nightjar", 0.45, 1.0], ["peewit", 0.15, 3.0], ["life:owl2", 0.2, 5.0], ["vixen", 0.15, 0.3]]],
+	# (30 Nov, WX-10: the nightjar, one fixed take, came round every 7-16 s at nearly half the weight; it is one voice among the heath's now)
+	"heath": [9.0, 19.0, 18.0, 45.0, [["nightjar", 0.25, 1.0], ["peewit", 0.2, 3.0], ["life:owl2", 0.22, 5.0], ["vixen", 0.15, 0.3], ["twig", 0.1, 0.2], ["creak", 0.08, 2.0]]],
 	"wood": [6.0, 14.0, 12.0, 40.0, [["twig", 0.3, 0.2], ["creak", 0.35, 3.0], ["life:owl", 0.2, 6.0], ["life:owl2", 0.12, 6.0], ["bellow", 0.08, 1.0], ["vixen", 0.06, 0.3]]],
 	"fen": [6.0, 13.0, 14.0, 42.0, [["bittern", 0.4, 0.3], ["life:plop", 0.3, 0.0], ["life:heron", 0.12, 1.0], ["creak", 0.1, 2.0]]],
 	"crossing": [6.0, 13.0, 16.0, 40.0, [["blurp", 0.5, "lava"], ["pebbles", 0.4, 0.0], ["howl", 0.06, 20.0]]],
@@ -459,7 +466,7 @@ var _duck := 0.0                                ## dB the beds sit lower while t
 
 
 func _process(delta: float) -> void:
-	_duck = move_toward(_duck, -9.0 if get_tree().paused else 0.0, delta * 30.0)
+	_duck = move_toward(_duck, PAUSE_BEDS_DB if get_tree().paused else 0.0, delta * 30.0)
 	_duck_buses(delta)
 	_t -= delta
 	if _t <= 0.0:
@@ -613,13 +620,14 @@ func _pick() -> void:
 		var nr := RealmLayout.river_near(p.x, p.z)
 		if nr.x < INF:
 			bed_want["river"] = 1.0 - smoothstep(2.0, 26.0, nr.x - RealmLayout.river_w(nr.z))
-	# rain hushes the insects and thins the meadow's chirrup (the rain beds take over)
+	# rain hushes the insects and thins the meadow's chirrup (the rain beds take over); the cold, a hard wind, ash and dust, a storm and
+	# the dread nights stop them too (WxState.life, 30 Nov, WX-4: crickets sang in the frost front and in a gale)
 	var rain := float(_weather_state().get("rain", 0.0))
-	if rain > 0.0:
-		if bed_want.has("crickets"):
-			bed_want["crickets"] = float(bed_want["crickets"]) * (1.0 - 0.85 * rain)
-		if bed_want.has("meadow"):
-			bed_want["meadow"] = float(bed_want["meadow"]) * (1.0 - 0.5 * rain)
+	var insects := WxState.life("insects")
+	if bed_want.has("crickets"):
+		bed_want["crickets"] = float(bed_want["crickets"]) * (1.0 - 0.85 * rain) * insects
+	if bed_want.has("meadow"):
+		bed_want["meadow"] = float(bed_want["meadow"]) * (1.0 - 0.5 * rain) * insects
 	for hk: String in hour_mul:
 		if bed_want.has(hk):
 			bed_want[hk] = float(bed_want[hk]) * float(hour_mul[hk])
@@ -746,6 +754,8 @@ func _spots(dt: float) -> void:
 	var snd := String(entry[0])
 	if rain > 0.5 and snd.begins_with("life:") and snd != "life:plop":
 		return                                         # birds keep quiet in the rain
+	if BIRDS.has(snd) and _rng.randf() > WxState.life("birds"):
+		return                                         # and in a storm, a gale, hail, a dust or ash storm (WX-4: owls called in hail)
 	play_spot(snd, entry[2], float(spec[2]), float(spec[3]))
 
 
@@ -773,12 +783,17 @@ func play_spot(snd: String, height: Variant, dmin: float, dmax: float) -> AudioS
 	a.stream = stream
 	a.bus = &"Ambience" if scape == "ossuary" else OUT_BUS
 	a.global_position = at
-	a.pitch_scale = _rng.randf_range(0.92, 1.08)
+	a.pitch_scale = _rng.randf_range(0.88, 1.12) if BIRDS.has(snd) else _rng.randf_range(0.92, 1.08)      # a bird is a different bird
 	a.volume_db = _rng.randf_range(-9.0, -4.0) + (3.0 if snd in ["bittern", "howl", "bell_far", "bellow"] else 0.0)
 	a.play()
 	spots_played += 1
 	last_spot = {"kind": snd, "pos": at, "dist": at.distance_to(lp)}
 	return a
+
+
+## The slow front's state (mist, rain, wind, thunder) at the Weather node: for the cue router's fog breath (read-only).
+func front_state() -> Dictionary:
+	return _weather_state()
 
 
 func _weather_state() -> Dictionary:

@@ -547,11 +547,12 @@ func stairs(key: String, lo: Vector3, hi: Vector3, width: float, steps: int, bas
 	if u.y < 0.0:
 		u = -u
 	var rb := Basis(side, u, f)
-	_ramp_faces((lo2 + hi2) * 0.5 - u * 0.15, Vector3(width, 0.3, (hi2 - lo2).length()), rb)
-	_ramp_faces(hi - back * 0.5 + Vector3.DOWN * 0.15, Vector3(width, 0.3, tread * 0.5 + 0.04), bas)
+	col_box((lo2 + hi2) * 0.5 - u * 0.15, Vector3(width, 0.3, (hi2 - lo2).length()), rb)
+	col_box(hi - back * 0.5 + Vector3.DOWN * 0.15, Vector3(width, 0.3, tread * 0.5 + 0.04), bas)
 
 
-func _ramp_faces(c: Vector3, size: Vector3, b: Basis) -> void:
+## A collision box only: no solid for the clutter's checks, nothing drawn (the stairs' ramps; the Pilgrims' Bridge's walk, 30 Nov: was _ramp_faces).
+func col_box(c: Vector3, size: Vector3, b := Basis.IDENTITY) -> void:
 	_box_col(c, b.x * size.x * 0.5, b.y * size.y * 0.5, b.z * size.z * 0.5)
 
 

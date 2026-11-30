@@ -11,6 +11,7 @@ extends RefCounted
 
 const LK := preload("res://core/world/realm/lore/lore_kit.gd")
 const PlacementLog := preload("res://core/world/realm/placement_log.gd")
+const Land := preload("res://core/world/realm/realm_land.gd")
 
 
 static func build(parent: Node) -> void:
@@ -74,7 +75,10 @@ static func _cands(q: Vector2, step := 3.0) -> Array:
 	return out
 
 
-static func _all(cands: Array) -> Array:
+## (30 Nov, the tour's probe: the Corvin's Mere grave stood 0.49 m under the mere, the Reeve's ford notice 0.33 m and the boats'
+## page stone 1.35 m, each with its scrap at its foot) The dry candidates first, in their order, then the wet ones: a carrier
+## stands in the water only when no dry ground is clear. `dry_first` false keeps the plain order (the mere's lamp posts stand in it).
+static func _all(cands: Array, dry_first := true) -> Array:
 	var out: Array = []
 	for q: Vector2 in cands:
 		if _free(q):
@@ -83,7 +87,25 @@ static func _all(cands: Array) -> Array:
 		for c: Vector2 in _cands(q).slice(1):
 			if _free(c):
 				out.append(c)
-	return out
+	if not dry_first:
+		return out
+	var dry: Array = []
+	var wet: Array = []
+	for q: Vector2 in out:
+		if _wet(q):
+			wet.append(q)
+		else:
+			dry.append(q)
+	return dry + wet
+
+
+## Is any of a carrier's footprint (1.3 m round q) in the Realm's drawn water, on ground under its level?
+static func _wet(q: Vector2) -> bool:
+	for o: Vector2 in [Vector2.ZERO, Vector2(1.3, 1.3), Vector2(-1.3, 1.3), Vector2(1.3, -1.3), Vector2(-1.3, -1.3)]:
+		var p := q + o
+		if Land.in_water(p.x, p.y) and Land.height_at(p.x, p.y) < Land.water_y_at(p.x, p.y) + 0.05:
+			return true
+	return false
 
 
 ## Off the camps (EnemySpawner.REALM_CAMPS, the enemies pass's ground): a camp inside a site is skipped.
@@ -278,7 +300,7 @@ static func _field_kerb(L: RefCounted) -> void:
 
 ## A lamp-post standing knee-deep in the mere: an iron hook on a post, a rag on the hook.
 static func _lamp_post(L: RefCounted, id: String, site: String, cands: Array) -> void:
-	var at: Vector3 = L.spot_any(site, _all(cands), 0.5, 0.4, 1.4)
+	var at: Vector3 = L.spot_any(site, _all(cands, false), 0.5, 0.4, 1.4)      # (the mere's lamps stand in the water: Corvin's)
 	if at == Vector3.INF:
 		return
 	var k: OssKit = L.k

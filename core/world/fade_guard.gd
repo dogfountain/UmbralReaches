@@ -1,5 +1,5 @@
 extends Node
-## Pop-in guard and draw distance: every ranged mesh's range is pushed out by RANGE_K, and every GeometryInstance3D that enters the world with a visibility range it crosses with no fade
+## Pop-in guard and draw distance: every ranged mesh's range is pushed out by the tier's range k (StreamingQuality.range_k()), and every GeometryInstance3D that enters the world with a visibility range it crosses with no fade
 ## (fade off, or a band under MIN_BAND) gets a dither fade (FADE_SELF) over a band sized to its distance, so a
 ## prop, beast, villager or tree dissolves in and out instead of appearing in one frame. About twenty builders set
 ## ranges (props, rigs, lamps, the flora's near trees); one guard here covers them and anything spawned later.
@@ -12,10 +12,11 @@ extends Node
 ## zz/pop_audit.tscn counts what still pops.
 ## Load by path (no class_name).
 
+const NodeHooks := preload("res://core/util/node_hooks.gd")
 const MIN_BAND := 2.0                 ## metres: a fade over less reads as a pop at walking speed
-const RANGE_K := 1.5                  ## every range pushed out this far (Luke, 7 Nov: things should show sooner). A
-                                      ## near mesh's end and its far stand-in's begin move together, so swaps line up
-const FAR_CAP := 400.0                ## no range past the camera's far plane (FarDetail.VIEW_FAR 420)
+## (30 Nov, the visuals audit LL-29: RANGE_K 1.5 here was the old Medium value and read by nothing: deleted. Every range is pushed
+## out by StreamingQuality.range_k() (Luke, 7 Nov: things should show sooner); a near mesh's end and its far stand-in's begin move
+## together, so swaps line up. The cap is StreamingQuality.far_cap().)
 const BAND_K := 0.15                  ## the band, as a share of the range
 const BAND_MIN := 6.0
 const BAND_MAX := 18.0
@@ -39,7 +40,15 @@ static func attach(root: Node) -> void:
 
 
 func _ready() -> void:
-	get_tree().node_added.connect(_on_added)
+	NodeHooks.watch(self, &"GeometryInstance3D", _on_added)      # one node_added hook for the tree (core/util/node_hooks.gd, perf audit PERF-8)
+	Settings.changed.connect(_on_settings)
+
+
+## A preset change: meshes ranged from now on take the new tier's push (30 Nov, the visuals audit LL-28: `_rk` was cached for the
+## life of the process, so a preset change, or a new night loaded through Travel, kept the first tier's push until a restart).
+## Meshes already scaled this night keep theirs (their remembered range): distances follow at the next load, as PROBLEMS.md says.
+func _on_settings() -> void:
+	_rk = -1.0
 
 
 func _on_added(n: Node) -> void:
@@ -182,7 +191,7 @@ static func _has_standin(p: Node) -> bool:
 static var _rk := -1.0
 
 
-## RANGE_K, or `--range-k=` (A/B in perf tours).
+## The tier's range push (StreamingQuality.range_k()), or `--range-k=` (A/B in perf tours).
 static func _range_k() -> float:
 	if _rk < 0.0:
 		_rk = StreamingQuality.range_k()          # by tier

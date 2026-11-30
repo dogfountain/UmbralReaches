@@ -10,14 +10,15 @@ extends RefCounted
 ## bank. Jump up the steps, against the water, to the crest and stand in the spray (a secret:
 ## core/life/secrets/site_upward_falls.gd).
 ##
-## Where: the Sorrow's upper course, x -207, z -18 (the weir), between the drowned shrine (z -40) and the camp
-## (z 0), off weir_track (x -188) and the Hierarch's raid (north of z -68). The valley floor is flat there, so nothing
-## is stamped: the masonry (art/models/upward_falls.glb, tools/blender/wonder_upward_falls.py) keys into the bed and
-## the banks, the water is shader, the drops are particles.
+## Where: the Sorrow's upper course at the weir (CX, ZC) = (-310.5, -43.5) in the spread Realm, between the drowned shrine to the
+## north and the camp to the south, off weir_track and the Hierarch's raid. The valley floor is flat there, so nothing is stamped:
+## the masonry (art/models/upward_falls.glb, tools/blender/wonder_upward_falls.py) keys into the bed and the banks, the water is
+## shader, the drops are particles. Every site rect and audit box below is built from CX and ZC, so they move with the weir.
 ## Collision: the model's own (the body, each step, the wings, the house, the bowl's lip stones).
 
 const Water := preload("res://core/world/realm/wonders/upward_falls/water.gd")
 const Kit := preload("res://core/world/realm/west_marches_kit.gd")
+const LM := preload("res://core/world/realm/landmarks/landmark_kit.gd")
 const Wayfinding := preload("res://core/world/realm/realm_wayfinding.gd")
 const NAME := "upward_falls"
 const CX := -310.5                  ## the river's line at the weir
@@ -82,27 +83,10 @@ func _run(root: Node) -> void:
 	await root.get_tree().physics_frame
 
 
-## The weir's own stone and timber, a shade lighter and cooler than the shared sets, with a little rim: the night
-## grade swallows dressed stone, and this one stands in the water's cold light.
+## The weir's own stone and timber at the landmarks' one exposure and rim (LM.dress: 30 Nov, the assets audit: a private lift of
+## 1.25-1.6 and rim 0.85 here, a fifth copy of the same dressing).
 func _dress(near: Node3D) -> void:
-	var lit := {}
-	for n in near.find_children("*", "MeshInstance3D", true, false):
-		var mi := n as MeshInstance3D
-		var m := mi.material_override as StandardMaterial3D
-		if m == null:
-			continue
-		var key := String(mi.name).get_slice("__", 1).get_slice(".", 0).get_slice("_", 0)
-		if not lit.has(key):
-			var d := m.duplicate() as StandardMaterial3D
-			if key == "stone":
-				d.albedo_color = Color(1.25, 1.3, 1.45)
-			elif key == "timber":
-				d.albedo_color = Color(1.5, 1.5, 1.6)
-			d.rim_enabled = true
-			d.rim = 0.85
-			d.rim_tint = 0.9
-			lit[key] = d
-		mi.material_override = lit[key]
+	LM.dress(near)
 
 
 func _ground(x: float, z: float) -> float:
@@ -113,9 +97,10 @@ func _site() -> void:
 	# nothing is cut from the ground (cut_y far above it): the site keeps the flora and the dress off. The house
 	# at the west end, the weir, the pond's steps to the north, the pool to the south.
 	WorldLanes.register_site(NAME, Rect2(-319.5, -58.5, 18.0, 12.6), 0.6, 60.0)             # the steps and the cutwaters
-	WorldLanes.register_site(NAME + "_weir", Rect2(-329.9, -46.1, 34.0, 8.6), 0.6, 60.0)    # the crest, the wings, the pool's head
-	WorldLanes.register_site(NAME + "_house", Rect2(-337.1, -43.9, 7.4, 6.6), 0.6, 60.0)    # the keeper's house
-	WorldLanes.register_site(NAME + "_gauge", Rect2(-303.5, -33.5, 4.0, 4.0), 0.6, 60.0)     # the gauge's shallows (wf_gauge, quest_chains_upward_falls.gd): open sky over it
+	# (30 Nov, the assets audit: these were world literals; the same rects, from the weir's own frame)
+	WorldLanes.register_site(NAME + "_weir", Rect2(CX - 19.4, ZC - 2.6, 34.0, 8.6), 0.6, 60.0)    # the crest, the wings, the pool's head
+	WorldLanes.register_site(NAME + "_house", Rect2(CX - 26.6, ZC - 0.4, 7.4, 6.6), 0.6, 60.0)    # the keeper's house
+	WorldLanes.register_site(NAME + "_gauge", Rect2(CX + 7.0, ZC + 10.0, 4.0, 4.0), 0.6, 60.0)     # the gauge's shallows (wf_gauge, quest_chains_upward_falls.gd): open sky over it
 	var who := PackedStringArray()
 	for p: Vector2 in [Vector2(-336.5, -39.5), Vector2(-295.9, ZC), Vector2(CX, -57.5), Vector2(CX, -36.5), Vector2(-296.0, -39.5)]:
 		who.append("%s path %.1f" % [p, RealmLayout.path_dist(p)])
@@ -174,6 +159,8 @@ func _votive(host: Node3D) -> void:
 	fl.material_override = OssKit.mat("flame")
 	fl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	fl.visibility_range_end = 60.0
+	fl.visibility_range_end_margin = 6.0                 # (a dither out with its light's fade, not a pop at 60 m)
+	fl.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 	host.add_child(fl)
 	fl.global_position = at
 	var l := OmniLight3D.new()
@@ -207,7 +194,7 @@ func _marker(host: Node3D) -> void:
 # --- clearance ----------------------------------------------------------------------------------------
 
 func _area() -> AABB:
-	return AABB(Vector3(-343.5, -10.0, -65.5), Vector3(56.0, 40.0, 40.0))
+	return AABB(Vector3(CX - 33.0, -10.0, ZC - 22.0), Vector3(56.0, 40.0, 40.0))
 
 
 func _collect_instances(root: Node) -> void:

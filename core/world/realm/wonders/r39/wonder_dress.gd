@@ -1,12 +1,14 @@
 extends RefCounted
 ## Secondary and tertiary forms for the landmarks (the deeper-models pass): what a big set piece has besides its
-## mass. Every helper takes the WK instance `k` (wonder_kit.gd) and adds boxes/prisms to its kit, so it costs triangles at
-## build time and nothing at runtime: rubble heaps, sagging ropes and chains (a catenary in short prisms), hung linen
-## banners, hanging root-and-ivy strands, barrels and crates, a looters' camp, carved bands, cracks. Non-solid unless said
-## (clutter never blocks a stair). Deterministic from the kit's rng. No class_name: preload by path.
+## mass. Every helper takes the WK instance `k` (wonder_kit.gd) and adds to its kit, so it costs triangles at build time and
+## nothing at runtime: rubble heaps, sagging ropes and chains (a catenary in short prisms), hung linen banners, hanging
+## root-and-ivy strands and carved bands are kit boxes and prisms; barrels, crates, a camp's fire ring and bedroll are the
+## modelled props (art/models/props, WK.prop: one MultiMesh per part); cracks are dark streaks laid on a face. Non-solid unless
+## said (clutter never blocks a stair). Deterministic from the kit's rng. No class_name: preload by path.
 
-const Frame := preload("res://core/world/realm/wonders/r39/wonder_frame.gd")
+const WK := preload("res://core/world/realm/wonders/r39/wonder_kit.gd")
 const Land := preload("res://core/world/realm/realm_land.gd")
+const FIRE_RINGS := ["wayside_fire_ring_a", "wayside_fire_ring_b", "wayside_fire_ring_c"]
 
 
 static func rubble(k, c: Vector3, r: float, n: int, key := "stone_big") -> void:
@@ -53,7 +55,7 @@ static func chain(k, a: Vector3, b: Vector3, sag := 0.5, link := 0.16, segs := 8
 		var u := 2.0 * t - 1.0
 		var cur := a.lerp(b, t) + Vector3.DOWN * (sag * (1.0 - u * u))
 		var mid := (prev + cur) * 0.5
-		var bs := Frame.of(cur - prev)
+		var bs := WK.frame(cur - prev)
 		k.kit.box("iron", mid, Vector3(link, link * 0.8, prev.distance_to(cur) * 0.9), bs, false, 0.6)
 		k.kit.box("iron", mid, Vector3(link * 0.8, link, prev.distance_to(cur) * 0.5), bs, false, 0.55)
 		prev = cur
@@ -96,37 +98,58 @@ static func crate(k, c: Vector3, yaw := 0.0, s := 0.9) -> void:
 	k.prop("crate", c, yaw, s)
 
 
-## A looters' camp: a ring of stones with a small fire, a lean of two crates and barrels, a rope line with a lantern.
-static func camp(k, c: Vector3, yaw := 0.0, fire := true) -> void:
+## A looters' camp: a ring of stones with a small fire, a lean of two crates and barrels, a bedroll. The ring and the bedroll are the
+## modelled props (props/wayside_fire_ring_*.glb, props/camp_bedroll.glb; 30 Nov, the assets audit: they were seven kit boxes and a
+## plank box beside models that existed). `ring` false leaves the ring out (a place that has its own: a hermit's modelled ring).
+static func camp(k, c: Vector3, yaw := 0.0, fire := true, ring := true) -> void:
 	var b := Basis(Vector3.UP, yaw)
-	for i in 7:
-		var a := TAU * float(i) / 7.0
-		k.kit.box("stone", c + Vector3(cos(a), 0.1, sin(a)) * 0.8, Vector3(0.34, 0.26, 0.3), Basis(Vector3.UP, a), false, 0.8)
+	if ring:
+		k.prop(FIRE_RINGS[k.rng.randi() % FIRE_RINGS.size()], c, yaw + k.rng.randf() * TAU, 1.6)
 	if fire:
 		k.fire(c + Vector3.UP * 0.15, 0.55, 1.4)
 	crate(k, c + b * Vector3(2.0, 0.0, 0.4), yaw + 0.3)
 	crate(k, c + b * Vector3(2.0, 0.9, 0.4), yaw + 0.9, 0.7)
 	barrel(k, c + b * Vector3(2.9, 0.0, -0.6), yaw)
 	barrel(k, c + b * Vector3(-2.4, 0.0, 0.9), yaw, 0.9)
-	k.kit.box("wood_big", c + b * Vector3(-1.4, 0.15, -1.3), Vector3(1.8, 0.3, 0.8), b * Basis(Vector3.UP, 0.4), false, 0.7)      # a bedroll
+	k.prop("camp_bedroll", c + b * Vector3(-1.4, 0.0, -1.3), yaw + 0.4 + PI * 0.5, 1.9)
 
 
 ## A carved band round a shaft or along a wall: `n` raised blocks in a row along a->b at a height, alternating depth.
 static func carved_band(k, a: Vector3, b: Vector3, n: int, size: Vector3, key := "ruin_big") -> void:
 	var d := b - a
-	var bs := Frame.of(d)
+	var bs := WK.frame(d)
 	for i in n:
 		var p := a + d * ((float(i) + 0.5) / float(n))
 		var off := 0.0 if i % 2 == 0 else size.y * 0.5
 		k.kit.box(key, p + Vector3.UP * off, size, bs, false, 0.78 if i % 2 == 0 else 0.92)
 
 
-## Cracks across a face: dark thin boxes in a zig-zag from `a` to `b`.
-static func crack(k, a: Vector3, b: Vector3, width := 0.12) -> void:
+## A crack across a face whose outward normal is `n`: a dark streak in a zig-zag from `a` to `b`, laid ON the face (`a` and `b` on
+## its surface), 1 cm proud, jittered within the face's plane only. (30 Nov, the assets audit: it was a chain of boxes centred on the
+## face with a world-axis jitter of up to half a metre, so the cracks stood off the bark as raised dark sticks.)
+static func crack(k, a: Vector3, b: Vector3, width := 0.12, n := Vector3.ZERO) -> void:
 	var rng: RandomNumberGenerator = k.rng
-	var prev := a
+	var nn := n.normalized() if n != Vector3.ZERO else (b - a).cross(Vector3.UP).normalized()
+	var pts: Array = [a]
+	var nrms: Array = [nn]
 	for i in range(1, 6):
 		var t := float(i) / 5.0
-		var cur := a.lerp(b, t) + Vector3(rng.randf_range(-0.5, 0.5), rng.randf_range(-0.4, 0.4), rng.randf_range(-0.5, 0.5)) * (1.0 - t * 0.5)
-		k.beam("dark", prev, cur, width, width * 0.6, false, 0.4)
-		prev = cur
+		var j := Vector3(rng.randf_range(-0.5, 0.5), rng.randf_range(-0.4, 0.4), rng.randf_range(-0.5, 0.5)) * (1.0 - t * 0.5)
+		j -= nn * j.dot(nn)                                   # in the face's plane
+		pts.append(a.lerp(b, t) + (j if i < 5 else Vector3.ZERO))
+		nrms.append(nn)
+	streak(k, pts, nrms, width)
+
+
+## A dark streak along `pts` (points on a surface, `nrms` its outward normal at each), `width` wide, tapering at its ends, 1 cm proud.
+static func streak(k, pts: Array, nrms: Array, width := 0.12) -> void:
+	for i in range(1, pts.size()):
+		var p0: Vector3 = pts[i - 1]
+		var p1: Vector3 = pts[i]
+		var n0: Vector3 = nrms[i - 1]
+		var n1: Vector3 = nrms[i]
+		var w0 := width * (0.25 if i == 1 else 0.6)
+		var w1 := width * (0.25 if i == pts.size() - 1 else 0.6)
+		var s0 := (p1 - p0).cross(n0).normalized()
+		var s1 := (p1 - p0).cross(n1).normalized()
+		k.kit.quad("dark", p0 - s0 * w0 + n0 * 0.01, p0 + s0 * w0 + n0 * 0.01, p1 + s1 * w1 + n1 * 0.01, p1 - s1 * w1 + n1 * 0.01, (n0 + n1).normalized(), false, 0.4)

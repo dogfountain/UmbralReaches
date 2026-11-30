@@ -402,7 +402,17 @@ static func _batch(ch: Node3D, buf: PackedFloat32Array, n: int, nm: String, mesh
 		# goes in one step where the near tree is already whole, so the dissolve never shows a hole (two dithers over
 		# one band punch the same holes); the far meshes still fade out at the horizon's end (canopy shell beyond)
 		mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
-		if rb <= 0.0:
+		var lm := mesh.surface_get_material(0) as ShaderMaterial
+		if rb <= 0.0 and tag == "c" and re > 0.0 and lm != null and lm.shader != null and lm.shader.resource_path.ends_with("realm_foliage.gdshader"):
+			# (30 Nov, VIS-5 / the light backlog's item 11) the near crown dissolves in its shader over the same band, re .. re + 6 m, with
+			# a per-pixel dither (crown_fade_end) instead of the engine's coarse screen door; the chunk is culled a tree chunk's half
+			# diagonal past it, with no engine fade (FadeGuard leaves it: meta fade_end)
+			mmi.set_instance_shader_parameter(&"crown_fade_end", re)
+			mmi.set_meta(&"fade_end", true)
+			mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
+			mmi.visibility_range_end = re + FADE_BAND + reach
+			mmi.visibility_range_end_margin = 0.0
+		elif rb <= 0.0:
 			mmi.visibility_range_end = re
 			mmi.visibility_range_end_margin = 6.0
 		else:

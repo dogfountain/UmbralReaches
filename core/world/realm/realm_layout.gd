@@ -1,6 +1,6 @@
 class_name RealmLayout
 extends RefCounted
-## THE CONTRACT for the redesigned zone ("the Realm", docs/REALM_PLAN.md). Every module places against these
+## THE CONTRACT for the redesigned zone ("the Realm"). Every module places against these
 ## numbers and this macro height. Change a value here only by agreement (it moves everyone). Metres, +Y up.
 ##
 ## `macro_height(x, z)` is the designed landform (no small detail). RealmLand turns it into the
@@ -11,7 +11,7 @@ const PathIndex := preload("res://core/world/realm/path_index.gd")
 
 ## doubled again (docs/r37_expansion.md), then again (docs/far_reaches.md: the Far Reaches round the Marches,
 ## RealmReaches). The old Realm (x -155..155, z -150..175) is OLD_BOUNDS; the Marches' RealmReaches.MARCH_BOUNDS.
-const BOUNDS := Rect2(-555.0, -241.5, 1110.0, 822.0)        ## playable xz (x -370..370, z -150..398); r37: 520 x 390, r34: 310 x 325
+const BOUNDS := Rect2(-555.0, -241.5, 1110.0, 822.0)        ## playable xz: x -555..555, z -241.5..580.5, 1110 x 822 m (the 24 Nov spread); r37: 520 x 390, r34: 310 x 325
 const OLD_BOUNDS := Rect2(-232.5, -241.5, 465.0, 487.5)    ## the r34 Realm, inside the March Wall
 const OUTER := Rect2(-693.0, -376.5, 1386.0, 1098.0)         ## terrain extent incl. the horizon ring (4 m lattice)
 const LAVA_Y := -15.5                                       ## the Ashen Rift's lava sheet (LavaWorks; the burn round it: rift/scorch.gd)
@@ -202,8 +202,8 @@ const TAVERN := Rect2(10.0, 25.6, 16.0, 9.2)               ## Tavern.X0..X1, Z0.
 ## world volumes. The old site on the rift's east wall is left bare (OSSUARY_OLD: RealmLand's kept core).
 ## "Inside the Ossuary" checks use in_ossuary() (the pit or the hall), never one AABB round both.
 const OSSUARY_OLD := AABB(Vector3(2.0, -6.0, -110.0) + Endgame.O, Vector3(30.0, 32.0, 88.0))   ## the old site (the rift's kept east wall; the endgame stands Endgame.O east of where it was built)
-const OSSUARY := AABB(Vector3(-100.0, -33.4, 205.0), Vector3(108.0, 56.0, 46.0))   ## the pit and its tiers: x -63..45, y -33..23, z 146..192
-const OSSUARY_HALL := AABB(Vector3(-75.8, -45.4, 240.2), Vector3(89.6, 32.0, 89.6))   ## x -39..51, y -45..-13, z 181..271: the pit hall, under the downs (1.6x, 18 Nov)
+const OSSUARY := AABB(Vector3(-100.0, -33.4, 205.0), Vector3(108.0, 56.0, 46.0))   ## the pit and its tiers: x -100..8, y -33.4..22.6, z 205..251
+const OSSUARY_HALL := AABB(Vector3(-75.8, -45.4, 240.2), Vector3(89.6, 32.0, 89.6))   ## x -75.8..13.8, y -45.4..-13.4, z 240.2..329.8: the pit hall, under the downs (1.6x, 18 Nov)
 const SUMMIT := Vector3(0.0, 24.5, -83.5) + Endgame.O      ## summit platform holder (keep; the far north-east: Endgame)
 const SUMMIT_DAIS := Vector3(0.0, 27.35, -103.9) + Endgame.O ## Ascended Warden's fighting dais (r 14)
 const SUMMIT_WARD := Vector3(0.0, 25.2, -70.9) + Endgame.O ## where the crossing arrives; the summit seal
@@ -241,9 +241,9 @@ const RAIDS := [
 ## Regions: [id, name, centre xz, radius or rect, biome, lore one-liner]. Biomes drive flora,
 ## ground material and props. Radii are soft (RealmLand blends 15-25 m between biomes).
 ## r34 layout: "tier" is the suggested encounter tier (core/life/encounters/tiers.gd REGION_BASE) and
-## "purpose" what the place is for (docs/r34/layout.md); the seven r34 regions fill the new ground.
+## "purpose" what the place is for; the seven r34 regions fill the new ground.
 const REGIONS := [
-	{"id": "hearth", "name": "Hearthward", "c": Vector2(6.0, 38.0), "r": 34.0, "blobs": [{"c": Vector2(-233.5, -148.5), "r": 16.0}], "biome": "meadow", "tier": 0,
+	{"id": "hearth", "name": "Hearthward", "c": Vector2(6.0, 38.0), "r": 34.0, "biome": "meadow", "tier": 0,      # (30 Nov, MAP-13: its blob at (-233.5, -148.5), 280 m off, named nothing: a circle's weights read no blobs)
 		"lore": "The last kindled village: the Kindled Keg, the spawn brazier, cottages gone quiet."},
 	{"id": "road", "name": "The Pilgrims' Road", "rect": Rect2(-390.0, 58.5, 780.0, 45.0), "biome": "heath", "tier": 0,
 		"lore": "The old road the ascension pilgrims walked in, lined with waystones and their dead."},
@@ -251,12 +251,14 @@ const REGIONS := [
 		"lore": "Where the first fire was lit against the gloom; roofless now, its saints defaced."},
 	{"id": "thornwood", "name": "The Thornwood", "rect": Rect2(-225.0, -115.5, 180.0, 166.5)  , "biome": "oldforest", "tier": 1,
 		"lore": "Ancient oaks the Thornwarden keeps; the pagan henge on its hill predates the ascension."},
-	{"id": "henge", "name": "Thorn Henge", "c": Vector2(-129.0, -52.5), "r": 32.0, "biome": "oldforest", "tier": 1,
+	# (30 Nov, MAP-14) "name_r": how far the henge's NAME reaches (place_weight): 0.8 x 64 = 51.2 m, over the whole raid floor (r 49.6) and
+	# its gate. At r 32 the name held to ~26 m and the floor's outer ring was "The Thornwood". "r" (the biome's reach) is unchanged.
+	{"id": "henge", "name": "Thorn Henge", "c": Vector2(-129.0, -52.5), "r": 32.0, "name_r": 64.0, "biome": "oldforest", "tier": 1,
 		"lore": "Boss: the Thornwarden. Seal 'henge'."},
 	{"id": "fen", "name": "The Hollow Fen", "rect": Rect2(60.0, -136.5, 105.0, 172.5), "biome": "fen", "tier": 1,
 		"lore": "Black pools and drowned graves where the hollowed were laid when the crypt was full."},
 	{"id": "barrows", "name": "The Barrow Field", "c": Vector2(117.0, -79.5), "r": 30.0, "biome": "fen", "tier": 2,
-		"lore": "Grave mounds of the abbey's lay brothers; the lantern road down into the fen starts here."},
+		"lore": "Grave mounds of the abbey's lay brothers; the lantern road starts here, down to the fen's fire and the Sinking Ground."},
 	{"id": "rift", "name": "The Ashen Rift", "rect": Rect2(Vector2(-30, -118) + Endgame.O2, Vector2(60, 106)), "biome": "ash", "tier": 4,
 		"lore": "The wound the ascension tore in the land beyond Lastlight; lava where the pilgrims' stair once stood, crusted black at its threshold."},
 	{"id": "ossuary", "name": "The Ossuary", "rect": Rect2(-107.0, 206.0, 114, 43), "blobs": [{"c": Vector2(-93.0, 111.0), "r": 13.5}, {"c": Vector2(-82.5, 135.0), "r": 16.5}, {"c": Vector2(-88.0, 176.0), "r": 15.0}, {"c": Vector2(-87.0, 195.0), "r": 18.0}], "biome": "ruin", "tier": 2,
@@ -278,7 +280,7 @@ const REGIONS := [
 		"purpose": "slag heaps and casting pits under the rim: the bell furnace, a hard camp, a relic",
 		"lore": "Under the rim the Founder cast the three great bells; the pits are still warm."},
 	{"id": "moor", "name": "The Lanternless Moor", "rect": Rect2(186.0, -115.5, 46.5, 159.0), "biome": "heath", "tier": 1,
-		"purpose": "open high heath with a tor: long sight lines, wind, cairns, roaming rares",
+		"purpose": "a strip of high heath, 46.5 m across, between the Hollow Fen and the East March Wall: the long sight lines are the tor's, back over the open fen; wind, cairns, roaming rares (30 Nov, MAP-10: it promised open moor)",
 		"lore": "The faithful crossed it in the dark by the Hierarch's word; the moor kept those who stumbled."},
 	{"id": "orchard", "name": "The Cinder Orchard", "rect": Rect2(-225.0, 118.5, 123.0, 93.0), "biome": "ash", "tier": 1,
 		"purpose": "rows of burned fruit trees on ash: foraging, a press-house ruin, a night event ground",
@@ -336,8 +338,8 @@ const RIVER := {"w": 9.0, "pts": LandmarkSites.RIVER_HEAD + [Vector2(-318.0, -10
 	Vector2(-321.0, -1.5), Vector2(-306.0, 66.5), Vector2(-303.0, 80.5), Vector2(-320.0, 104.5), Vector2(-343.0, 167.5), Vector2(-353.0, 197.5),
 	Vector2(-381.0, 253.5), Vector2(-381.0, 343.5)] + RealmReaches.RIVER_ON}
 ## It rises from a spring west of weir_track's end, keeps west of every slot, crosses the road once at Weirford
-## (z~64) and runs on through the Reedmere to the south edge. Water stands in reaches: RIVER_L0 at the head, falling
-## by RIVER_STEPS = [z, drop] (the weir at z 60 drops 0.5 m; the lowest reach, -0.5, keeps its banks above the flora's water line). The bed is RIVER_DEPTH under the surface.
+## (z~86.5) and runs on through the Reedmere to the south edge. Water stands in reaches: RIVER_L0 at the head, falling
+## by RIVER_STEPS = [z, drop] (the weir at z 80.5 drops 0.5 m; the lowest reach, -0.5, keeps its banks above the flora's water line). The bed is RIVER_DEPTH under the surface.
 const RIVER_L0 := 0.6
 const RIVER_STEPS := [[-37.5, 0.2], [28.5, 0.2], [80.5, 0.5], [163.5, 0.1], [238.5, 0.1]]   # (z spread 1.5x about z 33)
 const RIVER_DEPTH := 1.35
@@ -351,13 +353,13 @@ const WELL_C := Vector2(108.0, 289.5)
 const WELL_R := 20.0                          ## the rim radius; the floor pool ~24 m below the downs
 ## the March Wall: the old Realm's west and east boundary, from the Crowns' foot (z -112) to the south
 ## edge. It follows the land: one polyline (x, z; z ascending) per side that swings out onto knolls and
-## ridges and back, straight only where the road crosses (the gates, x +-155). The line itself is
+## ridges and back, straight only where the road crosses (the gates, MARCH_GATES: x -253 and 232.5). The line itself is
 ## RealmMarch (wall_x); MARCH_WALL_X is the old Realm's nominal edge (OLD_BOUNDS), where the r34 downs' rise fades out.
 const MARCH_WALL_X := 232.5
 const MARCH_GATES := [Vector2(-253.0, 87.5), Vector2(232.5, 85.5)]
 
 
-## r34 layout: suggested slots for phase 2 in the new ground (docs/r34/layout.md): a fire (an Ember Road
+## r34 layout: suggested slots for phase 2 in the new ground: a fire (an Ember Road
 ## stop), places of interest, camps. Checked by zz/layout_r34_test (inside the region, on dry walkable
 ## ground off the ways and sites; "poi_wet" may stand in water). Builders may move a slot a few metres.
 const SLOTS := {
@@ -473,7 +475,7 @@ const SLOTS := {
 
 ## The walked network: polylines (xz) with a half width. RealmLand carves/levels them and keeps
 ## flora off; RealmLore lines them with waystones; enemies patrol near, never on, them.
-## r34 layout: the road runs on to the new edges (gates at x +-145); five new ways reach the new
+## r34 layout: the road runs on to the new edges (x -549 and 549); five new ways reach the new
 ## regions, and the south track joins the three southern places into a loop with the road. (No way
 ## crosses the Hollow Fen to the moor: every line tried there moved the fen's dressed places -- the
 ## belfry, the drowned graves, the barrow stones. The moor and the Pits are reached from the road.)
@@ -482,7 +484,7 @@ const BASE_PATHS := [
 	# foot passed 0.3 m from the north pinnacle and walked into it
 	{"id": "west_way", "w": 1.8, "pts": [Vector2(-4.0, 30.0), Vector2(-34.0, 23.5), Vector2(-45.0, 7.5), Vector2(-74.0, -24.5), Vector2(-75.3, -28.8), Vector2(-77.7, -28.0)]},     # (clear of the Harrow cottage at (-19, 13))
 	{"id": "east_way", "w": 1.8, "pts": [Vector2(26.0, 22.0), Vector2(63.0, -1.5), Vector2(87.0, -34.5), Vector2(108.0, -67.5), Vector2(117.0, -79.5)]},
-	{"id": "fen_descent", "w": 1.6, "pts": [Vector2(117.0, -79.5), Vector2(93.0, -100.5), Vector2(81.0, -105.75)]},   # ends at the fen's fire (the Threshold); the Ossuary no longer waits at its end
+	{"id": "fen_descent", "w": 1.6, "pts": [Vector2(117.0, -79.5), Vector2(93.0, -100.5), Vector2(81.0, -105.75)]},   # ends at the fen's fire (the Threshold), by the Sinking Ground and the Lay Brothers' Stair's foot (the Ossuary's fen door was here until it moved)
 	{"id": "road", "w": 2.2, "pts": [Vector2(-549.0, 55.5), Vector2(-495.0, 61.5), Vector2(-450.0, 68.1), Vector2(-382.5, 76.5), Vector2(-330.0, 84.5), Vector2(-303.0, 86.5), Vector2(-278.0, 86.5), Vector2(-248.0, 87.5), Vector2(-156.0, 79.5), Vector2(-108.0, 73.5), Vector2(-60.0, 70.5), Vector2(-6.0, 54.0), Vector2(2.0, 44.0), Vector2(60.0, 73.5), Vector2(156.0, 82.5), Vector2(225.0, 85.5), Vector2(270.0, 88.5), Vector2(321.0, 106.5), Vector2(360.0, 91.5), Vector2(382.5, 88.5), Vector2(435.0, 88.5), Vector2(477.0, 82.5), Vector2(549.0, 76.5)]},
 	{"id": "chapel_lane", "w": 1.4, "pts": [Vector2(-90.0, 70.5), Vector2(-102.0, 61.5)]},
 	{"id": "rift_rim", "w": 2.0, "pts": [Vector2(0, 22) + Endgame.O2, Vector2(0, 4) + Endgame.O2, Vector2(0, -3) + Endgame.O2]},   # Lastlight's north postern to where the approach flight begins
@@ -560,7 +562,7 @@ const CROSSING_HEAD := SUMMIT_WARD
 
 ## Boss / landmark anchors (centre on the ground; y from the terrain).
 ## r34: the henge moved 14 m west and 6 m north onto a broader hill so its raid floor (RAIDS "henge",
-## r 31) clears the Glimmer Glade and west_way; the stair foot moved with it.
+## r 49.6 since the 1.6x) clears the Glimmer Glade and west_way; the stair foot moved with it.
 const HENGE_C := Vector2(-129.0, -52.5)                     ## ThornHenge.C xz (r33: (-72, -18))
 const HENGE_STAIR_FOOT := Vector2(-77.7, -28.0)              ## end of west_way (18 Nov: out with the 1.6x raid floor, on the flight's old line)
 const CHAPEL_C := Vector2(-108.0, 61.5)
@@ -629,12 +631,6 @@ const WELL_POOL_R := 9.0                                   ## the floor's flat, 
 ## tower. It runs out at the river in the west and at the March Wall's foot in the east.
 const SIEGE_RINGS := [{"c": Vector2(-309.0, 205.5), "r": 43.0, "breaches": [-90.0, -35.0, 48.0, 135.0]}]
 const SIEGE_RECT := Rect2(-361.0, 167.5, 100.0, 130.0)
-
-
-
-
-
-
 
 
 ## Water and basins, applied last (after RealmLand's hollow floors, which would lift them): the Sorrow's
@@ -733,8 +729,6 @@ static func river_level(z: float, hw := 0.0) -> float:
 	return l
 
 
-
-
 ## 0..1: how much of the point is the river's channel (paths are not levelled across it, no flora in it).
 static func river_mask(x: float, z: float) -> float:
 	return _land(4, x, z, 0.0, true)
@@ -744,12 +738,6 @@ static func river_mask(x: float, z: float) -> float:
 
 static func lake_e(p: Vector2) -> float:
 	return sqrt(pow((p.x - LAKE_C.x) / LAKE_R.x, 2.0) + pow((p.y - LAKE_C.y) / LAKE_R.y, 2.0))
-
-
-
-
-# --- the Well of Echoes ------------------------------------------------------------------------------
-
 
 
 ## The standing water level at xz, or NAN where the fen's own pools (LAKE_Y) rule: the river's reach (over its
@@ -821,7 +809,7 @@ static func place_weight(r: Dictionary, x: float, z: float) -> float:
 			for b: Dictionary in r.blobs:
 				w = maxf(w, _circle_w(p, b.c, float(b.r)))
 		return w
-	return _circle_w(p, r.c, float(r.r))
+	return _circle_w(p, r.c, float(r.get("name_r", r.r)))
 
 
 ## A circle's plateau weight: 1.0 within 0.8 r of the centre, falling to 0 at 1.4 r.

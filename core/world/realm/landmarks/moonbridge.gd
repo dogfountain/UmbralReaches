@@ -2,19 +2,23 @@ extends RefCounted
 ## THE MOONBRIDGE (Luke, 24 Nov): a natural rock arch 25-35 m high on the downs' south crest, carved by wind, moonlight through it at
 ## night onto a ring of standing stones under it: the south's anchor, seen from the Waiting Field, the Oak and the Well (all to its
 ## north, so they see the span face-on, a classic arch against the sky). A wonder (`static func build(root)`, RealmWonders.LIST). The
-## models are authored in Blender; without them the beam, the spot, the violet fog, the hum and the lore still stand.
+## models are authored in Blender (tools/blender/landmark_moonbridge.py); without them the beam, the spot, the violet fog, the hum and
+## the ring's lore still stand.
 ##
-## THE ARCH MODEL art/models/landmarks/moonbridge.glb (+ _far): origin on the ground at the arch's middle, NO rotation: the opening is a
-## through-hole along local Z (world south is +Z), the span runs along X, the visitors come from -Z (north).
-##   the span    legs at x = -9.5 and +9.5 (each 5 m thick in Z, 6 m wide at the ground narrowing to 4 at the springing y 14); opening 14 m wide at
-##               the ground, its crown at y 26, so the aperture's centre is (0, 21, 0) and the clear height over the middle is 22 m
-##               (the BEAM passes through this centre: keep a 12 x 12 m hole round it); the whole arch 10 m deep in Z (-5 .. +5), the
-##               crest top at y 30.6 (the highest point at x 0), wind-cut: fluted faces, a pitted soffit, one detached boulder at the east foot
-##   the stair   on the north (-Z) face of the WEST leg: a rough stair of 40 worn steps, 1.4 m wide, climbing from (-12, 0, -7) to the
-##               crest at (-8, 29, -1); a waist-high lip of rock on the open side; one landing at y 15 with a ledge to rest on
-##   the crest   a walk along the top from x -8 to +8, 3.5 m wide, the highest point (0, 30.6, 0) a flat block 2 x 2 m (a lectern of rock:
-##               the carved tablet stands there); at the east end a hollow (5.5, 29.8, 0.6), 2 x 2 m, for the chest
-##   collision   `moonbridge-colonly`: the stair, the landing, the crest walk (all walkable) and the legs (coarse); NOT the underside
+## THE ARCH MODEL art/models/landmarks/moonbridge.glb (+ _far; tools/blender/landmark_moonbridge.py, as built 29-30 Nov): origin on the
+## ground at the arch's middle, NO rotation: the opening is a through-hole along local Z (world south is +Z), the span runs along X, the
+## visitors come from -Z (north).
+##   the span    a flattened band over the opening on a broad WEST PIER (x -21 .. -7.2, z -6 .. 6, a flat top at 29 m under a crag) and a
+##               slender east leg at x 12; the opening's crown at y 24.6, the beam's way cut through the band along MOON_DIR round the
+##               aperture APERTURE (0, 21, 0); one detached boulder at the east foot
+##   the rock    `Arch__rock`: the hero rock (tools/blender/hero_rock_lib.py: bedding ledges, joints and swells, ~18k triangles over its
+##               own baked atlas moonbridge_rock_n/_m.png), drawn with the rock library's granite (LM.hero_rock)
+##   the stair   five flights of 20 risers of 0.29 m round the west pier on ledges of rock (its south face east, the opening's side north,
+##               the north face west, the west face south, the south face east again to the pier's top at 29 m), a corner landing
+##               between each, then onto the crest
+##   the crest   a walk along the top from x -8.6 to +8.6, 3.5 m wide and humped (30 m at the middle, 29 at its ends); the highest point
+##               a flat block 2 x 2 m (the tablet stands there: CREST_TOP); at the east end a hollow for the chest (CHEST: its floor 29.39)
+##   collision   `moonbridge-colonly`: the stair, the landings, the crest walk (all walkable); `Arch-colonly`: the rock (coarse)
 ## THE RING MODEL art/models/landmarks/moonbridge_ring.glb: origin at the ring's middle (the beam lands here: it is placed at local
 ##   (0, 0, t) of the arch, t about 13 m south, computed from the beam's slope), nine standing stones on a circle of radius 6.2 m, 3.2-4.6 m
 ##   tall, leaning a little, one carved (the 5th, facing the centre); a flat paved disc 7 m radius at y 0.15 (the stones' footing), a low
@@ -27,13 +31,13 @@ const LM := preload("res://core/world/realm/landmarks/landmark_kit.gd")
 const Sound := preload("res://core/world/realm/landmarks/landmark_sound.gd")
 const Inscription := preload("res://core/world/realm/lore/inscription.gd")
 const BEAM := "res://core/world/realm/landmarks/moon_beam.gdshader"
-const RockKit := preload("res://core/world/realm/rock_kit.gd")
 
 const APERTURE := Vector3(0.0, 21.0, 0.0)
 const CREST_TOP := Vector3(0.0, 31.2, 0.0)           ## the tablet on the highest block
 const CHEST := Vector3(5.5, 29.39, 0.6)          ## the hollow's floor (tools/blender/landmark_moonbridge.py prints it: the crest is humped)
 const MOON_DIR := Vector3(0.0, -0.85, 0.52)          ## the beam's way: down and south (the moon keeps this key: it does not follow the sky)
 const SILVER := Color(0.62, 0.56, 1.0)
+const ROCK_ATLAS := "res://art/models/landmarks/moonbridge_rock"      ## the arch's baked atlas (_n.png, _m.png)
 
 
 static func build(root: Node) -> void:
@@ -60,9 +64,11 @@ func _run(root: Node) -> void:
 	host.set_meta("radius", 34.0)
 	host.set_meta("no_surge", true)
 	var arch := LM.place(host, "moonbridge", xf, 260.0)
-	if arch != null:                                  # the arch is natural rock (RockKit's granite, triplanar: the model has no UVs)
-		for n in arch.find_children("*__rock*", "MeshInstance3D", true, false):
-			(n as MeshInstance3D).material_override = rock_mat()
+	if arch != null:                                  # the arch is the library's granite over its own baked atlas (LM.hero_rock)
+		LM.hero_rock(arch, ROCK_ATLAS, "granite", {"rim_amount": 0.3})
+		# lit, not lifted (30 Nov, the assets audit ART-1: its granite was drawn at 2x albedo, a pastel stone of its own): a cool, wide,
+		# unshadowed fill on the visitors' (north) face, classed hero_fill so LightPolicy fades and dims it
+		LM.light(host, "ArchFill", xf * Vector3(-4.0, 16.0, -24.0), Color(0.6, 0.66, 0.9), 1.3, 44.0, &"hero_fill", 200.0, 50.0)
 	LM.place(host, "moonbridge_ring", Transform3D(Basis.IDENTITY, ring), 170.0)
 	_beam(host, xf * APERTURE, ring, dir, drop)
 	LM.fog(host, "VioletFog", ring + Vector3(0.0, 5.0, 0.0), Vector3(34.0, 14.0, 34.0), Color(0.30, 0.20, 0.52), Color(0.05, 0.025, 0.10), 0.04)
@@ -78,16 +84,6 @@ func _run(root: Node) -> void:
 		k.chest("moonbridge_crest_chest", "iron", xf * CHEST, PI, {"grave_ash": 20, "grave_iron": 3, "relic_fragment": 1})
 	k.commit(0.0)
 	print("WONDER moonbridge: arch %s, ring %s, beam %.1f m" % [base, ring, drop])
-
-
-## RockKit's granite lifted 2x: at 1.3x the arch read as a black cut-out on the moonlit downs (stills 29 Nov: its faces 3-8 of 255
-## against the land's 14-44; the Sky Chain's crag needed the same, sky_chain.gd _lifted).
-static func rock_mat() -> Material:
-	var m := (RockKit.material("granite") as ShaderMaterial).duplicate() as ShaderMaterial
-	for p: String in ["tint", "tint_alt"]:
-		var c: Color = m.get_shader_parameter(p)
-		m.set_shader_parameter(p, Color(c.r * 2.0, c.g * 1.98, c.b * 1.92))
-	return m
 
 
 ## The shaft: two crossed cards along the beam from above the arch to the ring, the lit ground where it lands, a soft spot.
@@ -108,8 +104,10 @@ func _beam(host: Node3D, aperture: Vector3, ring: Vector3, dir: Vector3, drop: f
 		mi.material_override = mat
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mi.add_to_group(Groups.CULL_SKIP)
-		mi.visibility_range_end = 300.0
-		mi.visibility_range_end_margin = 30.0
+		# the beam is the arch's far signal (the header): it reaches as far as the arch is drawn (30 Nov, the assets audit: it range-culled
+		# at 300 m, so past it only the beacon was left)
+		mi.visibility_range_end = 900.0
+		mi.visibility_range_end_margin = 60.0
 		mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 		host.add_child(mi)
 		mi.global_transform = Transform3D(Basis(side, up, fwd), ring + Vector3(0.0, 0.1, 0.0))

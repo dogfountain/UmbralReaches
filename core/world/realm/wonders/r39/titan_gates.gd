@@ -1,19 +1,32 @@
 extends RefCounted
 ## THE TITAN GATES (the world pass: boss-scale architecture): before each of the Realm's raid floors (RealmLayout.RAIDS: the
 ## Thornwarden's henge, the Hierarch's statue ring, the Anchoress's terrace) two wardens of the Order's stone stand
-## 13 m outside the arena's gate, 14 m apart, 20 m tall to the spear tip, each with a fire in a bowl on its helm and eyes
-## lit towards the approach: the player walks between two figures three times the size of the thing they came to fight,
+## 30 m outside the arena's gate (nudged out to 90 m and sideways if a site is there; the henge's on its own road), 14 m apart,
+## 26 m tall to the spear tip (24.8 m from the plinth's foot: titan_warden_l/_r.glb), each with a fire in a bowl on its helm and
+## eyes lit towards the approach: the player walks between two figures three times the size of the thing they came to fight,
 ## and the boss that follows (7.6-8.8 m) is read against them. (The summit's chasm-deck is left alone.)
-##   - plinth, legs and belt, a broad chest, arms, a tall shield facing the approach, a spear raised to 22 m, a helm
+##   - plinth, legs and belt, a broad chest, arms, a tall shield facing the approach, a spear raised over the helm, a helm
 ##     with a crest; masonry in the colossal tier ("stone_big", 2-3 times a house's courses)
+##   - each gate's pair in its own pose where the file is there (titan_warden_<raid>_l/_r.glb, tools/blender/wonder_titans.py),
+##     else the shared pair
 ##   - one fire and a lit pair of eyes each (a light with a fade), the site reserved (nothing grows or is placed there)
 ## Built once, a kit per gate pair so each culls on its own.
 
 const SELF := "res://core/world/realm/wonders/r39/titan_gates.gd"
 const WK := preload("res://core/world/realm/wonders/r39/wonder_kit.gd")
 const Dress := preload("res://core/world/realm/wonders/r39/wonder_dress.gd")
+const OBELISK_CAP := 0.88               ## the obelisk models' cap top over their nominal height (titan_obelisk_<h>.glb: 5.88 .. 9.88)
 
 var _models: Array = []                 ## [glb file, world transform] of this gate pair's modelled pieces
+var _raid := ""
+
+
+## This gate's warden on side `s` (+1 left, -1 right): the raid's own pose when it is modelled, else the shared pair.
+func _warden_file(s: float) -> String:
+	var own := "titan_warden_%s_%s.glb" % [_raid, "l" if s > 0.0 else "r"]
+	if ResourceLoader.exists("res://art/models/" + own):
+		return own
+	return "titan_warden_l.glb" if s > 0.0 else "titan_warden_r.glb"
 
 
 static func build(root: Node) -> void:
@@ -27,6 +40,7 @@ static func build(root: Node) -> void:
 
 func _gate(root: Node, r: Dictionary) -> void:
 	var c: Vector2 = r.c
+	_raid = String(r.id)
 	var gate: Vector2 = r.gate
 	var dir := (gate - c).normalized()
 	if r.has("titans"):                       # a raid that names its wardens' spot (the henge: on its road, not off its gate)
@@ -34,7 +48,7 @@ func _gate(root: Node, r: Dictionary) -> void:
 		gate = (r.titans as Vector2) - dir * 30.0
 	var side := Vector2(-dir.y, dir.x)
 	var k := WK.new()
-	k.setup(root, "TitanGate_" + String(r.id), 8100 + int(absf(c.x)))
+	k.setup(root, "TitanGate_" + String(r.id), 8100 + (String(r.id).hash() & 0xffff))      # (by the raid's id: two raids at one |x| shared a seed)
 	var title: String = {"henge": "The Thorn Wardens", "hierarch": "The Siege Wardens", "anchorhold": "The Anchor Wardens"}.get(String(r.id), "The Wardens")
 	k.poi("titan_gate_" + String(r.id), title, "two wardens of stone, and what they were set to keep out", WK.region_at(gate))
 	# 30 m outside the gate, clear of the arena's seal guards and camps (their sites): nudged out 14 m at a time if a site is there
@@ -96,8 +110,11 @@ func _avenue(k, base: Vector2, dir: Vector2, side: Vector2, id: String, cached :
 			k.tube("stone_big", Vector3(p.x, g + 0.9, p.y), Vector3(p.x, g + h, p.y), 0.85, 0.5, 4, true, 0.96, Vector2(1.0, -1.0), true, PI * 0.25)
 			k.kit.visual = true
 			if i % 2 == 0:
-				k.kit.box("iron", Vector3(p.x, g + h + 1.2, p.y), Vector3(0.8, 0.3, 0.8), b, false, 0.65)
-				k.fire(Vector3(p.x, g + h + 1.4, p.y), 1.0, 2.0, i == 0)
+				# an iron bowl seated on the cap (the obelisk's top is h + 0.88: titan_obelisk_<h>.glb). (30 Nov, the assets audit: a
+				# 0.3 m box centred 1.2 m over h hung 0.17 m above every lit cap, with its fire)
+				var cap := g + h + OBELISK_CAP
+				k.tube("iron", Vector3(p.x, cap, p.y), Vector3(p.x, cap + 0.3, p.y), 0.3, 0.44, 8, false, 0.65, Vector2(1.0, -1.0), true)
+				k.fire(Vector3(p.x, cap + 0.32, p.y), 1.0, 2.0, i == 0)
 		if i < 4:
 			var mid := at + dir * 6.0
 			for s: float in [-1.0, 1.0]:
@@ -124,7 +141,7 @@ func _skirt(k, c: Vector3, w: float, b: Basis) -> void:
 		return
 	k.kit.visual = true
 	k.kit.box("stone_big", Vector3(c.x, (lo - 0.5 + c.y + 0.2) * 0.5, c.z), Vector3(w - 0.1, c.y + 0.2 - (lo - 0.5), w - 0.1), b, false, 0.8)
-	k.kit.visual = true
+	k.kit.visual = false                  # (the callers lay their colliders with the visual off next)
 
 
 func _titan(k, p: Vector2, dir: Vector2, side: Vector2, s: float, cached := false) -> void:
@@ -136,7 +153,7 @@ func _titan(k, p: Vector2, dir: Vector2, side: Vector2, s: float, cached := fals
 	var low := g - 1.0
 	# the warden is a modelled glb (titan_warden_l/_r.glb, tools/blender/wonder_titans.py: the shield toward the pair's middle);
 	# the kit lays the same blocks with its visual off for the collision
-	_models.append(["titan_warden_l.glb" if s > 0.0 else "titan_warden_r.glb", Transform3D(b, c)])
+	_models.append([_warden_file(s), Transform3D(b, c)])
 	if cached:
 		return
 	_skirt(k, c, 6.4, b)

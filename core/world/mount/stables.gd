@@ -1,7 +1,9 @@
 extends Node
 ## r36 horses: the hitching posts (one per breed, each where that breed is kept: horse_db.gd), the
 ## horses themselves, and the call: [H] brings the horse you last rode to your side (not in a boss's
-## fight, not underground). Built with the watch once the Realm's camps are planted.
+## fight, not underground: more than UNDER metres below the land's surface, the Ossuary's halls and the
+## crypts). Built with the watch once the Realm's camps are planted. Also Lastlight's stable (30 Nov,
+## NPC-10): a rail where any horse you own is tended (the stable panel), and Burl's mare in her stall.
 
 const DB := preload("res://core/world/mount/horse_db.gd")
 const ScalePilot := preload("res://core/world/realm/scale_pilot.gd")
@@ -9,6 +11,8 @@ const Horse := preload("res://core/world/mount/horse.gd")
 const HorseBond := preload("res://core/world/mount/horse_bond.gd")
 const PostSpot := preload("res://core/world/mount/post_spot.gd")
 const RaceField := preload("res://core/world/mount/horse_race_field.gd")
+const RealmLand := preload("res://core/world/realm/realm_land.gd")
+const UNDER := 6.0               ## metres below the land's surface: underground, where no horse comes
 
 var horses := {}                 ## breed -> horse node
 var rivals: Array[Node3D] = []   ## the Hearthward race's parked rivals (horse_race.gd wakes them)
@@ -46,6 +50,93 @@ func _ready() -> void:
 		_restore_left(h, b, space)
 		if b == "palfrey":
 			rivals = RaceField.build(host, g)
+	_lastlight(host, space)
+
+
+## Lastlight's stable (30 Nov, NPC-10): Burl talked of a mare in the stall and the Far Reaches had no rail at all. A rail in
+## front of the stable where the horse you ride is tended (the stable panel: feed, groom, tack, bags), and Burl's mare tied at it
+## (a kept horse: not for sale, not to ride; she strolls the rail's few metres as the stock does). The rail is set on the first
+## clear spot round the stable's door that a horse beside it fits and that keeps 1.5 m off the town's walks.
+const Towns := preload("res://core/life/village/village_reach_towns.gd")
+const LL_DOOR := "ll_stable"
+
+
+func _lastlight(host: Node3D, space: PhysicsDirectSpaceState3D) -> void:
+	var nodes: Dictionary = Towns.NODES
+	if not nodes.has(LL_DOOR):
+		return
+	var door: Vector2 = nodes[LL_DOOR]
+	var walks: Array = []
+	for e: Array in Towns.EDGES:
+		if String(e[0]).begins_with("ll_") and nodes.has(e[0]) and nodes.has(e[1]):
+			walks.append([nodes[e[0]] as Vector2, nodes[e[1]] as Vector2])
+	var shape := CapsuleShape3D.new()
+	shape.radius = 0.55
+	shape.height = 1.6
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = shape
+	q.collision_mask = Layers.WORLD | Layers.PROPS
+	for ring: float in [3.0, 4.5, 6.0, 7.5]:
+		for k in 10:
+			var a := TAU * float(k) / 10.0 + ring
+			var at := door + Vector2(cos(a), sin(a)) * ring
+			var yaw := atan2(-(door - at).x, -(door - at).y)            # the rail's front toward the stable's door
+			var tie := at + Vector2(-sin(yaw), -cos(yaw)) * -1.3        # where the mare stands, on the rail's far side
+			var near_walk := false
+			for w: Array in walks:
+				for p: Vector2 in [at, tie]:
+					if Geometry2D.get_closest_point_to_segment(p, w[0], w[1]).distance_to(p) < 1.5:
+						near_walk = true
+			if near_walk:
+				continue
+			var g := _clear_at(space, q, at)
+			var gt := _clear_at(space, q, tie)
+			if g == Vector3.INF or gt == Vector3.INF or absf(g.y - gt.y) > 0.5:
+				continue
+			_rail(host, g, yaw)
+			var h: Node3D = Horse.new()
+			h.name = "Horse_LastlightMare"
+			h.set("breed", "garron")
+			h.set("kept", "Burl's mare")
+			host.add_child(h)
+			h.global_position = gt
+			(h as Horse).face(yaw + PI * 0.5)
+			h.remove_from_group(Groups.INTERACTABLE)                   # (not to buy or ride: Burl's)
+			h.remove_from_group(&"horse")                              # (not one of yours on the map)
+			return
+	push_warning("stables: no clear spot for Lastlight's rail near %s" % str(door))
+
+
+## The ground at `p` if a body the size of a person or a horse's end stands there touching nothing solid, else INF.
+func _clear_at(space: PhysicsDirectSpaceState3D, q: PhysicsShapeQueryParameters3D, p: Vector2) -> Vector3:
+	var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(p.x, 90.0, p.y), Vector3(p.x, -40.0, p.y), Layers.WORLD))
+	if hit.is_empty():
+		return Vector3.INF
+	var g: Vector3 = hit.position
+	q.transform = Transform3D(Basis.IDENTITY, g + Vector3.UP * 1.25)
+	return g if space.intersect_shape(q, 1).is_empty() else Vector3.INF
+
+
+## A rail where any horse you own is tended (not a post that sells: no hitching_post group, so the map does not call it one).
+func _rail(host: Node3D, at: Vector3, yaw: float) -> void:
+	var n := Node3D.new()
+	n.name = "StableRail_Lastlight"
+	host.add_child(n)
+	n.global_position = at
+	n.rotation.y = yaw
+	var k := OssKit.new()
+	k.keep_lanes = false
+	for sx: float in [-0.9, 0.9]:
+		k.box("wood", Vector3(sx, 0.6, 0.0), Vector3(0.14, 1.2, 0.14), Basis.IDENTITY, false, 0.7)
+	k.box("wood", Vector3(0.0, 1.05, 0.0), Vector3(2.0, 0.1, 0.1), Basis.IDENTITY, false, 0.7)
+	k.commit(n, "Rail")
+	n.set_meta(&"map_kind", "vendor")
+	n.set_meta(&"map_label", "Lastlight's stable: your horse tended")
+	n.add_to_group("map_marker")
+	var spot := PostSpot.new()
+	spot.breed = PostSpot.ANY
+	n.add_child(spot)
+	spot.position = Vector3(0.0, 0.0, 1.1)
 
 
 ## A hitching rail: two posts and a bar, and a pin on the map.
@@ -81,10 +172,13 @@ func _unhandled_input(ev: InputEvent) -> void:
 	var st: Dictionary = Horse.state()
 	var b := String(st.get("ride", ""))
 	if b == "" or not (st.owned as Array).has(b):
-		Events.toast.emit("You have no horse to call. The stables sell them: Hearthward, the moor, the pits, the mere.")
+		Events.toast.emit("You have no horse to call. The stables sell them: %s." % _sellers())
 		return
 	if Player.boss_fight_active(get_tree()):
 		Events.toast.emit("No horse will come here.")
+		return
+	if p.global_position.y < RealmLand.height_at(p.global_position.x, p.global_position.z) - UNDER:
+		Events.toast.emit("You whistle. The stone gives it back. No horse comes down here.")
 		return
 	var h: Horse = horses.get(b) as Horse
 	if h == null:
@@ -107,25 +201,27 @@ func _unhandled_input(ev: InputEvent) -> void:
 var _far_call := ""                      ## the breed whistled for from too far to run: brought behind the wanderer on the tick
 
 
+## (30 Nov, NPC-8) beside her and facing her, on ground a horse fits, where the camera cannot see it arrive if there is such
+## a place (Horse.land_beside). It was 3 m to the world's +Z of her, facing yaw 0, wherever she faced, tested only by a ray down.
 func _bring_behind() -> void:
 	var b := _far_call
 	_far_call = ""
 	var p := get_tree().get_first_node_in_group(Groups.PLAYER) as Player if is_inside_tree() else null
 	var h: Horse = horses.get(b) as Horse
-	var space := Phys.space(self)
-	if p == null or h == null or space == null:
+	if p == null or h == null or Phys.space(self) == null:
 		return
-	var back := -p.global_basis.z
-	back.y = 0.0
-	var to := p.global_position - back.normalized() * 3.0
-	var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(to + Vector3.UP * 4.0, to + Vector3.DOWN * 8.0, Layers.WORLD))
-	if hit.is_empty() or absf((hit.position as Vector3).y - p.global_position.y) > 2.5:
+	if not h.land_beside(p):
 		Events.toast.emit("You whistle. Nothing can reach you here.")
 		return
-	h.global_position = hit.position
-	h.rotation.y = p.rotation.y
-	h.set("at_post", false)
 	Events.toast.emit("Hooves in the dark. %s comes." % HorseBond.name_of(b))
+
+
+## Where horses are sold, from the posts themselves (30 Nov: the toast named four and left out Weirford's).
+func _sellers() -> String:
+	var out: PackedStringArray = []
+	for b: String in DB.ORDER:
+		out.append(String((DB.BREEDS[b] as Dictionary).get("where", b)))
+	return ", ".join(out)
 
 
 ## A horse ridden before is where its rider got down (the save keeps it): back at that spot on the ground, not at its post.
@@ -141,5 +237,6 @@ func _restore_left(h: Node3D, b: String, space: PhysicsDirectSpaceState3D) -> vo
 	if hit.is_empty():
 		return
 	h.global_position = hit.position
-	h.rotation.y = float(v[2])
+	(h as Horse).face(float(v[2]))                      # (the heading drive() keeps, with the node's: B1.1)
 	h.set("at_post", false)
+	h.reset_physics_interpolation()

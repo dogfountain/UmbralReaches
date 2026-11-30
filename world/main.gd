@@ -16,7 +16,7 @@ const AREAS: Array[Dictionary] = [
 	# reaches 585 m from this anchor and the summit stands 432 m off: at 400 / 500 a save there booted without it and
 	# a walk to a far corner unloaded it, so coming back froze the frame ~610 ms on its load (frame pacing, 16 Nov).
 	# Past every corner of the Realm now: loaded at boot from anywhere, never unloaded.
-	{"id": "ossuary", "source": "res://world/areas/ossuary/ossuary.gd", "anchor": Vector3(-51.0, -3.0, 226.0), "load_r": 800.0, "unload_r": 900.0},
+	{"id": "ossuary", "source": "res://world/areas/ossuary/ossuary.gd", "anchor": Vector3(-51.0, -3.0, 226.0), "load_r": 800.0, "unload_r": 900.0, "keep": true},      # keep: AreaStreamer stops its look once it is in (perf audit PERF-15)
 ]
 
 
@@ -40,9 +40,10 @@ func _ready() -> void:
 	_spawn_glimmers()
 	EnemySpawner.seed_realm(self)     # camps of the redesigned zone (RealmBosses)
 	AreaStreamer.attach(self, AREAS)
-	var pw := PerfWatch.new()
-	pw.name = "PerfWatch"
-	add_child(pw)
+	if PerfWatch.wanted():                  # dev runs and measurement flags only: a player's game carries no debug node (perf audit PERF-10; the post-build pass moved to realm.gd)
+		var pw := PerfWatch.new()
+		pw.name = "PerfWatch"
+		add_child(pw)
 	LavaWorks.attach(self)
 	var satchel := Satchel.new()
 	satchel.name = "Satchel"
