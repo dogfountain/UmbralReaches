@@ -1,64 +1,111 @@
-# Resume (Luke away on holiday, 27 Nov 2026)
+# Resume on the Mac (30 Nov 2026, evening)
 
-## The full audit, then implement all of it (Luke, 29 Nov, late)
+Branch `harden/27-nov` (draft PR #1 on dogfountain/UmbralReaches). Everything from the cloud session is pushed. The
+`fix/round2` branch is merged into it and can be deleted.
 
-Luke: critique every inch of the game line by line, then implement ALL of it without asking first: the goal is AAA. If tokens
-run out, resume when they come back (check-ins are scheduled into the cloud session).
-- Thirteen auditors (01 story/quests incl. gradual quest unlocking and quests fitting the world, 02 camera/cutscenes incl. the
-  NPC conversation camera, 03 NPCs/wildlife, 04 wanderer/spells, 05 enemies/bosses, 06 world/map incl. the water over a step on
-  the Bone Abbot's stair, 07 assets/landmarks, 08 visuals, 09 weather/audio, 10 HUD/settings, 11 systems/loop, 12 in-game
-  tour stills, 13 perf/stability) write `/tmp/audit/NN_*.md`; copies in `/home/claude/audit_reports/` (cloud workspace). Each
-  report has a coverage table: files no one read in full get a sweep auditor.
-- Then: verify each finding in code, merge into one ordered list in `docs/PROBLEMS.md`, fix in batches (quick tests + stills
-  each), local commits with `[skip ci]` (until 1 Dec), push when Luke says. Progress is logged under "Audit fixes" below.
+```
+git fetch origin && git checkout harden/27-nov && git pull
+git lfs pull                                   # the new models and textures are in LFS
+```
 
-### Audit fixes (progress)
+Then open the project in Godot 4.7.2 once, so it imports the new files: the GLBs, the `.glsl` compute shader and the
+new scripts' UIDs. About 100 "Unrecognized UID" lines on the first import are expected. They are the UIDs of 104 PNGs
+that were deleted as duplicates, and nothing refers to them any more.
 
-- 30 Nov 03:00: the 5-hour usage limit stopped every auditor at ~00:50; resumed at 03:00. Finished audits: 01 story,
-  02 camera, 03 NPCs, 04 wanderer, 05 enemies, 11 systems. Fixers started (no Godot runs; gdparse for syntax; each owns
-  files and logs to /home/claude/audit_reports/fix_NN_*.md): 05 enemies, 01 story (incl. five acts, one per boss, and
-  gradual quest unlock trees), 11 systems/economy, 02 camera (all 66 conversations framed, cutscenes built), 04 wanderer,
-  03 NPCs. Agent ids for resuming: /home/claude/audit_reports/agents.txt.
-- 30 Nov 08:03: second usage-limit stop (~05:00-08:00); resumed all. All twelve code audits are in; the tour (12) is
-  still running. Fixers now: 01 story, 02 camera, 03 NPCs, 04 wanderer, 05 enemies, 06 world, 07 assets, 08 visuals,
-  09 weather/audio, 10 UI, 11 systems, 13 perf.
-- 30 Nov 13:08 (Luke): ALL IMPLEMENTERS AT MEDIUM EFFORT from now on (Agent tool `effort: "medium"`); the world, visuals and
-  assets fixers were stopped and relaunched at medium, continuing from their logs. Finished fixers: 01 story, 02 camera,
-  03 NPCs, 04 wanderer, 05 enemies, 09 weather/audio, 10 UI, 11 systems, 13 perf. The tour auditor (12) still runs.
-- Integration still to do: when fixers finish, read their logs, pass "Needs from others" between them, wire cutscene
-  triggers, run lint + the quick tier + the tests each log lists, stills of what each log says to look at, commit per area
-  ([skip ci]), log in docs/PROBLEMS.md. Then sweep auditors for files no coverage table read in full.
+## What happened on 30 Nov
 
-Hand this file to a fresh Claude Code session opened in `~/Developer/UmbralReaches`. Read `AGENTS.md` first (every house rule;
-commits only under Luke's identity, never a `Co-Authored-By` or "Generated with" line; use `tools/code_graph.py` before edits).
+The full audit, then implementing all of it:
+- **Round 1:** thirteen auditors (story, camera, NPCs, wanderer, enemies, world, assets, visuals, weather/audio, UI,
+  systems, tour, perf), then a fixer for each area.
+- **Round 2:** five sweeps read the 179 code files no auditor had opened. Four fixers took round 1's leftovers (UI,
+  town life, rendering, quest shapes), and a patcher applied what each fixer asked of the others.
 
-## Where things stand
+Where it is all recorded:
+- `docs/audit_30nov/`: the 13 critiques (`01_*.md` .. `13_*.md`) and every fix log (`fix_*.md` for round 1,
+  `fix2_*.md` for round 2). Each log has "Not done" with the reason, "Tests to run" and "What to look at in the game".
+- `docs/PROBLEMS.md`, end of section 12: two entries ("The 30 Nov audit" and "round 2"). They list what you will notice,
+  your open calls, and what can't be done without you (animation clips, recordings, windowed looks).
 
-- **We work on the Godot game now** (Luke, 27 Nov), not the Unity port. The Unity port is frozen: everything merged into
-  `main` of `dogfountain/UmbralReachesUnity` (head `73cec59`, the only branch; unfinished work-in-progress included, not
-  rebuilt or tested after that last merge). Its local checkout is `~/Developer/UmbralReachesUnity` on `main`.
-- **Godot `master`** is at `e5c7a691` plus this commit (this file, the model check tools and report, three `.uid` files).
-- **Blender 4.5.17 LTS** is installed at `/Applications/Blender.app` (official, notarised; the pipeline needs 4.4+).
-- `/Applications/Umbral Reaches.app` (this game's export) has the **Metal Performance HUD** on (`MTL_HUD_ENABLED=1` in its
-  Info.plist `LSEnvironment`, re-signed ad hoc). The original Info.plist is at `~/Developer/.umbral-godot-Info.plist.bak`.
-  A fresh export into /Applications drops it; add it back the same way.
+Checked headless in the cloud:
+- every script compiles (`tools/parse_all.gd`, 1,252 scripts)
+- the quick tier: 37 pass
+- 140 shaders compile, and so does `world/post/grade_hdr.glsl`
 
-## Problems
+None of it has been seen in a window yet.
 
-Every open problem, what was found and what was changed is in `docs/PROBLEMS.md` (the one list; section 1 is what Luke sees,
-section 12 what the `harden/27-nov` branch changed, section 13 the order). Nothing on that branch has been seen in the running game.
+## The world tests on the merged branch (cloud run, 30 Nov 19:00-21:00)
 
-## How to continue
+The full world run (68 tests) was still going when this file was written. These had failed by then, with the lead for each:
 
-Run the diagnosis again: one investigator per problem, each reproducing it in the real game (windowed, `HOME=$(mktemp -d)`,
-a timeout, one Godot instance each), then a skeptic who tries to refute the cause, before any fix. Look at every still yourself.
-Then fix, check in the game with stills and the hitch log, run `tools/run_tests.sh --quick` (and the full `tools/run_tests.sh`
-before merging), commit and push.
+| Test | What failed | Lead |
+|---|---|---|
+| village_test, towns_test | Villagers can't reach stops (Hild's forge front, Fennick's and Bet's reed garden, Vell's inn), and 39 samples put a villager inside a wall or prop | Round 2 made the settlement fences one solid run (`core/world/realm/settlement_yards_more.gd` `_fence`, the `LK.col_box(... Vector3(6.12, 1.1, 0.14) ...)` line). Villagers walk through those runs. Put back the old solids: in a `for i in 7` loop, `if (v == 0 and i % 3 == 0) or (v == 2 and i == 0):` `LK.col_box(k.kit, o + b * Vector3(-3.0 + float(i), 0.55, 0.0), Vector3(0.12, 1.1, 0.12), b)`. Or give each run a gate where a walk crosses it. |
+| world_weather_test | EXIT_1 | It ran first, on a cold cache: the world took 348 s to build, and the test's own watchdog is 300 s. Rerun it alone. |
+| wayside_test | A writing's sense point is inside something: `wy_rd_grave` at (-373.9, 1.8, 116.0) | Round 2 moved wayside writings to a clear spot among the wayside's own pieces, but not clear of other colliders (the Siege Lines are near). |
+| spawns_test | The ambush `necropolis_way` at (-17.5, -0.6, 144.3) is inside a prop ("Body") | A piece moved there in round 2. |
+| secrets_test | The shortcut walk rift rim -> crest -> stair -> threshold fails, and rewards are 62 ash and 6 fragments | The walk: the ground changed (round 2's landscape masks are now in the world frame). The rewards: round 1's economy halves chest ash (`ItemDB.ASH_SCALE`), so the test's figure may be the old one. Check before changing either. |
+| skill_test | "It drags a foe toward its heart (4.2 -> 10.0 m)", and "what it held was burned and hurt by the collapse" | A spell's pull and collapse, after the wanderer fixer's spell changes (fix_04_wanderer.md: WAN-3/4). |
+| quests_r38_test | salt_barrel and plinth_lamp are "not possible at a walk" (164 s needed of 200; 110 of 135). Lamp `sg_gate_w` missing. `pans_pan` not offered, so Nella has no mark | The Saltmarket yard and the Brine Road kerbs moved (round 2, S2), and the gradual unlock (round 1, story) may now hold pans_pan back. |
+| raids_r34_test | henge: Thornstorm is a cast that cannot be broken | The enemies fixer's cast changes (fix_05_enemies.md). |
 
-## Standing rules from Luke (this session)
+Earlier runs on round 1's state also failed these. They were not yet re-run on the merged branch:
+- **floor_water_test** (new): 14 floors under the drawn water. The worst are the Siege Lines' trebuchet (1.3 m), the boat-house (4.8 m) and cave_0 (10.4 m). The full list is in PROBLEMS.md.
+- **flora_r34_test**: 13 plants other than reeds below the water line.
+- **grounded_test**: one pine (scale 2.74) over a 5.6 m drop at (141, 66, -246) in the Crowns.
+- **enemies_r33_test**: a rare paid 16 ash where the test wanted 20. The test now checks the new economy's scale (fixed).
+- **life_test** and **loot_r33_test**: fixed.
 
-- **Keep at least 10 GB of RAM available** at all times; watch it during heavy runs (Godot, Blender, several agents).
-- At most 3 agents at once; Sonnet by default; Opus has done badly on animation.
-- Before describing any behaviour Luke asks for, find it in this game first; port or fix what is there, don't invent.
-- "Show me the game" means stills from the real running game, not an editor shortcut.
-- Commit and push every finished piece; keep the Mac clean (no stray builds, captures or caches outside ignored folders).
+## Running the tests on the Mac
+
+`./ur` is the front door (`./ur import`, `./ur quick`, `./ur test village towns`, `./ur lint`). By hand:
+
+```
+export GODOT=/Applications/Godot.app/Contents/MacOS/Godot
+tools/run_tests.sh --quick                     # ~5 min, 37 tests
+tools/run_tests.sh village towns               # named world tests (each builds the Realm; the first run fills the cache)
+JOBS=1 tools/run_tests.sh                      # everything (~2.5 h with JOBS=1)
+$GODOT --headless --path . --script res://tools/parse_all.gd    # compile every script
+$GODOT --path . res://zz/shader_check.tscn     # every shader (needs a window)
+bash tools/lint.sh
+```
+
+## Next, in order
+
+1. **Fences:** put the old fence solids back (above), then run `village towns`.
+2. **World test failures:** rerun `world_weather`, then work the rest of the table. Check each against its fixer's log before changing a test's numbers.
+3. **floor_water_test's 14 floors:** move or raise each one. The test prints the name and depth.
+4. **The quit crash:** run `zz/placement_test` six times. The task ledger (`core/util/task_ledger.gd`) is the fix candidate; the crash is not confirmed gone until all six runs are clean.
+5. **Look at it in a window.** Each fix log's "What to look at in the game" says where. The ones that matter most:
+   - **Far land:** pan at 100-200 m from the downs' scarp, near (60, 357). There should be no strip and no pop.
+   - **Far shadows:** look over the land at 60-300 m on a clear night. Ridges and woods should cast shade.
+   - **The grade before the tonemap:** it is OFF by default. Try it with `-- --grade-hdr`, or set `rendering/grade_pre_tonemap=true` under `[umbral]` in project.godot.
+   - **The camera:** it now sits closer (spring 3.7 m, fov 54).
+   - **Conversations and cutscenes:** all 66 conversations are now framed, and there are 18 cutscenes.
+   - **Hearthward's cottages:** their full build now runs for the first time.
+   - **The Moonbridge and the Falling Mountain:** both re-sculpted.
+   - **Towns:** their ground changed (round 2).
+6. **Your calls** (PROBLEMS.md lists them):
+   - default AA
+   - QUICK_SCALES against the 960 cap
+   - thread_model=2
+   - MAP-5, MAP-8, MAP-10
+   - ART-5's tile course height
+   - the Pit Hall squint
+   - delete `gothic.gd`?
+   - the face rig
+   - the boxy sheep and geese
+   - five west-reach places with loot but no chest
+   - Lisle's region
+   - the Grandmother Oak's knoll
+
+## Rules (unchanged)
+
+- `[skip ci]` in the head commit until 1 Dec.
+- Commits come only from you: no Co-Authored-By or "Generated with" lines.
+- `docs/PROBLEMS.md` is the one list.
+- `.claude/skills/umbral-donts` still binds:
+  - glow 0.62, bloom 0.06, HDR threshold 1.15, glow levels 0/1
+  - internal height cap 960, far DoF off, lantern shadows off
+  - never rewrite the wanderer or the Shade
+  - no new ground beasts
+  - never headless-rebake main.tscn
