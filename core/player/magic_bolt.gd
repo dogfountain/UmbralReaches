@@ -24,6 +24,11 @@ const SPLIT_ANGLE := 0.2          ## rad either side (~11 deg)
 const LEAP_RANGE := 9.0           ## Lodestar Core: next foe within this of the strike
 const LEAPS := 2
 const LEAP_DMG := 0.7
+## (30 Nov, WAN-4) a plain bolt's burst strikes the foes round its target for this share of the blow; the one it struck
+## takes it whole. Every plain bolt was a full-damage area blast, so a held trigger out-cleared every spell on a pack.
+## The Rift Lash, the Lance and a Rift Step's riposte still burst for the whole blow.
+const SPLASH := 0.4
+const SPLINTER_DMG := 0.6         ## Thorn Heart's thorns, x power (L-21)
 ## Staff cores (progression): the bolt's colours. [core glow, aura, light, streak glow, streak core, burst]
 const CORE_LOOK := {
 	"": [Color(2.2, 1.5, 4.4), Color(0.5, 0.24, 1.1, 0.4), Color("#A98BFF"), Color(1.0, 0.45, 2.6, 0.5), Color(2.4, 1.8, 3.8, 1.0), Color(1.9, 1.0, 3.6)],
@@ -55,6 +60,7 @@ var _built := false
 var _leaps := 0
 var _first_dmg := 0.0            ## damage of the first strike; every Lodestar leap is a fraction of it, not compounding
 var _on_shade := false           ## the bolt met a shade: it passes through, so no burst and no number
+var _splash := false             ## the burst is being applied (a plain bolt's bystanders take SPLASH)
 var _split := false
 var _seek_target: Node3D
 var _seek_scan := 0
@@ -323,8 +329,8 @@ func explode(at: Vector3) -> void:
 	_spent = true
 	global_position = at
 	_blast(at, blast)
-	if thorn == "splinter":
-		_splinter(at)
+	if thorn == "splinter" and not _hit_ids.is_empty():
+		_splinter(at)                             # (L-21, 30 Nov: only a bolt that struck something splinters)
 	if _core:
 		_core.visible = false
 	if _heat:
@@ -372,8 +378,10 @@ func _blast(at: Vector3, radius: float) -> void:
 	q.collision_mask = Layers.HURTBOX
 	q.collide_with_areas = true
 	q.collide_with_bodies = true
+	_splash = true
 	for hit in space.intersect_shape(q, 16):
 		_apply_hit(hit.get("collider"))
+	_splash = false
 
 
 func _impact_fx(at: Vector3) -> void:
@@ -492,6 +500,8 @@ func _apply_hit(node: Object) -> bool:
 			var dmg := hit_dmg
 			if _first_dmg <= 0.0:
 				_first_dmg = dmg
+			if _splash and not heavy and not empowered:
+				dmg *= SPLASH
 			if heavy and n is Enemy:
 				dmg *= Afflict.shatter(n)
 				if lance_marks:
@@ -794,7 +804,7 @@ func _leap(at: Vector3) -> bool:
 		return false
 	var best: Enemy = null
 	var best_d := LEAP_RANGE
-	for node in get_tree().get_nodes_in_group(Groups.ENEMY):
+	for node in FoeIndex.around(get_tree(), at, LEAP_RANGE):          # (L-22, 30 Nov: not the whole night's group)
 		var e := node as Enemy
 		if e == null or not e.is_alive() or _hit_ids.has(e.get_instance_id()):
 			continue
@@ -848,7 +858,9 @@ func _kindle_marks(e: Enemy) -> void:
 		return
 	var mk := e.marks
 	var at := e.global_position + Vector3.UP * (e.hp_bar_y * 0.6)
-	e.take_hit(0.5 * float(mk) * power, null)
+	# through CombatState (WAN-13, 30 Nov): the crit, Sundered and the damage feed hear it; from the wanderer, so the foe
+	# turns on him as a bolt makes it
+	CombatState.strike(e, 0.5 * float(mk) * power, &"ember", get_tree().get_first_node_in_group(Groups.PLAYER))
 	Afflict.burn(e, 2.5, Afflict.BURN_DMG * 1.3)
 	Vfx.burst(at, Color(3.0, 1.0, 2.2), {"count": 18 + 8 * mk, "life": 0.5, "speed": Vector2(2.0, 5.5), "size": 0.05, "gravity": -3.0, "trail": 0.07})
 	SpellFx.shell(at, 0.2, 1.2, Color(2.4, 0.7, 1.6), 0.25)
@@ -901,10 +913,11 @@ static func _particle_mat(burst: bool) -> ParticleProcessMaterial:
 
 
 ## Thorn Heart · Splinter: the bolt bursts into thorns that find up to three more enemies within
-## 4.5 m of the impact (not ones the bolt already hit): a pinch of damage and a Mark each.
+## 4.5 m of the impact (not ones the bolt already hit): SPLINTER_DMG x power and a Mark each. (L-21, 30 Nov: a flat 0.6
+## that power never touched, thrown by every burst, misses too; now only a bolt that struck something, scaled.)
 func _splinter(at: Vector3) -> void:
 	var near: Array = []
-	for node in get_tree().get_nodes_in_group(Groups.ENEMY):
+	for node in FoeIndex.around(get_tree(), at, 4.5):
 		var e := node as Enemy
 		if e == null or not e.is_alive() or _hit_ids.has(e.get_instance_id()):
 			continue
@@ -918,7 +931,7 @@ func _splinter(at: Vector3) -> void:
 		for k in 4:
 			Vfx.burst(at.lerp(to, float(k + 1) / 5.0), Color(2.2, 0.35, 0.3), {"count": 3, "life": 0.25, "speed": Vector2(0.2, 0.8), "size": 0.04, "gravity": 0.0})
 		e.add_mark(1)
-		e.take_hit(0.6, self)
+		CombatState.strike(e, SPLINTER_DMG * power, &"umbral", get_tree().get_first_node_in_group(Groups.PLAYER))
 	Vfx.burst(at, Color(2.4, 0.4, 0.35), {"count": 18, "life": 0.4, "speed": Vector2(3.0, 7.0), "size": 0.035, "gravity": -4.0, "trail": 0.06})
 
 

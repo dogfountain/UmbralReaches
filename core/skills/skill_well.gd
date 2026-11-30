@@ -23,8 +23,7 @@ func _init() -> void:
 	gloom_cost = 5.0
 	color = Color("#8A6CFF")
 	glyph = &"well"
-	pose = &"nova"
-	cast_time = 0.6             # r33: a rooted cast (moving cancels it)
+	cast_time = 0.6             # r33: a rooted cast (moving cancels it). Its pose is its own (cast_well; WAN-9, 30 Nov)
 
 
 func rank() -> int:

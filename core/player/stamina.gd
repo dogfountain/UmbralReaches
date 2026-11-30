@@ -14,6 +14,7 @@ const WxState := preload("res://core/weather/wx_state.gd")
 
 const Access := preload("res://ui/access.gd")
 const FoeIndex := preload("res://core/enemy/foe_index.gd")
+const TickPhase := preload("res://core/util/tick_phase.gd")
 
 const MAX := 100.0
 const REGEN := 34.0              ## per second once recovering
@@ -34,8 +35,10 @@ const GRAPPLE := 24.0
 const PERFECT_REFUND := 18.0     ## a perfect dodge or a parry gives this back
 
 var breath := MAX
-var breath_max := MAX            ## gear may raise it (the equipment hook)
-var regen_scale := 1.0           ## gear may raise it
+## The growth hooks (WAN-1, 30 Nov): the progression runtime (Kindling.apply) writes breath_max (MAX + 1 a level + gear's
+## "breath_add"); regen_scale stays 1 unless something writes it. A lowered max takes the excess Breath with it.
+var breath_max := MAX
+var regen_scale := 1.0
 var winded := false
 var holding := false             ## a guard or a glide is held: no recovery this tick
 var _delay := 0.0
@@ -48,6 +51,7 @@ var _player: Node3D
 
 func _ready() -> void:
 	_player = get_parent() as Node3D
+	_fight_t = TickPhase.first(self, 0.25)       # (L-11, 30 Nov: it fired on the Gloom's zone check's frame)
 
 
 func ratio() -> float:
@@ -121,8 +125,9 @@ func _physics_process(delta: float) -> void:
 	_flash = maxf(0.0, _flash - delta * 2.5)
 	_fight_t -= delta
 	if _fight_t <= 0.0:
-		_fight_t = 0.25
+		_fight_t = TickPhase.next(_fight_t, 0.25)
 		_fight = _foe_awake()
+		breath = minf(breath, breath_max)
 	if holding:
 		_delay = maxf(_delay, 0.2)
 	elif _delay > 0.0:

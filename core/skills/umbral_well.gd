@@ -12,9 +12,15 @@ const CombatState := preload("res://core/skills/combat_state.gd")
 const Combo := preload("res://core/skills/combo.gd")
 const StaffSfx := preload("res://core/vfx/staff_sfx.gd")
 const HEART := preload("res://core/skills/well_heart.gdshader")
+const TickPhase := preload("res://core/util/tick_phase.gd")
 const PULL := 7.5
 const SLOW := 0.5
 const OPEN := 0.25
+## (30 Nov, WAN-4: 1 + 0.5 a Mark -> 2.5 + 1.0 a Mark, x power; Event Horizon's Marks as the Nova's, SkillNova.MARK_DMG;
+## the swallowed spit's shards 1.0 -> 2.0) a rooted 0.6 s cast and 5 Gloom collapsed for about 2 on a Marked foe
+const COLLAPSE_DMG := 2.5
+const COLLAPSE_PER_MARK := 1.0
+const SHARD_DMG := 2.0
 
 static var _heart_mesh: SphereMesh
 static var _heart_mat: ShaderMaterial
@@ -86,21 +92,21 @@ func _physics_process(delta: float) -> void:
 		return
 	_fx_tick -= delta
 	if _fx_tick <= 0.0:
-		_fx_tick = 0.6
+		_fx_tick = TickPhase.next(_fx_tick, 0.6)
 		WellFx.hold(global_position, radius, burning)
 	_tick -= delta
 	_mark_tick -= delta
 	if mode == &"wander":
 		_wander(delta)
 	if _tick <= 0.0:
-		_tick = 0.1
+		_tick = TickPhase.next(_tick, 0.1)
 		_drag()
 	if hungry:
 		_swallow()
 	if burning:
 		_burn_tick -= delta
 		if _burn_tick <= 0.0:
-			_burn_tick = 0.5
+			_burn_tick = TickPhase.next(_burn_tick, 0.5)
 			for e in _held():
 				Afflict.burn(e, 1.2, Afflict.BURN_DMG * 1.4)
 	if left <= 0.0:
@@ -174,16 +180,16 @@ func _collapse() -> void:
 	var total := 0
 	for e in _held():
 		var marks := int(e.get("marks")) if e.get("marks") != null else 0
-		var dmg := 1.0
+		var dmg := COLLAPSE_DMG
 		if horizon:
 			marks = int(e.call("take_marks"))
-			dmg += float(marks) * (1.0 + mark_dmg)
+			dmg += float(marks) * (SkillNova.MARK_DMG + mark_dmg)
 			if marks > 0:
 				Vfx.arc(at, _chest(e), Color(1.8, 1.0, 3.2), 0.28, 0.3)
 		else:
-			dmg += 0.5 * float(marks)
+			dmg += COLLAPSE_PER_MARK * float(marks)
 		total += marks
-		CombatState.strike(e, dmg * power * (Afflict.shatter(e) if horizon else 1.0), &"umbral", self)
+		CombatState.strike(e, dmg * power * (Afflict.shatter(e) if horizon else 1.0), &"umbral", _from())
 		var away := (e as Node3D).global_position - global_position
 		away.y = 0.0
 		if away.length() > 0.1:
@@ -199,7 +205,7 @@ func _collapse() -> void:
 			Vfx.arc(at, to, Color(2.0, 0.9, 3.4), 0.3, 0.25)
 			Vfx.burst(to, Color(2.0, 1.0, 3.4), {"count": 16, "life": 0.35, "speed": Vector2(2.0, 5.0), "size": 0.045, "gravity": -4.0, "trail": 0.06})
 			t.call("add_mark", 1)
-			CombatState.strike(t, 1.0 * power, &"umbral", self)
+			CombatState.strike(t, SHARD_DMG * power, &"umbral", _from())
 	if horizon and total >= 3:
 		Combo.note("DETONATION", at + Vector3.UP * 1.5, Color(0.85, 0.55, 1.0), "%d Marks" % total)
 	_heart.visible = false
@@ -212,10 +218,15 @@ func _collapse() -> void:
 	get_tree().create_timer(1.3, false, true).timeout.connect(queue_free)
 
 
+## Who struck: the wanderer who opened it (so the foe turns on him, as a bolt makes it), else the well.
+func _from() -> Node:
+	return by if by != null and is_instance_valid(by) else self
+
+
 func _nearest(at: Vector3, r: float, skip: Dictionary) -> Node3D:
 	var best: Node3D = null
 	var best_d := r
-	for node in get_tree().get_nodes_in_group(Groups.ENEMY):
+	for node in FoeIndex.around(get_tree(), at, r):
 		var e := node as Node3D
 		if e == null or skip.has(e.get_instance_id()) or (e.has_method("is_alive") and not e.call("is_alive")):
 			continue
@@ -231,7 +242,8 @@ static func _chest(e: Node3D) -> Vector3:
 	return e.global_position + Vector3.UP * (float(h) * 0.55 if h != null else 1.0)
 
 
-## r36 Wander: drift toward the nearest living foe (within twice the radius), keeping to the ground.
+## r36 Wander: drift toward the nearest living foe (within twice the radius), keeping to the ground (L-3, 30 Nov: it
+## moved x and z only and floated off or sank into a slope; now it settles on the ground under its new place).
 func _wander(delta: float) -> void:
 	var best: Node3D = null
 	var bd := radius * 2.0
@@ -247,4 +259,11 @@ func _wander(delta: float) -> void:
 		return
 	var step := best.global_position - global_position
 	step.y = 0.0
-	global_position += step.normalized() * minf(WANDER * delta, step.length())
+	var to := global_position + step.normalized() * minf(WANDER * delta, step.length())
+	var space := Phys.try_space(self)
+	if space != null:
+		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(to + Vector3.UP * 1.5, to + Vector3.DOWN * 3.0, Layers.WORLD))
+		if hit.is_empty():
+			return                                        # off an edge: the well holds where it is
+		to.y = (hit.position as Vector3).y
+	global_position = to

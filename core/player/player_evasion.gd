@@ -15,7 +15,7 @@ var _glide_dir := Vector3.FORWARD
 var _glide_speed := 0.0
 var _roll_speed := 0.0
 var _evade_set := false                ## the roll's i-frame window has been stamped
-var _unseen := false                  ## Rift Step: the body stays hidden until the evade grace ends
+var _unseen := false                  ## Rift Step: the body is hidden for step_reveal at the far end
 const MARK_REACH := 1.2               ## a foe this close to the step's line is marked
 
 
@@ -155,17 +155,37 @@ func shadowstep() -> bool:
 	var keep := maxf(Vector2(player.velocity.x, player.velocity.z).length(), player.sprint_speed * 0.9)   # keep the run going
 	player.velocity = Vector3(dir.x, 0.0, dir.z) * keep
 	player._step_t = player.step_reveal
-	player._evade_t = player.step_evade
+	# (30 Nov, WAN-3) a step taken while the last one's window is still open does not open it afresh: chained steps
+	# were untouchable for as long as the cooldown cuts allowed (SkillStep.min_recovery keeps the steps apart as well)
+	if player._evade_t <= 0.0:
+		player._evade_t = player.step_evade
 	player._visual.visible = false
 	_unseen = true
 	player._visual.rotation.y = atan2(-dir.x, -dir.z)
 	_mark_path(from, to)
+	_capstones()
 	player._last_pos = to                            # our own move (the camera swoops via _tp_offset), not a teleport
 	Sfx.play(Player.SFX_STEP, from, -6.0)
 	Sfx.play(Player.SFX_STEP, to, -2.0)
 	player._fov_burst_want = maxf(player._fov_burst_want, 12.0)
 	player.camera_ctl.kick(0.25)
 	return true
+
+
+## The Path capstones that ride the Step (30 Nov; the systems fixer puts the keys in paths_db.gd's fx):
+##   "door_kept" (What the Door Kept): the first spell within DOOR_WINDOW of a step costs no Gloom and recovers in half the
+##                time (SkillBook.try_cast spends it);
+##   "step_stride" (The Forty-First Stone): seconds after a step that he runs STRIDE_MULT faster and the run costs no Breath.
+const DOOR_WINDOW := 1.5
+
+
+func _capstones() -> void:
+	var live: Dictionary = Skill.SpellGrowth.live
+	if bool(live.get("door_kept", false)):
+		player.set_meta(&"door_kept_until", player.now() + DOOR_WINDOW)
+	var stride := float(live.get("step_stride", 0.0))
+	if stride > 0.0:
+		player.stride_until = player.now() + stride
 
 
 func _rift_target(dir: Vector3) -> Vector3:
@@ -222,10 +242,11 @@ func _tick_step(delta: float) -> void:
 	player._tick_always(delta)
 
 
-## The body re-forms when the grace (step_evade) ends, not before: it is not hittable-looking while
-## blows still miss.
+## The body re-forms at the far end once step_reveal has passed. (30 Nov, WAN-3: it waited for the whole evade window,
+## which a chain of steps kept open, so he could stay unseen indefinitely. A blow in what is left of the window after he
+## re-forms still passes through him.)
 func _tick_unseen() -> void:
-	if _unseen and player._evade_t <= 0.0 and player._step_t <= 0.0:
+	if _unseen and player._step_t <= 0.0:
 		_unseen = false
 		player._visual.visible = true
 		_step_burst()

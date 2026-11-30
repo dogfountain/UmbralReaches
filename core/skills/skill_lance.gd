@@ -37,7 +37,8 @@ func cast(book: SkillBook, charge: float) -> bool:
 	var c := clampf(charge, 0.0, 1.0)
 	var cfg := {
 		"heavy": true,
-		"dmg": lerpf(DMG_TAP, DMG_FULL, c),
+		"dmg": lerpf(DMG_TAP, DMG_FULL, c) * spell_power(),        # (x power: WAN-14, 30 Nov)
+		"power": spell_power(),
 		"blast": lerpf(BLAST_MIN, BLAST_MAX, c),
 		"speed": lerpf(18.0, 30.0, c),
 		"pierce": c >= 0.98,

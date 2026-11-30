@@ -9,23 +9,33 @@ const LOCK := 0.15               ## cast lock after a spell: no second spell for
 const MOVE_GRACE := 0.2          ## r33: a rooted cast forgives this much movement at its start
 const CAST_MOVE := 0.7           ## walk speed while casting a cast_moving spell
 const CAST_ROOT := 0.3           ## ... and during a rooted cast's grace
-const HARD_HIT := 20.0           ## r33: a blow of this much Gloom (after the guard) interrupts a cast
+const HARD_HIT := 20.0           ## r33: a blow of this many Wounds (after the guard) interrupts a cast
 const PUSHBACK := 0.3            ## a lighter blow sets the cast back this much
 const LOCKOUT := 1.5             ## an interrupted spell's slot is locked this long
 const SPENDERS: Array[StringName] = [&"lance", &"nova"]
 const CombatState := preload("res://core/skills/combat_state.gd")
 const Access := preload("res://ui/access.gd")
 const Hints := preload("res://ui/hints.gd")
+const Combo := preload("res://core/skills/combo.gd")
 const OVERCHARGE := 0.9          ## seconds past full charge before a held Lance fires itself
 const CHARGE_MOVE := 0.55        ## walk speed multiplier while charging
 const SLOT_ACTIONS: Array[StringName] = [&"skill_bolt", &"skill_lance", &"skill_nova", &"skill_ward", &"skill_step"]
 const BOOST := 1.3               ## Lantern Ward II: other spells recover this much faster in its light
+## (30 Nov, WAN-17) a press refused this close to its slot being free is held and goes off when it is: a Nova then a
+## Step pressed 100 ms apart lost the Step to the cast lock. The jump, the roll and the staff had buffers; spells had none.
+const PRESS_BUFFER := 0.15
+## (30 Nov, WAN-12) spells' Gloom in a live boss arena: the arena keeps FIGHT_GATHER of the place's gather so the fight
+## is not a race against the dark, but every cast added its whole cost, and a Nova, Tether, Well and Shade kit made a
+## Shade in 42 to 94 s, inside the fights' own length. Half: the cost is still felt, the clock is still the dark's.
+const ARENA_GLOOM := 0.5
 
 const PAD_NAMES := {
 	JOY_BUTTON_A: "A", JOY_BUTTON_B: "B", JOY_BUTTON_X: "X", JOY_BUTTON_Y: "Y",
 	JOY_BUTTON_LEFT_SHOULDER: "LB", JOY_BUTTON_RIGHT_SHOULDER: "RB",
 	JOY_BUTTON_LEFT_STICK: "LS", JOY_BUTTON_RIGHT_STICK: "RS",
 	JOY_BUTTON_BACK: "View", JOY_BUTTON_START: "Menu",
+	# (30 Nov: the Nova and the Ward moved to the d-pad, InputSetup's pad layout; short, for the slot's corner)
+	JOY_BUTTON_DPAD_UP: "D-up", JOY_BUTTON_DPAD_DOWN: "D-dn", JOY_BUTTON_DPAD_LEFT: "D-lt", JOY_BUTTON_DPAD_RIGHT: "D-rt",
 }
 
 var player: Player
@@ -39,7 +49,7 @@ var _deny_why: Array[String] = []
 var _charging := -1
 var _charge_t := 0.0
 var _swallow := false            ## the click that captured the mouse must not also cast
-var boost_until := 0.0           ## Lantern Ward II: until this time (s) the other slots recover faster
+var boost_until := 0.0           ## Lantern Ward II: until this game time (s, Player.now()) the other slots recover faster
 var last_overcharge := 0.0       ## a CHARGE release: seconds it was held past full (the Lance's Perfect)
 var combat: Node                 ## r33: CombatState (statuses, crits, Resonance, Rift Surge, target)
 var cast_power := 1.0            ## r33: set while a spell's cast() runs: spender + Surge damage multiplier
@@ -50,6 +60,7 @@ var _lock := 0.0
 var _casting := -1
 var _cast_t := 0.0
 var _cast_total := 0.0
+var _buf := PackedFloat32Array()  ## per slot: seconds a refused press is still held (PRESS_BUFFER)
 
 
 func _ready() -> void:
@@ -65,6 +76,7 @@ func _ready() -> void:
 	_deny_why.resize(n)
 	_deny_why.fill("")
 	_cd_total.resize(n)
+	_buf.resize(n)
 	combat = CombatState.new()
 	combat.name = "Combat"
 	add_child(combat)
@@ -81,7 +93,7 @@ func _input(event: InputEvent) -> void:
 
 func _physics_process(delta: float) -> void:
 	_lock = maxf(0.0, _lock - delta)
-	var boosted := boost_until > Time.get_ticks_msec() * 0.001
+	var boosted := boost_until > (player.now() if player != null else Time.get_ticks_msec() * 0.001)      # the game clock (Player.now(): slowed and paused with the world; WAN-19), as ward_aura.gd writes it
 	for i in slots.size():
 		_cd[i] = maxf(0.0, _cd[i] - delta * (BOOST if boosted and slots[i].id != &"ward" else 1.0))
 		_flash[i] = maxf(0.0, _flash[i] - delta * 3.0)
@@ -95,8 +107,15 @@ func _physics_process(delta: float) -> void:
 	_tick_cast(delta)
 	if not _input_ok():
 		_cancel_charge()
+		_buf.fill(0.0)
 		return
 	_heat_tick(delta)
+	_tick_buffer(delta)
+	var h := heat()
+	if h != _heat_sent:                         # the orb's light runs hot with it (CharacterRig.heat), written when it moves
+		_heat_sent = h
+		if player._visual != null:
+			player._visual.heat = h
 	for i in slots.size():
 		var s := slots[i]
 		if s.id == &"bolt" and Input.is_action_pressed(s.action) and player.melee_claims_primary():
@@ -116,18 +135,21 @@ func _physics_process(delta: float) -> void:
 ## r30 staff heat: a held repeat (the Rift Bolt) fires 1.5x slower (0.28 -> 0.42 s) after HEAT_AFTER
 ## seconds of trigger held, until it has been let go for HEAT_COOL seconds. Rhythm (taps, the Lash,
 ## a Lance or a Nova between) beats holding the trigger down.
-const HEAT_AFTER := 2.0
+## (30 Nov, WAN-4/7: 2.0 -> 1.5 s, and the Hotbar draws it on the bolt's slot from heat(): a held trigger was the
+## whole kit; now the orb runs hot sooner, and the player can see it coming)
+const HEAT_AFTER := 1.5
 const HEAT_COOL := 1.0
 const HEAT_SLOW := 1.5
 var _heat_hold := 0.0
 var _heat_cool := 0.0
+var _heat_sent := -1.0
 
 
 func is_hot() -> bool:
 	return _heat_hold >= HEAT_AFTER
 
 
-## 0..1: how close the held trigger is to heat (1 = hot), for the HUD or the orb.
+## 0..1: how close the held trigger is to heat (1 = hot): the Hotbar's ember ring on the bolt's slot.
 func heat() -> float:
 	return clampf(_heat_hold / HEAT_AFTER, 0.0, 1.0)
 
@@ -216,18 +238,32 @@ func try_cast(i: int, charge: float, quiet: bool, _released := false) -> bool:
 	cast_surged = false
 	if not ok:
 		return false
-	_cd[i] = s.cooldown * (HEAT_SLOW if s.trigger == Skill.Trigger.HOLD_REPEAT and is_hot() else 1.0)
+	_cd[i] = maxf(s.cooldown * (HEAT_SLOW if s.trigger == Skill.Trigger.HOLD_REPEAT and is_hot() else 1.0), s.min_recovery(self))
+	var door := _door_kept(s)
+	if door:
+		_cd[i] = maxf(_cd[i] * 0.5, s.min_recovery(self))
 	_cd_total[i] = _cd[i]
 	_flash[i] = 1.0
-	if s.gloom_cost > 0.0:
-		player.add_gloom(s.gloom_cost)
+	_buf[i] = 0.0
+	if s.gloom_cost > 0.0 and not door:
+		player.add_gloom(s.gloom_cost * (ARENA_GLOOM if player.in_boss_fight() else 1.0))
 	if combat:
 		_spend(s, spent, surged)
 	player.note_combat()
-	Events.skill_cast.emit(s.id)
-	if s.pose != &"" and s.pose != s.id:
-		_show_pose(s.pose)
+	Events.skill_cast.emit(s.id)          # the one pose: Player poses the spell's own id (its clip, or the clip spec's stand-in)
 	return true
+
+
+## What the Door Kept (a Path capstone, PlayerEvasion._capstones): the first spell after a Rift Step (not the bolt, not a
+## second step) spends the step's door: no Gloom, half the recovery.
+func _door_kept(s: Skill) -> bool:
+	if s.id == &"bolt" or s.id == &"step" or not player.has_meta(&"door_kept_until"):
+		return false
+	var open := float(player.get_meta(&"door_kept_until")) > player.now()
+	player.remove_meta(&"door_kept_until")
+	if open:
+		Combo.note("DOOR KEPT", player.global_position + Vector3.UP * 2.2, Color(0.6, 0.75, 1.4))
+	return open
 
 
 ## The staff pose for `kind` (CharacterRig.cast_pose), if the wanderer has a rig.
@@ -245,10 +281,30 @@ func _show_pose(kind: StringName) -> void:
 func press(i: int) -> bool:
 	if i < 0 or i >= slots.size() or slots[i] == null:
 		return false
-	if wait_for(i) <= 0.0 and _lock <= 0.0:
+	var wait := maxf(wait_for(i), _lock)
+	if wait <= 0.0:
+		_buf[i] = 0.0
 		return _begin(i)
+	if wait <= PRESS_BUFFER and slots[i].trigger != Skill.Trigger.HOLD_REPEAT:
+		_buf[i] = PRESS_BUFFER                        # nearly free: held, and it goes off the tick it is (WAN-17)
+		return false
 	_refuse(i, "")
 	return false
+
+
+## A held press goes off as soon as its slot is free; a charge only if its key is still down (a released tap would
+## throw at once, not charge).
+func _tick_buffer(delta: float) -> void:
+	for i in _buf.size():
+		if _buf[i] <= 0.0:
+			continue
+		_buf[i] = maxf(0.0, _buf[i] - delta)
+		if maxf(wait_for(i), _lock) > 0.0 or slots[i] == null:
+			continue
+		_buf[i] = 0.0
+		if slots[i].trigger == Skill.Trigger.CHARGE and not (InputMap.has_action(slots[i].action) and Input.is_action_pressed(slots[i].action)):
+			continue
+		_begin(i)
 
 
 ## A dodge roll cancels the cast lock so the next spell can follow the roll at once.
@@ -334,7 +390,7 @@ func _stop_cast(reason: StringName, word := "") -> void:
 		HitText.pop(player.global_position + Vector3.UP * 2.3, word, Color(0.75, 0.8, 0.95))
 
 
-## The player was struck for `amount` Gloom (after the guard): a hard blow interrupts a cast or a
+## The player was struck for `amount` Wounds (after the guard): a hard blow interrupts a cast or a
 ## Lance charge and locks that slot; a lighter one pushes the cast back.
 func on_hurt(amount: float) -> void:
 	if _casting < 0 and _charging < 0:
@@ -372,8 +428,8 @@ func _spend(s: Skill, spent: int, surged: bool) -> void:
 		combat.consume(player, &"surge")
 	if spent > 0:
 		combat.consume(player, &"resonance")
-		var closed := minf(CombatState.RES_GLOOM * float(spent), maxf(0.0, player.wounds))
-		player.mend(CombatState.RES_GLOOM * float(spent))     # spent Resonance mends Wounds
+		var closed := minf(CombatState.RES_MEND * float(spent), maxf(0.0, player.wounds))
+		player.mend(CombatState.RES_MEND * float(spent))     # spent Resonance mends Wounds
 		_heat_hold = 0.0                                  # spending vents the staff's heat
 		var breath := 0.0
 		if spent >= 3:
@@ -404,10 +460,6 @@ func _spend(s: Skill, spent: int, surged: bool) -> void:
 
 static func _num(v: float) -> String:
 	return str(roundi(v)) if is_equal_approx(v, roundf(v)) else "%.1f" % v
-
-
-func _now() -> float:
-	return Time.get_ticks_msec() * 0.001
 
 
 ## Put `s` in slot `i` (the Kindling's loadout): it listens to the slot's key. A new spell in the
@@ -462,7 +514,8 @@ func cooldown_total(i: int) -> float:
 	return maxf(_cd_total[i], 0.0) if _cd[i] > 0.0 else slots[i].cooldown
 
 
-## No shared cooldown and no spell queue any more; the Hotbar still asks, so these answer "none".
+## No shared cooldown and no spell queue (a press within PRESS_BUFFER of its slot is held, not queued on the bar).
+## Kept for zz/combat_r33_test, which asks; nothing in the game reads them (the Hotbar stopped polling them, 30 Nov).
 func on_gcd(_i: int) -> bool:
 	return false
 

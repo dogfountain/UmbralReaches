@@ -5,6 +5,7 @@ extends Node
 ## the state lives on Player unless declared here.
 
 const FoeIndex := preload("res://core/enemy/foe_index.gd")
+const TickPhase := preload("res://core/util/tick_phase.gd")
 
 var player: Player
 
@@ -209,9 +210,8 @@ func _pick_target(side: int) -> Enemy:
 ## target hands the lock to the next one in view.
 
 func _lock_tick(delta: float) -> void:
-	player._regrab = maxf(0.0, player._regrab - delta)
-	player._roll_cd = maxf(0.0, player._roll_cd - delta)
-	player._kick_lock = maxf(0.0, player._kick_lock - delta)
+	# (the regrab, roll and wall-kick timers count in Player._physics_process now, before the states that return early: here
+	# a Rift Step, a mantle or a ride froze the roll's cooldown: L-25, 30 Nov)
 	if player._lock == null:
 		return
 	if not is_instance_valid(player._lock) or not player._lock.is_alive() or not _lockable(player._lock):
@@ -226,7 +226,7 @@ func _lock_tick(delta: float) -> void:
 		return
 	_lock_los_t -= delta
 	if _lock_los_t <= 0.0:
-		_lock_los_t = 0.2
+		_lock_los_t = TickPhase.next(_lock_los_t, 0.2)     # (its own phase: L-11, 30 Nov)
 		var seen := player.locomotion._ray(player.global_position + Vector3.UP * 1.4, player._lock.global_position + Vector3.UP * (player._lock.hp_bar_y * 0.55)).is_empty()
 		_lock_lost = 0.0 if seen else _lock_lost + 0.2
 		if _lock_lost > 1.4:
@@ -327,7 +327,8 @@ func _facing(delta: float, horiz: Vector3, sprint_held: bool) -> void:
 		player._visual.twist = _twist
 		return
 	if player._arts != null and player._arts.phase() >= 0:
-		player._visual.rotation.y = lerp_angle(player._visual.rotation.y, player._face_yaw, 1.0 - exp(-16.0 * delta))   # strike face: firm, not a snap
+		# strike face: firm, not a snap (capped: L-24, 30 Nov; the uncapped ease turned the body 40-70 degrees in a frame)
+		player._visual.rotation.y = turn_toward(player._visual.rotation.y, player._face_yaw, 16.0, delta, STRIKE_FACE_MAX)
 		_twist = lerpf(_twist, 0.0, 1.0 - exp(-10.0 * delta))
 		player._visual.twist = _twist
 		return
@@ -339,7 +340,7 @@ func _facing(delta: float, horiz: Vector3, sprint_held: bool) -> void:
 			player._visual.rotation.y = turn_toward(player._visual.rotation.y, move_yaw, lerpf(15.0, 9.0, player._run_blend), delta)
 			want_twist = clampf(angle_difference(player._visual.rotation.y, aim_yaw), -1.15, 1.15)
 		else:
-			player._visual.rotation.y = lerp_angle(player._visual.rotation.y, aim_yaw, 1.0 - exp(-14.0 * delta))
+			player._visual.rotation.y = turn_toward(player._visual.rotation.y, aim_yaw, 14.0, delta)     # (capped: L-24)
 	elif spd > 0.2:
 		var rate := lerpf(15.0, 9.0, player._run_blend)
 		player._visual.rotation.y = turn_toward(player._visual.rotation.y, atan2(-horiz.x, -horiz.z), rate, delta)
@@ -352,7 +353,10 @@ const FACE_MAX := 11.0                  ## rad/s: the most the body's facing tur
                                         ## body 40-70 degrees in a frame at the start of a pivot; the pivot clip takes ~0.3 s)
 
 
-## The facing eased toward `to` at `rate` (1/s) with its turn capped at FACE_MAX (the review's stand-in uses the same).
-static func turn_toward(from: float, to: float, rate: float, delta: float) -> float:
+const STRIKE_FACE_MAX := 20.0           ## rad/s: a strike squares up faster (its first frame already turns it: Player._face_now)
+
+
+## The facing eased toward `to` at `rate` (1/s) with its turn capped at `cap` (FACE_MAX; the review's stand-in uses the same).
+static func turn_toward(from: float, to: float, rate: float, delta: float, cap := FACE_MAX) -> float:
 	var step := angle_difference(from, to) * (1.0 - exp(-rate * delta))
-	return from + clampf(step, -FACE_MAX * delta, FACE_MAX * delta)
+	return from + clampf(step, -cap * delta, cap * delta)

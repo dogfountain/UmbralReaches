@@ -45,39 +45,8 @@ func _setup_movement_fx() -> void:
 	player._charge_fx.top_level = true
 	player._charge_fx.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF   # placed every rendered frame at the drawn staff head
 	player.add_child(player._charge_fx)
-	# the Lance gathering at the staff head: an ember orb that swells with the charge, with its light
-	player._charge_orb = MeshInstance3D.new()
-	player._charge_orb.name = "ChargeOrb"
-	var orb := SphereMesh.new()
-	orb.radius = 0.5
-	orb.height = 1.0
-	orb.radial_segments = 16
-	orb.rings = 8
-	player._charge_orb.mesh = orb
-	var om := StandardMaterial3D.new()
-	om.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	om.albedo_color = Color(3.2, 1.3, 0.45)
-	player._charge_orb.material_override = om
-	player._charge_orb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	player._charge_orb.top_level = true
-	player._charge_orb.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF   # placed every rendered frame at the drawn staff head
-	player._charge_orb.visible = false
-	player.add_child(player._charge_orb)
-	player._charge_halo = MeshInstance3D.new()
-	player._charge_halo.name = "ChargeHalo"
-	player._charge_halo.mesh = orb
-	var hm := StandardMaterial3D.new()
-	hm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	hm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	hm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	hm.albedo_color = Color(1.6, 0.5, 0.15, 0.35)
-	hm.cull_mode = BaseMaterial3D.CULL_FRONT
-	player._charge_halo.material_override = hm
-	player._charge_halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	player._charge_halo.top_level = true
-	player._charge_halo.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF   # placed every rendered frame at the drawn staff head
-	player._charge_halo.visible = false
-	player.add_child(player._charge_halo)
+	# the Lance gathering at the staff head: its light (the ember orb is the real-FX kit's, LanceFx.charge; the sphere and
+	# halo built here were hidden every frame and never shown: L-10, 30 Nov)
 	player._charge_light = OmniLight3D.new()
 	player._charge_light.light_color = Color(1.0, 0.5, 0.2)
 	player._charge_light.shadow_enabled = false
@@ -146,14 +115,22 @@ func _slide_input(horiz: Vector3, wish: Vector3) -> void:
 		player._slide_queued = false
 		player._slide_latch = true
 		_try_slide(horiz, wish, player.slide_land_min, player.slide_land_gain * maxf(0.0, -player._air_vy))
-	elif Settings.using_pad and is_instance_valid(player._lock) and wish.length_squared() < 0.04:
-		pass                                     # r31: pad, locked on, stick idle: B is the guard (StaffArts)
 	elif Input.is_action_just_pressed("slide") and (is_instance_valid(player._lock) and not Input.is_action_pressed("sprint") \
 			or horiz.length() < player.slide_min_speed and wish.length_squared() > 0.04):
 		player._slide_latch = true                      # slow, or squared up to a foe: the slide key rolls
 		player.evasion._try_dodge(wish)
 	elif not player._slide_latch and _try_slide(horiz, wish, player.slide_min_speed, 0.0):
 		player._slide_latch = true
+
+
+## A press that is both the slide and the dodge (a pad's B, 30 Nov): the slide's when it would slide (at a run and not
+## squared up to a lock, or in the air, where it queues the landing's slide), else the dodge's roll.
+func slide_takes_press(speed: float) -> bool:
+	if not player._grounded:
+		return true
+	if is_instance_valid(player._lock) and not Input.is_action_pressed("sprint"):
+		return false
+	return speed >= player.slide_min_speed and player._slide_cd <= 0.0
 
 
 func _try_slide(horiz: Vector3, wish: Vector3, min_speed: float, bonus: float) -> bool:
@@ -166,7 +143,7 @@ func _try_slide(horiz: Vector3, wish: Vector3, min_speed: float, bonus: float) -
 	player._evade_t = maxf(player._evade_t, Player.SLIDE_EVADE)     # r30: the slide's start passes under a strike (no riposte)
 	player._evade_roll = true
 	player._slide_dir = (horiz if speed > 0.1 else wish).normalized()
-	_slide_speed = maxf(speed * player.slide_boost, player.sprint_speed * 1.15) + bonus
+	_slide_speed = minf(maxf(speed * player.slide_boost, player.sprint_speed * 1.15), player.sprint_speed * Player.SLIDE_ENTRY_MAX) + bonus   # (capped: WAN-16, 30 Nov)
 	_set_capsule(1.0)
 	player._slide_fx.emitting = true
 	(player._slide_fx.get_node("Sparks") as GPUParticles3D).emitting = true

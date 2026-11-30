@@ -8,18 +8,23 @@ extends Node
 ##              bolts at range and the staff up close feed the same Nova.
 ##              - the primary trigger (Rift Bolt) turns into the staff by itself when a foe stands
 ##                within CLOSE_R in front of you (or the lock target is within CLOSE_R + 0.8);
-##              - the staff key (G / mouse 4) always strikes; hold it for a HEAVY.
+##              - the staff key (G / mouse 4 / pad RB) always strikes; hold it for a HEAVY.
 ##              Each strike steps you in to the target (LUNGE_MAX) and squares you up to it.
 ## HEAVY        hold the staff key: drawn back overhead, released into a ground-shaking slam that
 ##              staggers anything not a boss at full draw.
-## GUARD        hold guard (X / mouse 5; pad: B while locked on, stick idle). The first PARRY_WIN
+## GUARD        hold guard (X / mouse 5 / pad LB). The first PARRY_WIN
 ##              seconds of a guard PARRY: the blow is turned, the attacker reels (riposted) and is
 ##              Marked, Breath comes back, and the next strike or bolt is a riposte. After that the
-##              guard BLOCKS what comes from the front: BLOCK_KEEP of the Gloom gets through and the
+##              guard BLOCKS what comes from the front: BLOCK_KEEP of the Wounds gets through and the
 ##              rest is paid in Breath; run dry and the guard breaks.
-## A strike that lands holds the whole world still for a few frames (Player.hitstop).
+## A strike that lands dips the world for a few frames (ImpactFeel.blow's eased bell, scaled by the impact setting).
+## (30 Nov, WAN-2) Every blow is multiplied by the wanderer's power (UpgradeDB.live "power": Kindled Will, the levels,
+## gear), like the spells: the staff grew with nothing before and fell to a third of the bolt late in the game. The
+## trigger only turns to the staff while he has the Breath for a strike; winded, it fires bolts.
 
 const FoeIndex := preload("res://core/enemy/foe_index.gd")
+const DB := preload("res://core/life/progression/upgrade_db.gd")
+const TickPhase := preload("res://core/util/tick_phase.gd")
 const CastFx := preload("res://core/vfx/cast_fx.gd")
 const Combo := preload("res://core/skills/combo.gd")
 const StaffSfx := preload("res://core/vfx/staff_sfx.gd")
@@ -38,18 +43,22 @@ const HEAVY_FULL := 0.85         ## seconds of draw for a full heavy
 const PARRY_WIN := 0.2
 const PARRY_RELOCK := 0.55       ## a guard pressed again this soon has no parry window (no mashing)
 const BLOCK_KEEP := 0.25
-const BLOCK_COST := 2.0          ## Breath per point of Gloom turned by a block
+const BLOCK_COST := 2.0          ## Breath per Wound turned by a block
 const GUARD_COS := 0.17          ## blocks blows from within ~80 degrees of the front
 const BROKEN_TIME := 0.9
 const RIPOSTE_MULT := 2.5
-const CUDGEL_PER_MARK := 0.7
+const CUDGEL_PER_MARK := 0.9     ## (30 Nov: 0.7 -> 0.9, and x power) the finisher's take per Mark
+const HEAVY_DMG := Vector2(3.5, 7.5)   ## (30 Nov: 3.0 - 6.5 -> 3.5 - 7.5, and x power) a heavy at no draw .. a full one
+const NO_BREATH_GAP := 0.6       ## "no breath" pops at most this often (a held trigger asked 60 times a second)
 
 ## [pose, damage, length (s), hit time (s), reach (m), radius (m), arc cos, marks, Breath]
+## (30 Nov: 1.2 / 1.2 / 2.3 -> 1.5 / 1.5 / 2.9, 4.7 a second at power 1, level with a cold held bolt (4.76): up close is
+## where the blows land, and it should not cost damage to stand there; with the Cudgel's Marks it is a little more)
 const STRIKE_COL := Color(1.5, 0.75, 2.8)     ## the staff's violet on a blow (smear, sparks, slam)
 const CHAIN := [
-	[&"strike_a", 1.2, 0.36, 0.13, 1.25, 1.35, 0.26, 1, Stamina.STRIKE],
-	[&"strike_b", 1.2, 0.36, 0.13, 1.25, 1.35, 0.26, 1, Stamina.STRIKE],
-	[&"strike_c", 2.3, 0.54, 0.21, 1.1, 2.0, -0.2, 1, Stamina.FINISHER],
+	[&"strike_a", 1.5, 0.36, 0.13, 1.25, 1.35, 0.26, 1, Stamina.STRIKE],
+	[&"strike_b", 1.5, 0.36, 0.13, 1.25, 1.35, 0.26, 1, Stamina.STRIKE],
+	[&"strike_c", 2.9, 0.54, 0.21, 1.1, 2.0, -0.2, 1, Stamina.FINISHER],
 ]
 
 var player: Player
@@ -76,6 +85,12 @@ var _parry_ok := false
 var _broken := 0.0
 var _close_frame := -1
 var _close: Node3D
+var _clock := 0.0                ## game seconds (this node's physics time): the parry relock counts on it (WAN-19)
+var _no_breath_at := -10.0       ## _clock when "no breath" last popped
+var staff_up := false           ## the trigger is the staff's (claims_primary, looked at ten times a second): the Hotbar shows it
+var _claim_t := 0.0
+var _ring_meshes := {}           ## the finisher's front ring by its shape (L-23: one mesh per shape, not one per blow)
+var _ring_mat: StandardMaterial3D
 var strikes_landed := 0          ## tests and the build sheet
 var parries := 0
 var blocks := 0
@@ -83,6 +98,7 @@ var blocks := 0
 
 func _ready() -> void:
 	player = get_parent() as Player
+	_claim_t = TickPhase.first(self, 0.1)
 
 
 # --- read-only surface -----------------------------------------------------------------------
@@ -94,6 +110,11 @@ func busy() -> bool:
 
 func guarding() -> bool:
 	return _guard_t >= 0.0
+
+
+## The guard broke on the blow being taken now (absorb set BROKEN_TIME this tick): the body reels with it (L-31).
+func just_broken() -> bool:
+	return _broken >= BROKEN_TIME - 0.0001
 
 
 ## Inside a guard's opening: a blow now is parried (Player.is_evading reads this).
@@ -120,11 +141,24 @@ func move_scale() -> float:
 	return 1.0
 
 
-## The primary trigger (Rift Bolt) is the staff's this tick: a foe is close, or a strike is going.
+## The primary trigger (Rift Bolt) is the staff's this tick: a foe is close and there is Breath for a strike, or a
+## strike is going. Winded, the trigger fires bolts (WAN-2: it did nothing at all, and "no breath" popped every tick).
 func claims_primary() -> bool:
 	if busy():
 		return true
-	return player != null and player.is_grounded() and close_target() != null
+	if player == null or not player.is_grounded():
+		return false
+	if Settings.get("staff_up_close") == false:
+		return false                                  # the player's choice: the trigger always fires bolts (WAN-2; Settings owns the option)
+	var st := player.stamina()
+	if st != null and not st.can(float(CHAIN[_next][8])):
+		return false
+	return close_target() != null
+
+
+## The wanderer's power on a blow (Kindled Will, the Remembrance's levels, gear): 1 before the Kindling has run.
+static func power() -> float:
+	return float(DB.get_mod("power", 1.0))
 
 
 ## The foe the staff should go for: the lock target when it is near, else the nearest living foe
@@ -206,6 +240,7 @@ var _wind_sent := -1.0
 func _physics_process(delta: float) -> void:
 	if player == null:
 		return
+	_clock += delta
 	_broken = maxf(0.0, _broken - delta)
 	_gap = maxf(0.0, _gap - delta)
 	if _gap <= 0.0 and _phase < 0:
@@ -220,6 +255,10 @@ func _physics_process(delta: float) -> void:
 		_end_guard()
 	_tick_strike(delta)
 	_tick_guard(delta)
+	_claim_t -= delta
+	if _claim_t <= 0.0:
+		_claim_t = TickPhase.next(_claim_t, 0.1)
+		staff_up = live and claims_primary()          # (the physics tick: close_target casts rays; the HUD only reads this)
 	var rig: Variant = player.get("_visual")
 	if rig is Object:
 		# the rig's two plain fields, written when they change (or the rig is a new one), not by name every tick
@@ -238,9 +277,8 @@ func _input_ok() -> bool:
 
 
 func _read_input(delta: float) -> void:
-	# guard: its own key, or (pad) the slide button while locked on with the stick idle
-	var g := _held(&"guard") or (Settings.using_pad and player.lock_target() != null and _held(&"slide") \
-			and Input.get_vector("move_left", "move_right", "move_forward", "move_back").length() < 0.2)
+	# guard: its own key (pad LB since 30 Nov; it was B held while locked on with the stick idle, which is the dodge now)
+	var g := _held(&"guard")
 	if g and _guard_t < 0.0 and _phase < 0 and not _drawing and _broken <= 0.0 and player.is_grounded():
 		_start_guard()
 	elif not g and _guard_t >= 0.0:
@@ -307,7 +345,7 @@ func _begin(i: int, tgt: Node3D) -> bool:
 	var c: Array = CHAIN[i]
 	var st := player.stamina()
 	if st and not st.spend(float(c[8])):
-		HitText.pop(player.global_position + Vector3.UP * 2.2, "no breath", Color(0.75, 0.8, 0.95))
+		_say_no_breath()
 		return false
 	_phase = i
 	_t = 0.0
@@ -328,7 +366,7 @@ func _begin(i: int, tgt: Node3D) -> bool:
 func heavy(c: float) -> bool:
 	var st := player.stamina()
 	if st and not st.spend(Stamina.HEAVY):
-		HitText.pop(player.global_position + Vector3.UP * 2.2, "no breath", Color(0.75, 0.8, 0.95))
+		_say_no_breath()
 		return false
 	_phase = 3
 	_t = 0.0
@@ -344,6 +382,15 @@ func heavy(c: float) -> bool:
 	player.call("_visual_pose", &"heavy")
 	StaffSfx.play("swish", player.global_position + Vector3.UP * 1.4, 0.0, 0.7)
 	return true
+
+
+## "no breath" over the head, at most every NO_BREATH_GAP (it filled the 24-label hit-text pool and pushed the real
+## damage numbers off).
+func _say_no_breath() -> void:
+	if _clock - _no_breath_at < NO_BREATH_GAP:
+		return
+	_no_breath_at = _clock
+	HitText.pop(player.global_position + Vector3.UP * 2.2, "no breath", Color(0.75, 0.8, 0.95))
 
 
 func _aim_lunge(tgt: Node3D, over: float) -> void:
@@ -413,14 +460,16 @@ func _land_blow() -> void:
 	var radius := float(c[5])
 	var arc := float(c[6])
 	var marks := int(c[7])
+	var pw := power()
 	if heavy_hit:
-		dmg = lerpf(3.0, 6.5, _heavy_c)
+		dmg = lerpf(HEAVY_DMG.x, HEAVY_DMG.y, _heavy_c)
 		reach = 1.2
 		radius = lerpf(2.1, 3.0, _heavy_c)
 		arc = -0.3
 		marks = 2 if _heavy_c >= 0.99 else 1
 	if _riposte:
 		dmg *= RIPOSTE_MULT
+	dmg *= pw
 	var vis := player.get("_visual") as CharacterRig
 	var fwd := -vis.global_basis.z
 	fwd.y = 0.0
@@ -451,9 +500,9 @@ func _land_blow() -> void:
 		if finisher and not heavy_hit:
 			var mk := e.take_marks()
 			if mk > 0:
-				hit += CUDGEL_PER_MARK * float(mk)
+				hit += CUDGEL_PER_MARK * float(mk) * pw
 				if mk >= 2:
-					Combo.note("RIFT CUDGEL", e.global_position + Vector3.UP * e.hp_bar_y, Color(1.3, 0.7, 2.6), "+%.1f" % (CUDGEL_PER_MARK * float(mk)))
+					Combo.note("RIFT CUDGEL", e.global_position + Vector3.UP * e.hp_bar_y, Color(1.3, 0.7, 2.6), "+%.1f" % (CUDGEL_PER_MARK * float(mk) * pw))
 		if marks > 0:
 			e.add_mark(marks)
 		var cs: Node = player.call("combat") if player.has_method("combat") else null
@@ -506,8 +555,9 @@ func _foes_in(centre: Vector3, radius: float) -> Array[Enemy]:
 				n = n.get_parent()
 			if n is Enemy and (n as Enemy).is_alive() and not out.has(n):
 				out.append(n as Enemy)
-	# a body with no hurtbox in reach (a squat crawler, a foe half in the ground): its centre counts
-	for node in get_tree().get_nodes_in_group(Groups.ENEMY):
+	# a body with no hurtbox in reach (a squat crawler, a foe half in the ground): its centre counts (the foes near, not the
+	# whole night's group: L-22's class, 30 Nov)
+	for node in FoeIndex.around(get_tree(), centre, radius + 2.0):
 		var e := node as Enemy
 		if e and e.is_alive() and not out.has(e) and (e.global_position + Vector3.UP * 0.6).distance_to(centre) <= radius + _girth(e) * 0.5:
 			out.append(e)
@@ -517,7 +567,7 @@ func _foes_in(centre: Vector3, radius: float) -> Array[Enemy]:
 # --- guard -----------------------------------------------------------------------------------
 
 func _start_guard() -> void:
-	var now := Time.get_ticks_msec() * 0.001
+	var now := _clock                                 # (game seconds: WAN-19, 30 Nov)
 	_parry_ok = now - _last_guard >= PARRY_RELOCK
 	_last_guard = now
 	_guard_t = 0.0
@@ -619,10 +669,43 @@ func to_front(from_pos: Vector3) -> Vector3:
 
 ## The finisher's ring: only the front of the circle, cut on the arc the blow itself keeps
 ## (directions from the body at least `arc` against the facing), out to the same radius.
+## (30 Nov, L-23) the cut ring is the same for the same blow, so one mesh per shape is kept (built facing +X and turned to
+## the blow), and one additive material: each ring fades by its own instance transparency, not a material of its own.
 func _front_ring(body: Vector3, centre: Vector3, fwd: Vector3, radius: float, arc: float) -> void:
 	var host := get_tree().current_scene
 	if host == null:
 		return
+	var reach := Vector2(centre.x - body.x, centre.z - body.z).length()
+	var key := Vector3i(roundi(reach * 10.0), roundi(radius * 10.0), roundi(arc * 100.0))
+	var mesh: ArrayMesh = _ring_meshes.get(key)
+	if mesh == null:
+		mesh = _ring_mesh(reach, radius, arc)
+		if mesh == null:
+			return
+		_ring_meshes[key] = mesh
+	if _ring_mat == null:
+		_ring_mat = StandardMaterial3D.new()
+		_ring_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_ring_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		_ring_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_ring_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		_ring_mat.albedo_color = Color(1.2, 0.55, 2.8, 0.9)
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.material_override = _ring_mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	host.add_child(mi)
+	mi.global_position = centre + Vector3.UP * 0.12
+	mi.rotation = Vector3(0.0, atan2(-fwd.z, fwd.x), 0.0)          # the mesh's +X onto the blow's facing
+	mi.scale = Vector3(radius * 0.35, 1.0, radius * 0.35)
+	var tw := mi.create_tween().set_parallel(true)
+	tw.tween_property(mi, "scale", Vector3(radius, 1.0, radius), 0.3).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tw.tween_property(mi, "transparency", 1.0, 0.3)
+	tw.chain().tween_callback(mi.queue_free)
+
+
+## A unit ring (scaled to `radius` by its node) round a centre `reach` ahead along +X, kept where the blow's arc keeps it.
+static func _ring_mesh(reach: float, radius: float, arc: float) -> ArrayMesh:
 	const N := 48
 	const W := 0.09
 	var verts := PackedVector3Array()
@@ -631,11 +714,9 @@ func _front_ring(body: Vector3, centre: Vector3, fwd: Vector3, radius: float, ar
 	for i in N + 1:
 		var a := TAU * float(i) / float(N)
 		var dir := Vector3(cos(a), 0.0, sin(a))
-		var p := centre + dir * radius
-		var to := p - body
-		to.y = 0.0
+		var to := Vector3(reach, 0.0, 0.0) + dir * radius
 		var d := to.length()
-		keep.append(d <= 0.6 or (to / d).dot(fwd) >= arc)
+		keep.append(d <= 0.6 or to.x / d >= arc)
 		verts.append(dir * (1.0 - W))
 		verts.append(dir)
 	for i in N:
@@ -643,27 +724,11 @@ func _front_ring(body: Vector3, centre: Vector3, fwd: Vector3, radius: float, ar
 			var o := i * 2
 			idx.append_array([o, o + 1, o + 3, o, o + 3, o + 2])
 	if idx.is_empty():
-		return
+		return null
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = verts
 	arrays[Mesh.ARRAY_INDEX] = idx
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	mat.albedo_color = Color(1.2, 0.55, 2.8, 0.9)
-	var mi := MeshInstance3D.new()
-	mi.mesh = mesh
-	mi.material_override = mat
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	host.add_child(mi)
-	mi.global_position = centre + Vector3.UP * 0.12
-	mi.scale = Vector3(radius * 0.35, 1.0, radius * 0.35)
-	var tw := mi.create_tween().set_parallel(true)
-	tw.tween_property(mi, "scale", Vector3(radius, 1.0, radius), 0.3).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	tw.tween_property(mat, "albedo_color:a", 0.0, 0.3)
-	tw.chain().tween_callback(mi.queue_free)
+	return mesh

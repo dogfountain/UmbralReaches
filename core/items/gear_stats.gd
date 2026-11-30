@@ -3,7 +3,8 @@ extends RefCounted
 ## calls `apply(m)` last, so worn gear lands in the same live modifier table the skills and the
 ## progression runtime already read (power, cd, gloom_add, dark_mult, lit_mult, kill_relief,
 ## step_range, step_cd, lash_power, mark_dmg, lance_charge, lance_blast, ward_life, well_life,
-## lash_every and the behaviour flags). Nothing in player.gd or the skills reads gear directly.
+## wounds_add, breath_add and the legends' behaviour flags). Nothing in player.gd or the skills reads gear directly
+## (kindling.gd writes Wounds and Breath onto the wanderer).
 ## Load by path (no class_name): const GearStats := preload("res://core/items/gear_stats.gd")
 ##
 ## State: Travel.system_state("gear") = {bag: [piece], worn: {slot -> uid}, next_uid, pity, ...}
@@ -94,9 +95,6 @@ static func contributions(st: Dictionary) -> Dictionary:
 		var lg := String(p.get("legend", ""))
 		if GearDB.LEGENDS.has(lg):
 			flags.append_array(GearDB.LEGENDS[lg].get("flags", []))
-		var tr := String(p.get("trait", ""))          # r36: a piece's trait
-		if GearDB.TRAITS.has(tr):
-			flags.append_array(GearDB.TRAITS[tr].get("flags", []))
 	var counts := set_counts(st)
 	for s: String in counts:
 		var sd: Dictionary = GearDB.SETS.get(s, {})
@@ -141,11 +139,15 @@ const FLAG_NAMES := {"rosary": "burning foes gather Marks", "hook": "the Tether 
 static func summary(st: Dictionary) -> PackedStringArray:
 	var m := {"power": 1.0, "cd": 1.0, "gloom_add": 0.0, "dark_mult": 1.0, "lit_mult": 1.0, "kill_relief": 0.0,
 		"step_range": 0.0, "step_cd": 1.0, "lash_power": 1.0, "mark_dmg": 0.0, "lance_charge": 1.0, "lance_blast": 0.0,
-		"ward_life": 0.0, "well_life": 0.0, "lash_every": 3}
-	var tmp := m
+		"ward_life": 0.0, "well_life": 0.0, "lash_every": 3, "wounds_add": 0.0, "breath_add": 0.0}
+	var tmp := m                                     # (one table: fold() fills it in place)
 	var c := contributions(st)
 	fold(tmp, c)
 	var out := PackedStringArray()
+	if float(tmp.wounds_add) > 0.0:
+		out.append("+%d Wounds" % roundi(float(tmp.wounds_add)))
+	if float(tmp.breath_add) > 0.0:
+		out.append("+%d Breath" % roundi(float(tmp.breath_add)))
 	if float(tmp.power) > 1.0001:
 		out.append("+%d%% spell power" % roundi((float(tmp.power) - 1.0) * 100.0))
 	if float(tmp.cd) < 0.9999:
@@ -196,7 +198,8 @@ const STAT_NAMES := {"power": ["spell power", false, true], "cd": ["faster spell
 	"lance_charge": ["faster Lance charge", true, true], "lance_blast": ["Lance burst (m)", false, false],
 	"ward_life": ["Lantern Ward (s)", false, false], "well_life": ["Umbral Well (s)", false, false],
 	"shade_life": ["Bound Shade (s)", false, false], "tether_reach": ["Rift Tether reach (m)", false, false],
-	"peal_reach": ["Founder's Peal reach (m)", false, false], "ash_find": ["grave ash a kill", false, true]}
+	"peal_reach": ["Founder's Peal reach (m)", false, false], "ash_find": ["grave ash a kill", false, true],
+	"wounds_add": ["Wounds", false, false], "breath_add": ["Breath", false, false]}
 
 
 ## {mod key -> value} for one piece alone (base + affixes; "mul" affixes as their offset from 1).

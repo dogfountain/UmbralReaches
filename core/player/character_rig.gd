@@ -147,12 +147,13 @@ const HARD_LAND := 11.0           ## m/s down: a landing this hard folds the kne
 ## lengths and the follow-through springs carry the settle past them. CAST_PEAK: where a repeat picks
 ## up while the staff is still out.
 const CAST_LEN := {&"bolt": 0.42, &"lance": 0.62, &"nova": 0.9, &"ward": 1.0, &"step": 0.55, &"greet": 0.9, &"reach": 0.7,
-	&"tether": 0.75, &"well": 0.95, &"familiar": 0.85,
+	&"tether": 0.75, &"well": 0.95, &"familiar": 0.85, &"peal": 0.9, &"storm": 0.62, &"knives": 0.38,
 	&"strike_a": 0.38, &"strike_b": 0.38, &"strike_c": 0.56, &"heavy": 0.66, &"parry": 0.42}   # r31 staff arts
 const CAST_PEAK := {&"bolt": 0.06, &"lance": 0.1, &"strike_a": 0.05, &"strike_b": 0.05, &"parry": 0.06}
 # r31 staff arts and the cloak-glide (Player / StaffArts feed these; 0..1 blends)
 var guard := 0.0                    ## the staff held crosswise before the body
 var wind := 0.0                     ## a heavy strike drawn back overhead
+var heat := 0.0                     ## the staff's heat, 0..1 (SkillBook.heat): the orb's light runs hot and unsteady with it (WAN-7)
 var glide := 0.0                    ## the robe spread as a sail, arms wide
 var _strike_frame := Basis.IDENTITY ## the staff's swing for the current strike (applied in _moves_pose)
 var _strike_k := 0.0
@@ -445,6 +446,9 @@ func animate(vel: Vector3, on_floor: bool, delta: float) -> void:
 	if wclips != null and wclips.active:
 		wclips.animate(vel, on_floor, delta)
 		return
+	# Everything below is the procedural hero animation: kept, by decision (L-30, 30 Nov), as the fallback that poses him when
+	# art/models/aaa/wanderer.glb or its clips fail to load (WClips.available() / setup() false), never in a normal run. It
+	# is not to be grown; a change to how he moves goes in the clip runtime (wanderer_clips.gd).
 	var flat := Vector3(vel.x, 0.0, vel.z)
 	var speed := flat.length()
 	_vy = vel.y
@@ -558,14 +562,16 @@ func animate(vel: Vector3, on_floor: bool, delta: float) -> void:
 		if _tip_hist.size() >= TIP_HIST:
 			_tip_hist.remove_at(0)
 		_tip_hist.append(_orb.global_position)
-		_orb_light.light_energy = 1.3 + sin(_t * 3.1) * 0.15 + (_gesture + _cast_glow) * 3.5 + charge * (4.0 + sin(_t * 31.0) * 0.6)
+		_orb_light.light_energy = 1.3 + sin(_t * 3.1) * 0.15 + (_gesture + _cast_glow) * 3.5 + charge * (4.0 + sin(_t * 31.0) * 0.6) \
+				+ heat * heat * 1.4 * (1.0 + sin(_t * 19.0) * 0.3)
 		_orb.scale = Vector3.ONE * (1.0 + charge * 0.7)
 		if _trail:
 			var run := clampf((speed - walk_speed * 0.85) / maxf(sprint_speed - walk_speed, 0.2), 0.0, 1.0)
 			_trail.amount_ratio = lerpf(1.0, 0.16, run)
 			_trail.lifetime = lerpf(1.15, 0.38, run)
 	if _lantern_light:
-		_lantern_light.light_energy = (1.15 + sin(_t * 13.0) * 0.05 + sin(_t * 7.3) * 0.035) * (1.0 + 0.4 * float(idle_ctx.get("dark", 0.0)))   # the lantern matters most where nothing else is lit
+		_lantern_light.light_energy = (1.15 + sin(_t * 13.0) * 0.05 + sin(_t * 7.3) * 0.035) * (1.0 + 0.4 * float(idle_ctx.get("dark", 0.0))) \
+				* float(_lantern_light.get_meta(&"gear_energy", 1.0))   # the lantern matters most where nothing else is lit; x the worn glass's brightness (WAN-15)
 	if hero:
 		_swing("lantern", _lantern, 0.26, Vector3.ZERO, body, delta)
 		_swing("satchel", _equipped.get("satchel"), 0.3, Vector3.ZERO, body, delta)
@@ -1124,7 +1130,8 @@ func hurt_react(from_world: Vector3, amount := 10.0) -> void:
 			dir = Vector2(l.x, -l.z).normalized()
 	var k := clampf(0.55 + amount * 0.025, 0.55, 1.0)
 	if wclips != null and wclips.active:
-		wclips.hit(dir, amount)
+		var wm: Variant = get_parent().get("wounds_max") if get_parent() != null else null
+		wclips.hit(dir, amount, maxf(40.0, 0.3 * float(wm)) if wm != null else 40.0)     # (WAN-6, 30 Nov)
 		return
 	_hit_sv += Vector2(dir.y, dir.x) * 7.0 * k
 	_hit_t = maxf(_hit_t, k)
@@ -1523,7 +1530,7 @@ func _push_cloth(f: float) -> void:
 
 ## Where the staff orb is DRAWN this rendered frame (its driver moves on physics ticks; the body
 ## and the merged skin are interpolated between them). For things placed every frame on the orb.
-## The staff head's last few physics positions, oldest first: the path of a swing (CastFx.swipe).
+## The staff head's last few physics positions, oldest first: the path of a swing.
 func staff_arc() -> PackedVector3Array:
 	return _tip_hist.duplicate()
 

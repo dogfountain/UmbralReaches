@@ -23,9 +23,17 @@ var _chain := 0
 var _last := -10.0
 
 
+## Game seconds (the wanderer's physics clock: slowed with the world) for the chain window (WAN-19, 30 Nov: it was the
+## wall clock, so a slow-motion beat ate the window). The Kindling's bolt keeps its own clock for its own window.
+static func _clock(book: SkillBook) -> float:
+	if book != null and book.player != null:
+		return book.player.now()
+	return Time.get_ticks_msec() * 0.001
+
+
 ## Where the chain stands: two pips fill, the third is the Lash (the slot lights when it is next).
-func pips(_book: SkillBook) -> Vector2i:
-	var now := Time.get_ticks_msec() * 0.001
+func pips(book: SkillBook) -> Vector2i:
+	var now := _clock(book)
 	if now - _last > CHAIN_WINDOW:
 		return Vector2i(0, 3)
 	return Vector2i(_chain % 3, 3)
@@ -34,18 +42,21 @@ func pips(_book: SkillBook) -> Vector2i:
 func primed(book: SkillBook) -> bool:
 	if book.player and book.player.get("_riposte_ready") == true:
 		return true
-	var now := Time.get_ticks_msec() * 0.001
+	var now := _clock(book)
 	return now - _last <= CHAIN_WINDOW and _chain % 3 == 2
 
 
 func cast(book: SkillBook, _charge: float) -> bool:
-	var now := Time.get_ticks_msec() * 0.001
+	var now := _clock(book)
 	_chain = _chain + 1 if now - _last <= CHAIN_WINDOW else 1
 	_last = now
 	var lash := book.player.consume_riposte() or _chain % 3 == 0
 	var cfg := {"dmg": 1.0, "blast": 1.8, "speed": 34.0, "marks": 1}
 	if lash:
 		cfg = {"dmg": 2.0, "blast": 3.2, "speed": 38.0, "marks": 2, "empower": true}
+	var power := spell_power()
+	cfg.dmg = float(cfg.dmg) * power
+	cfg.power = power
 	var thorn := String(Travel.relics.get("thorn", ""))
 	if thorn != "":
 		cfg["thorn"] = thorn

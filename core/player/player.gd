@@ -45,7 +45,7 @@ var mount: PlayerMount = PlayerMount.new(self)
 var invert_y := false
 @export var stick_sensitivity := 2.6
 @export var pitch_min := -1.0
-@export var pitch_max := 0.6
+@export var pitch_max := 1.0            ## look up (rad): 57 deg (30 Nov, CAM-29: it was 0.6, 34 deg, in a game about the sky; the boom shortens toward it)
 @export_group("Gloom")
 @export var gloom_max := 100.0
 @export var gloom_rate_dark := 0.75     ## per second away from light: ~2 min 13 s of open dark fills the bar
@@ -69,12 +69,16 @@ var checkpoint := Vector3.ZERO
 var ward_drain_left := 0.0              ## Gloom the current Lantern Ward may still drain (LanternWard sets it)
 
 const SPRINT_DARK_MULT := 1.5           ## sprinting in the dark gathers Gloom this much faster (noise)
-const FIGHT_GATHER := 0.28              ## a live boss arena keeps this share of the place's gather (about 8 min from empty to a Shade; open dark is 2 min 13 s)
+const FIGHT_GATHER := 0.28              ## a live boss arena keeps this share of the place's gather (about 8 min from empty to a Shade on the place's gather alone; open dark is 2 min 13 s). Spells add their Gloom on top, halved in an arena (SkillBook.ARENA_GLOOM; WAN-12, 30 Nov)
 const SLIDE_EVADE := 0.22               ## a slide's first moments pass under strikes, like a roll
 var _ash_banked := -1                   ## grave ash held at the last fire; above it is "carried"
+## (30 Nov, CAM-10) a cutscene or a framed conversation holds the wanderer: no move, look, jump, roll, slide, cast, strike or
+## use is read while it is true, but his physics, gravity, the rig and the follow camera keep running (he lands, he breathes).
+## Cine._lock() sets it when it is there ("input_locked" in player); debug_drive (a scene's own walk) still drives him.
+var input_locked := false
+var stride_until := 0.0                 ## the Forty-First Stone (PlayerEvasion._capstones): faster, and a free run, until this now()
+const STRIDE_MULT := 1.25
 var hollow_count := 0
-var _wait := 0.0
-var _waiting := false
 var _yaw := 0.0
 var _pitch := -0.18
 var _t := 0.0
@@ -107,7 +111,7 @@ const Grapple := preload("res://core/player/grapple.gd")
 const BreathMeter := preload("res://ui/breath_meter.gd")
 const PERFECT_T := 0.2                  ## a dodge roll that a blow meets this early is a perfect dodge
 const FALL_HURT_V := 14.0               ## landings harder than this (m/s down, ~5 m) wound you ...
-const FALL_GLOOM := 2.6                 ## ... this much per m/s over (halved when rolled out), never to wounds_max
+const FALL_WOUND := 2.6                 ## ... this many Wounds per m/s over (halved when rolled out), never to wounds_max (was FALL_GLOOM: WAN-20)
 const GLIDE_SINK := 2.3                 ## m/s down under the spread robe
 const GLIDE_SPEED := 8.8
 const GLIDE_TURN := 2.6                 ## rad/s
@@ -152,8 +156,6 @@ var _col_y := 0.85
 var _slide_fx: GPUParticles3D
 var _slide_sfx: AudioStreamPlayer3D
 var _charge_fx: GPUParticles3D
-var _charge_orb: MeshInstance3D
-var _charge_halo: MeshInstance3D
 var _charge_light: OmniLight3D
 var _charge_sfx: AudioStreamPlayer3D
 var _tp_offset := Vector3.ZERO          ## camera trails the body across a teleport, decays fast
@@ -163,7 +165,9 @@ const MANTLE_MAX := 1.1                 ## ledge top this far above the feet (wi
 const MANTLE_TIME := 0.24
 const APEX_GRAVITY := 0.62              ## gravity scale near the top of a held jump (a little hang)
 const FALL_GRAVITY := 1.3               ## gravity scale while falling (snappier landings)
-const SLIDE_HOP_BOOST := 1.08           ## jumping out of a slide keeps its speed, plus a little
+const SLIDE_HOP_BOOST := 1.08           ## jumping out of a slide keeps its speed, plus a little (for Stamina.HOP Breath)
+const SLIDE_HOP_MAX := 1.4              ## ... up to sprint x this (10.5 m/s; was 1.7, WAN-16)
+const SLIDE_ENTRY_MAX := 1.4            ## a slide starts at most at sprint x this (a hop's landing fed x1.3 into the next slide)
 const STEP_DOWN := 0.5                  ## walking off a drop this small keeps you on the ground
 const SLOPE_UPHILL_SLOW := 0.32         ## speed lost per unit of uphill grade (25 deg: -13 %)
 const SLOPE_DOWNHILL_GAIN := 0.08
@@ -302,6 +306,8 @@ func _ready() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if input_locked:
+		return                                    # a scene holds him (CAM-10): no look, no use, no lock
 	if event is InputEventJoypadButton and event.is_action_pressed("sprint"):
 		_sprint_latch = not _sprint_latch      # pad: L3 latches the sprint until you stop (holding a stick click hurts)
 		return
@@ -344,7 +350,7 @@ func _process(delta: float) -> void:
 		# the real game, never under a zz/ harness, and never from a window in the background.
 		if owner != null and get_tree().current_scene == owner and DisplayServer.window_is_focused():
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-	var look := Input.get_vector("look_left", "look_right", "look_up", "look_down")
+	var look := Input.get_vector("look_left", "look_right", "look_up", "look_down") if not input_locked else Vector2.ZERO
 	if is_instance_valid(_lock):
 		if absf(look.x) < 0.4:
 			_stick_armed = true                      # back to the middle before the next swap
@@ -423,6 +429,9 @@ func _physics_process(delta: float) -> void:
 	camera_ctl._spring3(true, 11.0, delta)                 # critically damped: no velocity kick on a step
 	_shade_lock = maxf(0.0, _shade_lock - delta)
 	_evade_t = maxf(0.0, _evade_t - delta)
+	_regrab = maxf(0.0, _regrab - delta)              # (counted here, before the states that return early: L-25, 30 Nov)
+	_roll_cd = maxf(0.0, _roll_cd - delta)
+	_kick_lock = maxf(0.0, _kick_lock - delta)
 	evasion._tick_unseen()
 	_combat_t = maxf(0.0, _combat_t - delta)
 	if _mantle_t >= 0.0:
@@ -446,7 +455,7 @@ func _physics_process(delta: float) -> void:
 		if _debug_drive:
 			wish = _debug_wish
 			sprint = _debug_sprint
-		else:
+		elif not input_locked:
 			var v := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 			wish = Basis(Vector3.UP, _yaw) * Vector3(v.x, 0.0, v.y)
 			if v.length_squared() < 0.04:
@@ -465,7 +474,7 @@ func _physics_process(delta: float) -> void:
 		# r31 Breath: winded, no sprint; hunted (a foe awake near), the sprint spends it
 		if _stam.winded or (_arts != null and (_arts.guarding() or _arts.busy())):
 			sprint = false
-		elif _stam.in_fight() and _grounded and wish.length_squared() > 0.04:
+		elif _stam.in_fight() and _grounded and wish.length_squared() > 0.04 and stride_until <= _t:
 			_stam.drain(Stamina.SPRINT_COST * delta)
 	targeting._lock_tick(delta)
 	if _climb_t >= 0.0:
@@ -478,9 +487,17 @@ func _physics_process(delta: float) -> void:
 		traversal._tick_vault(delta)
 		return
 	_dodge_buf = maxf(0.0, _dodge_buf - delta)
-	if not _hollowing:
+	if not _hollowing and not input_locked:
 		if Input.is_action_just_pressed("dodge"):
-			_dodge_buf = DODGE_BUFFER
+			# (30 Nov: a pad's B is the dodge and the slide: at a run, or in the air, the press is the slide's)
+			if Input.is_action_just_pressed("slide"):
+				if locomotion.slide_takes_press(Vector2(velocity.x, velocity.z).length()):
+					pass
+				else:
+					_slide_latch = true                  # the roll had this press: held on, it does not slide after it
+					_dodge_buf = DODGE_BUFFER
+			else:
+				_dodge_buf = DODGE_BUFFER
 		if _dodge_buf > 0.0 and evasion._try_dodge(wish):
 			_dodge_buf = 0.0                         # a press a hair early still rolls when the cooldown ends
 	_slide_cd = maxf(0.0, _slide_cd - delta)
@@ -510,7 +527,7 @@ func _physics_process(delta: float) -> void:
 		velocity.x = horiz.x
 		velocity.z = horiz.z
 	else:
-		var target := wish * (sprint_speed if sprint else walk_speed) * _book.move_scale() * (float(_arts.move_scale()) if _arts != null else 1.0) * WxState.speed * WxState.ground_speed     # (deep snow and flood under him: core/weather/cover_sim.gd)
+		var target := wish * (sprint_speed if sprint else walk_speed) * (STRIDE_MULT if stride_until > _t else 1.0) * _book.move_scale() * (float(_arts.move_scale()) if _arts != null else 1.0) * WxState.speed * WxState.ground_speed     # (deep snow and flood under him: core/weather/cover_sim.gd)
 		var cur := Vector3(velocity.x, 0.0, velocity.z)
 		if not _grounded:
 			cur = locomotion.air_redirect(cur, delta)
@@ -535,7 +552,7 @@ func _physics_process(delta: float) -> void:
 			horiz = cur * exp(-air_drag * delta)
 		velocity.x = horiz.x
 		velocity.z = horiz.z
-		if not _hollowing:
+		if not _hollowing and not input_locked:
 			locomotion._slide_input(horiz, wish)
 			if traversal._try_vault(horiz, wish):
 				_tick_always(delta)
@@ -546,7 +563,7 @@ func _physics_process(delta: float) -> void:
 	# late is silently dropped, which is most of what made the movement feel unresponsive.
 	_coyote = coyote_time if _grounded else maxf(0.0, _coyote - delta)
 	_buffered_jump = maxf(0.0, _buffered_jump - delta)
-	if not _hollowing:
+	if not _hollowing and not input_locked:
 		if Input.is_action_just_pressed("jump"):
 			if traversal._can_wallkick(wish):
 				traversal._wall_kick(wish)
@@ -573,10 +590,13 @@ func _physics_process(delta: float) -> void:
 	if _buffered_jump > 0.0 and _coyote > 0.0:
 		if _sliding:
 			locomotion._end_slide()                 # slide-hop: the slide's speed carries into the jump, plus a little
-			var hv := Vector2(velocity.x, velocity.z) * SLIDE_HOP_BOOST
-			hv = hv.limit_length(sprint_speed * 1.7)
-			velocity.x = hv.x
-			velocity.z = hv.y
+			# (30 Nov, WAN-16) it was free and chained at up to sprint x1.7 (12.75 m/s, past the gallop's 11 and twice the
+			# Shade's 6): now the boost costs a hop's Breath and stops at SLIDE_HOP_MAX; with no Breath it is a plain jump
+			if _stam == null or _stam.spend(Stamina.HOP):
+				var hv := Vector2(velocity.x, velocity.z) * SLIDE_HOP_BOOST
+				hv = hv.limit_length(sprint_speed * SLIDE_HOP_MAX)
+				velocity.x = hv.x
+				velocity.z = hv.y
 		velocity.y = jump_velocity
 		_buffered_jump = 0.0
 		_coyote = 0.0
@@ -712,6 +732,28 @@ static func place_gather(place_rate: float, in_fight: bool, sprinting: bool) -> 
 	return rate
 
 
+## A live boss fight here (the Gloom's own 4 Hz look, PlayerVitals): spells' Gloom is halved in one (SkillBook.ARENA_GLOOM).
+func in_boss_fight() -> bool:
+	return vitals._in_fight
+
+
+## Game seconds: physics time, slowed and paused with the world. The short combat windows (the hurt grace, the riposte,
+## the staff's parry relock) count on it; on the wall clock they shrank in slow motion and a fixed-fps test did not see
+## them as the game does (PROBLEMS, wall-clock windows; WAN-19, 30 Nov).
+func now() -> float:
+	return _t
+
+
+## The view's yaw and pitch (radians): what the foes' flank reads and the boss frame follow (EN, fix_05_enemies.md: they read
+## the private `_yaw` / `_pitch`).
+func view_yaw() -> float:
+	return _yaw
+
+
+func view_pitch() -> float:
+	return _pitch
+
+
 ## True while any BossArena (or arena-like node in the "boss_arena" group) has a live fight.
 static func boss_fight_active(tree: SceneTree) -> bool:
 	if tree == null:
@@ -746,13 +788,13 @@ func is_hollowing() -> bool:
 
 
 func skills_locked() -> bool:
-	return _hollowing or _step_t > 0.0 or _mantle_t >= 0.0 or traversal._trav_busy() \
+	return _hollowing or input_locked or _step_t > 0.0 or _mantle_t >= 0.0 or traversal._trav_busy() \
 			or (_arts != null and (_arts.busy() or _arts.guarding())) or (_grapple != null and _grapple.pulling())
 
 
 ## r31: what stops the staff arts and the Tether line (spells being busy does not).
 func skills_locked_for_arts() -> bool:
-	return _hollowing or _step_t > 0.0 or _mantle_t >= 0.0 or traversal._trav_busy() or (_grapple != null and _grapple.pulling())
+	return _hollowing or input_locked or _step_t > 0.0 or _mantle_t >= 0.0 or traversal._trav_busy() or (_grapple != null and _grapple.pulling())
 
 
 func note_combat() -> void:
@@ -776,12 +818,6 @@ func grapple() -> Node:
 ## SkillBook asks: is the primary trigger the staff's this tick (a foe in your face)?
 func melee_claims_primary() -> bool:
 	return _arts != null and _arts.claims_primary()
-
-
-## Hitstop: the whole world held at `scale` for `sec` real seconds (a strike landing, a parry).
-## Stacks with other slow-motion through TimeSlow: the slowest live request wins.
-func hitstop(sec: float, scale := 0.05) -> void:
-	TimeSlow.request(get_tree(), scale, sec)
 
 
 func _visual_pose(kind: StringName) -> void:
@@ -890,9 +926,9 @@ func _nearest_foe() -> Enemy: return targeting._nearest_foe()
 func current_target() -> Node3D: return targeting.current_target()
 func set_view(yaw: float, pitch: float) -> void: camera_ctl.set_view(yaw, pitch)
 func cast_impulse() -> void: camera_ctl.cast_impulse()
-## Camera punch, 0..1. Rides the existing land-dip pitch channel.
+## Camera punch, 0..1. Rides the camera's shake channel (PlayerCamera.kick; CAM-30, 30 Nov: it said the land-dip pitch channel).
 func kick(amount: float) -> void: camera_ctl.kick(amount)
-## Lava: a heavy Gloom burn and a throw back to the last solid ground (see Lava).
+## Lava: a heavy burn (Wounds) and a throw back to the last solid ground (see Lava).
 func lava_burn(amount: float, star := false) -> void: vitals.lava_burn(amount, star)
 ## A strike or pounce passed through you during a Rift Step: slow time, stagger and mark the
 ## attacker, and arm a free Rift Lash on your next bolt.

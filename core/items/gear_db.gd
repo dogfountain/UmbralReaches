@@ -6,7 +6,7 @@ extends RefCounted
 ##
 ## Four slots, each fitted to something the wanderer already carries (nothing new is modelled):
 ##   focus     a fitting bound under the staff's orb          base: spell power
-##   vestment  a stole or scapular worn over the coat          base: Gloom held
+##   vestment  a stole or scapular worn over the coat          base: Wounds (armour; was Gloom held until 30 Nov, WAN-1)
 ##   lantern   the horn-glass of the hand lantern              base: Lantern Ward / Umbral Well hold
 ##   girdle    the cord or belt the satchel hangs from         base: every spell recovers sooner
 ## A piece is a Dictionary (stored in Travel.system_state("gear").bag):
@@ -15,6 +15,9 @@ extends RefCounted
 ## Rarity sets how many affixes a piece rolls and how far it can be raised at a fire. Sets are
 ## four named pieces (one per slot): two worn wake the first bonus, four the second. Umbral pieces
 ## are four uniques, each carrying a legend that turns on a behaviour the spells already know.
+## (30 Nov, SYS-3: one job a layer. Gear is numbers: its random traits copied the charms' behaviours (and the Thorn
+## Heart's rite) and the sets' four-piece bonuses re-sold charms and oaths, so a charm found by Maud's window was not
+## special if a girdle could roll it. Behaviours come from charms, cores, relics, rites, oaths and the four legends.)
 ## No durability: gear does not wear out (see the doc).
 
 const SLOTS := ["focus", "vestment", "lantern", "girdle"]
@@ -39,7 +42,7 @@ const RARITY := [
 ## Base stat per slot: [mod key, at level 0, per level] (scaled by rarity strength).
 const BASE := {
 	"focus": ["power", 0.03, 0.01],
-	"vestment": ["gloom_add", 5.0, 2.0],
+	"vestment": ["wounds_add", 6.0, 2.0],
 	"lantern": ["ward_life", 0.5, 0.2],
 	"girdle": ["cd", -0.02, -0.007],
 }
@@ -66,13 +69,16 @@ const AFFIX := {
 	"tether_reach": {"key": "tether_reach", "op": "add", "roll": [1.0, 2.0], "fmt": "Rift Tether reaches %.1f m further", "of": "of the Long Chain"},
 	"peal_reach": {"key": "peal_reach", "op": "add", "roll": [0.5, 1.0], "fmt": "The Founder's Peal carries %.1f m further", "of": "of the Carrying Note"},
 	"ash_find": {"key": "ash_find", "op": "add", "roll": [0.04, 0.08], "fmt": "About %d kills in a hundred leave one more pinch of grave ash (a kill beside you, within 28 m; a great one does not pay)", "pct": true, "of": "of the Gleaner"},
+	# (30 Nov, WAN-1: gear had no defensive line at all; Stamina's "gear may raise it" Breath hook was never written)
+	"wounds_add": {"key": "wounds_add", "op": "add", "roll": [4.0, 8.0], "fmt": "+%d Wounds", "of": "of the Mended Plate"},
+	"breath_add": {"key": "breath_add", "op": "add", "roll": [4.0, 8.0], "fmt": "+%d Breath", "of": "of the Long Breath"},
 }
 ## Which affixes each slot can roll: every slot leans toward a way of fighting.
 const SLOT_AFFIX := {
 	"focus": ["power", "lash_power", "mark_dmg", "lance_charge", "lance_blast", "peal_reach"],
-	"vestment": ["gloom_add", "dark_mult", "lit_mult", "kill_relief", "power", "ash_find"],
+	"vestment": ["wounds_add", "gloom_add", "dark_mult", "lit_mult", "kill_relief", "ash_find"],
 	"lantern": ["ward_life", "well_life", "lit_mult", "kill_relief", "mark_dmg", "shade_life"],
-	"girdle": ["cd", "step_range", "step_cd", "kill_relief", "lash_power", "tether_reach"],
+	"girdle": ["cd", "step_range", "step_cd", "wounds_add", "breath_add", "lash_power", "tether_reach"],
 }
 
 ## Plain pieces: the base name by slot, the better ones further down (picked by rarity).
@@ -90,26 +96,26 @@ const SETS := {
 		"pieces": {"focus": "Kindler's Coal-Cup", "vestment": "Kindler's Soot Stole", "lantern": "Kindler's Hearth-Glass", "girdle": "Kindler's Bellows-Cord"},
 		"lore": "The Kindlers swept the chapel at dawn in these, and fed the First Hearth what they swept.",
 		"two": {"text": "Ember Lance charges 10% faster.", "mods": [["lance_charge", "mul", -0.1]]},
-		"four": {"text": "Ember Lance bursts 0.6\u00a0m wider, and a burning foe takes a Mark for every second it burns (as the Ember Rosary).",
-			"mods": [["lance_blast", "add", 0.6]], "flags": ["rosary"]}},
+		"four": {"text": "Ember Lance bursts 0.6\u00a0m wider and charges 10% faster again",
+			"mods": [["lance_blast", "add", 0.6], ["lance_charge", "mul", -0.1]]}},
 	"ferryman": {"name": "Ferryman's Weeds", "tint": Color("#5FE3D0"),
 		"pieces": {"focus": "Ferryman's Hook-Ring", "vestment": "Ferryman's Fen-Cloak", "lantern": "Ferryman's Bow-Lamp Glass", "girdle": "Ferryman's Tow-Rope"},
 		"lore": "Fen clothes, oiled against the water and the dead in it. The ferrymen never lost a passenger. Some came back to argue.",
 		"two": {"text": "+0.15 damage for every Mark detonated.", "mods": [["mark_dmg", "add", 0.15]]},
-		"four": {"text": "Rift Tether Marks everything along its chain and recovers 2\u00a0s sooner, and the hook and a Bound Shade's darts lay 2 Marks, not 1.",
-			"flags": ["hook", "chalk"]}},
+		"four": {"text": "Rift Tether reaches 4\u00a0m further, and a Bound Shade stays 3\u00a0s longer",
+			"mods": [["tether_reach", "add", 4.0], ["shade_life", "add", 3.0]]}},
 	"tally": {"name": "Lay Brother's Tally", "tint": Color("#E8DCC0"),
 		"pieces": {"focus": "Tally-Bead Collar", "vestment": "Lay Brother's Scapular", "lantern": "Charnel Lamp-Horn", "girdle": "Counted Cincture"},
 		"lore": "Brother Lisle's order counted the dead into the Ossuary. They wore their count on everything.",
-		"two": {"text": "+15 Gloom held.", "mods": [["gloom_add", "add", 15.0]]},
-		"four": {"text": "Umbral Nova deals 1.5 damage for every Mark it detonates (as the Oath of the Tally), and every kill within 28\u00a0m mends 2 Wounds.",
-			"mods": [["kill_relief", "add", 2.0]], "flags": ["tally"]}},
+		"two": {"text": "+20 Wounds.", "mods": [["wounds_add", "add", 20.0]]},
+		"four": {"text": "+0.3 damage for every Mark detonated, and every kill within 28\u00a0m mends 2 Wounds",
+			"mods": [["mark_dmg", "add", 0.3], ["kill_relief", "add", 2.0]]}},
 	"bell": {"name": "Bellwright's Garb", "tint": Color("#D79A52"),
 		"pieces": {"focus": "Clapper-Ring", "vestment": "Bellwright's Apron", "lantern": "Belfry Lamp-Glass", "girdle": "Bell-Rope Girdle"},
 		"lore": "The bellwrights cast the Last Bell and the twelve below it. Their leathers still ring when struck.",
 		"two": {"text": "The Lash hits 20% harder.", "mods": [["lash_power", "add", 0.2]]},
-		"four": {"text": "Rift Bolt's Lash comes every 2nd bolt in a chain (as the Oath of the Lash), and spells recover 5% sooner.",
-			"mods": [["cd", "add", -0.05], ["lash_every", "set", 2]]}},
+		"four": {"text": "The Lash hits 20% harder again, the Founder's Peal carries 2\u00a0m further, and spells recover 5% sooner",
+			"mods": [["lash_power", "add", 0.2], ["peal_reach", "add", 2.0], ["cd", "add", -0.05]]}},
 }
 const SET_ORDER := ["kindler", "ferryman", "tally", "bell"]
 
@@ -130,33 +136,15 @@ const LEGENDS := {
 }
 const LEGEND_ORDER := ["door_splinter", "sunk_shroud", "unlit_lamp", "stair_rope"]
 
-## r36 traits: one line on a Hallowed piece (half the time) or better (always) that changes how you
-## play, not a number. Most switch on a behaviour the spells already have (the legends' and sets'
-## flags); kill_spark, ash_hunger and peal_echo are new (kindling.gd _on_killed, skill_peal.gd).
-const TRAITS := {
-	"rosary": {"flags": ["rosary"], "slots": ["focus", "lantern"], "text": "Trait: a burning foe takes a Mark for every second it burns."},
-	"hook": {"flags": ["hook"], "slots": ["focus", "girdle"], "text": "Trait: Rift Tether Marks everything along its chain and recovers 2\u00a0s sooner."},
-	"chalk": {"flags": ["chalk"], "slots": ["focus", "lantern"], "text": "Trait: the Tether's hook and a Shade's darts lay 2 Marks."},
-	"ferrule": {"flags": ["ferrule"], "slots": ["girdle"], "text": "Trait: every foe within 2\u00a0m of where Rift Step lands takes a Mark."},
-	"step_briar": {"flags": ["step_briar"], "slots": ["girdle", "vestment"], "text": "Trait: Rift Step slows what it passes to a little under half speed for 2\u00a0s, within about a metre and a half of the line."},
-	"bramble": {"flags": ["bramble"], "slots": ["vestment", "lantern"], "text": "Trait: Lantern Ward roots what crosses its light in brambles."},
-	"kill_spark": {"flags": ["kill_spark"], "slots": ["vestment", "girdle"], "text": "Trait: a kill beside you, within 28\u00a0m, takes 1\u00a0s off every spell's recovery, one time in four; a great one does not pay."},
-	"ash_hunger": {"flags": ["ash_hunger"], "slots": ["vestment", "lantern"], "text": "Trait: every kill beside you, within 28\u00a0m, gives one more pinch of grave ash; a great one does not pay."},
-	"peal_echo": {"flags": ["peal_echo"], "slots": ["focus"], "text": "Trait: the Founder's Peal rings twice, the second at half strength."},
-}
+## Traits (r36): a behaviour line on a random piece. (30 Nov, SYS-3: six of the nine copied a charm or the Thorn Heart's
+## rite, ash_hunger doubled the kill's ash, and the last two are the Echo Bell's and Varr's Signet's now, the Marches'
+## bounties (upgrade_db.gd CHARM_FX). No piece rolls one; an older piece's trait is read as nothing.)
+const TRAITS := {}
 
 
-## r36: a trait for a fresh piece of `rarity` in `slot` ("" when it rolls none).
-static func roll_trait(rng: RandomNumberGenerator, slot: String, rarity: int) -> String:
-	if rarity < 2 or (rarity == 2 and rng.randf() >= 0.5):
-		return ""
-	var pool: Array = []
-	for t: String in TRAITS:
-		if t == "kill_spark" and not Slice.full():     # 1 s off recovery, one kill in four: invisible, cut from the slice
-			continue
-		if (TRAITS[t].slots as Array).has(slot):
-			pool.append(t)
-	return String(pool[rng.randi_range(0, pool.size() - 1)]) if not pool.is_empty() else ""
+## A trait for a fresh piece: none (TRAITS above).
+static func roll_trait(_rng: RandomNumberGenerator, _slot: String, _rarity: int) -> String:
+	return ""
 
 
 static func trait_line(p: Dictionary) -> String:
@@ -275,6 +263,8 @@ static func base_line(p: Dictionary) -> String:
 			return "Lantern Ward and Umbral Well hold %.1f s longer" % float(bv[1])
 		"cd":
 			return "Spells recover %d%% sooner" % roundi(-float(bv[1]) * 100.0)
+		"wounds_add":
+			return "+%d Wounds" % roundi(float(bv[1]))
 	return ""
 
 
@@ -328,7 +318,8 @@ static func upgrade_cost(p: Dictionary) -> Dictionary:
 	if lv >= max_level(p):
 		return {}
 	var r := int(p.get("rarity", 0))
-	return {"ash": 4 + 4 * (lv + 1) + 3 * r, "shards": (lv + 1) * (1 + r)}
+	# (30 Nov, SYS-1: was 4 + 4(lv+1) + 3r; a Reliquary piece to its cap is ~180 ash now, four ~650: the one sink that scales)
+	return {"ash": 6 + 6 * (lv + 1) + 4 * r, "shards": (lv + 1) * (1 + r)}
 
 
 ## Cost to reroll one affix: {shards, frag}. Worn pieces have nothing to reroll.
@@ -384,7 +375,7 @@ static func drop_chance(source: String) -> float:
 # line of gold italic lore on every tooltip. Old saves: every key read here has a default.)
 
 ## Item level: how strong a piece is at a glance (rarity, how far it was raised, set / named /
-## legend). It is what the tooltips compare; it changes nothing by itself.
+## legend). The tooltips compare it, and the great ones' gates read the four slots' average (core/story/acts.gd).
 static func item_level(p: Dictionary) -> int:
 	var r := clampi(int(p.get("rarity", 0)), 0, 4)
 	var il := 8 + 7 * r + 3 * int(p.get("level", 0))
@@ -459,7 +450,7 @@ const NAMED := {
 		"lore": "Woven from fen-rush and lamp-wick. It smoulders a little when the Gloom is close."},
 	"corpse_cradle": {"name": "Corpse-Candle Cradle", "slot": "focus", "rarity": 2, "aff": ["lance_charge", "power"],
 		"lore": "The fen lights that lead walkers astray sat in this, once, and were carried home."},
-	"tollmans_ring": {"name": "Tollman's Iron Cup", "slot": "focus", "rarity": 3, "aff": ["power", "mark_dmg", "lash_power"],
+	"tollmans_ring": {"name": "Tollman's Coin-Ring", "slot": "focus", "rarity": 3, "aff": ["power", "mark_dmg", "lash_power"],
 		"lore": "Every soul on the Stair paid the toll. He kept one coin from each, and melted them."},
 	"widow_veil": {"name": "Widow's Ash-Veil", "slot": "vestment", "rarity": 3, "aff": ["gloom_add", "kill_relief", "lit_mult"],
 		"lore": "She wore it at every burial in the valley. Then nobody was left to bury her."},
@@ -468,7 +459,8 @@ const NAMED := {
 		"lore": "Nine winters of her weight on it. It still hangs a little to the left."},
 	"cell_lantern": {"name": "Cell-Door Lantern", "slot": "lantern", "rarity": 3, "aff": ["ward_life", "well_life", "lit_mult"],
 		"lore": "Lit once a day through a slot in a wall, to show a hermit her own hands."},
-	"hermit_shawl": {"name": "Hermit's Salt-Shawl", "slot": "vestment", "rarity": 3, "aff": ["dark_mult", "gloom_add", "ward_life"],
+	# (30 Nov: the shawl and the hasp carried ward_life, no vestment's or girdle's line, so a reforge could never roll it back)
+	"hermit_shawl": {"name": "Hermit's Salt-Shawl", "slot": "vestment", "rarity": 3, "aff": ["dark_mult", "gloom_add", "wounds_add"],
 		"lore": "Grey wool, stiff with sea-breath from nowhere near the sea. It keeps the cold out and the prayers in."},
 	# --- the Fallen Hierarch (the Speaking Crown's skull)
 	"horn_collar": {"name": "Speaking-Horn Collar", "slot": "focus", "rarity": 3, "aff": ["peal_reach", "power", "lance_blast"],
@@ -514,7 +506,7 @@ const NAMED := {
 		"lore": "Every pocket holds a pinch of grey seed. Plant one in ash and something comes up, slowly, that is not a tree."},
 	"ringer_clapper": {"name": "Passing-Ringer's Muffled Clapper", "slot": "focus", "rarity": 3, "aff": ["mark_dmg", "lance_charge", "power"],
 		"lore": "Wrapped in wool so it would strike once, softly, for each of the dead. It struck a great many times."},
-	"shutter_hasp": {"name": "Shutter's Hasp-Belt", "slot": "girdle", "rarity": 3, "aff": ["ward_life", "cd", "tether_reach"],
+	"shutter_hasp": {"name": "Shutter's Hasp-Belt", "slot": "girdle", "rarity": 3, "aff": ["breath_add", "cd", "tether_reach"],
 		"lore": "The hasp that held the Spire's shutter closed for nine winters, hammered round to a belt. It still wants something to hold shut."},
 	"fare_lamp": {"name": "Fare-Caller's Coin-Lamp", "slot": "lantern", "rarity": 3, "aff": ["well_life", "shade_life", "mark_dmg"],
 		"lore": "A lamp with a slot cut in the lid for a coin, and a coin in it that has never once come out."},

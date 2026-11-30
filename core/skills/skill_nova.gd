@@ -1,15 +1,21 @@
 class_name SkillNova
 extends Skill
-## Umbral Nova: point-blank ring. 1 damage plus 1 per Umbral Mark consumed, hard knockback,
-## unmakes shades and pops enemy spit in range. The panic button and the payoff for marking.
+## Umbral Nova: point-blank ring. RING_DMG plus MARK_DMG per Umbral Mark consumed, hard knockback, breaks a Shade apart
+## for a moment (shade.gd: only light ends it) and pops enemy spit in range. The panic button and the payoff for marking.
+## (30 Nov, WAN-4: 1 + 1 a Mark -> 2 + 1.5 a Mark, x power, through CombatState: three Marked foes took 2 each from a
+## 7 s spell with a Gloom cost while a held bolt dealt 22 to 33 in the same 7 s. The tuned Nova of the Kindling,
+## core/life/progression/skills/nova.gd, is asked to read these two constants too.)
 ## Look (the real-FX redesign, 24 Nov): element UMBRAL, built by core/vfx/real/skills/nova_fx.gd (the burst, the Implosion pull, the
 ## pop on each detonated foe). Radius, damage and timing are this file's, unchanged.
 
 const ELEMENT := RealPalette.UMBRAL
 
 const RADIUS := 6.0
+const RING_DMG := 2.0         ## every foe in the ring
+const MARK_DMG := 1.5         ## and this per Mark it carried
 const Afflict := preload("res://core/skills/afflict.gd")
 const Combo := preload("res://core/skills/combo.gd")
+const CombatFeed := preload("res://core/skills/combat_state.gd")   # (not "CombatState": the Kindling's nova.gd declares that name)
 const SHOVE := 10.0
 const V_REACH := 3.0          ## metres above or below the wanderer the ring still reaches (stairs yes, floors no)
 
@@ -17,7 +23,7 @@ const V_REACH := 3.0          ## metres above or below the wanderer the ring sti
 func _init() -> void:
 	id = &"nova"
 	title = "Umbral Nova"
-	blurb = "Ring blast. +1 damage per Mark consumed. Pops spit, unmakes shades."
+	blurb = "Ring blast. +1.5 damage per Mark consumed. Pops spit; breaks a Shade apart for a moment."
 	action = &"skill_nova"
 	cooldown = 7.0
 	gloom_cost = 6.0
@@ -104,7 +110,7 @@ func _detonate(p: Player) -> void:
 		if marks > 0:
 			detonated.append(e)
 		marks_total += marks
-		e.take_hit((1.0 + float(marks)) * Afflict.shatter(e), p)
+		CombatFeed.strike(e, (RING_DMG + MARK_DMG * float(marks)) * spell_power() * Afflict.shatter(e), &"umbral", p)
 		e.shove(away * SHOVE * (1.0 - dist / RADIUS * 0.5))
 	for node in tree.get_nodes_in_group(Groups.SHADE):
 		var s := node as Node3D

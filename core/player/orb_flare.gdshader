@@ -40,6 +40,9 @@ void fragment() {
 	float halo = exp(-r * r * 4.0);
 	float a = (spike_x + spike_y) * smoothstep(0.08, 0.3, r) + halo * 0.35;
 	a *= (0.8 + 0.2 * sin(TIME * 2.1)) * far * mix(idle_energy, 1.0, flare_boost);
-	EMISSION = mix(idle_color, cast_color, flare_boost) * a;
+	// (30 Nov, the visuals audit LL-67: an unshaded material draws ALBEDO, not EMISSION, so this wrote nothing and ALBEDO stayed white:
+	// the orb's blue-violet idle and its cast colour never reached the screen. Now its hue at the white's peak: brightest channel 1.)
+	vec3 oc = mix(idle_color, cast_color, flare_boost);
+	ALBEDO = oc / max(max(oc.r, oc.g), max(oc.b, 1e-3));
 	ALPHA = clamp(a, 0.0, 1.0);
 }

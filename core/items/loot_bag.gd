@@ -19,6 +19,7 @@ var _beam: MeshInstance3D
 var _beam_mat: ShaderMaterial
 var _name_t := 0.0
 const BEAM_SHADER := preload("res://core/items/loot_beam.gdshader")
+const TickPhase := preload("res://core/util/tick_phase.gd")
 var _label: Label3D
 var _item: Node3D             ## the best piece lying on the ground (loot_model.gd)
 var _glint: MeshInstance3D
@@ -92,12 +93,14 @@ func _nap_check() -> void:
 		_glint.visible = near and best_quality() >= 2 and not entries.is_empty()
 
 
-## Over LIVE_CAP, the oldest bags are poured into the satchel (_exit_tree stores what is left).
+## Over LIVE_CAP, the oldest bags are poured into the satchel (_exit_tree stores what is left, and says so).
+## (30 Nov: "oldest" was group order, not age, when bags had different parents; instance ids rise with creation.)
 func _cap_live() -> void:
 	var live: Array[Node] = []
 	for n: Node in get_tree().get_nodes_in_group("loot_bag"):
 		if not n.has_meta("culled") and not n.has_meta("pinned"):
 			live.append(n)
+	live.sort_custom(func(a: Node, b: Node) -> bool: return a.get_instance_id() < b.get_instance_id())
 	while live.size() > LIVE_CAP:
 		var old: Node = live.pop_front()
 		old.set_meta("culled", true)
@@ -112,7 +115,7 @@ func _process(delta: float) -> void:
 		_beam_mat.set_shader_parameter("pulse", sin(_t * 2.6))
 	_name_t -= delta
 	if _name_t <= 0.0 and _label:
-		_name_t = 0.2
+		_name_t = TickPhase.next(_name_t, 0.2)
 		_label.visible = _nearest()
 
 
@@ -123,7 +126,7 @@ func _nearest() -> bool:
 	if p == null:
 		return true
 	var me := global_position.distance_squared_to(p.global_position)
-	if me > 81.0:
+	if me > 144.0:                                    # 12 m: the label's own visibility range (was 9 m against 12)
 		return false
 	for b in get_tree().get_nodes_in_group("loot_bag"):
 		if b != self and b is Node3D and (b as Node3D).global_position.distance_squared_to(p.global_position) < me:
@@ -177,7 +180,7 @@ func _refresh_item() -> void:
 	if _glint:
 		_glint.visible = q >= 2 and not best.is_empty()
 		_glint.position.y = LootModel.height_of(_item) + 0.05
-		(_glint.material_override as StandardMaterial3D).albedo_color =Color(col.r * 2.4, col.g * 2.4, col.b * 2.4)
+		(_glint.material_override as StandardMaterial3D).albedo_color = Color(col.r * 2.4, col.g * 2.4, col.b * 2.4)
 
 
 func _refresh_label() -> void:
@@ -242,8 +245,13 @@ static func _store(e: Dictionary) -> String:
 	var n := int(e.get("n", 1))
 	if id == "" or n <= 0:
 		return ""
+	var before := Travel.count(id)
 	Travel.give(id, n, false)
-	return "%s x%d" % [String(ItemDB.def(id).get("name", id)), n]
+	var got := Travel.count(id) - before
+	var nm := String(ItemDB.def(id).get("name", id))
+	if got <= 0:                                     # (30 Nov: a unique already carried was toasted as taken)
+		return "You already carry %s." % nm
+	return nm if got == 1 else "%s x%d" % [nm, got]
 
 
 func _finish() -> void:
@@ -261,6 +269,11 @@ func _exit_tree() -> void:
 	if kept and Travel.leaving:
 		return                                       # the save holds this bag: pouring it too would grant it twice
 	if not entries.is_empty():
+		var lines := PackedStringArray()
 		for e: Dictionary in entries:
-			_store(e)
+			var l := _store(e)
+			if l != "":
+				lines.append(l)
 		entries.clear()
+		if has_meta("culled") and not lines.is_empty():          # (30 Nov: poured past LIVE_CAP without a word)
+			Events.toast.emit("An old bag is emptied into your satchel: " + ", ".join(lines))

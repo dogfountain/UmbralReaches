@@ -12,15 +12,18 @@ const DB := preload("res://core/life/progression/upgrade_db.gd")
 const Afflict := preload("res://core/skills/afflict.gd")
 const StaffSfx := preload("res://core/vfx/staff_sfx.gd")
 const Aim := preload("res://core/skills/aim.gd")
+const CombatState := preload("res://core/skills/combat_state.gd")
+const FoeIndex := preload("res://core/enemy/foe_index.gd")
 
 const REACH := 9.0
 const REACH_WIDE := 11.0
 const HALF := 37.5               ## degrees either side (75 in all)
 const HALF_WIDE := 55.0
 const HALF_TOLL := 22.0
-const DMG := 1.0
+## (30 Nov, WAN-4: 1.0 -> 2.5, the carillon 0.45 -> 1.1; x power) a stroke was 1 a foe every 9 s
+const DMG := 2.5
 const CAR_R := 6.0               ## the carillon's rings, all round
-const CAR_DMG := 0.45
+const CAR_DMG := 1.1
 const CAR_GAP := 0.22
 const GOLD := Color(3.2, 2.4, 1.1)
 
@@ -36,8 +39,7 @@ func _init() -> void:
 	gloom_cost = 0.0
 	color = Color("#E8C27A")
 	glyph = &"peal"
-	pose = &"nova"
-	school = &"light"
+	school = &"light"               # (its pose is its own id: the clip spec's "peal", WAN-9, 30 Nov; it borrowed the Nova's)
 
 
 func rank() -> int:
@@ -56,17 +58,17 @@ func cast(book: SkillBook, _charge: float) -> bool:
 	var half := HALF_TOLL if v == &"toll" else (HALF_WIDE if r >= 1 else HALF)
 	var mult := 2.0 if v == &"toll" else 1.0
 	var fwd := Aim.forward(p)
-	struck = _stroke(p, p.global_position, fwd, reach, half, DMG * mult * power, r, 2 if v == &"toll" else 1)
-	_stroke_fx(p, reach, half)
+	var from := p.global_position
+	struck = _stroke(p, from, fwd, reach, half, DMG * mult * power, r, 2 if v == &"toll" else 1)
+	_stroke_fx(from, fwd, reach, half)
 	# r36 gear trait: the stroke rings again half a second on, at half strength, from where it began
 	if bool(DB.get_mod("peal_echo", false)):
 		var pid := p.get_instance_id()
-		var from := p.global_position
 		p.get_tree().create_timer(0.5, false, true).timeout.connect(func() -> void:
 			var p2 := instance_from_id(pid) as Player
 			if p2 != null and p2.is_inside_tree():
 				struck += _stroke(p2, from, fwd, reach, half, DMG * mult * power * 0.5, r, 0)
-				_stroke_fx(p2, reach * 0.8, half))
+				_stroke_fx(from, fwd, reach * 0.8, half))     # drawn where it is struck (L-2, 30 Nov: it was drawn where he stood now)
 	p.kick(0.35)
 	return true
 
@@ -77,7 +79,7 @@ func _stroke(p: Player, from: Vector3, fwd: Vector3, reach: float, half: float, 
 	var cosv := cos(deg_to_rad(half))
 	var n := 0
 	var space := p.get_world_3d().direct_space_state
-	for node in p.get_tree().get_nodes_in_group(Groups.ENEMY):
+	for node in FoeIndex.around(p.get_tree(), from, reach + 1.5):
 		var e := node as Enemy
 		if e == null or not e.is_alive():
 			continue
@@ -91,10 +93,13 @@ func _stroke(p: Player, from: Vector3, fwd: Vector3, reach: float, half: float, 
 		if not line_clear(space, from + Vector3.UP * 1.1, e):
 			continue                          # a bell does not ring through a wall
 		var had := e.marks
-		var hit := dmg + (0.5 * float(had) if r >= 2 else 0.0)
+		var hit := dmg + (0.5 * float(had) * Skill.spell_power() if r >= 2 else 0.0)
 		if e.boss and r >= 3:
 			hit *= 2.0
-		e.take_hit(hit, p)
+		CombatState.strike(e, hit, &"light", p)         # crits, Sundered, the damage feed (WAN-13, 30 Nov)
+		if not is_instance_valid(e) or not e.is_alive():
+			n += 1
+			continue
 		e.add_mark(2 if r >= 2 and had > 0 else 1)
 		if not e.boss:
 			if staggers > 0:
@@ -114,11 +119,9 @@ func _stroke(p: Player, from: Vector3, fwd: Vector3, reach: float, half: float, 
 	return n
 
 
-func _stroke_fx(p: Player, reach: float, half: float) -> void:
-	var at := p.global_position + Vector3.UP * 1.1
-	var f := Aim.forward(p)
-	f.y = 0.0
-	f = f.normalized()
+func _stroke_fx(from: Vector3, fwd: Vector3, reach: float, half: float) -> void:
+	var at := from + Vector3.UP * 1.1
+	var f := Vector3(fwd.x, 0.0, fwd.z).normalized()
 	PealFx.stroke(at, f, reach, half)
 	StaffSfx.play("nova", at, -3.0, 0.62)
 

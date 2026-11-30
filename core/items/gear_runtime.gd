@@ -39,11 +39,14 @@ var _lantern_base := {}                ## LanternLight instance id -> [colour, e
 var _look_key := "?"
 var _lantern: OmniLight3D                ## the wanderer's lantern light (apply_look)
 var _scan := 0.0
+const LOOK_S := 0.6
+const TickPhase := preload("res://core/util/tick_phase.gd")
 
 
 func _ready() -> void:
 	name = "Gear"
 	add_to_group("gear")
+	_scan = TickPhase.first(self, LOOK_S)      # (30 Nov, L-11: "= 0.6" kept it on everyone's phase)
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	rng.randomize()
 	GearStats.state()
@@ -55,7 +58,7 @@ func _process(delta: float) -> void:
 	_scan -= delta
 	if _scan > 0.0:
 		return
-	_scan = 0.6
+	_scan = TickPhase.next(_scan, LOOK_S)
 	apply_look()
 
 
@@ -100,12 +103,21 @@ func _on_killed(e: Node) -> void:
 	drop_at(piece, at)
 
 
+## The Deeper Night's cycle (0 on the first night).
+static func ng() -> int:
+	var enc: Variant = Travel.systems.get("encounters", {})
+	return int((enc as Dictionary).get("ng", 0)) if enc is Dictionary else 0
+
+
+## A great one's hoard, once a cycle. (30 Nov, SYS-2: boss_drops was never cleared, so the Deeper Night's great ones
+## dropped nothing but 50 ash; `got[id]` holds the cycle it was paid in now, an old save's `true` reads as the first.)
 func _on_boss(id: String) -> void:
 	var st := state()
 	var got: Dictionary = st.get("boss_drops", {}) if st.get("boss_drops") is Dictionary else {}
-	if got.has(id):
+	var paid: Variant = got.get(id)
+	if paid != null and (int(paid) if paid is int else 0) >= ng():
 		return
-	got[id] = true
+	got[id] = ng()
 	st["boss_drops"] = got
 	var entries := boss_loot(id)
 	var p := get_tree().get_first_node_in_group(Groups.PLAYER) as Node3D
@@ -118,21 +130,25 @@ func _on_boss(id: String) -> void:
 
 # --- r33 loot: tables, bags, rares, chests ------------------------------------------------------
 
-## A great one's hoard (first kill): a named piece off its table you do not own yet, a set piece,
-## ember shards, and a LootDB.LEGEND_CHANCE chance at an Umbral legend you have not found.
+## A great one's hoard (once a cycle): a named piece off its table you do not own yet, a set piece,
+## ember shards, and a LootDB.LEGEND_CHANCE chance at an Umbral legend you have not found. In the Deeper Night the
+## legend comes first and always while one is missing, and the second piece rolls at a Deeper Night elite's odds.
 func boss_loot(id: String) -> Array:
 	var st := state()
 	var out: Array = []
+	var deeper := ng() > 0
 	var table: Array = LootDB.BOSS_TABLE.get(id, LootDB.BOSS_FALLBACK)
 	var nm := _pick_named(st, table)
 	if nm != "":
 		out.append({"kind": "gear", "piece": GearDB.make(rng, {"named": nm, "uid": _next_uid()})})
-	out.append({"kind": "gear", "piece": roll_drop("boss")})
-	if rng.randf() < LootDB.LEGEND_CHANCE:
-		var lg := _missing_legend(st)
+	var piece := roll_drop("umbral" if deeper else "boss")
+	out.append({"kind": "gear", "piece": piece})
+	if deeper or rng.randf() < LootDB.LEGEND_CHANCE:
+		# (30 Nov: the roll above can already be a legend, and it is not in the bag yet, so the same one came twice)
+		var lg := _missing_legend(st, [String(piece.get("legend", ""))])
 		if lg != "":
-			out.append({"kind": "gear", "piece": GearDB.make(rng, {"legend": lg, "uid": _next_uid()})})
-	out.append({"kind": "item", "id": "ember_shard", "n": LootDB.BOSS_SHARDS})
+			out.push_front({"kind": "gear", "piece": GearDB.make(rng, {"legend": lg, "uid": _next_uid()})})
+	out.append({"kind": "item", "id": "ember_shard", "n": LootDB.BOSS_SHARDS * (2 if deeper else 1)})
 	return out
 
 
@@ -183,7 +199,9 @@ func roll_chest(tier: String, _chest_id: String) -> Dictionary:
 	var piece := {}
 	if tier != "wood" or rng.randf() < 0.6:
 		var opts := {"rarity": maxi(1, GearDB.drop_rarity(src, rng.randf())), "uid": _next_uid()}
-		if int(opts.rarity) >= 2 and rng.randf() < 0.5:
+		if int(opts.rarity) == 4:
+			_umbral(state(), opts)                # an Umbral piece is a legend (gear_db.gd), as a drop's is
+		if int(opts.rarity) >= 2 and not opts.has("legend") and rng.randf() < 0.5:
 			var pick := _missing_set_piece(state())
 			opts["set"] = pick[0]
 			opts["slot"] = pick[1]
@@ -233,10 +251,8 @@ func roll_drop(src: String) -> Dictionary:
 	var rarity := GearDB.drop_rarity(src, rng.randf())
 	var opts := {"rarity": rarity, "uid": _next_uid()}
 	if rarity == 4:
-		var lg := _missing_legend(st)
-		if lg != "":
-			opts["legend"] = lg
-	if rarity >= 2 and not opts.has("legend") and (src == "boss" or rng.randf() < 0.5):
+		_umbral(st, opts)
+	if int(opts.rarity) >= 2 and not opts.has("legend") and (src == "boss" or rng.randf() < 0.5):
 		var pick := _missing_set_piece(st)
 		opts["set"] = pick[0]
 		opts["slot"] = pick[1]
@@ -257,10 +273,21 @@ func _owned(st: Dictionary, key: String, val: String, slot := "") -> bool:
 	return false
 
 
-func _missing_legend(st: Dictionary) -> String:
+## An Umbral roll is a legend not yet found; once all four are, it is a Reliquary piece instead. (30 Nov: a plain Umbral
+## piece without a legend came out of reliquary chests and late drops, though "Umbral pieces are four uniques".)
+func _umbral(st: Dictionary, opts: Dictionary) -> void:
+	var lg := _missing_legend(st)
+	if lg != "":
+		opts["legend"] = lg
+	else:
+		opts["rarity"] = 3
+
+
+## A legend not in the bag and not in `except` (the ones already in this hoard), or "".
+func _missing_legend(st: Dictionary, except: Array = []) -> String:
 	var open: Array = []
 	for lg: String in GearDB.LEGEND_ORDER:
-		if not _owned(st, "legend", lg):
+		if not _owned(st, "legend", lg) and not except.has(lg):
 			open.append(lg)
 	return "" if open.is_empty() else String(open[rng.randi_range(0, open.size() - 1)])
 
@@ -273,7 +300,7 @@ func _missing_set_piece(st: Dictionary) -> Array:
 			if not _owned(st, "set", s, slot):
 				open.append([s, slot])
 	if open.is_empty():
-		return [GearDB.SET_ORDER[rng.randi_range(0, 3)], GearDB.SLOTS[rng.randi_range(0, 3)]]
+		return [GearDB.SET_ORDER[rng.randi_range(0, GearDB.SET_ORDER.size() - 1)], GearDB.SLOTS[rng.randi_range(0, GearDB.SLOTS.size() - 1)]]
 	return open[rng.randi_range(0, open.size() - 1)]
 
 
@@ -408,6 +435,8 @@ func why_not_reforge(uid: int, at_fire: bool) -> String:
 	var p := GearStats.find(state(), uid)
 	if p.is_empty():
 		return "That is not in the satchel."
+	if String(p.get("named", "")) != "":          # (30 Nov, L-33: it rewrote a named piece's fixed lines under its fixed name)
+		return "Its lines are its name: a named piece is not reforged."
 	var c := GearDB.reforge_cost(p)
 	if c.is_empty():
 		return "Worn pieces carry nothing to reforge."
@@ -446,11 +475,15 @@ func reforge(uid: int, idx: int, at_fire: bool) -> String:
 	return ""
 
 
+## Break a piece into shards (the gear panel asks twice; a worn piece comes off first). A legend is refused: there are
+## four in the world, and the fire will not break one (30 Nov, L-33: there was no guard at all).
 func salvage(uid: int) -> String:
 	var st := state()
 	var p := GearStats.find(st, uid)
 	if p.is_empty():
 		return "That is not in the satchel."
+	if String(p.get("legend", "")) != "":
+		return "The fire will not break a legend."
 	var w: Dictionary = st.worn
 	for slot: String in w.keys():
 		if int(w[slot]) == uid:
@@ -498,12 +531,14 @@ func apply_look() -> void:
 		_lantern_base[id] = [light.light_color, light.light_energy]
 	var base: Array = _lantern_base[id]
 	var r := int(glass.get("rarity", -1))
+	# (30 Nov, WAN-15: the rig and GloomWorld write the lantern's energy every tick, so the glass's brightness written here
+	# was overwritten; it is a meta now, which they multiply in (core/world/gloom_world.gd). The tint stays written here.)
 	if r < 0:
 		light.light_color = base[0]
-		light.light_energy = base[1]
+		light.set_meta(&"gear_energy", 1.0)
 	else:
 		light.light_color = (base[0] as Color).lerp(GearDB.rarity_color(r), 0.18 + 0.06 * float(r))
-		light.light_energy = float(base[1]) * (1.0 + 0.04 * float(r))
+		light.set_meta(&"gear_energy", 1.0 + 0.04 * float(r))
 	var holder := light.get_parent()
 	var old := holder.get_node_or_null("GearMotes")
 	if old:

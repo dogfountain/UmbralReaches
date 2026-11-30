@@ -1,7 +1,7 @@
 class_name ItemDB
 extends RefCounted
 ## Everything you can carry. Kinds: relic (unique, changes a skill), trophy (unique, proof of a
-## slain boss and a seal shard), material (stacks), charm (unique, worn for a small effect), core
+## slain boss; each has a rite at the Kindling, upgrade_db.gd RITES), material (stacks), charm (unique, worn for a small effect), core
 ## (unique, a staff core set in the orb at a fire: changes Rift Bolt). Icons
 ## are drawn by the Satchel from `shape` and `tint`, so no art files are needed.
 
@@ -43,7 +43,7 @@ const DEFS := {
 	# --- west marches ---
 	"crown_shard": {"name": "Shard of the Speaking Crown", "kind": "trophy", "shape": "crown", "tint": Color(0.66, 0.6, 0.5),
 		"desc": "A tine of the Hierarch's tiara, broken off in the fight. Hold it to your ear and it says the first word of an edict, and stops.",
-		"text": "Cut from the Speaking Crown in the Fallen Hierarch's skull, in the Marches' west. Proof the voice is quiet."},
+		"text": "Cut from the Speaking Crown in the Fallen Hierarch's skull, in the Marches' west. Proof the voice is quiet. At a kindled fire its rite (Relics) teaches Rift Storm."},
 	"ascension_seal": {"name": "Ascension Seal", "kind": "trophy", "shape": "sigil", "tint": Color(0.7, 0.5, 1.0),
 		"desc": "The latch of the door in the sky. Hierarch Aurel swore by his third edict to hold it until the last of the faithful were through; his fingers had grown round it. Without it, the sky can close, if it wants to.",
 		"text": "It fell out of his opened fingers. The latch is yours. Without it the door can close, if it wants to."},
@@ -102,6 +102,20 @@ const DEFS := {
 	"scraped_face": {"name": "The Scraped Face", "kind": "charm", "shape": "mask", "tint": Color(0.85, 0.82, 0.8),
 		"desc": "A penitent's face-plate, chiselled blank. On the inside, someone carved a small fire.",
 		"text": "Bounty of the Faceless Penitent (the Deeper Night). Worn: every spell recovers 5% sooner."},
+	# (30 Nov, SYS-6: the four Marches elites' bounty boards named a trophy that was never made; each is a charm now, and
+	# with the gear traits cut (gear_db.gd TRAITS) two of them are the only source of what they do)
+	"oak_heartwood": {"name": "Heartwood of the Grandmother Oak", "kind": "charm", "shape": "branch", "tint": Color(0.5, 0.36, 0.22),
+		"desc": "A split of the oak's dead heart, still warm on one face. The Rooted say their first fire was carried out of this tree; the grain remembers it.",
+		"text": "Bounty of the Root-Wife, from the roots of the Grandmother Oak. Worn: fire takes the Gloom off you and mends you 25% faster, and every kindled fire's sanctuary reaches 1 m further."},
+	"echo_bell": {"name": "The Echo Bell", "kind": "charm", "shape": "lantern", "tint": Color(0.5, 0.42, 0.26),
+		"desc": "A small struck-bronze bell from the Answerer's halos. It rings once when you lift it, and again, softer, from somewhere below you.",
+		"text": "Bounty of the Answerer, from the landing of the Well of Echoes. Worn: the Founder's Peal rings twice, the second at half strength."},
+	"varrs_signet": {"name": "Varr's Signet", "kind": "charm", "shape": "ring", "tint": Color(0.7, 0.58, 0.32),
+		"desc": "A captain's signet, the Marches' wall-and-tower stamped in it, worn flat on one side from being pressed into wax for orders nobody took.",
+		"text": "Bounty of Captain Varr, the Wall-Breaker. The order to go in is rescinded. Worn: a kill beside you, within 28 m, takes 1 s off every spell's recovery, one time in four."},
+	"brine_censer": {"name": "The Brine-Wife's Censer", "kind": "charm", "shape": "lantern", "tint": Color(0.82, 0.88, 0.92),
+		"desc": "An iron pan-ladle with a handle worn to a groove. Everything it ever held has crystallised on it, in layers, like a tree's rings.",
+		"text": "Bounty of the Brine-Wife, Bitter Mother. The pans give back what they were given. Worn: a crust of salt under the coat: +20 Wounds."},
 	# build charms (progression, laid in the world): each bends a spell toward a way of fighting
 	"charm_hook": {"name": "Ferryman's Hook", "kind": "charm", "shape": "hook", "tint": Color(0.5, 0.78, 0.74),
 		"desc": "The fen ferrymen drew the drowned ashore with it, and the ones who would not stay drowned. The rope is gone; the hook still pulls.",
@@ -138,24 +152,35 @@ const DEFS := {
 	# --- the east marches ---
 	"anchor_stone": {"name": "The Anchor-Stone", "kind": "trophy", "shape": "stone", "tint": Color(0.62, 0.64, 0.6),
 		"desc": "A cairn-stone with an iron ring leaded into it and a chain's worth of link-marks worn into the ring. It is heavier than it should be and it pulls, very slightly, toward the nearest wall.",
-		"text": "The Anchoress swung it for nine winters. Hermits' cairns stand in the cliff's shadow because she asked them to."},
+		"text": "The Anchoress swung it for nine winters. Hermits' cairns stand in the cliff's shadow because she asked them to. At a kindled fire its rite (Relics) teaches Shade Knives."},
 }
 const ORDER := ["bone_reliquary", "thorn_heart", "abbot_crown", "ascension_seal",
 	"kin_lamp", "slag_heart", "fog_crook", "ferry_coin", "ash_seed", "hair_rope", "mason_mark", "grave_ash", "relic_fragment", "ember_shard", "ash_bloom", "grave_iron",
 	"charm_candle", "charm_thread", "charm_lampglass", "charm_bead", "charm_clapper", "charm_ring",
 	"hobbs_knuckles", "lisles_tally", "briar_antler", "heart_stone", "cinder_censer", "scraped_face",
+	"oak_heartwood", "echo_bell", "varrs_signet", "brine_censer",
 	"charm_hook", "charm_rosary", "charm_jar", "charm_ferrule", "charm_waystone", "charm_chalk", "core_prism", "core_lodestar", "core_cinder", "core_rime",
-	# --- west marches ---
-	"crown_shard", "varrs_signet",
-	# --- east marches ---
-	"anchor_stone"]
+	"crown_shard", "anchor_stone"]
 const BOSS_TROPHY := {"thornwarden": "thorn_heart", "bone_abbot": "abbot_crown", "ascended_warden": "ascension_seal",
 	# --- west marches ---
 	"r37_hierarch": "crown_shard",
 	# --- east marches ---
 	"r37_anchoress": "anchor_stone"}
 const ASH_PER_KILL := 1
-const ASH_PER_BOSS := 25
+const ASH_PER_BOSS := 50      ## (30 Nov, SYS-1: 25 was a rounding error once tasks paid ~3,000; a great one is a big moment)
+
+## (30 Nov, SYS-1) Grave ash flooded: one-time sources came to about four times every one-time sink, so death, tolls and
+## prices stopped mattering by Act II. The sinks were repriced (upgrade_db.gd, hearth_db.gd, gear_db.gd); these are the
+## shares the big sources should pay of their table's number. The callers live in other systems: QuestBook.grant
+## ("quest"), LootChest.open ("chest"), Rares on a fall ("rare"). A task's XP still reads the table's own number.
+const ASH_SCALE := {"quest": 0.35, "chest": 0.5, "rare": 0.5}
+
+
+## What a source pays of its table's `n` grave ash (at least 1 when the table names any).
+static func scaled_ash(n: int, source: String) -> int:
+	if n <= 0:
+		return 0
+	return maxi(1, roundi(float(n) * float(ASH_SCALE.get(source, 1.0))))
 
 
 static func def(id: String) -> Dictionary:

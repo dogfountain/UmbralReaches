@@ -8,6 +8,7 @@ const GearDB := preload("res://core/items/gear_db.gd")
 const TAKE_R := 1.3
 const DRIFT_R := 4.5
 const SETTLE_S := 0.7
+const SAME_LEVEL := 1.2                ## metres of height between drop and wanderer past which it neither drifts nor is taken
 const LIVE_CAP := 24                  ## drops on the ground at once: past it the oldest is banked (never lost)
 const NAP_R := 60.0                   ## farther than this from the wanderer a drop sleeps (no particles, no _process)
 const NAP_CHECK_S := 0.5
@@ -77,6 +78,7 @@ func _cap_live() -> void:
 	for n: Node in get_tree().get_nodes_in_group("gear_drop"):
 		if not n.has_meta("culled"):
 			live.append(n)
+	live.sort_custom(func(a: Node, b: Node) -> bool: return a.get_instance_id() < b.get_instance_id())     # oldest first (30 Nov)
 	while live.size() > LIVE_CAP:
 		var old: Node = live.pop_front()
 		old.set_meta("culled", true)
@@ -94,11 +96,14 @@ func _process(delta: float) -> void:
 	if p == null:
 		return
 	var to := p.global_position - global_position
+	if absf(to.y) > SAME_LEVEL:
+		return                                    # (30 Nov, L-26: it drifted to him through floors and was taken through them)
+	to.y = 0.0
 	var d := to.length()
 	if d <= TAKE_R:
 		take()
 	elif d <= DRIFT_R:
-		global_position += to.normalized() * minf(d, delta * 6.0)
+		global_position += to.normalized() * minf(d, delta * 6.0)     # along the ground only
 
 
 func take() -> void:
@@ -114,4 +119,6 @@ func _exit_tree() -> void:
 	if not _taken and not piece.is_empty():
 		_taken = true
 		var GearRuntime: GDScript = load("res://core/items/gear_runtime.gd")
-		GearRuntime.call("store", piece)
+		var line := String(GearRuntime.call("store", piece))
+		if has_meta("culled") and line != "":       # (30 Nov: banked, or salvaged by a full bag, without a word)
+			Events.toast.emit(line)

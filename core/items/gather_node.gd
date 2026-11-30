@@ -11,8 +11,8 @@ const KINDS := {
 	"grave_iron": {"label": "Grave-iron", "verb": "Mine", "color": Color(0.85, 0.42, 0.3), "bonus": ["relic_fragment", 0.06]},
 }
 const MeshMerge := preload("res://core/util/mesh_merge.gd")
+const LevelDB := preload("res://core/life/progression/level.gd")
 const RESPAWN := 300.0
-const XP := 5
 
 var kind := "ash_bloom"
 var rng_seed := 0
@@ -150,7 +150,7 @@ func gather() -> Dictionary:
 	if is_inside_tree():
 		var h := get_tree().get_first_node_in_group("hearth")
 		if h and h.has_method("give_memory"):
-			h.call("give_memory", XP, "gather")
+			h.call("give_memory", LevelDB.xp_for("gather"), "gather")     # (30 Nov: a const 5 against level.gd's table, 3)
 		var col: Color = (KINDS.get(kind, KINDS.ash_bloom) as Dictionary).color
 		Vfx.burst(global_position + Vector3(0, 0.3, 0), Color(col.r * 2.0, col.g * 2.0, col.b * 2.0), {"count": 18, "life": 0.7, "speed": Vector2(0.5, 1.5), "size": 0.03, "gravity": -0.8})
 		_set_ready(false)

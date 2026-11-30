@@ -144,8 +144,8 @@ func _tick_hang(delta: float, wish: Vector3) -> void:
 	var along := _hang_n.cross(Vector3.UP).normalized()
 	var lat := wish.dot(along) if wish.length_squared() > 0.04 else 0.0
 	var into := wish.dot(-_hang_n) if wish.length_squared() > 0.04 else 0.0
-	var ready := _hang_t > 0.18 and not player._hollowing      # (hollowed on the ledge: the hang read the keys itself, and a jump climbed the body up while it collapsed)
-	if not ready and Input.is_action_just_pressed("jump"):
+	var ready := _hang_t > 0.18 and not player._hollowing and not player.input_locked     # (hollowed on the ledge: the hang read the keys itself, and a jump climbed the body up while it collapsed; a scene's hold, CAM-10)
+	if not ready and not player.input_locked and Input.is_action_just_pressed("jump"):
 		_hang_jump_buf = true                        # pressed during the catch: it is not lost
 	if ready and (Input.is_action_just_pressed("jump") or _hang_jump_buf):
 		_hang_jump_buf = false
@@ -444,17 +444,15 @@ func _note_contacts(delta: float) -> void:
 		if absf(n.y) < 0.3:
 			player._wall_t = 0.28
 			player._wall_n = Vector3(n.x, 0.0, n.z).normalized()
-		elif n.y >= 0.3 and n.y < 0.72 and player._steep_t <= 0.0:
+		elif n.y >= 0.3 and n.y < 0.72:
 			# a capsule rolling off a stair nose touches its edge at a slant too: only a real slope
-			# (the ground under the body is itself that steep) counts
+			# (the ground under the body is itself that steep) counts, starting a slide or keeping one going (L-14, 30 Nov:
+			# a second branch took any slanted contact once sliding, so a stair nose met mid-slide kept the slide alive)
 			var c := player.global_position + Vector3.UP * 0.3 + Vector3(n.x, 0.0, n.z).normalized() * 0.15
 			var hit := player.locomotion._ray(c, c + Vector3.DOWN * 1.0)
 			if not hit.is_empty() and (hit.normal as Vector3).y < 0.72 and (hit.normal as Vector3).y >= 0.3:
 				player._steep_t = 0.12
 				player._steep_n = hit.normal
-		elif n.y >= 0.3 and n.y < 0.72:
-			player._steep_t = 0.12
-			player._steep_n = n
 
 
 ## Down a slope too steep to stand on: a controlled slide (speed builds to a cap, a little
@@ -508,7 +506,7 @@ func _beam_probe(horiz: Vector3) -> void:
 	player._beam_mid = (0.0 if lh == rh else (-0.12 if lh else 0.12))
 
 
-## Jumping at a ledge (top 0.3-1.7 m above the feet) while pushing toward it vaults onto it.
+## Jumping at a ledge (top 0.3 m to Player.MANTLE_MAX, 1.1 m, above the feet: L-13, 30 Nov) while pushing toward it vaults onto it.
 
 func _try_mantle(wish: Vector3) -> bool:
 	if not player.is_on_wall() or player.velocity.y > 3.5 or player._sliding:

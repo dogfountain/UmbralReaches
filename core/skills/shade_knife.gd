@@ -6,6 +6,8 @@ extends Node3D
 const FoeIndex := preload("res://core/enemy/foe_index.gd")
 const Aim := preload("res://core/skills/aim.gd")
 const StaffSfx := preload("res://core/vfx/staff_sfx.gd")
+const CombatState := preload("res://core/skills/combat_state.gd")
+const TickPhase := preload("res://core/util/tick_phase.gd")
 
 const SPEED := 24.0
 const LIFE := 0.8
@@ -63,7 +65,7 @@ func _physics_process(delta: float) -> void:
 	if wake > 1:
 		_wisp -= delta
 		if _wisp <= 0.0:
-			_wisp = 0.16
+			_wisp = TickPhase.next(_wisp, 0.16)
 			KnifeFx.wisp(global_position, dir)
 	look_at(global_position + dir, Vector3.UP if absf(dir.y) < 0.95 else Vector3.RIGHT)
 	for node in FoeIndex.around(get_tree(), global_position, HIT_R + 2.5):
@@ -80,14 +82,15 @@ func _burst(at: Vector3, e: Enemy, n := Vector3.ZERO) -> void:
 	KnifeFx.impact(at, n if n != Vector3.ZERO else -dir, e != null, lead)
 	StaffSfx.play("bolt_hit", at, -6.0, 1.4)
 	if e != null:
-		e.take_hit(dmg, by)
-		e.add_mark(marks)
+		CombatState.strike(e, dmg, &"umbral", by)       # crits, Sundered, the damage feed (WAN-13, 30 Nov)
+		if is_instance_valid(e):
+			e.add_mark(marks)
 	if blast > 0.0:
 		KnifeFx.blast(at, blast)
 		for node in FoeIndex.around(get_tree(), at, blast + 2.5):
 			var o := node as Enemy
 			if o != null and o != e and o.is_alive() and o.global_position.distance_to(at) <= blast:
-				o.take_hit(dmg * 0.5, by)
+				CombatState.strike(o, dmg * 0.5, &"umbral", by)
 	if _stream != null:
 		RealFx.stream_stop(_stream)
 		_stream = null

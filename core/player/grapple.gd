@@ -9,6 +9,7 @@ extends Node
 const Stamina := preload("res://core/player/stamina.gd")
 const StaffSfx := preload("res://core/vfx/staff_sfx.gd")
 const Hints := preload("res://ui/hints.gd")
+const TickPhase := preload("res://core/util/tick_phase.gd")
 const GROUP := "grapple_anchor"
 const REACH := 24.0
 const MIN_D := 2.5
@@ -30,6 +31,7 @@ var _anchor: Node3D
 var _t := 0.0
 var _speed := 0.0
 var _stuck := 0.0
+var _quiet := false              ## a Rift Tether haul to a great one (haul): no line of its own, no pop at the end
 var _mark: MeshInstance3D
 var _line: MeshInstance3D
 static var _ring: ImageTexture   ## the mark's ring, painted once
@@ -38,6 +40,7 @@ static var _ring: ImageTexture   ## the mark's ring, painted once
 func _ready() -> void:
 	player = get_parent() as Player
 	set_process(false)
+	_scan_t = TickPhase.first(self, 0.1)        # (its own phase: L-11, 30 Nov)
 	# made now, hidden: the loading screen's pipeline sweep draws them once (pipeline_warm.gd). Made the first time an
 	# anchor came in reach, the mark compiled its own pipeline in the frame it showed (70 ms riding into Hearthward)
 	_build_mark()
@@ -50,7 +53,7 @@ func pulling() -> bool:
 
 ## The line is placed every rendered frame at the staff head as it is drawn (a physics-tick muzzle stepped at 60 Hz).
 func _process(_delta: float) -> void:
-	if _pulling:
+	if _pulling and not _quiet:
 		_draw_line()
 
 
@@ -59,7 +62,7 @@ func _physics_process(delta: float) -> void:
 		return
 	_scan_t -= delta
 	if _scan_t <= 0.0 and not _pulling:
-		_scan_t = 0.1
+		_scan_t = TickPhase.next(_scan_t, 0.1)
 		target = _pick()
 	_show_mark()
 
@@ -142,6 +145,23 @@ func start(a: Node3D) -> bool:
 	return true
 
 
+## Haul the wanderer across the ground to `land`, toward `anchor` (the Rift Tether on a great one: L-8, 30 Nov, it was a
+## teleport after 0.16 s, a cut, not a drag). The same pull as the line's, through move_and_slide, so a wall stops it; no
+## Breath, no pop at the end, and no line of its own (the Tether's chain is drawn).
+func haul(anchor: Node3D, land: Vector3) -> bool:
+	if _pulling or anchor == null or not is_instance_valid(anchor):
+		return false
+	_anchor = anchor
+	_to = land
+	_pulling = true
+	_quiet = true
+	_t = 0.0
+	_stuck = 0.0
+	_speed = maxf(Vector3(player.velocity.x, 0.0, player.velocity.z).length(), 8.0)
+	player._grapple_begin()
+	return true
+
+
 ## Player._physics_process calls this while hauling (it skips its own movement).
 func tick(delta: float) -> void:
 	_t += delta
@@ -165,6 +185,9 @@ func finish(pop := true) -> void:
 		return
 	_pulling = false
 	set_process(false)
+	if _quiet:
+		pop = false
+		_quiet = false
 	var out := Vector3.ZERO
 	if is_instance_valid(_anchor):
 		out = _anchor.global_position - player.global_position
@@ -179,6 +202,7 @@ func finish(pop := true) -> void:
 
 
 func cancel() -> void:
+	_quiet = false
 	if _pulling:
 		_pulling = false
 		set_process(false)

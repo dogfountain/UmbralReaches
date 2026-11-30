@@ -29,9 +29,7 @@ func build(socket: Node3D) -> Node3D:
 	light.light_color = light_color
 	light.light_energy = 1.15
 	light.omni_range = 5.5
-	light.shadow_enabled = false
-	light.shadow_bias = 0.15
-	light.omni_shadow_mode = OmniLight3D.SHADOW_DUAL_PARABOLOID
+	light.shadow_enabled = false                    # player lantern shadows stay off (umbral-donts); no shadow settings to keep
 	light.set_meta("light_class", "player_lantern")
 	light.position = Vector3(0, -0.24, 0)
 	root.add_child(light)

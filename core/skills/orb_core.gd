@@ -25,6 +25,17 @@ static func apply(p: Node, core: String) -> void:
 		m.set_shader_parameter("shell_color", look[0])
 		m.set_shader_parameter("swirl_color", look[1])
 		m.set_shader_parameter("core_color", look[2])
+	# the model's own orb (the one drawn in clip mode: L-18, 30 Nov); kept on the player for a model that comes in later
+	var cc0: Vector3 = look[2]
+	var tint: Variant = null if core == "" else Color(cc0.x, cc0.y, cc0.z)
+	if tint == null:
+		if p.has_meta(&"orb_tint"):
+			p.remove_meta(&"orb_tint")
+	else:
+		p.set_meta(&"orb_tint", tint)
+	var pl := p as Player
+	if pl != null and pl._visual != null and pl._visual.wclips != null and pl._visual.wclips.look != null:
+		pl._visual.wclips.look.tint_orb(tint)
 	var orb := p.find_child("Orb", true, false) as Node3D
 	if orb == null:
 		return

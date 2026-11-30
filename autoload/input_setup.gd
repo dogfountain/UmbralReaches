@@ -1,9 +1,36 @@
 extends Node
 ## Input actions defined in code so the bindings live in one readable place.
 ## Keyboard uses physical keys (layout-independent); gamepad follows the Xbox layout.
+##
+## The pad (30 Nov, the wanderer and HUD audits WAN-8 / UI-1: a pad had no heavy strike, no free guard, no dodge of its
+## own, and no button at all for the map, the horse, the Count, photo mode or the Gear page). Sixteen standard buttons
+## cannot hold every action, so the fight keeps the plain buttons and the menus sit on a hold: hold View (the objective
+## shows while it is held) and press one of the buttons below. The layer is LAYER_ACTIONS; its bindings live in the
+## InputMap on a device of their own (LAYER_DEVICE) so they never fire without the hold, and they rebind like any other.
+##   RT  Skill 1 (Rift Bolt; the staff up close)   LT  Skill 2 (Ember Lance)     RB  Staff Strike (tap light, hold heavy)
+##   LB  Guard (hold; its first instant parries)   Y   Skill 5 (Rift Step)       A   Jump        X  Kindle / Talk / Use
+##   B   Dodge Roll (at a run the same press is the Slide)                       L3  Sprint      R3 Lock On (flick: next)
+##   D-pad up  Skill 3 (Umbral Nova)   D-pad down  Skill 4 (Lantern Ward)   D-pad left  Minimap   D-pad right  Next Target
+##   View (hold)  Show Objective, and the menu layer     Menu  Settings     Share  World Map (where the pad has one)
+##   View + D-pad up Character, + D-pad down Journal, + D-pad left Tasks, + D-pad right Kindling,
+##   View + Y World Map, + X Call Your Horse, + B The Count, + A Photo Mode, + RB Gear
+
+## The menu layer's bindings are pad buttons on this device id: no pad reports it, so the InputMap only matches them when
+## InputSetup re-sends a press made while the hold is down (_layer_input).
+const LAYER_DEVICE := 60
+## The actions whose pad binding is a chord with the hold (the menus a pad used to reach on the d-pad, and the ones it
+## could not reach at all).
+const LAYER_ACTIONS := ["inventory", "codex", "quest_log", "kindling", "world_map", "mount", "tally", "photo", "gear"]
+## The action whose pad button is the hold (View by default; rebinding Show Objective moves the hold with it).
+const LAYER_HOLD := "show_objective"
+
+var _layer_on := false
+var _layer_stripped: Array = []                     ## [action, event] taken out of the InputMap while the hold is down
+
 
 func _ready() -> void:
 	print("LOADING_PHASE autoload_ready %d" % Time.get_ticks_msec())     # engine start to here; boot_before_cover minus this is the scene instancing
+	process_mode = Node.PROCESS_MODE_ALWAYS          # a hold let go while a menu has paused the tree must still end the layer
 	_keys("move_forward", [KEY_W, KEY_UP])
 	_keys("move_back", [KEY_S, KEY_DOWN])
 	_keys("move_left", [KEY_A, KEY_LEFT])
@@ -18,13 +45,13 @@ func _ready() -> void:
 	_keys("skill_lance", [KEY_R])
 	_axis("skill_lance", JOY_AXIS_TRIGGER_LEFT, 1.0)
 	_keys("skill_nova", [KEY_Q])
-	_button("skill_nova", JOY_BUTTON_RIGHT_SHOULDER)
+	_button("skill_nova", JOY_BUTTON_DPAD_UP)        # (30 Nov: was RB, which is the staff now; the ring at your feet needs no stick)
 	_keys("skill_ward", [KEY_F])
-	_button("skill_ward", JOY_BUTTON_LEFT_SHOULDER)
+	_button("skill_ward", JOY_BUTTON_DPAD_DOWN)      # (30 Nov: was LB, which is the guard now; a planted light needs no stick)
 	_keys("skill_step", [KEY_C])
 	_button("skill_step", JOY_BUTTON_Y)
 	_keys("slide", [KEY_CTRL])
-	_button("slide", JOY_BUTTON_B)
+	_button("slide", JOY_BUTTON_B)                   # B is the dodge too: at a run the press slides, else it rolls (Player)
 	_keys("toggle_grade", [KEY_F1])
 	_keys("toggle_debug", [KEY_F3])
 	_keys("fullscreen", [KEY_F11])
@@ -37,20 +64,23 @@ func _ready() -> void:
 	_ensure("release_mouse")
 	_mouse("lock_on", MOUSE_BUTTON_MIDDLE)          # agent C: target lock (pad: right stick click)
 	_button("lock_on", JOY_BUTTON_RIGHT_STICK)
-	_keys("dodge", [KEY_V])                         # agent C: dodge roll (pad: slide button when slow or locked)
+	_keys("dodge", [KEY_V])                         # agent C: dodge roll
+	_button("dodge", JOY_BUTTON_B)                   # (30 Nov: its own pad button; it shares B with the slide, Player decides by pace)
 	# r31 staff arts: the primary trigger strikes by itself up close; these are the explicit keys.
-	# Pad: RT strikes up close, guard is the slide button held while locked on with the stick idle.
 	_keys("staff_strike", [KEY_G])                  # tap = a light strike, hold = a heavy
 	_mouse("staff_strike", MOUSE_BUTTON_XBUTTON1)
+	_button("staff_strike", JOY_BUTTON_RIGHT_SHOULDER)   # (30 Nov: a pad had no heavy at all)
 	_keys("guard", [KEY_X])                         # hold = guard; its first instant parries
 	_mouse("guard", MOUSE_BUTTON_XBUTTON2)
+	_button("guard", JOY_BUTTON_LEFT_SHOULDER)       # (30 Nov: was B held while locked on with the stick idle, and nowhere else)
 	_keys("inventory", [KEY_TAB, KEY_I])
 	# r35: the Gear menu. It was G (gear_panel.gd bound it itself), which is also the staff strike: one
 	# press opened Gear, the next closed it and swung. O sits with the other menu keys (I J K L M), away
 	# from the fight's V C X G, so a missed key cannot pause a fight. zz/robust_test fails on any key
 	# bound to two actions.
 	_keys("gear", [KEY_O])
-	_button("inventory", JOY_BUTTON_DPAD_UP)
+	_layer("inventory", JOY_BUTTON_DPAD_UP)          # the menus: View held + a button (LAYER_ACTIONS, the header)
+	_layer("gear", JOY_BUTTON_RIGHT_SHOULDER)
 	_button("toggle_settings", JOY_BUTTON_START)
 
 	_axis("move_forward", JOY_AXIS_LEFT_Y, -1.0)
@@ -70,20 +100,26 @@ func _ready() -> void:
 	# growth UI only adds its own binding when the action does not exist yet.
 	_keys("kindling", [KEY_K])
 	_keys("mount", [KEY_H])                          # r36: call your horse (core/world/mount/stables.gd)
-	_button("kindling", JOY_BUTTON_DPAD_RIGHT)
+	_layer("mount", JOY_BUTTON_X)
+	_layer("kindling", JOY_BUTTON_DPAD_RIGHT)
 	# every other action lives here too (zz/robust_test fails on InputMap.add_action elsewhere)
 	_keys("quest_log", [KEY_L])
-	_button("quest_log", JOY_BUTTON_DPAD_LEFT)
+	_layer("quest_log", JOY_BUTTON_DPAD_LEFT)
 	_keys("minimap", [KEY_N])                        # the corner dial: near, wide, off
+	_button("minimap", JOY_BUTTON_DPAD_LEFT)
 	_keys("world_map", [KEY_M])                      # the whole Realm on a sheet of parchment (ui/world_map.gd)
-	_button("world_map", JOY_BUTTON_MISC1)           # the Share / Capture button; the Journal's Map page reaches it on any pad
+	_layer("world_map", JOY_BUTTON_Y)                # (30 Nov: first, so prompts name the hold every pad has)
+	_button("world_map", JOY_BUTTON_MISC1)           # and the Share / Capture button, where the pad has one
 	_keys("codex", [KEY_J])
 	_keys("tally", [KEY_P])                         # the Count: what the night has cost (ui/tally_panel.gd); P (B is the rebind test's free key)
+	_layer("tally", JOY_BUTTON_B)
 	_keys("photo", [KEY_F12])                       # photo mode (core/story/photo_mode.gd); F12, the screenshot key (P is the Count)
-	_button("codex", JOY_BUTTON_DPAD_DOWN)
+	_layer("photo", JOY_BUTTON_A)
+	_layer("codex", JOY_BUTTON_DPAD_DOWN)
 	_keys("show_objective", [KEY_Y])                 # hold to see the objective (it shows for 6 s when it changes, then hides)
-	_button("show_objective", JOY_BUTTON_BACK)
+	_button("show_objective", JOY_BUTTON_BACK)       # (and the pad's menu hold: LAYER_HOLD)
 	_keys("target_next", [KEY_T])                    # r33 combat: cycle targets nearest-first (Tab itself is the satchel)
+	_button("target_next", JOY_BUTTON_DPAD_RIGHT)    # (a flick of the right stick while locked on moves the lock too)
 	# what the player's own bindings replace is remembered first (Reset to defaults), then theirs are laid over
 	for act in InputMap.get_actions():
 		if not String(act).begins_with("ui_"):
@@ -111,7 +147,7 @@ const MENU_KEYS := [KEY_Q, KEY_E, KEY_1, KEY_2, KEY_3, KEY_4, KEY_W, KEY_S, KEY_
 ## keyboard's menu keys are (Menu is fixed already: it opens Settings).
 const MENU_PAD := [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER, JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT]
 ## Keys that cannot be bound: Esc is Settings and cancels the rebind itself.
-const RESERVED_KEYS := [KEY_ESCAPE, KEY_F2, KEY_F8, KEY_F9]
+const RESERVED_KEYS := [KEY_ESCAPE, KEY_F2, KEY_F4, KEY_F8, KEY_F9]      # (F4: the dev render-scale key, UI-19)
 
 var _defaults: Dictionary = {}                      ## action -> its events as InputSetup defined them
 
@@ -150,6 +186,8 @@ static func event_from(d: Variant) -> InputEvent:
 				return null
 			var b := InputEventJoypadButton.new()
 			b.button_index = code as JoyButton
+			if int(dd.get("l", 0)) == 1:
+				b.device = LAYER_DEVICE                  # a menu-layer chord (the hold + this button)
 			return b
 		"axis":                                        # a trigger (the sticks stay the move and the look)
 			if code != JOY_AXIS_TRIGGER_LEFT and code != JOY_AXIS_TRIGGER_RIGHT:
@@ -169,7 +207,10 @@ static func event_to(ev: InputEvent) -> Dictionary:
 	if ev is InputEventMouseButton:
 		return {"t": "mouse", "c": int((ev as InputEventMouseButton).button_index)}
 	if ev is InputEventJoypadButton:
-		return {"t": "btn", "c": int((ev as InputEventJoypadButton).button_index)}
+		var jb := ev as InputEventJoypadButton
+		if jb.device == LAYER_DEVICE:
+			return {"t": "btn", "c": int(jb.button_index), "l": 1}     # the same button under the hold is another binding
+		return {"t": "btn", "c": int(jb.button_index)}
 	if ev is InputEventJoypadMotion and is_trigger(ev as InputEventJoypadMotion):
 		return {"t": "axis", "c": int((ev as InputEventJoypadMotion).axis)}
 	return {}
@@ -231,8 +272,11 @@ func refusal(action: String, ev: InputEvent, giving_up := {}) -> String:
 				if giving_up.has(other + "|" + es) and _same(e, first_event(other, es)):
 					continue
 				return "%s is already %s." % [event_name(ev), String(r[0])]
-	if ev is InputEventJoypadButton and int(d.c) in MENU_PAD and not _default_has(action, ev):
+	# (a chord under the hold is never read inside a menu: the layer only sends while the world runs)
+	if ev is InputEventJoypadButton and int(d.c) in MENU_PAD and not d.has("l") and not _default_has(action, ev):
 		return "%s pages and moves inside the menus." % event_name(ev)
+	if action == LAYER_HOLD and ev is InputEventJoypadButton and _layer_buttons().has(int(d.c)):
+		return "%s opens a menu under the hold." % event_name(ev)
 	# (after the clash check: a key another action holds says which one)
 	if ev is InputEventKey and int(d.c) in MENU_KEYS and not _default_has(action, ev):
 		return "%s is used inside the menus." % OS.get_keycode_string(int(d.c) as Key)
@@ -253,6 +297,14 @@ func _default_has(action: String, ev: InputEvent) -> bool:
 ## Rebind `action`'s first `slot` event to `ev` (it replaces that event, keeping the order: the hotbar and the
 ## prompts name the first one). Returns "" or the refusal. Saved in settings.cfg through Settings.bindings.
 func rebind(action: String, slot: String, ev: InputEvent) -> String:
+	_layer_set(false)
+	if action in LAYER_ACTIONS and ev is InputEventJoypadButton:
+		# a menu's pad binding is always the hold plus a button: the button pressed on the Controls page becomes that chord
+		var jb := (ev as InputEventJoypadButton).duplicate() as InputEventJoypadButton
+		if jb.button_index == _hold_button():
+			return "%s is the hold for the menus." % event_name(jb)
+		jb.device = LAYER_DEVICE
+		ev = jb
 	var why := refusal(action, ev)
 	if why != "":
 		return why
@@ -307,6 +359,7 @@ func _replace(action: String, slot: String, ev: InputEvent) -> void:
 ## was refused both ways, each still holding the other's key as its default, and a key freed by a binding later in the file was
 ## "already" its old action's. Both went back to the defaults at every boot while settings.cfg still held them.
 func apply_overrides(b: Dictionary) -> void:
+	_layer_set(false)
 	var want: Array = []                               # [action, slot, event]
 	for action: Variant in b:
 		if not (action is String) or not InputMap.has_action(action) or not (b[action] is Dictionary):
@@ -337,6 +390,7 @@ func apply_overrides(b: Dictionary) -> void:
 
 ## Every rebindable action back to what InputSetup defined; the saved bindings are cleared.
 func reset_bindings() -> void:
+	_layer_set(false)
 	for r: Array in REBINDABLE:
 		var action: String = r[1]
 		if _defaults.has(action) and InputMap.has_action(action):
@@ -355,7 +409,12 @@ static func event_name(ev: InputEvent) -> String:
 	if ev is InputEventMouseButton:
 		return String({MOUSE_BUTTON_LEFT: "LMB", MOUSE_BUTTON_RIGHT: "RMB", MOUSE_BUTTON_MIDDLE: "MMB", MOUSE_BUTTON_XBUTTON1: "Mouse 4", MOUSE_BUTTON_XBUTTON2: "Mouse 5"}.get((ev as InputEventMouseButton).button_index, "Mouse"))
 	if ev is InputEventJoypadButton:
-		return String(PAD_NAMES.get((ev as InputEventJoypadButton).button_index, "Button %d" % (ev as InputEventJoypadButton).button_index))
+		var jb := ev as InputEventJoypadButton
+		var nm := String(PAD_NAMES.get(jb.button_index, "Button %d" % jb.button_index))
+		if jb.device == LAYER_DEVICE:
+			var hold := _hold_button()
+			return "%s + %s" % [String(PAD_NAMES.get(hold, "View")) if hold >= 0 else "View", nm]    # "View + Y"
+		return nm
 	if ev is InputEventJoypadMotion:
 		var ax := (ev as InputEventJoypadMotion).axis
 		return "RT" if ax == JOY_AXIS_TRIGGER_RIGHT else ("LT" if ax == JOY_AXIS_TRIGGER_LEFT else "Stick")
@@ -367,6 +426,97 @@ const PAD_NAMES := {JOY_BUTTON_A: "A", JOY_BUTTON_B: "B", JOY_BUTTON_X: "X", JOY
 	JOY_BUTTON_LEFT_SHOULDER: "LB", JOY_BUTTON_RIGHT_SHOULDER: "RB", JOY_BUTTON_DPAD_UP: "D-pad up",
 	JOY_BUTTON_DPAD_DOWN: "D-pad down", JOY_BUTTON_DPAD_LEFT: "D-pad left", JOY_BUTTON_DPAD_RIGHT: "D-pad right",
 	JOY_BUTTON_MISC1: "Share"}
+
+
+# --- the pad's menu layer (hold View) ------------------------------------------------------------------
+
+## The pad button that holds the menu layer: Show Objective's (View by default), -1 when it has none.
+static func _hold_button() -> int:
+	if not InputMap.has_action(LAYER_HOLD):
+		return -1
+	for ev in InputMap.action_get_events(LAYER_HOLD):
+		if ev is InputEventJoypadButton and (ev as InputEventJoypadButton).device != LAYER_DEVICE:
+			return int((ev as InputEventJoypadButton).button_index)
+	return -1
+
+
+## The buttons the layer's chords use (each action's chord, as now bound).
+static func _layer_buttons() -> Dictionary:
+	var out := {}
+	for a: String in LAYER_ACTIONS:
+		if not InputMap.has_action(a):
+			continue
+		for ev in InputMap.action_get_events(a):
+			if ev is InputEventJoypadButton and (ev as InputEventJoypadButton).device == LAYER_DEVICE:
+				out[int((ev as InputEventJoypadButton).button_index)] = true
+	return out
+
+
+## The hold goes down while the world runs: the plain actions on the layer's buttons step aside (out of the InputMap, so
+## the polling code cannot see a jump or a Nova under the hold) and each press is sent again as a chord. Up: all back.
+## Inside a paused menu the hold does nothing (the menus read their own buttons), but a release there still ends it.
+func _input(event: InputEvent) -> void:
+	if not (event is InputEventJoypadButton):
+		return
+	var jb := event as InputEventJoypadButton
+	if jb.device == LAYER_DEVICE:
+		return                                         # our own chord, on its way to the menus
+	var hold := _hold_button()
+	if hold < 0:
+		return
+	if jb.button_index == hold:
+		if not jb.pressed:
+			_layer_set(false)
+		elif not get_tree().paused:
+			_layer_set(true)
+		return
+	if not _layer_on:
+		return
+	if not Input.is_joy_button_pressed(jb.device, hold as JoyButton):
+		_layer_set(false)                              # the release was lost (focus went away): nothing stays stripped
+		return
+	if get_tree().paused or not _layer_buttons().has(int(jb.button_index)):
+		return
+	var chord := jb.duplicate() as InputEventJoypadButton
+	chord.device = LAYER_DEVICE
+	get_viewport().set_input_as_handled()
+	Input.parse_input_event.call_deferred(chord)     # (deferred: not sent from inside this event's own dispatch)
+
+
+func _layer_set(on: bool) -> void:
+	if on == _layer_on:
+		return
+	_layer_on = on
+	if on:
+		var btns := _layer_buttons()
+		for act: StringName in InputMap.get_actions():
+			var a := String(act)
+			if a.begins_with("ui_") or a in LAYER_ACTIONS or a == LAYER_HOLD:
+				continue
+			for ev in InputMap.action_get_events(act):
+				if ev is InputEventJoypadButton and (ev as InputEventJoypadButton).device != LAYER_DEVICE \
+						and btns.has(int((ev as InputEventJoypadButton).button_index)):
+					_layer_stripped.append([a, ev])
+		for s: Array in _layer_stripped:
+			InputMap.action_erase_event(s[0], s[1])
+			Input.action_release(s[0])                 # a button held as the hold went down must not stay pressed
+		return
+	for s: Array in _layer_stripped:
+		if InputMap.has_action(s[0]) and not InputMap.action_has_event(s[0], s[1]):
+			InputMap.action_add_event(s[0], s[1])
+	_layer_stripped.clear()
+	for a: String in LAYER_ACTIONS:
+		if InputMap.has_action(a):
+			Input.action_release(a)
+
+
+func _layer(action: String, button: JoyButton) -> void:
+	_ensure(action)
+	var e := InputEventJoypadButton.new()
+	e.button_index = button
+	e.device = LAYER_DEVICE
+	if not InputMap.action_has_event(action, e):
+		InputMap.action_add_event(action, e)
 
 
 func _ensure(action: String) -> void:

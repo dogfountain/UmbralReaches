@@ -28,6 +28,11 @@ uniform vec3 uv1_scale = vec3(1.0);
 uniform vec3 uv1_offset = vec3(0.0);
 uniform vec3 uv2_scale = vec3(1.0);
 uniform vec3 uv2_offset = vec3(0.0);
+// (30 Nov, CAM-23) the near-lens fade, as the StandardMaterial3D's pixel dither does it (WandererLook.NEAR_GONE / NEAR_FULL):
+// what lies nearer the lens than near_full dissolves, gone inside near_gone. Perspective views only (a directional light's
+// orthographic shadow view keeps the whole robe).
+uniform float near_gone = 0.3;
+uniform float near_full = 0.7;
 
 void vertex() {
 	UV = UV * uv1_scale.xy + uv1_offset.xy;
@@ -38,6 +43,15 @@ void vertex() {
 }
 
 void fragment() {
+	if (PROJECTION_MATRIX[3][3] < 0.5) {
+		float near_fade = smoothstep(near_gone, near_full, length(VERTEX));
+		if (near_fade < 1.0) {
+			const vec3 magic = vec3(0.06711056, 0.00583715, 52.9829189);     // interleaved gradient noise, Godot's own dither
+			if (near_fade < fract(magic.z * fract(dot(FRAGCOORD.xy, magic.xy)))) {
+				discard;
+			}
+		}
+	}
 	vec4 albedo_tex = texture(texture_albedo, UV);
 	ALBEDO = albedo.rgb * albedo_tex.rgb;
 	vec4 orm = texture(texture_orm, UV);

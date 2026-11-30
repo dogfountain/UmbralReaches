@@ -11,7 +11,9 @@ const Aim := preload("res://core/skills/aim.gd")
 const StaffSfx := preload("res://core/vfx/staff_sfx.gd")
 const Knife := preload("res://core/skills/shade_knife.gd")
 
-const DMG := 0.6
+## (30 Nov, WAN-4: 0.6 -> 1.5) five blades were 3 damage at most against the held bolt's 22-33 in its 8 s; now 7.5 if
+## all land (about 1.6 s of a cold bolt), x power
+const DMG := 1.5
 const VOID := Color(1.2, 0.5, 3.0)
 
 var thrown := 0                  ## knives the last cast threw (tests)
@@ -26,8 +28,7 @@ func _init() -> void:
 	gloom_cost = 0.0
 	color = Color("#B48CFF")
 	glyph = &"knives"
-	pose = &"strike_a"
-	school = &"umbral"
+	school = &"umbral"              # (its pose is its own id: the clip spec's "knives", WAN-9, 30 Nov; it borrowed strike_a)
 
 
 func rank() -> int:

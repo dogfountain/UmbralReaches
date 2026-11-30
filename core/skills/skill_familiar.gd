@@ -24,8 +24,7 @@ func _init() -> void:
 	gloom_cost = 8.0
 	color = Color("#C9B8FF")
 	glyph = &"familiar"
-	pose = &"ward"
-	cast_time = 1.0             # r33: a rooted cast (moving cancels it)
+	cast_time = 1.0             # r33: a rooted cast (moving cancels it). Its pose is its own (cast_familiar; WAN-9, 30 Nov)
 
 
 const SWARM_POWER := 0.6

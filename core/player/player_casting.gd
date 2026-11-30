@@ -9,6 +9,7 @@ var player: Player
 const CastFx := preload("res://core/vfx/cast_fx.gd")
 const BOLT := preload("res://core/player/magic_bolt.tscn")
 const StaffSfx := preload("res://core/vfx/staff_sfx.gd")
+const FoeIndex := preload("res://core/enemy/foe_index.gd")
 
 var _charge_was_full := false
 var _over_pulsed := false               ## the overcharge peak has rung once
@@ -122,7 +123,7 @@ func _assist(muzzle: Vector3, aim: Vector3) -> Vector3:
 	# (up from a heavy, out from a guard), and from there a foe 1.5 m away read 55 deg off and was passed over (the
 	# point-blank bolt flew wide under load, 24 Nov). The shot itself still leaves the head, straight for the foe.
 	var eye := player.global_position + Vector3.UP * 1.4
-	for node in player.get_tree().get_nodes_in_group(Groups.ENEMY):
+	for node in FoeIndex.around(player.get_tree(), eye, Player.ASSIST_RANGE + 1.0):     # (L-12, 30 Nov: not every foe in the night per bolt)
 		var e := node as Enemy
 		if e == null or not e.is_alive():
 			continue
@@ -204,6 +205,7 @@ func set_charge_glow(c: float) -> void:
 	if player._visual:
 		player._visual.charge = c
 	_charge_c = c
+	_ring_lock = _lock_point() if c > 0.0 else Vector3.INF
 	if c <= 0.0 and player._aim_ring:
 		player._aim_ring.visible = false
 	if player._charge_fx == null:
@@ -232,6 +234,25 @@ func set_charge_glow(c: float) -> void:
 			LanceFx.snap(player._visual.muzzle(), true)
 
 
+## Where a locked throw goes now (the target's chest, or the top of it when the chest is hidden), INF when not locked
+## or out of reach or sight: _combat_aim's lock branch, for the Lance's ring. Physics tick only (it casts rays).
+var _ring_lock := Vector3.INF
+
+
+func _lock_point() -> Vector3:
+	var lk := player.targeting.lock_target()
+	if lk == null or not lk.is_alive() or player._visual == null:
+		return Vector3.INF
+	var muzzle: Vector3 = player._visual.muzzle()
+	var chest := lk.global_position + Vector3.UP * (lk.hp_bar_y * 0.55)
+	var d := chest.distance_to(muzzle)
+	if d <= 0.2 or d >= Player.LOCK_AIM_RANGE:
+		return Vector3.INF
+	if player.locomotion._ray(muzzle, chest).is_empty():
+		return chest
+	return _clear_point(lk, muzzle)
+
+
 ## Rendered frame: everything that rides the staff head while charging.
 
 func _frame_fx() -> void:
@@ -255,11 +276,9 @@ func _muzzle_drawn() -> Vector3:
 ## The ember orb at the staff head: swells with the charge, flickers, and burns white at full.
 
 func _charge_vis(c: float, at := Vector3.INF) -> void:
-	if player._charge_orb == null:
+	if player._charge_light == null:
 		return
 	var on := c > 0.0
-	player._charge_orb.visible = false           # (the kit's core replaces the sphere and its halo)
-	player._charge_halo.visible = false
 	player._charge_light.visible = on
 	if not on:
 		LanceFx.charge_end()
@@ -289,8 +308,15 @@ func _update_aim_ring(c: float, muzzle: Vector3) -> void:
 		return
 	if not player.is_inside_tree():
 		return
-	var aim := _aim_from(muzzle)
-	var q := PhysicsRayQueryParameters3D.create(muzzle, muzzle + aim * (lerpf(18.0, 30.0, c) * MagicBolt.LIFE), Layers.WORLD | Layers.PROPS, [player.get_rid()])
+	# the throw's own aim (L-9, 30 Nov): locked on, the Lance flies at the target's chest (fire_bolt's _combat_aim), and
+	# the ring was laid at the crosshair instead; its reach also used the stock speeds, not the Perfect throw's x1.15. The
+	# lock's line is judged on the physics tick (set_charge_glow: it casts a ray) and read here. Short of a full charge
+	# the throw bursts on the first body, so the ring does too; a full charge pierces and bursts on the world.
+	var aim := (_ring_lock - muzzle).normalized() if _ring_lock != Vector3.INF and _ring_lock.distance_to(muzzle) > 0.3 else _aim_from(muzzle)
+	var reach := lerpf(18.0, 30.0, c) * MagicBolt.LIFE * (1.15 if c >= 1.0 else 1.0)
+	var pierce := c >= 0.98
+	var q := PhysicsRayQueryParameters3D.create(muzzle, muzzle + aim * reach, Layers.WORLD | Layers.PROPS | (0 if pierce else Layers.HURTBOX), [player.get_rid()])
+	q.collide_with_areas = not pierce
 	var hit := _late.ray(1, q)
 	if hit.is_empty():
 		player._aim_ring.visible = false

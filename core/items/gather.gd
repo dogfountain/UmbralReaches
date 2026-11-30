@@ -21,7 +21,9 @@ const BLOOM_BIOMES := ["meadow", "heath", "glade", "oldforest", "ruin", "ash"]
 const IRON_BIOMES := ["fen", "heath", "crag", "ruin", "ash"]
 const HOME := Vector2(0.0, 33.0)
 const HOME_KEEP := 34.0
-const RIFT := Rect2(-34.0, -122.0, 68.0, 114.0)
+## The Ashen Rift's ground, kept bare (30 Nov: still the old rectangle by Hearthward; the Rift moved to the far north-east
+## with the Endgame, DECISIONS 16 Nov, and RealmLayout's rift region is this one grown by 4 m a side).
+const RIFT := Rect2(Vector2(-34.0, -122.0) + Endgame.O2, Vector2(68.0, 114.0))
 
 var sites: Array = []          ## [[kind, Vector3]] laid
 

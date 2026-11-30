@@ -220,6 +220,9 @@ func setup(r: Variant) -> bool:
 	if ResourceLoader.exists(LOOK):                        # the model's glow drivers and LODs (the model branch's wanderer_look.gd)
 		look = (load(LOOK) as GDScript).new()
 		look.setup(model)
+		var host: Node = rig.get_parent()
+		if host != null and host.has_meta(&"orb_tint"):     # the staff core set before this model came in (OrbCore.apply)
+			look.tint_orb(host.get_meta(&"orb_tint"))
 	skel = found[0] as Skeleton3D
 	mx = Mixer.new()
 	mx.cubic = true                                     # his clips: speed continuous through the 30 fps keys
@@ -428,9 +431,13 @@ func cancel() -> void:
 	_h_t = -1.0
 
 
-## A blow taken: `dir` is body-local (x right, y forward) where it came from; `amount` its weight.
-func hit(dir: Vector2, amount: float) -> void:
-	var heavy := amount >= 18.0
+## A blow taken: `dir` is body-local (x right, y forward) where it came from; `amount` its weight; `heavy_at` the weight
+## from which it is a heavy stagger (CharacterRig.hurt_react: 40, or 30 % of his Wounds when that is more).
+## (30 Nov, WAN-6) a heavy was any blow of 18 or more, so a wretch's 25 rake played the 0.9 s whole-body stagger, legs
+## and all, while the controller ran him on at 4.5-7.5 m/s: the feet skated for most of a second. Now only a real blow
+## is heavy, and its legs follow only while he is (nearly) still: running, the stagger is the upper body's (_upper).
+func hit(dir: Vector2, amount: float, heavy_at := 40.0) -> void:
+	var heavy := amount >= heavy_at
 	var nm := &"hit_f"
 	if dir.y < -0.6:
 		nm = &"hit_b"
@@ -883,7 +890,7 @@ func _upper(speed: float, dt: float) -> void:
 			_h_t = -1.0
 			_h_w = 0.0
 		elif _h_full:
-			mx.over(_h_clip, _h_t, _h_w)
+			_layer(_h_clip, _h_t / hl, _h_w, lower)      # the legs stagger too only as he stands (the planted cast's rule)
 		else:
 			_layer(_h_clip, _h_t / hl, _h_w, 0.0)
 

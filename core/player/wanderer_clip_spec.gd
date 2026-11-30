@@ -34,6 +34,10 @@ const STAND_IN := {
 	&"jog": [&"run", &"walk"], &"sprint": [&"run"], &"idle_tired": [&"idle"], &"air_rise": [&"air_fall"], &"air_apex": [&"air_fall"],
 	&"air_fall_far": [&"air_fall"], &"jump_up": [&"air_rise"], &"hit_heavy_f": [&"hit_f"], &"hit_heavy_b": [&"hit_b"],
 	&"hit_heavy_l": [&"hit_l"], &"hit_heavy_r": [&"hit_r"], &"hit_l": [&"hit_f"], &"hit_r": [&"hit_f"], &"hit_b": [&"hit_f"],
+	# (30 Nov, WAN-9) the three learned spells with no clip of their own yet: each has its own name, and the nearest
+	# authored clip stands in until cast_peal / cast_storm / cast_knives are authored (core/enemy/aaa_clip_data_own.gd),
+	# when they are picked up by name with no change here. The Peal's stroke from the chest, the Storm's throw, the sweep.
+	&"cast_peal": [&"cast_nova"], &"cast_storm": [&"cast_lance"], &"cast_knives": [&"strike_a"],
 }
 
 ## The upper-body one-shots by the name the game gives them (CharacterRig.cast_pose kinds, staff arts, interactions).
@@ -42,6 +46,7 @@ const CASTS := {
 	&"bolt": [&"cast_bolt", false], &"lance": [&"cast_lance", true], &"nova": [&"cast_nova", true], &"ward": [&"cast_ward", true],
 	&"step": [&"cast_step", true], &"greet": [&"greet", false], &"reach": [&"reach", false], &"tether": [&"cast_tether", false],
 	&"well": [&"cast_well", true], &"familiar": [&"cast_familiar", false],
+	&"peal": [&"cast_peal", true], &"storm": [&"cast_storm", false], &"knives": [&"cast_knives", true],
 	&"strike_a": [&"strike_a", true], &"strike_b": [&"strike_b", true], &"strike_c": [&"strike_c", true],
 	&"heavy": [&"heavy", true], &"parry": [&"parry", true],
 }

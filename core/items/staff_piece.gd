@@ -18,6 +18,7 @@ func build(socket: Node3D) -> Node3D:
 		push_error("StaffPiece.build socket null")
 		return Node3D.new()
 	var root := ProcMesh.node(socket, node_name if node_name != "Piece" else "Staff", offset)
+	root.rotation_degrees = rotation_deg            # (30 Nov: the export was ignored here, as no other piece ignores it)
 	if Check.attach_glb(root, STAFF_GLB, "StaffMesh") == null:
 		push_error("StaffPiece: %s failed, using ProcMesh shaft" % STAFF_GLB)
 		var wood := StandardMaterial3D.new()

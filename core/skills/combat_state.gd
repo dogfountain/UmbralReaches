@@ -37,11 +37,11 @@ extends Node
 ## - Cast lock (SkillBook): each spell has its own cooldown; a cast also holds a 0.15 s lock so two
 ##   buttons on one frame do not double-cast, and a dodge roll cancels it. No shared cooldown, no queue.
 ## - Cast times: Umbral Well 0.6 s and Bound Shade 1.0 s are rooted casts (moving cancels after a short
-##   grace); a hard blow (>= HARD_HIT Gloom after the guard) interrupts a cast or a Lance charge and
+##   grace); a hard blow (>= HARD_HIT Wounds after the guard) interrupts a cast or a Lance charge and
 ##   locks that slot for LOCKOUT (the player is SHAKEN); a lighter blow pushes the cast back.
 ## - Resonance (builder -> spender): each Rift Bolt that lands (+2 for a Lash) and each staff blow
 ##   builds a stack (max 5, 8 s, refreshed). Ember Lance and Umbral Nova spend them all: +10 % damage a
-##   stack, 1.5 Gloom pushed back a stack, the staff's heat vented, and at 3+ stacks Breath back and a
+##   stack, 1.5 Wounds mended a stack, the staff's heat vented, and at 3+ stacks Breath back and a
 ##   stronger debuff (Ember Scar x2 / Sundered).
 ## - Debuffs on foes: EMBER SCAR (Lance; a burn that stacks to 3, 6 s), SUNDERED (Nova; +15 % damage
 ##   taken from the wanderer, 6 s).
@@ -51,10 +51,12 @@ extends Node
 ## - Crits: CRIT_BASE 8 % (+1 % per Resonance stack), x1.6.
 
 const TickPhase := preload("res://core/util/tick_phase.gd")
+const FoeIndex := preload("res://core/enemy/foe_index.gd")
 const Hints := preload("res://ui/hints.gd")
 const RES_MAX := 5
 const RES_PER := 0.10           ## spender damage per Resonance stack spent
-const RES_GLOOM := 1.5          ## Gloom pushed back per stack spent
+const RES_MEND := 1.5           ## Wounds mended per stack spent (it pushed Gloom back before the Wounds were split from it)
+const RES_GLOOM := RES_MEND     ## (the old name: zz/combat_r33_test reads it)
 const RES_BREATH := 4.0         ## Breath back per stack spent, at 3+
 const CRIT_BASE := 0.08
 const CRIT_PER_RES := 0.01
@@ -240,7 +242,7 @@ func _physics_process(delta: float) -> void:
 				r["tick"] = float(r["tick"]) - delta
 				if float(r["tick"]) <= 0.0:
 					r["tick"] = float(d["tick"])
-					deal(node, float(d["tick_dmg"]) * float(r["stacks"]), d["school"], null, {"dot": true})
+					deal(node, float(d["tick_dmg"]) * float(r["stacks"]), d["school"], null, {"dot": true, "crit": false})     # (a burn tick never crits: L-5)
 					if not is_instance_valid(node):
 						break
 			if float(r["left"]) <= 0.0:
@@ -305,7 +307,7 @@ func proc_surge(reason: StringName) -> void:
 		var at := player.global_position + Vector3.UP * 2.5
 		HitText.pop(at, "RIFT SURGE", Color(2.4, 1.6, 0.8), true)
 		Vfx.burst(player.global_position + Vector3.UP * 1.2, Color(2.4, 1.5, 0.7), {"count": 20, "life": 0.45, "speed": Vector2(1.0, 3.0), "size": 0.045, "gravity": -1.0, "radius": 0.4, "trail": 0.06})
-		Hints.once(&"rift_surge", "RIFT SURGE: a crit (a chance), a parry, a perfect dodge or stepping through a blow lights it. Your next Lance throws at full charge, your next Nova gains one point and doubles its resonance crumb, your next cast is instant.")
+		Hints.once(&"rift_surge", "RIFT SURGE: a crit (a chance), a parry, a perfect dodge or stepping through a blow lights it. Your next Lance throws at full charge, your next Nova strikes harder, your next cast is instant.")
 
 
 ## A builder landed: `n` Resonance on the wanderer.
@@ -322,13 +324,17 @@ func nova_burst(radius: float, spent: int, surged: bool) -> int:
 	var hit := 0
 	var dmg := NOVA_BURST * float(spent) * (2.0 if surged else 1.0) + (1.0 if surged else 0.0)
 	var r2 := radius * radius
-	for node in player.get_tree().get_nodes_in_group(Groups.ENEMY):
+	var space := Phys.try_space(player)
+	var eye := player.global_position + Vector3.UP * 1.1
+	for node in FoeIndex.around(player.get_tree(), player.global_position, radius + 1.5):
 		var e := node as Enemy
 		if e == null or not e.is_alive():
 			continue
 		var d := e.global_position - player.global_position
 		if absf(d.y) > 3.0 or Vector2(d.x, d.z).length_squared() > r2:
 			continue
+		if not Skill.line_clear(space, eye, e):
+			continue                                   # the burst does not pass stone, as the Nova's ring does not (L-4, 30 Nov)
 		apply(e, &"sundered")
 		if dmg > 0.0:
 			deal(e, dmg, &"umbral", player)

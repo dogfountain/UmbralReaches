@@ -3,6 +3,8 @@ extends Node3D
 ## while the foe is dragged in (or the wanderer is dragged to it), then let go. One MultiMesh for
 ## the links, one glow ribbon redrawn each frame, a hook head. Follows the staff and the foe live.
 
+const TickPhase := preload("res://core/util/tick_phase.gd")
+
 const THROW := 0.12            ## seconds for the chain to fly out
 const LINK := 0.19             ## metres between links
 const TEAL := Color(0.35, 2.2, 1.9)
@@ -161,7 +163,7 @@ func _fx(delta: float, a: Vector3, tip: Vector3, out: float, fade: float, length
 	if out < 1.0:
 		_head_cd -= delta
 		if _head_cd <= 0.0:
-			_head_cd = 0.04
+			_head_cd = TickPhase.next(_head_cd, 0.04)
 			TetherFx.head(tip)
 		return
 	var back := (a - tip).normalized()
@@ -172,7 +174,7 @@ func _fx(delta: float, a: Vector3, tip: Vector3, out: float, fade: float, length
 	if fade >= 1.0:
 		_strain_cd -= delta
 		if _strain_cd <= 0.0 and dst != null:
-			_strain_cd = 0.12
+			_strain_cd = TickPhase.next(_strain_cd, 0.12)
 			TetherFx.strain(tip, back, _taut)
 	elif not _shed:
 		_shed = true

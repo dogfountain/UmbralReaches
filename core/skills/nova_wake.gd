@@ -2,6 +2,8 @@ class_name NovaWake
 extends Node3D
 ## The Wake variant's lingering field: marks every living enemy inside once per second.
 
+const TickPhase := preload("res://core/util/tick_phase.gd")
+
 var _r := 4.6
 var _life := 3.0
 var _tick := 0.0
@@ -17,7 +19,7 @@ func _physics_process(delta: float) -> void:
 	_life -= delta
 	_tick -= delta
 	if _tick <= 0.0:
-		_tick = 1.0
+		_tick = TickPhase.next(_tick, 1.0)
 		WakeFx.tick(global_position, _r)
 		var space := get_world_3d().direct_space_state
 		for node in get_tree().get_nodes_in_group(Groups.ENEMY):

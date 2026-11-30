@@ -8,6 +8,7 @@ var player: Player
 
 const StaffSfx := preload("res://core/vfx/staff_sfx.gd")
 const Access := preload("res://ui/access.gd")
+const TickPhase := preload("res://core/util/tick_phase.gd")
 
 var _fov_kick := 0.0
 var _fov_want := 0.0                    ## speed FOV kick target (physics tick); eased per rendered frame
@@ -26,6 +27,7 @@ var _sight_ray: PhysicsRayQueryParameters3D
 var _sight_hold := 0.0
 const THIN_TRUNK_R := 1.2                ## m: a trunk collider thinner than this never shortens the boom on horseback (its bark fades near the lens)
 const LEAD_T := 0.5                      ## s: how far ahead the boom looks (a find that far off counts for nothing yet)
+const BOOM_MIN := 0.3                    ## m: the shortest the boom is drawn (the probe's 0.24 and a hair; 30 Nov, audit CAM-23)
 var dbg := Vector4.ZERO                  ## last frame: the cast reach, the look-ahead reach, the wanted length, the length drawn (zz/horse_ride_cap reads it)
 var _prev_yaw := 0.0
 var _lead_keep := 99.0
@@ -71,16 +73,19 @@ func cast_impulse() -> void:
 ## stepped at 60 Hz on a 120-144 Hz screen -- a sprint's FOV kick visibly ratcheted).
 
 func _update_camera(_delta: float, horiz: Vector3, _sprint: bool, vy_before: float) -> void:
+	# "Reduce Camera Shake" (Access.shake() 0) holds every one of these still too: the sprint's FOV kick, the strafe roll and the
+	# landing dip are camera motion as much as a kick is (30 Nov: audit CAM-14; the setting's own text promised it for landings)
+	var calm := Access.shake()
 	# FOV follows real speed (walk 0 -> sprint full kick -> slides and hops a bit beyond)
 	var spd := horiz.length()
-	_fov_want = clampf((spd - player.walk_speed) / maxf(player.sprint_speed - player.walk_speed, 0.1), 0.0, 1.6) * Player.SPRINT_FOV_KICK
+	_fov_want = clampf((spd - player.walk_speed) / maxf(player.sprint_speed - player.walk_speed, 0.1), 0.0, 1.6) * Player.SPRINT_FOV_KICK * calm
 	# a slight roll into strafes (max ~3.5 degrees at a full lateral sprint)
 	var right := Basis(Vector3.UP, player._yaw) * Vector3.RIGHT
 	var lateral := Vector3(player.velocity.x, 0.0, player.velocity.z).dot(right)
-	_roll_want = clampf(-lateral / player.sprint_speed, -1.0, 1.0) * deg_to_rad(3.5)
+	_roll_want = clampf(-lateral / player.sprint_speed, -1.0, 1.0) * deg_to_rad(3.5) * calm
 	if player._grounded and not player._was_floor:
 		var dip := clampf(-vy_before / 9.0, 0.0, 1.0)
-		_land_dip_want = maxf(_land_dip_want, dip)
+		_land_dip_want = maxf(_land_dip_want, dip * calm)
 		if dip > 0.25:                           # a real drop: the staff's ferrule strikes the ground too
 			StaffSfx.play("tap", player.global_position, lerpf(-12.0, -4.0, dip), 0.92)
 	player._was_floor = player._grounded
@@ -93,7 +98,7 @@ func _cam_frame(delta: float) -> void:
 	# set on a physics tick, a one-frame snap of up to 7 degrees read as a hitch at 144 Hz
 	var snap := 1.0 - exp(-38.0 * delta)
 	_fov_kick = lerpf(_fov_kick, _fov_want, 1.0 - exp(-6.0 * delta))
-	_fov_burst = lerpf(_fov_burst, player._fov_burst_want, snap)
+	_fov_burst = lerpf(_fov_burst, player._fov_burst_want * Access.shake(), snap)      # (the Rift Step's widening: also held by CAM-14)
 	player._fov_burst_want *= exp(-4.0 * delta)
 	player.fov_zoom = lerpf(player.fov_zoom, player.fov_zoom_want, 1.0 - exp(-(3.5 if player.fov_zoom_want < player.fov_zoom else 8.0) * delta))
 	var fov := (Settings.fov + minf(_fov_kick + _fov_burst, 14.0)) * player.fov_zoom      # one motion: the burst rides on the speed kick
@@ -151,7 +156,8 @@ func kick_dir(amount: float, dir: Vector3) -> void:
 	_imp_r = clampf(_imp_r, -0.06, 0.06)
 
 
-## Camera punch, 0..1. Rides the existing land-dip pitch channel.
+## Camera punch, 0..1. Rides the shake pitch channel (_shake_want), eased per frame with the landing dip (CAM-30: the comment
+## said the land-dip channel; the code has always written the shake's).
 
 func kick(amount: float) -> void:
 	_shake_want = maxf(_shake_want, deg_to_rad(0.15 + 1.1 * clampf(amount, 0.0, 1.0)) * Access.shake())
@@ -297,8 +303,11 @@ func _update_arm(delta: float) -> void:
 				_thin_hold = 0.0                 # strafed from the pole onto a wall: the camera spot is no longer clear
 			else:
 				reach = want
-	reach = maxf(reach, 0.5)
-	hard_reach = maxf(want if _thin_hold > 0.0 else hard_reach, 0.5)
+	# the floor: the boom never shorter than this. It was 0.5 m, and with the wanderer's back 0.3 m from a wall the lens was held
+	# 0.2 m inside it (audit CAM-23); now just over the probe's radius, so it stays on this side of the wall, and the rise below
+	# lifts it over the hood instead. (A near-lens fade of the wanderer himself is the rig's to do: see the fix log.)
+	reach = maxf(reach, BOOM_MIN)
+	hard_reach = maxf(want if _thin_hold > 0.0 else hard_reach, BOOM_MIN)
 	if not (player.riding != null):
 		# on foot: as it always was (a quick first-order pull in clamped to the wall, a slow ease out)
 		if reach < _cam_len:
@@ -424,7 +433,7 @@ func _pass_tick(delta: float) -> void:
 	_pass_t -= delta
 	if _pass_t > 0.0 and not _excl.is_empty():
 		return
-	_pass_t = 0.5
+	_pass_t = TickPhase.next(_pass_t, 0.5) if _pass_t <= 0.0 else 0.5      # its own phase (L-11; an early look for an empty list starts a fresh one)
 	var ex: Array[RID] = [player.get_rid()]
 	for b in player.get_tree().get_nodes_in_group(Groups.CAMERA_PASS):
 		var co := b as CollisionObject3D

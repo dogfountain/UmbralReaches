@@ -10,7 +10,12 @@ const CombatState := preload("res://core/skills/combat_state.gd")
 const Combo := preload("res://core/skills/combo.gd")
 const StaffSfx := preload("res://core/vfx/staff_sfx.gd")
 const PALE := Color(1.6, 1.3, 3.2)
-const DART_DMG := 0.5
+## (30 Nov, WAN-4: 0.5 -> 1.0, x power; the Wisp-Jar's splash 0.5 -> 1.0; Last Breath 2 + 1 a Mark -> 3 + the Nova's
+## 1.5 a Mark) a 1.0 s rooted cast and 8 Gloom bought about 6 damage over 22 s; now about 13 (17 with Keen Eyes)
+const DART_DMG := 1.0
+const JAR_DMG := 1.0
+const DIVE_DMG := 3.0
+const FoeIndex := preload("res://core/enemy/foe_index.gd")
 const REACH := 16.0
 const DIVE_R := 3.0
 
@@ -179,13 +184,13 @@ func _strike(t: Node3D, at: Vector3) -> void:
 	CombatState.strike(t, DART_DMG * power, &"umbral", self)
 	t.call("add_mark", marks)
 	ShadeFx.strike(at)
-	if jar and had > 0:
-		for node in get_tree().get_nodes_in_group(Groups.ENEMY):
+	if jar and had > 0 and is_instance_valid(t):
+		for node in FoeIndex.around(get_tree(), t.global_position, 3.0):
 			var o := node as Node3D
 			if o == null or o == t or (o.has_method("is_alive") and not o.call("is_alive")):
 				continue
 			if o.global_position.distance_to(t.global_position) <= 1.5:
-				CombatState.strike(o, 0.5 * power, &"umbral", self)
+				CombatState.strike(o, JAR_DMG * power, &"umbral", self)
 		ShadeFx.jar(at, 1.5)
 
 
@@ -205,7 +210,7 @@ func _dive() -> void:
 
 func _burst_at(at: Vector3) -> void:
 	var total := 0
-	for node in get_tree().get_nodes_in_group(Groups.ENEMY):
+	for node in FoeIndex.around(get_tree(), at, DIVE_R + 1.5):
 		var o := node as Node3D
 		if o == null or (o.has_method("is_alive") and not o.call("is_alive")):
 			continue
@@ -214,7 +219,7 @@ func _burst_at(at: Vector3) -> void:
 			continue
 		var m := int(o.call("take_marks")) if o.has_method("take_marks") else 0
 		total += m
-		var dmg := (2.0 if flat < 1.8 else 0.0) + float(m)
+		var dmg := (DIVE_DMG if flat < 1.8 else 0.0) + float(m) * SkillNova.MARK_DMG
 		if dmg > 0.0:
 			CombatState.strike(o, dmg * power, &"umbral", self)
 	ShadeFx.dive(at, DIVE_R)

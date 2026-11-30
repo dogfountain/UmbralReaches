@@ -4,6 +4,8 @@ extends Node
 ## its own AI can't cut the pull short. A lit zone is a sanctuary (Enemy._light_barrier): the haul
 ## stops at its edge. `done` is called when the foe lands (not if it dies on the way).
 
+const TickPhase := preload("res://core/util/tick_phase.gd")
+
 const ARC := 1.1
 
 var foe: Node3D
@@ -45,7 +47,7 @@ func _physics_process(delta: float) -> void:
 	foe.global_position = p
 	_dust -= delta
 	if _dust <= 0.0 and u < 1.0:
-		_dust = 0.2
+		_dust = TickPhase.next(_dust, 0.2)
 		TetherFx.drag(p)
 	if u >= 1.0:
 		_release(true)

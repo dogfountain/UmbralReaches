@@ -31,7 +31,7 @@ func ride_tick(wish: Vector3, sprint: bool, delta: float) -> bool:
 	if not is_instance_valid(horse) or player._hollowing:
 		player.riding = null
 		return false
-	if Input.is_action_just_pressed("jump"):
+	if not player.input_locked and Input.is_action_just_pressed("jump"):
 		(horse as HorseScript).try_jump()             # the jump key leaps the horse; [interact] gets down
 	(horse as HorseScript).drive(player, wish, sprint, delta)
 	player._grounded = true

@@ -18,6 +18,10 @@ const ClothSprings := preload("res://core/anim/cloth_springs.gd")
 const D1 := 12.0                       ## metres from the camera where LOD1 starts
 const D2 := 26.0                       ## and LOD2
 const UV2_TILES := 2.2
+## (30 Nov, CAM-23) the lens may come right in against a wall now (the boom's 0.3 m minimum): what of him lies nearer the lens
+## than NEAR_FULL dissolves in a pixel dither (a discard in the opaque pass, never the alpha pipeline), gone inside NEAR_GONE.
+const NEAR_GONE := 0.3
+const NEAR_FULL := 0.7
 const WEAVE := "res://art/models/aaa/wanderer_weave.png"
 const WEAVE_N := "res://art/models/aaa/wanderer_weave_n.png"
 
@@ -26,6 +30,7 @@ var cloth_sm: ShaderMaterial                  ## WA_Cloth as core/player/wandere
 var gear: StandardMaterial3D
 var glass: StandardMaterial3D
 var orb: StandardMaterial3D
+var _orb_emission := Color.WHITE              ## the glb's own orb emission (the Hollow Core's violet), put back by tint_orb(null)
 var _e_cloth := 1.0
 var _e_gear := 1.0
 var _e_glass := 1.0
@@ -62,6 +67,9 @@ func setup(model: Node) -> bool:
 			var key := String(m.resource_name)
 			if not by_name.has(key):
 				var d := m.duplicate() as StandardMaterial3D
+				d.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER     # the near-lens fade (CAM-23)
+				d.distance_fade_min_distance = NEAR_GONE
+				d.distance_fade_max_distance = NEAR_FULL
 				by_name[key] = d
 			mi.set_surface_override_material(i, by_name[key])
 	for mi: MeshInstance3D in model.find_children("G_*_LOD*", "MeshInstance3D", true, false):
@@ -107,7 +115,22 @@ func setup(model: Node) -> bool:
 		_e_glass = glass.emission_energy_multiplier
 	if orb != null:
 		_e_orb = orb.emission_energy_multiplier
+		_orb_emission = orb.emission
 	return not by_name.is_empty()
+
+
+## The staff core's colour in the orb the model draws (L-18, 30 Nov: OrbCore tinted only the hidden procedural body's orb,
+## so with the model in, the light, flare and motes changed and the orb itself stayed violet). `c` is the core's HDR
+## colour, normalised here (the emission multiplier keeps its brightness); null puts the glb's own back.
+func tint_orb(c: Variant) -> void:
+	if orb == null:
+		return
+	if not (c is Color):
+		orb.emission = _orb_emission
+		return
+	var col := c as Color
+	var top := maxf(col.r, maxf(col.g, col.b))
+	orb.emission = Color(col.r / top, col.g / top, col.b / top) if top > 0.0 else _orb_emission
 
 
 ## WA_Cloth as a ShaderMaterial (core/player/wanderer_cloth.gdshader: the same textures and values) on every surface that drew it,

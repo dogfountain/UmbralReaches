@@ -11,6 +11,16 @@ enum Trigger {
 
 ## One cheap world ray (stone only) from `from` to a foe's chest: false when a wall or floor lies between.
 ## Area skills (Nova, Peal, Well) use it so a ring does not hit or wake a foe through stone.
+const SpellGrowth := preload("res://core/life/progression/upgrade_db.gd")
+
+
+## The wanderer's spell power now (UpgradeDB.live "power": Kindled Will, the Remembrance's levels, gear; 1 before the
+## Kindling has run). (30 Nov, WAN-14) the stock spells read it too: the Kindling swaps in its tuned spells only once a
+## rank, a charm, a core or gear is owned, and until then every level's +1.5 % went nowhere.
+static func spell_power() -> float:
+	return float(SpellGrowth.live.get("power", 1.0))
+
+
 static func line_clear(space: PhysicsDirectSpaceState3D, from: Vector3, e: Node3D) -> bool:
 	if space == null:
 		return true
@@ -61,6 +71,11 @@ func primed(_book: SkillBook) -> bool:
 ## 0..1 while something the skill made is still working (a Bound Shade, an open Well): the hotbar
 ## draws it as a thin bar under the slot. 0 draws nothing.
 func active(_book: SkillBook) -> float:
+	return 0.0
+
+
+## The least recovery a cast may leave, whatever cuts the cooldown (0 = none). The Rift Step's (WAN-3, 30 Nov).
+func min_recovery(_book: SkillBook) -> float:
 	return 0.0
 
 

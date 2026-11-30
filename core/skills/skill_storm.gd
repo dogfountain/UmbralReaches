@@ -11,11 +11,17 @@ const DB := preload("res://core/life/progression/upgrade_db.gd")
 const Aim := preload("res://core/skills/aim.gd")
 const StaffSfx := preload("res://core/vfx/staff_sfx.gd")
 const CastFx := preload("res://core/vfx/cast_fx.gd")
+const CombatState := preload("res://core/skills/combat_state.gd")
+const FoeIndex := preload("res://core/enemy/foe_index.gd")
 
 const RANGE := 16.0
 const LINK := 7.0
 const LINK_WIDE := 9.0
-const DMG := 0.8
+## (30 Nov, WAN-4: 0.8 -> 3.0) a cast was about 2 damage in all against the held bolt's 22-33 in its 7 s; now the three
+## links are 3.0 / 2.55 / 2.2 (about 1.6 s of a cold bolt on the first foe alone, 7.7 over a pack), x power, a gaunt's
+## life from one link at tier 0 with a little power
+const DMG := 3.0
+const BURST_DMG := 1.5           ## Thunderhead: each foe round the last one struck (was 0.6, from nobody)
 const FALLOFF := 0.85            ## each leap strikes this much softer
 const LEAP_GAP := 0.07           ## seconds between links: the chain reads as a run, not one flash
 const BURST_R := 3.0
@@ -34,8 +40,7 @@ func _init() -> void:
 	gloom_cost = 0.0
 	color = Color("#9FB4FF")
 	glyph = &"storm"
-	pose = &"bolt"
-	school = &"umbral"
+	school = &"umbral"              # (its pose is its own id: the clip spec's "storm", WAN-9, 30 Nov; it borrowed the bolt's)
 
 
 func rank() -> int:
@@ -84,16 +89,18 @@ func cast(book: SkillBook, _charge: float) -> bool:
 			_bolt(a, b)
 			StormFx.strike(a, b, pow(FALLOFF, float(k)))
 			StaffSfx.play("bolt_hit", b, -4.0, 1.3 + 0.1 * float(k))
-			en.take_hit(dmg, instance_from_id(pid) as Node)
-			en.add_mark(2 if r >= 2 else 1)
+			CombatState.strike(en, dmg, &"umbral", instance_from_id(pid) as Node)     # crits, Sundered, the feed (WAN-13)
 			struck += 1
+			if not is_instance_valid(en):
+				return
+			en.add_mark(2 if r >= 2 else 1)
 			if last and r >= 3:
 				# a beat after the last strike, so the chain reads before the burst
 				var hid := en.get_instance_id()
 				tree.create_timer(0.15, false, true).timeout.connect(func() -> void:
 					var h := instance_from_id(hid) as Enemy
 					if h != null and is_instance_valid(h):
-						_thunderhead(tree, h, power))
+						_thunderhead(tree, h, power, instance_from_id(pid) as Node))
 		if k == 0:
 			strike.call()
 		else:
@@ -107,16 +114,16 @@ func _bolt(a: Vector3, b: Vector3) -> void:
 
 
 ## Rank III: the last foe struck bursts.
-func _thunderhead(tree: SceneTree, e: Node3D, power: float) -> void:
+func _thunderhead(tree: SceneTree, e: Node3D, power: float, by: Node) -> void:
 	var at := e.global_position + Vector3.UP * 0.9
 	StormFx.thunderhead(at, BURST_R)
 	for k in 5:
 		var out := Vector3(cos(TAU * float(k) / 5.0), randf_range(-0.2, 0.6), sin(TAU * float(k) / 5.0)).normalized()
 		CastFx.lightning(at, at + out * BURST_R * randf_range(0.7, 1.0), ARC, 0.18, 2, 1)
-	for node in tree.get_nodes_in_group(Groups.ENEMY):
+	for node in FoeIndex.around(tree, e.global_position, BURST_R + 1.0):
 		var o := node as Enemy
 		if o == null or o == e or not o.is_alive():
 			continue
 		if o.global_position.distance_to(e.global_position) <= BURST_R:
-			o.take_hit(0.6 * power, null)
+			CombatState.strike(o, BURST_DMG * power, &"umbral", by)     # from the wanderer: the foe turns on him (L-7)
 			CastFx.lightning(at, Aim.chest(o), ARC, 0.2, 3, 1)

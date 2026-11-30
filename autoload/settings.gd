@@ -1,7 +1,19 @@
 extends Node
-## Persistent graphics/video/camera settings (user://settings.cfg). Pure data + persistence --
-## ui/settings_menu.gd edits these fields and calls save(); world/main.gd listens for `changed`
-## and actually applies them to the live scene (window, environment, lights, camera).
+## Persistent graphics/video/camera settings (user://settings.cfg). ui/settings_menu.gd edits these fields and calls apply();
+## the night's Zone (core/world/zone.gd) listens for `changed` and pushes them into the live scene (window, environment,
+## lights, camera). This autoload applies the audio, the picture's brightness (apply_picture) and the interface scale itself,
+## and the window (mode, size, V-Sync, frame cap) wherever there is no Zone: at boot and on the title screen (30 Nov, UI audit
+## UI-6: a launch opened windowed whatever was chosen, and the title's Settings changed nothing on screen).
+##
+## Keys other systems read (30 Nov), each saved, reset and shown in Settings:
+##   cinematics       bool, on: story scenes play (core/cine/cine.gd enabled()); off: skipped, the old framings stay.
+##   talk_camera      bool, on: a conversation frames the speaker (core/cine/talk_frame.gd camera_on()).
+##   staff_up_close   bool, on: the primary trigger strikes with the staff when a foe is close (core/player/staff_arts.gd
+##                    claims_primary() reads Settings.get("staff_up_close"); the wanderer fixer's WAN-2).
+##   rumble           0..1: pad vibration (core/player/impact_feel.gd). impact_scale 0..1.5: hit-feel kicks and the eased hit-stop.
+##   brightness       0.7..1.5, 1 = as authored: the night's gamma (apply_picture: a curve on the tonemap's colour correction).
+##   Reduce Camera Shake is not here: it is HudPrefs.reduce_shake (hud.cfg), read through ui/access.gd shake() (0 or 1), which
+##   the camera multiplies into its kicks, shakes, strafe roll, sprint FOV kick, landing dip and the scenes' handheld drift.
 const MacHelpers := preload("res://core/util/mac_helpers.gd")
 
 signal changed
@@ -25,6 +37,7 @@ const AA_NAMES := ["Off", "FXAA (fast, soft)", "SMAA (sharper edges)", "TAA (smo
 const SAVE_DELAY := 0.75        # seconds of quiet before the file is actually written
 
 var using_pad := false              ## the last input came from a pad (not saved; set by _input)
+var pad_device := -1                ## the device id of the last pad input (not saved): ui/key_cap.gd names that pad's buttons
 var _save_timer := 0.0
 var _save_pending := false
 var _emit_queued := false
@@ -43,11 +56,18 @@ var ssr_enabled := false
 var motion_blur := 0.25             ## 0 off .. 1; "a little" by default
 var aa_mode := 0                    ## index into AA_NAMES; 0 = off (the crisp look Luke chose)
 var fps_limit := -1                 ## see FPS_CHOICES: -1 match display, 0 unlimited, else fps
-var monitor := -1                   ## screen index to show the game on; -1 = wherever macOS opens it
+var monitor := -1                   ## screen index to show the game on; -1 = wherever the system opens the window
 var native_output := false          ## true: final image at the screen's full pixel count (4K/Retina)
 var invert_y := false
 var bindings: Dictionary = {}       ## the player's own key / button bindings: action -> {"key": {t, c}, "pad": {t, c}} (autoload/input_setup.gd)
-var text_scale := 1.0               ## 0.85-1.5: the HUD's running text (ui/text_director.gd px())
+var text_scale := 1.0               ## 0.85-1.5: the HUD's running text (ui/text_director.gd px()), the conversation, and every menu (ui/menu_zoom.gd)
+var ui_scale := 1.0                 ## 0.85-1.25 over the fit (ui_factor()): the whole interface, HUD and menus (30 Nov, UI-5)
+var brightness := 1.0               ## 0.7-1.5: the picture's gamma; 1 = as authored (apply_picture)
+var calibrated := false             ## the first launch's brightness card has been seen (ui/calibrate.gd)
+var cinematics := true              ## story scenes play (core/cine/cine.gd reads it); off: skipped
+var talk_camera := true             ## a conversation frames the speaker (core/cine/talk_frame.gd reads it)
+var pause_unfocused := true         ## the night pauses (the pause menu opens) when the window loses focus or the pad is unplugged
+var staff_up_close := true          ## the primary trigger strikes with the staff when a foe is close (core/player/staff_arts.gd reads it; WAN-2)
 var quality_preset := 1             # 0 Performance, 1 Balanced, 2 Cinematic
 var detail := 1                     ## world detail 0 low .. 2 high: mesh LOD distance, undergrowth density
                                     ## and range, shadow casters, internal height (set by the presets)
@@ -61,13 +81,13 @@ var sfx_volume := 0.85
 var ambience_volume := 0.7
 var music_volume := 0.7             ## the generative night music (scape_music.gd) on its own bus
 var voices_volume := 0.9            ## the creatures' and bosses' voices (the Voices bus, under Effects)
-var ui_volume := 0.8                ## every interface cue (the UI bus, under Effects)
+var ui_volume := 0.8                ## every interface cue (the UI bus: its own, sent to Master since 30 Nov, WX-17)
 var world_volume := 0.9            ## the world's own sounds the rework added (doors, chests, pickups, fires, small life; the World bus, under Effects)
 var combat_volume := 0.9           ## the combat layer (hurts, parries, schools, tells; the Combat bus, under Effects)
-var stingers_volume := 0.85        ## stingers, boss intros and deaths, the eclipse, the camp (the Stingers bus)
+var stingers_volume := 0.85        ## stingers, boss intros and deaths, the eclipse, the camp (the Stingers bus; the Music slider scales it too, WX-23)
 var score_intensity := 0.8          ## the dynamic score's stems (the Score bus, under Music): tension, combat, aftermath, the acts' beds
 const BUSES := ["SFX", "Ambience", "Music"]
-const SUB_BUSES := {"UI": "SFX", "Score": "Music", "World": "SFX", "Combat": "SFX", "Stingers": "Master"}        ## created here, sent to their parent bus (Voices is made by Ambience)
+const SUB_BUSES := {"UI": "Master", "Score": "Music", "World": "SFX", "Combat": "SFX", "Stingers": "Master"}        ## created here, sent to their parent bus (Voices is made by Ambience)
 
 
 func _ready() -> void:
@@ -77,6 +97,12 @@ func _ready() -> void:
 	_ensure_buses()
 	apply_audio()
 	changed.connect(apply_audio)
+	changed.connect(_apply_display)
+	changed.connect(apply_picture)
+	changed.connect(_ui_scale_later)
+	get_tree().root.size_changed.connect(_ui_scale_later)
+	_apply_display()
+	_ui_scale_later()
 	set_process(false)
 
 
@@ -86,6 +112,8 @@ func _input(event: InputEvent) -> void:
 		pad = true
 	elif event is InputEventKey or event is InputEventMouseButton or (event is InputEventMouseMotion and (event as InputEventMouseMotion).relative.length() > 6.0):
 		pad = false
+	if pad and (event is InputEventJoypadButton or event is InputEventJoypadMotion) and event.device != pad_device and event.device >= 0 and event.device < 16:
+		pad_device = event.device              # (InputSetup's menu-layer chords come on device 60: not a pad)
 	if pad != using_pad:
 		using_pad = pad
 		input_device_changed.emit(pad)
@@ -98,8 +126,10 @@ func load_settings() -> void:
 			push_warning("Settings: %s is unreadable; using defaults (it is rewritten on the next change)" % PATH)
 		return
 	# every value is type- and range-checked: a hand-edited or damaged file falls back per field
-	# instead of a script error (a String in a float field) or an out-of-range index into a table
-	# literal defaults on type failure: never keep a prior bad value as the fallback (robust_test)
+	# instead of a script error (a String in a float field) or an out-of-range index into a table.
+	# The fallback is the field's value before the load: at boot that is its default (load_settings runs once there); a test
+	# that loads twice keeps the first load's value for a field the second file spoils. (30 Nov: the comment said "literal
+	# defaults" while most lines passed the current member.)
 	fullscreen = _v(cfg, "display", "fullscreen", false)
 	window_size_index = clampi(_v(cfg, "display", "window_size_index", 1), 0, WINDOW_SIZES.size() - 1)
 	vsync = _v(cfg, "display", "vsync", true)
@@ -125,6 +155,13 @@ func load_settings() -> void:
 	invert_y = _v(cfg, "camera", "invert_y", invert_y)
 	dof_enabled = false
 	text_scale = clampf(_v(cfg, "hud", "text_scale", text_scale), 0.85, 1.5)
+	ui_scale = clampf(_v(cfg, "hud", "ui_scale", ui_scale), 0.85, 1.25)
+	brightness = clampf(_v(cfg, "display", "brightness", brightness), 0.7, 1.5)
+	calibrated = _v(cfg, "display", "calibrated", calibrated)
+	pause_unfocused = _v(cfg, "display", "pause_unfocused", pause_unfocused)
+	cinematics = _v(cfg, "camera", "cinematics", cinematics)
+	talk_camera = _v(cfg, "camera", "talk_camera", talk_camera)
+	staff_up_close = _v(cfg, "input", "staff_up_close", staff_up_close)
 	fov = clampf(_v(cfg, "camera", "fov", fov), 50.0, 90.0)
 	mouse_sensitivity = clampf(_v(cfg, "camera", "mouse_sensitivity", mouse_sensitivity), 0.0005, 0.01)
 	stick_sensitivity = clampf(_v(cfg, "camera", "stick_sensitivity", stick_sensitivity), 1.0, 5.0)
@@ -193,7 +230,6 @@ func save_settings() -> void:
 	cfg.set_value("graphics", "glow_enabled", glow_enabled)
 	cfg.set_value("graphics", "night_life", night_life)
 	cfg.set_value("graphics", "grade_enabled", grade_enabled)
-	cfg.set_value("graphics", "dof_enabled", dof_enabled)
 	cfg.set_value("graphics", "ssr_enabled", ssr_enabled)
 	cfg.set_value("graphics", "quality_preset", quality_preset)
 	cfg.set_value("graphics", "detail", detail)
@@ -204,6 +240,13 @@ func save_settings() -> void:
 	cfg.set_value("display", "native_output", native_output)
 	cfg.set_value("camera", "invert_y", invert_y)
 	cfg.set_value("hud", "text_scale", text_scale)
+	cfg.set_value("hud", "ui_scale", ui_scale)
+	cfg.set_value("display", "brightness", brightness)
+	cfg.set_value("display", "calibrated", calibrated)
+	cfg.set_value("display", "pause_unfocused", pause_unfocused)
+	cfg.set_value("camera", "cinematics", cinematics)
+	cfg.set_value("camera", "talk_camera", talk_camera)
+	cfg.set_value("input", "staff_up_close", staff_up_close)
 	cfg.set_value("camera", "fov", fov)
 	cfg.set_value("camera", "mouse_sensitivity", mouse_sensitivity)
 	cfg.set_value("camera", "stick_sensitivity", stick_sensitivity)
@@ -285,7 +328,8 @@ func flush() -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_EXIT_TREE:
 		flush()
-		MacHelpers.reap()                      # macOS's window helpers go with the game (core/util/mac_helpers.gd)
+		if what == NOTIFICATION_EXIT_TREE:
+			MacHelpers.reap()                  # macOS's window helpers go with the game (core/util/mac_helpers.gd); on a window close Travel reaps after its save (settings are notified first; perf audit PERF-16)
 
 
 func reset_defaults() -> void:
@@ -307,6 +351,12 @@ func reset_defaults() -> void:
 	invert_y = false
 	night_life = true                    # (no preset sets it: Reset left the living night as the player had switched it)
 	text_scale = 1.0
+	ui_scale = 1.0
+	brightness = 1.0
+	pause_unfocused = true
+	cinematics = true
+	talk_camera = true
+	staff_up_close = true
 	master_volume = 0.9
 	sfx_volume = 0.85
 	ambience_volume = 0.7
@@ -321,6 +371,112 @@ func reset_defaults() -> void:
 
 
 # --- display: monitors, pacing ---------------------------------------------------------------
+
+## The window as chosen, where no Zone applies it (core/world/zone.gd _apply_settings owns it in the night, monitors and
+## the reduced 4K output included): at boot, so a fullscreen choice opens fullscreen, and on the title screen, so its Settings
+## page changes the window it is on (UI-6).
+func _apply_display() -> void:
+	if DisplayServer.get_name() == "headless" or not is_inside_tree():
+		return
+	if get_tree().current_scene is Node3D:
+		return                                 # the night (a Zone, a 3D scene): its own _apply_settings does all of it
+	var w := get_tree().root
+	var want := Window.MODE_FULLSCREEN if fullscreen else Window.MODE_WINDOWED
+	# windowed is asked for only out of fullscreen: a maximised window is the player's and stays
+	if w.mode != want and (fullscreen or w.mode == Window.MODE_FULLSCREEN or w.mode == Window.MODE_EXCLUSIVE_FULLSCREEN):
+		w.mode = want
+	if not fullscreen and window_size_index != _applied_size and w.mode == Window.MODE_WINDOWED:
+		w.size = WINDOW_SIZES[clampi(window_size_index, 0, WINDOW_SIZES.size() - 1)]
+	_applied_size = window_size_index        # (like the Zone: a size the player drags is kept until the choice changes)
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if vsync else DisplayServer.VSYNC_DISABLED)
+	Engine.max_fps = effective_max_fps()
+
+
+var _applied_size := -1
+
+
+## The canvas rows every panel needs (the tallest is under 810: core/world/zone.gd _apply_output's note).
+const FIT_ROWS := 810.0
+
+
+## The interface's scale over its canvas (Window.content_scale_factor). Auto: in a window shorter than the canvas the UI was
+## drawn smaller than designed (a 1600 x 900 window kept the 1920 x 1080 canvas: every font at 83 %, a 13 px label at about
+## 11 px; UI-5), so the canvas shrinks to the window's own rows, down to FIT_ROWS so every panel still fits. ui_scale is the
+## player's own on top, within the same limit. On the reduced 4K output (viewport stretch) the canvas is 1080 rows already.
+func ui_factor() -> float:
+	var w := get_tree().root
+	var base := float(w.content_scale_size.y) if w.content_scale_size.y > 0 else float(OUTPUT_BASE.y)
+	var fit := maxf(1.0, base / FIT_ROWS)
+	if w.content_scale_mode != Window.CONTENT_SCALE_MODE_CANVAS_ITEMS:
+		return clampf(ui_scale, 0.85, fit)
+	var auto := clampf(base / maxf(float(w.size.y), 1.0), 1.0, fit)
+	return clampf(auto * ui_scale, 0.85, fit)
+
+
+var _ui_queued := false
+
+
+## Deferred to the end of the frame: the Zone sets the canvas size on the same resize and settings change, after this hears it.
+func _ui_scale_later() -> void:
+	if _ui_queued:
+		return
+	_ui_queued = true
+	_apply_ui_scale.call_deferred()
+
+
+func _apply_ui_scale() -> void:
+	_ui_queued = false
+	if DisplayServer.get_name() == "headless" or not is_inside_tree():
+		return
+	var w := get_tree().root
+	var f := ui_factor()
+	if not is_equal_approx(w.content_scale_factor, f):
+		w.content_scale_factor = f
+
+
+## Brightness (UI-4: a night-only game had none). A gamma curve on the tonemap's own colour correction (Environment
+## adjustment_color_correction, a 256-texel 1D lookup per channel, applied in the tonemap pass: no extra pass, nothing per
+## frame). 1.0 is the picture as authored and turns the adjustment off. Applied to the night's environment (the root world's,
+## set by its WorldEnvironment) when the HUD is built (ui/hud.gd) and whenever a setting changes; the cameras that borrow the
+## follow camera's environment share that one resource.
+func apply_picture() -> void:
+	if not is_inside_tree():
+		return
+	var world := get_tree().root.find_world_3d()
+	var env: Environment = world.environment if world != null else null
+	if env == null:
+		return
+	var on := not is_equal_approx(brightness, 1.0)
+	if env.adjustment_enabled != on:
+		env.adjustment_enabled = on
+	if not on:
+		return
+	if _lut == null or not is_equal_approx(_lut_for, brightness):
+		_lut = gamma_lut(brightness)
+		_lut_for = brightness
+	env.adjustment_brightness = 1.0
+	env.adjustment_contrast = 1.0
+	env.adjustment_saturation = 1.0
+	if env.adjustment_color_correction != _lut:
+		env.adjustment_color_correction = _lut
+
+
+var _lut: ImageTexture
+var _lut_for := -1.0
+
+
+## out = in ^ (1 / b): above 1 the dark opens and the highlights hold; below 1 the dark deepens. The calibration card draws its
+## marks through the same curve (curve()).
+static func gamma_lut(b: float) -> ImageTexture:
+	var img := Image.create(256, 1, false, Image.FORMAT_RGB8)
+	for i in 256:
+		var v := curve(float(i) / 255.0, b)
+		img.set_pixel(i, 0, Color(v, v, v))
+	return ImageTexture.create_from_image(img)
+
+
+static func curve(v: float, b: float) -> float:
+	return pow(clampf(v, 0.0, 1.0), 1.0 / clampf(b, 0.5, 2.0))
 
 ## The screen the game window is on now (DisplayServer index).
 func current_screen() -> int:

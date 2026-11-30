@@ -39,10 +39,13 @@ var story: Dictionary = {}         ## story state (core/story/story.gd): {"flags
 const StateMigrate := preload("res://core/util/state_migrate.gd")
 const HudPrefs := preload("res://ui/hud_prefs.gd")
 const SaveDir := preload("res://core/util/save_dir.gd")
+const MacHelpers := preload("res://core/util/mac_helpers.gd")
+const TaskLedger := preload("res://core/util/task_ledger.gd")
 const SLOTS := 3                     ## save slots: <dir>/slot_<n>/savegame.cfg
 const CodexStore := preload("res://core/world/realm/lore/codex_store.gd")
 var slot := 1                        ## the slot in play (use_slot); the last one used is remembered in slots.cfg
 var forced_title := false            ## set by to_title(): ui/title_boot.gd shows the title even under a harness flag
+var title_page := ""                 ## set before to_title() by the pause menu's Load Game: "continue" opens the slot list at once
 var SAVE_PATH: String = SaveDir.path("savegame.cfg")
 ## Format version written to [progress] version. Readers take what they know from any version and
 ## carry the rest along: keys this build doesn't know (a newer build's, or a section another system
@@ -122,8 +125,8 @@ func go(path: String, at: Vector3, facing: float, player: Node) -> void:
 		hollow_count = player.hollow_count
 	Events.interact_hint.emit("")
 
-	# Hold black through the whole swap — Vale dress can take seconds.
-	ResourceLoader.load_threaded_request(path)
+	# Hold black through the whole swap: a night can take seconds to dress.
+	TaskLedger.load_request(path)
 	var tw := create_tween()
 	tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
 	_fade.visible = true
@@ -173,7 +176,7 @@ func _threaded_scene(path: String) -> PackedScene:
 	while Time.get_ticks_msec() < deadline:
 		var status := ResourceLoader.load_threaded_get_status(path)
 		if status == ResourceLoader.THREAD_LOAD_LOADED:
-			return ResourceLoader.load_threaded_get(path) as PackedScene
+			return TaskLedger.load_get(path) as PackedScene
 		if status == ResourceLoader.THREAD_LOAD_FAILED or status == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
 			return load(path) as PackedScene
 		await get_tree().process_frame
@@ -192,9 +195,10 @@ func _wait_for_new_scene(old_scene: Node, seconds: float) -> bool:
 
 func _fail_open(why: String) -> void:
 	pending = false
+	returning = false                  # (30 Nov, UI-34: left true, it swallowed the next zone's title card, ui/hud.gd _on_zone)
 	_awaiting_path = ""
 	push_error("Travel.go failed: ", why)
-	Events.toast.emit("The glass would not open.")
+	Events.toast.emit("The way would not open.")
 	var out := create_tween()
 	out.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
 	out.tween_property(_fade, "color:a", 0.0, 0.5)
@@ -284,13 +288,23 @@ func _migrate_items() -> void:
 		relics["thorn"] = &"splinter"
 
 
-## Progress you can lose by quitting is progress lost: save on the way out too.
+## Progress you can lose by quitting is progress lost: save on the way out too. Not from the title screen (30 Nov, UI-14:
+## closing the window there wrote slot 1 from empty memory on a first launch, and the next launch lit "Continue" for
+## "0 fires kindled"); the night that led back to the title was saved on the way (the pause menu saves first).
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_PREDELETE:
 		leaving = true
 	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_PREDELETE or what == NOTIFICATION_APPLICATION_PAUSED:
-		if not _busy and is_inside_tree():
+		if not _busy and is_inside_tree() and not on_title():
 			save_game()
+	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		MacHelpers.reap()                      # after the save: up to 1.5 s of waiting on macOS's helpers must not come before it (perf audit PERF-16)
+
+
+## The title screen is up (its first scene, ui/title_boot.tscn): no night is in play.
+func on_title() -> bool:
+	var sc := get_tree().current_scene if is_inside_tree() else null
+	return sc != null and sc.scene_file_path == "res://ui/title_boot.tscn" and sc.get_node_or_null("TitleScreen") != null
 
 
 ## Every loot bag still standing: where it is and what is in it. Each is marked `kept` (its _exit_tree
@@ -499,9 +513,6 @@ func _migrate_spread() -> void:
 	print("SAVE migrated to the spread Realm (format 1 -> 2)")
 
 
-## Wipe this slot's progress (settings menu). The running night keeps its state, so nothing more is
-## written this session (`erased`); the settings menu then returns to the title screen (to_title), where
-## the next use_slot starts clean and saving works again (r35 B10: the session used to go on, never saving).
 ## Delete one save file if it is there; a failure is logged with the path and code.
 func _remove_file(path: String) -> void:
 	if not FileAccess.file_exists(path):
@@ -511,6 +522,9 @@ func _remove_file(path: String) -> void:
 		push_error("Travel: could not delete %s (error %d)" % [path, err])
 
 
+## Wipe this slot's progress (settings menu). The running night keeps its state, so nothing more is
+## written this session (`erased`); the settings menu then returns to the title screen (to_title), where
+## the next use_slot starts clean and saving works again (r35 B10: the session used to go on, never saving).
 func erase_save() -> void:
 	_reset_progress()
 	HudPrefs.forget()
@@ -608,9 +622,19 @@ func slot_summary(n: int) -> Dictionary:
 					fires += 1
 		var bs: Variant = cfg.get_value("progress", "bosses", {})
 		var bosses: int = (bs as Dictionary).size() if bs is Dictionary else 0
+		# (30 Nov, SYS-2: the Deeper Night clears this cycle's kills, so a finished save read "0 keepers slain"; the great
+		# ones ever felled are kept in the progression state, and the story keeps "keeper" for the two seal bosses)
+		var sys: Variant = cfg.get_value("systems", "state", {})
+		var prog: Variant = (sys as Dictionary).get("progression", {}) if sys is Dictionary else {}
+		var felled: Variant = (prog as Dictionary).get("felled", []) if prog is Dictionary else []
+		if felled is Array:
+			bosses = maxi(bosses, (felled as Array).size())
+		var enc: Variant = (sys as Dictionary).get("encounters", {}) if sys is Dictionary else {}
+		var ngc: int = int((enc as Dictionary).get("ng", 0)) if enc is Dictionary else 0
 		var hv: Variant = cfg.get_value("progress", "hollows", 0)
 		var hollows := int(hv) if (hv is int or hv is float) else 0
-		var when := Time.get_datetime_string_from_unix_time(FileAccess.get_modified_time(p)).substr(0, 10)
+		# the file's day in the player's own time zone (30 Nov, UI audit: UTC, so near midnight the title showed the wrong day)
+		var when := Time.get_datetime_string_from_unix_time(FileAccess.get_modified_time(p) + int(Time.get_time_zone_from_system().get("bias", 0)) * 60).substr(0, 10)
 		var sv: Variant = cfg.get_value("story", "state", {})
 		var cl: Variant = (sv as Dictionary).get("chronicle", []) if sv is Dictionary else []
 		out["last"] = ""
@@ -621,7 +645,8 @@ func slot_summary(n: int) -> Dictionary:
 		out.fires = fires
 		out.bosses = bosses
 		out.hollows = hollows
-		out.text = "%d fire%s kindled  ·  %d keeper%s slain  ·  %s%s" % [fires, "" if fires == 1 else "s", bosses, "" if bosses == 1 else "s", when, "  ·  from the backup" if from_bak else ""]
+		out.text = "%d fire%s kindled  ·  %d great one%s felled%s  ·  %s%s" % [fires, "" if fires == 1 else "s", bosses, "" if bosses == 1 else "s",
+			("  ·  the Deeper Night" + ("" if ngc == 1 else " %d" % ngc)) if ngc > 0 else "", when, "  ·  from the backup" if from_bak else ""]
 		out["backup"] = from_bak
 		return out
 	return out
@@ -651,7 +676,7 @@ func _migrate_legacy() -> void:
 					push_error("Travel: could not rename %s to .migrated (error %d)" % [legacy + suffix, rerr])
 
 
-## The settings menu's "Erase Saved Progress", and anything else that ends a run: back to the title screen.
+## The pause menu's Return to Title and Load Game (each saves first), and anything else that ends a run: back to the title.
 func to_title() -> void:
 	forced_title = true
 	pending = false

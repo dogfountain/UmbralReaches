@@ -22,7 +22,8 @@ const RANGE_LONG := 24.0
 const CONE := 0.955            ## ~17 degrees either side of the crosshair
 const FORK_R := 6.0
 const REEL_R := 2.5
-const HOOK_DMG := 0.5
+const HOOK_DMG := 2.0          ## (30 Nov, WAN-4: 0.5 -> 2.0, x power, through CombatState)
+const HAUL_DMG := 1.5          ## the Unpaid Fare's Haul shock (was 0.5)
 const LAND := 2.3              ## metres in front of you the foe lands
 const MISS_CD := 1.0
 const DRAG_SPEED := 22.0       ## m/s a hooked foe is hauled in
@@ -38,8 +39,7 @@ func _init() -> void:
 	cooldown = 6.0
 	gloom_cost = 3.0
 	color = Color("#5FE3D0")
-	glyph = &"tether"
-	pose = &"lance"
+	glyph = &"tether"               # (its pose is its own: cast_tether; the borrowed Lance pose replaced it, WAN-9, 30 Nov)
 
 
 func rank() -> int:
@@ -109,7 +109,9 @@ func _hook(p: Player, e: Node3D, k: int, r: int, power: float, from: Vector3) ->
 	if bool(DB.get_mod("hook", false)):
 		_mark_line(p, from, at, e)
 	e.call("add_mark", 2 if bool(DB.get_mod("chalk", false)) else 1)
-	e.call("take_hit", HOOK_DMG * power, null)
+	CombatState.strike(e, HOOK_DMG * power, &"umbral", p)     # from the wanderer: crits, the feed, and the foe turns on him (WAN-13, L-7)
+	if not is_instance_valid(e):
+		return
 	StaffSfx.play("tether_hit", at, -2.0)
 	TetherFx.hook(at, (from - at).normalized())
 	if bool(e.get("boss")):
@@ -183,6 +185,8 @@ func _drag_self(p: Player, e: Node3D) -> void:
 		_haul_self(instance_from_id(pid) as Player, instance_from_id(eid) as Node3D))
 
 
+## (L-8, 30 Nov) a drag across the ground through the wanderer's own pull (Grapple.haul), not a teleport; a blocked line
+## gives the recovery back down to a miss's and says so, where it spent the whole cooldown on nothing.
 func _haul_self(p: Player, e: Node3D) -> void:
 	if p == null or e == null or not p.is_inside_tree():
 		return
@@ -195,11 +199,16 @@ func _haul_self(p: Player, e: Node3D) -> void:
 	var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(to + Vector3.UP * 2.0, to + Vector3.DOWN * 4.0, Layers.WORLD | Layers.PROPS, [p.get_rid()])) if space else {}
 	if not hit.is_empty():
 		to = (hit.position as Vector3) + Vector3.UP * 0.05
-	if not Aim.clear(p, from + Vector3.UP, to + Vector3.UP):
+	var g := p.grapple()
+	if not Aim.clear(p, from + Vector3.UP, to + Vector3.UP) or g == null or not bool(g.call("haul", e, to)):
+		var book := p.skills()
+		var i := book.slots.find(self) if book != null else -1
+		if i >= 0:
+			book.refund(i, maxf(0.0, book.cooldown_left(i) - MISS_CD))
+		HitText.pop(p.global_position + Vector3.UP * 2.3, "no clear line", Color(0.75, 0.8, 0.95))
 		return
 	TetherFx.haul(from, to)
-	p.teleport(to)
-	StaffSfx.play("step_shock", to, -4.0, 1.2)
+	StaffSfx.play("step_shock", from, -4.0, 1.2)
 
 
 ## Ferryman's Hook: every other foe within 1.2 m of the chain's line is Marked.
@@ -240,7 +249,7 @@ func _haul_shock(p: Player, power: float) -> void:
 		d.y = 0.0
 		if d.length() > HAUL_R:
 			continue
-		e.take_hit(0.5 * power, p)
-		if not e.boss:
+		CombatState.strike(e, HAUL_DMG * power, &"umbral", p)
+		if is_instance_valid(e) and e.is_alive() and not e.boss:
 			e.shove((d.normalized() if d.length() > 0.1 else -p.global_basis.z) * 8.0)
 	TetherFx.haul_shock(at, HAUL_R)
