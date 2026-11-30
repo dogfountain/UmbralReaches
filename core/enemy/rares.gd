@@ -337,7 +337,9 @@ func _on_killed(e: Node) -> void:
 	nodes.erase(id)
 	_show_marker(id, false)
 	var got: Array[String] = []
-	var ash := int(d.ash) * (1 + int(int(e.get_meta(&"enc_tier", 0)) >= 3))
+	# (30 Nov: systems fixer, ItemDB.scaled_ash) the economy's one scale for a rare; the x2 at tier 3+ is gone (tiers run to 9
+	# in the Deeper Night now, and the doubling grew with them)
+	var ash := ItemDB.scaled_ash(int(d.ash), "rare")
 	Travel.give("grave_ash", ash, false)
 	got.append("%d grave ash" % ash)
 	for pair: Array in d.loot:

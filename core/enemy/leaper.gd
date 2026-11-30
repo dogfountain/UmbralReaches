@@ -15,7 +15,7 @@ var _spun := 0.0
 
 func _init() -> void:
 	max_hp = 8
-	hp = 4.0
+	hp = float(max_hp)
 	walk_speed = 4.2
 	chase_range = 15.0
 	hunt_leash = 19.0

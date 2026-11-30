@@ -33,7 +33,7 @@ func _init() -> void:
 	if GruntModel.has(&"pilgrim"):
 		body_kind = &"pilgrim"           # its own modelled body (hooded cloak, candle, staff): no parts stuck on
 	max_hp = 8
-	hp = 4.0
+	hp = float(max_hp)
 	walk_speed = 2.7
 	chase_range = 11.0
 	hunt_leash = 14.0

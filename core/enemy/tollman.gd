@@ -213,8 +213,7 @@ func _start_toll() -> void:
 	_wish = Vector3.ZERO
 	_set_state(SPECIAL)
 	begin_cast("Toll of the Dark", RING, true)            # r33: the cast bar; any blow breaks it
-	if _rig and _rig.has_method("howl"):
-		_rig.call("howl", RING)
+	special_tell(&"toll", RING)                   # (30 Nov: audit EN-9) the bell swung high, swaying under it
 	_glint = 1.0
 	Hints.once(&"tollman", "A Tollman rings for the dark. Hit it before the third toll, or everything in earshot comes.")
 	HitText.pop(global_position + Vector3.UP * (hp_bar_y + 0.5), "it rings", GOLD)
@@ -225,8 +224,7 @@ func _start_clang() -> void:
 	_clang_cd = 4.0
 	_drive = Vector3.ZERO
 	_set_state(SPECIAL)
-	if _rig and _rig.has_method("telegraph"):
-		_rig.call("telegraph", CLANG_TELL)
+	special_tell(&"clang", CLANG_TELL)
 	_glint = 1.0
 	AttackKit.zone(self, global_position, CLANG_TELL, 14.0 * Tiers.dmg_of(self), {"radius": CLANG_R, "fx": "slam", "color": BRASS})
 
@@ -260,7 +258,7 @@ func _toll_fx(k: int) -> void:
 	if bell != null:
 		Sfx.play_stream(bell, at, 2.0 + float(k) * 2.0, 1.0 - 0.05 * float(k), 0.01)
 	else:
-		Sfx.play("res://art/audio/ward_chime.wav", at, 0.0 + float(k) * 2.0, 0.42)
+		Sfx.chime("boss", at, 0.0 + float(k) * 2.0, 0.42)
 	Sfx.play_stream(Synth.get_stream("block"), at, -6.0, 0.4)
 	Vfx.ring(global_position + Vector3.UP * 0.1, 3.0 + 4.0 * float(k), GOLD, 0.9, 0.08, Vector3.UP, 1.2)
 	Vfx.ring(at, 0.6, GOLD, 0.35, 0.04, Vector3.BACK, 1.0)

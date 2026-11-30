@@ -7,6 +7,7 @@ extends Node
 ## if the wanderer locks a target, mounts, or throws the view himself with the stick or mouse.
 ## Costs one small node for about three seconds per fight, no allocations per frame.
 
+const TickPhase := preload("res://core/util/tick_phase.gd")
 const HOLD := 4.2               ## seconds the frame is held (rise, title, roar)
 const EASE_IN := 4.2            ## 1/s: how fast the view comes round
 const SIDE := 0.17              ## radians: the boss sits right of the wanderer in frame
@@ -64,8 +65,8 @@ func _exit_tree() -> void:
 
 func _ready() -> void:
 	process_priority = 1000          # after the boss's own turning: the facing below is the last word
-	_last_yaw = _p._yaw
-	_last_pitch = _p._pitch
+	_last_yaw = _p.view_yaw()
+	_last_pitch = _p.view_pitch()
 	# he rises facing the wanderer (he stood with his back to the camera in the Ossuary), in a light of his own
 	var to := _p.global_position - _boss.global_position
 	to.y = 0.0
@@ -86,7 +87,7 @@ func _process(delta: float) -> void:
 	_t += delta
 	_remeasure -= delta
 	if _remeasure <= 0.0 and is_instance_valid(_boss):
-		_remeasure = 0.2
+		_remeasure = TickPhase.next(_remeasure, 0.2)
 		_height = clampf(_measure(_boss), 1.6, 9.0)       # a crown or horn that grows with the rise is counted as it grows
 	if is_instance_valid(_boss) and is_instance_valid(_p) and _boss._face != null:
 		var tw := _p.global_position - _boss.global_position
@@ -103,7 +104,7 @@ func _process(delta: float) -> void:
 		queue_free()
 		return
 	# the wanderer took the view himself (mouse or stick moved it since our last frame): hand it back
-	if absf(angle_difference(_p._yaw, _last_yaw)) > 0.06 or absf(_p._pitch - _last_pitch) > 0.06:
+	if absf(angle_difference(_p.view_yaw(), _last_yaw)) > 0.06 or absf(_p.view_pitch() - _last_pitch) > 0.06:
 		queue_free()
 		return
 	var to := _boss.global_position - _p.global_position
@@ -114,7 +115,7 @@ func _process(delta: float) -> void:
 	var fade := minf(1.0, (HOLD - _t) / 0.7)                 # lets go gently
 	var k := 1.0 - exp(-EASE_IN * delta)
 	# aimed a little to the left of him, so he stands to the right of the wanderer instead of behind his hood
-	var yaw := lerp_angle(_p._yaw, atan2(-to.x, -to.z) + SIDE, k * fade)
+	var yaw := lerp_angle(_p.view_yaw(), atan2(-to.x, -to.z) + SIDE, k * fade)
 	var rise := atan2(_boss.global_position.y + _height * _look - (_p.global_position.y + 1.7), to.length() + _p.ARM_LEN * 0.8)
 	# the zoom: framed at the player's own field of view he would fill less than MIN_FILL of the height: narrow it
 	var cam := _p._cam
@@ -124,14 +125,14 @@ func _process(delta: float) -> void:
 	# the head clear of the name card: the view is never lower than the one that seats the top of him TOP_LIMIT down the screen
 	# (computed from the camera's own pose, not chased: a chase winds up against the view's own ease and overshoots)
 	var fwd := -cam.global_basis.z
-	var off := asin(clampf(fwd.y, -1.0, 1.0)) - _p._pitch                   # the camera's lift over the view's pitch
+	var off := asin(clampf(fwd.y, -1.0, 1.0)) - _p.view_pitch()                   # the camera's lift over the view's pitch
 	var top := _boss.global_position + Vector3.UP * _height
 	var hd := Vector2(top.x - cam.global_position.x, top.z - cam.global_position.z).length()
 	var e_top := atan2(top.y - cam.global_position.y, maxf(hd, 0.5))
 	var half := atan((0.5 - TOP_LIMIT) * 2.0 * tan(deg_to_rad(Settings.fov * _p.fov_zoom_want) * 0.5))
 	var need := e_top - half - off
 	var want := clampf(maxf(rise, need), PITCH, PITCH_MAX + 0.6)
-	var pitch := lerpf(_p._pitch, want, k * fade)
+	var pitch := lerpf(_p.view_pitch(), want, k * fade)
 	_p.set_view(yaw, pitch)
 	_last_yaw = yaw
 	_last_pitch = pitch

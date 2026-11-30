@@ -113,12 +113,11 @@ func _start_brood() -> void:
 	_drive = Vector3.ZERO
 	_wish = Vector3.ZERO
 	_set_state(SPECIAL)
-	if _rig and _rig.has_method("telegraph"):
-		_rig.call("telegraph", BROOD_TELL)
+	special_tell(&"brood", BROOD_TELL)            # (30 Nov: audit EN-9) reared, the sac swelling
 	_glint = 1.0
 	say("windup", global_position + Vector3.UP * 2.0, 2.0, 0.55)
 	begin_cast("Brood", BROOD_TELL, false)
-	Hints.once(&"brood", "The swelling sac is about to hatch. A blow on the body leaves the brood; a bolt that bursts on the sac ruptures it.")
+	Hints.once(&"brood", "The swelling sac is about to hatch: a bolt that bursts on it kills the brood inside.")
 
 
 func _on_state(next: int) -> void:

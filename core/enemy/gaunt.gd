@@ -30,7 +30,7 @@ func _init() -> void:
 	if GruntModel.has(&"gaunt"):
 		body_kind = &"gaunt"           # its own starved, bound-handed model (ribs, veil), not the Wretch's with a tint
 	max_hp = 4
-	hp = 2.0
+	hp = float(max_hp)
 	walk_speed = 4.3
 	chase_range = 14.0
 	hunt_leash = 17.0
@@ -102,7 +102,7 @@ func _try_special(d: float) -> bool:
 func _stalk(d: float) -> void:
 	var dir := _to / maxf(d, 0.001)
 	# the off-side: the side of you away from the camera's forward
-	var fwd := Basis(Vector3.UP, _p._yaw) * Vector3.FORWARD
+	var fwd := Basis(Vector3.UP, _p.view_yaw()) * Vector3.FORWARD
 	var bearing := -dir
 	var side := signf(fwd.cross(bearing).y)
 	if side == 0.0:
@@ -130,8 +130,7 @@ func _start_dart(d: float) -> void:
 	_drive = Vector3.ZERO
 	_waiting = false
 	_set_state(SPECIAL)
-	if _rig and _rig.has_method("telegraph"):
-		_rig.call("telegraph", DART_TELL)
+	special_tell(&"dart", DART_TELL)              # (30 Nov: audit EN-9) coiled low to one side, not the shared windup
 	_glint = 1.0
 	_squash = 0.2
 	say("windup", global_position + Vector3.UP, 0.0, _voice_pitch() * 1.2)

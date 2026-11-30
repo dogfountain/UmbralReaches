@@ -3,28 +3,31 @@ extends Leaper
 ## Boss of the Thorn Henge: a leaper of bark and thorn, antlered with briar, at raid scale (r34: 2.6x,
 ## in a 62 m room -- core/world/henge_raid.gd). docs/r34/raids_overworld.md has the whole fight.
 ##
+## (30 Nov: audit EN-8) a first great one teaches one verb before it adds the rest: phase I is the pounce, its claws and
+## the Lash that keeps you off its flank; the volley, the snare, the storm and the mending come after the henge's heart.
 ## Phase I    "The Keeper" (100-70 %)
-##   Bramble Pounce    long pounces; the landing disc fills for exactly the flight.
-##   Thornlash Volley  (interruptible: the heart-knot at its breast, or a heavy blow) five lanes.
+##   Bramble Pounce    long pounces; the landing disc fills for exactly the flight. The signature.
+##   its claws         its own melee: a quick raking double swipe (not the shared boss blow).
 ##   Bramble Lash      in its blind half for a second: a ring of thorns round its body (positional).
-##   Briar Snare       a ring round you, open toward it, then it pounces into the middle.
-##   Thornstorm        (3.2 s, cannot be broken) it flings the henge's thorns out over the whole floor:
-##                     only what stands behind a great stone (or a grown wall) is spared. Line of sight.
 ## Intermission "Heart of the Henge" (at 70 %)
 ##   It roots into the altar (immune). Three heart-knots grow out of the outer ring and the bramble
 ##   maze erupts in three stages while you burn them; Root Eruption opens under you every few seconds;
 ##   Briarlings crawl out of the knots. All knots burned: it tears itself up, reeling. Not in time
 ##   (KNOT_TIME): "The Henge Closes" -- each knot left heals it and hurts you.
-## Phase II   "The Overgrowth" (70-35 %), in the maze
+## Phase II   "The Overgrowth" (70-35 %), in the maze; its moves come in one at a time, a few seconds apart
+##   Thornlash Volley  (interruptible: the heart-knot at its breast, or a heavy blow) five lanes. The signature.
+##   Briar Snare       a ring round you, open toward it, then it pounces into the ring's middle.
 ##   Sap Mending       (interruptible) it drinks from the henge; unbroken, it heals MEND.
-##   Call of the Stones  two Briarlings and a Thornspeaker: while a speaker lives the Warden takes half
-##                     damage (kill it first). The volley, snare, lash, pounce and Thornstorm go on.
+##   Thornstorm        (3.2 s, cannot be broken) it flings the henge's thorns out over the whole floor:
+##                     only what stands behind a great stone (or a grown wall) is spared. Line of sight.
+##   Call of the Stones  two Briarlings (audit EN-8: its Thornspeaker, the shared "kill the chanter, it
+##                     halves your blows" ward, is gone). The lash and the pounce go on.
 ## Phase III  "The Last Bloom" (35-0 %), the burn
 ##   the maze withers; the closing briars shrink the floor every 14 s; Bloom of Thorns: three rings of
 ##   thorn burst outward from it one after another (stand between them); everything comes faster.
 
-const SLAM_R := 3.2
-const SLAM_R2 := 5.0
+const SLAM_R := 4.6            ## the pounce's landing (30 Nov: 3.2 under an 11 m body read as a coin; the Lash went to 8 for this)
+const SLAM_R2 := 6.0
 const LANES_EVERY := 7.0
 const SCALE := 3.8              ## 2.6 -> 3.8 (about 6.4 m, 9 m across): the smallest thing in his own arena no more
 
@@ -47,16 +50,15 @@ const MEND := 0.06              ## of max health, if the mending is not broken
 const WAVE_EVERY := 32.0
 const STORM_EVERY := 34.0
 const STORM_TIME := 3.2
-const STORM_GLOOM := 48.0
+const STORM_WOUNDS := 48.0
 const STORM_R := 34.0           ## the storm reaches this far from the Warden (drawn round it: the red is the reach)
 const KNOT_TIME := 55.0         ## seconds to burn the knots before the henge closes
 const ERUPT_EVERY := 5.5
 const BLOOM_EVERY := 15.0
 const HP := 600
-const BeastRig := preload("res://core/enemy/beast_rig.gd")
 const ClipRig := preload("res://core/enemy/clip_rig.gd")
-const ThornBody := preload("res://core/enemy/thorn_body.gd")
 const QuestBook := preload("res://core/story/quest_book.gd")
+const TickPhase := preload("res://core/util/tick_phase.gd")
 var _attuned := false
 var _mend_t := 8.0
 var _wave_t := 12.0
@@ -66,7 +68,7 @@ var _erupt_t := 3.0
 var _brood_t := 10.0
 var _bloom_t := 6.0
 var _stage := 0
-var _speak_t := 0.0
+var _snare_at := Vector3.INF   ## the snare's ring: its pounce comes down in the middle of it
 var _room: Node = null
 var _arena_c := Vector3.INF
 
@@ -97,23 +99,18 @@ func on_engaged(arena: Node) -> void:
 	_room = arena.get("room") as Node if arena != null else null
 	if arena is Node3D:
 		_arena_c = (arena as Node3D).global_position
-	# r34 merge: attunement (Ruan's ward-stones): its Thornspeakers' song only takes a quarter off your blows
+	# r34 merge: attunement (Ruan's ward-stones). (30 Nov: its Thornspeakers are gone with the shared ward) the stones hold
+	# the henge open: the heart's knots beat 15 s longer before it closes
 	_attuned = QuestBook.attuned("thornwarden")
 	# r35: world cues, not text: one short line a mechanic, no instructions (the arena shows what to do)
 	if _attuned:
-		BossKit.emote(self, "The ward-stones hold. Its song is weak.")
+		BossKit.emote(self, "The ward-stones hold. The henge is slow to close.")
 
 
 func _absorb(dmg: float, from: Node) -> float:
 	if rooted:
 		BossKit.warded_hit(self, "burn the heart-knots", Color(0.9, 1.0, 0.5), from)
 		return 0.0
-	if speakers() > 0:
-		dmg *= 0.75 if _attuned else 0.5       # its Thornspeakers' song: kill them first
-		var now2 := Time.get_ticks_msec()
-		if now2 - int(get_meta(&"speak_pop", 0)) > 700:
-			set_meta(&"speak_pop", now2)
-			HitText.pop(global_position + Vector3.UP * (hp_bar_y + 0.6), "the song is thin" if _attuned else "shrouded", Color(0.75, 1.0, 0.45))
 	return BossKit.absorb(self, dmg, from, BossKit.phase_floor(self, phase, phase_marks(), _sig))
 
 
@@ -123,7 +120,7 @@ func _build() -> void:
 	# (tools/blender/vb_thornwarden.py): a stag-wolf of bark scales over muscled shoulders and haunches, thorn hackles
 	# and a spine of thorns, moss, legs of corded root with root claws, a crown of briar antlers with berries, a bramble
 	# tail, and the heart-knot of woven roots glowing at its breast (the weak point); its own moves keyed in Blender. The
-	# code-built body (thorn_body.gd on the beast rig) stays as the fallback.
+	# code-built body (thorn_body.gd on beast_rig.gd) is gone (30 Nov: audit EN-17, unreachable while the models are in).
 	var model: String = BossKit.AUTHORED.get(&"thornwarden", "")
 	if model != "" and ResourceLoader.exists(model) and not BossKit.is_aaa(&"thornwarden"):
 		ClipRig.fit(self, model, &"thornwarden", {"body": "spine", "front": "chest", "muzzle": "jaw", "tail": "tail_3"},
@@ -139,7 +136,8 @@ func _build() -> void:
 		_rig.scale = Vector3.ONE * 1.1              # 2.75 m nose to tail in body units: about 11 m at SCALE
 		weak_offset = Vector3(0.0, -0.22, -0.44)     # the heart-knot at the brisket, as measured from the export (0.001, -0.219, -0.438)
 	else:
-		var _r: CharacterRig = BeastRig.fit(self, ThornBody, {"scale": 1.25, "walk_stride": 0.9, "run_stride": 1.9, "run_at": 0.95})
+		push_error("Thornwarden: no model at %s (the AAA set and the Blender glb are both missing): a bare rig stands in" % model)
+		attach_rig()
 	var col := get_node_or_null("Collision") as CollisionShape3D
 	if col and col.shape is CapsuleShape3D:
 		var cap := col.shape as CapsuleShape3D
@@ -147,24 +145,20 @@ func _build() -> void:
 		cap.radius = 0.42
 		col.position.y = 0.6
 	BossKit.embiggen(self, SCALE)
+	# (30 Nov: audit EN-8) its own melee, not the one embiggen gives all five: a beast's quick raking double swipe, wide and
+	# lunging, a short breath after
+	windup_time = 0.55; strike_arc = 85.0; lunge = 7.5; recover_time = 0.7; combo_max = 1; combo_chance = 0.5; combo_windup = 0.35; attack_gap = 1.0
+
+
+## The knot timer: Ruan's ward-stones (the attunement) hold the henge open 15 s longer.
+func _knot_time() -> float:
+	return KNOT_TIME + (15.0 if _attuned else 0.0)
 
 
 ## One of its own moves when the model has it (a clip of that name, timed to the cast), else false; `then` a clip held
 ## after it (rooted in the altar).
 func _rite(clip: StringName, then := &"") -> bool:
 	return _rig is ClipRig and (_rig as ClipRig).boss_move(clip, 0.0, then)
-
-
-## Living Thornspeakers (its priority adds).
-func speakers() -> int:
-	if not is_inside_tree():
-		return 0
-	var n := 0
-	var bid := String(get_meta(&"boss_id", ""))
-	for e in get_tree().get_nodes_in_group(Groups.ENEMY):
-		if e != self and e is Enemy and (e as Enemy).is_alive() and String((e as Node).get_meta(&"display_name", "")) == "Thornspeaker" and String((e as Node).get_meta(&"summoned_by", "")) == bid:
-			n += 1
-	return n
 
 
 func _pounce(player: Player) -> void:
@@ -193,20 +187,13 @@ func _physics_process(delta: float) -> void:
 			_begin_rooting()
 			return
 		BossKit.transition(self, "Keeper, keep. The thorns wake, and the stones bleed.", BossKit.THORN)
-		_lanes_t = 2.0
+		_phase_two_in(2.0)
 	elif phase == 2 and hp <= float(max_hp) * 0.35:
 		phase = 3
 		_sig = 0
 		_begin_bloom()
 	_knot_t = maxf(0.0, _knot_t - delta)
 	weak_open = _knot_t > 0.0
-	if _speak_t > 0.0:
-		_speak_t -= delta
-	elif speakers() > 0:
-		_speak_t = 1.2
-		for e in get_tree().get_nodes_in_group(Groups.ENEMY):
-			if String((e as Node).get_meta(&"display_name", "")) == "Thornspeaker" and (e as Enemy).is_alive():
-				Vfx.arc((e as Node3D).global_position + Vector3.UP * 1.6, global_position + Vector3.UP * hp_bar_y * 0.6, Color(0.75, 1.9, 0.45), 0.3, 0.3)
 	if _ward_t > 0.0 or _p == null:
 		return                                  # shelled (intro, between phases): nothing new starts
 	_lash_cd = maxf(0.0, _lash_cd - delta)
@@ -236,10 +223,10 @@ func _physics_process(delta: float) -> void:
 	elif phase == 2 and _wave_t <= 0.0:
 		_wave_t = WAVE_EVERY
 		BossKit.cast(self, "Call of the Stones", 1.6, false, _call_stones)
-		BossKit.emote(self, "A Thornspeaker answers. The song is weak: your blows land at three quarters." if _attuned else "A Thornspeaker answers. Its song is up: your blows are halved.")
+		BossKit.emote(self, "The stones bleed briars.", Color(1.0, 0.6, 0.35))
 		if _rig and _rig.has_method("howl"):
 			_rig.call("howl", 1.4)
-	elif phase <= 2 and _storm_t <= 0.0 and is_on_floor():
+	elif phase == 2 and _storm_t <= 0.0 and is_on_floor():
 		_storm_t = STORM_EVERY - (4.0 if phase == 2 else 0.0)
 		_lanes_t = maxf(_lanes_t, STORM_TIME + 1.5)
 		_snare_t = maxf(_snare_t, STORM_TIME + 2.5)
@@ -248,12 +235,12 @@ func _physics_process(delta: float) -> void:
 		_bloom_t = BLOOM_EVERY
 		_lanes_t = maxf(_lanes_t, 3.0)
 		_bloom()
-	elif _lanes_t <= 0.0:
+	elif phase >= 2 and _lanes_t <= 0.0:
 		_lanes_t = LANES_EVERY - (1.5 if phase >= 3 else 0.0)
 		_thorn_lanes()
 		if phase == 2:
 			_sig += 1
-	elif _snare_t <= 0.0 and _dist < 15.0 and is_on_floor() and _lanes_t > 2.5:
+	elif phase >= 2 and _snare_t <= 0.0 and _dist < 15.0 and is_on_floor() and _lanes_t > 2.5:
 		_snare_t = SNARE_EVERY - (3.0 if phase >= 3 else 0.0)
 		_snare()
 
@@ -265,7 +252,7 @@ func _tick_lash(delta: float) -> void:
 		return
 	var fwd := -_face.global_basis.z
 	fwd.y = 0.0
-	if _dist < 1.6 or fwd.normalized().dot(_to / maxf(_dist, 0.001)) < -0.1:
+	if _dist < float(get_meta(&"foot_r", 2.0)) + 0.3 or fwd.normalized().dot(_to / maxf(_dist, 0.001)) < -0.1:     # (under it: its body's own reach, BossKit.keep_out; 1.6 never came true)
 		_behind_t += delta
 	else:
 		_behind_t = maxf(0.0, _behind_t - delta)
@@ -280,9 +267,11 @@ func _tick_lash(delta: float) -> void:
 		BossKit.zone(get_parent(), global_position, 1.0, 24.0, {"by": self, "radius": LASH_R, "spikes": "thorn"})
 
 
-## The snare: a ring of thorn round you, its gap toward the Warden; then it pounces into the middle.
+## The snare: a ring of thorn round you, its gap toward the Warden; then it pounces into the ring's middle (30 Nov: the
+## pounce re-aimed at where you walked to, so stepping out through the gap did not escape it).
 func _snare() -> void:
 	var c := _p.global_position
+	_snare_at = c
 	var toward := global_position - c
 	toward.y = 0.0
 	var gap_a := atan2(toward.z, toward.x)
@@ -303,7 +292,9 @@ func _snare() -> void:
 		var me := instance_from_id(eid) as Thornwarden
 		if me != null and me.is_alive() and me._ward_t <= 0.0 and not me.rooted and me.is_on_floor() and (me._state == CHASE or me._state == RECOVER or me._state == IDLE):
 			me._leap_cd = 0.0
-			me._set_state(LEAP_PREP))
+			me._set_state(LEAP_PREP)
+		elif me != null:
+			me._snare_at = Vector3.INF)              # no pounce came of it: the next one is aimed at you again
 
 
 ## Thornstorm: the whole floor is in the storm; only what a stone or a wall shields is spared.
@@ -373,7 +364,7 @@ func _storm_lands() -> void:
 	elif p.is_evading():
 		p.on_evaded(self)
 	else:
-		p.take_wound(STORM_GLOOM * dmg_mult, global_position)
+		p.take_wound(STORM_WOUNDS * dmg_mult, global_position)
 
 
 ## The heart-knot found while it rears to drive the lanes (or drinks for the mending): the cast breaks.
@@ -429,18 +420,11 @@ func _mended() -> void:
 	Vfx.burst(global_position + Vector3.UP * hp_bar_y * 0.5, Color(1.2, 1.8, 0.4), {"count": 40, "life": 0.8, "speed": Vector2(1.0, 4.0), "size": 0.06, "gravity": -2.0})
 
 
-## Call of the Stones: two Briarlings and a Thornspeaker out of the stones (five of its adds at most).
+## Call of the Stones: two Briarlings out of the stones (five of its adds at most). (30 Nov: audit EN-8) its Thornspeaker,
+## the chanter that halved your blows while it sang, is gone: the shared ward four of the five great ones carried.
 func _call_stones() -> void:
 	var adds := BossKit.add_wave(self, Crawler, global_position, 2, 5, "Briarling", 4.5)
-	var sp_at := global_position
-	if _arena_c != Vector3.INF:
-		var away := (global_position - _arena_c)
-		away.y = 0.0
-		sp_at = _arena_c - (away.normalized() if away.length() > 0.5 else Vector3.FORWARD) * 14.0
-	var sp := BossKit.add_wave(self, preload("res://core/enemy/chanter.gd"), sp_at, 1, 5, "Thornspeaker", 1.5)
-	for s in sp:
-		SpellFx.column(s.global_position, 0.8, 4.0, 0.6)
-	if not adds.is_empty() or not sp.is_empty():
+	if not adds.is_empty():
 		HitText.pop(global_position + Vector3.UP * (hp_bar_y + 1.0), "the stones bleed", BossKit.THORN)
 
 
@@ -452,14 +436,15 @@ func _on_state(next: int) -> void:
 			_danger.queue_free()                           # the slam's own circle replaces the small disc
 		if _p != null:
 			_slam_locked = false
-			_land_at = _leap_target(_p)
+			_land_at = _snare_at if _snare_at != Vector3.INF else _leap_target(_p)
+			_snare_at = Vector3.INF
 			_slam_locked = true
 			var t := flight_time(leap_apex, _land_at.y - global_position.y)
 			BossKit.zone(get_parent(), _land_at, leap_prep + maxf(t, 0.3), 30.0 if phase >= 2 else 22.0,
 				{"by": self, "radius": SLAM_R2 if phase >= 2 else SLAM_R, "spikes": "thorn" if phase >= 2 else ""})
 
 
-## Thornlash Volley: five lanes of thorns from its feet, fanned 22 degrees apart, aimed through you.
+## Thornlash Volley (phase II on): five lanes of thorns from its feet, fanned 22 degrees apart, aimed through you.
 func _thorn_lanes() -> void:
 	var to := _p.global_position - global_position
 	to.y = 0.0
@@ -471,7 +456,7 @@ func _thorn_lanes() -> void:
 		_rig.call("telegraph", 1.0)
 	_knot_t = 1.05                              # the knot opens for the lanes' windup
 	BossKit.cast(self, "Thornlash Volley", 1.1, true)
-	var n := 5 if phase >= 2 else 3
+	var n := 5
 	for k in n:
 		var a := yaw + deg_to_rad(22.0) * (float(k) - float(n - 1) * 0.5)
 		BossKit.zone(get_parent(), global_position, 1.1, 26.0, {"by": self, "rect": Vector2(1.0, 8.5), "yaw": a, "spikes": "thorn"})
@@ -532,21 +517,21 @@ func _tick_rooted(delta: float) -> void:
 	if left == 0:
 		_end_rooting(0)
 		return
-	if _root_t >= KNOT_TIME:
+	if _root_t >= _knot_time():
 		_end_rooting(left)
 		return
-	if _root_t >= KNOT_TIME - 10.0 and _root_t - delta < KNOT_TIME - 10.0:
+	if _root_t >= _knot_time() - 10.0 and _root_t - delta < _knot_time() - 10.0:
 		BossKit.emote(self, "The henge is closing. %d heart-knot%s still beat%s." % [left, "" if left == 1 else "s", "s" if left == 1 else ""], Color(1.0, 0.45, 0.3))
 		_finish_cast(true, false)              # its last ten seconds are the bar: the close is a timer, not a blow from nowhere
-		BossKit.cast(self, "The Henge Closes", KNOT_TIME - _root_t)
+		BossKit.cast(self, "The Henge Closes", _knot_time() - _root_t)
 	_erupt_t -= delta
 	if _erupt_t <= 0.0 and _p != null:
-		_erupt_t = ERUPT_EVERY
+		_erupt_t = TickPhase.next(_erupt_t, ERUPT_EVERY)
 		BossKit.cast(self, "Root Eruption", 1.4)
 		BossKit.zone(get_parent(), _p.global_position, 1.4, 20.0, {"by": self, "radius": 3.0, "spikes": "thorn"})
 	_brood_t -= delta
 	if _brood_t <= 0.0:
-		_brood_t = 14.0
+		_brood_t = TickPhase.next(_brood_t, 14.0)
 		for kn: Node in _room.get("knots"):
 			if is_instance_valid(kn) and bool(kn.call("is_alive")):
 				BossKit.add_wave(self, Crawler, (kn as Node3D).global_position, 1, 4, "Briarling", 2.0)
@@ -566,9 +551,11 @@ func _end_rooting(left: int) -> void:
 		_refresh_hp(false)
 		HitText.pop(global_position + Vector3.UP * (hp_bar_y + 1.0), "+%d the henge closes" % roundi(gain), Color(1.0, 1.6, 0.5), true)
 		var p := get_tree().get_first_node_in_group(Groups.PLAYER) as Player
-		if p:
-			p.take_wound(16.0 * float(left), global_position)
-			HitText.pop(p.global_position + Vector3.UP * 2.4, "%d on the plate" % (16 * left), Color(1.0, 0.45, 0.3), true)
+		if p and p.is_evading():
+			p.on_evaded(self)
+		elif p:
+			p.take_wound(16.0 * float(left) * dmg_mult, global_position)     # (30 Nov: its Act I scale, as every other blow of his)
+			HitText.pop(p.global_position + Vector3.UP * 2.4, "the henge closes on you", Color(1.0, 0.45, 0.3), true)
 		for kn: Node in _room.get("knots") if _room != null else []:
 			if is_instance_valid(kn):
 				kn.queue_free()
@@ -581,10 +568,17 @@ func _end_rooting(left: int) -> void:
 	BossKit.transition(self, "Keeper, keep. The maze is yours now.", BossKit.THORN, 1.6)
 	if left == 0:
 		_broken_t = BOSS_BROKEN * 2.0           # a reward: it reels open for a while
-	_lanes_t = 3.0
-	_wave_t = 4.0
-	_storm_t = 18.0
-	_mend_t = 10.0
+	_phase_two_in(3.0)
+
+
+## Phase II's moves arrive one at a time (audit EN-8): the volley first, then the snare, the mending, the storm, the stones.
+## Their clocks ran all through phase I (which now uses none of them), so each is set fresh here.
+func _phase_two_in(first: float) -> void:
+	_lanes_t = first
+	_snare_t = first + 6.0
+	_mend_t = first + 11.0
+	_storm_t = first + 19.0
+	_wave_t = first + 27.0
 
 
 # --- phase III: the Last Bloom ---------------------------------------------------------------------

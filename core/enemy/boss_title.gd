@@ -3,7 +3,8 @@ extends CanvasLayer
 ## the boss's name as a title, in the encounter HUD's voice (Cinzel, dusk-gold, a subtitle
 ## beneath), arriving as he rises instead of one small line of toast-coloured text. Large, centred over the
 ## upper third where the camera (BossFrame) has put him, fades in with the rise and out before the roar
-## ends. Layer 41, like the raid-warning line: the unit frames hide the bar layer, not this. Pure UI, no
+## ends. The first time per save a scene frames the rise instead (Cine.boss_intro): then BossArena shows the card as
+## the scene hands back, never over its shots (30 Nov: camera audit CAM-29). Layer 41, like the raid-warning line: the unit frames hide the bar layer, not this. Pure UI, no
 ## per-frame work (one tween).
 
 const TITLE_FONT := "res://ui/fonts/Cinzel.ttf"

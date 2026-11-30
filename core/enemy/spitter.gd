@@ -136,8 +136,7 @@ func _on_state(next: int) -> void:
 	if next != WINDUP:
 		super._on_state(next)
 		return
-	if _rig and _rig.has_method("telegraph"):
-		_rig.call("telegraph", _cur_wind())
+	special_tell(&"lob" if _lobbing else &"spit", _cur_wind())     # (30 Nov: audit EN-9) its own tell, not the shared windup
 	_glint = 1.0
 	begin_cast("Acid Lob" if _lobbing else spit_cast, _cur_wind(), true)   # r33: a cast bar; a blow breaks it
 	say("windup", global_position + Vector3.UP, -2.0, _voice_pitch())
@@ -157,7 +156,8 @@ var spit_cast := "Bile Spit"
 
 
 func can_cast() -> bool:
-	return super.can_cast() and _lit_t <= 2.5       # no new spit at someone sheltering in light
+	# no new spit at someone sheltering in light; one who strikes from it is shot back at (30 Nov: audit EN-5, Enemy._provoke)
+	return super.can_cast() and (_lit_t <= 2.5 or _siege_t > 0.0)
 
 
 func _chases_directly() -> bool:
@@ -204,7 +204,7 @@ func _think() -> void:
 			else:
 				_hold_post(from_home)
 		CHASE:
-			if _dist > chase_range * 1.25 or from_home > hunt_leash or (_lit_t > 2.5 and _ward_lit()):
+			if _dist > chase_range * 1.25 or from_home > hunt_leash or (_lit_t > 2.5 and _ward_lit() and _siege_t <= 0.0):
 				if _lit_t > 2.5:
 					_calm_t = 3.5                   # sheltered in light: it gives up the chase like a melee body
 				_set_state(IDLE)

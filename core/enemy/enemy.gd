@@ -66,7 +66,7 @@ const HIT_BIG := Color(1.0, 0.55, 0.3)
 @export var walk_speed := 3.4
 @export var chase_range := 11.0
 @export var strike_range := 1.35
-@export var strike_gloom := 25.0
+@export var strike_gloom := 25.0         ## WOUNDS a landed blow deals (an old name, kept for its many readers: Gloom is never a foe's damage)
 @export var think_hz := 10.0
 @export var sleep_range := 46.0
 @export var hunt_leash := 14.0
@@ -155,6 +155,7 @@ var _struck := false         ## this STRIKE has resolved
 var _danger: MeshInstance3D  ## the telegraph cone while it fills
 var _orbit := 1.0            ## which way it circles while waiting for an opening
 var _dying := 0.0            ## seconds into the death collapse (rig keeps animating)
+var _fall_for := 1.4           ## how long the rig animates the fall (a ClipRig's death clip; set in _die)
 var _waiting := false        ## circling for an opening (no token)
 var move_serial := 0         ## bumped when its telegraphed moves are cancelled (AttackKit)
 var _moves: Array[MeshInstance3D] = []
@@ -173,6 +174,8 @@ var _nav: NavAssist = null          ## the chase fallback (made on first need): 
 var _nav_home: NavAssist = null     ## the same for the walk home (leash, evade)
 var _detour_mem := 0.0       ## seconds the side is still remembered after the way looked clear
 var _provoked_ms := -100000  ## when a hit last stirred its pack (once a second at most)
+var _siege_t := 0.0          ## struck from inside a light: it besieges the light this long (refreshed by each blow)
+const SIEGE_HOLD := 8.0
 var _ward_t := 0.0           ## a boss between phases: blows mostly turned
 var _shroud_t := 0.0         ## a chanter's working on it: half damage
 var _allies := 0             ## living packmates within 10 m (think rate)
@@ -222,6 +225,7 @@ const POISE_WINDOW := 2.5
 const STAGGER_CD := 3.0
 const STAGGER_TIME := 1.1
 const HunchRig := preload("res://core/enemy/hunch_rig.gd")
+const ClipRigScript := preload("res://core/enemy/clip_rig.gd")      ## (the bosses' own scripts hold the name ClipRig)
 const Synth := preload("res://core/vfx/synth.gd")
 static var _tokens := {}     # instance id -> true while it holds a token
 ## Bosses skip tokens and are not counted (their minions still queue among themselves).
@@ -238,9 +242,6 @@ const HARD_LEASH := 2.2
 const EVADE_PACE := 1.0               ## r35: it walks home (it ran at 1.8, immune)
 const EVADE_MAX := 12.0
 const EVADE_COL := Color(0.85, 0.85, 0.95)
-signal cast_started(cast: String, time: float, interruptible: bool)
-signal cast_ended(cast: String, interrupted: bool)
-signal evaded()                 ## got home from a leash (r35: not healed)
 var cast_name := ""
 var cast_time := 0.0
 var cast_elapsed := 0.0
@@ -452,6 +453,12 @@ func _provoke(from: Node) -> void:
 	_rally_t = maxf(_rally_t, 6.0)
 	_hunt_t = maxf(_hunt_t, 5.0)                 # r33: it comes for the shooter, it does not just leash home
 	_calm_t = 0.0
+	# (30 Nov: audit EN-5) a blow from inside a light is a challenge, not shelter: the pack besieges it as a Lantern Ward
+	# (melee hold at its edge, casters keep casting into it) while the blows come; only a wanderer who shelters without
+	# striking sees the dark give up (a lit fire was a free turret against every camp)
+	var siege := _p != null and LightGrid.is_lit(_p.global_position, _wardproof())
+	if siege:
+		_siege_t = SIEGE_HOLD
 	if _state == IDLE:
 		_set_state(CHASE)
 	var now := Time.get_ticks_msec()
@@ -459,9 +466,12 @@ func _provoke(from: Node) -> void:
 		return
 	_provoked_ms = now
 	for node in get_tree().get_nodes_in_group(Groups.ENEMY):
-		if node != self and node is Enemy and (node as Enemy)._state == IDLE and (node as Node3D).global_position.distance_to(global_position) < ALARM_R:
-			(node as Enemy).wake()                   # a camp at the edge of earshot stands up on the hit
-			(node as Enemy).alerted(from)
+		if node != self and node is Enemy and (node as Node3D).global_position.distance_to(global_position) < ALARM_R:
+			if siege:
+				(node as Enemy)._siege_t = SIEGE_HOLD
+			if (node as Enemy)._state == IDLE:
+				(node as Enemy).wake()               # a camp at the edge of earshot stands up on the hit
+				(node as Enemy).alerted(from)
 
 
 ## Hook: a shield turns the blow (returns what gets through). Default: all of it.
@@ -688,7 +698,7 @@ func _make_hp_bar() -> void:
 static func hp_segments(pool: int) -> float:
 	if pool <= 12:
 		return float(maxi(pool, 1))
-	return float(pool) / ceilf(float(pool) / 10.0)
+	return roundf(float(pool) / ceilf(float(pool) / 10.0))     # whole notches (13 gave 6.5: a half-width last one)
 
 
 ## Umbral Marks: three violet beads over the bar. Shared mesh + material, toggled per stack.
@@ -718,7 +728,7 @@ func add_mark(n := 1) -> void:
 	_mark_t = MARK_LIFE
 	_refresh_pips()
 	if marks >= 3:
-		Hints.once(&"nova_marks", "%s  Umbral Nova detonates Marks: each one is another blow. Marks last 5 seconds." % Hints.key("skill_nova", "Q"))
+		Hints.once(&"nova_marks", "%s  Umbral Nova bursts every Mark it finds: each one is another blow." % Hints.key("skill_nova", "Q"))
 	Sfx.play(SFX_MARK, global_position, -12.0, 0.9 + 0.12 * float(marks))
 	Vfx.ring(global_position + Vector3.UP * (hp_bar_y + 0.16), 0.22 + 0.06 * float(marks), Color(1.4, 0.6, 3.0), 0.3, 0.2, Vector3.BACK)
 
@@ -741,6 +751,16 @@ func _fade_pips() -> void:
 	var t := 0.45 * (1.0 - _mark_t / MARK_LIFE) + 0.55 * (1.0 - clampf(_mark_t, 0.0, 1.0))
 	for i in marks:
 		_pips[i].transparency = clampf(t, 0.0, 0.95)
+
+
+## The AI state now (IDLE, CHASE, ... DEAD): the HUD's threat cues and the score read it (no reach into `_state`).
+func ai_state() -> int:
+	return _state
+
+
+## Awake and aware of the wanderer: neither idle nor dead (score_director, threat cues; WX-19).
+func is_alert() -> bool:
+	return _state != IDLE and _state != DEAD
 
 
 func is_alive() -> bool:
@@ -862,6 +882,7 @@ func _physics_process(delta: float) -> void:
 	_fallen = maxf(0.0, _fallen - delta * 0.12)
 	_regroup_t = maxf(0.0, _regroup_t - delta)
 	_hunt_t = maxf(0.0, _hunt_t - delta)
+	_siege_t = maxf(0.0, _siege_t - delta)
 	_peel_t = maxf(0.0, _peel_t - delta)
 	if _shroud_t > 0.0:
 		_shroud_t = maxf(0.0, _shroud_t - delta)
@@ -1004,7 +1025,7 @@ func _update_separation() -> void:
 		if l2 < 100.0 and node is Enemy and (node as Enemy).is_alive() and not (node as Enemy).boss:
 			var en := node as Enemy
 			_allies += 1
-			if en.role == &"support" and l2 < best_ward:
+			if en.role == &"support" and l2 < best_ward and not boss:     # (a great one is no caster's guard: audit EN-13)
 				best_ward = l2
 				_ward_ally = en
 			elif en.role != &"support" and en.role != &"swarm" and l2 < best_shield:
@@ -1207,8 +1228,8 @@ func _think() -> void:
 				_regroup_move(to, dist)
 			elif _shaken_t > 0.0:
 				_wish = -to / maxf(dist, 0.001)
-			elif _lit_t > 2.5 and _ward_lit() and dist <= chase_range * 1.2 and from_home <= hunt_leash * 1.5:
-				# a planted ward is a siege, not a sanctuary: they wait at its edge for it to fade
+			elif _lit_t > 2.5 and (_ward_lit() or _siege_t > 0.0) and dist <= chase_range * 1.2 and from_home <= hunt_leash * 1.5:
+				# a planted ward is a siege, not a sanctuary: they wait at its edge for it to fade (and at a fire's, struck from it)
 				_waiting = true
 				_circle(dist)
 			elif dist > chase_range * (4.0 if _hunt_t > 0.0 else (2.0 if _ward_engaged() or _rally_t > 0.0 else 1.2)) \
@@ -1222,9 +1243,11 @@ func _think() -> void:
 				_waiting = false
 			elif role == &"guard" and _guard():
 				_guarding = true
-			elif not boss and _atk_cd > 0.0 and dist <= _wait_ring() + 1.2:
+			elif _atk_cd > 0.0 and dist <= (strike_range + 1.5 if boss else _wait_ring() + 1.2):
 				_waiting = true                      # it struck: it gives ground and circles before the next tell
 				_circle(dist)
+				if boss:
+					_wish = Vector3.ZERO             # a great one stands its breath where it struck (it looped blow on blow: audit EN-13)
 			elif dist <= strike_range and _take_token():
 				_waiting = false
 				_face_dir = to / maxf(dist, 0.001)
@@ -1315,14 +1338,16 @@ func _move(delta: float) -> void:
 				if int(_stuck_t * 3.0) % 2 == 1:
 					side = -side
 				steer = (_wish * 0.4 + side).normalized() * walk_speed
-				if is_on_floor():
-					velocity.y = 2.2
+				if is_on_floor() and _stuck_t < 0.9:
+					velocity.y = 2.2                 # a hop or two, then it only sidesteps until NavAssist lets the chase go (it hopped 3 a second: EN-14)
 		else:
 			_stuck_t = 0.0
 	else:
 		_stuck_t = 0.0
 	if steer.length_squared() > 0.01:
 		steer += _sep * walk_speed
+	if steer.length_squared() > 0.01 and not boss and StepUp.ledge(self, steer):
+		steer = Vector3.ZERO                         # a lip it will not walk off after you (step_up.gd, audit EN-14)
 	velocity.x = steer.x + _knock.x
 	velocity.z = steer.z + _knock.z
 	_knock = _knock.move_toward(Vector3.ZERO, delta * 14.0)
@@ -1480,7 +1505,7 @@ func _set_state(next: int) -> void:
 		elif was == IDLE and (next == CHASE or next == CALL):
 			_pull_pack()                        # r33: a pull is the whole camp
 	if (next == WINDUP or next == LEAP_PREP) and _dist < 6.0 and _p != null and not Hints.seen(&"break_windup"):
-		Hints.once(&"break_windup", "A heavy blow (the Lash, the Lance, the staff's last swing) breaks a red tell at once. A lighter one breaks it only when the foe's poise fills.")
+		Hints.once(&"break_windup", "A heavy blow (the Lash, the Lance, the staff's last swing) breaks a foe's red tell. Lighter blows only wear it down.")
 	if next != CHASE:
 		_waiting = false
 	if not (next == WINDUP or next == STRIKE or next == LEAP_PREP or next == AIRBORNE or next == FEINT or next == SPECIAL):
@@ -1548,6 +1573,17 @@ func _begin_windup(fresh: bool) -> void:
 	if fresh:
 		_combo_left = combo_max if combo_max > 0 and randf() < combo_chance else 0
 	_set_state(WINDUP)
+
+
+## A special's tell, `dur` s: on a shared body its own clip, pace and lean (ClipRig.tell_as, audit EN-9: every special was
+## the one windup), on a procedural rig its coil. Typed, so a kind needs no has_method to ask for it.
+func special_tell(kind: StringName, dur: float) -> void:
+	if _rig is ClipRigScript:
+		(_rig as ClipRigScript).tell_as(kind, dur)
+	elif _rig is HunchRig:
+		(_rig as HunchRig).telegraph(dur)
+	elif _rig is QuadRig:
+		(_rig as QuadRig).telegraph(dur)
 
 
 ## Hook: a kind's own move. Return true if it started one (it sets SPECIAL itself).
@@ -1753,7 +1789,7 @@ func _circle(dist: float) -> void:
 	if role == &"flanker":
 		# work round to your side (not behind: the camera could not show it), where the screen
 		# edge and the growl still tell you it is there
-		var fwd := Basis(Vector3.UP, _p._yaw) * Vector3.FORWARD
+		var fwd := Basis(Vector3.UP, _p.view_yaw()) * Vector3.FORWARD
 		var bearing := -dir
 		var side := signf(fwd.cross(bearing).y)
 		if side == 0.0:
@@ -1765,7 +1801,7 @@ func _circle(dist: float) -> void:
 		drift = 0.15 if bearing.dot(want) > 0.93 else 0.9
 	elif role != &"swarm" and _p != null:
 		# flank slots: five bearings on a 250 degree fan (front and flanks, none behind), drifting slowly; steer to yours, hold it
-		var fwd2 := Basis(Vector3.UP, _p._yaw) * Vector3.FORWARD
+		var fwd2 := Basis(Vector3.UP, _p.view_yaw()) * Vector3.FORWARD
 		var slot := float(get_instance_id() % 5) / 4.0 - 0.5
 		var want_a := slot * deg_to_rad(250.0) + sin(Time.get_ticks_msec() * 0.00035 +float(get_instance_id() % 7)) * deg_to_rad(18.0)
 		var want2 := fwd2.rotated(Vector3.UP, want_a)
@@ -1787,7 +1823,7 @@ func _notification(what: int) -> void:          ## the foe index rebuilds when a
 
 
 func _exit_tree() -> void:
-	_finish_cast(true, false)                    # r33: a cast bar never outlives its caster
+	_finish_cast(false, false)                   # r33: a cast bar never outlives its caster (ended, not broken: no INTERRUPTED flash)
 	_release_token()
 	cancel_moves()                               # reset, unmade or unloaded: nothing of its lands later
 
@@ -1863,10 +1899,14 @@ func _die() -> void:
 	death_bursts(at)
 	Vfx.light(at, glow_col, 2.2, 4.0, 0.6, 2 if boss else 1)
 	Vfx.scorch(global_position, 0.6 + hp_bar_y * 0.35, glow_col * Color(0.42, 0.45, 0.4), 4.0)    # the stain it leaves
-	# the body folds first (HunchRig/QuadRig collapse), then burns away
+	# the body folds first (HunchRig/QuadRig collapse; a ClipRig plays its whole death clip), then burns away. (30 Nov:
+	# audit EN-3) a great one's 2.6-3 s fall was cut at 1.4 s and burned by 1.8: it now falls whole, lies a second, and
+	# burns slowly; a grunt's clip (1.9 s) lands before its quick burn begins
+	var clip := (_rig as ClipRigScript).death_len() if _rig is ClipRigScript else 0.0
+	_fall_for = maxf(clip, 1.4)
 	var tw := create_tween()
-	tw.tween_interval(0.85)                       # it falls and lies a beat before the burn
-	tw.tween_method(_set_dissolve, 0.0, 1.0, 0.95)
+	tw.tween_interval((_fall_for + 1.0) if boss else maxf(0.85, clip - 0.45))     # it falls and lies a beat before the burn
+	tw.tween_method(_set_dissolve, 0.0, 1.0, 2.5 if boss else 0.95)
 	tw.tween_callback(queue_free)
 
 
@@ -1925,7 +1965,7 @@ func _tick_dying(delta: float) -> void:
 	velocity.z = _knock.z
 	_knock = _knock.move_toward(Vector3.ZERO, delta * 10.0)
 	move_and_slide()
-	if _rig and _dying < 1.4:
+	if _rig and _dying < _fall_for:
 		_rig.animate(Vector3.ZERO, true, delta)
 
 
@@ -2161,7 +2201,6 @@ func begin_cast(n: String, time: float, interruptible := true, bound := true, do
 	_cast_bound = _state if bound else -1
 	_cast_done = done
 	_cast_cut = false
-	cast_started.emit(n, cast_time, interruptible)
 	if Events.has_signal(&"enemy_cast_started"):
 		Events.emit_signal(&"enemy_cast_started", self, n, cast_time, interruptible)
 
@@ -2194,7 +2233,6 @@ func _finish_cast(interrupted: bool, hooks := true) -> void:
 	cast_name = ""
 	_cast_done = Callable()
 	_cast_bound = -1
-	cast_ended.emit(n, interrupted)
 	if Events.has_signal(&"enemy_cast_ended"):
 		Events.emit_signal(&"enemy_cast_ended", self, n, interrupted)
 	if not hooks:
@@ -2237,7 +2275,7 @@ func interrupt(_by: Node = null) -> bool:
 	if bound and _state == st and _state != DEAD:
 		_set_state(RECOVER)
 		_state_t = -0.4
-	Hints.once(&"interrupt", "A foe's cast can be broken: any blow on a lesser caster; on a great one, the Lance, the knot, or a blow that still counts as 2 after the chip.")
+	Hints.once(&"interrupt", "A foe's cast can be broken: any blow on a lesser caster; on a great one, the Lance, its glowing knot, or a heavy blow.")
 	return n != ""
 
 
@@ -2321,7 +2359,6 @@ func _end_evade() -> void:
 	_shroud_t = 0.0
 	# r35: no heal at home. A foe you hurt and left stays hurt (the critique's "solo bosses and foes":
 	# a solo wanderer who kites is playing the game, not exploiting it)
-	evaded.emit()
 
 
 ## The leash for kinds whose own think has none (or a long one): HARD_LEASH x hunt_leash from home.

@@ -130,8 +130,8 @@ func _on_state(next: int) -> void:
 		super._on_state(next)
 		return
 	_lobbing = true
-	if _rig and _rig.has_method("telegraph"):
-		_rig.call("telegraph", lob_windup)
+	special_tell(&"hurl", lob_windup)             # (30 Nov: audit EN-9) leaned back with the slag, embers off its hands
+	Vfx.burst(global_position + Vector3.UP * 1.3, Color(2.6, 0.9, 0.2), {"count": 16, "life": 0.6, "speed": Vector2(0.4, 1.4), "size": 0.04, "gravity": 1.6, "radius": 0.4})
 	_glint = 1.0
 	begin_cast("Cinder Hurl", lob_windup, true)
 	say("windup", global_position + Vector3.UP, -2.0, 0.8)

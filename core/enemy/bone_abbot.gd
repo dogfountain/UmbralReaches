@@ -19,7 +19,7 @@ extends Ossuant
 ##        on the floor's edge; while one lives he takes half damage and every rite quickens: kill
 ##        them first. THE RECKONING: gold plates appear about the floor and he counts; step on each
 ##        before the count ends (it names how many are counted) -- each one missed raises a Risen
-##        Faithful and costs Gloom. BONE RAIN: three fields fill and the vault drops bones on them;
+##        Faithful and costs Wounds. BONE RAIN: three fields fill and the vault drops bones on them;
 ##        they stay foul with ossuary dust a while. Raise the Faithful (interrupt), Tithe Line,
 ##        triples of Grave Spikes, the Tolling.
 ##   III  the Requiem (33-12 %): THE FLOOR REMEMBERS: four of the floor's eight sectors shake and
@@ -33,12 +33,12 @@ extends Ossuant
 
 const ClipRig := preload("res://core/enemy/clip_rig.gd")
 const VillagerBossRig := preload("res://core/enemy/villager_boss_rig.gd")
-const AbbotBody := preload("res://core/enemy/abbot_body.gd")
 const ChanterScript := preload("res://core/enemy/chanter.gd")
 const TallyScript := preload("res://core/enemy/tally_reliquary.gd")
 const Kit := preload("res://core/life/secrets/kit.gd")
 const Hall := preload("res://world/areas/ossuary/oss_hall.gd")   ## the pit hall's numbers (its node is _hall)
 const QuestBook := preload("res://core/story/quest_book.gd")
+const TickPhase := preload("res://core/util/tick_phase.gd")
 
 const SCALE := 2.6               ## r34: 1.8 -> 2.6 for a 45 m hall
 const RELIQUARY_AT := Vector3(0.0, -0.02, -0.18)    ## the AAA reliquary from UpperChest, rig axes (measured)
@@ -59,14 +59,14 @@ const INTER_TIME := 45.0
 const WAVE_EVERY := 10.0
 const TALLY_HEAL := 0.06
 const TOLL_TIME := 3.6
-const TOLL_GLOOM := 45.0
+const TOLL_WOUNDS := 45.0
 const SHADOW_AT := 6.6           ## the sound-shadow's centre, metres behind the mound's centre
 const SHADOW_R := 3.2
 const RAIN_TIME := 2.0
 const RAIN_R := 4.0
 const RECKON_TIME := 9.5
 const PLATE_R := 1.5
-const SHORT_GLOOM := 14.0        ## per plate the Reckoning misses
+const SHORT_WOUNDS := 14.0        ## per plate the Reckoning misses
 const CHOIR_HP := 4
 const BURN_TAKEN := 1.2
 
@@ -152,7 +152,7 @@ func _build() -> void:
 	name = "BoneAbbot"
 	# 25 Nov, AAA (tools/blender/aaa_bosses/bone_abbot.py, docs/world_aaa/bosses_aaa.md): UmbralHumanoid, baked textures,
 	# cloth on springs, the crozier on its own bone, the old clips' names and contact times. The 18 Nov villager-look model
-	# (tools/blender/vb_bone_abbot.py) until the set is in; the code-built body (abbot_body.gd) the last fallback.
+	# (tools/blender/vb_bone_abbot.py) until the set is in (the code-built abbot_body.gd is gone: 30 Nov, audit EN-17).
 	var rig: CharacterRig
 	var model: String = BossKit.AUTHORED.get(&"bone_abbot", "")     # tools/blender/vb_bone_abbot.py: skeleton, mesh, clips
 	if model != "" and ResourceLoader.exists(model) and not BossKit.is_aaa(&"bone_abbot"):
@@ -164,12 +164,8 @@ func _build() -> void:
 				BossKit.aaa_opts(&"bone_abbot", {"walk_stride": 1.2}))
 		weak_offset = RELIQUARY_AT                    # the reliquary in the torn breast, before the upper chest joint
 	else:
-		rig = VillagerBossRig.new()
-		rig.set("body_script", AbbotBody)
-		rig.set("stoop", 0.04)                     # the hunch is in his own skeleton
-		rig.set("opts", {"seed": 6101, "sex": "m", "age": "adult"})
-		attach_rig(rig)
-		set_flesh(rig.dress(&"bone_abbot"))
+		push_error("Bone Abbot: no model at %s (the AAA set and the Blender glb are both missing): a bare rig stands in" % model)
+		rig = attach_rig()
 	_rig.scale = Vector3.ONE * 1.34          # 1.95 tall in body units: at SCALE 2.6 and this, about 7.5 m (Luke: bosses 4-5x a man)
 	_rig_xf = _rig.transform
 	var col := get_node_or_null("Collision") as CollisionShape3D
@@ -180,6 +176,7 @@ func _build() -> void:
 	set_meta(&"yield_cast", "Bone Rain")           # the rain's long bar gives way to the next rite's
 	BossKit.embiggen(self, SCALE)
 	strike_range = 3.0                          # embiggen caps reach at 1.7x; his arms are 2.6x
+	windup_time = 0.9; strike_arc = 110.0; lunge = 3.0; recover_time = 1.0; combo_max = 1; combo_chance = 0.35; combo_windup = 0.6; attack_gap = 1.4    # (30 Nov: audit EN-8) his own melee, a slow wide crozier rake and a backhand, not the shared boss blow
 	# upright and slow: a priest, not a grunt (no twitch at this size: big means deliberate)
 	posture({"hunch": 0.1, "crouch": 0.06, "arm_reach": 0.12, "head_jut": 0.2, "limp": 0.0, "sway": 0.2, "twitch": 0.0, "splay": 0.22})
 	# the reliquary lights its own ribs and the floor round it; on the villager rig it is the lantern in his left hand
@@ -194,7 +191,7 @@ func _build() -> void:
 		l.omni_range = 5.0
 		l.shadow_enabled = false
 		chest.add_child(l)
-		l.position = Vector3.ZERO if lamp != null else (weak_offset + Vector3(0.0, 0.0, -0.08))
+		l.position = Vector3.ZERO if lamp != null else (weak_offset + Vector3(0.0, 0.0, -0.08)); LightPolicy.apply_fade(l)    # (30 Nov: faded with distance like the other arena lights)
 
 
 ## One of his own moves when the model has it (the clip of that name), else the shared pose `fallback` (with `arg`).
@@ -220,7 +217,7 @@ func _hit_sound() -> String:
 func _die() -> void:
 	marks = maxi(marks, 1)
 	_end_plates(false)
-	BossKit.emote(self, "\"One thousand and ninety-one.\" The count is finished, and he does not curse you. He sets the crozier down, and, for the first time in nine winters, is not counting.", Color(0.9, 0.85, 0.7))
+	BossKit.emote(self, "\"And one.\" The count is finished, and he does not curse you. He sets the crozier down, and, for the first time in nine winters, is not counting.", Color(0.9, 0.85, 0.7))
 	super._die()
 	var bid := String(get_meta(&"boss_id", ""))
 	if bid == "":
@@ -340,7 +337,7 @@ func _phase_change() -> bool:
 		phase = 3
 		_sig = 0
 		_end_plates(false)
-		BossKit.transition(self, "The Abbot counts you among the faithful. The floor remembers its dead: keep to the stone that stands.", GRAVE_FIRE, 1.6)
+		BossKit.transition(self, "The Abbot counts you among the faithful. The floor remembers its dead.", GRAVE_FIRE, 1.6)
 		_requiem_t = 8.0
 		_cage_t = 6.0
 		_toll_t = maxf(_toll_t, 16.0)
@@ -357,7 +354,7 @@ func _phase_change() -> bool:
 		phase = 4
 		_sig = BossKit.SIG_NEEDED              # no ward in the burn
 		_end_plates(false)
-		BossKit.transition(self, "\"Eleven thousand and four.\" The count is finished, or you are. He wards himself no longer.", BossKit.RAGE, 1.4)
+		BossKit.transition(self, "\"And you make one more.\" The count is nearly finished. He wards himself no longer.", BossKit.RAGE, 1.4)
 		_requiem_t = 5.0
 		_rain_t = 4.0
 		_toll_t = maxf(_toll_t, 10.0)
@@ -376,7 +373,7 @@ func _phase_change() -> bool:
 func _begin_intermission() -> void:
 	_inter = 1
 	_end_plates(false)
-	BossKit.transition(self, "\"One thousand and ninety. One thousand and ninety-one.\" The Abbot sinks into his dead. Break the three Tallies.", GRAVE_FIRE, 1.6)
+	BossKit.transition(self, "\"One more. One more.\" The Abbot sinks into his dead to count them again.", GRAVE_FIRE, 1.6)
 	var it := INTER_TIME - (10.0 if _attuned else 0.0)
 	_inter_t = it + 1.6
 	_wave_t = 4.0
@@ -384,7 +381,6 @@ func _begin_intermission() -> void:
 	set_meta(&"phase_label", "THE COUNT IS TAKEN")
 	set_meta(&"ward_hint", "break the three tallies")
 	BossKit.cast(self, "The Count Is Taken", it + 1.6)
-	BossKit.emote(self, "The Abbot sinks into the mound.")
 	var eid := get_instance_id()
 	get_tree().create_timer(1.4, false, true).timeout.connect(func() -> void:
 		var me := instance_from_id(eid) as BoneAbbot
@@ -426,7 +422,7 @@ func _sink() -> void:
 		t.wake()
 		SpellFx.rift_in(sp)
 		_tallies.append(t)
-	Events.toast.emit("The Tallies feed him from the chapels.")
+	BossKit.emote(self, "Three Tallies rise in the chapels and feed him on threads of grave-light.", GRAVE)
 
 
 func _tallies_left() -> int:
@@ -442,7 +438,7 @@ func _intermission(delta: float) -> void:
 	_wave_t -= delta
 	var left := _tallies_left()
 	if _wave_t <= 0.0 and _inter_t > 4.0:
-		_wave_t = WAVE_EVERY
+		_wave_t = TickPhase.next(_wave_t, WAVE_EVERY)
 		_waves += 1
 		var at := Hall.WC
 		var bid := String(get_meta(&"boss_id", ""))
@@ -456,7 +452,7 @@ func _intermission(delta: float) -> void:
 			_mark_adds(o, bid)
 		Sfx.play_stream(Synth.get_stream("bone"), at + Vector3.UP * 3.0, 4.0, 0.6)
 		HitText.pop(at + Vector3.UP * 6.5, "the dead climb out", BossKit.BONE)
-	if left == 0 and _inter_t < INTER_TIME:
+	if left == 0 and not _tallies.is_empty():                     # (30 Nov: audit EN-22) all risen and broken; attuned, 36.6 s < 45 ended it before they rose
 		_end_intermission(0)
 	elif _inter_t <= 0.0:
 		_end_intermission(left)
@@ -574,7 +570,7 @@ func _summon_choir() -> void:
 				e._hp_bar.set_instance_shader_parameter(&"segments", Enemy.hp_segments(CHOIR_HP))
 			e._rally_t = 4.0
 	if not spots.is_empty():
-		BossKit.emote(self, "The Choir wards him while they sing. Silence them.")
+		BossKit.emote(self, "The Choir sings over him.")
 
 
 func _tick_choir(delta: float) -> void:
@@ -585,7 +581,7 @@ func _tick_choir(delta: float) -> void:
 		_shroud_t = maxf(_shroud_t, 0.3)        # Enemy.take_hit: half damage while shrouded
 		_hymn_fx -= delta
 		if _hymn_fx <= 0.0:
-			_hymn_fx = 0.6
+			_hymn_fx = TickPhase.next(_hymn_fx, 0.6)
 			for e in ch:
 				Vfx.arc(e.global_position + Vector3.UP * 1.6, global_position + Vector3.UP * hp_bar_y * 0.6, AttackKit.GLOAM, 0.35, 0.2)
 		if not was:
@@ -620,7 +616,7 @@ func _tolling() -> void:
 		_hall.call("toll", bi)
 	BossKit.cast(self, "The Tolling", TOLL_TIME)
 	BossKit.emote(self, "He raises his crozier to the %s bell." % ["south", "west", "north", "east"][bi])
-	BossKit.zone(get_parent(), Vector3(c.x, c.y, c.z), TOLL_TIME, TOLL_GLOOM, {"by": self, "radius": 27.5, "color": BossKit.BONE,
+	BossKit.zone(get_parent(), Vector3(c.x, c.y, c.z), TOLL_TIME, TOLL_WOUNDS, {"by": self, "radius": 27.5, "color": BossKit.BONE,
 		"holes": [[hole, SHADOW_R], [Vector3(c.x, c.y, c.z), Hall.MOUND_R + 0.4]], "h": 3.0})
 	SpellFx.column(hole, SHADOW_R * 0.8, 6.0, TOLL_TIME + 0.3)
 	Vfx.ring(hole + Vector3.UP * 0.1, SHADOW_R, GRAVE, TOLL_TIME, 0.14, Vector3.UP, 1.4)
@@ -646,7 +642,7 @@ func _tolling() -> void:
 ## The vault lets go: three fields fill (one where you stand), bones crash down on them, and they
 ## stay foul with ossuary dust for a while.
 func _bone_rain() -> void:
-	BossKit.cast(self, "Bone Rain", RAIN_TIME + 5.0)     # the bar stays up while the dust can hurt
+	BossKit.cast(self, "Bone Rain", RAIN_TIME)           # (30 Nov: audit EN-23) the bar is the fall; the dust's own zone shows its 5 s (a 7 s bar starved his great rites)
 	_rite(&"bone_rain", RAIN_TIME, "telegraph", 0.8)      # the claw raised to the vault
 	var under := _floor_at(_p.global_position)
 	var spots: Array[Vector3] = [under if under != Vector3.INF else _p.global_position]
@@ -681,7 +677,7 @@ func _bone_rain() -> void:
 # --- the Reckoning -----------------------------------------------------------------------------------
 
 ## He counts the living: `n` gold plates about the floor; step on each before the count ends. Each
-## left uncounted raises a Risen Faithful there and costs SHORT_GLOOM.
+## left uncounted raises a Risen Faithful there and costs SHORT_WOUNDS.
 func _reckoning(n: int) -> void:
 	_end_plates(false)
 	if _attuned:
@@ -753,7 +749,7 @@ func _reckoned() -> void:
 	_end_plates(true)
 
 
-## The count ends: `judge` -- every plate not stood on raises one of the faithful and costs Gloom.
+## The count ends: `judge` -- every plate not stood on raises one of the faithful and costs Wounds.
 func _end_plates(judge: bool) -> void:
 	if _plates.is_empty():
 		return
@@ -770,9 +766,9 @@ func _end_plates(judge: bool) -> void:
 			_mark_adds(w, bid)
 	_plates.clear()
 	if short > 0 and _p and is_alive():
-		var cost := SHORT_GLOOM * float(short) * dmg_mult
+		var cost := SHORT_WOUNDS * float(short) * dmg_mult
 		_p.take_wound(cost, global_position)
-		HitText.pop(_p.global_position + Vector3.UP * 2.4, "the count is short by %d: %d on the plate" % [short, roundi(cost)], BossKit.BONE, true)
+		HitText.pop(_p.global_position + Vector3.UP * 2.4, "the count is short by %d" % short, BossKit.BONE, true)
 	elif judge and is_alive():
 		HitText.pop(global_position + Vector3.UP * (hp_bar_y + 1.0), "all are counted", BossKit.HOLY, true)
 
@@ -802,8 +798,11 @@ func _keep_on_floor() -> void:
 	var c := Hall.WC
 	var a := atan2(global_position.z - c.z, global_position.x - c.x)
 	var r := Hall.INNER_R - 0.6
+	SpellFx.rift_in(global_position)                     # (30 Nov) a step through the rift, as his blinks: it was a bare 7.5 m pop
 	global_position = Vector3(c.x + cos(a) * r, global_position.y, c.z + sin(a) * r)
 	velocity = Vector3.ZERO
+	reset_physics_interpolation()
+	SpellFx.rift_in(global_position)
 
 
 # --- r29-r33 moves (scaled to the hall) -------------------------------------------------------------
@@ -899,11 +898,8 @@ func _tithe() -> void:
 			continue
 		BossKit.zone(get_parent(), at, 0.75 + 0.16 * float(i), 22.0, {"by": self, "radius": 1.5, "color": BossKit.BONE, "spikes": "bone"})
 		get_tree().create_timer(0.75 + 0.16 * float(i), false, true).timeout.connect(func() -> void:
-			if not (is_instance_valid(self) and is_alive()):
-				return
-			var r: Variant = _rig                                              # the shared rigs strike at each spike
-			if r != null and not own:
-				r.strike())                                # the crozier meets each spike
+			if not own and is_instance_valid(self) and is_alive():
+				_rite(&"", 0.0, "strike"))                 # the shared rigs strike at each spike (checked: r.strike() was a Variant call)
 
 
 ## The reliquary found while the Requiem is sung: two such bolts break the song. While it raises the

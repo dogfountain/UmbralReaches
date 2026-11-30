@@ -27,6 +27,7 @@ const BONE_SH := preload("res://world/vfx/shade_bone.gdshader")
 const GLOW_SH := preload("res://world/vfx/shade_glow.gdshader")
 const ClothSprings := preload("res://core/anim/cloth_springs.gd")
 const WxState := preload("res://core/weather/wx_state.gd")
+const TickPhase := preload("res://core/util/tick_phase.gd")
 const TEX := "res://art/models/aaa/shade/shade_%s_%s.png"
 const HOVER := 3.4              ## core height above the player's feet
 const REACH := 1.8              ## horizontal distance at which it takes you
@@ -531,10 +532,20 @@ func _set_dissolve(v: float) -> void:
 # --- behaviour --------------------------------------------------------------------------------
 
 ## Bolts, darts and spells pass through it with no effect: only light unmakes it. It flinches, then comes on.
-func take_hit(_dmg: float, _from: Node = null) -> void:
-	if not _dying and is_instance_valid(target):
-		target.note_shade_passed()
-		_recoil(1.4)
+## (30 Nov: audit WAN-5) but the Umbral Nova, which the Kindling book says unmakes shades: the wanderer's own Gloom flung
+## out in a ring tears the shape it was gathered into. It comes apart as in light, but the Gloom is still full, so it
+## gathers again once note_shade_unmade's hold (2 s) runs out, unless the wanderer has reached a light by then: the Nova
+## buys the run to a fire; only light ends it. Only the Nova strikes it with the Player as `from` (skill_nova.gd and
+## progression/skills/nova.gd; a bolt passes itself, the staff, knives and peal reach foes only).
+func take_hit(_dmg: float, from: Node = null) -> void:
+	if _dying or not is_instance_valid(target):
+		return
+	if from is Player:
+		target.note_shade_unmade()
+		dissipate(true)
+		return
+	target.note_shade_passed()
+	_recoil(1.4)
 
 
 ## Light (a fire, a brazier, a ward, Player.tick on a lit spot): unmade, and the next shade is held back 2 s.
@@ -601,7 +612,7 @@ func _process(delta: float) -> void:
 		_whisper.volume_db = linear_to_db(clampf(target.gloom / maxf(target.gloom_max, 1.0), 0.08, 1.0)) - 4.0
 	_whisper_t -= delta                 # a shade out of earshot stops its loop (looked at twice a second, on this tick)
 	if _whisper_t <= 0.0 and _whisper:
-		_whisper_t = 0.5
+		_whisper_t = TickPhase.next(_whisper_t, 0.5)
 		var cam := get_viewport().get_camera_3d()
 		var far := cam != null and cam.global_position.distance_squared_to(global_position) > WHISPER_STOP * WHISPER_STOP
 		if far and _whisper.playing:
@@ -716,12 +727,18 @@ func _look_for_wall(delta: float) -> void:
 
 
 ## Light unmakes it: it tears apart (the unmake clip), the cloth burns from the hem up, the shards burst outward.
-func dissipate() -> void:
+func dissipate(scattered := false) -> void:
 	if _dying:
 		return
 	_dying = true
 	_play(&"unmake", 0.3, 0.0)
-	SpellFx.implosion(global_position + Vector3.DOWN * 0.9, 4.0)
+	if scattered:
+		# torn apart by a Nova, not drawn in by light: the shreds fly outward on the ring's own violet, and it says so
+		Vfx.ring(global_position + Vector3.UP * 1.6, 3.4, Color(1.3, 0.6, 2.6), 0.5, 0.1, Vector3.UP, 1.4)
+		Vfx.burst(global_position + Vector3.UP * 1.8, Color(0.9, 0.4, 2.0), {"count": 60, "life": 0.7, "speed": Vector2(6.0, 12.0), "size": 0.07, "gravity": 0.0, "trail": 0.14})
+		HitText.pop(global_position + Vector3.UP * 3.4, "scattered", Color(1.1, 0.65, 2.4), true)
+	else:
+		SpellFx.implosion(global_position + Vector3.DOWN * 0.9, 4.0)
 	Vfx.burst(global_position + Vector3.UP * 1.8, Color(0.6, 0.25, 1.4), {"count": 40, "life": 0.9, "speed": Vector2(4.0, 9.0), "size": 0.06, "gravity": -3.0, "trail": 0.12})
 	Vfx.burst(global_position + Vector3.DOWN * 1.2, Color(0.02, 0.0, 0.05, 0.8), {"count": 40, "life": 1.8, "speed": Vector2(0.5, 2.5), "size": 1.0, "gravity": 0.6, "damping": 2.0, "additive": false, "turbulence": true, "radius": 1.4})
 	EnemyAudio.say("shade", "die", global_position, get_instance_id(), 0.0)         # unmade by light

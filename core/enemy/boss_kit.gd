@@ -14,14 +14,19 @@ extends RefCounted
 ## Each boss has: telegraphed ground zones (red fills for exactly the delay), add waves (add_wave, capped,
 ## the adds never leash), and (r35: no soft enrage any more) a signature of each
 ## sort -- one to interrupt, one to stand in or out of, one positional:
-##   Thornwarden     Sap Mending (interrupt, or it heals) / Briar Snare + Thornlash lanes (out) /
-##                   Bramble Lash (never stand behind it)
+##   Thornwarden     Thornlash Volley + Sap Mending (interrupt: the heart-knot) / Briar Snare, Thornstorm (out, or in a
+##                   stone's lee) / Bramble Lash (never stand behind it). Phase I is the pounce alone (30 Nov, EN-8).
 ##   Bone Abbot      Raise the Faithful + the Requiem's reliquary (interrupt) / Requiem rings, cage,
-##                   grave-fire (weave out) / Crozier Sweep (never stand before it)
+##                   grave-fire, the Tolling (weave out, or the mound's sound-shadow) / Crozier Sweep (never before it)
+##   Anchoress       Toll of the Cell (interrupt: the lantern) / the Undertow (a cairn's lee) / Anchor Swing (step out
+##                   of its lane)
+##   Speaking Crown  Edict of Silence (interrupt: the throat) / Toll of the Crown, Verdict (stand in the gaps) /
+##                   Echo (only its own feet are safe)
 ##   Ascended Warden Radiant Fan + Call the Acolytes (interrupt) / Eclipse (stand IN the light) /
 ##                   Mandorla Flare (get under it: only its feet are safe)
 
 const Synth := preload("res://core/vfx/synth.gd")
+const TaskLedger := preload("res://core/util/task_ledger.gd")
 const THORN := Color(2.6, 0.5, 0.1)          ## r29: was (2.6, 0.32, 0.18), which the grade turned blue
 const BONE := Color(2.2, 1.9, 1.4)
 ## Gold, not white-gold: the Warden's red on the summit's pale deck was a white sheet you could not tell from moonlit stone,
@@ -31,6 +36,7 @@ const HOLY := Color(2.6, 1.5, 0.4)
 const Hints := preload("res://ui/hints.gd")
 const BOLT_CHIP := 0.7          ## r30: a boss takes this from a plain (non-heavy) Rift Bolt; Lance, Nova, Shatter stay full
 const SIG_NEEDED := 2           ## a phase cannot end before its signature move has been shown this often
+const FLOOR_HOLD := 6.0         ## ...or before it has stood held at that floor this many seconds (phase_floor)
 const INTRO := 1.8              ## seconds a boss stands, shelled, after it rises: the title card's grace
 
 static var _spike_meshes := {}
@@ -99,7 +105,7 @@ static func warm(host: Node, stage := -1, boss := &"") -> void:
 		return
 	if stage == 0 and boss != &"":
 		if AUTHORED.has(boss):                  # a Blender-authored boss (ClipRig, the villagers' look): just its glb
-			ResourceLoader.load_threaded_request(AUTHORED[boss])
+			TaskLedger.warm(AUTHORED[boss])
 			# an AAA boss's baked maps (2K body, 4K gear) too: ClipRig's first dress loads them, and that load was the
 			# staging step's main-thread cost (it now finds them in the cache)
 			if is_aaa(boss):
@@ -107,9 +113,9 @@ static func warm(host: Node, stage := -1, boss := &"") -> void:
 				for set_: String in ["body", "gear"]:
 					for map: String in ["albedo", "orm", "emit"]:
 						if ResourceLoader.exists("%s_%s_%s.jpg" % [base, set_, map]):
-							ResourceLoader.load_threaded_request("%s_%s_%s.jpg" % [base, set_, map])
+							TaskLedger.warm("%s_%s_%s.jpg" % [base, set_, map])
 					if ResourceLoader.exists("%s_%s_normal.png" % [base, set_]):
-						ResourceLoader.load_threaded_request("%s_%s_normal.png" % [base, set_])
+						TaskLedger.warm("%s_%s_normal.png" % [base, set_])
 		else:
 			EnemyBody.prefetch(boss)            # the boss's model and textures load on a worker, ready for the rig
 	if stage == 0 or stage < 0:
@@ -287,7 +293,7 @@ static func _land(host: Node, at: Vector3, opts: Dictionary, col: Color) -> void
 		spikes(host, at, opts, kind)
 		Sfx.play_stream(Synth.get_stream("spike"), centre + Vector3.UP, 0.0, 1.0 if kind == "bone" else 0.8)
 	else:
-		Sfx.play("res://art/audio/ward_chime.wav", centre, -4.0, 0.6)
+		Sfx.chime("boss", centre, -4.0, 0.6)
 		Sfx.play_stream(Synth.get_stream("stagger"), centre, 0.0, 0.6)
 	if rect == Vector2.ZERO:
 		Vfx.burst(at + Vector3.UP * 0.3, col, {"count": 40, "life": 0.6, "speed": Vector2(2.0, 6.0), "size": 0.06, "gravity": -6.0, "ring": r})
@@ -554,13 +560,16 @@ static func intro(e: Enemy, col: Color, dur := INTRO) -> void:
 static func absorb(e: Enemy, dmg: float, from: Node, floor_hp: float) -> float:
 	if from is MagicBolt and not (from as MagicBolt).heavy and not (from as MagicBolt).empowered:
 		dmg *= BOLT_CHIP                          # the Lash (empowered) lands whole; a plain bolt pays the tax
-		Hints.once(&"bolt_chip", "A great one takes a plain bolt at seven tenths. The Lash, the Lance, and the staff land whole.")
+		Hints.once(&"bolt_chip", "A plain bolt only scratches a great one. The Lash, the Lance and the staff bite whole.")
 	# r34 raids: a floor holds only what is above it (a boss already below it -- set by a test, or a
 	# phase that moved on -- is not made immortal by it). A boss held exactly AT the floor stays held:
 	# the first blow clamps hp to the floor, and the next must not slip through before the signature.
 	if floor_hp > 0.0 and e.hp > floor_hp - 0.01 and e.hp - dmg < floor_hp:
 		var left := maxf(0.0, e.hp - floor_hp)
 		var now := Time.get_ticks_msec()
+		var held: Array = e.get_meta(&"floor_held", [])
+		if held.size() != 2 or not is_equal_approx(float(held[0]), floor_hp):
+			e.set_meta(&"floor_held", [floor_hp, now])          # phase_floor lets this floor go FLOOR_HOLD s from now
 		if now - int(e.get_meta(&"floor_pop", 0)) > 450:
 			e.set_meta(&"floor_pop", now)
 			HitText.pop(e.global_position + Vector3.UP * (e.hp_bar_y + 0.6), "warded", Color(0.8, 0.7, 1.0))
@@ -591,19 +600,16 @@ static func riposte_ok(e: Enemy) -> bool:
 
 
 ## One clear cue for every blow a boss turns completely (a rooted, mounded or ascended intermission):
-## a spark where the blow lands, a ringing note, a "warded" text, and (once per window) a line saying
-## what to do instead. The caller also sets the `ward_hint` meta, which locks the boss bar.
-static func warded_hit(e: Enemy, hint: String, col: Color, from: Node = null) -> void:
+## a spark where the blow lands, a ringing note and a "warded" text. The caller also sets the `ward_hint` meta, which
+## locks the boss bar and names the way through there. (30 Nov: audit EN-12) it no longer says what to do in the emote
+## line every 12 s ("Your blows ring off it: burn the heart-knots."): the room shows it (the knots glow, the Tallies feed
+## him on threads of light, the dark pylons stand in their rings). `hint` and `col` are kept for the callers.
+static func warded_hit(e: Enemy, _hint: String, _col: Color, from: Node = null) -> void:
 	deflect_fx(e, from)
 	var now := Time.get_ticks_msec()
 	if now - int(e.get_meta(&"ward_pop", 0)) > 600:
 		e.set_meta(&"ward_pop", now)
 		HitText.pop(e.global_position + Vector3.UP * (e.hp_bar_y + 0.6), "warded", Color(0.8, 0.75, 1.0))
-		if hint != "":
-			HitText.pop(e.global_position + Vector3.UP * (e.hp_bar_y + 1.0), hint, col)
-	if hint != "" and now - int(e.get_meta(&"ward_emote", -100000)) > 12000:
-		e.set_meta(&"ward_emote", now)
-		emote(e, "Your blows ring off it: " + hint + ".", col)
 
 
 ## The spark and note of a turned blow (throttled: a held trigger must not machine-gun it).
@@ -632,13 +638,17 @@ static func is_warded(e: Enemy) -> bool:
 
 ## The HP floor for a boss in `phase` (1-based) with `marks` (phase_marks()) that has shown its
 ## signature move `sig` times: just above the next mark (or 1 HP in the last phase) until
-## SIG_NEEDED, then none.
+## SIG_NEEDED, then none. (30 Nov: audit EN-10) and never for more than FLOOR_HOLD seconds of being held at it: a
+## signature that needs the wanderer somewhere (the Thornwarden's pounce at 4.5 m+, the Crown's edict inside 24 m) kept
+## a boss "warded" for as long as you stood elsewhere, an invisible rule. The hold is the boss's chance to show it.
 static func phase_floor(e: Enemy, phase: int, marks: Array[float], sig: int) -> float:
 	if sig >= SIG_NEEDED or e.has_meta(&"test_no_floor"):
 		return 0.0
-	if phase - 1 < marks.size():
-		return marks[phase - 1] * float(e.max_hp) + 0.5
-	return 1.0
+	var f := marks[phase - 1] * float(e.max_hp) + 0.5 if phase - 1 < marks.size() else 1.0
+	var held: Array = e.get_meta(&"floor_held", [])               # [floor, first ms a blow was turned at it]
+	if held.size() == 2 and is_equal_approx(float(held[0]), f) and Time.get_ticks_msec() - int(held[1]) > int(FLOOR_HOLD * 1000.0):
+		return 0.0
+	return f
 
 
 ## Between phases: the boss reels (its tells in flight are cancelled, its windup broken), a pale
@@ -726,7 +736,7 @@ static func fall(e: Enemy) -> void:
 	Vfx.light(mid, Color(1.0, 0.8, 0.5), 6.0, 16.0, 1.2)
 	Sfx.play_stream(Synth.get_stream("stagger"), mid, 4.0, 0.5)
 	tree.create_timer(0.9, false, true).timeout.connect(func() -> void:
-		Sfx.play("res://art/audio/ward_chime.wav", at, 5.0)
+		Sfx.chime("boss", at, 5.0)
 		Vfx.ring(at + Vector3.UP * 0.1, 18.0, Color(1.4, 1.2, 0.8), 1.6, 0.05, Vector3.UP, 1.2)
 		var pl := tree.get_first_node_in_group(Groups.PLAYER) as Player
 		if pl:

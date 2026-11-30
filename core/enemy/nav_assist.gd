@@ -7,6 +7,7 @@ extends RefCounted
 ## at most every REQUERY seconds. Not a NavigationAgent3D: those tick every physics frame.
 ## With no mesh (still baking) every call answers "no help" and flat steering carries on.
 
+const TaskLedger := preload("res://core/util/task_ledger.gd")
 const REQUERY := 0.5
 const STALL_T := 0.45
 const BALK_T := 6.0                ## stalled this long on the way (a door the mesh thinks is open): the chase is given up
@@ -229,7 +230,7 @@ func _query(pos: Vector3, goal: Vector3) -> void:
 	_clear = 0
 	if _task >= 0:
 		return                                    # one search at a time
-	_running = _running.filter(func(id: int) -> bool: return not WorkerThreadPool.is_task_completed(id))
+	_running = _running.filter(func(id: int) -> bool: return not TaskLedger.done(id))
 	if _running.size() >= MAX_IN_FLIGHT:
 		return                                    # the pool is busy with other agents' searches: asked again at a later think
 	var q := NavigationPathQueryParameters3D.new()
@@ -243,23 +244,27 @@ func _query(pos: Vector3, goal: Vector3) -> void:
 	_task_us = us
 	_task_from = pos
 	_task_goal = goal
-	_task = WorkerThreadPool.add_task(func() -> void:
-		var t := Time.get_ticks_usec()
-		NavigationServer3D.query_path(q, r)
-		us[0] = Time.get_ticks_usec() - t, false, "NavAssist path")
+	_task = TaskLedger.add(_search.bind(q, r, us), "NavAssist path")
 	_running.append(_task)
 	queries += 1
 	_wait = minf(_wait * 2.0, WAIT_MAX)       # until a query earns its corners, each waits twice as long
+
+
+## The worker's half of a search: a static method, so the task holds no lambda of this script (perf audit PERF-1, row C).
+static func _search(q: NavigationPathQueryParameters3D, r: NavigationPathQueryResult3D, us: Array) -> void:
+	var t := Time.get_ticks_usec()
+	NavigationServer3D.query_path(q, r)
+	us[0] = Time.get_ticks_usec() - t
 
 
 ## The search asked at the last think: its corners taken up now (dropped if the errand changed meanwhile).
 func _collect() -> void:
 	if _task < 0:
 		return
-	if not WorkerThreadPool.is_task_completed(_task):
+	if not TaskLedger.done(_task):
 		return                                    # still searching: the corners in hand are kept, looked at again next think
 	_running.erase(_task)                     # (a waited task's id is gone from the pool: never asked about again)
-	WorkerThreadPool.wait_for_task_completion(_task)
+	TaskLedger.wait(_task)
 	_task = -1
 	query_usec += int(_task_us[0])
 	if Vector2(_goal.x - _task_goal.x, _goal.z - _task_goal.z).length() > 6.0:
@@ -270,7 +275,7 @@ func _collect() -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_PREDELETE and _task >= 0:
 		_running.erase(_task)
-		WorkerThreadPool.wait_for_task_completion(_task)      # (a freed agent's search is let finish, not leaked)
+		TaskLedger.wait(_task)      # (a freed agent's search is let finish, not leaked)
 
 
 func _take(pos: Vector3, goal: Vector3, p: PackedVector3Array) -> void:

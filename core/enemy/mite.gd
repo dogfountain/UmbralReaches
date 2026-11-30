@@ -1,6 +1,6 @@
 extends Crawler
 ## Mite: a crawler at half size with a glowing sac on its back. They come in swarms of four or
-## five: quick, short tells (a little cone, a little hop), a nibble of Gloom each. One hit kills
+## five: quick, short tells (a little cone, a little hop), a nibble at your Wounds each. One hit kills
 ## one; a Nova clears a swarm. They draw their attack turns from their own pool (three at once),
 ## so a swarm does not stop a Wretch from coming for you too.
 ## No class_name (project rule): the spawner preloads it.

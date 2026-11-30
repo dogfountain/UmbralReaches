@@ -19,7 +19,7 @@ var _shield: MeshInstance3D
 func _init() -> void:
 	super._init()
 	max_hp = 12
-	hp = 6.0
+	hp = float(max_hp)
 	walk_speed = 2.0
 	strike_gloom = 30.0
 	strike_range = 1.6
@@ -106,7 +106,7 @@ func _absorb(dmg: float, from: Node) -> float:
 	Vfx.burst(at, Color(0.3, 0.22, 0.15), {"count": 6, "life": 0.5, "speed": Vector2(1.0, 3.0), "size": 0.05, "gravity": -9.0, "additive": false})
 	HitText.pop(global_position + Vector3.UP * (hp_bar_y + 0.35), "blocked", Color(0.7, 0.7, 0.75))
 	if from is MagicBolt or from is Player:
-		Hints.once(&"bulwark", "The shield turns blows from the front: any blow chips its boards, a blow of 3 or more chips twice. A full Lance breaks them in one throw and the body takes the next blow. Circle it to hit the body at once.")
+		Hints.once(&"bulwark", "The shield turns blows from the front. Heavy blows splinter its boards and a full Lance breaks them; or go round it.")
 	_hitstop = 2
 	_flash = 0.05
 	if _rig and _rig.has_method("flinch"):

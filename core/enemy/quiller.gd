@@ -134,8 +134,7 @@ func _on_state(next: int) -> void:
 		super._on_state(next)
 		return
 	_lobbing = false
-	if _rig and _rig.has_method("telegraph"):
-		_rig.call("telegraph", DRAW)
+	special_tell(&"throw", DRAW)                  # (30 Nov: audit EN-9) drawn back side-on, not the shared windup
 	_glint = 1.0
 	say("windup", global_position + Vector3.UP * 1.5, -2.0, _voice_pitch() * 1.1)
 	if _p == null:

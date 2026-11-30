@@ -27,7 +27,7 @@ static func list(e: Enemy) -> Array[Dictionary]:
 		out.append({"id": "shrouded", "name": "Shrouded", "left": e._shroud_t, "stacks": 1, "harmful": false})
 	if e._ward_t > 0.0:
 		out.append({"id": "warded", "name": "Warded", "left": e._ward_t, "stacks": 1, "harmful": false})
-	if e.dmg_mult > 1.001:
+	if e.dmg_mult / float(e.get_meta(&"ng_dmg", 1.0)) > 1.001:     # the Deeper Night's share (director.gd ng_dmg) is no enrage
 		out.append({"id": "enraged", "name": "Enraged", "left": -1.0, "stacks": 1, "harmful": false})
 	var extra: Variant = e.get_meta(&"statuses") if e.has_meta(&"statuses") else null
 	if extra is Array:

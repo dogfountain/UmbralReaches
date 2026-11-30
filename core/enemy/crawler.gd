@@ -6,7 +6,7 @@ extends Enemy
 
 func _init() -> void:
 	max_hp = 4
-	hp = 2.0
+	hp = float(max_hp)
 	walk_speed = 3.4
 	chase_range = 11.0
 	hunt_leash = 13.0

@@ -611,12 +611,14 @@ func animate(vel: Vector3, on_floor: bool, delta: float) -> void:
 	var sp := Smooth.spring(_flinch, _flinch_v, 0.0, 14.0, delta)
 	_flinch = sp.x
 	_flinch_v = sp.y
+	_tick_lean(delta)
 	if _model != null:
 		# a hit rocks the whole body off the blow for a moment, on top of whatever clip is playing
 		# by the blow's direction: from the front the chest rocks back, from behind it pitches forward,
-		# from a side it rolls and twists off it
-		_model.rotation.x = -_flinch * 0.12 * _flinch_front
-		_model.rotation.z = _flinch * _flinch_side * 0.14
+		# from a side it rolls and twists off it. A special's tell leans it (tell_as; the model's own forward is +Z
+		# before model_yaw, so + pitch tips it that way whichever way the glb faced)
+		_model.rotation.x = -_flinch * 0.12 * _flinch_front - _tell_lean.x * cos(model_yaw)
+		_model.rotation.z = _flinch * _flinch_side * 0.14 + _tell_lean.y
 		_model.rotation.y = model_yaw + _flinch * _flinch_side * 0.07
 	if _anim == null:
 		return
@@ -766,10 +768,75 @@ func telegraph(dur: float) -> void:
 		_lock_t = dur + 0.3
 
 
+## (30 Nov: audit EN-9) A special's own tell on a shared body. The library has one windup for every move (no spit, throw,
+## slam, charge, toll or dart clip: keying those is Blender work, listed in the fix log), so every special read as the
+## same rear-up and the floor's paint was the only tell. Until then each reads in the BODY from what the library has: its
+## own clip (windup, howl, sprint, a turn, land) at its own pace, and a lean of the whole model held through the tell and
+## eased home after (pitched forward over a charge, rocked back for a throw or a hurl, coiled to one side for a dart).
+## kind -> [clip, the share of it played over the tell, pitch (rad, + forward), roll (rad), and true when the kind's own
+## release plays no blow (a spit, a hurl): the strike clip then throws it forward as the tell ends]
+const TELLS := {
+	&"spit": [&"howl", 0.45, -0.2, 0.0, true],    # the head thrown back, gathering in the throat, then snapped forward
+	&"lob": [&"howl", 0.6, -0.32, 0.0, true],     # rocked far back, the sac heaved up and over
+	&"throw": [&"windup", 1.0, -0.24, 0.2],       # drawn back and turned side-on, the arm held
+	&"sigil": [&"howl", 0.75, -0.1, 0.0],         # both arms raised to the sky over the mark
+	&"shroud": [&"howl", 0.5, 0.16, 0.0],         # bowed over the packmate it works on
+	&"slip": [&"turn_l", 1.0, 0.2, -0.24],        # a low twist away
+	&"slam": [&"windup", 1.0, 0.18, 0.0],         # hunched over the fists, both raised for the ground
+	&"charge": [&"sprint", 0.35, 0.4, 0.0],       # pitched hard forward, pawing in place
+	&"dart": [&"turn_r", 1.0, 0.3, 0.3],          # coiled low and to one side
+	&"toll": [&"howl", 1.0, -0.08, 0.12],         # the bell swung high, the body swaying under it
+	&"clang": [&"windup", 1.0, -0.18, -0.14],     # the bell drawn back across the body
+	&"hurl": [&"windup", 1.0, -0.3, 0.1, true],   # leaned back with the slag held in both hands, then flung
+	&"dive": [&"land", 1.0, 0.34, 0.0],           # nose down for the earth
+	&"brood": [&"howl", 1.0, -0.18, 0.0],         # reared, the sac swelling
+}
+var _tell_lean := Vector2.ZERO          ## pitch, roll now (sprung toward _tell_lean_to while a tell lasts, then home)
+var _tell_lean_v := Vector2.ZERO
+var _tell_lean_to := Vector2.ZERO
+var _tell_lean_t := 0.0
+var _release := false             ## the tell's end plays the strike (TELLS' fifth field)
+
+
+func tell_as(kind: StringName, dur: float) -> void:
+	var t: Array = TELLS.get(kind, [])
+	if _dead or t.is_empty():
+		telegraph(dur)
+		return
+	var nm: StringName = t[0]
+	if nm == &"windup" or not has_clip(nm):
+		telegraph(dur)                          # the windup and its hold, as ever, under the lean
+	else:
+		dur = maxf(dur, 0.12)
+		_hold = &""
+		_play(nm, 0.12, _len(nm) * float(t[1]) / dur)
+		_lock_t = dur                           # the special's own release (strike, a spit) takes the body back
+	_tell_lean_to = Vector2(float(t[2]), float(t[3]))
+	_tell_lean_t = maxf(dur, 0.12)
+	_release = t.size() > 4 and bool(t[4])
+
+
+## The tell's lean, sprung in and out (on the model, over the clip and the flinch's rock): + pitch leans the body forward.
+func _tick_lean(delta: float) -> void:
+	if _tell_lean_t > 0.0 and _tell_lean_t <= delta and _release:
+		strike()                                # the shot leaves: the body throws it
+	_tell_lean_t = maxf(0.0, _tell_lean_t - delta)
+	var to := _tell_lean_to if _tell_lean_t > 0.0 and not _dead else Vector2.ZERO
+	if to == Vector2.ZERO and _tell_lean.length_squared() < 0.00001 and _tell_lean_v.length_squared() < 0.00001:
+		_tell_lean = Vector2.ZERO
+		return
+	var px := Smooth.spring(_tell_lean.x, _tell_lean_v.x, to.x, 9.0, delta)
+	var py := Smooth.spring(_tell_lean.y, _tell_lean_v.y, to.y, 9.0, delta)
+	_tell_lean = Vector2(px.x, py.x)
+	_tell_lean_v = Vector2(px.y, py.y)
+
+
 func strike() -> void:
 	if _dead:
 		return
 	_hold = &""
+	_release = false
+	_tell_lean_t = minf(_tell_lean_t, 0.08)           # the blow goes: the lean eases home through it
 	var nm := &"strike"
 	if archetype != &"" and has_clip(&"strike_b") and _t - _last_strike < 1.6 and not _chained:
 		nm = &"strike_b"                  # a chained rake is the other arm's: the library's second blow
@@ -814,12 +881,20 @@ func stagger() -> void:
 	if _dead:
 		return
 	_hold = &""
+	_release = false                             # a broken tell throws nothing
+	_tell_lean_t = 0.0
 	_flinch_v += 38.0
 	if has_clip(&"stagger"):
 		_play(&"stagger", 0.08)
 		_lock_t = _len(&"stagger")
 	else:
 		_lock_t = 0.0
+
+
+## The death clip's length in seconds as it plays (0 when the model has none): Enemy animates the fall this long, then
+## lets the body lie before it burns (30 Nov: audit EN-3; the fall was cut at 1.4 s).
+func death_len() -> float:
+	return _len(&"death")
 
 
 func collapse(_back := false) -> void:

@@ -21,7 +21,6 @@ extends "res://core/enemy/wretch.gd"
 
 const VillagerBossRig := preload("res://core/enemy/villager_boss_rig.gd")
 const ClipRig := preload("res://core/enemy/clip_rig.gd")
-const AnchoressBody := preload("res://core/enemy/anchoress_body.gd")
 const QuestBook := preload("res://core/story/quest_book.gd")
 const HermitScript := preload("res://core/enemy/wretch.gd")
 
@@ -38,7 +37,7 @@ const TOLL_TIME := 2.4
 const ROCK_EVERY := 8.0
 const UNDER_EVERY := 21.0
 const UNDER_TIME := 3.4
-const UNDER_GLOOM := 44.0
+const UNDER_WOUNDS := 44.0
 const UNDER_R := 30.0                  ## the Undertow's reach: the whole terrace (drawn, and nothing past it is hit)
 const LEE_R := 2.3                     ## a cairn's lee, as sheltered() tests it
 const PULL := 3.4                      ## m/s the undertow drags
@@ -58,6 +57,9 @@ var _busy := 0.0
 var _attuned := false
 var _room: Node = null
 var _arena_c := Vector3.INF
+var _arena_r := 27.8                   ## the terrace's half-width east-west (BossArena.radius) and its depth_scale: read at the pull
+var _arena_ds := 0.625
+var _under_lees: Array[Vector3] = []   ## the Undertow's lees as drawn at its cast (sheltered() tests these, not where she drifted to)
 
 
 func _init() -> void:
@@ -86,7 +88,7 @@ func _build() -> void:
 	# (tools/blender/vb_anchoress.py) in the villagers' style: she brought her cell's wall with her, a slab of mortared
 	# stones strapped to her bowed back with its squint and candle; wound in chain, blindfolded, the anchor on its chain
 	# from her right fist, the caged lantern (her weak point) from her left; a move of her own for each rite. The
-	# code-built body (anchoress_body.gd on the villager rig) stays as the fallback.
+	# code-built body (anchoress_body.gd) is gone (30 Nov: audit EN-17, unreachable while both models are in the repo).
 	var model: String = BossKit.AUTHORED.get(&"r37_anchoress", "")
 	if model != "" and ResourceLoader.exists(model):
 		if BossKit.is_aaa(&"r37_anchoress"):
@@ -114,10 +116,15 @@ func _build() -> void:
 			l.shadow_enabled = false
 			at.add_child(l)
 			l.position = weak_offset
+			LightPolicy.apply_fade(l)              # (30 Nov) faded with distance like every other arena light
 	else:
-		VillagerBossRig.fit(self, AnchoressBody, {"seed": 7, "sex": "f", "age": "adult"}, {"scale": 1.35, "stoop": 0.06})
+		push_error("Anchoress: no model at %s (the AAA set and the Blender glb are both missing): a bare rig stands in" % model)
+		attach_rig()
 	name = "Anchoress"
 	BossKit.embiggen(self, SCALE)
+	# (30 Nov: audit EN-8) her own melee, not the one embiggen gives all five: the anchor lifted and brought straight down
+	# before her, a narrow deep blow with a long rear and a long haul back up (never chained)
+	windup_time = 1.0; strike_arc = 40.0; lunge = 2.5; recover_time = 1.2; combo_max = 0; attack_gap = 1.3
 
 
 ## One of her own moves when the model has it (a clip of that name, timed to the cast), else false.
@@ -130,6 +137,9 @@ func on_engaged(arena: Node) -> void:
 	_room = arena.get("room") as Node if arena != null else null
 	if arena is Node3D:
 		_arena_c = (arena as Node3D).global_position
+	if arena is BossArena:
+		_arena_r = (arena as BossArena).radius
+		_arena_ds = maxf((arena as BossArena).depth_scale, 0.1)
 	_attuned = QuestBook.attuned(ID)
 	var line := "\"Not yet. Not yet.\" The Anchoress turns in her chain and does not stop praying."
 	# Tamsin's task (vow_cell): what the wanderer brought to the wall is known to her, and she holds the vow with less
@@ -166,12 +176,19 @@ func _cairns() -> Array[Vector3]:
 	return out
 
 
-## Is `at` in the lee of a cairn against the Anchoress (the lit spot 1.6 m behind it)?
+## Is `at` in the lee of a cairn against the Anchoress (the lit spot 1.6 m behind it)? During the Undertow, the lees drawn at
+## its cast (30 Nov: audit EN-21; knockback in its RECOVER drifted her, and the tested lee drifted off the drawn one).
 func sheltered(at: Vector3) -> bool:
-	for spot: Vector3 in _lees():
+	for spot: Vector3 in (_under_lees if not _under_lees.is_empty() else _lees()):
 		if Vector2(at.x - spot.x, at.z - spot.z).length() < LEE_R:
 			return true
 	return false
+
+
+## Is the wanderer in one of the lees the Undertow drew (false with none, or no wanderer)?
+func sheltered_at_cast() -> bool:
+	var p := get_tree().get_first_node_in_group(Groups.PLAYER) as Node3D if is_inside_tree() else null
+	return p != null and not _under_lees.is_empty() and sheltered(p.global_position)
 
 
 ## The lit spot behind each cairn, away from her: where the Undertow cannot reach.
@@ -198,7 +215,9 @@ func _physics_process(delta: float) -> void:
 		_under_t = 9.0
 	elif phase == 2 and hp <= float(max_hp) * 0.35:
 		phase = 3
-		_sig = 0
+		# (30 Nov: audit EN-1) the last prayer has no ward, as the Abbot's burn: nothing in III counted toward the floor
+		# (the Swing and the Toll count only in I, the Undertow only in II), so she was held at 1 HP for ever
+		_sig = BossKit.SIG_NEEDED
 		_busy = 0.0
 		BossKit.transition(self, "The lantern flares. The last prayer is the loudest.", Color(2.6, 1.0, 0.3))
 		match QuestBook.pick("vow_cell"):                    # what was brought to the wall is remembered in her last prayer
@@ -401,11 +420,10 @@ func _rockfall() -> void:
 		if _arena_c != Vector3.INF:
 			var off := at - _arena_c
 			off.y = 0.0
-			var oe := Vector2(off.x / 1.6, off.z)                  # on the terrace's own scale (an ellipse 1.6x as wide)
-			if oe.length() > 15.5:
-				oe = oe.normalized() * 15.5
-				at = _arena_c + Vector3(oe.x * 1.6, 0.0, oe.y)
-		var eid := get_instance_id()
+			var oe := Vector2(off.x, off.z / _arena_ds)             # on the terrace's own scale (the arena's ellipse, not numbers kept by hand)
+			if oe.length() > _arena_r - 3.0:
+				oe = oe.normalized() * (_arena_r - 3.0)
+				at = _arena_c + Vector3(oe.x, 0.0, oe.y * _arena_ds)
 		var delay := 1.4 + 0.45 * float(i)
 		BossKit.zone(get_parent(), at, delay, 24.0, {"by": self, "radius": 2.6, "spikes": "bone", "color": Color(1.5, 0.8, 0.4)})
 		if i == 0:
@@ -431,7 +449,8 @@ func _undertow() -> void:
 	BossKit.lee_marks(global_position, shields, UNDER_TIME, Color(1.4, 1.5, 1.9))
 	# the whole terrace fills toward her: the red is where it hits, the cairns' lees cut out of it (it had no red at all)
 	var holes: Array = []
-	for spot: Vector3 in _lees():
+	_under_lees = _lees()
+	for spot: Vector3 in _under_lees:
 		holes.append([spot, LEE_R])
 	var drag := SpellFx.danger(global_position, UNDER_TIME, {"radius": UNDER_R, "color": GLOW, "holes": holes})
 	if drag:
@@ -454,6 +473,8 @@ func _tick_under(delta: float) -> void:
 
 func _under_lands() -> void:
 	_under_left = 0.0
+	var drawn := sheltered_at_cast()       # tested against the lees drawn at the cast, then they are let go
+	_under_lees.clear()
 	if not is_alive():
 		return
 	var p := get_tree().get_first_node_in_group(Groups.PLAYER) as Player
@@ -461,7 +482,7 @@ func _under_lands() -> void:
 		return
 	var d := p.global_position - global_position
 	Vfx.burst(global_position + Vector3.UP * 0.3, SALT, {"count": 40, "life": 0.8, "speed": Vector2(4.0, 10.0), "size": 0.07, "gravity": -1.0, "ring": 8.0})
-	if sheltered(p.global_position):
+	if drawn:
 		HitText.pop(p.global_position + Vector3.UP * 2.2, "sheltered", Color(0.75, 0.9, 1.0))
 	elif p.is_evading():
 		p.on_evaded(self)
@@ -469,9 +490,9 @@ func _under_lands() -> void:
 		pass                                   # off the terrace: past the red
 	elif Vector2(d.x, d.z).length() < 2.8:
 		HitText.pop(p.global_position + Vector3.UP * 2.2, "under the anchor", Color(1.0, 0.7, 0.4))
-		p.take_wound(UNDER_GLOOM * 0.6 * dmg_mult, global_position)
+		p.take_wound(UNDER_WOUNDS * 0.6 * dmg_mult, global_position)
 	else:
-		p.take_wound(UNDER_GLOOM * dmg_mult, global_position)
+		p.take_wound(UNDER_WOUNDS * dmg_mult, global_position)
 
 
 func voice_family() -> String:

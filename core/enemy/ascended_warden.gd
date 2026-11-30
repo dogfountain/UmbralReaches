@@ -26,7 +26,6 @@ extends Husk
 
 const VillagerBossRig := preload("res://core/enemy/villager_boss_rig.gd")
 const ClipRig := preload("res://core/enemy/clip_rig.gd")
-const WardenBody := preload("res://core/enemy/warden_body.gd")
 const FAN_WINDUP := 0.85
 const FAN_R := 32.0              ## the Radiant Fan's cone, as far as its orbs carry (18 Nov: x1.6 with the deck)
 const HP := 760
@@ -66,9 +65,10 @@ const GALE_TIME := 5.0
 const GALE_SPEED := 3.0
 const ASCEND_TIME := 60.0
 const ASCEND_H := 15.0           ## r35: 10 -> 15 with the 5x scale, so the risen Warden still clears the deck
-const SKY_GLOOM := 55.0
+const SKY_WOUNDS := 55.0
 const ACOLYTE := preload("res://core/enemy/chanter.gd")
 const SummitRaid := preload("res://core/world/summit_raid.gd")
+const TickPhase := preload("res://core/util/tick_phase.gd")
 const SKY_TELL := 3.0            ## the sky's fall is cast and drawn for its last seconds (it used to land with no red)
 var _flare_t := 14.0
 var _acolytes_t := 10.0
@@ -80,6 +80,7 @@ var _star_t := 2.0
 var _star_p_t := 3.0
 var _asc_t := 0.0
 var _asc_from := Vector3.ZERO
+var _asc_dir := Vector3.FORWARD     ## from the deck's centre toward the door in the cirque (away from the arena's mouth)
 var _room: Node = null
 var _grav := 16.0
 
@@ -109,7 +110,7 @@ func _build() -> void:
 	# (tools/blender/vb_ascended_warden.py): floating in an ivory bell robe with the light of the door pouring from its
 	# hem, a gold mask under an ivory hood, a mandorla with rays swept out like wings and a sun-disc at its heart (the
 	# weak point), long lined sleeves, the key of the door at its hip; a move of its own for each rite. The code-built
-	# body above stays as the fallback.
+	# body (warden_body.gd) is gone (30 Nov: audit EN-17, unreachable while the models are in).
 	var model: String = BossKit.AUTHORED.get(&"ascended_warden", "")
 	var authored := model != "" and ResourceLoader.exists(model)
 	if authored and BossKit.is_aaa(&"ascended_warden"):
@@ -128,9 +129,13 @@ func _build() -> void:
 		weak_socket = "halo"                        # the sun-disc at the mandorla's heart
 		weak_offset = Vector3(0.0, 0.1, 0.03)
 	else:
-		VillagerBossRig.fit(self, WardenBody, {}, {"hover": 0.22, "scale": 0.57, "cap": 0.86, "stoop": 0.0})
+		push_error("Ascended Warden: no model at %s (the AAA set and the Blender glb are both missing): a bare rig stands in" % model)
+		attach_rig()
 	name = "AscendedWarden"
 	BossKit.embiggen(self, SCALE)
+	# (30 Nov: audit EN-8) his own melee, not the one embiggen gives all five: he glides in with open palms, a quick flurry
+	# of up to three, each with its own short tell
+	windup_time = 0.6; strike_arc = 60.0; lunge = 9.0; recover_time = 0.6; combo_max = 2; combo_chance = 0.6; combo_windup = 0.4; attack_gap = 1.2
 	posture({"hunch": 0.05, "crouch": 0.0, "arm_reach": 0.1, "head_jut": 0.1, "limp": 0.0, "sway": 0.4, "twitch": 0.0, "splay": 0.15, "hover": 1.0})
 	# its halo lights the deck round it
 	var head := (_rig.socket("halo") if authored else _rig.socket("head")) if _rig else null
@@ -143,6 +148,7 @@ func _build() -> void:
 		l.shadow_enabled = false
 		head.add_child(l)
 		l.position = weak_offset if authored else Vector3(0.0, 0.14, 0.22)
+		LightPolicy.apply_fade(l)                  # (30 Nov) faded with distance like the other arena lights
 
 
 ## One of its own moves when the model has it (a clip of that name, timed to the cast), else false.
@@ -166,6 +172,12 @@ func on_engaged(arena: Node) -> void:
 		_arena_r = (arena as BossArena).radius if arena is BossArena else 11.0
 		if _room != null and _room.get("SX") != null:
 			_arena_sx = maxf(float(_room.get("SX")), 1.0)
+		var mouth := (arena as BossArena).gate if arena is BossArena else null
+		if mouth != null and is_instance_valid(mouth):
+			var md := c - mouth.global_position
+			md.y = 0.0
+			if md.length() > 1.0:
+				_asc_dir = md.normalized()
 		var space := (arena as Node3D).get_world_3d().direct_space_state
 		# eight blink points: four near (between the pylons' lines) and four far (by the rim)
 		for ring: Array in [[0.33, PI * 0.25], [0.68, 0.0]]:
@@ -251,10 +263,10 @@ func _physics_process(delta: float) -> void:
 		_star_t -= delta
 		_star_p_t -= delta
 		if _star_t <= 0.0:
-			_star_t = 2.2
+			_star_t = TickPhase.next(_star_t, 2.2)
 			_room.call("star", _random_deck_point(), self)
 		if _star_p_t <= 0.0 and _p != null:
-			_star_p_t = 4.0
+			_star_p_t = TickPhase.next(_star_p_t, 4.0)
 			_room.call("star", _p.global_position, self)
 	if casting():
 		return
@@ -293,6 +305,7 @@ func _physics_process(delta: float) -> void:
 		if _fans_left > 0:
 			_fan_t = 0.55
 			BossKit.cast(self, "Radiant Fan", 0.55, true)
+			_aim_second()
 	if _judge_t <= 0.0 and _p != null and _fan_t > 50.0:
 		_judge_t = [7.0, 5.0, 3.8][phase - 1]
 		_judgement()
@@ -342,6 +355,23 @@ func _aim_fan(double: bool) -> void:
 	_fans_left = 2 if double else 1
 
 
+## (30 Nov: audit EN-18) III's second volley gets its own cone, drawn at you as it is queued and tracked like the first:
+## it flew at where you stood with no red, and _track_fan swung the first volley's held cone off its own orbs to follow you.
+func _aim_second() -> void:
+	if _p == null:
+		return
+	var to := _p.global_position - global_position
+	to.y = 0.0
+	if to.length() < 0.5:
+		to = -global_basis.z
+	_fan_yaw = atan2(-to.x, -to.z)
+	var cone := SpellFx.danger(global_position, 0.55, {"radius": FAN_R, "half_angle": deg_to_rad(33.0), "yaw": _fan_yaw, "color": BossKit.HOLY,
+		"hold": FAN_R / SpitOrb.SPEED})
+	if cone:
+		track_move(cone)
+	_fan_cone = cone                            # _track_fan now moves this one; the first stays over its orbs
+
+
 ## The cone follows you until the last 0.2 s, then holds; the volley flies along the frozen yaw.
 func _track_fan() -> void:
 	if _fan_t <= 0.2 or _fan_t > FAN_WINDUP or _p == null or not is_instance_valid(_fan_cone):
@@ -367,13 +397,12 @@ func _fan() -> void:
 	var from := global_position + Vector3.UP * (hp_bar_y * 0.7)
 	var aim := (p.global_position + Vector3.UP - from)
 	var flat := Vector2(aim.x, aim.z).length()
-	var fwd := Basis(Vector3.UP, _fan_yaw) * Vector3.FORWARD           # the locked cone, not where you are now
-	if not (phase >= 3 and _fans_left == 1):
-		aim = Vector3(fwd.x * flat, aim.y, fwd.z * flat)
-	var off := 5.0 if _fans_left == 1 and phase >= 3 else 0.0     # the second volley fills the gaps
-	for k in 7:
-		var ang := deg_to_rad(-30.0 + 10.0 * float(k) + off)
-		SpitOrb.launch(get_tree().current_scene, from, aim.rotated(Vector3.UP, ang), 17.0, k != 3)
+	var fwd := Basis(Vector3.UP, _fan_yaw) * Vector3.FORWARD           # the locked cone, not where you are now (both volleys)
+	aim = Vector3(fwd.x * flat, aim.y, fwd.z * flat)
+	var second := _fans_left == 1 and phase >= 3                      # the second volley fills the gaps: six between the seven
+	for k in (6 if second else 7):
+		var ang := deg_to_rad((-25.0 if second else -30.0) + 10.0 * float(k))    # inside the cone's 33 degrees (+35 flew outside it)
+		SpitOrb.launch(get_tree().current_scene, from, aim.rotated(Vector3.UP, ang), 17.0, second or k != 3)
 	Vfx.burst(from, Color(2.2, 1.8, 1.0), {"count": 30, "life": 0.4, "speed": Vector2(2.0, 5.0), "size": 0.05, "dir": aim.normalized(), "spread": 40.0, "gravity": 0.0})
 
 
@@ -467,13 +496,12 @@ func _eclipse() -> void:
 	if _room != null and is_instance_valid(_room) and int(_room.call("lit_count")) > 0:
 		pools = _room.call("pylon_points", true)
 		pr = float(_room.get("RING_R"))
-		BossKit.emote(self, "The light goes out of the deck.", Color(1.0, 0.85, 0.4))
 	else:
 		var picks := anchors.duplicate()
 		picks.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.distance_to(global_position) > b.distance_to(global_position))
 		for k in 2:
 			pools.append(picks[k])
-		BossKit.emote(self, "The light goes out of the deck.", Color(1.0, 0.85, 0.4))
+	BossKit.emote(self, "The light goes out of the deck.", Color(1.0, 0.85, 0.4))
 	for at in pools:
 		holes.append([at, pr])
 		SpellFx.column(at, pr * 0.8, 6.0, ECLIPSE_FILL + 0.3)
@@ -507,7 +535,7 @@ func _begin_gale() -> void:
 			_gale_left = GALE_TIME
 			BossKit.cast(self, "Gale of the Door", GALE_TIME, false))
 	_lee_said = false
-	BossKit.emote(self, "The door behind him opens a crack. The lit pylons are the lee.", Color(0.85, 0.9, 1.0))
+	BossKit.emote(self, "The door behind him opens a crack.", Color(0.85, 0.9, 1.0))
 	# the lee of every lit pylon lights up for the whole gale
 	if _room != null and "pylons" in _room:
 		var shields: Array = []
@@ -537,7 +565,7 @@ func _tick_gale(delta: float) -> void:
 			HitText.pop(p.global_position + Vector3.UP * 2.2, "sheltered", Color(0.85, 0.9, 1.0))
 	_gale_fx -= delta
 	if _gale_fx <= 0.0:
-		_gale_fx = 0.18
+		_gale_fx = TickPhase.next(_gale_fx, 0.18)
 		var n := away.normalized()
 		Vfx.burst(p.global_position + Vector3.UP * 1.2 - n * 3.0, Color(1.3, 1.35, 1.6, 0.7), {"count": 10, "life": 0.5, "speed": Vector2(8.0, 12.0), "size": 0.04, "dir": n, "spread": 8.0, "gravity": 0.0, "trail": 0.12, "radius": 2.0})
 	if _gale_left <= 0.0:
@@ -577,7 +605,8 @@ func _tick_ascended(delta: float) -> void:
 	_set_state(RECOVER)
 	_state_t = -1.0
 	velocity = Vector3.ZERO
-	var top := _arena_c + Vector3(0.0, ASCEND_H, -9.0)        # up toward the door in the cirque, off the beacon
+	# up toward the door in the cirque, off the beacon: away from the deck's mouth (it was a fixed -9 m on z)
+	var top := _arena_c + _asc_dir * 9.0 + Vector3.UP * ASCEND_H
 	global_position = _asc_from.lerp(top, smoothstep(0.0, 2.5, _asc_t))
 	if _room == null or not is_instance_valid(_room):
 		_descend(0)
@@ -586,10 +615,10 @@ func _tick_ascended(delta: float) -> void:
 	if left <= 0:
 		_descend(0)
 		return
-	if _asc_t >= ASCEND_TIME + (15.0 if _attuned else 0.0):
+	var asc_end := ASCEND_TIME + (15.0 if _attuned else 0.0)
+	if _asc_t >= asc_end:
 		_descend(left)
 		return
-	var asc_end := ASCEND_TIME + (15.0 if _attuned else 0.0)
 	if _asc_t >= asc_end - 10.0 and _asc_t - delta < asc_end - 10.0:
 		BossKit.emote(self, "The sky is breaking.", Color(1.0, 0.6, 0.4))
 	if _asc_t >= asc_end - SKY_TELL and _asc_t - delta < asc_end - SKY_TELL:
@@ -597,10 +626,10 @@ func _tick_ascended(delta: float) -> void:
 	_star_t -= delta
 	_star_p_t -= delta
 	if _star_t <= 0.0:
-		_star_t = 0.9
+		_star_t = TickPhase.next(_star_t, 0.9)
 		_room.call("star", _random_deck_point(), self)
 	if _star_p_t <= 0.0 and _p != null:
-		_star_p_t = 3.0
+		_star_p_t = TickPhase.next(_star_p_t, 3.0)
 		_room.call("star", _p.global_position, self)
 
 
@@ -639,7 +668,7 @@ func _descend(left: int) -> void:
 		BossKit.emote(self, "The sky breaks!", Color(1.0, 0.5, 0.35))
 		var p := get_tree().get_first_node_in_group(Groups.PLAYER) as Player
 		if p and (_room == null or _room.call("in_light", p.global_position) == null):
-			p.take_wound(SKY_GLOOM * dmg_mult, _arena_c)
+			p.take_wound(SKY_WOUNDS * dmg_mult, _arena_c)
 		Vfx.light(_arena_c + Vector3.UP * 8.0, Color(1.0, 0.85, 0.6), 6.0, 40.0, 0.6)
 		Vfx.ring(_arena_c + Vector3.UP * 0.2, _arena_r, BossKit.HOLY, 0.8, 0.2, Vector3.UP, 1.8)
 	else:
@@ -661,6 +690,13 @@ func _descend(left: int) -> void:
 	_eclipse_t = 18.0
 	_acolytes_t = 24.0
 	_flare_t = 14.0
+	# (30 Nov: audit EN-19) his phase-II words (and the carried bells' answer, "ph2_bells") were said only on the no-room
+	# path; the summit always has its room, so they never played. Said once he has landed, after the descent's own line.
+	var eid := get_instance_id()
+	get_tree().create_timer(3.5, false, true).timeout.connect(func() -> void:
+		var w := instance_from_id(eid) as AscendedWarden
+		if w != null and w.is_alive() and not w.ascended and w.phase == 2:
+			AurelLines.fight(w, "ph2"))
 
 
 func voice_family() -> String:

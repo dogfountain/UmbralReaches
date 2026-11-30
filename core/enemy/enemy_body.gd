@@ -26,6 +26,7 @@ extends RefCounted
 
 const FLESH := preload("res://core/enemy/flesh.gdshader")
 const GenCache := preload("res://core/world/realm/gen_cache.gd")
+const TaskLedger := preload("res://core/util/task_ledger.gd")
 const SkinTex := preload("res://core/enemy/skin_tex.gd")
 const GruntModel := preload("res://core/enemy/grunt_model.gd")
 const SELF_PATH := "res://core/enemy/enemy_body.gd"
@@ -143,7 +144,7 @@ static func prefetch(kind: StringName) -> void:
 	for path: String in [MODELS[kind], "res://art/textures/%s_albedo.png" % base, "res://art/textures/%s_normal.png" % base,
 			"res://art/textures/%s_orm.png" % base, "res://art/textures/%s_emit.png" % base]:
 		if ResourceLoader.exists(path):
-			ResourceLoader.load_threaded_request(path)
+			TaskLedger.warm(path)
 
 
 static func _model_mat(kind: StringName) -> ShaderMaterial:

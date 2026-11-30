@@ -11,10 +11,12 @@ extends Husk
 ##                      lands it wounds. The signature: break it or stand out of it.
 ##   Echo               (after an edict) the same voice returns: a ring round it, its own feet safe.
 ##   Falling Crown      the skull sheds its tiara: discs of falling stone round you, each filled first.
-##   the husk's own fist and rake (Husk), with a ground tell.
+##   its own melee (audit EN-8): a slow two-fisted hammer, the stone cope brought down in front of it.
 ## Phase II  "The Fall" (65-30 %)
-##   Choir              two Cantors answer from the dark (chanters), up to four. While one lives the Crown
-##                      takes a third less: kill the Cantors first.
+##   Choir              two Cantors answer from the dark (chanters), up to four. While one sings, every edict
+##                      is voiced from its mouth too, a narrower cone at you: a crossfire. Silence them first.
+##                      (30 Nov: audit EN-8, EN-20: it was the shared "the boss takes a third less" ward, and in III
+##                      its line said so while the reduction held only in II.)
 ##   Toll of the Crown  (cannot be broken) the crown's tines fall in a sweep: lanes from the centre, one after
 ##                      another, round the whole floor like a clock hand. Move with the gap, not against it.
 ##   Double Edict       two cones at once.
@@ -26,7 +28,6 @@ extends Husk
 const QuestBook := preload("res://core/story/quest_book.gd")
 const VillagerBossRig := preload("res://core/enemy/villager_boss_rig.gd")
 const ClipRig := preload("res://core/enemy/clip_rig.gd")
-const CrownBody := preload("res://core/enemy/crown_body.gd")
 const SCALE := 3.4
 ## The AAA model's throat from the Head joint, in rig axes (-Z forward; measured from the export)
 const THROAT_AT := Vector3(0.0, 0.19, -0.09)
@@ -81,7 +82,7 @@ func _build() -> void:
 	# (tools/blender/vb_speaking_crown.py): a squat stone cope cracked with embers, great pauldrons and bronze-bound
 	# fists, a bronze speaking-horn whose six petals close to a bud and flower open when it speaks (the tell; the
 	# throat glowing within is the weak point), a crown of stone tines round its root; a move of its own for each
-	# edict. The code-built body above stays as the fallback.
+	# edict. The code-built body (crown_body.gd) is gone (30 Nov: audit EN-17, unreachable while the models are in).
 	var model: String = BossKit.AUTHORED.get(&"r37_hierarch", "")
 	if model != "" and ResourceLoader.exists(model) and BossKit.is_aaa(&"r37_hierarch"):
 		# (25 Nov, AAA: tools/blender/aaa_bosses/speaking_crown.py) UmbralHumanoid; the horn rides the Head bone, its six
@@ -96,9 +97,13 @@ func _build() -> void:
 		_rig.scale = Vector3.ONE * 1.1              # 2.1 m to the horn's rim in body units: about 7.9 m at SCALE
 		weak_offset = Vector3(0.0, 0.33, -0.29)      # the glowing throat, up the horn from its root on the shoulders
 	else:
-		VillagerBossRig.fit(self, CrownBody, {}, {"scale": 1.17, "cap": 0.86, "stoop": 0.08})
+		push_error("Speaking Crown: no model at %s (the AAA set and the Blender glb are both missing): a bare rig stands in" % model)
+		attach_rig()
 	name = "HierarchVoice"
 	BossKit.embiggen(self, SCALE)
+	# (30 Nov: audit EN-8) its own melee, not the one embiggen gives all five: a slow two-fisted hammer, the cope brought down
+	# in a narrow cone right in front of it (long rear, a step, a long open recovery), never chained; a stone thing's pace
+	windup_time = 1.05; strike_arc = 45.0; lunge = 2.0; recover_time = 1.15; combo_max = 0; attack_gap = 1.6
 	posture({"hunch": 0.0, "crouch": 0.0, "arm_reach": 0.12, "head_jut": 0.0, "limp": 0.0, "sway": 0.25, "twitch": 0.0, "splay": 0.2})
 
 
@@ -123,23 +128,16 @@ func on_engaged(arena: Node) -> void:
 
 
 func _absorb(dmg: float, from: Node) -> float:
-	if phase == 2 and cantors() > 0:
-		dmg *= 0.67
-		var now := Time.get_ticks_msec()
-		if now - int(get_meta(&"choir_pop", 0)) > 700:
-			set_meta(&"choir_pop", now)
-			HitText.pop(global_position + Vector3.UP * (hp_bar_y + 0.6), "the choir holds it", Color(0.95, 0.9, 0.7))
 	return BossKit.absorb(self, dmg, from, BossKit.phase_floor(self, phase, phase_marks(), _sig))
 
 
-## The rig's roar, when it has one (the husk's hunch rig does).
-## Its body acts each move (18 Nov: in the trailer it stood still through every attack; this drove only the old
-## HunchRig). VillagerBossRig and the Blender ClipRig answer the same calls.
 ## One of its own moves when the model has it (a clip of that name, timed to the cast), else false.
 func _rite(clip: StringName) -> bool:
 	return _rig is ClipRig and (_rig as ClipRig).boss_move(clip, 0.0)
 
 
+## Its body acts each move (18 Nov: in the trailer it stood still through every attack; this drove only the old
+## HunchRig). VillagerBossRig and the Blender ClipRig answer the same calls.
 func _howl(t: float) -> void:
 	if _rig is VillagerBossRig:
 		(_rig as VillagerBossRig).howl(t)
@@ -173,15 +171,15 @@ func _rig_strike() -> void:
 		(_rig as HunchRig).strike()
 
 
-func cantors() -> int:
+## Its Cantors still singing (flagged at the call: a meta lookup per foe, once an edict, not a name compare every blow).
+func cantors() -> Array[Enemy]:
+	var out: Array[Enemy] = []
 	if not is_inside_tree():
-		return 0
-	var n := 0
-	var bid := String(get_meta(&"boss_id", ""))
+		return out
 	for e in get_tree().get_nodes_in_group(Groups.ENEMY):
-		if e != self and e is Enemy and (e as Enemy).is_alive() and String((e as Node).get_meta(&"display_name", "")) == "Cantor" and String((e as Node).get_meta(&"summoned_by", "")) == bid:
-			n += 1
-	return n
+		if e != self and e is Enemy and (e as Enemy).is_alive() and (e as Node).has_meta(&"crown_cantor"):
+			out.append(e as Enemy)
+	return out
 
 
 func _physics_process(delta: float) -> void:
@@ -245,7 +243,7 @@ func _physics_process(delta: float) -> void:
 	elif phase >= 2 and _choir_t <= 0.0:
 		_choir_t = CHOIR_EVERY
 		BossKit.cast(self, "Call the Choir", 1.6, false, _choir)
-		BossKit.emote(self, "Cantors answer out of the cracks. While they sing, the stone takes a third less from you.")
+		BossKit.emote(self, "Cantors answer out of the cracks, and take up the edict.")
 		if not _rite(&"choir"):
 			_howl(1.4)
 	elif _edict_t <= 0.0 and _dist < 24.0:
@@ -274,12 +272,20 @@ func _edict(n: int) -> void:
 		_howl(EDICT_TIME)
 	var label := "Edict of Silence" if n == 1 else "Double Edict"
 	BossKit.cast(self, label, EDICT_TIME, true, _edict_lands)
-	BossKit.emote(self, "The horn opens toward you. The mouth of it is the one soft place in the stone.", Color(1.0, 0.82, 0.45))
+	BossKit.emote(self, "The horn opens toward you, and the throat in it glows.", Color(1.0, 0.82, 0.45))
 	var yaw0 := atan2(-_edict_dir.x, -_edict_dir.z)
 	for k in n:
 		var yaw := yaw0 + (0.0 if n == 1 else deg_to_rad(26.0) * (float(k) - 0.5) * 2.0)
 		BossKit.zone(get_parent(), global_position, EDICT_TIME, 30.0, {"by": self, "radius": EDICT_R, "half_angle": 0.62, "yaw": yaw, "h": 3.0,
 			"color": BossKit.BONE})
+	# the Choir takes it up: each Cantor's own narrower cone at you, filled over the same breath (its red is the truth)
+	for cn in cantors():
+		var cd := _p.global_position - cn.global_position
+		cd.y = 0.0
+		if cd.length() > 0.5:
+			BossKit.zone(get_parent(), cn.global_position, EDICT_TIME, 18.0, {"by": self, "radius": minf(cd.length() + 6.0, 16.0), "half_angle": 0.36,
+				"yaw": atan2(-cd.x, -cd.z), "h": 3.0, "color": Color(1.6, 1.3, 0.8)})
+			Vfx.arc(global_position + Vector3.UP * hp_bar_y * 0.8, cn.global_position + Vector3.UP * 1.6, Color(1.6, 1.3, 0.8), EDICT_TIME * 0.5, 0.3)
 	Sfx.play_stream(Synth.get_stream("chant"), global_position + Vector3.UP * 3.0, 3.0, 0.55)
 
 
@@ -361,6 +367,7 @@ func _falling_crown() -> void:
 func _choir() -> void:
 	var adds := BossKit.add_wave(self, CANTOR, global_position, 2, 4, "Cantor", 7.0)
 	for a in adds:
+		a.set_meta(&"crown_cantor", true)
 		SpellFx.column(a.global_position, 0.8, 4.0, 0.6)
 	if not adds.is_empty():
 		HitText.pop(global_position + Vector3.UP * (hp_bar_y + 1.0), "the choir answers", BossKit.BONE)
@@ -375,7 +382,7 @@ func _toll() -> void:
 	if not _rite(&"toll"):                   # the horn bowed, the trunk turning like the clock hand of its lanes
 		_howl(2.4)
 	BossKit.cast(self, "Toll of the Crown", 2.4)
-	BossKit.emote(self, "The crown sheds its tines one after another, round the floor, like the hand of a clock.", Color(1.0, 0.6, 0.35))
+	BossKit.emote(self, "The crown sheds its tines one after another, round the floor.", Color(1.0, 0.6, 0.35))
 	var c: Vector3 = _arena_c if _arena_c != Vector3.INF else global_position
 	var from := atan2(_p.global_position.z - c.z, _p.global_position.x - c.x)
 	var dirn := -1.0 if randf() < 0.5 else 1.0
@@ -396,7 +403,7 @@ func _verdict() -> void:
 	if not _rite(&"verdict"):                # three blasts from the open horn, a jolt at each ring
 		_howl(1.4)
 	BossKit.cast(self, "Verdict", 1.5)
-	BossKit.emote(self, "Three voices go out from the horn, one after another. The quiet is between them.", Color(1.0, 0.45, 0.3))
+	BossKit.emote(self, "Three voices go out from the horn, one after another.", Color(1.0, 0.45, 0.3))
 	var c := global_position
 	for rg: Array in [[1.4, 4.2, 8.6], [2.3, 14.4, 19.2], [3.2, 24.8, 29.6]]:
 		BossKit.zone(get_parent(), c, float(rg[0]), 26.0, {"by": self, "radius": float(rg[2]), "holes": [[c, float(rg[1])]], "color": Color(2.4, 0.9, 0.35), "h": 3.0})

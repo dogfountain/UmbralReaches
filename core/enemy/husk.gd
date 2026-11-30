@@ -35,7 +35,7 @@ const AAA_SOCKETS := {"pelvis": "Hips", "body": "Spine", "chest": "UpperChest", 
 
 func _init() -> void:
 	max_hp = 10
-	hp = 5.0
+	hp = float(max_hp)
 	walk_speed = 2.35
 	chase_range = 10.0
 	hunt_leash = 13.0
@@ -114,8 +114,7 @@ func _start_slam() -> void:
 	_face_dir = _to / maxf(_dist, 0.001)
 	_drive = Vector3.ZERO
 	_set_state(SPECIAL)
-	if _rig and _rig.has_method("telegraph"):
-		_rig.call("telegraph", slam_windup)
+	special_tell(&"slam", slam_windup)            # (30 Nov: audit EN-9) hunched over raised fists, not the shared windup
 	_glint = 1.0
 	say("windup", global_position + Vector3.UP, 1.0, _voice_pitch() * 0.85)
 	var at := global_position + _face_dir * 1.5
@@ -132,8 +131,8 @@ func _start_charge(d: float) -> void:
 	_charge_hit = false
 	_drive = Vector3.ZERO
 	_set_state(SPECIAL)
-	if _rig and _rig.has_method("telegraph"):
-		_rig.call("telegraph", charge_windup)
+	special_tell(&"charge", charge_windup)        # pitched forward, pawing in place, dust kicked up behind
+	Vfx.burst(global_position + Vector3.UP * 0.2, Color(0.25, 0.2, 0.16, 0.7), {"count": 12, "life": 0.7, "speed": Vector2(0.5, 2.0), "size": 0.25, "gravity": 0.3, "radius": 0.6, "additive": false, "turbulence": true})
 	_glint = 1.0
 	say("alert", global_position + Vector3.UP, -4.0, _voice_pitch() * 1.1)
 	# the lane shows for the windup and stays (full) while it runs

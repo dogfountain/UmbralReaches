@@ -15,6 +15,7 @@ extends RefCounted
 
 const SHADER := preload("res://core/enemy/grunt_pbr.gdshader")
 const GruntSkin := preload("res://core/enemy/grunt_skin.gd")
+const TaskLedger := preload("res://core/util/task_ledger.gd")
 const SHADOWED := ["chest", "pelvis", "head", "body", "front"]
 
 ## kind -> [glb, shader params]. Families: hollowed people = wet; rift-born = heat; Ossuary dead = dust
@@ -174,7 +175,7 @@ static func prefetch(kind: StringName) -> void:
 		return
 	for path: String in [KINDS[kind][0], _tex(kind, "albedo"), _tex(kind, "normal"), _tex(kind, "orm"), _tex(kind, "emit")]:
 		if ResourceLoader.exists(path):
-			ResourceLoader.load_threaded_request(path)
+			TaskLedger.warm(path)
 
 
 static func _scene(kind: StringName) -> PackedScene:

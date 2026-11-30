@@ -8,6 +8,7 @@ extends Crawler
 
 const EARTH := Color(1.7, 1.05, 0.5)     ## the eruption throws dirt: its warning is earth ochre, not claw red
 const KinLook := preload("res://core/enemy/kin_look.gd")
+const TickPhase := preload("res://core/util/tick_phase.gd")
 const DIVE := 0.45
 const TUNNEL_SPEED := 7.0
 const TUNNEL_MAX := 2.6
@@ -26,7 +27,7 @@ var _dig_tw: Tween
 func _init() -> void:
 	super._init()
 	max_hp = 6
-	hp = 3.0
+	hp = float(max_hp)
 	walk_speed = 3.0
 	chase_range = 14.0
 	hunt_leash = 18.0
@@ -72,8 +73,7 @@ func _try_special(d: float) -> bool:
 	_phase = 0
 	_drive = Vector3.ZERO
 	_set_state(SPECIAL)
-	if _rig and _rig.has_method("telegraph"):
-		_rig.call("telegraph", DIVE)
+	special_tell(&"dive", DIVE)
 	Sfx.play_stream(Synth.get_stream("burrow"), global_position, -2.0, 1.0)
 	say("windup", global_position + Vector3.UP * 0.5, -2.0, _voice_pitch() * 0.8)
 	_dirt(global_position, 30)
@@ -126,14 +126,14 @@ func _special_frame(delta: float) -> void:
 		_drive = to.normalized() * TUNNEL_SPEED if to.length() > 0.05 else Vector3.ZERO
 		_trail_t -= delta
 		if _trail_t <= 0.0:
-			_trail_t = 0.09
+			_trail_t = TickPhase.next(_trail_t, 0.09)
 			Vfx.scorch(global_position, 0.45, Color(0.05, 0.03, 0.02), 0.4)       # the path is a seam in the ground
 			Vfx.burst(global_position + Vector3.UP * 0.05, Color(0.2, 0.15, 0.11, 0.9), {"count": 5, "life": 0.7, "speed": Vector2(0.6, 2.2), "size": 0.1, "gravity": -7.0, "additive": false, "radius": 0.25})
 	elif _phase == 2:
 		_drive = Vector3.ZERO
 		_trail_t -= delta
 		if _trail_t <= 0.0:
-			_trail_t = 0.15
+			_trail_t = TickPhase.next(_trail_t, 0.15)
 			Vfx.burst(global_position + Vector3.UP * 0.05, Color(0.2, 0.15, 0.11, 0.9), {"count": 4, "life": 0.5, "speed": Vector2(0.3, 1.2), "size": 0.09, "gravity": -6.0, "additive": false, "radius": ERUPT_R * 0.6})
 
 

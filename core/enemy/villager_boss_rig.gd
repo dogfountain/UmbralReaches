@@ -57,7 +57,7 @@ void fragment() {
 ## VillagerRig build options (villager_rig.gd KEYS): set before the rig is added.
 var opts := {}
 ## A script extending VillagerRig with `made(opts)` (the boss's own head and trimmings in the
-## villagers' style, core/enemy/abbot_body.gd), or null for a plain villager. Its `glints` ([bone, rest point, radius,
+## villagers' style; the bosses' own, abbot_body.gd and its kin, were removed 30 Nov as unreachable), or null for a plain villager. Its `glints` ([bone, rest point, radius,
 ## colour]: eyes, candle flames) are lit here as small glow parts carried with their bones.
 var body_script: GDScript
 ## How far forward the body is bent at rest (the old stoop).
@@ -66,7 +66,8 @@ var stoop := 0.14
 var hover := 0.0
 
 
-## Put an enemy on this rig (as ClipRig.fit does for a glb): `body` a BossBody script (core/enemy/boss_body.gd),
+## Put an enemy on this rig (as ClipRig.fit does for a glb): `body` a VillagerRig script with `made(opts)` (no boss uses one now:
+## the code-built bodies went 30 Nov, audit EN-17; ClipRig keeps this file for FX_CODE),
 ## `vopts` its build options, `opts`: stoop, hover, scale (float, on top of the boss's embiggen), cap (the collision
 ## capsule's height factor). Dresses the enemy's flesh and returns the rig.
 static func fit(e: Node, body: GDScript, vopts := {}, opts := {}) -> CharacterRig:

@@ -115,7 +115,7 @@ func _think() -> void:
 				pass
 			elif _shroud_cd <= 0.0 and can_cast() and _pick_ally():
 				_start_shroud()
-			elif _shot_cd <= 0.0 and can_cast() and _dist <= fire_range and not LightGrid.is_lit(_p.global_position):
+			elif _shot_cd <= 0.0 and can_cast() and _dist <= fire_range and (_siege_t > 0.0 or not LightGrid.is_lit(_p.global_position)):
 				_wish = Vector3.ZERO
 				_face_dir = _to / maxf(_dist, 0.001)
 				_set_state(WINDUP)
@@ -142,8 +142,7 @@ func _think() -> void:
 func _on_state(next: int) -> void:
 	if next == WINDUP:
 		# the sigil: it shows under you the moment the staff goes up, and lands 1.5 s later
-		if _rig and _rig.has_method("telegraph"):
-			_rig.call("telegraph", SIGIL_CAST + SIGIL_FALL)
+		special_tell(&"sigil", SIGIL_CAST + SIGIL_FALL)     # (30 Nov: audit EN-9) arms to the sky over the mark
 		_glint = 1.0
 		begin_cast("Grave Sigil", SIGIL_CAST, true)          # r33: a cast bar; any blow breaks it (and the sigil fades)
 		say("windup", global_position + Vector3.UP * 1.5, 0.0, _voice_pitch())
@@ -186,8 +185,7 @@ func _start_shroud() -> void:
 	_drive = Vector3.ZERO
 	_set_state(SPECIAL)
 	begin_cast("Shroud of Gloam", CHANNEL, true)               # r33: interrupt it and the packmate goes bare
-	if _rig and _rig.has_method("telegraph"):
-		_rig.call("telegraph", CHANNEL)
+	special_tell(&"shroud", CHANNEL)              # bowed over the packmate it works on
 	_glint = 1.0
 	Sfx.play_stream(Synth.get_stream("chant"), global_position + Vector3.UP * 1.6, -4.0, 1.0)
 
@@ -207,8 +205,7 @@ func _start_slip() -> bool:
 		_drive = Vector3.ZERO
 		_set_state(SPECIAL)
 		begin_cast("Dark Slip", SLIP_TELL, false)
-		if _rig and _rig.has_method("telegraph"):
-			_rig.call("telegraph", SLIP_TELL)
+		special_tell(&"slip", SLIP_TELL)
 		SpellFx.tear(_slip_to, 2.0, SLIP_TELL + 0.3)
 		say("flee", global_position + Vector3.UP, -6.0, _voice_pitch())
 		return true

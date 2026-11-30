@@ -2,7 +2,7 @@ class_name EnemySpawner
 extends Node3D
 ## Plants enemies on a zone. Packs are several pawns around one camp.
 
-const RESPAWN := 10.0            ## a seal camp's refill (the seal's progress is its kills)
+const RESPAWN := 10.0            ## a seal guard gone WITHOUT a kill (unmade, freed) is back this soon; one killed stays down (sealed_dead)
 const RESPAWN_ROAM := 90.0       ## a cleared road camp stays down long enough to leave and come back on foot
 const RETRY := 1.5
 const KEEP_CLEAR := 7.0
@@ -343,7 +343,6 @@ func _plant() -> void:
 ## and patrol stop is set on the ground as it is and checked against the spawn rules again (a pawn standing far
 ## off is moved with its slot), then the rares find their haunts on it. `settled` is set when that is done.
 var settled := false
-signal settled_done
 
 
 func _settle() -> void:
@@ -385,7 +384,6 @@ func _settle() -> void:
 	print("ENEMYSPAWNER settled: %d of %d slots set on the final ground" % [moved, _slots.size()])
 	_make_rares()
 	settled = true
-	settled_done.emit()
 	CampDress.build(host as Node3D, _camp_view())      # every camp a place (core/world/realm/camp_dress.gd)
 
 
@@ -432,6 +430,34 @@ func _settle_picks(space: PhysicsDirectSpaceState3D) -> Array:
 	return fixes
 
 
+## (30 Nov: audit EN-14) The stops were checked but the legs between them were walked straight over whatever lay there
+## (a lip, deep water, a slope too steep, the rift's lava). Each leg of the round is felt in 3 m steps on the spawn rules'
+## ground tests (a road and a crowded spot are fine to walk through); a stop whose leg in fails is dropped from the round,
+## and a round left with fewer than two stops is none (the pawn holds its post).
+static func _fair_round(space: PhysicsDirectSpaceState3D, pts: Array) -> Array:
+	var out := pts.duplicate()
+	var i := 0
+	while out.size() >= 2 and i < out.size():
+		if _leg_ok(space, out[i] as Vector3, out[(i + 1) % out.size()] as Vector3):
+			i += 1
+		else:
+			out.remove_at((i + 1) % out.size())
+	return out if out.size() >= 2 else []
+
+
+static func _leg_ok(space: PhysicsDirectSpaceState3D, a: Vector3, b: Vector3) -> bool:
+	var n := int(Vector2(b.x - a.x, b.z - a.z).length() / 3.0)
+	for k in range(1, n + 1):
+		var q := a.lerp(b, float(k) / float(n + 1))
+		var h := SpawnRules.floor_at(space, Vector2(q.x, q.z), q.y + 3.0, 6.0)
+		if h == Vector3.INF or absf(h.y - q.y) > 2.5:
+			return false
+		var r := SpawnRules.assess(space, h, {"ways": false, "safe": false})
+		if float(r.water) > SpawnRules.WADE or float(r.drop) > SpawnRules.LIP_DROP or float(r.ny) < SpawnRules.MAX_SLOPE or String(r.why).contains("lava"):
+			return false
+	return true
+
+
 func _solve_settle(space: PhysicsDirectSpaceState3D) -> Array:
 	var out: Array = []
 	for slot: Dictionary in _slots:
@@ -454,7 +480,7 @@ func _solve_settle(space: PhysicsDirectSpaceState3D) -> Array:
 					var near := SpawnRules.find(space, Vector2(q.x, q.z), 3.5, q.y + 4.0, opts, q.y, 3.0)
 					h = near if near != Vector3.INF else h
 				pts.append(h if h != Vector3.INF else q)
-			fix.pts = pts
+			fix.pts = _fair_round(space, pts)
 	return out
 
 

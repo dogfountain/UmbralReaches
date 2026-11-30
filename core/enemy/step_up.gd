@@ -42,3 +42,29 @@ static func _static_wall(body: CharacterBody3D) -> bool:
 		if c.get_normal().y <= 0.3 and c.get_collider() is StaticBody3D:
 			return true
 	return false
+
+
+const DROP := 2.6                 ## a fall deeper than this ahead is a lip a chasing foe will not walk off
+const LOOK := 0.9                 ## how far ahead the ground is felt for
+
+
+## (30 Nov: audit EN-14) A chase had no ground sense: a foe walked off any lip after the wanderer, and was set back on its
+## post only once it lay 8 m under it. True when the ground `want` walks onto, LOOK m ahead, falls away more than DROP (or
+## is not there), or is the rift's lava (RealmLayout.LAVA_Y): the caller stops at the lip. One ray every fourth physics
+## frame a body (the answer is kept between); not for one in the air, or barely moving. Deep water is not felt (it needs
+## RealmLand's water map, which the enemy scripts do not load: the fix log).
+static func ledge(body: CharacterBody3D, want: Vector3) -> bool:
+	var flat := Vector3(want.x, 0.0, want.z)
+	if flat.length() < 0.5 or not body.is_on_floor():
+		return false
+	if (Engine.get_physics_frames() + body.get_instance_id()) % 4 != 0:
+		return bool(body.get_meta(&"ledge", false))
+	var at := body.global_position + flat.normalized() * LOOK
+	var q := PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.6, at + Vector3.DOWN * DROP, Layers.WORLD)
+	q.exclude = [body.get_rid()]
+	var hit := body.get_world_3d().direct_space_state.intersect_ray(q)
+	var bad := hit.is_empty()
+	if not bad and (hit.position as Vector3).y < RealmLayout.LAVA_Y + 0.6 and body.global_position.y > RealmLayout.LAVA_Y + 0.6:
+		bad = not RealmLayout.in_ossuary(at)     # down into the rift's lava (the Ossuary's pit and the Well lie lower: not lava)
+	body.set_meta(&"ledge", bad)
+	return bad
