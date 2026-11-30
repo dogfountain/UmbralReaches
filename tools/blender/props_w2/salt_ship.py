@@ -44,7 +44,9 @@ def gun(s):
 
 
 def ww(s):
-    e = 3.2 if s < 0.0 else 2.4
+    # (30 Nov, the assets audit ART-13: 3.2 / 2.4 kept nearly the full beam over most of the length, a barge's plan; a finer entry and
+    # run now. core/world/realm/wonders/r39/salt_ship.gd _ww is the same formula: change both)
+    e = 2.0 if s < 0.0 else 1.7
     return 5.4 * max(0.0, 1.0 - abs(s) ** e) ** 0.55
 
 
@@ -545,6 +547,12 @@ def main():
     for o in objs:
         if o.name.endswith("w2s_timber"):
             col = o.data.color_attributes["Col"]
+            # the planks' own tone jitter halved toward the timber's mean (ART-13: per plank it read as a checkerboard at 30 m)
+            n = max(1, len(col.data))
+            mean = [sum(d.color[k] for d in col.data) / n for k in range(3)]
+            for d in col.data:
+                c = list(d.color)
+                d.color = [mean[k] + (c[k] - mean[k]) * 0.5 for k in range(3)] + [c[3]]
             for poly in o.data.polygons:
                 for li in poly.loop_indices:
                     v = o.data.vertices[o.data.loops[li].vertex_index].co

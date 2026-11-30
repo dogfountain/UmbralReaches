@@ -101,7 +101,35 @@ def compare(old, new):
     lost = ato - atn - {'TANGENT'}
     if lost:
         bad.append("attributes lost: %s" % sorted(lost))
+    # LODn <= LOD(n-1) (30 Nov, the assets audit: 11 files grew with distance after the 10x pass)
+    for name, t, prev, tp in lod_growth(jn):
+        bad.append("LOD grows: %s %d > %s %d" % (name, t, prev, tp))
     return bad, tris(jo), tris(jn)
+
+
+def lod_growth(j):
+    """[(name, tris, previous LOD's name, its tris)] for every `<base>_LODn` node with more triangles than LOD(n-1)."""
+    import re
+    per = {}
+    for n in j.get('nodes', []):
+        if 'mesh' not in n:
+            continue
+        m = j['meshes'][n['mesh']]
+        t = 0
+        for p in m['primitives']:
+            if p.get('mode', 4) == 4:
+                t += j['accessors'][p['indices']]['count'] // 3 if 'indices' in p else j['accessors'][p['attributes']['POSITION']]['count'] // 3
+        per[n.get('name', '')] = t
+    out = []
+    for name, t in per.items():
+        mm = re.match(r"(.*)_LOD(\d)$", name)
+        if not mm or int(mm.group(2)) == 0:
+            continue
+        base, k = mm.group(1), int(mm.group(2))
+        prev = base if k == 1 and base in per else "%s_LOD%d" % (base, k - 1)
+        if prev in per and t > per[prev]:
+            out.append((name, t, prev, per[prev]))
+    return out
 
 
 def main():

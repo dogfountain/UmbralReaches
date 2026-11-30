@@ -58,7 +58,12 @@ def is_collision(name):
 # keeps its _LOD1/_LOD2 twins, whose budget is their build's own. The export hook (run.sh, key "") keeps them in every file.
 # G_Coat (Luke, 26 Nov): the wanderer's robe is simulated cloth; reduced 4.5x its skirt's triangles ran 12-19 cm (up to 63) and
 # the cloth drew faceted. Its levels come from tools/blender/wanderer_aaa.py stage_lods (LOD_RATIOS_PART).
-KEEP = {"aaa/wanderer.glb": ("G_Coat",)}
+KEEP = {"aaa/wanderer.glb": ("G_Coat",),
+        # the hero rock silhouettes (30 Nov, the assets audit ART-1/ART-4: the 10x cut left the Moonbridge's arch 1,599 triangles and
+        # the Falling Mountain's cliff 2,948 while two buildings kept 100k): authored at their own hero budget, 15-25k, with a baked
+        # atlas (tools/blender/hero_rock_lib.py), never cut again
+        "landmarks/moonbridge.glb": ("Arch__rock",),
+        "landmarks/falling_mountain.glb": ("Cliff__rock",)}
 
 # Models drawn with a WORLD-TRIPLANAR material (OssKit's stone): the projected normals of a fine relief (a frieze, mouldings, treads)
 # leaned up to 90 degrees off the reduced faces, and the triplanar blend follows the vertex normal, so the stone smeared in long
@@ -69,7 +74,14 @@ NORMALS_BY_ANGLE = ("wonders/sky_chain_anchor.glb", "landmarks/moonbridge.glb", 
 NORMALS_ANGLE = 40.0
 
 
+def is_far(name):
+    """A far silhouette (`<part>__far`, `<Name>Far__far`): authored at its own budget (a few hundred triangles), never cut again."""
+    return name.endswith("__far") or "__far." in name
+
+
 def kept(key, name):
+    if is_far(name):
+        return True
     for f, names in KEEP.items():
         if key in ("", f):
             for n in names:
@@ -325,6 +337,80 @@ def reduce_scene(factor=10.0, floor=40, planar=False, normals=True, baseline=Non
     return before, after, changed
 
 
+LOD_RATIO = 0.5          # a rebuilt LODn keeps this share of LOD(n-1)'s triangles
+
+
+def _lod_key(name):
+    """(base, level) of a mesh object named `<base>_LOD<n>` (level 0 for `<base>_LOD0` or a plain name with LOD twins)."""
+    import re
+    m = re.match(r"(.*)_LOD(\d)$", name)
+    return (m.group(1), int(m.group(2))) if m else (name, 0)
+
+
+def lod_chains(objs, log=print):
+    """Every LOD chain among `objs` grows no larger with distance: an LODn with as many triangles as LOD(n-1) or more is
+    rebuilt as a collapse of LOD(n-1) to LOD_RATIO of it (its normals projected, as reduce_mesh does), or, when the gates refuse
+    that, a copy of LOD(n-1). (30 Nov, the assets audit: the 10x pass cut LOD0 and left authored LODs as they were, so 11 files
+    drew more triangles at their far LOD than near, and the silhouette changed at the switch.) Returns the names rebuilt."""
+    by = {}
+    for o in objs:
+        if o.type != 'MESH' or is_collision(o.name):
+            continue
+        b, lv = _lod_key(o.name)
+        by.setdefault(b, {})[lv] = o
+    fixed = []
+    for b, levels in by.items():
+        if len(levels) < 2:
+            continue
+        prev = levels.get(0)
+        for lv in sorted(k for k in levels if k > 0):
+            cur = levels[lv]
+            if prev is None:
+                prev = cur
+                continue
+            tp, tc = tri_count(prev.data), tri_count(cur.data)
+            if tc < tp:
+                prev = cur
+                continue
+            # LOD(n-1)'s mesh in LODn's local frame (the two nodes usually share one transform)
+            me = prev.data.copy()
+            rel = cur.matrix_world.inverted() @ prev.matrix_world
+            if any(abs(rel[i][j] - (1.0 if i == j else 0.0)) > 1e-5 for i in range(4) for j in range(4)):
+                me.transform(rel)
+            tmp = bpy.data.objects.new("_lod_tmp", me)
+            bpy.context.scene.collection.objects.link(tmp)
+            r = reduce_mesh(tmp, max(4, int(tp * LOD_RATIO)))
+            new = tmp.data
+            bpy.data.objects.remove(tmp)
+            old = cur.data
+            new.name = old.name + "_chain"
+            # the materials ride with the copy; the LODn node keeps its own slots' order where they match
+            cur.data = new
+            if old.users == 0:
+                bpy.data.meshes.remove(old)
+            log("  LOD chain %s: %d >= %d -> %d" % (cur.name, tc, tp, tri_count(cur.data)) + ("" if r else " (a copy: the gates kept it whole)"))
+            fixed.append(cur.name)
+            prev = cur
+    return fixed
+
+
+def lod_order_problems(tris_by_name):
+    """[(name, tris, previous name, its tris)] for each LODn with as many triangles as LOD(n-1) or more (pure Python: reduce_check)."""
+    import re
+    out = []
+    for name, t in tris_by_name.items():
+        m = re.match(r"(.*)_LOD(\d)$", name)
+        if not m:
+            continue
+        base, k = m.group(1), int(m.group(2))
+        if k == 0:
+            continue
+        prev = base if k == 1 and base in tris_by_name else "%s_LOD%d" % (base, k - 1)
+        if prev in tris_by_name and t > tris_by_name[prev]:
+            out.append((name, t, prev, tris_by_name[prev]))
+    return out
+
+
 def _selected_meshes():
     return [o for o in bpy.context.selected_objects if o.type == 'MESH']
 
@@ -345,7 +431,12 @@ def install_export_hook(factor, floor=40, planar=False):
             skinned = any(o.find_armature() for o in objs)
             path = str(kw.get("filepath", "")).replace("\\", "/")
             by_angle = any(path.endswith(k) for k in NORMALS_BY_ANGLE)
+            if path.endswith("_far.glb"):                         # a far file is its own budget (landmark_*.py's <name>_far.glb)
+                print("REDUCE export", kw.get("filepath"), "(a far silhouette: kept as authored)")
+                return base_gltf(*a, **kw)
             b, a2, _ch = reduce_scene(factor, floor, planar and not skinned, not by_angle, None, "", objs)
+            if not skinned:
+                lod_chains(objs)
             print("REDUCE export", kw.get("filepath"), b, "->", a2)
             return base_gltf(*a, **kw)
 

@@ -30,6 +30,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy
 import rift_lib as R
+import hero_rock_lib as HR
 from mathutils import Vector
 
 args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
@@ -41,6 +42,7 @@ FOOT = -5.0                                        # the rock's feet, under the 
 LOW_LEAN, UP_LEAN = 18.0, 11.0                     # degrees back from upright
 SHELF_Y, SHELF_Z = 23.0, -19.5                     # the shelf's top and its front edge (the lower fall pours from it)
 LIP_Y, CREST_Y = 45.0, 62.0
+PEAK_Y = 84.0                                      # the true peak behind the cleft (30 Nov, the assets audit ART-1: the brief's 70-90 m)
 
 
 def low_face_z(y):
@@ -125,6 +127,20 @@ def rock():
         # the mass behind, stepping down into the ridge the land raises behind the pool
         ((0.0, 44.0, -44.0), (14.0, 18.0, 9.0), 0.0, 0.0, 0.0),
         ((-4.0, 24.0, -54.0), (19.0, 26.0, 8.0), 6.0, 0.0, 0.0),
+        # the PEAK behind the cleft (30 Nov, the assets audit ART-1: the crest stopped at 62 m, shoulders and a V cleft, a block not a
+        # mountain): a tapering stack turned off the map's axes, to PEAK_Y, with a spur either side, so the road sees a triangle
+        ((-2.0, 57.0, -50.0), (12.0, 15.0, 9.0), 18.0, 0.0, 0.0),
+        ((-4.0, 68.0, -54.0), (8.0, 12.0, 7.0), -12.0, 0.0, 6.0),
+        ((-5.5, PEAK_Y - 8.0, -55.5), (4.5, 8.0, 4.5), 30.0, 4.0, -5.0),
+        ((10.0, 54.0, -48.0), (8.0, 10.0, 7.0), -25.0, 0.0, 8.0),
+        ((-17.0, 52.0, -51.0), (9.0, 10.0, 8.0), 20.0, 0.0, -7.0),
+        # the shelf's lip broken (ART-15: one straight edge): fallen chunks proud of the lower wall under it, clear of the lower fall
+        # (|x| > 8: STAGE2 is 9 m wide at the lip) and under the flags and treads (tops below the shelf's 23)
+        ((-23.5, 21.6, SHELF_Z + 0.4), (2.2, 1.2, 1.4), 14.0, 9.0, -6.0),
+        ((-18.0, 21.9, SHELF_Z + 0.7), (1.6, 0.9, 1.2), -21.0, -7.0, 5.0),
+        ((-12.4, 21.2, SHELF_Z + 0.9), (1.9, 1.5, 1.3), 33.0, 6.0, 8.0),
+        ((13.5, 21.7, SHELF_Z + 0.6), (1.7, 1.0, 1.2), -12.0, -8.0, -4.0),
+        ((-9.4, 20.4, SHELF_Z + 1.4), (1.0, 0.9, 0.9), 47.0, 12.0, 10.0),
         # the west side: a low buttress by the water, the terrace the cave path turns on
         ((-17.5, (FOOT + 15.0) / 2, -18.0), (8.5, (15.0 - FOOT) / 2, 8.0), -8.0, 0.0, 0.0),
         (((W_TER[0] + W_TER[2]) / 2, (FOOT + W_TER[4]) / 2, (W_TER[1] + W_TER[3]) / 2),
@@ -140,10 +156,11 @@ def rock():
     # the V cleft from the lip (0, 45) to the shoulders (+-9, 62): six level steps, widening as they rise (the remesh and the
     # roughening round them into one notch; a tilted slab per side would cut past the far line below its middle)
     cuts = []
+    # (they reach back to z -48 only: the peak behind stands whole over the notch)
     for i in range(6):
         yb = LIP_Y + i * (CREST_Y - LIP_Y) / 6.0
         w = 1.6 + 9.0 * (yb - LIP_Y) / (CREST_Y - LIP_Y)
-        cuts.append(((0.0, (yb + 72.0) / 2, -32.0), (w, (72.0 - yb) / 2, 26.0)))
+        cuts.append(((0.0, (yb + 72.0) / 2, -27.0), (w, (72.0 - yb) / 2, 21.0)))
     # the channel the river comes down to the lip in
     cuts.append(((0.0, LIP_Y + 3.0, -36.0), (2.6, 3.0, 12.0), 0.0, 0.0, 0.0))
     # the grotto behind the upper fall's foot, the cave, the passage to it, the stair cut up to it
@@ -291,17 +308,16 @@ def build():
     path(M)
     moss(M)
     blocks, cuts, keep = rock()
-    ob = R.rock_mass("Cliff", blocks, voxel=0.6, cuts=cuts, disp=1.1, freq=0.08, seed=41, keep=keep + M.keeps, tris=30000, strata=0.0,
-                     calm=calm)
-    rock_objs = R.rock_finish(ob, "Cliff", style="rock", col_ratio=0.15, ember=False)
-    far = ob.copy()
-    far.data = ob.data.copy()
-    bpy.context.scene.collection.objects.link(far)
-    dc = far.modifiers.new("far", 'DECIMATE')
-    dc.decimate_type = 'COLLAPSE'
-    dc.ratio = 900.0 / max(1, len(far.data.polygons))
-    R._apply(far, dc)
-    far.name = "Cliff_far"
+    # the hero rock (hero_rock_lib, 30 Nov, the assets audit ART-1): the same fused blocks and cuts (and the new peak), the skin shaped
+    # as the library's cliffs are (bedding ledges with a lip, joints, swells; only sinking beside the walks; held within 0.3 m of true
+    # behind the curtains), the high's fine relief baked to the cliff's own atlas over a 22k low (reduce_lib.KEEP); the game draws it
+    # with rock_baked.gdshader in the library's mossy granite (RockKit.atlas_material), the stone of the outcrops round it
+    skin = HR.hero_mass("Cliff", blocks, voxel=0.6, cuts=cuts, disp=1.0, freq=0.075, seed=41, keep=keep + M.keeps, calm=calm,
+                        strata=3.2, strata_amp=0.6, joints=0.45)
+    low, far = HR.finish_hero(skin, "Cliff", "rock", 22000, 2048, os.path.join(OUT, "falling_mountain_rock"), far_tris=1600, seed=42,
+                              calm=calm)
+    HR.far_colour(far, base=(0.27, 0.29, 0.31), thread=((0.0, LIP_Y, -24.0), (0.0, 0.0, -12.2)), thread_r=4.0)
+    rock_objs = [low, HR.hero_collision(low, "Cliff", 0.15)]
     mas = M.finish("FallingMountain")
     for o in mas:
         if o.name.endswith("__glow"):
@@ -309,7 +325,7 @@ def build():
     col = M.col_finish("falling_mountain")
     os.makedirs(OUT, exist_ok=True)
     R.export_clean(rock_objs + mas + [col], os.path.join(OUT, "falling_mountain.glb"), "falling_mountain")
-    R.export_clean([far], os.path.join(OUT, "falling_mountain_far.glb"), "falling_mountain_far")
+    R.export([far], os.path.join(OUT, "falling_mountain_far.glb"), "falling_mountain_far")
     print("FALLING_MOUNTAIN shelf %.1f (front z %.1f), cave floor %.1f %s, flights %s, slot %s" % (
         SHELF_Y, SHELF_Z, CAVE[1], CAVE, [(tuple(round(v, 1) for v in f[0]), tuple(round(v, 1) for v in f[1]), round(f[2], 2), round(f[3], 2))
                                          for f in flights()], slot()))

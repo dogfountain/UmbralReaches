@@ -29,6 +29,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy
 import rift_lib as R
+import hero_rock_lib as HR
 from rift_lib import bl
 from mathutils import Vector
 
@@ -286,22 +287,20 @@ def asset_arch():
     stair(M)
     crest(M)
     blocks, cuts, keep = arch_rock()
-    ob = R.rock_mass("Arch", blocks, voxel=0.45, cuts=cuts, disp=0.95, freq=0.11, seed=43, keep=keep + M.keeps, tris=16000, strata=0.0,
-                     calm=calm)
-    rock = R.rock_finish(ob, "Arch", style="rock", col_ratio=0.18, ember=False)
-    far = ob.copy()
-    far.data = ob.data.copy()
-    bpy.context.scene.collection.objects.link(far)
-    dc = far.modifiers.new("far", 'DECIMATE')
-    dc.decimate_type = 'COLLAPSE'
-    dc.ratio = 900.0 / max(1, len(far.data.polygons))
-    R._apply(far, dc)
-    far.name = "Arch_far"
+    # the hero rock (hero_rock_lib, 30 Nov, the assets audit ART-1): the same fused blocks and cuts, the skin shaped as the library's
+    # cliffs are (swells, bedding ledges with a lip, vertical joints; only sinking beside the walks and the beam's way), the high's
+    # fine relief baked to the arch's own atlas over an 18k low (kept from the 10x cut: reduce_lib.KEEP); the game draws it with
+    # rock_baked.gdshader in the library's granite (RockKit.atlas_material), the stone of the slabs round its feet
+    skin = HR.hero_mass("Arch", blocks, voxel=0.32, cuts=cuts, disp=0.95, freq=0.1, seed=43, keep=keep + M.keeps, calm=calm,
+                        strata=2.2, strata_amp=0.4, joints=0.35)
+    low, far = HR.finish_hero(skin, "Arch", "rock", 18000, 2048, os.path.join(OUT, "moonbridge_rock"), far_tris=1400, seed=44, calm=calm)
+    HR.far_colour(far, base=(0.29, 0.29, 0.33))
+    rock = [low, HR.hero_collision(low, "Arch", 0.18)]
     mas = M.finish("Moonbridge")
     col = M.col_finish("moonbridge")
     os.makedirs(OUT, exist_ok=True)
     R.export_clean(rock + mas + [col], os.path.join(OUT, "moonbridge.glb"), "moonbridge")
-    R.export_clean([far], os.path.join(OUT, "moonbridge_far.glb"), "moonbridge_far")
+    R.export([far], os.path.join(OUT, "moonbridge_far.glb"), "moonbridge_far")
     # where things stand, for the game's constants
     print("MOONBRIDGE crest y %.2f (ends %.2f), top block %.2f, hollow floor %.2f, flights %s" % (CREST_Y, crest_y(8.6), CREST_Y + 0.6, crest_y(5.5) - 0.2,
           [(tuple(round(v, 1) for v in f[0]), tuple(round(v, 1) for v in f[1]), round(f[2], 1), round(f[3], 1)) for f in flights()]))

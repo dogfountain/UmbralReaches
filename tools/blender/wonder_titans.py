@@ -55,7 +55,7 @@ def limb(P, key, a, b, r0, r1, n=8):
                        section(b.x, b.y, b.z + r1 * 0.9, r1 * 0.75, r1 * 0.75, n, 2.0)])
 
 
-def titan(mirror):
+def titan(mirror, variant="spear", raid=""):
     """The warden with its shield on the side `-sx` (sx = -1 for _l: shield on local -x; +1 for _r: shield on +x)."""
     sx = -1.0 if not mirror else 1.0         # the shield's side
     reset()
@@ -101,6 +101,8 @@ def titan(mirror):
     # the crest fin: a ridge of stone over the helm, sweeping back (the kit's crest tube toward -f, i.e. Blender +y)
     for j in range(7):
         t = j / 6.0
+        if variant == "broken" and j >= 4:
+            continue                                   # (the broken warden: the crest's back half gone)
         L.dbox(P, "hewn", (0.0, -0.9 + t * 2.4, 16.6 + math.sin(t * math.pi) * 0.9), (0.28, 0.5, 0.75 - 0.3 * t), pitch=-0.4 + t * 0.6, bevel=0.05)
     # the fire bowl on the helm (kit iron 1.5 x 0.4 x 1.5 at 16.8 .. 17.2)
     cyl(P, "iron", (0.0, 0.0, 16.55), (0.0, 0.0, 16.85), 0.35, 0.55, seg=12)
@@ -119,13 +121,39 @@ def titan(mirror):
     limb(P, "hewn", el_p, hand + Vector((0, 0, 0.4)), 0.8, 0.62, 10)
     # the gauntleted fist round the spear
     loft(P, "hewn", [(hand.x, hand.y, hand.z - 0.35, 0.5, 0.48), (hand.x, hand.y, hand.z + 0.35, 0.52, 0.5)], n=10)
-    # the spear: a shaft from 4.5 m under the hand to 15.6 over it, an iron collar and a leaf blade (kit iron cone 15.4 .. 17.8)
-    cyl(P, "timber", hand - Vector((0, 0, 4.5)), hand + Vector((0, 0, 15.5)), 0.26, 0.2, seg=8)
-    for zz in (2.0, 9.0, 15.2):
-        cyl(P, "iron", hand + Vector((0, 0, zz)), hand + Vector((0, 0, zz + 0.3)), 0.29, 0.27, seg=8)
-    blade = [section(hand.x, hand.y, hand.z + 15.45 + t * 2.4, 0.42 * math.sin(math.pi * (0.15 + 0.85 * t)) + 0.03, 0.1 * (1.0 - t) + 0.02, 8, 2.0)
-             for t in (0.0, 0.25, 0.55, 0.85, 1.0)]
-    ring_loft(P, "iron", blade)
+    if variant == "sword":
+        # a greatsword held point-down before it, the grip in the fist, the point on the plinth (the Anchoress's gate)
+        cyl(P, "timber", hand - Vector((0, 0, 0.5)), hand + Vector((0, 0, 1.3)), 0.2, 0.2, seg=8)              # the grip
+        cyl(P, "iron", hand + Vector((0, 0, 1.3)), hand + Vector((0, 0, 1.75)), 0.34, 0.2, seg=10)             # the pommel
+        box(P, "iron", (hand.x, hand.y, hand.z - 0.62), (2.6, 0.32, 0.24))                                    # the crossguard
+        blade = [section(hand.x, hand.y, hand.z - 0.75 - t * (hand.z - 0.75 - 2.0), 0.36 * (1.0 - 0.75 * t ** 2) + 0.02, 0.09, 8, 2.0)
+                 for t in (0.0, 0.3, 0.6, 0.85, 1.0)]
+        ring_loft(P, "iron", blade)
+    elif variant == "broken":
+        # the spear snapped two thirds up (the Hierarch's gate): the shaft ends splintered at 6 m over the fist, the head and the top
+        # of the shaft lie fallen across the plinth at its feet
+        cyl(P, "timber", hand - Vector((0, 0, 4.5)), hand + Vector((0, 0, 6.0)), 0.26, 0.23, seg=8)
+        for k in range(5):
+            a = math.tau * k / 5.0
+            beam(P, "timber", hand + Vector((math.cos(a) * 0.12, math.sin(a) * 0.12, 5.9)),
+                 hand + Vector((math.cos(a) * 0.08, math.sin(a) * 0.08, 6.25 + 0.2 * (k % 3))), 0.07)       # the splinters
+        cyl(P, "iron", hand + Vector((0, 0, 2.0)), hand + Vector((0, 0, 2.3)), 0.29, 0.27, seg=8)
+        lie_a = Vector((-sx * 0.8, -3.4, 2.3))
+        lie_b = lie_a + Vector((sx * 7.5, -1.2, 0.35))
+        cyl(P, "timber", lie_a, lie_b, 0.23, 0.2, seg=8)
+        d = (lie_b - lie_a).normalized()
+        blade = [section(0.0, 0.0, 0.0, 0.42 * math.sin(math.pi * (0.15 + 0.85 * t)) + 0.03, 0.1 * (1.0 - t) + 0.02, 8, 2.0) for t in (0.0, 0.25, 0.55, 0.85, 1.0)]
+        R = Vector((0, 0, 1)).rotation_difference(d).to_matrix()
+        blade = [[lie_b + R @ (Vector(q) + Vector((0, 0, 2.4 * t))) for q in ring] for ring, t in zip(blade, (0.0, 0.25, 0.55, 0.85, 1.0))]
+        ring_loft(P, "iron", blade)
+    else:
+        # the spear: a shaft from 4.5 m under the hand to 15.6 over it, an iron collar and a leaf blade (kit iron cone 15.4 .. 17.8)
+        cyl(P, "timber", hand - Vector((0, 0, 4.5)), hand + Vector((0, 0, 15.5)), 0.26, 0.2, seg=8)
+        for zz in (2.0, 9.0, 15.2):
+            cyl(P, "iron", hand + Vector((0, 0, zz)), hand + Vector((0, 0, zz + 0.3)), 0.29, 0.27, seg=8)
+        blade = [section(hand.x, hand.y, hand.z + 15.45 + t * 2.4, 0.42 * math.sin(math.pi * (0.15 + 0.85 * t)) + 0.03, 0.1 * (1.0 - t) + 0.02, 8, 2.0)
+                 for t in (0.0, 0.25, 0.55, 0.85, 1.0)]
+        ring_loft(P, "iron", blade)
     # the kite shield on the forearm (kit slab 3.6 x 7.0 x 0.7 at x -3.6 s, z +2.1, 4.7 .. 11.7): curved, a rim, a boss and bands
     sc = Vector((sx * 3.6, -2.1, 8.2))
     rings = []
@@ -148,16 +176,22 @@ def titan(mirror):
     box(P, "iron", (sc.x, sc.y - 0.42, sc.z + 0.6), (0.18, 0.08, 6.4))
     box(P, "iron", (sc.x, sc.y - 0.42, sc.z + 1.8), (3.2, 0.08, 0.18))
     objs = finish(P, "Titan", smooth_keys=()) + L.mason_end("Titan")
-    nm = "titan_warden_r" if mirror else "titan_warden_l"
+    nm = ("titan_warden_%s_r" % raid if raid else "titan_warden_r") if mirror else ("titan_warden_%s_l" % raid if raid else "titan_warden_l")
     import flicker_lib      # doubled coplanar faces removed, partly covered ones 10 mm proud (Luke, 22 Nov: fix all flickering)
     flicker_lib.fix_objects([o for o in (objs) if not o.name.endswith('-colonly')], label=os.path.basename(nm + ".glb"))
     export(objs, os.path.join(MODELS, nm + ".glb"), nm)
     preview(objs, nm, [((-16, -26, 12), (0, 0, 9), 30), ((18, -18, 6), (0, 0, 10), 32), ((0, -9, 15), (0, 0, 15), 28), ((14, 18, 14), (0, 0, 10), 34)])
 
 
+# the three gates' wardens apart (30 Nov, the assets audit ART-7: one L/R pair stood at all three): the henge's keep the spear upright,
+# the Hierarch's broke theirs, the Anchoress's hold greatswords point-down. titan_gates.gd _warden_file picks titan_warden_<raid>_l/_r.
+VARIANTS = (("", "spear"), ("hierarch", "broken"), ("anchorhold", "sword"))
+
+
 def asset_titan():
-    titan(False)
-    titan(True)
+    for raid, variant in VARIANTS:
+        titan(False, variant, raid)
+        titan(True, variant, raid)
 
 
 def asset_obelisk():

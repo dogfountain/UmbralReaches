@@ -11,6 +11,12 @@ solids, laid by the same numbers with the kit's visual off (OssKit.visual), so t
                              wound round the hall on solid landings, the roof deck with the well open over the climb, an
                              iron cresset on the deck, a flagged floor, timber hoarding stubs under the head
   wonder_climb_tower.glb     a broken watchtower (climbs.gd), see build_climb
+  The three keeps are one keep in three states (30 Nov, the assets audit: three files with one outline, met a, b, c, a, b, c along
+  the road): `keep` whole; `sooted` with a broken crown (the game's +z wall has lost its merlons, the +x +z corner turret stands
+  one course high, its stones fallen at the foot; wardens_line.gd skips the same solids); `mossed` under a timber hoard (a
+  gallery of boards on corbel beams round the east and north wall heads, a pent roof over it). Each file's far silhouette
+  (`WardensFar__far`, `ClimbFar__far`: merlons, turrets, the hoard, the breaches; a few hundred triangles, never reduced:
+  reduce_lib.is_far) is what the game draws past 150 m (wonder_kit.gd model / far / commit).
 
 Frame: Blender x = the game's local x, Blender y = the game's -z, Blender z = up (the game's y); the origin is the hall's
 floor datum (the kit's y0), so the kit's local numbers carry over as (x, -z, y).
@@ -113,8 +119,9 @@ def ward_plinth(P, rnd):
         y += rh
 
 
-def ward_head(P, rnd):
+def ward_head(P, rnd, variant="keep"):
     e = HI + WT * 0.5
+    broken = variant == "sooted"
     # the string course (game y 11.0 - 11.5): a moulded band proud of every face
     for side in range(4):
         for j in range(9):
@@ -134,15 +141,31 @@ def ward_head(P, rnd):
         for q in range(5):
             t = -3.9 + 1.95 * q
             hh = 1.1 * rnd.uniform(0.94, 1.04)
-            L.dbox(P, "ashlar", (t, s * e, TOP + hh * 0.5), (1.4, 0.9, hh), bevel=0.07)
-            L.dbox(P, "ashlar", (t, s * e, TOP + hh + 0.07), (1.52, 1.02, 0.14), bevel=0.04)
+            if not (broken and s < 0.0):                  # (the broken crown: the game's +z wall, Blender -y, has lost its merlons)
+                L.dbox(P, "ashlar", (t, s * e, TOP + hh * 0.5), (1.4, 0.9, hh), bevel=0.07)
+                L.dbox(P, "ashlar", (t, s * e, TOP + hh + 0.07), (1.52, 1.02, 0.14), bevel=0.04)
+            elif q in (1, 3):                            # two stumps left of them, a course high, a little askew
+                L.dbox(P, "ashlar", (t + rnd.uniform(-0.2, 0.2), s * e, TOP + 0.22), (1.2, 0.85, 0.44), yaw=rnd.uniform(-0.1, 0.1), bevel=0.08)
             L.dbox(P, "ashlar", (s * e, t, TOP + hh * 0.5), (0.9, 1.4, hh), bevel=0.07)
             L.dbox(P, "ashlar", (s * e, t, TOP + hh + 0.07), (1.02, 1.52, 0.14), bevel=0.04)
     for sx in (-1.0, 1.0):
         for sy in (-1.0, 1.0):
-            for k in range(3):
+            gone = broken and sx > 0.0 and sy < 0.0       # the game's +x +z corner turret: one course left
+            for k in range(1 if gone else 3):
                 L.dbox(P, "ashlar", (sx * e, sy * e, TOP + 0.3 + k * 0.6), (1.4, 1.4, 0.58), yaw=rnd.uniform(-0.02, 0.02), bevel=0.08)
-            L.dbox(P, "ashlar", (sx * e, sy * e, TOP + 1.95), (1.6, 1.6, 0.2), bevel=0.05)
+            if not gone:
+                L.dbox(P, "ashlar", (sx * e, sy * e, TOP + 1.95), (1.6, 1.6, 0.2), bevel=0.05)
+    if broken:
+        # the fallen stones at the foot of the broken corner and under the bare wall: big ashlars tumbled on the ground, askew
+        for i in range(9):
+            a = rnd.uniform(-0.5, 2.1)
+            d = rnd.uniform(1.2, 4.2)
+            cx, cy = e + 0.6 + math.cos(a) * d * 0.6, -e - 0.6 - math.sin(a) * d
+            sz = rnd.uniform(0.6, 1.3)
+            L.dbox(P, "ashlar", (cx, cy, -0.2 + sz * 0.3), (sz * 1.4, sz, sz * 0.8), yaw=rnd.uniform(0.0, math.pi), pitch=rnd.uniform(-0.25, 0.25),
+                   roll=rnd.uniform(-0.25, 0.25), bevel=0.08)
+    if variant == "mossed":
+        ward_hoard(P, rnd)
     # timber hoarding stubs under the head (the joists of a gallery long burned), two a face
     for s in (-1.0, 1.0):
         for t in (-2.6, 2.6):
@@ -199,10 +222,67 @@ def ward_stair(P, rnd):
     cyl(P, "stone", (0.0, 0.0, DK + 1.02), (0.0, 0.0, DK + 1.1), 0.88, 0.85, seg=14)
 
 
-def ward_far():
+def ward_hoard(P, rnd):
+    """A timber hoard rebuilt on the east and the north wall heads (the game's +x and -z): a gallery of boards on the stub beams,
+    1.3 m out, its outer wall of planks on posts, a pent roof of boards sloping out over it. Out of reach: no collision."""
+    for face in ("east", "north"):
+        for j in range(9):
+            t = -5.2 + j * 1.3
+            if face == "east":
+                p0, p1 = (OUT - 0.1, t, 10.62), (OUT + 1.45, t, 10.62)
+            else:
+                p0, p1 = (t, OUT - 0.1, 10.62), (t, OUT + 1.45, 10.62)
+            beam(P, "timber", p0, p1, 0.22, 0.26)                                          # the corbel beams
+        for k in range(10):                                                                   # the floor boards along the face
+            u = OUT + 0.1 + k * 0.13
+            a, b = ((u, -5.6, 10.82), (u, 5.6, 10.82)) if face == "east" else ((-5.6, u, 10.82), (5.6, u, 10.82))
+            beam(P, "timber", a, b, 0.12, 0.05)
+        for j in range(12):                                                                   # the outer wall: posts and planks
+            t = -5.5 + j * 1.0
+            hgt = 2.0 + rnd.uniform(-0.15, 0.1)
+            c = (OUT + 1.4, t, 10.85 + hgt * 0.5) if face == "east" else (t, OUT + 1.4, 10.85 + hgt * 0.5)
+            box(P, "timber", c, (0.06, 0.96, hgt) if face == "east" else (0.96, 0.06, hgt), yaw=rnd.uniform(-0.02, 0.02))
+            if j % 3 == 0:
+                q = (OUT + 1.45, t - 0.5, 10.85) if face == "east" else (t - 0.5, OUT + 1.45, 10.85)
+                beam(P, "timber", q, (q[0], q[1], q[2] + 2.1), 0.16, 0.16)
+        for j in range(12):                                                                   # the pent roof: boards from the wall head out
+            t = -5.5 + j * 1.0
+            if face == "east":
+                beam(P, "timber", (OUT - 0.05, t, 13.4), (OUT + 1.7, t, 12.85), 0.98, 0.06)
+            else:
+                beam(P, "timber", (t, OUT - 0.05, 13.4), (t, OUT + 1.7, 12.85), 0.98, 0.06)
+
+
+def _far_merlons(Pf, e, skip_side=None):
+    for s in (-1.0, 1.0):
+        for q in range(5):
+            t = -3.9 + 1.95 * q
+            if skip_side != s:
+                box(Pf, "stone", (t, s * e, TOP + 0.55), (1.4, 0.9, 1.1))
+            box(Pf, "stone", (s * e, t, TOP + 0.55), (0.9, 1.4, 1.1))
+
+
+def ward_far(variant="keep"):
+    """The keep as it reads past 150 m: the battered plinth, the body, the string course, the merlons, the corner turrets, and the
+    variant's own outline (a broken crown; a timber hoard). ~300 triangles, the keep's own stone."""
     Pf = Parts()
-    box(Pf, "stone", (0.0, 0.0, 5.0), (OUT * 2.0, OUT * 2.0, 15.0))
-    box(Pf, "stone", (0.0, 0.0, TOP + 0.7), (OUT * 2.0 + 0.4, OUT * 2.0 + 0.4, 1.4))
+    e = HI + WT * 0.5
+    box(Pf, "stone", (0.0, 0.0, -1.1), (11.8, 11.8, 2.8))                       # the plinth
+    box(Pf, "stone", (0.0, 0.0, (FL + TOP) * 0.5), (OUT * 2.0, OUT * 2.0, TOP - FL))
+    box(Pf, "stone", (0.0, 0.0, 11.25), (OUT * 2.0 + 0.5, OUT * 2.0 + 0.5, 0.42))   # the string course
+    broken = variant == "sooted"
+    _far_merlons(Pf, e, -1.0 if broken else None)
+    for sx in (-1.0, 1.0):
+        for sy in (-1.0, 1.0):
+            gone = broken and sx > 0.0 and sy < 0.0
+            hgt = 0.6 if gone else 2.05
+            box(Pf, "stone", (sx * e, sy * e, TOP + hgt * 0.5), (1.5, 1.5, hgt))
+    if variant == "mossed":
+        box(Pf, "stone", (OUT + 0.7, 0.0, 11.85), (1.5, 11.2, 2.1))                   # the hoard's east gallery
+        box(Pf, "stone", (0.0, OUT + 0.7, 11.85), (11.2, 1.5, 2.1))                   # and its north one
+        box(Pf, "stone", (OUT + 0.85, 0.0, 13.1), (1.8, 11.4, 0.4), roll=math.radians(17.0))      # the pent roofs, sloping out
+        box(Pf, "stone", (0.0, OUT + 0.85, 13.1), (11.4, 1.8, 0.4), pitch=math.radians(-17.0))
+    box(Pf, "stone", (0.0, 0.0, DK + 0.8), (1.9, 1.9, 1.0))                          # the cresset's footing over the deck
     objs = finish(Pf, "WardensFar")
     for o in objs:
         o.name = "WardensFar__far"
@@ -261,12 +341,12 @@ def asset_wardens(variant_i=0):
     L.mason_begin(seed)
     ward_plinth(P, rnd)
     ward_walls(P, rnd)
-    ward_head(P, rnd)
+    ward_head(P, rnd, variant)
     ward_stair(P, rnd)
     ward_door(P)
     objs = finish(P, "Wardens", smooth_keys=()) + L.mason_end("Wardens")
     grade(objs, variant, rnd)
-    far = ward_far()
+    far = ward_far(variant)
     import flicker_lib      # doubled coplanar faces removed, partly covered ones 10 mm proud (Luke, 22 Nov: fix all flickering)
     flicker_lib.fix_objects([o for o in (objs + far) if not o.name.endswith('-colonly')], label=fname)
     export(objs + far, os.path.join(MODELS, fname), "wardens")
@@ -366,8 +446,24 @@ def climb_stair(P, rnd):
 
 
 def climb_far():
+    """The broken watchtower past 150 m: two full walls to 13 m with their merlon stumps, the breached walls (the game's +z one to
+    ~9 m, the +x one to ~7 m) as stepped tops, the plinth, the landing on its posts, the deck: ~200 triangles."""
     Pf = Parts()
-    box(Pf, "stone", (0.0, 0.0, 6.0), (6.9, 6.9, 13.0))
+    box(Pf, "stone", (0.0, 0.0, -1.3), (7.4, 7.4, 2.6))                                  # the plinth
+    box(Pf, "stone", (0.0, 3.0, 6.5), (6.9, 0.9, 13.0))                                  # the game's -z wall, full height
+    box(Pf, "stone", (-3.0, 0.0, 6.5), (0.9, 5.2, 13.0))                                 # the -x wall, full
+    for (x0, x1, top) in ((-3.45, -1.0, 9.6), (-1.0, 1.4, 8.4), (1.4, 3.45, 9.0)):        # the +z wall, breached to ~9 m (ragged)
+        box(Pf, "stone", ((x0 + x1) * 0.5, -3.0, top * 0.5), (x1 - x0, 0.9, top))
+    for (y0, y1, top) in ((2.55, 0.6, 7.6), (0.6, -1.2, 6.4), (-1.2, -2.55, 7.2)):        # the +x wall, breached to ~7 m
+        box(Pf, "stone", (3.0, (y0 + y1) * 0.5, top * 0.5), (0.9, abs(y1 - y0), top))
+    for j in range(4):
+        mh = 0.9 - 0.25 * (j % 2) - 0.1 * j
+        box(Pf, "stone", (-2.2 + 1.45 * j, 3.0, 13.0 + mh * 0.5), (1.0, 0.9, mh))
+    box(Pf, "stone", (0.5, 4.9, 5.8), (10.0, 2.0, 0.4))                                   # the landing
+    for (px, py) in ((-3.0, 4.4), (4.8, 5.4)):
+        box(Pf, "stone", (px, py, 2.9), (0.8, 0.8, 5.8))
+    box(Pf, "stone", (4.6, 0.0, 9.0), (1.9, 9.9, 6.0))                                   # the second flight's mass up the east face
+    box(Pf, "stone", (0.0, 0.0, 11.75), (5.4, 4.6, 0.5))                                 # the deck
     objs = finish(Pf, "ClimbFar")
     for o in objs:
         o.name = "ClimbFar__far"
