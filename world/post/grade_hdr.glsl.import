@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://b8t4s0cyuucme"
+path="res://.godot/imported/grade_hdr.glsl-e2676cb00b76995f589ec45ec2cc0fe1.res"
+
+[deps]
+
+source_file="res://world/post/grade_hdr.glsl"
+dest_files=["res://.godot/imported/grade_hdr.glsl-e2676cb00b76995f589ec45ec2cc0fe1.res"]
+
+[params]
+

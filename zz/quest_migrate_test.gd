@@ -124,7 +124,7 @@ func _task(id: String, old: Array) -> void:
 		ok(int(d.get("v", 1)) == QuestMigrate.SHAPE, tag + ": marked as moved")
 		Travel.story = {"quests": {id: d}}
 		ok(QuestMigrate.run(Travel.story) == 0 and int(d.s) == to, tag + ": a second load moves nothing")
-		ok(Book.step_text(id, to, d) != "", tag + ": the tracker has a line for it")
+		ok(Chains.step_text(id, to, d) != "", tag + ": the tracker has a line for it")
 	# finished: stays finished, the new length, the pick kept
 	var dn := _run_one(id, _entry(old.size(), true, "kept_pick"))
 	ok(bool(dn.d) and int(dn.s) == new.size() and String(dn.p) == "kept_pick", "%s done: stays done (step %d, pick kept)" % [id, int(dn.s)])
