@@ -14,7 +14,6 @@ uniform float span = 1.5;
 uniform float sky_r = 60.0;
 uniform float surge = 0.0;          // 0..1
 uniform float ring = 0.0;           // the shock ring's radius (tangent-plane units)
-uniform vec3 col_rift : source_color = vec3(0.357, 0.176, 0.839);
 uniform vec3 col_lilac : source_color = vec3(0.663, 0.545, 1.0);
 uniform vec3 col_hex : source_color = vec3(0.753, 0.302, 1.0);
 

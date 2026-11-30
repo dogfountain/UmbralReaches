@@ -34,7 +34,8 @@ const Hud := preload("res://ui/hud.gd")
 
 ## r35: the HUD's zone title card is waiting for the loading screen or still on screen (hud.gd
 ## title_busy). Asked, not heard: this banner is built after the arrival card is called, so the
-## zone_entered hold below never covered it. The Journal's own banner (ui/codex.gd) asks the same.
+## zone_entered hold below never covered it. (30 Nov: the Journal's own region banner, which asked the same, is gone; this
+## plate is the only one.)
 static func title_up(n: Node) -> bool:
 	if not n.is_inside_tree():
 		return false

@@ -300,11 +300,13 @@ const SM_HOUSES := {
 	"Drying_Shed": {"w": 8.2, "d": 4.6, "dx": 0.0, "old": [Vector2(14, 10), 90.0], "at": Vector2(345.0, 136.5), "yaw": -100.0},
 	"Stall": {"w": 3.4, "d": 3.8, "dx": 0.0, "old": [Vector2(8, 10), 180.0], "at": Vector2(331.5, 144.5), "yaw": 195.0},
 }
-## The Brine Road and the works (the salt track straight at x 212, the spine along x 217, the pump tower at its end).
+## The Brine Road and the works (the salt track straight at x ROAD_X 318, the spine along x SPINE_X 323.2, the pump tower at its end).
 const ROAD_X := 318.0
 const ROAD_Z1 := 253.5
 const SPINE_X := 323.2
-const FORECOURT := Vector2(253.0, 233.5)             ## z the east kerb stays open: the boiling house's forecourt
+## z from .. to where the east kerb stays open: the boiling house's forecourt. (30 Nov: it was (253, 233.5), a from past
+## the to, so the kerb never opened; the from is now the hall's north end, WORKS_HALL.y - 8 m x WORKS_HALL_K.)
+const FORECOURT := Vector2(211.5, 233.5)
 const TOWER := Vector2(332.0, 245.5)
 const FIELD_A_Z := 194.5                             ## the channel down the gap between each pan field's two rows
 const FIELD_B_Z := 265.2

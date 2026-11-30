@@ -29,8 +29,11 @@ per landmark on approach and kept (at most about twenty-five props in a night). 
 
 ## B1. Regional questlines (five, eight steps each)
 
-`core/story/quest_chains_regions.gd`: for regions that had no long task. Each is clues, a trail (tracks), a coal taken (find), a long lantern walk,
-more clues, a vigil, a choice at a place (three picks, three outcomes, a light or stone left), a turn-in. **The Cutters' Debt** (Ebba Sallow,
+`core/story/quest_chains_regions.gd`: for regions that had no long task. Each was clues, a trail (tracks), a coal taken (find), a long lantern walk,
+more clues, a vigil, a choice at a place (three picks, three outcomes, a light or stone left), a turn-in. (30 Nov, ST-11: the ten regional long tasks here and
+in regions2/3 no longer share that one template: each has its own shape, e.g. The Cairns' Count sets stones in order, The Brine Road holds the Salt Ship's
+stern-lantern, The 4001st Step puts down hollowed cutters; the shapes are in docs/QUEST_DEPTH.md "The regional and favour tasks' shapes", and old saves
+are moved by `core/story/quest_migrate.gd`. Every one still has the lantern walk, a choice at a place and a turn-in.) **The Cutters' Debt** (Ebba Sallow,
 Reedholm; the Lanternwood: whose is the light of the caps), **The Cairns' Count** (Burl, Lastlight; the Thousand Cairns and the lamp tower),
 **What the Oak Remembers** (Hesper Lark, Fallowmere; the Southwood and the Hollow King's hall), **The Brine Road** (Ardel Wick, Saltmarket; the White Pans
 and the Salt Ship, the coal carried to the Spire), **The Arches' Last Page** (Reeve Penn; the dry channel to the castellum). Each is offered once the giver's earlier
@@ -48,8 +51,10 @@ is the lore's rule come true: once the door is shut a half-hollow man walks home
 
 ## B7. The four doors' payoffs
 
-`quest_chains_door_payoffs.gd`: after each door task, a second one at the same threshold: a watch, a scene read whose words follow the pick (three scenes each: what the barrow,
-the castellum, the witch's door and the Nave answered), and a last choice to take what was left or leave it. Offered by the same givers.
+The payoffs are part of the doors now (30 Nov, ST-11: `quest_chains_door_payoffs.gd` is folded into `quest_chains_doors.gd`). Each door task runs on at its threshold
+after the choice: the night after it (a watch), the door's answer read in words that follow the pick (three scenes each: what the barrow, the castellum, the witch's
+door and the Nave answered) with a last choice to take what was left or leave it, then one turn-in. A save with a payoff under way re-opens its door task at the same
+beat (`core/story/quest_migrate.gd`).
 
 ## B3. Barks and small scenes
 
@@ -113,7 +118,7 @@ six more two-person scenes were added. `zz/sound_rework_test` now fails on any b
 
 ## Fourth wave: the critique's remaining items
 
-- **Three more long tasks** (`quest_chains_regions2.gd`, eight steps each, clues / tracks / lantern walk / vigil / a choice, a light or stone left): **The Rim's Three** (Brannoc; the Crowns: Hope, Patience and Homecoming, a coal brought down from the last, where three bells belong: stay, come down, be recast), **The 4001st Step** (Jory; the Saints' Quarry: the brothers' last block, laid as the step before the first, broken, or left for the brother), **The Cold Tenor** (Elspeth; the Founder's Pits and Hild's forge: Edda's fire and the Founder's furnace made one for a night, and what the tenor is for).
+- **Three more long tasks** (`quest_chains_regions2.gd`, eight steps each when written, clues / tracks / lantern walk / vigil / a choice, a light or stone left; since 30 Nov each has its own shape, see B1): **The Rim's Three** (Brannoc; the Crowns: Hope, Patience and Homecoming, a coal brought down from the last, where three bells belong: stay, come down, be recast), **The 4001st Step** (Jory; the Saints' Quarry: the brothers' last block, laid as the step before the first, broken, or left for the brother), **The Cold Tenor** (Elspeth; the Founder's Pits and Hild's forge: Edda's fire and the Founder's furnace made one for a night, and what the tenor is for).
 - **Aurel and the Anchoress answer more of what was done:** his phase II line changes with three bells answered, his last words with the name written in the roll; the Anchoress's last prayer remembers bread and the name said at the wall. The Thornwarden and the Abbot now die without cursing (the moral weight of the first two kills).
 - **The Deeper Night's warning** is in the keep's voice (director.gd `bell_note`): it says it is not a punishment but the valley asking whether you would walk it again.
 - **The pilgrim Oswin is now Joram** in every name, line, task and the lore; his id stays `oswin`, so no save key or flag moves. The collision list in LORE.md is Osric / Ostrin and Hesk / Hild / Hobb / Harrow.
@@ -127,7 +132,7 @@ six more two-person scenes were added. `zz/sound_rework_test` now fails on any b
 **Doors, either order.** Thornwarden: Ring's titan gates (landmark readables), seal, fight (theme, emotes, the death line, Aurel's line on his fall); Abbot: Ossuary room (interior bed), Tally readables, the pick of `bead_count` changes his first count; each fall is a stinger and a silence. After both: objective "speak to Brannoc, then answer one bell" and the keep's hub names the others past the Lines. *Dead end found and fixed:* the nearest bell (Ruan's) was offered only after her whole chain; it now asks nothing first, so the main path never waits on an optional chain. *Contradiction found and fixed:* the objective, the keep and Brannoc all said "four" and "the Marches' among them"; all now say one, any of the eight.
 **The peal.** One bell answered (ring or carry) and Brannoc's task is handed in; the ward on the Crossing opens to heart, crown and a bell; the guards, then the Warden: Aurel's wake line, each answered bell rung in, phases with his lines by the third edict's pick, his last words. If the player never did The Third Edict he still speaks (default lines). The ending beat (silence, the bell, the card) is unchanged; the keep's last conversation now reads the picks.
 **Side lines on that path** (none gates it): the long tasks, the favours, the regions' tasks, the Late Ringer (from the first fire to Ione's fire), the doors and their payoffs, readables and barks.
-**The four doors.** King's Barrow: `wr_stand_down` (Reedholm) then `wr_kings_lamp`, then `wr_door_kings`, then its payoff. Castellum: `ds_water_road` then `ds_door_castellum` then its payoff. Witch: `ds_witchs_price` then `ds_door_witch` then its payoff. Drowned Nave: `er_ringers_candle` then `er_door_nave` then its payoff. Each needs only the previous task in its own chain; each pays a rarity-2 piece; each leaves a light or stone.
+**The four doors.** King's Barrow: `wr_stand_down` (Reedholm) then `wr_kings_lamp`, then `wr_door_kings` (its payoff is part of it now). Castellum: `ds_water_road` then `ds_door_castellum`. Witch: `ds_witchs_price` then `ds_door_witch`. Drowned Nave: `er_ringers_candle` then `er_door_nave`. Each needs only the previous task in its own chain; each pays a rarity-2 piece; each leaves a light or stone.
 **After the door.** The keep tells the ending, offers The Long Walk (five scenes keyed to the picks), then speaks a verdict (six) and the credits (nine lines) and the credits stinger plays; the Deeper Night bell's warning is in his voice.
 
 **Checks of the canon and of each other** (grepped): eight road bells everywhere (seven for the countries and the Shut-Out one), the rim's three are the Order's, forty small bells Brannoc's; "nine winters" throughout; Ione's father (the last ringer) rang on the Stair the week the Night began and is half-hollow, consistent with the lore's rule; Aurel's third edict, the scribe who cut it short, the scratched line "one is still on the Stair" and the stone at the Crossing's foot agree; Edda's apron, the First Hearth and Hild's forge agree.

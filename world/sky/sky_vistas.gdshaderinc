@@ -1,6 +1,6 @@
 // The vistas pass's sky (vortex.gdshader): far ranges on the horizon and the drain veils.
 //
-// Far ranges: two silhouettes painted round the horizon behind the Realm's own mountain ring (RealmRelief.horizon),
+// Far ranges: two silhouettes painted round the horizon behind the Realm's own mountain ring (RealmReliefQ.horizon),
 // so a view from a ridge has layers past the last mesh: the nearer range darker and sharper, the farther one paler,
 // sunk in the haze band, each lighter at its foot where the haze pools. North, where the Crowns are real terrain and
 // the vortex hangs, they sink away. They draw only where no mesh does: the sky is behind everything.

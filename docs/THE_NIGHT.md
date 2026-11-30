@@ -2250,6 +2250,8 @@ What is still outside the sheets: the staff while you are mounted, the fires aft
 
 **Stay.** No fog of war. No revealed-percentage. The journal stays a book. Sheet 80 still caps the walking objective at three lines.
 
+**Since 30 Nov.** Settled the other way: the journal's Map tab (`ui/codex_map.gd`) and its own region banner are deleted. The world map (M, `ui/world_map.gd`) is the one map, and the zone discovery's plate (`core/world/realm/discovery_banner.gd`) is the one banner.
+
 ---
 
 ## Sheet 127 — Picking something up
@@ -3438,11 +3440,11 @@ The book of tasks is one runner and sixty-six names. Most of them are a count, a
 
 **Prove.** Stand still with the plate up and no combat. It is not redrawing. Take a hit. It redraws, then settles. Walk a way-lamp at night. The pool is on the stone, and the fog along that lamp is gone. A crystal's fog is still there. Gloom does not drain because you stood by a way-lamp.
 
-**Stay.** The birds, the pond, and the flocks already tick slower with distance, and a group behind you is not redrawn. Leave that director as it is. The journal map redraws when you open it or pick a place. The Kindling cards redraw when you choose one. The combo line redraws while a name is up. The portrait viewport already turns off when the conversation closes. Those are not this sheet. Sheet 80 still owns the compass and the hotbar. The breath arc, the combat canvas, the memory strip, and the minimap are sheets 184, 190, 191, and 176.
+**Stay.** The birds, the pond, and the flocks already tick slower with distance, and a group behind you is not redrawn. Leave that director as it is. The journal's map is gone (30 Nov; the world map, M, is the one map). The Kindling cards redraw when you choose one. The combo line redraws while a name is up. The portrait viewport already turns off when the conversation closes. Those are not this sheet. Sheet 80 still owns the compass and the hotbar. The breath arc, the combat canvas, the memory strip, and the minimap are sheets 184, 190, 191, and 176.
 
 **Band.** B.
 
-The tasks that are a count, a seal, and a turn-in share one runner, and they already complete when the world says so. The four sentences and the bead count are the ones that disagree with the valley. The rites above are the ones whose glow, bar, or line disagrees with the hit. The animals already slow down as you leave them. The journal map redraws when you open it. None of these sheets are in the game yet. None of them adds a light, a system, or a mesh.
+The tasks that are a count, a seal, and a turn-in share one runner, and they already complete when the world says so. The four sentences and the bead count are the ones that disagree with the valley. The rites above are the ones whose glow, bar, or line disagrees with the hit. The animals already slow down as you leave them. None of these sheets are in the game yet. None of them adds a light, a system, or a mesh.
 
 ## Part XV — the plate, the door, and the size of a ring
 

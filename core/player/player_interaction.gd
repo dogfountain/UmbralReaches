@@ -10,6 +10,10 @@ var _interact_near: Array[Interactable] = []
 var _hold: Interactable = null      ## pressed on a thing with a second action: tap or hold decided on release / HOLD_ALT (SYS-9)
 var _hold_t := 0.0
 
+## Between a prompt's first action and its second (Interactable.can_alt): ui/hud.gd cuts the prompt here and draws the second
+## action on its own key cap with a fill ring (30 Nov).
+const HOLD_SEP := "      hold: "
+
 
 func _init(p: Player) -> void:
 	player = p
@@ -69,7 +73,7 @@ func _scan_interactables() -> void:
 	_hold_tick(best)
 	var hint := best.interact_text() if best else ""
 	if hint != "" and best.can_alt():
-		hint += "      hold: " + best.alt_text()
+		hint += HOLD_SEP + best.alt_text()
 	if hint != player._hint:
 		player._hint = hint
 		Events.interact_hint.emit(hint)
@@ -108,6 +112,13 @@ func _act(it: Interactable, alt: bool) -> void:
 		it.alt_interact(player)
 	else:
 		it.interact(player)
+
+
+## How far a press on the prompt's thing has gone toward its second action, 0..1; 0 when nothing is held (ui/hud.gd's ring).
+func hold_k() -> float:
+	if not is_instance_valid(_hold):
+		return 0.0
+	return clampf(_hold_t / Interactable.HOLD_ALT, 0.0, 1.0)
 
 
 ## A press held on a thing with a second action (SYS-9): released before HOLD_ALT it is the tap (interact), held that long it

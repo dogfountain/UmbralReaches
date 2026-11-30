@@ -58,10 +58,7 @@ func _ready() -> void:
 	_keys("render_scale", [KEY_F4])
 	_keys("toggle_settings", [KEY_F2, KEY_ESCAPE])
 	_keys("benchmark", [KEY_F8])
-	# "release_mouse" has no key (Esc frees the mouse through the pause menu). It stays defined, empty, only while
-	# core/player/player.gd and core/world/fire_road.gd still test it (an undefined action logs an error on every event);
-	# the panels in ui/ no longer test it (30 Nov, UI-26). Drop this line once those two do.
-	_ensure("release_mouse")
+	# (30 Nov, UI-26: the empty "release_mouse" action is gone; nothing tests it. Esc frees the mouse through the pause menu.)
 	_mouse("lock_on", MOUSE_BUTTON_MIDDLE)          # agent C: target lock (pad: right stick click)
 	_button("lock_on", JOY_BUTTON_RIGHT_STICK)
 	_keys("dodge", [KEY_V])                         # agent C: dodge roll

@@ -30,7 +30,7 @@ by that agent) and did not spread any of them again.
 
 - Everything inside Hearthward's frame (the Keg door 17.6, 22.4, the green's fire, the Stair's foot, Hild's forge, the escort's `to` / `stone`): Hearthward stays.
 - `+ Endgame.O2` points in the chains, the map's keep tower, the loading tour's Crossing / Ward Stair / summit: builder-local, O2 is already 464.
-- core/story/guide.gd HOME_R 75 (Hearthward's own people: Hearthward did not move), FAR_MAP 80 / MARK_R 14 / BARK_R 6.5 (teaching triggers, harmless either way), quest_markers FAR 70 and NEAR_HIDE (mark render range), escort SPEED / FAR / WP_R, defend STAY / WAVE_R and `time` (wave clocks, not distances), vigil `time`, photo_mode RADIUS, trail NEAR / LOOK / REACH / CORRIDOR (screen-feel ranges), the minimap RANGES / ENEMY_NEAR / MARK_NEAR / AVAIL_NEAR (a dial's reach, not a place), ui/waypoint, codex_map (reads BOUNDS), world_map_travel REACH 9.
+- core/story/guide.gd HOME_R 75 (Hearthward's own people: Hearthward did not move), FAR_MAP 80 / MARK_R 14 / BARK_R 6.5 (teaching triggers, harmless either way), quest_markers FAR 70 and NEAR_HIDE (mark render range), escort SPEED / FAR / WP_R, defend STAY / WAVE_R and `time` (wave clocks, not distances), vigil `time`, photo_mode RADIUS, trail NEAR / LOOK / REACH / CORRIDOR (screen-feel ranges), the minimap RANGES / ENEMY_NEAR / MARK_NEAR / AVAIL_NEAR (a dial's reach, not a place), ui/waypoint, codex_map (reads BOUNDS; the file is deleted since 30 Nov, the world map is the one map), world_map_travel REACH 9.
 - quest_props.gd, bell_mesh, objective_line, opening_shot and the other Vector literals in core/story: prop-local offsets, UI sizes, camera moves.
 
 ## Judgement calls I am unsure of

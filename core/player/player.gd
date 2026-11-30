@@ -320,8 +320,6 @@ func _unhandled_input(event: InputEvent) -> void:
 		_recentre = false
 		_yaw -= event.relative.x * mouse_sensitivity
 		_pitch = clampf(_pitch - event.relative.y * mouse_sensitivity * (-1.0 if invert_y else 1.0), pitch_min, pitch_max)
-	elif event.is_action_pressed("release_mouse"):
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	elif event.is_action_pressed("interact"):
 		Phys.at_tick(_interact_pressed)                    # its rays (sight, the Tether's anchor, the ground to get down on) on the physics tick
 	elif event.is_action_pressed("lock_on"):

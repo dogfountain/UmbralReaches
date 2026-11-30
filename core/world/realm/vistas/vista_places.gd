@@ -1,7 +1,7 @@
 extends RefCounted
 ## The vistas pass's places, called from realm_vistas.gd (RealmPois REACH_POIS: reserve() before the stamp and the
 ## flora, build() after), beside its moon shafts and lookouts. What makes the doubled Realm read from a ridge or a
-## road bend, on top of the landform (RealmRelief) and the sky (world/sky/sky_vistas.gdshaderinc):
+## road bend, on top of the landform (RealmReliefQ, land_q/relief_q.gd) and the sky (world/sky/sky_vistas.gdshaderinc):
 ##
 ## - The March beacons: the Order's signal towers on the high ground at the Marches' edge, one in sight of the next, out
 ##   since the sky went dark (tools/blender/vista_beacon.py). Two stand on the downs' scarp, over the Long Arches and

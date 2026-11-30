@@ -3,7 +3,7 @@ extends RefCounted
 ## own landform (a fell, a ridge, a basin, a valley) and pulls the towns flat; left at that, the open country between
 ## them read as level boards from above and from the road. This adds what open country has: long swells and vales a
 ## couple of hundred metres across, smaller hills on their backs, and dales wandering down between them, all warped so
-## nothing lines up. Only beyond the Marches (outside MARCH_W, RealmReaches.MARCH_BOUNDS spread): the old Realm's and the Marches'
+## nothing lines up. Only beyond the Marches (outside RealmReaches.MARCH_BOUNDS, world frame): the old Realm's and the Marches'
 ## ground carries rounds of placements tuned to it (lore carriers, secrets, POIs, the villagers' stops), and relief
 ## there tipped them off their spots; the Far Reaches' slots get a level pad each.
 ##
@@ -97,7 +97,7 @@ static func relief(x: float, z: float, h: float, bw: PackedFloat32Array) -> floa
 	if open <= 0.01:
 		return h
 	var p := Vector2(x, z)
-	var far := smoothstep(0.0, 24.0, RealmLayout._out_dist(p, MARCH_W))
+	var far := smoothstep(0.0, 24.0, RealmLayout._out_dist(p, RealmReaches.MARCH_BOUNDS))
 	if far <= 0.0:
 		return _swells(p, h, open)
 	var k := open * far * _free(p)
@@ -138,9 +138,6 @@ const OLD_KEEP := [
 	[Vector2(211.5, -52.5), 18.0, 30.0],       # the Lanternless Moor's tor
 ]
 
-## The Marches' bounds in the world (RealmReaches.MARCH_BOUNDS is the old frame's: x -260..260, z -150..240), spread.
-const MARCH_W := Rect2(-390.0, -241.5, 780.0, 585.0)
-
 static func _swells(p: Vector2, h: float, open: float) -> float:
 	var k := open * _free(p)
 	if k <= 0.001:
@@ -177,7 +174,7 @@ static func micro(x: float, z: float, h: float, bw: PackedFloat32Array) -> float
 	var k := open * _free(p)
 	if k <= 0.001:
 		return h
-	if MARCH_W.has_point(p):
+	if RealmReaches.MARCH_BOUNDS.has_point(p):
 		for e: Array in OLD_KEEP:
 			k *= smoothstep(float(e[1]), float(e[2]), p.distance_to(e[0]))
 			if k <= 0.001:

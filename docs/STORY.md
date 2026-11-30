@@ -59,7 +59,11 @@ the road to the three who hold the valley, and the ending after the Ascended War
    castellum or the witch's hollow, the Drowned Nave) it ends a step at the entrance, with a hook for that lane.
 4d. **The story's long tasks** (r39; docs/r39/story_quests_npcs.md): The Third Edict (Perrin), The Lamp-Road (Odile), The Name on the Roll
    (Ione), What the Horn Was For (Lowe), The Vow's Cell (Tamsin), each with a choice made at a place and read by the ending; and four
-   tasks (`quest_chains_doors.gd`) that close the dungeon hooks of the Reaches at their thresholds.
+   tasks (`quest_chains_doors.gd`) that close the dungeon hooks of the Reaches at their thresholds (each door's payoff, the night
+   after the choice and the door's answer, is part of its task since 30 Nov). The regions' long tasks (`quest_chains_regions*.gd`, ten)
+   and the named people's favours (`quest_chains_favours2.gd`, seven) no longer share one template: since 30 Nov (ST-11) each has
+   its own shape (docs/QUEST_DEPTH.md, "The regional and favour tasks' shapes"); saves begun on the old shapes are moved by
+   `core/story/quest_migrate.gd`.
 5. **Ending**, one beat (`story.gd` `_ending` / `_ending_tick`). The Warden's fall raises no toasts
    (boss_arena skips "falls.", summit_dress and reactivity say nothing for him). 1.5 s after the
    bar drops: *The sky stops turning.*, while the vortex's spin eases to **zero** over ~9 s

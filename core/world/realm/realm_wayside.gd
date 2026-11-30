@@ -70,13 +70,11 @@ static var _sraid: Array = []                ## per site index: a raid floor (it
 static var _loose := false                   ## the named places' last resort: nearer the rounds and the ways (see _force)
 
 
-## A/B: the world without the wayside and the flora's layers.
-static func off() -> bool:
+static func off() -> bool:                   ## A/B: the world without the wayside and the flora's layers
 	return "--no-density" in OS.get_cmdline_user_args() or "--no-wayside" in OS.get_cmdline_user_args()
 
 
-## REACH_POIS' reserve step: nothing here (the plan waits for the flora's start, when every landmark is registered).
-static func reserve(_root: Node) -> void:
+static func reserve(_root: Node) -> void:    ## REACH_POIS' reserve step: nothing (the plan waits for the flora's start)
 	pass
 
 
@@ -304,20 +302,22 @@ static func _fits(kind: String, q: Vector2, yaw: float) -> float:
 	for kp: Array in _kgrid.get(Vector2i(floori(q.x / CELL), floori(q.y / CELL)), []):
 		if q.distance_to(kp[0]) < _keep_d(float(kp[1]), r, kp.size() > 2):
 			return _no("keep-out")
-	for sx: float in [-262.0, 262.0]:
-		if absf(q.x - sx) < r + 1.0:
-			return _no("nav seam")
-	# the March Wall (x +-155 across the old Realm) and its gates: the wall's own dressing stands there
+	# the nav tiles' seams, RealmNav's own cuts (30 Nov: were the old frame's x +-262, z 86 / 246; the z cuts cross the middle tiles only)
+	if absf(absf(q.x) - RealmNav.REACH_X) < r + 1.0:
+		return _no("nav seam")
+	if absf(q.x) < RealmNav.REACH_X + r + 1.0:
+		for sz: float in [RealmNav.NORTH_Z, RealmNav.SPLIT_Z, RealmNav.SOUTH_Z]:
+			if absf(q.y - sz) < r + 1.0:
+				return _no("nav seam")
+	# the March Wall (x +-MARCH_WALL_X, 232.5, across the old Realm) and its gates: the wall's own dressing stands there
 	if q.y < RealmLayout.OLD_BOUNDS.end.y + 2.0 and absf(absf(q.x) - RealmLayout.MARCH_WALL_X) < r + 3.0:
 		return _no("march wall")
 	for gq: Vector2 in RealmLayout.MARCH_GATES:
 		if q.distance_to(gq) < r + 14.0:
 			return _no("march wall")
-	for sz: float in [86.0, 246.0]:
-		if absf(q.y - sz) < r + 1.0:
-			return _no("nav seam")
-	if Rect2(-51.0, -199.5, 102.0, 171.0).has_point(q) or Rect2(-103.0, 201.0, 114, 54).has_point(q):
-		return NAN                                   # the rift and the Ossuary's pit
+	# the rift (its home box, kept clear since, and the chasm's own, + Endgame.O2: 30 Nov) and the Ossuary's pit
+	if Rect2(-51.0, -199.5, 102.0, 171.0).has_point(q) or Rect2(Vector2(-51.0, -199.5) + Endgame.O2, Vector2(102.0, 171.0)).has_point(q) or Rect2(-103.0, 201.0, 114, 54).has_point(q):
+		return NAN
 	var pd := RealmLayout.path_dist(q)
 	if kind == "milestone":
 		if pd < 1.4 or pd > 3.4:

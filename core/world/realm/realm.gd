@@ -113,6 +113,7 @@ static func reset_registries() -> void:
 const _STATIC_CACHES := {
 	"res://core/world/props_w2/w2_models.gd": ["_mats", "_scenes"],
 	"res://core/world/gothic.gd": ["_gobo"],
+	"res://core/world/realm/rift/threshold.gd": ["_watcher_mats"],   # (30 Nov: the Watcher materials outlived the night)
 	"res://core/world/realm/realm_assets.gd": ["_mats", "_meshes"],
 	"res://core/world/realm/rock_kit.gd": ["_meshes", "_mats", "_shapes", "_lib", "_hull_of", "_fam_of", "_fades"],
 	"res://core/world/realm/tree_gen.gd": ["_cache"],

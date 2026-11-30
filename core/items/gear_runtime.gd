@@ -364,8 +364,7 @@ static func _gear_key() -> String:
 		return "O"
 	for e: InputEvent in InputMap.action_get_events("gear"):
 		if e is InputEventKey:
-			var k := e as InputEventKey
-			return OS.get_keycode_string(k.physical_keycode if k.physical_keycode != KEY_NONE else k.keycode)
+			return InputSetup.key_name(e as InputEventKey)     # (30 Nov, UI-13: the layout's own letter)
 	return "O"
 
 
