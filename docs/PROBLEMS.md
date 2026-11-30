@@ -482,9 +482,8 @@ Strips from `zz/wanderer_clips_review` on lavapipe (the real runtime, the GPU cl
   fell from ~140,000 px to ~2,000 over the 62 views, scattered single slivers (the Ossuary's slate, folk, beam ends).
   NOT fixed: the TERRAIN shows ~40,000 px of back faces as thin strips along ridges and site edges (TerrainTile_* near and
   _far): in the shaded stills the ground behind them draws and nothing is missing, so they are folded or overlapping strips,
-  not holes; not looked into. Two signature landmarks have no model yet: art/models/landmarks/falling_mountain.glb and
-  moonbridge.glb (and the ring and hermit camp) are "not authored yet, skipped" in the build log: the Falling Mountain and the
-  Moonbridge are their land, water and lights only. The DROWNED TOWER has one since 29 Nov (tools/blender/landmark_drowned_tower.py:
+  not holes; not looked into. Landmark models: falling_mountain.glb (+ _far), moonbridge.glb (+ _far, + moonbridge_ring.glb)
+  exist now (checked 30 Nov, art/models/landmarks/); hermit_camp.glb too (built 30 Nov afternoon, tools/blender/landmark_hermit_camp.py). The DROWNED TOWER has one since 29 Nov (tools/blender/landmark_drowned_tower.py:
   drowned_tower.glb + _far + drowned_causeway.glb; the island, a leaning tower with a 212-tread stair, the room, the roof, the causeway).
 - **Things that did not reach the ground (29 Nov; Luke: "look at the bottom of the crystals and the bottom of the structure of the
   chain going into the sky, do they plant into the ground properly? ... make sure theres no transparency below. Check also for
@@ -640,6 +639,28 @@ anti-aliasing off) makes the dither plain on near ferns; this is the likeliest t
 Cards inside 1.1 m of the camera (2.75 m overhead) also dither out by design. The rust bracken (palette 1.5, 0.84, 0.46) reads as
 embers under a moonlit clearing: its peak is 244 of 255 in red, the same luminance as the green fern beside it (the palette is
 luminance-matched), so it is a colour choice, not a lighting fault.
+
+- **The 30 Nov audit: thirteen auditors, then a fixer per area** (Luke, 29 Nov: "every stone must be unturned", then
+  "implement all when critique comes back, we are trying to make the game triple a"). The reports and the fix logs are kept in
+  `docs/audit_30nov/` (01-13 the critiques, `fix_*.md` what was done, with "Not done" and the reason for each). Commits
+  1dd9277..fd843b4, one per area. Checked here, headless: every script compiles (`tools/parse_all.gd`, 1,253), the quick tier
+  is green (36), all 140 shaders compile on Vulkan (`zz/shader_check`, llvmpipe) and both water shaders. Not seen in the game
+  yet: none of it. The world tests and the stills come next.
+  - Changes Luke will notice: the camera sits closer (spring 4.4 -> 3.7 m, fov 58 -> 54, 0.12 m to the right); every
+    conversation is framed and 18 cutscenes play (a Cinematics setting turns them off); quests open one from another, one per
+    giver at a time; five acts, one boss each; the Anchoress can die; a pause menu, Brightness and Text Scale; new weather
+    beds and close thunder; the Moonbridge and the Falling Mountain re-sculpted; the old Ascension terrain is hidden under the
+    Realm (main.tscn, a text edit, no rebake).
+  - The crash on quit: `core/util/task_ledger.gd` now tracks threaded work and the quit drains it (PERF-1). NOT confirmed:
+    it needs `zz/placement_test` six times clean.
+  - Luke's calls, left as they were: the default anti-aliasing (Off); QUICK_SCALES' 1.0 "native" against the 960 cap (LL-16);
+    `thread_model=2` (+12-20 % fps against a teardown risk, PERF-2); MAP-5 a per-region budget (it reverses the 15 and 24 Nov
+    density asks); MAP-8 the Charnel Abbey's light (dark lancets or an open nave, against the 21 Nov redesign); MAP-10 the moor;
+    the tuft palettes; EN-16 camp density (the 40 % cut of 22 Nov stays); a seen wolf for the howl (no new ground beasts);
+    ART-5 one tile course height for every masonry kit; the Pit Hall's squint (about an hour of Blender when wanted).
+  - Cannot be done here: new animation clips (the watch's swordplay, drinkers, a pilgrim's walk-off use existing clips and
+    posed code); recorded voices; anything that needs a windowed run to judge (LL-26 terrain geomorph, the flora dithers, the
+    Great Elk and the white hart built blind in `zz/beast_studio`).
 
 ## 13. The order to do it in
 
