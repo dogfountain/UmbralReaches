@@ -24,6 +24,8 @@ static var _blasts: Array[Vector4] = []      ## xyz, radius
 static var _blast_t: Array[float] = []       ## age (s)
 static var _blast_s: Array[float] = []       ## strength 0..1
 static var _sent_k := -1.0
+static var _sent_body := Vector4(INF, INF, INF, INF)
+static var _sent_vel := Vector4(INF, INF, INF, INF)
 
 
 ## A blast of air out from `at` (a spell landing, a shock ring, a heavy hit). radius: m it reaches; strength 0..1.
@@ -43,8 +45,14 @@ static func step(dt: float, centre: Vector3, vel: Vector3, on: bool) -> void:
 	var spd := vel.length()
 	_body = Vector4(centre.x, centre.y, centre.z, (BODY_R + BODY_R_SPD * minf(spd, 12.0)) if on else 0.0)
 	_vel = Vector4(vel.x, vel.y, vel.z, spd if on else 0.0)
-	RenderingServer.global_shader_parameter_set(&"air_body", _body)
-	RenderingServer.global_shader_parameter_set(&"air_vel", _vel)
+	# a global write only when the body has moved a centimetre or its speed changed (30 Nov, WX-25: both were written every frame,
+	# standing still too, against the rule weather_wind.gd states: a global write is a renderer update)
+	if (_body - _sent_body).length_squared() > 0.0001:
+		_sent_body = _body
+		RenderingServer.global_shader_parameter_set(&"air_body", _body)
+	if (_vel - _sent_vel).length_squared() > 0.0025:
+		_sent_vel = _vel
+		RenderingServer.global_shader_parameter_set(&"air_vel", _vel)
 	# the strongest live blast is the one the shaders see (two at once are rare and the stronger hides the other)
 	var best := -1
 	var best_k := 0.0
@@ -80,7 +88,8 @@ static func velocity() -> Vector4:
 	return _vel
 
 
-## The live blast the attractors follow: xyz, front radius (w), and its strength in `out_k[0]`. Returns false when none.
+## The live blast the attractors follow, into `out`: [centre (Vector3), front radius (m), strength]: the strength is `out[2]` (30 Nov,
+## WX-24: this said `out_k[0]`). Returns false when none.
 static func live_blast(out: Array) -> bool:
 	var best := -1
 	var best_k := 0.0
@@ -106,3 +115,5 @@ static func reset() -> void:
 	_body = Vector4(0.0, -500.0, 0.0, 0.0)
 	_vel = Vector4.ZERO
 	_sent_k = -1.0
+	_sent_body = Vector4(INF, INF, INF, INF)
+	_sent_vel = Vector4(INF, INF, INF, INF)

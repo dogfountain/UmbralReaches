@@ -12,7 +12,10 @@ extends Node
 ##   LIGHT     WxState.flash / flash_dir / flash_col every frame (the sky, the air, the lighting's contract read them), a pooled omni at the
 ##             foot of a near strike, and the "flash" directional light from the strike's side (sharp shadows at High), which stands down
 ##             when the lighting system renders the contract (WxState.lit_by_director).
-##   THUNDER   arrives after the flash by distance / 343 m/s: a sharp crack near, a long roll far, the Weather's `thundered` signal.
+##   THUNDER   arrives after the flash by distance / 343 m/s: a sharp crack near, a long roll far, the Weather's `thundered` signal. Its queue,
+##             players and the fires' crackle are weather_voices.gd's (30 Nov, WX-1: a strike's countdown no longer dies with its slot).
+##             At most CLOSE_CAP close strikes a minute: the rest go up into the cloud as sheet lightning or land beyond the close ring
+##             (WX-2: a storm at its peak cracked overhead every 3-5 s for two minutes; the silence between strikes is the tension).
 ##   STRIKES   a strike seeks HIGH ground (of five looks near its pick the highest); it scorches it and, for dry lightning, starts a grass
 ##             fire. If the wanderer stands exposed on a rise in a storm, a strike may come for him, telegraphed 1.4 s ahead.
 ##   METEORS   the starfall: streaks across the sky (a burning head, a tail that burns out) and now and then one that comes DOWN in view:
@@ -36,6 +39,8 @@ const NightFx := preload("res://core/world/night_life/night_fx.gd")
 const BoltMesh := preload("res://core/weather/weather_bolt_mesh.gd")
 const WxTrees := preload("res://core/weather/weather_trees.gd")
 const ImpactFx := preload("res://core/weather/weather_bolt_fx.gd")
+const Voices := preload("res://core/weather/weather_voices.gd")
+const CueBank := preload("res://core/audio/cue_bank.gd")
 
 const SKY_R := BoltMesh.SKY_R
 const SOUND_MS := 343.0
@@ -44,6 +49,8 @@ const SCORCHES := 6
 const HIGH_LOOKS := 5
 const REAL_D := 300.0                        ## a strike nearer than this stands in the world (the far plane is 420 m)
 const METEOR_SLOTS := 2
+const FIRES := 6                             ## grass fires burning at once at most (bolts and ember hail alike: one cap, WX-13)
+const CLOSE_CAP := 4                         ## close strikes (under Sounds.CLOSE_M) a minute at most, the wanderer's own aside
 
 
 var weather: Variant                         ## the Weather node (core/life/wildlife/weather.gd)
@@ -61,8 +68,8 @@ var _lights: Array[OmniLight3D] = []
 var _key: DirectionalLight3D
 var _scorch: Array[Dictionary] = []
 var _scorch_i := 0
-var _snd: Array[AudioStreamPlayer3D] = []
-var _snd_i := 0
+var voices: Node                            ## the thunder queue, the fires' crackle, the meteors' rush (weather_voices.gd)
+var _close_ms: Array[int] = []              ## when the close strikes of the last minute fell (the cap)
 var _pend: Array[Dictionary] = []           ## strikes called for the wanderer: {t, at}
 var _auto_t := 0.0
 var _storm := false                         ## a bolt-throwing weather is on (checked every 0.25 s)
@@ -73,7 +80,6 @@ var _fire_t := 0.0
 var _sheet_t := 3.0
 var _sheet := {"t": -1.0, "gain": 0.0, "dir": Vector3.UP, "len": 0.5}
 var _met: Array[Dictionary] = []            ## meteor slots: {mi, mat, t, dur, a, b, at, land, near, dist, warned}
-var _booms: Array[Dictionary] = []          ## impacts whose sound and shock are still on their way: {t, at, dist, big}
 var _stones: Array[Dictionary] = []         ## cooling stones: {at, t, life, key}
 var _flash_imp := {"t": -1.0, "gain": 0.0, "at": Vector3.ZERO}
 var _tex: ImageTexture
@@ -106,7 +112,7 @@ func setup(w: Variant, d: Variant, t: int, seed_v: int) -> void:
 		add_child(mi)
 		var bm := ArrayMesh.new()
 		mi.mesh = bm
-		_slots.append({"mi": mi, "mat": mat, "mesh": bm, "t": -1.0, "gain": 1.0, "dist": 0.0, "at": Vector3.ZERO, "snd": -1.0, "near": false, "kind": 0, "real": false})
+		_slots.append({"mi": mi, "mat": mat, "mesh": bm, "t": -1.0, "gain": 1.0, "dist": 0.0, "at": Vector3.ZERO, "near": false, "kind": 0, "real": false})
 	for i in METEOR_SLOTS:
 		var mat2 := ShaderMaterial.new()
 		mat2.shader = BOLT_SH
@@ -163,15 +169,9 @@ func setup(w: Variant, d: Variant, t: int, seed_v: int) -> void:
 		q.top_level = true
 		add_child(q)
 		_scorch.append({"mi": q, "mat": m, "t": -1.0, "life": 60.0, "pos": Vector3.ZERO, "fire": false})
-	for i in 3:
-		var p := AudioStreamPlayer3D.new()
-		p.name = "Thunder%d" % i
-		p.bus = &"AmbOut" if AudioServer.get_bus_index("AmbOut") >= 0 else &"Ambience"
-		p.attenuation_model = AudioStreamPlayer3D.ATTENUATION_DISABLED
-		p.panning_strength = 0.6
-		p.doppler_tracking = AudioStreamPlayer3D.DOPPLER_TRACKING_DISABLED
-		add_child(p)
-		_snd.append(p)
+	voices = Voices.new()
+	add_child(voices)
+	voices.setup(self, seed_v)
 	# the recorded thunder loads once, here (behind the loading cover), never at the first strike
 	Sounds.warm()
 
@@ -195,7 +195,7 @@ func _process(delta: float) -> void:
 	_streaks(dt, cp, fwd)
 	_meteors_step(dt, cp)
 	_bombs(dt, cp, fwd)
-	_booms_step(dt, cp)
+	voices.step(dt, cp)
 	_stones_step(dt)
 	_sheets(dt, cp, fwd)
 	trees.step(dt)
@@ -207,9 +207,9 @@ func _process(delta: float) -> void:
 ## Anything of this system on the go: a bolt, a sheet, a roll, a queued strike, a meteor, a boom, a cooling stone, a scorch, a fire, a
 ## burning tree, a starfall or ember hail, or a storm (the 0.25 s check in _auto).
 func _active() -> bool:
-	if _storm or not _pend.is_empty() or not _queue.is_empty() or not _booms.is_empty() or not _stones.is_empty() or not fires.is_empty():
+	if _storm or not _pend.is_empty() or not _queue.is_empty() or voices.busy() or not _stones.is_empty() or not fires.is_empty():
 		return true
-	if _roll_t >= 0.0 or float(_sheet.t) >= 0.0 or float(_flash_imp.t) >= 0.0 or not trees._burning.is_empty():
+	if _roll_t >= 0.0 or float(_sheet.t) >= 0.0 or float(_flash_imp.t) >= 0.0 or not trees.burning().is_empty():
 		return true
 	if WxState.get_w("starfall") >= 0.05 or WxState.get_w("ember_hail") >= 0.05:
 		return true
@@ -246,6 +246,17 @@ func _auto(dt: float, cp: Vector3, fwd: Vector3) -> void:
 			var at := _pick(e, cp, fwd, bk)
 			if at == Vector3.INF:
 				continue
+			if not _close_ok(at, cp):
+				# over the minute's close strikes: half go up into the cloud as sheet lightning (with its far roll), half land beyond the
+				# close ring along the same bearing, so the storm still shows and rolls without a crack overhead every few seconds
+				if rng.randf() < 0.5:
+					_sheet_t = 0.0
+					continue
+				var out := Vector2(at.x - cp.x, at.z - cp.z)
+				out = (out.normalized() if out.length() > 1.0 else Vector2(fwd.x, fwd.z).normalized()) * rng.randf_range(Sounds.CLOSE_M + 40.0, 900.0)
+				var ob := RealmLayout.OUTER.grow(-8.0)
+				var q := Vector2(clampf(cp.x + out.x, ob.position.x, ob.end.x), clampf(cp.z + out.y, ob.position.y, ob.end.y))
+				at = Vector3(q.x, RL.height_at(q.x, q.y), q.y)
 			# a fire-starting bolt (dry lightning) often finds a tree: it splits, burns and smokes
 			if bool(bk.get("fire", false)) and k == 0 and rng.randf() < 0.45 and at.distance_to(cp) < 380.0:
 				var ti: int = trees.near(Vector2(at.x, at.z), 45.0)
@@ -294,9 +305,10 @@ func _pick(e: Dictionary, cp: Vector3, fwd: Vector3, bk: Dictionary) -> Vector3:
 	return best
 
 
-## The wanderer stands in the open on a rise: his ground is 2.5 m above the mean of eight points 22 m round him, and no roof is over him.
+## The wanderer stands in the open on a rise: his ground is 2.5 m above the mean of eight points 22 m round him, and no roof or crown is
+## over his head (WxState.open_sky, weather_play.gd's ray from his head; 30 Nov, WX-5: it was the camera's ray).
 func _exposed(p: Node3D) -> bool:
-	if float(weather.get("outdoor")) < 0.5:
+	if WxState.open_sky < 0.5:
 		return false
 	var pos := p.global_position
 	var sum := 0.0
@@ -304,6 +316,16 @@ func _exposed(p: Node3D) -> bool:
 		var a := float(i) * TAU / 8.0
 		sum += RL.height_at(pos.x + cos(a) * 22.0, pos.z + sin(a) * 22.0)
 	return pos.y - sum / 8.0 > 2.5
+
+
+## Whether a strike at `at` may land: always beyond the close ring; inside it, while fewer than CLOSE_CAP fell there this minute.
+func _close_ok(at: Vector3, cp: Vector3) -> bool:
+	if Vector2(at.x - cp.x, at.z - cp.z).length() >= Sounds.CLOSE_M:
+		return true
+	var now := Time.get_ticks_msec()
+	while not _close_ms.is_empty() and now - _close_ms[0] > 60000:
+		_close_ms.pop_front()
+	return _close_ms.size() < CLOSE_CAP
 
 
 func _pending(dt: float) -> void:
@@ -315,6 +337,7 @@ func _pending(dt: float) -> void:
 		if not bool(p.told):
 			p.told = true
 			NightFx.burst(at + Vector3(0, 0.3, 0), Color(0.7, 0.8, 1.6), "arena_mark", Vector3.UP)
+			voices.static_rise(at)                   # the air crackles round him as the charge builds (WX-5: the warning was only seen)
 		elif float(p.t) < 0.7 and not bool(p.get("told2", false)):
 			p.told2 = true
 			NightFx.burst(at + Vector3(0, 1.2, 0), Color(1.0, 1.2, 2.0), "kindle", Vector3.UP)
@@ -325,7 +348,8 @@ func _pending(dt: float) -> void:
 
 
 ## A forked bolt at `at` (a world point on the ground). opts: fire (start a grass fire), seek (called for the wanderer: hurts within 3 m),
-## delay (seconds to wait first).
+## delay (seconds to wait first), crown (where the bolt itself ends when that is not the ground: a struck tree's top; the scorch, the
+## fire and the impact stay at `at`).
 func strike(at: Vector3, col: Color, opts := {}) -> Dictionary:
 	var dl := float(opts.get("delay", 0.0))
 	if dl > 0.0:
@@ -337,9 +361,10 @@ func strike(at: Vector3, col: Color, opts := {}) -> Dictionary:
 	var cp := cam.global_position if cam != null else Vector3.ZERO
 	var dist := maxf(Vector2(at.x - cp.x, at.z - cp.z).length(), 25.0)
 	var real := dist < REAL_D
-	var top := Vector3(at.x, at.y + (rng.randf_range(190.0, 260.0) if real else rng.randf_range(420.0, 650.0)), at.z)
+	var tip: Vector3 = opts.get("crown", at)
+	var top := Vector3(tip.x, tip.y + (rng.randf_range(190.0, 260.0) if real else rng.randf_range(420.0, 650.0)), tip.z)
 	var mi: MeshInstance3D = slot.mi
-	BoltMesh.bolt(rng.randi(), cp, at, top, dist, real, slot.mesh)
+	BoltMesh.bolt(rng.randi(), cp, tip, top, dist, real, slot.mesh)
 	mi.mesh = slot.mesh
 	mi.global_transform = Transform3D(Basis.IDENTITY, cp)
 	var mat: ShaderMaterial = slot.mat
@@ -352,13 +377,16 @@ func strike(at: Vector3, col: Color, opts := {}) -> Dictionary:
 	slot.at = at
 	slot.real = real
 	slot.col = col
-	slot.snd = dist / SOUND_MS / maxf(float(director.get("speed")), 1.0)
+	var delay := dist / SOUND_MS / maxf(float(director.get("speed")), 1.0)
+	voices.strike(at, dist, delay)
+	if dist < Sounds.CLOSE_M:
+		_close_ms.append(Time.get_ticks_msec())
 	slot.near = dist < 650.0
 	slot.kind = 1 if bool(opts.get("fire", false)) else 0
 	mi.visible = true
 	strikes += 1
 	var high := WxState.strike_risk > 0.0 and at.y > cp.y + 3.0
-	last = {"at": at, "dist": dist, "delay": float(slot.snd), "near": slot.near, "high": high}
+	last = {"at": at, "dist": dist, "delay": delay, "near": slot.near, "high": high}
 	if weather != null:
 		weather.note_strike(last)
 	# the foot of the bolt scorches the ground (near ones; far ones are too far to see their mark), and may light the grass
@@ -375,19 +403,24 @@ func strike(at: Vector3, col: Color, opts := {}) -> Dictionary:
 			if v != null:
 				v.take_wound(32.0, at + Vector3(0, 6, 0))
 	if bool(opts.get("fire", false)) and rng.randf() < 0.65 and dist < 700.0:
-		fires.append({"pos": at, "t": 0.0, "life": rng.randf_range(22.0, 34.0), "key": "fire%d" % (strikes % 5), "light": {}})
-		if fires.size() > 4:
-			WxState.set_local(String(fires[0].key), {})
-			fires.remove_at(0)
+		fires.append({"pos": at, "t": 0.0, "life": rng.randf_range(22.0, 34.0), "key": "fire%d" % (strikes % FIRES), "light": {}})
+		_cap_fires()
 	return last
 
 
 ## A grass fire at `at` with no bolt (ember hail's spots: core/weather/cover_sim.gd): it spreads over 20-30 s and burns out to a black ring.
 func grass_fire(at: Vector3) -> void:
 	fires.append({"pos": at, "t": 0.0, "life": rng.randf_range(20.0, 30.0), "rate": rng.randf_range(0.2, 0.34)})
-	if fires.size() > 6:
-		fires.remove_at(0)
+	_cap_fires()
 	CoverSim.mark(Vector2(at.x, at.z), 1.5, {"char": 1.0, "heat": 1.0})
+
+
+## The oldest fire goes out past FIRES (30 Nov, WX-13: a grass fire of the ember hail has no light key, and the bolts' cap read
+## `fires[0].key` and raised "Invalid access to key"; two caps, 4 and 6, now one).
+func _cap_fires() -> void:
+	while fires.size() > FIRES:
+		WxState.set_local(String(fires[0].get("key", "")), {})
+		fires.remove_at(0)
 
 
 func _free_slot() -> Dictionary:
@@ -411,13 +444,7 @@ func _sheets(dt: float, cp: Vector3, fwd: Vector3) -> void:
 	if _roll_t >= 0.0:
 		_roll_t -= dt
 		if _roll_t < 0.0:
-			var p := _snd[_snd_i]
-			_snd_i = (_snd_i + 1) % _snd.size()
-			Sounds.fit(p, "far", 2400.0, rng)
-			p.pitch_scale = rng.randf_range(0.72, 0.9)
-			p.volume_db = rng.randf_range(-17.0, -13.0)
-			p.global_position = cp + _roll_dir * 25.0
-			p.play()
+			voices.roll(_roll_dir, 0.0)
 	var i := _queue.size() - 1
 	while i >= 0:
 		var q := _queue[i]
@@ -467,10 +494,6 @@ func _animate(dt: float, cp: Vector3) -> void:
 		(s.mat as ShaderMaterial).set_shader_parameter("flash", f if float(s.t) < 0.5 else 0.0)
 		if not bool(s.real):
 			mi.global_position = cp                  # the sky rides with the camera: the bolt keeps its direction
-		if float(s.snd) >= 0.0:
-			s.snd = float(s.snd) - dt
-			if float(s.snd) < 0.0:
-				_thunder(s)
 		if float(s.t) > 1.0:
 			s.t = -1.0
 			mi.visible = false
@@ -539,26 +562,6 @@ func _animate(dt: float, cp: Vector3) -> void:
 	else:
 		_key.light_energy = 0.0
 		_key.visible = false
-
-
-func _thunder(s: Dictionary) -> void:
-	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
-	var cp := cam.global_position if cam != null else Vector3.ZERO
-	var at: Vector3 = s.at
-	var dir := at - cp
-	dir.y = 0.0
-	dir = dir.normalized() if dir.length() > 0.1 else Vector3.FORWARD
-	var p := _snd[_snd_i]
-	_snd_i = (_snd_i + 1) % _snd.size()
-	var dist := float(s.dist)
-	p.global_position = cp + dir * 25.0 + Vector3(0, 6, 0)
-	var kind := Sounds.kind_for(dist)
-	Sounds.fit(p, kind, dist, rng)
-	p.pitch_scale = Sounds.pitch_for(kind, dist, rng)
-	p.volume_db = Sounds.volume_for(kind, dist)
-	p.play()
-	if weather != null:
-		weather.thundered.emit(at)
 
 
 # --- scorch and fire -----------------------------------------------------------------------------------------------
@@ -741,6 +744,9 @@ func fall_meteor(at: Vector3, warn := false, dur := -1.0) -> void:
 	if warn:
 		NightFx.burst(at + Vector3(0, 0.3, 0), Color(2.4, 1.1, 0.4), "arena_mark", Vector3.UP)
 		WxState.set_local("warn", {"pos": at + Vector3(0, 1.0, 0), "color": Color(1.0, 0.55, 0.25), "energy": 1.5, "range": 9.0})
+		CueBank.play_at("meteor_warn", at + Vector3(0, 1.0, 0), 0.0)        # a rising whine over the marked spot (WX-22)
+	else:
+		voices.meteor(at, cp, float(m.dur))                                  # the tearing rush as it comes down, by its bearing
 	mi.visible = not warn
 	meteors += 1
 
@@ -776,6 +782,7 @@ func _meteors_step(dt: float, cp: Vector3) -> void:
 		if t >= 0.0 and t0 < 0.0:
 			mi.visible = true
 			WxState.set_local("warn", {})
+			voices.meteor(m.at, cp, float(m.dur))
 		var dur := float(m.dur)
 		var head := clampf(t / dur, 0.0, 1.0)
 		if not bool(m.land):
@@ -825,7 +832,7 @@ func _land(m: Dictionary, cp: Vector3) -> void:
 		WxState.set_local(String(_stones[0].key), {})
 		_stones.remove_at(0)
 	ground_impact(at, 6.0, "meteor")
-	_booms.append({"t": dist / SOUND_MS, "at": at, "dist": dist, "big": big})
+	voices.boom(at, dist, dist / SOUND_MS, big)
 	if bool(m.near):
 		var player := get_tree().get_first_node_in_group(Groups.PLAYER) as Node3D if is_inside_tree() else null
 		if player != null and player.global_position.distance_to(at) < 4.5:
@@ -834,34 +841,6 @@ func _land(m: Dictionary, cp: Vector3) -> void:
 				v.take_wound(30.0, at + Vector3(0, 4, 0))
 	if weather != null:
 		weather.note_strike({"at": at, "dist": dist, "delay": dist / SOUND_MS, "near": dist < 650.0})
-
-
-func _booms_step(dt: float, cp: Vector3) -> void:
-	var i := _booms.size() - 1
-	while i >= 0:
-		var b := _booms[i]
-		b.t = float(b.t) - dt
-		if float(b.t) <= 0.0:
-			var at: Vector3 = b.at
-			var dist := float(b.dist)
-			var p := _snd[_snd_i]
-			_snd_i = (_snd_i + 1) % _snd.size()
-			var dir := at - cp
-			dir.y = 0.0
-			p.global_position = cp + (dir.normalized() if dir.length() > 0.1 else Vector3.FORWARD) * 25.0
-			Sounds.fit(p, "close", maxf(dist, 120.0), rng)
-			p.pitch_scale = rng.randf_range(0.5, 0.62)
-			p.volume_db = lerpf(2.0, -9.0, clampf((dist - 40.0) / 300.0, 0.0, 1.0))
-			p.play()
-			var player := get_tree().get_first_node_in_group(Groups.PLAYER) if is_inside_tree() else null
-			if player != null:
-				var cc: Variant = player.get("camera_ctl")
-				if cc != null:
-					cc.kick_dir(clampf(70.0 / dist, 0.08, 1.0), (cp - at).normalized())
-			if weather != null:
-				weather.thundered.emit(at)
-			_booms.remove_at(i)
-		i -= 1
 
 
 ## The stones a meteor leaves: glowing in the crater, cooling over a minute (a local light, through the lighting's budget).

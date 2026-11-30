@@ -7,6 +7,7 @@ extends Node
 const WxState := preload("res://core/weather/wx_state.gd")
 const NightFx := preload("res://core/world/night_life/night_fx.gd")
 const Flora := preload("res://core/world/realm/realm_flora.gd")
+const TickPhase := preload("res://core/util/tick_phase.gd")
 const TREE_CELL := 32.0                      ## the lookup grid (m)
 const BURNING := 3                           ## trees burning at once at most
 ## the same burst options the bolts throw (Vfx pools an emitter per colour and options: warmed by the bolts)
@@ -31,6 +32,11 @@ func setup(b: Node) -> void:
 func step(dt: float) -> void:
 	_index()
 	_burn(dt)
+
+
+## The struck trees burning now: {top, base, h, t, life, ...} (read, not changed: weather_voices.gd hears them, the bolts keep stepping).
+func burning() -> Array[Dictionary]:
+	return _burning
 
 
 # --- the grid and the strikes ------------------------------------------------------------------------------------------------------
@@ -75,12 +81,15 @@ func near(p: Vector2, r: float) -> int:
 
 ## Lightning finds tree `i` (RealmFlora.trees): the bolt to its crown, the trunk split with a burst of splinters and sparks, then it
 ## burns: flames licking up the crown, a smoke column leaning on the wind, a fire's light (a local light) for most of a minute.
+## The strike's ground is the tree's foot (30 Nov, WX-14: the crown was passed as the ground, so the 7 m scorch disc hung flat in the
+## leaves for 70 s and the grass fire burned up there, out of reach); only the bolt itself ends at the crown. Its crackle is
+## weather_voices.gd's (the nearest burning things are heard).
 func strike(i: int, col: Color) -> void:
 	var t: Array = Flora.trees[i]
 	var base: Vector3 = t[0]
 	var h := float(t[3])
 	var top := base + Vector3(0, h * 0.92, 0)
-	bolts.strike(top, col, {"fire": true})
+	bolts.strike(base, col, {"fire": true, "crown": top})
 	Vfx.burst(base + Vector3(0, h * 0.55, 0), Color(2.2, 1.4, 0.6), FRAGMENTS)
 	Vfx.burst(base + Vector3(0, h * 0.45, 0), Color(0.2, 0.15, 0.1, 1.0), DEBRIS)
 	if _burning.size() >= BURNING:
@@ -105,13 +114,13 @@ func _burn(dt: float) -> void:
 		var base: Vector3 = b.base
 		b.tick = float(b.tick) - dt
 		if float(b.tick) <= 0.0:
-			b.tick = 0.22
+			b.tick = TickPhase.next(float(b.tick), 0.22)          # its phase kept (the periodic-tick rule: umbral-donts)
 			var y := h * rng.randf_range(0.45, 0.95)
 			var r := h * 0.12
 			NightFx.burst(base + Vector3(rng.randf_range(-r, r), y, rng.randf_range(-r, r)), Color(2.2, 0.85, 0.25), "kindle", Vector3.UP, clampf(k, 0.2, 1.0))
 		b.smoke = float(b.smoke) - dt
 		if float(b.smoke) <= 0.0:
-			b.smoke = 1.4
+			b.smoke = TickPhase.next(float(b.smoke), 1.4)
 			Vfx.burst(base + Vector3(0, h, 0), COL_SMOKE, SMOKE)
 		var bl: Dictionary = b.light
 		bl.pos = base + Vector3(0, h * 0.7, 0)

@@ -3,7 +3,8 @@ extends Node
 ## memory. It reads what the night is doing and cross-fades stems (score_stems.gd) on its own "Score" bus under the Music bus:
 ##   explore   the act's bed (Hearthward's warm D minor; the peal's bells rising; Aurel's tritone and his count) at a whisper, and
 ##             now and then a motif: the region's (village, wood, fen, heights, crypt) or the act's bell motif
-##   tension   a hostile thing within 45 m (a minor second beating, a thin tremolo), rising as it nears
+##   tension   a hostile thing within 45 m that has NOTICED the wanderer (a minor second beating, a thin tremolo), rising as it nears
+##             (30 Nov, WX-19: any awake foe counted, so the music gave away a pack that had not seen you yet)
 ##   combat    blows dealt or taken in the last five seconds: the war drum, then, as the exchange heats, the snares and the sixteenths
 ##   aftermath the last foe falls: a slow choir and one bell falling every five seconds for twenty-two seconds, the act's bed gone
 ##   rest      by a lit fire the act's bed comes up and nothing else plays
@@ -15,6 +16,14 @@ extends Node
 ## lyre/pads (scape_music.gd) are switched off. A suite not on disk leaves everything exactly as before.
 ## A boss's own theme (boss_themes.gd) takes the whole floor while it plays. Nothing here renders on the main thread; a stem not
 ## yet rendered is simply not played. `Settings.score_intensity` scales the bus. No class_name.
+## THE WEATHER'S COLOUR (30 Nov, WX-19: nothing in the score read the weather): once a second the intense weather at the camera
+## (WxState) is read as three colours, eased over seconds:
+##   storm   a storm, a gale, hail, a downpour, a blizzard, a dust or ash storm, a tornado: the storm is the soundscape, so the bed's
+##           bright layer draws back, its floor comes up a little, and no region piece begins while it rages
+##   dread   a blood moon, a void or eclipse storm: the tension stem sounds low under the explore bed (something is watching)
+##   wonder  an aurora, a starfall: the bed's high layer lifts
+## AN ACT TURNING (WX-23): the next act's suite is loaded as a great one is engaged, and until it is ready the suite that is sounding
+## carries on (the lyre and the synth stems came back for a moment while the old suite froze at its last levels).
 
 const Stems := preload("res://core/audio/score_stems.gd")
 const FoeIndex := preload("res://core/enemy/foe_index.gd")
@@ -23,7 +32,10 @@ const MixDirector := preload("res://core/audio/mix_director.gd")
 const Suites := preload("res://core/audio/score_suites.gd")
 const MusicBank := preload("res://core/audio/music_bank.gd")
 const TickPhase := preload("res://core/util/tick_phase.gd")
-
+const WxState := preload("res://core/weather/wx_state.gd")
+const STORMS := ["thunderstorm", "torrential_rain", "gale", "hailstorm", "monsoon", "tornado", "blizzard", "dust_storm", "ash_storm", "ember_hail", "freezing_sleet"]
+const DREADS := ["blood_moon", "void_storm", "eclipse_storm"]
+const WONDERS := ["aurora_storm", "starfall"]
 const BUS := &"Score"
 const DB := {"tension": -22.0, "combat_lo": -15.0, "combat_hi": -18.0, "aftermath": -20.0, "act1": -26.0, "act2": -26.0, "act3": -26.0,
 	"hour_dusk": -28.0, "hour_late": -28.0, "hour_dawn": -27.0, "ending": -25.0}
@@ -82,6 +94,11 @@ var interior := ""                  ## the interior piece that has the floor (""
 var _cue_until := 0                 ## msec
 var _cue_k := 0.0
 var _interior_k := 0.0
+var wx_storm := 0.0                 ## the weather's colours now (eased; tests and the debug overlay)
+var wx_dread := 0.0
+var wx_wonder := 0.0
+var _wx_want := Vector3.ZERO        ## storm, dread, wonder as read on the last sense tick
+var _hold_suite := ""               ## the suite carrying on while the act's own loads
 
 
 func _ready() -> void:
@@ -106,6 +123,7 @@ func _ready() -> void:
 	Events.combat_damage.connect(func(_t: Node, _a: float, _c: bool, _s: StringName, _at: Vector3) -> void: _hit())
 	Events.player_hurt.connect(func(_a: float, _f: Vector3) -> void: _hit())
 	Events.boss_slain.connect(func(_id: String) -> void: silence(7.0))
+	Events.boss_engaged.connect(func(_b: Node, _t: String) -> void: _preload_next())
 	Events.hollowed.connect(func() -> void: silence(6.0))
 	_suites = Suites.new()
 	_suites.name = "Suites"
@@ -190,6 +208,10 @@ func _process(dt: float) -> void:
 		_after_until = now + 22000
 	_was_fight = fight
 	var restful := ambience != null and ambience.music != null and String(ambience.music.get("state")) == "rest"
+	var wk := 1.0 - exp(-dt / 4.0)
+	wx_storm = lerpf(wx_storm, _wx_want.x, wk)
+	wx_dread = lerpf(wx_dread, _wx_want.y, wk)
+	wx_wonder = lerpf(wx_wonder, _wx_want.z, wk)
 	quiet_k = move_toward(quiet_k, 0.0 if now < silence_until else 1.0, dt / (1.5 if now < silence_until else 4.0))
 	var tens_t := clampf((NEAR_FAR - _near_d) / (NEAR_FAR - NEAR_CLOSE), 0.0, 1.0)
 	tension = move_toward(tension, 0.0 if (quiet or restful or fight) else tens_t, dt / (2.5 if tens_t > tension else 5.0))
@@ -216,7 +238,7 @@ func _process(dt: float) -> void:
 		_drive_suite(dt, bed)
 		return
 	_stems_off = false
-	_level("tension", tension * quiet_k)
+	_level("tension", maxf(tension, 0.3 * wx_dread * (0.0 if (fight or themed or restful) else 1.0)) * quiet_k)
 	_level("combat_lo", combat * quiet_k)
 	_level("combat_hi", hot * combat * quiet_k)
 	_level("aftermath", aftermath * quiet_k)
@@ -264,7 +286,7 @@ func _drive_suite(dt: float, bed: float) -> void:
 	if cue_kind == "bed":
 		breath = lerpf(breath, 1.0, _cue_k)
 	var explore := bed * (1.0 + rest * 0.4)
-	var region_on: bool = _suites.region_step(region, explore if region != "" else 0.0, dt)
+	var region_on: bool = _suites.region_step(region, explore * (1.0 - wx_storm) if region != "" else 0.0, dt)       # no region piece begins in a storm
 	var k_bed := explore * breath if (region == "" and interior == "") else 0.0
 	var rest_k := rest * quiet_k
 	var qk := quiet_k
@@ -281,12 +303,13 @@ func _drive_suite(dt: float, bed: float) -> void:
 	var h_dusk := 1.0 - smoothstep(0.1, 0.3, hc)
 	var h_late := smoothstep(0.5, 0.62, hc) * (1.0 - smoothstep(0.84, 0.92, hc))
 	var h_dawn := smoothstep(0.88, 0.97, hc)
-	var m_low := 1.0 - 0.3 * h_dusk + 0.2 * h_late - 0.25 * h_dawn
+	var m_low := (1.0 - 0.3 * h_dusk + 0.2 * h_late - 0.25 * h_dawn) * (1.0 + 0.25 * wx_storm)
 	var m_mid := 1.0 - 0.45 * h_dusk - 0.1 * h_dawn
-	var m_high := 1.0 + 0.1 * h_dusk - 0.35 * h_late + 0.45 * h_dawn
-	_suites.drive(SUITE_OF_ACT[act], {
+	var m_high := (1.0 + 0.1 * h_dusk - 0.35 * h_late + 0.45 * h_dawn) * (1.0 - 0.6 * wx_storm) * (1.0 + 0.35 * wx_wonder)
+	var dread := 0.3 * wx_dread * (1.0 - combat) * (1.0 - rest)
+	_suites.drive(SUITE_OF_ACT[act] if _hold_suite == "" else _hold_suite, {
 		"bed_low": maxf(k_bed * m_low, rest_k * REST_LOW), "bed_mid": maxf(k_bed * 0.9 * m_mid, rest_k * REST_MID), "bed_high": k_bed * m_high * (1.0 - rest * 0.6),
-		"tension": tension * qk, "combat_lo": combat * qk, "combat_hi": hot * combat * qk, "aftermath": aftermath * qk, "rest": rest_k},
+		"tension": maxf(tension, dread) * qk, "combat_lo": combat * qk, "combat_hi": hot * combat * qk, "aftermath": aftermath * qk, "rest": rest_k},
 		String(_suites.voice_id).begins_with("interior_") and (combat > 0.05 or tension > 0.3))      # a fight in a room: the act's suite at once, not on the room's bar line
 	composed = true
 	if (region_on or _use_suite) and _motif.playing:
@@ -319,16 +342,38 @@ func _sense(now: int) -> void:
 	for n3 in FoeIndex.around(get_tree(), p, 0.0):                # every awake foe is in it (and a few resting: skipped)
 		if not n3.is_inside_tree() or not n3.can_process() or n3.is_queued_for_deletion():
 			continue
+		if n3 is Enemy and not (n3 as Enemy).is_alert():
+			continue                                              # awake but unaware of him (the HUD's threat cues read the same state)
 		best = minf(best, n3.global_position.distance_to(p))
 	_near_d = best
+	_wx_want = Vector3(_wx_max(STORMS), _wx_max(DREADS), _wx_max(WONDERS))
 	if now % 5000 < 600:
 		_refresh_act()
 	var was := _use_suite
-	_use_suite = _suites != null and bool(_suites.ready_for(SUITE_OF_ACT[act]))
+	var suite_ready := _suites != null and bool(_suites.ready_for(SUITE_OF_ACT[act]))
+	# the act turned and its suite is still loading: the one sounding carries on until it is ready (then the bar-line hand-over)
+	_hold_suite = String(_suites.voice_id) if (not suite_ready and _suites != null and String(_suites.voice_id) != "" and _use_suite) else ""
+	_use_suite = suite_ready or _hold_suite != ""
 	if _use_suite != was and ambience != null and ambience.music != null:
 		ambience.music.set("composed", _use_suite)         # the generative lyre and pads step aside while the composed score plays
 	if not _use_suite:
 		composed = false
+
+
+## The strongest weight among `ids` at the camera now.
+static func _wx_max(ids: Array) -> float:
+	var m := 0.0
+	for id: String in ids:
+		m = maxf(m, WxState.get_w(id))
+	return m
+
+
+## A great one is engaged: the suite of the act that follows its fall is loaded now, so the act's turn has its music ready.
+func _preload_next() -> void:
+	var nxt := clampi(act + 1, 1, 3) if act > 0 else 0
+	MusicBank.preload_async(SUITE_OF_ACT[nxt])
+	if act >= 3:
+		MusicBank.preload_async(SUITE_OF_ACT[0])
 
 
 func _family() -> String:

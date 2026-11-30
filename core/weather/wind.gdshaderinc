@@ -13,6 +13,7 @@
 
 #ifndef UMBRAL_WIND_INC
 #define UMBRAL_WIND_INC
+#include "res://core/world/realm/flora/flora_hash.gdshaderinc"   // flora_keep: a stable hash (30 Nov, LL-51: the sine hash on world positions lost precision far from the origin)
 global uniform vec2 wind_dir;
 global uniform float wind_strength;
 global uniform vec2 wind_gust;
@@ -49,7 +50,7 @@ vec3 wx_tree(vec3 wp, vec3 org, float t) {
 	}
 	vec2 d = wx_dir();
 	float tg = wx_clock(t);
-	float hs = fract(sin(dot(org.xz, vec2(12.9898, 78.233))) * 43758.5453) * 6.2832;
+	float hs = flora_keep(org.xz) * 6.2832;
 	float crest = 0.5 + 0.5 * sin((dot(org.xz, d) - tg) * 0.07);
 	float lean = wind_strength * (0.35 + 0.65 * crest) + wx_shear * smoothstep(0.35, 1.0, crest) * 0.7;
 	// a gale bends the crowns hard: up to three times the lean (about 2.5 m at a 14 m top), the calm night untouched
@@ -72,7 +73,7 @@ vec3 wx_tree(vec3 wp, vec3 org, float t) {
 vec3 wx_tree_authored(vec3 wp, vec3 org, vec2 sway) {
 	vec2 d = wx_dir();
 	float tg = wx_clock(0.0);
-	float hs = fract(sin(dot(org.xz, vec2(12.9898, 78.233))) * 43758.5453) * 6.2832;
+	float hs = flora_keep(org.xz) * 6.2832;
 	float crest = 0.5 + 0.5 * sin((dot(org.xz, d) - tg) * 0.07);
 	float lean = wind_strength * (0.35 + 0.65 * crest) + wx_shear * smoothstep(0.35, 1.0, crest) * 0.7;
 	float h = clamp(wp.y - org.y, 0.0, 14.0);

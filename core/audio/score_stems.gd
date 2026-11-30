@@ -14,6 +14,7 @@ extends RefCounted
 
 const Kit := preload("res://core/audio/synth_kit.gd")
 const GenCache := preload("res://core/world/realm/gen_cache.gd")
+const TaskLedger := preload("res://core/util/task_ledger.gd")
 const SELF := "res://core/audio/score_stems.gd"
 const VERSION := 1
 
@@ -32,13 +33,13 @@ static func warm() -> void:
 	if _task >= 0:
 		return
 	_stop = false
-	_task = WorkerThreadPool.add_task(_work, false, "score_stems")
+	_task = TaskLedger.add(_work, "score_stems")
 
 
 static func release() -> void:
 	if _task >= 0:
 		_stop = true
-		WorkerThreadPool.wait_for_task_completion(_task)
+		TaskLedger.wait(_task)
 	_stop = false
 	_task = -1
 	_mutex.lock()

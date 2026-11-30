@@ -430,7 +430,7 @@ func _process(delta: float) -> void:
 	_acc += delta
 	_snap_t -= delta
 	if _snap_t <= 0.0 and not _snap_busy:
-		_snap_t = SAVE_EVERY
+		_snap_t = TickPhase.next(_snap_t, SAVE_EVERY)
 		_snapshot()
 	_probe_t -= delta
 	if _probe_t <= 0.0 and not _probe_busy:
@@ -757,10 +757,17 @@ func _probe_done(data: PackedByteArray) -> void:
 	_ground_from(out)
 
 
-## The wanderer's footing from the cover under him: what he walks on, how fast, how slick, how loud.
+## The wanderer's footing from the cover under him: what he walks on, how fast, how slick, how loud. Under a roof or walled in
+## (WxState.shelter), or more than 4 m below the land's surface (a cave, a deep hall, the crypt), the cover above is not his ground:
+## bare footing (30 Nov, WX-12: the probe samples x and z only, so after a blizzard he was slowed, muffled and slid on the snow and ice
+## lying on the slope over the tavern, a cave or a hall). A glazed puddle is ice, not a splash.
 func _ground_from(v: PackedFloat32Array) -> void:
 	if v.size() < 16:
 		v = PackedFloat32Array([0.0, WxState.ground_wet * 0.5, 0.0, WxState.ground_frost * 0.5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
+	var pl := get_tree().get_first_node_in_group(Groups.PLAYER) as Node3D if is_inside_tree() else null
+	if WxState.shelter > 0.5 or (pl != null and pl.global_position.y < RL.height_at(pl.global_position.x, pl.global_position.z) - 4.0):
+		v = PackedFloat32Array()
+		v.resize(16)
 	WxState.here = v
 	var snow := v[0]
 	var water := v[1]
@@ -769,10 +776,10 @@ func _ground_from(v: PackedFloat32Array) -> void:
 	var surf := ""
 	if snow > 0.3:
 		surf = "snow"
-	elif water > 0.62:
-		surf = "puddle"
 	elif ice > 0.55:
 		surf = "ice"
+	elif water > 0.62:
+		surf = "puddle"
 	elif ash > 0.35:
 		surf = "ash"
 	elif water > 0.3:

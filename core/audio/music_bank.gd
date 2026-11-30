@@ -12,6 +12,7 @@ extends RefCounted
 ## Load by path: const MusicBank := preload("res://core/audio/music_bank.gd")
 
 const Manifest := preload("res://core/audio/music_manifest.gd")
+const TaskLedger := preload("res://core/util/task_ledger.gd")
 const DIR := "res://art/audio/music/"
 
 static var _have := {}                  ## id -> bool (files exist), cached
@@ -46,7 +47,7 @@ static func preload_async(id: String) -> void:
 	for stem: String in (info(id)["stems"] as Dictionary):
 		var p := path_of(id, stem)
 		if not _streams.has(id + "/" + stem) and ResourceLoader.load_threaded_get_status(p) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
-			ResourceLoader.load_threaded_request(p)
+			TaskLedger.load_request(p)
 
 
 static func ready(id: String) -> bool:
@@ -57,7 +58,7 @@ static func ready(id: String) -> bool:
 			continue
 		var st := ResourceLoader.load_threaded_get_status(path_of(id, stem))
 		if st == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
-			ResourceLoader.load_threaded_request(path_of(id, stem))
+			TaskLedger.load_request(path_of(id, stem))
 			return false
 		if st != ResourceLoader.THREAD_LOAD_LOADED:
 			return false
@@ -73,7 +74,7 @@ static func stream(id: String, stem: String) -> AudioStream:
 	var p := path_of(id, stem)
 	var s: Resource = null
 	if ResourceLoader.load_threaded_get_status(p) == ResourceLoader.THREAD_LOAD_LOADED:
-		s = ResourceLoader.load_threaded_get(p)
+		s = TaskLedger.load_get(p)
 	elif ResourceLoader.load_threaded_get_status(p) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
 		s = load(p)                                 # never asked for ahead: a synchronous load (one stem, once)
 	if s == null:
@@ -101,6 +102,6 @@ static func release() -> void:
 		for stem: String in (Manifest.PIECES[id]["stems"] as Dictionary):
 			var p := path_of(id, stem)
 			if ResourceLoader.load_threaded_get_status(p) == ResourceLoader.THREAD_LOAD_LOADED:
-				ResourceLoader.load_threaded_get(p)
+				TaskLedger.load_get(p)
 	_streams.clear()
 	_have.clear()

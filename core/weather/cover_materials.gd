@@ -17,6 +17,7 @@ extends Node
 ## Cost: one extra uniform branch per pixel on a clear night; the cover's reads while a cover lies. Variants made so far are listed by
 ## `shaders()` for the loading cover (stream_warm.gd draws each once). Load by path (no class_name).
 
+const NodeHooks := preload("res://core/util/node_hooks.gd")
 const MASTER := "res://core/weather/cover_master.gdshader"
 const CHECK_PER_FRAME := 400
 
@@ -41,7 +42,7 @@ static func attach(root: Node) -> void:
 
 
 func _ready() -> void:
-	get_tree().node_added.connect(_on_added)
+	NodeHooks.watch(self, &"GeometryInstance3D", _on_added)      # one node_added hook for the tree (core/util/node_hooks.gd, perf audit PERF-8)
 	# whatever was built before this node existed
 	_scan.call_deferred(get_tree().root)
 

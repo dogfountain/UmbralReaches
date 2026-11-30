@@ -9,7 +9,11 @@ extends RefCounted
 ##   slot      "air" (rain, wind, snow, dust: what falls and blows), "sky" (what the heavens do), "ground" (fog, wisps, tremors): at most one
 ##             event of each slot at a time, so the night never holds two things fighting for the same channel
 ##   weight    relative frequency in the scheduler
-##   home      region ids (RealmLayout.REGIONS) it lives in; empty = a roaming front that crosses the Realm from a direction
+##   home      region ids (RealmLayout.REGIONS) it lives in; empty = a roaming front that crosses the Realm from a direction. The Far Reaches
+##             (realm_reaches.gd) are homes too (30 Nov, WX-8: every home was a core region, so the Lanternwood never had wisps and the
+##             Greyfell a fog bank in one night of a hundred): the meres and the Nave keep fog and wisps, the Lanternwood's lamps draw
+##             wisps through its fog, the Greyfell, the Bellfall and the Cairns take the cold, the Kings' Barrows the ghost mist, the
+##             Long Arches and Fallowmere the dust, the barrow heath and the arches the dry lightning, Fallowmere's fields the locusts
 ##   r         radius of its body in metres; speed m/s of its travel (roaming) or drift; life = [ease in, hold, ease out] seconds
 ##   night     [from, to] night-clock window (0..1) it may begin in
 ##   over      what it asks of the old front machinery (Weather.state: mist, rain, wind): the rain beds, splashes, wet ground, banks follow
@@ -24,7 +28,7 @@ extends RefCounted
 ##   bolt      rate (strikes a minute at full), col, high (share seeking high ground), dry (no rain), fire (a strike starts a grass fire), scorch
 ##   shear/gale/wet/ice   the wind shear and gale the foliage reads, the ground's wetness and ice wishes
 ##   fogd/fogv  depth fog start offset (m, negative = nearer) and volumetric fog density added at full
-##   beds      sound beds (weather_synth.gd names) -> level 0..1 at full
+##   beds      sound beds (weather_synth.gd names; weather_audio.gd plays the recorded bed of the same name when imported) -> level 0..1 at full
 ##   play      sight, fire (x fire reach), speed, push (m/s along the wind), regen, dim (moon light), pull (a funnel), hit {kind, wound, every}
 const KINDS := {
 	"thunderstorm": {"name": "Thunderstorm", "slot": "air", "weight": 9.0, "home": [], "r": 280.0, "speed": 6.0, "life": [40.0, 130.0, 40.0],
@@ -62,13 +66,13 @@ const KINDS := {
 		"light": {"col": Color(1.0, 0.4, 0.12), "e": 0.16, "key_mul": 0.3, "cloud_cover": 0.9, "cloud_speed": 5.0, "ambient_mul": 0.9, "ambient_tint": Color(1.15, 0.8, 0.65), "sky_emission": 0.5, "sky_tint": Color(1.0, 0.4, 0.1), "sky_dir": Vector3(0.0, 1.0, 0.0), "fire_mul": 1.1, "lamp_flicker": 1.4, "ember": 1.0}, "post": {"tint": Color(1.0, 0.35, 0.1, 0.12), "vig": 0.2},
 		"shear": 0.3, "beds": {"fire": 0.6, "hail": 0.5},
 		"play": {"sight": 0.8, "cover": 1.0, "hit": {"kind": "ember", "wound": 3.0, "every": 2.4}}},
-	"blizzard": {"name": "Blizzard", "slot": "air", "weight": 6.0, "home": ["crags", "anchorholds", "plinth", "quarry", "summit"], "r": 170.0, "speed": 0.0, "life": [45.0, 110.0, 40.0],
+	"blizzard": {"name": "Blizzard", "slot": "air", "weight": 6.0, "home": ["crags", "anchorholds", "plinth", "quarry", "summit", "greyfell", "bellfall", "cairns"], "r": 170.0, "speed": 0.0, "life": [45.0, 110.0, 40.0],
 		"over": {"wind": 1.0, "mist": 0.6}, "pre": "snow", "pn": 1.0,
 		"sky": {"cover": 1.0, "a": Color(0.1, 0.13, 0.19), "b": Color(0.55, 0.65, 0.82), "wall": 1.0},
 		"light": {"col": Color(0.6, 0.75, 1.0), "e": 0.12, "key_mul": 0.35, "key_color": Color(0.9, 0.95, 1.05), "cloud_cover": 1.0, "cloud_speed": 12.0, "ambient_mul": 1.6, "ambient_tint": Color(0.92, 0.96, 1.05), "fog_density_add": 0.02, "fog_albedo": Color(1.0, 1.0, 1.05), "fog_emission": Color(0.02, 0.022, 0.028), "shaft_mul": 0.15, "fire_mul": 0.8, "lamp_flicker": 1.5, "sparkle": 0.6, "exposure_bias": 0.35}, "post": {"frost": 0.85, "tint": Color(0.7, 0.8, 1.0, 0.18), "vig": 0.3},
 		"shear": 0.8, "gale": 0.9, "ice": 1.0, "fogd": -44.0, "fogv": 0.006, "beds": {"blizzard": 1.0, "gale": 0.4},
 		"play": {"sight": 0.45, "speed": 0.86, "push": 3.0, "fire": 0.85}},
-	"freezing_sleet": {"name": "Freezing sleet and frost", "slot": "air", "weight": 6.0, "home": ["crags", "moor", "anchorholds", "plinth", "summit", "sorrow"], "r": 190.0, "speed": 0.0, "life": [40.0, 100.0, 40.0],
+	"freezing_sleet": {"name": "Freezing sleet and frost", "slot": "air", "weight": 6.0, "home": ["crags", "moor", "anchorholds", "plinth", "summit", "sorrow", "greyfell", "bellfall", "cairns"], "r": 190.0, "speed": 0.0, "life": [40.0, 100.0, 40.0],
 		"over": {"rain": 0.8, "mist": 0.35, "wind": 0.5}, "pre": "sleet", "pn": 0.85,
 		"sky": {"cover": 0.9, "a": Color(0.06, 0.09, 0.14), "b": Color(0.45, 0.6, 0.78), "wall": 1.0},
 		"light": {"col": Color(0.5, 0.7, 1.0), "e": 0.08, "key_mul": 0.4, "key_color": Color(0.8, 0.9, 1.1), "cloud_cover": 0.85, "cloud_speed": 6.0, "ambient_mul": 0.95, "ambient_tint": Color(0.82, 0.92, 1.12), "fire_mul": 0.85, "wet_spec": 0.8, "sparkle": 1.0}, "post": {"frost": 0.55, "lens": 0.3, "vig": 0.2},
@@ -81,12 +85,12 @@ const KINDS := {
 		"bolt": {"rate": 4.0, "col": Color(0.8, 1.2, 1.1), "high": 0.3},
 		"shear": 0.45, "wet": 0.6, "ice": 0.3, "fogd": -20.0, "beds": {"hail": 1.0, "rumble": 0.3},
 		"play": {"sight": 0.8, "fire": 0.85, "cover": 1.0, "hit": {"kind": "hail", "wound": 2.0, "every": 3.0}}},
-	"fog_bank": {"name": "Rolling fog bank", "slot": "ground", "weight": 10.0, "home": ["fen", "mere", "downs", "stillwater", "sorrow", "necropolis", "thornwood", "holds", "road"], "r": 170.0, "speed": 0.0, "life": [60.0, 140.0, 50.0],
+	"fog_bank": {"name": "Rolling fog bank", "slot": "ground", "weight": 10.0, "home": ["fen", "mere", "downs", "stillwater", "sorrow", "necropolis", "thornwood", "holds", "road", "reedmere", "nave", "lanternwood"], "r": 170.0, "speed": 0.0, "life": [60.0, 140.0, 50.0],
 		"over": {"mist": 1.0, "wind": 0.05}, "pre": "", "pn": 0.0,
 		"sky": {"cover": 0.45, "a": Color(0.1, 0.12, 0.18), "b": Color(0.4, 0.46, 0.6), "wall": 1.0},
 		"light": {"col": Color(0.5, 0.6, 0.85), "e": 0.16, "key_mul": 0.7, "cloud_cover": 0.45, "cloud_speed": 1.0, "ambient_mul": 1.1, "fog_density_add": 0.02, "fog_albedo": Color(0.95, 0.98, 1.05), "fog_aniso": 0.1, "shaft_mul": 1.8, "wet_spec": 0.4, "exposure_bias": 0.1}, "post": {"tint": Color(0.6, 0.7, 0.85, 0.1), "vig": 0.18},
 		"wet": 0.4, "fogd": -52.0, "fogv": 0.009, "beds": {"ghost": 0.12}, "play": {"sight": 0.33}},
-	"dust_storm": {"name": "Dust storm", "slot": "air", "weight": 5.0, "home": ["saltpans", "downs", "saltmarket", "road"], "r": 200.0, "speed": 0.0, "life": [40.0, 100.0, 40.0],
+	"dust_storm": {"name": "Dust storm", "slot": "air", "weight": 5.0, "home": ["saltpans", "downs", "saltmarket", "road", "arches", "fallow"], "r": 200.0, "speed": 0.0, "life": [40.0, 100.0, 40.0],
 		"over": {"wind": 0.9}, "pre": "dust", "pn": 1.0, "pre2": "debris", "pn2": 0.5,
 		"sky": {"cover": 0.75, "a": Color(0.2, 0.15, 0.1), "b": Color(0.7, 0.55, 0.3), "wall": 1.0},
 		"light": {"col": Color(0.9, 0.7, 0.4), "e": 0.18, "key_mul": 0.5, "key_color": Color(1.0, 0.62, 0.35), "cloud_cover": 0.75, "cloud_speed": 14.0, "ambient_mul": 1.4, "ambient_tint": Color(1.15, 0.88, 0.6), "fog_density_add": 0.015, "fog_albedo": Color(1.05, 0.78, 0.5), "fog_emission": Color(0.02, 0.012, 0.005), "shaft_mul": 0.5, "fire_mul": 1.1, "lamp_flicker": 1.6}, "post": {"tint": Color(0.6, 0.45, 0.25, 0.2), "vig": 0.3},
@@ -96,7 +100,7 @@ const KINDS := {
 		"over": {"wind": 0.15}, "pre": "", "pn": 0.0,
 		"sky": {"cover": 0.15, "a": Color(0.4, 0.02, 0.03), "b": Color(1.0, 0.1, 0.1), "blood": 1.0},
 		"light": {"col": Color(1.0, 0.1, 0.08), "e": 0.2, "key_mul": 1.6, "key_color": Color(1.0, 0.18, 0.12), "cloud_cover": 0.1, "ambient_mul": 0.9, "ambient_tint": Color(1.2, 0.55, 0.55), "sky_emission": 0.2, "sky_tint": Color(0.8, 0.05, 0.05), "sky_dir": Vector3(0.0, 1.0, 0.0), "shaft_mul": 1.4}, "post": {"tint": Color(0.85, 0.04, 0.04, 0.17), "vig": 0.28},
-		"beds": {"blood": 1.0}, "play": {"sight": 1.4, "dim": 0.9, "regen": 0.9}},
+		"beds": {"blood": 1.0, "blood_beat": 0.8}, "play": {"sight": 1.4, "dim": 0.9, "regen": 0.9}},
 	"aurora_storm": {"name": "Aurora storm", "slot": "sky", "weight": 4.0, "home": [], "global": true, "r": 0.0, "speed": 0.0, "life": [50.0, 170.0, 50.0], "night": [0.1, 0.9],
 		"over": {"wind": 0.1}, "pre": "", "pn": 0.0,
 		"sky": {"cover": 0.0, "a": Color(0.1, 0.9, 0.6), "b": Color(0.6, 0.25, 1.0), "aurora": 1.0},
@@ -113,12 +117,12 @@ const KINDS := {
 		"sky": {"cover": 0.0, "a": Color(0.5, 0.7, 1.0), "b": Color(1.0, 0.9, 0.7)},
 		"light": {"col": Color(0.7, 0.8, 1.0), "e": 0.05, "key_mul": 1.0, "cloud_cover": 0.0, "sparkle": 0.2}, "streaks": 96.0,
 		"beds": {"aurora": 0.3}, "play": {"sight": 1.0}},
-	"ghost_mist": {"name": "Bone-grey ghost mist", "slot": "ground", "weight": 5.0, "home": ["ossuary", "necropolis", "barrows", "chapel"], "r": 130.0, "speed": 0.0, "life": [50.0, 120.0, 50.0],
+	"ghost_mist": {"name": "Bone-grey ghost mist", "slot": "ground", "weight": 5.0, "home": ["ossuary", "necropolis", "barrows", "chapel", "kingsbarrows"], "r": 130.0, "speed": 0.0, "life": [50.0, 120.0, 50.0],
 		"over": {"mist": 1.0}, "pre": "", "pn": 0.0,
 		"sky": {"cover": 0.4, "a": Color(0.1, 0.14, 0.16), "b": Color(0.55, 0.78, 0.76), "wall": 0.7},
 		"light": {"col": Color(0.5, 0.9, 0.85), "e": 0.16, "key_mul": 0.6, "key_color": Color(0.8, 0.95, 1.0), "ambient_mul": 1.05, "ambient_tint": Color(0.85, 1.0, 1.05), "fog_density_add": 0.015, "fog_albedo": Color(0.95, 1.0, 1.0), "fog_emission": Color(0.012, 0.018, 0.02), "fire_mul": 0.8, "lamp_flicker": 1.4, "shaft_mul": 1.3, "exposure_bias": 0.05}, "post": {"tint": Color(0.5, 0.8, 0.8, 0.12), "vig": 0.3},
 		"fogd": -46.0, "fogv": 0.007, "beds": {"ghost": 1.0}, "play": {"sight": 0.5}},
-	"wisp_swarm": {"name": "Will-o'-wisp swarm", "slot": "ground", "weight": 5.0, "home": ["fen", "mere", "barrows", "stillwater"], "r": 140.0, "speed": 0.0, "life": [50.0, 120.0, 50.0],
+	"wisp_swarm": {"name": "Will-o'-wisp swarm", "slot": "ground", "weight": 5.0, "home": ["fen", "mere", "barrows", "stillwater", "reedmere", "nave", "lanternwood"], "r": 140.0, "speed": 0.0, "life": [50.0, 120.0, 50.0],
 		"over": {"mist": 0.45}, "pre": "", "pn": 0.0,
 		"sky": {"cover": 0.2, "a": Color(0.05, 0.15, 0.1), "b": Color(0.3, 1.0, 0.5), "wall": 0.5},
 		"light": {"col": Color(0.3, 1.0, 0.5), "e": 0.12, "key_mul": 0.8, "ambient_mul": 0.95, "ambient_tint": Color(0.9, 1.05, 1.0), "fog_density_add": 0.006, "fog_emission": Color(0.004, 0.01, 0.008), "shaft_mul": 1.1}, "post": {"vig": 0.12},
@@ -130,7 +134,7 @@ const KINDS := {
 		"bolt": {"rate": 6.0, "col": Color(0.85, 0.9, 1.4), "high": 0.3},
 		"shear": 1.0, "gale": 1.0, "wet": 0.6, "beds": {"tornado": 1.0, "gale": 0.5},
 		"play": {"sight": 0.6, "pull": 7.0, "fire": 0.8}},
-	"dry_lightning": {"name": "Dry lightning", "slot": "air", "weight": 6.0, "home": ["moor", "downs", "road", "holds", "saltmarket"], "r": 260.0, "speed": 0.0, "life": [40.0, 120.0, 40.0],
+	"dry_lightning": {"name": "Dry lightning", "slot": "air", "weight": 6.0, "home": ["moor", "downs", "road", "holds", "saltmarket", "kingsbarrows", "arches"], "r": 260.0, "speed": 0.0, "life": [40.0, 120.0, 40.0],
 		"over": {"wind": 0.6}, "pre": "", "pn": 0.0,
 		"sky": {"cover": 0.85, "a": Color(0.1, 0.07, 0.05), "b": Color(0.65, 0.48, 0.28), "wall": 1.0},
 		"light": {"col": Color(1.0, 0.78, 0.45), "e": 0.07, "key_mul": 0.85, "cloud_cover": 0.5, "cloud_speed": 4.0, "ambient_mul": 0.95, "ambient_tint": Color(1.05, 0.95, 0.85), "fire_mul": 1.15, "lamp_flicker": 1.3}, "post": {"vig": 0.2},
@@ -148,7 +152,7 @@ const KINDS := {
 		"sky": {"cover": 0.4, "a": Color(0.15, 0.08, 0.05), "b": Color(0.6, 0.3, 0.15), "glow": 0.3, "wall": 0.6},
 		"light": {"col": Color(1.0, 0.45, 0.18), "e": 0.2, "key_mul": 0.9, "ambient_mul": 0.95, "fog_density_add": 0.004, "fog_albedo": Color(1.0, 0.88, 0.75), "fire_mul": 1.1, "lamp_flicker": 1.8}, "post": {"vig": 0.2},
 		"beds": {"quake": 1.0, "fire": 0.3}, "play": {"sight": 0.8, "cover": 0.7, "hit": {"kind": "rock", "wound": 7.0, "every": 5.5}}},
-	"locust_swarm": {"name": "Locust swarm", "slot": "ground", "weight": 4.0, "home": ["orchard", "downs", "road", "saltmarket"], "r": 120.0, "speed": 0.0, "life": [40.0, 90.0, 40.0],
+	"locust_swarm": {"name": "Locust swarm", "slot": "ground", "weight": 4.0, "home": ["orchard", "downs", "road", "saltmarket", "fallow"], "r": 120.0, "speed": 0.0, "life": [40.0, 90.0, 40.0],
 		"over": {"wind": 0.2}, "pre": "locust", "pn": 1.0,
 		"sky": {"cover": 0.3, "a": Color(0.1, 0.09, 0.04), "b": Color(0.5, 0.45, 0.2), "wall": 0.7},
 		"light": {"col": Color(0.9, 0.8, 0.4), "e": 0.14, "key_mul": 0.4, "cloud_cover": 0.9, "cloud_speed": 16.0, "ambient_mul": 0.85, "ambient_tint": Color(1.0, 0.95, 0.75)}, "post": {"vig": 0.2},

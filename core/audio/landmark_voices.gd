@@ -2,19 +2,24 @@ extends Node
 ## Each of the landmarks has a sound of its own, heard before it is seen: the Sleeper breathes (a sub-bass swell and
 ## a long breath of air), the Hollow King groans and creaks in its hollow, the Salt Ship's rigging and planks work against a salt
 ## wind, a Wardens' tower hums with wind in its iron and a fire's tick, the Chain Span's links tick and groan in the draught, a Titan
-## Gate holds one great stone chord, a hermit's pole lets a few chimes fall from its lantern. The beds are twelve-second loops, rendered
+## Gate holds one great stone chord, a hermit's pole lets a few chimes fall from its lantern. The beds are twenty-second loops, rendered
 ## once on a worker thread and cached (the same way as the score's stems); a landmark's bed fades in as the wanderer comes within
 ## ~85 m (hermit caches 40 m), and at most three play at once. The Wardens' towers also register their hall as a room for the
 ## reverb (acoustic_zones.gd). Landmarks are found as the group "world_poi" (wonders/wonder_kit.gd poi()); their position is the
 ## centre of their meshes' bounds. No class_name.
+## 30 Nov (WX-7): every bed's air stopped dead at 11.5 s, half a second of silence, then swelled back over 2 s, every 12 s, and the Sleeper's
+## last breath was cut at a fifth of its level by the loop's end. The air now runs over the whole loop with a crossfaded seam
+## (synth_kit.loop_seam), tremolos and hums are fitted to the loop, and the loop's head is no longer faded each turn.
 
 const Kit := preload("res://core/audio/synth_kit.gd")
 const GenCache := preload("res://core/world/realm/gen_cache.gd")
+const TaskLedger := preload("res://core/util/task_ledger.gd")
 const AcousticZones := preload("res://core/audio/acoustic_zones.gd")
 const TickPhase := preload("res://core/util/tick_phase.gd")
 const SELF := "res://core/audio/landmark_voices.gd"
-const VERSION := 1
-const LEN := 12.0
+const VERSION := 2
+const LEN := 20.0
+const SEAM := 1.5                       ## s of air rendered past the loop and crossfaded into its head
 const BEDS := ["sleeper", "hollow_king", "salt_ship", "wardens", "chain_span", "titan_gates", "hermit"]
 const PREFIX := {"TheSleeper": "sleeper", "HollowKing": "hollow_king", "SaltShip": "salt_ship", "WardensTower": "wardens", "ChainSpan": "chain_span", "TitanGate_": "titan_gates", "HermitCache": "hermit"}
 const RANGE := {"hermit": 40.0}
@@ -40,13 +45,13 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	if _task < 0:
 		_stop = false
-		_task = WorkerThreadPool.add_task(_work, false, "landmark_beds")
+		_task = TaskLedger.add(_work, "landmark_beds")
 
 
 func _exit_tree() -> void:
 	if _task >= 0:
 		_stop = true
-		WorkerThreadPool.wait_for_task_completion(_task)
+		TaskLedger.wait(_task)
 	_stop = false
 	_task = -1
 	_mutex.lock()
@@ -67,7 +72,7 @@ static func _work() -> void:
 			bytes = data
 		else:
 			var pcm := build(id)
-			Kit.finish(pcm, 0.8, 0.0)
+			Kit.finish(pcm, 0.8, 0.0, true)
 			bytes = Kit.encode(pcm)
 			if _stop:
 				return                              # a bed cut short by the stop is not saved
@@ -94,49 +99,53 @@ static func _fit(f: float) -> float:
 	return maxf(1.0, roundf(f * LEN)) / LEN
 
 
-## A bed: sustained partials fitted to the loop, events (breaths, creaks, ticks, chimes) placed so their tails end inside it.
+## A bed: the air and the events (breaths, creaks, ticks, chimes) laid over LEN + SEAM and the seam crossfaded (an event's tail that runs past
+## the loop's end comes round into its head), then the sustained partials, fitted to the loop, over exactly LEN.
 static func build(id: String) -> PackedFloat32Array:
-	var o := Kit.buf(LEN)
+	var full := LEN + SEAM
+	var o := Kit.buf(full)
+	var hum: Array = []                         # [f, a]
 	match id:
 		"sleeper":
-			Kit.partial(o, 0.0, LEN, _fit(38.0), 0.5, 0.0, 1.0e6)
-			Kit.partial(o, 0.0, LEN, _fit(57.0), 0.3, 0.0, 1.0e6)
-			for k in 2:
-				var t := 6.0 * float(k)
-				Kit.noise(o, t, 3.0, 0.5, 70.0, 700.0, 2.4, 0.5, 20 + k)             # the breath in
-				Kit.noise(o, t + 3.0, 3.0, 0.45, 70.0, 600.0, 0.3, 1.8, 30 + k)      # and out
+			hum = [[38.0, 0.5], [57.0, 0.3]]
+			for k in 3:
+				var t := LEN / 3.0 * float(k)
+				Kit.noise(o, t, 3.2, 0.5, 70.0, 700.0, 2.4, 0.5, 20 + k)             # the breath in
+				Kit.noise(o, t + 3.2, 3.4, 0.45, 70.0, 600.0, 0.3, 1.8, 30 + k)      # and out
 		"hollow_king":
-			Kit.partial(o, 0.0, LEN, _fit(55.0), 0.4, 0.0, 1.0e6)
-			Kit.partial(o, 0.0, LEN, _fit(82.5), 0.25, 0.0, 1.0e6)
-			Kit.noise(o, 0.0, LEN - 0.5, 0.18, 300.0, 1800.0, 2.0, 1.0e6, 41, 0.25)     # wind in the leaves, far up
+			hum = [[55.0, 0.4], [82.5, 0.25]]
+			Kit.noise(o, 0.0, full, 0.18, 300.0, 1800.0, 0.0, 1.0e6, 41, _fit(0.25))     # wind in the leaves, far up
 			Kit.partial(o, 2.5, 1.6, 90.0, 0.3, 0.2, 0.8, 140.0)                         # a great limb groans
 			Kit.partial(o, 8.0, 1.8, 120.0, 0.28, 0.2, 0.9, 80.0)
+			Kit.creak(o, 14.5, 1.6, 12.0, 30.0, 0.25, 240.0, 43)
 		"salt_ship":
-			Kit.noise(o, 0.0, LEN - 0.5, 0.2, 1000.0, 6500.0, 2.0, 1.0e6, 51, 0.3)       # salt wind through the rigging
-			for t: float in [2.0, 6.5, 9.5]:
-				Kit.partial(o, t, 0.9, 180.0, 0.3, 0.05, 0.4, 235.0)                      # a plank works
-				Kit.noise(o, t, 0.8, 0.2, 200.0, 1000.0, 0.05, 0.4, int(t * 10.0), 12.0)
+			Kit.noise(o, 0.0, full, 0.2, 1000.0, 6500.0, 0.0, 1.0e6, 51, _fit(0.3))       # salt wind through the rigging
+			for t: float in [2.0, 6.5, 9.5, 13.8, 17.2]:
+				Kit.creak(o, t, 0.9, 25.0, 60.0, 0.3, 420.0, int(t * 10.0))               # a plank works
+				Kit.noise(o, t, 0.8, 0.12, 200.0, 1000.0, 0.05, 0.4, int(t * 10.0) + 1, 12.0)
 			Kit.noise(o, 4.5, 1.6, 0.35, 300.0, 1300.0, 0.05, 0.7, 53, 3.0)               # a torn sail flaps
+			Kit.noise(o, 15.6, 1.4, 0.3, 300.0, 1300.0, 0.05, 0.6, 54, 3.4)
 		"wardens":
-			Kit.partial(o, 0.0, LEN, _fit(110.0), 0.3, 0.0, 1.0e6)
-			Kit.partial(o, 0.0, LEN, _fit(164.8), 0.12, 0.0, 1.0e6)
-			Kit.noise(o, 0.0, LEN - 0.5, 0.16, 250.0, 1400.0, 2.0, 1.0e6, 61, 0.2)
-			for i in 14:
-				Kit.noise(o, 0.5 + float(i) * 0.8 + 0.1 * float(i % 3), 0.04, 0.5, 2000.0, 8000.0, 0.001, 0.015, 70 + i)     # a fire's tick
+			hum = [[110.0, 0.3], [164.8, 0.12]]
+			Kit.noise(o, 0.0, full, 0.16, 250.0, 1400.0, 0.0, 1.0e6, 61, _fit(0.2))
+			Kit.crackle(o, 0.0, LEN, 0.4, 1.6, 2000.0, 8000.0, 70)                       # a fire's tick, irregular
 		"chain_span":
-			Kit.partial(o, 0.0, LEN, _fit(70.0), 0.3, 0.0, 1.0e6)
-			Kit.noise(o, 0.0, LEN - 0.5, 0.15, 400.0, 2600.0, 2.0, 1.0e6, 81, 0.3)
-			for i in 8:
-				Kit.bell(o, 0.6 + float(i) * 1.4, [1760.0, 2093.0, 1568.0, 2349.0][i % 4], 0.12, 0.25)       # links ticking
+			hum = [[70.0, 0.3]]
+			Kit.noise(o, 0.0, full, 0.15, 400.0, 2600.0, 0.0, 1.0e6, 81, _fit(0.3))
+			for i in 12:
+				Kit.ring(o, 0.6 + float(i) * 1.55 + 0.2 * float(i % 3), [1760.0, 2093.0, 1568.0, 2349.0][i % 4], 0.12, 0.12)       # links ticking
 			Kit.partial(o, 5.0, 2.0, 70.0, 0.3, 0.3, 1.0, 75.0)
+			Kit.creak(o, 13.0, 2.0, 8.0, 18.0, 0.2, 180.0, 83)                            # the span leans in the draught
 		"titan_gates":
-			for f: float in [49.0, 73.5, 98.0]:
-				Kit.partial(o, 0.0, LEN, _fit(f), 0.35, 0.0, 1.0e6)
-			Kit.noise(o, 0.0, LEN - 0.5, 0.08, 80.0, 500.0, 2.0, 1.0e6, 91, 0.15)
+			hum = [[49.0, 0.35], [73.5, 0.35], [98.0, 0.35]]
+			Kit.noise(o, 0.0, full, 0.08, 80.0, 500.0, 0.0, 1.0e6, 91, _fit(0.15))
 		"hermit":
-			Kit.noise(o, 0.0, LEN - 0.5, 0.1, 300.0, 1600.0, 2.0, 1.0e6, 101, 0.25)
-			for p: Array in [[2.0, 1760.0], [5.5, 2093.0], [8.7, 1568.0], [10.3, 2349.0]]:
+			Kit.noise(o, 0.0, full, 0.1, 300.0, 1600.0, 0.0, 1.0e6, 101, _fit(0.25))
+			for p: Array in [[2.0, 1760.0], [5.5, 2093.0], [8.7, 1568.0], [10.3, 2349.0], [14.6, 1760.0], [17.9, 2637.0]]:
 				Kit.bell(o, float(p[0]), float(p[1]), 0.22, 0.5)
+	o = Kit.loop_seam(o, SEAM)
+	for h: Array in hum:
+		Kit.partial(o, 0.0, LEN, _fit(float(h[0])), float(h[1]), 0.0, 1.0e6)
 	return o
 
 

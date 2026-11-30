@@ -23,6 +23,10 @@ const CombatState := preload("res://core/skills/combat_state.gd")
 const RealmLand := preload("res://core/world/realm/realm_land.gd")
 const Danger := preload("res://core/life/encounters/danger.gd")
 const TickPhase := preload("res://core/util/tick_phase.gd")
+const AcousticZones := preload("res://core/audio/acoustic_zones.gd")
+const WxState := preload("res://core/weather/wx_state.gd")
+const DrainBeat := preload("res://core/story/drain_beat.gd")
+const NodeHooks := preload("res://core/util/node_hooks.gd")
 
 const FOG_SCAPES := ["fen", "tally", "mere", "reedmere", "stillwater", "nave", "sorrow"]
 const MAIN_BOSSES := ["thornwarden", "bone_abbot", "ascended_warden"]
@@ -35,6 +39,7 @@ var _boss: Node = null
 var _boss_id := ""
 var _boss_phase := 0
 var _room := ""
+var _room_door := false             ## the room the wanderer is in was entered through a door (its leaving is a door too)
 var _wet := false
 var _region := ""
 var _night := -1
@@ -89,7 +94,7 @@ func _ready() -> void:
 		if phase == "warn" and _gate("evwarn", 4.0):
 			CueBank.play(self, "event_warn", 0.0))
 	Events.gloom_changed.connect(func(v: float, m: float) -> void: _gloom_k = v / maxf(m, 0.001))
-	get_tree().node_added.connect(_on_node)
+	NodeHooks.watch(self, CampRite, _on_node)       # checked natively (is_instance_of): no script call for other nodes (perf audit PERF-8)
 
 
 ## False when the same key sounded less than `gap` seconds ago (and stamps it otherwise).
@@ -243,7 +248,8 @@ func _on_hollowed() -> void:
 
 func _on_tide(on: bool) -> void:
 	if on:
-		CueBank.play(self, "tell_heavy", 3.0)
+		if not DrainBeat.staged:                       # the opening's drain is a story beat with its own stroke (bell_voice.gd), not the tide's tell (ST-17)
+			CueBank.play(self, "gloom_tide", 0.0)      # its own sound (30 Nov, WX-16: it was a foe's heavy wind-up, tell_heavy)
 		var md := _mix()
 		if md != null:
 			md.duck_ambience(-5.0, 4.0, 3.0)
@@ -305,7 +311,8 @@ func _poll_world() -> void:
 	_credits = told
 
 
-## Crossing into a room (the tavern, a hall, a cave, a crypt) is a door: a creak and a latch behind, the other way a thud.
+## Crossing into a room that has a door (the tavern, a zone registered with one) is a door: a creak and a latch behind, the other way a
+## thud. A cave, a deep hall, the crypt and the Rift have no door to creak (30 Nov, WX-15).
 func _poll_room() -> void:
 	if ambience == null:
 		return
@@ -313,13 +320,15 @@ func _poll_room() -> void:
 	if z == _room:
 		return
 	var was := _room
+	var had_door := _room_door
 	_room = z
 	var pl := _player()
-	if pl == null or was == "rift" or z == "rift" or not _gate("door", 2.0):
+	_room_door = z == "tavern" or (pl != null and z != "" and AcousticZones.door_at(pl.global_position))
+	if pl == null or not _gate("door", 2.0):
 		return
-	if z != "":
+	if z != "" and _room_door:
 		CueBank.play_at("door_open", pl.global_position + Vector3.UP, -6.0, 1.0 if z == "tavern" else 0.8)
-	else:
+	elif z == "" and had_door:
 		CueBank.play_at("door_close", pl.global_position + Vector3.UP, -6.0, 1.0 if was == "tavern" else 0.8)
 
 
@@ -390,7 +399,8 @@ func _moths(dt: float) -> void:
 
 
 ## Small things by the hour and the region: a dawn chorus in the last tenth of the night, owls in its late hours, and by place a
-## shutter, a far chime, a rockfall, bones settling, a gust. Never in a fight, the eclipse's totality or a heavy gloom.
+## shutter, a far chime, a rockfall, bones settling, a gust. Never in a fight, the eclipse's totality or a heavy gloom; the birds and
+## owls only as the weather lets them (WxState.life "birds", 30 Nov, WX-4: a dawn chorus sang in a thunderstorm, owls in hail).
 func _details(dt: float) -> void:
 	_detail_t -= dt
 	if _detail_t > 0.0:
@@ -425,6 +435,8 @@ func _details(dt: float) -> void:
 	if picks.is_empty():
 		return
 	var cue := String(picks[_rng.randi() % picks.size()])
+	if (cue.begins_with("bird") or cue.begins_with("owl")) and _rng.randf() > WxState.life("birds"):
+		return
 	var n := _rng.randi_range(2, 3) if dawn and cue.begins_with("bird") else 1
 	for i in n:
 		var a := _rng.randf() * TAU
@@ -433,7 +445,8 @@ func _details(dt: float) -> void:
 		get_tree().create_timer(0.4 + 0.7 * float(i) + _rng.randf() * 0.4, true).timeout.connect(func() -> void: CueBank.play_at(cue, at, 0.0, _rng.randf_range(0.92, 1.1)))
 
 
-## Fog breathing over the fen's low ground (the drifting banks of night_life/fog_banks.gd): a long soft breath off to one side.
+## Fog breathing over the fen's low ground (the drifting banks of night_life/fog_banks.gd): a long soft breath off to one side, only when
+## there is fog to breathe (the front's mist, a fog bank or ghost mist, the fogbound night; 30 Nov, WX-4: it played on clear nights).
 func _fog(dt: float) -> void:
 	_fog_t -= dt
 	if _fog_t > 0.0:
@@ -441,6 +454,9 @@ func _fog(dt: float) -> void:
 	_fog_t = _rng.randf_range(45.0, 80.0)
 	var pl := _player()
 	if pl == null or ambience == null or not FOG_SCAPES.has(ambience.scape):
+		return
+	var mist := maxf(float(ambience.front_state().get("mist", 0.0)), maxf(WxState.get_w("fog_bank"), WxState.get_w("ghost_mist")))
+	if maxf(mist, float(Reg.fx.get("fogbound", 0.0))) < 0.35:
 		return
 	var a := _rng.randf() * TAU
 	CueBank.play_at("fog_breath", pl.global_position + Vector3(cos(a), 0.4, sin(a)) * 16.0, 0.0, _rng.randf_range(0.85, 1.1))

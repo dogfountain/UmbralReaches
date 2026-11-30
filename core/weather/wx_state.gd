@@ -42,6 +42,9 @@ static var fire_reach := 1.0             ## x a fire's sanctuary radius (rain an
 static var push := Vector3.ZERO          ## m/s added to a glide: a tail wind carries, a head wind holds you
 static var speed := 1.0                  ## x the wanderer's ground speed (blizzard, the mud of a downpour)
 static var cover_needed := 0.0           ## 0..1 how much the open sky hurts now (hail, ember hail, rocks): under a roof or a tree it does not
+                                         ## (30 Nov: that is `open_sky`, weather_play.gd's own test; this field only says how much it matters)
+static var open_sky := 1.0               ## 1 the wanderer's HEAD has open sky over it, 0 a roof, an archway or a tree's crown is over him or he
+                                         ## is walled in (weather_play.gd, four times a second; 30 Nov, WX-5: the cover test was the camera's)
 static var regen := 1.0                  ## x the Breath's regeneration (an aurora quickens it, a blood moon and locusts sour it)
 static var dim := 1.0                    ## x the moon's light (an eclipse storm takes half of it)
 static var fog_depth := 0.0              ## m added to the depth fog's start (negative = nearer), eased (Weather._apply_env reads it)
@@ -135,6 +138,42 @@ static func reset() -> void:
 	fog_vol = 0.0
 	funnel = Vector3.INF
 	shake = 0.0
+	open_sky = 1.0
 	_locals.clear()
 	light = LIGHT_CLEAR.duplicate(true)
 	light_rev += 1
+
+
+## HOW MUCH OF THE NIGHT'S SMALL LIFE SINGS UNDER THIS WEATHER (30 Nov, WX-4: the soundscape answered rain and nothing else: crickets
+## sang in the frost and in a gale, a dawn chorus in a thunderstorm, owls in hail). One law for every reader (the Ambience's beds and
+## spot calls, the cue router's small things, the ponds' frogs), 0 (silent) .. 1 (as the hour has it):
+##   "insects"  crickets and the meadow's chirr: they stop in the cold (frost, sleet, a blizzard), in a hard wind, under ash or dust, and
+##              thin in the rain (the rain's own share is the Ambience's older rule, applied there)
+##   "birds"    owls, nightjars, the dawn chorus: hushed by a storm's thunder and hail, a hard wind, a downpour; a still frost does not stop
+##              an owl
+##   "frogs"    the ponds: the cold stops them, a gale thins them, rain does not (it is their weather)
+##   "dread"    the nights that hush everything a little (a blood moon, a void or eclipse storm): read by all three above
+## Reads only this table (the eased weights and fields), so it costs a few lookups; call it on a tick, not per sample.
+static func life(kind: String) -> float:
+	var cold := maxf(ground_frost, maxf(ice, maxf(get_w("blizzard"), get_w("freezing_sleet"))))
+	var wind_k := maxf(gale, maxf(get_w("gale"), maxf(get_w("tornado"), get_w("dust_storm"))))
+	var grit := maxf(get_w("ash_storm"), maxf(get_w("dust_storm"), get_w("locust_swarm")))
+	var storm := maxf(get_w("thunderstorm"), maxf(get_w("hailstorm"), maxf(get_w("monsoon"), maxf(get_w("torrential_rain"), get_w("eclipse_storm")))))
+	var dread := maxf(get_w("blood_moon"), maxf(get_w("void_storm"), get_w("eclipse_storm")))
+	var k := 1.0 - 0.45 * smoothstep(0.2, 0.8, dread)
+	match kind:
+		"insects":
+			k *= 1.0 - smoothstep(0.25, 0.7, cold)
+			k *= 1.0 - smoothstep(0.35, 0.85, wind_k)
+			k *= 1.0 - smoothstep(0.2, 0.7, grit)
+			k *= 1.0 - 0.7 * smoothstep(0.3, 0.8, storm)
+		"birds":
+			k *= 1.0 - smoothstep(0.25, 0.7, storm)
+			k *= 1.0 - smoothstep(0.4, 0.85, wind_k)
+			k *= 1.0 - 0.8 * smoothstep(0.2, 0.7, grit)
+			k *= 1.0 - 0.3 * smoothstep(0.5, 1.0, cold)
+		"frogs":
+			k *= 1.0 - smoothstep(0.2, 0.6, cold)
+			k *= 1.0 - 0.6 * smoothstep(0.4, 0.9, wind_k)
+			k *= 1.0 - 0.8 * smoothstep(0.2, 0.7, grit)
+	return clampf(k, 0.0, 1.0)

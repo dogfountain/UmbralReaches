@@ -7,22 +7,39 @@ extends Node
 ## (its centre moves, so a storm wall rises on the horizon first, then the lightning, then the rain: you see it coming); a HOME kind
 ## builds over its region (the Rift's ash, the fen's wisps) and breathes in and out there; a GLOBAL kind (blood moon, aurora, starfall,
 ## eclipse) is the whole sky. At the camera: weight = envelope x (1 - smoothstep over the distance to the body's edge).
-## Slots: one event of each slot at a time ("air", "sky", "ground"), so the night is never a pile of everything and always has a
-## rest between fronts (a cooldown per slot after an event ends). Frequency: a new event is rolled every 35-80 s, so something is usually
-## happening or approaching somewhere. Deterministic per night (the saved night count). Cost: one pass over at most three events, 10 Hz.
+## Slots: one event of each slot at a time ("air", "sky", "ground"), at most two at once, so the night is never a pile of everything.
+## THE NIGHT'S PACE (30 Nov, WX-9: a roll every 35-80 s, three at once and 20-75 s of rest per slot kept intense weather over the hub 72 %
+## of the night, about seven kinds in 25 minutes: nothing could build and nothing was rare; docs/world_aaa/weather.md's lesson from RDR2
+## is regional weather with a rhythm). Each night has a FORECAST (`plan`): four or five MAJOR events (the storms and fronts, MAJOR) placed
+## through the night, and in half the nights one sky WONDER (a blood moon, an aurora, a starfall, an eclipse or a void storm), never more;
+## between them only the small ground weathers (fog banks, ghost mist, wisps, tremors, locusts) now and then. After any event ends a LULL
+## holds every new one off for a while. Simulated (a Python port of this file, 300 seeded nights, camera still: fix log 09): intense
+## weather over the hub 49 % of the night (was 74 %), 3.7 kinds a night (was 6.9), a wonder felt in about a third of nights.
+## Deterministic per night (the saved night count). Cost: one pass over at most two events, 10 Hz.
 
 const Kinds := preload("res://core/weather/weather_kinds.gd")
 const WxState := preload("res://core/weather/wx_state.gd")
 const Reg := preload("res://core/world/night_life/night_registry.gd")
 const WxLight := preload("res://core/weather/wx_light.gd")
 
-signal began(id: String)
 signal ended(id: String)
 
 const TICK := 0.1
-const MAX_EVENTS := 3
+const MAX_EVENTS := 2
 const FIRST_GAP := 40.0
 const SLOTS := ["air", "sky", "ground"]
+## the pace (s, before `frequency`): between rolls after one began / after a roll began nothing; a slot's rest after its event; the lull
+## after any event ends
+const GAP := [30.0, 70.0]
+const IDLE := [25.0, 50.0]
+const COOL := [30.0, 90.0]
+const LULL := [15.0, 45.0]
+const MAJORS := [4, 5]                   ## major events a night (either, evenly)
+const WONDER_CHANCE := 0.5               ## nights with a sky wonder
+const MINOR_CHANCE := 0.9                ## a roll between majors brings a small ground weather this often (else nothing)
+const MAJOR := ["thunderstorm", "torrential_rain", "gale", "hailstorm", "monsoon", "tornado", "dry_lightning", "blizzard", "freezing_sleet",
+	"dust_storm", "ash_storm", "ember_hail", "fire_sky"]
+const WONDERS := ["blood_moon", "aurora_storm", "starfall", "eclipse_storm", "void_storm"]
 
 var events: Array[Dictionary] = []      ## live bodies: {id, c (xz), vel, t, r, life: [in, hold, out], total, env, s, seed}
 var over := {"mist": 0.0, "rain": 0.0, "wind": 0.0}   ## what the events ask of the front machinery now (max over events)
@@ -31,8 +48,11 @@ var weather: Node                       ## the Weather node (wind_dir, gust)
 var only: String = ""                   ## debugging: schedule only this kind (--wx-only=<id>)
 var frequency := 1.0                    ## x the roll rate (the trailer asks for more)
 
+var plan := {}                          ## the night's forecast: {"majors": [night-clock times, sorted], "wonder": a time (2.0 = none)}
 var _rng := RandomNumberGenerator.new()
 var _gap := FIRST_GAP
+var _lull := 0.0
+var _last_clock := -1.0
 var _acc := 0.0
 var _cool := {"air": 0.0, "sky": 0.0, "ground": 0.0}
 var _cam := Vector3.ZERO
@@ -47,6 +67,7 @@ func setup(w: Node, seed_v: int) -> void:
 	weather = w
 	_rng.seed = seed_v * 31 + 7
 	WxState.reset()
+	_forecast()
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--wx="):                 # renders and debugging: begin one kind at the camera at once, at its peak
 			force(a.trim_prefix("--wx="))
@@ -91,7 +112,6 @@ func force(id: String, at := Vector2.INF) -> Dictionary:
 			var r2 := Vector2(-f2.y, f2.x)
 			ev.foff = (f2 * cos(0.38) + r2 * sin(0.38)) * 230.0          # a little right of the view's centre
 	events.append(ev)
-	began.emit(id)
 	return ev
 
 
@@ -119,26 +139,70 @@ func _age(dt: float) -> void:
 			e.t = minf(float(e.t), float((e.life as Array)[0]) + 5.0)
 		if float(e.t) >= float(e.total):
 			var slot := String(Kinds.f(e.id, "slot", "air"))
-			_cool[slot] = _rng.randf_range(20.0, 75.0) / maxf(frequency, 0.1)
+			_cool[slot] = _rng.randf_range(COOL[0], COOL[1]) / maxf(frequency, 0.1)
+			_lull = maxf(_lull, _rng.randf_range(LULL[0], LULL[1]) / maxf(frequency, 0.1))
 			ended.emit(e.id)
 			events.remove_at(i)
 		i -= 1
 	for s in SLOTS:
 		_cool[s] = maxf(0.0, float(_cool[s]) - dt)
+	_lull = maxf(0.0, _lull - dt)
+
+
+## The night's forecast: MAJORS events spread over the night (each in its own share of it), and a wonder in half the nights.
+func _forecast() -> void:
+	var n: int = MAJORS[0] if _rng.randf() < 0.5 else MAJORS[1]
+	var times: Array[float] = []
+	for i in n:
+		times.append(_rng.randf_range(0.12 + 0.82 * float(i) / float(n), 0.12 + 0.82 * (float(i) + 0.7) / float(n)))
+	plan = {"majors": times, "wonder": _rng.randf_range(0.25, 0.85) if _rng.randf() < WONDER_CHANCE else 2.0}
+
+
+## The night clock (Reg's while the night runs; else this director's own time over a night's length, so the forecast still comes due).
+func _clock() -> float:
+	return Reg.clock if Reg.enabled else fposmod(Reg.START_T + _t / Reg.NIGHT_LEN, 1.0)
 
 
 func _roll(dt: float) -> void:
+	var clock := _clock()
+	if clock < _last_clock - 0.5:
+		_forecast()                                   # the night came round: a new forecast
+	_last_clock = clock
 	_gap -= dt * frequency
-	if _gap > 0.0 or events.size() >= MAX_EVENTS:
+	if _gap > 0.0 or events.size() >= MAX_EVENTS or _lull > 0.0:
 		return
-	_gap = _rng.randf_range(35.0, 80.0)
 	var busy := {}
 	for e in events:
 		busy[String(Kinds.f(e.id, "slot", "air"))] = true
+	var chosen := ""
+	if only != "":
+		chosen = _pick(Kinds.IDS, busy, clock)
+	else:
+		var majors: Array = plan.get("majors", [])
+		if not majors.is_empty() and clock >= float(majors[0]):
+			chosen = _pick(MAJOR, busy, clock)
+			if chosen != "":
+				majors.pop_front()
+		if chosen == "" and clock >= float(plan.get("wonder", 2.0)):
+			chosen = _pick(WONDERS, busy, clock)
+			if chosen != "":
+				plan["wonder"] = 2.0                  # one a night at most
+		if chosen == "" and _rng.randf() < MINOR_CHANCE:
+			var minors: Array[String] = []
+			for id: String in Kinds.IDS:
+				if not MAJOR.has(id) and not WONDERS.has(id):
+					minors.append(id)
+			chosen = _pick(minors, busy, clock)
+	_gap = _rng.randf_range(GAP[0], GAP[1]) if chosen != "" else _rng.randf_range(IDLE[0], IDLE[1])
+	if chosen != "":
+		_begin(chosen)
+
+
+## A kind from `ids` by weight, among those whose slot is free and rested and whose night window is open; "" when none.
+func _pick(ids: Array, busy: Dictionary, clock: float) -> String:
 	var pool: Array[String] = []
 	var total := 0.0
-	var clock := Reg.clock
-	for id: String in Kinds.IDS:
+	for id: String in ids:
 		if only != "" and id != only:
 			continue
 		var slot := String(Kinds.f(id, "slot", "air"))
@@ -150,15 +214,13 @@ func _roll(dt: float) -> void:
 		pool.append(id)
 		total += float(Kinds.f(id, "weight", 1.0))
 	if pool.is_empty():
-		return
+		return ""
 	var pick := _rng.randf() * total
-	var chosen: String = pool[0]
 	for id in pool:
 		pick -= float(Kinds.f(id, "weight", 1.0))
 		if pick <= 0.0:
-			chosen = id
-			break
-	_begin(chosen)
+			return id
+	return pool[0]
 
 
 func _begin(id: String) -> void:
@@ -203,7 +265,6 @@ func _begin(id: String) -> void:
 		var aim := cam2 + Vector2(_rng.randf_range(-1.0, 1.0), _rng.randf_range(-1.0, 1.0)) * (90.0 if _rng.randf() < 0.65 else 320.0)
 		ev = _make(id, aim - dir * sp * total * 0.5, dir * sp)
 	events.append(ev)
-	began.emit(id)
 
 
 ## 0..1 of an event's life.

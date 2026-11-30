@@ -249,7 +249,7 @@ func _build_pool(pool: String, amount: int) -> void:
 	q.material = m
 	g.draw_pass_1 = q
 	add_child(g)
-	_pools[pool] = {"node": g, "pm": pm, "mat": m, "cur": "", "ratio": 0.0, "base_dir": Vector3(0, -1, 0), "windk": 0.0, "yoff": 8.0, "fwd": 0.0, "dir_sent": Vector3.ZERO}
+	_pools[pool] = {"node": g, "pm": pm, "mat": m, "cur": "", "ratio": 0.0, "base_dir": Vector3(0, -1, 0), "windk": 0.0, "yoff": 8.0, "fwd": 0.0, "dir_sent": Vector3.ZERO, "al_sent": Color(-1, -1, -1)}
 
 
 func _build_sky() -> void:
@@ -381,7 +381,7 @@ func _process(delta: float) -> void:
 	if _debug:
 		_dbg_t -= delta
 		if _dbg_t <= 0.0:
-			_dbg_t = 1.0
+			_dbg_t = TickPhase.next(_dbg_t, 1.0)
 			var pl := ""
 			for p: String in POOLS:
 				pl += " %s=%s:%.2f" % [p, String((_pools[p] as Dictionary).cur), float((_pools[p] as Dictionary).ratio)]
@@ -595,7 +595,12 @@ func _pools_step(cam: Camera3D, delta: float) -> void:
 			continue
 		g.global_position = cp + fwd * float(pl.fwd) + Vector3(0, float(pl.yoff), 0)
 		if p != "glow":
-			(pl.mat as ShaderMaterial).set_shader_parameter("air_light", al)
+			# a material write is a material update: only when the air's light has moved enough to see (30 Nov, WX-25: every pool was
+			# written every frame, against this file's own rule)
+			var sent: Color = pl.al_sent
+			if absf(sent.r - al.r) + absf(sent.g - al.g) + absf(sent.b - al.b) > 0.004:
+				pl.al_sent = al
+				(pl.mat as ShaderMaterial).set_shader_parameter("air_light", al)
 		# the fall bends with the wind: its velocity, not its sprite, so the streaks slant as they really move
 		var base: Vector3 = pl.base_dir
 		var sp := float(pl.speed)
@@ -827,11 +832,14 @@ func _sky_step(cam: Camera3D, delta: float) -> void:
 
 func _post_step(delta: float) -> void:
 	var k := 1.0 - exp(-delta / 0.9)
+	# indoors the weather's screen gives way (30 Nov, WX-20: only the lens drops did; frost crept over the screen and the storm's vignette
+	# and tint stayed full in the tavern): frost and vignette go with the open sky, the tint keeps half (the night's colour through a window)
 	_post_cur.lens = lerpf(float(_post_cur.lens), float(_post_t.lens) * _out, k)
-	_post_cur.frost = lerpf(float(_post_cur.frost), float(_post_t.frost), k)
-	_post_cur.vig = lerpf(float(_post_cur.vig), float(_post_t.vig), k)
+	_post_cur.frost = lerpf(float(_post_cur.frost), float(_post_t.frost) * _out, k)
+	_post_cur.vig = lerpf(float(_post_cur.vig), float(_post_t.vig) * _out, k)
 	var tc: Color = _post_cur.tint
-	_post_cur.tint = tc.lerp(_post_t.tint, k)
+	var tt: Color = _post_t.tint
+	_post_cur.tint = tc.lerp(Color(tt.r, tt.g, tt.b, tt.a * lerpf(0.5, 1.0, _out)), k)
 	var vs := get_viewport().get_visible_rect().size
 	if vs != _vp_size and vs.y > 1.0:
 		_vp_size = vs
@@ -899,9 +907,9 @@ func _locals_step() -> void:
 
 # --- the loading cover ------------------------------------------------------------------------------------------------
 
-## Show every pool with each of its profiles' shapes once, the air in every mode, the body, the sky, the lens, the funnel, the wisps,
-## a figure and the trickle at `at` so their shaders, particle processes and pipelines compile under the loading screen; warm(false)
-## puts everything back.
+## Show every pool once with the first of its profiles (each pool's material and process; 30 Nov, WX-24: this said every profile of every
+## pool, the loop takes the first and breaks), the air in every mode, the body, the sky, the lens, the funnel, the wisps, a figure and the
+## trickle at `at` so their shaders, particle processes and pipelines compile under the loading screen; warm(false) puts everything back.
 func warm(on: bool, at := Vector3.ZERO) -> void:
 	_warming = on
 	if on:

@@ -69,10 +69,15 @@ void fragment() {
 	float rad = length(c * vec2(1.0, 0.8));
 	vec4 col = vec4(0.0);
 
-	// tint and vignette
+	// tint and vignette. COLOR is straight (blend_mix multiplies it by its alpha), so the tint's colour is written as it is and its
+	// amount rides in the alpha (30 Nov, LL-68 of the visuals audit: the colour was multiplied by tint.a here and again by the blend,
+	// so a blood moon's red at a 0.25 tint added 1 % red and took 12 % of the light: the weathers' colours read as plain darkening).
+	// The tint veils a little more toward the edges; the vignette is black laid over it.
 	float v = smoothstep(0.35, 0.95, rad) * vig;
-	col.rgb += tint.rgb * tint.a * (0.35 + v);
-	col.a += tint.a * 0.5 + v * 0.55;
+	float at = clamp(tint.a * 0.5 * (1.0 + v), 0.0, 1.0);
+	float av = clamp(v * 0.55, 0.0, 1.0);
+	col.a = 1.0 - (1.0 - at) * (1.0 - av);
+	col.rgb = tint.rgb * at * (1.0 - av) / max(col.a, 0.0001);
 
 	// FROST creeping in from the edges (28 Nov: it was thresholded value noise, which read as cotton wool on the glass, not ice). Ice on
 	// glass grows as FEATHERS: each a plate that freezes whole when the front reaches it (a stepped, faceted front, never a soft

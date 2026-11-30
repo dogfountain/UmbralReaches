@@ -7,9 +7,17 @@ extends Node
 ##            sounds and lets it back slowly; the smallest request wins, so two stingers never stack into silence
 ##            (duck_music, duck_ambience, stinger). A dialogue box and a paused menu are Ambience's own ducks; these add to them
 ##   eclipse  the totality hushes the ambience (insects, small life) and the music steps back: the mix's own darkness
+##   priority the table's "dialogue" while a conversation is up (the group "dialogue_open": Music -10, Ambience -7) and "menu" while
+##            the game is paused (-4 / -6), asked four times a second (30 Nov, WX-23: neither was ever asked; a conversation took 4 dB
+##            off the music through Ambience's own stage, now at 0)
+##   stingers the Stingers bus answers the Music slider too (an amplify stage at the slider's level; it sends to Master, not through
+##            Music, so a stinger is never ducked by the stinger duck it asks for; WX-23: a player who turned the music off still
+##            heard every composed stinger)
+##   UI       the interface's bus sends to Master, out of the room's reverb on SFX (WX-17: menu sounds echoed in caves)
 ## Distance attenuation and occlusion live in Sfx (a ray per one-shot, core/audio/occlusion.gd). No class_name.
 
 const Priorities := preload("res://core/audio/mix_priorities.gd")
+const TickPhase := preload("res://core/util/tick_phase.gd")
 const BUS_UI := &"UI"
 const ATTACK_DB_S := 36.0              ## how fast a duck bites (dB per second)
 
@@ -19,6 +27,8 @@ var _amp := {}                         ## bus -> AudioEffectAmplify this node ad
 var _reqs := {"Music": [], "Ambience": []}     ## bus -> [[db, until msec, release s], ...]
 var _cur := {"Music": 0.0, "Ambience": 0.0}    ## the dB each bus is ducked by now
 var _t := 0.0
+var _stingers_amp: AudioEffectAmplify
+var _music_v := -1.0
 
 
 func _ready() -> void:
@@ -34,6 +44,11 @@ func _ready() -> void:
 		_amp[b] = amp
 	_glue("SFX", -14.0, 3.0, 4000.0, 140.0)
 	_glue("Music", -20.0, 2.0, 40000.0, 400.0)
+	var si := AudioServer.get_bus_index("Stingers")
+	if si >= 0:
+		_stingers_amp = AudioEffectAmplify.new()
+		AudioServer.add_bus_effect(si, _stingers_amp)
+	_t = TickPhase.first(self, 0.25)
 
 
 func _exit_tree() -> void:
@@ -42,6 +57,11 @@ func _exit_tree() -> void:
 		for i in range(AudioServer.get_bus_effect_count(bi) - 1, -1, -1):
 			if AudioServer.get_bus_effect(bi, i) == _amp[b]:
 				AudioServer.remove_bus_effect(bi, i)
+	var si := AudioServer.get_bus_index("Stingers")
+	if si >= 0 and _stingers_amp != null:
+		for i in range(AudioServer.get_bus_effect_count(si) - 1, -1, -1):
+			if AudioServer.get_bus_effect(si, i) == _stingers_amp:
+				AudioServer.remove_bus_effect(si, i)
 
 
 func _ensure_buses() -> void:
@@ -49,7 +69,7 @@ func _ensure_buses() -> void:
 		AudioServer.add_bus()
 		var i := AudioServer.bus_count - 1
 		AudioServer.set_bus_name(i, BUS_UI)
-		AudioServer.set_bus_send(i, "SFX" if AudioServer.get_bus_index("SFX") >= 0 else "Master")
+		AudioServer.set_bus_send(i, "Master")              # (default_bus_layout.tres sends it to Master too: never through SFX's reverb)
 	Settings.apply_audio()
 
 
@@ -99,6 +119,10 @@ func _request(bus: String, db: float, hold: float, release: float) -> void:
 
 
 func _process(dt: float) -> void:
+	_t -= dt
+	if _t <= 0.0:
+		_t = TickPhase.next(_t, 0.25)
+		_listen()
 	var now := Time.get_ticks_msec()
 	for b: String in _reqs:
 		var list: Array = _reqs[b]
@@ -122,3 +146,20 @@ func _process(dt: float) -> void:
 		_cur[b] = cur
 		if _amp.has(b):
 			(_amp[b] as AudioEffectAmplify).volume_db = cur
+
+
+## Four times a second: the conversation and the paused menu as the priority table's kinds, and the stingers at the Music slider.
+func _listen() -> void:
+	if not is_inside_tree():                           # (30 Nov: a director made outside the tree, as tests do, has no tree to ask)
+		return
+	var tree := get_tree()
+	if tree.get_first_node_in_group(&"dialogue_open") != null:
+		priority("dialogue")
+	elif tree.paused:
+		priority("menu")
+	if _stingers_amp != null:
+		var v: Variant = Settings.get("music_volume")
+		var lin := clampf(float(v) if v != null else 0.7, 0.0001, 1.0)
+		if lin != _music_v:
+			_music_v = lin
+			_stingers_amp.volume_db = linear_to_db(lin)

@@ -1,8 +1,8 @@
 extends RefCounted
 ## Per-family character under the creature voices. EnemyAudio (art/audio/enemy, 22 rendered voice sets) stays the voice; for the fifteen ordinary
-## families this adds a procedural layer for each of idle, alert, attack, hurt and death, rendered in three takes by the cue bank on its worker thread
-## (so seventy-five cues, 225 takes, none on the main thread) and played under the library take through the shared 3D voice pool (capped,
-## distance-culled at 34 m, occluded). It is wired at the one choke point every creature voice already passes, EnemyAudio.say, so it inherits that
+## families this adds a procedural layer for each of its eight acts (ACTS: idle, alert, windup, attack, hurt, stagger, flee, die), rendered in three
+## takes by the cue bank on its worker thread (so 120 cues, 360 takes, none on the main thread; 30 Nov, WX-24: the header said 75 and 225) and
+## played under the library take through the shared 3D voice pool (capped, faded out at the creature voices' reach in Sfx, occluded). It is wired at the one choke point every creature voice already passes, EnemyAudio.say, so it inherits that
 ## function's per-enemy and per-set rate limits, its voice cap and its reach: no new timers, no new scans. The layer is quiet (it thickens a voice, it
 ## does not double it). Bosses keep their own phase cues (cue_bank.gd boss_*).
 ##   CueBank.family(voice_set, act, at, db)        called by EnemyAudio.say after it has played (cue_bank.gd)

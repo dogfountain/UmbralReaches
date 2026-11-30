@@ -34,4 +34,6 @@ static func db(cam: Camera3D, at: Vector3) -> float:
 	var hp: Vector3 = hit.position
 	if hp.distance_to(at) < 1.5 or hp.distance_to(from) < 1.5:
 		return 0.0                       # the emitter's own ground, or the camera's
-	return clampf(3.0 + (d - NEAR) * 0.07, 3.0, 7.0)
+	# a hill or a wall takes the direct sound: 5 dB at the near edge, up to 14 dB far off (30 Nov, WX-18: 3-7 dB, when the one-shots
+	# reached only 34 m; with the longer reaches a fight behind a ridge must read as behind it, not merely 4 dB down)
+	return clampf(5.0 + (d - NEAR) * 0.2, 5.0, 14.0)

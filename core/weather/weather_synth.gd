@@ -1,12 +1,15 @@
 extends RefCounted
 ## THE WEATHER'S SOUND BEDS (Luke, 24 Nov: each intense kind "its own sound"). Procedural loops built once, behind the loading cover
 ## (weather_audio.gd builds them all in its setup; nothing is synthesised during play): gale, hail, blizzard, ash, fire, rumble, aurora, void,
-## ghost, wisps, locust, blood, dust, quake, tornado. Rain, thunder and the wind bed stay the old LifeSynth / ScapeSynth beds the Weather
-## node already plays (the director raises the rain and wind they follow). 16 kHz mono, 6 s, seamless (a crossfaded seam). Static; load by path.
+## ghost, wisps, locust, blood, blood_beat, dust, quake, tornado. Rain, thunder and the wind bed are the Weather node's recorded beds.
+## 16 kHz mono, a 6.0 s loop (6.5 s rendered, the last half second crossfaded into the head), high-passed at 35 Hz (the sub-bass under
+## it set the peak and nothing else). 30 Nov (WX-3): these are now the FALLBACK: weather_audio.gd plays each kind's 40 s recorded bed
+## (weather_sounds.gd bed) once it is imported, and this only until then. The blood moon's heartbeat is its own bed, `blood_beat`, at
+## 1.2 s a beat (five to the loop: it stumbled at every turn of the old 5.5 s loop with a 0.9 s beat). Static; load by path.
 
 const RATE := 16000
-const SECS := 6.0
-const IDS := ["gale", "hail", "blizzard", "ash", "fire", "rumble", "aurora", "void", "ghost", "wisps", "locust", "blood", "dust", "quake", "tornado"]
+const SECS := 6.5
+const IDS := ["gale", "hail", "blizzard", "ash", "fire", "rumble", "aurora", "void", "ghost", "wisps", "locust", "blood", "blood_beat", "dust", "quake", "tornado"]
 static var _cache := {}
 
 
@@ -152,9 +155,13 @@ static func _build(id: String) -> PackedFloat32Array:
 			var lo4 := _lp(nz, 0.01)
 			for i in n:
 				var t := float(i) / RATE
-				var ph := fposmod(t, 0.9)
+				out[i] = lo4[i] * 6.0 + sin(TAU * 110.0 * t) * 0.15 * (0.6 + 0.4 * sin(TAU * t / 6.0)) + sin(TAU * 165.0 * t) * 0.08
+		"blood_beat":
+			for i in n:
+				var t := float(i) / RATE
+				var ph := fposmod(t, 1.2)
 				var beat: float = exp(-ph * 14.0) + 0.7 * exp(-maxf(ph - 0.28, 0.0) * 16.0) * (1.0 if ph >= 0.28 else 0.0)
-				out[i] = sin(TAU * 52.0 * t) * beat * 0.9 + lo4[i] * 6.0 + sin(TAU * 55.0 * t) * 0.15
+				out[i] = (sin(TAU * 52.0 * t) + 0.5 * sin(TAU * 104.0 * t) + 0.3 * sin(TAU * 156.0 * t)) * beat * 0.9
 		"dust":
 			var sand := _band(nz, 0.35, 0.05)
 			for i in n:
@@ -180,7 +187,21 @@ static func _build(id: String) -> PackedFloat32Array:
 				out[i] = low3[i] * 14.0 + wh2[i] * 4.0 + sin(TAU * (150.0 + 20.0 * sin(t * 0.8)) * t) * 0.12
 		_:
 			return PackedFloat32Array()
-	return _seam(out)
+	return _hp(_seam(out), 35.0)
+
+
+## A one-pole high-pass at `fc` Hz, run twice round the loop so its state at the head is the loop's own tail (no step at the seam).
+static func _hp(x: PackedFloat32Array, fc: float) -> PackedFloat32Array:
+	var a := clampf(TAU * fc / RATE, 0.0, 0.95)
+	var y := 0.0
+	for i in x.size():
+		y += a * (x[i] - y)
+	var out := PackedFloat32Array()
+	out.resize(x.size())
+	for i in x.size():
+		y += a * (x[i] - y)
+		out[i] = x[i] - y
+	return out
 
 
 ## Make a loop seamless: the last half second crossfades into the first.
