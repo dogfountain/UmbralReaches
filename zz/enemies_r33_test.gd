@@ -363,7 +363,11 @@ func _rare(rares: Node) -> void:
 	var GR: GDScript = load("res://core/items/gear_runtime.gd")
 	check("the loot system rolls it as better than a camp", ["rare", "elite"].has(String(GR.call("source_of", e))), String(GR.call("source_of", e)))
 	var ash0 := Travel.count("grave_ash")
+	# (30 Nov: the economy pays a rare half its table, ItemDB.ASH_SCALE; the old floor of 20 was the doubled table's)
+	var rid := String(e.get_meta(&"rare_id", "")) if e != null else ""
+	var rtab: Dictionary = (load("res://core/enemy/rares.gd") as GDScript).get_script_constant_map().get("RARES", {}) if rid != "" else {}
+	var want: int = ItemDB.scaled_ash(int((rtab.get(rid, {}) as Dictionary).get("ash", 40)), "rare")
 	e.take_hit(999.0, null)
 	await _frames(3)
-	check("killed, it pays better than a camp", Travel.count("grave_ash") >= ash0 + 20, "%d -> %d" % [ash0, Travel.count("grave_ash")])
+	check("killed, it pays its table's ash at the rare scale (%d)" % want, want >= 10 and Travel.count("grave_ash") >= ash0 + want, "%d -> %d" % [ash0, Travel.count("grave_ash")])
 	check("its marker leaves the map while it is dead", not m.is_in_group(&"map_marker"))

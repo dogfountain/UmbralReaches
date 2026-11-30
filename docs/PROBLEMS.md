@@ -662,6 +662,37 @@ luminance-matched), so it is a colour choice, not a lighting fault.
     posed code); recorded voices; anything that needs a windowed run to judge (LL-26 terrain geomorph, the flora dithers, the
     Great Elk and the white hart built blind in `zz/beast_studio`).
 
+- **The 30 Nov audit, round 2** (afternoon): five sweeps read the 179 code files no auditor had opened (realm builders,
+  lore, wonders, encounters, secrets, night life, util), four fixers took round 1's leftovers (UI and input, town life,
+  rendering, quest shapes) and a patcher applied what each asked of the others. Logs: `docs/audit_30nov/fix2_*.md`.
+  Merged as 0b28d46 (+6b83baf). Checked headless: parse_all 1,252 clean, quick tier 37 pass (the new `quest_migrate_test`
+  in it), 140 shaders and `world/post/grade_hdr.glsl` compile. Not seen in the game: none of it.
+  - Changes Luke will notice: a fire's second action (hold the key 0.5 s: make camp; one prompt instead of two); photo mode
+    on a pad; the shop asks once more on a key or pad buy; the Journal's Map tab is gone (relic lore is tab 4); the ten long
+    regional tasks and seven favours each have their own steps and the four door payoffs are part of their doors (an old save
+    migrates; a door re-opened by it pays its joined reward once more, at most 44 ash and three items); the watch fences, two
+    drinkers stand at the Keg's bar when it is busy, the found pilgrim walks to a haven; breath in the cold, eave drips after
+    rain; Hearthward's five modelled cottages build in full for the first time (window light, smoke, steps, the far model);
+    the ferryman's lamp stands again; market cloths lit from above; the coffin stones' collision at the model's height.
+  - The land moves: realm_landscape, terrain_benches and siege_flags asked world points of pre-spread masks, so the towns
+    and sites (Lastlight, Fallowmere, the crater, the Nave, the Well, Stillwater, Saltmarket and more) took up to +-6 m of
+    open-country swell and the White Pans were terraced; now in the world frame (MARCH_BOUNDS too). The March Wall's fallen
+    stretch, Saltmarket's salt yard and the Brine Road's kerbs moved to where they belong. Every cache rebuilds once.
+  - New and off until seen: the grade before the tonemap (VIS-1, `rendering/grade_pre_tonemap` in project.godot's
+    `[umbral]`, or `-- --grade-hdr`). New and on: far ground shadows past the shadow map (VIS-4, `far_shadow.gd`), terrain
+    geomorph (LL-26: no more tile pop or dither band), the flora dither moving with TAA (LL-52). Each needs a windowed look:
+    the L3 log's "What to look at".
+  - Found by tests and still open: `floor_water_test` (new) finds 14 floors under the drawn water (the Siege Lines' trebuchet
+    1.3 m, the boat-house 4.8 m, cave_0 10.4 m, two braziers, the mere chapel, the Nave, the bell-fall, three wayside pieces,
+    two plinths); `flora_r34_test`: 13 plants other than reeds below the water line; `grounded_test`: one pine (x2.74) over a
+    5.6 m drop at (141, 66, -246) in the Crowns. These were on round 1's state; the world run on round 2 is under way.
+  - Luke's calls added: `gothic.gd` is never called (delete?); the face and hand rig never runs (it needs face models);
+    the pens' sheep and geese are boxes (a model, or the no-new-beasts rule); five west-reach places have loot but no chest;
+    Lisle's region (barrows or the fen descent); char round the Ossuary pit; `lamp_pane.glb` would hang a frame inside the
+    lamps' cages; the Grandmother Oak's knoll sits 27.6 m south of the tree (not moved).
+  - Not done: a reason to exist for the 64 tasks of three steps or fewer; tree crowns in the far shadow mask; clips for the
+    watch's cuts, a hit and a fall (Blender).
+
 ## 13. The order to do it in
 
 1. Look at the branch on the Mac: the two Ossuary stills, a hitch log, a wood with the long shadow reach. Merge what holds.
