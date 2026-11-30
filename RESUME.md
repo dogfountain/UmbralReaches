@@ -35,7 +35,7 @@ None of it has been seen in a window yet.
 
 ## The world tests on the merged branch (cloud run, 30 Nov 19:00-21:00)
 
-The full world run (68 tests) was still going when this file was written. These had failed by then, with the lead for each:
+The full world run (68 tests): 49 had run by 20:15, 36 passed. The failures, with the lead for each:
 
 | Test | What failed | Lead |
 |---|---|---|
@@ -47,6 +47,10 @@ The full world run (68 tests) was still going when this file was written. These 
 | skill_test | "It drags a foe toward its heart (4.2 -> 10.0 m)", and "what it held was burned and hurt by the collapse" | A spell's pull and collapse, after the wanderer fixer's spell changes (fix_04_wanderer.md: WAN-3/4). |
 | quests_r38_test | salt_barrel and plinth_lamp are "not possible at a walk" (164 s needed of 200; 110 of 135). Lamp `sg_gate_w` missing. `pans_pan` not offered, so Nella has no mark | The Saltmarket yard and the Brine Road kerbs moved (round 2, S2), and the gradual unlock (round 1, story) may now hold pans_pan back. |
 | raids_r34_test | henge: Thornstorm is a cast that cannot be broken | The enemies fixer's cast changes (fix_05_enemies.md). |
+| placement_test | "new skip lamps/sg_gate_w" (Saltmarket's west gate lamp is no longer placed; quests_r38 misses it too) | Saltmarket and the Brine Road moved in round 2 (S2). The quit did NOT crash in this run (one clean quit). |
+| quest_test | the_latch has no giver who starts or finishes it; "Hild visits Grisel's cart and they talk (act hammer)" | Not traced. the_latch: start in the story and quest-shape logs (fix_01, fix2_l4). Hild: the fences block her forge walk in village_test, so fix those first and rerun. |
+| grounded_test | A pine over a 3.0 m drop at (141, 66, -246) in the Crowns (5.6 m before round 2) | Not traced. A x2.96 pine has a wide root flare and the test samples its whole base; look at the flora placer's slope check for tall trees. |
+| layout_r34_test | Slot sorrow `poi_wet` at (-312, -76.5) is on site `river_cross_4`; "a crest on the March Wall's line (x -232: 2.5 m)" | Round 2's ground in the world frame (realm_landscape) and the nav-seam and wall numbers (realm_wayside, S2 and the patcher). |
 
 Earlier runs on round 1's state also failed these. They were not yet re-run on the merged branch:
 - **floor_water_test** (new): 14 floors under the drawn water. The worst are the Siege Lines' trebuchet (1.3 m), the boat-house (4.8 m) and cave_0 (10.4 m). The full list is in PROBLEMS.md.
