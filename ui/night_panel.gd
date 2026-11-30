@@ -1,13 +1,14 @@
 class_name NightPanel
 extends CanvasLayer
 ## Two readings of the run on one page.
-##   Summary  when a camp turns the night: what that night cost and gave (foes put down, falls, countries found, parcels, the
+##   Summary  when a camp turns the watch (the One Night is kept in watches, ST-16): what that night cost and gave (foes put down, falls, countries found, parcels, the
 ##            level gained, the best lines of the Chronicle for that night, and a closing line chosen by how it went). Opened by
 ##            the camp rite (core/world/camp_rite.gd); the snapshot of the Count it measures against is kept in
 ##            Travel.story["night_mark"] and renewed here.
-##   Credits  after the ending's card (flag credits_seen; replayable from the Chronicle page's "[R]"): the whole run read back
-##            from the Chronicle, then the Count, then the first names the fire counted, then a last line. It scrolls by itself,
-##            slowly; any press of interact / Esc / B leaves it; the wheel and the stick scroll it by hand.
+##   Credits  after the Long Walk's verdict (story.gd opens it at credits_told; flag credits_seen; replayable from the Count's Chronicle page, "Read the credits"): the
+##            whole run read back from the Chronicle, then the Count, then the first names the fire counted, then a last line. It
+##            scrolls by itself, slowly, and stops at its end; any press of interact / Esc / B leaves it; the wheel, W / S and
+##            either stick scroll it by hand (30 Nov, UI-32: the stick was promised and not there; it scrolled forever past the end).
 ## Pauses the night while open; built hidden at the start; the text is made once on opening (no per-frame work except the
 ## scroll while credits are up). Class NightPanel.
 
@@ -17,10 +18,14 @@ const Chronicle := preload("res://core/story/chronicle.gd")
 const Danger := preload("res://core/life/encounters/danger.gd")
 const Med := preload("res://ui/medieval_style.gd")
 const UiSound := preload("res://ui/ui_sound.gd")
+const UIType := preload("res://ui/type.gd")
+const Foot := preload("res://ui/foot_hint.gd")
+const MenuZoom := preload("res://ui/menu_zoom.gd")
 
-const INK := Color(0.93, 0.87, 0.74)
-const DIM := Color(0.74, 0.66, 0.52)
-const GILT := Color(1.0, 0.78, 0.4)
+const INK := Med.BONE                  ## (30 Nov, UI-26: the shared palette, not a retyped near-copy)
+const DIM := Med.BONE_DIM
+const GILT := Med.GILT
+const HAND_SCROLL := 520.0             ## px a second at a full stick or a held key
 const SCROLL := 38.0
 
 var _open := false
@@ -74,8 +79,8 @@ func _ready() -> void:
 	col.add_child(Med.rule())
 	_foot = Label.new()
 	_foot.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_foot.add_theme_font_override("font", load("res://ui/fonts/body_serif.ttf") as Font)
-	_foot.add_theme_font_size_override("font_size", 15)
+	_foot.add_theme_font_override("font", UIType.body())
+	Foot.style(_foot)                    # (16 px at least, and the Text Scale; it was 15)
 	_foot.add_theme_color_override("font_color", DIM)
 	col.add_child(_foot)
 	_root.visible = false
@@ -88,13 +93,25 @@ static func panel(tree: SceneTree) -> NightPanel:
 func _line(text: String, size := 19, color := INK, center := false) -> void:
 	var l := Label.new()
 	l.text = text
-	l.add_theme_font_override("font", load("res://ui/fonts/body_serif.ttf") as Font)
+	l.add_theme_font_override("font", UIType.body())
 	l.add_theme_font_size_override("font_size", size)
 	l.add_theme_color_override("font_color", color)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	if center:
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_body.add_child(l)
+
+
+## Room between lines (30 Nov: an empty Label at font size 30-400 stood in for it, a 400 px glyph size per credits roll).
+func _gap(h: float) -> void:
+	var c := Control.new()
+	c.custom_minimum_size = Vector2(0, h)
+	_body.add_child(c)
+
+
+func _go_on_text() -> String:
+	var k := InputSetup.live_label("interact", false, "E")
+	return Foot.pick("[%s] or [Esc] go on" % k, "[X] or [B] go on")
 
 
 func _begin(credits: bool) -> bool:
@@ -149,7 +166,7 @@ func show_summary() -> void:
 	var lines := 0
 	for e: Variant in Chronicle.entries():
 		if int((e as Dictionary).get("n", 0)) == Days.current():
-			_line("Night %d.  %s" % [Days.current(), String((e as Dictionary).get("t", ""))], 17, DIM)
+			_line("Watch %d.  %s" % [Days.current(), String((e as Dictionary).get("t", ""))], 17, DIM)
 			lines += 1
 			if lines >= 8:
 				break
@@ -157,8 +174,10 @@ func show_summary() -> void:
 	Travel.story["night_mark"] = {"total": int(d.get("total", 0)), "falls": int(d.get("falls", 0)), "places": int(d.get("places", 0)),
 		"runs": int(d.get("runs", 0)), "camps": int(d.get("camps", 0)), "level": level}
 	Travel.save_soon()
-	_foot.text = "[%s] or [Esc] go on" % InputSetup.live_label("interact", false, "E")
+	_foot.text = _go_on_text()
+	Foot.style(_foot)
 	_root.visible = true
+	MenuZoom.fit(_root)
 	UiSound.play(self, "tab")
 
 
@@ -178,12 +197,12 @@ func show_credits() -> void:
 	if not _begin(true):
 		return
 	var d := Tally.data()
-	_title.text = "THE UMBRAL REACHES"
+	_title.text = "UMBRAL REACHES"
 	_line("Your night, as the fire kept it.", 18, DIM, true)
-	_line("", 30)
+	_gap(30)
 	for e: Variant in Chronicle.entries():
-		_line("Night %d.  %s" % [int((e as Dictionary).get("n", 1)), String((e as Dictionary).get("t", ""))], 19)
-	_line("", 40)
+		_line("Watch %d.  %s" % [int((e as Dictionary).get("n", 1)), String((e as Dictionary).get("t", ""))], 19)
+	_gap(40)
 	_line("WHAT IT COST", 22, GILT, true)
 	var falls := int(d.get("falls", 0))
 	var camps := int(d.get("camps", 0))
@@ -193,28 +212,41 @@ func show_credits() -> void:
 	_line("%d put down.   %d %s into the dark.   %d %s.   %d %s walked.   %d %s carried.   %d %s." % [Tally.total(), falls, "fall" if falls == 1 else "falls",
 		camps, "camp" if camps == 1 else "camps", lands, "country" if lands == 1 else "countries", runs, "parcel" if runs == 1 else "parcels",
 		photos, "photograph" if photos == 1 else "photographs"], 18, INK, true)
-	_line("", 30)
+	_gap(30)
 	_line("THE FIRE REMEMBERS", 22, GILT, true)
 	for n in Tally.latest(30):
 		_line(String(n), 18, INK, true)
 	if Tally.total() > 30:
 		_line("and %d more." % (Tally.total() - 30), 17, DIM, true)
-	_line("", 60)
+	_gap(60)
 	_line("Hearthward keeps its fire.", 26, GILT, true)
-	_line("", 400)
-	_foot.text = "Wheel or stick to scroll     [%s] or [Esc] leave" % InputSetup.live_label("interact", false, "E")
+	_gap(400)
+	_foot.text = Foot.pick("Wheel or W / S to scroll     [%s] or [Esc] leave" % InputSetup.live_label("interact", false, "E"), "Either stick to scroll     [X] or [B] leave")
+	Foot.style(_foot)
 	_root.visible = true
+	MenuZoom.fit(_root)
 	set_process(true)
 	UiSound.play(self, "tab")
 
 
 func _process(delta: float) -> void:
-	if _open and _credits:
-		_acc += delta * SCROLL
-		if _acc >= 1.0:
-			var whole := int(_acc)
-			_acc -= float(whole)
-			_scroll.scroll_vertical += whole
+	if not (_open and _credits):
+		return
+	# by hand: W / S, the left stick (move) and the right stick (look); untouched, it rolls on by itself and stops at its end
+	var hand := Input.get_axis("move_forward", "move_back") + Input.get_axis("look_up", "look_down")
+	var bar := _scroll.get_v_scroll_bar()
+	var end := int(bar.max_value - bar.page) if bar != null else 0
+	if absf(hand) > 0.2:
+		_acc = 0.0
+		_scroll.scroll_vertical = clampi(_scroll.scroll_vertical + roundi(hand * HAND_SCROLL * delta), 0, maxi(end, 0))
+		return
+	if end > 0 and _scroll.scroll_vertical >= end:
+		return                                   # the end: it holds on "Hearthward keeps its fire."
+	_acc += delta * SCROLL
+	if _acc >= 1.0:
+		var whole := int(_acc)
+		_acc -= float(whole)
+		_scroll.scroll_vertical += whole
 
 
 func _input(event: InputEvent) -> void:

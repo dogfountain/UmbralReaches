@@ -28,3 +28,24 @@ static func blur(a: PackedFloat32Array, w: int, h: int, r: int) -> PackedFloat32
 				s2 += tmp[clampi(j + k, 0, h - 1) * w + i]
 			out[j * w + i] = s2 * inv
 	return out
+
+
+## A one-shot viewport the sheet's paper or ink is drawn in once (ui/world_map.gd _assemble), under `host`.
+static func sheet_viewport(host: Node, px: Vector2i) -> SubViewport:
+	var vp := SubViewport.new()
+	vp.size = px
+	vp.transparent_bg = true
+	vp.disable_3d = true
+	vp.msaa_2d = Viewport.MSAA_4X
+	vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+	vp.canvas_item_default_texture_filter = Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	host.add_child(vp)
+	return vp
+
+
+## Worker thread (ui/world_map.gd's sheets): the mipmaps of each image in `imgs`. A static method, so the pool's task holds
+## no lambda of a script (perf audit PERF-1).
+static func mip_all(imgs: Array) -> void:
+	for im in imgs:
+		if im != null and not (im as Image).is_empty():
+			(im as Image).generate_mipmaps()

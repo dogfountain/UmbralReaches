@@ -1,5 +1,6 @@
 extends CanvasLayer
-## The merchants' shop (story/village; no class_name): Grisel's cart and the Keg's slate.
+## The merchants' shop (story/village; no class_name): every merchant in core/life/village/village_shop.gd MERCHANTS
+## (Grisel's cart, the Keg's slate, Hild's forge, Bet Reed's garden, Orrin, and the towns' Gorse and Vell).
 ## Opened by the story director (core/story/story.gd `open_shop(who)`) after a conversation offers
 ## it. Stock and prices: core/life/village/village_shop.gd. Everything costs grave ash.
 ##   left: the wares, grouped (For the village / Goods), icon, name, price, how many left
@@ -234,11 +235,15 @@ func is_open() -> bool:
 	return _open
 
 
+const MERCHANT_VOICE := {"grisel": "old_woman", "keep": "keep", "hild": "woman", "bet": "woman"}
+
+
 func open(merchant: String, npc: Node3D = null) -> void:
 	who = merchant
 	var m: Dictionary = Shop.MERCHANTS.get(who, {"name": who.capitalize(), "greet": ""})
 	_title.text = String(m.name)
-	_voice = Voice.for_node(npc) if npc else Voice.profile("old_woman" if who == "grisel" else "keep", hash(who))
+	# (30 Nov: opened without an NPC, every merchant but Grisel spoke in the keep's voice)
+	_voice = Voice.for_node(npc) if npc else Voice.profile(String(MERCHANT_VOICE.get(who, "man")), hash(who))
 	_say(String(m.greet))
 	sel = 0
 	tab = 0
@@ -259,7 +264,7 @@ func _refresh_hint() -> void:
 	if Settings.using_pad:
 		_hint.text = "[D-pad] choose / wares, sell, buy back     [%s] buy / sell     [B] leave" % Interactable.prompt_key()
 	else:
-		_hint.text = "[W/S] choose     [A/D] wares, sell, buy back     [%s] buy / sell     [Esc] leave" % Interactable.prompt_key() if not Settings.using_pad else "[D-pad] choose and change tab     [A] buy / sell     [B] leave"
+		_hint.text = "[W/S] choose     [A/D] wares, sell, buy back     [%s] buy / sell     [Esc] leave" % Interactable.prompt_key()
 
 
 func close() -> void:
@@ -364,7 +369,7 @@ func _refresh() -> void:
 		_items.append(b)
 	if rows.is_empty():
 		var none := _label(20, QUIET)
-		none.text = ["Nothing left to sell you tonight.", "Nothing you carry is worth their ash. (Worn gear stays on.)", "You have sold them nothing tonight."][tab]
+		none.text = ["Nothing left to sell you. Come back another night.", "Nothing you carry is worth their ash. (Worn gear stays on.)", "You have sold them nothing tonight."][tab]
 		none.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		none.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		none.vertical_alignment = VERTICAL_ALIGNMENT_CENTER

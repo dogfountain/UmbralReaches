@@ -1,23 +1,24 @@
 extends CanvasLayer
 ## HUD: Gloom meter, interaction prompt, toasts, zone title card, controls hint, debug stats, Hollowed fade.
 ## Built in code so layout stays in one file; the base canvas is 1920x1080 and scales with the window.
-## r33 (after WoW's interface): the Gloom meter lives in the wanderer's unit frame now (ui/unit_frames.gd,
-## with the target and boss frames and the cast bar), floating combat text (ui/combat_text.gd) and
-## an XP strip (ui/xp_bar.gd, only once XP exists). The plain bar stays as the fallback when the
-## frames are switched off in settings.
+## The Gloom meter lives in the wanderer's frame (ui/unit_frames.gd, with the target and boss frames and the cast bar), beside
+## combat text (ui/combat_text.gd) and an XP strip (ui/xp_bar.gd, only once XP exists). The plain bar is the fallback when the
+## frames are switched off in settings. (30 Nov, UI audit UI-10: the r33 layout was borrowed from an MMO's interface, which
+## docs/PILLARS.md names as "not this game". It now rests by default while the night is quiet (Settings > Interface > HUD Rests
+## While Exploring, ui/hud_rest.gd), its opacity is the player's (HUD Opacity), and the guidance marks can be cut to the compass
+## or turned off (Guidance Marks). What the dark is doing stays on screen: the Gloom, the prompts, the objective.)
 ## the controls card is gone. A one-line prompt shows the first time each action matters (a ledge,
 ## a foe in range...), once per save (Hints.once). Every transient line of text goes through the
 ## TextDirector (ui/text_director.gd): lanes, priorities, one banner at a time.
 
 const Med := preload("res://ui/medieval_style.gd")
 const FoeIndex := preload("res://core/enemy/foe_index.gd")
-const LILAC := Med.GILT
 const LANTERN := Color("#FFB347")
 const EMBER := Color("#FF5A1F")
-const VOID := Color("#05040D")
 const QUIET := Color(Med.BONE, 0.9)
+## "[E]  Talk to the keep": the key and the words of a world prompt (compiled once, not on every prompt change; 30 Nov)
+static var _prompt_re := RegEx.create_from_string("^\\[([^\\]]+)\\]\\s*(.*)$")
 
-const BAKE_INFO := "res://world/zones/ascension/bake_info.gd"
 const BOOT_DIAG := preload("res://core/debug/boot_diag.gd")
 
 var _font: Font
@@ -42,6 +43,7 @@ var _pad := false                 ## the last input came from a gamepad: the car
 var _seen_capture := false        ## the mouse has been captured once (menus free it: a "menu open" cue)
 var _life := 0.0
 var _ui: Control                  ## everything but the fade
+var _dim: Control                 ## the gauges, marks and strips: HudPrefs.opacity
 var _compass: Control
 var _minimap: Control
 var _td: Node                     ## the text arbiter (ui/text_director.gd)
@@ -124,13 +126,23 @@ func _ready() -> void:
 	_td.bumped.connect(_on_text_bumped)
 	HudPrefs.ensure()
 	_card_req = HudPrefs.card_request
-	var gl := _label(root, "GLOOM", 22, QUIET)
+	# (30 Nov, UI-10: Settings > Interface > HUD Opacity) every gauge, mark and strip sits under one node whose alpha is the
+	# player's; the world prompt (added to root after it, so drawn over it) and the text lanes (outer) stay whole: what to press
+	# and what is said never fade.
+	var dim := Control.new()
+	dim.name = "Dimmed"
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(dim)
+	_dim = dim
+	_dim.modulate.a = HudPrefs.opacity
+	var gl := _label(dim, "GLOOM", 22, QUIET)
 	gl.position = Vector2(48, 36)
 	_gloom_label = gl
 	_bar = GloomBar.new()
 	_bar.position = Vector2(48, 72)
 	_bar.size = Vector2(380, 16)
-	root.add_child(_bar)
+	dim.add_child(_bar)
 
 	# the world prompt: the key on a painted cap (ui/key_cap.gd), then what it does ("[E]  Talk to the keep")
 	_prompt_row = HBoxContainer.new()
@@ -168,32 +180,30 @@ func _ready() -> void:
 	_subtitle.modulate.a = 0.0
 	Events.zone_entered.connect(_on_zone)
 
-	if "using_pad" in Settings:
-		_pad = bool(Settings.get("using_pad"))
-	if Settings.has_signal("input_device_changed"):
-		Settings.connect("input_device_changed", _on_device)
+	_pad = Settings.using_pad
+	Settings.input_device_changed.connect(_on_device)
 
 	var rest := Control.new()                    # the gauges that rest in immersion mode (ui/hud_rest.gd)
 	rest.name = "Gauges"
 	rest.set_anchors_preset(Control.PRESET_FULL_RECT)
 	rest.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(rest)
+	dim.add_child(rest)
 	var bar := Hotbar.new()
 	bar.name = "Hotbar"
 	bar.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	bar.offset_top = -136
 	bar.offset_bottom = -30
 	rest.add_child(bar)
-	root.add_child(load("res://core/story/objective_line.gd").new())   # objective lines (core/story, story agent)
+	root.add_child(load("res://core/story/objective_line.gd").new())  # objective lines (core/story, story agent): words, kept whole (not dimmed)
 	_compass = load("res://ui/compass.gd").new()
-	root.add_child(_compass)                                           # heading strip + beacon/brazier markers (ENS art pass)
-	root.add_child(load("res://ui/waypoint.gd").new())                 # the guide's mark over the next step's place (core/story/guide.gd)
+	dim.add_child(_compass)                                           # heading strip + beacon/brazier markers (ENS art pass)
+	dim.add_child(load("res://ui/waypoint.gd").new())                 # the guide's mark over the next step's place (core/story/guide.gd)
 	_minimap = load("res://ui/minimap.gd").new()
 	rest.add_child(_minimap)                                           # round minimap, bottom right; N: near / wide / off (r32)
 	rest.add_child(load("res://ui/xp_bar.gd").new())                   # r33: XP strip along the bottom, once XP exists
 	rest.add_child(load("res://ui/unit_frames.gd").new())              # r33: player / target / boss frames, cast bar
-	root.add_child(load("res://ui/combat_text.gd").new())              # r33: the wanderer's side of a fight, as text
-	root.add_child(load("res://ui/threat_cues.gd").new())              # a foe winding up out of view: a painted mark at the edge
+	dim.add_child(load("res://ui/combat_text.gd").new())              # r33: the wanderer's side of a fight, as text
+	dim.add_child(load("res://ui/threat_cues.gd").new())              # a foe winding up out of view: a painted mark at the edge
 	var hr := HudRest.new()
 	hr.name = "HudRest"
 	add_child(hr)
@@ -207,11 +217,9 @@ func _ready() -> void:
 	_debug.offset_bottom = 380
 	_debug.visible = false
 	_debug.add_theme_font_override("font", ThemeDB.fallback_font)
-	# Which build is this? Version from project settings, bake time from the generated stamp.
-	var baked := "unbaked"
-	if ResourceLoader.exists(BAKE_INFO):
-		baked = load(BAKE_INFO).STAMP
-	_build_line = "v%s  ·  baked %s" % [ProjectSettings.get_setting("application/config/version", "?"), baked]
+	# Which build is this? The version from project settings. (30 Nov: the "baked" stamp read the retired stair's bake_info.gd,
+	# a zone the game no longer builds, so it described nothing that runs.)
+	_build_line = "v%s" % ProjectSettings.get_setting("application/config/version", "?")
 
 	var aim := Crosshair.new()
 	_aim = aim
@@ -222,7 +230,7 @@ func _ready() -> void:
 	aim.offset_top = -24
 	aim.offset_right = 24
 	aim.offset_bottom = 24
-	root.add_child(aim)
+	dim.add_child(aim)
 
 	_fade = ColorRect.new()
 	_fade.color = Color(0, 0, 0, 0)
@@ -244,6 +252,7 @@ func _ready() -> void:
 	Events.respawned.connect(_on_respawned)
 	Events.benchmark_done.connect(func(summary: String) -> void: _bench_line = "BENCH  " + summary)
 	_measure_rid = get_viewport().get_viewport_rid()          # (timed only while the readout is up: see the toggle)
+	Settings.apply_picture()                     # the player's brightness on this night's environment (Settings > Display; UI-4)
 
 
 func _label(parent: Control, text: String, size: int, color: Color, align := HORIZONTAL_ALIGNMENT_LEFT) -> Label:
@@ -304,6 +313,8 @@ func _process(delta: float) -> void:
 	if HudPrefs.card_request != _card_req:
 		_card_req = HudPrefs.card_request
 		show_card()
+	if not is_equal_approx(_dim.modulate.a, HudPrefs.opacity):
+		_dim.modulate.a = HudPrefs.opacity
 	_prompt_row.visible = not _loot_open()      # the world prompt belongs to the world: under the loot window it was a ghost behind the hotbar
 	_bar.pulse += delta
 	if _bar.value > 0.75 or not is_equal_approx(_bar.value, _bar.get_meta("drawn", -1.0)):
@@ -313,7 +324,9 @@ func _process(delta: float) -> void:
 	if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		_seen_capture = true
 	if _aim:
-		_aim.visible = not _menu_open() and not _td.is_up(&"lesson")          # no crosshair over a menu, a conversation or a lesson
+		# no crosshair over a menu or a conversation. (30 Nov, UI-9: it was hidden under any lesson too, 5.6-8 s, so the first
+		# fight's "Rift Bolt" lesson took away the aim it was teaching; spells aim at the crosshair, core/skills/aim.gd.)
+		_aim.visible = not _menu_open() and HudPrefs.crosshair
 	if _debug == null or not is_instance_valid(_debug) or not _debug.visible:   # (a window resize rebuilds the HUD and frees it for a frame)
 		return
 	_debug_t += delta
@@ -361,16 +374,18 @@ func _on_hint(text: String) -> void:
 		_prompt_tw.tween_property(_prompt_row, "modulate:a", 0.0, 0.25)
 		return
 	# "[E]  Talk to the keep": the key goes on a painted cap
-	var m := RegEx.create_from_string("^\\[([^\\]]+)\\]\\s*(.*)$").search(text)
+	var m := _prompt_re.search(text)
 	if is_instance_valid(_prompt_cap):
 		_prompt_cap.queue_free()
 		_prompt_cap = null
 	if m != null:
 		var key := m.get_string(1)
-		var c: Array = KeyCap.for_action("interact", _pad)[0] if key == Interactable.prompt_key() else ["cap", key]
-		_prompt_cap = KeyCap.make(String(c[0]), String(c[1]), 40.0)
-		_prompt_row.add_child(_prompt_cap)
-		_prompt_row.move_child(_prompt_cap, 0)
+		var caps: Array = KeyCap.for_action("interact", _pad) if key == Interactable.prompt_key() else [["cap", key]]
+		if not caps.is_empty():
+			var c: Array = caps[0]
+			_prompt_cap = KeyCap.make(String(c[0]), String(c[1]), 40.0)
+			_prompt_row.add_child(_prompt_cap)
+			_prompt_row.move_child(_prompt_cap, 0)
 		_prompt.text = m.get_string(2)
 	else:
 		_prompt.text = text
@@ -490,20 +505,13 @@ func _menu_open() -> bool:
 ## The old controls card is retired. This replays the one-line prompts (settings menu: "Show Again"):
 ## each is forgotten, so it shows the next time its moment comes.
 func show_card() -> void:
-	var l: Variant = Travel.story.get("lessons", {})
-	if l is Dictionary:
-		for id: String in PROMPTS:
-			(l as Dictionary).erase("tip_" + id)
+	for id: String in PROMPTS:
+		Hints.unmark(StringName("tip_" + id))       # (and the other owners' lessons for the same system: ui/hints.gd SYSTEM)
 	_air_t = 0.0
 
 
 ## The ids of the just-in-time prompts (each is a Hints lesson "tip_<id>", once per save).
 const PROMPTS := ["move", "jump2", "hang", "slide", "lock", "gloom", "roll", "ride"]
-
-
-## The first key or mouse button bound to `action` (rebinding-proof), else `fallback`.
-func _key(action: String, fallback: String) -> String:
-	return InputSetup.live_label(action, false, fallback)
 
 
 ## Just-in-time prompts: one line, the first time an action matters, once per save. They go to the
@@ -552,7 +560,8 @@ func _tips_tick(delta: float) -> void:
 		_jit("jump2", "{jump} Again in the air: a second jump")   # the first ledge or leap
 	elif _sprint_t > 1.5:
 		_jit("slide", "{slide} While running: slide   {jump} In a slide: a long leap")
-	elif p.get("gloom") != null and float(p.get("gloom")) > 55.0:
+	elif p.get("gloom") != null and float(p.get("gloom")) >= 0.3 * float(p.get("gloom_max")):
+		# (30 Nov: a share of gloom_max like core/story/first_hour.gd, not an absolute 55; one lesson for the Gloom, ui/hints.gd)
 		_jit("gloom", "The Gloom fills away from light. Full, it takes shape and hunts you. Firelight drains it.")
 
 
@@ -579,9 +588,10 @@ func _first_steps() -> void:
 	_jit("move", "   ".join(parts))
 
 
-## A combat lesson (ui/hints.gd), or a prompt: the text director's lesson lane.
-func lesson(text: String, basic := false) -> void:
-	_td.post_lesson(text, basic)
+## A combat lesson (ui/hints.gd), or a prompt: the text director's lesson lane. False when the lane's queue is full (the
+## lesson is then not counted as taught: ui/hints.gd).
+func lesson(text: String, basic := false, id := &"") -> bool:
+	return _td.post_lesson(text, basic, id)
 
 
 ## A lesson is showing or waiting (core/story/story.gd: the guided opening speaks on after the move prompt).

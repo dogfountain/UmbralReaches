@@ -3,11 +3,8 @@ extends Control
 ## game keeps experience. Ten faint ticks, a warm gradient fill, a pale rested stretch past it when one
 ## exists, and the level on a slim plate above its left end (the numbers join it for a few seconds after a gain).
 ##
-## Reads (first found, all optional; re-looked for twice a second):
-##   the Hearth (group "hearth", core/life/progression/hearth.gd): xp_info() -> {level, into, need,
-##     frac, rested_frac, capped, last_gain, last_why} and its xp_changed signal (level.gd documents it)
-##   player.xp_info() / a node in group "progression" with xp_info() -> {level, xp, next, rested}
-##   player (or Travel) properties: xp + (xp_next | xp_max | xp_to_next), level
+## Reads (re-looked for twice a second) the Hearth (group "hearth", core/life/progression/hearth.gd): xp_info() -> {level,
+## into, need, frac, rested_frac, capped, last_gain, last_why} and its xp_changed signal (level.gd documents it).
 ## Added by ui/hud.gd. Hidden while paused and under the loading screen.
 
 const TickPhase := preload("res://core/util/tick_phase.gd")
@@ -90,35 +87,20 @@ func _process(delta: float) -> void:
 	_num_was = _num_t > 0.0
 
 
+## The Hearth's experience (core/life/progression/hearth.gd xp_info(): {level, into, need, rested_frac, frac, capped, last_gain,
+## last_why}), or {} before the Hearth exists. (30 Nov, UI audit: four other shapes were probed twice a second, the player's,
+## "progression"'s, "growth"'s and Travel's properties; only the Hearth's exists.)
 func _read() -> Dictionary:
-	var srcs: Array = []
-	var p := get_tree().get_first_node_in_group(Groups.PLAYER)
-	if p:
-		srcs.append(p)
-	for g: StringName in [&"hearth", &"progression", &"growth"]:
-		var n := get_tree().get_first_node_in_group(g)
-		if n:
-			srcs.append(n)
-	var tr := get_node_or_null("/root/Travel")
-	if tr:
-		srcs.append(tr)
-	for s: Object in srcs:
-		if s.has_method("xp_info"):
-			var d: Variant = s.call("xp_info")
-			if d is Dictionary and (d as Dictionary).has("into") and (d as Dictionary).has("need"):
-				var h := d as Dictionary          # the Hearth's shape: progress within the level
-				return {"xp": float(h.into), "next": float(h.need), "level": int(h.get("level", -1)),
-					"rested": maxf(0.0, float(h.get("rested_frac", 0.0)) - float(h.get("frac", 0.0))) * float(h.need),
-					"capped": bool(h.get("capped", false)), "last_gain": int(h.get("last_gain", 0)), "why": String(h.get("last_why", ""))}
-			if d is Dictionary and (d as Dictionary).has("xp") and (d as Dictionary).has("next"):
-				return d
-		if "xp" in s:
-			for nk: String in ["xp_next", "xp_max", "xp_to_next"]:
-				if nk in s:
-					return {"xp": float(s.get("xp")), "next": float(s.get(nk)),
-						"level": int(s.get("level")) if "level" in s else -1,
-						"rested": float(s.get("xp_rested")) if "xp_rested" in s else 0.0}
-	return {}
+	var h := get_tree().get_first_node_in_group(&"hearth")
+	if h == null or not h.has_method("xp_info"):
+		return {}
+	var d: Variant = h.call("xp_info")
+	if not (d is Dictionary) or not (d as Dictionary).has("into") or not (d as Dictionary).has("need"):
+		return {}
+	var x := d as Dictionary
+	return {"xp": float(x.into), "next": float(x.need), "level": int(x.get("level", -1)),
+		"rested": maxf(0.0, float(x.get("rested_frac", 0.0)) - float(x.get("frac", 0.0))) * float(x.need),
+		"capped": bool(x.get("capped", false)), "last_gain": int(x.get("last_gain", 0)), "why": String(x.get("last_why", ""))}
 
 
 func _draw() -> void:
@@ -143,7 +125,6 @@ func _draw() -> void:
 	var t := "Level %d" % lv if lv >= 0 else ""
 	if rest > 0.0 and t != "":
 		t += "   ·   rested"                              # says what the pale stretch on the bar is
-	var a := 1.0
 	if _num_t > 0.0:
 		var why := String(_info.get("why", ""))
 		why = String(WHY.get(why, why.replace("_", " ")))
@@ -152,5 +133,5 @@ func _draw() -> void:
 		return
 	var tw := _font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, PT).x
 	var pr := Rect2(MARGIN, bar.position.y - 34.0, tw + 28.0, 31.0)
-	Forge.tab(self, pr, a)
-	Forge.label(self, _font, Vector2(pr.position.x + 14.0, pr.position.y + 22.0), t, PT, Color(INK, a), HORIZONTAL_ALIGNMENT_LEFT, -1.0, 3)
+	Forge.tab(self, pr, 1.0)
+	Forge.label(self, _font, Vector2(pr.position.x + 14.0, pr.position.y + 22.0), t, PT, INK, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 3)

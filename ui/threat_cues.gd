@@ -83,7 +83,7 @@ func _gather(p: Player, cam: Camera3D) -> void:
 ## How far a foe's tell aimed at the wanderer has filled (0..1), or -1 when it has none: a windup, a coiled pounce or
 ## the flight, a move of its own with a tell on the ground (a slam, a charge's lane, a dart), a ranged foe's draw.
 func _tell(e: Enemy) -> float:
-	match e._state:
+	match e.ai_state():
 		Enemy.WINDUP:
 			return clampf(e._state_t / maxf(e._cur_windup, 0.05), 0.0, 1.0)
 		Enemy.LEAP_PREP:

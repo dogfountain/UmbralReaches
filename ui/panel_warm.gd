@@ -22,7 +22,8 @@ const BossTitleScript := preload("res://core/enemy/boss_title.gd")
 const PAGES := [["wanderer", "gear"], ["wanderer", "charms"], ["wanderer", "relics"], ["wanderer", "staff"],
 	["kindling", "embers"], ["kindling", "spells"], ["kindling", "loadout"], ["kindling", "oaths"],
 	["kindling", "paths"], ["kindling", "hearth"], ["pack", ""], ["journal", "journal"], ["journal", "stories"],
-	["journal", "writings"], ["journal", "places"], ["journal", "map"], ["journal", "lore"], ["journal", "tasks"]]
+	["journal", "writings"], ["journal", "places"], ["journal", "lore"], ["journal", "tasks"],
+	["count", "count"], ["count", "chronicle"], ["count", "bells"], ["count", "ledger"]]     # (30 Nov: the Count is a tab; the Journal's map page is gone)
 const MAP_WAIT := 6.0                   ## seconds the map's baking worker may take before the map is left cold
 const FRAMES := 2
 
@@ -116,11 +117,17 @@ func _settings() -> void:
 	var t0 := Time.get_ticks_usec()
 	sm.open()
 	_lap("settings open call", t0)
-	for i in 4:
+	for i in SettingsMenu.TABS.size():           # (30 Nov: five tabs now, Interface the fifth; and the pause page below)
 		t0 = Time.get_ticks_usec()
 		sm._show_tab(i)
 		await _frames()
 		_lap("settings tab %d" % i, t0)
+	sm.close()
+	await _frames()
+	t0 = Time.get_ticks_usec()
+	sm.open_pause()
+	await _frames()
+	_lap("pause page", t0)
 	sm.close()
 	await _frames()
 

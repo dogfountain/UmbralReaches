@@ -1,12 +1,14 @@
 extends CanvasLayer
-## The stable panel, opened at a hitching post's rail. Three pages (Q / E, or the tab buttons; the pad's d-pad and A use the
-## buttons themselves):
+## The stable panel, opened at a hitching post's rail (or Lastlight's rail, for the horse you ride). Four pages, in PAGES' order
+## (Q / E, or the tab buttons; the pad's d-pad and A use the buttons themselves):
 ##   Care     the horse's name, bond and spirit; Feed (an ash-bloom, +45 spirit), Groom (free once a night, +20 spirit and a little
 ##            bond); the tack to buy (shoes, barding, a saddle lantern, larger and deep saddlebags), each with its cost and why not.
 ##   Saddlebags  materials moved between the satchel and the bags (what is in the bags is safe: a fall into the dark does not
 ##            drop it). The capacity grows with the tack. The bags belong to the breed, and are opened at any post.
-##   Race     (the Hearthward rail only) four courses, your best, the rivals' pace and the Cup (core/world/mount/horse_race.gd).
 ##   Courier  the parcels this post gives (core/world/mount/courier.gd), their gold times, your best, and the whole board.
+##   Race     (the Hearthward rail only) four courses, your best, the rivals' pace and the Cup (core/world/mount/horse_race.gd).
+## The tack does what its line says (horse.gd _tack_tick: the lantern slows the Gloom's gather by a third while you ride, the
+## barding halves the tiring and closes Wounds a little), and the sprint it is measured against is read from the wanderer.
 ## Pauses the night while it is open. Built hidden at the start (no first-use cost) and filled when opened. Load by path.
 
 const HorseBond := preload("res://core/world/mount/horse_bond.gd")
@@ -186,7 +188,7 @@ func _fill() -> void:
 func _care(d: Dictionary) -> Control:
 	var first: Control = null
 	if not _owned():
-		_body.add_child(_label("%s\n\nKept at %s. %d grave ash buys it: stand beside it and take the reins. Its trot is %d m/s and its gallop %d, against your sprint of 7." % [String(d.line), String(d.where), int(d.cost), roundi(float(d.trot)), roundi(float(d.gallop))], 18, INK))
+		_body.add_child(_label("%s\n\nKept at %s. %d grave ash buys it: stand beside it and take the reins. Its trot is %d m/s and its gallop %d, against your sprint of %s." % [String(d.line), String(d.where), int(d.cost), roundi(float(d.trot)), roundi(float(d.gallop)), Horse.sprint_words(get_tree())], 18, INK))
 		return null
 	var lv := HorseBond.level(_breed)
 	var m := HorseBond.metres(_breed)

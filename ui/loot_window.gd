@@ -1,9 +1,10 @@
 extends CanvasLayer
-## The loot window (r33, after WoW's): opened on a loot bag (core/items/loot_bag.gd) with [E]. One
+## The loot window (r33): opened on a loot bag (core/items/loot_bag.gd) with the interact key. One
 ## row per thing inside: an icon framed in its quality colour, the name in that colour, the count.
-## Hover (or move with W/S) shows the full tooltip beside it (ui/item_tooltip.gd), gear compared
-## with what you wear. Click a row or press its number to take it; [E] / Take all takes the lot;
-## [Esc] (pad B) closes. The window pauses the night while it is open (and gives it back only if it was the one
+## Hover (or move with W/S, the d-pad) shows the full tooltip beside it (ui/item_tooltip.gd), gear compared
+## with what you wear. Click a row, press its number or Enter to take it; interact / Take all takes the lot;
+## Esc closes. A pad: A takes the marked row, Y (or X, interact) takes all, B closes (30 Nov, UI-18: a pad could not take one).
+## The badges and the foot follow the device in hand and the live bindings (UI-32: they were fixed at boot). The window pauses the night while it is open (and gives it back only if it was the one
 ## to pause it); a bag that goes away, or a player who is moved from it, closes it.
 ## One per Realm, added by progression.gd; group "loot_window". No class_name.
 
@@ -17,6 +18,9 @@ const GearIcons := preload("res://ui/gear_icons.gd")
 const UiSound := preload("res://ui/ui_sound.gd")
 const UIType := preload("res://ui/type.gd")
 const W := preload("res://ui/gear_widgets.gd")
+const Foot := preload("res://ui/foot_hint.gd")
+const KeyCap := preload("res://ui/key_cap.gd")
+const MenuZoom := preload("res://ui/menu_zoom.gd")
 
 const Med := preload("res://ui/medieval_style.gd")
 const INK := Med.BONE
@@ -76,24 +80,39 @@ func _build() -> void:
 	_rows_box = VBoxContainer.new()
 	_rows_box.add_theme_constant_override("separation", 4)
 	well.add_child(_rows_box)
-	var btns := HBoxContainer.new()
-	btns.add_theme_constant_override("separation", 12)
-	col.add_child(btns)
-	btns.add_child(_button("Take all", Interactable.prompt_key(), take_all))
-	btns.add_child(_button("Close", "B" if Settings.using_pad else "Esc", close))
+	_btns = HBoxContainer.new()
+	_btns.add_theme_constant_override("separation", 12)
+	col.add_child(_btns)
 	_hint = Label.new()
 	_hint.add_theme_font_override("font", _font)
-	_hint.add_theme_font_size_override("font_size", 15)
 	_hint.add_theme_color_override("font_color", QUIET)
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_hint.text = "Click a row, or press 1-9, to take just that one."
 	col.add_child(_hint)
+	_feet()
+	Settings.input_device_changed.connect(func(_pad: bool) -> void:
+		if _root.visible:
+			_feet())
 	_tip = Tip.panel(_font, 400.0)
 	_tip.visible = false
 	_root.add_child(_tip)
 
 
 ## A plaque with its name and its key badge, equal width beside its twin.
+var _btns: HBoxContainer
+
+
+## The two buttons' key badges and the foot, for the device in hand and the keys bound now.
+func _feet() -> void:
+	for c in _btns.get_children():
+		_btns.remove_child(c)
+		c.queue_free()
+	var pad := Settings.using_pad
+	_btns.add_child(_button("Take all", KeyCap.pad_word(JOY_BUTTON_Y) if pad else Interactable.prompt_key(), take_all))
+	_btns.add_child(_button("Close", KeyCap.pad_word(JOY_BUTTON_B) if pad else "Esc", close))
+	_hint.text = Foot.pick("Click a row, press its number or Enter, to take just that one.", "[D-pad] choose      [A] take this one")
+	Foot.style(_hint)
+
+
 func _button(t: String, key: String, cb: Callable) -> Button:
 	var b := Button.new()
 	b.focus_mode = Control.FOCUS_NONE
@@ -131,8 +150,11 @@ func open_bag(b: Node3D) -> void:
 		if (l as Label3D).visible:
 			(l as Label3D).visible = false
 			_hidden_labels.append(l as Label3D)
-	_title.text = String(b.get("title")).capitalize()
+	var ttl := String(b.get("title"))
+	_title.text = ttl.substr(0, 1).to_upper() + ttl.substr(1)      # (capitalize() made "the remains" "The Remains"; UI-33)
 	_rebuild()
+	_feet()
+	MenuZoom.fit(_root)
 	if not _root.visible:
 		_root.visible = true
 		set_process(true)
@@ -214,9 +236,10 @@ func _rebuild() -> void:
 		sub.position = Vector2(74, 34)
 		sub.text = _sub(e, q)
 		row.add_child(sub)
-		var key := W.badge(str(i + 1), 14)       # the number that takes it
-		key.position = Vector2(PANEL_W - 76.0 - 40.0, (ROW_H - 28.0) * 0.5)
-		row.add_child(key)
+		if i < 9 and not Settings.using_pad:     # the number that takes it (1-9 only: no key takes a tenth; a pad takes with A)
+			var key := W.badge(str(i + 1), 14)
+			key.position = Vector2(PANEL_W - 76.0 - 40.0, (ROW_H - 28.0) * 0.5)
+			row.add_child(key)
 		_rows_box.add_child(row)
 		_rows.append(row)
 	_mark()
@@ -226,7 +249,8 @@ func _sub(e: Dictionary, q: int) -> String:
 	if String(e.get("kind", "")) == "gear":
 		var p: Dictionary = e.get("piece", {})
 		return "%s %s  ·  Item Level %d" % [LootDB.quality_name(q), String(GearDB.SLOT_NAMES.get(String(p.get("slot", "")), "")), GearDB.item_level(p)]
-	return "%s %s" % [LootDB.quality_name(q), String(ItemDB.def(String(e.get("id", ""))).get("kind", "")).capitalize()]
+	# a material or a trophy is named by what it is: the gear quality words ("Worn Material") are for gear (UI-33)
+	return String(ItemDB.def(String(e.get("id", ""))).get("kind", "")).capitalize()
 
 
 func _draw_icon(ci: Control, e: Dictionary, q: int) -> void:
@@ -286,11 +310,11 @@ func take_all() -> void:
 	if bag == null or not is_instance_valid(bag):
 		close()
 		return
-	var lines: PackedStringArray = bag.call("take_all")
-	var gear_lines := PackedStringArray()
-	for l in lines:
-		if l != "" and not l.contains(" x"):
-			gear_lines.append(l)                 # items announce themselves (the satchel's feed)
+	var gear_lines := PackedStringArray()        # items announce themselves (the satchel's feed); the gear is named from the
+	for e: Dictionary in _entries():             # bag's own entries (a gear name with " x" in it was dropped by the text test)
+		if String(e.get("kind", "")) == "gear":
+			gear_lines.append(LootBag.entry_name(e))
+	bag.call("take_all")
 	if not gear_lines.is_empty():
 		Events.toast.emit("  ".join(gear_lines))
 	UiSound.play(self, "confirm")
@@ -326,8 +350,24 @@ func _input(event: InputEvent) -> void:
 		close()
 		get_viewport().set_input_as_handled()
 		return
-	if event.is_action_pressed("interact") or event.is_action_pressed("ui_accept"):
+	if event is InputEventJoypadButton and event.pressed:
+		var jb := (event as InputEventJoypadButton).button_index
+		if jb == JOY_BUTTON_A:
+			if sel >= 0 and sel < _entries().size():
+				take(sel)
+			get_viewport().set_input_as_handled()
+			return
+		if jb == JOY_BUTTON_Y:
+			take_all()
+			get_viewport().set_input_as_handled()
+			return
+	if event.is_action_pressed("interact"):
 		take_all()
+		get_viewport().set_input_as_handled()
+		return
+	if event.is_action_pressed("ui_accept") and not (event is InputEventJoypadButton):
+		if sel >= 0 and sel < _entries().size():
+			take(sel)                            # Enter / Space: the marked row
 		get_viewport().set_input_as_handled()
 		return
 	if event.is_action_pressed("ui_down"):

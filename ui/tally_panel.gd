@@ -1,9 +1,11 @@
 extends CanvasLayer
-## The Count (P): what the night has cost, on one leather page. Left: the foes put down by kind, the great ones, the
-## wanderer's falls, fires kindled, lamps lit, places found, bells answered, camps made and the night it is. Right: the names
-## the fire remembers (core/story/tally.gd gives every hollowed thing put down a pilgrim's name; the latest fourteen are
-## listed). Pauses the night while it is read, like the map. After a camp the interact key opens it for six seconds
-## (arm()), which is how a pad reads it. Added by the story director. Load by path (no class_name).
+## The Count (its key, P by default): what the night has cost, on four leather pages: the Count (left: the foes put down by kind,
+## the great ones; right: the night, the vows, who knows you, and the names the fire remembers, core/story/tally.gd giving every
+## hollowed thing put down a pilgrim's name, the latest four listed), the Chronicle, the Bells and the Long Night. After a camp
+## the interact key opens it for six seconds (arm_after_camp()). Added by the story director. Load by path (no class_name).
+## (30 Nov, UI audit UI-11: it is a tab of the one character screen now, "5 COUNT", hosted like the Journal and the Pack: its
+## key, the camp's interact and the pause menu open the screen at it, and the screen owns the pause, the tabs and the pages.
+## Where no character screen stands (a bare test scene) it still opens alone, pausing the night like the map.)
 
 const Tally := preload("res://core/story/tally.gd")
 const Days := preload("res://core/story/days.gd")
@@ -19,9 +21,11 @@ const Chronicle := preload("res://core/story/chronicle.gd")
 const MenuGate := preload("res://ui/menu_gate.gd")
 const UiSound := preload("res://ui/ui_sound.gd")
 
-const INK := Color(0.93, 0.87, 0.74)
-const DIM := Color(0.74, 0.66, 0.52)
-const GILT := Color(1.0, 0.78, 0.4)
+const INK := Med.BONE                  ## (30 Nov, UI-26: the shared palette, not a retyped near-copy of it)
+const DIM := Med.BONE_DIM
+const GILT := Med.GILT
+const PAGE_TITLES := ["THE COUNT", "THE CHRONICLE", "THE BELLS", "THE LONG NIGHT"]
+const MenuZoom := preload("res://ui/menu_zoom.gd")
 
 var _open := false
 var _was_captured := false
@@ -31,7 +35,11 @@ var _left: VBoxContainer
 var _right: VBoxContainer
 var _opened_ms := 0
 var _led_sel := 0                    ## the posting under the cursor on the Long Night page
-var _page := 0                        ## 0 the Count, 1 the Chronicle
+var _page := 0                        ## 0 the Count, 1 the Chronicle, 2 the Bells, 3 the Long Night
+var hosted := false                   ## shown as a page of the character screen (ui/character_screen.gd), which owns the pause and keys
+var _dim: ColorRect
+var _panel: PanelContainer
+var _credits: Button
 var _title_l: Label
 var _foot_l: Label
 
@@ -61,7 +69,9 @@ func _build() -> void:
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(dim)
+	_dim = dim
 	var panel := PanelContainer.new()
+	_panel = panel
 	panel.add_theme_stylebox_override("panel", Med.panel("leather", 40))
 	panel.set_anchors_preset(Control.PRESET_CENTER)
 	panel.custom_minimum_size = Vector2(920, 700)
@@ -105,7 +115,7 @@ func _build() -> void:
 func _label(text: String, size: int, color: Color) -> Label:
 	var l := Label.new()
 	l.text = text
-	l.add_theme_font_override("font", load("res://ui/fonts/body_serif.ttf") as Font)
+	l.add_theme_font_override("font", UIType.body())
 	l.add_theme_font_size_override("font_size", size)
 	l.add_theme_color_override("font_color", color)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -119,8 +129,10 @@ func _head(box: VBoxContainer, text: String) -> void:
 	box.add_child(l)
 
 
-func _row(box: VBoxContainer, what: String, n: String) -> void:
+func _row(box: VBoxContainer, what: String, n: String, marked := false) -> void:
 	var h := HBoxContainer.new()
+	if marked or box == _right and _page == 3 and n != "":
+		h.add_child(_row_pip(marked))
 	var a := _label(what, 18, INK)
 	a.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	h.add_child(a)
@@ -137,9 +149,10 @@ func _clear(box: VBoxContainer) -> void:
 func _fill() -> void:
 	_clear(_left)
 	_clear(_right)
-	_title_l.text = ["THE COUNT", "THE CHRONICLE", "THE BELLS", "THE LONG NIGHT"][_page]
+	_title_l.text = PAGE_TITLES[_page]
+	_credits = null
 	Foot.style(_foot_l)
-	_foot_l.text = "%s (%d of %d)     %s" % [Foot.page(), _page + 1, PAGES, Foot.leave("tally", "B")]
+	_foot_l.text = "%s (%d of %d)     %s" % [Foot.page(), _page + 1, PAGES, Foot.leave("tally", "P")]
 	if _page == 1:
 		_fill_chronicle()
 		return
@@ -207,7 +220,6 @@ func _fill() -> void:
 		_row(_right, "and %d more" % (Tally.total() - names.size()), "")
 
 
-## The run as it was written (core/story/chronicle.gd), newest first, in two columns.
 ## The eight bells of the Founder: where each hangs, and what has been done (rung where it hangs, carried home, or not yet).
 func _fill_bells() -> void:
 	var got := QuestBook.bells()
@@ -251,7 +263,7 @@ func _fill_ledger() -> void:
 	for i in list.size():
 		var b: Dictionary = list[i]
 		var state := "done" if int(b.s) == 1 else ("struck" if int(b.s) == 2 else "%d of %d" % [mini(LongLedger.progress(b), int(b.n)), int(b.n)])
-		_row(_right, ("> " if i == _led_sel else "   ") + ("Hard" if bool(b.hard) else "Plain") + " posting %d" % (i + 1), state)
+		_row(_right, ("Hard" if bool(b.hard) else "Plain") + " posting %d" % (i + 1), state, i == _led_sel)
 	if not list.is_empty():                              # the detail of the one under the cursor (up and down, or the d-pad)
 		var b: Dictionary = list[_led_sel]
 		var rw := LongLedger.reward(b)
@@ -260,22 +272,33 @@ func _fill_ledger() -> void:
 		_right.add_child(_label(LongLedger.text_of(b), 18, INK))
 		var need := int(b.n)
 		var got := mini(LongLedger.progress(b), need)
-		_right.add_child(_label("[%s%s]  %d of %d" % ["#".repeat(roundi(10.0 * float(got) / float(maxi(need, 1)))), "-".repeat(10 - roundi(10.0 * float(got) / float(maxi(need, 1)))), got, need], 17, DIM))
+		var prog := HBoxContainer.new()                 # (30 Nov, UI-25: a drawn bar, not ASCII "[######----]")
+		prog.add_theme_constant_override("separation", 12)
+		var bar := _Bar.new()
+		bar.t = float(got) / float(maxi(need, 1))
+		bar.custom_minimum_size = Vector2(220, 14)
+		bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		prog.add_child(bar)
+		prog.add_child(_label("%d of %d" % [got, need], 17, DIM))
+		_right.add_child(prog)
 		var st := "Done and paid." if int(b.s) == 1 else ("Struck from the ledger: you fell. Tomorrow's posting is fresh." if int(b.s) == 2 else "Pays %d grave ash and %d ember shards, %d mark%s." % [rw.x, rw.y, 2 if bool(b.hard) else 1, "s" if bool(b.hard) else ""])
-		_right.add_child(_label(st + ("  Cleaned only if you do not fall." if String(LongLedger.Data.POOL[String(b.t)][0]) == "clean" and int(b.s) == 0 else ""), 16, DIM))
-		_right.add_child(_label("[Up] [Down] or d-pad: choose a posting", 15, DIM))
+		_right.add_child(_label(st + ("  Counts only if you do not fall." if String(LongLedger.Data.POOL[String(b.t)][0]) == "clean" and int(b.s) == 0 else ""), 16, DIM))
+		var how := _label(Foot.pick("[Up] [Down] choose a posting", "[D-pad] choose a posting"), 16, DIM)
+		Foot.style(how)
+		_right.add_child(how)
 
 
+## The run as it was written (core/story/chronicle.gd), newest first, in two columns.
 func _fill_chronicle() -> void:
 	_head(_left, "NIGHT %d" % (Days.current() + 1))
 	if bool((Travel.story.get("flags", {}) as Dictionary).get("ending_card", false)):
 		var cr := Button.new()
 		cr.text = "Read the credits"
 		Med.style_button(cr, 17, 12, 5)
-		cr.pressed.connect(func() -> void:
-			close()
-			NightPanel.panel(get_tree()).show_credits.call_deferred())
+		cr.pressed.connect(_read_credits)
 		_left.add_child(cr)
+		_credits = cr
+		cr.grab_focus.call_deferred()             # (30 Nov, UI-25: nothing focused it, so a pad could not press it; A presses it now)
 	var list := Chronicle.entries()
 	if list.is_empty():
 		_row(_left, "Nothing is written yet.", "")
@@ -306,6 +329,44 @@ func _lit(group: StringName) -> int:
 	return n
 
 
+func _read_credits() -> void:
+	var cs := get_tree().get_first_node_in_group(&"character_screen")
+	if hosted and cs != null:
+		cs.close()
+	else:
+		close()
+	NightPanel.panel(get_tree()).show_credits.call_deferred()
+
+
+## A row with a gilt pip before it when `marked` (the Long Night's cursor; B5: a painted mark, not a typed "> ").
+func _row_pip(marked: bool) -> Control:
+	var pip := _Pip.new()
+	pip.on = marked
+	pip.custom_minimum_size = Vector2(14, 14)
+	pip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	return pip
+
+
+class _Pip extends Control:
+	var on := false
+
+	func _draw() -> void:
+		if not on:
+			return
+		var c := size * 0.5
+		draw_colored_polygon(PackedVector2Array([c + Vector2(-5, 0), c + Vector2(0, -5), c + Vector2(5, 0), c + Vector2(0, 5)]), Med.GILT)
+
+
+class _Bar extends Control:
+	var t := 0.0
+
+	func _draw() -> void:
+		var r := Rect2(Vector2.ZERO, size)
+		draw_rect(r, Color(0.03, 0.02, 0.012, 0.9))
+		draw_rect(Rect2(Vector2(2, 2), Vector2((size.x - 4.0) * clampf(t, 0.0, 1.0), size.y - 4.0)), Med.GILT)
+		draw_rect(r, Color(Med.BRONZE, 0.9), false, 1.5)
+
+
 func can_open() -> bool:
 	var zone := get_tree().current_scene
 	if zone == null or not zone.has_meta("realm_done") or get_tree().paused or MenuGate.blocked(self):
@@ -314,6 +375,12 @@ func can_open() -> bool:
 
 
 func open() -> void:
+	var cs := get_tree().get_first_node_in_group(&"character_screen")
+	if not hosted and cs != null:
+		if not get_tree().paused and not MenuGate.blocked(self):
+			_armed_until = 0
+			cs.open_at("count", "count")             # the one character screen hosts the Count (UI-11)
+		return
 	if _open or not can_open():
 		return
 	_open = true
@@ -333,13 +400,54 @@ func close() -> void:
 		return
 	_open = false
 	_root.visible = false
+	if hosted:
+		return                                   # the character screen keeps the pause and the mouse
 	get_tree().paused = false
 	if _was_captured:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	UiSound.play(self, "back")
 
 
+func is_open() -> bool:
+	return _open
+
+
+## The character screen shows the Count as its page `page` (0-3): no pause or mouse of its own, the screen's band above it.
+func open_hosted(page: int) -> void:
+	hosted = true
+	_open = true
+	_opened_ms = Time.get_ticks_msec()
+	_armed_until = 0
+	layer = 60                                   # among the hosted pages (59-62), over the screen's dim (58), under its band (63)
+	_dim.visible = false
+	_panel.offset_top = -350.0 + 70.0            # clear of the screen's tab band
+	_panel.offset_bottom = 350.0 + 70.0
+	show_page(page)
+	_root.visible = true
+	MenuZoom.fit(_root)
+	UiSound.play(self, "count_open")
+
+
+func show_page(page: int) -> void:
+	_page = clampi(page, 0, PAGES - 1)
+	_fill()
+
+
+## Back to standing alone (the character screen let it go).
+func set_hosted(on: bool) -> void:
+	hosted = on
+	if not on:
+		layer = 48
+		_dim.visible = true
+		_panel.offset_top = -350.0
+		_panel.offset_bottom = 350.0
+
+
 func _input(event: InputEvent) -> void:
+	if hosted:
+		if _open and _page == 3:
+			_ledger_keys(event)                  # the screen owns the tabs, the pages and the close; the ledger's cursor is ours
+		return
 	if event.is_action_pressed("tally") and not event.is_echo():
 		if _open:
 			close()
@@ -359,13 +467,7 @@ func _input(event: InputEvent) -> void:
 		_fill()
 		get_viewport().set_input_as_handled()
 		return
-	if _page == 3 and ((event is InputEventKey and event.pressed and not event.is_echo() and (event as InputEventKey).physical_keycode in [KEY_UP, KEY_DOWN, KEY_W, KEY_S]) \
-			or (event is InputEventJoypadButton and event.pressed and (event as InputEventJoypadButton).button_index in [JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_DOWN])):
-		var up := (event is InputEventKey and (event as InputEventKey).physical_keycode in [KEY_UP, KEY_W]) or (event is InputEventJoypadButton and (event as InputEventJoypadButton).button_index == JOY_BUTTON_DPAD_UP)
-		_led_sel = maxi(0, _led_sel + (-1 if up else 1))
-		UiSound.play(self, "move")
-		_fill()
-		get_viewport().set_input_as_handled()
+	if _page == 3 and _ledger_keys(event):
 		return
 	if event is InputEventJoypadButton and event.pressed and ((event as InputEventJoypadButton).button_index in [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER, JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT]):
 		var back := (event as InputEventJoypadButton).button_index in [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_DPAD_LEFT]
@@ -373,7 +475,21 @@ func _input(event: InputEvent) -> void:
 		_fill()
 		get_viewport().set_input_as_handled()
 		return
-	if event.is_action_pressed("toggle_settings") or event.is_action_pressed("release_mouse") or event.is_action_pressed("interact") \
+	# (30 Nov: interact no longer closes it: E is also the next page here, so with interact rebound one key did two things)
+	if event.is_action_pressed("toggle_settings") or event.is_action_pressed("release_mouse") \
 			or (event is InputEventJoypadButton and event.pressed and (event as InputEventJoypadButton).button_index == JOY_BUTTON_B):
 		close()
 		get_viewport().set_input_as_handled()
+
+
+## Up / down (W / S, the d-pad) move the Long Night's cursor. True when the event was one of them.
+func _ledger_keys(event: InputEvent) -> bool:
+	if not ((event is InputEventKey and event.pressed and not event.is_echo() and (event as InputEventKey).physical_keycode in [KEY_UP, KEY_DOWN, KEY_W, KEY_S]) \
+			or (event is InputEventJoypadButton and event.pressed and (event as InputEventJoypadButton).button_index in [JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_DOWN])):
+		return false
+	var up := (event is InputEventKey and (event as InputEventKey).physical_keycode in [KEY_UP, KEY_W]) or (event is InputEventJoypadButton and (event as InputEventJoypadButton).button_index == JOY_BUTTON_DPAD_UP)
+	_led_sel = maxi(0, _led_sel + (-1 if up else 1))
+	UiSound.play(self, "move")
+	_fill()
+	get_viewport().set_input_as_handled()
+	return true

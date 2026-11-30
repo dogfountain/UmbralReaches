@@ -25,6 +25,7 @@ const MapCluster := preload("res://ui/world_map_cluster.gd")
 const Danger := preload("res://core/life/encounters/danger.gd")
 const Landmarks := preload("res://ui/world_map_landmarks.gd")
 const Acts := preload("res://core/story/acts.gd")
+const TaskLedger := preload("res://core/util/task_ledger.gd")
 
 const ACTION := "world_map"
 const SHEET := Rect2(-630.0, -300.0, 1260.0, 940.0)   ## world xz the parchment covers: the Realm and its margins
@@ -63,6 +64,7 @@ var _margin := PackedByteArray()          ## 255 outside the Realm's bounds (the
 var _fw := 0
 var _fh := 0
 var _task := -1
+var _mips := -1                          ## the sheets' mipmap task (_assemble), waited for at exit
 var _stop := false                       ## the game is closing: the sheet's bake skips what is left (no wait at quit)
 var _data: Dictionary = {}
 var _baked := false
@@ -200,8 +202,11 @@ func release() -> void:
 func _exit_tree() -> void:
 	_stop = true
 	if _task >= 0:
-		WorkerThreadPool.wait_for_task_completion(_task)
+		TaskLedger.wait(_task)
 		_task = -2
+	if _mips >= 0:
+		TaskLedger.wait(_mips)
+		_mips = -1
 	if _open:
 		get_tree().paused = false
 
@@ -475,7 +480,7 @@ func _collect() -> void:
 		var label := String(m3.get_meta(&"map_label", ""))
 		var note := {"quest_available": "A task is offered here", "quest_turnin": "A task is finished here",
 			"quest_target": "Where your task leads", "rare": "Something rare keeps here"}[kind] as String
-		_marks.append({"at": mat, "kind": kind, "name": label if label != "" else note.capitalize(), "note": note if label != "" else "",
+		_marks.append({"at": mat, "kind": kind, "name": label if label != "" else (note.substr(0, 1).to_upper() + note.substr(1)), "note": note if label != "" else "",
 			"radius": float(m3.get_meta(&"map_radius", 0.0))})
 	for pm: Dictionary in MapTravel.posts(tree):
 		var pat: Vector2 = pm.at
@@ -484,7 +489,7 @@ func _collect() -> void:
 		_marks.append(pm)
 	_marks.append_array(Wayfarer.pin_marks())
 	if _you != Vector2.INF:
-		_here = LoreDB.place_name(String(RealmLayout.region_at(_you.x, _you.y).get("id", "")))
+		_here = LoreDB.place_name("ossuary" if pl != null and RealmLayout.in_ossuary(pl.global_position) else String(RealmLayout.region_at(_you.x, _you.y).get("id", "")))   # (30 Nov, MAP-6: the Abbot's hall, under the downs, is the Ossuary)
 		_marks.append({"at": _you, "kind": "you", "name": "You", "note": _here})
 	_quest = -1
 	var avoid := PackedVector2Array()
@@ -673,9 +678,9 @@ func _bake_step(delta: float) -> void:
 		var zone := get_parent()
 		if zone == null or not zone.has_meta("realm_done") or Land._h.is_empty() or Land._water.is_empty():
 			return
-		_task = WorkerThreadPool.add_task(_compute)
-	elif _task >= 0 and WorkerThreadPool.is_task_completed(_task):
-		WorkerThreadPool.wait_for_task_completion(_task)
+		_task = TaskLedger.add(_compute, "world_map")
+	elif _task >= 0 and TaskLedger.done(_task):
+		TaskLedger.wait(_task)
 		_task = -2
 		_assemble()
 
@@ -930,8 +935,8 @@ func _assemble() -> void:
 		_baked = true
 		return
 	var px := Vector2i(int(ceil(SHEET.size.x * PPM)), int(ceil(SHEET.size.y * PPM)))
-	var paper_vp := _viewport(px)
-	var ink_vp := _viewport(px)
+	var paper_vp := MapUtil.sheet_viewport(self, px)
+	var ink_vp := MapUtil.sheet_viewport(self, px)
 	var rect := ColorRect.new()
 	rect.size = Vector2(px)
 	var pm := ShaderMaterial.new()
@@ -969,29 +974,23 @@ func _assemble() -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	await get_tree().process_frame
-	_paper.texture = _readback(paper_vp)
-	_ink.texture = _readback(ink_vp)
+	# (30 Nov, the HUD audit's UI-28) two 3276 x 2444 sheets read back from the GPU and mipmapped on the main thread were one long
+	# hitch in play when the bake finished: each is read back on a frame of its own, the mipmaps are made on a worker
+	var imgs: Array[Image] = [paper_vp.get_texture().get_image(), null]
+	await get_tree().process_frame
+	imgs[1] = ink_vp.get_texture().get_image()
 	paper_vp.queue_free()
 	ink_vp.queue_free()
+	_mips = TaskLedger.add(MapUtil.mip_all.bind(imgs), "world_map mips")      # (a static method, no lambda: perf audit PERF-1)
+	while not TaskLedger.done(_mips):
+		await get_tree().process_frame
+	TaskLedger.wait(_mips)
+	_mips = -1
+	for i in 2:
+		if imgs[i] != null and not imgs[i].is_empty():
+			([_paper, _ink][i] as TextureRect).texture = ImageTexture.create_from_image(imgs[i])
+		await get_tree().process_frame                   # (one sheet's upload a frame)
 	_data = {}
 	_baked = true
 
 
-func _viewport(px: Vector2i) -> SubViewport:
-	var vp := SubViewport.new()
-	vp.size = px
-	vp.transparent_bg = true
-	vp.disable_3d = true
-	vp.msaa_2d = Viewport.MSAA_4X
-	vp.render_target_update_mode = SubViewport.UPDATE_ONCE
-	vp.canvas_item_default_texture_filter = Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	add_child(vp)
-	return vp
-
-
-func _readback(vp: SubViewport) -> Texture2D:
-	var img := vp.get_texture().get_image()
-	if img == null or img.is_empty():
-		return vp.get_texture()
-	img.generate_mipmaps()
-	return ImageTexture.create_from_image(img)

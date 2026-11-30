@@ -18,6 +18,7 @@ extends Node
 
 const UIType := preload("res://ui/type.gd")
 const ItemCard := preload("res://ui/item_card.gd")
+const TickPhase := preload("res://core/util/tick_phase.gd")
 
 ## Printable ASCII and every other character the game's strings use (22 Nov: ° · × — … − ◆), with the typographic quotes.
 const CHARS := " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~°·×—…−◆–‘’“”"
@@ -125,7 +126,7 @@ func _add(rid: RID, size: int, outline: int, level: int) -> void:
 func _process(delta: float) -> void:
 	_scan_t -= delta
 	if _scan_t <= 0.0:
-		_scan_t = SCAN_S
+		_scan_t = TickPhase.next(_scan_t, SCAN_S)
 		_scan()
 	_pump(false)
 

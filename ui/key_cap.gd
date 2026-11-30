@@ -6,6 +6,13 @@ extends Control
 ## of whatever that action is bound to now (rebinding-proof, keyboard or pad by the device in hand):
 ##   "{move} Move   {look} Look   {sprint} Sprint"  ->  [W][A][S][D] Move  (mouse) Look  [SHIFT] Sprint
 ## Load by path (no class_name): const KeyCap := preload("res://ui/key_cap.gd")
+##
+## Pads (30 Nov, UI audit UI-2 / UI-32 / UI-13): the names follow the pad in hand (pad_family(): Xbox, PlayStation or
+## Nintendo, read from the last pad's name), a PlayStation face button is drawn as its shape, a chord of the pad's menu layer
+## (InputSetup.LAYER_DEVICE: hold View + a button) is drawn as two caps, and an action with nothing bound on the device in hand
+## draws no cap at all (it drew a "?" cap, or the keyboard's letter to a pad player). Keyboard caps name the key the player's
+## layout prints on it (AZERTY's A for the physical Q), as the hotbar already did. pad_text() turns a footer's Xbox words
+## ("[B] leave") into the pad in hand's ("[Circle] leave"); ui/foot_hint.gd runs every pad footer through it.
 
 const UIType := preload("res://ui/type.gd")
 const INK := Color(0.96, 0.9, 0.78)
@@ -68,6 +75,9 @@ func _draw() -> void:
 		draw_texture_rect(tex, r, false)
 	if label == "":
 		return
+	if art == "button" and SHAPES.has(label):
+		_shape(r, String(SHAPES[label]))
+		return
 	var f := UIType.title()
 	if f == null:
 		return
@@ -76,6 +86,118 @@ func _draw() -> void:
 	var at := Vector2((r.size.x - sz.x) * 0.5, r.size.y * 0.47 + (f.get_ascent(px) - f.get_descent(px)) * 0.5)
 	draw_string(f, at + Vector2(1.5, 1.5), label, HORIZONTAL_ALIGNMENT_LEFT, -1, px, DIM)
 	draw_string(f, at, label, HORIZONTAL_ALIGNMENT_LEFT, -1, px, INK)
+
+
+## A PlayStation face button's mark, drawn on the plain button art (Cinzel has no such glyphs).
+func _shape(r: Rect2, kind: String) -> void:
+	var c := r.get_center()
+	var k := r.size.y * 0.2
+	var col := {"cross": Color(0.55, 0.7, 1.0), "circle": Color(1.0, 0.45, 0.45), "square": Color(0.95, 0.6, 0.85), "triangle": Color(0.45, 0.9, 0.75)}.get(kind, INK) as Color
+	var w := maxf(1.5, r.size.y * 0.07)
+	match kind:
+		"cross":
+			draw_line(c + Vector2(-k, -k), c + Vector2(k, k), DIM, w + 1.5)
+			draw_line(c + Vector2(k, -k), c + Vector2(-k, k), DIM, w + 1.5)
+			draw_line(c + Vector2(-k, -k), c + Vector2(k, k), col, w)
+			draw_line(c + Vector2(k, -k), c + Vector2(-k, k), col, w)
+		"circle":
+			draw_arc(c, k * 1.05, 0.0, TAU, 28, DIM, w + 1.5, true)
+			draw_arc(c, k * 1.05, 0.0, TAU, 28, col, w, true)
+		"square":
+			draw_rect(Rect2(c - Vector2(k, k) * 0.9, Vector2(k, k) * 1.8), DIM, false, w + 1.5)
+			draw_rect(Rect2(c - Vector2(k, k) * 0.9, Vector2(k, k) * 1.8), col, false, w)
+		_:
+			var pts := PackedVector2Array([c + Vector2(0, -k * 1.1), c + Vector2(k * 1.1, k * 0.8), c + Vector2(-k * 1.1, k * 0.8), c + Vector2(0, -k * 1.1)])
+			draw_polyline(pts, DIM, w + 1.5, true)
+			draw_polyline(pts, col, w, true)
+
+
+# --- the pad in hand -------------------------------------------------------------------------------------------
+
+## A PlayStation face button's word -> the shape drawn for it.
+const SHAPES := {"Cross": "cross", "Circle": "circle", "Square": "square", "Triangle": "triangle"}
+## Words per pad family, by Godot's positional button (JOY_BUTTON_A is the bottom face button on every pad). Xbox is
+## InputSetup.PAD_NAMES itself. The triggers are axes: AXES.
+const FAMILY_WORDS := {
+	"ps": {JOY_BUTTON_A: "Cross", JOY_BUTTON_B: "Circle", JOY_BUTTON_X: "Square", JOY_BUTTON_Y: "Triangle",
+		JOY_BUTTON_LEFT_SHOULDER: "L1", JOY_BUTTON_RIGHT_SHOULDER: "R1", JOY_BUTTON_BACK: "Share", JOY_BUTTON_START: "Options",
+		JOY_BUTTON_MISC1: "Mic"},
+	"nintendo": {JOY_BUTTON_A: "B", JOY_BUTTON_B: "A", JOY_BUTTON_X: "Y", JOY_BUTTON_Y: "X",
+		JOY_BUTTON_LEFT_SHOULDER: "L", JOY_BUTTON_RIGHT_SHOULDER: "R", JOY_BUTTON_BACK: "-", JOY_BUTTON_START: "+",
+		JOY_BUTTON_MISC1: "Capture"},
+}
+const AXES := {"xbox": ["LT", "RT"], "ps": ["L2", "R2"], "nintendo": ["ZL", "ZR"]}
+## The Xbox words a footer is written in -> the button they mean (pad_text()).
+const XBOX_WORD := {"A": JOY_BUTTON_A, "B": JOY_BUTTON_B, "X": JOY_BUTTON_X, "Y": JOY_BUTTON_Y, "LB": JOY_BUTTON_LEFT_SHOULDER,
+	"RB": JOY_BUTTON_RIGHT_SHOULDER, "View": JOY_BUTTON_BACK, "Menu": JOY_BUTTON_START, "Share": JOY_BUTTON_MISC1}
+static var _fam_dev := -2
+static var _fam_name := ""
+static var _fam := "xbox"
+
+
+## "xbox", "ps" or "nintendo": the family of the pad last used (Settings.pad_device; else the first connected pad). Read from
+## the pad's name once per device; Xbox's words when the name says nothing.
+static func pad_family() -> String:
+	var d: int = Settings.pad_device
+	if d < 0:
+		var pads := Input.get_connected_joypads()
+		d = pads[0] if not pads.is_empty() else -1
+	if d == _fam_dev:
+		return _fam
+	_fam_dev = d
+	_fam_name = Input.get_joy_name(d).to_lower() if d >= 0 else ""
+	_fam = family_of(_fam_name)
+	return _fam
+
+
+static func family_of(joy_name: String) -> String:
+	var n := joy_name.to_lower()
+	for w: String in ["playstation", "dualshock", "dualsense", "ps3", "ps4", "ps5", "sony", "wireless controller"]:
+		if n.contains(w):
+			return "ps"
+	for w2: String in ["nintendo", "switch", "pro controller", "joy-con", "joycon"]:
+		if n.contains(w2):
+			return "nintendo"
+	return "xbox"
+
+
+## The pad in hand's word for a button (Xbox's when the family has no word of its own for it).
+static func pad_word(button: int) -> String:
+	var fam := pad_family()
+	if fam == "ps" and button == JOY_BUTTON_BACK and (_fam_name.contains("dualsense") or _fam_name.contains("ps5")):
+		return "Create"
+	var words: Dictionary = FAMILY_WORDS.get(fam, {})
+	return String(words.get(button, InputSetup.PAD_NAMES.get(button, "Button %d" % button)))
+
+
+## A trigger's word for the pad in hand.
+static func trigger_word(axis: int) -> String:
+	var t: Array = AXES.get(pad_family(), AXES.xbox)
+	return String(t[1] if axis == JOY_AXIS_TRIGGER_RIGHT else t[0])
+
+
+## A footer's pad words for the pad in hand: "[B] leave   [LB] [RB] page" -> "[Circle] leave   [L1] [R1] page". Only words in
+## brackets are read (a plain "A" in a sentence is left alone). Xbox pads: the text as it is.
+static func pad_text(s: String) -> String:
+	if pad_family() == "xbox" or not s.contains("["):
+		return s
+	var out := s
+	for w: String in XBOX_WORD:
+		out = out.replace("[%s]" % w, "[%s]" % pad_word(int(XBOX_WORD[w])))
+	out = out.replace("[LT]", "[%s]" % trigger_word(JOY_AXIS_TRIGGER_LEFT)).replace("[RT]", "[%s]" % trigger_word(JOY_AXIS_TRIGGER_RIGHT))
+	return out
+
+
+## The key a keyboard key is printed as on the player's layout (the physical key is what is bound).
+static func key_name(k: InputEventKey) -> String:
+	var phys := k.physical_keycode if k.physical_keycode != KEY_NONE else k.keycode
+	var shown := phys
+	if k.physical_keycode != KEY_NONE and DisplayServer.get_name() != "headless":
+		var lk := DisplayServer.keyboard_get_keycode_from_physical(phys)
+		if lk != KEY_NONE:
+			shown = lk
+	var name := OS.get_keycode_string(shown)
+	return {"Escape": "Esc", "Control": "Ctrl", "BackSpace": "Bksp"}.get(name, name)
 
 
 # --- what a binding looks like -------------------------------------------------------------------------------
@@ -92,21 +214,65 @@ static func for_event(ev: InputEvent) -> Array:
 				return ["mouse_m", ""]
 		return ["cap", InputSetup.event_name(ev).replace("Mouse ", "M")]
 	if ev is InputEventJoypadButton:
-		var b := (ev as InputEventJoypadButton).button_index
-		if b == JOY_BUTTON_LEFT_STICK:
-			return ["stick", "L"]
-		if b == JOY_BUTTON_RIGHT_STICK:
-			return ["stick", "R"]
-		if b in [JOY_BUTTON_A, JOY_BUTTON_B, JOY_BUTTON_X, JOY_BUTTON_Y]:
-			return ["button", InputSetup.event_name(ev)]
-		return ["cap", InputSetup.event_name(ev).replace("D-pad ", "")]
+		return _button_cap((ev as InputEventJoypadButton).button_index)
 	if ev is InputEventJoypadMotion:
-		return ["cap", InputSetup.event_name(ev)]
-	var name := InputSetup.event_name(ev)
-	return ["cap", {"Escape": "Esc", "Control": "Ctrl", "BackSpace": "Bksp"}.get(name, name)]
+		var ax := (ev as InputEventJoypadMotion).axis
+		if ax == JOY_AXIS_TRIGGER_LEFT or ax == JOY_AXIS_TRIGGER_RIGHT:
+			return ["cap", trigger_word(ax)]
+		return ["stick", "L" if ax == JOY_AXIS_LEFT_X or ax == JOY_AXIS_LEFT_Y else "R"]
+	if ev is InputEventKey:
+		return ["cap", key_name(ev as InputEventKey)]
+	return ["cap", InputSetup.event_name(ev)]
+
+
+## One pad button's cap, in the words of the pad in hand.
+static func _button_cap(b: int) -> Array:
+	if b == JOY_BUTTON_LEFT_STICK:
+		return ["stick", "L"]
+	if b == JOY_BUTTON_RIGHT_STICK:
+		return ["stick", "R"]
+	if b in [JOY_BUTTON_A, JOY_BUTTON_B, JOY_BUTTON_X, JOY_BUTTON_Y]:
+		return ["button", pad_word(b)]
+	if b in [JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT]:
+		return ["cap", String(InputSetup.PAD_NAMES.get(b, "")).replace("D-pad ", "")]
+	return ["cap", pad_word(b)]
+
+
+## The caps for one event of an action: a chord of the pad's menu layer is two (the hold, then the button).
+static func caps_of(ev: InputEvent) -> Array:
+	if ev is InputEventJoypadButton and (ev as InputEventJoypadButton).device == InputSetup.LAYER_DEVICE:
+		var hold := hold_button()
+		var out: Array = []
+		if hold >= 0:
+			out.append(_button_cap(hold))
+		out.append(_button_cap((ev as InputEventJoypadButton).button_index))
+		return out
+	return [for_event(ev)]
+
+
+## The pad button that holds the menu layer (Show Objective's own, View by default), -1 when it has none.
+static func hold_button() -> int:
+	if not InputMap.has_action(InputSetup.LAYER_HOLD):
+		return -1
+	for ev in InputMap.action_get_events(InputSetup.LAYER_HOLD):
+		if ev is InputEventJoypadButton and (ev as InputEventJoypadButton).device != InputSetup.LAYER_DEVICE:
+			return int((ev as InputEventJoypadButton).button_index)
+	return -1
+
+
+## The words for an event as text ("View + Y", "Square", "Shift"): footers, the Controls page.
+static func event_words(ev: InputEvent) -> String:
+	var names: Array[String] = []
+	for c: Array in caps_of(ev):
+		var lbl := String(c[1])
+		names.append(lbl if lbl != "" else String({"mouse_l": "LMB", "mouse_r": "RMB", "mouse_m": "MMB", "mouse": "Mouse"}.get(String(c[0]), "")))
+	if ev is InputEventJoypadButton and (ev as InputEventJoypadButton).button_index in [JOY_BUTTON_LEFT_STICK, JOY_BUTTON_RIGHT_STICK] and names.size() == 1:
+		names[0] = names[0] + "3"
+	return " + ".join(names)
 
 
 ## The caps for an action as bound now ([[art, label], ...]); "move" and "look" are the sticks / the four keys / the mouse.
+## Nothing bound on that device: no caps (the line's words stand alone) rather than a "?" or the other device's button.
 static func for_action(action: String, pad := false) -> Array:
 	if action == "move":
 		if pad:
@@ -114,14 +280,13 @@ static func for_action(action: String, pad := false) -> Array:
 		var out: Array = []
 		for a: String in ["move_forward", "move_left", "move_back", "move_right"]:
 			var ev := InputSetup.first_event(a, "key")
-			out.append(["cap", InputSetup.event_name(ev) if ev else "?"])
+			if ev != null:
+				out.append(for_event(ev))
 		return out
 	if action == "look":
 		return [["stick", "R"]] if pad else [["mouse", ""]]
 	var e := InputSetup.first_event(action, "pad" if pad else "key")
-	if e == null and not pad:
-		e = InputSetup.first_event(action, "pad")
-	return [for_event(e)] if e != null else [["cap", "?"]]
+	return caps_of(e) if e != null else []
 
 
 ## A prompt line: the text with each {action} drawn as its caps, the words between in the body serif.
@@ -130,7 +295,7 @@ static func line(text: String, pad := false, height := 36.0, px := 23, col := IN
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 6)
-	var re := RegEx.create_from_string(TOKEN)
+	var re := _re()
 	var at := 0
 	for m in re.search_all(text):
 		_words(row, text.substr(at, m.get_start() - at), px, col)
@@ -173,17 +338,27 @@ static func _words(row: HBoxContainer, s: String, px: int, col: Color) -> void:
 
 
 static func has_tokens(text: String) -> bool:
-	return RegEx.create_from_string(TOKEN).search(text) != null
+	return _re().search(text) != null
+
+
+static var _token_re: RegEx
+
+
+## The {action} pattern, compiled once (30 Nov: it was compiled on every call).
+static func _re() -> RegEx:
+	if _token_re == null:
+		_token_re = RegEx.create_from_string(TOKEN)
+	return _token_re
 
 
 ## The same line as plain words ("{jump} Jump" -> "Space Jump"): tests, logs and the narration fallback.
 static func plain(text: String, pad := false) -> String:
-	var re := RegEx.create_from_string(TOKEN)
+	var re := _re()
 	var out := text
 	for m in re.search_all(text):
 		var names: Array[String] = []
 		for c: Array in for_action(m.get_string(1), pad):
 			var lbl := String(c[1])
-			names.append(lbl if lbl != "" else {"mouse_l": "LMB", "mouse_r": "RMB", "mouse_m": "MMB", "mouse": "Mouse"}.get(String(c[0]), "?"))
+			names.append(lbl if lbl != "" else {"mouse_l": "LMB", "mouse_r": "RMB", "mouse_m": "MMB", "mouse": "Mouse"}.get(String(c[0]), ""))
 		out = out.replace(m.get_string(0), " ".join(names))
-	return out
+	return out.strip_edges()

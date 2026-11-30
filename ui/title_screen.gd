@@ -4,6 +4,8 @@ extends CanvasLayer
 ##   New Game                         -> a slot; an occupied slot asks twice before it is wiped
 ##   Settings                         -> the settings menu (its own instance)
 ##   Quit
+## The slot list deletes a slot too (two presses, named: UI-16), and a first launch opens on the brightness card (ui/calibrate.gd,
+## UI-4 / UI-24). The pause menu's Load Game returns here with the slot list open (Travel.title_page).
 ## Emits chosen(slot, fresh); ui/title_boot.gd starts the night from it. Skipped by tests, harness flags,
 ## headless runs and --fresh: see wanted().
 ## Load by path (no class_name): const TitleScreen := preload("res://ui/title_screen.gd")
@@ -14,9 +16,10 @@ const UIType := preload("res://ui/type.gd")
 const UiSound := preload("res://ui/ui_sound.gd")
 const SettingsMenu := preload("res://ui/settings_menu.gd")
 const Med := preload("res://ui/medieval_style.gd")
-const LILAC := Med.BONE_DIM
-const INK := Med.BONE
-const DIM := Color(Med.BONE_DIM, 0.9)
+const Foot := preload("res://ui/foot_hint.gd")
+const MenuZoom := preload("res://ui/menu_zoom.gd")
+const Calibrate := preload("res://ui/calibrate.gd")
+const SaveDir := preload("res://core/util/save_dir.gd")
 ## Launch flags that mean "a harness is running this": the title would only stand in its way.
 const SKIP_FLAGS := ["--bench", "--perf-baseline", "--test-shade", "--walk-rec",
 	"--save-dir", "--fresh", "--no-title", "--loading", "--dev-start"]
@@ -28,6 +31,9 @@ var _note: Label
 var _settings: CanvasLayer
 var _mode := ""                   ## "continue" or "new" while the slot list is up
 var _armed := -1                  ## the occupied slot a New Game is waiting to wipe
+var _del_armed := -1              ## the slot a Delete is waiting to remove (the second press removes it)
+var _sums := {}                   ## slot -> Travel.slot_summary, read once per visit (each read parses the whole save file)
+var _center: Control
 var _buttons: Array[Button] = []
 var _done := false
 
@@ -49,7 +55,7 @@ var _keys_hint: Label
 ## The title's foot: the keyboard's keys, or the pad's buttons while the last input was a pad.
 func _refresh_keys() -> void:
 	if _keys_hint != null:
-		_keys_hint.text = "[D-pad] choose      [A] select      [B] back" if Settings.using_pad else "[W / S] choose      [Enter] select      [Esc] back"
+		_keys_hint.text = Foot.pick("[W / S] choose      [Enter] select      [Esc] back", "[D-pad] choose      [A] select      [B] back")
 
 
 func _ready() -> void:
@@ -89,6 +95,7 @@ func _ready() -> void:
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	center.theme = Med.theme()
 	add_child(center)
+	_center = center
 	_title_col = VBoxContainer.new()
 	_title_col.add_theme_constant_override("separation", 10)
 	center.add_child(_title_col)
@@ -100,7 +107,7 @@ func _ready() -> void:
 	crown.custom_minimum_size = Vector2(520, 18)
 	crown.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_title_col.add_child(crown)
-	var ttl := _label("THE UMBRAL REACHES", 76, Med.GILT, UIType.title(), true)
+	var ttl := _label("UMBRAL REACHES", 76, Med.GILT, UIType.title(), true)      # (30 Nov, UI-33: one name, as project.godot and the loading cover have it)
 	Med.gilt(ttl, 76, Color(1.0, 0.84, 0.46))
 	ttl.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.9))
 	ttl.add_theme_constant_override("shadow_offset_y", 3)
@@ -136,6 +143,18 @@ func _ready() -> void:
 	keys.offset_right = 400
 	add_child(keys)
 	_show_main()
+	if Travel.title_page == "continue":           # the pause menu's Load Game: straight to the slots
+		Travel.title_page = ""
+		_open_slots("continue")
+	Travel.title_page = ""
+	MenuZoom.fit(_center)                        # Settings > Interface > Text Scale reaches the title's menu too (UI-5)
+	get_viewport().size_changed.connect(func() -> void: MenuZoom.fit(_center))
+	Settings.changed.connect(func() -> void: MenuZoom.fit(_center))
+	if not Settings.calibrated and wanted():
+		var card := Calibrate.show_on(self, true)    # a first launch: the brightness card, with the word on flashes, before the menu
+		card.done.connect(func() -> void:
+			if _menu.visible:
+				_focus_later(_menu.get_child(0) as Control if not (_menu.get_child(0) as Button).disabled else _menu.get_child(1) as Control))
 	_veil()
 
 
@@ -213,9 +232,9 @@ func _button(parent: Control, text: String, on_press: Callable, size := 26) -> B
 
 
 func _clear(box: Container) -> void:
+	for bt in box.find_children("*", "Button", true, false):
+		_buttons.erase(bt)                 # (a slot's row holds its buttons a level down)
 	for c in box.get_children():
-		if c is Button:
-			_buttons.erase(c)
 		box.remove_child(c)
 		c.queue_free()
 
@@ -379,20 +398,30 @@ func _focus_later(c: Control) -> void:
 func _show_main() -> void:
 	_mode = ""
 	_armed = -1
+	_del_armed = -1
 	_slots.visible = false
-	_menu.visible = true
+	_clear(_slots)                 # (30 Nov, UI-29: the hidden slot buttons stayed in _buttons, so a first launch's New Game -> Back
+	_menu.visible = true           # focused "_buttons[1]", the hidden Slot 2, and Enter / A could start a game in it from the menu)
 	_clear(_menu)
 	var any := false
 	for n in range(1, Travel.SLOTS + 1):
-		if bool(Travel.slot_summary(n).exists):
+		if bool(_summary(n).exists):
 			any = true
 	var cont := _button(_menu, "Continue", func() -> void: _open_slots("continue"))
 	cont.disabled = not any
-	_button(_menu, "New Game", func() -> void: _open_slots("new"))
+	var ng := _button(_menu, "New Game", func() -> void: _open_slots("new"))
 	_button(_menu, "Settings", _open_settings)
 	_button(_menu, "Quit", func() -> void: get_tree().quit())
 	_note.text = ""
-	_focus_later(cont if any else _buttons[1])
+	_focus_later(cont if any else ng)
+
+
+## A slot's line for the title, read once per visit (Travel.slot_summary parses the whole save file each time; it ran on every
+## rebuild and every arm press). Forgotten when a slot is deleted.
+func _summary(n: int) -> Dictionary:
+	if not _sums.has(n):
+		_sums[n] = Travel.slot_summary(n)
+	return _sums[n]
 
 
 func _open_slots(mode: String) -> void:
@@ -401,7 +430,7 @@ func _open_slots(mode: String) -> void:
 	if mode == "continue":
 		var occupied: Array[int] = []
 		for n in range(1, Travel.SLOTS + 1):
-			if bool(Travel.slot_summary(n).exists):
+			if bool(_summary(n).exists):
 				occupied.append(n)
 		if occupied.size() == 1:                           # one save: no list to choose from
 			_choose(occupied[0], false)
@@ -418,7 +447,7 @@ func _rebuild_slots(keep := 0) -> void:
 	var first: Button = null
 	var kept: Button = null
 	for n in range(1, Travel.SLOTS + 1):
-		var info: Dictionary = Travel.slot_summary(n)
+		var info: Dictionary = _summary(n)
 		var occupied := bool(info.exists)
 		var slot := n
 		var text := "Slot %d   ·   %s" % [n, String(info.text) if occupied else "empty"]
@@ -426,9 +455,20 @@ func _rebuild_slots(keep := 0) -> void:
 			text += "\n        " + String(info.last)
 		if _mode == "new" and occupied and _armed == n:
 			text = "Slot %d   ·   erase it and begin anew?" % n
-		var b := _button(_slots, text, func() -> void: _slot_pressed(slot), 22)
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 10)
+		_slots.add_child(row)
+		var b := _button(row, text, func() -> void: _slot_pressed(slot), 22)
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.disabled = _mode == "continue" and not occupied
+		if occupied:
+			# (30 Nov, UI-16: there was no way to remove a slot but to play it and erase it from Settings, which never named it)
+			var del := _button(row, "Delete?" if _del_armed == n else "Delete", func() -> void: _delete_pressed(slot), 18)
+			del.custom_minimum_size = Vector2(130, 60)
+			del.tooltip_text = "Removes slot %d's save and its Journal for good" % n
+			if _del_armed == n:
+				b.text = "Slot %d   ·   delete it for good?  Press Delete again." % n
 		if first == null and not b.disabled:
 			first = b
 		if n == keep and not b.disabled:
@@ -440,8 +480,37 @@ func _rebuild_slots(keep := 0) -> void:
 		_focus_later(first)
 
 
+## Delete, twice: the second press within four seconds removes the slot's save (and its backups) and its Journal.
+func _delete_pressed(n: int) -> void:
+	if _del_armed != n:
+		_del_armed = n
+		_rebuild_slots(n)
+		get_tree().create_timer(4.0, true).timeout.connect(func() -> void:
+			if _del_armed == n and is_inside_tree() and not _done:
+				_del_armed = -1
+				_rebuild_slots(n))
+		return
+	_del_armed = -1
+	for f: String in ["savegame.cfg", "savegame.cfg.bak", "savegame.cfg.tmp", "codex.cfg"]:
+		var path := SaveDir.slot_path(n, f)
+		if FileAccess.file_exists(path):
+			var err := DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+			if err != OK:
+				push_error("Title: could not delete %s (error %d)" % [path, err])
+	_sums.clear()
+	_note.text = "Slot %d is empty now." % n
+	var any := false
+	for k in range(1, Travel.SLOTS + 1):
+		any = any or bool(_summary(k).exists)
+	if _mode == "continue" and not any:
+		_show_main()
+		return
+	_rebuild_slots(n)
+	_note.text = "Slot %d is empty now." % n
+
+
 func _slot_pressed(n: int) -> void:
-	var occupied := bool(Travel.slot_summary(n).exists)
+	var occupied := bool(_summary(n).exists)
 	if _mode == "continue":
 		_choose(n, false)
 	elif not occupied:
@@ -478,7 +547,7 @@ func _open_settings() -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if _done or (_settings != null and bool(_settings.get("_root").visible)):
+	if _done or (_settings != null and bool(_settings.get("_root").visible)) or get_child(get_child_count() - 1) is Calibrate:
 		return
 	if event.is_action_pressed("ui_cancel") and _slots.visible:
 		_show_main()

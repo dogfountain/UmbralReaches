@@ -1,7 +1,8 @@
 class_name Satchel
 extends CanvasLayer
-## The inventory. [Tab] / [I] / d-pad up opens it (the world pauses, the mouse is freed); the
-## same key, Esc or the close button shuts it. Left: the slots, grouped Relics / Trophies /
+## The inventory: the character screen's Pack page (ui/character_screen.gd hosts it; its own header links show only when it
+## stands alone, which the screen no longer lets it do). Left: the slots, grouped Relics / Trophies /
+## Materials, each drawn as a small emblem with its count. (30 Nov, UI audit: the header said "[Tab] / [I] / d-pad up opens it".) Left: the slots, grouped Relics / Trophies /
 ## Materials, each drawn as a small emblem with its count. Right: the selected item's name,
 ## kind and lore. Below the HUD, a quiet "+1 Grave Ash" line confirms every pickup.
 ## r33 loot: every slot is framed in its item's quality colour (core/items/loot_db.gd), the name
@@ -9,6 +10,7 @@ extends CanvasLayer
 
 const UiSound := preload("res://ui/ui_sound.gd")
 const GearRuntime := preload("res://core/items/gear_runtime.gd")
+const UIType := preload("res://ui/type.gd")
 const SLOT := 96.0
 const COLS := 8
 const MIN_CELLS := 16                 ## every group shows at least this many sockets, the empty ones too
@@ -17,7 +19,6 @@ const _PROG := preload("res://core/life/progression/icons.gd")   # progression: 
 const Med := preload("res://ui/medieval_style.gd")
 const Tip := preload("res://ui/item_tooltip.gd")
 const Card := preload("res://ui/item_card.gd")
-const UIType := preload("res://ui/type.gd")
 const PageGrid := preload("res://ui/page_grid.gd")
 const INK := Med.BONE
 const QUIET := Med.BONE_DIM
@@ -118,7 +119,7 @@ class Slot extends Control:
 					draw_circle(c + Vector2(-6, 2), 2.5, t.lightened(0.3))
 					draw_circle(c + Vector2(7, 6), 2, t.lightened(0.3))
 		if String(d.kind) == "material":
-			var f := ThemeDB.fallback_font
+			var f := UIType.body()                # (30 Nov: was Godot's default sans, the one font outside the type system)
 			draw_string(f, Vector2(10, size.y - 9), "x%d" % count, HORIZONTAL_ALIGNMENT_RIGHT, size.x - 18, 16, Color(0, 0, 0, 0.9))
 			draw_string(f, Vector2(9, size.y - 10), "x%d" % count, HORIZONTAL_ALIGNMENT_RIGHT, size.x - 18, 16, INK)
 
@@ -230,11 +231,15 @@ func _link(text: String, cb: Callable) -> Button:
 	return b
 
 
+## Cinzel for titles and shelf names only; a sentence is in the body serif (ui/type.gd's rule; 30 Nov: every label was Cinzel).
 func _label(t: String, size: int, c: Color) -> Label:
 	var l := Label.new()
 	l.text = t
-	if _font:
+	var heading := t == t.to_upper() and t.length() < 40
+	if heading and _font:
 		l.add_theme_font_override("font", _font)
+	elif not heading:
+		l.add_theme_font_override("font", UIType.body())
 	l.add_theme_font_size_override("font_size", size)
 	l.add_theme_color_override("font_color", c)
 	return l
@@ -245,6 +250,8 @@ func _rebuild() -> void:
 		if c != _empty:
 			c.queue_free()
 	_slots.clear()
+	_cells.clear()
+	var row0 := 0
 	var any := false
 	var kinds := 0
 	for g: Array in GROUPS:
@@ -268,13 +275,15 @@ func _rebuild() -> void:
 		grid.add_theme_constant_override("h_separation", 10)
 		grid.add_theme_constant_override("v_separation", 10)
 		_grid_box.add_child(grid)
-		for id in ids:
+		for k in ids.size():
 			var s := Slot.new()
-			s.id = id
-			s.count = Travel.count(id)
+			s.id = ids[k]
+			s.count = Travel.count(ids[k])
 			s.owner_menu = self
 			grid.add_child(s)
 			_slots.append(s)
+			_cells.append(Vector2i(k % COLS, row0 + k / COLS))      # where it stands on screen: the cursor walks this
+		row0 += int(ceil(float(ids.size()) / COLS))
 		var cells := maxi(MIN_CELLS if not ids.is_empty() else COLS, int(ceil(float(ids.size()) / COLS)) * COLS)
 		for _k in cells - ids.size():
 			grid.add_child(Hollow.new())
@@ -357,11 +366,30 @@ func _input(event: InputEvent) -> void:
 		return
 	if step != 0 and not _slots.is_empty():
 		var was := _sel
-		_sel = clampi(_sel + step, 0, _slots.size() - 1)
+		_sel = _step_to(step) if absi(step) == COLS else clampi(_sel + step, 0, _slots.size() - 1)
 		if _sel != was:
 			UiSound.play(self, "move")
 		_show()
 		get_viewport().set_input_as_handled()
+
+
+var _cells: Array[Vector2i] = []          ## each slot's column and row on screen (rows counted across the shelves)
+
+
+## Up or down: the slot in the row above or below that stands nearest the same column (30 Nov, UI-35: the cursor moved +/- 8
+## through one flat list while each shelf is its own padded grid, so down from a shelf of three landed on an item not under it).
+func _step_to(step: int) -> int:
+	if _sel < 0 or _sel >= _cells.size():
+		return clampi(_sel, 0, _slots.size() - 1)
+	var at := _cells[_sel]
+	var want_row := at.y + (1 if step > 0 else -1)
+	var best := _sel
+	var bd := 1 << 30
+	for i in _cells.size():
+		if _cells[i].y == want_row and absi(_cells[i].x - at.x) < bd:
+			bd = absi(_cells[i].x - at.x)
+			best = i
+	return best
 
 
 func try_attune() -> void:
@@ -416,7 +444,7 @@ func _on_gained(id: String, amount: int, total: int) -> void:
 			_rebuild()
 		return
 	var d := ItemDB.def(id)
-	var line := _label("+%d  %s" % [amount, d.name] if String(d.kind) == "material" else "%s added to your satchel" % d.name, 18, (d.tint as Color).lightened(0.25))
+	var line := _label("+%d  %s" % [amount, d.name] if String(d.kind) == "material" else "%s added to your pack" % d.name, 18, (d.tint as Color).lightened(0.25))
 	line.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	line.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.85))
 	line.add_theme_constant_override("shadow_offset_x", 2)

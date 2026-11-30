@@ -15,6 +15,8 @@ extends Control
 const HudPrefs := preload("res://ui/hud_prefs.gd")
 const LIFE := 1.15
 const MAX := 14
+const MEND_GAP := 0.6          ## a stream of mending (a fire's 14/s) pops its sum this often; a lump pops when it is done
+const MEND_MIN := 2.0          ## less than this is not worth a number (it waits for more)
 
 const KINDS := {
 	"damage": {"col": Color(1.0, 0.95, 0.88), "pt": 22, "drift": Vector2(0, -70)},
@@ -31,7 +33,9 @@ const KINDS := {
 
 var _font: Font
 var _pops: Array = []          ## {pos (world), text, kind, t, jitter}
-var _last_gloom := -1.0
+var _last_wounds := -1.0       ## the Wounds last frame (L-27, 30 Nov: it was called _last_gloom, and held Wounds)
+var _mended := 0.0             ## Wounds closed since the last gold pop
+var _mend_t := 0.0             ## seconds since the last gold pop (or since mending began)
 var _player: Node3D
 
 
@@ -78,17 +82,27 @@ func _on_hurt(amount: float, _from: Vector3) -> void:
 		return
 	pop(_player.global_position + Vector3.UP * 1.9, "−" + amount_text(amount), "hurt_big" if amount >= 20.0 else "hurt")
 	# the blow lands on the Wounds just after this signal: count it as already there
-	_last_gloom = float(_player.get("wounds")) + amount if "wounds" in _player else -1.0
+	_last_wounds = float(_player.get("wounds")) + amount if "wounds" in _player else -1.0
 
 
 func _process(delta: float) -> void:
 	if not is_instance_valid(_player) or not _player.is_inside_tree():
 		_player = get_tree().get_first_node_in_group(Groups.PLAYER) as Node3D
 	if _player and "wounds" in _player:
+		# (L-27, 30 Nov) the baseline was reset every frame, so only a lump of 2+ in one frame popped (a kill, a Resonance
+		# spend) and a fire's 14 a second never did: the mending is gathered and popped as a sum
 		var w := float(_player.get("wounds"))
-		if _last_gloom >= 0.0 and w <= _last_gloom - 2.0:
-			pop(_player.global_position + Vector3.UP * 1.7, "+%d" % roundi(_last_gloom - w), "heal")
-		_last_gloom = w
+		var closed := maxf(0.0, _last_wounds - w) if _last_wounds >= 0.0 else 0.0
+		_last_wounds = w
+		_mended += closed
+		_mend_t += delta
+		if _mended >= MEND_MIN and (closed <= 0.0 or _mend_t >= MEND_GAP):
+			pop(_player.global_position + Vector3.UP * 1.7, "+%d" % roundi(_mended), "heal")
+			_mended = 0.0
+			_mend_t = 0.0
+		elif _mended < MEND_MIN and closed <= 0.0 and _mend_t > 2.0:
+			_mended = 0.0                          # a crumb that never grew: forgotten
+			_mend_t = 0.0
 	var had := not _pops.is_empty()
 	for i in range(_pops.size() - 1, -1, -1):
 		_pops[i].t = float(_pops[i].t) + delta

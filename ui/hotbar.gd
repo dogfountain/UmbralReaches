@@ -6,6 +6,9 @@ extends Control
 ## r28: the learned spells' glyphs (tether, well, familiar) come from the progression icons; a
 ## thin bar under a slot shows a spell still at work (a Bound Shade, an open Well); the staff core
 ## sits as a small gem on the Rift Bolt slot.
+## (30 Nov) The Rift Bolt's slot also shows the staff's heat (an ember ring filling as the trigger is held, burning when
+## the bolt has slowed: WAN-7, SkillBook.heat()) and when the trigger is the staff's (a foe close: the slot turns to the
+## staff, WAN-2, StaffArts.staff_up).
 
 const SLOT := 78.0
 const GAP := 26.0
@@ -172,8 +175,8 @@ func _name_a() -> float:
 
 ## The bar in two layers. This one is the forged bar itself -- plate, sockets, bevels, rivets, the spell pictures,
 ## key plates, costs and names -- and redraws only when the slots, the keys, a slot going cold or ready, the names'
-## fade or a refusal's shake change it. Everything that moves in a fight (cooldown sweeps and seconds, the global recovery, a slot gone
-## cold, charges, the charge ring, rim flashes and glows, the queued press, pips, a spell at work) is on the live
+## fade or a refusal's shake change it. Everything that moves in a fight (cooldown sweeps and seconds, a slot gone cold,
+## the charge ring, the staff's heat and its hold on the trigger, rim flashes and glows, pips, a spell at work) is on the live
 ## layer above it (_draw_live), which redraws every frame while something moves.
 ## (Rebuilding the whole bar each frame cost ~1.5 ms of script a frame in every fight.)
 func _draw() -> void:
@@ -282,7 +285,6 @@ func _draw_live() -> void:
 		var r := Rect2(o, Vector2(SLOT, SLOT))
 		# cooldown sweep, clockwise from 12 o'clock, plus seconds when > 1 s
 		var cr := _book.cooldown_ratio(i)
-		var gcd := _gcd_ratio() if (not _book.has_method("on_gcd") or bool(_book.call("on_gcd", i))) else 0.0
 		if cr > 0.0:
 			_anim = true
 			_pie(_live, r, cr, SHADE)
@@ -295,19 +297,12 @@ func _draw_live() -> void:
 				var pt := 26 if left >= 3.0 else 22
 				_live.draw_string_outline(_font, r.position + Vector2(0, SLOT * 0.6), txt, HORIZONTAL_ALIGNMENT_CENTER, SLOT, pt, 5, Color(0, 0, 0, 0.8))
 				_live.draw_string(_font, r.position + Vector2(0, SLOT * 0.6), txt, HORIZONTAL_ALIGNMENT_CENTER, SLOT, pt, Color(0.95, 0.92, 1.0) if left >= 3.0 else Color(1.0, 0.85, 0.5))
-		elif gcd > 0.0:
-			# r33: the shared recovery after any cast sweeps every ready slot (only drawn when it is
-			# long enough to see; SkillBook's is a tenth of a second today)
-			_anim = true
-			_pie(_live, r, gcd, Color(SHADE, 0.5))
 		# r33: can't be cast right now (no room, no target, busy): the slot goes cold blue-grey
 		var why := s.can_cast(_book) if cr <= 0.0 else ""
 		if why != "":
 			_live.draw_rect(r, Color(0.12, 0.16, 0.42, 0.45))
-		var ch := _charges(s)
-		if ch.y > 1:
-			_live.draw_string_outline(_font, r.position + Vector2(0, SLOT - 26), str(ch.x), HORIZONTAL_ALIGNMENT_RIGHT, SLOT - 5, 20, 5, Color(0, 0, 0, 0.85))
-			_live.draw_string(_font, r.position + Vector2(0, SLOT - 26), str(ch.x), HORIZONTAL_ALIGNMENT_RIGHT, SLOT - 5, 20, Color(1.0, 0.95, 0.85) if ch.x > 0 else Color(0.7, 0.55, 0.5))
+		if s.id == &"bolt":
+			_bolt_slot(r, o)
 		# charge ring (Ember Lance)
 		if _book.charging_slot() == i:
 			_anim = true
@@ -333,7 +328,7 @@ func _draw_live() -> void:
 		# combo: the next cast is the empowered one (Rift Lash / a riposte) -> the slot burns
 		var primed := s.primed(_book)
 		var surge_lit := bool(_book.call("slot_lit", i)) if _book.has_method("slot_lit") else false
-		if primed or surge_lit or _proc(s):
+		if primed or surge_lit:
 			_anim = true
 			var glow := 0.6 + 0.4 * sin(_t * 12.0)
 			frame = frame.lerp(Color(1.5, 0.9, 2.6), glow)
@@ -341,13 +336,6 @@ func _draw_live() -> void:
 			_proc_sparks(_live, r, s.color)
 		if not frame.is_equal_approx(FRAME):
 			_live.draw_rect(r.grow(-1.5), frame, false, 2.0 + f * 2.0)        # a cast, a ready pulse or a denial lights the rim
-		# r33: the press held in the spell queue fires next: a gold inner line and a notch over the slot
-		if _book.has_method("queued_slot") and int(_book.call("queued_slot")) == i:
-			_anim = true
-			var qa := 0.6 + 0.4 * sin(_t * 18.0)
-			_live.draw_rect(r.grow(-4.0), Color(1.0, 0.82, 0.4, qa), false, 2.0)
-			var qc := o + Vector2(SLOT * 0.5, -18.0)
-			_live.draw_colored_polygon(PackedVector2Array([qc + Vector2(-6, -4), qc + Vector2(6, -4), qc + Vector2(0, 3)]), Color(1.0, 0.82, 0.4, qa))
 		var pip := s.pips(_book)
 		if pip.y > 0:
 			for k in pip.y:
@@ -365,6 +353,36 @@ func _draw_live() -> void:
 			var br := Rect2(o + Vector2(4, SLOT + 3), Vector2((SLOT - 8) * act, 4))
 			_live.draw_rect(Rect2(o + Vector2(4, SLOT + 3), Vector2(SLOT - 8, 4)), Color(0.02, 0.01, 0.04, 0.8))
 			_live.draw_rect(br, Color(s.color.lightened(0.2), 0.9))
+
+
+## The Rift Bolt's slot, over its picture: the staff's heat (an ember ring that fills while the trigger is held and burns
+## once the bolt has slowed, SkillBook.heat / is_hot), and the staff's hold on the trigger up close (StaffArts.staff_up:
+## the slot shows the staff crosswise and says so). Both were invisible (WAN-7, WAN-2; 30 Nov).
+func _bolt_slot(r: Rect2, o: Vector2) -> void:
+	var h := _book.heat()
+	if h > 0.01:
+		_anim = true
+		var hot := _book.is_hot()
+		var a := (0.55 + 0.45 * sin(_t * 9.0)) if hot else 0.35 + 0.5 * h
+		var col := Color(1.0, 0.55, 0.18, a).lerp(Color(1.6, 0.42, 0.12, a), h)
+		_live.draw_arc(r.get_center(), SLOT * 0.5 + 3.0, PI * 0.5, PI * 0.5 + TAU * h, 48, col, 3.0 if not hot else 4.0, true)
+		if hot:
+			_live.draw_rect(r.grow(-1.5), Color(1.5, 0.45, 0.12, 0.35 * a), false, 3.0)
+	var arts: Node = _book.player.arts() if _book.player != null else null
+	if arts == null or not bool(arts.get("staff_up")):
+		return
+	_anim = true
+	var c := r.get_center()
+	var u := SLOT * 0.34
+	_live.draw_rect(r.grow(-2.0), Color(0.04, 0.02, 0.07, 0.55))
+	var a0 := c + Vector2(-u, u)
+	var a1 := c + Vector2(u * 0.8, -u * 0.8)
+	_live.draw_line(a0, a1, Color(0.62, 0.44, 0.3), 4.0, true)                 # the staff, crosswise
+	_live.draw_circle(a1, u * 0.26, Color(1.3, 0.7, 2.6, 0.95))                # its orb
+	_live.draw_circle(a1, u * 0.12, Color(2.2, 1.6, 3.0))
+	_live.draw_string_outline(_font, o + Vector2(0, 17), "STAFF", HORIZONTAL_ALIGNMENT_CENTER, SLOT, 13, 4, Color(0, 0, 0, 0.9))
+	_live.draw_string(_font, o + Vector2(0, 17), "STAFF", HORIZONTAL_ALIGNMENT_CENTER, SLOT, 13, Color(1.3, 0.85, 2.0))
+	_live.draw_rect(r.grow(-1.5), Color(1.3, 0.7, 2.6, 0.8), false, 2.5)
 
 
 ## One size for every spell name, so the row reads as a row: the largest that lets the longest name keep its column.
@@ -461,40 +479,6 @@ func _core_gem(ci: CanvasItem, c: Vector2) -> bool:
 	ci.draw_polyline(d, Color(0.02, 0.01, 0.04, 0.9), 1.5, false)
 	ci.draw_line(c + Vector2(-3, -1), c + Vector2(0, -4), Color(1, 1, 1, 0.7), 1.0, false)
 	return true
-
-
-## r33: the shared global recovery as a 0..1 ratio left (0 when none, or too short to show).
-func _gcd_ratio() -> float:
-	var left := 0.0
-	var total := 0.0
-	if _book.has_method("gcd_left"):
-		left = float(_book.call("gcd_left"))
-		total = float(_book.call("gcd_total")) if _book.has_method("gcd_total") else 1.0
-	elif "_gcd" in _book:
-		left = float(_book.get("_gcd"))
-		total = float(_book.get_script().get_script_constant_map().get("GCD", 0.1))
-	if total < 0.3 or left <= 0.0:
-		return 0.0
-	return clampf(left / total, 0.0, 1.0)
-
-
-## r33: (charges left, most) when a skill keeps charges (charges() -> Vector2i, or charges /
-## max_charges properties); (0, 0) otherwise.
-func _charges(s: Skill) -> Vector2i:
-	if s.has_method("charges"):
-		var v: Variant = s.call("charges", _book)
-		if v is Vector2i:
-			return v
-	if "charges" in s and "max_charges" in s:
-		return Vector2i(int(s.get("charges")), int(s.get("max_charges")))
-	return Vector2i.ZERO
-
-
-## r33: a proc (proc(book) -> bool on a skill, or its `procced` flag) lights the slot like a primed one.
-func _proc(s: Skill) -> bool:
-	if s.has_method("proc"):
-		return bool(s.call("proc", _book))
-	return "procced" in s and bool(s.get("procced"))
 
 
 ## r33 (WoW's proc glow, our own): two ember sparks chase round the slot's edge.
@@ -600,5 +584,5 @@ func _glyph(ci: CanvasItem, g: StringName, c: Vector2, u: float, col: Color) -> 
 			for k in 3:
 				ci.draw_circle(c + Vector2(-u * (0.7 + 0.28 * float(k)), 0), u * (0.09 - 0.02 * float(k)), Color(col, 0.7 - 0.2 * float(k)))
 		_:
-			if not Icons.draw(self, String(g), c, u, col):
+			if not Icons.draw(ci, String(g), c, u, col):          # (on the slot's own canvas: L-29, 30 Nov; it drew on the bar)
 				ci.draw_circle(c, u * 0.4, col)

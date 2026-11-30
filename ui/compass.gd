@@ -1,9 +1,9 @@
 extends Control
-## The compass strip (ENS art pass, docs/enshrouded/art.md): a thin engraved band at the top centre
+## The compass strip (the ENS art pass): a thin engraved band at the top centre
 ## of the HUD. 180 degrees of heading across it, ticks every 15, the four winds in Cinzel (north in
 ## lantern gold), and the few marks worth a glance NOW. What is shown is decided by ui/compass_feed.gd (relevance by
 ## kind, range and the wanderer's need; Settings > Display > Compass Detail: Minimal / Standard / Full), see
-## the compass doc (docs, compass.md): the followed step always; danger near; the nearest fire only when one is wanted (Gloom or wounds);
+## the compass doc (compass.md): the followed step always; danger near; the nearest fire only when one is wanted (Gloom or wounds);
 ## quest givers near; far beacons as faint ticks. Marks fade with distance and merge when they overlap.
 ## Added by ui/hud.gd (one line). Reads the tree twice a second, draws every frame; no signals needed.
 ## Hidden while the tree is paused (menus, dialogue) and under the loading screen.
@@ -23,6 +23,7 @@ const STRIP_BOX := Rect2(-8.0, STRIP_Y - 8.0, WIDTH + 16.0, STRIP_H + 16.0)   ##
 const QuestTrack := preload("res://core/story/quest_track.gd")
 const Feed := preload("res://ui/compass_feed.gd")
 const HudPrefs := preload("res://ui/hud_prefs.gd")
+const TextDirector := preload("res://ui/text_director.gd")
 const DIST_PT := 19
 const OUTLINE_TRI := Color(0.02, 0.012, 0.006)
 
@@ -39,6 +40,7 @@ var _dirty := true
 
 func _ready() -> void:
 	_scan = TickPhase.first(self, 0.5)
+	_load_t = TickPhase.first(self, 0.25)           # its own phase (perf audit PERF-9)
 	name = "Compass"
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_preset(Control.PRESET_CENTER_TOP)
@@ -65,7 +67,7 @@ var _strip: HudBake
 func _process(delta: float) -> void:
 	_load_t -= delta
 	if _load_t <= 0.0:                     # the loading screen comes and goes in seconds: a look four times a second
-		_load_t = 0.25
+		_load_t = TickPhase.next(_load_t, 0.25)
 		var zone := get_tree().current_scene
 		_loading = zone != null and zone.has_node(^"LoadingScreen")
 	var hidden := get_tree().paused or _loading
@@ -100,15 +102,18 @@ func _rescan() -> void:
 	var st: Dictionary = tr.current() if tr != null else {}
 	var pl := get_tree().get_first_node_in_group(Groups.PLAYER) as Node3D
 	var you := pl.global_position if pl != null else cam.global_position
-	_marks = Feed.gather(get_tree(), cam.global_position, HudPrefs.compass_density, st, pl, you)
+	# (30 Nov, the UI pass's Guidance Marks: Full / Compass Only / Off) with the marks Off the followed step has no mark here either
+	_marks = Feed.gather(get_tree(), cam.global_position, HudPrefs.compass_density, st if HudPrefs.marks_on_compass() else {}, pl, you)
 	var tg0: Variant = st.get("target", Vector3.INF)
 	if tg0 is Vector3 and tg0 != Vector3.INF:      # the waypoint is shown once: a beacon on the tracked place is the goal mark itself
 		var tg: Vector3 = tg0
 		_marks.assign(_marks.filter(func(m: Dictionary) -> bool: return String(m.kind) != "beacon" or Vector2((m.pos as Vector3).x - tg.x, (m.pos as Vector3).z - tg.z).length() > 6.0))
 
 
+## The feed's order (compass_feed.gd): goal, danger, fire, tasker, the wanderer's own marks, beacons. (30 Nov, MAP-22: a self-placed mark
+## ranked second, so in a merge it hid a boss arena's red wedge.)
 func _rank(kind: String) -> int:
-	return {"goal": 0, "mark": 1, "danger": 2, "fire": 3, "tasker": 4}.get(kind, 5)
+	return {"goal": 0, "danger": 1, "fire": 2, "tasker": 3, "mark": 4}.get(kind, 5)
 
 
 func _draw() -> void:
@@ -160,7 +165,7 @@ func _draw() -> void:
 		var ra := _rank(String(a.kind))
 		var rb := _rank(String(b.kind))
 		return ra < rb or (ra == rb and float(a.d) < float(b.d)))
-	shown = Feed.fold(shown, 17.0)
+	shown = Feed.fold(shown, Feed.MERGE_PX)
 	var taken: Array[Vector2] = []                  # x spans already holding a marker
 	var labels: Array = []                          # [distance, x, text, alpha]
 	var dens: int = HudPrefs.compass_density
@@ -205,7 +210,7 @@ func _draw() -> void:
 				else:
 					draw_line(Vector2(x, y - 6.0), Vector2(x, y + 6.0), Color(col.r, col.g, col.b, a * 0.55), 2.0)
 		if int(m.get("count", 1)) > 1 and kind != "beacon":
-			Forge.label(self, _font, Vector2(x + 7.0, y - 12.0), "x%d" % int(m.count), 12, Color(INK.r, INK.g, INK.b, a), HORIZONTAL_ALIGNMENT_LEFT, -1.0, 2)
+			Forge.label(self, _font, Vector2(x + 7.0, y - 12.0), "x%d" % int(m.count), maxi(16, TextDirector.px(12)), Color(INK.r, INK.g, INK.b, a), HORIZONTAL_ALIGNMENT_LEFT, -1.0, 2)   # (Text Scale, a 16 px floor)
 	# the winds go over the strip last, and give way (fade) to a marker standing on them
 	for deg: int in winds:
 		var x := _x_for(deg_to_rad(float(deg)), yaw)
@@ -225,7 +230,7 @@ func _draw() -> void:
 
 ## The distance of the one beacon nearest the centre of the strip (the one you are facing), on a small tab hung
 ## under it at full strength. The others carry no number: four tags at once, half of them faded to nothing at the
-## strip's ends, read as noise (docs/CRITIQUE_r38.md, 12).
+## strip's ends, read as noise (the critique, item 12).
 func _draw_distances(labels: Array, y: float) -> void:
 	if labels.is_empty():
 		return
@@ -237,10 +242,11 @@ func _draw_distances(labels: Array, y: float) -> void:
 		if absf(float(l[1]) - WIDTH * 0.5) < absf(float(best[1]) - WIDTH * 0.5):
 			best = l
 	var text: String = best[2]
-	var dw := _font.get_string_size(text, HORIZONTAL_ALIGNMENT_CENTER, -1, DIST_PT).x
+	var pt := TextDirector.px(DIST_PT)              # (30 Nov: Text Scale; the tab hangs under the strip and grows down. The winds stay 20: they sit inside the 38 px strip)
+	var dw := _font.get_string_size(text, HORIZONTAL_ALIGNMENT_CENTER, -1, pt).x
 	var x := clampf(float(best[1]), dw * 0.5 + 8.0, WIDTH - dw * 0.5 - 8.0)
-	Forge.tab(self, Rect2(x - dw * 0.5 - 8.0, y, dw + 16.0, DIST_PT + 9.0), _alpha)
-	Forge.label(self, _font, Vector2(x - dw * 0.5, y + DIST_PT + 3.0), text, DIST_PT, Color(INK.r, INK.g, INK.b, _alpha), HORIZONTAL_ALIGNMENT_LEFT, -1.0, 2)
+	Forge.tab(self, Rect2(x - dw * 0.5 - 8.0, y, dw + 16.0, pt + 9.0), _alpha)
+	Forge.label(self, _font, Vector2(x - dw * 0.5, y + pt + 3.0), text, pt, Color(INK.r, INK.g, INK.b, _alpha), HORIZONTAL_ALIGNMENT_LEFT, -1.0, 2)
 
 
 ## Screen x for a world bearing; off-band bearings return -1 (or are pinned to the edge for markers).

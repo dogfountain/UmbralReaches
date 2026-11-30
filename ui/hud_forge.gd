@@ -20,7 +20,7 @@ static func rivet(ci: CanvasItem, c: Vector2, rad: float, a := 1.0) -> void:
 	ci.draw_circle(c + Vector2(-rad * 0.3, -rad * 0.35), rad * 0.5, Color(Med.GILT, 0.9 * a))
 
 
-## Text with a short dark halo (two pixels): small type stays crisp where the heavy outlines clogged it.
+## Text with a short dark halo (three pixels by default): small type stays crisp where the heavy outlines clogged it.
 static func label(ci: CanvasItem, font: Font, at: Vector2, text: String, pt: int, col: Color, align := HORIZONTAL_ALIGNMENT_LEFT, w := -1.0, halo := 3) -> void:
 	ci.draw_string_outline(font, at, text, align, w, pt, halo, Color(0.0, 0.0, 0.0, 0.85 * col.a))
 	ci.draw_string(font, at, text, align, w, pt, col)

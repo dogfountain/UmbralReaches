@@ -6,6 +6,8 @@ extends RefCounted
 
 const Med := preload("res://ui/medieval_style.gd")
 const UiSound := preload("res://ui/ui_sound.gd")
+const KeyCap := preload("res://ui/key_cap.gd")
+const Foot := preload("res://ui/foot_hint.gd")
 const DIM := Med.BONE_DIM
 const QUIET := Med.BONE
 
@@ -20,7 +22,8 @@ var listen_ms := 0
 ## pad column); Esc cancels. A key or button that already does something else is refused, with the message below.
 ## Saved in settings.cfg (Settings.bindings) and applied by InputSetup on boot.
 func build(p: VBoxContainer) -> void:
-	msg = host._label("Click a button (or press A on it), then press the new key, button or trigger. LB, RB and the d-pad stay the menus' own.", DIM, 16)
+	msg = host._label("", DIM, 16)
+	intro()
 	msg.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	p.add_child(msg)
 	var head := HBoxContainer.new()
@@ -63,6 +66,14 @@ func build(p: VBoxContainer) -> void:
 	refresh()
 
 
+## What the page asks, for the device in hand (30 Nov, UI audit: the keyboard page said "press A on it").
+func intro() -> void:
+	if msg != null and listen == "":
+		msg.text = Foot.pick("Click a button, then press the new key or mouse button (the Controller column: the new button or trigger). Esc cancels.",
+			"Choose a button with the d-pad and press [A], then the new button or trigger. [LB], [RB] and the d-pad stay the menus' own; [Menu] cancels.")
+
+
+## The names on the page: the layout's key names (UI-13) and the pad in hand's words, a menu chord as "View + Y" (UI-2).
 func refresh() -> void:
 	for key: String in btns:
 		var parts := key.split("|")
@@ -71,16 +82,13 @@ func refresh() -> void:
 			b.text = "press a key..." if parts[1] == "key" else "press a button..."
 			continue
 		var ev: InputEvent = InputSetup.first_event(parts[0], parts[1])
-		if ev != null:
-			b.text = InputSetup.event_name(ev)
-		else:
-			b.text = pad_text([parts[0]], "") if parts[1] == "pad" else "-"
+		b.text = KeyCap.event_words(ev) if ev != null else "-"       # "-": nothing of that kind is bound
 
 
 func begin(action: String, slot: String) -> void:
 	listen = "%s|%s" % [action, slot]
 	listen_ms = Time.get_ticks_msec()
-	msg.text = "Press the new %s for %s. %s cancels." % ["key or mouse button" if slot == "key" else "controller button or trigger", InputSetup.label_of(action), "Esc" if slot == "key" else "Menu"]
+	msg.text = "Press the new %s for %s. %s cancels." % ["key or mouse button" if slot == "key" else "controller button or trigger", InputSetup.label_of(action), "Esc" if slot == "key" else KeyCap.pad_word(JOY_BUTTON_START)]
 	refresh()
 
 
@@ -104,7 +112,7 @@ func input(event: InputEvent) -> void:
 			host.get_viewport().set_input_as_handled()
 			return
 		if slot == "pad":
-			msg.text = "That is a keyboard key. Press a controller button, or Menu to cancel."
+			msg.text = "That is a keyboard key. Press a controller button, or %s to cancel." % KeyCap.pad_word(JOY_BUTTON_START)
 			host.get_viewport().set_input_as_handled()
 			return
 		ev = event
@@ -135,7 +143,8 @@ func input(event: InputEvent) -> void:
 		(copy as InputEventJoypadButton).button_index = (ev as InputEventJoypadButton).button_index
 	var why: String = InputSetup.rebind(action, slot, copy)
 	if why == "":
-		msg.text = "%s is now %s." % [InputSetup.label_of(action), InputSetup.event_name(copy)]
+		var now: InputEvent = InputSetup.first_event(action, slot)          # (a menu's pad button becomes the hold's chord)
+		msg.text = "%s is now %s." % [InputSetup.label_of(action), KeyCap.event_words(now if now != null else copy)]
 		listen = ""
 		UiSound.play(host, "confirm")
 	else:
@@ -144,22 +153,15 @@ func input(event: InputEvent) -> void:
 	refresh()
 
 
+## The pad names of `actions` ("A", "View + Y", "RT"), "-" for none. `fallback`, when not "", is returned as it is (tests).
 func pad_text(actions: Array, fallback: String) -> String:
 	if fallback != "":
 		return fallback
 	var parts := PackedStringArray()
 	for act: String in actions:
-		if not InputMap.has_action(act):
-			continue
-		for ev in InputMap.action_get_events(act):
-			if ev is InputEventJoypadButton:
-				var bi := (ev as InputEventJoypadButton).button_index
-				parts.append(InputSetup.event_name(ev))
-				break
-			if ev is InputEventJoypadMotion:
-				var ax := (ev as InputEventJoypadMotion).axis
-				parts.append("RT" if ax == JOY_AXIS_TRIGGER_RIGHT else ("LT" if ax == JOY_AXIS_TRIGGER_LEFT else "Stick"))
-				break
+		var ev := InputSetup.first_event(act, "pad")
+		if ev != null:
+			parts.append(KeyCap.event_words(ev))
 	return "  ·  ".join(parts) if not parts.is_empty() else "-"
 
 

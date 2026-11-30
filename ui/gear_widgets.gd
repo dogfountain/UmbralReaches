@@ -108,7 +108,7 @@ static func action(name: String, key: String, cb: Callable) -> Button:
 
 
 ## The pad's face for each key chip on the Gear page (gear_panel.gd `_input`): keys U Y R X are Raise, Reforge, Line and Salvage.
-const PAD_KEYS := {"U": "X", "Y": "Y", "R": "View", "X": "R3"}
+const PAD_KEYS := {"U": "X", "Y": "Y", "R": "View", "X": "R3", "Enter": "A"}      # (Enter: the Wear chip, UI-32)
 
 
 static func set_action(b: Button, name: String, sub: String) -> void:

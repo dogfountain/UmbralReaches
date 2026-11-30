@@ -8,6 +8,7 @@ extends Node
 
 const HudPrefs := preload("res://ui/hud_prefs.gd")
 const FireRoad := preload("res://core/world/fire_road.gd")
+const TickPhase := preload("res://core/util/tick_phase.gd")
 
 const QUIET_S := 7.0                       ## seconds of calm before the gauges leave
 const LOW := 0.35                          ## Wounds or Gloom above this fraction of the bar: they stay
@@ -23,6 +24,7 @@ var _applied := -1.0
 
 
 func setup(gauges: Control, compass: Control) -> void:
+	_poll = TickPhase.first(self, 0.6)
 	_gauges = gauges
 	_compass = compass
 	Events.player_hurt.connect(func(_x: float, _p: Vector3) -> void: _need = QUIET_S)
@@ -43,7 +45,7 @@ func _process(delta: float) -> void:
 	_need = maxf(0.0, _need - delta)
 	_poll -= delta
 	if _poll <= 0.0:
-		_poll = 0.6
+		_poll = TickPhase.next(_poll, 0.6)        # (30 Nov: "= 0.6", against the umbral-donts tick rule)
 		_threat = _danger()
 	var shown := _threat or _need > 0.0 or get_tree().paused
 	_calm = 0.0 if shown else _calm + delta

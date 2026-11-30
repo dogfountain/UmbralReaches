@@ -5,16 +5,19 @@ extends RefCounted
 ## built from the live bindings. Static; load by path (no class_name). Nothing here runs per frame: a panel calls it when it fills.
 
 const TextDirector := preload("res://ui/text_director.gd")
+const KeyCap := preload("res://ui/key_cap.gd")
+## (30 Nov, UI audit UI-2: a pad footer is written in Xbox words and turned into the pad in hand's by KeyCap.pad_text: a
+## PlayStation player reads "[Circle] leave", a Nintendo player "[A] leave" for the same right-hand face button.)
 
 
 static func pick(keys: String, pad: String) -> String:
-	return pad if Settings.using_pad else keys
+	return KeyCap.pad_text(pad) if Settings.using_pad else keys
 
 
 ## "[Esc] leave" or "[B] leave" (the keyboard names the panel's own key too when given).
 static func leave(own_action := "", own_key := "") -> String:
 	if Settings.using_pad:
-		return "[B] leave"
+		return KeyCap.pad_text("[B] leave")
 	if own_action != "":
 		return "[%s] or [Esc] leave" % InputSetup.live_label(own_action, false, own_key)
 	return "[Esc] leave"
@@ -22,7 +25,7 @@ static func leave(own_action := "", own_key := "") -> String:
 
 ## "[Q] [E] page" or "[LB] [RB] page".
 static func page() -> String:
-	return "[LB] [RB] page" if Settings.using_pad else "[Q] [E] page"
+	return KeyCap.pad_text("[LB] [RB] page") if Settings.using_pad else "[Q] [E] page"
 
 
 ## A footer's size: never under 16 px, and it follows Settings > Text Scale (the objective, toasts and lessons already do). Call it when

@@ -14,7 +14,7 @@ extends CanvasLayer
 ##   PATHS   the skill tree: three Paths (Hearth, Rift, Road) bought with Remembrances (memory
 ##           gathered from deeds; paths_db.gd), taken anywhere, given back at Hearthward's fire
 ##   HEARTH  the Hearthfire (hearth_db.gd): raise it at Hearthward's fire, see the village's
-##           trades it opens, comfort, Rested and meals, and walk between fires (Brannoc's bells)
+##           trades it opens (Brannoc's bells waive the Ember Road's toll), comfort, Rested and meals
 ## Runtime and rules: core/life/progression/kindling.gd; data: upgrade_db.gd; icons: icons.gd.
 
 const Foot := preload("res://ui/foot_hint.gd")
@@ -52,15 +52,15 @@ const COMBOS := [
 	["RIPOSTE LASH", "A strike passes through you mid-step: your next bolt is a Lash.", ["step"]],
 ]
 const ROMAN := ["", "I", "II", "III"]
-const RELIC_ROWS := ["thorn_heart", "bone_reliquary", "abbot_crown", "ascension_seal",
-	"kin_lamp", "slag_heart", "fog_crook", "ferry_coin", "ash_seed", "hair_rope", "mason_mark"]
+const RELIC_ROWS := ["thorn_heart", "bone_reliquary", "abbot_crown", "anchor_stone", "crown_shard", "ascension_seal",
+	"kin_lamp", "slag_heart", "fog_crook", "ferry_coin", "ash_seed", "hair_rope", "mason_mark"]     # (30 Nov, EN-6: the Anchoress's and the Crown's trophies were missing)
 const RELIC_FROM := {"thorn_heart": "the Thornwarden, in the Ring of Thorns", "bone_reliquary": "the Bone Abbot's charnel mound",
 	"kin_lamp": "the Kin-Caller, under the Holds' oak", "slag_heart": "the Slag-Born, in the Founder's pits",
 	"fog_crook": "the Fog-Shepherd, on the moor", "ferry_coin": "the Fare-Caller, at the ferry post",
 	"ash_seed": "the Ash-Sower, in the Cinder Orchard", "hair_rope": "the Passing-Ringer, in the Waiting Field",
 	"mason_mark": "the Bell-Hewer, at the quarry crane",
 	# --- west marches ---
-	"crown_shard": "the Speaking Crown, in the Fallen Hierarch's skull",
+	"crown_shard": "the Speaking Crown, in the Fallen Hierarch's skull", "anchor_stone": "the Anchoress, on the Anchorholds' cliff",
 	"abbot_crown": "the Bone Abbot, below the Ossuary", "ascension_seal": "the Ascended Warden, at the summit"}
 
 var _title_font: Font
@@ -93,11 +93,9 @@ var _d_why: Label
 var _d_now_well: Control
 var _confirm := ""                  ## a forswear waiting for a second press
 var _fx_layer: Control
-var _chime: AudioStreamPlayer
 var _fire: Node3D
 var _slot_pick := 1                 ## Loadout: the hotbar slot a picked spell goes into
 var _scroll: ScrollContainer
-var _walks: Array[Node3D] = []      ## Hearth: the fires the bells can walk to, by card id
 
 
 const Card := preload("res://ui/growth_card.gd")
@@ -116,12 +114,6 @@ func _ready() -> void:
 	_build()
 	_root.visible = false
 	set_process(false)                         # the ash count and card flashes run only while open
-	_chime = AudioStreamPlayer.new()
-	_chime.stream = load("res://art/audio/ward_chime.wav")
-	_chime.volume_db = -6.0
-	if AudioServer.get_bus_index(&"SFX") >= 0:
-		_chime.bus = &"SFX"
-	add_child(_chime)
 
 
 func _build() -> void:
@@ -623,7 +615,7 @@ func _page_spells() -> void:
 		if learnable and not known:
 			var lw := String(k.why_not_learn(id, true)) if k else ""
 			head.line = "Not yet learned"
-			head.cost = int((sp.learn as Dictionary).cost)
+			head.cost = int((sp.learn as Dictionary).get("cost", 0))          # (a rite teaches Storm and Knives: no price here)
 			head.look = _look_for(lw, false)
 		elif not known:
 			head.line = "Not yet taught"              # r35: the story teaches it (kindling.gd teach)
@@ -806,7 +798,7 @@ func _page_relics() -> void:
 			c.line = "Attuned: %s" % String(Travel.relics[rid]).capitalize()
 			c.look = "open"
 		elif have:
-			c.line = "A seal shard. Its rite is beside it."
+			c.line = "A seal shard. Its rite is beside it." if item == "abbot_crown" else "A great one's trophy. Its rite is beside it."
 			c.look = "owned"
 		else:
 			c.line = "From %s." % RELIC_FROM.get(item, "?")
@@ -959,7 +951,7 @@ func _page_hearth() -> void:
 	now.glyph = "hearth"
 	now.tint = EMBER
 	now.title = "%s  ·  %s" % [["BANKED", "I", "II", "III", "IV"][t], String(HearthDB.TIERS[t].name)] if t > 0 else "BANKED"
-	now.line = "Fires reach +%.1f m  ·  +%d Gloom held  ·  comfort %d" % [HearthDB.reach(hs, float(DB.live.get("reach_add", 0.0))), roundi(float(DB.live.get("gloom_add", 0.0))), int(h.comfort())]
+	now.line = "Fires reach +%.1f m  ·  +%d Gloom held (at most +%d)  ·  comfort %d" % [HearthDB.reach(hs, float(DB.live.get("reach_add", 0.0))), roundi(float(DB.live.get("gloom_add", 0.0))), roundi(Kindling.GLOOM_ADD_CAP), int(h.comfort())]
 	now.look = "owned"
 	row.add_child(now)
 	var up := _card("hearth", "raise", 384, 124)
@@ -990,7 +982,7 @@ func _page_hearth() -> void:
 		c.title = String(sv.name)
 		var why := String(h.service_why(id))
 		c.line = String(sv.text) if why == "" else why
-		if id == "bells" and why == "" and not HearthDB.works(hs).has("bells"):
+		if id == "bells" and why == "" and not HearthDB.bells_hung(hs):
 			c.cost = HearthRT.BELLS_PRICE
 			c.look = _look_for(String(h.why_not_bells()), false)
 		else:
@@ -1017,7 +1009,7 @@ func _page_hearth() -> void:
 	mc.line = ", ".join(eaten) if not eaten.is_empty() else "Nothing eaten. The Keg's slate has bread, stew and mulled ale; Bet Reed's garden, better."
 	mc.look = "owned" if not eaten.is_empty() else "locked"
 	_page_box.add_child(mc)
-	_heading("The tithe", "ash the fire takes at the green, when the upgrades are bought")
+	_heading("The tithe", "the pale stretch at any kindled fire; the night-ward at the green")
 	var tg := GridContainer.new()
 	tg.columns = 2
 	tg.add_theme_constant_override("h_separation", 12)
@@ -1031,27 +1023,10 @@ func _page_hearth() -> void:
 		tc.title = String(td.name)
 		var twhy := hrt.why_not_tithe(String(td.id), at_home_fire())
 		var held := String(td.id) == "ward" and hrt.ward_active()
-		tc.line = "Held until the night ends." if held else ("Rested XP: %d held." % int(st_rested()) if String(td.id) == "rest" else "Until the night ends.")
+		tc.line = "Held until the night turns." if held else ("Rested XP: %d held." % int(st_rested()) if String(td.id) == "rest" else "Until the night turns (your next camp).")
 		tc.cost = int(td.price)
 		tc.look = "owned" if held else _look_for(twhy.replace("Only at Hearthward's fire, on the green.", "Only at a kindled fire."), false)
 		tg.add_child(tc)
-	_walks.clear()
-	if HearthDB.works(hs).has("bells") and at_fire():
-		_heading("Brannoc's bells", "ring here and walk to another kindled fire")
-		var wg := GridContainer.new()
-		wg.columns = 2
-		wg.add_theme_constant_override("h_separation", 12)
-		wg.add_theme_constant_override("v_separation", 12)
-		_page_box.add_child(wg)
-		for b: Node3D in h.walk_targets(_fire):
-			var wc := _card("walk", str(_walks.size()), 384, 80)
-			_walks.append(b)
-			wc.glyph = Icons.art_glyph("hearth", "svc_bells", "bell")
-			wc.tint = Color(0.95, 0.75, 0.45)
-			wc.title = HearthRT.fire_name(b)
-			wc.line = "%.0f m away" % b.global_position.distance_to(_fire.global_position)
-			wc.look = "open"
-			wg.add_child(wc)
 
 
 # --- selection and detail -----------------------------------------------------------------------
@@ -1124,7 +1099,7 @@ func _show() -> void:
 			_d_now.text = "Now: %s%s" % [_ember_value(c.id, r), ("" if r >= int(e.max) else "      Next: %s" % _ember_value(c.id, r + 1))]
 			_d_lore.text = String(e.lore)
 			why = String(k.why_not(c.id, at_fire()))
-			verb = "KINDLE  ·  %d ASH" % c.cost
+			verb = "KINDLE  ·  %d ASH%s" % [c.cost, _frag_tail(c.id)]
 		"rank":
 			var s := DB.spell(c.id)
 			var r := DB.rank(st, c.id)
@@ -1145,7 +1120,7 @@ func _show() -> void:
 				why = "Kindle rank %s first." % ROMAN[c.sub - 1]
 			else:
 				why = String(k.why_not(c.id, at_fire()))
-			verb = "KINDLE  ·  %d ASH" % c.cost
+			verb = "KINDLE  ·  %d ASH%s" % [c.cost, _frag_tail(c.id)]
 		"spell", "learn":
 			var sp := DB.spell(c.id)
 			var r := DB.rank(st, c.id)
@@ -1157,10 +1132,10 @@ func _show() -> void:
 			_d_lore.text = String(sp.get("lore", ""))
 			if not known:
 				why = String(k.why_not_learn(c.id, at_fire()))
-				verb = "LEARN  ·  %d ASH" % int((sp.learn as Dictionary).cost)
+				verb = ("LEARN  ·  %d ASH" % int((sp.learn as Dictionary).cost)) if (sp.learn as Dictionary).has("cost") else ""
 			elif r < 3:
 				why = String(k.why_not(c.id, at_fire()))
-				verb = "KINDLE %s  ·  %d ASH" % [ROMAN[r + 1], int(DB.SPELL_COST[r])]
+				verb = "KINDLE %s  ·  %d ASH%s" % [ROMAN[r + 1], int(DB.SPELL_COST[r]), _frag_tail(c.id)]
 			else:
 				why = "Every rank kindled."
 		"core":
@@ -1244,7 +1219,7 @@ func _show() -> void:
 			_d_text.text = String(ri.text)
 			_d_lore.text = String(ri.lore)
 			why = "Kindled." if DB.rank(st, c.id) > 0 else String(k.why_not(c.id, at_fire()))
-			verb = "KINDLE  ·  %d ASH" % c.cost
+			verb = "KINDLE  ·  %d ASH%s" % [c.cost, _frag_tail(c.id)]
 		"relic":
 			var d := ItemDB.def(c.id)
 			var rid := String(d.get("relic", ""))
@@ -1331,8 +1306,8 @@ func _show() -> void:
 			_d_text.text = String(sv.text)
 			var sw := String(hh.service_why(c.id)) if hh else "?"
 			if c.id == "bells" and sw == "":
-				if HearthDB.works(hh.hs()).has("bells"):
-					why = "Hung. Ring them from this page at any kindled fire."
+				if HearthDB.bells_hung(hh.hs()):
+					why = "Hung. The Ember Road asks no toll of you."
 				else:
 					_d_lore.text = "\"I cast forty for the Stair. I can cast four for the fires.\""
 					why = String(hh.why_not_bells())
@@ -1349,15 +1324,6 @@ func _show() -> void:
 			_d_lore.text = String(td.say)
 			why = (_h() as HearthRT).why_not_tithe(c.id, at_home_fire())
 			verb = "GIVE TO THE FIRE  ·  %d ASH" % int(td.price)
-		"walk":
-			var hh := _h()
-			var i := int(c.id)
-			var b: Node3D = _walks[i] if i < _walks.size() else null
-			_d_name.text = HearthRT.fire_name(b)
-			_d_kind.text = "BRANNOC'S BELLS  ·  WALK THERE"
-			_d_text.text = "Ring the bell here; the one there answers, and you are standing by it. The fire there remembers you."
-			why = String(hh.why_not_walk(_fire, b)) if hh else "?"
-			verb = "RING AND WALK"
 	_d_why.text = why if why != "Only at a kindled fire." or verb == "" else "Only at a kindled fire. You can plan here; spend where it burns."
 	if _scroll and is_instance_valid(c):
 		_scroll.ensure_control_visible(c)
@@ -1374,18 +1340,24 @@ func _ember_value(id: String, r: int) -> String:
 	var rk := DB.rank(_st(), id)
 	var dr := r - rk
 	match id:
-		"warmth":
-			return "%d Gloom" % roundi(100.0 + float(m.get("gloom_add", 0.0)) + 15.0 * dr)
+		"warmth":       # (the bar stops at Kindling.GLOOM_ADD_CAP over 100, whatever is bought)
+			return "%d Gloom" % roundi(100.0 + minf(float(m.get("gloom_add_raw", m.get("gloom_add", 0.0))) + 15.0 * dr, Kindling.GLOOM_ADD_CAP))
 		"banked":
 			var was := maxf(1.0 - 0.12 * rk, 0.05)
-			return "%d%% drift" % roundi(100.0 * float(m.get("dark_mult", 1.0)) * (1.0 - 0.12 * r) / was)
+			return "%d%% drift" % roundi(100.0 * maxf(float(m.get("dark_mult_raw", m.get("dark_mult", 1.0))) * (1.0 - 0.12 * r) / was, Kindling.DARK_FLOOR))
 		"will":
 			return "+%d%% damage" % roundi(100.0 * (float(m.get("power", 1.0)) - 1.0) + 10.0 * dr)
-		"quick":
-			return "-%d%% recovery" % roundi(100.0 * (1.0 - float(m.get("cd", 1.0))) + 7.0 * dr)
+		"quick":       # (30 Nov, SYS-3: the floor kindling.gd keeps, 60 % sooner at most, was not shown)
+			return "-%d%% recovery%s" % [mini(60, roundi(100.0 * (1.0 - float(m.get("cd", 1.0))) + 7.0 * dr)), " (the most there is)" if 100.0 * (1.0 - float(m.get("cd", 1.0))) + 7.0 * dr >= 60.0 else ""]
 		"cord":
-			return "%d cords" % (DB.BASE_SLOTS + r)
+			return "%d cords" % (DB.slots(_st()) + dr)
 	return str(r)
+
+
+## ", N FRAGMENTS" when the next rank of `id` takes relic fragments too, else "".
+func _frag_tail(id: String) -> String:
+	var f := int(DB.next_of(_st(), id).get("frag", 0))
+	return ", %d FRAGMENTS" % f if f > 0 else ""
 
 
 ## The stock spells' one-line description (learned spells carry their own "text").
@@ -1396,7 +1368,7 @@ func _stock_text(id: String) -> String:
 		"lance":
 			return "Hold to charge, let go to throw. A full charge pierces every body on its line and bursts on the world."
 		"nova":
-			return "A ring blast round you that detonates every Mark in it. Pops spit and unmakes shades."
+			return "A ring blast round you that detonates every Mark in it. Pops spit, and breaks a Shade apart for a moment; only light ends it."
 		"ward":
 			return "Plant a warm light: Gloom drains in it, shades come apart on its edge, foes slink from it."
 		"step":
@@ -1408,7 +1380,7 @@ func _stock_text(id: String) -> String:
 func _stats(id: String, r: int) -> String:
 	var m := DB.live
 	var pw := float(m.get("power", 1.0))
-	var cd := float(m.get("cd", 1.0))
+	var cd := maxf(0.4, float(m.get("cd", 1.0)))      # the floor the runtime keeps (kindling.gd _apply_skills)
 	match id:
 		"bolt":
 			var every := int(m.get("lash_every", 3))
@@ -1418,7 +1390,7 @@ func _stats(id: String, r: int) -> String:
 			var bl := (1.0 if r >= 2 else 0.0) + float(m.get("lance_blast", 0.0))
 			return "charges in %.2f s, %.1f to %.1f damage, %.1f to %.1f m burst%s%s%s" % [ch, (2.5 if r >= 2 else 2.0) * pw, SkillLance.DMG_FULL * pw * (1.5 if bool(m.get("pyre", false)) else 1.0), 3.0 + bl, 4.6 + bl, "; Perfect +30%" if r >= 1 else "", "; 3 cinders" if r >= 2 else "", "; Cinder Scar" if r >= 3 else ""]
 		"nova":
-			return "%.1f m ring, %.1f s recovery, %.1f per Mark%s%s%s" % [7.2 if r >= 1 else 6.0, (5.5 if r >= 2 else 7.0) * cd, (1.5 if bool(m.get("tally", false)) else 1.0) + float(m.get("mark_dmg", 0.0)), "; echo" if r >= 1 else "", "; motes mend 2 Wounds" if r >= 2 else "", "; Undertow" if r >= 3 else ""]
+			return "%.1f m ring, %.1f damage + %.1f per Mark, %.1f s recovery%s%s%s" % [7.2 if r >= 1 else 6.0, 2.0 * pw, (1.5 + (0.5 if bool(m.get("tally", false)) else 0.0) + float(m.get("mark_dmg", 0.0))) * pw, (5.5 if r >= 2 else 7.0) * cd, "; echo" if r >= 1 else "", "; motes mend 2 Wounds" if r >= 2 else "", "; Undertow" if r >= 3 else ""]
 		"ward":
 			return "burns %.0f s, %.0f s recovery%s%s%s" % [7.0 + (3.0 if r >= 1 else 0.0) + float(m.get("ward_life", 0.0)), (17.0 if r >= 2 else 24.0) * cd, "; pulses" if r >= 1 else "", "; spells +30% in its light" if r >= 2 else "", "; Mirror Flame" if r >= 3 else ""]
 		"step":
@@ -1426,15 +1398,15 @@ func _stats(id: String, r: int) -> String:
 		"tether":
 			return "reaches %d m, %.1f s recovery, drags %d%s%s" % [24 if r >= 1 else 18, (6.0 - (2.0 if bool(m.get("hook", false)) else 0.0)) * cd, 2 if r >= 2 else 1, "; staggers" if r >= 1 else "", "; Reel" if r >= 3 else ""]
 		"well":
-			return "%.1f m for %.0f s, %.0f s recovery%s%s" % [5.5 if r >= 1 else 4.5, 4.0 if r >= 1 else 3.0, 11.0 * cd, "; eats spit" if r >= 2 else "", "; Event Horizon" if r >= 3 else ""]
+			return "%.1f m for %.0f s, collapses for %.1f + %.1f a Mark, %.0f s recovery%s%s" % [5.5 if r >= 1 else 4.5, 4.0 if r >= 1 else 3.0, 2.5 * pw, 1.0 * pw, 11.0 * cd, "; eats spit" if r >= 2 else "", "; Event Horizon" if r >= 3 else ""]
 		"familiar":
-			return "%d shade%s for %.0f s, a dart every %.2f s (%.1f + a Mark), %.0f s recovery%s" % [2 if r >= 2 else 1, "s" if r >= 2 else "", 14.0 + (6.0 if bool(m.get("jar", false)) else 0.0) + float(m.get("shade_life", 0.0)), 0.75 if r >= 1 else 1.1, 0.5 * pw, 22.0 * cd, "; Last Breath" if r >= 3 else ""]
+			return "%d shade%s for %.0f s, a dart every %.2f s (%.1f + a Mark), %.0f s recovery%s" % [2 if r >= 2 else 1, "s" if r >= 2 else "", 14.0 + (6.0 if bool(m.get("jar", false)) else 0.0) + float(m.get("shade_life", 0.0)), 0.75 if r >= 1 else 1.1, 1.0 * pw, 22.0 * cd, "; Last Breath" if r >= 3 else ""]
 		"storm":
-			return "%d links, %.1f damage falling 15%% a leap, %d m between links, %.0f s recovery%s%s" % [4 if r >= 1 else 3, 0.8 * pw, 9 if r >= 1 else 7, 7.0 * cd, "; two Marks a strike" if r >= 2 else "", "; Thunderhead" if r >= 3 else ""]
+			return "%d links, %.1f damage falling 15%% a leap, %d m between links, %.0f s recovery%s%s" % [4 if r >= 1 else 3, 3.0 * pw, 9 if r >= 1 else 7, 7.0 * cd, "; two Marks a strike" if r >= 2 else "", "; Thunderhead" if r >= 3 else ""]
 		"knives":
-			return "%d knives, %.1f damage and a Mark each, %.0f s recovery%s%s" % [7 if r >= 1 else 5, 0.6 * pw, 8.0 * cd, "; hunting" if r >= 2 else "", "; Barrage" if r >= 3 else ""]
+			return "%d knives, %.1f damage and a Mark each, %.0f s recovery%s%s" % [7 if r >= 1 else 5, 1.5 * pw, 8.0 * cd, "; hunting" if r >= 2 else "", "; Barrage" if r >= 3 else ""]
 		"peal":
-			return "%d m, a %d-degree cone, %.1f damage and a Mark, staggers ordinary foes; %.0f s recovery%s%s" % [11 if r >= 1 else 9, 110 if r >= 1 else 75, pw, 9.0 * cd, "; Resonance" if r >= 2 else "", "; Great Bell" if r >= 3 else ""]
+			return "%d m, a %d-degree cone, %.1f damage and a Mark, staggers ordinary foes; %.0f s recovery%s%s" % [11 if r >= 1 else 9, 110 if r >= 1 else 75, 2.5 * pw, 9.0 * cd, "; Resonance" if r >= 2 else "", "; Great Bell" if r >= 3 else ""]
 	return ""
 
 
@@ -1517,15 +1489,6 @@ func act() -> void:
 		"tithe":
 			res = (_h() as HearthRT).tithe(c.id, at_home_fire())
 			bought = res == ""
-		"walk":
-			var hh := _h()
-			var i := int(c.id)
-			var b: Node3D = _walks[i] if i < _walks.size() else null
-			res = String(hh.why_not_walk(_fire, b)) if hh else "?"
-			if res == "":
-				close_menu()
-				hh.walk(_fire, b)
-				return
 	_confirm = ""
 	if res != "":
 		UiSound.play(self, "tick")
@@ -1596,9 +1559,7 @@ func _burst(c: Card) -> void:
 	p.global_position = c.global_position + c.size * 0.5
 	p.emitting = true
 	get_tree().create_timer(1.6, true, false, true).timeout.connect(p.queue_free)
-	if _chime:
-		_chime.pitch_scale = randf_range(0.85, 1.05)
-		_chime.play()
+	UiSound.play(self, "level_up")                 # (WX-16, 30 Nov: was the ward's chime)
 
 
 ## r35: the one character screen (ui/character_screen.gd), when the night has one.

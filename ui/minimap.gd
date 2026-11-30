@@ -10,8 +10,9 @@ extends Control
 ## Markers (re-read twice a second, drawn every frame):
 ##   - seal guards still standing (red rings: kill these to open a seal; clamped to the rim when far)
 ##   - the seals themselves while shut (a barred gate), bosses not yet slain (a crowned mark)
-##   - fires: a gold flame lit, a hollow ember flame cold; landmark beacons in their own colour
-##   - other enemies close by (small dull red dots), unopened chests close by (gold squares)
+##   - fires: a gold flame lit, a hollow ember flame cold, with the fire's name (one mark a fire: its map_marker is not drawn
+##     again as a "travel" arch; the "Fires & bells" switch hides both); landmark beacons in their own colour
+##   - other enemies within earshot (small dull red dots); unopened chests the wanderer has seen (gold squares)
 ##   - r33: anything in group "map_marker" (meta map_kind / map_label / map_color, the shared contract):
 ##     quest_available "!", quest_turnin "?", quest_target (a ringed spot), rare (a moon-silver star),
 ##     travel (a waygate arch), gather (a sprig), vendor (a purse), trainer (an open book). The three
@@ -22,11 +23,12 @@ extends Control
 ## Added by ui/hud.gd (one line). Hidden while paused, under the loading screen, and off the Realm.
 
 const TickPhase := preload("res://core/util/tick_phase.gd")
+const TaskLedger := preload("res://core/util/task_ledger.gd")
 const HudBake := preload("res://ui/hud_bake.gd")
 const BEZEL_PAD := 16.0                  ## the bezel's reach past the dial (its widest ring: r + 14.5)
 ## The place's plate over the dial and the range tab under it, baked: their box round the dial (a long name and the gear
 ## hint run wider than the dial)
-const LABELS_PAD := Rect2(-260.0, -112.0, 300.0, 156.0)   ## (position, and what it adds to the dial's size)
+const LABELS_PAD := Rect2(-260.0, -132.0, 300.0, 176.0)   ## (position, and what it adds to the dial's size; 30 Nov: 20 px more headroom for Text Scale 150 %)
 const LANTERN := Color("#FFB347")
 const EMBER := Color("#FF6A2A")
 const INK := Color(0.93, 0.88, 0.8)
@@ -36,16 +38,22 @@ const DIAM := 220.0                      ## on-screen diameter (px at the 1600 x
 const MARGIN := 30.0
 const RANGES := [55.0, 120.0]            ## metres from centre to rim
 const PPM := 2.0                         ## painted map pixels per metre
-const ENEMY_NEAR := 40.0
+## (30 Nov, MAP-4: the dial showed every foe within 40 m and every unopened chest within 45 m, so it walked you past the hidden finds'
+## clue trails to their chests and lit the dark the night is meant to keep) a foe shows within earshot; a chest only once the
+## wanderer has seen it: within CHEST_SPOT with a clear line from the eyes. Then it stays marked (within CHEST_NEAR) until opened.
+const ENEMY_NEAR := 18.0
 const FoeIndex := preload("res://core/enemy/foe_index.gd")
 const CHEST_NEAR := 45.0
+const CHEST_SPOT := 9.0
 const ACTION := "minimap"                ## N (M is the whole map: ui/world_map.gd)
 const Land := preload("res://core/world/realm/realm_land.gd")
 const RiftWay := preload("res://core/world/realm/realm_rift.gd")
 const HudPrefs := preload("res://ui/hud_prefs.gd")
+const TextDirector := preload("res://ui/text_director.gd")
+const Access := preload("res://ui/access.gd")
 const Forge := preload("res://ui/hud_forge.gd")
 const UIType := preload("res://ui/type.gd")
-const LABEL_PT := 14
+const LABEL_PT := 14                     ## the names' size at Text Scale 100 % (drawn at TextDirector.px, never under 16)
 const MAX_LABELS := 2
 const Tiers := preload("res://core/life/encounters/tiers.gd")
 const Danger := preload("res://core/life/encounters/danger.gd")
@@ -108,6 +116,7 @@ var _seeded := false                     ## the first scan's markers were alread
 
 func _ready() -> void:
 	_scan = TickPhase.first(self, 0.5)
+	_load_t = TickPhase.first(self, 0.25)           # its own phase (perf audit PERF-9)
 	name = "Minimap"
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
@@ -162,7 +171,7 @@ func _process(delta: float) -> void:
 	_bake_step()
 	_load_t -= delta
 	if _load_t <= 0.0:                     # the loading screen comes and goes in seconds: a look four times a second
-		_load_t = 0.25
+		_load_t = TickPhase.next(_load_t, 0.25)
 		var zone := get_tree().current_scene
 		_loading = zone != null and zone.has_node(^"LoadingScreen")
 	var hidden := _tex == null or _hidden_by_key or get_tree().paused or _loading
@@ -222,6 +231,8 @@ const FramePace := preload("res://core/util/frame_pace.gd")
 var _drawn_at := 0               ## msec of the last redraw
 var _dirty := true
 var _moving_marks := false              ## foes are marked: they walk, so the scan keeps its half second
+var _seen_chests := {}                   ## chest instance id -> true: chests the wanderer has seen (CHEST_SPOT)
+static var _oss_region := {}             ## RealmLayout's "ossuary" region (the dial's name anywhere in the Ossuary)
 var _pulsing := false                   ## a guard ring or a task pin pulses: the disc redraws with it
 
 
@@ -250,7 +261,7 @@ func _rescan() -> void:
 	for n in get_tree().get_nodes_in_group(Groups.BRAZIER):
 		var b := n as Node3D
 		if b:
-			_marks.append({"pos": b.global_position, "kind": "fire" if bool(b.get("lit")) else "ash", "col": LANTERN})
+			_marks.append({"pos": b.global_position, "kind": "fire" if bool(b.get("lit")) else "ash", "col": LANTERN, "label": String(b.get_meta(&"map_label", ""))})
 	for b in get_tree().get_nodes_in_group(&"landmark_beacon"):
 		if is_instance_valid(b) and "anchor" in b:
 			_marks.append({"pos": b.get("anchor"), "kind": "beacon", "col": _beacon_col(b)})
@@ -261,10 +272,25 @@ func _rescan() -> void:
 		if guard_set.has(Vector3i(e3.global_position.round())):
 			continue
 		_marks.append({"pos": e3.global_position, "kind": "foe", "col": Color(0.75, 0.3, 0.26)})
+	var space: PhysicsDirectSpaceState3D = null
 	for c in get_tree().get_nodes_in_group(&"loot_chest"):
 		var c3 := c as Node3D
-		if c3 and not bool(c3.get("_opened")) and c3.global_position.distance_to(_you) < CHEST_NEAR:
-			_marks.append({"pos": c3.global_position, "kind": "chest", "col": LANTERN})
+		if c3 == null or bool(c3.get("_opened")):
+			continue
+		var d := c3.global_position.distance_to(_you)
+		if d >= CHEST_NEAR:
+			continue
+		var cid := c3.get_instance_id()
+		if not _seen_chests.has(cid):
+			if d > CHEST_SPOT:
+				continue
+			if space == null:
+				var w := get_viewport().find_world_3d()
+				space = w.direct_space_state if w else null
+			if space == null or not _in_sight(space, c3):
+				continue
+			_seen_chests[cid] = true
+		_marks.append({"pos": c3.global_position, "kind": "chest", "col": LANTERN})
 	_scan_markers()
 	_scan_place()
 	_moving_marks = false
@@ -273,6 +299,18 @@ func _rescan() -> void:
 		var kd := String(mk.get("kind", ""))
 		_moving_marks = _moving_marks or kd == "foe"
 		_pulsing = _pulsing or kd == "m:quest_target"
+
+
+## A chest in view: nothing of the world's solid stone between the wanderer's eyes and its lid (the chest's own body, if it has one,
+## counts as seen).
+func _in_sight(space: PhysicsDirectSpaceState3D, c3: Node3D) -> bool:
+	var to := c3.global_position + Vector3.UP * 0.5
+	var q := PhysicsRayQueryParameters3D.create(_you + Vector3.UP * 1.6, to, Layers.WORLD)
+	var hit := space.intersect_ray(q)
+	if hit.is_empty():
+		return true
+	var col := hit.get("collider") as Node
+	return (col != null and (col == c3 or c3.is_ancestor_of(col))) or (hit.position as Vector3).distance_to(to) < 0.7
 
 
 ## r33: the shared map_marker contract (wow_rules.md): Node3D, meta map_kind, optional map_label /
@@ -285,6 +323,8 @@ func _scan_markers() -> void:
 			continue
 		if not m.is_visible_in_tree() and not m.has_meta(&"map_always"):
 			continue
+		if m.is_in_group(Groups.BRAZIER):
+			continue                              # (UI-30) a fire is marked once, by _rescan's flame, under the "travel" switch
 		var kind := String(m.get_meta(&"map_kind"))
 		var quest := kind in QUEST_KINDS
 		if not quest and m.global_position.distance_to(_you) > MARK_NEAR:
@@ -316,7 +356,9 @@ func _kind_col(kind: String) -> Color:
 
 ## r33: the place under you, its tier, a clock if anything keeps one, and the moon.
 func _scan_place() -> void:
-	var r: Dictionary = RealmLayout.region_at(_you.x, _you.z)
+	# (30 Nov, MAP-6) anywhere in the Ossuary, the pit hall under the downs included, the dial names the Ossuary, as the area card
+	# and the discovery plate do (realm_discovery.gd ossuary_point): region_at named the Southern Downs in the Abbot's hall
+	var r: Dictionary = _ossuary_region() if RealmLayout.in_ossuary(_you) else RealmLayout.region_at(_you.x, _you.z)
 	_region = String(r.get("name", ""))
 	_tier_i = Danger.band(_you) if _region != "" else 0
 	_tier = Danger.plate(_you) if _region != "" else ""
@@ -328,6 +370,14 @@ func _scan_place() -> void:
 	if not is_instance_valid(_moon):
 		var zone := get_tree().current_scene
 		_moon = zone.get_node_or_null("Moon") as Node3D if zone else null
+
+
+static func _ossuary_region() -> Dictionary:
+	if _oss_region.is_empty():
+		for rd: Dictionary in RealmLayout.REGIONS:
+			if String(rd.id) == "ossuary":
+				_oss_region = rd
+	return _oss_region
 
 
 ## A beacon's own colour (as the compass reads it: its column's material).
@@ -367,8 +417,8 @@ func _draw() -> void:
 		var kind := String(m.kind)
 		if kind.begins_with("m:"):
 			continue                              # map markers draw after, over the quiet ones
-		if not HudPrefs.tracks(kind):
-			continue
+		if not HudPrefs.tracks("travel" if kind in ["fire", "ash"] else kind):
+			continue                              # (UI-30: a fire answers the "Fires & bells" switch, its only mark now)
 		var far_ok := kind in ["seal", "boss"]
 		var q := _place(m.pos, r - 8.0)
 		if q.z > 0.0 and not far_ok:
@@ -394,22 +444,23 @@ func _draw() -> void:
 			"seal":
 				_gate(p, Color(INK, a))
 			"boss":
-				_crown(p, Color(GUARD, a))
+				_crown(p, Color(Access.telegraph(GUARD), a))      # (UI-23: the reds follow the Colour Palette, as the telegraphs do)
 			"foe":
-				draw_circle(p, 2.6, Color(col, 0.85))
+				draw_circle(p, 2.6, Color(Access.telegraph(col), 0.85))
 			"chest":
 				draw_rect(Rect2(p - Vector2(3, 3), Vector2(6, 6)), Color(col, 0.9))
 				draw_rect(Rect2(p - Vector2(3, 3), Vector2(6, 6)), Color(0.1, 0.07, 0.04), false, 1.0)
 	var pulse := 0.75 + 0.25 * sin(Time.get_ticks_msec() * 0.006)
 	_draw_markers(c, r, pulse)
+	var guard := Access.telegraph(GUARD)
 	for g: Dictionary in _guards:
 		var q := _place(g.pos, r - 7.0)
 		var p := c + Vector2(q.x, q.y)
 		if q.z > 0.0:
-			draw_circle(p, 3.5, Color(GUARD, 0.75))
+			draw_circle(p, 3.5, Color(guard, 0.75))
 		else:
-			draw_circle(p, 3.2, GUARD)
-			draw_arc(p, 6.5, 0.0, TAU, 20, Color(GUARD, 0.8 * pulse), 1.5, true)
+			draw_circle(p, 3.2, guard)
+			draw_arc(p, 6.5, 0.0, TAU, 20, Color(guard, 0.8 * pulse), 1.5, true)
 	# the wanderer: an arrow along where he is heading, turned into the map's frame
 	var f := Vector2(_facing.dot(_right), -_facing.dot(_fwd))
 	if f.length() < 0.01:
@@ -424,7 +475,7 @@ func _draw() -> void:
 	_draw_moon(c, r)
 	_labels.position = LABELS_PAD.position
 	_labels.size = size + LABELS_PAD.size
-	_labels.refresh([_region, _tier, _gear, _tier_i, _range_i, _clock, size])
+	_labels.refresh([_region, _tier, _gear, _tier_i, _range_i, _clock, size, Settings.text_scale, HudPrefs.palette])
 
 
 ## The range tab under the dial (and the clock, when the night keeps one) and the place's plate over it: on the
@@ -437,9 +488,10 @@ func _draw_labels(ci: CanvasItem) -> void:
 		var t := "%d m" % int(RANGES[_range_i])
 		if _clock != "":
 			t = _clock + "   ·   " + t
-		var w := _font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
-		Forge.tab(ci, Rect2(c.x - w * 0.5 - 8.0, size.y + 14.0, w + 16.0, 22.0))
-		ci.draw_string(_font, Vector2(c.x - w * 0.5, size.y + 30.0), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(INK, 0.85))
+		var tp := TextDirector.px(14)                              # (30 Nov: the range tab, the tier and the gear hint follow Text Scale)
+		var w := _font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, tp).x
+		Forge.tab(ci, Rect2(c.x - w * 0.5 - 8.0, size.y + 14.0, w + 16.0, tp + 8.0))
+		ci.draw_string(_font, Vector2(c.x - w * 0.5, size.y + 16.0 + tp), t, HORIZONTAL_ALIGNMENT_LEFT, -1, tp, Color(INK, 0.85))
 	_draw_place(ci, c, r)
 
 
@@ -472,25 +524,32 @@ func _draw_bezel(ci: CanvasItem) -> void:
 func _draw_place(ci: CanvasItem, c: Vector2, r: float) -> void:
 	if _region == "" or _font == null:
 		return
-	var pt := 19
+	var pt := TextDirector.px(19)                 # (30 Nov: the place's name follows Text Scale too; its plate grows with it)
+	var ph := float(pt) + 13.0                    # the plate's height (32 at 100 %)
 	var w := _font.get_string_size(_region, HORIZONTAL_ALIGNMENT_LEFT, -1, pt).x
 	var sw := maxf(w + 64.0, 190.0)
-	var top := c.y - r - 72.0
+	var tp := TextDirector.px(14)
+	var gp := TextDirector.px(13)
+	# the stack's foot stays 16 px over the dial, clear of its bezel and its N; a third row (the gear hint) or a larger Text Scale
+	# raises its top (polish, 20 Nov; 30 Nov: Text Scale)
+	var top := c.y - r - 16.0 - (ph + 2.0 + tp + 8.0)
 	if _tier != "" and _gear != "":
-		top -= 22.0                                                # the gear hint is a third row: the stack rises, so it clears the dial's bezel and its N (polish, 20 Nov)
-	var plate := Rect2(Vector2(c.x - sw * 0.5, top), Vector2(sw, 32))
+		top -= 2.0 + gp + 7.0
+	var px := minf(c.x - sw * 0.5, size.x + MARGIN - 8.0 - sw)    # a long name at a large Text Scale keeps inside the screen's edge
+	var plate := Rect2(Vector2(px, top), Vector2(sw, ph))
 	Forge.strip(ci, plate, 1.0, 16.0, 0.92)
 	var col: Color = Danger.color(_tier_i)
-	Forge.label(ci, _font, Vector2(plate.position.x, top + 23.0), _region, pt, col, HORIZONTAL_ALIGNMENT_CENTER, sw, 3)
+	Forge.label(ci, _font, Vector2(plate.position.x, top + float(pt) + 4.0), _region, pt, col, HORIZONTAL_ALIGNMENT_CENTER, sw, 3)
 	if _tier != "":
-		var tw := _font.get_string_size(_tier, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
-		Forge.tab(ci, Rect2(c.x - tw * 0.5 - 10.0, top + 34.0, tw + 20.0, 22.0))
-		ci.draw_string(_font, Vector2(c.x - tw * 0.5, top + 50.0), _tier, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(col, 0.9))
+		var tw := _font.get_string_size(_tier, HORIZONTAL_ALIGNMENT_LEFT, -1, tp).x
+		Forge.tab(ci, Rect2(c.x - tw * 0.5 - 10.0, top + ph + 2.0, tw + 20.0, tp + 8.0))
+		ci.draw_string(_font, Vector2(c.x - tw * 0.5, top + ph + 4.0 + tp), _tier, HORIZONTAL_ALIGNMENT_LEFT, -1, tp, Color(col, 0.9))
 		if _gear != "":                                           # the gear is behind the ground's call: a hint under the plate
-			var gw := _font.get_string_size(_gear, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
+			var gy := top + ph + 2.0 + tp + 8.0 + 2.0
+			var gw := _font.get_string_size(_gear, HORIZONTAL_ALIGNMENT_LEFT, -1, gp).x
 			var gx := minf(c.x - gw * 0.5, size.x + MARGIN - 18.0 - gw)   # wider than the dial: it keeps inside the screen's edge
-			Forge.tab(ci, Rect2(gx - 10.0, top + 58.0, gw + 20.0, 20.0))
-			ci.draw_string(_font, Vector2(gx, top + 72.0), _gear, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(Danger.color(3), 0.95))
+			Forge.tab(ci, Rect2(gx - 10.0, gy, gw + 20.0, gp + 7.0))
+			ci.draw_string(_font, Vector2(gx, gy + gp + 1.0), _gear, HORIZONTAL_ALIGNMENT_LEFT, -1, gp, Color(Danger.color(3), 0.95))
 
 
 ## r33: the moon on the rim, toward where it hangs (the zone's Moon light), a pale disc and crescent.
@@ -547,12 +606,21 @@ func _draw_markers(c: Vector2, r: float, pulse: float) -> void:
 		if label != "" and Vector2(q.x, q.y).length() < r * 0.62:
 			var rank := 0 if kind in QUEST_KINDS else 1
 			cands.append({"p": p, "label": label, "rank": rank, "d": Vector2(q.x, q.y).length()})
+	# the fires' names (their own flame marks: the map_marker's arch is no longer drawn over them)
+	if HudPrefs.tracks("travel"):
+		for m: Dictionary in _marks:
+			if not String(m.kind) in ["fire", "ash"] or String(m.get("label", "")) == "":
+				continue
+			var q := _place(m.pos, r - 10.0)
+			if q.z == 0.0 and Vector2(q.x, q.y).length() < r * 0.62:
+				cands.append({"p": c + Vector2(q.x, q.y), "label": String(m.label), "rank": 1, "d": Vector2(q.x, q.y).length()})
 	_place_labels(cands, c, r)
 
 
 ## At most two names, the most pressing first (a task, then the nearest), each haloed (no box), staying inside
 ## the dial: a name too long for the room is cut short, and one that would touch a placed name is dropped.
 func _place_labels(cands: Array, c: Vector2, r: float) -> void:
+	var pt := maxi(16, TextDirector.px(LABEL_PT))       # (30 Nov, the UI pass: Text Scale, a 16 px floor)
 	if _body == null or cands.is_empty():
 		return
 	cands.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
@@ -570,14 +638,14 @@ func _place_labels(cands: Array, c: Vector2, r: float) -> void:
 		if room < 40.0:
 			continue
 		var text := String(cd.label)
-		var w := _body.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, LABEL_PT).x
+		var w := _body.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, pt).x
 		while w > room and text.length() > 3:
 			text = text.substr(0, text.length() - 2)
-			w = _body.get_string_size(text + "…", HORIZONTAL_ALIGNMENT_LEFT, -1, LABEL_PT).x
+			w = _body.get_string_size(text + "…", HORIZONTAL_ALIGNMENT_LEFT, -1, pt).x
 		if text != String(cd.label):
 			text += "…"
 		var x := clampf(p.x - w * 0.5, c.x - chord + 9.0, c.x + chord - 9.0 - w)
-		var box := Rect2(x - 6.0, y - LABEL_PT - 1.0, w + 12.0, LABEL_PT + 7.0)
+		var box := Rect2(x - 6.0, y - pt - 1.0, w + 12.0, pt + 7.0)
 		var free := true
 		for b: Rect2 in placed:
 			if b.grow(2.0).intersects(box):
@@ -588,8 +656,8 @@ func _place_labels(cands: Array, c: Vector2, r: float) -> void:
 		placed.append(box)
 		count += 1
 		# no box (Luke, 9 Nov: "I don't like the black box around the text"): a wide soft halo, then a tight one
-		_body.draw_string_outline(get_canvas_item(), Vector2(x, y), text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, LABEL_PT, 7, Color(0.02, 0.015, 0.01, 0.35))
-		Forge.label(self, _body, Vector2(x, y), text, LABEL_PT, INK, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 4)
+		_body.draw_string_outline(get_canvas_item(), Vector2(x, y), text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, pt, 7, Color(0.02, 0.015, 0.01, 0.35))
+		Forge.label(self, _body, Vector2(x, y), text, pt, INK, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 4)
 
 
 func _glyph(kind: String, p: Vector2, col: Color, s: float) -> void:
@@ -675,9 +743,9 @@ func _bake_step() -> void:
 			return
 		_origin = RealmLayout.BOUNDS.position
 		_size_m = RealmLayout.BOUNDS.size
-		_task = WorkerThreadPool.add_task(_paint)
-	elif WorkerThreadPool.is_task_completed(_task):
-		WorkerThreadPool.wait_for_task_completion(_task)
+		_task = TaskLedger.add(_paint, "minimap")
+	elif TaskLedger.done(_task):
+		TaskLedger.wait(_task)
 		_task = -2
 		if _img:
 			_tex = ImageTexture.create_from_image(_img)
@@ -688,7 +756,7 @@ func _bake_step() -> void:
 func _exit_tree() -> void:
 	_stop = true
 	if _task >= 0:
-		WorkerThreadPool.wait_for_task_completion(_task)
+		TaskLedger.wait(_task)
 
 
 const BIOME_COL := {

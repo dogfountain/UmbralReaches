@@ -4,6 +4,7 @@ extends RefCounted
 ## `IconArt.art(category, id)` returns the Texture2D, or null when there is none, in which case the
 ## caller draws its old glyph. `draw_square` / `draw_disc` paint it on any CanvasItem in _draw.
 
+const TaskLedger := preload("res://core/util/task_ledger.gd")
 const ROOT := "res://ui/icons/"
 
 static var _cache: Dictionary = {}
@@ -31,7 +32,7 @@ static func warm(tree: SceneTree) -> void:
 			if fname.ends_with(".png") and not paths.has(ROOT + dir + "/" + fname):
 				paths.append(ROOT + dir + "/" + fname)
 	for path in paths:
-		ResourceLoader.load_threaded_request(path)
+		TaskLedger.load_request(path)
 	var t0 := Time.get_ticks_msec()
 	for path in paths:
 		var key := path.trim_prefix(ROOT).trim_suffix(".png")
@@ -42,7 +43,7 @@ static func warm(tree: SceneTree) -> void:
 			if Time.get_ticks_msec() - t0 > 20000:
 				return
 		if ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_LOADED:
-			_cache[key] = ResourceLoader.load_threaded_get(path) as Texture2D
+			_cache[key] = TaskLedger.load_get(path) as Texture2D
 
 
 ## The first category that has the id (spell, then kindling).

@@ -1,19 +1,26 @@
 extends CanvasLayer
-## Settings overlay. Esc / F2 / Start toggles it. Four tabs (Display, Graphics, Audio, Controls),
-## each scrollable, in a padded panel that fits the window. Every control edits a Settings field
-## live and calls Settings.apply(); world/main.gd (Zone) pushes them into the window/environment/
-## camera. The quality preset shows "Custom" as soon as one graphics option is changed by hand.
+## The pause menu and Settings, one layer. In the night Esc / F2 / Start opens the pause page (ui/pause_menu.gd: Resume, the
+## map, the Count, photo mode, Settings, save, load, the title, quit; 30 Nov, UI audit UI-3: Esc used to open Settings, and
+## there was no pause menu at all). Settings has five tabs (Display, Graphics, Audio, Controls, Interface), each scrollable,
+## in a padded panel that fits the window; Esc / B there goes back to the pause page. On the title screen (on_title) open()
+## shows Settings alone. Every control edits a Settings field live and calls Settings.apply(); the night's Zone pushes them
+## into the window, environment and camera (Settings itself where there is no Zone). The quality preset shows "Custom" as
+## soon as one graphics option is changed by hand.
 
-const Access := preload("res://ui/access.gd")
 const Med := preload("res://ui/medieval_style.gd")
-const LILAC := Med.GILT
 const QUIET := Med.BONE
 const DIM := Med.BONE_DIM
-const TABS := ["Display", "Graphics", "Audio", "Controls"]
+const TABS := ["Display", "Graphics", "Audio", "Controls", "Interface"]
 const UIType := preload("res://ui/type.gd")
 const UiSound := preload("res://ui/ui_sound.gd")
-const HudPrefs := preload("res://ui/hud_prefs.gd")
 const MenuGate := preload("res://ui/menu_gate.gd")
+const HudPrefs := preload("res://ui/hud_prefs.gd")
+const KeyCap := preload("res://ui/key_cap.gd")
+const MenuZoom := preload("res://ui/menu_zoom.gd")
+const Foot := preload("res://ui/foot_hint.gd")
+const Calibrate := preload("res://ui/calibrate.gd")
+const Interface := preload("res://ui/settings_interface.gd")
+const Pause := preload("res://ui/pause_menu.gd")
 
 var _font: Font
 var _root: Control
@@ -55,14 +62,21 @@ var _invert_btn: CheckButton
 var _stick_slider: HSlider
 var _stick_label: Label
 var _hint_line: Label
-var _erase_btn: Button
 var _reset_btn: Button
-var _compass_option: OptionButton
-var _hud_checks := {}                ## CheckButton -> the HudPrefs choice it shows ("unit_frames", ... or "track:quests"), for a reset
+var _close_btn: Button
 var _b := Bindings.new()          ## the Controls page: rows, listening for a key, refusals (ui/settings_bindings.gd)
-var on_title := false                ## opened from the title screen: no erase (no run to end), no way back to the title
-var _tscale_slider: HSlider
-var _tscale_label: Label
+var _iface := Interface.new()     ## the Interface page (ui/settings_interface.gd)
+var _pause := Pause.new()         ## the pause page (ui/pause_menu.gd); built only in the night
+var on_title := false                ## opened from the title screen: Settings alone (no pause page, no run to save)
+var _from_pause := false             ## Settings was reached from the pause page: Esc / B / Back go back to it
+var _bright_slider: HSlider
+var _bright_label: Label
+var _rumble_slider: HSlider
+var _rumble_label: Label
+var _impact_slider: HSlider
+var _impact_label: Label
+var _fixed_line: Label
+var _staff_btn: CheckButton
 var _holder: Control
 var _page_h := 440.0
 
@@ -85,6 +99,9 @@ func _ready() -> void:
 	var center := CenterContainer.new()
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_root.add_child(center)
+	if not on_title:
+		_pause.host = self
+		_pause.build(center)
 	_panel = PanelContainer.new()
 	_panel.add_theme_stylebox_override("panel", Med.panel("leather", 40))
 	center.add_child(_panel)
@@ -136,6 +153,9 @@ func _ready() -> void:
 			1: _build_graphics(page)
 			2: _build_audio(page)
 			3: _build_controls(page)
+			4:
+				_iface.host = self
+				_iface.build(page)
 	# what the focused (or hovered) option does: the tooltips, readable with a pad and at a glance
 	_hint_line = _label("", DIM, 16)
 	_hint_line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -149,17 +169,22 @@ func _ready() -> void:
 	_fit()
 	_show_tab(0)
 	_refresh()
+	Settings.input_device_changed.connect(_on_device)
+	Input.joy_connection_changed.connect(_on_joy)
 
 
 # --- pages ---------------------------------------------------------------------
 
 func _build_display(p: VBoxContainer) -> void:
 	_head(p, "WINDOW")
-	_fullscreen_btn = _check(p, "Fullscreen", "F11 toggles it in play", func(v: bool) -> void:
+	_fullscreen_btn = _check(p, "Fullscreen", "%s toggles it in play" % InputSetup.live_label("fullscreen", false, "F11"), func(v: bool) -> void:
 		Settings.fullscreen = v
 		_res_option.disabled = v
 		Settings.apply())
-	_res_option = _option(p, "Window Size", ["1280 x 720", "1600 x 900", "1920 x 1080"], "", func(i: int) -> void:
+	var sizes: Array = []
+	for sz: Vector2i in Settings.WINDOW_SIZES:
+		sizes.append("%d x %d" % [sz.x, sz.y])          # (30 Nov: built from Settings.WINDOW_SIZES, not typed again)
+	_res_option = _option(p, "Window Size", sizes, "The window's size when not fullscreen", func(i: int) -> void:
 		Settings.window_size_index = i
 		Settings.apply())
 	_monitor_option = _option(p, "Monitor", [], "Which display the game is shown on", func(i: int) -> void:
@@ -171,8 +196,11 @@ func _build_display(p: VBoxContainer) -> void:
 		Settings.vsync = v
 		Settings.apply()
 		_pace_note.text = _pace_text())
-	_fps_option = _option(p, "Frame Rate Limit", [], "Match Display follows the refresh rate of whichever monitor the game is on. macOS never shows more frames than the display's refresh rate, even with V-Sync off.", func(i: int) -> void:
-		Settings.fps_limit = Settings.FPS_CHOICES[i]
+	_fps_option = _option(p, "Frame Rate Limit", [], "Match Display follows the refresh rate of whichever monitor the game is on." + (" macOS never shows more frames than the display's refresh rate, even with V-Sync off." if OS.get_name() == "macOS" else ""), func(i: int) -> void:
+		# (30 Nov, UI-34: a hand-edited cap outside the list is shown as an extra last item; choosing it again read
+		# FPS_CHOICES one past its end, a script error)
+		if i < Settings.FPS_CHOICES.size():
+			Settings.fps_limit = Settings.FPS_CHOICES[i]
 		Settings.apply()
 		_later_refresh())
 	_native_btn = _check(p, "Full-Res Output (slow)", "Off: on 4K and Retina screens the frame is rendered at 1080p and scaled up once (the 3D is lower-res than that anyway). On: every pixel of the screen is rendered: sharper text, much slower.", func(v: bool) -> void:
@@ -182,12 +210,32 @@ func _build_display(p: VBoxContainer) -> void:
 	_pace_note = _label("", DIM, 16)
 	_pace_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	p.add_child(_pace_note)
-	_build_hud_look(p)
+	_head(p, "PICTURE")
+	var brow := _row(p, "Brightness", "The night's darkest shades: raise it if the dark reads as flat black, lower it if it reads grey. Calibrate shows three marks to set it by")
+	_bright_slider = _slider(brow, 0.7, 1.5, 0.02)
+	_bright_label = _value_label(brow)
+	_bright_slider.value_changed.connect(func(v: float) -> void:
+		_bright_label.text = "%d%%" % roundi(v * 100.0)
+		if _refreshing:
+			return
+		Settings.brightness = v
+		Settings.apply())
+	var cal := Button.new()
+	cal.text = "Calibrate"
+	_style_small(cal, 17)
+	Med.style_button(cal, 17, 16, 5)
+	cal.pressed.connect(func() -> void:
+		UiSound.play(self, "confirm")
+		var card := Calibrate.show_on(_root)
+		card.done.connect(func() -> void:
+			_refresh()
+			_focus_first(_pages[_tab])))
+	brow.add_child(cal)
 
 
 func _build_graphics(p: VBoxContainer) -> void:
 	_head(p, "QUALITY")
-	_preset_option = _option(p, "Quality Preset", Settings.PRESET_NAMES + ["Custom"], "Sets everything below at once. Cinematic turns on reflections and a heavier blur.", func(i: int) -> void:
+	_preset_option = _option(p, "Quality Preset", Settings.PRESET_NAMES + ["Custom"], "Sets everything below at once, the world's detail (how far meshes keep their detail, how thick the undergrowth grows) and the lighting tier: the fog's grain, the moon's shadow map, the ground's shading, the water's reflection, the light through windows. Cinematic adds screen reflections and a heavier blur. Custom keeps the tier of the preset it came from, named beside it.", func(i: int) -> void:
 		if i < Settings.PRESET_NAMES.size():
 			Settings.apply_preset(i)
 		_refresh())
@@ -212,7 +260,7 @@ func _build_graphics(p: VBoxContainer) -> void:
 			return
 		Settings.render_scale = v
 		Settings.apply())
-	_shadow_option = _option(p, "Shadows", Settings.SHADOW_NAMES, "", func(i: int) -> void:
+	_shadow_option = _option(p, "Shadows", Settings.SHADOW_NAMES, "Off: no shadows. Low: the moon's, in one map. High: the moon's in two (sharper near you, further out), your lantern's, and on the highest world detail the great window lights'. A fire's flame lights the ground but casts no shadow", func(i: int) -> void:
 		Settings.shadow_quality = i
 		_custom())
 	_aa_option = _option(p, "Anti-Aliasing", Settings.AA_NAMES, "Smooths jagged edges. FXAA and SMAA are cheap; TAA is smoothest but can ghost in motion; MSAA smooths only geometry edges and costs the most.", func(i: int) -> void:
@@ -228,10 +276,10 @@ func _build_graphics(p: VBoxContainer) -> void:
 	_night_btn = _check(p, "Living Night", "The night's moon course and eclipse, windows that light and go dark, far landmark lights, moths and drifting mist", func(v: bool) -> void:
 		Settings.night_life = v
 		Settings.apply())
-	_grade_btn = _check(p, "Colour Grade", "The night's tint and the gloom vignette (F1)", func(v: bool) -> void:
+	_grade_btn = _check(p, "Colour Grade", "The night's tint and the gloom vignette (%s)" % InputSetup.live_label("toggle_grade", false, "F1"), func(v: bool) -> void:
 		Settings.grade_enabled = v
 		_custom())
-	_ssr_btn = _check(p, "Screen Reflections", "Reflections on wet stone and lava; costly", func(v: bool) -> void:
+	_ssr_btn = _check(p, "Screen Reflections", "The engine's screen reflections on wet stone, metal and lava; costly. The water's own reflection follows the Quality Preset's lighting tier (Balanced and Cinematic), not this box", func(v: bool) -> void:
 		Settings.ssr_enabled = v
 		_custom())
 	var brow := _row(p, "Motion Blur", "A little smear when the camera turns or runs")
@@ -248,11 +296,11 @@ func _build_graphics(p: VBoxContainer) -> void:
 func _build_audio(p: VBoxContainer) -> void:
 	_head(p, "VOLUME")
 	for spec: Array in [["Master", "master_volume", "Everything at once"], ["Effects", "sfx_volume", "Spells, blows, footsteps, voices"],
-			["Ambience", "ambience_volume", "Wind, rain, wildlife, fires"], ["Music", "music_volume", "The night's quiet music, which rises with danger"],
+			["Ambience", "ambience_volume", "Wind, rain, wildlife, fires"], ["Music", "music_volume", "The night's music: the quiet beds, the composed score and the stingers all follow it"],
 			["Score", "score_intensity", "The orchestra under the music: tension, combat, aftermath, each act's bed"],
 			["Voices", "voices_volume", "The creatures' and the great ones' voices"], ["Interface", "ui_volume", "Menus, the map, the Count, the shutter"],
 			["World", "world_volume", "Doors, chests, pickups, fires, small life"], ["Combat", "combat_volume", "Hurts, parries, spell colours, wind-up tells"],
-			["Stingers", "stingers_volume", "Boss intros and deaths, the eclipse, the camp, a bell answered"]]:
+			["Stingers", "stingers_volume", "Boss intros and deaths, the eclipse, the camp, a bell answered (under Music too)"]]:
 		var row := _row(p, spec[0], spec[2])
 		var sl := _slider(row, 0.0, 1.0, 0.05)
 		var lab := _value_label(row)
@@ -268,7 +316,7 @@ func _build_audio(p: VBoxContainer) -> void:
 
 func _build_controls(p: VBoxContainer) -> void:
 	_head(p, "VIEW")
-	var frow := _row(p, "Field of View", "")
+	var frow := _row(p, "Field of View", "How wide the view is, top to bottom. Wider shows more around you; narrower looks closer")
 	_fov_slider = _slider(frow, 50.0, 90.0, 1.0)
 	_fov_label = _value_label(frow)
 	_fov_slider.value_changed.connect(func(v: float) -> void:
@@ -277,8 +325,8 @@ func _build_controls(p: VBoxContainer) -> void:
 			return
 		Settings.fov = v
 		Settings.apply())
-	var srow := _row(p, "Mouse Sensitivity", "")
-	_sens_slider = _slider(srow, 0.001, 0.006, 0.0001)
+	var srow := _row(p, "Mouse Sensitivity", "How far the view turns for a move of the mouse (5.0 is the default)")
+	_sens_slider = _slider(srow, 0.0005, 0.01, 0.0001)     # (30 Nov: the range Settings keeps, 0.0005-0.01; a value outside 0.001-0.006 showed pinned)
 	_sens_label = _value_label(srow)
 	_sens_slider.value_changed.connect(func(v: float) -> void:
 		_sens_label.text = "%.1f" % (v / 0.0025 * 5.0)     # 5.0 = the default
@@ -298,137 +346,51 @@ func _build_controls(p: VBoxContainer) -> void:
 	_invert_btn = _check(p, "Invert Look Up/Down", "Mouse and right stick", func(v: bool) -> void:
 		Settings.invert_y = v
 		Settings.apply())
-	_build_hud(p)
+	# (30 Nov, UI-12: vibration and hit-feel were saved settings with no control; a pad player could not turn rumble off)
+	_head(p, "FEEL")
+	var rrow := _row(p, "Vibration", "How hard the controller shakes on blows and wounds. 0% turns it off")
+	_rumble_slider = _slider(rrow, 0.0, 1.0, 0.05)
+	_rumble_label = _value_label(rrow)
+	_rumble_slider.value_changed.connect(func(v: float) -> void:
+		_rumble_label.text = "Off" if v <= 0.001 else "%d%%" % roundi(v * 100.0)
+		if _refreshing:
+			return
+		Settings.rumble = v
+		Settings.apply())
+	var irow := _row(p, "Hit Feel", "How hard a blow lands: the camera's kick and the brief slow of a heavy hit. 0% turns both off")
+	_impact_slider = _slider(irow, 0.0, 1.5, 0.05)
+	_impact_label = _value_label(irow)
+	_impact_slider.value_changed.connect(func(v: float) -> void:
+		_impact_label.text = "Off" if v <= 0.001 else "%d%%" % roundi(v * 100.0)
+		if _refreshing:
+			return
+		Settings.impact_scale = v
+		Settings.apply())
+	_staff_btn = _check(p, "Staff Strikes Up Close", "With a foe close in front of you, the first spell's button swings the staff instead of casting (a light strike, then the chain). Off: it always casts; the staff is its own button", func(v: bool) -> void:
+		Settings.staff_up_close = v
+		Settings.apply())
 	p.add_child(_spacer(6))
 	_head(p, "KEYS  ·  CONTROLLER")
 	_b.host = self
 	_b.build(p)
 	p.add_child(_spacer(4))
-	p.add_child(_label("Fixed: Look  mouse / right stick   ·   Settings  Esc / F2 / Menu   ·   Character tabs  1 - 4, Q E", DIM, 16))
+	_fixed_line = _label("", DIM, 16)
+	_fixed_line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	p.add_child(_fixed_line)
+	_fixed_text()
 
 
-## The HUD's own look (Unit Frames, Combat Text, plates, Text Scale): on the Display page, with the rest of
-## what the screen shows. What guides the player (Guidance, Control Prompts, Minimap Tracking) stays with Controls.
-func _build_hud_look(p: VBoxContainer) -> void:
-	HudPrefs.ensure()
-	p.add_child(_spacer(6))
-	_head(p, "HEADS-UP DISPLAY")
-	var uf := _check(p, "Unit Frames", "Your frame, your target's and a boss's (off: the plain Gloom bar)", func(v: bool) -> void:
-		HudPrefs.unit_frames = v
-		HudPrefs.save())
-	uf.set_pressed_no_signal(HudPrefs.unit_frames)
-	_hud_checks[uf] = "unit_frames"
-	var ct := _check(p, "Combat Text", "The wounds a blow opens and a kill closes, at your shoulder", func(v: bool) -> void:
-		HudPrefs.combat_text = v
-		HudPrefs.save())
-	ct.set_pressed_no_signal(HudPrefs.combat_text)
-	_hud_checks[ct] = "combat_text"
-	var plates := _check(p, "Enemy Health Bars & Plates", "Off: only the foe you are locked on to shows its bar and frame. On: a health bar over every foe, and the target frame for any foe you strike.", func(v: bool) -> void:
-		HudPrefs.enemy_plates = v
-		HudPrefs.save())
-	plates.set_pressed_no_signal(HudPrefs.enemy_plates)
-	_hud_checks[plates] = "enemy_plates"
-	var cd := _option(p, "Compass Detail", ["Minimal", "Standard", "Full"], "Minimal: your objective and danger only. Standard: also the nearest fire when you need one, near places and landmarks as faint ticks. Full: more of each, further out.", func(i: int) -> void:
-		HudPrefs.compass_density = i
-		HudPrefs.save())
-	cd.select(HudPrefs.compass_density)
-	_compass_option = cd
-	var trow := _row(p, "Text Scale", "The size of the objective, toasts, lessons and subtitles")
-	_tscale_slider = _slider(trow, 0.85, 1.5, 0.05)
-	_tscale_label = _value_label(trow)
-	_tscale_slider.value_changed.connect(func(v: float) -> void:
-		_tscale_label.text = "%d%%" % roundi(v * 100.0)
-		if _refreshing:
-			return
-		Settings.text_scale = v
-		Settings.apply())
-
-
-## r33: the HUD's guidance choices (ui/hud_prefs.gd, saved in hud.cfg): Guidance, what the minimap tracks (WoW's
-## tracking menu), and the controls card on demand. (The look of the HUD is on Display: _build_hud_look.)
-func _build_hud(p: VBoxContainer) -> void:
-	HudPrefs.ensure()
-	p.add_child(_spacer(6))
-	_head(p, "GUIDANCE")
-	var gd := _check(p, "Guidance", "A new game's first act: the next step kept on screen and announced, the controls named the first time they matter, and Hearthward's people pointing the way. Off: none of it. The followed task, its mark and the trail are always on", func(v: bool) -> void:
-		HudPrefs.guide = v
-		HudPrefs.save())
-	gd.set_pressed_no_signal(HudPrefs.guide)
-	_hud_checks[gd] = "guide"
-	var op := _check(p, "Opening Shot", "A new game opens with the Last Lantern: about 45 seconds of the sky and the village before you take the staff. Hold the interact key to skip it", func(v: bool) -> void:
-		HudPrefs.opening = v
-		HudPrefs.save())
-	op.set_pressed_no_signal(HudPrefs.opening)
-	_hud_checks[op] = "opening"
-	var im := _check(p, "HUD Rests While Exploring", "The wanderer's frame, the spell bar, the XP strip and the minimap fade out while the night is quiet and come back the moment something hunts you, you cast, or a bar runs low. The objective, the waypoint and the prompts stay", func(v: bool) -> void:
-		HudPrefs.immersion = v
-		HudPrefs.save())
-	im.set_pressed_no_signal(HudPrefs.immersion)
-	_hud_checks[im] = "immersion"
-	p.add_child(_spacer(4))
-	_head(p, "COMFORT")
-	var sh := _check(p, "Reduce Camera Shake", "Hits, casts and landings no longer shake or kick the camera", func(v: bool) -> void:
-		HudPrefs.reduce_shake = v
-		HudPrefs.save())
-	sh.set_pressed_no_signal(HudPrefs.reduce_shake)
-	_hud_checks[sh] = "reduce_shake"
-	var fl := _check(p, "Reduce Flashes", "The brightest flashes (the photo shutter, bursts of light) are dimmed to a quarter", func(v: bool) -> void:
-		HudPrefs.reduce_flash = v
-		HudPrefs.save())
-	fl.set_pressed_no_signal(HudPrefs.reduce_flash)
-	_hud_checks[fl] = "reduce_flash"
-	var srow := _row(p, "Subtitles", "How the narration is drawn: standard, a solid plate with brighter ink, or larger type")
-	var so := OptionButton.new()
-	for nm: String in Access.STYLES:
-		so.add_item(nm)
-	so.select(HudPrefs.subtitle_style)
-	_style_small(so, 17)
-	so.item_selected.connect(func(i: int) -> void:
-		HudPrefs.subtitle_style = i
-		HudPrefs.save())
-	srow.add_child(so)
-	var prow := _row(p, "Colour Palette", "Colour-blind safe: the danger scale and enemy telegraphs use blue, yellow, orange and magenta instead of green and red")
-	var po := OptionButton.new()
-	for nm: String in Access.PALETTES:
-		po.add_item(nm)
-	po.select(HudPrefs.palette)
-	_style_small(po, 17)
-	po.item_selected.connect(func(i: int) -> void:
-		HudPrefs.palette = i
-		HudPrefs.save())
-	prow.add_child(po)
-	var row := _row(p, "Control Prompts", "The one-line hints that appear the first time a control matters (a ledge, a foe in range...), shown again")
-	var again := Button.new()
-	again.text = "Show Again"
-	_style_small(again, 17)
-	Med.style_button(again, 17, 16, 5)
-	again.pressed.connect(func() -> void:
-		UiSound.play(self, "confirm")
-		HudPrefs.card_request += 1
-		close())
-	row.add_child(again)
-	p.add_child(_spacer(4))
-	_head(p, "MINIMAP TRACKING")
-	for k: String in HudPrefs.TRACK:
-		var key := k
-		var cb := _check(p, String(HudPrefs.TRACK_NAMES.get(k, k.capitalize())), "Shown on the minimap", func(v: bool) -> void:
-			HudPrefs.set_track(key, v))
-		cb.set_pressed_no_signal(bool(HudPrefs.track.get(k, true)))
-		_hud_checks[cb] = "track:" + k
+## What cannot be rebound, written for the device in hand (30 Nov, UI-2: it named keys only, and "Character tabs 1 - 4, Q E" to
+## pad players, whose tabs are LT / RT and pages LB / RB).
+func _fixed_text() -> void:
+	if _fixed_line != null:
+		_fixed_line.text = Foot.pick("Fixed: look with the mouse   ·   Esc / F2 the pause menu   ·   in the character screen, 1 - 4 the tabs and Q / E the pages",
+			"Fixed: look with the right stick   ·   [Menu] the pause menu   ·   in the character screen, [LT] [RT] the tabs and [LB] [RB] the pages")
 
 
 const Bindings := preload("res://ui/settings_bindings.gd")
 const RESET_TEXT := "Reset to Defaults"
 const RESET_ASK := "Reset everything?"
-const ERASE_TEXT := "Erase Saved Progress"
-const ERASE_ASK := "Erase everything?"
-const QUIT_TEXT := "Quit Game"
-const QUIT_ASK := "Quit the game?"
-
-
-func _erase_lapse() -> void:
-	if is_instance_valid(_erase_btn) and _erase_btn.text == ERASE_ASK:
-		_erase_btn.text = ERASE_TEXT
 
 
 func _reset_lapse() -> void:
@@ -461,56 +423,39 @@ func _footer() -> HBoxContainer:
 			HudPrefs.reset()
 			reset.text = RESET_TEXT
 			_b.listen = ""
-			_refresh()
+			_refresh()                          # (the Interface page too: Subtitles and Colour Palette kept the old choice, UI-15)
 			_b.refresh()
 			Events.toast.emit("Settings reset to defaults")
 		else:
 			reset.text = RESET_ASK
 			get_tree().create_timer(4.0, true).timeout.connect(_reset_lapse))
 	f.add_child(reset)
-	var erase := _foot_btn(ERASE_TEXT, false)
-	_erase_btn = erase
-	erase.tooltip_text = "Deletes the save and the Journal, and returns you to the title. Settings are kept."
-	erase.pressed.connect(func() -> void:           # two-step so a stray click cannot wipe a run
-		if erase.text == ERASE_ASK:
-			Travel.erase_save()
-			erase.text = "Erased"
-			erase.disabled = true
-			# the session used to go on, silently never saving again. The run is over: back to the title.
-			Events.toast.emit("Progress erased. Returning to the title.")
-			get_tree().create_timer(0.8, true).timeout.connect(Travel.to_title)
-		else:
-			erase.text = ERASE_ASK
-			# the confirm lapses by itself: a stray press later cannot finish what this one began
-			get_tree().create_timer(4.0, true).timeout.connect(_erase_lapse))   # a method: no lambda capture to outlive the button
-	f.add_child(erase)
-	erase.visible = not on_title
-	var quit_btn := _foot_btn(QUIT_TEXT, false)
-	quit_btn.tooltip_text = "Saves and closes the game."
-	quit_btn.pressed.connect(func() -> void:
-		if quit_btn.text == QUIT_ASK:
-			Settings.flush()
-			Travel.save_now()
-			Travel.leaving = true
-			get_tree().quit()
-		else:
-			quit_btn.text = QUIT_ASK
-			get_tree().create_timer(3.0, true).timeout.connect(func() -> void:
-				if is_instance_valid(quit_btn):
-					quit_btn.text = QUIT_TEXT))
-	f.add_child(quit_btn)
+	# (30 Nov: Erase Saved Progress and Quit Game left this footer. Quitting is on the pause page and the title; a slot is
+	# deleted from the title's slot list, by name (UI-16: "Erase everything?" erased one slot and never said which).)
 	var fill := Control.new()
 	fill.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	f.add_child(fill)
-	var close_btn := _foot_btn("", true)
-	var name_close := func() -> void: close_btn.text = "Close  (%s)" % ("B" if Settings.using_pad else "Esc")
-	name_close.call()
-	Settings.input_device_changed.connect(func(_pad: bool) -> void:
-		if is_instance_valid(close_btn):
-			name_close.call())
-	close_btn.pressed.connect(close)
-	f.add_child(close_btn)
+	_close_btn = _foot_btn("", true)
+	_close_btn.pressed.connect(back)
+	f.add_child(_close_btn)
+	_name_close()
 	return f
+
+
+## "Close (Esc)", or "Back (B)" when Settings was reached from the pause page, in the device's words.
+func _name_close() -> void:
+	if is_instance_valid(_close_btn):
+		_close_btn.text = "%s  (%s)" % ["Back" if _from_pause else "Close", KeyCap.pad_word(JOY_BUTTON_B) if Settings.using_pad else "Esc"]
+
+
+func _on_device(_pad: bool) -> void:
+	_name_close()
+	_fixed_text()
+	if _pause.panel != null:
+		_pause.refresh_foot()
+	if not _b.btns.is_empty() and _b.listen == "":
+		_b.refresh()
+		_b.intro()
 
 
 ## One footer button: every plate the same height; the primary one (Close) is the lit, wider plate.
@@ -548,7 +493,7 @@ func _head(p: VBoxContainer, text: String) -> void:
 		p.add_child(_spacer(8))
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 0)
-	box.add_child(_label(text, LILAC, 18, true))
+	box.add_child(_label(text, Med.GILT, 18, true))
 	box.add_child(Med.rule(Color(Med.BRONZE, 0.8), false))
 	p.add_child(box)
 
@@ -644,31 +589,18 @@ func _custom() -> void:
 		Settings.quality_preset = m
 	Settings.apply()
 	_preset_option.select(m if m >= 0 else Settings.PRESET_NAMES.size())
+	_name_custom()
 
 
-## The HUD checks follow HudPrefs (a reset changes them from here).
-func _refresh_hud_checks() -> void:
-	if _compass_option != null:
-		_compass_option.select(HudPrefs.compass_density)
-	for cb: CheckButton in _hud_checks:
-		var what: String = _hud_checks[cb]
-		var on := true
-		match what:
-			"unit_frames": on = HudPrefs.unit_frames
-			"combat_text": on = HudPrefs.combat_text
-			"enemy_plates": on = HudPrefs.enemy_plates
-			"guide": on = HudPrefs.guide
-			"opening": on = HudPrefs.opening
-			"immersion": on = HudPrefs.immersion
-			"reduce_shake": on = HudPrefs.reduce_shake
-			"reduce_flash": on = HudPrefs.reduce_flash
-			_: on = bool(HudPrefs.track.get(what.trim_prefix("track:"), true))
-		cb.set_pressed_no_signal(on)
+## "Custom" says which preset's lighting tier it still runs (30 Nov, VIS-8: Settings.quality_preset stays at the last preset and
+## LightingQuality.tier() keeps reading it, so "Custom" off Cinematic ran every High row unseen).
+func _name_custom() -> void:
+	_preset_option.set_item_text(Settings.PRESET_NAMES.size(), "Custom (%s lighting)" % Settings.PRESET_NAMES[clampi(Settings.quality_preset, 0, Settings.PRESET_NAMES.size() - 1)])
 
 
 func _refresh() -> void:
-	_refresh_hud_checks()
 	_refreshing = true
+	_iface.refresh()
 	_fullscreen_btn.button_pressed = Settings.fullscreen
 	_res_option.select(Settings.window_size_index)
 	_res_option.disabled = Settings.fullscreen
@@ -690,6 +622,7 @@ func _refresh() -> void:
 	_pace_note.text = _pace_text()
 	var m := Settings.matching_preset()
 	_preset_option.select(m if m >= 0 else Settings.PRESET_NAMES.size())
+	_name_custom()
 	var auto := Settings.render_scale <= 0.0
 	_scale_auto_btn.button_pressed = auto
 	_scale_slider.editable = not auto
@@ -717,8 +650,13 @@ func _refresh() -> void:
 	_invert_btn.button_pressed = Settings.invert_y
 	if not _b.btns.is_empty():
 		_b.refresh()
-	_tscale_slider.value = Settings.text_scale
-	_tscale_label.text = "%d%%" % roundi(Settings.text_scale * 100.0)
+	_bright_slider.value = Settings.brightness
+	_bright_label.text = "%d%%" % roundi(Settings.brightness * 100.0)
+	_rumble_slider.value = Settings.rumble
+	_rumble_label.text = "Off" if Settings.rumble <= 0.001 else "%d%%" % roundi(Settings.rumble * 100.0)
+	_staff_btn.button_pressed = Settings.staff_up_close
+	_impact_slider.value = Settings.impact_scale
+	_impact_label.text = "Off" if Settings.impact_scale <= 0.001 else "%d%%" % roundi(Settings.impact_scale * 100.0)
 	_refreshing = false
 
 
@@ -730,11 +668,13 @@ func _pace_text() -> String:
 	var win := get_window().size
 	if Settings.native_output and win.y > int(Settings.OUTPUT_BASE.y * 1.15):
 		on += ". Full-Res Output renders %d x %d: expect far lower fps (V-Sync then halves it)" % [win.x, win.y]
+	var mac := OS.get_name() == "macOS"          # (30 Nov, UI-25: these lines said "macOS" on Windows and Linux too)
 	if cap == 0:
-		return "%s. Uncapped: macOS still shows at most %d frames a second here." % [on, hz]
+		return "%s. Uncapped%s." % [on, (": macOS still shows at most %d frames a second here" % hz) if mac else ""]
 	# a fixed-refresh screen (not the MacBook's ProMotion) can only show refresh/1, /2, /3 with
 	# V-Sync: a frame over 1000/hz ms waits for the next refresh (144 Hz -> 72 fps)
-	var fixed := "" if hz <= 120 else " A frame slower than %.1f ms waits a whole extra refresh (%d fps): turn on Variable refresh for this monitor in macOS Displays settings, or turn V-Sync off." % [1000.0 / hz, hz / 2]
+	var vrr := "turn on Variable refresh for this monitor in macOS Displays settings" if mac else "turn on the monitor's variable refresh (G-Sync / FreeSync)"
+	var fixed := "" if hz <= 120 else " A frame slower than %.1f ms waits a whole extra refresh (%d fps): %s, or turn V-Sync off." % [1000.0 / hz, hz / 2, vrr]
 	if Settings.vsync and cap >= hz:
 		return "%s. V-Sync: up to %d fps, no tearing.%s" % [on, cap, fixed]
 	if Settings.vsync:
@@ -753,6 +693,8 @@ func _later_refresh() -> void:
 func _show_tab(i: int) -> void:
 	if _root.visible and i != _tab:
 		UiSound.play(self, "tab")
+	if _root.visible and not _panel.visible:
+		_set_view(false)                         # (a test, or a caller, asking for a tab from the pause page)
 	_tab = i
 	for k in _pages.size():
 		_pages[k].visible = k == i
@@ -786,7 +728,8 @@ func _shrink() -> void:
 
 ## Panel fits the window: 720 x up to 560 of tab content, smaller on small windows.
 func _fit() -> void:
-	var vs := get_viewport().get_visible_rect().size
+	MenuZoom.fit(_root)                          # Text Scale reaches the menu (ui/menu_zoom.gd); the root's own size is the room
+	var vs := get_viewport().get_visible_rect().size / maxf(_root.scale.x, 0.01)     # the room the zoom leaves
 	_page_h = clampf(vs.y - 400.0, 240.0, 560.0)          # title, tabs, hint line and footer take ~400
 	_holder.custom_minimum_size = Vector2(minf(720.0, vs.x - 120.0), _page_h)
 	_shrink.call_deferred()
@@ -798,18 +741,24 @@ func _input(event: InputEvent) -> void:
 	if _b.listen != "" and _root.visible:
 		_b.input(event)
 		return
+	if _root.visible and _root.get_child(_root.get_child_count() - 1) is Calibrate:
+		return                                   # the brightness card has the keys (it closes on Esc / B itself)
 	if event.is_action_pressed("toggle_settings"):
 		if not _root.visible and get_tree().paused:
 			return            # another menu has the night paused (Kindling, Journal, shop, a conversation): Esc,
 			                  # F2 and Start belong to it, Settings does not stack on top
 		if _root.visible:
-			close()
-		else:
+			back()
+		elif on_title:
 			open()
+		else:
+			open_pause()
 		get_viewport().set_input_as_handled()
 	elif _root.visible and (event.is_action_pressed("release_mouse") or (event is InputEventJoypadButton and event.is_action_pressed("ui_cancel"))):
-		close()
+		back()
 		get_viewport().set_input_as_handled()
+	elif _root.visible and not _panel.visible:
+		return                                   # the pause page: its buttons take the focus keys
 	elif _root.visible and event is InputEventKey and event.pressed and not event.echo:
 		# Q / E (and the bumpers) flip tabs
 		if (event as InputEventKey).physical_keycode == KEY_Q:
@@ -825,24 +774,77 @@ func _input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 
 
+## Settings alone (the title screen, the tests, a caller that wants a tab).
 func open() -> void:
-	if not on_title and MenuGate.blocked(self):
-		return                                   # hollowing: the respawn does not wait for a window
-	_refresh()
+	_from_pause = false
+	if _open_layer():
+		_set_view(false)
+
+
+## The pause page (Esc / Start in the night).
+func open_pause() -> void:
+	if on_title:
+		open()
+		return
+	if _open_layer():
+		_set_view(true)
+
+
+## The pause page's Settings button.
+func show_settings() -> void:
+	_from_pause = true
+	_set_view(false)
+
+
+## Esc / B / the Back button: from Settings reached through the pause page, back to it; else the whole menu closes.
+func back() -> void:
+	if _panel.visible and _from_pause and not on_title:
+		_b.listen = ""
+		Settings.flush()
+		UiSound.play(self, "back")
+		_set_view(true)
+		return
+	close()
+
+
+func _set_view(pause: bool) -> void:
+	if _pause.panel != null:
+		_pause.panel.visible = pause
+	_panel.visible = not pause or _pause.panel == null
+	_name_close()
+	_hint_line.text = ""
+	if _panel.visible:
+		_refresh()
+		_focus_first(_pages[_tab])
+		_shrink.call_deferred()
+	else:
+		_from_pause = false
+		_pause.present()
+
+
+## The layer up and the night paused; false when it may not open now (it stays as it was).
+func _open_layer() -> bool:
+	if _root.visible:
+		return true
+	if not on_title and MenuGate.blocked(self, true):
+		# hollowing: the respawn does not wait for a window. A scene may be paused under it (scene_ok true): a world-running
+		# scene pauses with the world now (CAM-9), so Esc in one pauses
+		return false
 	_root.visible = true
+	_fit()
 	_was_captured = Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
 	_was_paused = get_tree().paused
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	get_tree().paused = true   # the shade used to keep hunting while the menu was up
-	_hint_line.text = ""
 	UiSound.play(self, "confirm")
-	_focus_first(_pages[_tab])
+	return true
 
 
 func close() -> void:
 	if not _root.visible:
 		return
 	_root.visible = false
+	_from_pause = false
 	_b.listen = ""
 	UiSound.play(self, "back")
 	Settings.flush()          # write out whatever the debounce is still holding
@@ -852,3 +854,27 @@ func close() -> void:
 	if _was_captured and not _was_paused:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED         # only when no other menu is open under this one
 	get_viewport().gui_release_focus()
+
+
+# --- the night pauses by itself (UI-20) ----------------------------------------------------------------
+
+## The window lost focus (alt-tab mid-fight: the Gloom kept rising): the pause page opens. The shipped game only, as the Zone's
+## frame cap (core/world/zone.gd _fps_cap): dev runs and the tests' windows are often unfocused.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and _may_auto_pause():
+		open_pause()
+
+
+## The pad in use was unplugged: the pause page opens until it is back (or the keyboard is used).
+func _on_joy(device: int, connected: bool) -> void:
+	if not connected and Settings.using_pad and device == Settings.pad_device and _may_auto_pause():
+		open_pause()
+
+
+func _may_auto_pause() -> bool:
+	if on_title or _root.visible or not is_inside_tree() or not Settings.pause_unfocused or not OS.has_feature("template"):
+		return false
+	var tree := get_tree()
+	if tree.paused or tree.current_scene == null or tree.current_scene.get_node_or_null("LoadingScreen") != null:
+		return false
+	return tree.get_first_node_in_group(Groups.PLAYER) != null

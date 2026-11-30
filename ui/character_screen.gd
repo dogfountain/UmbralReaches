@@ -1,16 +1,21 @@
 extends CanvasLayer
 ## r35 (docs/critique/r35_full.md "Decisions, round two"): the one character screen. One key
-## (inventory: Tab / I / d-pad up) opens four tabs, each with its own pages:
+## (inventory: Tab / I; on a pad hold View + d-pad up) opens five tabs, each with its own pages:
 ##   WANDERER  Gear · Charms · Relics · Staff        what you wear and carry into a fight
 ##   KINDLING  Embers · Spells · Loadout · Oaths · Paths · Hearth
 ##   PACK      trophies and materials
-##   JOURNAL   Wenna's Journal · Stories · Writings · Places · Map · Relics · Tasks
+##   JOURNAL   Wenna's Journal · Stories · Writings · Places · Relic lore · Tasks
+##   COUNT     The Count · Chronicle · Bells · Long Night (ui/tally_panel.gd; P, the camp's interact, the pause menu)
+## (30 Nov, UI audit UI-11: the Count was a separate screen the "one character screen" did not host, and the Journal drew a
+## second map (ui/codex_map.gd) beside the world map; the Count is the fifth tab now and the Journal's Map page is gone: the
+## world map is the one map, M, the pad's View + Y, or the pause menu. Wanderer > Relics wears the relics; Journal > Relic lore
+## reads their stories: two jobs, two names.)
 ## It replaces four separate screens (Satchel, Gear, the nine-tab Kindling and the Journal, plus the
 ## Tasks ledger) without rewriting them: each page is one of those panels, opened "hosted" (its own
 ## title links and tab strip hidden, the global keys left to this screen). This screen owns the pause,
 ## the mouse and the keys:
-##   Tab / I / Esc / pad B   close            1 2 3 4 / pad LT RT   the four tabs
-##   Q E / pad LB RB         the pages         O K J L               jump to Gear, Kindling, Journal, Tasks
+##   Tab / I / Esc / pad B   close            1 - 5 / pad LT RT     the five tabs
+##   Q E / pad LB RB         the pages         O K J L P             jump to Gear, Kindling, Journal, Tasks, the Count
 ## Anything that opens one of the old panels directly (a fire's Kindling, a test) is routed here by
 ## the panel itself (its open_menu asks for this screen when it is not hosted). Group
 ## "character_screen"; built by world/main.gd. Load by path (no class_name).
@@ -19,11 +24,12 @@ const UIType := preload("res://ui/type.gd")
 const MenuGate := preload("res://ui/menu_gate.gd")
 const UiSound := preload("res://ui/ui_sound.gd")
 const W := preload("res://ui/gear_widgets.gd")
+const KeyCap := preload("res://ui/key_cap.gd")
+const MenuZoom := preload("res://ui/menu_zoom.gd")
 
 const Med := preload("res://ui/medieval_style.gd")
 const INK := Med.BONE
 const DIM := Med.BONE_DIM
-const LILAC := Med.GILT
 const EMBER := Color(1.0, 0.62, 0.3)
 
 ## [id, title, [[page id, page title, panel, panel page], ...]]. panel: gear | growth | satchel | codex | tasks.
@@ -35,17 +41,19 @@ const TABS := [
 		["paths", "Paths", "growth", "paths"], ["hearth", "Hearth", "growth", "hearth"]]],
 	["pack", "Pack", [["pack", "Trophies and materials", "satchel", ""]]],
 	["journal", "Journal", [["journal", "Wenna's Journal", "codex", "0"], ["stories", "Stories", "codex", "1"],
-		["writings", "Writings", "codex", "2"], ["places", "Places", "codex", "3"], ["map", "Map", "codex", "4"],
+		["writings", "Writings", "codex", "2"], ["places", "Places", "codex", "3"],
 		["lore", "Relic lore", "codex", "5"], ["tasks", "Tasks", "tasks", ""]]],
+	["count", "Count", [["count", "The Count", "tally", "0"], ["chronicle", "Chronicle", "tally", "1"],
+		["bells", "Bells", "tally", "2"], ["ledger", "Long Night", "tally", "3"]]],
 ]
 ## the old keys still work: each opens (or, on its own page, closes) the screen at its page
-const JUMPS := [["gear", "wanderer", "gear"], ["kindling", "kindling", ""], ["codex", "journal", ""], ["quest_log", "journal", "tasks"]]
+const JUMPS := [["gear", "wanderer", "gear"], ["kindling", "kindling", ""], ["codex", "journal", ""], ["quest_log", "journal", "tasks"], ["tally", "count", ""]]
 const PACK_GROUPS := ["trophy", "material"]
 const BAR_Y := 14.0
 const BAND_H := 134.0
 
 var _top := 0
-var _sub: Array[int] = [0, 0, 0, 0]
+var _sub: Array[int] = [0, 0, 0, 0, 0]
 var _open := false
 var _was_captured := false
 var _was_paused := false
@@ -95,9 +103,11 @@ func _hint_refresh() -> void:
 		if InputSetup.slot_of(ev) == "key":
 			names.append(InputSetup.event_name(ev))
 	var close_keys := " / ".join(names if not names.is_empty() else PackedStringArray(["Tab"]))
-	var rows: Array = [["1-4", "Tabs"], ["Q  E", "Pages"], [close_keys, "Close"]]
+	var rows: Array = [["1-%d" % TABS.size(), "Tabs"], ["Q  E", "Pages"], [close_keys, "Close"]]
 	if Settings.using_pad:
-		rows = [["LT  RT", "Tabs"], ["LB  RB", "Pages"], ["B", "Close"]]
+		rows = [["%s  %s" % [KeyCap.trigger_word(JOY_AXIS_TRIGGER_LEFT), KeyCap.trigger_word(JOY_AXIS_TRIGGER_RIGHT)], "Tabs"],
+			["%s  %s" % [KeyCap.pad_word(JOY_BUTTON_LEFT_SHOULDER), KeyCap.pad_word(JOY_BUTTON_RIGHT_SHOULDER)], "Pages"], [KeyCap.pad_word(JOY_BUTTON_B), "Close"]]
+	_device_labels()
 	for h: Array in rows:
 		var one := HBoxContainer.new()
 		one.add_theme_constant_override("separation", 6)
@@ -181,6 +191,9 @@ func _show(ti: int, pi: int, from_fire := false) -> void:
 		get_tree().paused = true                # a hosted panel's close (on a switch) may have unpaused
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_refresh_bar()
+	MenuZoom.fit(_root)                          # Settings > Interface > Text Scale (UI-5): the band, and the page it hosts
+	if _panel != null and _panel is CanvasLayer:
+		MenuZoom.fit_layer(_panel)
 
 
 func _open_page(kind: String, arg: String, from_fire: bool) -> void:
@@ -207,6 +220,12 @@ func _open_page(kind: String, arg: String, from_fire: bool) -> void:
 		"tasks":
 			if not bool(_panel.call("is_open")):
 				_panel.call("open")
+		"tally":
+			var tp: Variant = _panel                 # ui/tally_panel.gd (no class_name)
+			if tp.is_open():
+				tp.show_page(int(arg))
+			else:
+				tp.open_hosted(int(arg))
 
 
 ## Close the hosted panel without letting it hand the world back (this screen keeps it paused).
@@ -248,6 +267,8 @@ func _panel_node(kind: String) -> Node:
 			return t.get_first_node_in_group(&"codex")
 		"tasks":
 			return t.get_first_node_in_group(&"quest_log")
+		"tally":
+			return t.get_first_node_in_group(&"tally_panel")
 	return null
 
 
@@ -255,7 +276,8 @@ func _process(_delta: float) -> void:
 	if not _open:
 		return
 	# someone else closed the page (its own close button, pad B in the ledger, a test): close it all
-	if _panel == null or not is_instance_valid(_panel) or not bool(_panel.call("is_open")):
+	var p: Variant = _panel                      # (a typed call, not a string call by name every frame: line note :258)
+	if p == null or not is_instance_valid(p) or not bool(p.is_open()):
 		_panel = null
 		close()
 
@@ -297,7 +319,7 @@ func _input(event: InputEvent) -> void:
 			return
 	if event is InputEventKey and event.pressed:
 		var kc := (event as InputEventKey).physical_keycode
-		if kc >= KEY_1 and kc <= KEY_4:
+		if kc >= KEY_1 and kc < KEY_1 + TABS.size():
 			_go_top(int(kc - KEY_1))
 			get_viewport().set_input_as_handled()
 			return
@@ -409,7 +431,7 @@ func _build() -> void:
 	top.add_theme_constant_override("separation", 10)
 	col.add_child(top)
 	for i in TABS.size():
-		var b := _button("%d  %s" % [i + 1, String(TABS[i][1]).to_upper()], 22, Vector2(230, 48))
+		var b := _button("%d  %s" % [i + 1, String(TABS[i][1]).to_upper()], 22, Vector2(214, 48))
 		var idx := i
 		b.pressed.connect(func() -> void: _go_top(idx))
 		top.add_child(b)
@@ -425,6 +447,7 @@ func _build() -> void:
 	var inner := HBoxContainer.new()
 	inner.add_theme_constant_override("separation", 10)
 	well.add_child(inner)
+	_sub_inner = inner
 	inner.add_child(W.badge("Q", 15))
 	_sub_row = HBoxContainer.new()
 	_sub_row.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -442,6 +465,32 @@ func _build() -> void:
 	_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(_hint)
 	_hint_refresh()
+
+
+var _sub_inner: HBoxContainer
+
+
+## The tab plates and the page badges in the device's words (30 Nov, UI-32 / UI-2: with a pad they still said "1  WANDERER" and
+## Q and E; the pad's tabs are the triggers and its pages the bumpers).
+func _device_labels() -> void:
+	var pad := Settings.using_pad
+	for i in _top_btns.size():
+		var nm := String(TABS[i][1]).to_upper()
+		_top_btns[i].text = nm if pad else "%d  %s" % [i + 1, nm]
+	if _sub_inner == null or _sub_keys.size() != 2:
+		return
+	var words := [KeyCap.pad_word(JOY_BUTTON_LEFT_SHOULDER), KeyCap.pad_word(JOY_BUTTON_RIGHT_SHOULDER)] if pad else ["Q", "E"]
+	for k in 2:
+		var old: Control = _sub_keys[k]
+		var at := old.get_index()
+		var vis := old.visible
+		var nb: Control = W.badge(String(words[k]), 15)
+		nb.visible = vis
+		_sub_inner.add_child(nb)
+		_sub_inner.move_child(nb, at)
+		_sub_inner.remove_child(old)
+		old.queue_free()
+		_sub_keys[k] = nb
 
 
 func _refresh_bar() -> void:
@@ -481,7 +530,7 @@ func _button(text: String, pt: int, min_size: Vector2) -> Button:
 	b.add_theme_font_size_override("font_size", pt)
 	b.add_theme_color_override("font_color", DIM)
 	b.add_theme_color_override("font_hover_color", INK)
-	b.add_theme_color_override("font_pressed_color", LILAC)
-	b.add_theme_color_override("font_hover_pressed_color", LILAC)
+	b.add_theme_color_override("font_pressed_color", Med.GILT)
+	b.add_theme_color_override("font_hover_pressed_color", Med.GILT)
 	Med.style_tab(b)
 	return b

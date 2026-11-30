@@ -1,7 +1,10 @@
 extends RefCounted
 ## Accessibility choices (kept in hud.cfg through ui/hud_prefs.gd, so they are per player, not per save) and the one place
 ## everything reads them:
-##   shake()         0 or 1: camera kicks, shakes and impulses scale by it ("Reduce Camera Shake")
+##   shake()         0 or 1: camera kicks, shakes and impulses scale by it ("Reduce Camera Shake", Settings > Interface). The one key
+##                   the camera reads for all of its motion (30 Nov): kicks and shakes, the strafe roll, the sprint's FOV kick, the
+##                   landing dip (core/player/player_camera.gd), the scenes' handheld drift (core/cine/cine.gd) and the conversation's
+##                   breathing (core/cine/talk_frame.gd). Hit-stop and the kicks' strength are Settings.impact_scale (Hit Feel).
 ##   flash()         1 or 0.25: the brightest screen flashes scale by it ("Reduce Flashes"; photo mode's shutter, level-up and hit flashes
 ##                   should multiply their alpha by it)
 ##   subtitle(l)     restyles the narration label: Standard, High Contrast (a solid dark plate, brighter ink) or Large
@@ -40,7 +43,7 @@ static func safe(kind: String, original: Color) -> Color:
 ## A telegraph colour made safe: the hue moves to magenta-violet when the colour is red or orange, keeping value and alpha.
 static func telegraph(c: Color) -> Color:
 	HudPrefs.ensure()
-	if HudPrefs.palette == 0 or c.h > 0.12 and c.h < 0.9:
+	if HudPrefs.palette == 0 or (c.h > 0.12 and c.h < 0.9):
 		return c
 	var out := Color.from_hsv(0.85, clampf(c.s, 0.5, 0.9), c.v)
 	out.a = c.a

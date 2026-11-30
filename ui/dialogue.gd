@@ -2,9 +2,10 @@ extends CanvasLayer
 ## The dialogue box (core/story/story.gd drives it; docs/STORY.md).
 ##   open(name, portrait opts) -> line(name, text, choices) ... -> close()
 ## A panel along the bottom: a live portrait of the speaker (his own DwarfRig in a small SubViewport,
-## jaw moving while the line types), a name plate, the line typed out letter by letter, and up to
-## four choices. The world pauses while it is open (get_tree().paused) and the mouse is freed.
-##   interact / Space / Enter / click (pad: interact, A): finish the line, then continue    1-4: pick a choice
+## jaw moving while the line types), a name plate, the line typed out letter by letter, and its
+## choices. The world pauses while it is open (get_tree().paused) and the mouse is freed.
+##   interact / Space / Enter / click (pad: interact, A): finish the line, then continue    1-9: pick a choice
+##   (a tenth choice and after have their number painted but no key: the cursor reaches every one)
 ##   W/S or up/down (pad: d-pad): move the choice cursor, interact picks it    Esc / Menu (pad: B): close
 ##   The foot names the keys as bound now (the pad's buttons while the last input was a pad).
 ## narrate(lines): subtitles without the box and without pausing (the arrival, the ending).
@@ -57,7 +58,9 @@ var _voice_p: AudioStreamPlayer
 var _voices := {}                          ## speaker name -> voice profile (set_voice)
 var _solemn := false                      ## a grave line (a death, a grave, a confession): the babble slows, drops and softens
 ## words that make a line grave (the babble voices stay babble; only their pace, pitch and level follow the matter)
-const SOLEMN := ["dead", "died", "death", "grave", "buried", "burial", "mourn", "weep", "wept", "tears", "forgive", "sorry", "sin", "hollow", "lost", "gone", "mother", "father", "nine winters", "never came back", "did not come back", "went up", "the night"]
+## Grave words, matched whole (not inside other words: "sin" is not in "since"). The game's everyday nouns ("hollow", "the
+## night", "mother", "father") are left out: on their own they say nothing about a line's weight.
+const SOLEMN := ["dead", "died", "death", "grave", "buried", "burial", "mourn", "weep", "wept", "tears", "forgive", "sorry", "sin", "lost", "gone", "nine winters", "never came back", "did not come back", "went up"]
 var _cur_voice := {}
 var _syl: Array = []                       ## [character index, pitch mult, dB] per syllable of the line
 var _syl_i := 0
@@ -152,7 +155,7 @@ func _build_box() -> void:
 	_text.scroll_active = false
 	_text.custom_minimum_size = Vector2(0, 96)
 	_text.add_theme_font_override("normal_font", UIType.body())
-	_text.add_theme_font_size_override("normal_font_size", 26)
+	_text.add_theme_font_size_override("normal_font_size", TextDirector.px(26))     # (Settings > Text Scale)
 	_text.add_theme_color_override("default_color", Med.BONE)
 	_text.add_theme_constant_override("line_separation", 6)
 	_text.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -194,12 +197,15 @@ func _build_subtitles() -> void:
 
 ## A choice row: a keycap with its number on the left, a gilt lozenge when it is the marked one.
 class _Choice extends Button:
+	const FONT := preload("res://ui/fonts/Cinzel.ttf")
 	var num := 1
 	var lit := false
 	var mark := ""                          ## "offer" / "turnin": the painted quest mark before the text ("" = a plain choice)
 
 	func _draw() -> void:
 		var cy := size.y * 0.5
+		if Settings.using_pad:
+			return                              # a pad picks with the d-pad: no number keys to paint
 		var cap := Rect2(16.0, cy - 15.0, 34.0, 30.0)
 		var hot := lit or is_hovered()
 		var sb := StyleBoxFlat.new()
@@ -208,7 +214,7 @@ class _Choice extends Button:
 		sb.set_border_width_all(2)
 		sb.set_corner_radius_all(5)
 		draw_style_box(sb, cap)
-		var f := load("res://ui/fonts/Cinzel.ttf") as Font
+		var f := FONT
 		var t := str(num)
 		var ts := f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 19)
 		draw_string(f, Vector2(cap.position.x + (cap.size.x - ts.x) * 0.5, cy + ts.y * 0.3), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 19,
@@ -375,7 +381,7 @@ func line(speaker: String, text: String, choices: Array[String] = [], marks: Arr
 		b.focus_mode = Control.FOCUS_NONE
 		b.custom_minimum_size = Vector2(0, 42)
 		b.add_theme_font_override("font", UIType.body())
-		b.add_theme_font_size_override("font_size", 23)
+		b.add_theme_font_size_override("font_size", TextDirector.px(23))
 		b.add_theme_color_override("font_color", Med.BONE_DIM)
 		b.add_theme_color_override("font_hover_color", LANTERN)
 		b.mouse_entered.connect(func() -> void:
@@ -407,19 +413,17 @@ func choice_count() -> int:
 	return _buttons.size()
 
 
+## The foot's keys, as bound now and for the device in hand (Foot.pick: the keyboard's live labels, or the pad family's words).
 func _refresh_hint() -> void:
-	var k := Interactable.prompt_key()
-	var pad := Settings.using_pad
-	var leave := "B" if pad else "Esc"
+	var k := InputSetup.live_label("interact", false, "E")
+	var esc := InputSetup.live_label("toggle_settings", false, "Esc")      # (the box closes on it)
 	Foot.style(_hint)
 	if typing():
-		_hint.text = "[%s]  skip" % k
+		_hint.text = Foot.pick("[%s]  skip" % k, "[X]  skip")
 	elif _buttons.is_empty():
-		_hint.text = "[%s]  continue      [%s]  leave" % [k, leave]
-	elif pad:
-		_hint.text = "[D-pad]  move      [%s]  choose      [%s]  leave" % [k, leave]
+		_hint.text = Foot.pick("[%s]  continue      [%s]  leave" % [k, esc], "[X]  continue      [B]  leave")
 	else:
-		_hint.text = "[1-%d] or [%s]  choose      [Esc]  leave" % [_buttons.size(), k]
+		_hint.text = Foot.pick("[1-%d] or [%s]  choose      [%s]  leave" % [mini(_buttons.size(), 9), k, esc], "[D-pad]  move      [X]  choose      [B]  leave")
 
 
 func _mark() -> void:
@@ -525,7 +529,8 @@ func _process(delta: float) -> void:
 				finish_line()
 		_animate_portrait()
 	elif _sub_t <= 0.0 and _sub_queue.is_empty():
-		_sub.visible = true                 # nothing open, nothing queued: only the subtitles' place is kept clear
+		if not _sub.visible:
+			_sub.visible = true             # nothing open, nothing queued: only the subtitles' place is kept clear
 		return
 	_subtitles(delta)
 
@@ -608,12 +613,23 @@ func _voice_tick() -> void:
 			Voice.syllable(_voice_p, _cur_voice, float(s[1]) * (0.93 if _solemn else 1.0), float(s[2]) - (2.5 if _solemn else 0.0))
 
 
-## A line is grave when two of the grave words are in it, or one and it trails off.
+## A line is grave when two of the grave words are in it, or one and it trails off. Words are matched whole: the line is
+## cut into its words (letters and apostrophes) and each grave word or phrase must stand between two word breaks.
 func _is_solemn(text: String) -> bool:
 	var t := text.to_lower()
+	var words := " "
+	var cur := ""
+	for ch: String in t:
+		if (ch >= "a" and ch <= "z") or ch == "'":
+			cur += ch
+		elif cur != "":
+			words += cur + " "
+			cur = ""
+	if cur != "":
+		words += cur + " "
 	var n := 0
 	for w: String in SOLEMN:
-		if t.contains(w):
+		if words.contains(" " + w + " "):
 			n += 1
 	return n >= 2 or (n >= 1 and (t.ends_with("...") or t.ends_with("\u2026")))
 

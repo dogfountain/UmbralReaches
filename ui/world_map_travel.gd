@@ -7,7 +7,10 @@ extends RefCounted
 
 const FireRoad := preload("res://core/world/fire_road.gd")
 const EmberTrace := preload("res://core/story/ember_trace.gd")
-const REACH := 9.0                          ## how near a lit fire the wanderer must stand to take the road from the map
+const Kindling := preload("res://core/life/progression/kindling.gd")
+## how near a lit fire the wanderer must stand to take the road from the map: the Kindling's own "at the fire" (30 Nov, the systems
+## pass: it was 9 m here and 5 m there, so the map's road opened where the fire's menu did not)
+const REACH := Kindling.FIRE_REACH
 
 
 ## The lit fire the wanderer stands by (the road's starting stop), or null.

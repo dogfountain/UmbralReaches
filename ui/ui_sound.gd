@@ -7,7 +7,8 @@ extends RefCounted
 ##   UiSound.play(self, "confirm")   # a toggle, a pick, a buy  "back"     a menu closed
 ##   "quest_new" / "quest_done"      # a task taken up / finished (ui/quest_log.gd banners)
 ##   "level_up"                      # a level gained (hearth.gd _ding)
-## Plays on the SFX bus and while the tree is paused (menus pause the world).
+## Plays on the UI bus and while the tree is paused (menus pause the world). The UI bus sends to Master (30 Nov, WX-17: it sent to SFX,
+## which carries the room's reverb, so a menu opened in a cave or the crypt echoed in it).
 
 const RATE := 44100
 const KINDS := {

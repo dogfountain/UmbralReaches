@@ -71,7 +71,6 @@ const Variants := preload("res://core/life/encounters/variants.gd")
 const VARIANT_ON := {"drowned": "res://core/enemy/husk.gd", "stonebound": "res://core/enemy/wretch.gd", "tideborn": "res://core/enemy/wretch.gd",
 	"deeper": "res://core/enemy/husk.gd", "scarred": "res://core/enemy/ossuant.gd", "ironclad": "res://core/enemy/husk.gd"}
 const CORES := ["core_prism", "core_lodestar", "core_cinder", "core_rime"]
-const SKIP_AFTER_VIEW := 2        # stops (spawn, the Keg) the tour must have shown before a key may leave the rest
 const DIRS := 6                 # headings per stop
 const FRAMES_PER_DIR := 1       ## a heading's first frame asks for every pipeline in view (the sweep covers the states)
 const FX_HOLD := 14             # frames the warm-up enemies stay in view
@@ -230,12 +229,12 @@ func _label(font: Font, text: String, size: int, c: Color) -> Label:
 	return l
 
 
+## Every key, click and button is held while the cover is up. (30 Nov, UI audit UI-7: after the second of the tour's stops any
+## press, an idle tap to see whether it froze included, left the rest of the tour and the whole panel and pipeline sweep for the
+## fade, so the hitches this screen exists to take were back in play. There is no skip now; Luke wants no hitches.)
 func _input(event: InputEvent) -> void:
 	if _phase != "done" and (event is InputEventKey or event is InputEventMouseButton or event is InputEventJoypadButton):
 		get_viewport().set_input_as_handled()
-		# after the build, the first stops are compiled: one key may leave the rest of the tour for the fade
-		if _phase == "warm" and _view >= SKIP_AFTER_VIEW and event.is_pressed() and not event.is_echo():
-			_next("steady")
 
 
 func _process(delta: float) -> void:
@@ -281,8 +280,7 @@ func _process(delta: float) -> void:
 				_next("warm")
 		"warm":
 			_stage.text = "Warming the world"
-			_hint.text = "Every stone, flame and shade is shown to the renderer once, so it never stops to prepare one mid-play." \
-				+ ("\nPress any key to go in." if _view >= SKIP_AFTER_VIEW else "")
+			_hint.text = "The night is made ready once, so it never stops to ready itself while you are in it."
 			_warm_step()
 		"panels":
 			_stage.text = "Laying out the Journal"

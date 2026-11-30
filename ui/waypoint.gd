@@ -8,6 +8,8 @@ extends Control
 ## not drawn (the compass strip carries the bearing); on the screen it is kept inside the HUD's frame. It steps aside
 ## for a menu, a conversation, the loading screen and a locked-on fight, never for a banner (it draws over one). Added by ui/hud.gd (one line); polls the
 ## tracker and the trail every frame (found once and kept).
+## (30 Nov, UI audit UI-10 / UI-5: it follows Settings > Interface > Guidance Marks (HudPrefs.markers: off unless Full), and its
+## metres are drawn at the Text Scale with a 16 px floor: they were 13 px at the 1920 canvas, the smallest text on the HUD.)
 
 const QuestTrack := preload("res://core/story/quest_track.gd")
 const QuestTrail := preload("res://core/story/quest_trail.gd")
@@ -17,7 +19,10 @@ const SIZE := 25.0                          ## half the 50 it was (Luke, 21 Nov:
 const LOOK_IN := 0.07                       ## the mark is whole within this share of the screen's height from its middle
 const LOOK_OUT := 0.3                       ## and faint from here out (Luke: "transparent when not looking directly at it")
 const LOOK_MIN := 0.22                      ## how faint
-const FONT := 13                            ## the metres under it (17 at the old size)
+const FONT := 16                            ## the metres under it (17 at the old size; 13 read at about 11 px in a 900-row window)
+const HudPrefs := preload("res://ui/hud_prefs.gd")
+const TextDirector := preload("res://ui/text_director.gd")
+const TickPhase := preload("res://core/util/tick_phase.gd")
 const SAFE := Vector2(70.0, 96.0)           ## kept this far inside the screen's edges: x, and y under the compass strip
 const FOOT := 170.0                         ## and above the hotbar and the cast bar
 const NEAR_OUT := 3.5                       ## gone this close to the place (metres, flat)
@@ -43,6 +48,7 @@ var _area := 0.0                            ## a search area's radius (clues, a 
 
 func _ready() -> void:
 	name = "Waypoint"
+	_load_t = TickPhase.first(self, 0.25)           # its own phase, not the compass's and the minimap's (perf audit PERF-9)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	z_index = 5                                 # over the "Next" banner and the prompts, under the menus (their own layers)
 	set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -71,10 +77,10 @@ func _process(delta: float) -> void:
 	var p := _pl
 	_load_t -= delta
 	if _load_t <= 0.0:                     # the loading screen comes and goes in seconds: a look four times a second
-		_load_t = 0.25
+		_load_t = TickPhase.next(_load_t, 0.25)
 		var zone := tree.current_scene
 		_loading = zone != null and zone.has_node(^"LoadingScreen")
-	var hidden := tree.paused or _loading or (trail != null and trail.quiet)
+	var hidden := tree.paused or _loading or (trail != null and trail.quiet) or not HudPrefs.marks_in_world()
 	if tr != null and cam != null and p != null and not hidden and p.lock_target() == null:
 		var st := tr.current()
 		var t: Vector3 = st.get("target", Vector3.INF)
@@ -137,5 +143,6 @@ func _draw() -> void:
 		if dir > 0.0:
 			below = s + 2.0                         # the label steps down under it (it sat on the "237 m")
 	var text := "%d m" % roundi(_dist)
-	var w := _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT).x
-	Forge.label(self, _font, c + Vector2(-w * 0.5, rim + below + 11.0), text, FONT, Color(INK.r, INK.g, INK.b, a), HORIZONTAL_ALIGNMENT_LEFT, -1.0, 3)
+	var fpx := TextDirector.px(FONT)
+	var w := _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fpx).x
+	Forge.label(self, _font, c + Vector2(-w * 0.5, rim + below + float(fpx) - 2.0), text, fpx, Color(INK.r, INK.g, INK.b, a), HORIZONTAL_ALIGNMENT_LEFT, -1.0, 3)

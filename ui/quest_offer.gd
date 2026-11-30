@@ -1,16 +1,15 @@
 extends CanvasLayer
 ## The accept and turn-in screens for offered tasks (story, r33; no class_name). Added by the story
-## director (core/story/story.gd) as "QuestOffer", group "quest_offer". Adapts an MMO's quest
-## window to the valley's own panels (the dialogue box's soot-and-lantern frame):
+## director (core/story/story.gd) as "QuestOffer", group "quest_offer". A task offered in the valley's own panels (the dialogue
+## box's soot-and-lantern frame):
 ##   offer     the task's name and giver, the giver's words, what is wanted, what it pays, and the
 ##             gear to choose from at the end; [Accept] / [Decline]
 ##   turn-in   how it ended, what it pays; pick one piece (click, 1-4, or left/right) and [Hand in]
-## The world pauses while it is open; the mouse is freed. E / Enter = the main button, Esc = back.
+## The world pauses while it is open; the mouse is freed. E / Enter = the main button, Esc = back; a pad: X / A the main button,
+## B back, the d-pad the gear. A foot under the buttons says so for the device in hand (30 Nov, UI audit: the sheet named no keys).
 ## Data: core/story/quest_chains.gd; state and grants: core/story/quest_book.gd.
 
-signal accepted(id: String)
-signal turned_in(id: String, choice: int)
-signal dismissed
+const Foot := preload("res://ui/foot_hint.gd")
 
 const Danger := preload("res://core/life/encounters/danger.gd")
 const Book := preload("res://core/story/quest_book.gd")
@@ -152,6 +151,29 @@ func _build() -> void:
 	_ok = _button("Accept", true)
 	_ok.pressed.connect(_confirm)
 	row.add_child(_ok)
+	_keys = Label.new()
+	_keys.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_keys.add_theme_font_override("font", UIType.body())
+	_keys.add_theme_color_override("font_color", Med.BONE_DIM)
+	col.add_child(_keys)
+	Settings.input_device_changed.connect(func(_pad: bool) -> void:
+		if _panel.visible:
+			_keys_text())
+
+
+var _keys: Label
+
+
+## The foot: what the main button does, how to choose a piece, and how to step back, for the device in hand.
+func _keys_text() -> void:
+	if _keys == null:
+		return
+	var main := _ok.text.to_lower()
+	var back := _no.text.to_lower()
+	var pick := _cards.get_child_count() > 0
+	_keys.text = Foot.pick("[%s] or [Enter] %s%s      [Esc] %s" % [InputSetup.live_label("interact", false, "E"), main, "      [1-4] or [Left] [Right] choose" if pick else "", back],
+		"[A] %s%s      [B] %s" % [main, "      [D-pad] choose" if pick else "", back])
+	Foot.style(_keys)
 
 
 func _rule() -> Control:
@@ -220,7 +242,7 @@ func _fill(giver_name: String) -> void:
 	_title.text = String(qd.name) + ("   (daily)" if daily else "")
 	var who := giver_name if giver_name != "" else String(Chains.GIVER_NAMES.get(Chains.giver(quest), ""))
 	_giver.text = (("Asked by " if mode == "offer" else "Handed in to ") + who + "   ·   " + Chains.zone_name(String(qd.get("zone", "")))) if who != "" else Chains.zone_name(String(qd.get("zone", "")))
-	# r34: a raid's attunement chain says so (WoW's attunement quests: the raid it prepares)
+	# r34: a raid's attunement chain says so (the raid it prepares)
 	if qd.has("raid"):
 		_giver.text += "   ·   Attunement: %s" % String(RAID_NAMES.get(String(qd.raid), String(qd.raid)))
 	if mode == "offer":
@@ -271,7 +293,7 @@ func _fill(giver_name: String) -> void:
 static func pay_line(r: Dictionary) -> String:
 	var parts: PackedStringArray = []
 	if int(r.get("ash", 0)) > 0:
-		parts.append("+%d grave ash" % int(r.ash))
+		parts.append("+%d grave ash" % ItemDB.scaled_ash(int(r.ash), "quest"))      # what QuestBook.grant pays: the task share of the table's ash (SYS-1)
 	for k: String in r.get("items", {}):
 		var n := int(r.items[k])
 		var nm := String(ItemDB.def(k).get("name", k))
@@ -303,7 +325,7 @@ func _card(p: Dictionary, i: int) -> Button:
 	v.add_theme_constant_override("separation", 2)
 	b.add_child(v)
 	var nm := _lbl(UIType.title(), 18, rc)
-	nm.text = "%d.  %s" % [i + 1, String(p.get("name", "Gear"))]
+	nm.text = String(p.get("name", "Gear")) if Settings.using_pad else "%d.  %s" % [i + 1, String(p.get("name", "Gear"))]   # (no number keys on a pad)
 	v.add_child(nm)
 	var sl := _lbl(UIType.body(), 15, Med.BONE_DIM)
 	sl.text = "%s %s" % [GearDB.rarity_name(int(p.get("rarity", 0))), String(GearDB.SLOT_NAMES.get(String(p.get("slot", "")), ""))]
@@ -344,6 +366,7 @@ func _show() -> void:
 	UiSound.play(self, "tab")
 	var reopen := _panel.visible                # shown again while already up: the first open owns the pause
 	_panel.visible = true
+	_keys_text()
 	_fit.call_deferred()
 	if not reopen:
 		_was_captured = Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
@@ -387,22 +410,18 @@ func _confirm() -> void:
 		if Book.accept(id):
 			UiSound.play(self, "confirm")
 			close()
-			accepted.emit(id)
 		return
 	if not _pieces.is_empty() and choice < 0:
 		UiSound.play(self, "back")
 		return
 	if Book.turn_in(id, choice):
 		UiSound.play(self, "confirm")
-		var c := choice
 		close()
-		turned_in.emit(id, c)
 
 
 func _back() -> void:
 	UiSound.play(self, "back")
 	close()
-	dismissed.emit()
 
 
 func _input(event: InputEvent) -> void:

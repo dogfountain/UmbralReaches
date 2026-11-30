@@ -4,14 +4,19 @@ extends CanvasLayer
 ## what it does to how the night is played. Pick one (it is described and a "Swear it" button appears: a vow is for good), or
 ## leave with Esc / B and be offered again in two minutes. Keyboard, mouse and pad (the buttons take focus: d-pad / stick and A).
 ## Pauses the night; built hidden at the start. Class VowPanel.
+## (30 Nov, UI audit UI-17: the chosen vow is drawn as a pressed plate, not a typed "> "; the foot is the device's and 16 px at
+## least; the palette and the body font are the shared ones. When it opens is core/life/progression/vows.gd's: see fix_10_ui.md.)
 
 const Med := preload("res://ui/medieval_style.gd")
 const MenuGate := preload("res://ui/menu_gate.gd")
 const UiSound := preload("res://ui/ui_sound.gd")
+const UIType := preload("res://ui/type.gd")
+const Foot := preload("res://ui/foot_hint.gd")
+const MenuZoom := preload("res://ui/menu_zoom.gd")
 
-const INK := Color(0.93, 0.87, 0.74)
-const DIM := Color(0.74, 0.66, 0.52)
-const GILT := Color(1.0, 0.78, 0.4)
+const INK := Med.BONE
+const DIM := Med.BONE_DIM
+const GILT := Med.GILT
 
 var _open := false
 var _was_captured := false
@@ -55,7 +60,7 @@ func _ready() -> void:
 	col.add_child(_title)
 	_sub = Label.new()
 	_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_sub.add_theme_font_override("font", load("res://ui/fonts/body_serif.ttf") as Font)
+	_sub.add_theme_font_override("font", UIType.body())
 	_sub.add_theme_font_size_override("font_size", 17)
 	_sub.add_theme_color_override("font_color", DIM)
 	_sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -80,6 +85,7 @@ func open_for(tier: int) -> void:
 	get_tree().paused = true
 	_fill()
 	_root.visible = true
+	MenuZoom.fit(_root)
 	UiSound.play(self, "tab")
 
 
@@ -110,13 +116,15 @@ func _fill() -> void:
 		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		b.custom_minimum_size = Vector2(780, 84)
 		Med.style_button(b, 18, 16, 8)
-		b.toggle_mode = false
+		b.toggle_mode = true
+		b.set_pressed_no_signal(_sel == vid)     # the chosen one is the pressed plate
+		if _sel == vid:
+			b.add_theme_color_override("font_color", GILT)
+			b.add_theme_color_override("font_focus_color", GILT)
 		b.pressed.connect(func() -> void:
 			_sel = vid
 			UiSound.play(self, "tab")
-			_fill())
-		if _sel == vid:
-			b.text = "> " + b.text
+			_fill.call_deferred())
 		_list.add_child(b)
 		if first == null or _sel == vid:
 			first = b
@@ -131,10 +139,10 @@ func _fill() -> void:
 		close())
 	_list.add_child(swear)
 	var later := Label.new()
-	later.text = "[Esc] or B: not yet. You will be asked again."
+	later.text = Foot.pick("[Esc] not yet: the vow waits for you.", "[B] not yet: the vow waits for you.")
 	later.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	later.add_theme_font_override("font", load("res://ui/fonts/body_serif.ttf") as Font)
-	later.add_theme_font_size_override("font_size", 15)
+	later.add_theme_font_override("font", UIType.body())
+	Foot.style(later)
 	later.add_theme_color_override("font_color", DIM)
 	_list.add_child(later)
 	(swear if _sel != "" else first).grab_focus.call_deferred()

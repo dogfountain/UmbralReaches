@@ -1,8 +1,8 @@
 extends Control
-## Unit frames (r33, after WoW's): the wanderer's own frame top left, the target's frame under the
-## compass, a boss frame in its place during a boss fight, and the player's cast bar over the hotbar.
-## All drawn in code on one Control (no textures, no WoW art): engraved ink plates, our ember /
-## lantern palette, Cinzel for names and numbers.
+## Unit frames (r33): the wanderer's own frame top left, the target's frame under the compass, a boss frame in its place
+## during a boss fight, and the player's cast bar over the hotbar. All drawn in code on one Control (no textures): engraved ink
+## plates, our ember / lantern palette, Cinzel for names and numbers. Off (Settings > Interface > Unit Frames): the plain Gloom
+## bar, and a boss's own arena bar in its fight (UI-31).
 ##
 ##   Player frame   portrait medallion (the hooded wanderer, eyes lit; ember ring in a fight), name,
 ##                  level badge (when a level exists), Health (when it exists), Gloom, Breath, and a
@@ -45,6 +45,7 @@ const UIType := preload("res://ui/type.gd")
 const Med := preload("res://ui/medieval_style.gd")
 const HudPrefs := preload("res://ui/hud_prefs.gd")
 const Forge := preload("res://ui/hud_forge.gd")
+const TextDirector := preload("res://ui/text_director.gd")
 const GloomMeter := preload("res://ui/gloom_meter.gd")
 const HudBake := preload("res://ui/hud_bake.gd")
 ## The wanderer's own layers (plate and portrait, bars, auras, the IN COMBAT tag) are baked (ui/hud_bake.gd): drawn into a
@@ -101,7 +102,7 @@ var _buff_names_seen := {}
 var _buff_note := ""
 var _buff_note_t := 0.0
 var _portrait_pops: Array = []     ## {text, col, t}
-var _last_gloom := -1.0
+var _last_wounds := -1.0
 var _fight := 0.0
 var _p_trail := -1.0               ## the strip of health just lost, which drains away behind the bar
 var _tide := false
@@ -181,7 +182,7 @@ func _process(delta: float) -> void:
 		_player = get_tree().get_first_node_in_group(Groups.PLAYER) as Node3D
 	if _player == null:
 		return
-	_track_gloom()
+	_track_wounds()
 	_tick_trail(delta)
 	_scan -= delta
 	if _scan <= 0.0:
@@ -202,8 +203,8 @@ func _process(delta: float) -> void:
 		_redraw_layers()
 
 
-## Five canvas items, each redrawn only when what it shows changes or moves (one item redrawn every frame of a
-## fight cost ~0.7 ms of script a frame): the wanderer's plate, IN COMBAT, the boss, the target, the cast bar.
+## Seven canvas items, each redrawn only when what it shows changes or moves (one item redrawn every frame of a
+## fight cost ~0.7 ms of script a frame): the wanderer's plate, its bars, its auras, IN COMBAT, the boss, the target, the cast bar.
 const LAYERS := ["player", "bars", "auras", "combat", "boss", "target", "cast"]
 var _layers := {}                ## name -> its Control
 var _ci: CanvasItem = self       ## the canvas the drawing helpers draw on (the layer being drawn)
@@ -246,6 +247,7 @@ func _due(nm: String) -> bool:
 ## when the layer is redrawn, so a skipped change is drawn on the next due frame. Which frame is due is FramePace's:
 ## a frame between physics ticks, the layers in two halves on alternate ones (they had all come due together).
 const FramePace := preload("res://core/util/frame_pace.gd")
+const DrainBeat := preload("res://core/story/drain_beat.gd")
 const SLOT := {"player": 1, "bars": 0, "auras": 1, "combat": 0, "boss": 1, "target": 0, "cast": 1}
 var _ldraw := {}                 ## name -> msec of its last redraw
 
@@ -311,10 +313,20 @@ func _health() -> Vector2:
 	if "wounds" in _player and "wounds_max" in _player:
 		var wm := maxf(float(_player.get("wounds_max")), 0.001)
 		return Vector2(wm - float(_player.get("wounds")), wm)
-	for pair: Array in [["health", "max_health"], ["hp", "max_hp"]]:
-		if pair[0] in _player and pair[1] in _player:
-			return Vector2(float(_player.get(pair[0])), maxf(float(_player.get(pair[1])), 0.001))
-	return Vector2(-1, -1)
+	return Vector2(-1, -1)               # (30 Nov: the health / hp pairs were a fallback for a player that always has Wounds)
+
+
+## Seconds left of a timed state that ends at `until`, on whichever clock its writer keeps: the game's (Player.now(), physics
+## time, slowed and paused with the world; WAN-19) or the wall's (Time ticks). The wanderer fixer asked for the game clock once
+## the writers move (ward_aura.gd's boost_until, player_vitals.gd's _chain_until were still on the wall clock on 30 Nov): the
+## clock whose "now" puts `until` within the state's own length ahead is the writer's, so the frame is right before and after.
+func _left(until: float, dur: float) -> float:
+	var game := float((_player as Player).now()) if _player is Player else _now
+	for c: float in [game, _now]:
+		var d := until - c
+		if d > 0.0 and d <= dur + 0.5:
+			return d
+	return 0.0
 
 
 func _level_of(n: Node) -> int:
@@ -361,21 +373,21 @@ func _tick_trail(delta: float) -> void:
 
 ## A sudden mend (a kill, spent Resonance, a fire's first breath) rises off the portrait in gold;
 ## a blow is shown by _on_hurt with its own amount.
-func _track_gloom() -> void:
+func _track_wounds() -> void:
 	var w := float(_p("wounds", 0.0))
-	if _last_gloom < 0.0:
-		_last_gloom = w
+	if _last_wounds < 0.0:
+		_last_wounds = w
 		return
-	var d := w - _last_gloom
+	var d := w - _last_wounds
 	if d <= -2.0:
 		_portrait_pop("+%d" % roundi(-d), Color(1.0, 0.82, 0.45))
-	_last_gloom = w
+	_last_wounds = w
 
 
 func _on_hurt(amount: float, _from: Vector3) -> void:
 	if amount >= 0.5:
 		_portrait_pop("−%d" % roundi(amount), Color(1.0, 0.36, 0.26))
-		_last_gloom = float(_p("wounds", 0.0)) + amount   # the blow lands on wounds after this signal
+		_last_wounds = float(_p("wounds", 0.0)) + amount   # the blow lands on wounds after this signal
 		_fight = 6.0
 
 
@@ -447,9 +459,7 @@ func _collect_buffs() -> Array:
 			for b: Variant in ext:
 				if b is Dictionary:
 					out.append((b as Dictionary).duplicate())
-	var lit := false
-	if get_node_or_null("/root/LightGrid") != null:
-		lit = float(LightGrid.drain_at(_player.global_position)) < 0.0
+	var lit := float(LightGrid.drain_at(_player.global_position)) < 0.0      # (an autoload: always there)
 	if lit:
 		out.append({"name": "Firelight", "glyph": "flame", "color": LANTERN, "left": -1.0, "stacks": 0})
 	var ward := float(_p("ward_drain_left", 0.0))
@@ -457,16 +467,16 @@ func _collect_buffs() -> Array:
 		out.append({"name": "Lantern Ward", "glyph": "ward", "color": Color(1.0, 0.85, 0.5), "left": -1.0, "stacks": roundi(ward)})
 	var book := _player.call("skills") as SkillBook if _player.has_method("skills") else null
 	if book:
-		var left := book.boost_until - _now
+		var left := _left(book.boost_until, 6.0)
 		if left > 0.0:
 			out.append({"name": "Quickened", "glyph": "quick", "color": Color(1.0, 0.9, 0.55), "left": left, "dur": 6.0, "stacks": 0})
 	if bool(_p("_riposte_ready", false)):
 		out.append({"name": "Riposte Ready", "glyph": "riposte", "color": Color(0.85, 0.55, 1.0), "left": -1.0, "stacks": 0})
 	var chain := int(_p("_chain", 0))
-	var chain_left := float(_p("_chain_until", 0.0)) - _now
+	var chain_left := _left(float(_p("_chain_until", 0.0)), Player.CHAIN_WINDOW)
 	if chain >= 2 and chain_left > 0.0:
 		out.append({"name": "Kill Chain", "glyph": "chain", "color": Color(0.8, 0.5, 1.0), "left": chain_left, "dur": 4.0, "stacks": chain})
-	if _tide:
+	if _tide and not DrainBeat.staged:              # (the opening's drain is a story beat, not the tide: ST-17)
 		out.append({"name": "Gloom Tide", "glyph": "tide", "color": Color(0.6, 0.5, 0.9), "left": -1.0, "stacks": 0, "debuff": true})
 	if _breath().y > 0.5:
 		out.append({"name": "Winded", "glyph": "winded", "color": Color(0.7, 0.78, 0.95), "left": -1.0, "stacks": 0, "debuff": true})
@@ -692,19 +702,19 @@ func _cast_of(e: Node) -> Dictionary:
 		return {}
 	var st := int(e.get("_state"))
 	var st_t := float(e.get("_state_t")) if "_state_t" in e else 0.0
-	match st:
-		8:      # FEINT: a rear with no red. The bar says so over the 0.3 s the fake lasts; BREAK waits for the red
+	match st:                # (30 Nov: Enemy's own names, not bare numbers: a reordered enum broke the bar silently)
+		Enemy.FEINT:      # a rear with no red. The bar says so over the 0.3 s the fake lasts; BREAK waits for the red
 			return {"name": "Feint", "t": clampf(st_t / FEINT_S, 0.0, 1.0), "interruptible": false}
-		2:      # WINDUP: the real blow (the red starts with this fill)
+		Enemy.WINDUP:     # the real blow (the red starts with this fill)
 			var w := float(e.get("_cur_windup")) if "_cur_windup" in e else 0.42
 			var chained := int(e.get("_combo_left")) > 0 if "_combo_left" in e else false
 			return {"name": "Flurry" if chained else "Strike", "t": clampf(st_t / maxf(w, 0.05), 0.0, 1.0), "interruptible": true}
-		6:      # LEAP_PREP
+		Enemy.LEAP_PREP:
 			var lp := float(e.get("leap_prep")) if "leap_prep" in e else 0.45
 			return {"name": "Pounce", "t": clampf(st_t / maxf(lp, 0.05), 0.0, 1.0), "interruptible": true}
-		10:     # CALL
+		Enemy.CALL:
 			return {"name": "Call the Pack", "t": clampf(st_t / 0.9, 0.0, 1.0), "interruptible": false}
-		9:      # SPECIAL
+		Enemy.SPECIAL:
 			var sn: Variant = e.get("special_name")
 			var nm := String(sn) if (sn is String or sn is StringName) else "Dark Working"
 			var br := bool(e.call("_special_breakable")) if e.has_method("_special_breakable") else false
@@ -811,10 +821,11 @@ func _tick_boss(delta: float) -> void:
 	if _boss != null:
 		var r := _ratio(_boss)
 		_b_trail = r if r > _b_trail else move_toward(_b_trail, r, delta * 0.6)
-		# the arena's own plain bar steps aside (core/world/boss_arena.gd builds it; r33 hud: reads
-		# its `_bar_layer` defensively, no edit there)
-		if HudPrefs.unit_frames and is_instance_valid(_boss_arena) and is_instance_valid(_boss_arena._bar_layer):
-			_boss_arena._bar_layer.visible = false
+		# the arena's own plain bar steps aside while the frames draw the boss plate (core/world/boss_arena.gd builds it; r33 hud:
+		# reads its `_bar_layer` defensively, no edit there), and comes back the moment Unit Frames is switched off (30 Nov,
+		# UI-31: it was hidden every frame and never shown again, so the switch mid-fight left no boss bar at all)
+		if is_instance_valid(_boss_arena) and is_instance_valid(_boss_arena._bar_layer) and _boss_arena._bar_layer.visible == HudPrefs.unit_frames:
+			_boss_arena._bar_layer.visible = not HudPrefs.unit_frames
 	_b_alpha = move_toward(_b_alpha, 1.0 if _boss != null else 0.0, delta * 4.0)
 
 
@@ -887,9 +898,15 @@ func _draw_combat_tag() -> void:
 	var x := PF_POS.x + PORTRAIT_R * 2.0 + 12.0
 	var w := plate.end.x - x - 12.0
 	var fa := 0.8 + 0.2 * sin(_t * 6.0)
-	Forge.label(_ci, _font, Vector2(x, plate.position.y + 28.0), "IN COMBAT", 14, Color(EMBER.lightened(0.25), fa), HORIZONTAL_ALIGNMENT_RIGHT, w)
+	Forge.label(_ci, _font, Vector2(x, plate.position.y + 28.0), "IN COMBAT", _px(14), Color(EMBER.lightened(0.25), fa), HORIZONTAL_ALIGNMENT_RIGHT, w)
 	var ring := GOLD.lerp(EMBER, 0.6 + 0.4 * sin(_t * 5.0))      # the portrait's ring burns in a fight
 	_ci.draw_arc(PF_POS + Vector2(PORTRAIT_R, PORTRAIT_R), PORTRAIT_R + 1.0, 0.0, TAU, 64, Color(ring, 0.95), 2.0, true)
+
+
+## A free-standing label's size with Settings > Interface > Text Scale (30 Nov, UI-5: the frames' words stayed one size). It grows
+## by 3 px at most: the plates are drawn to their words. Words inside a bar (its numbers, a cast's name) keep their size.
+func _px(base: int) -> int:
+	return mini(TextDirector.px(base), base + 3)
 
 
 func _text(at: Vector2, t: String, pt: int, col: Color, font: Font = null, align := HORIZONTAL_ALIGNMENT_LEFT, w := -1.0) -> void:
@@ -933,12 +950,11 @@ func _draw_player_bars() -> void:
 	var hp := _health()
 	var gr := clampf(float(_p("gloom", 0.0)) / maxf(float(_p("gloom_max", 100.0)), 0.001), 0.0, 1.0)
 	# the Gloom bar is not drawn until Gloom first rises above 0 (a new game opens without it)
-	HudPrefs.note_gloom(gr)
 	var gloom_known := HudPrefs.gloom_known()
 	if hp.x >= 0.0:
 		var hr := Rect2(Vector2(x, y), Vector2(w, 24))
 		_bar(hr, hp.x / hp.y, HEALTH, 1.0, _p_trail)
-		Forge.label(_ci, _font, hr.position + Vector2(0, 18), "%s / %s" % [_num(hp.x), _num(hp.y)], 16, INK, HORIZONTAL_ALIGNMENT_CENTER, w)
+		Forge.label(_ci, _font, hr.position + Vector2(0, 18), "%s / %s" % [_num(hp.x), _num(hp.y)], _px(16), INK, HORIZONTAL_ALIGNMENT_CENTER, w)
 		y += 32.0
 		if gloom_known:
 			GloomMeter.draw(_ci, Rect2(Vector2(x - 8.0, y), Vector2(w + 8.0, GloomMeter.ROW_H)), gr, _t)
@@ -957,7 +973,7 @@ func _draw_player_auras() -> void:
 	if _buff_note_t > 0.0 and _buff_note != "":
 		var na := clampf(_buff_note_t, 0.0, 1.0)
 		var n := mini(_buffs.size(), 9)
-		Forge.label(_ci, _body, Vector2(PF_POS.x + 8.0 + n * (ICON + 6.0), _buff_row_y() + 20.0), _buff_note, 16, Color(INK, 0.9 * na))
+		Forge.label(_ci, _body, Vector2(PF_POS.x + 8.0 + n * (ICON + 6.0), _buff_row_y() + 20.0), _buff_note, _px(16), Color(INK, 0.9 * na))
 
 
 ## The hooded wanderer in a medallion: void face, two lit eyes, the lantern ring (ember in a fight).
@@ -1019,7 +1035,7 @@ func _portrait(c: Vector2) -> void:
 
 
 
-## Gloom gained / shed, rising off the portrait.
+## Wounds taken / mended, rising off the portrait.
 func _portrait_pops_draw(c: Vector2) -> void:
 	for pi in _portrait_pops.size():
 		var p: Dictionary = _portrait_pops[pi]
@@ -1057,7 +1073,7 @@ func _draw_auras(list: Array, at: Vector2, a: float, most: int, sz := ICON) -> v
 			Forge.label(_ci, _font, r.position + Vector2(0, sz - 3.0), str(stacks), 14, Color(1, 1, 1, a), HORIZONTAL_ALIGNMENT_RIGHT, sz - 2.0, 3)
 		if left > 0.0:
 			var tt := ("%.1f" % left) if left < 3.0 else (str(ceili(left)) if left < 60.0 else "%dm" % ceili(left / 60.0))
-			Forge.label(_ci, _font, Vector2(r.position.x - 5.0, r.end.y + 15.0), tt, 14, Color(INK, 0.95 * a), HORIZONTAL_ALIGNMENT_CENTER, sz + 10.0, 3)
+			Forge.label(_ci, _font, Vector2(r.position.x - 5.0, r.end.y + 15.0), tt, _px(14), Color(INK, 0.95 * a), HORIZONTAL_ALIGNMENT_CENTER, sz + 10.0, 3)
 		x += sz + 6.0
 
 
@@ -1099,7 +1115,7 @@ func _draw_unit(e: Node3D, at: Vector2, w: float, a: float, is_boss: bool) -> vo
 	var x := plate.position.x + 30.0
 	var iw := w - 42.0
 	var title := _boss_title if is_boss and _boss_title != "" else _name_of(e)
-	_text(Vector2(x, plate.position.y + 20.0), title.to_upper() if is_boss else title, 17 if is_boss else 16, Color(ncol, a), null, HORIZONTAL_ALIGNMENT_LEFT, iw - 90.0)
+	_text(Vector2(x, plate.position.y + 20.0), title.to_upper() if is_boss else title, _px(17 if is_boss else 16), Color(ncol, a), null, HORIZONTAL_ALIGNMENT_LEFT, iw - 90.0)
 	var sub := _subline(e, rank)
 	if is_boss and "phase" in e:
 		var ph := int(e.get("phase"))
@@ -1109,8 +1125,9 @@ func _draw_unit(e: Node3D, at: Vector2, w: float, a: float, is_boss: bool) -> vo
 			for k: int in pts:
 				if ph >= k:
 					ph_name = String(pts[k])
-		sub = "Phase %s%s" % [["", "I", "II", "III", "IV", "V"][clampi(ph, 0, 5)], ("  ·  " + ph_name) if ph_name != "" else ""]
-	Forge.label(_ci, _body, Vector2(x, plate.position.y + 21.0), sub, 14, Color(QUIET, a * 0.95), HORIZONTAL_ALIGNMENT_RIGHT, iw)
+		# (30 Nov: a boss reporting phase 0 printed "Phase " with no numeral)
+		sub = ("Phase %s" % ["I", "II", "III", "IV", "V"][clampi(ph, 1, 5) - 1] if ph >= 1 else "") + (("  ·  " if ph >= 1 else "") + ph_name if ph_name != "" else "")
+	Forge.label(_ci, _body, Vector2(x, plate.position.y + 21.0), sub, _px(14), Color(QUIET, a * 0.95), HORIZONTAL_ALIGNMENT_RIGHT, iw)
 	# health
 	var r := _ratio(e)
 	var hb := Rect2(Vector2(x, plate.position.y + 28.0), Vector2(iw, 20.0 if is_boss else 18.0))
@@ -1163,20 +1180,20 @@ func _shield(p: Vector2, a: float) -> void:
 
 ## Engraved wings round the rank emblem (our own filigree: swept blades with thorn barbs).
 func _wings(c: Vector2, col: Color, a: float, crown: bool) -> void:
-	for sx: float in [-1.0]:           # one-sided: the frame's plate is on the right
-		for k in 3:
-			var ln := 34.0 - float(k) * 7.0
-			var ang := deg_to_rad(-38.0 + float(k) * 34.0)
-			var dir := Vector2(cos(ang) * sx, sin(ang))
-			var base := c + dir * 18.0
-			var tip := c + dir * (18.0 + ln)
-			var side := Vector2(-dir.y, dir.x) * 4.5
-			var blade := PackedVector2Array([base + side, tip, base - side])
-			_ci.draw_colored_polygon(blade, Color(0.04, 0.03, 0.03, 0.95 * a))
-			blade.append(blade[0])
-			_ci.draw_polyline(blade, Color(col, 0.95 * a), 1.3, true)
-			var mid := base.lerp(tip, 0.55)
-			_ci.draw_line(mid, mid + (side.normalized() * 5.0 + dir * 3.0), Color(col, 0.8 * a), 1.0, true)
+	var sx := -1.0                      # one-sided: the frame's plate is on the right (the loop of two sides it was is gone)
+	for k in 3:
+		var ln := 34.0 - float(k) * 7.0
+		var ang := deg_to_rad(-38.0 + float(k) * 34.0)
+		var dir := Vector2(cos(ang) * sx, sin(ang))
+		var base := c + dir * 18.0
+		var tip := c + dir * (18.0 + ln)
+		var side := Vector2(-dir.y, dir.x) * 4.5
+		var blade := PackedVector2Array([base + side, tip, base - side])
+		_ci.draw_colored_polygon(blade, Color(0.04, 0.03, 0.03, 0.95 * a))
+		blade.append(blade[0])
+		_ci.draw_polyline(blade, Color(col, 0.95 * a), 1.3, true)
+		var mid := base.lerp(tip, 0.55)
+		_ci.draw_line(mid, mid + (side.normalized() * 5.0 + dir * 3.0), Color(col, 0.8 * a), 1.0, true)
 	if crown:
 		var top := c + Vector2(0, -24.0)
 		var pts := PackedVector2Array([top + Vector2(-11, 4), top + Vector2(-11, -6), top + Vector2(-5, -1), top + Vector2(0, -10), top + Vector2(5, -1), top + Vector2(11, -6), top + Vector2(11, 4)])
@@ -1214,7 +1231,8 @@ func _draw_player_cast() -> void:
 	var col: Color = cs.col
 	var full := bool(cs.full)
 	var w := 300.0
-	var r := Rect2(Vector2(_vs().x * 0.5 - w * 0.5, _vs().y - 210.0), Vector2(w, 20))
+	# (30 Nov: 14 px lower; at -210 its plate reached the world prompt's row, ui/hud.gd -244..-202, by about 13 px)
+	var r := Rect2(Vector2(_vs().x * 0.5 - w * 0.5, _vs().y - 196.0), Vector2(w, 20))
 	var c := Color(minf(col.r, 1.0), minf(col.g, 1.0), minf(col.b, 1.0)).lerp(Color(1, 0.95, 0.85), 0.5 if full else 0.0)
 	Forge.plate(_ci, r.grow(5.0), 1.0, Color.WHITE if not full else Color(1.2, 1.1, 0.8), false)
 	Forge.bar(_ci, r, clampf(t, 0.0, 1.0), c, 1.0)

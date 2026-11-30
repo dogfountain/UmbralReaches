@@ -1,16 +1,16 @@
 extends RefCounted
-## What the compass strip shows, and why (the compass doc (docs, compass.md)). The old strip drew every beacon, the four nearest fires
+## What the compass strip shows, and why (the compass doc, compass.md; its range table predates the 24 Nov spread: RULES below are the truth). The old strip drew every beacon, the four nearest fires
 ## and the tracked step all at once: a strip of gold diamonds that said nothing. This is the relevance filter between the
 ## world and the strip. Static and pure: `gather()` reads the tree once (the compass calls it twice a second) and returns
 ## the few candidates worth a mark NOW, each with the range it fades out over; `fold()` merges the ones that would
 ## overlap on the strip. The compass only draws.
 ##
-## Kinds, strongest first (the strip keeps the first of any that would sit on each other):
+## Kinds, strongest first (the strip keeps the first of any that would sit on each other; compass.gd _rank is this order):
 ##   goal      the followed task's step: always, at any range, with its distance
 ##   danger    a great one's arena not yet fallen, a rare foe awake: a red wedge, near only
-##   fire      the nearest fire (two on Full) but only when one is WANTED: Gloom over a third of the bar, wounds
-##             under half, or the wanderer's own state asks for a rest; otherwise none (Full: the nearest one near)
-##   tasker    a quest giver / turn-in near (Standard 90 m, Full 160 m)
+##   fire      the nearest fire (two on Full) but only when one is WANTED: Gloom over a third of the bar, or wounds past half
+##             the bar (Wounds count up from 0, whole, to wounds_max, hollowed); otherwise none (Full: the nearest one within 60 m)
+##   tasker    a quest giver / turn-in near (Standard 135 m, Full 240 m)
 ##   mark      the wanderer's own marks (core/story/wayfarer.gd, WayMark nodes): at any sensible range, the nearest 2-4, fading late
 ##   beacon    a lit far beacon (landmark_beacon group): Full draws a small diamond with a range; Standard a faint tick
 ##             (the 3 nearest, to 450 m); Minimal none unless there is no goal and it is close
@@ -37,7 +37,8 @@ const RULES := {
 
 
 ## [{pos, kind, col, art, d (flat metres), range, name}] for the strip, nearest first within a kind.
-static func gather(tree: SceneTree, eye: Vector3, density: int, goal: Dictionary, player: Node, you: Vector3) -> Array[Dictionary]:
+## (`_eye`, the camera, is not read: every range is measured from the wanderer, `you`.)
+static func gather(tree: SceneTree, _eye: Vector3, density: int, goal: Dictionary, player: Node, you: Vector3) -> Array[Dictionary]:
 	density = clampi(density, 0, 2)
 	var out: Array[Dictionary] = []
 	var flat := func(p: Vector3) -> float: return Vector2(p.x - you.x, p.z - you.z).length()
@@ -72,8 +73,8 @@ static func gather(tree: SceneTree, eye: Vector3, density: int, goal: Dictionary
 		var wm := float(player.get("wounds_max")) if "wounds_max" in player else 0.0
 		if gm > 0.0 and float(player.get("gloom")) > gm * FIRE_NEED_GLOOM:
 			wanted = true
-		if wm > 0.0 and float(player.get("wounds")) < wm * FIRE_NEED_WOUNDS:
-			wanted = true
+		if wm > 0.0 and float(player.get("wounds")) > wm * FIRE_NEED_WOUNDS:
+			wanted = true                         # (30 Nov, the HUD audit's UI-27: was `<`, so an unhurt wanderer always "wanted" a fire)
 	var fr: Array = RULES.fire[density] if wanted else RULES.fire_idle[density]
 	if int(fr[1]) > 0:
 		var fires: Array[Dictionary] = []
@@ -111,7 +112,7 @@ static func gather(tree: SceneTree, eye: Vector3, density: int, goal: Dictionary
 			continue
 		var ap: Vector3 = b.get("anchor")
 		var d6: float = flat.call(ap)
-		if String(b.name).begins_with("WayMark"):
+		if b.is_in_group(&"way_mark") or String(b.name).begins_with("WayMark"):     # (the group when wayfarer.gd sets it; the name till then)
 			if d6 > 8.0 and d6 <= float(mk[0]):
 				mine.append({"pos": ap, "kind": "mark", "col": (b.get("tint") as Color) if "tint" in b else Color(0.86, 0.92, 1.0), "d": d6, "range": float(mk[0])})
 			continue

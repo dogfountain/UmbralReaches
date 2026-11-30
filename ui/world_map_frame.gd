@@ -57,7 +57,7 @@ func _draw() -> void:
 		draw_rect(Rect2(nl.position.x - band, y0, band, y1 - y0), INK, false, 1.4)
 		draw_rect(Rect2(nl.end.x, y0, band, y1 - y0), INK, false, 1.4)
 	# the title
-	_text_c(cinzel, "THE REALM OF UMBRAL REACHES", Vector2(w * 0.5, 112.0), 54, INK, 11.0)
+	_text_c(cinzel, "UMBRAL REACHES", Vector2(w * 0.5, 112.0), 54, INK, 11.0)      # (30 Nov, UI-33: one name, as the title and the loading cover have it)
 	var ly := 128.0
 	draw_line(Vector2(w * 0.5 - 380.0, ly), Vector2(w * 0.5 - 22.0, ly), INK, 2.0, true)
 	draw_line(Vector2(w * 0.5 + 22.0, ly), Vector2(w * 0.5 + 380.0, ly), INK, 2.0, true)

@@ -119,7 +119,7 @@ func _tag() -> Array:
 		if kind == "pick":
 			return ["", DIM]                 # "On [F]" says it already
 		var t: String = {"charm": "WORN", "oath": "SWORN", "relic": "", "slot": "CHOSEN", "pick": "ON THE BAR", "core": "IN THE ORB", "spell": "",
-			"path": "REMEMBERED", "service": "OPEN", "hearth": "BURNING", "walk": "", "tithe": "WARDED"}.get(kind, "KINDLED")
+			"path": "REMEMBERED", "service": "OPEN", "hearth": "BURNING", "tithe": "WARDED"}.get(kind, "KINDLED")
 		return [t, Color(1.0, 0.74, 0.46)]
 	if look == "forsworn":
 		return ["FORSWORN", DIM]

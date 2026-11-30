@@ -14,6 +14,7 @@ extends CanvasLayer
 
 const PageGrid := preload("res://ui/page_grid.gd")
 const MapView := preload("res://ui/codex_map.gd")
+const KeyCap := preload("res://ui/key_cap.gd")
 const LoreDB := preload("res://core/world/realm/lore_db.gd")
 const LoreIndex := preload("res://core/world/realm/lore/lore_index.gd")
 const CodexStore := preload("res://core/world/realm/lore/codex_store.gd")
@@ -32,6 +33,7 @@ const Banner := preload("res://core/world/realm/discovery_banner.gd")   ## r35: 
 ## looted "series_<id>"): grave ash, and the Ninth Company's offering shows itself (site_company).
 const SERIES_REWARD := {"grave_ash": 20}
 const Med := preload("res://ui/medieval_style.gd")
+const RealmDiscovery := preload("res://core/world/realm/realm_discovery.gd")      ## ossuary_point(): the pit hall's place (MAP-6)
 const INK := Med.BONE
 const PAPER := Med.BONE
 const QUIET := Med.BONE_DIM
@@ -112,6 +114,12 @@ func is_open() -> bool:
 
 func open_book(tab := -1) -> void:
 	if not hosted and _cs() != null:
+		if tab == 4:
+			# (30 Nov, UI audit UI-11: the Journal's own map page is gone from the character screen; the world map is the one map)
+			var wm: Variant = get_tree().get_first_node_in_group(&"world_map")      # ui/world_map.gd (no class_name)
+			if wm != null:
+				wm.open()
+			return
 		_cs().call("open_at", "journal", PAGE_IDS[clampi(tab, 0, PAGE_IDS.size() - 1)] if tab >= 0 else "")
 		return
 	close_reading()
@@ -167,7 +175,9 @@ func show_reading(id: String, src: Node3D = null, fresh := false) -> void:
 	if fresh:
 		note_read(id)
 	_r_new.text = "New in your journal" if fresh else ""
-	var key := _key_name(ACTION, "J")
+	# (30 Nov, UI audit UI-2: the foot named keyboard keys to a pad player; now the device in hand's, the pad's menu chord too)
+	var jev := InputSetup.first_event(ACTION, "pad" if Settings.using_pad else "key")
+	var key := KeyCap.event_words(jev) if jev != null else _key_name(ACTION, "J")
 	_r_foot.text = (foot + "\n" if foot != "" else "") + "[%s] read again to close   ·   [%s] journal" % [Interactable.prompt_key(), key]
 	_reader.visible = true
 	if _r_tw:
@@ -329,7 +339,8 @@ func _process(delta: float) -> void:
 ## current one clearly left (< 0.3) before the name changes.
 func _region_for(at: Vector3) -> String:
 	if RealmLayout.OSSUARY_HALL.has_point(at):
-		at = Vector3(-8.0, at.y, 168.0)      # the pit hall under the downs is the Ossuary's (a point in its region)
+		var op := RealmDiscovery.ossuary_point()       # the pit hall under the downs is the Ossuary's: the same point realm_discovery maps it to (MAP-6; the old (-8, 168) lay in the downs)
+		at = Vector3(op.x, at.y, op.y)
 	var best := ""
 	var best_w := 0.0
 	var cur_w := 0.0
@@ -990,8 +1001,7 @@ static func _key_name(action: String, fallback: String) -> String:
 		return fallback
 	for ev in InputMap.action_get_events(action):
 		if ev is InputEventKey:
-			var k := ev as InputEventKey
-			return OS.get_keycode_string(k.physical_keycode if k.physical_keycode != KEY_NONE else k.keycode)
+			return KeyCap.key_name(ev as InputEventKey)      # the key the player's layout prints on it (UI-13)
 	return fallback
 
 

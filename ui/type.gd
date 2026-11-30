@@ -5,9 +5,9 @@ extends RefCounted
 ## Load by path (no class_name): const UIType := preload("res://ui/type.gd")
 
 const TITLE_PATH := "res://ui/fonts/Cinzel.ttf"
-## Bundle an OFL text serif (EB Garamond / Cormorant) here to stop depending on the platform's.
+## The body serif: EB Garamond, bundled (OFL, ui/fonts/OFL_EBGaramond.txt). (30 Nov: the note asked for it to be bundled, and it is;
+## the platform-font fallback that stood in for it is gone.)
 const BODY_PATH := "res://ui/fonts/body_serif.ttf"
-const BODY_STACK := ["Georgia", "Palatino", "Book Antiqua", "Times New Roman", "Liberation Serif", "DejaVu Serif", "serif"]
 
 static var _title: Font
 static var _body: Font
@@ -21,10 +21,5 @@ static func title() -> Font:
 
 static func body() -> Font:
 	if _body == null:
-		if ResourceLoader.exists(BODY_PATH):
-			_body = load(BODY_PATH)
-		else:
-			var sf := SystemFont.new()
-			sf.font_names = PackedStringArray(BODY_STACK)
-			_body = sf
+		_body = load(BODY_PATH)
 	return _body

@@ -43,6 +43,11 @@ const KINDS := {
 const UIType := preload("res://ui/type.gd")
 const Stamina := preload("res://core/player/stamina.gd")
 const KeyCap := preload("res://ui/key_cap.gd")
+const Hints := preload("res://ui/hints.gd")
+const TickPhase := preload("res://core/util/tick_phase.gd")
+## (30 Nov: consts, not an Array built on every can_begin, which several owners ask every tick)
+const _OPENING_WAITS: Array[StringName] = [&"discovery", &"quest", &"area"]
+const _FIGHT_DRAWS: Array[StringName] = [&"boss_emote", &"lesson", &"narration"]
 
 var enabled_fight_gate := true         ## tests switch the locked-on rule off
 var opening := false                   ## a new game's staged opening is on: banners and quest cards wait (the HUD sets it)
@@ -143,6 +148,15 @@ static func rescale(root: Node) -> void:
 func _ready() -> void:
 	add_to_group(GROUP)
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	Settings.input_device_changed.connect(_on_device)
+
+
+## The device changed while a keyed lesson shows: its caps are redrawn for the new one (30 Nov: they kept the old device's).
+func _on_device(pad: bool) -> void:
+	if _tip == null or _tip_t <= 0.0 or not KeyCap.has_tokens(_tip_raw):
+		return
+	_tip.text = KeyCap.plain(_tip_raw, pad)
+	_set_keys(_tip_raw)
 
 
 # --- the rectangles ----------------------------------------------------------------------------------
@@ -230,11 +244,11 @@ func can_begin(kind: StringName) -> bool:
 	var lane := _lane(kind)
 	if narration_or_dialogue() and kind != &"narration":
 		return false
-	if opening and kind in [&"discovery", &"quest", &"area"]:
+	if opening and kind in _OPENING_WAITS:
 		return false                                     # the title card and the opening's words go first
 	if kind == &"lesson" and is_inside_tree() and (get_tree().get_first_node_in_group(&"opening_shot") != null or get_tree().get_first_node_in_group(&"fire_flight") != null):
 		return false                                     # the authored shot is on: no control card over the sky (it queues, and draws after)
-	if in_fight() and not kind in [&"boss_emote", &"lesson", &"narration"]:
+	if in_fight() and not kind in _FIGHT_DRAWS:
 		return false
 	if (kind == &"discovery" or kind == &"area") and in_combat():
 		return false                                     # the carved banner waits for the fight to end (a known name is dropped)
@@ -396,21 +410,43 @@ func _enqueue_toast(text: String, kind: StringName) -> void:
 
 
 ## `basic`: the line teaches a control (move, jump, slide): it is dropped when a fight starts, see retire_basic().
-func post_lesson(text: String, basic := false) -> void:
+## `id`: the Hints lesson it came from. False when the queue is full: the caller must not count it as taught (30 Nov, UI-34: a
+## lesson posted while four waited was marked learned by ui/hints.gd and never shown, and never offered again).
+func post_lesson(text: String, basic := false, id := &"") -> bool:
 	text = sentence(text)
-	if _lesson_q.size() < 4 and not _lesson_q.has(text) and _tip_raw != text:
-		_lesson_q.append(text)
-		if basic:
-			_lesson_basic.append(text)
+	if _lesson_q.has(text) or _tip_raw == text:
+		return true                       # already waiting or showing: taught
+	if _lesson_q.size() >= LESSON_Q:
+		return false
+	_lesson_q.append(text)
+	if basic:
+		_lesson_basic.append(text)
+	if id != &"":
+		_lesson_ids[text] = id
+	return true
 
 
-## A fight has begun: the queued control lessons are forgotten and one on screen fades at once.
+const LESSON_Q := 6                       ## lessons waiting at most (a fight's first seconds can raise four at once)
+var _lesson_ids := {}                     ## lesson text -> its Hints id, while it waits or shows
+
+
+## A fight has begun: the queued control lessons are forgotten and one on screen fades at once. Each is owed again (Hints.unmark):
+## it was never read, so its next moment teaches it (30 Nov, UI-34; it used to be marked learned and lost).
 func retire_basic() -> void:
 	for t in _lesson_basic:
+		if _lesson_q.has(t) or (t == _tip_raw and _tip_t > 0.0):
+			_owe(t)
 		_lesson_q.erase(t)
 	if _tip_t > 0.0 and _lesson_basic.has(_tip_raw):
 		_tip_t = 0.01
 	_lesson_basic.clear()
+
+
+func _owe(text: String) -> void:
+	var id: StringName = _lesson_ids.get(text, &"")
+	_lesson_ids.erase(text)
+	if id != &"":
+		Hints.unmark(id)
 
 
 func queued() -> int:
@@ -432,7 +468,7 @@ func tick(delta: float) -> void:
 				_occ.erase(k)
 	_poll -= delta
 	if _poll <= 0.0 and is_inside_tree():
-		_poll = 0.15
+		_poll = TickPhase.next(_poll, 0.15)
 		_poll_world()
 	_toast_tick(delta)
 	_lesson_tick(delta)
@@ -478,7 +514,10 @@ func _toast_tick(delta: float) -> void:
 	var l := _make_label(17 if quiet_line else 22, Color(0.78, 0.74, 0.66, 0.85) if quiet_line else Color(0.96, 0.92, 0.82), UIType.body())
 	l.add_theme_stylebox_override("normal", backing(16, 8))
 	l.text = String(item.text)
-	l.set_meta(&"life", TOAST_HOLD * (0.8 if quiet_line else 1.0) + (0.0 if _toast_q.is_empty() else -1.0))
+	# a long toast stays longer: 3.4 s read a two- or three-line toast ("Gear behind: item level 14, ground like this wants 27") barely
+	# once (30 Nov, UI audit); +1 s for every 30 characters past 40, 2.6 s at most
+	var extra := clampf(float(String(item.text).length() - 40) / 30.0, 0.0, 2.6)
+	l.set_meta(&"life", TOAST_HOLD * (0.8 if quiet_line else 1.0) + extra + (0.0 if _toast_q.is_empty() else -1.0))
 	l.custom_minimum_size = Vector2(280, 0)
 	l.modulate.a = 0.0
 	_toast_box.add_child(l)
@@ -494,6 +533,7 @@ func _lesson_tick(delta: float) -> void:
 	if _tip_t > 0.0:
 		_tip_t -= delta
 		if _tip_t <= 0.0:
+			_lesson_ids.erase(_tip_raw)
 			end(&"lesson")
 			_tip_fade(0.0, 0.6)
 			_tip_cool = 0.7
@@ -571,7 +611,7 @@ func lesson_busy() -> bool:
 	return _tip_t > 0.0 or not _lesson_q.is_empty()
 
 
-## True while a lesson is on screen or waiting (tests).
+## The lesson on screen, as its plain words ("" when none is up; tests).
 func lesson_text() -> String:
 	return _tip.text if _tip and _tip_t > 0.0 else ""
 
