@@ -16,6 +16,10 @@ extends RefCounted
 ##           kneeler   kneels at the shrine and rises now and then (the mourner's act)
 ## Every transition is the actor's own easing (speeds, yaw and the 0.28 s act crossfade): nothing steps. Nothing here
 ## allocates per frame: the dictionaries are the person's own `data`, the voice is made once. Load by path.
+## (30 Nov) One rule for a person in danger, whoever built them: a fight near them (the stage's `fright`: a blow, a spell, the
+## wanderer hurt, a kill) is answered as a foe is, nearer (FRIGHT_HUSH, FRIGHT_SHELTER); the rain sends them in by
+## settle_clock.gd's rule (RAIN tag: out again when it eases); the race at the Hearthward rail has its watchers
+## (`race_at`, set by the stage). The trader sells now (trade_spot.gd), and calls and waves as before.
 
 const Clock := preload("res://core/life/settle/settle_clock.gd")
 const Voice := preload("res://core/npc/npc_voice.gd")
@@ -26,9 +30,12 @@ const SHELTER_FREE := 30.0                 ## a sheltered person comes out when 
 const SEAT_R := 2.6                        ## the ring of logs round a fire
 const SEATS := 6
 const SHELTER := 9                        ## the `in_shift` tag of a person indoors for a foe (the clock's shifts are 0 .. 2)
+const RAIN := 10                          ## ... and indoors for the rain
+const FRIGHT_HUSH := 20.0                 ## a fight this near: quiet, and eyes on it
+const FRIGHT_SHELTER := 8.0               ## ... this near: the timid run in
 
 ## No hiding for these (a watchman stands his ground; a drunk is past caring).
-const BRAVE := ["watchman", "lamplighter", "shepherd", "priest", "drunk"]
+const BRAVE := ["watchman", "lamplighter", "shepherd", "priest", "drunk", "guard"]
 
 
 # --- the seats at a fire -------------------------------------------------------------------------------------------------
@@ -60,8 +67,16 @@ static func routine(a: Variant, dt: float) -> bool:
 	var foe := _foe_state(a, d, role)
 	if foe == 2:
 		return _go_in(a, d, SHELTER, d.get("door", d.get("home", Vector2.ZERO)), 3.2, "run")
+	if d.has("race_at"):
+		return _watch_race(a, d)
 	var sh: int = Clock.shift(String(a.id), role, float(ctx.get("clock", 0.0)))
 	d["shift"] = sh
+	# the rain: the street goes in (the inn, else home) until it eases; the watch keeps its round
+	var wet := Clock.wet(float(ctx.get("rain", 0.0)), bool(d.get("rain_in", false))) and not Clock.WATCH.has(role) and sh != Clock.SLEEP
+	d["rain_in"] = wet
+	if wet:
+		var inn: Vector2 = d.get("inn", Vector2.INF)
+		return _go_in(a, d, RAIN, inn if inn != Vector2.INF else d.get("door", d.get("home", Vector2.ZERO)), 1.6, "walk")
 	if sh == Clock.SLEEP:
 		return _go_in(a, d, sh, d.get("door", d.get("home", Vector2.ZERO)), 1.5, "walk")
 	if sh == Clock.GATHER:
@@ -81,8 +96,19 @@ static func routine(a: Variant, dt: float) -> bool:
 	return false
 
 
-## 0: no foe near; 1: a foe near (hush: no babble, eyes on it); 2: a foe close (shelter, unless brave).
+## 0: no foe near; 1: a foe near (hush: no babble, eyes on it); 2: a foe close (shelter, unless brave). A fight near them
+## counts as a foe at the fight's place, at the nearer radii (FRIGHT_HUSH, FRIGHT_SHELTER).
 static func _foe_state(a: Variant, d: Dictionary, role: String) -> int:
+	var fr: Variant = (a.ctx as Dictionary).get("fright", Vector3.INF)
+	if fr is Vector3 and fr != Vector3.INF:
+		var fd: float = (a as Node3D).global_position.distance_to(fr as Vector3)
+		if fd < FRIGHT_HUSH:
+			d["hush"] = true
+			a.look_pt = (fr as Vector3) + Vector3.UP * 1.1
+			d["had_look"] = true
+			if fd < FRIGHT_SHELTER and not BRAVE.has(role) and bool(a.ctx.get("shelter_ok", true)):
+				return 2
+			return 1
 	var foe: Variant = (a.ctx as Dictionary).get("foe", Vector3.INF)
 	if not (foe is Vector3) or foe == Vector3.INF:
 		d["hush"] = false
@@ -153,7 +179,7 @@ static func _gather(a: Variant, d: Dictionary, dt: float) -> bool:
 		d["talk"] = 0.0
 		return true
 	a.act = "sit_talk"
-	d["seat"] = 0.46
+	d["seat"] = 0.4                             # (the modelled seat log's top: camp_log.glb, 0.38 m)
 	var want := 1.0 if (sin(float(a._t) * 0.43 + float(h % 11)) > 0.25 and not bool(d.get("hush", false))) else 0.0
 	d["talk"] = lerpf(float(d.get("talk", 0.0)), want, 1.0 - exp(-4.0 * dt))
 	if float(d.get("talk", 0.0)) > 0.6:
@@ -178,7 +204,16 @@ static func stage_step(place: Callable, folk: Array, ctx: Dictionary) -> void:
 			var out := false
 			if tag == SHELTER:
 				d["in_t"] = float(d.get("in_t", 0.0)) + 0.4
-				out = float(d["in_t"]) > 6.0 and (foe == Vector3.INF or (f as Node3D).global_position.distance_to(foe as Vector3) > SHELTER_FREE)
+				var fr: Variant = ctx.get("fright", Vector3.INF)
+				out = float(d["in_t"]) > 6.0 and (foe == Vector3.INF or (f as Node3D).global_position.distance_to(foe as Vector3) > SHELTER_FREE) \
+						and (not (fr is Vector3) or fr == Vector3.INF or (f as Node3D).global_position.distance_to(fr as Vector3) > FRIGHT_HUSH)
+			elif tag == RAIN:
+				if Clock.shift(String(f.id), role, c) == Clock.SLEEP:
+					d["in_shift"] = Clock.SLEEP                  # in from the rain and now abed: out at the sleep's end, not the rain's
+				else:
+					out = not Clock.wet(float(ctx.get("rain", 0.0)), true)
+					if out:
+						d["rain_in"] = false
 			else:
 				out = Clock.shift(String(f.id), role, c) != tag
 			if out:
@@ -193,6 +228,23 @@ static func stage_step(place: Callable, folk: Array, ctx: Dictionary) -> void:
 			d["in_t"] = 0.0
 			d["away"] = true
 			f.hold(true)
+
+
+## The race's watchers: to their place behind the line, facing the course, and a cheer as the wanderer comes home.
+static func _watch_race(a: Variant, d: Dictionary) -> bool:
+	var at: Vector2 = d.race_at
+	var here := Vector2((a as Node3D).global_position.x, (a as Node3D).global_position.z)
+	d["away"] = true
+	if here.distance_to(at) > 0.5:
+		a.goal = at
+		a.has_goal = true
+		a.speed = 1.6 * (1.3 if String(a.look.get("age", "")) == "child" else 1.0)
+		a.act = "walk"
+		return true
+	a.has_goal = false
+	a.face = float(d.get("race_face", 0.0))
+	a.act = "caught" if bool(a.ctx.get("race_cheer", false)) else "stand"
+	return true
 
 
 # --- babble -----------------------------------------------------------------------------------------------------------------
@@ -264,6 +316,7 @@ static func _trader(a: Variant, d: Dictionary, dt: float) -> void:
 			a.wave_cd = 18.0 + randf() * 14.0
 
 
+
 ## A loop of the settlement's places, pausing at each; steps aside from the wanderer coming by.
 static func _stroller(a: Variant, d: Dictionary, dt: float) -> void:
 	var pts: Array = d.get("pts", [])
@@ -321,7 +374,7 @@ static func _romp(a: Variant, d: Dictionary, dt: float) -> void:
 	var it: bool = bool(d.get("it", String(a.id) < String((mate as Object).get("id"))))
 	d["it"] = it
 	var mp := Vector2((mate as Node3D).global_position.x, (mate as Node3D).global_position.z)
-	a.speed = 2.7 if it else 2.9
+	a.speed = 2.9 if it else 2.7               # (30 Nov: the chaser was the slower, and only tagged a runner pinned at the ring's edge)
 	a.act = "run"
 	a.has_goal = true
 	if it:

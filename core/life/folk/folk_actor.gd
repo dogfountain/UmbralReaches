@@ -11,6 +11,9 @@ extends Node3D
 ##              (xfade_check / xfade_apply); a person who is far, off screen or beyond range sleeps (no process);
 ##   overlays   a wave at the wanderer, a nod to a passer-by, applied on top of any act and eased in and out.
 ## Built once, at start-up (the mesh is a GenCache hit or built behind the loading cover), never mid-play.
+## (30 Nov, NPC-2) A body as a villager has (villager.gd): a capsule on Layers.PROPS that moves with the person, so the wanderer
+## and the horse (whose rays read WORLD | PROPS) no longer walk through the folk; it is off while the person is indoors or
+## hidden, so a closed door is not blocked by someone who is not there. `voice` is the person's (a shop speaks in it).
 
 const TickPhase := preload("res://core/util/tick_phase.gd")
 const Rig := preload("res://core/life/village/villager_rig.gd")
@@ -19,7 +22,7 @@ const Poses := preload("res://core/life/folk/folk_poses.gd")
 const Roles := preload("res://core/life/folk/folk_roles.gd")
 
 const GAITS := {"old": [0.26, 0.6, 0.011, 0.16], "child": [0.44, 1.05, 0.024, 0.42], "teen": [0.4, 0.95, 0.02, 0.34], "adult": [0.36, 0.88, 0.02, 0.3]}
-const SLEEP_R := 100.0                    ## beyond this (m from the wanderer) the person does not run at all
+const Voice := preload("res://core/npc/npc_voice.gd")
 
 var id := ""
 var role := ""
@@ -50,7 +53,10 @@ var gait := 0.0
 var gait_g: Array = GAITS["adult"]
 var off := 0.0                            ## the pose's root height offset
 var wave_t := -1.0                        ## > 0: waving (counts down), eased by the pose
+var wave_len := 2.6                       ## the wave's own length (folk_poses.gd eases in and out of it)
 var nod_t := -1.0
+var voice := {}                           ## the person's voice (npc_voice.gd profile; ui/shop.gd reads it through Voice.for_node)
+var body: AnimatableBody3D
 var wave_cd := 0.0
 var shift := Vector2.ZERO                 ## the pose's sideways / forward body shift (rig space)
 var gy := 0.0
@@ -78,6 +84,21 @@ func setup(p_id: String, p_role: String, p_look: Dictionary, p_ctx: Dictionary) 
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF     # moved every rendered frame, like the villagers
 	rig = Rig.create(look) as Rig
 	add_child(rig)
+	voice = Voice.profile(Voice.family_of(String(look.get("sex", "m")), String(look.get("age", "adult"))), hash(id))
+	body = AnimatableBody3D.new()
+	body.name = "Body"
+	body.sync_to_physics = false
+	body.collision_layer = Layers.PROPS
+	body.collision_mask = 0
+	var cs := CollisionShape3D.new()
+	var cap := CapsuleShape3D.new()
+	var tall: float = rig.head_top()
+	cap.radius = 0.24 if tall > 1.3 else 0.18
+	cap.height = tall
+	cs.shape = cap
+	cs.position = Vector3(0, tall * 0.5, 0)
+	body.add_child(cs)
+	add_child(body)
 	life = Life.new(hash(id))
 	gait_g = GAITS.get(String(look.get("age", "adult")), GAITS["adult"])
 	gait = float(absi(hash(id) >> 3) % 100) / 100.0
@@ -113,6 +134,8 @@ func set_awake(on: bool) -> void:
 func hold(on: bool) -> void:
 	held = on
 	set_awake(awake)
+	if body != null:
+		body.process_mode = Node.PROCESS_MODE_DISABLED if on else Node.PROCESS_MODE_INHERIT     # indoors: no body in the doorway
 
 
 var _far_acc := 0.0                ## frame time saved up while stepping every fourth frame (past 55 m)
@@ -268,6 +291,7 @@ func _overlays(dt: float) -> void:
 
 func start_wave(secs := 2.6) -> void:
 	wave_t = secs
+	wave_len = secs
 	wave_cd = 50.0 + _rng.randf() * 40.0
 
 

@@ -3,8 +3,9 @@ extends RefCounted
 ## Nothing is first-time when a scene starts. Under the loading screen (ui/loading_screen.gd, once, in "settle") this:
 ##   - loads and compiles every script a scene touches (Cine, CineLib and its story table, the rig, the actors, the talk frame) by
 ##     using them once, so no script parse lands in the frame a boss rises;
-##   - draws one frame of a 96 px viewport with a depth-of-field camera (far and near blur on) over a lit box, so the renderer has
-##     compiled the bokeh passes the lens uses, and builds the stage's furniture (the Cinzel card, the subtitle plate with its
+##   - draws one frame of a 96 px viewport with a depth-of-field camera (near blur only: far DoF stays off, umbral-donts and Luke's
+##     30 Nov ruling on audit CAM-11, so no scene uses the far pass and it is not warmed) over a lit box, so the renderer has
+##     compiled the bokeh pass the lens uses, and builds the stage's furniture (the Cinzel card, the subtitle plate with its
 ##     backing, the bars) once, in the loading screen's own tree, then frees both a few frames later.
 ## Cheap: about a frame's work. No world node is touched.
 
@@ -27,9 +28,7 @@ static func run(host: Node) -> void:
 	var cam := Camera3D.new()
 	cam.environment = env
 	var attrs := CameraAttributesPractical.new()
-	attrs.dof_blur_far_enabled = true
-	attrs.dof_blur_far_distance = 4.0
-	attrs.dof_blur_far_transition = 3.0
+	attrs.dof_blur_far_enabled = false
 	attrs.dof_blur_near_enabled = true
 	attrs.dof_blur_near_distance = 2.0
 	attrs.dof_blur_near_transition = 1.5

@@ -14,6 +14,7 @@ extends RefCounted
 
 const Kit := preload("res://core/life/secrets/kit.gd")
 const Pages := preload("res://core/life/secrets/pages.gd")
+const UpgradeDB := preload("res://core/life/progression/upgrade_db.gd")
 const GROUPS := ["solved", "open", "looted", "pages", "found", "elites", "react", "marks", "lamps"]
 
 static var sites: Array[Dictionary] = []
@@ -122,7 +123,9 @@ static func reading(parent: Node, page: String, at: Vector3, verb := "Read") -> 
 
 
 ## A cache: gives Pages.REWARDS[id] once (persisted), then calls `opened` (visual change).
-## `ready_fn` (optional) says whether it can be opened yet (a closed door, an unsolved puzzle).
+## `ready_fn` (optional) says whether it can be opened yet (a closed door, an unsolved puzzle). A cache in
+## Pages.VERB_GATE also waits for a spell the wanderer learns later: it can be found and looked at from the first night,
+## and says what it wants (30 Nov, SYS-5: no place in the world read a learned spell, so no ability opened an old door).
 static func cache(parent: Node, id: String, at: Vector3, what: String, opened: Callable, ready_fn := Callable()) -> Node3D:
 	var t := Kit.touch(parent, at, "", Callable(), 2.0)
 	t.name = "Cache_" + id
@@ -131,30 +134,47 @@ static func cache(parent: Node, id: String, at: Vector3, what: String, opened: C
 			return ""
 		if ready_fn.is_valid() and not bool(ready_fn.call()):
 			return ""
-		return "Open " + what)
+		return ("Look at " if verb_wanted(id) != "" else "Open ") + what)
 	t.set("action", func(_by: Node) -> void:
 		if ready_fn.is_valid() and not bool(ready_fn.call()):
 			return                       # not open yet (no prompt shows either)
+		if verb_wanted(id) != "":
+			if not quiet:
+				toast(String((Pages.VERB_GATE[id] as Array)[1]))
+			return
 		take(id, at)
 		if opened.is_valid():
 			opened.call(true))
 	return t
 
 
-## Hand out a cache's reward (once). Returns true the first time.
+## The spell cache `id` still waits for ("" when none, or once it is known).
+static func verb_wanted(id: String) -> String:
+	if not Pages.VERB_GATE.has(id):
+		return ""
+	var verb := String((Pages.VERB_GATE[id] as Array)[0])
+	return "" if UpgradeDB.knows(Travel.system_state("progression"), verb) else verb
+
+
+## Hand out a cache's reward (once). Returns true the first time. (30 Nov: the toast named "x1" for every one, and a
+## unique already carried, a charm picked up in an older save, as found.)
 static func take(id: String, at: Vector3) -> bool:
 	if has("looted", id):
 		return false
 	var rw: Dictionary = Pages.REWARDS.get(id, {})
 	var parts := PackedStringArray()
 	for item: String in rw:
+		var before := Travel.count(item)
 		Travel.give(item, int(rw[item]), false)
-		parts.append("%s x%d" % [Pages.item_name(item), int(rw[item])])
+		var got := Travel.count(item) - before
+		if got > 0:
+			parts.append(Pages.item_name(item) if got == 1 else "%s x%d" % [Pages.item_name(item), got])
 	mark("looted", id)
 	if not quiet:
 		Kit.play("chime", at, -4.0)
 		Kit.fx_sparks(at + Vector3.UP * 0.4, Color(1.2, 0.9, 0.5))
-		toast("Found: " + ", ".join(parts))
+		if not parts.is_empty():
+			toast("Found: " + ", ".join(parts))
 	return true
 
 

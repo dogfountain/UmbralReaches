@@ -2,9 +2,10 @@ extends SkillNova
 ## Umbral Nova with the Kindling's ranks (progression system).
 ##   I   Wider Ring: 7.2 m, and an ECHO ring follows 0.5 s later (0.5 damage, another shove).
 ##   II  Short Wick: recovers in 5.5 s (the runtime sets cooldown); every detonated Mark sends a mote
-##       home to you (2 Gloom off each).
+##       home to you (it mends 2 Wounds).
 ##   III Undertow: what the ring catches past 2.5 m is dragged in instead of thrown out.
-## Oath of the Tally: 1.5 damage per Mark. Rites: Deep Reliquary (wider Implosion, longer Wake) and
+## The ring: SkillNova.RING_DMG and MARK_DMG a Mark, as the stock Nova (30 Nov, WAN-4: the tuned one kept the old 1 + 1, so
+## buying anything made Nova weaker than the stock spell's 2 + 1.5). Oath of the Tally: +0.5 a Mark on top. Rites: Deep Reliquary (wider Implosion, longer Wake) and
 ## The Count (each detonated Mark takes 0.6 s off the recovery). A frozen foe SHATTERs (x2); three
 ## or more Marks at once is a DETONATION.
 
@@ -14,7 +15,8 @@ const StaffSfx := preload("res://core/vfx/staff_sfx.gd")
 const UNDERTOW_MIN := 2.5
 const ECHO_DELAY := 0.5
 const ECHO_DMG := 0.5
-const MOTE_GLOOM := 2.0
+const MOTE_GLOOM := 2.0        ## Wounds a mote mends (the name is older than the Wounds)
+const TALLY_MARK := 0.5
 
 
 func radius() -> float:
@@ -58,7 +60,7 @@ func _detonate(p: Player) -> void:
 	var r := radius()
 	var book := p.skills()
 	var power := float(DB.get_mod("power", 1.0)) * (book.cast_power if book else 1.0)
-	var per := (1.5 if bool(DB.get_mod("tally", false)) else 1.0) + float(DB.get_mod("mark_dmg", 0.0))
+	var per := MARK_DMG + (TALLY_MARK if bool(DB.get_mod("tally", false)) else 0.0) + float(DB.get_mod("mark_dmg", 0.0))
 	var undertow := int(DB.get_mod("nova", 0)) >= 3
 	var at := p.global_position + Vector3.UP * 0.9
 	var tree := p.get_tree()
@@ -83,11 +85,11 @@ func _detonate(p: Player) -> void:
 			detonated.append(e)
 			if int(DB.get_mod("nova", 0)) >= 2:
 				_motes(p, e, marks)
-		var ring := (1.0 + float(marks) * per) * power * Afflict.shatter(e)
+		var ring := (RING_DMG + float(marks) * per) * power * Afflict.shatter(e)
 		if book != null and book.combat != null:
 			book.combat.deal(e, ring, &"umbral", p)
 		else:
-			e.take_hit(ring, p)
+			CombatState.strike(e, ring, &"umbral", p)     # (WAN-13: a bare take_hit had no crit, no Sundered, no damage event)
 		if undertow and dist > UNDERTOW_MIN:
 			e.shove(-away * minf(SHOVE * 1.1, (dist - 1.6) * 3.2))
 			Vfx.arc(e.global_position + Vector3.UP * 0.9, at, Color(1.4, 0.6, 3.0), 0.3, 0.2)
@@ -132,7 +134,7 @@ func _echo(p: Player, r: float, undertow: bool, power: float) -> void:
 		if dist > r:
 			continue
 		var away := d / dist if dist > 0.05 else -p.global_basis.z
-		e.take_hit(ECHO_DMG * power, p)
+		CombatState.strike(e, ECHO_DMG * power, &"umbral", p)
 		e.shove((-away if undertow and dist > UNDERTOW_MIN else away) * SHOVE * 0.55)
 	SpellFx.disc(feet, r, 0, SpellFx.VIOLET * 0.45, SpellFx.VIOLET_HOT * 0.6, 0.6)
 	SpellFx.shell(feet + Vector3.UP * 0.9, 0.5, r * 1.05, Color(0.8, 0.35, 2.0), 0.4)

@@ -5,11 +5,13 @@ extends Node
 ## seeded by the night's number, so a night's list is the same on every reload. A bounty is progress against what the Count already
 ## keeps: nothing is hooked, nothing is counted twice; its progress is the counter now less the counter when it was posted. A
 ## finished bounty pays at once (grave ash and ember shards, more with each Deeper Night and each rank) and earns marks; marks make
-## ranks (ten, from Unlisted to The Last Lantern), a rank gained pays shards and writes the Chronicle. "Clean" bounties fail on a
+## ranks (ten, from Unlisted to The Last Lantern), a rank gained pays shards, writes the Chronicle and, at five of them, unlocks
+## something the night cannot buy (UNLOCKS: three Path points that finish the tree, a fourth and a fifth charm cord; 30 Nov,
+## SYS-2: the ranks were titles and shards, and the ash and shards had nothing left to buy). "Clean" bounties fail on a
 ## fall. The list renews when a camp turns the night. Every Deeper Night makes the ledger ask more (x 1 + 0.35 each) and pay more,
 ## which is the reason to ring the bell again. The Count's fourth page shows it (ui/tally_ledger.gd). Saved in Travel.story["ledger"].
-## Cost: a two-second timer that reads a few dictionary entries; with the door still open it returns on the first line. A child of
-## the story director (class LongLedger).
+## Cost: a two-second tick (TickPhase) that reads a few dictionary entries; with the door still open it returns on the first line.
+## A child of the story director (class LongLedger).
 
 const Data := preload("res://core/story/long_ledger_data.gd")
 const Tally := preload("res://core/story/tally.gd")
@@ -18,8 +20,15 @@ const UiSound := preload("res://ui/ui_sound.gd")
 const LedgerVoice := preload("res://core/story/ledger_voice.gd")
 const Days := preload("res://core/story/days.gd")
 const Tiers := preload("res://core/life/encounters/tiers.gd")
+const TickPhase := preload("res://core/util/tick_phase.gd")
 
-signal rank_gained(rank: int)
+
+## What a rank unlocks (rank index in Data.RANKS -> "path" a Path point, "cord" a charm cord). Written into the progression
+## state as ledger_pts / ledger_cords (paths_db.gd earned(), upgrade_db.gd slots()), so the rest of the game reads them.
+const UNLOCKS := {2: "path", 3: "cord", 5: "path", 7: "path", 9: "cord"}
+const UNLOCK_LINES := {"path": "A step on the Paths comes back to you [%s].", "cord": "Nan knots you another cord for a charm."}
+const CHECK_S := 2.0
+var _t := CHECK_S
 
 
 static func unlocked() -> bool:
@@ -58,6 +67,22 @@ static func rank() -> int:
 
 static func rank_name() -> String:
 	return String((Data.RANKS[rank()] as Array)[1])
+
+
+## The progression state's share of the ranks reached (`r`): Path points and charm cords. Idempotent; an older save is
+## brought up to its rank the first time the ledger checks.
+static func sync_unlocks(r: int) -> void:
+	var pts := 0
+	var cords := 0
+	for k: int in UNLOCKS:
+		if r >= k:
+			if String(UNLOCKS[k]) == "path":
+				pts += 1
+			else:
+				cords += 1
+	var ps := Travel.system_state("progression")
+	ps["ledger_pts"] = pts
+	ps["ledger_cords"] = cords
 
 
 ## What the Count keeps for a counter name.
@@ -118,11 +143,11 @@ func post() -> void:
 		var key := String(tpl[0])
 		if used.has(id) or (used.has(key) and tries < 40):
 			continue
-		used.append(id)
-		used.append(key)
 		var hard := int(tpl[3]) == 1
 		if list.size() == want - 1 and ng() > 0 and int(tpl[4]) == 0 and tries < 55:
 			continue                                          # the last posting of a Deeper Night is a Deeper one
+		used.append(id)                                   # (30 Nov: added before the check above, so a rejected one was lost)
+		used.append(key)
 		list.append({"t": id, "n": _target(tpl), "base": counter(key), "fb": int(Tally.data().get("falls", 0)), "s": 0, "hard": hard})
 	s["list"] = list
 	s["night"] = Days.current()
@@ -135,11 +160,7 @@ func post() -> void:
 func _ready() -> void:
 	name = "LongLedger"
 	add_to_group(&"long_ledger")
-	var t := Timer.new()
-	t.wait_time = 2.0
-	t.timeout.connect(_check)
-	t.autostart = true
-	add_child(t)
+	_t = CHECK_S + TickPhase.first(self, CHECK_S)        # (30 Nov: a plain Timer, against the tick-phase rule)
 	Events.boss_slain.connect(func(_id: String) -> void:
 		var d := Tally.data()
 		d["great"] = int(d.get("great", 0)) + 1)
@@ -152,10 +173,20 @@ static func reward(b: Dictionary) -> Vector2i:
 	return Vector2i(roundi((30.0 + (30.0 if hard else 0.0)) * mult), roundi((2.0 + (2.0 if hard else 0.0)) * mult))
 
 
+func _process(delta: float) -> void:
+	_t -= delta
+	if _t <= 0.0:
+		_t = TickPhase.next(_t, CHECK_S)
+		_check()
+
+
 func _check() -> void:
 	if not unlocked():
 		return
 	var s := st()
+	var ps := Travel.system_state("progression")
+	if not ps.has("ledger_pts"):
+		sync_unlocks(rank())
 	if int(s.night) != Days.current() or (s.list as Array).is_empty():
 		post()
 	var falls := int(Tally.data().get("falls", 0))
@@ -192,5 +223,11 @@ func _pay(b: Dictionary, s: Dictionary) -> void:
 		Events.toast.emit("Rank: %s. %s  +%d ember shards." % [rank_name(), String(Data.RANK_LINES[r]), 5 * r])
 		Chronicle.write("ledger_rank:%d" % r, "road", "The Long Ledger named the wanderer %s." % rank_name())
 		LedgerVoice.rank(self, r, String(Data.RANK_LINES[r]), ng())
-		rank_gained.emit(r)
+		sync_unlocks(r)
+		for k: int in UNLOCKS:
+			if k > before and k <= r:
+				Events.toast.emit(String(UNLOCK_LINES[UNLOCKS[k]]) % InputSetup.live_label("kindling", Settings.using_pad, "K") if String(UNLOCKS[k]) == "path" else String(UNLOCK_LINES[UNLOCKS[k]]))
+		var k2 = get_tree().get_first_node_in_group("progression")      # the Kindling's numbers: a cord more (kindling.gd)
+		if k2 != null:
+			k2.refresh()
 	Travel.save_soon()

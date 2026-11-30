@@ -26,7 +26,7 @@ const QUESTS := {
 		"choose": [{"slot": "focus", "rarity": 2}, {"slot": "lantern", "rarity": 2}],
 		"stands": {"at": Vector2(94.0, 314.5), "kind": "cairn"},
 		"outcome": {"": "Dunstan read the stick with his thumb, notch by notch, to the end. \"Forty-one out,\" he said, \"forty-one in.\" He went out to the downs with a spade and did not come back till the cairn over Wat was as high as his chest."}},
-	"long_round": {"name": "The Long Round", "giver": "fennick", "zone": "road", "offer": true, "avail": "kindled:1",
+	"long_round": {"name": "The Long Round", "giver": "fennick", "zone": "road", "offer": true, "avail": "qd:spire_lamps,stage:5",
 		"where": "Old Fennick, on his round in Hearthward",
 		"text": "Fennick lights the lamps of Hearthward every night, and has since the Night. The road-lanterns out past the March Wall he lights no longer: he says his knees, and the Wall. He wants three kindled, one inside the West Gate, one outside it, one beyond the East Gate, and the lantern at the East Gate looked at. The round is a long one. Do not walk it, if you have a horse.",
 		"steps": [
@@ -45,7 +45,7 @@ const QUESTS := {
 		"leaves": {"lit": {"at": Vector2(267.0, 87.75), "prop": "lantern_lit"}, "stood": {"at": Vector2(267.0, 87.75), "prop": "lantern"}},
 		"outcome": {"lit": "Fennick turned the tag over, and over again. \"I shut it,\" he said. \"On the Hierarch's word. And lit the road in the dark for them I'd shut out, so that it would look like I hadn't.\" He walked the round that night as far as the Wall, and stood a long while at the gate, in the light you had left him, and went through.",
 			"stood": "Fennick turned the tag over, and over again. \"I shut it,\" he said. \"On the Hierarch's word. And you stood it up and left the wick for me.\" He walked the round that night as far as the Wall, and lit the East Gate's lantern himself, with his own hand, and went through."}},
-	"bryn_iron": {"name": "Iron for the Hundred and Two", "giver": "bryn", "zone": "weirford", "offer": true, "avail": "kindled:1",
+	"bryn_iron": {"name": "Iron for the Hundred and Two", "giver": "bryn", "zone": "weirford", "offer": true, "avail": "qd:wf_watch",
 		"where": "Bryn Gale, at the Weirford forge",
 		"text": "Bryn did the Lines' iron once, and has never said what for. It was tags: a hundred and two, stamped with a name each, forged before the war-band marched so that nobody would lie in the Lines unnamed. They never went. The tags have hung on the smithy wall nine winters. They want to be at the war-band's grave while the iron still rings.",
 		"steps": [
@@ -62,7 +62,7 @@ const QUESTS := {
 		"choose": [{"slot": "focus", "rarity": 3}, {"slot": "girdle", "rarity": 3}, {"slot": "vestment", "rarity": 3}],
 		"stands": {"at": Vector2(-279.0, 205.5), "kind": "slabs"},
 		"outcome": {"": "Bryn counted what you brought back, one tag, and put it on the anvil. B. GALE. Not for a grave: for a muster. \"I made my own,\" he said. \"I forged it with the rest, and I did not go. I have been waiting nine winters for somebody to ask why.\" He hung it on the hook by the door, where it could be seen."}},
-	"wren_gran": {"name": "Gran Ide's Lantern", "giver": "wren", "zone": "weirford", "offer": true, "avail": "kindled:1",
+	"wren_gran": {"name": "Gran Ide's Lantern", "giver": "wren", "zone": "weirford", "offer": true, "avail": "qd:wf_watch",
 		"where": "Sedge, at the well in Weirford",
 		"text": "Sedge's gran sits on the bridge facing south every night and will not say why. She cooked for the Lines before the war-band went in. Sedge is not allowed past the second stone and so cannot walk her; Sedge says she can. Walk her gran to the palisade gate, give her a lamp to leave there, and bring her back.",
 		"steps": [

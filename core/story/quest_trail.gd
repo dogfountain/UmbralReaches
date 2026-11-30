@@ -27,6 +27,9 @@ const TextDirector := preload("res://ui/text_director.gd")
 const Hud := preload("res://ui/hud.gd")
 const RealmLayout := preload("res://core/world/realm/realm_layout.gd")
 const QuestTrack := preload("res://core/story/quest_track.gd")
+const HudPrefs := preload("res://ui/hud_prefs.gd")
+const TaskLedger := preload("res://core/util/task_ledger.gd")       ## (30 Nov, perf audit PERF-1: every pool task is waited out before the quit)
+const TickPhase := preload("res://core/util/tick_phase.gd")
 
 const LOOK := 150.0                ## a checkpoint is at most this far ahead along the route; the place shows only nearer
 const REACH := 20.0                ## this close to a checkpoint (along the way), it jumps on to the next
@@ -91,7 +94,7 @@ func _process(delta: float) -> void:
 	if _pending > 0:
 		_wait += delta
 	if _poll <= 0.0:
-		_poll = 0.2
+		_poll = TickPhase.next(_poll, 0.2)
 		Phys.at_tick(_tick)                      # its guide point is seated by ray: on the physics tick (physics on its own thread)
 
 
@@ -140,6 +143,8 @@ func _quiet(p: Player) -> bool:
 	var hud := tree.get_first_node_in_group(&"hud") as Hud
 	if hud != null and not hud.staged_in():
 		return true
+	if not HudPrefs.marks_in_world():
+		return true                           # Settings > Interface > Guidance Marks: Compass Only or Off (the waypoint goes too)
 	var td := TextDirector.of(self)
 	return td != null and (td.in_combat() or td.narration_or_dialogue())
 
@@ -216,7 +221,7 @@ func _build(here: Vector3, foot: Vector3) -> void:
 		var res := NavigationPathQueryResult3D.new()
 		_pending += 1
 		# the task holds only the query and its result, never this node (_exit_tree waits for it)
-		var task := WorkerThreadPool.add_task(func() -> void: NavigationServer3D.query_path(q, res))
+		var task := TaskLedger.add(Callable(NavigationServer3D, "query_path").bind(q, res), "quest_trail leg")       # (an engine method: no script held)
 		_jobs.append([task, req, i, res])
 	if _pending == 0:
 		_finish_legs(false)
@@ -227,17 +232,17 @@ func _collect() -> void:
 	var k := 0
 	while k < _jobs.size():
 		var job: Array = _jobs[k]
-		if not WorkerThreadPool.is_task_completed(int(job[0])):
+		if not TaskLedger.done(int(job[0])):
 			k += 1
 			continue
-		WorkerThreadPool.wait_for_task_completion(int(job[0]))
+		TaskLedger.wait(int(job[0]))
 		_jobs.remove_at(k)
 		_leg_done(int(job[1]), int(job[2]), job[3] as NavigationPathQueryResult3D)
 
 
 func _exit_tree() -> void:
 	for job: Array in _jobs:
-		WorkerThreadPool.wait_for_task_completion(int(job[0]))
+		TaskLedger.wait(int(job[0]))
 	_jobs.clear()
 
 

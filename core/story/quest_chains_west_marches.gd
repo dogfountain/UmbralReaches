@@ -3,7 +3,7 @@ extends RefCounted
 ## quest_chains.gd take these in their west-marches blocks). Step kinds as quest_chains.gd's header.
 ##   wf_wheel   The Stopped Wheel (Osk the miller): put down the Drowned Reeve, bring the sluice key from the drowned shrine
 ##   wf_watch   The Lamp on the Lines (Captain Cassel): carry a signal lamp to the siege tower, put down the Gate-Breaker
-##   wf_lights  Lights for the Sunk (Sister Ennis): three votive boats off the banks, set at the drowned shrine
+##   wf_lights  Lights on the Sorrow (Sister Ennis): three votive boats off the banks, set at the drowned shrine
 ##   wf_crown   The Voice in the Head (Old Tolliver): three rubbings off the colossus, then silence the Speaking Crown
 ## House style (docs/LORE.md): terse, concrete, dark.
 
@@ -31,7 +31,7 @@ const QUESTS := {
 		"choose": [{"slot": "focus", "rarity": 1}, {"slot": "girdle", "rarity": 1}],
 		"outcome": {"": "Osk threw the sluice and the wheel took the weight. He stood and listened to it for a minute. What he said was the price of flour."}},
 	"wf_watch": {"name": "The Lamp on the Lines", "giver": "cassel", "where": "Captain Cassel, at the Weirford watch post", "zone": "weirford",
-		"offer": true,
+		"offer": true, "avail": "qd:wf_wheel",
 		"text": "The Marches' war-band never stood down, and nobody at Weirford has seen the Lines in nine years. Cassel will not send four men to count them. He will send a lamp: carried to the top of the siege tower and left burning, so that whatever is out there knows it is being watched. The Gate-Breaker walks the outer earthwork between the lamp and the road home.",
 		"steps": [
 			{"kind": "find", "text": "Take a lit signal lamp from the rack at the Weirford watch post"},

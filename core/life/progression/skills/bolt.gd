@@ -20,9 +20,9 @@ func _every() -> int:
 	return int(DB.get_mod("lash_every", 3))
 
 
-func pips(_book: SkillBook) -> Vector2i:
+func pips(book: SkillBook) -> Vector2i:
 	var n := _every()
-	var now := Time.get_ticks_msec() * 0.001
+	var now := _clock(book)                       # game seconds, as SkillBolt's window (WAN-19, 30 Nov)
 	if now - _last > CHAIN_WINDOW:
 		return Vector2i(0, n)
 	return Vector2i(_chain % n, n)
@@ -31,19 +31,19 @@ func pips(_book: SkillBook) -> Vector2i:
 func primed(book: SkillBook) -> bool:
 	if book.player and (book.player.get("_riposte_ready") == true or _slip(book.player)):
 		return true
-	var now := Time.get_ticks_msec() * 0.001
+	var now := _clock(book)
 	return now - _last <= CHAIN_WINDOW and _chain % _every() == _every() - 1
 
 
-func _slip(p: Node) -> bool:
-	return float(p.get_meta(&"slip_lash_until", 0.0)) > Time.get_ticks_msec() * 0.001
+func _slip(p: Player) -> bool:
+	return float(p.get_meta(&"slip_lash_until", 0.0)) > p.now()
 
 
 func cast(book: SkillBook, _charge: float) -> bool:
 	var p := book.player
 	var r := int(DB.get_mod("bolt", 0))
 	var power := float(DB.get_mod("power", 1.0))
-	var now := Time.get_ticks_msec() * 0.001
+	var now := _clock(book)
 	_chain = _chain + 1 if now - _last <= CHAIN_WINDOW else 1
 	_last = now
 	var riposte := p.consume_riposte()

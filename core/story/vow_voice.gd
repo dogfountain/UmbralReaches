@@ -1,5 +1,6 @@
 extends RefCounted
-## A line for each vow sworn (the eighteen of core/life/progression/vows.gd): said as a subtitle with a bell and a held chord (`vow_sworn`), in the wanderer's own
+## A line for each vow sworn (the eighteen of core/life/progression/vows.gd; "bounty" and "seals" are the two that replaced the
+## cartographer's and the keeper's, whose old picks vows.gd reads as the new): said as a subtitle with a bell and a held chord (`vow_sworn`), in the wanderer's own
 ## register, which is to say almost never: plain, one sentence, no explanation. Called from Vows.choose. No class_name.
 
 const CueBank := preload("res://core/audio/cue_bank.gd")
@@ -19,11 +20,11 @@ const LINES := {
 	"emberroad": "You are kin to the road of fires. It will set you down clean.",
 	"unburdened": "Every twenty-fifth, a wound mended. The dead are generous.",
 	"spoils": "After a great one falls, the world is briefly fuller. Use it.",
-	"cartographer": "You will draw the country with your boots, and be paid in ash.",
+	"bounty": "A named thing put down is one name fewer on the road. The dark gives a little back for each.",
 	"hardened": "The deadly country is only country that has not yet been argued with.",
 	"count": "The Count's lantern. Every foe you put down is a name it will not have to read.",
 	"longnight": "The night is long and you have decided it need not be quite so.",
-	"keeper": "The door remembers who rang. You have been remembered before. You will be again.",
+	"seals": "A seal is something somebody shut and trusted to stay shut. You are the answer they did not expect.",
 }
 
 

@@ -104,6 +104,8 @@ func _ready() -> void:
 	body.add_child(cs)
 	add_child(body)
 	add_child(rig)
+	set_meta(&"cine_h", rig.head_top())               # the conversation's lens and a scene's anchor read his height (audit CAM-18)
+	set_meta(&"cine_eye", rig.head_top() - 0.16)      # ... and his eyes (DwarfRig: the head's centre, H + 0.81)
 	_rig_sit = rig
 	if wanders and seated:
 		_rig_stand = DwarfRig.make({"seated": false, "seed": seed_n if seed_n != 0 else hash(name), "hat": hat})

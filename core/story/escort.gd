@@ -14,12 +14,12 @@ extends WardTarget
 ## Step data: path [Vector2], hp, label (the frame's title), rig (villager_rig options), ambush.
 
 signal arrived
-signal fell(checkpoint: int)
 signal reached(checkpoint: int)
 
 const Kit := preload("res://core/story/encounter_kit.gd")
 const Rig := preload("res://core/life/village/villager_rig.gd")
 const Life := preload("res://core/npc/npc_life.gd")
+const TickPhase := preload("res://core/util/tick_phase.gd")
 
 const SPEED := 1.55            ## m/s: a walking pace the wanderer can keep beside
 const FAR := 14.0              ## the wanderer further than this: it stops and waits
@@ -123,7 +123,7 @@ func tick(delta: float) -> void:
 		return
 	_scan_t -= delta
 	if _scan_t <= 0.0:
-		_scan_t = SCAN_S
+		_scan_t = TickPhase.next(_scan_t, SCAN_S)
 		_scan(SCAN_S)
 	attacked = maxf(attacked - delta, 0.0)
 	hurt_t += delta
@@ -232,7 +232,6 @@ func _fall() -> void:
 	Kit.clear_foes(foes)
 	_ambushed.erase(checkpoint)
 	Events.toast.emit("%s has fallen. They get up again at the last waymark." % String(step.get("label", "The walker")))
-	fell.emit(checkpoint)
 
 
 func _revive() -> void:

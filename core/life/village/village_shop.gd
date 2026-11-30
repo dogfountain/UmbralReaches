@@ -4,14 +4,20 @@ extends RefCounted
 ##           each restores something), relic fragments, and anything ItemDB prices
 ##   keep    the Kindled Keg's slate: ale (eases the Gloom), a round for the room (the regulars
 ##           toast you and remember it), rumours (each points at a task, a place or a person)
-## Everything costs grave ash. Goods have a stock that comes back each village night (and on load);
+## Everything costs grave ash. Goods have a stock that comes back each night (the saved night, core/story/days.gd: a night
+## passes at a camp; 30 Nov, SYS-8 with the systems seat: it came back every 600 s of the old village clock), and on load;
 ## projects are bought once. stock(who) -> rows for the shop; buy(who, id) -> {ok, say}.
+## (30 Nov, NPC-7) and the nameless ones who promised trade and had none: the stall-keepers of each settlement's market
+## (stall_<settlement>_<n>: the crowd's traders, settle_crowd.gd) and the roads' peddlers (peddler: wayfarers.gd), a few
+## rows each, opened through trade_spot.gd. Food mends Wounds (`mend`) or eases the Gloom (`ease`) at once, as the Keg's
+## ale does; the rest is the valley's own materials, at a little over the Hearth's prices.
 ## Load by path: const VillageShop := preload("res://core/life/village/village_shop.gd")
 
 const Cast := preload("res://core/life/village/village_cast.gd")
 const VState := preload("res://core/life/village/village_state.gd")
 const Book := preload("res://core/story/quest_book.gd")
 const HearthDB := preload("res://core/life/progression/hearth_db.gd")
+const Days := preload("res://core/story/days.gd")
 
 const EastVillage := preload("res://core/life/village/village_east_marches.gd")   ## the east marches: Orrin Vail's stall
 const Towns := preload("res://core/life/village/village_reach_towns.gd")   ## the towns: Gorse's smokehouse, the Last Lamp
@@ -26,6 +32,55 @@ const MERCHANTS := {
 	"orrin": EastVillage.MERCHANT_ORRIN,
 	# --- the towns ---
 	"gorse": Towns.MERCHANTS["gorse"], "vell": Towns.MERCHANTS["vell"],
+	# --- the markets' stall-keepers and the roads' peddlers (30 Nov, NPC-7) ---
+	"stall_h_0": {"name": "The green's bread stall", "greet": "Black bread, a day old. Salt. It's ash or it's nothing, love."},
+	"stall_h_1": {"name": "The chandler's board", "greet": "Tallow, wick, a pot of broth on the coals. Hurry. The broth's going."},
+	"stall_reedholm_0": {"name": "The eel rack", "greet": "Smoked this morning, if there was a morning. Eat it on the road."},
+	"stall_reedholm_1": {"name": "The net-shed's board", "greet": "What the nets brought up that isn't fish. Don't ask what was holding it."},
+	"stall_fallowmere_0": {"name": "The Order's bread cart", "greet": "The Order's loaf. The brothers bake it for the road and the dead. You're the road."},
+	"stall_fallowmere_1": {"name": "The tithe barn's door", "greet": "What the tithe didn't want. It's still good. Mostly."},
+	"stall_lastlight_0": {"name": "The last stall before the climb", "greet": "Cheese, hard as the road. Buy it here; there's nothing past the gate."},
+	"stall_lastlight_1": {"name": "The pilgrims' leavings", "greet": "They leave what they can't carry up. I sell what they leave."},
+	"peddler": {"name": "A peddler's pack", "greet": "Everything I own is on my back, and some of it's for sale. Quick, before the dark notices us stopped."},
+}
+
+## Bread, broth and the like: `mend` Wounds closed, or `ease` Gloom taken off, at once (buy()).
+const STALL_GOODS := {
+	"stall_h_0": [
+		{"id": "bread", "name": "A heel of black bread", "glyph": "heart", "price": 3, "stock": 3, "mend": 14.0,
+			"text": "Dense and sour. Closes 14 Wounds at once.", "say": "Chew it slow. It fights back."},
+		{"id": "ash_bloom", "item": "ash_bloom", "price": 6, "stock": 2, "say": "Off the churchyard wall. Don't tell Abel."}],
+	"stall_h_1": [
+		{"id": "broth", "name": "A cup of broth", "glyph": "mug", "price": 3, "stock": 3, "ease": 10.0,
+			"text": "Bones and barley, too hot. Takes 10 Gloom off at once.", "say": "Mind your tongue. Mind it more than that."},
+		{"id": "grave_iron", "item": "grave_iron", "price": 11, "stock": 1, "say": "A hinge off the old lych gate. Iron's iron."}],
+	"stall_reedholm_0": [
+		{"id": "eel", "name": "A twist of smoked eel", "glyph": "heart", "price": 4, "stock": 3, "mend": 22.0,
+			"text": "Oily, black and good. Closes 22 Wounds at once.", "say": "Skin and all. The skin's the best of it."},
+		{"id": "ash_bloom", "item": "ash_bloom", "price": 6, "stock": 2, "say": "Grows on the stilts. Pale as an eel's belly."}],
+	"stall_reedholm_1": [
+		{"id": "grave_iron", "item": "grave_iron", "price": 10, "stock": 2, "say": "Out of the mere. Pull it from the weed yourself next time."},
+		{"id": "relic_fragment", "item": "relic_fragment", "price": 16, "stock": 1, "say": "A bit of a saint, or a bell. The nets don't say."}],
+	"stall_fallowmere_0": [
+		{"id": "loaf", "name": "The Order's loaf", "glyph": "heart", "price": 3, "stock": 4, "mend": 16.0,
+			"text": "Brown, heavy, stamped with the Order's lamp. Closes 16 Wounds at once.", "say": "Say the word over it, or don't. It feeds the same."},
+		{"id": "ash_bloom", "item": "ash_bloom", "price": 5, "stock": 3, "say": "From the strips. It grows where they're buried."}],
+	"stall_fallowmere_1": [
+		{"id": "grave_iron", "item": "grave_iron", "price": 10, "stock": 1, "say": "A plough-share's point. The field won't miss it."},
+		{"id": "ember_shard", "item": "ember_shard", "price": 10, "stock": 1, "say": "It was in the tithe. Nobody knows who tithed it."}],
+	"stall_lastlight_0": [
+		{"id": "cheese", "name": "A wedge of hard cheese", "glyph": "heart", "price": 4, "stock": 3, "mend": 20.0,
+			"text": "Mountain cheese, rind and all. Closes 20 Wounds at once.", "say": "It keeps. Longer than you will, up there."},
+		{"id": "spirit", "name": "A nip of pine spirit", "glyph": "mug", "price": 5, "stock": 2, "ease": 16.0,
+			"text": "It burns all the way down. Takes 16 Gloom off at once.", "say": "One. Two and you'll see the summit from here."}],
+	"stall_lastlight_1": [
+		{"id": "relic_fragment", "item": "relic_fragment", "price": 14, "stock": 2, "say": "A pilgrim's. He went up light."},
+		{"id": "ember_shard", "item": "ember_shard", "price": 9, "stock": 1, "say": "From the Bellfall. Still warm, they swear."}],
+	"peddler": [
+		{"id": "hardtack", "name": "Hard tack, wrapped", "glyph": "heart", "price": 3, "stock": 3, "mend": 12.0,
+			"text": "Road biscuit. Closes 12 Wounds at once, if your teeth hold.", "say": "Soak it in something. Anything."},
+		{"id": "ash_bloom", "item": "ash_bloom", "price": 7, "stock": 2, "say": "Picked off a barrow. I said a word first."},
+		{"id": "grave_iron", "item": "grave_iron", "price": 12, "stock": 1, "say": "From a gate on the old road. The gate wasn't using it."}],
 }
 
 const GOODS := {
@@ -38,7 +93,7 @@ const GOODS := {
 			"say": "Bell-bronze, or a saint. Don't ask which. The fires won't."},
 	],
 	"keep": [
-		{"id": "ale", "name": "A mug of the Keg's ale", "glyph": "mug", "price": 1, "stock": 3,
+		{"id": "ale", "name": "A mug of the Keg's ale", "glyph": "mug", "price": 4, "stock": 3,         # (30 Nov: 1 ash for 14 Gloom was Gloom for nothing)
 			"text": "Warm, brown and bitter. Takes 14 Gloom off at once: drink it for the walk. In my fire, where the Gloom is already falling, you will not see it.",
 			"say": "Mind the foam. It's the only thing in the valley that rises."},
 		{"id": "round", "name": "Stand the room a round", "glyph": "mugs", "price": 6, "stock": 1,
@@ -79,9 +134,8 @@ static var _night := -1
 static var _slot := -1            ## the save slot the sold list belongs to
 
 
-static func _restock(tree: SceneTree) -> void:
-	var v := tree.get_first_node_in_group(&"village_root") if tree else null      # (by group, not a walk of the tree by name)
-	var n := int(v.get("nights")) if v else 0
+static func _restock(_tree: SceneTree) -> void:
+	var n := Days.current()                        # the saved night (it was the village clock's count of its own 600 s nights)
 	if n != _night or _slot != Travel.slot:
 		_night = n
 		_slot = Travel.slot
@@ -99,7 +153,7 @@ static func stock(who: String, tree: SceneTree) -> Array:
 			if VState.test(String(w.get("if", "")), ws, tree):
 				out.append({"id": String(w.id), "name": String(w.text), "text": String(w.get("info", w.get("say", ""))),
 					"price": int(w.price), "glyph": String(w.get("glyph", w.id)), "left": -1, "group": "For the village"})
-	for g: Dictionary in GOODS.get(who, []):
+	for g: Dictionary in goods_of(who):
 		var left := int(g.stock) - int(_sold.get("%s/%s" % [who, g.id], 0))
 		var row := {"id": String(g.id), "price": int(g.price), "left": left, "group": "Goods"}
 		if g.has("item"):
@@ -128,7 +182,7 @@ static func stock(who: String, tree: SceneTree) -> Array:
 			r["left"] = 0
 			why = "The room has nothing new tonight."      # never sell ash for "nothing new"
 		elif int(r.left) == 0:
-			why = "Sold out until tomorrow night."
+			why = "Sold out until the next night (make camp at a fire)."
 		elif ash < int(r.price):
 			why = "You need %d more grave ash." % (int(r.price) - ash)
 		r["ok"] = why == ""
@@ -172,6 +226,9 @@ static func buy(who: String, id: String, tree: SceneTree) -> Dictionary:
 		if row.has("item"):
 			Travel.give(String(row.item), 1)              # an item on any merchant's board is handed over (it was only the ash-wife's)
 			say = _goods_say(who, id, "Here.")
+		elif STALL_GOODS.has(who):
+			_eat(who, id, tree)
+			say = _goods_say(who, id, "Here.")
 		match id:
 			"ale":
 				var p := tree.get_first_node_in_group(Groups.PLAYER) if tree else null
@@ -191,8 +248,27 @@ static func buy(who: String, id: String, tree: SceneTree) -> Dictionary:
 	return {"ok": true, "say": say}
 
 
+## A merchant's goods rows (the named ones' and the stall-keepers' and peddlers').
+static func goods_of(who: String) -> Array:
+	return GOODS.get(who, STALL_GOODS.get(who, []))
+
+
+## The food rows' effects: Wounds closed or Gloom eased at once (the stall-keepers' and the peddlers' bread, broth, eel...).
+static func _eat(who: String, id: String, tree: SceneTree) -> void:
+	var p := tree.get_first_node_in_group(Groups.PLAYER) as Player if tree else null
+	if p == null:
+		return
+	for g: Dictionary in goods_of(who):
+		if String(g.id) != id:
+			continue
+		if float(g.get("mend", 0.0)) > 0.0:
+			p.vitals.mend(float(g.mend))
+		if float(g.get("ease", 0.0)) > 0.0:
+			p.add_gloom(-float(g.ease))
+
+
 static func _goods_say(who: String, id: String, fallback: String) -> String:
-	for g: Dictionary in GOODS.get(who, []):
+	for g: Dictionary in goods_of(who):
 		if String(g.id) == id and String(g.get("say", "")) != "":
 			return String(g.say)
 	return fallback
@@ -256,7 +332,7 @@ static func _hearth_rows(who: String, tree: SceneTree, out: Array) -> void:
 			text += " Takes %d relic fragment." % int(w.frag)
 		out.append({"id": "work:" + String(w.id), "name": String(w.name), "text": text, "price": int(w.price),
 			"glyph": String(w.glyph), "left": -1, "group": "For the fires", "ok": why == "", "why": why, "hearth": true})
-	if h and bool(h.call("shards_supported")):
+	if h:                                                  # (shards are always supported: hearth.gd, 30 Nov)
 		var why := String(h.call("why_not_smelt"))
 		out.append({"id": "smelt", "name": "Smelt ash into an ember shard", "price": int(HearthDB.SMELT.ash),
 			"text": "Hild renders %d grave ash down to one ember shard, for raising and reforging your gear at a fire." % int(HearthDB.SMELT.ash),

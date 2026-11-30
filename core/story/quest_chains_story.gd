@@ -4,7 +4,8 @@ extends RefCounted
 ## standing for it (docs/STORY.md). Listed by quest_chains.gd under `# --- the story's long tasks ---`; their
 ## pickups' scenes are CONVS here, registered with dialogue_db.gd. House style (docs/LORE.md): terse, concrete, dark.
 ##
-##   aurel_edicts  The Third Edict (Perrin Aldwyn)   road, Chapel, Lastlight road, the Crossing's foot; restore, leave or scratch the clause. Aurel answers
+##   aurel_edicts  The Third Edict (Perrin Aldwyn)   road, Chapel, Lastlight road, the Rift, the ward landing at the head of the Ward Stair (short of
+##                                                   the summit ward: never on the Warden's dais); restore, leave or scratch the clause. Aurel answers
 ##   lamp_road     The Lamp-Road (Odile Frane)       a coal carried the whole road, three times, a vigil at the first post; the lamps face the Stair or home
 ##   name_on_roll  The Name on the Roll (Ione Marsh) the Ninth's camp, the Waiting Field, the Barrow Field's Tally; whose name goes in the roll
 ##   horn_end      What the Horn Was For (Lowe)      the plinth, the hauling furrow, the skull's gate; sing the note down, break the horn, or leave it
@@ -15,11 +16,13 @@ const GIVER_NAMES := {"perrin": "Perrin Aldwyn", "odile": "Odile Frane", "ione":
 const ORDER := ["aurel_edicts", "lamp_road", "name_on_roll", "horn_end", "vow_cell"]
 
 const AURELS_RIM := Vector2(0.0, -67.6) + Endgame.O2           ## the stair's head on the Ward Crag, short of the ward: where the third stele stands
+## The ward landing (art/models/rift_way_layout.json "rift_ward_landing": x -4..9.6, z -71.15..-64.6 in the rift's own frame, y 25.2): the
+## desk, the steles and the vigil all stand on it, south of the ward's line (z -70.9) and clear of the stair's lane (x 0..6).
 
 const QUESTS := {
-	"aurel_edicts": {"name": "The Third Edict", "giver": "perrin", "zone": "road", "offer": true, "avail": "bosses:1",
+	"aurel_edicts": {"name": "The Third Edict", "giver": "perrin", "zone": "road", "offer": true, "avail": "boss:r37_hierarch",
 		"where": "Perrin Aldwyn, the scribe at the Chapel's yard",
-		"text": "Perrin cut the Hierarch's three edicts onto the steles, and he cut the third short. He has copied the missing half ten thousand times in his head and it will not come out as a threat. He wants someone who can read to go to the stone at the Crossing's foot and see what is cut there now, and to tell him the truth of it. First his copy-book, where he hides it from himself in the Chapel's nave. Then the road's stones, to read his copies against. Then the way he ran, the morning of the Night, back from the Stair.",
+		"text": "Perrin cut the Hierarch's three edicts onto the steles, and he cut the third short. He has copied the missing half ten thousand times in his head and it will not come out as a threat. He wants someone who can read to go to the steles at the head of the Ward Stair, before the summit ward, and see what is cut there now, and to tell him the truth of it. First his copy-book, where he hides it from himself in the Chapel's nave. Then the road's stones, to read his copies against. Then the way he ran, the morning of the Night, back from the Stair.",
 		"steps": [
 			{"kind": "find", "text": "Take Perrin's copy-book from the lectern in the Chapel's nave, where he hides it from himself"},
 			{"kind": "clues", "at": Vector2(-150.0, 79.5), "r": 14.0, "need": 2, "label": "The road's edict stones",
@@ -30,31 +33,31 @@ const QUESTS := {
 					{"key": "slip", "at": Vector2(-138.0, 78.0), "prop": "mark", "name": "a slip of the chisel", "text": "The second edict ends in a long gouge, as if the hand had slipped and nobody dressed it. In the book, a note: this is where I stopped to listen to the bells. He had said, that morning: do not cut the third until the bells begin. They began."},
 				]},
 			{"kind": "tracks", "r": 12.0, "label": "The scribe's flight",
-				"text": "Follow the way Perrin ran, the morning of the Night, from the Crossing's foot back to the road ({n}/{of})",
+				"text": "Follow Perrin's flight back the way it came, the morning of the Night: from the road to the Rift, and up the Ward Stair to where he ran from ({n}/{of})",
 				"marks": [
 					{"at": Vector2(481.25, 49.25), "text": "A drop of ink, long dried, black on a white stone. Then another beyond it, a stride on. He ran with the pen still in his hand and the lid off the pot."},
 					{"at": Vector2(477.25, 17.25), "text": "A satchel strap, snapped, snagged on a thorn. The leather is stained along one edge with the shape of a book. He did not stop for it. He stopped later, for something else."},
-					{"at": Vector2(469.5, -52.5), "text": "Knee-prints in the frost-hardened ground, two, side by side, where a man knelt a moment and got up. Beside them, a smear of ink in the shape of a clause: AND THEN. The rest is rubbed away by a sleeve."},
-					{"at": Vector2(477.45, -81.0), "text": "A wax tablet, face down, trampled. On the back, in a different hand, fine and level: Do not be afraid of what I ask. Write it all."},
+					{"at": Vector2(470.0, -49.0), "text": "Knee-prints in the ash at the crag's door, two, side by side, where a man knelt a moment and got up. Beside them, a smear of ink in the shape of a clause: AND THEN. The rest is rubbed away by a sleeve."},
+					{"at": Vector2(465.8, -66.0), "text": "At the head of the stair, a wax tablet, face down, trampled. On the back, in a different hand, fine and level: Do not be afraid of what I ask. Write it all."},
 				]},
 			{"kind": "clues", "at": AURELS_RIM, "r": 12.0, "need": 2, "label": "The scribe's desk at the stair's head",
 				"text": "Search the scribe's desk at the stair's head for what was dictated here ({n}/{of} read)",
 				"clues": [
-					{"key": "desk", "at": Vector2(460.5, -117.6), "name": "the scribe's desk", "text": "A stone table with a groove for a ruler and a ring where a pot stood. A cushion, still, on the stone seat, worn to the shape of one man. Whatever the Hierarch dictated, he dictated it here, patiently, at a desk."},
-					{"key": "board", "at": Vector2(470.4, -121.5), "name": "the dictation board", "text": "A slate with a wet-sponge mark across it and, in the corner, a line nobody wiped: until the last of you is through, and then I follow. A second hand, a clerk's, has struck through the last four words, then written them in again, then struck them through."},
-					{"key": "wax", "at": Vector2(466.5, -114.9), "name": "a wax tablet", "text": "The wax is soft still, as wax should not be after nine winters. A thumbprint in the corner. Under the stylus's furrows: I hold the door so that you may pass. When you have passed, I will shut it behind you, and then I will follow. You have only to be through."},
+					{"key": "desk", "at": Vector2(461.4, -68.8), "name": "the scribe's desk", "text": "A stone table with a groove for a ruler and a ring where a pot stood. A cushion, still, on the stone seat, worn to the shape of one man. Whatever the Hierarch dictated, he dictated it here, patiently, at a desk."},
+					{"key": "board", "at": Vector2(472.4, -68.4), "name": "the dictation board", "text": "A slate with a wet-sponge mark across it and, in the corner, a line nobody wiped: until the last of you is through, and then I follow. A second hand, a clerk's, has struck through the last four words, then written them in again, then struck them through."},
+					{"key": "wax", "at": Vector2(462.2, -69.6), "name": "a wax tablet", "text": "The wax is soft still, as wax should not be after nine winters. A thumbprint in the corner. Under the stylus's furrows: I hold the door so that you may pass. When you have passed, I will shut it behind you, and then I will follow. You have only to be through."},
 				]},
-			{"kind": "order", "at": Vector2(465.0, -117.9), "label": "The three edicts",
+			{"kind": "order", "at": Vector2(469.2, -70.2), "label": "The three edicts",
 				"text": "Touch the three edict-stones in the order they were cut: the first, the second, the third",
 				"things": [
-					{"key": "one", "at": Vector2(462.2, -119.9), "prop": "mark", "name": "the first edict stone", "verb": "Read", "text": "The first stone. EVERY SOUL ON THE ROAD. The cold is a small thing against it."},
-					{"key": "two", "at": Vector2(466.6, -117.3), "prop": "mark", "name": "the second edict stone", "verb": "Read", "text": "The second stone. NO FIRE BELOW THE STAIR. The air gets colder, and the sky above the Crossing turns a little faster."},
-					{"key": "three", "at": Vector2(471.4, -119.7), "prop": "mark", "name": "the third edict stone", "verb": "Read", "text": "The third stone. I WILL HOLD THE DOOR UNTIL THE LAST OF YOU IS THROUGH. It is cut cleanly to the end, and then there is a second line below, ragged, scratched with a nail: one is still on the Stair."},
+					{"key": "one", "at": Vector2(467.2, -70.3), "prop": "mark", "name": "the first edict stone", "verb": "Read", "text": "The first stone. EVERY SOUL ON THE ROAD. The cold is a small thing against it."},
+					{"key": "two", "at": Vector2(469.2, -70.2), "prop": "mark", "name": "the second edict stone", "verb": "Read", "text": "The second stone. NO FIRE BELOW THE STAIR. The air gets colder, and the sky above the Crossing turns a little faster."},
+					{"key": "three", "at": Vector2(471.2, -70.1), "prop": "mark", "name": "the third edict stone", "verb": "Read", "text": "The third stone. I WILL HOLD THE DOOR UNTIL THE LAST OF YOU IS THROUGH. It is cut cleanly to the end, and then there is a second line below, ragged, scratched with a nail: one is still on the Stair."},
 				],
 				"order": ["one", "two", "three"],
 				"wrong": "The stone is cold and says nothing. It was cut in an order, and the order is the whole of what it is. Begin at the first.",
 				"done": "One, two, three. The stones hum low, like a choir that has been told to wait."},
-			{"kind": "vigil", "at": Vector2(465.0, -117.9), "r": 9.0, "time": 60.0, "gloom": 0.6, "label": "The third stone", "noun": "stele", "prop": "cairn",
+			{"kind": "vigil", "at": Vector2(468.4, -68.2), "r": 6.0, "wave_r": 2.6, "time": 60.0, "gloom": 0.6, "label": "The third stone", "noun": "stele", "prop": "cairn",
 				"waves": [{"at": 12.0, "kinds": ["husk"], "n": 2, "say": "Aurel: \"You came to read. Read, then. I will not hurry you.\""},
 					{"at": 30.0, "kinds": ["gaunt", "husk"], "n": 3, "say": "Aurel: \"Do you see it? It says what it says. I never asked to be believed.\""},
 					{"at": 46.0, "kinds": ["husk"], "n": 2, "say": "Aurel: \"The clerk who cut it was afraid of me. I wish he had not been.\""}],
@@ -66,14 +69,14 @@ const QUESTS := {
 		"alt": {"follow": {7: "Tell Perrin the clause is back in the stone"}, "leave": {7: "Tell Perrin the stone is as he cut it"}, "scratch": {7: "Tell Perrin the stone is scratched clean"}},
 		"reward": {"ash": 42, "items": {"relic_fragment": 2, "ember_shard": 2}},
 		"choose": [{"set": "tally", "slot": "focus", "rarity": 3}, {"set": "tally", "slot": "vestment", "rarity": 3}, {"set": "tally", "slot": "girdle", "rarity": 3}],
-		"leaves": {"follow": {"at": Vector2(465.0, -117.0), "prop": "lantern_lit"}, "leave": {"at": Vector2(465.0, -117.0), "prop": "mark"}, "scratch": {"at": Vector2(465.0, -117.0), "prop": "slate"}},
+		"leaves": {"follow": {"at": Vector2(470.2, -68.8), "prop": "lantern_lit"}, "leave": {"at": Vector2(470.2, -68.8), "prop": "mark"}, "scratch": {"at": Vector2(470.2, -68.8), "prop": "slate"}},
 		"outcome": {
 			"follow": "Perrin read the clause aloud at his fire, twice, in a voice that was not his scribe's. 'And then I follow.' He put the pen down. 'Then it was a promise,' he said. 'Then he was holding the door for us. All this time he has been waiting to be let go.' He burned the copy-book, page by page, and did not copy it again.",
 			"leave": "Perrin listened to you with his eyes shut. 'As cut,' he said. 'I should have liked to be wrong. I should have liked to hear that it was a mercy. But I would not have believed you.' He turned the book to a fresh page and wrote the date on it, carefully, and nothing else.",
 			"scratch": "Perrin took the news standing. 'Scratched,' he said. 'Nobody will ever know what it said. That is a kindness to the clerk, and a cruelty to the man.' He sat down heavily. 'I will go on copying it,' he said, 'for the pleasure of knowing something you do not.'",
 			"": "Perrin closed the copy-book and did not open it again that night."}},
 
-	"lamp_road": {"name": "The Lamp-Road", "giver": "odile", "zone": "road", "offer": true, "avail": "kindled:1",
+	"lamp_road": {"name": "The Lamp-Road", "giver": "odile", "zone": "road", "offer": true, "avail": "qd:coal_shrine,stage:4",
 		"where": "Odile Frane, at her fire on the Pilgrims' Road east of Hearthward",
 		"text": "Three hundred and eleven lamps stood from the West Gate to the East, and Ned Frane lit them every dusk until the Hierarch's riders put them out. Odile has carried his oil for nine winters and her hand will not light a wick. She will give you the oil if you will carry the fire: from Hild's forge, the first coal, west to the first post by the Chapel lane; the second, from that lamp, east the whole road to the post below Lastlight; the third, from the tower there, the whole road home. It is a very long walk to do with a flame in your hand.",
 		"steps": [
@@ -91,15 +94,17 @@ const QUESTS := {
 				"text": "Keep the first lamp lit through the road's first night ({t} s)"},
 			{"kind": "find", "text": "Take a coal from the first lamp for the east road"},
 			{"kind": "lantern_walk", "from": "lr_coal2", "to": Vector2(341.0, 108.1), "r": 8.0, "label": "The east road's lamp",
+				"posts": [Vector2(60.0, 73.5), Vector2(225.0, 85.5)],
 				"relight": "Draw another coal from the first lamp.",
 				"arrive": "You light the lamp below the Saltmarket turning. Far to the west, across the whole length of the heath, a small light answers it. It is yours.",
-				"text": "Carry the coal east the whole road to the lamp-post below the Saltmarket turning. Walk it"},
+				"text": "Carry the coal east the whole road to the lamp-post below the Saltmarket turning. Walk it: a post you light on the way will give the flame back"},
 			{"kind": "talk", "who": "isolde", "text": "Ask Old Isolde, at Lastlight's lamp tower, which of the road's lamps her tower can see"},
 			{"kind": "find", "text": "Take a coal from the lamp tower's flame, for the road home"},
-			{"kind": "lantern_walk", "from": "lr_coal3", "to": Vector2(-1.5, 17.6), "r": 8.0, "label": "The Stair's foot",
+			{"kind": "lantern_walk", "from": "lr_coal3", "to": Vector2(-1.5, 17.6), "r": 8.0, "label": "The forty-first stone",
+				"posts": [Vector2(360.0, 91.5), Vector2(225.0, 85.5), Vector2(60.0, 73.5)],
 				"relight": "Draw another coal from the tower's flame.",
-				"arrive": "You come in under the Stair's foot with the coal still red. Hearthward is a few hundred paces behind you, and every post you passed is lit.",
-				"text": "Carry the tower's coal home, west the whole road, to the lamp-post at the Stair's foot. Walk it"},
+				"arrive": "You come in to the forty-first stone with the coal still red. Hearthward is a few hundred paces behind you, and every post you passed is lit.",
+				"text": "Carry the tower's coal home, west the whole road, to the lamp-post at the forty-first stone. Walk it: a post you light on the way will give the flame back"},
 			{"kind": "place", "text": "Light the last lamp, and decide which way the road's lamps face: toward the Stair, or toward home"},
 			{"kind": "turnin", "who": "odile", "text": "Tell Odile the road is lit"},
 		],
@@ -118,7 +123,7 @@ const QUESTS := {
 			"home": "Odile walked the road at dusk, and every lamp faced Hearthward. 'Not for the ones going up,' she said. 'They have enough light.' She set the can down at the last post. A pilgrim, hollowed or not, who came down the road in the dark would see the whole way home laid out for him in small flames. 'That,' said Odile, 'is what a lamp is.' She nodded east. 'Mind you, the stable at the green has a palfrey that would carry you the length of it before the oil was warm.'",
 			"": "Odile walked the road, and the road was lit."}},
 
-	"name_on_roll": {"name": "The Name on the Roll", "giver": "ione", "zone": "thornwood", "offer": true, "avail": "kindled:2|bosses:1",
+	"name_on_roll": {"name": "The Name on the Roll", "giver": "ione", "zone": "thornwood", "offer": true, "avail": "qd:forty_days|bosses:2",
 		"where": "Ione Marsh, at her small fire in the Glimmer Glade",
 		"text": "Ione was five when the Ninth Company came late and burned its tokens in a ring. She is the tenth name nobody finished: her mother was cutting it when she stopped. She believes the Order kept a roll of the late pilgrims, and that her mother's name is in it, and her father's. Sister Agathe keeps the Waiting Field's. The Abbot's lay brothers kept the other, in the Barrow Field, on a post called the Tally. She cannot walk it herself. Read the ring first. Then follow the roll.",
 		"steps": [
@@ -165,7 +170,7 @@ const QUESTS := {
 			"blank": "'Blank.' Ione turned the word over. 'It is the only honest thing. The Order would have put her down as a number. The Abbot would have counted her. A blank line says: there was someone here and we do not know what to call her.' She sat down heavily. 'I think I will leave it blank. I think I will go on being the tenth name.'",
 			"": "Ione held the page without reading it, and put it away."}},
 
-	"horn_end": {"name": "What the Horn Was For", "giver": "lowe", "zone": "siege", "offer": true, "avail": "bosses:2",
+	"horn_end": {"name": "What the Horn Was For", "giver": "lowe", "zone": "siege", "offer": true, "avail": "bosses:3",
 		"where": "Cantor Lowe, at his fire by the Fallen Hierarch's skull in the Siege Lines",
 		"text": "The Marches hauled the Order's colossus south on rollers to dig in round it, and the Order's choirmaster, Cantor Lowe, trained a boy of nine to sit in the hollow of its head and hold the Hierarch's note across the Lines. The statue fell. The note did not stop. Lowe wants to know what the horn was cut for. Start at the Empty Plinth, where it stood. Follow the furrow of the rollers south. Read the skull's gate. Then decide what to do about the note.",
 		"steps": [
@@ -259,7 +264,7 @@ const QUESTS := {
 const PICKUPS := {
 	"ae_book": {"quest": "aurel_edicts", "step": 0, "near": Vector2(-115.5, 59.0), "kind": "mark", "name": "Perrin's copy-book", "verb": "Take",
 		"say": "A copy-book, bound in scribe's calf, shoved behind the lectern's stone foot and wrapped in a clean cloth. The first page says THE WORD OF THE HIERARCH. The second says it again. By the fortieth page it is in the margin. By the end there is only one line, over and over, with the last four words crossed out."},
-	"ae_stele": {"quest": "aurel_edicts", "step": 6, "near": Vector2(465.0, -117.0), "kind": "place", "name": "the third stele", "verb": "Judge", "conv": "story_edict",
+	"ae_stele": {"quest": "aurel_edicts", "step": 6, "near": Vector2(471.0, -69.2), "kind": "place", "name": "the third stele", "verb": "Judge", "conv": "story_edict",
 		"say": "The third stele."},
 	"lr_oil_1": {"quest": "lamp_road", "step": 0, "near": Vector2(-162.0, 84.75), "kind": "mark", "name": "a jar of oil", "verb": "Take",
 		"say": "A glazed jar, corked, left at the foot of a waystone, a thumb-sized N cut in its lid. It is full. Nine winters, and nobody drank it, or sold it, or poured it away."},
@@ -273,8 +278,8 @@ const PICKUPS := {
 		"say": "The first post's lamp burns steady. You lift a coal out of its basket into your lantern, and the flame inside gives a small, grateful flicker."},
 	"lr_coal3": {"quest": "lamp_road", "step": 7, "near": Vector2(512.25, 70.25), "kind": "lantern_lit", "name": "the lamp tower's flame", "verb": "Draw a coal from",
 		"say": "The tower's flame is the tallest light on the whole road. You draw a coal and Isolde, from the stair above, says: 'Take it home. Tell them the east end is lit.'"},
-	"lr_last": {"quest": "lamp_road", "step": 9, "near": Vector2(-2.5, 18.5), "kind": "place", "name": "the Stair-foot lamp-post", "verb": "Light", "conv": "story_lamp",
-		"say": "The Stair-foot lamp-post."},
+	"lr_last": {"quest": "lamp_road", "step": 9, "near": Vector2(-2.5, 18.5), "kind": "place", "name": "the lamp-post at the forty-first stone", "verb": "Light", "conv": "story_lamp",
+		"say": "The lamp-post at the forty-first stone."},
 	"nr_page": {"quest": "name_on_roll", "step": 2, "near": Vector2(-41.0, 163.0), "kind": "page", "name": "a page of the roll", "verb": "Take",
 		"say": "Agathe unpins the page from a board of hundreds and hands it over with both hands, like a plate. THE NINTH COMPANY, LATE. A column of names, thirty-three, with a hand-count in the margin. Eleven have been crossed out. Fifteen more have a mark that is not a cross but a small open door."},
 	"nr_roll": {"quest": "name_on_roll", "step": 5, "near": Vector2(97.5, -92.9), "kind": "place", "name": "the Tally post", "verb": "Write on", "conv": "story_roll",
@@ -291,7 +296,7 @@ const PICKUPS := {
 ## `qp:` (the pick) and `qa:` (the step), so an outcome and an `alt` step text follow it. Registered with dialogue_db.gd.
 const CONVS := {
 	"story_edict": {"name": "The Third Stele", "start": [["qat:aurel_edicts:6", "stele"], ["", "gone"]], "nodes": {
-		"stele": {"say": "The third stele stands at the Crossing's foot, cut clean to the end of the Hierarch's line and ragged below it. Perrin's copy-book is in your hand, open at the page where the last four words are crossed out. The rim is cold. The stone is warm.", "who": "", "choices": [
+		"stele": {"say": "The third stele stands at the head of the Ward Stair, under the summit ward, cut clean to the end of the Hierarch's line and ragged below it. Perrin's copy-book is in your hand, open at the page where the last four words are crossed out. The wind off the crag is cold. The stone is warm.", "who": "", "choices": [
 			{"text": "Cut the clause back in: and then I follow.", "to": "follow"},
 			{"text": "Leave the stone as it was cut.", "to": "leave"},
 			{"text": "Scratch the edict out.", "to": "scratch"},
@@ -302,15 +307,15 @@ const CONVS := {
 		"scratch": {"say": "You drag the chisel across the edict, line by line, until the stone is a smear. Dust comes away. It is very quiet. The sky overhead turns on, a little faster, as if it had been told it was not being watched.", "who": "", "do": "qp:aurel_edicts:scratch,qa:aurel_edicts", "next": ""},
 		"gone": {"say_if": [["qp:aurel_edicts:follow", "The clause is cut into the stone, still pale: AND THEN I FOLLOW."], ["qp:aurel_edicts:scratch", "The stone is scratched to a smear."], ["", "The third stele stands as it was cut."]], "who": "", "next": ""},
 	}},
-	"story_lamp": {"name": "The Stair-foot Lamp-post", "start": [["qat:lamp_road:9", "post"], ["", "gone"]], "nodes": {
-		"post": {"say": "The last post of the road stands at the Stair's foot, its lamp empty, its glass clean. Odile's oil is in your pack, and the tower's coal is in your lantern, still red. The mountain is on one side of the post and Hearthward on the other. A lamp has a front, and the front is a choice.", "who": "", "choices": [
+	"story_lamp": {"name": "The Last Lamp-post", "start": [["qat:lamp_road:9", "post"], ["", "gone"]], "nodes": {
+		"post": {"say": "The last post of the road stands at the forty-first stone, its lamp empty, its glass clean. Odile's oil is in your pack, and the tower's coal is in your lantern, still red. The mountain is on one side of the post and Hearthward on the other. A lamp has a front, and the front is a choice.", "who": "", "choices": [
 			{"text": "Face the lamps toward the Stair, the way the pilgrims went.", "to": "stair"},
 			{"text": "Face them toward Hearthward, for whoever is coming home.", "to": "home"},
 			{"text": "Not yet.", "to": ""},
 		]},
 		"stair": {"say": "You tip the coal into the lamp and turn the glass to the mountain. The wick takes. All down the road behind you, post after post, the lamps swing a quarter-turn and lean the same way, toward the Stair. The long line of them holds, like an argument that has finally been made.", "who": "", "do": "qp:lamp_road:stair,qa:lamp_road", "next": ""},
 		"home": {"say": "You tip the coal into the lamp and turn the glass toward Hearthward. The wick takes. All down the road behind you, post after post, the lamps swing a quarter-turn and face the village. The whole road becomes a long hand held out to whoever is on it.", "who": "", "do": "qp:lamp_road:home,qa:lamp_road", "next": ""},
-		"gone": {"say_if": [["qp:lamp_road:stair", "The lamps lean toward the Stair."], ["qp:lamp_road:home", "The lamps face Hearthward."], ["", "The post stands at the Stair's foot, dark."]], "who": "", "next": ""},
+		"gone": {"say_if": [["qp:lamp_road:stair", "The lamps lean toward the Stair."], ["qp:lamp_road:home", "The lamps face Hearthward."], ["", "The post stands at the forty-first stone, dark."]], "who": "", "next": ""},
 	}},
 	"story_roll": {"name": "The Tally Post", "start": [["qat:name_on_roll:5", "post"], ["", "gone"]], "nodes": {
 		"post": {"say": "The Tally post has one line left, under ONE LATE PILGRIM, NO NAME. A nail hangs on a string beside it, for cutting. Seren Marsh's name is above, and the line below it is empty. You are the only other late pilgrim for a very long way. The wind has stopped.", "who": "", "choices": [

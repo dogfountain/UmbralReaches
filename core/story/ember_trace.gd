@@ -5,9 +5,11 @@ extends Node
 ##   be walked back to. Followed here from the mound's own saved record (system "ash_mound"), checked every two seconds.
 ##   The return: the fire takes you back with a few quiet seconds: black bars, one line out of forty chosen by how often you have
 ##   fallen and how deep the ground was, and then the fire's toll.
-##   The toll: the first two falls are free ("the fire asks nothing of the new"); after that the fire keeps a twelfth of what
-##   you carry (at least 2, at most 40 grave ash), written in the Count (`tolls`, `embers_lost`) and the Chronicle. Ash in the
-##   saddlebags is not touched.
+##   The toll: the first two falls are free ("the fire asks nothing of the new"); after that the fire keeps TOLL_SHARE of what
+##   you carry (TOLL_SHARE_DEEP in the Deeper Night; at least 3, no ceiling), and the pale stretch the fire kept for you
+##   (rested XP) is spent and Rested goes out: a fall costs memory's bonus, never memory. Written in the Count (`tolls`,
+##   `embers_lost`) and the Chronicle. Ash in the saddlebags is not touched. (30 Nov, SYS-1: a twelfth, at most 40, cost
+##   nothing once ash flooded; the Kindling now asks 20 to 120 a rank, so a fall carrying 500 costs a rank.)
 ## A child of the story director. Costs nothing per frame (a two-second poll and signals). Load by path (no class_name).
 
 const Tally := preload("res://core/story/tally.gd")
@@ -36,6 +38,10 @@ const DEEP := [
 	"The deep ground keeps what it is given. You were not given.",
 ]
 const TOLL := "The fire takes its tithe: %d grave ash. It does not ask twice."
+const TOLL_SHARE := 0.15
+const TOLL_SHARE_DEEP := 0.2
+const TOLL_MIN := 3
+const RESTED_LOST := "The pale stretch the fire kept for you is gone with the fall."
 const EMPTY := "The fire asks nothing of an empty hand."
 
 var _poll := 2.0
@@ -143,20 +149,38 @@ func _toll(falls: int) -> void:
 	if falls <= 2:
 		Events.toast.emit(NEW)
 		return
+	_spend_rest()
 	if Vows.has("waiver"):
 		Events.toast.emit("The fire asks no toll of you. Your step is light.")
 		return
 	var have := Travel.count("grave_ash")
-	var n := clampi(have / 12, 2, 40)
+	var enc: Variant = Travel.systems.get("encounters", {})
+	var share := TOLL_SHARE_DEEP if enc is Dictionary and int((enc as Dictionary).get("ng", 0)) > 0 else TOLL_SHARE
+	var n := maxi(TOLL_MIN, roundi(float(have) * share))
 	if have < n:
 		Events.toast.emit(EMPTY)
 		return
 	Travel.items["grave_ash"] = have - n
+	Events.item_gained.emit("grave_ash", -n, have - n)
 	var d := Tally.data()
 	d["tolls"] = int(d.get("tolls", 0)) + n
 	Events.toast.emit(TOLL % n)
 	Chronicle.write("toll:%d" % falls, "fall", "The fire took a tithe of %d grave ash on the way back." % n)
 	Travel.save_soon()
+
+
+## A fall spends the rested XP pool and puts Rested out (the waiver vow does not spare it: it is no toll).
+func _spend_rest() -> void:
+	var ps := Travel.system_state("progression")
+	var hs := Travel.system_state("hearth")
+	if int(ps.get("rested_xp", 0)) <= 0 and float(hs.get("rested", 0.0)) <= 0.0:
+		return
+	ps["rested_xp"] = 0
+	hs["rested"] = 0.0
+	Events.toast.emit(RESTED_LOST)
+	var k = get_tree().get_first_node_in_group("progression")      # (kindling.gd: the live numbers lose Rested's)
+	if k != null:
+		k.refresh()
 
 
 func _bars(on: bool) -> void:

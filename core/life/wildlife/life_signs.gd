@@ -161,7 +161,9 @@ func _carrion(root: Node, space: PhysicsDirectSpaceState3D, add: Callable) -> vo
 				body.skel.set_bone_pose_scale(li, Vector3.ONE * 0.001)      # nobody's lantern burns on a dead horse
 		var roll := Basis(Vector3.FORWARD, deg_to_rad(84.0 + _rng.randf_range(-6.0, 6.0)))
 		body.basis = Basis(Vector3.UP, yaw) * roll
-		body.position = Vector3(0, 0.34, 0)
+		# on its side, the barrel's half width up: 0.34 m is the palfrey's; the breed's own size (the fen pony 0.865 of it, the draught
+		# 1.14) so the pony's carcass does not float and the draught's does not sink (30 Nov, B5)
+		body.position = Vector3(0, 0.34 * float((HorseDB.BREEDS.get(breed, HorseDB.BREEDS["garron"]) as Dictionary).get("size", 1.0)), 0)
 		if body.mesh_inst != null:
 			body.mesh_inst.visibility_range_end = 90.0
 			body.mesh_inst.visibility_range_end_margin = 8.0
@@ -462,8 +464,8 @@ func _process(dt: float) -> void:
 	_howl_step(dt)
 
 
-## A hollowed thing within 18 m of a pair of eyes or a field of lights puts it out (only those within 90 m of the
-## camera are looked at; the director keeps the near enemies' positions).
+## A hollowed thing within 18 m of a pair of eyes or a field of lights puts it out (the eyes within 90 m of the camera are
+## looked at, the light fields within 200 m: they are seen from afar; the director keeps the near enemies' positions).
 func _danger() -> void:
 	var cam := get_viewport().get_camera_3d()
 	if cam == null:

@@ -8,6 +8,7 @@ const RADIUS := 2.6
 const TICK := 0.5
 const DMG := 0.5
 const DB := preload("res://core/life/progression/upgrade_db.gd")
+const TickPhase := preload("res://core/util/tick_phase.gd")
 
 var _bolt: Node3D
 var _wait := 0.0
@@ -49,7 +50,7 @@ func _physics_process(delta: float) -> void:
 	_tick -= delta
 	_light.light_energy = 2.2 * clampf((LIFE - _t) / 0.8, 0.0, 1.0) * (1.0 + sin(_t * 19.0) * 0.08)
 	if _tick <= 0.0 and _t < LIFE:
-		_tick = TICK
+		_tick = TickPhase.next(_tick, TICK)
 		_n += 1
 		_scorch()
 	if _t >= LIFE:

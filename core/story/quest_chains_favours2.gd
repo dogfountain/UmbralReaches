@@ -7,16 +7,16 @@ extends RefCounted
 const ORDER := ["bet_letter", "dorrit_ledger", "gwyn_cob", "tansy_stone", "marra_count", "gorse_eels", "wystan_page"]
 
 const QUESTS := {
-	"bet_letter": {"name": "A Letter for Ewan", "giver": "bet", "zone": "hearth", "offer": true, "avail": "bosses:1",
+	"bet_letter": {"name": "A Letter for Ewan", "giver": "bet", "zone": "hearth", "offer": true, "avail": "bosses:1,qd:three_knocks",
 		"where": "Bet Reed, at the Reeds' cottage",
-		"text": "Ewan Reed went up the Stair the week before the Night, and Bet has written him a letter a night since, and has never sent one: there is nobody to send to. She has the last one, the nine-winters one, in her apron. She asks you to carry it to the Stair's foot, where the post stands, and decide there what a letter to the sky is for. Nan, who has heard all nine winters of them, says she will not read it.",
+		"text": "Ewan Reed went up the Stair the week before the Night, and Bet has written him a letter a night since, and has never sent one: there is nobody to send to. She has the last one, the nine-winters one, in her apron. She asks you to carry it to the forty-first stone at the head of the north lane, where the pilgrims set out east and the post stands, and decide there what a letter to the sky is for. Nan, who has heard all nine winters of them, says she will not read it.",
 		"steps": [
 			{"kind": "find", "text": "Take Bet's last letter from her apron-shelf at the Reeds' cottage"},
-			{"kind": "visit", "at": Vector2(-1.5, 17.6), "r": 12.0, "label": "The Stair's foot", "text": "Carry the letter to the Stair's foot, and stand at the post"},
-			{"kind": "clues", "at": Vector2(-1.5, 17.6), "r": 12.0, "need": 2, "label": "The Stair's foot",
+			{"kind": "visit", "at": Vector2(-1.5, 17.6), "r": 12.0, "label": "The forty-first stone", "text": "Carry the letter to the forty-first stone, and stand at the post"},
+			{"kind": "clues", "at": Vector2(-1.5, 17.6), "r": 12.0, "need": 2, "label": "The forty-first stone",
 				"text": "Read the Stair's post for the others who wrote to the sky ({n}/{of} read)",
 				"clues": [
-					{"key": "post", "at": Vector2(-3.7, 19.0), "name": "the Stair-foot post", "text": "The post at the Stair's foot is worn at the height of a hand, nine winters of hands: everyone who has ever had nobody to write to has touched it going by. Three letters are pinned in its cleft, rain-pulped, unread."},
+					{"key": "post", "at": Vector2(-3.7, 19.0), "name": "the forty-first stone's post", "text": "The post by the forty-first stone is worn at the height of a hand, nine winters of hands: everyone who has ever had nobody to write to has touched it going by. Three letters are pinned in its cleft, rain-pulped, unread."},
 					{"key": "chalk", "at": Vector2(-1.5, 19.7), "name": "a chalked line", "text": "A line of chalk on the post: EWAN R., WEST SIDE, WEEK BEFORE. A pilgrim's tally of the ones who went up from Hearthward, a name a line, and Ewan's is the fortieth."},
 					{"key": "ribbon", "at": Vector2(0.7, 20.4), "name": "a blue ribbon", "text": "A blue ribbon on a nail: for the ones who went up singing. Tied by Tam Cooper's mother, who has not stopped. Beside it, a red one, much newer, tied by someone who only wanted to be like her."},
 				]},
@@ -31,7 +31,7 @@ const QUESTS := {
 			"burn": "'Smoke,' said Bet. 'He liked a good fire.' She went out onto the step and watched the green's fire for a long time, and Col, across the way, who had been going to say something about boots, thought better of it and lifted a hand.",
 			"keep": "'You brought it back.' Bet took it, and looked at it, and put it in the dresser's drawer with the others, and shut it. 'Well. It is not time. I will know when it is. I have only to keep writing.'",
 			"": "It was left as it was."}},
-	"dorrit_ledger": {"name": "Dorrit's Reckoning", "giver": "dorrit", "zone": "weirford", "offer": true, "avail": "flag:met_keep",
+	"dorrit_ledger": {"name": "Dorrit's Reckoning", "giver": "dorrit", "zone": "weirford", "offer": true, "avail": "qd:wf_lights",
 		"where": "Dorrit Marl, at Weirford",
 		"text": "Dorrit keeps the mill's flour-books, and the books have not balanced in nine winters: there is a sack missing from the last week, one sack, and she cannot be easy until it is accounted for. She has narrowed it to three places. Find the sack's label, read the places, and say what a sack is when nobody has eaten the bread.",
 		"steps": [
@@ -55,7 +55,7 @@ const QUESTS := {
 			"given": "'Given.' Dorrit read it aloud, and her voice went odd on the word choir. 'It is as good a word as there is. The Order's choir ate nothing. They sang.' She closed the book, and put her hand flat on it, and said nothing else.",
 			"open": "'Open.' Dorrit gave a short laugh and looked at the white line. 'I do not know that I like it. But I think I shall be able to bear it.' She pinned a daisy to the page, which was not in season, and nobody asked.",
 			"": "It was left as it was."}},
-	"gwyn_cob": {"name": "The Weir Cob's Debt", "giver": "gwyn", "zone": "weirford", "offer": true, "avail": "flag:met_keep",
+	"gwyn_cob": {"name": "The Weir Cob's Debt", "giver": "gwyn", "zone": "weirford", "offer": true, "avail": "qd:wf_lights",
 		"where": "Gwyn the ostler, at the Weirford stables",
 		"text": "The Weir Cob was Gwyn's mother's horse, and went into the water in the first winter, and came out unharmed and has not been ridden since. He will not take a saddle. Gwyn thinks it is owed something, and does not know what. Find the Cob's halter in the stable, walk to the ford where it went under, read the bank, and decide what the horse is owed.",
 		"steps": [
@@ -79,11 +79,11 @@ const QUESTS := {
 			"field": "Gwyn stood in the yard watching the Cob in the water-meadow. 'It has not had its own field since it was a foal,' he said. 'It is not a horse that wants to be ridden. It wants to be left to the weather.' He put his hands in his pockets.",
 			"name": "'Socks.' Gwyn said it aloud, and then again, and the Cob, in the stall, shifted at the word. 'My mother called it that, when I was a boy, and nobody has said it since. I thought she had made it up.' He took off his cap, and held it.",
 			"": "It was left as it was."}},
-	"tansy_stone": {"name": "The Stone in Tansy's Boot", "giver": "tansy", "zone": "road", "offer": true, "avail": "flag:met_keep",
+	"tansy_stone": {"name": "The Stone in Tansy's Boot", "giver": "tansy", "zone": "road", "offer": true, "avail": "qd:forty_first",
 		"where": "Ansel Tansy, walking the Pilgrims' Road west of the Chapel",
-		"text": "Ansel Tansy got as far as the Stair's foot the winter of the Night, with a stone in his boot, and everybody in front of him went up. He has walked forty years toward that mountain and nine away from it, and he has never taken the stone out. He cannot say why. He asks you to bring him a stone from the Stair's foot, the same kind, and to help him decide whether a stone is a reason.",
+		"text": "Ansel Tansy got as far as the forty-first stone the winter of the Night, with a stone in his boot, and everybody in front of him went on east, and up. He has walked forty years toward that mountain and nine away from it, and he has never taken the stone out. He cannot say why. He asks you to bring him a stone from the forty-first stone's step, the same kind, and to help him decide whether a stone is a reason.",
 		"steps": [
-			{"kind": "find", "text": "Take a pebble from the Stair's foot, of the kind that would find its way into a boot"},
+			{"kind": "find", "text": "Take a pebble from the step at the forty-first stone, of the kind that would find its way into a boot"},
 			{"kind": "visit", "at": Vector2(-150.0, 79.5), "r": 12.0, "label": "Tansy's stretch of the road", "text": "Carry the pebble west along the road to where Tansy walks"},
 			{"kind": "clues", "at": Vector2(-150.0, 79.5), "r": 12.0, "need": 2, "label": "Tansy's stretch of the road",
 				"text": "Read Tansy's stretch of road for the weight of the stone ({n}/{of} read)",
@@ -103,7 +103,7 @@ const QUESTS := {
 			"boot": "'In the boot.' Tansy gave a startled laugh. 'You have more nerve than the Hierarch.' He put the boot on, there on the road, and stood up, and winced, and did not take it off. 'It is exactly where it ought to be. How did you know?'",
 			"ditch": "'The ditch.' Tansy was silent a very long time. 'It was only a stone,' he said at last. 'I have spent forty years being a man with a reason.' He looked at the road. 'I do not know who I am without one. I think I would like to find out.'",
 			"": "It was left as it was."}},
-	"marra_count": {"name": "Marra's Count", "giver": "marra", "zone": "road", "offer": true, "avail": "flag:met_keep",
+	"marra_count": {"name": "Marra's Count", "giver": "marra", "zone": "saltmarket", "offer": true, "avail": "flag:met_keep",
 		"where": "Marra Quill, on the east road with her salt-cart",
 		"text": "Marra counts the hollowed she sees on her runs between the pans and Lastlight, and the count is down this month, which is either good news or a great many of them gathered in one place. She wants the count checked. Read the east road's stretch, find out where they are going, and say what the count means.",
 		"steps": [
@@ -127,7 +127,7 @@ const QUESTS := {
 			"gate": "'The gate.' Marra frowned. 'Lastlight's east gate, that nobody opens.' She looked east for some time. 'Then someone had better be at the postern to let them in, when they get there. I shall mention it.'",
 			"walk": "'Walking.' Marra gave a short laugh and clicked her tongue at the mule. 'Walking. Well, the count is the count, and I shall keep it. It is a better reason than most I have for being on this road.'",
 			"": "It was left as it was."}},
-	"gorse_eels": {"name": "Gorse's Eel-Weirs", "giver": "gorse", "zone": "westreach", "offer": true, "avail": "qd:wr_stand_down|flag:met_keep",
+	"gorse_eels": {"name": "Gorse's Eel-Weirs", "giver": "gorse", "zone": "westreach", "offer": true, "avail": "qd:wr_fourth_stone",
 		"where": "Gorse, at the eel-landing in Reedholm",
 		"text": "Gorse keeps the eel-weirs, and the eels have not run since the first night. He says it is the reeds, or the Heron-Wife, or his own luck. He wants someone to read the weirs, walk the channel to the heron stones, and say what the eels are waiting for. He is not asking for the eels back. He wants to know whether to keep setting the traps.",
 		"steps": [
@@ -151,7 +151,7 @@ const QUESTS := {
 			"take": "'Up.' Gorse looked at the water. 'I was never very good at it, you know. I was good at keeping the weir. A weir you do not keep is a river.' He sat on the landing with his boots over the water. 'I may take up something with fewer eels.'",
 			"leave": "'Open.' Gorse nodded slowly. 'A weir that catches nothing. It is the best sort. I have never had one.' He leaned on the rail, and his shoulders came down, and you thought he looked, for the first time, like a man at the edge of something large and kind.",
 			"": "It was left as it was."}},
-	"wystan_page": {"name": "Brother Wystan's Page", "giver": "wystan", "zone": "deepsouth", "offer": true, "avail": "flag:met_keep",
+	"wystan_page": {"name": "Brother Wystan's Page", "giver": "wystan", "zone": "deepsouth", "offer": true, "avail": "qd:fm_tithe",
 		"where": "Brother Wystan, at Fallowmere",
 		"text": "Brother Wystan was a lay brother of the Order and has never forgiven himself for staying. He wants a page of a book he was copying, the last he did, the one he left half-written in the tithe barn. Find it, and a candle's worth of the afternoon of his last day there, and say what a half-copied page is.",
 		"steps": [
@@ -180,8 +180,8 @@ const QUESTS := {
 const PICKUPS := {
 	"bet_letter_item": {"quest": "bet_letter", "step": 0, "near": Vector2(-18.0, 50.0), "kind": "mark", "name": "Bet's letter", "verb": "Take",
 		"say": "A letter folded in four, the paper soft as cloth from nine winters in an apron. EWAN, it says on the outside, and under it, in smaller letters, not yet. It is not sealed. She never could seal one."},
-	"bet_letter_place": {"quest": "bet_letter", "step": 3, "near": Vector2(-2.5, 19.5), "kind": "place", "name": "the Stair-foot post", "verb": "Pin the letter to", "conv": "story_bet_letter",
-		"say": "The Stair-foot post."},
+	"bet_letter_place": {"quest": "bet_letter", "step": 3, "near": Vector2(-2.5, 19.5), "kind": "place", "name": "the forty-first stone's post", "verb": "Pin the letter to", "conv": "story_bet_letter",
+		"say": "The post by the forty-first stone."},
 	"dorrit_ledger_item": {"quest": "dorrit_ledger", "step": 0, "near": Vector2(-304.0, 92.5), "kind": "mark", "name": "the missing sack's label", "verb": "Take",
 		"say": "A sack-label, stiff with flour-dust, wedged behind the mill's stone: FOR THE ORDER'S CHOIR, THE LAST WEEK, THE TENTH SACK. It was meant for people who never came to collect it, and was lost in the shuffle of a village getting out."},
 	"dorrit_ledger_place": {"quest": "dorrit_ledger", "step": 3, "near": Vector2(-303.0, 84.5), "kind": "place", "name": "the mill's ledger", "verb": "Close", "conv": "story_dorrit_ledger",
@@ -190,7 +190,7 @@ const PICKUPS := {
 		"say": "A halter on a peg at the back of the stables, the cheek-pieces polished by nine winters of a hand that has not put it on a horse. The brass tag says WEIR COB, and under it, scratched with a nail, a different name, a child's: SOCKS."},
 	"gwyn_cob_place": {"quest": "gwyn_cob", "step": 3, "near": Vector2(-292.0, 88.5), "kind": "place", "name": "the stable door", "verb": "Decide at", "conv": "story_gwyn_cob",
 		"say": "The stable door."},
-	"tansy_stone_item": {"quest": "tansy_stone", "step": 0, "near": Vector2(-1.0, 19.0), "kind": "mark", "name": "a stone from the Stair's foot", "verb": "Take",
+	"tansy_stone_item": {"quest": "tansy_stone", "step": 0, "near": Vector2(-1.0, 19.0), "kind": "mark", "name": "a stone from the forty-first stone's step", "verb": "Take",
 		"say": "A grey pebble from the foot of the Stair, smooth on one side and sharp on the other, as a stone in a boot would be. It is cold, and, when you hold it for a while in your fist, warm. It is, you think, exactly the right size to be a reason."},
 	"tansy_stone_place": {"quest": "tansy_stone", "step": 3, "near": Vector2(-147.0, 81.0), "kind": "place", "name": "the waystone", "verb": "Decide at", "conv": "story_tansy_stone",
 		"say": "The waystone."},

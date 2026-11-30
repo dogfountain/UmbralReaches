@@ -133,9 +133,14 @@ var _pass := Vector3.INF              ## a villager walking by, whom the eye fol
 func setup(vid: String, d: Dictionary, director: Node) -> void:
 	id = vid
 	data = d.duplicate(true)
-	# danger: into the Keg (camped-out and fearless people stay where they are)
-	if not data.has("camp") and not bool(data.get("fearless", false)) and not (data.routines as Dictionary).has("flee"):
-		(data.routines as Dictionary)["flee"] = [{"hide": "keg_in", "t": [40.0, 70.0]}]
+	# danger: into the Keg (camped-out and fearless people stay where they are); a town's own people (`shelter`: the Far
+	# Reaches' towns and Weirford, but not their watch) go in at their own door, as the folk round them do (30 Nov, NPC-2:
+	# they were all camped, so none took cover, not from a foe in their own street nor in the Gloom tide)
+	if not (data.routines as Dictionary).has("flee"):
+		if bool(data.get("shelter", false)) and not bool(data.get("fearless", false)):
+			(data.routines as Dictionary)["flee"] = [{"hide": "@home", "t": [30.0, 50.0]}]
+		elif not data.has("camp") and not bool(data.get("fearless", false)):
+			(data.routines as Dictionary)["flee"] = [{"hide": "keg_in", "t": [40.0, 70.0]}]
 	village = director
 	display_name = String(d.get("name", vid))
 	name = "Villager_" + vid
@@ -174,6 +179,8 @@ func _ready() -> void:
 	var tall: float = rig.head_top()
 	cap.radius = 0.24 if tall > 1.3 else 0.18
 	cap.height = tall
+	set_meta(&"cine_h", tall)                          # the conversation's lens and a scene's anchor read her height (audit CAM-18)
+	set_meta(&"cine_eye", rig.hc.y * Rig.SCALE)        # ... and her eyes (the head's centre at rest, shown at SCALE)
 	cs.shape = cap
 	cs.position = Vector3(0, tall * 0.5, 0)
 	body.add_child(cs)
@@ -211,11 +218,8 @@ func interact_reach() -> float:
 func interact(by: Node) -> void:
 	if not can_interact():
 		return
-	if by is Node3D:
-		var d := (by as Node3D).global_position - global_position
-		if Vector2(d.x, d.z).length() > 0.1:
-			yaw = atan2(-d.x, -d.z)
-			rotation.y = yaw
+	# (30 Nov, audit CAM-5: she no longer snaps round in one frame. The conversation keeps her awake through the box's pause
+	# (core/cine/talk_frame.gd) and the attend branch of _process turns her to the wanderer on a damped rate, in shot.)
 	attend = by as Node3D
 	_pose(0.0)
 	village.call("talk", self, by)
@@ -468,6 +472,13 @@ func _process(delta: float) -> void:
 	var dt := delta * float(village.get("time_scale"))
 	_t += dt
 	if attend != null:
+		# spoken to: she turns to the one speaking, eased (a quarter-second's ease, a step of the feet under it) and holds there
+		if is_instance_valid(attend):
+			var want := _yaw_to(attend.global_position)
+			if absf(angle_difference(yaw, want)) > 0.002:
+				yaw = lerp_angle(yaw, want, 1.0 - exp(-7.0 * delta))
+				face_yaw = yaw
+				rotation.y = yaw
 		_pose(delta)
 		return
 	if follow != null:

@@ -135,45 +135,55 @@ const TEXTS := {
 		"text": "STRONGROOM. The works' own ash, laid by against a bad winter. It has been a bad winter for nine years. Open it."},
 }
 
-## Items handed out. relic_fragment is new (no ItemDB entry yet; the progression agent owns
-## core/items/item_db.gd). Suggested definition, for them to adopt:
+## Items handed out (ItemDB has relic_fragment now; this is the fallback name if it ever goes):
 const ITEM_SUGGEST := {
 	"relic_fragment": {"name": "Relic Fragment", "kind": "material", "shape": "shard", "tint": Color(0.78, 0.72, 0.95),
 		"desc": "A sliver of something the faithful once kissed: bell-bronze, saint's bone, heartwood. The Order kept them in gold. The fires keep them better.",
 		"text": "Found in the valley's hidden places. A kindled fire knows what to make of it."},
 }
 
+## What each hidden place pays. (30 Nov, SYS-5: all 27 paid grave ash and fragments only, ~740 ash, so the hand-built
+## puzzles paid what a kill streak paid. The charms and the two found cores that lay on open ground are their rewards
+## now (upgrade_db.gd CHARM_SPOTS / CORE_SPOTS name the place), and the ash is about 40 % of what it was.)
 const REWARDS := {
-	"sky_chain": {"relic_fragment": 1, "grave_ash": 35, "grave_iron": 1},
-	"star_crater": {"relic_fragment": 1, "grave_ash": 35, "ember_shard": 1},
-	"upward_falls": {"relic_fragment": 2, "grave_ash": 36, "ember_shard": 1},
-	"bells": {"grave_ash": 30},
-	"barrow": {"relic_fragment": 1, "grave_ash": 20},
-	"cist": {"relic_fragment": 1, "grave_ash": 15},
-	"crypt": {"relic_fragment": 1, "grave_ash": 20},
-	"oak": {"relic_fragment": 1, "grave_ash": 20},
-	"spill": {"relic_fragment": 1, "grave_ash": 25},
-	"pell": {"grave_ash": 10},
-	"cairn": {"relic_fragment": 1, "grave_ash": 15},
-	"elite": {"grave_ash": 15},
-	"deep_cells": {"relic_fragment": 1, "grave_ash": 20},
-	"deep_sexton": {"grave_ash": 30},
-	"deep_hoard": {"relic_fragment": 2, "grave_ash": 60},
-	"singing": {"relic_fragment": 1, "grave_ash": 25},
-	"breath": {"relic_fragment": 1, "grave_ash": 30},
-	"company": {"relic_fragment": 1, "grave_ash": 30},
-	"cutters_nook": {"relic_fragment": 1, "grave_ash": 25, "grave_iron": 2},
-	"ninth_rank": {"relic_fragment": 1, "grave_ash": 30},
-	"corvin_sluice": {"relic_fragment": 1, "grave_ash": 25},
-	"last_landing": {"relic_fragment": 2, "grave_ash": 40, "ember_shard": 1},
+	"sky_chain": {"relic_fragment": 1, "grave_ash": 14, "grave_iron": 1},
+	"star_crater": {"relic_fragment": 1, "grave_ash": 14, "ember_shard": 1},
+	"upward_falls": {"relic_fragment": 2, "grave_ash": 14, "ember_shard": 1},
+	"bells": {"charm_clapper": 1, "grave_ash": 12},
+	"barrow": {"charm_bead": 1, "relic_fragment": 1, "grave_ash": 8},
+	"cist": {"charm_rosary": 1, "relic_fragment": 1, "grave_ash": 6},
+	"crypt": {"charm_lampglass": 1, "relic_fragment": 1, "grave_ash": 8},
+	"oak": {"charm_ring": 1, "relic_fragment": 1, "grave_ash": 8},
+	"spill": {"core_cinder": 1, "relic_fragment": 1, "grave_ash": 10},
+	"pell": {"charm_thread": 1, "grave_ash": 4},
+	"cairn": {"relic_fragment": 1, "grave_ash": 6},
+	"elite": {"grave_ash": 10},
+	"deep_cells": {"relic_fragment": 1, "grave_ash": 8},
+	"deep_sexton": {"grave_ash": 12, "ember_shard": 1},
+	"deep_hoard": {"relic_fragment": 2, "grave_ash": 24, "ember_shard": 2},
+	"singing": {"charm_jar": 1, "relic_fragment": 1, "grave_ash": 10},
+	"breath": {"relic_fragment": 1, "grave_ash": 12},
+	"company": {"relic_fragment": 1, "grave_ash": 12},
+	"cutters_nook": {"relic_fragment": 1, "grave_ash": 10, "grave_iron": 2},
+	"ninth_rank": {"relic_fragment": 1, "grave_ash": 12},
+	"corvin_sluice": {"core_rime": 1, "relic_fragment": 1, "grave_ash": 10},
+	"last_landing": {"relic_fragment": 2, "grave_ash": 16, "ember_shard": 1},
 	# --- south marches ---
-	"oak_crown": {"relic_fragment": 2, "grave_ash": 35},
-	"well_listener": {"relic_fragment": 1, "grave_ash": 30, "grave_iron": 1},
+	"oak_crown": {"relic_fragment": 2, "grave_ash": 14},
+	"well_listener": {"relic_fragment": 2, "grave_ash": 12, "ember_shard": 3},
 	# --- west marches ---
-	"aldith_walk": {"relic_fragment": 1, "grave_ash": 28},
+	"aldith_walk": {"relic_fragment": 1, "grave_ash": 11},
 	# --- the east marches ---
-	"boathouse": {"relic_fragment": 1, "grave_ash": 25, "ember_shard": 1},
-	"salt_vault": {"relic_fragment": 1, "grave_ash": 30},
+	"boathouse": {"charm_hook": 1, "relic_fragment": 1, "grave_ash": 10, "ember_shard": 1},
+	"salt_vault": {"relic_fragment": 1, "grave_ash": 12},
+}
+
+## Caches that wait for a spell learned later (state.gd cache): [spell id, what the place says while it waits]. Each is in
+## country met an act or more before the spell: the Mere and the Well of Echoes in Act II, Stillwater in Act III.
+const VERB_GATE := {
+	"corvin_sluice": ["tether", "Corvin's lamp-box hangs past the sluice gate, out of reach. A thrown chain could fetch it."],
+	"well_listener": ["peal", "The listener's box is shut with a bell-founder's lock. It opens to a struck note."],
+	"boathouse": ["knives", "The oil-chest is lashed under the sunk deck with wet rope. Something must cut it free."],
 }
 
 

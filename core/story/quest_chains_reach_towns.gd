@@ -112,7 +112,7 @@ const QUESTS := {
 			"answer": "You said a word through the planks. Four, as it turned out: the same four a man says on the Nave's shore every night. The knocking stopped, and there is a name chalked on a slate by the gate that was not there before, in your hand. Coyle read it twice and did not rub it out.",
 			"": "Coyle checked the bars, the chain and the portcullis, and then he did it again. Then he sat on the gate's step with his back to it, which nobody in Lastlight had seen him do."}},
 	"ll_oil": {"name": "Oil for the Last Lamp", "giver": "isolde", "where": "Old Isolde, at the lamp tower in Lastlight", "zone": "lastlight",
-		"offer": true, "avail": "met:isolde",
+		"offer": true, "avail": "met:isolde,qd:ll_gate",
 		"text": "The salt carters brought the lamp-oil, and the carters have stopped. Isolde has been burning the inn's tallow and the shrine's candles, and those are nearly done. The pilgrims who drowned in the unfinished cathedral to the south carried candles up the road and never burned them. They hold them still. She wants the tallow, and a taper lit at the Nave's own fire carried up to the tower without a run, and then the tower's three wicks lit in the order the road comes: the west wick for the road, the south for the Nave, the east last.",
 		"steps": [
 			{"kind": "collect", "of": 4, "chance": 0.6, "region": "nave", "label": "Pilgrims' tallow", "at": Vector2(477.0, 226.5),

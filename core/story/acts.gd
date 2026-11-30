@@ -1,19 +1,26 @@
 extends RefCounted
-## The night's acts as gates (docs/progression_critique.md; Luke, 22 Nov: "progression is shit ... when does the player
-## have access to every single quest basically after talking to keep ... deep progression rework"). Pure and static;
+## The night's five acts, one a great one (Luke: "five acts, one per boss"), and the gates they hold (docs/progression_critique.md;
+## Luke, 22 Nov: "when does the player have access to every single quest basically after talking to keep"). Pure and static;
 ## load by path (no class_name): const Acts := preload("res://core/story/acts.gd")
 ##
-## stage(ws)     where the night stands, read from facts (an old save lands where its facts put it):
+##   Act I    the Thorn Door     Hearthward, the road, the Thornwood: ends when the Thornwarden falls
+##   Act II   the Crypt's Crown  the Waiting Field and the Ossuary under it, the south: ends when the Bone Abbot falls
+##   Act III  the Vow            the Founder's peal (Brannoc), the rim and the east: ends when the Anchoress falls
+##   Act IV   the Voice          the West Marches and the far west and south: ends when the Speaking Crown falls
+##   Act V    the Door           Lastlight, the Rift and the summit: ends when the Ascended Warden falls (after the other four)
+## act(bosses)  1..5 the act under way, read from the great ones down (6: the door is shut). ReachState reads it.
+## stage(ws)    the finer clock the tasks open by, read from facts (an old save lands where its facts put it):
 ##                 0 arrival      the keep has not spoken
-##                 1 Hearthward   the keep has spoken: Hearthward's and the road's tasks
-##                 2 thorn door   ERRANDS tasks done and a valley fire lit, or level ERRAND_LEVEL (or a seal already broken)
-##                 3 crypt door   a keeper is down (the Thornwarden, first)
-##                 4 the peal     both keepers down: Act II, the bells and the Marches
-##                 5 far road     a bell answered: the Siege Lines, the Anchorholds, the rim, the towns and the Far Reaches
-##                 6 door shut    the Ascended Warden is down
+##                 1 Hearthward   the keep has spoken: Hearthward's and the road's tasks (Act I)
+##                 2 thorn door   ERRANDS of Hearthward's tasks and a valley fire, or level ERRAND_LEVEL, or a seal broken (Act I)
+##                 3 Act II       the Thornwarden is down
+##                 4 Act III      both keepers are down: the peal, and the Vow
+##                 5 Act IV       the Anchoress is down
+##                 6 Act V        the Speaking Crown is down
+##                 7 door shut    the Ascended Warden is down
 ## quest_stage   the stage a task's country (its `zone`) opens at (ZONE_STAGE). QuestGiver.available asks it, and lets each
-##               country show WINDOW of its tasks at a time (windowed()): finishing one reveals the next.
-## boss gates    BOSSES: each great one waits for the one before it, a level and an average item level over the four slots
+##               person offer or have under way WINDOW of their tasks at a time (windowed()): finishing one reveals the next.
+## boss gates    BOSSES: each great one waits for the ones before it, a level and an average item level over the four slots
 ##               (gear_gap.gd worn_level), and is tuned to its place in the order (health and damage). BossArena asks
 ##               why_not() before it wakes one and tune() when it does; the world map and compass read note().
 
@@ -22,35 +29,48 @@ const Chains := preload("res://core/story/quest_chains.gd")
 const PathsDB := preload("res://core/life/progression/paths_db.gd")
 const GearGap := preload("res://core/life/encounters/gear_gap.gd")
 
-const NAMES := ["Arrival", "Hearthward", "The thorn door", "The crypt door", "The peal", "The far road", "The door shut"]
-const ERRANDS := 3               ## one-time tasks handed in before the thorn door opens (with a valley fire lit)
+const NAMES := ["Arrival", "Hearthward", "The thorn door", "The crypt's crown", "The Vow", "The Voice", "The door", "The door shut"]
+## The five acts in order: the great one that ends each, and its name.
+const ACTS := [
+	{"n": 1, "name": "The Thorn Door", "boss": "thornwarden"},
+	{"n": 2, "name": "The Crypt's Crown", "boss": "bone_abbot"},
+	{"n": 3, "name": "The Vow", "boss": "r37_anchoress"},
+	{"n": 4, "name": "The Voice", "boss": "r37_hierarch"},
+	{"n": 5, "name": "The Door", "boss": "ascended_warden"},
+]
+const ERRANDS := 3               ## Hearthward's and the road's tasks handed in before the thorn door opens (with a valley fire lit)
 const ERRAND_LEVEL := 4          ## ... or this level, whatever was done to reach it
-const WINDOW := 2                ## tasks a country offers or has under way at once
+const WINDOW := 1                ## tasks one person offers or has under way at once: each giver one thing at a time
 const DEFAULT_STAGE := 2         ## a task with no country: after the first door
 
-## The stage a country's tasks open at (the zones of quest_chains.gd ZONES).
+## The stage a country's tasks open at (the zones of quest_chains.gd ZONES), act by act and country by country.
 const ZONE_STAGE := {
 	"hearth": 1, "road": 1,
 	"thornwood": 2, "fen": 2, "holds": 2, "moor": 2, "glade": 2, "chapel": 2, "henge": 2,
-	"ossuary": 3, "necropolis": 3, "downs": 3, "oak": 3, "well": 3, "orchard": 3, "mere": 3, "barrows": 3,
-	"quarry": 4, "foundry": 4, "crags": 4, "summit": 4, "weirford": 4, "sorrow": 4, "plinth": 4,
-	"stillwater": 4, "saltmarket": 4, "saltpans": 4,
-	"siege": 5, "anchorholds": 5, "rift": 5, "reedholm": 5, "fallowmere": 5, "lastlight": 5,
-	"westreach": 5, "deepsouth": 5, "eastreach": 5,
+	"ossuary": 3, "necropolis": 3, "downs": 3, "oak": 3, "well": 3, "orchard": 3, "mere": 3, "barrows": 3, "crags": 3,
+	"quarry": 4, "foundry": 4, "stillwater": 4, "saltmarket": 4, "saltpans": 4, "anchorholds": 4,
+	"weirford": 5, "sorrow": 5, "plinth": 5, "siege": 5, "reedholm": 5, "fallowmere": 5, "westreach": 5, "deepsouth": 5,
+	"rift": 6, "summit": 6, "lastlight": 6, "eastreach": 6,
 }
-## Never held back by a country's window (the main line's tasks): the keep's first errand, the peal, the summit's tasks,
-## the Marches' bell's chain (and every bell, Chains.BELLS). They keep their own `avail` lines and stages.
+## Never held back by a giver's window: the main line's tasks (the keep's first errand, the peal, the summit's, the finale),
+## the Marches' bell's chain (and every bell, Chains.BELLS), and the story's long tasks, which the ending reads. They keep
+## their own `avail` lines and stages.
 const UNWINDOWED := ["keg_thief", "founders_peal", "crossing_ward", "the_latch", "still_climbing", "names_under", "full_peal",
-	"salt_sweep", "salt_widow", "spire_coal"]       # (the last three: the Marches' bell's chain, which the peal's line names first)
+	"long_walk", "salt_sweep", "salt_widow", "spire_coal",
+	"aurel_edicts", "lamp_road", "name_on_roll", "horn_end", "vow_cell", "last_ringer"]
 
 ## The great ones in the order they are met. after: who must be down first; level / ilvl: the checks; hp / dmg: what is
-## made of the fight's own numbers (Thornwarden 600, Bone Abbot 620, Anchoress 560, Crown 640, Warden 760).
+## made of the fight's own numbers (Thornwarden 600, Bone Abbot 620, Anchoress 560, Crown 640, Warden 760). held: what the
+## arena says while one of `after` still stands (else "Nothing answers yet. <name> falls first.").
 const BOSSES := {
 	"thornwarden": {"n": 1, "name": "The Thornwarden", "after": [], "level": 5, "ilvl": 6, "hp": 0.5, "dmg": 0.7},
 	"bone_abbot": {"n": 2, "name": "The Bone Abbot", "after": ["thornwarden"], "level": 9, "ilvl": 12, "hp": 0.75, "dmg": 0.85},
-	"r37_anchoress": {"n": 3, "name": "The Anchoress", "after": ["bone_abbot"], "level": 13, "ilvl": 17, "hp": 0.95, "dmg": 0.95},
+	"r37_anchoress": {"n": 3, "name": "The Anchoress", "after": ["thornwarden", "bone_abbot"], "level": 13, "ilvl": 17, "hp": 0.95, "dmg": 0.95},
 	"r37_hierarch": {"n": 4, "name": "The Speaking Crown", "after": ["r37_anchoress"], "level": 15, "ilvl": 20, "hp": 1.0, "dmg": 1.0},
-	"ascended_warden": {"n": 5, "name": "The Ascended Warden", "after": ["thornwarden", "bone_abbot"], "level": 18, "ilvl": 23, "hp": 1.0, "dmg": 1.0},
+	"ascended_warden": {"n": 5, "name": "The Ascended Warden", "after": ["thornwarden", "bone_abbot", "r37_anchoress", "r37_hierarch"],
+		"level": 18, "ilvl": 23, "hp": 1.0, "dmg": 1.0,
+		"held": {"r37_anchoress": "Nothing answers. On the Crowns' face, in the Anchorholds, someone is still praying the door open.",
+			"r37_hierarch": "Nothing answers. Out in the Siege Lines the Hierarch's voice still reads his edicts, and the door listens."}},
 }
 
 ## The gates hold in the game; under a zz/ harness they are open (the older tests pull great ones and take up tasks
@@ -79,7 +99,8 @@ static func gear() -> int:
 	return GearGap.worn_level()
 
 
-## One-time tasks handed in.
+## Hearthward's trust: one-time tasks of Hearthward and the road (the first act's countries) handed in. A task found far
+## away does not count: it is the yard's trust the doors wait for.
 static func errands() -> int:
 	var n := 0
 	var qs: Variant = Travel.story.get("quests", {})
@@ -87,9 +108,29 @@ static func errands() -> int:
 		return 0
 	for id: String in qs:
 		var d: Variant = (qs as Dictionary)[id]
-		if d is Dictionary and bool((d as Dictionary).get("d", false)) and String((Chains.QUESTS.get(id, {}) as Dictionary).get("repeat", "")) != "daily":
+		var qd: Dictionary = Chains.QUESTS.get(id, {})
+		if d is Dictionary and bool((d as Dictionary).get("d", false)) and String(qd.get("repeat", "")) != "daily" \
+				and int(ZONE_STAGE.get(String(qd.get("zone", "")), DEFAULT_STAGE)) <= 1:
 			n += 1
 	return n
+
+
+## The act under way (1..5; 6 once the Warden is down), from the great ones down. A pure read of facts: the gates do not
+## change it. The keepers go in order (an old save with only the Abbot down counts one keeper); past both, each of the
+## Marches' two great ones down moves the night one act on.
+static func act(bosses: Variant = null) -> int:
+	var b: Variant = Travel.bosses_slain if bosses == null else bosses
+	if b.has("ascended_warden"):
+		return 6
+	var keepers := int(b.has("thornwarden")) + int(b.has("bone_abbot"))
+	if keepers < 2:
+		return 1 + keepers
+	return 3 + int(b.has("r37_anchoress")) + int(b.has("r37_hierarch"))
+
+
+## The act's name ("" past the fifth).
+static func act_name(a: int) -> String:
+	return String((ACTS[a - 1] as Dictionary).name) if a >= 1 and a <= ACTS.size() else ""
 
 
 static func stage(ws := {}) -> int:
@@ -110,19 +151,26 @@ static func stage(ws := {}) -> int:
 
 static func _compute(flags: Variant, bosses: Variant, seals: Variant, ws: Dictionary) -> int:
 	if bosses.has("ascended_warden"):
-		return 6
+		return 7
 	if not (flags is Dictionary and bool((flags as Dictionary).get("met_keep", false))):
 		return 0                                 # nothing opens before the keep has spoken, whatever else is done
+	if ng() > 0:
+		return NAMES.size() - 1                  # the Deeper Night: the bell clears the great ones, not the countries' tasks
 	var s := 1
 	if (level() >= ERRAND_LEVEL or (errands() >= ERRANDS and _kindled(ws) >= 1)):
 		s = 2
 	if seals.has("henge") or seals.has("oss_gallery"):
 		s = maxi(s, 2)
-	if bosses.has("thornwarden") or bosses.has("bone_abbot"):
-		s = maxi(s, 3)
-	if bosses.has("thornwarden") and bosses.has("bone_abbot"):
-		s = maxi(s, 5 if Book.bells() >= 1 else 4)
+	var a := act(bosses)
+	if a >= 2:
+		s = maxi(s, a + 1)                       # Act II opens stage 3, Act III 4, Act IV 5, Act V 6
 	return s
+
+
+## The Deeper Nights rung (the encounter director's count, core/life/encounters/director.gd): 0 on the first night.
+static func ng() -> int:
+	var st: Variant = Travel.systems.get("encounters", {})
+	return int((st as Dictionary).get("ng", 0)) if st is Dictionary else 0
 
 
 ## Valley fires lit: the world state's count when it has one, else the saved fires (a menu, a test without a tree).
@@ -148,31 +196,44 @@ static func quest_open(id: String, ws := {}) -> bool:
 	return not gates_on() or stage(ws) >= quest_stage(id)
 
 
-## Whether a country's window (WINDOW at a time) holds `id` back: dailies, the main line's tasks and the bells never wait.
+## Whether a giver's window (WINDOW at a time) holds `id` back: dailies, found tasks, the main line's and the story's long
+## tasks and the bells never wait.
 static func windowed(id: String) -> bool:
 	if not gates_on() or id in UNWINDOWED or id in Chains.BELLS:
 		return false
 	var qd: Dictionary = Chains.QUESTS.get(id, {})
-	return String(qd.get("repeat", "")) != "daily" and not qd.has("found_at") and String(qd.get("zone", "")) != ""
+	return String(qd.get("repeat", "")) != "daily" and not qd.has("found_at") and String(qd.get("giver", "")) != ""
 
 
 # --- the great ones ---------------------------------------------------------------------------------
 
-## "" when great one `id` may wake now, else the line the arena says.
+## "" when great one `id` may wake now, else the line the arena says. The order and the level hold; the gear does not (a
+## wanderer under-dressed for a great one is warned, gear_warning(), and the fight is theirs to take).
 static func why_not(id: String) -> String:
 	var b: Dictionary = BOSSES.get(id, {})
 	if b.is_empty() or not gates_on():
 		return ""
 	for pre: String in b.after:
 		if not Travel.bosses_slain.has(pre):
+			var held: Dictionary = b.get("held", {})
+			if held.has(pre):
+				return String(held[pre])
 			return "Nothing answers yet. %s falls first." % String((BOSSES.get(pre, {}) as Dictionary).get("name", "Another great one"))
 	var lv := level()
 	if lv < int(b.level):
 		return "It does not wake for you. %s waits for a wanderer of level %d (you are %d)." % [String(b.name), int(b.level), lv]
-	var il := gear()
-	if il < int(b.ilvl):
-		return "It does not wake for you. %s waits for gear of item level %d across your four slots (you wear %d)." % [String(b.name), int(b.ilvl), il]
 	return ""
+
+
+## The warning for gear below a great one's item level ("" when the four slots are dressed for it): said, not enforced.
+static func gear_warning(id: String) -> String:
+	var b: Dictionary = BOSSES.get(id, {})
+	if b.is_empty() or not gates_on():
+		return ""
+	var il := gear()
+	if il >= int(b.ilvl):
+		return ""
+	return "%s wakes, and you are dressed light for it: it is made for gear of item level %d across your four slots (you wear %d)." % [String(b.name), int(b.ilvl), il]
 
 
 ## What the world map and compass say of an arena not yet won: the checks it holds.
@@ -180,8 +241,8 @@ static func note(id: String) -> String:
 	var b: Dictionary = BOSSES.get(id, {})
 	if b.is_empty():
 		return ""
-	return "The %s great one. Wants level %d and item level %d (you: %d, %d)" % [["first", "second", "third", "fourth", "fifth"][int(b.n) - 1],
-		int(b.level), int(b.ilvl), level(), gear()]
+	return "The %s great one, the end of the %s act. Wakes at level %d; made for item level %d (you: %d, %d)" % [["first", "second", "third", "fourth", "fifth"][int(b.n) - 1],
+		["first", "second", "third", "fourth", "fifth"][int(b.n) - 1], int(b.level), int(b.ilvl), level(), gear()]
 
 
 ## The level a great one is met at (Danger.boss_level reads it): 0 when it is not one of the five.

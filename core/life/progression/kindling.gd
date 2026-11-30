@@ -8,9 +8,11 @@ extends Node
 ##   - the loadout: slot 0 is Rift Bolt, slots 1..4 hold any known spell (the stock four by
 ##     default; Rift Tether, Umbral Well and Bound Shade once learned), swapped at a fire
 ##   - the staff core: the orb's look (orb_core.gd) and every Rift Bolt (MagicBolt.core)
-##   - Events.enemy_killed -> extra Gloom relief (Oath of the Hollow, Lisle's Tally-Bead)
-## It also puts a "Tend the fire" spot on every kindled brazier (fire_spot.gd), lays the six
-## charms in the world (charm_pickup.gd), and spends ash for the Kindling menu (ui/growth.gd).
+##   - Events.enemy_killed -> a kill's relief mends Wounds (Oath of the Hollow, Lisle's Tally-Bead)
+##   - the level's worth in a fight (Wounds, Breath, power) and the Gloom's caps (refresh), and the country's grip on the
+##     dark where the wanderer stands (_region_tick)
+## It also puts a "Tend the fire" spot on every kindled brazier (fire_spot.gd), lays the one charm that lies in the
+## open (charm_pickup.gd; the rest are the hidden places' rewards), and spends ash for the Kindling menu (ui/growth.gd).
 
 const TickPhase := preload("res://core/util/tick_phase.gd")
 const DB := preload("res://core/life/progression/upgrade_db.gd")
@@ -44,10 +46,22 @@ const OrbCore := preload("res://core/skills/orb_core.gd")
 const CorePickup := preload("res://core/life/progression/core_pickup.gd")
 const FIRE_REACH := 5.0            ## metres from a lit brazier that count as "at the fire"
 const SID := "progression"
-## What a level of the Remembrance is worth in a fight: every felled keeper deepens the night (Tiers: blows x1.6 and foes x3
-## by the Umbral Night) and nothing raised the wanderer to meet it (wounds_max a flat 120, power from gear alone).
-const WOUNDS_PER_LEVEL := 3.0      ## 120 Wounds at level 0, 210 at 30
+## What a level of the Remembrance is worth in a fight. (30 Nov, WAN-1: with +3 Wounds a level and nothing else the
+## wanderer died in about four blows at every boss's gate, first night to last. A felled great one now deepens only its
+## own country and the ones round it (Tiers), the vestment is armour (gear_db.gd BASE: Wounds), and a level gives Breath.)
+const WOUNDS_PER_LEVEL := 4.0      ## 120 Wounds at level 0, 240 at 30 (plus gear, works and charms: wounds_add)
+const BREATH_PER_LEVEL := 1.0      ## Stamina.MAX 100 at level 0, 130 at 30 (plus gear: breath_add)
 const POWER_PER_LEVEL := 0.015     ## +45 % spell power at 30
+## (30 Nov, SYS-4: about a dozen sources stacked Gloom held and slowed the gather until a full bar took ~25 minutes, so
+## the dark stopped being the clock. Whatever is bought, Gloom held over the base stops at GLOOM_ADD_CAP and the
+## gather never falls below DARK_FLOOR of its base; the Kindling says so where it shows them.)
+const GLOOM_ADD_CAP := 100.0
+const DARK_FLOOR := 0.6
+## The country's grip: the dark gathers this much faster for every danger tier where the wanderer stands (tier 6 x1.24),
+## so the clock tightens as the night deepens round you (read every half second, _region_tick).
+const GATHER_PER_TIER := 0.04
+const Tiers := preload("res://core/life/encounters/tiers.gd")
+const Stamina := preload("res://core/player/stamina.gd")
 
 var _player: Player
 var _base := {}                    ## the player's own numbers, read once per player
@@ -57,6 +71,7 @@ var _scan := 0.0
 var _charms_laid := false
 var _pending_fx: Node3D = null     ## brazier to flare when the Kindling closes after a purchase
 var _orb_core := "?"               ## the core last shown on the orb
+var _grip := 1.0                   ## the country's grip on the gather where the wanderer stands (GATHER_PER_TIER)
 
 
 func _ready() -> void:
@@ -89,6 +104,7 @@ func _process(delta: float) -> void:
 		_orb_core = "?"
 		apply()
 	_place_spots()
+	_region_tick()
 	if not _charms_laid and _realm_ready():
 		_charms_laid = true
 		Phys.at_tick(_lay_charms)                # each on ground found by ray: in the physics window (its own thread)
@@ -122,6 +138,8 @@ func _ensure_state() -> void:
 			st[k] = []
 	st["spent"] = int(st.get("spent", 0))
 	st["tier"] = DB.tier_of(st)
+	if not st.has("gates_told"):
+		st["gates_told"] = DB.felled(st).size()      # an older save: nothing to announce for what it already had
 
 
 ## Recompute the live modifiers from the save and push them onto the player.
@@ -133,7 +151,12 @@ func refresh() -> void:
 	HearthDB.apply(m, Travel.system_state("hearth"))
 	var lv := int(PathsDB.level_of(int(Travel.system_state("progression").get("memory", 0))).level)
 	m["power"] = float(m.get("power", 1.0)) + POWER_PER_LEVEL * float(lv)
-	m["wounds_add"] = WOUNDS_PER_LEVEL * float(lv)
+	m["wounds_add"] = float(m.get("wounds_add", 0.0)) + WOUNDS_PER_LEVEL * float(lv)     # (was "=": gear and works were lost)
+	m["breath_add"] = float(m.get("breath_add", 0.0)) + BREATH_PER_LEVEL * float(lv)
+	m["gloom_add_raw"] = float(m.get("gloom_add", 0.0))
+	m["dark_mult_raw"] = float(m.get("dark_mult", 1.0))
+	m["gloom_add"] = minf(float(m.gloom_add_raw), GLOOM_ADD_CAP)
+	m["dark_mult"] = maxf(float(m.dark_mult_raw), DARK_FLOOR)
 	DB.live = m
 	apply()
 
@@ -142,8 +165,9 @@ func ash() -> int:
 	return Travel.count("grave_ash")
 
 
+## Great ones ever felled (UpgradeDB.felled): the Kindling's gates, so the Deeper Night does not re-lock them.
 func bosses() -> int:
-	return Travel.bosses_slain.size()
+	return DB.felled(state()).size()
 
 
 # --- applying ---------------------------------------------------------------------------------
@@ -158,11 +182,14 @@ func apply() -> void:
 			_base[k] = float(p.get(k))
 	var m := DB.live
 	p.gloom_max = _base.gloom_max + float(m.get("gloom_add", 0.0))
-	p.gloom_rate_dark = _base.gloom_rate_dark * float(m.get("dark_mult", 1.0))
-	p.gloom_rate_rift = _base.gloom_rate_rift * float(m.get("dark_mult", 1.0))
+	p.gloom_rate_dark = _base.gloom_rate_dark * float(m.get("dark_mult", 1.0)) * _grip
+	p.gloom_rate_rift = _base.gloom_rate_rift * float(m.get("dark_mult", 1.0)) * _grip
 	p.gloom_drain_lit = _base.gloom_drain_lit * float(m.get("lit_mult", 1.0))
 	p.wounds_mend_lit = _base.wounds_mend_lit * float(m.get("lit_mult", 1.0))   # r35: a fire's relief mends Wounds too
-	p.wounds_max = _base.wounds_max + float(m.get("wounds_add", 0.0))    # the Remembrance: each level a little more to give
+	p.wounds_max = _base.wounds_max + float(m.get("wounds_add", 0.0))    # the Remembrance, gear, works and charms
+	var stam := p.get_node_or_null("Stamina")
+	if stam != null and "breath_max" in stam:
+		stam.set("breath_max", Stamina.MAX + float(m.get("breath_add", 0.0)))     # the "gear may raise it" hook, written at last
 	p.step_range = _base.step_range + (2.0 if int(m.get("step", 0)) >= 1 else 0.0) + float(m.get("step_range", 0.0))
 	p.step_evade = (0.6 if int(m.get("step", 0)) >= 2 else _base.step_evade) + float(m.get("step_evade_add", 0.0))
 	# the Road (paths_db.gd): pace and spring
@@ -171,6 +198,8 @@ func apply() -> void:
 	p.jump_velocity = _base.jump_velocity * float(m.get("jump_mult", 1.0))
 	if p.gloom > p.gloom_max:
 		p.gloom = p.gloom_max
+	if p.wounds > p.wounds_max - 1.0:                 # a meal or a piece of armour gone: never hollowed by a number shrinking
+		p.wounds = maxf(0.0, p.wounds_max - 1.0)
 	p.add_gloom(0.0)                                  # the HUD redraws the bar at the new size
 	_apply_skills(p.skills())
 	var core := String(m.get("core", ""))
@@ -187,7 +216,10 @@ func _apply_skills(book: SkillBook) -> void:
 	if book == null:
 		return
 	var st := state()
-	var owned := int(st.get("tier", 0)) > 0 or not DB.worn(st).is_empty() or DB.core_of(st) != "" or DB.GearStats.any_worn()   # gear: worn gear needs the tuned skills too
+	# gear, Paths and levels need the tuned skills too (30 Nov, WAN-14: a Path step or a level's power before the first worn
+	# piece left the stock skills in, which read neither)
+	var owned := int(st.get("tier", 0)) > 0 or not DB.worn(st).is_empty() or DB.core_of(st) != "" or DB.GearStats.any_worn() \
+			or not PathsDB.taken(st).is_empty() or int(st.get("memory", 0)) >= PathsDB.need(0)
 	var m := DB.live
 	var ids: Array = ["bolt"] + DB.loadout(st)
 	for i in mini(book.slots.size(), ids.size()):
@@ -232,6 +264,8 @@ func _apply_skills(book: SkillBook) -> void:
 					ch *= 0.75
 				s.max_charge = ch * float(m.get("lance_charge", 1.0))
 		s.cooldown = cd * maxf(0.4, float(m.get("cd", 1.0)))
+		if s is SkillStep:                         # (30 Nov, WAN-3: the number shown is the one the SkillBook enforces)
+			s.cooldown = maxf(s.cooldown, (s as SkillStep).min_recovery(book))
 		var r := int(m.get(String(s.id), 0))
 		var sp := DB.spell(String(s.id))
 		if r > 0 and not sp.is_empty():
@@ -261,10 +295,20 @@ func _on_killed(e: Node) -> void:
 		_player.mend(relief)                          # r35: a kill's relief mends Wounds (Gloom is the dark's alone)
 
 
-func _on_boss(_id: String) -> void:
+func _on_boss(id: String) -> void:
 	teach("nova")                                     # r35: the first great one
-	get_tree().create_timer(7.0, false).timeout.connect(func() -> void:
-		Events.toast.emit("The fires will take more of your ash now. Feed them at the Kindling."))
+	var st := state()
+	var f := DB.felled(st)                            # (Travel has already counted this kill: the seeding takes it)
+	if not f.has(id):
+		f.append(id)
+	var told := int(st.get("gates_told", 0))
+	st["gates_told"] = f.size()
+	refresh()
+	# (30 Nov: said after every boss; the gates run 1..4, one an act, so the fifth great one and the Deeper Night's second
+	# falls open nothing, and stay quiet)
+	if f.size() > told and f.size() <= 4:
+		get_tree().create_timer(7.0, false).timeout.connect(func() -> void:
+			Events.toast.emit("The fires will take more of your ash now. Feed them at the Kindling."))
 
 
 func _on_item(id: String, _amount: int, _total: int) -> void:
@@ -275,6 +319,8 @@ func _on_item(id: String, _amount: int, _total: int) -> void:
 			st["core"] = id
 			var verb: String = {"core_prism": "bolts split", "core_lodestar": "bolts chain", "core_cinder": "bolts burn", "core_rime": "bolts chill"}.get(id, "every Rift Bolt is changed")
 			Events.toast.emit("%s. It settles into the orb: %s." % [ItemDB.def(id).name, verb])
+		else:
+			Events.toast.emit("%s. Set it in the orb at a kindled fire: Kindling [%s], Staff." % [ItemDB.def(id).name, InputSetup.live_label("kindling", Settings.using_pad, "K")])
 		refresh()
 	elif String(ItemDB.def(id).kind) == "charm":
 		# a found charm goes on at once if a slot is free
@@ -282,9 +328,9 @@ func _on_item(id: String, _amount: int, _total: int) -> void:
 		if not w.has(id) and w.size() < DB.slots(st):
 			w.append(id)
 			st["worn"] = w
-			Events.toast.emit("%s is on." % ItemDB.def(id).name)
+			Events.toast.emit("%s. You wear it." % ItemDB.def(id).name)
 		elif not w.has(id):
-			Events.toast.emit("%s is in the bag: your sockets are full. Change it at a fire." % ItemDB.def(id).name)
+			Events.toast.emit("%s. Your cords are full: wear it from the Kindling [%s]." % [ItemDB.def(id).name, InputSetup.live_label("kindling", Settings.using_pad, "K")])
 		refresh()
 	elif id == "grave_ash" and not st.has("told") and ash() >= 6:
 		st["told"] = true
@@ -306,9 +352,11 @@ func why_not(id: String, at_fire: bool) -> String:
 	if nx.has("needs") and Travel.count(String(nx.needs)) <= 0:
 		return "Needs the %s." % ItemDB.def(String(nx.needs)).name
 	if bosses() < int(nx.gate):
-		return "The fire will take this once %s of the three %s fallen." % [["", "one", "two", "all"][int(nx.gate)], "has" if int(nx.gate) == 1 else "have"]
+		return _gate_text(int(nx.gate), "take")
 	if ash() < int(nx.cost):
 		return "Needs %d grave ash (you carry %d)." % [nx.cost, ash()]
+	if Travel.count("relic_fragment") < int(nx.get("frag", 0)):
+		return "Needs %d relic fragments as well (you carry %d)." % [int(nx.frag), Travel.count("relic_fragment")]
 	if not at_fire:
 		return "Only at a kindled fire."
 	return ""
@@ -321,7 +369,14 @@ func buy(id: String, at_fire: bool) -> String:
 	var st := state()
 	var nx := DB.next_of(st, id)
 	_spend(int(nx.cost))
+	_spend_frag(int(nx.get("frag", 0)))
 	(st.ranks as Dictionary)[id] = int(nx.rank)
+	var teaches := String(DB.rite(id).get("teach", ""))
+	if teaches != "" and not DB.knows(st, teaches):
+		var k: Array = st.get("known", [])
+		k.append(teaches)
+		st["known"] = k
+		Events.toast.emit("Learned: %s. Set it on your bar at a kindled fire (Loadout)." % String(DB.spell(teaches).name))
 	_commit()
 	return ""
 
@@ -333,7 +388,7 @@ func why_not_oath(tier: int, at_fire: bool) -> String:
 	if DB.oath(state(), tier) != "":
 		return "Sworn."
 	if bosses() < int(o.gate):
-		return "This vow can be made once %s of the three %s fallen." % [["", "one", "two"][int(o.gate)], "has" if int(o.gate) == 1 else "have"]
+		return _gate_text(int(o.gate), "hear")
 	if ash() < int(o.cost):
 		return "Needs %d grave ash (you carry %d)." % [o.cost, ash()]
 	if not at_fire:
@@ -380,8 +435,9 @@ func toggle_charm(id: String) -> String:
 
 # --- learning, the loadout and the staff core -----------------------------------------------
 
+## (30 Nov, SYS-12: said "of the three"; there are five great ones, one an act, and the gates count them 1..5.)
 func _gate_text(gate: int, verb: String) -> String:
-	return "The fire will %s this once %s of the three %s fallen." % [verb, ["", "one", "two", "all"][gate], "has" if gate == 1 else "have"]
+	return "The fire will %s this once %s of the great ones %s fallen." % [verb, ["", "one", "two", "three", "four", "all five"][clampi(gate, 0, 5)], "has" if gate == 1 else "have"]
 
 
 func why_not_learn(id: String, at_fire: bool) -> String:
@@ -391,6 +447,9 @@ func why_not_learn(id: String, at_fire: bool) -> String:
 	if DB.knows(state(), id):
 		return "Learned."
 	var l: Dictionary = sp.learn
+	if l.has("rite"):
+		var ri := DB.rite(String(l.rite))
+		return "Taught by a rite: %s, with the %s (Relics)." % [String(ri.get("name", "?")), String(ItemDB.def(String(ri.get("needs", ""))).name)]
 	if l.has("story") and not QuestBookScript.done(String(l.story)):
 		return "Brannoc Bellwright teaches it, when the Founder's peal is answered."
 	if bosses() < int(l.gate):
@@ -471,7 +530,7 @@ func forge(core_id: String, at_fire: bool) -> String:
 	if why != "":
 		return why
 	var f: Dictionary = DB.core(core_id).forge
-	Travel.items["relic_fragment"] = maxi(0, Travel.count("relic_fragment") - int(f.frag))
+	_spend_frag(int(f.frag))
 	_spend(int(f.ash))
 	state()["core"] = core_id
 	Travel.give(core_id, 1, false)
@@ -496,6 +555,15 @@ func _spend(n: int) -> void:
 	st["spent"] = int(st.get("spent", 0)) + n
 
 
+## Relic fragments spent, told to whatever counts the satchel (30 Nov: written to Travel.items with no item_gained, so
+## the Satchel's count went stale).
+func _spend_frag(n: int) -> void:
+	if n <= 0:
+		return
+	Travel.items["relic_fragment"] = maxi(0, Travel.count("relic_fragment") - n)
+	Events.item_gained.emit("relic_fragment", -n, Travel.count("relic_fragment"))
+
+
 func _commit(flare := true) -> void:
 	refresh()
 	Travel.save_next()
@@ -518,7 +586,7 @@ func celebrate() -> void:
 	SpellFx.shell(to, 0.2, 1.6, Color(2.4, 1.0, 0.35), 0.4)
 	Vfx.burst(to, Color(2.6, 1.3, 0.5), {"count": 40, "life": 0.8, "speed": Vector2(0.3, 1.4), "size": 0.045, "gravity": -1.5, "radius": 0.5, "swirl": 3.0, "turbulence": true})
 	Vfx.light(to, Color(1.0, 0.55, 0.25), 3.0, 6.0, 0.6)
-	Sfx.play("res://art/audio/ward_chime.wav", to, -2.0, 0.8)
+	Sfx.chime("fire", to, -2.0, 0.8)     # (WX-16: the fire's chime, not the ward's)
 
 
 # --- fires ------------------------------------------------------------------------------------
@@ -530,7 +598,7 @@ func _nearest_fire() -> Node3D:
 		return null
 	var best: Node3D = null
 	var best_d := FIRE_REACH
-	for n in get_tree().get_nodes_in_group(Groups.INTERACTABLE):
+	for n in get_tree().get_nodes_in_group(Groups.BRAZIER):     # (not INTERACTABLE: ~1,000 nodes, _place_spots)
 		if n is Brazier and (n as Brazier).lit:
 			var d := (n as Node3D).global_position.distance_to(p.global_position)
 			if d < best_d:
@@ -565,6 +633,18 @@ func _place_spots() -> void:
 			cs.position = CampSpot.OFFSET
 
 
+## The country's grip on the gather (GATHER_PER_TIER): re-read every half second, pushed only when the tier changes.
+func _region_tick() -> void:
+	if _player == null or not is_instance_valid(_player) or not _player.is_inside_tree():
+		return
+	var g := 1.0 + GATHER_PER_TIER * float(Tiers.tier_at(_player.global_position))
+	if is_equal_approx(g, _grip) or _base.is_empty():
+		return
+	_grip = g
+	_player.gloom_rate_dark = _base.gloom_rate_dark * float(DB.live.get("dark_mult", 1.0)) * _grip
+	_player.gloom_rate_rift = _base.gloom_rate_rift * float(DB.live.get("dark_mult", 1.0)) * _grip
+
+
 # --- charms in the world ----------------------------------------------------------------------
 
 func _realm_ready() -> bool:
@@ -577,8 +657,8 @@ func _lay_charms() -> void:
 	if space == null:
 		return
 	for id: String in DB.CHARM_SPOTS:
-		if Travel.count(id) > 0:
-			continue
+		if Travel.count(id) > 0 or not (DB.CHARM_SPOTS[id] as Dictionary).has("at"):
+			continue                             # (a hidden place's reward: core/life/secrets pays it)
 		var at := ground_spot(space, DB.CHARM_SPOTS[id].at)
 		if at == Vector3.INF:
 			push_warning("PROGRESSION: no ground for %s" % id)
@@ -589,7 +669,7 @@ func _lay_charms() -> void:
 		add_child(c)
 		c.global_position = at
 	for id: String in DB.CORE_SPOTS:
-		if Travel.count(id) > 0:
+		if Travel.count(id) > 0 or not (DB.CORE_SPOTS[id] as Dictionary).has("at"):
 			continue
 		var at := ground_spot(space, DB.CORE_SPOTS[id].at)
 		if at == Vector3.INF:
@@ -683,10 +763,10 @@ func gift(id: String) -> bool:
 
 
 
-## r36 gear: what a kill near the wanderer is worth to her traits and affixes.
-##   kill_spark  one kill in four takes 1 s off every spell's recovery
-##   ash_hunger  one more pinch of grave ash a kill
-##   ash_find    that share of a pinch more, rounded by chance
+## What a kill near the wanderer is worth to her charms and gear affixes.
+##   kill_spark  one kill in four takes 1 s off every spell's recovery (Varr's Signet)
+##   ash_find    that share of a pinch more, rounded by chance (an affix)
+## (30 Nov, SYS-1: the ash_hunger trait, a second pinch every kill, is gone with the gear traits.)
 func _kill_traits(e: Node) -> void:
 	if _player == null or not is_instance_valid(_player) or not (e is Node3D) or e.has_meta(&"boss_id"):
 		return
@@ -697,7 +777,7 @@ func _kill_traits(e: Node) -> void:
 		if book:
 			for i in book.slots.size():
 				book.refund(i, 1.0)
-	var extra := (1 if bool(DB.live.get("ash_hunger", false)) else 0)
+	var extra := 0
 	if randf() < float(DB.live.get("ash_find", 0.0)):
 		extra += 1
 	if extra > 0:

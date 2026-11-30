@@ -37,7 +37,7 @@ const QUESTS := {	"wr_door_kings": {"name": "The Door Left Ajar", "giver": "sian
 			"ajar": "'Ajar,' said Siany, and smiled, a thin tired smile. 'The way we kept the Order's gate, when it was ours.' She wrote it in the lamp-book, and left the line open at the end. 'In case.'",
 			"call": "'You called.' Siany put her hand over her mouth. 'And somebody sat down.' She said it twice. 'I would not have dared. I think that is the most hospitable thing anyone has done in this valley in nine winters.'",
 			"": "The door was left as it was."}},
-	"ds_door_castellum": {"name": "The Bailiff's Last Page", "giver": "penn", "zone": "deepsouth", "offer": true, "avail": "qd:ds_water_road",
+	"ds_door_castellum": {"name": "The Bailiff's Last Page", "giver": "penn", "zone": "deepsouth", "offer": true, "avail": "qd:ds_clapper",
 		"where": "Reeve Penn, in the tithe barn's porch at Fallowmere",
 		"text": "The water-keeper's last page said LIT IT ANYWAY, and the Arches' beacon was lit, and Penn has the reeve's quiet satisfaction of a man whose sums have come out. But the page is not the last of the castellum. The bailiff's chair is still up there, and the great sluice-wheel, and a thing in the cistern that has been keeping the dry channel dry. Penn wants it settled before the next dry year. Go to the castellum. Read it. Decide what the water is for.",
 		"steps": [

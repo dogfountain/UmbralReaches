@@ -100,6 +100,9 @@ static func audit(id: String, si: int, stp: Dictionary) -> Array[String]:
 		"lantern_walk":
 			if not (stp.get("to") is Vector2) or si == 0:
 				bad.append("%s: needs a `to` and a step before it (taking the light)" % tag)
+			for p: Variant in stp.get("posts", []):
+				if not (p is Vector2):
+					bad.append("%s: a lamp-post needs to be a place (Vector2)" % tag)
 		"order":
 			var things: Array = stp.get("things", [])
 			var keys := {}

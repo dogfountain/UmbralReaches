@@ -13,14 +13,19 @@ extends Node
 ## a handheld drift of sines; and a depth of field focused on a point and pulled across the shot. SMOOTHNESS (Luke: as smooth as
 ## butter): the authored pose is never put on the lens directly. The lens FOLLOWS it through a critically damped spring (position,
 ## look point and field of view each, omega 8), so a join between two shots, the start from the wanderer's camera and the hand-back
-## to it have no corner in velocity; only a shot marked `cut: true` snaps (a deliberate cut), and a skip dips through black. The lens never ends up inside a wall: a ray from what it looks at to where it wants to be, asked 20 times
-## a second (PhysLate: the physics thread's late answer), and the lens drawn in to that, eased. Letterbox bars slide in, a veil
-## fades, the subtitle plate sits in the lower bar (CineStage). Skip: hold `interact`.
+## to it have no corner in velocity; only a shot marked `cut: true` snaps (a deliberate cut), and a skip dips through black. The
+## lens never ends up inside a wall: a sphere (0.2 m) cast from what it looks at to where it wants to be, asked 20 times a second
+## (PhysLate: the physics thread's late answer), and the lens drawn in short of what it meets, eased (30 Nov: audit CAM-13, the
+## old single ray with a 20 % floor could leave the lens past a near wall). Letterbox bars slide in, a veil fades, the subtitle
+## plate sits in the lower bar (CineStage). Skip: hold `interact`.
 ##
-## The world runs under a scene unless `paused` (a boss rises, a fire catches, the sky turns); the wanderer stands (process off)
-## and the HUD hides. Nothing is built mid-scene except the lights the scene declared (made at energy 0 when it begins), and the
-## depth of field's pipeline is warmed under the loading screen (CineWarm). Per frame: no allocation but the small values of
-## the maths; cues are executed once each, in order.
+## The world runs under a scene unless `paused` (a boss rises, a fire catches, the sky turns). A world-running scene pauses with
+## the world (the settings menu, CAM-9); a paused one runs always. The wanderer stands deaf to input (Player.input_locked when the
+## player has it, so he still breathes and lands; else his process off, held until he is on the ground: CAM-10), the HUD hides,
+## the music and the beds step back for the scene's length (`duck`). Depth of field is NEAR only (Luke's binding rule: far DoF
+## stays off; a focus pull on a subject never blurs the far scene: CAM-11). Nothing is built mid-scene except the lights the
+## scene declared (made at energy 0 when it begins), and the depth of field's pipeline is warmed under the loading screen
+## (CineWarm). Per frame: no allocation but the small values of the maths; cues are executed once each, in order.
 ##
 ## HOOKS for the faces runtime: see CineActor (cine_look_at / cine_speak / cine_play / cine_move, and the actor_cue signal).
 
@@ -32,7 +37,7 @@ const SKIP_AFTER := 1.2
 const SKIP_HOLD := 0.7
 const WALL_HZ := 0.05
 const DRIFT := 0.03                 ## the handheld float every shot has unless it says otherwise (metres)
-const OMEGA := 8.0                  ## the lens's spring (1/s): about 0.4 s to settle on a moved target
+const OMEGA := 8.0                  ## the lens's spring (1/s): 10 % off a moved target at 0.49 s, 2 % at 0.73 s (critically damped)
 const OMEGA_BACK := 5.0             ## the hand-back's: slower, so the follow camera is arrived at, not snapped to
 const E_SMOOTH := 0
 const E_LINEAR := 1
@@ -45,6 +50,9 @@ const StoryDirector := preload("res://core/story/story.gd")
 const MixDirector := preload("res://core/audio/mix_director.gd")
 const ScoreDirector := preload("res://core/audio/score_director.gd")
 const AurelVoice := preload("res://core/story/aurel_voice.gd")
+const Access := preload("res://ui/access.gd")
+const TickPhase := preload("res://core/util/tick_phase.gd")
+const WALL_R := 0.2                 ## the wall cast's radius (the lens's own clearance)
 
 static var _active: Cine = null
 
@@ -58,7 +66,6 @@ var _cam: Camera3D
 var _attrs: CameraAttributesPractical
 var _stage: CineStage
 var _late: PhysLate
-var _q := PhysicsRayQueryParameters3D.new()
 var _t := 0.0
 var _end_t := 0.0
 var _si := -1
@@ -91,14 +98,25 @@ var _hud: CanvasLayer
 var _tasks: Array[Dictionary] = []
 var _lights := {}                    ## name -> OmniLight3D
 var _fades: Array[Dictionary] = []   ## light easings in flight: {node, to, rate}
+var _wq := PhysicsShapeQueryParameters3D.new()   ## the wall cast (one query, reused)
+var _soft_lock := false              ## the wanderer is held by Player.input_locked (his process runs), not by process off
+var _lock_wait := -1.0               ## seconds left to wait for him to land before his process is switched off (no soft lock)
+var _viewed := false                 ## a boss intro has turned the follow view to the boss for the hand-back (CAM-12)
 
 
-## True while a scene (or the opening shot) holds the camera.
+## True while a scene, or a conversation that holds the lens, holds the camera (not the opening shot: that is its own group,
+## `opening_shot`; not a conversation's hand-back: a scene takes the lens from that at once, TalkFrame.release_now).
 static func playing() -> bool:
-	return (_active != null and is_instance_valid(_active)) or TalkFrame.busy()
+	return scene_up() or TalkFrame.framing()
 
 
-## The player's switch (Settings.cinematics, default on): off and no scene plays; the old framing (BossFrame, talk) stays.
+## True while a scene (a CineScene, not a conversation) is up.
+static func scene_up() -> bool:
+	return _active != null and is_instance_valid(_active)
+
+
+## The player's switch (Settings.cinematics: the settings menu's "Cinematics", absent = on): off and no scene plays; the old
+## framings stay (BossFrame for a boss's rise, Aurel's lines through the quiet-moment queue, the cards).
 static func enabled() -> bool:
 	var v: Variant = Settings.get("cinematics")
 	return v == null or bool(v)
@@ -120,13 +138,16 @@ static func play_scene(host: Node, sc: CineScene, context := {}) -> Cine:
 	var tree := host.get_tree()
 	if sc == null or tree == null or playing() or not enabled() or (tree.paused and not sc.paused):
 		return null
+	var from := TalkFrame.release_now()             # a conversation still handing back: the scene starts from its lens (CAM-3)
 	var c := Cine.new()
 	c.name = "Cine_" + sc.id
-	c.process_mode = Node.PROCESS_MODE_ALWAYS
+	# a paused scene runs on its own pause; a world-running one pauses with the world, so the settings menu over it holds the
+	# scene, its lines and its bell where they are instead of playing them on unseen behind the menu (30 Nov: audit CAM-9)
+	c.process_mode = Node.PROCESS_MODE_ALWAYS if sc.paused else Node.PROCESS_MODE_PAUSABLE
 	c.process_priority = 1000                       # after everything that moves: the lens is the last word
 	var root: Node = tree.current_scene if tree.current_scene != null else tree.root
 	root.add_child(c)
-	if not c.begin(sc, context):
+	if not c.begin(sc, context, from):
 		# a scene that could not begin (no player, no follow camera: a test's bare world) has no stage and no lens: it must not run one more frame
 		# before the deferred free, or _process reaches `_stage.set_bars` and `_pcam.global_position` on Nil
 		c._done = true
@@ -147,7 +168,7 @@ static func boss_intro(arena: Node3D, boss: Enemy) -> bool:
 	return play(arena, id, {"boss": boss, "arena": arena}) != null
 
 
-func begin(sc: CineScene, context: Dictionary) -> bool:
+func begin(sc: CineScene, context: Dictionary, from := {}) -> bool:
 	scene = sc
 	ctx = context
 	var tree := get_tree()
@@ -158,6 +179,8 @@ func begin(sc: CineScene, context: Dictionary) -> bool:
 	if _pcam == null:
 		return false
 	rig.setup(tree, _player, ctx, sc.anchors)
+	if not _anchors_ok(sc):
+		return false                                  # an anchor the shots need is not in this world: no scene (never a lens at the origin)
 	_cam = Camera3D.new()
 	_cam.name = "CineCam"
 	_cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
@@ -169,7 +192,7 @@ func begin(sc: CineScene, context: Dictionary) -> bool:
 	for s: Dictionary in sc.shots:
 		if float(s.get("dof", 0.0)) > 0.0:
 			_dof = true
-	_attrs.dof_blur_far_enabled = _dof
+	_attrs.dof_blur_far_enabled = false               # never (umbral-donts: far DoF off; 30 Nov, Luke's ruling on audit CAM-11)
 	_attrs.dof_blur_near_enabled = _dof
 	_cam.attributes = _attrs
 	add_child(_cam)
@@ -177,14 +200,25 @@ func begin(sc: CineScene, context: Dictionary) -> bool:
 	_sp = _pcam.global_position                       # the spring starts at the follow camera, at rest: the scene glides out of it
 	_sl = _sp - _pcam.global_basis.z * 8.0
 	_sf = _pcam.fov
+	if not from.is_empty():                           # ... or where a conversation's lens was (the keep's last night)
+		_sp = from.pos
+		_sl = from.look
+		_sf = float(from.fov)
+		_cam.global_transform = Transform3D(Basis.looking_at((_sl - _sp).normalized()), _sp)
 	_cam.fov = _sf
 	_cam.current = true
 	_late = PhysLate.new(_player)
-	_q.collision_mask = Layers.WORLD
+	var sph := SphereShape3D.new()
+	sph.radius = WALL_R
+	_wq.shape = sph
+	_wq.collision_mask = Layers.WORLD
+	if _player is CollisionObject3D:
+		var ex: Array[RID] = [(_player as CollisionObject3D).get_rid()]
+		_wq.exclude = ex
 	_stage = CineStage.make(self, sc.bars, 70)
 	_stage.set_bars(0.0)
 	if sc.fade_in > 0.0:
-		_stage.fade_to(1.0, 0.01)
+		_stage.veil_now(1.0)                          # black at once, then up out of it (CAM-26: two fade_to calls in one frame were no fade)
 		_stage.fade_to(0.0, sc.fade_in)
 	if sc.hide_hud:
 		_hud = tree.get_first_node_in_group(&"hud") as CanvasLayer
@@ -192,7 +226,11 @@ func begin(sc: CineScene, context: Dictionary) -> bool:
 			_hud.visible = false
 	_prev_mode = _player.process_mode
 	if sc.lock_player:
-		_player.process_mode = Node.PROCESS_MODE_DISABLED
+		_lock(true)
+	if sc.duck != Vector2.ZERO:                       # the music and the beds step back for the scene (a cue may go further)
+		var md := tree.get_first_node_in_group(&"mix_director") as MixDirector
+		if md != null:
+			md.stinger(sc.duck.x, sc.duck.y, sc.length() + 0.5, 2.0)
 	_was_paused = tree.paused
 	if sc.paused:
 		tree.paused = true
@@ -216,6 +254,65 @@ func begin(sc: CineScene, context: Dictionary) -> bool:
 
 func _fov_default() -> float:
 	return Settings.fov
+
+
+## Every anchor a shot or a light names is known (a scene asked for in a world without the Warden's arena, or with its NPC gone,
+## would otherwise frame Vector3.ZERO: CineRig.where's answer for an unknown name).
+func _anchors_ok(sc: CineScene) -> bool:
+	for s: Dictionary in sc.shots:
+		for k: String in ["pos", "pos_to", "look", "look_to", "focus", "focus_to"]:
+			if s.has(k) and not _spec_ok(s[k]):
+				return false
+		for p: Variant in s.get("path", []):
+			if not _spec_ok(p):
+				return false
+	for n: String in sc.lights:
+		if not _spec_ok((sc.lights[n] as Dictionary).get("at", {})):
+			return false
+	return true
+
+
+func _spec_ok(spec: Variant) -> bool:
+	if not spec is Dictionary:
+		return true
+	var a := String((spec as Dictionary).get("a", ""))
+	var f := String((spec as Dictionary).get("f", ""))
+	return (a == "" or rig.has(a)) and (f == "" or rig.has(f))
+
+
+## The wanderer deaf to input for the scene (30 Nov: audit CAM-10). With Player.input_locked (the player keeps its process: he
+## breathes, his cloth moves, he lands) that is all; without it his process is switched off, but not in mid-air: he is held
+## live, the look deaf, until he lands (at most 1.2 s), so a jump across a boss's pull line no longer hangs for the whole intro.
+func _lock(on: bool) -> void:
+	if on:
+		if "input_locked" in _player:
+			_player.set("input_locked", true)
+			_soft_lock = true
+			return
+		var body := _player as CharacterBody3D
+		if body != null and not body.is_on_floor():
+			_player.set_process_unhandled_input(false)
+			_lock_wait = 1.2
+			return
+		_player.process_mode = Node.PROCESS_MODE_DISABLED
+		return
+	_lock_wait = -1.0
+	if _soft_lock:
+		_player.set("input_locked", false)
+		_soft_lock = false
+	else:
+		_player.process_mode = _prev_mode
+		_player.set_process_unhandled_input(true)
+
+
+func _lock_tick(delta: float) -> void:
+	if _lock_wait < 0.0:
+		return
+	_lock_wait -= delta
+	var body := _player as CharacterBody3D
+	if _lock_wait <= 0.0 or body == null or body.is_on_floor():
+		_lock_wait = -1.0
+		_player.process_mode = Node.PROCESS_MODE_DISABLED
 
 
 func _make_light(n: String, d: Dictionary) -> void:
@@ -266,6 +363,7 @@ func _process(delta: float) -> void:
 	if _done:
 		return
 	_t += delta
+	_lock_tick(delta)
 	if _skipping >= 0.0:
 		_skipping -= delta
 		if _skipping <= 0.0:
@@ -290,6 +388,8 @@ func _process(delta: float) -> void:
 		_face_boss()
 	if _t >= _end_t:
 		# the hand-back: the spring is driven to the follow camera's pose; the scene ends when it has arrived (never a snap)
+		if scene.hold_boss and not _viewed:
+			_view_boss()
 		var back := _t - _end_t
 		if (_arrived(delta) and back > 0.4) or back > scene.give_back * 3.0 + 1.0:
 			_finish(false)
@@ -399,16 +499,18 @@ func _frame(delta: float) -> void:
 		pos = rig.eval(s.pos)
 		if s.has("pos_to"):
 			pos = pos.lerp(rig.eval(s.pos_to), e)
-	# the lens is drawn in from a wall (a ray from what it looks at, 20 times a second, eased)
+	# the lens is drawn in from a wall (a sphere cast from what it looks at, 20 times a second, eased): it stops short of what the
+	# sphere meets, however near that is to the subject (no floor that could put it past the wall)
 	if s.get("clear", true):
 		_wall_t -= delta
 		if _wall_t <= 0.0:
-			_wall_t = WALL_HZ
-			_q.from = look
-			_q.to = pos
-			var hit := _late.ray(1, _q)
+			_wall_t = TickPhase.next(_wall_t, WALL_HZ)
 			var full := look.distance_to(pos)
-			_wall_goal = 1.0 if hit.is_empty() or full < 0.1 else clampf((look.distance_to(hit.position as Vector3) - 0.4) / full, 0.2, 1.0)
+			_wq.transform = Transform3D(Basis.IDENTITY, look)
+			_wq.motion = pos - look
+			var frac := _late.cast(1, _wq)
+			var safe := full * (frac[0] if frac.size() > 0 else 1.0)
+			_wall_goal = 1.0 if full < 0.1 or safe >= full - 0.01 else clampf(maxf(safe - 0.15, minf(0.3, safe * 0.5)) / full, 0.0, 1.0)
 		_wall = lerpf(_wall, _wall_goal, 1.0 - exp(-(10.0 if _wall_goal < _wall else 2.5) * delta))
 		pos = look + (pos - look) * _wall
 	var fov := float(s.get("fov", 0.0))
@@ -463,16 +565,16 @@ func _lens(roll: float, drift: float) -> void:
 	if roll != 0.0:
 		b = b * Basis(Vector3.BACK, deg_to_rad(roll))
 	if drift > 0.0:
-		var a := drift * smoothstep(0.0, 1.2, _t)
+		var a := drift * smoothstep(0.0, 1.2, _t) * Access.shake()      # none with Reduce Camera Shake (CAM-14)
 		p += (b.x * (sin(_t * 0.9) + 0.5 * sin(_t * 1.7 + 1.3)) + b.y * (sin(_t * 0.7 + 0.7) + 0.5 * sin(_t * 1.3))) * a * 0.5
 		b = b * Basis(Vector3.RIGHT, sin(_t * 0.8) * a * 0.012) * Basis(Vector3.UP, sin(_t * 0.6 + 2.0) * a * 0.012)
 	_cam.global_transform = Transform3D(b, p)
 	_cam.fov = _sf
 
 
-## Depth of field focused on a point (pulled to `focus_to`): the far side blurs past it, the near side before it.
-## The eases are per second (they were per frame: 0.2 of the way and 0.004 a frame, so a focus pulled half as fast at 60 fps
-## as at 120; the rates below are those at 120).
+## Depth of field focused on a point (pulled to `focus_to`): the near side blurs before it; the far side never (far DoF stays
+## off: umbral-donts). The eases are per second (they were per frame: 0.2 of the way and 0.004 a frame, so a focus pulled half
+## as fast at 60 fps as at 120; the rates below are those at 120).
 func _focus(s: Dictionary, e: float, cam_pos: Vector3, dt: float) -> void:
 	var amt := float(s.get("dof", 0.0))
 	var pull := 1.0 - exp(-26.8 * dt)
@@ -483,9 +585,7 @@ func _focus(s: Dictionary, e: float, cam_pos: Vector3, dt: float) -> void:
 	if s.has("focus_to"):
 		fp = fp.lerp(rig.eval(s.focus_to), e)
 	var d := maxf(cam_pos.distance_to(fp), 0.5)
-	_attrs.dof_blur_far_distance = lerpf(_attrs.dof_blur_far_distance, d * 1.12, pull)       # the pull itself is smoothed: a focus never jumps
-	_attrs.dof_blur_far_transition = d * 0.9
-	_attrs.dof_blur_near_distance = lerpf(_attrs.dof_blur_near_distance, d * 0.88, pull)
+	_attrs.dof_blur_near_distance = lerpf(_attrs.dof_blur_near_distance, d * 0.88, pull)      # the pull itself is smoothed: a focus never jumps
 	_attrs.dof_blur_near_transition = d * 0.55
 	_attrs.dof_blur_amount = move_toward(_attrs.dof_blur_amount, 0.03 + 0.1 * amt, 0.48 * dt)
 
@@ -497,9 +597,36 @@ func _arrived(delta: float) -> bool:
 	_spring(tp, tl, _pcam.fov, OMEGA_BACK, delta)
 	_lens(0.0, 0.0)
 	if _dof:
-		_attrs.dof_blur_amount = move_toward(_attrs.dof_blur_amount, 0.0, 0.004)
+		_attrs.dof_blur_amount = move_toward(_attrs.dof_blur_amount, 0.0, 0.48 * delta)   # (per second: it was 0.004 a frame, CAM-25)
 	var still := _sp_v.length() < 0.02 and _sl_v.length() < 0.1 and absf(_sf_v) < 0.2
-	return still and _sp.distance_to(tp) < 0.03 and _sl.distance_to(tl) < 0.15 and absf(_sf - _pcam.fov) < 0.1 and _attrs.dof_blur_amount < 0.0305
+	# the blur only counts when this scene turned it on: a scene with no DoF shot never touched the follow camera's amount (CAM-24)
+	return still and _sp.distance_to(tp) < 0.03 and _sl.distance_to(tl) < 0.15 and absf(_sf - _pcam.fov) < 0.1 and (not _dof or _attrs.dof_blur_amount < 0.0305)
+
+
+## The end of a boss's rise: the follow view is turned to the boss (a little left of him, so he stands right of the wanderer, as
+## BossFrame framed him), so the hand-back glides to a view of the fight instead of to wherever the wanderer looked at the pull
+## (30 Nov: audit CAM-12). With his process off the camera rig is turned here too, so the spring's target is that view now.
+func _view_boss() -> void:
+	_viewed = true
+	var bv: Variant = ctx.get("boss")
+	var p := _player as Player
+	if p == null or not is_instance_valid(bv):
+		return
+	var boss := bv as Node3D
+	var to := boss.global_position - p.global_position
+	to.y = 0.0
+	if to.length_squared() < 1.0:
+		return
+	var h := rig.height_of("boss")
+	var yaw := atan2(-to.x, -to.z) + BossFrame.SIDE
+	var pitch := clampf(atan2(boss.global_position.y + h * BossFrame.LOOK_HEIGHT - (p.global_position.y + 1.7), to.length() + Player.ARM_LEN * 0.8), BossFrame.PITCH, BossFrame.PITCH_MAX)
+	p.set_view(yaw, pitch)
+	if not _soft_lock:
+		var cr := p.get_node_or_null("CameraRig") as Node3D
+		var pn := p.get_node_or_null("CameraRig/Pitch") as Node3D
+		if cr != null and pn != null:
+			cr.global_rotation = Vector3(0.0, yaw, 0.0)
+			pn.rotation.x = pitch
 
 
 # --- cues, subtitles, tasks ---------------------------------------------------------------------------------------------
@@ -623,7 +750,8 @@ func _finish(skipped: bool) -> void:
 	if is_instance_valid(_pcam):
 		_pcam.current = true                          # (a normal end: the lens is already on the follow camera's pose; a skip is under black)
 	if is_instance_valid(_player):
-		_player.process_mode = _prev_mode
+		if scene.lock_player:
+			_lock(false)
 		_player.reset_physics_interpolation()
 	if scene.paused and tree != null:
 		tree.paused = _was_paused
@@ -642,8 +770,8 @@ func _exit_tree() -> void:
 			_active = null
 		if is_instance_valid(_pcam):
 			_pcam.current = true
-		if is_instance_valid(_player):
-			_player.process_mode = _prev_mode
+		if is_instance_valid(_player) and scene.lock_player:
+			_lock(false)
 		if scene.paused and get_tree() != null:
 			get_tree().paused = _was_paused
 		if _hud != null and is_instance_valid(_hud):

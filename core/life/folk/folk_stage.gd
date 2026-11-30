@@ -1,16 +1,33 @@
 extends Node3D
 ## THE FOLK (r-round "villager acts"): the ambient people of Hearthward that the village's own cast does not cover, kept
-## by one node. Twelve people are built once (progressively, a frame apart, once the Realm is up: the mesh is a
+## by one node. Thirteen people are built once (progressively, a frame apart, once the Realm is up: the mesh is a
 ## GenCache hit after the first run) and then only woken and slept by distance:
 ##   a sweeper at the Keg's step, a fiddler and a dancer in the street before it, a porter with a sack, a water-bearer,
 ##   three children (tag, then hide and seek), a watchman with a lantern, a mourner at the graves, a net-mender, and
 ##   two people talking on logs by the green.
 ## They answer the night: a wave at the wanderer (readier the better the village regards him, from the village's
 ## restorations), a nod to a passer-by, a look up at the eclipse, a run for the Keg when the Gloom tide rises (they
-## vanish into the door and are back on their marks when it breaks). Settings.night_life off hides them all.
-## Cost: nothing runs for a person beyond SLEEP_R metres or while the Living Night is off; awake, each person poses at
-## the villagers' distance rates and eases between poses (folk_actor.gd), no allocation per frame. Rigs are never built
-## mid-play after the first seconds. Load by path (no class_name).
+## vanish into the door and come out of it again when it breaks).
+## (30 Nov) What changed with the audit (docs: audit 03):
+##   the Living Night setting (Settings.night_life, mirrored as night_registry `enabled`) no longer empties the towns: off, it
+##     thins the crowd (every other nameless person stays in) and wakes people nearer (THIN_WAKE): cost, not content (NPC-5);
+##   the folk have bodies (folk_actor.gd: a capsule on PROPS, as the villagers): the wanderer and the horse no longer walk
+##     through them (NPC-2);
+##   a fight or a spell near them is a fright (`ctx.fright`: a blow, a cast, the wanderer hurt, a kill), answered as a foe is:
+##     hush and look within FRIGHT_HUSH, the timid run in within FRIGHT_SHELTER (folk_trades.gd), as the dogs and the birds do (NPC-9);
+##   the rain is settle_clock.gd's one rule (`ctx.rain`), the race at the Hearthward rail draws watchers (`ctx.race`);
+##   the stalls, the smithies and the logs are the valley's own models (art/models/props: market_stall_a/b/c, works_smithy,
+##     camp_log), the smith's forge has a hearth and a fire you can see, banked when he sleeps, and its registry row with it
+##     (NPC-6/NPC-7: pillar 2, no glow from nothing); a stall-keeper sells (trade_spot.gd, village_shop.gd stall_*);
+##   the towns' folk are dressed for their town (settle_crowd.gd `dress`; the roles each town keeps by its own number, not a
+##     string hash: reedholm and fallowmere had come out the same), and nobody is anybody's twin (NPC-3);
+##   at the tide's end people come out of the doors they went in by, out of view where they are seen, not set back on their
+##     marks in plain sight (NPC-11);
+##   a town seen from the road has its lanterns (NPC-15): every lantern-bearer (the watchman, the lamplighters, the guards) is a
+##     warm point past the rigs' fade, the road lanterns' own shader (wayfarer_lamp.gdshader), one small MultiMesh.
+## Cost: nothing runs for a person beyond SLEEP_R metres; awake, each person poses at the villagers' distance rates and eases
+## between poses (folk_actor.gd), no allocation per frame. Rigs are never built mid-play after the first seconds. Load by path
+## (no class_name).
 
 const TickPhase := preload("res://core/util/tick_phase.gd")
 const Actor := preload("res://core/life/folk/folk_actor.gd")
@@ -22,10 +39,15 @@ const Clock := preload("res://core/life/settle/settle_clock.gd")
 const Sites := preload("res://core/life/settle/settle_sites.gd")
 const Crowd := preload("res://core/life/settle/settle_crowd.gd")
 const FoeIndex := preload("res://core/enemy/foe_index.gd")
+const SiteProps := preload("res://core/world/realm/site_props.gd")      ## the modelled props' meshes and materials (art/models/props)
+const LifeKit := preload("res://core/life/wildlife/life_kit.gd")        ## (the far lanterns' quad)
 
 const WAKE_R := 80.0
 const SLEEP_R := 100.0
+const THIN_WAKE := 55.0                   ## with the Living Night off, people wake this near (and every other crowd person stays in)
 const TICK := 0.4
+const FRIGHT_MS := 3000                   ## a blow, a cast, a hurt or a kill frightens for this long
+const STALLS := ["market_stall_a", "market_stall_b", "market_stall_c"]
 
 const SKIN_A := Color(0.86, 0.65, 0.49)
 const SKIN_B := Color(0.78, 0.58, 0.42)
@@ -46,8 +68,12 @@ var _alarm_end := 0.0
 var _pets: Node3D
 var sites := {}                               ## group ("h" / a town id) -> the settlement's site (settle_sites.gd)
 var _settle: Node3D                           ## chimney smoke, steam, lit windows, the fire's logs (settle_hearths.gd)
-var _stock: Node3D                            ## the pens' animals and the lane's cart (settle_stock.gd)
+var _stock: Node3D                            ## the pens' animals (settle_stock.gd)
 var _by_id := {}
+var _forges: Array = []                       ## [smith actor, registry key, flame Node3D]: the forge is lit while its smith works
+var _far: MultiMeshInstance3D                 ## the lantern-bearers' far lanterns
+var _far_who: Array = []
+var _race_on := false
 static var _net_tex: ImageTexture
 
 
@@ -63,6 +89,13 @@ func _ready() -> void:
 	add_child(_pets)
 	Events.gloom_tide.connect(_on_tide)
 	Events.boss_slain.connect(_on_boss_slain)
+	# a fight near them is a fright (30 Nov, NPC-9): the blow's place, the wanderer's for a cast or a hurt, the fallen's for a kill
+	Events.combat_damage.connect(func(_t: Node, _a: float, _c: bool, _s: StringName, at: Vector3) -> void: _fright(at))
+	Events.skill_cast.connect(func(_id: StringName) -> void: _fright(ctx.get("player", Vector3.INF)))
+	Events.player_hurt.connect(func(_a: float, _f: Vector3) -> void: _fright(ctx.get("player", Vector3.INF)))
+	Events.enemy_killed.connect(func(e: Node) -> void:
+		if is_instance_valid(e) and e is Node3D:
+			_fright((e as Node3D).global_position))
 	_settle = (load("res://core/life/settle/settle_hearths.gd") as GDScript).new() as Node3D
 	_settle.name = "SettleHearths"
 	_settle.set("stage", self)
@@ -126,11 +159,6 @@ func _definitions() -> Array[Dictionary]:
 
 
 func _process(delta: float) -> void:
-	visible = Reg.enabled
-	if not Reg.enabled:
-		for f: Variant in _folk:
-			f.set_awake(false)
-		return
 	_tick -= delta
 	if _tick <= 0.0:
 		_tick = TickPhase.next(_tick, TICK)
@@ -149,12 +177,13 @@ func _process(delta: float) -> void:
 ## behind the loading cover on a first run).
 ## The folk are stood up one a physics tick: each is set on the ground by ray (physics runs on its own thread).
 func _physics_process(delta: float) -> void:
-	if Reg.enabled:
-		_build_step(delta)
+	_build_step(delta)
 
 
 func _build_step(delta: float) -> void:
 	if _built >= _defs.size():
+		if not bool(ctx.get("ready", false)):
+			_far_lamps()
 		ctx["ready"] = true
 		return
 	if not _ready_world:
@@ -187,6 +216,7 @@ func _build_step(delta: float) -> void:
 		a.data["other"] = d.other
 	if d.has("lamps"):
 		a.data["lamps"] = d.lamps
+		a.data["lamp_nodes"] = d.get("lamp_nodes", [])
 	if d.has("pts"):
 		a.data["pts"] = d.pts
 	a.data["to_other"] = true
@@ -208,13 +238,13 @@ func _build_step(delta: float) -> void:
 		_log(at)
 	match String(d.role):
 		"trader":
-			_stall(at, float(d.face))
+			_stall(a, at, float(d.face))
 		"washer":
 			_tub(at, float(d.face))
 		"woodcutter":
 			_block(at, float(d.face))
 		"smith":
-			_anvil(at, float(d.face), String(d.get("group", "h")))
+			_anvil(a, at, float(d.face), String(d.get("group", "h")))
 	if String(d.role) == "netmender":
 		_net(at, float(d.face))
 
@@ -278,40 +308,157 @@ func _block(at: Vector2, face: float) -> void:
 	add_child(m)
 	m.global_position = Vector3(p.x, _ground(p) + 0.2, p.y)
 	_props.append(m)
+	# what he has split, stacked beside him (the yards' modelled firewood: 30 Nov, the block stood alone on the grass)
+	var side := Vector2(-fwd.y, fwd.x)
+	_place_parts(SiteProps.parts("firewood"), at + side * 1.3 + fwd * 0.4, face + 0.3, 60.0)
 
 
-func _anvil(at: Vector2, face: float, group: String) -> void:
+## The smith's forge (30 Nov, NPC-6/NPC-7): the works' modelled anvil on its block in front of him, crosswise, and the stone
+## hearth at his back (or beside him, where his back is a wall: the first of the places whose ground a 0.7 m body touches
+## nothing solid on; art/models/props/works_smithy.glb, its two parts placed apart), a coal bed and the brazier's flame cards
+## on the hearth, sparks rising. He turns to it to heat the iron (folk_more.gd). Its registry row (the far card, the ground pool, a lent light) stands on that fire and goes out with
+## it: the forge is banked while the smith is away from it (the gather, sleep, the tide: _forge_step). It was a box on a log
+## and a glow from nothing, lit all night.
+func _anvil(a: Variant, at: Vector2, face: float, group: String) -> void:
 	var fwd := Vector2(-sin(face), -cos(face))
 	var p := at + fwd * 0.62
-	var m := MeshInstance3D.new()
-	var b := BoxMesh.new()
-	b.size = Vector3(0.28, 0.2, 0.62)
-	m.mesh = b
-	m.material_override = iron_material()
-	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	m.visibility_range_end = 60.0
-	add_child(m)
-	var gy := _ground(p)
-	m.global_position = Vector3(p.x, gy + 0.78, p.y)
-	m.rotation.y = face
-	_props.append(m)
-	var base := MeshInstance3D.new()
-	var bc := CylinderMesh.new()
-	bc.top_radius = 0.2
-	bc.bottom_radius = 0.24
-	bc.height = 0.68
-	bc.radial_segments = 8
-	bc.rings = 1
-	base.mesh = bc
-	base.material_override = log_material()
-	base.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	base.visibility_range_end = 60.0
-	add_child(base)
-	base.global_position = Vector3(p.x, gy + 0.34, p.y)
-	_props.append(base)
-	# the forge: a fire behind the anvil, a source for the night's cards, pools and lent lights
-	var fp := at + fwd * 2.0
-	Reg.put("forge_%s_%s" % [group, str(hash(at))], Vector3(fp.x, _ground(fp) + 0.9, fp.y), Reg.Kind.FIRE, 0.9, _ground(fp), false, true)
+	var side := Vector2(-fwd.y, fwd.x)
+	var hearth := at + fwd * 2.0
+	var world := get_world_3d()
+	if world != null:
+		var shape := CapsuleShape3D.new()
+		shape.radius = 0.7
+		shape.height = 1.6
+		var q := PhysicsShapeQueryParameters3D.new()
+		q.shape = shape
+		q.collision_mask = Layers.WORLD | Layers.PROPS
+		for c: Vector2 in [at - fwd * 1.5, at + side * 1.6, at - side * 1.6, at + fwd * 2.0]:
+			if _clear(world.direct_space_state, q, c):
+				hearth = c
+				break
+	a.data["hearth"] = hearth
+	var anvil_parts: Array = []
+	var hearth_parts: Array = []
+	for pd: Dictionary in SiteProps.parts("works_smithy"):
+		var mesh: Mesh = pd.mesh
+		(hearth_parts if mesh.get_aabb().size.x > 1.1 else anvil_parts).append(pd)      # (the hearth is the 1.4 m part: works_smithy's own split)
+	var to_h := hearth - at
+	var hy_yaw := atan2(-to_h.x, -to_h.y)                             # (the hearth's +z front toward the smith)
+	_place_parts(anvil_parts, p, face, 60.0)
+	_place_parts(hearth_parts, hearth, hy_yaw, 70.0)
+	_solid(hearth, hy_yaw, Vector3(1.4, 1.0, 1.1))
+	_solid(p, face, Vector3(0.7, 0.85, 0.5))
+	var hy := _ground(hearth)
+	var fire := _forge_fire(Vector3(hearth.x, hy + 1.0, hearth.y))
+	var key := "forge_%s_%s" % [group, str(hash(at))]
+	Reg.put(key, Vector3(hearth.x, hy + 1.2, hearth.y), Reg.Kind.FIRE, 0.9, hy, false, true)
+	_forges.append([a, key, fire])
+
+
+## A modelled prop's parts (SiteProps.parts: one mesh and its kit material each) stood at `at`, turned `yaw`, on the ground.
+func _place_parts(parts: Array, at: Vector2, yaw: float, far: float) -> void:
+	var gy := _ground(at)
+	for pd: Dictionary in parts:
+		var m := MeshInstance3D.new()
+		m.mesh = pd.mesh
+		if pd.get("mat") != null:
+			m.material_override = pd.mat
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		m.visibility_range_end = far
+		add_child(m)
+		m.global_transform = Transform3D(Basis(Vector3.UP, yaw), Vector3(at.x, gy, at.y))
+		_props.append(m)
+
+
+## A plain box the wanderer and the horse cannot walk through (a stall's counter, a hearth, an anvil): Layers.PROPS, as the
+## villagers' and the folk's own bodies are. `size` in the prop's frame, its foot on the ground, `z` its centre's depth.
+func _solid(at: Vector2, yaw: float, size: Vector3, z := 0.0) -> void:
+	var b := StaticBody3D.new()
+	b.collision_layer = Layers.PROPS
+	b.collision_mask = 0
+	var cs := CollisionShape3D.new()
+	var bx := BoxShape3D.new()
+	bx.size = size
+	cs.shape = bx
+	b.add_child(cs)
+	add_child(b)
+	var basis := Basis(Vector3.UP, yaw)
+	b.global_transform = Transform3D(basis, Vector3(at.x, _ground(at) + size.y * 0.5, at.y) + basis * Vector3(0.0, 0.0, z))
+
+
+## The forge's fire on the hearth's top: a coal bed, two crossed cards of the brazier's own flame, rising sparks. Its node is
+## shown while the forge is worked (_forge_step).
+func _forge_fire(top: Vector3) -> Node3D:
+	var root := Node3D.new()
+	root.name = "ForgeFire"
+	add_child(root)
+	root.global_position = top
+	var coal := MeshInstance3D.new()
+	var cb := BoxMesh.new()
+	cb.size = Vector3(0.7, 0.04, 0.5)
+	coal.mesh = cb
+	coal.material_override = coal_material()
+	coal.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	coal.visibility_range_end = 90.0
+	root.add_child(coal)
+	var qm := QuadMesh.new()
+	qm.size = Vector2(0.6, 0.7)
+	qm.material = flame_material()
+	for i in 2:
+		var f := MeshInstance3D.new()
+		f.mesh = qm
+		f.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		f.visibility_range_end = 90.0
+		f.position = Vector3(0.0, 0.33, 0.0)
+		f.rotation.y = float(i) * PI * 0.5 + 0.35
+		root.add_child(f)
+	var em := Vfx.emitter(Color(1.0, 0.5, 0.14), {"count": 6, "life": 1.6, "speed": Vector2(0.3, 0.7), "size": 0.03, "gravity": -0.4, "radius": 0.18, "additive": true, "spread": 20.0})
+	if em != null:
+		em.name = "Sparks"
+		em.visibility_range_end = 60.0
+		root.add_child(em)
+		em.position = Vector3(0.0, 0.3, 0.0)
+		em.emitting = true
+	return root
+
+
+static var _coal_m: StandardMaterial3D
+static var _flame_m: ShaderMaterial
+
+
+## The forge's coal bed: dark iron-red with an ember glow (a cottage hearth's coals: cottage_hearth.gd).
+static func coal_material() -> StandardMaterial3D:
+	if _coal_m == null:
+		_coal_m = StandardMaterial3D.new()
+		_coal_m.albedo_color = Color(0.2, 0.05, 0.02)
+		_coal_m.emission_enabled = true
+		_coal_m.emission = Color(1.0, 0.32, 0.07)
+		_coal_m.emission_energy_multiplier = 1.0
+	return _coal_m
+
+
+## The forge's flame: the brazier's own flame shader (world/brazier_flame.gdshader), a little quieter.
+static func flame_material() -> Material:
+	if _flame_m == null:
+		_flame_m = ShaderMaterial.new()
+		_flame_m.shader = load("res://world/brazier_flame.gdshader") as Shader
+		_flame_m.set_shader_parameter(&"intensity", 0.75)
+	return _flame_m
+
+
+## Each forge burns while its smith is at it (working, here, not fled or gone in) and is banked otherwise: the fire's node and
+## its registry row together. On the stage's tick.
+func _forge_step() -> void:
+	for fg: Array in _forges:
+		var a: Variant = fg[0]
+		var on := is_instance_valid(a) and not bool(a.held) and int(a.data.get("shift", Clock.WORK)) == Clock.WORK and not bool(a.data.get("away", false))
+		var fire: Node3D = fg[2]
+		if is_instance_valid(fire) and fire.visible != on:
+			fire.visible = on
+			var em := fire.get_node_or_null("Sparks") as GPUParticles3D
+			if em != null:
+				em.emitting = on
+			Reg.set_on(String(fg[1]), on)
 
 
 static func iron_material() -> StandardMaterial3D:
@@ -338,7 +485,9 @@ func _town_defs() -> Array[Dictionary]:
 		var c3: Vector3 = cm if cm is Vector3 else h3.global_position
 		var c := Vector2(c3.x, c3.z)
 		var tid := String(h3.name).substr(5)
-		var variant := absi(hash(tid)) % 3
+		# (30 Nov, NPC-3) the town's own number (settle_crowd.gd ORDER), not a string hash: by Godot's String.hash reedholm and
+		# fallowmere both came out 2, so their folk were the same people, faces included
+		var variant := (Crowd.index(tid) - 1) % 3
 		var roles: Array = ["sweeper", "fiddler", "talk_a"]
 		if variant != 1:
 			roles.append("netmender")
@@ -347,10 +496,12 @@ func _town_defs() -> Array[Dictionary]:
 		if variant != 0:
 			roles.append("smith")
 		var lamp_at: Array = []
+		var lamp_nodes: Array = []                   # (the lamps themselves: he trims the lit ones and only looks at the dark)
 		for ln: Node in get_tree().get_nodes_in_group(&"lamp"):
 			var l3 := ln as Node3D
 			if l3 != null and lamp_at.size() < 4 and Vector2(l3.global_position.x - c.x, l3.global_position.z - c.y).length() < 30.0:
 				lamp_at.append(Vector2(l3.global_position.x, l3.global_position.z))
+				lamp_nodes.append(l3)
 		if lamp_at.size() >= 2:
 			roles.append("lamplighter")
 		var r_i := 0
@@ -361,19 +512,36 @@ func _town_defs() -> Array[Dictionary]:
 			if spot == Vector2.INF:
 				continue
 			var proto: Dictionary = base[role] if base.has(role) else {"face": 0.0 if role != "smith" else 1.2, "look": _protos()[role]}
-			var look: Dictionary = (proto.look as Dictionary).duplicate()
-			look["seed"] = int(look.get("seed", 1)) + 1000 * variant
+			var look: Dictionary = Crowd.dress(proto.look as Dictionary, tid)       # the town's own cloth, hats and hair, its own faces
 			var d2 := {"id": "%s_%s" % [tid, role], "role": role, "at": spot, "face": float(proto.face), "look": look, "group": tid, "log": role == "talk_a"}
 			if role == "lamplighter":
 				d2["lamps"] = lamp_at
-				d2["at"] = lamp_at[0] + Vector2(1.2, 0.0)
+				d2["lamp_nodes"] = lamp_nodes
+				var ls := _free_spot(lamp_at[0], 1.2, 0.0)                # (by his first lamp, on clear ground: it was a fixed 1.2 m)
+				if ls != Vector2.INF:
+					d2["at"] = ls
+			if role == "sweeper":
+				d2["face"] = _sweep_face(spot)
 			out.append(d2)
 			if role == "talk_a":
 				var pb: Dictionary = base["talk_b"]
-				var look_b: Dictionary = (pb.look as Dictionary).duplicate()
-				look_b["seed"] = int(look_b.get("seed", 1)) + 1000 * variant
+				var look_b: Dictionary = Crowd.dress(pb.look as Dictionary, tid)
 				out.append({"id": "%s_talk_b" % tid, "role": "talk_b", "at": spot + Vector2(0.0, want), "face": 0.0, "look": look_b, "group": tid, "log": true})
 	return out
+
+
+## A town sweeper's facing: out from the nearest house door within 6 m, sweeping its step into the street (30 Nov, B2: every
+## sweeper faced world south, whatever stood behind her); else south as before.
+func _sweep_face(at: Vector2) -> float:
+	var best := Vector2.INF
+	for s: Dictionary in sites.values():
+		for dv: Vector2 in s.get("doors", []):
+			if dv.distance_to(at) < 6.0 and (best == Vector2.INF or dv.distance_to(at) < best.distance_to(at)):
+				best = dv
+	if best == Vector2.INF:
+		return PI
+	var out := at - best
+	return atan2(-out.x, -out.y) if out.length() > 0.1 else PI
 
 
 ## A free standing place near `c`: spiralling out from `start` metres, the first spot where a 0.5 m, 1.8 m capsule touches nothing solid (and, for a pair, so does
@@ -415,23 +583,10 @@ func _ground(at: Vector2) -> float:
 	return (hit.position as Vector3).y if not hit.is_empty() else 0.0
 
 
-## A log to sit on, lying along x.
+## A log to sit on, lying along x: the camps' modelled seat log (art/models/props/camp_log.glb, 1.46 m, its top 0.38 m up;
+## 30 Nov: it was a bare cylinder).
 func _log(at: Vector2) -> void:
-	var m := MeshInstance3D.new()
-	var c := CylinderMesh.new()
-	c.top_radius = 0.2
-	c.bottom_radius = 0.22
-	c.height = 1.5
-	c.radial_segments = 8
-	c.rings = 1
-	m.mesh = c
-	m.material_override = log_material()
-	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	m.visibility_range_end = 70.0
-	add_child(m)
-	m.global_position = Vector3(at.x, _ground(at) + 0.2, at.y)
-	m.rotation = Vector3(0.0, 0.0, PI * 0.5)
-	_props.append(m)
+	_place_parts(SiteProps.parts("camp_log"), at, 0.0, 70.0)
 
 
 ## The net spread over the mender's knees: a flat card with a woven texture (made once).
@@ -492,7 +647,13 @@ func _refresh() -> void:
 	ctx["player_speed"] = (player as CharacterBody3D).velocity.length() if player is CharacterBody3D else 0.0
 	ctx["eclipse"] = clampf((Reg.gain_mul - 1.0) / 0.55, 0.0, 1.0)
 	ctx["clock"] = Reg.clock
+	ctx["rain"] = Reg.rain
 	ctx["foe"] = _nearest_foe(player)
+	if Time.get_ticks_msec() > int(ctx.get("fright_until", 0)):
+		ctx["fright"] = Vector3.INF
+	_race_step()
+	_forge_step()
+	_far_step()
 	_regard_t -= TICK
 	if _regard_t <= 0.0:
 		_regard_t = 5.0
@@ -502,15 +663,21 @@ func _refresh() -> void:
 		if moon != null:
 			var dm := moon.global_basis.z
 			ctx["moon_yaw"] = atan2(-dm.x, -dm.z)
+	var thin := not Reg.enabled                   # the Living Night off: fewer people, nearer (NPC-5: it took everyone away)
 	for f: Variant in _folk:
 		if bool(ctx.alarm) and bool(f.held):
 			continue
 		var d: float = pp.distance_to((f as Node3D).global_position) if pp != Vector3.INF else 1e9
 		var fd: Dictionary = f.data
+		var wake: float = float(fd.get("wake", WAKE_R))
+		var out := false
+		if thin:
+			wake = minf(wake, THIN_WAKE)
+			out = fd.has("wake") and absi(hash(String(f.id))) % 2 == 1      # every other crowd person stays in
 		if f.awake:
-			if d > float(fd.get("sleep", SLEEP_R)):
+			if d > float(fd.get("sleep", SLEEP_R)) or out:
 				f.set_awake(false)
-		elif d < float(fd.get("wake", WAKE_R)) and not bool(f.held) and not _wake_q.has(f):
+		elif d < wake and not out and not bool(f.held) and not _wake_q.has(f):
 			_wake_q.append(f)
 	Trades.stage_step(place_at, _folk, ctx)             # who has gone in comes out, who is far off is put to bed
 
@@ -534,16 +701,69 @@ func _on_tide(active: bool) -> void:
 		_alarm_end = 6.0
 
 
-## The tide has broken: everyone who ran for the door is back on their mark, and the day's games begin again.
+## A town seen from the road shows its people's lanterns (30 Nov, NPC-15: the crowd wakes at 66 m and the rigs fade at 60, so a
+## town from the road was windows and smoke and no one): each lantern-bearer is a warm point the road lanterns' shader draws only
+## past the rig's fade (near 50..66 m) and out to 340 m. Placed on the stage's tick; a person indoors has none.
+func _far_lamps() -> void:
+	for f: Variant in _folk:
+		if String(f.look.get("l", "")) == "lantern":
+			_far_who.append(f)
+	if _far_who.is_empty():
+		return
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_custom_data = true
+	mm.mesh = LifeKit.mesh("firefly")
+	mm.instance_count = _far_who.size()
+	var bb := RealmLayout.BOUNDS
+	mm.custom_aabb = AABB(Vector3(bb.position.x, -80.0, bb.position.y), Vector3(bb.size.x, 320.0, bb.size.y))
+	_far = MultiMeshInstance3D.new()
+	_far.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF      # a live pool rewritten on the stage's tick (interp_audit)
+	_far.name = "FarLanterns"
+	_far.set_meta(&"live_pool", true)
+	_far.multimesh = mm
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://core/life/wayfarers/wayfarer_lamp.gdshader") as Shader
+	mat.set_shader_parameter(&"near_start", 50.0)
+	mat.set_shader_parameter(&"near_end", 66.0)
+	_far.material_override = mat
+	_far.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_far.add_to_group(Groups.CULL_SKIP)
+	_far.set_meta("chunked", true)
+	add_child(_far)
+	_far_step()
+
+
+func _far_step() -> void:
+	if _far == null:
+		return
+	var mm := _far.multimesh
+	for i in _far_who.size():
+		var f: Variant = _far_who[i]
+		var p: Vector3 = (f as Node3D).global_position
+		mm.set_instance_transform(i, Transform3D(Basis.IDENTITY, p + Vector3.UP * 1.0))
+		mm.set_instance_custom_data(i, Color(0.0 if bool(f.held) else 1.0, float(i) * 1.7, 1.0 if float(f.spd) > 0.2 else 0.0, 0.0))
+
+
+## The tide has broken: whoever ran in comes out of the door they went in by and walks back to their work (their routine's
+## `away`: folk_trades.gd); one who is out of view, or far, is simply back on their mark. (30 Nov, NPC-11: everyone, the
+## sleepers too, appeared on their marks at once, in view.) The day's games begin again.
 func _end_alarm() -> void:
 	ctx["alarm"] = false
+	var cam := get_viewport().get_camera_3d()
 	for f: Variant in _folk:
 		var home: Vector2 = f.data.get("home", Vector2.ZERO)
-		(f as Node3D).global_position = Vector3(home.x, _ground(home), home.y)
-		f.spd = 0.0
-		f.has_goal = false
-		f.data["indoors"] = false
-		f.hold(false)
+		var door: Vector2 = Roles.node_pos("keg_in", Vector2(17.6, 23.6)) if String(f.data.get("group", "h")) == "h" else f.data.get("door", home)
+		var seen := cam != null and cam.global_position.distance_to((f as Node3D).global_position) < 70.0 and cam.is_position_in_frustum(Vector3(home.x, _ground(home) + 1.0, home.y))
+		if bool(f.held) and not bool(f.data.get("indoors", false)):
+			# fled in for the tide: out at the door, and back to work on foot if anyone could see them appear at their mark
+			place_at(f, door if seen else home)
+			f.data["away"] = seen
+			f.hold(false)
+		elif not bool(f.held):
+			f.spd = 0.0
+			f.has_goal = false
+		# (one who is indoors for the night or the rain stays in: stage_step lets them out when their reason goes)
 	_game = {}
 
 
@@ -554,6 +774,12 @@ func _end_alarm() -> void:
 func _makesites() -> void:
 	var h: Dictionary = Sites.hearthward()
 	sites["h"] = _ground_site(h)
+	var wf: Dictionary = Sites.weirford()               # (30 Nov, B3: Weirford had no site and so no nameless people)
+	if not wf.is_empty():
+		var wfire := Reg.nearest_fire(Vector3((wf.c as Vector2).x, 1.0, (wf.c as Vector2).y), 34.0)
+		if wfire != Vector3.INF:
+			wf["fire"] = Vector2(wfire.x, wfire.z)
+		sites["weirford"] = _ground_site(wf)
 	for host: Node in get_tree().get_nodes_in_group(&"world_poi"):
 		var h3 := host as Node3D
 		if h3 == null or not String(h3.name).begins_with("Town_"):
@@ -676,55 +902,79 @@ func _nearest_foe(player: Node3D) -> Vector3:
 	return at
 
 
+## A blow, a cast, a hurt or a kill at `at`: the folk near it are frightened for FRIGHT_MS (folk_trades.gd _foe_state reads it
+## as a foe: hush and look, the timid run in).
+func _fright(at: Variant) -> void:
+	if at is Vector3 and at != Vector3.INF:
+		ctx["fright"] = at
+		ctx["fright_until"] = Time.get_ticks_msec() + FRIGHT_MS
+
+
+## The Hearthward race (horse_race.gd `line_at`): up to eight of Hearthward's folk who are out and at work come to stand behind the
+## line in a crescent and watch, and cheer the finish (`cheer_until`); when it is over they walk back (30 Nov, B1.3: the herald told
+## of the Keg emptying onto the green while nobody came). Chosen once at the start, nearest the line first.
+func _race_step() -> void:
+	var at: Vector3 = HorseRace.line_at
+	var on := at != Vector3.INF
+	ctx["race_cheer"] = Time.get_ticks_msec() < HorseRace.cheer_until
+	if on == _race_on:
+		return
+	_race_on = on
+	for f: Variant in _folk:
+		if f.data.has("race_at"):
+			f.data.erase("race_at")
+			f.data["away"] = true                        # back to their post on foot (folk_trades.gd routine)
+	if not on:
+		return
+	var yaw := HorseRace.line_yaw
+	var fwd := Vector2(-sin(yaw), -cos(yaw))
+	var side := Vector2(-fwd.y, fwd.x)
+	var line := Vector2(at.x, at.z)
+	var cand: Array = []
+	for f: Variant in _folk:
+		var fd: Dictionary = f.data
+		if String(fd.get("group", "")) != "h" or bool(f.held) or bool(fd.get("indoors", false)) or String(f.role) in ["mourner", "netmender", "priest", "drunk", "watchman", "fiddler", "dancer"]:
+			continue
+		var d := Vector2((f as Node3D).global_position.x, (f as Node3D).global_position.z).distance_to(line)
+		if d < 120.0:
+			cand.append([d, f])
+	cand.sort_custom(func(x: Array, y: Array) -> bool: return float(x[0]) < float(y[0]))
+	for i in mini(cand.size(), 8):
+		var f2: Variant = cand[i][1]
+		var u := (float(i) - 3.5) / 3.5                   # -1 .. 1 across the crescent
+		f2.data["race_at"] = line - fwd * (7.0 + 1.6 * absf(u)) + side * (u * 7.0) + Vector2(randf_range(-0.4, 0.4), randf_range(-0.4, 0.4))
+		f2.data["race_face"] = yaw
+
+
 ## A boss has fallen: the settlements come out to their fires, and cheer.
 func _on_boss_slain(_id: String) -> void:
 	Clock.cheer(75.0)
 
 
-## A trader's stall: a counter with goods, and an awning over it (placeholder shapes until the stall's Blender model; docs/world_aaa/settlements.md).
-func _stall(at: Vector2, face: float) -> void:
+## A trader's stall (30 Nov, NPC-6/NPC-7): the square's modelled stall (art/models/props/market_stall_a/b/c.glb, made by
+## tools/blender/props_market.py: posts, a plank back, a counter, a striped cloth awning, goods; its front on +z), set round the
+## trader so he stands behind the counter facing the street; a body for the counter and the back; and the trader sells
+## (trade_spot.gd: village_shop.gd stall_<settlement>_<n>). It was a bark-textured box under the net-mender's net.
+func _stall(a: Variant, at: Vector2, face: float) -> void:
 	var fwd := Vector2(-sin(face), -cos(face))
-	var p := at + fwd * 0.95
-	var gy := _ground(p)
-	var body := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = Vector3(1.6, 0.86, 0.55)
-	body.mesh = bm
-	body.material_override = log_material()
-	body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	body.visibility_range_end = 60.0
-	add_child(body)
-	body.global_position = Vector3(p.x, gy + 0.43, p.y)
-	body.rotation.y = face
-	_props.append(body)
-	var awn := MeshInstance3D.new()
-	var qm := QuadMesh.new()
-	qm.size = Vector2(1.9, 1.2)
-	awn.mesh = qm
-	awn.material_override = net_material()
-	awn.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	awn.visibility_range_end = 60.0
-	add_child(awn)
-	awn.global_position = Vector3(p.x - fwd.x * 0.1, gy + 2.15, p.y - fwd.y * 0.1)
-	awn.rotation = Vector3(-0.9, face, 0.0)
-	_props.append(awn)
+	var yaw := face + PI                                              # the model's +z front along the trader's facing
+	var o := at + fwd * 0.38                                          # he stands between the back (z -0.86) and the counter (z 0.09)
+	var sid := String(a.data.get("group", "h"))
+	var n := int(a.data.get("stall", 0))
+	_place_parts(SiteProps.parts(String(STALLS[absi(hash(sid)) % STALLS.size()])), o, yaw, 70.0)
+	_solid(o, yaw, Vector3(3.0, 0.95, 0.85), 0.5)                     # the counter
+	_solid(o, yaw, Vector3(3.0, 2.0, 0.12), -0.86)                    # the plank back
+	var spot: Node3D = (load("res://core/life/folk/trade_spot.gd") as GDScript).new()
+	spot.name = "Trade"
+	spot.set("who", "stall_%s_%d" % [sid, n])
+	spot.set("npc", a)
+	(a as Node3D).add_child(spot)
+	spot.position = Vector3(0.0, 1.0, -0.9)                           # (over the counter, the side the wanderer comes to)
+	a.data["trade"] = spot
 
 
-## The washer's tub at the well.
+## The washer's trough at the well (the yards' modelled trough, water and all: art/models/props/trough.glb, 1.3 m long; it was
+## a bare cylinder), crosswise before her knees.
 func _tub(at: Vector2, face: float) -> void:
 	var fwd := Vector2(-sin(face), -cos(face))
-	var p := at + fwd * 0.7
-	var m := MeshInstance3D.new()
-	var c := CylinderMesh.new()
-	c.top_radius = 0.38
-	c.bottom_radius = 0.32
-	c.height = 0.34
-	c.radial_segments = 10
-	c.rings = 1
-	m.mesh = c
-	m.material_override = log_material()
-	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	m.visibility_range_end = 50.0
-	add_child(m)
-	m.global_position = Vector3(p.x, _ground(p) + 0.17, p.y)
-	_props.append(m)
+	_place_parts(SiteProps.parts("trough"), at + fwd * 0.6, face, 50.0)

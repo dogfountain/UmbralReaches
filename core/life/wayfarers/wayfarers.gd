@@ -14,6 +14,11 @@ extends Node3D
 ## frame beyond moving it); within NEAR_ON of the camera its people are drawn and walk (villager.gd in follow mode:
 ## real feet on the ground, steering round what is in the way). They stop and greet the wanderer (a few words of
 ## babble) when she comes close, and step round her.
+## (30 Nov) The road lanterns' MultiMesh box is the whole Realm's (RealmLayout.BOUNDS: it was the old Realm's, so the Far
+## Reaches' lanterns could be culled with the box out of view, B4.1); the Far Reaches' towns are read from their own plan
+## (reach_towns_plan.gd TOWNS: centre and reach), not a copy that had drifted 8-23 m (NPC-13); a patrol of the Watch stands
+## its ground and faces what comes (it fled once a foe was inside 9 m); a peddler sells from his pack (trade_spot.gd) and
+## stops a while for the wanderer; the rain hurries everyone and shortens their rests (settle_clock.gd's rule).
 ## Load by path: const Wayfarers := preload("res://core/life/wayfarers/wayfarers.gd")
 
 const TickPhase := preload("res://core/util/tick_phase.gd")
@@ -25,14 +30,33 @@ const Voice := preload("res://core/npc/npc_voice.gd")
 const LifeKit := preload("res://core/life/wildlife/life_kit.gd")
 const RL := preload("res://core/world/realm/realm_land.gd")
 const LAMP_SH := preload("res://core/life/wayfarers/wayfarer_lamp.gdshader")
+const Plan := preload("res://core/world/realm/reach_towns_plan.gd")
+const Reg := preload("res://core/world/night_life/night_registry.gd")
+const Clock := preload("res://core/life/settle/settle_clock.gd")
 
-## Towns: where they live and go indoors. Reedholm's stilt-houses are the Reedmere's place slot.
-const TOWNS := {
-	"Hearthward": Vector2(6.0, 38.0), "Weirford": Vector2(-303.0, 86.5), "Saltmarket": Vector2(321.0, 124.5),
-	"Lastlight": RealmReaches.TOWN_E, "Fallowmere": RealmReaches.TOWN_F, "Reedholm": Vector2(-486.0, 430.5),
-}
-## How far out a town's edge is (its region's radius; the Far Reaches' towns are smaller).
-const TOWN_EDGE := {"Hearthward": 36.0, "Weirford": 28.0, "Saltmarket": 22.0, "Lastlight": 24.0, "Fallowmere": 22.0, "Reedholm": 16.0}
+## Towns: where they live and go indoors (the Far Reaches' three are added from their plan: `towns()`).
+const TOWNS := {"Hearthward": Vector2(6.0, 38.0), "Weirford": Vector2(-303.0, 86.5), "Saltmarket": Vector2(321.0, 124.5)}
+## How far out a town's edge is (its region's radius; the Far Reaches' are their plan's reach).
+const TOWN_EDGE := {"Hearthward": 36.0, "Weirford": 28.0, "Saltmarket": 22.0}
+
+
+## Every town by name: TOWNS, and the Far Reaches' from reach_towns_plan.gd TOWNS (centre `c`, reach `r`).
+static func towns() -> Dictionary:
+	var out := TOWNS.duplicate()
+	for tid: String in Plan.TOWNS:
+		var t: Dictionary = Plan.TOWNS[tid]
+		out[String(t.name)] = t.c
+	return out
+
+
+static func town_edge(nm: String) -> float:
+	if TOWN_EDGE.has(nm):
+		return float(TOWN_EDGE[nm])
+	for tid: String in Plan.TOWNS:
+		var t: Dictionary = Plan.TOWNS[tid]
+		if String(t.name) == nm:
+			return float(t.r)
+	return 22.0
 ## Homes that are not towns (the fire nearest is home).
 const PLACES := {"Kings' Barrows": Vector2(-477.0, 127.5), "the Cairns": Vector2(450.0, 412.5), "the Siege Lines": Vector2(-317.0, 157.5),
 	"the Southwood": Vector2(225.0, 427.5), "the Long Arches": Vector2(-36.0, 460.5), "the Greyfell": Vector2(-465.0, -115.5)}
@@ -131,11 +155,12 @@ static func kept_parties() -> Array:
 # --- havens -----------------------------------------------------------------------------------------
 
 func _havens(root: Node) -> void:
-	for nm: String in TOWNS:
+	var all := towns()
+	for nm: String in all:
 		# a town's haven is its edge (where a way leaves it): travellers go in and out there and never stand about
 		# in its square among its own people
-		var at: Vector2 = TOWNS[nm]
-		var edge_r: float = TOWN_EDGE.get(nm, 22.0)
+		var at: Vector2 = all[nm]
+		var edge_r := town_edge(nm)
 		var n := -1
 		var bd := INF
 		for i in graph.pts.size():
@@ -234,7 +259,7 @@ func _party(spec: Dictionary) -> void:
 
 
 func _home_haven(nm: String) -> int:
-	var at: Vector2 = TOWNS.get(nm, PLACES.get(nm, Vector2.INF))
+	var at: Vector2 = towns().get(nm, PLACES.get(nm, Vector2.INF))
 	if at == Vector2.INF:
 		return -1
 	var best := -1
@@ -264,6 +289,14 @@ func _person(look: Dictionary, kind: String, pi: int, i: int) -> VillagerScript:
 		mi.visibility_range_end_margin = 8.0
 		mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 	v.set_meta(&"wayfarer", kind)
+	if kind == "peddler" and i == 0:
+		# the pack is for sale (30 Nov, NPC-7): [E] at the peddler opens it (village_shop.gd "peddler")
+		var spot: Node3D = (load("res://core/life/folk/trade_spot.gd") as GDScript).new()
+		spot.name = "Trade"
+		spot.set("who", "peddler")
+		spot.set("npc", v)
+		v.add_child(spot)
+		spot.position = Vector3(0.0, 1.0, 0.0)
 	return v
 
 
@@ -289,8 +322,7 @@ func _depart(p: Dictionary, from: Vector2) -> bool:
 			w *= 1.5
 		cands.append([hi, w])
 		total += w
-	_rng.randf()
-	for _try in 6:
+	for _try in 6:                          # (30 Nov: a bare `_rng.randf()` here, its draw thrown away, is gone)
 		if cands.is_empty():
 			return false
 		var pick := _rng.randf() * total
@@ -395,7 +427,7 @@ func _arrive(p: Dictionary) -> void:
 			else:
 				p.state = REST
 				p.act = act
-				p.t = _rng.randf_range(float(spec.rest_t[0]), float(spec.rest_t[1])) * (0.4 if _tide else 1.0)
+				p.t = _rng.randf_range(float(spec.rest_t[0]), float(spec.rest_t[1])) * (0.4 if _tide else 1.0) * (0.5 if _raining() and String(h.kind) != "post" else 1.0)
 	p.spots = _ring(p, at)
 	if bool(p.near):
 		_settle(p)
@@ -455,7 +487,7 @@ func _frame(dt: float) -> void:
 
 
 func _advance(dt: float) -> void:
-	var k := 1.6 if _tide else 1.0
+	var k := (1.6 if _tide else 1.0) * (1.2 if _raining() else 1.0)
 	for p: Dictionary in parties:
 		if bool(p.near):
 			continue
@@ -546,7 +578,7 @@ func _hide_people(p: Dictionary) -> void:
 ## Walking: the leader after a point AHEAD on the way, the rest after the one in front of them.
 func _walkers(p: Dictionary) -> void:
 	var people: Array = p.people
-	var hurry := 1.9 if int(p.state) == FLEE else (1.5 if _tide else 1.0)
+	var hurry := 1.9 if int(p.state) == FLEE else (1.5 if _tide else (1.2 if _raining() else 1.0))
 	for i in people.size():
 		var v: VillagerScript = people[i]
 		v.pinned = false
@@ -615,7 +647,7 @@ func _drive(p: Dictionary, dt: float) -> void:
 				lead.hold("watch" if String(p.kind) == "patrol" else "idle", player)
 				_say(lead, 3, false)
 				p.state = HALT
-				p.t = 2.4
+				p.t = 8.0 if String(p.kind) == "peddler" else 2.4      # a peddler waits a while: he has a pack to open
 				return
 			_lead_on(p)
 		REST:
@@ -639,12 +671,13 @@ func _drive(p: Dictionary, dt: float) -> void:
 				_walkers(p)
 
 
-## Something hollowed is near: a patrol (when it is not yet close) halts and faces it; the others turn back to where
-## they came from if it is ahead of them, or hurry on if it is behind.
+## Something hollowed is near: a patrol halts and faces it, swords out, and stands while it is there (30 Nov, B4: inside 9 m
+## it ran, the Watch's own armed patrols, while the Kindled Watch with the same rig and swords stands at its posts); the
+## others turn back to where they came from if it is ahead of them, or hurry on if it is behind.
 func _frighten(p: Dictionary, foe: Vector3) -> void:
 	var lead: VillagerScript = p.people[0]
 	p.calm_t = 0.0
-	if bool(p.spec.stand) and lead.global_position.distance_to(foe) > 9.0:
+	if bool(p.spec.stand):
 		if int(p.state) != HALT:
 			for v: VillagerScript in p.people:
 				v.hold("watch", foe)
@@ -692,6 +725,15 @@ func _nearest_foe(people: Array) -> Vector3:
 	return best
 
 
+## Rain enough to hurry the road (settle_clock.gd's one rule; the registry's rain: fronts, sleet, the wetting weathers).
+var _wet := false
+
+
+func _raining() -> bool:
+	_wet = Clock.wet(Reg.rain, _wet)
+	return _wet
+
+
 func _player() -> Vector3:
 	var pl := get_tree().get_first_node_in_group(Groups.PLAYER) as Node3D
 	return pl.global_position if pl != null else Vector3.INF
@@ -717,7 +759,11 @@ func _lamps() -> void:
 	for i in mm.instance_count:
 		mm.set_instance_transform(i, Transform3D(Basis.IDENTITY, Vector3(0, -500, 0)))
 		mm.set_instance_custom_data(i, Color(0, 0, 0, 0))
-	mm.custom_aabb = AABB(Vector3(-400, -60, -200), Vector3(800, 160, 640))
+	# the whole Realm's box (30 Nov, B4.1: it was the old Realm's, x -400..400, z -200..440, and the engine culls a MultiMesh by
+	# its box: the Far Reaches' lanterns, Lastlight's and Reedholm's roads, went out with it out of view), from the ground's lowest
+	# to the Crowns' heights
+	var bb := RealmLayout.BOUNDS
+	mm.custom_aabb = AABB(Vector3(bb.position.x, -80.0, bb.position.y), Vector3(bb.size.x, 320.0, bb.size.y))
 	lamps = MultiMeshInstance3D.new()
 	lamps.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF      # a live pool rewritten each frame (interp_audit)
 	lamps.name = "WayLamps"

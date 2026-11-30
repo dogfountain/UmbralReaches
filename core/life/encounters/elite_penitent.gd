@@ -26,7 +26,7 @@ func _build() -> void:
 func _think() -> void:
 	_step_cd -= 1.0 / think_hz
 	if not _stepping and _step_cd <= 0.0 and _state == CHASE and _p != null and _dist > 5.0 and _dist < 14.0 \
-			and not LightGrid.is_lit(_p.global_position):
+			and (not LightGrid.is_lit(_p.global_position) or _siege_t > 0.0):      # (EN-5: a wanderer who strikes from the light is besieged in it)
 		_step_cd = STEP_EVERY
 		_begin_step()
 		return

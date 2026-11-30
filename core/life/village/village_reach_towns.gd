@@ -261,7 +261,10 @@ static func cast() -> Dictionary:
 		d["rig"] = _rig(int(r[0]), String(r[1]), String(r[2]), r[3])
 		d["when"] = ""
 		d["camp"] = "outpost"
-		d["fearless"] = true
+		# (30 Nov, NPC-2) only the watch stands its ground (Coyle, Fenn: `fearless` in their own entries); everyone else takes
+		# cover at their own door when a foe is in the street or the tide is up (villager.gd: `shelter`)
+		d["fearless"] = bool(d.get("fearless", false))
+		d["shelter"] = not bool(d.fearless)
 		_cast[id] = d
 	return _cast
 
@@ -279,7 +282,7 @@ const CONV := {
 			["qat:wr_relief:0|qat:wr_relief:1|qat:wr_relief:2|qat:wr_relief:3", "The cairn is on the fell, by the track's head under the keep. Read what he left. Then keep the hours he kept, to the grey. Somebody has to, or it was only a man standing in the cold."],
 			["qp:rh_lamps:home,qd:rh_lamps,!qd:wr_stand_down", "Tam's lamp burns at the jetty's end. The book says brought home. The thirty-first. I look at it more than I count the others."],
 			["qp:rh_lamps:lost,qd:rh_lamps,!qd:wr_stand_down", "Tam's lamp hangs dark at the jetty's end. The book says lost, and found. I did not ask you to write it. I am glad it was said."],
-			["qd:rh_lamps,!qd:wr_stand_down", "The book has a line in it it never had before. Boats not home by dark: none. I wrote it twice, to see it."],
+			["qd:rh_lamps,!qd:wr_stand_down", "The book has a line in it that it never had before. Boats not home by dark: none. I wrote it twice, to see it."],
 			["qat:rh_lamps:3", "The stones, then. Go by the east reeds, not the channel. Don't look at the herons when you take it. They look back."],
 			["qat:rh_lamps:1|qat:rh_lamps:2", "Their wakes go out of the landing and end at the lowest stone. Follow them, and read what the stones kept. Tam's lamp is among them, and so is the line I did not write."],
 			["qat:rh_lamps:4", "Siany will hang it. She knows what a lamp is for. Tell her whether he's home. It is yours to say, and then I write it."],
@@ -521,8 +524,8 @@ const CONV := {
 		"meet": {"say": "Easy. Not you. Her. She doesn't like strangers and she likes the dark less.", "next": "meet2"},
 		"meet2": {"say": "Burl. Six stalls, two horses, one of them lame. Pilgrims used to leave their beasts here before the climb. I've the bridles of forty that never came back for them.", "do": "met:wat", "next": "hub"},
 		"hub": {"say_if": [
-			["qd:er_halter_bell", "She's in the stall again. She hasn't gone to the door once. I thought I would be glad. I'm not sure I am."],
-			["q:er_halter_bell", "South by the nave road and the cairn road, to the tower's foot. A horse would do it in a quarter of the time. Mine is lame. Hers won't leave the stall."],
+			["qd:er_halter_bell", "She's at the rail again. She hasn't pulled toward the gate once. I thought I would be glad. I'm not sure I am."],
+			["q:er_halter_bell", "South by the nave road and the cairn road, to the tower's foot. A horse would do it in a quarter of the time. Mine is lame. Hers won't leave the rail."],
 			["", "Horses smell what's out there before the watch sees it. When she stamps, I wake Coyle. She's not been wrong yet."],
 		], "choices": [
 			{"text": "Goodbye.", "to": ""},
@@ -564,7 +567,7 @@ const GOODS := {
 		{"id": "relic_fragment", "item": "relic_fragment", "price": 15, "stock": 1, "say": "Off the heron stones. Don't tell Aud."},
 	],
 	"vell": [
-		{"id": "ale", "name": "A mug of the Last Lamp's ale", "glyph": "mug", "price": 1, "stock": 3,
+		{"id": "ale", "name": "A mug of the Last Lamp's ale", "glyph": "mug", "price": 4, "stock": 3,
 			"text": "Dark and sour, brewed with the pilgrims' barley. Takes 14 Gloom off at once.",
 			"say": "Drink it before it drinks the warmth out of you."},
 		{"id": "rumour", "name": "A rumour from the road", "glyph": "scroll", "price": 2, "stock": 1,

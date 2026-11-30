@@ -145,7 +145,7 @@ const RARE_IDS := ["old_rook", "brother_chisel", "hennet", "clapper", "old_pippi
 const ATTUNE := {"thornwarden": "keeper_leave", "bone_abbot": "abbot_names", "ascended_warden": "founder_peal"}
 
 const _QUESTS := {
-	"edda_tongs": {"name": "Edda's Tongs", "giver": "hild", "where": "Hild, at Edda's forge", "zone": "hearth",
+	"edda_tongs": {"name": "Edda's Tongs", "giver": "hild", "where": "Hild, at Edda's forge", "zone": "hearth", "avail": "qd:keg_thief",
 		"text": "Edda's tongs lie on her stone in the Kindlers' Yard. Hild wants them back on the anvil, and cannot make herself fetch them.",
 		"steps": [
 			{"kind": "find", "text": "Find Edda's tongs on her stone in the Kindlers' Yard, west past Abel's dig"},
@@ -162,8 +162,8 @@ const _QUESTS := {
 	# --- r33: tasks set by the giver's mark and the accept screen ----------------------------------
 	# Hearthward: the Hearthfire's dailies and Fennick's errands
 	"hearth_ash": {"name": "Ash for the Hearthfire", "giver": "fennick", "where": "Old Fennick, on his lamp round", "zone": "hearth",
-		"offer": true, "repeat": "daily",
-		"text": "The green's fire eats more than it used to. Ash off the hollowed burns slow and hot, if you can stand to carry it. Five handfuls. Every night, if you like. The fire won't stop being hungry.",
+		"offer": true, "avail": "qd:coal_shrine", "repeat": "daily",
+		"text": "The green's fire eats more than it used to. Ash off the hollowed burns slow and hot, if you can stand to carry it. Five handfuls. Every watch of the night, if you like. The fire won't stop being hungry.",
 		"steps": [
 			{"kind": "collect", "of": 5, "chance": 0.6, "label": "Bone ash", "at": Vector2(-45.0, 76.5), "text": "Gather bone ash from the hollowed you put down ({n}/{of})"},
 			{"kind": "turnin", "who": "fennick", "text": "Bring the bone ash to Old Fennick"},
@@ -171,7 +171,7 @@ const _QUESTS := {
 		"reward": {"ash": 12, "items": {"ember_shard": 2}},
 		"outcome": {"": "The green's fire took the bone ash and burned blue for an hour."}},
 	"road_clear": {"name": "The Road Kept Clear", "giver": "grisel", "where": "Grisel the ash-wife, at her cart", "zone": "road",
-		"offer": true, "repeat": "daily",
+		"offer": true, "avail": "qd:forty_first", "repeat": "daily",
 		"text": "Nobody buys from a cart they can't reach. The hollowed have the Pilgrims' Road again. Thin them, and I'll thin my prices. A little.",
 		"steps": [
 			{"kind": "slay", "of": 6, "region": "road", "label": "Hollowed on the Road", "at": Vector2(-45.0, 76.5),
@@ -181,7 +181,7 @@ const _QUESTS := {
 		"reward": {"ash": 10, "items": {"relic_fragment": 1}},
 		"outcome": {"": "The road is clear for a night. Grisel's cart went out as far as the third waystone."}},
 	"coal_shrine": {"name": "A Coal for the Shrine", "giver": "fennick", "where": "Old Fennick, on his lamp round", "zone": "hearth",
-		"offer": true,
+		"offer": true, "avail": "kindled:1",
 		"text": "The shrine in the Glimmer Glade was lit from the green's fire, once, coal to coal. Carry one there. Don't dawdle; a coal won't wait for you, and the dark will try to drink it.",
 		"steps": [
 			{"kind": "find", "text": "Take a live coal from the green's fire"},
@@ -225,9 +225,9 @@ const _QUESTS := {
 		"offer": true, "avail": "qd:bead_count",
 		"text": "The Abbot's still down there counting. Every one of them a number. Break the gallery seal, go down to his mound and stop him. Then the dead can lie down without being told how many they are.",
 		"steps": [
-			{"kind": "seal", "seal": "oss_gallery", "label": "Gallery seal guards", "at": Vector2(51.0, -115.5),
-				"text": "Break the gallery seal in the Ossuary ({n}/{of})"},
-			{"kind": "cond", "cond": "boss:bone_abbot", "at": Vector2(25.5, -136.5), "label": "The Bone Abbot",
+			{"kind": "seal", "seal": "oss_gallery", "label": "Gallery seal guards", "at": Vector2(-77.0, 206.5),     # (the Pilgrims' Landing, RealmLayout.OSSUARY_GATE: the way in)
+				"text": "Break the gallery seal in the Ossuary, south under the Waiting Field ({n}/{of})"},
+			{"kind": "cond", "cond": "boss:bone_abbot", "at": Vector2(-77.0, 206.5), "label": "The Bone Abbot",
 				"text": "Stop the Bone Abbot's count on the charnel floor"},
 			{"kind": "turnin", "who": "abel", "text": "Tell Abel the count has stopped"},
 		],
@@ -238,7 +238,7 @@ const _QUESTS := {
 	# the summit: the keep's last word
 	"crossing_ward": {"name": "The Ward on the Crossing", "giver": "keep", "where": "The keep of the Kindled Keg", "zone": "summit",
 		"offer": true, "avail": "boss:thornwarden,boss:bone_abbot,qd:founders_peal",
-		"text": "Heart and crown, and a peal behind you. The ward on the Crossing will know them. It has guards that don't sleep; put them down and it lets you through. Then the top. I'll keep your stool warm. Come back and sit on it.",
+		"text": "Heart and crown, a peal behind you, and nobody left holding the door with him. The ward on the Crossing will know them. It has guards that don't sleep; put them down and it lets you through. Then the top. I'll keep your stool warm. Come back and sit on it.",
 		"steps": [
 			{"kind": "seal", "seal": "summit", "label": "Crossing guards", "at": Vector2(0.0, -70.9) + Endgame.O2,
 				"text": "Put down the guards of the summit ward on the Crossing ({n}/{of})"},
@@ -289,7 +289,7 @@ const _QUESTS := {
 		],
 		"reward": {"ash": 14},
 		"choose": [{"slot": "focus", "rarity": 1}, {"slot": "girdle", "rarity": 1}],
-		"outcome": {"": "Jory read the marks with his thumb. Wat, Dunny, his own brother. He said the names, and then the wages owed."}},
+		"outcome": {"": "Jory read the marks with his thumb. Hew, Dunny, his own brother. He said the names, and then the wages owed."}},
 	"quarry_picks": {"name": "Picks Put Down", "giver": "jory", "where": "Jory Quell, at his fire by the Saints' Quarry", "zone": "quarry",
 		"offer": true, "avail": "qd:quarry_marks",
 		"text": "The ones who went up came back down to work. They swing at the benches in the dark, cutting steps for a stair that isn't there any more. Put the picks down. Six of them. They've earned the rest.",
@@ -314,7 +314,7 @@ const _QUESTS := {
 		"outcome": {"": "Jory cut a small step for Brother Chisel and set it at the pit's mouth. Nobody is to bless it."}},
 	"quarry_due": {"name": "The Cutters' Due", "giver": "jory", "where": "Jory Quell, at his fire by the Saints' Quarry", "zone": "quarry",
 		"offer": true, "repeat": "daily", "avail": "qd:quarry_marks",
-		"text": "Nobody pays by the stone now. I pay by the hollowed. Thin the benches and I'll find you something off the shelf. Every night, if you like. They never stop coming down.",
+		"text": "Nobody pays by the stone now. I pay by the hollowed. Thin the benches and I'll find you something off the shelf. Every watch of the night, if you like. They never stop coming down.",
 		"steps": [
 			{"kind": "slay", "of": 5, "region": "quarry", "label": "Hollowed in the quarry", "at": Vector2(-189.5, -168.5),
 				"text": "Put down the hollowed in the Saints' Quarry ({n}/{of})"},
@@ -357,7 +357,7 @@ const _QUESTS := {
 		"outcome": {"": "Ysolt raised a cairn for Hennet under the tor, and put a sprig of gorse on top. It is the only cairn that points nowhere."}},
 	"moor_wind": {"name": "Wind Off the Moor", "giver": "ysolt", "where": "Ysolt, at her fire under the tor", "zone": "moor",
 		"offer": true, "repeat": "daily", "avail": "qd:moor_cairns",
-		"text": "The wind takes the stones. Bring me stones. The hollowed carry them in their fists, God knows why. Four. Every night; the wind doesn't rest and neither do I.",
+		"text": "The wind takes the stones. Bring me stones. The hollowed carry them in their fists, God knows why. Four. Every watch of the night; the wind doesn't rest and neither do I.",
 		"steps": [
 			{"kind": "collect", "of": 4, "chance": 0.6, "region": "moor", "label": "Cairn-stones", "at": Vector2(213.0, -52.5),
 				"text": "Take cairn-stones from the hollowed on the moor ({n}/{of})"},
@@ -379,7 +379,7 @@ const _QUESTS := {
 		"outcome": {"": "Elspeth sat on the warm slag and ate her bread, which she says she hasn't done since the Night."}},
 	"founder_clapper": DeepB.FOUNDER_CLAPPER,
 	"founder_moulds": {"name": "The Founder's Moulds", "giver": "elspeth", "where": "Elspeth Fane, at her fire in the Founder's Pits", "zone": "foundry",
-		"offer": true, "raid": "ascended_warden",
+		"offer": true, "avail": "qd:founder_slag", "raid": "ascended_warden",
 		"text": "Her son cast the summit's bell, in her moulds, in three cheeks of loam and iron. The Hierarch's bell. Brannoc says the thing up there holds the door with it still in its hand. Bring me the moulds. A bell's mould knows its note, and I can teach it a wrong one.",
 		"steps": [
 			{"kind": "gather", "of": 3, "text": "Find the three cheeks of the great bell's mould: by the furnace, in the casting pits, under the slag ({n}/{of})"},
@@ -437,7 +437,7 @@ const _QUESTS := {
 		"outcome": {"": "Linnet planted a seed where the Ash-Grub came up. She says that's the only grave an orchard needs."}},
 	"orchard_ash": {"name": "Ash for the Roots", "giver": "linnet", "where": "Linnet, at her fire in the Cinder Orchard", "zone": "orchard",
 		"offer": true, "repeat": "daily", "avail": "qd:orchard_buds",
-		"text": "Ash feeds a root. Ash off the hollowed feeds it hot. Five handfuls from the rows, every night you're passing. It's slow work, an orchard.",
+		"text": "Ash feeds a root. Ash off the hollowed feeds it hot. Five handfuls from the rows, every watch you're passing. It's slow work, an orchard.",
 		"steps": [
 			{"kind": "collect", "of": 5, "chance": 0.6, "region": "orchard", "label": "Root ash", "at": Vector2(-174.0, 171.5),
 				"text": "Gather ash from the hollowed in the Cinder Orchard ({n}/{of})"},
@@ -459,7 +459,7 @@ const _QUESTS := {
 		"choose": [{"slot": "focus", "rarity": 2}, {"slot": "vestment", "rarity": 2}],
 		"outcome": {"": "Agathe turned the Last Pilgrim's stone to face the village. 'He's seen the mountain,' she said."}},
 	"abbot_roll": {"name": "The Pilgrims' Roll", "giver": "agathe", "where": "Sister Agathe, at the gate of the Waiting Field", "zone": "necropolis",
-		"offer": true, "raid": "bone_abbot",
+		"offer": true, "avail": "qd:field_ranks", "raid": "bone_abbot",
 		"text": "Every pilgrim buried here was written in the roll, by name. The Abbot took the books and wrote numbers over them. Three pages got away from him. Find them. A name read aloud at the door of the count is the one thing he can't add up.",
 		"steps": [
 			{"kind": "gather", "of": 3, "text": "Find the three pages of the pilgrims' roll: by the mausoleum, in the ranks, at the lay brothers' lodge in the Barrow Field ({n}/{of})"},
@@ -526,11 +526,11 @@ const _QUESTS := {
 	# to a bell: it opens to a peal (BELLS_NEEDED of the eight: one answered bell wakes it, and every further bell weakens the one who holds it). Each far country's last giver has its
 	# bell; a named keeper holds it; at the bell the wanderer rings it there (the country quiets) or
 	# lifts the tongue out for Hearthward (the Keg rings it when the Warden is faced: he holds less).
-	"founders_peal": {"name": "The Founder's Peal", "giver": "brannoc", "where": "Brannoc Bellwright, at the Keg", "zone": "summit",
+	"founders_peal": {"name": "The Founder's Peal", "giver": "brannoc", "where": "Brannoc Bellwright, at the Keg", "zone": "hearth",
 		"offer": true, "avail": "boss:thornwarden,boss:bone_abbot",
 		"text": "Mother cast seven for the road up, and an eighth for the ones outside it. One for each country the pilgrims crossed, and one for the country they were shut out of. When the sky opened they went quiet, top first. The door at the summit hangs from a bell; it won't open to a heart and a crown alone. It opens to a peal. Find me one. Any one of the eight will do for the door, and I'd start with the nearest. Every bell after that is a thing the one up there will feel: the ones you ring where they hang, a little; the ones you carry down to my chimney, a good deal more. Eight, if you've the legs.",
 		"steps": [
-			{"kind": "cond", "cond": "peal:1", "past": "A bell of the Founder's is already answered.", "text": "Answer for a Founder's bell ({bells} of 8: one wakes the door; each more weakens the one who holds it. The nearest hangs at the Rooted Holds, Gammer Ruan's fire)"},
+			{"kind": "cond", "cond": "peal:1", "past": "A bell of the Founder's is already answered.", "text": "Answer for a Founder's bell ({bells} of 8: one wakes the door; each more weakens the one who holds it. Gammer Ruan's, at the Rooted Holds, asks nothing first)"},
 			{"kind": "turnin", "who": "brannoc", "text": "Tell Brannoc the door will hear a peal"},
 		],
 		"start_spell": "peal",          # Brannoc teaches it on the taking up (quest_book.gd start): the bells are answered with it
@@ -539,11 +539,11 @@ const _QUESTS := {
 		"outcome": {"": "Brannoc counted the bells on his fingers twice, the second time slower. \"She'd have liked you,\" he said. \"She liked people who finished things.\""}},
 	"bell_spire": Bells.QUESTS["bell_spire"], "bell_holds": Bells.QUESTS["bell_holds"], "bell_quarry": Bells.QUESTS["bell_quarry"], "bell_moor": Bells.QUESTS["bell_moor"],
 	"bell_foundry": Bells.QUESTS["bell_foundry"], "bell_orchard": Bells.QUESTS["bell_orchard"], "bell_necropolis": Bells.QUESTS["bell_necropolis"], "bell_mere": Bells.QUESTS["bell_mere"],
-	# --- r36 the grind: the keep's standing bounties, every night. The Keg's tab pays for the dark
+	# --- the grind: the keep's standing bounties, every night. The Keg's tab pays for the dark
 	# thinned, a named rare's head, and the bell keepers, who come back
 	"keg_tab": {"name": "The Keg's Tab", "giver": "keep", "where": "The keep of the Kindled Keg", "zone": "hearth",
-		"offer": true, "repeat": "daily", "avail": "flag:met_keep",
-		"text": "I keep a tab for the dark. Every hollowed you put down comes off it. Twenty, and I'll stand you ember and a bed. Every night. The tab never closes.",
+		"offer": true, "repeat": "daily", "avail": "qd:keg_thief",
+		"text": "I keep a tab for the dark. Every hollowed you put down comes off it. Twenty, and I'll stand you ember and a bed. Every watch of the night. The tab never closes.",
 		"steps": [
 			{"kind": "slay", "of": 20, "label": "Hollowed anywhere", "at": Vector2(-45.0, 76.5), "text": "Put down hollowed anywhere in the Reaches ({n}/{of})"},
 			{"kind": "turnin", "who": "keep", "text": "Have the keep strike them off the tab"},
@@ -572,13 +572,14 @@ const _QUESTS := {
 		"reward": {"ash": 26, "items": {"grave_iron": 2, "ember_shard": 2}},
 		"choose": [{"slot": "focus", "rarity": 3}, {"slot": "vestment", "rarity": 3}, {"slot": "lantern", "rarity": 3}, {"slot": "girdle", "rarity": 3}],
 		"outcome": {"": "Brannoc paid in iron, as promised, and said nothing, which for Brannoc is thanks."}},
-	# --- r36 Act III: the door. The keep thinks it shut when the Warden fell. Brannoc knows a door hung
-	# to a bell is shut by a bell and held by a latch, and the latch fell out of Aurel's hand into yours.
-	"the_latch": {"name": "Shut Is Not Latched", "giver": "brannoc", "where": "Brannoc Bellwright, at the Keg", "zone": "summit",
-		"offer": true, "avail": "boss:ascended_warden,flag:ending_told",
-		"text": "Shut, he says. Shut isn't latched. Mother hung that door, and a door she hung is held by its latch, and the latch is in your satchel. Go back up. Put it in the door, or don't. I can't tell you which. I only know which she'd have done, and she was wrong about things.",
+	# --- the finale's first beat (quest_chains_ending.gd): the latch fell out of Aurel's hand into yours, on his dais, as he fell.
+	# Found there (no trip back up the mountain); told to Brannoc, whose bell the door was hung to, at the Keg.
+	"the_latch": {"name": "Shut Is Not Latched", "giver": "brannoc", "where": "The Warden's dais, under the door", "zone": "summit",
+		"avail": "boss:ascended_warden,flag:ending_rung|boss:ascended_warden,flag:ending_told", "found_at": Vector2(0.0, -103.9) + Endgame.O2, "found_r": 18.0,
+		"found_say": "The Ascension Seal fell out of his fingers into yours, and it is warm. Under the door, in the dais stone, there is a slot the shape of it.",
+		"text": "The Ascension Seal fell out of his opened fingers into yours. Under the door, in the dais stone, there is a slot the shape of it: a latch-stone. A door can be shut and not latched. Put the Seal in the latch, or don't. Then go down and tell Brannoc, who cast the bell this door was hung to, what you did. He will want to know which; he will not say which his mother would have done.",
 		"steps": [
-			{"kind": "visit", "at": Vector2(0.0, -103.9) + Endgame.O2, "r": 8.0, "label": "The door in the sky", "text": "Climb back to the Warden's dais, under the door"},
+			{"kind": "visit", "at": Vector2(0.0, -103.9) + Endgame.O2, "r": 8.0, "label": "The door in the sky", "text": "Stand under the door on the Warden's dais"},
 			{"kind": "find", "text": "Decide what the latch is for"},
 			{"kind": "turnin", "who": "brannoc", "text": "Tell Brannoc what you did at the door"},
 		],
@@ -601,7 +602,7 @@ const _QUESTS := {
 		"outcome": {"": "Agathe counted the ones who stood in their old places and didn't hold out their hands. Forty-one. She left them standing."}},
 	"names_under": {"name": "Names Under the Door", "giver": "keep", "where": "The keep of the Kindled Keg", "zone": "summit",
 		"offer": true, "avail": "qd:still_climbing",
-		"text": "The dais stone. 'The names of the faithful who went through,' and nothing cut under it. I've been thinking about that. Ask about. Get me a name from six of the far fires, nine keep one, somebody who went up, and cut them in. Then come and sit down. For good, this time.",
+		"text": "The dais stone. 'The names of the faithful who went through,' and nothing cut under it. I've been thinking about that. Ask about. Every far fire keeps a name, somebody who went up and didn't come down. Get me six of them, and cut them in. Then come and sit down. For good, this time.",
 		"steps": [
 			{"kind": "gather", "of": 6, "text": "Ask a name of the faithful at any six fires of the far country, the Marches and the towns past the Lines among them ({n}/{of})"},
 			{"kind": "find", "text": "Cut the names into the dais stone under the door"},
@@ -612,7 +613,7 @@ const _QUESTS := {
 		"outcome": {"": "The keep poured two. He drank his and then, after a while, yours. \"Somebody should,\" he said."}},
 	"full_peal": {"name": "The Full Peal", "giver": "brannoc", "where": "Brannoc Bellwright, at the Keg", "zone": "summit",
 		"offer": true, "avail": "qd:the_latch",
-		"text": "Four woke the door. Eight is what she cast. I'd like to hear it, once, the way she meant it: every bell answered for, top to bottom, or bottom to top, I don't care which. You've the legs. I've watched you.",
+		"text": "One woke the door. Eight is what she cast. I'd like to hear it, once, the way she meant it: every bell answered for, top to bottom, or bottom to top, I don't care which. You've the legs. I've watched you.",
 		"steps": [
 			{"kind": "cond", "cond": "bells:8", "text": "Answer for all eight of the Founder's bells ({bells} of 8)"},
 			{"kind": "turnin", "who": "brannoc", "text": "Tell Brannoc the peal is whole"},
@@ -681,7 +682,7 @@ const _PICKUPS := {
 	"coal_ruan": {"quest": "keeper_leave", "step": 0, "near": Vector2(-241.5, -12.0), "camp": "ruan", "kind": "coal", "name": "a ward-coal", "verb": "Take",
 		"say": "A coal of black heartwood in a clay dish. It burns green at the edges and smells of oak in rain. Go."},
 	"mark_pit": {"quest": "quarry_marks", "step": 0, "near": Vector2(-187.5, -174.5), "kind": "mark", "name": "a squared block", "verb": "Take the mark from",
-		"say": "A squared block on the pit floor, ready to carry. A mark on its end: a hook and two strokes. Wat Mallow, it will turn out. He was paid for this one."},
+		"say": "A squared block on the pit floor, ready to carry. A mark on its end: a hook and two strokes. Hew Mallow, it will turn out. He was paid for this one."},
 	"mark_shelter": {"quest": "quarry_marks", "step": 0, "near": Vector2(-205.5, -183.5), "kind": "mark", "name": "a squared block", "verb": "Take the mark from",
 		"say": "A block under the high bench, half buried in chips. The mark is a little ladder. Somebody has scratched a face beside it, smiling."},
 	"mark_bench": {"quest": "quarry_marks", "step": 0, "near": Vector2(-180.5, -162.5), "kind": "mark", "name": "a squared block", "verb": "Take the mark from",
@@ -805,6 +806,8 @@ const HOLLOW := {"quest": "slow_way", "near": Vector2(97.0, -84.5), "wake": 24.0
 
 const KINDS := ["find", "gather", "talk", "escort", "kill", "place", "reach",
 	"slay", "collect", "seal", "cond", "visit", "carry", "turnin", "defend", "clues", "tracks", "lantern_walk", "order", "vigil"]
+## The longest stretch a lantern walk asks for without a lamp-post on the way (m; verb_lantern.gd `posts`).
+const WALK_LEG := 200.0
 ## Step kinds that count up to `of` (the tracker shows n/of; progress toasts fire on them).
 const COUNTED := ["gather", "slay", "collect", "seal"]
 
@@ -934,6 +937,15 @@ static func audit() -> Array[String]:
 			bad.append_array(VerbKit.audit(id, si, qd.steps[si]))        # clues, tracks, lantern_walk, order, vigil
 			if kind in ["carry", "lantern_walk"] and (si == 0 or not PICKUPS.has(String(qd.steps[si].get("from", ""))) or int(PICKUPS[qd.steps[si].from].step) != si - 1):
 				bad.append("%s step %d carries no pickup taken the step before" % [id, si])
+			elif kind == "lantern_walk":
+				# a flame walked at 4.5 m/s dies on a run, a roll or a blow: no leg between the light and a lamp-post, post and post,
+				# or the last post and the place is longer than WALK_LEG
+				var leg_from: Vector2 = PICKUPS[qd.steps[si].from].near
+				for leg_to: Variant in (qd.steps[si].get("posts", []) as Array) + [qd.steps[si].to]:
+					if leg_to is Vector2 and leg_from.distance_to(leg_to as Vector2) > WALK_LEG:
+						bad.append("%s step %d: a lantern leg of %d m (more than %d without a lamp-post)" % [id, si, roundi(leg_from.distance_to(leg_to as Vector2)), roundi(WALK_LEG)])
+					if leg_to is Vector2:
+						leg_from = leg_to
 		if bool(qd.get("offer", false)):
 			var last: Dictionary = (qd.steps as Array).back()
 			if String(last.kind) != "turnin":

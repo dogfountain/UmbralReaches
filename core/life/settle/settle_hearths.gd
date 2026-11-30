@@ -8,7 +8,11 @@ extends Node3D
 ##   fire seats      a ring of six logs round each settlement's fire, where the people sit and talk at the gather hour
 ##   steam           a pot by each fire: steam while the settlement is up and cooking
 ## One pass every half second over the records (about forty); no allocation per pass; emitters are made once, behind the world.
-## Child of the folk stage (folk_stage.gd), which hands it the sites. Settings.night_life off hides the lot (Reg.enabled).
+## Child of the folk stage (folk_stage.gd), which hands it the sites.
+## (30 Nov, B3/NPC-5/NPC-6) The seats are the camps' modelled seat logs (camp_log.glb), not bare cylinders; a settlement whose fire
+## is a waist-high brazier (Hearthward's green) gets no ground pot beside it; a Hearthward chimney whose house has no named window
+## light keeps its house's bedtime (settle_clock.gd lit) instead of being put out for good on the first pass; and the Living Night
+## setting no longer takes the smoke away (it is the street's sign of life, not a cost the setting is for).
 
 const Reg := preload("res://core/world/night_life/night_registry.gd")
 const Clock := preload("res://core/life/settle/settle_clock.gd")
@@ -16,6 +20,7 @@ const Trades := preload("res://core/life/folk/folk_trades.gd")
 const Towns := preload("res://core/world/realm/reach_towns.gd")
 const TickPhase := preload("res://core/util/tick_phase.gd")
 const Stage := preload("res://core/life/folk/folk_stage.gd")     ## (the stage loads this node by path: no cycle)
+const SiteProps := preload("res://core/world/realm/site_props.gd")
 
 const SMOKE_END := 150.0
 const TICK := 0.5
@@ -35,7 +40,6 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
-	visible = Reg.enabled
 	if not _built:
 		_wait += delta
 		if _wait > 1.0:
@@ -44,8 +48,6 @@ func _process(delta: float) -> void:
 			if bool(ctx.get("ready", false)):
 				_built = true
 				Phys.at_tick(_build)            # the build casts rays (FolkStage.ground_at): only inside a physics tick
-		return
-	if not Reg.enabled:
 		return
 	_tick -= delta
 	if _tick > 0.0:
@@ -64,7 +66,8 @@ func _build() -> void:
 		var fire: Vector2 = s.fire
 		if fire != Vector2.INF:
 			_ring(fire, float(s.seat_r))
-			_pot(fire)
+			if String(s.id) != "h":
+				_pot(fire)                          # (Hearthward's fire is the spawn brazier, waist high: a ground pot by it read wrong)
 
 
 ## Hearthward's chimneys already smoke (village_props.gd windows); tie each to its house's lamp.
@@ -80,7 +83,8 @@ func _hearthward_smoke() -> void:
 			if c is Light3D and (String(c.name).begins_with("WindowTrail_") or String(c.name).begins_with("WinTrail_")):
 				lights.append(c)
 		em.visibility_range_end = SMOKE_END
-		_houses.append({"key": "", "em": em, "lights": lights})
+		# a house with no named window light keeps a bedtime of its own (its smoke was put out on the first pass, for good)
+		_houses.append({"key": "", "em": em, "lights": lights, "own": "hw_" + String(host.name)})
 
 
 func _town_house(h: Dictionary, tid: String) -> void:
@@ -110,24 +114,22 @@ func _town_house(h: Dictionary, tid: String) -> void:
 	_houses.append({"key": String(h.key), "em": em, "lights": []})
 
 
-## Six logs round the fire, each lying along the ring (the people's seats: folk_trades.gd seat_for).
+## Six logs round the fire, each lying along the ring (the people's seats: folk_trades.gd seat_for): the camps' seat log.
 func _ring(fire: Vector2, r: float) -> void:
+	var parts: Array = SiteProps.parts("camp_log")
 	for i in Trades.SEATS:
 		var ang := TAU * float(i) / float(Trades.SEATS)
 		var p := fire + Vector2(cos(ang), sin(ang)) * r
-		var m := MeshInstance3D.new()
-		var c := CylinderMesh.new()
-		c.top_radius = 0.2
-		c.bottom_radius = 0.22
-		c.height = 1.6
-		c.radial_segments = 8
-		c.rings = 1
-		m.mesh = c
-		m.material_override = Stage.log_material()
-		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		m.visibility_range_end = 70.0
-		add_child(m)
-		m.global_transform = Transform3D(Basis(Vector3.UP, -(ang + PI * 0.5)) * Basis(Vector3.BACK, PI * 0.5), Vector3(p.x, stage.ground_at(p) + 0.2, p.y))
+		var xf := Transform3D(Basis(Vector3.UP, -ang + PI * 0.5), Vector3(p.x, stage.ground_at(p), p.y))      # its length along the ring
+		for pd: Dictionary in parts:
+			var m := MeshInstance3D.new()
+			m.mesh = pd.mesh
+			if pd.get("mat") != null:
+				m.material_override = pd.mat
+			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			m.visibility_range_end = 70.0
+			add_child(m)
+			m.global_transform = xf
 
 
 ## A cooking pot a metre from the fire, steaming.
@@ -167,7 +169,10 @@ func _step() -> void:
 		var key: String = h.key
 		var on := false
 		if key == "":
-			for l: Variant in h.lights as Array:
+			var ls: Array = h.lights
+			if ls.is_empty():
+				on = Clock.lit(String(h.get("own", "")), c)
+			for l: Variant in ls:
 				if is_instance_valid(l) and (l as Light3D).visible:
 					on = true
 					break

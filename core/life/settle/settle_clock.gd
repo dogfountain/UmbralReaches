@@ -7,6 +7,11 @@ extends RefCounted
 ##                         (the porter, the water-bearer, the net-mender, the smith, the woodcutter) wake at 0.93
 ## Each person shifts their own hours by up to +-0.025 of the night (a hash of their id), so a street empties over a few
 ## minutes, not in one frame. A boss falling calls everyone awake out to the fire (`cheer`).
+## (30 Nov, NPC-2) The rain is one rule for every settlement's people, the named ones included (village.gd reads `wet` too): at
+## RAIN_IN of rain falling (night_registry.gd `rain`: the fronts, sleet and the land-wetting weathers) the work stops and the
+## street goes in, to the inn or home, and the watch keeps its round; below RAIN_OUT they come out. The village (village.gd)
+## reads its four phases (village_cast.gd PHASES) off this same clock, so the named cast, the folk, the crowd, the windows and
+## the smoke keep one night.
 ## Static, no state of its own beyond the cheer; nothing allocates.
 
 enum { WORK, GATHER, SLEEP }
@@ -18,7 +23,10 @@ const EARLY_TO := 0.93
 const KIDS_IN := 0.48
 const JITTER := 0.05
 
-## The watch and the night's own people: no sleep, no gathering (their roles keep their rounds).
+const RAIN_IN := 0.5
+const RAIN_OUT := 0.3
+
+## The watch and the night's own people: no sleep, no gathering, no going in from the rain (their roles keep their rounds).
 const WATCH := ["watchman", "lamplighter", "shepherd", "priest", "drunk", "guard"]
 ## Those who are at the fire's music at the gather hour (they stay on their marks) and sleep late like the rest.
 const MUSIC := ["fiddler", "dancer", "talk_a", "talk_b"]
@@ -59,6 +67,11 @@ static func shift(id: String, role: String, c: float) -> int:
 	if t >= GATHER_FROM and t < SLEEP_FROM and not STAY.has(role) and not MUSIC.has(role):
 		return GATHER
 	return WORK
+
+
+## Rain enough to send people in: `was` is whether they had already gone in for it (so they do not dither at the threshold).
+static func wet(rain: float, was: bool) -> bool:
+	return rain >= RAIN_IN or (was and rain > RAIN_OUT)
 
 
 ## A house's bedtime: its lamp opens at dusk and closes 0.74 .. 0.96, so it goes dark about when its people have gone in.

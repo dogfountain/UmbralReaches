@@ -19,6 +19,12 @@ extends Node3D
 ## r34: one more per outpost fire (seven, one per new region, never two in view).
 ## r34: the doubled world's givers (Gammer Ruan, Jory Quell, Ysolt, Elspeth Fane, Linnet, Sister
 ## Agathe, Cadoc) camp at outpost fires in their regions (village_cast.gd OUTPOSTS, _outposts()).
+## (30 Nov, NPC-2/NPC-9) One night and one set of rules with the folk and the crowd: the village's clock is the night clock
+## (night_registry.gd `clock`, its four phases placed on it by village_cast.gd PHASES; tests that drive `time_scale` still run
+## their own), the rain is settle_clock.gd's one rule on the registry's rain, and danger is per person: a hollowed thing within
+## DANGER_R of a villager (not only of Hearthward's green, with every villager in the Realm hurried for it), or a fight near him
+## (a blow struck, the wanderer hurt, a kill: FRIGHT_R for FRIGHT_MS), sends him to his flee routine (the Keg, or a town's own
+## people to their own door: villager.gd) with a hurry; the Gloom tide sends everyone. Fennick comes to the race (`race`).
 
 const SELF := "res://core/life/village/village.gd"
 const Cast := preload("res://core/life/village/village_cast.gd")
@@ -38,7 +44,12 @@ const RoamEvents := preload("res://core/world/roam/roam_events.gd")
 const QuestWorld := preload("res://core/story/quest_world.gd")
 const WayfarerDB := preload("res://core/life/wayfarers/wayfarer_db.gd")
 
-const CYCLE := 600.0                  ## one village night (s)
+const CYCLE := 600.0                  ## the clock's span: `clock` runs 0 .. CYCLE over one night (the night clock's 0 .. 1 in play)
+const Reg := preload("res://core/world/night_life/night_registry.gd")
+const Clock := preload("res://core/life/settle/settle_clock.gd")
+const DANGER_R := 30.0                ## a hollowed thing this near a villager: he takes cover (or stands, if fearless)
+const FRIGHT_R := 12.0                ## a fight this near: the same
+const FRIGHT_MS := 4000               ## for this long after the blow
 const BEGINS := 2                     ## people who begin a new routine in one frame (_process)
 const TickPhase := preload("res://core/util/tick_phase.gd")
 const FoeIndex := preload("res://core/enemy/foe_index.gd")
@@ -76,7 +87,10 @@ var mode := ""                        ## "" / "rain" / "danger": what the routin
 var nights := 0                       ## village nights passed this session (the ash-wife restocks)
 var _tide := false
 var _mode_t := 0.0
-var _weather: Node
+var _weather: Node                    ## a front's state to read the rain from (tests put one here), with the registry's rain
+var _danger := {}                     ## villager id -> true: a foe or a fight near him (his own danger, not the whole Realm's)
+var _frights: Array = []              ## [where (Vector3), until (msec)] of fights near people: blows, hurts, kills
+var _race := false                    ## the Hearthward race is on (Fennick at the rail)
 
 static func build(root: Node) -> void:
 	if root.get_node_or_null("Village") != null:
@@ -208,6 +222,8 @@ func _build() -> void:
 	_lamps_init()
 	QuestWorld.prepare(self)
 	# --- the people ---------------------------------------------------------------------------
+	if time_scale == 1.0:
+		clock = Reg.clock * CYCLE                   # the night clock's hour (one night with the folk, the windows, the smoke)
 	phase = _phase_name()
 	await _prewarm_rigs()
 	await Phys.window(get_tree())
@@ -223,6 +239,12 @@ func _build() -> void:
 	Events.gloom_tide.connect(func(on: bool) -> void:
 		_tide = on
 		_mode_t = 0.0)
+	# a fight is a fright for whoever stands near it (30 Nov, NPC-9: the village ignored the wanderer's violence)
+	Events.combat_damage.connect(func(_t: Node, _a: float, _c: bool, _s: StringName, at: Vector3) -> void: _fright(at))
+	Events.player_hurt.connect(func(_a: float, _f: Vector3) -> void: _fright_at_player())
+	Events.enemy_killed.connect(func(e: Node) -> void:
+		if is_instance_valid(e) and e is Node3D:
+			_fright((e as Node3D).global_position))
 	Events.boss_slain.connect(func(_id: String) -> void: Phys.at_tick(refresh.bind(true)))      # (a restoration's rays: on the tick)
 	Events.seal_broken.connect(func(_id: String) -> void: Phys.at_tick(refresh.bind(true)))
 	Events.brazier_kindled.connect(func(_b: Node3D) -> void: _later_refresh())
@@ -496,9 +518,18 @@ func _process(delta: float) -> void:
 		return
 	_park_step(delta)
 	var dt := delta * time_scale
-	if clock + dt >= CYCLE:
-		nights += 1
-	clock = fposmod(clock + dt, CYCLE)
+	if time_scale == 1.0:
+		# (30 Nov, NPC-2) the night clock's hour: it ran its own 600 s night here, two and a half to the folk's, the windows' and
+		# the smoke's one; the shop's restock and the night-wards count its turns (`nights`)
+		var c := Reg.clock * CYCLE
+		if c < clock - CYCLE * 0.5:
+			nights += 1
+		clock = c
+		dt = delta * CYCLE / Reg.NIGHT_LEN                 # (the lamps' fuel burns over the night it is)
+	else:
+		if clock + dt >= CYCLE:
+			nights += 1
+		clock = fposmod(clock + dt, CYCLE)
 	var ph := _phase_name()
 	if ph != phase:
 		phase = ph
@@ -508,12 +539,19 @@ func _process(delta: float) -> void:
 	if _mode_t <= 0.0:
 		_mode_t = TickPhase.next(_mode_t, 1.0)
 		var m := _mode_now()
-		if m != mode:
-			mode = m
-			for id2: String in villagers:
-				if routine_for(id2) != String((villagers[id2] as Node).get("routine")):
+		var hot := _danger_now()
+		var race := HorseRace.line_at != Vector3.INF
+		var all := m != mode or race != _race
+		mode = m
+		_race = race
+		for id2: String in villagers:
+			var was := _danger.has(id2)
+			var now := hot.has(id2)
+			if all or was != now:
+				if routine_for(id2, now) != String((villagers[id2] as Node).get("routine")):
 					_pending[id2] = true
-				(villagers[id2] as Node).set("hurry", 1.9 if m == "danger" else 1.0)
+				(villagers[id2] as Node).set("hurry", 1.9 if (m == "danger" or now) else 1.0)
+		_danger = hot
 	# a few a frame: at a change of phase all ~85 people began their next routine in one frame (each a walk planned over the
 	# network, villager.gd _walk_to), every few minutes; the rest begin in the next frames
 	var begun := 0
@@ -535,7 +573,7 @@ func _process(delta: float) -> void:
 		for lid: String in _burning.keys():
 			var l: Dictionary = lamps[lid]
 			if float(l.want) > 0.5:
-				l.fuel = float(l.fuel) - _lamp_acc / (CYCLE * 0.95)
+				l.fuel = float(l.fuel) - _lamp_acc / (CYCLE * 0.95)        # (_lamp_acc counts the clock's seconds: a lamp burns 0.95 of a night)
 				if float(l.fuel) <= 0.0:
 					l.want = 0.0
 			else:
@@ -623,40 +661,88 @@ func _park_list() -> void:
 		_pacc.append(float(kept.get(v, -1.0)) if ok else -1.0)
 
 
-## The routine a villager follows now: the phase's, unless it rains (a "rain" routine) or the
-## village is in danger ("flee": into the Keg).
-func routine_for(id: String) -> String:
+## The routine a villager follows now: the phase's, unless it rains (a "rain" routine), he is in danger (the tide, or a
+## foe or a fight near him: "flee", into the Keg or his own door) or the race is on and he has a part in it ("race").
+## `hot` is his own danger (default: as last measured).
+func routine_for(id: String, hot: Variant = null) -> String:
 	var v: Node = villagers.get(id)
 	var d: Dictionary = v.get("data") if v else cast_all().get(id, {})
 	var sch: Dictionary = d.get("schedule", {})
 	var base := String(sch.get(phase, ""))
-	if mode == "danger" and (d.get("routines", {}) as Dictionary).has("flee"):
+	var near: bool = _danger.has(id) if hot == null else bool(hot)
+	var rts: Dictionary = d.get("routines", {})
+	if (mode == "danger" or near) and rts.has("flee"):
 		return "flee"
+	if HorseRace.line_at != Vector3.INF and rts.has("race"):
+		return "race"
 	if mode == "rain" and sch.has("rain") and not base in d.get("all_weather", []):
 		return String(sch.rain)
 	return base
 
 
-## "danger" while the Gloom tide is up or hollowed walk in the village; "rain" in a wet front.
+## "danger" while the Gloom tide is up (everyone); "rain" by the settlements' one rain rule (settle_clock.gd wet, on the
+## registry's rain and a front's own); else "". A foe or a fight near one person is that person's danger (_danger_now).
 func _mode_now() -> String:
 	if _tide:
 		return "danger"
-	var c := Vector3(4.0, 0.0, 40.0)
-	var fi := FoeIndex.of(get_tree()) as FoeIndex          # the awake foes and the resting ones near (not the whole group)
-	for i in fi.near(get_tree(), c, 30.0):
-		var e := fi.node(i)
-		if is_instance_valid(e) and e is Node3D and not e.is_queued_for_deletion() and e.is_in_group(Groups.ENEMY):
-			var p := (e as Node3D).global_position
-			if Vector2(p.x - c.x, p.z - c.z).length_squared() < 30.0 * 30.0 and (e as Node3D).visible:
-				return "danger"
 	if _weather == null or not is_instance_valid(_weather):
 		var w := get_parent().get_node_or_null("Wildlife") if get_parent() else null
 		_weather = w.get_meta("weather") if w and w.has_meta("weather") else null
+	var rain := Reg.rain
 	if _weather:
 		var st: Variant = _weather.get("state")
-		if st is Dictionary and float((st as Dictionary).get("rain", 0.0)) > 0.5:
-			return "rain"
-	return ""
+		if st is Dictionary:
+			rain = maxf(rain, float((st as Dictionary).get("rain", 0.0)))
+	return "rain" if Clock.wet(rain, mode == "rain") else ""
+
+
+## The villagers with a hollowed thing (alive, seen) within DANGER_R of them, or a fight within FRIGHT_R lately: each his own
+## danger (30 Nov, NPC-2: the danger was measured only round Hearthward's green and hurried every villager in the Realm, Lastlight's
+## 480 m off included, while a town's own people took no cover from a foe in their street). The foes are the index's awake ones
+## and the resting ones near the camera (FoeIndex: not the whole group), measured once against every villager.
+func _danger_now() -> Dictionary:
+	var out := {}
+	var now := Time.get_ticks_msec()
+	var spots: Array[Vector3] = []
+	var cam := get_viewport().get_camera_3d()
+	var tree := get_tree()
+	for n in FoeIndex.around(tree, cam.global_position if cam != null else Vector3.ZERO, 60.0):
+		var e := n as Enemy
+		if e != null and e.is_alive() and e.visible and not e.is_queued_for_deletion():
+			spots.append(e.global_position)
+	var live: Array = []
+	for f: Array in _frights:
+		if int(f[1]) > now:
+			live.append(f)
+	_frights = live
+	if spots.is_empty() and _frights.is_empty():
+		return out
+	for id: String in villagers:
+		var v := villagers[id] as Node3D
+		if v == null or not is_instance_valid(v):
+			continue
+		var p := v.global_position
+		for s: Vector3 in spots:
+			if Vector2(s.x - p.x, s.z - p.z).length_squared() < DANGER_R * DANGER_R:
+				out[id] = true
+				break
+		if not out.has(id):
+			for f: Array in _frights:
+				if (f[0] as Vector3).distance_squared_to(p) < FRIGHT_R * FRIGHT_R:
+					out[id] = true
+					break
+	return out
+
+
+func _fright(at: Vector3) -> void:
+	if _frights.size() < 24:
+		_frights.append([at, Time.get_ticks_msec() + FRIGHT_MS])
+
+
+func _fright_at_player() -> void:
+	var p := get_tree().get_first_node_in_group(Groups.PLAYER) as Node3D
+	if p != null:
+		_fright(p.global_position)
 
 
 # --- lamps ------------------------------------------------------------------------------------------

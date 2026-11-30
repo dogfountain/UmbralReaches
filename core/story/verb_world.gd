@@ -53,6 +53,10 @@ static func prepare(finder: Callable) -> void:
 				"order":
 					for t: Dictionary in stp.things:
 						_put("%s:%d:%s" % [id, si, t.key], t.at, finder)
+				"lantern_walk":
+					var posts: Array = stp.get("posts", [])
+					for i in posts.size():
+						_put("%s:%d:post%d" % [id, si, i], posts[i] as Vector2, finder)     # (verb_lantern.gd post_key)
 		for pick: String in (qd.get("leaves", {}) as Dictionary):
 			_put("leave:%s:%s" % [id, pick], qd.leaves[pick].at, finder)
 

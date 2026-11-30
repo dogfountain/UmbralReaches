@@ -32,6 +32,3 @@ static func build(parent: Node3D) -> Node3D:
 		lid.rotation.x = OPEN
 	return root
 
-
-static func release() -> void:
-	pass

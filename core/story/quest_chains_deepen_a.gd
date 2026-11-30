@@ -13,7 +13,7 @@ extends RefCounted
 ## The pickups and conversations they use are listed in PICKUPS and in dialogue_db.gd (CONV: the pickups' `conv`).
 ## House style (docs/LORE.md): terse, concrete, dark.
 
-const NAMES_YARD := {"name": "Names for the Yard", "giver": "abel", "where": "Abel the sexton, by the Kindlers' Yard", "zone": "hearth",
+const NAMES_YARD := {"name": "Names for the Yard", "giver": "abel", "where": "Abel the sexton, by the Kindlers' Yard", "zone": "hearth", "avail": "qd:keg_thief",
 	"text": "The Order cut numbers where the names should be. A few of the faithful scratched the names back on slates and hid them.",
 	"steps": [
 		{"kind": "gather", "of": 3, "text": "Find the three name-slates: in the Glimmer Glade, on the chapel lane, in the Barrow Field ({n}/{of})"},
@@ -87,7 +87,7 @@ const RING_HEART := {"name": "What the Oaks Keep", "giver": "wyck", "where": "Wy
 		"": "Wyck buried the thorn face down, and sang the verse the abbey chiselled off."}}
 
 const UNPAID_TOLL := {"name": "The Toll Unpaid", "giver": "hesk", "where": "Hesk the Woodcutter, at the Keg", "zone": "thornwood",
-	"offer": true,
+	"offer": true, "avail": "qd:thorn_door",
 	"text": "Tollmen. Ride with the war bands, ring a bell, and the whole wood comes running. One of 'em had my brother's axe. They drag the bell-rope behind them when they ride; follow the drag to where they hang it, and look at what they've left. Then put two of 'em down before they ring. Then I'll drink easier.",
 	"steps": [
 		{"kind": "tracks", "r": 12.0, "label": "The bell-rope's drag",
@@ -122,7 +122,7 @@ const UNPAID_TOLL := {"name": "The Toll Unpaid", "giver": "hesk", "where": "Hesk
 		"": "Hesk drank to his brother, twice. The second was for the axe."}}
 
 const BEAD_COUNT := {"name": "The Lay Brothers' Beads", "giver": "abel", "where": "Abel the sexton, by the Kindlers' Yard", "zone": "fen",
-	"offer": true, "avail": "met:abel",
+	"offer": true, "avail": "qd:names_yard",
 	"text": "The bone-walkers in the fen are the lay brothers, still counting. They carry their tally-beads on them. Bring me the beads and the count stops. Then read the Tally posts down the fen descent against them: the Abbot's number is wrong, and I want to know by how much. I'll lay the beads flat. Them too.",
 	"steps": [
 		{"kind": "collect", "of": 4, "chance": 0.75, "kinds": ["ossuant"], "region": "fen,barrows", "label": "Tally-beads", "at": Vector2(135.0, -67.5),
@@ -151,7 +151,7 @@ const BEAD_COUNT := {"name": "The Lay Brothers' Beads", "giver": "abel", "where"
 		"": "Abel buried the beads loose, so nobody can count them again."}}
 
 const THREE_KNOCKS := {"name": "Three Knocks", "giver": "nan", "where": "Nan Wright, who chalks Old Maud's step", "zone": "hearth",
-	"offer": true, "avail": "met:nan",
+	"offer": true, "avail": "met:nan,qd:alms_loaf",
 	"text": "Maud's candle is in her window every night, for Hobb, in case he looks down. Every night something knocks on her door. Three, slow, the way he did. She doesn't open. I chalk the step, but I'm not let stay. She writes him letters and never sends them: they're under her sill, on the bean-garden gate, on the chopping block at the back. Read them. Then sit up at her door, because somebody should be there who isn't her.",
 	"steps": [
 		{"kind": "clues", "at": Vector2(-33.0, 42.5), "r": 14.0, "label": "Maud's letters",
@@ -184,7 +184,7 @@ const THREE_KNOCKS := {"name": "Three Knocks", "giver": "nan", "where": "Nan Wri
 		"answer": "Maud's voice went through the door and the knocking stopped halfway into the third. Something on the step said her name, wrongly, and then rightly, and went away down the east road."}}
 
 const FORTY_DAYS := {"name": "Forty Days Late", "giver": "wyck", "where": "Wyck, at his fire in the Thornwood", "zone": "thornwood",
-	"offer": true, "avail": "met:wyck",
+	"offer": true, "avail": "met:wyck,qd:ring_heart",
 	"text": "They came late. Forty days after the Night, the Ninth Company, pilgrims with their staves and their tokens, walking the rim to a Stair that wasn't there. They camped in my wood. I took them bread. Mother Seren drew a ring and they stood in it and burned their tokens, so as not to go hollow. I buried the one who didn't wake. Go and see what's left. They notched a stake for every day they were late; follow the stakes. Don't touch what's burned. There was one I did not see burn.",
 	"steps": [
 		{"kind": "tracks", "r": 12.0, "label": "The Ninth Company's stakes",

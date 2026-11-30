@@ -16,13 +16,14 @@ extends WardTarget
 ## keeps a place. The clock runs only while she is within the step's `r` (default 8 m) of `at`; `gloom` (a rate a
 ## second, Player units; the whole bar is 100) rises while she keeps it; `waves` come as above but go for her, not for
 ## a ward; the frame's bar fills with the time kept. There is nothing to break: the clock out ends the step.
-## Step data: at, r, time, gloom, waves, label, noun, held, away (the toast when she leaves), prop (marks the place).
+## Step data: at, r, time, gloom, waves, label, noun, held, away (the toast when she leaves), prop (marks the place),
+## wave_r (how far out the waves rise; WAVE_R by default, less on a narrow floor such as the ward landing).
 
 signal held
-signal broken
 
 const Kit := preload("res://core/story/encounter_kit.gd")
 const QProps := preload("res://core/story/quest_props.gd")
+const TickPhase := preload("res://core/util/tick_phase.gd")
 
 const STAY := 16.0             ## the wanderer must be this close for the clock to run
 const REGEN := 0.35
@@ -123,7 +124,7 @@ func tick(delta: float) -> void:
 	hurt_t += delta
 	_scan_t -= delta
 	if _scan_t <= 0.0:
-		_scan_t = SCAN_S
+		_scan_t = TickPhase.next(_scan_t, SCAN_S)
 		_scan(SCAN_S)
 	_show()
 	if hp <= 0.0:
@@ -152,7 +153,7 @@ func _waves() -> void:
 		var w: Dictionary = waves[_wave_i]
 		_wave_i += 1
 		var a0 := float(hash("%s%d%d" % [quest, _wave_i, resets]) % 628) * 0.01
-		foes.append_array(Kit.spawn_ring(self, w.get("kinds", ["wretch"]), int(w.get("n", 2)), global_position, WAVE_R, a0, quest, TAU, null if _vigil else self))
+		foes.append_array(Kit.spawn_ring(self, w.get("kinds", ["wretch"]), int(w.get("n", 2)), global_position, float(step.get("wave_r", WAVE_R)), a0, quest, TAU, null if _vigil else self))
 		Events.toast.emit(String(w.get("say", "Something comes for it.")))
 
 
@@ -177,7 +178,6 @@ func _break() -> void:
 	_wave_i = 0
 	_pause = RESET_S
 	_show()
-	broken.emit()
 
 
 func _show() -> void:

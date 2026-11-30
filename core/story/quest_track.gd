@@ -63,7 +63,7 @@ func target_pos() -> Vector3:
 func _process(delta: float) -> void:
 	_scan -= delta
 	if _scan <= 0.0:
-		_scan = 2.0
+		_scan = TickPhase.next(_scan, 2.0)
 		_find_people()
 	_poll -= delta
 	if _poll <= 0.0:

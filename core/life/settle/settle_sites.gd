@@ -20,6 +20,7 @@ extends RefCounted
 
 const Plan := preload("res://core/world/realm/reach_towns_plan.gd")
 const Cast := preload("res://core/life/village/village_cast.gd")
+const WestCast := preload("res://core/life/village/village_cast_west_marches.gd")
 
 const REACH := 80.0                  ## a piece belongs to a town if within this of its centre
 
@@ -48,6 +49,34 @@ static func hearthward() -> Dictionary:
 		"pens": [{"c": n["maud"] + Vector2(-3.4, 2.6), "r": 2.4, "kinds": ["hen"]}],
 		"strolls": [n["green_se"], n["green_nw"], n["notice"], n["well"], n["keg_w"], n["green_ne"], n["road_bend"], n["pilgrim_rest"]],
 		"guards": [], "lane": [n["road_e1"], n["road_bend"], n["road_w1"], n["road_w2"]],
+	}
+
+
+## Weirford's places, from its walking nodes (village_cast_west_marches.gd: they follow the scale pilot), 30 Nov (B3: Weirford
+## had no site, so no nameless people, no washer at its well, no children in its square; its only people were the eight named).
+## No stalls (Tolliver keeps the one there is), no pens, no guard (Weirford has its watch and its captain). Saltmarket's places
+## are its hamlet's own (realm_pois_east_marches.gd) and are not read here yet.
+static func weirford() -> Dictionary:
+	var n: Dictionary = WestCast.nodes()
+	for need: String in ["wf_inn_door", "wf_well", "wf_sq_n", "wf_mill_door", "wf_cot_a", "wf_cot_b", "wf_stable", "wf_road_a"]:
+		if not n.has(need):
+			return {}
+	var c := Vector2.ZERO
+	for k: String in ["wf_inn_door", "wf_well", "wf_sq_n", "wf_mill_door", "wf_cot_a", "wf_cot_b"]:
+		c += n[k] as Vector2
+	c /= 6.0
+	var strolls: Array = []
+	for k2: String in ["wf_sq_n", "wf_well", "wf_inn_door", "wf_mill_road", "wf_road_a", "wf_fire_e", "wf_cot_b_lane", "wf_stable_road"]:
+		if n.has(k2):
+			strolls.append(n[k2])
+	return {
+		"id": "weirford", "c": c, "r": 34.0, "houses": [],
+		"doors": [n["wf_inn_door"], n["wf_mill_door"], n["wf_cot_a"], n["wf_cot_b"], n["wf_stable"]],
+		"inn": n["wf_inn_door"], "fire": Vector2.INF, "seat_r": 2.6,
+		"well": (n["wf_well"] as Vector2) + Vector2(1.6, 0.0), "well_c": n["wf_well"], "shrine": Vector2.INF, "shrine_c": Vector2.INF,
+		"romp_c": n["wf_sq_n"], "stalls": [], "stall_face": [],
+		"hauls": [[n["wf_mill_door"], n["wf_inn_door"]], [n["wf_stable"], n["wf_sq_n"]]],
+		"pens": [], "strolls": strolls, "guards": [], "lane": [],
 	}
 
 

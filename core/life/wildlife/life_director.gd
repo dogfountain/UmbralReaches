@@ -146,6 +146,7 @@ func near_enemies() -> Array[Vector3]:
 
 
 const LifeThin := preload("res://core/life/wildlife/life_thin.gd")
+const FoeIndex := preload("res://core/enemy/foe_index.gd")
 const WxState := preload("res://core/weather/wx_state.gd")       ## 22 Nov: 20 % less life (KEEP, the thinning rule)
 var _thin := LifeThin.new()
 func _add_group(g: Node3D) -> void:
@@ -665,8 +666,9 @@ func _place_bats() -> void:
 		[Vector3(0, -4, -28) + Endgame.O, 13.0, 10, 140.0], [Vector3(-8, -2, -40) + Endgame.O, 13.0, 10, 140.0],
 		[Vector3(6, 1, -84) + Endgame.O, 11.0, 9, 140.0], [Vector3(-4, 4, -92) + Endgame.O, 10.0, 7, 140.0],
 		[Vector3(6, 31, -57.7) + Endgame.O, 5.0, 6, 90.0],        # over the well-head in the Ward Crag (the stair's shaft)
-		[Vector3(18.0, 9.5, 30.0), 6.0, 4, 55.0], [Vector3(-118.0, 9, 61.5), 7.0, 5, 60.0], [Vector3(119.0, 5, -77.5), 9.0, 4, 70.0],
-		# the Ossuary's gate-hall roof and its chapel spire (nothing lived on the high ground); where it stands now
+		[_above(Vector3(18.0, 9.5, 30.0), 6.0), 6.0, 4, 55.0], [_above(Vector3(-118.0, 9, 61.5), 5.0), 7.0, 5, 60.0], [_above(Vector3(119.0, 5, -77.5), 5.0), 9.0, 4, 70.0],
+		# the Ossuary's gate-hall roof and its chapel spire (nothing lived on the high ground); where it stands now (kept absolute: the
+		# hall stands in its quarried pit, below the land's own height there)
 		[Vector3(-80.0, 13.6, 234.0), 6.0, 5, 90.0], [Vector3(-8.0, 6.6, 226.0), 5.0, 4, 70.0],
 		# r34 flora: the Founder's Pits' slag heaps, the quarry pit, the mausoleum at the field's top
 		[Vector3(198, RL.height_at(198, -151.5) + 9.0, -151.5), 9.0, 6, 90.0], [Vector3(-190.5, RL.height_at(-190.5, -173.5) + 7.0, -173.5), 10.0, 6, 90.0],
@@ -693,6 +695,13 @@ func _place_bats() -> void:
 		bats.append(mmi)
 		counts["bat"] = int(counts.get("bat", 0)) + n
 		i += 1
+
+
+## A swarm placed at an absolute height by an older layout (the Keg's and the two old-valley ones), kept at least
+## `clear` metres above today's ground (30 Nov, B5: after the 1.5x spread and the terrain stamp they could sit under it). Whether
+## any now floats off its roof was not checked in the world (Godot not run).
+static func _above(p: Vector3, clear: float) -> Vector3:
+	return Vector3(p.x, maxf(p.y, RL.height_at(p.x, p.z) + clear), p.z)
 
 
 ## Rats live in the Ossuary only while the crypt is streamed in. Looked at on the physics tick (their floors are found by ray).
@@ -782,9 +791,11 @@ func _process(dt: float) -> void:
 	if _enemy_t <= 0.0:
 		_enemy_t = TickPhase.next(_enemy_t, 0.5)
 		_enemies.clear()
-		for e in get_tree().get_nodes_in_group(Groups.ENEMY):
-			var n3 := e as Node3D
-			if n3 != null and n3.is_inside_tree() and n3.global_position.distance_to(cp) < 130.0:
+		# (30 Nov, B5) from the foe index (the awake foes and the resting ones within reach of the camera: the same set, in the same
+		# order, as the whole group filtered by the distance, without walking ~400 foes twice a second); resting camp foes still
+		# count, which keeps the foxes and hares near a camp on watch
+		for n3: Node3D in FoeIndex.around(get_tree(), cp, 130.0):
+			if n3.is_inside_tree() and n3.global_position.distance_to(cp) < 130.0:
 				_enemies.append(n3.global_position)
 		_fireflies_danger()
 	var ctx := TickCtx.fill(_ctx, cp, pp, _player_speed, _enemies, _time, dt, weather.state, quiet or tide, tide)
@@ -1013,8 +1024,13 @@ func _weather_uniforms() -> void:
 	LifeKit.material("moth").set_shader_parameter("activity", calm)
 	LifeKit.material("firefly").set_shader_parameter("activity", clampf(calm * 1.1, 0.0, 1.0))
 	LifeKit.material("bat").set_shader_parameter("activity", clampf(1.0 - rain * 0.6, 0.0, 1.0))
-	for k: String in ["crow", "owl", "heron", "deer", "stag", "fox", "elk", "frog", "plover", "mouse", "hare"]:
+	# (30 Nov, B5) every creature-shader body out in the rain: the village's dogs and cats, the pens' hens, goats and pigs, the
+	# boar (not the crypt's rats, under the Ossuary's roof; the bats are the orbit shader's: no wet)
+	for k: String in WET_KINDS:
 		LifeKit.material(k).set_shader_parameter("wet", rain * 0.8)
+
+
+const WET_KINDS := ["crow", "owl", "heron", "deer", "stag", "fox", "elk", "frog", "plover", "mouse", "hare", "boar", "dog", "cat", "hen", "goat", "pig"]
 
 
 func _fireflies_danger() -> void:

@@ -62,6 +62,13 @@ const RIG := {
 		"knee_front": Vector2(0.4, -0.29), "knee_back": Vector2(0.42, 0.4), "knee_flex": 0.6},
 	"plover": {"head_pivot": Vector3(0, 0.17, -0.06), "wing_hinge": Vector3(0.03, 0.165, -0.02), "flap_hz": 5.2, "wing_amp": 0.9, "wing_fold": 1.45, "wing_roll": 1.25,
 		"hip_front": Vector2(0.1, 0.0), "leg_amp": 0.55},
+	# the settlements' stock (30 Nov, NPC-6: life_pet_mesh.gd hen / goat / pig; drawn at scale 1 by settle_stock.gd)
+	"hen": {"head_pivot": Vector3(0, 0.32, -0.11), "wing_hinge": Vector3(0.09, 0.3, 0.0), "flap_hz": 7.0, "wing_amp": 0.7, "wing_fold": 1.45, "wing_roll": 1.25,
+		"hip_front": Vector2(0.17, 0.02), "leg_amp": 0.5, "tail_sway": 0.12},
+	"goat": {"head_pivot": Vector3(0, 0.66, -0.3), "hip_front": Vector2(0.56, -0.3), "hip_back": Vector2(0.56, 0.32), "leg_amp": 0.55, "tail_sway": 0.35,
+		"knee_front": Vector2(0.3, -0.31), "knee_back": Vector2(0.3, 0.37), "knee_flex": 0.7},
+	"pig": {"head_pivot": Vector3(0, 0.47, -0.32), "hip_front": Vector2(0.36, -0.24), "hip_back": Vector2(0.36, 0.28), "leg_amp": 0.42, "tail_sway": 0.4,
+		"knee_front": Vector2(0.18, -0.26), "knee_back": Vector2(0.18, 0.3), "knee_flex": 0.45},
 }
 
 ## Look per kind: detail strength, streak (feather/fur lie), roughness, eyeshine.
@@ -91,6 +98,11 @@ const LOOK := {
 		"body_tone": Vector4(0.34, 0.5, 0.74, 0.92), "tone_amt": Vector2(0.35, 0.28), "mottle": 0.45, "vary": 0.25, "fur_bump": 0.55, "rim_lit": 0.2},
 	"hare": {"detail": 0.5, "detail_scale": 8.5, "streak": 2.8, "roughness": 0.86, "eye_col": Color(1.0, 0.7, 0.3), "eye_energy": 0.25, "rim_amount": 0.3, "rim_col": Color(0.55, 0.62, 0.9),
 		"body_tone": Vector4(0.16, 0.26, 0.3, 0.4), "tone_amt": Vector2(0.38, 0.28), "mottle": 0.4, "vary": 0.28, "fur_bump": 0.5, "rim_lit": 0.25},
+	"hen": {"detail": 0.45, "detail_scale": 14.0, "streak": 3.0, "roughness": 0.7, "rim_amount": 0.3, "rim_col": Color(0.55, 0.62, 0.9), "eye_energy": 0.0, "vary": 0.3},
+	"goat": {"detail": 0.6, "detail_scale": 7.0, "streak": 3.4, "roughness": 0.88, "eye_col": Color(0.9, 0.75, 0.35), "eye_energy": 0.18, "rim_amount": 0.3, "rim_col": Color(0.55, 0.62, 0.9),
+		"vary": 0.3, "fur_bump": 0.6, "rim_lit": 0.22},
+	"pig": {"detail": 0.3, "detail_scale": 9.0, "streak": 1.0, "roughness": 0.78, "eye_col": Color(0.8, 0.5, 0.3), "eye_energy": 0.14, "rim_amount": 0.24, "rim_col": Color(0.55, 0.62, 0.9),
+		"vary": 0.25, "fur_bump": 0.2, "rim_lit": 0.18},
 }
 
 static var _meshes := {}
@@ -116,7 +128,7 @@ static func mesh(kind: String) -> Mesh:
 		_:
 			var key := "life_%s_v%d" % [kind, VERSION]
 			# the four-legged kinds are built in life_beast_mesh.gd (and creature_mesh.gd): their cache follows that source
-			var gen := BEAST_SRC if kind in ["deer", "stag", "elk", "fox", "hare", "boar"] else (PET_SRC if kind in ["dog", "cat"] else SELF)
+			var gen := BEAST_SRC if kind in ["deer", "fox", "hare", "boar"] else (PET_SRC if kind in ["dog", "cat", "hen", "goat", "pig", "stag", "elk"] else SELF)
 			m = GenCache.load_mesh(key, gen)
 			if m == null:
 				m = _build(kind)
@@ -255,11 +267,14 @@ static func _build(kind: String) -> ArrayMesh:
 		"heron": _heron(cm)
 		"frog": _frog(cm)
 		"deer": Beast.deer(cm, 1.0, 0)
-		"stag": Beast.deer(cm, 1.0, 1)
-		"elk": Beast.deer(cm, ELK_S, 2)
+		"stag": Pet.hart(cm, 1.0, false)         # the white hart's own body (30 Nov: off the deer Luke cut; life_pet_mesh.gd hart())
+		"elk": Pet.hart(cm, ELK_S, true)         # the Great Elk's
 		"fox": Beast.fox(cm)
 		"dog": Pet.dog(cm)
 		"cat": Pet.cat(cm)
+		"hen": Pet.hen(cm)
+		"goat": Pet.goat(cm)
+		"pig": Pet.pig(cm)
 		"rat": _rat(cm)
 		"mouse": _mouse(cm)
 		"plover": _plover(cm)

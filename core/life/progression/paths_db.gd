@@ -5,7 +5,8 @@ extends RefCounted
 ## The wanderer came down from the door half-taken (docs/LORE.md, "Powers"). Walking the valley
 ## gives some of it back: every kill, kindled fire, broken seal, settled task, homecoming in
 ## Hearthward and keepsake found is MEMORY. Memory fills Remembrances (levels); each Remembrance,
-## and each of the three who hold the valley put down, is one point to spend on a Path.
+## each of the five great ones put down (once, in any cycle), and three of the Long Ledger's ranks are one point each to
+## spend on a Path (38 points take the whole tree: 30 levels, 5 great ones, 3 Ledger ranks).
 ##
 ## Three Paths, one column each, read top to bottom. A step needs the one above it on its own Path.
 ##   HEARTH   the Kindlers' way: hold more Gloom, mend faster at fires, rest longer, eat more
@@ -16,6 +17,8 @@ extends RefCounted
 ## State (Travel.system_state("progression")):
 ##   memory  int               memory gathered, all time
 ##   paths   {node id -> 1}    steps taken
+##   felled  [boss ids]        great ones ever felled (UpgradeDB.felled; kindling.gd keeps it)
+##   ledger_pts int            Path points the Long Ledger's ranks have paid (core/story/long_ledger.gd)
 
 const PATHS: Array[Dictionary] = [
 	{"id": "hearth", "name": "The Hearth", "glyph": "hearth", "tint": Color(1.0, 0.62, 0.32),
@@ -51,8 +54,10 @@ const NODES: Array[Dictionary] = [
 	{"id": "h_reach", "path": "hearth", "depth": 6, "cost": 2, "glyph": "hearth", "name": "Wide Hearth",
 		"text": "Every kindled fire's sanctuary reaches 1.5 m further.", "fx": {"reach_add": 1.5},
 		"lore": "A fire you have sat by remembers the shape of you, and makes room."},
+	# (30 Nov, SYS-10: the three capstones were percentages; each is a verb now, read by the wanderer's code:
+	# ward_mend lantern_ward.gd, door_kept player_evasion.gd / skill_book.gd, step_stride player_evasion.gd / player.gd)
 	{"id": "h_edda", "path": "hearth", "depth": 7, "cost": 3, "glyph": "ward", "name": "Edda's Hands",
-		"text": "+20 Gloom held, and Lantern Ward burns 2 s longer.", "fx": {"gloom_add": 20.0, "ward_life": 2.0},
+		"text": "Lantern Ward burns 2 s longer, and its light mends 3 Wounds a second while you stand in it.", "fx": {"ward_mend": 3.0, "ward_life": 2.0},
 		"lore": "Burned to the bone, and she did not put the coals down."},
 	# --- the Rift ---------------------------------------------------------------------------
 	{"id": "r_will", "path": "rift", "depth": 0, "cost": 1, "glyph": "will", "name": "Splinter of Sky",
@@ -61,7 +66,7 @@ const NODES: Array[Dictionary] = [
 	{"id": "r_quick", "path": "rift", "depth": 1, "cost": 1, "glyph": "quick", "name": "Quick Hands",
 		"text": "Every spell recovers 4% sooner.", "fx": {"cd": -0.04},
 		"lore": "The sky turns fast. Turn with it."},
-	{"id": "r_marks", "path": "rift", "depth": 2, "cost": 1, "glyph": "tally", "name": "Deep Marks",
+	{"id": "r_marks", "path": "rift", "depth": 2, "cost": 1, "glyph": "tally", "name": "Counted Marks",     # (30 Nov, SYS-3: Bolt rank II is "Deep Marks")
 		"text": "Umbral Nova deals 0.15 more for every Mark it detonates.", "fx": {"mark_dmg": 0.15},
 		"lore": "Count them, as the Abbot did, but only the ones that matter."},
 	{"id": "r_lash", "path": "rift", "depth": 3, "cost": 2, "glyph": "bolt", "name": "Heavy Lash",
@@ -70,20 +75,20 @@ const NODES: Array[Dictionary] = [
 	{"id": "r_charge", "path": "rift", "depth": 4, "cost": 1, "glyph": "lance", "name": "Short Fuse",
 		"text": "Ember Lance charges 10% faster.", "fx": {"lance_charge_mult": 0.9},
 		"lore": "Dry tinder. You learned to be dry tinder."},
-	{"id": "r_ember", "path": "rift", "depth": 5, "cost": 2, "glyph": "lance", "name": "Wide Ember",
+	{"id": "r_ember", "path": "rift", "depth": 5, "cost": 2, "glyph": "lance", "name": "Spreading Coal",     # (Lance rank II is "Wide Ember")
 		"text": "Ember Lance bursts 0.4 m wider.", "fx": {"lance_blast": 0.4},
 		"lore": "Where it lands, it spreads. So did the Night."},
 	{"id": "r_power", "path": "rift", "depth": 6, "cost": 2, "glyph": "nova", "name": "Open Hand",
 		"text": "+8% damage from every spell.", "fx": {"power": 0.08},
 		"lore": "Aurel held the door with one hand. You have two."},
 	{"id": "r_door", "path": "rift", "depth": 7, "cost": 3, "glyph": "sigil", "name": "What the Door Kept",
-		"text": "Every spell recovers 8% sooner, and +5% damage.", "fx": {"cd": -0.08, "power": 0.05},
+		"text": "The first spell you cast within 1.5 s of a Rift Step costs no Gloom and recovers twice as fast.", "fx": {"door_kept": 1.0},
 		"lore": "It half-took you. You half-took it back."},
 	# --- the Road ---------------------------------------------------------------------------
 	{"id": "w_feet", "path": "road", "depth": 0, "cost": 1, "glyph": "step", "name": "Light Feet",
 		"text": "Walk and run 5% faster.", "fx": {"move_mult": 1.05},
 		"lore": "Pilgrims went barefoot so the road would know them. It knows you."},
-	{"id": "w_stride", "path": "road", "depth": 1, "cost": 1, "glyph": "step", "name": "Long Stride",
+	{"id": "w_stride", "path": "road", "depth": 1, "cost": 1, "glyph": "step", "name": "Far Step",     # (Step rank I is "Long Stride")
 		"text": "Rift Step reaches 1 m further.", "fx": {"step_range": 1.0},
 		"lore": "Measure the valley in steps you did not take."},
 	{"id": "w_glean", "path": "road", "depth": 2, "cost": 1, "glyph": "mound", "name": "Ash-Gleaner",
@@ -102,8 +107,8 @@ const NODES: Array[Dictionary] = [
 		"text": "Jump 6% higher; walk and run 4% faster.", "fx": {"jump_mult": 1.0296, "move_mult": 1.04},
 		"lore": "The Stair has three thousand steps and some of them are missing."},
 	{"id": "w_first", "path": "road", "depth": 7, "cost": 3, "glyph": "waystone", "name": "The Forty-First Stone",
-		"text": "Rift Step reaches 1.5 m further and recovers 15% sooner; Gloom gathers 6% slower in the dark and by the Rift.",
-		"fx": {"step_range": 1.5, "step_cd_mult": 0.85, "dark_mult": 0.94},
+		"text": "Rift Step reaches 1.5 m further, and after a step you run a quarter faster for 2 s, the run costing no Breath.",
+		"fx": {"step_range": 1.5, "step_stride": 2.0},
 		"lore": "Joram wanted the forty-first before he went up. You are past it."},
 ]
 
@@ -167,9 +172,12 @@ static func spent(st: Dictionary) -> int:
 	return n
 
 
-## Points earned: a Remembrance each, and one for each of the three put down.
+## Points earned: a Remembrance each, one for each great one ever put down, and the Long Ledger's. (30 Nov, SYS-2: it
+## counted this cycle's kills, which the Deeper Night clears, so a spent tree went five points into debt and the levels
+## 25-30 paid it back instead of granting steps. `bosses` is this cycle's count; the lifetime list wins when longer.)
 static func earned(st: Dictionary, bosses: int) -> int:
-	return int(level_of(int(st.get("memory", 0))).level) + bosses
+	var felled: int = (st.get("felled", []) as Array).size() if st.get("felled", []) is Array else 0
+	return int(level_of(int(st.get("memory", 0))).level) + maxi(bosses, felled) + int(st.get("ledger_pts", 0))
 
 
 static func free_pts(st: Dictionary, bosses: int) -> int:

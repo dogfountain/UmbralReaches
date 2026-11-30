@@ -7,15 +7,17 @@ extends Node
 ## loading screen's tour has already drawn exactly this ground.
 ##   beat(i)     the story speaks narration line i at the moment the picture is ready for it
 ##   finished(skipped)
-## Skip: hold the interact key (or the pad's) for 0.8 s after the first 1.5 s; skipping lands in the same state.
+## Skip: the scenes' one rule (core/cine/cine.gd SKIP_AFTER / SKIP_HOLD): hold the interact key (or the pad's) for 0.7 s after the
+## first 1.2 s; the picture dips through black (DIP), the lens is given back under it, and the black lifts. Skipping lands in the
+## same state.
 ## Load by path (no class_name): const OpeningShot := preload("res://core/story/opening_shot.gd")
 
 signal beat(i: int)
 signal finished(skipped: bool)
 
 const LEN := 46.0
-const SKIP_AFTER := 1.5
-const SKIP_HOLD := 0.8
+const DIP := 0.3                          ## s to black on a skip (Cine.skip's dip)
+const LIFT := 0.35                        ## s for the black to lift once the lens is back
 const BARS := 0.115                       ## each letterbox bar as a fraction of the screen's height
 ## the beats' times (shot seconds)
 ## index: 0 the sky's low stroke, 1-3 the narration lines, 4 the lantern's chime
@@ -38,6 +40,9 @@ var _top: ColorRect
 var _bot: ColorRect
 var _hint: Label
 var _late: PhysLate
+var _skip_t := -1.0                       ## a skip's dip under way: seconds left to black
+var _veil_layer: CanvasLayer              ## the dip's black, on its own layer so it outlives the shot and lifts after it
+var _veil: ColorRect
 
 
 ## Begin the shot over `player`. False when there is nothing to shoot (no player or no camera): the story goes on.
@@ -83,7 +88,7 @@ func _bars() -> void:
 	_card = Label.new()
 	_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_card.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_card.text = "THE SECOND NIGHT\nthe latch holds, for now" if _again else "THE UMBRAL REACHES\nwhere the sky turns inward"
+	_card.text = "THE SECOND NIGHT\nthe door has been rung open" if _again else "THE UMBRAL REACHES\nwhere the sky turns inward"
 	_card.add_theme_font_override("font", load("res://ui/fonts/Cinzel.ttf") as Font)
 	_card.add_theme_font_size_override("font_size", 46)
 	_card.add_theme_color_override("font_color", Color(1.0, 0.78, 0.4, 0.0))
@@ -125,6 +130,13 @@ func _size_bars(k: float) -> void:
 func _process(delta: float) -> void:
 	if _done or _cam == null:
 		return
+	if _skip_t >= 0.0:
+		_skip_t -= delta
+		_veil.color.a = clampf(1.0 - _skip_t / DIP, 0.0, 1.0)
+		if _skip_t <= 0.0:
+			_lift_veil()
+			_end(true)
+		return
 	_t += delta * _speed
 	_card_tick()
 	while _beats_sent < BEATS.size() and _t >= float(BEATS[_beats_sent]):
@@ -132,14 +144,14 @@ func _process(delta: float) -> void:
 		_beats_sent += 1
 	# the bars slide in over 1.5 s and out over the last 1.2 s
 	_size_bars(smoothstep(0.0, 1.5, _t) * (1.0 - smoothstep(LEN - 1.2, LEN, _t)))
-	if _t > SKIP_AFTER:
+	if _t > Cine.SKIP_AFTER:
 		var c := _hint.get_theme_color("font_color")
 		c.a = move_toward(c.a, 0.75 if _t < LEN - 4.0 else 0.0, delta * 1.5)
 		_hint.add_theme_color_override("font_color", c)
 		if Input.is_action_pressed("interact"):
 			_hold += delta
-			if _hold >= SKIP_HOLD:
-				_end(true)
+			if _hold >= Cine.SKIP_HOLD:
+				_dip()
 				return
 		else:
 			_hold = maxf(0.0, _hold - delta * 2.0)
@@ -207,6 +219,30 @@ func _clear(from_head: Vector3, want: Vector3) -> Vector3:
 		return want
 	var p: Vector3 = hit.position
 	return p + (from_head - p).normalized() * 0.35
+
+
+## A skip: the black comes down over DIP seconds before the lens is given back (no hard cut from the sky to the follow camera).
+func _dip() -> void:
+	if _skip_t >= 0.0:
+		return
+	_skip_t = DIP
+	_veil_layer = CanvasLayer.new()
+	_veil_layer.layer = 71
+	_veil = ColorRect.new()
+	_veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_veil.color = Color(0, 0, 0, 0)
+	_veil.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_veil_layer.add_child(_veil)
+	get_tree().root.add_child(_veil_layer)
+
+
+## The black lifts once the follow camera is back, and its layer goes with it.
+func _lift_veil() -> void:
+	if not is_instance_valid(_veil_layer):
+		return
+	var tw := _veil_layer.create_tween()
+	tw.tween_property(_veil, "color:a", 0.0, LIFT)
+	tw.finished.connect(_veil_layer.queue_free)
 
 
 func _end(skipped: bool) -> void:

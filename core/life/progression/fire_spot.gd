@@ -1,7 +1,8 @@
 extends Interactable
-## The one prompt at a kindled brazier (progression): "Rest · Kindling" when the fire is not yet the
-## wanderer's checkpoint (the press rests there, then opens the Kindling), "Tend the fire · Kindling"
-## once it is. The brazier itself only speaks while unlit ("Kindle the brazier"). Relics swap in the
+## The one prompt at a kindled brazier (progression): "Claim the fire · Kindling" when the fire is not yet the
+## wanderer's checkpoint (the press makes it the one the fire takes you back to, then opens the Kindling), "Tend the
+## fire · Kindling" once it is. (30 Nov, SYS-9: it said "Rest", beside "Rested" (home's buff), rested XP and "camp":
+## four things, one word. The checkpoint is "claimed" now; Rested and camp keep theirs.) The brazier itself only speaks while unlit ("Kindle the brazier"). Relics swap in the
 ## satchel (sheets 117, 118).
 
 var brazier: Node3D
@@ -17,7 +18,7 @@ func can_interact() -> bool:
 
 func interact_text() -> String:
 	var rest := brazier is Brazier and not (brazier as Brazier).is_checkpoint()
-	return "[%s]  %s  ·  Kindling" % [Interactable.prompt_key(), "Rest" if rest else "Tend the fire"]
+	return "[%s]  %s  ·  Kindling" % [Interactable.prompt_key(), "Claim the fire" if rest else "Tend the fire"]
 
 
 func interact_feel() -> StringName:

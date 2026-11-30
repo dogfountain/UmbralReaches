@@ -12,6 +12,7 @@ extends Node3D
 const RADIUS := 7.0                 ## LanternWard.RADIUS
 const DB := preload("res://core/life/progression/upgrade_db.gd")
 const StaffSfx := preload("res://core/vfx/staff_sfx.gd")
+const TickPhase := preload("res://core/util/tick_phase.gd")
 const PULSE := 2.0
 const PULSE_BAND := 3.0             ## foes this far inside the edge (and 1 m out) are thrown
 
@@ -45,15 +46,15 @@ func _physics_process(delta: float) -> void:
 	if pulse:
 		_pulse_t -= delta
 		if _pulse_t <= 0.0:
-			_pulse_t = PULSE
+			_pulse_t = TickPhase.next(_pulse_t, PULSE)
 			_pulse(at)
 	if kindred and book != null and is_instance_valid(book) and book.player != null:
 		var pd := book.player.global_position - at
 		if Vector2(pd.x, pd.z).length() <= RADIUS and absf(pd.y) < 3.0:
-			book.boost_until = Time.get_ticks_msec() * 0.001 + 0.25
+			book.boost_until = book.player.now() + 0.25       # the game clock, as SkillBook reads it (WAN-19; the pair moved together, fix_11_systems.md)
 			_kin_fx -= delta
 			if _kin_fx <= 0.0:
-				_kin_fx = 0.35
+				_kin_fx = TickPhase.next(_kin_fx, 0.35)
 				Vfx.burst(book.player.global_position + Vector3.UP * 0.9, Color(2.6, 1.4, 0.5), {"count": 6, "life": 0.7, "speed": Vector2(0.3, 1.0), "size": 0.035, "gravity": 1.6, "radius": 0.35, "trail": 0.05})
 	if mirror:
 		for node in get_tree().get_nodes_in_group(Groups.ENEMY_SHOT):

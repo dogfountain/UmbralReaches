@@ -8,7 +8,7 @@ extends RefCounted
 ##   spire_coal    The Lamplighters' Coal (Ardel)  carry a coal from the hamlet's fire up the Spire and light the
 ##                                              great lamp (the lamp is the player's to light: pillar 2)
 ##   anchor_names  Names From the Rock (Teasel)  three cell-slates in the Anchorholds
-##   anchor_vow    The Vow Unbroken (Teasel)    the Anchoress, on the cliff terrace
+##   anchor_vow    The Vow Unbroken (Teasel)    after the Anchoress is at rest (Tamsin's The Vow's Cell holds the fight): Teasel hears it
 ## House style (docs/LORE.md): terse, concrete, dark.
 
 const DeepB := preload("res://core/story/quest_chains_deepen_b.gd")   ## the deepened tasks (docs/QUEST_DEPTH.md)
@@ -40,10 +40,10 @@ const ANCHOR_NAMES := {"name": "Names From the Rock", "giver": "teasel", "where"
 	"outcome": {"": "Teasel read them all twice. Wren's said: SEVEN DAYS, AND THEN I HEARD THE BELL. She folded the slate away and did not say what bell."}}
 
 const ANCHOR_VOW := {"name": "The Vow Unbroken", "giver": "teasel", "where": "Teasel Dray, at the drying shed", "zone": "anchorholds",
-	"offer": true, "avail": "qd:anchor_names",
-	"text": "The one who walled them in is still up there. The Anchoress. She took the vow first and she keeps it hardest: no door, no sky, no leaving. The rest came out, hollow, when the wall cracked. She stayed. Go up to the terrace and tell her the vow's done.",
+	"offer": true, "avail": "qd:anchor_names,qd:vow_cell|qd:anchor_names,boss:r37_anchoress",
+	"text": "Tamsin Hale came down the cliff road and told the drying shed the Anchoress has stopped praying. Teasel will not take it from a baker. The one who walled my sister in, she says: I want it from the one who stood in front of her. She took the vow first and kept it hardest, no door, no sky, no leaving. Tell me she let it go.",
 	"steps": [
-		{"kind": "cond", "cond": "boss:r37_anchoress", "past": "The Anchoress is already at rest.", "at": Vector2(321.0, -214.5),
+		{"kind": "cond", "cond": "boss:r37_anchoress", "past": "You stood in front of her. You can tell it.", "at": Vector2(321.0, -214.5),
 			"text": "Put the Anchoress to rest on the Anchorholds' cliff terrace"},
 		{"kind": "turnin", "who": "teasel", "text": "Tell Teasel the vow is done"},
 	],

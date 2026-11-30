@@ -79,12 +79,13 @@ const SLOW_WAY := {"name": "The Slow Way Down", "giver": "harrow", "where": "Ost
 	"outcome": {"truth": "Ostrin knows his father is at rest. The lantern burns on the Keg's counter, and he trims it every hour.",
 		"mercy": "Ostrin thinks his father still walks the fen. The old lantern sits cold on the Keg's counter, waiting; he sets a lit one at the fen's fire at dusk, and his stool stays empty till dawn."}}
 
-const SPIRE_LAMPS := {"name": "A Lamp on the Spire", "giver": "fennick", "where": "Old Fennick, on his lamp round", "zone": "summit",
-	"offer": true, "avail": "kindled:1",
+const SPIRE_LAMPS := {"name": "A Lamp on the Spire", "giver": "fennick", "where": "Old Fennick, on his lamp round", "zone": "crags",
+	"offer": true, "avail": "qd:coal_shrine",
 	"text": "The Order kept a lamp on the Watchers' Spire, up under the Crowns, to watch the sky turn. I lit it for them as a boy, from the green's fire, and carried it up in my two hands. Don't run with it. A flame can't take a run, or a roll, or a blow, or deep water. Light one, climb, and tell me what the sky looks like from up there.",
 	"steps": [
 		{"kind": "find", "text": "Light a lamp at the green's fire for the Watchers' Spire"},
 		{"kind": "lantern_walk", "from": "spire_flame", "to": Vector2(-78.0, -166.5), "r": 8.0, "label": "The Watchers' Spire",
+				"posts": [Vector2(-25.5, -76.5)],
 			"relight": "Light another at the green's fire.",
 			"arrive": "You hang the lamp in the Spire's cradle. It takes. The sky turns slowly over it.",
 			"text": "Carry the lit lamp up to the Watchers' Spire under the Crowns. Walk it: a run, a roll, a blow or deep water puts it out"},
@@ -106,7 +107,7 @@ const SPIRE_LAMPS := {"name": "A Lamp on the Spire", "giver": "fennick", "where"
 		"out": "Fennick listened with his eyes shut. \"Out,\" he said. \"It would be.\" He lit the next lamp on his round from his own pole and did not look north."}}
 
 const ALMS_LOAF := {"name": "One Loaf, One Blessing", "giver": "nan", "where": "Nan Wright, on the green", "zone": "road",
-	"offer": true,
+	"offer": true, "avail": "qd:forty_first",
 	"text": "The Almonry on the road gave a loaf to every pilgrim, one a night. Pell always ate hers on the step. There might be one left on the board. There's always one left on the board. Take it, and sit with it on the step a while, the way she did. Something will want it. Don't give it up.",
 	"steps": [
 		{"kind": "visit", "at": Vector2(69.0, 43.5), "r": 12.0, "label": "The Almonry", "text": "Go to the Almonry on the Pilgrims' Road"},
@@ -124,7 +125,7 @@ const ALMS_LOAF := {"name": "One Loaf, One Blessing", "giver": "nan", "where": "
 	"outcome": {"": "Nan put the loaf by the green's fire, inside a chalk circle, beside the mug."}}
 
 const DROWNED_BELL := {"name": "The Drowned Bell", "giver": "brannoc", "where": "Brannoc Bellwright, at the Keg", "zone": "fen",
-	"offer": true,
+	"offer": true, "avail": "qd:slow_way",
 	"text": "My grandfather cast the bell in the fen tower. It rang for the sunk. When the water came up it rang by itself for a week. Then it stopped. He taught me how he rang them down, one slate at a time, in the order they went under: the ferryman, then the choir, then the child on the stair. Wrong, and the water remembers the wrong one. Go and ring them for him, and bring me the tongue. A bell that can't ring can't be made to.",
 	"steps": [
 		{"kind": "find", "text": "Light a lamp at the Landing's fire to see the belfry by"},

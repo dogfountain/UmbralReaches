@@ -21,6 +21,7 @@ const Variants := preload("res://core/life/encounters/variants.gd")
 const PlacementLog := preload("res://core/world/realm/placement_log.gd")
 const SpawnRules := preload("res://core/life/encounters/spawn_rules.gd")
 const Staging := preload("res://core/life/encounters/staging.gd")
+const TickPhase := preload("res://core/util/tick_phase.gd")
 const ESCORT_GROUND := {"ways": false}             ## an escort stands on its guardian's floor (a place's ground may hold a way)
 const GROUP := &"guardian_site"
 const NEAR := 55.0                 ## the guardian rises when you come this close to its site
@@ -29,50 +30,50 @@ const ESCORT_R := 3.2
 const BAR_R := 22.0
 
 ## id -> {title, script (own kind) or base (a kind made champion), scale, hp, escort, ash, regions,
-##        enrage_call (kind it calls at half health)}
+##        enrage_call (kind it calls at half health), trait (its own move: Trait below)}
 const GUARDIANS := {
 	"brood_mother": {"title": "The Brood-Mother", "script": "res://core/enemy/brood_mother.gd", "hp": 44,
 		"escort": ["mite", "mite", "mite"], "ash": 14, "regions": ["thornwood", "glade", "fen", "crags", "orchard"]},
-	"tithe_knight": {"title": "The Tithe-Knight", "base": "bulwark", "scale": 1.45, "hp": 34,
+	"tithe_knight": {"trait": "frenzy", "title": "The Tithe-Knight", "base": "bulwark", "scale": 1.45, "hp": 34,
 		"escort": ["chanter", "wretch", "tollman"], "ash": 16, "regions": ["road", "chapel", "rift", "summit", "hearth"], "enrage_call": "wretch"},
-	"sexton": {"title": "The Sexton of the Barrows", "base": "ossuant", "scale": 1.4, "hp": 30,
+	"sexton": {"trait": "graves", "title": "The Sexton of the Barrows", "base": "ossuant", "scale": 1.4, "hp": 30,
 		"escort": ["quiller", "quiller"], "ash": 16, "regions": ["barrows", "fen", "ossuary"], "enrage_call": "ossuant"},
-	"pale_stalker": {"title": "The Pale Stalker", "base": "gaunt", "scale": 1.35, "hp": 18,
+	"pale_stalker": {"trait": "blink", "title": "The Pale Stalker", "base": "gaunt", "scale": 1.35, "hp": 18,
 		"escort": ["gaunt", "gaunt"], "ash": 14, "regions": ["henge", "thornwood", "crags", "moor", "holds"], "enrage_call": "gaunt"},
 	# r34: the new ground's own (a champion of the region's roster, its regional look via "variant")
-	"stonewright": {"title": "The Stonewright", "base": "husk", "variant": "stonebound", "scale": 1.5, "hp": 40,
+	"stonewright": {"trait": "quake", "title": "The Stonewright", "base": "husk", "variant": "stonebound", "scale": 1.5, "hp": 40,
 		"escort": ["leaper", "leaper"], "ash": 18, "regions": ["quarry"], "enrage_call": "leaper"},
-	"bell_founder": {"title": "The Bell-Founder", "base": "bulwark", "scale": 1.5, "hp": 42,
+	"bell_founder": {"trait": "ember", "title": "The Bell-Founder", "base": "bulwark", "scale": 1.5, "hp": 42,
 		"escort": ["cinder", "cinder"], "ash": 18, "regions": ["foundry"], "enrage_call": "cinder"},
-	"vigil_keeper": {"title": "The Vigil-Keeper", "base": "chanter", "scale": 1.45, "hp": 30,
+	"vigil_keeper": {"trait": "vigil", "title": "The Vigil-Keeper", "base": "chanter", "scale": 1.45, "hp": 30,
 		"escort": ["pilgrim", "pilgrim", "pilgrim"], "ash": 16, "regions": ["necropolis"], "enrage_call": "pilgrim"},
-	"drowned_deacon": {"title": "The Drowned Deacon", "base": "husk", "variant": "drowned", "scale": 1.45, "hp": 36,
+	"drowned_deacon": {"trait": "pull", "title": "The Drowned Deacon", "base": "husk", "variant": "drowned", "scale": 1.45, "hp": 36,
 		"escort": ["spitter", "spitter"], "ash": 16, "regions": ["mere"], "enrage_call": "wretch"},
-	"ash_sow": {"title": "The Ash-Sow", "base": "burrower", "scale": 1.5, "hp": 36,
+	"ash_sow": {"trait": "rot", "title": "The Ash-Sow", "base": "burrower", "scale": 1.5, "hp": 36,
 		"escort": ["burrower", "mite", "mite"], "ash": 16, "regions": ["orchard"], "enrage_call": "mite"},
-	"sedge_mother": {"title": "The Sedge-Mother", "base": "spitter", "scale": 1.45, "hp": 22,
+	"sedge_mother": {"trait": "volley", "title": "The Sedge-Mother", "base": "spitter", "scale": 1.45, "hp": 22,
 		"escort": ["wretch", "wretch"], "ash": 16, "regions": ["mere"], "enrage_call": "spitter"},
 	# --- the Far Reaches (enemies pass): a champion of each region's roster on its landmark, a step past the
 	# Marches' (more health and ash: the outer ring is the curve's next step)
-	"castellan": {"title": "The Castellan of the Broken Keep", "base": "bulwark", "variant": "stonebound", "scale": 1.6, "hp": 48,
+	"castellan": {"trait": "quake", "title": "The Castellan of the Broken Keep", "base": "bulwark", "variant": "stonebound", "scale": 1.6, "hp": 48,
 		"escort": ["chanter", "husk", "husk"], "ash": 22, "regions": ["greyfell"], "enrage_call": "husk"},
-	"cap_mother": {"title": "The Cap-Mother", "script": "res://core/enemy/brood_mother.gd", "hp": 52,
+	"cap_mother": {"trait": "rot", "title": "The Cap-Mother", "script": "res://core/enemy/brood_mother.gd", "hp": 52,
 		"escort": ["mite", "mite", "crawler"], "ash": 20, "regions": ["lanternwood"]},
-	"barrow_king": {"title": "The Barrow-King", "base": "ossuant", "scale": 1.6, "hp": 42,
+	"barrow_king": {"trait": "graves", "title": "The Barrow-King", "base": "ossuant", "scale": 1.6, "hp": 42,
 		"escort": ["ossuant", "quiller", "chanter"], "ash": 20, "regions": ["kingsbarrows"], "enrage_call": "ossuant"},
-	"reed_reeve": {"title": "The Reed-Reeve", "base": "husk", "variant": "drowned", "scale": 1.5, "hp": 42,
+	"reed_reeve": {"trait": "pull", "title": "The Reed-Reeve", "base": "husk", "variant": "drowned", "scale": 1.5, "hp": 42,
 		"escort": ["spitter", "spitter", "wretch"], "ash": 20, "regions": ["reedmere"], "enrage_call": "wretch"},
-	"scarecrow": {"title": "The Scarecrow of Fallowmere", "base": "gaunt", "scale": 1.45, "hp": 26,
+	"scarecrow": {"trait": "blink", "title": "The Scarecrow of Fallowmere", "base": "gaunt", "scale": 1.45, "hp": 26,
 		"escort": ["wretch", "wretch", "crawler"], "ash": 18, "regions": ["fallow"], "enrage_call": "crawler"},
-	"water_bailiff": {"title": "The Water-Bailiff", "base": "bulwark", "scale": 1.55, "hp": 46,
+	"water_bailiff": {"trait": "frenzy", "title": "The Water-Bailiff", "base": "bulwark", "scale": 1.55, "hp": 46,
 		"escort": ["quiller", "husk"], "ash": 20, "regions": ["arches"], "enrage_call": "husk"},
-	"hollow_witch": {"title": "The Hollow-Witch", "base": "chanter", "scale": 1.5, "hp": 36,
+	"hollow_witch": {"trait": "rot", "title": "The Hollow-Witch", "base": "chanter", "scale": 1.5, "hp": 36,
 		"escort": ["spitter", "gaunt", "crawler"], "ash": 20, "regions": ["southwood"], "enrage_call": "crawler"},
-	"eighth_ringer": {"title": "The Eighth Ringer", "base": "tollman", "scale": 1.6, "hp": 44,
+	"eighth_ringer": {"trait": "bellow", "title": "The Eighth Ringer", "base": "tollman", "scale": 1.6, "hp": 44,
 		"escort": ["cinder", "bulwark"], "ash": 22, "regions": ["bellfall"], "enrage_call": "cinder"},
-	"precentor": {"title": "The Drowned Precentor", "base": "ossuant", "variant": "drowned", "scale": 1.5, "hp": 40,
+	"precentor": {"trait": "vigil", "title": "The Drowned Precentor", "base": "ossuant", "variant": "drowned", "scale": 1.5, "hp": 40,
 		"escort": ["chanter", "pilgrim", "pilgrim"], "ash": 20, "regions": ["nave"], "enrage_call": "pilgrim"},
-	"cairn_warden": {"title": "The Cairn-Warden", "base": "chanter", "scale": 1.5, "hp": 38,
+	"cairn_warden": {"trait": "graves", "title": "The Cairn-Warden", "base": "chanter", "scale": 1.5, "hp": 38,
 		"escort": ["pilgrim", "pilgrim", "gaunt"], "ash": 22, "regions": ["cairns"], "enrage_call": "pilgrim"},
 }
 ## r34: no guardian holds a place here (the Rooted Holds' clearing is safe-ish; a site there is left
@@ -327,6 +328,8 @@ func spawn(s: Dictionary, spread := false, escort := true) -> Enemy:
 	e.home = at
 	if d.has("scale"):
 		_grow(e, float(d.scale))
+	if d.has("trait"):
+		_add_trait(e, String(d.trait), key, String(d.get("enrage_call", "")), tier)
 	nodes[key] = e
 	var esc: Array[Enemy] = []
 	escorts[key] = esc
@@ -541,3 +544,245 @@ func _unmake(e: Enemy) -> void:
 		director.call("_unmake", e, false)
 	else:
 		e.queue_free()
+
+
+# --- (30 Nov: audit EN-9) each guardian's own trait ----------------------------------------------------------------
+# Eighteen of the twenty were a base kind made bigger, with more health and an escort: nothing a wanderer could tell from
+# the kind it was. Each now carries one move its base kind does not have (GUARDIANS "trait"), told on the ground first
+# (the zone's red, BossKit's contract) and named over it the first time it shows. The Brood-Mother and the Cap-Mother's
+# own script is kept; the Cap-Mother adds her spores.
+const TRAIT_COL := {"quake": Color(2.2, 1.1, 0.4), "rot": Color(0.7, 1.4, 0.35), "blink": Color(1.3, 0.6, 2.4),
+	"pull": Color(0.5, 1.2, 1.5), "graves": Color(2.2, 1.9, 1.4), "vigil": Color(0.75, 1.9, 0.45), "volley": Color(0.4, 1.6, 1.0),
+	"ember": Color(2.6, 0.9, 0.2), "frenzy": Color(2.4, 0.6, 0.3), "bellow": Color(2.2, 1.5, 0.5)}
+const TRAIT_EVERY := {"quake": 9.0, "rot": 7.0, "blink": 10.0, "pull": 13.0, "graves": 9.0, "vigil": 0.5, "volley": 8.0,
+	"ember": 9.0, "frenzy": 0.25, "bellow": 18.0}
+const TRAIT_NAME := {"quake": "the ground heaves", "rot": "the ground festers", "blink": "it is not where it was",
+	"pull": "the water drags you", "graves": "the dead reach up", "vigil": "it keeps a vigil over its own",
+	"volley": "it spits a volley", "ember": "molten bronze pours", "frenzy": "it rounds on you", "bellow": "it rings for its kin"}
+
+
+func _add_trait(e: Enemy, kind: String, key: String, call_kind: String, tier: int) -> void:
+	if not TRAIT_COL.has(kind):
+		return
+	var t := Trait.new()
+	t.name = "GuardianTrait"
+	t.kind = StringName(kind)
+	t.key = key
+	t.col = TRAIT_COL[kind]
+	t.every = float(TRAIT_EVERY[kind])
+	t.title = String(TRAIT_NAME[kind])
+	t.t_left = TickPhase.first(t, t.every) + 2.5          # spread over the frames, and not in its first breath
+	if call_kind != "":
+		t.call_script = Tiers.script_for(call_kind)
+		t.on_summon = func(m: Enemy) -> void: scale_summoned([m], tier, call_kind)
+	e.add_child(t)
+
+
+## One guardian's trait, on a child of it: it ticks while the guardian fights (asleep, staged or dismissed, it stops with
+## it). Every hurt it does is a zone with its red shown first, or a lingering pool you can see.
+class Trait extends Node:
+	var kind := &""
+	var key := ""
+	var col := Color.WHITE
+	var every := 9.0
+	var title := ""
+	var t_left := 9.0
+	var call_script: GDScript = null
+	var on_summon: Callable
+	var _named := false
+	var _pull_left := 0.0
+	var _hit_ms: Array[int] = []
+	var _last_hp := -1.0
+	var _frenzy_cd := 0.0
+	var _arc_t := 0.0
+
+	func _physics_process(delta: float) -> void:
+		var e := get_parent() as Enemy
+		if e == null or not e.is_alive() or e._p == null or e._state == Enemy.IDLE:
+			_last_hp = -1.0
+			return
+		var p := e._p
+		if _pull_left > 0.0:
+			_pull_left -= delta
+			var d := e.global_position - p.global_position
+			d.y = 0.0
+			if d.length() > 2.4 and not p.is_evading():
+				BossKit.push(p, d, 3.4, delta)
+		if kind == &"frenzy":
+			_watch_hits(e)
+		elif kind == &"vigil":
+			_arc_t -= delta
+		t_left -= delta
+		if t_left > 0.0:
+			return
+		t_left += every
+		if t_left <= 0.0:
+			t_left = every
+		if e._state != Enemy.CHASE and kind != &"vigil":
+			t_left = minf(t_left, 0.8)                       # mid-blow or reeling: soon, not now
+			return
+		var dist := e._dist
+		var did := false
+		match kind:
+			&"quake": did = _quake(e, dist)
+			&"rot": did = _rot(e, dist)
+			&"blink": did = _blink(e, p, dist)
+			&"pull": did = _pull(e, p, dist)
+			&"graves": did = _graves(e, p, dist)
+			&"vigil": did = _vigil(e)
+			&"volley": did = _volley(e, p, dist)
+			&"ember": did = _ember(e, p, dist)
+			&"bellow": did = _bellow(e)
+		if did and not _named:
+			_named = true
+			HitText.pop(e.global_position + Vector3.UP * (e.hp_bar_y + 1.0), title, col, true)
+		elif not did and kind != &"vigil":
+			t_left = minf(t_left, 1.0)                       # not placed for it: look again shortly
+
+	func _dmg(e: Enemy, k: float) -> float:
+		return e.strike_gloom * k
+
+	## A ring round itself, a stamp that heaves the ground (only when you are close enough to be in it).
+	func _quake(e: Enemy, dist: float) -> bool:
+		var r := 2.4 + 2.4 * maxf(e._rig.scale.x if e._rig else 1.0, 1.0)
+		if dist > r + 2.0:
+			return false
+		e.special_tell(&"slam", 1.3)
+		Enemy.AttackKit.zone(e, e.global_position, 1.3, _dmg(e, 1.0), {"radius": r, "fx": "slam", "color": col})
+		return true
+
+	## A pool where it stands that festers for six seconds (shown at once; it hurts from its first half second on).
+	func _rot(e: Enemy, dist: float) -> bool:
+		if dist > 12.0:
+			return false
+		Enemy.AttackKit.linger(e.global_position, 2.6, 6.0, _dmg(e, 0.12), 0.5, col)
+		Vfx.burst(e.global_position + Vector3.UP * 0.4, col, {"count": 24, "life": 1.2, "speed": Vector2(0.3, 1.2), "size": 0.08, "gravity": 0.6, "radius": 1.6, "turbulence": true})
+		return true
+
+	## It steps through the dark to your flank: the tear opens where it will come out 0.6 s before it does.
+	func _blink(e: Enemy, p: Player, dist: float) -> bool:
+		if dist < 6.0 or dist > 16.0:
+			return false
+		var to := e.global_position - p.global_position
+		to.y = 0.0
+		var side := to.normalized().rotated(Vector3.UP, PI * 0.5 * (1.0 if randf() < 0.5 else -1.0)) * 3.0
+		var at := p.global_position + side
+		var hit := e.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(at + Vector3.UP * 3.0, at + Vector3.DOWN * 4.0, Layers.WORLD))
+		if hit.is_empty() or LightGrid.is_lit(hit.position):
+			return false
+		var land: Vector3 = hit.position
+		SpellFx.tear(land, 1.6, 0.9)
+		var eid := e.get_instance_id()
+		e.get_tree().create_timer(0.6, false, true).timeout.connect(func() -> void:
+			var en := instance_from_id(eid) as Enemy
+			if en == null or not en.is_alive() or en._state == Enemy.DEAD:
+				return
+			SpellFx.rift_in(en.global_position)
+			en.global_position = land + Vector3.UP * 0.05
+			en.velocity = Vector3.ZERO
+			en.reset_physics_interpolation()
+			SpellFx.rift_in(land))
+		return true
+
+	## A ring tightens round you (1.2 s), then the water drags you toward it for 1.4 s: no blow, its own comes after.
+	func _pull(e: Enemy, p: Player, dist: float) -> bool:
+		if dist < 4.0 or dist > 14.0:
+			return false
+		e.special_tell(&"toll", 1.2)
+		Vfx.ring(p.global_position + Vector3.UP * 0.1, 2.2, col, 1.2, 0.12, Vector3.UP, 1.3)
+		var tid := get_instance_id()
+		e.get_tree().create_timer(1.2, false, true).timeout.connect(func() -> void:
+			var me := instance_from_id(tid) as Trait
+			if me != null:
+				me._pull_left = 1.4)
+		return true
+
+	## Three discs, one under you and two beside: the dead (or the cairn's stones) come up through them.
+	func _graves(e: Enemy, p: Player, dist: float) -> bool:
+		if dist > 16.0:
+			return false
+		e.special_tell(&"sigil", 1.3)
+		var base := randf() * TAU
+		for i in 3:
+			var at := p.global_position + (Vector3.ZERO if i == 0 else Vector3(cos(base + PI * float(i)), 0.0, sin(base + PI * float(i))) * 2.8)
+			BossKit.zone(e.get_parent(), at, 1.3, _dmg(e, 0.8), {"by": e, "radius": 1.7, "spikes": "bone", "color": col})
+		return true
+
+	## While it stands, its escort is shrouded (half damage), a thread of light from it to each: fell it first.
+	func _vigil(e: Enemy) -> bool:
+		var any := false
+		for m in e.get_tree().get_nodes_in_group(Groups.ENEMY):
+			var en := m as Enemy
+			if en == null or not en.is_alive() or String(en.get_meta(&"guardian_escort", "")) != key:
+				continue
+			if en.global_position.distance_squared_to(e.global_position) > 196.0:
+				continue
+			en._shroud_t = maxf(en._shroud_t, every + 0.2)
+			any = true
+			if _arc_t <= 0.0:
+				Vfx.arc(e.global_position + Vector3.UP * e.hp_bar_y * 0.7, en.global_position + Vector3.UP * 1.4, col, 0.3, 0.3)
+		if _arc_t <= 0.0:
+			_arc_t = 1.2
+		return any
+
+	## Three globs lobbed onto you and beside you, each landing where its disc fills.
+	func _volley(e: Enemy, p: Player, dist: float) -> bool:
+		if dist < 5.0 or dist > 18.0:
+			return false
+		e.special_tell(&"lob", 0.9)
+		var from := e.global_position + Vector3.UP * e.hp_bar_y * 0.8
+		for i in 3:
+			var at := p.global_position + (Vector3.ZERO if i == 0 else Vector3(randf_range(-3.5, 3.5), 0.0, randf_range(-3.5, 3.5)))
+			Enemy.AttackKit.lob(from, at + Vector3.UP * 0.3, 1.2, col)
+			Enemy.AttackKit.zone(e, at, 1.2, _dmg(e, 0.7), {"radius": 1.9, "color": col})
+		return true
+
+	## A lane of molten bronze poured toward you from its feet.
+	func _ember(e: Enemy, p: Player, dist: float) -> bool:
+		if dist > 14.0:
+			return false
+		var to := p.global_position - e.global_position
+		to.y = 0.0
+		if to.length() < 0.5:
+			return false
+		e.special_tell(&"hurl", 1.2)
+		Enemy.AttackKit.zone(e, e.global_position, 1.2, _dmg(e, 0.9), {"rect": Vector2(1.3, 9.0), "yaw": atan2(-to.x, -to.z), "color": col})
+		return true
+
+	## It rings for its kin: one of its call answers (three of them about it at most).
+	func _bellow(e: Enemy) -> bool:
+		if call_script == null:
+			return false
+		var tag := "guardian_" + key
+		var n := 0
+		for m in e.get_tree().get_nodes_in_group(Groups.ENEMY):
+			if String((m as Node).get_meta(&"summoned_by", "")) == tag and (m as Enemy).is_alive():
+				n += 1
+		if n >= 3:
+			return false
+		e.special_tell(&"toll", 1.6)
+		BossKit.roar(e, "", col)
+		BossKit.summon_spread(e.get_parent(), call_script, e.global_position, 1, 3.5, tag, func(m: Enemy) -> void:
+			if on_summon.is_valid():
+				on_summon.call(m)
+			m.alerted(e))
+		return true
+
+	## Struck three times inside two seconds, it rounds on you: a ring of its fury round it (0.8 s), then a breath.
+	func _watch_hits(e: Enemy) -> void:
+		_frenzy_cd = maxf(0.0, _frenzy_cd - get_physics_process_delta_time())
+		if _last_hp >= 0.0 and e.hp < _last_hp - 0.01:
+			_hit_ms.append(Time.get_ticks_msec())
+		_last_hp = e.hp
+		var now := Time.get_ticks_msec()
+		while not _hit_ms.is_empty() and now - _hit_ms[0] > 2000:
+			_hit_ms.pop_front()
+		if _hit_ms.size() < 3 or _frenzy_cd > 0.0 or e._state == Enemy.AIRBORNE:
+			return
+		_hit_ms.clear()
+		_frenzy_cd = 6.0
+		e.special_tell(&"slam", 0.8)
+		Enemy.AttackKit.zone(e, e.global_position, 0.8, _dmg(e, 0.9), {"radius": 3.6, "fx": "slam", "color": col})
+		if not _named:
+			_named = true
+			HitText.pop(e.global_position + Vector3.UP * (e.hp_bar_y + 1.0), title, col, true)

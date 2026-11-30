@@ -13,7 +13,7 @@ extends RefCounted
 const OUTPOSTS := {
 	"perrin": {"near": [Vector2(-100.0, 43.5), Vector2(-66.0, 31.5), Vector2(-108.0, 49.5)], "region": "chapel", "style": "necropolis", "look": Vector2(-114.0, 60.5)},
 	"odile": {"near": [Vector2(144.0, 94.5), Vector2(150.0, 70.5), Vector2(132.0, 112.5), Vector2(156.0, 109.5)], "region": "road", "style": "moor", "look": Vector2(168.0, 88.5)},
-	"ione": {"near": [Vector2(-44.0, 29.5), Vector2(-50.0, 33.5), Vector2(-38.0, 33.5), Vector2(-58.0, 35.5)], "region": "glade", "style": "holds", "look": Vector2(-89.0, -66.5)},
+	"ione": {"near": [Vector2(-48.5, 30.0), Vector2(-50.0, 33.5), Vector2(-38.0, 33.5), Vector2(-58.0, 35.5)], "region": "glade", "style": "holds", "look": Vector2(-89.0, -66.5)},
 	"lowe": {"near": [Vector2(-273.0, 227.5), Vector2(-279.0, 239.5), Vector2(-267.0, 217.5), Vector2(-252.0, 277.5)], "region": "siege", "style": "necropolis", "look": Vector2(-309.0, 205.5)},
 	"tamsin": {"near": [Vector2(294.0, -124.5), Vector2(307.0, -164.5), Vector2(295.0, -172.5), Vector2(285.0, -112.5)], "region": "anchorholds", "style": "holds", "look": Vector2(321.0, -214.5)},
 }

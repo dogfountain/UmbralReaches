@@ -88,7 +88,7 @@ var _check := 0.0
 
 func _process(delta: float) -> void:
 	_t += delta
-	# six of these lie across the whole Realm: only turn and bob within sight of the camera
+	# a few of these lie in the open (Maud's candle; the rest are hidden places' rewards): only turn and bob within sight
 	_check -= delta
 	if _check <= 0.0:
 		_check = TickPhase.next(_check, 0.5)
@@ -112,13 +112,10 @@ func interact_text() -> String:
 func interact(_by: Node) -> void:
 	if Travel.count(item_id) > 0:
 		return
-	Travel.give(item_id, 1)
-	var st := Travel.system_state("progression")
-	var worn := (st.get("worn", []) as Array).has(item_id)
-	Events.toast.emit("%s. %s" % [ItemDB.def(item_id).name, "You wear it." if worn else "Your cords are full: wear it from the Kindling [%s]." % InputSetup.live_label("kindling", Settings.using_pad, "K")])
+	Travel.give(item_id, 1)              # the Kindling says whether it went on (kindling.gd _on_item: one toast, 30 Nov)
 	remove_from_group(Groups.INTERACTABLE)
 	Vfx.burst(global_position + Vector3.UP * 0.55, Color(2.4, 1.6, 0.8), {"count": 30, "life": 0.6, "speed": Vector2(1.0, 3.5), "size": 0.04, "gravity": -2.0, "trail": 0.06})
-	Sfx.play("res://art/audio/ward_chime.wav", global_position, -6.0, 1.3)
+	Sfx.chime("pickup", global_position, -6.0, 1.3)     # (WX-16: each chime its meaning)
 	var tw := create_tween()
 	tw.tween_property(_vis, "scale", Vector3.ONE * 0.01, 0.4)
 	tw.parallel().tween_property(_glint, "scale", Vector3.ONE * 0.01, 0.4)

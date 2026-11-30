@@ -93,5 +93,5 @@ func _process(delta: float) -> void:
 	_falls = falls
 	var n := Days.current()
 	if _night >= 0 and n > _night:
-		write("night:%d" % n, "night", "Night %d began at the fire." % (n + 1))
+		write("night:%d" % n, "night", "Watch %d of the night began at the fire." % (n + 1))     # (one Night, kept in watches: a camp turns a watch)
 	_night = n

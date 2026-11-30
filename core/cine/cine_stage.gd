@@ -111,6 +111,14 @@ func _size_bars() -> void:
 		_sub.offset_bottom = -h - 36.0
 
 
+## The veil at `a` this frame (no ease): a scene that opens on black, then fades up with fade_to (30 Nov: audit CAM-26).
+func veil_now(a: float, color := Color.BLACK) -> void:
+	_veil_a = a
+	_veil_to = a
+	_veil_rate = 0.0
+	_veil.color = Color(color.r, color.g, color.b, a)
+
+
 func fade_to(a: float, secs: float, color := Color.BLACK) -> void:
 	_veil.color = Color(color.r, color.g, color.b, _veil_a)
 	_veil_to = a
@@ -129,8 +137,9 @@ func card(text: String, sub := "") -> void:
 	_card_want = 1.0 if text != "" else 0.0
 
 
+## The skip prompt eased in or out (per second: it was 0.03 a frame, so twice as fast at 120 fps as at 60; CAM-25).
 func show_hint(on: bool) -> void:
-	_hint.modulate.a = move_toward(_hint.modulate.a, 0.75 if on else 0.0, 0.03)
+	_hint.modulate.a = move_toward(_hint.modulate.a, 0.75 if on else 0.0, 3.6 * get_process_delta_time())
 
 
 func _process(delta: float) -> void:

@@ -24,28 +24,39 @@ const OBJECTIVES := [
 	# Hearthward is short and teaches the kindling. Gone once a fire or a door is taken.
 	{"id": "first_fire", "main": true, "when": "flag:met_keep,!kindled:1,!seal:henge,!seal:oss_gallery,!boss:thornwarden,!boss:bone_abbot", "done": "kindled:1",
 		"text": "Kindle the brazier in the meadow north of Hearthward"},
-	# Act I (docs/progression_critique.md; Luke, 22 Nov: "how after talking to the keg for the first time do you get to fight a
-	# boss"): the doors wait until Hearthward trusts the wanderer (core/story/acts.gd stage 2: three of its tasks and a fire,
-	# or the fourth level). Then the thorn door, then the crypt's: in that order, each great one a level and a gear check.
+	# Act I, the Thorn Door (core/story/acts.gd; Luke, 22 Nov: "how after talking to the keg for the first time do you get to fight
+	# a boss"): the doors wait until Hearthward trusts the wanderer (acts.gd stage 2: three of its people's tasks and a fire, or the
+	# fourth level). Then the thorn door. The checks each great one makes (a level, an item level) are on the map's boss note and
+	# in the arena's refusal, not in these lines.
 	{"id": "errands", "main": true, "when": "flag:met_keep,!stage:2", "done": "stage:2",
-		"text": "Earn Hearthward's trust before the doors: hand in three of its people's tasks (the gold marks) with a valley fire lit, or grow to the fourth level"},
+		"text": "Earn Hearthward's trust before the doors: do its people's work, and keep a valley fire lit"},
 	{"id": "thorn_seal", "main": true, "when": "stage:2", "done": "seal:henge|boss:thornwarden",
-		"text": "Break the thorn seal below the western hill"},
+		"text": "Break the thorn seal on the Thornwood edge, below the western hill"},
 	{"id": "thornwarden", "main": true, "when": "seal:henge", "done": "boss:thornwarden",
-		"text": "Cut the Thorn Heart from the Thornwarden in the Ring (he wakes for the fifth level)"},
+		"text": "Cut the Thorn Heart from the Thornwarden in the Ring"},
+	# Act II, the Crypt's Crown
 	{"id": "oss_seal", "main": true, "when": "boss:thornwarden", "done": "seal:oss_gallery|boss:bone_abbot",
-		"text": "Break the gallery seal in the Ossuary, south down the Waiting Field's road"},
+		"text": "Break the gallery seal in the Ossuary, south under the Waiting Field"},
 	{"id": "bone_abbot", "main": true, "when": "seal:oss_gallery,boss:thornwarden", "done": "boss:bone_abbot",
-		"text": "Take the Abbot's crown from the Bone Abbot (he wakes for the ninth level and item level 12)"},
-	# after both keepers: one line. The peal until one of the Founder's bells is answered, then the climb, then the door.
+		"text": "Take the Abbot's crown from the Bone Abbot on his charnel mound"},
+	# Act III, the Vow: the peal until one of the Founder's bells is answered; then the prayer that answered it
 	{"id": "peal", "main": true, "when": "boss:thornwarden,boss:bone_abbot", "done": "peal:1|boss:ascended_warden",
-		"text": "The door is hung to a bell, not a crown: speak to Brannoc, then answer one of the Founder's bells (Gammer Ruan's, at the Rooted Holds, is nearest and asks nothing first). Brannoc will tell you what the rest are worth", "count": "bells", "of": 1},
-	{"id": "summit_seal", "main": true, "when": "boss:thornwarden,boss:bone_abbot,peal:1", "done": "seal:summit|boss:ascended_warden",
-		"text": "Carry heart and crown to the summit ward across the Crossing"},
-	{"id": "warden", "main": true, "when": "boss:thornwarden,boss:bone_abbot,peal:1,seal:summit", "done": "boss:ascended_warden",
-		"text": "Shut the door: face what holds it at the summit (he wakes for the eighteenth level and item level 23)"},
+		"text": "The door is hung to a bell, not a crown: hear Brannoc out, then answer one of the Founder's bells (Gammer Ruan's, at the Rooted Holds, asks nothing first)", "count": "bells", "of": 1},
+	{"id": "anchoress", "main": true, "when": "boss:thornwarden,boss:bone_abbot,peal:1", "done": "boss:r37_anchoress",
+		"text": "Something on the Crowns' face answered the bell with a prayer: climb to the Anchoress's cell in the Anchorholds, and end it"},
+	# Act IV, the Voice
+	{"id": "crown", "main": true, "when": "boss:thornwarden,boss:bone_abbot,boss:r37_anchoress", "done": "boss:r37_hierarch",
+		"text": "The Hierarch's voice still reads his edicts across the Marches: silence the Speaking Crown in the Siege Lines"},
+	# Act V, the Door: the road east past Lastlight, the Rift and the summit
+	{"id": "summit_seal", "main": true, "when": "boss:thornwarden,boss:bone_abbot,boss:r37_anchoress,boss:r37_hierarch,peal:1", "done": "seal:summit|boss:ascended_warden",
+		"text": "Take the road east past Lastlight to the Rift, and cross the Cinder Way to the summit ward"},
+	{"id": "warden", "main": true, "when": "boss:thornwarden,boss:bone_abbot,boss:r37_anchoress,boss:r37_hierarch,peal:1,seal:summit", "done": "boss:ascended_warden",
+		"text": "Shut the door: face the one who holds it, on the dais under the sky"},
 	{"id": "return", "main": true, "when": "boss:ascended_warden", "done": "flag:ending_told", "who": "keep", "mark": "turnin",
 		"text": "Return to the Kindled Keg"},
+	# the finale: the keep's one favour, then the verdict and the credits (quest_chains_ending.gd)
+	{"id": "walk", "main": true, "when": "flag:ending_told", "done": "qd:long_walk|flag:credits_told",
+		"text": "Walk the valley once more for the keep, and tell him what it looks like"},
 	{"id": "kindle", "main": false, "when": "flag:met_keep,!boss:ascended_warden", "done": "kindled:4",
 		"text": "Kindle the valley's four braziers", "count": "kindled", "of": 4},
 ]

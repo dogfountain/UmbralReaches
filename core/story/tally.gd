@@ -15,7 +15,6 @@ const LAST := ["Tarrow", "Reed", "Vail", "Harrow", "Wick", "Sallow", "Tansy", "L
 	"Sexton", "Ringer", "Chandler", "Weir", "Cairn", "Fenner", "Hurdle", "Shaw", "Tiller", "Ostler", "Lantern", "Underhill", "Greaves"]
 const TITLES := ["", "", "", "", "Brother ", "Sister ", "Old ", "Goodwife ", "Reeve ", "Ringer "]
 
-signal counted(who: String, total: int)
 
 
 static func data() -> Dictionary:
@@ -85,4 +84,3 @@ func _on_killed(e: Node) -> void:
 	d["kills"] = kills
 	d["total"] = int(d.get("total", 0)) + 1
 	d["night_kills"] = int(d.get("night_kills", 0)) + 1
-	counted.emit(name_of(int(d.total)), int(d.total))

@@ -1,7 +1,8 @@
 extends RefCounted
 ## Encounters: regional danger tiers. A place has a base danger (the Hearthward road is gentle, the
-## Rift and the summit are not); every boss you fell deepens the whole night one step; the Deeper
-## Night (NG+) adds two more per cycle. A tier scales the camps' pawns (health, how much Gloom a
+## Rift and the summit are not); a great one felled deepens its own country two steps and the countries round it one
+## (BOSS_COUNTRY), and the Ascended Warden's fall deepens every country one; the Deeper Night (NG+) counts every great
+## one as felled and adds two more per cycle (depth_at). A tier scales the camps' pawns (health, how much Gloom a
 ## blow fills, a little pace -- never the telegraph times), decides how often a pawn wears a
 ## variant (scarred, iron-scrapped) and whether a camp gets a mixed-in extra member.
 ## Pure/static: everything reads Travel and the encounters state; nothing here holds state.
@@ -31,13 +32,15 @@ const ROAD_OUTSIDE := 1
 ## always reads the danger it stands for (tier 0 levels 1-3 ... tier 6 levels 28-31), and within a band a place
 ## further from the hub reads a step or two higher (STEP_M: one step a ring of this many metres, up to STEPS).
 ## The night's depth lifts the tier, so the plate climbs with the bosses felled.
-const LEVEL_BAND := [1, 4, 9, 14, 19, 24, 28]
+const LEVEL_BAND := [1, 4, 9, 14, 19, 24, 28, 32, 35, 38]
 const STEP_M := 110.0
 const STEPS := 3
 const HUB := Vector2(4.0, 36.0)
 
 ## Per tier: health x, Gloom per blow x, pace x, chance a pawn wears a variant, chance a camp gets
-## one more (mixed) member, which variants it may draw.
+## one more (mixed) member, which variants it may draw. Night one stops at NIGHT_ONE_TOP (the Umbral Night); the three
+## past it are the Deeper Night's (30 Nov, EN-7: the table ended at 6, so from the second Deeper Night on NG added nothing).
+const NIGHT_ONE_TOP := 6
 const TIERS: Array[Dictionary] = [
 	{"name": "Dusk", "hp": 1.0, "dmg": 1.0, "pace": 1.0, "variant": 0.0, "extra": 0.0, "pool": []},
 	{"name": "Night", "hp": 1.25, "dmg": 1.1, "pace": 1.03, "variant": 0.25, "extra": 0.2, "pool": ["scarred"]},
@@ -46,7 +49,24 @@ const TIERS: Array[Dictionary] = [
 	{"name": "Hollow Night", "hp": 2.1, "dmg": 1.4, "pace": 1.09, "variant": 0.7, "extra": 0.6, "pool": ["scarred", "ironclad", "ironclad"]},
 	{"name": "Deeper Night", "hp": 2.5, "dmg": 1.5, "pace": 1.11, "variant": 0.85, "extra": 0.7, "pool": ["ironclad", "deeper"]},
 	{"name": "Umbral Night", "hp": 3.0, "dmg": 1.6, "pace": 1.13, "variant": 1.0, "extra": 0.8, "pool": ["ironclad", "deeper", "deeper"]},
+	{"name": "Starless Night", "hp": 3.5, "dmg": 1.8, "pace": 1.15, "variant": 1.0, "extra": 0.85, "pool": ["deeper", "deeper", "ironclad"]},
+	{"name": "The Long Dark", "hp": 4.1, "dmg": 2.05, "pace": 1.17, "variant": 1.0, "extra": 0.9, "pool": ["deeper"]},
+	{"name": "Night Without End", "hp": 4.8, "dmg": 2.35, "pace": 1.19, "variant": 1.0, "extra": 1.0, "pool": ["deeper"]},
 ]
+
+## (30 Nov, EN-7 / EN-6: every felled great one deepened the WHOLE map a step, so by the fourth most of the map sat at the
+## top tier, the wanderer's growth was never felt (WAN-1), and killing the optional great ones was punished everywhere.)
+## Where each great one's fall is felt: its own country two steps, the countries round it one. The Warden's door is the
+## whole night's: every country one, his own two more (the summit and the rift are already the hardest ground).
+const BOSS_COUNTRY := {
+	"thornwarden": {"own": ["henge"], "near": ["thornwood", "chapel", "glade", "holds", "quarry"]},
+	"bone_abbot": {"own": ["ossuary"], "near": ["necropolis", "orchard", "oak", "downs", "barrows", "fen"]},
+	"r37_anchoress": {"own": ["anchorholds"], "near": ["stillwater", "foundry", "moor", "crags"]},
+	"r37_hierarch": {"own": ["siege"], "near": ["plinth", "sorrow", "weirford", "downs"]},
+	"ascended_warden": {"own": ["summit", "rift"], "near": []},
+}
+const OWN_STEPS := 2
+const NEAR_STEPS := 1
 
 ## Mixed packs: what joins a camp in each region (heavier kinds as the tier climbs).
 const REGION_POOL := {
@@ -111,11 +131,35 @@ static func region_id(at: Vector3) -> String:
 	return String(r.get("id", "hearth"))
 
 
-## How many steps the whole night has deepened: bosses felled (this cycle) and two per Deeper Night
-## cycle. r31 (r30 critique 12): the wanderer's own growth no longer deepens it -- spending ash must
-## not make the world tougher. Depth now buys behaviour as well as numbers (`behave`).
+## How many steps the WHOLE night has deepened: the Warden's door (one) and the Deeper Night's floor (every great one
+## counted, two a cycle). r31 (r30 critique 12): the wanderer's own growth never deepens it -- spending ash must not make
+## the world tougher. Depth buys behaviour as well as numbers (`behave`). A country's own depth is depth_at().
 static func night_depth() -> int:
-	return Travel.bosses_slain.size() + 2 * ng_level()
+	var ng := ng_level()
+	var warden := ng > 0 or Travel.bosses_slain.has("ascended_warden")
+	return (1 if warden else 0) + 2 * ng
+
+
+## How deep the night is at `at`: the whole night's depth, and each great one felled whose country this is (OWN_STEPS)
+## or borders (NEAR_STEPS). In the Deeper Night every great one counts as felled, so it starts where night one ended and
+## two steps deeper (30 Nov, SYS-2: the bell cleared the kills and every country fell three tiers).
+static func depth_at(at: Vector3) -> int:
+	return night_depth() + country_depth(region_id(at))
+
+
+## The great ones' share of a country's depth (`id` a RealmLayout region id).
+static func country_depth(id: String) -> int:
+	var all := ng_level() > 0
+	var d := 0
+	for boss: String in BOSS_COUNTRY:
+		if not all and not Travel.bosses_slain.has(boss):
+			continue
+		var c: Dictionary = BOSS_COUNTRY[boss]
+		if (c.own as Array).has(id):
+			d += OWN_STEPS
+		elif (c.near as Array).has(id):
+			d += NEAR_STEPS
+	return d
 
 
 static func ng_level() -> int:
@@ -124,7 +168,12 @@ static func ng_level() -> int:
 
 
 static func tier_at(at: Vector3) -> int:
-	return clampi(base_at(at) + night_depth(), 0, TIERS.size() - 1)
+	return clampi(base_at(at) + depth_at(at), 0, top())
+
+
+## The deepest tier tonight: the Umbral Night on night one, the table's last in the Deeper Night.
+static func top() -> int:
+	return (TIERS.size() - 1) if ng_level() > 0 else NIGHT_ONE_TOP
 
 
 ## The base danger where `at` stands (its region's, but the road beyond the March Wall is not Hearthward's road).
@@ -209,7 +258,7 @@ static func dmg_of(e: Node) -> float:
 ## Tier 0-1 as built; each tier past 1 adds a little (capped), so the late game has teeth that are
 ## not just a longer health bar.
 static func behave(e: Node, tier: int) -> void:
-	var k := clampi(tier - 1, 0, 5)
+	var k := clampi(tier - 1, 0, 8)
 	if k == 0 or not (e is Enemy):
 		return
 	var en := e as Enemy

@@ -43,18 +43,20 @@ const _CONV := {
 			]},
 			"lore_1": {"say": "The Order of the Open Sky taught that the sky was a door, and the faithful could climb through it. Nine winters ago, on the Night, their Hierarch opened it from the top of the Stair. It opened inward. It's been drinking ever since: the light first, then the warm, then the people.", "next": "lore_2"},
 			"lore_2": {"say": "Edda put coals from her forge on a bare altar and the dark stopped at the door. Every fire since is hers. Yours too, now.", "next": "meet_hub"},
-			"three_1": {"say": "Three. Something in the Ring on the western hill that keeps the oaks; the Rooted call it the Thornwarden. The Abbot under the abbey, still counting his dead.", "next": "three_2"},
-			"three_2": {"say": "And whatever stands at the top of the Stair with the door open. The ward on the Crossing won't let you near it till the other two are down: a heart out of the Ring, a crown out of the crypt.", "next": "meet_hub"},
+			"three_1": {"say": "Two that keep it. Something in the Ring on the western hill that keeps the oaks; the Rooted call it the Thornwarden. And the Abbot in the Ossuary, south under the Waiting Field, still counting his dead.", "next": "three_2"},
+			"three_2": {"say": "And whatever stands at the top of what was the Stair, far east past Lastlight, with the door open. The ward on the Crossing won't let you near it till the two below are down: a heart out of the Ring, a crown out of the crypt.", "next": "meet_hub"},
 			"start_1": {"say": "First: the braziers. Four of them — the north meadow, glade shrine, Barrow Field, the fen below it. Kindle them. Light is somewhere to stand when the dark leans on you.", "next": "start_2"},
-			"start_2": {"say": "Not the doors. Not yet. Nobody here walks a stranger to the Ring: do the yard a turn or three first, anyone with a mark over them, and come back with a fire lit. Then the thorn seal, west on the Thornwood edge. Then the gallery seal in the crypt, south down the Waiting Field's road. Then the door's own price, which Brannoc knows, before the Crossing will take you up to shut the sky's door.", "do": "flag:met_keep,teach:ward", "choices": [
+			"start_2": {"say": "Not the doors. Not yet. Nobody here walks a stranger to the Ring: do the yard a turn or three first, anyone with a mark over them, and come back with a fire lit. Then the thorn seal, west on the Thornwood edge. Then the gallery seal in the Ossuary, south under the Waiting Field. Then the door's own price, which Brannoc knows, and whatever else is holding it open. Then the long road east, past Lastlight, and the Crossing up to shut the sky's door.", "do": "flag:met_keep,teach:ward", "choices": [
 				{"text": "Another question.", "to": "meet_hub"},
 				{"text": "I'll go.", "to": "meet_end"},
 			]},
-			"meet_brief": {"say": "Then hear it once. Kindle the braziers. Earn the yard's trust: three of its tasks. Then the thorn seal west, then the gallery seal south, past the Waiting Field, then Brannoc's bells, then the Crossing, then the door at the top. The great ones don't wake for the green: grow, and dress for them.", "do": "flag:met_keep,teach:ward", "next": "meet_end"},
-			"meet_end": {"say": "Fire stays. Hollows do not. Come back with news; we pay in ale. The village has work for you now: start there.", "do": "flag:met_keep,teach:ward", "next": ""},
+			"meet_brief": {"say": "Then hear it once. Kindle the braziers. Earn the yard's trust: three of its tasks. Then the thorn seal west, then the gallery seal south, under the Waiting Field, then Brannoc's bells, then the road east to the Crossing, and the door at the top. The great ones don't wake for the green: grow, and dress for them.", "do": "flag:met_keep,teach:ward", "next": "meet_end"},
+			"meet_end": {"say": "Fire stays. Hollows do not. Come back with news; we pay in ale. The village has work for you now: start there.", "next": ""},
 			# --- the hub, every visit after ---------------------------------------------------
 			"hub": {"say_if": [
 				["flag:ending_told", "The kindled one. Your stool, your mug. The fire draws by itself now; I've nothing to do but pour."],
+				["boss:r37_hierarch,!boss:ascended_warden", "The voice out in the Marches has stopped. I didn't know I'd been hearing it till it stopped. He's alone up there now."],
+				["boss:r37_anchoress,!boss:ascended_warden", "Tamsin Hale came in for salt and cried at the bar. The woman in the wall has stopped praying. Glad, she said. She didn't look it."],
 				["boss:thornwarden,boss:bone_abbot,peal:1", "Heart and crown, and a bell behind you. I heard it from here. The door will know that voice, and so will the one who holds it."],
 				["boss:thornwarden,boss:bone_abbot", "Heart and crown, both. The ward will know them. Brannoc says the door won't, not without his mother's bells. He's been saying it into his cup all night. Ask him."],
 				["boss:thornwarden", "Thorn Heart. Still beating? Then the wood will forget you soon enough."],
@@ -82,19 +84,23 @@ const _CONV := {
 			"credits_3": {"say": EndingQ.CREDITS.lines[2], "who": "", "next": "credits_4"},
 			"credits_4": {"say": EndingQ.CREDITS.lines[3], "who": "", "next": "credits_5"},
 			"credits_5": {"say": EndingQ.CREDITS.lines[4], "who": "", "next": "credits_6"},
-			"credits_6": {"say": EndingQ.CREDITS.lines[5], "who": "", "next": "credits_7"},
+			"credits_6": {"say_if": EndingQ.CREDITS.past_lines, "who": "", "next": "credits_7"},
 			"credits_7": {"say": EndingQ.CREDITS.lines[6], "who": "", "next": "credits_8"},
 			"credits_8": {"say": EndingQ.CREDITS.lines[7], "who": "", "next": "credits_9"},
 			"credits_9": {"say": EndingQ.CREDITS.lines[8], "who": "", "do": "flag:credits_told", "next": ""},
-			"others_1": {"say": "Two more, if you count them, out where the towns are. A cantor's note in the skull of a fallen god, and a hermit who walled herself in to pray the sky still. Not the valley's to keep. The sky's leftovers. I'd not go looking for either. But there are people out there who'd ask you to.", "next": "others_2"},
-			"others_2": {"say": "Cantor Lowe, at the Siege Lines, and Tamsin Hale, who walks bread up the cliff road. They'd tell you what they are. I never learned. I stay with the fire.", "next": "hub"},
+			"others_1": {"say_if": [
+				["boss:thornwarden,boss:bone_abbot", "Two more, out where the towns are. A hermit who walled herself into the Crowns' face to pray the sky still, and a cantor's note in the skull of a fallen god. I called them the sky's leftovers. Brannoc says they hold the door with him: the prayer and the voice. I'd not have gone looking for either. You'll have to."],
+				["", "Two more, if you count them, out where the towns are. A hermit who walled herself in to pray the sky still, and a cantor's note in the skull of a fallen god. Not the valley's to keep. The sky's leftovers. I'd not go looking for either. Not yet. But there are people out there who'd ask you to."],
+			], "next": "others_2"},
+			"others_2": {"say": "Tamsin Hale, who walks bread up the cliff road past Stillwater, and Cantor Lowe, at the Siege Lines south of Weirford. They'd tell you what they are. I never learned. I stay with the fire.", "next": "hub"},
 			"voice_1": {"say": "You've heard him. Don't tell me; I can see it in how you hold the lantern. He talks to the ones who climb. He's civil. That is the worst of it. Whatever's up there at the top has manners.", "next": "hub"},
 			"next": {"say_if": [
 				["boss:ascended_warden", "Now? Now nothing. Sit. Let the valley learn not to be pulled at. It'll take a while; it's been a while. Past the Lines, the towns have been waiting longer: Reedholm, Fallowmere, Lastlight. Corle, Penn, Maudlin. Ask Brannoc, he's had the letters."],
-				["boss:thornwarden,boss:bone_abbot,!peal:1", "Not up yet. The door hears bells, not crowns. One of the Founder's eight will do for the door; the rest are for the one behind it. Ruan's, at the Holds, is the nearest. Brannoc will tell you what each is worth."],
-				["boss:thornwarden,boss:bone_abbot,!qd:founders_peal", "A bell answered. Good. Tell Brannoc the door will hear it; he's been waiting to be told. Then the ward on the Crossing will take you."],
-				["boss:thornwarden,boss:bone_abbot,!seal:summit", "Across the Crossing. There's a ward at the landing with guards that don't sleep. Clear them and it'll let heart and crown through. It was cut to let nobody else."],
-				["boss:thornwarden,boss:bone_abbot", "Up. Whatever's at the top is halfway into the sky and stuck there. Make it let go of the door."],
+				["boss:thornwarden,boss:bone_abbot,!peal:1", "Not up yet. The door hears bells, not crowns. One of the Founder's eight will do for the door, and Ruan's, at the Holds, asks nothing first. Brannoc will tell you what the rest are worth."],
+				["boss:thornwarden,boss:bone_abbot,!boss:r37_anchoress", "The door heard your bell. So did something else: a woman's voice off the Crowns' face, praying it stay open. Tamsin Hale takes her bread up the cliff road past Stillwater; ask her who. Ask Brannoc what she's holding. While she prays, he doesn't hold that door alone."],
+				["boss:thornwarden,boss:bone_abbot,!boss:r37_hierarch", "The prayer's done. The voice isn't. The Marches pulled the Hierarch's statue down south of Weirford and dug in round it, and its head goes on reading his edicts at them. Every soul on the road is the sky's. While it says so, the road's still climbing, and the door stays open for it. Go west and shut its mouth."],
+				["boss:thornwarden,boss:bone_abbot,!seal:summit", "Nobody holds it with him now. East, the whole road, past Saltmarket to Lastlight, and on to the Rift's lip. The Cinder Way crosses the lava to a ward with guards that don't sleep. Clear them and it'll let heart and crown and a bell through. It was cut to let nobody else."],
+				["boss:thornwarden,boss:bone_abbot", "Up. Whatever's at the top is halfway into the sky and stuck there, and alone. Make it let go of the door."],
 				["boss:thornwarden", "The crown, then. South on the Waiting Field's road, past the tomb, to the bridge, and over it into the gallery. Mind the bones that stand up."],
 				["boss:bone_abbot", "The heart, then. West road, past the glade, up the hill to the Ring. The thorn seal first."],
 				["stage:2,!seal:henge", "The yard trusts you. The thorn seal, then: west, the Thornwood edge. The Ring after it, when you're grown enough that he'll wake for you."],
@@ -113,7 +119,7 @@ const _CONV := {
 				["qp:three_knocks:open,boss:ascended_warden", "Maud's door is off the bar. Two bowls on her table, and one is always empty and always washed. The candle's out. She doesn't need it."],
 				["qp:three_knocks:answer,boss:ascended_warden", "Maud kept her candle. She says it'll do for the both of them. Something answers to her voice now, from the east road, and goes away again. She's content with that."],
 				["qp:three_knocks:shut,boss:ascended_warden", "Maud's candle went out last night. She put it out herself, and the bar is still down, and the knocking stopped when the sky did. She sleeps. She says she doesn't want to know why."],
-				["boss:ascended_warden", "Maud's candle went out last night. She put it out herself. Said he wasn't coming, and she was tired."],
+				["boss:ascended_warden", "Maud's candle is still in the window. Nobody's asked her to put it out. Nobody will."],
 				["elite:hobb", "The knocking's stopped on the east road. Maud still sits up for it. Habit's the last thing to go."],
 				["qp:three_knocks:open", "Maud's door has been on the latch since you sat up at it. Nan says there's a second bowl on the table, and nobody's let her see why."],
 				["qp:three_knocks:answer", "Maud answers the knock herself now, through the planks, in her own voice. It doesn't come in. It says her name first, and she says his."],
@@ -122,7 +128,7 @@ const _CONV := {
 				["qp:forty_first:faith", "Joram kneels at the forty-first stone every night. Fennick lights him a lamp. Nobody's told him. Nobody's going to."],
 				["qp:slow_way:mercy", "Ostrin's stool is empty at dusk. He's down at the fen's fire with a lit lamp, and comes back at dawn and says nothing. I leave the stool."],
 				["qp:drowned_bell:hung", "The fen tower rang a stroke last night. Nobody rang it. Brannoc swears he never stirred, and he sleeps like a dropped sack."],
-				["qp:spire_lamps:burning", "Fennick says there's a lamp burning on the Spire. I can't see it. He walks to the green's edge every dusk and stands looking."],
+				["qp:spire_lamps:burning", "Fennick says there's a lamp burning on the Watchers' Spire, up under the Crowns. I can't see it. He walks to the green's edge every dusk and stands looking."],
 				["qp:ring_heart:rooted", "Wyck sang the last verse at his fire, out loud, with a name in it. Hesk heard it from the road and sat down on the verge."],
 				["qp:names_yard:confess", "Abel cut where each slate was hidden, under the names. Folk walk the long way round to read the hiders."],
 				["secrets:3", "Folk say you've been opening the places the Order sealed. The Order sealed them for a reason. Usually a bad one."],
@@ -159,8 +165,8 @@ const _CONV := {
 			], "next": "hub"},
 			"rep_rats": {"say": "Rats. That drink ale, and draw circles. ...I'll set a trap, then. A big one. Behind the Keg, where the ale was spilled.", "next": "hub"},
 			"three_again": {"say_if": [
-				["boss:ascended_warden", "Were three. The Thornwarden in the Ring, Osric under the abbey, Aurel at the top. Now there's a story, and a Keg to tell it in."],
-				["", "The Thornwarden in the Ring, west. The Abbot under the abbey, down the fen. And whatever holds the door at the top. Heart and crown open the ward; nothing shuts the door but you."],
+				["boss:ascended_warden", "Were five, counting the two past the Lines. The Thornwarden in the Ring, Osric in his pit, the woman in the wall, the voice in the skull, and Aurel at the top. Now there's a story, and a Keg to tell it in."],
+				["", "The Thornwarden in the Ring, west. The Abbot in the Ossuary, south under the Waiting Field. And whatever holds the door at the top, far east past Lastlight. Heart and crown open the ward; nothing shuts the door but you."],
 			], "next": "hub"},
 			"who_1": {"say": "The keep. That's the whole of it. My grandfather kept, and his. My folk dug the Keg's cellar when the Rooted still buried face down on that hill, before anybody built a Stair to climb. It'll be here after.", "next": "who_2"},
 			"who_2": {"say": "I serve the kindled. Not the unlit. Not because I'm cruel; because a cold hearth is an open door, and I've only the one.", "next": "hub"},
@@ -186,8 +192,15 @@ const _CONV := {
 			]},
 			"end_3": {"say": "Let go. After all that holding. ...Then the door's shut.", "next": "end_4"},
 			"end_3b": {"say": "Hollow and still holding. That's faith for you. ...Then the door's shut.", "next": "end_4"},
-			"end_3c": {"say": "Then he waited for nothing. You're here. Sit. ...The door's shut. Nobody else is coming through it, either way.", "next": "end_4"},
-			"end_4": {"say": "The ones that went all the way through don't come back. The ones that came down hollow can lie down now. And Maud can put out her candle and sleep.", "next": "end_4b"},
+			"end_3c": {"say": "Then he waited for nothing. You're here. Sit. ...The door's shut.", "next": "end_4"},
+			"end_4": {"say": "The ones that went all the way through don't come back. The ones that came down hollow can lie down now. And Maud could put out her candle and sleep, if she would.", "next": "end_4l"},
+			# the latch-stone under the door (quest the_latch, found on the dais when he falls): what was done with it, or that it waits
+			"end_4l": {"say_if": [
+				["qp:the_latch:latched", "And you latched it. I can see it on you: the look of someone who's locked up for the night. Good."],
+				["qp:the_latch:open", "And you left it on the latch. I can see it on you. For the ones still coming down, is it. That's like you."],
+				["qp:the_latch:broken", "And you broke the latch. I can see it on you. No door at all, then. Only sky."],
+				["", "There's a latch-stone under that door, Brannoc says, and the latch fell into your hand. Whatever you do with it, do it before you sit down for good."],
+			], "next": "end_4b"},
 			"end_4b": {"say_if": [
 				["qp:slow_way:truth", "Ostrin hasn't let that lantern go out. Says his father can see it now."],
 				["qp:forty_first:truth", "That pilgrim of yours went home. First one I ever saw. There'll be others, now."],
@@ -199,7 +212,7 @@ const _CONV := {
 				["qp:three_knocks:gone", "Maud sat up for a knock that never came. When the door shut she put out the candle, and slept."],
 				["qp:three_knocks:answer", "Maud answers the knock herself, in her own voice, and something on the step says her name back, and goes. She says that's enough of a visit."],
 				["qp:three_knocks:shut", "Maud's candle went out the same night as the sky. She said she was tired. The bar's still down; I'd not touch it."],
-				["", "Maud's candle's still in the window. Habit's the last thing to go."],
+				["", "Maud's candle's still in the window. Nobody to see it now. Habit's the last thing to go."],
 			], "next": "end_4n"},
 			"end_4n": {"say_if": [
 				["qp:long_round:stood", "Fennick lit the gate lantern himself at dawn. Never has. He says it's the one he wasn't let."],
@@ -217,7 +230,7 @@ const _CONV := {
 				["qp:aurel_edicts:scratch", "Perrin took the scratched stone hard. Then he sat down and began to copy the third edict, from memory, in a clean hand. I don't ask who for."],
 				["qp:aurel_edicts:leave", "Perrin has stopped copying. He sits with the book shut. Says he's been told what the stone says, and it was the thing he was afraid of, and it is a great relief."],
 				["qp:lamp_road:stair", "The road's lit, west to east, every lamp leaning at the mountain. Odile Frane walks it at dusk with an empty oil-can. Says it's the longest argument she's ever won."],
-				["qp:lamp_road:home", "The road's lit, west to east, every lamp turned to Hearthward. First pilgrim down it last night wept at the Stair-foot post. Odile said that's what it's for."],
+				["qp:lamp_road:home", "The road's lit, west to east, every lamp turned to Hearthward. First pilgrim down it last night wept at the forty-first stone. Odile said that's what it's for."],
 				["qp:name_on_roll:entered", "There's a line in the Tally cut in a hand nobody knows. Ione Marsh says it's the wanderer's. I said I'd never heard of a thing like that. She said, neither had she. She's kept the tin door."],
 				["qp:name_on_roll:mother", "Ione Marsh stood at the Tally post a long while, her mother's name above hers. Then she went and slept in a bed, which she hasn't, she says, since she was five."],
 				["", "Ione Marsh keeps her fire small in the glade. Says it's all right if nobody comes."],
@@ -265,8 +278,9 @@ const _CONV := {
 				["qd:er_ringers_candle", "A candle burns at the drowned Nave's door. Sister Maudlin has stopped facing the gate."],
 				["", "Lastlight's shrine still faces the shut gate. Sister Maudlin has not turned round."],
 			], "next": "epi_3"},
-			"epi_3": {"say": "The names are cut. Your stool's your stool. That's the whole of it. Stay as long as you like; the fire won't go out without you now.", "do": "flag:epilogue_told", "next": ""},
-			"end_5": {"say": "Sit. First round's for the kindled. Second's for the lost. The third's yours.", "do": "flag:ending_told", "next": ""},
+			"epi_3": {"say": "The names are cut. Your stool's your stool. Stay as long as you like; the fire won't go out without you now.", "do": "flag:epilogue_told", "next": ""},
+			# the finale (quest_chains_ending.gd): the keep's one favour starts here, then the verdict and the credits at its end
+			"end_5": {"say": "Sit. First round's for the kindled. Second's for the lost. The third's yours. ...And then one thing, the only thing I'll ask. Walk it for me. The valley. Once, slowly, with nothing behind you, and come back and tell me what it looks like. I can't leave the fire.", "do": "flag:ending_told,qs:long_walk", "next": ""},
 		},
 	},
 	"hesk": {
@@ -356,8 +370,13 @@ const _CONV := {
 	"brannoc": {
 		"name": "Brannoc Bellwright",
 		"portrait": {"seated": true, "seed": 911 + 7 * 37, "hat": ""},
-		"start": [["boss:ascended_warden,!flag:brannoc_after", "after"], ["flag:met_brannoc", "hub"], ["", "meet"]],
+		"start": [["boss:ascended_warden,!flag:brannoc_after", "after"],
+			["boss:thornwarden,boss:bone_abbot,!flag:brannoc_reveal,!flag:cine_brannoc_bell", "reveal"],
+			["flag:met_brannoc", "hub"], ["", "meet"]],
 		"nodes": {
+			# the third act's turn (both keepers down). Its scene (core/cine brannoc_bell) subtitles this line; with the scene
+			# played the box does not say it again, without one (cinematics off) the conversation opens on it once
+			"reveal": {"say": "Heart and crown, both. I heard. The ward will take them; the door won't. A door hung to a bell opens to a bell, rung the right way up, not to a crown. Mother cast eight for the roads. Answer me one of hers, any one, and the door will hear it.", "do": "flag:brannoc_reveal,flag:met_brannoc", "next": "hub"},
 			"meet": {"say": "Mother cast the three on the rim. I cast the forty small ones for the Stair, and the big one for the summit. I heard them stop, top first.", "do": "flag:met_brannoc", "next": "meet_2"},
 			"meet_2": {"say": "The summit's was bigger than this room. Whatever's up there holding the door never rang it.", "next": "hub"},
 			"hub": {"say_if": [
@@ -375,19 +394,23 @@ const _CONV := {
 				{"text": "Who's up there?", "to": "who", "if": "bosses:1", "once": true},
 				{"text": "Which bell first?", "to": "bell_first", "if": "boss:thornwarden,boss:bone_abbot,!peal:1"},
 				{"text": "Where do the others hang?", "to": "bell_where", "if": "boss:thornwarden,boss:bone_abbot,!peal:1"},
+				{"text": "Something answered the bell. What was it?", "to": "vow_1", "if": "peal:1,!boss:r37_anchoress", "once": true},
 				{"text": "Is the peal all there is to do?", "to": "far_work", "if": "peal:1"},
 				{"text": "The company.", "to": ""},
 			]},
 			"far_work": {"say": "Mother hung the bells for the road, not the door. The letters came to me, nine winters of them from past the Lines, and I never answered. Past the Lines they'll want ringing for other reasons. Reedholm, west: Aud Corle has the last courier's order, still sealed. Fallowmere, south: Reeve Penn wants his beacons lit. Lastlight, east: Sister Maudlin keeps a candle for ringers nobody let in. Three people, three errands. Go and be a stranger to them.", "next": "hub"},
 			"bell_where": {"say": "Seven for the road, and each hangs at the last fire of its country. Ruan at the Holds. Jory at the Quarry. Ysolt on the moor. Elspeth in the Pits, her own tenor. Linnet in the Orchard. Agathe at the Field's gate. Cadoc on the Mere. Something sits in every one. And the eighth she cast for the country the Order shut out, at the Spire in the Marches. One opens the door. The rest are for him: ring a bell where it hangs and he feels it a little; carry its tongue home to my chimney and he feels it a great deal.", "next": "hub"},
+			# Act III's turn: the prayer that answered the bell, and the voice after it (the Anchoress, then the Speaking Crown)
+			"vow_1": {"say": "You heard it too, then. A woman's voice off the Crowns' face, saying not yet. Mother knew the anchoresses. They walled themselves into the rock to pray the sky still, the winter before the Night, and one of them took a vow to pray till the last pilgrim was through. His words. She's holding the door with him, and she doesn't know it. Tamsin Hale takes her bread up the cliff road past Stillwater.", "next": "vow_2"},
+			"vow_2": {"say": "And there's the voice. The Marches pulled his statue down south of Weirford, and its head's still reading his edicts at them: every soul on the road is the sky's. While it says so, the road's still climbing, and the door stays open for it. A prayer, a voice and a hand. Stop the first two, and he's alone up there. He'll not come down to you before.", "next": "hub"},
 			"bell_first": {"say_if": [
-				["!qd:spire_coal,!qp:bell_spire:rung,!qp:bell_spire:carried", "Ruan's, at the Holds, is nearest: the Kin Bell, in her oak. Something rings it at night with hands. Put it down, then ring the bell or lift the tongue. Ring it where it hangs and the country quiets. Carry it here and he holds the door with less."],
+				["!qd:spire_coal,!qp:bell_spire:rung,!qp:bell_spire:carried", "Ruan's, at the Holds, asks nothing first: the Kin Bell, in her oak. Something rings it at night with hands. Put it down, then ring the bell or lift the tongue. Ring it where it hangs and the country quiets. Carry it here and he holds the door with less."],
 				["!qp:bell_spire:rung,!qp:bell_spire:carried", "One's enough for the door. Any one. The Spire's, in the Marches, is the one I'd like heard: she cast it for the ones the Order shut out. But I'll not make you cross the Lines for my mother's sake."],
 				["", "One is answered. I heard it. Now the others, in whatever order the road allows, as many as you've legs for. Each one is a hand off the door."],
 			], "next": "hub"},
 			"reach": {"say_if": [
 				["boss:ascended_warden", "Reach it? There's nothing up there now but his bell, and it's rung. I'd know its voice anywhere. Sit down."],
-				["", "Across the Crossing, what's left of the Stair. A ward at the landing wants proof you've beaten the other two. Heart and crown. Then the dais, under the sky."],
+				["", "East, past Lastlight, down into the Rift and across the Crossing: what's left of the Stair. A ward at the landing wants proof you've beaten the two below, heart and crown, and a bell rung. Then the dais, under the sky. He'll not come down to you while anybody's still holding the door with him."],
 			], "next": "hub"},
 			"who": {"say": "I cast the Hierarch's bell. Aurel's. If that's him up there, still holding the door, I cast it for nothing.", "next": "hub"},
 			"falls": {"say_if": [
@@ -682,14 +705,14 @@ static func _merge(a: Dictionary, b: Dictionary) -> Dictionary:
 
 ## Narration beats (non-blocking subtitles).
 const OPENING := [
-	"The road ran out of pilgrims a long time ago. Past Hearthward there is only the dark, and the sky it opened.",
+	"The road ran out of pilgrims nine winters ago. Past Hearthward it runs on east into the dark, to the sky it opened.",
 	"Over the Crowns the sky turns inward. The cold comes down the mountain to meet you.",
 	"There is light in the Kindled Keg. Find the keep. He will tell you what this night is for.",
 ]
 ## A New Game after an ending (core/util/profile.gd keeps the count): the same three beats, spoken by someone who has been here.
 const OPENING_AGAIN := [
 	"The road ran out of pilgrims once, and you walked it to its end. The sky has turned a little more since.",
-	"The door you shut has a latch, and a latch is not a wall. The cold comes down the mountain to meet you again.",
+	"A door hung to a bell can be rung open, and something has rung it. The cold comes down the mountain to meet you again.",
 	"There is light in the Kindled Keg. They will not remember you. The fire will. Find the keep.",
 ]
 const ENDING := [

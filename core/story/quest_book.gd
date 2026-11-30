@@ -39,7 +39,7 @@ const ASH := "grave_ash"
 
 ## Tests: no toasts.
 static var quiet := false
-## Tests: the day the dailies count by ("" = today's date on this machine).
+## Tests: the day the dailies count by ("" = the saved night count, Days.today(): never the machine's date).
 static var day_override := ""
 
 
@@ -149,9 +149,7 @@ static func advance(id: String, to := -1) -> void:
 static func _announce(id: String, s: int, d: Dictionary) -> void:
 	var stp := Chains.step(id, s)
 	if String(stp.get("kind", "")) == "cond" and stp.has("past"):
-		var cond := String(stp.get("cond", "")).split(":", true, 1)
-		var met: Variant = Travel.bosses_slain.has(cond[1]) if cond[0] == "boss" and cond.size() > 1 else (term(cond[0], cond[1]) if cond.size() > 1 else null)
-		if met == true:
+		if _met_now(String(stp.get("cond", ""))):
 			_toast(String(stp.past))
 			advance(id, s + 1)
 			return
@@ -439,8 +437,9 @@ const NAMES := {"hild": "Hild", "fennick": "Fennick", "oswin": "Joram", "nan": "
 static func add_att(npc: String, n: int) -> void:
 	var a: Dictionary = st().att
 	a[npc] = clampi(int(a.get(npc, 0)) + n, -5, 5)
-	if absi(n) >= 2 and NAMES.has(npc):
-		_toast("%s will remember that." % String(NAMES[npc]))
+	var nm := String(NAMES.get(npc, Chains.GIVER_NAMES.get(npc, "")))       # the short name, else the giver's (the towns, the Marches, the story's five)
+	if absi(n) >= 2 and nm != "":
+		_toast("%s will remember that." % nm)
 	save()
 
 
@@ -458,8 +457,6 @@ static func task_mark(ch: Dictionary) -> String:
 	return "offer" if String(ch.get("do", "")).contains("qs:") else ""
 
 
-## Give a reward {ash, items: {id: n}, charm: id, else: {id: n}} (a charm only if ItemDB knows it and the wanderer does
-## not hold one already; otherwise `else`). Returns a short note of what was given.
 ## The memory (XP) a finished task pays (the same call the Hearth makes when it gives it): by its ash, half on a repeat.
 static func xp(id: String) -> int:
 	var ash := int(((Chains.QUESTS.get(id, {}) as Dictionary).get("reward", {}) as Dictionary).get("ash", 0))
@@ -475,9 +472,12 @@ static func gift_spell(sp: String) -> bool:
 	return kn != null and kn.has_method("gift") and bool(kn.call("gift", sp))
 
 
-static func grant(r: Dictionary) -> String:
+## Give a reward {ash, items: {id: n}, charm: id, else: {id: n}} (a charm only if ItemDB knows it and the wanderer does
+## not hold one already; otherwise `else`). Returns a short note of what was given. The ash is paid at the economy's share
+## for `source` (ItemDB.scaled_ash: a task pays 0.35 of its table's number); the memory (xp()) still reads the table's.
+static func grant(r: Dictionary, source := "quest") -> String:
 	var parts: PackedStringArray = []
-	var a := int(r.get("ash", 0))
+	var a := ItemDB.scaled_ash(int(r.get("ash", 0)), source)
 	if a > 0:
 		Travel.give(ASH, a, false)
 		parts.append("+%d grave ash" % a)
@@ -497,6 +497,37 @@ static func grant(r: Dictionary) -> String:
 	if gift_spell(String(r.get("spell", ""))):
 		parts.append("a spell")
 	return "(" + ", ".join(parts) + ")" if not parts.is_empty() else ""
+
+
+## A step's condition, read as it stands (the QuestDB language: "," and, "|" or, "!" not): the terms this book and the save
+## can answer alone (boss:, seal:, flag:, and the task terms); anything else (kindled:, stage:, a world count) is false here,
+## and the quest runner moves the step on when the world says so.
+static func _met_now(cond: String) -> bool:
+	for alt in cond.split("|"):
+		var ok := alt.strip_edges() != ""
+		for t: String in alt.split(","):
+			var tt := t.strip_edges()
+			var neg := tt.begins_with("!")
+			var kv := tt.trim_prefix("!").split(":", true, 1)
+			if kv.size() < 2:
+				ok = false
+				break
+			var v: Variant = null
+			match kv[0]:
+				"boss":
+					v = Travel.bosses_slain.has(kv[1])
+				"seal":
+					v = Travel.seals_broken.has(kv[1])
+				"flag":
+					v = bool((Travel.story.get("flags", {}) as Dictionary).get(kv[1], false))
+				_:
+					v = term(kv[0], kv[1])
+			if v == null or bool(v) == neg:
+				ok = false
+				break
+		if ok:
+			return true
+	return false
 
 
 static func _toast(s: String) -> void:

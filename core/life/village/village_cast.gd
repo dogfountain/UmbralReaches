@@ -114,6 +114,9 @@ const CAST := {
 		"schedule": {"dusk": "round", "work": "rest", "midnight": "round", "late": "rest", "rain": "wet"},
 		"routines": {
 			"round": [{"lamps": true}],
+			# the Hearthward race (30 Nov, B1.3): he comes to the rail to call the start, as the herald says (village.gd routine_for)
+			"race": [{"go": "reed_garden"}, {"act": "watch", "at": "reed_garden", "face": Vector2(22.0, 46.0), "t": [40.0, 60.0]},
+				{"act": "look_up", "at": "reed_garden", "face": Vector2(22.0, 46.0), "t": [8.0, 12.0]}],
 			"wet": [{"act": "chat", "at": "keg_w", "face": "%col", "t": [10.0, 14.0]}, {"hide": "keg_in", "t": [30.0, 45.0]}],
 			"rest": [
 				{"act": "chat", "at": "keg_w", "face": "%col", "t": [14.0, 20.0], "if": "v:wrights_home"},

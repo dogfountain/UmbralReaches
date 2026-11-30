@@ -151,11 +151,15 @@ static func warm_begin(list: Array, maker: Callable, script_path: String, thread
 ## save its meshes to the cache and hold them for make(). Safe to call twice.
 static func warm_finish(h: Dictionary, tree: SceneTree) -> void:
 	var group := int(h.get("group", -1))
-	if group < 0:
+	if group < 0 or bool(h.get("finishing", false)):
 		return
-	h.group = -1
+	h.finishing = true                      # (one finisher; the group id stays until it has been waited for, so
+	                                        # warm_abandon_all still waits for and frees a batch abandoned meanwhile: perf audit PERF-13)
 	while not WorkerThreadPool.is_group_task_completed(group):
 		await tree.process_frame
+		if int(h.get("group", -1)) != group:
+			return                          # warm_abandon_all waited for it and freed its rigs meanwhile
+	h.group = -1
 	WorkerThreadPool.wait_for_group_task_completion(group)
 	var miss: Array = h.miss
 	for i in miss.size():

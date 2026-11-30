@@ -57,7 +57,7 @@ const CAST := {
 const CONV := {
 	"tansy": {"name": "Ansel Tansy", "start": [["!met:tansy", "meet"], ["", "hub"]], "nodes": {
 		"meet": {"say": "Don't mind me. I stop. I walk ten steps and I stop and I look round at it. Forty years walking toward that mountain, and now I'm walking away I can't stop looking.", "next": "meet2"},
-		"meet2": {"say": "Ansel. Ansel Tansy, of nowhere now. I got as far as the Stair's foot the winter of the Night. Everybody in front of me went up. I had a stone in my boot. That's the whole of my story.", "do": "met:tansy", "next": "hub"},
+		"meet2": {"say": "Ansel. Ansel Tansy, of nowhere now. I got as far as the forty-first stone the winter of the Night. Everybody in front of me went on, east, and up. I had a stone in my boot. That's the whole of my story.", "do": "met:tansy", "next": "hub"},
 		"hub": {"say_if": [
 			["boss:ascended_warden", "He's down, they say. The one at the top. I thought I'd feel lighter. I feel like a man who missed his cart and then heard it went into the river."],
 			["", "The chapel's on the left, past the wall. I kneel there going and coming. The Kindlers never asked me what I believed. That's the nicest thing a church ever did for me."],

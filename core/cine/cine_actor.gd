@@ -39,6 +39,12 @@ static func hook(actor: Node, kind: StringName, fn: Callable) -> void:
 	actor.set_meta(&"cine_hooks", h)
 
 
+## The answer `actor` registered for a cue kind (an empty Callable when none). Public, so the conversation's frame needs no
+## private call into this class (30 Nov: audit CAM-26).
+static func hook_of(actor: Node, kind: StringName) -> Callable:
+	return _hook(actor, kind)
+
+
 static func _hook(actor: Node, kind: StringName) -> Callable:
 	if not actor.has_meta(&"cine_hooks"):
 		return Callable()

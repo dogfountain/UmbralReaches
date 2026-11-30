@@ -17,6 +17,7 @@ const QuestBook := preload("res://core/story/quest_book.gd")
 const QuestDB := preload("res://core/story/quest_db.gd")
 const Story := preload("res://core/story/story.gd")
 const AurelLines := preload("res://core/story/aurel_lines.gd")
+const CineLibStory := preload("res://core/cine/cine_lib_story.gd")
 
 const MIN_GAP := 75.0              ## seconds between two lines on the open ground
 const GOLD := Color(1.0, 0.9, 0.62)
@@ -31,9 +32,9 @@ const LINES := {
 	"boss_bone_abbot": "Osric counted them for me. A faithful man. Eleven thousand, and each one meant to come through. Now nobody is counting.",
 	"boss_r37_hierarch": "That was my voice in the horn. A boy held the note for me, nine winters. I never asked him to. ...I never asked.",
 	"boss_r37_anchoress": "She prayed the sky still. It did not still. Do not think the prayer failed. The door failed. I built it.",
-	"bell": "A bell, rung the right way up. Her mother's order. She always did know the order of things.",
+	"bell": "A bell, rung the right way up. The Founder's order. She always did know the order of things.",
 	"bells_3": "Three of them now, and I am lighter. I do not know what it is I am letting go of. Is it the door?",
-	"rift": "You are on the Stair. Four thousand steps and the last of them gone. Come up the way you came. I will not call it again.",
+	"rift": "You are on the Stair. Four thousand steps and the last of them gone. Come up the way you came.",
 	"summit": "Nearer. Say nothing; the door listens better to silence. I have had nine winters to learn it.",
 	"reaches": "Come east and be counted. I wrote that. Did anyone? I think it was a clerk, who was afraid of me, and wrote it kindly.",
 	"lamps": "Lamps on the road again. I forbade them. I stood on the Stair and forbade them, and the dark was grateful.",
@@ -122,9 +123,17 @@ func _process(delta: float) -> void:
 		return
 	story.set_flag(_key(id))
 	_since = 0.0
-	story.ui.narrate(["Aurel: \"%s\"" % String(LINES[id])])
+	story.ui.narrate(["%s: \"%s\"" % [speaker(), String(LINES[id])]])
 	BellVoice.ring(self, -12.0, -12.0, 0.2)
 	_babble(String(LINES[id]))
+
+
+## Who the voice is, on screen. LORE.md's staged reveal: nobody in the valley names the one who holds the door until a great
+## one is down (then the keep and Brannoc do: "If that's him up there"), or the third edict has been read on the rim. Before
+## that the sky speaks unnamed; the bar names him AUREL, HIERARCH in the last fight's third phase either way. One rule for the
+## quiet-moment lines and the scenes: the cutscene library's (core/cine/cine_lib_story.gd aurel_who).
+static func speaker() -> String:
+	return CineLibStory.aurel_who()
 
 
 ## A cutscene's moment (core/cine): the line is the scene's own subtitle, so here only the bell stroke and the babble, and the line

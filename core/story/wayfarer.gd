@@ -128,6 +128,7 @@ func rebuild() -> void:
 		m.global_position = m.anchor
 		m.tint = TINT
 		m.add_to_group(&"landmark_beacon")
+		m.add_to_group(&"way_mark")                 # the compass tells a way mark by its group, not its name (MAP-22, compass_feed.gd:115)
 		_marks.append(m)
 
 

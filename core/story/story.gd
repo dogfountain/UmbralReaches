@@ -42,8 +42,6 @@ const HudPrefsOpen := preload("res://ui/hud_prefs.gd")
 const BellVoice := preload("res://core/story/bell_voice.gd")
 const DrainBeat := preload("res://core/story/drain_beat.gd")
 
-signal objectives_changed
-
 var ui: CanvasLayer
 var log_ui: CanvasLayer           ## the tasks' banner and ledger (ui/quest_log.gd)
 var offer_ui: CanvasLayer         ## r33: the accept / turn-in screens (ui/quest_offer.gd)
@@ -115,11 +113,8 @@ func _ready() -> void:
 	ui.closed.connect(_on_closed)
 	Events.brazier_kindled.connect(func(b: Node3D) -> void:
 		if String(b.name) in QuestDB.BRAZIERS:
-			_lit[String(b.name)] = true
-		objectives_changed.emit())
-	Events.seal_broken.connect(func(_id: String) -> void: objectives_changed.emit())
+			_lit[String(b.name)] = true)
 	Events.boss_slain.connect(_on_boss)
-	Events.item_gained.connect(func(_id: String, _a: int, _t: int) -> void: objectives_changed.emit())
 	# an older save with progress already made: the arrival has happened
 	if not flag("arrived") and (not Travel.bosses_slain.is_empty() or not Travel.seals_broken.is_empty()):
 		set_flag("arrived")
@@ -178,7 +173,6 @@ func set_flag(id: String, on := true) -> void:
 		f[id] = true
 	else:
 		f.erase(id)
-	objectives_changed.emit()
 	Travel.save_soon()
 
 
@@ -251,6 +245,14 @@ func talk(conv_id: String, npc: Node3D = null, player: Node3D = null) -> bool:
 	var start := DialogueDB.start_node(conv_id, world())
 	if start == "":
 		return false
+	# Brannoc's bell (the third act's turn, both keepers down: the door is hung to a bell, not a crown) is a scene first, once
+	# (core/cine/cine_lib_story.gd brannoc_bell, subtitled from his node "reveal"); the conversation opens when it ends
+	if conv_id == "brannoc" and QuestDB.test("boss:thornwarden,boss:bone_abbot", world()) and not flag("cine_brannoc_bell") \
+			and is_instance_valid(npc) and Cine.enabled():
+		var sc := Cine.play(self, "brannoc_bell", {"npc": npc})
+		if sc != null:
+			sc.finished.connect(func(_s: bool) -> void: talk(conv_id, npc, player), CONNECT_ONE_SHOT)
+			return true
 	_conv = conv_id
 	_npc = npc if is_instance_valid(npc) else null
 	_player = player
@@ -359,7 +361,6 @@ func _end() -> void:
 	if is_instance_valid(ui) and ui.is_open():
 		ui.close()
 	Travel.save_soon()
-	objectives_changed.emit()
 	if _quest_after != "":
 		var qa := _quest_after
 		_quest_after = ""
@@ -377,26 +378,28 @@ func _end() -> void:
 			night.finished.connect(func(_skipped: bool) -> void: _ending_card())
 		else:
 			_ending_card()
-	# r36 Act III: the epilogue's card, by what was done with the latch
-	elif was == "keep" and flag("epilogue_told") and not flag("epilogue_card"):
-		set_flag("epilogue_card")
-		match QuestBook.pick("the_latch"):
-			"latched":
-				Events.zone_entered.emit("THE DOOR IS LATCHED", "Nothing climbs. Nothing comes down.")
-			"broken":
-				Events.zone_entered.emit("THE DOOR IS GONE", "Only the sky, and the fire under it")
-			_:
-				Events.zone_entered.emit("THE DOOR IS ON THE LATCH", "The ones above may come home")
-
-
-func _ending_card() -> void:
-	Events.zone_entered.emit("THE DOOR IS SHUT", "Hearthward keeps its fire")
-	if not flag("credits_seen"):
+	# the finale's one order (quest_chains_ending.gd): the Long Walk's verdict and the keep's credit lines, then the one credits
+	# screen, once (replayable from the Chronicle page)
+	elif was == "keep" and flag("credits_told") and not flag("credits_seen"):
 		set_flag("credits_seen")
-		get_tree().create_timer(9.0, true, true).timeout.connect(func() -> void:
+		get_tree().create_timer(2.5, true, true).timeout.connect(func() -> void:
 			var np := NightPanel.panel(get_tree())
 			if np != null:
-				np.show_credits())
+				np.show_credits(), CONNECT_ONE_SHOT)
+
+
+## The ending's one card, after the keep's last talk: what the door is now, by what was done with its latch on the dais
+## (quest the_latch); a door shut and not yet latched reads as shut.
+func _ending_card() -> void:
+	match QuestBook.pick("the_latch"):
+		"latched":
+			Events.zone_entered.emit("THE DOOR IS LATCHED", "Nothing climbs. Nothing comes down.")
+		"broken":
+			Events.zone_entered.emit("THE DOOR IS GONE", "Only the sky, and the fire under it")
+		"open":
+			Events.zone_entered.emit("THE DOOR IS ON THE LATCH", "The ones above may come home")
+		_:
+			Events.zone_entered.emit("THE DOOR IS SHUT", "Hearthward keeps its fire")
 
 
 func _on_closed() -> void:
@@ -527,6 +530,7 @@ func _stage_opening(hud_node: Node) -> void:
 		await get_tree().create_timer(1.2, true, true).timeout
 		if is_instance_valid(ui):
 			ui.narrate([DialogueDB.OPENING[1]])
+			DrainBeat.played = false
 			DrainBeat.play(self, ui.narrate)             # the cold arrives: the green's people go in, the Keg looks at its door
 		# the last line is the first objective in words: said only while it still is (a quick wanderer has met the keep)
 		w = 0.0
@@ -556,6 +560,7 @@ func _play_opening(hud: HudUI, p: Node3D) -> bool:
 	Profile.ensure()
 	var again := Profile.endings > 0                  # a New Game after an ending: the second night's opening
 	var lines: Array = DialogueDB.OPENING_AGAIN if again else DialogueDB.OPENING
+	DrainBeat.played = false                          # (a second new game in one session shows it again)
 	var shot: OpeningShot = OpeningShot.new()
 	add_child(shot)
 	if not shot.begin(p, again):
@@ -581,6 +586,8 @@ func _play_opening(hud: HudUI, p: Node3D) -> bool:
 	var skipped: bool = await shot.finished
 	if not is_inside_tree() or not is_instance_valid(hud):
 		return true
+	if skipped and is_instance_valid(ui) and not DrainBeat.played:
+		DrainBeat.play(self, ui.narrate)                 # a skipped shot still shows the drain: the premise, happening to the green
 	if skipped and is_instance_valid(ui) and not said[0] and not flag("met_keep"):
 		ui.narrate([lines[2]])                           # a skipped shot still says where to go
 	hud.hold_opening(false)
@@ -588,7 +595,6 @@ func _play_opening(hud: HudUI, p: Node3D) -> bool:
 
 
 func _on_boss(id: String) -> void:
-	objectives_changed.emit()
 	if id == "ascended_warden" and not flag("ending_seen"):
 		get_tree().create_timer(9.5, true, true).timeout.connect(_ending)      # after the 9 s spin tween, the bar dropped; a breath of silence
 
@@ -628,6 +634,7 @@ func _ending_tick(d: float) -> void:
 	elif _end_step == 2 and _end_t >= 2.4:
 		ui.narrate(DialogueDB.ENDING.slice(1))
 		_end_step = 0
+		set_flag("ending_rung")                    # the bell has rung: the latch-stone on the dais may be found now (quest the_latch)
 
 
 ## The one bell. r35: a great bell of its own (boss_themes.gd great_bell: a tower bell's partials on

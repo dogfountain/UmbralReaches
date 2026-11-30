@@ -7,7 +7,7 @@ const LINES := {
 	"bolt": "The bolt leaves your hand the colour of the sky's wound. It does not feel like throwing. It feels like giving back.",
 	"lance": "The lance is a held breath let out as a line. Something old in you knew the shape before you did.",
 	"nova": "The nova opens like a door. You do not look at what is in the doorway.",
-	"peal": "Her mother's order, bottom to top. The air rings like a thing that has been waiting to be struck right.",
+	"peal": "The Founder's order, bottom to top. The air rings like a thing that has been waiting to be struck right.",
 	"step": "A step through the sky's side. For an instant the world is a room you are leaving, and the dark behind you is very pleased.",
 	"tether": "You hold it by a thread you did not know you had. It holds you back, a little. That is how you know it is yours.",
 	"ward": "The ward is a small, clean, warm light, and it is the only spell that does not feel borrowed.",
@@ -18,9 +18,13 @@ const LINES := {
 
 const Story := preload("res://core/story/story.gd")
 const DialogueUI := preload("res://ui/dialogue.gd")
+const StaminaScript := preload("res://core/player/stamina.gd")
+
+const FIGHT_HUSH := 6000           ## ms: a fight's first seconds (from the first cast seen in it) say nothing
 
 var _story: Story
 var _t := 0
+var _fight_at := 0                 ## ms the fight under way was first seen at a cast (0: none)
 
 
 func _ready() -> void:
@@ -37,6 +41,15 @@ func _on_cast(id: StringName) -> void:
 	if _story.flag(key):
 		return
 	var now := Time.get_ticks_msec()
+	var pl := get_tree().get_first_node_in_group(Groups.PLAYER)
+	var st := pl.get_node_or_null("Stamina") as StaminaScript if pl != null else null
+	if st != null and st.in_fight():
+		if _fight_at == 0:
+			_fight_at = now
+		if now - _fight_at < FIGHT_HUSH:
+			return
+	else:
+		_fight_at = 0
 	var ui := _story.ui as DialogueUI
 	if now - _t < 20000 or ui == null or not is_instance_valid(ui) or ui.is_open() or ui.narrating():
 		return

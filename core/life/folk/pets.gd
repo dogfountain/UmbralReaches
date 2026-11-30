@@ -1,5 +1,5 @@
 extends Node3D
-## THE VILLAGE'S ANIMALS (folk stage): three dogs and two cats, a MultiMesh each (the wildlife's own creature shader and
+## THE VILLAGE'S ANIMALS (folk stage): four dogs and two cats, a MultiMesh each (the wildlife's own creature shader and
 ## the same gait rig, so a gait, a head and a tail are drawn by the GPU: nothing here but five formulas). Hearthward's dogs
 ## belong to someone: each follows its person at a trot (a run when far behind), sits when they stop, sniffs about, and
 ## comes to the wanderer when he is near, circles him and sits at his feet. They bark at any foe within 28 m (the
@@ -8,6 +8,11 @@ extends Node3D
 ## him, grooming, stretching, and leaping to another roof when he runs close. All rates are formulas of dt, the body
 ## turns and speeds ease with `1 - exp(-k dt)`; nothing runs beyond SLEEP_R metres from the camera. The dogs and the cats
 ## have bodies of their own (wildlife/life_pet_mesh.gd, in the fox's frame so the creature shader's gait is shared): two MultiMeshes.
+## (30 Nov) The dogs are heard: each bark of the BARK state is a bark (village_audio.gd), within earshot of the camera. They run
+## for the Keg in the Gloom tide too (their people have fled: they sat on the empty green), they bark only at a foe that is alive
+## and seen (FoeIndex, not the whole Realm's foe group twice a second each), and a dog that meets a wall on its way turns along it
+## (a ray ahead on the physics tick). The cats keep three roofs and never share one; a leap's arc and time follow its length,
+## and a roof too far to leap to is not leapt to. The Living Night setting no longer takes them away (it thins the crowd only).
 
 const TickPhase := preload("res://core/util/tick_phase.gd")
 const Kit := preload("res://core/life/wildlife/life_kit.gd")
@@ -15,12 +20,16 @@ const Group := preload("res://core/life/wildlife/life_group.gd")
 const Reg := preload("res://core/world/night_life/night_registry.gd")
 const Windows := preload("res://core/world/night_life/living_windows.gd")
 const Roles := preload("res://core/life/folk/folk_roles.gd")
+const VAudio := preload("res://core/life/village/village_audio.gd")
+const FoeIndex := preload("res://core/enemy/foe_index.gd")
 
 enum { FOLLOW, SIT, SNIFF, BARK, GREET, HIDE, ROOF, GROOM, STRETCH, LEAP, STARE }
 
 const SLEEP_R := 130.0
 const GAIT_K := 2.6                        ## gait radians per metre (the fox's)
 const BARK_R := 28.0
+const HEAR_R := 45.0                       ## a bark is played within this of the camera
+const LEAP_MAX := 9.0                      ## a cat leaps to a roof no further than this
 const DOGS := ["watchman", "porter", "talk_b", "shepherd"]       ## whose dogs they are (folk ids)
 
 var ctx: Dictionary = {}
@@ -52,8 +61,12 @@ var _t := PackedFloat32Array()             ## time in the state
 var _next := PackedFloat32Array()          ## state clock to the next idle thing
 var _owner: Array = []                     ## folk id (dogs) or ""
 var _ground := PackedFloat32Array()
-var _spots: Array = []                     ## cats: [Vector3 roof, Vector3 roof]
+var _spots: Array = []                     ## cats: the roofs (Vector3), up to three
 var _at := PackedInt32Array()              ## cats: which roof
+var _from := PackedInt32Array()            ## cats: the roof a leap left
+var _bark_t := PackedFloat32Array()        ## dogs: seconds to the next bark's sound
+var _turn := PackedFloat32Array()          ## dogs: a turn along a wall met on the way (rad, eases off)
+var _foes: Array = []                      ## per dog: the foe it barks at (Vector3) or INF, from _watch
 
 
 func _ready() -> void:
@@ -63,9 +76,6 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
-	visible = Reg.enabled
-	if not Reg.enabled:
-		return
 	if not _built:
 		return                                  # (built on the physics tick: the cats' roofs are found by ray)
 	var cam := get_viewport().get_camera_3d()
@@ -96,11 +106,12 @@ func _process(delta: float) -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if not _built and Reg.enabled:
+	if not _built:
 		_build_step(delta)
 
 
-## The dogs' ground, every 0.3 s: as _step's ray, for all of them on one physics tick.
+## The dogs' ground, every 0.3 s: as _step's ray, for all of them on one physics tick. And a ray ahead of each moving dog at
+## its chest: a wall or a post there and it turns along it for a moment (it walked through the houses after its person).
 func _ground_rays() -> void:
 	var sp := Phys.space(self)
 	if sp == null:
@@ -110,6 +121,19 @@ func _ground_rays() -> void:
 			var hit := sp.intersect_ray(PhysicsRayQueryParameters3D.create(_pos[i] + Vector3(0, 3, 0), _pos[i] + Vector3(0, -6, 0), Layers.WORLD))
 			if not hit.is_empty():
 				_ground[i] = (hit.position as Vector3).y
+			if _spd[i] > 0.4:
+				_wall_ray(sp, i)
+
+
+func _wall_ray(sp: PhysicsDirectSpaceState3D, i: int) -> void:
+	var fwd := Vector3(-sin(_yaw[i]), 0.0, -cos(_yaw[i]))
+	var from := _pos[i] + Vector3.UP * 0.35
+	var hit := sp.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + fwd * (0.9 + _spd[i] * 0.3), Layers.WORLD | Layers.PROPS))
+	if hit.is_empty():
+		return
+	var n: Vector3 = hit.normal
+	var side := signf(fwd.cross(Vector3.UP).dot(n))          # turn the way the wall leans off
+	_turn[i] = (1.25 if side >= 0.0 else -1.25)
 
 
 ## Once the folk are standing and the houses are known: the pets are made in one go (the fox body is a cache hit).
@@ -130,6 +154,7 @@ func _build_step(delta: float) -> void:
 		for c in 2:
 			var i := _add(1, roofs[c] as Vector3, "")
 			_at[i] = c
+			_from[i] = c
 			_state[i] = ROOF
 	_n = _kind.size()
 	if _n == 0:
@@ -165,6 +190,10 @@ func _add(kind: int, p: Vector3, owner_id: String) -> int:
 	_owner.append(owner_id)
 	_ground.append(p.y)
 	_at.append(0)
+	_from.append(0)
+	_bark_t.append(randf() * 0.5)
+	_turn.append(0.0)
+	_foes.append(Vector3.INF)
 	return _kind.size() - 1
 
 
@@ -188,27 +217,33 @@ func _roofs() -> Array:
 		var top: Vector3 = hit.position
 		if top.y > c.y + 2.2 and top.y < c.y + 9.0:
 			out.append(top + Vector3(0.0, 0.02, 0.0))
-		if out.size() >= 2:
+		if out.size() >= 3:
 			break
 	return out
 
 
-## The nearest foe within bark range, twice a second.
-func _watch(cp: Vector3) -> void:
+## Each dog's nearest foe within bark range, twice a second: alive and seen (a corpse or a camp foe asleep out of sight set them
+## all barking), from the foe index round the dog (not the whole Realm's foe group, twice a second, for each dog).
+func _watch(_cp: Vector3) -> void:
 	_foe = Vector3.INF
-	var best := BARK_R * BARK_R
-	for n: Node in get_tree().get_nodes_in_group(Groups.ENEMY):
-		var e := n as Node3D
-		if e == null or not e.is_inside_tree():
+	for i in _n:
+		if _kind[i] != 0:
 			continue
-		for i in _n:
-			if _kind[i] != 0:
+		var best := BARK_R * BARK_R
+		var at := Vector3.INF
+		for n: Node3D in FoeIndex.around(get_tree(), _pos[i], BARK_R):
+			var e := n as Enemy
+			if e == null or not e.is_alive() or not e.is_visible_in_tree():
 				continue
 			var d2 := e.global_position.distance_squared_to(_pos[i])
 			if d2 < best:
 				best = d2
-				_foe = e.global_position
-	_hidden_all = float(ctx.get("eclipse", 0.0)) > 0.5
+				at = e.global_position
+		_foes[i] = at
+		if at != Vector3.INF:
+			_foe = at
+	# the moon going out, or the Gloom tide: their people have gone in, and so do they
+	_hidden_all = float(ctx.get("eclipse", 0.0)) > 0.5 or bool(ctx.get("alarm", false))
 
 
 ## The folk by id, from the stage's list (rebuilt when it grows): a dog's owner was found by reading the id of every
@@ -256,10 +291,18 @@ func _step(i: int, dt: float, ray: bool) -> void:
 				pitch_to = -0.8
 				head_to = 0.35 * sin(_t[i] * 1.7)
 			BARK:
-				want_yaw = atan2(-(_foe.x - p.x), -(_foe.z - p.z)) if _foe != Vector3.INF else _yaw[i]
+				var fp: Vector3 = _foes[i]
+				want_yaw = atan2(-(fp.x - p.x), -(fp.z - p.z)) if fp != Vector3.INF else _yaw[i]
 				var pulse := pow(maxf(0.0, sin(_t[i] * 7.0)), 3.0)
 				pitch_to = 0.15 + 0.3 * pulse
 				tilt_to = 0.12 * pulse
+				_bark_t[i] -= dt
+				if _bark_t[i] <= 0.0:
+					_bark_t[i] = randf_range(0.6, 1.3)          # a bark with each throw of the head, not in step with the others
+					var cam := get_viewport().get_camera_3d()
+					if cam != null and cam.global_position.distance_squared_to(p) < HEAR_R * HEAR_R:
+						var head := p + Vector3(-sin(_yaw[i]), 0.0, -cos(_yaw[i])) * 0.4 + Vector3.UP * 0.45
+						VAudio.play("bark", head, -9.0, 0.9 + 0.08 * float(i))
 			GREET:
 				head_to = _look_at(i, player, 8.0)
 				pitch_to = 0.1
@@ -269,7 +312,8 @@ func _step(i: int, dt: float, ray: bool) -> void:
 			var tgt := _dog_target(i, player)
 			var to := Vector2(tgt.x - p.x, tgt.z - p.z)
 			if to.length() > 0.2 and _spd[i] > 0.1:
-				want_yaw = atan2(-to.x, -to.y)
+				want_yaw = atan2(-to.x, -to.y) + _turn[i]          # (along a wall met on the way)
+		_turn[i] = move_toward(_turn[i], 0.0, dt * 1.6)
 	else:
 		_cat(i, dt, st, player)
 		st = _state[i]
@@ -372,7 +416,8 @@ func _dog(i: int, dt: float, st: int, player: Vector3) -> void:
 		_t[i] = 0.0
 		return
 	# a foe near: bark at it until it has gone
-	if _foe != Vector3.INF and p.distance_to(_foe) < BARK_R:
+	var fp: Vector3 = _foes[i]
+	if fp != Vector3.INF and p.distance_to(fp) < BARK_R:
 		if st != BARK:
 			_state[i] = BARK
 			_t[i] = 0.0
@@ -426,11 +471,12 @@ func _cat(i: int, _dt: float, st: int, player: Vector3) -> void:
 				_state[i] = ROOF
 				_t[i] = 0.0
 		LEAP:
-			# a parabola between two roofs
-			var from: Vector3 = _spots[1 - _at[i]]
+			# a parabola between two roofs: its time and its arc grow with the gap
+			var from: Vector3 = _spots[_from[i]]
 			var to: Vector3 = _spots[_at[i]]
-			var u := clampf(_t[i] / 1.1, 0.0, 1.0)
-			_pos[i] = from.lerp(to, u) + Vector3(0.0, 1.6 * sin(PI * u), 0.0)
+			var gap := from.distance_to(to)
+			var u := clampf(_t[i] / clampf(0.45 + gap * 0.09, 0.6, 1.3), 0.0, 1.0)
+			_pos[i] = from.lerp(to, u) + Vector3(0.0, (0.5 + gap * 0.12) * sin(PI * u), 0.0)
 			_yaw[i] = lerp_angle(_yaw[i], atan2(-(to.x - from.x), -(to.z - from.z)), 0.3)
 			_tilt[i] = lerpf(_tilt[i], lerpf(0.6, -0.5, u), 0.4)
 			if u >= 1.0:
@@ -438,8 +484,28 @@ func _cat(i: int, _dt: float, st: int, player: Vector3) -> void:
 				_t[i] = 0.0
 
 
+## To another roof near enough that no other cat sits on (30 Nov: both cats shared two roofs, so a leap could land one on
+## the other's). None free: it stares instead.
 func _leap(i: int) -> void:
-	_at[i] = 1 - _at[i]
+	var best := -1
+	var bd := LEAP_MAX
+	for r in _spots.size():
+		if r == _at[i]:
+			continue
+		var taken := false
+		for j in range(_nd, _n):
+			if j != i and _at[j] == r:
+				taken = true
+		var d := (_spots[r] as Vector3).distance_to(_spots[_at[i]] as Vector3)
+		if not taken and d < bd:
+			bd = d
+			best = r
+	if best < 0:
+		_state[i] = STARE
+		_t[i] = 0.0
+		return
+	_from[i] = _at[i]
+	_at[i] = best
 	_state[i] = LEAP
 	_t[i] = 0.0
 

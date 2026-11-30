@@ -36,7 +36,7 @@ const QUESTS := {
 		"reward": {"ash": 40, "items": {"relic_fragment": 2, "ember_shard": 1}},
 		"choose": [{"set": "kindler", "slot": "lantern", "rarity": 3}, {"set": "kindler", "slot": "focus", "rarity": 3}, {"set": "kindler", "slot": "vestment", "rarity": 3}],
 		"outcome": {"": "Penn climbed to the barn's loft with his tally-stick and watched the two beacons burn until dawn, one over the hamlet and one over the Arches, each in sight of the other. Nothing came down the water road. At first light he wrote the day's tithe in the roll: two fires, kept. Then he went out and told the strips, one by one, that somebody had lit the way."}},
-	"ds_unmade": {"name": "The One I Didn't Make", "giver": "dilly", "zone": "deepsouth", "offer": true,
+	"ds_unmade": {"name": "The One I Didn't Make", "giver": "dilly", "zone": "deepsouth", "offer": true, "avail": "qd:ds_water_road",
 		"where": "Dilly, on the green at Fallowmere",
 		"text": "Dilly makes the scarecrows, and every one faces the road so the fields know somebody is looking. One in the far strips faces the house, wears a reeve's coat of the old Order cut, and she did not make it. It walks when nobody is watching the fields, her mam says. Dilly has asked everyone to deal with it, and everyone has asked Dilly to keep out of the far strips. She has been three times, to look at its face.",
 		"steps": [
@@ -67,9 +67,9 @@ const QUESTS := {
 			"turn": "Dilly drew a new face on the sack, a small plain one, and tied the coat back on its pole herself. 'That is Hale's coat,' Penn said at the barn door, not to anyone. 'Hale was reeve before me. He wore it to the Stair, to be counted.' Dilly said the scarecrow was hers now and it faced the road, like the others. The reeve said nothing, and stood a long time looking at his own field, and in the morning went out and straightened the pole.",
 			"burn": "You took the coat off the pole and burned it in the furrow, where the chalk was thickest. The sack stands bare on its marker, and Dilly has not drawn a face on it. 'It is just a scarecrow now,' she said, and did not sound as if she believed it. Penn watched the smoke go up from the barn's loft, and said Hale would not have minded a fire. Then he went to find out which of the coats on his own pegs was his.",
 			"": "Dilly drew a new face on the sack, a small plain one, and tied the coat back on its pole herself."}},
-	"ds_witchs_price": {"name": "The Witch's Price", "giver": "hesper", "zone": "deepsouth", "offer": true,
+	"ds_witchs_price": {"name": "The Witch's Price", "giver": "hesper", "zone": "deepsouth", "offer": true, "avail": "qd:ds_unmade",
 		"where": "Hesper Lark, at the farmhouse door in Fallowmere",
-		"text": "The well at Fallowmere is sweet and the bread is grey, and the Larks have had nine winters to learn which they mind. In the Southwood a witch lives in the roots of a fallen oak, and her price is paid in nails: you drive one into her stone yourself, and she takes what it costs. Hesper has the nail. She does not want to learn what it costs her. She wants somebody else to drive it, and to ask the question she cannot find the words for.",
+		"text": "The well at Fallowmere is sweet and the bread is grey, and the Larks have had nine winters to learn which they mind. In the Southwood a witch lives in the roots of a fallen oak, and her price is paid in nails: you drive one into her stone yourself, and she takes what it costs. Hesper has the nail. She does not want to learn what it costs her. She wants somebody else to drive it, and to ask the question she cannot find the words for. The Southwood is the whole Arches road east of her door, and she has never once walked it.",
 		"steps": [
 			{"kind": "find", "text": "Take the door-nail out of the farmhouse's own post"},
 			{"kind": "tracks", "r": 12.0, "label": "The burners' marks",
@@ -100,7 +100,7 @@ const QUESTS := {
 			"strips": "The far strips went flat in the night, every marker settling at once like a held breath let go. In the morning the field was only a field, and Wystan stood at its edge a long time with his spade on his shoulder. Hesper's bread stayed grey. 'Cheap at the price,' Wystan said, and he was the only one who said it. A cairn stands at the field's edge where the markers were.",
 			"nothing": "Hesper heard you had asked nothing, and sat down on the step with her hands in her apron. 'She'll want paying anyway,' she said. 'She'll come for the nail.' She did not say what she would pay. The post whistles at night where the nail was, and a nail-head stands bright in the earth by the step that nobody has put there.",
 			"": "Hesper held the door shut with her foot, and said nothing."}},
-	"ds_clapper": {"name": "Cobb's Clapper", "giver": "cobb", "zone": "deepsouth", "offer": true,
+	"ds_clapper": {"name": "Cobb's Clapper", "giver": "cobb", "zone": "deepsouth", "offer": true, "avail": "qd:ds_water_road",
 		"where": "Cobb Lark, at his fields' gate in Fallowmere",
 		"text": "The plough turned up a bell clapper in the south strip, the Order's mark on the iron. The Reeve said put it back, and Cobb did, and it came up again the next spring a furrow nearer the arches. A clapper wants its bell. The nearest the Order kept in the south is the castellum's water-bell, which rang the sluices open each dawn until the water stopped. Cobb will not carry it himself. He says it gets heavier the nearer the arches you go.",
 		"steps": [

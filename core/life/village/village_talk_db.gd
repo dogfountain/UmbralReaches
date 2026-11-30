@@ -33,7 +33,7 @@ const CONV := {
 		], "choices": [
 			{"text": "What are you making?", "to": "make"},
 			{"text": "Tell me about Edda.", "to": "edda", "once": true},
-			{"text": "You look like you want something.", "to": "ask", "if": "!q:edda_tongs,met:hild,flag:met_keep"},
+			{"text": "You look like you want something.", "to": "ask", "if": "!q:edda_tongs,met:hild,flag:met_keep,qd:keg_thief"},
 			{"text": "About Edda's tongs...", "to": "tongs_where", "if": "qat:edda_tongs:0|qat:edda_tongs:2"},
 			{"text": "Can you make something for me?", "to": "", "do": "shop:hild", "if": "v:svc_smith"},
 			{"text": "Could you forge for me?", "to": "forge_later", "if": "!v:svc_smith,met:hild"},
@@ -232,12 +232,11 @@ const CONV := {
 		]},
 		"journal": {"say": "You found the pages? Keep them. I don't want to read what I was.", "next": "hub"},
 	}},
-	"pell": {"name": "Pell", "start": [["", "hub"]], "nodes": {
+	"pell": {"name": "Pell", "start": [["met:pell", "again"], ["", "hub"]], "nodes": {
 		"hub": {"say": "(She does not answer. Her hands are held to the fire. One foot is bare. The other shoe has new stitches.)", "next": "hub2"},
-		"hub2": {"say_if": [
-			["met:pell", "(She does not look up.)"],
-			["", "(Very quietly, to the fire:) It isn't warm up there.", "met:pell"],
-		], "next": ""},
+		"hub2": {"say": "(Very quietly, to the fire:) It isn't warm up there.", "do": "met:pell", "next": ""},
+		"again": {"say": "(She does not answer. Her hands are held to the fire. One foot is bare. The other shoe has new stitches.)", "next": "again2"},
+		"again2": {"say": "(She does not look up.)", "next": ""},
 	}},
 	"wyck": {"name": "Wyck", "start": [["!met:wyck", "meet"], ["", "hub"]], "nodes": {
 		"meet": {"say": "Don't step on that. Bird. I bury them face down, so they don't fly up. The Rooted did that, before the abbey taught otherwise.", "next": "meet2"},
@@ -280,7 +279,7 @@ const CONV := {
 			["", "The Order wanted the dead stacked and counted. I lay them flat and leave them be. That's the difference."],
 		], "choices": [
 			{"text": "Whose grave is that?", "to": "whose"},
-			{"text": "Is there anything I can do?", "to": "ask", "if": "!q:names_yard,flag:met_keep"},
+			{"text": "Is there anything I can do?", "to": "ask", "if": "!q:names_yard,flag:met_keep,qd:keg_thief"},
 			{"text": "About the name-slates...", "to": "slates", "if": "qat:names_yard:0"},
 			{"text": "Goodbye.", "to": ""},
 		]},
@@ -359,7 +358,7 @@ const CONV := {
 			["qp:quarry_last:prayer", "'Here the faithful step off.' Cut on my own stone, deep as the Order cut it. I left the rest off. Somebody ought to say the Order's half out loud. I never said I'd say it kindly."],
 			["qd:quarry_last", "Here the faithful step off. I've had it cut on my own stone now. Under it: and the rest of us go home."],
 			["qd:quarry_picks", "The benches are quiet. I can hear the stone settle. It does that, when it isn't being cut."],
-			["qd:quarry_marks", "Wat, Dunny, my brother. I say them over at night. It's a short list. It used to be longer than the Stair."],
+			["qd:quarry_marks", "Hew, Dunny, my brother. I say them over at night. It's a short list. It used to be longer than the Stair."],
 			["", "They paid us by the stone. A coin a block. Four thousand steps and I couldn't tell you what was at the top of them."],
 		], "choices": [
 			{"text": "What happened to the cutters?", "to": "cutters", "once": true},

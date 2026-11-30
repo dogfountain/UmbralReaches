@@ -8,8 +8,9 @@ extends RefCounted
 const Life := preload("res://core/npc/npc_life.gd")
 const Idle := preload("res://core/life/village/villager_idle.gd")
 const More := preload("res://core/life/folk/folk_more.gd")
+const Rig := preload("res://core/life/village/villager_rig.gd")
 
-const SCALE := 1.1                         ## VillagerRig.SCALE
+const SCALE := Rig.SCALE                   ## (read from the rig, 30 Nov: a copy here would sink or float every seated and kneeling pose if it changed)
 const B_SPINE := 1
 const B_CHEST := 2
 const B_HEAD := 3
@@ -99,7 +100,7 @@ static func pose_calc(a: Variant, dt: float) -> void:
 	# the overlays: a wave at the wanderer, a nod to someone passing
 	var wv := 0.0
 	if float(a.wave_t) > 0.0:
-		var total := 2.6
+		var total: float = a.wave_len                 # (the wave's own length: the trader's 2.2 s wave started with the arm nearly up)
 		wv = smoothstep(0.0, 0.45, float(a.wave_t)) * smoothstep(0.0, 0.45, total - float(a.wave_t))
 		_wave(a, r, k, wv, free_r, free_l)
 	if float(a.nod_t) > 0.0:

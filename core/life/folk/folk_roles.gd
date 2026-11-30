@@ -7,17 +7,22 @@ extends RefCounted
 ##   kid_*       three children: a game of tag round the green (the one who is it chases, the others dodge and flip
 ##               direction; a tag is a cheer) alternating with hide and seek (the seeker counts with eyes covered,
 ##               the others run to the braziers and crouch, the seeker visits each spot and finds them)
-##   watchman    a slow round of the green with a lantern, stopping at the braziers to raise it and peer out
-##   fiddler     plays a tune on the Keg's step, rests between tunes
+##   watchman    a slow round of the green with a lantern, stopping every 14-19 s on the ring to raise it and peer out
+##               over the dark (30 Nov: the comment said "at the braziers"; the braziers are inside his ring)
+##   fiddler     plays a reel on the Keg's step, rests between tunes: heard (village_audio.gd "fiddle", a phrase after
+##               a phrase while he plays, within FIDDLE_HEAR of the camera; 30 Nov, NPC-1: he played in silence)
 ##   dancer      dances to the fiddle round a small ring, stands and listens when he rests
 ##   mourner     kneels at the graves, now and then rises and stands a while
 ##   netmender   mends a net on her knees
-##   talk_a/b    two people on logs, in talk: the speaker's hands tell it, the other nods
+##   talk_a/b    two people on logs, in talk: the speaker's hands tell it (and their voice: babble on their turn), the other nods
 ## Every person: a wave at the wanderer in front and near (more often the better the village regards him), a nod to
 ## anyone passing, the eclipse (a look up, a hand to the chest), and the alarm (everyone runs for the Keg). Static.
 const Cast := preload("res://core/life/village/village_cast.gd")
 const More := preload("res://core/life/folk/folk_more.gd")
 const Trades := preload("res://core/life/folk/folk_trades.gd")          ## the settlements' routines, reactions and trades (docs/world_aaa/settlements.md)
+const VAudio := preload("res://core/life/village/village_audio.gd")     ## the fiddler's reel
+
+const FIDDLE_HEAR := 40.0                  ## the reel is played within this of the camera
 
 const GREEN := Vector2(0.0, 33.0)          ## the green round the spawn brazier
 const RING := 4.3                          ## the children's ring
@@ -71,7 +76,7 @@ static func tick(a: Variant, dt: float) -> void:
 			a.has_goal = false
 		"talk_a", "talk_b":
 			_talker(a, dt)
-		"drunk", "woodcutter", "smith", "lamplighter", "shepherd", "priest":
+		"drunk", "woodcutter", "smith", "lamplighter", "shepherd", "priest", "guard":
 			More.tick(a, dt)
 		"kid":
 			pass                                     # the game moves the children (Roles.game, run by the stage)
@@ -109,7 +114,11 @@ static func _social(a: Variant, dt: float) -> void:
 			# the better the village regards him, the readier the wave (0.3 of the time with no regard, nearly always at full)
 			var chance := 0.3 + 0.65 * float(ctx.get("regard", 0.0))
 			if randf() < chance:
-				a.start_wave()
+				if String(a.look.get("r", "")) == "" or String(a.look.get("l", "")) == "":
+					a.start_wave()
+				else:
+					a.start_nod()                 # both hands full (the watchman's staff and lantern, a lamplighter's pole): a nod, not a mute wave
+					a.wave_cd = 50.0 + randf() * 40.0
 				Trades.greet(a)                   # a word of babble with the wave
 			else:
 				a.wave_cd = 20.0
@@ -124,7 +133,7 @@ static func _social(a: Variant, dt: float) -> void:
 
 static func _sweeper(a: Variant) -> void:
 	a.has_goal = false
-	a.face = PI
+	a.face = float(a.data.get("face", PI))                 # her step's way out (a town's: folk_stage.gd _sweep_face), not always south
 	var c := fposmod(float(a._t), 30.0)
 	a.act = "sweep" if c < 22.0 else "stand"
 
@@ -191,6 +200,18 @@ static func _fiddler(a: Variant, dt: float) -> void:
 	a.phase = move_toward(float(a.phase), 1.0 if playing else 0.0, dt * 0.9)
 	a.ctx["music_" + String(a.data.get("group", "h"))] = float(a.phase)
 	a.face = float(a.data.get("face", 0.0))
+	# the reel, a phrase at a time while the bow is up (each town's fiddler a little higher or lower than Hearthward's)
+	var d: Dictionary = a.data
+	var left: float = float(d.get("tune", 0.0)) - dt
+	if left <= 0.0:
+		left = 0.0
+		if playing and float(a.phase) > 0.8 and c < 42.0 - VAudio.FIDDLE_LEN * 0.5 and not bool(d.get("hush", false)):
+			var cam := (a as Node).get_viewport().get_camera_3d()
+			if cam != null and cam.global_position.distance_squared_to((a as Node3D).global_position) < FIDDLE_HEAR * FIDDLE_HEAR:
+				var pitch := 1.0 + 0.06 * float(absi(hash(String(d.get("group", "h")))) % 5 - 2)
+				VAudio.play("fiddle", (a as Node3D).global_position + Vector3.UP * 1.4, -11.0, pitch)
+				left = VAudio.FIDDLE_LEN / pitch
+	d["tune"] = left
 
 
 static func _dancer(a: Variant, dt: float) -> void:
@@ -225,7 +246,7 @@ static func _talker(a: Variant, dt: float) -> void:
 	a.has_goal = false
 	a.act = "sit_talk"
 	a.face = float(d.get("face", 0.0))
-	d["seat"] = 0.46
+	d["seat"] = 0.4                             # (the modelled seat log's top: camp_log.glb, 0.38 m)
 	if String(a.role) == "talk_a":
 		var left: float = float(d.get("turn", 3.0)) - dt
 		var a_speaks: bool = bool(d.get("a_speaks", true))
@@ -238,6 +259,8 @@ static func _talker(a: Variant, dt: float) -> void:
 	var speaks: bool = bool(a.ctx.get("talk_" + String(d.get("group", "h")), true)) == (String(a.role) == "talk_a")
 	var tgt := 1.0 if speaks else 0.0
 	d["talk"] = lerpf(float(d.get("talk", 0.0)), tgt, 1.0 - exp(-4.0 * dt))
+	if float(d.talk) > 0.6:
+		Trades.babble(a, d, dt, 0.6, -12.0)              # the speaker's voice (30 Nov, NPC-1: they gestured in silence)
 
 
 # --- the children's games --------------------------------------------------------------------------
@@ -262,6 +285,7 @@ static func game(kids: Array, g: Dictionary, dt: float) -> void:
 			g["t"] = 0.0
 			g["stage"] = "count"
 			g["spot"] = 0
+			g["count"] = 0.0                    # (30 Nov, B2.1: never reset, so from the second round the seeker counted nothing)
 	else:
 		_seek(kids, g, dt)
 		if float(g.t) > 80.0 or String(g.get("stage", "")) == "done":
@@ -359,7 +383,6 @@ static func _seek(kids: Array, g: Dictionary, dt: float) -> void:
 				g["stage"] = "search"
 				g["spot"] = 0
 				g["wait"] = 0.0
-				g["found"] = 0
 		"search":
 			var si: int = int(g.get("spot", 0))
 			if si >= spots.size():

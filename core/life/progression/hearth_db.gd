@@ -9,16 +9,18 @@ extends RefCounted
 ##   - the wanderer holds more Gloom (how long you can stay out in the dark)
 ##   - Rested lasts longer (comfort: the tier and every homecoming in Hearthward)
 ##   - Hearthward's people open their trades: Hild's forge (I), Bet Reed's garden (II), Brannoc's
-##     hand-bells at the fires (III: walk between kindled fires), the beacon (IV)
-## Raising a tier needs fires kindled (and, later, the valley's keepers down), grave ash and relic
-## fragments, and it is done only at Hearthward's fire.
+##     hand-bells at the ember posts (III: the Ember Road asks no toll), the beacon (IV)
+## Raising a tier needs fires kindled (every fire lit anywhere, hearth.gd fires_lit; and, later, great ones down), grave
+## ash and relic fragments, and it is done only at Hearthward's fire.
+## (30 Nov, SYS-9: the tiers counted only the old valley's four braziers, so 31 of the 35 fires never warmed Hearthward;
+## SYS-7: Brannoc's bells were a second, free fast travel beside the Ember Road, and are folded into it.)
 ##
 ## State (Travel.system_state("hearth")):
 ##   tier    int                     the Hearthfire, 0..4
 ##   works   {id -> true}            Hild's works and Brannoc's bells, bought once
 ##   meals   {kind -> {id, left}}    what the wanderer has eaten, by kind (seconds left)
 ##   rested  float                   seconds of Rested left
-##   ward    bool                    the tithe's night-ward is up (ward_night: the village night it was given)
+##   ward    bool                    the tithe's night-ward is up (ward_night: the night it was given, Days.current())
 ##   gleaned int                     kills counted toward the Ash-Gleaner's second pinch
 
 ## Hearthward's fire: the brazier on the green. Within this many metres of HOME counts.
@@ -28,20 +30,20 @@ const HOME_R := 9.0
 const TIERS: Array[Dictionary] = [
 	{"name": "Banked", "reach": 0.0, "gloom": 0.0, "comfort": 0,
 		"text": "Hearthward's fire as you found it: banked low, kept alive by Col's logs and nobody's faith."},
-	{"name": "Drawing", "reach": 1.0, "gloom": 8.0, "comfort": 2, "need": "kindled:1", "need_text": "one valley fire kindled",
-		"ash": 16, "frag": 0, "opens": "smith",
+	{"name": "Drawing", "reach": 1.0, "gloom": 8.0, "comfort": 2, "need": "kindled:3", "need_text": "three fires kindled",
+		"ash": 30, "frag": 0, "opens": "smith",
 		"text": "The green's fire draws on its own. Hild has heat to spare for your work.",
 		"lore": "Feed it what you took off the hollowed. It was theirs; it was always going to be warmth."},
-	{"name": "Roaring", "reach": 2.0, "gloom": 16.0, "comfort": 4, "need": "kindled:2", "need_text": "two valley fires kindled",
-		"ash": 26, "frag": 1, "opens": "herbs",
+	{"name": "Roaring", "reach": 2.0, "gloom": 16.0, "comfort": 4, "need": "kindled:8", "need_text": "eight fires kindled",
+		"ash": 60, "frag": 1, "opens": "herbs",
 		"text": "Bet Reed's beans come up in the warmth. She has a garden again, and things to brew from it.",
 		"lore": "A fire you can hear from the Keg's door. Nan says it sounds like rain falling upward."},
-	{"name": "Blazing", "reach": 3.0, "gloom": 24.0, "comfort": 6, "need": "kindled:3,bosses:1", "need_text": "three fires kindled and one keeper down",
-		"ash": 36, "frag": 2, "opens": "bells",
-		"text": "Brannoc has hand-bells for every fire you have lit. Ring one at a fire and walk to another.",
+	{"name": "Blazing", "reach": 3.0, "gloom": 24.0, "comfort": 6, "need": "kindled:15,bosses:2", "need_text": "fifteen fires kindled and two great ones down",
+		"ash": 110, "frag": 3, "opens": "bells",
+		"text": "Brannoc has hand-bells for every fire you have lit. Hung at the ember posts, they carry you down the Ember Road for nothing.",
 		"lore": "\"I cast forty for the Stair. I can cast four for the fires.\" He cast five. Nobody asked about the fifth."},
-	{"name": "Beacon", "reach": 4.5, "gloom": 34.0, "comfort": 9, "need": "kindled:4,bosses:2", "need_text": "all four valley fires kindled and two keepers down",
-		"ash": 48, "frag": 2, "opens": "beacon",
+	{"name": "Beacon", "reach": 4.5, "gloom": 34.0, "comfort": 9, "need": "kindled:25,bosses:4", "need_text": "twenty-five fires kindled and four great ones down",
+		"ash": 180, "frag": 5, "opens": "beacon",
 		"text": "Hearthward is a beacon. Every fire in the valley leans toward it, and the dark leans away.",
 		"lore": "Maud says she can see it from her window without the candle. She lights the candle anyway."},
 ]
@@ -53,43 +55,45 @@ const SERVICES := {
 	"herbs": {"name": "Bet Reed's garden", "who": "bet", "tier": 2, "glyph": "branch", "needs": "v:reed_home", "needs_text": "Bet Reed home in Hearthward",
 		"text": "Bet brews tonics from her beans and the fen's herbs: stronger and longer than the Keg's food."},
 	"bells": {"name": "Brannoc's hand-bells", "who": "", "tier": 3, "glyph": "bell",
-		"text": "Hang a bell at every kindled fire. At any of them, ring and walk to another (the Kindling, HEARTH)."},
+		"text": "Hang a bell at every ember post: the Ember Road carries you for nothing (the Kindling, HEARTH)."},
 	"beacon": {"name": "The beacon", "who": "", "tier": 4, "glyph": "hearth",
 		"text": "Rested lasts as long again, and every kindled fire reaches its furthest."},
 }
 
 ## Hild's works: bought once at her forge, lasting. fx are UpgradeDB.mods keys (PathsDB.add_fx).
 const WORKS: Array[Dictionary] = [
-	{"id": "baskets", "name": "Iron fire-baskets", "glyph": "hearth", "price": 18, "tier": 1,
+	{"id": "baskets", "name": "Iron fire-baskets", "glyph": "hearth", "price": 30, "tier": 1,
 		"text": "Hild forges baskets for the valley's braziers: every kindled fire's sanctuary reaches 1 m further.",
 		"fx": {"reach_add": 1.0}, "say": "Iron round a fire keeps it fed from below. Same as people."},
-	{"id": "bellows", "name": "Bellows for the fires", "glyph": "coals", "price": 22, "tier": 2,
+	{"id": "bellows", "name": "Bellows for the fires", "glyph": "coals", "price": 50, "tier": 2,
 		"text": "A pair of bellows hung at every brazier: fire takes the Gloom off you and mends you 25% faster.",
 		"fx": {"lit_mult": 1.25}, "say": "Grandmother's pattern. Squeeze it like you mean it."},
-	{"id": "ferrule_iron", "name": "Shod the staff", "glyph": "ferrule", "price": 26, "tier": 2, "frag": 1,
-		"text": "A band of tempered iron under the orb: +6% damage from every spell.",
-		"fx": {"power": 0.06}, "say": "Hold still. ...There. It'll ring when you swing it. That's the temper, not me."},
-	{"id": "grate", "name": "A fire-grate for the green", "glyph": "cord", "price": 30, "tier": 3, "frag": 1,
+	# (30 Nov, SYS-3 / WAN-1: was "Shod the staff", +6% spell power, the fifth menu selling spell power; the wanderer had no
+	# armour to buy at all. The id is kept so a save that bought it gets the plates.)
+	{"id": "ferrule_iron", "name": "Riveted plates", "glyph": "ferrule", "price": 60, "tier": 2, "frag": 1,
+		"text": "Hild rivets grave-iron plates inside your coat: +15 Wounds before you are hollowed.",
+		"fx": {"wounds_add": 15.0}, "say": "Hold still. ...There. It'll ring when something hits it. That's the temper, not me."},
+	{"id": "grate", "name": "A fire-grate for the green", "glyph": "cord", "price": 80, "tier": 3, "frag": 1,
 		"text": "Hearthward's fire burns on a proper grate: Rested lasts 25% longer, and +10 Gloom held.",
 		"fx": {"rest_add": 0.25, "gloom_add": 10.0}, "say": "A fire on the ground is a camp. On a grate, it's a home."},
 	# r33 gathering: grave-iron from the fen and the barrows (core/items/gather.gd)
-	{"id": "fire_dogs", "name": "Grave-iron fire-dogs", "glyph": "hearth", "price": 10, "tier": 1, "mats": {"grave_iron": 4},
+	{"id": "fire_dogs", "name": "Grave-iron fire-dogs", "glyph": "hearth", "price": 20, "tier": 1, "mats": {"grave_iron": 4},
 		"text": "Hild casts fire-dogs from grave-iron for every brazier: each kindled fire reaches 0.5 m further, and +6 Gloom held. Takes 4 grave-iron.",
 		"fx": {"reach_add": 0.5, "gloom_add": 6.0}, "say": "Coffin-iron. Holds heat like it's sorry for something."},
 ]
 
-## The tithe: grave ash given to the Hearthward fire once it draws (tier I), the sink for the ash that
-## piles up when the upgrades are bought (quest ash tops out at 60, the upgrades cost under 30). Two
-## offerings, paid at the green's fire: the fire keeps rested XP for you (as a rest would, the pale stretch
-## on the bar), or wards you for the rest of the night (a modest buff; it ends with the night, and a
-## night is what the village clock counts: Village.nights). Prices are meant to be felt: a boss pays 25,
-## a rare 40.
+## The tithe: grave ash given to a fire once Hearthward's draws (tier I). (30 Nov: the old note said "quest ash tops out
+## at 60, the upgrades cost under 30"; tasks paid ~3,000 and everything cost ~1,000, ItemDB.ASH_SCALE.) Two offerings:
+## the fire keeps rested XP for you (the pale stretch on the bar), at ANY kindled fire: a rest at the green fills it for
+## nothing, so the tithe is what you pay to have it away from home (SYS-8: at the green it lost to standing there three
+## seconds); or, at the green, it wards you until the night turns (Days.current(): a camp turns it, and it is saved; it
+## was the village's 600 s session clock, which a reload restarted). Prices are meant to be felt: a boss pays 50.
 const TITHES: Array[Dictionary] = [
-	{"id": "rest", "name": "Tithe for the pale stretch", "glyph": "candle", "price": 50, "tier": 1,
-		"text": "Give the fire ash and it keeps the memory for you: half a level of rested XP, as a rest at the green would. Kills pay double until it is spent. It holds no more than a level and a half.",
+	{"id": "rest", "name": "Tithe for the pale stretch", "glyph": "candle", "price": 40, "tier": 1,
+		"text": "Give any kindled fire ash and it keeps the memory for you: half a level of rested XP, as a rest at the green would. Kills pay double until it is spent. It holds no more than a level and a half.",
 		"say": "\"It is not a trade,\" Col says. \"It is a habit. Don't ask what it's for.\""},
 	{"id": "ward", "name": "The night-ward", "glyph": "ward", "price": 70, "tier": 1,
-		"text": "Give the fire ash and it lends you a ward until the night ends: +15 Gloom held, Gloom gathers 8% slower, and the Lantern Ward burns 2 s longer. It does not take a place at the table.",
+		"text": "Give the green's fire ash and it lends you a ward until the night turns (your next camp): +15 Gloom held, Gloom gathers 8% slower, and the Lantern Ward burns 2 s longer. It does not take a place at the table.",
 		"say": "\"For one night,\" Nan says. \"After that you owe it again. The fire is not generous. It is fair.\""},
 ]
 const WARD_FX := {"gloom_add": 15.0, "dark_mult": 0.92, "ward_life": 2.0}
@@ -119,7 +123,7 @@ const MEALS: Array[Dictionary] = [
 		"fx": {"dark_mult": 0.9}, "text": "Warming: Gloom gathers 10% slower in the dark and by the Rift, for 6 minutes.",
 		"say": "Don't ask where Ostrin caught them. He won't tell you either."},
 	{"id": "mulled", "who": "keep", "kind": "sharp", "name": "Mulled ale", "glyph": "cinder", "price": 3, "secs": 300.0,
-		"fx": {"power": 0.06}, "text": "Sharp: +6% damage from every spell for 5 minutes.",
+		"fx": {"wounds_add": 20.0}, "text": "Sharp: +20 Wounds for 5 minutes.",     # (30 Nov, SYS-3: was +6% spell power, a fifth shop of it)
 		"say": "Hot enough to argue with. Drink it before it starts."},
 	# Bet Reed's garden (the Hearthfire II, and Bet home)
 	{"id": "honey", "who": "bet", "kind": "hearty", "name": "Bramble-honey cake", "glyph": "heart", "price": 5, "secs": 540.0,
@@ -129,7 +133,7 @@ const MEALS: Array[Dictionary] = [
 		"fx": {"dark_mult": 0.85, "lit_mult": 1.15}, "text": "Warming: Gloom gathers 15% slower in the dark and by the Rift, and fire takes it off and mends the plate 15% faster, for 9 minutes.",
 		"say": "Bitter. Good. The sweet ones never did anybody any good."},
 	{"id": "rue", "who": "bet", "kind": "sharp", "name": "Bitter rue", "glyph": "branch", "price": 6, "secs": 480.0,
-		"fx": {"cd": -0.07, "power": 0.04}, "text": "Sharp: spells recover 7% sooner and hit 4% harder, for 8 minutes.",
+		"fx": {"cd": -0.07, "wounds_add": 15.0}, "text": "Sharp: spells recover 7% sooner, and +15 Wounds, for 8 minutes.",
 		"say": "Rue for remembering. You'll want to remember something, the way you look."},
 	# r33 gathering: dishes that take ash-blooms as well as ash ("mats")
 	{"id": "posset", "who": "keep", "kind": "warming", "name": "Ash-bloom posset", "glyph": "well", "price": 1, "secs": 480.0, "mats": {"ash_bloom": 2},
@@ -176,8 +180,9 @@ const REST_FX := {"dark_mult": 0.88, "cd": -0.04}
 ## The Keg (RealmLayout.TAVERN), grown a little so its doorstep counts.
 const KEG := Rect2(10.0, 25.6, 16.0, 9.2)
 
-## Unremembering (taking every Path step back) costs this much ash a step, at Hearthward's fire.
-const UNREMEMBER_PER := 3
+## Unremembering (taking every Path step back) costs this much ash a step, at Hearthward's fire. (30 Nov, SYS-1: was 3,
+## a whole respec for ~70 ash; a full tree is now ~380, a choice to make, not a toggle.)
+const UNREMEMBER_PER := 10
 
 
 static func tier(hs: Dictionary) -> int:
@@ -206,6 +211,11 @@ static func meal(id: String) -> Dictionary:
 static func meals(hs: Dictionary) -> Dictionary:
 	var m: Variant = hs.get("meals", {})
 	return m if m is Dictionary else {}
+
+
+## Brannoc's bells hang at the ember posts: the Ember Road asks no toll (core/world/fire_road.gd toll()).
+static func bells_hung(hs: Dictionary) -> bool:
+	return works(hs).has("bells")
 
 
 static func service_open(hs: Dictionary, id: String) -> bool:

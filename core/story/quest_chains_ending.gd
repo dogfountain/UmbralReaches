@@ -1,8 +1,10 @@
 extends RefCounted
-## The ending's last walk (docs/STORY.md "after the door"): once the keep has told the ending, he asks one more thing of the wanderer: walk the
-## valley once more, now that the sky has stopped, and tell him what it looks like. Five places, each a scene whose words follow what the
-## wanderer chose (the third edict, the lamps, the roll, the horn, the wall, the candle, the boots, the knocks), and then the keep, who says one of
-## six verdicts and, after it, the credits. All of it is `say_if` over the picks, so every combination reads as its own epilogue.
+## The ending's last walk, the finale's one order (docs/STORY.md "after the door"): the Warden falls; the latch is decided on his dais
+## (the_latch, found there); the keep's last talk; then, in the same breath (end_5 starts it), the keep asks one more thing of the wanderer:
+## walk the valley once more, now that the sky has stopped, and tell him what it looks like. Five places, each a scene whose words follow
+## what the wanderer chose (the third edict, the latch, the lamps, the roll, the horn, the wall, the candle, the boots, the knocks), and then the
+## keep, who says one of the verdicts and, after it, the credits; the one credits screen follows them (story.gd). All of it is `say_if`
+## over the picks, so every combination reads as its own epilogue.
 ## Listed by quest_chains.gd under `# --- the long walk ---`; the credits are keep nodes in dialogue_db.gd (CREDITS here). No class_name.
 
 const ORDER := ["long_walk"]
@@ -10,9 +12,9 @@ const ORDER := ["long_walk"]
 const QUESTS := {
 	"long_walk": {"name": "The Long Walk", "giver": "keep", "zone": "hearth", "offer": true, "avail": "flag:ending_told",
 		"where": "The keep of the Kindled Keg",
-		"text": "The door is shut and the sky has stopped. The keep has poured every night for nine winters and cannot go out to see what he poured for. He asks you to walk the valley once more, slowly, with nothing chasing you: the Stair's foot, the Chapel, the Glade, Maud's door, the road. To stand at each and tell him what is there now. That is all. It is the only favour he has ever asked.",
+		"text": "The door is shut and the sky has stopped. The keep has poured every night for nine winters and cannot go out to see what he poured for. He asks you to walk the valley once more, slowly, with nothing chasing you: the forty-first stone, the Chapel, the Glade, Maud's door, the road. To stand at each and tell him what is there now. That is all. It is the only favour he has ever asked.",
 		"steps": [
-			{"kind": "place", "text": "Stand at the Stair's foot and look up"},
+			{"kind": "place", "text": "Stand at the forty-first stone, at the head of the north lane, and look up at the Crowns"},
 			{"kind": "place", "text": "Stand in the Chapel of the First Kindling, at the First Hearth"},
 			{"kind": "place", "text": "Stand at the Shrine of the Lost in the Glimmer Glade"},
 			{"kind": "place", "text": "Stand at Maud's door on the green"},
@@ -25,7 +27,7 @@ const QUESTS := {
 }
 
 const PICKUPS := {
-	"lw_stair": {"quest": "long_walk", "step": 0, "near": Vector2(-1.5, 17.0), "kind": "place", "name": "the Stair's foot", "verb": "Look up from", "conv": "story_walk_stair", "say": "The Stair's foot."},
+	"lw_stair": {"quest": "long_walk", "step": 0, "near": Vector2(-1.5, 17.0), "kind": "place", "name": "the forty-first stone", "verb": "Look up from", "conv": "story_walk_stair", "say": "The forty-first stone."},
 	"lw_chapel": {"quest": "long_walk", "step": 1, "near": Vector2(-114.0, 60.5), "kind": "place", "name": "the First Hearth", "verb": "Stand at", "conv": "story_walk_chapel", "say": "The First Hearth."},
 	"lw_glade": {"quest": "long_walk", "step": 2, "near": Vector2(-88.0, -11.0), "kind": "place", "name": "the Shrine of the Lost", "verb": "Stand at", "conv": "story_walk_glade", "say": "The Shrine of the Lost."},
 	"lw_maud": {"quest": "long_walk", "step": 3, "near": Vector2(-13.0, 41.5), "kind": "place", "name": "Maud's door", "verb": "Stand at", "conv": "story_walk_maud", "say": "Maud's door."},
@@ -33,14 +35,15 @@ const PICKUPS := {
 }
 
 const CONVS := {
-	"story_walk_stair": {"name": "The Stair's Foot", "start": [["qat:long_walk:0", "here"], ["", "gone"]], "nodes": {
+	"story_walk_stair": {"name": "The Forty-First Stone", "start": [["qat:long_walk:0", "here"], ["", "gone"]], "nodes": {
 		"here": {"say_if": [
-			["qp:aurel_edicts:follow,qp:lamp_road:stair", "You look up. Every lamp on the road behind you leans toward the mountain, and at its top there is no vortex: only the Crowns, black on a sky with stars in it. The stone of the third edict, you know, says that he follows. The stairs, four thousand and one of them, are silent, and look, for the first time, like steps."],
-			["qp:aurel_edicts:follow", "You look up. The sky has stopped turning, and at the top of the Stair, where there was a door, there is a long clear dark with stars. You know what the third stone says now. It says he follows. The Stair, you think, has never looked so much like something a man might walk down."],
-			["qp:aurel_edicts:scratch", "You look up. The sky has stopped turning. The third stone is scratched to a smear, and the Stair above you is only a stair: four thousand and one steps to nowhere in particular. It is a clean, plain, unaccompanied sort of quiet, and you do not know whether to be glad of it."],
-			["qp:aurel_edicts:leave", "You look up. The sky has stopped turning. The third stone says what it says, and the Stair above you says nothing at all. It is a very great, very patient flight of steps, and somebody meant it kindly."],
-			["", "You look up. The sky has stopped turning. The Stair rises into a clean dark, and the Crowns stand black against the stars. Nothing climbs. Nothing comes down."]], "who": "", "do": "qa:long_walk", "next": ""},
-		"gone": {"say": "The Stair rises into the dark.", "who": "", "next": ""}}},
+			["qp:aurel_edicts:follow,qp:lamp_road:stair", "You look up from the forty-first stone. Every lamp on the road behind you leans east toward the mountain, and over the Crowns there is no vortex: only the peaks, black on a sky with stars in it. The stone of the third edict, you know, says that he follows. Far east, past Lastlight, what is left of the Stair is silent, and for the first time you can think of it as steps."],
+			["qp:aurel_edicts:follow", "You look up. The sky over the Crowns has stopped turning, and where the door was there is a long clear dark with stars. You know what the third stone says now. It says he follows. A man could walk down from there, you think, if he took his time."],
+			["qp:aurel_edicts:scratch", "You look up. The sky has stopped turning. The third stone is scratched to a smear, and far east the Stair is only a broken stair: four thousand and one steps to nowhere in particular. It is a clean, plain, unaccompanied sort of quiet, and you do not know whether to be glad of it."],
+			["qp:aurel_edicts:leave", "You look up. The sky has stopped turning. The third stone says what it says, and the Crowns above you say nothing at all. Somebody, a long way east, meant the Stair kindly."],
+			["qp:the_latch:broken", "You look up. Over the Crowns there is no door, and no line where one was: only stars, more of them than you remember. The forty-first stone is cold under your hand. Nothing climbs. Nothing comes down."],
+			["", "You look up. The sky over the Crowns has stopped turning, and the peaks stand black against the stars. Nothing climbs. Nothing comes down."]], "who": "", "do": "qa:long_walk", "next": ""},
+		"gone": {"say": "The Crowns stand black against the stars.", "who": "", "next": ""}}},
 	"story_walk_chapel": {"name": "The First Hearth", "start": [["qat:long_walk:1", "here"], ["", "gone"]], "nodes": {
 		"here": {"say_if": [
 			["qd:aurel_edicts,qp:lamp_road:home", "The First Hearth is warm in the roofless nave, and the road beyond the wall is a long hand of small lights. Perrin is on his bench at the yard gate, copying nothing, and he lifts his head as you pass, and nods. The faceless saints have, you think, the very faintest of expressions."],
@@ -57,7 +60,7 @@ const CONVS := {
 	"story_walk_maud": {"name": "Maud's Door", "start": [["qat:long_walk:3", "here"], ["", "gone"]], "nodes": {
 		"here": {"say_if": [
 			["qp:three_knocks:open,qp:col_boots:wear", "Maud's door is open, and the candle in her window has gone out because it is no longer needed. Across the green a young man in a pair of old boots, one of them leaking, crosses the grass without looking where he treads. He is humming."],
-			["qp:three_knocks:open", "Maud's door stands open to the green, and the candle in her window is out. There is a very small shape asleep by her fire, and she has put a blanket over it. She sees you, and puts a finger to her lips."],
+			["qp:three_knocks:open", "Maud's door stands open to the green, and the candle in her window is out. There is a man asleep by her fire with his coat over his face, the way he always sat, and she has put a blanket over him. She sees you, and puts a finger to her lips."],
 			["qp:three_knocks:answer", "Maud sits at her door with her hands in her lap, and a voice, her own, says her name on the step, and goes. She nods, as one does at a neighbour. It is enough of a visit."],
 			["qp:three_knocks:shut", "Maud's door is barred. The candle is out. She has gone to bed at last, and the bar is still down, and the green, you think, is very quiet round it."],
 			["", "Maud's candle is still in the window, though there is nobody now to see it from the sky. Habit is the last thing to go."]], "who": "", "do": "qa:long_walk", "next": ""},
@@ -80,6 +83,7 @@ const CREDITS := {
 		["qp:aurel_edicts:leave", "You left the stone as it was cut. That is a hard sort of fairness, and the best the valley could do. We will not forget what it says. We will not pretend it says what we wish."],
 		["qp:aurel_edicts:scratch,qp:horn_end:broke|qp:aurel_edicts:scratch,qp:vow_cell:break", "The third stone is a smear and the horn is broken and the wall is down. You have taken things out of the world that were holding it, and left it standing. I will not say it was wrong. I will say it was a great deal of silence."],
 		["qp:aurel_edicts:scratch", "You scratched the stone, and nobody will know what it said. It is a kind of freedom. It is also a kind of loneliness. We will bear it."],
+		["qp:the_latch:broken", "No door at all, now, and the sky has stopped. That is the whole of it. Whatever else was owed, I will leave it to a better ledger than mine. Sit. Drink."],
 		["", "The door is shut, and the sky has stopped. That is the whole of it. Whatever else was owed, I will leave it to a better ledger than mine. Sit. Drink."]],
 	"lines": [
 		"The valley was cold, and then it was not. That is the whole of the Reaches' story.",
@@ -87,9 +91,16 @@ const CREDITS := {
 		"Edda's fire is still burning on the altar, as it has burned, and the Kindlers go on tending it, and ask no one what they believe.",
 		"The Founder's bells hang where she hung them, and one of them, at least, has been rung the right way up.",
 		"The Hierarch is gone through. Or he is following. Or he was never anything but a man who held a door, and could not say why.",
-		"Somewhere past the Lines, a baker walks bread up a cliff, and a cantor listens, and a woman writes a name on a post.",
+		"Somewhere past the Lines, the towns keep their lamps lit, and wait for a stranger to come back.",
 		"The wanderer, who had no face, walked the whole way, and came back warm.",
 		"The sky is still. The cold stays. It no longer pulls.",
 		"Hearthward keeps its fire.",
+	],
+	## the sixth line follows what was done past the Lines and at the Tally (credits_6 reads it as say_if; lines[5] is its fallback)
+	"past_lines": [
+		["qd:vow_cell,qd:horn_end,qd:name_on_roll", "Somewhere past the Lines, a baker walks bread up a cliff, and a cantor listens, and a woman writes a name on a post."],
+		["qd:vow_cell,qd:horn_end", "Somewhere past the Lines, a baker walks bread up a cliff, and a cantor listens."],
+		["qd:vow_cell|qd:horn_end|qd:name_on_roll", "Somewhere past the Lines, somebody keeps a small vigil you once kept with them."],
+		["", "Somewhere past the Lines, the towns keep their lamps lit, and wait for a stranger to come back."],
 	],
 }

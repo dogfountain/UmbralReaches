@@ -57,7 +57,7 @@ func _process(delta: float) -> void:
 	var owned: Array = Travel.system_state("stable").get("owned", [])
 	for h in get_tree().get_nodes_in_group(&"hitching_post"):
 		if (h as Node3D).global_position.distance_to(p.global_position) < 10.0:
-			_say("post", "A hitching post. Horses are sold here for grave ash. A horse gallops half as fast again as you sprint, and {mount} calls yours wherever you stand.")
+			_say("post", "A hitching post. Horses are sold here for grave ash. A horse gallops nearly twice as fast as you can sprint, and {mount} calls yours wherever you stand.")
 			break
 	if owned.is_empty() and Travel.count("grave_ash") >= 40 and p.global_position.distance_to(Vector3(0.0, 0.0, 33.0)) > 240.0:
 		_say("far", "A long way from home. A horse would carry this road for you: the stables of Hearthward, the moor, the pits and the mere sell them.")

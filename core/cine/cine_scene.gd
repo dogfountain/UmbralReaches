@@ -40,6 +40,8 @@ extends Resource
 ##   flag     {name}                            a story flag
 ##   emit     {name, args}                      Cine.cue_emitted for any listener (the faces runtime, a test)
 ## A SUBTITLE {t, len, text, who}.
+## DUCK: the music and the ambience step back (MixDirector.stinger) for the scene's length, `duck` dB (x music, y beds).
+## DEPTH OF FIELD is near only: a shot's `dof` blurs what stands before its focus, never the far scene (far DoF stays off).
 ## LIGHTS {name: {at: point, color, range}}: made once at the start, at energy 0 (no shader work mid-scene).
 
 @export var id := ""
@@ -60,6 +62,7 @@ extends Resource
 @export var hold_boss := true                    ## a boss intro: the boss stays warded, faces the wanderer and is held for as long as the scene runs
 @export var boss_turn := false                   ## the boss rises with his back to the wanderer and turns inside the first 1.6 s (the Abbot)
 @export var life: Array[String] = []             ## anchors of figures that must not stand stiff: they get `cine_life` (breathing, weight, a gesture)
+@export var duck := Vector2(-8.0, -5.0)          ## dB the music (x) and the ambience beds (y) step back for the scene's length; ZERO: none
 
 var _len := -1.0
 

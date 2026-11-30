@@ -28,7 +28,9 @@ static func stream(kind: String) -> AudioStreamWAV:
 	if s != null and kind in LOOPS:
 		s.loop_mode = AudioStreamWAV.LOOP_FORWARD
 		s.loop_begin = 0
-		s.loop_end = s.data.size() / 2
+		# the length in frames, whatever the format (30 Nov, with the weather seat: `data.size() / 2` is the frame count of 16-bit
+		# mono PCM only; the imported loops were QOA, so the crickets looped after ~0.8 s of their 4)
+		s.loop_end = int(s.get_length() * float(s.mix_rate))
 	_cache[kind] = s
 	return s
 

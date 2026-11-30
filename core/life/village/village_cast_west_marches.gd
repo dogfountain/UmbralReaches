@@ -41,9 +41,15 @@ static func edges() -> Array:
 
 ## CAST with every routine's "face" carried to the pilot's plan (the smith still faces his anvil).
 static func cast() -> Dictionary:
-	if not Pilot.on():
-		return CAST
 	var out := CAST.duplicate(true)
+	# (30 Nov, NPC-2) Weirford's people take cover at their own doors from a foe in the street or the tide (villager.gd
+	# `shelter`); only its watch (Captain Cassel) stands
+	for id0: String in out:
+		var fearless := id0 in WATCH
+		out[id0]["fearless"] = fearless
+		out[id0]["shelter"] = not fearless
+	if not Pilot.on():
+		return out
 	for id: String in out:
 		var rts: Dictionary = out[id].routines
 		for rn: String in rts:
@@ -51,6 +57,9 @@ static func cast() -> Dictionary:
 				if step.has("face"):
 					step["face"] = Pilot.xz(step.face)
 	return out
+
+
+const WATCH := ["cassel"]                ## Weirford's people who stand their ground
 
 
 ## xz of every walk node (world metres). The nav drops or nudges what the built town stands on.

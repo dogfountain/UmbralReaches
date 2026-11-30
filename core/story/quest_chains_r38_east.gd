@@ -31,7 +31,7 @@ const QUESTS := {
 		"stands": {"at": Vector2(315.5, 252.5), "kind": "lantern_lit"},
 		"outcome": {"whole": "Pip read it to the last page standing in the road, then carried the oilcloth up to Marl's door. Nobody has said what was said. The door has stood open since, and Marl salts the step as she did before.",
 			"torn": "Pip read what was left, twice, and put it away. His father did not run, and Marl is the reeve who kept the pans. Both are true. Pip has stopped asking which is heavier."}},
-	"pans_pan": {"name": "The Last Good Pan", "giver": "nella", "zone": "saltpans", "offer": true, "avail": "kindled:1",
+	"pans_pan": {"name": "The Last Good Pan", "giver": "nella", "zone": "saltpans", "offer": true, "avail": "qd:salt_widow",
 		"where": "Nella Crake, at the pans' edge by Saltmarket",
 		"text": "Forty pans, Nella says, and one still comes up white. The rest she rakes for the look of it. The good pan wants a seed of last year's salt set in its bed, and a night when nobody walks across it. Somebody always does.",
 		"steps": [
@@ -52,14 +52,14 @@ const QUESTS := {
 		"choose": [{"slot": "girdle", "rarity": 2}, {"slot": "vestment", "rarity": 2}],
 		"stands": {"at": Vector2(346.0, 269.5), "kind": "mark"},
 		"outcome": {"": "Nella went down at first light, stood at the pan's edge, and said \"Done,\" to the whole white field. Along the bunds a line of rakers sat down where they stood. The pan has gone white from the edges in."}},
-	"salt_barrel": {"name": "Orrin's Barrel", "giver": "orrin", "zone": "saltmarket", "offer": true, "avail": "kindled:1",
+	"salt_barrel": {"name": "Orrin's Barrel", "giver": "orrin", "zone": "saltmarket", "offer": true, "avail": "qd:salt_sweep,stage:5",
 		"where": "Orrin Vail, at his stall in Saltmarket",
 		"text": "Orrin Vail owes the Grey Heron a keg of salt, nine winters old: three nights' bread when his caravan was shut out. He has carried to Hearthward and back since the Night and never once past the West Gate. The road between is the hollowed's, and the Heron's door and his nerve shut at about the same hour. Ride, if you can ride.",
 		"steps": [
 			{"kind": "slay", "of": 3, "region": "road", "label": "The road's hollowed", "at": Vector2(225.0, 82.5),
 				"text": "Clear the hollowed off the Pilgrims' Road, so the keg is not taken off you on the way ({n}/{of})"},
 			{"kind": "find", "text": "Take Orrin's sealed keg from his stall"},
-			{"kind": "carry", "from": "salt_barrel", "to": Vector2(-286.0, 86.5), "r": 9.0, "time": 130.0, "label": "Salt keg",
+			{"kind": "carry", "from": "salt_barrel", "to": Vector2(-286.0, 86.5), "r": 9.0, "time": 200.0, "label": "Salt keg",     # (615 m: a walk at 4.5 m/s is 137 s; the road bends)
 				"lost": "The wax has cracked in the cold and the Heron's door is barred. Orrin has sealed another.",
 				"text": "Carry the keg across the whole Marches to the Grey Heron at Weirford, before the Watch bars the door ({t} s). A horse would help"},
 			{"kind": "turnin", "who": "dorrit", "text": "Give the keg to Dorrit Marl, at the Grey Heron"},
@@ -67,7 +67,7 @@ const QUESTS := {
 		"reward": {"ash": 26, "items": {"ember_shard": 1}},
 		"choose": [{"slot": "lantern", "rarity": 2}, {"slot": "focus", "rarity": 2}],
 		"outcome": {"": "Dorrit broke the wax and looked in. Grey ash, fine as flour. \"Edith Vail,\" she said. \"Three nights free, and she stayed all three and the rest.\" She wrote nothing new in the ledger. She set the keg on the shelf over the hearth, where the warm is."}},
-	"bitter_mother": {"name": "The Bitter Mother", "giver": "teasel", "zone": "saltpans", "offer": true, "avail": "kindled:1",
+	"bitter_mother": {"name": "The Bitter Mother", "giver": "teasel", "zone": "saltpans", "offer": true, "avail": "qd:salt_widow",
 		"where": "Teasel Dray, at the drying shed",
 		"text": "Before Teasel there was a brine-wife on the pans who taught her the trade, and walked out onto the white the winter the Order's tithe-gang came, and did not walk back. She is out there still, and bitter as the brine, and she has taken three rakers. Teasel wants her skimmer in her hand and the marks on the Pump Tower read, to know what she meant by it.",
 		"steps": [

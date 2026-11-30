@@ -43,7 +43,7 @@ const QUESTS := {
 			"burned": "You gave the order to the fire unread. Aud asked what it had said, and you told her you did not know. She looked at you a long while over the lamp book. 'Good,' she said. 'Then it was never delivered, and nobody walked east.' She wrote the courier's line over in her own hand: not home, and not blamed.",
 			"sealed": "You left the order on the shrine's stone with the wax whole. 'For whoever stands the next watch,' Aud said, and nodded, as though that were an answer. 'The Order's business. Let it stay the Order's.' She wrote in the lamp book: the Greyfell is kept.",
 			"": "Aud wrote one line in the lamp book, and shut it."}},
-	"wr_kings_lamp": {"name": "A Lamp for the Kings' Door", "giver": "siany", "zone": "westreach", "offer": true,
+	"wr_kings_lamp": {"name": "A Lamp for the Kings' Door", "giver": "siany", "zone": "westreach", "offer": true, "avail": "qd:wr_stand_down",
 		"where": "Siany, at the jetty's lamps in Reedholm",
 		"text": "The first pages of Aud's lamp book are older than the Order's tithe, and they do not count boats. They count the lamps the mere-folk carried up the barrow road to the kings' ridge, one each dusk, for the door that stands open. The Order took the duty from the fishers, and the Night took the Order, and nobody has carried a lamp since. Siany lights thirty at the jetty. She has always wondered who lit the one the book never numbers.",
 		"steps": [
@@ -58,7 +58,7 @@ const QUESTS := {
 		"choose": [{"slot": "lantern", "rarity": 2}, {"slot": "vestment", "rarity": 2}],
 		"stands": {"at": Vector2(-517.5, 225.5), "kind": "lantern_lit"},
 		"outcome": {"": "Siany heard it out with her hands round the jetty's thirtieth lamp. 'The door has no latch,' you said, 'and no hinge. The stone was rolled from inside.' She did not say anything for a while. Then she lit one more, unnumbered, at the jetty's end, where the book says the king's lamp always stood, and it burned no differently from the others. She set it apart from them, all the same, and every dusk since she has lit that one first."}},
-	"wr_cold_light": {"name": "Cold Light", "giver": "ebba", "zone": "westreach", "offer": true,
+	"wr_cold_light": {"name": "Cold Light", "giver": "ebba", "zone": "westreach", "offer": true, "avail": "qd:wr_stand_down",
 		"where": "Ebba Sallow, at the punt slip in Reedholm",
 		"text": "Reedholm burns reed-oil, and the meres have stopped giving it. Ebba has heard what the Lanternwood grows instead: caps that glow a cold steady blue and want nothing but the dark. A punt with one in its bow would be seen from the far bank and would never need filling. Wick walks the ring where they grow, a thing that has been feeding on them nine winters, and it does not share.",
 		"steps": [
@@ -72,7 +72,7 @@ const QUESTS := {
 		"choose": [{"slot": "lantern", "rarity": 2}, {"slot": "focus", "rarity": 2}],
 		"stands": {"at": Vector2(-477.5, 403.0), "kind": "lantern_lit"},
 		"outcome": {"": "Ebba hung a cap in the bow of each of her three punts, and by midnight the slip was lit the colour of deep water. They cast no shadow, which Siany says is the only wrong thing about them. 'They don't light anything,' Ebba said. 'That is the point of them. A boat should be seen from other boats and from nowhere else.' The punts have not looked back at her from the black water since, and for a warm minute she believed it was the caps."}},
-	"wr_fourth_stone": {"name": "The Fourth Stone", "giver": "hobb", "zone": "westreach", "offer": true,
+	"wr_fourth_stone": {"name": "The Fourth Stone", "giver": "hobb", "zone": "westreach", "offer": true, "avail": "qd:wr_kings_lamp",
 		"where": "Hodge Wade, at the long house in Reedholm",
 		"text": "Aud says her three boats went the night the fourth heron stone was bare. Hodge says it was the same stone and the same bird gone when his brother Tam rowed out. The seven stones in the south mere have a heron cut on each, a different thing in each beak, and a verse round the lowest slab's foot that nobody in Reedholm has read aloud in a hundred years: THE OAR FOLLOWS THE LAMP. THE LAMP FOLLOWS THE NET. THE NET FOLLOWS THE EEL. TOUCH THEM AS THEY FOLLOW, AND THE FOURTH WILL KNOW YOU. Hodge wants it read at the stones, the herons touched in the order it gives, and the fourth bird waited for.",
 		"steps": [

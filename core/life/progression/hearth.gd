@@ -9,7 +9,8 @@ extends Node
 ##     svc_smith / svc_herbs, which village_talk_db.gd's choices read)
 ##   - widens every kindled fire's sanctuary (Brazier.set_reach) by the tier, the works and the Paths
 ##   - counts meals and Rested down in play time, and grants Rested at home (the green's fire, the Keg)
-##   - walks the wanderer from fire to fire once Brannoc's bells are hung
+##   - hangs Brannoc's bells at the ember posts (the Ember Road asks no toll: fire_road.gd); (30 Nov, SYS-7) they were a
+##     second fast travel between fires beside the road, and its walk is gone
 ##   - the Ash-Gleaner's second pinch
 ## Every change to the numbers goes through the Kindling runtime's refresh() (kindling.gd), which
 ## folds the Paths and this state into UpgradeDB.live.
@@ -29,6 +30,10 @@ const LevelDB := preload("res://core/life/progression/level.gd")
 const QuestChains := preload("res://core/story/quest_chains.gd")
 const QuestBook := preload("res://core/story/quest_book.gd")
 const GearRuntime := preload("res://core/items/gear_runtime.gd")
+const Days := preload("res://core/story/days.gd")
+## Banners that are not places (zone_entered carries them too): the boot card, the Hearthfire's raise (Hearthward's own
+## discovery is region_discovered's "place:hearth") and the endings ("THE DOOR ..."). 30 Nov: each paid discovery once.
+const NOT_PLACES := ["THE UMBRAL REACHES", "HEARTHWARD"]
 
 ## r33 progression (see level.gd): the XP bar's data source.
 signal xp_changed(info: Dictionary)
@@ -90,8 +95,7 @@ func _ensure() -> void:
 	if not (h.get("meals") is Dictionary):
 		h["meals"] = {}
 	h["rested"] = maxf(0.0, float(h.get("rested", 0.0)))
-	h.erase("ward")                    # a ward lasts a night, and the village's night count starts again with the Realm
-	h.erase("ward_night")
+	# (30 Nov, SYS-8: a ward lasts until the night turns, and the night is saved (Days), so a reload keeps it)
 	var p := ps()
 	if not (p.get("paths") is Dictionary):
 		p["paths"] = {}
@@ -112,8 +116,9 @@ func _refresh() -> void:
 		k.call("refresh")
 
 
+## Great ones ever felled (the Path points and the Hearthfire's needs: the Deeper Night does not take them back).
 func bosses() -> int:
-	return Travel.bosses_slain.size()
+	return maxi(Travel.bosses_slain.size(), (ps().get("felled", []) as Array).size() if ps().get("felled", []) is Array else 0)
 
 
 func _player() -> Node3D:
@@ -148,7 +153,7 @@ func step(dt: float) -> void:
 			Events.toast.emit("%s wears off." % String(HearthDB.meal(String((e as Dictionary).get("id", ""))).get("name", "A meal")))
 		else:
 			(e as Dictionary)["left"] = left
-	if bool(h.get("ward", false)) and _night() != int(h.get("ward_night", -1)):
+	if bool(h.get("ward", false)) and Days.current() != int(h.get("ward_night", -1)):
 		h.erase("ward")
 		h.erase("ward_night")
 		_dirty = true
@@ -333,12 +338,39 @@ static func is_home_fire(fire: Node3D) -> bool:
 	return Vector2(p.x, p.z).distance_to(HearthDB.HOME) <= HearthDB.HOME_R
 
 
+## Every fire lit anywhere (SYS-9): the saved fires of other places and the lit braziers here (the save lags a kindle
+## by a moment). A test's VState.kindled_override stands in for the count.
+func fires_lit() -> int:
+	if VState.kindled_override >= 0:
+		return VState.kindled_override
+	var cur := get_tree().current_scene.scene_file_path if get_tree() and get_tree().current_scene else ""
+	var n := 0
+	var here := 0
+	for scene: String in Travel.lit_by_path:
+		if scene == cur:
+			here = (Travel.lit_by_path[scene] as PackedStringArray).size()
+		else:
+			n += (Travel.lit_by_path[scene] as PackedStringArray).size()
+	var live := 0
+	for b in get_tree().get_nodes_in_group(Groups.BRAZIER):
+		if b is Brazier and (b as Brazier).lit:
+			live += 1
+	return n + maxi(here, live)
+
+
 func why_not_raise(at_home_fire: bool) -> String:
 	var t := tier()
 	if t >= HearthDB.TIERS.size() - 1:
 		return "The Hearthfire burns as high as it will."
 	var nx: Dictionary = HearthDB.TIERS[t + 1]
-	if not VState.test(String(nx.need), VState.world(get_tree())):
+	var ws := VState.world(get_tree())
+	ws["kindled"] = fires_lit()
+	var felled := {}
+	for id: Variant in (ps().get("felled", []) as Array if ps().get("felled", []) is Array else []):
+		felled[String(id)] = true
+	felled.merge(Travel.bosses_slain)
+	ws["bosses"] = felled
+	if not VState.test(String(nx.need), ws):
 		return "The fire will take this once %s." % String(nx.need_text)
 	if Travel.count("relic_fragment") < int(nx.frag):
 		return "Needs %d relic fragment%s (you carry %d)." % [int(nx.frag), "" if int(nx.frag) == 1 else "s", Travel.count("relic_fragment")]
@@ -355,7 +387,7 @@ func raise(at_home_fire: bool) -> String:
 		return why
 	var nx: Dictionary = HearthDB.TIERS[tier() + 1]
 	_spend(int(nx.ash))
-	Travel.items["relic_fragment"] = maxi(0, Travel.count("relic_fragment") - int(nx.frag))
+	_spend_mats({"relic_fragment": int(nx.frag)})
 	hs()["tier"] = tier() + 1
 	_sync_flags()
 	_refresh()
@@ -390,14 +422,6 @@ func service_why(id: String) -> String:
 
 # --- the tithe: ash given to the green's fire --------------------------------------------------------
 
-## The village's night count (Village.nights): a night-ward lasts until it turns over.
-func _night() -> int:
-	# by group: this is asked every half second while a night-ward burns, and the search by name walked the whole tree
-	# (the flora's ~75,000 nodes stand before the Village) each time
-	var v := get_tree().get_first_node_in_group(&"village_root") if get_tree() else null
-	return int(v.get("nights")) if v else 0
-
-
 func ward_active() -> bool:
 	return bool(hs().get("ward", false))
 
@@ -409,7 +433,11 @@ func why_not_tithe(id: String, at_home_fire: bool) -> String:
 		return "?"
 	if tier() < int(t.tier):
 		return "The fire takes no tithe until it draws (the Hearthfire I)."
-	if not at_home_fire:
+	if id == "rest":
+		var k: Variant = _kindling()
+		if not at_home_fire and (k == null or (k as Object).call(&"at_fire") == null):
+			return "Only at a kindled fire."
+	elif not at_home_fire:
 		return "Only at Hearthward's fire, on the green."
 	if id == "rest":
 		if int(PathsDB.level_of(memory()).level) >= PathsDB.MAX_LEVEL:
@@ -436,8 +464,8 @@ func tithe(id: String, at_home_fire: bool) -> String:
 	else:
 		var h := hs()
 		h["ward"] = true
-		h["ward_night"] = _night()
-		Events.toast.emit("The night-ward takes: +15 Gloom held, Gloom gathers 8% slower, the Lantern Ward burns 2 s longer, until the night ends.")
+		h["ward_night"] = Days.current()
+		Events.toast.emit("The night-ward takes: +15 Gloom held, Gloom gathers 8% slower, the Lantern Ward burns 2 s longer, until the night turns at your next camp.")
 	_refresh()
 	Travel.save_next()
 	return ""
@@ -473,7 +501,7 @@ func buy_work(id: String) -> String:
 	var w := HearthDB.work(id)
 	_spend(int(w.price))
 	_spend_mats(w.get("mats", {}))
-	Travel.items["relic_fragment"] = maxi(0, Travel.count("relic_fragment") - int(w.get("frag", 0)))
+	_spend_mats({"relic_fragment": int(w.get("frag", 0))})
 	(hs().works as Dictionary)[id] = true
 	_refresh()
 	apply_reach()
@@ -530,20 +558,20 @@ func why_not_smelt() -> String:
 	var sw := service_why("smith")
 	if sw != "":
 		return sw
-	if not shards_supported():
-		return "Hild has nothing to smelt it into yet."
 	if Travel.count("grave_ash") < int(HearthDB.SMELT.ash):
 		return "You need %d grave ash." % int(HearthDB.SMELT.ash)
 	return ""
 
 
-## The equipment system (core/items/gear_runtime.gd) spends "ember_shard" from Travel's items.
+## The equipment system (core/items/gear_runtime.gd) spends "ember_shard" from Travel's items. (30 Nov: the shards rode
+## a save of their own on every smelt; they ride the next one now. `shards_supported` is always true: why_not_smelt no
+## longer asks it; core/life/village/village_shop.gd still does, so it stays.)
 static func shards_supported() -> bool:
-	return ItemDB.DEFS.has("ember_shard") or ResourceLoader.exists("res://core/items/gear_runtime.gd")
+	return true
 
 
 static func give_shards(n: int) -> void:
-	Travel.give("ember_shard", n)
+	Travel.give("ember_shard", n, false)
 
 
 # --- r33 gathering trades (HearthDB.TRADES; the shop shows them through village_shop.gd's hook) -----
@@ -593,6 +621,8 @@ func trade_rows(who: String) -> Array:
 func _spend_mats(mats: Dictionary) -> void:
 	for id: String in mats:
 		var n := int(mats[id])
+		if n <= 0:
+			continue
 		Travel.items[id] = maxi(0, Travel.count(id) - n)
 		if Travel.count(id) <= 0:
 			Travel.items.erase(id)
@@ -605,55 +635,32 @@ func smelt() -> String:
 		return why
 	_spend(int(HearthDB.SMELT.ash))
 	give_shards(int(HearthDB.SMELT.shards))
+	Travel.save_soon()
 	return ""
 
 
-# --- Brannoc's bells: walking between fires ----------------------------------------------------------
+# --- Brannoc's bells: the Ember Road's toll waived ------------------------------------------------------
 
-## Kindled fires the wanderer can walk to from `from` (lit braziers in the tree, but not `from`).
-func walk_targets(from: Node3D) -> Array[Node3D]:
-	var out: Array[Node3D] = []
-	for n in get_tree().get_nodes_in_group(Groups.BRAZIER):
-		var b := n as Node3D
-		if b == null or b == from or not bool(b.get("lit")) or not b.is_inside_tree():
-			continue
-		out.append(b)
-	out.sort_custom(func(a: Node3D, c: Node3D) -> bool: return fire_name(a) < fire_name(c))
-	return out
-
-
+## What a fire is called (the Ember Road's and the map's name: Brazier.display_name, the one table; 30 Nov: this kept a
+## third table that named the henge fire differently and fell back to node names).
 static func fire_name(b: Node3D) -> String:
 	if b == null:
 		return "?"
-	if Vector2(b.global_position.x, b.global_position.z).distance_to(HearthDB.HOME) <= HearthDB.HOME_R:
-		return "Hearthward's fire"
-	var named: String = {"StairFoot": "The meadow fire", "Shrine": "The glade's fire", "Landing": "The Barrow Field fire",
-		"Threshold": "The fen fire", "HengeFire": "The henge fire", "SummitFire": "The summit fire"}.get(String(b.name), "")
-	return named if named != "" else "A fire (%s)" % String(b.name).capitalize()
-
-
-func why_not_walk(from: Node3D, to: Node3D) -> String:
-	if not service_open(hs(), "bells"):
-		return service_why("bells")
-	if from == null or not is_instance_valid(from):
-		return "Ring the bell at a kindled fire."
-	if not HearthDB.works(hs()).has("bells"):
-		return "Brannoc's bells are not hung yet."
-	if to == null or not is_instance_valid(to) or not bool(to.get("lit")):
-		return "That fire is out."
-	return ""
+	if b is Brazier:
+		return (b as Brazier).display_name()
+	return String(b.name)
 
 
 static func service_open(h: Dictionary, id: String) -> bool:
 	return HearthDB.service_open(h, id)
 
 
-## Hang Brannoc's bells (once, at the Hearthfire III).
-const BELLS_PRICE := 24
+## Hang Brannoc's bells (once, at the Hearthfire III): from then the Ember Road asks no toll.
+const BELLS_PRICE := 90
 
 
 func why_not_bells() -> String:
-	if HearthDB.works(hs()).has("bells"):
+	if HearthDB.bells_hung(hs()):
 		return "Hung."
 	var sw := service_why("bells")
 	if sw != "":
@@ -670,28 +677,7 @@ func hang_bells() -> String:
 	_spend(BELLS_PRICE)
 	(hs().works as Dictionary)["bells"] = true
 	Travel.save_next()
-	Events.toast.emit("Brannoc's hand-bells hang at every kindled fire. Ring one to walk to another.")
-	return ""
-
-
-func walk(from: Node3D, to: Node3D) -> String:
-	var why := why_not_walk(from, to)
-	if why != "":
-		return why
-	var p := _player()
-	if p == null:
-		return "?"
-	var at: Vector3 = to.call("spawn_point") if to.has_method("spawn_point") else to.global_position + Vector3(0, 0.3, 1.8)
-	Vfx.burst(p.global_position + Vector3.UP, Color(2.6, 1.2, 0.4), {"count": 40, "life": 0.8, "speed": Vector2(1.0, 3.0), "size": 0.05, "gravity": -2.0})
-	if p.has_method("teleport"):
-		p.call("teleport", at)
-	else:
-		p.global_position = at
-	if to.has_method("remember"):
-		to.call("remember", p)
-	Vfx.burst(at + Vector3.UP, Color(2.6, 1.2, 0.4), {"count": 50, "life": 0.9, "speed": Vector2(1.0, 3.5), "size": 0.05, "gravity": -2.0})
-	Sfx.play("res://art/audio/ward_chime.wav", at, -2.0, 0.7)
-	Events.toast.emit("A bell answers at %s." % fire_name(to).to_lower())
+	Events.toast.emit("Brannoc's hand-bells hang at every ember post. The Ember Road asks no toll of you now.")
 	return ""
 
 
@@ -720,8 +706,13 @@ func _on_item(id: String, amount: int, _total: int) -> void:
 ## r33: discovery XP, the first time a place's banner shows (by its title). A country (a region, a zone's card) pays
 ## "discover", a named spot inside one "discover_spot" (22 Nov: the ~80 spots at 20 each were levels by walking).
 func _on_zone(title: String, _sub: String, country := true) -> void:
-	if title == "":
+	if title == "" or title in NOT_PLACES or title.begins_with("THE DOOR "):
 		return
+	if not title.begins_with("place:"):
+		for r: Dictionary in RealmLayout.REGIONS:          # an area's card and its region's discovery are one place
+			if String(r.get("name", "")).to_upper() == title.to_upper():
+				title = "place:" + String(r.id)
+				break
 	var p := ps()
 	if not (p.get("seen") is Dictionary):
 		p["seen"] = {}

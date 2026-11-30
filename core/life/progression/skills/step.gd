@@ -5,7 +5,7 @@ extends SkillStep
 ##   II  Slip: untouchable 0.6 s (step_evade), and the first bolt within SLIP s is a Rift Lash
 ##       (player meta slip_lash_until, read by the ranked Rift Bolt: combo SLIP LASH).
 ##   III Rend: the tear left behind bursts a moment later.
-## Oath of the Open Door: every step takes 3 Gloom off you (the runtime halves the cooldown).
+## Oath of the Open Door: every step mends 3 Wounds (the runtime halves the cooldown, never under SkillStep.min_recovery).
 ## Briar Antler (an elite's bounty, worn): the step roots what it passes.
 
 const CastFx := preload("res://core/vfx/cast_fx.gd")
@@ -13,6 +13,7 @@ const DB := preload("res://core/life/progression/upgrade_db.gd")
 const RiftRend := preload("res://core/life/progression/fx/rift_rend.gd")
 const StepMist := preload("res://core/life/progression/fx/step_mist.gd")
 const StaffSfx := preload("res://core/vfx/staff_sfx.gd")
+const CombatState := preload("res://core/skills/combat_state.gd")
 const SHOCK_R := 2.5
 const SHOCK_DMG := 0.5
 const SLIP := 1.5
@@ -28,7 +29,7 @@ func cast(book: SkillBook, _charge: float) -> bool:
 	if bool(DB.get_mod("ferrule", false)):
 		_ferrule(book.player)
 	if r >= 2:
-		book.player.set_meta(&"slip_lash_until", Time.get_ticks_msec() * 0.001 + SLIP)
+		book.player.set_meta(&"slip_lash_until", book.player.now() + SLIP)     # game seconds (WAN-19; bolt.gd reads the same clock)
 	if r >= 3:
 		RiftRend.open(book.player, from, float(DB.get_mod("power", 1.0)))
 	if bool(DB.get_mod("step_briar", false)):
@@ -98,7 +99,7 @@ func _shock(p: Player, power: float) -> void:
 		var dist := d.length()
 		if dist > SHOCK_R or absf(e.global_position.y - at.y) > 2.0:
 			continue
-		e.take_hit(SHOCK_DMG * power, p)
+		CombatState.strike(e, SHOCK_DMG * power, &"umbral", p)     # (30 Nov, WAN-13: was a bare take_hit)
 		e.shove((d / dist if dist > 0.1 else -p.global_basis.z) * 9.0 * (0.35 if e.boss else 1.0))
 		n += 1
 	Vfx.ring(at + Vector3.UP * 0.08, SHOCK_R, Color(1.4, 1.6, 3.4), 0.3, 0.12, Vector3.UP, 1.3)

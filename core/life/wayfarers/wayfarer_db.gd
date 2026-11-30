@@ -93,9 +93,15 @@ const PARTIES := [
 ]
 
 
-## A person's look as the villager rig takes it ("lamp" becomes the lantern in the left hand).
+## The road's people's faces are their own (30 Nov, NPC-3: the seeds above, 9101-9303, are the folk's, the crowd's and the race
+## riders' too, so the Hearthward watchman and the Lastlight patrol's leader shared a face): the rig's seed is moved up by this.
+const SEED_BAND := 5000
+
+
+## A person's look as the villager rig takes it ("lamp" becomes the lantern in the left hand; the seed into the road's own band).
 static func rig_look(look: Dictionary) -> Dictionary:
 	var rig: Dictionary = look.duplicate()
+	rig["seed"] = int(look.get("seed", 1)) + SEED_BAND
 	if bool(rig.get("lamp", false)):
 		rig["l"] = "lantern"
 	rig.erase("lamp")

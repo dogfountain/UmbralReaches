@@ -32,8 +32,9 @@ static func npc_id(n: Node) -> String:
 
 ## Would `id` be offered now (giver's mark): not under way, not done (unless a daily from an
 ## earlier day), its `avail` condition holds, its country's act is open (acts.gd: Hearthward and the road first,
-## the Thornwood after Hearthward's errands, the Ossuary's side after the Thornwarden ...), and its country is
-## not already showing Acts.WINDOW tasks (offered or under way, in ORDER): finishing one reveals the next.
+## the Thornwood after Hearthward's errands, the Ossuary's side after the Thornwarden ...), and its giver is not
+## already offering or doing Acts.WINDOW of their tasks (in ORDER): each person one thing at a time, and finishing
+## it reveals their next. A country's own tasks open one from another through their `avail` (`qd:` chains).
 ## Until the keep has spoken (`flag:met_keep`), nothing is offered: the first night opens on one
 ## tutorial errand (find the Kindled Keg), not a forest of gold marks.
 static func available(id: String, tree: SceneTree = null, ws := {}) -> bool:
@@ -62,39 +63,39 @@ static func _base(id: String, tree: SceneTree, state: Dictionary) -> bool:
 	return VState.test(cond, state, tree)
 
 
-## A country shows Acts.WINDOW of its tasks at once: those under way count, then the ones on offer, in ORDER.
-## Worked out once per country per frame (the givers' marks ask for every task twice a second).
+## A giver shows Acts.WINDOW of their tasks at once: those under way count, then the ones on offer, in ORDER.
+## Worked out once per giver per frame (the givers' marks ask for every task twice a second).
 static var _win_key := 0
-static var _win := {}                          ## zone -> {quest id: true} offered inside the window
+static var _win := {}                          ## giver -> {quest id: true} offered inside the window
 
 
 static func _in_window(id: String, tree: SceneTree, state: Dictionary) -> bool:
-	var zone := String((Chains.QUESTS.get(id, {}) as Dictionary).get("zone", ""))
+	var giver := Chains.giver(id)
 	var key := hash([Engine.get_process_frames(), int(Travel.story.get("tick", 0)), (state.get("flags", {}) as Dictionary).size(),
 		state.get("bosses", {}).size(), state.get("seals", {}).size(), int(state.get("kindled", 0)), Travel.count("grave_ash")])
 	if key != _win_key:
 		_win_key = key
 		_win.clear()
-	if not _win.has(zone):
+	if not _win.has(giver):
 		var open := {}
 		var n := 0
 		for qid: String in Chains.ORDER:
 			if n >= Acts.WINDOW:
 				break
-			if String((Chains.QUESTS.get(qid, {}) as Dictionary).get("zone", "")) != zone or not Acts.windowed(qid):
+			if Chains.giver(qid) != giver or not Acts.windowed(qid):
 				continue
 			if Book.active(qid):
 				n += 1
 			elif _base(qid, tree, state):
 				open[qid] = true
 				n += 1
-		_win[zone] = open
-	return (_win[zone] as Dictionary).has(id)
+		_win[giver] = open
+	return (_win[giver] as Dictionary).has(id)
 
 
 ## A conversation's own offer line (a choice whose `if` holds `!q:<task>`: the old tasks are offered in their giver's words,
 ## not through the accept screen) is held back, as the giver's mark is, while that task's act is not open or its
-## country already shows Acts.WINDOW tasks. dialogue_db.gd choices_of and village_talk.gd ask it.
+## giver already offers or has under way Acts.WINDOW tasks. dialogue_db.gd choices_of and village_talk.gd ask it.
 static func line_held(cond: String, tree: SceneTree = null, ws := {}) -> bool:
 	if not Acts.gates_on() or not cond.contains("!q:"):
 		return false
@@ -217,7 +218,7 @@ static func gossip(npc: String, tree: SceneTree = null) -> Array:
 		if Book.ready(id) and talker(id) == npc:
 			out.append({"text": String(qd.name), "task": "turnin", "quest_ui": "turnin:" + id, "to": ""})
 		elif Chains.giver(id) == npc and available(id, tree):
-			var tag := "  (daily)" if String(qd.get("repeat", "")) == "daily" else ""
+			var tag := "  (each watch)" if String(qd.get("repeat", "")) == "daily" else ""     # (the night is one Night, kept in watches)
 			out.append({"text": "%s%s" % [String(qd.name), tag], "task": "offer", "quest_ui": "offer:" + id, "to": ""})
 	return out
 

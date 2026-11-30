@@ -52,7 +52,7 @@ func _tick() -> void:
 	var near_rail := rail != null and p.global_position.distance_to(rail.global_position) < 24.0
 	var ash := Travel.count("grave_ash")
 	if not Hints.seen(&"ft_road") and _lit() >= 2:
-		Hints.once(&"ft_road", "Lit fires are stops on the Ember Road: %s, then Hearth, then Bells, or click a lit fire on the map (%s). A short toll in grave ash is asked." % [_k("kindling", "K"), _k("world_map", "M")])
+		Hints.once(&"ft_road", "Lit fires are stops on the Ember Road: use the iron post beside a fire, or click a lit fire on the map (%s). The road asks a short toll in grave ash and will not carry you without it, until Brannoc's bells hang at the Hearth." % _k("world_map", "M"))
 	elif not Hints.seen(&"ft_map") and Days.age() > 240.0:
 		Hints.once(&"ft_map", "The map (%s) draws in the ground you have seen, and inks the places you pass. 1 to 5 hide or show tasks, fires, lamps, rares and horses." % _k("world_map", "M"))
 	elif not Hints.seen(&"ft_stable") and not owned and near_rail and ash >= 40:

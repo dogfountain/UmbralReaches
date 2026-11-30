@@ -12,7 +12,8 @@ extends Node
 ##     distance), ui/compass.gd (its mark on the strip), core/story/objective_line.gd, and the trail's marks on the way
 ##     (core/story/quest_trail.gd). The guide no longer draws any of it; it teaches. step() is the guided first act's
 ##     step: {} when the guide is off.
-##   - A step done, the next is announced in the task banner's lane: "Next" + the objective + where (guide_lines.gd).
+##   - A step done, the next is announced in the task banner's lane: "Next" + the objective + where (guide_lines.gd). The
+##     steps that open an act (ACT_STEPS) are announced whether the guide is on or not: they are the story's turns.
 ##   - The first controls are taught when they first matter, with painted key caps (ui/key_cap.gd tokens, through
 ##     Hints lessons): the world map when the step is far, the ledger at the first task, the journal at the first
 ##     place found, the gold marks over people with work, the objective key when the guide lets go.
@@ -42,8 +43,13 @@ const MARK_R := 14.0                              ## a person with work this nea
 ## How high over its foot the waypoint hangs, by kind of target.
 const LIFT := {"person": 2.4, "door": 2.6, "fire": 2.3, "seal": 3.6, "boss": 5.0}
 const ART := {"person": "quest_available", "door": "quest_available", "fire": "fire", "seal": "seal", "boss": "boss"}
-## The spine objectives past the first act: the guide lets go when one of these is the step.
-const PAST := ["summit_seal", "warden", "return"]
+## The spine objectives past the guided acts: the guide lets go when one of these is the step.
+const PAST := ["anchoress", "crown", "summit_seal", "warden", "return", "walk"]
+## The steps that turn an act (core/story/acts.gd): announced to every save, guided or not.
+const ACT_STEPS := ["oss_seal", "peal", "anchoress", "crown", "summit_seal", "return", "walk"]
+## The boss a step leads to, for the banner's danger hint.
+const STEP_BOSS := {"thorn_seal": "thornwarden", "thornwarden": "thornwarden", "oss_seal": "bone_abbot", "bone_abbot": "bone_abbot",
+	"anchoress": "r37_anchoress", "crown": "r37_hierarch", "summit_seal": "ascended_warden", "warden": "ascended_warden"}
 
 var _story                                         ## the director (parent; story.gd preloads this file, so untyped)
 var _step: Dictionary = {}
@@ -128,7 +134,7 @@ func _process(delta: float) -> void:
 			_tip("objective", "{show_objective} Hold to see your objective. From here the way is yours to find.")
 	_scan -= delta
 	if _scan <= 0.0:
-		_scan = 2.0
+		_scan = TickPhase.next(_scan, 2.0)
 		_find()
 	_poll -= delta
 	if _poll <= 0.0:
@@ -138,11 +144,11 @@ func _process(delta: float) -> void:
 		return                                     # the step is kept for the tracker; the teaching is over
 	_bark_t -= delta
 	if _bark_t <= 0.0:
-		_bark_t = 0.6
+		_bark_t = TickPhase.next(_bark_t, 0.6)
 		_barks()
 	_tip_t -= delta
 	if _tip_t <= 0.0:
-		_tip_t = 1.0
+		_tip_t = TickPhase.next(_tip_t, 1.0)
 		_tips()
 
 
@@ -166,7 +172,7 @@ func _update() -> void:
 		break
 	var nid := String(next.get("id", ""))
 	if nid != _last_id:
-		if _last_id != "" and nid != "" and active():
+		if _last_id != "" and nid != "" and (active() or nid in ACT_STEPS):
 			_announce(next)
 		_last_id = nid
 	_step = next
@@ -183,7 +189,7 @@ func _place(id: String) -> Dictionary:
 			var bell_at: Variant = null
 			var bell := ""
 			if id == "peal" and (bool((Travel.story.get("flags", {}) as Dictionary).get("guide_done", false)) or Book.started("founders_peal")):
-				# Brannoc has spoken: the step is the bells now, the Marches' first (QuestMarkers.next_bell), not the Keg again
+				# Brannoc has spoken: the step is the bells now, the nearest on offer (QuestMarkers.next_bell), not the Keg again
 				var from := Vector2.ZERO if p == null else Vector2(p.global_position.x, p.global_position.z)
 				bell = QuestMarkers.next_bell(get_tree(), from)
 				bell_at = QuestMarkers.bell_place(bell) if bell != "" else null
@@ -226,9 +232,9 @@ func _place(id: String) -> Dictionary:
 					near = dm
 					at = m3.global_position + Vector3.DOWN * 2.4
 					label = String(m3.get_meta(&"map_label", "A task"))
-		"doors", "thorn_seal", "oss_seal":
+		"thorn_seal", "oss_seal":
 			kind = "seal"
-			var ids: Array = ["henge", "oss_gallery"] if id == "doors" else (["henge"] if id == "thorn_seal" else ["oss_gallery"])
+			var ids: Array = ["henge"] if id == "thorn_seal" else ["oss_gallery"]
 			var best2 := INF
 			for sid: String in ids:
 				var s := _seal_pos(sid)
@@ -257,6 +263,30 @@ func _place(id: String) -> Dictionary:
 			else:
 				at = ThornHenge.C if id == "thornwarden" else _oss_way_in()
 			label = "The Thornwarden" if id == "thornwarden" else "The Bone Abbot"
+		"anchoress", "crown":
+			# the Marches' two great ones: the arena when it is built, else the way into its floor (RealmLayout.RAIDS gate)
+			kind = "boss"
+			var bid := "r37_anchoress" if id == "anchoress" else "r37_hierarch"
+			var ma: Node3D = _nodes.get("arena:" + bid)
+			if ma != null and is_instance_valid(ma):
+				at = ma.global_position
+			else:
+				for r: Dictionary in RealmLayout.RAIDS:
+					if String(r.get("boss", "")) == bid:
+						var g: Vector2 = r.get("gate", r.c)
+						at = Vector3(g.x, RealmLayout.macro_height(g.x, g.y), g.y)
+			label = "The Anchoress" if id == "anchoress" else "The Speaking Crown"
+		"walk":
+			# the Long Walk's next place (quest_chains_ending.gd): its pickup for the step under way
+			kind = "person"
+			var ws2 := Book.step("long_walk") if Book.active("long_walk") else -1
+			for k: String in Chains.PICKUPS:
+				var pk: Dictionary = Chains.PICKUPS[k]
+				if String(pk.quest) == "long_walk" and int(pk.step) == ws2:
+					var nz: Vector2 = pk.near
+					at = Vector3(nz.x, RealmLayout.macro_height(nz.x, nz.y), nz.y)
+					var nm := String(pk.get("name", "the Long Walk"))
+					label = nm.left(1).to_upper() + nm.substr(1)
 	if at != Vector3.INF:
 		at += Vector3.UP * float(LIFT.get(kind, 2.4))
 	return {"target": at, "kind": kind, "art": String(ART.get(kind, "quest_target")), "label": label}
@@ -315,7 +345,7 @@ func _announce(s: Dictionary) -> void:
 	var log_ui = _story.get("log_ui") if _story is Node else null
 	if log_ui is Object and is_instance_valid(log_ui):
 		log_ui.drop_queued("NEXT")                 # a step that came and went while the lane was busy is not announced late
-		var boss_id := "bone_abbot" if String(s.id) in ["oss_seal", "bone_abbot"] else ("thornwarden" if String(s.id) in ["thorn_seal", "thornwarden"] else ("ascended_warden" if String(s.id) == "warden" else ""))
+		var boss_id := String(STEP_BOSS.get(String(s.id), ""))
 		log_ui.banner("NEXT", String(Lines.SHORT.get(String(s.id), s.text)), String(s.where) + (Danger.boss_hint(get_tree(), boss_id) if boss_id != "" else ""))
 
 

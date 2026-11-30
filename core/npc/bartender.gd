@@ -67,6 +67,8 @@ func _ready() -> void:
 	add_to_group("keep")
 	rig = DwarfRig.make({"seated": false, "seed": 5150, "apron": true, "hat": "bare", "rag": true})
 	add_child(rig)
+	set_meta(&"cine_h", rig.head_top())               # the conversation's lens and a scene's anchor read his height (audit CAM-18)
+	set_meta(&"cine_eye", rig.head_top() - 0.16)      # ... and his eyes (DwarfRig: the head's centre, H + 0.81)
 	_rng.seed = 5150
 	life = Life.new(5150)
 	voice = Voice.profile("keep", 5150)

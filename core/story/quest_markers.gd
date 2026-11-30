@@ -306,31 +306,32 @@ static func saltmarket() -> Vector2:
 	return Vector2(318.0, 121.5)
 
 
-## The next of the Founder's bells to go to, as a task id ("" when none is left): the Marches' bell first while it
-## stands unanswered (the door insists on it), else the nearest bell whose task is under way or on offer. A bell whose
-## task is not yet on offer (its `avail` chain is not done) is skipped, and when the Marches' is one of those the
-## answer is the task that unlocks it (Ardel's spire_coal, at Saltmarket, which has no gate of its own).
+## The next of the Founder's bells to go to, as a task id ("" when none is left): the nearest bell whose task is under way
+## or on offer (Gammer Ruan's, at the Rooted Holds, asks nothing first, so there is always one once the peal is begun). Only
+## when no bell is on offer is the answer the task that unlocks the nearest one (its giver's own chain, unlock_of). The
+## Marches' bell is one of the eight like the others: nothing makes the door wait for it.
 static func next_bell(tree: SceneTree, from: Vector2) -> String:
-	var shut := Chains.BELL_SHUT_OUT
-	if Book.pick(shut) == "":
-		if Book.active(shut) or Giver.available(shut, tree):
-			return shut
-		var gate := unlock_of(shut, tree)
-		if gate != "":
-			return gate
 	var best := ""
 	var best_d := INF
+	var gate_bell := ""
+	var gate_d := INF
 	for bid: String in Chains.BELLS:
-		if Book.pick(bid) != "" or not (Book.active(bid) or Giver.available(bid, tree)):
+		if Book.pick(bid) != "":
 			continue
 		var at: Variant = Chains.step(bid, 0).get("at")
 		if not (at is Vector2):
 			continue
 		var d := from.distance_to(at as Vector2)
-		if d < best_d:
-			best_d = d
-			best = bid
-	return best
+		if Book.active(bid) or Giver.available(bid, tree):
+			if d < best_d:
+				best_d = d
+				best = bid
+		elif d < gate_d:
+			gate_d = d
+			gate_bell = bid
+	if best != "" or gate_bell == "":
+		return best
+	return unlock_of(gate_bell, tree)
 
 
 ## The task to do next to open task `id` ("" when it is open or nothing names a way): the first of its `qd:` prerequisites

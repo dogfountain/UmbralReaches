@@ -160,7 +160,9 @@ func tick(dt: float, ctx: Dictionary) -> void:
 	if fish != _fish_set:
 		_fish_set = fish
 		ring_mat.set_shader_parameter("fish", fish)
-	level = move_toward(level, 1.0 if calling else 0.0, dt * (0.25 if calling else 1.2))
+	# the night's weather hushes the frogs as it does the insects and the birds (30 Nov, with the weather seat's WX-4: cold, wind,
+	# grit, storms and the dread nights; core/weather/wx_state.gd life)
+	level = move_toward(level, (1.0 if calling else 0.0) * WxState.life("frogs"), dt * (0.25 if calling else 1.2))
 	if chorus != null:
 		var db := CHORUS_DB + linear_to_db(maxf(level, 0.0001)) - float(wx.get("rain", 0.0)) * 4.0
 		if absf(db - chorus.volume_db) > 0.05:
@@ -307,3 +309,4 @@ func _rows(ahead: float) -> void:
 
 
 const LifePlace := preload("res://core/life/wildlife/life_place.gd")
+const WxState := preload("res://core/weather/wx_state.gd")

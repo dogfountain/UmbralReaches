@@ -57,7 +57,7 @@ func _process(delta: float) -> void:
 	_t -= delta
 	_seal_t -= delta
 	if _seal_t <= 0.0:
-		_seal_t = 2.5
+		_seal_t = TickPhase.next(_seal_t, 2.5)
 		Reactivity.seal_marks(get_parent().get_parent(), get_parent(), true)
 	if _t > 0.0:
 		return

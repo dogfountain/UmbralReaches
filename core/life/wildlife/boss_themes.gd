@@ -1,6 +1,6 @@
 extends Node
-## r35 (docs/critique/r35_full.md "Decisions, round two"): a composed theme for each of the three
-## great ones and the ending's great bell, synthesised (no recordings), like the rest of the music.
+## r35 (docs/critique/r35_full.md "Decisions, round two"): a composed theme for each of the five
+## great ones (IDS) and the ending's great bell, synthesised (no recordings), like the rest of the music.
 ## Each theme is a loop in two stems that play in lockstep: BASE (from the pull) and HIGH (it rises
 ## with the fight's phase, full in the last one). Rendered once, on a worker thread when a fight
 ## begins, and cached through GenCache, so the first pull plays the night's danger pad for the few
@@ -19,6 +19,7 @@ const RATE := 22050
 const SELF := "res://core/life/wildlife/boss_themes.gd"
 const GenCache := preload("res://core/world/realm/gen_cache.gd")
 const MusicBank := preload("res://core/audio/music_bank.gd")
+const TaskLedger := preload("res://core/util/task_ledger.gd")
 const VERSION := 1
 const IDS := ["thornwarden", "bone_abbot", "ascended_warden", "r37_anchoress", "r37_hierarch"]
 const LAST_PHASE := {"thornwarden": 3, "bone_abbot": 4, "ascended_warden": 3, "r37_anchoress": 3, "r37_hierarch": 3}
@@ -133,22 +134,25 @@ func prepare(id: String) -> void:
 		_build_async(id)
 
 
-## r35 fix: the worker holds only its own locals (the script, a box, a mutex), never this node: a
-## night freed mid-render (a test ending in a fight) left it locking a freed node's mutex.
+## r35 fix: the worker holds only its own locals (a box, a mutex), never this node: a night freed mid-render (a test
+## ending in a fight) left it locking a freed node's mutex. The work is a static method (no lambda, no GDScript captured:
+## a captured script held by a task the quit frees late was the crash on quit, perf audit PERF-1 row E).
 func _build_async(id: String) -> void:
 	if _pending.has(id):
 		return
-	var scr: GDScript = get_script()
 	var box := {"done": false, "bytes": []}
 	var m := Mutex.new()
-	var task := WorkerThreadPool.add_task(func() -> void:
-		var b: PackedByteArray = scr.call("_fetch", id, "base")
-		var h: PackedByteArray = scr.call("_fetch", id, "high")
-		m.lock()
-		box["bytes"] = [b, h]
-		box["done"] = true
-		m.unlock())
+	var task := TaskLedger.add(_build_job.bind(id, box, m), "boss theme " + id)
 	_pending[id] = [task, box, m]
+
+
+static func _build_job(id: String, box: Dictionary, m: Mutex) -> void:
+	var b := _fetch(id, "base")
+	var h := _fetch(id, "high")
+	m.lock()
+	box["bytes"] = [b, h]
+	box["done"] = true
+	m.unlock()
 
 
 func _collect_built() -> void:
@@ -163,7 +167,7 @@ func _collect_built() -> void:
 		m.unlock()
 		if not done:
 			continue
-		WorkerThreadPool.wait_for_task_completion(int(job[0]))
+		TaskLedger.wait(int(job[0]))
 		_pending.erase(id)
 		_cache[id + ":base"] = _wav(pair[0])
 		_cache[id + ":high"] = _wav(pair[1])
@@ -172,7 +176,7 @@ func _collect_built() -> void:
 func _exit_tree() -> void:
 	_stop = not _pending.is_empty()
 	for id: String in _pending.keys():
-		WorkerThreadPool.wait_for_task_completion(int((_pending[id] as Array)[0]))
+		TaskLedger.wait(int((_pending[id] as Array)[0]))
 	_pending.clear()
 	_stop = false
 

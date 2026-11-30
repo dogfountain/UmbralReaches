@@ -40,7 +40,7 @@ const HOLDS_TURF := {"name": "The Kin-Taker", "giver": "ruan", "where": "Gammer 
 		"open": "You left a hand's width of the roof open. Ruan looked at it a long while, then sat under it that night with the door wide, and looked up, which the Rooted do not do."}}
 
 const KEEPER_WARDS := {"name": "The Keeper's Wards", "giver": "ruan", "where": "Gammer Ruan, at her fire in the Rooted Holds", "zone": "holds",
-	"offer": true, "raid": "thornwarden",
+	"offer": true, "avail": "qd:holds_turf", "raid": "thornwarden",
 	"text": "We bound the keeper into the Ring with three ward-stones, one for each way the axe could come. The abbey dug them up and threw them in the wood. Somebody carried them. The abbey had no cart that could climb the hollow. Look where they were dug, and find who, and then bring the stones to my hand.",
 	"steps": [
 		{"kind": "clues", "at": Vector2(-107.0, 2.5), "r": 10.0, "need": 2, "label": "Where the wards were dug",
@@ -64,7 +64,7 @@ const KEEPER_WARDS := {"name": "The Keeper's Wards", "giver": "ruan", "where": "
 		"abbey": "Ruan set the three wards round her fire, face down, and sang the keeper's verse to them. Not the last verse."}}
 
 const OAK_SONG := {"name": "What the Oak Kept", "giver": "ruan", "where": "Gammer Ruan, at her fire in the Rooted Holds", "zone": "oak",
-	"offer": true, "avail": "kindled:1",
+	"offer": true, "avail": "qd:keeper_leave",
 	"text": "The Rooted's first fire was carried out of the Grandmother Oak, in a knot of its own heart, and the Rooted hid the knot where the Order would not climb. The oak has to be asked in order: you touch its knots and say the verse. Root first, because the root was first. Then the heart, which held. The bough last, because the bough looked up. Wrong, and the Root-Wife wakes in the wrong place. Ruan is too old for the stair. She wants the oak whole, and the knot where they left it.",
 	"steps": [
 		{"kind": "visit", "at": Vector2(-107.0, 265.0), "r": 16.0, "label": "The Grandmother Oak", "text": "Go to the Grandmother Oak on the southern downs, and look up"},
@@ -342,7 +342,7 @@ const SALT_WIDOW := {"name": "The Salt-Widow", "giver": "marl", "where": "Marl P
 		"down": "Marl set a stone on Corra Vane's grave and a second one beside it, a little smaller."}}
 
 const SPIRE_COAL := {"name": "The Lamplighters' Coal", "giver": "ardel", "where": "Ardel Wick, at Saltmarket's fire", "zone": "stillwater",
-	"offer": true,
+	"offer": true, "avail": "qd:salt_sweep",
 	"text": "Nine winters the lamp on the Spire has been dark, and every road in the Marches ran toward it once. I kept it. I can't climb it now, and I won't light it for you: the lamp is for whoever carries the fire up. Take a coal from this fire to the Spire's foot before it dies, climb the stair, and put it to the wick. Then stay at the foot a while. The lake road has lanterns, and they answer a lit lamp one at a time, if somebody is there to see.",
 	"steps": [
 		{"kind": "find", "text": "Take a coal from Ardel's fire"},
@@ -439,8 +439,8 @@ const SHEPHERD_STRAYS := {"name": "The Flock's Road", "giver": "dunstan", "where
 
 # --- Weirford ----------------------------------------------------------------------------------------------------
 
-const WF_LIGHTS := {"name": "Lights for the Sunk", "giver": "ennis", "where": "Sister Ennis, on Weirford Bridge", "zone": "weirford",
-	"offer": true,
+const WF_LIGHTS := {"name": "Lights on the Sorrow", "giver": "ennis", "where": "Sister Ennis, on Weirford Bridge", "zone": "weirford",
+	"offer": true, "avail": "qd:wf_wheel",
 	"text": "The river took thirty from Weirford the winter the sky turned, and none were buried. Ennis sets a lit boat on the water for each of them every night. Three of the boats are gone: they drifted, or were taken, and lie on the banks above the town. The river moves them the way it moves everything, and leaves a line. Follow the line. Then, when they are set, stay by the shrine while the lights gutter; they gutter the way the names do.",
 	"steps": [
 		{"kind": "tracks", "r": 12.0, "label": "The drift-line",
@@ -469,7 +469,7 @@ const WF_LIGHTS := {"name": "Lights for the Sunk", "giver": "ennis", "where": "S
 
 const WF_CROWN := {"name": "The Voice in the Head", "giver": "tolliver", "where": "Old Tolliver, at the stall in Weirford's square", "zone": "weirford",
 	"offer": true, "avail": "qd:wf_wheel",
-	"text": "They cut a hollow in the Hierarch's head so that one voice could be heard across the Marches, and sat a boy in it to hold the note. The statue fell. The note did not stop. Tolliver helped cut the hollow, and wants it quiet. He needs three rubbings of the colossus's carved edicts, from the hand, the shoulder and the lip, to know which of them the voice is still speaking. Then look at where the boy sat, before anybody decides what to do about the note.",
+	"text": "They cut a hollow in the Hierarch's head so that one voice could be heard across the Marches, and sat a boy in it to hold the note. The statue fell. The note did not stop. Tolliver helped cut the hollow, and wants it quiet. He needs three rubbings of the colossus's carved edicts, from the hand, the shoulder and the lip, to know which of them the voice is still speaking. Then look at where the boy sat, and go to Cantor Lowe, who put him there: what is done about the note is Lowe's to ask.",
 	"steps": [
 		{"kind": "gather", "of": 3, "text": "Take three rubbings of the Hierarch's edicts: the hand, the shoulder, the lip ({n}/{of})"},
 		{"kind": "visit", "at": Vector2(-290.0, 214.9), "r": 7.0, "text": "Stand at the mouth of the skull"},
@@ -483,17 +483,17 @@ const WF_CROWN := {"name": "The Voice in the Head", "giver": "tolliver", "where"
 				{"key": "cup", "at": Vector2(-293.0, 216.0), "name": "a wax-sealed cup",
 					"text": "A cup of honey-water, the wax thumbed shut, set in a slot beside the stool. Someone fed him. Someone still does. The cup is full. The note does not need him to drink."},
 			]},
-		{"kind": "find", "text": "Judge the boy's note: silence the Crown by force, or let it end"},
-		{"kind": "cond", "cond": "boss:r37_hierarch", "at": Vector2(-309.0, 205.5), "label": "The Speaking Crown", "past": "The skull is already quiet.",
-			"text": "Silence the Speaking Crown, in the Fallen Hierarch's skull"},
-		{"kind": "turnin", "who": "tolliver", "text": "Tell Tolliver the horn is quiet"},
+		{"kind": "find", "text": "Judge the boy's note: should the Crown be silenced by force, or the note let end"},
+		{"kind": "cond", "cond": "q:horn_end|boss:r37_hierarch", "at": Vector2(-273.0, 227.5), "label": "Cantor Lowe", "past": "Lowe has already asked it of you.",
+			"text": "Find Cantor Lowe at his fire by the skull, and take up what he asks"},
+		{"kind": "turnin", "who": "tolliver", "text": "Tell Tolliver what is in the skull, and who holds the note"},
 	],
-	"alt": {"silence": {5: "Tell Tolliver the horn is quiet"}, "end": {5: "Tell Tolliver the note has ended"}},
+	"alt": {"silence": {5: "Tell Tolliver the note should be silenced, and Lowe will see to it"}, "end": {5: "Tell Tolliver the note should be let end, and Lowe will see to it"}},
 	"reward": {"ash": 34, "items": {"relic_fragment": 2}},
 	"choose": [{"slot": "focus", "rarity": 3}, {"slot": "vestment", "rarity": 3}, {"slot": "girdle", "rarity": 3}],
 	"leaves": {"end": {"at": Vector2(-291.0, 211.5), "prop": "lantern_lit"}, "silence": {"at": Vector2(-291.0, 211.5), "prop": "slate"}},
-	"outcome": {"silence": "Tolliver held the rubbings a long time, then put them on the stall's fire one by one. \"Nobody should have to read those again,\" he said. \"Least of all the boy.\"",
-		"end": "Tolliver heard the note stop from his stall, and sat very still for a minute after. \"No fight,\" he said. \"He just let go.\" He put the rubbings on the fire anyway, one by one."}}
+	"outcome": {"silence": "Tolliver held the rubbings a long time, then put them on the stall's fire one by one. \"Nobody should have to read those again,\" he said. \"Least of all the boy. Lowe owes him that much.\"",
+		"end": "Tolliver listened to the end, and nodded, and put the rubbings on the stall's fire one by one. \"Let it end, then,\" he said. \"Lowe will know how. He taught the boy the note.\""}}
 
 ## The pickups the deepened tasks want: every old entry whose step moved, and the new ones. quest_chains.gd lists them in
 ## its `# --- deepen B ---` block; the entries that carry a `conv` open a conversation (CONVS) whose choice records the pick.

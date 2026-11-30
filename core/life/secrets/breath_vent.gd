@@ -7,6 +7,7 @@ extends Node3D
 
 const Kit := preload("res://core/life/secrets/kit.gd")
 const Beam := preload("res://core/life/secrets/beam.gd")
+const TickPhase := preload("res://core/util/tick_phase.gd")
 const PERIOD := 9.0
 const WARN := 1.2
 const EXHALE := 2.2
@@ -60,7 +61,7 @@ func _physics_process(delta: float) -> void:
 		_light.light_energy = lerpf(2.4, 0.4, u2 * u2)
 		_fx_t -= delta
 		if _fx_t <= 0.0:
-			_fx_t = 0.12
+			_fx_t = TickPhase.next(_fx_t, 0.12)
 			Vfx.burst(global_position + Vector3.UP * 0.2, Color(1.5, 0.6, 0.2), {"count": 10, "life": 1.1, "speed": Vector2(5.0, 9.0), "size": 0.05,
 				"dir": Vector3.UP, "spread": 12.0, "gravity": 0.0, "radius": 0.5, "trail": 0.08})
 		_lift()

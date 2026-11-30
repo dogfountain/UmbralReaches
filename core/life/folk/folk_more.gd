@@ -1,6 +1,11 @@
 extends RefCounted
 ## More of the folk (roles and their poses): a DRUNK outside the Keg, a WOODCUTTER splitting logs on a block, a SMITH at an anvil by a forge,
-## a LAMPLIGHTER who walks the lamps near a town with his pole and tends each, a SHEPHERD with a crook and a dog, a PRIEST at the chapel.
+## a LAMPLIGHTER who walks the lamps near a town with his pole and tends each, a SHEPHERD with a crook and a dog, a PRIEST at the chapel,
+## and a town watch's GUARD on his beat with a lantern.
+## (30 Nov) The lamplighter trims the lamps that burn (the pole raised to the glass) and only looks at the dark ones with his lantern
+## held up: the lamps are the wanderer's to kindle (docs/DECISIONS.md 7 Nov), so he never lights one, and he no longer mimes it
+## (NPC-7). The smith works a heat (turned to his hearth), a run of blows, a quench (the hiss and the steam) and a breather, as Hild
+## does, not a blow every 0.95 s all night (B2).
 ## `tick` is called by folk_roles.gd for any role it does not know (true if handled); `pose` by folk_poses.gd for any act it does not know
 ## (returns the root height offset, or -1e9 if the act is not one of these). The same rules as the rest of the folk: every gesture an envelope
 ## of the act's clock, arm IK targets blended from rest, the actor's own easing and crossfade doing the rest. Static.
@@ -41,9 +46,10 @@ static func tick(a: Variant, dt: float) -> bool:
 			a.face = float(d.get("face", 0.0))
 			return true
 		"smith":
-			a.has_goal = false
-			a.act = "hammer"
-			a.face = float(d.get("face", 0.0))
+			_smith(a, d)
+			return true
+		"guard":
+			_guard(a, dt, d)
 			return true
 		"lamplighter":
 			_lamps(a, dt, d)
@@ -59,7 +65,8 @@ static func tick(a: Variant, dt: float) -> bool:
 	return false
 
 
-## The lamplighter walks his lamps in order (positions in data["lamps"]), tends each for five seconds with the pole raised, and goes round again.
+## The lamplighter walks his lamps in order (data["lamps"] their places, data["lamp_nodes"] the lamps), and at each: a lit one he trims,
+## the pole raised to the glass for five seconds; a dark one he looks at, his lantern held up to it, for two and a half, and goes on.
 static func _lamps(a: Variant, dt: float, d: Dictionary) -> void:
 	var lamps: Array = d.get("lamps", [])
 	if lamps.is_empty():
@@ -71,19 +78,79 @@ static func _lamps(a: Variant, dt: float, d: Dictionary) -> void:
 	if stay > 0.0:
 		d["stay"] = stay - dt
 		a.has_goal = false
-		a.act = "lamp"
+		a.act = String(d.get("at_act", "lamp"))
 		return
 	var here := Vector2(a.global_position.x, a.global_position.z)
 	var at: Vector2 = lamps[i]
 	var stand := at + (here - at).normalized() * 0.9          # beside the post, not in it
 	if here.distance_to(stand) < 0.35:
-		d["stay"] = 5.0
+		var nodes: Array = d.get("lamp_nodes", [])
+		var lamp: Variant = nodes[i] if i < nodes.size() else null
+		var burning: bool = lamp != null and is_instance_valid(lamp) and bool(lamp.get("lit"))
+		d["at_act"] = "lamp" if burning else "lantern"
+		d["len"] = 2.5
+		d["stay"] = 5.0 if burning else 2.5
 		d["i"] = i + 1
 		a.face = atan2(-(at.x - here.x), -(at.y - here.y))
 		return
 	a.goal = stand
 	a.has_goal = true
 	a.speed = 0.95
+	a.act = "walk"
+
+
+## The smith's heat (34 s): turned to his hearth for six seconds, the iron in the fire; sixteen of blows on the anvil; a quench (the hiss,
+## the steam off the anvil's side); nine of a breather, looking out. The hearth's place is the stage's (data["hearth"]).
+static func _smith(a: Variant, d: Dictionary) -> void:
+	a.has_goal = false
+	var face: float = float(d.get("face", 0.0))
+	var c := fposmod(float(a._t), 34.0)
+	if c < 6.0:
+		var h: Vector2 = d.get("hearth", Vector2.INF)
+		var here := Vector2(a.global_position.x, a.global_position.z)
+		a.face = atan2(-(h.x - here.x), -(h.y - here.y)) if h != Vector2.INF else face + PI
+		a.act = "stand"
+		d["quenched"] = false
+	elif c < 22.0:
+		a.face = face
+		a.act = "hammer"
+	elif c < 25.0:
+		a.face = face
+		a.act = "stand"
+		if not bool(d.get("quenched", false)):
+			d["quenched"] = true
+			var at: Vector3 = (a as Node3D).global_position + (a as Node3D).global_basis * Vector3(0.45, 0.6, -0.5)
+			var cam := (a as Node).get_viewport().get_camera_3d()
+			if cam != null and cam.global_position.distance_squared_to(at) < 40.0 * 40.0:
+				VAudio.play("quench", at, -11.0)
+				NightFx.burst(at, Color(0.85, 0.85, 0.9, 0.5), "steam", Vector3.UP)
+	else:
+		a.face = face + 0.3 * sin(float(a._t) * 0.3)
+		a.act = "stand"
+
+
+## A town watch's guard on his beat (settle_crowd.gd: the watch post and a point along it): a slow walk, and at each end his
+## lantern held up and out to the dark for a while. He stands his ground (folk_trades.gd BRAVE) and keeps no hours (settle_clock.gd WATCH).
+static func _guard(a: Variant, dt: float, d: Dictionary) -> void:
+	var pts: Array = d.get("pts", [])
+	var stay: float = float(d.get("stay", 0.0))
+	if stay > 0.0 or pts.is_empty():
+		d["stay"] = stay - dt
+		a.has_goal = false
+		a.act = "lantern"
+		d["len"] = 6.0
+		return
+	var i: int = int(d.get("i", 0)) % pts.size()
+	var here := Vector2(a.global_position.x, a.global_position.z)
+	var tgt: Vector2 = pts[i]
+	if here.distance_to(tgt) < 0.4:
+		d["stay"] = randf_range(9.0, 15.0)
+		d["i"] = i + 1
+		a.face = float(d.get("face", 0.0)) + float(i % 2) * PI
+		return
+	a.goal = tgt
+	a.has_goal = true
+	a.speed = 0.8
 	a.act = "walk"
 
 

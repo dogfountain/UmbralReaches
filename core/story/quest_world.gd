@@ -22,6 +22,8 @@ const Pickup := preload("res://core/story/quest_pickup.gd")
 const RealmLayout := preload("res://core/world/realm/realm_layout.gd")
 const Hier := preload("res://core/world/realm/realm_pois_hierarch.gd")
 const VerbWorld := preload("res://core/story/verb_world.gd")      ## the clues, trails, orders and left props of the task verbs (docs/QUEST_VERBS.md)
+const Acts := preload("res://core/story/acts.gd")
+const VState := preload("res://core/life/village/village_state.gd")
 
 ## Found floor points: pickup key / "stair" / "names" / "staff" -> Vector3 (tests read them).
 static var spots := {}
@@ -410,13 +412,17 @@ func _process(delta: float) -> void:
 					_narrate("A man stands over a cold lantern in the reeds. He turns. His face is a hole.")
 
 
-## a task found in the world (`found_at`, `found_r`: nobody offers it) starts when the wanderer comes close, once the keep has spoken.
+## a task found in the world (`found_at`, `found_r`: nobody offers it) starts when the wanderer comes close, once the keep has spoken,
+## its country's act is open (core/story/acts.gd: a West Reach task is not found in the first act) and its own `avail` holds.
 func _found(pl: Node3D) -> void:
 	if not bool((Travel.story.get("flags", {}) as Dictionary).get("met_keep", false)):
 		return
 	for id: String in Chains.ORDER:
 		var qd: Dictionary = Chains.QUESTS[id]
-		if not qd.has("found_at") or Book.started(id):
+		if not qd.has("found_at") or Book.started(id) or not Acts.quest_open(id):
+			continue
+		var cond := Chains.avail_cond(id)
+		if cond != "" and not VState.test(cond, VState.world(get_tree()), get_tree()):
 			continue
 		var at: Vector2 = qd.found_at
 		if Vector2(pl.global_position.x - at.x, pl.global_position.z - at.y).length() < float(qd.get("found_r", 7.0)) and Book.start(id):

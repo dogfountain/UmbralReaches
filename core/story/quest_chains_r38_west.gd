@@ -16,7 +16,7 @@ const QUESTS := {
 		"text": "Somebody leaves a lamp at the mason's grave under the Empty Plinth, trimmed and filled and unlit, and nobody has said who. The mason's cousin cut a line in the Hierarch's palm: the palm was to face down. It has always faced up, and nothing has ever been put in it. The furrow of the haul runs south from the plinth to the hand.",
 		"steps": [
 			{"kind": "find", "text": "Take the lamp left at the mason's grave"},
-			{"kind": "carry", "from": "plinth_lamp", "to": Vector2(-335.0, 246.5), "r": 10.0, "time": 90.0, "label": "The mason's lamp",
+			{"kind": "carry", "from": "plinth_lamp", "to": Vector2(-335.0, 246.5), "r": 10.0, "time": 135.0, "label": "The mason's lamp",     # (411 m by the furrow: 91 s at a walk)
 				"lost": "The lamp has burned down on the road. There is another at the mason's grave.",
 				"text": "Follow the furrow of the haul south, past Weirford, to the Fallen Hierarch's open hand before the lamp burns down ({t} s)"},
 			{"kind": "place", "text": "Set the lamp in the Hierarch's open palm"},
@@ -26,7 +26,7 @@ const QUESTS := {
 		"choose": [{"slot": "lantern", "rarity": 3}, {"slot": "focus", "rarity": 3}],
 		"stands": {"at": Vector2(-339.0, 250.5), "kind": "lantern_lit", "palm": true},
 		"outcome": {"": "Tolliver sat down on the stall's box. \"Faced up the whole time,\" he said. \"And I drew it facing down, eleven yards out, and never once looked at the hand.\" He did not say what he would have put in it. He put his own lamp beside yours on the stall, and lit it."}},
-	"cutters_pledge": {"name": "The Cutters' Pledge", "giver": "jory", "zone": "quarry", "offer": true,
+	"cutters_pledge": {"name": "The Cutters' Pledge", "giver": "jory", "zone": "quarry", "offer": true, "avail": "qd:quarry_marks",
 		"where": "Jory Quell, at his fire by the Saints' Quarry",
 		"text": "Jory says the cutters were dismissed the day the four-thousandth step was set, and he has said it for nine winters. There was a roll kept in the clerk's hut of who stood and who went home. The quarry's ghosts are still working the benches, and a shelter above the crane deck can only be reached by those who do not take the stairs.",
 		"steps": [
@@ -41,7 +41,7 @@ const QUESTS := {
 		"choose": [{"slot": "girdle", "rarity": 2}, {"slot": "focus", "rarity": 2}, {"slot": "lantern", "rarity": 2}],
 		"stands": {"at": Vector2(-190.5, -169.5), "kind": "slabs"},
 		"outcome": {"": "Sixty-one marks and a line: STOOD, AT THE THIRD BELL, AND WENT HOME. Jory's mark was not among them. \"I cut on,\" he said. \"They put down their picks and I took the foreman's and cut the step. Nobody dismissed us. I did it alone.\" He set his mark at the foot of the roll, last. \"Late,\" he said. \"Still counts.\""}},
-	"landing_staves": {"name": "A Staff for Each", "giver": "agathe", "zone": "necropolis", "offer": true,
+	"landing_staves": {"name": "A Staff for Each", "giver": "agathe", "zone": "necropolis", "offer": true, "avail": "qd:field_ranks",
 		"where": "Sister Agathe, at the gate of the Waiting Field",
 		"text": "Agathe has told herself for nine winters that the pilgrims who left their staves at the Pilgrims' Landing were turned back at the bridge, and went home. The staves are still leaning there. She wants them carried up to the head of the ranks, and set in the ground, and counted. She cannot make the walk down the lane.",
 		"steps": [
@@ -55,7 +55,7 @@ const QUESTS := {
 		"choose": [{"set": "tally", "slot": "vestment", "rarity": 3}, {"set": "tally", "slot": "girdle", "rarity": 3}],
 		"stands": {"at": Vector2(-52.0, 172.0), "kind": "staff"},
 		"outcome": {"": "Agathe took the staves one at a time and read each name to the field. By morning every stone in the first row had turned a hand's breadth from the mountain, toward the staves. \"Not turned back,\" she said. \"Told to leave them. Light, for the bridge. They went in unarmed, and they went in counted.\""}},
-	"moor_niches": {"name": "Three Niches", "giver": "ysolt", "zone": "moor", "offer": true,
+	"moor_niches": {"name": "Three Niches", "giver": "ysolt", "zone": "moor", "offer": true, "avail": "qd:moor_cairns",
 		"where": "Ysolt, at her fire under the tor",
 		"text": "The faithful crossed the moor by the cairns, and where one of them stumbled a niche was cut in a cairn and a name put in it. Ysolt has three niches to keep and her knees keep her at the fire. She wants them lit in order, south to north, as the stumblers walked, with the middle one held while it takes. Garron knows the cairns. Ride him, if you have the ash.",
 		"steps": [

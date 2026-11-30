@@ -6,6 +6,9 @@ extends Node
 ## The box's portrait only knows dwarves, so this driver opens it with no portrait and, if the
 ## box exposes its portrait viewport, puts the villager's own rig in it (jaw moving while the line
 ## types); without it the box simply shows no portrait.
+## The camera (30 Nov: audit CAM-1): every conversation here is staged by core/cine/talk_frame.gd exactly as the story's are:
+## the shot / reverse-shot over the two shoulders, the two turned to face each other, the villager awake through the box's
+## pause (her own turn, look and mouth); begin as the box opens, line() as each node shows, end() as it closes (Esc too).
 ## Data: village_talk_db.gd. Actions in `do` go through QuestBook.run first (tasks, attitudes,
 ## gifts, payments, `shop:who`), then met:/v: here. A payment that fails shows a "not enough ash"
 ## line and returns to the node. `shop:grisel` opens the ash-wife's shop (ui/shop.gd, through the
@@ -40,6 +43,7 @@ var _shop_after := ""
 var _quest_after := ""               ## "offer:id" / "turnin:id": the task screen to open after (r33)
 var _poor := false
 var last_npc: Node3D
+var _frame: TalkFrame                ## the conversation's camera and staging, while one is up
 
 
 func _ready() -> void:
@@ -73,6 +77,8 @@ func start(v: Node3D, by: Node) -> bool:
 	ui.call("set_mood", QuestBook.att(cid))
 	FaceBus.set_talker(v, player)            # a face-rigged villager looks at the wanderer and talks with the voice (dormant otherwise)
 	_portrait_in(v)
+	if player != null:                       # the two framed in shot / reverse-shot (core/cine/talk_frame.gd); the follow camera in a tight spot
+		_frame = TalkFrame.begin(self, player, v, ui as Dialogue)
 	_show(_start_node(cid))
 	return true
 
@@ -138,6 +144,8 @@ func _show(id: String) -> void:
 		marks.append(QuestBook.task_mark(ch2))
 	var text := _text(n)
 	said.append("%s: %s" % [conv, text])
+	if is_instance_valid(_frame):
+		_frame.line(_choices.size())       # a new line is hers: the speaker's shot
 	ui.call("set_mood", QuestBook.att(conv))
 	ui.call("line", String(DB.CONV[conv].name), text, labels, marks)
 	if is_instance_valid(who):
@@ -213,6 +221,9 @@ func _on_chosen(i: int) -> void:
 
 func _end() -> void:
 	var was_open := ui != null and is_instance_valid(ui) and bool(ui.call("is_open"))
+	if is_instance_valid(_frame):
+		_frame.end()                       # the lens goes home (a blend from her shot, a cut from his) while the box closes
+	_frame = null
 	conv = ""
 	node_id = ""
 	_choices.clear()
@@ -270,10 +281,14 @@ func _process(delta: float) -> void:
 	if conv != "" and (ui == null or not is_instance_valid(ui) or not bool(ui.call("is_open"))):
 		_end()           # the box was closed without a signal (another system, a scene change)
 		return
-	if conv == "" or not is_instance_valid(_portrait):
+	if conv == "":
+		return
+	var typing := bool(ui.call("typing"))
+	if is_instance_valid(who):
+		who.set("speaking", typing)       # her mouth in the world, with the line (the bust may be gone: the framed face is in shot)
+	if not is_instance_valid(_portrait):
 		return
 	_t += delta
-	var typing := bool(ui.call("typing"))
 	var pr := _portrait as DwarfRig
 	pr.reset()
 	for side in 2:
@@ -284,5 +299,3 @@ func _process(delta: float) -> void:
 	_life.portrait(pr, delta, typing, 0.15)
 	pr.apply()
 	_portrait.call("update_glow")
-	if is_instance_valid(who):
-		who.set("speaking", typing)

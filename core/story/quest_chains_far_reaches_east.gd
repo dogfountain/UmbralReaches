@@ -19,7 +19,7 @@ const HOOKS := {
 }
 
 const QUESTS := {
-	"er_ringers_candle": {"name": "The Candle for the Ringers", "giver": "maudlin", "zone": "eastreach", "offer": true,
+	"er_ringers_candle": {"name": "The Candle for the Ringers", "giver": "maudlin", "zone": "eastreach", "offer": true, "avail": "qd:ll_gate",
 		"where": "Sister Maudlin, at the pilgrims' shrine in Lastlight",
 		"text": "Sister Maudlin has knelt at the shrine nine winters, facing the shut gate. Her brother Tobin rang the lowest rope on the Stair, and when the sky turned the bells stopped top first, and the ringers on the bottom ropes came down the road to Lastlight and knocked. Coyle's father barred the gate. Maudlin keeps one candle for them that is never allowed to burn out, and she has begun to doubt it is lit for the right ones. She will have it walked down to the Bellfall, where they went to ring, and set on the Nave's step, or put out there. She does not know which she wants.",
 		"steps": [
@@ -63,7 +63,7 @@ const QUESTS := {
 		"reward": {"ash": 28, "items": {"relic_fragment": 1}},
 		"choose": [{"slot": "focus", "rarity": 2}, {"slot": "lantern", "rarity": 2}],
 		"outcome": {"": "Tobin knelt beside his sister at the shrine and did not speak, and she did not turn her head. They stayed like that until the lamp tower's light went white at midnight. In the morning there were two stubs in the horn cup, and Coyle, who had opened the postern for them without being asked and shut it again after, said only that a bar was a bar and a postern was a postern, and that the law of Lastlight had always been the first and had never once forbidden the second."}},
-	"er_halter_bell": {"name": "The Bell on the Bridle", "giver": "wat", "zone": "eastreach", "offer": true,
+	"er_halter_bell": {"name": "The Bell on the Bridle", "giver": "wat", "zone": "eastreach", "offer": true, "avail": "qd:er_ringers_candle",
 		"where": "Burl, at the stable in Lastlight",
 		"text": "Nine winters ago a grey mare came back to Burl's stable with nobody on her and a brass bell on her bridle that was not Burl's, a name cut in the brass. She has stood in the stall since, and every night at the second bell she goes to the door and waits to be let out. Burl does not let her out. He wants the bell taken where she wants to go, and done before dawn, so that he does not have to watch her waiting. A horse would help.",
 		"steps": [
@@ -78,7 +78,7 @@ const QUESTS := {
 		"choose": [{"slot": "lantern", "rarity": 2}, {"slot": "girdle", "rarity": 2}],
 		"stands": {"at": Vector2(490.5, 484.0), "kind": "staff"},
 		"outcome": {"": "Burl opened the stall door at the second bell. The mare stood a long time on the threshold, then went out across the yard to the road gate and stopped there, as horses stop at a thing they have decided to finish. 'She will not go,' Burl said. 'She carried it. She only wanted to know it had arrived.' He stood with her until the lamp tower paled. She is a horse again, he says, the sort that wants her oats, and she will not tell him whose bell it was."}},
-	"er_inn_slate": {"name": "The Last Lamp's Slate", "giver": "vell", "zone": "eastreach", "offer": true,
+	"er_inn_slate": {"name": "The Last Lamp's Slate", "giver": "vell", "zone": "eastreach", "offer": true, "avail": "qd:er_ringers_candle",
 		"where": "Mother Vell, at the Last Lamp in Lastlight",
 		"text": "Every pilgrim who stopped at the Last Lamp owed Vell's family a night, chalked on the slate behind the bar, and none of them came back to pay it. Three hundred years of names stand on the slate and Vell has never rubbed one out. The pilgrims who turned back on the Thousand Cairns turned back in debt, and the ones who rise there still hold their tokens, the pewter discs the inn gave for a bed, in their fists. Something among them keeps count of every stone. Vell wants the tokens back on her counter, and each one read before the slate is touched: she has never looked whose they are.",
 		"steps": [

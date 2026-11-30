@@ -7,6 +7,7 @@ extends RefCounted
 ##   BellVoice.ring(host, semitones, db, delay)    one stroke, non-positional, on the Music bus; silently nothing until warm
 ## No class_name. Load by path: const BellVoice := preload("res://core/story/bell_voice.gd")
 
+const TaskLedger := preload("res://core/util/task_ledger.gd")       ## (30 Nov, perf audit PERF-1: every pool task is waited out before the quit)
 const RATE := 22050
 const SECONDS := 5.0
 const STRIKE := 196.0              ## G3
@@ -21,13 +22,13 @@ static func warm() -> void:
 	if _task >= 0 or not _bytes.is_empty():
 		return
 	_stop = false
-	_task = WorkerThreadPool.add_task(_render)
+	_task = TaskLedger.add(_render, "bell_voice")
 
 
 static func release() -> void:
 	if _task >= 0:
 		_stop = true
-		WorkerThreadPool.wait_for_task_completion(_task)
+		TaskLedger.wait(_task)
 	_stop = false
 	_task = -1
 	_bytes = PackedByteArray()
@@ -35,7 +36,7 @@ static func release() -> void:
 
 
 static func ready() -> bool:
-	return _stream != null or (_task >= 0 and WorkerThreadPool.is_task_completed(_task) and not _bytes.is_empty())
+	return _stream != null or (_task >= 0 and TaskLedger.done(_task) and not _bytes.is_empty())
 
 
 static func _render() -> void:
@@ -69,9 +70,9 @@ static func _render() -> void:
 
 static func _wav() -> AudioStreamWAV:
 	if _stream == null:
-		if _task < 0 or not WorkerThreadPool.is_task_completed(_task) or _bytes.is_empty():
+		if _task < 0 or not TaskLedger.done(_task) or _bytes.is_empty():
 			return null
-		WorkerThreadPool.wait_for_task_completion(_task)
+		TaskLedger.wait(_task)
 		_task = -1
 		var s := AudioStreamWAV.new()
 		s.format = AudioStreamWAV.FORMAT_16_BITS

@@ -115,6 +115,10 @@ func _ready() -> void:
 			state[k] = {}
 	if not state.has("ng"):
 		state["ng"] = 0
+	for t: Variant in (state.trophies as Dictionary).keys():     # (30 Nov, SYS-6: four bounties' trophies were never made;
+		if ItemDB.DEFS.has(String(t)):                             # they are charms now, and a save that earned one gets it)
+			Travel.give(String(t), 1 - mini(1, Travel.count(String(t))), false)
+			(state.trophies as Dictionary).erase(t)
 	hud = Hud.new()
 	add_child(hud)
 	hud.set_deeper(ng())
@@ -315,8 +319,9 @@ func rest(why: String) -> int:
 
 # --- the Gloom tide -----------------------------------------------------------------------------
 
-func tide_period() -> float:
-	return maxf(TIDE_MIN, TIDE_EVERY - 22.0 * float(Tiers.night_depth()))
+func tide_period() -> float:     # shorter the deeper the night is where the wanderer stands (Tiers.depth_at, 30 Nov)
+	var depth := Tiers.depth_at(_player.global_position) if _player != null and is_instance_valid(_player) else Tiers.night_depth()
+	return maxf(TIDE_MIN, TIDE_EVERY - 22.0 * float(depth))
 
 
 func _tide_tick(dt: float, pos: Vector3, lit: bool) -> void:
@@ -378,7 +383,7 @@ func end_tide(safe: bool) -> void:
 
 func _wave(pos: Vector3) -> void:
 	_waves += 1
-	var tier := clampi(Tiers.tier_at(pos) + 1, 0, Tiers.TIERS.size() - 1)
+	var tier := clampi(Tiers.tier_at(pos) + 1, 0, Tiers.top())
 	var want := mini(2 + (1 if tier >= 2 else 0) + (1 if _waves >= 2 and tier >= 3 else 0), room(pos))
 	var pool: Array = Tiers.REGION_POOL.get(Tiers.region_id(pos), ["wretch", "crawler"])
 	var base := randf() * TAU
@@ -633,10 +638,7 @@ func _on_killed(e: Node) -> void:
 	var got := ""
 	if loot != "" and not (state.looted as Dictionary).has(loot):
 		(state.looted as Dictionary)[loot] = true
-		if ItemDB.DEFS.has(loot):
-			Travel.give(loot, 1, false)
-		else:
-			(state.trophies as Dictionary)[loot] = true      # kept until ItemDB knows it (see elites.gd LOOT)
+		Travel.give(loot, 1, false)               # (every elites.gd LOOT id is an ItemDB charm: SYS-6)
 		got = String(Elites.LOOT.get(loot, {}).get("name", loot))
 	hud.banner("BOUNTY: " + Elites.title(id, e.has_meta(&"enc_umbral")).to_upper(),
 		"%d grave ash%s" % [ash, ("  ·  " + got) if got != "" else ""], Color(1.0, 0.75, 0.45))
@@ -755,13 +757,7 @@ func read_post(post: Node3D, page: int) -> int:
 		for e: String in ids:
 			var d: Dictionary = Elites.ELITES[e]
 			lines.append("%s  —  %s" % [Elites.title(e, ng() > 0), "ended" if slain(e) else "at large, " + String(d.where)])
-		var claimed := (state.trophies as Dictionary).keys()
-		var foot := "[%s] next notice" % Interactable.prompt_key()
-		if not claimed.is_empty():
-			var names := PackedStringArray()
-			for c in claimed:
-				names.append(String(Elites.LOOT.get(c, {}).get("name", c)))
-			foot = "Kept for you at the Keg: " + ", ".join(names) + "\n" + foot
+		var foot := "[%s] next notice" % Interactable.prompt_key()     # (every bounty's trophy is a charm in the satchel now)
 		hud.show_note("Bounties of the Kindled Keg" + ("  ·  the Deeper Night" if ng() > 0 else ""), "\n".join(lines), foot, post)
 		return 1
 	if page > ids.size():
@@ -785,7 +781,7 @@ func bell_note(bell: Node3D, awake: bool) -> void:
 	var fl: Variant = Travel.story.get("flags", {})
 	var told: bool = fl is Dictionary and bool((fl as Dictionary).get("ending_told", false))
 	hud.show_note("The Bell of the Deeper Night",
-		"Cracked iron, hung mouth up. The keep told it to you plainly once: ring it top first, the way the Stair's bells stopped, and the door comes ajar. The three who hold the valley rise, their seals close, the hollowed come back harder. Your items, your fires, your journal and your story you keep. It is not a punishment. It is the valley asking whether you would walk it again. "
+		"Cracked iron, hung mouth up. The keep told it to you plainly once: ring it top first, the way the Stair's bells stopped, and the door comes ajar. The five great ones rise, their seals close, the hollowed come back harder and the dark deeper, and the great ones' hoards are theirs to give again. Your items, your fires, your journal and your story you keep. It is not a punishment. It is the valley asking whether you would walk it again. "
 		+ ("He will not stop you. He will pour for you either way." if told
 		else "Not yet: the keeper is pouring at the keg, and the last mug is his to give first. Then ring it."),
 		"[%s] again to ring it" % Interactable.prompt_key() if told else "", bell)
@@ -806,7 +802,8 @@ func begin_deeper_night(reload: bool) -> void:
 	if not Travel.story.has("flags"):
 		Travel.story["flags"] = {}
 	var fl: Dictionary = Travel.story.flags
-	for k: String in ["ending_seen", "ending_told", "ending_card", "deeper_met"]:
+	# (30 Nov, camera fixer's note: the great ones' first-rise scenes, cine_boss_*, play again once a cycle: they rise again)
+	for k: String in ["ending_seen", "ending_told", "ending_card", "deeper_met"] + fl.keys().filter(func(f: Variant) -> bool: return String(f).begins_with("cine_boss_") and not String(f).contains("_ng")):
 		if fl.has(k):
 			fl["%s_ng%d" % [k, ng()]] = true
 			fl.erase(k)
@@ -823,14 +820,16 @@ func begin_deeper_night(reload: bool) -> void:
 				Travel.go(path, RealmLayout.PLAYER_START, RealmLayout.start_yaw(), get_tree().get_first_node_in_group(Groups.PLAYER))
 
 
+## The Deeper Night's great ones: +30 % health and +20 % to every blow a cycle. (30 Nov, EN-15: only strike_gloom was
+## raised; a great one's zones and named blows read dmg_mult (boss_kit.gd), which the melee multiplies in too.)
 func _on_boss(boss: Node, _title: String) -> void:
 	if ng() <= 0 or not (boss is Enemy):
 		return
 	var e := boss as Enemy
-	var mult := 1.0 + 0.3 * float(ng())
-	e.max_hp = roundi(float(e.max_hp) * mult)
+	e.max_hp = roundi(float(e.max_hp) * (1.0 + 0.3 * float(ng())))
 	e.hp = float(e.max_hp)
-	e.strike_gloom *= 1.0 + 0.15 * float(ng())
+	e.dmg_mult *= 1.0 + 0.2 * float(ng())
+	e.set_meta(&"ng_dmg", 1.0 + 0.2 * float(ng()))       # the Deeper Night's share (not an enrage: enemy_status.gd)
 	for a in get_tree().get_nodes_in_group(&"boss_arena"):
 		var arena := a as BossArena
 		if arena._boss == e:

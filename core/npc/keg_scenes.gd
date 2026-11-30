@@ -11,12 +11,21 @@ extends Node3D
 ##             shouts them down, they laugh it off and toast
 ##   round     (bought at the keep's slate, play("round")) the room raises its mugs to the wanderer
 ## While the Gloom tide is up nobody sings: the room falls quiet and looks at the door.
+## (30 Nov, NPC-9/NPC-12) A fight at the door is not sung through: a blow struck or the wanderer hurt within FIGHT_R of the Keg
+## stops the scene, and the free patrons turn to look for a moment (as the folk outside do: folk_trades.gd). And the room fills:
+## the folk who went in at the Keg's door for the gather hour (night_registry `breathers`, the folk stage's list) make it busy,
+## and a busy room sings sooner and louder.
 ## Overheard lines are subtitled (the dialogue box's narration) only when the wanderer is close
 ## and nothing else is being said. Cost: a 2 Hz check between scenes; a running scene steps its
 ## own small timeline (no physics, no new materials: the dice use the bone material).
 
 const Voice := preload("res://core/npc/npc_voice.gd")
+const Reg := preload("res://core/world/night_life/night_registry.gd")
+const Clock := preload("res://core/life/settle/settle_clock.gd")
 const RATE := 22050
+const KEG := Vector3(18.0, 0.0, 30.2)        ## the room's middle (as _near)
+const FIGHT_R := 18.0
+const KEG_DOOR := Vector2(17.6, 23.6)         ## village_cast.gd NODES keg_in: where the folk go in
 
 ## The tune: [semitones from the singer's pitch, beats]. Dorian, in the Keg's register.
 const SONG := [[0, 1], [3, 1], [5, 1], [7, 2], [5, 1], [3, 1], [2, 2], [0, 1], [2, 1], [3, 1], [5, 2], [3, 1], [2, 1], [0, 3],
@@ -51,6 +60,8 @@ var _dice_v: Array[Vector3] = []
 var _sfx: Dictionary = {}
 var _poll := 0.0
 var _tide := false
+var busy := 0.0                              ## 0 .. 1: how full the room is (the folk in for the gather hour)
+var _quiet_ms := 0                           ## a fight at the door: no scene begins before this
 
 
 func _ready() -> void:
@@ -60,6 +71,38 @@ func _ready() -> void:
 	_sfx["clack"] = _make_clack()
 	_sfx["thump"] = _make_thump()
 	Events.gloom_tide.connect(_on_tide)
+	Events.combat_damage.connect(func(_t: Node, _a: float, _c: bool, _s: StringName, at: Vector3) -> void: _fight_at(at))
+	Events.player_hurt.connect(func(_a: float, _f: Vector3) -> void:
+		var p := _player()
+		if p != null:
+			_fight_at(p.global_position))
+
+
+## A blow struck or the wanderer hurt near the Keg: the scene stops, the free patrons look toward it for a moment, and the room
+## stays quiet a while.
+func _fight_at(at: Vector3) -> void:
+	if Vector2(at.x - KEG.x, at.z - KEG.z).length() > FIGHT_R:
+		return
+	_quiet_ms = Time.get_ticks_msec() + 20000
+	if scene != "" and scene != "round":
+		_finish()
+	for d: Node in patrons:
+		if _free(d) and is_instance_valid(d):
+			_cue(d, "look", 1.6)
+			var l := (d as Node3D).to_local(Vector3(at.x, (d as Node3D).global_position.y + 1.2, at.z))
+			d.set("_look_to", Vector2(clampf(atan2(-l.x, -l.z), -0.9, 0.9), 0.02))
+
+
+## How many of Hearthward's folk are in at the Keg's door for the gather hour, as 0 .. 1 of six.
+func _busy_now() -> float:
+	var n := 0
+	for f: Variant in Reg.breathers:
+		if not is_instance_valid(f) or not bool(f.held):
+			continue
+		var d: Dictionary = f.data
+		if int(d.get("in_shift", -1)) == Clock.GATHER and (d.get("in_at", Vector2.INF) as Vector2).distance_to(KEG_DOOR) < 3.0:
+			n += 1
+	return clampf(float(n) / 6.0, 0.0, 1.0)
 
 
 ## The Gloom tide rises: the song stops, every face turns to the door; it breaks: a nervous laugh.
@@ -149,11 +192,12 @@ func _process(delta: float) -> void:
 	if _poll > 0.0:
 		return
 	_poll = 0.5
-	_wait -= 0.5
+	busy = _busy_now()
+	_wait -= 0.5 * (1.0 + busy)                   # a full room starts something twice as soon
 	if _wait > 0.0:
 		return
 	_wait = _rng.randf_range(55.0, 95.0)
-	if not _near() or _tide:
+	if not _near() or _tide or Time.get_ticks_msec() < _quiet_ms:
 		return
 	var opts: Array[String] = ["song", "dice", "argue"]
 	opts.erase(_last)
@@ -230,7 +274,7 @@ func _song() -> void:
 			d.set("note", 1.0 if idx % 16 == 0 else 0.6)
 			if cam and cam.global_position.distance_to(d.global_position) < 20.0:
 				var harm := 0.0 if k % 3 != 2 else -5.0            # every third man takes the low part
-				Voice.syllable(_voice_of(d), d.get("voice"), pow(2.0, (semi + harm) / 12.0) * 0.94, -9.0 if idx % 16 == 0 else -13.0)
+				Voice.syllable(_voice_of(d), d.get("voice"), pow(2.0, (semi + harm) / 12.0) * 0.94, (-9.0 if idx % 16 == 0 else -13.0) + 3.0 * busy)
 	if _t >= total + 0.4:
 		for d2: Node in _cast:
 			_cue(d2, "toast", 3.6)
