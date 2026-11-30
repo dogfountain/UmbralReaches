@@ -19,9 +19,17 @@ const BED_RATE := 22050
 const VARIANTS := 3
 const GenCache := preload("res://core/world/realm/gen_cache.gd")
 const RealmLand := preload("res://core/world/realm/realm_land.gd")
-const SURFACES: Array[StringName] = [&"grass", &"road", &"stone", &"wood", &"water", &"mud", &"ash", &"salt"]
-## Per-surface level (dB) a hoof is played at over the gait's own: the stone is bright and carries, the grass is dull.
-const HOOF_DB := {&"grass": -3.0, &"road": -1.0, &"stone": 1.0, &"wood": 0.0, &"water": -1.5, &"mud": -3.5, &"ash": -3.0, &"salt": -1.5}
+const WxState := preload("res://core/weather/wx_state.gd")
+## 30 Nov (WX-21): snow, ice and fallen leaves are grounds of their own. The weather's cover borrowed others' sounds (snow played the
+## salt crust, ice the flags), and a horse's hooves ignored the cover altogether.
+const SURFACES: Array[StringName] = [&"grass", &"road", &"stone", &"wood", &"water", &"mud", &"ash", &"salt", &"snow", &"ice", &"leaves"]
+## Per-surface level (dB) a hoof is played at over the gait's own: the stone is bright and carries, the grass is dull, fresh snow duller still.
+const HOOF_DB := {&"grass": -3.0, &"road": -1.0, &"stone": 1.0, &"wood": 0.0, &"water": -1.5, &"mud": -3.5, &"ash": -3.0, &"salt": -1.5,
+	&"snow": -5.0, &"ice": 0.5, &"leaves": -2.5}
+## what the weather left underfoot (WxState.underfoot) -> the ground it sounds as, and the surface the wanderer's rig passes for it today
+## (character_rig.gd maps snow to salt and ice to stone: a step passed as that stand-in while the cover says otherwise is the cover's)
+const COVER := {"snow": &"snow", "ice": &"ice", "puddle": &"water", "mud": &"mud", "ash": &"ash", "dust": &"road"}
+const STAND_IN := {"snow": &"salt", "ice": &"stone"}
 
 static var _cache := {}
 static var _turn := {}
@@ -45,7 +53,7 @@ static func prewarm_kinds() -> Array[String]:
 	var out: Array[String] = []
 	for s in SURFACES:
 		out.append("hoof_" + String(s))
-		out.append("step_" + String(s))
+		out.append("step_" + String(s))           # (snow, ice and leaves included: built under the loading cover like the rest)
 	out.append("step_fen")
 	for c in CLOTH_KINDS:
 		out.append("cloth_" + c)
@@ -111,10 +119,15 @@ static func horse_sfx(kind: String, at: Vector3, db := 0.0, pitch := 1.0) -> voi
 
 
 static func step(surface: StringName, at: Vector3, run: float) -> void:
-	if not SURFACES.has(surface) and surface != &"ash" and surface != &"salt" and surface != &"fen":
+	var under := WxState.underfoot
+	if STAND_IN.has(under) and surface == STAND_IN[under]:
+		surface = COVER[under]                     # the wanderer's own step on the weather's cover (only he calls this)
+	elif surface == &"grass" and RealmLayout.biome_at(at.x, at.z) == "oldforest":
+		surface = &"leaves"                        # the old woods' floor is a litter of leaves, not turf
+	if not SURFACES.has(surface) and surface != &"fen":
 		return
 	var kind := "step_" + String(surface)
-	var trim: float = {&"stone": -4.0, &"wood": -2.0, &"grass": -1.5}.get(surface, 0.0)
+	var trim: float = {&"stone": -4.0, &"wood": -2.0, &"grass": -1.5, &"snow": -1.0, &"ice": -3.0}.get(surface, 0.0)
 	Sfx.play_stream(take(kind), at, lerpf(-14.0, -7.0, run) + trim, lerpf(0.96, 1.05, run), 0.06)
 
 
@@ -132,6 +145,10 @@ static func surface_at(space: PhysicsDirectSpaceState3D, pos: Vector3) -> String
 	if on_terrain:
 		if RealmLand.in_water(pos.x, pos.z):
 			return &"water"
+		# the weather's cover, read under the wanderer (cover_sim.gd probes his feet): it is the horse's too while he rides or leads her
+		var pl := (Engine.get_main_loop() as SceneTree).get_first_node_in_group(Groups.PLAYER) as Node3D
+		if COVER.has(WxState.underfoot) and pl != null and Vector2(pl.global_position.x - pos.x, pl.global_position.z - pos.z).length() < 4.0:
+			return COVER[WxState.underfoot]
 		var biome := RealmLayout.biome_at(pos.x, pos.z)
 		if biome == "fen":
 			return &"mud"
@@ -141,6 +158,8 @@ static func surface_at(space: PhysicsDirectSpaceState3D, pos: Vector3) -> String
 			return StringName(biome)
 		if biome == "crag":
 			return &"stone"
+		if biome == "oldforest":
+			return &"leaves"
 		if RealmLayout.path_dist(Vector2(pos.x, pos.z)) < 0.4:
 			return &"road"
 		return &"grass"
@@ -393,7 +412,33 @@ static func _hoof(surface: String, seed_v: int) -> PackedFloat32Array:
 			_add(out, 0.0, _thud_noise(r, 0.2, _j(r, 520.0), 17.0, 0.008), 0.9)
 			_add(out, 0.07, _sine(0.14, 150.0, _j(r, 420.0), 24.0, 0.01), 0.35)
 			_add(out, 0.075, _burst(r, 0.1, _j(r, 1100.0), 1.2, 28.0, 0.01), 0.3)
+		"snow":        # the hoof packs fresh snow: a soft, squeaking compression, no ring
+			_add(out, 0.0, _sine(0.18, _j(r, 80.0), 50.0, 26.0, 0.006), 0.5)
+			_add(out, 0.0, _thud_noise(r, 0.18, _j(r, 1400.0), 18.0, 0.02), 0.6)
+			_snow_creak(out, r, 0.01, 0.16, 0.5)
+		"ice":         # iron on glaze: a hard click, a short skid, a thin ring
+			_add(out, 0.0, _hp(_noise(int(0.01 * RATE), r), 2600.0), 0.9)
+			_add(out, 0.0, _sine(0.12, _j(r, 2900.0), 2850.0, 95.0), 0.35)
+			_add(out, 0.0, _sine(0.12, _j(r, 120.0), 75.0, 40.0), 0.5)
+			_add(out, 0.02, _burst(r, 0.1, _j(r, 3800.0), 1.5, 30.0, 0.004), 0.25)
+		"leaves":      # dry litter over soft ground: a dull thud and a crisp rustle
+			_add(out, 0.0, _sine(0.18, _j(r, 86.0), 48.0, 26.0, 0.002), 0.8)
+			_leaf_crunch(out, r, 0.0, 0.16, 0.5)
 	return out
+
+
+## Snow packing under a foot: a run of tiny squeaks (the crystals shearing), crowded at the start.
+static func _snow_creak(out: PackedFloat32Array, r: RandomNumberGenerator, t: float, dur: float, g: float) -> void:
+	for k in 14:
+		var tt := t + dur * pow(r.randf(), 1.6)
+		_add(out, tt, _burst(r, 0.012, r.randf_range(1800.0, 3600.0), 3.0, 260.0, 0.0006), g * r.randf_range(0.3, 1.0))
+
+
+## Dry leaves crushed: many small bright crackles over a short breath of rustle.
+static func _leaf_crunch(out: PackedFloat32Array, r: RandomNumberGenerator, t: float, dur: float, g: float) -> void:
+	_add(out, t, _burst(r, dur, _j(r, 4200.0), 0.6, 16.0, 0.006), g * 0.6)
+	for k in 18:
+		_add(out, t + dur * pow(r.randf(), 1.4), _burst(r, 0.01, r.randf_range(2500.0, 7500.0), 2.0, 380.0, 0.0002), g * r.randf_range(0.2, 0.8))
 
 
 # --- the wanderer's footfall textures ----------------------------------------------------------------
@@ -436,6 +481,15 @@ static func _step(surface: String, seed_v: int) -> PackedFloat32Array:
 			for b in 3:
 				var f := r.randf_range(500.0, 1000.0)
 				_add(out, r.randf_range(0.03, 0.16), _sine(0.06, f, f * 2.0, 60.0, 0.003), 0.16)
+		"snow":
+			_add(out, 0.0, _thud_noise(r, 0.2, _j(r, 1200.0), 16.0, 0.02), 0.6)
+			_snow_creak(out, r, 0.015, 0.18, 0.7)
+		"ice":
+			_add(out, 0.0, _hp(_noise(int(0.008 * RATE), r), 2800.0), 0.7)
+			_add(out, 0.0, _sine(0.1, _j(r, 3100.0), 3050.0, 110.0), 0.25)
+			_add(out, 0.01, _burst(r, 0.08, _j(r, 4200.0), 1.4, 34.0, 0.004), 0.2)
+		"leaves":
+			_leaf_crunch(out, r, 0.0, 0.18, 0.8)
 	return out
 
 

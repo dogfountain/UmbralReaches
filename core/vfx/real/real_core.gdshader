@@ -1,5 +1,6 @@
 shader_type spatial;
-render_mode blend_add, unshaded, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
+render_mode blend_add, unshaded, depth_draw_never, cull_disabled, shadows_disabled;
+#include "res://core/vfx/additive_fog.gdshaderinc"
 // The HDR core of the real-FX kit: a tiny over-bright point (white-hot centre, a soft halo, an optional anamorphic streak)
 // that blooms through the locked glow (intensity 0.62, bloom 0.06, threshold 1.15: do not change). A camera-facing quad on a
 // pooled MeshInstance3D, one material for every core; the host drives `k` (brightness, over 1 on purpose) and `col` per frame.
@@ -33,6 +34,10 @@ void fragment() {
 	float lens = smoothstep(0.3, 1.5, -VERTEX.z);
 	float edge = 1.0 - smoothstep(0.85, 1.0, r);
 	vec3 c = col * (halo * 0.9 + streak * 1.4 + cross_) + white * core * 2.0;
-	ALBEDO = c * k * soft_f * lens;
-	ALPHA = edge;
+	// (30 Nov, the visuals audit VIS-13: drawn with fog_disabled, a far hit in mist was as bright as a near one. Now fogged by the
+	// engine, with the whole fade in ALPHA (core/vfx/additive_fog.gdshaderinc), so clear air draws exactly as before and the fog
+	// reaches only the pixels the core lights)
+	vec4 o = add_rgba(c * k * soft_f * lens * edge);
+	ALBEDO = o.rgb;
+	ALPHA = o.a;
 }

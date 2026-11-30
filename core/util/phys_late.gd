@@ -26,6 +26,11 @@ var _fprev := {}         ## key -> [args, answer] of the tick before (ground: th
 var _pat := {}           ## probe key -> the place it was asked about since the last tick
 var _fat := {}           ## probe key -> the place its latest answer is of
 var _hooked := false
+## One copy per key, refreshed on each late ask rather than made new (30 Nov, perf audit: a query object per late query per
+## frame); a key's copy is read only at the next tick, and the latest ask is the one that counts.
+var _ray_copy := {}      ## key -> PhysicsRayQueryParameters3D
+var _shape_copy := {}    ## key -> PhysicsShapeQueryParameters3D (shape())
+var _cast_copy := {}     ## key -> PhysicsShapeQueryParameters3D (cast())
 
 
 func _init(host: Node) -> void:
@@ -41,7 +46,14 @@ func ray(key: int, q: PhysicsRayQueryParameters3D) -> Dictionary:
 	var sp := _space_now()
 	if sp != null:
 		return sp.intersect_ray(q)
-	var c := PhysicsRayQueryParameters3D.create(q.from, q.to, q.collision_mask, q.exclude)
+	var c: PhysicsRayQueryParameters3D = _ray_copy.get(key)
+	if c == null:
+		c = PhysicsRayQueryParameters3D.new()
+		_ray_copy[key] = c
+	c.from = q.from
+	c.to = q.to
+	c.collision_mask = q.collision_mask
+	c.exclude = q.exclude
 	c.collide_with_areas = q.collide_with_areas
 	c.collide_with_bodies = q.collide_with_bodies
 	c.hit_from_inside = q.hit_from_inside
@@ -56,7 +68,7 @@ func shape(key: int, q: PhysicsShapeQueryParameters3D, max_results := 32) -> Arr
 	var sp := _space_now()
 	if sp != null:
 		return sp.intersect_shape(q, max_results)
-	_shapes[key] = [_copy(q), max_results]
+	_shapes[key] = [_copy(q, _shape_copy, key), max_results]
 	_hook()
 	var a: Variant = _ans.get(key)
 	var out: Array[Dictionary] = []
@@ -69,7 +81,7 @@ func cast(key: int, q: PhysicsShapeQueryParameters3D) -> PackedFloat32Array:
 	var sp := _space_now()
 	if sp != null:
 		return sp.cast_motion(q)
-	_casts[key] = _copy(q)
+	_casts[key] = _copy(q, _cast_copy, key)
 	_hook()
 	var a: Variant = _ans.get(key)
 	return a if a is PackedFloat32Array else PackedFloat32Array([1.0, 1.0])
@@ -180,8 +192,11 @@ func _tick() -> void:
 	_pat.clear()
 
 
-static func _copy(q: PhysicsShapeQueryParameters3D) -> PhysicsShapeQueryParameters3D:
-	var c := PhysicsShapeQueryParameters3D.new()
+static func _copy(q: PhysicsShapeQueryParameters3D, pool: Dictionary, key: int) -> PhysicsShapeQueryParameters3D:
+	var c: PhysicsShapeQueryParameters3D = pool.get(key)
+	if c == null:
+		c = PhysicsShapeQueryParameters3D.new()
+		pool[key] = c
 	if q.shape != null:
 		c.shape = q.shape
 	else:

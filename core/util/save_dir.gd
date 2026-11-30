@@ -57,8 +57,3 @@ static func save_atomic(cfg: ConfigFile, path: String) -> int:
 	if err != OK:
 		push_error("SaveDir: could not rename %s over %s (error %d); the previous file stands" % [tmp, path, err])
 	return err
-
-
-## True when saves are redirected away from user:// (tests, tools).
-static func redirected() -> bool:
-	return dir() != "user://"

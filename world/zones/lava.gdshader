@@ -48,6 +48,10 @@ uniform float swell = 0.11;
 uniform float heat_z0 = 1001.0;
 uniform float heat_z1 = 1000.0;
 uniform int debug_view = 0;           // 1: the cooling (r), the open lava off the rock (g), the rafts (b) as colour (look-dev shots only)
+// The lava's clock (30 Nov, the visuals audit LL-64): the engine's TIME wraps every hour (rendering/limits/time/time_rollover_secs,
+// default 3600), and the plate field's drift is TIME x the flow: at the wrap the whole lake's crust jumped in one frame. sky_time is
+// the seconds since start the zone writes every frame (zone.gd), never wrapped; a probe with no zone keeps TIME.
+global uniform float sky_time;
 
 // VERTEX is view-space inside fragment(), which would make the crust swim as the camera moves.
 // Carry the world position across explicitly so the pattern stays welded to the world.
@@ -119,20 +123,22 @@ float bank_at(vec2 xz) {
 }
 
 void vertex() {
+	float lava_t = sky_time > 0.0 ? sky_time : TIME;
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	float bank_v = bank_at(world_pos.xz);
 	// slow swells, damped to nothing at the banks so the sheet never lifts off the rock
-	float s = sin(world_pos.x * 0.21 + TIME * 0.6) * sin(world_pos.z * 0.17 - TIME * 0.45);
+	float s = sin(world_pos.x * 0.21 + lava_t * 0.6) * sin(world_pos.z * 0.17 - lava_t * 0.45);
 	float still = mix(0.1, 1.0, 1.0 - smoothstep(heat_z1, heat_z0, world_pos.z));   // the crust hardly heaves
 	VERTEX.y += s * swell * smoothstep(0.0, 0.6, bank_v) * still;
 	world_pos.y += s * swell * smoothstep(0.0, 0.6, bank_v) * still;
 }
 
 void fragment() {
+	float lava_t = sky_time > 0.0 ? sky_time : TIME;
 	// welded to the sheet (its own middle as the origin), so the sheet never shows UV seams and the patterns stay small numbers where
 	// the endgame stands, 310 m east of the world's origin
 	vec2 uv = (world_pos.xz - (bank_origin + bank_size * 0.5)) * noise_scale;
-	float t = TIME * flow_speed;
+	float t = lava_t * flow_speed;
 	float bank = bank_at(world_pos.xz);
 	float heatz = 1.0 - smoothstep(heat_z1, heat_z0, world_pos.z);       // 1 molten .. 0 crusted
 	// the deep end, under the Ward Crag and the summit: the hottest and brightest
@@ -142,7 +148,7 @@ void fragment() {
 
 	// the current carries the plates (a plain translation: no shear, so no re-seeding needed);
 	// the warp field crawls slowly on its own, so plate edges bend and creep as they drift
-	vec2 drift = normalize(flow_dir) * flow_rate * noise_scale * TIME;
+	vec2 drift = normalize(flow_dir) * flow_rate * noise_scale * lava_t;
 	vec2 q = vec2(fbm3(uv + vec2(t, -t * 0.6)), fbm3(uv + vec2(5.2, 1.3) - t * 0.4)) - 0.5;
 	float hot = smoothstep(0.3, 0.75, fbm3(uv * 0.6 + q * 0.8 - drift * 0.5 + vec2(2.1, 7.7)));
 	// plates drawn out along the current (a river's crust tears into rafts, not honeycomb). Regional variety is in the heat and the crust's
@@ -177,13 +183,13 @@ void fragment() {
 	float speck = step(0.95, hash(ci)) * (1.0 - smoothstep(0.06, 0.18, length(cf)));
 
 	// A slow pulse so the cracks breathe rather than sitting static (each plate a little out of step).
-	float pulse = 0.82 + 0.18 * sin(TIME * 0.5 + pl.y * 6.0 + hot * 9.0);
+	float pulse = 0.82 + 0.18 * sin(lava_t * 0.5 + pl.y * 6.0 + hot * 9.0);
 	float heat = max(crack, hot * 0.3 * (1.0 - plate)) * pulse;
 	// the open channel runs hotter (thin crust); near the rock it cools into a dark shelf of
 	// crust, with a bright line of magma where it still licks the stone
 	heat = mix(heat * 0.25, min(1.0, heat * 1.15 + 0.08), open);
 	float rim = smoothstep(0.0, 0.03, bank) * (1.0 - smoothstep(0.05, 0.13, bank)) * mix(0.35, 1.0, heatz);
-	heat = max(heat, rim * (0.75 + 0.25 * sin(TIME * 1.7 + world_pos.x * 0.8)));
+	heat = max(heat, rim * (0.75 + 0.25 * sin(lava_t * 1.7 + world_pos.x * 0.8)));
 
 	// fine grain on the crust plates so they read as rock, not flat paint
 	float grain = 0.65 + 0.7 * vnoise(uv * 22.0 + q * 3.0);

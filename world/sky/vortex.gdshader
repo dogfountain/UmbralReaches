@@ -19,7 +19,7 @@ uniform float arm_scale = 3.4;      // size of the star clouds
 uniform float detail_scale = 9.0;   // fine filaments
 uniform float spin_speed = 0.015;   // revolutions per second
 uniform float spin_phase = 0.0;     // revolutions; keeps the angle continuous when spin_speed changes (reactivity.gd)
-uniform float intensity = 0.2;      // 24 Nov sky pass: a distant, subdued story presence, well under the fires, the windows and the moon (was 1.1; the zone's environment.tres sets its own)
+uniform float intensity = 0.2;      // 24 Nov sky pass: a distant, subdued story presence, well under the fires, the windows and the moon (was 1.1; the zone's environment.tres sets the same 0.2)
 uniform float vortex_size = 0.6;    // the vortex's extent on the sky, against its first size (1.0)
 // The living sky (core/world/night_life/sky_life.gd): the moon's phase and its eclipse, constellations, aurora
 // nights, a cloud deck lit from below by the fires on the ground. All default to the old sky.
@@ -32,7 +32,13 @@ global uniform float sky_moon_glow;
 global uniform vec3 sky_moon_tint;
 #define moon_tint sky_moon_tint
 // // and turns what is left of it copper
-uniform sampler2D constellations : source_color, hint_default_black, filter_linear, repeat_disable;
+uniform sampler2D constellations : source_color, hint_default_black, filter_linear, repeat_disable;   // the faint lines only (sky_life.gd)
+// the constellations' stars, drawn here as round points (30 Nov, the visuals audit VIS-10: in the 512 x 256 texture a star was a
+// 0.7 degree texel, a 12-pixel soft square). Written once by sky_life.gd _set_stars: a shape's centre and the cos of its reach,
+// its stars' directions and magnitudes, and each shape's first star and count. Unset: no stars (an empty span).
+uniform vec4 const_shape[5];
+uniform vec4 const_star[40];
+uniform vec2 const_span[5];
 global uniform float sky_const_vis;
 #define const_vis sky_const_vis
 global uniform float sky_aurora;
@@ -165,6 +171,21 @@ void sky() {
         if (vistas > 0.5) {
             col += vs_veils(EYEDIR, vortex_dir, sky_time) * aurora;
         }
+        // (30 Nov, the visuals audit LL-5: the Milky Way's band and dust and the high cirrus are a few degrees across: drawn here at
+        // half resolution, under the cloud deck, instead of on every full-resolution sky pixel)
+        vec3 mwn = normalize(vec3(0.55, 0.35, 0.75));        // the band's pole: a great circle across the south-west to the north-east
+        float mw_d = dot(EYEDIR, mwn);
+        float dust = noise(EYEDIR.xy * 6.0 + EYEDIR.z * 3.0) * noise(EYEDIR.xz * 3.5);
+        float mw = exp(-mw_d * mw_d * 14.0) * (0.35 + 0.65 * dust * 2.4);
+        float above_h = smoothstep(0.02, 0.3, EYEDIR.y);
+        col += vec3(0.30, 0.34, 0.52) * mw * 0.05 * above_h;   // the band's own soft light
+        col += col_rift * dust * 0.02 * above_h;              // (unmasked until 30 Nov: it showed under the horizon and through the cloud)
+        // a faint high haze, streaked, that the moon silvers near itself (what the moon lights; the cloud deck is the weather's)
+        vec3 mdh = normalize(moon_dir);
+        vec2 cp = EYEDIR.xz / (EYEDIR.y + 0.45);
+        float cir = smoothstep(0.5, 0.85, noise(vec2(cp.x * 1.4, cp.y * 4.5) + sky_time * 0.0025));
+        float cir_lit = 0.25 + 3.0 * pow(max(dot(EYEDIR, mdh), 0.0), 8.0);
+        col += vec3(0.20, 0.27, 0.40) * cir * cir_lit * 0.045 * smoothstep(0.06, 0.35, EYEDIR.y);
         vec4 cl = cloud_layer(EYEDIR, col);
         COLOR = cl.rgb;
         ALPHA = cl.a;
@@ -172,22 +193,16 @@ void sky() {
         vec3 col = HALF_RES_COLOR.rgb;
         // 24 Nov sky pass: a layered field. Few bright stars, many faint ones (more of them in the Milky Way band), each with
         // its own tint and a slow twinkle; the low sky takes them away into the haze.
-        vec3 mwn = normalize(vec3(0.55, 0.35, 0.75));        // the band's pole: a great circle across the south-west to the north-east
+        // (the band, its dust and the cirrus are drawn at half resolution: above. The faint stars thicken in the band by its
+        // shape alone here, without the dust's two noises)
+        vec3 mwn = normalize(vec3(0.55, 0.35, 0.75));
         float mw_d = dot(EYEDIR, mwn);
-        float dust = noise(EYEDIR.xy * 6.0 + EYEDIR.z * 3.0) * noise(EYEDIR.xz * 3.5);
-        float mw = exp(-mw_d * mw_d * 14.0) * (0.35 + 0.65 * dust * 2.4);
+        float mw = exp(-mw_d * mw_d * 14.0) * 0.75;
         float above = smoothstep(0.02, 0.3, EYEDIR.y) * HALF_RES_COLOR.a;
         vec3 stars = sky_star_layer(EYEDIR, 150.0, 0.012, sky_time);
         stars += sky_star_layer(EYEDIR, 420.0, 0.035 + 0.06 * mw, sky_time) * 0.34;
         col += stars * above * 0.8;
-        col += vec3(0.30, 0.34, 0.52) * mw * 0.05 * above;   // the band's own soft light
-        col += col_rift * dust * 0.02;
         vec3 md = normalize(moon_dir);
-        // a faint high haze, streaked, that the moon silvers near itself (what the moon lights; the cloud deck is the weather's)
-        vec2 cp = EYEDIR.xz / (EYEDIR.y + 0.45);
-        float cir = smoothstep(0.5, 0.85, noise(vec2(cp.x * 1.4, cp.y * 4.5) + sky_time * 0.0025));
-        float cir_lit = 0.25 + 3.0 * pow(max(dot(EYEDIR, md), 0.0), 8.0);
-        col += vec3(0.20, 0.27, 0.40) * cir * cir_lit * 0.045 * smoothstep(0.06, 0.35, EYEDIR.y) * HALF_RES_COLOR.a;
         float mu = max(dot(EYEDIR, md), 0.0);
         if (mu > 0.5) {   // the moon's disc, halo, streaks and ghost fall to nothing (pow 10 at 0.5 is 0.001) away from it: the sky's other pixels skip them
             vec3 right = normalize(cross(md, vec3(0.0, 1.0, 0.0)));
@@ -220,6 +235,27 @@ void sky() {
         // the constellations: baked once into an equirect texture (a texture fetch per sky pixel, nothing computed)
         vec2 cuv = vec2(atan(EYEDIR.x, -EYEDIR.z) / TAU + 0.5, acos(clamp(EYEDIR.y, -1.0, 1.0)) / PI);
         col += texture(constellations, cuv).rgb * const_vis * HALF_RES_COLOR.a * smoothstep(0.03, 0.2, EYEDIR.y) * (1.0 - smoothstep(0.8, 0.97, EYEDIR.y));   // (the equirect map stretches toward the zenith: the opening's lens looking straight up saw its stars as soft smeared squares)
+        // the constellations' stars: a crisp round core (about 1.5 px at 900 rows and a 75 degree view) and a faint halo, tested
+        // against each shape's reach first, so a sky pixel outside all five pays five dot products
+        if (const_vis > 0.001 && EYEDIR.y > 0.03) {
+            float cs = 0.0;
+            for (int sh = 0; sh < 5; sh++) {
+                if (dot(EYEDIR, const_shape[sh].xyz) < const_shape[sh].w) {
+                    continue;
+                }
+                int first = int(const_span[sh].x);
+                int n = int(const_span[sh].y);
+                for (int i = 0; i < 12; i++) {
+                    if (i >= n) {
+                        break;
+                    }
+                    vec4 st = const_star[first + i];
+                    float dd = length(EYEDIR - st.xyz);
+                    cs += st.w * (smoothstep(0.0032, 0.0011, dd) + 0.08 * exp(-dd * 220.0));
+                }
+            }
+            col += vec3(0.9, 0.95, 1.0) * cs * const_vis * HALF_RES_COLOR.a * smoothstep(0.03, 0.2, EYEDIR.y);
+        }
         col = mix(col_deep * 0.5, col, smoothstep(-0.05, 0.12, EYEDIR.y)); // horizon falloff
         // moon-silvered haze low on the sky: ridges and towers separate from it
         // 24 Nov: dimmer, and it darkens upward faster, so the horizon is where the sky glows and the zenith is dark

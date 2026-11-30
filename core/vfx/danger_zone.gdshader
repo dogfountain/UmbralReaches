@@ -18,6 +18,7 @@ render_mode unshaded, blend_mix, cull_disabled, depth_draw_never, depth_test_dis
 uniform vec3 color : source_color = vec3(2.6, 0.55, 0.1);
 uniform int shape = 0;
 uniform float half_angle = 3.1416;
+uniform float flash_k = 1.0;   // Settings > Reduce Flashes (Access.flash(): 1, or 0.25 when on; spell_fx.gd sets it on every zone it lays)
 instance uniform float progress = 0.0;
 instance uniform float fade = 1.0;
 instance uniform float soft = 0.0;   // 1 for a zone that is not the one landing next: outline only, dim
@@ -127,8 +128,11 @@ void fragment() {
 	float hatch = smoothstep(0.0, 0.06, hs) * (1.0 - smoothstep(0.48, 0.54, hs));
 	fill *= mix(1.0, 0.25 + 0.75 * hatch, big);
 	base *= mix(1.0, 0.55 + 0.45 * hatch, big);
-	// the last 12 % of the windup pulses: it is about to land
-	float urgent = smoothstep(0.88, 1.0, pr) * (0.5 + 0.5 * sin(TIME * 40.0));
+	// the last 12 % of the windup pulses: it is about to land. (30 Nov, the visuals audit LL-69: at 40 rad/s that is 6.4 Hz over
+	// deck-sized zones, past the 3 Hz photosensitivity guidance asks to avoid for large areas, and Reduce Flashes never reached it.
+	// With Reduce Flashes it pulses at 1.9 Hz and a quarter as deep.)
+	bool calm_flash = flash_k < 0.99;
+	float urgent = smoothstep(0.88, 1.0, pr) * (calm_flash ? 0.875 + 0.125 * sin(TIME * 12.0) : 0.5 + 0.5 * sin(TIME * 40.0));
 	// what stands in front of this pixel of the zone, in metres along the view
 	float scene_z = texture(depth_tex, SCREEN_UV).r;
 	vec4 sv = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, scene_z, 1.0);

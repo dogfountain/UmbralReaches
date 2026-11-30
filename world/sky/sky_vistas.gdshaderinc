@@ -16,6 +16,21 @@ float vs_noise1(float x) {
 	f = f * f * (3.0 - 2.0 * f);
 	return mix(vs_hash1(i), vs_hash1(i + 1.0), f);
 }
+// The veils' rays run their noise at arguments up to ~5,500 (x * 17 with s up to ~320 near the horizon), where the sine hash
+// above is fed ~7e5 rad and fp32 steps ~0.06 rad: the hash fell into patterns low on the southern sky (30 Nov, the visuals audit
+// LL-6). A sin-free hash for those (Hoskins hash11); the ridges keep the old one (small arguments, and their shapes are Luke's).
+float vs_hash1b(float n) {
+	n = fract(n * 0.1031);
+	n *= n + 33.33;
+	n *= n + n;
+	return fract(n);
+}
+float vs_noise1b(float x) {
+	float i = floor(x);
+	float f = fract(x);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(vs_hash1b(i), vs_hash1b(i + 1.0), f);
+}
 // a ridgeline: sharp crests, broad saddles (1 - |2n - 1| per octave)
 float vs_ridge(float x, float seed) {
 	float v = 0.0;
@@ -89,9 +104,9 @@ vec3 vs_curtain(vec3 d, float k, float t) {
 	vec2 n = normalize(vec2(-slope, 1.0));
 	float edge = clamp(0.6 / max(abs(dot(dh, n)), 0.15), 0.6, 2.4);
 	// folds gather the light; the rays slide along the line toward the eye of the sky
-	float gather = 0.2 + 0.8 * smoothstep(0.2, 0.8, vs_noise1(x * 0.5 + k * 7.0 + t * 0.008));
+	float gather = 0.2 + 0.8 * smoothstep(0.2, 0.8, vs_noise1b(x * 0.5 + k * 7.0 + t * 0.008));
 	float ru = x * (11.0 + 6.0 * k) - t * (0.07 + 0.04 * k);
-	float rays = vs_noise1(ru) * 0.6 + vs_noise1(ru * 2.9 + 3.0) * 0.4;
+	float rays = vs_noise1b(ru) * 0.6 + vs_noise1b(ru * 2.9 + 3.0) * 0.4;
 	rays = 0.35 + 0.65 * smoothstep(0.25, 0.9, rays);
 	vec3 low = mix(vec3(0.14, 0.64, 0.52), vec3(0.2, 0.5, 0.68), k);
 	vec3 c = mix(low, vec3(0.42, 0.25, 0.8), smoothstep(0.05, 0.9, above));

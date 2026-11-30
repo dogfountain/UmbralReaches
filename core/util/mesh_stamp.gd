@@ -36,12 +36,16 @@ static func merge(parts: Array) -> ArrayMesh:
 			uvs.append(u[i] if i < u.size() else Vector2.ZERO)
 			cols.append(c[i] if i < c.size() else Color.WHITE)
 		has_col = has_col or not c.is_empty()
+		# the part's indices offset (and wound the other way under a mirroring transform) in place, then added in one go
+		# (30 Nov, perf audit: an array was made per triangle)
 		var flip := xf.basis.determinant() < 0.0
+		ix.resize(ix.size() - ix.size() % 3)
 		for i in range(0, ix.size(), 3):
-			if flip:
-				idx.append_array(PackedInt32Array([base + ix[i], base + ix[i + 2], base + ix[i + 1]]))
-			else:
-				idx.append_array(PackedInt32Array([base + ix[i], base + ix[i + 1], base + ix[i + 2]]))
+			var b := ix[i + 1]
+			ix[i] += base
+			ix[i + 1] = base + (ix[i + 2] if flip else b)
+			ix[i + 2] = base + (b if flip else ix[i + 2])
+		idx.append_array(ix)
 	if verts.is_empty():
 		return null
 	var arr := []

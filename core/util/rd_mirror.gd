@@ -59,13 +59,25 @@ func _copy_rt(src_rid: RID) -> void:
 	copies += 1
 
 
+## Free the RD texture on the render thread and wait for it there (30 Nov, perf audit PERF-2). Called from _exit_tree, so at
+## a quit too: a render-thread call left queued (a GDScript lambda, as this was) could run or be destroyed after the
+## engine had shut GDScript down, the crash class of the quit. The first sync lands any copy still queued (the first
+## one creates _rd_tex on the render thread), so its texture is freed here too, not leaked; the second waits for the
+## free. A static method holds no script, unlike a lambda (robe_sim frees its GPU work the same way).
 func release() -> void:
-	if _rd_tex.is_valid():
-		var r := _rd_tex
-		_rd_tex = RID()
-		if tex != null:
-			tex.texture_rd_rid = RID()
-		RenderingServer.call_on_render_thread(func() -> void:
-			var rd := RenderingServer.get_rendering_device()
-			if rd != null and rd.texture_is_valid(r):
-				rd.free_rid(r))
+	if tex == null:
+		return                                # (no RenderingDevice: nothing was made)
+	RenderingServer.force_sync()
+	if not _rd_tex.is_valid():
+		return
+	var r := _rd_tex
+	_rd_tex = RID()
+	tex.texture_rd_rid = RID()
+	RenderingServer.call_on_render_thread(_free_rt.bind(r))
+	RenderingServer.force_sync()
+
+
+static func _free_rt(r: RID) -> void:
+	var rd := RenderingServer.get_rendering_device()
+	if rd != null and rd.texture_is_valid(r):
+		rd.free_rid(r)

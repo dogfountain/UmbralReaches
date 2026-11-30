@@ -281,6 +281,7 @@ static func danger(at: Vector3, life: float, opts := {}) -> MeshInstance3D:
 	var half: float = opts.get("half_angle", PI)
 	var key := "danger%d|%s|%.3f" % [shape, col, half]
 	var mat := _mat(key, DANGER, {"color": Vector3(col.r, col.g, col.b), "shape": shape, "half_angle": half})
+	mat.set_shader_parameter(&"flash_k", Access.flash())                  # Reduce Flashes reaches the windup's last pulse (LL-69, 30 Nov)
 	var parent: Node3D = opts.get("parent", null)
 	var mi := MeshInstance3D.new()
 	mi.mesh = _plane

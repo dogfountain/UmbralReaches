@@ -3,22 +3,31 @@
 [ext_resource type="Shader" path="res://world/post/grade.gdshader" id="1_6hmd1"]
 
 [resource]
+; COMMENTS IN THIS FILE START WITH ';'. (30 Nov: they were '#', which a .tres does not read as a comment: the line ran on into the
+; next key, so that key was silently dropped and the shader's own default drew instead. Every property under a '#' line never
+; reached the screen: hue_pull drew 0.28 (not 0.16), pull_lit 1.0 (not 0.35), jewel 0 (not 0.45), shadow_tint (0.02, 0.04, 0.22),
+; black_crush 0.055 (not 0.045), highlight_gain 0 (not 0.10). The 24 Nov look-dev and the 29 Nov audit's stills were all taken so.
+; grade.gdshader's defaults are now these values too: one set of numbers.)
 shader = ExtResource("1_6hmd1")
+; With anti-aliasing off this sharpen is what the screen gets; zone.gd halves it under an AA method or FSR 2 (it used to overwrite it
+; with its own 1.85, so this value never showed: the visuals audit VIS-5).
 shader_parameter/sharpen = 1.15
 shader_parameter/sharpen_clamp = 0.05
 shader_parameter/band_lo = 200.0
 shader_parameter/band_hi = 245.0
-# Was 0.9: almost every midtone got yanked into navy. A light pull keeps night cool without greying wood/stone.
+; Was 0.9: almost every midtone got yanked into navy. A light pull keeps night cool without greying wood/stone.
 shader_parameter/hue_pull = 0.16
-# 24 Nov AAA pass: the pull is a night-vision shift of the DARKS; moonlit faces keep 35 % of it, so their local colour reads
+; 24 Nov AAA pass: the pull is a night-vision shift of the DARKS; moonlit faces keep 35 % of it, so their local colour reads
+; (first drawn 30 Nov: until then every face took the full 0.28 pull, one of the nine pushes toward blue in the visuals audit)
 shader_parameter/pull_lit = 0.35
-# jewel tones: +45 % saturation at dark-to-mid values where the colour is already there (rust, moss, heather, sapphire water)
-shader_parameter/jewel = 0.45
+; Jewel tones (extra saturation at dark-to-mid values) stay off: the 24 Nov 0.45 was never drawn (see the top), and the stills drawn
+; without it already hold a mean saturation of 0.70-0.87 in their coloured pixels (the visuals audit VIS-2: "saturated but monochrome")
+shader_parameter/jewel = 0.0
 shader_parameter/jewel_min_s = 0.22
 shader_parameter/warm_protect = 1.0
 shader_parameter/warm_min_v = 0.04
 shader_parameter/green_lo = 70.0
-# Ink blacks with chroma (never charcoal-grey). 24 Nov AAA pass: plum (0.14, 0.06, 0.12) -> deep blue-violet, the night's shade colour
+; Ink blacks with chroma (never charcoal-grey). 24 Nov AAA pass: plum (0.14, 0.06, 0.12) -> deep blue-violet, the night's shade colour
 shader_parameter/shadow_tint = Vector3(0.08, 0.05, 0.2)
 shader_parameter/mid_tint = Vector3(0.55, 0.48, 0.62)
 shader_parameter/high_tint = Vector3(0.95, 0.9, 0.88)
@@ -28,13 +37,14 @@ shader_parameter/warm_saturation = 1.2
 shader_parameter/violet_protect = 0.75
 shader_parameter/warm_lean = 1.0
 shader_parameter/warm_lean_lo = 1.15
-# 24 Nov lighting pass (was 0.035): deeper blacks, the colour kept (saturation is the colour agent's)
-shader_parameter/black_crush = 0.045
+; 30 Nov (the visuals audit VIS-1): the curve below drew with a 0.055 crush, which sent every input under 17/255 to black and 17-28
+; into 0-9: the shade the fill, the ambient and the canopy haze build was erased, and the Gloom had nothing left to darken.
+; 0.012 with contrast 1.15 about 0.12: 0-4 go to black, 12 -> 7, 25 -> 20, the top within a code or two (fix_08_visuals.md)
+shader_parameter/black_crush = 0.012
 shader_parameter/vignette = 0.34
 shader_parameter/grain = 0.014
-shader_parameter/chroma = 0.0008
 shader_parameter/gloom = 0.0
-shader_parameter/contrast = 1.36
-shader_parameter/pivot = 0.18
-# 24 Nov lighting pass (was 0.06): fires, windows and the moon the brightest things in the frame
-shader_parameter/highlight_gain = 0.10
+shader_parameter/contrast = 1.15
+shader_parameter/pivot = 0.12
+; fires, windows and the moon the brightest things in the frame
+shader_parameter/highlight_gain = 0.14

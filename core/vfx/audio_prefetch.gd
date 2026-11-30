@@ -9,6 +9,7 @@ extends Node
 ## ~10 MB for all of them. Started by the encounters' staging (staging.gd); frees itself when done. Load by path.
 
 const Bank := preload("res://core/vfx/enemy_bank.gd")
+const TaskLedger := preload("res://core/util/task_ledger.gd")
 const SELF := "res://core/vfx/audio_prefetch.gd"
 const ONE_SHOTS := "res://art/audio/"
 const PER_FRAME := 16                  ## arrivals looked at a frame
@@ -73,7 +74,7 @@ func _exit_tree() -> void:
 	while _i < _asked:
 		var p := _path(_i)
 		if ResourceLoader.load_threaded_get_status(p) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
-			ResourceLoader.load_threaded_get(p)
+			TaskLedger.load_get(p)
 		_i += 1
 
 
@@ -86,7 +87,7 @@ func _process(_dt: float) -> void:
 		return                              # (after the cover: not beside the warm-up's own loads)
 	var n := _enemy.size() + _sfx.size()
 	while _asked < n and _asked - _i < IN_FLIGHT:
-		ResourceLoader.load_threaded_request(_path(_asked), "", false, ResourceLoader.CACHE_MODE_REUSE)
+		TaskLedger.load_request(_path(_asked), "", false, ResourceLoader.CACHE_MODE_REUSE)
 		_asked += 1
 	var looked := 0
 	while _i < _asked and looked < PER_FRAME:
@@ -95,7 +96,7 @@ func _process(_dt: float) -> void:
 		if st == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 			return                          # in order: wait for this one (the rest arrive meanwhile)
 		if st == ResourceLoader.THREAD_LOAD_LOADED:
-			var s := ResourceLoader.load_threaded_get(p) as AudioStream
+			var s := TaskLedger.load_get(p) as AudioStream
 			if _i < _enemy.size():
 				EnemyAudio.keep(p, s)
 			else:

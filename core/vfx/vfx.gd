@@ -511,7 +511,13 @@ static func _flash_light(h: Node, priority: int) -> OmniLight3D:
 		l.name = "VfxFlash%d" % _flash_pool.size()
 		l.shadow_enabled = false
 		l.light_volumetric_fog_energy = 0.6
-		l.set_meta("light_class", "player_orb")
+		# (30 Nov, the visuals audit LL-71: tagged "player_orb", every foe's hit flash passed as the wanderer's own light, and
+		# LightPolicy.apply_all set a player_orb's fog energy to 0 on the next settings change. The pool's lights are this file's:
+		# their range, energy and haze are set here, LightPolicy leaves them, the LightDirector neither governs nor budgets them; the
+		# cap above is their budget)
+		l.set_meta(&"light_class", &"vfx")
+		l.set_meta(&"policy_own", true)
+		l.set_meta(&"ld_gov", true)
 		l.visible = false
 		h.add_child(l)
 		_flash_pool.append(l)
@@ -533,6 +539,9 @@ static func _flash_light(h: Node, priority: int) -> OmniLight3D:
 
 ## A light carried by a shot (child of `parent`), in the shot's colour. Counts against the cap but
 ## is never culled: it makes room by retiring flashes. Quiet beside the player's lantern (ShotLight).
+## (30 Nov, the visuals audit LL-72: tagged "glimmer", the LightDirector budgeted it among the first cut (priority 1.2) and
+## LightPolicy gave it a glimmer's 16 m fade and haze, so in a lamp-lit town a foe's shot could fly dark. It is this file's own light
+## now, as the flashes are: never governed, never budgeted, its haze as set here.)
 static func carry(parent: Node, color: Color, energy: float, rng: float, dim := false) -> OmniLight3D:
 	var l := ShotLight.new()
 	l.light_color = tone(color)
@@ -541,7 +550,9 @@ static func carry(parent: Node, color: Color, energy: float, rng: float, dim := 
 	l.omni_range = rng
 	l.shadow_enabled = false
 	l.light_volumetric_fog_energy = 0.0 if dim else 0.3
-	l.set_meta("light_class", "glimmer")
+	l.set_meta(&"light_class", &"vfx")
+	l.set_meta(&"policy_own", true)
+	l.set_meta(&"ld_gov", true)
 	l.set_meta(&"vfx_pri", 3)
 	l.add_to_group(LIGHT_GROUP)
 	parent.add_child(l)

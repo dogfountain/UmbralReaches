@@ -1,5 +1,6 @@
 shader_type spatial;
-render_mode blend_add, unshaded, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
+render_mode blend_add, unshaded, depth_draw_never, cull_disabled, shadows_disabled;
+#include "res://core/vfx/additive_fog.gdshaderinc"
 // Sparks and embers for the real-FX kit: a billboard stretched along the particle's own velocity (a short motion-blur streak,
 // longer the faster it moves), white-hot at the head, cooling to `cool` along the tail and with age. Embers use the same shader
 // with a tiny streak and `flicker`. Drawn from real_motion.gdshader particles in stretch_mode (INSTANCE_CUSTOM: xyz velocity,
@@ -52,6 +53,8 @@ void fragment() {
 	float fade = 1.0 - v_age * v_age;
 	float blink = 1.0 - flicker * 0.7 * step(0.5, fract(TIME * 14.0 + v_seed * 9.0));
 	float lens = smoothstep(0.25, 1.4, -VERTEX.z);
-	ALBEDO = (col * body + white * tip * (1.0 - cool_t)) * energy * fade * blink;
-	ALPHA = clamp(body + tip, 0.0, 1.0) * fade * lens;
+	// (fogged since 30 Nov, the visuals audit VIS-13; the whole fade in ALPHA: core/vfx/additive_fog.gdshaderinc)
+	vec4 o = add_rgba((col * body + white * tip * (1.0 - cool_t)) * energy * fade * blink * clamp(body + tip, 0.0, 1.0) * fade * lens);
+	ALBEDO = o.rgb;
+	ALPHA = o.a;
 }

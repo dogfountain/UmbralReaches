@@ -43,11 +43,6 @@ static func ease_in(u: float, p := 2.5) -> float:
 	return pow(clampf(u, 0.0, 1.0), p)
 
 
-## 0 until `a`, 1 from `b`, an ease between (the gathering of an anticipation: air pulled in before the release).
-static func anticipation(u: float, a := 0.0, b := 1.0) -> float:
-	return ease_in(clampf((u - a) / maxf(b - a, 0.0001), 0.0, 1.0), 2.2)
-
-
 ## A steady 1 with a lively flicker (two incommensurate sines and a fast one): a fire's light. `amount` 0..1.
 static func flicker(t: float, seed := 0.0, amount := 0.3) -> float:
 	return 1.0 + amount * (0.5 * sin(t * 37.0 + seed * 11.0) + 0.3 * sin(t * 23.0 + 1.3 + seed * 7.0) + 0.2 * sin(t * 71.0 + seed * 3.0))

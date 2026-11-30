@@ -7,7 +7,7 @@ extends Node
 ##   particle slots  6 kinds x a fixed count of GPUParticles3D, each with its OWN process and draw ShaderMaterial over the kit's
 ##                   shared shaders (a slot's uniforms are rewritten per play: nothing is compiled or allocated per cast)
 ##   cores           HDR billboards (MeshInstance3D)         hazes   heat-haze billboards        shocks   refraction rings
-##   lights          OmniLight3D (class player_orb: no fade, no shadow, no fog streak), at most LIGHT_CAP alive
+##   lights          OmniLight3D (this host's own: never governed or budgeted, no shadow), at most LIGHT_CAP alive
 ##   decals          Decal nodes, at most DECAL_CAP alive
 ## A play takes a free slot, or steals the one that has run longest, so the cost per frame is flat however many casts there are.
 ## ONE _process walks the live items (a few dozen at the very most), driving instance uniforms, light energies, decal fades and
@@ -174,7 +174,11 @@ func build() -> void:
 		l.shadow_enabled = false
 		l.light_volumetric_fog_energy = 0.5
 		l.omni_attenuation = 1.3
-		l.set_meta("light_class", "player_orb")
+		# (30 Nov, the visuals audit LL-71: "player_orb" let LightPolicy.apply_all zero this fog energy on a settings change; the pool's
+		# lights are this host's own, as Vfx's flashes are: LightPolicy and the LightDirector leave them)
+		l.set_meta(&"light_class", &"vfx")
+		l.set_meta(&"policy_own", true)
+		l.set_meta(&"ld_gov", true)
 		l.visible = false
 		add_child(l)
 		_lights.append(l)

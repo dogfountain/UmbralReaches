@@ -59,15 +59,24 @@ void fragment() {
 	if (m < 0.0015) {
 		discard;
 	}
-	// occlusion: the share of 12 taps round the moon's disc that see the sky (reverse z: the sky is depth 0)
+	// occlusion: the share of 12 taps round the moon's disc that see the sky (reverse z: the sky is depth 0). (30 Nov, the visuals
+	// audit LL-4: the taps depend only on moon_uv, yet ran on every covered pixel, ~half a screen height round the moon for the wide
+	// halo. Where this pixel adds little (m under 0.03: the wide halo's skirt, the ghosts' rims) 4 of the 12 taps (every third, both
+	// radii) give the share: its error there is at most 0.25 x 0.03 of a channel, under one code. The disc and the core keep all 12.)
 	float vis = 0.0;
 	float rad = 0.012;
+	int stride = m < 0.03 ? 3 : 1;
+	float taps = 0.0;
 	for (int k = 0; k < 12; k++) {
+		if (k % stride != 0) {
+			continue;
+		}
 		float a = float(k) * 0.5236 + 0.26;
 		float rr = rad * (k % 2 == 0 ? 1.0 : 0.45);
 		vec2 tp = clamp(moon_uv + vec2(cos(a), sin(a)) * rr / asp, vec2(0.001), vec2(0.999));
 		vis += texture(depth_tex, tp).r <= 0.000001 ? 1.0 : 0.0;
+		taps += 1.0;
 	}
-	vis /= 12.0;
+	vis /= taps;
 	ALBEDO = col * edge * gain * vis;
 }

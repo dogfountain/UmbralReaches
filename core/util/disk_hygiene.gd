@@ -12,6 +12,7 @@ extends RefCounted
 ## Load by path (no class_name): const DiskHygiene := preload("res://core/util/disk_hygiene.gd")
 
 const GenCache := preload("res://core/world/realm/gen_cache.gd")
+const TaskLedger := preload("res://core/util/task_ledger.gd")
 
 const LOG_CAP_MB := 32
 const CACHE_CAP_MB := 900
@@ -19,6 +20,7 @@ const CACHE_KEEP_MB := 700
 
 static var _task := -1
 static var report := {}                   ## what the last run did: {logs_freed_mb, cache_mb, cache_freed_mb, cache_files_freed}
+static var _out: Array = [null]          ## the worker writes its report here; `report` is set from it on the main thread, after the wait (perf audit PERF-1)
 
 
 ## Start the trim on a worker (once a run). The paths are resolved here, on the main thread.
@@ -27,17 +29,18 @@ static func start() -> void:
 		return
 	var logs := ProjectSettings.globalize_path("user://logs/")
 	var cache := ProjectSettings.globalize_path(GenCache.user_dir())
-	_task = WorkerThreadPool.add_task(_work.bind(logs, cache), false, "disk_hygiene")
+	_task = TaskLedger.add(_work.bind(logs, cache, _out), "disk_hygiene")
 
 
 ## Join the worker (the night is closing).
 static func wait() -> void:
 	if _task >= 0:
-		WorkerThreadPool.wait_for_task_completion(_task)
+		TaskLedger.wait(_task)
+		report = _out[0] if _out[0] is Dictionary else report
 		_task = -2                        # (done for this run: start() does not run it again)
 
 
-static func _work(logs: String, cache: String) -> void:
+static func _work(logs: String, cache: String, out_box: Array) -> void:
 	var out := {"logs_freed_mb": 0.0, "cache_mb": 0.0, "cache_freed_mb": 0.0, "cache_files_freed": 0}
 	var da := DirAccess.open(logs)
 	if da != null:
@@ -72,7 +75,7 @@ static func _work(logs: String, cache: String) -> void:
 					total -= int(r[1])
 					out.cache_freed_mb += int(r[1]) / 1048576.0
 					out.cache_files_freed += 1
-	report = out
+	out_box[0] = out
 
 
 static func _size(path: String) -> int:

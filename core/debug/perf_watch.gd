@@ -6,6 +6,9 @@ extends Node
 ## per 3 s. Send the file over and the cause is usually obvious.
 ## Also runs the post-build performance pass (Atmosphere.post_build: terrain occluder, flora
 ## detail) once the Realm reports `realm_done`, so no builder has to call it.
+## (30 Nov, perf audit PERF-10: that pass belongs to the build, not to a debug node; realm.gd is to call it at its end, after
+## which the call here finds the zone's "post_built" meta and does nothing. `wanted()` is the gate world/main.gd is to add
+## this node under, once realm.gd calls the pass: a dev run or a measurement flag, never a player's game.)
 
 const PATH := "user://perf_spikes.log"
 const LightDirectorScript := preload("res://core/world/light_director.gd")
@@ -28,6 +31,18 @@ func _ready() -> void:
 
 
 var _post_done := false
+
+
+## Is this node wanted on this run: an editor build (Luke's runs and the packed dev app), `--dev` / `--perf-watch`, or any
+## measurement flag it reads (the tools and tests pass those). A player's exported game has none of them.
+static func wanted() -> bool:
+	if OS.has_feature("editor"):
+		return true
+	for a: String in OS.get_cmdline_user_args():
+		for f: String in ["--dev", "--perf-watch", "--fps-log", "--calm", "--no-particles", "--census", "--pcensus", "--snap=", "--tp=", "--tp3="]:
+			if a == f or (f.ends_with("=") and a.begins_with(f)):
+				return true
+	return false
 
 
 func _exit_tree() -> void:
@@ -157,8 +172,16 @@ func _script_ms() -> Vector2:
 ## it was costing printed, heaviest first. Everything is switched back on after.
 var _pcensus_running := false
 var _drawlist_t := 25.0 if "--drawlist" in OS.get_cmdline_user_args() else -1.0
-var _snap_t := 22.0                    ## `--snap=/abs/file.png` (measurement only): the screen saved 22 s after the Realm is built
-var _tp_t := 8.0                       ## `--tp=x,z[,yaw]` (measurement only): the wanderer is put there 8 s after the Realm is built
+var _snap_t := 22.0 if _flag("--snap=") or _calm else -1.0      ## `--snap=/abs/file.png` (measurement only): the screen saved 22 s after the Realm is built
+var _tp_t := 8.0 if _flag("--tp=") or _flag("--tp3=") else -1.0     ## `--tp=x,z[,yaw]` (measurement only): the wanderer is put there 8 s after the Realm is built
+## (both counted only when asked for, 30 Nov: every run counted them down and looked the Realm up each frame for them)
+
+
+static func _flag(prefix: String) -> bool:
+	for a: String in OS.get_cmdline_user_args():
+		if a.begins_with(prefix):
+			return true
+	return false
 
 
 ## `--drawlist` (measurement only): every mesh instance in the camera's view (frustum, draw range, layers), by
@@ -438,7 +461,7 @@ func _process(delta: float) -> void:
 				(g as GPUParticles3D).visible = false
 				n += 1
 			print("FPS particles off: %d" % n)
-	var built := _realm_built()
+	var built := (_calm or _snap_t > 0.0 or _tp_t > 0.0) and _realm_built()
 	if _calm and built and _snap_t < 20.0 and _snap_t > -1.0:
 		# `--calm` (stills only): no foe stands in the shot, so the wanderer is not killed while the camera waits
 		for n in get_tree().get_nodes_in_group(Groups.ENEMY):

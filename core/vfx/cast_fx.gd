@@ -66,15 +66,6 @@ static func slam(feet: Vector3, radius: float, col: Color, power := 1.0) -> void
 	kick_near(feet, 0.7 * p, 10.0)
 
 
-## The staff head's path through a swing as a glowing smear with a white-hot leading edge.
-## `pts`: the path, oldest first (CharacterRig.staff_arc()).
-static func swipe(pts: PackedVector3Array, col: Color, big := false) -> void:
-	if pts.size() < 3:
-		return
-	Vfx.ribbon(pts, 0.03, 0.24 if big else 0.15, Color(col.r, col.g, col.b, 0.85), 0.22 if big else 0.16)
-	Vfx.ribbon(pts, 0.01, 0.06, Color(WHITE_HOT.r, WHITE_HOT.g, WHITE_HOT.b, 0.9), 0.1)
-
-
 ## A ring that lies on the ground: drawn on `n` only when that surface faces up (a floor); on a body
 ## or a wall (where a ring along the normal stood up like a hoop) it is a round pop instead.
 static func surface_ring(at: Vector3, n: Vector3, radius: float, col: Color, time: float, width: float, energy := 1.0) -> void:

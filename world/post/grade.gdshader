@@ -1,34 +1,39 @@
 shader_type canvas_item;
 
+// The night's colour grade (a ColorRect over the 3D view, world/main.tscn Grade/Rect; values in world/post/grade_material.tres).
+// (30 Nov, the visuals audit: these defaults ARE the material's values, one set of numbers. Three sets (here, the material and
+// zone.gd's own sharpen) disagreed: the material's sharpen never reached the screen, and six of its values never loaded at all (its
+// '#' comment lines are not comments in a .tres: see the material's head), so these defaults drew instead. region_grade.gd falls
+// back to these when it cannot read the material.)
 uniform sampler2D screen_tex : hint_screen_texture, filter_nearest;
-uniform float sharpen = 1.85;
-uniform float sharpen_clamp = 0.11;   // caps halos
+uniform float sharpen = 1.15;         // the unsharp mask with no anti-aliasing (zone.gd halves it under an AA method or FSR 2)
+uniform float sharpen_clamp = 0.05;   // caps halos
 uniform float band_lo = 200.0;        // degrees
-uniform float band_hi = 270.0;        // 290 -> 270: amethyst and magenta keep their hue (Luke, 24 Nov: extremely vibrant)
-uniform float hue_pull = 0.28;
-uniform float pull_lit = 1.0;          // share of the hue pull kept at moonlit values (V > ~0.3); the darks keep all of it. < 1: the shade
+uniform float band_hi = 245.0;
+uniform float hue_pull = 0.16;
+uniform float pull_lit = 0.35;         // share of the hue pull kept at moonlit values (V > ~0.3); the darks keep all of it. < 1: the shade
                                        // goes blue (night vision, the Purkinje shift) while lit faces keep their local colour (24 Nov AAA pass)
-uniform float jewel = 0.0;             // extra saturation at dark-to-mid values (V ~0.05-0.4) on coloured pixels: jewel tones in a dark frame
+uniform float jewel = 0.0;             // extra saturation at dark-to-mid values (V ~0.05-0.4) on coloured pixels: jewel tones in a dark frame (off: the material says why)
 uniform float jewel_min_s = 0.22;      // ... only where the colour is already there (S above this): grey stays grey, noise stays quiet
 uniform float warm_protect = 1.0;
-uniform float warm_min_v = 0.12;       // warm hues below this brightness are not protected
-uniform float green_lo = 155.0;        // greens/teals from here to 200 deg keep their hue
-uniform vec3 shadow_tint = vec3(0.02, 0.04, 0.22);
-uniform vec3 mid_tint    = vec3(0.22, 0.36, 1.00);
-uniform vec3 high_tint   = vec3(0.72, 0.88, 1.00);
-uniform float split_amount = 0.22;
-uniform float saturation = 1.55;      // 1.42 -> 1.55: jewel colour, the value crush untouched
-uniform float warm_saturation = 1.42;  // protected warm light (fire, candles, gold) gets its own push: warm/cool contrast
-uniform float warm_lean = 0.0;          // keep low-saturation pixels lit by warm light (lantern pools); 0 = off
-uniform float warm_lean_lo = 1.3;      // red/blue ratio where that starts
-uniform float violet_protect = 0.0;    // bright, saturated violet emissives (rift, gloom magic) keep part of their hue
-uniform float black_crush = 0.055;
-uniform float contrast = 1.0;          // S-curve on luminance about `pivot` (hue kept); 1 = off
-uniform float pivot = 0.26;
-uniform float highlight_gain = 0.0;    // lifts the top of the range (moonlit stone, foam, the moon)
-uniform float vignette = 0.42;
-uniform float grain = 0.038;
-uniform float chroma = 0.0018;
+uniform float warm_min_v = 0.04;       // warm hues below this brightness are not protected
+uniform float green_lo = 70.0;         // greens/teals from here to 200 deg keep their hue
+uniform vec3 shadow_tint = vec3(0.08, 0.05, 0.2);
+uniform vec3 mid_tint    = vec3(0.55, 0.48, 0.62);
+uniform vec3 high_tint   = vec3(0.95, 0.9, 0.88);
+uniform float split_amount = 0.045;
+uniform float saturation = 1.38;
+uniform float warm_saturation = 1.2;   // protected warm light (fire, candles, gold) gets its own push: warm/cool contrast
+uniform float warm_lean = 1.0;         // keep low-saturation pixels lit by warm light (lantern pools); 0 = off
+uniform float warm_lean_lo = 1.15;     // red/blue ratio where that starts
+uniform float violet_protect = 0.75;   // bright, saturated violet emissives (rift, gloom magic) keep part of their hue
+uniform float black_crush = 0.012;     // (30 Nov: the 0.055 that drew clipped every input under 17/255 to black and squeezed 17-28 into 0-9:
+                                       // the shade the lighting builds was thrown away. Now only 0-4/255 go to black)
+uniform float contrast = 1.15;         // S-curve on luminance about `pivot` (hue kept); 1 = off (30 Nov: 1.36 about 0.18, stacked on AgX's 1.3)
+uniform float pivot = 0.12;
+uniform float highlight_gain = 0.14;   // lifts the top of the range (moonlit stone, foam, the moon); 0.10 -> 0.14 holds the top with the softer curve
+uniform float vignette = 0.34;
+uniform float grain = 0.014;
 uniform float gloom : hint_range(0.0, 1.0) = 0.0;   // driven by the player's Gloom meter
 uniform float gloom_world : hint_range(0.0, 1.0) = 0.0;   // GloomWorld's eased severity: the night cools, drains and closes in; fire keeps its colour
 uniform float hurt : hint_range(0.0, 1.0) = 0.0;    // flash when an enemy fills the dark (Zone)
@@ -55,13 +60,11 @@ float grain_hash(uvec2 p, uint seed) {
 
 void fragment() {
     vec2 px = 1.0 / vec2(textureSize(screen_tex, 0));
-    vec2 dir = SCREEN_UV - vec2(0.5);
 
-    // Mild chromatic aberration — cheap retro separation. Centre sampled once.
-    vec3 c = texture(screen_tex, SCREEN_UV).rgb;
-    float r = texture(screen_tex, SCREEN_UV + dir * chroma).r;
-    float b = texture(screen_tex, SCREEN_UV - dir * chroma).b;
-    vec3 col = vec3(r, c.g, b);
+    // (30 Nov: the chromatic aberration is gone. At 0.0008 its offset was under a pixel everywhere, and through this nearest-filtered
+    // sampler it snapped to 0 or 1 pixel: a hard red/blue split in the outer ring of the frame (the fringes on stars and lamps) and
+    // nothing in the middle. Two screen reads a pixel saved.)
+    vec3 col = texture(screen_tex, SCREEN_UV).rgb;
 
     // Unsharp mask for crunchy PS2 edge bite.
     vec3 blur = (

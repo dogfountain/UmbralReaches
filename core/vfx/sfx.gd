@@ -10,7 +10,14 @@ extends RefCounted
 ##     in real-mix renders and sounded like one flanged smear)
 ##   - when every voice is busy, the one stolen is the oldest started (it has rung longest), never
 ##     one started in the last few frames
-##   - a sound beyond earshot (MAX_D + 2 m from the camera) is not played at all: it took a voice
+##   - a sound beyond earshot (its reach + 2 m from the camera) is not played at all: it took a voice
+## 30 Nov (WX-18: every one-shot stopped dead at 34 m, from about -19 dB straight to silence, so a fight 40 m off was not heard):
+##   - each kind of sound has its own REACH (a creature's voice carries 55 m, a blow 45 m, the wanderer's own small sounds 34 m; a cue
+##     can name its own, CueBank.play_at does); the engine's cut sits just past it
+##   - over the last 45 % of the reach the sound is faded out (FADE_DB on top of the inverse-distance law: about -70 dB at the reach), so
+##     nothing stops at an edge
+##   - with every voice busy the one stolen is the quietest where the listener is (a far, faded one), then the oldest
+##   - `chime(meaning, ...)`: one chime per meaning (WX-16), the cue bank's, the old ward chime until it has rendered
 ##   - freed or foreign voices are dropped (a voice freed with its scene, or reparented, is rebuilt)
 ##   - `--sfx-trace` prints every one-shot ("SFX <ms> <name> <dB> d=<m>") for mix debugging
 
@@ -40,29 +47,74 @@ static var _trace := -1                  ## -1 unknown, 0 off, 1 on
 const VOICES := 24
 const STACK_S := 0.04
 const STACK_DB := 4.0
-const MAX_D := 34.0
+const MAX_D := 34.0                      ## m: the reach of a one-shot with no kind of its own (the wanderer's own small sounds)
+const UNIT := 4.0                        ## m: the voices' unit size (full level within it, then the inverse-distance law)
+## path prefix -> reach (m): what carries further than the default
+const REACH := {"res://art/audio/enemy/": 55.0, "res://art/audio/kit/": 45.0, "res://art/audio/ward_chime": 45.0, "res://art/audio/nova_boom": 60.0,
+	"res://art/audio/lance_impact": 50.0, "res://art/audio/bolt_impact": 45.0}
+const FADE_FROM := 0.55                  ## the edge fade starts at this share of the reach ...
+const FADE_DB := 48.0                    ## ... and has taken this much (dB) by the reach
+## Sfx.chime's meanings -> the cue bank's chimes (core/audio/cue_bank.gd chime_*); "mount" is saddle foley, not a chime
+const CHIMES := {"ward": "chime_ward", "seal": "chime_seal", "fire": "chime_fire", "boss": "chime_boss", "loot": "chime_loot",
+	"pickup": "chime_pickup", "mount": "mount_saddle"}
+const OLD_CHIME := "res://art/audio/ward_chime.wav"
 
 
-static func play(path: String, at: Vector3, volume_db := 0.0, pitch := 1.0, jitter := 0.08) -> void:
-	_fire(stream(path), at, volume_db, pitch, jitter, path.get_file())
+static func play(path: String, at: Vector3, volume_db := 0.0, pitch := 1.0, jitter := 0.08, reach := 0.0) -> void:
+	_fire(stream(path), at, volume_db, pitch, jitter, path.get_file(), reach)
 
 
-## Same voice pool for a stream built in code (core/vfx/synth.gd) rather than loaded by path.
-static func play_stream(s: AudioStream, at: Vector3, volume_db := 0.0, pitch := 1.0, jitter := 0.08) -> void:
-	_fire(s, at, volume_db, pitch, jitter, "")
+## Same voice pool for a stream built in code (core/vfx/synth.gd) rather than loaded by path. `reach` (m, 0 = by its kind).
+static func play_stream(s: AudioStream, at: Vector3, volume_db := 0.0, pitch := 1.0, jitter := 0.08, reach := 0.0) -> void:
+	_fire(s, at, volume_db, pitch, jitter, "", reach)
 
 
-static func _fire(s: AudioStream, at: Vector3, volume_db: float, pitch: float, jitter: float, label: String) -> void:
+static var _cue_bank: GDScript = null
+
+
+## A chime that says what happened (WX-16): "ward" (the lantern ward), "seal" (a ward seal), "fire" (a fire kindled, flown to, a
+## hearth, a cresset), "boss" (an arena, a raid, a great one's turn), "loot" (a chest, a reliquary), "pickup" (a charm, a core) and
+## "mount" (the saddle, not a chime at all). The cue bank renders them on its worker; until then the old ward chime stands in.
+static func chime(meaning: String, at: Vector3, volume_db := 0.0, pitch := 1.0) -> void:
+	if _cue_bank == null:
+		_cue_bank = load("res://core/audio/cue_bank.gd") as GDScript
+	var cue := String(CHIMES.get(meaning, "chime_ward"))
+	var s: AudioStream = _cue_bank.stream(cue) if _cue_bank != null else null
+	if s != null:
+		_fire(s, at, float(_cue_bank.level_of(cue)) + volume_db, pitch, 0.04, cue, 45.0)
+	else:
+		play(OLD_CHIME, at, volume_db, pitch)
+
+
+## How far a stream carries: its kind's reach by its path, else the default.
+static func reach_of(s: AudioStream) -> float:
+	var path := s.resource_path if s != null else ""
+	if path != "":
+		for pre: String in REACH:
+			if path.begins_with(pre):
+				return float(REACH[pre])
+	return MAX_D
+
+
+## dB a sound `d` m off loses at the edge of its reach `r` (0 inside the first 55 %, FADE_DB at the reach), on top of the distance law.
+static func edge_db(d: float, r: float) -> float:
+	var k := smoothstep(r * FADE_FROM, r, d)
+	return -FADE_DB * k * k
+
+
+static func _fire(s: AudioStream, at: Vector3, volume_db: float, pitch: float, jitter: float, label: String, reach := 0.0) -> void:
 	var tree := Engine.get_main_loop() as SceneTree
 	if s == null or tree == null or tree.current_scene == null or not tree.current_scene.is_inside_tree():
 		return
 	if not at.is_finite():
 		return
-	# out of earshot (voices stop at MAX_D): skip it rather than spend a voice on silence. A third
+	# out of earshot (past its reach): skip it rather than spend a voice on silence. A third
 	# of all one-shots in a render were the village's anvil and spade 50-70 m away, any of which
 	# could steal a voice from a fight in front of you.
 	var cam := tree.root.get_camera_3d()
-	if cam != null and cam.global_position.distance_squared_to(at) > (MAX_D + 2.0) * (MAX_D + 2.0):
+	var r := reach if reach > 0.0 else reach_of(s)
+	var dist := cam.global_position.distance_to(at) if cam != null else 0.0
+	if dist > r + 2.0:
 		return
 	var now := Time.get_ticks_msec()
 	var key: Variant = _limit_key(s)
@@ -73,11 +125,13 @@ static func _fire(s: AudioStream, at: Vector3, volume_db: float, pitch: float, j
 		_recent.clear()
 	var late := not Phys.open()                  # physics on its own thread, off its tick: the ray waits for the next one
 	var occ := 0.0 if late else Occlusion.db(cam, at)    # a hill or a wall between: quieter and duller
-	var db := volume_db - STACK_DB * float(mini(reps, 4)) - occ
+	var db := volume_db - STACK_DB * float(mini(reps, 4)) - occ + edge_db(dist, r)
 	var p := _voice(tree.current_scene, now)
 	if p == null:
 		return
 	p.stream = s
+	p.max_distance = r + 4.0
+	p.set_meta(&"heard_db", db - 20.0 * log(maxf(dist, UNIT) / UNIT) / log(10.0))     # its level where the listener is (stealing)
 	if s.resource_path.begins_with("res://art/audio/kit/"):
 		pitch = pow(maxf(pitch, 0.1), 0.4)        # the kit's takes are rendered with their weight: a call site's 0.5 only darkens them a little
 	p.attenuation_filter_cutoff_hz = 3800.0 if occ <= 0.0 else 1600.0
@@ -196,7 +250,7 @@ static func _voice(host: Node, now: int) -> AudioStreamPlayer3D:
 		var p := AudioStreamPlayer3D.new()
 		p.name = "SfxVoice%d" % _voices.size()
 		p.max_distance = MAX_D
-		p.unit_size = 4.0
+		p.unit_size = UNIT
 		p.max_db = 6.0                          # a toll or a chant may sit a decibel over a roar (+3 asked, +4/5 allowed)
 		p.bus = &"SFX"
 		p.attenuation_filter_cutoff_hz = 3800.0     # the far ones are duller: a distance low-pass
@@ -215,11 +269,22 @@ static func _voice(host: Node, now: int) -> AudioStreamPlayer3D:
 			_next = (j + 1) % VOICES
 			_started[j] = now
 			return c
-	# all busy: steal the one started longest ago
-	var best := 0
+	# all busy: steal the quietest where the listener is (a far, faded one), the one started longest ago among equals; never one
+	# started in the last 60 ms
+	var best := -1
+	var best_db := INF
 	for i in VOICES:
-		if _started[i] < _started[best]:
+		if now - _started[i] < 60:
+			continue
+		var h := float(_voices[i].get_meta(&"heard_db", 0.0)) + float(now - _started[i]) * -0.004      # 4 dB a second older counts as quieter
+		if h < best_db:
+			best_db = h
 			best = i
+	if best < 0:
+		best = 0
+		for i in VOICES:
+			if _started[i] < _started[best]:
+				best = i
 	_started[best] = now
 	_next = (best + 1) % VOICES
 	return _voices[best]

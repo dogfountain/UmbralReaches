@@ -43,7 +43,9 @@ global uniform float frost;                      // a freezing night rimes the g
 global uniform float wetness;                    // the rain wets the ground (core/world/night_life/weather_life.gd)
 uniform float salt_scale = 0.2;
 uniform vec4 salt_rect = vec4(240.0, 151.5, 387.0, 343.5);     // x0 z0 x1 z1 = RealmLayout.PANS (GroundMap.bind sets it from the layout)
-uniform vec3 tint = vec3(0.86, 0.9, 1.0);        // cool night grading of the authored colours (0.8, 0.88 doubled the blue moon on every lit slope)
+uniform vec3 tint = vec3(0.9);                   // night grading of the authored colours: a neutral 0.9 since 30 Nov (the visuals audit LL-37 / VIS-2:
+                                                 // it was a cool (0.86, 0.9, 1.0), the same luminance, one more push toward blue before the grade
+                                                 // pulls the ground blue again; 0.8, 0.88 before that doubled the blue moon on every lit slope)
 uniform float saturation = 1.65;                 // jewel tones under the night grade (Luke, 24 Nov: "extremely vibrant but still dark fantasy"); 1.45 -> 1.65 (28 Nov, Luke: the ground a little more saturated, the undergrowth a little less, so they match: flora_grass.gdshader)
 uniform float brightness = 1.6;                  // (Luke, 7 Nov: the ground twice as dark; 0.6 -> 0.68 when the sky's grazing sheen went, 25 Nov, so the land's mean stays; 0.68 -> 1.6, 28 Nov, Luke: "make the textures brighter so they match the flora": bare ground was a third of the plants' brightness by night)
 uniform float broad_normal = 0.22;               // metre-scale lumps so open ground never reads as a smooth dune
@@ -51,15 +53,20 @@ uniform float normal_strength = 1.2;             // (1.0 until 28 Nov: the open 
 uniform float slope_lo = 0.70;                   // world normal.y: all rock below
 uniform float slope_hi = 0.83;                   // all ground above (cos 34 deg)
 uniform float cliff_scale = 0.11;
-uniform vec3 rim_color = vec3(0.45, 0.72, 1.0);
+uniform vec3 rim_color = vec3(0.64);              // (30 Nov: a neutral at the old blue (0.45, 0.72, 1.0)'s luminance; mixed with the ground's own hue below)
 uniform float rim_strength = 0.03;               // a glow at grazing angles that the moon and albedo do not touch (0.07 washed the far fields blue)
 uniform float blend_depth = 0.2;                 // height-blend softness
 uniform float water_y = -0.9;
+#ifdef GROUND_DEBUG
+// look-dev only (30 Nov, the visuals audit LL-39: they shipped in every tier, 22 compares a pixel): realm_ground_debug.gdshader
 uniform int dbg_skip = -1;                       // zz/free_shots --var: drop a library layer (0..21)
 uniform int dbg_view = 0;                        // look-dev: 1 paints the heaviest layer in a false colour (emission)
+#endif
 uniform float cavity = 0.5;                      // crevices (the layers' AO) darken the albedo itself
 uniform float patch_hue = 0.16;                  // moss-green and slate drifts
 uniform float patch_strength = 0.65;          // the jewel-tone ground patches (basis.md), as a share of their full hue
+uniform float patch_chalk = 0.4;                 // ... on the chalk downs (30 Nov, the visuals audit VIS-7: the downs' cow-hide blotches)
+uniform float patch_cell = 36.0;                 // metres: one patch colour per (warped) cell of this size (VIS-7)
 uniform float region_tint = 0.8;                 // each region's colour identity (ground_tint)
 uniform float far_lo = 20.0;                     // metres: layer detail starts handing over to the far tiling
 uniform float far_hi = 32.0;                     // all far beyond this
@@ -67,8 +74,23 @@ uniform float far_scale = 0.31;                  // far tiles are ~3x larger
 uniform float warp_m = 1.4;                      // metres the tiling is pushed about by a slow noise (no repeat lines up)
 uniform float pom_depth = 0.05;                  // High: parallax depth (m) of the heaviest layer's height map
 uniform float pom_far = 10.0;                    // High: no parallax past this (m)
-uniform float lamp_gain = 2.8;                   // a fire lights the dark ground (see light()); 4.8 until 28 Nov, when the ground came up 2.35x: the lawns by the lamps went lime, the cobbles by the fire hot orange
-uniform float lamp_untint = 0.75;                // how much of the cold grade is undone for positional lights
+uniform float lamp_gain = 2.24;                  // a fire lights the dark ground (see light()); 4.8 until 28 Nov, when the ground came up 2.35x: the lawns by the lamps went lime, the cobbles by the fire hot orange.
+                                                 // 2.8 -> 2.24 on 30 Nov (the visuals audit LL-35): the warm lights are lifted x1.25 for every surface in
+                                                 // LightPolicy (WARM_LIFT), so a fire's pool on the ground is as it was and the walls and folk by it take more
+                                                 // (cold local lights, the bounce and the lantern, light the ground a fifth less than before)
+uniform float lamp_untint = 0.75;
+// FAR CLOUD SHADOWS (30 Nov, the visuals audit VIS-4). The cloud shadows are a shadow-only quad in the moon's map, so they ended
+// with the map's reach (LightPolicy.MOON_FAR, 22-44 m): the land round the player dimmed and brightened as one, with a ring where it
+// stopped. Past the reach the ground evaluates the same noise itself (core/world/cloud_shadow.gdshader: same hash, same octaves,
+// same scale and edge), projected along the moon from the field's reference height (NightAir.CLOUD_REF_Y = 0), and takes it off
+// the moon's light, crossfaded in over the last fifth of the reach as the map fades out. night_air.gd writes cover and drift;
+// cover 0 (cloud shadows off by tier, Shadows Off, a clear sky) skips it. Three value noises a pixel past the reach, moon only.
+uniform float cloud_far_cover = 0.0;
+uniform vec2 cloud_far_drift = vec2(0.0);
+uniform float cloud_far_scale = 0.0085;          // = cloud_shadow.gdshader `scale`
+uniform float cloud_far_soft = 0.16;             // = its `soft`
+global uniform vec3 moon_dir_w;                  // toward the moon (light_director.gd)
+global uniform float flora_shadow_end;           // the moon's shadow reach + 8 m (LightPolicy._moon)                // how much of the cold grade is undone for positional lights
 // The Ashen Rift's scorch (core/world/realm/rift/scorch.gd sets these): a map over scorch_rect (x0 z0 x1 z1),
 // r pale ash drift, g cooled lava flow (0 at its margin .. 1 on its spine), b heat left in it, a burn.
 uniform sampler2D scorch_tex : filter_linear, repeat_disable, hint_default_black;
@@ -100,18 +122,14 @@ varying vec3 wpos;
 varying vec3 wnrm;
 varying vec4 w_a;
 varying vec4 w_b;
+// the slow warps, per vertex (30 Nov, the visuals audit LL-38: 20-40 m wavelengths over a 2 m grid; they were eight value noises
+// and four sines a pixel): xy the place warp wq, zw the ground map's warp
+varying vec4 v_wq_mw;
+// xy the tiling's slow warp (metres), zw the White Pans' warped point
+varying vec4 v_tw_sq;
+// x pA, y pC (the 15 m and 30 m biome patches, both read on wq)
+varying vec2 v_pac;
 
-void vertex() {
-	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	wnrm = normalize(MODEL_NORMAL_MATRIX * NORMAL);
-	w_a = COLOR;
-	w_b = vec4(UV, UV2);
-#ifdef GROUND_COVER
-	float cv_lift = cover_lift(wpos, wnrm);          // deep snow lifts the ground (High; surface_cover.gdshaderinc)
-	VERTEX.y += cv_lift;
-	wpos.y += cv_lift;
-#endif
-}
 
 // sin-free hash (Hoskins)
 float hash21(vec2 p) {
@@ -146,6 +164,27 @@ vec2 rot(vec2 p, float a) {
 	return vec2(c * p.x - s * p.y, s * p.x + c * p.y);
 }
 
+void vertex() {
+	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	wnrm = normalize(MODEL_NORMAL_MATRIX * NORMAL);
+	w_a = COLOR;
+	w_b = vec4(UV, UV2);
+#ifdef GROUND_COVER
+	float cv_lift = cover_lift(wpos, wnrm);          // deep snow lifts the ground (High; surface_cover.gdshaderinc)
+	VERTEX.y += cv_lift;
+	wpos.y += cv_lift;
+#endif
+	vec2 p = wpos.xz;
+	vec2 wq = p + (vec2(vnoise(p * 0.027), vnoise(p * 0.027 + vec2(17.3, 9.1))) - 0.5) * 34.0;
+	vec2 mw = p + (vec2(vnoise(p * 0.11), vnoise(p * 0.11 + vec2(5.2, 1.3))) - 0.5) * 6.0;
+	v_wq_mw = vec4(wq, mw);
+	vec2 warp = (vec2(vnoise(p * 0.045 + vec2(3.1, 7.7)), vnoise(p * 0.045 + vec2(31.7, 2.3))) - 0.5) * warp_m * 2.0;
+	vec2 sq = p;
+	sq += vec2(sin(sq.y * 0.09 + 1.3) + 0.6 * sin(sq.y * 0.21 + sq.x * 0.05), sin(sq.x * 0.08 + 0.4) + 0.6 * sin(sq.x * 0.19 - sq.y * 0.06)) * 4.4;
+	v_tw_sq = vec4(warp, sq);
+	v_pac = vec2(smoothstep(0.32, 0.68, vnoise(rot(wq, 0.3) * 0.065)), vnoise(rot(wq, 2.6) * 0.03));
+}
+
 // a layer's tiles per metre (its real size is 1.8-2.4 m; a little larger reads calmer at the camera's height)
 float layer_scale(int i) {
 	const float SC[NL] = float[](0.42, 0.40, 0.40, 0.36, 0.40, 0.42, 0.50, 0.45, 0.12, 0.40, 0.42, 0.42, 0.55, 0.50, 0.36,
@@ -177,11 +216,11 @@ void fragment() {
 	bool far_on = fk > 0.001;
 
 	// ---- the place: ground map (warped so its 4 m texels never show)
-	vec2 wq = p + (vec2(vnoise(p * 0.027), vnoise(p * 0.027 + vec2(17.3, 9.1))) - 0.5) * 34.0;
+	vec2 wq = v_wq_mw.xy;                         // (the warps are per vertex: LL-38)
 	vec4 gm = vec4(0.0);
 	vec4 gt = vec4(0.5, 0.5, 0.5, 0.0);
 	if (map_rect.z > 0.0) {
-		vec2 mw = p + (vec2(vnoise(p * 0.11), vnoise(p * 0.11 + vec2(5.2, 1.3))) - 0.5) * 6.0;
+		vec2 mw = v_wq_mw.zw;
 		vec2 muv = (mw - map_rect.xy) * map_rect.zw;
 		gm = texture(ground_map, muv);
 		gt = texture(ground_tint, muv);
@@ -195,8 +234,7 @@ void fragment() {
 	float town = gt.a;
 
 	// ---- the biome weights (salt analytic)
-	vec2 sq = p;
-	sq += vec2(sin(sq.y * 0.09 + 1.3) + 0.6 * sin(sq.y * 0.21 + sq.x * 0.05), sin(sq.x * 0.08 + 0.4) + 0.6 * sin(sq.x * 0.19 - sq.y * 0.06)) * 4.4;
+	vec2 sq = v_tw_sq.zw;
 	vec2 sd = max(max(salt_rect.xy - sq, vec2(0.0)), sq - salt_rect.zw);
 	float sdl = length(sd);
 	float sn = sdl < 14.0 ? vnoise(sq * 0.3) : 0.5;
@@ -212,12 +250,13 @@ void fragment() {
 	float path = clamp(w_b.w, 0.0, 1.0);
 
 	// ---- patches that share each biome out over its layers (15 m and 6 m, warped; a 30 m one picks clay or soil)
-	float pA = smoothstep(0.32, 0.68, vnoise(rot(wq, 0.3) * 0.065));
+	float pA = v_pac.x;
 	float pB = smoothstep(0.38, 0.72, vnoise(rot(wq, 1.7) * 0.16) * 0.7 + vnoise(p * 0.5) * 0.3);
-	float pC = vnoise(rot(wq, 2.6) * 0.03);
+	float pC = v_pac.y;
 
-	// Every index below is a constant (no loop or ternary picks a slot): a dynamically indexed local array spills to stack
-	// memory on the GPU. The overlays (slopes, bone, shore, path) each take a share of all that is there, so the biome
+	// Every index in the share-out below is a constant (no loop or ternary picks a slot): a dynamically indexed local array spills
+	// to stack memory on the GPU. (30 Nov, the visuals audit LL-40: not so further on: the K-heaviest selection loop, NRM_MEAN[L] /
+	// NRM_MEAN[CL] and the patch palette index at run time; the claim holds for this block only.) The overlays (slopes, bone, shore, path) each take a share of all that is there, so the biome
 	// weights are scaled once by what the overlays leave (keep) and each overlay by what the later ones leave.
 	float o_st = steep * 0.55 * (1.0 - w[6]) * (1.0 - w[7]);                       // mid slopes (before the cliff at 34 deg)
 	float o_bo = bone * 0.3 * pA * (1.0 - w[7]) * (1.0 - w[6]);                    // bone grit round the Ossuary and the barrows
@@ -276,9 +315,11 @@ void fragment() {
 	lw[3] += o_sh * k_pa * (1.0 - pe);
 	lw[7] += o_pa * (1.0 - town);
 	lw[13] += o_pa * town;
+#ifdef GROUND_DEBUG
 	for (int i = 0; i < NL; i++) {
 		if (i == dbg_skip) { lw[i] = 0.0; }
 	}
+#endif
 
 	// ---- the K heaviest layers (a bit mask of those taken: no write back into lw by a picked index)
 	int sel[GROUND_K];
@@ -299,7 +340,7 @@ void fragment() {
 	for (int k = 0; k < GROUND_K; k++) { sw[k] /= max(swt, 0.0001); }
 
 	// the tiling's slow warp (shared by every layer: metres)
-	vec2 warp = (vec2(vnoise(p * 0.045 + vec2(3.1, 7.7)), vnoise(p * 0.045 + vec2(31.7, 2.3))) - 0.5) * warp_m * 2.0;
+	vec2 warp = v_tw_sq.xy;
 	vec2 pq = p + warp;
 	// the sample point's screen derivatives, taken once in uniform flow: every layer fetch below is a textureGrad with these
 	// turned and scaled (a texture() inside the per-layer branches would take its derivatives in non-uniform flow)
@@ -469,7 +510,9 @@ void fragment() {
 	// ---- colour: the biome's own, the region's identity, broad value / hue, jewel-tone patches
 	float pathv = smoothstep(0.12, 0.62, path);
 	// (25 Nov: the heath, ash and crag tints lost their blue: under a blue moon they turned every lit slope violet)
-	const vec3 BIOME_TINT[8] = vec3[](vec3(0.92, 1.08, 0.86), vec3(1.1, 0.95, 1.02), vec3(1.12, 0.94, 0.8), vec3(0.88, 0.98, 1.0),
+	// (30 Nov, the in-game tour TOUR-10: the heath still read maroon (hue 290-330 in 38 % of the lower half of r1/hw_over_a.png): its
+	// tint (1.1, 0.95, 1.02) leant magenta, red and blue over green. Now a brown-olive (1.06, 1.0, 0.86) at the same luminance)
+	const vec3 BIOME_TINT[8] = vec3[](vec3(0.92, 1.08, 0.86), vec3(1.06, 1.0, 0.86), vec3(1.12, 0.94, 0.8), vec3(0.88, 0.98, 1.0),
 		vec3(1.02, 0.97, 0.98), vec3(1.08, 1.0, 0.92), vec3(1.0), vec3(1.0));
 	vec3 btint = vec3(0.0);
 	for (int i = 0; i < 8; i++) { btint += BIOME_TINT[i] * w[i]; }
@@ -487,17 +530,26 @@ void fragment() {
 			vec3(1.25, 0.72, 1.2),                              // heather mats, wine-violet (the amethyst went blue under the moon)
 			vec3(1.35, 0.8, 0.5),                               // burnt-umber bracken litter
 			vec3(0.9, 1.0, 1.1));                               // cold slate-grey scar
-		float big = vnoise(rot(wq, 0.5) * 0.014) * 0.6 + vnoise(rot(wq, 1.9) * 0.033) * 0.4;
 		float med = vnoise(rot(wq, 2.4) * 0.07);
-		float sel_p = clamp((mix(big, med, 0.35) - 0.5) * 2.7 + 0.5, 0.0, 0.999) * 7.0;
-		int i0 = int(floor(sel_p));
-		vec3 pc = mix(PATCH[i0], PATCH[min(i0 + 1, 7)], smoothstep(0.3, 0.7, fract(sel_p)));
+		// ONE COLOUR PER CELL (30 Nov, the visuals audit VIS-7). The palette was indexed by a continuous noise (0..7, neighbours
+		// blended), so wherever the ~70 m noise ran as a gradient the ground walked the palette in order: the oil-slick band across
+		// the downs (violet, emerald, teal, amber = PATCH 5, 4, 3, 2). Now each (warped: wq) cell of patch_cell metres draws its
+		// colour by a hash, and colours crossfade only across the cell borders, so two neighbours are never palette neighbours by
+		// construction. Four hashes in place of two value noises.
+		vec2 pg = rot(wq, 0.5) / patch_cell - 0.5;
+		vec2 pci = floor(pg);
+		vec2 pcf = smoothstep(0.34, 0.66, fract(pg));
+		vec3 pc00 = PATCH[int(hash21(pci + vec2(41.0, 289.0)) * 7.999)];
+		vec3 pc10 = PATCH[int(hash21(pci + vec2(42.0, 289.0)) * 7.999)];
+		vec3 pc01 = PATCH[int(hash21(pci + vec2(41.0, 290.0)) * 7.999)];
+		vec3 pc11 = PATCH[int(hash21(pci + vec2(42.0, 290.0)) * 7.999)];
+		vec3 pc = mix(mix(pc00, pc10, pcf.x), mix(pc01, pc11, pcf.x), pcf.y);
 		pc = mix(pc, mix(PATCH[1], PATCH[4], med), clamp(damp * 0.8, 0.0, 0.8));
 		float rocky = clamp(steep * 0.8 + smoothstep(6.0, 22.0, wpos.y) * 0.45, 0.0, 1.0);
 		pc = mix(pc, mix(vec3(1.25, 1.2, 1.15), PATCH[0], med), rocky * 0.5);
 		pc = mix(pc, PATCH[7], w[4] * 0.7);
 		float gate = (0.5 + 0.5 * smoothstep(0.3, 0.7, vnoise(rot(wq, 1.2) * 0.05))) * (1.0 - pathv) * (1.0 - w[6] * 0.85) * (1.0 - w[7]) * (1.0 - shore * 0.7);
-		col *= mix(vec3(1.0), pc, patch_strength * gate);
+		col *= mix(vec3(1.0), pc, mix(patch_strength, patch_chalk, smoothstep(0.2, 0.5, chalk)) * gate);
 		// small flower meadows: a hue over the patch, flecks of it near
 		float mead = smoothstep(0.74, 0.8, vnoise(rot(wq, 0.8) * 0.06)) * (1.0 - steep) * gate * (1.0 - damp * 0.6) * (w[0] + w[1]);
 		vec3 fcol = hash21(floor(wq * 0.02)) < 0.34 ? vec3(1.7, 1.7, 1.9) : (hash21(floor(wq * 0.02) + 3.0) < 0.5 ? vec3(1.9, 1.6, 0.3) : vec3(1.5, 0.7, 1.9));
@@ -524,44 +576,55 @@ void fragment() {
 	// ---- steep ground: triplanar rock (the crags' strata, basalt in the ash country, chalk on the downs)
 	float flat_k = smoothstep(slope_lo, slope_hi, wnrm.y + (macro - 0.5) * 0.08);
 	vec3 n_ws = gn;
+	// (30 Nov, the visuals audit LL-33: the triplanar rock's derivatives are taken here, in uniform flow, and its fetches are
+	// textureGrad with them. Plain texture() inside `if (flat_k < 0.999)` and the per-axis branches took its derivatives in divergent
+	// flow: an undefined mip on the rim of every cliff and where an axis weight crosses 0.01 (speckled seams).)
+	vec3 dwx = dFdx(wpos);
+	vec3 dwy = dFdy(wpos);
 	if (flat_k < 0.999) {
 		float rn_ = vnoise(p * 0.08) - 0.5;
 		int CL = chalk + rn_ * 0.3 > 0.45 ? 21 : (w[4] + rn_ * 0.3 > 0.5 ? 18 : 8);
 		float csc = CL == 8 ? cliff_scale : 0.14;
 		vec3 bw = pow(abs(wnrm), vec3(4.0));
-		if (fz > 0.5) {
-			bw = step(bw.yzx, bw) * step(bw.zxy, bw);
-		}
+		// far off one axis only (cheaper, and the strata stay straight), blended in by fz over 90-150 m (LL-34: it was a hard switch
+		// at 120 m, a ring that moved with the player)
+		bw = mix(bw, step(bw.yzx, bw) * step(bw.zxy, bw), fz);
 		bw /= (bw.x + bw.y + bw.z);
 		vec3 rc = vec3(0.0);
 		vec3 rn = vec3(0.0);
 		float rr = 0.0;
 		float ra = 0.0;
 		if (bw.x > 0.01) {
-			vec4 c = texture(alb, vec3(wpos.zy * csc, float(CL)));
-			vec4 n = near_on ? mix(texture(nrm, vec3(wpos.zy * csc, float(CL))), NRM_MEAN[CL], fk) : NRM_MEAN[CL];
+			vec2 gx = dwx.zy * csc;
+			vec2 gy = dwy.zy * csc;
+			vec4 c = textureGrad(alb, vec3(wpos.zy * csc, float(CL)), gx, gy);
+			vec4 n = near_on ? mix(textureGrad(nrm, vec3(wpos.zy * csc, float(CL)), gx, gy), NRM_MEAN[CL], fk) : NRM_MEAN[CL];
 			vec2 t = n.rg * 2.0 - 1.0;
 			rc += c.rgb * bw.x; rn += vec3(0.0, t.y, t.x) * bw.x; rr += n.b * bw.x; ra += n.a * bw.x;
 		}
 		if (bw.y > 0.01) {
-			vec4 c = texture(alb, vec3(wpos.xz * csc, float(CL)));
-			vec4 n = near_on ? mix(texture(nrm, vec3(wpos.xz * csc, float(CL))), NRM_MEAN[CL], fk) : NRM_MEAN[CL];
+			vec2 gx = dwx.xz * csc;
+			vec2 gy = dwy.xz * csc;
+			vec4 c = textureGrad(alb, vec3(wpos.xz * csc, float(CL)), gx, gy);
+			vec4 n = near_on ? mix(textureGrad(nrm, vec3(wpos.xz * csc, float(CL)), gx, gy), NRM_MEAN[CL], fk) : NRM_MEAN[CL];
 			vec2 t = n.rg * 2.0 - 1.0;
 			rc += c.rgb * bw.y; rn += vec3(t.x, 0.0, t.y) * bw.y; rr += n.b * bw.y; ra += n.a * bw.y;
 		}
 		if (bw.z > 0.01) {
-			vec4 c = texture(alb, vec3(wpos.xy * csc, float(CL)));
-			vec4 n = near_on ? mix(texture(nrm, vec3(wpos.xy * csc, float(CL))), NRM_MEAN[CL], fk) : NRM_MEAN[CL];
+			vec2 gx = dwx.xy * csc;
+			vec2 gy = dwy.xy * csc;
+			vec4 c = textureGrad(alb, vec3(wpos.xy * csc, float(CL)), gx, gy);
+			vec4 n = near_on ? mix(textureGrad(nrm, vec3(wpos.xy * csc, float(CL)), gx, gy), NRM_MEAN[CL], fk) : NRM_MEAN[CL];
 			vec2 t = n.rg * 2.0 - 1.0;
 			rc += c.rgb * bw.z; rn += vec3(t.x, t.y, 0.0) * bw.z; rr += n.b * bw.z; ra += n.a * bw.z;
 		}
 		vec3 rock_n = normalize(wnrm + rn * normal_strength * 1.1);
 		rc *= mix(vec3(1.0), gt.rgb * 2.0, region_tint);
 		rc *= mix(0.82, 1.15, macro);
-		if (fz > 0.5) {
-			// the far walls (the Crowns at 400 m): pale ledges and dark crevice streaks keyed to height
+		if (fz > 0.001) {
+			// the far walls (the Crowns at 400 m): pale ledges and dark crevice streaks keyed to height, faded in with fz (LL-34)
 			float ledge = sin(wpos.y * 0.45 + vnoise(wpos.xz * 0.03) * 6.0);
-			rc *= mix(0.8, 1.18, smoothstep(-0.3, 0.7, ledge));
+			rc *= mix(1.0, mix(0.8, 1.18, smoothstep(-0.3, 0.7, ledge)), fz);
 		}
 		col = mix(rc, col, flat_k);
 		n_ws = normalize(mix(rock_n, gn, flat_k));
@@ -580,11 +643,10 @@ void fragment() {
 	rough = mix(rough, 0.36, damp * 0.4 * flat_k);
 	rough *= mix(0.9, 1.06, macro2);
 	// rain: the porous ground darkens (the low grains most), glosses, and puddles stand in hollows and ruts
-#ifdef GROUND_COVER
-	if (false) {                                    // (the cover's wet ground and puddles: below)
-#else
+#ifndef GROUND_COVER
+	// (with GROUND_COVER, which every tier defines, the cover owns wet ground and puddles: below. 30 Nov, LL-39: compiled out, it was
+	// an `if (false)`)
 	if (wetness > 0.01) {
-#endif
 		float soak = wetness * (0.65 + 0.35 * (1.0 - hgt));
 		col *= 1.0 - soak * 0.32;
 		rough = mix(rough, 0.24, soak * 0.8 * flat_k);
@@ -594,16 +656,16 @@ void fragment() {
 		rough = mix(rough, 0.05, pud);
 		n_ws = normalize(mix(n_ws, wnrm, pud));
 	}
-	// frost: rime on the upward faces and the high grains first, paler and harder
-#ifdef GROUND_COVER
-	if (false) {                                    // (the cover's frost and ice: below)
-#else
-	if (frost > 0.01) {
 #endif
+	// frost: rime on the upward faces and the high grains first, paler and harder
+#ifndef GROUND_COVER
+	// (with GROUND_COVER the cover owns frost and ice: below)
+	if (frost > 0.01) {
 		float rime = frost * smoothstep(0.45, 0.95, n_ws.y * 0.6 + hgt * 0.5) * (1.0 - wet) ;
 		col = mix(col, vec3(0.34, 0.4, 0.5), rime * 0.55);
 		rough = mix(rough, 0.42, rime * 0.6);
 	}
+#endif
 
 	// crevices and pebble gaps (the layers' baked AO) darken the albedo: dark seams, lit tops
 	col *= mix(1.0 - cavity, 1.0 + cavity * 0.25, ao);
@@ -623,7 +685,9 @@ void fragment() {
 	float wet_all = max(wet, wetness * flat_k);
 	SPECULAR = mix(0.18, 0.5, clamp(wet_all + (1.0 - rough) * 0.6, 0.0, 1.0));
 	AO = mix(1.0, ao, 0.85);
-	AO_LIGHT_AFFECT = 0.35;
+	// (30 Nov, the visuals audit LL-36: the layers' AO was applied three times: in the albedo (cavity, above), as AO, and again on
+	// direct light at 35 %. The albedo's cavity is the contact shade the moon and the fires see; AO is the ambient's only.)
+	AO_LIGHT_AFFECT = 0.0;
 	float fres = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.6);
 	// the grazing rim takes the ground's own hue (a cold-blue rim over every field flattened it the same way)
 	vec3 hue = col / max(max(col.r, max(col.g, col.b)), 0.0001);
@@ -652,10 +716,12 @@ void fragment() {
 		SPECULAR = mix(SPECULAR, 0.5, clamp((ROUGHNESS < 0.3 ? 1.0 : 0.0), 0.0, 1.0));
 	}
 #endif
+#ifdef GROUND_DEBUG
 	if (dbg_view == 1) {
 		float hk = float(sel[0]);
 		EMISSION = vec3(hash21(vec2(hk, 1.0)), hash21(vec2(hk, 7.0)), hash21(vec2(hk, 13.0))) * 0.25;
 	}
+#endif
 	// frost: a glitter of ice crystals on the flat ground (a hashed cell lights up; each cell wakes and sleeps with the moving eye)
 	if (frost > 0.01) {
 		vec2 fc = floor(wpos.xz * 38.0);
@@ -676,8 +742,23 @@ void light() {
 	float fl = 1.0 + (fd90 - 1.0) * pow(1.0 - NdotL, 5.0);
 	float fv = 1.0 + (fd90 - 1.0) * pow(1.0 - NdotV, 5.0);
 	vec3 lc = LIGHT_COLOR;
+	float cshade = 1.0;                              // the far cloud shadow on the moon (diffuse and highlight alike)
 	if (!LIGHT_IS_DIRECTIONAL) {
 		lc *= lamp_gain * mix(vec3(1.0), vec3(1.0) / tint, lamp_untint);
+	} else if (cloud_far_cover > 0.01) {
+		// the far cloud shadows (see cloud_far_cover): the moon only (not the weather's sky light), past the map's reach
+		vec3 mdw = normalize(moon_dir_w);
+		float reach = max(flora_shadow_end - 8.0, 1.0);
+		// (30 Nov: light() has no VERTEX: the world position comes from the `wpos` varying, the eye from INV_VIEW_MATRIX)
+		float far_k = smoothstep(reach * 0.8, reach, length(wpos - INV_VIEW_MATRIX[3].xyz));
+		if (far_k > 0.001 && mdw.y > 0.08 && dot(LIGHT, normalize((VIEW_MATRIX * vec4(mdw, 0.0)).xyz)) > 0.995) {
+			vec3 wp = wpos;
+			vec2 cpp = (wp.xz - wp.y * mdw.xz / mdw.y - cloud_far_drift) * cloud_far_scale;
+			float cn = vnoise(cpp) * 0.55 + vnoise(cpp * 2.3 + 3.7) * 0.3 + vnoise(cpp * 5.1 + 1.3) * 0.15;
+			float ck = smoothstep(1.0 - cloud_far_cover - cloud_far_soft, 1.0 - cloud_far_cover + cloud_far_soft, cn);
+			cshade = 1.0 - ck * far_k;
+			lc *= cshade;
+		}
 	}
 	DIFFUSE_LIGHT += lc * ATTENUATION * NdotL * fl * fv / PI;
 	float a = max(ROUGHNESS * ROUGHNESS, 0.04);
@@ -686,12 +767,12 @@ void light() {
 	// dry soil keeps a fifth of the lobe: the ground's albedo is so dark that a full 0.04 highlight outshone its diffuse on every
 	// moon-facing slope and read as blue plastic; wet ground (low roughness) keeps it all
 	float dry_k = mix(0.2, 1.0, 1.0 - smoothstep(0.25, 0.5, ROUGHNESS));
-	SPECULAR_LIGHT += LIGHT_COLOR * ATTENUATION * NdotL * (a * a / (PI * dd * dd)) * 0.04 * SPECULAR_AMOUNT * dry_k;
+	SPECULAR_LIGHT += LIGHT_COLOR * cshade * ATTENUATION * NdotL * (a * a / (PI * dd * dd)) * 0.04 * SPECULAR_AMOUNT * dry_k;
 	// wet ground after rain catches the moon (and the fires) in a broad sheen that grows with `wetness`
 	if (wetness > 0.02) {
 		float aw = 0.14;
 		float dw = NdotH * NdotH * (aw * aw - 1.0) + 1.0;
 		float sheen = aw * aw / (PI * dw * dw) * 0.028 * wetness;
-		SPECULAR_LIGHT += LIGHT_COLOR * ATTENUATION * NdotL * sheen * SPECULAR_AMOUNT * (LIGHT_IS_DIRECTIONAL ? 1.0 : 0.6);
+		SPECULAR_LIGHT += LIGHT_COLOR * cshade * ATTENUATION * NdotL * sheen * SPECULAR_AMOUNT * (LIGHT_IS_DIRECTIONAL ? 1.0 : 0.6);
 	}
 }

@@ -89,13 +89,8 @@ vec3 cl_rim(vec3 normal, vec3 view, mat4 view_matrix) {
 	return vec3(0.55, 0.36, 0.22) * pow(1.0 - ndv, 3.0) * CL_RIM * up;
 }
 
-// r38 night read (enemies only): a faint cool moonlit rim, stronger on the up-facing side, so a creature's
-// outline separates from dark foliage at 7-15 m. Emission-only (no light cost); one pow and a dot.
-vec3 cl_moon_rim(vec3 normal, vec3 view, mat4 view_matrix) {
-	float ndv = clamp(dot(normal, view), 0.0, 1.0);
-	float up = clamp(dot(normal, (view_matrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz) * 0.5 + 0.5, 0.0, 1.0);
-	return vec3(0.28, 0.38, 0.62) * pow(1.0 - ndv, 8.0) * (0.3 + 0.7 * up) * CL_MOON;
-}
+// (cl_moon_rim, the r38 fixed cool rim from every side, was called by nothing: deleted 30 Nov, the visuals audit LL-73. The moon's
+// rim is cl_moon_side below.)
 
 // r38 combat read: the creature's own accent -- a wide fresnel in a kind colour (ember in a husk, gloom-teal
 // on a spitter's wet skin), so the body edge parts from dark ground at 8-15 m, in the open and under trees.
