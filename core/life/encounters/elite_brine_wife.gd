@@ -37,8 +37,7 @@ func _think() -> void:
 		_set_state(RECOVER)
 		_state_t = -RING_TELL
 		begin_cast("Brine Burst", RING_TELL, false)
-		if _rig is HunchRig:
-			(_rig as HunchRig).telegraph(RING_TELL)
+		special_tell(&"slam", RING_TELL)       # (30 Nov: husks wear the clip rig: `is HunchRig` never played the tell)
 		_glint = 1.0
 		Sfx.play_stream(Kit.Synth.get_stream("roar"), global_position + Vector3.UP * 1.5, -2.0, 0.65)
 		BossKit.zone(get_parent(), global_position, RING_TELL, strike_gloom * 0.9, {"by": self, "radius": RING_R, "color": SALTY})

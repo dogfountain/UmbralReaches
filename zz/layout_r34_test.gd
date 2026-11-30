@@ -87,14 +87,15 @@ func _bounds() -> void:
 	var b := RealmLayout.BOUNDS
 	var old := Rect2(-110.0, -150.0, 220.0, 230.0)
 	# the Realm spread 1.5x about the spawn brazier (24 Nov, RealmLayout.SPREAD): the r34 Realm (x -155..155, z -150..175) is OLD_BOUNDS
-	# now (x -232.5..232.5, z -241.5..246), and the Marches' 520 x 390 (RealmReaches.MARCH_BOUNDS, kept in the unspread frame) became
-	# the Far Reaches' 740 x 548 and then 1110 x 822: 4.5x the Marches' area
-	var r34_raw := Rect2(-155.0, -150.0, 310.0, 325.0)
+	# now (x -232.5..232.5, z -241.5..246), and the Marches' 520 x 390 became 780 x 585 (RealmReaches.MARCH_BOUNDS, spread too since
+	# 30 Nov: it had been left in the unspread frame while its readers ask it of world points); the Far Reaches doubled the Marches
 	var r34 := RealmLayout.OLD_BOUNDS
 	check("OLD_BOUNDS is the r34 Realm spread 1.5x (x -232.5..232.5, z -241.5..246)", r34 == Rect2(-232.5, -241.5, 465.0, 487.5))
 	var m37 := RealmReaches.MARCH_BOUNDS
-	check("BOUNDS area %.0f m2 is ~4.5x the Marches' %.0f (a doubled Realm, spread 1.5x: 4.4..4.6)" % [b.get_area(), m37.get_area()], b.get_area() / m37.get_area() > 4.4 and b.get_area() / m37.get_area() < 4.6)
-	check("the Marches' bounds hold the r34 Realm twice over (1.9..2.1; the r34 Realm in the unspread frame)", m37.encloses(r34_raw) and m37.get_area() / r34_raw.get_area() > 1.9 and m37.get_area() / r34_raw.get_area() < 2.1)
+	check("MARCH_BOUNDS is the r37 Marches spread 1.5x about the brazier (x -390..390, z -241.5..343.5)",
+		m37.is_equal_approx(Rect2(RealmLayout.sp2(Vector2(-260.0, -150.0)), Vector2(520.0, 390.0) * RealmLayout.SPREAD)))
+	check("BOUNDS area %.0f m2 is ~2x the Marches' %.0f (a doubled Realm: 1.9..2.1)" % [b.get_area(), m37.get_area()], b.get_area() / m37.get_area() > 1.9 and b.get_area() / m37.get_area() < 2.1)
+	check("the Marches' bounds hold the r34 Realm twice over (1.9..2.1, both spread)", m37.encloses(r34) and m37.get_area() / r34.get_area() > 1.9 and m37.get_area() / r34.get_area() < 2.1)
 	check("BOUNDS holds the r34 Realm and the r33 world", b.encloses(r34) and b.encloses(old))
 	for n: String in ["SPAWN", "PLAYER_START", "SUMMIT", "SUMMIT_DAIS", "SUMMIT_WARD"]:
 		var v: Vector3 = (load("res://core/world/realm/realm_layout.gd") as GDScript).get_script_constant_map()[n]

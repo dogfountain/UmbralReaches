@@ -1,6 +1,7 @@
 extends RefCounted
-## The West Reach's places (docs/far_reaches.md; realm_pois.gd REACH_POIS): so far the Greyfell's Broken Keep and fell shrine
-## (west_reach_greyfell.gd; models tools/blender/reach_west*.py -> art/models/reach_w_*.glb). Reedholm is the towns'
+## The West Reach's places (docs/far_reaches.md; realm_pois.gd REACH_POIS): the Greyfell's Broken Keep and fell shrine
+## (west_reach_greyfell.gd; models tools/blender/reach_west*.py -> art/models/reach_w_*.glb), the Ring of Caps, the King's
+## Barrow and the Stone Row, the Last Milestone and the Heron Stones (vista_*.glb). Reedholm is the towns'
 ## (reach_towns*.gd). `reserve(root)` before the terrain stamp and the flora, `build(holder)` after. `--no-west-reach` skips it.
 
 const Greyfell := preload("res://core/world/realm/west_reach_greyfell.gd")
@@ -9,7 +10,6 @@ const Flora := preload("res://core/world/realm/realm_flora.gd")
 const P := preload("res://core/world/realm/realm_pois.gd")
 const CAPS := "vista_caps.glb"
 const RING_C := Vector2(-495.0, -28.5)            ## the ring of giant caps (the Lanternwood's slot)
-## giants round the clearing: [bearing deg, distance, piece, yaw]
 const BARROW := "vista_barrow.glb"
 const BARROW_C := Vector2(-517.5, 211.5)          ## the King's Barrow (its slot); it lies along the ridge, its door to the south
 const ROW_C := Vector2(-450.0, 175.5)             ## the stone row's middle; it runs north-south along the ridge
@@ -18,6 +18,7 @@ const Chest := preload("res://core/world/realm/loot_chest.gd")
 const MILE := "vista_milestone.glb"
 const MILE_C := Vector2(-525.0, 49.5)             ## the Last Milestone (its slot), by the road's end
 const HERON_C := Vector2(-510.0, 523.5)           ## the heron stones, standing in the mere
+## giants round the clearing: [bearing deg, distance, piece, yaw]
 const GIANTS := [[200.0, 9.5, "Giant0", 0.4], [320.0, 10.5, "Giant1", 2.3], [80.0, 9.0, "Giant2", 4.1]]
 
 static var built: Array[String] = []

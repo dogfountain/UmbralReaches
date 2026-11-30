@@ -3,7 +3,7 @@ extends RefCounted
 ## the night, at the Realm's far north-east beyond Lastlight (Endgame; it stood under Hearthward until Luke moved it,
 ## 16 Nov: the final boss "next to the village ... makes no sense"). The night the rift brimmed it broke through the berms
 ## along its lips at notches and ran down their outer faces: south-west down the west berm into the hollow under the
-## Anchorholds' shoulder, where it took the Choir House; a short tongue north of it at the Crowns' foot; east in two
+## berm, where it took the Choir House; a short tongue north of it at the Crowns' foot; east in two
 ## tongues down the east berm towards the Realm's east edge. Fire and spatter burned the ground round it, and the ash fell
 ## downwind (east-south-east, the foliage shader's wind) in pale drifts. The burn is deepest at the lip and fades out
 ## through charred snags, rust-leaved dying trees and grey grass into the living land; it thins to almost nothing by the
@@ -22,7 +22,7 @@ extends RefCounted
 
 const O := Endgame.O2
 const Pit := preload("res://core/world/realm/rift/pit.gd")
-const RECT := Rect2(Vector2(-74.0, -156.0) + O, Vector2(134.0, 164.0))       ## x 236..370, z -156..8 (the Anchorholds' cells keep out of it)
+const RECT := Rect2(Vector2(-74.0, -156.0) + O, Vector2(134.0, 164.0))       ## x 390..524, z -156..8 (30 Nov: said x 236..370, the pre-spread O2 of 310)
 const NX := 135
 const NZ := 165
 const LIP := Rect2(Vector2(-24.0, -121.0) + O, Vector2(48.0, 109.0))   ## the chasm's lip (O.x +-24, z -121..-12)
@@ -33,8 +33,8 @@ const HERMIT := Vector2(-36.0, -50.0) + O                ## the Ash-Hermit's Per
 
 ## The flows. The rift's lips are berms 11-15 m high (heaved up when it tore open); the night the rift brimmed the
 ## lava broke through them at notches (`notch`: metres the crest is cut down where a flow crossed it) and ran down
-## their outer faces. West of the chasm the Realm's nav seam (x 262) is near, so the west flows turn south and stay east
-## of it. Points from the lip outward, half-widths (m) at each, thickness (m). Clear of the Crossing's foot, every way.
+## their outer faces. The west flows turn south and stay within ~40 m of the chasm (they were drawn to keep east of a nav seam
+## at x 262, before the spread moved the endgame to O.x 464; no seam is read here now). Points from the lip outward, half-widths (m) at each, thickness (m). Clear of the Crossing's foot, every way.
 const FLOWS := [
 	{"pts": [Vector2(-23.0, -82.0) + O, Vector2(-29.0, -79.5) + O, Vector2(-34.5, -75.0) + O, Vector2(-38.0, -68.5) + O, Vector2(-39.5, -61.0) + O, Vector2(-39.0, -53.0) + O, Vector2(-37.5, -46.5) + O],
 		"hw": [2.6, 4.2, 5.2, 6.4, 7.0, 6.8, 5.0], "thick": 1.35, "notch": 4.0},

@@ -178,26 +178,36 @@ static func trigger_word(axis: int) -> String:
 
 ## A footer's pad words for the pad in hand: "[B] leave   [LB] [RB] page" -> "[Circle] leave   [L1] [R1] page". Only words in
 ## brackets are read (a plain "A" in a sentence is left alone). Xbox pads: the text as it is.
+## One pass over the bracketed words (30 Nov: word-by-word replacing swapped a Nintendo pad's A and B, and X and Y, twice,
+## so "[A] select" came out as "[A]" again, the wrong button).
 static func pad_text(s: String) -> String:
 	if pad_family() == "xbox" or not s.contains("["):
 		return s
-	var out := s
-	for w: String in XBOX_WORD:
-		out = out.replace("[%s]" % w, "[%s]" % pad_word(int(XBOX_WORD[w])))
-	out = out.replace("[LT]", "[%s]" % trigger_word(JOY_AXIS_TRIGGER_LEFT)).replace("[RT]", "[%s]" % trigger_word(JOY_AXIS_TRIGGER_RIGHT))
-	return out
+	if _bracket_re == null:
+		_bracket_re = RegEx.create_from_string("\\[([A-Za-z]+)\\]")
+	var out := ""
+	var at := 0
+	for m in _bracket_re.search_all(s):
+		var w := m.get_string(1)
+		var said := w
+		if XBOX_WORD.has(w):
+			said = pad_word(int(XBOX_WORD[w]))
+		elif w == "LT":
+			said = trigger_word(JOY_AXIS_TRIGGER_LEFT)
+		elif w == "RT":
+			said = trigger_word(JOY_AXIS_TRIGGER_RIGHT)
+		out += s.substr(at, m.get_start() - at) + "[%s]" % said
+		at = m.get_end()
+	return out + s.substr(at)
 
 
-## The key a keyboard key is printed as on the player's layout (the physical key is what is bound).
+static var _bracket_re: RegEx
+
+
+## The key a keyboard key is printed as on the player's layout (the physical key is what is bound). One namer for the game:
+## InputSetup.key_name (30 Nov, UI-13: this was a second copy of it).
 static func key_name(k: InputEventKey) -> String:
-	var phys := k.physical_keycode if k.physical_keycode != KEY_NONE else k.keycode
-	var shown := phys
-	if k.physical_keycode != KEY_NONE and DisplayServer.get_name() != "headless":
-		var lk := DisplayServer.keyboard_get_keycode_from_physical(phys)
-		if lk != KEY_NONE:
-			shown = lk
-	var name := OS.get_keycode_string(shown)
-	return {"Escape": "Esc", "Control": "Ctrl", "BackSpace": "Bksp"}.get(name, name)
+	return InputSetup.key_name(k)
 
 
 # --- what a binding looks like -------------------------------------------------------------------------------
@@ -260,15 +270,11 @@ static func hold_button() -> int:
 	return -1
 
 
-## The words for an event as text ("View + Y", "Square", "Shift"): footers, the Controls page.
+## The words for an event as text ("View + Y", "Square", "Shift", "D-pad up"): footers, the Controls page. The same words
+## as InputSetup.event_name (30 Nov: this built them from the caps, so the Controls page named the d-pad "up" and the
+## side mouse buttons "M4" while the prompts said "D-pad up" and "Mouse 4").
 static func event_words(ev: InputEvent) -> String:
-	var names: Array[String] = []
-	for c: Array in caps_of(ev):
-		var lbl := String(c[1])
-		names.append(lbl if lbl != "" else String({"mouse_l": "LMB", "mouse_r": "RMB", "mouse_m": "MMB", "mouse": "Mouse"}.get(String(c[0]), "")))
-	if ev is InputEventJoypadButton and (ev as InputEventJoypadButton).button_index in [JOY_BUTTON_LEFT_STICK, JOY_BUTTON_RIGHT_STICK] and names.size() == 1:
-		names[0] = names[0] + "3"
-	return " + ".join(names)
+	return InputSetup.event_name(ev)
 
 
 ## The caps for an action as bound now ([[art, label], ...]); "move" and "look" are the sticks / the four keys / the mouse.

@@ -2,16 +2,18 @@ extends VBoxContainer
 ## The HUD's objective tracker (top right): what the story (core/story/story.gd, group "story")
 ## says to do now. The story's spine first ("◆" lines), then the tracked tasks, each as a small
 ## block: the task's name in Cinzel, under it the step with its count ("Bone ash  3/5"), or
-## "Return to ..." in lantern gold when only the turn-in is left (r33, after an MMO's quest
-## tracker); the kindling count last. A changed line fades in with a lantern flash; a count that
-## went up pulses. Added by ui/hud.gd (one hook line); polls the director twice a second, so it
-## needs no wiring and shows nothing in a night without a story. [L] opens the ledger, where Track picks
-## the one task followed (core/story/quest_track.gd: its block is the one shown, behind its painted pin).
+## "Return to ..." in lantern gold when only the turn-in is left (r33); the kindling count last. A changed
+## line fades in with a lantern flash; a count that went up pulses. Added by ui/hud.gd (one hook line); polls
+## the director twice a second, so it needs no wiring and shows nothing in a night without a story. Tasks (L,
+## or View + D-pad left on a pad) opens the ledger, where Track picks the one task followed
+## (core/story/quest_track.gd: its block is the one shown, behind its painted pin).
+## Ink (30 Nov, UI-26): the interface's bone and gilt (ui/medieval_style.gd); it was a blue-grey of its own.
 
 const TickPhase := preload("res://core/util/tick_phase.gd")
 const LANTERN := Color("#FFB347")
-const QUIET := Color(0.8, 0.82, 0.92, 0.88)
-const TITLE := Color(1.0, 0.78, 0.46, 0.92)
+const Med := preload("res://ui/medieval_style.gd")
+const QUIET := Color(Med.BONE, 0.88)
+const TITLE := Color(Med.GILT, 0.92)
 const UIType := preload("res://ui/type.gd")
 const Access := preload("res://ui/access.gd")
 const TextDirector := preload("res://ui/text_director.gd")
@@ -23,6 +25,7 @@ var _last := ""
 var _poll := 0.0
 var _labels: Array[Label] = []
 var _blocks: Array[Control] = []
+var _hud: Node                                ## ui/hud.gd, found once (it was looked up by group every frame)
 
 
 func _ready() -> void:
@@ -36,7 +39,7 @@ func _ready() -> void:
 	offset_bottom = 420
 	alignment = BoxContainer.ALIGNMENT_BEGIN
 	add_theme_constant_override("separation", 6)
-	_font = load("res://ui/fonts/Cinzel.ttf")
+	_font = UIType.title()
 
 
 func _process(delta: float) -> void:
@@ -58,8 +61,9 @@ var _show_t := 0.0
 
 
 func _fade_tick(delta: float) -> void:
-	var hud := get_tree().get_first_node_in_group(&"hud")
-	var held: bool = hud != null and hud.has_method("staged_in") and not bool(hud.call("staged_in"))
+	if _hud == null or not is_instance_valid(_hud):
+		_hud = get_tree().get_first_node_in_group(&"hud")
+	var held: bool = _hud != null and _hud.has_method("staged_in") and not bool(_hud.call("staged_in"))
 	if not held and not get_tree().paused:
 		_show_t = maxf(0.0, _show_t - delta)
 	# a guided first act keeps it up: the next step is always on screen (core/story/guide.gd)
@@ -128,7 +132,7 @@ func show_lines(lines: Array) -> void:
 			var line := String(o.text)
 			var of := int(o.get("of", 0))
 			if of > 0:
-				# the count goes at the end, MMO-tracker style; the step's own "(n/of)" comes out
+				# the count goes at the end of the line; the step's own "(n/of)" comes out
 				line = line.replace(" (%d/%d)" % [int(o.get("n", 0)), of], "")
 				line += "   %d/%d" % [int(o.get("n", 0)), of]
 			# the step's mark is painted (the HUD's pips: a hollow ring while it stands, a filled one when it is ready), not a glyph

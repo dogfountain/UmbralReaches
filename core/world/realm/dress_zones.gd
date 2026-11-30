@@ -58,6 +58,9 @@ static func squares() -> Array:
 static var _off := -1                  ## --no-site-dress: the world as it was (before / after shots, perf A/B)
 
 static var _lanes: Array = []          ## [[a, b, bbox Rect2]] every lane segment
+## WET as built ([xz, radius]). (30 Nov: wet_w() ran Pilot.xz() over its whole OLD table for every wet spot at every
+## splat texel; now once.)
+static var _wet: Array = []
 static var _inited := false
 
 
@@ -95,6 +98,10 @@ static func _init_once() -> void:
 	for pl: Array in Pilot.sm_lanes():                   # Saltmarket's yard: the fire to each door (the houses' plan is scale_pilot.gd's)
 		for i in pl.size() - 1:
 			_add_lane(pl[i], pl[i + 1])
+	var wet: Array = []
+	for w: Array in WET:
+		wet.append([Pilot.xz(w[0] as Vector2), float(w[1])])
+	_wet = wet                             # set whole, like _sq
 
 
 static func _add_lane(a: Vector2, b: Vector2) -> void:
@@ -162,10 +169,11 @@ static func pave_w(x: float, z: float, patch: float) -> float:
 static func wet_w(x: float, z: float) -> float:
 	if off():
 		return 0.0
+	_init_once()
 	var p := Vector2(x, z)
 	var best := 0.0
-	for w: Array in WET:
-		var d := p.distance_to(Pilot.xz(w[0] as Vector2))
+	for w: Array in _wet:
+		var d := p.distance_to(w[0] as Vector2)
 		var r: float = w[1]
 		if d < r + 1.5:
 			best = maxf(best, 1.0 - smoothstep(r * 0.4, r + 1.5, d))
@@ -199,7 +207,7 @@ static func fire_points() -> Array[Vector2]:
 	return _fires
 
 
-## The wall's openings as [centre xz, outward direction]: the extra breaches (RealmRealmMarch.OPENINGS).
+## The wall's openings as [centre xz, outward direction]: the extra breaches (RealmMarch.OPENINGS).
 static func breaches() -> Array:
 	var out: Array = []
 	for o: Array in RealmMarch.OPENINGS:
@@ -255,7 +263,7 @@ static func soft_field(x0: float, z0: float, nx: int, nz: int, cell: float) -> P
 	for sq: Dictionary in squares():
 		var c: Vector2 = sq.c
 		var r: float = sq.r
-		_stamp(f, grid, nx, cell, c, r, func(p: Vector2) -> float:
+		_stamp(f, grid, nx, nz, cell, c, r, func(p: Vector2) -> float:
 			var d := p.distance_to(c)
 			return lerpf(SOFT_IN_SQUARE, SOFT_IN_SQ_RIM, smoothstep(r - 5.0, r, d)) if d < r else 0.0)
 	for st: Dictionary in WorldLanes.sites:
@@ -267,7 +275,7 @@ static func soft_field(x0: float, z0: float, nx: int, nz: int, cell: float) -> P
 		if st.has("circle"):
 			continue                                   # the raid floors stay clear
 		elif rc.size.x * rc.size.y >= 12.0:
-			_stamp(f, grid, nx, cell, rc.get_center(), maxf(rc.size.x, rc.size.y), func(p: Vector2) -> float:
+			_stamp(f, grid, nx, nz, cell, rc.get_center(), maxf(rc.size.x, rc.size.y), func(p: Vector2) -> float:
 				if not rc.has_point(p):
 					return 0.0
 				var edge := minf(minf(p.x - rc.position.x, rc.end.x - p.x), minf(p.y - rc.position.y, rc.end.y - p.y))
@@ -275,9 +283,9 @@ static func soft_field(x0: float, z0: float, nx: int, nz: int, cell: float) -> P
 	return f
 
 
-## Raise `f` (a nx-wide grid of `cell` metre cells over `grid`) to fn(cell centre) inside `reach` of c.
-static func _stamp(f: PackedFloat32Array, grid: Rect2, nx: int, cell: float, c: Vector2, reach: float, fn: Callable) -> void:
-	var nz := int(grid.size.y / cell)
+## Raise `f` (a nx by nz grid of `cell` metre cells over `grid`) to fn(cell's sample point) inside `reach` of c.
+## (30 Nov: nz is passed; int(grid.size.y / cell) could round a whole row short.)
+static func _stamp(f: PackedFloat32Array, grid: Rect2, nx: int, nz: int, cell: float, c: Vector2, reach: float, fn: Callable) -> void:
 	var i0 := clampi(int(floor((c.x - reach - grid.position.x) / cell)), 0, nx - 1)
 	var i1 := clampi(int(ceil((c.x + reach - grid.position.x) / cell)), 0, nx - 1)
 	var j0 := clampi(int(floor((c.y - reach - grid.position.y) / cell)), 0, nz - 1)

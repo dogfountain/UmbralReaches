@@ -24,7 +24,6 @@ extends Husk
 ##   he lets go of the door: every pylon blazes again, the halo breaks open: blinks every 2.6 s, double
 ##   fans, the falling sky on you, eclipses and flares. (r35: no soft enrage.)
 
-const VillagerBossRig := preload("res://core/enemy/villager_boss_rig.gd")
 const ClipRig := preload("res://core/enemy/clip_rig.gd")
 const FAN_WINDUP := 0.85
 const FAN_R := 32.0              ## the Radiant Fan's cone, as far as its orbs carry (18 Nov: x1.6 with the deck)
@@ -105,7 +104,7 @@ func phase_marks() -> Array[float]:
 func _build() -> void:
 	# (17 Nov, Luke: bosses "simple like the villager", "4/5x size") built in the villagers' style to its own design
 	# (core/enemy/warden_body.gd): a floating priest in an ivory bell robe, a gold mask, a mandorla of rays; posed by
-	# formula (core/enemy/villager_boss_rig.gd). The Blender model and its clips stay in art/ for the record.
+	# formula (core/enemy/villager_boss_rig.gd, removed 30 Nov). The Blender model and its clips stay in art/ for the record.
 	# (18 Nov, Luke: "all models in the game should be blender") modelled and animated in Blender
 	# (tools/blender/vb_ascended_warden.py): floating in an ivory bell robe with the light of the door pouring from its
 	# hem, a gold mask under an ivory hood, a mandorla with rays swept out like wings and a sun-disc at its heart (the

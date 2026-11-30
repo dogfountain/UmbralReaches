@@ -1,18 +1,26 @@
 // A beacon's fire, seen near and far (realm_vistas.gd, beacon_fire.gd): a quad turned to the camera about the vertical
 // (flames stand up), a teardrop of rising noise, white-gold at the root to red at the licking tips. Far off it is drawn a
 // little larger than it is (up to ~3x at 400 m), so a lit beacon still reads as a point of fire across the Realm, and
-// it dims with the depth fog by hand (an additive quad would otherwise add the fog's colour). Kept near the glow
+// it dims with the depth fog by hand (an additive quad would otherwise add the fog's colour): it keeps half of what the depth
+// fog would take (far_fog.gdshaderinc; 30 Nov, LL-57: it dimmed by at most 20 % at 380 m while the fog took ~55 %). Kept near the glow
 // threshold: a beacon is the brightest fire on the land, but it must not turn into a fog bank (umbral-donts).
 shader_type spatial;
 render_mode blend_add, unshaded, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
+#include "res://core/world/realm/far_fog.gdshaderinc"
 
 uniform float energy = 1.0;          // 0 cold .. 1 burning (beacon_fire.gd eases it; a flare goes over 1)
 uniform float halo = 0.0;            // 1: this quad is the soft halo round the fire, not the flame
 instance uniform float seed = 0.0;
 varying float v_far;
 varying float v_near;
+varying float v_fog;          // the share it keeps of the depth fog's dimming (1 near .. 0.55 at the far plane)
 
-float h21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+// (30 Nov: the sin-free Hoskins hash; the sine one lost its precision as TIME grew the noise's argument through the night)
+float h21(vec2 p) {
+	vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+	p3 += dot(p3, p3.yzx + 33.33);
+	return fract((p3.x + p3.y) * p3.z);
+}
 float n2(vec2 p) {
 	vec2 i = floor(p), f = fract(p);
 	f = f * f * (3.0 - 2.0 * f);
@@ -32,7 +40,11 @@ void vertex() {
 		up = cross(fwd, right);
 	}
 	float grow = clamp(pow(max(dist / 70.0, 1.0), 0.62), 1.0, 3.2);
+	// the node's own scale (beacon_fire.gd _apply: the fire rises from 0.35 and flares to 1.45). (30 Nov: the quad was rebuilt from
+	// the unscaled VERTEX and put back through inverse(MODEL_MATRIX), which undid the scale: the fire never rose or flared in size.)
+	grow *= length(MODEL_MATRIX[0].xyz);
 	v_far = smoothstep(60.0, 380.0, dist);
+	v_fog = far_fog_keep(dist);
 	// from right over the fire a camera-turned quad is a plate: fade it there (the lamp's own flame stays)
 	v_near = smoothstep(2.5, 6.0, dist) * (1.0 - smoothstep(0.55, 0.85, abs(to_cam.y) / max(dist, 0.01)) * (1.0 - smoothstep(6.0, 14.0, dist)));
 	vec3 w = origin + (right * VERTEX.x + up * VERTEX.y) * grow;
@@ -45,8 +57,10 @@ void fragment() {
 	if (halo > 0.5) {
 		float d = length(uv - 0.5) * 2.0;
 		float g = exp(-d * d * 4.5) * (0.85 + 0.15 * sin(t * 7.0 + seed));
-		vec3 c = vec3(1.0, 0.5, 0.18) * g * (0.32 + 0.38 * v_far);
-		ALBEDO = c * energy * v_near;
+		// (30 Nov, LL-57: the halo grew 0.32 -> 0.70 with distance, so a far beacon glowed brighter than a near one: now 0.32 -> 0.5,
+		// and the fog takes its half)
+		vec3 c = vec3(1.0, 0.5, 0.18) * g * (0.32 + 0.18 * v_far);
+		ALBEDO = c * energy * v_near * v_fog;
 		ALPHA = 1.0;
 	} else {
 		float y = 1.0 - uv.y;                                  // 0 at the root, 1 at the top
@@ -63,7 +77,7 @@ void fragment() {
 		vec3 c = mix(root, mid, smoothstep(0.05, 0.45, y));
 		c = mix(c, tip, smoothstep(0.45, 0.95, y));
 		float core = smoothstep(0.55, 0.0, abs(x - wob)) * smoothstep(0.6, 0.0, y);
-		ALBEDO = c * a * (0.75 + 0.45 * core) * energy * mix(1.0, 0.8, v_far) * v_near;
+		ALBEDO = c * a * (0.75 + 0.45 * core) * energy * mix(1.0, 0.8, v_far) * v_near * v_fog;
 		ALPHA = 1.0;
 	}
 }

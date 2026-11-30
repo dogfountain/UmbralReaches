@@ -201,8 +201,10 @@ static func _group(kind: String, c: Vector2, _r: float) -> void:
 					n += 1
 		"offering":
 			# what the faithful leave: a little ring of small stones, one set on another
-			for i in _rng.randi_range(4, 7):
-				var a := TAU * float(i) / 6.0 + _rng.randf_range(-0.2, 0.2)
+			# (30 Nov: spaced by the count, was TAU / 6 for 4-7 stones: four or five made an open horseshoe, a seventh sat on the first)
+			var ns := _rng.randi_range(4, 7)
+			for i in ns:
+				var a := TAU * float(i) / float(ns) + _rng.randf_range(-0.2, 0.2)
 				if _stone(0, c + Vector2(cos(a), sin(a)) * _rng.randf_range(0.5, 0.9), _rng.randf_range(0.22, 0.38), _rng.randf_range(0.1, 0.25), 0.2):
 					n += 1
 			if _stone(0, c, _rng.randf_range(0.5, 0.7), 0.25, 0.2):
@@ -345,7 +347,9 @@ static func wild(x: float, z: float) -> float:
 
 # --- the stories -------------------------------------------------------------------------------------
 
-const RUIN_WORDS := ["ruin", "keep", "castellum", "tower", "nave", "plinth", "treb", "hut", "shed", "watchtower", "arm", "body", "hand"]
+## (30 Nov: "arm" is "_arm" (the Wardens' fallen arm, r37w_arm): bare "arm" matched Fallowmere's farmhouses (poi_town_fm_farmhouse_*),
+## which got a ring of fallen ruin stones round a lived-in farm. The towns and the working salt sheds are skipped below.)
+const RUIN_WORDS := ["ruin", "keep", "castellum", "tower", "nave", "plinth", "treb", "hut", "shed", "watchtower", "_arm", "body", "hand"]
 const CAMP_WORDS := ["outpost", "brazier", "yard"]
 const BURN_WORDS := ["bellfall", "burners", "choir", "star_crater", "pit", "summit"]
 const SHRINE_WORDS := ["shrine", "milestone", "signpost", "watcher", "beacon", "cairn", "lych", "coffin", "caps"]
@@ -391,7 +395,8 @@ static func _story() -> Array:
 		elif _has(name, CAMP_WORDS):
 			for i in 3:
 				out.append(["camp", _around(r, _rng.randf_range(2.0, 5.0)), 2.0])
-		elif _has(name, RUIN_WORDS):
+		elif _has(name, RUIN_WORDS) and not name.begins_with("poi_town_") and not name.begins_with("poi_shed_"):
+			# (lived-in towns' towers and houses and the works' standing sheds shed no coping: no fallen stone round them)
 			for i in clampi(int(per / 5.0), 3, 14):
 				out.append(["fallen", _around(r, _rng.randf_range(1.8, 5.0)), 0.0])
 	return out

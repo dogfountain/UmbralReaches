@@ -29,14 +29,8 @@ const PRESS_BUFFER := 0.15
 ## Shade in 42 to 94 s, inside the fights' own length. Half: the cost is still felt, the clock is still the dark's.
 const ARENA_GLOOM := 0.5
 
-const PAD_NAMES := {
-	JOY_BUTTON_A: "A", JOY_BUTTON_B: "B", JOY_BUTTON_X: "X", JOY_BUTTON_Y: "Y",
-	JOY_BUTTON_LEFT_SHOULDER: "LB", JOY_BUTTON_RIGHT_SHOULDER: "RB",
-	JOY_BUTTON_LEFT_STICK: "LS", JOY_BUTTON_RIGHT_STICK: "RS",
-	JOY_BUTTON_BACK: "View", JOY_BUTTON_START: "Menu",
-	# (30 Nov: the Nova and the Ward moved to the d-pad, InputSetup's pad layout; short, for the slot's corner)
-	JOY_BUTTON_DPAD_UP: "D-up", JOY_BUTTON_DPAD_DOWN: "D-dn", JOY_BUTTON_DPAD_LEFT: "D-lt", JOY_BUTTON_DPAD_RIGHT: "D-rt",
-}
+## The d-pad's words on a slot's small plate (InputSetup.event_name says "D-pad up").
+const PAD_SHORT := {JOY_BUTTON_DPAD_UP: "D-up", JOY_BUTTON_DPAD_DOWN: "D-dn", JOY_BUTTON_DPAD_LEFT: "D-lt", JOY_BUTTON_DPAD_RIGHT: "D-rt"}
 
 var player: Player
 var slots: Array[Skill] = []
@@ -606,30 +600,15 @@ func key_label(i: int) -> String:
 	return _label_cache[key]
 
 
+## The slot's key or button as the hotbar's plate shows it (30 Nov, UI-13: through InputSetup.event_name, the one namer, so a
+## PlayStation or Nintendo pad gets its own words and triggers, and a key is the one the player's layout prints on it; this kept
+## its own Xbox names and "RT"/"LT"). The d-pad keeps its short corner words; nothing bound on the device in hand is a dash.
 static func action_label(action: StringName, pad: bool) -> String:
-	for ev in InputMap.action_get_events(action):
-		if pad:
-			if ev is InputEventJoypadButton:
-				return PAD_NAMES.get((ev as InputEventJoypadButton).button_index, "Pad")
-			if ev is InputEventJoypadMotion:
-				var axis := (ev as InputEventJoypadMotion).axis
-				if axis == JOY_AXIS_TRIGGER_RIGHT:
-					return "RT"
-				if axis == JOY_AXIS_TRIGGER_LEFT:
-					return "LT"
-		else:
-			if ev is InputEventMouseButton:
-				match (ev as InputEventMouseButton).button_index:
-					MOUSE_BUTTON_LEFT:
-						return "LMB"
-					MOUSE_BUTTON_RIGHT:
-						return "RMB"
-					MOUSE_BUTTON_MIDDLE:
-						return "MMB"
-			if ev is InputEventKey:
-				var k := ev as InputEventKey
-				var code := k.keycode
-				if k.physical_keycode != KEY_NONE and DisplayServer.get_name() != "headless":
-					code = DisplayServer.keyboard_get_keycode_from_physical(k.physical_keycode)
-				return OS.get_keycode_string(code)
-	return "—"
+	var ev := InputSetup.first_event(String(action), "pad" if pad else "key")
+	if ev == null:
+		return "—"
+	if ev is InputEventJoypadButton and (ev as InputEventJoypadButton).device != InputSetup.LAYER_DEVICE:
+		var b := (ev as InputEventJoypadButton).button_index
+		if PAD_SHORT.has(b):
+			return String(PAD_SHORT[b])
+	return InputSetup.event_name(ev)

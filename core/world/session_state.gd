@@ -30,6 +30,11 @@ const HudPrefs := preload("res://ui/hud_prefs.gd")
 const SecretsState := preload("res://core/life/secrets/state.gd")
 const Reactivity := preload("res://core/life/secrets/reactivity.gd")
 const PlacementLog := preload("res://core/world/realm/placement_log.gd")
+const Footing := preload("res://core/world/footing.gd")
+const LitGlass := preload("res://core/world/lit_glass.gd")
+const FogBanks := preload("res://core/world/night_life/fog_banks.gd")
+const VfxLibrary := preload("res://core/world/night_life/vfx_library.gd")
+const MergeShader := preload("res://core/util/merge_shader.gd")
 
 ## "file: var" for every static that holds a Node or a Callable. tools/run_tests.sh fails when a
 ## Node- or Callable-typed static appears that is not in this list.
@@ -74,6 +79,14 @@ static func reset_night() -> void:
 	Shade._spare = null              # the parked model was freed with the night
 	LightGrid.clear()                # braziers, mirrors and bells registered by the night that left
 	HudPrefs.forget()                # the HUD toggles live in the slot's file: read them again
+	# (30 Nov: engine objects these files made lazily and kept in statics past the night: the footing table held every
+	# seated prop's Mesh, the lit-glass materials, the mist's cloud and the level column's beam textures. Made again on use.)
+	Footing._cache.clear()
+	LitGlass._mats.clear()
+	FogBanks._tex = null
+	VfxLibrary._col_tex = null
+	MergeShader._flat_cache.clear()  # every shader the merges read, kept for the process
+	StaticDraws.forget()             # its shader answers are keyed by instance id, which a later night's shader may reuse
 
 
 ## Names of NODE_REFS statics that still hold something live (for tests: empty after reset_night).

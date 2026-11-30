@@ -49,8 +49,14 @@ static func _flatten(code: String, defs: Dictionary, seen: Dictionary, out: Pack
 				var cond: bool = defs.has(nm) == (d == "#ifdef")
 				stack.append([active, cond, true])
 				active = active and cond
-			elif d == "#if" or d == "#elif":
-				stack.append([active, true, false])      # (not evaluated: both branches count)
+			elif d == "#if":
+				stack.append([active, true, false])      # (not evaluated: every branch counts)
+			elif d == "#elif" and not stack.is_empty():
+				# (30 Nov: an #elif pushed a second entry that its #endif never popped: realm_ground's tier chain left one
+				# behind for every later #else in the file to read. It continues its #if's entry, unevaluated.)
+				var top_e: Array = stack.back()
+				top_e[2] = false
+				active = bool(top_e[0])
 			elif d == "#else" and not stack.is_empty():
 				var top: Array = stack.back()
 				active = bool(top[0]) and (not bool(top[1]) or not bool(top[2]))

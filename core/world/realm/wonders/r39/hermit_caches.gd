@@ -3,9 +3,9 @@ extends RefCounted
 ## apart, each marked by a pole 7 m tall with a lit lantern at its head (a warm star over the heath that nobody put on a map:
 ## its glass and a halo stay lit to the horizon while the place itself fades at 150 m) and holding a chest. Three kinds,
 ## rotated round the Realm:
-##   - the lean-to camp: a plank shelter against a stone, a bedroll, a cold hearth ring with a small fire, a chest
+##   - the lean-to camp: a plank shelter against a stone, a bedroll, a hearth ring with a small fire, a chest
 ##   - the cell: a four-walled stone cell with a door and a slit window lit from within, an altar slab, a chest
-##   - the stone ring: five menhirs round a fire with a capstone table, a chest under it
+##   - the stone ring: five menhirs round a capstone table with a fire on it, a chest outside the ring
 ## Chests are iron tier (they roll gear) and hold ash, iron and now and then a relic fragment: worth the walk.
 ## Each place is its own kit (it culls on its own; its meshes fade out at 150 m, its lantern does not), reserves its ground and
 ## is a discovery (world_poi). Found by sampling open, flat, dry ground clear of the ways, the towns, the settled regions and
@@ -51,6 +51,11 @@ func _run(root: Node) -> void:
 		var sp := WK.span(c, Vector2(7.0, 7.0), 0.0)
 		if sp.x == INF:
 			WK.rej(t, "span")
+			continue
+		# (30 Nov, MAP-27: the floor sits at the middle of the span, so a hillside over 0.8 m left cache 3's floor 45 cm and
+		# more under the ground at 14 samples; such a spot is refused)
+		if sp.y - sp.x > 0.8:
+			WK.rej(t, "slope")
 			continue
 		picks.append([c, (sp.x + sp.y) * 0.5])
 		WorldLanes.register_terrace("wonder_hermit_%d" % placed, c, 8.0, (sp.x + sp.y) * 0.5)
@@ -143,7 +148,7 @@ func _cache(root: Node, i: int, p: Vector2, level: float) -> void:
 				k.kit.candle_cluster(c + rz * -1.2 + Vector3.UP * 0.9, 4, 0.2, k.rng)
 				k.chest("hermit_%d" % i, "iron", c + rx * 1.2 + rz * -0.6 + Vector3.UP * 0.12, yaw + PI * 0.5, loot)
 			_:
-				# the ring: five menhirs, a fire, a capstone table, a chest beneath
+				# the ring: five menhirs, a capstone table with the fire on it, a chest just outside the ring (4.5 m out)
 				for q in 5:
 					var a := TAU * float(q) / 5.0 + 0.3
 					var mp := c + Vector3(cos(a) * 3.0, 0.0, sin(a) * 3.0)

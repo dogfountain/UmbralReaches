@@ -9,13 +9,17 @@ extends Control
 ## (30 Nov) The Rift Bolt's slot also shows the staff's heat (an ember ring filling as the trigger is held, burning when
 ## the bolt has slowed: WAN-7, SkillBook.heat()) and when the trigger is the staff's (a foe close: the slot turns to the
 ## staff, WAN-2, StaffArts.staff_up).
+## (30 Nov, UI-5: the key plates, costs, names, cooldown seconds and the STAFF word follow Settings > Text Scale (TextDirector.px);
+## they were fixed at 13 to 26 px. The key plate grows with its words; a change of scale bakes the slots again.)
 
 const SLOT := 78.0
 const GAP := 26.0
 const NAME_FADE := 14.0       ## the names under the slots are bright for this long after a new loadout, then settle quieter
 const NAME_PT := 17          ## one row, body serif, the same size for every name
 const NAME_REST := 0.62      ## how bright a name rests at
-const KEY_PT := 15
+const KEY_PT := 15           ## at Text Scale 100 %, like every size here (_px)
+const COST_PT := 14
+const TextDirector := preload("res://ui/text_director.gd")
 const Med := preload("res://ui/medieval_style.gd")
 const UIType := preload("res://ui/type.gd")
 const FRAME := Color(Med.BRONZE, 0.9)
@@ -47,7 +51,7 @@ var _ready_pulse := PackedFloat32Array()
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_font = load("res://ui/fonts/Cinzel.ttf")
+	_font = UIType.title()
 	_body = UIType.body()
 	# the staff core's gem pulses for as long as it is set: drawn on its own layer over the bar, so the pulse
 	# redraws one gem a frame instead of the whole bar (sockets, icons, plates, outlined text: ~1.7 ms a frame)
@@ -147,7 +151,7 @@ func _process(delta: float) -> void:
 		var c := _slot_ci[vi]
 		var i := int(c.get_meta(&"slot"))
 		c.position = _slot_origin(vi, i) + SLOT_BOX.position
-		var ss := ((sig * 31 + hash(_book.key_label(i))) * 31 + name_a) * 2 + (1 if _book.cooldown_left(i) <= 0.0 else 0)
+		var ss := (((sig * 31 + hash(_book.key_label(i))) * 31 + name_a) * 31 + _px(100)) * 2 + (1 if _book.cooldown_left(i) <= 0.0 else 0)
 		if vi == refresh_vi or ss != int(c.get_meta(&"sig", 0)):
 			c.set_meta(&"sig", ss)
 			(c as HudBake).rebake()
@@ -166,6 +170,11 @@ var _static_idle := 0.0
 var _refresh_vi := -1            ## the slot the catch-all refresh looked at last
 var _shown_sig := 0
 var _shown_vp := Vector2.ZERO
+
+
+## A size at the player's Text Scale (`base` is its size at 100 %).
+func _px(base: int) -> int:
+	return TextDirector.px(base)
 
 
 ## How bright the names under the slots are (bright after a new loadout, settling quieter over two seconds).
@@ -219,16 +228,20 @@ func _draw_slot(ci: CanvasItem, i: int) -> void:
 		_glyph(ci, s.glyph, r.get_center(), SLOT * 0.3, s.color if is_ready else s.color.darkened(0.55))
 	# key on a small engraved plate riveted across the bottom rim
 	var key := _book.key_label(i)
-	var kw := maxf(30.0, _font.get_string_size(key, HORIZONTAL_ALIGNMENT_LEFT, -1, KEY_PT).x + 16.0)
-	var kr := Rect2(o + Vector2(SLOT * 0.5 - kw * 0.5, SLOT - 9.0), Vector2(kw, 20))
+	var kpt := _px(KEY_PT)
+	var kh := float(kpt) + 5.0                       # 20 at 100 %
+	var kw := maxf(30.0, _font.get_string_size(key, HORIZONTAL_ALIGNMENT_LEFT, -1, kpt).x + 16.0)
+	var kr := Rect2(o + Vector2(SLOT * 0.5 - kw * 0.5, SLOT - 9.0), Vector2(kw, kh))
 	ci.draw_style_box(_key_box(), kr)
 	ci.draw_line(kr.position + Vector2(3, 1.5), kr.position + Vector2(kw - 3, 1.5), Color(Med.GILT, 0.25), 1.0)
-	_rivet(ci, kr.position + Vector2(4, 10), 1.3)
-	_rivet(ci, kr.position + Vector2(kw - 4, 10), 1.3)
-	ci.draw_string(_font, kr.position + Vector2(0, 15), key, HORIZONTAL_ALIGNMENT_CENTER, kw, KEY_PT, QUIET)
+	_rivet(ci, kr.position + Vector2(4, kh * 0.5), 1.3)
+	_rivet(ci, kr.position + Vector2(kw - 4, kh * 0.5), 1.3)
+	ci.draw_string(_font, kr.position + Vector2(0, kh * 0.5 + float(kpt) * 0.35), key, HORIZONTAL_ALIGNMENT_CENTER, kw, kpt, QUIET)
 	if s.gloom_cost > 0.0:
-		ci.draw_string_outline(_font, o + Vector2(0, 17), "+%d" % roundi(s.gloom_cost), HORIZONTAL_ALIGNMENT_RIGHT, SLOT - 5, 14, 4, Color(0, 0, 0, 0.9))
-		ci.draw_string(_font, o + Vector2(0, 17), "+%d" % roundi(s.gloom_cost), HORIZONTAL_ALIGNMENT_RIGHT, SLOT - 5, 14, COST.lightened(0.35))
+		var cpt := _px(COST_PT)
+		var cy := o + Vector2(0, 3.0 + float(cpt))
+		ci.draw_string_outline(_font, cy, "+%d" % roundi(s.gloom_cost), HORIZONTAL_ALIGNMENT_RIGHT, SLOT - 5, cpt, 4, Color(0, 0, 0, 0.9))
+		ci.draw_string(_font, cy, "+%d" % roundi(s.gloom_cost), HORIZONTAL_ALIGNMENT_RIGHT, SLOT - 5, cpt, COST.lightened(0.35))
 	var nw := _body.get_string_size(s.title, HORIZONTAL_ALIGNMENT_LEFT, -1, name_pt).x
 	var np := o + Vector2(SLOT * 0.5 - nw * 0.5, SLOT + 15.0 + NAME_ROW * 0.5 + name_pt * 0.32)
 	Forge.label(ci, _body, np, s.title, name_pt, Color(Med.BONE, name_a), HORIZONTAL_ALIGNMENT_LEFT, -1.0, 3)
@@ -290,11 +303,11 @@ func _draw_live() -> void:
 			_pie(_live, r, cr, SHADE)
 			_sweep_edge(_live, r, cr)
 			var left := _book.cooldown_left(i)
-			# r33 (WoW): whole seconds, tenths in the last three (when the wait is long enough to read)
-			var total := float(_book.call("cooldown_total", i)) if _book.has_method("cooldown_total") else _book.slots[i].cooldown
+			# r33: whole seconds, tenths in the last three (when the wait is long enough to read)
+			var total := _book.cooldown_total(i)
 			if left >= 3.0 or (left >= 0.3 and total >= 2.0):
 				var txt := str(ceili(left)) if left >= 3.0 else "%.1f" % left
-				var pt := 26 if left >= 3.0 else 22
+				var pt := _px(26 if left >= 3.0 else 22)
 				_live.draw_string_outline(_font, r.position + Vector2(0, SLOT * 0.6), txt, HORIZONTAL_ALIGNMENT_CENTER, SLOT, pt, 5, Color(0, 0, 0, 0.8))
 				_live.draw_string(_font, r.position + Vector2(0, SLOT * 0.6), txt, HORIZONTAL_ALIGNMENT_CENTER, SLOT, pt, Color(0.95, 0.92, 1.0) if left >= 3.0 else Color(1.0, 0.85, 0.5))
 		# r33: can't be cast right now (no room, no target, busy): the slot goes cold blue-grey
@@ -327,7 +340,7 @@ func _draw_live() -> void:
 			frame = frame.lerp(Color(1.0, 0.3, 0.25), _book.denied(i))
 		# combo: the next cast is the empowered one (Rift Lash / a riposte) -> the slot burns
 		var primed := s.primed(_book)
-		var surge_lit := bool(_book.call("slot_lit", i)) if _book.has_method("slot_lit") else false
+		var surge_lit := _book.slot_lit(i)
 		if primed or surge_lit:
 			_anim = true
 			var glow := 0.6 + 0.4 * sin(_t * 12.0)
@@ -380,18 +393,21 @@ func _bolt_slot(r: Rect2, o: Vector2) -> void:
 	_live.draw_line(a0, a1, Color(0.62, 0.44, 0.3), 4.0, true)                 # the staff, crosswise
 	_live.draw_circle(a1, u * 0.26, Color(1.3, 0.7, 2.6, 0.95))                # its orb
 	_live.draw_circle(a1, u * 0.12, Color(2.2, 1.6, 3.0))
-	_live.draw_string_outline(_font, o + Vector2(0, 17), "STAFF", HORIZONTAL_ALIGNMENT_CENTER, SLOT, 13, 4, Color(0, 0, 0, 0.9))
-	_live.draw_string(_font, o + Vector2(0, 17), "STAFF", HORIZONTAL_ALIGNMENT_CENTER, SLOT, 13, Color(1.3, 0.85, 2.0))
+	var spt := _px(13)
+	_live.draw_string_outline(_font, o + Vector2(0, 4.0 + float(spt)), "STAFF", HORIZONTAL_ALIGNMENT_CENTER, SLOT, spt, 4, Color(0, 0, 0, 0.9))
+	_live.draw_string(_font, o + Vector2(0, 4.0 + float(spt)), "STAFF", HORIZONTAL_ALIGNMENT_CENTER, SLOT, spt, Color(1.3, 0.85, 2.0))
 	_live.draw_rect(r.grow(-1.5), Color(1.3, 0.7, 2.6, 0.8), false, 2.5)
 
 
-## One size for every spell name, so the row reads as a row: the largest that lets the longest name keep its column.
+## One size for every spell name, so the row reads as a row: the largest (up to NAME_PT at the player's Text Scale, and no
+## taller than the trough) that lets the longest name keep its column.
 func _name_pt() -> int:
+	var want := mini(_px(NAME_PT), int(NAME_ROW) - 1)
 	var widest := 1.0
 	for i: int in _vis:
-		widest = maxf(widest, _body.get_string_size(_book.slots[i].title, HORIZONTAL_ALIGNMENT_LEFT, -1, NAME_PT).x)
+		widest = maxf(widest, _body.get_string_size(_book.slots[i].title, HORIZONTAL_ALIGNMENT_LEFT, -1, want).x)
 	var room := SLOT + GAP - 12.0
-	return clampi(floori(NAME_PT * room / widest), 14, NAME_PT) if widest > room else NAME_PT
+	return clampi(floori(want * room / widest), mini(14, want), want) if widest > room else want
 
 
 ## The bar's width, the plate included (the XP bar under it matches it).
@@ -481,7 +497,7 @@ func _core_gem(ci: CanvasItem, c: Vector2) -> bool:
 	return true
 
 
-## r33 (WoW's proc glow, our own): two ember sparks chase round the slot's edge.
+## r33: two ember sparks chase round the slot's edge (a primed cast).
 func _proc_sparks(ci: CanvasItem, r: Rect2, col: Color) -> void:
 	var per := (r.size.x + r.size.y) * 2.0
 	for k in 2:

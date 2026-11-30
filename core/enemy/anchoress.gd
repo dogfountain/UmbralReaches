@@ -19,7 +19,6 @@ extends "res://core/enemy/wretch.gd"
 ##   the lantern flares; everything quickens, the Swing comes twice (the second turned across the
 ##   first), the Rockfall comes in sixes and the Undertow every 17 s.
 
-const VillagerBossRig := preload("res://core/enemy/villager_boss_rig.gd")
 const ClipRig := preload("res://core/enemy/clip_rig.gd")
 const QuestBook := preload("res://core/story/quest_book.gd")
 const HermitScript := preload("res://core/enemy/wretch.gd")
@@ -309,20 +308,16 @@ func _second_swing() -> void:
 
 
 ## Her body acts each move (18 Nov: in the trailer she stood still through every attack; these drove only the old
-## HunchRig). VillagerBossRig and the Blender ClipRig answer the same three calls.
+## HunchRig). The Blender ClipRig and HunchRig answer the same three calls.
 func _tell(dur: float) -> void:
-	if _rig is VillagerBossRig:
-		(_rig as VillagerBossRig).telegraph(dur)
-	elif _rig is ClipRig:
+	if _rig is ClipRig:
 		(_rig as ClipRig).telegraph(dur)
 	elif _rig is HunchRig:
 		(_rig as HunchRig).telegraph(dur)
 
 
 func _howl(dur: float) -> void:
-	if _rig is VillagerBossRig:
-		(_rig as VillagerBossRig).howl(dur)
-	elif _rig is ClipRig:
+	if _rig is ClipRig:
 		(_rig as ClipRig).howl(dur)
 	elif _rig is HunchRig:
 		(_rig as HunchRig).howl(dur)
@@ -336,9 +331,7 @@ func _strike_after(after: float) -> void:
 func _rig_strike() -> void:
 	if not is_alive():
 		return
-	if _rig is VillagerBossRig:
-		(_rig as VillagerBossRig).strike()
-	elif _rig is ClipRig:
+	if _rig is ClipRig:
 		(_rig as ClipRig).strike()
 	elif _rig is HunchRig:
 		(_rig as HunchRig).strike()

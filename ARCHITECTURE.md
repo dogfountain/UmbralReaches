@@ -12,7 +12,7 @@ ui/title_boot.tscn (the project's main scene): ui/title_screen.gd -- Continue / 
                          harness flag (--bench, --perf-baseline, --no-title, ...).
 world/main.tscn (baked: Zone, Player, HUD, SettingsMenu, WorldEnvironment, Moon, Grade)
   Zone._ready            core/world/zone.gd   opens ui/loading_screen.gd, wires Settings + Events
-  main.gd _ready         world/main.gd        Gothic, Atmosphere, Glimmers, EnemySpawner.seed_realm,
+  main.gd _ready         world/main.gd        Atmosphere, Glimmers, EnemySpawner.seed_realm,
                                               AreaStreamer (Ossuary), PerfWatch, LavaWorks, Satchel,
                                               Ambience, then finish_zone_setup() (BoltPool, lights, kindles)
   Glimmers._ready        core/world/glimmers.gd  awaits Realm.build(root)

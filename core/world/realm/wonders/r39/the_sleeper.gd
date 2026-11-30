@@ -7,7 +7,7 @@ extends RefCounted
 ## round a furnace on a dais (a chest beside it); two flights climb inside the chest to a hole in the roof; the roof
 ## is a deck with oculi; the neck leads up steps to the head, the right arm lies out across the heather as a 34 m
 ## bridge to the open hand (a bonfire in a basin, a second chest, the fingers curled round it).
-## It lies at a fixed spot (SITE, in the Kings' Barrows: WK.place_first picks the yaw and reads the relief): nothing else is moved.
+## It lies at a fixed spot (SITE, in the Southwood: WK.place_first picks the yaw and reads the relief): nothing else is moved.
 ## Its BODY is one sculpt (art/models/wonder_sleeper.glb, tools/blender/wonder_sleeper.py; Luke, 22 Nov: "The sleeper looks so
 ## ugly and if the orange is suppose to be lava it's terrible"): a signed-distance colossus with the hollow hall, the wound, the
 ## slits, the decks, the elbow's and the chin's steps, the flue and the crown carved in it; its collision is its own decimated

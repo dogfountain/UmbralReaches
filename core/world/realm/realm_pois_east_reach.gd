@@ -181,7 +181,7 @@ static func _bell(host: Node3D, space: PhysicsDirectSpaceState3D) -> void:
 		var sm := ShaderMaterial.new()
 		sm.shader = SMOKE
 		sm.set_shader_parameter("energy", 0.42)
-		sm.set_shader_parameter("wind", Vector2(0.35, 0.5))
+		# (30 Nov, LL-58: the smoke leans with the weather's wind now, beacon_smoke.gdshader; the fixed `wind` here is gone)
 		quad.material = sm
 		mi.mesh = quad
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

@@ -9,6 +9,7 @@ const ID := "well_answer"
 const Elites := preload("res://core/life/encounters/elites.gd")
 const Kit := preload("res://core/life/encounters/elite_kit.gd")
 const Guardians := preload("res://core/life/encounters/guardians.gd")
+const Variants := preload("res://core/life/encounters/variants.gd")
 const ECHO_DELAY := 1.9
 const ECHO_R := 2.4
 const ECHO_COL := Color(0.55, 1.1, 1.8)
@@ -48,4 +49,7 @@ func take_hit(dmg: float, from: Node = null) -> void:
 		var wretch := load("res://core/enemy/wretch.gd") as GDScript
 		var tier := int(get_meta(&"enc_tier", 0))
 		BossKit.summon_spread(get_parent(), wretch, global_position, 2, 3.0, "elite_" + ID, func(m: Enemy) -> void:     # one a frame
+			# (30 Nov: "drowned" as the header says: the well has no regional look, so they rose as plain wretches)
+			Variants.pre(m, "drowned")
+			Variants.dress(m, "drowned")
 			Guardians.scale_summoned([m], tier, "wretch"))

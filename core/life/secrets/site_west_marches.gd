@@ -1,8 +1,8 @@
 extends RefCounted
 ## West Marches: the Sorrow's hidden thing, beside the place the player already has a reason to wade
 ## to (realm_pois_west_marches.gd's drowned shrine), in the manner of site_doubled_realm.gd:
-##   aldith_walk   ALDITH'S WALK (the Sorrow's Banks): an iron ring set in the shrine's plinth. Pulled, a stone
-##                 walk of stepping slabs comes up through the river from the shrine's step to a round islet in
+##   aldith_walk   ALDITH'S WALK (the Sorrow's Banks): an iron ring set in the shrine's plinth. Pulled, a sunk
+##                 stone walk comes up through the river from the shrine's step to a round islet in
 ##                 the deeper water upstream, where Saint Aldith kept her last lamp and a box of what the
 ##                 pilgrims paid her. Out of reach of the water round it (a grab is 2.25), so only the walk
 ##                 gets you there. The three votive boats of Ennis's task are set on the same altar.
@@ -107,12 +107,23 @@ static func _walk(root: Node, host: Node3D, shrine: Node3D) -> void:
 	var lever := Kit.touch(node, lv + Vector3.UP * 0.5, "", func(_by: Node) -> void: pull(lv), 2.0)
 	lever.name = "Ring"
 	lever.set("prompt_fn", func() -> String: return "" if State.has("open", "aldith") else "Pull the iron ring")
-	State.cache(node, "aldith_walk", ic + Vector3(0.6, 0.5, 0.6), "Aldith's box", Callable())
+	# (30 Nov: the cache had no mesh -- the prompt hung over bare flags: her box now stands there, and opens when taken)
+	var box_xf := Transform3D(Basis(Vector3.UP, -0.4), ic + Vector3(0.6, 0.2, 0.6))
+	var box := Kit.mi(node, _bx(Vector3(0.55, 0.36, 0.4)), OssKit.mat("wood"), box_xf, 60.0)
+	var lid := Kit.mi(node, _bx(Vector3(0.58, 0.06, 0.43)), OssKit.mat("iron"), Transform3D(box_xf.basis, box_xf.origin + Vector3.UP * 0.21), 60.0)
+	var hinge := box_xf.origin + Vector3.UP * 0.18 + box_xf.basis * Vector3(0.0, 0.0, -0.215)
+	var opened := func(_animate: bool) -> void:
+		var r := box_xf.basis * Basis(Vector3.RIGHT, -1.2)
+		lid.global_transform = Transform3D(r, hinge + r * Vector3(0.0, 0.03, 0.215))
+	box.name = "AldithBox"
+	State.cache(node, "aldith_walk", ic + Vector3(0.6, 0.5, 0.6), "Aldith's box", opened)
 	State.reading(node, "sc_aldith", ic + Vector3(-0.5, 0.6, 0.9))
 	State.reading(node, "sc_aldith_ring", lv + Vector3(0.6, 0.6, 0.0))
 	Kit.site(root, "secrets_aldith", Rect2(isle.x - 2.0, isle.y - 2.0, 4.0, 4.0), top)
 	var sync := func(animate: bool) -> void:
 		var open := State.has("open", "aldith")
+		if State.has("looted", "aldith_walk"):
+			opened.call(false)
 		Kit.set_body(walk_body, open)
 		ring.global_transform = Transform3D(Basis(Vector3.RIGHT, -0.9 if open else 0.4), lv + Vector3(0.0, 0.45 if not open else 0.2, 0.0))
 		var to := Transform3D(rb, mid if open else mid + sunk)

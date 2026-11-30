@@ -11,7 +11,8 @@ const SHADER := preload("res://core/world/realm/unkindled_glow.gdshader")
 
 var _mi: MeshInstance3D
 static var _mesh: QuadMesh
-static var _mat: ShaderMaterial         ## one for every glint (a pale ash-silver ghost, not an electric blue: map audit, 18 Nov)
+static var _mat: ShaderMaterial         ## one for every glint (a pale ash-silver ghost, not an electric blue: map audit, 18 Nov; the
+                                        ## colour is the shader's `albedo` default, 0.74, 0.76, 0.84)
 
 
 func _ready() -> void:
@@ -25,7 +26,6 @@ func _ready() -> void:
 		_mat = ShaderMaterial.new()
 		_mat.shader = SHADER
 		_mat.set_shader_parameter("tongue", tongue())
-		_mat.set_shader_parameter("albedo", Color(0.74, 0.76, 0.84, 1.0))
 	_mi = MeshInstance3D.new()
 	_mi.mesh = _mesh
 	_mi.material_override = _mat
@@ -43,8 +43,8 @@ func _on_lit(_on: bool) -> void:
 
 
 func _sync() -> void:
-	var b := get_parent()
-	visible = b != null and not bool(b.get("lit"))
+	var b := get_parent() as Brazier          # (30 Nov: was bool(get("lit")) on any parent, an error on one without `lit`)
+	visible = b != null and not b.lit
 
 
 ## A soft flame-tongue alpha mask (made once): bright at the root, tapering to a point.

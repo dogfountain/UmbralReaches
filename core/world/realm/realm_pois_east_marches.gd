@@ -70,6 +70,8 @@ static func release() -> void:
 	_boxes_map.clear()
 	_meshes.clear()
 	lamp_node = null
+	_crystal_mat = null
+	_brine_mat = null
 
 
 # --- reserve (RealmPois.reserve: before the stamp and the flora) ----------------------------------
@@ -753,13 +755,41 @@ static func _crust(host: Node3D, space: PhysicsDirectSpaceState3D, s: Dictionary
 		q.y = _gy(space, q.x, q.z) - 0.05
 		var big := i == 0
 		var xf := Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * (2.6 if big else rng.randf_range(0.7, 1.5))), q if not big else Vector3(c.x, _gy(space, c.x, c.z) - 0.05, c.z))
-		piece(host, WORKS, "Crystal_A" if i % 2 == 0 else "Crystal_B", xf, Vector2(0, 190))
+		var cmi := piece(host, WORKS, "Crystal_A" if i % 2 == 0 else "Crystal_B", xf, Vector2(0, 190))
+		if cmi != null:
+			cmi.material_override = _crystal(cmi.mesh)
 		if big or r < 3.0:
 			var k := P._gk(space)
 			k.keep_lanes = false
 			LK.col_box(k, xf.origin + Vector3.UP * 0.9, Vector3(0.9, 1.8, 0.9) * (2.0 if big else 1.0), xf.basis.orthonormalized())
 			k.commit(host, "CrystalBody")
 	P._lore(host, "r37e_crust_slate", Vector3(c.x - 5.0, _gy(space, c.x - 5.0, c.z + 3.0) + 0.9, c.z + 3.0))
+
+
+## The crust's crystals (VIS-9, 30 Nov): they took the works' "salt" material, whose albedo texture averages 0.79 (sRGB; 0.59 linear,
+## near snow) on faces standing up into the moon, so the Crystal Crust read 3-5x the Realm's level, pale lilac and day-lit
+## (ground/crystals_hi_g.png: median 61-66 against 2-27 elsewhere). Here the same textures at 0.5 x the albedo (0.4 sRGB, ~0.15
+## linear, the pale end of the land's range), a glossier face (roughness 0.45 x the ORM's 0.71) and more specular, so their light
+## is the moon's glint along the edges rather than the whole face; anisotropic filtering and a gentler normal for the fine grain
+## that shimmered (moire) on the thin columns. One material for every crystal.
+static var _crystal_mat: Material = null
+
+
+static func _crystal(m: Mesh) -> Material:
+	if _crystal_mat != null:
+		return _crystal_mat
+	var src: Material = m.surface_get_material(0) if m != null and m.get_surface_count() > 0 else null
+	var sm := src as StandardMaterial3D
+	if sm == null:
+		return src                                  # not the imported StandardMaterial3D: keep the model's own
+	var c := sm.duplicate() as StandardMaterial3D
+	c.albedo_color = sm.albedo_color * Color(0.5, 0.5, 0.52)
+	c.roughness = 0.45
+	c.metallic_specular = 0.7
+	c.normal_scale = minf(sm.normal_scale, 0.6)
+	c.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	_crystal_mat = c
+	return c
 
 
 # --- The Anchorholds ----------------------------------------------------------------------------------

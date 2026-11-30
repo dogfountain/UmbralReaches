@@ -324,11 +324,15 @@ func _poll_room() -> void:
 	_room = z
 	var pl := _player()
 	_room_door = z == "tavern" or (pl != null and z != "" and AcousticZones.door_at(pl.global_position))
-	if pl == null or not _gate("door", 2.0):
+	if pl == null or _room_door == had_door:
 		return
-	if z != "" and _room_door:
+	# (30 Nov: a door plays on every change of door, not only to and from the open air: a doorway straight into a
+	# doorless zone closed silently, and one door's room into the next played another open. The gate is spent only on a play.)
+	if not _gate("door", 2.0):
+		return
+	if _room_door:
 		CueBank.play_at("door_open", pl.global_position + Vector3.UP, -6.0, 1.0 if z == "tavern" else 0.8)
-	elif z == "" and had_door:
+	else:
 		CueBank.play_at("door_close", pl.global_position + Vector3.UP, -6.0, 1.0 if was == "tavern" else 0.8)
 
 

@@ -345,7 +345,7 @@ func _process(_delta: float) -> void:
 func _input(event: InputEvent) -> void:
 	if not _root.visible:
 		return
-	if event.is_action_pressed("toggle_settings") or event.is_action_pressed("release_mouse") \
+	if event.is_action_pressed("toggle_settings") \
 			or (event is InputEventJoypadButton and event.pressed and (event as InputEventJoypadButton).button_index == JOY_BUTTON_B):
 		close()
 		get_viewport().set_input_as_handled()

@@ -182,17 +182,6 @@ static func L_cairn(k: OssKit, at: Vector3, rng: RandomNumberGenerator) -> void:
 		k.box("lore_rock", at + Vector3(rng.randf_range(-0.15, 0.15), -0.1 + 0.12 * float(j), rng.randf_range(-0.15, 0.15)), Vector3(0.24 - 0.05 * float(j), 0.12, 0.2 - 0.04 * float(j)), Basis(Vector3.UP, rng.randf() * TAU), false, 0.85)
 
 
-static func _flat(sp: PhysicsDirectSpaceState3D, c: Vector2, r: float) -> bool:
-	var lo := INF
-	var hi := -INF
-	for i in 9:
-		var q := c if i == 8 else c + Vector2(cos(TAU * float(i) / 8.0), sin(TAU * float(i) / 8.0)) * r
-		var y := Kit.gy(sp, q.x, q.y)
-		lo = minf(lo, y)
-		hi = maxf(hi, y)
-	return hi - lo < 1.4 and lo > -0.6
-
-
 ## The small stone sings the phrase; each singer's mouth glows with its own note.
 static func listen(c: Vector3) -> void:
 	_seq.clear()

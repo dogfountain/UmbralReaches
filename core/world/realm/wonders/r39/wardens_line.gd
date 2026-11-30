@@ -110,7 +110,7 @@ func _run(root: Node) -> void:
 		var lv := (flo + fhi) * 0.5
 		_tower(i + 1, c, lv, lv)
 		var tp: Array[Vector3] = [_w(-4.0, 0.2, -4.0), _w(4.0, 11.0, -4.0), _w(-4.0, 11.0, 4.0), _w(4.0, 0.2, 4.0)]
-		WK.acoustic(tp, "hall", "tower")
+		WK.acoustic(tp, "hall", "tower", true)          # the plank door in the west wall (wonder_towers.py ward_door)
 		meshes += k.commit(0.0)
 		k.far(150.0, 0.08)
 		fires += k.fires

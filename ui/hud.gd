@@ -28,6 +28,10 @@ var _bar: GloomBar
 var _prompt: Label
 var _prompt_row: HBoxContainer           ## the cap and the words, faded together
 var _prompt_cap: Control
+var _prompt_gap: Control                 ## a prompt's second action (held): the gap, its key cap with a fill ring, its words
+var _prompt_alt_cap: Control
+var _prompt_alt: Label
+var _hold_k := 0.0                       ## the ring's fill as last drawn (PlayerInteraction.hold_k)
 var _title: Label
 var _cards: Control                  ## the title card's layer (over the fade)
 var _subtitle: Label
@@ -158,6 +162,16 @@ func _ready() -> void:
 	root.add_child(_prompt_row)
 	_prompt = _label(_prompt_row, "", 30, LANTERN, HORIZONTAL_ALIGNMENT_CENTER)
 	_prompt.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	# (30 Nov: a second action held on the same key, "[E]  Tend the fire   [E]  Hold: Make camp", gets its own cap, ringed as
+	# the hold fills; it was a "hold:" tail on the words, with nothing to say how long to hold.)
+	_prompt_gap = Control.new()
+	_prompt_gap.custom_minimum_size = Vector2(22, 0)
+	_prompt_gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_prompt_gap.visible = false
+	_prompt_row.add_child(_prompt_gap)
+	_prompt_alt = _label(_prompt_row, "", 26, QUIET, HORIZONTAL_ALIGNMENT_CENTER)
+	_prompt_alt.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_prompt_alt.visible = false
 
 	# the title card lives over the fade, not under the HUD: the opening plays it while the HUD is still away
 	_cards = Control.new()
@@ -316,6 +330,7 @@ func _process(delta: float) -> void:
 	if not is_equal_approx(_dim.modulate.a, HudPrefs.opacity):
 		_dim.modulate.a = HudPrefs.opacity
 	_prompt_row.visible = not _loot_open()      # the world prompt belongs to the world: under the loot window it was a ghost behind the hotbar
+	_hold_ring_tick()
 	_bar.pulse += delta
 	if _bar.value > 0.75 or not is_equal_approx(_bar.value, _bar.get_meta("drawn", -1.0)):
 		_bar.set_meta("drawn", _bar.value)
@@ -378,18 +393,65 @@ func _on_hint(text: String) -> void:
 	if is_instance_valid(_prompt_cap):
 		_prompt_cap.queue_free()
 		_prompt_cap = null
+	if is_instance_valid(_prompt_alt_cap):
+		_prompt_alt_cap.queue_free()
+		_prompt_alt_cap = null
+	_prompt_gap.visible = false
+	_prompt_alt.visible = false
 	if m != null:
 		var key := m.get_string(1)
 		var caps: Array = KeyCap.for_action("interact", _pad) if key == Interactable.prompt_key() else [["cap", key]]
+		var words := m.get_string(2)
+		var cut := words.find(PlayerInteraction.HOLD_SEP)
+		var alt := ""
+		if cut >= 0:
+			alt = words.substr(cut + PlayerInteraction.HOLD_SEP.length())
+			words = words.substr(0, cut)
 		if not caps.is_empty():
 			var c: Array = caps[0]
 			_prompt_cap = KeyCap.make(String(c[0]), String(c[1]), 40.0)
 			_prompt_row.add_child(_prompt_cap)
 			_prompt_row.move_child(_prompt_cap, 0)
-		_prompt.text = m.get_string(2)
+			if alt != "":
+				# the same key again (the hold is on it), ringed: the ring fills over Interactable.HOLD_ALT
+				_prompt_alt_cap = KeyCap.make(String(c[0]), String(c[1]), 40.0)
+				_prompt_row.add_child(_prompt_alt_cap)
+				_prompt_row.move_child(_prompt_alt_cap, _prompt_alt.get_index())
+				var ring := Control.new()
+				ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				ring.set_anchors_preset(Control.PRESET_FULL_RECT)
+				_prompt_alt_cap.add_child(ring)
+				ring.draw.connect(_draw_hold_ring.bind(ring))
+				_hold_k = 0.0
+		if alt != "":
+			_prompt_gap.visible = true
+			_prompt_alt.visible = true
+			_prompt_alt.text = "Hold: " + alt
+		_prompt.text = words
 	else:
 		_prompt.text = text
 	_prompt_tw.tween_property(_prompt_row, "modulate:a", 1.0, 0.25)
+
+
+## The hold ring round the second action's cap: a dim track, lit clockwise from the top as the key is held.
+func _draw_hold_ring(ring: Control) -> void:
+	var c := ring.size * 0.5
+	var r := maxf(ring.size.x, ring.size.y) * 0.5 + 6.0
+	ring.draw_arc(c, r, 0.0, TAU, 40, KeyCap.DIM, 5.0, true)
+	ring.draw_arc(c, r, 0.0, TAU, 40, Color(LANTERN, 0.22), 2.0, true)
+	if _hold_k > 0.0:
+		ring.draw_arc(c, r, -PI * 0.5, -PI * 0.5 + TAU * _hold_k, maxi(4, roundi(40.0 * _hold_k)), LANTERN, 3.0, true)
+
+
+## The hold's fill, read off the wanderer while a second action's cap is up (a redraw only when it moves).
+func _hold_ring_tick() -> void:
+	if not is_instance_valid(_prompt_alt_cap) or _prompt_alt_cap.get_child_count() == 0:
+		return
+	var p := get_tree().get_first_node_in_group(Groups.PLAYER) as Player
+	var k := p.interaction.hold_k() if p != null else 0.0
+	if not is_equal_approx(k, _hold_k):
+		_hold_k = k
+		(_prompt_alt_cap.get_child(0) as Control).queue_redraw()
 
 
 ## Toasts go through the text director: it queues them (two at most on screen, bottom left corner),

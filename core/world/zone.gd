@@ -17,6 +17,7 @@ var _eye_t := 0.0
 var _eye_in := 0.0
 const LoadingScreen := preload("res://ui/loading_screen.gd")
 const TickPhase := preload("res://core/util/tick_phase.gd")
+const GradeHdr := preload("res://world/post/grade_hdr.gd")
 const QUICK_SCALES := [0.0, 1.0, 0.85, 0.7, 0.5]
 var _quick_scale_step := 0
 var _lights: Array[Light3D] = []
@@ -169,6 +170,11 @@ func _process(delta: float) -> void:
 		_hurt = maxf(0.0, _hurt - delta * 2.2)
 		_grade_mat.set_shader_parameter("hurt", _hurt)
 	_adapt_eye(delta)
+	if _grade_fx != null and _grade_fx.enabled:
+		_grade_fx_t -= delta
+		if _grade_fx_t <= 0.0:
+			_grade_fx_t = TickPhase.next(_grade_fx_t, 0.25)
+			_grade_fx.params = GradeHdr.from_material(_grade_mat)      # region_grade.gd moves the tints by region
 	var next := move_toward(_gloom_vis, _gloom_target, delta * 0.8)
 	if not is_equal_approx(next, _gloom_vis):
 		_gloom_vis = next
@@ -241,6 +247,7 @@ func _apply_settings() -> void:
 	_apply_aa()
 	Atmosphere.apply_zone_settings(self, _env, _cam, _moon)
 	_grade.visible = Settings.grade_enabled
+	_apply_grade_path()
 	_cam.fov = Settings.fov
 	_player.mouse_sensitivity = Settings.mouse_sensitivity
 	if "stick_sensitivity" in _player:
@@ -250,6 +257,33 @@ func _apply_settings() -> void:
 	var blur := MotionBlur.attach(_cam)
 	if blur:
 		blur.strength = Settings.motion_blur
+
+
+## VIS-1 (30 Nov, the visuals audit): the grade's hue pull, saturation, split tone and contrast on the HDR colour before the tonemap
+## (world/post/grade_hdr.gd + .glsl, a CompositorEffect on the WorldEnvironment) instead of on the 8-bit screen after it. OFF by
+## default, the shipped path unchanged: project setting umbral/rendering/grade_pre_tonemap = true, or `-- --grade-hdr`, turns it on
+## once it has been looked at in a run (its masks read a 2.2-gamma stand-in for the display: the look will move a little).
+var _grade_fx: GradeHdr
+var _grade_fx_t := 0.0
+
+
+func _apply_grade_path() -> void:
+	var want := Settings.grade_enabled and (bool(ProjectSettings.get_setting("umbral/rendering/grade_pre_tonemap", false)) \
+		or "--grade-hdr" in OS.get_cmdline_user_args())
+	if want and _grade_fx == null:
+		var we := get_node_or_null(^"WorldEnvironment") as WorldEnvironment
+		if we == null:
+			return
+		_grade_fx = GradeHdr.new()
+		_grade_fx.params = GradeHdr.from_material(_grade_mat)
+		_grade_fx_t = TickPhase.first(self, 0.25)
+		var c := Compositor.new()
+		var effs: Array[CompositorEffect] = [_grade_fx]
+		c.compositor_effects = effs
+		we.compositor = c
+	if _grade_fx != null:
+		_grade_fx.enabled = want
+	_grade_mat.set_shader_parameter("pre_tonemap", 1.0 if want and _grade_fx != null else 0.0)
 
 
 ## The frame cap: the player's own, or a low one while the game is not in front (behind other windows: BACK_FPS;

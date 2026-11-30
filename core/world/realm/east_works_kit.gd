@@ -12,6 +12,7 @@ static var _meshes := {}
 static func release() -> void:
 	_meshes.clear()
 	_stack_parts.clear()
+	_stack_tried = false
 
 
 ## A lit window: the Realm's one lit glass (lit_glass.gd).
@@ -117,12 +118,14 @@ static func many(host: Node3D, node_name: String, path: String, nm: String, xfs:
 
 const SALT_STACK := "res://art/models/salt_stack.glb"
 static var _stack_parts: Array = []
+static var _stack_tried := false       ## (30 Nov: a missing or empty salt_stack.glb was looked up, loaded and instanced again for every stack)
 
 
 ## The salt block stack as the modelled piece (tools/blender/polish_salt.py: bevelled loaves, a plank, sacks, a rope) in place of r37e_works'
 ## five courses of plain boxes; false when it is not imported (the old piece then stands). One mesh a set (chalk, timber, cloth).
 static func _salt_stack(parent: Node3D, t: Transform3D, view_end: float) -> bool:
-	if _stack_parts.is_empty():
+	if not _stack_tried:
+		_stack_tried = true
 		var ps := load(SALT_STACK) as PackedScene if ResourceLoader.exists(SALT_STACK) else null
 		if ps == null:
 			return false

@@ -209,7 +209,7 @@ func _build_surge() -> void:
 	var we := env_owner.get_node_or_null("WorldEnvironment") as WorldEnvironment if env_owner != null else null
 	if we != null and we.environment != null and we.environment.sky != null and we.environment.sky.sky_material is ShaderMaterial:
 		var sm := we.environment.sky.sky_material as ShaderMaterial
-		for k: String in ["vortex_dir", "twist", "arm_scale", "spin_speed", "col_rift", "col_lilac", "col_hex"]:
+		for k: String in ["vortex_dir", "twist", "arm_scale", "spin_speed", "col_lilac", "col_hex"]:
 			var v: Variant = sm.get_shader_parameter(k)
 			if v != null:
 				_surge_mat.set_shader_parameter(k, v)

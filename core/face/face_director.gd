@@ -9,6 +9,7 @@ const AWAKE := 4
 const REACH := 28.0
 const HOLD_BONUS := 2.5            ## a live rig keeps its place against one this much (metres) farther: no flicker at the edge
 const EVERY := 0.25
+const TickPhase := preload("res://core/util/tick_phase.gd")
 
 static var _inst: Node = null
 
@@ -40,7 +41,7 @@ static func release() -> void:
 func _ready() -> void:
 	_bd.resize(AWAKE)
 	_br.resize(AWAKE)
-	_acc = randf() * EVERY
+	_acc = TickPhase.first(self, EVERY)       # (30 Nov: a random phase and a reset to 0 broke the ticks rule: umbral-donts)
 
 
 func _exit_tree() -> void:
@@ -52,7 +53,7 @@ func _process(delta: float) -> void:
 	_acc += delta
 	if _acc < EVERY:
 		return
-	_acc = 0.0
+	_acc = TickPhase.carry(_acc, EVERY)
 	var cam := get_viewport().get_camera_3d()
 	var rigs: Array = load("res://core/face/face_bus.gd").rigs()
 	if cam == null:

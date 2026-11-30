@@ -18,6 +18,8 @@ static func build(parent: Node) -> void:
 	# --- the Grandmother Oak ---------------------------------------------------------------------
 	Places._notice(L, "r37s_oak_notice", "r37s_site_onotice", [Vector2(-113.0, 233.0), Vector2(-117.0, 236.0), Vector2(-101.0, 232.0), Vector2(-97.0, 235.0)])   # on the approach, past the earth heaped round the roots
 	# --- the Well of Echoes ----------------------------------------------------------------------
-	Places._page_stone(L, "r37s_well_page", "r37s_site_wpage", [Vector2(-3.0, 249.0), Vector2(-1.0, 263.0), Vector2(162.0, 277.5), Vector2(168.0, 262.5)])
+	# (30 Nov: the candidates were at the Ossuary's south lip and 55 m east of the Well, 110 m from the edge the page is about; now
+	# 23 m from WELL_C, 3 m back from the rim (WELL_R 20), each inside the Well's name)
+	Places._page_stone(L, "r37s_well_page", "r37s_site_wpage", [Vector2(108.0, 266.5), Vector2(131.0, 289.5), Vector2(91.7, 305.8), Vector2(85.0, 289.5)])
 	L.finish()
 	L.note("The Southern Downs", Vector3(-37.0, 0, 269.0))

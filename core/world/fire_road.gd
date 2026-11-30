@@ -261,7 +261,7 @@ func _go(b: Brazier) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if not is_open() or Time.get_ticks_msec() - _opened_ms < 200:
 		return
-	if event.is_action_pressed("toggle_settings") or event.is_action_pressed("release_mouse") or event.is_action_pressed("interact") \
+	if event.is_action_pressed("toggle_settings") or event.is_action_pressed("interact") \
 			or event.is_action_pressed("inventory") or (event is InputEventJoypadButton and (event as InputEventJoypadButton).pressed and (event as InputEventJoypadButton).button_index == JOY_BUTTON_B):
 		close()
 		get_viewport().set_input_as_handled()

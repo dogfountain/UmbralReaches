@@ -128,7 +128,7 @@ func _run() -> void:
 	cs.call("close")
 	await _frames(2)
 	# 30 Nov (UI-11, fix_10_ui.md "Needs from others": char_screen_test.gd:130-132): the Journal's map page is gone
-	# (open_book(4) opens the world map now); the Journal at Places, and the Count tab, instead
+	# (its tab is gone; open_book(4) is Relic lore now); the Journal at Places, and the Count tab, instead
 	cs.call("open_at", "count")
 	await _frames(2)
 	_ok(cs.call("showing") == ["count", "count"], "the Count tab opens at The Count (%s)" % str(cs.call("showing")))

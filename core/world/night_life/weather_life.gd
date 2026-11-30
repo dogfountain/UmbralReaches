@@ -6,15 +6,19 @@ extends Node3D
 ##   PUDDLE GLINTS   a ring of flat reflections on the ground round the wanderer (a MultiMesh of 28 soft quads on a 3 m grid, each cell
 ##                   with its own puddle or none, stable as he walks): pale sky blue, and where a fire or lit window stands within reach
 ##                   the puddle takes its colour and a bright elongated streak towards the camera;
-##   DRIPS           small drops let go from the eaves of the lit windows and towers within 18 m (two a second at most);
+##   DRIPS           small drops let go from the eaves of the lit windows and towers within 18 m (two a second at most), each with a
+##                   small plink where it lands, and the eaves keep dripping a while after the rain stops (DRIP_AFTER);
 ##   FIRES IN RAIN   the fire cards gutter lower and flicker harder (night_registry rain, gust), and the nearest fire within 12 m
-##                   hisses: a puff of steam now and then;
+##                   hisses: a puff of steam and a sizzle now and then (a brazier's steady hiss is its own, brazier.gd);
+##   BREATH          in the cold (the frost and sleet fronts, a blizzard, freezing sleet, ice or snow falling) a pale puff from the
+##                   wanderer's mouth and the folk's (30 Nov, WX-22: it came with the frost front only);
 ##   HALOS           mist and rain swell every far card into a halo (night_registry haze);
 ##   LIGHTNING       a flash lights every landmark card (registry flash) for the length of the flash;
 ##   DAWN MIST       at the end of the night (clock past 0.9) the Weather is told to bring in mist, and the sky pass a pale grey
 ##                   band low in the east (`dawn`).
 ## Cost: one MultiMesh draw (28 instances, rewritten at 12 Hz only while it is wet), a global shader float, a handful of pooled
-## bursts a second in rain, nothing when it is dry. Settings.night_life off puts every term back to dry.
+## bursts a second in rain, nothing when it is dry. Settings.night_life off puts every term back to dry. The plink and the sizzle
+## are two short streams made in code once (no file), played through Sfx's pool.
 
 const TickPhase := preload("res://core/util/tick_phase.gd")
 const Reg := preload("res://core/world/night_life/night_registry.gd")
@@ -25,6 +29,8 @@ const GLINTS := 28
 const CELL := 3.0
 const REACH := 13.0
 const FRONT_FX := ["fogbound", "windstorm", "sleet", "frost"]
+const COLD_KINDS := ["blizzard", "freezing_sleet"]   ## the intense weathers (core/weather) cold enough to see breath in
+const DRIP_AFTER := 90.0                  ## s the eaves keep dripping once the rain has stopped (the drips thin out over it)
 
 var env: Environment
 var _weather: Variant
@@ -38,6 +44,9 @@ var _ys := {}                              ## cell -> ground y (cached, filled a
 var _dawn_told := false
 var _dawn_sent := -1.0
 var _breath_t := 0.0
+var _rained := DRIP_AFTER                         ## s since rain last fell hard enough to drip (DRIP_AFTER)
+static var _plink: AudioStreamWAV
+static var _sizzle: AudioStreamWAV
 var _sky: ShaderMaterial
 static var _tex: ImageTexture
 
@@ -127,7 +136,10 @@ func _process(delta: float) -> void:
 	if WxState.ground_frost != _frost_sent:             # (a global written re-uploads the globals' buffer: only when it moved)
 		_frost_sent = WxState.ground_frost
 		RenderingServer.global_shader_parameter_set("frost", _frost_sent)
-	if frost > 0.5:
+	var cold := maxf(maxf(frost, sleet), maxf(WxState.ice, WxState.snowfall))
+	for ck: String in COLD_KINDS:
+		cold = maxf(cold, float(WxState.w.get(ck, 0.0)))
+	if cold > 0.5 and Reg.indoor < 0.5:
 		_breath(delta)
 	WxState.ground_wet = _wet
 	if _wet != _wet_sent:
@@ -145,7 +157,9 @@ func _process(delta: float) -> void:
 	_drip_t -= delta
 	if _drip_t <= 0.0:
 		_drip_t = TickPhase.next(_drip_t, 0.5)
-		if rain > 0.3 and Reg.indoor < 0.4:
+		_rained = 0.0 if rain > 0.3 else _rained + 0.5
+		# after the rain the eaves go on dripping, fewer and fewer (30 Nov, WX-22: they stopped with the rain)
+		if _rained < DRIP_AFTER and Reg.indoor < 0.4 and randf() < 1.0 - _rained / DRIP_AFTER:
 			_drip()
 	_hiss_t -= delta
 	if _hiss_t <= 0.0:
@@ -343,7 +357,12 @@ func _drip() -> void:
 			if randi() % seen == 0:
 				pick = i
 	if pick >= 0:
-		NightFx.burst((Reg.pos[pick] as Vector3) + Vector3(randf_range(-0.8, 0.8), -0.4, randf_range(-0.8, 0.8)), Color(0.7, 0.82, 1.0, 0.8), "drip", Vector3.DOWN)
+		var at := (Reg.pos[pick] as Vector3) + Vector3(randf_range(-0.8, 0.8), -0.4, randf_range(-0.8, 0.8))
+		NightFx.burst(at, Color(0.7, 0.82, 1.0, 0.8), "drip", Vector3.DOWN)
+		# its plink where it lands, a moment later (the drop falls a metre or two): a window's sill or a tower's footing
+		if cp.distance_squared_to(at) < 12.0 * 12.0:
+			var land := at + Vector3.DOWN * 1.6
+			get_tree().create_timer(0.45, false).timeout.connect(func() -> void: Sfx.play_stream(_plink_wav(), land, -20.0, randf_range(0.85, 1.2), 0.05, 16.0), CONNECT_ONE_SHOT)
 
 
 ## Rain on the nearest fire: steam.
@@ -363,6 +382,49 @@ func _hiss() -> void:
 			at = Reg.pos[i]
 	if at != Vector3.INF:
 		NightFx.burst(at + Vector3(0.0, 0.3, 0.0), Color(0.8, 0.82, 0.88, 0.45), "steam", Vector3.UP)
+		Sfx.play_stream(_sizzle_wav(), at + Vector3(0.0, 0.3, 0.0), -17.0, randf_range(0.9, 1.15), 0.05, 18.0)
+
+
+## A drop landing: a short damped ping falling in pitch over a tick of noise (0.14 s, mono 22 kHz). Made once.
+static func _plink_wav() -> AudioStreamWAV:
+	if _plink == null:
+		_plink = _wav(0.14, func(t: float, rng: RandomNumberGenerator) -> float:
+			var f := lerpf(1700.0, 950.0, minf(1.0, t / 0.08))
+			return 0.7 * sin(TAU * f * t + 2.0 * sin(TAU * 40.0 * t)) * exp(-t * 34.0) + 0.25 * rng.randf_range(-1.0, 1.0) * exp(-t * 400.0))
+	return _plink
+
+
+## Rain spitting on coals: a burst of bright noise that dies over a third of a second. Made once.
+static func _sizzle_wav() -> AudioStreamWAV:
+	if _sizzle == null:
+		_sizzle = _wav(0.35, func(t: float, rng: RandomNumberGenerator) -> float:
+			var crackle := 1.0 if rng.randf() < 0.004 else 0.0
+			return (0.45 * rng.randf_range(-1.0, 1.0) * (1.0 - exp(-t * 60.0)) * exp(-t * 9.0)) + 0.5 * crackle)
+	return _sizzle
+
+
+## A mono 16-bit stream of `secs` from `fn(t, rng)` (-1..1), its low end taken out by a one-pole high-pass (it is all hiss and ping).
+static func _wav(secs: float, fn: Callable) -> AudioStreamWAV:
+	var rate := 22050
+	var n := int(secs * float(rate))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5150
+	var data := PackedByteArray()
+	data.resize(n * 2)
+	var prev_x := 0.0
+	var prev_y := 0.0
+	for i in n:
+		var x: float = fn.call(float(i) / float(rate), rng)
+		var y := 0.92 * (prev_y + x - prev_x)
+		prev_x = x
+		prev_y = y
+		data.encode_s16(i * 2, int(clampf(y, -1.0, 1.0) * 32000.0))
+	var w := AudioStreamWAV.new()
+	w.format = AudioStreamWAV.FORMAT_16_BITS
+	w.mix_rate = rate
+	w.stereo = false
+	w.data = data
+	return w
 
 
 static func _glint_tex() -> ImageTexture:

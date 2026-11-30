@@ -9,7 +9,9 @@ var _sent := Vector3(INF, INF, INF)
 
 func _ready() -> void:
 	name = "FloraCam"
-	process_priority = -100                  # (before the frame's other scripts move nothing it reads; the renderer reads it after all)
+	# (30 Nov: was -100, first of the frame, so it sent where the camera stood the frame before: at a cut (a scene's shot, a
+	# respawn) the trees chose their LOD from the old spot for a frame. 1001: after the follow camera, talk_frame and cine (1000))
+	process_priority = 1001
 
 
 func _process(_dt: float) -> void:

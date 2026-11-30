@@ -43,7 +43,11 @@ static func build(_root: Node, host: Node3D) -> void:
 	var plug := Kit.mi(node, _box(Vector3(0.5, 0.42, 0.14)), OssKit.mat("lore_moss") if OssKit._mats.has("lore_moss") else OssKit.mat("stone"), Transform3D(b, at + Vector3.DOWN * 0.08 + inner * 0.04), 60.0)
 	var gift := Kit.mi(node, _box(Vector3(0.16, 0.14, 0.12)), Kit.mat("bronze"), Transform3D(b, at + Vector3.DOWN * 0.18 + inner * -0.02), 40.0, false)
 	var glint := Kit.glint(node, at + Vector3.UP * 0.25 + inner * 0.2, Color(1.0, 0.75, 0.45), 0.3)
-	State.cache(node, "company", at, "the Ninth Company's offering", func(_a: bool) -> void: gift.visible = false, func() -> bool: return told())
+	# (30 Nov: taking it hides the glint too: the watch below stops once the stone has opened)
+	var taken_now := func(_a: bool) -> void:
+		gift.visible = false
+		glint.visible = false
+	State.cache(node, "company", at, "the Ninth Company's offering", taken_now, func() -> bool: return told())
 	var watch := Timer.new()
 	watch.wait_time = 1.0
 	watch.autostart = true
@@ -62,7 +66,12 @@ static func build(_root: Node, host: Node3D) -> void:
 				plug.create_tween().tween_property(plug, "global_transform", to, 0.9)
 			else:
 				plug.global_transform = to
-	watch.timeout.connect(func() -> void: sync.call(true))
+	# (30 Nov: once the stone has opened the watch stops: it read three codex entries every second for the rest of the game)
+	var tick := func() -> void:
+		sync.call(true)
+		if shown[0]:
+			watch.stop()
+	watch.timeout.connect(tick)
 	State.register({"id": "company", "name": "The Ninth Company's Ring", "at": c, "r": 5.5, "node": node, "sync": sync,
 		"route": {"from": Vector3(c.x + 9.0, 0.0, c.z + 2.0), "pts": [Vector3(c.x + 5.5, 0, c.z + 1.0), Vector3(c.x + 1.5, 0, c.z - 1.6)] as Array[Vector3]},
 		"goal": Vector3(c.x + 1.5, 0, c.z - 1.6)})

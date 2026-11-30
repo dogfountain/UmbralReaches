@@ -18,27 +18,14 @@ static func fire(host: Node3D, base: Vector3, b: Basis, d: float, t: float, cx: 
 	root.name = id + "Hearth"
 	host.add_child(root)
 	root.global_transform = Transform3D(b.scaled(Vector3.ONE * s), base + b * (Vector3(cx, FLOOR, zb) * s))
-	var iron := StandardMaterial3D.new()
-	iron.albedo_color = Color(0.1, 0.1, 0.11)
-	iron.roughness = 0.6
-	iron.metallic = 0.6
-	var wood := StandardMaterial3D.new()
-	wood.albedo_color = Color(0.2, 0.13, 0.08)
-	wood.roughness = 0.95
-	wood.emission_enabled = true
-	wood.emission = Color(1.0, 0.3, 0.06)
-	wood.emission_energy_multiplier = 0.25
+	var iron := _iron()
+	var wood := _wood()
 	# andirons: two low iron dogs with a bar
 	for sx: float in [-0.36, 0.36]:
 		root.add_child(_mesh(_box(Vector3(0.05, 0.16, 0.05)), iron, Vector3(sx, 0.08, 0.1)))
 		root.add_child(_mesh(_box(Vector3(0.05, 0.05, 0.4)), iron, Vector3(sx, 0.14, -0.05)))
 	# logs: two across the dogs, one laid on top
-	var cyl := CylinderMesh.new()
-	cyl.top_radius = 0.07
-	cyl.bottom_radius = 0.075
-	cyl.height = 0.78
-	cyl.radial_segments = 8
-	cyl.rings = 1
+	var cyl := _log_mesh()
 	var lg1 := _mesh(cyl, wood, Vector3(0, 0.2, -0.02))
 	lg1.rotation = Vector3(0, 0, PI * 0.5)
 	root.add_child(lg1)
@@ -48,34 +35,20 @@ static func fire(host: Node3D, base: Vector3, b: Basis, d: float, t: float, cx: 
 	var lg3 := _mesh(cyl, wood, Vector3(-0.05, 0.32, 0.07))
 	lg3.rotation = Vector3(0.0, -0.35, PI * 0.5 + 0.08)
 	root.add_child(lg3)
-	# the coals: a mottled red-orange bed under the logs
-	var nz := FastNoiseLite.new()
-	nz.seed = 11
-	nz.frequency = 0.09
-	var timg := nz.get_image(64, 64, false, false, true)
-	timg.convert(Image.FORMAT_RGB8)
-	var coal := StandardMaterial3D.new()
-	coal.albedo_color = Color(0.2, 0.05, 0.02)
-	coal.emission_enabled = true
-	coal.emission = Color(1.0, 0.32, 0.07)
-	coal.emission_texture = ImageTexture.create_from_image(timg)
-	coal.emission_energy_multiplier = 1.05
-	root.add_child(_mesh(_box(Vector3(0.86, 0.05, 0.5)), coal, Vector3(0, 0.03, -0.02)))
+	# the coals: a mottled red-orange bed under the logs. (30 Nov: 0.14 deep from the floor, was 0.05: the house's
+	# hearthstone (weirford_houses.py hearth(), 0.09 thick) runs 0.35 m into the firebox and buried the bed's front half,
+	# so only a sliver glowed at the back; the logs (underside 0.13) now sit in the embers.)
+	root.add_child(_mesh(_box(Vector3(0.86, 0.14, 0.5)), _coal(), Vector3(0, 0.07, -0.02)))
 	# the flame: two crossed cards on the brazier's own shader
-	var shader := load("res://world/brazier_flame.gdshader") as Shader
-	if shader != null:
-		var sm := ShaderMaterial.new()
-		sm.shader = shader
-		sm.set_shader_parameter(&"intensity", 0.8)
-		var qm := QuadMesh.new()
-		qm.size = Vector2(0.74, 0.86)
-		qm.material = sm
+	var qm := _flame_card()
+	if qm != null:
 		for i in 2:
 			var f := _mesh(qm, null, Vector3(0, 0.55, -0.02))
 			f.rotation.y = float(i) * PI * 0.5 + 0.35
 			f.ignore_occlusion_culling = true
 			root.add_child(f)
-	var em := Vfx.emitter(Color(1.0, 0.5, 0.14), {"count": 7, "life": 1.8, "speed": Vector2(0.25, 0.6), "size": 0.03, "gravity": -0.35, "radius": 0.2, "additive": true, "spread": 20.0})
+	# (30 Nov: the draught lifts embers: gravity +0.3, was -0.35, which dropped them back onto the logs within 0.2 m)
+	var em := Vfx.emitter(Color(1.0, 0.5, 0.14), {"count": 7, "life": 1.4, "speed": Vector2(0.25, 0.6), "size": 0.03, "gravity": 0.3, "radius": 0.2, "additive": true, "spread": 20.0})
 	if em != null:
 		em.name = "Sparks"
 		root.add_child(em)
@@ -105,16 +78,8 @@ static func _mesh(m: Mesh, mat: Material, at: Vector3) -> MeshInstance3D:
 ## Origin at the glass's centre.
 static func lantern() -> Node3D:
 	var n := Node3D.new()
-	var iron := StandardMaterial3D.new()
-	iron.albedo_color = Color(0.09, 0.09, 0.1)
-	iron.roughness = 0.6
-	iron.metallic = 0.6
-	var glass := StandardMaterial3D.new()
-	glass.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	glass.albedo_color = Color(1.0, 0.62, 0.28)
-	glass.emission_enabled = true
-	glass.emission = Color(1.0, 0.68, 0.32)
-	glass.emission_energy_multiplier = 0.38
+	var iron := _iron()
+	var glass := _glass()
 	var body := CylinderMesh.new()
 	body.top_radius = 0.06
 	body.bottom_radius = 0.05
@@ -138,3 +103,91 @@ static func lantern() -> Node3D:
 	n.add_child(_mesh(foot, iron, Vector3(0, -0.095, 0)))
 	n.add_child(_mesh(_box(Vector3(0.008, 0.3, 0.008)), iron, Vector3(0, 0.3, 0)))      # the chain up to the beam
 	return n
+
+
+# (30 Nov: every house's fire and every room's lantern made its own materials and meshes, and each fire baked a 64x64
+# noise image for its coals on the main thread: one shared set now. Resources, so no session_state entry is needed.)
+static var _mats := {}
+
+
+static func _shared(key: String, make: Callable) -> Resource:
+	var r: Resource = _mats.get(key)
+	if r == null:
+		r = make.call()
+		_mats[key] = r
+	return r
+
+
+static func _iron() -> Material:
+	return _shared("iron", func() -> Resource:
+		var m := StandardMaterial3D.new()
+		m.albedo_color = Color(0.1, 0.1, 0.11)
+		m.roughness = 0.6
+		m.metallic = 0.6
+		return m) as Material
+
+
+static func _wood() -> Material:
+	return _shared("wood", func() -> Resource:
+		var m := StandardMaterial3D.new()
+		m.albedo_color = Color(0.2, 0.13, 0.08)
+		m.roughness = 0.95
+		m.emission_enabled = true
+		m.emission = Color(1.0, 0.3, 0.06)
+		m.emission_energy_multiplier = 0.25
+		return m) as Material
+
+
+static func _coal() -> Material:
+	return _shared("coal", func() -> Resource:
+		var nz := FastNoiseLite.new()
+		nz.seed = 11
+		nz.frequency = 0.09
+		var timg := nz.get_image(64, 64, false, false, true)
+		timg.convert(Image.FORMAT_RGB8)
+		var m := StandardMaterial3D.new()
+		m.albedo_color = Color(0.2, 0.05, 0.02)
+		m.emission_enabled = true
+		m.emission = Color(1.0, 0.32, 0.07)
+		m.emission_texture = ImageTexture.create_from_image(timg)
+		m.emission_energy_multiplier = 1.05
+		return m) as Material
+
+
+static func _glass() -> Material:
+	return _shared("glass", func() -> Resource:
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.albedo_color = Color(1.0, 0.62, 0.28)
+		m.emission_enabled = true
+		m.emission = Color(1.0, 0.68, 0.32)
+		m.emission_energy_multiplier = 0.38
+		return m) as Material
+
+
+static func _log_mesh() -> Mesh:
+	return _shared("log", func() -> Resource:
+		var cyl := CylinderMesh.new()
+		cyl.top_radius = 0.07
+		cyl.bottom_radius = 0.075
+		cyl.height = 0.78
+		cyl.radial_segments = 8
+		cyl.rings = 1
+		return cyl) as Mesh
+
+
+## The flame's quad with the brazier shader on it (null if the shader is missing).
+static func _flame_card() -> QuadMesh:
+	if _mats.has("flame"):
+		return _mats["flame"] as QuadMesh
+	var shader := load("res://world/brazier_flame.gdshader") as Shader
+	var qm: QuadMesh = null
+	if shader != null:
+		var sm := ShaderMaterial.new()
+		sm.shader = shader
+		sm.set_shader_parameter(&"intensity", 0.8)
+		qm = QuadMesh.new()
+		qm.size = Vector2(0.74, 0.86)
+		qm.material = sm
+	_mats["flame"] = qm
+	return qm

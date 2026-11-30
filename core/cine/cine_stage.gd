@@ -7,6 +7,7 @@ extends CanvasLayer
 
 const Access := preload("res://ui/access.gd")
 const FONT := "res://ui/fonts/Cinzel.ttf"
+const Foot := preload("res://ui/foot_hint.gd")
 
 var _top: ColorRect
 var _bot: ColorRect
@@ -14,6 +15,7 @@ var _veil: ColorRect
 var _sub: Label
 var _card: Label
 var _hint: Label
+var _hint_pad := false                ## the device the skip line was written for
 var _bar_share := 0.11
 var _k := 0.0                         ## bars' openness 0..1
 var _sub_a := 0.0
@@ -73,14 +75,19 @@ func _build(with_subs: bool) -> void:
 	add_child(_card)
 	_hint = Label.new()
 	_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_hint.add_theme_font_size_override("font_size", 15)
 	_hint.add_theme_color_override("font_color", Color(0.82, 0.76, 0.62))
 	_hint.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.9))
-	_hint.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	_hint.position = Vector2(-220, -34)
-	_hint.text = "Hold [%s] to skip" % InputSetup.live_label("interact", false, "E")
+	# (30 Nov, UI-2 / UI-5, as core/story/opening_shot.gd: the line names the device in hand's binding at Foot's size, and grows
+	# leftward from the corner; it said "Hold [E]" at 15 px to a pad player, from a fixed left edge that a long name ran past.)
+	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_hint.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	_hint.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_hint.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_hint.offset_right = -28.0
+	_hint.offset_bottom = -14.0
 	_hint.modulate.a = 0.0
 	add_child(_hint)
+	_skip_words()
 	_size_bars()
 
 
@@ -91,6 +98,13 @@ func _rect(preset: int) -> ColorRect:
 	r.set_anchors_preset(preset)
 	add_child(r)
 	return r
+
+
+## "Hold [E] to skip", "Hold [X] to skip", "Hold [Square] to skip": the interact binding the skip reads, on the device in hand.
+func _skip_words() -> void:
+	_hint_pad = Settings.using_pad
+	_hint.text = "Hold [%s] to skip" % InputSetup.live_label("interact", _hint_pad, "E")
+	Foot.style(_hint)
 
 
 ## The bars' openness (0 shut .. 1 full), eased by the caller.
@@ -139,6 +153,8 @@ func card(text: String, sub := "") -> void:
 
 ## The skip prompt eased in or out (per second: it was 0.03 a frame, so twice as fast at 120 fps as at 60; CAM-25).
 func show_hint(on: bool) -> void:
+	if on and Settings.using_pad != _hint_pad:
+		_skip_words()
 	_hint.modulate.a = move_toward(_hint.modulate.a, 0.75 if on else 0.0, 3.6 * get_process_delta_time())
 
 

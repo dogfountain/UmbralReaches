@@ -3,9 +3,9 @@ extends RefCounted
 ## "you should feel very small in it"). Built by realm_pois_east_marches.gd's `_saltworks`, from the modelled pieces of
 ## art/models/r37e_works.glb (tools/blender/r37_east_works.py, at building scale) and the old hall and derricks (r37e_saltworks.glb)
 ## scaled up. The plan, from Saltmarket south:
-##   the Brine Road     the salt track, straight at x 212, edged in cut-stone kerbs, z 108 to 186: the main axis. It runs
+##   the Brine Road     the salt track, about x 318-321, edged in cut-stone kerbs, z 149 to 253: the main axis. It runs
 ##                      from Saltmarket's square past the works to the Pump Tower, 28 m over the pans at its end.
-##   the spine          a trestle flume (3.2 m up: you walk under it) along x 217 from the Pump Tower north to the first
+##   the spine          a trestle flume (3.2 m up: you walk under it) along x 323 from the Pump Tower north to the first
 ##                      pans and south to the last: the works' plumbing, and a colonnade that leads the eye down the road.
 ##                      A branch crosses the Road on a 10 m span (the Brine Gantry) to a cistern in the west yard.
 ##   the pans           two fields (realm_pois_east_marches.gd PAN_FIELDS), each with a stone channel and sluice gates down
@@ -75,13 +75,18 @@ static func build(host: Node3D, space: PhysicsDirectSpaceState3D) -> Dictionary:
 	var road_x := Pilot.ROAD_X
 	var spine_x := Pilot.SPINE_X
 	# --- the Brine Road's kerbs: cut stone both sides, open at the forecourt ---
+	# (30 Nov sweep: they began at z 108.5, the pre-spread number (the 24 Nov spread moved ROAD_Z1 but not this), so two lines of
+	# kerb ran through Saltmarket's square and across its walk nodes; and they stood about x 318 where salt_track runs from
+	# x 321 at the square to 318 at the tower, so for 50 m the east kerb lay on the road. Now from past the square's paving,
+	# either side of the road where it runs.)
 	var kerbs: Array = []
-	var z := 108.5
+	var z := 149.0
 	while z < Pilot.ROAD_Z1:
+		var rx := _road_x(z, road_x)
 		for side: float in [-1.0, 1.0]:
 			if side > 0.0 and z > Pilot.FORECOURT.x and z < Pilot.FORECOURT.y:
 				continue
-			kerbs.append(K.xf(_at(space, road_x + side * 2.45, z), PI * 0.5))
+			kerbs.append(K.xf(_at(space, rx + side * 2.45, z), PI * 0.5))
 		z += 3.0
 	K.multi(host, "Kerbs", W, "Kerb_3", kerbs, 200.0)
 	# --- the Pump Tower: the skyline, on the Road's axis at its end ---
@@ -90,7 +95,7 @@ static func build(host: Node3D, space: PhysicsDirectSpaceState3D) -> Dictionary:
 	K.piece(host, W, "Pump_Tower", tx, Vector2(0, 330))
 	K.cols(host, "TowerBody", _tbl("PUMP_TOWER_BOXES"), [tx])
 	FarDetail.register(host, FarDetail.hull(AABB(Vector3(-4.6, 0.0, -4.6), Vector3(9.2, 31.0, 9.2)), 0.45), tx, 300.0, null, false)
-	# --- the spine: a trestle flume along x 217, the Gantry across the Road, the west cistern ---
+	# --- the spine: a trestle flume along x 323, the Gantry across the Road, the west cistern ---
 	var flumes: Array = []
 	var bents: Array = []
 	var gz := Pilot.TOWER.y                                                # the penstock's mouth
@@ -148,6 +153,20 @@ static func build(host: Node3D, space: PhysicsDirectSpaceState3D) -> Dictionary:
 	# --- the forecourt and the yards: carts, sledges, stacks, heaps, bins, racks, sheds ---
 	_things(host, space, rng)
 	return {"derricks": derricks, "approach": hx * Vector3(-3.0, 0.0, 7.0)}
+
+
+## The Brine Road's x at z (salt_track in RealmLayout.PATHS, which runs a little off the north-south line), `fallback` off it.
+static func _road_x(z: float, fallback: float) -> float:
+	for path: Dictionary in RealmLayout.PATHS:
+		if String(path.id) != "salt_track":
+			continue
+		var pts: Array = path.pts
+		for i in pts.size() - 1:
+			var a: Vector2 = pts[i]
+			var b: Vector2 = pts[i + 1]
+			if z >= minf(a.y, b.y) and z <= maxf(a.y, b.y) and absf(b.y - a.y) > 0.01:
+				return lerpf(a.x, b.x, (z - a.y) / (b.y - a.y))
+	return fallback
 
 
 ## Placed things by kind: "kind": [[x, z, yaw], ...] (Pilot.WORKS_PROPS).

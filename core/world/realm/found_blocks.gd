@@ -31,9 +31,15 @@ static func build(holder: Node3D, xf: Transform3D, stack: Array) -> void:
 		var count := maxi(1, ceili((top - lo) / FOUND_N - 0.05))
 		var sy := (top - lo) / (float(count) * FOUND_N)
 		var hsh := absi(hash(Vector3i((mid * 7.0).round())))
+		# (30 Nov: the steps' cells are 1.2 x 2.0: a block turned a quarter laid its 2.0 m across the 1.2 m cell, into the next
+		# step, and left a gap at the ends. An oblong cell turns its blocks by halves only.)
+		var square := absf(sz.x - sz.y) < 0.01
 		for j in count:
 			var pick := (hsh + j * 5 + j / 3) % ms.size()
-			var yaw := float(((hsh >> 3) + j * 3) % 4) * PI * 0.5 + float((hsh + j) % 7 - 3) * 0.006
+			var quarter := ((hsh >> 3) + j * 3) % 4
+			if not square:
+				quarter = (quarter % 2) * 2
+			var yaw := float(quarter) * PI * 0.5 + float((hsh + j) % 7 - 3) * 0.006
 			var b := xf.basis * Basis(Vector3.UP, yaw) * Basis.from_scale(Vector3(sz.x / FOUND_N + 0.01, sy, sz.y / FOUND_N + 0.01))
 			var at := Vector3(mid.x, lo + (float(j) + 0.5) * sy * FOUND_N, mid.z) + xf.basis * Vector3(float((hsh + j * 11) % 5 - 2) * 0.004, 0.0, float((hsh * 3 + j) % 5 - 2) * 0.004)
 			(per[pick] as Array).append(Transform3D(b, at))

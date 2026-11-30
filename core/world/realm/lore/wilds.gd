@@ -2,7 +2,7 @@ extends RefCounted
 ## The Thornwood's scattered ruins: the abbey's boundary wall with its boundary stone where the west
 ## way breaks through, old-tongue tablets of the Rooted, a saint pulled down face-first into the
 ## moss, outlying standing stones, a woodcutter's ruined hut, broken field walls. All kept well off
-## Thorn Henge (c (-72, -18) r 16 + its terrace), the paths and every registered site. Then the
+## Thorn Henge (RealmLayout.HENGE_C (-129, -52.5), HENGE_KEEP 64 m: its raid floor and skirt), the paths and every registered site. Then the
 ## Ninth Company's camp, grave and ring (scenes.gd).
 
 const LK := preload("res://core/world/realm/lore/lore_kit.gd")

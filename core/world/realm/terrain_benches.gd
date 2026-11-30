@@ -11,6 +11,10 @@ extends RefCounted
 
 const WATER_Y := -0.9
 const FALL_WAYS := 28.0
+## The old Marches in the world: RealmReaches.MARCH_BOUNDS (spread since 30 Nov; shape() is asked at world points by
+## RealmLand). Against the old rect the benches cut into the Marches' outer band (|x| 260..390, z 240..343): the Sorrow's
+## banks, the siege ground, Stillwater, the White Pans' flat. (30 Nov sweep: a local spread copy stood here until the
+## shared rect was spread.)
 
 static var _n: FastNoiseLite
 static var _m: FastNoiseLite

@@ -2082,7 +2082,7 @@ func _s_ui() -> void:
 	if cs != null:
 		const PAGES := [["wanderer", "gear"], ["wanderer", "charms"], ["wanderer", "relics"], ["wanderer", "staff"], ["kindling", "embers"],
 			["kindling", "spells"], ["kindling", "loadout"], ["kindling", "oaths"], ["kindling", "paths"], ["kindling", "hearth"], ["pack", ""],
-			["journal", "journal"], ["journal", "stories"], ["journal", "writings"], ["journal", "places"], ["journal", "map"], ["journal", "lore"], ["journal", "tasks"]]
+			["journal", "journal"], ["journal", "stories"], ["journal", "writings"], ["journal", "places"], ["journal", "lore"], ["journal", "tasks"]]
 		for pg: Array in PAGES:
 			_mark = "open char %s/%s" % [pg[0], pg[1]]
 			cs.call("open_at", pg[0], pg[1])

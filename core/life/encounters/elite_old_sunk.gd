@@ -30,8 +30,7 @@ func _think() -> void:
 		_set_state(RECOVER)
 		_state_t = -RING_TELL                  # stands still through the tell
 		begin_cast("Fen Surge", RING_TELL, false)   # r33: its cast bar (walk out of the ring)
-		if _rig and _rig.has_method("telegraph"):
-			_rig.call("telegraph", RING_TELL)
+		special_tell(&"slam", RING_TELL)       # (30 Nov: typed, any rig; was a has_method string call)
 		_glint = 1.0
 		Sfx.play_stream(Kit.Synth.get_stream("roar"), global_position + Vector3.UP * 1.5, -2.0, 0.7)
 		BossKit.zone(get_parent(), global_position, RING_TELL, strike_gloom * 0.9, {"by": self, "radius": RING_R, "color": Color(0.3, 1.6, 1.2)})

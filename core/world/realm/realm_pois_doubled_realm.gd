@@ -577,7 +577,6 @@ const CRANE_DECK := 8.0
 static func _quarry_crane(host: Node3D, space: PhysicsDirectSpaceState3D, s: Dictionary) -> void:
 	var xf := _xf(s)
 	var b := xf.basis
-	var o: Vector3 = s.at
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 34001
 	var k := P._gk(space)
@@ -651,7 +650,7 @@ static func _quarry_crane(host: Node3D, space: PhysicsDirectSpaceState3D, s: Dic
 	var deck := xf * (pc + Vector3(-0.2, CRANE_DECK, 1.3))
 	stand.append(deck)
 	host.set_meta("route", stand)
-	host.set_meta("walk", [true, true, true, true, true, true, true, true, true, true])
+	host.set_meta("walk", stand.map(func(_q: Vector3) -> bool: return true))      # every point is the stair's or the deck's: walked
 	host.set_meta("approach", stair_foot + xf.basis * Vector3(0, 0, 1.5))
 	_chest(host, "quarry_jib", xf * (pc + Vector3(1.4, CRANE_DECK + 0.12, 1.3)), float(s.yaw) + PI)
 	P._lore(host, "poi_quarry_stair", xf * Vector3(2.6, 1.0, 5.0 + 0.78))
@@ -669,7 +668,6 @@ static func _quarry_crane(host: Node3D, space: PhysicsDirectSpaceState3D, s: Dic
 static func _quarry_winch(host: Node3D, space: PhysicsDirectSpaceState3D, s: Dictionary) -> void:
 	var xf := _xf(s)
 	var b := xf.basis
-	var o: Vector3 = s.at
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 34002
 	var k := P._gk(space)
@@ -720,7 +718,7 @@ static func _quarry_winch(host: Node3D, space: PhysicsDirectSpaceState3D, s: Dic
 	var roof := xf * Vector3(-2.3, wh + 0.3, 0.9)
 	stand.append(roof)
 	host.set_meta("route", stand)
-	host.set_meta("walk", [true, true, true, true, true, true, true, true])
+	host.set_meta("walk", stand.map(func(_q: Vector3) -> bool: return true))      # the stair's runs and the roof: walked
 	host.set_meta("approach", stair_foot + xf.basis * Vector3(0, 0, 1.5))
 	_chest(host, "quarry_winch", xf * Vector3(1.5, 0.12, 0.7), float(s.yaw) - PI * 0.5)
 	P._lore(host, "poi_quarry_tally", xf * Vector3(-hx + t + 0.6, 1.3, 0.0), xf * Vector3(-hx + t + 0.02, 1.6, 0.0))
@@ -737,7 +735,6 @@ const HALL_RIDGE := 5.0
 static func _holds_hall(host: Node3D, space: PhysicsDirectSpaceState3D, s: Dictionary) -> void:
 	var xf := _xf(s)
 	var b := xf.basis
-	var o: Vector3 = s.at
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 34003
 	var k := P._gk(space)
@@ -774,7 +771,7 @@ static func _holds_hall(host: Node3D, space: PhysicsDirectSpaceState3D, s: Dicti
 			if zs > 0.0 and row < 1:
 				continue                               # over the door: the lintel carries it
 			k.box("lore_earth", xf * Vector3(0, y, zs * (hz - 0.35)), Vector3(w, rise / 6.0 + 0.02, 0.7), b, true, 0.78)
-	# earth banks against the long walls: walk up them onto the roof (35 degrees)
+	# earth banks against the long walls: walk up them onto the roof (40 degrees)
 	var ba := deg_to_rad(40.0)
 	var bank_run := wy / tan(ba)
 	for sx: float in [-1.0, 1.0]:
@@ -825,7 +822,6 @@ static func _holds_hall(host: Node3D, space: PhysicsDirectSpaceState3D, s: Dicti
 static func _holds_houses(host: Node3D, space: PhysicsDirectSpaceState3D, s: Dictionary) -> void:
 	var xf := _xf(s)
 	var b := xf.basis
-	var o: Vector3 = s.at
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 34004
 	var k := P._gk(space)
@@ -898,7 +894,6 @@ const FURN_TOP := 12.0
 static func _foundry_furnace(host: Node3D, space: PhysicsDirectSpaceState3D, s: Dictionary) -> void:
 	var xf := _xf(s)
 	var b := xf.basis
-	var o: Vector3 = s.at
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 34005
 	var k := P._gk(space)
@@ -939,7 +934,9 @@ static func _foundry_furnace(host: Node3D, space: PhysicsDirectSpaceState3D, s: 
 	k.box("stone", xf * (c1 + Vector3(0.3, -1.0, 0)), Vector3(0.6, 1.4, 0.6), b, false, 0.8)
 	var top_c := Vector3(-1.0, FURN_TOP, zc + 1.2)
 	# the charging platform: a parapet on three sides, open where the corbels come up (west)
-	for wl: Array in [[Vector3(0, FURN_TOP + 0.4, zc + h - 0.2), Vector3(FURN_W, 0.8, 0.4)], [Vector3(h - 0.2, FURN_TOP + 0.4, zc), Vector3(0.4, 0.8, FURN_W)]]:
+	# (30 Nov sweep: only the front and the east were built; the back, the chimney's side, was a 12 m drop with no lip)
+	for wl: Array in [[Vector3(0, FURN_TOP + 0.4, zc + h - 0.2), Vector3(FURN_W, 0.8, 0.4)], [Vector3(h - 0.2, FURN_TOP + 0.4, zc), Vector3(0.4, 0.8, FURN_W)],
+			[Vector3(0, FURN_TOP + 0.4, zc - h + 0.2), Vector3(FURN_W, 0.8, 0.4)]]:
 		k.box("stone", xf * (wl[0] as Vector3), wl[1], b, true, 0.9)
 	k.box("stone", xf * Vector3(0, FURN_TOP - 0.15, zc), Vector3(FURN_W - 0.02, 0.3, FURN_W - 0.02), b, true, 0.86)
 	# the charging hatch: an iron lid, a heap of charcoal, a crucible ladle
@@ -978,7 +975,6 @@ static func _foundry_furnace(host: Node3D, space: PhysicsDirectSpaceState3D, s: 
 static func _foundry_pits(host: Node3D, space: PhysicsDirectSpaceState3D, s: Dictionary) -> void:
 	var xf := _xf(s)
 	var b := xf.basis
-	var o: Vector3 = s.at
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 34006
 	var k := P._gk(space)
@@ -1088,7 +1084,6 @@ static func _moor_tor(host: Node3D, space: PhysicsDirectSpaceState3D, s: Diction
 static func _moor_shrine(host: Node3D, space: PhysicsDirectSpaceState3D, s: Dictionary) -> void:
 	var xf := _xf(s)
 	var b := xf.basis
-	var o: Vector3 = s.at
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 34008
 	var k := P._gk(space)
@@ -1137,7 +1132,6 @@ const PRESS_LOFT := 4.4
 static func _orchard_press(host: Node3D, space: PhysicsDirectSpaceState3D, s: Dictionary) -> void:
 	var xf := _xf(s)
 	var b := xf.basis
-	var o: Vector3 = s.at
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 34009
 	var k := P._gk(space)
@@ -1211,7 +1205,6 @@ static func _orchard_press(host: Node3D, space: PhysicsDirectSpaceState3D, s: Di
 static func _orchard_heart(host: Node3D, space: PhysicsDirectSpaceState3D, s: Dictionary) -> void:
 	var xf := _xf(s)
 	var b := xf.basis
-	var o: Vector3 = s.at
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 34010
 	var k := P._gk(space)
@@ -1231,11 +1224,13 @@ static func _orchard_heart(host: Node3D, space: PhysicsDirectSpaceState3D, s: Di
 	# inside the hollow: the Kindlers' cache, a cinder-stone, a ring of stubs of candle
 	k.candle_cluster(xf * Vector3(0.4, 0.05, -0.5), 5, 0.25, rng)
 	k.box("lore_rock", xf * Vector3(-0.5, 0.15, -0.5), Vector3(0.5, 0.3, 0.45), b, false, 0.8)
-	# the ring of burned trees round the Mother: nine snags, a cut stump where the tenth was
+	# the ring of burned trees round the Mother: nine snags, the tenth's place left open where the way comes in
+	# (30 Nov sweep: nine evenly round from 0.17 rad put the first, with its 8 m collider, 7.6 m out on the mother_way lane
+	# reserve() keeps clear, square across the way in; now ten places a ring, the one on the way (0.197 rad) left empty)
 	var ring_ids := TreeGen.ids("snag")
 	var items := {}
 	for i in 9:
-		var a := TAU * float(i) / 9.0 + 0.17
+		var a := atan2(0.2, 1.0) + TAU * float(i + 1) / 10.0
 		var q := _gl(space, xf, Vector3(sin(a) * 7.6, 0, cos(a) * 7.6))
 		if ring_ids.is_empty():
 			break
@@ -1358,7 +1353,6 @@ static func _necro_mausoleum(host: Node3D, space: PhysicsDirectSpaceState3D, s: 
 static func _necro_ranks(host: Node3D, space: PhysicsDirectSpaceState3D, s: Dictionary) -> void:
 	var xf := _xf(s)
 	var b := xf.basis
-	var o: Vector3 = s.at
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 34012
 	var k := P._gk(space)

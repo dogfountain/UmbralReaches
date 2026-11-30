@@ -1,14 +1,16 @@
 extends RefCounted
 ## Five more long tasks for regions that lacked one (docs/STORY.md "the regions' long tasks"): the Lanternwood, the Thousand Cairns, the
-## Southwood and the Hollow King, the White Pans and the Salt Ship, the Long Arches. Each is eight steps in the task verbs (clues, tracks,
-## lantern_walk, vigil, a choice at a place), a coal carried a long way through country that has not been walked with a light for nine winters,
-## and a thing left standing for the pick. Offered by an existing giver once their earlier task is handed in. House style (docs/LORE.md).
+## Southwood and the Hollow King, the White Pans and the Salt Ship, the Long Arches. Each has a coal carried a long way through country that has not been walked with a light for nine winters,
+## and a thing left standing for the pick; each has its own shape (30 Nov, ST-11: one eight-step template had served all ten
+## tasks): the Debt is the walk out of the wood; the Count sets stones in the count's order; the Oak's night is sat at the oak; the
+## Brine Road's ship is held while its lantern takes; the Arches keep their night at the beacon. A save from the old shape is
+## moved onto these by core/story/quest_migrate.gd (keep its MAPS in step with any change here). Offered by an existing giver once their earlier task is handed in. House style (docs/LORE.md).
 ## Listed by quest_chains.gd under `# --- the regions' long tasks ---`. No class_name.
 
 const ORDER := ["lanternwood_debt", "cairn_count", "oak_memory", "brine_road", "arches_keeper"]
 
 const QUESTS := {
-	"lanternwood_debt": {"name": "The Cutters' Debt", "giver": "ebba", "zone": "westreach", "offer": true, "avail": "qd:wr_cold_light",
+	"lanternwood_debt": {"name": "The Cutters' Debt", "giver": "ebba", "zone": "westreach", "offer": true, "shape": 2, "avail": "qd:wr_cold_light",
 		"where": "Ebba Sallow, on her punt at Reedholm",
 		"text": "Ebba took three cold caps from the Lanternwood to light her punt's bow, and the wood let her. She has been uneasy since. The cutters of the Hollow lived by those caps nine winters, she says, and nobody has paid them for the light. Walk the cutters' route out of the wood, take a cap-lamp from their last stone, carry it the whole way to her landing without letting it die, and decide whose the light is.",
 		"steps": [
@@ -33,23 +35,10 @@ const QUESTS := {
 				"relight": "Take another cap-lamp from the last stone.",
 				"arrive": "You set the cap-lamp on the punt's gunwale and it goes on shining, unhurt. The reeds round the landing turn very slightly toward it, like people.",
 				"text": "Carry the cap-lamp the whole way to Ebba's landing at Reedholm. Walk it: a run, a roll, a blow or deep water puts it out"},
-			{"kind": "clues", "at": Vector2(-508.0, 533.5), "r": 12.0, "need": 2, "label": "Eel-Wife's Landing",
-				"text": "Read the landing for whose the light was ({n}/{of} read)",
-				"clues": [
-					{"key": "punt", "at": Vector2(-510.4, 535.1), "name": "Ebba's punt", "text": "The punt's bow, bare of paint, with a cap-lamp hung in a net. The net's knots are a cutter's, not a fisher's. Somebody taught Ebba to tie them, and she has forgotten who."},
-					{"key": "slate", "at": Vector2(-508.0, 535.9), "name": "a slate on the post", "text": "A slate by the landing stairs: OWED TO THE CUTTERS OF THE HOLLOW, ONE LIGHT. Under it, chalked and wiped and chalked: PAID? PAID? Ebba's hand, and, beside it, another, firm: not by you."},
-					{"key": "net", "at": Vector2(-505.6, 536.7), "name": "a net of caps", "text": "A net hung to dry on the jetty rail, full of small cold caps, each one a lamp for a boat. Nine winters of them, and a dozen more cutting on the shore, new, green, still dripping the milk of the wood."},
-				]},
-			{"kind": "vigil", "at": Vector2(-508.0, 533.5), "r": 9.0, "time": 60.0, "gloom": 0.6, "label": "Eel-Wife's Landing", "noun": "landing", "prop": "lantern_lit",
-				"waves": [{"at": 12.0, "kinds": ["husk"], "n": 2, "say": "The reed-folk's dead come up to see which light has come."},
-					{"at": 28.0, "kinds": ["gaunt"], "n": 3, "say": "Something drowned grips the jetty rail and does not climb."},
-					{"at": 44.0, "kinds": ["wretch"], "n": 2, "say": "The cap-lamp leans toward the wood. The wood leans back."}],
-				"held": "The reeds settle. The cap-lamp has not dimmed once in the long night. Whoever is owed has been told.", "away": "Go back to the landing. A debt is kept at the place it was made.",
-				"text": "Keep the cap-lamp lit through the night at Eel-Wife's Landing ({t} s)"},
 			{"kind": "place", "text": "Decide whose the light is: hang the cap in the punt's bow, plant it on the shore, or carry it back to the wood"},
-			{"kind": "turnin", "who": "ebba", "text": "Tell Ebba what the count came to"},
+			{"kind": "turnin", "who": "ebba", "text": "Tell Ebba whose the light is"},
 		],
-		"alt": {"bow": {7: "Tell Ebba the light hangs in her bow"}, "shore": {7: "Tell Ebba the light is planted on the shore"}, "wood": {7: "Tell Ebba the light went home"}},
+		"alt": {"bow": {5: "Tell Ebba the light hangs in her bow"}, "shore": {5: "Tell Ebba the light is planted on the shore"}, "wood": {5: "Tell Ebba the light went home"}},
 		"reward": {"ash": 40, "items": {"relic_fragment": 2, "ember_shard": 1}},
 		"choose": [{"set": "kindler", "slot": "lantern", "rarity": 3}, {"set": "bell", "slot": "focus", "rarity": 3}, {"set": "tally", "slot": "girdle", "rarity": 3}],
 		"leaves": {"bow": {"at": Vector2(-506.0, 535.5), "prop": "lantern_lit"}, "shore": {"at": Vector2(-506.0, 535.5), "prop": "lantern_lit"}, "wood": {"at": Vector2(-506.0, 535.5), "prop": "mark"}},
@@ -57,7 +46,7 @@ const QUESTS := {
 			"shore": "Ebba laughed, a short wet startled sound, and went down on her knees on the jetty to look at the shore. 'Twelve by the morning,' she said. 'A wood on my landing. What will the cutters say?' She did not wait to find out. \"If you are going back by the road,\" she called, \"the stable at Hearthward will lend you a horse, and the Count keeps a Race page for the ones who ride.\"",
 			"wood": "'It went home.' Ebba sat on the punt's edge a long time. 'Then there is no debt, and I have been paying nothing for nine winters out of habit.' She looked at her hands. 'I think I should like to be told what to do with them.'",
 			"": "The count was left as it was."}},
-	"cairn_count": {"name": "The Cairns' Count", "giver": "wat", "zone": "eastreach", "offer": true, "avail": "qd:er_halter_bell",
+	"cairn_count": {"name": "The Cairns' Count", "giver": "wat", "zone": "eastreach", "offer": true, "shape": 2, "avail": "qd:er_halter_bell",
 		"where": "Burl, at the stable in Lastlight",
 		"text": "Burl carried Isobel's halter-bell to the rag-pole at the Cairn Tower and the heath answered. He has been thinking about it since. A cairn for every pilgrim who turned back, they say: a thousand of them, and nobody has counted. He asks you to count them, the way the One Who Counted did, and to bring a light back from the tower to Lastlight, and to say what a count is for.",
 		"steps": [
@@ -68,6 +57,20 @@ const QUESTS := {
 					{"key": "pole", "at": Vector2(495.0, 360.9), "name": "the rag-pole", "text": "The rag-pole at the tower's foot with its seven bleached rags and a new one, a halter-bell's strap, knotted last. Under it, chalk: SHE ARRIVED. Burl's hand."},
 					{"key": "slate", "at": Vector2(497.4, 361.7), "name": "a counter's slate", "text": "A flat stone with tally strokes in rows of nine, ending in a smear where the counter stopped. Under the smear: I COULD NOT COUNT THE LAST. I WILL NOT PRETEND I DID."},
 				]},
+			{"kind": "order", "at": Vector2(495.0, 355.5), "label": "The first cairns",
+				"text": "Set a stone on the first three cairns the way the count was kept",
+				"things": [
+					{"key": "two", "at": Vector2(492.0, 355.5), "prop": "cairn", "verb": "Set a stone on", "name": "a cairn to the knee",
+						"text": "Two pebbles on its crown, side by side. Yours makes three. Somewhere out on the heath the sum is kept."},
+					{"key": "nine", "at": Vector2(498.5, 356.0), "prop": "cairn", "verb": "Set a stone on", "name": "a cairn to the shoulder",
+						"text": "A ring of pebbles round its crown, nine, and yours the tenth. The count went on a long time without anybody."},
+					{"key": "one", "at": Vector2(495.5, 353.0), "prop": "cairn", "verb": "Set a stone on", "name": "a cairn no higher than a table",
+						"text": "One pebble on its crown, and now two: the first who turned back, and the first who stopped to mark it."},
+				],
+				"order": ["one", "two", "nine"],
+				"wrong": "The stone rolls off. A cairn will not take a count out of its turn, and out on the heath something stands up to see who miscounted.",
+				"wrong_spawns": {"kind": "husk", "n": 2},
+				"done": "One, two, nine. The first cairns have their stones in the order they were set, and down the road the ranks seem to stand a little straighter."},
 			{"kind": "tracks", "r": 12.0, "label": "The cairn road",
 				"text": "Walk the cairn road south to the Cairn Tower, counting as you go ({n}/{of})",
 				"marks": [
@@ -82,23 +85,10 @@ const QUESTS := {
 				"relight": "Take another coal from the tower's lamp.",
 				"arrive": "You set the coal in the road gate's lantern, and the heath, behind you, goes on being a heath. But something in the long dark south of the road, a very long way off, lets out a breath.",
 				"text": "Carry the tower's coal north to Lastlight's road gate. Walk it, the whole length of the heath: a run, a roll, a blow or deep water puts it out"},
-			{"kind": "clues", "at": Vector2(508.25, 71.25), "r": 12.0, "need": 2, "label": "The Lamp Tower",
-				"text": "Read the Lamp Tower's log for what Lastlight owes the cairns ({n}/{of} read)",
-				"clues": [
-					{"key": "log", "at": Vector2(505.85, 72.85), "name": "the keeper's log", "text": "Isolde's lamp-book, open on its lectern. Sixty years of dusks, each with its weather. On the night of the Night, one word: out. Under it, the next dusk: lit. The lamp lit itself. Isolde never asked why."},
-					{"key": "window", "at": Vector2(508.25, 73.65), "name": "a window facing south", "text": "A window cut in the tower facing the heath, wider than the others. A bench under it, worn to the shape of a woman sitting, and a ledge for a cup. From here a keeper could watch the cairns, if she wished."},
-					{"key": "count", "at": Vector2(510.65, 74.45), "name": "a count on the wall", "text": "Chalk on the tower's wall, in a child's hand, in nines: Mother Vell's grandson, counting the cairns from the window. His number is higher than the cairns. He counted the stars as well."},
-				]},
-			{"kind": "vigil", "at": Vector2(508.25, 71.25), "r": 9.0, "time": 60.0, "gloom": 0.6, "label": "The Lamp Tower", "noun": "tower", "prop": "lantern_lit",
-				"waves": [{"at": 12.0, "kinds": ["husk"], "n": 2, "say": "The heath's dead come up the road to see who has carried a light to Lastlight."},
-					{"at": 28.0, "kinds": ["gaunt"], "n": 3, "say": "A very tall thing stands at the road's edge and does not come closer. It is counting."},
-					{"at": 44.0, "kinds": ["husk"], "n": 2, "say": "The tower's flame bends south. The heath leans in."}],
-				"held": "The tower's flame stands straight. Somewhere south, the ranks of cairns settle, a thousand small stones at once.", "away": "Go back to the tower. A count is kept at the place it is read.",
-				"text": "Keep the cairns' coal beside the tower's flame through the night ({t} s)"},
 			{"kind": "place", "text": "Decide what the count is for: light the tower's south window, add a stone to the Counting Cairn, or say a name over the road"},
 			{"kind": "turnin", "who": "wat", "text": "Tell Burl what the count came to"},
 		],
-		"alt": {"wick": {7: "Tell Burl the south window is lit"}, "stone": {7: "Tell Burl the lone cairn has a second stone"}, "name": {7: "Tell Burl you gave the heath a name"}},
+		"alt": {"wick": {6: "Tell Burl the south window is lit"}, "stone": {6: "Tell Burl the lone cairn has a second stone"}, "name": {6: "Tell Burl you gave the heath a name"}},
 		"reward": {"ash": 40, "items": {"relic_fragment": 2, "ember_shard": 1}},
 		"choose": [{"set": "kindler", "slot": "lantern", "rarity": 3}, {"set": "bell", "slot": "focus", "rarity": 3}, {"set": "tally", "slot": "girdle", "rarity": 3}],
 		"leaves": {"wick": {"at": Vector2(510.25, 71.25), "prop": "lantern_lit"}, "stone": {"at": Vector2(510.25, 71.25), "prop": "cairn"}, "name": {"at": Vector2(510.25, 71.25), "prop": "mark"}},
@@ -106,17 +96,10 @@ const QUESTS := {
 			"stone": "'The second stone.' Burl turned his cap in his hands. 'I never thought of it. A cairn that is not alone is a cairn with a neighbour. A thing that is counted, and then counted again.' He took the cap back to the stable and hung it on the nail beside the halter.",
 			"name": "'Isobel.' Burl said the name twice. 'The mare's, the pilgrim's. That is the right thing to give a heath that counts.' He laughed, to his own surprise. 'I have never been so glad of an easy answer. It is only that nobody had said one yet.'",
 			"": "The count was left as it was."}},
-	"oak_memory": {"name": "What the Oak Remembers", "giver": "hesper", "zone": "deepsouth", "offer": true, "avail": "qd:ds_door_witch|qd:ds_witchs_price",
+	"oak_memory": {"name": "What the Oak Remembers", "giver": "hesper", "zone": "deepsouth", "offer": true, "shape": 2, "avail": "qd:ds_door_witch|qd:ds_witchs_price",
 		"where": "Hesper Lark, at the farmhouse door in Fallowmere",
-		"text": "Hesper's grandmother's grandmother is said to have been born in the shade of the Hollow King, a dead oak forty-four yards high in the Southwood, and Hesper has never seen it. The oak has a hollow, and a hall in it, and something kept there. She wants to know what an oak remembers. Follow the burners' trail from their stack to the oak, read the hall, carry the oak's ember all the way home to the farm, and decide what to do with a memory that big.",
+		"text": "Hesper's grandmother's grandmother is said to have been born in the shade of the Hollow King, a dead oak forty-four yards high in the Southwood, and Hesper has never seen it. The oak has a hollow, and a hall in it, and something kept there. She wants to know what an oak remembers. Follow Hob's blazes to the oak, sit out its night at the hall door, carry the oak's ember all the way home to the farm, read what the family kept, and decide what to do with a memory that big.",
 		"steps": [
-			{"kind": "clues", "at": Vector2(195.0, 478.5), "r": 12.0, "need": 2, "label": "The burners' ruin",
-				"text": "Read the burners' ruin for the way to the oak ({n}/{of} read)",
-				"clues": [
-					{"key": "clamp", "at": Vector2(192.6, 480.1), "name": "a cold clamp", "text": "A clamp that was never drawn. Nine winters of turf have grown over the charcoal inside it and the whole mound is a green hill with a warm centre. Somebody left a tally on a stake: twelve cords. Not eight."},
-					{"key": "track", "at": Vector2(195.0, 480.9), "name": "a cart-track", "text": "Wheels pressed deep, old, going one way: to the oak. Not away. The cart went in loaded and did not come out. A scatter of lamp-glass where the track bends, as if a lantern had been thrown."},
-					{"key": "hob", "at": Vector2(197.4, 481.7), "name": "Hob's blazed tree", "text": "A blaze in the bark in a burner's hand, a stack and an arrow. HOB'S WAY TO THE KING. And under it, smaller, cut by a different knife, a child's: I WAS NOT AFRAID."},
-				]},
 			{"kind": "tracks", "r": 12.0, "label": "Hob's way to the oak",
 				"text": "Follow the blazes to the Hollow King ({n}/{of})",
 				"marks": [
@@ -125,6 +108,12 @@ const QUESTS := {
 					{"at": Vector2(248.5, 488.5), "text": "A root as thick as a house, rising out of the ground and diving back in, and in its crook a lantern, unlit, hung by somebody tall. The glass is clean. It has been cleaned, every week."},
 					{"at": Vector2(254.5, 490.5), "text": "The oak. You cannot see its crown. You see its trunk, sixteen yards round, and in it a doorway where firelight stands steady, and a smell of woodsmoke and cold leaves and something older."},
 				]},
+			{"kind": "vigil", "at": Vector2(252.5, 489.5), "r": 9.0, "time": 50.0, "gloom": 0.6, "label": "The Hollow King's door", "noun": "hall", "prop": "lantern_lit",
+				"waves": [{"at": 10.0, "kinds": ["husk"], "n": 2, "say": "The Southwood's dead come to the hall door, as they came to it when it was a house."},
+					{"at": 26.0, "kinds": ["wretch"], "n": 3, "say": "A burner in a soot-black coat stands in the root-arch and holds his hands out to the hall fire."},
+					{"at": 40.0, "kinds": ["gaunt"], "n": 2, "say": "Something very tall leans over the oak's crown, and smells of leaves."}],
+				"held": "The hall fire stands up straight. Whatever keeps the oak has watched a lantern held at its door all night, and not raised against it. In the hearth a coal rolls toward you.", "away": "Go back to the hall door. The oak gives its fire to whoever sits its night out.",
+				"text": "Sit out the night at the Hollow King's door before you take anything from his hall ({t} s)"},
 			{"kind": "find", "text": "Take a coal from the fire in the Hollow King's hall, in the lantern"},
 			{"kind": "lantern_walk", "from": "oak_memory_coal", "to": Vector2(-213.0, 425.5), "r": 8.0, "label": "Hesper's farm",
 				"posts": [Vector2(165.0, 442.5), Vector2(0.0, 466.5), Vector2(-165.0, 448.5)],
@@ -138,16 +127,10 @@ const QUESTS := {
 					{"key": "gall", "at": Vector2(-217.0, 429.9), "name": "an oak-gall ink", "text": "A bottle of ink on the shelf made from the galls of the oak, the way her grandmother made it. The family Bible is written in it. The first line of the Bible is not scripture. It is: Remember the tree."},
 					{"key": "rope", "at": Vector2(-214.6, 430.7), "name": "a rope of acorns", "text": "A rope of acorns over the door, one for each Lark. Nine winters old, the oldest, all dry, all rattling. Two are green: freshly strung, the cap still on."},
 				]},
-			{"kind": "vigil", "at": Vector2(-213.0, 423.5), "r": 9.0, "time": 60.0, "gloom": 0.6, "label": "The farmhouse door", "noun": "door", "prop": "lantern_lit",
-				"waves": [{"at": 12.0, "kinds": ["husk"], "n": 2, "say": "The Southwood's dead come up the road to see where their oak's ember has gone."},
-					{"at": 28.0, "kinds": ["wretch"], "n": 3, "say": "A burner in a soot-black coat stands at the gate and holds out his hands to the fire."},
-					{"at": 44.0, "kinds": ["gaunt"], "n": 2, "say": "Something very tall leans over the hedge, and smells of leaves."}],
-				"held": "The ember burns steady in the hearth. Beyond the hedge, a very long way south, a tree, you would swear, draws breath.", "away": "Go back to the farmhouse. A memory is kept in the house it was given to.",
-				"text": "Keep the oak's ember in the farmhouse hearth through the night ({t} s)"},
 			{"kind": "place", "text": "Decide what the oak's memory is for: leave a lantern in its hollow, bury a coal at the root of the oldest tree, or shut the hollow's door"},
-			{"kind": "turnin", "who": "hesper", "text": "Tell Hesper what the count came to"},
+			{"kind": "turnin", "who": "hesper", "text": "Tell Hesper what the oak remembers"},
 		],
-		"alt": {"oak": {7: "Tell Hesper a lantern burns in the oak"}, "root": {7: "Tell Hesper a coal is buried at her apple"}, "door": {7: "Tell Hesper the oak's door is shut"}},
+		"alt": {"oak": {6: "Tell Hesper a lantern burns in the oak"}, "root": {6: "Tell Hesper a coal is buried at her apple"}, "door": {6: "Tell Hesper the oak's door is shut"}},
 		"reward": {"ash": 40, "items": {"relic_fragment": 2, "ember_shard": 1}},
 		"choose": [{"set": "kindler", "slot": "lantern", "rarity": 3}, {"set": "bell", "slot": "focus", "rarity": 3}, {"set": "tally", "slot": "girdle", "rarity": 3}],
 		"leaves": {"oak": {"at": Vector2(-213.0, 425.5), "prop": "lantern_lit"}, "root": {"at": Vector2(-213.0, 425.5), "prop": "slate"}, "door": {"at": Vector2(-213.0, 425.5), "prop": "mark"}},
@@ -155,7 +138,7 @@ const QUESTS := {
 			"root": "'The apple,' said Hesper, and laughed, and wiped her eyes on her apron. 'The oldest on the farm. Three weeks early.' She went out into the dark with a lantern to look at the tree, and came back with an apple blossom in her hair, though it was not the season, and did not say how.",
 			"door": "'Shut.' Hesper nodded slowly. 'There are rooms in a family that are best shut. A room is not a grave.' She put the oak-gall ink away in its shelf and did not open the Bible again that night. In the morning there was a fresh acorn on the sill.",
 			"": "The count was left as it was."}},
-	"brine_road": {"name": "The Brine Road", "giver": "ardel", "zone": "saltpans", "offer": true, "avail": "qd:spire_coal",
+	"brine_road": {"name": "The Brine Road", "giver": "ardel", "zone": "saltpans", "offer": true, "shape": 2, "avail": "qd:spire_coal",
 		"where": "Ardel Wick, at Saltmarket",
 		"text": "The carters of the brine road went home because of the quiet, not because of anything they saw: the pans give no sound and the salt makes no echo. Ardel Wick lit the Spire's lamp and answered the shut-out bell, and he has been sleeping better. He wants the road itself answered. Walk the brine road to the pans, take a salt-crusted lamp from the stranded ship, carry it all the way back to the Spire, and decide what a road is for when nobody drives it.",
 		"steps": [
@@ -174,29 +157,22 @@ const QUESTS := {
 					{"at": Vector2(318.0, 243.5), "text": "The pans begin: great flat plates of white, and beyond them the sky, and no sound. You say your own name aloud and it does not come back. You say it again. It does not come back."},
 					{"at": Vector2(320.0, 261.5), "text": "A great dark shape in the pans: a ship, heeled and stranded, forty-four yards of it on the salt. Its stern lamp is out. A rope-ladder hangs from its side, and the rungs are white with salt, and one of them is wet."},
 				]},
+			{"kind": "defend", "at": Vector2(320.0, 259.5), "time": 45.0, "hp": 22.0, "label": "The Salt Ship's stern-lantern", "noun": "lantern", "prop": "lantern_lit",
+				"waves": [{"at": 6.0, "kinds": ["husk"], "n": 2, "say": "The salt-dead come over the ship's rail, white to the knees, toward the light."},
+					{"at": 24.0, "kinds": ["wretch", "husk"], "n": 3, "say": "More, up the rope-ladder, one wet rung at a time."}],
+				"lost": "The stern-lantern is knocked from its hook and rolls on the salt. It will have to be lit again.",
+				"held": "The pans go quiet again, the old quiet. The stern-lantern burns white on the ship's rail, and its coal is yours to take.",
+				"text": "Light the ship's stern-lantern from your own and keep the salt-dead off it until the wick takes ({t} s)"},
 			{"kind": "find", "text": "Take a coal from the Salt Ship's stern-lantern, in the lantern"},
 			{"kind": "lantern_walk", "from": "brine_road_coal", "to": Vector2(363.0, 1.5), "r": 8.0, "label": "The Lamplighters' Spire",
 				"posts": [Vector2(321.0, 140.5)],
 				"relight": "Take another coal from the ship's stern-lantern.",
 				"arrive": "You carry the ship's coal up the Spire's fourteen flights and set it in the lamp, and the lake, below, takes the light and gives it back. For a moment the shut-out bell at the Spire's foot, sounds, very quietly, in the breeze.",
 				"text": "Carry the ship's coal north the whole length of the brine road to the Spire's lamp. Walk it: a run, a roll, a blow or deep water puts it out"},
-			{"kind": "clues", "at": Vector2(363.0, -0.5), "r": 12.0, "need": 2, "label": "The Spire's foot",
-				"text": "Read the Spire's foot for what the pans have to do with the lamp ({n}/{of} read)",
-				"clues": [
-					{"key": "bell", "at": Vector2(360.6, 1.1), "name": "the shut-out bell", "text": "The eighth bell at the Spire's foot, facing the dark. The Founder's own hand is cut in its shoulder. The salt has crept up the stair in a thin white line, from the south: the pans want to come to the lamp."},
-					{"key": "log", "at": Vector2(363.0, 1.9), "name": "the lamplighter's log", "text": "The lamplighter's log, open: THE SHIP CAME IN ON THE FIRST NIGHT. NOBODY BROUGHT HER. THE SALT PUSHED HER HERE, A MILE A WINTER. SHE IS COMING TO THE LAMP. I DO NOT KNOW WHAT SHE WANTS."},
-					{"key": "shutter", "at": Vector2(365.4, 2.7), "name": "a half-closed shutter", "text": "The lamp's shutter, half closed, set that way by a lamplighter's hand, and left. A pale line of salt on the sill, the width of a finger, running up it to the glass. It is a road, in miniature."},
-				]},
-			{"kind": "vigil", "at": Vector2(363.0, 0.5), "r": 9.0, "time": 60.0, "gloom": 0.6, "label": "The Spire's foot", "noun": "spire", "prop": "lantern_lit",
-				"waves": [{"at": 12.0, "kinds": ["wretch"], "n": 2, "say": "The pans send up what they have kept in the quiet."},
-					{"at": 28.0, "kinds": ["husk"], "n": 3, "say": "The salt-dead come up the road in their dozens, white to the knees."},
-					{"at": 44.0, "kinds": ["gaunt"], "n": 2, "say": "A very small light from the south steps closer, step by step, and does not go out."}],
-				"held": "The Spire's lamp holds. The line of salt on the stair stops, a hand's breadth from the lamp, and does not creep.", "away": "Go back to the Spire. A road is answered at its far end.",
-				"text": "Keep the ship's coal burning at the Spire through the night ({t} s)"},
 			{"kind": "place", "text": "Decide what the road is for: open the Spire's shutter wide, leave it half closed, or strew salt on the stair"},
-			{"kind": "turnin", "who": "ardel", "text": "Tell Ardel what the count came to"},
+			{"kind": "turnin", "who": "ardel", "text": "Tell Ardel what the road is for"},
 		],
-		"alt": {"lamp": {7: "Tell Ardel the shutter is open"}, "half": {7: "Tell Ardel the shutter stays half closed"}, "salt": {7: "Tell Ardel the salt went back"}},
+		"alt": {"lamp": {6: "Tell Ardel the shutter is open"}, "half": {6: "Tell Ardel the shutter stays half closed"}, "salt": {6: "Tell Ardel the salt went back"}},
 		"reward": {"ash": 40, "items": {"relic_fragment": 2, "ember_shard": 1}},
 		"choose": [{"set": "kindler", "slot": "lantern", "rarity": 3}, {"set": "bell", "slot": "focus", "rarity": 3}, {"set": "tally", "slot": "girdle", "rarity": 3}],
 		"leaves": {"lamp": {"at": Vector2(362.0, 1.5), "prop": "lantern_lit"}, "half": {"at": Vector2(362.0, 1.5), "prop": "lantern"}, "salt": {"at": Vector2(362.0, 1.5), "prop": "slabs"}},
@@ -204,7 +180,7 @@ const QUESTS := {
 			"half": "'Half.' Ardel nodded slowly. 'The lamplighter's own setting. I had thought it was a mistake.' He looked out. 'It was not. It was a measure. A road wants a lamp that it can afford.' He did not close the window.",
 			"salt": "'You sent it back.' Ardel's mouth did something. 'The pans have waited a long time for somebody to return what they gave. A road is a thing you lend a place.' He took a pinch of the salt you had brought and put it in his tea, and said it was the best he had ever tasted.",
 			"": "The count was left as it was."}},
-	"arches_keeper": {"name": "The Arches' Last Page", "giver": "penn", "zone": "deepsouth", "offer": true, "avail": "qd:ds_door_castellum",
+	"arches_keeper": {"name": "The Arches' Last Page", "giver": "penn", "zone": "deepsouth", "offer": true, "shape": 2, "avail": "qd:ds_door_castellum",
 		"where": "Reeve Penn, in the tithe barn's porch at Fallowmere",
 		"text": "The water-keeper wrote LIT IT ANYWAY on his last page and nobody has found out what came after it. The Long Arches carry nothing now, and Penn, who keeps sums, cannot bear a column that does not close. He wants the keeper's whole story: the beacon's foot, the dry channel to the castellum, a coal from the castellum's cresset carried back, and a decision about what the aqueduct is for now it does not hold water.",
 		"steps": [
@@ -229,13 +205,6 @@ const QUESTS := {
 				"relight": "Take another coal from the castellum's cresset.",
 				"arrive": "You lay the castellum's coal in the beacon's basket, and the beacon, which has burned nine winters on brushwood, takes it and burns whiter. Under the arches, very faintly, something that is not water moves along the channel.",
 				"text": "Carry the castellum's coal north-east under the arches, back to the beacon. Walk it, the whole length of the channel: a run, a roll, a blow or deep water puts it out"},
-			{"kind": "clues", "at": Vector2(66.0, 367.5), "r": 12.0, "need": 2, "label": "The Masons' Yard",
-				"text": "Read the Masons' Yard for the arches' builders ({n}/{of} read)",
-				"clues": [
-					{"key": "mould", "at": Vector2(63.6, 369.1), "name": "the arch's mould", "text": "The wooden mould the first arch was built on, still standing in the yard, rotted to lace. The builders' marks are cut in it: each mason's own. The last mark is a water-drop."},
-					{"key": "foreman", "at": Vector2(66.0, 369.9), "name": "the foreman's ledger", "text": "A ledger under a flat stone: THE ARCHES CARRY WATER TO THE FIELDS. THE FIELDS FEED THE ORDER. THE ORDER FEEDS NO ONE. I HAVE BUILT A THING THAT KEEPS ITS PROMISE TO THE WRONG MASTER."},
-					{"key": "ring", "at": Vector2(68.4, 370.7), "name": "a ring of pebbles", "text": "A ring of pebbles, laid on the yard floor in the shape of an arch's plan, with a single white stone in the middle. Somebody sits in it. The pebbles are warm."},
-				]},
 			{"kind": "vigil", "at": Vector2(60.0, 358.5), "r": 9.0, "time": 60.0, "gloom": 0.6, "label": "The Arches Beacon", "noun": "beacon", "prop": "lantern_lit",
 				"waves": [{"at": 12.0, "kinds": ["husk"], "n": 2, "say": "The dry channel remembers its water and sends up what lived in it."},
 					{"at": 28.0, "kinds": ["wretch"], "n": 3, "say": "A water-keeper's dead stand along the arch-line like a row of pillars."},
@@ -243,9 +212,9 @@ const QUESTS := {
 				"held": "The beacon burns white. Along the channel, from the castellum to the scarp, a very faint line of damp appears on the stone, and holds, and does not dry.", "away": "Go back to the beacon. An aqueduct is answered at its head.",
 				"text": "Keep the castellum's coal burning at the Arches Beacon through the night ({t} s)"},
 			{"kind": "place", "text": "Decide what the aqueduct is for: read the keeper's page aloud to the channel, pour his cup of rain into it, or count the arches"},
-			{"kind": "turnin", "who": "penn", "text": "Tell Penn what the count came to"},
+			{"kind": "turnin", "who": "penn", "text": "Tell Penn how the column closes"},
 		],
-		"alt": {"read": {7: "Tell Penn the page was read to the channel"}, "pour": {7: "Tell Penn the last water was poured"}, "count": {7: "Tell Penn the arches were counted"}},
+		"alt": {"read": {6: "Tell Penn the page was read to the channel"}, "pour": {6: "Tell Penn the last water was poured"}, "count": {6: "Tell Penn the arches were counted"}},
 		"reward": {"ash": 40, "items": {"relic_fragment": 2, "ember_shard": 1}},
 		"choose": [{"set": "kindler", "slot": "lantern", "rarity": 3}, {"set": "bell", "slot": "focus", "rarity": 3}, {"set": "tally", "slot": "girdle", "rarity": 3}],
 		"leaves": {"read": {"at": Vector2(63.0, 360.0), "prop": "lantern_lit"}, "pour": {"at": Vector2(63.0, 360.0), "prop": "slate"}, "count": {"at": Vector2(63.0, 360.0), "prop": "page"}},
@@ -258,29 +227,29 @@ const QUESTS := {
 const PICKUPS := {
 	"lanternwood_debt_coal": {"quest": "lanternwood_debt", "step": 2, "near": Vector2(-477.0, 125.5), "kind": "lantern_lit", "name": "a cap-lamp", "verb": "Take",
 		"say": "The last lantern-stone's cap-lamp, small as a fist, cold and steady. It comes away in your hand with a faint sigh of spores. It does not burn. It shines, and it will go out if it is hurried."},
-	"lanternwood_debt_place": {"quest": "lanternwood_debt", "step": 6, "near": Vector2(-507.0, 535.5), "kind": "place", "name": "the punt's bow", "verb": "Settle the debt at", "conv": "story_lanternwood_debt",
+	"lanternwood_debt_place": {"quest": "lanternwood_debt", "step": 4, "near": Vector2(-507.0, 535.5), "kind": "place", "name": "the punt's bow", "verb": "Settle the debt at", "conv": "story_lanternwood_debt",
 		"say": "The Landing's cap-lamp."},
-	"cairn_count_coal": {"quest": "cairn_count", "step": 2, "near": Vector2(489.5, 485.5), "kind": "lantern_lit", "name": "the tower's lamp", "verb": "Take a coal from",
+	"cairn_count_coal": {"quest": "cairn_count", "step": 3, "near": Vector2(489.5, 485.5), "kind": "lantern_lit", "name": "the tower's lamp", "verb": "Take a coal from",
 		"say": "A lamp left burning in the tower's foot by the One Who Counted, tended nine winters by nobody. The coal that comes away in your lantern is small and steady and very, very old."},
-	"cairn_count_place": {"quest": "cairn_count", "step": 6, "near": Vector2(511.25, 70.25), "kind": "place", "name": "the east window", "verb": "Answer from", "conv": "story_cairn_count",
+	"cairn_count_place": {"quest": "cairn_count", "step": 5, "near": Vector2(511.25, 70.25), "kind": "place", "name": "the east window", "verb": "Answer from", "conv": "story_cairn_count",
 		"say": "The Lamp Tower's window."},
 	"oak_memory_coal": {"quest": "oak_memory", "step": 2, "near": Vector2(256.5, 492.5), "kind": "lantern_lit", "name": "the hall's ember", "verb": "Take a coal from",
 		"say": "The fire in the oak's hollow hall has burned nine winters with nobody to tend it. A coal comes away in your lantern, wrapped in a curl of dead bark. It is warm in the way living things are warm."},
-	"oak_memory_place": {"quest": "oak_memory", "step": 6, "near": Vector2(-214.0, 422.5), "kind": "place", "name": "the hearth", "verb": "Decide at", "conv": "story_oak_memory",
+	"oak_memory_place": {"quest": "oak_memory", "step": 5, "near": Vector2(-214.0, 422.5), "kind": "place", "name": "the hearth", "verb": "Decide at", "conv": "story_oak_memory",
 		"say": "The farmhouse hearth."},
-	"brine_road_coal": {"quest": "brine_road", "step": 2, "near": Vector2(320.0, 265.5), "kind": "lantern_lit", "name": "the ship's lamp", "verb": "Take a coal from",
+	"brine_road_coal": {"quest": "brine_road", "step": 3, "near": Vector2(320.0, 265.5), "kind": "lantern_lit", "name": "the ship's lamp", "verb": "Take a coal from",
 		"say": "The stern-lantern of the stranded ship, salt-crusted, still holding a little oil, and under it, a wick that catches from your lantern the moment it is offered. It burns white, and it throws no shadow on the salt."},
-	"brine_road_place": {"quest": "brine_road", "step": 6, "near": Vector2(364.0, 0.5), "kind": "place", "name": "the Spire's shutter", "verb": "Open or close", "conv": "story_brine_road",
+	"brine_road_place": {"quest": "brine_road", "step": 5, "near": Vector2(364.0, 0.5), "kind": "place", "name": "the Spire's shutter", "verb": "Open or close", "conv": "story_brine_road",
 		"say": "The Spire's shutter."},
 	"arches_keeper_coal": {"quest": "arches_keeper", "step": 2, "near": Vector2(-88.0, 503.5), "kind": "lantern_lit", "name": "the castellum's cresset", "verb": "Take a coal from",
 		"say": "The cresset on the castellum's crown, small and cold, still with a bed of black ash in it. When you touch your lantern to the ash a coal wakes, red, as if it had been waiting for any hand at all."},
-	"arches_keeper_place": {"quest": "arches_keeper", "step": 6, "near": Vector2(61.5, 358.5), "kind": "place", "name": "the keeper's cup", "verb": "Decide at", "conv": "story_arches_keeper",
+	"arches_keeper_place": {"quest": "arches_keeper", "step": 5, "near": Vector2(61.5, 358.5), "kind": "place", "name": "the keeper's cup", "verb": "Decide at", "conv": "story_arches_keeper",
 		"say": "The keeper's cup."},
 }
 
 const CONVS := {
-	"story_lanternwood_debt": {"name": "The Cutters' Debt", "start": [["qat:lanternwood_debt:6", "here"], ["", "gone"]], "nodes": {
-		"here": {"say": "You have read the place, walked the way and kept the light. What remains is a decision, and it is yours: nobody has asked it of the place before.", "who": "", "choices": [
+	"story_lanternwood_debt": {"name": "The Cutters' Debt", "start": [["qat:lanternwood_debt:4", "here"], ["", "gone"]], "nodes": {
+		"here": {"say": "The cap-lamp sits on the punt's gunwale, shining, unhurt by the long walk. Ebba is up at the landing's hut and has not come down. On the landing post a slate: OWED TO THE CUTTERS OF THE HOLLOW, ONE LIGHT, and under it, chalked and wiped and chalked again, PAID? PAID? The light is in your keeping now, and so is the question of whose it is.", "who": "", "choices": [
 			{"text": "Hang the cap-lamp in the punt's bow. Ebba keeps the light, and the debt.", "to": "bow"},
 			{"text": "Plant the cap on the shore, where it can grow.", "to": "shore"},
 			{"text": "Carry it back to the cutters' stone, and leave it where it was.", "to": "wood"},
@@ -291,8 +260,8 @@ const CONVS := {
 		"wood": {"say": "You turn round, and the lane is shorter going back than it was coming. You set the cap-lamp on its stone, and the Lanternwood, a long way off, goes a very little brighter. The debt was never Ebba's.", "who": "", "do": "qp:lanternwood_debt:wood,qa:lanternwood_debt", "next": ""},
 		"gone": {"say": "The place stands as you left it.", "who": "", "next": ""},
 	}},
-	"story_cairn_count": {"name": "The Cairns' Count", "start": [["qat:cairn_count:6", "here"], ["", "gone"]], "nodes": {
-		"here": {"say": "You have read the place, walked the way and kept the light. What remains is a decision, and it is yours: nobody has asked it of the place before.", "who": "", "choices": [
+	"story_cairn_count": {"name": "The Cairns' Count", "start": [["qat:cairn_count:5", "here"], ["", "gone"]], "nodes": {
+		"here": {"say": "The tower's coal burns in the niche under the south window. Behind you, down the whole length of the heath, a thousand cairns, and none of them counted to the end. A count is for something, or it is only a number.", "who": "", "choices": [
 			{"text": "Light a lamp in the tower's south window, facing the heath.", "to": "wick"},
 			{"text": "Carry a stone from the road and set it on the cairn alone at the tower's foot.", "to": "stone"},
 			{"text": "Say a name over the road, any name, and let the heath have it.", "to": "name"},
@@ -303,8 +272,8 @@ const CONVS := {
 		"name": {"say": "You say one aloud from the tower's steps: Isobel. It is a mare's name, and a pilgrim's, and the heath takes it without choosing. Out among the cairns, something that was counting loses its place, and starts, very gently, to count again from one.", "who": "", "do": "qp:cairn_count:name,qa:cairn_count", "next": ""},
 		"gone": {"say": "The place stands as you left it.", "who": "", "next": ""},
 	}},
-	"story_oak_memory": {"name": "What the Oak Remembers", "start": [["qat:oak_memory:6", "here"], ["", "gone"]], "nodes": {
-		"here": {"say": "You have read the place, walked the way and kept the light. What remains is a decision, and it is yours: nobody has asked it of the place before.", "who": "", "choices": [
+	"story_oak_memory": {"name": "What the Oak Remembers", "start": [["qat:oak_memory:5", "here"], ["", "gone"]], "nodes": {
+		"here": {"say": "The oak's ember sits in the farmhouse hearth and the kitchen smells of leaves. The cradle, the ink, the rope of acorns: the Larks kept the oak for nine generations without once seeing it. Now somebody has, and has sat its night, and has carried its fire home.", "who": "", "choices": [
 			{"text": "Take the ember back and leave a lantern burning in the oak's hollow.", "to": "oak"},
 			{"text": "Bury a coal at the root of the oldest tree on Hesper's farm.", "to": "root"},
 			{"text": "Shut the hollow's door. Some memories are kept best shut.", "to": "door"},
@@ -315,8 +284,8 @@ const CONVS := {
 		"door": {"say": "You walk back to the Hollow King and draw the root-door across the hall. The firelight inside narrows to a thread, and to nothing. The oak, forty-four yards of it, settles on its roots like a sleeper who has been told it is all right to dream.", "who": "", "do": "qp:oak_memory:door,qa:oak_memory", "next": ""},
 		"gone": {"say": "The place stands as you left it.", "who": "", "next": ""},
 	}},
-	"story_brine_road": {"name": "The Brine Road", "start": [["qat:brine_road:6", "here"], ["", "gone"]], "nodes": {
-		"here": {"say": "You have read the place, walked the way and kept the light. What remains is a decision, and it is yours: nobody has asked it of the place before.", "who": "", "choices": [
+	"story_brine_road": {"name": "The Brine Road", "start": [["qat:brine_road:5", "here"], ["", "gone"]], "nodes": {
+		"here": {"say": "The ship's coal burns in the Spire's lamp, and the shutter stands half closed, as the last lamplighter set it. On the sill a line of salt the width of a finger runs up to the glass: a road, in miniature, that came the whole way north on its own.", "who": "", "choices": [
 			{"text": "Open the shutter wide. The lamp is for the pans.", "to": "lamp"},
 			{"text": "Leave the shutter half closed. Some light should be kept in.", "to": "half"},
 			{"text": "Strew the salt back down the stair, where it came from.", "to": "salt"},
@@ -327,8 +296,8 @@ const CONVS := {
 		"salt": {"say": "You take a double handful from the sill and walk it south, strewing it back along the Spire's stair and out onto the road. The pans, a long way off, are a little less quiet. It is the sound of something being returned.", "who": "", "do": "qp:brine_road:salt,qa:brine_road", "next": ""},
 		"gone": {"say": "The place stands as you left it.", "who": "", "next": ""},
 	}},
-	"story_arches_keeper": {"name": "The Arches' Last Page", "start": [["qat:arches_keeper:6", "here"], ["", "gone"]], "nodes": {
-		"here": {"say": "You have read the place, walked the way and kept the light. What remains is a decision, and it is yours: nobody has asked it of the place before.", "who": "", "choices": [
+	"story_arches_keeper": {"name": "The Arches' Last Page", "start": [["qat:arches_keeper:5", "here"], ["", "gone"]], "nodes": {
+		"here": {"say": "The beacon burns white on the castellum's coal, and the keeper's pewter cup stands on the sill, full of nine winters' rain that never wet its rim. The column is all but closed. One line is left, and it is yours to write.", "who": "", "choices": [
 			{"text": "Read the keeper's last page aloud to the dry channel.", "to": "read"},
 			{"text": "Pour the cup of the last water into the channel.", "to": "pour"},
 			{"text": "Count the arches, and write the number on the keystone.", "to": "count"},

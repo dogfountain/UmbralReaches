@@ -75,7 +75,9 @@ static func _sack(cm: CreatureMesh, at: Vector3, s: float) -> void:
 
 
 static func _quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, col: Color) -> void:
-	var n := (b - a).cross(c - a).normalized()
+	# (30 Nov: Godot's front face is clockwise, whose right-hand normal points away from the viewer: (b - a) x (c - a) gave the
+	# cloth's top a downward normal and the front flap an inward one, so under the moon both read as their dark undersides.)
+	var n := (c - a).cross(b - a).normalized()
 	for p: Vector3 in [a, b, c, a, c, d]:
 		st.set_normal(n)
 		st.set_color(col)

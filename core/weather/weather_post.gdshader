@@ -9,7 +9,6 @@ render_mode blend_mix;
 uniform float frost = 0.0;
 uniform vec4 tint : source_color = vec4(0.0);
 uniform float vig = 0.0;
-uniform float clock = 0.0;
 uniform float aspect = 1.78;
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }

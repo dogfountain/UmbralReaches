@@ -83,6 +83,36 @@ Verbs: **C** clues, **T** tracks, **L** lantern_walk, **O** order, **V** vigil.
 - **Aud Corle, the lamp book:** rh_lamps -> wr_stand_down -> Relief. Reedholm's lamps go out one by one as the
   missing are named home; she writes the Sentry's name; the last page is blank on purpose.
 
+## The regional and favour tasks' shapes (30 Nov, ST-11)
+
+The ten regional long tasks (`quest_chains_regions.gd`, `_regions2.gd`, `_regions3.gd`) were one eight-step template (clues, tracks,
+find, lantern walk, clues, vigil, place, turn-in), and the seven favours in `quest_chains_favours2.gd` another (find, visit, clues,
+place, turn-in). No two of them share a step sequence now. C clues, T tracks, F find, W lantern walk, V vigil, D defend, O order,
+S slay, P place (the choice), U turn-in:
+
+| task | steps | what is its own |
+|---|---|---|
+| lanternwood_debt | C T F W P U | the walk out of the wood is the task; the landing's slate is in the choice |
+| cairn_count | C O T F W P U | stones set on the first cairns in the count's order |
+| oak_memory | T V F W C P U | the night sat at the oak's hall door before its fire is taken |
+| brine_road | C T D F W P U | hold the Salt Ship's stern-lantern while it takes |
+| arches_keeper | C T F W V P U | the night kept at the beacon |
+| rim_three | C T F W C P U | Brannoc's forty read at the stone; no night |
+| quarry_step | C T S F W P U | four hollowed cutters put down on the last bench |
+| foundry_tenor | T F W C V P U | straight to the Pits; the two fires read and kept at the forge |
+| rim_watch | C V T F W P U | the last watch stood at the Threshold, then the walk |
+| last_mile | T F W C P U | the mile walked in the dark first; read at Isolde's tower |
+| bet_letter | F C P U | (the empty "visit" step is gone from every favour) |
+| dorrit_ledger | F T C P U | the tenth sack's cart-ruts |
+| gwyn_cob | F C V P U | dusk at the ford |
+| tansy_stone | C F P U | Tansy's road read before the stone is fetched |
+| marra_count | C T P U | the column counted east |
+| gorse_eels | F C O P U | the weir's stakes drawn in the eels' order |
+| wystan_page | C V F P U | kneel at dusk where he knelt, then take the page |
+
+The four door tasks (`quest_chains_doors.gd`) are visit, clues, the choice, the night after it (vigil), the door's answer (place),
+turn-in: their separate payoff tasks are folded in. Old saves are moved once by `core/story/quest_migrate.gd` (zz/quest_migrate_test).
+
 ## Six signature quests (new)
 
 1. **Hearthward, "Three Knocks"** (Old Maud): C her three unsent letters; V her back door through the night as the

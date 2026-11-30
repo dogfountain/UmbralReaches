@@ -12,7 +12,6 @@ uniform sampler2D screen_tex : hint_screen_texture, filter_linear_mipmap;
 uniform float lens = 0.0;
 uniform float clock = 0.0;
 uniform float aspect = 1.78;
-uniform vec2 px = vec2(0.0008, 0.00125);   // one pixel in UV
 
 float h12(vec2 p) {
 	vec3 p3 = fract(vec3(p.xyx) * 0.1031);

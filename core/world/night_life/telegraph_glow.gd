@@ -104,6 +104,8 @@ func _process(delta: float) -> void:
 		_caster = null
 		_dur = 0.0
 	if _caster == null or _dur <= 0.0 or not Reg.enabled:
+		if not _light.visible:
+			return                                # (30 Nov: idle between fights, it set two light properties every frame)
 		_light.light_energy = move_toward(_light.light_energy, 0.0, delta * 14.0)
 		_light.visible = _light.light_energy > 0.02
 		return

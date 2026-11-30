@@ -1,15 +1,15 @@
 extends RefCounted
-## Two more long tasks for the night's last miles: the Rift's rim (The Watch on the Rim) and the summit's approach (Lamps for the Last Mile) (docs/STORY.md "the regions' long tasks"). Each is eight steps in the task verbs (clues, tracks,
-## lantern_walk, vigil, a choice at a place), a coal carried a long way through country that has not been walked with a light for nine winters,
-## and a thing left standing for the pick. Offered by an existing giver once their earlier task is handed in. House style (docs/LORE.md).
+## Two more long tasks for the night's last miles: the Rift's rim (The Watch on the Rim) and the summit's approach (Lamps for the Last Mile) (docs/STORY.md "the regions' long tasks"). Each has a coal carried a long way through country that has not been walked with a light for nine winters,
+## and a thing left standing for the pick (30 Nov, ST-11: its own shape each): the Watch stands the last watch at the Threshold
+## before the walk; the Last Mile is walked in the dark and read at the tower. Old saves: core/story/quest_migrate.gd MAPS. Offered by an existing giver once their earlier task is handed in. House style (docs/LORE.md).
 ## Registered through quest_chains_added.gd. No class_name.
 
 const ORDER := ["rim_watch", "last_mile"]
 
 const QUESTS := {
-	"rim_watch": {"name": "The Watch on the Rim", "giver": "coyle", "zone": "rift", "offer": true, "avail": "qd:ll_gate",
+	"rim_watch": {"name": "The Watch on the Rim", "giver": "coyle", "zone": "rift", "offer": true, "shape": 2, "avail": "qd:ll_gate",
 		"where": "Serjeant Coyle, at Lastlight's road gate",
-		"text": "Serjeant Coyle's postern has been shut nine winters against what knocks, and he has never once looked to the rim, where the knocking comes from. He has men enough for a watch, if they had a reason. Go down into the Rift to the Pilgrims' Threshold, at the foot of the pilgrims' stair, read what the last watch left, follow their way back up the Descent to the last bell's stone on the Lip, take its flame to the east gate, and decide whether Lastlight keeps a watch on the rim at all.",
+		"text": "Serjeant Coyle's postern has been shut nine winters against what knocks, and he has never once looked to the rim, where the knocking comes from. He has men enough for a watch, if they had a reason. Go down into the Rift to the Pilgrims' Threshold, at the foot of the pilgrims' stair, read what the last watch left, stand the watch they did not finish, follow their way back up the Descent to the last bell's stone on the Lip, take its flame to the east gate, and decide whether Lastlight keeps a watch on the rim at all.",
 		"steps": [
 			{"kind": "clues", "at": Vector2(450.6, -37.4), "r": 12.0, "need": 2, "label": "The Pilgrims' Threshold",
 				"text": "Read the Threshold for what the last watch left ({n}/{of} read)",
@@ -18,6 +18,12 @@ const QUESTS := {
 					{"key": "log", "at": Vector2(451.8, -39.8), "name": "a watch-log", "text": "A watch-log chained to a post: FIRST WATCH: SKY TURNING. SECOND WATCH: SKY TURNING. And so down the page, the same two words, every watch, every night, in a dozen hands. The last entry is in no hand at all, only a pen laid on the line."},
 					{"key": "cloak", "at": Vector2(451.4, -34.6), "name": "a watchman's cloak", "text": "A cloak on a peg, Lastlight's grey, with a watch-badge pinned to it: a lamp, and under the lamp, a door. The pin is bright. Whoever took the post did not leave in a hurry, and did not come back, and did not take their cloak."},
 				]},
+			{"kind": "vigil", "at": Vector2(450.6, -37.4), "r": 9.0, "time": 50.0, "gloom": 0.6, "label": "The Pilgrims' Threshold", "noun": "watch", "prop": "lantern_lit",
+				"waves": [{"at": 10.0, "kinds": ["husk"], "n": 2, "say": "Up off the crust come the ones the last watch was set against, slow, as if the log had called them."},
+					{"at": 26.0, "kinds": ["gaunt"], "n": 3, "say": "Something tall stands where the chapel's light ends and looks up through the star in the roof, and does not come in."},
+					{"at": 40.0, "kinds": ["husk"], "n": 2, "say": "Through the roof the sky turns. You find you have written it in the log yourself: SKY TURNING."}],
+				"held": "The watch is stood. The swept place under the roof's star is still swept, and the pen is no longer laid across the line: the line has your mark on it.", "away": "Go back to the chapel. A watch is kept at its post, or it is not kept.",
+				"text": "Stand the last watch at the Threshold, where the log stops ({t} s)"},
 			{"kind": "tracks", "r": 12.0, "label": "The Descent",
 				"text": "Follow the watch's way back up the Descent to the last bell's stone on the Lip ({n}/{of})",
 				"marks": [
@@ -31,23 +37,10 @@ const QUESTS := {
 				"relight": "Take another flame from the candle at the last bell's stone.",
 				"arrive": "You light the east gate's wick from the rim's flame. The postern, for the first time in nine winters, has a light on its inside, and the dark on the other side of the wood, you could swear, leans toward it, politely, like a guest at a window.",
 				"text": "Carry the rim's flame from the Lip to Lastlight's east gate. Walk it, the whole way: a run, a roll, a blow or deep water puts it out"},
-			{"kind": "clues", "at": Vector2(508.25, 73.25), "r": 12.0, "need": 2, "label": "The east gate",
-				"text": "Read the east gate for what Coyle has been guarding ({n}/{of} read)",
-				"clues": [
-					{"key": "bar", "at": Vector2(505.85, 74.85), "name": "the gate's bar", "text": "The bar is as thick as a waist, iron-shod, and has a sheen along its length where nine winters of hands have tested it. Every test is the same height: the height of a man afraid to find it loose."},
-					{"key": "rota", "at": Vector2(508.25, 75.65), "name": "the watch rota", "text": "A rota nailed to the guardhouse wall: eleven names, in rows, with a dozen different hands crossing them off. The twelfth row is blank, and a name has been written in and rubbed out: Coyle. He did not want to put himself on his own list."},
-					{"key": "door", "at": Vector2(510.65, 76.45), "name": "a door in the wood", "text": "A small door cut in the gate, a postern, with a hand's width of draught under it, and in the draught, on the far side, someone has laid a flat stone. It was set there from outside, as a doorstep, by something polite."},
-				]},
-			{"kind": "vigil", "at": Vector2(508.25, 73.25), "r": 9.0, "time": 60.0, "gloom": 0.6, "label": "The east gate", "noun": "gate", "prop": "lantern_lit",
-				"waves": [{"at": 12.0, "kinds": ["husk"], "n": 2, "say": "The knocking comes, four slow knocks, in the Nave's cadence, and stops."},
-					{"at": 28.0, "kinds": ["gaunt"], "n": 3, "say": "Something tall on the far side leans on the gate and does not push."},
-					{"at": 44.0, "kinds": ["husk"], "n": 2, "say": "The wick leans toward the postern. The postern does not lean back."}],
-				"held": "The east gate's wick burns steady through the night, and the knocking, four slow knocks, comes once at dawn, and is answered by nothing, and is satisfied.", "away": "Go back to the gate. A watch is kept at the place it was set.",
-				"text": "Keep the rim's flame at the east gate through the night ({t} s)"},
 			{"kind": "place", "text": "Decide whether Lastlight keeps a watch on the rim: send a watch up, take the watch down, or leave the gate lit and the rim alone"},
-			{"kind": "turnin", "who": "coyle", "text": "Tell Coyle what the count came to"},
+			{"kind": "turnin", "who": "coyle", "text": "Tell Coyle whether the rim keeps a watch"},
 		],
-		"alt": {"up": {7: "Tell Coyle the watch goes up with a broom"}, "down": {7: "Tell Coyle the watch comes down"}, "gate": {7: "Tell Coyle the gate stays lit"}},
+		"alt": {"up": {6: "Tell Coyle the watch goes up with a broom"}, "down": {6: "Tell Coyle the watch comes down"}, "gate": {6: "Tell Coyle the gate stays lit"}},
 		"reward": {"ash": 40, "items": {"relic_fragment": 2, "ember_shard": 1}},
 		"choose": [{"set": "kindler", "slot": "lantern", "rarity": 3}, {"set": "bell", "slot": "focus", "rarity": 3}, {"set": "tally", "slot": "girdle", "rarity": 3}],
 		"leaves": {"up": {"at": Vector2(507.75, 71.75), "prop": "lantern_lit"}, "down": {"at": Vector2(507.75, 71.75), "prop": "page"}, "gate": {"at": Vector2(507.75, 71.75), "prop": "lantern_lit"}},
@@ -55,17 +48,10 @@ const QUESTS := {
 			"down": "Coyle closed the log and sat on the guardhouse bench with it on his knees. 'Still,' he said. 'It says still.' He did not look as if he believed it, and did not look as if he minded. 'A watch that is stood down is not a watch that failed. It is a watch that was told it could go home.'",
 			"gate": "'Lit.' Coyle looked at the wick for a long time. 'I have been afraid of that gate for nine winters.' He pulled his chair to the postern, and sat down in front of it with a cup of tea, facing the draught. 'If something is going to knock, I should like to be sitting down.'",
 			"": "The count was left as it was."}},
-	"last_mile": {"name": "Lamps for the Last Mile", "giver": "isolde", "zone": "summit", "offer": true, "avail": "qd:ll_oil",
+	"last_mile": {"name": "Lamps for the Last Mile", "giver": "isolde", "zone": "summit", "offer": true, "shape": 2, "avail": "qd:ll_oil",
 		"where": "Old Isolde, in the lamp tower at Lastlight",
-		"text": "Isolde has kept the last lamp sixty years, and the last mile past it, from the Crossing's foot to the summit's ward, has never had a lamp of its own: the Order forbade them, by Edict II, and every pilgrim walked it in the dark. She wants the mile lit before she dies, or at least begun. Walk it first: read what the pilgrims left at the Crossing's foot, on the Lip, and count the mile to the ward. Take a coal from the cold lamp at the head of the Ward Stair, carry it back to her tower, and decide what the last mile's lamps are to say.",
+		"text": "Isolde has kept the last lamp sixty years, and the last mile past it, from the Crossing's foot to the summit's ward, has never had a lamp of its own: the Order forbade them, by Edict II, and every pilgrim walked it in the dark. She wants the mile lit before she dies, or at least begun. Walk it first, in the dark, from the Lip to the ward, and count the places the Order cut for lamps. Take a coal from the cold lamp at the head of the Ward Stair, carry it back to her tower, and decide what the last mile's lamps are to say.",
 		"steps": [
-			{"kind": "clues", "at": Vector2(463.0, -6.5), "r": 12.0, "need": 2, "label": "The Crossing's foot",
-				"text": "Read the Crossing's foot for what the pilgrims did in the dark ({n}/{of} read)",
-				"clues": [
-					{"key": "shoes", "at": Vector2(466.6, -4.4), "name": "a heap of shoes", "text": "A heap of shoes at the head of the Descent, hundreds, left by pilgrims who took them off to go up barefoot, as the Order asked. They are arranged in pairs, each pair side by side, toes toward the Stair. Nobody has disturbed them. The leather, nine winters on, is still soft."},
-					{"key": "candle", "at": Vector2(468.4, -8.0), "name": "a stub of candle", "text": "A stub of candle in a gap of the parapet, unlit, with a note under it: I BROUGHT THIS AGAINST THE EDICT. I COULD NOT MAKE MYSELF LIGHT IT. I HAVE LEFT IT HERE FOR SOMEONE BRAVER. It has been left, on a ledge, in the dark, by a person afraid of a rule."},
-					{"key": "slate", "at": Vector2(464.6, -9.4), "name": "a slate of names", "text": "A slate nailed to the rock beside the stair-head: NAMES OF THE ONES WHO WALKED THE LAST MILE WITH NO LAMP. A column of fourteen hundred. Beneath it, newly scratched, a name, and another, and another: the ones who came after, and did it anyway."},
-				]},
 			{"kind": "tracks", "r": 12.0, "label": "The last mile",
 				"text": "Walk the last mile from the Crossing's foot to the ward, in the dark, counting the places for a lamp ({n}/{of})",
 				"marks": [
@@ -87,16 +73,10 @@ const QUESTS := {
 					{"key": "stair", "at": Vector2(509.25, 71.65), "name": "the tower's stair", "text": "The tower's stair, ninety steps, with a handrail worn by her hand, and at the top a window facing north. From the window you can see the whole mile, and the sockets, and the dark, and the Crowns behind it, black on a still sky."},
 					{"key": "cup", "at": Vector2(511.65, 72.45), "name": "a cup left out", "text": "A cup of tea at the window, left out, cold, and beside it a second cup, clean, turned down. She has laid a place for the lamplighter who will come. She laid it nine winters ago, and again each dusk."},
 				]},
-			{"kind": "vigil", "at": Vector2(509.25, 69.25), "r": 9.0, "time": 60.0, "gloom": 0.6, "label": "The lamp tower", "noun": "tower", "prop": "lantern_lit",
-				"waves": [{"at": 12.0, "kinds": ["husk"], "n": 2, "say": "The last mile's dead come down it, barefoot, in a long file, and stop at the tower's light."},
-					{"at": 28.0, "kinds": ["gaunt"], "n": 3, "say": "Something very tall waits at the mile's far end, and does not walk it."},
-					{"at": 44.0, "kinds": ["husk"], "n": 2, "say": "The two flames in the lamp lean together, and the mile beyond them seems very slightly nearer."}],
-				"held": "The two lamps burn as one at the top of Isolde's tower. Down the mile, a very small light, a socket's width, answers.", "away": "Go back to the tower. A lamp is kept at the place it was lit.",
-				"text": "Keep the Crossing's coal beside the tower's flame through the night ({t} s)"},
 			{"kind": "place", "text": "Decide what the last mile's lamps say: light the first socket, light every one, or leave one dark"},
-			{"kind": "turnin", "who": "isolde", "text": "Tell Isolde what the count came to"},
+			{"kind": "turnin", "who": "isolde", "text": "Tell Isolde what the lamps will say"},
 		],
-		"alt": {"first": {7: "Tell Isolde the first lamp is lit"}, "all": {7: "Tell Isolde all nineteen are lit"}, "dark": {7: "Tell Isolde the last socket is left dark"}},
+		"alt": {"first": {5: "Tell Isolde the first lamp is lit"}, "all": {5: "Tell Isolde all nineteen are lit"}, "dark": {5: "Tell Isolde the last socket is left dark"}},
 		"reward": {"ash": 40, "items": {"relic_fragment": 2, "ember_shard": 1}},
 		"choose": [{"set": "kindler", "slot": "lantern", "rarity": 3}, {"set": "bell", "slot": "focus", "rarity": 3}, {"set": "tally", "slot": "girdle", "rarity": 3}],
 		"leaves": {"first": {"at": Vector2(511.75, 69.75), "prop": "lantern_lit"}, "all": {"at": Vector2(511.75, 69.75), "prop": "lantern_lit"}, "dark": {"at": Vector2(511.75, 69.75), "prop": "lantern"}},
@@ -107,19 +87,19 @@ const QUESTS := {
 }
 
 const PICKUPS := {
-	"rim_watch_coal": {"quest": "rim_watch", "step": 2, "near": Vector2(459.4, -4.6), "kind": "lantern_lit", "name": "the last bell's candle", "verb": "Take a flame from",
+	"rim_watch_coal": {"quest": "rim_watch", "step": 3, "near": Vector2(459.4, -4.6), "kind": "lantern_lit", "name": "the last bell's candle", "verb": "Take a flame from",
 		"say": "The candle at the last bell's stone burns the colour of milk, in no wind. When you touch your lantern to it, the flame takes without a flicker, and the candle goes on burning as if you had not touched it. A watch-flame is a thing that can be shared without being lessened."},
-	"rim_watch_place": {"quest": "rim_watch", "step": 6, "near": Vector2(507.25, 71.25), "kind": "place", "name": "the east gate", "verb": "Decide at", "conv": "story_rim_watch",
+	"rim_watch_place": {"quest": "rim_watch", "step": 5, "near": Vector2(507.25, 71.25), "kind": "place", "name": "the east gate", "verb": "Decide at", "conv": "story_rim_watch",
 		"say": "The east gate."},
-	"last_mile_coal": {"quest": "last_mile", "step": 2, "near": Vector2(461.8, -66.6), "kind": "lantern_lit", "name": "the cold lamp at the head of the Ward Stair", "verb": "Take a coal from",
+	"last_mile_coal": {"quest": "last_mile", "step": 1, "near": Vector2(461.8, -66.6), "kind": "lantern_lit", "name": "the cold lamp at the head of the Ward Stair", "verb": "Take a coal from",
 		"say": "A lamp at the head of the Ward Stair, under the ward, cold, a bed of black ash in it. It is the only lamp the Order allowed on the last mile, and it was never lit. When you touch your lantern to the ash a coal wakes, as if it had been tidied and left for an occasion."},
-	"last_mile_place": {"quest": "last_mile", "step": 6, "near": Vector2(511.25, 69.25), "kind": "place", "name": "the tower's window", "verb": "Decide at", "conv": "story_last_mile",
+	"last_mile_place": {"quest": "last_mile", "step": 4, "near": Vector2(511.25, 69.25), "kind": "place", "name": "the tower's window", "verb": "Decide at", "conv": "story_last_mile",
 		"say": "The tower's window."},
 }
 
 const CONVS := {
-	"story_rim_watch": {"name": "The Watch on the Rim", "start": [["qat:rim_watch:6", "here"], ["", "gone"]], "nodes": {
-		"here": {"say": "You have read the place, walked the way and kept the light. What remains is a decision, and it is yours: nobody has asked it of the place before.", "who": "", "choices": [
+	"story_rim_watch": {"name": "The Watch on the Rim", "start": [["qat:rim_watch:5", "here"], ["", "gone"]], "nodes": {
+		"here": {"say": "The rim's flame burns on the inside of the east gate, and the bar is down, and beyond it the draught breathes under the postern. Down on the rim a watch-log has a new last line, in your hand.", "who": "", "choices": [
 			{"text": "Send a watch up to the Threshold, with a lamp, and a broom.", "to": "up"},
 			{"text": "Take the watch down. The rim has been watched enough.", "to": "down"},
 			{"text": "Leave the east gate lit, and the rim alone. Let whatever knocks see the light.", "to": "gate"},
@@ -130,8 +110,8 @@ const CONVS := {
 		"gate": {"say": "You leave the wick burning in the gate's lantern and go. Whatever is on the far side may come to the postern if it wishes, and find a lit window, and a stone doorstep, and no one there to be afraid of it.", "who": "", "do": "qp:rim_watch:gate,qa:rim_watch", "next": ""},
 		"gone": {"say": "The place stands as you left it.", "who": "", "next": ""},
 	}},
-	"story_last_mile": {"name": "Lamps for the Last Mile", "start": [["qat:last_mile:6", "here"], ["", "gone"]], "nodes": {
-		"here": {"say": "You have read the place, walked the way and kept the light. What remains is a decision, and it is yours: nobody has asked it of the place before.", "who": "", "choices": [
+	"story_last_mile": {"name": "Lamps for the Last Mile", "start": [["qat:last_mile:4", "here"], ["", "gone"]], "nodes": {
+		"here": {"say": "The Crossing's coal burns beside a flame sixty years old, and Isolde's plan lies open at the last quire: a mile, nineteen sockets, ruled and measured and never shown. You have walked every one of them in the dark.", "who": "", "choices": [
 			{"text": "Light the first socket only, at the Crossing's foot, and let the rest follow.", "to": "first"},
 			{"text": "Light all nineteen, in one night, with Isolde's plan in your hand.", "to": "all"},
 			{"text": "Light all but one. Leave the nineteenth dark, for whoever is last.", "to": "dark"},

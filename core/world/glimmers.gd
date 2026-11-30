@@ -31,10 +31,11 @@ func _ready() -> void:
 	# fireflies the wildlife's: small, few, by water.)
 	if not skip_shards:
 		_scatter_shards()
-	if root != null:
-		SeatProps.seat(self)
-		WorldLanes.cull_scatter(self)           # buds, shards and caps scattered above, too
+	# (30 Nov: SeatProps.seat(self) and WorldLanes.cull_scatter(self) ran here: both look only at MultiMeshes and "Hero*"
+	# meshes, and this node holds lights and, with the shards on, one MeshInstance: they did nothing but build the lanes' site
+	# bounds once more. Removed.)
 	_fade_own_lights()
+	set_process(not _pulses.is_empty())        # (30 Nov: with no cap lit and the shards off it looped an empty list every frame)
 	if root != null and root.has_method("refresh_lights"):
 		root.refresh_lights()
 

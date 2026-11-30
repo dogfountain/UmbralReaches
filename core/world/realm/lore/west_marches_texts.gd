@@ -70,7 +70,7 @@ const PLACE_INFO := {
 	"sorrow": {"name": "The Sorrow's Banks", "line": "grey with ash until the weir",
 		"text": "The river down from the Crowns, and the alder banks along it. It runs grey with ash and does not clear until Weirford's weir. A saint's shrine stands half-drowned in the shallows, and the fords are watched by the drowned."},
 	"plinth": {"name": "The Empty Plinth", "line": "his feet are still on it",
-		"text": "A moss valley under the Crowns where the Order's colossus of its first Hierarch stood for forty years. The plinth is whole and the stone feet are still on it, cut through at the ankle. The Marches pulled him down in the Night and hauled him south on rollers. The furrow has not grown over."},
+		"text": "A moss valley under the Crowns where the Order's colossus of its Hierarch stood for forty years. The plinth is whole and the stone feet are still on it, cut through at the ankle. The Marches pulled him down in the Night and hauled him south on rollers. The furrow has not grown over."},
 	"siege": {"name": "The Siege Lines", "line": "they could not take the gates, so they took the Hierarch",
 		"text": "Nine rings of earthwork and palisade dug by the Marches round the Order's fallen Hierarch, a colossus on its back, one hand open, the head split like a bell. Rotted trebuchets are cocked on it still, and a four-storey siege tower stands where it was left. Something is still speaking in the skull. The war-band has not stood down."},
 }

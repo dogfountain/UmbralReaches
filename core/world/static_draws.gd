@@ -889,11 +889,32 @@ static func _has_inst(m: Material) -> bool:
 			var sh := (cur as ShaderMaterial).shader
 			var id := sh.get_instance_id()
 			if not _inst_cache.has(id):
-				_inst_cache[id] = sh.code.contains("instance uniform")
+				_inst_cache[id] = _code_has_inst(sh.code, 0)
 			if bool(_inst_cache[id]):
 				return true
 		cur = cur.next_pass
 		depth += 1
+	return false
+
+
+## (30 Nov: the test read only the shader's own text, so an instance uniform declared in an include (cloth_push, robe_sim,
+## grunt_pbr_body) was missed and a mesh wearing one would have been drawn with the uniform's default. Includes are read too.)
+static func _code_has_inst(code: String, depth: int) -> bool:
+	if code.contains("instance uniform"):
+		return true
+	if depth > 4 or not code.contains("#include"):
+		return false
+	for line in code.split("\n"):
+		var l := line.strip_edges()
+		if not l.begins_with("#include"):
+			continue
+		var q0 := l.find("\"")
+		var q1 := l.rfind("\"")
+		if q0 < 0 or q1 <= q0:
+			continue
+		var inc := load(l.substr(q0 + 1, q1 - q0 - 1)) as ShaderInclude
+		if inc != null and _code_has_inst(inc.code, depth + 1):
+			return true
 	return false
 
 

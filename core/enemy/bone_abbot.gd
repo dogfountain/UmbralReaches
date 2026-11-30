@@ -32,7 +32,6 @@ extends Ossuant
 ## breast (two bursts break the Requiem; one breaks Raise the Faithful), the phase floors.
 
 const ClipRig := preload("res://core/enemy/clip_rig.gd")
-const VillagerBossRig := preload("res://core/enemy/villager_boss_rig.gd")
 const ChanterScript := preload("res://core/enemy/chanter.gd")
 const TallyScript := preload("res://core/enemy/tally_reliquary.gd")
 const Kit := preload("res://core/life/secrets/kit.gd")

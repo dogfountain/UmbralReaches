@@ -273,7 +273,9 @@ func _build_graphics(p: VBoxContainer) -> void:
 	_glow_btn = _check(p, "Glow", "Light bleed from fires, glimmers and the sky", func(v: bool) -> void:
 		Settings.glow_enabled = v
 		_custom())
-	_night_btn = _check(p, "Living Night", "The night's moon course and eclipse, windows that light and go dark, far landmark lights, moths and drifting mist", func(v: bool) -> void:
+	# (30 Nov: the hint is the tooltip too; it now lists what the switch really holds: core/world/night_life/night_life.gd and
+	# every system that reads night_registry `enabled`, folk_stage.gd's thinner crowd and moon_course.gd's hour included)
+	_night_btn = _check(p, "Living Night", "The night's light and life: the moon's course, its veils and the eclipse; the hour on the minimap; windows that light and go dark; far fire and landmark lights; cold lights on secrets not yet found; moths, bats and drifting mist; the glow of blows and of casts winding up. Off costs less: the moon holds still, fewer townsfolk are out, and the night itself still turns", func(v: bool) -> void:
 		Settings.night_life = v
 		Settings.apply())
 	_grade_btn = _check(p, "Colour Grade", "The night's tint and the gloom vignette (%s)" % InputSetup.live_label("toggle_grade", false, "F1"), func(v: bool) -> void:
@@ -384,7 +386,7 @@ func _build_controls(p: VBoxContainer) -> void:
 ## pad players, whose tabs are LT / RT and pages LB / RB).
 func _fixed_text() -> void:
 	if _fixed_line != null:
-		_fixed_line.text = Foot.pick("Fixed: look with the mouse   ·   Esc / F2 the pause menu   ·   in the character screen, 1 - 4 the tabs and Q / E the pages",
+		_fixed_line.text = Foot.pick("Fixed: look with the mouse   ·   Esc / F2 the pause menu   ·   in the character screen, 1 - 5 the tabs and Q / E the pages",      # (30 Nov: five tabs, the Count the fifth)
 			"Fixed: look with the right stick   ·   [Menu] the pause menu   ·   in the character screen, [LT] [RT] the tabs and [LB] [RB] the pages")
 
 
@@ -754,7 +756,7 @@ func _input(event: InputEvent) -> void:
 		else:
 			open_pause()
 		get_viewport().set_input_as_handled()
-	elif _root.visible and (event.is_action_pressed("release_mouse") or (event is InputEventJoypadButton and event.is_action_pressed("ui_cancel"))):
+	elif _root.visible and event is InputEventJoypadButton and event.is_action_pressed("ui_cancel"):
 		back()
 		get_viewport().set_input_as_handled()
 	elif _root.visible and not _panel.visible:

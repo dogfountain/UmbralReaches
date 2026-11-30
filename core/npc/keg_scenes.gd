@@ -22,6 +22,7 @@ extends Node3D
 const Voice := preload("res://core/npc/npc_voice.gd")
 const Reg := preload("res://core/world/night_life/night_registry.gd")
 const Clock := preload("res://core/life/settle/settle_clock.gd")
+const TickPhase := preload("res://core/util/tick_phase.gd")
 const RATE := 22050
 const KEG := Vector3(18.0, 0.0, 30.2)        ## the room's middle (as _near)
 const FIGHT_R := 18.0
@@ -68,6 +69,7 @@ func _ready() -> void:
 	add_to_group("keg_scenes")
 	_rng.seed = 7341
 	_wait = _rng.randf_range(25.0, 45.0)
+	_poll = TickPhase.first(self, 0.5)            # (30 Nov: the 2 Hz check keeps its own phase, not the frame every other one fires on)
 	_sfx["clack"] = _make_clack()
 	_sfx["thump"] = _make_thump()
 	Events.gloom_tide.connect(_on_tide)
@@ -191,7 +193,7 @@ func _process(delta: float) -> void:
 	_poll -= delta
 	if _poll > 0.0:
 		return
-	_poll = 0.5
+	_poll = TickPhase.next(_poll, 0.5)
 	busy = _busy_now()
 	_wait -= 0.5 * (1.0 + busy)                   # a full room starts something twice as soon
 	if _wait > 0.0:

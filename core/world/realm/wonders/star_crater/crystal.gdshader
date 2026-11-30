@@ -51,8 +51,6 @@ void fragment() {
 	vec3 R = reflect(-vw, wn);
 	float gs = max(dot(R, L), 0.0);
 	float gm = max(dot(R, normalize(moon)), 0.0);
-	// (AgX lifts the low end a long way: 0.03 already reads as a mid blue, so the clear glass sits near 0.01 and
-	// only the root, the edges and the glints climb towards 1)
 	// the body lit from within: the crystal's own colour, every facet its own value, darkest in the thick middle
 	// of a face (AgX lifts the low end a long way: 0.05 already reads as a clear mid blue)
 	vec3 em = tint * (0.045 + 0.07 * fk) * mix(1.45, 0.55, smoothstep(0.0, 0.9, e)) * mix(0.85, 1.4, fres) * mix(1.0, 1.9, (1.0 - up) * (1.0 - up));
@@ -76,8 +74,8 @@ void fragment() {
 		if (ripple > 0.5) {
 			// fused glass: dark bands where it flowed and set, paler ones between, a few cracks lit cold from inside
 			float flow = sin((wp.x * 0.8 + wp.z * 0.6) * 4.0 + 1.8 * sin(wp.z * 1.1) + 1.5 * sin(wp.x * 0.7));
-			float band = smoothstep(-0.2, 0.9, flow);
-			em = mix(em * 0.55, em * 1.25 + milk * 0.025, band);
+			float fband = smoothstep(-0.2, 0.9, flow);      // (30 Nov: was a second `band`, shadowing the one above)
+			em = mix(em * 0.55, em * 1.25 + milk * 0.025, fband);
 			em += milk * smoothstep(0.86, 1.0, flow) * 0.06;
 			// a crack or two: the borders between a few big cells, only those of the cells picked to have split
 			vec2 cq = wp.xz * 0.32 + 3.1;

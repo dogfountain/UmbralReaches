@@ -1,7 +1,7 @@
 extends Node3D
 ## r36 the Kindled Watch (docs/critique/r36_plan.md, step 4): small posts on the roads between the far
-## countries, each held by three watchmen with swords (villager rigs; the village's chop and kneel
-## poses). While the wanderer is near, the dark comes at a post every so often: a handful of hollowed
+## countries, each held by three watchmen with swords (villager rigs; their swordplay and their fall are
+## villager_fence.gd's poses: 30 Nov, NPC-14, they fought with the woodcutter's chop and fell to a prayer's kneel). While the wanderer is near, the dark comes at a post every so often: a handful of hollowed
 ## walk in from the dark and go for the watchmen (Enemy.focus). The watchmen meet them blade to
 ## blade; the wanderer can help. A post that holds pays grave ash and its favour (every third hold, a
 ## piece of gear from its quartermaster); a post whose watchmen are all down falls for a while.
@@ -29,7 +29,8 @@ const REACH := 1.8
 const GUARD_R := 14.0            ## watchmen leave the post for foes this close to it
 const FALLEN_FOR := 150.0
 const SEE_FIRST := 10.0          ## seconds inside the ring before the dark may come
-const SWING := 1.7               ## the village's chop cycle; the cut lands at 0.62 of it
+const SWING := 1.7               ## a watchman's cut cycle (villager_fence.gd SWING); the blow lands at 0.62 of it
+const StaffSfx := preload("res://core/vfx/staff_sfx.gd")
 
 var id := ""
 var title := ""
@@ -48,6 +49,7 @@ var _swing_t: Array[float] = []
 var _fallen_t := 0.0
 var _in_assault := false
 var _light: OmniLight3D
+var _hp_max := HP                ## a watchman's life here (HP x the country's watch_hp_mult)
 
 
 func setup(wid: String, d: Dictionary, village: Node) -> void:
@@ -125,7 +127,8 @@ func _wake() -> void:
 		v.global_position = _ground(global_position + _posts[i])
 		v.call("hold", "idle", v.global_position + face * 5.0)
 		men.append(v)
-		hp.append(HP * ReachState.watch_hp_mult(global_position))
+		_hp_max = HP * ReachState.watch_hp_mult(global_position)
+		hp.append(_hp_max)
 		_swing_t.append(0.0)
 
 
@@ -240,13 +243,15 @@ func _fight(delta: float) -> void:
 			v.set("follow", foe.global_position - to.normalized() * (REACH - 0.4))
 			_swing_t[m] = 0.0
 		else:
-			if String(v.get("act")) != "chop" or not bool(v.get("pinned")):
-				v.call("hold", "chop", foe.global_position)
+			if String(v.get("act")) != "fence" or not bool(v.get("pinned")):
+				v.call("hold", "fence", foe.global_position)
 				_swing_t[m] = 0.0
 			(_village.get("anchors") as Dictionary)["@block_" + String(v.get("id"))] = foe.global_position + Vector3.UP * 0.6
 			var was := fposmod(_swing_t[m], SWING) / SWING
 			_swing_t[m] += delta
 			var now := fposmod(_swing_t[m], SWING) / SWING
+			if was < 0.55 and now >= 0.55:
+				StaffSfx.play("swish", v.global_position + Vector3.UP * 1.2, -8.0, 0.78)      # the blade through the air
 			if was < 0.62 and now >= 0.62:
 				foe.take_hit(CUT, v)               # from the watchman: the hollowed flinches away from the blade
 				Vfx.burst(foe.global_position + Vector3.UP, Color(0.9, 0.85, 0.8), {"count": 6, "life": 0.3, "speed": Vector2(1.0, 3.0), "size": 0.03, "gravity": -6.0})
@@ -301,7 +306,7 @@ func _go_post(m: int) -> void:
 func _down(m: int) -> void:
 	var v := men[m]
 	v.set_meta(&"down", true)
-	v.call("hold", "kneel", v.global_position + face)
+	v.call("hold", "downed", v.global_position + face)        # beaten to a knee, leaning on his sword (villager_fence.gd)
 	for e in _wave:
 		if is_instance_valid(e) and (e as Enemy).focus == v:
 			(e as Enemy).focus = _standing_man()
@@ -333,7 +338,7 @@ func _held() -> void:
 	Events.toast.emit(line)
 	Travel.save_soon()
 	for m in men.size():
-		hp[m] = minf(HP, hp[m] + HP * 0.5)
+		hp[m] = minf(_hp_max, hp[m] + _hp_max * 0.5)     # (30 Nov: capped at the bare HP, so a hardier country's watch lost its extra life on a hold)
 		if hp[m] > 0.0 and is_instance_valid(men[m]):
 			men[m].set_meta(&"down", false)
 
@@ -352,11 +357,11 @@ func _fall() -> void:
 func _rise() -> void:
 	# one after another, a short rise rather than a pop from kneel to idle at full health
 	for m in men.size():
-		hp[m] = HP * 0.3
+		hp[m] = _hp_max * 0.3
 		await get_tree().create_timer(0.7 * float(m + 1), true, true).timeout
 		if not is_instance_valid(self) or m >= men.size() or hp.size() <= m:
 			return
-		hp[m] = HP
+		hp[m] = _hp_max
 		if is_instance_valid(men[m]):
 			men[m].set_meta(&"down", false)
 			men[m].call("hold", "idle", men[m].global_position + face * 5.0)

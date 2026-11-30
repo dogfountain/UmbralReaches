@@ -79,6 +79,12 @@ uniform float lamp_gain = 2.24;                  // a fire lights the dark groun
                                                  // LightPolicy (WARM_LIFT), so a fire's pool on the ground is as it was and the walls and folk by it take more
                                                  // (cold local lights, the bounce and the lantern, light the ground a fifth less than before)
 uniform float lamp_untint = 0.75;
+// The far land's geomorph (30 Nov, the visuals audit LL-26; terrain_tiles.gd): x the distance at which a 2 m tile hands over to its
+// 4 m twin (StreamingQuality.land_far_begin; 0 = off: --no-far-land, or before the tiles), y the band (m) a vertex eases over.
+// Distances are to flora_cam (the main camera, flora_cam.gd), not CAMERA_POSITION_WORLD: a shadow pass's camera is the light's, and
+// a vertex must sit in the same place in the shadow map as on screen.
+global uniform vec2 land_morph;
+global uniform vec3 flora_cam;
 // FAR CLOUD SHADOWS (30 Nov, the visuals audit VIS-4). The cloud shadows are a shadow-only quad in the moon's map, so they ended
 // with the map's reach (LightPolicy.MOON_FAR, 22-44 m): the land round the player dimmed and brightened as one, with a ring where it
 // stopped. Past the reach the ground evaluates the same noise itself (core/world/cloud_shadow.gdshader: same hash, same octaves,
@@ -90,7 +96,14 @@ uniform vec2 cloud_far_drift = vec2(0.0);
 uniform float cloud_far_scale = 0.0085;          // = cloud_shadow.gdshader `scale`
 uniform float cloud_far_soft = 0.16;             // = its `soft`
 global uniform vec3 moon_dir_w;                  // toward the moon (light_director.gd)
-global uniform float flora_shadow_end;           // the moon's shadow reach + 8 m (LightPolicy._moon)                // how much of the cold grade is undone for positional lights
+global uniform float flora_shadow_end;           // the moon's shadow reach + 8 m (LightPolicy._moon)
+// FAR MOON SHADOWS (30 Nov, the visuals audit VIS-4; core/world/realm/far_shadow.gd): past the shadow map's reach the ground takes the
+// moon off by a baked mask of the terrain and the tall crowns marched toward the moon (4 m a texel). r = how high over the ground the
+// shadow reaches at a texel, g = the ground's height there; rect = x0 z0 1/w 1/d; on 0 = no mask (Shadows Off, the moon down,
+// headless, before the first bake).
+global uniform sampler2D far_shadow_tex;
+global uniform vec4 far_shadow_rect;
+global uniform float far_shadow_on;
 // The Ashen Rift's scorch (core/world/realm/rift/scorch.gd sets these): a map over scorch_rect (x0 z0 x1 z1),
 // r pale ash drift, g cooled lava flow (0 at its margin .. 1 on its spine), b heat left in it, a burn.
 uniform sampler2D scorch_tex : filter_linear, repeat_disable, hint_default_black;
@@ -165,6 +178,22 @@ vec2 rot(vec2 p, float a) {
 }
 
 void vertex() {
+	// the geomorph: a 2 m tile's vertex eases onto the 4 m surface (its target is in CUSTOM0..2, terrain_tiles.gd _morph_arrays) and is
+	// exactly on it by `land_morph.x - R` (CUSTOM0.y: R, its distance to the farthest tile centre it belongs to, plus a margin), so the
+	// tile's swap to its twin at land_morph.x is a cut with nothing to see. Meshes without the data read CUSTOM0 = 0 and are untouched.
+	if (CUSTOM0.y > 0.0 && land_morph.x > 0.0) {
+		float md = distance((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz, flora_cam);
+		float mend = land_morph.x - CUSTOM0.y;
+		float mk = smoothstep(mend - land_morph.y, mend, md);
+		if (mk > 0.0) {
+			VERTEX.y += CUSTOM0.x * mk;
+			vec3 mn = vec3(CUSTOM0.z, sqrt(max(1.0 - dot(CUSTOM0.zw, CUSTOM0.zw), 0.0)), CUSTOM0.w);
+			NORMAL = normalize(mix(NORMAL, mn, mk));
+			COLOR = mix(COLOR, CUSTOM1, mk);
+			UV = mix(UV, CUSTOM2.xy, mk);
+			UV2 = mix(UV2, CUSTOM2.zw, mk);
+		}
+	}
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	wnrm = normalize(MODEL_NORMAL_MATRIX * NORMAL);
 	w_a = COLOR;
@@ -742,21 +771,34 @@ void light() {
 	float fl = 1.0 + (fd90 - 1.0) * pow(1.0 - NdotL, 5.0);
 	float fv = 1.0 + (fd90 - 1.0) * pow(1.0 - NdotV, 5.0);
 	vec3 lc = LIGHT_COLOR;
-	float cshade = 1.0;                              // the far cloud shadow on the moon (diffuse and highlight alike)
+	float cshade = 1.0;                              // the far cloud and land shadows on the moon (diffuse and highlight alike)
 	if (!LIGHT_IS_DIRECTIONAL) {
 		lc *= lamp_gain * mix(vec3(1.0), vec3(1.0) / tint, lamp_untint);
-	} else if (cloud_far_cover > 0.01) {
-		// the far cloud shadows (see cloud_far_cover): the moon only (not the weather's sky light), past the map's reach
+	} else if (cloud_far_cover > 0.01 || far_shadow_on > 0.5) {
+		// past the map's reach, the moon only (not the weather's sky light): the far cloud shadows (see cloud_far_cover) and the far
+		// land and crown shadows (far_shadow_tex)
 		vec3 mdw = normalize(moon_dir_w);
 		float reach = max(flora_shadow_end - 8.0, 1.0);
 		// (30 Nov: light() has no VERTEX: the world position comes from the `wpos` varying, the eye from INV_VIEW_MATRIX)
 		float far_k = smoothstep(reach * 0.8, reach, length(wpos - INV_VIEW_MATRIX[3].xyz));
-		if (far_k > 0.001 && mdw.y > 0.08 && dot(LIGHT, normalize((VIEW_MATRIX * vec4(mdw, 0.0)).xyz)) > 0.995) {
+		if (far_k > 0.001 && mdw.y > 0.06 && dot(LIGHT, normalize((VIEW_MATRIX * vec4(mdw, 0.0)).xyz)) > 0.995) {
 			vec3 wp = wpos;
-			vec2 cpp = (wp.xz - wp.y * mdw.xz / mdw.y - cloud_far_drift) * cloud_far_scale;
-			float cn = vnoise(cpp) * 0.55 + vnoise(cpp * 2.3 + 3.7) * 0.3 + vnoise(cpp * 5.1 + 1.3) * 0.15;
-			float ck = smoothstep(1.0 - cloud_far_cover - cloud_far_soft, 1.0 - cloud_far_cover + cloud_far_soft, cn);
-			cshade = 1.0 - ck * far_k;
+			if (cloud_far_cover > 0.01 && mdw.y > 0.08) {
+				vec2 cpp = (wp.xz - wp.y * mdw.xz / mdw.y - cloud_far_drift) * cloud_far_scale;
+				float cn = vnoise(cpp) * 0.55 + vnoise(cpp * 2.3 + 3.7) * 0.3 + vnoise(cpp * 5.1 + 1.3) * 0.15;
+				float ck = smoothstep(1.0 - cloud_far_cover - cloud_far_soft, 1.0 - cloud_far_cover + cloud_far_soft, cn);
+				cshade = 1.0 - ck * far_k;
+			}
+			if (far_shadow_on > 0.5) {
+				vec2 suv = (wp.xz - far_shadow_rect.xy) * far_shadow_rect.zw;
+				if (all(greaterThan(suv, vec2(0.0))) && all(lessThan(suv, vec2(1.0)))) {
+					vec2 sg = textureLod(far_shadow_tex, suv, 0.0).rg;
+					// in shadow while the point is under the shadow's top: soft over +-1.5 m (the 4 m texels, the ground's slope
+					// between them), 0.4 m of bias so open ground does not shade itself
+					float lit = smoothstep(-1.5, 1.5, (wp.y - sg.y) - sg.x - 0.4);
+					cshade *= mix(1.0, lit, far_k);
+				}
+			}
 			lc *= cshade;
 		}
 	}

@@ -226,7 +226,8 @@ static func gpu_window(tree: SceneTree, frames: int, into: Dictionary) -> void:
 	into["frames"] = int(into.get("frames", 0)) + got
 
 
-## One toggle measured on the GPU: 4 pairs of 90-frame windows, on and off; the total and the passes that moved most.
+## One toggle measured on the GPU: 4 pairs of 60-frame windows (8 frames to settle after each switch), "on" the night as it
+## is and "off" with `f(true)` applied (fight_bench.gd's convention); the total and the passes that moved most.
 static func gpu_ab(tree: SceneTree, label: String, f: Callable) -> void:
 	var on := {}
 	var off := {}

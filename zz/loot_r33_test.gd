@@ -103,7 +103,7 @@ func _tooltips() -> void:
 	ok(bb.contains("Ferryman's Weeds (1/4)"), "set pieces owned x/4")
 	ok(bb.contains(Tip.GREY.to_html(false) + "]Ferryman's Hook-Ring"), "a missing set piece is grey")
 	ok(bb.contains(Tip.GREY.to_html(false) + "](2) Set:"), "a set bonus not yet worn is grey")
-	ok(bb.contains("[i]") and bb.contains(Tip.GOLD.to_html(false)), "gold italic flavour")
+	ok(bb.contains("[i]") and bb.contains(Tip.FLAVOUR.to_html(false)), "the flavour in italics, in its own gold")  # (30 Nov: FLAVOUR, not GILT)
 	ok(bb.contains("Instead of %s" % String(worn.name)), "compared with what is worn")
 	ok(bb.contains(Tip.GOOD.to_html(false)) and bb.contains("item level"), "a better piece shows green item level")
 	var diffs := GearStats.compare(worn, cand, st)

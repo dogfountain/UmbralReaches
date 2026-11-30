@@ -105,8 +105,9 @@ func _process(d: float) -> void:
 	if order.is_empty() or order[0] != READ[0]:
 		fail("journal order starts %s" % [order.slice(0, 1)])
 	# --- places ----------------------------------------------------------------------------------
-	codex.call("enter_region", "road")
-	codex.call("enter_region", "thornwood")
+	# (30 Nov: the Journal's own region tracker is gone; the zone discovery (realm_discovery.gd) journals a place with this)
+	CodexStore.discover("road")
+	CodexStore.discover("thornwood")
 	if not CodexStore.discovered("road") or not CodexStore.discovered("thornwood"):
 		fail("regions not discovered")
 	# --- the book --------------------------------------------------------------------------------

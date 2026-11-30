@@ -98,7 +98,10 @@ func thin(on: bool) -> void:
 		_boss = null
 	var host := get_parent()
 	if host == null or bool(host.get_meta(&"fight", false)) == on:
-		set_process(on or _job >= 0)
+		# (30 Nov: was set_process(on or _job >= 0): a second "off" (respawned after boss_slain) stopped the undergrowth's
+		# range easing half way and the warming collection with it, so the woods stayed part-thinned until the next fight.
+		# _process turns itself off once nothing is left to do.)
+		set_process(true)
 		return
 	host.set_meta(&"fight", on)
 	var d := clampi(Settings.detail, 0, 2)

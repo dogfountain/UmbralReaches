@@ -129,13 +129,15 @@ static func _bells(node: Node3D, sp: PhysicsDirectSpaceState3D) -> void:
 			(mi4 as GeometryInstance3D).visibility_range_end = 110.0
 	_fade(node, 110.0)
 	var lid := Kit.mi(node, _box_mesh(Vector3(1.04, 0.12, 0.66)), OssKit.mat("wood"), Transform3D(Basis.IDENTITY, cof + Vector3.UP * 0.62), 70.0)
+	# (30 Nov: in the node's own frame: the whole piece is built round the old chasm and then moved Endgame.O east, so a
+	# global transform from these build-time points flung the opened lid 464 m west)
 	var sync_lid := func(animate: bool) -> void:
 		if State.has("looted", "bells"):
 			var to := Transform3D(Basis(Vector3.RIGHT, -1.9), cof + Vector3(0, 0.62, -0.36))
 			if animate:
-				lid.create_tween().tween_property(lid, "global_transform", to, 0.8)
+				lid.create_tween().tween_property(lid, "transform", to, 0.8)
 			else:
-				lid.global_transform = to
+				lid.transform = to
 	State.cache(node, "bells", cof + Vector3.UP * 0.6, "the Founder's coffer", sync_lid, func() -> bool: return State.has("solved", "bells"))
 	State.reading(node, "sc_bells", Vector3(fb.x, gb + 0.5, fb.y))
 	State.reading(node, "sc_founder", cof + Vector3(0.6, 0.7, 0.0), "Read")
@@ -165,8 +167,16 @@ static func strike(id: String, tone: String, bell: Node3D) -> void:
 	var at := bell.global_position
 	Kit.play(tone, at, 2.0)
 	if bell.is_inside_tree():
+		# (30 Nov: struck again mid-swing, the new swing started from the tilted pose and two tweens fought over the bell, which
+		# crept off its rest: the rest is kept on the bell and a strike replaces the last swing)
+		var b0: Transform3D = bell.get_meta(&"rest", bell.global_transform)
+		bell.set_meta(&"rest", b0)
+		var last: Variant = bell.get_meta(&"swing", null)
+		if last is Tween and (last as Tween).is_valid():
+			(last as Tween).kill()
+		bell.global_transform = b0
 		var tw := bell.create_tween()
-		var b0 := bell.global_transform
+		bell.set_meta(&"swing", tw)
 		tw.tween_property(bell, "global_transform", b0.rotated_local(Vector3.FORWARD, 0.04), 0.06)
 		tw.tween_property(bell, "global_transform", b0, 0.3).set_trans(Tween.TRANS_ELASTIC)
 		Kit.fx_dust(at, Color(0.5, 0.5, 0.45, 0.5), 10)
@@ -334,13 +344,22 @@ static func _ledge(node: Node3D, sp: PhysicsDirectSpaceState3D) -> void:
 	node.add_child(glow)
 	glow.global_transform = Transform3D(Basis(Vector3.UP, PI * 0.5), kc + Vector3(1.06, 0.8, 0))
 	var nc := nb + Vector3(0.0, 0.55, 0)
-	State.cache(node, "spill", nc + Vector3.UP * 0.1, "the Founder's strongbox", func(_a: bool) -> void: pass)
-	var box_mi := Kit.mi(node, _box_mesh(Vector3(0.6, 0.4, 0.8)), OssKit.mat("iron"), Transform3D(Basis.IDENTITY, nc + Vector3.UP * 0.2), 50.0)
+	var box_mi := Kit.mi(node, _box_mesh(Vector3(0.6, 0.34, 0.8)), OssKit.mat("iron"), Transform3D(Basis.IDENTITY, nc + Vector3.UP * 0.17), 50.0)
 	box_mi.name = "Strongbox"
+	# (30 Nov: the strongbox looked the same opened as shut: it has a lid now, hinged at its back (the wall side, -x))
+	var box_lid := Kit.mi(node, _box_mesh(Vector3(0.62, 0.07, 0.82)), OssKit.mat("iron"), Transform3D(Basis.IDENTITY, nc + Vector3.UP * 0.375), 50.0)
+	var lid_hinge := nc + Vector3(-0.31, 0.34, 0.0)
+	var spill_open := func(_a: bool) -> void:
+		var r := Basis(Vector3.BACK, 1.25)
+		box_lid.transform = Transform3D(r, lid_hinge + r * Vector3(0.31, 0.035, 0.0))     # (the node's frame: see sync_lid)
+	State.cache(node, "spill", nc + Vector3.UP * 0.1, "the Founder's strongbox", spill_open)
 	State.reading(node, "sc_spill", nb + Vector3(0.1, 1.6, 0.75))
 	# a faint glint at the stair head: the only cue from above
 	Kit.glint(node, a2 + Vector3.UP * 0.9, Color(1.0, 0.6, 0.3), 0.26, 30.0)
 	_reg({"id": "spill", "name": "The Founder's Spill", "at": Vector3(WALK_X, wy, SPOUT_Z), "r": 5.0, "node": node,
+		"sync": func(_animate: bool) -> void:
+			if State.has("looted", "spill"):
+				spill_open.call(false),
 		"route": {"from": Vector3(-39.0, 10.0, -31.0), "pts": _v3([Vector2(-37.0, -36.8), Vector2(STAIR_TOP.x, STAIR_TOP.y)] + _stair_pts(steps) + [Vector2(WALK_X, WALK_Z1 + 2.0), Vector2(WALK_X, SPOUT_Z - 2.2), Vector2(WALK_X - 0.4, SPOUT_Z)])},
 		"goal": Vector3(WALK_X - 0.4, wy, SPOUT_Z)})
 

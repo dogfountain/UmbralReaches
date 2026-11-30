@@ -2,7 +2,7 @@ extends RefCounted
 ## THE ASH-HERMIT'S PERCH (r28, agent D): a ruined watch-tower on the rift's west rim, its door
 ## choked with rubble, its stair long fallen. At its foot a fissure breathes out every nine
 ## seconds (breath_vent.gd): jump into the hot column as it roars and it carries you up past the
-## broken parapet onto the top, where a hermit lived eleven winters watching the Crossing. His
+## broken parapet onto the top, where a hermit lived nine winters (his slate, pages.gd) watching the Crossing. His
 ## brazier is the small red light you see from the Crossing. Timing (the rift's breath) and
 ## traversal (a jump, then steering in the air) in one.
 

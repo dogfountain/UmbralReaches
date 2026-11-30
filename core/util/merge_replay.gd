@@ -67,6 +67,12 @@ static func run(root: Node, plan: Dictionary) -> Variant:
 			lo_by_src[int(e[0])] = []
 		(lo_by_src[int(e[0])] as Array).append(int(e[1]))
 	var lo_arr: Dictionary = plan["lo_arr"]
+	# (30 Nov: a piece whose arrays the plan lacks was found only after earlier sources had already left the tree)
+	for k2: int in lo_by_src:
+		for si2: int in lo_by_src[k2]:
+			if k2 < 0 or k2 >= nodes.size() or not lo_arr.has("%d|%d" % [int(srcs[k2]["mk"]), si2]):
+				print("MERGE replay refused: a piece's arrays are missing")
+				return null
 	var sm_made := {}
 	for k in nodes.size():
 		var src := nodes[k] as MeshInstance3D

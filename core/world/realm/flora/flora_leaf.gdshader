@@ -184,7 +184,7 @@ void fragment() {
 	ALPHA = a0 * alpha_k;
 	ALPHA_SCISSOR_THRESHOLD = alpha_cut;
 	float cam_d = vcamd;
-	float ign = fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))));
+	float ign = flora_ign(FRAGCOORD.xy);
 	if (!impostor) {
 		float nf = wpos.y > CAMERA_POSITION_WORLD.y + 1.5 ? near_fade * 2.5 : near_fade;
 		if (cam_d < nf && smoothstep(nf * 0.55, nf, cam_d) < ign) {

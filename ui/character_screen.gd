@@ -7,7 +7,7 @@ extends CanvasLayer
 ##   JOURNAL   Wenna's Journal · Stories · Writings · Places · Relic lore · Tasks
 ##   COUNT     The Count · Chronicle · Bells · Long Night (ui/tally_panel.gd; P, the camp's interact, the pause menu)
 ## (30 Nov, UI audit UI-11: the Count was a separate screen the "one character screen" did not host, and the Journal drew a
-## second map (ui/codex_map.gd) beside the world map; the Count is the fifth tab now and the Journal's Map page is gone: the
+## second map (ui/codex_map.gd, deleted 30 Nov) beside the world map; the Count is the fifth tab now and the Journal's Map page is gone: the
 ## world map is the one map, M, the pad's View + Y, or the pause menu. Wanderer > Relics wears the relics; Journal > Relic lore
 ## reads their stories: two jobs, two names.)
 ## It replaces four separate screens (Satchel, Gear, the nine-tab Kindling and the Journal, plus the
@@ -42,7 +42,7 @@ const TABS := [
 	["pack", "Pack", [["pack", "Trophies and materials", "satchel", ""]]],
 	["journal", "Journal", [["journal", "Wenna's Journal", "codex", "0"], ["stories", "Stories", "codex", "1"],
 		["writings", "Writings", "codex", "2"], ["places", "Places", "codex", "3"],
-		["lore", "Relic lore", "codex", "5"], ["tasks", "Tasks", "tasks", ""]]],
+		["lore", "Relic lore", "codex", "4"], ["tasks", "Tasks", "tasks", ""]]],      # (30 Nov: "4", the Journal's Map tab is gone, MAP-23)
 	["count", "Count", [["count", "The Count", "tally", "0"], ["chronicle", "Chronicle", "tally", "1"],
 		["bells", "Bells", "tally", "2"], ["ledger", "Long Night", "tally", "3"]]],
 ]
@@ -303,7 +303,7 @@ func _input(event: InputEvent) -> void:
 	# Open, the pad's d-pad navigates (ui_*): its menu bindings (up = inventory, the others the jumps) are for
 	# the closed night only, so a joypad button never closes the screen or jumps a page from in here.
 	var on_pad := event is InputEventJoypadButton
-	if (event.is_action_pressed("inventory") and not on_pad) or event.is_action_pressed("toggle_settings") or event.is_action_pressed("release_mouse") \
+	if (event.is_action_pressed("inventory") and not on_pad) or event.is_action_pressed("toggle_settings") \
 			or (on_pad and event.pressed and (event as InputEventJoypadButton).button_index == JOY_BUTTON_B):
 		close()
 		get_viewport().set_input_as_handled()

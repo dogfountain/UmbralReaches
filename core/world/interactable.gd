@@ -47,16 +47,34 @@ func interact_reach() -> float:
 	return -1.0
 
 
+## A second action on the same prompt, taken by holding [interact] for HOLD_ALT seconds (30 Nov, SYS-9: a lit fire had
+## "Tend the fire" and "Make camp" as two prompts a metre apart). A tap still does interact(); while can_alt() is true the
+## tap is taken on release, so the first action waits for the key to come up. The prompt draws alt_text() on a second cap of the
+## key, "Hold: <alt_text()>", ringed as the hold fills (ui/hud.gd).
+const HOLD_ALT := 0.5
+
+
+func can_alt() -> bool:
+	return false
+
+
+func alt_text() -> String:
+	return ""
+
+
+func alt_interact(_by: Node) -> void:
+	pass
+
+
 static func prompt_key() -> String:
 	if Settings.using_pad:                      # the last input was a pad: name its button
 		for ev in InputMap.action_get_events("interact"):
 			if ev is InputEventJoypadButton:
-				return {JOY_BUTTON_A: "A", JOY_BUTTON_B: "B", JOY_BUTTON_X: "X", JOY_BUTTON_Y: "Y"}.get((ev as InputEventJoypadButton).button_index, "X")
+				return InputSetup.pad_name((ev as InputEventJoypadButton).button_index)
+	# (30 Nov, UI-13: named by InputSetup, the one layout-aware namer: AZERTY's A for the physical Q, a PlayStation pad's Cross)
 	for ev in InputMap.action_get_events("interact"):
 		if ev is InputEventKey:
-			var k := ev as InputEventKey
-			var code := k.physical_keycode if k.physical_keycode != KEY_NONE else k.keycode
-			return OS.get_keycode_string(code)
+			return InputSetup.key_name(ev as InputEventKey)
 		if ev is InputEventJoypadButton:
 			return "X"
 	return "E"

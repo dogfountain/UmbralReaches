@@ -42,7 +42,9 @@ var _emit := Color(0, 0, 0)
 var _lc := Color(1, 1, 1)
 var _le := 0.0
 var _t := 0.0
-var _gone := 0.0
+var _w_fog := Color(-1, -1, -1)           ## what _apply last wrote (a value that differs was set by the night's own owner)
+var _w_emit := Color(-1, -1, -1)
+var _w_emit_e := -1.0
 
 
 func _ready() -> void:
@@ -181,12 +183,24 @@ func _mark(p: int) -> void:
 	_le += 1.5
 
 
+## (30 Nov: the night's own air was read once, at load, and written back at the end of every fight: a Gloom colour or a weather's
+## emission set since was undone the moment the arena let go. Now a value that is not what this last wrote was set by its owner,
+## and becomes the base the arena eases from and hands back.)
 func _apply(k: float) -> void:
 	if env == null or _base.is_empty():
 		return
-	env.fog_light_color = (_base.fog as Color).lerp(_fog, k * 0.7)
-	env.volumetric_fog_emission = (_base.emit as Color).lerp(_emit, k)
-	env.volumetric_fog_emission_energy = lerpf(float(_base.emit_e), float(_base.emit_e) * 2.2, k)
+	if not env.fog_light_color.is_equal_approx(_w_fog):
+		_base.fog = env.fog_light_color
+	if not env.volumetric_fog_emission.is_equal_approx(_w_emit):
+		_base.emit = env.volumetric_fog_emission
+	if not is_equal_approx(env.volumetric_fog_emission_energy, _w_emit_e):
+		_base.emit_e = env.volumetric_fog_emission_energy
+	_w_fog = (_base.fog as Color).lerp(_fog, k * 0.7)
+	_w_emit = (_base.emit as Color).lerp(_emit, k)
+	_w_emit_e = lerpf(float(_base.emit_e), float(_base.emit_e) * 2.2, k)
+	env.fog_light_color = _w_fog
+	env.volumetric_fog_emission = _w_emit
+	env.volumetric_fog_emission_energy = _w_emit_e
 
 
 ## The ring of set-piece lights on the arena's rim.
@@ -198,7 +212,7 @@ func _lights_step(delta: float) -> void:
 	elif _boss != null and is_instance_valid(_boss):
 		centre = _boss.global_position
 	var radius := 7.0
-	if _arena != null and "radius" in _arena:
+	if _arena != null and is_instance_valid(_arena) and "radius" in _arena:
 		radius = float(_arena.radius)
 	for i in _lights.size():
 		var l := _lights[i]

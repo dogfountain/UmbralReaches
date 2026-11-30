@@ -26,6 +26,10 @@ const FLAME_GLOW := 0.10                 ## well under bloom: glass reads warm, 
 const Kit37 := preload("res://core/world/realm/west_marches_kit.gd")
 ## In-house models (tools/blender/props_lamps.py): the looks that have one. The pane look is glass only (it lights a lantern
 ## that is already built), so it keeps its code glass; a hanging lamp on a chain keeps its code chain and lantern.
+## (30 Nov: art/models/props/lamp_pane.glb is deliberately NOT listed: it is a whole glazed lantern, iron frame, hat and tray,
+## and every "pane" lamp (lamp_places.gd: the road's cold lanterns from lore/road.gd lamp_post, Weirford's lamp_street.glb cages)
+## stands inside a cage that is already built: listed here it would hang a second frame in the first. Its Glass and Flame alone
+## could replace the code glass only once they are checked against those two cages in a render: fix2_l3_render.md.)
 const MODELS := {"hang": "lamp_hang.glb", "niche": "lamp_niche.glb", "post": "lamp_post.glb", "cresset": "lamp_cresset.glb"}
 const PLINTH_OFF := Vector3(0, 0.66, -0.14)    ## a free niche is lifted onto its plinth
 const ASH := 2                           ## grave ash for the first light of each (a small gift)
@@ -308,12 +312,6 @@ static func tally(tree: SceneTree) -> Vector2i:
 	return Vector2i(on, all)
 
 
-static func release() -> void:
-	_kits.clear()
-	_meshes.clear()
-	_mats.clear()
-
-
 # --- looks -----------------------------------------------------------------------------------
 
 static func _mat(key: String) -> Material:
@@ -370,7 +368,8 @@ static func _mat(key: String) -> Material:
 static var _grain_tex: Array[Texture2D] = [null, null]
 
 
-## A seamless fine noise: grey 0.55..1 as albedo, or its bump as a normal map.
+## A seamless fine noise: grey 0.55..1 as albedo, or its bump as a normal map. (Made once; Realm.release_caches leaves
+## _grain_tex alone: clearing the two-slot array there would break the index below. Two 128 px textures.)
 static func _grain(normal: bool) -> Texture2D:
 	var i := 1 if normal else 0
 	if _grain_tex[i] != null:

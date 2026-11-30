@@ -153,5 +153,5 @@ func _yards(pk: float) -> void:
 	_put(_small, "sack_open.glb", Vector2(fc.x, fc.z) + Vector2(-0.1, -0.35), 1.2, pk * 0.9, [], "", 0.5 * pk)
 	# the Wrights': a cart by the road
 	_put(_small, "handcart.glb", Vector2(-21.8, 64.0), 0.5, pk, [[Vector3(-0.05, 0.46, 0), Vector3(1.6, 0.92, 1.0)]])
-	# the Reeds': sacks and a stack of wood against the east gable
+	# the Reeds': a stack of wood against the west gable (30 Nov: said "sacks" and "the east gable": the cottage spans x ~17.4..26.6)
 	_put(_small, "firewood.glb", Vector2(16.0, 42.0), PI * 0.5, pk, [[Vector3(0, 0.33, 0), Vector3(1.0, 0.66, 0.65)]])

@@ -28,6 +28,7 @@ static func build(root: Node) -> void:
 
 func _run(root: Node) -> void:
 	var space := (root as Node3D).get_world_3d().direct_space_state
+	why.clear()                             # (30 Nov sweep: the refusal tally ran on across Realm builds in one session)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 9393
 	var box := BoxShape3D.new()
@@ -188,17 +189,21 @@ func _scene(k, kind: String, o: Vector3, yaw: float) -> void:
 			for s: float in [-1.0, 1.0]:
 				k.tube("wood_big", o + b * Vector3(s * 2.2, 0.0, 0.0), o + b * Vector3(s * 2.2, 2.4, 0.0), 0.07, 0.06, 5, false, 0.7)
 			Dress.rope(k, o + b * Vector3(-2.2, 2.3, 0.0), o + b * Vector3(2.2, 2.3, 0.0), 0.3, 0.02, "wood_big", 6)
+			# (30 Nov sweep: the cloths hung at 2.15 m whatever the rope did, which sags 0.3 m (Dress.rope): the middle ones
+			# floated 0.15 m over it; and the row stood off-centre (0.5 m from one pole, 0.1 m from the other). Now each hangs
+			# from the rope's own height at its middle, the row centred.)
 			for i in 5:
-				var x := -1.7 + 0.8 * float(i)
+				var x := -1.9 + 0.8 * float(i)
 				var h := 0.8 + 0.5 * rng.randf()
-				var tp := o + b * Vector3(x, 2.15 - 0.25 * absf(x) * 0.2, 0.0)
+				var u := (x + 0.3) / 2.2
+				var tp := o + b * Vector3(x, 2.3 - 0.3 * (1.0 - u * u) - 0.03, 0.0)
 				k.kit.quad("chalk", tp, tp + b * Vector3(0.6, 0.0, 0.0), tp + b * Vector3(0.58, -h, 0.0), tp + b * Vector3(0.02, -h * 0.95, 0.0), b * Vector3(0.0, 0.0, 1.0), false, 0.78 + 0.15 * rng.randf())
 				k.kit.quad("chalk", tp, tp + b * Vector3(0.6, 0.0, 0.0), tp + b * Vector3(0.58, -h, 0.0), tp + b * Vector3(0.02, -h * 0.95, 0.0), b * Vector3(0.0, 0.0, -1.0), false, 0.6)
 			Dress.barrel(k, o + b * Vector3(0.0, 0.0, 1.0), yaw, 0.9)
 		"garden":
 			for i in 3:
 				var bp := o + b * Vector3(-1.5 + 1.5 * float(i), 0.0, 0.0)
-				k.kit.box("lore_soil" if false else "dark", bp + Vector3.UP * 0.1, Vector3(1.2, 0.2, 2.6), b, false, 0.6)
+				k.kit.box("dark", bp + Vector3.UP * 0.1, Vector3(1.2, 0.2, 2.6), b, false, 0.6)
 				for j in 5:
 					k.kit.box("cave_moss", bp + b * Vector3(rng.randf_range(-0.45, 0.45), 0.28, -1.0 + 0.5 * float(j)), Vector3(0.28, 0.3 + 0.2 * rng.randf(), 0.24), Basis(Vector3.UP, rng.randf() * TAU), false, 0.8 + 0.2 * rng.randf())
 				if i == 1:

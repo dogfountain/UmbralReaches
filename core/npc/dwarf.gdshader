@@ -20,8 +20,6 @@ uniform sampler2DArray detail_normal : hint_normal, filter_linear_mipmap_anisotr
 uniform float ambient_floor = 0.42;      // AO never drops ambient below this
 uniform float ambient_keep = 0.9;        // overall ambient share (the room's warm lights do the rest)
 uniform float detail_mix = 1.0;
-uniform float skin_relief = 0.0007;      // one crease octave: keep shallow (perf)
-uniform float hair_relief = 0.0014;      // strand ridges (metres)
 uniform float cloth_relief = 0.032;      // one fold octave
 // the room's warm bounce (hearth, candles) on the dwarves: without it their cloth falls under the
 // grade's brightness floor for warm hues and is pulled into the azure band (they read blue-grey)

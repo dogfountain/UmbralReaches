@@ -336,14 +336,15 @@ func _k() -> Kindling:
 var _foot: Label
 
 
-## The foot of the Kindling from the live labels: the four move keys, jump, kindling and inventory. Q and E stay
-## letters (the character screen pages on those physical keys), and so do Esc and the physical 1 to 4.
+## The foot of the Kindling from the live labels: the four move keys, jump and kindling. The paging and leaving phrases are
+## Foot's (30 Nov, UI-2: the pad's line was Xbox words on every pad, and the page keys were typed here).
 func _foot_refresh() -> void:
 	if _foot == null:
 		return
 	var move := " ".join(["move_forward", "move_left", "move_back", "move_right"].map(func(a: String) -> String: return InputSetup.live_label(a, false, "?")))
 	Foot.style(_foot, 17)
-	_foot.text = "[%s] choose      [%s] or click: kindle      [Q] [E] page      [%s] or [Esc] leave" % [move, InputSetup.live_label("jump", false, "Space"), InputSetup.live_label("kindling", false, "K")] if not Settings.using_pad else "[D-pad] choose      [A] kindle      [LB] [RB] page      [B] leave"
+	var choose := Foot.pick("[%s] choose      [%s] or click: kindle" % [move, InputSetup.live_label("jump", false, "Space")], "[D-pad] choose      [A] kindle")
+	_foot.text = "%s      %s      %s" % [choose, Foot.page(), Foot.leave("kindling", "K")]
 
 
 func open_menu(_from_fire := false, tab := "") -> void:

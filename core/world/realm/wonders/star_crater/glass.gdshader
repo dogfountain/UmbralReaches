@@ -4,7 +4,6 @@ shader_type spatial;
 render_mode cull_back, specular_disabled;
 uniform vec3 centre = vec3(0.0);
 uniform vec3 heart = vec3(0.0);
-uniform float glow_h = 12.0;
 uniform sampler2D crust_tex : source_color, repeat_enable, filter_linear_mipmap;
 varying vec3 wp;
 float h21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }

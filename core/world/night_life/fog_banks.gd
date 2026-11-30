@@ -1,10 +1,10 @@
 extends Node3D
-## DRIFTING MIST BANKS, LIT BY WHAT BURNS IN THEM. Twelve broad, soft banks of low mist drift across the ground
+## DRIFTING MIST BANKS, LIT BY WHAT BURNS IN THEM. Eight broad, soft banks of low mist drift across the ground
 ## round the wanderer on a slow wind (the wind turns now and then), wrapping at 70 m so the mist is always about him
 ## and never pops. They are pale and blue in the open; where a bank passes a fire or a lit window the light stains it
 ## warm, a glow in the fog; a mystery stains it cold. So the dark between landmarks is not empty: it moves, and every
 ## light has a halo of weather. Flat soft quads (a generated cloud texture), unshaded, alpha-blended, a proximity fade
-## where they meet the ground so there is no hard line. One MultiMesh, twelve instances, updated by formula.
+## where they meet the ground so there is no hard line. One MultiMesh, eight instances (N), updated by formula.
 
 const TickPhase := preload("res://core/util/tick_phase.gd")
 const Reg := preload("res://core/world/night_life/night_registry.gd")

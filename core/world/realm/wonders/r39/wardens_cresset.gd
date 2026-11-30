@@ -55,7 +55,7 @@ func interact(_by: Node) -> void:
 	_lit = true
 	(state().lit as Dictionary)[tower_id] = true
 	_apply()
-	Sfx.play("res://art/audio/ward_chime.wav", global_position, -4.0)
+	Sfx.chime("fire", global_position, -4.0)  # (30 Nov, WX-16: its own fire chime, not the ward's)
 	Vfx.burst(global_position + Vector3.UP * 0.6, Color(2.0, 1.2, 0.5), {"count": 40, "life": 1.4, "speed": Vector2(0.6, 2.2), "size": 0.05, "gravity": -0.8, "radius": 0.5})
 	var n := lit_count()
 	var done := state()

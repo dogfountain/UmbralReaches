@@ -1,6 +1,6 @@
 extends RefCounted
 ## The story seat's tasks in one place (so quest_chains.gd and dialogue_db.gd each take one line): the five long tasks (quest_chains_story.gd),
-## the four doors (quest_chains_doors.gd), the five regions' (quest_chains_regions.gd), the four favours (quest_chains_favours.gd) and the long walk
+## the four doors and their answers (quest_chains_doors.gd; 30 Nov: the payoffs file folded in), the five regions' (quest_chains_regions.gd), the four favours (quest_chains_favours.gd) and the long walk
 ## (quest_chains_ending.gd). ORDER is the list for the ledger; QUESTS, PICKUPS and CONVS merge each file's own. Add the next file here. No class_name.
 
 const StoryQ := preload("res://core/story/quest_chains_story.gd")
@@ -8,13 +8,12 @@ const DoorsQ := preload("res://core/story/quest_chains_doors.gd")
 const RegionsQ := preload("res://core/story/quest_chains_regions.gd")
 const FavoursQ := preload("res://core/story/quest_chains_favours.gd")
 const EndingQ := preload("res://core/story/quest_chains_ending.gd")
-const PayoffQ := preload("res://core/story/quest_chains_door_payoffs.gd")
 const Favours2Q := preload("res://core/story/quest_chains_favours2.gd")
 const Regions2Q := preload("res://core/story/quest_chains_regions2.gd")
 const Regions3Q := preload("res://core/story/quest_chains_regions3.gd")
 const WanderQ := preload("res://core/story/quest_chains_wanderer.gd")
 
-const FILES := [StoryQ, DoorsQ, RegionsQ, FavoursQ, EndingQ, WanderQ, PayoffQ, Favours2Q, Regions2Q, Regions3Q]
+const FILES := [StoryQ, DoorsQ, RegionsQ, FavoursQ, EndingQ, WanderQ, Favours2Q, Regions2Q, Regions3Q]
 
 static var _order: Array = []
 static var _quests := {}

@@ -45,6 +45,7 @@ static func build(root: Node) -> void:
 		return
 	var t0 := Time.get_ticks_msec()
 	stats.clear()
+	_feet.clear()
 	total = 0
 	var old := root.get_node_or_null("SiteDress")
 	if old:
@@ -105,6 +106,9 @@ static func build(root: Node) -> void:
 
 static var _zones_hit: Variant = null     ## the stored spots by zone id, or null (search)
 static var _zones_solved := {}             ## zone id -> the spots a search found (stored when the build ends)
+## zone id -> [xz, radius] of the props it stood: the settle life (lines, banners) keeps off them (30 Nov sweep: _free
+## read only colliders and these have none, so a washing-line post or a banner pole could stand in a crate or a barrel)
+static var _feet := {}
 
 
 ## One zone: its spots from the store or from `search`, then its meshes.
@@ -116,6 +120,13 @@ static func _zone(host: Node3D, id: String, c: Vector2, search: Callable) -> voi
 		search.call()
 	_zones_solved[id] = _out.duplicate(true)
 	_emit(host, id, c)
+	var feet: Array = []
+	for kind: String in _out:
+		var r0 := float(FOOT.get(kind, 0.4))
+		for e: Array in _out[kind]:
+			var xf: Transform3D = e[0]
+			feet.append([Vector2(xf.origin.x, xf.origin.z), r0 * xf.basis.get_scale().x])
+	_feet[id] = feet
 
 
 static func _search_square(sq: Dictionary) -> void:
@@ -495,7 +506,7 @@ static func _settle_life(host: Node3D) -> void:
 	var n_line := 0
 	var n_banner := 0
 	for sq: Dictionary in Zones.squares():
-		_made.clear()
+		_made = (_feet.get(String(sq.id), []) as Array).duplicate()
 		_rng.seed = hash(String(sq.id)) + 77
 		if _line(life, sq.c, sq.r):
 			n_line += 1
@@ -532,6 +543,8 @@ static func _settle_life(host: Node3D) -> void:
 		_emitter(life, "Embers", Vector3(hp.x, gy + 1.0, hp.y), Color(1.0, 0.5, 0.16), {"count": 6, "life": 1.8, "speed": Vector2(0.3, 0.8), "size": 0.035, "gravity": -0.5, "radius": 0.18, "additive": true, "spread": 35.0})
 		n_ember += 1
 	stats["settle_life"] = {"washing_line": n_line, "banner": n_banner, "chimney_smoke": n_smoke, "forge_embers": n_ember}
+	_feet.clear()
+	_made.clear()
 
 
 static func _emitter(parent: Node3D, nm: String, at: Vector3, col: Color, opts: Dictionary) -> void:
@@ -551,6 +564,10 @@ static func _free(p: Vector2, rad: float) -> float:
 		return NAN
 	for a: Vector2 in _avoid:
 		if p.distance_squared_to(a) < (KEEP_OFF + rad * 0.5) * (KEEP_OFF + rad * 0.5):
+			return NAN
+	for m: Array in _made:
+		var lim := rad + float(m[1]) * 0.8
+		if p.distance_squared_to(m[0] as Vector2) < lim * lim:
 			return NAN
 	var hit := _ground(p)
 	if hit.is_empty() or float(hit.y) < -0.7 or (hit.normal as Vector3).y < 0.9:
@@ -588,7 +605,8 @@ static func _line(life: Node3D, c: Vector2, r: float) -> bool:
 		k.commit(life, "LineBody")
 		for f: float in [0.12, 0.42, 0.7]:
 			var q2 := p + dir * 3.2 * f
-			Sway.flag(life, Vector3(q2.x, ys[0] + rope_y - 0.5, q2.y), yaw, "plaster", Vector2(0.7, 0.95), 4)
+			# (30 Nov sweep: each cloth hangs from the rope where it is: it read the first post's ground for all three)
+			Sway.flag(life, Vector3(q2.x, lerpf(ys[0], ys[4], f) + rope_y - 0.5, q2.y), yaw, "plaster", Vector2(0.7, 0.95), 4)
 		_made.append([p + dir * 1.6, 2.0])
 		return true
 	return false

@@ -99,6 +99,22 @@ taa_on={
 "type": "float",
 "value": 0.0
 }
+land_morph={
+"type": "vec2",
+"value": Vector2(0, 24)
+}
+far_shadow_tex={
+"type": "sampler2D",
+"value": ""
+}
+far_shadow_rect={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+far_shadow_on={
+"type": "float",
+"value": 0.0
+}
 push_pos={
 "type": "vec3",
 "value": Vector3(0, -500, 0)
@@ -295,3 +311,9 @@ moon_dir_w={
 "type": "vec3",
 "value": Vector3(0, 1, 0)
 }
+
+[umbral]
+
+; (30 Nov, VIS-1) true: the grade's hue pull, split tone and contrast run on the HDR colour before the tonemap (world/post/grade_hdr.gd).
+; Off until it has been looked at in a run; `-- --grade-hdr` turns it on for one run.
+rendering/grade_pre_tonemap=false

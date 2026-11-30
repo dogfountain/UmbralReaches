@@ -63,10 +63,7 @@ func _run(rl: Node) -> void:
 	await get_tree().create_timer(0.8).timeout
 	await _snap("reading")
 	codex.call("close_reading")
-	codex.set("_region", "")
-	codex.call("_show_banner", "The Barrow Field", "sealed until the sky calls", true)
-	await get_tree().create_timer(1.2).timeout
-	await _snap("banner")
+	# (30 Nov: the Journal's own place banner is gone (it never ran: realm_discovery.gd names places); no banner still)
 	for i in 5:
 		codex.call("open_book", i)
 		await get_tree().create_timer(0.2).timeout

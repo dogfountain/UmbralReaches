@@ -73,7 +73,8 @@ void rig_vertex(inout vec3 VERT, inout vec3 NORM, vec4 c, vec2 uv2, int iid, flo
 		if (knee_flex > 0.0) {
 			// the lower leg folds up behind the knee (front) or forward at the hock as the leg swings through
 			vec2 kn = front ? knee_front : knee_back;
-			float w = smoothstep(kn.x + 0.05, kn.x - 0.05, p.y);
+			// (30 Nov: was smoothstep(kn.x + 0.05, kn.x - 0.05, p.y): edge0 > edge1 is undefined in GLSL and differs by driver)
+			float w = 1.0 - smoothstep(kn.x - 0.05, kn.x + 0.05, p.y);
 			float fl = max(0.0, cos(ph)) * clamp(c.x, 0.0, 1.0) * knee_flex * (front ? -1.0 : 1.0) * w;
 			vec3 k = vec3(0.0, kn.x, kn.y);
 			mat3 rk = rot_x(fl);

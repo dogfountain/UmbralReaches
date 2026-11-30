@@ -1,13 +1,13 @@
 extends RefCounted
-## Forty-four readables the story seat placed through the world (docs/STORY.md): the Order and its Hierarch, the eight road
-## bells, the wayfarers' scratched walls, and a line or two for every region. Same entry shape as LoreDB (region, kind, title, text,
+## Fifty-three readables the story seat placed through the world (docs/STORY.md): the Order and its Hierarch, the eight road
+## bells, the wayfarers' scratched walls, and a line or two for every region; and eighteen beside the landmarks (LANDMARKS). Same entry shape as LoreDB (region, kind, title, text,
 ## series, part), merged by lore_index.gd, collected in the journal like every other writing. PLACES says where each stands (xz, any
 ## ground in its region): story_readables.gd puts a small carrier (a slate or a page) and the inscription there only while the wanderer
 ## is within ~90 m, so they cost nothing at rest. House style (docs/LORE.md): terse, concrete, dark; the bell canon holds (eight road
 ## bells, the rim's three are the Order's, one answered bell opens the door). No class_name.
 
 const SERIES := {
-	"hierarch_hand": {"title": "The Hierarch's Hand", "count": 6, "blurb": "Leaves from Aurel's private book, kept in the years before the Night. A kind man's handwriting; the last leaf is in a hurry."},
+	"hierarch_hand": {"title": "The Hierarch's Hand", "count": 6, "blurb": "Leaves from the Hierarch's private book, kept in the years before the Night. A kind man's handwriting; the last leaf is in a hurry."},
 	"founders_ledger": {"title": "The Founder's Ledger", "count": 8, "blurb": "The Founder's casting notes, a leaf at each of the eight places she hung a bell for the roads."},
 	"road_scratches": {"title": "Scratched on the Road", "count": 6, "blurb": "What the pilgrims cut on waystones, gateposts and walls while they waited for the sky."},
 }
@@ -15,7 +15,7 @@ const SERIES := {
 const TEXTS := {
 	# --- The Hierarch's Hand (six leaves) -----------------------------------------------------------------------------
 	"sh_hand_1": {"region": "chapel", "kind": "letter", "title": "The Hierarch's Hand, i", "series": "hierarch_hand", "part": 1,
-		"text": "Year of Ascent 338. I have stopped sleeping, and it does not trouble me. The Stair is nearly done. Four thousand and one steps: the mountain asked for four thousand, and I asked for one more. I could not tell you why. Aurel."},
+		"text": "Year of Ascent 338. I have stopped sleeping, and it does not trouble me. The Stair is nearly done. Four thousand and one steps: the mountain asked for four thousand, and I asked for one more. I could not tell you why. A."},
 	"sh_hand_2": {"region": "road", "kind": "letter", "title": "The Hierarch's Hand, ii", "series": "hierarch_hand", "part": 2,
 		"text": "A widow in Hearthward has asked leave to keep a forge-fire burning through the Night. I said no. I said it kindly. I should like it recorded that I said it kindly, since it will be remembered otherwise."},
 	"sh_hand_3": {"region": "crags", "kind": "letter", "title": "The Hierarch's Hand, iii", "series": "hierarch_hand", "part": 3,
@@ -31,17 +31,17 @@ const TEXTS := {
 		"text": "Hung in the Rooted's oak, because they would not have a tower. Bronze, forty stone, a plain voice. To call the kin home at dusk. They said nobody would come. I said ring it anyway."},
 	"sh_ledger_2": {"region": "quarry", "kind": "ledger", "title": "The Founder's Ledger, ii: the Mason's Bell", "series": "founders_ledger", "part": 2,
 		"text": "For the cutters, at the quarry's lip. A low note, so it would carry through stone. The cutters say it hurts their teeth. They say it is the only bell that sounds like work."},
-	"sh_ledger_3": {"region": "moor", "kind": "ledger", "title": "The Founder's Ledger, iii: the Fog Bell", "series": "founders_ledger", "part": 3,
+	"sh_ledger_3": {"region": "moor", "kind": "ledger", "title": "The Founder's Ledger, iii: the Wayfarer's Bell", "series": "founders_ledger", "part": 3,
 		"text": "The moor has no landmarks and no lamps, by the Hierarch's order. I cast a bell the size of a washtub and set it on a cairn. A man who is lost may ring it, and another man may come."},
 	"sh_ledger_4": {"region": "foundry", "kind": "ledger", "title": "The Founder's Ledger, iv: the Tenor", "series": "founders_ledger", "part": 4,
 		"text": "My own furnace, my own tenor. I cast it mouth-down in the pit and left it there to cool, so that nobody could say it had been rung before it was needed. My hand is cut in the shoulder of it. Brannoc's fits."},
-	"sh_ledger_5": {"region": "orchard", "kind": "ledger", "title": "The Founder's Ledger, v: the Ash Bell", "series": "founders_ledger", "part": 5,
+	"sh_ledger_5": {"region": "orchard", "kind": "ledger", "title": "The Founder's Ledger, v: the Harvest Bell", "series": "founders_ledger", "part": 5,
 		"text": "For the orchard folk, who burn their prunings in autumn and their dead in spring. A bell that sounds like a tree settling. They hung ribbons from it the first night, and nobody has taken them down."},
 	"sh_ledger_6": {"region": "necropolis", "kind": "ledger", "title": "The Founder's Ledger, vi: the Passing Bell", "series": "founders_ledger", "part": 6,
 		"text": "For the Waiting Field, once, at the end. The Order wanted it rung every hour, to count them in. I said one stroke, and one stroke only, when the last of them has gone through. I will not live to hear it."},
 	"sh_ledger_7": {"region": "mere", "kind": "ledger", "title": "The Founder's Ledger, vii: the Ferry Bell", "series": "founders_ledger", "part": 7,
 		"text": "At the Mere, for the ferryman, so that a man on the far bank could call him over without shouting across the dead. Cast thin. It rings like a spoon on a cup, and it is heard a mile off."},
-	"sh_ledger_8": {"region": "saltmarket", "kind": "ledger", "title": "The Founder's Ledger, viii: the Shut-Out Bell", "series": "founders_ledger", "part": 8,
+	"sh_ledger_8": {"region": "stillwater", "kind": "ledger", "title": "The Founder's Ledger, viii: the Shut-Out Bell", "series": "founders_ledger", "part": 8,
 		"text": "Eight. For the country the Order will not name, past the Lines, where nobody is to be called home. The one that matters most to me, and I have told nobody. At the Spire's foot, facing the dark. Let it be the last one heard."},
 	# --- Scratched on the Road (six) -------------------------------------------------------------------------------------
 	"sh_scratch_1": {"region": "road", "kind": "waystone", "title": "Scratched on a waystone, i", "series": "road_scratches", "part": 1,
@@ -66,14 +66,14 @@ const TEXTS := {
 	"sh_henge_stone": {"region": "henge", "kind": "rune", "title": "The Ring's fourth stone", "text": "Cut in the Rooted's hand, worn nearly smooth: it asked for a heart to root in, and we gave it the best we had. (Whose heart is not cut. The stone is smooth where it would be.)"},
 	"sh_fen_marker": {"region": "fen", "kind": "grave", "title": "A leaning marker", "text": "THREE STONES FOR EYES, MOUTH AND HEART. HE WAS A BAKER. HE WAS NOT HOLLOW WHEN THEY SUNK HIM. I SAID SO. NOBODY LISTENED."},
 	"sh_barrow_lodge": {"region": "barrows", "kind": "ledger", "title": "The lay brothers' lodge-book", "text": "Day nine hundred of the count. Brother Lisle has gone down to count again and has not come up. The Abbot says he is counting very thoroughly."},
-	"sh_ossuary_stair": {"region": "ossuary", "kind": "plaque", "title": "On the Counting Stair", "text": "ONE FOR EACH STEP, AND A STEP FOR EACH ONE. THEY WAIT HERE FOR THE SKY'S CALL. (Scratched much later, in a child's hand: WENNA WAS HERE. I SAID MAMA'S NAME BACK AND IT STOPPED.)"},
+	"sh_ossuary_stair": {"region": "ossuary", "kind": "plaque", "title": "At the way down to the Counting Stair", "text": "ONE FOR EACH STEP, AND A STEP FOR EACH ONE. THEY WAIT HERE FOR THE SKY'S CALL. (Scratched much later, in a child's hand: WENNA WAS HERE. I SAID MAMA'S NAME BACK AND IT STOPPED.)"},
 	"sh_rift_last": {"region": "rift", "kind": "tablet", "title": "The last bell's stone", "text": "RANG LAST AND LONGEST. THE RINGER'S NAME IS CUT OFF WHERE THE STAIR BROKE. A hand has finished it with a nail: HE WAS CALLED IORWETH, AND HE DID NOT STOP."},
 	"sh_summit_floor": {"region": "summit", "kind": "plaque", "title": "Cut in the dais step", "text": "FOR THE NAMES OF THE FAITHFUL WHO WENT THROUGH. (Beneath, a very small line: I could not make myself cut them. There were so many. A.)"},
 	"sh_crags_chain": {"region": "crags", "kind": "rune", "title": "On a rim chain", "text": "A link has been scratched with a count: nine winters, nine winters. Someone has been coming here to add a stroke each year, and has not missed one."},
 	"sh_quarry_q": {"region": "quarry", "kind": "plaque", "title": "A Q with a tail", "text": "THE LAST CUTTER'S MARK, AND HIS BROTHER'S BESIDE IT, WITH A SECOND TAIL. THE BROTHERS CUT THE 4001ST STEP IN ONE NIGHT AND DID NOT SPEAK AGAIN."},
 	"sh_holds_turf": {"region": "holds", "kind": "rune", "title": "Turf-cutters' tally", "text": "Twelve cuts for the roof, eight for the byre, one for the Gammer's chair. We did not go to the Keg. We stayed. Somebody had to keep the turf."},
 	"sh_moor_cairn": {"region": "moor", "kind": "rune", "title": "A cairn with a hollow", "text": "A stone is missing from the top, and in the hollow a stub of candle. THIS IS FOR WHOEVER IS LOST. IT IS NOT LIT. WE WERE FORBIDDEN LAMPS. THE WICK IS DRY AND YOURS."},
-	"sh_foundry_pit": {"region": "foundry", "kind": "ledger", "title": "Cut on the pit wall", "text": "HERE WERE CAST HOPE, PATIENCE AND HOMECOMING FOR THE RIM, AND, LATER, QUIETLY, EIGHT FOR THE ROADS. THE FIRST THREE WERE THE ORDER'S. THE EIGHT WERE HERS."},
+	"sh_foundry_pit": {"region": "foundry", "kind": "ledger", "title": "Cut on the pit wall", "text": "HERE WERE CAST HOPE, PATIENCE AND HOMECOMING FOR THE RIM, AND, LATER, QUIETLY, EIGHT FOR THE ROADS. THOSE THREE WERE THE ORDER'S. THE EIGHT WERE HERS."},
 	"sh_orchard_graft": {"region": "orchard", "kind": "notice", "title": "A grafter's label", "text": "GRAFTED THE WINTER AFTER, ONTO THE BURNED STOCK. IT HAS TAKEN. IT BEARS A SMALL SOUR APPLE THAT TASTES OF SMOKE. EAT ONE."},
 	"sh_field_roll": {"region": "necropolis", "kind": "grave", "title": "A stone turned to face the gate", "text": "THE ONES WHO CAME DOWN STAND WITH THEIR BACKS TO THE MOUNTAIN. SOMEONE HAS CUT, BENEATH THE NAME: LET THEM IN."},
 	"sh_mere_lamp": {"region": "mere", "kind": "plaque", "title": "A ferryman's slate", "text": "LAMPS OUT: SEVEN. LAMPS ROWED OUT: SEVEN. LAMPS ROWED BACK: SIX. (The seventh is crossed out and written again, and again.)"},
@@ -88,21 +88,21 @@ const TEXTS := {
 	"sh_greyfell_order": {"region": "greyfell", "kind": "notice", "title": "A courier's slip", "text": "STAND DOWN AND COME EAST AND BE COUNTED. (The slip was never delivered, and the garrison never stood down, and they were not counted, and they lived.)"},
 	"sh_lantern_cap": {"region": "lanternwood", "kind": "rune", "title": "Cut in a giant cap", "text": "THEY GLOW BECAUSE NOTHING ELSE WOULD. A CUTTER WROTE IT, WHO SAW NOTHING ELSE GLOW FOR NINE WINTERS. HE SLEPT UNDER THEM AND DREAMT OF NOTHING AND SAYS IT WAS THE BEST SLEEP OF HIS LIFE."},
 	"sh_kings_lamp": {"region": "kingsbarrows", "kind": "rune", "title": "On the barrow's jamb", "text": "A TALLY OF NIGHTS HE DID NOT SLEEP. THE STONE WAS ROLLED FROM INSIDE. WHATEVER LIES HERE WAS NEVER DEAD, ONLY PATIENT."},
-	"sh_reedmere_stone": {"region": "reedmere", "kind": "grave", "title": "A heron stone's fourth line", "text": "THE FOURTH BIRD TAKES THE OAR. SOMEONE HAS SET A SMALL WHITE STONE ON THE SLAB, FOR TAM, WHO DID NOT COME BACK FROM THE REEDS."},
+	"sh_reedmere_stone": {"region": "reedmere", "kind": "grave", "title": "A heron stone's fourth line", "text": "THE FOURTH BIRD TAKES THE OAR. SOMEONE HAS SET A SMALL WHITE STONE ON THE SLAB, FOR NIM, WHO DID NOT COME BACK FROM THE REEDS."},
 	"sh_saltpans_barrel": {"region": "saltpans", "kind": "notice", "title": "A salt-carter's chalk", "text": "THE PANS GIVE NO SOUND. THE SALT MAKES NO ECHO. THE CARTERS WENT HOME BECAUSE OF THE QUIET, NOT BECAUSE OF ANYTHING THEY SAW."},
 	# --- the landmarks (placed beside each, story_readables.gd LANDMARKS) ------------------------------------------------------------
-	"lm_sleeper_1": {"region": "kingsbarrows", "kind": "plaque", "title": "At the Sleeper's heel", "text": "THE ORDER'S FIRST COLOSSUS, RAISED TO SHOW THE SKY WHAT A MAN MIGHT BE. HE LIES ON HIS BACK BECAUSE THE FIRST NIGHT HE WAS PUSHED. HE HAS NOT GOT UP. THE REED-FOLK SAY HE IS LISTENING."},
-	"lm_sleeper_2": {"region": "kingsbarrows", "kind": "rune", "title": "Cut in the Sleeper's wound", "text": "THE HEART-HALL HAS A FURNACE IN IT, AND THE FURNACE HAS NEVER BEEN COLD. A MASON WHO CLIMBED IN SAID THE FLOOR WAS WARM AS A BREAST, AND THAT HE HEARD, VERY SLOWLY, SOMETHING BEING WOUND."},
-	"lm_sleeper_3": {"region": "kingsbarrows", "kind": "letter", "title": "A letter on the Sleeper's hand", "text": "To whoever finds the bonfire in his palm: I lit it the night he fell, so that if he woke he would not wake in the dark. I did not stay to see whether he did. It has burned nine winters on its own. I think he knows."},
-	"lm_hollow_1": {"region": "fallow", "kind": "rune", "title": "On the Hollow King's root", "text": "A DEAD OAK THAT DID NOT FALL. THE ROOTED CALLED IT THE KING AND BURIED THEIR KINGS IN ITS HOLLOW. THE ORDER TOOK THE HOLLOW FOR A CHAPEL AND THE HOLLOW TOOK THE ORDER BACK."},
-	"lm_hollow_2": {"region": "fallow", "kind": "plaque", "title": "A cradle-maker's mark", "text": "THE LARKS' CRADLES ARE CUT FROM A LIMB OF THIS TREE, ONE A CENTURY, BY LEAVE. ASK THE OAK. IT WILL NOT ANSWER. THEN TAKE WHAT YOU NEED AND LEAVE A LIGHT IN THE HALL. THAT IS THE LEAVE."},
+	"lm_sleeper_1": {"region": "southwood", "kind": "plaque", "title": "At the Sleeper's heel", "text": "THE ORDER'S FIRST COLOSSUS, RAISED TO SHOW THE SKY WHAT A MAN MIGHT BE. HE LIES ON HIS BACK BECAUSE THE FIRST NIGHT HE WAS PUSHED. HE HAS NOT GOT UP. THE CHARCOAL-BURNERS SAY HE IS LISTENING."},
+	"lm_sleeper_2": {"region": "southwood", "kind": "rune", "title": "Cut in the Sleeper's wound", "text": "THE HEART-HALL HAS A FURNACE IN IT, AND THE FURNACE HAS NEVER BEEN COLD. A MASON WHO CLIMBED IN SAID THE FLOOR WAS WARM AS A BREAST, AND THAT HE HEARD, VERY SLOWLY, SOMETHING BEING WOUND."},
+	"lm_sleeper_3": {"region": "southwood", "kind": "letter", "title": "A letter on the Sleeper's hand", "text": "To whoever finds the bonfire in his palm: I lit it the night he fell, so that if he woke he would not wake in the dark. I did not stay to see whether he did. It has burned nine winters on its own. I think he knows."},
+	"lm_hollow_1": {"region": "southwood", "kind": "rune", "title": "On the Hollow King's root", "text": "A DEAD OAK THAT DID NOT FALL. THE ROOTED CALLED IT THE KING AND BURIED THEIR KINGS IN ITS HOLLOW. THE ORDER TOOK THE HOLLOW FOR A CHAPEL AND THE HOLLOW TOOK THE ORDER BACK."},
+	"lm_hollow_2": {"region": "southwood", "kind": "plaque", "title": "A cradle-maker's mark", "text": "THE LARKS' CRADLES ARE CUT FROM A LIMB OF THIS TREE, ONE A CENTURY, BY LEAVE. ASK THE OAK. IT WILL NOT ANSWER. THEN TAKE WHAT YOU NEED AND LEAVE A LIGHT IN THE HALL. THAT IS THE LEAVE."},
 	"lm_ship_1": {"region": "saltpans", "kind": "plaque", "title": "On the stranded ship's stern", "text": "THE MERCHANTMAN HOPE-IN-SEASON, OF A PORT THAT IS NOT ON ANY MAP NOW. SHE CAME TO THE PANS ON THE NIGHT, A MILE A WINTER, AND NOBODY BROUGHT HER. HER CAPTAIN IS NOT ABOARD. HER LAMP IS LIT."},
 	"lm_ship_2": {"region": "saltpans", "kind": "ledger", "title": "The ship's log, the last page", "text": "WE HAVE BEEN SAILING A DRY SEA FOR NINE DAYS. THE SALT HOLDS US UP. I HAVE LET THE CREW SLEEP. I AM KEEPING THE LAMP FOR WHOEVER IS LOOKING. IF THE LAMP IS STILL LIT WHEN YOU READ THIS, WE ARE NOT DEAD, ONLY BECALMED."},
 	"lm_ward_1": {"region": "road", "kind": "plaque", "title": "Over a Wardens' tower door", "text": "SIX TOWERS FROM THE WEST GATE TO THE EAST. EACH WARDEN KEPT A CRESSET ON THE ROOF, LIT ONLY WHEN THE ROAD WAS IN DANGER. THE ROAD HAS BEEN IN DANGER FOR NINE WINTERS. NOBODY WAS LEFT TO LIGHT THEM."},
 	"lm_ward_2": {"region": "road", "kind": "notice", "title": "A standing order, pinned inside", "text": "ON THE NIGHT, THE WARDENS WERE ORDERED TO PUT OUT THEIR CRESSETS, BY EDICT II. THEY DID. THEY WATCHED THE DARK COME DOWN THE ROAD FROM SIX ROOFS IN THE DARK. IT IS THE ONLY ORDER ANY OF THEM EVER DISOBEYED IN THEIR HEARTS."},
-	"lm_ward_3": {"region": "road", "kind": "tablet", "title": "The cresset's rim", "text": "LIGHT THIS AND THE NEXT WILL ANSWER, AND THE NEXT. IT IS HOW THE ROAD TALKS TO ITSELF. THE LAST TOWER IN THE EAST HOLDS THE WARDENS' CACHE, FOR WHOEVER LIGHTS THEM ALL: THE ONLY PAYMENT THEY EVER OFFERED, AND THEY MEANT IT."},
-	"lm_chain_1": {"region": "greyfell", "kind": "plaque", "title": "At the Chain Span's gate", "text": "FIFTY-SIX YARDS OF CHAIN AND A BOARD DECK, HUNG BETWEEN TWO GATES OF THE ORDER'S LAST ROAD. THE ORDER CROSSED IT SINGING. IT HAS NOT BEEN CROSSED SINCE, AND IT SWAYS, GENTLY, AS IF EXPECTING TO BE."},
-	"lm_chain_2": {"region": "greyfell", "kind": "rune", "title": "Cut in the toll-hut lintel", "text": "TOLL: ONE LANTERN-LIGHT. A PILGRIM PAID BY LIGHTING THE LAMP ON THE PIER. THE LAST TOLL-KEEPER HAS NOT BEEN SEEN, BUT THE LAMPS BURN. EVERY ONE OF THEM HAS BEEN PAID FOR."},
+	"lm_ward_3": {"region": "road", "kind": "tablet", "title": "The cresset's rim", "text": "LIGHT THIS AND THE NEXT WILL ANSWER, AND THE NEXT. IT IS HOW THE ROAD TALKS TO ITSELF. WHOEVER LIGHTS THEM ALL, WEST TO EAST, THE WARDENS WILL PAY, ONCE: THE ONLY PAYMENT THEY EVER OFFERED, AND THEY MEANT IT."},
+	"lm_chain_1": {"region": "lanternwood", "kind": "plaque", "title": "At the Chain Span's gate", "text": "FIFTY-SIX YARDS OF CHAIN AND A BOARD DECK, HUNG BETWEEN TWO GATES OF THE ORDER'S LAST ROAD. THE ORDER CROSSED IT SINGING. IT HAS NOT BEEN CROSSED SINCE, AND IT SWAYS, GENTLY, AS IF EXPECTING TO BE."},
+	"lm_chain_2": {"region": "lanternwood", "kind": "rune", "title": "Cut in the toll-hut lintel", "text": "TOLL: ONE LANTERN-LIGHT. A PILGRIM PAID BY LIGHTING THE LAMP ON THE PIER. THE LAST TOLL-KEEPER HAS NOT BEEN SEEN, BUT THE LAMPS BURN. EVERY ONE OF THEM HAS BEEN PAID FOR."},
 	"lm_titan_1": {"region": "henge", "kind": "plaque", "title": "At a Titan's heel", "text": "TWENTY YARDS OF WARDEN IN STONE, SET BEFORE THE KEEPERS' GATES TO SHOW A TRAVELLER WHAT HE WAS ABOUT TO ASK FOR. THEIR SHIELDS FACE THE ROAD. THEIR SPEARS ARE RAISED TO SAY: GO HOME. THEIR EYES ARE LIT TO SAY: IF YOU MUST."},
 	"lm_titan_2": {"region": "henge", "kind": "rune", "title": "On a Titan's belt", "text": "THEY ARE NOT THE ORDER'S. THE ROOTED MADE THEM, BEFORE ANY ORDER. THEY STOOD HERE WHEN THE THORNWARDEN WAS A SAPLING. THE ORDER ONLY GAVE THEM HELMS."},
 	"lm_hermit_1": {"region": "moor", "kind": "rune", "title": "On a hermit's pole", "text": "A LANTERN ON A SEVEN-YARD POLE, LIT BY SOMEONE WHO WILL NOT BE FOUND. A TRAVELLER'S CHEST AT ITS FOOT. TAKE ONE THING. LEAVE ONE THING. THE POLE HAS BEEN LIT NINE WINTERS BY A HAND NOBODY HAS SEEN."},
@@ -122,15 +122,15 @@ const ROAD_SCENES := [["lm_road_1", Vector2(-30.0, 82.5)], ["lm_road_2", Vector2
 
 ## Where each stands: [id, Vector2 xz]. Any ground in the region; the placer finds the floor when the wanderer is near.
 const PLACES := [
-	["sh_hand_1", Vector2(-80.0, 44.0)], ["sh_hand_2", Vector2(-150.0, 62.0)], ["sh_hand_3", Vector2(-60.0, -128.0)], ["sh_hand_4", Vector2(-10.0, -40.0) + Endgame.O2],
+	["sh_hand_1", Vector2(-96.0, 63.5)], ["sh_hand_2", Vector2(-150.0, 62.0)], ["sh_hand_3", Vector2(-84.0, -203.0)], ["sh_hand_4", Vector2(-10.0, -40.0) + Endgame.O2],
 	["sh_hand_5", Vector2(4.0, -92.0) + Endgame.O2], ["sh_hand_6", Vector2(-4.0, -104.0) + Endgame.O2],
 	["sh_ledger_1", Vector2(-252.0, 7.0)], ["sh_ledger_2", Vector2(-195.5, -146.5)], ["sh_ledger_3", Vector2(201.0, -26.5)], ["sh_ledger_4", Vector2(183.5, -130.5)],
 	["sh_ledger_5", Vector2(-149.5, 151.5)], ["sh_ledger_6", Vector2(-45.0, 159.0)], ["sh_ledger_7", Vector2(163.5, 124.5)], ["sh_ledger_8", Vector2(359.0, 2.5)],
-	["sh_scratch_1", Vector2(-288.0, 88.5)], ["sh_scratch_2", Vector2(-180.0, 79.5)], ["sh_scratch_3", Vector2(-60.0, 76.5)], ["sh_scratch_4", Vector2(90.0, 79.5)],
-	["sh_scratch_5", Vector2(225.0, 88.5)], ["sh_scratch_6", Vector2(390.0, 91.5)],
+	["sh_scratch_1", Vector2(-372.0, 81.0)], ["sh_scratch_2", Vector2(-180.0, 79.5)], ["sh_scratch_3", Vector2(-60.0, 76.5)], ["sh_scratch_4", Vector2(90.0, 79.5)],
+	["sh_scratch_5", Vector2(225.0, 88.5)], ["sh_scratch_6", Vector2(370.0, 87.0)],
 	["sh_hearth_noticeboard", Vector2(4.0, 44.0)], ["sh_hearth_mug", Vector2(-6.0, 34.0)], ["sh_chapel_psalm", Vector2(-112.0, 57.5)], ["sh_chapel_edda", Vector2(-115.0, 63.5)],
-	["sh_glade_vow", Vector2(-83.0, -16.5)], ["sh_thorn_axe", Vector2(-143.0, -8.5)], ["sh_henge_stone", Vector2(-135.0, -46.5)], ["sh_fen_marker", Vector2(105.0, 4.5)],
-	["sh_barrow_lodge", Vector2(86.0, -48.0)], ["sh_ossuary_stair", Vector2(-56.0, 150.0)], ["sh_rift_last", Vector2(-4.4, -27.4) + Endgame.O2], ["sh_summit_floor", Vector2(0.0, -118.0) + Endgame.O2],
+	["sh_glade_vow", Vector2(-45.5, 38.5)], ["sh_thorn_axe", Vector2(-185.0, -5.0)], ["sh_henge_stone", Vector2(-135.0, -46.5)], ["sh_fen_marker", Vector2(105.0, 4.5)],
+	["sh_barrow_lodge", Vector2(113.0, -68.4)], ["sh_ossuary_stair", Vector2(-81.5, 203.0)], ["sh_rift_last", Vector2(-4.4, -27.4) + Endgame.O2], ["sh_summit_floor", Vector2(0.0, -118.0) + Endgame.O2],
 	["sh_crags_chain", Vector2(0.0, -214.5)], ["sh_quarry_q", Vector2(-203.5, -164.5)], ["sh_holds_turf", Vector2(-235.0, -1.0)], ["sh_moor_cairn", Vector2(217.0, -44.5)],
 	["sh_foundry_pit", Vector2(196.0, -151.5)], ["sh_orchard_graft", Vector2(-141.5, 143.5)], ["sh_field_roll", Vector2(-31.0, 171.0)], ["sh_mere_lamp", Vector2(151.5, 136.5)],
 	["sh_downs_fold", Vector2(-17.0, 259.0)], ["sh_weir_wheel", Vector2(-306.0, 80.5)], ["sh_plinth_feet", Vector2(-321.0, -164.5)], ["sh_siege_trench", Vector2(-293.0, 207.5)],

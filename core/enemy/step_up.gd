@@ -45,14 +45,19 @@ static func _static_wall(body: CharacterBody3D) -> bool:
 
 
 const DROP := 2.6                 ## a fall deeper than this ahead is a lip a chasing foe will not walk off
+const DEEP := 0.8                 ## water deeper than this over the floor ahead is not waded into (a foe's waist)
+const LAND_PATH := "res://core/world/realm/realm_land.gd"
+static var _land: Variant = null  ## realm_land.gd once the Realm has loaded it (in_water / water_y_at)
 const LOOK := 0.9                 ## how far ahead the ground is felt for
 
 
 ## (30 Nov: audit EN-14) A chase had no ground sense: a foe walked off any lip after the wanderer, and was set back on its
 ## post only once it lay 8 m under it. True when the ground `want` walks onto, LOOK m ahead, falls away more than DROP (or
-## is not there), or is the rift's lava (RealmLayout.LAVA_Y): the caller stops at the lip. One ray every fourth physics
-## frame a body (the answer is kept between); not for one in the air, or barely moving. Deep water is not felt (it needs
-## RealmLand's water map, which the enemy scripts do not load: the fix log).
+## is not there), or is the rift's lava (RealmLayout.LAVA_Y), or is water deeper than DEEP and deeper than where it stands
+## (30 Nov, EN-14: a chase waded into the mere after the wanderer; one already in the water may still walk out of it): the
+## caller stops at the lip. One ray every fourth physics frame a body (the answer is kept between); not for one in the air,
+## or barely moving. The water map is RealmLand's, read only once the Realm has loaded it (`_land`: the enemy scripts do not
+## preload the realm builder, so a world-free test loads nothing and feels no water).
 static func ledge(body: CharacterBody3D, want: Vector3) -> bool:
 	var flat := Vector3(want.x, 0.0, want.z)
 	if flat.length() < 0.5 or not body.is_on_floor():
@@ -66,5 +71,19 @@ static func ledge(body: CharacterBody3D, want: Vector3) -> bool:
 	var bad := hit.is_empty()
 	if not bad and (hit.position as Vector3).y < RealmLayout.LAVA_Y + 0.6 and body.global_position.y > RealmLayout.LAVA_Y + 0.6:
 		bad = not RealmLayout.in_ossuary(at)     # down into the rift's lava (the Ossuary's pit and the Well lie lower: not lava)
+	if not bad:
+		var deep := water_depth(hit.position as Vector3)
+		bad = deep > DEEP and deep > water_depth(body.global_position) + 0.05
 	body.set_meta(&"ledge", bad)
 	return bad
+
+
+## Water over the floor point `at` (0 when dry, when no Realm is loaded, or on a deck above the water).
+static func water_depth(at: Vector3) -> float:
+	if _land == null:
+		if not ResourceLoader.has_cached(LAND_PATH):
+			return 0.0
+		_land = load(LAND_PATH)
+	if not bool(_land.in_water(at.x, at.z)):
+		return 0.0
+	return maxf(0.0, float(_land.water_y_at(at.x, at.z)) - at.y)

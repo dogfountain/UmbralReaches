@@ -30,6 +30,9 @@ func _on_kindled(b: Node3D) -> void:
 	var key := "br_%s_%d" % [b.name, hash(b.get_path())]
 	var row: int = Reg.keys.get(key, -1)
 	if row >= 0:
+		# (30 Nov: the row stayed COLD until light_signatures' next look, up to six seconds, so the far card surged in the
+		# unkindled fire's pale blue. It turns FIRE now, as light_signatures._discover writes a lit brazier.)
+		row = Reg.put(key, p + Vector3(0.0, 1.5, 0.0), Reg.Kind.FIRE, 1.15, p.y, true)
 		Reg.boost[row] = 1.0
 	for i in Reg.size():
 		if int(Reg.kind[i]) == Reg.Kind.COLD and Reg.on[i] == 1 and i != row and p.distance_to(Reg.pos[i]) < CALL_RANGE:

@@ -8,7 +8,6 @@ extends RefCounted
 const SiteProps := preload("res://core/world/realm/site_props.gd")
 const P := preload("res://core/world/realm/realm_pois.gd")
 const LK := preload("res://core/world/realm/lore/lore_kit.gd")
-const Kit := preload("res://core/world/realm/south_marches_kit.gd")
 const Pilot := preload("res://core/world/realm/scale_pilot.gd")
 const PropModels := preload("res://core/world/realm/prop_models.gd")
 const SecretsKit := preload("res://core/life/secrets/kit.gd")
@@ -29,19 +28,21 @@ const TRODDEN := [
 
 ## [town, prop file, x, z, yaw]
 const CLUTTER := [
+	# (30 Nov sweep: four pieces stood in a building's collision: a barrel in the barn porch's wall and one on a barn
+	# buttress, firewood on the east cottage's woodshed roof, a barrel in the stable's trough; each moved clear)
 	# Reedholm: on the bank by the landing and the smokehouse (the decks carry their own baskets and nets)
 	["reedholm", "barrel", -476.4, 439.3, 0.3], ["reedholm", "barrel", -475.6, 440.3, 1.2], ["reedholm", "crate", -477.0, 440.5, 0.4],
 	["reedholm", "firewood", -485.8, 418.1, 0.0], ["reedholm", "firewood", -480.8, 409.9, 1.57], ["reedholm", "sack", -481.4, 416.9, 0.2],
 	["reedholm", "bench", -472.4, 439.3, 1.4], ["reedholm", "crate", -484.0, 399.1, 0.9], ["reedholm", "barrel", -482.4, 398.3, 0.1],
 	# Fallowmere: by the barn's porch and the farmhouse door, on the green
-	["fallowmere", "barrel", -256.0, 421.9, 0.0], ["fallowmere", "barrel", -255.2, 423.1, 0.8], ["fallowmere", "sack", -245.0, 422.9, 0.4],
+	["fallowmere", "barrel", -256.0, 421.9, 0.0], ["fallowmere", "barrel", -255.7, 423.2, 0.8], ["fallowmere", "sack", -245.0, 422.9, 0.4],
 	["fallowmere", "sack", -244.0, 423.7, 1.9], ["fallowmere", "crate", -246.6, 423.5, 0.2], ["fallowmere", "handcart", -238.4, 424.5, -0.5],
 	["fallowmere", "bench", -216.2, 419.3, 0.4], ["fallowmere", "firewood", -251.0, 449.9, 0.0], ["fallowmere", "trough", -256.0, 450.1, 1.57],
-	["fallowmere", "barrel", -239.0, 433.9, 0.2], ["fallowmere", "bench", -206.0, 422.9, 0.0], ["fallowmere", "firewood", -202.6, 415.9, 1.57],
+	["fallowmere", "barrel", -239.0, 433.9, 0.2], ["fallowmere", "bench", -206.0, 422.9, 0.0], ["fallowmere", "firewood", -200.9, 416.4, 1.57],
 	# the barn's foot: a woodstack against its west end, sacks and crates at the east, a cart left by the winnowing door
 	["fallowmere", "firewood", -266.4, 415.1, 1.57], ["fallowmere", "firewood", -266.4, 410.5, 1.57], ["fallowmere", "sack", -235.8, 416.9, 0.7],
 	["fallowmere", "sack", -235.4, 418.1, 2.1], ["fallowmere", "crate", -235.6, 414.3, 0.3], ["fallowmere", "crate", -235.0, 413.1, 1.1],
-	["fallowmere", "handcart", -245.0, 404.3, 1.4], ["fallowmere", "barrel", -256.2, 405.9, 0.5], ["fallowmere", "trough", -263.6, 422.1, 0.0],
+	["fallowmere", "handcart", -245.0, 404.3, 1.4], ["fallowmere", "barrel", -258.0, 405.9, 0.5], ["fallowmere", "trough", -263.6, 422.1, 0.0],
 	# Reedholm's bank: creels and sacks by the walks' steps, a woodpile by the hall's walk
 	["reedholm", "sack", -474.8, 406.1, 0.4], ["reedholm", "barrel", -474.6, 411.1, 0.2], ["reedholm", "crate", -477.6, 422.9, 1.0],
 	["reedholm", "firewood", -480.8, 397.7, 0.0],
@@ -50,7 +51,7 @@ const CLUTTER := [
 	["lastlight", "crate", 497.45, 61.45, 1.2], ["lastlight", "bench", 474.65, 64.45, 0.5], ["lastlight", "bench", 479.65, 68.25, -0.4],
 	["lastlight", "trough", 486.45, 71.65, 0.0], ["lastlight", "sack", 463.65, 53.45, 0.3], ["lastlight", "sack", 463.25, 54.65, 1.4],
 	["lastlight", "crate", 458.65, 59.85, 0.0], ["lastlight", "handcart", 489.25, 81.85, 2.6], ["lastlight", "firewood", 503.65, 81.85, 0.0],
-	["lastlight", "barrel", 465.65, 81.45, 0.1], ["lastlight", "barrel", 479.05, 81.65, 0.9],
+	["lastlight", "barrel", 464.05, 81.45, 0.1], ["lastlight", "barrel", 479.05, 81.65, 0.9],
 ]
 
 ## A market stall where a town sells: [town, glb, x, z, yaw]

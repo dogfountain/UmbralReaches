@@ -186,7 +186,10 @@ static func _build_modelled(L: RefCounted, site_name: String, key: String, w: fl
 	var root := WestKit.place(L.holder, "cottages/cottage_%s.glb" % key, xu, {"scale": Vector3.ONE * sc})
 	if root == null:
 		_door_stair(L, xf, bas, w, hw, hd, fy, stone)
-	return {"floor": fy, "door": xf * Vector3(-hw + w * 0.36, 0.0, -hd - 0.9), "xf": xf, "site": site_name, "rect": rect, "ground": gr}
+		# (30 Nov: this return stood one tab out, so it always returned: every line below never ran for Hearthward's five
+		# modelled cottages: no lit windows or chimney smoke at Maud's, no far stand-in (the near model drew at any range), no
+		# door steps, no rubble at the ruins, no water butt or log pile, the model's bodies left on their own layers)
+		return {"floor": fy, "door": xf * Vector3(-hw + w * 0.36, 0.0, -hd - 0.9), "xf": xf, "site": site_name, "rect": rect, "ground": gr}
 	root.name = "Cottage_%s" % key
 	if ruined:
 		# the collapsed gable's spill and the tumble round the walls, on the ground as it falls away (they were modelled on the floor's

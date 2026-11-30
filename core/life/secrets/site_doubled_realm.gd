@@ -2,8 +2,8 @@ extends RefCounted
 ## r34 places (docs/r34/places.md): three hidden things in the doubled Realm's new ground, in the
 ## r23/r28 manner (a climb-only nook, a puzzle, a lever and a door), each beside a place the player
 ## already has a reason to visit (realm_pois_doubled_realm.gd), so the discovery is "there was more here":
-##   cutters_nook   THE CUTTERS' NOOK (Saints' Quarry): a shelter on a bench above the Unfinished
-##                  Stair's crane deck. The benches are cut 3 m high (no grab reaches): only the Tether
+##   cutters_nook   THE CUTTERS' NOOK (Saints' Quarry): a lean-to on a sheer stack of offcuts 6.6 m tall, 8-14 m
+##                  off the Unfinished Stair's crane deck in the pit (too tall to jump and grab): only the Tether
 ##                  from the deck (or a long glide) gets you up. The cutters' strongbox and a page.
 ##   ninth_rank     THE NINTH RANK (Waiting Field): three graves behind the Pilgrims' Ranks, each with
 ##                  a grave-lamp. The warden's slate says in what order they are to be lit; lit right,
@@ -21,7 +21,9 @@ const PlacementLog := preload("res://core/world/realm/placement_log.gd")
 const WATER := -0.9
 
 ## The Ninth Rank: the graves in the row (left to right), and the order the slate gives (indices).
-const RANK := ["Old Tam the carter", "a child, no name", "Ilse of the West Gate"]
+## (30 Nov: the prompts carry what the slate's riddle asks; "Old Tam the carter" read as the one who walked furthest, and
+## nothing said who had waited longest, so the order could only be found by trying)
+const RANK := ["Old Tam, who waited ninety winters", "a child, no name", "Ilse, who walked here from the West Gate"]
 const RANK_ORDER := [2, 0, 1]               ## who walked furthest, who waited longest, the child
 
 static var _lit: Array[int] = []
@@ -220,7 +222,7 @@ static func _ninth(root: Node, host: Node3D, ranks: Node3D) -> void:
 		var idx := i
 		var t := Kit.touch(node, lp + Vector3.UP * 0.7 + b * Vector3(0, 0, 0.5), "", func(_by: Node) -> void: light(idx, lamps, lp), 2.0)
 		t.name = "Lamp_%d" % i
-		var label := "Light the lamp on the child's grave" if idx == 1 else "Light the lamp on %s's grave" % RANK[idx]
+		var label := "Light the lamp on the child's grave" if idx == 1 else "Light the lamp on the grave of %s" % RANK[idx]
 		t.set("prompt_fn", func() -> String: return "" if State.has("solved", "ninth") else label)
 	# the tomb at the row's end: a chest-tomb whose lid slides off when the lamps are lit right
 	var tc := c + b * Vector3(4.3, 0, 0.6)
@@ -354,12 +356,23 @@ static func _sluice(root: Node, host: Node3D, landing: Node3D) -> void:
 	var lever := Kit.touch(node, lv + Vector3.UP * 1.0, "", func(_by: Node) -> void: pull(lv), 2.0)
 	lever.name = "Lever"
 	lever.set("prompt_fn", func() -> String: return "" if State.has("open", "sluice") else "Pull the sluice lever")
-	State.cache(node, "corvin_sluice", ic + Vector3(-0.5, 0.5, 0.5), "Corvin's lamp-box", Callable())
+	# Corvin's lamp-box: hung from an iron arm off the lamp-post, out over the water past the islet's edge (Pages.VERB_GATE:
+	# the Tether fetches it). (30 Nov: the cache had no mesh at all -- a prompt in the air on the islet's top.)
+	var out := Vector3(0.7071, 0.0, -0.7071)
+	k = GroundedKit.make()
+	k.set("blocks", true)
+	k.keep_lanes = false
+	k.box("iron", ic + out * 2.19 + Vector3.UP * 1.72, Vector3(0.06, 0.06, 1.9), Basis.looking_at(out, Vector3.UP), false, 0.8)
+	k.box("iron", ic + out * 3.1 + Vector3.UP * 1.5, Vector3(0.03, 0.45, 0.03), Basis.IDENTITY, false, 0.8)
+	k.commit(node, "LampArm")
+	var lamp_box := Kit.mi(node, _bx(Vector3(0.36, 0.3, 0.28)), OssKit.mat("wood"), Transform3D(Basis(Vector3.UP, 0.4), ic + out * 3.1 + Vector3.UP * 1.12), 60.0)
+	State.cache(node, "corvin_sluice", ic + out * 3.1 + Vector3.UP * 1.12, "Corvin's lamp-box", func(_a: bool) -> void: lamp_box.visible = false)
 	State.reading(node, "sc_sluice", ic + Vector3(0.4, 0.6, 0.9))
 	State.reading(node, "sc_lever", lv + Vector3(0.6, 1.0, 0.0))
 	Kit.site(root, "secrets_sluice", Rect2(isle.x - 2.0, isle.y - 2.0, 4.0, 4.0), top)
 	var sync := func(animate: bool) -> void:
 		var open := State.has("open", "sluice")
+		lamp_box.visible = not State.has("looted", "corvin_sluice")
 		Kit.set_body(walk_body, open)
 		handle.global_transform = Transform3D(Basis(Vector3.FORWARD, 0.6 if open else -0.6), lv + Vector3.UP * 1.3)
 		var to := Transform3D(rb, mid if open else mid + sunk)
