@@ -35,11 +35,14 @@ None of it has been seen in a window yet.
 
 ## The world tests on the merged branch (cloud run, 30 Nov 19:00-21:00)
 
-The full world run (68 tests): 49 had run by 20:15, 36 passed. The failures, with the lead for each:
+The full world run (68 tests) stopped at 59 when the cloud session ended: 43 passed, 16 failed. Never run: arena_gate, boss,
+camp_tables, char_screen, combat_qa, combat_r31, combat_r33, critD_sound, crypt_r34. The failures, with the lead for each:
 
 | Test | What failed | Lead |
 |---|---|---|
 | village_test, towns_test | Villagers can't reach stops (Hild's forge front, Fennick's and Bet's reed garden, Vell's inn), and 39 samples put a villager inside a wall or prop | Round 2 made the settlement fences one solid run (`core/world/realm/settlement_yards_more.gd` `_fence`, the `LK.col_box(... Vector3(6.12, 1.1, 0.14) ...)` line). Villagers walk through those runs. Put back the old solids: in a `for i in 7` loop, `if (v == 0 and i % 3 == 0) or (v == 2 and i == 0):` `LK.col_box(k.kit, o + b * Vector3(-3.0 + float(i), 0.55, 0.0), Vector3(0.12, 1.1, 0.12), b)`. Or give each run a gate where a walk crosses it. |
+| enemies_r33_test | "It gets home and keeps its wounds (r35: no heal)": hp 1.0/6, 21.9 m from home (the rare-pay check now passes) | Not traced; start in fix_05_enemies.md (leash and return). |
+| floor_water_test, flora_r34_test | The same as on round 1's state (below) | |
 | world_weather_test | EXIT_1 | It ran first, on a cold cache: the world took 348 s to build, and the test's own watchdog is 300 s. Rerun it alone. |
 | wayside_test | A writing's sense point is inside something: `wy_rd_grave` at (-373.9, 1.8, 116.0) | Round 2 moved wayside writings to a clear spot among the wayside's own pieces, but not clear of other colliders (the Siege Lines are near). |
 | spawns_test | The ambush `necropolis_way` at (-17.5, -0.6, 144.3) is inside a prop ("Body") | A piece moved there in round 2. |
