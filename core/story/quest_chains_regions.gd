@@ -1,8 +1,8 @@
 extends RefCounted
 ## Five more long tasks for regions that lacked one (docs/STORY.md "the regions' long tasks"): the Lanternwood, the Thousand Cairns, the
 ## Southwood and the Hollow King, the White Pans and the Salt Ship, the Long Arches. Each has a coal carried a long way through country that has not been walked with a light for nine winters,
-## and a thing left standing for the pick; each has its own shape (30 Nov, ST-11: the r39 eight-step template was one shape ten
-## times): the Debt is the walk out of the wood; the Count sets stones in the count's order; the Oak's night is sat at the oak; the
+## and a thing left standing for the pick; each has its own shape (30 Nov, ST-11: one eight-step template had served all ten
+## tasks): the Debt is the walk out of the wood; the Count sets stones in the count's order; the Oak's night is sat at the oak; the
 ## Brine Road's ship is held while its lantern takes; the Arches keep their night at the beacon. A save from the old shape is
 ## moved onto these by core/story/quest_migrate.gd (keep its MAPS in step with any change here). Offered by an existing giver once their earlier task is handed in. House style (docs/LORE.md).
 ## Listed by quest_chains.gd under `# --- the regions' long tasks ---`. No class_name.

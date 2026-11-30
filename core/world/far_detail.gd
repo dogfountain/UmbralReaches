@@ -351,6 +351,9 @@ static func note_crowns(canopy: Dictionary, key: Vector3i, list: Array, h: float
 ## `shell_fp` (set by RealmFlora.build from the placement's fingerprint: the crowns and the ground heights are that entry's) names a
 ## second entry in the GenCache that keeps the finished arrays: a warm boot reads them instead of making them (1.0 s of the build).
 ## Empty (a test calling the emit): made every time. `--no-shell-cache`: off.
+## Every tall tree's [base, height, crown radius, conifer] from the last shells() (30 Nov, VIS-4: far_shadow.gd raises its occluder
+## map to their tops). Plain data; emptied with the night (release).
+static var crown_tops: Array = []
 static var shell_fp := ""
 static var shell_read := true            ## false when the placement was just scattered (its entry is new: never read what an older ground made)
 const SELF := "res://core/world/far_detail.gd"
@@ -360,6 +363,9 @@ const GenCache := preload("res://core/world/realm/gen_cache.gd")
 
 static func shells(host: Node3D, canopy: Dictionary, chunk: float, ground: Callable) -> int:
 	var keys := canopy.keys()
+	crown_tops.clear()
+	for key: Variant in keys:
+		crown_tops.append_array(canopy[key] as Array)        # the far moon shadows' occluders (far_shadow.gd)
 	var out: Array = []
 	out.resize(keys.size())
 	var fp := _store_fp(chunk, keys.size(), canopy)
@@ -432,3 +438,4 @@ static func _save_store(fp: String, all: Dictionary) -> void:
 static func release() -> void:
 	_shell_mat = null
 	_far_mat = null
+	crown_tops.clear()

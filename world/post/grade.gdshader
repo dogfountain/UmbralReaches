@@ -38,6 +38,8 @@ uniform float gloom : hint_range(0.0, 1.0) = 0.0;   // driven by the player's Gl
 uniform float gloom_world : hint_range(0.0, 1.0) = 0.0;   // GloomWorld's eased severity: the night cools, drains and closes in; fire keeps its colour
 uniform float hurt : hint_range(0.0, 1.0) = 0.0;    // flash when an enemy fills the dark (Zone)
 uniform vec2 hurt_dir = vec2(0.0);                    // screen-space direction of the attacker, 0 = all round
+uniform float pre_tonemap = 0.0;      // 1: the hue pull, saturation, split tone and contrast were done on the HDR colour before the tonemap
+                                      // (world/post/grade_hdr.glsl, VIS-1; Zone sets it): skip them here (and the black crush with them)
 
 vec3 rgb2hsv(vec3 c) {
     vec4 K = vec4(0.0, -1.0 / 3.0, 2.0 / 3.0, -1.0);
@@ -75,6 +77,7 @@ void fragment() {
     ) * 0.25;
     col += clamp((col - blur) * sharpen, -vec3(sharpen_clamp), vec3(sharpen_clamp));
 
+    if (pre_tonemap < 0.5) {
     vec3 hsv = rgb2hsv(max(col, 0.0));
     float h = hsv.x * 360.0;
     // warm survives only where it is BRIGHT (fire, candles, lit windows, gold): dim warm-brown
@@ -138,6 +141,7 @@ void fragment() {
                           : 1.0 - (1.0 - pivot) * pow(max(1.0 - lc, 0.0) / (1.0 - pivot), contrast);
     lt += highlight_gain * smoothstep(0.35, 0.9, lc) * (1.0 - lc);
     col *= lt / lc;
+    }   // (pre_tonemap: the block above is grade_hdr.glsl's on the HDR colour; keep the two in step)
 
     // Gloom, the world's share (core/world/gloom_world.gd): colour drains, the night goes cold and dark, the frame
     // closes in. Light that is plainly warm (red over blue: fires, lamps, lit windows) is spared and pushed a

@@ -10,6 +10,8 @@ extends Node
 ## Skip: the scenes' one rule (core/cine/cine.gd SKIP_AFTER / SKIP_HOLD): hold the interact key (or the pad's) for 0.7 s after the
 ## first 1.2 s; the picture dips through black (DIP), the lens is given back under it, and the black lifts. Skipping lands in the
 ## same state.
+## The skip line names the interact binding of the device in hand (the pad's in its family's words), at Foot's size (16 px and
+## up, Text Scale), and follows a switch of device (30 Nov, UI-2 / UI-5: it said "Hold [E]" at 15 px to a pad player).
 ## Load by path (no class_name): const OpeningShot := preload("res://core/story/opening_shot.gd")
 
 signal beat(i: int)
@@ -22,6 +24,7 @@ const BARS := 0.115                       ## each letterbox bar as a fraction of
 ## the beats' times (shot seconds)
 ## index: 0 the sky's low stroke, 1-3 the narration lines, 4 the lantern's chime
 const BEATS := [0.5, 1.0, 9.0, 33.0, 34.5]
+const Foot := preload("res://ui/foot_hint.gd")
 
 var _cam: Camera3D
 var _player: Node3D
@@ -39,6 +42,7 @@ var _layer: CanvasLayer
 var _top: ColorRect
 var _bot: ColorRect
 var _hint: Label
+var _hint_pad := false                    ## the device the skip line was written for
 var _late: PhysLate
 var _skip_t := -1.0                       ## a skip's dip under way: seconds left to black
 var _veil_layer: CanvasLayer              ## the dip's black, on its own layer so it outlives the shot and lifts after it
@@ -102,14 +106,25 @@ func _bars() -> void:
 	_layer.add_child(_card)
 	_hint = Label.new()
 	_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_hint.add_theme_font_size_override("font_size", 15)
+	_hint.add_theme_font_override("font", preload("res://ui/type.gd").body())
 	_hint.add_theme_color_override("font_color", Color(0.82, 0.76, 0.62, 0.0))
 	_hint.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.9))
-	_hint.text = "Hold [%s] to skip" % InputSetup.live_label("interact", false, "E")
-	_hint.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	_hint.position = Vector2(-220, -34)
+	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_hint.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	_hint.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_hint.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_hint.offset_right = -28.0
+	_hint.offset_bottom = -14.0
 	_layer.add_child(_hint)
+	_skip_words()
 	_size_bars(0.0)
+
+
+## "Hold [E] to skip", "Hold [X] to skip", "Hold [Square] to skip": the interact binding the skip reads, on the device in hand.
+func _skip_words() -> void:
+	_hint_pad = Settings.using_pad
+	_hint.text = "Hold [%s] to skip" % InputSetup.live_label("interact", _hint_pad, "E")
+	Foot.style(_hint)
 
 
 ## The game's name over the empty dark (shot seconds 2 to 7): in with the first lines, out as the lens begins to climb.
@@ -145,6 +160,8 @@ func _process(delta: float) -> void:
 	# the bars slide in over 1.5 s and out over the last 1.2 s
 	_size_bars(smoothstep(0.0, 1.5, _t) * (1.0 - smoothstep(LEN - 1.2, LEN, _t)))
 	if _t > Cine.SKIP_AFTER:
+		if Settings.using_pad != _hint_pad:
+			_skip_words()
 		var c := _hint.get_theme_color("font_color")
 		c.a = move_toward(c.a, 0.75 if _t < LEN - 4.0 else 0.0, delta * 1.5)
 		_hint.add_theme_color_override("font_color", c)

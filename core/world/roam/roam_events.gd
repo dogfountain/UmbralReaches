@@ -89,6 +89,8 @@ func _physics_process(delta: float) -> void:
 	if _t > LAST - 5.0 and is_instance_valid(_pin):
 		_pin.queue_free()                 # it lets go of the map in its last seconds; nothing here is saved
 	if _t > LAST:
+		if kind == "pilgrim" and is_instance_valid(_who) and not _out_of_view(_who.global_position, get_tree().get_first_node_in_group(Groups.PLAYER) as Node3D):
+			return                        # an unfound pilgrim too goes only out of view (NPC-11)
 		_end(false)
 
 

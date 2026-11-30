@@ -3,6 +3,7 @@ extends RefCounted
 ## Static; load by path.
 
 const Themes := preload("res://core/world/realm/wayside_themes.gd")
+const Kit := preload("res://core/world/realm/wayside_kit.gd")
 
 
 ## Give a place its writing: its own carrier piece if it has one of the right kind, else a carrier beside it.
@@ -24,7 +25,7 @@ static func give_lore(v: Dictionary, id: String) -> void:
 	elif String(v.kind) in ["well", "blocks"]:
 		c = "tablet"
 	var r := float(v.r)
-	var q := Vector2(r * 0.45, -r * 0.8)
+	var q := Kit._free_at(v.geo as Array, Vector2(r * 0.45, -r * 0.8), 0.55)      # (30 Nov sweep: clear of the place's pieces)
 	(v.geo as Array).append({"t": "lore", "c": c, "p": q})
 	var p := (v.xf as Transform3D) * Vector3(q.x, 0.0, q.y)
 	(v.feet as Array).append(Rect2(Vector2(p.x, p.z) - Vector2(0.7, 0.7), Vector2(1.4, 1.4)))

@@ -183,7 +183,7 @@ func _fill() -> void:
 		_row(_left, Tally.kind_name(String(g)), "fallen")
 	_left.add_child(Control.new())
 	_head(_right, "THE NIGHT")
-	_row(_right, "Night", str(Days.current() + 1))
+	_row(_right, "Watch", str(Days.current() + 1))
 	_row(_right, "Camps made", str(int(d.get("camps", 0))))
 	_row(_right, "Times hollowed", str(int(d.get("falls", 0))))
 	_row(_right, "Places found", str(int(d.get("places", 0))))
@@ -310,7 +310,7 @@ func _fill_chronicle() -> void:
 			break
 		var e: Dictionary = list[i]
 		var box := _left if shown < 8 else _right
-		var l := _label("Night %d.  %s" % [int(e.get("n", 1)), String(e.get("t", ""))], 17, INK)
+		var l := _label("Watch %d.  %s" % [int(e.get("n", 1)), String(e.get("t", ""))], 17, INK)    # (30 Nov, ST-16: the one night is kept in watches, as the credits and the night panel say)
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		l.custom_minimum_size.x = 400.0
 		box.add_child(l)

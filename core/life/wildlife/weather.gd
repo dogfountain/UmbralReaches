@@ -376,6 +376,8 @@ func _apply_env() -> void:
 
 ## Move one Environment offset to `want` once it is more than `eps` away (exactly to 0 at the end).
 func _env_offset(k: String, want: float, eps: float) -> void:
+	if absf(want) <= eps:
+		want = 0.0                      # (30 Nov: an easing that never quite reached 0 left the last step applied for good: life_test, fog 29.987)
 	var cur := float(_applied[k])
 	var d := want - cur                 # clearing (want 0) always lands: it takes off exactly what was applied
 	if d == 0.0 or (absf(d) <= eps and want != 0.0):

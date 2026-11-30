@@ -30,8 +30,7 @@ void fragment() {
 	float d = length(VERTEX);
 	float a = clamp((d - fade_min) / max(fade_max - fade_min, 0.001), 0.0, 1.0);
 	if (a < 1.0) {
-		vec2 fc = FRAGCOORD.xy;
-		float dither = fract(52.9829189 * fract(dot(fc, vec2(0.06711056, 0.00583715))));
+		float dither = flora_ign(FRAGCOORD.xy);      // (30 Nov, LL-52: the flora's shared dither, moving under TAA; wind.gdshaderinc brings it)
 		if (a <= dither) {
 			discard;
 		}

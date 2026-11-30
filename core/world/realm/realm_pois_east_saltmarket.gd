@@ -2,7 +2,7 @@ extends RefCounted
 ## Saltmarket at World-of-Warcraft proportions (Luke, 14 Nov; docs/ARCH_REVIEW.md "for the next round" 7): the hamlet's
 ## houses, drying shed and stall (art/models/r37e_hamlet.glb) at 1.5x about their foot, re-planned inside the same
 ## ground as the scale pilot did at Weirford: the houses stand round the yard 18 m out, doors on the fire, the Brine
-## Road (x 212) through the west of the square. The yard is dressed with modelled props (crates, barrels, sacks, firewood,
+## Road (x 321) through the west of the square. The yard is dressed with modelled props (crates, barrels, sacks, firewood,
 ## a bench, a trough, a handcart: art/models/props through site_props.gd) at the props' 1.25, and the salt works' pieces
 ## (carts, a sledge, stacks of cut salt, heaps, a bin, a rack: r37e_works.glb). The plan is Pilot.SM_* (scale_pilot.gd),
 ## the people's walk nodes (hamlet()) follow the doors. `-- --no-scale-pilot`: the old plan at the old size.
@@ -23,8 +23,12 @@ const HOUSE_COL := {"House_A": "HOUSE_A_BOXES", "House_B": "HOUSE_B_BOXES", "Hou
 const AT_DOOR := [["barrel", -1.0, 0.9, 0.0], ["barrel", -1.0, 1.9, 0.9], ["crate", 1.2, 0.7, 0.3], ["sack", 1.8, 1.6, 2.0], ["bench", -2.2, 0.2, 1.57]]
 const AT_SIDE := [["firewood", 0.0, 0.2, 1.57], ["crate", 0.2, 1.8, 0.6], ["barrel", 0.3, -1.2, 0.2]]
 ## Free-standing works' pieces round the yard: [piece, x, z, yaw].
-const YARD := [["Salt_Cart", 208.0, 113.5, 1.5], ["Sledge", 231.5, 94.5, 2.4], ["Block_Stack", 203.0, 98.5, 1.57], ["Block_Stack", 241.5, 92.0, 0.0],
-	["Salt_Mound", 243.5, 97.0, 0.5], ["Salt_Mound", 201.0, 117.0, 1.3], ["Salt_Bin", 242.0, 116.0, -1.57], ["Drying_Rack", 224.0, 78.0, 0.0]]
+## (30 Nov sweep: these were still the pre-spread numbers (x 201..243, z 78..117): the hamlet's carts, stacks, heaps, bin and
+## rack stood 100 m west round the March Wall's east gate, the sledge 9 m from it. Now round the yard's rim, outside the
+## houses and their door fronts, 3 m or more off the Brine Road and the travellers' stops; worked out against
+## Pilot.SM_HOUSES and SM_SQUARE.)
+const YARD := [["Salt_Cart", 340.1, 145.1, 1.5], ["Sledge", 315.8, 149.4, 2.4], ["Block_Stack", 310.9, 146.1, 1.57], ["Block_Stack", 304.1, 132.0, 0.0],
+	["Salt_Mound", 313.3, 113.1, 0.5], ["Salt_Mound", 328.6, 109.8, 1.3], ["Salt_Bin", 347.2, 149.1, -1.57], ["Drying_Rack", 297.6, 145.1, 0.0]]
 static var _tbl_map := {}
 
 

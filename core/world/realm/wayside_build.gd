@@ -294,7 +294,7 @@ static func _piece(L: RefCounted, e: Dictionary, xf: Transform3D, rng: RandomNum
 			LK.col_box(k, lat + Vector3.UP * 0.18, Vector3(0.65, ln, 0.4), lb)
 		"altar":
 			var aat := _g(L, xf, e.p)
-			var ab := Basis(Vector3.UP, float(e.yaw))
+			var ab := Basis(Vector3.UP, yaw0 + float(e.yaw))          # (square to the circle: wayside_kit lays the cairn and the box beside it)
 			k.box("lore_tstone", aat + Vector3.UP * 0.18, Vector3(1.5, 0.55, 0.9), ab * Basis(Vector3.BACK, rng.randf_range(-0.05, 0.05)), true, 0.8)
 			L.panel(aat + Vector3.UP * 0.46, Vector3.UP, 0.9, 0.5, LK.LA.C_RUNES, true, ab * Vector3.FORWARD)
 		"boulder":
@@ -316,8 +316,8 @@ static func _piece(L: RefCounted, e: Dictionary, xf: Transform3D, rng: RandomNum
 		"drum":
 			_drum(L, _g(L, xf, e.p), float(e.r), float(e.h), bool(e.lie), yaw0 + float(e.yaw))
 		"cart":
-			L.cart(_g(L, xf, e.p), yaw0 + float(e.yaw), bool(e.broken), String(e.load))
 			var cat2 := _g(L, xf, e.p)
+			L.cart(cat2, yaw0 + float(e.yaw), bool(e.broken), String(e.load))
 			LK.col_box(k, cat2 + Vector3.UP * 0.5, Vector3(1.4, 1.0, 2.3), Basis(Vector3.UP, yaw0 + float(e.yaw)))
 		"fence":
 			L.fence(_g(L, xf, e.a), _g(L, xf, e.b), float(e.gaps))
@@ -475,7 +475,10 @@ static func _piece(L: RefCounted, e: Dictionary, xf: Transform3D, rng: RandomNum
 			k.skull(sxf.origin, syaw, 3.2, 0, 0.35)
 			LK.col_box(k, sxf.origin + Vector3.UP * 0.2, Vector3(0.9, 0.8, 1.0), Basis(Vector3.UP, syaw))
 		"spot":
-			spots.append(_g(L, xf, e.p))
+			var sp := _g(L, xf, e.p)
+			if e.has("deck"):                        # a jetty's end: on its boards (deck_y as _jetty lays it), not the bed under the water
+				sp.y = maxf(_g(L, xf, Vector2(0.0, float(e.deck))).y, -0.9) + 0.45 + 0.035
+			spots.append(sp)
 		"spot_top":
 			var tq := _g(L, xf, e.p)
 			spots.append(Vector3(tq.x, _g(L, xf, Vector2(0.0, 0.6)).y + float(v.get("tower_top", 3.5)), tq.z))
@@ -555,7 +558,9 @@ static func _drum(L: RefCounted, at: Vector3, r: float, h: float, lie: bool, yaw
 		var a := TAU * float(i) / float(n)
 		var o := b * Vector3(cos(a) * r * 0.93, 0, sin(a) * r * 0.93)
 		k.box("lore_tstone", c + o, Vector3(r * 0.62, h, r * 0.2), b * Basis(Vector3.UP, -a + PI * 0.5), false, 0.85)
-	k.box("lore_tstone", c, Vector3(r * 1.5, h * 0.98, r * 1.5), b, true, 0.82)
+	# the core: two squares a quarter-turn apart (their points stay inside the ring; one 1.5r square's corners stood out of it)
+	for q in 2:
+		k.box("lore_tstone", c, Vector3(r * 1.4, h * 0.98, r * 1.4), b * Basis(Vector3.UP, PI * 0.25 * float(q)), q == 0, 0.82)
 
 
 static func _fire_ring(L: RefCounted, at: Vector3, clutter: Dictionary) -> void:
@@ -599,9 +604,13 @@ static func _tower(L: RefCounted, at: Vector3, h: float, w: float, yaw: float, r
 			k.box("lore_moss", Vector3(at.x, y + ch * 0.5, at.z) + o, Vector3(r * 0.56, ch, 0.5), b * Basis(Vector3.UP, -a + PI * 0.5 + rng.randf_range(-0.04, 0.04)), false, rng.randf_range(0.72, 0.95))
 		y += ch
 		course += 1
-	k.box("lore_tstone", at + Vector3.UP * (h * 0.5 - 0.25), Vector3(w * 0.92, h + 0.5, w * 0.92), b, true, 0.8)
+	# (30 Nov sweep: the core was one 0.92w square: its corners, 0.65w out, stood 0.23 m proud of the round courses (outer face
+	# r + 0.25) the whole height of the tower, and the 0.88w cap's did at the top. Now two squares a quarter-turn apart, their
+	# points inside the courses' thickness.)
+	for q in 2:
+		k.box("lore_tstone", at + Vector3.UP * (h * 0.5 - 0.25), Vector3(w * 0.78, h + 0.5, w * 0.78), b * Basis(Vector3.UP, PI * 0.25 * float(q)), q == 0, 0.8)
+		k.box("lore_tstone", at + Vector3.UP * (h + 0.02), Vector3(w * 0.76, 0.1, w * 0.76), b * Basis(Vector3.UP, 0.4 + PI * 0.25 * float(q)), false, 0.9)
 	LK.col_box(k, at + Vector3.UP * (h * 0.5 - 0.25), Vector3(w * 1.12, h + 0.5, w * 1.12), b)      # the courses' outer face, walked against
-	k.box("lore_tstone", at + Vector3.UP * (h + 0.02), Vector3(w * 0.88, 0.1, w * 0.88), b * Basis(Vector3.UP, 0.4), false, 0.9)
 
 
 static func _shard(L: RefCounted, at: Vector3, yaw: float, s: float) -> void:

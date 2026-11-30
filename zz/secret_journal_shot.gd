@@ -39,12 +39,12 @@ func _process(d: float) -> void:
 		return
 	if step == 1 and t > 2.0:
 		var cx := get_tree().get_first_node_in_group("codex")
-		cx.call("open_book", 4)
+		cx.call("open_book", 3)                  # (30 Nov: the Journal's Map tab (4) is gone, MAP-23: its Places page)
 		step = 2
 		t = 0.0
 		return
 	if step == 2 and t > 1.0:
-		get_viewport().get_texture().get_image().save_png(ProjectSettings.globalize_path("res://shots/agentD_journal_map_after.png"))
+		get_viewport().get_texture().get_image().save_png(ProjectSettings.globalize_path("res://shots/agentD_journal_places_after.png"))
 		var cx2 := get_tree().get_first_node_in_group("codex")
 		cx2.call("open_book", 1)
 		step = 3

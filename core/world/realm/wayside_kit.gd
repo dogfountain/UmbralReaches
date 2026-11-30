@@ -13,6 +13,10 @@ const PropModels := preload("res://core/world/realm/prop_models.gd")
 
 ## The pieces of a place of `kind` (each a Dictionary with "t", its type, and local points), drawn from `rng`.
 static func layout(kind: String, rng: RandomNumberGenerator) -> Array:
+	return _settle(_layout(kind, rng))
+
+
+static func _layout(kind: String, rng: RandomNumberGenerator) -> Array:
 	match kind:
 		"wall": return _l_wall(rng)
 		"fold": return _l_fold(rng)
@@ -48,6 +52,55 @@ static func layout(kind: String, rng: RandomNumberGenerator) -> Array:
 
 static func _v(x: float, z: float) -> Vector2:
 	return Vector2(x, z)
+
+
+## (30 Nov sweep: the kinds scattered their loose pieces and set their box and writing with no look at what already stood
+## there: a cottage's box in its own broken crate (60 % of cottages), a cart's writing inside the cart, a camp's box in the
+## lean-to's post, blocks through blocks, a debris field's box in a shard. Scattered pieces now re-roll off what stands, and
+## a box or a writing is moved to the nearest clear ground round where it was meant.)
+const _SOLID := ["glb", "saint", "slab", "altar", "bigcairn", "block", "drum", "chimney", "cart", "leanto", "tower", "mound", "door",
+	"clamp", "rick", "fallen", "lying", "headstone", "firering", "bedroll", "sawhorse", "shard", "rib", "bigskull", "scarecrow",
+	"plough", "boat", "boulder", "cairn"]
+
+
+## True when a piece `r` round at q keeps off every solid piece already in `out`.
+static func _clear(out: Array, q: Vector2, r: float) -> bool:
+	for e: Dictionary in out:
+		if not e.has("p") or not (String(e.t) in _SOLID):
+			continue
+		var er := _foot_r(e) * 0.8 if String(e.t) != "boulder" and String(e.t) != "cairn" else 0.5
+		if q.distance_to(e.p as Vector2) < er + r:
+			return false
+	return true
+
+
+## A scattered point: `pick` re-rolled up to six times until `r` round it is clear; INF when it never is.
+static func _scatter(out: Array, pick: Callable, r: float) -> Vector2:
+	for i in 7:
+		var q: Vector2 = pick.call()
+		if _clear(out, q, r):
+			return q
+	return Vector2.INF
+
+
+## The nearest clear point to q (q itself when clear) on rings out to 3 m; q when nothing is.
+static func _free_at(out: Array, q: Vector2, r: float) -> Vector2:
+	if _clear(out, q, r):
+		return q
+	for d: float in [0.6, 1.0, 1.5, 2.1, 3.0]:
+		for k in 12:
+			var c := q + Vector2.from_angle(TAU * float(k) / 12.0) * d
+			if _clear(out, c, r):
+				return c
+	return q
+
+
+## The place's box and writing set clear of its pieces (run once the kind's layout is whole).
+static func _settle(out: Array) -> Array:
+	for e: Dictionary in out:
+		if String(e.t) == "spot" or (String(e.t) == "lore" and String(e.c) != "waystone"):
+			e.p = _free_at(out, e.p as Vector2, 0.55)
+	return out
 
 
 static func _l_wall(rng: RandomNumberGenerator) -> Array:
@@ -161,7 +214,9 @@ static func _l_stones(rng: RandomNumberGenerator) -> Array:
 	if rng.randf() < 0.4:
 		out.append({"t": "lying", "p": _v(rng.randf_range(-2.0, 2.0), rng.randf_range(1.2, 2.2)), "len": rng.randf_range(1.8, 2.6), "yaw": rng.randf() * TAU})
 	for i in rng.randi_range(2, 4):
-		out.append({"t": "boulder", "p": _v(rng.randf_range(-2.4, 2.4), rng.randf_range(-1.6, 1.6)), "s": Vector3(0.5, 0.35, 0.45) * rng.randf_range(0.7, 1.4)})
+		var bq := _scatter(out, func() -> Vector2: return _v(rng.randf_range(-2.4, 2.4), rng.randf_range(-1.6, 1.6)), 0.4)
+		if bq != Vector2.INF:
+			out.append({"t": "boulder", "p": bq, "s": Vector3(0.5, 0.35, 0.45) * rng.randf_range(0.7, 1.4)})
 	out.append({"t": "lore", "c": "rune", "p": _v(-2.8 if rng.randf() < 0.5 else 2.8, -1.3)})
 	return out
 
@@ -179,8 +234,9 @@ static func _l_circle(rng: RandomNumberGenerator) -> Array:
 			continue
 		out.append({"t": "slab", "p": q, "h": rng.randf_range(1.3, 2.3) * (1.25 if i % 4 == 0 else 1.0), "w": rng.randf_range(0.6, 0.9),
 			"yaw": PI * 0.5 - a, "lean": Vector2(rng.randf_range(-0.08, 0.1), rng.randf_range(-0.07, 0.07))})
-	out.append({"t": "altar", "p": _v(0.0, 0.0), "yaw": rng.randf() * TAU})
-	out.append({"t": "cairn", "p": _v(0.9, 0.4), "h": 0.4})
+	# the altar square to the place (wayside_build turns it by the place's yaw): at a random turn its corners reached the cairn
+	out.append({"t": "altar", "p": _v(0.0, 0.0), "yaw": rng.randf_range(-0.15, 0.15)})
+	out.append({"t": "cairn", "p": _v(1.4, 0.4), "h": 0.4})
 	out.append({"t": "spot", "p": _v(0.0, -1.0)})
 	out.append({"t": "lore", "c": "rune", "p": _v(-1.2, 0.6)})
 	return out
@@ -190,12 +246,13 @@ static func _l_cairns(rng: RandomNumberGenerator) -> Array:
 	var out: Array = []
 	out.append({"t": "bigcairn", "p": _v(rng.randf_range(-0.6, 0.6), rng.randf_range(-0.4, 0.6)), "h": rng.randf_range(1.3, 2.0)})
 	for i in rng.randi_range(4, 10):
-		var a := rng.randf() * TAU
-		var d := rng.randf_range(1.6, 4.0)
+		var cq := _scatter(out, func() -> Vector2: return Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(1.6, 4.0), 0.45)
+		if cq == Vector2.INF:
+			continue
 		if rng.randf() < 0.3:
-			out.append({"t": "bigcairn", "p": _v(cos(a) * d, sin(a) * d), "h": rng.randf_range(0.7, 1.1)})
+			out.append({"t": "bigcairn", "p": cq, "h": rng.randf_range(0.7, 1.1)})
 		else:
-			out.append({"t": "cairn", "p": _v(cos(a) * d, sin(a) * d), "h": rng.randf_range(0.3, 0.75)})
+			out.append({"t": "cairn", "p": cq, "h": rng.randf_range(0.3, 0.75)})
 	out.append({"t": "spot", "p": _v(rng.randf_range(-1.2, 1.2), -1.4)})
 	return out
 
@@ -209,11 +266,13 @@ static func _l_cart(rng: RandomNumberGenerator) -> Array:
 		out.append({"t": "cart", "p": _v(0.0, 0.3), "yaw": along, "broken": rng.randf() < 0.75, "load": ["", "hay", "sacks"][rng.randi() % 3]})
 	var spill := ["sack.glb", "sack_open.glb", "crate.glb", "crate_broken.glb", "barrel.glb", "barrel_tipped.glb"]
 	for i in rng.randi_range(2, 4):
-		out.append({"t": "glb", "f": spill[rng.randi() % spill.size()], "p": _v(rng.randf_range(-2.2, 2.2), rng.randf_range(0.8, 2.4)), "yaw": rng.randf() * TAU, "s": 1.0, "col": true})
+		var sq := _scatter(out, func() -> Vector2: return _v(rng.randf_range(-2.2, 2.2), rng.randf_range(0.8, 2.4)), 0.45)
+		if sq != Vector2.INF:
+			out.append({"t": "glb", "f": spill[rng.randi() % spill.size()], "p": sq, "yaw": rng.randf() * TAU, "s": 1.0, "col": true})
 	if rng.randf() < 0.3:
 		out.append({"t": "clutter", "k": "skull", "p": _v(rng.randf_range(-1.6, 1.6), rng.randf_range(-0.8, 0.6)), "yaw": rng.randf() * TAU, "s": 1.0})
 	out.append({"t": "spot", "p": _v(rng.randf_range(-1.0, 1.0), 1.6)})
-	out.append({"t": "lore", "c": "page", "p": _v(0.0, 0.3)})
+	out.append({"t": "lore", "c": "page", "p": _v(0.0, -1.4)})          # (on the way's side of the cart: at (0, 0.3) it stood in it)
 	return out
 
 
@@ -228,8 +287,12 @@ static func _l_camp(rng: RandomNumberGenerator) -> Array:
 	out.append({"t": "bedroll", "p": _v(lx + rng.randf_range(-0.4, 0.4), 2.2), "yaw": PI * 0.5 + rng.randf_range(-0.2, 0.2)})
 	var stores := ["sack.glb", "sack_open.glb", "crate.glb", "barrel.glb", "firewood.glb"]
 	for i in rng.randi_range(2, 4):
-		var a := rng.randf_range(-2.6, 0.4)
-		out.append({"t": "glb", "f": stores[rng.randi() % stores.size()], "p": _v(cos(a) * 2.6, sin(a) * 2.6 + 0.4), "yaw": rng.randf() * TAU, "s": 1.0, "col": true})
+		var pick_store := func() -> Vector2:
+			var a := rng.randf_range(-2.6, 0.4)
+			return _v(cos(a) * 2.6, sin(a) * 2.6 + 0.4)
+		var gq := _scatter(out, pick_store, 0.45)
+		if gq != Vector2.INF:
+			out.append({"t": "glb", "f": stores[rng.randi() % stores.size()], "p": gq, "yaw": rng.randf() * TAU, "s": 1.0, "col": true})
 	out.append({"t": "clutter", "k": "bucket", "p": _v(-1.2, 0.9), "yaw": 0.0, "s": 1.0})
 	out.append({"t": "spot", "p": _v(lx - 1.2, 2.5)})
 	out.append({"t": "lore", "c": "page", "p": _v(lx + 2.1, 0.9)})          # (out from under the lean-to's roof)
@@ -253,7 +316,9 @@ static func _l_graves(rng: RandomNumberGenerator) -> Array:
 	var rank := rng.randf() < 0.6               # in a rank (the Order's way) or scattered as they fell
 	for i in n:
 		var q := _v((float(i % 4) - 1.5) * 1.3 + rng.randf_range(-0.15, 0.15), 1.0 - float(i >> 2) * 2.2 + rng.randf_range(-0.2, 0.2)) if rank \
-			else _v(rng.randf_range(-3.0, 3.0), rng.randf_range(-2.4, 2.4))
+			else _scatter(out, func() -> Vector2: return _v(rng.randf_range(-3.0, 3.0), rng.randf_range(-2.4, 2.4)), 0.5)
+		if q == Vector2.INF:
+			continue
 		out.append({"t": "headstone", "p": q, "style": rng.randi() % 5, "h": rng.randf_range(0.75, 1.1),
 			"tilt": Vector2(rng.randf_range(-0.12, 0.12), rng.randf_range(-0.1, 0.1)), "mound": rng.randf() < 0.35})
 	if rng.randf() < 0.55:
@@ -291,14 +356,20 @@ static func _l_statue(rng: RandomNumberGenerator) -> Array:
 static func _l_blocks(rng: RandomNumberGenerator) -> Array:
 	var out: Array = []
 	for i in rng.randi_range(4, 8):
-		var q := _v(rng.randf_range(-3.6, 3.6), rng.randf_range(-2.6, 2.6))
 		var sz := Vector3(rng.randf_range(0.9, 1.6), rng.randf_range(0.5, 0.85), rng.randf_range(0.6, 1.0))
+		var q := _scatter(out, func() -> Vector2: return _v(rng.randf_range(-3.6, 3.6), rng.randf_range(-2.6, 2.6)), maxf(sz.x, sz.z) * 0.5)
+		if q == Vector2.INF:
+			continue
 		out.append({"t": "block", "p": q, "s": sz, "k": "lore_tstone", "yaw": rng.randf_range(-0.25, 0.25) + (PI * 0.5 if rng.randf() < 0.3 else 0.0)})
 		if rng.randf() < 0.3:
 			out.append({"t": "block", "p": q, "s": sz * Vector3(0.8, 0.9, 0.8), "k": "lore_tstone", "yaw": rng.randf_range(-0.3, 0.3), "on": sz.y})
 	for i in rng.randi_range(1, 3):
-		out.append({"t": "drum", "p": _v(rng.randf_range(-3.0, 3.0), rng.randf_range(-2.0, 2.0)), "r": rng.randf_range(0.45, 0.6), "h": rng.randf_range(0.5, 0.8), "lie": rng.randf() < 0.5, "yaw": rng.randf() * TAU})
-	out.append({"t": "glb", "f": "works_quarry.glb", "p": _v(rng.randf_range(-2.0, 2.0), rng.randf_range(2.6, 3.2)), "yaw": rng.randf() * TAU, "s": 1.0, "col": true})
+		var dq := _scatter(out, func() -> Vector2: return _v(rng.randf_range(-3.0, 3.0), rng.randf_range(-2.0, 2.0)), 0.8)
+		if dq != Vector2.INF:
+			out.append({"t": "drum", "p": dq, "r": rng.randf_range(0.45, 0.6), "h": rng.randf_range(0.5, 0.8), "lie": rng.randf() < 0.5, "yaw": rng.randf() * TAU})
+	var wq := _scatter(out, func() -> Vector2: return _v(rng.randf_range(-2.0, 2.0), rng.randf_range(2.6, 3.2)), 0.8)
+	if wq != Vector2.INF:
+		out.append({"t": "glb", "f": "works_quarry.glb", "p": wq, "yaw": rng.randf() * TAU, "s": 1.0, "col": true})
 	out.append({"t": "spot", "p": _v(rng.randf_range(-1.0, 1.0), -2.9)})
 	return out
 
@@ -356,9 +427,14 @@ static func _l_battle(rng: RandomNumberGenerator) -> Array:
 static func _l_debris(rng: RandomNumberGenerator) -> Array:
 	var out: Array = []
 	for i in rng.randi_range(3, 6):
-		out.append({"t": "shard", "p": _v(rng.randf_range(-3.6, 3.6), rng.randf_range(-3.0, 3.0)), "yaw": rng.randf() * TAU, "s": rng.randf_range(0.7, 1.6)})
+		var s := rng.randf_range(0.7, 1.6)
+		var hq := _scatter(out, func() -> Vector2: return _v(rng.randf_range(-3.6, 3.6), rng.randf_range(-3.0, 3.0)), 0.9 * s)
+		if hq != Vector2.INF:
+			out.append({"t": "shard", "p": hq, "yaw": rng.randf() * TAU, "s": s})
 	for i in rng.randi_range(3, 5):
-		out.append({"t": "boulder", "p": _v(rng.randf_range(-4.0, 4.0), rng.randf_range(-3.0, 3.0)), "s": Vector3(0.9, 0.55, 0.8) * rng.randf_range(0.6, 1.5), "style": "ash"})
+		var oq := _scatter(out, func() -> Vector2: return _v(rng.randf_range(-4.0, 4.0), rng.randf_range(-3.0, 3.0)), 0.6)
+		if oq != Vector2.INF:
+			out.append({"t": "boulder", "p": oq, "s": Vector3(0.9, 0.55, 0.8) * rng.randf_range(0.6, 1.5), "style": "ash"})
 	out.append({"t": "rubble", "p": _v(0.0, 0.0), "r": 3.0, "n": 10, "key": "lore_char"})
 	out.append({"t": "spot", "p": _v(rng.randf_range(-1.5, 1.5), rng.randf_range(-1.0, 1.0))})
 	return out
@@ -370,8 +446,8 @@ static func _l_barrow(rng: RandomNumberGenerator) -> Array:
 	out.append({"t": "mound", "p": _v(0.0, 0.2), "s": Vector3(r, rng.randf_range(1.1, 1.7), r * rng.randf_range(0.85, 1.05))})
 	var n := 12
 	for i in n:
-		if rng.randf() < 0.25:
-			continue
+		if rng.randf() < 0.25 or i == 9:
+			continue                                     # (i 9 is the front, -z: the door's mouth or its standing slab is there)
 		var a := TAU * float(i) / float(n)
 		out.append({"t": "boulder", "p": _v(cos(a) * (r + 0.4), 0.2 + sin(a) * (r + 0.4)), "s": Vector3(0.5, 0.42, 0.45) * rng.randf_range(0.8, 1.2), "style": "mossy"})
 	if rng.randf() < 0.55:
@@ -410,10 +486,14 @@ static func _l_farm(rng: RandomNumberGenerator) -> Array:
 		out.append({"t": "wall", "a": _v(w, -2.6), "b": _v(w, 3.4), "h": 0.8, "ruin": 0.5})
 	out.append({"t": "rick", "p": _v(rng.randf_range(-2.4, 0.0), rng.randf_range(0.6, 2.0)), "s": rng.randf_range(0.85, 1.2)})
 	if rng.randf() < 0.7:
-		out.append({"t": "scarecrow", "p": _v(rng.randf_range(1.0, 3.0), rng.randf_range(0.0, 2.4)), "yaw": rng.randf() * TAU})
+		var cq := _scatter(out, func() -> Vector2: return _v(rng.randf_range(1.0, 3.0), rng.randf_range(0.0, 2.4)), 0.45)
+		if cq != Vector2.INF:
+			out.append({"t": "scarecrow", "p": cq, "yaw": rng.randf() * TAU})
 	if rng.randf() < 0.5:
 		out.append({"t": "glb", "f": "barrel.glb", "p": _v(w - 0.7, -1.9), "yaw": 0.0, "s": 1.0, "col": true})
-	out.append({"t": "plough", "p": _v(rng.randf_range(-3.6, -2.4), rng.randf_range(-1.4, 0.0)), "yaw": rng.randf() * TAU})
+	var pq := _scatter(out, func() -> Vector2: return _v(rng.randf_range(-3.6, -2.4), rng.randf_range(-1.4, 0.0)), 1.0)
+	if pq != Vector2.INF:
+		out.append({"t": "plough", "p": pq, "yaw": rng.randf() * TAU})
 	return out
 
 
@@ -435,7 +515,7 @@ static func _l_jetty(rng: RandomNumberGenerator) -> Array:
 		out.append({"t": "trap", "p": _v(rng.randf_range(-1.8, -1.2), 1.5 - length * 0.45), "yaw": rng.randf() * TAU})
 	out.append({"t": "boat", "p": _v(rng.randf_range(1.8, 2.6), rng.randf_range(1.4, 2.4)), "yaw": rng.randf_range(-0.6, 0.6) + PI * 0.5})
 	out.append({"t": "glb", "f": "crate.glb", "p": _v(-0.9, 2.4), "yaw": rng.randf() * TAU, "s": 0.9, "col": true})
-	out.append({"t": "spot", "p": _v(0.0, 1.5 - length + 0.8)})
+	out.append({"t": "spot", "p": _v(0.0, 1.5 - length + 0.8), "deck": 1.5})      # on the boards (wayside_build), not the bed under them
 	return out
 
 

@@ -103,16 +103,16 @@ static func _stair(h: Node3D, space: PhysicsDirectSpaceState3D) -> void:
 		var bot := minf(gy, top_y - 0.5) - 0.6
 		k.box("stone", Vector3(x, (top_y + bot) * 0.5, zz + run * 0.5), Vector3(4.6, top_y - bot, run * 1.02), Basis.IDENTITY, true, 0.85)
 		zz += run
-	# cheek walls beside the flight
+	# cheek walls beside the flight: a block a step, from the ground under it to a hand over the tread (30 Nov sweep: one 0.9 m
+	# slab along the slope, which hung in the air wherever the fell fell away under the flight; two dead locals with it)
 	for sx: float in [-2.55, 2.55]:
-		var gy0 := RealmLayout.ground(space, x + sx, gate_z + run * ys.size() * 0.5)
-		var len_ := run * float(ys.size())
-		var c := Vector3(x + sx, 0.0, gate_z + len_ * 0.5)
-		var yb: float = minf(RealmLayout.ground(space, x + sx, c.z), PAD_Y - 0.28 * float(ys.size())) - 0.6
-		var rise := 0.28 * float(ys.size())
-		var ang := atan2(rise, len_)
-		k.box("stone", Vector3(c.x, PAD_Y - rise * 0.5 + 0.1, c.z), Vector3(0.5, 0.9, sqrt(len_ * len_ + rise * rise)), Basis(Vector3.RIGHT, ang), false, 0.85)
-		var _u := gy0 + yb
+		var zc := gate_z
+		for i in ys.size():
+			var gy := RealmLayout.ground(space, x + sx, zc + run * 0.5)
+			var top_y := ys[i] + 0.55
+			var bot := minf(gy, top_y - 1.05) - 0.6
+			k.box("stone", Vector3(x + sx, (top_y + bot) * 0.5, zc + run * 0.5), Vector3(0.5, top_y - bot, run * 1.02), Basis.IDENTITY, false, 0.85)
+			zc += run
 	k.commit(h, "KeepStair")
 
 
