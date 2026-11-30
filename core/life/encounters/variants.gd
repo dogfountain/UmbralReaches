@@ -82,34 +82,35 @@ static func pre(e: Node, variant: String) -> void:
 
 ## Look: call once the pawn's body is dressed (after its _ready).
 static func dress(e: Node, variant: String) -> void:
-	if not VARIANTS.has(variant) or e.has_meta(&"enc_dressed"):
+	# (30 Nov: typed through Enemy -- every caller passes one -- in place of get("_rig"), has_method and string calls)
+	var en := e as Enemy
+	if en == null or not VARIANTS.has(variant) or e.has_meta(&"enc_dressed"):
 		return
-	var rig: Node3D = e.get("_rig")
+	var rig: CharacterRig = en._rig
 	if rig == null:
 		return
 	e.set_meta(&"enc_dressed", variant)
-	e.set("glow_col", VARIANTS[variant].glow)
+	en.glow_col = VARIANTS[variant].glow
 	var kind := kind_of(e)
 	var quad := rig is QuadRig
 	var parts := parts_for(variant, kind, rig)
 	var mat := material(variant, kind)
 	var flesh: Array[MeshInstance3D] = []
-	var have: Variant = e.get("_flesh")
 	var keep := bool(VARIANTS[variant].get("keep_body", false))
-	if have is Array:
-		for mi in have:
-			if is_instance_valid(mi):
-				# a modelled body (its own shader, not the procedural body's) keeps its material and takes only the variant's rim:
-				# flesh.gdshader lights its ember eyes by UV2.x, which on a modelled body is its second UV set over the whole
-				# skin, so a Scarred, Ironclad, Tide-born or Deeper foe burned as one orange shape (Luke, 22 Nov: "fix glowing enemies")
-				var own := own_material(mi as MeshInstance3D)
-				if keep or (own != null and own.shader != mat.shader):
-					_tint_rim(mi as MeshInstance3D, variant)
-				else:
-					(mi as MeshInstance3D).material_override = mat
-				flesh.append(mi)
+	for m: Variant in en._flesh:
+		if is_instance_valid(m):
+			var mi := m as MeshInstance3D
+			# a modelled body (its own shader, not the procedural body's) keeps its material and takes only the variant's rim:
+			# flesh.gdshader lights its ember eyes by UV2.x, which on a modelled body is its second UV set over the whole
+			# skin, so a Scarred, Ironclad, Tide-born or Deeper foe burned as one orange shape (Luke, 22 Nov: "fix glowing enemies")
+			var own := own_material(mi)
+			if keep or (own != null and own.shader != mat.shader):
+				_tint_rim(mi, variant)
+			else:
+				mi.material_override = mat
+			flesh.append(mi)
 	for sock: String in parts:
-		var at := rig.call("socket", sock) as Node3D
+		var at := rig.socket(sock)
 		if at == null:
 			continue
 		var mi := MeshInstance3D.new()
@@ -119,13 +120,12 @@ static func dress(e: Node, variant: String) -> void:
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		at.add_child(mi)
 		flesh.append(mi)
-	if e.has_method("set_flesh"):
-		e.call("set_flesh", flesh)
+	en.set_flesh(flesh)
 	var s: float = float(VARIANTS[variant].scale)
 	if not is_equal_approx(s, 1.0):
 		rig.scale *= s
-		e.set("hp_bar_y", float(e.get("hp_bar_y")) * s)
-	if quad and variant == "ironclad":
+		en.hp_bar_y *= s
+	if quad and variant == "ironclad" and "leap_cooldown" in e:
 		e.set("leap_cooldown", float(e.get("leap_cooldown")) + 0.6)
 
 

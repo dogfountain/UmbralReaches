@@ -17,4 +17,14 @@ float flora_keep(vec2 org_xz) {
 float flora_lean(vec2 org_xz) {
 	return flora_hash(org_xz + vec2(173.31, 91.7));
 }
+// (30 Nov, LL-52) The screen dither every flora fade and LOD hand-over shares: interleaved gradient noise on the pixel. With a
+// temporal resolve on (taa_on 1: TAA, or FSR 2 below 1:1; zone.gd _apply_aa) the pattern moves each frame (Jimenez's 5.588238 px
+// step, 64 frames round) so the resolve averages it to a smooth fade; without one it stays still (a moving pattern would crawl).
+// TIME stands in for a frame counter (60 steps a second; at another frame rate some steps repeat or skip, which the noise allows).
+// Every caller reads the same value for a pixel, so a LOD hand-over stays complementary.
+global uniform float taa_on;
+float flora_ign(vec2 fragcoord) {
+	vec2 fc = fragcoord + 5.588238 * mod(floor(TIME * 60.0), 64.0) * taa_on;
+	return fract(52.9829189 * fract(dot(fc, vec2(0.06711056, 0.00583715))));
+}
 #endif

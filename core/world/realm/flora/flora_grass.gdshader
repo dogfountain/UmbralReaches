@@ -207,7 +207,7 @@ void fragment() {
 	ALPHA_SCISSOR_THRESHOLD = alpha_cut;
 	float cam_d = distance(wpos, CAMERA_POSITION_WORLD);
 	if (cam_d < near_fade) {
-		float ign = fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))));
+		float ign = flora_ign(FRAGCOORD.xy);
 		if (smoothstep(near_fade * 0.4, near_fade, cam_d) < ign) {
 			discard;
 		}

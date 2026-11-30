@@ -647,10 +647,10 @@ func _input(event: InputEvent) -> void:
 	if not _panel.visible:
 		return
 	if hosted and (event.is_action_pressed(ACTION) or event.is_action_pressed("toggle_settings") or event.is_action_pressed("inventory") \
-			or event.is_action_pressed("release_mouse") or event is InputEventJoypadMotion \
-			or (event is InputEventKey and (event as InputEventKey).physical_keycode in [KEY_Q, KEY_E, KEY_1, KEY_2, KEY_3, KEY_4, KEY_J, KEY_K, KEY_O]) \
+			or event is InputEventJoypadMotion \
+			or (event is InputEventKey and (event as InputEventKey).physical_keycode in [KEY_Q, KEY_E, KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_J, KEY_K, KEY_O]) \
 			or (event is InputEventJoypadButton and (event as InputEventJoypadButton).button_index in [JOY_BUTTON_B, JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER])):
-		return                                   # the character screen's keys (it is a page of it)
+		return                                   # the character screen's keys (it is a page of it; 30 Nov: 5, the Count's tab, passes too)
 	if event.is_action_pressed(ACTION) or event.is_action_pressed("toggle_settings") or (event is InputEventJoypadButton and (event as InputEventJoypadButton).pressed and (event as InputEventJoypadButton).button_index == JOY_BUTTON_B):
 		close()
 		get_viewport().set_input_as_handled()

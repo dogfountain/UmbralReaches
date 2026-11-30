@@ -3,7 +3,7 @@ extends RefCounted
 ## The March Wall's line and the Marches' cross-ridges (the numbers; RealmLayout shapes the land from them,
 ## realm_pois_south_marches.gd builds the wall on them). The wall follows the land: one polyline (x, z; z
 ## ascending) per side that swings out onto knolls and ridges and back, straight only where the road crosses
-## (the gates, x +-155; RealmLayout.MARCH_GATES). Spurs run out to a tower on a knoll (the land lifts under
+## (the gates, x -253 and 232.5; RealmLayout.MARCH_GATES). Spurs run out to a tower on a knoll (the land lifts under
 ## the tip). RUINS is the long fall: [side, z0, z1], stubs and rubble, nothing to bar the way. OPENINGS are
 ## extra breaches besides the gates and the track crossings: [side, z]. RIDGES break up the long north-south
 ## valleys (a polyline, half width, height); a way that crosses one gets a saddle.
@@ -22,10 +22,13 @@ const WALL_EAST := [Vector2(235.5, -184.5), Vector2(244.5, -154.5), Vector2(256.
 ## one's tower stood on anchor_track at (176, 49): both moved north, where nothing walks)
 const SPURS := [{"side": -1, "base": Vector2(-228.5, -158.5), "tip": Vector2(-239.5, -167.5)}, {"side": 1, "base": Vector2(244.5, -154.5), "tip": Vector2(265.5, -162.0)}]
 ## The long fall: [side, z0, z1] where the wall has come down (stubs and rubble, nothing to bar the way).
-## (map audit: to z 198, past downs_track's crossing at z 191, which the breach rule could not open so near the fall's end)
-const RUINS := [[-1, 112.0, 198.0]]
+## (map audit: past downs_track's crossing, which the breach rule could not open so near the fall's end)
+## (30 Nov sweep: RUINS and OPENINGS are bare z numbers, so the 24 Nov spread, which moved the wall's points, left them in
+## the old frame: the fall stood at z 112..198, 40-80 m north of the siege lines it came down across, and the openings
+## missed their places. Now spread like the points: old 112..198 -> 151.5..280.5, -24 -> -52.5, -26 -> -55.5, 132 -> 181.5)
+const RUINS := [[-1, 151.5, 280.5]]
 ## Extra openings besides the gates and the track crossings: [side, z].
-const OPENINGS := [[-1, -24.0], [1, -26.0], [1, 132.0]]
+const OPENINGS := [[-1, -52.5], [1, -55.5], [1, 181.5]]
 ## Cross-ridges in the Marches (they break up the long north-south valleys): a polyline, half width, height.
 ## A way that crosses one gets a saddle.
 const RIDGES := [

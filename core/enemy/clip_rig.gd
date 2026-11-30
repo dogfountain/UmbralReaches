@@ -20,7 +20,6 @@ extends CharacterRig
 const GruntModel := preload("res://core/enemy/grunt_model.gd")
 const BossLook := preload("res://core/enemy/boss_look.gd")
 const DwarfLook := preload("res://core/npc/dwarf_look.gd")
-const VillagerBossRig := preload("res://core/enemy/villager_boss_rig.gd")
 const AaaClips := preload("res://core/enemy/aaa_clips.gd")
 const ClothSprings := preload("res://core/anim/cloth_springs.gd")
 const SHADER_2S := preload("res://core/enemy/grunt_pbr_2s.gdshader")
@@ -34,6 +33,22 @@ void fragment() {
 	vec3 c = COLOR.rgb;
 	c = mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), c));
 	ALBEDO = c * 2.4;
+}
+"""
+
+## The flesh overlay of a villager-look model: hit flash, glint and the dissolve as additive light on the rim (instance uniforms
+## the flesh shaders share). (30 Nov: moved here from villager_boss_rig.gd, deleted: the code-posed villager boss rig had no
+## caller once the code-built bodies went, EN-17; this shader was all that was still read from it.)
+const FX_CODE := """
+shader_type spatial;
+render_mode unshaded, blend_add, depth_draw_never, cull_back, shadows_disabled;
+instance uniform float hit_flash = 0.0;
+instance uniform float glint = 0.0;
+instance uniform float dissolve = 0.0;
+void fragment() {
+	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.0);
+	// a blow lights the edge, it does not white the body out (under a held bolt the Anchoress was a white shape half the time)
+	ALBEDO = vec3(1.0, 0.95, 0.88) * hit_flash * 0.4 * rim * rim + vec3(1.0, 0.52, 0.16) * (glint * 0.4 * rim + dissolve * (0.3 + 1.4 * rim));
 }
 """
 
@@ -537,7 +552,7 @@ func _dress_villager() -> Array[MeshInstance3D]:
 		_glow_mat = ShaderMaterial.new()
 		_glow_mat.shader = gs
 		var fs := Shader.new()
-		fs.code = VillagerBossRig.FX_CODE
+		fs.code = FX_CODE
 		_fx_mat = ShaderMaterial.new()
 		_fx_mat.shader = fs
 	for mi in _meshes:

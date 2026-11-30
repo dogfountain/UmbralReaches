@@ -845,7 +845,6 @@ func _post_step(delta: float) -> void:
 		_vp_size = vs
 		_post_mat.set_shader_parameter("aspect", vs.x / vs.y)
 		_lens_mat.set_shader_parameter("aspect", vs.x / vs.y)
-		_lens_mat.set_shader_parameter("px", Vector2(1.0 / vs.x, 1.0 / vs.y))
 	var lv := float(_post_cur.lens) > 0.006
 	if _lens_rect.visible != lv:
 		_lens_rect.visible = lv
@@ -861,7 +860,6 @@ func _post_step(delta: float) -> void:
 	_s(_post_mat, _post_cache, "frost", float(_post_cur.frost))
 	_s(_post_mat, _post_cache, "vig", float(_post_cur.vig))
 	_s(_post_mat, _post_cache, "tint", _post_cur.tint)
-	_s(_post_mat, _post_cache, "clock", _clock)
 
 
 ## A shader parameter written only when it moved (a uniform write is a material update).

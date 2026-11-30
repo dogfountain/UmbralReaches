@@ -42,7 +42,7 @@ static func material_outdoor() -> ShaderMaterial:
 	return _mat_out
 
 
-## The great ones built the people's way (villager_boss_rig.gd, beast_body.gd): the outdoor look without the self-glow
+## The great ones built the people's way (villager_boss_rig.gd and beast_body.gd, both removed by 30 Nov; ClipRig now): the outdoor look without the self-glow
 ## and the always-on edges. On a body the size of a house the cool moon rim and the fresnel rim, both emission, lit its
 ## pale robe into a grey sheen in any shade (the enemies lost theirs on 17 Nov, grunt_pbr); the rim is Godot's lit one,
 ## only where the moon or a fire reaches the edge.

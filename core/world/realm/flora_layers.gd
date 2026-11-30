@@ -463,6 +463,8 @@ static func _clear_feet(items: Dictionary, stones: Dictionary, feet: Array[Rect2
 		var kd: Array = F._kinds.get(name, [])
 		if kd.is_empty():
 			continue
+		if not with_trees and (kd[0] as Vector2).y > 0.0:
+			continue          # (30 Nov: clear_rects took tall trees out of their buffers too, leaving their crowns in the canopy shells and their RealmFlora.trees entries: a crown over no trunk beside an outcrop)
 		gone += _clear_store(items[name] as Dictionary, kd[0] as Vector2, name, feet, touched, on)
 	var sg := 0
 	for name: String in stones:

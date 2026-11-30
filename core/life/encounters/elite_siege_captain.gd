@@ -6,7 +6,7 @@ extends "res://core/enemy/husk.gd"
 ##                  second, then slams. Walk out of it (or through it).
 ##   Hold the Line  his cry (a gold ring, nothing hurts) calls two conscripts out of the earthwork; once he has
 ##                  none alive he calls again, never more than two at once. Cut them down, or cut him.
-## Haunt: the outer earthwork, between the tower and the palisade (Elites.ELITES "siege_captain").
+## Haunt: the Siege Lines, between the palisade gate and the giant's mouth (Elites.ELITES "siege_captain" where).
 
 const ID := "siege_captain"
 const Elites := preload("res://core/life/encounters/elites.gd")
@@ -16,6 +16,7 @@ const HAMMER_TELL := 1.0
 const HAMMER_R := 3.4
 const CRY_EVERY := 18.0
 const CONSCRIPT := preload("res://core/enemy/wretch.gd")
+const Guardians := preload("res://core/life/encounters/guardians.gd")
 var _hammer_cd := 3.0
 var _cry_cd := 6.0
 
@@ -52,21 +53,23 @@ func _think() -> void:
 			Vfx.ring(global_position + Vector3.UP * 0.15, 5.0, Color(2.4, 1.8, 0.7), 1.0, 0.08, Vector3.UP, 1.2)
 			Sfx.play_stream(Kit.Synth.get_stream("roar"), global_position + Vector3.UP * 1.5, -2.0, 0.8)
 			var eid := get_instance_id()
+			var tier := int(get_meta(&"enc_tier", 0))
 			get_tree().create_timer(1.4, false, true).timeout.connect(func() -> void:
 				var me := instance_from_id(eid) as Enemy
 				if me == null or not me.is_alive():
 					return
 				BossKit.summon_spread(me.get_parent(), CONSCRIPT, me.global_position, 2, 3.5, "siege_captain", func(a: Enemy) -> void:
 					a.set_meta(&"display_name", "Conscript")
-					a.set_meta(&"conscript_of", eid)))
+					a.set_meta(&"conscript_of", eid)
+					# (30 Nov: the conscripts were never scaled: tier-0 wretches beside a captain of the Siege Lines' tier)
+					Guardians.scale_summoned([a], tier, "wretch")))
 			return
 		if _hammer_cd <= 0.0 and _dist < HAMMER_R + 1.2:
 			_hammer_cd = HAMMER_EVERY
 			_set_state(RECOVER)
 			_state_t = -HAMMER_TELL
 			begin_cast("Siege Hammer", HAMMER_TELL, false)
-			if _rig is HunchRig:
-				(_rig as HunchRig).telegraph(HAMMER_TELL)
+			special_tell(&"slam", HAMMER_TELL)     # (30 Nov: husks wear the clip rig: `is HunchRig` never played the tell)
 			_glint = 1.0
 			var fwd := _to / maxf(_dist, 0.001)
 			var at := global_position + fwd * 2.2

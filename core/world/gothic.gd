@@ -1,7 +1,8 @@
 class_name Gothic
 extends RefCounted
-## Greybox window light rig. CSG boxes only — not art. Wired from the stair so hero
-## spots, gobos and shafts exist. Geometry is a stand-in for lighting, not a kit.
+## The old stair's window light rig: three cyan hero spots with a gobo, a fill and a mist shaft each, and three reflection
+## probes. Lights only (no geometry). (30 Nov: nothing calls `raise` any more: the stair's coordinates below are the old
+## Stair of Ascension's, and docs/THE_NIGHT.md keeps it off in the live night. Kept, unwired, until Luke says to drop it.)
 
 const CYAN := Color(0.48, 0.72, 1.0)
 const RUN := 1.1

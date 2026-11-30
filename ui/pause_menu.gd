@@ -80,9 +80,8 @@ func present() -> void:
 	var tree: SceneTree = host.get_tree()
 	_map_btn.visible = tree.get_first_node_in_group(&"world_map") != null
 	_count_btn.visible = tree.get_first_node_in_group(&"tally_panel") != null
-	# photo mode is driven by keys and the mouse: offered to a pad player only once a pad button reaches it
-	var photo := tree.get_first_node_in_group(&"photo_mode") != null
-	_photo_btn.visible = photo and (not Settings.using_pad or InputSetup.first_event("photo", "pad") != null)
+	# (30 Nov: photo mode has its own pad controls now (UI-22), so it is offered to a pad player too)
+	_photo_btn.visible = tree.get_first_node_in_group(&"photo_mode") != null
 	_quit_btn.text = QUIT_TEXT
 	refresh_foot()
 	_refresh_line()

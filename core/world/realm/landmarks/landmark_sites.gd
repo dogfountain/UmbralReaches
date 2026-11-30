@@ -49,7 +49,7 @@ const ARCH_C := Vector2(0.0, 326.0)           ## the arch's middle (its model's 
 const ARCH_R := 52.0                          ## the crest the downs rise to under it
 
 const REGIONS := [
-	{"id": "fallmtn", "name": "The Falling Mountain", "c": Vector2(-350.0, -176.0), "r": 40.0, "biome": "crag", "tier": 2,
+	{"id": "fallmtn", "name": "The Falling Mountain", "c": Vector2(-350.0, -176.0), "r": 40.0, "name_r": 30.0, "biome": "crag", "tier": 2,
 		"purpose": "a signature landmark (docs/world_aaa/landmarks.md): a peak at the Crowns' west end, the Sorrow born from a two-stage fall into a plunge pool; a ledge path behind the water to a lookout cave with a shrine and a chest; a hermit's camp on the pool's bank",
 		"lore": "The Sorrow does not rise from a spring. It falls from a cleft the mountain keeps, grey with ash, and the pool at its foot has never been still."},
 	{"id": "drowned_tower", "name": "The Drowned Tower", "c": ISLE, "r": 24.0, "biome": "fen", "tier": 2,

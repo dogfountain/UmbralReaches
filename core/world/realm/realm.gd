@@ -125,7 +125,7 @@ const _STATIC_CACHES := {
 	# --- south marches ---
 	"res://core/world/realm/south_marches_kit.gd": ["_cache"],
 	"res://core/world/realm/site_props.gd": ["_meshes", "_cloth"],
-	"res://core/world/realm/lamps/lamp.gd": ["_meshes", "_mats"],
+	"res://core/world/realm/lamps/lamp.gd": ["_meshes", "_mats", "_kits"],      # (30 Nov: _kits held the glb meshes past the night)
 	"res://core/life/village/villager_shadow.gd": ["_mem"],
 	# --- the vistas ---
 	"res://core/world/realm/vistas/vista_places.gd": ["_mats"],
@@ -137,8 +137,11 @@ const _STATIC_CACHES := {
 	# --- exit leaks: lazily made engine objects that statics kept past the night (the renderer closes first) ---
 	"res://core/enemy/enemy.gd": ["_hp_bar_mesh"],
 	"res://core/enemy/spit_orb.gd": ["_flare_mesh"],
-	"res://core/world/realm/landmark_beacon.gd": ["_mesh", "_mat"],
-	"res://core/world/realm/unkindled_glow.gd": ["_mesh", "_mat"],
+	"res://core/world/realm/landmark_beacon.gd": ["_mesh", "_mat", "_tex"],
+	# (30 Nov: the landmarks' made sounds and soft sprite outlived the night; the assets audit, fix_07)
+	"res://core/world/realm/landmarks/landmark_sound.gd": ["_cache"],
+	"res://core/world/realm/landmarks/landmark_kit.gd": ["_soft"],
+	"res://core/world/realm/unkindled_glow.gd": ["_mesh", "_mat", "_tex"],
 	"res://core/world/realm/lore/inscription.gd": ["_glint_mesh", "_glint_mat"],
 	"res://core/world/realm/realm_wayside.gd": ["_rng"],
 	"res://core/world/realm/flora_layers.gd": ["_rng"],

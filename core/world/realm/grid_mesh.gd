@@ -28,16 +28,23 @@ static func _slope(hs: PackedFloat32Array, nx: int, nz: int, step: float, i: int
 ## Two clockwise-from-above triangles per accepted cell (Godot's front face), same diagonal everywhere:
 ## [a, b, c, b, d, c] with a = (i, j), b = (i + 1, j), c = (i, j + 1), d = (i + 1, j + 1).
 static func indices(nx: int, nz: int, accept: Callable) -> PackedInt32Array:
+	# (30 Nov: sized once and trimmed: was a new six-int array and an append per cell: 568 x 426 cells for the terrain, 348 x 276 for the horizon ring)
 	var idx := PackedInt32Array()
+	idx.resize(maxi(nx - 1, 0) * maxi(nz - 1, 0) * 6)
+	var o := 0
 	for j in nz - 1:
 		for i in nx - 1:
 			if not accept.call(i, j):
 				continue
 			var a := j * nx + i
-			var b := a + 1
-			var c := a + nx
-			var d := c + 1
-			idx.append_array(PackedInt32Array([a, b, c, b, d, c]))
+			idx[o] = a
+			idx[o + 1] = a + 1
+			idx[o + 2] = a + nx
+			idx[o + 3] = a + 1
+			idx[o + 4] = a + nx + 1
+			idx[o + 5] = a + nx
+			o += 6
+	idx.resize(o)
 	return idx
 
 

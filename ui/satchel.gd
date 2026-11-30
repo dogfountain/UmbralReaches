@@ -336,7 +336,7 @@ func _input(event: InputEvent) -> void:
 	if _cs() != null and (hosted or not _root.visible):
 		if not _root.visible:
 			return                              # the character screen opens and closes it
-		if (event.is_action_pressed("inventory") and not event is InputEventJoypadButton) or event.is_action_pressed("toggle_settings") or event.is_action_pressed("release_mouse"):
+		if (event.is_action_pressed("inventory") and not event is InputEventJoypadButton) or event.is_action_pressed("toggle_settings"):
 			return                              # (the pad's d-pad moves the cursor in here, it is not the menu key)
 	elif event.is_action_pressed("inventory"):
 		if _root.visible:
@@ -347,7 +347,7 @@ func _input(event: InputEvent) -> void:
 		return
 	if not _root.visible:
 		return
-	if event.is_action_pressed("toggle_settings") or event.is_action_pressed("release_mouse"):
+	if event.is_action_pressed("toggle_settings"):
 		close_menu()
 		get_viewport().set_input_as_handled()
 		return

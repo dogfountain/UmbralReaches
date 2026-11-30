@@ -28,7 +28,8 @@ func release() -> void:
 
 ## A ring from (x, z) with crest height amp metres (0.03 a step, 0.08 a heavy plunge).
 func add(x: float, z: float, amp: float) -> void:
-	# the slot of the oldest ring (a free one first): a ring still running is never cut off to make room
+	# the slot of the oldest ring (a free one first): a ring lives 3 s, so one still running is cut off only when every live slot
+	# is younger (30 Nov: the comment said never)
 	var slot := 0
 	var oldest := INF
 	for i in maxi(_n, 1):

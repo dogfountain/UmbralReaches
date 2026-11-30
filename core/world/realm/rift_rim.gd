@@ -90,8 +90,6 @@ static func _blocked(p: Vector2, pad: float) -> bool:
 		return true                                  # (the Ash-Hermit's Perch, a secret built later, needs its rim)
 	if absf(p.x - Endgame.O.x) < 25.5 + absf(Pit.shift(p.x, p.y)) and p.y > -123.0 and p.y < -10.0:
 		return true                                  # the chasm and its lip (where the pit's walls stand back, as far back as they do)
-	if p.x < 266.0 + pad:
-		return true                                  # the nav bakes in tiles split at x 262: nothing built across it
 	for s: Dictionary in WorldLanes.sites:
 		if String(s.name) == "rift_scorch":
 			continue
@@ -267,23 +265,27 @@ static func _commit_rocks(host: Node3D, rocks: Dictionary) -> void:
 		host.add_child(mmi)
 		# the bigger ones stop the wanderer (one body each, its hull scaled into the shape: bodies take no scale;
 		# the small clots are walked over)
+		# (30 Nov sweep: one body per mesh with a shape per rock, not a StaticBody3D each: half the nodes, one broadphase owner)
 		var hull := RockKit.collision_shape(m) as ConvexPolygonShape3D
+		var body: StaticBody3D = null
 		for xf: Transform3D in xfs:
 			if hull == null or xf.basis.get_scale().x * m.get_aabb().size.x < 1.1:
 				continue
+			if body == null:
+				body = StaticBody3D.new()
+				body.name = "ScorchRockBody%d" % i
+				body.collision_layer = Layers.WORLD
+				body.collision_mask = 0
+				host.add_child(body)
 			var pts := PackedVector3Array()
 			for q: Vector3 in hull.points:
 				pts.append(xf.basis * q)
 			var shape := ConvexPolygonShape3D.new()
 			shape.points = pts
-			var body := StaticBody3D.new()
-			body.collision_layer = Layers.WORLD
-			body.collision_mask = 0
 			var cs := CollisionShape3D.new()
 			cs.shape = shape
 			body.add_child(cs)
-			host.add_child(body)
-			body.global_position = xf.origin
+			cs.global_position = xf.origin
 		i += 1
 
 
@@ -447,7 +449,9 @@ static func _choir(host: Node3D, space: PhysicsDirectSpaceState3D) -> Vector3:
 	LoreMore.place(root, "rr_hymn_board", xf * Vector3(1.35, 1.9, 0.6))
 	LoreMore.place(root, "rr_cantor_desk", xf * Vector3(0.0, 2.6, -10.8))
 	LoreMore.place(root, "rr_breach", xf * Vector3(3.6, 1.6, -14.6))
-	var warn := Vector2(-41.0, -38.0) + Endgame.O2
+	# (30 Nov sweep: it stood at (-41, -38), 24 m east of bell_link, which runs north-south at x 399 here: now on the
+	# path's east verge, between the way and the main flow's toe)
+	var warn := Vector2(-60.5, -44.0) + Endgame.O2
 	LoreMore.place(root, "rr_fen_notice", Vector3(warn.x, RealmLayout.ground(space, warn.x, warn.y) + 1.2, warn.y))
 	return at
 

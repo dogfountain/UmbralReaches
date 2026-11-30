@@ -6,17 +6,11 @@ extends RefCounted
 ## Stand in the spray (within 4 m of the crest's middle) and the place is found.
 ## State: secrets' own (looted.upward_falls, found.upward_falls, pages.sc_upward_falls).
 ##
-## For the lead (wiring, after merging):
-##   secrets.gd   call this file's build(root, host) from the site list (like site_threshold.gd)
-##   pages.gd     its name, page and reward live there (SECRETS / TEXTS / REWARDS under upward_falls)
-##   quest        quest_chains_upward_falls.gd reads `secret:found:upward_falls`
+## Built from secrets.gd's site list; its name, page and reward live in pages.gd (upward_falls); the quest
+## quest_chains_upward_falls.gd reads `secret:found:upward_falls`. (30 Nov: the merge note and an empty release() went.)
 
 const Kit := preload("res://core/life/secrets/kit.gd")
 const State := preload("res://core/life/secrets/state.gd")
-
-
-static func release() -> void:
-	pass
 
 
 static func build(root: Node, host: Node3D) -> void:
@@ -38,11 +32,16 @@ static func build(root: Node, host: Node3D) -> void:
 	case_mesh.size = Vector3(0.7, 0.36, 0.46)
 	var lid_mesh := BoxMesh.new()
 	lid_mesh.size = Vector3(0.74, 0.08, 0.5)
-	var at := chest_at + Vector3.UP * 0.0
-	var box := Kit.mi(node, case_mesh, OssKit.mat("iron"), Transform3D(Basis(Vector3.UP, -0.2), at + Vector3.UP * 0.18), 90.0)
-	var cap := Kit.mi(node, lid_mesh, OssKit.mat("iron"), Transform3D(Basis(Vector3.UP, -0.2), at + Vector3.UP * 0.4), 90.0)
+	var at := chest_at
+	var yaw := Basis(Vector3.UP, -0.2)
+	var box := Kit.mi(node, case_mesh, OssKit.mat("iron"), Transform3D(yaw, at + Vector3.UP * 0.18), 90.0)
+	var cap := Kit.mi(node, lid_mesh, OssKit.mat("iron"), Transform3D(yaw, at + Vector3.UP * 0.4), 90.0)
+	# (30 Nov: the lid turned about its own middle and slid along world z, so its back edge sank into the case: it now
+	# swings on a hinge at its back bottom edge, in the case's own frame)
+	var hinge := at + Vector3.UP * 0.4 + yaw * Vector3(0.0, -0.04, -0.25)
 	var opened := func(_animate: bool) -> void:
-		cap.transform = Transform3D(Basis(Vector3.UP, -0.2) * Basis(Vector3.RIGHT, -1.1), at + Vector3.UP * 0.44 + Vector3(0.0, 0.0, 0.2))
+		var r := yaw * Basis(Vector3.RIGHT, -1.1)
+		cap.global_transform = Transform3D(r, hinge + r * Vector3(0.0, 0.04, 0.25))
 	State.cache(node, "upward_falls", at + Vector3.UP * 0.4, "the hydrographers' cache", opened)
 	State.reading(node, "sc_upward_falls", plaque_at + Vector3.UP * 0.8, "Read the coping")
 	Kit.glint(node, at + Vector3.UP * 0.75, Color(0.62, 0.84, 1.0), 0.3, 40.0)

@@ -5,7 +5,8 @@ extends Node
 ##   procession  a file of hollowed walking the road toward the summit, singing; put them down
 ##   incursion   the dark leans on a lit brazier: hollowed gather at the edge of its light
 ##   tear        a rift opens and lets crawling things through until six are put down
-##   pilgrim     a living pilgrim knelt in the dark; reach her and she gets up and goes home
+##   pilgrim     a living pilgrim knelt in the dark; reach her and she gets up and walks to the nearest haven (a fire, a
+##               town's edge, a post: Wayfarers.havens) and is let go only out of the wanderer's view (30 Nov, NPC-11)
 ## Built by EnemySpawner with the watch (realm only). State: none (events are of the moment).
 
 const VillagerScript := preload("res://core/life/village/villager.gd")
@@ -19,6 +20,9 @@ const EVERY := Vector2(200.0, 360.0)
 const NEAR := Vector2(35.0, 70.0)   ## how far from the wanderer an event starts
 const LAST := 240.0              ## an event not seen through by then ends of itself
 const KINDS := ["procession", "incursion", "tear", "pilgrim"]
+const HAVEN_MAX := 140.0         ## a found pilgrim walks to a haven this near; none: 40 m on, away from the summit
+const GONE_R := 45.0             ## a pilgrim out of frustum this far from the wanderer (or past SEEN_MAX) is let go
+const SEEN_MAX := 95.0           ## past this the villager rig has faded: let go whatever the frustum says
 
 var kind := ""
 var _wait := FIRST
@@ -31,6 +35,9 @@ var _done_n := 0
 var _spawn_t := 0.0
 var _at := Vector3.ZERO
 var _who: Node3D
+var _home := Vector3.INF         ## where the found pilgrim walks
+var _home_fire := false          ## ... and whether it is a fire (she warms at it) or a town's edge / the road (she waits)
+var _found_t := 0.0
 var _village: Node
 var _rng := RandomNumberGenerator.new()
 var history: Array[String] = []  ## kinds started (tests)
@@ -77,9 +84,11 @@ func _physics_process(delta: float) -> void:
 			_tick_pilgrim()
 		_:
 			_tick_foes()
-	if kind != "" and _t > LAST - 5.0 and is_instance_valid(_pin):
+	if kind == "" or (kind == "pilgrim" and _done_n > 0):
+		return                            # a found pilgrim ends in _tick_pilgrim, out of view (NPC-11)
+	if _t > LAST - 5.0 and is_instance_valid(_pin):
 		_pin.queue_free()                 # it lets go of the map in its last seconds; nothing here is saved
-	if kind != "" and _t > LAST:
+	if _t > LAST:
 		_end(false)
 
 
@@ -153,7 +162,7 @@ func _place(p: Node3D, k: String) -> Vector3:
 	return Vector3.INF
 
 
-func _procession(p: Node3D) -> void:
+func _procession(_p: Node3D) -> void:
 	# a file of five walking a line through the place, toward the summit (the Crossing's north)
 	var to_summit := Endgame.w(Vector3(0.0, 0.0, -104.0)) - _at
 	to_summit.y = 0.0
@@ -162,7 +171,6 @@ func _procession(p: Node3D) -> void:
 	var at0 := _at
 	_need = 5
 	Events.toast.emit("Singing on the road. A procession of the hollowed, walking to the Stair.")
-	var _p := p
 	for i in 5:
 		if i > 0 and not await _next_frame(at0):
 			return
@@ -256,7 +264,11 @@ func _pilgrim() -> void:
 	w.remove_from_group(Groups.INTERACTABLE)
 	w.remove_from_group("villager")          # not Hearthward's: they walk off its floor map
 	w.global_position = _at
-	w.call("hold", "kneel", _at + Vector3(0.0, 0.0, -104.0 - _at.z).normalized() * 3.0)
+	# she kneels toward the summit (30 Nov: the face was straight up the z axis, whatever the summit's bearing)
+	var up := Endgame.w(Vector3(0.0, 0.0, -104.0)) - _at
+	up.y = 0.0
+	w.call("hold", "kneel", _at + (up.normalized() if up.length() > 1.0 else Vector3.FORWARD) * 3.0)
+	_home = Vector3.INF
 	_who = w
 	Events.toast.emit("Someone is praying, out in the dark. A living voice.")
 
@@ -268,16 +280,69 @@ func _tick_pilgrim() -> void:
 	var p := get_tree().get_first_node_in_group(Groups.PLAYER) as Node3D
 	if _done_n == 0 and p and p.global_position.distance_to(_who.global_position) < 3.5:
 		_done_n = 1
-		_who.call("release")
-		var home := _who.global_position + (_who.global_position - Endgame.w(Vector3(0.0, 0.0, -104.0))).normalized() * 40.0
-		home.y = _who.global_position.y
-		_who.set("follow", home)
-		Events.toast.emit("\"I was going up. I don't know why I was going up.\" The pilgrim turns round and walks home.  (+10 grave ash, +1 relic fragment)")
+		_found_t = _t
+		(_who as VillagerScript).release()
+		_home = _haven(_who.global_position)
+		_who.set("follow", _home)
+		Events.toast.emit("\"I was going up. I don't know why I was going up.\" The pilgrim turns round and walks %s.  (+10 grave ash, +1 relic fragment)" % ("to the fire" if _home_fire else "home"))
 		Travel.give("grave_ash", 10, false)
 		Travel.give("relic_fragment", 1, false)
-		_t = LAST - 20.0                 # she walks a while, then the night takes her out of sight
 		if is_instance_valid(_pin):
 			_pin.queue_free()
+		return
+	if _done_n == 0:
+		return
+	# found: she walks to her haven; there she warms at the fire (or waits); she is let go only out of view (NPC-11: she
+	# was freed 20 s after, wherever the camera was)
+	var at := _who.global_position
+	if _home != Vector3.INF and _who.get("follow") != null and Vector2(at.x - _home.x, at.z - _home.z).length() < 1.2:
+		var face := _home + (_home - _at).normalized() * 2.2
+		(_who as VillagerScript).hold("warm" if _home_fire else "idle", face)
+	if _t - _found_t > 6.0 and _out_of_view(at, p):
+		_end(true)
+
+
+## The nearest haven on the roads (Wayfarers.havens: town edges, fires near a way, the watch posts) within HAVEN_MAX of `from`,
+## a step short of it so she stands at it, not in it; none: 40 m on, away from the summit, as before.
+func _haven(from: Vector3) -> Vector3:
+	_home_fire = false
+	var best := Vector3.INF
+	var bd := HAVEN_MAX
+	var wf: Node = null
+	for n in get_tree().get_nodes_in_group(&"life_census"):
+		if n.name == &"Wayfarers":
+			wf = n
+			break
+	if wf != null:
+		var hv: Variant = wf.get("havens")
+		if hv is Array:
+			for h: Variant in hv:
+				if not (h is Dictionary):
+					continue
+				var hd: Dictionary = h
+				var a: Vector2 = hd.get("at", Vector2.INF)
+				var d := Vector2(from.x, from.z).distance_to(a)
+				if d < bd:
+					bd = d
+					best = Vector3(a.x, from.y, a.y)
+					_home_fire = String(hd.get("kind", "")) == "fire"
+	if best == Vector3.INF:
+		best = from + (from - Endgame.w(Vector3(0.0, 0.0, -104.0))).normalized() * 40.0
+		best.y = from.y
+		return best
+	var step := Vector3(from.x - best.x, 0.0, from.z - best.z)
+	if step.length() > 2.5:
+		best += step.normalized() * (2.2 if _home_fire else 0.5)
+	return _ground(best)
+
+
+## Out of the wanderer's sight: past SEEN_MAX, or out of the camera's frustum and past GONE_R.
+func _out_of_view(at: Vector3, p: Node3D) -> bool:
+	var cam := get_viewport().get_camera_3d()
+	var d := p.global_position.distance_to(at) if p != null else INF
+	if d > SEEN_MAX or cam == null:
+		return true
+	return d > GONE_R and not cam.is_position_in_frustum(at + Vector3.UP * 1.0)
 
 
 func _end(won: bool) -> void:
@@ -294,6 +359,7 @@ func _end(won: bool) -> void:
 	if is_instance_valid(_who):
 		_who.queue_free()
 	_who = null
+	_home = Vector3.INF
 	for e in _foes:
 		if is_instance_valid(e) and not won:
 			(e as Node3D).set_meta(&"roam", "")

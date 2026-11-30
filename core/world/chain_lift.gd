@@ -12,6 +12,7 @@ const TickPhase := preload("res://core/util/tick_phase.gd")
 
 const HorseScript := preload("res://core/world/mount/horse.gd")
 var _deck: AnimatableBody3D
+var _chains: Array[MeshInstance3D] = []  ## south, north (the -1, +1 rails)
 var _t := 0.0
 const DECK := Vector3(2.6, 0.3, 2.6)
 
@@ -75,6 +76,7 @@ func _build() -> void:
 	for s: float in [-1.0, 1.0]:
 		var ch := _box(self, Vector3.ZERO, Vector3(0.05, 1.0, 0.05), iron)
 		ch.name = "Chain%d" % int(s)
+		_chains.append(ch)
 	# a lantern hook on the column so the lift reads from the summit
 	var l := OmniLight3D.new()
 	l.light_color = Color(1.0, 0.6, 0.3)
@@ -145,10 +147,9 @@ func _place(u: float) -> void:
 	var y := lerpf(bottom.y, top_y, u)
 	_deck.global_position = Vector3(bottom.x, y, bottom.z)
 	var top := top_y + 3.6 - 0.45
-	for s: float in [-1.0, 1.0]:
-		var ch := get_node_or_null("Chain%d" % int(s)) as MeshInstance3D
-		if ch == null:
-			continue
+	for ci in _chains.size():                 # (30 Nov: two node lookups by name every physics tick, held now)
+		var s := -1.0 if ci == 0 else 1.0
+		var ch := _chains[ci]
 		var a := Vector3(bottom.x, top, bottom.z + s * 0.35)
 		var b := Vector3(bottom.x, y + 0.55, bottom.z + s * (DECK.z * 0.5 - 0.05))
 		ch.global_position = (a + b) * 0.5

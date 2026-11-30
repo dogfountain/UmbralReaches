@@ -34,6 +34,7 @@ func _physics_process(delta: float) -> void:
 		return
 	_done = true
 	var at := global_position + Vector3.UP * 0.9
+	var by := get_tree().get_first_node_in_group(Groups.PLAYER)     # (30 Nov: from the wanderer: the foe turns on her)
 	for node in get_tree().get_nodes_in_group(Groups.ENEMY):
 		var e := node as Enemy
 		if e == null or not e.is_alive():
@@ -41,7 +42,7 @@ func _physics_process(delta: float) -> void:
 		var d := e.global_position - global_position
 		if Vector2(d.x, d.z).length() <= RADIUS and absf(d.y) < 2.5:
 			e.add_mark(1)
-			CombatState.strike(e, DMG * power, &"umbral", self)
+			CombatState.strike(e, DMG * power, &"umbral", by if by != null else self)
 			var dir := Vector3(d.x, 0.0, d.z).normalized() if Vector2(d.x, d.z).length() > 0.1 else Vector3.FORWARD
 			e.shove(dir * 6.0)
 			Vfx.arc(at, e.global_position + Vector3.UP, Color(1.6, 0.8, 3.2), 0.25, 0.25)
@@ -50,4 +51,5 @@ func _physics_process(delta: float) -> void:
 	Vfx.burst(at, SpellFx.VIOLET_HOT, {"count": 40, "life": 0.4, "speed": Vector2(3.0, 7.0), "size": 0.045, "gravity": -3.0, "trail": 0.08})
 	Vfx.light(at, SpellFx.VIOLET, 4.0, RADIUS * 2.2, 0.3, 2)
 	Sfx.play("res://art/audio/step_blink.wav", at, -4.0, 0.7)
+	set_physics_process(false)                     # (30 Nov: it ticked on for its last half second with nothing to do)
 	get_tree().create_timer(0.5, false, true).timeout.connect(queue_free)

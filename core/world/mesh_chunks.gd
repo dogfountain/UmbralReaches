@@ -233,8 +233,8 @@ static func _pick(data: Variant, order: PackedInt32Array, stride: int) -> Varian
 
 ## A MultiMesh spread over a big area (one node, usually at the origin, with world-placed instances)
 ## is drawn whole at the LOD its *nearest* instance needs, and its visibility range is measured to
-## the node origin, not to the instances (the rift's ash drifts: 64 boulders over 110 m, all at full
-## detail whenever any was close, and all hidden from the summit because the origin was far).
+## the centre of its whole box, not to the instances (Godot's visibility-range docs; the rift's ash drifts: 64 boulders over
+## 110 m, all at full detail whenever any was close, and all hidden from the summit because that centre was far).
 ## split_multimesh() re-buckets the instances into `cell` cells, each its own node at the cell
 ## centre with the original's look and ranges, and hides the original (kept for anything that reads
 ## it). Needs a renderer: headless MultiMesh buffers read back empty. Returns the chunks made.

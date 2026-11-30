@@ -102,7 +102,7 @@ static func waits(e: Enemy, rise_now: bool) -> bool:
 
 ## A guardian and its escort wait and rise together. True while they wait.
 static func waits_group(group: Array, rise_now: bool) -> bool:
-	if group.is_empty() or not waiting(group[0] as Enemy):
+	if group.is_empty() or not is_instance_valid(group[0]) or not waiting(group[0] as Enemy):
 		return false
 	if rise_now:
 		for m: Variant in group:
@@ -252,10 +252,13 @@ func _still_missing(job: Array) -> bool:
 		"guardian":
 			return not is_instance_valid((guardians.nodes as Dictionary).get(job[2]))
 		"escort":
-			return waiting((guardians.nodes as Dictionary).get(job[2]) as Enemy) and bool(guardians.escort_missing(job[2]))
+			# (30 Nov: a guardian freed out of reach left a freed instance here: `as Enemy` on it is a runtime error)
+			var g: Variant = (guardians.nodes as Dictionary).get(job[2])
+			return is_instance_valid(g) and waiting(g as Enemy) and bool(guardians.escort_missing(job[2]))
 		"rare":
 			var sp: EnemySpawner = director.spawner
-			return sp != null and is_instance_valid(sp) and sp.rares != null and not is_instance_valid((sp.rares.nodes as Dictionary).get(job[2]))
+			return sp != null and is_instance_valid(sp) and sp.rares != null and is_instance_valid(sp.rares) \
+				and not is_instance_valid((sp.rares.nodes as Dictionary).get(job[2]))
 	return false
 
 

@@ -7,6 +7,8 @@ extends Node
 var player: Player
 
 var _interact_near: Array[Interactable] = []
+var _hold: Interactable = null      ## pressed on a thing with a second action: tap or hold decided on release / HOLD_ALT (SYS-9)
+var _hold_t := 0.0
 
 
 func _init(p: Player) -> void:
@@ -64,7 +66,10 @@ func _scan_interactables() -> void:
 			best_d = d
 			best = it
 	player._interact_target = best
+	_hold_tick(best)
 	var hint := best.interact_text() if best else ""
+	if hint != "" and best.can_alt():
+		hint += "      hold: " + best.alt_text()
 	if hint != player._hint:
 		player._hint = hint
 		Events.interact_hint.emit(hint)
@@ -84,11 +89,42 @@ func _seen(it: Interactable) -> bool:
 
 func _try_interact() -> void:
 	if is_instance_valid(player._interact_target) and player._interact_target.can_interact():
-		match player._interact_target.interact_feel():
-			&"cast":
-				player._visual.cast()               # fires, wards and bells take the staff's magic
-			&"talk":
-				player._visual.cast_pose(&"greet")  # people get a nod, not a spell in the face
-			_:
-				player._visual.cast_pose(&"reach")
-		player._interact_target.interact(player)
+		if player._interact_target.can_alt():
+			_hold = player._interact_target     # a tap or a hold: decided in _hold_tick
+			_hold_t = 0.0
+			return
+		_act(player._interact_target, false)
+
+
+func _act(it: Interactable, alt: bool) -> void:
+	match it.interact_feel():
+		&"cast":
+			player._visual.cast()               # fires, wards and bells take the staff's magic
+		&"talk":
+			player._visual.cast_pose(&"greet")  # people get a nod, not a spell in the face
+		_:
+			player._visual.cast_pose(&"reach")
+	if alt:
+		it.alt_interact(player)
+	else:
+		it.interact(player)
+
+
+## A press held on a thing with a second action (SYS-9): released before HOLD_ALT it is the tap (interact), held that long it
+## is the second action. Walking off it, or it going out, drops the press.
+func _hold_tick(best: Interactable) -> void:
+	if _hold == null:
+		return
+	if not is_instance_valid(_hold) or _hold != best or player.input_locked:
+		_hold = null
+		return
+	_hold_t += get_physics_process_delta_time()
+	var down := Input.is_action_pressed("interact")
+	if down and _hold_t < Interactable.HOLD_ALT:
+		return
+	var it := _hold
+	_hold = null
+	if not down and it.can_interact():
+		_act(it, false)
+	elif down and it.can_alt():
+		_act(it, true)

@@ -6,6 +6,7 @@
 // light, cuts the same pixels' trees as the view.
 #ifndef UMBRAL_FLORA_LOD_INC
 #define UMBRAL_FLORA_LOD_INC
+#include "res://core/world/realm/flora/flora_hash.gdshaderinc"     // flora_ign (the shared dither, LL-52)
 global uniform vec3 flora_cam;
 uniform vec4 lod_band = vec4(0.0);
 
@@ -17,7 +18,7 @@ bool flora_lod_cut(float d, vec2 fragcoord) {
 	if (lod_band.w <= 0.0) {
 		return false;
 	}
-	float ign = fract(52.9829189 * fract(dot(fragcoord, vec2(0.06711056, 0.00583715))));
+	float ign = flora_ign(fragcoord);
 	if (lod_band.y > lod_band.x && ign >= smoothstep(lod_band.x, lod_band.y, d)) {
 		return true;                                       // coming in: only what the outgoing LOD has given up
 	}

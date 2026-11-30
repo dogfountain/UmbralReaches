@@ -44,6 +44,8 @@ static func warm_start() -> Dictionary:
 		warm.append({"seated": bool(PATRONS[i][3]), "seed": sd, "hat": String(PATRONS[i][4])})
 		if WANDERERS.has(i) and bool(PATRONS[i][3]):
 			warm.append({"seated": false, "seed": sd, "hat": String(PATRONS[i][4])})
+	for st: Array in STANDERS:
+		warm.append({"seated": false, "seed": int(st[2]), "hat": String(st[1])})
 	warm.append({"seated": false, "seed": 5150, "apron": true, "hat": "bare", "rag": true})
 	return DwarfRig.warm_start(warm)
 
@@ -342,7 +344,7 @@ func _interior(k: OssKit) -> void:
 	# the keep's duckboard behind the counter (a dwarf at a 1.08 m bar), and a foot step in front
 	k.block("wood", Vector3(11.4, y, bz - 0.92), Vector3(BAR_X1 + 0.6, y + DUCK, bz - 0.36), true, 0.62)
 	k.block("wood", Vector3(11.6, y, bz - 2.05), Vector3(18.4, y + 0.22, bz - 1.66), true, 0.7)
-	# two trestle tables with benches
+	# four trestle tables with benches
 	for tc: Vector2 in [Vector2(12.6, 28.9), Vector2(15.2, 29.6), Vector2(20.4, 28.9), Vector2(21.8, 31.8)]:
 		_prop("tavern_table", Transform3D(Basis.IDENTITY, Vector3(tc.x, y, tc.y)))
 		k.collider(Vector3(tc.x, y + 0.76, tc.y), Vector3(1.8, 0.08, 0.9))
@@ -412,6 +414,11 @@ const WANDERERS := {
 	3: [Vector2(16.75, 31.3), Vector2(17.45, 33.34 - 1.0)],
 }
 const MAX_UP := 2                     ## never more than this many regulars out of their seats at once
+## Gather-hour drinkers (30 Nov, NPC-12: the folk who went in at the Keg's door vanished and the room never filled): [x, hat, seed],
+## standing at the bar's foot step in the gaps the regulars leave (Ostrin at 16.3, the outings' spots at 12.7, 14.1 and 17.45).
+## Shown by how busy the room is (keg_scenes.gd `busy`: 0..1 of six Hearthward folk in), one per third, only while their
+## spot is out of the camera's view, so nobody appears in front of the wanderer.
+const STANDERS := [[15.2, "cap", 5333], [18.3, "hood", 5371]]
 const START_WAITS := [20.0, 45.0, 70.0]   ## first outings staggered: seconds from the Keg being built
 ## The keep's lane on the duckboard: his belly and apron (0.32 m in front of him) clears the counter's back
 ## edge (bz - 0.92) and his back (0.2 m) clears the shelves (bz - 0.35); zz/story_test checks both.
@@ -481,6 +488,23 @@ func _patrons() -> void:
 		npcs[i].set_trip_wait(float(START_WAITS[n % START_WAITS.size()]))
 		_stagger.append(npcs[i])
 		n += 1
+	_standers.clear()
+	for si in STANDERS.size():
+		var st: Array = STANDERS[si]
+		var sd := DwarfNpc.new()
+		sd.name = "Stander%d" % si
+		sd.facing = PI                           # facing the counter (north), as Ostrin
+		sd.seed_n = int(st[2])
+		sd.seated = false
+		sd.hat = String(st[1])
+		sd.lean_bar = true
+		sd.table_top = 1.08 - STEP_Y
+		var sat := Vector3(float(st[0]), y + STEP_Y, 32.34)
+		sd.table_edge = -absf((bz - 1.65) - sat.z)
+		add_child(sd)
+		sd.global_position = sat
+		_show_stander(sd, false)
+		_standers.append(sd)
 	var gate := Timer.new()
 	gate.name = "OutingGate"
 	gate.wait_time = 0.5
@@ -496,13 +520,18 @@ func _patrons() -> void:
 	scenes.set("patrons", npcs)
 	scenes.set("keep", keep)
 	add_child(scenes)
+	_scenes = scenes
 
 
 var _stagger: Array[DwarfNpc] = []
+var _standers: Array[DwarfNpc] = []
+var _scenes: Node
 
 
 ## Staggers the regulars' outings: while MAX_UP of them are away, anyone about to rise waits a little longer.
+## Also lets the gather-hour drinkers in or out (STANDERS), one change a tick, each only out of the camera's view.
 func _gate_outings() -> void:
+	_gate_standers()
 	var up := 0
 	for d in _stagger:
 		if is_instance_valid(d) and d.away:
@@ -512,6 +541,38 @@ func _gate_outings() -> void:
 	for d in _stagger:
 		if is_instance_valid(d) and not d.away and d.trip_wait() < 3.0:
 			d.set_trip_wait(3.0 + randf() * 3.0)
+
+
+func _gate_standers() -> void:
+	if _standers.is_empty() or not is_instance_valid(_scenes):
+		return
+	var busy := float(_scenes.get("busy"))
+	var want := clampi(int(floorf(busy * 3.0)), 0, _standers.size())    # (a third of six in: one; two thirds: both)
+	var shown := 0
+	for d in _standers:
+		if d.visible:
+			shown += 1
+	if shown == want:
+		return
+	var cam := get_viewport().get_camera_3d()
+	# in: the first hidden one; out: the last shown one (so the first in is the last out)
+	var order := _standers.duplicate()
+	if shown > want:
+		order.reverse()
+	for d: DwarfNpc in order:
+		if d.visible == (shown < want):
+			continue
+		var head := d.global_position + Vector3.UP * 1.2
+		if cam != null and cam.global_position.distance_to(head) < 30.0 and cam.is_position_in_frustum(head):
+			return                                   # seen: wait for the camera to look away
+		_show_stander(d, shown < want)
+		return
+
+
+## In or out of the room: out, it is hidden and disabled (no pose, no body to bump, no prompt area).
+func _show_stander(d: DwarfNpc, on: bool) -> void:
+	d.visible = on
+	d.process_mode = Node.PROCESS_MODE_INHERIT if on else Node.PROCESS_MODE_DISABLED
 
 
 func _barrel(_k: OssKit, at: Vector3, s := 1.0, lying := false) -> void:

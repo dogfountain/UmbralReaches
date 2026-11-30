@@ -60,11 +60,11 @@ const FENCES := ["yard_fence_post_rail", "yard_fence_wattle", "yard_fence_picket
 
 
 static func _fence(k: WK, o: Vector3, b: Basis, v: int) -> void:
-	# easy models: a Blender run of seven posts (tools/blender/easy/fences.py); the old light solids stay (posts every third on the first variant)
+	# easy models: a Blender run of seven posts (tools/blender/easy/fences.py)
+	# (30 Nov sweep: its solids were a post every third on the post-and-rail, the first post alone on the picket and none on
+	# the wattle: the wanderer walked through the rails and the hurdles. Now the run is one thin solid, post to post.)
 	k.prop_xf(FENCES[v % FENCES.size()], Transform3D(b, o))
-	for i in 7:
-		if (v == 0 and i % 3 == 0) or (v == 2 and i == 0):
-			LK.col_box(k.kit, o + b * Vector3(-3.0 + float(i), 0.55, 0.0), Vector3(0.12, 1.1, 0.12), b)
+	LK.col_box(k.kit, o + b * Vector3(0.0, 0.55, 0.0), Vector3(6.12, 1.1, 0.14), b)
 
 
 static func _workshop(k: WK, o: Vector3, b: Basis, v: int) -> void:
@@ -103,7 +103,8 @@ static func _linen(k: WK, o: Vector3, b: Basis, v: int) -> void:
 	Dress.rope(k, o + b * Vector3(-2.4, 2.1, 0.0), o + b * Vector3(2.4, 2.1, 0.0), 0.25, 0.02, "wood_big", 6)
 	for i in (2 if v == 0 else 3):                                    # whole blankets, long and heavy, hung doubled over the line
 		var x := -1.4 + (2.8 if v == 0 else 1.4) * float(i)
-		var tp := o + b * Vector3(x, 2.0, 0.0)
+		var u := x / 2.4
+		var tp := o + b * Vector3(x, 2.1 - 0.25 * (1.0 - u * u) + 0.02, 0.0)      # (30 Nov sweep: over the sagging rope, not 0.15 m above it)
 		var h := 1.2 + 0.2 * float(v)
 		for side: float in [-1.0, 1.0]:
 			k.kit.quad("chalk", tp + b * Vector3(-0.55, 0.0, 0.04 * side), tp + b * Vector3(0.55, 0.0, 0.04 * side), tp + b * Vector3(0.6, -h, 0.12 * side), tp + b * Vector3(-0.6, -h, 0.12 * side), b * Vector3(0.0, 0.0, side), false, 0.7 - 0.1 * float(v))

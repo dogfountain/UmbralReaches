@@ -5,7 +5,8 @@ extends Node3D
 ##
 ## The moment: when it takes, the fire rises out of the basket over two seconds and flares, sparks go up, and every
 ## other lit beacon answers with a flare of its own a beat later, in order of distance; a line says how many burn.
-## Group `vista_beacon`. Asleep (no per-frame work) while cold or steady.
+## Group `vista_beacon`. While cold or steady it only looks at its Lamp every 0.4 s (no material writes). Its size in _apply is the
+## node's scale, which beacon_flame.gdshader honours since 30 Nov (it used to undo it: the fire never rose or flared in size).
 
 const TickPhase := preload("res://core/util/tick_phase.gd")
 const GROUP := &"vista_beacon"

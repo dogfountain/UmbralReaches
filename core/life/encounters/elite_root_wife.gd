@@ -35,6 +35,7 @@ func _think() -> void:
 		_set_state(RECOVER)
 		_state_t = -SNARE_TELL                 # stands still through the tell
 		begin_cast("Root Snare", SNARE_TELL, false)
+		special_tell(&"slam", SNARE_TELL)      # (30 Nov: she stood through the tell with no pose at all)
 		_glint = 1.0
 		Sfx.play_stream(Kit.Synth.get_stream("roar"), global_position + Vector3.UP * 1.5, -2.0, 0.6)
 		var at := _p.global_position

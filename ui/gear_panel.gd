@@ -11,7 +11,9 @@ extends CanvasLayer
 ##            slot holds now, the differences in green and red, and the actions.
 ## Wear / take off anywhere; raise, reforge a line and salvage at a kindled fire (salvage works anywhere,
 ## but asks twice). Keys: Enter wear, U raise, Y reforge, R next line, X salvage (twice), F filter, V sort.
-## Mouse: click selects, double-click or right-click wears, drag to a socket. Pad: d-pad moves, A wears.
+## Mouse: click selects, double-click or right-click wears, drag to a socket. Pad: d-pad moves (up to the slot chips, which
+## filter), A wears, X raise, Y reforge, View next line, R3 salvage (twice), L3 sort. (30 Nov, UI-32: the pad had no sort at
+## all; L3 was a second way to the filter, which the chips above the pack already are on the d-pad.)
 ## Rules live in core/items/gear_runtime.gd; data in gear_db.gd; the card is ui/item_tooltip.gd.
 
 const GearDB := preload("res://core/items/gear_db.gd")
@@ -28,6 +30,7 @@ const Doll := preload("res://ui/gear_doll.gd")
 const IconCache := preload("res://ui/gear_icons.gd")
 const GearRuntime := preload("res://core/items/gear_runtime.gd")
 const W := preload("res://ui/gear_widgets.gd")
+const Foot := preload("res://ui/foot_hint.gd")
 const PageGrid := preload("res://ui/page_grid.gd")
 const PAGE_PT := 17                  ## the gear page's body type (the stat lines run above it at 20, the small print at 15)
 
@@ -447,7 +450,7 @@ func _input(event: InputEvent) -> void:
 			_:
 				return
 		get_viewport().set_input_as_handled()
-	elif event is InputEventJoypadButton and event.pressed:       # the pad: X raise, Y reforge, View line, R3 salvage, L3 filter (LB and RB page the character screen)
+	elif event is InputEventJoypadButton and event.pressed:       # the pad: X raise, Y reforge, View line, R3 salvage, L3 sort (LB and RB page the character screen)
 		match (event as InputEventJoypadButton).button_index:
 			JOY_BUTTON_X:
 				_upgrade()
@@ -458,7 +461,7 @@ func _input(event: InputEvent) -> void:
 			JOY_BUTTON_RIGHT_STICK:
 				_salvage()
 			JOY_BUTTON_LEFT_STICK:
-				_cycle_filter()
+				_cycle_sort()
 			_:
 				return
 		get_viewport().set_input_as_handled()
@@ -527,7 +530,7 @@ func _rebuild() -> void:
 	_dress_extras(st)
 	for s: String in _chips:
 		(_chips[s] as Button).button_pressed = s == _filter
-	_sort_btn.text = "Sort: %s" % SORTS[_sort] + ("" if Settings.using_pad else "    [V]")
+	_sort_btn.text = "Sort: %s    [%s]" % [SORTS[_sort], "L3" if Settings.using_pad else "V"]
 	# sets
 	var counts := GearStats.set_counts(st)
 	var sets := PackedStringArray()
@@ -742,10 +745,10 @@ func _show_other(st: Dictionary) -> void:
 				Tip.set_text(_card_a, "[center]%s[/center]\n%s\n%s\n%s\n[center][i]%s[/i][/center]\n%s\n[center]%s[/center]" % [
 					Tip._c(Tip.QUIET, "Staff core, in the orb"), Card.DIV_STRONG, Tip._c(Tip.INK, String(c.text)), Card.DIV,
 					Tip._c(Tip.FLAVOUR, "\"%s\"" % String(c.get("lore", ""))), Card.DIV,
-					Tip._c(Tip.QUIET, "Set at a kindled fire: Staff page.  [Enter] opens it.")], 3, String(c.name))
+					Tip._c(Tip.QUIET, "Set at a kindled fire: Staff page.  %s opens it." % Foot.pick("[Enter]", "[A]"))], 3, String(c.name))
 		return
 	if _sel_mini != "":
-		Tip.set_text(_card_a, Tip.item(_sel_mini, Travel.count(_sel_mini), {"head": false, "blocks": true}) + "\n" + Card.DIV + "\n[center]" + Tip._c(Tip.QUIET, "Change it in the Charms or Relics page.  [Enter] opens it.") + "[/center]",
+		Tip.set_text(_card_a, Tip.item(_sel_mini, Travel.count(_sel_mini), {"head": false, "blocks": true}) + "\n" + Card.DIV + "\n[center]" + Tip._c(Tip.QUIET, "Change it in the Charms or Relics page.  %s opens it." % Foot.pick("[Enter]", "[A]")) + "[/center]",
 			LootDB.item_quality(_sel_mini), String(ItemDB.def(_sel_mini).get("name", _sel_mini)))
 		return
 	if _sel_slot != "":

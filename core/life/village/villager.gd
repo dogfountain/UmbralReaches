@@ -20,6 +20,7 @@ const Near := preload("res://core/life/village/villager_near.gd")
 const Forge := preload("res://core/life/village/villager_forge.gd")
 const Point := preload("res://core/life/village/villager_point.gd")
 const Idle := preload("res://core/life/village/villager_idle.gd")
+const Fence := preload("res://core/life/village/villager_fence.gd")   ## the Watch's swordplay and fall (NPC-14)
 const Voice := preload("res://core/npc/npc_voice.gd")
 ## Acts that carry speech outside a conversation: [cycle s, talking s per cycle, volume dB] (the seller calls her wares, people at a fire murmur, the mourner mutters, idlers talk to themselves)
 const CHATTY := {"sell": [7.0, 2.4, -9.0], "warm": [11.0, 2.6, -14.0], "mourn": [13.0, 2.0, -17.0], "idle": [19.0, 1.3, -16.0], "chat": [4.2, 2.6, -13.0]}
@@ -28,8 +29,8 @@ const GIVE_WAY := 4.0                   ## s blocked by a standing villager with
 ## gait by age: [thigh swing (rad), swing-phase knee fold (rad), pelvis bob (m), arm swing (rad)]
 const GAITS := {"old": [0.26, 0.6, 0.011, 0.16], "child": [0.44, 1.05, 0.024, 0.42], "teen": [0.4, 0.95, 0.02, 0.34], "adult": [0.36, 0.88, 0.02, 0.3]}
 ## acts that take the body low: eased in and out slowly (sitting down, kneeling, crouching)
-const LOW := ["sit", "doze", "kneel", "garden", "bury", "chalk", "tend"]
-const WORK := ["hammer", "chop", "dig", "grind"]
+const LOW := ["sit", "doze", "kneel", "garden", "bury", "chalk", "tend", "downed"]
+const WORK := ["hammer", "chop", "dig", "grind", "fence"]
 
 const ACTIVE_R := 45.0
 const B_ROOT := 0
@@ -112,7 +113,7 @@ var _fade := 1.0
 var _was_active := true
 var life: Life
 var _pose_acc := 0.0
-const LEGS_ACTS := {"walk": 1, "idle": 1, "attend": 1, "watch": 1, "warm": 1, "look_up": 1, "mourn": 1, "read": 1, "knock": 1, "chat": 1, "draw_water": 1, "light": 1, "sell": 1, "sift": 1, "hammer": 1, "heat": 1, "quench": 1, "grind": 1, "chop": 1, "dig": 1, "lean": 1}
+const LEGS_ACTS := {"walk": 1, "idle": 1, "attend": 1, "watch": 1, "warm": 1, "look_up": 1, "mourn": 1, "read": 1, "knock": 1, "chat": 1, "draw_water": 1, "light": 1, "sell": 1, "sift": 1, "hammer": 1, "heat": 1, "quench": 1, "grind": 1, "chop": 1, "dig": 1, "lean": 1, "fence": 1}
 const STAND_ACTS := {"idle": 1, "watch": 1, "attend": 1, "warm": 1, "look_up": 1, "read": 1, "knock": 1, "chat": 1, "sell": 1}
 var _rig_read := false
 var _old := false
@@ -960,6 +961,14 @@ func _pose(dt: float) -> void:
 			_pose_chop(k)
 			arms_free = [false, false]
 			head_pitch += 0.25
+		"fence":
+			Fence.fence(self, k)
+			arms_free = [false, false]
+			head_pitch += 0.05
+		"downed":
+			off = Fence.downed(self, k)
+			arms_free = [false, false]
+			head_pitch += 0.55
 		"dig":
 			_pose_dig(k)
 			arms_free = [false, false]

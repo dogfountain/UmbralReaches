@@ -150,7 +150,9 @@ func lay_ghost(p: Vector3, yaw: float, left: bool) -> void:
 	var y := RL.height_at(p.x, p.z)
 	var fwd := Vector3(-sin(yaw), 0, -cos(yaw))
 	var right := Vector3.UP.cross(-fwd).normalized()
-	var b := Basis(right * 0.21, Vector3.UP, fwd * 0.21 * 1.6)
+	# (30 Nov: this basis took +fwd for its z where lay() takes -fwd (footprint.gdshader reads local -z as the walker's forward):
+	# every ghost print was drawn heel first and mirrored, a left boot as a right, walking the other way from its own trail)
+	var b := Basis(right * 0.21, Vector3.UP, -fwd * 0.21 * 1.6)
 	var i := _next_p
 	_next_p = (_next_p + 1) % mini(ReactiveQuality.prints(), MAX_PRINTS)
 	_pm.multimesh.set_instance_transform(i, Transform3D(b, Vector3(p.x, y + 0.03, p.z)))
@@ -158,7 +160,7 @@ func lay_ghost(p: Vector3, yaw: float, left: bool) -> void:
 	laid += 1
 
 
-## A puff at p: kind 0 dust, 1 mud spray, 2 ash, 3 salt, 4 splash. size in metres, life in seconds.
+## A puff at p: kind 0 dust, 1 mud spray, 2 ash, 3 salt, 4 splash, 5 snow (puff.gdshader). size in metres, life in seconds.
 func puff(p: Vector3, kind: int, size := 0.5, life := 0.9) -> void:
 	var i := _next_f
 	_next_f = (_next_f + 1) % mini(ReactiveQuality.puffs(), MAX_PUFFS)

@@ -56,7 +56,7 @@ fades from 70 m, lit window glass, chests, discovery banner), new OssKit materia
    water; feathered over 20 m at the Marches' border. Pure math on the height grid: no triangles, no draws, no memory.
 9. **The Outcrops** (`terrain_outcrops.gd`): up to 90 stratified cliff faces (RockKit.cliff: cached, LOD'd, convex collision)
    stood on the steep risers of the Far Reaches, turned downhill, trees kept off, faded at 170 m, style by biome.
-10. **Region flowers** (`flora_signature.gd`, one line each in `realm_flora.gd` and `flora_layers.gd`): the flowers' colour
+10. **Region flowers** (`flora_palette.gd`, its region table; `flora_signature.gd` was removed 30 Nov; one line each in `realm_flora.gd` and `flora_layers.gd`): the flowers' colour
     is a per-4 m-cell multiplier by region (Lanternwood cold blue bells, Southwood rust, Fallowmere poppy red, Reedmere marsh
     gold, Cairns pale grey-white, Nave sick teal, Kings' Barrows ling pink, Greyfell snow-white, Arches broom yellow,
     Lastlight cream, the glade moon-white, the moor gorse gold, the holds heather magenta, the barrow fen marsh blue).

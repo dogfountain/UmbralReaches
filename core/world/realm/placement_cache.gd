@@ -145,8 +145,8 @@ static func compare(pass_name: String, k: String, solved: Dictionary, stored: Va
 		print("PCACHE MISMATCH ", pass_name, " key ", k.right(12))
 
 
-## Equal as stored: dictionaries and arrays element by element, floats exactly (the store is lossless for 32-bit floats and the
-## pass reads the same ones back; a Variant round trip keeps doubles bit for bit).
+## Equal as stored: dictionaries and arrays element by element; a bare float to is_equal_approx (NaN equals NaN), everything else
+## (vectors, transforms, strings) exactly. (30 Nov: the comment said floats were compared exactly; the code never did.)
 static func _same(a: Variant, b: Variant) -> bool:
 	if typeof(a) != typeof(b):
 		# an Array[Dictionary] and an Array are the same list once stored

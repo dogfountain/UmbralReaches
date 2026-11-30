@@ -94,11 +94,14 @@ static func _camp(parent: Node3D, root: Node, space: PhysicsDirectSpaceState3D, 
 
 static func _ferry(parent: Node3D, root: Node, space: PhysicsDirectSpaceState3D, place: Callable) -> void:
 	# the west bank of the Sorrow at the boat-maker's (the river runs down the valley): walk east from the
-	# boats until the first wet ground, and stand on the last dry
+	# boats until the first wet ground, and stand on the last dry. (30 Nov: the walk was x -236..-190, the pre-spread river; the
+	# spread Sorrow runs at x ~-318 here (RealmLayout.RIVER), so it met no water and the ferry lamp was never built.)
 	var z := 14.0
 	var bank := Vector2(INF, z)
-	var x := -236.0
-	while x < -190.0:
+	var x := -350.0
+	if Land.in_water(x, z):
+		return
+	while x < -295.0:
 		if Land.in_water(x, z):
 			bank = Vector2(x - 1.8, z)
 			break
@@ -131,7 +134,6 @@ static func _hide(parent: Node3D, root: Node, space: PhysicsDirectSpaceState3D, 
 	var y := RealmLayout.ground(space, c.x, c.y)
 	_clear(root, c, 4.0)
 	var yaw := 2.2
-	print("LAMPS kept: hunter's hide at (%.1f, %.1f)" % [c.x, c.y])
 	var b := Lamp.LampBuilder.new()
 	# a lean-to of poles and boughs against a fallen trunk, a skin on the ground, a crate for the lantern
 	b.bar(Vector3(-1.4, 0.0, 0.9), Vector3(-1.4, 1.9, 0.9), 0.1, WOOD)

@@ -259,7 +259,6 @@ func _input(event: InputEvent) -> void:
 		if not _book.visible:
 			return                              # the character screen opens it (the reader is the inscriptions')
 		if event.is_action_pressed(ACTION) or event.is_action_pressed("toggle_settings") or event.is_action_pressed("inventory") \
-				or event.is_action_pressed("release_mouse") \
 				or (event is InputEventKey and ((event as InputEventKey).physical_keycode == KEY_Q or (event as InputEventKey).physical_keycode == KEY_E)) \
 				or event is InputEventJoypadButton:
 			return                              # its keys, its pages and the pad's B are the screen's
@@ -272,7 +271,7 @@ func _input(event: InputEvent) -> void:
 		return
 	if not _book.visible:
 		return
-	if event.is_action_pressed("toggle_settings") or event.is_action_pressed("inventory") or event.is_action_pressed("release_mouse"):
+	if event.is_action_pressed("toggle_settings") or event.is_action_pressed("inventory"):
 		close_book()
 		get_viewport().set_input_as_handled()
 		return

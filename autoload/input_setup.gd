@@ -11,7 +11,7 @@ extends Node
 ##   LB  Guard (hold; its first instant parries)   Y   Skill 5 (Rift Step)       A   Jump        X  Kindle / Talk / Use
 ##   B   Dodge Roll (at a run the same press is the Slide)                       L3  Sprint      R3 Lock On (flick: next)
 ##   D-pad up  Skill 3 (Umbral Nova)   D-pad down  Skill 4 (Lantern Ward)   D-pad left  Minimap   D-pad right  Next Target
-##   View (hold)  Show Objective, and the menu layer     Menu  Settings     Share  World Map (where the pad has one)
+##   View (hold)  Show Objective, and the menu layer     Menu  the pause menu     Share  World Map (where the pad has one)
 ##   View + D-pad up Character, + D-pad down Journal, + D-pad left Tasks, + D-pad right Kindling,
 ##   View + Y World Map, + X Call Your Horse, + B The Count, + A Photo Mode, + RB Gear
 
@@ -58,9 +58,9 @@ func _ready() -> void:
 	_keys("render_scale", [KEY_F4])
 	_keys("toggle_settings", [KEY_F2, KEY_ESCAPE])
 	_keys("benchmark", [KEY_F8])
-	# "release_mouse" was checked by the player, settings, satchel and journal but never defined, so
-	# every input event logged an InputMap error; defined without a key (Esc already frees the mouse
-	# through the settings menu), it is a no-op instead of an error
+	# "release_mouse" has no key (Esc frees the mouse through the pause menu). It stays defined, empty, only while
+	# core/player/player.gd and core/world/fire_road.gd still test it (an undefined action logs an error on every event);
+	# the panels in ui/ no longer test it (30 Nov, UI-26). Drop this line once those two do.
 	_ensure("release_mouse")
 	_mouse("lock_on", MOUSE_BUTTON_MIDDLE)          # agent C: target lock (pad: right stick click)
 	_button("lock_on", JOY_BUTTON_RIGHT_STICK)
@@ -126,8 +126,8 @@ func _ready() -> void:
 			_defaults[String(act)] = InputMap.action_get_events(act).duplicate()
 
 
-## The actions the Controls page lets the player rebind: [label, action]. Settings (Esc / F2 / Menu) and the
-## developer keys (F8, F9) are fixed.
+## The actions the Controls page lets the player rebind: [label, action]. The pause menu (Esc / F2 / Menu) and the
+## developer keys (F4, F8) are fixed.
 const REBINDABLE := [
 	["Move Forward", "move_forward"], ["Move Back", "move_back"], ["Move Left", "move_left"], ["Move Right", "move_right"],
 	["Sprint", "sprint"], ["Jump", "jump"], ["Slide", "slide"], ["Dodge Roll", "dodge"],
@@ -138,16 +138,18 @@ const REBINDABLE := [
 	["Show Objective (Hold)", "show_objective"], ["Character", "inventory"], ["Gear", "gear"], ["Kindling", "kindling"], ["Journal", "codex"], ["The Count", "tally"], ["Photo Mode", "photo"], ["Tasks", "quest_log"], ["World Map", "world_map"], ["Minimap", "minimap"],
 	["Fullscreen", "fullscreen"], ["Colour Grade", "toggle_grade"], ["Stats Overlay", "toggle_debug"],
 ]
-## Keys the menus read themselves (pages Q / E, tabs 1-4, the cursor on W / S and the arrows, the Gear page's
-## U Y R X F V): refused for an action that does not already have them by default, so a rebind cannot make a
-## key do two things inside a menu. (A key an action ships with stays rebindable to that action.)
-const MENU_KEYS := [KEY_Q, KEY_E, KEY_1, KEY_2, KEY_3, KEY_4, KEY_W, KEY_S, KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT,
+## Keys the menus read themselves (pages Q / E, the character screen's tabs 1-5, the cursor on W / S and the arrows, the
+## Gear page's U Y R X F V): refused for an action that does not already have them by default, so a rebind cannot make a
+## key do two things inside a menu. (A key an action ships with stays rebindable to that action.) (30 Nov: 5 added, the
+## fifth tab, the Count.)
+const MENU_KEYS := [KEY_Q, KEY_E, KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_W, KEY_S, KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT,
 	KEY_U, KEY_Y, KEY_R, KEY_X, KEY_F, KEY_V]
 ## The pad's menu buttons (LB and RB page, the d-pad moves the cursor): refused for an action that does not ship with them, as the
 ## keyboard's menu keys are (Menu is fixed already: it opens Settings).
 const MENU_PAD := [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER, JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT]
-## Keys that cannot be bound: Esc is Settings and cancels the rebind itself.
-const RESERVED_KEYS := [KEY_ESCAPE, KEY_F2, KEY_F4, KEY_F8, KEY_F9]      # (F4: the dev render-scale key, UI-19)
+## Keys that cannot be bound: Esc and F2 open the pause menu (Esc cancels the rebind itself); F4 and F8 are the developer
+## keys (render scale, benchmark). (30 Nov: F9 was reserved for nothing; F4 added for UI-19.)
+const RESERVED_KEYS := [KEY_ESCAPE, KEY_F2, KEY_F4, KEY_F8]
 
 var _defaults: Dictionary = {}                      ## action -> its events as InputSetup defined them
 
@@ -245,12 +247,15 @@ func first_event(action: String, slot: String) -> InputEvent:
 
 
 ## What `action` is called now for the device in hand: the first pad button when `pad`, else the first key or
-## mouse button; `fallback` (or the action's name) when nothing of that kind is bound. Lessons, prompts and
+## mouse button. Nothing of that kind bound: on a keyboard `fallback` (or the action's name); on a pad "" (30 Nov, UI-2:
+## it gave a pad player the keyboard's letter; a caller writes the line without the button then). Lessons, prompts and
 ## the menu feet read this so a rebind is never taught as the old letter.
 func live_label(action: String, pad := false, fallback := "") -> String:
 	var ev := first_event(action, "pad" if pad else "key")
 	if ev != null:
 		return event_name(ev)
+	if pad:
+		return ""
 	return fallback if fallback != "" else action
 
 
@@ -261,7 +266,7 @@ func refusal(action: String, ev: InputEvent, giving_up := {}) -> String:
 	if d.is_empty():
 		return "That cannot be bound."
 	if ev is InputEventKey and int(d.c) in RESERVED_KEYS:
-		return "%s is reserved." % OS.get_keycode_string(int(d.c) as Key)
+		return "%s is reserved." % event_name(ev)
 	for r: Array in REBINDABLE:
 		var other: String = r[1]
 		if other == action or not InputMap.has_action(other):
@@ -279,7 +284,7 @@ func refusal(action: String, ev: InputEvent, giving_up := {}) -> String:
 		return "%s opens a menu under the hold." % event_name(ev)
 	# (after the clash check: a key another action holds says which one)
 	if ev is InputEventKey and int(d.c) in MENU_KEYS and not _default_has(action, ev):
-		return "%s is used inside the menus." % OS.get_keycode_string(int(d.c) as Key)
+		return "%s is used inside the menus." % event_name(ev)
 	for fixed: String in ["toggle_settings", "benchmark"]:
 		for e in InputMap.action_get_events(fixed):
 			if _same(e, ev):
@@ -346,9 +351,11 @@ func _replace(action: String, slot: String, ev: InputEvent) -> void:
 	else:
 		evs.append(ev)
 	if slot == "pad":
-		# a pad button bound here replaces the default trigger / stick too: the skill's LT would still fire it
-		# after being rebound to a button (and show in the Controls page as nothing)
-		evs = evs.filter(func(e: InputEvent) -> bool: return e == ev or not (e is InputEventJoypadMotion))
+		# a pad button bound here replaces the default trigger too: the skill's LT would still fire it after being rebound
+		# to a button (and show in the Controls page as nothing). Only triggers: a stick is the move and the look, and
+		# is not a binding (30 Nov, UI-21: Move Forward rebound to a paddle lost the left stick, saved and re-applied at boot).
+		evs = evs.filter(func(e: InputEvent) -> bool:
+			return e == ev or not (e is InputEventJoypadMotion and is_trigger(e as InputEventJoypadMotion)))
 	InputMap.action_erase_events(action)
 	for e in evs:
 		InputMap.action_add_event(action, e)
@@ -401,24 +408,57 @@ func reset_bindings() -> void:
 	Settings.apply()
 
 
-## "W", "LMB", "A", "D-pad up": an event as the Controls page and prompts write it.
+## "W", "LMB", "A", "D-pad up", "View + Y": an event as the Controls page, prompts and toasts write it. The one namer
+## (30 Nov, UI-13 / UI-2): a key is named as the player's layout prints it (key_name), a pad button and a trigger in the words
+## of the pad in hand (ui/key_cap.gd pad_word / trigger_word: "Square", "R1", "ZR"; Xbox's PAD_NAMES when it says nothing).
 static func event_name(ev: InputEvent) -> String:
 	if ev is InputEventKey:
-		var k := ev as InputEventKey
-		return OS.get_keycode_string(k.physical_keycode if k.physical_keycode != KEY_NONE else k.keycode)
+		return key_name(ev as InputEventKey)
 	if ev is InputEventMouseButton:
 		return String({MOUSE_BUTTON_LEFT: "LMB", MOUSE_BUTTON_RIGHT: "RMB", MOUSE_BUTTON_MIDDLE: "MMB", MOUSE_BUTTON_XBUTTON1: "Mouse 4", MOUSE_BUTTON_XBUTTON2: "Mouse 5"}.get((ev as InputEventMouseButton).button_index, "Mouse"))
 	if ev is InputEventJoypadButton:
 		var jb := ev as InputEventJoypadButton
-		var nm := String(PAD_NAMES.get(jb.button_index, "Button %d" % jb.button_index))
+		var nm := pad_name(jb.button_index)
 		if jb.device == LAYER_DEVICE:
 			var hold := _hold_button()
-			return "%s + %s" % [String(PAD_NAMES.get(hold, "View")) if hold >= 0 else "View", nm]    # "View + Y"
+			return "%s + %s" % [pad_name(hold) if hold >= 0 else pad_name(JOY_BUTTON_BACK), nm]    # "View + Y"
 		return nm
 	if ev is InputEventJoypadMotion:
 		var ax := (ev as InputEventJoypadMotion).axis
-		return "RT" if ax == JOY_AXIS_TRIGGER_RIGHT else ("LT" if ax == JOY_AXIS_TRIGGER_LEFT else "Stick")
+		if ax == JOY_AXIS_TRIGGER_LEFT or ax == JOY_AXIS_TRIGGER_RIGHT:
+			return String(_key_cap().trigger_word(ax))
+		return "Left Stick" if ax == JOY_AXIS_LEFT_X or ax == JOY_AXIS_LEFT_Y else "Right Stick"
 	return "-"
+
+
+## A pad button in the words of the pad in hand ("D-pad up", "L3" stay as they are on every pad).
+static func pad_name(button: int) -> String:
+	if button in [JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT, JOY_BUTTON_LEFT_STICK, JOY_BUTTON_RIGHT_STICK]:
+		return String(PAD_NAMES.get(button, "Button %d" % button))
+	return String(_key_cap().pad_word(button))
+
+
+## ui/key_cap.gd, loaded when first named (not a preload: it reads this autoload, and an autoload preloading a script
+## that names it would load in a circle at boot). ResourceLoader keeps it after the first load.
+static func _key_cap() -> GDScript:
+	return load("res://ui/key_cap.gd") as GDScript
+
+
+## The key the player's keyboard layout prints on a physical key (AZERTY's "A" for the physical Q): the binding is the
+## physical key (layout-proof), its name is the layout's. A headless run (the tests) names the physical key.
+static func key_name(k: InputEventKey) -> String:
+	var phys := k.physical_keycode if k.physical_keycode != KEY_NONE else k.keycode
+	var shown := phys
+	if k.physical_keycode != KEY_NONE and DisplayServer.get_name() != "headless":
+		var lk := DisplayServer.keyboard_get_keycode_from_physical(phys)
+		if lk != KEY_NONE:
+			shown = lk
+	var nm := OS.get_keycode_string(shown)
+	return String(SHORT_KEYS.get(nm, nm))
+
+
+## Godot's key names that are too long for a cap or a footer.
+const SHORT_KEYS := {"Escape": "Esc", "Control": "Ctrl", "BackSpace": "Bksp"}
 
 
 const PAD_NAMES := {JOY_BUTTON_A: "A", JOY_BUTTON_B: "B", JOY_BUTTON_X: "X", JOY_BUTTON_Y: "Y",

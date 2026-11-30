@@ -151,7 +151,7 @@ func _fill() -> void:
 func _input(event: InputEvent) -> void:
 	if not _open or Time.get_ticks_msec() - _opened_ms < 250:
 		return
-	if event.is_action_pressed("toggle_settings") or event.is_action_pressed("release_mouse") \
+	if event.is_action_pressed("toggle_settings") \
 			or (event is InputEventJoypadButton and event.pressed and (event as InputEventJoypadButton).button_index == JOY_BUTTON_B):
 		close()
 		get_viewport().set_input_as_handled()

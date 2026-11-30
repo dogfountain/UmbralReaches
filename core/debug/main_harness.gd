@@ -239,9 +239,6 @@ func _run_perf_baseline() -> void:
 	get_tree().quit()
 
 
-# --- Demo: walks the Demo/WP* markers, kindles braziers, optionally captures shots
-
-
 # --- Shade test: stand in the dark at full Gloom; expect spawn, chase, Hollowed, respawn
 
 func _test_shade() -> void:

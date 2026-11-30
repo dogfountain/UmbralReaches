@@ -13,6 +13,10 @@ var _t := 3.0
 var _last := ""
 
 
+func _ready() -> void:
+	_t = 3.0 + TickPhase.first(self, 1.0)          # (30 Nov: its own phase after the 3 s grace, not the frame every 1 s tick shares)
+
+
 func _process(delta: float) -> void:
 	_t -= delta
 	if _t > 0.0:

@@ -181,7 +181,7 @@ const REWARDS := {
 ## Caches that wait for a spell learned later (state.gd cache): [spell id, what the place says while it waits]. Each is in
 ## country met an act or more before the spell: the Mere and the Well of Echoes in Act II, Stillwater in Act III.
 const VERB_GATE := {
-	"corvin_sluice": ["tether", "Corvin's lamp-box hangs past the sluice gate, out of reach. A thrown chain could fetch it."],
+	"corvin_sluice": ["tether", "Corvin's lamp-box hangs off the lamp-post's arm, out over the water. A thrown chain could fetch it."],
 	"well_listener": ["peal", "The listener's box is shut with a bell-founder's lock. It opens to a struck note."],
 	"boathouse": ["knives", "The oil-chest is lashed under the sunk deck with wet rope. Something must cut it free."],
 }

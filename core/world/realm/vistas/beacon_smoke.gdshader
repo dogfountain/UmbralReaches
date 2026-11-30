@@ -1,14 +1,21 @@
 // A beacon's smoke (beacon_fire.gd): a tall quad turned to the camera about the vertical, a column of rising, curling
-// smoke that leans downwind, lit warm from the fire at its root and going cold and thin as it climbs. Alpha, not added:
+// smoke that leans downwind (the weather's wind, core/weather/wind.gdshaderinc: 30 Nov, LL-58; it leaned along a fixed per-place
+// `wind` while the grass and the trees beside it bent with the weather), lit warm from the fire at its root and going cold and
+// thin as it climbs. Alpha, not added:
 // it darkens the stars behind it as much as it glows. Drawn from far off (the column is the beacon's mark by day too).
 shader_type spatial;
 render_mode blend_mix, unshaded, depth_draw_never, cull_disabled, shadows_disabled;
+#include "res://core/weather/wind.gdshaderinc"
 
 uniform float energy = 1.0;
 instance uniform float seed = 0.0;
-uniform vec2 wind = vec2(0.6, 0.25);
 
-float h21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+// (30 Nov: the sin-free Hoskins hash; the sine one lost its precision as TIME grew the noise's argument through the night)
+float h21(vec2 p) {
+	vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+	p3 += dot(p3, p3.yzx + 33.33);
+	return fract((p3.x + p3.y) * p3.z);
+}
 float n2(vec2 p) {
 	vec2 i = floor(p), f = fract(p);
 	f = f * f * (3.0 - 2.0 * f);
@@ -26,8 +33,11 @@ void vertex() {
 	vec3 fwd = normalize(vec3(to_cam.x, 0.0, to_cam.z) + vec3(1e-4, 0.0, 0.0));
 	vec3 right = normalize(cross(vec3(0.0, 1.0, 0.0), fwd));
 	float h = VERTEX.y;
-	// the column leans downwind and widens as it rises
-	vec3 lean = vec3(wind.x, 0.0, wind.y) * h * h * 0.018;
+	// the column leans downwind and widens as it rises: as far as the old fixed lean (0.65) on a clear night (strength 0.2),
+	// 0.25 in still air, at most 1.4 in a gale (~18 m at the top of the 26 m column)
+	vec2 wd = wx_dir();
+	float wk = min(0.25 + 2.0 * wind_strength, 1.4);
+	vec3 lean = vec3(wd.x, 0.0, wd.y) * wk * h * h * 0.018;
 	float widen = 1.0 + h * 0.07;
 	vec3 w = origin + right * VERTEX.x * widen + vec3(0.0, h, 0.0) + lean;
 	VERTEX = (inverse(MODEL_MATRIX) * vec4(w, 1.0)).xyz;

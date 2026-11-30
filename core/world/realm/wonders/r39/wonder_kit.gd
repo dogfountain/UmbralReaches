@@ -72,14 +72,16 @@ func setup(root: Node, nm: String, seed_n: int) -> void:
 
 ## An interior's volume for the reverb room and its own sound bed (core/audio/acoustic_zones.gd): the box round the given
 ## world points. `room` is hall / cave / crypt; `label` is one of the beds (hall, cave, crypt, tower, hollow, heart-hall, ship's hold, nave).
-## Runtime registration, outside the kit cache (the cache holds geometry only).
-static func acoustic(pts: Array[Vector3], room: String, label: String) -> void:
+## Runtime registration, outside the kit cache (the cache holds geometry only). `door`: the room is entered through a door, so
+## crossing in creaks and crossing out thuds (cue_router.gd; 30 Nov, WX-15: only the Wardens' towers have one, the plank door
+## standing open in each west wall; caves, halls under hills, the ship's hold and the deep halls are open mouths).
+static func acoustic(pts: Array[Vector3], room: String, label: String, door := false) -> void:
 	var lo := pts[0]
 	var hi := pts[0]
 	for q: Vector3 in pts:
 		lo = lo.min(q)
 		hi = hi.max(q)
-	AcousticZones.register(AABB(lo, hi - lo), room, label)
+	AcousticZones.register(AABB(lo, hi - lo), room, label, door)
 
 
 ## Realm-wide candidate points: a jittered grid over the playable ground (`margin` in from the edge), shuffled by `seed_n`, so a family

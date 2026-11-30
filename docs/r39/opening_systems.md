@@ -24,10 +24,10 @@ Crowded pins of one kind (six task marks at Hearthward, a ridge of lamps) become
 - Check: whole-map zoom at Hearthward; zooming in separates the pins; `world_map.gd` is 1000 lines (the lint's ceiling).
 
 ## 5. Make camp
-A "Make camp" seat stands by every lit fire (`CampSpot`, laid by the Kindling runtime beside the fire's own spot, 1.9 m east, 1.5 m north of the fire). Use it: the wanderer sits, the HUD steps back, the lens circles the fire under black bars for 11 s, three lines are said (what the fire does; what the Count stands at and the last name counted; where the night's road leads next, from the story's own objective), and at the end the wanderer is whole (Gloom gone, Wounds mended), the fire remembers her (checkpoint), the game is saved, and "Rested. Press [E] to read the Count" appears.
+"Make camp" is the held action on every lit fire's own prompt (hold [E] at the fire; a tap is "Claim / Tend the fire · Kindling"; `camp_spot.gd` holds the rules, 30 Nov SYS-9). Hold it: the wanderer sits, the HUD steps back, the lens circles the fire under black bars for 11 s, three lines are said (what the fire does; what the Count stands at and the last name counted; where the night's road leads next, from the story's own objective), and at the end the wanderer is whole (Gloom gone, Wounds mended), the fire remembers her (checkpoint), the game is saved, and "Rested. Press [E] to read the Count" appears.
 - Breaks: any blow or a foe waking nearby ends the camp with no rest; the interact key after 1 s finishes it at once with the rest granted; the fire going out ends it. Refused: on a horse, in a boss's fight, with a foe awake close, on the Ember Road.
 - Rested XP is untouched (still earned at home).
-- Files: `core/world/camp_spot.gd`, `core/world/camp_rite.gd` (class `CampRite`), `core/life/progression/kindling.gd` (lays the seat).
+- Files: `core/world/camp_spot.gd`, `core/world/camp_rite.gd` (class `CampRite`), `core/life/progression/fire_spot.gd` (the prompt), `core/world/interactable.gd` and `core/player/player_interaction.gd` (the hold).
 - Check: the seat's prompt appears at lit fires only, not at the fire's own "Rest" prompt's spot; the camera ray keeps the lens out of walls; the player is restored (process, camera, HUD) on every exit; pausing mid-camp pauses it.
 
 ## 6. The Count (P)

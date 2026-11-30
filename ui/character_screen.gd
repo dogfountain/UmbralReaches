@@ -303,7 +303,7 @@ func _input(event: InputEvent) -> void:
 	# Open, the pad's d-pad navigates (ui_*): its menu bindings (up = inventory, the others the jumps) are for
 	# the closed night only, so a joypad button never closes the screen or jumps a page from in here.
 	var on_pad := event is InputEventJoypadButton
-	if (event.is_action_pressed("inventory") and not on_pad) or event.is_action_pressed("toggle_settings") or event.is_action_pressed("release_mouse") \
+	if (event.is_action_pressed("inventory") and not on_pad) or event.is_action_pressed("toggle_settings") \
 			or (on_pad and event.pressed and (event as InputEventJoypadButton).button_index == JOY_BUTTON_B):
 		close()
 		get_viewport().set_input_as_handled()

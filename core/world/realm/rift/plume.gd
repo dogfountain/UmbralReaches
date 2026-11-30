@@ -29,7 +29,6 @@ static func build(host: Node3D) -> void:
 	root.name = "RiftPlume"
 	root.add_to_group(Groups.CULL_SKIP)
 	host.add_child(root)
-	var moon := _moon_dir(host)
 	for k in SHELLS.size():
 		var s: Array = SHELLS[k]
 		var mi := MeshInstance3D.new()
@@ -40,7 +39,6 @@ static func build(host: Node3D) -> void:
 		m.set_shader_parameter("seed", float(s[1]))
 		m.set_shader_parameter("density", float(s[2]))
 		m.set_shader_parameter("rise", float(s[3]))
-		m.set_shader_parameter("moon_dir", moon)
 		m.render_priority = -1 - k                       # outer shells draw first
 		mi.material_override = m
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -52,13 +50,6 @@ static func build(host: Node3D) -> void:
 		mi.add_to_group(Groups.CULL_SKIP)
 		root.add_child(mi)
 	_puffs(root)
-
-
-## Towards the moon (atmosphere.gd's key light), for the shells' lit side.
-static func _moon_dir(_host: Node3D) -> Vector3:
-	var el := deg_to_rad(Atmosphere.MOON_ELEVATION)
-	var b := deg_to_rad(Atmosphere.MOON_BEARING)
-	return Vector3(sin(b) * cos(el), sin(el), -cos(b) * cos(el))
 
 
 ## A tube along SPINE (Catmull-Rom between its points), open at both ends, normals outward.

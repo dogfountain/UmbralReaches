@@ -3,12 +3,19 @@
 shader_type spatial;
 render_mode blend_mix, unshaded, depth_draw_never, cull_disabled, shadows_disabled;
 
+global uniform float sky_moon_glow;     // 1, 0.08 in an eclipse (sky_life.gd)
+global uniform float sky_cloud_cover;   // 0..1 the night's cloud (sky_life.gd)
 uniform sampler2D depth_tex : hint_depth_texture, repeat_disable, filter_nearest;
 uniform vec3 tint = vec3(0.52, 0.6, 0.72);
 uniform float density = 0.72;
 instance uniform float seed = 0.0;
 
-float h21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+// (30 Nov: the sin-free Hoskins hash; the sine one lost its precision as TIME grew the noise's argument through the night)
+float h21(vec2 p) {
+	vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+	p3 += dot(p3, p3.yzx + 33.33);
+	return fract((p3.x + p3.y) * p3.z);
+}
 float n2(vec2 p) {
 	vec2 i = floor(p), f = fract(p);
 	f = f * f * (3.0 - 2.0 * f);
@@ -39,6 +46,8 @@ void fragment() {
 	vec4 v = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, raw, 1.0);
 	float scene_z = -v.z / v.w;
 	a *= smoothstep(0.0, 3.0, scene_z + VERTEX.z);
-	ALBEDO = tint * (0.85 + 0.3 * puffs);
+	// keyed by the moon as the valley mist and the water's foam are (30 Nov, LL-61)
+	float moon_key = mix(0.35, 1.0, sky_moon_glow * (1.0 - 0.7 * sky_cloud_cover));
+	ALBEDO = tint * (0.85 + 0.3 * puffs) * moon_key;
 	ALPHA = clamp(a, 0.0, 0.8);
 }

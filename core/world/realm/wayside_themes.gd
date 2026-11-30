@@ -124,13 +124,12 @@ const REGIONS := {
 	"moor": {"way": {"cairns": 2}, "open": {"cairns": 2, "stones": 2, "bones": 1}},
 	"quarry": {"open": {"blocks": 3, "cart": 1}},
 	"foundry": {"open": {"debris": 3, "blocks": 1}},
-	"orchard": {"way": {"cart": 1}, "open": {"woodpile": 2, "wall": 1, "cottage": 1}},
 	"mere": {"open": {"jetty": 2, "graves": 1, "drowned": 1}},
 	"holds": {"open": {"barrow": 2, "stones": 2}},
 }
 
 ## Regions the wayside leaves alone: towns are dressed by their own builders, boss and set-piece ground by theirs.
-const SKIP := ["hearth", "chapel", "henge", "rift", "ossuary", "summit", "glade", "necropolis", "barrows", "orchard"]
+const SKIP := ["hearth", "chapel", "henge", "rift", "ossuary", "summit", "glade", "necropolis", "barrows", "orchard"]      # (30 Nov sweep: REGIONS' "orchard" entry, never read past this, dropped)
 
 ## Biome fallback (a region with no entry above).
 const BIOMES := {
@@ -149,8 +148,8 @@ const TOWNS := [
 	[Vector2(0.0, 36.0), 46.0],          # Hearthward
 	[Vector2(-298.0, 88.5), 34.0],       # Weirford
 	[Vector2(323.0, 127.5), 26.0],        # Saltmarket
-	[Vector2(481.25, 55.25), 50.0],        # Lastlight (RealmReaches.TOWN_E)
-	[Vector2(-233.0, 429.5), 44.0],      # Fallowmere (RealmReaches.TOWN_F)
+	[Vector2(483.75, 64.75), 46.0],      # Lastlight: its walls' middle (reach_towns_plan TOWNS); the corners stand 42 m out (30 Nov sweep: from (481.25, 55.25) r 50, which left the south-east tower outside)
+	[Vector2(-233.0, 429.5), 44.0],      # Fallowmere (reach_towns_plan TOWNS)
 	[Vector2(-200.0, 511.5), 34.0],      # ... its drowned strips and the scarecrow field (the villagers' walks)
 	[Vector2(-474.0, 424.5), 36.0],      # Reedholm (its landing and the meres' walks)
 ]

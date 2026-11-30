@@ -11,6 +11,8 @@ uniform vec3 white_color : source_color = vec3(0.86, 0.91, 0.97);
 uniform float fall_len = 40.0;
 uniform float opacity = 0.86;
 uniform float glow = 0.3;
+global uniform float sky_moon_glow;     // 1, 0.08 in an eclipse (sky_life.gd)
+global uniform float sky_cloud_cover;   // 0..1 the night's cloud (sky_life.gd)
 
 float hash(vec2 p) {
 	vec3 p3 = fract(vec3(p.xyx) * 0.1031);
@@ -45,5 +47,6 @@ void fragment() {
 	ALPHA = clamp(a * mix(1.0, 0.6, mist), 0.0, 0.9);
 	ROUGHNESS = mix(0.15, 0.75, white);
 	SPECULAR = 0.55;
-	EMISSION = c * glow * (0.55 + 0.6 * white);
+	// the self glow stands for the moon on white water: it dims with the moon and the cloud (30 Nov, LL-61; eclipse 0.43 x)
+	EMISSION = c * glow * (0.55 + 0.6 * white) * mix(0.4, 1.0, sky_moon_glow * (1.0 - 0.7 * sky_cloud_cover));
 }

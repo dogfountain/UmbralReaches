@@ -26,7 +26,6 @@ extends Husk
 ## Save state: Travel.bosses_slain "r37_hierarch" (the arena). Loot: the fallback table + the trophy.
 
 const QuestBook := preload("res://core/story/quest_book.gd")
-const VillagerBossRig := preload("res://core/enemy/villager_boss_rig.gd")
 const ClipRig := preload("res://core/enemy/clip_rig.gd")
 const SCALE := 3.4
 ## The AAA model's throat from the Head joint, in rig axes (-Z forward; measured from the export)
@@ -77,7 +76,7 @@ func phase_marks() -> Array[float]:
 func _build() -> void:
 	# (17 Nov, Luke: bosses "simple like the villager", "4/5x size") built in the villagers' style to its own design
 	# (core/enemy/crown_body.gd): a squat stone husk under a cracked cope, a bronze speaking-horn for a head; posed by
-	# formula (core/enemy/villager_boss_rig.gd)
+	# formula (core/enemy/villager_boss_rig.gd, removed 30 Nov)
 	# (18 Nov, Luke: "all models in the game should be blender") modelled and animated in Blender
 	# (tools/blender/vb_speaking_crown.py): a squat stone cope cracked with embers, great pauldrons and bronze-bound
 	# fists, a bronze speaking-horn whose six petals close to a bud and flower open when it speaks (the tell; the
@@ -137,20 +136,16 @@ func _rite(clip: StringName) -> bool:
 
 
 ## Its body acts each move (18 Nov: in the trailer it stood still through every attack; this drove only the old
-## HunchRig). VillagerBossRig and the Blender ClipRig answer the same calls.
+## HunchRig). The Blender ClipRig and HunchRig answer the same calls.
 func _howl(t: float) -> void:
-	if _rig is VillagerBossRig:
-		(_rig as VillagerBossRig).howl(t)
-	elif _rig is ClipRig:
+	if _rig is ClipRig:
 		(_rig as ClipRig).howl(t)
 	elif _rig is HunchRig:
 		(_rig as HunchRig).howl(t)
 
 
 func _tell(t: float) -> void:
-	if _rig is VillagerBossRig:
-		(_rig as VillagerBossRig).telegraph(t)
-	elif _rig is ClipRig:
+	if _rig is ClipRig:
 		(_rig as ClipRig).telegraph(t)
 	elif _rig is HunchRig:
 		(_rig as HunchRig).telegraph(t)
@@ -163,9 +158,7 @@ func _strike_after(after: float) -> void:
 func _rig_strike() -> void:
 	if not is_alive():
 		return
-	if _rig is VillagerBossRig:
-		(_rig as VillagerBossRig).strike()
-	elif _rig is ClipRig:
+	if _rig is ClipRig:
 		(_rig as ClipRig).strike()
 	elif _rig is HunchRig:
 		(_rig as HunchRig).strike()

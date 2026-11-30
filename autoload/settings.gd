@@ -130,9 +130,9 @@ func load_settings() -> void:
 	# The fallback is the field's value before the load: at boot that is its default (load_settings runs once there); a test
 	# that loads twice keeps the first load's value for a field the second file spoils. (30 Nov: the comment said "literal
 	# defaults" while most lines passed the current member.)
-	fullscreen = _v(cfg, "display", "fullscreen", false)
-	window_size_index = clampi(_v(cfg, "display", "window_size_index", 1), 0, WINDOW_SIZES.size() - 1)
-	vsync = _v(cfg, "display", "vsync", true)
+	fullscreen = _v(cfg, "display", "fullscreen", fullscreen)
+	window_size_index = clampi(_v(cfg, "display", "window_size_index", window_size_index), 0, WINDOW_SIZES.size() - 1)
+	vsync = _v(cfg, "display", "vsync", vsync)
 	render_scale = _v(cfg, "graphics", "render_scale", render_scale)
 	render_scale = 0.0 if render_scale <= 0.0 else clampf(render_scale, 0.5, 1.0)
 	shadow_quality = clampi(_v(cfg, "graphics", "shadow_quality", shadow_quality), 0, SHADOW_NAMES.size() - 1)
@@ -183,7 +183,9 @@ func load_settings() -> void:
 		quality_preset = mp
 
 
-## Saved bindings kept only if they have the right shape: action -> {"key"|"pad": {"t": String, "c": int}}.
+## Saved bindings kept only if they have the right shape: action -> {"key"|"pad": {"t": String, "c": int, "l": 1 for a chord of
+## the pad's menu layer}}. (30 Nov: "l" was dropped here, so a menu rebound on the pad (View + a button) came back at the next
+## launch as the bare button, which another action holds: refused, and the menu fell back to its default.)
 func _clean_bindings(v: Variant) -> Dictionary:
 	var out := {}
 	if not (v is Dictionary):
@@ -195,7 +197,10 @@ func _clean_bindings(v: Variant) -> Dictionary:
 		for slot in ["key", "pad"]:
 			var d: Variant = (v[action] as Dictionary).get(slot)
 			if d is Dictionary and (d as Dictionary).get("t") is String and ((d as Dictionary).get("c") is int):
-				mine[slot] = {"t": String(d.t), "c": int(d.c)}
+				var keep := {"t": String(d.t), "c": int(d.c)}
+				if (d as Dictionary).get("l") is int and int(d.l) == 1:
+					keep["l"] = 1
+				mine[slot] = keep
 		if not mine.is_empty():
 			out[String(action)] = mine
 	return out
@@ -477,6 +482,7 @@ static func gamma_lut(b: float) -> ImageTexture:
 
 static func curve(v: float, b: float) -> float:
 	return pow(clampf(v, 0.0, 1.0), 1.0 / clampf(b, 0.5, 2.0))
+
 
 ## The screen the game window is on now (DisplayServer index).
 func current_screen() -> int:

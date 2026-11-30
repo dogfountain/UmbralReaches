@@ -255,7 +255,8 @@ static func fixed_spot(f: Dictionary, ground: Callable, fair: Callable) -> Vecto
 			var q := c + Vector2(float(dx), float(dz))
 			if RealmLayout.path_dist(q) > 6.0:
 				continue
-			var g: Vector3 = ground.call(Vector3(q.x, 0, q.y), 90.0)
+			# (30 Nov: from just over the ground, as plan() does: from 90 m a bridge's arch or a gate's vault was "the way")
+			var g: Vector3 = ground.call(Vector3(q.x, 0, q.y), RealmLand.height_at(q.x, q.y) + 3.0)
 			if g == Vector3.INF:
 				continue
 			var n := rise_spots(g, f.dir, ground, fair).size()
@@ -300,15 +301,18 @@ static func line(path: String, why: String) -> String:
 		"reed_ford":
 			return "The drowned were waiting in the reeds."
 		"fallow_way":
-			return "The scarecrows step down off their poles."
+			# (30 Nov: the fallow's ambushers are wretches, crawlers and burrowers, not the scarecrows on their poles)
+			return "Something comes up out of the fallow between the scarecrows."
 		"arches_way", "arches_link":
 			return "They were waiting under the arches."
 		"southwood_way":
 			return "The holly closes behind you."
 		"bell_track", "bell_link":
-			return "A bell in the dark. The tollmen come."
+			# (30 Nov: tollmen hold camps and never lie in a verge: the bell's verge holds husks)
+			return "A bell in the dark, and the verge gets up to answer it."
 		"nave_track":
-			return "The choir comes up out of the water."
+			# (30 Nov: no chanters lie in wait; the nave's drowned congregation does)
+			return "The nave's drowned congregation comes up out of the water."
 		"cairn_track":
 			return "Some of the cairns were never stones."
 		"salt_south", "salt_track":
@@ -322,6 +326,8 @@ static func line(path: String, why: String) -> String:
 			return "They come down the banks at you."
 		"ruin":
 			return "They come out of the ruin."
+		"cover":                        # (30 Nov: the commonest reason had no line of its own)
+			return "They were waiting in the undergrowth."
 		"bend":
 			return "They were round the bend, waiting."
 		"crest":

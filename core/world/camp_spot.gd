@@ -1,35 +1,20 @@
-extends Interactable
-## The seat by every lit fire: "Make camp". One CampSpot stands a couple of metres from each kindled brazier (laid by the
-## Kindling runtime beside the fire's own spot, core/life/progression/kindling.gd). Use it and the wanderer sits to the fire:
-## the camp rite (core/world/camp_rite.gd). Load by path (no class_name).
+extends RefCounted
+## "Make camp" at every lit fire: the second action on the fire's own prompt (core/life/progression/fire_spot.gd): hold
+## [interact] at the fire and the wanderer sits to it, the camp rite (core/world/camp_rite.gd). (30 Nov, SYS-9: it was its
+## own seat and prompt 2.4 m from the fire's, so a lit fire showed "Claim the fire", "Make camp" and the Ember Road within
+## 2.5 m; the seat is gone, its rules are here.) Load by path (no class_name).
 
 const Days := preload("res://core/story/days.gd")
-const OFFSET := Vector3(1.9, 0.0, -1.5)      ## from the fire, on the side away from the ember post and the respawn spot
-
-var brazier: Node3D
 
 
-func _ready() -> void:
-	add_to_group(Groups.INTERACTABLE)
+static func can_camp(b: Node3D) -> bool:
+	return b is Brazier and (b as Brazier).lit and b.is_inside_tree() and not CampRite.running(b.get_tree())
 
 
-func interact_reach() -> float:
-	return 1.5
+static func text() -> String:
+	return "Make camp%s" % ("  ·  the night turns" if Days.due() else "")
 
 
-func can_interact() -> bool:
-	return brazier is Brazier and (brazier as Brazier).lit and not CampRite.running(get_tree())
-
-
-func interact_text() -> String:
-	var k := Interactable.prompt_key()
-	return "[%s]  Make camp%s" % [k, "  ·  the night turns" if Days.due() else ""]
-
-
-func interact_feel() -> StringName:
-	return &"use"
-
-
-func interact(by: Node) -> void:
-	if brazier is Brazier:
-		CampRite.begin(brazier as Brazier, by as Player)
+static func begin(b: Node3D, by: Node) -> void:
+	if b is Brazier and by is Player:
+		CampRite.begin(b as Brazier, by as Player)

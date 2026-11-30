@@ -11,6 +11,7 @@ extends RefCounted
 
 const VERSION := 3
 const LedgerData := preload("res://core/story/long_ledger_data.gd")
+const QuestMigrate := preload("res://core/story/quest_migrate.gd")   ## (30 Nov) reshaped tasks: a save's steps moved onto the new shapes
 const MAX_TRAIL := 5200            ## ints (two per point)
 const MAX_PINS := 24
 
@@ -21,6 +22,7 @@ static func run(story: Dictionary, systems: Dictionary) -> void:
 		return                       # a newer save: leave it alone
 	_story(story)
 	_stable(systems)
+	QuestMigrate.run(story)          # per task, marked by the task's own "v": safe to run on every load
 	story["save_ver"] = VERSION
 
 

@@ -3,7 +3,7 @@ extends RefCounted
 ## own landform (a fell, a ridge, a basin, a valley) and pulls the towns flat; left at that, the open country between
 ## them read as level boards from above and from the road. This adds what open country has: long swells and vales a
 ## couple of hundred metres across, smaller hills on their backs, and dales wandering down between them, all warped so
-## nothing lines up. Only beyond the Marches (outside RealmReaches.MARCH_BOUNDS): the old Realm's and the Marches'
+## nothing lines up. Only beyond the Marches (outside MARCH_W, RealmReaches.MARCH_BOUNDS spread): the old Realm's and the Marches'
 ## ground carries rounds of placements tuned to it (lore carriers, secrets, POIs, the villagers' stops), and relief
 ## there tipped them off their spots; the Far Reaches' slots get a level pad each.
 ##
@@ -25,23 +25,30 @@ const OPEN := [1.0, 0.85, 0.0, 0.0, 1.0, 0.5, 0.45, 0.0]
 const PAD := Vector2(9.0, 22.0)
 static var _slots := _slot_list()
 
-## Designed ground: [centre, radius where relief is none, radius where it is whole].
+## Designed ground: [centre, radius where relief is none, radius where it is whole]. World xz.
+## (30 Nov sweep: these, OLD_KEEP, the Marches' bounds, the road's plain, the Crowns' foot and the kept core were all still
+## in the frame from before the 24 Nov 1.5x spread (and the kept core from before the endgame moved east), while relief()
+## is asked at world points: Lastlight, Fallowmere, the crater, the keep's crag, the Nave, the Well, the Oak, the siege
+## ring, Stillwater, the Spire, Weirford and Saltmarket all took the open country's full swells (up to 6 m), and patches
+## of open country 30-160 m off them were held flat instead. Now each is the place's live centre: RealmReaches, RealmLayout,
+## reach_towns_plan.gd TOWNS, realm_pois.gd POIS.)
 const KEEP := [
-	[Vector2(6.0, 38.0), 34.0, 62.0],          # Hearthward
-	[Vector2(-72.0, 52.0), 18.0, 34.0],        # the Chapel of the First Kindling
-	[Vector2(-205.0, 66.0), 32.0, 56.0],       # Weirford
-	[Vector2(212.0, 92.0), 24.0, 46.0],        # Saltmarket
-	[Vector2(322.0, 44.0), 42.0, 66.0],        # Lastlight (RealmReaches.TOWN_E)
-	[Vector2(-160.0, 300.0), 52.0, 80.0],      # Fallowmere (RealmReaches.TOWN_F)
-	[Vector2(-127.0, -104.0), 42.0, 62.0],     # the Saints' Quarry
-	[Vector2(72.0, 204.0), 26.0, 46.0],        # the Well of Echoes
-	[Vector2(-70.0, 206.0), 26.0, 42.0],       # the Grandmother Oak's knoll
-	[Vector2(-206.0, 148.0), 44.0, 66.0],      # the Siege Lines' ring
-	[Vector2(206.0, 4.0), 46.0, 70.0],         # Stillwater
-	[Vector2(242.0, 6.0), 16.0, 28.0],         # the Spire's bluff
-	[Vector2(350.0, 102.0), 20.0, 34.0],       # the Bellfall crater (RealmReaches.CRATER_C)
-	[Vector2(-318.0, -108.0), 26.0, 42.0],     # the Broken Keep's crag (RealmReaches.KEEP_C)
-	[Vector2(318.0, 164.0), 50.0, 74.0],       # the Drowned Nave's mere (RealmReaches.NAVE_C)
+	[Vector2(6.0, 38.0), 34.0, 62.0],          # Hearthward (the spread's pivot: it did not move)
+	[Vector2(-108.0, 61.5), 18.0, 34.0],       # the Chapel of the First Kindling (RealmLayout.CHAPEL_C)
+	[Vector2(-303.0, 86.5), 32.0, 56.0],       # Weirford (its region's centre)
+	[Vector2(321.0, 124.5), 24.0, 46.0],       # Saltmarket (its region's centre)
+	[Vector2(483.75, 64.75), 46.0, 70.0],      # Lastlight (reach_towns_plan TOWNS: its walls' middle; the corners stand 42 m out)
+	[Vector2(-233.0, 429.5), 52.0, 80.0],      # Fallowmere (reach_towns_plan TOWNS)
+	[Vector2(-469.0, 415.5), 34.0, 56.0],      # Reedholm (reach_towns_plan TOWNS): its decks hang from the water line
+	[Vector2(-190.5, -172.5), 42.0, 62.0],     # the Saints' Quarry (RealmLayout.QUARRY_C)
+	[Vector2(108.0, 289.5), 26.0, 46.0],       # the Well of Echoes (RealmLayout.WELL_C)
+	[Vector2(-107.0, 265.0), 26.0, 42.0],      # the Grandmother Oak (RealmLayout.OAK_C)
+	[Vector2(-309.0, 205.5), 44.0, 66.0],      # the Siege Lines' ring (RealmLayout.SIEGE_RINGS)
+	[Vector2(309.0, -10.5), 46.0, 70.0],       # Stillwater (RealmLayout.LAKE_C)
+	[Vector2(363.0, -7.5), 16.0, 28.0],        # the Spire's bluff (RealmLayout.SPIRE_C)
+	[Vector2(525.0, 136.5), 20.0, 34.0],       # the Bellfall crater (RealmReaches.CRATER_C)
+	[Vector2(-477.0, -178.5), 26.0, 42.0],     # the Broken Keep's crag (RealmReaches.KEEP_C)
+	[Vector2(477.0, 229.5), 50.0, 74.0],       # the Drowned Nave's mere (RealmReaches.NAVE_C)
 ]
 
 static var _n_swell := _noise(5101, 0.0058, 2)
@@ -90,7 +97,7 @@ static func relief(x: float, z: float, h: float, bw: PackedFloat32Array) -> floa
 	if open <= 0.01:
 		return h
 	var p := Vector2(x, z)
-	var far := smoothstep(0.0, 24.0, RealmLayout._out_dist(p, RealmReaches.MARCH_BOUNDS))
+	var far := smoothstep(0.0, 24.0, RealmLayout._out_dist(p, MARCH_W))
 	if far <= 0.0:
 		return _swells(p, h, open)
 	var k := open * far * _free(p)
@@ -119,18 +126,20 @@ static func relief(x: float, z: float, h: float, bw: PackedFloat32Array) -> floa
 ## high, never steeper than ~6 %), so the land rolls from the road without tipping any of the places, carriers and
 ## camps tuned to it; low ground is only raised. Off the old Realm's own set pieces too (OLD_KEEP).
 const OLD_KEEP := [
-	[Vector2(-28.0, 32.0), 16.0, 30.0],        # the Glimmer Glade (moved out of the henge's 1.6x skirt, 18 Nov)
-	[Vector2(-165.0, 12.0), 22.0, 38.0],       # the Rooted Holds' hollow (moved west off the henge's 1.6x skirt, 18 Nov)
-	[Vector2(-109.0, 121.0), 44.0, 62.0],      # the Cinder Orchard's rows
-	[Vector2(131.0, -89.0), 30.0, 46.0],       # the Founder's Pits' bench
-	[Vector2(-1.0, 127.0), 46.0, 66.0],        # the Waiting Field
-	[Vector2(82.0, -18.0), 16.0, 30.0],        # the Drowned Belfry
-	[Vector2(-86.0, -62.0), 22.0, 40.0],       # the Charcoal Hollow
-	[Vector2(46.0, 40.0), 16.0, 30.0],         # the Almonry
-	[Vector2(-52.0, -100.0), 16.0, 30.0],      # the Watchers' Spire
-	[Vector2(141.0, -24.0), 18.0, 30.0],       # the Lanternless Moor's tor
+	[Vector2(-42.0, 31.5), 16.0, 30.0],        # the Glimmer Glade (RealmLayout.GLADE_C)
+	[Vector2(-247.5, 1.5), 22.0, 38.0],        # the Rooted Holds' hollow (its region's centre)
+	[Vector2(-163.5, 165.0), 44.0, 62.0],      # the Cinder Orchard's rows (its region's middle)
+	[Vector2(196.5, -150.0), 30.0, 46.0],      # the Founder's Pits' bench (its region's middle)
+	[Vector2(-1.5, 174.0), 46.0, 66.0],        # the Waiting Field (its region's middle)
+	[Vector2(123.0, -43.5), 16.0, 30.0],       # the Drowned Belfry (realm_pois.gd POIS)
+	[Vector2(-93.0, -154.5), 22.0, 40.0],      # the Charcoal Hollow (realm_pois.gd POIS)
+	[Vector2(69.0, 43.5), 16.0, 30.0],         # the Almonry (realm_pois.gd POIS)
+	[Vector2(-78.0, -166.5), 16.0, 30.0],      # the Watchers' Spire (realm_pois.gd POIS)
+	[Vector2(211.5, -52.5), 18.0, 30.0],       # the Lanternless Moor's tor
 ]
 
+## The Marches' bounds in the world (RealmReaches.MARCH_BOUNDS is the old frame's: x -260..260, z -150..240), spread.
+const MARCH_W := Rect2(-390.0, -241.5, 780.0, 585.0)
 
 static func _swells(p: Vector2, h: float, open: float) -> float:
 	var k := open * _free(p)
@@ -168,7 +177,7 @@ static func micro(x: float, z: float, h: float, bw: PackedFloat32Array) -> float
 	var k := open * _free(p)
 	if k <= 0.001:
 		return h
-	if RealmReaches.MARCH_BOUNDS.has_point(p):
+	if MARCH_W.has_point(p):
 		for e: Array in OLD_KEEP:
 			k *= smoothstep(float(e[1]), float(e[2]), p.distance_to(e[0]))
 			if k <= 0.001:
@@ -203,13 +212,13 @@ static func _free(p: Vector2) -> float:
 		var rr := float(rd.r) + float(rd.fall)
 		f = minf(f, smoothstep(rr + 4.0, rr + 26.0, p.distance_to(rd.c)))
 	# the kept core (the rift and the summit, the Ossuary's pit) and the Ossuary's quarry face
-	f = minf(f, smoothstep(10.0, 30.0, RealmLayout._out_dist(p, Rect2(-30.0, -122.0, 60.0, 110.0))))
+	f = minf(f, smoothstep(10.0, 30.0, RealmLayout._out_dist(p, Rect2(Vector2(-30.0, -122.0) + Endgame.O2, Vector2(60.0, 110.0)))))
 	var ob := RealmLayout.OSSUARY
 	f = minf(f, smoothstep(8.0, 28.0, RealmLayout._out_dist(p, Rect2(ob.position.x, ob.position.z, ob.size.x, ob.size.z))))
 	# the White Pans (flat by design)
 	f = minf(f, smoothstep(6.0, 24.0, RealmLayout._out_dist(p, RealmLayout.PANS)))
 	# the Crowns' wall (shaped on its own) and the Realm's edge cliffs
-	f *= smoothstep(-116.0, -92.0, p.y)
+	f *= smoothstep(-190.5, -154.5, p.y)
 	var bd := RealmLayout.BOUNDS
 	f *= smoothstep(12.0, 38.0, minf(minf(p.x - bd.position.x, bd.end.x - p.x), bd.end.y - p.y))
 	# the March Wall stands on its crest
@@ -225,6 +234,6 @@ static func _wet(p: Vector2) -> float:
 	return 1.0 - smoothstep(20.0, 70.0, RealmLayout.river_near(p.x, p.y).x)
 
 
-## The Pilgrims' Road's plain (z 50..80, the road running along it): 1 on it, 0 from 24 m off.
+## The Pilgrims' Road's plain (z 58.5..103.5, the "road" region's rect, the road running along it): 1 on it, 0 from 36 m off.
 static func _road(z: float) -> float:
-	return 1.0 - smoothstep(0.0, 24.0, maxf(50.0 - z, z - 80.0))
+	return 1.0 - smoothstep(0.0, 36.0, maxf(58.5 - z, z - 103.5))

@@ -7,6 +7,7 @@ const RADIUS := 1.7
 const DMG := 0.8
 const FLIGHT := 0.42
 const StaffSfx := preload("res://core/vfx/staff_sfx.gd")
+const CombatState := preload("res://core/skills/combat_state.gd")
 
 var power := 1.0
 var _from := Vector3.ZERO
@@ -80,16 +81,20 @@ func _physics_process(delta: float) -> void:
 			for ch in o.get_children():
 				if ch is GPUParticles3D:
 					(ch as GPUParticles3D).emitting = false
+		set_physics_process(false)
 		get_tree().create_timer(0.8, false, true).timeout.connect(queue_free)
 
 
 func _land(at: Vector3) -> void:
+	# (30 Nov: through CombatState.strike as ember, as Rift Rend's umbral: a bare take_hit skipped crits, Sundered and the
+	# damage feed, and the string calls are gone; from the wanderer, so the foe turns on her as from her other spells)
+	var by := get_tree().get_first_node_in_group(Groups.PLAYER)
 	for node in get_tree().get_nodes_in_group(Groups.ENEMY):
-		var e := node as Node3D
-		if e == null or (e.has_method("is_alive") and not e.call("is_alive")):
+		var e := node as Enemy
+		if e == null or not e.is_alive():
 			continue
 		if e.global_position.distance_to(at) <= RADIUS + 0.4:
-			e.call("take_hit", DMG * power, self)
+			CombatState.strike(e, DMG * power, &"ember", by if by != null else self)
 	SpellFx.disc(at, RADIUS, 1, SpellFx.EMBER * 0.7, SpellFx.EMBER_HOT, 0.7)
 	Vfx.burst(at + Vector3.UP * 0.2, SpellFx.EMBER_HOT, {"count": 22, "life": 0.5, "speed": Vector2(2.0, 5.0), "size": 0.045, "gravity": -8.0, "trail": 0.07, "dir": Vector3.UP, "spread": 60.0})
 	Vfx.burst(at + Vector3.UP * 0.4, Color(0.05, 0.03, 0.04, 0.75), {"count": 8, "life": 1.0, "speed": Vector2(0.4, 1.2), "size": 0.4, "gravity": 1.0, "additive": false})

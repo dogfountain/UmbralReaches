@@ -11,6 +11,10 @@ extends RefCounted
 
 const WATER_Y := -0.9
 const FALL_WAYS := 28.0
+## The old Marches in the world: RealmReaches.MARCH_BOUNDS is the pre-spread frame's rect (x -260..260, z -150..240) and
+## shape() is asked at world points (RealmLand), so the benches cut into the spread Marches' outer band (|x| 260..390,
+## z 240..343): the Sorrow's banks, the siege ground, Stillwater, the White Pans' flat. (30 Nov sweep: spread here.)
+const MARCH_W := Rect2(-390.0, -241.5, 780.0, 585.0)
 
 static var _n: FastNoiseLite
 static var _m: FastNoiseLite
@@ -38,7 +42,7 @@ static func _init_noise() -> void:
 ## The height at (x, z) with the benches cut into it (h unchanged where the mask is off).
 static func shape(x: float, z: float, h: float) -> float:
 	_init_noise()
-	var mb := RealmReaches.MARCH_BOUNDS
+	var mb := MARCH_W
 	var dx := maxf(maxf(mb.position.x - x, x - mb.end.x), 0.0)
 	var dz := maxf(maxf(mb.position.y - z, z - mb.end.y), 0.0)
 	var out_d := sqrt(dx * dx + dz * dz)

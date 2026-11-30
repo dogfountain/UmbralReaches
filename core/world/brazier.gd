@@ -31,11 +31,11 @@ const FIRE_NAMES := {"Sanctuary": "Hearthward's fire", "StairFoot": "The meadow 
 const FIRE_LIGHT := Color(1.0, 0.52, 0.18)         ## a kindled fire throws a deep orange (about 1900 K) on the dark ground
 const MAP_LIT := Color(1.0, 0.62, 0.3)
 const MAP_COLD := Color(0.5, 0.48, 0.52)
-## Emissive caps: lit coals peak at 1.6 (were 4.0), so they stay gold-orange under AgX, not a white blob
 const StaffSfx := preload("res://core/vfx/staff_sfx.gd")
 const TickPhase := preload("res://core/util/tick_phase.gd")
 const NightReg := preload("res://core/world/night_life/night_registry.gd")
 const Wayfinding := preload("res://core/world/realm/realm_wayfinding.gd")
+## The lit coals' emission (the cold ones 0.35): they stay gold-orange under AgX, not a white blob (were 4.0, then 1.6)
 const COAL_GLOW := 0.85
 
 
@@ -201,7 +201,6 @@ func set_reach(r: float) -> void:
 			LightPolicy.apply_illumination(_light)
 
 
-## The authored range that, after the beacon class widens it, ends exactly where the sanctuary ends.
 ## Where in the crackle's loop a fire starts (WX-11, 30 Nov: every fire started at 0, so fires side by side crackled in step).
 func _loop_start() -> float:
 	var len_s := _crackle.stream.get_length() if _crackle != null and _crackle.stream != null else 0.0
@@ -239,6 +238,7 @@ func _hiss_tick() -> void:
 		_hiss.play(randf() * HISS.get_length())
 
 
+## The authored range that, after the beacon class widens it, ends exactly where the sanctuary ends (x POOL_PAST at the light).
 func _pool_range() -> float:
 	return light_radius / float((LightPolicy.ILLUM[&"beacon"] as Array)[1])
 

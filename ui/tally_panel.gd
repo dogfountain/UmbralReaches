@@ -476,7 +476,7 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		return
 	# (30 Nov: interact no longer closes it: E is also the next page here, so with interact rebound one key did two things)
-	if event.is_action_pressed("toggle_settings") or event.is_action_pressed("release_mouse") \
+	if event.is_action_pressed("toggle_settings") \
 			or (event is InputEventJoypadButton and event.pressed and (event as InputEventJoypadButton).button_index == JOY_BUTTON_B):
 		close()
 		get_viewport().set_input_as_handled()

@@ -2895,7 +2895,7 @@ A 1024 RGBA image uncompressed is four megabytes before mips. The colour maps ne
 
 - `dwarf_patron_a.glb`, `dwarf_patron_b.glb`, `dwarf_patron_c.glb`, `dwarf_bartender.glb`. About 5,000 triangles each and 4.7 MB each, because each embeds fifteen images. The tavern dwarves are built by `dwarf_mesh.gd`. The PNGs extracted beside the glbs are byte-identical to `art/textures/dwarf_*` and `tavern_iron_*`, and their imports are uncompressed with no mips. Five copies of each beard, cloth, skin, leather, and iron map.
 - `gothic_bay.glb`, 92,485 triangles, 4.7 MB. Rejected as a level mesh.
-- `toad.glb`, 13,136 triangles. The toadstool in the world is `mushroom_mesh.gd`, not this file.
+- `toad.glb`, 13,136 triangles. The toadstool in the world was `mushroom_mesh.gd` (removed 30 Nov: nothing called it), not this file.
 - `wretch_head.glb` and `husk_head.glb`, named only by the boot diagnostic.
 
 The moss JPEGs extracted beside `mossy_platform.glb` and `summit_pillar.glb` are a third and fourth copy of the same two files in `art/textures/import/`. The glb is what the summit loads. The loose copies are not a second look.

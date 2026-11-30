@@ -754,7 +754,7 @@ func _input(event: InputEvent) -> void:
 		else:
 			open_pause()
 		get_viewport().set_input_as_handled()
-	elif _root.visible and (event.is_action_pressed("release_mouse") or (event is InputEventJoypadButton and event.is_action_pressed("ui_cancel"))):
+	elif _root.visible and event is InputEventJoypadButton and event.is_action_pressed("ui_cancel"):
 		back()
 		get_viewport().set_input_as_handled()
 	elif _root.visible and not _panel.visible:

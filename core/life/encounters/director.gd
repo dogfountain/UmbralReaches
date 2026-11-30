@@ -442,7 +442,7 @@ func _plan_ambushes() -> void:
 	ambushes = AmbushSites.plan_stored(_space, keep_off, _ground_at, spot_ok)
 	for f: Dictionary in FIXED_AMBUSHES:
 		var c := AmbushSites.fixed_spot(f, _ground_at, spot_ok)
-		var g := _ground_at(Vector3(c.x, 0, c.y), 90.0)
+		var g := _ground_at(Vector3(c.x, 0, c.y), RealmLand.height_at(c.x, c.y) + 3.0)  # (30 Nov: from 90 m a ray met arches and roofs first)
 		if g == Vector3.INF:
 			push_warning("Encounters: no ground for the fixed ambush on %s" % f.path)
 			continue
@@ -550,7 +550,7 @@ func _place_elites() -> void:
 	haunts.clear()
 	for id: String in Elites.ids(ng()):
 		for c: Vector2 in Elites.ELITES[id].haunt:
-			var g := _ground_at(Vector3(c.x, 0, c.y), 90.0)
+			var g := _ground_at(Vector3(c.x, 0, c.y), RealmLand.height_at(c.x, c.y) + 3.0)  # (30 Nov: from 90 m a ray met arches and roofs first)
 			if g != Vector3.INF and spot_ok(g, true):
 				haunts[id] = g
 				break

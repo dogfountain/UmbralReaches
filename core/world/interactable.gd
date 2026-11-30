@@ -47,6 +47,24 @@ func interact_reach() -> float:
 	return -1.0
 
 
+## A second action on the same prompt, taken by holding [interact] for HOLD_ALT seconds (30 Nov, SYS-9: a lit fire had
+## "Tend the fire" and "Make camp" as two prompts a metre apart). A tap still does interact(); while can_alt() is true the
+## tap is taken on release, so the first action waits for the key to come up. The prompt shows "hold: <alt_text()>".
+const HOLD_ALT := 0.5
+
+
+func can_alt() -> bool:
+	return false
+
+
+func alt_text() -> String:
+	return ""
+
+
+func alt_interact(_by: Node) -> void:
+	pass
+
+
 static func prompt_key() -> String:
 	if Settings.using_pad:                      # the last input was a pad: name its button
 		for ev in InputMap.action_get_events("interact"):

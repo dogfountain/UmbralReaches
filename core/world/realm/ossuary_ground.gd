@@ -34,6 +34,10 @@ const STONES := [14.0, 25.0, 36.0]              ## the coffin stones' arc length
 const GATE_S := 74.0                            ## the lych gate on lych_way (arc length): the last of it before south_track
 const COLD := Color(0.62, 0.8, 1.0)             ## the count-light
 const VIS := 160.0                              ## the kit's small parts end here
+## A coffin stone's body: its top at the model's (oss_ground.py: the slab's top at y 0.26, its plinth's foot at -0.43).
+## (30 Nov: was 0.75 tall about the origin, top 0.375: the wanderer stood a hand over the stone, the candles at her feet.)
+const COFFIN_BOX := Vector3(2.3, 0.69, 0.9)
+const COFFIN_AT := Vector3(0.0, -0.085, 0.0)
 const LS := 1.2                                 ## the Lantern stands at 1.2 of its modelled size (28 m: it clears the field's yews and cypresses)
 
 static var spots := {}                          ## name -> {at: Vector3, yaw} (reserve)
@@ -429,7 +433,7 @@ static func _stones(host: Node3D, k: OssKit, rng: RandomNumberGenerator) -> void
 		var at: Vector3 = s.at
 		var xf := Transform3D(Basis(Vector3.UP, float(s.yaw)), at + Vector3.UP * 0.05)
 		_put(h, "CoffinStone" if i != 1 else "CoffinStoneB", xf, Vector2(0.0, 120.0))
-		Kit.body(h, "StoneBody_%d" % i, [[_box_shape(Vector3(2.3, 0.75, 0.9)), xf * Transform3D(Basis.IDENTITY, Vector3(0, 0.0, 0))]])
+		Kit.body(h, "StoneBody_%d" % i, [[_box_shape(COFFIN_BOX), xf * Transform3D(Basis.IDENTITY, COFFIN_AT)]])
 		k.candle_cluster(xf * Vector3(0.65, 0.27, 0.05), 3 + i, 0.16, rng)
 		if i == 2:
 			k.skull(xf * Vector3(-0.5, 0.27, 0.0), float(s.yaw) - PI * 0.5, 1.0, 0)
@@ -567,7 +571,7 @@ static func _sorting(host: Node3D, k: OssKit, rng: RandomNumberGenerator, space:
 		q.y = RealmLayout.ground(space, q.x, q.z)
 		var xf := Transform3D(b * Basis(Vector3.UP, 0.12 * float(i)), q + Vector3.UP * 0.05)
 		_put(h, "CoffinStoneB" if i == 0 else "CoffinStone", xf, Vector2(0.0, 110.0))
-		Kit.body(h, "SlabBody_%d" % i, [[_box_shape(Vector3(2.3, 0.75, 0.9)), xf]])
+		Kit.body(h, "SlabBody_%d" % i, [[_box_shape(COFFIN_BOX), xf * Transform3D(Basis.IDENTITY, COFFIN_AT)]])
 		for j in 4:
 			k.bone(xf * Vector3(-0.6 + 0.35 * float(j), 0.29, 0.1 * float(j % 2)), Basis(Vector3.UP, float(s.yaw) + rng.randf_range(-0.2, 0.2)), j % 3, false)
 		k.skull(xf * Vector3(0.7, 0.27, 0.0), float(s.yaw) + rng.randf_range(-1.0, 1.0), 1.0, 0)
@@ -633,7 +637,7 @@ static func _ground_bones(k: OssKit, rng: RandomNumberGenerator, space: PhysicsD
 
 
 static func _turf_bone(k: OssKit, rng: RandomNumberGenerator, space: PhysicsDirectSpaceState3D, q: Vector2) -> void:
-	var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(q.x, 60.0, q.y), Vector3(q.x, -40.0, q.y), 1))
+	var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(q.x, 60.0, q.y), Vector3(q.x, -40.0, q.y), Layers.WORLD))
 	if hit.is_empty() or not String((hit.collider as Node).name).begins_with("Terrain"):
 		return
 	var p: Vector3 = hit.position

@@ -37,6 +37,7 @@ var rows: Array = []
 var sel := 0
 var bought: Array[String] = []          ## ids bought this time (tests)
 var _sell_ask := ""                      ## a named or Hallowed piece asks once: the id awaiting its second press
+var _press_ask := ""                     ## a key or pad press asks first (UI-35): the marked id awaiting its second press
 var tab := 0                            ## 0 wares, 1 sell, 2 buy back (r33 loot)
 var _tab_btns: Array[Button] = []
 var _d_rich: RichTextLabel
@@ -247,6 +248,7 @@ func open(merchant: String, npc: Node3D = null) -> void:
 	_say(String(m.greet))
 	sel = 0
 	tab = 0
+	_press_ask = ""
 	_refresh()
 	_panel.visible = true
 	_open = true
@@ -261,10 +263,9 @@ func open(merchant: String, npc: Node3D = null) -> void:
 
 func _refresh_hint() -> void:
 	Foot.style(_hint, 17)
-	if Settings.using_pad:
-		_hint.text = "[D-pad] choose / wares, sell, buy back     [%s] buy / sell     [B] leave" % Interactable.prompt_key()
-	else:
-		_hint.text = "[W/S] choose     [A/D] wares, sell, buy back     [%s] buy / sell     [Esc] leave" % Interactable.prompt_key()
+	# (30 Nov: the pad's line was Xbox words on every pad; it goes through Foot now. A press asks, the second buys: UI-35)
+	_hint.text = Foot.pick("[W/S] choose     [A/D] wares, sell, buy back     [%s] twice: buy / sell     [Esc] leave" % Interactable.prompt_key(),
+		"[D-pad] choose / wares, sell, buy back     [A] twice: buy / sell     [B] leave")
 
 
 func close() -> void:
@@ -286,6 +287,7 @@ func close() -> void:
 
 func set_tab(i: int) -> void:
 	_sell_ask = ""
+	_press_ask = ""
 	tab = clampi(i, 0, TABS.size() - 1)
 	sel = 0
 	UiSound.play(self, "tab")
@@ -428,6 +430,29 @@ func _mark() -> void:
 	_icon_big.queue_redraw()
 
 
+## A key or pad press on the marked ware: the first names it and its price, the second (the mark unmoved) buys or sells it.
+## (30 Nov, UI-35: one press of E, Enter or Space spent the ash, and E is the key that opened the shop.) The Buy button's
+## click is the deliberate act and buys at once (buy_marked).
+func _press_buy() -> void:
+	if sel < 0 or sel >= rows.size():
+		return
+	var r: Dictionary = rows[sel]
+	var id := String(r.id)
+	if not bool(r.ok):
+		buy_marked()                                   # refused: its own line says why, nothing to confirm
+		return
+	if _press_ask != id:
+		_press_ask = id
+		var verb: String = ["Buy", "Sell", "Buy back"][tab]
+		_say("%s %s for %d grave ash? Press again." % [verb, String(r.name), int(r.price)])
+		UiSound.play(self, "tick")
+		return
+	_press_ask = ""
+	if tab == 1:
+		_sell_ask = id                                 # this press was the second already: a named piece does not ask a third time
+	buy_marked()
+
+
 ## Buy the marked ware. Returns true when it was bought.
 func buy_marked() -> bool:
 	if sel < 0 or sel >= rows.size():
@@ -494,7 +519,7 @@ func _input(event: InputEvent) -> void:
 			_shown = float(_line.text.length())
 			_line.visible_characters = -1
 		else:
-			buy_marked()
+			_press_buy()
 	elif event.is_action_pressed("move_right") or event.is_action_pressed("ui_right"):
 		set_tab((tab + 1) % TABS.size())
 	elif event.is_action_pressed("move_left") or event.is_action_pressed("ui_left"):
@@ -502,11 +527,13 @@ func _input(event: InputEvent) -> void:
 	elif event.is_action_pressed("move_back") or event.is_action_pressed("ui_down"):
 		if not rows.is_empty():
 			sel = (sel + 1) % rows.size()
+			_press_ask = ""
 			UiSound.play(self, "move")
 			_mark()
 	elif event.is_action_pressed("move_forward") or event.is_action_pressed("ui_up"):
 		if not rows.is_empty():
 			sel = (sel + rows.size() - 1) % rows.size()
+			_press_ask = ""
 			UiSound.play(self, "move")
 			_mark()
 	elif event is InputEventMouseButton or event is InputEventMouseMotion:

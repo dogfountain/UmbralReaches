@@ -1,8 +1,9 @@
 extends RefCounted
-## WHAT EACH WEATHER DOES TO THE LIGHT, until the weather publishes it (docs/world_aaa/weather_lighting.md, "What each kind does to
-## the light"). The contract is WxState.light, written by the weather intensity agent; while it is absent NightAir derives the same
-## fields here from the kinds' weights at the camera (WxState.w), so every kind lights the world its own way now. When WxState.light
-## lands, NightAir reads it instead and this table is only a reference. Static; load by path.
+## WHAT EACH WEATHER DOES TO THE LIGHT: the medium under the published light (docs/world_aaa/weather_lighting.md). WxState.light
+## is the contract and is there from the first frame; NightAir reads it for the key, the ambient, the sky's light, the shafts, the
+## exposure and the fires, and reads THIS table only for the fog's own medium (its albedo and anisotropy by the kinds' weights at
+## the camera), which the published albedo then multiplies (night_air.gd _read_light). Static; load by path.
+## (30 Nov: the header said this table ran only until WxState.light landed; it runs every frame, for the medium.)
 ##
 ## Fields per kind (any left out is the clear night's identity): key_mul, key_color (the moon's colour), ambient_mul, ambient_tint,
 ## sky_emission / sky_tint / sky_dir (a light the sky itself casts, from that direction), fog_density_add, fog_albedo, fog_emission,
@@ -79,6 +80,8 @@ static func derive(w: Dictionary, out: Dictionary, moon: Color, aniso: float, cl
 			continue
 		var r := row as Dictionary
 		var k := clampf(float(w[kind]), 0.0, 1.0)
+		if k <= 0.0:
+			continue                              # (30 Nov: a kind at weight 0 changes nothing; most are, every frame)
 		for f: String in MULS:
 			if r.has(f):
 				out[f] = float(out[f]) * lerpf(1.0, float(r[f]), k)

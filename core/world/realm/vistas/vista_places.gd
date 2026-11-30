@@ -368,14 +368,14 @@ static func _falls(host: Node3D) -> int:
 		host.add_child(mi)
 		# spray where it lands
 		var foot: Vector3 = pts[pts.size() - 1]
+		var sm := ShaderMaterial.new()           # one for the three (30 Nov: was one each, the same values)
+		sm.shader = SPRAY
 		for k in 3:
 			var sp := MeshInstance3D.new()
 			sp.name = "FallSpray%d" % k
 			var q := QuadMesh.new()
 			q.size = Vector2(22.0 - k * 4.0, 16.0 - k * 3.0)
 			q.center_offset = Vector3(0.0, q.size.y * 0.42, 0.0)
-			var sm := ShaderMaterial.new()
-			sm.shader = SPRAY
 			q.material = sm
 			sp.mesh = q
 			sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

@@ -252,7 +252,7 @@ func _process(delta: float) -> void:
 func _input(event: InputEvent) -> void:
 	if not _open or Time.get_ticks_msec() - _opened_ms < 400:
 		return
-	if event.is_action_pressed("toggle_settings") or event.is_action_pressed("release_mouse") or event.is_action_pressed("interact") \
+	if event.is_action_pressed("toggle_settings") or event.is_action_pressed("interact") \
 			or (event is InputEventJoypadButton and event.pressed and (event as InputEventJoypadButton).button_index == JOY_BUTTON_B):
 		close()
 		get_viewport().set_input_as_handled()

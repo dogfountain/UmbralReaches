@@ -78,7 +78,8 @@ static func build(parent: Node) -> void:
 		var c := mid + inward * (T * 0.5) + Vector3.UP * fy
 		if i == 3:
 			k.arch_panel(KEY, c, along, 0.9, 3.4, maxf(hh, 5.0), T, (ln - 0.9) * 0.5, 0.9, 1.8, "lore_ashlar")
-			# the east-facing lancet still has glass: the only lit window (the hearth behind it)
+			# the apse's middle lancet, over the altar (it faces west: the door is the east end); open like the rest. (30 Nov: the
+			# comment said an east lancet "still has glass", lit: nothing here builds glass or a light in it)
 		else:
 			k.box(KEY, c + Vector3.UP * (hh * 0.5), Vector3(ln, hh, T), Basis(along, Vector3.UP, inward), true, rng.randf_range(0.9, 1.0))
 	k.block("floor", Vector3(X0 - R + 0.6, fy, zc - 2.6), Vector3(X0 + 0.4, fy + 0.3, zc + 2.6), true, 0.86)   # chancel step

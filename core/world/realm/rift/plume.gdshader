@@ -15,7 +15,10 @@ uniform float glow_reach = 0.22;           // how far up the column (UV.y) the l
 // distance colour, but never all the way, so the column stands on the horizon
 uniform vec3 haze_color : source_color = vec3(0.16, 0.18, 0.28);
 uniform float haze_far = 520.0;
-uniform vec3 moon_dir = vec3(0.5, 0.72, -0.5);
+// toward the moon, as it moves through the night (light_director.gd; 30 Nov, LL-58: a `moon_dir` the builder wrote once at build,
+// from the atmosphere's fixed bearing, lit the column from where the moon was at dusk)
+global uniform vec3 moon_dir_w;
+global uniform float sky_moon_glow;     // 1, 0.08 in an eclipse (sky_life.gd)
 uniform float density = 0.8;
 uniform float seed = 0.0;
 uniform float rise = 0.05;                 // UV.y per second the billows climb
@@ -81,7 +84,7 @@ void fragment() {
 	float scene_z = up.z / up.w;
 	a *= clamp((VERTEX.z - scene_z) / soft_depth, 0.0, 1.0);
 	// shading: the moon's side and the puff's crown lit, the lee and the belly dark, the lava's light from below
-	float lit = clamp(dot(wnrm, normalize(moon_dir)) * 0.5 + 0.5, 0.0, 1.0);
+	float lit = clamp(dot(wnrm, normalize(moon_dir_w)) * 0.5 + 0.5, 0.0, 1.0) * mix(0.25, 1.0, sky_moon_glow);
 	float puff = clamp((n - n_up) * 9.0 + 0.5, 0.0, 1.0);
 	puff = puff * puff * (3.0 - 2.0 * puff);
 	vec3 c = mix(smoke_dark, smoke_lit, lit * mix(0.2, 1.0, puff) * (0.75 + 0.5 * n));

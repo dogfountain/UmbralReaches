@@ -6,6 +6,7 @@ extends RefCounted
 const UIType := preload("res://ui/type.gd")
 const Med := preload("res://ui/medieval_style.gd")
 const Card := preload("res://ui/item_card.gd")
+const KeyCap := preload("res://ui/key_cap.gd")
 const INK := Med.BONE
 const QUIET := Med.BONE_DIM
 
@@ -113,7 +114,9 @@ const PAD_KEYS := {"U": "X", "Y": "Y", "R": "View", "X": "R3", "Enter": "A"}    
 
 static func set_action(b: Button, name: String, sub: String) -> void:
 	if b.has_meta(&"key"):
-		(b.get_meta(&"key") as Label).text = String((b.get_meta(&"keys") as Array)[1 if Settings.using_pad else 0])      # the chip names the key on the device in hand
+		# the chip names the key on the device in hand, a pad's in its own family's words (30 Nov: Xbox letters on every pad)
+		var k := String((b.get_meta(&"keys") as Array)[1 if Settings.using_pad else 0])
+		(b.get_meta(&"key") as Label).text = KeyCap.pad_text("[%s]" % k).trim_prefix("[").trim_suffix("]") if Settings.using_pad else k
 	(b.get_meta(&"name") as Label).text = name
 	(b.get_meta(&"sub") as Label).text = sub
 	var disabled := b.disabled

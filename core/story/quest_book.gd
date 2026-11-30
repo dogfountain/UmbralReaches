@@ -6,6 +6,7 @@ extends RefCounted
 ##   tick   int                      bumps on every quest change (the newest task is shown first)
 ##   follow String                   the tracked task (ui/quest_log.gd's Track; "main" = the story; "" = the default)
 ##   track  {id: false}              an older save's tasks taken off its many-line tracker (no longer read)
+## "v" the task's data `shape` it was begun on (30 Nov; none = 1: quest_migrate.gd moves an older one onto the new steps).
 ## r33 per task: "n" the current step's count (slay / collect / seal), "of" a seal's guard total,
 ## "rw" the gear offered at the accept screen (one is chosen at the turn-in), "day" the village
 ## night a daily was handed in, "c" how many times it was, "left" a carried coal's seconds.
@@ -112,6 +113,9 @@ static func start(id: String) -> bool:
 		return false
 	var c := int(q(id).get("c", 0))
 	var d := {"s": 0, "d": false, "p": "", "f": {}, "n": 0}
+	var shape := int((Chains.QUESTS[id] as Dictionary).get("shape", 1))
+	if shape > 1:
+		d["v"] = shape                         # (30 Nov) begun on this shape: core/story/quest_migrate.gd leaves it alone
 	if c > 0:
 		d["c"] = c
 	(st().quests as Dictionary)[id] = d

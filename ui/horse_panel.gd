@@ -1,6 +1,6 @@
 extends CanvasLayer
 ## The stable panel, opened at a hitching post's rail (or Lastlight's rail, for the horse you ride). Four pages, in PAGES' order
-## (Q / E, or the tab buttons; the pad's d-pad and A use the buttons themselves):
+## (Q / E or LB / RB, or the tab buttons; the pad's d-pad and A use the buttons themselves):
 ##   Care     the horse's name, bond and spirit; Feed (an ash-bloom, +45 spirit), Groom (free once a night, +20 spirit and a little
 ##            bond); the tack to buy (shoes, barding, a saddle lantern, larger and deep saddlebags), each with its cost and why not.
 ##   Saddlebags  materials moved between the satchel and the bags (what is in the bags is safe: a fall into the dark does not
@@ -10,6 +10,8 @@ extends CanvasLayer
 ## The tack does what its line says (horse.gd _tack_tick: the lantern slows the Gloom's gather by a third while you ride, the
 ## barding halves the tiring and closes Wounds a little), and the sprint it is measured against is read from the wanderer.
 ## Pauses the night while it is open. Built hidden at the start (no first-use cost) and filled when opened. Load by path.
+## (30 Nov, UI-26 / UI-5: its own retyped palette is the interface's (ui/medieval_style.gd), the words are the body serif loaded
+## once, nothing is under 16 px, and Settings > Text Scale zooms it as it does the other menus (ui/menu_zoom.gd).)
 
 const HorseBond := preload("res://core/world/mount/horse_bond.gd")
 const Horse := preload("res://core/world/mount/horse.gd")
@@ -21,11 +23,13 @@ const UiSound := preload("res://ui/ui_sound.gd")
 const Foot := preload("res://ui/foot_hint.gd")
 const RaceData := preload("res://core/world/mount/horse_race_data.gd")
 const Tally := preload("res://core/story/tally.gd")
+const UIType := preload("res://ui/type.gd")
+const MenuZoom := preload("res://ui/menu_zoom.gd")
 
-const INK := Color(0.93, 0.87, 0.74)
-const DIM := Color(0.74, 0.66, 0.52)
-const GILT := Color(1.0, 0.78, 0.4)
-const WARN := Color(1.0, 0.5, 0.4)
+const INK := Med.BONE
+const DIM := Med.BONE_DIM
+const GILT := Med.GILT
+const WARN := Color(1.0, 0.5, 0.4)          ## a refusal ("not enough ash"): the warm red every panel's refusals use
 const PAGES := ["Care", "Saddlebags", "Courier", "Race"]
 const MATERIALS := ["grave_ash", "ember_shard", "ash_bloom", "grave_iron", "relic_fragment"]
 
@@ -88,7 +92,7 @@ func _build() -> void:
 	_body.add_theme_constant_override("separation", 5)
 	scroll.add_child(_body)
 	col.add_child(Med.rule())
-	_foot = _label("[Q] [E] page     [Esc] leave", 15, DIM)           # rewritten for the device when the panel fills
+	_foot = _label("[Q] [E] page     [Esc] leave", 16, DIM)           # rewritten for the device when the panel fills
 	_foot.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(_foot)
 
@@ -96,8 +100,8 @@ func _build() -> void:
 func _label(text: String, size: int, color: Color) -> Label:
 	var l := Label.new()
 	l.text = text
-	l.add_theme_font_override("font", load("res://ui/fonts/body_serif.ttf") as Font)
-	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_font_override("font", UIType.body())
+	l.add_theme_font_size_override("font_size", maxi(16, size))
 	l.add_theme_color_override("font_color", color)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -130,6 +134,7 @@ func open_for(breed: String) -> void:
 	_was_captured = Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	get_tree().paused = true
+	MenuZoom.fit(_root)
 	_fill()
 	_root.visible = true
 	UiSound.play(self, "tab")
@@ -156,7 +161,7 @@ func _fill() -> void:
 	_clear(_tabs)
 	_clear(_body)
 	Foot.style(_foot)
-	_foot.text = "%s     %s     d-pad and A: choose" % [Foot.page(), Foot.leave()] if Settings.using_pad else "%s     %s" % [Foot.page(), Foot.leave()]
+	_foot.text = "%s     %s%s" % [Foot.page(), Foot.leave(), Foot.pick("", "     [D-pad] choose     [A] select")]
 	var d: Dictionary = DB.BREEDS[_breed]
 	_title.text = ("%s, the %s" % [HorseBond.name_of(_breed), String(d.name)]) if _owned() else String(d.name)
 	for i in PAGES.size():
@@ -188,7 +193,9 @@ func _fill() -> void:
 func _care(d: Dictionary) -> Control:
 	var first: Control = null
 	if not _owned():
-		_body.add_child(_label("%s\n\nKept at %s. %d grave ash buys it: stand beside it and take the reins. Its trot is %d m/s and its gallop %d, against your sprint of %s." % [String(d.line), String(d.where), int(d.cost), roundi(float(d.trot)), roundi(float(d.gallop)), Horse.sprint_words(get_tree())], 18, INK))
+		var sp := Horse.sprint_words(get_tree())
+		var against := (", against your sprint of %s m/s" % sp) if sp != "" else ""      # (30 Nov: no wanderer read left "of .")
+		_body.add_child(_label("%s\n\nKept at %s. %d grave ash buys it: stand beside it and take the reins. Its trot is %d m/s and its gallop %d m/s%s." % [String(d.line), String(d.where), int(d.cost), roundi(float(d.trot)), roundi(float(d.gallop)), against], 18, INK))
 		return null
 	var lv := HorseBond.level(_breed)
 	var m := HorseBond.metres(_breed)
@@ -352,7 +359,7 @@ func _input(event: InputEvent) -> void:
 		_fill()
 		get_viewport().set_input_as_handled()
 		return
-	if event.is_action_pressed("toggle_settings") or event.is_action_pressed("release_mouse") \
+	if event.is_action_pressed("toggle_settings") \
 			or (event is InputEventJoypadButton and event.pressed and (event as InputEventJoypadButton).button_index == JOY_BUTTON_B):
 		close()
 		get_viewport().set_input_as_handled()

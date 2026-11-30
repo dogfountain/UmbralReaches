@@ -1,13 +1,14 @@
 extends RefCounted
-## Three more long tasks for the places the night is about: the Crowns' rim, the Saints' Quarry and the Founder's Pits (docs/STORY.md "the regions' long tasks"). Each is eight steps in the task verbs (clues, tracks,
-## lantern_walk, vigil, a choice at a place), a coal carried a long way through country that has not been walked with a light for nine winters,
-## and a thing left standing for the pick. Offered by an existing giver once their earlier task is handed in. House style (docs/LORE.md).
+## Three more long tasks for the places the night is about: the Crowns' rim, the Saints' Quarry and the Founder's Pits (docs/STORY.md "the regions' long tasks"). Each has a coal carried a long way through country that has not been walked with a light for nine winters,
+## and a thing left standing for the pick; each its own shape (30 Nov, ST-11): the Rim reads its bells and Brannoc's forty, the
+## Step fights the cutters off the last bench, the Tenor goes to the Pits first and keeps its night at the forge. A save from the
+## old eight-step shape is moved on by core/story/quest_migrate.gd (keep its MAPS in step). Offered by an existing giver once their earlier task is handed in. House style (docs/LORE.md).
 ## Registered through quest_chains_added.gd. No class_name.
 
 const ORDER := ["rim_three", "quarry_step", "foundry_tenor"]
 
 const QUESTS := {
-	"rim_three": {"name": "The Rim's Three", "giver": "brannoc", "zone": "crags", "offer": true, "avail": "boss:thornwarden",
+	"rim_three": {"name": "The Rim's Three", "giver": "brannoc", "zone": "crags", "offer": true, "shape": 2, "avail": "boss:thornwarden",
 		"where": "Brannoc Bellwright, at the Kindled Keg",
 		"text": "Laud, Vigil and Ascent hang on the Crowns' rim, the Order's three watch-bells, the first his mother ever cast, in her furnace in the Pits, before the great three of the Stair. They rang the hours for the climb, and stopped on the Night, top first, and nobody has been up to them since. Brannoc has not wanted to hear what they sound like with nobody ringing. He asks you to walk the rim, read the frames, bring a coal down from the last of them to the forty-first stone at Hearthward, where the pilgrims set out, and decide where three bells belong now.",
 		"steps": [
@@ -39,16 +40,10 @@ const QUESTS := {
 					{"key": "ledger", "at": Vector2(-1.5, 20.0), "name": "a casting ledger", "text": "Brannoc's ledger on a hook: FORTY. LAST CAST THE WEEK BEFORE. I HEARD THEM, ALL FORTY, ON THE NIGHT, STOPPING, ONE AT A TIME, FROM THE TOP. I WAS AT THE FOOT. I COUNTED. I DO NOT THINK I HAVE EVER STOPPED."},
 					{"key": "stone", "at": Vector2(0.9, 20.8), "name": "a footprint in stone", "text": "A footprint worn into the step before the forty-first stone, left, very deep, by someone who stood a long time and then went on east. It is the exact size of the wanderer's, and has been here for nine winters."},
 				]},
-			{"kind": "vigil", "at": Vector2(-1.5, 17.6), "r": 9.0, "time": 60.0, "gloom": 0.6, "label": "The forty-first stone", "noun": "stone", "prop": "lantern_lit",
-				"waves": [{"at": 12.0, "kinds": ["husk"], "n": 2, "say": "The road remembers the ones who walked it east, and sends back what is left of them."},
-					{"at": 28.0, "kinds": ["gaunt"], "n": 3, "say": "Something very tall stands at the edge of the lamp's light and does not come closer."},
-					{"at": 44.0, "kinds": ["wretch"], "n": 2, "say": "A small, helpless cough, from the lowest bell, in no wind."}],
-				"held": "The rim's coal burns steady in the lamp-post. Up on the Crowns, somewhere, a very large bell does not ring.", "away": "Go back to the stone. A bell is answered where the road set out.",
-				"text": "Keep the rim's coal at the forty-first stone through the night ({t} s)"},
 			{"kind": "place", "text": "Decide where the rim's three belong: stay on the rim and be left alone, be brought down to Hearthward, or be recast"},
-			{"kind": "turnin", "who": "brannoc", "text": "Tell Brannoc what the count came to"},
+			{"kind": "turnin", "who": "brannoc", "text": "Tell Brannoc where the three belong"},
 		],
-		"alt": {"stay": {7: "Tell Brannoc the three stay on the rim"}, "down": {7: "Tell Brannoc the three will come down"}, "recast": {7: "Tell Brannoc the three will be recast"}},
+		"alt": {"stay": {6: "Tell Brannoc the three stay on the rim"}, "down": {6: "Tell Brannoc the three will come down"}, "recast": {6: "Tell Brannoc the three will be recast"}},
 		"reward": {"ash": 40, "items": {"relic_fragment": 2, "ember_shard": 1}},
 		"choose": [{"set": "kindler", "slot": "lantern", "rarity": 3}, {"set": "bell", "slot": "focus", "rarity": 3}, {"set": "tally", "slot": "girdle", "rarity": 3}],
 		"leaves": {"stay": {"at": Vector2(-1.0, 18.5), "prop": "lantern_lit"}, "down": {"at": Vector2(-1.0, 18.5), "prop": "slabs"}, "recast": {"at": Vector2(-1.0, 18.5), "prop": "mark"}},
@@ -56,7 +51,7 @@ const QUESTS := {
 			"down": "'Down.' Brannoc set the cup aside, and his hand was not steady. 'It is a great deal of rope. It is a great deal of men.' He looked out at the green. 'It is right. A bell is for being rung. I have said it to myself for nine winters and never believed it till now.'",
 			"recast": "'Recast.' Brannoc went very still. 'Her mould was split. She would not cast the fourth. I did not know she meant it for the others.' He wiped his face on his sleeve. 'Do it. Do it, and let me hear what it is, and let me be wrong about whose it is.'",
 			"": "The count was left as it was."}},
-	"quarry_step": {"name": "The 4001st Step", "giver": "jory", "zone": "quarry", "offer": true, "avail": "qd:cutters_pledge",
+	"quarry_step": {"name": "The 4001st Step", "giver": "jory", "zone": "quarry", "offer": true, "shape": 2, "avail": "qd:cutters_pledge",
 		"where": "Jory Quell, at his fire by the Saints' Quarry",
 		"text": "The Order asked the quarry for four thousand steps and, at the last, one more, and the last cutter and his brother cut the 4001st in one night and did not speak again. The block is still in the quarry. Jory has never been able to look at it. He asks you to find the block, read its marks, carry the quarry's forge-coal down to the forty-first stone at Hearthward, where the Order laid the pilgrims' first step, and decide what to do with the step the Stair never got.",
 		"steps": [
@@ -75,29 +70,18 @@ const QUESTS := {
 					{"at": Vector2(-189.5, -188.5), "text": "A stack of cut steps, numbered in the Order's square hand, 3998, 3999, 4000. The numbers stop. The next, in a different chisel, has been cut and then scored through, and cut again lower: 4001, and below it, small, THE ONE MORE."},
 					{"at": Vector2(-193.5, -194.5), "text": "The last bench. A forge, cold, with a bed of coals in it that the cutters never put out, only banked. A coal, when you hold your lantern to it, wakes, red, and steady. The brothers kept a fire to the end of the work."},
 				]},
+			{"kind": "slay", "of": 4, "region": "quarry", "label": "The cutters at the last bench", "at": Vector2(-193.5, -192.5),
+				"text": "Put down the hollowed cutters still working the last bench, between you and the brothers' forge ({n}/{of})"},
 			{"kind": "find", "text": "Take a coal from the cutters' banked forge, in the lantern"},
 			{"kind": "lantern_walk", "from": "quarry_step_coal", "to": Vector2(-1.5, 17.6), "r": 8.0, "label": "The forty-first stone",
 				"posts": [Vector2(-40.5, -148.5), Vector2(-25.5, -76.5)],
 				"relight": "Take another coal from the cutters' forge.",
 				"arrive": "You set the quarry's coal in the lamp at the forty-first stone. The lamp-post, which has stood nine winters dark, takes it, and for a long minute the Order's first step, lit, looks like exactly what it is: a step, cut very well.",
 				"text": "Carry the quarry's coal down the long way, past the Watchers' Spire and the meadow, to the forty-first stone. Walk it: a run, a roll, a blow or deep water puts it out"},
-			{"kind": "clues", "at": Vector2(-1.5, 17.6), "r": 12.0, "need": 2, "label": "The pilgrims' first step",
-				"text": "Read the first step for what the Stair never got ({n}/{of} read)",
-				"clues": [
-					{"key": "first", "at": Vector2(-3.9, 19.2), "name": "the first step", "text": "A single step laid before the forty-first stone, dressed as all the Stair's were, flat as a table, with the Order's open door cut on its riser: the climb began here, at the last village, the mountain still a long road off. The tread has a groove worn along its centre by boots: four thousand pilgrims, going up, in a single line."},
-					{"key": "gap", "at": Vector2(-1.5, 20.0), "name": "a gap in the count", "text": "A gap in the Order's numbering on the first riser: ONE, and then, under it, scored through, ZERO. Somebody once wanted a step before the first. Nobody cut it. The gap has been left, bare, the width of a boot."},
-					{"key": "chalk", "at": Vector2(0.9, 20.8), "name": "a child's chalk", "text": "A child's chalk drawing on the step: a very small stair going up and, at the foot of it, a very small figure going down. Underneath, in a careful hand: WHICH WAY IS IT."},
-				]},
-			{"kind": "vigil", "at": Vector2(-1.5, 17.6), "r": 9.0, "time": 60.0, "gloom": 0.6, "label": "The forty-first stone", "noun": "step", "prop": "lantern_lit",
-				"waves": [{"at": 12.0, "kinds": ["husk"], "n": 2, "say": "The road's dead stand at the first step and look up, as if to be told."},
-					{"at": 28.0, "kinds": ["gaunt"], "n": 3, "say": "Something with a chisel taps once at the first step, and stops."},
-					{"at": 44.0, "kinds": ["husk"], "n": 2, "say": "A very small, very long exhalation from the dark above."}],
-				"held": "The coal burns steady at the forty-first stone. The first step, lit, shows a groove worn by boots, and a bare place before it the width of a foot.", "away": "Go back to the first step. A step is placed where the climb begins.",
-				"text": "Keep the quarry's coal at the forty-first stone through the night ({t} s)"},
 			{"kind": "place", "text": "Decide what the 4001st step is: lay it before the first step as the one before, break it, or leave it for Jory's brother"},
-			{"kind": "turnin", "who": "jory", "text": "Tell Jory what the count came to"},
+			{"kind": "turnin", "who": "jory", "text": "Tell Jory what became of the 4001st step"},
 		],
-		"alt": {"lay": {7: "Tell Jory the step is laid before the first"}, "break": {7: "Tell Jory the step is broken"}, "brother": {7: "Tell Jory the step is left for his brother"}},
+		"alt": {"lay": {6: "Tell Jory the step is laid before the first"}, "break": {6: "Tell Jory the step is broken"}, "brother": {6: "Tell Jory the step is left for his brother"}},
 		"reward": {"ash": 40, "items": {"relic_fragment": 2, "ember_shard": 1}},
 		"choose": [{"set": "kindler", "slot": "lantern", "rarity": 3}, {"set": "bell", "slot": "focus", "rarity": 3}, {"set": "tally", "slot": "girdle", "rarity": 3}],
 		"leaves": {"lay": {"at": Vector2(-2.0, 16.5), "prop": "slabs"}, "break": {"at": Vector2(-2.0, 16.5), "prop": "slabs"}, "brother": {"at": Vector2(-2.0, 16.5), "prop": "mark"}},
@@ -105,17 +89,10 @@ const QUESTS := {
 			"break": "'Broken.' Jory's face did not change. 'It was always going to be. A thing that is cut by two men who will not speak is a thing that breaks along the place where they did not.' He picked up one of the pieces, and turned it, and put it in his pocket, and put the other in his other.",
 			"brother": "'For him.' Jory was silent so long you thought he had not heard. 'He is at the Holds, you know. Ruan's. We have not spoken in nine winters.' He looked at his own hands. 'I think I should like to go and sit by his fire. I think I should like to be told to say something.'",
 			"": "The count was left as it was."}},
-	"foundry_tenor": {"name": "The Cold Tenor", "giver": "elspeth", "zone": "foundry", "offer": true, "avail": "qd:founder_pour",
+	"foundry_tenor": {"name": "The Cold Tenor", "giver": "elspeth", "zone": "foundry", "offer": true, "shape": 2, "avail": "qd:founder_pour",
 		"where": "Elspeth Fane, at the Founder's Pits",
 		"text": "The Founder's tenor lies mouth-down in her pit, as she left it, cast and never rung. Elspeth poured its sister, Patience, and has never been permitted to touch the tenor itself. She asks for a thing that sounds like nothing: that Edda's forge and the Founder's furnace, the two oldest fires in the valley, be made one fire for a night. Carry the pit's coal to Hild's forge, and the forge's back, and decide what the tenor is for.",
 		"steps": [
-			{"kind": "clues", "at": Vector2(11.0, 58.0), "r": 12.0, "need": 2, "label": "Hild's forge",
-				"text": "Read Hild's forge for Edda's half of the oldest fire ({n}/{of} read)",
-				"clues": [
-					{"key": "anvil", "at": Vector2(8.6, 59.6), "name": "Edda's anvil", "text": "The anvil in Hild's forge, black, scarred, with a hollow worn in its face the shape of a smith's forearm. Edda's. It has not been replaced in a hundred and ten years. The scars are a language, and Hild has learned to read them."},
-					{"key": "tongs", "at": Vector2(11.0, 60.4), "name": "Edda's tongs", "text": "A pair of tongs on a hook, the jaws burned black, never cleaned. The coals Edda carried to the chapel altar were lifted in these. Hild does not use them. She hangs a lamp from them, at dusk, so that the jaws shine."},
-					{"key": "ledger", "at": Vector2(13.4, 61.2), "name": "a smith's ledger", "text": "The forge's ledger, kept by every smith: WHO LIT THE FIRE THIS DAY. The entries go back a century. Over the last nine winters, one name only, in a hand that grows more certain: HILD. Over the Night itself: nobody. The fire lit itself."},
-				]},
 			{"kind": "tracks", "r": 12.0, "label": "The road to the pits",
 				"text": "Follow the carters' road from the forge to the Founder's Pits ({n}/{of})",
 				"marks": [
@@ -144,9 +121,9 @@ const QUESTS := {
 				"held": "Two fires burn as one in Edda's forge. The hum of a bell that was never rung lies in the coals like a banked breath.", "away": "Go back to the forge. Two fires are kept as one at the place they were joined.",
 				"text": "Keep the two fires as one through the night ({t} s)"},
 			{"kind": "place", "text": "Decide what the tenor is for: ring it once, mouth-down, from beneath; hang it mouth-up at the Keg; or leave the lid on the pit"},
-			{"kind": "turnin", "who": "elspeth", "text": "Tell Elspeth what the count came to"},
+			{"kind": "turnin", "who": "elspeth", "text": "Tell Elspeth what the tenor is for"},
 		],
-		"alt": {"ring": {7: "Tell Elspeth the tenor was rung from beneath"}, "hang": {7: "Tell Elspeth the tenor hangs at the Keg"}, "lid": {7: "Tell Elspeth the lid stays on"}},
+		"alt": {"ring": {6: "Tell Elspeth the tenor was rung from beneath"}, "hang": {6: "Tell Elspeth the tenor hangs at the Keg"}, "lid": {6: "Tell Elspeth the lid stays on"}},
 		"reward": {"ash": 40, "items": {"relic_fragment": 2, "ember_shard": 1}},
 		"choose": [{"set": "kindler", "slot": "lantern", "rarity": 3}, {"set": "bell", "slot": "focus", "rarity": 3}, {"set": "tally", "slot": "girdle", "rarity": 3}],
 		"leaves": {"ring": {"at": Vector2(12.0, 57.0), "prop": "lantern_lit"}, "hang": {"at": Vector2(12.0, 57.0), "prop": "lantern_lit"}, "lid": {"at": Vector2(12.0, 57.0), "prop": "slate"}},
@@ -159,21 +136,21 @@ const QUESTS := {
 const PICKUPS := {
 	"rim_three_coal": {"quest": "rim_three", "step": 2, "near": Vector2(138.0, -202.5), "kind": "lantern_lit", "name": "Ascent's cold cresset", "verb": "Take a coal from",
 		"say": "A cresset at the foot of Ascent's cage, with a bed of ash in it, left by the ringers for their last night. The ash is cold. In the middle of it, a single coal wakes under the lantern, as if it had been put there on purpose, to wait."},
-	"rim_three_place": {"quest": "rim_three", "step": 6, "near": Vector2(-2.5, 19.0), "kind": "place", "name": "the lamp at the forty-first stone", "verb": "Decide at", "conv": "story_rim_three",
+	"rim_three_place": {"quest": "rim_three", "step": 5, "near": Vector2(-2.5, 19.0), "kind": "place", "name": "the lamp at the forty-first stone", "verb": "Decide at", "conv": "story_rim_three",
 		"say": "The lamp at the forty-first stone."},
-	"quarry_step_coal": {"quest": "quarry_step", "step": 2, "near": Vector2(-191.5, -196.5), "kind": "lantern_lit", "name": "the cutters' last coal", "verb": "Take a coal from",
+	"quarry_step_coal": {"quest": "quarry_step", "step": 3, "near": Vector2(-191.5, -196.5), "kind": "lantern_lit", "name": "the cutters' last coal", "verb": "Take a coal from",
 		"say": "The cutters' forge, banked nine winters, a last coal asleep in the ash. You lift it into the lantern's cage with the tongs and it does not so much as flicker. It is a coal that has been waiting for somebody to ask what it was for."},
-	"quarry_step_place": {"quest": "quarry_step", "step": 6, "near": Vector2(-2.5, 16.0), "kind": "place", "name": "the pilgrims' first step", "verb": "Lay the step at", "conv": "story_quarry_step",
+	"quarry_step_place": {"quest": "quarry_step", "step": 5, "near": Vector2(-2.5, 16.0), "kind": "place", "name": "the pilgrims' first step", "verb": "Lay the step at", "conv": "story_quarry_step",
 		"say": "The pilgrims' first step, at the forty-first stone."},
-	"foundry_tenor_coal": {"quest": "foundry_tenor", "step": 2, "near": Vector2(183.5, -132.5), "kind": "lantern_lit", "name": "the Founder's cold furnace", "verb": "Take a coal from",
+	"foundry_tenor_coal": {"quest": "foundry_tenor", "step": 1, "near": Vector2(183.5, -132.5), "kind": "lantern_lit", "name": "the Founder's cold furnace", "verb": "Take a coal from",
 		"say": "The furnace has not been lit since the Founder's last pour, and a bed of ash fills its belly, as deep as a man's arm. When you put your lantern to the ash, a single coal wakes, red as a new forge's. It burned nine winters in the dark, unlooked at."},
-	"foundry_tenor_place": {"quest": "foundry_tenor", "step": 6, "near": Vector2(13.0, 56.0), "kind": "place", "name": "the anvil", "verb": "Decide at", "conv": "story_foundry_tenor",
+	"foundry_tenor_place": {"quest": "foundry_tenor", "step": 5, "near": Vector2(13.0, 56.0), "kind": "place", "name": "the anvil", "verb": "Decide at", "conv": "story_foundry_tenor",
 		"say": "The anvil."},
 }
 
 const CONVS := {
-	"story_rim_three": {"name": "The Rim's Three", "start": [["qat:rim_three:6", "here"], ["", "gone"]], "nodes": {
-		"here": {"say": "You have read the place, walked the way and kept the light. What remains is a decision, and it is yours: nobody has asked it of the place before.", "who": "", "choices": [
+	"story_rim_three": {"name": "The Rim's Three", "start": [["qat:rim_three:5", "here"], ["", "gone"]], "nodes": {
+		"here": {"say": "The rim's coal burns at the forty-first stone, under Brannoc's small bell with its blue ribbon. Up on the Crowns hang the three you touched: one tied with wool, one held by a pebble, one left free to ring if it is ever moved.", "who": "", "choices": [
 			{"text": "They stay on the rim, hung as they are. Let them be silent in their own place.", "to": "stay"},
 			{"text": "Bring them down to the village. Let them be rung for something.", "to": "down"},
 			{"text": "Send them back to the furnace. Cast something that does not remember.", "to": "recast"},
@@ -184,8 +161,8 @@ const CONVS := {
 		"recast": {"say": "You carry the word to the Founder's Pits, where Elspeth waits. The three, in time, will be one: a tenor, mouth-up, hung in the open. Brannoc will hear it, and be told it is not his mother's, and be wrong, a little.", "who": "", "do": "qp:rim_three:recast,qa:rim_three", "next": ""},
 		"gone": {"say": "The place stands as you left it.", "who": "", "next": ""},
 	}},
-	"story_quarry_step": {"name": "The 4001st Step", "start": [["qat:quarry_step:6", "here"], ["", "gone"]], "nodes": {
-		"here": {"say": "You have read the place, walked the way and kept the light. What remains is a decision, and it is yours: nobody has asked it of the place before.", "who": "", "choices": [
+	"story_quarry_step": {"name": "The 4001st Step", "start": [["qat:quarry_step:5", "here"], ["", "gone"]], "nodes": {
+		"here": {"say": "The quarry's coal lights the pilgrims' first step, and the bare place before it the width of a boot. Up in the quarry the 4001st block waits with its two marks and the smooth line between them that neither brother crossed.", "who": "", "choices": [
 			{"text": "Lay it before the pilgrims' first step, the one before the first.", "to": "lay"},
 			{"text": "Break it. A step that was cut for a lie is not a step.", "to": "break"},
 			{"text": "Leave it for the brother, with the mallet, and the slate.", "to": "brother"},
@@ -196,8 +173,8 @@ const CONVS := {
 		"brother": {"say": "You leave it in the quarry, with its two marks and the dressed line between, and the mallet laid across it, and the slate under it. You carry nothing home. A thing that is left for someone is a thing that someone can come back to.", "who": "", "do": "qp:quarry_step:brother,qa:quarry_step", "next": ""},
 		"gone": {"say": "The place stands as you left it.", "who": "", "next": ""},
 	}},
-	"story_foundry_tenor": {"name": "The Cold Tenor", "start": [["qat:foundry_tenor:6", "here"], ["", "gone"]], "nodes": {
-		"here": {"say": "You have read the place, walked the way and kept the light. What remains is a decision, and it is yours: nobody has asked it of the place before.", "who": "", "choices": [
+	"story_foundry_tenor": {"name": "The Cold Tenor", "start": [["qat:foundry_tenor:5", "here"], ["", "gone"]], "nodes": {
+		"here": {"say": "Two fires burn as one in Edda's forge, and the bellows hum a note no bellows make. Across the valley, under an iron lid, the Founder's tenor lies mouth-down as she left it, waiting to be needed.", "who": "", "choices": [
 			{"text": "Lift the lid and ring it once, mouth-down, from beneath, as it lies.", "to": "ring"},
 			{"text": "Raise it, and hang it mouth-up at the Keg, where it can be heard.", "to": "hang"},
 			{"text": "Leave the lid on. It is not needed yet.", "to": "lid"},

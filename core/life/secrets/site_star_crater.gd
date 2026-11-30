@@ -35,7 +35,7 @@ static func build(root: Node, host: Node3D) -> void:
 	var hinge := at + b * Vector3(0.0, CASE_H, -CASE_D * 0.5)
 	var cap := Kit.mi(node, parts.get("case_lid"), null, Transform3D(b, hinge), 90.0)
 	var opened := func(_animate: bool) -> void:
-		cap.transform = Transform3D(b * Basis(Vector3.RIGHT, -1.85), hinge)
+		cap.global_transform = Transform3D(b * Basis(Vector3.RIGHT, -1.85), hinge)     # (30 Nov: the frame Kit.mi placed it in)
 	State.cache(node, "star_crater", at + Vector3.UP * 0.4, "the surveyors' case", opened)
 	var slate_at := top + Vector3(-0.9, 0.0, 1.5)
 	State.reading(node, "sc_star", slate_at + Vector3.UP * 0.7, "Read the slate")

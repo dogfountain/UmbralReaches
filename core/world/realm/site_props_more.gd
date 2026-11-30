@@ -81,8 +81,8 @@ static func _crate_ropes() -> OssKit:
 static func _crate_tipped() -> OssKit:
 	var k := OssKit.new()
 	var b := Basis(Vector3.BACK, 0.5)
-	k.box("wood", Vector3(0.0, 0.42, 0.0), Vector3(0.8, 0.8, 0.8), b, false, 0.8)
-	k.box("iron", Vector3(0.0, 0.42, 0.0), Vector3(0.83, 0.05, 0.83), b, false, 0.55)
+	k.box("wood", Vector3(0.0, 0.5, 0.0), Vector3(0.8, 0.8, 0.8), b, false, 0.8)        # (30 Nov sweep: at 0.42 its low edge was 12 cm under the ground)
+	k.box("iron", Vector3(0.0, 0.5, 0.0), Vector3(0.83, 0.05, 0.83), b, false, 0.55)
 	k.box("wood", Vector3(0.7, 0.07, 0.2), Vector3(0.5, 0.12, 0.08), Basis(Vector3.UP, 0.8), false, 0.7)         # a splinter of plank
 	return k
 
@@ -90,13 +90,13 @@ static func _crate_tipped() -> OssKit:
 static func _barrel(k: OssKit, c: Vector3, h: float, yaw := 0.0) -> void:
 	for i in 8:
 		var a := TAU * float(i) / 8.0 + yaw
-		var r := 0.36 + 0.05 * sin(PI * 0.5)
+		var r := 0.41
 		k.box("wood", c + Vector3(cos(a) * r, h * 0.5, sin(a) * r), Vector3(0.28, h, 0.07), Basis(Vector3.UP, -a + PI * 0.5), false, 0.82)
 	for y: float in [0.2, 0.8]:
 		for i in 8:
 			var a := TAU * float(i) / 8.0 + yaw
 			k.box("iron", c + Vector3(cos(a) * 0.42, h * y, sin(a) * 0.42), Vector3(0.3, 0.05, 0.09), Basis(Vector3.UP, -a + PI * 0.5), false, 0.55)
-	k.box("wood", c + Vector3(0.0, h, 0.0), Vector3(0.7, 0.05, 0.7), Basis(Vector3.UP, yaw + PI / 8.0), false, 0.75)
+	_disc(k, "wood", c + Vector3(0.0, h, 0.0), Vector3.UP, 0.42, 0.05, 0.75)      # (30 Nov sweep: a round head, not a 0.7 m square whose corners stood out of the staves)
 
 
 static func _barrel_pair() -> OssKit:
@@ -106,16 +106,19 @@ static func _barrel_pair() -> OssKit:
 	return k
 
 
+## (30 Nov sweep: the staves were turned by a + 90 deg about x where the radial is 90 deg - a, so the four diagonal staves stood
+## edge-on like fins; the hoops and the head were 0.82 m and 0.74 m square plates whose corners stuck out of the round.)
 static func _barrel_lying() -> OssKit:
 	var k := OssKit.new()
-	var b := Basis(Vector3.BACK, PI * 0.5)
 	for i in 8:
 		var a := TAU * float(i) / 8.0
-		k.box("wood", Vector3(0.0, 0.38 + sin(a) * 0.4, cos(a) * 0.4), Vector3(0.95, 0.07, 0.28), Basis(Vector3.RIGHT, a + PI * 0.5), false, 0.8)
+		k.box("wood", Vector3(0.0, 0.42 + sin(a) * 0.4, cos(a) * 0.4), Vector3(0.95, 0.07, 0.28), Basis(Vector3.RIGHT, PI * 0.5 - a), false, 0.8)
 	for x: float in [-0.3, 0.3]:
-		k.box("iron", Vector3(x, 0.38, 0.0), Vector3(0.05, 0.82, 0.82), Basis.IDENTITY, false, 0.55)
-	k.box("wood", Vector3(0.5, 0.38, 0.0), Vector3(0.05, 0.74, 0.74), Basis.IDENTITY, false, 0.7)
-	var _bb := b
+		for i in 8:
+			var a := TAU * float(i) / 8.0 + PI / 8.0
+			k.box("iron", Vector3(x, 0.42 + sin(a) * 0.44, cos(a) * 0.44), Vector3(0.09, 0.05, 0.36), Basis(Vector3.RIGHT, PI * 0.5 - a), false, 0.55)
+	for x: float in [-0.46, 0.46]:
+		_disc(k, "wood", Vector3(x, 0.42, 0.0), Vector3.RIGHT, 0.38, 0.05, 0.7)
 	return k
 
 
@@ -155,8 +158,8 @@ static func _cart_loaded() -> OssKit:
 	_crate(k, Vector3(-0.2, 0.59, 0.0), 0.55, 0.2)
 	_crate(k, Vector3(0.4, 0.59, 0.1), 0.45, -0.3)
 	for sz: float in [-0.52, 0.52]:
-		k.box("wood", Vector3(0.0, 0.36, sz), Vector3(0.72, 0.72, 0.05), Basis.IDENTITY, false, 0.7)
-		k.box("iron", Vector3(0.0, 0.36, sz), Vector3(0.78, 0.06, 0.06), Basis.IDENTITY, false, 0.55)
+		_wheel(k, Vector3(0.0, 0.36, sz))
+	k.box("iron", Vector3(0.0, 0.36, 0.0), Vector3(0.06, 0.06, 1.12), Basis.IDENTITY, false, 0.55)                 # the axle
 	k.box("wood", Vector3(1.2, 0.34, 0.0), Vector3(1.2, 0.06, 0.06), Basis(Vector3.BACK, -0.28), false, 0.8)
 	return k
 
@@ -168,8 +171,38 @@ static func _cart_tipped() -> OssKit:
 	k.box("wood", Vector3(0.0, 0.7, 0.4), Vector3(1.5, 0.32, 0.06), b, false, 0.9)
 	k.box("wood", Vector3(0.0, 0.05, -0.95), Vector3(0.7, 0.05, 0.7), Basis(Vector3.UP, 0.3), false, 0.7)
 	for sz: float in [-0.52, 0.52]:
-		k.box("wood", Vector3(0.0, 0.36, sz * 0.8 + 0.4), Vector3(0.72, 0.72, 0.05), Basis.IDENTITY, false, 0.7)
+		_wheel(k, Vector3(0.0, 0.36, sz * 0.8 + 0.4))
 	return k
+
+
+## A cart wheel in the xy plane (axle along z): an eight-sided felloe, four spokes, a hub. (30 Nov sweep: the carts ran on
+## 0.72 m square boards.)
+static func _wheel(k: OssKit, c: Vector3) -> void:
+	var r := 0.33
+	for i in 8:
+		var a := TAU * float(i) / 8.0
+		k.box("wood", c + Vector3(cos(a), sin(a), 0.0) * r, Vector3(0.07, r * 0.86, 0.06), Basis(Vector3.BACK, a), false, 0.7)
+	for i in 2:
+		k.box("wood", c, Vector3(r * 2.0 - 0.04, 0.05, 0.04), Basis(Vector3.BACK, PI * 0.5 * float(i) + PI / 8.0), false, 0.72)
+	k.box("iron", c, Vector3(0.12, 0.12, 0.1), Basis(Vector3.BACK, PI / 8.0), false, 0.55)
+
+
+## A round plate `thick` through, its face across `axis`, `r` to its corners: an octagonal prism of quads (the kit has boxes,
+## not cylinders).
+static func _disc(k: OssKit, key: String, c: Vector3, axis: Vector3, r: float, thick: float, shade: float, sides := 8) -> void:
+	var n := axis.normalized()
+	var u := (Vector3.UP if absf(n.y) < 0.9 else Vector3.RIGHT).cross(n).normalized()
+	var v := n.cross(u)
+	var h := n * thick * 0.5
+	for i in sides:
+		var a0 := TAU * float(i) / float(sides)
+		var a1 := TAU * float(i + 1) / float(sides)
+		var p0 := c + (u * cos(a0) + v * sin(a0)) * r
+		var p1 := c + (u * cos(a1) + v * sin(a1)) * r
+		k.quad(key, p0 + h, p1 + h, c + h, c + h, n, false, shade)          # (the fan closes on its centre: OssKit.quad's own pattern)
+		k.quad(key, p1 - h, p0 - h, c - h, c - h, -n, false, shade * 0.8)
+		var mid := ((p0 + p1) * 0.5 - c).normalized()
+		k.quad(key, p0 + h, p1 + h, p1 - h, p0 - h, mid, false, shade * 0.9)
 
 
 static func _sack_pile() -> OssKit:
